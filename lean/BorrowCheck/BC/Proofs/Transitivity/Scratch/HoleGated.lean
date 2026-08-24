@@ -248,9 +248,10 @@ theorem gated_cons_gate_elim
         (Gen.base (Γ := Γ) (p := .covariant) (SubtypeVT.covariant
           (SubtypeT.mutLoanDeadLeft (α := α) (τ := τ') (τ' := b)
             rfl rfl hd hin'))) t)).ViewFires hnr hD ctor := by
-  exact viewFires_of_loanCancel hnr hD ctor
+  -- ⭐ laneShr: `loanCancel_of_headMoves` now concludes the WIDE view.
+  exact viewFires_of_loanCancelBlk hnr hD ctor
     (GlobalCoverage.loanCancel_of_headMoves _ _
-      (pairMoves_gate_elim hv hin hf hd hin'))
+      (Gen.PairMovesBlk_of_PairMoves (pairMoves_gate_elim hv hin hf hd hin')))
 
 /-- The same at the two-element chain, where the elimination is last. -/
 theorem gated_cons_gate_elim_two
@@ -275,9 +276,10 @@ theorem gated_cons_gate_elim_two
         (Gen.base (Γ := Γ) (p := .covariant) (SubtypeVT.covariant
           (SubtypeT.mutLoanDeadLeft (α := α) (τ := τ') (τ' := b)
             rfl rfl hd hin'))))).ViewFires hnr hD ctor := by
-  exact viewFires_of_loanCancel hnr hD ctor
+  -- ⭐ laneShr: `loanCancel_of_headMoves` now concludes the WIDE view.
+  exact viewFires_of_loanCancelBlk hnr hD ctor
     (GlobalCoverage.loanCancel_of_headMoves _ _
-      (pairMoves_gate_elim hv hin hf hd hin'))
+      (Gen.PairMovesBlk_of_PairMoves (pairMoves_gate_elim hv hin hf hd hin')))
 
 /-! # §3 — HOLE 11, the `gate + comparison` slice, from `Row3.lean`
 

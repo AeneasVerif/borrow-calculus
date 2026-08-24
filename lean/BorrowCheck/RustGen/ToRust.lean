@@ -331,31 +331,104 @@ def armPolarity (n : Name) : MetaM String := do
         if isNoneBranch b then none else some l
       return if live.isEmpty then "none" else String.intercalate "+" live.toList
 
-/-- The chain/element views an arm guards on: the `as…?` and `…Front?`
-    functions it calls. These are the conditions the model has to reproduce to
-    decide which arm claims a chain.
+/-- Elaborator-generated internals of a definition: equation-lemma noise,
+    `match` auxiliaries and proof obligations. Never a guard. -/
+def isInternalAux (s : String) : Bool :=
+  (s.splitOn "._").length > 1 || (s.splitOn ".match_").length > 1
+    || (s.splitOn "_proof").length > 1
 
-    ⚠⚠ **The forget-gate views must be caught too, or the check goes SILENTLY
-    BLIND.**  The `composeForgetGate*` arms guard on `forgetGateBackOr?`,
-    `forgetGateFrontWalk?` and `forgetGateBack?`, and the two `mutLoanRight`
-    arms carry a forgettability precondition (`mutLoanRightForgetOr?`,
-    `mutLoanRightForgetFrontWalk?`).  None of those names contain `.as` or the
-    literal `Front?`, so the old `(.as | Front?)` filter dropped every one of
-    them and recorded `&[]` for the three forget arms — meaning
-    `tests/lean_facts.rs` had NOTHING to cross-check the model's forget-gate
-    dispatch against.  Any `…?` view whose name contains `orget` (both `forget`
-    and `Forget`) is a genuine guard and is kept. -/
-def armViews (n : Name) : MetaM (Array String) := do
-  match ← bodyOf n with
-  | none => return #[]
-  | some v =>
-      return (v.getUsedConstants.filter fun u =>
-        let s := u.toString
-        ((s.splitOn ".as").length > 1 || (s.splitOn "Front?").length > 1
-            || (s.endsWith "?" && (s.splitOn "orget").length > 1))
-          && (s.splitOn "._").length == 1 && (s.splitOn ".match_").length == 1
-          && (s.splitOn "_proof").length == 1).map fun u =>
-            u.toString.replace "BorrowCheck.BC." ""
+/-- Does `n` return an `Option`? Used to recognise a **guard helper** — a
+    function an arm delegates its whole guard to. Structural, not name-based. -/
+def returnsOption (n : Name) : MetaM Bool := do
+  let some ci := (← getEnv).find? n | return false
+  forallTelescope ci.type fun _ ty => return ty.isAppOf ``Option
+
+/-- **Arms declared to have no guard view at all.**
+
+    ⛔ Empty, and it is a *declaration list*, not a default. `armViews` throws
+    rather than emit `&[]`, so a genuinely unguarded arm must be named here by a
+    human. See the docstring of `armViews` for why. -/
+def armsWithNoGuard : List Name := []
+
+/-- The chain/element views an arm guards on. These are the conditions the model
+    has to reproduce to decide which arm claims a chain.
+
+    ⛔⛔ **THIS FUNCTION IS A FALSE-NEGATIVE GENERATOR IF IT EVER RETURNS `#[]`.**
+    An empty row in `COMPOSE_ARM_POLARITY` is indistinguishable from "this arm
+    has no views", so `make lean-rust-check` *reports success* on an arm it
+    never examined. It has already gone blind twice this way:
+
+    * **name-shape blindness.** The original filter was `(.as | Front?)`. The
+      `composeForgetGate*` arms guard on `forgetGateBackOr?` /
+      `forgetGateFrontWalk?` / `forgetGateBack?` and the `mutLoanRight` arms on
+      `mutLoanRightForgetOr?` / `mutLoanRightForgetFrontScanWalk?`; none of
+      those names contain `.as` or the literal `Front?`, so all three forget
+      arms recorded `&[]`. Patched by bolting `orget` onto the allowlist —
+      which fixed the instances and left the mechanism.
+    * **depth blindness.** `composeAdt` does not name a view at all: it calls
+      `composeHeader`, which is where `GenChain.asAdtHeader?` and
+      `GenChain.asAdtArg?` live. *No* widening of a name filter reaches that,
+      and `composeAdt` sat at `&[]` through every regeneration.
+
+    So the allowlist is gone. RULE 65 — construct→arm correspondence comes from
+    **the view an arm matches on**, never from names or counts — and the two
+    criteria below are structural rather than a list of name fragments:
+
+    1. a **view** is any non-auxiliary constant whose name ends in `?`. That is
+       the project's universal spelling for an `Option`-returning view, and it
+       is closed under adding a new view (the allowlist was not);
+    2. a **guard helper** is a `BorrowCheck.BC` constant that returns `Option`,
+       is not itself a dispatch arm, and is not a view. An arm that names no
+       view directly has delegated its guard to one of these, so we resolve
+       *through* it rather than emit an empty list.
+
+    Anything that resolves to nothing is reported, never dropped:
+
+    * a guard helper that yields no view is emitted as `UNKNOWN:<name>`;
+    * an arm with no views and no helpers **throws**, naming the arm and the
+      constants it did see. A build failure is the only report that cannot be
+      mistaken for a pass. -/
+partial def armViewsCore (arms : Array Name) (seen : Array Name) (n : Name) :
+    MetaM (Array String) := do
+  let some v ← bodyOf n | return #[]
+  let used := v.getUsedConstants.filter fun u => !isInternalAux u.toString
+  let views := used.filter fun u => u.toString.endsWith "?"
+  if !views.isEmpty then
+    return views.map fun u => u.toString.replace "BorrowCheck.BC." ""
+  -- No direct view: the arm delegates its guard. Resolve through the helper.
+  let mut helpers : Array Name := #[]
+  for u in used do
+    if u.toString.startsWith "BorrowCheck.BC." && u != n && !arms.contains u
+        && !seen.contains u && (← returnsOption u) then
+      helpers := helpers.push u
+  let mut out : Array String := #[]
+  for h in helpers do
+    let inner ← armViewsCore arms (seen.push h) h
+    out := out ++ (if inner.isEmpty then #["UNKNOWN:" ++ h.toString] else inner)
+  return out
+
+/-- `armViewsCore` with the never-silently-empty contract enforced. -/
+def armViews (arms : Array Name) (n : Name) : MetaM (Array String) := do
+  let out ← armViewsCore arms #[] n
+  if out.isEmpty then
+    if armsWithNoGuard.contains n then
+      return #["NO-GUARD (declared)"]
+    let saw := match ← bodyOf n with
+      | none => "(no body)"
+      | some v => String.intercalate ", "
+          ((v.getUsedConstants.filter fun u =>
+              u.toString.startsWith "BorrowCheck.BC." && !isInternalAux u.toString
+            ).map (·.toString)).toList
+    throwError "RustGen: arm {n} resolved to NO guard view.\n\
+      Emitting `&[]` would make `lean-rust-check` silently blind to this arm \
+      (see `armViews`). Constants seen in its body: {saw}.\n\
+      Either teach `armViews` how this arm guards, or, if it genuinely has no \
+      guard, add it to `armsWithNoGuard`."
+  -- dedup, order-preserving
+  let mut dedup : Array String := #[]
+  for s in out do
+    if !dedup.contains s then dedup := dedup.push s
+  return dedup
 
 /-- **Which premises a rule admits**, as binder name and a coarse kind.
 
@@ -788,9 +861,11 @@ def genBDelegates : MetaM (Array (String × Array String)) := do
     let some v ← bodyOf n | continue
     let used := (v.getUsedConstants.filter fun u =>
       let s := u.toString
-      s.startsWith "BorrowCheck.BC.Gen.as" && u != n
-        && (s.splitOn "._").length == 1 && (s.splitOn ".match_").length == 1
-        && (s.splitOn "_proof").length == 1).map fun u =>
+      -- Same widening as `chainViewDelegates`: `Gen.as` is a name-shape
+      -- allowlist and silently drops non-`as` element views such as
+      -- `Gen.mutLoanRightShift?`.
+      s.startsWith "BorrowCheck.BC.Gen." && s.endsWith "?" && u != n
+        && !isInternalAux s).map fun u =>
           u.toString.replace "BorrowCheck.BC." ""
     out := out.push (n.toString.replace "BorrowCheck.BC." "", used.qsort (· < ·))
   return out
@@ -968,6 +1043,70 @@ def descRules (n : Name) : MetaM (Array (String × Array String)) := do
     out := out.push (l, rules)
   return out
 
+/-- **Every `SubtypeVT.…?` view in the environment**, sorted.
+
+    ⚠ An *environment scan*, not a curated list, and that is the point:
+    `DESC_POLARITY_RULES` covers six hand-named `desc…?` views, and the other
+    nine views' rule domains were hand-transcribed into `subtype-trans` and
+    therefore unchecked. A curated list cannot notice a tenth view being added.
+
+    ⚠ The `._` / `.match_` / `_proof` filters are kept — they are what stop
+    equation-lemma noise entering the table — and the result is **sorted**,
+    because `env.constants.fold` has no stable order and an unsorted table would
+    produce a spurious `--check` failure on every rebuild. -/
+def subtypeVTViews : MetaM (Array Name) := do
+  let env ← getEnv
+  let acc := env.constants.fold (init := #[]) fun acc n _ =>
+    let s := n.toString
+    if s.startsWith "BorrowCheck.BC.SubtypeVT." && s.endsWith "?" && !isInternalAux s
+    then acc.push n else acc
+  return acc.qsort (·.toString < ·.toString)
+
+/-- **The rule domain of every `SubtypeVT` view, per polarity.**
+
+    ⛔ The never-silent contract of `armViews` (see its docstring) applies here
+    too, and the distinction it protects is real:
+
+    * `descRules` returning **three rows**, some with an empty rule list, means
+      *those branches are inactive* — a positive statement;
+    * `descRules` returning **no rows at all** means the *extraction failed*
+      (no body, or no `SubtypeVT.casesOn` in it). Emitting nothing for such a
+      view would silently drop it from the table and the model's hand
+      transcription would go on being unchecked — exactly the `composeAdt`
+      failure one level up.
+
+    So a view the extraction cannot read is emitted with an explicit status
+    rather than dropped:
+
+    * `delegates` — the view does not case on `SubtypeT` itself; it hands off to
+      the `SubtypeT`-level view of the same name (`SubtypeVT.asBox?` is
+      `| .covariant h => h.asBox?`). The row names the delegates, so the chain
+      continues rather than stopping. ⭐ Same resolution `armViews` does for
+      `composeAdt`, one level down.
+    * `UNRESOLVED` — neither readable nor delegating. `tests/lean_facts.rs`
+      rejects it. -/
+def viewRuleDomain : MetaM (Array (String × String × Array String)) := do
+  let mut out := #[]
+  for v in ← subtypeVTViews do
+    let nm := v.toString.replace "BorrowCheck.BC.SubtypeVT." ""
+    let rows ← descRules v
+    if rows.isEmpty then
+      let dels ← match ← bodyOf v with
+        | none => pure #[]
+        | some b => pure <| (b.getUsedConstants.filter fun u =>
+              u.toString.startsWith "BorrowCheck.BC.SubtypeT." && u.toString.endsWith "?"
+                && !isInternalAux u.toString).map fun u =>
+                  u.toString.replace "BorrowCheck.BC." ""
+      let dels := dels.qsort (· < ·)
+      if dels.isEmpty then
+        out := out.push (nm, "UNRESOLVED", #[])
+      else
+        out := out.push (nm, "delegates", dels)
+    else
+      for (pol, rules) in rows do
+        out := out.push (nm, pol, rules)
+  return out
+
 /-- Non-recursive definitions whose bodies are facts the model must agree with:
     what `comp₁` *is*, and what a forgettability state's node list *is*. -/
 def defs : List Name :=
@@ -1092,9 +1231,15 @@ def chainViewDelegates : MetaM (Array (String × Array (String × String))) := d
       used := used ++ r
     let dels := (used.filter fun u =>
       let s := u.toString
-      s.startsWith "BorrowCheck.BC.Gen.as" && s.endsWith "?"
-        && (s.splitOn "._").length == 1 && (s.splitOn ".match_").length == 1
-        && (s.splitOn "_proof").length == 1
+      -- ⛔ NOT `Gen.as`. The prefix `BorrowCheck.BC.Gen.as` is a name-shape
+      -- allowlist of exactly the class that made `armViews` blind: it drops
+      -- `Gen.pairStep?` and `Gen.pairContractBlk?`, which are the element
+      -- views `asLoanCancel?` / `asLoanCancelBlk?` actually match on, and both
+      -- rows came out `&[]` — reading as "these two views delegate to
+      -- nothing". RULE 65: the delegate is whatever the equation body calls.
+      -- Any element-level `Gen` view (trailing `?`) qualifies.
+      s.startsWith "BorrowCheck.BC.Gen." && s.endsWith "?"
+        && !isInternalAux s
         && (env.find? u matches some (.defnInfo _) | some (.opaqueInfo _)))
     let mut rows := #[]
     let mut seen : Array Name := #[]
@@ -1107,6 +1252,15 @@ def chainViewDelegates : MetaM (Array (String × Array (String × String))) := d
         | none => pure "no-flip-clause"
       catch _ => pure "no-flip-clause"
       rows := rows.push (d.toString.replace "BorrowCheck.BC." "", shape)
+    -- ⛔ Never emit a silent `&[]`: a chain view that reaches no element view
+    -- would read as "the dispatch stops here", which is the false-negative
+    -- shape this table exists to prevent.
+    if rows.isEmpty then
+      throwError "RustGen: chain view {v} resolved to NO element-level delegate.\n\
+        Emitting `&[]` would read as `this view calls no `Gen` view`, which is \
+        indistinguishable from the extraction having missed them (that is how \
+        `asLoanCancel?` sat empty). Widen the delegate criterion, or state the \
+        emptiness explicitly."
     out := out.push (v.toString.replace "BorrowCheck.BC." "", rows)
   return out
 
@@ -1234,7 +1388,7 @@ def render : MetaM String := do
   let mut polRows : Array String := #[]
   for a in comp do
     let pol ← armPolarity a
-    let views ← armViews a
+    let views ← armViews comp a
     polRows := polRows.push
       ("(\"" ++ a.getString! ++ "\", \"" ++ pol ++ "\", " ++ rustStrList views ++ ")")
   o := o.push
@@ -1430,6 +1584,42 @@ def render : MetaM String := do
       /// An empty rule list means the branch is inactive (`none`).\n\
       pub const DESC_POLARITY_RULES: &[(&'static str, &'static str, &'static [&'static str])] = &[\n    "
       ++ String.intercalate ",\n    " drRows.toList ++ "];\n")
+  -- ⭐ the SAME extraction, over EVERY `SubtypeVT` view rather than six
+  let vrd ← viewRuleDomain
+  let vrdRows := vrd.map fun (v, pol, rules) =>
+    "(\"" ++ v ++ "\", \"" ++ pol ++ "\", " ++ rustStrList rules ++ ")"
+  o := o.push
+    ("/// **⭐ Which `SubtypeT` constructors each `SubtypeVT.…?` view reads, per\n\
+      /// polarity.**  The generalisation of `DESC_POLARITY_RULES` from the six\n\
+      /// hand-named `desc…?` views to **every** `SubtypeVT` view in the\n\
+      /// environment.\n\
+      ///\n\
+      /// ⚠⚠ Why this table exists. The link from a `composeFuel` arm to the\n\
+      /// `SubtypeT` constructors it can serve is **four levels deep**:\n\
+      ///\n\
+      /// ```text\n\
+      /// composeForgetGate\n\
+      ///   → GenChain.forgetGateBackOr?    (COMPOSE_ARM_POLARITY)\n\
+      ///   → GenChain.forgetGateBack?      (CHAIN_VIEW_READS / …_DELEGATES)\n\
+      ///   → Gen.asForgetGate?             (CHAIN_VIEW_DELEGATES)\n\
+      ///   → SubtypeVT.asForgetGate?       ⛔ its rule domain was recorded NOWHERE\n\
+      /// ```\n\
+      ///\n\
+      /// Levels 1-3 were generated; level 4 was covered only for the six\n\
+      /// `desc…?` views, so the other nine — including `asForgetGate?`, which\n\
+      /// decides whether `bot` / `mutBorrowDeadRight` / `shrBorrowDeadRight`\n\
+      /// are served at all — were **hand-transcribed** into `subtype-trans` and\n\
+      /// unchecked. RULE 65 says the construct → arm correspondence comes from\n\
+      /// the view an arm matches on; this is the last level of that chain.\n\
+      ///\n\
+      /// An empty rule list means the branch is inactive (`none`) — a positive\n\
+      /// statement. ⛔ Two non-polarity statuses exist and both are loud:\n\
+      /// `delegates` means the view hands off to the named `SubtypeT.…?` views\n\
+      /// rather than casing on `SubtypeT` itself (so the chain continues one\n\
+      /// level down), and `UNRESOLVED` means neither — `tests/lean_facts.rs`\n\
+      /// rejects the latter. Neither is ever a silent omission.\n\
+      pub const VIEW_RULE_DOMAIN: &[(&'static str, &'static str, &'static [&'static str])] = &[\n    "
+      ++ String.intercalate ",\n    " vrdRows.toList ++ "];\n")
   -- premise families of the ADT-family rules
   let mut premRows : Array String := #[]
   for r in adtRules do

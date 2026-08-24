@@ -405,6 +405,12 @@ supports route (i) as stated (the elim is genuinely the tail element). -/
 
 /-! # §T17 — THE DECLINE-SET SERVING ARM: soundness, machine-checked
 
+⛔ RETIRED — the sentence below says *"`composeFuel`'s **eighteen** arms"*.  The dispatch
+is **nineteen**-way (`composeMutLoanRightInv` at position 18).  ⭐ The decline set is
+covariant, and `composeMutLoanRightInv` is invariant-only, so it is `none` there by
+construction (`DeclineSpec.composeMutLoanRightInv_none_cov`, `rfl`) — the *set* described
+below is therefore unchanged, and only the count is wrong.
+
 **The question.**  `composeFuel`'s eighteen arms all decline on the *decline set*
 (laneer2 §37): covariant reachable normalised chains whose right end is a
 forget-gate rule, on which every earlier endpoint guard declined, and on which
@@ -863,7 +869,9 @@ theorem forgetGateBackWalk?_interiorFree_none (hD : D.WellFormed)
     `m` and every budget `X`.  ⇒ "`WalkTotal` on every reachable chain" is not an
     open statement to be proved by a `Reachable` induction; it is **refuted**.
     The exclusion must be stated **conditionally**, on the other eighteen arms
-    having declined.
+    having declined.  ⛔ RETIRED — "the other **eighteen**".  The dispatch is
+    nineteen-way (`composeMutLoanRightInv`, position 18), so "the other arms" is
+    **eighteen of nineteen**, one more conjunct than this line was written to name.
 
     ⭐ And the reason is an **endpoint** reason, not a budget reason: the three
     forget-gated rules pin their right endpoint to `.bot` / `.mutBorrow` /

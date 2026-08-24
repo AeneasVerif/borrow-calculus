@@ -1495,6 +1495,36 @@ impl Ctx {
             && self.as_mut_loan_blk_elem(blk)
     }
 
+    /// **`Gen.asShrLoanBlk?`** (`Step/Loans.lean:964`) — the exact shared mirror
+    /// of `as_mut_loan_blk_elem`: `| base h => (Gen.base h).asShrLoan?` plus a
+    /// `| subst … | shrLoan α₀ σ₀ => some …` arm, so it reads a **block over a
+    /// `.shrLoan` declared type**.  (`flip`/`both`/`declSub` decline.)
+    fn as_shr_loan_blk_elem(&mut self, e: &Elem) -> bool {
+        match e {
+            Elem::B(_) => self.ehead(e) == Head::R(Rule::ShrLoan),
+            Elem::S(b) => self.vals.tag(b.sigma) == Tag::ShrL,
+            _ => false,
+        }
+    }
+
+    /// **`GenChain.shrEndReadArm?`** (`Step/Loans.lean:2525`) — the shared twin
+    /// of `end_read_arm`, landed together with the fold in `asShrLoanRight?`.
+    ///
+    /// ```text
+    /// match p, g, blk with
+    /// | .covariant, g, blk =>
+    ///     match g.asShrLoanRightLast?, blk.asShrLoanBlk? with
+    ///     | some wg, some wb => some …
+    ///     | _, _ => none
+    /// | .contravariant, _, _ => none
+    /// | .invariant,     _, _ => none
+    /// ```
+    fn shr_end_read_arm(&mut self, g: &Elem, blk: &Elem) -> bool {
+        self.epol(g) == COV
+            && self.desc_fires(g, Rule::ShrLoanRight, Rule::ShrLoanDeadLeft)
+            && self.as_shr_loan_blk_elem(blk)
+    }
+
     /// **`GenChain.asMutLoanSame?`** (`Step/Loans.lean:2355`), ported **with the
     /// R1 fold**.
     ///
@@ -1514,10 +1544,11 @@ impl Ctx {
     /// serve — now **fires**, and the last element is a *block*, which no
     /// last-element rule test can ever see.
     ///
-    /// ⚠⚠ `GenChain.asShrLoanRight?` (`:2486`) was **not** folded: its `.cons`
-    /// none-branch is the literal `| none => none`. That is the real
-    /// mutable/shared asymmetry, and PART IV §17.1's "0 asymmetric" was blind
-    /// to it twice over — see the lane report §20.
+    /// ⚠⚠ `GenChain.asShrLoanRight?` (`:2551`) has **since been folded too** —
+    /// see `as_shr_loan_right`. The mutable/shared asymmetry this comment used
+    /// to record is GONE, and the generated `CHAIN_VIEW_READS` is what caught
+    /// it: the row moved `TAIL → BOTH` on the first regeneration after the
+    /// `armViews` repair. See `reports/report-lanerustfix-generator.md` §5.
     pub fn as_mut_loan_same(&mut self, chain: &[Elem]) -> bool {
         if chain.is_empty() {
             return false;
@@ -1539,32 +1570,30 @@ impl Ctx {
         self.end_read_arm(&g, &blk)
     }
 
-    /// **`GenChain.asShrLoanRight?`** (`Step/Loans.lean:2486`) — the shared
-    /// twin of `as_mut_loan_same`, written out **as a chain-level recursion**
-    /// even though it collapses to a last-element test.
+    /// **`GenChain.asShrLoanRight?`** (`Step/Loans.lean:2551`) — the shared
+    /// twin of `as_mut_loan_same`, as a chain-level recursion.
     ///
-    /// ⭐⭐ **This function exists to make an ABSENCE visible.** Read at source,
-    /// its `cons` arm is
+    /// ⭐⭐ **THIS FUNCTION USED TO RECORD AN ABSENCE. THE ABSENCE IS GONE.**
+    /// It was written when the `cons` arm was the literal `| none => none`,
+    /// to make the mutable/shared asymmetry visible to `grep` rather than
+    /// merely true by accident. Read at source **now**:
     ///
     /// ```text
     /// | .cons g t => match t.asShrLoanRight? with
-    ///                | none   => none        -- ⛔ NO FOLD.  `g` is never read.
+    ///                | none   => match t with
+    ///                            | .single blk => GenChain.shrEndReadArm? g blk  -- ⭐
+    ///                            | .cons _ _   => none
     ///                | some w => …
     /// ```
     ///
-    /// — the literal `| none => none`, where the **mutable** twin
-    /// (`as_mut_loan_same`) falls to `GenChain.endReadArm? g blk`.  That single
-    /// branch **is** the mutable/shared asymmetry (`lanerepair`'s
-    /// `asShrLoanRight_cons_head_irrelevant`).
+    /// — the shared half has been folded exactly like the mutable one, so the
+    /// head `g` **is** a scrutinee and the view reads BOTH ends.
     ///
-    /// ⚠⚠ The model was **behaviourally correct** here before this function
-    /// existed — `desc_fires(chain.last, ShrLoanRight, ShrLoanDeadLeft)` is
-    /// extensionally equal to this recursion — but it was correct **by
-    /// accident of shape**, not by construction: nothing in the model
-    /// represented the `cons` branch, so if Lean ever folds `asShrLoanRight?`
-    /// the model would silently be stale in exactly the way **D7** was.
-    /// Writing the recursion out makes the fold a one-line change and makes the
-    /// asymmetry visible to `grep`, which is how `lanematrix3` located it.
+    /// ⛔ The model was stale here in precisely the way **D7** was, and it was
+    /// stale *because* the generator was blind: nothing regenerated
+    /// `CHAIN_VIEW_READS` while `armViews` was silently emitting `&[]`, so the
+    /// `TAIL → BOTH` move sat unreported. That is the whole argument for
+    /// owning the generator.
     pub fn as_shr_loan_right(&mut self, chain: &[Elem]) -> bool {
         if chain.is_empty() {
             return false;
@@ -1574,10 +1603,17 @@ impl Ctx {
             let g = chain[0].clone();
             return self.desc_fires(&g, Rule::ShrLoanRight, Rule::ShrLoanDeadLeft);
         }
-        // ⛔ `| none => none` — the head `g` is NOT a scrutinee.  If this ever
-        // gains an `endReadArm?`-style alternative, add it HERE and update
-        // `chain_view_fold_asymmetry` in `tests/instrument_audit.rs`.
-        self.as_shr_loan_right(&chain[1..])
+        if self.as_shr_loan_right(&chain[1..]) {
+            return true;
+        }
+        // ⭐ The fold's second alternative: only when the tail is a SINGLE
+        // element, mirroring `as_mut_loan_same`.
+        if chain.len() != 2 {
+            return false;
+        }
+        self.arm_ends |= ENDS_HEAD;
+        let (g, blk) = (chain[0].clone(), chain[1].clone());
+        self.shr_end_read_arm(&g, &blk)
     }
 
     /// The chain's HEAD, recording that this call consulted it.
@@ -1656,6 +1692,47 @@ impl Ctx {
         let g = self.head_elem(chain);
         self.arm_ends |= ENDS_TAIL;
         self.mlr_last_elem(&g) && self.mut_loan_chain(&chain[1..])
+    }
+
+    /// **`GenChain.asMutLoanRight?` run on the FORWARD halves** —
+    /// `InvSplit.GenChain.covHalfS w.1`, the guard of `composeMutLoanRightInv`.
+    ///
+    /// ⚠⚠ Not the same test as `as_mut_loan_right`. At `invariant`, an element
+    /// carries two independent derivations, and `covHalfS` projects out the
+    /// **forward** one — so the rule to read is `ehalf_rules(e).0`, never
+    /// `ehead`, which collapses to `Head::Mixed` whenever the halves differ
+    /// (they nearly always do, since they run in opposite directions). This is
+    /// D5's species, and reading `ehead` here would make the arm unreachable.
+    ///
+    /// The projected chain is covariant by construction, so no `epol` test
+    /// appears below; the caller checks the *original* chain is invariant.
+    fn mlr_last_fwd(&mut self, e: &Elem) -> bool {
+        matches!(e, Elem::B(_)) && self.ehalf_rules(e).0 == Some(Rule::MutLoanRight)
+    }
+
+    /// `GenChain.asMutLoan?` on the forward halves. See `mlr_last_fwd`.
+    fn mut_loan_chain_fwd(&mut self, chain: &[Elem]) -> bool {
+        chain
+            .iter()
+            .all(|e| self.ehalf_rules(e).0 == Some(Rule::MutLoan))
+    }
+
+    /// `as_mut_loan_right`, including §64's row 3, over the forward halves.
+    fn as_mut_loan_right_fwd(&mut self, chain: &[Elem]) -> bool {
+        if chain.is_empty() {
+            return false;
+        }
+        if chain.len() == 1 {
+            let e = chain[0].clone();
+            self.arm_ends |= ENDS_HEAD | ENDS_TAIL;
+            return self.mlr_last_fwd(&e);
+        }
+        if self.as_mut_loan_right_fwd(&chain[1..]) {
+            return true;
+        }
+        let g = self.head_elem(chain);
+        self.arm_ends |= ENDS_TAIL;
+        self.mlr_last_fwd(&g) && self.mut_loan_chain_fwd(&chain[1..])
     }
 
     /// **`GenChain.asMutLoanRightFirstScan?`** (`MutLoanRight.lean:696`) — the
@@ -2009,6 +2086,47 @@ impl Ctx {
                         if r.is_forget_right() {
                             return Ok("composeForgetGateContra".into());
                         }
+                    }
+                }
+            }
+        }
+        // ⭐⭐ **THE NINETEENTH ARM — `composeMutLoanRightInv`.**
+        //
+        // `SubtypeTCompose.lean:1804`, dispatched between `composeForgetGateInv`
+        // and `composeLoanCancel`. ⛔ It was **absent from `COMPOSE_ARMS`
+        // entirely** while the facts file was stale, so no model run to date
+        // could see the territory it serves: `Hinvgate`'s second server.
+        //
+        //     cases p | covariant => none | contravariant => none
+        //     | invariant =>
+        //         forgetGateBack? … w.1.reverse.covHalf hwb        -- FIRST.bwd
+        //         mutLoanRightForgetOr? … (covHalfS w.1)           -- not modelled
+        //         asMutLoanRight?       … (covHalfS w.1)           -- FORWARD halves
+        //
+        // Two facts the 18-arm model could not state:
+        //
+        // * it reads the chain's **first** element's BACKWARD half as a forget
+        //   gate — the same half `composeForgetGateInv` reads there (D5) — but
+        //   it does NOT require the last element's forward half to be a gate.
+        //   That is exactly the complement `composeForgetGateInv` declines on,
+        //   which is why it sits immediately after it;
+        // * on the forward halves it wants `asMutLoanRight?`, i.e. a mutable-loan
+        //   **gate** plus a structural `mutLoan` run (§64 row 3 included), NOT a
+        //   forget gate. So `Hinvgate` is served at its second server by a
+        //   `mutLoanRight` chain, not by a second forget-gated end.
+        //
+        // ⚠ The `mutLoanRightForgetOr?` half is modelled as satisfied, exactly
+        // as it is for arm 13 (`as_mut_loan_right`).
+        self.arm_ends = 0;
+        {
+            let first = self.head_elem(chain);
+            if let Elem::B(_) = first {
+                if self.epol(&first) == INV {
+                    let (_, fb) = self.ehalf_rules(&first);
+                    if fb.is_some_and(|r| r.is_forget_right())
+                        && self.as_mut_loan_right_fwd(chain)
+                    {
+                        return Ok("composeMutLoanRightInv".into());
                     }
                 }
             }

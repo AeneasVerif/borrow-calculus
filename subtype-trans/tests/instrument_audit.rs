@@ -18,7 +18,9 @@
 
 use std::collections::BTreeSet;
 
-use subtype_trans::lean_facts::{COMPOSE_ARMS, COMPOSE_ARM_POLARITY, DESC_POLARITY_RULES};
+use subtype_trans::lean_facts::{
+    COMPOSE_ARMS, COMPOSE_ARM_POLARITY, DESC_POLARITY_RULES, VIEW_RULE_DOMAIN,
+};
 
 // ---------------------------------------------------------------------------
 // §1 — the arms `composeFuel` actually dispatches
@@ -50,9 +52,14 @@ const DISPATCHED_ARMS: [&str; 19] = [
     "composeLoanCancel",
 ];
 
-/// **D1.** Arms the generated table omits.  ⚠ May shrink to empty (that is what
-/// `make lean-rust` will do); may never grow.
-const GENERATED_TABLE_OMITS: &[&str] = &["composeMutLoanRightInv"];
+/// **D1 — CLEARED.**  Arms the generated table omits.  ⚠ May shrink to empty
+/// (which `make lean-rust` did); may never grow.
+///
+/// ⭐ Now empty. `composeMutLoanRightInv` is in the regenerated `COMPOSE_ARMS`
+/// at index 17. The list is kept so a future omission has somewhere to be
+/// declared — and the test below now asserts the difference is EXACTLY this
+/// list, so an empty list can no longer be satisfied vacuously.
+const GENERATED_TABLE_OMITS: &[&str] = &[];
 
 #[test]
 fn dispatched_arms_vs_generated_table() {
@@ -68,11 +75,18 @@ fn dispatched_arms_vs_generated_table() {
         "the generated table lists an arm `composeFuel` does not dispatch: {extra:?}"
     );
     let pinned: BTreeSet<&str> = GENERATED_TABLE_OMITS.iter().copied().collect();
-    assert!(
-        missing.is_subset(&pinned),
-        "⛔ the generated arm table has fallen FURTHER behind: {:?} is newly \
-         omitted.  Run `make lean-rust`.",
-        missing.difference(&pinned).collect::<Vec<_>>()
+    // ⭐ EQUALITY, not `is_subset`. With the list empty, `is_subset` would be
+    // satisfied by any table and this audit would pass on a stale file again.
+    assert_eq!(
+        missing, pinned,
+        "the generated arm table no longer omits exactly the pinned set. If it \
+         omits MORE, run `make lean-rust`; if it omits LESS, empty the pin."
+    );
+    assert_eq!(
+        COMPOSE_ARMS.len(),
+        DISPATCHED_ARMS.len(),
+        "the generated table and the source transcription disagree on the arm \
+         COUNT even though their SETS match — a duplicate or an ordering bug"
     );
 }
 
@@ -84,12 +98,15 @@ fn dispatched_arms_vs_generated_table() {
 /// "the model reproduces this arm's guards" assertions are **vacuous** for
 /// these, so no coverage conclusion may be reported for them.
 ///
-/// `composeAdt` guards through `composeHeader` (`SubtypeTCompose.lean:409`),
-/// which calls `GenChain.asAdtHeader?` and `GenChain.asAdtArg?` — neither name
-/// survives `armViews`' `.as`/`Front?`/`orget` filter
-/// (`RustGen/ToRust.lean:334-357`) because the *body* of `composeAdt` names
-/// `composeHeader`, not the views.
-const ARMS_WITH_NO_RECORDED_GUARD: &[&str] = &["composeAdt"];
+/// ⭐ **NOW EMPTY — and the generator can no longer produce a member.**
+///
+/// `composeAdt` guards through `composeHeader` (`SubtypeTCompose.lean`), which
+/// calls `GenChain.asAdtHeader?` and `GenChain.asAdtArg?`. The *body* of
+/// `composeAdt` names `composeHeader`, not the views, so no widening of a
+/// name filter could ever have reached them — `armViews` now resolves through
+/// `Option`-returning guard helpers and **throws** rather than emit `&[]`.
+/// See `reports/report-lanerustfix-generator.md` §3.
+const ARMS_WITH_NO_RECORDED_GUARD: &[&str] = &[];
 
 #[test]
 fn arms_the_generator_records_no_guard_for() {
@@ -100,11 +117,23 @@ fn arms_the_generator_records_no_guard_for() {
         .collect();
     eprintln!("[audit §2] arms with `&[]` recorded guards (cross-check VACUOUS): {blind:?}");
     let pinned: BTreeSet<&str> = ARMS_WITH_NO_RECORDED_GUARD.iter().copied().collect();
-    assert!(
-        blind.is_subset(&pinned),
-        "⛔ a NEW arm has become guard-invisible: {:?}",
-        blind.difference(&pinned).collect::<Vec<_>>()
+    assert_eq!(
+        blind, pinned,
+        "the set of guard-invisible arms is not the pinned set. `armViews` \
+         throws rather than emit `&[]`, so a member here means the generator \
+         was bypassed or the facts file is hand-edited."
     );
+    // ⛔ And no arm may carry the explicit unresolved marker either: an
+    // `UNKNOWN:` row is loud by design, but it is still not a checked guard.
+    for (a, _, views) in COMPOSE_ARM_POLARITY {
+        for v in *views {
+            assert!(
+                !v.starts_with("UNKNOWN:"),
+                "arm `{a}` records an UNRESOLVED guard `{v}`; the cross-check \
+                 cannot examine it. Teach `armViews` how this arm guards."
+            );
+        }
+    }
     // …and the arms the table does not mention at all are equally invisible.
     let mentioned: BTreeSet<&str> = COMPOSE_ARM_POLARITY.iter().map(|(a, _, _)| *a).collect();
     for a in DISPATCHED_ARMS {
@@ -125,6 +154,10 @@ fn arms_the_generator_records_no_guard_for() {
 /// **D6.**  `(arm, recorded guard, guard actually called)` — read at source.
 /// A recorded name that is a *different function* makes the cross-check worse
 /// than vacuous: it checks the model against the arm's **predecessor**.
+/// ⭐ **D6 — CLEARED by regeneration.** Both rows below now record the `…Scan…`
+/// variants. The pins are kept because the test asserts, for each, that the
+/// table names the ACTUAL guard and NOT the predecessor — so a regression to
+/// the stale name is a failure rather than a silent pass.
 const STALE_GUARD_NAMES: &[(&str, &str, &str)] = &[
     (
         "composeMutLoanRightContra",
@@ -157,55 +190,103 @@ fn arms_whose_recorded_guards_are_stale() {
                 "the table now names BOTH — investigate before trusting either"
             );
         } else {
-            eprintln!("[audit §3] ✅ `{arm}` no longer recorded against `{recorded}` (table regenerated?)");
+            eprintln!("[audit §3] ✅ `{arm}` no longer recorded against `{recorded}` (table regenerated)");
+            // ⭐ Non-vacuity: it is not enough that the stale name is gone —
+            // the ACTUAL guard must be what the table records, or the row has
+            // simply been emptied.
+            assert!(
+                row.2.contains(actual),
+                "`{arm}` no longer records the stale `{recorded}`, but neither \
+                 does it record the guard it actually calls, `{actual}`. The \
+                 row has been emptied, not repaired."
+            );
         }
     }
 }
 
 // ---------------------------------------------------------------------------
-// §4 — ⭐ THE CONSTRUCTOR → ARM LINK IS NOWHERE IN THE GENERATED DATA
+// §4 — ⭐ THE CONSTRUCTOR → ARM LINK IS NOW GENERATED (`VIEW_RULE_DOMAIN`)
 // ---------------------------------------------------------------------------
 
-/// The element views the model's readability matrix relies on **whose
-/// `SubtypeT`-constructor domain no generated table records**.
+/// ⭐ **CLEARED.** These are the views whose `SubtypeT`-constructor domain used
+/// to be hand-transcribed into `subtype-trans` and therefore unchecked —
+/// including `SubtypeVT.asForgetGate?`, the link that decides whether `bot` /
+/// `mutBorrowDeadRight` / `shrBorrowDeadRight` are served at all.
 ///
-/// `DESC_POLARITY_RULES` is the *only* generated table that maps a view to the
-/// rules it reads, and it covers **six** views.  For every other view the
-/// model's rule domain is **hand-transcribed from Lean source** and is not
-/// machine-cross-checked — including `SubtypeVT.asForgetGate?`, which is the
-/// link that decides whether `bot` / `mutBorrowDeadRight` /
-/// `shrBorrowDeadRight` are served at all.
-const VIEWS_WITH_NO_GENERATED_RULE_DOMAIN: &[&str] = &[
-    "SubtypeVT.descBox?",
-    "SubtypeVT.descTuple?",
-    "SubtypeVT.descMutLoan?",
-    "SubtypeVT.descShrLoan?",
-    "SubtypeVT.descMutBorrow?",
-    "SubtypeVT.descShrBorrow?",
-    "SubtypeVT.adtHeader?",
-    "SubtypeVT.asForgetGate?",      // ⭐ the gate family's whole domain
-    "SubtypeVT.asForgetGateFirst?", // ⭐ its contravariant mirror
-];
+/// `VIEW_RULE_DOMAIN` (`RustGen/ToRust.lean::viewRuleDomain`) now runs the
+/// `DESC_POLARITY_RULES` extraction over **every** `SubtypeVT.…?` in the
+/// environment, so the list is empty and the test below asserts coverage
+/// instead of absence.
+///
+/// ⚠ RULE 84 on the patch that proposed this: two of its nine expected views,
+/// `SubtypeVT.descBox?` and `SubtypeVT.descTuple?`, **do not exist**. What
+/// exists is `SubtypeVT.descBox` / `descTuple` — total descent functions, no
+/// `?`, not `Option`-returning views. They are dropped rather than "restored".
+const VIEWS_WITH_NO_GENERATED_RULE_DOMAIN: &[&str] = &[];
 
 #[test]
-fn the_constructor_to_arm_link_is_not_generated() {
+fn the_constructor_to_arm_link_is_generated() {
     let with_domain: BTreeSet<&str> = DESC_POLARITY_RULES.iter().map(|(v, _, _)| *v).collect();
+    let wide: BTreeSet<&str> = VIEW_RULE_DOMAIN.iter().map(|(v, _, _)| *v).collect();
     eprintln!(
-        "[audit §4] views with a GENERATED rule domain ({}): {with_domain:?}",
-        with_domain.len()
+        "[audit §4] DESC_POLARITY_RULES covers {} views; VIEW_RULE_DOMAIN covers {}",
+        with_domain.len(),
+        wide.len()
     );
-    eprintln!(
-        "[audit §4] views whose rule domain is HAND-TRANSCRIBED ({}): {:?}",
-        VIEWS_WITH_NO_GENERATED_RULE_DOMAIN.len(),
-        VIEWS_WITH_NO_GENERATED_RULE_DOMAIN
+    assert!(
+        VIEWS_WITH_NO_GENERATED_RULE_DOMAIN.is_empty(),
+        "the hand-transcribed list is non-empty again: {VIEWS_WITH_NO_GENERATED_RULE_DOMAIN:?}"
     );
-    for v in VIEWS_WITH_NO_GENERATED_RULE_DOMAIN {
-        let short = v.trim_start_matches("SubtypeVT.");
-        assert!(
-            !with_domain.iter().any(|w| w.trim_end_matches('?') == short.trim_end_matches('?')),
-            "⭐ `{v}` now HAS a generated rule domain — remove it from the \
-             hand-transcribed list and route the model through the table"
+    // ⛔ No row may be UNRESOLVED: that is the silent-`&[]` failure mode one
+    // level down, and it is what `viewRuleDomain` exists to make loud.
+    for (v, pol, _) in VIEW_RULE_DOMAIN {
+        assert_ne!(
+            *pol, "UNRESOLVED",
+            "`{v}`'s rule domain could not be resolved at all; the cross-check \
+             is blind to it"
         );
+    }
+    // The wide table must SUBSUME the narrow one — same rules, same polarities.
+    for (v, pol, rules) in DESC_POLARITY_RULES {
+        let row = VIEW_RULE_DOMAIN
+            .iter()
+            .find(|(w, q, _)| w == v && q == pol)
+            .unwrap_or_else(|| panic!("`{v}`@{pol} is in DESC_POLARITY_RULES but not in VIEW_RULE_DOMAIN"));
+        assert_eq!(
+            row.2, *rules,
+            "`{v}`@{pol}: the two generated tables disagree"
+        );
+    }
+    // ⭐ The row the whole four-level chain ends at, pinned.
+    let gate = VIEW_RULE_DOMAIN
+        .iter()
+        .find(|(v, p, _)| *v == "asForgetGate?" && *p == "covariant")
+        .expect("no covariant row for `asForgetGate?`");
+    assert_eq!(
+        gate.2,
+        &["bot", "mutBorrowDeadRight", "shrBorrowDeadRight"],
+        "the forget gate's rule domain changed; `GATE_RULES` in \
+         `tests/decline_search.rs` and `Rule::is_forget_right` must move with it"
+    );
+    let gate_first = VIEW_RULE_DOMAIN
+        .iter()
+        .find(|(v, p, _)| *v == "asForgetGateFirst?" && *p == "contravariant")
+        .expect("no contravariant row for `asForgetGateFirst?`");
+    assert_eq!(
+        gate_first.2,
+        &["bot", "mutBorrowDeadRight", "shrBorrowDeadRight"],
+        "the contravariant gate mirror's rule domain changed"
+    );
+    // …and each fires at EXACTLY one polarity, which is what makes them mirrors.
+    for (v, live) in [("asForgetGate?", "covariant"), ("asForgetGateFirst?", "contravariant")] {
+        for (w, p, rules) in VIEW_RULE_DOMAIN {
+            if w == &v && p != &live {
+                assert!(
+                    rules.is_empty(),
+                    "`{v}` is no longer {live}-only: it reads {rules:?} at {p}"
+                );
+            }
+        }
     }
     // ⭐ And the arm→view→rule chain for arm 15, spelled out, because the
     // supervisor's question turns on it:

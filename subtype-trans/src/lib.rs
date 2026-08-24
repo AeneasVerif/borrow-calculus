@@ -18,6 +18,10 @@ pub mod gen;
 /// Facts read out of the Lean development by `lake exe subtype-trans`.  Generated;
 /// do not edit.  `tests/lean_facts.rs` checks the hand-written model against it.
 pub mod lean_facts;
+/// Chain-level MARKERS (`Gen.IsInvGated`, `GenChain.HoldsInvGated`) and the
+/// containment evaluator. ⛔ The model computes a FIRING DOMAIN; a containment
+/// needs the marker too. See the module docs.
+pub mod markers;
 pub mod measure;
 pub mod probes;
 pub mod reach;

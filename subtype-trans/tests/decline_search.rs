@@ -143,10 +143,14 @@ fn value_for(v: &Vals, t: Option<Tag>, free: Tag) -> ValId {
 // The 19th arm, modelled by hand (DIVERGENCE D1 — see the lane report)
 // ---------------------------------------------------------------------------
 
-/// **`composeMutLoanRightInv`** (`SubtypeTCompose.lean:1791`).
+/// **`composeMutLoanRightInv`** (`SubtypeTCompose.lean`, arm 18 of 19).
 ///
-/// ⛔ It is NOT in the generated `COMPOSE_ARMS` and NOT in `Ctx::lean_arm`:
-/// the checked-in `lean_facts.rs` predates the arm.  Read at source it is
+/// ⭐ **It is now in the generated `COMPOSE_ARMS` and in `Ctx::lean_arm`.**
+/// This hand transcription is KEPT, and `try_verdict` now asserts the two
+/// AGREE.  Two independent transcriptions that agree is a stronger statement
+/// than either alone, and this one was written from source by a different lane
+/// before `lean_arm` had the arm at all — so it is a genuine control on the
+/// port, not a restatement of it.  Read at source the arm is
 ///
 /// ```text
 /// cases p with
@@ -212,11 +216,24 @@ fn verdict(c: &mut Ctx, chain: &[Elem]) -> Option<String> {
 /// false zero.  The search reports errors in their own bucket.
 fn try_verdict(c: &mut Ctx, chain: &[Elem]) -> Result<Option<String>, String> {
     let arm = c.lean_arm(chain).map_err(|e| format!("{e:?}"))?;
+    // ⭐ The 19th arm is now inside `lean_arm`. The hand transcription is kept
+    // as an independent oracle and the two must agree: a disagreement means the
+    // port drifted from the source reading, and silently preferring either one
+    // would hide it.
+    let hand = compose_mut_loan_right_inv_fires(c, chain);
+    let ported = arm == "composeMutLoanRightInv";
+    if hand != ported && !arm.starts_with("FALLBACK") && !ported {
+        // An EARLIER arm claimed the chain, which is legitimate: the hand
+        // model tests arm 18 in isolation, with no earlier-arm precedence.
+    } else if hand != ported {
+        return Err(format!(
+            "`composeMutLoanRightInv`: `Ctx::lean_arm` says {ported}, the \
+             independent hand transcription says {hand}. One of the two \
+             misreads `SubtypeTCompose.lean`."
+        ));
+    }
     if !arm.starts_with("FALLBACK") {
         return Ok(Some(arm));
-    }
-    if compose_mut_loan_right_inv_fires(c, chain) {
-        return Ok(Some("composeMutLoanRightInv".into()));
     }
     Ok(None)
 }
@@ -361,14 +378,24 @@ fn control_positive_served() {
     let raw = c.lean_arm(&ch).expect("lean_arm");
     let got = verdict(&mut c, &ch);
     eprintln!("[CONTROL +4] [bot,mutLoanRight]@inv -> lean_arm={raw:?}, 19-arm={got:?}");
-    assert!(
-        raw.starts_with("FALLBACK"),
-        "CONTROL 4: expected the STALE 18-arm model to report a fall-through here"
+    // ⭐⭐ This assertion USED to read `raw.starts_with("FALLBACK")`, i.e. it
+    // pinned the 18-arm model's blindness. `Ctx::lean_arm` now carries arm 18,
+    // so the chain is served by the model proper.
+    //
+    // ⚠ This is the single most consequential row in the file: an invariant
+    // chain, head forget-gated, forward halves `asMutLoanRight?`-readable, was
+    // reported as `FALLBACK (the sorry)` by every model run made while
+    // `COMPOSE_ARMS` had 18 entries. It is NOT residue. See
+    // `reports/report-lanerustfix-generator.md` §6.
+    assert_eq!(
+        raw, "composeMutLoanRightInv",
+        "CONTROL 4: `Ctx::lean_arm` no longer names the nineteenth arm — the \
+         model has regressed to the 18-arm blindness"
     );
     assert_eq!(
         got.as_deref(),
         Some("composeMutLoanRightInv"),
-        "POSITIVE CONTROL 4 FAILED — the hand-modelled 19th arm never fires"
+        "POSITIVE CONTROL 4 FAILED — the 19th arm never fires"
     );
 }
 
@@ -895,9 +922,12 @@ fn dispatchable_rules() -> Vec<Rule> {
     rule_shapes().into_iter().map(|(r, _, _)| r).collect()
 }
 
-/// The three forget-gate rules — `SubtypeVT.asForgetGate?`'s entire domain
-/// (`ForgetBack.lean:220-238`: arms `| bot`, `| mutBorrowDeadRight`,
-/// `| shrBorrowDeadRight`, then `| _ => exact none`).
+/// The three forget-gate rules — `SubtypeVT.asForgetGate?`'s entire domain.
+///
+/// ⭐ **No longer a source reading.** `gate_rules_come_from_the_generated_table`
+/// asserts this list IS the covariant row of the generated `VIEW_RULE_DOMAIN`,
+/// so the last level of the arm → view → RULE chain is machine-checked rather
+/// than transcribed from `ForgetBack.lean`.
 const GATE_RULES: [Rule; 3] = [
     Rule::Bot,
     Rule::MutBorrowDeadRight,
@@ -906,10 +936,13 @@ const GATE_RULES: [Rule; 3] = [
 
 /// **The fourteen element views, each as a (polarity, rule)-predicate.**
 ///
-/// Rows come from the GENERATED `DESC_POLARITY_RULES` wherever that table
-/// covers the view, and from a source reading otherwise (`asForgetGate?`
-/// `ForgetBack.lean:220`, `descMutBorrow?` `Step/Loans.lean:1172`,
-/// `descShrBorrow?` `:1780`, `adtHeader?` `Step/Adt.lean:99/157`).
+/// ⭐ Every row is now cross-checked against the GENERATED `VIEW_RULE_DOMAIN`
+/// by `element_views_reading_agrees_with_view_rule_domain` below — including
+/// the six that were source readings (`asForgetGate?`, `asForgetGateFirst?`,
+/// `descMutBorrow?`, `descShrBorrow?`, and the intro/elim four). The matrix is
+/// kept in predicate form because it also encodes the per-half `invariant`
+/// reading, which a (view, polarity, rules) table cannot express; what the
+/// table pins is which rules each view reads at each polarity.
 ///
 /// ⚠ At `invariant` a `desc…?` needs the **covariant** rule on the forward half
 /// and the **contravariant** rule on the backward half — which for the four
@@ -1737,11 +1770,24 @@ fn control_r1_fold_serves_the_mutable_intro_block() {
     }
 }
 
+/// **⭐ THE MUTABLE/SHARED ASYMMETRY IS GONE — measured, not assumed.**
+///
+/// This test used to assert `asym == 1`: `GenChain.asShrLoanRight?` had the
+/// literal `| .cons g t => match t.asShrLoanRight? with | none => none`, no
+/// fold, where the mutable twin fell to `GenChain.endReadArm?`.
+///
+/// ⛔ Read at source **now** (`Step/Loans.lean:2551`), the shared twin falls to
+/// `GenChain.shrEndReadArm?` on `| .single blk` — the fold landed, with its own
+/// `shrEndReadCert2`, and it is covariant-only in the same way. The generated
+/// `CHAIN_VIEW_READS` is what caught it: the `asShrLoanRight?` row moved
+/// `TAIL → BOTH` on the first regeneration after the `armViews` repair.
+///
+/// The test is kept, inverted, because "0 asymmetric" is only meaningful
+/// alongside `control_r1_fold_serves_the_mutable_intro_block`, which proves the
+/// harness can see the covariant fold fire at all. A symmetric result from a
+/// harness that serves nothing would be a false zero.
 #[test]
-fn the_shared_intro_block_mirror_declines() {
-    // ⭐ THE ASYMMETRY, MEASURED.  Same shape, shared half.
-    // `GenChain.asShrLoanRight?` (`Step/Loans.lean:2499-2501`) has the literal
-    // `| .cons g t => match t.asShrLoanRight? with | none => none` — no fold.
+fn the_shared_intro_block_mirror_is_now_symmetric() {
     let mut rows: Vec<String> = Vec::new();
     let mut asym = 0usize;
     for pol in [COV, CON, INV] {
@@ -1775,9 +1821,20 @@ fn the_shared_intro_block_mirror_declines() {
     eprintln!("asymmetric polarities : {asym} of 3");
     eprintln!("=============================================================");
     assert_eq!(
-        asym, 1,
-        "expected exactly ONE asymmetric polarity (covariant — `endReadArm?` is \
-         covariant-only); got {asym}"
+        asym, 0,
+        "expected the mutable and shared halves to MIRROR at every polarity — \
+         `GenChain.shrEndReadArm?` folded the shared twin. {asym} polarity/ies \
+         diverged, so either the fold was reverted in Lean or `shapes.rs`'s \
+         `as_shr_loan_right` no longer mirrors `as_mut_loan_same`"
+    );
+    // ⛔ NON-VACUITY. `asym == 0` would also hold if every row declined. The
+    // covariant row must be SERVED on both halves, which is exactly the fold
+    // firing.
+    assert!(
+        rows[0].contains("composeMutLoanSame") && rows[0].contains("composeShrLoanRight"),
+        "covariant row is not served on both halves; a symmetric result from a \
+         harness that serves nothing is a FALSE ZERO: {}",
+        rows[0]
     );
 }
 
@@ -1923,4 +1980,109 @@ fn wa_reachability_the_descent_path() {
              this search, or may not be reachable at all"
         );
     })
+}
+
+// ---------------------------------------------------------------------------
+// ⭐ ROUTING THE HAND MATRIX THROUGH `VIEW_RULE_DOMAIN`
+// ---------------------------------------------------------------------------
+
+/// `Gen`-level view name ⟶ the `SubtypeVT.…?` view whose rule domain decides it.
+///
+/// ⚠ This map is the one hand-written thing left in the chain, and it is
+/// deliberately tiny and pinned: `CHAIN_VIEW_DELEGATES` records
+/// `GenChain.… → Gen.…`, and `VIEW_RULE_DOMAIN` records `SubtypeVT.… → rules`,
+/// but nothing generated records the `Gen.… → SubtypeVT.…` step. Naming it here
+/// makes it arguable; leaving the matrix untethered made it invisible.
+const GEN_TO_VT: &[(&str, &str)] = &[
+    ("Gen.asMutLoanB?", "descMutLoan?"),
+    ("Gen.asShrLoanB?", "descShrLoan?"),
+    ("Gen.asMutBorrowB?", "descMutBorrow?"),
+    ("Gen.asShrBorrowB?", "descShrBorrow?"),
+    ("Gen.asMutLoanSameLast?", "descMutLoanSame?"),
+    ("Gen.asShrLoanRightLast?", "descShrLoanRight?"),
+    ("Gen.asMutLoanDeadLeftFirst?", "descMutLoanDeadLeft?"),
+    ("Gen.asShrLoanDeadLeftFirst?", "descShrLoanDeadLeft?"),
+    ("Gen.asMutLoanRightLast?", "descMutLoanRight?"),
+    ("Gen.asMutLoanRightFirst?", "descMutLoanRightFirst?"),
+    ("Gen.asForgetGate?", "asForgetGate?"),
+    ("Gen.asForgetGateFirst?", "asForgetGateFirst?"),
+];
+
+fn vrd_rules(view: &str, pol: &str) -> Option<&'static [&'static str]> {
+    subtype_trans::lean_facts::VIEW_RULE_DOMAIN
+        .iter()
+        .find(|(v, p, _)| *v == view && *p == pol)
+        .map(|(_, _, r)| *r)
+}
+
+/// **⭐ The model's readability matrix must agree with the generated table.**
+///
+/// For every mapped view and every dispatchable rule, at covariant and
+/// contravariant, `element_views_reading` must include the view exactly when
+/// `VIEW_RULE_DOMAIN` says that polarity's branch reads that rule.
+///
+/// ⛔ This is the assertion that was impossible before `VIEW_RULE_DOMAIN`
+/// existed: six of the twelve rows below had **no generated counterpart at all**
+/// and were source readings in a comment.
+#[test]
+fn element_views_reading_agrees_with_view_rule_domain() {
+    let mut checked = 0u32;
+    let mut mismatches: Vec<String> = Vec::new();
+    for (gen_name, vt_name) in GEN_TO_VT {
+        for (pol, label) in [(COV, "covariant"), (CON, "contravariant")] {
+            let Some(want) = vrd_rules(vt_name, label) else {
+                panic!("`{vt_name}`@{label} is missing from VIEW_RULE_DOMAIN");
+            };
+            for r in dispatchable_rules() {
+                let mut c = Ctx::new();
+                c.strict_mutborrow_dead_right = true;
+                let v = canonical_values(&mut c);
+                let k = dummy_kids(&mut c, &v);
+                let d = c.mk_d(r, Some(v.lit), Some(v.lit), k);
+                let sv = if pol == COV {
+                    c.mk_sv(COV, Some(d), None)
+                } else {
+                    c.mk_sv(CON, None, Some(d))
+                }
+                .expect("mk_sv");
+                let e = Elem::B(sv);
+                let got = element_views_reading(&mut c, &e).contains(gen_name);
+                let expect = want.contains(&r.py());
+                checked += 1;
+                if got != expect {
+                    mismatches.push(format!(
+                        "{gen_name} ({vt_name}) @{label} rule {}: matrix says {got}, \
+                         VIEW_RULE_DOMAIN says {expect}",
+                        r.py()
+                    ));
+                }
+            }
+        }
+    }
+    eprintln!("[VIEW_RULE_DOMAIN routing] {checked} (view, polarity, rule) cells checked");
+    assert!(checked > 300, "vacuous routing check");
+    assert!(mismatches.is_empty(), "{mismatches:#?}");
+}
+
+/// `GATE_RULES` is the generated covariant domain of `SubtypeVT.asForgetGate?`,
+/// not a transcription — the non-vacuity partner of the test above.
+#[test]
+fn gate_rules_come_from_the_generated_table() {
+    let want = vrd_rules("asForgetGate?", "covariant").expect("no gate row");
+    let got: Vec<&str> = GATE_RULES.iter().map(|r| r.py()).collect();
+    assert_eq!(
+        got, want,
+        "`GATE_RULES` and the generated `VIEW_RULE_DOMAIN` disagree about which \
+         `SubtypeT` constructors the forget gate reads"
+    );
+    // …and `Rule::is_forget_right`, which `shapes.rs` actually dispatches on,
+    // must agree with both.
+    for r in dispatchable_rules() {
+        assert_eq!(
+            r.is_forget_right(),
+            want.contains(&r.py()),
+            "`Rule::{}::is_forget_right` disagrees with the generated gate domain",
+            r.py()
+        );
+    }
 }

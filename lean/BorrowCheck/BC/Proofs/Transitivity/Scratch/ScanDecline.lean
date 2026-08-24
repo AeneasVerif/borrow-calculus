@@ -1,6 +1,12 @@
 /-
   BorrowCheck.BC.Proofs.Transitivity.Scratch.ScanDecline —
-  **a scratch measurement, not part of the construction.**
+  **was a scratch measurement; now inside the shipped closure.**
+
+  ⛔ **STALE AS OF THE PROMOTION — this module IS now in the shipped `BC`
+  closure** (`lake build BC`, via `BC/Proofs/Transitivity.lean` →
+  `Scratch/Assembly.lean`).  It stays under `Scratch/` and stays registered in
+  `Scratch.lean`, so it is now checked by **both** targets; but it is no longer
+  "outside the construction", and a change here can redden `lake build BC`.
 
   ⚠⚠ **Does `GenChain.asLoanCancelBlk?` decline the §36.2 wall?**  Asked from the
   `rfl`/decision angle, complementary to the structural `pairContract?` argument.
@@ -39,7 +45,15 @@
 
   No `sorry`, no `axiom`, no `native_decide`.
 -/
-import BorrowCheck.BC.Proofs.Transitivity
+-- ⛔⛔ **`import BorrowCheck.BC.Proofs.Transitivity` REPLACED (lanePromote).**
+-- This file used the umbrella module only for what it re-exports — it cites
+-- none of the ten declarations `Transitivity.lean` itself makes.  But that
+-- import made `Transitivity.lean`, the home of `Subtype.trans`, *upstream* of
+-- `Scratch/Assembly.lean`, so `Subtype.trans` could never be re-pointed at the
+-- coverage theorem without an import cycle.  `Step/BlockCancel` is what §1
+-- actually reads (`Gen.pairContractBlk?`, `Gen.contractShrBlk?`,
+-- `Gen.asShrBorrowBlk?_eq_none_of_src_ne`).  Verified: elaborates error-free.
+import BorrowCheck.BC.Proofs.Transitivity.Step.BlockCancel
 
 namespace BorrowCheck.BC
 namespace ScanDecline

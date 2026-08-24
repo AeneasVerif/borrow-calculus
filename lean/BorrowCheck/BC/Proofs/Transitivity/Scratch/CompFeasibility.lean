@@ -50,6 +50,10 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.FieldCounterexample
     Everywhere else `gc`/`rec` is merely *threaded*.
   * Landing the bound would touch **18 `composeFuel` arms** (17 take `rec`; `composeShrBorrow`
     does not), **1 real consumer** (`splice?`), `zeroRec`'s type, and a ~30-file recompile sweep.
+    ⛔ RETIRED — "**18** arms (17 take `rec`)".  The dispatch is **19**-way; the added arm
+    `composeMutLoanRightInv` **does** take `rec`, so the figures are **19 arms, 18 taking
+    `rec`**, `composeShrBorrow` still the sole exception.  ⚠ The blast radius this module
+    was written to price is therefore one arm larger than every estimate below.
   * The blast radius is **unavoidable for this route**: a `Prop` field on `FrozenGC`, or a
     post-hoc `composeFuel_nodes` theorem, is **genuinely circular** — the freeze site
     (`composeForgetGate`, `:1701`) would have to supply a proof *about* `composeFuel` from
@@ -571,7 +575,10 @@ The two theorems below machine-check the Lean side, for **arbitrary** premises �
 witness construction is needed, because the contraction's guard reads nothing but the two
 rules.  Together with `Gen.pairContractBlk?_isSome_of_pairContract?`
 (`Step/BlockCancel.lean:142`) and `GenChain.asLoanCancelBlk?`'s `.cons g (.single h)` arm
-they say: **arm 18, `composeLoanCancel`, fires on both borrow-mirror shapes.** -/
+they say: **arm 18, `composeLoanCancel`, fires on both borrow-mirror shapes.**
+⛔ RETIRED — "arm **18**": `composeLoanCancel` is arm **19** since
+`composeMutLoanRightInv` was inserted at position 18.  The claim is about the arm, not
+its index, so only the number is wrong. -/
 
 /-- **Row 1 of the borrow mirror fires**: `Subtype-SharedBorrow-Dead-Right` followed by
     the matching `Subtype-SharedBorrow` congruence contracts. -/

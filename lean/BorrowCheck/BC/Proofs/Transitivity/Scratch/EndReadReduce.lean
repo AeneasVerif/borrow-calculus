@@ -48,7 +48,13 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.Route2Reach
   still **not known to hold**, and nothing in the tree needs it.  Do not reintroduce
   a consumer of it; use `endReadView_of_normal` / `endReadResidualNormal`.
 
-  Additive, `Scratch/` only.  No `sorry`, no `axiom`, no `native_decide`.
+  Additive.  ⛔ **STALE AS OF THE PROMOTION — this module IS now in the shipped `BC`
+  closure** (`lake build BC`, via `BC/Proofs/Transitivity.lean` →
+  `Scratch/Assembly.lean`).  It stays under `Scratch/` and stays registered in
+  `Scratch.lean`, so it is now checked by **both** targets; but it is no longer
+  "outside the construction", and a change here can redden `lake build BC`.
+
+   No `sorry`, no `axiom`, no `native_decide`.
 -/
 
 namespace BorrowCheck.BC

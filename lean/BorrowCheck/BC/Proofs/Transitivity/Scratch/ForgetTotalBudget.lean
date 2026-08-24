@@ -705,7 +705,13 @@ theorem declineSet_iff_walk_none {a b : Value} (hD : D.WellFormed)
   | none => simp [hv]
   | some v => simp [hv]
 
-/-! ## ⭐⭐⭐ §44 — THE FULL EIGHTEEN-WAY DECLINE SET, AND WHY IT COLLAPSES TO ONE `dite`
+/-! ## ⭐⭐⭐ §44 — THE FULL NINETEEN-WAY DECLINE SET, AND WHY IT COLLAPSES TO ONE `dite`
+
+⛔ RETIRED — this heading read *"THE FULL EIGHTEEN-WAY DECLINE SET"*.  ⭐ **The dispatch is
+nineteen-way**: `composeMutLoanRightInv` sits at position 18 of `composeFuel`'s cascade,
+between `composeForgetGateInv` and `composeLoanCancel`.  The supervisor's quotation below is
+preserved verbatim as the historical record — it said "eighteen" and was accurate when
+written; it is **not** accurate now, and `AllArmsDecline` states nineteen conjuncts.
 
 The supervisor's decline set is *"chains on which every one of `composeFuel`'s eighteen
 dispatch arms answers `none`"* — the set on which the `sorry` at
@@ -713,7 +719,7 @@ dispatch arms answers `none`"* — the set on which the `sorry` at
 order, and `DeclineFull` adds the three domain guards (`Reachable`, `Fresh`, `Normalised`)
 without which — RULE 59 — the object is worthless.
 
-⭐ But the *content* of the set is far smaller than eighteen conditions, and §43–§45 of
+⭐ But the *content* of the set is far smaller than nineteen conditions, and §43–§45 of
 `reports/report-laneer-forget-total-refute.md` traces the collapse at source:
 
 * `globalCoverageA` (`Scratch/Assembly.lean:429`) needs only `Hgated` (H1) and `Hgate` (H3);
@@ -730,13 +736,24 @@ without which — RULE 59 — the object is worthless.
 ⇒ **the whole decline set is `FrozenGC.splice?`'s single classical `dite`
 (`ForgetBack.lean:1348`) failing, at an element whose LEFT endpoint is a `mutBorrow`.** -/
 
-/-- **The eighteen guards, all `none`** — verbatim in `composeFuel`'s dispatch order
-    (`SubtypeTCompose.lean:1904-2029`).  This is the literal fall-through condition.
+/-- **The nineteen guards, all `none`** — verbatim in `composeFuel`'s dispatch order
+    (read at source off `composeFuel`'s `match` cascade, not off any comment).  This is the
+    literal fall-through condition.
 
-    ⚠ **MAINTENANCE**: `lanec2`'s pending 19-way landing adds `composeMutLoanRightInv`
-    between arms 14 and 15.  When it lands, add the corresponding `= none` conjunct here;
-    every result below is stated against the *gated* arms (13–17) and the splice, so none of
-    them changes — only this list grows. -/
+    ⛔ RETIRED — this docstring said *"**The eighteen guards, all `none`** … ⚠
+    **MAINTENANCE**: `lanec2`'s pending 19-way landing adds `composeMutLoanRightInv`
+    between arms 14 and 15.  When it lands, add the corresponding `= none` conjunct here"*.
+    ⭐ The landing **has** happened, and the maintenance note's *position* was wrong:
+    `composeMutLoanRightInv` dispatches at **position 18**, between `composeForgetGateInv`
+    and `composeLoanCancel` — never between 14 and 15.  The conjunct is now present at that
+    position, so this definition is again the literal fall-through condition rather than a
+    strictly weaker one.  As the retired note correctly predicted, **nothing below changed**:
+    every result is stated against the *gated* arms and the splice, and only this list grew.
+
+    ⚠ The per-arm table in §44.1 below still numbers `composeLoanCancel` **18**, its
+    historical number; the new arm is listed there as `18ʹ`.  That is deliberate — the
+    numbering is cited from elsewhere and is **not** renumbered here.  Count dispatch
+    positions against `composeFuel` itself, never against the table. -/
 def AllArmsDecline {p : Variance} {a b : Value} (hD : D.WellFormed)
     (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
     (c : GenChain D Δ Γ p a b) (hr : c.Reachable) (hf : c.Fresh)
@@ -758,6 +775,7 @@ def AllArmsDecline {p : Variance} {a b : Value} (hD : D.WellFormed)
   composeForgetGate hD hwa c w rec = none ∧
   composeForgetGateContra hD hwb c w rec = none ∧
   composeForgetGateInv hD hwa hwb c w rec = none ∧
+  composeMutLoanRightInv hD hwa hwb c hr hf w rec = none ∧
   composeLoanCancel hwa hwb c hr hf w rec = none
 
 /-- ⭐ **THE DECLINE SET, `Fresh`-guarded.**  The object `laneep2` must inhabit and `laneb2`
@@ -806,13 +824,29 @@ below by `rfl` rather than asserted.
 | 15 | `composeForgetGate` | `cases p`; **covariant** only: `forgetGateBackOr? hD ⟨X,rec⟩ w.1 hwa` | ⛔ `none` by construction off covariant; ⭐ **THE decline** — walk decline |
 | 16 | `composeForgetGateContra` | `cases p`; **contravariant** only: `forgetGateFrontWalk? hD ⟨X,rec⟩ w.1 hwb` | ⛔/⭐ as 15, front walk |
 | 17 | `composeForgetGateInv` | `cases p`; **invariant** only: `forgetGateBack?` on `w.1.covHalf` **AND** `w.1.reverse.covHalf` | ⛔ `none` by construction off invariant; ⚠ needs BOTH halves |
+| 18ʹ | `composeMutLoanRightInv` | `cases p`; **invariant** only: `forgetGateBack? … w.1.reverse.covHalf hwb`, **then** `mutLoanRightForgetOr? ⟨X,rec⟩ (InvSplit.GenChain.covHalfS w.1)`, **then** `asMutLoanRight? (InvSplit.GenChain.covHalfS w.1)` | ⛔ `none` by construction off invariant (`DeclineSpec.composeMutLoanRightInv_none_cov` / `_none_contra`, both `rfl`); ⚠ **THREE ways to decline** on invariant — two walks and a view |
 | 18 | `composeLoanCancel` | `GenChain.asLoanCancelBlk? w.1` | no adjacent pair admits a local rewrite |
+
+⛔ **The row labelled `18ʹ` is `composeFuel`'s TRUE eighteenth arm, and `composeLoanCancel`
+is its nineteenth.**  The numbers in the left column are *not* renumbered: they are cited
+from elsewhere and the shared-file convention here is preserve-don't-tidy.  ⚠ Never read a
+dispatch position off this column — read it off `composeFuel`'s `match` cascade.
 
 ⭐ **The load-bearing reading (RULE 39-style: the guard is not the whole story).**  Rows 3
 and 4 decline through a *classical `dite`* as well as through their views, and rows 13–16
 decline through a **walk** that runs `forgetBack` — so `.isSome = false` there does **not**
 mean "the shape is wrong".  Rows 1–12 and 18 are pure shape mismatches; **rows 13–16 are the
-only ones that can decline on a chain of the RIGHT shape**, and that is the decline set. -/
+only ones that can decline on a chain of the RIGHT shape**, and that is the decline set.
+
+⛔ RETIRED — *"rows 13–16 are the **only** ones that can decline on a chain of the RIGHT
+shape"*.  Read off the arms at source, the walk-declining rows are **13–17 and 18ʹ**: row 17
+(`composeForgetGateInv`) runs `forgetGateBack?` on *both* covariant halves, and row 18ʹ
+(`composeMutLoanRightInv`) runs `forgetGateBack?` on the reversed half **and**
+`mutLoanRightForgetOr?` on `covHalfS` before its view.  Both are invariant-only, so on
+covariant and contravariant chains they are `none` by construction and the sentence's
+arithmetic is unaffected **at those two polarities** — which is where every result below is
+stated.  ⚠ At `invariant` the decline set is correspondingly larger than the sentence
+suggests; nothing below relies on it being smaller. -/
 
 /-- ⛔ **Arm 14 is `none` on every covariant chain, by construction.** -/
 theorem composeMutLoanRightContra_none_cov {a b : Value} (hwa : a.WellFormed D Δ)

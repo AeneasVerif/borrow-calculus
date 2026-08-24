@@ -1,6 +1,12 @@
 /-
   BorrowCheck.BC.Proofs.Transitivity.Scratch.BlockAdjacency —
-  **a scratch experiment, not part of the construction.**
+  **was a scratch experiment; now load-bearing.**
+
+  ⛔ **STALE AS OF THE PROMOTION — this module IS now in the shipped `BC`
+  closure** (`lake build BC`, via `BC/Proofs/Transitivity.lean` →
+  `Scratch/Assembly.lean`).  It stays under `Scratch/` and stays registered in
+  `Scratch.lean`, so it is now checked by **both** targets; but it is no longer
+  "outside the construction", and a change here can redden `lake build BC`.
 
   Item (d), the reachability question left open by
   `reports/report-d-investigation.md` §D.2.4:
@@ -430,7 +436,19 @@ value is the block's left endpoint, so the two compose.
   `asMutLoanSame?` fact, and only `composeLoanCancel` needing the two block-redex
   lemmas of `Scratch/BlockComparison.lean` §8, because `Gen.pairContract?` hides
   its answer behind a classical `dite`.  ⛔ This said *"Eighteen of the nineteen
-  are `rfl`"*: correct before R1's fold, off by one since. -/
+  are `rfl`"*: correct before R1's fold, off by one since.
+
+⚠⚠ **CONJUNCT ORDER ≠ DISPATCH ORDER IN THIS SECTION — do not read positions off it.**
+All six `…_reaches_fallthrough` theorems in this file state their nineteenth arm,
+`composeMutLoanRightInv`, as the **fifteenth** conjunct — immediately after
+`composeMutLoanRightContra` and before `composeForgetGate`.  `composeFuel` dispatches it
+at **position 18**, between `composeForgetGateInv` and `composeLoanCancel`
+(read off `composeFuel`'s own `match` cascade).  ⭐ Nothing is weaker for it: a
+conjunction is order-insensitive, all nineteen arms are present, and each theorem's
+`refine` term lines up with the order actually written.  ⛔ Recorded and deliberately
+NOT tidied (`DOSSIER-comment-decay` §H/§P: preserve-don't-tidy) — reordering the
+conjuncts would be a statement edit with no gain in strength, and the conjunct indices
+are cited from other reports. -/
 
 section FallThrough
 variable {T_d : TypeDecl} {α₀ : Option Lifetime} {σ₀ : Value}

@@ -1,7 +1,13 @@
 /-
   Scratch.Hole11 — HOLE 11 (`gated_cons`) of `Scratch/GlobalCoverage.lean`.
 
-  Additive, `Scratch/` only.  No `sorry`, no `axiom`, no `native_decide`.
+  Additive.  ⛔ **STALE AS OF THE PROMOTION — this module IS now in the shipped `BC`
+  closure** (`lake build BC`, via `BC/Proofs/Transitivity.lean` →
+  `Scratch/Assembly.lean`).  It stays under `Scratch/` and stays registered in
+  `Scratch.lean`, so it is now checked by **both** targets; but it is no longer
+  "outside the construction", and a change here can redden `lake build BC`.
+
+   No `sorry`, no `axiom`, no `native_decide`.
   ⛔ `GlobalCoverage.lean` is NOT edited by this file.
 
   ## What this module settles
@@ -504,9 +510,10 @@ theorem gated_cons_cov_borrowGate_borrow
           (SubtypeT.mutBorrow (v₀ := .mutBorrow α τ_p τ_c)
             (v₁ := .mutBorrow β τ'_p τ'_c) rfl rfl hge hp hcc))) t)).ViewFires
       hnr hD ctor :=
-  HoleGated.viewFires_of_loanCancel hnr hD ctor
+  HoleGated.viewFires_of_loanCancelBlk hnr hD ctor
     (GlobalCoverage.loanCancel_of_headMoves _ _
-      (Or.inr (pairContract_isSome_borrowGate hdead hfb hpc hc hge hp hcc hD hwa)))
+      (Or.inr (Gen.pairContractBlk?_isSome_of_pairContract? _ _
+        (pairContract_isSome_borrowGate hdead hfb hpc hc hge hp hcc hD hwa))))
 
 end Hole11
 end BorrowCheck.BC

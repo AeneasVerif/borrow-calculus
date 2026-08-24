@@ -70,6 +70,11 @@ theorem wallShape_reachable
 carries **`FlipFree`** as its sixth clause (`SubtypeTReachable.lean:47`), and
 `GenChain.FlipFree` is `pushFlip? = none` elementwise (`PushFlip.lean:239-242`).
 
+⛔ RETIRED — "its eighteen guards".  **`composeFuel` runs NINETEEN guards**
+(`composeMutLoanRightInv` was added at position 18).  ⭐ The argument of this section
+is untouched: it is about the *chain the guards are offered*, not about how many
+there are, so it holds for nineteen exactly as it did for eighteen.
+
 `Gen.pushFlip?` (`PushFlip.lean:95`) has an arm
 
     | .flip (.base h) =>
@@ -119,7 +124,10 @@ theorem normalised_flipFree {p : Variance} {a b : Value}
 /-- ✅✅ **THE CONCLUSION.**  No `Normalised` witness's chain has a flipped
     `base` at its head — so `composeFuel` never dispatches on one.  An
     all-flipped chain of gates is not a shape the eighteen guards are ever
-    offered, whatever they can or cannot read. -/
+    offered, whatever they can or cannot read.
+
+    ⛔ RETIRED — "the eighteen guards": the dispatch is **nineteen**-way.  The
+    conclusion is a statement about the chain, not a count, so it is unaffected. -/
 theorem dispatched_head_not_flipBase {p : Variance} {b x y : Value}
     {h : SubtypeVT D Δ Γ p x y}
     (hnr : (Gen.base (Γ := Γ) h).isRefl? = none)

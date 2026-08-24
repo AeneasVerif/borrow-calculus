@@ -6,6 +6,15 @@
   `Gen.subst`, i.e. whether `Gen.declSub`, `Gen.flip` (at arbitrary depth) and
   `Gen.both` can be admitted, and at what cost.
 
+  ✅ **CHECKED AND LEFT ALONE (`laneA1`).**  "Eighteen" here counts *element views*, not
+  dispatch arms, and it is **not** stale even though the dispatch grew to nineteen.
+  ⭐ RULE 65 in its sharpest form: the arm `composeMutLoanRightInv` added at position 18
+  introduced **no new view** — it consults `GenChain.forgetGateBack?` (already read by
+  arms 15 and 17), `GenChain.mutLoanRightForgetOr?` and `GenChain.asMutLoanRight?` (both
+  already read by arm 13), only on the invariant halves.  ⇒ **arm count and view count
+  move independently**; correcting this line to "nineteen" on the assumption that views
+  track arms would have introduced an error, not removed one.
+
   Companion report: `reports/report-blockctor-scope.md`.
 
   Nothing here is imported by the construction; the module is a measurement

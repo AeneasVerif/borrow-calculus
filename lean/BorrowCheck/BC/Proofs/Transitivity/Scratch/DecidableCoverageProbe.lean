@@ -6,6 +6,11 @@
   coverage obligation: define a finite `Letter` alphabet, model the eighteen
   guards as `Bool` functions of the letter, and discharge coverage by `decide`.
 
+  ⛔ RETIRED — "the eighteen guards".  `composeFuel` dispatches **nineteen**-way
+  (`composeMutLoanRightInv`, position 18).  ⚠ The probe's verdict is a *negative* one
+  (the abstraction lemma fails), and a negative verdict is not weakened by there being
+  one more guard — the refuting pair below is unaffected.
+
   The strategy rests on an *abstraction lemma* — "each guard's answer depends
   only on the letter".  This module tests that lemma.  Everything below is a
   **counterexample** to some naive form of it, or a **control** establishing that

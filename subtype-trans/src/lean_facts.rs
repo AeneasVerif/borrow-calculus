@@ -193,7 +193,7 @@ pub const FORGET_REC_KEY: &[&'static str] = &["BorrowCheck.BC.ForgetState.comp�
 
 /// `composeFuel`'s dispatch arms, in order.  Read from `composeFuel._unary`:
 /// scanning `composeFuel` itself yields zero arms.
-pub const COMPOSE_ARMS: &[&'static str] = &["composeBox", "composeTuple", "composeAdt", "composeField", "composeMutLoan", "composeShrLoan", "composeMutBorrow", "composeShrBorrow", "composeMutLoanSame", "composeShrLoanRight", "composeMutLoanDeadLeft", "composeShrLoanDeadLeft", "composeMutLoanRight", "composeMutLoanRightContra", "composeForgetGate", "composeForgetGateContra", "composeForgetGateInv", "composeLoanCancel"];
+pub const COMPOSE_ARMS: &[&'static str] = &["composeBox", "composeTuple", "composeAdt", "composeField", "composeMutLoan", "composeShrLoan", "composeMutBorrow", "composeShrBorrow", "composeMutLoanSame", "composeShrLoanRight", "composeMutLoanDeadLeft", "composeShrLoanDeadLeft", "composeMutLoanRight", "composeMutLoanRightContra", "composeForgetGate", "composeForgetGateContra", "composeForgetGateInv", "composeMutLoanRightInv", "composeLoanCancel"];
 
 /// `forgetDispatch`'s arms, in order.
 pub const FORGET_ARMS: &[&'static str] = &["forgetFront", "forgetBox", "forgetTuple", "forgetMutLoan", "forgetShrLoan", "forgetMutLoanSame", "forgetShrLoanRight", "forgetMutBorrow", "forgetMutLoanDeadLeft", "forgetShrLoanDeadLeft", "forgetMutLoanRightFront", "forgetAdt", "forgetStructFront", "forgetUnfoldFront"];
@@ -213,7 +213,7 @@ pub const FORGET_ARMS: &[&'static str] = &["forgetFront", "forgetBox", "forgetTu
 pub const COMPOSE_ARM_POLARITY: &[(&'static str, &'static str, &'static [&'static str])] = &[
     ("composeBox", "any", &["GenChain.asBox?"]),
     ("composeTuple", "any", &["GenChain.asTuple?"]),
-    ("composeAdt", "any", &[]),
+    ("composeAdt", "any", &["GenChain.asAdtHeader?", "GenChain.asAdtArg?"]),
     ("composeField", "any", &["GenChain.asAdtField?"]),
     ("composeMutLoan", "any", &["GenChain.asMutLoan?"]),
     ("composeShrLoan", "any", &["GenChain.asShrLoan?"]),
@@ -224,10 +224,11 @@ pub const COMPOSE_ARM_POLARITY: &[(&'static str, &'static str, &'static [&'stati
     ("composeMutLoanDeadLeft", "any", &["GenChain.asMutLoanDeadLeft?"]),
     ("composeShrLoanDeadLeft", "any", &["GenChain.asShrLoanDeadLeft?"]),
     ("composeMutLoanRight", "covariant", &["GenChain.mutLoanRightForgetOr?", "GenChain.asMutLoanRight?"]),
-    ("composeMutLoanRightContra", "contravariant", &["GenChain.mutLoanRightForgetFrontWalk?", "GenChain.asMutLoanRightFirst?"]),
+    ("composeMutLoanRightContra", "contravariant", &["GenChain.mutLoanRightForgetFrontScanWalk?", "GenChain.asMutLoanRightFirstScan?"]),
     ("composeForgetGate", "covariant", &["GenChain.forgetGateBackOr?"]),
     ("composeForgetGateContra", "contravariant", &["GenChain.forgetGateFrontWalk?"]),
     ("composeForgetGateInv", "invariant", &["GenChain.forgetGateBack?"]),
+    ("composeMutLoanRightInv", "invariant", &["GenChain.forgetGateBack?", "GenChain.mutLoanRightForgetOr?", "GenChain.asMutLoanRight?"]),
     ("composeLoanCancel", "any", &["GenChain.asLoanCancelBlk?"])];
 
 /// **Which END of the chain each `GenChain` view constrains**, derived
@@ -249,8 +250,8 @@ pub const CHAIN_VIEW_READS: &[(&'static str, &'static str)] = &[
     ("GenChain.asMutLoanRightFirst?", "HEAD"),
     ("GenChain.asMutLoan?", "BOTH"),
     ("GenChain.asShrLoan?", "BOTH"),
-    ("GenChain.asMutLoanSame?", "TAIL"),
-    ("GenChain.asShrLoanRight?", "TAIL"),
+    ("GenChain.asMutLoanSame?", "BOTH"),
+    ("GenChain.asShrLoanRight?", "BOTH"),
     ("GenChain.asMutLoanDeadLeft?", "HEAD"),
     ("GenChain.asShrLoanDeadLeft?", "HEAD"),
     ("GenChain.asBox?", "BOTH"),
@@ -283,8 +284,8 @@ pub const CHAIN_VIEW_WINDOW: &[(&'static str, &'static str)] = &[
     ("GenChain.asMutLoanRightFirst?", "WINDOW1"),
     ("GenChain.asMutLoan?", "WINDOW1"),
     ("GenChain.asShrLoan?", "WINDOW1"),
-    ("GenChain.asMutLoanSame?", "WINDOW1"),
-    ("GenChain.asShrLoanRight?", "WINDOW1"),
+    ("GenChain.asMutLoanSame?", "WINDOW2"),
+    ("GenChain.asShrLoanRight?", "WINDOW2"),
     ("GenChain.asMutLoanDeadLeft?", "WINDOW1"),
     ("GenChain.asShrLoanDeadLeft?", "WINDOW1"),
     ("GenChain.asBox?", "WINDOW1"),
@@ -316,12 +317,12 @@ pub const CHAIN_VIEW_WINDOW: &[(&'static str, &'static str)] = &[
 /// exist, so an "there is no F-view for mutBorrow" argument would have
 /// been false. The routing is what decides.
 pub const GEN_B_DELEGATES: &[(&'static str, &'static [&'static str])] = &[
-    ("Gen.asBoxB?", &["Gen.asBoxF?", "Gen.asBoxLeF?"]),
+    ("Gen.asBoxB?", &["Gen.asBoxF?", "Gen.asBoxLeF?", "Gen.isRefl?"]),
     ("Gen.asMutBorrowB?", &["Gen.asMutBorrow?", "Gen.asMutBorrowF?"]),
     ("Gen.asMutLoanB?", &["Gen.asMutLoanF?"]),
     ("Gen.asShrBorrowB?", &["Gen.asShrBorrowF?"]),
     ("Gen.asShrLoanB?", &["Gen.asShrLoanF?"]),
-    ("Gen.asTupleB?", &["Gen.asTupleF?", "Gen.asTupleLeF?"])];
+    ("Gen.asTupleB?", &["Gen.asTupleF?", "Gen.asTupleLeF?", "Gen.isRefl?"])];
 
 /// **⚠⚠ The narrow / wide / `…F?` triple, per CHAIN view.**
 ///
@@ -340,7 +341,7 @@ pub const GEN_B_DELEGATES: &[(&'static str, &'static [&'static str])] = &[
 /// ⚠ Whenever a view name appears, this table answers: which of the
 /// narrow / wide / `…F?` triple is it, and which does the dispatch reach?
 pub const CHAIN_VIEW_DELEGATES: &[(&'static str, &'static [(&'static str, &'static str)])] = &[
-    ("GenChain.asMutLoanRight?", &[("Gen.asMutLoanRightLast?", "no-flip-clause")]),
+    ("GenChain.asMutLoanRight?", &[("Gen.asMutLoanRightLast?", "no-flip-clause"), ("Gen.mutLoanRightShift?", "no-flip-clause")]),
     ("GenChain.asMutLoanRightFirst?", &[("Gen.asMutLoanRightFirst?", "no-flip-clause")]),
     ("GenChain.asMutLoan?", &[("Gen.asMutLoanB?", "no-flip-clause")]),
     ("GenChain.asShrLoan?", &[("Gen.asShrLoanB?", "no-flip-clause")]),
@@ -354,8 +355,8 @@ pub const CHAIN_VIEW_DELEGATES: &[(&'static str, &'static [(&'static str, &'stat
     ("GenChain.asShrBorrow?", &[("Gen.asShrBorrowB?", "no-flip-clause")]),
     ("GenChain.asAdtField?", &[("Gen.asAdtField?", "Rec1")]),
     ("GenChain.asAdtArg?", &[("Gen.asAdtArg?", "Rec1")]),
-    ("GenChain.asLoanCancel?", &[]),
-    ("GenChain.asLoanCancelBlk?", &[]),
+    ("GenChain.asLoanCancel?", &[("Gen.pairContract?", "no-flip-clause"), ("Gen.pairStep?", "no-flip-clause")]),
+    ("GenChain.asLoanCancelBlk?", &[("Gen.pairContractBlk?", "no-flip-clause"), ("Gen.pairStep?", "no-flip-clause")]),
     ("GenChain.forgetGateFront?", &[("Gen.asForgetGateFirst?", "no-flip-clause")]),
     ("GenChain.forgetGateBack?", &[("Gen.asForgetGate?", "no-flip-clause")])];
 
@@ -444,6 +445,95 @@ pub const DESC_POLARITY_RULES: &[(&'static str, &'static str, &'static [&'static
     ("descMutLoanRightFirst?", "covariant", &[]),
     ("descMutLoanRightFirst?", "contravariant", &["mutLoanRight"]),
     ("descMutLoanRightFirst?", "invariant", &[])];
+
+/// **⭐ Which `SubtypeT` constructors each `SubtypeVT.…?` view reads, per
+/// polarity.**  The generalisation of `DESC_POLARITY_RULES` from the six
+/// hand-named `desc…?` views to **every** `SubtypeVT` view in the
+/// environment.
+///
+/// ⚠⚠ Why this table exists. The link from a `composeFuel` arm to the
+/// `SubtypeT` constructors it can serve is **four levels deep**:
+///
+/// ```text
+/// composeForgetGate
+///   → GenChain.forgetGateBackOr?    (COMPOSE_ARM_POLARITY)
+///   → GenChain.forgetGateBack?      (CHAIN_VIEW_READS / …_DELEGATES)
+///   → Gen.asForgetGate?             (CHAIN_VIEW_DELEGATES)
+///   → SubtypeVT.asForgetGate?       ⛔ its rule domain was recorded NOWHERE
+/// ```
+///
+/// Levels 1-3 were generated; level 4 was covered only for the six
+/// `desc…?` views, so the other nine — including `asForgetGate?`, which
+/// decides whether `bot` / `mutBorrowDeadRight` / `shrBorrowDeadRight`
+/// are served at all — were **hand-transcribed** into `subtype-trans` and
+/// unchecked. RULE 65 says the construct → arm correspondence comes from
+/// the view an arm matches on; this is the last level of that chain.
+///
+/// An empty rule list means the branch is inactive (`none`) — a positive
+/// statement. ⛔ Two non-polarity statuses exist and both are loud:
+/// `delegates` means the view hands off to the named `SubtypeT.…?` views
+/// rather than casing on `SubtypeT` itself (so the chain continues one
+/// level down), and `UNRESOLVED` means neither — `tests/lean_facts.rs`
+/// rejects the latter. Neither is ever a silent omission.
+pub const VIEW_RULE_DOMAIN: &[(&'static str, &'static str, &'static [&'static str])] = &[
+    ("adtFields?", "delegates", &["SubtypeT.adtFields?"]),
+    ("adtHeader?", "delegates", &["SubtypeT.adtHeader?"]),
+    ("asAdt?", "delegates", &["SubtypeT.asAdt?"]),
+    ("asAdtStructFields?", "covariant", &["adt"]),
+    ("asAdtStructFields?", "contravariant", &[]),
+    ("asAdtStructFields?", "invariant", &[]),
+    ("asBox?", "delegates", &["SubtypeT.asBox?"]),
+    ("asForgetGate?", "covariant", &["bot", "mutBorrowDeadRight", "shrBorrowDeadRight"]),
+    ("asForgetGate?", "contravariant", &[]),
+    ("asForgetGate?", "invariant", &[]),
+    ("asForgetGateFirst?", "covariant", &[]),
+    ("asForgetGateFirst?", "contravariant", &["bot", "mutBorrowDeadRight", "shrBorrowDeadRight"]),
+    ("asForgetGateFirst?", "invariant", &[]),
+    ("asTuple?", "delegates", &["SubtypeT.asTuple?"]),
+    ("cls?", "delegates", &["SubtypeT.cls?"]),
+    ("descMutBorrow?", "covariant", &["mutBorrow"]),
+    ("descMutBorrow?", "contravariant", &["mutBorrow"]),
+    ("descMutBorrow?", "invariant", &["mutBorrow"]),
+    ("descMutLoan?", "covariant", &["mutLoan"]),
+    ("descMutLoan?", "contravariant", &["mutLoan"]),
+    ("descMutLoan?", "invariant", &["mutLoan"]),
+    ("descMutLoanDeadLeft?", "covariant", &["mutLoanDeadLeft"]),
+    ("descMutLoanDeadLeft?", "contravariant", &["mutLoanSame"]),
+    ("descMutLoanDeadLeft?", "invariant", &["mutLoanDeadLeft"]),
+    ("descMutLoanRight?", "covariant", &["mutLoanRight"]),
+    ("descMutLoanRight?", "contravariant", &[]),
+    ("descMutLoanRight?", "invariant", &[]),
+    ("descMutLoanRightFirst?", "covariant", &[]),
+    ("descMutLoanRightFirst?", "contravariant", &["mutLoanRight"]),
+    ("descMutLoanRightFirst?", "invariant", &[]),
+    ("descMutLoanSame?", "covariant", &["mutLoanSame"]),
+    ("descMutLoanSame?", "contravariant", &["mutLoanDeadLeft"]),
+    ("descMutLoanSame?", "invariant", &["mutLoanSame"]),
+    ("descShrBorrow?", "covariant", &["shrBorrow"]),
+    ("descShrBorrow?", "contravariant", &["shrBorrow"]),
+    ("descShrBorrow?", "invariant", &["shrBorrow"]),
+    ("descShrLoan?", "covariant", &["shrLoan"]),
+    ("descShrLoan?", "contravariant", &["shrLoan"]),
+    ("descShrLoan?", "invariant", &["shrLoan"]),
+    ("descShrLoanDeadLeft?", "covariant", &["shrLoanDeadLeft"]),
+    ("descShrLoanDeadLeft?", "contravariant", &["shrLoanRight"]),
+    ("descShrLoanDeadLeft?", "invariant", &["shrLoanDeadLeft"]),
+    ("descShrLoanRight?", "covariant", &["shrLoanRight"]),
+    ("descShrLoanRight?", "contravariant", &["shrLoanDeadLeft"]),
+    ("descShrLoanRight?", "invariant", &["shrLoanRight"]),
+    ("fam?", "delegates", &["SubtypeT.fam?"]),
+    ("mutLoanDeadLeftDead?", "covariant", &["mutLoanDeadLeft"]),
+    ("mutLoanDeadLeftDead?", "contravariant", &[]),
+    ("mutLoanDeadLeftDead?", "invariant", &[]),
+    ("pairContract?", "covariant", &[]),
+    ("pairContract?", "contravariant", &[]),
+    ("pairContract?", "invariant", &[]),
+    ("pairRewrite?", "covariant", &[]),
+    ("pairRewrite?", "contravariant", &[]),
+    ("pairRewrite?", "invariant", &[]),
+    ("shrLoanDeadLeftDead?", "covariant", &["shrLoanDeadLeft"]),
+    ("shrLoanDeadLeftDead?", "contravariant", &[]),
+    ("shrLoanDeadLeftDead?", "invariant", &[])];
 
 /// **Which premises each ADT-family rule admits.**
 ///

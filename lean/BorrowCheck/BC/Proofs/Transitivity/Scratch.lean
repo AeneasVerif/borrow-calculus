@@ -61,6 +61,17 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.DropReflsCons
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.EleventhChain
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FieldBlockWall
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FieldCounterexample
+-- ⚠ RULE 85 DISCHARGED 2026-08-24 09:05 — the temporary de-registration below has
+-- EXPIRED as intended: laneH2 cleared the red and laneH1 independently measured
+-- `UnfGate3` green. Re-registered, together with laneH1's four audited modules.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.UnfGate3
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvGatedServe
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvGatedDispatch
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GatedEndpoints
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GatedReduce
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GatedBorrowRow
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GatedWire
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GatedShrBlockDecline
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FlipFrontGap
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FloorDischarge
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FloorReach
@@ -71,6 +82,7 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetTotalProbe
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FreshAppend
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.FrontWalk
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GatedSurvivors
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GateBridge
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GatePairs
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GlobalCoverage
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HeadGatedReachable
@@ -160,6 +172,14 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.EndReadServe
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.EndElimServe
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Route2Reach
 
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantProvider
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantRecProbe
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantRemeasureStranded
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.DeclPosMutBorrowBlk
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.UnfGate4
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GlobalCoverageHoles
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GatedContraContract
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvContractRow
 /-!
   # `Scratch/` aggregator
 

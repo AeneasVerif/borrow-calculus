@@ -1,6 +1,12 @@
 /-
   BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetCoverage —
-  **a scratch experiment, not part of the construction.**
+  **was a scratch experiment; now load-bearing.**
+
+  ⛔ **STALE AS OF THE PROMOTION — this module IS now in the shipped `BC`
+  closure** (`lake build BC`, via `BC/Proofs/Transitivity.lean` →
+  `Scratch/Assembly.lean`).  It stays under `Scratch/` and stays registered in
+  `Scratch.lean`, so it is now checked by **both** targets; but it is no longer
+  "outside the construction", and a change here can redden `lake build BC`.
 
   §81 of `reports/report-nodes-gate-agent.md`.
 

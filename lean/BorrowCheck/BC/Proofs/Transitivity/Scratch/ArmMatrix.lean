@@ -241,7 +241,10 @@ A two-element chain of §C's mismatch element.  Every chain-level view that
 
 ⚠ What this does and does not establish.  It establishes that **if** such a
 chain reaches the dispatch cascade, **every** arm declines and control reaches
-`SubtypeTCompose.lean:2101`'s `sorry`.  It does **not** establish that such a
+`composeFuel`'s trailing `| none => sorry` (RULE 83: the `sorry` is named by its
+position in `composeFuel`, not by a line number — this said `:2101`, which now
+points at the `composeMutLoanRightInv` arm, thirteen lines above it).  It does
+**not** establish that such a
 chain is `Reachable` and `Fresh` (RULE 59) — that is the inhabitation question
 the sister lanes own.  The chain is however shown to be `NoRefl`, and its
 elements decline `handOut?` and `pushFlip?` (§C.3), so normalisation leaves it
@@ -324,7 +327,16 @@ theorem cMismatch_asMutLoanRight :
 theorem cMismatch_asMutLoanRightFirstScan :
     (cMismatch hle c₀ c₁ hle' d₀ d₁).asMutLoanRightFirstScan? = none := rfl
 
-/-- arms 17/18 — the `invariant` gate readings, on **both** covariant halves. -/
+/-- arms 17/18 — the `invariant` gate readings, on **both** covariant halves.
+
+    ⚠ RULE 65: which arm reads which is not a one-to-one correspondence.
+    **Arm 17** (`composeForgetGateInv`) reads `forgetGateBack?` on `w.1.covHalf`
+    **and** on `w.1.reverse.covHalf`, so it needs *both* theorems below.
+    **Arm 18** (`composeMutLoanRightInv`) opens with `forgetGateBack?` on
+    `w.1.reverse.covHalf` and short-circuits there, so the **second** theorem
+    alone decides it; its two later reads (`mutLoanRightForgetOr?` and
+    `asMutLoanRight?` on `InvSplit.GenChain.covHalfS w.1`) are never reached on
+    this chain and are deliberately not stated. -/
 theorem cMismatch_forgetGateBack_covHalf (hD : D.WellFormed) (gc : FrozenGC D Δ)
     (hw : (Value.mutLoan α τ).WellFormed D Δ) :
     GenChain.forgetGateBack? hD gc

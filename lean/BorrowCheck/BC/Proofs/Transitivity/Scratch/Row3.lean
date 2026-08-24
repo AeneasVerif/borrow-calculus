@@ -1,7 +1,12 @@
 /-
   Scratch.Row3 — is `[mutLoanRight, mutLoan]` at covariant actually residue?
 
-  Additive probe.  Not imported by `BorrowCheck.BC` nor by `Scratch.lean`.
+  Additive probe.  ⛔ **STALE AS OF THE PROMOTION — this module IS now in the shipped `BC`
+  closure** (`lake build BC`, via `BC/Proofs/Transitivity.lean` →
+  `Scratch/Assembly.lean`).  It stays under `Scratch/` and stays registered in
+  `Scratch.lean`, so it is now checked by **both** targets; but it is no longer
+  "outside the construction", and a change here can redden `lake build BC`.
+  (It reaches `BC` via `HoleGated`.)
   No `sorry`, no `axiom`, no `native_decide`.
 
   The post-M4 measurement reports 13 covariant survivors, all of the shape

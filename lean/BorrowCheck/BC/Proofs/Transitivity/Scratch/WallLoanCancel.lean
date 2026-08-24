@@ -93,7 +93,8 @@ theorem wall_asLoanCancelBlk_isSome {α : Option Lifetime} {τ τ' υ : Value}
     (hd : LftDead Γ α) (hsub : SubtypeT D Δ Γ τ' υ) :
     (GenChain.cons (wallHead hin hf)
       (GenChain.single (wallTail hd hsub))).asLoanCancelBlk?.isSome = true :=
-  HoleSegment.loanCancelBlk_of_headMoves _ _ (wallPair_moves hin hf hd hsub)
+  HoleSegment.loanCancelBlk_of_headMoves _ _
+    (Gen.PairMovesBlk_of_PairMoves (wallPair_moves hin hf hd hsub))
 
 /-- ⚠⚠⚠ **THE WALL ITSELF, at its exact endpoints.**  Instantiated to
     `cons → adt` — literally the endpoints of `Scratch/WallReach.lean`'s

@@ -10,20 +10,35 @@
     (composeAdt …).isSome ∨ (composeField …).isSome
   ```
 
-  ⚠⚠ **VERDICT SUPERSEDED — read the RETIRED note below before quoting anything
-  from this header.**  The module was written to conclude: *"FALSE as stated, and
+  ⚠⚠ **VERDICT SUPERSEDED TWICE — read this note before quoting anything from
+  this header.**  The module was written to conclude: *"FALSE as stated, and
   — unlike residuals C and D — the missing hypothesis
   (`harg : (asAdtArg? w.1).isSome`) is NOT suppliable at the caller; a real
   coverage gap, to be NAMED not patched."*
-  ⛔ That verdict rested on `GlobalCoverage.hole15_false_on_wall`, **which is
-  retired** (`HoleGuards`, §RETIRED), and on `composeHeader` running
-  `GenChain.asAdtArg?` against `hd.hdr`.  On `son/adt4-measure` it runs it against
-  the **normalised** chain — `GenChain.normaliseFullFlip`'s `.inr` payload — on
-  which the refl-induced `cons → adt` wall does not arise.
-  ⭐ **What died is the WARRANT, not the claim.**  E has *not* been proved and
-  `harg` has *not* been shown suppliable; the wall counterexample simply no longer
-  demonstrates falsity.  Treat E as **open and unwarranted**, ⛔ and do not cite
-  this file for "E is FALSE".
+
+  ⛔ **(1) The warrant died.**  That verdict rested on
+  `GlobalCoverage.hole15_false_on_wall`, **which is retired** (`HoleGuards`,
+  §RETIRED), and on `composeHeader` running `GenChain.asAdtArg?` against
+  `hd.hdr`.  On `son/adt4-measure` it runs it against the **normalised** chain —
+  `GenChain.normaliseFullFlip`'s `.inr` payload — on which the refl-induced
+  `cons → adt` wall does not arise.
+
+  ⛔ **(2) The gap itself is gone.**  This file used to close by naming *"whether
+  the length ≥ 2 `cons`-left residue is reachable"* as **the** open obstruction.
+  It is not open any more:
+  * `WallDispatch.hole15b_holds` closes the `composeHeader` gate
+    **unconditionally** — it takes only the standard dispatch parameters;
+  * `WallDispatch.hadt_of_hunf` then proves `Assembly.AdtResidual` (this very
+    residual) from **one** hypothesis, `Hunf`: *the header view fires,
+    `composeHeader` succeeds, and at least one endpoint is unfolded ⇒
+    `composeField` succeeds.*
+
+  ⇒ **E is neither false nor a coverage gap: it is exactly `Hunf`, and `Hunf` is
+  open.**  ⛔ Do not cite this file for "E is FALSE", and do not cite it for
+  "the wall's reachability is the obstruction" either.  ⚠ What has *not* been
+  shown, in either direction, is that `harg` is unnecessary; that is recorded in
+  `Assembly.lean`'s own `AdtResidual` docstring and is a separate question from
+  E's truth.
 
   Fixed at source:
   * `composeAdt` and `composeField` (both `SubtypeTCompose.lean`) BOTH
@@ -54,17 +69,20 @@
   The caller `guardsOfViewFires` supplies only the `ViewFires` disjunct
   (`asAdtHeader?` at position 3, `asAdtField?` at 4) — **not** `harg`.  ⚠ **Both**
   disjuncts admit the wall: `asAdtHeader?` via `Value.HasAdtArgs` and
-  `asAdtField?` via `Value.HasAdtFields` (`Step/Fields.lean:36`,
+  `asAdtField?` via `Value.HasAdtFields` (`Step/Fields.lean`,
   `(v = .adt …) ∨ (∃ υs, v = .cons …)`) — both "folded or not".  So `harg` cannot
-  be recovered from either.  The two theorems below make this precise and
-  machine-checked.
+  be recovered from either.  ⛔ **That last sentence is READ AT SOURCE, NOT
+  MACHINE-CHECKED** — this header used to promise *"the two theorems below make
+  this precise and machine-checked"*, and no theorem below does.  The two
+  theorems below are `adtResidual_needs_composeHeader` (E implies the gate) and
+  `handOut?_base_none` (`Normal` does not exclude the wall); neither is about
+  `harg`'s recoverability.
 
-  What IS suppliable (so the gap is exactly the wall, nothing more): a
-  **one-element** header chain always collapses (`GenChain.dropRefls` on
-  `.single` → `.inl`), so `composeHeader` succeeds and E holds there; the residue
-  is length ≥ 2 `cons`-left chains.  Whether that residue is *reachable*
-  (§36.2's `BUILT 65 · refused 65 · UNCLAIMED 65`) is the open obstruction — this
-  file does not resolve it, it names it.
+  ⭐ **Where the live work is.**  E ⟸ `Hunf` (`WallDispatch.hadt_of_hunf`), and
+  `Hunf`'s only unresolved gates are `composeField`'s.  `Scratch/UnfGate3.lean`
+  decides gates 2 and 3 on a concrete chain that is `Reachable` by
+  `GenChain.Reachable.entry`, `Fresh`, and has an unfolded endpoint
+  (`UnfGate3.c'_asAdtField?_isSome`, `UnfGate3.c'_gate3`): **both fire.**
 -/
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleGuards
 
@@ -123,8 +141,12 @@ theorem adtResidual_needs_composeHeader (hD : D.WellFormed)
 
   ⇒ A `Normal` chain may begin with a base `Subtype-ConsAdt`/`Subtype-Cons`
   element, presenting the `cons`-left wall.  `Normal` therefore does NOT rescue
-  residual E, and the reachability of the wall remains the genuine open
-  obstruction (§36.2). -/
+  residual E.  ⚠ **The sentence that used to follow — "and the reachability of
+  the wall remains the genuine open obstruction (§36.2)" — is STALE.**  The gate
+  is closed unconditionally by `WallDispatch.hole15b_holds`, so a
+  non-collapsing `cons`-left header no longer makes anything decline; what
+  remains of E is `Hunf` (`WallDispatch.hadt_of_hunf`), which is about
+  `composeField`, not about this wall. -/
 
 /-- ✅ **Every `.base` element is `Normal`.**  `handOut? (.base _) = none` by
     `rfl`, so `Normal` (elementwise `handOut? = none`) imposes no constraint on

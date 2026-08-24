@@ -58,6 +58,28 @@ import BorrowCheck.BC.Proofs.Transitivity.SubtypeTCompose
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTWitness
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTGhost
 import BorrowCheck.BC.Proofs.Transitivity.ForgetBlock
+-- ⭐⭐ **THE PROMOTION EDGE (lanePromote).**  This single import is what moves
+-- the coverage machinery — `Scratch/Assembly.lean` and the 26 `Scratch/`
+-- modules of its import closure — **into the shipped `BC` closure**, so that a
+-- proof of coverage can discharge `composeFuel`'s `sorry` at all.  Before it,
+-- `Assembly.globalCoverageA` was invisible to `lake build BC` and could not be
+-- cited from here no matter what it proved.
+--
+-- ⚠ **The files deliberately stay under `Scratch/` and stay registered in
+-- `Scratch.lean`.**  Library membership in Lake is decided by the import graph,
+-- not by directory, so nothing needs to move; and because the aggregator entry
+-- is kept, every promoted module is now checked by `lake build BC` **and**
+-- `lake build Scratch`.  That is strictly MORE checking than before — the
+-- failure mode the `lakefile.lean` docstring memorialises (a `Scratch/` module
+-- silently stopping being a standing test) is the *opposite* operation, moving
+-- a file out.  ⛔ Do not "tidy up" by deleting the aggregator entries.
+--
+-- ⚠ **Every `sorry` was left behind, deliberately.**  Of 1690 declarations in
+-- the 27 promoted modules exactly ten were `sorryAx`-tainted, all in
+-- `Scratch/GlobalCoverage.lean`, all leaves with zero consumers anywhere in
+-- `lean/BorrowCheck`; they now live in `Scratch/GlobalCoverageHoles.lean`,
+-- which is **not** imported from here and must never be.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Assembly
 
 namespace BorrowCheck.BC
 

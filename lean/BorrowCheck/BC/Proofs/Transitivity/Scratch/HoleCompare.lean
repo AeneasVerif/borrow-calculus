@@ -1,4 +1,12 @@
-import BorrowCheck.BC.Proofs.Transitivity
+-- ⛔⛔ **`import BorrowCheck.BC.Proofs.Transitivity` REMOVED (lanePromote).**
+-- That import made `Transitivity.lean` — the home of `Subtype.trans` — an
+-- *upstream* module of `Scratch/Assembly.lean`, so `Transitivity.lean` could
+-- never cite the coverage theorem without an import cycle.  Nothing declared in
+-- `Transitivity.lean` itself was used here (it declares ten things; a
+-- full-name *and* dot-notation-suffix scan finds none, and it exports no
+-- instance, `simp` lemma or notation, so name search is exhaustive for it).
+-- The three `Scratch/` imports below already supply everything it transitively
+-- provided.  Verified: this file elaborates error-free without it.
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GlobalCoverage
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleWalk
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HoleGuards
@@ -78,30 +86,39 @@ Stated in **shipped** vocabulary so they do not depend on `GlobalCoverage`;
 ⚠ These say the head is *irrelevant* in these sub-cases — which is why HOLE 12
 is much less than it looks. -/
 
-/-- The shipped-vocabulary form of `GenChain.headMoves`. -/
+/-- The shipped-vocabulary form of `GenChain.headMoves`.
+    ⭐ laneShr: widened in step with it — `pairContract?` → `pairContractBlk?`. -/
 def HeadMoves (g : Gen D Δ Γ p a m) : {b : Value} → GenChain D Δ Γ p m b → Prop
   | _, .single h =>
-      (g.pairStep? h).isSome = true ∨ (g.pairContract? h).isSome = true
+      (g.pairStep? h).isSome = true ∨ (g.pairContractBlk? h).isSome = true
   | _, .cons h _ =>
-      (g.pairStep? h).isSome = true ∨ (g.pairContract? h).isSome = true
+      (g.pairStep? h).isSome = true ∨ (g.pairContractBlk? h).isSome = true
 
 /-- ✅ **A moving head pair puts the whole chain in `asLoanCancel?`.**  The
     shipped-vocabulary restatement of `GlobalCoverage.loanCancel_of_headMoves`
     (HOLE 9, closed), available here without that import. -/
 theorem loanCancel_of_headMoves (g : Gen D Δ Γ p a m)
     (t : GenChain D Δ Γ p m b) (hm : HeadMoves g t) :
-    (GenChain.cons g t).asLoanCancel?.isSome = true := by
+    (GenChain.cons g t).asLoanCancelBlk?.isSome = true := by
   cases t with
   | single h =>
-      rcases (hm : (g.pairStep? h).isSome = true ∨
-          (g.pairContract? h).isSome = true) with hs | hc
-      · exact GenChain.asLoanCancel?_isSome_of_pairStep_single g h hs
-      · exact GenChain.asLoanCancel?_isSome_of_pairContract_single g h hc
+      cases hps : g.pairStep? h with
+      | some r => simp only [GenChain.asLoanCancelBlk?, hps, Option.isSome_some]
+      | none =>
+          rcases (hm : (g.pairStep? h).isSome = true ∨
+              (g.pairContractBlk? h).isSome = true) with hs | hc
+          · rw [hps] at hs; exact absurd hs (by simp)
+          · obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp hc
+            simp only [GenChain.asLoanCancelBlk?, hps, hr, Option.isSome_some]
   | cons h t' =>
-      rcases (hm : (g.pairStep? h).isSome = true ∨
-          (g.pairContract? h).isSome = true) with hs | hc
-      · exact GenChain.asLoanCancel?_isSome_of_pairStep_cons g h t' hs
-      · exact GenChain.asLoanCancel?_isSome_of_pairContract_cons g h t' hc
+      cases hps : g.pairStep? h with
+      | some r => simp only [GenChain.asLoanCancelBlk?, hps, Option.isSome_some]
+      | none =>
+          rcases (hm : (g.pairStep? h).isSome = true ∨
+              (g.pairContractBlk? h).isSome = true) with hs | hc
+          · rw [hps] at hs; exact absurd hs (by simp)
+          · obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp hc
+            simp only [GenChain.asLoanCancelBlk?, hps, hr, Option.isSome_some]
 
 /-- ✅ **HOLE 12 sub-case 3a — the tail already fires `asLoanCancel?`.**  A
     *segment scan* that fires on the tail fires on the whole chain, head
@@ -508,9 +525,9 @@ theorem hole12 (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
   · exact endRead_cons g t hD ctor hnr (Or.inl h)
   · exact endRead_cons g t hD ctor hnr (Or.inr h)
   · have := loanCancel_of_headMoves g t (Hpair (headIsElim_of_asMutLoanDeadLeft t h))
-    exact vf_loanCancel this
+    exact vf_loanCancelBlk this
   · have := loanCancel_of_headMoves g t (Hpair (headIsElim_of_asShrLoanDeadLeft t h))
-    exact vf_loanCancel this
+    exact vf_loanCancelBlk this
   · have := GenChain.asMutLoanRight?_isSome_cons g t h
     exact vf_mutLoanRight this
   · have := GenChain.asLoanCancelBlk?_isSome_cons g t h
@@ -532,7 +549,7 @@ theorem hole13 (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
     (GenChain.cons g t).ViewFires hnr hD ctor := by
   rcases hsi hi with hh | hm
   · exact endRead_cons g t hD ctor hnr (hIntro hh)
-  · exact vf_loanCancel (loanCancel_of_headMoves g t hm)
+  · exact vf_loanCancelBlk (loanCancel_of_headMoves g t hm)
 
 section Audit
 #print axioms BorrowCheck.BC.HoleCompare.noRefl_tail

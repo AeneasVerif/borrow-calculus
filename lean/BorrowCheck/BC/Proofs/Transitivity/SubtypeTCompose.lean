@@ -2542,6 +2542,22 @@ theorem Gen.hasUnfoldBase_of_bridging_of_noDeclSub {D : DeclCtx} {Δ : TyVarCtx}
   H7.  It is kept because it still elaborates and because `Scratch/Route2Reach.lean`
   and `Scratch/EndElimServe.lean` still cite it; **nothing on the mainline path does.**
 
+  ⛔⛔ **DO NOT DELETE THIS SECTION — "dead since R1" IS TRUE OF THE PATH, FALSE OF THE
+  BUILD.**  It was proposed for removal as dead code; `laneA1` checked every consumer
+  before touching anything and the removal would turn `lake build Scratch` **red**.
+  `GenChain.asMutLoanSameEnd?` is not merely *cited* — it is **applied in proof terms**
+  by `Scratch/EndReadServe.lean` (`asMutLoanSameEnd?_isSome_intro_block`,
+  `asMutLoanSameEnd?_isSome_cons`, `asMutLoanSameEnd?_isSome_of_endReadFiresMLB`, which
+  `simp only [GenChain.asMutLoanSameEnd?]` on this very definition), and it occurs in
+  the *statements* of `Route2Reach.asMutLoanSameEnd?_isSome_of_endReadFires_normal` and
+  of `EndElimServe`'s §T-series.  All three modules are imported by the `Scratch`
+  aggregator, i.e. by half of the acceptance check.
+  ⭐ The sentence above is right about the **mainline**: nothing that discharges the
+  `composeFuel` fall-through reads this section.  ⚠ "Unused by the proof" and
+  "unreachable in the build graph" are different properties, and only the first holds.
+  Retiring it means retiring `EndReadServe` and `Route2Reach`'s §T-series with it — a
+  three-module change, not a deletion.
+
   Placed here (upstream of `ViewFires` in `GlobalCoverage`, which reaches this file via
   `BlockAdjacency`) because at the time the shipped `GenChain.asMutLoanSame?` read only
   the LAST element and could not see the intro behind the block.  The certificate

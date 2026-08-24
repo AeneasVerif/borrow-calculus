@@ -136,6 +136,11 @@ and it stopped me from building anything. -/
 dispatch — all eighteen views — and the honest statement of what is proved here
 is exactly §2 and no more.
 
+⛔ RETIRED — "all eighteen views".  The dispatch is **nineteen**-way
+(`composeMutLoanRightInv`, position 18).  ⚠ The correction makes the standing rule
+*harder*, not easier: what §2 proves is still exactly one guard, and the gap to the
+full dispatch is now one arm wider than this paragraph says.
+
 What §2 *does* establish is that the contravariant row is **not** rescued the way
 the covariant thirteen were: there is no row-3 alternative in
 `GenChain.asMutLoanRightFirst?` to reach, and `Gen.mutLoanRightShift?` — which is

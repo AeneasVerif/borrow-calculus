@@ -230,6 +230,23 @@ row above is retained.) -/
 
 /-! ## §8 — ⚠⚠ ALL EIGHTEEN ARMS, ENUMERATED
 
+⛔⛔ RETIRED — **"ALL EIGHTEEN ARMS" WAS NOT "ALL".**  `composeFuel` dispatches
+**nineteen**-way: `composeMutLoanRightInv` sits at position 18, between
+`composeForgetGateInv` and `composeLoanCancel`.  The original eighteen theorems covered
+arms 1–17 and `composeLoanCancel` only, so §8 did **not** establish that `w3` reaches
+the fall-through — one arm was simply unaccounted for.
+
+⭐ **CLOSED by `laneA1`**: `arm18p_composeMutLoanRightInv_none` is stated and proved
+below, between arms 17 and `composeLoanCancel`.  The enumeration is now nineteen of
+nineteen and the section's claim holds as written.
+
+⛔ **Nothing was renumbered.**  The `Arm n/18` denominators in the docstrings below,
+the name `arm18_composeLoanCancel_none` and the `section Eighteen` name are historical
+and are deliberately left alone; the added arm is named with a prime (`arm18p…`,
+displayed as `18ʹ`), the same convention as `ForgetTotalBudget.lean` §44.1.  ⚠ Never
+read a dispatch position off those denominators — read it off `composeFuel`'s `match`
+cascade.
+
 ⚠ `composeFuel` dispatches on **`w.1`**, the chain `normaliseFullFlip` returns —
 not on `c`.  §8.0 shows that on this chain normalisation is the **identity**, so
 the witness the cascade actually receives has `w.1 = w3` and the arms below are
@@ -358,6 +375,25 @@ theorem arm17_composeForgetGateInv_none (w : Normalised (w3 D Δ Γ t))
     (hw : w.1 = w3 D Δ Γ t) : composeForgetGateInv hD hwa hwb (w3 D Δ Γ t) w rec = none := by
   obtain ⟨v, hv⟩ := w; subst hw; rfl
 
+/-- ✅ **Arm 18ʹ — `composeMutLoanRightInv` declines.**  ⭐ This is `composeFuel`'s TRUE
+    eighteenth arm, sitting between `composeForgetGateInv` and `composeLoanCancel`; it
+    was missing from §8's enumeration, which is why the heading's "ALL EIGHTEEN ARMS"
+    did not in fact establish that `w3` reaches the fall-through.
+
+    ⛔ The name is primed rather than numbered `18` so that
+    `arm18_composeLoanCancel_none` below keeps its historical name — nothing in this
+    file is renumbered (`laneA1`; same convention as `ForgetTotalBudget.lean` §44.1).
+
+    ⚠ RULE 65 — the reason it declines is read off the arm, not guessed from a view:
+    `composeMutLoanRightInv` opens with `cases p` and has a literal
+    `| contravariant => exact none`, and `w3 : GenChain D Δ Γ .contravariant …`.  So it
+    declines by **variance alone**, for every `rec`, every budget and every normalised
+    witness — no guard is consulted at all, exactly as for arms 13, 15 and 17. -/
+theorem arm18p_composeMutLoanRightInv_none (w : Normalised (w3 D Δ Γ t))
+    (hw : w.1 = w3 D Δ Γ t) :
+    composeMutLoanRightInv hD hwa hwb (w3 D Δ Γ t) hr hf w rec = none := by
+  obtain ⟨v, hv⟩ := w; subst hw; rfl
+
 /-- ⚠ The shipped segment scan declines.  `rfl` cannot decide this — `pairContract?`
     opens with `Classical.propDecidable` — so `pairStep?` goes by `rfl` and
     `pairContract?` by §5's universal lemma. -/
@@ -419,6 +455,7 @@ section Audit
 #print axioms BorrowCheck.BC.W3Adjudicate.arm15_composeForgetGate_none
 #print axioms BorrowCheck.BC.W3Adjudicate.arm16_composeForgetGateContra_none
 #print axioms BorrowCheck.BC.W3Adjudicate.arm17_composeForgetGateInv_none
+#print axioms BorrowCheck.BC.W3Adjudicate.arm18p_composeMutLoanRightInv_none
 #print axioms BorrowCheck.BC.W3Adjudicate.arm18_composeLoanCancel_none
 end Audit
 

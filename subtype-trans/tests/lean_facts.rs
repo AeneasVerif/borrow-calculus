@@ -560,10 +560,25 @@ const UNNAMED_BY_LEAN_ARM: &[&str] = &[];
 fn compose_arms_are_accounted_for() {
     assert_eq!(
         COMPOSE_ARMS.len(),
-        18,
-        "`composeFuel` now has {} arms, not 18: {:?}",
+        19,
+        "`composeFuel` now has {} arms, not 19: {:?}",
         COMPOSE_ARMS.len(),
         COMPOSE_ARMS
+    );
+    // ⭐ The nineteenth arm. It was MISSING from the generated table for as
+    // long as the facts file was stale, and a count that reads 18 is the
+    // signal that `lean_facts.rs` has gone stale again — not that Lean shrank.
+    assert!(
+        COMPOSE_ARMS.contains(&"composeMutLoanRightInv"),
+        "`composeMutLoanRightInv` is gone from `COMPOSE_ARMS`; \
+         `lean_facts.rs` is almost certainly stale (run `make lean-rust`)"
+    );
+    assert_eq!(
+        COMPOSE_ARMS.iter().position(|a| *a == "composeMutLoanRightInv"),
+        Some(17),
+        "`composeMutLoanRightInv` moved in `composeFuel`'s dispatch ORDER; \
+         it must sit between `composeForgetGateInv` and `composeLoanCancel`, \
+         because it serves exactly what the invariant forget gate declines"
     );
     for missing in UNNAMED_BY_LEAN_ARM {
         assert!(
@@ -574,7 +589,7 @@ fn compose_arms_are_accounted_for() {
     }
     let named = COMPOSE_ARMS.len() - UNNAMED_BY_LEAN_ARM.len();
     assert_eq!(
-        named, 18,
+        named, 19,
         "the set of `composeFuel` arms `lean_arm` can name has changed"
     );
 }
@@ -750,12 +765,18 @@ fn forget_gate_is_one_arm_per_polarity() {
     assert_eq!(arm_polarity("composeForgetGateInv"), "invariant");
     assert_eq!(arm_polarity("composeMutLoanRight"), "covariant");
     assert_eq!(arm_polarity("composeMutLoanRightContra"), "contravariant");
+    // ⭐ The invariant polarity is served TWICE.
+    assert_eq!(arm_polarity("composeMutLoanRightInv"), "invariant");
 }
 
 /// Every arm is polarity-restricted or not, and the split must stay small:
-/// exactly five arms case on the polarity, and each fires at exactly one.
+/// exactly six arms case on the polarity, and each fires at exactly one.
+///
+/// ⭐ Six, not five: `composeMutLoanRightInv` is `invariant`-only, so the
+/// invariant polarity now has **two** servers (`composeForgetGateInv` and this
+/// one) where every other polarity has one gate arm and one `mutLoanRight` arm.
 #[test]
-fn polarity_restricted_arms_are_exactly_five() {
+fn polarity_restricted_arms_are_exactly_six() {
     let restricted: Vec<&str> = COMPOSE_ARM_POLARITY
         .iter()
         .filter(|(_, p, _)| *p != "any")
@@ -763,7 +784,7 @@ fn polarity_restricted_arms_are_exactly_five() {
         .collect();
     assert_eq!(
         restricted.len(),
-        5,
+        6,
         "the set of polarity-restricted arms changed: {restricted:?}"
     );
     for (n, p, _) in COMPOSE_ARM_POLARITY {
@@ -1113,7 +1134,25 @@ fn arm_of_consults_the_ends_lean_reads() {
         (
             "composeMutLoanSame",
             "GenChain.asMutLoanSame?",
-            &[(Rule::MutLoan, COV, Rule::MutLoanSame, COV)],
+            &[
+                // gate at the TAIL — the plain `cons` recursion
+                (Rule::MutLoan, COV, Rule::MutLoanSame, COV),
+                // ⭐ gate at the HEAD, mutable-loan BLOCK at the tail — R1's
+                // `GenChain.endReadArm?` fold (D7). No last-element rule test
+                // can see this: the last element is a *block*.
+                (Rule::MutLoanSame, COV, Rule::MutLoan, COV),
+            ],
+        ),
+        (
+            "composeShrLoanRight",
+            "GenChain.asShrLoanRight?",
+            &[
+                (Rule::ShrLoan, COV, Rule::ShrLoanRight, COV),
+                // ⭐ The shared twin has SINCE been folded too
+                // (`GenChain.shrEndReadArm?`), so the mutable/shared fold
+                // asymmetry is gone and this row must fire at the head.
+                (Rule::ShrLoanRight, COV, Rule::ShrLoan, COV),
+            ],
         ),
     ];
     for (arm, view, chains) in cases {
@@ -1306,8 +1345,12 @@ fn the_name_suffix_heuristic_disagrees_with_the_lean_bodies() {
     }
     // (view, what the NAME implies, what the BODY says)
     let misclassified = [
-        ("GenChain.asMutLoanSame?", "TAIL"),
-        ("GenChain.asShrLoanRight?", "TAIL"),
+        // ⭐ BOTH, not TAIL: `Step/Loans.lean` folded `GenChain.endReadArm?`
+        // into `asMutLoanSame?`'s `cons`/`none` branch (D7) and has SINCE
+        // folded `GenChain.shrEndReadArm?` into the shared twin. The
+        // mutable/shared fold asymmetry no longer exists.
+        ("GenChain.asMutLoanSame?", "BOTH"),
+        ("GenChain.asShrLoanRight?", "BOTH"),
         ("GenChain.asMutLoanDeadLeft?", "HEAD"),
         ("GenChain.asShrLoanDeadLeft?", "HEAD"),
         ("GenChain.asMutLoanRight?", "BOTH"),
@@ -1362,9 +1405,25 @@ fn loan_cancel_is_pairwise_but_not_length_restricted() {
              re-derived if either moved"
         );
     }
+    // ⭐ `asMutLoanSame?` / `asShrLoanRight?` are ALSO WINDOW2 now: both
+    // `cons` arms fall to an end-read arm on `| .single blk`, which is a
+    // second leading element destructured. They are listed rather than
+    // skipped so that a THIRD view widening its window still fails here.
+    for v in ["GenChain.asMutLoanSame?", "GenChain.asShrLoanRight?"] {
+        assert_eq!(
+            window(v),
+            "WINDOW2",
+            "`{v}` is no longer a two-element window; the end-read fold in \
+             `Step/Loans.lean` has been reverted and `shapes.rs`'s \
+             `end_read_arm` / `shr_end_read_arm` must go with it"
+        );
+    }
     // Every other view destructures one leading element and recurses.
     for (v, w) in CHAIN_VIEW_WINDOW {
-        if v.contains("LoanCancel") {
+        if v.contains("LoanCancel")
+            || *v == "GenChain.asMutLoanSame?"
+            || *v == "GenChain.asShrLoanRight?"
+        {
             continue;
         }
         assert_eq!(
@@ -1911,4 +1970,112 @@ fn pair_moves_applies_the_contravariant_swap() {
         !c.gc_pair_moves(&ac, &bc),
         "contravariant [mutLoanSame, mutLoan] must NOT move; the swap is missing"
     );
+}
+
+// ---------------------------------------------------------------------------
+// 15. ⭐ `VIEW_RULE_DOMAIN` — the last level of the arm → view → RULE chain
+// ---------------------------------------------------------------------------
+
+/// **The generated view→rule table must be complete, resolved and consistent.**
+///
+/// This lives in `lean_facts.rs` rather than in `instrument_audit.rs` because
+/// `make lean-rust-check` runs **only** `--test lean_facts`. A guard that the
+/// enforcement target does not run is the "built but not wired" failure the
+/// `lean-rust-check` comment in the `Makefile` warns about.
+#[test]
+fn view_rule_domain_is_resolved_and_consistent() {
+    assert!(
+        VIEW_RULE_DOMAIN.len() > 40,
+        "`VIEW_RULE_DOMAIN` has only {} rows; the environment scan in \
+         `RustGen/ToRust.lean::subtypeVTViews` has stopped finding views",
+        VIEW_RULE_DOMAIN.len()
+    );
+    // ⛔ Never a silent hole. `UNRESOLVED` is the marker the generator emits
+    // when it can neither read a view's `SubtypeT` cases nor find a delegate;
+    // an empty rule list at a real polarity means the branch is `none`, which
+    // is a positive statement and is fine.
+    for (v, pol, rules) in VIEW_RULE_DOMAIN {
+        assert_ne!(
+            *pol, "UNRESOLVED",
+            "`{v}` has no resolvable rule domain — the cross-check is blind to it"
+        );
+        if *pol == "delegates" {
+            assert!(
+                !rules.is_empty(),
+                "`{v}` is marked `delegates` but names no delegate"
+            );
+            for d in *rules {
+                assert!(
+                    d.starts_with("SubtypeT."),
+                    "`{v}` delegates to `{d}`, which is not a `SubtypeT` view"
+                );
+            }
+            continue;
+        }
+        assert!(
+            matches!(*pol, "covariant" | "contravariant" | "invariant"),
+            "`{v}` has an unknown status `{pol}`"
+        );
+    }
+    // Every readable view has exactly three polarity rows, or one `delegates`
+    // row. A view with one or two rows means the extraction half-succeeded.
+    let mut per_view: std::collections::BTreeMap<&str, Vec<&str>> = Default::default();
+    for (v, pol, _) in VIEW_RULE_DOMAIN {
+        per_view.entry(v).or_default().push(pol);
+    }
+    for (v, pols) in &per_view {
+        assert!(
+            *pols == vec!["delegates"]
+                || *pols == vec!["covariant", "contravariant", "invariant"],
+            "`{v}` has rows {pols:?}, which is neither a delegate nor a full \
+             three-polarity reading"
+        );
+    }
+    // The wide table subsumes the narrow one it generalises.
+    for (v, pol, rules) in DESC_POLARITY_RULES {
+        let row = VIEW_RULE_DOMAIN
+            .iter()
+            .find(|(w, q, _)| w == v && q == pol)
+            .unwrap_or_else(|| panic!("`{v}`@{pol} missing from `VIEW_RULE_DOMAIN`"));
+        assert_eq!(row.2, *rules, "`{v}`@{pol}: generated tables disagree");
+    }
+    // No rule name may be a marker leaking into a domain.
+    for (v, _, rules) in VIEW_RULE_DOMAIN {
+        for r in *rules {
+            assert!(
+                !r.contains("UNKNOWN") && !r.contains("FAILED"),
+                "`{v}` records a marker `{r}` as if it were a rule"
+            );
+        }
+    }
+}
+
+/// ⭐ **The forget gate's domain is exactly three constructors**, and it is the
+/// end of the four-level `composeForgetGate → … → SubtypeVT.asForgetGate?`
+/// chain that no generated artefact could state before.
+#[test]
+fn the_forget_gate_domain_is_generated() {
+    let cov = VIEW_RULE_DOMAIN
+        .iter()
+        .find(|(v, p, _)| *v == "asForgetGate?" && *p == "covariant")
+        .expect("no covariant row for `asForgetGate?`");
+    assert_eq!(cov.2, &["bot", "mutBorrowDeadRight", "shrBorrowDeadRight"]);
+    let con = VIEW_RULE_DOMAIN
+        .iter()
+        .find(|(v, p, _)| *v == "asForgetGateFirst?" && *p == "contravariant")
+        .expect("no contravariant row for `asForgetGateFirst?`");
+    assert_eq!(con.2, &["bot", "mutBorrowDeadRight", "shrBorrowDeadRight"]);
+    // ⭐ The mirror is exact: each is live at exactly one polarity, and they are
+    // opposite ones. This is what makes `composeForgetGate` /
+    // `composeForgetGateContra` two arms rather than one family.
+    for (v, live) in [
+        ("asForgetGate?", "covariant"),
+        ("asForgetGateFirst?", "contravariant"),
+    ] {
+        for (w, p, rules) in VIEW_RULE_DOMAIN {
+            if *w == v && *p != live {
+                assert!(rules.is_empty(), "`{v}` also reads {rules:?} at {p}");
+            }
+        }
+    }
 }

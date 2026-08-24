@@ -120,6 +120,27 @@ theorem hole10_false :
   · rw [ceCmp_pairStep_none] at hs; exact absurd hs (by simp)
   · rw [ceCmp_pairContract_none] at hc; exact absurd hc (by simp)
 
+/-- ⭐⭐ **GROUP 2 CANARY, CONFIRMED EMPIRICALLY (laneShr).**  The block-aware
+    view declines this pair too, so the counterexample **survives** the
+    `headMoves` widening.
+
+    ⛔ Read off the guard's PROPOSITION, not by reducing the `dite`:
+    `ceElim` is a `mutLoanSame` base, so it is invisible to `Gen.asShrBorrowF?`,
+    and `Gen.pairContractBlk?_eq_none_of_noShrBorrow` applies. -/
+theorem ceCmp_pairContractBlk_none :
+    ((ceCmp D Δ Γ t).pairContractBlk? (ceElim D Δ Γ t)) = none :=
+  Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
+    (ceCmp_pairContract_none D Δ Γ t) rfl
+
+/-- ⭐⭐ **…and therefore the refutation holds in the WIDE dialect as well.**
+    ⇒ `pairResidual_not_universal` still stands, and the GROUP 2 canary
+    `ceCmp_pairStep_none` is untouched — the STEP disjunct never moved. -/
+theorem hole10_false_blk :
+    ¬ Gen.PairMovesBlk (ceCmp D Δ Γ t) (ceElim D Δ Γ t) := by
+  rintro (hs | hc)
+  · rw [ceCmp_pairStep_none] at hs; exact absurd hs (by simp)
+  · rw [ceCmp_pairContractBlk_none] at hc; exact absurd hc (by simp)
+
 end Hole10Counterexample
 
 /-! ## HOLE 10 — the positive direction, isolating the true gap
@@ -231,7 +252,7 @@ theorem pairResidual_not_universal (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
          (c : GenChain D Δ Γ .contravariant m b),
          c.headIsElim → GenChain.headMoves g c) := by
   intro h
-  exact hole10_false D Δ Γ t
+  exact hole10_false_blk D Δ Γ t
     (h (ceCmp D Δ Γ t) (GenChain.single (ceElim D Δ Γ t)) (ceElim_isElim D Δ Γ t))
 
 /-! ## ⚠⚠ The consumer check — the real `hole12` accepts the discharge

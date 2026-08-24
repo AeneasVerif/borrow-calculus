@@ -1689,6 +1689,74 @@ noncomputable def Gen.asMutBorrowBlkF? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
   | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
   | flip _ => exact none
 
+/-- **A mutable-borrow block reader that also sees through one `Gen.flip`** —
+    the mutable counterpart of `Gen.asShrBorrowF?` (:1921).
+
+    ⚠⚠ **This composition was MISSING, and its absence is silent.**  The mutable
+    side has the two capabilities the shared side composes, but **split across two
+    views that are never joined**:
+
+    * `Gen.asMutBorrowF?` reads through one `flip`, but its `flip` arm recurses
+      into `Gen.asMutBorrow?` — which has **no `subst` arm** — so it does not read
+      blocks;
+    * `Gen.asMutBorrowBlkF?` reads blocks, but is **flip-blind**
+      (`| flip _ => exact none`).
+
+    ⇒ **no shipped view reads a `Gen.flip` of a mutable-borrow block.**  The
+    shared side does: `Gen.asShrBorrowF?`'s `flip` arm recurses into
+    `Gen.asShrBorrowBlk?`, the **block-reading** view.  ⭐ The substitution below
+    is therefore made at **both** occurrences — the `flip` arm **and** the
+    fallthrough; substituting only at the fallthrough reproduces the defect.
+
+    ⚠ Why this matters and why the failure is silent: `Gen.contractShrBlk?`
+    (`Step/BlockCancel.lean`) records that it reads its block side with
+    `asShrBorrowF?` precisely *"so a `flip (subst …)` shared-borrow block … is
+    **contracted rather than stranded**"*.  A mutable contraction row built on
+    `Gen.asMutBorrowBlkF?` compiles, looks correct, and strands every flipped
+    mutable block.
+
+    ⚠ The objection that a mutable borrow carries **two `Gen` children at opposite
+    variances** (where a shared borrow transports only a `Prop`) costs nothing
+    here, for the reason `Gen.asMutBorrowF?` records: matching `.flip g₀` unifies
+    `p := q.reverse`, so the ambient `p.reverse` is already `q.reverse.reverse`
+    and **`Gen.flip` alone lands both children** — `Gen.castVariance` is not
+    needed.  The node bound transports free: `Gen.nodes (.flip g₀) = g₀.nodes`.
+
+    ⭐ **Additive**: never weaker than `Gen.asMutBorrowBlkF?`
+    (`Gen.asMutBorrowBlkFF?_isSome_of_asMutBorrowBlkF?`), so substituting it at a
+    call site can only add firings.  Built and checked first in
+    `Scratch/DeclPosMutBorrowArm.lean` (`laneDecl`, PREREQUISITE M). -/
+noncomputable def Gen.asMutBorrowBlkFF? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} : {a b : Value} → (g : Gen D Δ Γ p a b) →
+    Option (MutBorrowBlkF D Δ Γ p a b g.nodes)
+  | _, _, .flip g₀ =>
+      match g₀.asMutBorrowBlkF? with
+      | none => none
+      | some w =>
+          some ⟨w.2.2.2.1, w.2.2.2.2.1, w.2.2.2.2.2.1, w.1, w.2.1, w.2.2.1,
+            w.2.2.2.2.2.2.2.1, w.2.2.2.2.2.2.1,
+            ⟨LftComp.of_reverse (by
+              rw [Variance.reverse_reverse]
+              exact w.2.2.2.2.2.2.2.2.1.down)⟩,
+            Gen.flip w.2.2.2.2.2.2.2.2.2.1,
+            ⟨Gen.flip w.2.2.2.2.2.2.2.2.2.2.1, by
+              simpa only [Gen.nodes] using w.2.2.2.2.2.2.2.2.2.2.2⟩⟩
+  | _, _, g => g.asMutBorrowBlkF?
+
+/-- ⭐ **`Gen.asMutBorrowBlkFF?` is never weaker than `Gen.asMutBorrowBlkF?`** —
+    the additivity licence.  Substituting it at a call site can only *add*
+    firings, so no existing positive result can decay. -/
+theorem Gen.asMutBorrowBlkFF?_isSome_of_asMutBorrowBlkF? {D : DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a b : Value}
+    (g : Gen D Δ Γ p a b) (h : g.asMutBorrowBlkF?.isSome = true) :
+    (Gen.asMutBorrowBlkFF? g).isSome = true := by
+  cases g with
+  | flip g₀ => simp only [Gen.asMutBorrowBlkF?] at h; exact absurd h (by simp)
+  | base _ => exact h
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact h
+  | both _ _ => exact h
+
 /-- **The `F`-side mutable-borrow payload at a chain.** -/
 abbrev MutBorrowChainBlkF (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (p : Variance) (a b : Value) (ns : List DerivSkel) : Type :=

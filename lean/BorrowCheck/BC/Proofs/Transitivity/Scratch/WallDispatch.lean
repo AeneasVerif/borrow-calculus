@@ -477,11 +477,52 @@ theorem hadt_of_hunf {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
 
 #print axioms hadt_of_hunf
 
-/-! ## §8 — ⚠ **THE CHEAP ROUTE TO `Hunf` FAILS**: gate 3's two structural
-       escapes do NOT cover the unfolded-endpoint case
+/-! ## §8 — gate 3's two structural escapes do NOT cover the unfolded-endpoint
+       case — and ⚰ **THE VERDICT THIS SECTION DREW FROM THAT IS RETRACTED**
 
-`composeField` has four gates; gate 3 is the §78 `hsp` `dite`, and it is a
-**three-way** disjunction (`SubtypeTCompose.lean:1299`):
+⚰⚰ **OBITUARY — "gate 3 is the §78 measure wall, and it is load-bearing for
+`Hunf`."**  That verdict stood in this section, was believed, and was
+*load-bearing*: it set the whole lane's attack order (gate 3 first, gate 4
+second) and it is why `Hunf` was reported as blocked on a measure.  **It is
+false, and the machinery refuting it had been shipped in `Step/Fields.lean` the
+entire time.**
+
+* `GenChain.asAdtField?_split` takes `GenChain.ConsumesUnfold` — *"some element
+  really applies `Subtype-Cons-Adt` or `Subtype-Adt-Struct`"* — and returns
+  **exactly** the node split this section calls the wall.  Its own docstring
+  says so: *"`GenChain.asAdtField?_split` is exactly the hypothesis
+  `composeField`'s guard tests."*
+* ⇒ the node-split disjunct is a **rule-shape** condition, not a measure
+  condition.  Nothing about `comp₁`, `decl` or `mass` enters it.
+* `UnfGate3.gate3_of_allBase` proves, for any all-`base` chain at a
+  non-invariant polarity whose field view fires, that **either** some element
+  consumes **or** the chain is `AllBaseUnfold` **or** both endpoints are folded;
+  and `UnfGate3.gate3_guard_of_allBase` packages that as literally the
+  proposition `composeField`'s `dite` tests.  Since `Hunf` hypothesises that the
+  endpoints are *not* both folded, ⭐ **gate 3 is discharged there, not climbed.**
+
+⚠ **What is NOT retracted: `wallChain_escapes_fail` below is still true, and
+still worth having.**  Only the inference drawn from it was wrong.  It tests
+arms 2 and 3 of the disjunction and finds them dead on `wallChain`; it never
+tested arm 1, and arm 1 is precisely what `UnfGate3.gate3_of_allBase` says an
+all-`base` chain with a `cons` endpoint has left.  ⚠ The gates were **not**
+re-run on `wallChain` itself — its field premises are abstract leaves, so its
+own gate 2 is undecided — so this is a correction to the *conclusion*, not a
+claim about that chain.
+
+⭐ The live ordering, replacing this section's: gate 3 is **closed** on the
+all-`base` non-invariant fragment; the binding constraints on `Hunf` are **gate
+2** (`GenChain.AllFieldable`, via `GenChain.asAdtField?_isSome_of_allFieldable`)
+and **gate 4** (`SubtypeVT.mkAdtFields`).
+
+⚠ **§9 below is stale in the same way** — the experiment it holds has since been
+run, on the *stamped* chain `FieldCE.c'` rather than the unstamped `FieldCE.c`
+that section names; see `UnfGate3.c'_gate3` and `UnfGate3.c_not_fresh`.
+
+---
+
+`composeField` has four gates; gate 3 is the `hsp` `dite`, and it is a
+**three-way** disjunction:
 ```lean
 (∃ l₁ x l₂, w.1.nodes = l₁ ++ x :: l₂ ∧ ∀ k …, (v.fs k …).nodes.Subperm (l₁ ++ l₂))
   ∨ w.1.AllBaseUnfold
@@ -507,9 +548,12 @@ test* as `Gen.IsBaseUnfold` (`:945` vs `:679`), so `AllDeclNonRaising` fails for
 the same reason `AllBaseUnfold` does — the third disjunct is dead twice over.
 
 ⇒ **On a `cons ⋯ → adt ⋯ → adt ⋯` chain — the most ordinary unfolded-endpoint
-shape there is — gate 3 reduces to the node-split condition alone.** The §78
-measure wall is therefore load-bearing for `Hunf`, and the cheap route is
-closed. -/
+shape there is — gate 3 reduces to the node-split condition alone.**  ⚰ The
+sentence that used to follow — *"the §78 measure wall is therefore load-bearing
+for `Hunf`, and the cheap route is closed"* — is **retracted**; see the obituary
+at the head of this section.  Reducing to the node split is not reducing to a
+measure: the node split is `GenChain.ConsumesUnfold`, and
+`UnfGate3.gate3_guard_of_allBase` discharges it. -/
 theorem wallChain_escapes_fail
     {T : String} {n : Nat} {αs : List (Option Lifetime)} {τs υs τf : List Value}
     (s : Nat)
@@ -532,30 +576,50 @@ theorem wallChain_escapes_fail
 
 #print axioms wallChain_escapes_fail
 
-/-! ## §9 — ⭐ THE NAMED EXPERIMENT: gates 2/3 on a **concrete, reachable**
-       unfolded-endpoint chain
+/-! ## §9 — ⭐ THE NAMED EXPERIMENT: **RUN.**  Gates 2 and 3 on a concrete,
+       reachable, unfolded-endpoint chain — both fire
 
 `Scratch/FieldCounterexample.lean` (`FieldCE`, already in scope here) supplies
-exactly the witness the experiment needs, and it is **not** an abstract-leaf
-chain:
-* `FieldCE.c : GenChain D Δ Γ .covariant a b` with `a = adt "T" [] [A]` and
-  ⭐ `b = cons "T" 0 [] [L] [box L]` — the **right endpoint is unfolded**, which
-  is exactly `Hunf`'s `¬both-folded` hypothesis;
-* ⭐ `FieldCE.c_reachable` — `Reachable` **by `Reachable.entry`, not by
-  assumption**, which is RULE 59's hardest requirement, already discharged;
-* `FieldCE.nodes_c : c.nodes = [uq, u₂, u₂]` — a **concrete** node list, so the
-  node-split disjunct has content to evaluate, which is precisely what
-  `wallChain`'s abstract leaves lacked (MILESTONE 14 §2).
+the witness, and it is **not** an abstract-leaf chain.
 
-⛔ **The experiment is SET UP BUT NOT RUN**: at 21:30 another lane landed an arm
-in `Step/Loans.lean` and `chain_asShrLoanRight?_uses` now fails at
-`NoDeclSub.lean:1074` and `Coverage.lean:3123` — the **R6 fallout pattern
-repeating on the shared half** — so every module in this file's import cone is
-red and nothing here can be verified. ⚠ No unverified `rfl` claim has been
-landed; the three probes (`Value.fieldCtor a b = 0`,
-`(GenChain.asAdtHeader? c).isSome`, `(GenChain.asAdtField? wf_D … c).isSome`)
-are held in `reports/report-lanefa-hadt.md` MILESTONE 15 and go in the moment
-the cone is green. -/
+⚰⚰ **OBITUARY — "the witness is `FieldCE.c`."**  This section used to name the
+**unstamped** chain `FieldCE.c`, on these grounds: its right endpoint
+`b = cons "T" 0 [] [L] [box L]` is unfolded, `FieldCE.c_reachable` gets
+`Reachable` from `GenChain.Reachable.entry` rather than by assumption, and
+`FieldCE.nodes_c : c.nodes = [uq, u₂, u₂]` is concrete so the node split has
+content.  All three are true, and the choice was still **wrong**:
+
+⛔ `Hunf` also binds `hf : c.Fresh`, and **`FieldCE.c` is not `Fresh`** —
+`UnfGate3.c_not_fresh`, machine-checked.  `GenChain.Fresh` is
+`c.stamps.Nodup`, and `FieldCE.uq` and `FieldCE.u₂` both carry the birth stamp
+`0`, so `c.stamps = [0, 0, 0]`.  ⇒ nothing computed on `FieldCE.c` decides
+anything about `Hunf`; the chain is outside its domain.  ⚠ This is RULE 59
+landing on a *three-quarters-correct* witness: the hypothesis that was omitted
+is the one that mattered.
+
+⭐ **The in-domain twin is `FieldCE.c'`** — the same derivations under the
+range-disjoint stamping the entry actually performs
+(`FieldCE.cEntry_nodes_eq_c'`).  It is `Reachable` by `entry`
+(`FieldCE.c'_reachable`), its stamps are `[0, 1, 2]` so
+`UnfGate3.c'_fresh` holds, and its endpoints are `FieldCE.c`'s.
+
+**The experiment, run on it:**
+* `UnfGate3.c'_asAdtHeader?_isSome` — the header view fires, so `Hunf`'s
+  antecedent really applies;
+* ⭐ `UnfGate3.c'_asAdtField?_isSome` — **gate 2 fires**;
+* ⭐⭐ `UnfGate3.c'_gate3` — **gate 3's node split holds**, for *every* field view
+  the chain presents, with the consumed occurrence being the
+  `Subtype-Adt-Struct` node of the second element.
+
+⭐ And the general form: `UnfGate3.gate3_guard_of_allBase` discharges gate 3's
+guard on any all-`base`, non-invariant, not-both-folded chain whose field view
+fires, via `GenChain.asAdtField?_split`.  ⇒ **the node split is not a measure
+condition**; see §8's obituary.
+
+⚠ **Not retracted by any of this: `wallChain_escapes_fail` (§8) is still true**,
+and the gates were **not** re-run on `HeaderReach.wallChain` — its field
+premises are abstract leaves, so its own gate 2 stays undecided.  Nothing here
+is a claim about that chain. -/
 
 end WallDispatch
 end BorrowCheck.BC

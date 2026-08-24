@@ -61,8 +61,10 @@ variable {a b m : Value}
 theorem loanCancelBlk_of_headMoves (g : Gen D Δ Γ p a m)
     (t : GenChain D Δ Γ p m b) (hm : GenChain.headMoves g t) :
     (GenChain.cons g t).asLoanCancelBlk?.isSome = true :=
-  GenChain.asLoanCancelBlk?_isSome_of_asLoanCancel? _
-    (GlobalCoverage.loanCancel_of_headMoves g t hm)
+  -- ⭐ laneShr: `GlobalCoverage.loanCancel_of_headMoves` now concludes the WIDE
+  -- view directly, so the `asLoanCancelBlk?_isSome_of_asLoanCancel?` step that
+  -- used to be needed here is gone.  This lemma is now a restatement.
+  GlobalCoverage.loanCancel_of_headMoves g t hm
 
 /-- ✅✅ **The segment-scan path, end to end: `headMoves` ⇒ the guard fires.**
 
@@ -76,9 +78,15 @@ theorem composeLoanCancel_isSome_of_headMoves
     {x : Value} {g : Gen D Δ Γ p a x} {t : GenChain D Δ Γ p x b}
     (hw : w.1 = GenChain.cons g t) (hm : GenChain.headMoves g t) :
     (composeLoanCancel hwa hwb c hr hf w rec).isSome = true := by
-  have hv : (GenChain.asLoanCancel? w.1).isSome = true := by
+  -- ⭐ laneShr: the hypothesis is now the WIDE view, which is exactly what
+  -- `composeLoanCancel` guards on — so this is a direct `split`, and no longer
+  -- needs `Coverage.composeLoanCancel_isSome`'s narrow-to-wide transfer.
+  have hv : (GenChain.asLoanCancelBlk? w.1).isSome = true := by
     rw [hw]; exact GlobalCoverage.loanCancel_of_headMoves g t hm
-  exact Coverage.composeLoanCancel_isSome hwa hwb c hr hf w rec hv
+  unfold composeLoanCancel
+  split
+  · rename_i hlc; rw [hlc] at hv; exact absurd hv (by simp)
+  · rfl
 
 /-! ## §2 — ⚠ the skeleton UNDER-claims: `PairMoves` is narrower than the guard
 
@@ -129,8 +137,11 @@ theorem control_headMoves_inhabited
       (GenChain.single
         (Gen.base (.covariant (SubtypeT.shrBorrow (α := α) (τ := τ) (β := β)
           (τ' := τ') rfl rfl hle hss)))) :=
-  Or.inr (ContraPairContract.control_positive_shrBorrow_claims hD hwa hd hf hc
-    hle hss)
+  -- ⭐ laneShr: `headMoves`' right disjunct is now `pairContractBlk?`; the
+  -- control still claims it, one `isSome_of` step later.
+  Or.inr (Gen.pairContractBlk?_isSome_of_pairContract? _ _
+    (ContraPairContract.control_positive_shrBorrow_claims hD hwa hd hf hc
+      hle hss))
 
 /-- ✅ **…and therefore the wide view fires on it**, closing the loop from a
     concrete witness all the way to the view `composeLoanCancel` reads. -/

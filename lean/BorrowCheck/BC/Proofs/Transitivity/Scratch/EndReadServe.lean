@@ -32,7 +32,13 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.Hole8
   either a spine tightening of `endReadFires`'s tail to `IsMutLoanBlock` or a semantic
   block reader.  This module proves the `IsMutLoanBlock` case in full.
 
-  Additive, `Scratch/` only.  No `sorry`, no `axiom`, no `native_decide`.
+  Additive.  ⛔ **STALE AS OF THE PROMOTION — this module IS now in the shipped `BC`
+  closure** (`lake build BC`, via `BC/Proofs/Transitivity.lean` →
+  `Scratch/Assembly.lean`).  It stays under `Scratch/` and stays registered in
+  `Scratch.lean`, so it is now checked by **both** targets; but it is no longer
+  "outside the construction", and a change here can redden `lake build BC`.
+
+   No `sorry`, no `axiom`, no `native_decide`.
 -/
 
 namespace BorrowCheck.BC

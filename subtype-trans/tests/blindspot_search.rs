@@ -199,150 +199,160 @@ fn positive_control_invariant_both_ends_gated_is_served() {
     eprintln!("[positive-control] invariant both-ends-gated served in {found}/9 constructions");
 }
 
-/// **`faithful_forgetinv_serves` — ⛔⛔ NOT ACTUALLY FAITHFUL. Defect D5, in
-/// comment form.**
+/// ⛔⛔ **`faithful_forgetinv_serves` IS GONE — the arm is no longer modelled twice.**
 ///
-/// The real Lean arm (`composeForgetGateInv`, `SubtypeTCompose.lean`) runs
-/// `GenChain.forgetGateBack?` on BOTH `w.1.covHalf` (which reads the ORIGINAL
-/// TAIL) and `w.1.reverse.covHalf` (which reads the ORIGINAL HEAD), requiring
-/// `| some v, some v'`. So it serves an invariant chain only when BOTH ends are
-/// forget-gated — **and the two ends are read on DIFFERENT HALVES**: the last
-/// element's *forward* half and the first element's *backward* half, which need
-/// not carry the same rule.
+/// It used to be a *second* copy of `composeForgetGateInv`'s guard,
+/// `rules.first().is_forget_right() && rules.last().is_forget_right()`, taken
+/// over a `&[Rule]` — one rule per element. It was wrong three ways and it
+/// **said so in its own docstring** while continuing to feed live numbers:
 ///
-/// ⛔ **The body below tests `rules.first()` and `rules.last()` with the same
-/// projection**, i.e. it is the pre-D5 model. `Ctx::lean_arm` in `src/shapes.rs`
-/// **was** repaired for D5 (it uses `ehalf_rules(&first).1` for the head); this
-/// copy was not. ⭐ **The same arm is modelled twice and only one copy was
-/// fixed** — so this predicate over-claims exactly the invariant chains whose two
-/// halves run in opposite directions, which is nearly all real ones.
+/// 1. **pre-D5.** It projected both ends through the same half.
+///    `Ctx::lean_arm` was repaired for D5 (head read via `ehalf_rules(..).1`);
+///    this copy was not. ⭐ The same arm modelled twice, one copy fixed.
+/// 2. **single-half.** `Gen.IsInvGated` conjoins over **both** halves of an
+///    element; a `&[Rule]` cannot express that at all.
+/// 3. **superseded markers.** Its callers scanned `lastIsGated` and
+///    `headIsGated ∧ lastIsGated`; the tree's marker is the *existential*
+///    `GenChain.HoldsInvGated`, which is neither.
 ///
-/// ⚠ **FLAGGED, NOT FIXED** (comment-only pass): repairing it is a code change,
-/// and it needs half-level information that `&[Rule]` does not carry — the
-/// signature has to change. ⇒ **Treat every number this function feeds
-/// (`task3_widening_newly_admitted_unserved_search`'s served/unserved counts) as
-/// unreliable until it is re-derived through `Ctx::ehalf_rules`.**
-fn faithful_forgetinv_serves(rules: &[Rule]) -> bool {
-    rules.first().is_some_and(|r| r.is_forget_right())
-        && rules.last().is_some_and(|r| r.is_forget_right())
+/// ⭐ **A self-flagged-unreliable helper feeding live numbers is the same
+/// disease as a silent `&[]`: it produces figures that read as measurements.**
+/// The cure is the same one applied to `armViews` — remove the second,
+/// unmaintained copy and route through the single repaired one. There is now
+/// **no** local model of the arm here: `Ctx::lean_arm` is asked directly.
+///
+/// ⚠ `base_at` builds an invariant element as `mk_sv(INV, Some(d), Some(d))` —
+/// the **same derivation in both halves** (defect D8,
+/// `reports/report-lanerustfix-generator.md` §8). That is fine for a chain of
+/// *gates*, whose two halves genuinely carry the same rule, and it is what the
+/// two positive controls above use. ⛔ It is NOT fine for ranging over the
+/// invariant space, so the search below uses `inv_elem` instead.
+///
+/// An invariant element with its two halves ranged independently and oriented
+/// as the model's own `sv_left`/`sv_right` require: `fwd : a → b`,
+/// `bwd : b → a`.
+fn inv_elem(c: &mut Ctx, fwd: Rule, bwd: Rule) -> Elem {
+    let inner = c.vals.intern(Val::Lit);
+    let ml = c.vals.intern(Val::MutL(inner));
+    let df: DId = c.mk_d(fwd, Some(inner), Some(ml), vec![]);
+    let db: DId = c.mk_d(bwd, Some(ml), Some(inner), vec![]);
+    Elem::B(c.mk_sv(INV, Some(df), Some(db)).expect("mk_sv"))
 }
 
+// ⭐ §21 step 1: the marker lives in `src/markers.rs` and is defined ONCE.
+// It used to be transcribed here AND in `tests/residue_survey.rs` — two copies
+// of a thing is two things to go stale, which is precisely how
+// `faithful_forgetinv_serves` rotted while `Ctx::lean_arm` was repaired.
+use subtype_trans::markers::{holds_inv_gated, INV_GATED_SERVERS};
+
+/// **⭐ RE-DERIVED. The widening analysis, against the marker the tree ACTUALLY
+/// has, with the elements built correctly.**
+///
+/// What changed from the version this replaces:
+///
+/// * the marker is `GenChain.HoldsInvGated` — *existential over positions*,
+///   *conjunctive over halves* — not `lastIsGated` and not
+///   `headIsGated ∧ lastIsGated`, both of which are superseded;
+/// * elements range their two halves independently and correctly-oriented
+///   (`inv_elem`), so the invariant space is actually explored rather than its
+///   `fwd = bwd` diagonal;
+/// * service is `Ctx::lean_arm` — the one repaired model of the dispatch — not
+///   a second local copy of one arm's guard.
+///
+/// ⛔⛔ **AND ITS CONCLUSION IS INVERTED.** The old test asserted that the
+/// restriction leaves **no** admitted-but-unserved invariant chain, and passed.
+/// That pass was an artefact of all three defects above. Against the real
+/// marker the family is **non-empty**, which is `laneH4`'s refutation of
+/// `InvGatedResidual` reproduced independently here — see
+/// `reports/report-lanerustfix-generator.md` §19 for the exhaustive,
+/// endpoint-consistent count (88 at length 2, none served by arm 17 or 18).
 #[test]
-fn task3_widening_newly_admitted_unserved_search() {
+fn holds_inv_gated_admits_chains_no_arm_serves() {
     let alpha = alphabet();
-    // Under the BotHole "sixteenth disjunct", an invariant element becomes
-    // `Gen.IsGated` exactly when it is a forget gate (its covariant half is
-    // `asForgetGate?`), i.e. `is_forget_right`.
-    let inv_gated = |r: Rule| r.is_forget_right();
+    let mut admitted = 0u64;
+    let mut unserved = 0u64;
+    let mut served_by_other: std::collections::BTreeMap<String, u64> = Default::default();
+    let mut by_arm17_18 = 0u64;
+    let mut examples: Vec<String> = Vec::new();
 
-    let mut old_marker_admitted = 0u64; // widening + OLD marker (lastIsGated)
-    let mut old_unserved_total = 0u64;
-    let mut old_unserved: Vec<String> = Vec::new();
-    let mut old_served_by_other_total = 0u64;
-    let mut old_served_by_other: Vec<String> = Vec::new();
-    let mut new_marker_admitted = 0u64; // widening + NEW marker (head ∧ last)
-    let mut new_unserved: Vec<String> = Vec::new();
-    let mut scanned = 0u64;
-    let t0 = std::time::Instant::now();
-
-    for len in 2..=4usize {
+    // ⚠ Length 3 is 196³ ≈ 7.5 M chains and costs ~55 s. It is behind an env
+    // var because the *defensible* numbers are in the residue survey (§19 of
+    // the lane report), which is endpoint-consistent; this scan's job is to
+    // state the QUALITATIVE fact — the marker admits chains no arm serves —
+    // and length 2 does that.
+    let max_len = if std::env::var("BLINDSPOT_DEEP").is_ok() { 3 } else { 2 };
+    for len in 2..=max_len {
+        // (fwd, bwd) per position
+        let pairs: Vec<(Rule, Rule)> = alpha
+            .iter()
+            .flat_map(|&f| alpha.iter().map(move |&b| (f, b)))
+            .collect();
         let mut idx = vec![0usize; len];
-        loop {
-            let rules: Vec<Rule> = idx.iter().map(|&i| alpha[i]).collect();
-            scanned += 1;
-            let head_g = inv_gated(rules[0]);
-            let last_g = inv_gated(rules[len - 1]);
-
-            // Widening + OLD invariant marker == `lastIsGated`.
-            if last_g {
-                old_marker_admitted += 1;
-                let faithful = faithful_forgetinv_serves(&rules);
-                // Does any OTHER (structural) arm serve it in the model?
-                let mut c = Ctx::new();
-                let chain: Vec<Elem> =
-                    rules.iter().map(|&r| base_at(&mut c, r, INV)).collect();
+        'outer: loop {
+            let halves: Vec<(Rule, Rule)> = idx.iter().map(|&i| pairs[i]).collect();
+            let mut c = Ctx::new();
+            let chain: Vec<Elem> = halves.iter().map(|&(f, b)| inv_elem(&mut c, f, b)).collect();
+            if holds_inv_gated(&mut c, &chain) {
+                admitted += 1;
                 let arm = c.lean_arm(&chain).expect("lean_arm");
-                let other_serves = served(&arm) && arm != "composeForgetGateInv";
-                if !faithful && !other_serves {
-                    old_unserved_total += 1;
-                    let names: Vec<&str> = rules.iter().map(|r| r.py()).collect();
-                    if old_unserved.len() < 20 {
-                        old_unserved.push(format!("{names:?} (model lean_arm={arm})"));
-                    }
-                } else if !faithful && other_serves {
-                    old_served_by_other_total += 1;
-                    let names: Vec<&str> = rules.iter().map(|r| r.py()).collect();
-                    if old_served_by_other.len() < 20 {
-                        old_served_by_other.push(format!("{names:?} -> {arm}"));
+                if arm == "composeForgetGateInv" || arm == "composeMutLoanRightInv" {
+                    by_arm17_18 += 1;
+                } else if served(&arm) {
+                    *served_by_other.entry(arm).or_default() += 1;
+                } else {
+                    unserved += 1;
+                    if examples.len() < 10 {
+                        let names: Vec<String> = halves
+                            .iter()
+                            .map(|(f, b)| format!("[{}|{}]", f.py(), b.py()))
+                            .collect();
+                        examples.push(names.join(" , "));
                     }
                 }
             }
-
-            // Widening + NEW invariant marker == `headIsGated ∧ lastIsGated`.
-            if head_g && last_g {
-                new_marker_admitted += 1;
-                if !faithful_forgetinv_serves(&rules) {
-                    let names: Vec<&str> = rules.iter().map(|r| r.py()).collect();
-                    new_unserved.push(format!("{names:?}"));
-                }
-            }
-
             let mut k = len;
             loop {
                 if k == 0 {
-                    break;
+                    break 'outer;
                 }
                 k -= 1;
                 idx[k] += 1;
-                if idx[k] < alpha.len() {
+                if idx[k] < pairs.len() {
                     break;
                 }
                 idx[k] = 0;
-                if k == 0 {
-                    k = usize::MAX;
-                    break;
-                }
-            }
-            if k == usize::MAX {
-                break;
             }
         }
     }
 
-    let elapsed = t0.elapsed();
-    eprintln!("========== TASK 3 WIDENING ANALYSIS ==========");
-    eprintln!(
-        "lengths 2..=4, alphabet size {}, chains scanned {scanned}, time {:?}",
-        alpha.len(),
-        elapsed
-    );
-    eprintln!("--- Widening + OLD marker (invariant := lastIsGated) ---");
-    eprintln!("  newly-admitted invariant chains : {old_marker_admitted}");
-    eprintln!(
-        "  NEWLY-ADMITTED-BUT-UNSERVED     : {old_unserved_total} (tail-only-gated; real arm needs both ends)"
-    );
-    for e in &old_unserved {
-        eprintln!("     UNSERVED (sample): {e}");
+    eprintln!("========== `HoldsInvGated` vs SERVICE (lengths 2..={max_len}) ==========");
+    eprintln!("⚠ RAW RULE-PATTERN space: endpoint well-formedness is NOT imposed here.");
+    eprintln!("⚠ The endpoint-consistent counts are in the residue survey (report §19).");
+    eprintln!("chains admitted by `HoldsInvGated`      : {admitted}");
+    eprintln!("…served by arm 17 or arm 18             : {by_arm17_18}");
+    eprintln!("…served by some OTHER arm               : {}", served_by_other.values().sum::<u64>());
+    for (a, n) in &served_by_other {
+        eprintln!("      {n:6}  {a}");
     }
-    eprintln!(
-        "  admitted & served by a STRUCTURAL arm (needs Lean check): {old_served_by_other_total}"
-    );
-    for e in &old_served_by_other {
-        eprintln!("     struct-served (sample): {e}");
+    eprintln!("…NOT SERVED AT ALL                      : {unserved}");
+    for e in &examples {
+        eprintln!("      UNSERVED: {e}");
     }
-    eprintln!("--- Widening + NEW marker (invariant := headIsGated ∧ lastIsGated) [the restriction] ---");
-    eprintln!("  newly-admitted invariant chains : {new_marker_admitted}");
-    eprintln!("  NEWLY-ADMITTED-BUT-UNSERVED     : {}", new_unserved.len());
-    for e in &new_unserved {
-        eprintln!("     UNSERVED: {e}");
-    }
-    eprintln!("==============================================");
+    eprintln!("================================================================");
 
-    // The restriction must leave NO newly-admitted-but-unserved invariant chain
-    // under faithful arm semantics.
-    assert_eq!(
-        new_unserved.len(),
-        0,
-        "widening + restriction still admits an UNSERVED invariant chain: {new_unserved:?}"
+    // ⛔ Non-vacuity first: the marker must admit things, and service must be
+    // reachable, or the numbers below say nothing.
+    assert!(admitted > 100, "the marker admits almost nothing — vacuous scan");
+    assert!(
+        by_arm17_18 > 0,
+        "no admitted chain is served by an invariant server — the scan cannot \
+         see arm 17/18 at all and every figure here is void"
+    );
+    // ⭐ The measurement, asserted in the direction the tree is actually in.
+    assert!(
+        unserved > 0,
+        "⭐ `HoldsInvGated` now implies service. That would REINSTATE \
+         `InvGatedResidual`, which laneH4 refuted in Lean — report it \
+         immediately rather than trusting it."
     );
 }

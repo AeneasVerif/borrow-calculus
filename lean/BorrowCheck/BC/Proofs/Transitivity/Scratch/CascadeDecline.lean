@@ -2,6 +2,14 @@
   Scratch.CascadeDecline — the per-arm decline facts for `composeFuel`'s
   eighteen-way dispatch cascade (`SubtypeTCompose.lean:1994`).
 
+  ⛔ RETIRED — "eighteen-way".  **The cascade is NINETEEN-way**: `composeMutLoanRightInv`
+  dispatches at position 18, between `composeForgetGateInv` and `composeLoanCancel`
+  (read off `composeFuel`'s own `match` cascade; `Assembly.globalCoverageA` is the
+  authoritative list).  ⚠ Nothing in this file is falsified by the correction — every
+  fact here is *per-arm* and none quantifies over "all the arms" — but an inference of
+  the form "all eighteen decline ⇒ the fall-through is reached" drawn from this file
+  would be invalid.  Re-count against `composeFuel`, never against this line.
+
   For each arm the cascade reads
 
       match <guard> … with

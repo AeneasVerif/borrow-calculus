@@ -6,6 +6,13 @@
   `native_decide`) will take, at the sizes the letter alphabet of `composeFuel`'s
   eighteen guards would need.  Pure timing harness: it mentions no `Gen`,
   `GenChain` or view.  No `sorry`, no `axiom`, no `native_decide`.
+
+  ⛔ RETIRED — "eighteen guards".  `composeFuel` has **nineteen**
+  (`composeMutLoanRightInv`, position 18).  ⚠ Load-bearing here, unlike in most files
+  that carry this staleness: the whole point of the harness is a *size* estimate, and
+  the alphabet the strategy needs grows with the guard count — so every figure below
+  is a measurement of the eighteen-guard model and is an **under**-estimate of the
+  nineteen-guard one.
 -/
 set_option maxRecDepth 100000
 

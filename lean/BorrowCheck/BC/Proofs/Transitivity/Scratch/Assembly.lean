@@ -68,11 +68,34 @@ abbrev FieldResidual (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
     ⚠⚠ **This is the shape D21 changed.**  It used to be needed only at
     `contravariant`; since `gatedAtClaimedEnd`'s invariant arm became
     `headIsGated ∧ lastIsGated`, the tail alone no longer supplies the marker at
-    `invariant` either, so the residual is `p ≠ .covariant`. -/
+    `invariant` either, so the residual is `p ≠ .covariant`.
+
+    ⭐⭐ **laneH1 — THREE HYPOTHESES ADDED (`hwa`, `hff`, `hc`), RULE-57-SOUND.**
+    The endpoint-intersection route needs the head's *comparison* view (to pin
+    the shared endpoint `m`), the chain's left-endpoint well-formedness (which is
+    `Gen.pairContract?`'s classical `dite` guard, `Step/Loans.lean`) and
+    `FlipFree` on the head (because `Gen.pairContract?` fires only on a pair of
+    `Gen.base` elements while `Gen.asMutBorrowB?` also reads `Gen.flip`).
+    ⚠ RULE 72 checked: `Hgated` has exactly **two** call sites, both in this file
+    (`viewFiresA`'s and `viewFiresAQ`'s comparison branch), and at both `hwa` is
+    a parameter of the `cons` match, `hff` is `hff'.1`, and `hc` comes straight
+    out of `elem_quadrichotomy`/`elem_quintichotomy`.  So this is an ADDITION of
+    hypotheses every existing caller already holds, not a narrowing.
+
+    ⭐ **What it buys.**  With them, `GateResidual` at `contravariant` reduces to
+    a single residue — the two dead-borrow rows — by
+    `GatedReduce.gateResidual_contra_of_borrowRow`
+    (`Scratch/GatedReduce.lean`, axiom-clean): the scan case is
+    `GateResidualContra.gateResidual_mutLoanRight`, the `asMutLoanRightLast?` and
+    `asForgetGate?` head gates are covariant-only, the `asMutLoanRightFirst?`
+    head gate folds into the scan case, and the `Bot` row of the
+    `[gate, congruence]` endpoint table is **vacuous**
+    (`GatedEndpoints.cmp_gateFirst_intersection`). -/
 abbrev GateResidual (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
     (hD : D.WellFormed) (ctor : Nat) : Prop :=
   ∀ {a m b : Value} (g : Gen D Δ Γ p a m) (t : GenChain D Δ Γ p m b)
     (hnr : (GenChain.cons g t).NoRefl),
+    a.WellFormed D Δ → g.pushFlip? = none → Gen.IsCmp g hnr.1 →
     p = .contravariant → t.gatedAtClaimedEnd →
     (GenChain.cons g t).ViewFires hnr hD ctor
 
@@ -212,14 +235,16 @@ theorem viewFiresA (hD : D.WellFormed) (ctor : Nat)
             -- refutation is gone and the general statement is unproved.
             -- `laneep3` has an endpoint-intersection route (`Gen.IsCmp` pins `g`'s
             -- right endpoint `m`; the gate at `t`'s head pins the same `m`; `Bot`
-            -- is then vacuous and the two borrow rows are served) which would need
-            -- `hc : Gen.IsCmp g hnr.1` and `hwa` added to `GateResidual` — both
-            -- already in scope here, so RULE-57-sound.
+            -- is then vacuous and the two borrow rows are served) needed
+            -- `hc : Gen.IsCmp g hnr.1` and `hwa` added to `GateResidual`.
+            -- ⭐ **laneH1: DONE** — both are supplied here, and
+            -- `GatedReduce.gateResidual_contra_of_borrowRow` now reduces
+            -- `GateResidual` at contravariant to the two dead-borrow rows alone.
             (fun hp h => by
               by_cases hinv : p = .invariant
               · subst hinv
                 exact absurd h.1 (HoleGateInv.inv_not_headIsGated t rfl)
-              · refine Hgated g t hnr ?_ h
+              · refine Hgated g t hnr hwa hff'.1 hc ?_ h
                 cases p <;> first
                   | rfl
                   | exact absurd rfl hp
@@ -296,7 +321,7 @@ theorem viewFiresAQ (hD : D.WellFormed) (ctor : Nat)
                 by_cases hinv : p = .invariant
                 · subst hinv
                   exact absurd h.1 (HoleGateInv.inv_not_headIsGated t rfl)
-                · refine Hgated g t hnr ?_ h
+                · refine Hgated g t hnr hwa hff'.1 hc ?_ h
                   cases p <;> first
                     | rfl
                     | exact absurd rfl hp
@@ -410,7 +435,40 @@ abbrev GatedGuardResidual (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Varia
 
     ⚠ Takes `hr` and `hf`: unlike the four polarity-blind gate arms,
     `composeMutLoanRightInv` **recurses** into the loan child, so it needs the
-    chain's reachability and freshness certificates. -/
+    chain's reachability and freshness certificates.
+
+    ⛔⛔⛔ **STATUS: FALSE AS STATED — REFUTED, axiom-clean (laneH4).**
+    `InvGatedServe.invGatedResidualStmt_false` builds a `Reachable`, `Fresh`,
+    self-normalising invariant chain (`InvGatedServe.ceChain`) that satisfies
+    `HoldsInvGated` and on which **both** arms answer `none` for every `rec`.
+
+    ⛔ **And the obvious repair does not work either.**
+    `InvGatedServe.invGatedResidualStmtQ_false` refutes the version strengthened
+    with the spine's `hev`: `InvGatedServe.ceChain2` additionally satisfies
+    `GenChain.AllElemViewQ` (`InvGatedServe.ceChain2_allElemViewQ`).
+
+    ⭐ **The cause.**  `HoldsInvGated` is an EXISTENTIAL over chain positions,
+    but both arms read `GenChain.forgetGateBack? … c.reverse.covHalf`, and
+    `GenChain.forgetGateBack?` demands the gate at that chain's **last** element
+    — i.e., after `GenChain.reverse`, at the original chain's **HEAD**.  A marker
+    witnessed in the TAIL gives the arms nothing.  ⚠ `viewFiresAQ`'s
+    comparison-head branch emits exactly that shape
+    (`Or.inr (holdsInvGated_cons_of_tail g t hvt)`), so the gap is not academic.
+
+    ⛔⛔⛔ **AND THE DEFECT IS NOT CONFINED TO THIS ABBREV.**
+    `InvGatedDispatch.ce2_dispatch_gap` shows that **all NINETEEN arms decline**
+    on `InvGatedServe.ceChain2` — a chain satisfying every non-residual
+    hypothesis of `globalCoverageA` (`Reachable`, `Fresh`, `w.1 = c`,
+    `AllElemViewQ`, `NoStrandedIntro`, `NoStrandedElim`).  Hence
+    `InvGatedDispatch.globalCoverageA_residuals_jointly_unsatisfiable`: the FIVE
+    residuals `Hgated`, `Hadt`, `Hgate`, `Hinvgate`, `Hendelim` **cannot all be
+    true**.
+
+    ⇒ `globalCoverageA` is proved and stays proved, but the programme of
+    discharging its hypotheses cannot succeed as stated.  No restatement of this
+    abbrev, and no change to the marker or to `viewFiresAQ`, can help: there is
+    **no arm to route `ceChain2` to**.  The dispatch needs a new or widened arm.
+    See `reports/report-laneH4-invgate.md`. -/
 abbrev InvGatedResidual (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
     (hD : D.WellFormed) : Prop :=
   ∀ {a b : Value} (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)

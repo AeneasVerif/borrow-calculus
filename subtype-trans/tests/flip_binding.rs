@@ -255,9 +255,30 @@ const UNCLASSIFIED_GEN_CITATIONS: &[&str] = &[
     // (`Step/Loans.lean:610`) is the WIDE mutable-loan element view — it has a
     // genuine `| subst … | mutLoan α₀ σ₀ => some …` arm — and it is the second
     // premise of `GenChain.endReadArm?`, i.e. what makes R1's fold fire on
-    // `[introduction, trailing mutable-loan block]`.  Not in `flipFns`.
-    // ⇒ `RustGen/ToRust.lean` needs it; that file is not lanerust3's.
+    // `[introduction, trailing mutable-loan block]`.
+    //
+    // ⭐ RESOLVED-AS-UNRESOLVABLE by `lanerustfix`, who owns
+    // `RustGen/ToRust.lean`.  Adding either of these to `flipFns` makes the
+    // generator **throw**: `RustGen: … has no 'flip' clause`.  Both are
+    // tactic-mode (`by cases g with …`) so `eqnNames` yields no per-constructor
+    // equation for `classifyEqn` to read a `flip` clause off, and `#forceEqns`
+    // does not change that (tried, still throws).  So the exemption is real,
+    // not a deferral to another owner — the `flip` census structurally cannot
+    // classify a tactic-mode `cases`.
     "Gen.asMutLoanBlk?",
+    // ⭐ The shared mirror, cited by `shapes.rs::as_shr_loan_blk_elem` —
+    // the second premise of `GenChain.shrEndReadArm?`.  Same reason.
+    "Gen.asShrLoanBlk?",
+    // ⭐ Arrived with `src/markers.rs` (§21 step 1, `lanerustfix`).
+    // `Gen.IsInvGated` (`Scratch/GlobalCoverage.lean`) is a **`Prop`**, not an
+    // `Option`-returning view: it is `∃ hp : p = .invariant, …` over
+    // `InvSplit.Gen.halvesS`, and it does not pattern-match on `Gen` at all.
+    // `flipClauseOf` classifies a per-constructor `flip` clause; there is none
+    // to classify, so `flipFns` would throw. ⛔ It is also a `Scratch/`
+    // definition, not a shipped one — the model mirrors it in order to evaluate
+    // a containment against it, and that is stated in `markers.rs`'s docstring
+    // rather than implied.
+    "Gen.IsInvGated",
     "Gen.mutLoanRightShift?",
     "Gen.fieldBlock",
     "Gen.fieldBlock_nodes",
@@ -355,6 +376,17 @@ const UNCOVERED_CHAIN_CITATIONS: &[&str] = &[
     // none-branch now calls (`Step/Loans.lean:2322, 2372`).  Not a
     // `GenChain.as…?` view, so it has no `Reads` row by construction.
     "GenChain.endReadArm?",
+    // ⭐ The SHARED mirror of the fold (`Step/Loans.lean:2525`), cited by
+    // `shapes.rs::shr_end_read_arm`. It landed after the mutable one and its
+    // arrival is what moved `CHAIN_VIEW_READS`'s `asShrLoanRight?` row from
+    // `TAIL` to `BOTH`. Not a `GenChain.as…?` view, so no `Reads` row.
+    "GenChain.shrEndReadArm?",
+    // ⭐ The chain-level marker, cited by `src/markers.rs::holds_inv_gated`.
+    // A `Prop` defined by recursion on the chain (`| .single g => …
+    // | .cons g t => … ∨ …`), not a `GenChain.as…?` view, so it has no `Reads`
+    // row by construction. Mirrored so the model can compute the LEFT-hand side
+    // of `InvGatedResidual`'s containment, which it previously could not.
+    "GenChain.HoldsInvGated",
     "GenChain.normaliseFull",
     "GenChain.pushFlips",
     "GenChain.reverse",

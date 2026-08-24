@@ -53,7 +53,7 @@ theorem introResidual_loanCancel :
     {a b : Value} → (t : GenChain D Δ Γ p a b) →
     t.NoStrandedIntro → t.headIsIntro →
     t.asMutLoanSame?.isSome = true ∨ t.asShrLoanRight?.isSome = true ∨
-      t.asLoanCancel?.isSome = true ∨ t.endReadFires
+      t.asLoanCancelBlk?.isSome = true ∨ t.endReadFires
   | _, _, .single g, _, hi => by
       rcases (hi : Gen.IsIntro g) with h | h
       · exact Or.inl (GenChain.asMutLoanSame?_isSome_single g h)
@@ -65,7 +65,7 @@ theorem introResidual_loanCancel :
       · rcases introResidual_loanCancel t hns.2 hh with h | h | h | h
         · exact Or.inl (GenChain.asMutLoanSame?_isSome_cons g t h)
         · exact Or.inr (Or.inl (GenChain.asShrLoanRight?_isSome_cons g t h))
-        · exact Or.inr (Or.inr (Or.inl (HoleCompare.loanCancel_of_tail g t h)))
+        · exact Or.inr (Or.inr (Or.inl (GenChain.asLoanCancelBlk?_isSome_cons g t h)))
         · exact Or.inr (Or.inr (Or.inr (GenChain.endReadFires_cons g t h)))
       · exact Or.inr (Or.inr (Or.inl (HoleCompare.loanCancel_of_headMoves g t hm)))
       · exact Or.inr (Or.inr (Or.inr her))
@@ -86,15 +86,15 @@ theorem hole13'
       (GenChain.cons g t).endReadFires)
     (hIntro : t.headIsIntro →
       t.asMutLoanSame?.isSome = true ∨ t.asShrLoanRight?.isSome = true ∨
-        t.asLoanCancel?.isSome = true ∨ t.endReadFires) :
+        t.asLoanCancelBlk?.isSome = true ∨ t.endReadFires) :
     (GenChain.cons g t).ViewFires hnr hD ctor := by
   rcases hsi hi with hh | hm | her
   · rcases hIntro hh with h | h | h | h
     · exact GlobalCoverage.endRead_cons g t hD ctor hnr (Or.inl h)
     · exact GlobalCoverage.endRead_cons g t hD ctor hnr (Or.inr h)
-    · exact HoleCompare.vf_loanCancel (HoleCompare.loanCancel_of_tail g t h)
+    · exact HoleCompare.vf_loanCancelBlk (GenChain.asLoanCancelBlk?_isSome_cons g t h)
     · exact Hendread (GenChain.cons g t) hnr hn (GenChain.endReadFires_cons g t h)
-  · exact HoleCompare.vf_loanCancel (HoleCompare.loanCancel_of_headMoves g t hm)
+  · exact HoleCompare.vf_loanCancelBlk (HoleCompare.loanCancel_of_headMoves g t hm)
   · exact Hendread (GenChain.cons g t) hnr hn her
 
 /-! ## §3b — the consumer check: `viewFiresA`'s intro branch closes with only

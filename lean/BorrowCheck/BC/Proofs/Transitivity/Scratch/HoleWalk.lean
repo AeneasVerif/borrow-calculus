@@ -310,7 +310,11 @@ statement below** — no further proof work:
    `composeFuel` has **eighteen** arms and `ViewFires` lists **fourteen**, and
    `composeForgetGate` / `composeForgetGateContra` are among the missing four —
    so as it stands `ViewFires` under-approximates the dispatch it is meant to
-   certify.  With `ViewFires` extended, `viewFires_single` follows from the
+   certify.  ⛔ RETIRED — "**eighteen** arms … the missing **four**":
+   `composeFuel` has **NINETEEN** arms (`composeMutLoanRightInv`, position 18), so
+   `ViewFires`' fourteen miss **five**, not four.  ⭐ The point stands and is one
+   arm stronger: the under-approximation is larger than this paragraph claims.
+   With `ViewFires` extended, `viewFires_single` follows from the
    lemma below plus two more transfer lemmas of the same four-line shape.
 2. **Weaken `viewFires_single`'s hypothesis** from `Gen.HasElemView` to the
    twelve-fold disjunction below (equivalently: `Gen.IsCmp ∨ Gen.IsIntro ∨

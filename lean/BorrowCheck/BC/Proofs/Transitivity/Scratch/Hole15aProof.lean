@@ -94,7 +94,33 @@ theorem hole15a_reduce (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
     that returns `none` at every non-covariant polarity — a calculus fact
     (`adt ≤ cons` is `Subtype-Adt-Struct`, single-constructor only).  So
     `composeField` can decline even with every earlier gate passed.  This `rfl`
-    exhibits the gate. -/
+    exhibits the gate.
+
+    ⚰ **OBITUARY — the WARRANT for the sentence above has NARROWED.  The `rfl`
+    is untouched and the claim is NOT retracted.**
+
+    ✅ **Still true, and still this theorem's content**: `SubtypeVT.consAdtCov`
+    really is `none` off `covariant`, and `SubtypeVT.mkAdtFields` really is a
+    genuine `Option` — so `composeField` is not a literal `some` and
+    `composeField` *can* decline past every earlier gate.  Nothing below changes.
+
+    ⚠ **What narrowed**: the *witness shape* the sentence gestures at is
+    **unreachable in one important fragment**.
+    `UnfGate4.struct_of_cons_to_adt_contra` (`Scratch/UnfGate4.lean`) proves that
+    on an **all-`base` `contravariant`** chain whose **header view fires**, a
+    `cons`-left / `adt`-right pair forces `(D.lookup T).constructors.length = 1`
+    — i.e. the pair is a **struct**, and `mkAdtFields` then takes its `hstruct`
+    branch, which is an outright `some`.  ⇒ on that fragment this particular
+    decline **cannot occur**, and `UnfGate4.composeField_isSome_of_entry_allBase_contra`
+    proves `composeField` does not decline there at all.
+
+    ⭐ **The claim survives outside that fragment** — at `invariant`
+    (`UnfGate4.consAdtCov_none_inv`, `UnfGate4.adtStructContra_none_inv`: both
+    reconstruction helpers answer `none` there, so **both** dangerous pairs are
+    live at once), and on chains carrying blocks, which the all-`base`
+    hypothesis excludes.  ⛔ **Do not read this note as "the gate is closed."**
+    It is closed at `covariant` and at `contravariant` on all-`base` chains, and
+    open elsewhere. -/
 theorem consAdtCov_none_contra {T : String} {n : Nat}
     {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value} (s : Nat)
     (hadt : SubtypeVT D Δ Γ .contravariant (.adt T αs τs) (.adt T αs' τs'))
