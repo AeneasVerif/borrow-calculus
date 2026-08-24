@@ -173,6 +173,8 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.EndElimServe
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Route2Reach
 
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantProvider
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Empty
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Residue
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantRecProbe
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantRemeasureStranded
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.DeclPosMutBorrowBlk
@@ -180,6 +182,16 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.UnfGate4
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GlobalCoverageHoles
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GatedContraContract
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvContractRow
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.RouteHeadMoves
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HseBlockCell
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvContractServe
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GateBridge2
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GateBridge3
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GateBlockServe
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GateBlockRepair
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.WireToTrans
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Residual
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.LoanBlockRead
 /-!
   # `Scratch/` aggregator
 

@@ -304,9 +304,14 @@ theorem pairContractBlk?_isSome_of_contractShrBlk? {p : Variance} {a m b : Value
   cases hpc : g.pairContract? h with
   | some r => rfl
   | none =>
+      -- ⭐ laneShr: `pairContractBlk?` now tries `contractShrBlk?` first and
+      -- `contractShrBlkContra?` only on its `none` branch, so the covariant row
+      -- firing still forces the whole view — via `Option.orElse` rather than
+      -- directly.
       rw [dif_pos (show D.WellFormed ∧ a.WellFormed D Δ from ⟨hD, hwa⟩),
         Option.isSome_map]
-      exact hcs
+      obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp hcs
+      simp [hr]
 
 /-- ✅ **A covariant, `FlipFree`, `NoRefl` head read by the shared-borrow view is
     a covariant `base` `Subtype-SharedBorrow` comparison — provided it is not a

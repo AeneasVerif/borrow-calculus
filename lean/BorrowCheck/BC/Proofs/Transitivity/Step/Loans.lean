@@ -2373,15 +2373,341 @@ noncomputable def GenChain.endReadCert2 {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       by simp only [GenChain.nodes]
          exact append_sublist_append hg_nodes (by cases hτ; exact hb_nodes)⟩⟩
 
+/-! ### §L1 — the end-read arm at **contravariant** and **invariant** (laneLoan)
+
+⭐⭐ `GenChain.endReadArm?` was covariant-only, and the reason was **one missing
+premise**, not a missing view: the re-attachment closure must rebuild the loan at
+the pair's far end, and
+
+* at `covariant` that is `Subtype-MutableLoan-Same`, an **introduction**, whose
+  only premise is the child — **free**;
+* at `contravariant`/`invariant` it is `Subtype-MutableLoan-Dead-Left`, an
+  **elimination**, which additionally needs `LftDead Γ α` — and a `subst` block
+  over a declared `.mutLoan α₀ σ₀` supplies **no `LftDead` at all**.
+
+⭐⭐⭐ **But the pair supplies it.** The loan *element* carries `LftDead` for the
+shared midpoint's binder; the *block* carries `LftComp Γ p.reverse` between its
+two binders; and `LftDead.leDead` transports deadness along a `LftLe`.  At
+`contravariant` `LftComp Γ .covariant α β` **is** `LftLe Γ β α`, and at
+`invariant` `LftComp Γ .invariant` is `LftEq`, which gives both directions.  The
+two conjuncts land the right way round in both cases.
+
+⚠ The `LftDead` is **hidden inside** `descMutLoanSame?`'s builder closure, so the
+two `…DeadBinderR?` views below expose exactly that one premise and nothing else.
+They are **new declarations, not widenings**, following this file's own `…Blk?`
+convention: the shipped views are the subject of recorded negative facts and
+those facts stay literally true this way. -/
+
+/-- The **right** endpoint is a mutable loan whose binder is known dead.
+    Contravariant reads `Subtype-MutableLoan-Dead-Left` on the reversed
+    derivation; invariant reads it in the backward half.  ⛔ `none` at covariant,
+    where a right loan is a `-Same` introduction and carries no `LftDead` —
+    which is exactly why the covariant arm needs none. -/
+def SubtypeVT.mutLoanDeadBinderR? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ : Value) ×'
+      PLift (b = .mutLoan α τ) ×' PLift (LftDead Γ α)) := by
+  cases h with
+  | covariant _ => exact none
+  | contravariant h₀ =>
+      cases h₀ with
+      | mutLoanDeadLeft hv _ hdead _ => exact some ⟨_, _, ⟨hv⟩, ⟨hdead⟩⟩
+      | _ => exact none
+  | invariant _ h₁ =>
+      cases h₁ with
+      | mutLoanDeadLeft hv _ hdead _ => exact some ⟨_, _, ⟨hv⟩, ⟨hdead⟩⟩
+      | _ => exact none
+
+/-- Shared mirror of `SubtypeVT.mutLoanDeadBinderR?`. -/
+def SubtypeVT.shrLoanDeadBinderR? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (h : SubtypeVT D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ : Value) ×'
+      PLift (b = .shrLoan α τ) ×' PLift (LftDead Γ α)) := by
+  cases h with
+  | covariant _ => exact none
+  | contravariant h₀ =>
+      cases h₀ with
+      | shrLoanDeadLeft hv _ hdead _ => exact some ⟨_, _, ⟨hv⟩, ⟨hdead⟩⟩
+      | _ => exact none
+  | invariant _ h₁ =>
+      cases h₁ with
+      | shrLoanDeadLeft hv _ hdead _ => exact some ⟨_, _, ⟨hv⟩, ⟨hdead⟩⟩
+      | _ => exact none
+
+/-- Element-level lift of `SubtypeVT.mutLoanDeadBinderR?`.  `base` only: a
+    `subst` block is precisely the thing with no `LftDead` to report, which is
+    the whole point of the arm below. -/
+noncomputable def Gen.mutLoanDeadBinderR? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ : Value) ×'
+      PLift (b = .mutLoan α τ) ×' PLift (LftDead Γ α)) := by
+  cases g with
+  | base h => exact SubtypeVT.mutLoanDeadBinderR? h
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | flip _ => exact none
+  | both _ _ => exact none
+
+/-- Element-level lift of `SubtypeVT.shrLoanDeadBinderR?`. -/
+noncomputable def Gen.shrLoanDeadBinderR? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b) :
+    Option ((α : Option Lifetime) ×' (τ : Value) ×'
+      PLift (b = .shrLoan α τ) ×' PLift (LftDead Γ α)) := by
+  cases g with
+  | base h => exact SubtypeVT.shrLoanDeadBinderR? h
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | flip _ => exact none
+  | both _ _ => exact none
+
+/-- ⭐⭐ **The deadness view fires wherever the end-read loan view does**, at every
+    polarity but `covariant`.  ⚠ This is what keeps the con/inv arms exactly as
+    wide as the shipped covariant one: the extra scrutinee is **implied**, not an
+    extra gate.  ⭐ And the single exception is precisely the polarity where the
+    re-attachment is an introduction and no deadness is needed — the same
+    intro/elim duality, read twice. -/
+theorem Gen.mutLoanDeadBinderR?_isSome_of_last {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b)
+    (hp : p ≠ .covariant) (h : g.asMutLoanSameLast?.isSome = true) :
+    (Gen.mutLoanDeadBinderR? g).isSome = true := by
+  cases g with
+  | base h₀ =>
+      cases h₀ with
+      | covariant _ => exact absurd rfl hp
+      | contravariant h₁ =>
+          cases h₁ with
+          | mutLoanDeadLeft _ _ _ _ => rfl
+          | _ => exact absurd h (by simp [Gen.asMutLoanSameLast?,
+              SubtypeVT.descMutLoanSame?])
+      | invariant h₀ h₁ =>
+          cases h₁ with
+          | mutLoanDeadLeft _ _ _ _ => rfl
+          | _ =>
+              cases h₀ with
+              | mutLoanSame _ _ _ =>
+                  exact absurd h (by simp [Gen.asMutLoanSameLast?,
+                    SubtypeVT.descMutLoanSame?])
+              | _ => exact absurd h (by simp [Gen.asMutLoanSameLast?,
+                  SubtypeVT.descMutLoanSame?])
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact absurd h (by simp [Gen.asMutLoanSameLast?])
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact absurd h (by simp [Gen.asMutLoanSameLast?])
+  | flip _ => exact absurd h (by simp [Gen.asMutLoanSameLast?])
+  | both _ _ => exact absurd h (by simp [Gen.asMutLoanSameLast?])
+
+/-- Shared mirror of `Gen.mutLoanDeadBinderR?_isSome_of_last`. -/
+theorem Gen.shrLoanDeadBinderR?_isSome_of_last {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b)
+    (hp : p ≠ .covariant) (h : g.asShrLoanRightLast?.isSome = true) :
+    (Gen.shrLoanDeadBinderR? g).isSome = true := by
+  cases g with
+  | base h₀ =>
+      cases h₀ with
+      | covariant _ => exact absurd rfl hp
+      | contravariant h₁ =>
+          cases h₁ with
+          | shrLoanDeadLeft _ _ _ _ => rfl
+          | _ => exact absurd h (by simp [Gen.asShrLoanRightLast?,
+              SubtypeVT.descShrLoanRight?])
+      | invariant h₀ h₁ =>
+          cases h₁ with
+          | shrLoanDeadLeft _ _ _ _ => rfl
+          | _ =>
+              cases h₀ with
+              | shrLoanRight _ _ _ =>
+                  exact absurd h (by simp [Gen.asShrLoanRightLast?,
+                    SubtypeVT.descShrLoanRight?])
+              | _ => exact absurd h (by simp [Gen.asShrLoanRightLast?,
+                  SubtypeVT.descShrLoanRight?])
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact absurd h (by simp [Gen.asShrLoanRightLast?])
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact absurd h (by simp [Gen.asShrLoanRightLast?])
+  | flip _ => exact absurd h (by simp [Gen.asShrLoanRightLast?])
+  | both _ _ => exact absurd h (by simp [Gen.asShrLoanRightLast?])
+
+/-- **The end-read certificate, polarity- and loan-constructor-generic.**
+    `GenChain.endReadCert2` hard-codes `covariant` **in its type**, so it cannot
+    be reused at the other two polarities; this is the same term with the
+    polarity and the re-attachment closure `mk` abstracted out.  `mk` is the only
+    polarity-dependent part and it is exactly where the `LftDead` obligation
+    lives. -/
+noncomputable def GenChain.endReadCert2G {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a m b : Value} {L : Option Lifetime → Value → Value}
+    {β : Option Lifetime} {τ_c τ_b τg : Value}
+    (g : Gen D Δ Γ p a m) (g_prem : Gen D Δ Γ p a τg)
+    (hg_desc : Descends g_prem.measure g.measure)
+    (hg_nodes : g_prem.nodes.Sublist g.nodes)
+    (blk : Gen D Δ Γ p m b) (content : Gen D Δ Γ p τ_c τ_b)
+    (hτ : τ_c = τg) (hbb : b = L β τ_b)
+    (hb_desc : Descends content.measure blk.measure)
+    (hb_nodes : content.nodes.Sublist blk.nodes)
+    (mk : {x : Value} → SubtypeVT D Δ Γ p x τ_b → SubtypeVT D Δ Γ p x b) :
+    ((α : Option Lifetime) ×' (τ : Value) ×'
+      ({x : Value} → SubtypeVT D Δ Γ p x τ → SubtypeVT D Δ Γ p x b) ×'
+      PLift (b = L α τ) ×'
+      { c' : GenChain D Δ Γ p a τ //
+        Descends c'.measure (GenChain.cons g (GenChain.single blk)).measure ∧
+        c'.nodes.Sublist (GenChain.cons g (GenChain.single blk)).nodes }) :=
+  ⟨β, τ_b, mk, ⟨hbb⟩,
+    ⟨GenChain.cons g_prem (GenChain.single (hτ ▸ content)),
+      by simp only [GenChain.measure_cons, GenChain.measure_single]
+         exact Descends.add hg_desc (by cases hτ; exact hb_desc),
+      by simp only [GenChain.nodes]
+         exact append_sublist_append hg_nodes (by cases hτ; exact hb_nodes)⟩⟩
+
+/-- **The trailing-block end-read arm, contravariant, mutable** (laneLoan L1).
+    The `LftDead` the block cannot supply is transported forward from the element
+    across the block's own `LftComp`:
+    `LftComp Γ .contravariant.reverse α β` is `LftGe Γ α β`, i.e. `β ≤ α`. -/
+noncomputable def GenChain.endReadArmCon? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a m b : Value} (g : Gen D Δ Γ .contravariant a m)
+    (blk : Gen D Δ Γ .contravariant m b) :
+    Option ((α : Option Lifetime) ×' (τ' : Value) ×'
+      ({x : Value} → SubtypeVT D Δ Γ .contravariant x τ' →
+        SubtypeVT D Δ Γ .contravariant x b) ×'
+      PLift (b = .mutLoan α τ') ×'
+      { c' : GenChain D Δ Γ .contravariant a τ' //
+        Descends c'.measure (GenChain.cons g (GenChain.single blk)).measure ∧
+        c'.nodes.Sublist (GenChain.cons g (GenChain.single blk)).nodes }) :=
+  match g.asMutLoanSameLast?, Gen.mutLoanDeadBinderR? g, blk.asMutLoanBlk? with
+  | some v, some d, some w =>
+      have hτ : w.2.1 = v.2.1 := by
+        have h := (w.2.2.2.2.1.down).symm.trans v.2.2.2.1.down
+        rw [Value.mutLoan.injEq] at h
+        exact h.2
+      have hαd : d.1 = w.1 := by
+        have h := (d.2.2.1.down).symm.trans w.2.2.2.2.1.down
+        rw [Value.mutLoan.injEq] at h
+        exact h.1
+      have hle : LftLe Γ w.2.2.1 w.1 := w.2.2.2.2.2.2.1.down
+      have hdead : LftDead Γ w.2.2.1 :=
+        LftDead.leDead (hαd ▸ d.2.2.2.down) hle
+      some (GenChain.endReadCert2G g v.2.2.2.2.1 v.2.2.2.2.2.1 v.2.2.2.2.2.2
+        blk w.2.2.2.2.2.2.2.1 hτ w.2.2.2.2.2.1.down
+        w.2.2.2.2.2.2.2.2.1 w.2.2.2.2.2.2.2.2.2
+        (fun {x} hh => (SubtypeVT.castEnds rfl w.2.2.2.2.2.1.down.symm
+          (.contravariant (.mutLoanDeadLeft rfl rfl hdead hh.out_contra))).1))
+  | _, _, _ => none
+
+/-- **The trailing-block end-read arm, invariant, mutable** (laneLoan L1).
+    `LftComp Γ .invariant.reverse` is `LftEq`, so the transport is available in
+    either direction; the re-attachment is an introduction forwards and an
+    elimination backwards, and only the second wants the `LftDead`. -/
+noncomputable def GenChain.endReadArmInv? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {a m b : Value} (g : Gen D Δ Γ .invariant a m)
+    (blk : Gen D Δ Γ .invariant m b) :
+    Option ((α : Option Lifetime) ×' (τ' : Value) ×'
+      ({x : Value} → SubtypeVT D Δ Γ .invariant x τ' →
+        SubtypeVT D Δ Γ .invariant x b) ×'
+      PLift (b = .mutLoan α τ') ×'
+      { c' : GenChain D Δ Γ .invariant a τ' //
+        Descends c'.measure (GenChain.cons g (GenChain.single blk)).measure ∧
+        c'.nodes.Sublist (GenChain.cons g (GenChain.single blk)).nodes }) :=
+  match g.asMutLoanSameLast?, Gen.mutLoanDeadBinderR? g, blk.asMutLoanBlk? with
+  | some v, some d, some w =>
+      have hτ : w.2.1 = v.2.1 := by
+        have h := (w.2.2.2.2.1.down).symm.trans v.2.2.2.1.down
+        rw [Value.mutLoan.injEq] at h
+        exact h.2
+      have hαd : d.1 = w.1 := by
+        have h := (d.2.2.1.down).symm.trans w.2.2.2.2.1.down
+        rw [Value.mutLoan.injEq] at h
+        exact h.1
+      have heq : LftLe Γ w.1 w.2.2.1 ∧ LftLe Γ w.2.2.1 w.1 :=
+        w.2.2.2.2.2.2.1.down
+      have hdead : LftDead Γ w.2.2.1 :=
+        LftDead.leDead (hαd ▸ d.2.2.2.down) heq.2
+      some (GenChain.endReadCert2G g v.2.2.2.2.1 v.2.2.2.2.2.1 v.2.2.2.2.2.2
+        blk w.2.2.2.2.2.2.2.1 hτ w.2.2.2.2.2.1.down
+        w.2.2.2.2.2.2.2.2.1 w.2.2.2.2.2.2.2.2.2
+        (fun {x} hh => (SubtypeVT.castEnds rfl w.2.2.2.2.2.1.down.symm
+          (.invariant (.mutLoanSame rfl rfl hh.out_inv.1)
+            (.mutLoanDeadLeft rfl rfl hdead hh.out_inv.2))).1))
+  | _, _, _ => none
+
+/-- **The trailing-block end-read arm, contravariant, shared** (laneLoan L1). -/
+noncomputable def GenChain.shrEndReadArmCon? {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {a m b : Value} (g : Gen D Δ Γ .contravariant a m)
+    (blk : Gen D Δ Γ .contravariant m b) :
+    Option ((α : Option Lifetime) ×' (τ' : Value) ×'
+      ({x : Value} → SubtypeVT D Δ Γ .contravariant x τ' →
+        SubtypeVT D Δ Γ .contravariant x b) ×'
+      PLift (b = .shrLoan α τ') ×'
+      { c' : GenChain D Δ Γ .contravariant a τ' //
+        Descends c'.measure (GenChain.cons g (GenChain.single blk)).measure ∧
+        c'.nodes.Sublist (GenChain.cons g (GenChain.single blk)).nodes }) :=
+  match g.asShrLoanRightLast?, Gen.shrLoanDeadBinderR? g, blk.asShrLoanBlk? with
+  | some v, some d, some w =>
+      have hτ : w.2.1 = v.2.1 := by
+        have h := (w.2.2.2.2.1.down).symm.trans v.2.2.2.1.down
+        rw [Value.shrLoan.injEq] at h
+        exact h.2
+      have hαd : d.1 = w.1 := by
+        have h := (d.2.2.1.down).symm.trans w.2.2.2.2.1.down
+        rw [Value.shrLoan.injEq] at h
+        exact h.1
+      have hle : LftLe Γ w.2.2.1 w.1 := w.2.2.2.2.2.2.1.down
+      have hdead : LftDead Γ w.2.2.1 :=
+        LftDead.leDead (hαd ▸ d.2.2.2.down) hle
+      some (GenChain.endReadCert2G g v.2.2.2.2.1 v.2.2.2.2.2.1 v.2.2.2.2.2.2
+        blk w.2.2.2.2.2.2.2.1 hτ w.2.2.2.2.2.1.down
+        w.2.2.2.2.2.2.2.2.1 w.2.2.2.2.2.2.2.2.2
+        (fun {x} hh => (SubtypeVT.castEnds rfl w.2.2.2.2.2.1.down.symm
+          (.contravariant (.shrLoanDeadLeft rfl rfl hdead hh.out_contra))).1))
+  | _, _, _ => none
+
+/-- **The trailing-block end-read arm, invariant, shared** (laneLoan L1). -/
+noncomputable def GenChain.shrEndReadArmInv? {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {a m b : Value} (g : Gen D Δ Γ .invariant a m)
+    (blk : Gen D Δ Γ .invariant m b) :
+    Option ((α : Option Lifetime) ×' (τ' : Value) ×'
+      ({x : Value} → SubtypeVT D Δ Γ .invariant x τ' →
+        SubtypeVT D Δ Γ .invariant x b) ×'
+      PLift (b = .shrLoan α τ') ×'
+      { c' : GenChain D Δ Γ .invariant a τ' //
+        Descends c'.measure (GenChain.cons g (GenChain.single blk)).measure ∧
+        c'.nodes.Sublist (GenChain.cons g (GenChain.single blk)).nodes }) :=
+  match g.asShrLoanRightLast?, Gen.shrLoanDeadBinderR? g, blk.asShrLoanBlk? with
+  | some v, some d, some w =>
+      have hτ : w.2.1 = v.2.1 := by
+        have h := (w.2.2.2.2.1.down).symm.trans v.2.2.2.1.down
+        rw [Value.shrLoan.injEq] at h
+        exact h.2
+      have hαd : d.1 = w.1 := by
+        have h := (d.2.2.1.down).symm.trans w.2.2.2.2.1.down
+        rw [Value.shrLoan.injEq] at h
+        exact h.1
+      have heq : LftLe Γ w.1 w.2.2.1 ∧ LftLe Γ w.2.2.1 w.1 :=
+        w.2.2.2.2.2.2.1.down
+      have hdead : LftDead Γ w.2.2.1 :=
+        LftDead.leDead (hαd ▸ d.2.2.2.down) heq.2
+      some (GenChain.endReadCert2G g v.2.2.2.2.1 v.2.2.2.2.2.1 v.2.2.2.2.2.2
+        blk w.2.2.2.2.2.2.2.1 hτ w.2.2.2.2.2.1.down
+        w.2.2.2.2.2.2.2.2.1 w.2.2.2.2.2.2.2.2.2
+        (fun {x} hh => (SubtypeVT.castEnds rfl w.2.2.2.2.2.1.down.symm
+          (.invariant (.shrLoanRight rfl rfl hh.out_inv.1)
+            (.shrLoanDeadLeft rfl rfl hdead hh.out_inv.2))).1))
+  | _, _, _ => none
+
 /-- **The trailing-block end-read arm.**  Reads a `Subtype-MutableLoan-Same`
     introduction that sits **one step behind a trailing mutable-loan block**: on
     the two-element run `[g, blk]` with `g` an introduction and `blk` a block over
     a `.mutLoan` declared type, the loan is read off the *block's* right end and
     the content chain is `cons g_prem (single content)`.
 
-    Cases on the variance only, exactly as `Gen.mutLoanRightShift?` does —
-    `Subtype-MutableLoan-Same` is a covariant rule, and at the other two variances
-    `Gen.asMutLoanSameLast?` is `none` anyway, so declining there loses nothing.
+    ⭐⭐ **All three variances** (laneLoan L1).  ⛔ This docstring previously read
+    *"`Subtype-MutableLoan-Same` is a covariant rule, and at the other two
+    variances `Gen.asMutLoanSameLast?` is `none` anyway, so declining there loses
+    nothing."*  **That reason was false**: `Gen.asMutLoanSameLast?` is
+    `{p : Variance}`-generic and `SubtypeVT.descMutLoanSame?` has full
+    `contravariant` and `invariant` arms, reading `Subtype-MutableLoan-Dead-Left`
+    there.  ⭐ What actually blocked the other two variances was a **missing
+    premise**: the re-attachment is an *elimination* at `contravariant`/`invariant`
+    and so needs `LftDead Γ α`, which a block does not carry.  `endReadArmCon?` /
+    `endReadArmInv?` recover it from the *element* and transport it across the
+    block's own `LftComp` (see §L1).
 
     ⚠ The return type is **literally** `GenChain.asMutLoanSame?`'s payload
     instantiated at the chain `GenChain.cons g (GenChain.single blk)`; that is what
@@ -2404,8 +2730,9 @@ noncomputable def GenChain.endReadArm? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             blk wb.2.2.2.2.2.2.2.1 wb.2.2.2.2.1.down wb.2.2.2.2.2.1.down
             wb.2.2.2.2.2.2.2.2.1 wb.2.2.2.2.2.2.2.2.2)
       | _, _ => none
-  | .contravariant, _, _ => none
-  | .invariant, _, _ => none
+  -- ⭐⭐ laneLoan L1: the two polarities this arm used to decline outright.
+  | .contravariant, g, blk => GenChain.endReadArmCon? g blk
+  | .invariant, g, blk => GenChain.endReadArmInv? g blk
 
 /-- **The whole chain ends in a mutable-loan introduction.**  Reaches the last
     element via a `cons`-recursion, keeping the front unchanged; returns the
@@ -2453,24 +2780,36 @@ a scrutinee: before the fold, `asMutLoanSame? c = none` depended on the LAST ele
 could carry a wholly symbolic front and still be `rfl`.  It cannot any more — `GenChain.endReadArm?`
 whnf's `p`, then `g.asMutLoanSameLast?`, then `blk.asMutLoanBlk?`, in that order.
 
-The five lemmas below are the intended way to state and repair a `= none` fact about a two-element
+⚠ **Updated by laneRepair after the laneLoan §L1 landing.**  This note used to list a third
+reduction lemma, `endReadArm?_eq_none_of_ne_cov`, on the strength of the arm being covariant-only.
+§L1 gave the arm real `contravariant` and `invariant` cases, so that lemma became **false** and was
+deleted; see the obituary below it.  What survives is that the two *view* lemmas are now
+**polarity-uniform**: `endReadArmCon?` / `endReadArmInv?` scrutinise the same head and block views as
+the covariant case, so `_of_head` and `_of_blk` each decide all three polarities on their own.
+
+The lemmas below are the intended way to state and repair a `= none` fact about a two-element
 run.  Prefer them to re-deriving the reduction at each site: they are stable under further changes to
 the arm, and they separate the two dispositions cleanly —
 
-* `endReadArm?_eq_none_of_head` / `_of_blk` / `_of_ne_cov` — the claim is **still true**, only the
-  reduction is stuck; discharge it from what the site knows about the head, the block, or the variance;
+* `endReadArm?_eq_none_of_head` / `_of_blk` — the claim is **still true**, only the
+  reduction is stuck; discharge it from what the site knows about the head or the block.
+  ⛔ **Variance alone is no longer a reason to decline** — that is exactly what §L1 removed;
 * `asMutLoanSame?_cons_single_isSome_of_arm` + `endReadArm?_isSome` — the claim is **now false**,
   because the run really is `[introduction, trailing mutable-loan block]` and the view fires on it.
 -/
 
-/-- The end-read arm declines when the head is not a mutable-loan introduction. -/
+/-- The end-read arm declines when the head is not a mutable-loan introduction.
+    ⭐ **Survived the §L1 landing unnarrowed.**  The con/inv arms read the *same* head view as
+    the covariant one — `g.asMutLoanSameLast?` is their first scrutinee too — so this hypothesis
+    still decides all three polarities.  Only the reduction changed: the two non-covariant
+    branches used to be `rfl` and now have to name `endReadArmCon?` / `endReadArmInv?`. -/
 theorem GenChain.endReadArm?_eq_none_of_head {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
     (h : g.asMutLoanSameLast? = none) : GenChain.endReadArm? g blk = none := by
   cases p with
   | covariant => simp only [GenChain.endReadArm?, h]
-  | contravariant => rfl
-  | invariant => rfl
+  | contravariant => simp only [GenChain.endReadArm?, GenChain.endReadArmCon?, h]
+  | invariant => simp only [GenChain.endReadArm?, GenChain.endReadArmInv?, h]
 
 /-- The end-read arm declines when the trailing element is not a mutable-loan block.
     ⭐ This is the reason `LoanGap.cG` survives the fold and `LoanGap.cH` does not: `cG`'s trailing
@@ -2484,9 +2823,18 @@ theorem GenChain.endReadArm?_eq_none_of_blk {D : DeclCtx} {Δ : TyVarCtx} {Γ : 
       cases g.asMutLoanSameLast? with
       | none => rfl
       | some wg => rfl
-  | contravariant => rfl
-  | invariant => rfl
+  | contravariant =>
+      simp only [GenChain.endReadArm?, GenChain.endReadArmCon?, h]
+      cases g.asMutLoanSameLast? <;> cases Gen.mutLoanDeadBinderR? g <;> rfl
+  | invariant =>
+      simp only [GenChain.endReadArm?, GenChain.endReadArmInv?, h]
+      cases g.asMutLoanSameLast? <;> cases Gen.mutLoanDeadBinderR? g <;> rfl
 
+/-! ⚰️ **OBITUARY — `GenChain.endReadArm?_eq_none_of_ne_cov` (retired by laneRepair).**
+
+It read, verbatim:
+
+```lean
 /-- The end-read arm is covariant-only, exactly as `Gen.mutLoanRightShift?` is. -/
 theorem GenChain.endReadArm?_eq_none_of_ne_cov {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
@@ -2495,6 +2843,28 @@ theorem GenChain.endReadArm?_eq_none_of_ne_cov {D : DeclCtx} {Δ : TyVarCtx} {Γ
   | covariant => exact absurd rfl h
   | contravariant => rfl
   | invariant => rfl
+```
+
+⛔ **It was true until the laneLoan §L1 landing, and is now FALSE** — not narrowed, contradicted.
+`GenChain.endReadArm?` no longer declines outright at `.contravariant` / `.invariant`; it
+dispatches to `GenChain.endReadArmCon?` / `GenChain.endReadArmInv?`, which return `some` on any
+run whose head is a mutable-loan introduction and whose trailing element is a mutable-loan block.
+
+⭐ **There is no narrowing rescue, which is why this is a deletion and not an added hypothesis.**
+The con/inv arms carry one extra scrutinee, `Gen.mutLoanDeadBinderR? g`, but
+`Gen.mutLoanDeadBinderR?_isSome_of_last` proves it fires *whenever* `Gen.asMutLoanSameLast?`
+does at `p ≠ .covariant` — the arms are **exactly as wide** as the covariant one.  So the only
+hypotheses that could restore `= none` are the two that force a head/block scrutinee to `none`,
+and those lemmas already exist above under their honest names.
+
+⭐ **Replaced by**: `GenChain.endReadArm?_eq_none_of_head` and
+`GenChain.endReadArm?_eq_none_of_blk`, both of which now discharge *all three* polarities from
+the head view resp. the block view alone.  A site that used to reach for `_of_ne_cov` must now
+say *which* view declines; if neither does, the arm genuinely fires and the site's `= none`
+claim is itself false.
+
+⚠ It had **no consumers** anywhere in the tree at the time of retirement (`grep -rn` over every
+`.lean` under `lean/`, including every `#print axioms` audit block — channel 3 clean). -/
 
 /-- **The two-element `= none` law.**  Both premises are now needed: the trailing element must not be
     an introduction (as before the fold) *and* the end-read arm must decline (new). -/
@@ -2607,8 +2977,9 @@ noncomputable def GenChain.shrEndReadArm? {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
             blk wb.2.2.2.2.2.2.2.1 wb.2.2.2.2.1.down wb.2.2.2.2.2.1.down
             wb.2.2.2.2.2.2.2.2.1 wb.2.2.2.2.2.2.2.2.2)
       | _, _ => none
-  | .contravariant, _, _ => none
-  | .invariant, _, _ => none
+  -- ⭐⭐ laneLoan L1: the two polarities this arm used to decline outright.
+  | .contravariant, g, blk => GenChain.shrEndReadArmCon? g blk
+  | .invariant, g, blk => GenChain.shrEndReadArmInv? g blk
 
 /-- **The whole chain ends in a shared-loan introduction.**  Mirror of
     `asMutLoanSame?` over `Subtype-SharedLoan-Right`.
@@ -2651,16 +3022,23 @@ from the start.
 The §92.1 law transfers verbatim with `.mutLoan → .shrLoan`: the fold promotes the chain's
 **second-to-last** element from irrelevant to a scrutinee, so
 `(cons g (single blk)).asShrLoanRight? = none` now requires `blk.asShrLoanRightLast? = none` **and**
-`¬(p = .covariant ∧ g.asShrLoanRightLast?.isSome ∧ blk.asShrLoanBlk?.isSome)`. -/
+`¬(g.asShrLoanRightLast?.isSome ∧ blk.asShrLoanBlk?.isSome)`.
 
-/-- The shared end-read arm declines when the head is not a shared-loan introduction. -/
+⚠ **Updated by laneRepair.**  That second conjunct used to carry a `p = .covariant` guard.  The
+laneLoan §L1 landing dropped it: `shrEndReadArmCon?` / `shrEndReadArmInv?` serve the other two
+polarities on exactly the same firing set (`Gen.shrLoanDeadBinderR?_isSome_of_last`), so variance no
+longer narrows the arm and `shrEndReadArm?_eq_none_of_ne_cov` was deleted as false. -/
+
+/-- The shared end-read arm declines when the head is not a shared-loan introduction.
+    ⭐ **Survived the §L1 landing unnarrowed**, for the reason given on the mutable twin: the
+    con/inv arms read the same head view, `g.asShrLoanRightLast?`, as their first scrutinee. -/
 theorem GenChain.shrEndReadArm?_eq_none_of_head {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
     (h : g.asShrLoanRightLast? = none) : GenChain.shrEndReadArm? g blk = none := by
   cases p with
   | covariant => simp only [GenChain.shrEndReadArm?, h]
-  | contravariant => rfl
-  | invariant => rfl
+  | contravariant => simp only [GenChain.shrEndReadArm?, GenChain.shrEndReadArmCon?, h]
+  | invariant => simp only [GenChain.shrEndReadArm?, GenChain.shrEndReadArmInv?, h]
 
 /-- The shared end-read arm declines when the trailing element is not a shared-loan block. -/
 theorem GenChain.shrEndReadArm?_eq_none_of_blk {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -2672,9 +3050,18 @@ theorem GenChain.shrEndReadArm?_eq_none_of_blk {D : DeclCtx} {Δ : TyVarCtx} {Γ
       cases g.asShrLoanRightLast? with
       | none => rfl
       | some wg => rfl
-  | contravariant => rfl
-  | invariant => rfl
+  | contravariant =>
+      simp only [GenChain.shrEndReadArm?, GenChain.shrEndReadArmCon?, h]
+      cases g.asShrLoanRightLast? <;> cases Gen.shrLoanDeadBinderR? g <;> rfl
+  | invariant =>
+      simp only [GenChain.shrEndReadArm?, GenChain.shrEndReadArmInv?, h]
+      cases g.asShrLoanRightLast? <;> cases Gen.shrLoanDeadBinderR? g <;> rfl
 
+/-! ⚰️ **OBITUARY — `GenChain.shrEndReadArm?_eq_none_of_ne_cov` (retired by laneRepair).**
+
+It read, verbatim:
+
+```lean
 /-- The shared end-read arm is covariant-only, exactly as its mutable twin is. -/
 theorem GenChain.shrEndReadArm?_eq_none_of_ne_cov {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
@@ -2683,6 +3070,21 @@ theorem GenChain.shrEndReadArm?_eq_none_of_ne_cov {D : DeclCtx} {Δ : TyVarCtx} 
   | covariant => exact absurd rfl h
   | contravariant => rfl
   | invariant => rfl
+```
+
+⛔ **True until the laneLoan §L1 landing, now FALSE.**  Its own docstring pinned it to the
+mutable twin — *"exactly as its mutable twin is"* — and the twin stopped being covariant-only
+in the same landing.  `GenChain.shrEndReadArm?` dispatches `.contravariant` / `.invariant` to
+`GenChain.shrEndReadArmCon?` / `shrEndReadArmInv?`, which return `some` on any
+`[shared-loan introduction, trailing shared-loan block]` run.
+`Gen.shrLoanDeadBinderR?_isSome_of_last` shows the extra scrutinee is implied, not a gate, so
+the arms are exactly as wide as the covariant one and no added hypothesis rescues the claim.
+
+⭐ **Replaced by**: `GenChain.shrEndReadArm?_eq_none_of_head` and
+`GenChain.shrEndReadArm?_eq_none_of_blk`, which discharge all three polarities.
+
+⚠ **No consumers** at the time of retirement, in proof code or in any `#print axioms` audit
+block (channel-3 grep clean). -/
 
 /-- **The shared end-read arm fires** on a covariant `[introduction, shared-loan block]` run.
     ⚠ Kept because it is the load-bearing fact for the reachability question: it says the arm *would*
@@ -3391,10 +3793,21 @@ under a **classical guard** — the same device `Gen.adtBlockFields?` already us
 for `AdtBlockOk` and `composeField` for its descent disjunction.  So no view
 signature, no `Reachable` constructor and no `Scratch/` module changes.
 
-⚠ **Covariant and contravariant only.**  The invariant instance would need the
-two halves' node bounds to interleave in a fixed order, and one of the four
-combinations does not (`e₀ ⊑ h₀.nodes` with `e₁ ⊑ g₁.nodes` puts the right part
-before the left).  `invariant` answers `none`; see §63.4. -/
+⭐ **All three variances.**  ⛔ §63.4 recorded that `invariant` must answer
+`none` because *"the two halves' node bounds would have to interleave in a fixed
+order, and one of the four combinations does not"*.  **That reason was false.**
+`SubtypeT.PairContract.nelem` bounds the contracted element by `dg`, the **left**
+element's node list, so the two halves give `e₀ ⊑ g₀.nodes` and `e₁ ⊑ h₁.nodes`
+— which sit in `(g₀ ++ g₁) ++ (h₀ ++ h₁)` in exactly the order `List.Sublist`
+allows.  No `Subperm` migration is needed anywhere.
+
+⭐⭐ What actually blocked `invariant` was a **missing row**: at invariant the
+polarity swap presents the pair's gate on the **left** in one direction and on
+the **right** in the other, and only the gate-left orientation had a row.  The
+`(comparison, gate)` row below supplies the other one — freely, because a
+shared-borrow congruence's left index *is* a `.shrBorrow`, and
+`ForgettableT.shrBorrow` has no premises.  With both rows present, both
+directions contract and the invariant branch is honest. -/
 
 /-- **A contracted adjacent pair of `SubtypeT` derivations.**  One element with
     the pair's endpoints, no more unfolding nodes, strictly smaller total size,
@@ -3419,6 +3832,7 @@ noncomputable def SubtypeT.pairContract? {D : DeclCtx} {Δ : TyVarCtx}
   have hwm : m.WellFormed D Δ := (Subtype.wellFormed_iff hD hg.toProp).mp hwa
   have hcm : Compat D m b := Subtype.toCompat hD hh.toProp hwm
   have hwb : b.WellFormed D Δ := (Subtype.wellFormed_iff hD hh.toProp).mp hwm
+  have hca : Compat D a m := Subtype.toCompat hD hg.toProp hwa
   cases hg with
   | shrBorrowDeadRight hv hd hf hc =>
       cases hh with
@@ -3451,6 +3865,31 @@ noncomputable def SubtypeT.pairContract? {D : DeclCtx} {Δ : TyVarCtx}
               List.map_nil, List.flatten_cons, List.flatten_nil,
               List.append_nil]; exact List.Sublist.refl _⟩
       | _ => exact none
+  | shrBorrow hv hv' hle hss =>
+      -- ⭐ **The `(comparison, gate)` row**, shared kind: a shared-borrow
+      -- congruence followed by a dead-right shared-borrow gate.  The gate is
+      -- rebuilt at the pair's own endpoints, and its `ForgettableT` premise is
+      -- **not transported** — `a` is literally `.shrBorrow α τ`, the
+      -- congruence's own left index, and `ForgettableT.shrBorrow` has **no
+      -- premises**.  `LftDead` and the right-hand shape are the gate's own,
+      -- verbatim; `Compat` composes.  Size drops because a `shrBorrow`
+      -- congruence costs `1` while the gate costs `1 + hf.size` with
+      -- `0 < hf.size`.
+      cases hh with
+      | shrBorrowDeadRight hw hd hf hc =>
+          have hfp : 0 < hf.size := by
+            cases hf <;> simp only [ForgettableT.size] <;> omega
+          exact some ⟨.shrBorrowDeadRight hw hd (ForgettableT.shrBorrow hv)
+              (Compat.trans hca hc),
+            by simp only [SubtypeT.npromo, ForgettableT.npromo]; omega,
+            by simp only [SubtypeT.size, ForgettableT.size]; omega,
+            by simp only [SubtypeT.nodes, SubtypeT.skel, ForgettableT.skel,
+                 DerivSkel.nodes_ordinary .shrBorrowDeadRight rfl,
+                 DerivSkel.nodes_ordinary .shrBorrow rfl, DerivSkel.nodes,
+                 List.map_cons, List.map_nil, List.flatten_cons,
+                 List.flatten_nil, List.append_nil]
+               exact List.Sublist.refl _⟩
+      | _ => exact none
   | _ => exact none
 
 /-- **A contracted adjacent pair at a variance.** -/
@@ -3466,8 +3905,10 @@ structure SubtypeVT.PairContract (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 /-- **The contraction at a variance.**  Covariant reads the pair forwards;
     contravariant reads it **swapped**, exactly as `SubtypeVT.pairRewrite?` does,
     and takes its well-formedness at the *other* endpoint — which
-    `Subtype.wellFormed_iff` recovers from the one it is given.  `invariant`
-    declines. -/
+    `Subtype.wellFormed_iff` recovers from the one it is given.  ⭐ `invariant`
+    reads it **both ways** and requires **both** to contract, packaging
+    `.invariant e₀ e₁` from two genuine derivations; one direction alone would be
+    unsound. -/
 noncomputable def SubtypeVT.pairContract? {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {p : Variance} {a m b : Value} (hD : D.WellFormed)
     (hwa : a.WellFormed D Δ) (hg : SubtypeVT D Δ Γ p a m)
@@ -3497,7 +3938,41 @@ noncomputable def SubtypeVT.pairContract? {D : DeclCtx} {Δ : TyVarCtx}
               by simp only [SubtypeVT.size]; have := r.hsize; omega,
               by simp only [SubtypeVT.nodes_contravariant]
                  exact r.nelem.trans (List.sublist_append_right _ _)⟩)
-  | invariant _ _ => exact none
+  | invariant g₀ g₁ =>
+      cases hh with
+      | invariant h₀ h₁ =>
+          -- ⭐⭐ **Both directions, both genuine contractions.**  The forward
+          -- pair `g₀ ; h₀` and the backward pair `h₁ ; g₁` (read **swapped**,
+          -- as `contravariant` does) must *each* contract; one direction alone
+          -- could not honestly be packaged as `.invariant`.  `nelem` bounds by
+          -- `dg`, the **left** element's nodes, so the halves give
+          -- `e₀ ⊑ g₀.nodes` and `e₁ ⊑ h₁.nodes`, which sit in
+          -- `(g₀ ++ g₁) ++ (h₀ ++ h₁)` in exactly that order — a `Sublist`.
+          exact match SubtypeT.pairContract? hD hwa g₀ h₀,
+              SubtypeT.pairContract? hD
+                ((Subtype.wellFormed_iff hD h₀.toProp).mp
+                  ((Subtype.wellFormed_iff hD g₀.toProp).mp hwa)) h₁ g₁ with
+            | some r₀, some r₁ =>
+                some ⟨.invariant r₀.elem r₁.elem,
+                  by
+                    have e₀ := r₀.hnpromo
+                    have e₁ := r₁.hnpromo
+                    simp only [SubtypeVT.npromo] at *
+                    omega,
+                  by
+                    have e₀ := r₀.hsize
+                    have e₁ := r₁.hsize
+                    simp only [SubtypeVT.size] at *
+                    omega,
+                  by
+                    rw [SubtypeVT.nodes_invariant, SubtypeVT.nodes_invariant,
+                      SubtypeVT.nodes_invariant, ← List.append_assoc]
+                    exact append_sublist_append
+                      (r₀.nelem.trans
+                        ((g₀.nodes.sublist_append_left g₁.nodes).trans
+                          ((g₀.nodes ++ g₁.nodes).sublist_append_left h₀.nodes)))
+                      r₁.nelem⟩
+            | _, _ => none
 
 /-- **A contracted adjacent pair of chain elements.**  One element where there
     were two; the chain therefore gets shorter, which is where the strict drop

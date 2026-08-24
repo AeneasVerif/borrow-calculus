@@ -995,7 +995,22 @@ theorem uses_castLeft {p : Variance} {x x' y : Value} (hx : x = x')
 /-- **The trailing-block end-read arm preserves the invariant.**  The child chain
     it produces is `cons g_prem (single content)`, where `g_prem` is the
     introduction's premise (`asMutLoanSameLast?`) and `content` is the block's
-    content (`asMutLoanBlk?`); both `_uses` lemmas apply directly. -/
+    content (`asMutLoanBlk?`); both `_uses` lemmas apply directly.
+
+    ⭐⭐ **All three variances** (repaired by `laneRepair` after the laneLoan §L1 landing).
+    ⛔ The `contravariant` / `invariant` branches used to read
+    `rw [show GenChain.endReadArm? g blk = none from rfl] at hv` — an **inline re-derivation**
+    of a `= none` fact, citing no lemma.  §L1 gave those polarities real arms
+    (`GenChain.endReadArmCon?` / `endReadArmInv?`), so the shortcut died and the obligation had
+    to be discharged for real.
+
+    ⭐ It discharges to the *same* two element lemmas as the covariant branch, because the
+    con/inv arms build their child chain with `GenChain.endReadCert2G` from the *same* two
+    witnesses — `Gen.asMutLoanSameLast?`'s premise and `Gen.asMutLoanBlk?`'s content.  The third
+    scrutinee `Gen.mutLoanDeadBinderR?` contributes only a `LftDead` to the re-attachment
+    closure `mk`, which is a `SubtypeVT` function and carries no `Gen` node — so it cannot
+    affect `AllUses`.  ⭐ That is the structural reason the invariant survives §L1 rather than
+    merely happening to. -/
 theorem endReadArm?_uses {p : Variance} {a m b : Value}
     (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
     (hg : g.Uses NDS) (hb : blk.Uses NDS) :
@@ -1016,11 +1031,31 @@ theorem endReadArm?_uses {p : Variance} {a m b : Value}
           rw [Option.mem_def] at hv
           exact absurd hv (by simp)
   | contravariant =>
-      rw [show GenChain.endReadArm? g blk = none from rfl] at hv
-      exact absurd hv (Option.not_mem_none v)
+      simp only [GenChain.endReadArm?, GenChain.endReadArmCon?] at hv
+      split at hv
+      case _ wg wd wb hwg hwd hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.endReadCert2G, GenChain.AllUses]
+          exact ⟨asMutLoanSameLast?_uses g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft _ (asMutLoanBlk?_uses blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
   | invariant =>
-      rw [show GenChain.endReadArm? g blk = none from rfl] at hv
-      exact absurd hv (Option.not_mem_none v)
+      simp only [GenChain.endReadArm?, GenChain.endReadArmInv?] at hv
+      split at hv
+      case _ wg wd wb hwg hwd hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.endReadCert2G, GenChain.AllUses]
+          exact ⟨asMutLoanSameLast?_uses g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft _ (asMutLoanBlk?_uses blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
 
 theorem chain_asMutLoanSame?_uses {p : Variance} : {a b : Value} →
     (c : GenChain D Δ Γ p a b) → c.AllUses NDS →
@@ -1059,18 +1094,19 @@ theorem chain_asMutLoanSame?_uses {p : Variance} : {a b : Value} →
 /-- **The shared trailing-block end-read arm preserves the invariant.**  Mirror of
     `endReadArm?_uses` over `Gen.asShrLoanRightLast?` and `Gen.asShrLoanBlk?`.
 
-    ⚠ `GenChain.shrEndReadArm?` is currently **NOT wired into**
-    `GenChain.asShrLoanRight?` (`lanefg3` folded it in and then reverted the
-    wiring; see the `⛔ THE ARM IS NOT WIRED IN` note in `Step/Loans.lean`).  So
-    `chain_asShrLoanRight?_uses` below does **not** need this lemma today, and its
-    `cons` case is the shipped one-branch proof.
+    ⭐⭐ **All three variances** (repaired by `laneRepair` after the laneLoan §L1 landing);
+    see the mutable twin's docstring for why the con/inv arms discharge to the same two
+    element lemmas as the covariant one.
 
-    ⭐ It is kept, proved, and ready: **if the wiring lands, the repair is to split
-    `chain_asShrLoanRight?_uses`'s `.cons g t` clause into `.cons g (.single blk)`
-    (discharged by `shrEndReadArm?_uses g blk hd.1 hd.2 v hv`) and
-    `.cons g (.cons g' t)` (the existing text verbatim)** — exactly the three-line
-    shape that repaired `chain_asMutLoanSame?_uses` for R1's mutable fold.  That
-    is the whole cost of the shared fold in this file, pre-paid. -/
+    ⚠ **Docstring corrected by `laneRepair`.**  This note used to open with
+    *"`GenChain.shrEndReadArm?` is currently **NOT wired into** `GenChain.asShrLoanRight?`
+    (`lanefg3` folded it in and then reverted the wiring)… so `chain_asShrLoanRight?_uses`
+    below does **not** need this lemma today"*.  ⛔ **That is stale.**
+    `GenChain.asShrLoanRight?`'s `cons`/`none`/`single` alternative in `Step/Loans.lean` now
+    reads `GenChain.shrEndReadArm? g blk`, so the wiring **did** land and
+    `chain_asShrLoanRight?_uses` **does** depend on this lemma — confirmed independently by the
+    `unreachableTactic` linter firing on the second alternative of that clause's `first`
+    combinator.  The "pre-paid repair" the note promised has therefore already been spent. -/
 theorem shrEndReadArm?_uses {p : Variance} {a m b : Value}
     (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
     (hg : g.Uses NDS) (hb : blk.Uses NDS) :
@@ -1091,11 +1127,31 @@ theorem shrEndReadArm?_uses {p : Variance} {a m b : Value}
           rw [Option.mem_def] at hv
           exact absurd hv (by simp)
   | contravariant =>
-      rw [show GenChain.shrEndReadArm? g blk = none from rfl] at hv
-      exact absurd hv (Option.not_mem_none v)
+      simp only [GenChain.shrEndReadArm?, GenChain.shrEndReadArmCon?] at hv
+      split at hv
+      case _ wg wd wb hwg hwd hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.endReadCert2G, GenChain.AllUses]
+          exact ⟨asShrLoanRightLast?_uses g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft _ (asShrLoanBlk?_uses blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
   | invariant =>
-      rw [show GenChain.shrEndReadArm? g blk = none from rfl] at hv
-      exact absurd hv (Option.not_mem_none v)
+      simp only [GenChain.shrEndReadArm?, GenChain.shrEndReadArmInv?] at hv
+      split at hv
+      case _ wg wd wb hwg hwd hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.endReadCert2G, GenChain.AllUses]
+          exact ⟨asShrLoanRightLast?_uses g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft _ (asShrLoanBlk?_uses blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
 
 theorem chain_asShrLoanRight?_uses {p : Variance} : {a b : Value} →
     (c : GenChain D Δ Γ p a b) → c.AllUses NDS →
@@ -1113,14 +1169,11 @@ theorem chain_asShrLoanRight?_uses {p : Variance} : {a b : Value} →
       simp only [GenChain.asShrLoanRight?] at hv
       split at hv
       case _ =>
-          -- ⚠ `Step/Loans.lean` has toggled `GenChain.shrEndReadArm?`'s wiring
-          -- into `asShrLoanRight?` three times this session (wired 21:30,
-          -- reverted 21:44, re-wired 21:58).  Both alternatives are proved, so
-          -- this clause is correct in either state; collapse it to the first
-          -- alternative once the wiring is frozen.
-          first
-            | exact shrEndReadArm?_uses g blk hd.1 hd.2 v hv
-            | exact absurd hv (by simp)
+          -- ⭐ Collapsed by `laneRepair`: the wiring the note below described as toggling is
+          -- now frozen by the laneLoan §L1 landing, and `GenChain.asShrLoanRight?` reads
+          -- `GenChain.shrEndReadArm? g blk` here.  The `first | … | exact absurd hv (by simp)`
+          -- hedge that stood here was reported unreachable by the `unreachableTactic` linter.
+          exact shrEndReadArm?_uses g blk hd.1 hd.2 v hv
       case _ u hu =>
           rw [Option.mem_def] at hv
           injection hv with hv'

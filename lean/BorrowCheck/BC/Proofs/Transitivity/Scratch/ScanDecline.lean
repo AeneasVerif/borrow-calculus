@@ -76,6 +76,21 @@ theorem contractShrBlk?_eq_none_of_mid
   simp only [Gen.contractShrBlk?, hb, Option.bind_none]
   split <;> rfl
 
+/-- ⭐ laneShr: the contravariant row dies to the **same** hypothesis, and for a
+    pleasing reason — it reads `g.asShrBorrowF?`, whose payload pins **`g`'s
+    RIGHT endpoint**, which is the same `m`.  ⇒ one `hm` kills both rows. -/
+theorem contractShrBlkContra?_eq_none_of_mid
+    (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
+    (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
+    (hm : ∀ (α : Option Lifetime) (τ : Value), m ≠ .shrBorrow α τ) :
+    Gen.contractShrBlkContra? hD hwa g h = none := by
+  have hb : g.asShrBorrowF? = none := by
+    cases hq : g.asShrBorrowF? with
+    | none => rfl
+    | some w => exact absurd w.2.2.2.2.2.1.down (hm _ _)
+  simp only [Gen.contractShrBlkContra?, hb, Option.bind_none]
+  split <;> rfl
+
 /-- ✅✅ **The reusable `split`.**  `Gen.pairContractBlk?` declines whenever the
     shipped `pairContract?` declines **and** the shared endpoint is not a shared
     borrow — with the `Classical.propDecidable` `dite` discharged on **both**
@@ -83,13 +98,53 @@ theorem contractShrBlk?_eq_none_of_mid
 theorem pairContractBlk?_eq_none_of_mid
     (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
     (hpc : g.pairContract? h = none)
-    (hm : ∀ (α : Option Lifetime) (τ : Value), m ≠ .shrBorrow α τ) :
+    (hm : ∀ (α : Option Lifetime) (τ : Value), m ≠ .shrBorrow α τ)
+    -- ⭐⭐ **laneShr, CHANNEL-1 REPAIR (mutable landing).**  ⛔ This lemma was
+    -- FALSE the moment the mutable row landed: `hm` pins the middle away from a
+    -- SHARED borrow, which the mutable reader's payload (`m = .mutBorrow …`)
+    -- **satisfies**.  ⚠ The shared rows are reader-keyed on `shrBorrow`, so `hm`
+    -- killed both of them; it does not reach `Gen.contractMutBlkContra?`.
+    -- ⭐ The symmetric pin is the whole repair.
+    (hmm : ∀ (α : Option Lifetime) (τ_p τ_c : Value),
+      m ≠ .mutBorrow α τ_p τ_c) :
     g.pairContractBlk? h = none := by
   simp only [Gen.pairContractBlk?, hpc]
   split
   case isTrue hw =>
-      simp only [contractShrBlk?_eq_none_of_mid hw.1 hw.2 g h hm, Option.map_none]
+      simp only [contractShrBlk?_eq_none_of_mid hw.1 hw.2 g h hm,
+        contractShrBlkContra?_eq_none_of_mid hw.1 hw.2 g h hm,
+        Gen.contractMutBlkContra?_eq_none_of_mid hw.1 hw.2 g h hmm,
+        Option.map_none]
+      rfl
   case isFalse => rfl
+
+/-- ⭐ **The right-keyed variant** — for chains whose middle genuinely IS a
+    `mutBorrow`, where the mid-pin cannot be supplied.  (laneShr.) -/
+theorem pairContractBlk?_eq_none_of_mid_rightNotBase
+    (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
+    (hpc : g.pairContract? h = none)
+    (hm : ∀ (α : Option Lifetime) (τ : Value), m ≠ .shrBorrow α τ)
+    (hnb : ∀ k : SubtypeVT D Δ Γ p m b, h ≠ Gen.base k) :
+    g.pairContractBlk? h = none := by
+  simp only [Gen.pairContractBlk?, hpc]
+  split
+  case isTrue hw =>
+      simp only [contractShrBlk?_eq_none_of_mid hw.1 hw.2 g h hm,
+        contractShrBlkContra?_eq_none_of_mid hw.1 hw.2 g h hm,
+        Gen.contractMutBlkContra?_eq_none_of_rightNotBase hw.1 hw.2 g h hnb,
+        Option.map_none]
+      rfl
+  case isFalse => rfl
+
+/-- ⭐ …and the two-element scan through it. -/
+theorem asLoanCancelBlk?_cons_single_eq_none_rightNotBase
+    (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
+    (hs : g.pairStep? h = none) (hpc : g.pairContract? h = none)
+    (hm : ∀ (α : Option Lifetime) (τ : Value), m ≠ .shrBorrow α τ)
+    (hnb : ∀ k : SubtypeVT D Δ Γ p m b, h ≠ Gen.base k) :
+    GenChain.asLoanCancelBlk? (GenChain.cons g (GenChain.single h)) = none := by
+  simp only [GenChain.asLoanCancelBlk?, hs,
+    pairContractBlk?_eq_none_of_mid_rightNotBase g h hpc hm hnb]
 
 /-! ## §2 — the scan, assembled
 
@@ -104,10 +159,13 @@ theorem asLoanCancelBlk?_cons_single_eq_none
     (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
     (hs : g.pairStep? h = none)
     (hpc : g.pairContract? h = none)
-    (hm : ∀ (α : Option Lifetime) (τ : Value), m ≠ .shrBorrow α τ) :
+    (hm : ∀ (α : Option Lifetime) (τ : Value), m ≠ .shrBorrow α τ)
+    -- ⭐ laneShr: the symmetric mutable pin, threaded through.
+    (hmm : ∀ (α : Option Lifetime) (τ_p τ_c : Value),
+      m ≠ .mutBorrow α τ_p τ_c) :
     GenChain.asLoanCancelBlk? (GenChain.cons g (GenChain.single h)) = none := by
   simp only [GenChain.asLoanCancelBlk?, hs,
-    pairContractBlk?_eq_none_of_mid g h hpc hm]
+    pairContractBlk?_eq_none_of_mid g h hpc hm hmm]
 
 /-- ⚠ **The §36.2 wall instance.**  Its shared endpoint is a `.cons`, so `hm` is
     discharged by constructor disjointness and the scan's *contraction* disjunct
@@ -119,7 +177,9 @@ theorem asLoanCancelBlk?_wall_eq_none
     (hs : g.pairStep? h = none)
     (hpc : g.pairContract? h = none) :
     GenChain.asLoanCancelBlk? (GenChain.cons g (GenChain.single h)) = none :=
-  asLoanCancelBlk?_cons_single_eq_none g h hs hpc (by simp)
+  -- ⭐ laneShr: the second pin is the same constructor-disjointness argument —
+  -- a `.cons` is neither a `shrBorrow` nor a `mutBorrow`.
+  asLoanCancelBlk?_cons_single_eq_none g h hs hpc (by simp) (by simp)
 
 /-! ## §3 — ⚠⚠ POSITIVE CONTROL: the method can say **CLAIMS**
 
@@ -150,3 +210,15 @@ theorem control_hypotheses_exclusive
 
 end ScanDecline
 end BorrowCheck.BC
+
+section Audit
+#print axioms BorrowCheck.BC.ScanDecline.contractShrBlk?_eq_none_of_mid
+#print axioms BorrowCheck.BC.ScanDecline.contractShrBlkContra?_eq_none_of_mid
+#print axioms BorrowCheck.BC.ScanDecline.pairContractBlk?_eq_none_of_mid
+#print axioms BorrowCheck.BC.ScanDecline.pairContractBlk?_eq_none_of_mid_rightNotBase
+#print axioms BorrowCheck.BC.ScanDecline.asLoanCancelBlk?_cons_single_eq_none_rightNotBase
+#print axioms BorrowCheck.BC.ScanDecline.asLoanCancelBlk?_cons_single_eq_none
+#print axioms BorrowCheck.BC.ScanDecline.asLoanCancelBlk?_wall_eq_none
+#print axioms BorrowCheck.BC.ScanDecline.control_pairContractBlk?_claims
+#print axioms BorrowCheck.BC.ScanDecline.control_hypotheses_exclusive
+end Audit

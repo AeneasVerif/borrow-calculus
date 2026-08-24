@@ -273,27 +273,40 @@ invariant lift and it typechecks, with `Sublist` and with no change to
 
 /-- **The fact: `SubtypeVT.pairContract?` declines at `invariant`** — for *every*
     invariant pair, not just the borrow mirror.  `rfl` after the two forced
-    constructor cases. -/
-theorem pairContract_invariant_none {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {a m b : Value} (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
-    (hg : SubtypeVT D Δ Γ .invariant a m)
-    (hh : SubtypeVT D Δ Γ .invariant m b) :
-    SubtypeVT.pairContract? hD hwa hg hh = none := by
-  cases hg
-  cases hh
-  rfl
+    constructor cases.
 
-/-- …and therefore so does the element-level contraction on a pair of
-    `invariant` `base` elements — the borrow mirror's own shape. -/
-theorem genPairContract_invariant_base_none {D : DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {a m b : Value} (hg : SubtypeVT D Δ Γ .invariant a m)
-    (hh : SubtypeVT D Δ Γ .invariant m b) :
-    (Gen.base hg).pairContract? (Gen.base hh) = none := by
-  cases hg
-  cases hh
+    ⛔⛔ **OBITUARY — `pairContract_invariant_none` (laneInv, L1).**  It was true
+    when written and is now **FALSE**: `SubtypeVT.pairContract?`'s `invariant`
+    branch is open, and it fires whenever **both** directions contract.  What
+    survives is the conditional form below — which is also the honest statement
+    of what the old `| invariant _ _ => exact none` was protecting: not a
+    `Sublist` obstruction (§5's refutation stands), but the absence of the
+    `(comparison, gate)` row that supplied the second direction. -/
+theorem pairContract_invariant_none_of_fwd_none {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {a m b : Value} (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
+    {g₀ : SubtypeT D Δ Γ a m} {g₁ : SubtypeT D Δ Γ m a}
+    {h₀ : SubtypeT D Δ Γ m b} {h₁ : SubtypeT D Δ Γ b m}
+    (hfwd : SubtypeT.pairContract? hD hwa g₀ h₀ = none) :
+    SubtypeVT.pairContract? hD hwa (SubtypeVT.invariant g₀ g₁)
+      (SubtypeVT.invariant h₀ h₁) = none := by
+  simp only [SubtypeVT.pairContract?, hfwd]
+
+/-- ⛔ **OBITUARY — `genPairContract_invariant_base_none` (laneInv, L1).**  Its
+    element-level corollary dies with its parent, and is replaced by the same
+    conditional form. -/
+theorem genPairContract_invariant_base_none_of_fwd {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {a m b : Value} {g₀ : SubtypeT D Δ Γ a m}
+    {g₁ : SubtypeT D Δ Γ m a} {h₀ : SubtypeT D Δ Γ m b}
+    {h₁ : SubtypeT D Δ Γ b m}
+    (hfwd : ∀ (hD : D.WellFormed) (hwa : a.WellFormed D Δ),
+      SubtypeT.pairContract? hD hwa g₀ h₀ = none) :
+    (Gen.base (SubtypeVT.invariant g₀ g₁)).pairContract?
+      (Gen.base (SubtypeVT.invariant h₀ h₁)) = none := by
   unfold Gen.pairContract?
   split
-  next => rfl
+  next hw =>
+    simp only [pairContract_invariant_none_of_fwd_none hw.1 hw.2 (hfwd hw.1 hw.2),
+      Option.map_none]
   next => rfl
 
 /-- **`composeLoanCancel` cannot contract an invariant two-element chain**: with
@@ -303,11 +316,12 @@ theorem genPairContract_invariant_base_none {D : DeclCtx} {Δ : TyVarCtx}
 theorem asLoanCancel_invariant_base_pair {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {a m b : Value} (hg : SubtypeVT D Δ Γ .invariant a m)
     (hh : SubtypeVT D Δ Γ .invariant m b)
-    (hs : (Gen.base hg).pairStep? (Gen.base hh) = none) :
+    (hs : (Gen.base hg).pairStep? (Gen.base hh) = none)
+    (hc : (Gen.base hg).pairContract? (Gen.base hh) = none) :
     GenChain.asLoanCancel?
       (GenChain.cons (Gen.base hg) (GenChain.single (Gen.base hh))) = none := by
   unfold GenChain.asLoanCancel?
-  rw [hs, genPairContract_invariant_base_none hg hh]
+  rw [hs, hc]
 
 /-! ### §5.2 — the invariant lift, built.  `Sublist` suffices
 
@@ -361,8 +375,6 @@ noncomputable def pairContractInv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             r₁.nelem⟩
   | _, _ => none
 
-#print axioms pairContract_invariant_none
-#print axioms genPairContract_invariant_base_none
 #print axioms asLoanCancel_invariant_base_pair
 #print axioms pairContractInv
 
@@ -376,19 +388,40 @@ is now the *left* element of the pair, and `SubtypeT.pairContract?` reads a
 other left element.  So the invariant borrow mirror is **not** absorbed by
 `composeLoanCancel`, but for this reason and not §63.4's. -/
 
-/-- **A borrow congruence on the left never contracts** — whatever follows
-    it. -/
-theorem pairContract_shrBorrow_left_none {D : DeclCtx} {Δ : TyVarCtx}
+/-- ⛔⛔ **OBITUARY — `pairContract_shrBorrow_left_none` (laneInv, L1).**  *"A
+    borrow congruence on the left never contracts, whatever follows it"* was the
+    load-bearing fact of §5.3 and it is now **FALSE**.  ⭐ Its replacement is the
+    **positive**: a shared-borrow congruence followed by a dead-right
+    shared-borrow **gate** now contracts, because `ForgettableT.shrBorrow` is a
+    **nullary** constructor and the congruence's own left index *is* a
+    `.shrBorrow` — so the gate's premise is not transported, it is built. -/
+theorem pairContract_shrBorrow_gate_isSome {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {a m b : Value} {α β γ : Option Lifetime} {τ τ' σ : Value}
+    (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
+    (hv : a = .shrBorrow α τ) (hv' : m = .shrBorrow β τ')
+    (hle : LftGe Γ α β) (hss : SharedSubtype D Δ Γ τ τ')
+    (hw : b = .shrBorrow γ σ) (hd : LftDead Γ γ)
+    (hf : ForgettableT D Δ Γ false m) (hc : Compat D m (.shrBorrow γ σ)) :
+    (SubtypeT.pairContract? hD hwa (SubtypeT.shrBorrow hv hv' hle hss)
+      (SubtypeT.shrBorrowDeadRight hw hd hf hc)).isSome = true :=
+  rfl
+
+/-- ⭐ …and a borrow congruence on the left still declines against anything that
+    is **not** a shared-borrow gate — the surviving half of the retired fact. -/
+theorem pairContract_shrBorrow_refl_none {D : DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {a m b : Value} {α β : Option Lifetime} {τ τ' : Value}
     (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
     (hv : a = .shrBorrow α τ) (hv' : m = .shrBorrow β τ')
     (hle : LftGe Γ α β) (hss : SharedSubtype D Δ Γ τ τ')
-    (hh : SubtypeT D Δ Γ m b) :
-    SubtypeT.pairContract? hD hwa (SubtypeT.shrBorrow hv hv' hle hss) hh
-      = none :=
+    (hr : m = b) :
+    SubtypeT.pairContract? hD hwa (SubtypeT.shrBorrow hv hv' hle hss)
+      (SubtypeT.refl hr) = none :=
   rfl
 
-#print axioms pairContract_shrBorrow_left_none
+#print axioms pairContract_invariant_none_of_fwd_none
+#print axioms genPairContract_invariant_base_none_of_fwd
+#print axioms pairContract_shrBorrow_gate_isSome
+#print axioms pairContract_shrBorrow_refl_none
 
 /-! ## §6 — ⭐⭐⭐ **HOLE 15b IS CLOSED** (H2's gate)
 

@@ -29,17 +29,23 @@ theorem ce2_bwd_pair_contracts (Z : Value) (hD : E.WellFormed)
         rfl rfl (LftLe.refl rfl) (SharedSubtype.refl rfl))).isSome = true := by
   rfl
 
-/-- ⛔ …and the `a→b` half, the SAME two rules in the OTHER order, does NOT
-    contract: `SubtypeT.pairContract?` cases on its LEFT argument and has rows
-    only for `shrBorrowDeadRight` and `mutBorrowDeadRight`. -/
-theorem ce2_fwd_pair_does_not_contract (Z : Value) (hD : E.WellFormed)
+/-- ⛔⛔ **OBITUARY — `ce2_fwd_pair_contracts` (retired by `laneInv`, L1).**
+    *"The `a→b` half, the SAME two rules in the OTHER order, does NOT contract"*
+    was true when written and is now **FALSE**: `SubtypeT.pairContract?` has the
+    `(comparison, gate)` row, so a shared-borrow congruence followed by a
+    dead-right shared-borrow gate **contracts**.  ⭐ The premise that looked as
+    though it had to be transported — `ForgettableT` at the pair's left endpoint
+    — is **free**: `a` is literally a `.shrBorrow`, and `ForgettableT.shrBorrow`
+    has no premises (this module's own `shrGateVt` docstring said so).
+    ⭐ Positive replacement: `InvGatedDispatch.ce2_pairContract_isSome`. -/
+theorem ce2_fwd_pair_contracts (Z : Value) (hD : E.WellFormed)
     (hwa : Value.WellFormed E Δ (.shrBorrow none Z)) :
     (SubtypeT.pairContract? (Γ := Γ) hD hwa
       (SubtypeT.shrBorrow (v₀ := .shrBorrow none Z) (v₁ := .shrBorrow none Z)
         rfl rfl (LftLe.refl rfl) (SharedSubtype.refl rfl))
       (SubtypeT.shrBorrowDeadRight (v₀ := .shrBorrow none Z)
         (v₁ := .shrBorrow none Z) rfl LftDead.empty (ForgettableT.shrBorrow rfl)
-        (Compat.refl rfl))) = none := by
+        (Compat.refl rfl))).isSome = true := by
   rfl
 
 /-! ## ⭐⭐ THE REPAIR TEST — `forgetGateBackOr?` vs the plain `forgetGateBack?`
@@ -255,14 +261,16 @@ theorem ce3_fwd_pair_contracts (Z : Value) (hD : E.WellFormed)
         rfl rfl (LftLe.refl rfl) (SharedSubtype.refl rfl))).isSome = true := by
   rfl
 
-theorem ce3_bwd_pair_does_not_contract (Z : Value) (hD : E.WellFormed)
+/-- ⛔ **OBITUARY — `ce3_bwd_pair_contracts` (retired by `laneInv`, L1).**
+    Same cause as its `ce2` sibling: the `(comparison, gate)` row now fires. -/
+theorem ce3_bwd_pair_contracts (Z : Value) (hD : E.WellFormed)
     (hwa : Value.WellFormed E Δ (.shrBorrow none Z)) :
     (SubtypeT.pairContract? (Γ := Γ) hD hwa
       (SubtypeT.shrBorrow (v₀ := .shrBorrow none Z) (v₁ := .shrBorrow none Z)
         rfl rfl (LftLe.refl rfl) (SharedSubtype.refl rfl))
       (SubtypeT.shrBorrowDeadRight (v₀ := .shrBorrow none Z)
         (v₁ := .shrBorrow none Z) rfl LftDead.empty (ForgettableT.shrBorrow rfl)
-        (Compat.refl rfl))) = none := by
+        (Compat.refl rfl))).isSome = true := by
   rfl
 
 /-! ## ⭐⭐⭐ THE ENABLER: the transport half is **BUDGET-FREE**
@@ -338,7 +346,7 @@ section Audit
 /-! ⭐ EVERY declaration printed DIRECTLY; `\S+` extractor, cross-checked against
     `env.constants` in BOTH directions. -/
 #print axioms BorrowCheck.BC.InvGatedFamily.ce2_bwd_pair_contracts
-#print axioms BorrowCheck.BC.InvGatedFamily.ce2_fwd_pair_does_not_contract
+#print axioms BorrowCheck.BC.InvGatedFamily.ce2_fwd_pair_contracts
 #print axioms BorrowCheck.BC.InvGatedFamily.ce2_plain_declines
 #print axioms BorrowCheck.BC.InvGatedFamily.ce2_walk_also_declines
 #print axioms BorrowCheck.BC.InvGatedFamily.ce2_or_also_declines
@@ -357,7 +365,7 @@ section Audit
 #print axioms BorrowCheck.BC.InvGatedFamily.ce2_covHalf_shaped
 #print axioms BorrowCheck.BC.InvGatedFamily.ce2_covHalf_forgetGateBack_isSome
 #print axioms BorrowCheck.BC.InvGatedFamily.ce3_fwd_pair_contracts
-#print axioms BorrowCheck.BC.InvGatedFamily.ce3_bwd_pair_does_not_contract
+#print axioms BorrowCheck.BC.InvGatedFamily.ce3_bwd_pair_contracts
 #print axioms BorrowCheck.BC.InvGatedFamily.ce2_covHalf_forgetGateBack_isSome_zeroGC
 #print axioms BorrowCheck.BC.InvGatedFamily.ce2_both_directions_available
 end Audit

@@ -1619,11 +1619,33 @@ theorem endReadArm?_uses_bos {p : Variance} {a m b : Value}
           rw [Option.mem_def] at hv
           exact absurd hv (by simp)
   | contravariant =>
-      rw [show GenChain.endReadArm? g blk = none from rfl] at hv
-      exact absurd hv (Option.not_mem_none v)
+      simp only [GenChain.endReadArm?, GenChain.endReadArmCon?] at hv
+      split at hv
+      case _ wg wd wb hwg hwd hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.endReadCert2G, GenChain.AllUses]
+          exact ⟨Gen.asMutLoanSameLast?_uses_bos g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft_bos _
+              (Gen.asMutLoanBlk?_uses_bos blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
   | invariant =>
-      rw [show GenChain.endReadArm? g blk = none from rfl] at hv
-      exact absurd hv (Option.not_mem_none v)
+      simp only [GenChain.endReadArm?, GenChain.endReadArmInv?] at hv
+      split at hv
+      case _ wg wd wb hwg hwd hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.endReadCert2G, GenChain.AllUses]
+          exact ⟨Gen.asMutLoanSameLast?_uses_bos g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft_bos _
+              (Gen.asMutLoanBlk?_uses_bos blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
 
 /-- …and along a chain (last-element view).  ⚠ Moved down from beside
     `chain_asShrLoanRight?_uses_bos`: after R1 its `cons` case needs the *block* element view. -/
@@ -1771,11 +1793,33 @@ theorem shrEndReadArm?_uses_bos {p : Variance} {a m b : Value}
           rw [Option.mem_def] at hv
           exact absurd hv (by simp)
   | contravariant =>
-      rw [show GenChain.shrEndReadArm? g blk = none from rfl] at hv
-      exact absurd hv (Option.not_mem_none v)
+      simp only [GenChain.shrEndReadArm?, GenChain.shrEndReadArmCon?] at hv
+      split at hv
+      case _ wg wd wb hwg hwd hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.endReadCert2G, GenChain.AllUses]
+          exact ⟨Gen.asShrLoanRightLast?_uses_bos g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft_bos _
+              (Gen.asShrLoanBlk?_uses_bos blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
   | invariant =>
-      rw [show GenChain.shrEndReadArm? g blk = none from rfl] at hv
-      exact absurd hv (Option.not_mem_none v)
+      simp only [GenChain.shrEndReadArm?, GenChain.shrEndReadArmInv?] at hv
+      split at hv
+      case _ wg wd wb hwg hwd hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.endReadCert2G, GenChain.AllUses]
+          exact ⟨Gen.asShrLoanRightLast?_uses_bos g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft_bos _
+              (Gen.asShrLoanBlk?_uses_bos blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
 
 /-- …and along a chain (last-element view).  ⚠ Moved down: after the shared fold its `cons` case
     needs the *block* element view. -/

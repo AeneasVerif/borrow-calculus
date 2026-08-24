@@ -2259,7 +2259,9 @@ impl Ctx {
     ///
     /// ⚠ Polarity, from `SubtypeVT.pairContract?` (`:3242`): covariant reads the
     /// pair **forwards**, contravariant reads it **swapped**
-    /// (`SubtypeT.pairContract? hD hwb h₀ g₀`), invariant answers `none`.
+    /// (`SubtypeT.pairContract? hD hwb h₀ g₀`). ⭐⭐ **The invariant branch LANDED**
+    /// (`Step/Loans.lean:3539`) and requires BOTH directions to contract; this
+    /// model previously mirrored the old `| invariant _ _ => exact none`.
     ///
     /// ⚠ `base` × `base` only (`Gen.pairContract?`, `:3288`).
     ///
@@ -2281,16 +2283,42 @@ impl Ctx {
                 (Head::R(a), Head::R(b)) => (a, b),
                 _ => continue,
             };
-            let (l, r) = match pg {
-                p if p == COV => (rg, rh),
-                p if p == CON => (rh, rg),
-                // `| invariant _ _ => exact none`
-                _ => continue,
+            // The two dead-right contraction rows, read at a given orientation.
+            let row = |l: Rule, r: Rule| {
+                (l == Rule::ShrBorrowDeadRight && r == Rule::ShrBorrow)
+                    || (l == Rule::MutBorrowDeadRight && r == Rule::MutBorrow)
             };
-            if (l == Rule::ShrBorrowDeadRight && r == Rule::ShrBorrow)
-                || (l == Rule::MutBorrowDeadRight && r == Rule::MutBorrow)
-            {
-                return true;
+            if pg == COV {
+                if row(rg, rh) {
+                    return true;
+                }
+            } else if pg == CON {
+                if row(rh, rg) {
+                    return true;
+                }
+            } else {
+                // ⭐⭐ **`| invariant g₀ g₁ =>` — LANDED IN LEAN**
+                // (`Step/Loans.lean:3539`). It was `exact none` when this model
+                // was written, and the model said so. The branch now requires
+                // **BOTH directions** to contract:
+                //
+                //   match SubtypeT.pairContract? hD hwa g₀ h₀,
+                //         SubtypeT.pairContract? hD … h₁ g₁ with
+                //   | some r₀, some r₁ => some ⟨.invariant r₀.elem r₁.elem, …⟩
+                //
+                // ⇒ the FORWARD pair `(g₀, h₀)` read as covariant, AND the
+                // BACKWARD pair `(h₁, g₁)` read **swapped**, as `contravariant`
+                // does. One direction alone "could not honestly be packaged as
+                // `.invariant`" — which is exactly the unsoundness §55 warned
+                // a copied covariant branch would inherit.
+                let (fg, bg) = self.ehalf_rules(&g);
+                let (fh, bh) = self.ehalf_rules(&h);
+                let (Some(fg), Some(bg), Some(fh), Some(bh)) = (fg, bg, fh, bh) else {
+                    continue;
+                };
+                if row(fg, fh) && row(bh, bg) {
+                    return true;
+                }
             }
         }
         false

@@ -356,9 +356,23 @@ theorem pairContractBlk_eq_pairContract_of_gate_right {a m x : Value}
     (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
     (g : Gen D Δ Γ .contravariant a m) (h : Gen D Δ Γ .contravariant m x)
     (hgate : h.asForgetGateFirst?.isSome = true)
-    (hpc : g.pairContract? h = none) : g.pairContractBlk? h = none := by
+    (hpc : g.pairContract? h = none)
+    -- ⛔⛔ **OBITUARY (laneShr).**  This theorem was FALSE as stated the moment
+    -- the contravariant `[block, gate]` row landed: a *gate on the right* adds
+    -- nothing over `pairContract?` was **precisely the belief that hid the
+    -- missing row**, and the row refutes it
+    -- (`GatedContraContract.pairContractBlk_eq_pairContract_of_gate_right_dies`,
+    -- machine-checked on the inhabited pair ⟨blockW, gateW⟩).
+    -- ⭐ Retired, not deleted: it stays TRUE, and every consumer that does not
+    -- put a shared-borrow **block** on the left keeps it, by supplying the one
+    -- new hypothesis below.
+    (hL : g.asShrBorrowF? = none)
+    -- ⭐ laneShr (mutable landing): the mutable twin of `hL`.
+    (hLm : g.asMutBorrowBlkFF? = none) : g.pairContractBlk? h = none := by
   simp only [Gen.pairContractBlk?, hpc]
-  rw [dif_pos ⟨hD, hwa⟩, contractShrBlk_none_of_gate_right hD hwa g h hgate]
+  rw [dif_pos ⟨hD, hwa⟩, contractShrBlk_none_of_gate_right hD hwa g h hgate,
+    Gen.contractShrBlkContra?_eq_none_of_noShrBorrow hD hwa g h hL,
+    Gen.contractMutBlkContra?_eq_none_of_noMutBorrow hD hwa g h hLm]
   rfl
 
 /-- ⭐⭐⭐ **THE WHOLE CHAIN, IN ONE STATEMENT.**  Inhabit `ShrBlockRowResidual`

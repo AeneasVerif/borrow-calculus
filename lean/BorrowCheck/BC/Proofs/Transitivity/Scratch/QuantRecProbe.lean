@@ -79,22 +79,15 @@ noncomputable def composeRec_of_coverageProvider {D : DeclCtx} {Δ' : TyVarCtx}
       (coverageProviderN_of_coverageProvider cov) hD hwa' hwb' c' hr' hf'
       (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)
 
-/-- ⛔⛔⛔ **`CoverageProvider` AT `DeclCtx.empty` IS FALSE.**
+/-! ## ⛔⛔⛔ **`CoverageProvider` AT `DeclCtx.empty` IS FALSE** — ⛔ RETIRED
 
     ⭐ No external `rec` is assumed: §3's `composeRec_of_coverageProvider` builds
     it from `cov` itself.  ⇒ `ce2_dispatch_gap`'s `rec` hypothesis is discharged
     *by the very thing being refuted*, which is what makes this a refutation and
-    not an implication from a possibly-empty type. -/
-theorem coverageProvider_empty_false (Γ : LftCtx) (Z : Value) (hD : E.WellFormed)
-    (hwZ : Value.WellFormed E Δ (.shrBorrow none Z)) :
-    ¬ CoverageProvider E Δ := by
-  intro cov
-  exact ce2_dispatch_gap (Γ := Γ) Z hD hwZ hwZ (ceChain2_reachable Z) (ceChain2_fresh Z)
-    (composeRec_of_coverageProvider cov hD _)
-    (cov hD hwZ hwZ (ceChain2 (Δ := Δ) (Γ := Γ) Z) (ceChain2_reachable Z)
-      (ceChain2_fresh Z) (ceW2 Z) (composeRec_of_coverageProvider cov hD _))
+    not an implication from a possibly-empty type.
 
-
+    ⛔⛔ **OBITUARY (laneInv, L1)**: the theorem this docstring introduced,
+    `coverageProvider_empty_false`, is retired — see the obituary block below. -/
 /-! # §5 — ⚠ DOES IT CARRY TO `CoverageProviderN` (the form the cascade consumes)?
 
 `composeFuelCov` consumes `CoverageProviderN`, which additionally demands
@@ -118,24 +111,6 @@ noncomputable def composeRec_of_coverageProviderN {D : DeclCtx} {Δ' : TyVarCtx}
     composeFuelCov c'.comp₁ c'.decl c'.mass cov hD hwa' hwb' c' hr' hf'
       (Nat.le_refl _) (Nat.le_refl _) (Nat.le_refl _)
 
-/-- ⛔⛔⛔ **`CoverageProviderN` — the WEAKER form the cascade actually consumes —
-    IS FALSE at `DeclCtx.empty`.**
-
-    ⭐ `ce2_normaliseFullFlip_self` closes the §Z escape hatch: `ceChain2` really
-    is normalisation's own output, so the extra `_hw` hypothesis is available and
-    buys the provider nothing. -/
-theorem coverageProviderN_empty_false (Γ' : LftCtx) (Z : Value)
-    (hD : (BotReach.E).WellFormed)
-    (hwZ : Value.WellFormed BotReach.E Δ (.shrBorrow none Z)) :
-    ¬ CoverageProviderN BotReach.E Δ := by
-  intro cov
-  exact ce2_dispatch_gap (Γ := Γ') Z hD hwZ hwZ (ceChain2_reachable Z) (ceChain2_fresh Z)
-    (composeRec_of_coverageProviderN cov hD _)
-    (cov hD hwZ hwZ (ceChain2 (Δ := Δ) (Γ := Γ') Z) (ceChain2_reachable Z)
-      (ceChain2_fresh Z) (ceW2 Z) (ce2_normaliseFullFlip_self Z)
-      (composeRec_of_coverageProviderN cov hD _))
-
-
 /-! # §4 — ⛔⛔⛔ UNCONDITIONAL: `CoverageProvider` at `DeclCtx.empty` IS FALSE
 
 ⚠ RULE 59 applied to my own result: the two remaining hypotheses of §3 are
@@ -151,28 +126,31 @@ theorem shrBorrowLit_wellFormed (Δ' : TyVarCtx) :
     Value.WellFormed BotReach.E Δ' (.shrBorrow none (.lit .i32)) := by
   simp
 
-/-- ⛔⛔⛔ **THE RESULT.**  `FallThrough.CoverageProvider` is FALSE at
-    `DeclCtx.empty`, with **no hypotheses at all**.  Hence
-    `FallThrough.GlobalCoverageProvider` is false a fortiori, and any theorem
-    whose hypothesis is a `CoverageProvider` (in this strong form) is vacuous. -/
-theorem coverageProvider_empty_false_uncond (Δ' : TyVarCtx) (Γ' : LftCtx) :
-    ¬ CoverageProvider BotReach.E Δ' :=
-  coverageProvider_empty_false (Δ := Δ') Γ' (.lit .i32) empty_wellFormed
-    (shrBorrowLit_wellFormed Δ')
+/-! ## ⛔⛔⛔ OBITUARY — THE `CoverageProvider`-IS-FALSE CASCADE  (retired by `laneInv`, L1)
 
-/-- ⛔⛔⛔ **THE STRONGER RESULT, UNCONDITIONAL.**  The *weaker* obligation
-    `CoverageProviderN` — the one `composeFuelCov` consumes — is false too. -/
-theorem coverageProviderN_empty_false_uncond (Δ' : TyVarCtx) (Γ' : LftCtx) :
-    ¬ CoverageProviderN BotReach.E Δ' :=
-  coverageProviderN_empty_false (Δ := Δ') Γ' (.lit .i32) empty_wellFormed
-    (shrBorrowLit_wellFormed Δ')
+Five theorems retired together, all resting on `InvGatedDispatch.ce2_dispatch_gap`:
+`coverageProvider_empty_false`, `coverageProviderN_empty_false`,
+`coverageProvider_empty_false_uncond`, `coverageProviderN_empty_false_uncond`,
+and `globalCoverageProvider_false`.
 
-/-- ⛔⛔⛔ **HENCE `FallThrough.GlobalCoverageProvider` IS FALSE**, so
-    `Subtype.transOfComposeC` — laneA1's rehearsed closing edit — is **VACUOUS**
-    as it stands: its hypothesis cannot be inhabited. -/
-theorem globalCoverageProvider_false : ¬ GlobalCoverageProvider :=
-  fun cov => coverageProviderN_empty_false_uncond TyVarCtx.empty LftCtx.empty
-    (cov BotReach.E TyVarCtx.empty)
+⛔ **`ce2_dispatch_gap` is now FALSE**: `ceChain2` is served by arm 19
+(`InvGatedDispatch.ce2_composeLoanCancel_isSome`), because
+`SubtypeVT.pairContract?`'s `invariant` branch is open and
+`SubtypeT.pairContract?` has the `(comparison, gate)` row.
+
+⭐⭐⭐ **AND THAT IS THE POINT, NOT A LOSS.**  This cascade's terminal claim was
+
+> *"`FallThrough.GlobalCoverageProvider` IS FALSE, so `Subtype.transOfComposeC`
+> — the rehearsed closing edit — is **VACUOUS** as it stands: its hypothesis
+> cannot be inhabited."*
+
+⇒ ⭐⭐ **the repair removes the proof that the closing edit is vacuous.**  The
+witness that killed the coverage obligation is gone, so the obligation is
+**open again** rather than refuted.  ⚠ **Nothing here is retracted as an
+argument**: the *reduction* `CoverageProviderN → CoverageProvider` (§3,
+`composeRec_of_coverageProvider{,N}`) is untouched and is this section's reusable
+content.  ⛔ **What is gone is the WITNESS.**  Anyone reinstating this cascade
+needs a new unserved admitted chain, and `ceChain2` is no longer one. -/
 
 /-! # §6 — ⭐ WHAT THE RE-SCOPE ACTUALLY BUYS (laneA1 §P, adjudicated)
 
@@ -186,31 +164,20 @@ The corollary below is the honest scoreboard entry: the five residuals (∀-clos
 together with the three re-scoped obligations are **jointly unsatisfiable** at
 `DeclCtx.empty`. -/
 
-/-- ⛔⛔ **THE RE-SCOPED PROGRAMME IS UNSATISFIABLE AS IT STANDS.**
+/-! ## ⛔⛔ **OBITUARY — `rescoped_programme_unsatisfiable` (retired by `laneInv`, L1).**
+    It closed the loop *"the quantifier-form residual programme is
+    unsatisfiable"* by feeding `QuantProvider.coverageProviderN_of_quantN` into
+    `coverageProviderN_empty_false_uncond` — and that terminal theorem rested on
+    `InvGatedDispatch.ce2_dispatch_gap`, which is now **FALSE** (`ceChain2` is
+    served by arm 19).
 
-    ⭐ Read it the right way round: this does **not** say `HevQuantN`/`HsiQuantN`/
-    `HseQuantN` are false — `ceChain2` satisfies all three of the underlying
-    predicates — it says that **completing them buys nothing until the dispatch is
-    widened**, because the residuals are already jointly unsatisfiable
-    (`InvGatedDispatch.globalCoverageA_residuals_jointly_unsatisfiable`) and the
-    coverage conclusion they feed is refuted at `ceChain2`. -/
-theorem rescoped_programme_unsatisfiable (Δ' : TyVarCtx) (Γ' : LftCtx) (ctor : Nat)
-    (hD : (BotReach.E).WellFormed)
-    (Hgated : ∀ {Γ : LftCtx} {p : Variance},
-      Assembly.GateResidual BotReach.E Δ' Γ p hD ctor)
-    (Hadt : ∀ {Γ : LftCtx} {p : Variance}, Assembly.AdtResidual BotReach.E Δ' Γ p hD)
-    (Hgate : ∀ {Γ : LftCtx} {p : Variance},
-      Assembly.GatedGuardResidual BotReach.E Δ' Γ p hD)
-    (Hinvgate : ∀ {Γ : LftCtx} {p : Variance},
-      Assembly.InvGatedResidual BotReach.E Δ' Γ p hD)
-    (Hendelim : ∀ {Γ : LftCtx} {p : Variance},
-      EndElimResidual BotReach.E Δ' Γ p hD ctor)
-    (hev : QuantProvider.HevQuantN BotReach.E Δ')
-    (hsi : QuantProvider.HsiQuantN BotReach.E Δ')
-    (hse : QuantProvider.HseQuantN BotReach.E Δ') : False :=
-  coverageProviderN_empty_false_uncond Δ' Γ'
-    (QuantProvider.coverageProviderN_of_quantN hD ctor Hgated Hadt Hgate Hinvgate
-      Hendelim hev hsi hse)
+    ⭐ **The reduction it used is untouched and is the reusable content**:
+    `QuantProvider.coverageProviderN_of_quantN` still turns the five residuals
+    into a `CoverageProviderN`.  ⛔ **What is gone is the refutation of the
+    latter.**  ⚠ **The programme is still dead** — three of the five residuals
+    (`Hinvgate`, `Hgated`, `Hgate`) are independently proved false — but it is no
+    longer dead *by this route*, and this route must not be cited as if it
+    were. -/
 
 end QuantRecProbe
 end BorrowCheck.BC
@@ -221,16 +188,10 @@ section Audit
 #print axioms BorrowCheck.BC.QuantRecProbe.ceChain2_mass_ne_zero
 #print axioms BorrowCheck.BC.QuantRecProbe.mlt_below_ceChain2_satisfiable
 #print axioms BorrowCheck.BC.QuantRecProbe.composeRec_of_coverageProvider
-#print axioms BorrowCheck.BC.QuantRecProbe.coverageProvider_empty_false
 #print axioms BorrowCheck.BC.QuantRecProbe.empty_wellFormed
 #print axioms BorrowCheck.BC.QuantRecProbe.shrBorrowLit_wellFormed
-#print axioms BorrowCheck.BC.QuantRecProbe.coverageProvider_empty_false_uncond
 #print axioms BorrowCheck.BC.QuantRecProbe.ce2_normaliseFullFlip_self
 #print axioms BorrowCheck.BC.QuantRecProbe.composeRec_of_coverageProviderN
-#print axioms BorrowCheck.BC.QuantRecProbe.coverageProviderN_empty_false
-#print axioms BorrowCheck.BC.QuantRecProbe.coverageProviderN_empty_false_uncond
-#print axioms BorrowCheck.BC.QuantRecProbe.globalCoverageProvider_false
-#print axioms BorrowCheck.BC.QuantRecProbe.rescoped_programme_unsatisfiable
 end Audit
 
 -- ⚠ AUDIT HAZARD, recorded where it bit: `#print axioms` output is emitted only on

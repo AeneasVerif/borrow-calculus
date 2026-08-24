@@ -181,7 +181,7 @@ theorem w3_asLoanCancelBlk_none (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (t : Literal.Ty) :
     GenChain.asLoanCancelBlk? (w3 D Δ Γ t) = none :=
   ScanDecline.asLoanCancelBlk?_cons_single_eq_none _ _ rfl
-    (w3_pairContract_none D Δ Γ t) (by simp)
+    (w3_pairContract_none D Δ Γ t) (by simp) (by simp)
 
 /-! ## §3 — the declines, probed by `rfl` (temporary block, replaced by §4) -/
 

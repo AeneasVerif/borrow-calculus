@@ -174,28 +174,22 @@ witness that this one is **strict**, on laneShr's residue pair. -/
 
 open GatedContraContract GatedShrBlockDecline
 
-/-- ⛔ **`headMoves` does NOT hold on the residue pair** — both of `PairMoves`'
-    disjuncts are false (`pairMoves_false_W`, itself proved by *refuting the
-    propositions*, never by reducing a `dite`). -/
-theorem headMoves_false_W (hD : D.WellFormed) :
-    ¬ GenChain.headMoves (blockW (D := D) (Δ := Δ) (Γ := Γ) hD)
-        (GenChain.single gateW) := by
-  rintro (hs | hc)
-  · rw [pairStep_none_of_block _ _
-      (blockW_asShrBorrowB hD) (blockW_asShrBorrow hD)] at hs
-    exact absurd hs (by simp)
-  · rw [pairContractBlk?_none_W hD] at hc; exact absurd hc (by simp)
+/-! ## §4 — ⛔⛔ **OBITUARY (laneShr, at the row's landing).**
 
-/-- ⭐⭐ **…and `headMovesBlk` DOES, once laneShr's row lands.**
+`headMoves_false_W` and `headMovesBlk_W_after_landing` stood here.  They were the
+**pre-landing** separating pair: *"`headMoves` is FALSE on ⟨blockW, gateW⟩, while
+the widened predicate would be TRUE."*
 
-    ⇒ the routing edit is **strictly** stronger, and the pair that separates them
-    is exactly the residue cell
-    `("con", "block,gate", "shrBorrowDeadRight", "ShrB")`. -/
-theorem headMovesBlk_W_after_landing (hD : D.WellFormed)
-    (hland : ((blockW (D := D) (Δ := Δ) (Γ := Γ) hD).pairContractBlk? gateW).isSome
-      = (pairContractBlk2? (Δ := Δ) (Γ := Γ) (blockW hD) gateW).isSome) :
-    headMovesBlk (blockW (D := D) (Δ := Δ) (Γ := Γ) hD) (GenChain.single gateW) :=
-  pairMovesBlk_holds_W_after_landing hD hland
+⭐⭐ **Both halves are now obsolete for the same happy reason.**  `headMoves`
+**is** the widened predicate (item 1 landed), and `Gen.pairContractBlk?` **is**
+the widened view (the row landed) — so `headMoves` now simply **holds** on that
+pair, and the statement that it does not is false.
+
+⚠ ⭐ **Not restated here as a theorem**, deliberately: the durable positive fact
+already exists as `GatedContraContract.contractShrBlkContra?_isSome_W` (*the row
+fires on the inhabited residue pair*), and re-proving it against
+`Gen.pairContractBlk?` here would duplicate it across two constants for no
+content. ⛔ One statement, one home. -/
 
 /-! ## §5 — ⛔ **GROUP 2 CANARY SAFETY, argued structurally**
 
@@ -318,8 +312,6 @@ section Audit
 #print axioms BorrowCheck.BC.RouteHeadMoves.QIntroBlk
 #print axioms BorrowCheck.BC.RouteHeadMoves.qElimBlk_of_qElim
 #print axioms BorrowCheck.BC.RouteHeadMoves.qIntroBlk_of_qIntro
-#print axioms BorrowCheck.BC.RouteHeadMoves.headMoves_false_W
-#print axioms BorrowCheck.BC.RouteHeadMoves.headMovesBlk_W_after_landing
 #print axioms BorrowCheck.BC.RouteHeadMoves.pairStep_disjunct_unchanged
 #print axioms BorrowCheck.BC.RouteHeadMoves.not_isElim_block
 #print axioms BorrowCheck.BC.RouteHeadMoves.not_endElimFires_block

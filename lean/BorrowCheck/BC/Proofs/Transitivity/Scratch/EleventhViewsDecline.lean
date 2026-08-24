@@ -69,9 +69,43 @@ theorem d07_asMutBorrow :
 theorem d08_asShrBorrow :
     (ch (Γ := Γ) hle hinL hinR hfR).asShrBorrow? = none := rfl
 
-/-- Disjunct 10 — `asShrLoanRight?` (shared mirror; wrong family). -/
+/-! ### ⭐⭐ Element-level decline facts (added by `laneUses`, channel-4 hardening)
+
+`ch` is `.cons e0 (.single e1)` — the **one** chain shape whose `asMutLoanSame?` /
+`asShrLoanRight?` run through `GenChain.endReadArm?` / `GenChain.shrEndReadArm?`.  ⛔ Until the
+laneLoan §L1 landing those arms answered `none` outright at `contravariant`, so `d09`/`d10`
+below depended on `e1` **alone** and a bare `rfl` was an honest record of that.  §L1 gave the
+arms real contravariant cases, and from that moment the same two `rfl`s **also** depended on
+`e0` — a dependence with **no name reference anywhere**, therefore invisible to every
+name-directed search.
+
+⭐ The four facts below pin that dependence to the *element* level, which no arm landing can
+move, and let `d09`/`d10` cite it by name. -/
+
+/-- `e0` is a `Subtype-MutableLoan` comparison, not a `-Same` introduction. -/
+theorem e0_asMutLoanSameLast :
+    (e0 (Γ := Γ) hle hinL).asMutLoanSameLast? = none := rfl
+
+/-- `e1` is the `Subtype-MutableLoan-Right` gate, not a `-Same` introduction. -/
+theorem e1_asMutLoanSameLast :
+    (e1 (Γ := Γ) hinR hfR).asMutLoanSameLast? = none := rfl
+
+/-- Shared mirror of `e0_asMutLoanSameLast`. -/
+theorem e0_asShrLoanRightLast :
+    (e0 (Γ := Γ) hle hinL).asShrLoanRightLast? = none := rfl
+
+/-- Shared mirror of `e1_asMutLoanSameLast`. -/
+theorem e1_asShrLoanRightLast :
+    (e1 (Γ := Γ) hinR hfR).asShrLoanRightLast? = none := rfl
+
+/-- Disjunct 10 — `asShrLoanRight?` (shared mirror; wrong family).
+
+    ⭐ **De-anonymised by `laneUses`** — was `:= rfl`; see the element-level note above. -/
 theorem d10_asShrLoanRight :
-    (ch (Γ := Γ) hle hinL hinR hfR).asShrLoanRight? = none := rfl
+    (ch (Γ := Γ) hle hinL hinR hfR).asShrLoanRight? = none :=
+  GenChain.asShrLoanRight?_cons_single_eq_none _ _
+    (e1_asShrLoanRightLast (Γ := Γ) hinR hfR)
+    (GenChain.shrEndReadArm?_eq_none_of_head _ _ (e0_asShrLoanRightLast (Γ := Γ) hle hinL))
 
 /-- Disjunct 12 — `asShrLoanDeadLeft?` (shared mirror; wrong family). -/
 theorem d12_asShrLoanDeadLeft :
@@ -91,9 +125,19 @@ theorem d05_asMutLoan :
 
 /-- ⚠ Disjunct 9 — `asMutLoanSame?`, an **end**-read.  At `contravariant`
     `descMutLoanSame?` reads `Subtype-MutableLoan-Dead-Left` (the swap), and the
-    last element is the `mutLoanRight` gate. -/
+    last element is the `mutLoanRight` gate.
+
+    ⛔ **Reason corrected by `laneUses` after the laneLoan §L1 landing.**  The sentence above
+    was the *whole* reason until §L1; it is now only **half** of it.  `asMutLoanSame?` on a
+    `.cons e0 (.single e1)` chain falls through to `GenChain.endReadArm? e0 e1`, which §L1
+    taught to fire at `contravariant`.  ⇒ the decline now needs `e0` to fail
+    `asMutLoanSameLast?` as well, and it does (`e0` is a plain `Subtype-MutableLoan`).
+    ⭐ Both halves are now cited by name instead of re-derived by `rfl`. -/
 theorem d09_asMutLoanSame :
-    (ch (Γ := Γ) hle hinL hinR hfR).asMutLoanSame? = none := rfl
+    (ch (Γ := Γ) hle hinL hinR hfR).asMutLoanSame? = none :=
+  GenChain.asMutLoanSame?_cons_single_eq_none _ _
+    (e1_asMutLoanSameLast (Γ := Γ) hinR hfR)
+    (GenChain.endReadArm?_eq_none_of_head _ _ (e0_asMutLoanSameLast (Γ := Γ) hle hinL))
 
 /-- ⚠ Disjunct 11 — `asMutLoanDeadLeft?`, a **first**-read.  At `contravariant`
     `descMutLoanDeadLeft?` reads `Subtype-MutableLoan-Same`, and the first
@@ -197,7 +241,8 @@ theorem pairContract?_none :
     both routes are closed. -/
 theorem pairContractBlk?_none :
     (e0 (Γ := Γ) hle hinL).pairContractBlk? (e1 (Γ := Γ) hinR hfR) = none :=
-  Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
+  -- ⭐ laneShr: `e0` is a `Gen.base`; base-keyed variant, hypotheses unchanged.
+  Gen.pairContractBlk?_eq_none_of_noShrBorrow_base _ _
     (pairContract?_none hle hinL hinR hfR)
     (Gen.asShrBorrowF?_eq_none_of_src_ne _ (by intro _ _ h; exact Value.noConfusion h))
 

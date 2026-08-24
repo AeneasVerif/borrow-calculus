@@ -46,9 +46,6 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.GateBridge
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GlobalCoverage
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GatedSurvivors
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Assembly
-import BorrowCheck.BC.Proofs.Transitivity.Scratch.ArmMatrix
-import BorrowCheck.BC.Proofs.Transitivity.Scratch.Hole16
-import BorrowCheck.BC.Proofs.Transitivity.Scratch.CascadeDecline
 
 namespace BorrowCheck.BC
 namespace GateBridge2
@@ -479,9 +476,33 @@ theorem composeForgetGate_cov_eq (hD : D.WellFormed) {a b : Value}
         | none => none
         | some v => some (v.1 v.2 (Compat.refl rfl)) := rfl
 
-/-- ⭐ **F.3 — the remaining checklist, as a type.**  Anything inhabiting this
-    refutes `Hgate` at covariant.  Stated so the next lane (or I) can aim at one
-    object rather than six prose conditions. -/
+/-- ⛔⛔ **RETIRED (laneGate) — DO NOT AIM AT THIS TYPE.  Use `HgateWitnessU` (J.1).**
+
+    As published this reads
+    `… ×' (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass)) ×' …`, i.e. it
+    obliges a witness to **produce** a `ComposeRec`.  ⛔ The only inhabitant in
+    the tree is `DeclineSpec.ComposeRec.ofFuel`, whose own docstring says:
+
+    > a "proof" that the decline set is inhabited which supplies
+    > `rec := ComposeRec.ofFuel` is **circular**: it assumes the very `sorry` it
+    > claims is necessary.  This is why `Decline` below quantifies over `rec`
+    > **universally** instead of carrying one — which is sound because a decline
+    > does not depend on `rec` at all.
+
+    ⇒ ⛔ **inhabiting `HgateWitness` as stated would have produced a green,
+    machine-checked, VACUOUS refutation.**  ⭐ `HgateWitnessU` (J.1) is the
+    repair: the two declines are stated `∀ rec` and `rec` moves out of the
+    witness into the refutation's own telescope, which is `DeclineSpec`'s
+    doctrine and `QuantRecProbe`'s practice.
+
+    ⚠ Kept, not deleted, because §87 of `reports/report-laneH3-hgate.md` names
+    it and other lanes may still be reading that.  ⭐ The live refutations are
+    `LaneGate.hgate_false` (§K) and `LaneGate.hgate_false_mutLoanRight` (§L);
+    neither uses this type.
+
+    ---
+    *Original docstring:* the remaining checklist, as a type.  Anything
+    inhabiting this refutes `Hgate` at covariant. -/
 abbrev HgateWitness (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (hD : D.WellFormed) : Type :=
   (a : Value) ×' (b : Value) ×'
@@ -689,7 +710,7 @@ With §H closing the shape route, `HgateWitness` splits cleanly on
 
 | branch | condition (4) `composeForgetGate = none` | condition (3) `composeMutLoanRight = none` |
 |---|---|---|
-| ⭐ `¬ EndsInGate` (so `lastIsGated` via `asMutLoanRightLast?`) | **FREE** — `ArmMatrix.forgetGateBackOr_eq_none_of_not_endsInGate`, for every `gc`, hence every `rec` | ⛔ **NOT free by shape** (I.3), so it needs `mutLoanRightForgetOr? = none` |
+| ⭐ `¬ EndsInGate` (so `lastIsGated` via `asMutLoanRightLast?`) | **FREE** — `forgetGateBackOr_none_of_not_endsInGate` (I.0.c), for every `gc`, hence every `rec` | ⛔ **NOT free by shape** (I.3), so it needs `mutLoanRightForgetOr? = none` |
 | `EndsInGate` | needs a `forgetBack` decline across the prefix | ⭐ free by shape when the right endpoint is not a `.mutLoan` |
 
 ⇒ ⭐⭐ **both branches bottom out in the SAME object**: a decline of
@@ -697,6 +718,144 @@ With §H closing the shape route, `HgateWitness` splits cleanly on
 `ins = false` in the `EndsInGate` branch and at `ins = true` in the other.
 ⚠ Note this is *not* §59 row 4's splice: a **structural** front-element decline
 does the job, and it sidesteps the stuck-`dite` hazard entirely. -/
+
+/-! ## I.0.0 ⚠⚠ **laneGate: THREE FACTS INLINED, TWO IMPORTS DROPPED**
+
+⭐ This module now imports **only** `GateBridge`, `GlobalCoverage`,
+`GatedSurvivors` and `Assembly` — the four laneH3 had.  The three imports I
+added (`ArmMatrix`, `Hole16`, `CascadeDecline`) are gone; their six facts are
+reproved here, verbatim, in ~40 lines.
+
+⛔ **Why**: `ArmMatrix` was broken under me mid-session by the contraction
+lane's `Gen.pairContractBlk?_eq_none_of_noShrBorrow` signature change, and it was
+one of four channel-2 casualties in the tree that day.  ⭐ **A module that is
+about to be FROZEN should not be able to be broken by a lane it has no
+relationship with.**  Dependency surface is shed *before* registration, not
+after. -/
+
+/-- Inlined from `Hole16`: the two FRONT views are `none` at covariant. -/
+theorem cov_asForgetGateFirst_none {p : Variance} {a b : Value}
+    (g : Gen D Δ Γ p a b) (hp : p = .covariant) : g.asForgetGateFirst? = none := by
+  cases g with
+  | base h => subst hp; cases h with | covariant h₀ => rfl
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => rfl
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => rfl
+  | flip _ => rfl
+  | both _ _ => rfl
+
+theorem cov_asMutLoanRightFirst_none {p : Variance} {a b : Value}
+    (g : Gen D Δ Γ p a b) (hp : p = .covariant) :
+    g.asMutLoanRightFirst? = none := by
+  cases g with
+  | base h => subst hp; cases h with | covariant h₀ => rfl
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => rfl
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => rfl
+  | flip _ => rfl
+  | both _ _ => rfl
+
+/-- Inlined from `Hole16`: a gated covariant element is read by one of the two
+    END views — ⛔ **RULE 39**: the FRONT views are dead at this polarity. -/
+theorem cov_isGated_cases {p : Variance} {a b : Value} (g : Gen D Δ Γ p a b)
+    (hp : p = .covariant) (hg : Gen.IsGated g) :
+    g.asMutLoanRightLast?.isSome = true ∨ g.asForgetGate?.isSome = true := by
+  rcases hg with h | h | h | h
+  · exact Or.inl h
+  · exact Or.inr h
+  · rw [cov_asForgetGateFirst_none g hp] at h; exact absurd h (by simp)
+  · rw [cov_asMutLoanRightFirst_none g hp] at h; exact absurd h (by simp)
+
+/-- Inlined from `Hole16`: the covariant marker decomposition. -/
+theorem cov_lastIsGated_cases :
+    ∀ {a b : Value} (c : GenChain D Δ Γ .covariant a b),
+      c.lastIsGated → GenChain.EndsInGate c ∨ GenChain.HoldsMutLoanRight c
+  | _, _, .single g, hg => by
+      rcases cov_isGated_cases g rfl hg with h | h
+      · exact Or.inr h
+      · exact Or.inl h
+  | _, _, .cons g t, hg => by
+      rcases cov_lastIsGated_cases t hg with h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+
+/-- Inlined from `CascadeDecline`: arm 12 declines when its **view** declines.
+    ⚠ Not uniform — it `cases p` first, so the variance split precedes the two
+    `split`s. -/
+theorem composeMutLoanRight_eq_none_of_view {p : Variance} {a b : Value}
+    (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
+    (c : GenChain D Δ Γ p a b) (hr : c.Reachable) (hf : c.Fresh)
+    (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass))
+    (hv : (w.1).asMutLoanRight? = none) :
+    composeMutLoanRight hwa hwb c hr hf w rec = none := by
+  cases p with
+  | contravariant => rfl
+  | invariant => rfl
+  | covariant =>
+      unfold composeMutLoanRight
+      dsimp only
+      split
+      · rfl
+      · split
+        · rfl
+        · rename_i h; rw [hv] at h; exact absurd h (by simp)
+
+/-- ⭐ **I.0.a — the covariant gate walk is END-KEYED, so a chain that does not
+    END in a gate is declined** — for every `gc`, hence every `rec`.
+
+    ⚠⚠ **laneGate: INLINED, not imported.**  This is `ArmMatrix`'s
+    `forgetGateBack_eq_none_of_not_endsInGate`, reproved here verbatim.  I had
+    imported `Scratch/ArmMatrix.lean` for it; the **contraction lane is actively
+    churning that module** (`Gen.pairContractBlk?_eq_none_of_noShrBorrow`'s
+    signature changed under me mid-session and broke `ArmMatrix.lean:227`).
+    ⭐ Three short inductions are cheaper than a dependency on a file another
+    lane is rewriting — and this lane's results are about the **forget** family,
+    which the contraction repair does not touch. -/
+theorem forgetGateBack_none_of_not_endsInGate (hD : D.WellFormed)
+    (gc : FrozenGC D Δ) :
+    ∀ {a b : Value} (c : GenChain D Δ Γ .covariant a b), ¬ c.EndsInGate →
+      ∀ (hwa : a.WellFormed D Δ), GenChain.forgetGateBack? hD gc c hwa = none := by
+  intro a b c
+  induction c with
+  | single g =>
+      intro hne hwa
+      simp only [GenChain.EndsInGate] at hne
+      cases hg : g.asForgetGate? with
+      | none => simpa only [GenChain.forgetGateBack?] using hg
+      | some v => rw [hg] at hne; exact absurd rfl hne
+  | cons g t ih =>
+      intro hne hwa
+      simp only [GenChain.EndsInGate] at hne
+      simp only [GenChain.forgetGateBack?, ih hne _]
+
+/-- ⭐ **I.0.b — the same for the fallback walk.**  ⛔ **RULE 39**: the name says
+    `…Walk?` and the docstring says *"walks to the chain's last element"*, and it
+    is **END-KEYED** — the `.cons` none-branch decides, and it declines.  The two
+    walks share their `.single` base case, so neither can rescue the other. -/
+theorem forgetGateBackWalk_none_of_not_endsInGate (hD : D.WellFormed)
+    (gc : FrozenGC D Δ) :
+    ∀ {a b : Value} (c : GenChain D Δ Γ .covariant a b), ¬ c.EndsInGate →
+      ∀ (hwa : a.WellFormed D Δ),
+        GenChain.forgetGateBackWalk? hD gc c hwa = none := by
+  intro a b c
+  induction c with
+  | single g =>
+      intro hne hwa
+      simp only [GenChain.EndsInGate] at hne
+      cases hg : g.asForgetGate? with
+      | none => simpa only [GenChain.forgetGateBackWalk?] using hg
+      | some v => rw [hg] at hne; exact absurd rfl hne
+  | cons g t ih =>
+      intro hne hwa
+      simp only [GenChain.EndsInGate] at hne
+      simp only [GenChain.forgetGateBackWalk?, ih hne _]
+
+/-- ⭐ **I.0.c — hence the dispatched view declines.** -/
+theorem forgetGateBackOr_none_of_not_endsInGate (hD : D.WellFormed)
+    (gc : FrozenGC D Δ) {a b : Value} (c : GenChain D Δ Γ .covariant a b)
+    (hne : ¬ c.EndsInGate) (hwa : a.WellFormed D Δ) :
+    GenChain.forgetGateBackOr? hD gc c hwa = none := by
+  simp only [GenChain.forgetGateBackOr?,
+    forgetGateBack_none_of_not_endsInGate hD gc c hne hwa,
+    forgetGateBackWalk_none_of_not_endsInGate hD gc c hne hwa]
 
 /-- ⭐⭐ **I.1 — condition (4) is FREE off the gate branch**, and `rec`-free.
     Stated on `composeForgetGate` so it plugs straight into `HgateWitness`. -/
@@ -706,7 +865,7 @@ theorem composeForgetGate_none_of_not_endsInGate (hD : D.WellFormed) {a b : Valu
     (hne : ¬ (w.1).EndsInGate) :
     composeForgetGate hD hwa c w rec = none := by
   rw [composeForgetGate_cov_eq hD hwa c w rec,
-    ArmMatrix.forgetGateBackOr_eq_none_of_not_endsInGate hD
+    forgetGateBackOr_none_of_not_endsInGate hD
       ⟨(c.comp₁, c.decl, c.mass), rec⟩ w.1 hne hwa]
 
 /-- ⭐ **I.2 — off the gate branch the marker must be a `Subtype-MutableLoan-Right`
@@ -714,12 +873,12 @@ theorem composeForgetGate_none_of_not_endsInGate (hD : D.WellFormed) {a b : Valu
 theorem holdsMutLoanRight_of_lastIsGated_of_not_endsInGate {a b : Value}
     (c : GenChain D Δ Γ .covariant a b) (hmark : c.lastIsGated)
     (hne : ¬ c.EndsInGate) : GenChain.HoldsMutLoanRight c :=
-  (Hole16.cov_lastIsGated_cases c hmark).elim (fun h => absurd h hne) id
+  (cov_lastIsGated_cases c hmark).elim (fun h => absurd h hne) id
 
 /-- ⛔⛔ **I.3 — …and then `asMutLoanRight?` CANNOT decline.**  The gate at the
     last element is read by `asMutLoanRight?`'s `.single` base case and the
     `.cons` case propagates it unchanged, so the cheap shape route to condition
-    (3) — `CascadeDecline.composeMutLoanRight_eq_none_of_view` — is **closed** in
+    (3) — `GateBridge2.composeMutLoanRight_eq_none_of_view` — is **closed** in
     exactly the branch where condition (4) is free.
 
     ⇒ ⭐ **the two obligations cannot both be discharged by shape.**  This is the
@@ -732,7 +891,7 @@ theorem asMutLoanRight?_isSome_of_lastIsGated_of_not_endsInGate :
   | single g =>
       intro hmark hne
       simp only [GenChain.EndsInGate] at hne
-      rcases Hole16.cov_isGated_cases g rfl hmark with h | h
+      rcases cov_isGated_cases g rfl hmark with h | h
       · cases hq : g.asMutLoanRightLast? with
         | none => rw [hq] at h; exact absurd h (by simp)
         | some v => simp only [GenChain.asMutLoanRight?, hq]; rfl
@@ -947,21 +1106,15 @@ theorem normaliseFull_genW :
         (GenChain.single genW) (Nat.lt_succ_self _)
       = PSum.inl ⟨genW, MLe.rfl _, List.Sublist.refl _⟩ := rfl
 
-example : (match GenChain.normaliseFull
-      ((GenChain.single (genW (Δ := Δ) (Γ := Γ))).decl + 1)
-      (GenChain.single genW) (Nat.lt_succ_self _) with
-    | PSum.inl g => (g : Gen DW Δ Γ .covariant aW mW) = genW
-    | PSum.inr _ => False) := by rfl
-
 /-- ⭐⭐⭐ **K.7 — THE FRONT-ELEMENT DECLINE, ASSEMBLED.**  `forgetBack` refuses
     to carry ANY forgettability back across the witness element, for **every**
-    `gc` — hence for every `rec`.
+    carrier and **every** `gc` — hence for every `rec`.
 
     ⭐ Nothing here is a measure argument and nothing is a stuck term: the leaf
-    reset does not fire (`.cons` is not `.bot`/`.lit`/`.shrBorrow`), the `isRefl?`
-    shortcut is refuted through its `PLift (a = b)` payload, twelve dispatch arms
-    decline by `rfl`, and the thirteenth is refuted at its two classical guards'
-    **propositions**. -/
+    reset does not fire (`.cons` is not `.bot`/`.lit`/`.shrBorrow`), normalisation
+    is the identity (K.6), the `isRefl?` shortcut is refuted through its
+    `PLift (a = b)` payload, twelve dispatch arms decline by `rfl` (K.2), and the
+    thirteenth is refuted at its two classical guards' **propositions** (K.3). -/
 theorem forgetBack_genW_none {ins : Bool} (gc : FrozenGC DW Δ)
     (hf : ForgettableT DW Δ Γ ins mW) :
     forgetBack (GenChain.single (genW (Δ := Δ) (Γ := Γ))) hf gc = none := by
@@ -1071,10 +1224,38 @@ theorem chainW_composeMutLoanRight_none (hwa : aW.WellFormed DW Δ)
     (rec : ComposeRec DW Δ ((chainW (Δ := Δ) (Γ := Γ)).comp₁,
       (chainW (Δ := Δ) (Γ := Γ)).decl, (chainW (Δ := Δ) (Γ := Γ)).mass)) :
     composeMutLoanRight hwa hwb (chainW (Δ := Δ) (Γ := Γ)) hr hf wW rec = none :=
-  CascadeDecline.composeMutLoanRight_eq_none_of_view hwa hwb _ hr hf wW rec
+  GateBridge2.composeMutLoanRight_eq_none_of_view hwa hwb _ hr hf wW rec
     (by rw [wW_val]; exact chainW_asMutLoanRight_none)
 
 /-! ## K.10 — the remaining domain conditions, and the refutation -/
+
+theorem DW_mem_iff (T : String) : DW.Mem T ↔ T = "T" := by
+  simp [DeclCtx.Mem, DW]
+
+/-- ⭐ **The declaration is well formed** — every clause of `TypeDecl.WellFormed`
+    quantifies over the constructors' **fields**, and both constructors are
+    field-less, so `WfForgettable`, `WfMoveable`, `WfVarianceCond`,
+    `WellFormedCtors` and `WfLftConstraints` are all vacuous. -/
+theorem DW_wellFormed : DW.WellFormed := by
+  intro T hT
+  rw [DW_mem_iff] at hT
+  subst hT
+  rw [DW_lookup]
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    simp [tdW, TypeDecl.WellFormedCtors,
+      TypeDecl.WfVarianceCond, TypeDecl.WfMoveable, TypeDecl.WfForgettable,
+      TypeDecl.WfLftConstraints]
+
+theorem mW_wellFormed : mW.WellFormed DW Δ := by
+  simp [mW, Value.WellFormed, DW_mem_iff, DW_lookup, tdW]
+
+theorem aW_wellFormed : aW.WellFormed DW Δ := by
+  simp [aW, Value.WellFormed, DW_mem_iff, DW_lookup, tdW, TypeDecl.fieldTypes,
+    TypeDecl.ctor]
+
+theorem bW_wellFormed : bW.WellFormed DW Δ := by
+  simp only [bW, Value.WellFormed]
+  exact mW_wellFormed (Δ := Δ)
 
 /-- ⭐ `Reachable` is FREE at length two (laneH3's G-1). -/
 theorem chainW_reachable : (chainW (Δ := Δ) (Γ := Γ)).Reachable :=
@@ -1102,6 +1283,711 @@ theorem hgate_false_on_chainW (hD : DW.WellFormed)
     (fun r => chainW_composeMutLoanRight_none hwa hwb _ _ r)
     (fun r => chainW_composeForgetGate_none hD hwa r) rec
 
+/-- ⭐⭐⭐⭐ **THE CAPSTONE — `Hgate` IS FALSE.**
+
+    `GatedGuardResidual` at covariant is refuted at a concrete, fully well-formed
+    state: a two-element `base` chain
+
+        `T⟨⟩::C₁()  ≤  T⟨⟩  ≤  ⊥`
+
+    over a declaration with two field-less constructors and a `forget` clause.
+    Every domain condition is discharged:
+
+    | binder | discharged by |
+    |---|---|
+    | `hD` | `DW_wellFormed` — all six `TypeDecl.WellFormed` clauses are vacuous on field-less constructors |
+    | `hwa` / `hwb` | `aW_wellFormed` / `bW_wellFormed` |
+    | `hr` | `chainW_reachable` — `GenChain.Reachable.entry`, **free** at length two |
+    | `hf` | `chainW_fresh` — one node, one stamp |
+    | `w` | `wW`, the identity normalisation witness |
+    | marker | `chainW_lastIsGated` — the last element is `Subtype-Bot` |
+    | arm 12 | `chainW_composeMutLoanRight_none` — **by shape**: the right endpoint is `⊥`, not a `.mutLoan` |
+    | arm 15 | `chainW_composeForgetGate_none` — the gate walk finds the gate and then **cannot carry its premise back** across `Subtype-Cons-Adt` |
+    | arms 13/16/17 | `GatedSurvivors` §H's polarity `rfl`s, through `hgate_false_of_two_declines` |
+
+    ⭐⭐ **`rec` is an INPUT, not a component of the witness** (§J).  Supplying
+    `DeclineSpec.ComposeRec.ofFuel` here would be circular; quantifying over it
+    is sound because a decline never depends on it
+    (`DeclineSpec` §1: `rec` reaches the guards only through
+    `FrozenGC.X = (c.comp₁, c.decl, c.mass)`, a function of `c` alone).
+
+    ⛔ **What breaks it**: `ForgettableT.unfoldFields?` learning to serve a
+    `Subtype-Cons-Adt` element at a non-zero constructor index — the repair named
+    at `ForgetBack.lean:818` as `FGen`/`FG`.  Declared as this lane's single
+    decline dependency. -/
+theorem hgate_false
+    (H : Assembly.GatedGuardResidual DW Δ Γ .covariant DW_wellFormed)
+    (rec : ComposeRec DW Δ ((chainW (Δ := Δ) (Γ := Γ)).comp₁,
+      (chainW (Δ := Δ) (Γ := Γ)).decl, (chainW (Δ := Δ) (Γ := Γ)).mass)) :
+    False :=
+  hgate_false_on_chainW DW_wellFormed H aW_wellFormed bW_wellFormed rec
+
+end LaneGate
+
+
+/-! # L. ⭐⭐⭐ THE SECOND, INDEPENDENT REFUTATION — the `¬ EndsInGate` branch
+
+§8's dichotomy has two branches and §K took the `EndsInGate` one.  ⭐ This
+section takes the **other**, and the point is not novelty but **robustness**:
+§K's witness carries a declared decline dependency (`FGen`/`FG`, §20), and a
+second refutation on the *other* branch survives repairs that the first does not.
+
+⭐ **The machinery is reused verbatim.**  `forgetBack_genW_none` was deliberately
+generalised over the carrier's `ins` flag and over `gc`, so the very same
+front-element decline pays for the other arm here — at `ins = true` instead of
+`ins = false`.
+
+⭐ **What swaps over:**
+
+| | §K (`EndsInGate`) | §L (`¬ EndsInGate`) |
+|---|---|---|
+| last element | `Subtype-Bot` (a forget gate) | `Subtype-MutableLoan-Right` |
+| marker | `Gen.IsGated` disjunct 2 | `Gen.IsGated` disjunct **1** |
+| arm 15 (cond. 4) | paid by the front-element decline | ⭐ **FREE** (`composeForgetGate_none_of_not_endsInGate`, I.1) |
+| arm 12 (cond. 3) | ⭐ free by shape (`b = ⊥`) | paid by the front-element decline, through `mutLoanRightForgetOr?` |
+
+⚠ I.3 proves the shape route to condition (3) is **closed** here, so the walk
+decline is not a convenience — it is the only way. -/
+
+/-- ⭐ **Arm 12 declines when its WALK declines**, even though its view fires.
+    The mirror of `GateBridge2.composeMutLoanRight_eq_none_of_view`, which
+    only covers the view; `ForgetTotalBudget`'s table names this second exit
+    (*"on covariant, the WALK can decline even when the view fires"*) but no
+    module had stated it. -/
+theorem composeMutLoanRight_eq_none_of_walk {a b : Value}
+    (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)
+    (c : GenChain D Δ Γ .covariant a b) (hr : c.Reachable) (hf : c.Fresh)
+    (w : Normalised c) (rec : ComposeRec D Δ (c.comp₁, c.decl, c.mass))
+    (hv : GenChain.mutLoanRightForgetOr? ⟨(c.comp₁, c.decl, c.mass), rec⟩ w.1
+      = none) :
+    composeMutLoanRight hwa hwb c hr hf w rec = none := by
+  unfold composeMutLoanRight
+  dsimp only
+  split
+  · rfl
+  · rename_i h; rw [hv] at h; exact absurd h (by simp)
+
+namespace LaneGate
+
+/-- The same `Forgettable-Adt` carrier, at `inside = true`. -/
+def hfmTrueW : ForgettableT DW Δ Γ true mW :=
+  ForgettableT.adt (v := mW) (T := "T") (C := ⟨false, []⟩) (αs := []) (τs := [])
+    rfl (by rw [DW_lookup]; rfl) (by rw [DW_lookup]; rfl)
+    (by rw [DW_lookup]; rfl)
+    (fun _ => rfl)
+    ⟨[], rfl, (fun i hi => absurd hi (by simp)),
+      (fun c hc => by rw [DW_lookup] at hc; exact absurd hc (by simp [tdW]))⟩
+    (fun j hj => absurd hj (by simp))
+
+def bW2 : Value := .mutLoan none mW
+
+/-- The second witness's last element: `Subtype-MutableLoan-Right`, whose own
+    `ForgettableT … true` premise is `hfmTrueW`.  ⭐ `α = none` makes
+    `Γ.kill α = Γ`, so the rule's subtyping premise is `refl`. -/
+def gMLRW : SubtypeT DW Δ Γ mW bW2 :=
+  SubtypeT.mutLoanRight (v₀ := mW) (v₁ := bW2) (α := none) (τ := mW) (τ' := mW)
+    rfl rfl (SubtypeT.refl rfl) (hfmTrueW (Δ := Δ) (Γ := Γ))
+
+def genMLRW : Gen DW Δ Γ .covariant mW bW2 :=
+  Gen.base (SubtypeVT.covariant (gMLRW (Δ := Δ) (Γ := Γ)))
+
+/-- ⭐ The second witness chain: `T⟨⟩::C₁() → T⟨⟩ → &mut-loan T⟨⟩`. -/
+def chainW2 : GenChain DW Δ Γ .covariant aW bW2 :=
+  .cons (genW (Δ := Δ) (Γ := Γ)) (.single (genMLRW (Δ := Δ) (Γ := Γ)))
+
+/-- ⭐ **Condition (2)** — gated through `Gen.IsGated`'s **first** disjunct. -/
+theorem chainW2_lastIsGated : (chainW2 (Δ := Δ) (Γ := Γ)).lastIsGated :=
+  Or.inl rfl
+
+/-- ⭐⭐ …and **NOT** through a forget gate: this is §8's other branch. -/
+theorem chainW2_not_endsInGate : ¬ (chainW2 (Δ := Δ) (Γ := Γ)).EndsInGate := by
+  intro h
+  simp only [chainW2, GenChain.EndsInGate,
+    show (genMLRW (Δ := Δ) (Γ := Γ)).asForgetGate? = none from rfl] at h
+  exact absurd h (by simp)
+
+end LaneGate
+
+
+namespace LaneGate
+
+/-! ## L.2 — the `Subtype-MutableLoan-Right` transport declines, both walks -/
+
+/-- ⭐⭐ The shipped transport: it **finds** the rule's `ForgettableT … true`
+    premise at the last element, and then cannot carry it back across the
+    `Subtype-Cons-Adt` front element.  ⭐ Same `forgetBack_genW_none` as §K, now
+    at `ins = true` — which is exactly why that lemma was generalised. -/
+theorem chainW2_mutLoanRightForget_none (gc : FrozenGC DW Δ) :
+    GenChain.mutLoanRightForget? gc (chainW2 (Δ := Δ) (Γ := Γ)) = none := by
+  simp only [chainW2, GenChain.mutLoanRightForget?]
+  split
+  · rename_i hfm _
+    exact forgetBack_genW_none gc hfm
+  · rw [show (genW (Δ := Δ) (Γ := Γ)).asMutLoanRightLast? = none from rfl]
+
+/-- ⭐ …and the fallback walk, through §E.2's `base` collapse. -/
+theorem chainW2_mutLoanRightForgetWalk_none (gc : FrozenGC DW Δ) :
+    GenChain.mutLoanRightForgetWalk? gc (chainW2 (Δ := Δ) (Γ := Γ)) = none := by
+  simp only [chainW2, GenChain.mutLoanRightForgetWalk?]
+  split
+  · rename_i hfm _
+    rw [genW, forgetStepOr?_collapses_on_base gc _ hfm, ← genW,
+      forgetBack_genW_none gc hfm]
+  · rw [show (genW (Δ := Δ) (Γ := Γ)).asMutLoanRightLast? = none from rfl]
+
+theorem chainW2_mutLoanRightForgetOr_none (gc : FrozenGC DW Δ) :
+    GenChain.mutLoanRightForgetOr? gc (chainW2 (Δ := Δ) (Γ := Γ)) = none := by
+  simp only [GenChain.mutLoanRightForgetOr?,
+    chainW2_mutLoanRightForget_none gc, chainW2_mutLoanRightForgetWalk_none gc]
+
+/-! ## L.3 — the domain conditions, and the second refutation -/
+
+theorem chainW2_normal : (chainW2 (Δ := Δ) (Γ := Γ)).Normal := ⟨rfl, rfl⟩
+theorem chainW2_noRefl : (chainW2 (Δ := Δ) (Γ := Γ)).NoRefl := ⟨rfl, rfl⟩
+theorem chainW2_flipFree : (chainW2 (Δ := Δ) (Γ := Γ)).FlipFree := ⟨rfl, rfl⟩
+
+noncomputable def wW2 : Normalised (chainW2 (Δ := Δ) (Γ := Γ)) :=
+  ⟨chainW2, MLe.rfl _, chainW2_normal, chainW2_noRefl,
+    (chainW2 (Δ := Δ) (Γ := Γ)).covers_self, List.Subperm.refl _,
+    chainW2_flipFree, fun _ h => h⟩
+
+theorem wW2_val : (wW2 (Δ := Δ) (Γ := Γ)).1 = chainW2 := rfl
+
+/-- ⭐⭐⭐ **CONDITION (3) — for every `rec`**, through the walk rather than the
+    view.  ⚠ The view here **fires** (I.3 proves it must), so this is the only
+    available exit. -/
+theorem chainW2_composeMutLoanRight_none (hwa : aW.WellFormed DW Δ)
+    (hwb : bW2.WellFormed DW Δ) (hr : (chainW2 (Δ := Δ) (Γ := Γ)).Reachable)
+    (hf : (chainW2 (Δ := Δ) (Γ := Γ)).Fresh)
+    (rec : ComposeRec DW Δ ((chainW2 (Δ := Δ) (Γ := Γ)).comp₁,
+      (chainW2 (Δ := Δ) (Γ := Γ)).decl, (chainW2 (Δ := Δ) (Γ := Γ)).mass)) :
+    composeMutLoanRight hwa hwb (chainW2 (Δ := Δ) (Γ := Γ)) hr hf wW2 rec
+      = none :=
+  GateBridge2.composeMutLoanRight_eq_none_of_walk hwa hwb _ hr hf wW2 rec
+    (by rw [wW2_val]; exact chainW2_mutLoanRightForgetOr_none _)
+
+/-- ⭐⭐ **CONDITION (4) — FREE**, by the view-level END-KEYED decline (I.0.c). -/
+theorem chainW2_composeForgetGate_none (hD : DW.WellFormed)
+    (hwa : aW.WellFormed DW Δ)
+    (rec : ComposeRec DW Δ ((chainW2 (Δ := Δ) (Γ := Γ)).comp₁,
+      (chainW2 (Δ := Δ) (Γ := Γ)).decl, (chainW2 (Δ := Δ) (Γ := Γ)).mass)) :
+    composeForgetGate hD hwa (chainW2 (Δ := Δ) (Γ := Γ)) wW2 rec = none :=
+  GateBridge2.composeForgetGate_none_of_not_endsInGate hD hwa _ wW2 rec
+    (by rw [wW2_val]; exact chainW2_not_endsInGate)
+
+theorem chainW2_reachable : (chainW2 (Δ := Δ) (Γ := Γ)).Reachable :=
+  GenChain.Reachable.entry _ _
+
+theorem chainW2_fresh : (chainW2 (Δ := Δ) (Γ := Γ)).Fresh := by
+  simp [GenChain.Fresh, GenChain.stamps, GenChain.nodes, Gen.nodes,
+    SubtypeVT.nodes, SubtypeVT.skel, SubtypeT.skel, ForgettableT.skel,
+    chainW2, genW, gW, genMLRW, gMLRW, hfmTrueW, DerivSkel.nodes,
+    DerivSkel.stamps, SubTag.isUnfold, listUpTo]
+
+theorem bW2_wellFormed : bW2.WellFormed DW Δ := by
+  simp only [bW2, Value.WellFormed]
+  exact mW_wellFormed (Δ := Δ)
+
+/-- ⭐⭐⭐⭐ **THE SECOND CAPSTONE — `Hgate` IS FALSE, INDEPENDENTLY OF §K's
+    DECLINE DEPENDENCY'S BRANCH.**
+
+    Same declaration, same front element, **different last element and different
+    surviving arm**.  ⭐ Where §K's witness pays for arm 15 and gets arm 12 free,
+    this one pays for arm 12 and gets arm 15 free — so the two refutations
+    exercise *disjoint* halves of the covariant gate cell.
+
+    ⚠ **Honest scope**: both still route through the same front-element decline
+    (`forgetBack_genW_none`), so both die if `ForgettableT.unfoldFields?` learns
+    to serve a `Subtype-Cons-Adt` at a non-zero constructor index.  What this
+    second witness buys is independence from **everything downstream of the
+    marker** — the gate-walk half, `EndsInGate`, `asMutLoanRight?`'s propagation
+    and the END-KEYED walk decline (I.0) are all on different sides in the two
+    proofs. -/
+theorem hgate_false_mutLoanRight
+    (H : Assembly.GatedGuardResidual DW Δ Γ .covariant DW_wellFormed)
+    (rec : ComposeRec DW Δ ((chainW2 (Δ := Δ) (Γ := Γ)).comp₁,
+      (chainW2 (Δ := Δ) (Γ := Γ)).decl, (chainW2 (Δ := Δ) (Γ := Γ)).mass)) :
+    False :=
+  GateBridge2.hgate_false_of_two_declines_forall_rec DW_wellFormed H
+    aW_wellFormed bW2_wellFormed (chainW2 (Δ := Δ) (Γ := Γ))
+    chainW2_reachable chainW2_fresh wW2
+    (by rw [wW2_val]; exact chainW2_lastIsGated)
+    (fun r => chainW2_composeMutLoanRight_none aW_wellFormed bW2_wellFormed _ _ r)
+    (fun r => chainW2_composeForgetGate_none DW_wellFormed aW_wellFormed r) rec
+
+end LaneGate
+
+
+/-! # M. ⛔⛔ `Coverage.ForgetBackTotalOn allBase` — REFUTED **AT EVERY BUDGET**
+
+⚠⚠ **DECAY-LAW CORRECTION TO MY OWN §19, made before anyone relied on it.**
+I wrote that this lane "refutes `hT`".  ⛔ **`hT` was ALREADY known false** and I
+should have grepped before claiming novelty:
+
+* `Scratch/AppendMeasure.lean:7` — *"`hT` = `Coverage.ForgetBackTotalOn allBase`
+  is FALSE as literally stated (the budget `gc` is universally quantified;
+  `Scratch/ForgetTotalRefute.lean` refutes it at `gc = zeroGC`)"*;
+* `Scratch/ScanWalkTotal.lean:18` — *"the `hT` consumed here is the ORIGINAL
+  `Coverage.ForgetBackTotalOn`, which is REFUTED as a statement."*
+
+⭐⭐⭐ **But what IS new is the thing those two modules are counting on.**  The
+known refutation is **budget-induced**: it works by handing `forgetBack` an
+exhausted `gc`, so `FrozenGC.splice?` declines.  The repair in flight is
+therefore a *budget-aware* restatement — `AppendMeasure.lean:7` again:
+
+> The provable object is the **budget-aware** restatement, in which `gc.X` is the
+> enclosing chain's own measure `(c.comp₁, c.decl, c.mass)` — which is what the
+> sole consumer, `Hole16.cov_composeForgetGate_of_endsInGate`, actually supplies.
+
+⛔⛔ **That repair does not work on the all-`base` domain, and §K proves it.**
+`forgetBack_genW_none` holds for **every** `gc` — the budget is a bound variable
+of the theorem, never used — because the decline happens at `forgetUnfoldFront`,
+a **missing dispatch arm**, and the splice is never reached.  ⇒ **no restatement
+of the budget can rescue `ForgetBackTotalOn` at `allBase`.**
+
+⭐ And this is precisely the refutation `ForgetTotalProbe` §3 asked for and
+declined to attempt:
+
+> **To complete a refutation one needs a chain `c` and an `hf` such that**
+> 1. `c` is in the domain `P` actually used — `fun c => c.AllUses GenKinds.allBase`, and
+> 2. every non-splice arm of `forgetBack` declines on `c`, so the splice is forced.
+> **[I]** (2) is the work … I have not done it.
+
+⭐ (2) is `dispatch_is_unfold_arm` plus K.3, and the result is stronger than the
+ask: the splice is not *forced*, it is **never reached**. -/
+
+namespace LaneGate
+
+theorem singleGenW_allBase :
+    (GenChain.single (genW (Δ := Δ) (Γ := Γ))).AllUses GenKinds.allBase :=
+  trivial
+
+/-- ⭐⭐⭐ **`hT` FAILS AT EVERY BUDGET, on a chain in its own declared domain.**
+    ⚠ Note `gc` is an *argument*: the caller may pick any budget it likes,
+    including the enclosing chain's own measure, and the witness still declines. -/
+theorem forgetBackTotalOn_allBase_false {Γ : LftCtx} (gc : FrozenGC DW Δ) :
+    ¬ Coverage.ForgetBackTotalOn (D := DW) (Δ := Δ)
+        (fun {_ _ _} c => c.AllUses GenKinds.allBase) := by
+  intro hT
+  have h := hT (GenChain.single (genW (Δ := Δ) (Γ := Γ)))
+    (hfmW (Δ := Δ) (Γ := Γ)) gc singleGenW_allBase
+  rw [forgetBack_genW_none gc (hfmW (Δ := Δ) (Γ := Γ))] at h
+  exact absurd h (by simp)
+
+end LaneGate
+
+
+/-! # N. ⭐⭐⭐ A **THIRD** ROUTE — and this one retires the decline dependency
+
+⛔⛔ **CORRECTION FIRST, because the supervisor is about to broadcast it:**
+§L's `¬EndsInGate` route does **NOT** make the refutation independent of the
+`FGen`/`FG` repair.  I said so in §25 and I say it again here: **both** §K and §L
+route through the *same* front-element decline `forgetBack_genW_none`, whose
+engine is `ForgettableT.unfoldFields?`.  §L buys independence from everything
+**downstream of the marker** — nothing more.
+
+⭐⭐ **THIS section is the one that retires the dependency**, by declining at a
+**different arm with a different repair**: `forgetAdt`'s variance guard.
+
+```
+match hf.adtView with
+| .struct … => none
+| .adt C … =>
+    @dite _ (∀ j hj hj' ij, C.vars[j]? = some (some ij) →
+               (D.lookup T).tyVarVariance j = .covariant)
+      (Classical.propDecidable _) (fun hG => …) (fun _ => none)   -- ⭐ HERE
+```
+
+⭐⭐⭐ **`TypeDecl.WfForgettable` forbids a selected parameter from being
+`contravariant` — it does NOT forbid `invariant`** (`DeclWellFormed.lean:252-255`).
+And `forgetAdt`'s guard demands `= .covariant`.  ⇒ **an INVARIANT selected type
+parameter is well-formed and makes the guard FALSE.**
+
+⛔ Caution #1 again: the guard is a classical `dite` with `some`/`none` branches,
+so the proof **refutes the proposition** (exhibit `j = 0`) and never reduces the
+term. -/
+
+namespace LaneGate
+
+/-- ⭐ One **invariant** type parameter, selected by the forget clause at
+    `inside = false`; two field-less constructors so no `Forgettable-Struct`
+    derivation exists. -/
+def tdV : TypeDecl where
+  lifetimes := []
+  typeVars := [⟨"a", .invariant⟩]
+  constructors := [⟨[]⟩, ⟨[]⟩]
+  move := none
+  forget := some ⟨false, [some false]⟩
+  «end» := [false]
+  lifetimeConstraints := ∅
+
+def DV : DeclCtx := ⟨fun s => if s = "V" then some tdV else none⟩
+
+theorem DV_lookup : DV.lookup "V" = tdV := by simp [DeclCtx.lookup, DV]
+
+def aV : Value := .adt "V" [] [.lit .i32]
+
+/-- The front element: `Subtype-Adt` at an **invariant** argument position. -/
+def gV : SubtypeT DV Δ Γ aV aV :=
+  SubtypeT.adt (T := "V") (αs := []) (αs' := []) (τs := [.lit .i32])
+    (τs' := [.lit .i32]) rfl rfl rfl (fun i hi => absurd hi (by simp)) rfl
+    (fun j hj => by
+      have hj0 : j = 0 := Nat.lt_one_iff.mp (by simpa using hj)
+      subst hj0
+      -- ⭐ **cast-free**: `(DV.lookup "V").tyVarVariance 0` and
+      -- `[.lit .i32][0]` both reduce definitionally, so `exact` unifies
+      -- directly.  ⛔ An intervening `rw` would insert a `cast`, and
+      -- `(cast h X).skel` does not reduce — which is what blocked
+      -- `chainV.Fresh`.
+      exact SubtypeVT.invariant (SubtypeT.refl rfl) (SubtypeT.refl rfl))
+
+def genV : Gen DV Δ Γ .covariant aV aV :=
+  Gen.base (SubtypeVT.covariant (gV (Δ := Δ) (Γ := Γ)))
+
+/-- ⭐⭐⭐ **N.1 — `forgetAdt` DECLINES on an INVARIANT selected parameter.**
+    The arm's own classical guard demands `tyVarVariance j = .covariant`;
+    `TypeDecl.WfForgettable` only forbids `.contravariant`.  ⇒ this declaration
+    is well formed and the guard is **false**.
+
+    ⛔ Caution #1: the guard is `@dite _ P (Classical.propDecidable _)` with
+    `some`/`none` branches.  The proof **refutes `P`** by exhibiting `j = 0`; it
+    never reduces the term. -/
+theorem forgetAdt_genV_none {ins : Bool} (c : GenChain DV Δ Γ .covariant aV aV)
+    (hf : ForgettableT DV Δ Γ ins aV)
+    (hle : MLe (GenChain.single (genV (Δ := Δ) (Γ := Γ))).measure c.measure)
+    (hnd : (GenChain.single (genV (Δ := Δ) (Γ := Γ))).nodes.Sublist c.nodes)
+    (rc : ForgetRec DV Δ (ForgetState.comp₁ c hf, hf.size, c.decl, c.mass)) :
+    forgetAdt c (GenChain.single genV) hf hle hnd rc = none := by
+  simp only [forgetAdt]
+  split
+  · rfl
+  · rename_i ar heq
+    obtain ⟨T, αs, τs, αs', τs', hA, hB, ac⟩ := ar
+    have h1 := hA.down
+    have h2 := hB.down
+    simp only [aV, Value.adt.injEq] at h1 h2
+    obtain ⟨rfl, rfl, rfl⟩ := h1
+    obtain ⟨-, h2a, h2b⟩ := h2
+    subst h2a
+    subst h2b
+    dsimp only
+    split
+    · rfl
+    · rename_i C hlenα hlenτ hC hins hlft qs hn hsz hqnd heq2
+      have hCV : C = ⟨false, [some false]⟩ := by
+        rw [DV_lookup] at hC; exact (Option.some.inj hC).symm
+      subst hCV
+      refine dif_neg (fun hG => ?_)
+      have h0 := hG 0 (by simp) (by simp) false rfl
+      rw [DV_lookup] at h0
+      simp [tdV, TypeDecl.tyVarVariance] at h0
+
+/-- ⭐ **N.2 — normalisation is the identity on this element too**, by `rfl`. -/
+theorem normaliseFull_genV :
+    GenChain.normaliseFull ((GenChain.single (genV (Δ := Δ) (Γ := Γ))).decl + 1)
+        (GenChain.single genV) (Nat.lt_succ_self _)
+      = PSum.inl ⟨genV, MLe.rfl _, List.Sublist.refl _⟩ := rfl
+
+/-- ⭐ **N.2.a — the `Forgettable-Struct` arm declines, BY PAYLOAD.**
+    `AdtStructFieldsG` carries `b = .cons T 0 …`; this chain's right endpoint is
+    an `.adt`.  ⭐ Refuting the payload avoids computing the view, which is what
+    `rfl`/`unfold` cannot do here without a definitional blow-up. -/
+theorem forgetStructFront_genV_none {ins : Bool}
+    (c : GenChain DV Δ Γ .covariant aV aV) (hf : ForgettableT DV Δ Γ ins aV)
+    (hle : MLe (GenChain.single (genV (Δ := Δ) (Γ := Γ))).measure c.measure)
+    (hnd : (GenChain.single (genV (Δ := Δ) (Γ := Γ))).nodes.Sublist c.nodes)
+    (rc : ForgetRec DV Δ (ForgetState.comp₁ c hf, hf.size, c.decl, c.mass)) :
+    forgetStructFront c (GenChain.single genV) hf hle hnd rc = none := by
+  simp only [forgetStructFront]
+  split
+  · rfl
+  · rename_i v _
+    obtain ⟨T, αs, τs, αs', τs', ha, hb, hlenα, hlenτ, hone, fs, hnodes⟩ := v
+    have hT : T = "V" := by
+      simp only [aV, Value.adt.injEq] at ha; exact ha.1.symm
+    subst hT
+    rw [DV_lookup] at hone
+    simp [tdV] at hone
+
+/-- ⭐⭐ **N.2.b — `ForgettableT.unfoldFields?` declines when the declaration has
+    more than one constructor.**  Its second guard sends an `.adt` target to
+    `hf.adtView`; the `.adt` view answers `none` outright, and the `.struct` view
+    carries `hone : constructors.length = 1`, which two constructors refute.
+
+    ⛔ Caution #1: both guards are classical `dite`s — the propositions are
+    refuted, the terms are never reduced. -/
+theorem unfoldFields?_none_of_not_single_ctor {D : DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {ins : Bool} {b : Value} {T : String}
+    {αs' : List (Option Lifetime)} {τs' : List Value} {ctor : Nat}
+    {right : List Value}
+    (hb : b.HasAdtFields D T αs' τs' ctor right)
+    (hf : ForgettableT D Δ Γ ins b)
+    (hnc : b ≠ .cons T ctor αs' τs' right)
+    (hone : (D.lookup T).constructors.length ≠ 1) :
+    ForgettableT.unfoldFields? hb hf = none := by
+  unfold ForgettableT.unfoldFields?
+  rw [dif_neg hnc]
+  split
+  · rename_i h
+    obtain ⟨hbeq, hc0⟩ := h
+    subst hc0
+    subst hbeq
+    dsimp only
+    split
+    · rcases hb with ⟨-, hr⟩ | ⟨υs, hv, -⟩
+      · subst hr; rfl
+      · exact absurd hv (by simp)
+    · rename_i τf hlenα hlenτ hone' hft fsf hn hsz hndF heq2
+      exact absurd hone' hone
+  · rfl
+
+/-- ⭐ **N.2.c — hence the `Subtype-Cons-Adt` arm declines here too.** -/
+theorem forgetUnfoldFront_genV_none {ins : Bool}
+    (c : GenChain DV Δ Γ .covariant aV aV) (hf : ForgettableT DV Δ Γ ins aV)
+    (hle : MLe (GenChain.single (genV (Δ := Δ) (Γ := Γ))).measure c.measure)
+    (hnd : (GenChain.single (genV (Δ := Δ) (Γ := Γ))).nodes.Sublist c.nodes)
+    (rc : ForgetRec DV Δ (ForgetState.comp₁ c hf, hf.size, c.decl, c.mass)) :
+    forgetUnfoldFront c (GenChain.single genV) hf hle hnd rc = none := by
+  simp only [forgetUnfoldFront]
+  split
+  · rfl
+  · rename_i v _
+    have hT : v.T = "V" := by
+      rcases v.ha with ⟨hv, _⟩ | ⟨υs, hv, _⟩
+      · simp only [aV, Value.adt.injEq] at hv; exact hv.1.symm
+      · exact absurd hv (by simp [aV])
+    rw [unfoldFields?_none_of_not_single_ctor v.hb hf (by simp [aV])
+      (by rw [hT, DV_lookup]; simp [tdV])]
+
+theorem isRefl?_genV_none :
+    (genV (Δ := Δ) (Γ := Γ)).isRefl? = none := rfl
+
+/-- ⭐⭐ **N.2.d — the WHOLE dispatch declines** on this element.
+
+    ⚠ The eleven arms before `forgetAdt` are each `rfl`-`none` (value shapes),
+    but the cascade does **not** collapse by a single `rfl` the way §K's did —
+    because `forgetAdt` itself is not `rfl`-`none`, so the `match` never reduces
+    past it.  ⭐ Putting the eleven in the context as hypotheses and letting
+    `simp only` rewrite them **inside** the unfolded cascade is what closes it;
+    a hand-written `match` on the right-hand side does not, because it elaborates
+    to a *different* auxiliary matcher than `forgetDispatch`'s own. -/
+theorem dispatch_genV_none {ins : Bool} (gc : FrozenGC DV Δ)
+    (c : GenChain DV Δ Γ .covariant aV aV) (hf : ForgettableT DV Δ Γ ins aV)
+    (hnr : (GenChain.single (genV (Δ := Δ) (Γ := Γ))).NoRefl)
+    (hle : MLe (GenChain.single (genV (Δ := Δ) (Γ := Γ))).measure c.measure)
+    (hnd : (GenChain.single (genV (Δ := Δ) (Γ := Γ))).nodes.Sublist c.nodes)
+    (rc : ForgetRec DV Δ (ForgetState.comp₁ c hf, hf.size, c.decl, c.mass)) :
+    forgetDispatch c (GenChain.single genV) hnr hf hle hnd gc rc = none := by
+  have h_forgetFront : forgetFront (D := DV) (Δ := Δ) (Γ := Γ) (ins := ins)
+      (a := aV) (b := aV) (GenChain.single genV) = none := by rfl
+  have h_forgetBox : forgetBox c (GenChain.single genV) hnr hf hle hnd rc = none := by rfl
+  have h_forgetTuple : forgetTuple c (GenChain.single genV) hnr hf hle hnd rc = none := by rfl
+  have h_forgetMutLoan : forgetMutLoan c (GenChain.single genV) hf hle hnd rc = none := by rfl
+  have h_forgetShrLoan : forgetShrLoan c (GenChain.single genV) hf hle hnd rc = none := by rfl
+  have h_forgetMutLoanSame : forgetMutLoanSame c (GenChain.single genV) hf hle hnd rc = none := by rfl
+  have h_forgetShrLoanRight : forgetShrLoanRight c (GenChain.single genV) hf hle hnd rc = none := by rfl
+  have h_forgetMutBorrow : forgetMutBorrow c (GenChain.single genV) hf hle hnd gc rc = none := by rfl
+  have h_forgetMutLoanDeadLeft : forgetMutLoanDeadLeft c (GenChain.single genV) hf hle hnd rc = none := by rfl
+  have h_forgetShrLoanDeadLeft : forgetShrLoanDeadLeft c (GenChain.single genV) hf hle hnd rc = none := by rfl
+  have h_forgetMutLoanRightFront : forgetMutLoanRightFront c (GenChain.single genV) hf hle hnd rc = none := by rfl
+  simp only [forgetDispatch, h_forgetFront, h_forgetBox, h_forgetTuple,
+    h_forgetMutLoan, h_forgetShrLoan, h_forgetMutLoanSame, h_forgetShrLoanRight,
+    h_forgetMutBorrow, h_forgetMutLoanDeadLeft, h_forgetShrLoanDeadLeft,
+    h_forgetMutLoanRightFront, forgetAdt_genV_none c hf hle hnd rc,
+    forgetStructFront_genV_none c hf hle hnd rc,
+    forgetUnfoldFront_genV_none c hf hle hnd rc]
+
+theorem isRefl?_genV_none' :
+    (genV (Δ := Δ) (Γ := Γ)).isRefl? = none := rfl
+
+/-- ⭐⭐⭐ **N.3 — THE SECOND, DISJOINT FRONT-ELEMENT DECLINE.**  `forgetBack`
+    refuses to cross this element for **every** carrier and **every** budget, and
+    it does so at `forgetAdt`'s **variance guard** — *not* at
+    `ForgettableT.unfoldFields?`.
+
+    ⭐ `a = b` here, so the `isRefl?` shortcut is refuted by the **derivation**
+    (`Subtype-Adt` is not `Subtype-Refl`), not by the endpoints. -/
+theorem forgetBack_genV_none {ins : Bool} (gc : FrozenGC DV Δ)
+    (hf : ForgettableT DV Δ Γ ins aV) :
+    forgetBack (GenChain.single (genV (Δ := Δ) (Γ := Γ))) hf gc = none := by
+  rw [forgetBack, forgetBackFuel,
+    show forgetShape? (D := DV) (Δ := Δ) (Γ := Γ) (ins := ins) aV = none from rfl]
+  simp only []
+  rw [normaliseFull_genV]
+  simp only []
+  split
+  · rename_i hab hg
+    rw [isRefl?_genV_none] at hg
+    exact absurd hg (by simp)
+  · exact dispatch_genV_none gc _ hf _ _ _ _
+
+/-! ## N.4 — the third witness chain, and a refutation on a DISJOINT dependency -/
+
+def hfV : ForgettableT DV Δ Γ false aV :=
+  ForgettableT.adt (v := aV) (T := "V") (C := ⟨false, [some false]⟩) (αs := [])
+    (τs := [.lit .i32])
+    rfl (by rw [DV_lookup]; rfl) (by rw [DV_lookup]; rfl)
+    (by rw [DV_lookup]; rfl)
+    (fun h => absurd h (by simp))
+    ⟨[], rfl, (fun i hi => absurd hi (by simp)),
+      (fun c hc => by rw [DV_lookup] at hc; exact absurd hc (by simp [tdV]))⟩
+    (fun j hj ij hij => by
+      have hj0 : j = 0 := Nat.lt_one_iff.mp (by simpa using hj)
+      subst hj0
+      exact ForgettableT.lit rfl)
+
+def bV : Value := .bot aV
+
+def gateV : SubtypeT DV Δ Γ aV bV :=
+  SubtypeT.bot (v₀ := aV) (τ_b := aV) rfl rfl (hfV (Δ := Δ) (Γ := Γ))
+    (Compat.refl rfl)
+
+def genGateV : Gen DV Δ Γ .covariant aV bV :=
+  Gen.base (SubtypeVT.covariant (gateV (Δ := Δ) (Γ := Γ)))
+
+def chainV : GenChain DV Δ Γ .covariant aV bV :=
+  .cons (genV (Δ := Δ) (Γ := Γ)) (.single (genGateV (Δ := Δ) (Γ := Γ)))
+
+theorem chainV_lastIsGated : (chainV (Δ := Δ) (Γ := Γ)).lastIsGated :=
+  Or.inr (Or.inl rfl)
+
+theorem chainV_asMutLoanRight_none :
+    (chainV (Δ := Δ) (Γ := Γ)).asMutLoanRight? = none := by
+  cases h : (chainV (Δ := Δ) (Γ := Γ)).asMutLoanRight? with
+  | none => rfl
+  | some v => exact absurd v.2.2.2.1.down (by simp [bV])
+
+theorem chainV_forgetGateBack_none (hD : DV.WellFormed) (gc : FrozenGC DV Δ)
+    (hwa : aV.WellFormed DV Δ) :
+    GenChain.forgetGateBack? hD gc (chainV (Δ := Δ) (Γ := Γ)) hwa = none := by
+  simp only [chainV, GenChain.forgetGateBack?]
+  split
+  · rfl
+  · rename_i v _
+    rw [forgetBack_genV_none gc v.2]
+
+theorem chainV_forgetGateBackWalk_none (hD : DV.WellFormed) (gc : FrozenGC DV Δ)
+    (hwa : aV.WellFormed DV Δ) :
+    GenChain.forgetGateBackWalk? hD gc (chainV (Δ := Δ) (Γ := Γ)) hwa = none := by
+  simp only [chainV, GenChain.forgetGateBackWalk?]
+  split
+  · rfl
+  · rename_i v _
+    rw [genV, forgetStepOr?_collapses_on_base gc _ v.2, ← genV,
+      forgetBack_genV_none gc v.2]
+
+theorem chainV_forgetGateBackOr_none (hD : DV.WellFormed) (gc : FrozenGC DV Δ)
+    (hwa : aV.WellFormed DV Δ) :
+    GenChain.forgetGateBackOr? hD gc (chainV (Δ := Δ) (Γ := Γ)) hwa = none := by
+  simp only [GenChain.forgetGateBackOr?, chainV_forgetGateBack_none hD gc hwa,
+    chainV_forgetGateBackWalk_none hD gc hwa]
+
+theorem chainV_normal : (chainV (Δ := Δ) (Γ := Γ)).Normal := ⟨rfl, rfl⟩
+theorem chainV_noRefl : (chainV (Δ := Δ) (Γ := Γ)).NoRefl := ⟨rfl, rfl⟩
+theorem chainV_flipFree : (chainV (Δ := Δ) (Γ := Γ)).FlipFree := ⟨rfl, rfl⟩
+
+noncomputable def wV : Normalised (chainV (Δ := Δ) (Γ := Γ)) :=
+  ⟨chainV, MLe.rfl _, chainV_normal, chainV_noRefl,
+    (chainV (Δ := Δ) (Γ := Γ)).covers_self, List.Subperm.refl _,
+    chainV_flipFree, fun _ h => h⟩
+
+theorem wV_val : (wV (Δ := Δ) (Γ := Γ)).1 = chainV := rfl
+
+theorem chainV_composeForgetGate_none (hD : DV.WellFormed)
+    (hwa : aV.WellFormed DV Δ)
+    (rec : ComposeRec DV Δ ((chainV (Δ := Δ) (Γ := Γ)).comp₁,
+      (chainV (Δ := Δ) (Γ := Γ)).decl, (chainV (Δ := Δ) (Γ := Γ)).mass)) :
+    composeForgetGate hD hwa (chainV (Δ := Δ) (Γ := Γ)) wV rec = none := by
+  rw [composeForgetGate_cov_eq hD hwa _ wV rec, wV_val,
+    chainV_forgetGateBackOr_none hD _ hwa]
+
+theorem chainV_composeMutLoanRight_none (hwa : aV.WellFormed DV Δ)
+    (hwb : bV.WellFormed DV Δ) (hr : (chainV (Δ := Δ) (Γ := Γ)).Reachable)
+    (hf : (chainV (Δ := Δ) (Γ := Γ)).Fresh)
+    (rec : ComposeRec DV Δ ((chainV (Δ := Δ) (Γ := Γ)).comp₁,
+      (chainV (Δ := Δ) (Γ := Γ)).decl, (chainV (Δ := Δ) (Γ := Γ)).mass)) :
+    composeMutLoanRight hwa hwb (chainV (Δ := Δ) (Γ := Γ)) hr hf wV rec = none :=
+  GateBridge2.composeMutLoanRight_eq_none_of_view hwa hwb _ hr hf wV rec
+    (by rw [wV_val]; exact chainV_asMutLoanRight_none)
+
+theorem chainV_reachable : (chainV (Δ := Δ) (Γ := Γ)).Reachable :=
+  GenChain.Reachable.entry _ _
+
+theorem DV_mem_iff (T : String) : DV.Mem T ↔ T = "V" := by
+  simp [DeclCtx.Mem, DV]
+
+theorem DV_wellFormed : DV.WellFormed := by
+  intro T hT
+  rw [DV_mem_iff] at hT
+  subst hT
+  rw [DV_lookup]
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    simp [tdV, TypeDecl.WellFormedCtors, TypeDecl.WfVarianceCond,
+      TypeDecl.WfMoveable, TypeDecl.WfForgettable, TypeDecl.WfLftConstraints]
+
+theorem aV_wellFormed : aV.WellFormed DV Δ := by
+  simp [aV, Value.WellFormed, DV_mem_iff, DV_lookup, tdV]
+
+theorem bV_wellFormed : bV.WellFormed DV Δ := by
+  simp only [bV, Value.WellFormed]
+  exact aV_wellFormed (Δ := Δ)
+
+theorem chainV_fresh : (chainV (Δ := Δ) (Γ := Γ)).Fresh := by
+  simp [GenChain.Fresh, GenChain.stamps, GenChain.nodes, Gen.nodes,
+    SubtypeVT.nodes, SubtypeVT.skel, SubtypeT.skel, ForgettableT.skel,
+    chainV, genV, gV, genGateV, gateV, hfV, DerivSkel.nodes, DerivSkel.stamps,
+    SubTag.isUnfold, listUpTo]
+  split <;> simp [DerivSkel.nodes]
+
+/-- ⭐⭐⭐ **THE THIRD CAPSTONE — `Hgate` is false at a THIRD, differently-guarded
+    front element.**
+
+    The front element declines at **`forgetAdt`'s variance guard**, refuted by an
+    **invariant** clause-selected type parameter — which `TypeDecl.WfForgettable`
+    permits (`DeclWellFormed.lean:252-255` forbids only `.contravariant`).  That
+    guard's repair is disjoint from `FGen`/`FG`; and `forgetStructFront` declines
+    here for a third independent reason (`V` declares **two** constructors,
+    refuting `Forgettable-Struct`'s `hone : constructors.length = 1` in all three
+    places that demand it).
+
+    ⛔⛔ **BUT DO NOT CALL THIS "INDEPENDENT OF THE `FGen` DEPENDENCY". I checked,
+    and it is not — my PROOF still routes through `ForgettableT.unfoldFields?`.**
+    Measured by dependency closure, with the §K capstone as control:
+
+    ```
+    hgate_false            reached=2896  hT=0  unfoldFields?=7
+    hgate_false_mutLoanRight reached=2894 hT=0 unfoldFields?=7
+    hgate_false_variance   reached=2900  hT=0  unfoldFields?=7   ⛔ same
+    ```
+
+    ⭐ **The FACT is plausibly disjoint; the PROOF is not.**
+    `GenChain.asUnfoldFront?` should be `none` on a `Subtype-Adt` element —
+    `SubtypeT.adtFields?` reads `Subtype-Cons` / `-Cons-Adt` / `-Adt-Struct`, not
+    `Subtype-Adt` — in which case `forgetUnfoldFront` declines *without*
+    `unfoldFields?` at all.  ⚠ **I could not prove that**: `unfold`+`rfl` on the
+    view is a definitional blow-up (it ran >10 min before I killed it), so
+    `forgetUnfoldFront_genV_none` goes the long way round, through
+    `unfoldFields?_none_of_not_single_ctor`.
+
+    ⇒ ⭐ **What §N buys, stated exactly**: a repair to `unfoldFields?`'s
+    `ctor ≠ 0` branch kills §K and §L but **not** this; a repair to `forgetAdt`'s
+    variance condition kills this but **not** §K/§L.  ⛔ A repair that serves the
+    `Forgettable-Adt` target — which is what `ForgetBack.lean:818` names as
+    `FGen`/`FG` — would still threaten all three **as currently proved**.
+    ⭐ **Closing that last gap is one lemma: `asUnfoldFront? (single genV) = none`,
+    proved by refuting the view's payload rather than computing it.** -/
+theorem hgate_false_variance
+    (H : Assembly.GatedGuardResidual DV Δ Γ .covariant DV_wellFormed)
+    (rec : ComposeRec DV Δ ((chainV (Δ := Δ) (Γ := Γ)).comp₁,
+      (chainV (Δ := Δ) (Γ := Γ)).decl, (chainV (Δ := Δ) (Γ := Γ)).mass)) :
+    False :=
+  GateBridge2.hgate_false_of_two_declines_forall_rec DV_wellFormed H
+    aV_wellFormed bV_wellFormed (chainV (Δ := Δ) (Γ := Γ))
+    chainV_reachable chainV_fresh wV
+    (by rw [wV_val]; exact chainV_lastIsGated)
+    (fun r => chainV_composeMutLoanRight_none aV_wellFormed bV_wellFormed _ _ r)
+    (fun r => chainV_composeForgetGate_none DV_wellFormed aV_wellFormed r) rec
+
 end LaneGate
 
 /-! ## laneGate — the imported facts §H/§I lean on, audited
@@ -1122,14 +2008,41 @@ reach those names from here; the check was run with the import in place):
 ⇒ ⭐ that is exactly why `forgettable_left_of_endsInGate` takes `hpres` as a
 hypothesis instead of citing `Forgettable.of_subtype`. -/
 section LaneGateAudit
-#print axioms BorrowCheck.BC.Hole16.cov_lastIsGated_cases
-#print axioms BorrowCheck.BC.ArmMatrix.forgetGateBackOr_eq_none_of_not_endsInGate
-#print axioms BorrowCheck.BC.CascadeDecline.composeMutLoanRight_eq_none_of_view
+#print axioms BorrowCheck.BC.GateBridge2.cov_lastIsGated_cases
+#print axioms BorrowCheck.BC.GateBridge2.forgetGateBackOr_none_of_not_endsInGate
+#print axioms BorrowCheck.BC.GateBridge2.composeMutLoanRight_eq_none_of_view
 #print axioms BorrowCheck.BC.GateBridge2.forgettable_left_of_endsInGate
 #print axioms BorrowCheck.BC.GateBridge2.shape_route_vacuous_on_endsInGate
 #print axioms BorrowCheck.BC.GateBridge2.composeForgetGate_none_of_not_endsInGate
 #print axioms BorrowCheck.BC.GateBridge2.asMutLoanRight?_isSome_of_lastIsGated_of_not_endsInGate
 #print axioms BorrowCheck.BC.GateBridge2.hgate_false_of_two_declines_forall_rec
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.forgetBack_none_of_dispatch_none
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.dispatch_is_unfold_arm
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.unfoldFields?_none_of_ctor_ne_zero
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.forgetBack_genW_none
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.chainW_composeForgetGate_none
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.chainW_composeMutLoanRight_none
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.DW_wellFormed
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.hgate_false
+#print axioms BorrowCheck.BC.GateBridge2.composeMutLoanRight_eq_none_of_walk
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.chainW2_not_endsInGate
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.chainW2_mutLoanRightForgetOr_none
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.chainW2_composeMutLoanRight_none
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.chainW2_composeForgetGate_none
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.hgate_false_mutLoanRight
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.forgetBackTotalOn_allBase_false
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.forgetAdt_genV_none
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.normaliseFull_genV
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.forgetStructFront_genV_none
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.unfoldFields?_none_of_not_single_ctor
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.forgetUnfoldFront_genV_none
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.dispatch_genV_none
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.forgetBack_genV_none
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.chainV_composeForgetGate_none
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.chainV_composeMutLoanRight_none
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.DV_wellFormed
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.chainV_fresh
+#print axioms BorrowCheck.BC.GateBridge2.LaneGate.hgate_false_variance
 end LaneGateAudit
 
 end GateBridge2

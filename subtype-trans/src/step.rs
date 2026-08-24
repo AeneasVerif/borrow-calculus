@@ -300,6 +300,7 @@ impl Ctx {
             // ⚠ The right element being a `Gen.subst` is the whole point: the
             // model's pre-existing loop demanded `Elem::B` on *both* sides and
             // so could not represent this pair at all.
+            // ⭐ ROW 1 — `Gen.contractShrBlk?`: COVARIANT `[gate, block]`, SHARED.
             if let (Elem::B(_), Elem::S(blk)) = (e, f) {
                 let sigma_is_shr = self.vals.tag(blk.sigma) == Tag::ShrB;
                 if sigma_is_shr
@@ -310,6 +311,35 @@ impl Ctx {
                     // gate element, reusing the gate's own `ForgettableT`.
                     let mut c: Vec<Elem> = chain[..i].to_vec();
                     c.push(e.clone());
+                    c.extend_from_slice(&chain[i + 2..]);
+                    return Ok(Some(c));
+                }
+            }
+            // ⭐⭐ ROWS 2 AND 3 — **LANDED IN LEAN, PORTED HERE**
+            // (`Step/BlockCancel.lean:371-373`):
+            //
+            //   ((contractShrBlk?  g h).orElse
+            //     (fun _ => contractShrBlkContra? g h)).orElse
+            //     (fun _ => contractMutBlkContra? g h)
+            //
+            // ⛔ Both new rows are CONTRAVARIANT `[block, gate]` — the BLOCK is
+            // the LEFT element (`⚠ the **left** element must be the block: that
+            // is what makes `comp₂` strict`), which is the mirror of row 1's
+            // orientation. Row 2 is SHARED (`shrBorrowDeadRight`), row 3 is
+            // MUTABLE (`mutBorrowDeadRight`).
+            //
+            // ⚠ The model previously had ONLY row 1, so both landed rows were
+            // invisible to every instrument built on this dispatch.
+            if let (Elem::S(blk), Elem::B(_)) = (e, f) {
+                let tag = self.vals.tag(blk.sigma);
+                let gate_pol_ok = self.epol(f) == CON;
+                let shared_row =
+                    tag == Tag::ShrB && self.erule(f) == Some(Rule::ShrBorrowDeadRight);
+                let mutable_row =
+                    tag == Tag::MutB && self.erule(f) == Some(Rule::MutBorrowDeadRight);
+                if gate_pol_ok && (shared_row || mutable_row) {
+                    let mut c: Vec<Elem> = chain[..i].to_vec();
+                    c.push(f.clone());
                     c.extend_from_slice(&chain[i + 2..]);
                     return Ok(Some(c));
                 }

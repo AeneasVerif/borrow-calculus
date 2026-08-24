@@ -129,8 +129,13 @@ theorem hole10_false :
     and `Gen.pairContractBlk?_eq_none_of_noShrBorrow` applies. -/
 theorem ceCmp_pairContractBlk_none :
     ((ceCmp D Δ Γ t).pairContractBlk? (ceElim D Δ Γ t)) = none :=
+  -- ⭐ laneShr: the fifth argument is the symmetric LEFT-side fact the
+  -- contravariant row forces.  `ceCmp` is a `Gen.flip` over a mutLoan
+  -- comparison, so it reads no shared borrow either.
+  -- ⭐ laneShr (mutable landing): a sixth argument, the mutable reader's decline.
+  -- `ceCmp` is a `Gen.flip` over a mutLoan comparison — no borrow of either kind.
   Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
-    (ceCmp_pairContract_none D Δ Γ t) rfl
+    (ceCmp_pairContract_none D Δ Γ t) rfl rfl rfl
 
 /-- ⭐⭐ **…and therefore the refutation holds in the WIDE dialect as well.**
     ⇒ `pairResidual_not_universal` still stands, and the GROUP 2 canary

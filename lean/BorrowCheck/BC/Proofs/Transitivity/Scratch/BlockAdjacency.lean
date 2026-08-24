@@ -557,7 +557,7 @@ theorem introBlock_reaches_fallthrough
     -- still `none` because the block is over a **`mutLoan`**, which
     -- `Gen.asShrBorrowBlk?` cannot match, so `Gen.contractShrBlk?` never fires.
     simp only [GenChain.asLoanCancelBlk?, pairStep_none_of_blockR _ _ hb,
-      Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
+      Gen.pairContractBlk?_eq_none_of_noShrBorrow_base _ _
         (pairContract_none_of_blockR _ _ hb)
         (Gen.asShrBorrowF?_eq_none_of_src_ne _
           (by intro α τ; rw [Value.substDecl]; simp))]
@@ -731,7 +731,7 @@ theorem shrIntroBlock_reaches_fallthrough
     -- the block is over a **`shrLoan`**, which `Gen.asShrBorrowBlk?` cannot
     -- match (it wants a `shrBorrow`), so `Gen.contractShrBlk?` never fires.
     simp only [GenChain.asLoanCancelBlk?, pairStep_none_of_blockR _ _ hb,
-      Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
+      Gen.pairContractBlk?_eq_none_of_noShrBorrow_base _ _
         (pairContract_none_of_blockR _ _ hb)
         (Gen.asShrBorrowF?_eq_none_of_src_ne _
           (by intro α τ; rw [Value.substDecl]; simp))]
@@ -1132,7 +1132,7 @@ theorem introBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
         -- borrow — so the new `Gen.contractShrBlk?` arm cannot fire either.
         simp only [GenChain.asLoanCancelBlk?,
           pairStep_none_of_blockR _ _ hbb,
-          Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
+          Gen.pairContractBlk?_eq_none_of_noShrBorrow_base _ _
             (pairContract_none_of_blockR _ _ hbb)
             (Gen.asShrBorrowF?_eq_none_of_src_ne blk
               (by intro α τ; rw [hv']; simp))]
@@ -1265,7 +1265,7 @@ theorem shrIntroBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
         -- borrow — so the new `Gen.contractShrBlk?` arm cannot fire either.
         simp only [GenChain.asLoanCancelBlk?,
           pairStep_none_of_blockR _ _ hbb,
-          Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
+          Gen.pairContractBlk?_eq_none_of_noShrBorrow_base _ _
             (pairContract_none_of_blockR _ _ hbb)
             (Gen.asShrBorrowF?_eq_none_of_src_ne blk
               (by intro α τ; rw [hv']; simp))]

@@ -224,7 +224,9 @@ theorem pair_pairContract :
 
 theorem pair_pairContractBlk :
     (gMismatch hle c₀ c₁).pairContractBlk? (gMismatch hle' d₀ d₁) = none :=
-  Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
+  -- ⭐ laneShr: `gMismatch` is a `Gen.base`, so the contravariant row's
+  -- `0 < declSize` guard is false and the base-keyed variant applies unchanged.
+  Gen.pairContractBlk?_eq_none_of_noShrBorrow_base _ _
     (pair_pairContract hle c₀ c₁ hle' d₀ d₁)
     (pair_asShrBorrowF hle' d₀ d₁)
 
@@ -302,13 +304,30 @@ theorem cMismatch_asMutBorrow :
 theorem cMismatch_asShrBorrow :
     (cMismatch hle c₀ c₁ hle' d₀ d₁).asShrBorrow? = none := rfl
 
-/-- arm 9 `composeMutLoanSame` -/
-theorem cMismatch_asMutLoanSame :
-    (cMismatch hle c₀ c₁ hle' d₀ d₁).asMutLoanSame? = none := rfl
+/-- arm 9 `composeMutLoanSame`.
 
-/-- arm 10 `composeShrLoanRight` -/
+    ⭐⭐ **De-anonymised by `laneUses` (channel-4 hardening).**  This was `:= rfl`.  `cMismatch`
+    is `.cons g (.single blk)`, the one shape whose `asMutLoanSame?` runs through
+    `GenChain.endReadArm?` — and the laneLoan §L1 landing gave that arm real `contravariant` /
+    `invariant` cases.  ⛔ So from §L1 onwards this `= none` **also** depends on the *front*
+    element declining `asMutLoanSameLast?`, a dependence the bare `rfl` recorded nowhere and
+    which `lean_references` could not see because no lemma was named.
+    ⭐ The two facts it needs were already proved by name **six lines above**
+    (`gMismatch_asMutLoanSameLast`); citing them costs nothing and makes the site
+    grep-visible to the next landing. -/
+theorem cMismatch_asMutLoanSame :
+    (cMismatch hle c₀ c₁ hle' d₀ d₁).asMutLoanSame? = none :=
+  GenChain.asMutLoanSame?_cons_single_eq_none _ _
+    (gMismatch_asMutLoanSameLast hle' d₀ d₁)
+    (GenChain.endReadArm?_eq_none_of_head _ _ (gMismatch_asMutLoanSameLast hle c₀ c₁))
+
+/-- arm 10 `composeShrLoanRight`.  ⭐ De-anonymised by `laneUses` for the same reason as arm 9;
+    see that docstring. -/
 theorem cMismatch_asShrLoanRight :
-    (cMismatch hle c₀ c₁ hle' d₀ d₁).asShrLoanRight? = none := rfl
+    (cMismatch hle c₀ c₁ hle' d₀ d₁).asShrLoanRight? = none :=
+  GenChain.asShrLoanRight?_cons_single_eq_none _ _
+    (gMismatch_asShrLoanRightLast hle' d₀ d₁)
+    (GenChain.shrEndReadArm?_eq_none_of_head _ _ (gMismatch_asShrLoanRightLast hle c₀ c₁))
 
 /-- arm 11 `composeMutLoanDeadLeft` -/
 theorem cMismatch_asMutLoanDeadLeft :

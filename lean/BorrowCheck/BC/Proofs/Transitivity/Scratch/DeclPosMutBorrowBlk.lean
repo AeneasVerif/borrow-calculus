@@ -606,8 +606,11 @@ theorem mutBorrowBlkPair_reaches_fallthrough (hD : D.WellFormed) :
         (.mutBorrow β₀ σp σc) αs αs' τs τs' hv hwf har hα₁ hτsh₁ hok₁ ps₁)
       (GenChain.single (Gen.subst T_d (.mutBorrow β₀ σp σc) αs' αs'' τs' τs''
         hv hwf har hα₂ hτsh₂ hok₂ ps₂))).asLoanCancelBlk? = none :=
-    ScanDecline.asLoanCancelBlk?_cons_single_eq_none _ _ hps hpc
-      (by simp [Value.substDecl])
+    -- ⭐ laneShr: the middle here genuinely IS a `mutBorrow`, so the mutable
+    -- mid-pin cannot be supplied; the RIGHT element is a `Gen.subst`, which
+    -- declines every block-contraction row.
+    ScanDecline.asLoanCancelBlk?_cons_single_eq_none_rightNotBase _ _ hps hpc
+      (by simp [Value.substDecl]) (by intro k hk; simp at hk)
   unfold composeLoanCancel
   split
   · rfl
@@ -1206,28 +1209,43 @@ standalone here.
 requires `g.asMutLoanSameLast?` to fire on the **second-to-last** element, and
 that element of §5's chain is a **block** — declined by
 `Coverage.elevenViews_none_of_notBase`. The front is *not* "wholly symbolic and
-therefore unexamined"; it **is** examined, and it declines. -/
+therefore unexamined"; it **is** examined, and it declines.
+
+⭐⭐ **Strengthened by `laneUses` after the laneLoan §L1 landing.**  The "at `.covariant`"
+qualifier above is no longer needed: §L1 gave `endReadArm?` real `contravariant` / `invariant`
+arms, and those arms scrutinise the **same** head view first, so the reason quoted above holds
+verbatim at all three polarities.  `endReadArm?_eq_none_of_isMutBorrowBlk` and its shared twin
+below were therefore generalised from `Gen D Δ Γ .covariant` to `Gen D Δ Γ p`.  ⚠ Note the
+direction: §L1 **widened** the arm, and the decline lemma got **wider** too — because the
+widening was polarity-uniform rather than adding a new way to fire. -/
 
 section StaleFold
 
 /-- ⭐ **R1's fold declines on a mutable-borrow block front.**  `endReadArm?`
-    needs `asMutLoanSameLast?` on the left element; a block is not a `base`. -/
-theorem endReadArm?_eq_none_of_isMutBorrowBlk {a m b : Value}
-    (g : Gen D Δ Γ .covariant a m) (blk : Gen D Δ Γ .covariant m b)
-    (hg : IsMutBorrowBlk g) : GenChain.endReadArm? g blk = none := by
-  have h : g.asMutLoanSameLast? = none :=
-    (fourteenViews_none_of_isMutBorrowBlk g hg
-      (isRefl?_none_of_isMutBorrowBlk g hg)).2.2.2.2.1
-  simp only [GenChain.endReadArm?, h]
+    needs `asMutLoanSameLast?` on the left element; a block is not a `base`.
 
-/-- ⭐ The **shared** mirror fold declines for the same reason. -/
+    ⭐ **Generalised from `.covariant` to all three polarities by `laneUses`.**  It was written
+    when `GenChain.endReadArm?` declined outright off-covariant, so its `.covariant` type
+    ascription cost nothing.  The laneLoan §L1 landing made the arm **polarity-uniform** — the
+    con/inv arms read the *same* head view as their first scrutinee — so the covariant
+    restriction is now pure loss.  The proof routes through the polarity-generic
+    `GenChain.endReadArm?_eq_none_of_head` instead of `simp only [GenChain.endReadArm?]`, which
+    would only reduce at `.covariant`. -/
+theorem endReadArm?_eq_none_of_isMutBorrowBlk {a m b : Value}
+    (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
+    (hg : IsMutBorrowBlk g) : GenChain.endReadArm? g blk = none :=
+  GenChain.endReadArm?_eq_none_of_head g blk
+    ((fourteenViews_none_of_isMutBorrowBlk g hg
+      (isRefl?_none_of_isMutBorrowBlk g hg)).2.2.2.2.1)
+
+/-- ⭐ The **shared** mirror fold declines for the same reason.
+    ⭐ Generalised to all three polarities by `laneUses`; see the mutable twin. -/
 theorem shrEndReadArm?_eq_none_of_isMutBorrowBlk {a m b : Value}
-    (g : Gen D Δ Γ .covariant a m) (blk : Gen D Δ Γ .covariant m b)
-    (hg : IsMutBorrowBlk g) : GenChain.shrEndReadArm? g blk = none := by
-  have h : g.asShrLoanRightLast? = none :=
-    (fourteenViews_none_of_isMutBorrowBlk g hg
-      (isRefl?_none_of_isMutBorrowBlk g hg)).2.2.2.2.2.1
-  simp only [GenChain.shrEndReadArm?, h]
+    (g : Gen D Δ Γ p a m) (blk : Gen D Δ Γ p m b)
+    (hg : IsMutBorrowBlk g) : GenChain.shrEndReadArm? g blk = none :=
+  GenChain.shrEndReadArm?_eq_none_of_head g blk
+    ((fourteenViews_none_of_isMutBorrowBlk g hg
+      (isRefl?_none_of_isMutBorrowBlk g hg)).2.2.2.2.2.1)
 
 end StaleFold
 

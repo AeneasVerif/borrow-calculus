@@ -3071,11 +3071,31 @@ theorem endReadArm?_uses {p : Variance} {a m b : Value}
           rw [Option.mem_def] at hv
           exact absurd hv (by simp)
   | contravariant =>
-      rw [show GenChain.endReadArm? g blk = none from rfl] at hv
-      exact absurd hv (Option.not_mem_none v)
+      simp only [GenChain.endReadArm?, GenChain.endReadArmCon?] at hv
+      split at hv
+      case _ wg wd wb hwg hwd hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.endReadCert2G, GenChain.AllUses]
+          exact ⟨asMutLoanSameLast?_uses g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft _ (asMutLoanBlk?_uses blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
   | invariant =>
-      rw [show GenChain.endReadArm? g blk = none from rfl] at hv
-      exact absurd hv (Option.not_mem_none v)
+      simp only [GenChain.endReadArm?, GenChain.endReadArmInv?] at hv
+      split at hv
+      case _ wg wd wb hwg hwd hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.endReadCert2G, GenChain.AllUses]
+          exact ⟨asMutLoanSameLast?_uses g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft _ (asMutLoanBlk?_uses blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
 
 theorem chain_asMutLoanSame?_uses {p : Variance} : {a b : Value} →
     (c : GenChain D Δ Γ p a b) → c.AllUses NDS →
@@ -3132,11 +3152,31 @@ theorem shrEndReadArm?_uses {p : Variance} {a m b : Value}
           rw [Option.mem_def] at hv
           exact absurd hv (by simp)
   | contravariant =>
-      rw [show GenChain.shrEndReadArm? g blk = none from rfl] at hv
-      exact absurd hv (Option.not_mem_none v)
+      simp only [GenChain.shrEndReadArm?, GenChain.shrEndReadArmCon?] at hv
+      split at hv
+      case _ wg wd wb hwg hwd hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.endReadCert2G, GenChain.AllUses]
+          exact ⟨asShrLoanRightLast?_uses g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft _ (asShrLoanBlk?_uses blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
   | invariant =>
-      rw [show GenChain.shrEndReadArm? g blk = none from rfl] at hv
-      exact absurd hv (Option.not_mem_none v)
+      simp only [GenChain.shrEndReadArm?, GenChain.shrEndReadArmInv?] at hv
+      split at hv
+      case _ wg wd wb hwg hwd hwb =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          simp only [GenChain.endReadCert2G, GenChain.AllUses]
+          exact ⟨asShrLoanRightLast?_uses g hg wg (Option.mem_def.mpr hwg),
+            uses_castLeft _ (asShrLoanBlk?_uses blk hb wb (Option.mem_def.mpr hwb))⟩
+      case _ =>
+          rw [Option.mem_def] at hv
+          exact absurd hv (by simp)
 
 theorem chain_asShrLoanRight?_uses {p : Variance} : {a b : Value} →
     (c : GenChain D Δ Γ p a b) → c.AllUses NDS →

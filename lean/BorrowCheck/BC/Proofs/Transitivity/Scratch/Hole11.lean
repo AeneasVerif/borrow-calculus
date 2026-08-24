@@ -122,7 +122,14 @@ theorem d08_asShrBorrow :
     (ch (Γ := Γ) hdead hfb hpc hc hinner).asShrBorrow? = none := rfl
 
 /-- ⚠ Disjunct 9 — `asMutLoanSame?`, an end-read: the last element is the `flip`,
-    not a `mutLoanSame` intro. -/
+    not a `mutLoanSame` intro.
+
+    ⚠ **Reason completed by `laneUses`.**  The sentence above was never the *whole* reason,
+    even before the laneLoan §L1 landing: `ch` is `.cons e0 (.single e1)`, so
+    `asMutLoanSame?` falls through to `GenChain.endReadArm? e0 e1`, which reads the **front**
+    element `e0` — a forget gate, which is not a `mutLoanSame` introduction either.  ⭐ This
+    site is at `covariant`, where the arm was always live, so §L1 did **not** change it; it is
+    listed here only because it shares the shape of the six sites §L1 did re-base. -/
 theorem d09_asMutLoanSame :
     (ch (Γ := Γ) hdead hfb hpc hc hinner).asMutLoanSame? = none := rfl
 
@@ -173,7 +180,9 @@ theorem d14_asLoanCancel :
     borrow (its source is a `mutBorrow`), so `contractShrBlk?` cannot fire. -/
 theorem pairContractBlk?_none :
     (e0 (Γ := Γ) hdead hfb hpc hc).pairContractBlk? (e1 (Γ := Γ) hinner) = none :=
-  Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
+  -- ⭐ laneShr: `e0` is a `base`, so the contravariant row's `0 < declSize`
+  -- guard is false and the base-keyed variant applies unchanged.
+  Gen.pairContractBlk?_eq_none_of_noShrBorrow_base _ _
     (pairContract?_none hdead hfb hpc hc hinner)
     (Gen.asShrBorrowF?_eq_none_of_src_ne _ (by intro α τ; simp))
 

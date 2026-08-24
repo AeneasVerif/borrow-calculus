@@ -271,17 +271,14 @@ section ConsolidatedAudit
 #print axioms BorrowCheck.BC.QuantRecProbe.ceChain2_decl
 #print axioms BorrowCheck.BC.QuantRecProbe.ceChain2_mass_ne_zero
 #print axioms BorrowCheck.BC.QuantRecProbe.mlt_below_ceChain2_satisfiable
+-- ⛔ laneInv L1: six QuantRecProbe declarations were RETIRED (the
+-- `CoverageProvider`-is-false cascade rested on `ce2_dispatch_gap`, now false).
+-- Their audit lines are removed here; see that module's obituary block.
 #print axioms BorrowCheck.BC.QuantRecProbe.composeRec_of_coverageProvider
-#print axioms BorrowCheck.BC.QuantRecProbe.coverageProvider_empty_false
 #print axioms BorrowCheck.BC.QuantRecProbe.empty_wellFormed
 #print axioms BorrowCheck.BC.QuantRecProbe.shrBorrowLit_wellFormed
-#print axioms BorrowCheck.BC.QuantRecProbe.coverageProvider_empty_false_uncond
 #print axioms BorrowCheck.BC.QuantRecProbe.ce2_normaliseFullFlip_self
 #print axioms BorrowCheck.BC.QuantRecProbe.composeRec_of_coverageProviderN
-#print axioms BorrowCheck.BC.QuantRecProbe.coverageProviderN_empty_false
-#print axioms BorrowCheck.BC.QuantRecProbe.coverageProviderN_empty_false_uncond
-#print axioms BorrowCheck.BC.QuantRecProbe.globalCoverageProvider_false
-#print axioms BorrowCheck.BC.QuantRecProbe.rescoped_programme_unsatisfiable
 #print axioms BorrowCheck.BC.QuantRemeasure.elim_handOut
 #print axioms BorrowCheck.BC.QuantRemeasure.normal_noRefl_hasElemViewQ
 #print axioms BorrowCheck.BC.QuantRemeasureStranded.HsiCell

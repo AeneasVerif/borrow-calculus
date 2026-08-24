@@ -60,7 +60,46 @@ theorem scan_fires :
     (GenChain.asMutLoanRightFirstScan?
       (witness hle hin hsub hfrg)).isSome = true := rfl
 
-/-! ## §2 — every other view disjunct declines by `rfl` -/
+/-! ## §2 — every other view disjunct declines by `rfl`
+
+⭐⭐ **Two of the rows below are NOT `rfl` any more (`laneUses`, channel-4 hardening).**
+`witness` is `.cons (cmpElem …) (.single (gateElem …))` — the one chain shape whose
+`asMutLoanSame?` / `asShrLoanRight?` fall through to `GenChain.endReadArm?` /
+`GenChain.shrEndReadArm?`.  ⛔ Until the laneLoan §L1 landing those arms answered `none`
+outright at `contravariant`, so `d_asMutLoanSame` / `d_asShrLoanRight` depended on the *last*
+element alone.  §L1 gave them real contravariant cases, and those two `rfl`s silently acquired a
+dependence on the **front** element — with no lemma named anywhere, hence invisible to every
+name-directed search.  ⭐ Both halves are now pinned at element level and cited by name. -/
+
+/-- `cmpElem` is a `Subtype-MutableLoan` comparison, not a `-Same` introduction. -/
+theorem cmpElem_asMutLoanSameLast :
+    (cmpElem (Γ := Γ) hle hin).asMutLoanSameLast? = none := rfl
+
+/-- `gateElem` is the `Subtype-MutableLoan-Right` gate, not a `-Same` introduction. -/
+theorem gateElem_asMutLoanSameLast :
+    (gateElem (Γ := Γ) hsub hfrg).asMutLoanSameLast? = none := rfl
+
+/-- Shared mirror of `cmpElem_asMutLoanSameLast`. -/
+theorem cmpElem_asShrLoanRightLast :
+    (cmpElem (Γ := Γ) hle hin).asShrLoanRightLast? = none := rfl
+
+/-- Shared mirror of `gateElem_asMutLoanSameLast`. -/
+theorem gateElem_asShrLoanRightLast :
+    (gateElem (Γ := Γ) hsub hfrg).asShrLoanRightLast? = none := rfl
+
+/-- ⭐ The ninth guard declines, **with both halves of the reason named**. -/
+theorem witness_asMutLoanSame_eq_none :
+    (witness hle hin hsub hfrg).asMutLoanSame? = none :=
+  GenChain.asMutLoanSame?_cons_single_eq_none _ _
+    (gateElem_asMutLoanSameLast (Γ := Γ) hsub hfrg)
+    (GenChain.endReadArm?_eq_none_of_head _ _ (cmpElem_asMutLoanSameLast (Γ := Γ) hle hin))
+
+/-- ⭐ The tenth guard declines, **with both halves of the reason named**. -/
+theorem witness_asShrLoanRight_eq_none :
+    (witness hle hin hsub hfrg).asShrLoanRight? = none :=
+  GenChain.asShrLoanRight?_cons_single_eq_none _ _
+    (gateElem_asShrLoanRightLast (Γ := Γ) hsub hfrg)
+    (GenChain.shrEndReadArm?_eq_none_of_head _ _ (cmpElem_asShrLoanRightLast (Γ := Γ) hle hin))
 
 variable (hnr : (witness hle hin hsub hfrg).NoRefl) (hD : D.WellFormed) (ctor : Nat)
 
@@ -68,8 +107,10 @@ theorem d_asMutLoan     : (witness hle hin hsub hfrg).asMutLoan?.isSome = false 
 theorem d_asShrLoan     : (witness hle hin hsub hfrg).asShrLoan?.isSome = false := rfl
 theorem d_asMutBorrow   : (witness hle hin hsub hfrg).asMutBorrow?.isSome = false := rfl
 theorem d_asShrBorrow   : (witness hle hin hsub hfrg).asShrBorrow?.isSome = false := rfl
-theorem d_asMutLoanSame : (witness hle hin hsub hfrg).asMutLoanSame?.isSome = false := rfl
-theorem d_asShrLoanRight: (witness hle hin hsub hfrg).asShrLoanRight?.isSome = false := rfl
+theorem d_asMutLoanSame : (witness hle hin hsub hfrg).asMutLoanSame?.isSome = false := by
+  rw [witness_asMutLoanSame_eq_none]; rfl
+theorem d_asShrLoanRight: (witness hle hin hsub hfrg).asShrLoanRight?.isSome = false := by
+  rw [witness_asShrLoanRight_eq_none]; rfl
 theorem d_asMutLoanDL   : (witness hle hin hsub hfrg).asMutLoanDeadLeft?.isSome = false := rfl
 theorem d_asShrLoanDL   : (witness hle hin hsub hfrg).asShrLoanDeadLeft?.isSome = false := rfl
 theorem d_asAdtHeader   : (witness hle hin hsub hfrg).asAdtHeader?.isSome = false := rfl

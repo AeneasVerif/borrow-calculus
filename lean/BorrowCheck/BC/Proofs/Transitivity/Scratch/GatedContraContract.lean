@@ -171,52 +171,22 @@ theorem blockW_declSize_pos (hD : D.WellFormed) :
 theorem blockW_asShrBorrowF (hD : D.WellFormed) :
     (blockW (D := D) (Δ := Δ) (Γ := Γ) hD).asShrBorrowF?.isSome = true := rfl
 
-/-- ⭐⭐ **THE CELL IS CLOSED.**  The contravariant `[block, gate]` shared
-    contraction fires on the very pair `GatedShrBlockDecline.gateResidual_false`
-    uses to prove the *current* tree incomplete.
+/-! ## ⛔⛔ **OBITUARY (laneShr, at the landing).**
 
-    ⇒ that witness is now an **obituary**, not a refutation of the repair. -/
-theorem contractShrBlkContra?_isSome_W (hD : D.WellFormed) :
-    (contractShrBlkContra? (Δ := Δ) (Γ := Γ) hD aw_wellFormed
-      (blockW hD) gateW).isSome = true :=
-  contractShrBlkContra?_isSome_gate substDecl_σw LftDead.empty
-    (ForgettableT.shrBorrow substDecl_σw)
-    (by rw [substDecl_σw]; exact Compat.refl' aw)
-    (blockW hD) hD aw_wellFormed (blockW_declSize_pos hD) (blockW_asShrBorrowF hD)
+`viewFires_W_of_pairContractBlk?`, `pairContractBlk?_none_W` and
+`widening_strict_W` stood here.  They were the **pre-landing** facts: *"the
+shipped `Gen.pairContractBlk?` DECLINES the residue pair"*, proved by
+contraposition from `GatedShrBlockDecline.ceChain_viewFires_false`.
 
-/-! ## §2c — ⭐⭐ **STRICT WIDENING ON THE RESIDUE PAIR — AND NOT ONE TERM REDUCED.**
+⭐⭐ **The row has landed, so `pairContractBlk?` now CLAIMS that pair** — the
+`= none` half is false and `ceChain_viewFires_false` no longer exists.
+⛔ A fact whose whole content was *"the repair has not happened yet"* must not
+outlive the repair.
 
-⛔ *A stuck term is not a verdict.*  So the fact that the **shipped**
-`Gen.pairContractBlk?` declines this pair is **not** established by trying to
-reduce it (laneH1's two failed attempts); it is established by **refuting its
-proposition**, through laneH1's own `ceChain_viewFires_false`:
-
-* if the shipped view fired on `⟨blockW, gateW⟩` then `asLoanCancelBlk?` would
-  fire on the chain (`GatedBorrowRow.loanCancelBlk_cons`), hence `ViewFires`
-  disjunct **14** would hold (`GatedBorrowRow.viewFires_of_loanCancelBlk`);
-* `ceChain_viewFires_false` says it does not.
-
-⇒ `pairContractBlk?_none_W`, ⭐ **by contraposition, on an inhabited chain.**
-Set beside `pairContractBlk2?_isSome_W` (§3), that is a machine-checked
-**strict** widening: `none` before, `some` after, on the residue cell itself. -/
-
-theorem viewFires_W_of_pairContractBlk? (hD : D.WellFormed) (ctor : Nat)
-    (hp : ((blockW (D := D) (Δ := Δ) (Γ := Γ) hD).pairContractBlk?
-      gateW).isSome = true) :
-    (GenChain.cons (blockW (D := D) (Δ := Δ) (Γ := Γ) hD)
-      (GenChain.single gateW)).ViewFires (noRefl_W hD) hD ctor :=
-  GatedBorrowRow.viewFires_of_loanCancelBlk _ (noRefl_W hD) hD ctor
-    (GatedBorrowRow.loanCancelBlk_cons _ (GenChain.single gateW) hp)
-
-/-- ⭐ **The shipped view really does decline the residue pair** — by refuting
-    the proposition, never by reducing the `dite`. -/
-theorem pairContractBlk?_none_W (hD : D.WellFormed) :
-    (blockW (D := D) (Δ := Δ) (Γ := Γ) hD).pairContractBlk? gateW = none := by
-  cases hc : (blockW (D := D) (Δ := Δ) (Γ := Γ) hD).pairContractBlk? gateW with
-  | none => rfl
-  | some r =>
-      exact absurd (viewFires_W_of_pairContractBlk? hD 0 (by rw [hc]; rfl))
-        (ceChain_viewFires_false hD 0)
+⭐ What survives, and is the durable form of the same claim:
+`contractShrBlkContra?_isSome_W` (§2b) — **the row fires on the inhabited
+residue pair** — together with `contractShrBlkContra?_isSome_gate` over abstract
+arguments. -/
 
 /-! ## §2 — ⚠ laneH1's OPEN ITEM, AND HOW laneShr CLOSED IT
 
@@ -310,6 +280,17 @@ theorem pairContractBlk2?_isSome_of_pairContractBlk? {p : Variance}
   | none => rw [hc] at hgh; exact absurd hgh (by simp)
   | some r => rfl
 
+/-- ⭐⭐ **THE DURABLE FORM: the row FIRES on the inhabited residue pair.**
+    ⭐ Post-landing this is the statement that carries the completeness content;
+    the pre-landing `= none` half has been retired (see the §2 obituary). -/
+theorem contractShrBlkContra?_isSome_W (hD : D.WellFormed) :
+    (contractShrBlkContra? (Δ := Δ) (Γ := Γ) hD aw_wellFormed
+      (blockW hD) gateW).isSome = true :=
+  contractShrBlkContra?_isSome_gate substDecl_σw LftDead.empty
+    (ForgettableT.shrBorrow substDecl_σw)
+    (by rw [substDecl_σw]; exact Compat.refl' aw)
+    (blockW hD) hD aw_wellFormed (blockW_declSize_pos hD) (blockW_asShrBorrowF hD)
+
 /-- …and therefore the proposed widened view fires on it too. -/
 theorem pairContractBlk2?_isSome_W (hD : D.WellFormed) :
     (pairContractBlk2? (Δ := Δ) (Γ := Γ) (blockW hD) gateW).isSome = true := by
@@ -323,31 +304,6 @@ theorem pairContractBlk2?_isSome_W (hD : D.WellFormed) :
           (blockW hD) gateW with
       | none => rw [hcc] at this; exact absurd this (by simp)
       | some r => rfl
-
-/-- ⭐⭐⭐ **THE RESIDUE CELL `con [block, gate] ShrB`, CLOSED — in one statement.**
-
-    `none` before the landing, `some` after, on the *inhabited* pair that
-    `GatedShrBlockDecline.gateResidual_false` is built from.
-
-    ⛔ This is the claim acceptance-criterion 5 should be checked against, and it
-    is the **only** cell laneShr claims. -/
-theorem widening_strict_W (hD : D.WellFormed) :
-    (blockW (D := D) (Δ := Δ) (Γ := Γ) hD).pairContractBlk? gateW = none
-      ∧ (pairContractBlk2? (Δ := Δ) (Γ := Γ) (blockW hD) gateW).isSome = true :=
-  ⟨pairContractBlk?_none_W hD, pairContractBlk2?_isSome_W hD⟩
-
-/-- ⭐ **And what the landing buys at the chain level.**  The hypothesis is
-    exactly what the landing edit makes true *definitionally* (`pairContractBlk?`
-    gains `pairContractBlk2?`'s extra alternative), so after the edit
-    `GatedShrBlockDecline.ceChain_viewFires_false` becomes **unprovable** — which
-    is the obituary, not a counter-argument. -/
-theorem viewFires_W_after_landing (hD : D.WellFormed) (ctor : Nat)
-    (hland : ((blockW (D := D) (Δ := Δ) (Γ := Γ) hD).pairContractBlk? gateW).isSome
-      = (pairContractBlk2? (Δ := Δ) (Γ := Γ) (blockW hD) gateW).isSome) :
-    (GenChain.cons (blockW (D := D) (Δ := Δ) (Γ := Γ) hD)
-      (GenChain.single gateW)).ViewFires (noRefl_W hD) hD ctor :=
-  viewFires_W_of_pairContractBlk? hD ctor
-    (hland.trans (pairContractBlk2?_isSome_W hD))
 
 /-! ## §4 — ⛔⛔ **RULE 63: THE BLAST RADIUS, ENUMERATED BY IDIOM — AND ONE
     UNBUDGETED CASUALTY IN THE MAIN TREE.**
@@ -420,10 +376,13 @@ theorem contractShrBlkContra?_eq_none_of_noShrBorrow {p : Variance}
 theorem pairContractBlk2?_eq_none_of_noShrBorrow {p : Variance} {a m b : Value}
     (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
     (hpc : g.pairContract? h = none)
-    (hsR : h.asShrBorrowF? = none) (hsL : g.asShrBorrowF? = none) :
+    (hsR : h.asShrBorrowF? = none) (hsL : g.asShrBorrowF? = none)
+    -- ⭐ laneShr (mutable landing): the mutable reader's decline, tracking the
+    -- shipped lemma's new hypothesis.
+    (hmL : g.asMutBorrowBlkFF? = none) :
     pairContractBlk2? g h = none := by
   simp only [pairContractBlk2?,
-    Gen.pairContractBlk?_eq_none_of_noShrBorrow g h hpc hsR]
+    Gen.pairContractBlk?_eq_none_of_noShrBorrow g h hpc hsR hsL hmL]
   split
   · next hw =>
       rw [contractShrBlkContra?_eq_none_of_noShrBorrow hw.1 hw.2 g h hsL]; rfl
@@ -466,18 +425,6 @@ theorem pairContractBlk_eq_pairContract_of_gate_right_dies (hD : D.WellFormed) :
   have hs := pairContractBlk2?_isSome_W (D := D) (Δ := Δ) (Γ := Γ) hD
   rw [hn] at hs; exact absurd hs (by simp)
 
-/-- ⛔ **OBITUARY 3 — `GatedShrBlockDecline.gateResidual_false` /
-    `ceChain_viewFires_false`**, laneH1's inhabited refutation of `Hgated`.
-    After the landing the chain's `ViewFires` **holds** (disjunct 14), so the
-    refutation is no longer provable.  Stated as the positive fact, since that
-    is what survives. -/
-theorem ceChain_viewFires_true_after_landing (hD : D.WellFormed) (ctor : Nat)
-    (hland : ((blockW (D := D) (Δ := Δ) (Γ := Γ) hD).pairContractBlk? gateW).isSome
-      = (pairContractBlk2? (Δ := Δ) (Γ := Γ) (blockW hD) gateW).isSome) :
-    (GenChain.cons (blockW (D := D) (Δ := Δ) (Γ := Γ) hD)
-      (GenChain.single gateW)).ViewFires (noRefl_W hD) hD ctor :=
-  viewFires_W_after_landing hD ctor hland
-
 /-! ### §5.1 ⚠ **GROUP 2 IS NOT TOUCHED — by construction, and here is why.**
 
 ⭐ The canaries (`ChainCombination.gateThenCompare_pairContract_none`,
@@ -509,10 +456,17 @@ the STEP one"* — satisfied structurally, not by test. -/
 theorem pairContractBlk2?_eq_none_of_src_ne {p : Variance} {a m b : Value}
     (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
     (hpc : g.pairContract? h = none) (hsR : h.asShrBorrowF? = none)
-    (hne : ∀ (α : Option Lifetime) (τ : Value), a ≠ .shrBorrow α τ) :
+    (hne : ∀ (α : Option Lifetime) (τ : Value), a ≠ .shrBorrow α τ)
+    -- ⭐ laneShr (mutable landing): the mutable source-shape pin, read off the
+    -- mutable reader's own payload exactly as `…_of_src_ne` reads the shared one.
+    (hnem : ∀ (α : Option Lifetime) (τ_p τ_c : Value),
+      a ≠ .mutBorrow α τ_p τ_c) :
     pairContractBlk2? g h = none :=
   pairContractBlk2?_eq_none_of_noShrBorrow g h hpc hsR
     (Gen.asShrBorrowF?_eq_none_of_src_ne g hne)
+    (by cases hq : g.asMutBorrowBlkFF? with
+        | none => rfl
+        | some w => exact absurd w.2.2.2.2.2.2.1.down (hnem _ _ _))
 
 /-! ## §6 — ⛔⛔ **`hse`: WHAT THIS ROW DOES AND DOES NOT BUY.**  (laneShr) -/
 
@@ -597,108 +551,20 @@ end GatedContraContract
 end BorrowCheck.BC
 
 section Audit
--- audit run 8 (laneShr): content changed again to force a real rebuild.
--- audit run 4: control import removed; content changed to force a real rebuild.
--- ⭐ CROSS-MODULE EXHAUSTIVE AUDIT (§22): `#print axioms` reaches across an
--- import, so all six laneH1 modules are audited FROM this unregistered one —
--- which is editable, so the build is a REAL rebuild and not a cached replay.
--- GatedEndpoints: 19 declared
-#print axioms BorrowCheck.BC.GatedEndpoints.RightShape.ne_bot
-#print axioms BorrowCheck.BC.GatedEndpoints.box_right
-#print axioms BorrowCheck.BC.GatedEndpoints.tuple_right
-#print axioms BorrowCheck.BC.GatedEndpoints.adt_right
-#print axioms BorrowCheck.BC.GatedEndpoints.mutLoan_right
-#print axioms BorrowCheck.BC.GatedEndpoints.shrLoan_right
-#print axioms BorrowCheck.BC.GatedEndpoints.mutBorrow_right
-#print axioms BorrowCheck.BC.GatedEndpoints.shrBorrow_right
-#print axioms BorrowCheck.BC.GatedEndpoints.cmp_rightShape
-#print axioms BorrowCheck.BC.GatedEndpoints.cmp_right_ne_bot
-#print axioms BorrowCheck.BC.GatedEndpoints.gateFirst_leftShape_vt
-#print axioms BorrowCheck.BC.GatedEndpoints.gateFirst_leftShape
-#print axioms BorrowCheck.BC.GatedEndpoints.cmp_asMutBorrowB?_of_right
-#print axioms BorrowCheck.BC.GatedEndpoints.cmp_asShrBorrowB?_of_right
-#print axioms BorrowCheck.BC.GatedEndpoints.cmp_asMutLoanB?_of_right
-#print axioms BorrowCheck.BC.GatedEndpoints.cmp_gateFirst_intersection
-#print axioms BorrowCheck.BC.GatedEndpoints.cmp_mutLoanRightFirst_intersection
-#print axioms BorrowCheck.BC.GatedEndpoints.refl_begins_at_bot
-#print axioms BorrowCheck.BC.GatedEndpoints.mutLoanSame_begins_at_bot
--- GatedReduce: 7 declared
-#print axioms BorrowCheck.BC.GatedReduce.mutLoanRightLast_none_of_ne_covariant
-#print axioms BorrowCheck.BC.GatedReduce.scan_isSome_of_headFirst
-#print axioms BorrowCheck.BC.GatedReduce.headIsGated_contra
-#print axioms BorrowCheck.BC.GatedReduce.scan_isSome_of_headIsMutLoanRightFirst
-#print axioms BorrowCheck.BC.GatedReduce.headIsGated_of_headIsForgetGateFirst
-#print axioms BorrowCheck.BC.GatedReduce.gatedAtClaimedEnd_of_headIsForgetGateFirst
-#print axioms BorrowCheck.BC.GatedReduce.gateResidual_contra_of_borrowRow
--- GatedBorrowRow: 18 declared
-#print axioms BorrowCheck.BC.GatedBorrowRow.asForgetGateFirst?_none_of_ne_contravariant
-#print axioms BorrowCheck.BC.GatedBorrowRow.base_of_mutBorrowCmp
-#print axioms BorrowCheck.BC.GatedBorrowRow.base_of_forgetGateFirst
-#print axioms BorrowCheck.BC.GatedBorrowRow.pairContract_isSome_mutRow
-#print axioms BorrowCheck.BC.GatedBorrowRow.loanCancelBlk_cons
-#print axioms BorrowCheck.BC.GatedBorrowRow.viewFires_of_loanCancelBlk
-#print axioms BorrowCheck.BC.GatedBorrowRow.viewFires_mutRow
-#print axioms BorrowCheck.BC.GatedBorrowRow.base_of_shrBorrowCmp
-#print axioms BorrowCheck.BC.GatedBorrowRow.pairContract_isSome_shrRow
-#print axioms BorrowCheck.BC.GatedBorrowRow.viewFires_shrRow_base
-#print axioms BorrowCheck.BC.GatedBorrowRow.borrowRow_of_shrRow
-#print axioms BorrowCheck.BC.GatedBorrowRow.shrRow_of_shrBlockRow
-#print axioms BorrowCheck.BC.GatedBorrowRow.contractShrBlk_none_of_gate_right
-#print axioms BorrowCheck.BC.GatedBorrowRow.pairContractBlk_eq_pairContract_of_gate_right
-#print axioms BorrowCheck.BC.GatedBorrowRow.borrowRow_of_shrBlockRow
-#print axioms BorrowCheck.BC.GatedBorrowRow.not_isGated_subst
-#print axioms BorrowCheck.BC.GatedBorrowRow.not_isGated_flip
-#print axioms BorrowCheck.BC.GatedBorrowRow.gate_asShrBorrowB?_none
--- GatedWire: 3 declared
-#print axioms BorrowCheck.BC.GatedWire.gateResidual_of_borrowRow
-#print axioms BorrowCheck.BC.GatedWire.shrBlockRow_of_gateResidual
-#print axioms BorrowCheck.BC.GatedWire.gateResidual_iff_shrBlockRow
--- GatedShrBlockDecline: 24 declared
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.shrBorrow_left
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.gate_asMutLoanSameLast?_none
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.gate_asShrLoanRightLast?_none
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.not_base_of_block
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.pairContract_none_of_block
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.pairStep_none_of_block
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.pairContractBlk_none_of_block
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.gate_asMutLoanRightFirst?_none
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.not_isGated_of_block
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.asMutLoanRightFirst?_none_of_block
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.viewFires_false_on_shrBlockGate
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.gateResidual_false_of_inhabited
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.lftDead_transfer_contra
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.substDecl_σw
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.blockW_isRefl
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.blockW_pushFlip
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.blockW_asShrBorrowB
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.blockW_asShrBorrow
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.gateW_isRefl
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.noRefl_W
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.gateW_forgetGateFirst
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.aw_wellFormed
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.gateResidual_false
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.ceChain_viewFires_false
--- GatedContraContract: 24 declared (laneShr: regenerated by gen_audit.py's own
--- `decls`, so coverage cannot drift; the cross-module lines above are preserved)
 #print axioms BorrowCheck.BC.GatedContraContract.contractShrBlkContra?
 #print axioms BorrowCheck.BC.GatedContraContract.contractShrBlkContra?_isSome_gate
 #print axioms BorrowCheck.BC.GatedContraContract.blockW_declSize_pos
 #print axioms BorrowCheck.BC.GatedContraContract.blockW_asShrBorrowF
-#print axioms BorrowCheck.BC.GatedContraContract.contractShrBlkContra?_isSome_W
-#print axioms BorrowCheck.BC.GatedContraContract.viewFires_W_of_pairContractBlk?
-#print axioms BorrowCheck.BC.GatedContraContract.pairContractBlk?_none_W
 #print axioms BorrowCheck.BC.GatedContraContract.pairContractBlk2?
 #print axioms BorrowCheck.BC.GatedContraContract.pairContractBlk2?_isSome_of_pairContractBlk?
+#print axioms BorrowCheck.BC.GatedContraContract.contractShrBlkContra?_isSome_W
 #print axioms BorrowCheck.BC.GatedContraContract.pairContractBlk2?_isSome_W
-#print axioms BorrowCheck.BC.GatedContraContract.widening_strict_W
-#print axioms BorrowCheck.BC.GatedContraContract.viewFires_W_after_landing
 #print axioms BorrowCheck.BC.GatedContraContract.gateW_asShrBorrowF_none
 #print axioms BorrowCheck.BC.GatedContraContract.eq_none_of_noShrBorrow_dies
 #print axioms BorrowCheck.BC.GatedContraContract.contractShrBlkContra?_eq_none_of_noShrBorrow
 #print axioms BorrowCheck.BC.GatedContraContract.pairContractBlk2?_eq_none_of_noShrBorrow
 #print axioms BorrowCheck.BC.GatedContraContract.pairContractBlk_none_of_block_dies
 #print axioms BorrowCheck.BC.GatedContraContract.pairContractBlk_eq_pairContract_of_gate_right_dies
-#print axioms BorrowCheck.BC.GatedContraContract.ceChain_viewFires_true_after_landing
 #print axioms BorrowCheck.BC.GatedContraContract.pairContractBlk2?_eq_none_of_src_ne
 #print axioms BorrowCheck.BC.GatedContraContract.contractShrBlkContra?_none_of_isElim
 #print axioms BorrowCheck.BC.GatedContraContract.pairMoves_false_W

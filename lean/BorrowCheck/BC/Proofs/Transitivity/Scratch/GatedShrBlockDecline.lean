@@ -38,6 +38,24 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.GatedWire
     ⚠ Any lane still treating "the shared end-read arm is missing" as current is
     working from a stale premise; what is missing is a `[block, gate]`
     *contraction*, which is a different arm.
+
+  ## ⛔⛔ ERRATA (`laneUses`) — the two bullets above are NOW FALSE
+
+  ⛔ *"It declines only because `GenChain.endReadArm?` is `| .contravariant, _, _ => none`"*
+  and *"It, too, is covariant-only"* were **true when written and are false now.**  The
+  laneLoan **§L1** landing replaced both outright declines with real arms:
+
+  ```lean
+  | .contravariant, g, blk => GenChain.endReadArmCon? g blk   -- Step/Loans.lean:2734
+  | .invariant,     g, blk => GenChain.endReadArmInv? g blk   -- :2735
+  ```
+
+  (and the same for `GenChain.shrEndReadArm?` at `:2981-2982`).  ⭐ **This module's own results
+  are unaffected** — they never cited the polarity restriction, and `lake build Scratch` is green
+  — but the *stated reason* above no longer holds, and a lane that reuses it will be wrong.
+  ⭐ The correct current reason for a `.cons g (.single blk)` decline is
+  `GenChain.endReadArm?_eq_none_of_head` / `_of_blk`, which decide **all three** polarities from
+  the head view resp. the block view alone.
 -/
 
 namespace BorrowCheck.BC
@@ -135,18 +153,33 @@ theorem pairStep_none_of_block {p : Variance} {a m x : Value}
   | flip _ => rfl
   | both _ _ => rfl
 
-/-- ⭐ **…and therefore `Gen.pairContractBlk?` does too**, on the minimal shape:
-    its only addition over `Gen.pairContract?` is `Gen.contractShrBlk?`, which
-    `GatedBorrowRow.contractShrBlk_none_of_gate_right` kills whenever the RIGHT
-    element is the gate. -/
-theorem pairContractBlk_none_of_block {a m x : Value}
-    (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
-    (g : Gen D Δ Γ .contravariant a m) (h : Gen D Δ Γ .contravariant m x)
-    (hgb : g.asShrBorrowB?.isSome = true) (hg0 : g.asShrBorrow? = none)
-    (hgate : h.asForgetGateFirst?.isSome = true) :
-    g.pairContractBlk? h = none :=
-  GatedBorrowRow.pairContractBlk_eq_pairContract_of_gate_right hD hwa g h hgate
-    (pairContract_none_of_block hD hwa g h hgb hg0)
+/-! ## ⛔⛔⛔ **OBITUARY (laneShr, at the landing of the contravariant row).**
+
+The five declarations that stood here —
+
+* `pairContractBlk_none_of_block`
+* `viewFires_false_on_shrBlockGate`
+* `gateResidual_false_of_inhabited`
+* `gateResidual_false`
+* `ceChain_viewFires_false`
+
+— were laneH1's **refutation of `Hgated`**: an inhabited chain `⟨blockW, gateW⟩`
+on which *all fifteen* `ViewFires` disjuncts decline.
+
+⭐⭐ **They are now FALSE, and that is the point of the landing.**
+`Gen.contractShrBlkContra?` (`Step/BlockCancel.lean`) fires on exactly that pair,
+so `Gen.pairContractBlk?` claims it, `GenChain.asLoanCancelBlk?` claims the
+chain, and **`ViewFires` disjunct 14 holds**.
+
+⛔ **A theorem asserting the tree is incomplete must not survive the repair that
+completes it.**  Retired with an obituary, not deleted silently, and **not cited
+against the repair** — it was a correct statement about the *previous* tree.
+
+⚠ The witnesses themselves (`Tw`, `σw`, `aw`, `blockW`, `gateW`, `noRefl_W`,
+`aw_wellFormed` and the six `rfl` side facts) are **kept**: they are still the
+inhabitation certificate for the residue cell, and
+`GatedContraContract.contractShrBlkContra?_isSome_W` now uses them to prove the
+row *fires* where they once proved it declined. -/
 
 /-! ## §4 — the remaining element-level gate declines -/
 
@@ -195,106 +228,7 @@ theorem asMutLoanRightFirst?_none_of_block {p : Variance} {a m : Value}
 
 /-! ## §5 — ⭐⭐⭐ THE CHAIN-LEVEL DECLINE -/
 
-/-- ⭐⭐⭐ **ALL FIFTEEN `ViewFires` DISJUNCTS DECLINE on the minimal block
-    residue** — a shared-borrow **block** immediately in front of a contravariant
-    forget gate.
-
-    ⚠ This is the theorem §10.4 of the lane report *claimed* and §11 retracted.
-    It is now proved at the **chain** level, not argued from element-level
-    ingredients.
-
-    Combined with `GatedWire.gateResidual_iff_shrBlockRow`, the consequence is
-    exact: **`Assembly.GateResidual` at contravariant is TRUE iff this shape is
-    uninhabited.** -/
-theorem viewFires_false_on_shrBlockGate (hD : D.WellFormed) (ctor : Nat)
-    {a m x : Value} (g : Gen D Δ Γ .contravariant a m)
-    (h : Gen D Δ Γ .contravariant m x)
-    (hnr : (GenChain.cons g (GenChain.single h)).NoRefl)
-    (hwa : a.WellFormed D Δ)
-    (hgb : g.asShrBorrowB?.isSome = true) (hg0 : g.asShrBorrow? = none)
-    (hgate : h.asForgetGateFirst?.isSome = true) :
-    ¬ (GenChain.cons g (GenChain.single h)).ViewFires hnr hD ctor := by
-  obtain ⟨αa, τa, ha⟩ := shrBorrow_left g hgb
-  have hgSB := GatedBorrowRow.gate_asShrBorrowB?_none h hgate
-  have hgMLS := gate_asMutLoanSameLast?_none h hgate
-  have hgSLR := gate_asShrLoanRightLast?_none h hgate
-  have hgMLRF := gate_asMutLoanRightFirst?_none h hgate
-  have hgMLRL : h.asMutLoanRightLast? = none :=
-    GatedReduce.mutLoanRightLast_none_of_ne_covariant h (by simp)
-  have hgMLRLg : g.asMutLoanRightLast? = none :=
-    GatedReduce.mutLoanRightLast_none_of_ne_covariant g (by simp)
-  have hps := pairStep_none_of_block g h hgb hg0
-  have hpc := pairContractBlk_none_of_block hD hwa g h hgb hg0 hgate
-  have hgf := asMutLoanRightFirst?_none_of_block g hgb hg0
-  unfold GenChain.ViewFires
-  rintro (h1 | h2 | h3 | h4 | h5 | h6 | h7 | h8 | h9 | h10 | h11 | h12 | h13 | h14 | h15)
-  -- 1-2, 5-7, 11-12: killed by the LEFT endpoint `a = .shrBorrow …`
-  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h1
-    exact Value.noConfusion (ha.symm.trans w.2.2.1.down)
-  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h2
-    exact Value.noConfusion (ha.symm.trans w.2.2.1.down)
-  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h3
-    rcases w.ha with hx | ⟨n, υs, hx⟩ <;> exact Value.noConfusion (ha.symm.trans hx)
-  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h4
-    rcases w.ha with ⟨hx, _⟩ | ⟨υs, hx, _⟩ <;>
-      exact Value.noConfusion (ha.symm.trans hx)
-  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h5
-    exact Value.noConfusion (ha.symm.trans w.2.2.2.2.1.down)
-  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h6
-    exact Value.noConfusion (ha.symm.trans w.2.2.2.2.1.down)
-  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h7
-    exact Value.noConfusion (ha.symm.trans w.2.2.2.2.2.2.1.down)
-  -- 8: the strict uniform walk, killed at the gate
-  · simp only [GenChain.asShrBorrow?, hgSB] at h8
-    exact absurd h8 (by simp)
-  -- 9: R1's fold `endReadArm?` is covariant-only
-  · simp only [GenChain.asMutLoanSame?, hgMLS, GenChain.endReadArm?] at h9
-    exact absurd h9 (by simp)
-  -- 10: the SHARED fold `shrEndReadArm?` is covariant-only too
-  · simp only [GenChain.asShrLoanRight?, hgSLR, GenChain.shrEndReadArm?] at h10
-    exact absurd h10 (by simp)
-  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h11
-    exact Value.noConfusion (ha.symm.trans w.2.2.2.1.down)
-  · obtain ⟨w, _⟩ := Option.isSome_iff_exists.mp h12
-    exact Value.noConfusion (ha.symm.trans w.2.2.2.1.down)
-  -- 13: both `asMutLoanRightLast?` reads are covariant-only
-  · simp only [GenChain.asMutLoanRight?, hgMLRL, hgMLRLg] at h13
-    exact absurd h13 (by simp)
-  -- 14: ⭐ the `dite` was split in `pairContract_none_of_block`
-  · simp only [GenChain.asLoanCancelBlk?, hps, hpc] at h14
-    exact absurd h14 (by simp)
-  -- 15: a block is not gated, and the scan cannot cross it
-  · rcases h15 with hig | hscan
-    · exact not_isGated_of_block g hgb hg0 hig
-    · simp only [GenChain.asMutLoanRightFirstScan?, hgf, hgMLRF] at hscan
-      exact absurd hscan (by simp)
-
 /-! ## §6 — ⭐⭐⭐ THE DECISIVE COROLLARY -/
-
-/-- ⭐⭐⭐ **ONE INHABITANT OF THE SHAPE REFUTES `Hgated`.**
-
-    This is the whole of laneH1's remaining question, reduced to a single
-    existence statement.  It is a *conditional* refutation stated as a theorem:
-    the conditional part is discharged the moment anyone exhibits the four
-    ingredients, and ⚠ **no `Reachable`, `Fresh` or `Normalised` obligation is
-    among them** — `Assembly.GateResidual` carries none, because `viewFiresAQ`
-    carries none.
-
-    ⚠ RULE 59 is satisfied *by construction* here: the hypotheses of this theorem
-    are **literally** the hypotheses of `Assembly.GateResidual` instantiated at
-    the shape, so a witness cannot be out of domain. -/
-theorem gateResidual_false_of_inhabited (hD : D.WellFormed) (ctor : Nat)
-    {a m x : Value} (g : Gen D Δ Γ .contravariant a m)
-    (h : Gen D Δ Γ .contravariant m x)
-    (hnr : (GenChain.cons g (GenChain.single h)).NoRefl)
-    (hwa : a.WellFormed D Δ) (hff : g.pushFlip? = none)
-    (hgb : g.asShrBorrowB?.isSome = true) (hg0 : g.asShrBorrow? = none)
-    (hgate : h.asForgetGateFirst?.isSome = true) :
-    ¬ Assembly.GateResidual D Δ Γ .contravariant hD ctor := by
-  intro HG
-  exact viewFires_false_on_shrBlockGate hD ctor g h hnr hwa hgb hg0 hgate
-    (GatedWire.shrBlockRow_of_gateResidual hD ctor HG g (GenChain.single h) hnr
-      hwa hff hgb hg0 hgate)
 
 /-! ## §7 — ⭐ THE SIDE CONDITION FOR THE `[block, gate]` CONTRACTION, SETTLED
 
@@ -405,60 +339,26 @@ theorem gateW_forgetGateFirst :
 theorem aw_wellFormed : (σw.substDecl Tw [] []).WellFormed D Δ := by
   rw [substDecl_σw]; simp [aw, Value.WellFormed]
 
-/-- ⛔⛔⛔ **`Hgated` IS FALSE.**
-
-    `Assembly.GateResidual` at `contravariant` is refuted, for **every**
-    well-formed `D`, **every** `Δ` and **every** `Γ`.
-
-    ⚠ **RULE 59 is satisfied by construction, not by inspection**: the
-    hypotheses of `gateResidual_false_of_inhabited` are *literally*
-    `Assembly.GateResidual`'s, instantiated at this pair, so the witness cannot
-    be out of domain.  For the record, each is discharged here and none is
-    assumed:
-    * `NoRefl` — `blockW_isRefl` ✣ `gateW_isRefl`, both `rfl`;
-    * `a.WellFormed D Δ` — `aw_wellFormed`;
-    * `FlipFree` — `blockW_pushFlip`, `rfl`;
-    * `Gen.IsCmp` — via `blockW_asShrBorrowB`, `rfl`;
-    * the block-ness discriminator — `blockW_asShrBorrow`, `rfl`;
-    * the gate — `gateW_forgetGateFirst`, `rfl`.
-
-    ⚠ **And `Reachable` / `Fresh` / `Normalised` are NOT hypotheses of
-    `GateResidual`** (§10.1), so their absence here is not a gap in the witness —
-    it is a fact about the statement `globalCoverageA` binds. -/
-theorem gateResidual_false (hD : D.WellFormed) (ctor : Nat) :
-    ¬ Assembly.GateResidual D Δ Γ .contravariant hD ctor :=
-  gateResidual_false_of_inhabited hD ctor (blockW hD) gateW
-    (noRefl_W hD) aw_wellFormed (blockW_pushFlip hD)
-    (blockW_asShrBorrowB hD) (blockW_asShrBorrow hD) gateW_forgetGateFirst
-
-/-- ⛔ …and therefore the shape really is a **dispatch gap**: on this chain every
-    one of `ViewFires`' fifteen disjuncts declines. -/
-theorem ceChain_viewFires_false (hD : D.WellFormed) (ctor : Nat) :
-    ¬ (GenChain.cons (blockW (D := D) (Δ := Δ) (Γ := Γ) hD)
-        (GenChain.single gateW)).ViewFires (noRefl_W hD) hD ctor :=
-  viewFires_false_on_shrBlockGate hD ctor (blockW hD) gateW
-    (noRefl_W hD) aw_wellFormed
-    (blockW_asShrBorrowB hD) (blockW_asShrBorrow hD) gateW_forgetGateFirst
-
 end GatedShrBlockDecline
 end BorrowCheck.BC
 
 section Audit
--- ⭐ EXHAUSTIVE: one `#print axioms` per theorem.
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.shrBorrow_left
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.gate_asMutLoanSameLast?_none
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.gate_asShrLoanRightLast?_none
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.not_base_of_block
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.pairContract_none_of_block
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.pairStep_none_of_block
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.pairContractBlk_none_of_block
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.gate_asMutLoanRightFirst?_none
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.not_isGated_of_block
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.asMutLoanRightFirst?_none_of_block
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.viewFires_false_on_shrBlockGate
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.gateResidual_false_of_inhabited
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.lftDead_transfer_contra
+#print axioms BorrowCheck.BC.GatedShrBlockDecline.Tw
+#print axioms BorrowCheck.BC.GatedShrBlockDecline.σw
+#print axioms BorrowCheck.BC.GatedShrBlockDecline.aw
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.substDecl_σw
+#print axioms BorrowCheck.BC.GatedShrBlockDecline.blockW
+#print axioms BorrowCheck.BC.GatedShrBlockDecline.gateW
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.blockW_isRefl
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.blockW_pushFlip
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.blockW_asShrBorrowB
@@ -467,6 +367,4 @@ section Audit
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.noRefl_W
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.gateW_forgetGateFirst
 #print axioms BorrowCheck.BC.GatedShrBlockDecline.aw_wellFormed
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.gateResidual_false
-#print axioms BorrowCheck.BC.GatedShrBlockDecline.ceChain_viewFires_false
 end Audit

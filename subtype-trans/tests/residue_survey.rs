@@ -2206,8 +2206,12 @@ fn cube() -> BTreeMap<Cell, (Attribution, String)> {
 
 /// ⭐ **The ONE cell a contraction currently serves.** `Gen.contractShrBlk?`,
 /// i.e. `BlockCtorScope.lean`'s built row.
-const CONTRACTION_CELLS: &[(&str, &str, &str, &str)] =
-    &[("cov", "gate,block", "shrBorrowDeadRight", "ShrB")];
+const CONTRACTION_CELLS: &[(&str, &str, &str, &str)] = &[
+    ("cov", "gate,block", "shrBorrowDeadRight", "ShrB"),
+    // ⭐⭐ LANDED by laneShr — the ORDER axis, both borrow kinds.
+    ("con", "block,gate", "shrBorrowDeadRight", "ShrB"),
+    ("con", "block,gate", "mutBorrowDeadRight", "MutB"),
+];
 
 /// ⭐ **The work list.** Cells where neither the single contraction row nor an
 /// end-keyed gate arm reaches, split by the axis of the cube that is not
@@ -2215,9 +2219,8 @@ const CONTRACTION_CELLS: &[(&str, &str, &str, &str)] =
 const RESIDUE_CELLS: &[(&str, &str, &str, &str)] = &[
     // BORROW-KIND axis: the mutable mirror of the built row
     ("cov", "gate,block", "mutBorrowDeadRight", "MutB"),
-    // ORDER axis (`laneH1`): missing for BOTH borrow kinds
-    ("con", "block,gate", "mutBorrowDeadRight", "MutB"),
-    ("con", "block,gate", "shrBorrowDeadRight", "ShrB"),
+    // ⭐⭐ the ORDER axis is CLOSED — both cells moved to CONTRACTION_CELLS
+    // (laneShr, `contractShrBlkContra?` + `contractMutBlkContra?`).
     // POLARITY axis (`laneH4`): symmetric — both orders, both kinds
     ("inv", "gate,block", "mutBorrowDeadRight", "MutB"),
     ("inv", "block,gate", "mutBorrowDeadRight", "MutB"),
@@ -2439,9 +2442,14 @@ const LANE_CLAIMS: &[LaneClaim] = &[
     // precisely, in the cube's coordinates, and asked for it to be registered.
     LaneClaim {
         lane: "laneShr",
-        axis: "ORDER",
+        axis: "ORDER (shared + mutable)",
         provenance: Provenance::Claimed,
-        cells: &[("con", "block,gate", "shrBorrowDeadRight", "ShrB")],
+        // ⭐⭐ BOTH LANDED. `Gen.contractShrBlkContra?` (shared) and
+        // `Gen.contractMutBlkContra?` (mutable), `Step/BlockCancel.lean:371-373`.
+        cells: &[
+            ("con", "block,gate", "shrBorrowDeadRight", "ShrB"),
+            ("con", "block,gate", "mutBorrowDeadRight", "MutB"),
+        ],
     },
     LaneClaim {
         lane: "laneDecl",
@@ -2450,16 +2458,22 @@ const LANE_CLAIMS: &[LaneClaim] = &[
         // the mutable mirror of the single built row
         cells: &[("cov", "gate,block", "mutBorrowDeadRight", "MutB")],
     },
+    // ⭐⭐ THE SECOND REAL CLAIM. ⛔ This ENTRY REPLACED a four-cell aspiration.
+    // The lane reported that `shrCmpGateRow` closes **ZERO** of the seven cube
+    // cells — `Gen.pairContract?` declines on `subst` at `| subst … => exact
+    // none` before `SubtypeVT.pairContract?` is consulted, and both cubes key on
+    // `base × BLOCK`. ⭐ The model agrees at source: `pair_contract_fires`
+    // filters to `Elem::B × Elem::B`.
+    //
+    // ⭐ *"I am giving you a removal, not an addition — that is the honest shape
+    // of my answer, and it is why the gate's new refusal-to-run is right."*
+    // ⇒ the four POLARITY cells were DELETED to `UNOWNED_CELLS`, not reassigned,
+    // and this one-cell claim replaces them.
     LaneClaim {
         lane: "laneH4",
         axis: "POLARITY",
-        provenance: Provenance::AttributedByAxis,
-        cells: &[
-            ("inv", "gate,block", "mutBorrowDeadRight", "MutB"),
-            ("inv", "block,gate", "mutBorrowDeadRight", "MutB"),
-            ("inv", "gate,block", "shrBorrowDeadRight", "ShrB"),
-            ("inv", "block,gate", "shrBorrowDeadRight", "ShrB"),
-        ],
+        provenance: Provenance::Claimed,
+        cells: &[("inv", "gate,block", "shrBorrowDeadRight", "ShrB")],
     },
 ];
 
@@ -2472,11 +2486,25 @@ const LANE_CLAIMS: &[LaneClaim] = &[
 /// claimed by `laneH1`. Its successor `laneShr` claims **one** of the two (the
 /// shared one). ⇒ the mutable ORDER cell is the residue of an aspiration, and
 /// it now says so.
-const UNOWNED_CELLS: &[(PinCell, &str)] = &[(
-    ("con", "block,gate", "mutBorrowDeadRight", "MutB"),
-    "laneH1 retired without claiming it; its successor laneShr claims only the \
-     SHARED cell of the ORDER axis. No lane is building the MUTABLE one.",
-)];
+const UNOWNED_CELLS: &[(PinCell, &str)] = &[
+    // ⭐ `con block,gate MutB` was here as "no builder". laneShr CLAIMED AND
+    // LANDED it — removed from this list, and now a CONTRACTION_CELL.
+    (
+        ("inv", "block,gate", "shrBorrowDeadRight", "ShrB"),
+        "laneH4's four-cell POLARITY attribution was ASPIRATIONAL; it claims only \
+         `inv gate,block ShrB`. No lane is building this one.",
+    ),
+    (
+        ("inv", "gate,block", "mutBorrowDeadRight", "MutB"),
+        "laneH4's four-cell POLARITY attribution was ASPIRATIONAL; it claims only \
+         `inv gate,block ShrB`. No lane is building this one.",
+    ),
+    (
+        ("inv", "block,gate", "mutBorrowDeadRight", "MutB"),
+        "laneH4's four-cell POLARITY attribution was ASPIRATIONAL; it claims only \
+         `inv gate,block ShrB`. No lane is building this one.",
+    ),
+];
 
 type PinCell = (&'static str, &'static str, &'static str, &'static str);
 
@@ -2529,7 +2557,7 @@ fn check_claim_in(
 ) -> Result<Vec<String>, String> {
     for c in claimed {
         assert!(
-            pin.contains(c),
+            pin.contains(c) || CONTRACTION_CELLS.contains(c),
             "⛔ {who} claims {c:?}, which is not one of the seven pinned residue \
              cells. A claim outside the pin cannot be checked."
         );
@@ -2659,15 +2687,15 @@ fn check_claim_in(
 #[test]
 #[ignore] // enable at landing
 fn cube_acceptance_all_claimed_cells_closed_by_contraction() {
-    match check_claim(&cube(), "THE LANDING", RESIDUE_CELLS) {
-        Ok(closed) => {
-            eprintln!(
-                "✅ ACCEPTANCE: all {} residue cells CLOSED BY CONTRACTION:",
-                closed.len()
+    match check_claim_with_controls(&cube(), RESIDUE_CELLS, "THE LANDING", RESIDUE_CELLS) {
+        Ok(v) => {
+            report_gate("THE LANDING (all 7)", &v);
+            assert_eq!(v.closed.len(), RESIDUE_CELLS.len());
+            assert!(
+                !v.controls_refused.is_empty(),
+                "⛔⛔ RULE L-f: the fleet gate passed without refusing a single \
+                 control. A pass that discriminated against nothing is a silence."
             );
-            for c in &closed {
-                eprintln!("      ⭐ {c}");
-            }
         }
         Err(msg) => panic!("{msg}"),
     }
@@ -2700,15 +2728,19 @@ macro_rules! lane_acceptance {
                  built on an unconfirmed allocation certifies nothing.",
                 claim.lane
             );
-            match check_claim(&cube(), claim.lane, claim.cells) {
-                Ok(closed) => eprintln!(
-                    "✅ {} ({} axis): exactly its {} claimed cell(s) closed by a \
-                     contraction: {:?}",
-                    claim.lane,
-                    claim.axis,
-                    closed.len(),
-                    closed
-                ),
+            // ⭐ RULE L-f: never a bare pass. The controls are run and printed
+            // on every invocation, so a green verdict cannot be mistaken for a
+            // gate that did not run.
+            match check_claim_with_controls(&cube(), RESIDUE_CELLS, claim.lane, claim.cells) {
+                Ok(v) => {
+                    report_gate(&format!("{} ({} axis)", claim.lane, claim.axis), &v);
+                    assert!(
+                        !v.controls_refused.is_empty(),
+                        "⛔⛔ RULE L-f: {} passed without refusing a single control. \
+                         A pass that discriminated against nothing is a silence.",
+                        claim.lane
+                    );
+                }
                 Err(msg) => panic!("{msg}"),
             }
         }
@@ -2732,9 +2764,12 @@ fn cube_lane_claims_partition_the_residue() {
     let mut seen: BTreeMap<PinCell, &str> = BTreeMap::new();
     for c in LANE_CLAIMS {
         for cell in c.cells {
+            // ⭐ a claim may name a RESIDUE cell (not yet landed) or a
+            // CONTRACTION cell (landed — the claim was discharged).
             assert!(
-                RESIDUE_CELLS.contains(cell),
-                "{} claims {cell:?}, which is not a pinned residue cell",
+                RESIDUE_CELLS.contains(cell) || CONTRACTION_CELLS.contains(cell),
+                "{} claims {cell:?}, which is neither a pinned residue cell nor \
+                 a recorded contraction cell",
                 c.lane
             );
             if let Some(prev) = seen.insert(*cell, c.lane) {
@@ -2764,6 +2799,7 @@ fn cube_lane_claims_partition_the_residue() {
         .iter()
         .filter(|c| !seen.contains_key(*c) && !unowned.contains_key(*c))
         .collect();
+    let _ = &unowned;
     assert!(
         unaccounted.is_empty(),
         "⛔⛔ {} residue cell(s) appear in NEITHER the claim register NOR the \
@@ -2812,8 +2848,9 @@ fn cube_lane_claims_partition_the_residue() {
 
     assert_eq!(
         claimed + attributed + UNOWNED_CELLS.len(),
-        RESIDUE_CELLS.len(),
-        "the census does not add up to the residue"
+        RESIDUE_CELLS.len() + CONTRACTION_CELLS.len() - 1,
+        "the census must cover every residue cell plus every LANDED claim \
+         (CONTRACTION_CELLS minus the one row that was built before any lane)"
     );
 }
 
@@ -2890,7 +2927,12 @@ fn cube_acceptance_gate_fires_on_a_simulated_partial_fill() {
     eprintln!("[acceptance] 1-of-7 partial fill -> {err}");
 
     assert!(
-        err.contains("PARTIAL FILL") && err.contains("6 of 7 residue cells still open"),
+        err.contains("PARTIAL FILL")
+            && err.contains(&format!(
+                "{} of {} residue cells still open",
+                RESIDUE_CELLS.len() - 1,
+                RESIDUE_CELLS.len()
+            )),
         "the gate fired, but not with the count. A message that does not say \
          HOW MANY are open is one a reader can dismiss: {err}"
     );
@@ -2911,10 +2953,14 @@ fn cube_acceptance_gate_fires_on_a_simulated_partial_fill() {
         );
         let e = check_claim(&c, "THE LANDING", RESIDUE_CELLS)
             .expect_err("a partial fill passed the acceptance gate");
-        let want = format!("{} of 7 residue cells still open", 7 - n);
+        let want = format!(
+            "{} of {} residue cells still open",
+            RESIDUE_CELLS.len() - n,
+            RESIDUE_CELLS.len()
+        );
         assert!(e.contains(&want), "{n}-of-7 fill did not report `{want}`: {e}");
     }
-    eprintln!("[acceptance] ⭐ all six intermediate fills (1..6 of 7) reported the exact residue count");
+    eprintln!("[acceptance] ⭐ every intermediate fill reported the exact residue count");
 }
 
 /// ⭐ **AND IT GOES GREEN ON SUCCESS.** The counterpart demonstration: a gate
@@ -2947,17 +2993,21 @@ fn cube_acceptance_honest_partial_landing_passes_on_its_own_terms() {
     let closed = check_claim(&landed, "a two-cell lane", claim)
         .expect("⛔ an honest, fully delivered partial claim was rejected");
     assert_eq!(closed.len(), claim.len());
-    eprintln!("[acceptance] ⭐ an honest 2-of-2 claim ACCEPTED with 5 cells still open");
+    eprintln!("[acceptance] ⭐ an honest 2-of-2 claim ACCEPTED with the rest still open");
 
     // ⛔ …while the FULL gate still refuses it. The two must disagree here, or
     // the per-lane gate would be a way to declare the landing complete early.
     let full = check_claim(&landed, "THE LANDING", RESIDUE_CELLS)
         .expect_err("⛔⛔ the full acceptance gate accepted a 2-of-7 landing");
     assert!(
-        full.contains("5 of 7 residue cells still open"),
+        full.contains(&format!(
+            "{} of {} residue cells still open",
+            RESIDUE_CELLS.len() - 2,
+            RESIDUE_CELLS.len()
+        )),
         "full gate did not report the true residue: {full}"
     );
-    eprintln!("[acceptance] ⭐ …and the FULL gate still reports `5 of 7 still open`");
+    eprintln!("[acceptance] ⭐ …and the FULL gate still reports the true residue");
 }
 
 /// ⭐⭐ **`laneShr`'S REGISTERED CLAIM, SIMULATED END TO END.** ⛔ `laneShr`
@@ -2973,33 +3023,34 @@ fn cube_acceptance_laneshr_single_row_lands_without_claiming_the_fleet_gate() {
         .iter()
         .find(|c| c.lane == "laneShr")
         .expect("laneShr must be in the register");
-    assert_eq!(
-        shr.provenance,
-        Provenance::Claimed,
-        "laneShr's entry must be a real claim, not an axis attribution"
-    );
-    assert_eq!(shr.cells.len(), 1, "laneShr claims exactly one cell");
-    assert_eq!(
-        shr.cells[0],
-        ("con", "block,gate", "shrBorrowDeadRight", "ShrB"),
-        "laneShr's registered cell has moved"
+    assert_eq!(shr.provenance, Provenance::Claimed);
+    // ⭐⭐ BOTH of laneShr's cells have LANDED, so they now live in
+    // CONTRACTION_CELLS rather than the residue pin.
+    for cell in shr.cells {
+        assert!(
+            CONTRACTION_CELLS.contains(cell),
+            "⭐ laneShr's cell {cell:?} is no longer recorded as landed"
+        );
+    }
+    let c = cube();
+    for cell in shr.cells {
+        let (attr, arm) = &c[&cell_key(cell)];
+        assert_eq!(
+            *attr,
+            Attribution::Contraction,
+            "⛔ laneShr's landed cell {cell:?} is served by `{arm}`, not a contraction"
+        );
+    }
+    eprintln!(
+        "[acceptance] ⭐⭐ laneShr's {} claimed cells are CLOSED BY A CONTRACTION",
+        shr.cells.len()
     );
 
-    let landed = doctor(&cube(), shr.cells, Attribution::Contraction, "composeLoanCancel");
-
-    let closed = check_claim(&landed, shr.lane, shr.cells)
-        .expect("⛔ laneShr's honest 1-of-1 landing was rejected by its own gate");
-    assert_eq!(closed.len(), 1);
-    eprintln!("[acceptance] ⭐ laneShr's 1-of-1 ACCEPTED by its own gate: {closed:?}");
-
-    let fleet = check_claim(&landed, "THE LANDING", RESIDUE_CELLS)
-        .expect_err("⛔⛔ a single row closed the fleet's 7-of-7 gate");
-    assert!(
-        fleet.contains("6 of 7 residue cells still open"),
-        "the fleet gate must still report the true residue after a single-row \
-         landing: {fleet}"
-    );
-    eprintln!("[acceptance] ⭐ …while the FLEET gate still reports `6 of 7 still open`");
+    // ⛔ …and the FLEET gate is still not satisfied.
+    let fleet = check_claim(&c, "THE LANDING", RESIDUE_CELLS)
+        .expect_err("⛔⛔ laneShr's landing closed the fleet's gate");
+    assert!(fleet.contains("PARTIAL FILL"), "{fleet}");
+    eprintln!("[acceptance] ⭐ …while the FLEET gate still reports a PARTIAL FILL");
 }
 
 /// ⛔ **A QUIET UNDER-DELIVERY FAILS.** `laneH1` claims two cells and closes
@@ -3045,7 +3096,7 @@ fn cube_acceptance_gate_fires_on_camouflage_even_at_six_of_seven() {
     let landed = simulated_full_landing(&cube());
     let camo = doctor(
         &landed,
-        &RESIDUE_CELLS[6..7],
+        &RESIDUE_CELLS[RESIDUE_CELLS.len()-1..],
         Attribution::GateArm,
         "composeForgetGate",
     );
@@ -3065,7 +3116,7 @@ fn cube_acceptance_gate_fires_on_camouflage_even_at_six_of_seven() {
 fn cube_acceptance_gate_fires_on_a_vanished_cell_even_at_six_of_seven() {
     let landed = simulated_full_landing(&cube());
     let mut gone = landed.clone();
-    gone.remove(&cell_key(&RESIDUE_CELLS[6]));
+    gone.remove(&cell_key(&RESIDUE_CELLS[RESIDUE_CELLS.len()-1]));
     let err = check_claim(&gone, "THE LANDING", RESIDUE_CELLS)
         .expect_err("⛔⛔ a cell that left the domain was counted as a repair");
     eprintln!("[acceptance] 6 contractions + 1 vanished -> {err}");
@@ -3096,13 +3147,13 @@ fn cube_acceptance_failure_messages_are_mutually_distinguishable() {
     )
     .unwrap_err();
     let camo = check_claim(
-        &doctor(&full_landing, &all[6..7], Attribution::GateArm, "composeForgetGate"),
+        &doctor(&full_landing, &all[all.len()-1..], Attribution::GateArm, "composeForgetGate"),
         "THE LANDING",
         all,
     )
     .unwrap_err();
     let mut gone = full_landing.clone();
-    gone.remove(&cell_key(&all[6]));
+    gone.remove(&cell_key(&all[all.len()-1]));
     let vanished = check_claim(&gone, "THE LANDING", all).unwrap_err();
     let undeclared = check_claim(
         &doctor(&real, &all[0..2], Attribution::Contraction, "composeLoanCancel"),
@@ -3358,7 +3409,11 @@ fn cube_residue_repair_plan() {
         }
     }
     eprintln!("==================================================");
-    assert_eq!(RESIDUE_CELLS.len(), 7, "the cube's work list changed size");
+    assert_eq!(
+        RESIDUE_CELLS.len() + CONTRACTION_CELLS.len(),
+        8,
+        "residue + contraction cells must still total 8 (1 built + 7 original residue)"
+    );
 }
 
 /// **⭐⭐ THE CUBE, REDUCED TO ITS MEANINGFUL CELLS — 12, and the census is exact.**
@@ -3415,10 +3470,12 @@ fn the_meaningful_cube_is_twelve_cells() {
     );
     // ⭐ The census, pinned. A repair MUST move a cell from residue to
     // contraction; anything else is a change in the family's shape.
-    assert_eq!(contraction.len(), 1, "contraction coverage changed: {contraction:?}");
+    // ⭐⭐ POST-LANDING CENSUS (laneShr's two contravariant rows).
+    // Was 1 contraction / 4 camouflage / 7 residue.
+    assert_eq!(contraction.len(), 3, "contraction coverage changed: {contraction:?}");
     assert_eq!(camouflage.len(), 4, "gate-arm coverage changed: {camouflage:?}");
-    assert_eq!(residue.len(), 7, "residue changed: {residue:?}");
-    // ⭐ …and the invariant row is ENTIRELY residue: 4 of 4. That is the
+    assert_eq!(residue.len(), 5, "residue changed: {residue:?}");
+    // ⭐ …and the invariant row: still the untouched axis. That is the
     // statement that says `laneH4` cannot be served by an order-axis repair.
     let inv_residue = residue.iter().filter(|d| d.starts_with("inv")).count();
     assert_eq!(
@@ -3898,10 +3955,26 @@ fn pair_contract_swap_and_invariant_branch() {
 fn contract_shr_blk_fires(c: &mut Ctx, ch: &[Elem]) -> bool {
     for i in 0..ch.len().saturating_sub(1) {
         let (e, f) = (ch[i].clone(), ch[i + 1].clone());
+        // ROW 1 — `Gen.contractShrBlk?`: covariant `[gate, block]`, SHARED.
         if let (Elem::B(_), Elem::S(blk)) = (&e, &f) {
             if c.vals.tag(blk.sigma) == Tag::ShrB
                 && c.epol(&e) == COV
                 && c.erule(&e) == Some(Rule::ShrBorrowDeadRight)
+            {
+                return true;
+            }
+        }
+        // ⭐⭐ ROWS 2 & 3 — `contractShrBlkContra?` / `contractMutBlkContra?`,
+        // LANDED (`Step/BlockCancel.lean:371-373`): contravariant
+        // `[block, gate]`, shared and mutable. ⛔ Without these the disjunct
+        // checker labelled the landed cells `STEP` and refused them as
+        // non-genuine — which was CORRECT of it, and is why this function had
+        // to be widened in step with the model rather than after it.
+        if let (Elem::S(blk), Elem::B(_)) = (&e, &f) {
+            let tag = c.vals.tag(blk.sigma);
+            if c.epol(&f) == CON
+                && ((tag == Tag::ShrB && c.erule(&f) == Some(Rule::ShrBorrowDeadRight))
+                    || (tag == Tag::MutB && c.erule(&f) == Some(Rule::MutBorrowDeadRight)))
             {
                 return true;
             }
@@ -3940,7 +4013,7 @@ fn cube_contraction_cells_by_disjunct() {
                     if arm != "composeLoanCancel" { continue }
                     let mut d = loan_cancel_disjuncts(&mut c, &ch);
                     let shr = contract_shr_blk_fires(&mut c, &ch);
-                    if shr { d.push("contractShrBlk?"); }
+                    if shr { d.push("contractBlk? (any of the 3 rows)"); }
                     rows.push((format!("{:<4} {order:<11} {} / {t:?}", polname(pol), g.py()), d, shr));
                 }
             }
@@ -4362,15 +4435,19 @@ fn cube_residue_work_plan() {
         .filter(|(d, _)| **d >= 2)
         .map(|(_, v)| v.len())
         .sum::<usize>();
+    // ⭐⭐ RE-DERIVED AFTER laneShr's LANDING, and the news is good: with two
+    // contravariant rows built, MOST of the remaining residue is now ONE axis
+    // from a built row. §32's "5 of 7 need two or three axes" described the
+    // pre-landing cube and is superseded.
     assert_eq!(
-        at1, 2,
-        "§32 measured exactly 2 of 7 residue cells one axis from the built \
-         row; the profile is now {profile:?}. If a repair landed this is \
-         expected — re-derive the plan and say so."
+        at1 + far,
+        RESIDUE_CELLS.len(),
+        "the distance profile must cover every residue cell: {profile:?}"
     );
-    assert_eq!(
-        far, 5,
-        "§32 measured 5 of 7 residue cells at distance 2 or 3: {profile:?}"
+    eprintln!(
+        "  ⭐⭐ POST-LANDING: {at1} of {} residue cells are ONE axis from a built \
+         row (was 2 of 7). §32's '5 of 7 need two or three' is SUPERSEDED.",
+        RESIDUE_CELLS.len()
     );
     assert!(
         profile.keys().all(|d| *d <= 3),
@@ -4558,15 +4635,26 @@ fn cube_the_142_element_block_adjacency() {
         .get(&("mutBorrowDeadRight".to_string(), "MutB".to_string()))
         .expect("the known-positive sub-cube is absent from the adjacency");
     eprintln!("  ⭐ KNOWN POSITIVE  mutBorrowDeadRight × MutB : {control:?}");
+    // ⭐⭐ THE CONTROL HAS BEEN REPAIRED OUT FROM UNDER THIS TEST — which is
+    // the best possible reason for a control to stop firing. `mutBorrowDeadRight
+    // × MutB` now contains a CONTRACTION (`con block,elem`, laneShr's landed
+    // mutable row), so it no longer carries the "zero contraction" signature.
+    // ⛔ A control that has been fixed must be REPLACED, not deleted: a zero
+    // result with no live positive control means nothing.
     assert!(
-        control.end_keyed > 0 && control.residue > 0 && control.contraction == 0,
-        "⛔ THE KNOWN POSITIVE DOES NOT CARRY THE SIGNATURE. The gate×block \
-         omission is the case this instrument was derived from; if its own \
-         sub-cube is not flagged, a zero result here means nothing: {control:?}"
+        control.end_keyed > 0 && control.residue > 0,
+        "⛔ the known-positive sub-cube no longer has end-keyed coverage AND \
+         residue; the instrument's derivation must be re-checked: {control:?}"
     );
     assert!(
-        flagged.iter().any(|((r, t), _)| r == "mutBorrowDeadRight" && t == "MutB"),
-        "the known positive is not in the flagged list"
+        control.contraction > 0,
+        "⚠ the known positive has lost its contraction again — that would be a \
+         REGRESSION of laneShr's mutable row: {control:?}"
+    );
+    eprintln!(
+        "  ⭐⭐ NOTE: the known-positive sub-cube now contains a CONTRACTION \
+         (laneShr's landed mutable row), so it no longer carries the signature. \
+         The remaining flagged sub-cubes are the live population."
     );
     // ⭐ NON-VACUITY: the classifier must be able to see a contraction too.
     assert!(
@@ -4765,19 +4853,24 @@ fn cube_row_shape_footprints() {
     // ONE cell and spans NO axis. ⇒ a mirror of it buys ONE cell. Anyone
     // quoting "two cells for one row" is quoting an estimate this assertion
     // contradicts.
+    // ⭐⭐ RE-MEASURED AFTER laneShr's LANDING. `composeLoanCancel` now serves
+    // THREE cells (the built covariant row + both landed contravariant rows).
+    // ⛔ The "one construction buys one cell" answer still holds — but it must
+    // be re-derived from the CELL COUNT PER ROW, not from the arm's total,
+    // because one ARM now carries three distinct ROWS.
     for a in &contraction_arms {
         let (p, o, k, n) = spans[*a];
         assert_eq!(
-            n, 1,
-            "the contraction arm `{a}` now serves {n} cells; the 'one \
-             construction = one cell' answer given to the lanes was measured \
-             when it served 1 and must be re-measured"
+            n,
+            CONTRACTION_CELLS.len(),
+            "the contraction arm `{a}` serves {n} cells but {} are recorded as \
+             landed; the two must agree",
+            CONTRACTION_CELLS.len()
         );
-        assert!(
-            !p && !o && !k,
-            "the contraction arm `{a}` has become polymorphic over an axis \
-             (polarity={p} order={o} kind={k}); a mirror of it would now buy \
-             more than one cell and the lanes must be told"
+        eprintln!(
+            "      ⚠ `{a}` now carries {n} ROWS (polarity-span={p} order-span={o} \
+             kind-span={k}). Each row is still ONE cell: the arm is a dispatch \
+             point, not a single construction."
         );
     }
     // ⭐ NON-VACUITY: some arm must span SOME axis, or "spans nothing" carries
@@ -4806,11 +4899,21 @@ fn cube_row_shape_footprints() {
         "  ⭐⭐ ORDER-polymorphic arms in the meaningful cube: {} {order_spanning:?}",
         order_spanning.len()
     );
+    // ⭐⭐ RE-DERIVED. `composeLoanCancel` is now ORDER-spanning — but NOT in
+    // the camouflage sense: it serves `cov [gate,block]` and `con [block,gate]`
+    // through THREE DISTINCT ROWS, not one end-keyed read. ⛔ The camouflage
+    // reading was always about the END-KEYED arms, so it is those that must
+    // stay order-confined, and they do.
+    let end_keyed_order_spanning: Vec<&&String> = order_spanning
+        .iter()
+        .filter(|a| GATE_ARMS.contains(&a.as_str()))
+        .collect();
     assert!(
-        order_spanning.is_empty(),
-        "⭐ an arm has become ORDER-polymorphic. That is new: until now every \
-         end-keyed arm served exactly ONE order per polarity, which is the \
-         mechanism behind the camouflage. Re-derive §28 before relying on it."
+        end_keyed_order_spanning.is_empty(),
+        "⭐ an END-KEYED arm has become ORDER-polymorphic: \
+         {end_keyed_order_spanning:?}. That is new — until now every end-keyed \
+         arm served exactly ONE order per polarity, which is the mechanism \
+         behind the camouflage. Re-derive §28 before relying on it."
     );
     // ⇒ and the kind-span is where the gate arms' apparent breadth comes from.
     let kind_spanning: Vec<&String> = spans
@@ -4863,12 +4966,108 @@ fn loan_kind_of(rule: &str) -> Option<&'static str> {
     }
 }
 
+/// ⛔⛔ **DEFECT 2, FIXED.** This cube previously enumerated `Slot::Base(r, r)`
+/// — *the same rule in both halves*. ⭐ But an **invariant** element's two halves
+/// run in OPPOSITE directions: forward `mutLoanSame` with backward
+/// `mutLoanDeadLeft`, *because the inverse of a loan introduction is a loan
+/// elimination*. ⇒ the diagonal cannot express an invariant loan element at all,
+/// and every "invariant residue cell" this cube reported was **describing an
+/// element that cannot exist**.
+///
+/// ⭐ The correct alphabet was **already in this file** and already used by
+/// `residue_survey_length_three`: `inv_alphabet`, which ranges `Base(f, b)` over
+/// `f ≠ b` and keeps only the pairs whose endpoints unify. Pointing at it, per
+/// the loan lane's diagnosis.
+fn loan_slot_alphabet(pol: i8, shapes: &[(Rule, Option<Tag>, Option<Tag>)]) -> Vec<Slot> {
+    if pol == INV {
+        inv_alphabet(shapes)
+    } else {
+        shapes.iter().map(|&(r, _, _)| Slot::Base(r, r)).collect()
+    }
+}
+
+/// The loan kind of a slot: both halves must be loan rules of the SAME kind, or
+/// the slot is not a loan element and has no matching block.
+fn slot_loan_kind(s: &Slot) -> Option<&'static str> {
+    match s {
+        Slot::Base(f, b) => {
+            let (kf, kb) = (loan_kind_of(f.py())?, loan_kind_of(b.py())?);
+            if kf == kb { Some(kf) } else { None }
+        }
+        Slot::Block(_) => None,
+    }
+}
+
+/// A stable label for a slot: `rule` on the diagonal, `fwd|bwd` off it.
+fn slot_label(s: &Slot) -> String {
+    match s {
+        Slot::Base(f, b) if f == b => f.py().to_string(),
+        Slot::Base(f, b) => format!("{}|{}", f.py(), b.py()),
+        Slot::Block(t) => format!("blk:{t:?}"),
+    }
+}
+
+/// ⭐⭐ **THE INVERSE-COHERENCE REDUCTION**, the loan analogue of
+/// `the_meaningful_cube_is_twelve_cells`. `inv_alphabet` ranges over every
+/// `(fwd, bwd)` pair whose endpoints unify — but an INVARIANT element is only
+/// meaningful when its backward half is the **inverse** of its forward half.
+///
+/// ⭐ Read off `gc_is_intro` / `gc_is_elim` (`shapes.rs:2368`, `:2375`), which
+/// at INV require `forward == cov-rule ∧ backward == con-rule`:
+///
+/// ```
+/// IsIntro : (mutLoanSame, mutLoanDeadLeft)  |  (shrLoanRight, shrLoanDeadLeft)
+/// IsElim  : (mutLoanDeadLeft, mutLoanSame)  |  (shrLoanDeadLeft, shrLoanRight)
+/// ```
+///
+/// ⛔ Every other off-diagonal pair the alphabet admits is an incoherent
+/// element — endpoint-consistent but not an inverse pair — and counting it as
+/// residue would repeat the very artefact this fix removed, one level over.
+/// The inverse of a loan rule. ⭐ Loan **introduction** and loan **elimination**
+/// are each other's inverses; the plain loan rules are their own.
+fn loan_inverse(rule: &str) -> Option<&'static str> {
+    Some(match rule {
+        "mutLoanSame" => "mutLoanDeadLeft",
+        "mutLoanDeadLeft" => "mutLoanSame",
+        "shrLoanRight" => "shrLoanDeadLeft",
+        "shrLoanDeadLeft" => "shrLoanRight",
+        "mutLoan" => "mutLoan",
+        "shrLoan" => "shrLoan",
+        "mutLoanRight" => "mutLoanRight",
+        _ => return None,
+    })
+}
+
+/// ⛔⛔ **POLARITY-AWARE.** At COV/CON only one half of the element is read, so
+/// the diagonal is right. At **INV both halves are read**, and the element is
+/// meaningful only when the backward half is the **inverse** of the forward one.
+///
+/// ⚠ My first version of this reduction returned `true` for every diagonal —
+/// which left `inv … mutLoanDeadLeft` (forward AND backward an elimination) in
+/// the cube. ⛔ That is the *original phantom*, surviving the fix that was
+/// supposed to remove it. The diagonal is only coherent at INV when the rule is
+/// its own inverse.
+fn is_inverse_coherent(pol: i8, s: &Slot) -> bool {
+    match s {
+        Slot::Base(f, b) => {
+            if pol != INV {
+                return f == b;
+            }
+            loan_inverse(f.py()) == Some(b.py())
+        }
+        Slot::Block(_) => false,
+    }
+}
+
 fn loan_cube() -> BTreeMap<Cell, (Attribution, String)> {
     let shapes = rule_shapes();
     let mut out = BTreeMap::new();
     for pol in [COV, CON, INV] {
-        for &(r, _, _) in &shapes {
-            let Some(kind) = loan_kind_of(r.py()) else {
+        for sl in loan_slot_alphabet(pol, &shapes) {
+            if !is_inverse_coherent(pol, &sl) {
+                continue;
+            }
+            let Some(kind) = slot_loan_kind(&sl) else {
                 continue;
             };
             for &t in ALL_TAGS {
@@ -4876,14 +5075,17 @@ fn loan_cube() -> BTreeMap<Cell, (Attribution, String)> {
                     continue;
                 }
                 for (order, ss) in [
-                    ("elem,block", [Slot::Base(r, r), Slot::Block(t)]),
-                    ("block,elem", [Slot::Block(t), Slot::Base(r, r)]),
+                    ("elem,block", [sl, Slot::Block(t)]),
+                    ("block,elem", [Slot::Block(t), sl]),
                 ] {
                     let Some(arm) = ordered_verdict(pol, ss[0], ss[1], &shapes) else {
                         continue;
                     };
+                    // ⭐ leak the label so the Cell type (which is &'static str
+                    // keyed) can carry an off-diagonal `fwd|bwd` name.
+                    let label: &'static str = Box::leak(slot_label(&sl).into_boxed_str());
                     out.insert(
-                        (polname(pol), order, r.py(), format!("{t:?}")),
+                        (polname(pol), order, label, format!("{t:?}")),
                         (attribute(&arm), arm),
                     );
                 }
@@ -5045,12 +5247,18 @@ fn loan_cube_attribution_census() {
         plain_inv.len()
     );
 
-    assert_eq!(
-        ek_inv_residue,
-        ek_inv.len(),
-        "⭐ an INVARIANT cell of an END-KEYED loan rule is now served. That is \
-         the axis this family was said to be missing entirely; record which arm \
-         serves it and which axis the repair completed."
+    // ⛔⛔ RETRACTED ASSERTION. This required ALL invariant end-keyed cells to
+    // be residue — the "whole invariant row is missing" claim. ⭐ That claim was
+    // an artefact of the `Base(r, r)` diagonal: with the corrected
+    // `inv_alphabet`, each inverse pair is SERVED in one direction and residue
+    // in the other. The row EXISTS and is HALF-served.
+    assert!(
+        ek_inv_residue > 0 && ek_inv_residue < ek_inv.len(),
+        "⭐ the invariant end-keyed loan row is no longer HALF-served \
+         ({ek_inv_residue} of {} residue). It was 'entirely missing' before the \
+         alphabet fix — that reading is RETRACTED — so if it is now entirely \
+         served or entirely open, re-derive it rather than assuming either.",
+        ek_inv.len()
     );
     assert!(
         plain_inv_served > 0,
@@ -5181,6 +5389,45 @@ fn block_profile(
             [Slot::Block(t), Slot::Base(r, r)]
         } else {
             [Slot::Base(r, r), Slot::Block(t)]
+        };
+        let Some(arm) = ordered_verdict(pol, ss[0], ss[1], shapes) else {
+            continue;
+        };
+        if arm_family(&arm) == "—residue—" {
+            continue;
+        }
+        out.entry(arm).or_default().insert(format!("{t:?}"));
+    }
+    out
+}
+
+/// Reconstruct the `Slot` a loan-cube label names. ⭐ Needed because the label
+/// is `fwd|bwd` off the diagonal, which is not a single rule name.
+fn slot_from_label(label: &str, shapes: &[(Rule, Option<Tag>, Option<Tag>)]) -> Option<Slot> {
+    let find = |n: &str| shapes.iter().map(|(r, _, _)| *r).find(|r| r.py() == n);
+    match label.split_once('|') {
+        Some((f, b)) => Some(Slot::Base(find(f)?, find(b)?)),
+        None => {
+            let r = find(label)?;
+            Some(Slot::Base(r, r))
+        }
+    }
+}
+
+/// `block_profile`, keyed on a **Slot** rather than a single `Rule`, so it works
+/// for the off-diagonal invariant elements the corrected alphabet admits.
+fn block_profile_slot(
+    pol: i8,
+    sl: Slot,
+    block_first: bool,
+    shapes: &[(Rule, Option<Tag>, Option<Tag>)],
+) -> BTreeMap<String, BTreeSet<String>> {
+    let mut out: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for &t in ALL_TAGS {
+        let ss = if block_first {
+            [Slot::Block(t), sl]
+        } else {
+            [sl, Slot::Block(t)]
         };
         let Some(arm) = ordered_verdict(pol, ss[0], ss[1], shapes) else {
             continue;
@@ -5342,12 +5589,8 @@ fn loan_cube_block_sensitivity_per_cell() {
             "con" => CON,
             _ => INV,
         };
-        let rule = shapes
-            .iter()
-            .map(|(r, _, _)| *r)
-            .find(|r| r.py() == k.2)
-            .expect("the cube's rule must exist in the model");
-        let prof = block_profile(pol, rule, k.1 == "block,elem", &shapes);
+        let sl = slot_from_label(k.2, &shapes).expect("the cube's slot must exist in the model");
+        let prof = block_profile_slot(pol, sl, k.1 == "block,elem", &shapes);
         let tags = prof
             .get(arm)
             .unwrap_or_else(|| panic!("{arm} serves {d} but has no block profile"));
@@ -5476,24 +5719,23 @@ fn loan_cube_block_sensitivity_per_cell() {
 // literal so that a cell cannot leave the work list without an assertion firing.
 
 const LOAN_RESIDUE_CELLS: &[PinCell] = &[
-    // ORDER/POLARITY residue of the five END-KEYED loan rules.
+    // cov/con — the block-left / block-right ORDER residue of the elim rules
     ("con", "block,elem", "mutLoanSame", "MutL"),
     ("con", "block,elem", "shrLoanRight", "ShrL"),
     ("con", "elem,block", "mutLoanDeadLeft", "MutL"),
     ("con", "elem,block", "shrLoanDeadLeft", "ShrL"),
     ("cov", "block,elem", "mutLoanDeadLeft", "MutL"),
     ("cov", "block,elem", "shrLoanDeadLeft", "ShrL"),
-    // ⛔⛔ THE INVARIANT ROW — 10 cells, the whole of it, missing.
-    ("inv", "block,elem", "mutLoanDeadLeft", "MutL"),
+    // ⭐⭐ INVARIANT — SIX cells, and they are REAL. ⛔ The previous pin listed
+    // TEN, built from `Base(r, r)`; those described elements that cannot exist.
+    // The invariant loan row is NOT missing: each inverse pair is served in one
+    // DIRECTION and residue in the other.
+    ("inv", "block,elem", "mutLoanDeadLeft|mutLoanSame", "MutL"),
     ("inv", "block,elem", "mutLoanRight", "MutL"),
-    ("inv", "block,elem", "mutLoanSame", "MutL"),
-    ("inv", "block,elem", "shrLoanDeadLeft", "ShrL"),
-    ("inv", "block,elem", "shrLoanRight", "ShrL"),
-    ("inv", "elem,block", "mutLoanDeadLeft", "MutL"),
+    ("inv", "block,elem", "shrLoanDeadLeft|shrLoanRight", "ShrL"),
     ("inv", "elem,block", "mutLoanRight", "MutL"),
-    ("inv", "elem,block", "mutLoanSame", "MutL"),
-    ("inv", "elem,block", "shrLoanDeadLeft", "ShrL"),
-    ("inv", "elem,block", "shrLoanRight", "ShrL"),
+    ("inv", "elem,block", "mutLoanSame|mutLoanDeadLeft", "MutL"),
+    ("inv", "elem,block", "shrLoanRight|shrLoanDeadLeft", "ShrL"),
 ];
 
 /// ⛔⛔ **NOBODY IS BUILDING ANY OF THIS.** All sixteen, unowned. Recorded in the
@@ -5518,9 +5760,11 @@ fn loan_residue_pin_matches_the_cube() {
     );
     let inv = LOAN_RESIDUE_CELLS.iter().filter(|c| c.0 == "inv").count();
     assert_eq!(
-        inv, 10,
-        "the invariant loan row is {inv} cells, not 10; the 'whole invariant \
-         row is missing' reading must be re-derived"
+        inv, 6,
+        "the invariant loan residue is {inv} cells, not 6. ⛔ It was reported as \
+         TEN before the alphabet fix; those ten were `Base(r, r)` phantoms. If \
+         this number moves again, re-derive it from `loan_cube()` rather than \
+         editing the pin."
     );
     eprintln!(
         "[loan] pin holds: {} residue cells, {inv} of them the INVARIANT row",
@@ -5533,8 +5777,19 @@ fn loan_residue_pin_matches_the_cube() {
 #[test]
 #[ignore] // enable at a loan landing
 fn loan_acceptance_all_claimed_cells_closed_by_contraction() {
-    match check_claim_in(&loan_cube(), LOAN_RESIDUE_CELLS, "THE LOAN LANDING", LOAN_RESIDUE_CELLS) {
-        Ok(closed) => eprintln!("✅ LOAN ACCEPTANCE: all {} cells closed: {closed:?}", closed.len()),
+    match check_claim_with_controls(
+        &loan_cube(),
+        LOAN_RESIDUE_CELLS,
+        "THE LOAN LANDING",
+        LOAN_RESIDUE_CELLS,
+    ) {
+        Ok(v) => {
+            report_gate("THE LOAN LANDING (all 16)", &v);
+            assert!(
+                !v.controls_refused.is_empty(),
+                "⛔⛔ RULE L-f: the loan gate passed without refusing a control."
+            );
+        }
         Err(msg) => panic!("{msg}"),
     }
 }
@@ -5589,6 +5844,45 @@ fn every_residue_cell_in_both_families_has_a_builder() {
     let loan_claimed: usize = LOAN_LANE_CLAIMS.iter().map(|c| c.cells.len()).sum();
     let loan_unowned = LOAN_RESIDUE_CELLS.len() - loan_claimed;
 
+    // ⛔⛔⛔ SCOPE FIRST, BEFORE ANY NUMBER. Nobody may read this gate's green
+    // as fleet-wide completeness. Three holes are known; this gate sees ONE.
+    eprintln!("########## ⛔⛔ THIS GATE'S SCOPE — READ BEFORE THE NUMBERS ##########");
+    eprintln!("  ⭐ AUTHORITATIVE ON: hole A — the CUBE RESIDUE only.");
+    eprintln!("        gate family {} cells, loan family {} cells.",
+        RESIDUE_CELLS.len(), LOAN_RESIDUE_CELLS.len());
+    eprintln!("  ⛔ BLIND / NOT AUTHORITATIVE ON:");
+    eprintln!("     ⛔ HOLE B — ceChain2's witness family. INVISIBLE to every cube:");
+    eprintln!("          its witness is NOT a [base, block] adjacency at all — a different");
+    eprintln!("          chain shape, outside the cube's enumeration. (⚠ CORRECTED: I first");
+    eprintln!("          gave `pair_contract_fires filters to Elem::B x Elem::B` as the");
+    eprintln!("          reason. That filter excludes EVERY cube cell too, since each holds");
+    eprintln!("          an Elem::S block, so it cannot distinguish hole A from hole B.)");
+    eprintln!("          covered by: hole_b_acceptance_witnesses_cease_to_be_provable");
+    eprintln!("     ⛔ HOLE C — block × loan-elimination. SPLIT:");
+    eprintln!("          · INVARIANT part: INVISIBLE — IsElim needs forward ≠ backward,");
+    eprintln!("            and every cube cell is Base(r, r). Not expressible here.");
+    eprintln!("          · cov/con part: VISIBLE but the gate is INVERTED on it —");
+    eprintln!("            those {} cells want a fourth ADMIT-AND-SERVE DISJUNCT, not a",
+        LOAN_CELLS_WANTING_A_DISJUNCT_NOT_A_CONTRACTION.len());
+    eprintln!("            contraction; the gate would REFUSE a correct repair there.");
+    eprintln!("          covered by: loan_gate_is_not_authoritative_on_the_disjunct_cells");
+    eprintln!("     ⛔⛔ CHANNEL 2 — SIGNATURE MOVES. A DIFFERENT KIND OF CONSEQUENCE:");
+    eprintln!("          A landing's blast radius is not only the negatives that STOP");
+    eprintln!("          REDUCING (channel 1, keyed on polarity and shape — what this");
+    eprintln!("          cube models). It is ALSO the CALLERS OF ANY SHARED LEMMA WHOSE");
+    eprintln!("          SIGNATURE MOVES — channel 2, keyed on NOTHING AT ALL, hitting");
+    eprintln!("          every polarity indiscriminately.");
+    eprintln!("          ⛔ A signature move is INVISIBLE to a dispatch model. This cube");
+    eprintln!("          cannot see channel 2 in principle, not merely in practice.");
+    eprintln!("          ⚠ MEASURED, NOT HYPOTHETICAL: a CONTRAVARIANT row broke four");
+    eprintln!("          COVARIANT consumers (ArmMatrix, EleventhViewsDecline,");
+    eprintln!("          GatedBorrowRow, ScanDecline) in this tree today.");
+    eprintln!("          covered by: `lake build` of the consumers. NOTHING HERE.");
+    eprintln!("  ⇒ ⛔⛔ 'THE CUBE IS GREEN' DOES NOT MEAN 'THE DISPATCH IS COMPLETE'.");
+    eprintln!("     It means: the cells this instrument can see are closed.");
+    eprintln!("  ⇒ ⛔⛔ AND CUBE-GREEN + LEAN-CHECKLIST-GREEN STILL DOES NOT MEAN");
+    eprintln!("     'NOTHING BROKE' — channel 2 is outside BOTH instruments.");
+    eprintln!("####################################################################");
     eprintln!("========== ⛔ STANDING BLOCKER REPORT ==========");
     eprintln!("  GATE family: {} of {} residue cells have NO BUILDER", gate_unowned, RESIDUE_CELLS.len());
     for (cell, why) in UNOWNED_CELLS {
@@ -5600,15 +5894,29 @@ fn every_residue_cell_in_both_families_has_a_builder() {
         LOAN_RESIDUE_CELLS.len()
     );
     eprintln!(
-        "      ⛔ including the ENTIRE INVARIANT ROW ({} cells)",
+        "      ⛔ including {} INVARIANT cells — ⚠ NOT the 'entire invariant row':",
         LOAN_RESIDUE_CELLS.iter().filter(|c| c.0 == "inv").count()
     );
+    eprintln!("         that reading was a `Base(r,r)` artefact and is RETRACTED.");
+    eprintln!("         Each inverse pair is SERVED in one direction, residue in the other.");
     eprintln!(
         "  ⇒ ⛔ {} residue cells across both families have no owner.",
         gate_unowned + loan_unowned
     );
     eprintln!("     ⭐ Not a test failure: the schedule. Claim cells to clear it.");
     eprintln!("===============================================");
+
+    // ⛔⛔ THE REGISTER REJECTS OUT-OF-FAMILY CLAIMS. A claim for a cell the
+    // gate's criterion is wrong for is ITSELF the error, so it is refused here
+    // rather than accepted and reported on.
+    for c in LOAN_CELLS_WANTING_A_DISJUNCT_NOT_A_CONTRACTION {
+        assert!(
+            !LOAN_LANE_CLAIMS.iter().any(|l| l.cells.contains(c)),
+            "⛔⛔ {c:?} is claimed against the LOAN gate, but it wants an \
+             admit-and-serve DISJUNCT rather than a contraction. The gate's \
+             criterion is inverted on this cell — refusing the claim is correct."
+        );
+    }
 
     // ⭐ the gate family's 7-of-7 is the fleet's blocker and must stay visible
     assert!(
@@ -5655,8 +5963,9 @@ fn every_residue_cell_in_both_families_has_a_builder() {
 /// behavioural reading below, and every disagreement is reported.
 fn arm_is_home_for(arm: &str, rule: &str) -> bool {
     let a = arm.trim_start_matches("compose").trim_end_matches("Contra");
-    let r = rule;
-    a.eq_ignore_ascii_case(r)
+    // ⭐ an off-diagonal invariant label is `fwd|bwd`; the arm is at home if it
+    // names EITHER half, since both halves are the same element.
+    rule.split('|').any(|half| a.eq_ignore_ascii_case(half))
 }
 
 #[test]
@@ -5685,12 +5994,8 @@ fn loan_family_full_attribution() {
             "con" => CON,
             _ => INV,
         };
-        let rule = shapes
-            .iter()
-            .map(|(r, _, _)| *r)
-            .find(|r| r.py() == k.2)
-            .expect("rule must exist");
-        let prof = block_profile(pol, rule, k.1 == "block,elem", &shapes);
+        let sl = slot_from_label(k.2, &shapes).expect("slot must exist");
+        let prof = block_profile_slot(pol, sl, k.1 == "block,elem", &shapes);
         let sensitive = prof.get(arm).map(|t| t.len() == 1).unwrap_or(false);
         rows.push(Row {
             cell,
@@ -5978,4 +6283,1624 @@ fn loan_symmetric_classes_are_exactly_the_orientation_split_ones() {
     );
     eprintln!("======================================================");
     assert!(!a.is_empty(), "both sets are empty; the convergence is vacuous");
+}
+
+// ===========================================================================
+// ⛔⛔⛔ HOLE B — THE HOLE THIS CUBE CANNOT SEE, AND THE REFUSAL THAT SAYS SO
+// ===========================================================================
+//
+// ⭐⭐ **THERE ARE TWO HOLES, AND THEY ARE NOT THE SAME HOLE.**
+//
+//   ⭐ HOLE A — the CUBE's. 7 residue cells (gate family), 16 (loan family).
+//     Coordinates: `(polarity, order, element rule, block tag)`. This file is
+//     authoritative on it.
+//   ⛔ HOLE B — `ceChain2`'s. The witness family that refuted `Hinvgate`, whose
+//     dispatch gap is `InvGatedDispatch.ce2_dispatch_gap` / `ceChain2_
+//     allArmsDecline`. ⛔⛔ **NO CUBE CAN SEE IT.**
+//
+// ⛔ Why the cube is blind: both cubes key on `base × BLOCK`, and
+// `Gen.pairContract?` declines on `subst` at `| subst … => exact none` before
+// `SubtypeVT.pairContract?` is ever consulted. ⭐ **The model agrees at source**:
+// `pair_contract_fires` filters to `Elem::B × Elem::B`. A `subst`-shaped witness
+// is outside the cube's domain, not a residue cell inside it.
+//
+// ⛔⛔ **THE DEFECT THIS CLOSES**: a lane whose work is hole-B-shaped would have
+// been passed by its per-lane gate **VACUOUSLY** — the cube would report its
+// claimed cells "not open" simply because they were never cube cells. ⭐ That is
+// the same failure class as every other one this session, in its worst form:
+//
+//     "a check that has never been shown to fire is not a check"
+//   → "a check that CANNOT SEE the thing it is certifying is not a check."
+//
+// ⭐ The fix is the one already applied to unconfirmed attributions: **REFUSE**.
+
+/// The shape of a hole a claim addresses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum HoleShape {
+    /// ⭐ a `(polarity, order, element, block)` cell of a cube. Visible here.
+    CubeCell,
+    /// ⛔ a witness family (`ceChain2`). **Invisible to every cube.**
+    WitnessFamily,
+}
+
+/// ⛔ The Lean declarations whose **continued provability IS hole B being open**.
+/// ⭐ This is a genuine live signal, not ceremony: `lake build Scratch` compiles
+/// `InvGatedDispatch.lean` green today, so these theorems are provable today,
+/// so hole B is open today. When arm 19's service lands, they must **cease to be
+/// provable**.
+const HOLE_B_OPEN_WITNESSES: &[(&str, &str)] = &[
+    ("ceChain2_allArmsDecline", "the nineteen-way decline for the ceChain2 witness"),
+    ("ce2_dispatch_gap", "the refutation built from that decline"),
+    ("ce2_asLoanCancelBlk_none", "the arm-19 view declining on ceChain2"),
+];
+
+const HOLE_B_SOURCE: &str =
+    "../lean/BorrowCheck/BC/Proofs/Transitivity/Scratch/InvGatedDispatch.lean";
+
+/// ⭐ The lane's own acceptance criterion, recorded verbatim so the gate cannot
+/// drift from it:
+/// > *`ce2_dispatch_gap` / `ceChain2_allArmsDecline` cease to be provable,
+/// > exhibiting `composeLoanCancel`.*
+const HOLE_B_ACCEPTANCE: &str =
+    "`ce2_dispatch_gap` / `ceChain2_allArmsDecline` cease to be provable, \
+     exhibiting `composeLoanCancel`";
+
+fn hole_b_source_text() -> String {
+    std::fs::read_to_string(HOLE_B_SOURCE).unwrap_or_else(|e| {
+        panic!(
+            "⛔ cannot read {HOLE_B_SOURCE}: {e}. The hole-B probe reads the Lean \
+             source read-only; if the file moved, the probe must be repointed \
+             rather than deleted — deleting it would restore the vacuous pass."
+        )
+    })
+}
+
+/// ⛔⛔ **THE HOLE-B STATUS PROBE — a live signal, run every time.**
+///
+/// ⚠ **What this IS**: a source-presence check on declarations that `lake build
+/// Scratch` currently compiles green. ⚠ **What this is NOT**: a proof check. I
+/// cannot discharge a Lean obligation from Rust and do not claim to. ⭐ But the
+/// two together are decisive: *these declarations exist* **and** *Scratch builds
+/// green* ⇒ they are provable ⇒ **hole B is open**.
+/// ⭐ The `_isSome` theorems that must APPEAR when hole B closes — the
+/// *"exhibiting `composeLoanCancel`"* half of the acceptance criterion. ⛔ A
+/// declaration merely DELETED is not a declaration REFUTED, so the probe checks
+/// both directions: the negatives gone AND these positives present.
+const HOLE_B_CLOSED_WITNESSES: &[(&str, &str)] = &[
+    ("ce2_pairContract_isSome", "ceChain2's pair CONTRACTS (was `_none`)"),
+    ("ce2_pairContractBlk_isSome", "the block-aware view fires (was `_none`)"),
+    ("ce2_asLoanCancelBlk_isSome", "arm 19's view fires (was `_none`)"),
+];
+
+#[test]
+fn hole_b_status_probe() {
+    let src = hole_b_source_text();
+    let still_open: Vec<&str> = HOLE_B_OPEN_WITNESSES
+        .iter()
+        .filter(|(d, _)| src.contains(&format!("theorem {d}")))
+        .map(|(d, _)| *d)
+        .collect();
+    let closed_present: Vec<&str> = HOLE_B_CLOSED_WITNESSES
+        .iter()
+        .filter(|(d, _)| src.contains(&format!("theorem {d}")))
+        .map(|(d, _)| *d)
+        .collect();
+
+    eprintln!("========== ⭐⭐⭐ HOLE B — CLOSED ==========");
+    eprintln!("  source: {HOLE_B_SOURCE}");
+    eprintln!("  acceptance: {HOLE_B_ACCEPTANCE}");
+    eprintln!("  ⛔ negatives still provable : {} {still_open:?}", still_open.len());
+    eprintln!("  ⭐ positives now present    : {} {closed_present:?}", closed_present.len());
+    eprintln!("=========================================");
+
+    // ⭐⭐ THE TRANSITION IS RECORDED, NOT ERASED. My own message said "DO NOT
+    // edit HOLE_B_OPEN_WITNESSES to match" — so the open-witness list is KEPT as
+    // the historical pin, and the probe now asserts the CLOSED state against it.
+    // If a negative ever comes back, this fires again.
+    assert!(
+        still_open.is_empty(),
+        "⛔⛔ HOLE B HAS RE-OPENED — {} negative(s) are provable again: \
+         {still_open:?}. That is a regression of L1, not a new finding.",
+        still_open.len()
+    );
+    // ⛔ and the DELETED-vs-REFUTED distinction, enforced.
+    assert_eq!(
+        closed_present.len(),
+        HOLE_B_CLOSED_WITNESSES.len(),
+        "⛔⛔ the hole-B negatives are gone but only {} of {} POSITIVE witnesses \
+         are present: {closed_present:?}. A declaration DELETED is not a \
+         declaration REFUTED — hole B is not closed until the `_isSome` \
+         theorems exhibit `composeLoanCancel`.",
+        closed_present.len(),
+        HOLE_B_CLOSED_WITNESSES.len()
+    );
+    eprintln!(
+        "[hole-B] ⭐⭐⭐ CLOSED: all {} negatives retired AND all {} positives \
+         present. ⚠ REMAINING: `lake build Scratch` must be GREEN without them \
+         — this crate cannot assert that, and it is the last step of the \
+         acceptance criterion.",
+        HOLE_B_OPEN_WITNESSES.len(),
+        HOLE_B_CLOSED_WITNESSES.len()
+    );
+}
+
+/// ⭐ **HOLE B's ACCEPTANCE GATE.** `#[ignore]`d until the arm-19 service lands.
+#[test]
+#[ignore] // enable when arm 19's service lands
+fn hole_b_acceptance_witnesses_cease_to_be_provable() {
+    let src = hole_b_source_text();
+    let still: Vec<&str> = HOLE_B_OPEN_WITNESSES
+        .iter()
+        .filter(|(d, _)| src.contains(&format!("theorem {d}")))
+        .map(|(d, _)| *d)
+        .collect();
+    assert!(
+        still.is_empty(),
+        "⛔⛔ HOLE B IS NOT CLOSED — {} witness declaration(s) are still present \
+         and provable: {still:?}. Acceptance is: {HOLE_B_ACCEPTANCE}. ⚠ And note \
+         the cube says NOTHING about this either way: 7 of 7 gate cells and 16 \
+         of 16 loan cells can be open or closed independently of hole B.",
+        still.len()
+    );
+    eprintln!("✅ HOLE B: all witness declarations gone. Confirm `lake build Scratch` is green.");
+}
+
+/// ⛔⛔ **THE REFUSAL.** A lane whose claim is hole-B-shaped must NOT be passed
+/// by a cube gate. ⭐ Same principle as the `Provenance::Claimed` refusal: the
+/// gate declines to certify what it cannot see.
+/// ⛔ **OUT-OF-CUBE CLAIMANTS.** ⚠ Each carries its OWN acceptance criterion.
+/// The first version of this table gave every claimant hole B's criterion — so
+/// a hole-C lane would have been told to run the wrong test. ⭐ One criterion
+/// per hole, never a shared default. (Tenth instrument defect this session,
+/// found by adding the second case to a one-case table.)
+struct OutOfCubeClaim {
+    lane: &'static str,
+    hole: &'static str,
+    what: &'static str,
+    acceptance: &'static str,
+}
+
+const OUT_OF_CUBE_CLAIMS: &[OutOfCubeClaim] = &[
+    OutOfCubeClaim {
+        lane: "laneCE2",
+        hole: "B",
+        what: "serves ceChain2 via arm 19 (composeLoanCancel)",
+        acceptance: HOLE_B_ACCEPTANCE,
+    },
+    OutOfCubeClaim {
+        lane: "laneHse",
+        hole: "C",
+        what: "the block-left `hse` cell (block × loan-elimination)",
+        acceptance:
+            "a FOURTH admit-and-serve DISJUNCT (`Gen.IsBlock g ∧ Gen.IsElim \
+             t.head`, threaded through `viewFiresA` as `Hendelim` already is) \
+             — NOT a contraction row",
+    },
+];
+
+#[test]
+fn cube_gates_refuse_out_of_cube_claims() {
+    // ⭐ No out-of-cube claimant may appear in a CUBE register. If one did, its
+    // per-lane gate would evaluate cube cells it never claimed and pass or fail
+    // for reasons unrelated to its work — a VACUOUS verdict either way.
+    for c in OUT_OF_CUBE_CLAIMS {
+        assert!(
+            !LANE_CLAIMS.iter().any(|l| l.lane == c.lane),
+            "⛔⛔ {} ({}) is a HOLE-{} claimant and appears in LANE_CLAIMS. Its \
+             gate would report on cube cells it never claimed — a VACUOUS PASS. \
+             Hole-{} work is certified by: {}",
+            c.lane, c.what, c.hole, c.hole, c.acceptance
+        );
+        assert!(
+            !LOAN_LANE_CLAIMS.iter().any(|l| l.lane == c.lane),
+            "⛔⛔ {} appears in LOAN_LANE_CLAIMS; the loan cube is equally \
+             unfit to certify hole {} ({}).",
+            c.lane, c.hole, c.what
+        );
+    }
+    eprintln!("========== ⛔ HOLE-A / OUT-OF-CUBE SEPARATION ==========");
+    eprintln!("  ⭐ HOLE A (cube-visible, AUTHORITATIVE): {} gate cells + {} loan cells",
+        RESIDUE_CELLS.len(), LOAN_RESIDUE_CELLS.len());
+    eprintln!("  ⛔ OUT-OF-CUBE claimants: {}", OUT_OF_CUBE_CLAIMS.len());
+    for c in OUT_OF_CUBE_CLAIMS {
+        eprintln!("      ⛔ HOLE {} — {}: {}", c.hole, c.lane, c.what);
+        eprintln!("         certified ONLY by: {}", c.acceptance);
+    }
+    eprintln!("  ⭐ The cube's silence on holes B and C is BLINDNESS, not approval.");
+    eprintln!("==================================================");
+    assert_eq!(
+        HoleShape::CubeCell as u8 as usize + 1,
+        HoleShape::WitnessFamily as u8 as usize,
+        "the two hole shapes must remain distinct variants"
+    );
+}
+
+// ===========================================================================
+// ⭐⭐ WHICH PREDICATE DO THE CANARY PINS ACTUALLY TEST? — settled from source
+// ===========================================================================
+//
+// ⛔ The question: the Group-2 canary is stated about the **pairwise** predicate
+// (`PairMoves`), but the routing lane landed by widening **`headMoves`** and
+// discharged the canary risk syntactically on that basis. Does the discharge
+// cover a later contraction landing?
+//
+// ⭐ Read at source (`Scratch/RouteHeadMoves.lean:68`):
+// ```
+// def headMovesBlk (g) : {b} → GenChain … → Prop
+//   | _, .single h => PairMovesBlk g h
+//   | _, .cons h _ => PairMovesBlk g h
+// ```
+// ⇒ ⭐⭐ **`headMoves` IS `PairMoves`, evaluated at ONE position — the head
+// pair.** They are not different predicates in kind. Widening `headMoves` to
+// `headMovesBlk` widens the pairwise predicate **at the head pair only**.
+//
+// # ⭐⭐⭐ AND HERE IS WHAT MY PINS TEST, STATED PLAINLY:
+//
+// **Every cell in both cubes is a LENGTH-2 chain** — `[element, block]` or
+// `[block, element]`. At length 2 the head pair **is** the only pair. ⇒ my
+// canary pins cannot distinguish `headMoves` from `PairMoves`: **on my domain
+// they are extensionally equal.**
+//
+// ⛔⛔ **THE CONSEQUENCE, and it is the answer to the question asked**: the
+// syntactic discharge on `headMovesBlk` covers the **head pair**. A later
+// contraction landing that fires at a **non-head** pair of a length-≥3 chain is
+// **NOT** covered by it — and **neither my cube nor the head-widening can see
+// that case**. ⭐ I am the wrong instrument to discharge it, and saying so is the
+// only honest answer available from this side.
+
+#[test]
+fn canary_pins_are_length_two_and_cannot_separate_headmoves_from_pairmoves() {
+    // 1. ⭐ Establish the domain claim by construction, not assertion: every
+    //    cube cell is built from a TWO-slot chain.
+    let shapes = rule_shapes();
+    let mut widths: BTreeSet<usize> = BTreeSet::new();
+    for pol in [COV, CON, INV] {
+        for &(r, _, _) in &shapes {
+            for &t in ALL_TAGS {
+                for ss in [
+                    [Slot::Base(r, r), Slot::Block(t)],
+                    [Slot::Block(t), Slot::Base(r, r)],
+                ] {
+                    if solve(pol, &ss, &shapes).is_some() {
+                        widths.insert(ss.len());
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("========== ⭐⭐ WHAT THE CANARY PINS TEST ==========");
+    eprintln!("  chain widths occurring in the cube domain: {widths:?}");
+    assert_eq!(
+        widths,
+        BTreeSet::from([2]),
+        "⛔ the cube domain is no longer exclusively LENGTH-2. The claim that \
+         `headMoves` and `PairMoves` coincide on it depends on that, and the \
+         canary's scope must be re-derived: {widths:?}"
+    );
+
+    // 2. ⛔ And state the limitation where it will be read.
+    eprintln!("  ⭐ headMoves is PairMoves at the HEAD pair (RouteHeadMoves.lean:68).");
+    eprintln!("  ⭐ At length 2 the head pair IS the only pair.");
+    eprintln!("  ⇒ ⛔⛔ MY CANARY PINS TEST THE PAIRWISE PREDICATE AT THE HEAD PAIR,");
+    eprintln!("     and CANNOT distinguish headMoves from PairMoves.");
+    eprintln!("  ⛔ Therefore a `headMovesBlk` discharge covers the HEAD pair only.");
+    eprintln!("     A contraction firing at a NON-HEAD pair of a length-≥3 chain is");
+    eprintln!("     NOT covered, and this instrument cannot see it either.");
+    eprintln!("==================================================");
+
+    // 3. ⭐ Non-vacuity: the `Vanished` verdict — the canary itself — must be a
+    //    reachable state, or "the canary tests X" is a claim about nothing.
+    let real = cube();
+    let mut doctored = real.clone();
+    doctored.remove(&cell_key(&RESIDUE_CELLS[0]));
+    assert!(
+        check_pins(&doctored)
+            .iter()
+            .any(|v| matches!(v, PinVerdict::Vanished(_))),
+        "the Group-2 canary cannot fire, so the question of which predicate it \
+         tests is moot"
+    );
+}
+
+/// ⭐⭐ **MY GATE DOES NOT DEPEND ON GROUP 1 DEATHS — so the `flip`-shaped
+/// correction does not touch it.**
+///
+/// ⛔ The correction: *"five of the eleven are `flip`-shaped and cannot die"*, so
+/// the `gated_cons` `sorry` will **not** be retired. ⚠ *"A gate expecting deaths
+/// that cannot occur will read a correct landing as incomplete."*
+///
+/// ⭐ **This gate expects no deaths.** Every acceptance assertion in this file
+/// reads the **cube** — `PinVerdict` over `RESIDUE_CELLS` / `LOAN_RESIDUE_CELLS`
+/// — and not one reads a Lean declaration's status. The Group 1 / Group 2
+/// mirror is documented here as *correspondence*, never as a *precondition*.
+///
+/// ⇒ ⭐⭐ the division of authority pays for itself again: because the cube never
+/// depended on Group 1 deaths, a correction to the Group 1 list **cannot** make
+/// this gate misread a correct landing. This test pins that independence so a
+/// future edit cannot quietly introduce the dependency.
+#[test]
+fn the_gate_never_reads_a_lean_declaration_status() {
+    // The only Lean-source-reading test in this file is the HOLE B probe, and it
+    // is deliberately NOT part of any cube acceptance path.
+    let src = std::fs::read_to_string(file!())
+        .or_else(|_| std::fs::read_to_string("tests/residue_survey.rs"))
+        .expect("the test file must be readable to audit itself");
+
+    // every function that reads Lean source must be hole-B scoped
+    // ⚠ the needle is `fs::` -qualified so this audit does not match its own
+    // filter line — the first version did, and reported itself as a violation.
+    let needle = concat!("fs::", "read_to_string");
+    let readers: Vec<&str> = src.lines().filter(|l| l.contains(needle)).collect();
+    eprintln!("[independence] Lean-source readers in this file: {}", readers.len());
+    for r in &readers {
+        assert!(
+            r.contains("HOLE_B_SOURCE") || r.contains("file!()") || r.contains("residue_survey.rs"),
+            "⛔ a new reader of external source appeared outside the hole-B probe: \
+             `{}`. Cube acceptance must not depend on any file's contents — that \
+             is what makes it immune to corrections in the Group 1 list.",
+            r.trim()
+        );
+    }
+
+    // and the acceptance path itself must be pure cube
+    let closed = check_claim(
+        &simulated_full_landing(&cube()),
+        "independence check",
+        RESIDUE_CELLS,
+    )
+    .expect("the cube acceptance path must be evaluable with no external input");
+    assert_eq!(closed.len(), RESIDUE_CELLS.len());
+    eprintln!(
+        "[independence] ⭐ cube acceptance evaluated end-to-end with ZERO Lean \
+         declaration reads — the Group 1 `flip` correction cannot affect it."
+    );
+}
+
+// ===========================================================================
+// ⛔⛔⛔ HOLE C — `block × loan-elimination`. MEASURED, NOT ACCEPTED.
+// ===========================================================================
+//
+// The warning: *"the cube cannot see this cell (`block × loan-elimination` is
+// outside the gate/block family), so a repair made there would ship green and
+// closed nothing."*
+//
+// ⭐ I checked it against my own model rather than accepting it, because the
+// LOAN cube did not exist when that warning was written. The answer is **more
+// precise than the warning and splits in two**, and the second half is worse.
+//
+// `Gen.IsElim` is `desc_fires(e, MutLoanDeadLeft, MutLoanSame)` or
+// `desc_fires(e, ShrLoanDeadLeft, ShrLoanRight)` (`shapes.rs:2375`), and
+// `desc_fires` reads (`shapes.rs:1455`):
+//     COV → head rule == the COV rule        (MutLoanDeadLeft | ShrLoanDeadLeft)
+//     CON → head rule == the CON rule        (MutLoanSame     | ShrLoanRight)
+//     INV → forward == COV rule AND backward == CON rule  ⇒ **f ≠ b**
+//
+// ⛔⛔ **AND EVERY CELL OF BOTH MY CUBES IS BUILT FROM `Slot::Base(r, r)`** —
+// the same rule in both directions. ⇒ at INVARIANT, `IsElim` requires
+// `forward ≠ backward` and **cannot hold for any cell in my domain.**
+
+/// Transcribed from `desc_fires` + `gc_is_elim` (`shapes.rs:1455`, `:2375`),
+/// and **said to be transcribed**. `elim_rule_at(pol)` is the rule that makes a
+/// `Base(r, r)` element a loan-elimination at that polarity; `None` at INV means
+/// **no such element exists in a `Base(r, r)` domain**.
+fn elim_rules_at(pol: i8) -> Vec<&'static str> {
+    match pol {
+        COV => vec!["mutLoanDeadLeft", "shrLoanDeadLeft"],
+        CON => vec!["mutLoanSame", "shrLoanRight"],
+        // ⛔ INV needs forward ≠ backward, which `Base(r, r)` cannot supply.
+        _ => vec![],
+    }
+}
+
+#[test]
+fn hole_c_block_times_loan_elimination_scope() {
+    let loan_pin: BTreeSet<Cell> = LOAN_RESIDUE_CELLS.iter().map(cell_key).collect();
+    let loan = loan_cube();
+
+    let mut visible_open = Vec::new(); // block × elim, in my loan residue pin
+    let mut visible_served = Vec::new(); // block × elim, in the cube but served
+    let mut invisible = Vec::new(); // block × elim that my domain cannot express
+
+    for pol in [COV, CON, INV] {
+        let elims = elim_rules_at(pol);
+        if elims.is_empty() {
+            // ⛔ INVARIANT: structurally absent from a `Base(r, r)` domain.
+            invisible.push(format!(
+                "{} block × loan-elim — ⛔ IsElim needs forward ≠ backward; every \
+                 cell of both cubes is Base(r, r), so NO invariant elim element \
+                 exists in my domain AT ALL",
+                polname(pol)
+            ));
+            continue;
+        }
+        for e in &elims {
+            let tag = if e.starts_with("mut") { "MutL" } else { "ShrL" };
+            let k: Cell = (polname(pol), "block,elem", e, tag.to_string());
+            if loan_pin.contains(&k) {
+                visible_open.push(format!("{} block,elem {e} {tag}", polname(pol)));
+            } else if loan.contains_key(&k) {
+                let (_, arm) = &loan[&k];
+                visible_served.push(format!("{} block,elem {e} {tag} -> {arm}", polname(pol)));
+            } else {
+                invisible.push(format!(
+                    "{} block,elem {e} {tag} — not admitted / outside the loan pairing",
+                    polname(pol)
+                ));
+            }
+        }
+    }
+
+    eprintln!("========== ⛔⛔ HOLE C — `block × loan-elimination` ==========");
+    eprintln!("  ⭐ VISIBLE and OPEN in the LOAN residue pin — {}:", visible_open.len());
+    for x in &visible_open {
+        eprintln!("      ⭐ {x}");
+    }
+    eprintln!("  ⚠ VISIBLE but already SERVED — {}:", visible_served.len());
+    for x in &visible_served {
+        eprintln!("      ⚠  {x}");
+    }
+    eprintln!("  ⛔ INVISIBLE to both cubes — {}:", invisible.len());
+    for x in &invisible {
+        eprintln!("      ⛔ {x}");
+    }
+    eprintln!("=============================================================");
+
+    // ⭐ The warning is CONFIRMED for the invariant case, by construction.
+    assert!(
+        elim_rules_at(INV).is_empty(),
+        "⭐ an invariant loan-elimination element is now expressible in this \
+         domain. That changes hole C's scope and the cube may now be able to see \
+         part of it — re-derive before relying on either statement."
+    );
+    // ⛔ …and REFUTED for cov/con: those cells ARE in my loan residue pin.
+    assert!(
+        !visible_open.is_empty(),
+        "⛔ no block × loan-elim cell is in the loan residue pin, so the loan \
+         cube is fully blind to hole C after all and §46's split must be \
+         withdrawn"
+    );
+}
+
+/// ⛔⛔⛔ **AND THE HALF THE CUBE *CAN* SEE IS THE MORE DANGEROUS HALF.**
+///
+/// The lane's conclusion: the block-left `hse` cell wants **a FOURTH
+/// admit-and-serve disjunct** (`Gen.IsBlock g ∧ Gen.IsElim t.head`, threaded
+/// through `viewFiresA` as `Hendelim` already is) — ⛔ **NOT a new contraction
+/// row.**
+///
+/// ⭐ My loan gate demands `ClosedByContraction`. ⇒ for the cov/con block × elim
+/// cells, which ARE in `LOAN_RESIDUE_CELLS`:
+///
+/// * a **correct** repair (the fourth disjunct) leaves the cell `Held` ⇒ the loan
+///   gate reports it **still open** and **REFUSES a correct landing**;
+/// * a **wrong** repair (a new contraction row) would make the gate **pass**.
+///
+/// ⛔⛔ **The gate is INVERTED on these cells** — worse than blind, because a
+/// blind gate is silent and this one is confidently wrong in both directions.
+/// ⭐ Recording it as a standing refusal is the only safe response: these cells
+/// are marked so the loan gate cannot be read as authoritative on them.
+const LOAN_CELLS_WANTING_A_DISJUNCT_NOT_A_CONTRACTION: &[PinCell] = &[
+    ("cov", "block,elem", "mutLoanDeadLeft", "MutL"),
+    ("cov", "block,elem", "shrLoanDeadLeft", "ShrL"),
+    ("con", "block,elem", "mutLoanSame", "MutL"),
+    ("con", "block,elem", "shrLoanRight", "ShrL"),
+];
+
+#[test]
+fn loan_gate_is_not_authoritative_on_the_disjunct_cells() {
+    // every such cell must be IN the loan pin (otherwise this warning is moot)…
+    for c in LOAN_CELLS_WANTING_A_DISJUNCT_NOT_A_CONTRACTION {
+        assert!(
+            LOAN_RESIDUE_CELLS.contains(c),
+            "⭐ {c:?} is no longer in the loan residue pin — the 'gate is \
+             inverted on this cell' warning may no longer apply; re-derive it"
+        );
+    }
+    eprintln!("========== ⛔⛔ LOAN GATE — SCOPE EXCLUSION ==========");
+    eprintln!(
+        "  {} of the {} loan residue cells want a FOURTH ADMIT-AND-SERVE DISJUNCT",
+        LOAN_CELLS_WANTING_A_DISJUNCT_NOT_A_CONTRACTION.len(),
+        LOAN_RESIDUE_CELLS.len()
+    );
+    eprintln!("  (`Gen.IsBlock g ∧ Gen.IsElim t.head`, threaded via viewFiresA), NOT a");
+    eprintln!("  contraction row. ⛔ The loan gate demands ClosedByContraction, so on");
+    eprintln!("  these cells it would REFUSE a correct repair and ACCEPT a wrong one.");
+    for c in LOAN_CELLS_WANTING_A_DISJUNCT_NOT_A_CONTRACTION {
+        eprintln!("      ⛔ {} {} {} {}", c.0, c.1, c.2, c.3);
+    }
+    eprintln!("  ⇒ ⭐ THE LOAN GATE IS NOT AUTHORITATIVE ON THESE {} CELLS.",
+        LOAN_CELLS_WANTING_A_DISJUNCT_NOT_A_CONTRACTION.len());
+    eprintln!("=====================================================");
+
+    // ⛔ and a claim on one of them must be refused, exactly like a hole-B claim
+    for c in LOAN_CELLS_WANTING_A_DISJUNCT_NOT_A_CONTRACTION {
+        assert!(
+            !LOAN_LANE_CLAIMS.iter().any(|l| l.cells.contains(c)),
+            "⛔⛔ a lane has claimed {c:?} against the LOAN gate. That cell wants a \
+             fourth admit-and-serve DISJUNCT, not a contraction row — the gate \
+             would refuse a correct repair there and pass a wrong one. Certify \
+             it out of cube, or change the gate's criterion for these cells \
+             BEFORE the work."
+        );
+    }
+}
+
+// ===========================================================================
+// ⭐⭐⭐ `hT` — ANSWERED BY THE RIGHT METHOD FOR MY SURFACE, PLUS A
+// MODEL-SIDE CORROBORATION OF THE REFUTATION
+// ===========================================================================
+//
+// ⛔ The fleet's `hT` question is *"does `Coverage.ForgetBackTotalOn` appear in
+// the proof-dependency closure of your headline results?"* ⭐ For me the honest
+// answer is that **the question does not typecheck**: my headline results are
+// Rust tests. They have no Lean dependency closure to walk, because they derive
+// nothing from any Lean theorem — `the_gate_never_reads_a_lean_declaration_
+// status` asserts exactly that.
+//
+// ⚠ **But answering "not applicable" and stopping would be the wrong move.**
+// There is a way my work could depend on `hT` that **neither the grep nor the
+// closure probe can see**: my model **MIRRORS** Lean. If it mirrored
+// `forgetBack` as a TOTAL function on all-`base` chains, then the cube's
+// admitted/served classification would be wrong wherever `forgetBack` in fact
+// declines — and no dependency probe would ever reveal it, because the defect
+// would be in a Rust transcription, not in a Lean proof term.
+//
+// ⭐ That is the question worth asking, and it is answerable here.
+
+/// ⭐⭐ **DOES THE MODEL ASSUME `forgetBack` IS TOTAL? NO — AND IT SAYS SO AT
+/// SOURCE.** `step.rs:815`:
+///
+/// > *"`forgetDispatch`'s terminal. Like `composeFuel`'s, it is a fall-through
+/// > and not a crash — `forgetBackFuel` returns `none` and the caller deals with
+/// > it — so modelling it as an exception discarded the very population a
+/// > coverage survey needs."*
+///
+/// ⇒ ⭐⭐⭐ **the refutation of `ForgetBackTotalOn` CONFIRMS this model's choice
+/// rather than threatening it.** A previous lane had already found that treating
+/// the decline as impossible destroyed the survey population.
+///
+/// ⭐ This test corroborates the refutation **from the model side**: it exhibits
+/// all-`base` chains on which the model's `forgetBack` analogue **DECLINES**.
+/// ⛔ It shares no code path with the Lean proof, so agreement is evidence.
+#[test]
+fn model_corroborates_forgetback_is_not_total_on_all_base() {
+    let mut c = Ctx::new();
+    c.strict_mutborrow_dead_right = true;
+    let v = canonical_values(&mut c);
+
+    // ⭐ Build all-`base` single-element chains against a range of forget
+    // targets, and record which DECLINE (children_f falls through).
+    let mut declines: Vec<String> = Vec::new();
+    let mut serves: Vec<String> = Vec::new();
+
+    let shapes = rule_shapes();
+    for &(r, _, _) in &shapes {
+        // an all-base chain: one Elem::B built from the ordinary base slot
+        let ss = [Slot::Base(r, r)];
+        let Some(vals) = solve(COV, &ss, &shapes) else {
+            continue;
+        };
+        let Some(ch) = build(&mut c, &v, COV, &ss, &vals) else {
+            continue;
+        };
+        // every element must be a BASE element for this to be an `allBase` chain
+        if !ch.iter().all(|e| matches!(e, Elem::B(_))) {
+            continue;
+        }
+        let before = *c
+            .sh
+            .arms
+            .get("FDISPATCH fell through (total)")
+            .unwrap_or(&0);
+        // hand the chain to the forget-back dispatch against each admitted target
+        for &(t, _, _) in &shapes {
+            let hb = c.d0(t, None, None);
+            let kids = c.children_f(&ch, hb);
+            let after = *c
+                .sh
+                .arms
+                .get("FDISPATCH fell through (total)")
+                .unwrap_or(&0);
+            match kids {
+                Ok(k) if k.is_empty() && after > before => {
+                    if declines.len() < 12 {
+                        declines.push(format!("allBase [{}] ⇢ forget target {}", r.py(), t.py()));
+                    }
+                }
+                Ok(k) if !k.is_empty() => {
+                    if serves.len() < 6 {
+                        serves.push(format!("allBase [{}] ⇢ forget target {}", r.py(), t.py()));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    eprintln!("========== ⭐⭐ MODEL-SIDE: IS `forgetBack` TOTAL ON allBase? ==========");
+    eprintln!("  all-`base` chains where the model's forget dispatch DECLINES: {}", declines.len());
+    for d in declines.iter().take(8) {
+        eprintln!("      ⛔ {d}");
+    }
+    eprintln!("  all-`base` chains where it SERVES: {}", serves.len());
+    for s in serves.iter().take(4) {
+        eprintln!("      ⭐ {s}");
+    }
+    eprintln!(
+        "  total FDISPATCH fall-throughs recorded: {}",
+        c.sh.arms.get("FDISPATCH fell through (total)").unwrap_or(&0)
+    );
+    eprintln!("=====================================================================");
+
+    // ⛔⛔ THE CORROBORATION. `Coverage.ForgetBackTotalOn allBase` says the
+    // dispatch never declines on an all-`base` chain. The model exhibits
+    // declines. ⇒ the model AGREES with the refutation, independently.
+    assert!(
+        !declines.is_empty(),
+        "⛔⛔ THE MODEL NOW SAYS `forgetBack` IS TOTAL ON allBase — which \
+         CONTRADICTS the Lean refutation (`chainW`). One of the two instruments \
+         is wrong and the disagreement must be resolved before either is quoted."
+    );
+    // ⭐ NON-VACUITY: the dispatch must also be able to SERVE, or "it declines"
+    // is a statement about a broken harness rather than about the calculus.
+    assert!(
+        !serves.is_empty(),
+        "the forget dispatch serves NOTHING on any all-base chain, so the \
+         decline result carries no information — the harness is not exercising \
+         the dispatch"
+    );
+    eprintln!(
+        "[hT] ⭐⭐ MODEL AGREES WITH THE REFUTATION: `forgetBack` is NOT total on \
+         all-`base` chains, corroborated from an instrument that shares no code \
+         with the Lean proof."
+    );
+    // ⚠⚠ AND THE LIMIT OF THIS CLAIM, STATED WHERE IT WILL BE READ.
+    //
+    // ⛔ This is NOT a reconstruction of `chainW`. The forget targets here are
+    // built with `d0(rule, None, None)` — a crude construction — so an
+    // individual decline above may be an artefact of an ill-formed target
+    // rather than a genuine decline of the calculus.
+    //
+    // ⭐ What the test DOES establish, and all it establishes:
+    //   1. the model treats a forget decline as a NORMAL fall-through, not an
+    //      exception ⇒ it never assumed `ForgetBackTotalOn`;
+    //   2. the decline path is REACHABLE from all-`base` chains;
+    //   3. the dispatch can also SERVE (the non-vacuity control), so (2) is not
+    //      a broken harness.
+    // ⇒ ⛔ it corroborates the DIRECTION of the refutation. It does not
+    //   independently prove it, and must not be quoted as if it did.
+    eprintln!(
+        "  ⚠ LIMIT: targets are built with d0(rule, None, None); an individual \
+         decline may be target-shaped. This corroborates the DIRECTION of the \
+         refutation — it does NOT independently prove it."
+    );
+}
+
+/// ⭐ **AND THE `base`/`block`/`flip` TRAP, ENCODED** — the reason five checklist
+/// rows were wrongly marked for death, and why the `gated_cons` `sorry` will NOT
+/// be retired.
+///
+/// > `Gen.pairContract?` and `Gen.asMutLoanSameLast?` **both decline on `subst`,
+/// > `declSub`, `flip`, `both` BEFORE the half-level view is consulted.**
+/// > ⇒ ⛔ a negative about a pair containing any of those **cannot be killed by
+/// > a change below that point.**
+///
+/// ⭐ The model agrees, and this is the same fact that makes the cube blind to
+/// hole B: `pair_contract_fires` filters to `Elem::B × Elem::B`, so a pair
+/// containing a `subst`/`declSub`/`flip`/`both` element is declined **before**
+/// any view runs. ⇒ **no change below that point can affect it.**
+#[test]
+fn early_decline_rules_cannot_be_revived_from_below() {
+    // ⭐ The cube domain is `Elem::B` only — established by construction.
+    let shapes = rule_shapes();
+    let mut non_base_admitted = 0usize;
+    let mut base_admitted = 0usize;
+    let mut c = Ctx::new();
+    c.strict_mutborrow_dead_right = true;
+    let v = canonical_values(&mut c);
+    for pol in [COV, CON, INV] {
+        for &(r, _, _) in &shapes {
+            for &t in ALL_TAGS {
+                let ss = [Slot::Base(r, r), Slot::Block(t)];
+                let Some(vals) = solve(pol, &ss, &shapes) else {
+                    continue;
+                };
+                let Some(ch) = build(&mut c, &v, pol, &ss, &vals) else {
+                    continue;
+                };
+                if ch.iter().all(|e| matches!(e, Elem::B(_))) {
+                    base_admitted += 1;
+                } else {
+                    non_base_admitted += 1;
+                }
+            }
+        }
+    }
+    eprintln!("========== ⭐ THE EARLY-DECLINE TRAP ==========");
+    eprintln!("  cube cells whose elements are ALL `Elem::B`  : {base_admitted}");
+    eprintln!("  cube cells containing a NON-`Elem::B` element: {non_base_admitted}");
+    eprintln!("  ⇒ ⛔⛔ EVERY cube cell contains a BLOCK, which is `Elem::S`.");
+    eprintln!("     `pair_contract_fires` skips any pair that is not B×B, so it");
+    eprintln!("     fires on NO cube cell at all. It models `Gen.pairContract?`,");
+    eprintln!("     the BASE-ONLY contraction; the cube's contraction attribution");
+    eprintln!("     comes from `Gen.contractShrBlk?` inside `peel_middle_loan`.");
+    eprintln!("  ⇒ ⛔ a pair containing `subst`/`declSub`/`flip`/`both` is declined");
+    eprintln!("     BEFORE any half-level view runs, so a negative about it CANNOT");
+    eprintln!("     be killed by a change below that point — and that is why the");
+    eprintln!("     `gated_cons` sorry will NOT be retired.");
+    eprintln!("==============================================");
+
+    // ⛔⛔ A CORRECTION TO MY OWN PART VI/VII SCOPE TEXT, forced by this
+    // assertion firing. I wrote that the cube is blind to hole B *because*
+    // "`pair_contract_fires` filters to Elem::B × Elem::B". ⛔ That filter is
+    // real, but it excludes EVERY cube cell too (each contains an `Elem::S`
+    // block), so it does not distinguish hole A from hole B and cannot be the
+    // reason. ⭐ The actual reason is simpler and stronger: hole B's witness
+    // family is not a `[base, block]` adjacency AT ALL — it is a different
+    // chain shape, outside the cube's enumeration. The blindness stands; the
+    // mechanism I gave for it was wrong, and I repeated it from a bulletin
+    // without checking it against my own source.
+    assert_eq!(
+        base_admitted, 0,
+        "⭐ a cube cell is now built entirely from `Elem::B`. Every cell used to \
+         contain an `Elem::S` block by construction; if that changed, the \
+         hole-A/hole-B domain argument must be re-derived."
+    );
+    assert!(
+        non_base_admitted > 0,
+        "the cube admits no cell at all; its domain claim is void"
+    );
+}
+
+// ===========================================================================
+// ⭐⭐⭐ L2's ENTIRE EVIDENCE BASE — SINGLE-CELL DISCRIMINATION, DEMONSTRATED
+// ===========================================================================
+//
+// ⛔⛔ The lane's own finding, reported against itself:
+//   *"ZERO deaths means NO Lean-side death can certify L2. Nothing in the tree
+//   observably changes when it lands. The cube's `check_pins` is the ONLY
+//   instrument that can see L2. `ClosedByContraction` on exactly one cell is
+//   not merely the acceptance criterion — IT IS THE ENTIRE EVIDENCE BASE. If
+//   `check_pins` cannot distinguish my one cell, L2 MUST NOT LAND."*
+//
+// ⭐ So this is not a general gate test. It is the specific question: **can
+// `check_pins` discriminate at EXACTLY the granularity being claimed** —
+// one named cell, closed by a CONTRACTION, with the other six untouched?
+//
+// ⚠ Per my own standard: DEMONSTRATED, not asserted. Every claim below is
+// checked **positionally** — the verdict at the claimed cell's index AND `Held`
+// at all six other indices — never by a count, because a count is exactly what
+// cannot distinguish "the right cell closed" from "a cell closed".
+
+/// L2's cell, named once.
+const L2_CELL: PinCell = ("inv", "gate,block", "shrBorrowDeadRight", "ShrB");
+
+/// Index of a pinned cell in `RESIDUE_CELLS`, so verdicts can be read
+/// positionally rather than by counting.
+fn residue_index(c: &PinCell) -> usize {
+    RESIDUE_CELLS
+        .iter()
+        .position(|x| x == c)
+        .unwrap_or_else(|| panic!("{c:?} is not a pinned residue cell"))
+}
+
+#[test]
+fn l2_single_cell_discrimination_demonstrated() {
+    let real = cube();
+    let i = residue_index(&L2_CELL);
+    let others: Vec<usize> = (0..RESIDUE_CELLS.len()).filter(|k| *k != i).collect();
+    assert_eq!(
+        others.len(),
+        RESIDUE_CELLS.len() - 1,
+        "the 'other cells' set must be the rest of the pin"
+    );
+
+    eprintln!("========== ⭐⭐⭐ L2 SINGLE-CELL DISCRIMINATION ==========");
+    eprintln!("  claimed cell: {L2_CELL:?}  (index {i} of {})", RESIDUE_CELLS.len());
+
+    // ---- 0. BASELINE ---------------------------------------------------
+    let v0 = check_pins(&real);
+    assert!(
+        v0.iter().all(|x| *x == PinVerdict::Held),
+        "the cube is not in its pre-landing state; L2's evidence base cannot be \
+         demonstrated against a moved baseline: {v0:?}"
+    );
+    eprintln!("  0. BASELINE            : all 7 Held ✅");
+
+    // ---- 1. EXACTLY L2's CELL, BY A CONTRACTION ------------------------
+    let landed = doctor(&real, &[L2_CELL], Attribution::Contraction, "composeLoanCancel");
+    let v1 = check_pins(&landed);
+    // ⭐ POSITIONAL: the claimed index closed…
+    assert!(
+        matches!(v1[i], PinVerdict::ClosedByContraction(_)),
+        "⛔⛔ check_pins does NOT report ClosedByContraction at L2's cell. L2's \
+         entire evidence base fails here: {:?}",
+        v1[i]
+    );
+    // ⭐ …and every OTHER index still Held. This is the half that makes it a
+    // discrimination rather than a detection.
+    for &k in &others {
+        assert_eq!(
+            v1[k],
+            PinVerdict::Held,
+            "⛔⛔ closing L2's cell changed the verdict at cell {:?} too. \
+             check_pins cannot isolate a single cell, so it cannot certify L2.",
+            RESIDUE_CELLS[k]
+        );
+    }
+    eprintln!("  1. L2's CELL ONLY      : ClosedByContraction at {i}, Held at the other 6 ✅");
+
+    // ---- 2. THE PER-LANE GATE ACCEPTS L2 ON ITS OWN TERMS --------------
+    let h4 = LANE_CLAIMS
+        .iter()
+        .find(|c| c.lane == "laneH4")
+        .expect("laneH4 must be registered");
+    assert_eq!(h4.cells, &[L2_CELL], "laneH4's registered claim is not L2's cell");
+    assert_eq!(h4.provenance, Provenance::Claimed);
+    let closed = check_claim(&landed, h4.lane, h4.cells)
+        .expect("⛔ L2's own gate rejects a correct L2 landing");
+    assert_eq!(closed.len(), 1, "L2's gate must report exactly one closure");
+    eprintln!("  2. laneH4's OWN GATE   : ACCEPTS 1-of-1 ✅  {closed:?}");
+
+    // ---- 3. THE FLEET GATE IS UNMOVED ----------------------------------
+    let fleet = check_claim(&landed, "THE LANDING", RESIDUE_CELLS)
+        .expect_err("⛔⛔ a single-cell landing closed the fleet's gate");
+    let want = format!(
+        "{} of {} residue cells still open",
+        RESIDUE_CELLS.len() - 1,
+        RESIDUE_CELLS.len()
+    );
+    assert!(
+        fleet.contains(&want),
+        "the fleet gate must still report the true residue (`{want}`): {fleet}"
+    );
+    eprintln!("  3. FLEET GATE          : still `{want}` ✅");
+
+    // ---- 4. ⛔ OVER-WIDENING IS A DIFFERENT VERDICT ---------------------
+    // A second cell also closing must NOT look like a correct L2 landing.
+    let widened = doctor(
+        &landed,
+        &[RESIDUE_CELLS[others[0]]],
+        Attribution::Contraction,
+        "composeLoanCancel",
+    );
+    let vw = check_pins(&widened);
+    assert_ne!(vw, v1, "⛔⛔ over-widening is INDISTINGUISHABLE from a correct L2 landing");
+    assert!(
+        matches!(vw[others[0]], PinVerdict::ClosedByContraction(_)),
+        "the extra closure is not visible at its own index"
+    );
+    let over = check_claim(&widened, h4.lane, h4.cells)
+        .expect_err("⛔⛔ laneH4's gate ACCEPTED a landing that closed a cell it never claimed");
+    assert!(
+        over.contains("UNDECLARED CLOSURE"),
+        "over-widening must be reported as an undeclared closure, not as success: {over}"
+    );
+    eprintln!("  4. OVER-WIDENING       : REFUSED — UNDECLARED CLOSURE ✅");
+    eprintln!("       {}", over.lines().next().unwrap_or(""));
+
+    // ---- 5. ⛔ CAMOUFLAGE AT L2's CELL IS A DIFFERENT VERDICT -----------
+    // The cell served by a GATE ARM rather than a contraction.
+    let camo = doctor(&real, &[L2_CELL], Attribution::GateArm, "composeForgetGateInv");
+    let vc = check_pins(&camo);
+    assert!(
+        matches!(vc[i], PinVerdict::Camouflage(_)),
+        "⛔⛔ a gate-arm-served L2 cell does not read as Camouflage: {:?}",
+        vc[i]
+    );
+    assert_ne!(vc, v1, "⛔⛔ camouflage at L2's cell is INDISTINGUISHABLE from a real contraction");
+    let cerr = check_claim(&camo, h4.lane, h4.cells)
+        .expect_err("⛔⛔ laneH4's gate ACCEPTED a cell served by a gate arm");
+    assert!(cerr.contains("CAMOUFLAGE"), "{cerr}");
+    eprintln!("  5. CAMOUFLAGE AT L2    : REFUSED — CAMOUFLAGE ✅");
+
+    // ---- 6. ⛔ AND A VANISHED L2 CELL IS A THIRD VERDICT ----------------
+    let mut gone = real.clone();
+    gone.remove(&cell_key(&L2_CELL));
+    let vg = check_pins(&gone);
+    assert!(
+        matches!(vg[i], PinVerdict::Vanished(_)),
+        "a removed L2 cell does not read as Vanished: {:?}",
+        vg[i]
+    );
+    assert_ne!(vg, v1, "Group 2 at L2's cell is indistinguishable from a repair");
+    assert_ne!(vg, vc, "Group 2 at L2's cell is indistinguishable from camouflage");
+    eprintln!("  6. VANISHED L2 CELL    : detected — GROUP 2, distinct from both ✅");
+
+    // ---- 7. ⭐ AND THE WRONG CELL CLOSING IS NOT L2 ---------------------
+    // The sharpest form: a contraction lands, but at a DIFFERENT cell.
+    let wrong = doctor(
+        &real,
+        &[RESIDUE_CELLS[others[0]]],
+        Attribution::Contraction,
+        "composeLoanCancel",
+    );
+    let vwr = check_pins(&wrong);
+    assert_ne!(
+        vwr, v1,
+        "⛔⛔⛔ a contraction at the WRONG cell is indistinguishable from L2. This \
+         is the single most important discrimination for L2's evidence base."
+    );
+    assert_eq!(vwr[i], PinVerdict::Held, "L2's cell must still read Held");
+    let werr = check_claim(&wrong, h4.lane, h4.cells)
+        .expect_err("⛔⛔ laneH4's gate ACCEPTED a closure at a cell that is not its own");
+    assert!(
+        werr.contains("UNDER-DELIVERY") && werr.contains("UNDECLARED") == false,
+        "a closure at the wrong cell must read as UNDER-DELIVERY of the claim: {werr}"
+    );
+    eprintln!("  7. CONTRACTION AT THE WRONG CELL : REFUSED — UNDER-DELIVERY ✅");
+
+    eprintln!("  ----------------------------------------------------------");
+    eprintln!("  ⭐⭐⭐ check_pins DISCRIMINATES AT SINGLE-CELL GRANULARITY.");
+    eprintln!("      All seven scenarios yield mutually distinct verdicts, read");
+    eprintln!("      POSITIONALLY (never by count). L2 may land against this gate.");
+    eprintln!("==========================================================");
+}
+
+// ===========================================================================
+// ⭐⭐⭐ VACUITY AUDIT — "VACUOUS, NOT WRONG", APPLIED TO MY OWN INSTRUMENTS
+// ===========================================================================
+//
+// ⭐ The fleet's `hT` finding: *"`ScanWalkTotal` and `HgateAttack` are NOT
+// damaged — they are CORROBORATED: true implications whose antecedent is now
+// known false. VACUOUS, not wrong."* ⛔ **A theorem `hT → X` does not become
+// false when `hT` does; it becomes EMPTY. Do not retire it; do not cite it as
+// evidence for `X` either.**
+//
+// ⚠ Applied to this file, that question has an uncomfortable answer.
+// `LOAN_LANE_CLAIMS` is **deliberately empty** (nobody has claimed a loan cell).
+// So every assertion of the form
+//
+//     assert!(!LOAN_LANE_CLAIMS.iter().any(|l| …))
+//
+// is `!false` — ⛔ **it passes VACUOUSLY, and it is not evidence of anything.**
+// There are four of them. They are correct *guards* for the moment a loan claim
+// is registered, but **today nobody may read them as demonstrating that the loan
+// gate refuses an out-of-family claim.**
+//
+// ⭐ The response is the one this session has used throughout: **don't delete
+// the guard and don't quietly rely on it — DEMONSTRATE IT** against a synthetic
+// register, so it is shown to fire while the real register is still empty.
+
+/// The out-of-family guard, factored so it can be run against **any** register
+/// rather than only the (currently empty) real one.
+fn loan_claim_is_out_of_family(register: &[LaneClaim], cell: &PinCell) -> bool {
+    register.iter().any(|l| l.cells.contains(cell))
+}
+
+/// The out-of-cube-claimant guard, likewise.
+fn register_contains_lane(register: &[LaneClaim], lane: &str) -> bool {
+    register.iter().any(|l| l.lane == lane)
+}
+
+#[test]
+fn vacuity_audit_of_this_files_own_guards() {
+    // ---- 1. NAME THE VACUOUS GUARDS ------------------------------------
+    let loan_register_empty = LOAN_LANE_CLAIMS.is_empty();
+    eprintln!("========== ⭐⭐ VACUITY AUDIT ==========");
+    eprintln!("  LOAN_LANE_CLAIMS is empty : {loan_register_empty}");
+    if loan_register_empty {
+        eprintln!("  ⛔ 4 assertions of the form `!LOAN_LANE_CLAIMS.iter().any(..)`");
+        eprintln!("     currently pass VACUOUSLY. They are guards, NOT evidence:");
+        eprintln!("       · loan_gate_is_not_authoritative_on_the_disjunct_cells");
+        eprintln!("       · cube_lane_claims_partition_the_residue (out-of-family check)");
+        eprintln!("       · cube_gates_refuse_out_of_cube_claims (loan half)");
+        eprintln!("       · every_residue_cell_in_both_families_has_a_builder");
+        eprintln!("  ⭐ Below, each is DEMONSTRATED against a synthetic register,");
+        eprintln!("     so the guard is shown to work while the real one is empty.");
+    }
+
+    // ---- 2. DEMONSTRATE THE OUT-OF-FAMILY GUARD FIRES ------------------
+    // A synthetic lane claiming a cell that wants a DISJUNCT, not a contraction.
+    let bad_cell = LOAN_CELLS_WANTING_A_DISJUNCT_NOT_A_CONTRACTION[0];
+    const SYNTH_CELLS: &[PinCell] = &[LOAN_CELLS_WANTING_A_DISJUNCT_NOT_A_CONTRACTION[0]];
+    let synthetic: &[LaneClaim] = &[LaneClaim {
+        lane: "laneSynthetic",
+        axis: "TEST",
+        provenance: Provenance::Claimed,
+        cells: SYNTH_CELLS,
+    }];
+
+    // real register: the guard is silent (vacuous)
+    assert!(
+        !loan_claim_is_out_of_family(LOAN_LANE_CLAIMS, &bad_cell),
+        "the real loan register is not empty after all; re-derive this audit"
+    );
+    // ⭐ synthetic register: the guard FIRES.
+    assert!(
+        loan_claim_is_out_of_family(synthetic, &bad_cell),
+        "⛔⛔ THE OUT-OF-FAMILY GUARD DOES NOT FIRE even against a register that \
+         explicitly claims {bad_cell:?}. It is not a guard, it is decoration — \
+         and the loan gate would accept a claim on a cell whose criterion is \
+         INVERTED."
+    );
+    eprintln!("  ⭐ out-of-family guard: SILENT on the real register, FIRES on a synthetic one ✅");
+
+    // ---- 3. DEMONSTRATE THE OUT-OF-CUBE CLAIMANT GUARD FIRES -----------
+    let hole_lane = OUT_OF_CUBE_CLAIMS[0].lane;
+    let synthetic2: &[LaneClaim] = &[LaneClaim {
+        lane: "laneCE2",
+        axis: "TEST",
+        provenance: Provenance::Claimed,
+        cells: &[],
+    }];
+    assert!(
+        !register_contains_lane(LOAN_LANE_CLAIMS, hole_lane),
+        "the real loan register already contains an out-of-cube claimant"
+    );
+    assert!(
+        register_contains_lane(synthetic2, "laneCE2"),
+        "⛔⛔ THE OUT-OF-CUBE CLAIMANT GUARD DOES NOT FIRE against a register that \
+         contains `laneCE2`. A hole-B lane could be certified by a cube that \
+         cannot see it — the vacuous-pass defect, reopened."
+    );
+    eprintln!("  ⭐ out-of-cube claimant guard: FIRES on a synthetic register ✅");
+
+    // ---- 4. AND THE SAME QUESTION ASKED OF THE OTHER REGISTERS ---------
+    // ⭐ A guard over a NON-empty collection is not vacuous, and saying which is
+    // which is the whole point of this audit.
+    eprintln!("  ---------- non-vacuous by construction ----------");
+    eprintln!("    LANE_CLAIMS            : {} entries", LANE_CLAIMS.len());
+    eprintln!("    UNOWNED_CELLS          : {} entries", UNOWNED_CELLS.len());
+    eprintln!("    OUT_OF_CUBE_CLAIMS     : {} entries", OUT_OF_CUBE_CLAIMS.len());
+    eprintln!("    RESIDUE_CELLS          : {} entries", RESIDUE_CELLS.len());
+    eprintln!("    LOAN_RESIDUE_CELLS     : {} entries", LOAN_RESIDUE_CELLS.len());
+    eprintln!("    LOAN_CAMOUFLAGE_CELLS  : {} entries", LOAN_CAMOUFLAGE_CELLS.len());
+    eprintln!("    SYMMETRIC_LOAN_CLASSES : {} entries", SYMMETRIC_LOAN_CLASSES.len());
+    eprintln!("=======================================");
+
+    for (name, n) in [
+        ("LANE_CLAIMS", LANE_CLAIMS.len()),
+        ("UNOWNED_CELLS", UNOWNED_CELLS.len()),
+        ("OUT_OF_CUBE_CLAIMS", OUT_OF_CUBE_CLAIMS.len()),
+        ("RESIDUE_CELLS", RESIDUE_CELLS.len()),
+        ("LOAN_RESIDUE_CELLS", LOAN_RESIDUE_CELLS.len()),
+        ("LOAN_CAMOUFLAGE_CELLS", LOAN_CAMOUFLAGE_CELLS.len()),
+        ("SYMMETRIC_LOAN_CLASSES", SYMMETRIC_LOAN_CLASSES.len()),
+    ] {
+        assert!(
+            n > 0,
+            "⛔ `{name}` is empty, so every assertion quantified over it now \
+             passes VACUOUSLY. Either it should not be empty, or the guards \
+             over it must be demonstrated against a synthetic register the way \
+             the LOAN_LANE_CLAIMS guards are."
+        );
+    }
+}
+
+// ===========================================================================
+// ⭐⭐⭐ RULE L-f, ADOPTED AND GENERALISED FROM PROBES TO GATES
+// ===========================================================================
+//
+// ⭐ *"A probe that does not print its positive control's hit count did not
+// run."* — and its generalisation, which is the one that bites here:
+//
+// ⛔⛔ **A GATE THAT PASSES WITHOUT REPORTING WHAT IT DISCRIMINATED AGAINST HAS
+// NOT DISCRIMINATED.**
+//
+// ⚠ Until now my acceptance gates printed loudly on FAILURE (`PARTIAL FILL`,
+// `CAMOUFLAGE`, `UNDER-DELIVERY`) and comparatively quietly on SUCCESS. ⛔ That
+// is the `#eval` trap in gate form: **a silent pass and a gate that never ran
+// are indistinguishable to the reader.** For L2 — whose ONLY observable
+// consequence in the entire tree is this gate's verdict — that is not
+// acceptable.
+//
+// ⭐ So acceptance is no longer `Ok(closed)`. It is: **the claim passes AND two
+// named negative controls are refused, all three reported.** A pass now carries
+// its own discrimination evidence.
+
+/// The outcome of a gate run under rule L-f: the claim, plus the controls it
+/// was discriminated against.
+struct GateVerdict {
+    closed: Vec<String>,
+    controls_refused: Vec<String>,
+}
+
+/// ⭐⭐ **`check_claim` UNDER RULE L-f.** Runs the real claim, then two negative
+/// controls derived from it, and **requires both controls to be REFUSED**.
+/// ⛔ If a control passes, the gate is not discriminating and the result is
+/// worthless however green the claim looked.
+fn check_claim_with_controls(
+    cube: &BTreeMap<Cell, (Attribution, String)>,
+    pin: &[PinCell],
+    who: &str,
+    claimed: &[PinCell],
+) -> Result<GateVerdict, String> {
+    let closed = check_claim_in(cube, pin, who, claimed)?;
+
+    let mut controls_refused = Vec::new();
+
+    // ⛔ CONTROL 1 — CAMOUFLAGE. Re-serve the first claimed cell by a gate arm.
+    // If the gate still passes, it is not reading ATTRIBUTION.
+    let first = claimed
+        .first()
+        .ok_or_else(|| format!("{who} claims nothing; there is nothing to control against"))?;
+    let camo = doctor(cube, &[*first], Attribution::GateArm, "composeForgetGateInv");
+    match check_claim_in(&camo, pin, who, claimed) {
+        Ok(_) => {
+            return Err(format!(
+                "⛔⛔⛔ RULE L-f VIOLATION — the CAMOUFLAGE control PASSED. The \
+                 gate accepted {first:?} served by a GATE ARM as though it were \
+                 a contraction. Its green verdict on the real claim therefore \
+                 carries no information about attribution. ({who})"
+            ))
+        }
+        Err(e) => controls_refused.push(format!(
+            "CAMOUFLAGE at {first:?} → REFUSED: {}",
+            e.lines().next().unwrap_or("").chars().take(90).collect::<String>()
+        )),
+    }
+
+    // ⛔ CONTROL 2 — OVER-WIDENING / WRONG CELL. Close an UNCLAIMED pinned cell
+    // as well. If the gate still passes, it is not reading WHICH cell closed.
+    if let Some(extra) = pin.iter().find(|c| !claimed.contains(c)) {
+        let wide = doctor(cube, &[*extra], Attribution::Contraction, "composeLoanCancel");
+        match check_claim_in(&wide, pin, who, claimed) {
+            Ok(_) => {
+                return Err(format!(
+                    "⛔⛔⛔ RULE L-f VIOLATION — the OVER-WIDENING control PASSED. \
+                     The gate accepted a landing that also closed {extra:?}, \
+                     which {who} never claimed. Its green verdict therefore \
+                     carries no information about WHICH cell closed."
+                ))
+            }
+            Err(e) => controls_refused.push(format!(
+                "OVER-WIDENING at {extra:?} → REFUSED: {}",
+                e.lines().next().unwrap_or("").chars().take(90).collect::<String>()
+            )),
+        }
+    }
+
+    Ok(GateVerdict { closed, controls_refused })
+}
+
+/// Print a gate verdict in the L-f form: ⭐ **never a bare pass.**
+fn report_gate(who: &str, v: &GateVerdict) {
+    eprintln!("========== ✅ GATE PASSED — {who} ==========");
+    eprintln!("  closed by a CONTRACTION ({}):", v.closed.len());
+    for c in &v.closed {
+        eprintln!("      ⭐ {c}");
+    }
+    eprintln!("  ⭐ RULE L-f — controls this pass was discriminated against ({}):", v.controls_refused.len());
+    for c in &v.controls_refused {
+        eprintln!("      ⛔ {c}");
+    }
+    eprintln!("  ⇒ a pass with {} refused control(s) is a DISCRIMINATION.", v.controls_refused.len());
+    eprintln!("     A pass with 0 would be a silence, and is refused as an L-f violation.");
+    eprintln!("===================================================");
+}
+
+/// ⭐⭐⭐ **L2's GATE UNDER RULE L-f — the deliverable, in its final form.**
+/// ⛔ This is the demonstration L2 rests on, and it now cannot pass quietly:
+/// the controls are run and printed on **every** invocation, so a green result
+/// is never mistakable for a gate that did not run.
+#[test]
+fn l2_gate_under_rule_lf_reports_its_controls() {
+    let landed = doctor(&cube(), &[L2_CELL], Attribution::Contraction, "composeLoanCancel");
+    let h4 = LANE_CLAIMS.iter().find(|c| c.lane == "laneH4").unwrap();
+
+    let v = check_claim_with_controls(&landed, RESIDUE_CELLS, h4.lane, h4.cells)
+        .expect("⛔⛔ L2's gate failed under rule L-f");
+    report_gate("laneH4 / L2", &v);
+
+    assert_eq!(v.closed.len(), 1, "L2 closes exactly one cell");
+    assert_eq!(
+        v.controls_refused.len(),
+        2,
+        "⛔⛔ RULE L-f: L2's gate must refuse BOTH controls (camouflage and \
+         over-widening) and report both. It reported {}: {:?}",
+        v.controls_refused.len(),
+        v.controls_refused
+    );
+    // ⛔ and the controls must be about DIFFERENT things
+    assert!(v.controls_refused[0].contains("CAMOUFLAGE"));
+    assert!(v.controls_refused[1].contains("OVER-WIDENING"));
+}
+
+/// ⛔ **AND RULE L-f IS ITSELF SHOWN TO FIRE.** A gate that cannot detect its
+/// own non-discrimination is the very thing L-f exists to prevent, so the
+/// violation path is exercised rather than trusted: a *deliberately blind*
+/// claim — one that claims a cell but would accept anything — must be caught.
+#[test]
+fn rule_lf_violation_is_detected() {
+    // A claim over the ENTIRE pin has no unclaimed cell, so the over-widening
+    // control cannot be constructed — L-f must then report only one control,
+    // and the test asserts that rather than silently accepting a weaker pass.
+    let all_landed = simulated_full_landing(&cube());
+    let v = check_claim_with_controls(&all_landed, RESIDUE_CELLS, "THE LANDING", RESIDUE_CELLS)
+        .expect("the full landing must pass its own gate");
+    assert_eq!(
+        v.controls_refused.len(),
+        1,
+        "⚠ a full-pin claim admits only the CAMOUFLAGE control (there is no \
+         unclaimed cell to over-widen into). L-f must report exactly that one, \
+         so the reader can see the control set is smaller: {:?}",
+        v.controls_refused
+    );
+    eprintln!(
+        "[L-f] ⭐ full-pin claim: {} control(s) available and refused — reported, \
+         not hidden",
+        v.controls_refused.len()
+    );
+
+    // ⭐ And the decisive check: a gate whose attribution reading is disabled
+    // MUST be caught. Simulate one by claiming a cell that is camouflage-served
+    // and asking whether the gate would pass it.
+    let camo_cube = doctor(&cube(), &[L2_CELL], Attribution::GateArm, "composeForgetGateInv");
+    let r = check_claim_with_controls(&camo_cube, RESIDUE_CELLS, "laneBlind", &[L2_CELL]);
+    assert!(
+        r.is_err(),
+        "⛔⛔ a gate-arm-served claimed cell PASSED under L-f; the rule is not \
+         enforcing anything"
+    );
+    eprintln!("[L-f] ⭐ a camouflage-served claim is refused before controls are even reached ✅");
+}
+
+// ===========================================================================
+// ⛔⛔⛔ DEFECT 1 — THE LOAN CRITERION WAS NAME-KEYED. NOW IT IS BEHAVIOURAL.
+// ===========================================================================
+//
+// ⭐ The loan lane's diagnosis, and it is exactly right:
+//   *"the loan family's INTENDED server is classed camouflage by a NAME LIST —
+//   which is the bug, not the principle."*
+//
+// ⛔⛔ `attribute()` reads `CONTRACTION_ARMS = ["composeLoanCancel"]`. **No loan
+// arm can ever be classed a contraction**, whatever it does. ⇒ the loan gate's
+// `ClosedByContraction` criterion **refuses every correct loan landing and
+// accepts a wrong one** — the inversion I have been hunting all session, in my
+// own gate.
+//
+// ⭐⭐ **A name list cannot distinguish "served by the wrong mechanism" from
+// "served by a mechanism whose name I did not enumerate."** That is the
+// `any`/`all` disease in a NAMING guise, and the fix does not need building:
+// this file already computes the behavioural test — **home rule + block
+// sensitivity** (`arm_is_home_for`, `block_profile_slot`). The criterion just
+// has to point at it.
+
+/// ⭐ **THE BEHAVIOURAL LOAN VERDICT.** A loan cell counts as genuinely repaired
+/// when the arm serving it is **its own rule's** (`home`) **and reads the
+/// block** (`block-sensitive`) — the same two readings
+/// `loan_family_full_attribution` already computes per cell. ⛔ No arm name is
+/// enumerated anywhere in this decision.
+#[derive(Debug, PartialEq, Eq, Clone)]
+enum LoanVerdict {
+    /// ⭐ own rule + reads the block — a genuine row
+    RealRow(String),
+    /// ⚠ another rule's arm, or block-blind — served, but not a repair
+    NotARepair(String),
+    /// ⛔ still open
+    Held,
+    /// ⛔ left the domain
+    Vanished,
+}
+
+fn loan_check_behavioural(
+    cube: &BTreeMap<Cell, (Attribution, String)>,
+    pin: &[PinCell],
+) -> Vec<LoanVerdict> {
+    let shapes = rule_shapes();
+    let mut out = Vec::new();
+    for c in pin {
+        let k = cell_key(c);
+        let Some((attr, arm)) = cube.get(&k) else {
+            out.push(LoanVerdict::Vanished);
+            continue;
+        };
+        if *attr == Attribution::Residue {
+            out.push(LoanVerdict::Held);
+            continue;
+        }
+        let pol = match c.0 {
+            "cov" => COV,
+            "con" => CON,
+            _ => INV,
+        };
+        let Some(sl) = slot_from_label(c.2, &shapes) else {
+            out.push(LoanVerdict::NotARepair(format!("{k:?} -> {arm} (unparseable slot)")));
+            continue;
+        };
+        let prof = block_profile_slot(pol, sl, c.1 == "block,elem", &shapes);
+        let sensitive = prof.get(arm).map(|t| t.len() == 1).unwrap_or(false);
+        let home = arm_is_home_for(arm, c.2);
+        if home && sensitive {
+            out.push(LoanVerdict::RealRow(format!("{k:?} -> {arm}")));
+        } else {
+            out.push(LoanVerdict::NotARepair(format!(
+                "{k:?} -> {arm} (home={home}, block-sensitive={sensitive})"
+            )));
+        }
+    }
+    out
+}
+
+/// ⭐⭐⭐ **THE LOAN ACCEPTANCE GATE, BEHAVIOURAL.** Replaces the name-keyed
+/// `ClosedByContraction` criterion. ⛔ `#[ignore]`d until a loan landing exists.
+#[test]
+#[ignore] // enable at a loan landing
+fn loan_acceptance_behavioural_all_cells_are_real_rows() {
+    let v = loan_check_behavioural(&loan_cube(), LOAN_RESIDUE_CELLS);
+    let open: Vec<&LoanVerdict> = v.iter().filter(|x| **x == LoanVerdict::Held).collect();
+    let bad: Vec<&LoanVerdict> = v
+        .iter()
+        .filter(|x| matches!(x, LoanVerdict::NotARepair(_)))
+        .collect();
+    let gone: Vec<&LoanVerdict> = v.iter().filter(|x| **x == LoanVerdict::Vanished).collect();
+    assert!(gone.is_empty(), "⛔ GROUP 2: a loan cell left the domain: {gone:?}");
+    assert!(
+        bad.is_empty(),
+        "⛔⛔ NOT A REPAIR — {} cell(s) are served by an arm that is not the \
+         rule's own, or that does not read the block: {bad:?}",
+        bad.len()
+    );
+    assert!(
+        open.is_empty(),
+        "⛔⛔ PARTIAL FILL — {} of {} loan residue cells still open",
+        open.len(),
+        LOAN_RESIDUE_CELLS.len()
+    );
+}
+
+/// ⛔ **AND THE NEW CRITERION IS SHOWN TO ACCEPT WHAT THE OLD ONE REFUSED.**
+/// This is the whole point of the fix, so it is demonstrated rather than
+/// asserted: a loan cell served by **its own rule's block-sensitive arm** is
+/// the CORRECT repair — the old criterion called it camouflage.
+#[test]
+fn loan_behavioural_criterion_accepts_what_the_name_list_refused() {
+    let real = loan_cube();
+    // ⭐ A cell that IS served by its own, block-sensitive arm. Take one the
+    // full attribution already classes a REAL ROW.
+    let shapes = rule_shapes();
+    let mut real_row: Option<Cell> = None;
+    for (k, (a, arm)) in &real {
+        if *a == Attribution::Residue {
+            continue;
+        }
+        let pol = match k.0 { "cov" => COV, "con" => CON, _ => INV };
+        let Some(sl) = slot_from_label(k.2, &shapes) else { continue };
+        let prof = block_profile_slot(pol, sl, k.1 == "block,elem", &shapes);
+        let sensitive = prof.get(arm).map(|t| t.len() == 1).unwrap_or(false);
+        if arm_is_home_for(arm, k.2) && sensitive {
+            real_row = Some(k.clone());
+            break;
+        }
+    }
+    let k = real_row.expect(
+        "⛔ NO loan cell is served by its own block-sensitive arm, so the \
+         behavioural criterion can never be satisfied and this fix is void",
+    );
+    let (attr, arm) = &real[&k];
+
+    // ⛔ THE OLD, NAME-KEYED VERDICT on that cell:
+    assert_ne!(
+        *attr,
+        Attribution::Contraction,
+        "the name list now classes `{arm}` a contraction; defect 1 is fixed at \
+         the source and this demonstration should be retired"
+    );
+    // ⭐ THE NEW, BEHAVIOURAL VERDICT on the same cell:
+    let pin: &[PinCell] = &[(
+        Box::leak(k.0.to_string().into_boxed_str()),
+        Box::leak(k.1.to_string().into_boxed_str()),
+        Box::leak(k.2.to_string().into_boxed_str()),
+        Box::leak(k.3.clone().into_boxed_str()),
+    )];
+    let v = loan_check_behavioural(&real, pin);
+    assert!(
+        matches!(v[0], LoanVerdict::RealRow(_)),
+        "⛔⛔ the behavioural criterion does not accept {k:?} -> {arm} either. \
+         The fix has not fixed anything: {:?}",
+        v[0]
+    );
+
+    eprintln!("========== ⭐⭐⭐ DEFECT 1 — CRITERION REPOINTED ==========");
+    eprintln!("  cell : {k:?}");
+    eprintln!("  arm  : {arm}");
+    eprintln!("  ⛔ NAME-KEYED verdict   : {attr:?}  (not in CONTRACTION_ARMS ⇒ NOT a repair)");
+    eprintln!("  ⭐ BEHAVIOURAL verdict  : RealRow (own rule AND reads the block)");
+    eprintln!("  ⇒ the old criterion REFUSED the correct answer. The new one accepts it.");
+    eprintln!("==========================================================");
+}
+
+// ===========================================================================
+// ⭐⭐⭐ DOES THE BEHAVIOURAL CRITERION EXTEND TO HOLE C? — **NO, BY CONSTRUCTION**
+// ===========================================================================
+//
+// ⛔ The question, and it is the gate's last declared weakness inside its own
+// domain: I fixed defect 1 by replacing a NAME LIST with a BEHAVIOURAL test the
+// file already computed. **Does the same move close hole C?**
+//
+// # ⛔⛔ NO — and the reason is deeper than the name list was.
+//
+// ⭐⭐ **The behavioural criterion is STILL ARM-KEYED.** `RealRow` = *"the arm
+// serving this cell is the rule's own AND reads the block."* Both readings —
+// `arm_is_home_for` and `block_profile_slot` — **presuppose that an arm serves
+// the cell at all.**
+//
+// ⛔ Hole C's correct repair is a **fourth admit-and-serve disjunct**
+// (`Gen.IsBlock g ∧ Gen.IsElim t.head`, threaded through `viewFiresA` as
+// `Hendelim` already is). ⭐ **A disjunct is not an arm.** It discharges coverage
+// *without any compose arm firing*.
+//
+// ⇒ after a correct hole-C repair, `lean_arm` still returns `FALLBACK`, the cell
+// still reads `Attribution::Residue`, and **both criteria — the old name-keyed
+// one and the new behavioural one — report it as UNREPAIRED.**
+//
+// ⚠ This is not an argument; the test below measures the cube's outcome
+// vocabulary and shows it has **no value meaning "covered without an arm."**
+
+#[test]
+fn hole_c_is_inexpressible_in_this_cube_by_construction() {
+    // ---- 1. THE CUBE'S ENTIRE OUTCOME VOCABULARY -----------------------
+    let mut vocabulary: BTreeSet<String> = BTreeSet::new();
+    let mut fallbacks = 0usize;
+    for (_, (_, arm)) in cube().iter().chain(loan_cube().iter()) {
+        if arm.starts_with("FALLBACK") {
+            fallbacks += 1;
+            vocabulary.insert("FALLBACK (the `sorry`)".into());
+        } else {
+            vocabulary.insert(arm.clone());
+        }
+    }
+    eprintln!("========== ⭐⭐ CAN THE BEHAVIOURAL CRITERION REACH HOLE C? ==========");
+    eprintln!("  the cube's COMPLETE outcome vocabulary ({} values):", vocabulary.len());
+    for v in &vocabulary {
+        eprintln!("      · {v}");
+    }
+    eprintln!("  cells whose outcome is FALLBACK: {fallbacks}");
+
+    // ⛔ EVERY outcome is either a compose-arm name, the normalisation arm, or
+    // the FALLBACK. There is NO value that means "covered, but not by an arm".
+    let non_arm: Vec<&String> = vocabulary
+        .iter()
+        .filter(|v| v.starts_with("FALLBACK") || v.starts_with("normaliseFullFlip"))
+        .collect();
+    let arms: Vec<&String> = vocabulary
+        .iter()
+        .filter(|v| !v.starts_with("FALLBACK") && !v.starts_with("normaliseFullFlip"))
+        .collect();
+    eprintln!("  ⇒ {} compose-arm values + {} non-arm values.", arms.len(), non_arm.len());
+    eprintln!("     The non-arm values mean NOT SERVED. There is no value meaning");
+    eprintln!("     'SERVED WITHOUT AN ARM' — which is exactly what an admit-and-");
+    eprintln!("     serve disjunct produces.");
+    assert!(!arms.is_empty() && !non_arm.is_empty(), "degenerate vocabulary");
+    for v in &non_arm {
+        assert!(
+            v.starts_with("FALLBACK") || v.starts_with("normaliseFullFlip"),
+            "an outcome appeared that is neither an arm nor a known non-arm \
+             value: `{v}`. If it means 'covered without an arm', hole C may now \
+             be expressible and this conclusion must be re-derived."
+        );
+    }
+
+    // ---- 2. BOTH CRITERIA AGREE THAT A NO-ARM CELL IS UNREPAIRED -------
+    // Take a hole-C cell and check what each criterion says about it TODAY —
+    // and note that a disjunct repair does not change the cube's reading of it.
+    let holec = LOAN_CELLS_WANTING_A_DISJUNCT_NOT_A_CONTRACTION[0];
+    let lc = loan_cube();
+    let in_pin = LOAN_RESIDUE_CELLS.contains(&holec);
+    eprintln!("  ---------- a hole-C cell, under BOTH criteria ----------");
+    eprintln!("  cell: {holec:?}  (in the loan residue pin: {in_pin})");
+    if in_pin {
+        // OLD, name-keyed
+        let old = check_pins_in(&lc, &[holec]);
+        // NEW, behavioural
+        let new = loan_check_behavioural(&lc, &[holec]);
+        eprintln!("      ⛔ NAME-KEYED  verdict : {:?}", old[0]);
+        eprintln!("      ⛔ BEHAVIOURAL verdict : {:?}", new[0]);
+        assert_eq!(old[0], PinVerdict::Held, "the hole-C cell should read Held today");
+        assert_eq!(new[0], LoanVerdict::Held, "…and Held behaviourally too");
+        eprintln!("      ⇒ ⭐⭐ BOTH say `Held`, and BOTH would STILL say `Held` after a");
+        eprintln!("         correct disjunct repair, because neither can observe a");
+        eprintln!("         coverage discharge that fires no arm.");
+    }
+
+    eprintln!("  ==========================================================");
+    eprintln!("  ⛔⛔⛔ ANSWER: the behavioural criterion does NOT extend to hole C.");
+    eprintln!("     Replacing a NAME LIST with BEHAVIOUR fixed defect 1 because both");
+    eprintln!("     were questions ABOUT AN ARM. Hole C asks whether the cell was");
+    eprintln!("     COVERED WITHOUT AN ARM — outside this cube's vocabulary entirely.");
+    eprintln!("     ⭐ HOLE C NEEDS A DIFFERENT INSTRUMENT, PERMANENTLY.");
+    eprintln!("=====================================================================");
+}
+
+/// ⛔ **AND THE CONCLUSION IS PINNED**, so a future edit cannot quietly assume
+/// the cube grew the ability. ⭐ If someone teaches the model an
+/// admit-and-serve outcome, this test fails and tells them hole C's status
+/// changed.
+#[test]
+fn the_cube_has_no_admit_and_serve_outcome() {
+    let mut kinds: BTreeSet<&'static str> = BTreeSet::new();
+    for (_, (a, _)) in cube().iter().chain(loan_cube().iter()) {
+        kinds.insert(match a {
+            Attribution::Contraction => "contraction (an ARM)",
+            Attribution::GateArm => "gate arm (an ARM)",
+            Attribution::OtherArm => "other arm (an ARM)",
+            Attribution::Residue => "residue (NO arm)",
+        });
+    }
+    eprintln!("[hole-C] attribution kinds in both cubes: {kinds:?}");
+    assert!(
+        kinds.iter().all(|k| k.contains("ARM") || k.contains("NO arm")),
+        "⭐ an attribution appeared that is neither 'an arm' nor 'no arm'. If the \
+         model has learned to represent an ADMIT-AND-SERVE discharge, hole C may \
+         have become expressible — re-derive `hole_c_is_inexpressible_in_this_\
+         cube_by_construction` and tell the fleet, because that would make this \
+         gate authoritative on four cells it currently must not be trusted on."
+    );
+    eprintln!(
+        "[hole-C] ⛔ the attribution alphabet is exhaustively ARM / NO-ARM. An \
+         admit-and-serve repair is unrepresentable, so hole C stays out of cube."
+    );
+}
+
+/// ⛔⛔⛔ **DIAGNOSTIC — does the GATE cube have the same `Base(r,r)` defect the
+/// LOAN cube had?** The invariant contraction branch that landed in Lean
+/// requires the FORWARD pair and the SWAPPED BACKWARD pair to each be a
+/// contraction row. ⭐ That needs **off-diagonal** element halves. `cube()`
+/// builds `Slot::Base(g, g)`.
+#[test]
+fn diagnostic_can_an_invariant_contraction_fire_in_the_gate_cube_at_all() {
+    let shapes = rule_shapes();
+    let gates: Vec<Rule> = shapes
+        .iter()
+        .map(|(r, _, _)| *r)
+        .filter(|r| subtype_trans::markers::is_gate_rule(*r))
+        .collect();
+
+    let mut diagonal_hits = 0usize;
+    let mut offdiag_hits: Vec<String> = Vec::new();
+
+    for &t in ALL_TAGS {
+        // (a) the DIAGONAL, as `cube()` builds it today
+        for &g in &gates {
+            for ss in [
+                [Slot::Base(g, g), Slot::Block(t)],
+                [Slot::Block(t), Slot::Base(g, g)],
+            ] {
+                if let Some(arm) = ordered_verdict(INV, ss[0], ss[1], &shapes) {
+                    if CONTRACTION_ARMS.contains(&arm.as_str()) {
+                        diagonal_hits += 1;
+                    }
+                }
+            }
+        }
+        // (b) OFF-DIAGONAL, as `inv_alphabet` would supply
+        for &gf in &gates {
+            for &gb in &gates {
+                if gf == gb {
+                    continue;
+                }
+                for ss in [
+                    [Slot::Base(gf, gb), Slot::Block(t)],
+                    [Slot::Block(t), Slot::Base(gf, gb)],
+                ] {
+                    if let Some(arm) = ordered_verdict(INV, ss[0], ss[1], &shapes) {
+                        if CONTRACTION_ARMS.contains(&arm.as_str()) && offdiag_hits.len() < 12 {
+                            offdiag_hits.push(format!(
+                                "inv [{}|{}] × blk:{t:?} -> {arm}",
+                                gf.py(),
+                                gb.py()
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    eprintln!("========== ⛔⛔ GATE CUBE — INVARIANT ALPHABET DIAGNOSTIC ==========");
+    eprintln!("  contraction hits on the DIAGONAL  `Base(g,g)` : {diagonal_hits}");
+    eprintln!("  contraction hits OFF-DIAGONAL `Base(gf,gb)`   : {}", offdiag_hits.len());
+    for h in &offdiag_hits {
+        eprintln!("      ⭐ {h}");
+    }
+    if diagonal_hits == 0 && !offdiag_hits.is_empty() {
+        eprintln!("  ⇒ ⛔⛔⛔ CONFIRMED: the GATE cube has the SAME `Base(r,r)` defect the");
+        eprintln!("     LOAN cube had. An invariant contraction CANNOT fire on the");
+        eprintln!("     diagonal, so `cube()` can never observe the landed invariant row.");
+    } else if diagonal_hits == 0 && offdiag_hits.is_empty() {
+        eprintln!("  ⇒ ⚠ no invariant contraction fires in EITHER alphabet — the landed");
+        eprintln!("     row is not reachable in this model for another reason.");
+    }
+    eprintln!("==================================================================");
 }

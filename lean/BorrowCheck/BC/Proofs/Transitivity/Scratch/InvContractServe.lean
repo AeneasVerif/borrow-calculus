@@ -326,5 +326,110 @@ theorem leftForget_declines_shrLoanDeadLeft {a m : Value} {τ τ' : Value}
 #print axioms gateReplay_declines_shrLoanRight
 #print axioms leftForget_declines_shrLoanDeadLeft
 
+
+/-! ## §6 — ⭐⭐⭐ THE ALLOCATED CUBE CELL: `("inv","gate,block","shrBorrowDeadRight","ShrB")`
+
+⭐ `Gen.contractShrBlk?` (`Step/BlockCancel.lean:62`) has
+`| invariant _ _ => exact none`.  This section builds the body that branch needs,
+as a **standalone declaration with the same obligations** (`WallDispatch`
+precedent), so the held file is opened once and only when the construction is
+known to typecheck.
+
+⭐⭐ **Both ingredients are already mine:**
+* the forward half is `BlockCtorScope.contractShrGateBlk`'s construction verbatim
+  — the gate's `ForgettableT` premise is **reused**, so `comp₃` is charged
+  nothing;
+* ⭐ the backward half is **free by `InvContractRow`'s ENTRY-2 insight**: the
+  cube's cell is `Slot::Base(g, g)`, so the invariant gate element's *backward*
+  half is also a `shrBorrowDeadRight`, and its target `a` is therefore a
+  `.shrBorrow` — whose `ForgettableT` is the **nullary** `ForgettableT.shrBorrow`.
+  ⇒ the backward gate is rebuilt at `b` with **no transport and no composition**.
+
+⚠ `hcmb` is taken as a hypothesis here; in the branch it is
+`Subtype.toCompat hD h.denote.out_inv.1.toProp hwm`, the same way the covariant
+arm obtains it from `h.denote.out_cov`. -/
+
+/-- ⭐⭐⭐ **The invariant `[gate, block]` shared contraction.**  One element
+    replacing the pair, with the pair's endpoints, at `invariant`. -/
+noncomputable def contractShrGateBlkInv {a m b : Value}
+    {ag aw bw : Option Lifetime} {ta tw sw : Value}
+    (hD : D.WellFormed)
+    -- the invariant GATE element's two halves, both `shrBorrowDeadRight`
+    (hvm : m = .shrBorrow ag tw) (hdg : LftDead Γ ag)
+    (hfg : ForgettableT D Δ Γ false a) (hcg : Compat D a (.shrBorrow ag tw))
+    (hva : a = .shrBorrow aw ta) (hda : LftDead Γ aw)
+    (hfa : ForgettableT D Δ Γ false m) (hca : Compat D m (.shrBorrow aw ta))
+    -- the BLOCK's shared-borrow view, as `Gen.asShrBorrowF?` returns it
+    (hwb : b = .shrBorrow bw sw) (hcomp : LftEq Γ ag bw)
+    (hcmb : Compat D m b) :
+    SubtypeVT D Δ Γ .invariant a b :=
+  .invariant
+    (.shrBorrowDeadRight hwb (LftDead.leDead hdg hcomp.2) hfg
+      (hwb ▸ Compat.trans (hvm ▸ hcg) hcmb))
+    (.shrBorrowDeadRight hva hda (ForgettableT.shrBorrow hwb)
+      (Compat.trans hcmb.symm (hva ▸ hca)))
+
+/-- ⭐⭐ **The measure obligation of the cell, discharged.**  `comp₁` and `comp₃`
+    are `≤` and the strict drop is `comp₂` — `0 < h.declSize`, i.e. *"the right
+    element is a block"* — exactly as in the covariant twin.
+
+    ⭐ The forward half **reuses** the gate's `ForgettableT` verbatim, so it costs
+    what it cost; the backward half is a **leaf** (`ForgettableT.shrBorrow`, size
+    1), so it costs 2 against the original backward gate's `1 + hfa.size ≥ 2`.
+    ⇒ the invariant element is **no larger than the gate element it replaces**. -/
+theorem contractShrGateBlkInv_measure {a m b : Value}
+    {ag aw bw : Option Lifetime} {ta tw sw : Value}
+    (hD : D.WellFormed)
+    (hvm : m = .shrBorrow ag tw) (hdg : LftDead Γ ag)
+    (hfg : ForgettableT D Δ Γ false a) (hcg : Compat D a (.shrBorrow ag tw))
+    (hva : a = .shrBorrow aw ta) (hda : LftDead Γ aw)
+    (hfa : ForgettableT D Δ Γ false m) (hca : Compat D m (.shrBorrow aw ta))
+    (hwb : b = .shrBorrow bw sw) (hcomp : LftEq Γ ag bw)
+    (hcmb : Compat D m b) :
+    (contractShrGateBlkInv hD hvm hdg hfg hcg hva hda hfa hca hwb hcomp
+        hcmb).npromo
+      ≤ (SubtypeVT.invariant (SubtypeT.shrBorrowDeadRight hvm hdg hfg hcg)
+          (SubtypeT.shrBorrowDeadRight hva hda hfa hca)).npromo ∧
+    (contractShrGateBlkInv hD hvm hdg hfg hcg hva hda hfa hca hwb hcomp
+        hcmb).size
+      ≤ (SubtypeVT.invariant (SubtypeT.shrBorrowDeadRight hvm hdg hfg hcg)
+          (SubtypeT.shrBorrowDeadRight hva hda hfa hca)).size := by
+  have hfp : 0 < hfa.size := by
+    cases hfa <;> simp only [ForgettableT.size] <;> omega
+  constructor
+  · simp only [contractShrGateBlkInv, SubtypeVT.npromo, SubtypeT.npromo,
+      ForgettableT.npromo]
+    omega
+  · simp only [contractShrGateBlkInv, SubtypeVT.size, SubtypeT.size,
+      ForgettableT.size]
+    omega
+
+/-- ⭐ **The node obligation**: the invariant element's nodes are the forward
+    gate's, verbatim, and the backward half contributes none. -/
+theorem contractShrGateBlkInv_nodes {a m b : Value}
+    {ag aw bw : Option Lifetime} {ta tw sw : Value}
+    (hD : D.WellFormed)
+    (hvm : m = .shrBorrow ag tw) (hdg : LftDead Γ ag)
+    (hfg : ForgettableT D Δ Γ false a) (hcg : Compat D a (.shrBorrow ag tw))
+    (hva : a = .shrBorrow aw ta) (hda : LftDead Γ aw)
+    (hfa : ForgettableT D Δ Γ false m) (hca : Compat D m (.shrBorrow aw ta))
+    (hwb : b = .shrBorrow bw sw) (hcomp : LftEq Γ ag bw)
+    (hcmb : Compat D m b) :
+    List.Sublist
+      (contractShrGateBlkInv hD hvm hdg hfg hcg hva hda hfa hca hwb hcomp
+        hcmb).nodes
+      (SubtypeVT.invariant (SubtypeT.shrBorrowDeadRight hvm hdg hfg hcg)
+          (SubtypeT.shrBorrowDeadRight hva hda hfa hca)).nodes := by
+  simp only [contractShrGateBlkInv, SubtypeVT.nodes_invariant,
+    SubtypeT.nodes, SubtypeT.skel, ForgettableT.nodes, ForgettableT.skel,
+    DerivSkel.nodes_ordinary .shrBorrowDeadRight rfl, DerivSkel.nodes,
+    List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil,
+    List.append_nil]
+  exact (List.Sublist.refl _).trans (List.sublist_append_left _ _)
+
+#print axioms contractShrGateBlkInv
+#print axioms contractShrGateBlkInv_measure
+#print axioms contractShrGateBlkInv_nodes
+
 end InvContractServe
 end BorrowCheck.BC
