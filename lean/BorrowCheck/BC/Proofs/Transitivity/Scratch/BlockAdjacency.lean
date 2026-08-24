@@ -423,10 +423,14 @@ value is the block's left endpoint, so the two compose.
   form `_ + 1`, and none of the three passes fires here, so this reduces even
   though the fuel is symbolic and the declaration is not concrete.
 * Each `composeX` is `match <view> with | none => none | some => …`, so a
-  declining view makes the guard decline definitionally.  Eighteen of the
-  nineteen are `rfl`; only `composeLoanCancel` needs the two block-redex lemmas
-  of `Scratch/BlockComparison.lean` §8, because `Gen.pairContract?` hides its
-  answer behind a classical `dite`. -/
+  declining view makes the guard decline definitionally.  **Seventeen** of the
+  nineteen conjuncts are `rfl` — counted off the `refine` term of
+  `introBlock_reaches_fallthrough` itself, which is
+  `⟨rfl ×8, ?_, rfl ×9, ?_⟩` — the ninth being R1's positive
+  `asMutLoanSame?` fact, and only `composeLoanCancel` needing the two block-redex
+  lemmas of `Scratch/BlockComparison.lean` §8, because `Gen.pairContract?` hides
+  its answer behind a classical `dite`.  ⛔ This said *"Eighteen of the nineteen
+  are `rfl`"*: correct before R1's fold, off by one since. -/
 
 section FallThrough
 variable {T_d : TypeDecl} {α₀ : Option Lifetime} {σ₀ : Value}
@@ -546,29 +550,40 @@ theorem introBlock_reaches_fallthrough
 
 end FallThrough
 
-/-! ## §7b — ⭐⭐ THE SHARED MIRROR OF §7: R1 did **not** close it
+/-! ## §7b — ⭐⭐ THE SHARED MIRROR OF §7: established here, then CLOSED by the
+shared fold
 
-R1 folded the trailing-block end read into `GenChain.asMutLoanSame?` only.  The
-shared-loan half of the dispatch — `GenChain.asShrLoanRight?` / guard #10
-`composeShrLoanRight` — was left as it was.  The question this section settles is
-whether that asymmetry is **deliberate** (the shared half is never in this
-position) or an **oversight** (the same fall-through exists on the shared side).
+⛔ RETIRED — this banner used to read *"R1 did **not** close it"*, and to say that
+the shared-loan half *"was left as it was"* and that on the shared witness *"**all
+nineteen guards still decline**"*.  ⭐ **That was true when it was written and is
+FALSE now** — see `shrIntroBlock_reaches_fallthrough`'s docstring below, whose
+**tenth** conjunct is the positive fact `(GenChain.asShrLoanRight? c).isSome =
+true`.  ⚠ Do not quote this section as an all-guards-decline result.
 
-The answer is the second, and it is proved the same way §7 proves its mutable
-twin: on the concrete `[Subtype-SharedLoan-Right introduction, shared-loan
-block]` chain, normalisation is the identity and **all nineteen guards still
-decline** — including the ninth, whose mutable twin now fires.
+What the section settled is still worth reading.  R1 folded the trailing-block end
+read into `GenChain.asMutLoanSame?` only, leaving the shared-loan half —
+`GenChain.asShrLoanRight?` / guard #10 `composeShrLoanRight` — as it was, and the
+question was whether that asymmetry was **deliberate** (the shared half is never
+in this position) or an **oversight** (the same fall-through exists on the shared
+side).
 
-⚠ The two theorems are deliberately stated side by side so the asymmetry is
-readable off the conclusions alone:
+The answer was the second, proved the same way §7 proves its mutable twin: on the
+concrete `[Subtype-SharedLoan-Right introduction, shared-loan block]` chain,
+normalisation is the identity and every guard declined.  ⭐ **On exactly that
+evidence `GenChain.shrEndReadArm?` was folded into `GenChain.asShrLoanRight?`
+(`Step/Loans.lean:2551`), so the tenth guard's view now FIRES here**: eighteen of
+the nineteen still decline, and the tenth no longer does.
+
+⚠ The two theorems are deliberately stated side by side so the symmetry — broken
+by R1, restored by the shared fold — is readable off the conclusions alone:
 
 | | `introBlock_reaches_fallthrough` (§7) | `shrIntroBlock_reaches_fallthrough` (here) |
 |---|---|---|
 | head | `Subtype-MutableLoan-Same` | `Subtype-SharedLoan-Right` |
 | block declared type | `.mutLoan α₀ σ₀` | `.shrLoan α₀ σ₀` |
 | guard #9 `asMutLoanSame?` | **`isSome = true`** (R1's arm fires) | `= none` |
-| guard #10 `composeShrLoanRight` | `= none` | **`= none`** ← still open |
-| verdict | closed by R1 | ⛔ **still reaches the fall-through** |
+| guard #10 `asShrLoanRight?` | `= none` (`composeShrLoanRight` declines) | **`isSome = true`** (the shared arm fires) |
+| verdict | closed by R1 | ✅ **closed by the shared fold** |
 
 ⚠ Reachability is not re-derived here: §5's `block_intro_adjacency_reachable`
 constrains its head only by `(hf k hk).cls? = some Cls.intro`, and
@@ -1518,8 +1533,13 @@ they read it **only through the eleven element views**, which
 
 So the head requirement converts to `Gen.IsMutLoanSameBase`, by the same
 currency conversion that worked for link 2's tail, link 4, and §17's walk.  The
-concrete term is recovered inside the proof by inversion, so §7's eighteen
-`rfl`s are reused rather than re-proved. -/
+concrete term is recovered inside the proof by inversion, so the walk is reused
+rather than re-proved: §18 discharges its nineteen conjuncts by applying §17,
+hence §10's `introBlockShape_reaches_fallthrough`, whose `refine` term is
+`⟨rfl ×8, ?_, ?_, rfl ×2, ?_, rfl ×2, ?_, rfl ×2, ?_⟩` — **fourteen** `rfl`s and
+five guards that need their views.  ⛔ This said *"§7's eighteen `rfl`s"*: §7's
+own proof has **seventeen** `rfl`s since R1's fold made its ninth conjunct
+positive, and in any case what is reused here is §10's walk, not §7's. -/
 
 /-- At `.covariant` the head inversion is an `Eq`, not an `HEq`: both sides
     already live at the same type, so `eq_of_heq` applies. -/
@@ -1843,9 +1863,14 @@ theorem fieldChain_cons_shape_shr {p : Variance} {a m b : Value}
 
     ⭐ This discharges the load-bearing obligation for the shared fall-through:
     the shape is **in the domain**, not an out-of-domain witness (RULE 59).
-    Combined with `shrIntroBlock_reaches_fallthrough` (§7b — all nineteen guards
-    decline, for every `rec`), the shared-loan gap is established on the same
-    footing as the mutable one was. -/
+    Combined with `shrIntroBlock_reaches_fallthrough` (§7b), the shared-loan gap
+    was established on the same footing as the mutable one was — and, like the
+    mutable one, it is now **closed at one guard**.  ⛔ This sentence cited §7b as
+    *"all nineteen guards decline, for every `rec`"*; that was true when it was
+    written and is FALSE since the shared fold: §7b's theorem declines **eighteen**
+    of the nineteen for every `rec`, and its tenth conjunct is the positive
+    `(GenChain.asShrLoanRight? c).isSome = true`.  ⚠ What this theorem contributes
+    is unchanged — the shape is reachable and `Fresh`, i.e. in the domain. -/
 theorem shrFallthrough_reachable_fresh
     {T : String} {n : Nat}
     {αs αs' αs'' : List (Option Lifetime)} {τs τs' τs'' υs τf : List Value}

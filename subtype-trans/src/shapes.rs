@@ -1717,19 +1717,31 @@ impl Ctx {
 
 
     /// **Which `composeFuel` arm claims this chain**, in *Lean's* order
-    /// (`SubtypeTCompose.lean:1856`, read at source):
+    /// (`SubtypeTCompose.lean`, `composeFuel`, read at source):
     ///
     /// ```text
     /// normaliseFullFlip → Box → Tuple → Adt → **Field** → MutLoan → ShrLoan
     /// → MutBorrow → ShrBorrow → MutLoanSame → ShrLoanRight → MutLoanDeadLeft
     /// → ShrLoanDeadLeft → MutLoanRight → MutLoanRightContra → ForgetGate
-    /// → ForgetGateContra → ForgetGateInv → LoanCancel → `sorry`
+    /// → ForgetGateContra → ForgetGateInv → **MutLoanRightInv** → LoanCancel
+    /// → `sorry`
     /// ```
+    ///
+    /// ⛔⛔ **KNOWN MODEL DEFECT — FLAGGED, NOT FIXED (comment-only pass).**
+    /// The list above is Lean's **nineteen**-way order.  This docstring
+    /// previously listed only eighteen arms, omitting `composeMutLoanRightInv`,
+    /// **and the function body below still implements the eighteen-way order.**
+    /// So `lean_arm` cannot return `"MutLoanRightInv"`, and any chain Lean
+    /// claims there is mis-attributed here.
+    /// ⚠ `lean_facts.rs::COMPOSE_ARMS` is stale in exactly the same way (18
+    /// entries), so the cross-checks **cannot catch this**: the generated table
+    /// agrees with the model because both are behind Lean.  Regenerate with
+    /// `make lean-rust` and re-derive the body.
     ///
     /// ⚠⚠ **This is not the order `children_gc` tries.**  `children_gc` peels a
     /// right-introduction / forget gate off the last element and a `…DeadLeft`
-    /// off the first *before* it looks at the head set — arms 15-18 and 9-14
-    /// ahead of arms 1-4.  The head-set guards are mutually exclusive so the
+    /// off the first *before* it looks at the head set — the gate and end-keyed
+    /// arms ahead of arms 1-4.  The head-set guards are mutually exclusive so the
     /// model's answers were not wrong where those decide, but they are **not**
     /// exclusive with the end-keyed arms, and this question is exactly about
     /// which family claims a spliced chain.

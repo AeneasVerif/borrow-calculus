@@ -559,11 +559,11 @@ not a matter of missing glue:
 collapse.  The **shape class coincides**; the **repair does not**.
 
 ⚠⚠ What *does* carry over is the **design**, not the code: the fix for HOLE 15b
-has the shape of an additive `composeHeaderOr?` — ⚠ **a proposed name that does
-not exist and never has** — in the house `…Or?` pattern: try a field-view-based
-header route, fall back to `composeHeader`, monotone by construction, with
-`GenChain.asAdtField?` (which has **neither** the length nor the foldedness
-restriction) supplying the endpoints.
+has the shape of an additive `composeHeaderOr?` — ⚠ **a proposed name that
+does not exist and never has** — in the house `…Or?` pattern: try a
+field-view-based header route, fall back to `composeHeader`, monotone by
+construction, with `GenChain.asAdtField?` (which has **neither** the length nor
+the foldedness restriction) supplying the endpoints.
 
 ⛔ **That would add a definition to `SubtypeTCompose.lean`**, which is the
 compose cascade another agent is wiring.  **Not started, and flagged rather than

@@ -169,6 +169,16 @@ theorem irChain_noStrandedIntro : (irChain D Δ Γ t).NoStrandedIntro :=
 theorem irChain_asMutLoanSame_none :
     (irChain D Δ Γ t).asMutLoanSame?.isSome = false := rfl
 
+/-- ⚠⚠ **WRONG-FAMILY — do NOT quote this as shared-loan-gap evidence.**  It is
+    exactly the second disjunct `introResidual_restricted_false'` needs, and in
+    that role it is correct and load-bearing.  ⛔ But `irChain` is a **mutable**
+    chain — `irHead` is `Subtype-MutableLoan-Same` and `irElim` is
+    `Subtype-MutableLoan-Dead-Left` — so `asShrLoanRight?` declines here for the
+    trivial reason that there is no shared loan anywhere in it, **not** because
+    the shared view has a coverage gap.  It says nothing whatever about
+    `GenChain.asShrLoanRight?`'s reach; for that, see
+    `Coverage.shrIntroBlock_reaches_fallthrough`, whose tenth conjunct is a
+    *positive* `isSome` since the shared fold landed. -/
 theorem irChain_asShrLoanRight_none :
     (irChain D Δ Γ t).asShrLoanRight?.isSome = false := rfl
 

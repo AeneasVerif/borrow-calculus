@@ -159,10 +159,13 @@ decline" as an established result.
 
 ✅ What this file does establish, machine-checked, is the **element-level** root
 cause from §1, which is strictly weaker but sound: the reversed chain's gate is
-`Gen.flip (Gen.base (mutLoanRight …))`, and `asMutLoanRightLast?` /
-`asMutLoanRightFirst?` answer `none` on it — see `flip_destroys_a_gate` directly
-below.  Lifting that from one element to "all six chain views on the whole
-reversed witness" is the step that is missing. -/
+`Gen.flip (Gen.base (mutLoanRight …))`, and `asMutLoanRightFirst?` answers `none`
+on it — see `flip_destroys_a_gate` directly below, which is stated about
+`asMutLoanRightFirst?` only.  (⚠ the `Last?` reader is **not** covered by that
+theorem; §1's flip-blind list is the reference for it — `asMutLoanRightLast?`
+ends `| flip _ => none` in its source, which is a reading, not a proof here.)
+Lifting even the `First?` half from one element to "all six chain views on the
+whole reversed witness" is the step that is missing. -/
 
 /-- ⛔ **The mirror's fatal step, isolated.**  A gate element that *is* read
     becomes unread the moment it is flipped. -/

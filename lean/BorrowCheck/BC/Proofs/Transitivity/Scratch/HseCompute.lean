@@ -1,3 +1,26 @@
+/-
+  ⚠⚠ **DE-REGISTERED AND UNIMPORTED — NOT IN THE `Scratch.lean` AGGREGATOR.**
+
+  This module was **removed** from the aggregator and no other module imports it, so a
+  routine `lake build Scratch` never elaborates it and a change elsewhere can break it
+  silently.
+
+  ✅ **It does compile.**  `lanecomment` built it explicitly with
+  `lake build BorrowCheck.BC.Proofs.Transitivity.Scratch.HseCompute` on 2026-08-23; it
+  succeeded with no errors and did **not** hang.  ⛔ **The `maxHeartbeats 4000000` "bomb"
+  is not in this file any more** — the divergent theorem
+  `entryCh_fs0_asMutBorrowBlkF_isSome` was removed permanently (see the ⛔ PARKED note at
+  Part 2), and what remains elaborates in normal time.  ⚠ So "this module cannot be built"
+  is **stale**; if it is still out of the aggregator, that is now a *registration* decision,
+  not a cost one.
+
+  ⚠ **The programme framed below is superseded** — it died at §T8.  Read the status list as
+  a record of what was attempted, not as live work.  And note that compiling proves only
+  elaboration: nothing downstream consumes these declarations, so nothing exercises them.
+
+  ⚠ Added by the comment-remediation pass.  Re-registering the module is a **code** change
+  and was deliberately not made here.
+-/
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HseWitness
 
 /-!

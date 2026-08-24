@@ -622,8 +622,19 @@ noncomputable def Gen.asMutLoanRightFirst? {D : DeclCtx} {Δ : TyVarCtx}
     then the tail reversed in front of the rule's own premise.
 
     ⚠ Not recursive, unlike `GenChain.asMutLoanRight?`: the gate sits at the
-    chain's head, so there is nothing to search for — the same asymmetry
+    chain's head, so *this view* has nothing to search for — the same asymmetry
     `GenChain.forgetGateFront?` has against `GenChain.forgetGateBack?`.
+
+    ⭐⭐ **RULE 39 — NAME YOUR PARTNER.  This view is the HEAD-ONLY half of a
+    head-only/scan PAIR.**  Its scanning partner is
+    `GenChain.asMutLoanRightFirstScan?` (immediately below), which *is* recursive
+    and finds a `mutLoanRight` gate at depth ≥ 2.  ⛔ **`composeMutLoanRightContra`
+    guards on the SCAN, not on this view**, and `ViewFires`' contravariant arm is
+    `headIsGated ∨ (GenChain.asMutLoanRightFirstScan? c).isSome`.
+    ⚠ **Do not infer anything about the ARM from this view's non-recursiveness.**
+    A statement that is true of `asMutLoanRightFirst?` — including "head-only", and
+    every `= none` fact resting on it — need not be true of the arm, and reading it
+    as if it were cost this development two retracted results.
 
     The rule's `ForgettableT` premise is **not** returned here — it sits at the
     head element's right end, and moving it to the chain's is `forgetBack`'s job
@@ -690,9 +701,16 @@ noncomputable def Gen.mutLoanRightFirstShift? {p : Variance} {a : Value}
           (.contravariant (.mutLoanRight rfl rfl hx.out_cov hfx))).1⟩
   | invariant => exact none
 
-/-- ⚠⚠ **THE PROPOSAL.**  `GenChain.asMutLoanRightFirst?` extended from
-    HEAD-ONLY to SCANNING.  Identical return type; identical behaviour wherever
-    the shipped view answers `some` (§5). -/
+/-- ✅ **ADOPTED (was "THE PROPOSAL").**  `GenChain.asMutLoanRightFirst?` extended
+    from HEAD-ONLY to SCANNING.  Identical return type; identical behaviour
+    wherever the shipped head-only view answers `some` (§5).
+
+    ⛔ RETIRED — this docstring read *"⚠⚠ **THE PROPOSAL.**"*  It is no longer a
+    proposal: this declaration lives in the **main** tree, `composeMutLoanRightContra`
+    guards on it, `GlobalCoverage.GenChain.ViewFires`' contravariant arm is
+    `headIsGated ∨ (GenChain.asMutLoanRightFirstScan? c).isSome`,
+    `NoDeclSub.chain_asMutLoanRightFirstScan?_uses` is proved, and
+    `GenChain.Reachable` has a constructor for its child. -/
 noncomputable def GenChain.asMutLoanRightFirstScan? {p : Variance} :
     {a b : Value} → (c : GenChain D Δ Γ p a b) →
     Option ((α : Option Lifetime) ×' (τ' : Value) ×'

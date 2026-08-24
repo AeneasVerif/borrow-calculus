@@ -199,12 +199,29 @@ fn positive_control_invariant_both_ends_gated_is_served() {
     eprintln!("[positive-control] invariant both-ends-gated served in {found}/9 constructions");
 }
 
-/// **Faithful `composeForgetGateInv`**: the real Lean arm
-/// (`SubtypeTCompose.lean:1719-1755`) runs `forgetGateBack?` on BOTH
-/// `w.1.covHalf` (reads the ORIGINAL TAIL) and `w.1.reverse.covHalf` (reads the
-/// ORIGINAL HEAD). So it serves an invariant chain only when BOTH ends are
-/// forget-gated. The model's `lean_arm` checks only the last element, so we
-/// re-derive the faithful predicate here for the widening analysis.
+/// **`faithful_forgetinv_serves` — ⛔⛔ NOT ACTUALLY FAITHFUL. Defect D5, in
+/// comment form.**
+///
+/// The real Lean arm (`composeForgetGateInv`, `SubtypeTCompose.lean`) runs
+/// `GenChain.forgetGateBack?` on BOTH `w.1.covHalf` (which reads the ORIGINAL
+/// TAIL) and `w.1.reverse.covHalf` (which reads the ORIGINAL HEAD), requiring
+/// `| some v, some v'`. So it serves an invariant chain only when BOTH ends are
+/// forget-gated — **and the two ends are read on DIFFERENT HALVES**: the last
+/// element's *forward* half and the first element's *backward* half, which need
+/// not carry the same rule.
+///
+/// ⛔ **The body below tests `rules.first()` and `rules.last()` with the same
+/// projection**, i.e. it is the pre-D5 model. `Ctx::lean_arm` in `src/shapes.rs`
+/// **was** repaired for D5 (it uses `ehalf_rules(&first).1` for the head); this
+/// copy was not. ⭐ **The same arm is modelled twice and only one copy was
+/// fixed** — so this predicate over-claims exactly the invariant chains whose two
+/// halves run in opposite directions, which is nearly all real ones.
+///
+/// ⚠ **FLAGGED, NOT FIXED** (comment-only pass): repairing it is a code change,
+/// and it needs half-level information that `&[Rule]` does not carry — the
+/// signature has to change. ⇒ **Treat every number this function feeds
+/// (`task3_widening_newly_admitted_unserved_search`'s served/unserved counts) as
+/// unreliable until it is re-derived through `Ctx::ehalf_rules`.**
 fn faithful_forgetinv_serves(rules: &[Rule]) -> bool {
     rules.first().is_some_and(|r| r.is_forget_right())
         && rules.last().is_some_and(|r| r.is_forget_right())

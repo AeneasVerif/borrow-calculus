@@ -2,10 +2,16 @@
   BorrowCheck.BC.Proofs.Transitivity.Scratch.ContraScan —
   **PROPOSAL: a SCANNING contravariant `Subtype-MutableLoan-Right` arm.**
 
-  ⛔ **Proposal only.**  Nothing shipped is edited.  The proposed view is a *new*
-  declaration, `GenChain.asMutLoanRightFirstScan?`, with the **same return type**
-  as the shipped `GenChain.asMutLoanRightFirst?`, so it can be swapped in by
-  repointing `composeMutLoanRightContra`'s guard and nothing else.
+  ⛔ RETIRED — this header opened *"⛔ **Proposal only.**  Nothing shipped is edited.  The
+  proposed view is a *new* declaration, `GenChain.asMutLoanRightFirstScan?`, with the **same
+  return type** as the shipped `GenChain.asMutLoanRightFirst?`, so it can be swapped in by
+  repointing `composeMutLoanRightContra`'s guard and nothing else."*
+  ✅ **The proposal was ACCEPTED and the swap was made.**  `GenChain.asMutLoanRightFirstScan?`
+  now lives in the **main** tree (`MutLoanRight.lean`), `composeMutLoanRightContra` guards on it,
+  `GlobalCoverage.GenChain.ViewFires`' contravariant arm reads it,
+  `NoDeclSub.chain_asMutLoanRightFirstScan?_uses` is proved and `GenChain.Reachable` carries its
+  child.  ⚠ Read what follows as **the argument that justified a landed change**, not as an open
+  design pitch — but note that the argument's own warrant is weaker than it claims (below).
 
   ## Answer to the design question: **SCAN, not mirror.**
 
@@ -40,14 +46,12 @@
      coverage question into an **ordering requirement**: `composeFuel` must
      normalise `c.reverse`, **not** `c`.  Unstated anywhere.
   3. ⚠⚠ **Reversal is EXACTLY measure-flat.**  ✅ This one *is* in the tree, in
-     `MutLoanRight.lean`: `GenChain.reverse_npromoAt`, `GenChain.reverse_decl`,
-     `GenChain.reverse_mass` (all three components **equal**) and
-     `GenChain.reverse_nodes_perm` (nodes only permuted).  ⛔ RETIRED — the names
-     `reverse_measure_flat` / `reverse_comp₁_flat` used here and in
-     `MutLoanRight.lean`'s §41 header are **collective prose labels, not
-     declarations**; cite the four real lemmas above instead.  So a reversing step
-     **cannot be ordered by `MLt`** and needs a fourth (polarity-rank) measure
-     component.
+     `MutLoanRight.lean`: `GenChain.reverse_measure_flat` (`:551`, the whole
+     measure equal) and `GenChain.reverse_comp₁_flat` (`:536`), resting on
+     `GenChain.reverse_npromoAt`, `GenChain.reverse_decl`, `GenChain.reverse_mass`
+     (all three components **equal**) and `GenChain.reverse_nodes_perm` (nodes only
+     permuted).  So a reversing step **cannot be ordered by `MLt`** and needs a
+     fourth (polarity-rank) measure component.
   4. ⚠ **ARGUED, not machine-checked.**  That rank cannot be shown to fall
      monotonically: `GenChain.Reachable.mutBorrowPromise`'s child sits at
      `p.reverse` and `GenChain.Reachable.adtArg`'s at

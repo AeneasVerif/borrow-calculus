@@ -125,8 +125,18 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvForwardRead
 -- ⚠ RULE 55: a de-registered module is INVISIBLE to `lake build Scratch`.  This one is parked
 -- DELIBERATELY and is tracked as a blocker owned by `laneb2`.  It is a safe park because the
 -- module is a LEAF: this aggregator is its only importer, so nothing in the proof consumes it.
--- ⛔ DO NOT re-register it until it compiles standalone within a normal heartbeat budget.
--- import BorrowCheck.BC.Proofs.Transitivity.Scratch.HseCompute
+-- ⚠ HseCompute RE-REGISTERED 2026-08-24 by the supervisor, correcting my own §454 note.
+-- The original de-registration said this module "has NEVER COMPILED" and gated re-registration on
+-- it compiling "within a normal heartbeat budget".  ⭐ That gate is now MET and was re-measured
+-- twice independently (`revcomment`, then the supervisor):
+--     lake build BorrowCheck.BC.Proofs.Transitivity.Scratch.HseCompute
+--       → Build completed successfully (665 jobs), normal time, no error, no sorryAx.
+-- ⚠ The original diagnosis was made while SIX concurrent full builds were thrashing one machine
+-- (§454/§456); the apparent non-termination was very likely contention, not divergence.  ⛔ Keeping
+-- a module de-registered on a stale measurement is the same defect class as a phantom citation:
+-- an unregistered module is INVISIBLE to `lake build Scratch`, and invisibility is
+-- indistinguishable from success (RULE 55).
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HseCompute
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetTotalProve
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetTotalRefute
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.HadtAttack

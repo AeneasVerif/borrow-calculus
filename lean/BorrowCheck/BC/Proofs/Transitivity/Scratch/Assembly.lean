@@ -319,7 +319,7 @@ theorem viewFiresAQ (hD : D.WellFormed) (ctor : Nat)
 end Assembly
 end BorrowCheck.BC
 
-/-! # §2 — `HOLE 17`: crossing from the fifteen VIEWS to the eighteen GUARDS
+/-! # §2 — `HOLE 17`: crossing from the fifteen VIEWS to the NINETEEN GUARDS
 
 ⚠⚠ **`HOLE 14` is not open.**  `GlobalCoverage.guard_isSome_of_view` proves only
 the `composeBox` member, but `Scratch/HoleGuards.lean` carries **all twelve**:
@@ -338,23 +338,33 @@ open GlobalCoverage
 
 variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a b : Value}
 
-/-- **Residual E — `HOLE 15`.**  The ADT pair.  ⚠ Carries `harg`.
+/-- **Residual E — `HOLE 15`.**  The ADT pair.
+
+    ⛔⛔ **FLAGGED, NOT FIXED — the `harg` this docstring discusses is NOT a
+    parameter of the abbrev below.**  `AdtResidual` takes `hwa hwb c hr hf w rec
+    ctor` and the header/field disjunction; there is no
+    `harg : (GenChain.asAdtArg? w.1).isSome = true` anywhere in it.  ⚠ **This note
+    is not a request to add one** — the residual as stated is *stronger* than an
+    `harg`-carrying version, so the omission is safe in direction, but whether the
+    intended statement carries `harg` is a **statement question for a proof lane**
+    and prose must not settle it.  Read the rest of this docstring as being about
+    that question, not as a description of the signature below.
 
     ⛔ **RULE 71 — CITATION CORRECTED, WITHOUT OVERCORRECTING.**  This used to
     say `harg` "is NECESSARY", citing a machine-checked refutation
     `hole15_false_on_wall`.  ⛔ **That theorem is RETIRED**
-    (`HoleGuards.lean:410-419`): `composeHeader` now reads the *normalised*
-    `wn.1`, not the un-normalised `hd.hdr`, so the refl-induced `cons → adt` wall
-    it was about no longer arises.
+    (`Scratch/HoleGuards.lean`, §RETIRED): `composeHeader` now reads the
+    *normalised* `wn.1`, not the un-normalised `hd.hdr`, so the refl-induced
+    `cons → adt` wall it was about no longer arises.
     ⚠ **This does NOT show `harg` is unnecessary** — only that the evidence named
-    here is gone.  The independent reason to keep it stands and is checkable at
-    source: `Value.HasAdtArgs` (`Step/Adt.lean:27-29`, "folded or not") lets
-    `asAdtHeader?` admit `cons` values that `asAdtArg?` refuses, so the header
-    view alone does not hand `composeHeader` what it needs.
-    ⇒ **`harg` is retained, and the obligation to re-establish its necessity
-    against the `wn.1` gate is OPEN.**  The live characterisations to argue it
-    from are `HoleGuards.composeHeader_isSome_of_asAdtArg_some` and
-    `HoleGuards.hole15_conclusion_imp_composeHeader` (`:473`). -/
+    here is gone.  The independent reason to want it stands and is checkable at
+    source: `Value.HasAdtArgs` (`Step/Adt.lean`, "folded or not") lets
+    `asAdtHeader?` admit `cons` values that `GenChain.asAdtArg?` refuses, so the
+    header view alone does not hand `composeHeader` what it needs.
+    ⇒ **The obligation to re-establish `harg`'s necessity against the `wn.1` gate
+    is OPEN.**  The live characterisations to argue it from are
+    `HoleGuards.composeHeader_isSome_of_asAdtArg_some` and
+    `HoleGuards.hole15_conclusion_imp_composeHeader`. -/
 abbrev AdtResidual (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (p : Variance)
     (hD : D.WellFormed) : Prop :=
   ∀ {a b : Value} (hwa : a.WellFormed D Δ) (hwb : b.WellFormed D Δ)

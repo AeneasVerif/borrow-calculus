@@ -7,8 +7,13 @@
   chain produced *directly* by `GenChain.Reachable.entry`, so that the `MLt`
   the recursive call needs is false.
 
-  Nothing here is imported by `BorrowCheck.BC`; it is isolated so it can be
-  deleted in one command.
+  ⚠⚠ **NOT DELETABLE — this note used to say the module "is isolated so it can be deleted in
+  one command", and that is FALSE.**  Nothing in `BorrowCheck.BC` proper imports it (that half
+  is still true, so no `sorry` here reaches `Subtype.trans`), but **four `Scratch/` modules do**:
+  `Scratch/FieldBlockWall.lean`, `Scratch/StampedFreshness.lean`,
+  `Scratch/CompFeasibility.lean` and `Scratch/DecidableCoverageProbe.lean`, plus the
+  `Scratch.lean` aggregator.  ⛔ Deleting this file breaks all of them.  Check
+  `grep -rn "Scratch.FieldCounterexample" lean/` before touching it.
 -/
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTCompose
 

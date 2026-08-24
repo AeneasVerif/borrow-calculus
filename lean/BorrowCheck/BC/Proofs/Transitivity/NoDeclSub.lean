@@ -2074,9 +2074,20 @@ theorem chain_asAdtField?_uses {p : Variance} (hD : D.WellFormed) (ctor : Nat) :
             (chain_asAdtField?_uses hD ctor c hd.2 t (Option.mem_def.mpr ht) k _ _)
       case _ => rw [Option.mem_def] at hw; exact absurd hw (by simp)
 
-/-- ⚠ **EMPTY as of §73.**  All sixteen `Reachable` descents are discharged.
-    ⚠ The two splice constructors of §114/§115 are **not** covered by this
-    statement — they were added after it, and are neither descents nor `entry`.
+/-- ⚠ **EMPTY as of §73.**  Every `Reachable` descent is discharged, so this
+    structure has **no fields** and is inhabited by `⟨⟩`.
+    ⭐⭐ **That emptiness is LOAD-BEARING**: it is the only reason
+    `reachable_allUses_noDeclSub_uncond` — and everything resting on it, including
+    `Assembly.globalCoverageA`'s `NoDeclSub.NDS` argument — can be stated with **no
+    hypothesis**.  ⛔ Adding a field here silently re-conditionalises those results.
+
+    ⛔ RETIRED — *"All sixteen `Reachable` descents are discharged"* and *"⚠ The two
+    splice constructors of §114/§115 are **not** covered by this statement — they
+    were added after it, and are neither descents nor `entry`."*
+    ⚠ **Both numbers and the exclusion are stale.**  `GenChain.Reachable` now has
+    **22** constructors, and `reachable_allUses_noDeclSub` below discharges **all
+    22 by name** — `mutBorrowSplice`, `mutBorrowSpliceEnd` and `covHalfMutLoanRight`
+    included.  Nothing is outstanding.
 
     Its four members were: `mutBorrowPromise` / `mutBorrowCurrent` — closed by
     §73's body repair to `GenChain.asMutBorrow?` (§72.5's recorded remedy); and
@@ -2088,8 +2099,14 @@ theorem chain_asAdtField?_uses {p : Variance} (hD : D.WellFormed) (ctor : Nat) :
     not change** and the supersession is visible rather than silent. -/
 structure RemainingDescents (D : DeclCtx) (Δ : TyVarCtx) : Prop where
 
-/-- ✅ **Every reachable chain uses no `declSub` element** — modulo the four
-    descents of `RemainingDescents`.
+/-- ✅ **Every reachable chain uses no `declSub` element.**
+    ⚠ The `_H : RemainingDescents D Δ` argument is **vacuous** — that structure is
+    empty (see immediately above), so this theorem is unconditional in substance and
+    `reachable_allUses_noDeclSub_uncond` states it without the argument.
+    ⛔ RETIRED — this docstring said *"modulo the four descents of
+    `RemainingDescents`"*, which contradicted the line directly above it.  There are
+    no remaining descents; the induction below covers all 22 `Reachable`
+    constructors.
 
     ⚠ The `normalise` case is the point of §72: it is discharged by
     `w.2.2.2.2.2.2.2`, the constructor-set clause `Normalised` now carries.

@@ -5,12 +5,22 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.Route2Reach
   BorrowCheck.BC.Proofs.Transitivity.Scratch.EndReadReduce —
   **the `Hendread` (`EndReadResidual`) reduction: H7 collapses to ONE view-totality.**
 
-  Lane A's admit-and-serve added a seventh hypothesis to `globalCoverageA`:
+  ⛔ RETIRED — Lane A's admit-and-serve added a seventh hypothesis to `globalCoverageA`:
 
-      Hendread : EndReadResidual D Δ Γ p hD ctor      -- Scratch/Assembly.lean:426
+      Hendread : EndReadResidual D Δ Γ p hD ctor
 
-  with `EndReadResidual … := ∀ {a b} (c) (hnr : c.NoRefl),
-        c.endReadFires → c.ViewFires hnr hD ctor` (`GlobalCoverage.lean:873`).
+  ⭐ **`Hendread` NO LONGER EXISTS as a hypothesis of `Assembly.globalCoverageA`.**  This
+  module discharged it (below), and the assembly now supplies
+  `EndReadReduce.endReadResidual hD ctor` inline — so a reader looking for a `Hendread`
+  binder in `Scratch/Assembly.lean` will not find one.  (The original note cited
+  `Scratch/Assembly.lean:426` for that binder; ⚠ per RULE 83 do not chase cross-file line
+  numbers here — `Assembly.globalCoverageA`'s current hypotheses are `Hgated`, `Hadt`,
+  `Hgate`, `Hinvgate`, `Hendelim`.)
+
+  `EndReadResidual … := ∀ {a b} (c) (hnr : c.NoRefl), c.Normal →
+        c.endReadFires → c.ViewFires hnr hD ctor` (defined in
+  `Scratch/GlobalCoverage.lean`; ⚠ note the `c.Normal` conjunct, added by R9 — earlier
+  copies of this line omit it).
 
   This module **discharges `Hendread` (H7) outright**: the two free polarities are
   vacuous, and the covariant one is now a theorem.

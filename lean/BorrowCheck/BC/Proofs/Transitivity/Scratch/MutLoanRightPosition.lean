@@ -1,4 +1,25 @@
 /-
+  ⚠⚠ **UNIMPORTED MODULE — NOT IN THE `Scratch.lean` AGGREGATOR.**
+
+  No module imports this one (checked by walking every
+  `import BorrowCheck.BC.Proofs.Transitivity.Scratch.*` in the tree), so **a routine
+  `lake build Scratch` never elaborates it** and a change elsewhere can break it silently.
+
+  ✅ **It does compile.**  `lanecomment` built it explicitly with
+  `lake build BorrowCheck.BC.Proofs.Transitivity.Scratch.<this module>` on 2026-08-23 and it
+  succeeded with no errors, as did all six other unimported `Scratch/` modules.  ⛔ So do
+  **not** repeat the claim that these files "have never been checked against a compiling
+  tree" — that was true before it was measured, and it is not true now.
+
+  ⚠ What compiling does **not** establish: that the *prose* claims here are current, or that
+  anything in it is machine-checked in the sense of RULE 82 level 3.  Nothing downstream
+  consumes these declarations, so nothing has ever exercised them.  Cite by declaration name
+  and check with `#print axioms`, as everywhere else.
+
+  ⚠ Added by the comment-remediation pass.  Registering the module in `Scratch.lean` is a
+  **code** change and was deliberately not made here.
+-/
+/-
   BorrowCheck.BC.Proofs.Transitivity.Scratch.MutLoanRightPosition —
   **a scratch analysis, not part of the construction.**
 
