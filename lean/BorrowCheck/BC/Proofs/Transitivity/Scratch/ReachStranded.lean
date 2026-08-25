@@ -243,6 +243,8 @@ theorem reachable_noStrandedIntro {Γ : LftCtx} {p : Variance} {a b : Value}
   | mutBorrowCurrent _ _ ih => sorry
   | mutBorrowPromiseBlkF _ _ ih => sorry
   | mutBorrowCurrentBlkF _ _ ih => sorry
+  | mutBorrowPromiseBlkFF _ _ ih => sorry
+  | mutBorrowCurrentBlkFF _ _ ih => sorry
   | mutLoanSame _ _ ih => sorry
   | shrLoanRight _ _ ih => sorry
   | mutLoanDeadLeft _ _ ih => sorry
@@ -259,6 +261,10 @@ theorem reachable_noStrandedIntro {Γ : LftCtx} {p : Variance} {a b : Value}
   -- constructor.  No unsoundness, no axiom-profile change.  (Supervisor-authorised,
   -- 2026-08-23, for this declaration only.)
   | covHalfMutLoanRight _ _ ih => sorry
+  | covHalfMutBorrowPromise _ _ ih => sorry
+  | covHalfMutBorrowCurrent _ _ ih => sorry
+  | conHalfMutBorrowPromise _ _ ih => sorry
+  | conHalfMutBorrowCurrent _ _ ih => sorry
 
 /-! # §3 — measurement induction for `NoStrandedElim` (VERDICT: NOT REFUTED; proof blocked on missing pair-transport apparatus)
 
@@ -311,6 +317,8 @@ theorem reachable_noStrandedElim {Γ : LftCtx} {p : Variance} {a b : Value}
   | mutBorrowCurrent _ _ ih => sorry
   | mutBorrowPromiseBlkF _ _ ih => sorry
   | mutBorrowCurrentBlkF _ _ ih => sorry
+  | mutBorrowPromiseBlkFF _ _ ih => sorry
+  | mutBorrowCurrentBlkFF _ _ ih => sorry
   | mutLoanSame _ _ ih => sorry
   | shrLoanRight _ _ ih => sorry
   | mutLoanDeadLeft _ _ ih => sorry
@@ -327,6 +335,10 @@ theorem reachable_noStrandedElim {Γ : LftCtx} {p : Variance} {a b : Value}
   -- constructor.  No unsoundness, no axiom-profile change.  (Supervisor-authorised,
   -- 2026-08-23, for this declaration only.)
   | covHalfMutLoanRight _ _ ih => sorry
+  | covHalfMutBorrowPromise _ _ ih => sorry
+  | covHalfMutBorrowCurrent _ _ ih => sorry
+  | conHalfMutBorrowPromise _ _ ih => sorry
+  | conHalfMutBorrowCurrent _ _ ih => sorry
 
 end ReachStranded
 end BorrowCheck.BC

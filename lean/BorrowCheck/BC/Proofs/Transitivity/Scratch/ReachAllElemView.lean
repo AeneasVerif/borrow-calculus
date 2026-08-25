@@ -96,6 +96,8 @@ theorem reachable_allElemView {Γ : LftCtx} {p : Variance} {a b : Value}
   | mutBorrowCurrent _ _ ih => exact fun _ => sorry
   | mutBorrowPromiseBlkF _ _ ih => exact fun _ => sorry
   | mutBorrowCurrentBlkF _ _ ih => exact fun _ => sorry
+  | mutBorrowPromiseBlkFF _ _ ih => exact fun _ => sorry
+  | mutBorrowCurrentBlkFF _ _ ih => exact fun _ => sorry
   | mutLoanSame _ _ ih => exact fun _ => sorry
   | shrLoanRight _ _ ih => exact fun _ => sorry
   | mutLoanDeadLeft _ _ ih => exact fun _ => sorry
@@ -114,6 +116,10 @@ theorem reachable_allElemView {Γ : LftCtx} {p : Variance} {a b : Value}
   -- constructor; it introduces no unsoundness and changes no axiom profile.
   -- (Supervisor-authorised, 2026-08-23, for this declaration only.)
   | covHalfMutLoanRight _ _ ih => exact fun _ => sorry
+  | covHalfMutBorrowPromise _ _ ih => exact fun _ => sorry
+  | covHalfMutBorrowCurrent _ _ ih => exact fun _ => sorry
+  | conHalfMutBorrowPromise _ _ ih => exact fun _ => sorry
+  | conHalfMutBorrowCurrent _ _ ih => exact fun _ => sorry
 
 end ReachAllElemView
 end BorrowCheck.BC

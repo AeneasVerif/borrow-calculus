@@ -187,6 +187,7 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ConsCover
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Lift
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1MutBorrowBlkArm
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ViewBridge
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1CoveredPlus
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantRecProbe
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantRemeasureStranded
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.DeclPosMutBorrowBlk
@@ -224,6 +225,59 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.H4RBorrowPeel
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.H4RRecFloor
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.StrandedIntroRefuted
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.LoanBlockRead
+-- laneH1: `h1` routed through the 20th arm at the `CoveredPlus` level.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Route
+-- laneH1: sorry-free 20-way cascade endgame (destroys the "core edit" block).
+-- NB: Scratch/Block1FuelPlus.lean is DELIBERATELY UNREGISTERED (carries an experiment sorry).
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1EndgamePlus
+-- laneH1: the new headline — NoneResidue ∧ h3 ∧ h4 ⟹ Subtype.trans, sorryAx-free.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Headline
+-- laneH1: NoneResidue reduced to MixedResidue (asMutBorrowBlk? is a uniform walk).
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1None
+-- laneH1: mixed-chain analysis; field chains are uniform, non-block element is not asMutBorrowB?-shaped.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Mixed
+-- laneH1: ViewedOrAllBlock — the sharper headline; all arms are uniform walks.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1MixedReach
+-- laneH1: the total split interface — NoBlockOfNotAllBlk ∧ ViewedOfNoBlock ⟹ ViewedOrAllBlock.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Split
+-- laneH1: NoBlockOfNotAllBlk induction rows (entry, loanCancel non-manufacture).
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1NoBlock
+-- laneH1: flip-aware block view (Gen.isBlkFlip) — recovers the "MISSING composition" Scratch-side.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1FlipView
+-- laneH1: flip-closed chain uniformity (AllElemBlkFlip) — replaces AllElemBlk once the 21st arm serves it.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1FlipChain
+-- laneH1: MLt.of_flip — flip preserves measure, so the 21st arm inherits the 20th arm's decrease.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1FlipMeasure
+-- laneH1: three-way split interface — blockView ∨ AllElemBlkFlip ∨ Third (total, no orphan).
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Split3
+-- laneH1: the 21st arm — composeMutBorrowBlkFlip. Termination GREEN.
+-- NB: Scratch/Block1FlipCascadeExp.lean is DELIBERATELY UNREGISTERED (2 experiment sorries).
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1FlipArm
+-- laneH1: hrp discharged — flip children Reachable via the additive BlkFF descents.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1FlipBridge
+-- laneRec: rec-irrelevance of arm firing at its sole consumption site (FrozenGC.splice?)
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.H4RRecIrrel
+-- laneRec: MLt-drop reduced to the single node-subset residual (gate-splice firing)
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.H4RGateComp1
+-- laneRec: ForgetCoverage §64's induction, PROVED — denote(σ).nodes ⊆ Gen.nodes.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.H4RNodeSubset
+-- laneRec: h4 ⟸ H4RResidueBorrow — block 4's single-named-claim reduction.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.H4Headline
+-- laneRec: mixed-family loan fragment — base case + head-independent reductions.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.H4LoanFragment
+-- laneGapInv: loan-family half-pairs; arm 17 refuted, pure-F² peeled as GapHeadStructural.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.GapInvLoanFamily
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantRemeasureBothShapes
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantRemeasureWide
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantRemeasureChain
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block3Serve
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block3H3
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.BaseInvView
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ViewedOfNoBlock
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.BaseInvBot
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.MixedBorrowReach
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.OneSidedGateInv
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.MutBorrowGateArm
 /-!
   # `Scratch/` aggregator
 

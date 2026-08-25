@@ -14,6 +14,7 @@
 -/
 import BorrowCheck.BC.Proofs.Transitivity.Step.Fields
 import BorrowCheck.BC.Proofs.Transitivity.Step.BlockCancel
+import BorrowCheck.BC.Proofs.Transitivity.Step.LoansFlipChain
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTRoots
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTNodes
 import BorrowCheck.BC.Proofs.Transitivity.MutLoanRight
@@ -148,6 +149,26 @@ inductive GenChain.Reachable {D : DeclCtx} {Δ : TyVarCtx} :
       (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
       (v) (hv : v ∈ ch.asMutBorrowBlkF?) :
       GenChain.Reachable v.2.2.2.2.2.2.2.2.2.2.1
+  /-- **The FLIP-aware mutable-borrow-block promise-chain descent**
+      (`Block1FlipArm.composeMutBorrowBlkFlip`, laneH1).  Mirrors
+      `mutBorrowPromiseBlkF` but keyed to the flip-reading core chain view
+      `GenChain.asMutBorrowBlkFF?` (`Step/LoansFlipChain.lean`), so it reaches the
+      promise child of a `flip(subst@mutBorrow)` element — the §A residue that the
+      flip-blind `asMutBorrowBlkF?` strands and that **no** shipped route reaches
+      (three-route refutation: `covHalfMutBorrow` variance-mismatched, `materialise`
+      needs the transitivity under proof, `halvesS` is `.both`-keyed — report round 24).
+      ⭐ **Additive**: `asMutBorrowBlkFF?` is never weaker than `asMutBorrowBlkF?`
+      (`Gen.asMutBorrowBlkFF?_isSome_of_asMutBorrowBlkF?`), so this adds firings only. -/
+  | mutBorrowPromiseBlkFF {Γ : LftCtx} {p : Variance} {a b : Value}
+      (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ ch.asMutBorrowBlkFF?) :
+      GenChain.Reachable v.2.2.2.2.2.2.2.2.2.1
+  /-- **The FLIP-aware mutable-borrow-block current-chain descent**
+      (`Block1FlipArm.composeMutBorrowBlkFlip`, laneH1). -/
+  | mutBorrowCurrentBlkFF {Γ : LftCtx} {p : Variance} {a b : Value}
+      (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ ch.asMutBorrowBlkFF?) :
+      GenChain.Reachable v.2.2.2.2.2.2.2.2.2.2.1
   /-- **The mutable-loan-introduction descent** (`composeMutLoanSame`). -/
   | mutLoanSame {Γ : LftCtx} {p : Variance} {a b : Value}
       (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
@@ -271,6 +292,45 @@ inductive GenChain.Reachable {D : DeclCtx} {Δ : TyVarCtx} :
       (ch : GenChain D Δ Γ .invariant a b) (hr : ch.Reachable)
       (v) (hv : v ∈ (InvSplit.GenChain.covHalfS ch).asMutLoanRight?) :
       GenChain.Reachable v.2.2.2.2.1
+  /-- **The invariant covariant-half mutable-borrow promise descent**
+      (`composeMutBorrowGateInv`, laneQuant).  Mirrors `mutBorrowPromise` but reads
+      `asMutBorrow?` on the STRUCTURAL covariant projection `covHalfS ch` of the whole
+      invariant chain — the congruence half of a one-sided-gate invariant element.
+      Sound against `AllUses`-routed negatives for the same reason as
+      `covHalfMutLoanRight`: `covHalfS` is `flip`/declSub-preserving and the child is
+      declSub-free. -/
+  | covHalfMutBorrowPromise {Γ : LftCtx} {a b : Value}
+      (ch : GenChain D Δ Γ .invariant a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ (InvSplit.GenChain.covHalfS ch).asMutBorrow?) :
+      GenChain.Reachable v.2.2.2.2.2.2.2.2.2.1.1
+  /-- **The invariant covariant-half mutable-borrow current descent**
+      (`composeMutBorrowGateInv`, laneQuant).  The content sibling of
+      `covHalfMutBorrowPromise`. -/
+  | covHalfMutBorrowCurrent {Γ : LftCtx} {a b : Value}
+      (ch : GenChain D Δ Γ .invariant a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ (InvSplit.GenChain.covHalfS ch).asMutBorrow?) :
+      GenChain.Reachable v.2.2.2.2.2.2.2.2.2.2.1
+  /-- **The invariant CONTRAVARIANT-half mutable-borrow promise descent**
+      (`composeMutBorrowGateInv`, mirror order, laneQuant).  The `conHalfS`
+      (`b→a`) twin of `covHalfMutBorrowPromise`, needed because the two gate/
+      congruence orders are NOT interchangeable: serving the `(gate a→b)(cong b→a)`
+      residue reads `asMutBorrow?` on the b→a half `conHalfS ch`, and
+      `c.Reachable → c.reverse.Reachable` does NOT exist in the tree, so this cannot
+      be derived from `covHalfMutBorrowPromise` by reversal — it is irreducible.
+      Sound identically: `conHalfS` is a `covHalfS`-of-reverse projection whose
+      measure/declSub helpers (`conHalfS_{nodes_subperm,decl,mass,fresh,comp₁,uses}`)
+      all exist, so the child is declSub-free and covariant. -/
+  | conHalfMutBorrowPromise {Γ : LftCtx} {a b : Value}
+      (ch : GenChain D Δ Γ .invariant a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ (InvSplit.GenChain.conHalfS ch).asMutBorrow?) :
+      GenChain.Reachable v.2.2.2.2.2.2.2.2.2.1.1
+  /-- **The invariant contravariant-half mutable-borrow current descent**
+      (`composeMutBorrowGateInv`, mirror order).  The content twin of
+      `conHalfMutBorrowPromise`. -/
+  | conHalfMutBorrowCurrent {Γ : LftCtx} {a b : Value}
+      (ch : GenChain D Δ Γ .invariant a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ (InvSplit.GenChain.conHalfS ch).asMutBorrow?) :
+      GenChain.Reachable v.2.2.2.2.2.2.2.2.2.2.1
 
 /-! ## INV-C′ — the model-validated field-case invariant (rust-model §24)
 

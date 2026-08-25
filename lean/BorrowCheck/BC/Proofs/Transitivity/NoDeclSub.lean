@@ -918,6 +918,95 @@ theorem chain_asMutBorrowBlkF?_uses_current {p : Variance} : {a b : Value} →
               (Option.mem_def.mpr ht))
       case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
 
+/-! ### FF-view `AllUses` preservation (laneH1) — the negative-reachability re-audit.
+
+`Gen.asMutBorrowBlkFF?`'s only new behaviour over `Gen.asMutBorrowBlkF?` is the `flip` arm,
+whose children are `Gen.flip` of the inner block's children.  `flip` is **transparent** to
+`Gen.Uses` (`Gen.Uses.of_flip`/`Gen.Uses.flip`), so the children preserve `Uses NDS` — hence
+the two new `Reachable` descents preserve the `NoDeclSub` invariant, and every `AllUses`-routed
+negative fact survives. -/
+theorem asMutBorrowBlkFF?_uses_promise {p : Variance} {a b : Value}
+    (g : Gen D Δ Γ p a b) (hd : g.Uses NDS) :
+    ∀ w ∈ g.asMutBorrowBlkFF?, w.2.2.2.2.2.2.2.2.2.1.Uses NDS := by
+  intro w hw
+  cases g with
+  | flip g₀ =>
+      simp only [Gen.asMutBorrowBlkFF?] at hw
+      cases hg : g₀.asMutBorrowBlkF? with
+      | none => rw [hg] at hw; exact absurd hw (Option.not_mem_none w)
+      | some w' =>
+          rw [hg, Option.mem_def] at hw
+          injection hw with hw'; subst hw'
+          exact ⟨hd.1, asMutBorrowBlkF?_uses_promise g₀ hd.2 w' (Option.mem_def.mpr hg)⟩
+  | base h => exact asMutBorrowBlkF?_uses_promise (Gen.base h) hd w hw
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact asMutBorrowBlkF?_uses_promise _ hd w hw
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact absurd hd id
+  | both _ _ => exact asMutBorrowBlkF?_uses_promise _ hd w hw
+
+theorem asMutBorrowBlkFF?_uses_current {p : Variance} {a b : Value}
+    (g : Gen D Δ Γ p a b) (hd : g.Uses NDS) :
+    ∀ w ∈ g.asMutBorrowBlkFF?, w.2.2.2.2.2.2.2.2.2.2.1.Uses NDS := by
+  intro w hw
+  cases g with
+  | flip g₀ =>
+      simp only [Gen.asMutBorrowBlkFF?] at hw
+      cases hg : g₀.asMutBorrowBlkF? with
+      | none => rw [hg] at hw; exact absurd hw (Option.not_mem_none w)
+      | some w' =>
+          rw [hg, Option.mem_def] at hw
+          injection hw with hw'; subst hw'
+          exact ⟨hd.1, asMutBorrowBlkF?_uses_current g₀ hd.2 w' (Option.mem_def.mpr hg)⟩
+  | base h => exact asMutBorrowBlkF?_uses_current (Gen.base h) hd w hw
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact asMutBorrowBlkF?_uses_current _ hd w hw
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact absurd hd id
+  | both _ _ => exact asMutBorrowBlkF?_uses_current _ hd w hw
+
+theorem chain_asMutBorrowBlkFF?_uses_promise {p : Variance} : {a b : Value} →
+    (c : GenChain D Δ Γ p a b) → c.AllUses NDS →
+    ∀ v ∈ c.asMutBorrowBlkFF?, v.2.2.2.2.2.2.2.2.2.1.AllUses NDS
+  | _, _, .single g, hd, v, hv => by
+      simp only [GenChain.asMutBorrowBlkFF?, Option.mem_def,
+        Option.map_eq_some_iff] at hv
+      obtain ⟨u, hu, hv'⟩ := hv
+      subst hv'
+      exact asMutBorrowBlkFF?_uses_promise g hd u (Option.mem_def.mpr hu)
+  | _, _, .cons g c, hd, v, hv => by
+      simp only [GenChain.asMutBorrowBlkFF?] at hv
+      split at hv
+      case _ u t hu ht =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          refine ⟨asMutBorrowBlkFF?_uses_promise g hd.1 u (Option.mem_def.mpr hu),
+            ?_⟩
+          exact castLeft_allUses _ _
+            (chain_asMutBorrowBlkFF?_uses_promise c hd.2 t
+              (Option.mem_def.mpr ht))
+      case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
+
+theorem chain_asMutBorrowBlkFF?_uses_current {p : Variance} : {a b : Value} →
+    (c : GenChain D Δ Γ p a b) → c.AllUses NDS →
+    ∀ v ∈ c.asMutBorrowBlkFF?, v.2.2.2.2.2.2.2.2.2.2.1.AllUses NDS
+  | _, _, .single g, hd, v, hv => by
+      simp only [GenChain.asMutBorrowBlkFF?, Option.mem_def,
+        Option.map_eq_some_iff] at hv
+      obtain ⟨u, hu, hv'⟩ := hv
+      subst hv'
+      exact asMutBorrowBlkFF?_uses_current g hd u (Option.mem_def.mpr hu)
+  | _, _, .cons g c, hd, v, hv => by
+      simp only [GenChain.asMutBorrowBlkFF?] at hv
+      split at hv
+      case _ u t hu ht =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          refine ⟨asMutBorrowBlkFF?_uses_current g hd.1 u (Option.mem_def.mpr hu),
+            ?_⟩
+          exact castLeft_allUses _ _
+            (chain_asMutBorrowBlkFF?_uses_current c hd.2 t
+              (Option.mem_def.mpr ht))
+      case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
+
 theorem asMutLoanSameLast?_uses {p : Variance} {a b : Value}
     (g : Gen D Δ Γ p a b) (hd : g.Uses NDS) :
     ∀ w ∈ g.asMutLoanSameLast?, w.2.2.2.2.1.Uses NDS := by
@@ -2186,6 +2275,10 @@ theorem reachable_allUses_noDeclSub (_H : RemainingDescents D Δ)
       exact chain_asMutBorrowBlkF?_uses_promise ch ih v hv
   | mutBorrowCurrentBlkF ch hr v hv ih =>
       exact chain_asMutBorrowBlkF?_uses_current ch ih v hv
+  | mutBorrowPromiseBlkFF ch hr v hv ih =>
+      exact chain_asMutBorrowBlkFF?_uses_promise ch ih v hv
+  | mutBorrowCurrentBlkFF ch hr v hv ih =>
+      exact chain_asMutBorrowBlkFF?_uses_current ch ih v hv
   | mutLoanSame ch hr v hv ih => exact chain_asMutLoanSame?_uses ch ih v hv
   | shrLoanRight ch hr v hv ih => exact chain_asShrLoanRight?_uses ch ih v hv
   | mutLoanDeadLeft ch hr v hv ih => exact chain_asMutLoanDeadLeft?_uses ch ih v hv
@@ -2211,6 +2304,21 @@ theorem reachable_allUses_noDeclSub (_H : RemainingDescents D Δ)
       -- (`NDS.flip = True`) and `asMutLoanRight?` preserves it.
       exact chain_asMutLoanRight?_uses _
         (InvSplit.GenChain.covHalfS_uses trivial ch ih) v hv
+  | covHalfMutBorrowPromise ch hr v hv ih =>
+      -- laneQuant: the invariant covariant-half `mutBorrow` promise descent, same
+      -- justification as `covHalfMutLoanRight` — `covHalfS` preserves `AllUses NDS`,
+      -- then `asMutBorrow?` preserves it to the promise child.
+      exact chain_asMutBorrow?_uses_promise _
+        (InvSplit.GenChain.covHalfS_uses trivial ch ih) v hv
+  | covHalfMutBorrowCurrent ch hr v hv ih =>
+      exact chain_asMutBorrow?_uses_current _
+        (InvSplit.GenChain.covHalfS_uses trivial ch ih) v hv
+  | conHalfMutBorrowPromise ch hr v hv ih =>
+      exact chain_asMutBorrow?_uses_promise _
+        (InvSplit.GenChain.conHalfS_uses trivial ch ih) v hv
+  | conHalfMutBorrowCurrent ch hr v hv ih =>
+      exact chain_asMutBorrow?_uses_current _
+        (InvSplit.GenChain.conHalfS_uses trivial ch ih) v hv
 
 /-- ✅✅ **§71.4's `declSub` vacuity, UNCONDITIONALLY** — every reachable chain
     uses no `declSub` element, with **no** hypothesis.

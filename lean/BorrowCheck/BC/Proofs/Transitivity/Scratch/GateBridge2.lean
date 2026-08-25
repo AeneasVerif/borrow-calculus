@@ -1022,13 +1022,14 @@ theorem forgetBack_none_of_dispatch_none {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     · exact hdisp _ _ _ _ _
   · exact hdisp _ _ _ _ _
 
-example (gc : FrozenGC DW Δ)
-    (c nc : GenChain DW Δ Γ .covariant aW mW) (hnr : nc.NoRefl)
-    (hle : MLe nc.measure c.measure) (hnd : nc.nodes.Sublist c.nodes)
-    (rc : ForgetRec DW Δ (ForgetState.comp₁ c (hfmW (Δ := Δ) (Γ := Γ)),
-      (hfmW (Δ := Δ) (Γ := Γ)).size, c.decl, c.mass)) :
-    forgetDispatch c nc hnr (hfmW (Δ := Δ) (Γ := Γ)) hle hnd gc rc = none := by
-  sorry
+-- ⛔ DEAD SCAFFOLD REMOVED (laneRec).  An earlier probe stated the dispatch
+-- decline for a **generic** `nc` and left it `sorry`.  That statement is not the
+-- one the front-element decline needs — and is not generally true, since
+-- `forgetDispatch` on an arbitrary `nc` may take a firing arm — so it was never
+-- discharged.  The real result is proved for the specific witness `nc = single
+-- genW` by K.2 (`dispatch_is_unfold_arm`) → K.5 (`forgetUnfoldFront_genW_none`),
+-- assembled in K.7 (`forgetBack_genW_none`); none of them referenced this probe.
+-- Removing it restores the module's `sorry`-free invariant (docstring §top).
 
 example : forgetFront (D := DW) (Δ := Δ) (Γ := Γ) (ins := false)
     (GenChain.single genW) = none := by rfl

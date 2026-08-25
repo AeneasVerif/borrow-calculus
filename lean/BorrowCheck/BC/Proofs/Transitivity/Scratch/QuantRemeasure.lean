@@ -33,6 +33,7 @@
 -/
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.GlobalCoverage
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.ViewFiresBridge
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantRemeasureBothShapes
 
 namespace BorrowCheck.BC
 namespace QuantRemeasure
@@ -48,6 +49,11 @@ variable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem elim_handOut {p : Variance} {a b : Value} {g : Gen D Δ Γ p a b}
     (hno : g.handOut? = none) (h : g.handOut?.isSome = true) : False := by
   rw [hno] at h; exact Bool.noConfusion h
+
+/-- `Gen.IsInvGated` is unsatisfiable at `covariant` (the widening is inert). -/
+theorem not_isInvGated_covariant {a b : Value} (g : Gen D Δ Γ .covariant a b) :
+    ¬ Gen.IsInvGated g := by
+  rintro (⟨hp, _⟩ | ⟨hp, _⟩ | ⟨hp, _⟩ | ⟨hp, _⟩) <;> exact absurd hp (by simp)
 
 /-- ⭐ **THE RE-MEASUREMENT.**  Is every element of a `Normal`, `NoRefl` chain
     readable — with no reachability hypothesis at all? -/
@@ -116,13 +122,49 @@ theorem normal_noRefl_hasElemViewQ : {p : Variance} → {a b : Value} →
       sorry
   | both g g' ih ih' =>
       intro hno hnr
-      -- ⚠ MEASUREMENT 4 (`both`): recursive; needs the views' `both` arms.
-      sorry
+      -- ⚠ MEASUREMENT 4 (`both`): recursive.  From `handOut? (both g g') = none`
+      -- both halves hand out nothing (`handOut?_of_both_eq_none`); the halves are
+      -- covariant, so `ih`/`ih'` give `HasElemView` (the `Q` widening is inert off
+      -- invariant, `not_isInvGated_covariant`).  The FIRST half's 15-way view is
+      -- collapsed by head dispatch:
+      --   * box/tuple/mutLoan/shrLoan CONGRUENCE  → CLOSED (head ∉ gate set, so
+      --     `g'`'s view collapses to the matched shape and the combiner serves);
+      --   * disjuncts 14/15 (the two contravariant-only front readers) → CLOSED
+      --     vacuously, `none` on the covariant first half;
+      --   * adt congruence, mutBorrow/shrBorrow congruence, the five positional
+      --     loan readings and the forget-gate reading → the single residual
+      --     `sorry` below.  ⛔ These are OPEN: `forgetGate`'s second endpoint
+      --     ranges over `{bot, mutBorrow, shrBorrow}`, so a `both(mutBorrow-cong,
+      --     mutBorrowDeadRight-gate)` cross survives the head test and needs an
+      --     impossibility (forbidden by the circularity doctrine) or an
+      --     `IsInvGated` pairing that does not hold.  See the report.
+      obtain ⟨hno0, hno1⟩ := Gen.handOut?_of_both_eq_none hno
+      have hnr0 : g.isRefl? = none := Gen.isRefl?_of_both_eq_none hnr
+      have hnr1 : g'.isRefl? = none := Gen.isRefl?_of_both_eq_none_right hnr
+      have hv0 : g.HasElemView hnr0 :=
+        (ih hno0 hnr0).resolve_right (not_isInvGated_covariant g)
+      have hv1 : g'.HasElemView hnr1 :=
+        (ih' hno1 hnr1).resolve_right (not_isInvGated_covariant g')
+      simp only [Gen.HasElemView] at hv0
+      rcases hv0 with h|h|h|h|h|h|h|h|h|h|h|h|h|h|h <;>
+        first
+        | exact Block1Dispatch.both_box_dispatch g g' hnr
+            (Block1Dispatch.asBoxF?_isSome_of_asBoxB?_cov g hnr0 h) hv1
+        | exact Block1Dispatch.both_tuple_dispatch g g' hnr
+            (Block1Dispatch.asTupleF?_isSome_of_asTupleB?_cov g hnr0 h) hv1
+        | exact QuantRemeasureBothShapes.both_mutLoan_dispatch g g' hnr h hv1
+        | exact QuantRemeasureBothShapes.both_shrLoan_dispatch g g' hnr h hv1
+        | (rw [QuantRemeasureBothShapes.asForgetGateFirst?_none_of_ne_contravariant g
+              (by simp)] at h; exact absurd h (by simp))
+        | (rw [QuantRemeasureBothShapes.asMutLoanRightFirst?_none_of_ne_contravariant g
+              (by simp)] at h; exact absurd h (by simp))
+        | sorry
 
 end QuantRemeasure
 end BorrowCheck.BC
 
 section Audit
 #print axioms BorrowCheck.BC.QuantRemeasure.elim_handOut
+#print axioms BorrowCheck.BC.QuantRemeasure.not_isInvGated_covariant
 #print axioms BorrowCheck.BC.QuantRemeasure.normal_noRefl_hasElemViewQ
 end Audit
