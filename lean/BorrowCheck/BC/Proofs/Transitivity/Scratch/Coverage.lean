@@ -4339,6 +4339,15 @@ theorem reachable_allUses_noDeclSub (H : RemainingDescents D Δ)
       -- Lane C (H4): the invariant covariant-half `mutLoanRight` descent.
       exact chain_asMutLoanRight?_uses _
         (InvSplit.GenChain.covHalfS_uses trivial ch ih) v hv
+  | conHalfMutLoanDeadLeft ch hr v hv ih =>
+      exact chain_asMutLoanDeadLeft?_uses _
+        (InvSplit.GenChain.conHalfS_uses trivial ch ih) v hv
+  | covHalfMutLoanDeadLeft ch hr v hv ih =>
+      exact chain_asMutLoanDeadLeft?_uses _
+        (InvSplit.GenChain.covHalfS_uses trivial ch ih) v hv
+  | conHalfMutLoanRight ch hr v hv ih =>
+      exact chain_asMutLoanRight?_uses _
+        (InvSplit.GenChain.conHalfS_uses trivial ch ih) v hv
   | covHalfMutBorrowPromise ch hr v hv ih =>
       exact chain_asMutBorrow?_uses_promise _
         (InvSplit.GenChain.covHalfS_uses trivial ch ih) v hv

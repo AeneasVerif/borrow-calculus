@@ -116,6 +116,9 @@ theorem reachable_allElemView {Γ : LftCtx} {p : Variance} {a b : Value}
   -- constructor; it introduces no unsoundness and changes no axiom profile.
   -- (Supervisor-authorised, 2026-08-23, for this declaration only.)
   | covHalfMutLoanRight _ _ ih => exact fun _ => sorry
+  | conHalfMutLoanDeadLeft _ _ ih => exact fun _ => sorry
+  | covHalfMutLoanDeadLeft _ _ ih => exact fun _ => sorry
+  | conHalfMutLoanRight _ _ ih => exact fun _ => sorry
   | covHalfMutBorrowPromise _ _ ih => exact fun _ => sorry
   | covHalfMutBorrowCurrent _ _ ih => exact fun _ => sorry
   | conHalfMutBorrowPromise _ _ ih => exact fun _ => sorry

@@ -2304,6 +2304,19 @@ theorem reachable_allUses_noDeclSub (_H : RemainingDescents D Δ)
       -- (`NDS.flip = True`) and `asMutLoanRight?` preserves it.
       exact chain_asMutLoanRight?_uses _
         (InvSplit.GenChain.covHalfS_uses trivial ch ih) v hv
+  | conHalfMutLoanDeadLeft ch hr v hv ih =>
+      -- `.both` arm order 1: contravariant-half `mutLoanDeadLeft` descent.  `conHalfS`
+      -- preserves `AllUses NDS`, then `asMutLoanDeadLeft?` preserves it to the child.
+      exact chain_asMutLoanDeadLeft?_uses _
+        (InvSplit.GenChain.conHalfS_uses trivial ch ih) v hv
+  | covHalfMutLoanDeadLeft ch hr v hv ih =>
+      -- `.both` arm order 2: covariant-half `mutLoanDeadLeft` descent.
+      exact chain_asMutLoanDeadLeft?_uses _
+        (InvSplit.GenChain.covHalfS_uses trivial ch ih) v hv
+  | conHalfMutLoanRight ch hr v hv ih =>
+      -- `.both` arm order 2: contravariant-half `mutLoanRight` descent.
+      exact chain_asMutLoanRight?_uses _
+        (InvSplit.GenChain.conHalfS_uses trivial ch ih) v hv
   | covHalfMutBorrowPromise ch hr v hv ih =>
       -- laneQuant: the invariant covariant-half `mutBorrow` promise descent, same
       -- justification as `covHalfMutLoanRight` — `covHalfS` preserves `AllUses NDS`,

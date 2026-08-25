@@ -292,6 +292,33 @@ inductive GenChain.Reachable {D : DeclCtx} {Δ : TyVarCtx} :
       (ch : GenChain D Δ Γ .invariant a b) (hr : ch.Reachable)
       (v) (hv : v ∈ (InvSplit.GenChain.covHalfS ch).asMutLoanRight?) :
       GenChain.Reachable v.2.2.2.2.1
+  /-- **The invariant CONTRAVARIANT-half mutable-loan-elimination descent**
+      (`composeBothLoanInv`, order 1, the D3 pair `both(mutLoanRight, mutLoanDeadLeft)`).
+      The `b→a` half (`conHalfS ch`) reads `asMutLoanDeadLeft?` and recurses into the
+      dead-left content child.  Sound identically to `conHalfMutBorrowPromise`:
+      `conHalfS` is a `covHalfS`-of-reverse projection, `flip`/declSub-preserving with a
+      declSub-free child, so no new `AllUses`-routed negative is admitted. -/
+  | conHalfMutLoanDeadLeft {Γ : LftCtx} {a b : Value}
+      (ch : GenChain D Δ Γ .invariant a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ (InvSplit.GenChain.conHalfS ch).asMutLoanDeadLeft?) :
+      GenChain.Reachable v.2.2.2.2.1
+  /-- **The invariant covariant-half mutable-loan-elimination descent**
+      (`composeBothLoanInvFlip`, order 2).  The `a→b` half (`covHalfS ch`) reads
+      `asMutLoanDeadLeft?` and recurses into the dead-left content child.  Sound as
+      `covHalfMutLoanRight`: `covHalfS` is `flip`/declSub-preserving, child declSub-free. -/
+  | covHalfMutLoanDeadLeft {Γ : LftCtx} {a b : Value}
+      (ch : GenChain D Δ Γ .invariant a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ (InvSplit.GenChain.covHalfS ch).asMutLoanDeadLeft?) :
+      GenChain.Reachable v.2.2.2.2.1
+  /-- **The invariant contravariant-half mutable-loan-introduction descent**
+      (`composeBothLoanInvFlip`, order 2).  The `b→a` half (`conHalfS ch`) reads
+      `asMutLoanRight?` and recurses into the loan child.  Sound as
+      `conHalfMutLoanDeadLeft` / `conHalfMutBorrowPromise`: `conHalfS` is a
+      `covHalfS`-of-reverse projection, `flip`/declSub-preserving, child declSub-free. -/
+  | conHalfMutLoanRight {Γ : LftCtx} {a b : Value}
+      (ch : GenChain D Δ Γ .invariant a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ (InvSplit.GenChain.conHalfS ch).asMutLoanRight?) :
+      GenChain.Reachable v.2.2.2.2.1
   /-- **The invariant covariant-half mutable-borrow promise descent**
       (`composeMutBorrowGateInv`, laneQuant).  Mirrors `mutBorrowPromise` but reads
       `asMutBorrow?` on the STRUCTURAL covariant projection `covHalfS ch` of the whole

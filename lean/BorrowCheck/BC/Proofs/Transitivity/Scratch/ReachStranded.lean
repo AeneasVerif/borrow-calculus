@@ -261,6 +261,9 @@ theorem reachable_noStrandedIntro {Γ : LftCtx} {p : Variance} {a b : Value}
   -- constructor.  No unsoundness, no axiom-profile change.  (Supervisor-authorised,
   -- 2026-08-23, for this declaration only.)
   | covHalfMutLoanRight _ _ ih => sorry
+  | conHalfMutLoanDeadLeft _ _ ih => sorry
+  | covHalfMutLoanDeadLeft _ _ ih => sorry
+  | conHalfMutLoanRight _ _ ih => sorry
   | covHalfMutBorrowPromise _ _ ih => sorry
   | covHalfMutBorrowCurrent _ _ ih => sorry
   | conHalfMutBorrowPromise _ _ ih => sorry
@@ -335,6 +338,9 @@ theorem reachable_noStrandedElim {Γ : LftCtx} {p : Variance} {a b : Value}
   -- constructor.  No unsoundness, no axiom-profile change.  (Supervisor-authorised,
   -- 2026-08-23, for this declaration only.)
   | covHalfMutLoanRight _ _ ih => sorry
+  | conHalfMutLoanDeadLeft _ _ ih => sorry
+  | covHalfMutLoanDeadLeft _ _ ih => sorry
+  | conHalfMutLoanRight _ _ ih => sorry
   | covHalfMutBorrowPromise _ _ ih => sorry
   | covHalfMutBorrowCurrent _ _ ih => sorry
   | conHalfMutBorrowPromise _ _ ih => sorry

@@ -64,8 +64,16 @@ def GenChain.NoBlock : {a b : Value} → GenChain D Δ Γ p a b → Prop
 def NoBlockOfNotAllBlk (D : DeclCtx) (Δ : TyVarCtx) : Prop :=
   ∀ s : AdmittedState D Δ, ¬ s.w.1.AllElemBlk → s.w.1.NoBlock
 
-/-- ⭐ **laneQuant's obligation** — a chain with no `subst`@`.mutBorrow` block is fully
-    viewed.  `HevQuantN` minus the `subst`@`.mutBorrow` case. -/
+/-- ⛔⛔ **KNOWN-FALSE (retracted).**  laneQuant's old obligation — a chain with no
+    `subst`@`.mutBorrow` block is fully viewed.  **Refuted by a reachable witness:**
+    `MixedBorrowReach.reachedChain` is `NoBlock`, `Reachable`, yet `¬ AllElemViewQ`
+    (`reachedChain_not_allElemViewQ`) because its `base(invariant (mutBorrowDeadRight)
+    (mutBorrow-congruence))` element is blind (`mixed_head_not_hasElemViewQ`).  So
+    `ViewedOfNoBlock` is **NOT provable**; `ViewedNoBlk.viewedOfNoBlock_proved` keeps
+    three `sorry`s at exactly this residue.  ⭐ SUPERSEDED by the three-way split: the
+    blind non-block shape is `Block1Split3.Third`, positively characterised in
+    `Block1Third` (`third_iff`) and served by `MutBorrowGateArm.composeMutBorrowGateInvMirror`
+    (not `ViewedOfNoBlock`).  ⛔ Do not build a coverage argument on this def. -/
 def ViewedOfNoBlock (D : DeclCtx) (Δ : TyVarCtx) : Prop :=
   ∀ s : AdmittedState D Δ, s.w.1.NoBlock → Block1Empty.blockView s
 

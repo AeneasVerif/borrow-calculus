@@ -278,6 +278,47 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.BaseInvBot
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.MixedBorrowReach
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.OneSidedGateInv
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.MutBorrowGateArm
+-- laneThird: positive structural characterisation + non-vacuity of Block1Split3.Third.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Third
+-- laneThird: widened cover coveredPlusG (23 arms) + sorry-free transOfForallCoveredPlusG.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1CoveredPlusG
+-- laneThird: Block1Split3.Third leg reduced to the arm-firing obligation (laneFire's target).
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ThirdServe
+-- laneThird: leg 2 (AllElemBlkFlip) discharged UNCONDITIONALLY into coveredPlusG.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1FlipLeg
+-- laneThird: three-leg assembly ⇒ ∀ s, coveredPlusG s ⇒ Subtype.trans (conditional on Hbv, Hfire).
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1LegsClose
+-- laneThird: Hbv reduced to GatedScanComplete + H4RResidueBorrow ⇒ Subtype.trans on THREE hypotheses.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Hbv
+-- laneThird: H4RResidueBorrow reduced to a REC-INDEPENDENT loan chain-view firing claim.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.H4RLoanView
+-- laneThird (2026-08-25 T7): BothBlkArm refactored to take child reachability as hp-guarded
+-- hrp* hypotheses (the 3 missing core constructors are now named residual obligations).
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.BothBlkArm
+-- laneThird (T9): .both-widened 25-arm cover coveredPlusGB + sorry-free transOfForallCoveredPlusGB.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1CoveredPlusGB
+-- laneThird (T10): three-leg assembly against coveredPlusGB ⇒ Subtype.trans (factored legs).
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1LegsCloseGB
+-- laneThird (T11): gate-free leg reduced to LoanChainViewFires ∨ BothLoanFires (view-firing).
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1GateFreeLeg
+-- laneThird (T13): HEAD-read law + loan-ELIM case of HgfFiring (tail-independent).
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1LoanHeadRead
+-- laneThird (T15): loan-INTRO last-read case (front-independent) — residue = head¬elim ∧ last¬intro.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1LoanLastRead
+-- laneThird (T17): mixed core reframed as the SCAN/contractible-pair (shared w/ laneBoth).
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1MixedCore
+-- laneThird (T20): gate-free arm-decline INTERFACE for laneBoth's joint HasContractiblePair descent.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1LoanDeclineFacts
+-- laneThird (T25): dependency-light END-READ interface (views only, imports only HoleWalk) for laneBoth; adds mutLoanRight intro-decline.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.LoanEndReadFacts
+-- laneThird (T26): loan-family step in CHAIN-LEVEL form (no state premises); reduces to AdjContracts/CmpExtends + AllLoanClassified.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1LoanContraction
+-- laneThird (T34): AllLoanRule → Covered (hT-free serving half of obligation 3), via laneRec's allLoanFragment_covered + view-only bridge.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1LoanClassify
+-- laneThird (T42): endpoint-typing ENGINE — loan-source non-gate non-refl element is a loan rule or mutLoanRight (hT-free, sorryAx-free).
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1LoanEngine
+-- laneThird (T21): restructured third leg (polarity/coverage split), factored for a further arm.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ThirdSplit
 /-!
   # `Scratch/` aggregator
 
@@ -294,3 +335,5 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.MutBorrowGateArm
   `GenChain.Reachable`: adding a constructor can falsify the **negative**
   reachability facts that only `Scratch/` states.
 -/
+
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ThirdNoSubst

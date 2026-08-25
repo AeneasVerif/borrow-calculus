@@ -125,10 +125,15 @@ theorem allElemViewQ_of_certs_noBlock {p : Variance} :
       ⟨elem_hasElemViewQ_of_noBlock g hno.1 hnr.1 hnds.1 hnb.1,
         allElemViewQ_of_certs_noBlock t hnr.2 hno.2 hnds.2 hnb.2⟩
 
-/-- ⭐⭐ **`Block1Split.ViewedOfNoBlock`, on `s.w.1`'s own certificates** — modulo
-    the element residue (`base`@invariant / `flip` / `both`).  The `subst`@`.mutBorrow`
-    case that makes `HevQuantN` false is excluded by `NoBlock`; `declSub` by the
-    normalised chain's `AllUses NDS`. -/
+/-- ⛔⛔ **KNOWN-FALSE — `sorry`-carrying, DO NOT BUILD ON THIS.**  This was meant to
+    prove `Block1Split.ViewedOfNoBlock` on `s.w.1`'s own certificates, but it retains
+    three `sorry`s (`base`@invariant / `flip` / `both`) and the `base`@invariant one is
+    **UNCLOSEABLE**: `MixedBorrowReach.reachedChain` is a `Reachable`, `NoBlock` chain
+    that is `¬ AllElemViewQ` (machine-checked), so `ViewedOfNoBlock` is false as stated.
+    The `subst`@`.mutBorrow` case that makes `HevQuantN` false is excluded by `NoBlock`;
+    `declSub` by the normalised chain's `AllUses NDS`; but the blind non-block residue
+    survives.  ⭐ SUPERSEDED by `Block1Split3.Third` (positively characterised in
+    `Block1Third.third_iff`); its serving arm is `MutBorrowGateArm.composeMutBorrowGateInvMirror`. -/
 theorem viewedOfNoBlock_proved {D : DeclCtx} {Δ : TyVarCtx} :
     ViewedOfNoBlock D Δ :=
   fun (s : AdmittedState D Δ) hnb =>
