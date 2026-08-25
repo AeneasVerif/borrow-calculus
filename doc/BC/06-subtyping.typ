@@ -436,6 +436,21 @@ p1 = &**p0;
         #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)
         <= #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
     ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-Adt-Struct],
+      $#dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length") = 1$,
+      $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
+        <= #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$,
+      $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha^?_i,
+        #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau_j}$,
+      $#ov($upsilon$).#kw("length") = #dcons(dlookup($cal(D)$, $Tau$), $0$).#kw("fields").#kw("length")$,
+      $forall k. quad cal(D), Delta, Gamma tack.r
+        #tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $0$, $k$)) <= upsilon_k$,
+      $cal(D), Delta, Gamma tack.r #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]
+        <=
+        #tcons($Tau$, $0$, $#ov($alpha'^?$)$, $#ov($tau'$)$, $#ov($upsilon$)$)$,
+    ) $),
 ),
   caption: [Subtyping rules (definition)],
 )

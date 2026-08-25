@@ -1005,7 +1005,7 @@ theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_3 := fun _ _ _ _ => True)
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
@@ -1176,6 +1176,20 @@ theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨_, hα', hτ'⟩ := hhdr₀.adt_inv
       subst hα'; subst hτ'
       exact ⟨_, _, .cons rfl, hrel⟩
+  case adtStruct =>
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ ihhdr _ _ hΓ _ _ _ hhdr
+      subst he₀; subst he₁
+      cases hhdr with
+      | cons he =>
+          injection he with hT _ hα hτ _
+          subst hT; subst hα; subst hτ
+          obtain ⟨αs, τs, hhdr₀, hrel⟩ := ihhdr hΓ (.adt rfl)
+          obtain ⟨_, hα', hτ'⟩ := hhdr₀.adt_inv
+          subst hα'; subst hτ'
+          exact ⟨_, _, .adt rfl, hrel⟩
+      | adt he => simp at he
+      | mutLoan he _ _ => simp at he
+      | shrLoan he _ _ => simp at he
   case covariant | contravariant | invariant => intros; trivial
   case fVar | fBox | fTuple | fLit | fMutBorrow | fMutBorrowEndable
     | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot =>

@@ -771,7 +771,7 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
            Forgettable D Δ Γ' ins (f.substDecl T_d αs' τs')))
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot
@@ -2170,6 +2170,158 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
                   (by simp only [← htf, List.getElem_map])
             | _ => simp [Value.substDecl] at he₂
         | _ => simp [Value.substDecl] at he₁
+  case adtStruct =>
+      intro Γ' v w U bs bs' σs σs' us tf he0 he1 hcl hhdr htf hlenu hus ihadt ihus hΓ p f hf
+      have d : Subtype D Δ Γ' v w := .adtStruct he0 he1 hcl hhdr htf hlenu hus
+      subst he0; subst he1
+      refine ⟨?_, ?_⟩
+      refine ⟨fun hp he => ?_, fun hp he => ?_, fun hp he => ?_, fun hp he => ?_⟩
+      · cases f with
+        | cons U' n' cs gs ws =>
+            obtain ⟨hfa, hfw⟩ := hf.cons_inv
+            simp only [Value.substDecl] at he ⊢
+            injection he with hU hn' hb hg hw
+            subst hU; subst hn'; subst hb; subst hg; subst hw
+            have hadt' := (ihadt hΓ hfa).1.1 hp (by simp only [Value.substDecl])
+            simp only [Value.substDecl] at hadt'
+            refine .adtStruct rfl rfl hcl hadt' htf
+              (by simp only [List.length_map] at hlenu ⊢; omega) ?_
+            intro k hk
+            simp only [List.getElem_map]
+            exact (ihus k hk hΓ (hfw k (by
+              simp only [List.length_map] at hlenu; omega))).1.1 hp
+              (by simp only [List.getElem_map])
+        | var a => exact (hdr.varTrans hΓ hf d).1 hp he
+        | _ => simp [Value.substDecl] at he
+      · cases f with
+        | cons U' n' cs gs ws =>
+            obtain ⟨hfa, hfw⟩ := hf.cons_inv
+            simp only [Value.substDecl] at he ⊢
+            injection he with hU hn' hb hg hw
+            subst hU; subst hn'; subst hb; subst hg; subst hw
+            have hadt' := (ihadt hΓ hfa).1.2.1 hp (by simp only [Value.substDecl])
+            simp only [Value.substDecl] at hadt'
+            refine .adtStruct rfl rfl hcl hadt' htf
+              (by simp only [List.length_map] at hlenu ⊢; omega) ?_
+            intro k hk
+            simp only [List.getElem_map]
+            exact (ihus k hk hΓ (hfw k (by
+              simp only [List.length_map] at hlenu; omega))).1.2.1 hp
+              (by simp only [List.getElem_map])
+        | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he
+        | _ => simp [Value.substDecl] at he
+      · cases f with
+        | adt U' cs gs =>
+            simp only [Value.substDecl] at he ⊢
+            injection he with hU hb hg
+            subst hU; subst hb; subst hg
+            have hgl : ((D.lookup U).typeVars.length ≤ gs.length) :=
+              Nat.le_of_eq hf.adt_inv.2.2.1.symm
+            rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
+            have hadt' := (ihadt hΓ hf).1.2.2.1 hp (by simp only [Value.substDecl])
+            simp only [Value.substDecl] at hadt'
+            have hlenf : us.length = ((D.lookup U).fieldTypes 0 cs gs).length := by
+              rw [← hlenu, ← htf, List.length_map]
+            refine .adtStruct rfl rfl hcl hadt'
+              (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm
+              (by simp only [List.length_map]; omega) ?_
+            intro k hk
+            simp only [List.length_map] at hk
+            simp only [List.getElem_map]
+            refine (ihus k (by omega) hΓ (WfDeclTy.fieldType_false hD hf hk)).1.2.2.1 hp ?_
+            simp only [← htf, List.getElem_map]
+        | var a => exact (hdr.varTrans hΓ hf d).2.2.1 hp he
+        | _ => simp [Value.substDecl] at he
+      · cases f with
+        | adt U' cs gs =>
+            simp only [Value.substDecl] at he ⊢
+            injection he with hU hb hg
+            subst hU; subst hb; subst hg
+            have hgl : ((D.lookup U).typeVars.length ≤ gs.length) :=
+              Nat.le_of_eq hf.adt_inv.2.2.1.symm
+            rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
+            have hadt' := (ihadt hΓ hf).1.2.2.2 hp (by simp only [Value.substDecl])
+            simp only [Value.substDecl] at hadt'
+            have hlenf : us.length = ((D.lookup U).fieldTypes 0 cs gs).length := by
+              rw [← hlenu, ← htf, List.length_map]
+            refine .adtStruct rfl rfl hcl hadt'
+              (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm
+              (by simp only [List.length_map]; omega) ?_
+            intro k hk
+            simp only [List.length_map] at hk
+            simp only [List.getElem_map]
+            refine (ihus k (by omega) hΓ (WfDeclTy.fieldType_false hD hf hk)).1.2.2.2 hp ?_
+            simp only [← htf, List.getElem_map]
+        | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he
+        | _ => simp [Value.substDecl] at he
+      intro hone p₂ f₂ hf₂ hone₂
+      refine ⟨fun hp₁ hp₂ he₁ he₂ => ?_, fun hp₁ hp₂ he₁ he₂ => ?_⟩
+      · cases f with
+        | var a => exact (hdr.varTrans hΓ hf (hone₂.2.1 hp₂ he₂)).2.2.1 hp₁ he₁
+        | adt U' cs gs =>
+            cases f₂ with
+            | var b => exact (hdr.varTrans hΓ hf₂ (hone.2.2.1 hp₁ he₁)).2.1 hp₂ he₂
+            | cons U'' n'' cs₂ gs₂ ws₂ =>
+                obtain ⟨hfa₂, hfw₂⟩ := hf₂.cons_inv
+                simp only [Value.substDecl] at he₁ he₂ ⊢
+                injection he₁ with hU hb hg
+                injection he₂ with hU2 hn2 hb2 hg2 hw2
+                subst hU; subst hb; subst hg
+                subst hU2; subst hn2; subst hb2; subst hg2; subst hw2
+                have hgl := Nat.le_of_eq hf.adt_inv.2.2.1.symm
+                rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
+                have htfl := congrArg List.length htf
+                simp only [List.length_map] at htfl hlenu
+                have hadt' := ((ihadt hΓ hf).2 (ihadt hΓ hf).1 hfa₂ (ihadt hΓ hfa₂).1).1
+                  hp₁ hp₂ (by simp only [Value.substDecl]) (by simp only [Value.substDecl])
+                simp only [Value.substDecl] at hadt'
+                refine .adtStruct rfl rfl hcl hadt'
+                  (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm
+                  (by simp only [List.length_map]; omega) ?_
+                intro k hk
+                simp only [List.length_map] at hk
+                simp only [List.getElem_map]
+                exact ((ihus k (by omega) hΓ (WfDeclTy.fieldType_false hD hf hk)).2
+                    (ihus k (by omega) hΓ (WfDeclTy.fieldType_false hD hf hk)).1
+                    (hfw₂ k (by omega))
+                    (ihus k (by omega) hΓ (hfw₂ k (by omega))).1).1
+                  hp₁ hp₂ (by simp only [← htf, List.getElem_map])
+                  (by simp only [List.getElem_map])
+            | _ => simp [Value.substDecl] at he₂
+        | _ => simp [Value.substDecl] at he₁
+      · cases f with
+        | var a => exact (hdr.varTrans hΓ hf (hone₂.1 hp₂ he₂)).2.2.2 hp₁ he₁
+        | adt U' cs gs =>
+            cases f₂ with
+            | var b => exact (hdr.varTrans hΓ hf₂ (hone.2.2.2 hp₁ he₁)).1 hp₂ he₂
+            | cons U'' n'' cs₂ gs₂ ws₂ =>
+                obtain ⟨hfa₂, hfw₂⟩ := hf₂.cons_inv
+                simp only [Value.substDecl] at he₁ he₂ ⊢
+                injection he₁ with hU hb hg
+                injection he₂ with hU2 hn2 hb2 hg2 hw2
+                subst hU; subst hb; subst hg
+                subst hU2; subst hn2; subst hb2; subst hg2; subst hw2
+                have hgl := Nat.le_of_eq hf.adt_inv.2.2.1.symm
+                rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
+                have htfl := congrArg List.length htf
+                simp only [List.length_map] at htfl hlenu
+                have hadt' := ((ihadt hΓ hf).2 (ihadt hΓ hf).1 hfa₂ (ihadt hΓ hfa₂).1).2
+                  hp₁ hp₂ (by simp only [Value.substDecl]) (by simp only [Value.substDecl])
+                simp only [Value.substDecl] at hadt'
+                refine .adtStruct rfl rfl hcl hadt'
+                  (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm
+                  (by simp only [List.length_map]; omega) ?_
+                intro k hk
+                simp only [List.length_map] at hk
+                simp only [List.getElem_map]
+                exact ((ihus k (by omega) hΓ (WfDeclTy.fieldType_false hD hf hk)).2
+                    (ihus k (by omega) hΓ (WfDeclTy.fieldType_false hD hf hk)).1
+                    (hfw₂ k (by omega))
+                    (ihus k (by omega) hΓ (hfw₂ k (by omega))).1).2
+                  hp₁ hp₂ (by simp only [← htf, List.getElem_map])
+                  (by simp only [List.getElem_map])
+            | _ => simp [Value.substDecl] at he₂
+        | _ => simp [Value.substDecl] at he₁
   case covariant =>
       intro Γ' a b _ ih hΓ p f hf
       refine ⟨?_, ?_⟩
@@ -2564,7 +2716,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
            Forgettable D Δ Γ' ins (f.substDecl T_d αs' τs')))
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot
@@ -2588,6 +2740,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
   case adt => intros; trivial
   case cons => intros; trivial
   case consAdt => intros; trivial
+  case adtStruct => intros; trivial
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial

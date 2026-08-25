@@ -1201,7 +1201,7 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
     (motive_3 := fun _ _ _ _ => True)
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
@@ -1302,6 +1302,18 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
         refine ⟨hadt.1, hadt.2, Values.ArityOk.of_forall (fun w hw' => ?_)⟩
         obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
         exact (ihf k hk).mpr (hτf.get k (by omega))
+  case adtStruct =>
+      intro _ _ _ T αs αs' τs τs' υs τf he0 he1 _ _ hf hlenυ _ ihadt ihf
+      subst he0; subst he1; subst hf
+      simp only [Value.ArityOk] at ihadt ⊢
+      constructor
+      · intro hw
+        have hadt' := ihadt.mp hw
+        have hτf := TypeDecl.fieldTypes_arityOk (U := T) (n := 0) (αs := αs) hD hw.2
+        refine ⟨hadt'.1, hadt'.2, Values.ArityOk.of_forall (fun w hw' => ?_)⟩
+        obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
+        exact (ihf k (by omega)).mp (hτf.get k (by omega))
+      · exact fun hw => ihadt.mpr ⟨hw.1, hw.2.1⟩
   case covariant => intro _ _ _ _ ih; exact ih
   case contravariant => intro _ _ _ _ ih; exact ih.symm
   case invariant => intro _ _ _ _ _ ih _; exact ih
@@ -1700,7 +1712,7 @@ theorem Subtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
     (motive_3 := fun _ _ _ _ => True)
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
@@ -1890,6 +1902,36 @@ theorem Subtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
       · obtain ⟨hadt, -, hυ⟩ := Value.WellFormed.cons_iff.mp hw
         exact Compat.consAdt rfl rfl (ihadt.2 hadt) hn rfl hlenυ (fun k hk =>
           (ihf k hk).2 (hυ υs[k] (List.getElem_mem hk)))
+  case adtStruct =>
+      intro _ _ _ T αs αs' τs τs' υs τf he0 he1 hone _ hf hlenυ _ ihadt ihf
+      subst he0; subst he1; subst hf
+      have hn : 0 < (D.lookup T).constructors.length := by omega
+      have fwd : (Value.adt T αs τs).WellFormed D Δ →
+          (Value.cons T 0 αs' τs' υs).WellFormed D Δ := by
+        intro hw
+        have hadt' := ihadt.1.mp hw
+        have hc1 := TypeDecl.fieldTypes_compat hD (n := 0) hw hadt'
+          (hargShape (ihadt.2 hw))
+        have hτf : ∀ k (hk : k < ((D.lookup T).fieldTypes 0 αs τs).length),
+            ((D.lookup T).fieldTypes 0 αs τs)[k].WellFormed D Δ :=
+          TypeDecl.fieldTypes_wellFormed hD hw
+        have hlenfe : ((D.lookup T).fieldTypes 0 αs' τs').length = υs.length := by
+          simp only [TypeDecl.fieldTypes, List.length_map] at hlenυ ⊢
+          omega
+        rw [Value.WellFormed.cons_iff]
+        refine ⟨hadt', ⟨hn, hlenfe, fun k hk hk' => ?_⟩, fun w hw' => ?_⟩
+        · exact (hc1 k (by omega) hk).symm.trans
+            ((ihf k (by omega)).2 (hτf k (by omega)))
+        · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
+          exact (ihf k (by omega)).1.mp (hτf k (by omega))
+      refine ⟨⟨fwd, fun hw => ihadt.1.mpr (Value.WellFormed.cons_iff.mp hw).1⟩,
+        fun hw => ?_⟩
+      have hτf : ∀ k (hk : k < ((D.lookup T).fieldTypes 0 αs τs).length),
+          ((D.lookup T).fieldTypes 0 αs τs)[k].WellFormed D Δ :=
+        TypeDecl.fieldTypes_wellFormed hD hw
+      exact Compat.symm (Compat.consAdt (τf := (D.lookup T).fieldTypes 0 αs τs)
+        rfl rfl (ihadt.2 hw).symm hn rfl hlenυ.symm (fun k hk =>
+          ((ihf k (by omega)).2 (hτf k (by omega))).symm))
   case covariant => intro _ _ _ _ ih; exact ih
   case contravariant =>
       intro _ _ _ _ ih

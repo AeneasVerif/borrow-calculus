@@ -16,11 +16,19 @@
   `BC.Proofs.SharedTransitivity`.
 
   `Forgettable.of_subtype` recurses structurally on the subtyping derivation,
-  through `Subtype.rec`.  No measure on the compared values works:
-  `Subtype-Adt-Struct` unfolds a structure into `𝒟`'s declared field types,
+  through `Subtype.rec` — plain structural recursion, with no measure on the
+  compared values.  That matters because `Subtype-Adt-Struct` (deleted for a
+  while, now a rule again) unfolds a structure into `𝒟`'s declared field types,
   which a declaration such as `struct T⟨X⟩ { (X, X, X) }` makes strictly larger
-  than the ADT value they came from.  Two things make the structural recursion
-  go through:
+  than the ADT value they came from; recursing on the derivation instead
+  sidesteps that entirely.  Notably `Subtype-Adt-Struct` costs nothing here:
+  it unfolds the source at the source's *own* arguments `ᾱ`/`τ̄`, and the
+  `Forgettable-Struct` rule we conclude with unfolds the value at its own
+  arguments too, so both sit at the same instantiation and no
+  substitution-transport across the ADT header (no `Forgettable.substDeclTrans`)
+  is needed — unlike the `Subtype-Adt`/`Subtype-Cons-Adt` cases, where the two
+  unfoldings live at different instantiations.  Two things make the structural
+  recursion go through:
 
   * the motive is generalized over a weakening `Ctx.Le Γ Γ'`, which is what lets
     `Subtype-MutableLoan-Right` — whose premise lives at `Γ.kill α` — re-enter at
@@ -80,7 +88,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_3 := fun _ _ _ _ => True)
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h hwa (Ctx.Le.refl Γ) hb
@@ -331,6 +339,26 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro k hk
       exact ihfields k hk (hwυ _ (List.getElem_mem hk)) hΓ
         (hff _ (List.getElem_mem (by omega)))
+  case adtStruct =>
+      intro _ _ _ T αs αs' τs τs' υs τf he₀ he₁ hone _ hτf hlenυ _ _ ihfields
+        hwa Γ' ins hΓ hb
+      subst he₀; subst he₁; subst hτf
+      obtain ⟨⟨_, hlenα, hlenτ⟩, _⟩ := Value.WellFormed.adt_iff.mp hwa
+      /- The target `Cons(T, 0, ᾱ', τ̄', ῡ)` can only be forgettable through
+         `Forgettable-Cons`, giving forgettability of every field slot `ῡ_k`.
+         `Subtype-Adt-Struct` unfolds the source at its *own* arguments, so the
+         `hfields` induction hypothesis transports that backwards onto
+         `(𝒟[T].fieldTypes 0 ᾱ τ̄)[k]`, and `Forgettable-Struct` reassembles
+         `T⟨ᾱ⟩⟨τ̄⟩` from those same field types — no header transport needed. -/
+      cases hb with
+      | cons hb2 _ _ _ _ hfg =>
+          injection hb2 with hT hn2 _ _ hυ
+          subst hT; subst hn2; subst hυ
+          refine .struct rfl hlenα hlenτ hone rfl ?_
+          intro k hk
+          exact ihfields k hk (TypeDecl.fieldTypes_wellFormed hD hwa k hk) hΓ
+            (hfg k (by omega))
+      | _ => simp_all
   case covariant =>
       intro _ _ _ _ ih
       exact ⟨fun _ hwa _ _ hΓ hf => ih hwa hΓ hf,

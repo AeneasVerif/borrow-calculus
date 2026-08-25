@@ -638,6 +638,24 @@ macro_rules
             simp only [List.length_map] at hk
             simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₁.1), hτf, List.getElem_map]
             exact ih k hk Γ hΓ (h₀.2.2.get k hk) (harity.get k (hlenυ ▸ hk))
+      case adtStruct =>
+          intros; rename_i τf hv₀ hv₁ hone _ hτf hlenυ _ ihadt ih Γ hΓ h₀ h₁
+          subst hv₀; subst hv₁
+          simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+          have harity : Values.ArityOk D τf := by
+            rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD h₀.2
+          have hadt := ihadt Γ hΓ
+            (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2⟩)
+            (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2.1⟩)
+          simp only [Value.substDecl] at hadt
+          refine .adtStruct rfl rfl hone hadt rfl ?_ ?_
+          · rw [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf]
+            simpa using hlenυ
+          · intro k hk
+            simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf,
+              List.length_map] at hk
+            simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf, List.getElem_map]
+            exact ih k hk Γ hΓ (harity.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
       case covariant =>
           intros; rename_i _ ih Γ hΓ h₀ h₁
           exact .covariant (ih Γ hΓ h₀ h₁)
@@ -773,7 +791,7 @@ theorem Subtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
         Forgettable D Δ Γ ins (w.substDecl T_d αs ρs))
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1
     ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
@@ -801,7 +819,7 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
         Forgettable D Δ Γ ins (w.substDecl T_d αs ρs))
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1
     ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1

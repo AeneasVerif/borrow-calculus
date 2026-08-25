@@ -1088,6 +1088,21 @@ private theorem BCValueDeepSources_of_subtype {Δ : TyVarCtx}
       intro k hk
       exact BCValueEndableSource_mono hD (hwfS.2.2 _ (List.getElem_mem hk))
         (hcomponents k hk) (hcs n k (by omega))
+  case adtStruct =>
+      intro Γ₀ source target T αs αs' τs τs' υs τf hsource htarget hone hview
+        hτf hlenυ hcomponents ihView ihComponents hctx hes hds hwfS
+      subst_vars
+      have hcs := hds.childSources
+      simp only [BCValueChildSources] at hcs
+      intro n k hk
+      by_cases hn0 : n = 0
+      · subst hn0
+        have hkυ : k < υs.length := by omega
+        exact BCValueEndableSource_mono hD
+          (BC.TypeDecl.fieldTypes_wellFormed hD hwfS k hk)
+          (hcomponents k hk) (hcs k hkυ)
+      · rw [fieldTypes_eq_nil (by omega)] at hk
+        exact absurd hk (by simp)
   case covariant | contravariant | invariant => intros; trivial
   /- The remaining alternatives are `Forgettable`'s, which shares constructor
      names with `Subtype`; the third motive is `True`. -/
@@ -1301,7 +1316,7 @@ private theorem BCValueDeadBorrow_of_subtype {Δ : TyVarCtx}
       intro Γ₀ source target heq hctx hd
       subst Γ₀; subst heq
       exact hd
-  case shrBorrow | box | tuple | adt | cons | consAdt =>
+  case shrBorrow | box | tuple | adt | cons | consAdt | adtStruct =>
       intros
       subst_vars
       trivial

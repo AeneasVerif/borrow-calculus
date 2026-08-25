@@ -12,6 +12,7 @@ import BorrowCheck.BC.Proofs.ToShared
 import BorrowCheck.BC.Proofs.SubtypeTransport
 import BorrowCheck.BC.Proofs.Transitivity
 import BorrowCheck.BC.Proofs.SubtypeH
+import BorrowCheck.BC.Proofs.TransFree
 import BorrowCheck.BC.Proofs.KillLifetimes
 import BorrowCheck.BC.Proofs.MoveTransport
 import BorrowCheck.BC.Proofs.CopyTransport

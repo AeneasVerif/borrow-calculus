@@ -1897,6 +1897,36 @@ macro_rules
                 (hwa'.2.2 _ (List.getElem_mem hk))
                 (TypeDecl.fieldTypes_wellFormed hD hwb' k hkf')
                 (hu₁.get k hk₀ hk) (hfr.get k hkf hkf')
+      case adtStruct =>
+          intro _ _ _ T αs _ τs _ υs _ he₀ he₁ hone _ hf hlenυ _ ihadt ihυ
+            hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
+          subst he₀; subst he₁; subst hf
+          match a', b' with
+          | .adt _ _ σs, .cons _ _ _ σs' ωs =>
+              simp only [KillRel] at hra hrb
+              obtain ⟨hT₁, hα₁, hs₁⟩ := hra
+              obtain ⟨hT₂, hn₂, hα₂, hs₂, hu₂⟩ := hrb
+              subst hT₁; subst hT₂; subst hn₂; subst hα₁; subst hα₂
+              rw [Value.WellFormed.cons_iff] at hwb hwb'
+              have hfr : KillRels Γ' ((D.lookup T).fieldTypes 0 αs τs)
+                  ((D.lookup T).fieldTypes 0 (αs.map Γ'.killOpt) σs) :=
+                KillRels.fieldTypes hs₁
+              have hm₂ := hu₂.length
+              have hmf := hfr.length
+              refine .adtStruct rfl rfl hone
+                (ihadt hclosed hlive hwa hwb.1 hwa' hwb'.1
+                  (KillRel.adtHeader hs₁) (KillRel.adtHeader hs₂))
+                rfl (by omega) ?_
+              intro k hk
+              have hkf : k < ((D.lookup T).fieldTypes 0 αs τs).length := by omega
+              have hk₀ : k < υs.length := by omega
+              have hk' : k < ωs.length := by omega
+              exact ihυ k hkf hclosed hlive
+                (TypeDecl.fieldTypes_wellFormed hD hwa k hkf)
+                (hwb.2.2 _ (List.getElem_mem hk₀))
+                (TypeDecl.fieldTypes_wellFormed hD hwa' k hk)
+                (hwb'.2.2 _ (List.getElem_mem hk'))
+                (hfr.get k hkf hk) (hu₂.get k hk₀ hk')
       case covariant =>
           intro _ _ _ _ ih hclosed hlive σ σ' hwa hwb hwa' hwb' hra hrb
           exact .covariant (ih hclosed hlive hwa hwb hwa' hwb' hra hrb)
@@ -2091,7 +2121,7 @@ theorem Subtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
-    ?consAdt ?covariant ?contravariant ?invariant
+    ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
 
@@ -2132,7 +2162,7 @@ theorem Forgettable.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
-    ?consAdt ?covariant ?contravariant ?invariant
+    ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
 
@@ -2175,7 +2205,7 @@ theorem SubtypeH.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     ?lit ?var ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
-    ?consAdt ?covariant ?contravariant ?invariant
+    ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
   case lit =>
       intro _ _ _ _ he₀ he₁ _ _ a' b' _ _ _ _ hra hrb
       subst he₀; subst he₁
@@ -2462,6 +2492,36 @@ theorem SubtypeH.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
             (hwa'.2.2 _ (List.getElem_mem hk))
             (TypeDecl.fieldTypes_wellFormed hD hwb' k hkf')
             (hu₁.get k hk₀ hk) (hfr.get k hkf hkf')
+  case adtStruct =>
+      intro _ _ _ T αs _ τs _ υs _ _ _ he₀ he₁ hone _ hf hlenυ hlenn _ ihadt ihυ
+        hclosed hlive a' b' hwa hwb hwa' hwb' hra hrb
+      subst he₀; subst he₁; subst hf
+      match a', b' with
+      | .adt _ _ σs, .cons _ _ _ σs' ωs =>
+          simp only [KillRel] at hra hrb
+          obtain ⟨hT₁, hα₁, hs₁⟩ := hra
+          obtain ⟨hT₂, hn₂, hα₂, hs₂, hu₂⟩ := hrb
+          subst hT₁; subst hT₂; subst hn₂; subst hα₁; subst hα₂
+          rw [Value.WellFormed.cons_iff] at hwb hwb'
+          have hfr : KillRels Γ' ((D.lookup T).fieldTypes 0 αs τs)
+              ((D.lookup T).fieldTypes 0 (αs.map Γ'.killOpt) σs) :=
+            KillRels.fieldTypes hs₁
+          have hm₂ := hu₂.length
+          have hmf := hfr.length
+          refine .adtStruct rfl rfl hone
+            (ihadt hclosed hlive hwa hwb.1 hwa' hwb'.1
+              (KillRel.adtHeader hs₁) (KillRel.adtHeader hs₂))
+            rfl (by omega) (hlenn.trans hmf) ?_
+          intro k hk
+          have hkf : k < ((D.lookup T).fieldTypes 0 αs τs).length := by omega
+          have hk₀ : k < υs.length := by omega
+          have hk' : k < ωs.length := by omega
+          exact ihυ k hkf hclosed hlive
+            (TypeDecl.fieldTypes_wellFormed hD hwa k hkf)
+            (hwb.2.2 _ (List.getElem_mem hk₀))
+            (TypeDecl.fieldTypes_wellFormed hD hwa' k hk)
+            (hwb'.2.2 _ (List.getElem_mem hk'))
+            (hfr.get k hkf hk) (hu₂.get k hk₀ hk')
   case covariant =>
       intro _ _ _ _ _ ih hclosed hlive σ σ' hwa hwb hwa' hwb' hra hrb
       exact .covariant (ih hclosed hlive hwa hwb hwa' hwb' hra hrb)

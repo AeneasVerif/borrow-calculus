@@ -404,6 +404,19 @@ inductive Subtype : DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), Subtype D Δ Γ υs[k] τf[k]) →
       Subtype D Δ Γ v₀ v₁
+  /-- Subtype-Adt-Struct -/
+  | adtStruct : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
+      {T : String}
+      {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .adt T αs τs →
+      v₁ = .cons T 0 αs' τs' υs →
+      (D.lookup T).constructors.length = 1 →
+      Subtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
+      -- the source is unfolded at its *own* arguments
+      (D.lookup T).fieldTypes 0 αs τs = τf →
+      (hlenυ : τf.length = υs.length) →
+      (∀ k (hk : k < τf.length), Subtype D Δ Γ τf[k] υs[k]) →
+      Subtype D Δ Γ v₀ v₁
 
 /-- `subtype(𝒟, Δ, Γ, variance, τ, τ')`: subtyping indexed by a variance.
     Invariance is type *equivalence*. -/
@@ -609,6 +622,7 @@ attribute [docRule "SharedLoan-Right"] Subtype.shrLoanRight
 attribute [docRule "Adt"] Subtype.adt
 attribute [docRule "Cons"] Subtype.cons
 attribute [docRule "Cons-Adt"] Subtype.consAdt
+attribute [docRule "Adt-Struct"] Subtype.adtStruct
 attribute [docRule "Covariant"] SubtypeV.covariant
 attribute [docRule "Contravariant"] SubtypeV.contravariant
 attribute [docRule "Invariant"] SubtypeV.invariant

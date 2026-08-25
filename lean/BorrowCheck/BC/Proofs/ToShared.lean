@@ -33,7 +33,7 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
     (motive_3 := fun _ _ _ _ => True)
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h h₀ h₁
@@ -133,6 +133,13 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
       exact .consAdt rfl rfl (ihadt hw₀.1 hw₁) hn rfl hlenυ
         (fun k hk => ihυ k hk (hw₀.2.2 _ (List.getElem_mem hk))
           (TypeDecl.fieldTypes_wellFormed hD hw₁ k (by omega)))
+  case adtStruct =>
+      intros; rename_i he0 he1 hone _ hf hlenυ _ ihadt ihυ hw₀ hw₁
+      subst he0; subst he1; subst hf
+      rw [Value.WellFormed.cons_iff] at hw₁
+      exact .adtStruct rfl rfl hone (ihadt hw₀ hw₁.1) rfl hlenυ
+        (fun k hk => ihυ k hk (TypeDecl.fieldTypes_wellFormed hD hw₀ k hk)
+          (hw₁.2.2 _ (List.getElem_mem (by omega))))
   case covariant => intros; rename_i _ ih hw₀ hw₁; exact .covariant (ih hw₀ hw₁)
   case contravariant =>
       intros; rename_i _ ih hw₀ hw₁; exact .contravariant (ih hw₁ hw₀)

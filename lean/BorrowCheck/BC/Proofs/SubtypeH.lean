@@ -203,6 +203,21 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       (∀ k (hk : k < υs.length),
         SubtypeH D Δ (ns[k]'(by omega)) Γ υs[k] τf[k]) →
       SubtypeH D Δ (1 + m + ns.sum) Γ v₀ v₁
+  /-- Subtype-Adt-Struct -/
+  | adtStruct : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+      {T : String}
+      {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value}
+      {m : Nat} {ns : List Nat},
+      v₀ = .adt T αs τs →
+      v₁ = .cons T 0 αs' τs' υs →
+      (D.lookup T).constructors.length = 1 →
+      SubtypeH D Δ m Γ (.adt T αs τs) (.adt T αs' τs') →
+      (D.lookup T).fieldTypes 0 αs τs = τf →
+      (hlenυ : τf.length = υs.length) →
+      (hlenn : ns.length = τf.length) →
+      (∀ k (hk : k < τf.length),
+        SubtypeH D Δ (ns[k]'(by omega)) Γ τf[k] υs[k]) →
+      SubtypeH D Δ (1 + m + ns.sum) Γ v₀ v₁
 
 /-- Size-indexed mirror of `SubtypeV`. -/
 inductive SubtypeVH (D : DeclCtx) (Δ : TyVarCtx) :
@@ -274,6 +289,9 @@ theorem SubtypeH.toSubtype {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact .cons he₀ he₁ hhdr.toSubtype hlenυ (fun k hk => (hs k hk).toSubtype)
   | consAdt he₀ he₁ hhdr hn hτf hlenυ _ hs =>
       exact .consAdt he₀ he₁ hhdr.toSubtype hn hτf hlenυ
+        (fun k hk => (hs k hk).toSubtype)
+  | adtStruct he₀ he₁ hone hhdr hτf hlenυ _ hs =>
+      exact .adtStruct he₀ he₁ hone hhdr.toSubtype hτf hlenυ
         (fun k hk => (hs k hk).toSubtype)
 
 termination_by n
@@ -347,6 +365,9 @@ theorem SubtypeH.mono {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
         (fun k hk => (hs k hk).mono hΓΓ')
   | consAdt he₀ he₁ hhdr hn hτf hlenυ hlenn hs =>
       exact .consAdt he₀ he₁ (hhdr.mono hΓΓ') hn hτf hlenυ hlenn
+        (fun k hk => (hs k hk).mono hΓΓ')
+  | adtStruct he₀ he₁ hone hhdr hτf hlenυ hlenn hs =>
+      exact .adtStruct he₀ he₁ hone (hhdr.mono hΓΓ') hτf hlenυ hlenn
         (fun k hk => (hs k hk).mono hΓΓ')
 
 termination_by n
@@ -501,7 +522,7 @@ theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (motive_3 := fun _ _ _ _ => True)
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
@@ -606,6 +627,18 @@ theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             exact ⟨n, fun _ _ => hn⟩)
       exact ⟨_, .consAdt he₀ he₁ hm hn hτf hlenυ hlenn
         (fun k hk => hns k hk hk (by omega))⟩
+  case adtStruct =>
+      intro Γ _ _ _ _ _ _ _ υs τf he₀ he₁ hone _ hτf hlenυ _ ihhdr ih
+      obtain ⟨m, hm⟩ := ihhdr
+      obtain ⟨ns, hlenn, hns⟩ :=
+        Values.exists_natList τf.length
+          (fun k n => ∀ (hk : k < τf.length),
+            SubtypeH D Δ n Γ τf[k] υs[k])
+          (fun k hk => by
+            obtain ⟨n, hn⟩ := ih k hk
+            exact ⟨n, fun _ => hn⟩)
+      exact ⟨_, .adtStruct he₀ he₁ hone hm hτf hlenυ hlenn
+        (fun k hk => hns k hk hk)⟩
   case covariant =>
       intro _ _ _ _ ih
       obtain ⟨n, hn⟩ := ih

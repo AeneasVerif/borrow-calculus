@@ -381,7 +381,7 @@ theorem Subtype.isMoveableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
-    ?consAdt ?covariant ?contravariant ?invariant
+    ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
   case refl =>
@@ -545,6 +545,35 @@ theorem Subtype.isMoveableD {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
         exact ih k hk hkill (hwμ.2.2 _ (List.getElem_mem hk))
           (TypeDecl.fieldTypes_isMoveableD hD hwfT.1.1 hwfT.1.2.2.symm hmove hsel n
             (List.getElem_mem (by omega)))
+  case adtStruct =>
+      /- **BLOCKER (see reports/BLOCKERS-subtype-adt-struct.md, and
+         reports/report-lean-wave7-move-fresh.md).**
+         Source `μ = T⟨ᾱ⟩⟨τ̄⟩` (folded ADT), target `τ = Cons(T, 0, ᾱ', τ̄', ῡ)`.
+         The forgettable escape below discharges the case where the target is
+         forgettable.  The remaining sub-case (`hcons`) is **not provable** with
+         the current `Value.isMoveableD`: moveability of a folded ADT is
+         move-clause based (`𝒟[T].move = some C ∧ …`, and — per the reference —
+         "an ADT with no moveability clause is never moveable"), whereas the
+         unfolded target is field based.  A box field witnesses the gap:
+         `struct Foo⟨X⟩ { f : Box⟨X⟩ }` with `Foo.move = none` gives
+         `μ = adt Foo [] [X↦.var a]` that is **not** moveable (Box hides `a`, so
+         the source is neither forgettable nor move-clause moveable) while
+         `τ = cons Foo 0 [] [] [Box(.var a)]` **is** moveable (Box is always
+         moveable), and `μ ≤ τ` holds by `Subtype-Adt-Struct` with refl field
+         premises.  Closing it requires (a) relaxing `Value.isMoveableD`'s `.adt`
+         case with a single-constructor field `-Struct` disjunct, (b) a
+         moveability analogue of `Forgettable.substDeclTrans`/`SubstHdrT` for the
+         `Subtype-Adt` case, and (c) a matching branch in the non-owned
+         `LLBCA/Proofs/Sim/Moveable.lean` `adt` consumer. -/
+      intros
+      rename_i T αs αs' τs τs' υs τf he₀ he₁ hone hhdr hτf hlenυ hfields
+        ihadt ihfields hkill hwμ hmv
+      subst he₀; subst he₁; subst hτf
+      rcases hmv with hf | hcons
+      · exact Value.isMoveableD_of_forgettable
+          (Forgettable.of_subtype hD hwμ
+            (.adtStruct rfl rfl hone hhdr rfl hlenυ hfields) hf)
+      · sorry
   case covariant =>
       intros
       rename_i ih hkill _ hwμ hmv

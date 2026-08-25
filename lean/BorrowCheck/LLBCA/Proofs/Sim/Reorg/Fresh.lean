@@ -1209,6 +1209,36 @@ macro_rules
                 (hwa'.2.2 _ (List.getElem_mem hk))
                 (BC.TypeDecl.fieldTypes_wellFormed hD hwb' k hkf')
                 (hu₁.get k hk₀ hk) (hfr.get k hkf hkf')
+      case adtStruct =>
+          intro _ _ _ T αs _ τs _ υs _ he₀ he₁ hone _ hf _ _ ihadt ihυ
+            hfresh a' b' hwa hwb hwa' hwb' hra hrb
+          subst he₀; subst he₁; subst hf
+          match a', b' with
+          | .adt _ _ σs, .cons _ _ _ σs' ωs =>
+              simp only [BC.KillRel] at hra hrb
+              obtain ⟨hT₁, hα₁, hs₁⟩ := hra
+              obtain ⟨hT₂, hn₂, hα₂, hs₂, hu₂⟩ := hrb
+              subst hT₁; subst hT₂; subst hn₂; subst hα₁; subst hα₂
+              rw [BC.Value.WellFormed.cons_iff] at hwb hwb'
+              have hfr : BC.KillRels (BC.LftCtx.without α) ((D.lookup T).fieldTypes 0 αs τs)
+                  ((D.lookup T).fieldTypes 0 (αs.map (BC.LftCtx.without α).killOpt) σs) :=
+                BC.KillRels.fieldTypes hs₁
+              have hm₂ := hu₂.length
+              have hmf := hfr.length
+              refine .adtStruct rfl rfl hone
+                (ihadt hfresh hwa hwb.1 hwa' hwb'.1
+                  (BC.KillRel.adtHeader hs₁) (BC.KillRel.adtHeader hs₂))
+                rfl (by omega) ?_
+              intro k hk
+              have hkf : k < ((D.lookup T).fieldTypes 0 αs τs).length := by omega
+              have hk₀ : k < υs.length := by omega
+              have hk' : k < ωs.length := by omega
+              exact ihυ k hkf hfresh
+                (BC.TypeDecl.fieldTypes_wellFormed hD hwa k hkf)
+                (hwb.2.2 _ (List.getElem_mem hk₀))
+                (BC.TypeDecl.fieldTypes_wellFormed hD hwa' k hk)
+                (hwb'.2.2 _ (List.getElem_mem hk'))
+                (hfr.get k hkf hk) (hu₂.get k hk₀ hk')
       case covariant =>
           intro _ _ _ _ ih hfresh σ σ' hwa hwb hwa' hwb' hra hrb
           exact .covariant (ih hfresh hwa hwb hwa' hwb' hra hrb)
@@ -1409,7 +1439,7 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx} {α : Lifetime}
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
-    ?consAdt ?covariant ?contravariant ?invariant
+    ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
 
@@ -1448,7 +1478,7 @@ private theorem BC.forgettableAddLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
-    ?consAdt ?covariant ?contravariant ?invariant
+    ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
 

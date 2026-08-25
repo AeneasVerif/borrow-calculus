@@ -173,7 +173,7 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
-    ?consAdt ?covariant ?contravariant ?invariant
+    ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
   case refl =>
@@ -188,7 +188,7 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
   /- Every rule whose *target* is a mutable borrow, a box, an ADT, a folded
      constructor application or a bottom is vacuous: those heads are not
      relaxed-copyable. -/
-  case mutBorrow | box | adt | cons | consAdt | bot | mutBorrowDeadRight =>
+  case mutBorrow | box | adt | cons | consAdt | adtStruct | bot | mutBorrowDeadRight =>
       intros
       subst_vars
       simp only [Value.CopyableD] at *

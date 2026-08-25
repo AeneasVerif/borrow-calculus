@@ -676,7 +676,7 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
     ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot h
@@ -837,6 +837,18 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
       · simpa only [BC.Value.substLifetimes] using ihadt
       · have hfield := ihυ k (by simpa using hk)
         simpa only [List.getElem_map] using hfield
+  case adtStruct =>
+      intros
+      rename_i h₀ h₁ hone _ hfields hlenυ _ ihadt ihυ
+      subst h₀
+      subst h₁
+      simp only [BC.Value.substLifetimes]
+      refine .adtStruct rfl rfl hone ?_
+        (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
+        (by simpa) (fun k hk => ?_)
+      · simpa only [BC.Value.substLifetimes] using ihadt
+      · have hfield := ihυ k (by simpa using hk)
+        simpa only [List.getElem_map] using hfield
   case covariant =>
       intros
       rename_i ih
@@ -968,7 +980,7 @@ theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
     ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
-    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot h
@@ -976,7 +988,7 @@ theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
   | box | tuple | bot
   | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanDeadLeft
   | shrLoanDeadLeft | mutLoanRight | mutLoanSame | shrLoanRight
-  | adt | cons | consAdt
+  | adt | cons | consAdt | adtStruct
   | covariant | contravariant | invariant => intros; trivial
   case fvar =>
       intros
