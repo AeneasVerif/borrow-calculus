@@ -118,13 +118,14 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
           (BC.SharedSubtype.wellFormed_compat hD hshared).1.mp
             hwf.2.2.2.2⟩
   case mutLoan =>
-    intro Λ v v' ℓ α₀ α β τ_f τs τs'
-      hv hv' hα hprefix hseq hwf
+    intro Λ v v' vis vis' ℓ α₀ α β τ_f τs τs'
+      hv hv' hα hprefix hseq hdead hwf
     subst v
     subst v'
     exact ⟨BC.LftLe.trans hwf.1 (hΓΓ'.lftLe hα),
-      hseq.mono hΓΓ', hwf.2.2.1,
-      subtypeSequence.wellFormed hD hseq hwf.2.2.1⟩
+      fun hvis => hΓΓ'.lftDead (hdead hvis),
+      hseq.mono hΓΓ', hwf.2.2.2.1,
+      subtypeSequence.wellFormed hD hseq hwf.2.2.2.1⟩
   case virtualMutLoan =>
     intro Λ v v' v_inner v'_inner α₀ α β τ_f τ_v
       τs τs' hv hv' hα hprefix hsubInner hseq hto hbase
@@ -759,8 +760,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | adt hv _ _ => simp at hv
       | cons hv _ _ _ _ => simp at hv
     case mutLoan =>
-      intro Λ v v' ℓ α₀ α β τ_f τs τs' hv hv' hα hprefix
-        hseq fuel
+      intro Λ v v' vis vis' ℓ α₀ α β τ_f τs τs' hv hv' hα hprefix
+        hseq hdead fuel
       induction fuel
       case zero =>
         intro Γ' τ hsize
@@ -770,9 +771,9 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v
       subst v'
       have hsubSelf : Subtype D Δ Γ Λ
-          (.mutLoan ℓ α₀ α τ_f τs)
-          (.mutLoan ℓ α₀ β τ_f τs') :=
-        .mutLoan rfl rfl hα hprefix hseq
+          (.mutLoan vis ℓ α₀ α τ_f τs)
+          (.mutLoan vis' ℓ α₀ β τ_f τs') :=
+        .mutLoan rfl rfl hα hprefix hseq hdead
       cases hshared with
       | var hv hτ hcontains => cases hv
       | mutLoan hsource hge hmem hview =>

@@ -89,7 +89,7 @@ theorem Env.BorrowAcyclic.consAnon_noMutBorrow
   apply hacyc.of_direct_origin
   intro ℓ ℓ' hdep
   cases hdep with
-  | @mutLoan π Q source target α₀ α
+  | @mutLoan π Q vis source target α₀ α
       α'₀ α' τ_p τ'_f τs' current
       hsource htarget houter hinner =>
       subst_vars
@@ -210,7 +210,7 @@ theorem Env.BorrowAcyclic.move_relocate
           apply hacyc.of_direct_origin
           intro ℓ ℓ' hdep
           cases hdep with
-          | @mutLoan π Q source target α₀ α'
+          | @mutLoan π Q vis source target α₀ α'
               α'₀ α'' τ_b τ'_f τs' current
               hsource htarget houter hinner =>
               subst_vars
@@ -221,7 +221,7 @@ theorem Env.BorrowAcyclic.move_relocate
                   EnvRead
                     (Env.consAnon v (Ω.update i out))
                     (π ++ (BC.PathElem.deref :: Q))
-                    (.mutLoan target α'₀ α'' τ'_f τs') :=
+                    (.mutLoan vis target α'₀ α'' τ'_f τs') :=
                 houter.append
                   (Read.derefMutBorrow rfl rfl hinner)
               obtain ⟨sourceCombined, hrelCombined,
@@ -891,13 +891,13 @@ theorem Env.BorrowAcyclic.mutBorrow_relocate
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v_c)
     (hwr : EnvWrite Ω ⟨i, Pi⟩
-        (.mutLoan ℓ α α τ_p []) Ω') :
+        (.mutLoan true ℓ α α τ_p []) Ω') :
     (Env.consAnon
         (.mutBorrow ℓ α (some β) τ_p v_c) Ω').BorrowAcyclic := by
   apply hacyc.of_inserted_node_acyclic (fresh := ℓ)
   · intro k k' hk hk' hdep
     cases hdep with
-    | @mutLoan π Q k₀ k₁ α₀ α' α'₀ α''
+    | @mutLoan π Q vis k₀ k₁ α₀ α' α'₀ α''
           τ_b τ'_f τs' current
           hsource htarget houter hinner =>
           subst_vars
@@ -957,7 +957,7 @@ theorem Env.BorrowAcyclic.mutBorrow_relocate
               | _ => simp_all
   · intro hself
     cases hself with
-    | @mutLoan π Q k₀ k₁ α₀ α' α'₀ α''
+    | @mutLoan π Q vis k₀ k₁ α₀ α' α'₀ α''
           τ_b τ'_f τs' current
           hsource htarget houter hinner =>
           subst_vars
@@ -999,14 +999,14 @@ theorem Env.BorrowAcyclic.mutBorrow_relocate
                 (by simp [Value.loanSet, Value.loans]))
   · intro k k' hk hk' hin hout
     have houtInner :
-          (∃ Q α₀ α' τ_f τs,
+          (∃ Q vis α₀ α' τ_f τs,
             Read v_c Q
-              (.mutLoan k' α₀ α' τ_f τs)) ∨
+              (.mutLoan vis k' α₀ α' τ_f τs)) ∨
           (∃ Q β₀ β' τ'_p current',
             Read v_c Q
               (.mutBorrow k' β₀ β' τ'_p current')) := by
         cases hout with
-        | @mutLoan π Q k₀ k₁ α₀ α' α'₀ α''
+        | @mutLoan π Q vis k₀ k₁ α₀ α' α'₀ α''
             τ_b τ'_f τs' current
             hsource htarget houter hinner =>
             subst_vars
@@ -1016,7 +1016,7 @@ theorem Env.BorrowAcyclic.mutBorrow_relocate
               ⟨σ, current₀, hrel, houter₀⟩
             · subst current
               exact Or.inl
-                ⟨Q, α'₀, α'', τ'_f, τs', hinner⟩
+                ⟨Q, vis, α'₀, α'', τ'_f, τs', hinner⟩
             · exact absurd
                 (houter₀.loanSet_subset
                   (by simp [Value.loanSet, Value.loans]))
@@ -1037,7 +1037,7 @@ theorem Env.BorrowAcyclic.mutBorrow_relocate
                   (by simp [Value.loanSet, Value.loans]))
                 hfresh
     cases hin with
-    | @mutLoan π Q k₀ k₁ α₀ α' α'₀ α''
+    | @mutLoan π Q vis k₀ k₁ α₀ α' α'₀ α''
           τ_b τ'_f τs' current
           hsource htarget houter hinner =>
           subst_vars
@@ -1070,7 +1070,7 @@ theorem Env.BorrowAcyclic.mutBorrow_relocate
               | derefMutBorrow hv _ hinside =>
                   cases hv
                   rcases houtInner with
-                    ⟨R, γ₀, γ, ρ_f, ρs, houtRead⟩ |
+                    ⟨R, vis_o, γ₀, γ, ρ_f, ρs, houtRead⟩ |
                     ⟨R, γ₀, γ, ρ_p, current',
                       houtRead⟩
                   · exact BorrowDep.mutLoan houter₀
@@ -1203,7 +1203,7 @@ theorem rvMutBorrow_sim_acyclic {Δ : TyVarCtx}
     simpa [Env.loanSet] using hfreshSet
   obtain ⟨Ω', hwrite⟩ :=
     writeExists_of_place hpl
-      (.mutLoan ℓ α α τ_p [])
+      (.mutLoan true ℓ α α τ_p [])
   let target :=
     Value.mutBorrow ℓ α (some β) τ_p v_c
   have hwfTarget :
@@ -1240,7 +1240,7 @@ theorem rvMutBorrow_sim_acyclic {Δ : TyVarCtx}
       hanon.write_place hpl hwrite⟩,
       by simpa [Env.consAnonList] using hacycTarget⟩,
     envWrite_toBC hpl hacc hwrite hwr
-      (ToBC.mutLoan rfl rfl)
+      (ToBC.mutLoanVisible rfl rfl)
       (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq)),
     ToBC.mutBorrow rfl hto rfl⟩
 
@@ -1464,10 +1464,14 @@ theorem rvShrBorrowLoan_sim_acyclic {Δ : TyVarCtx}
   obtain ⟨i, Pi_p⟩ := π
   obtain ⟨v, i_l, hpl, hto, hal, _hup⟩ :=
     BorrowCheck.LLBCA.access_toBC_noShrDeref hwf hacc
-  obtain ⟨ℓ, v_l, rfl, hto_l⟩ := toBC_shrLoan_inv hto
+  obtain ⟨ρ_l, hloan⟩ := hpl.envRead
+  obtain ⟨ℓ, v_l, rfl, hto_l⟩ :=
+    (toBC_shrLoan_inv hto).resolve_right
+      (fun hhidden => hhidden.absurd hwf.lftWf
+        (hwf.wellFormed_of_envRead hloan)
+        (hwf.allLive_of_envRead hloan))
   have halAccess : BC.Value.AllLive Γ (.shrLoan (some α) τ_l) :=
     toBC_allLive hal hto
-  obtain ⟨ρ_l, hloan⟩ := hpl.envRead
   have hread_l :
       EnvRead Ω (ρ_l ++ [BC.PathElem.loan]) v_l :=
     hloan.append
@@ -1573,7 +1577,9 @@ theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
       subst hτ
       obtain ⟨Ω', v, heval, hinv', hΩ', hto⟩ :=
         operand_sim hop hinv
-      obtain ⟨lv, hv, hty⟩ := toBC_lit_inv hto
+      obtain ⟨lv, hv, hty⟩ :=
+        (toBC_lit_inv hto).resolve_right
+          (Env.CoreSimInvariant.head_hiddenMutLoan_elim hinv'.1)
       subst hv
       obtain ⟨b, rfl⟩ : ∃ b, lv = .bool b := by
         cases lv with
@@ -1610,7 +1616,9 @@ theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
       subst hτ
       obtain ⟨Ω₁, v₁, heval₁, hinv₁, hΩ₁, hto₁⟩ :=
         operand_sim hop₁ hinv
-      obtain ⟨lv₁, hv₁, hty₁⟩ := toBC_lit_inv hto₁
+      obtain ⟨lv₁, hv₁, hty₁⟩ :=
+        (toBC_lit_inv hto₁).resolve_right
+          (Env.CoreSimInvariant.head_hiddenMutLoan_elim hinv₁.1)
       subst hv₁
       obtain ⟨n, rfl⟩ : ∃ n, lv₁ = .u32 n := by
         cases lv₁ with
@@ -1626,7 +1634,9 @@ theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
       rw [← hΩ₁] at hop₂
       obtain ⟨Ω₂, v₂, heval₂, hinv₂, hΩ₂, hto₂⟩ :=
         operand_sim hop₂ hinv₁'
-      obtain ⟨lv₂, hv₂, hty₂⟩ := toBC_lit_inv hto₂
+      obtain ⟨lv₂, hv₂, hty₂⟩ :=
+        (toBC_lit_inv hto₂).resolve_right
+          (Env.CoreSimInvariant.head_hiddenMutLoan_elim hinv₂.1)
       subst hv₂
       obtain ⟨m, rfl⟩ : ∃ m, lv₂ = .u32 m := by
         cases lv₂ with
@@ -1737,7 +1747,7 @@ theorem DirectBorrowDep.rank_le {Δ : TyVarCtx}
         omega
       rw [hn, hn']
       exact hcurrentLe
-  | @mutLoan π Q k k' α₀ α
+  | @mutLoan π Q vis k k' α₀ α
       β₀ β τ_p τ_f τs v hs ht houter hinner =>
       subst_vars
       have hwfOuter := hwf.wellFormed_of_envRead houter
@@ -1759,9 +1769,9 @@ theorem DirectBorrowDep.rank_le {Δ : TyVarCtx}
       have hwfLoan := hwfOuter.2.2.1.read hinner
       have hfutureShape := congrArg
         (BC.Shape.assignmentShape Δ)
-        (subtypeSequence.latestFuture_shape hwfLoan.2.1)
+        (subtypeSequence.latestFuture_shape hwfLoan.2.2.1)
       unfold Value.assignmentShape at hle
-      simp only [Value.toBC, BC.Value.shape] at hle
+      rw [Value.toBC_shape_mutLoan] at hle
       rw [hfutureShape, ← hpromiseFutureShape,
         ← hcurrentShape] at hle
       have hn : n = sizeOf (v.assignmentShape D Δ) :=
@@ -2070,7 +2080,7 @@ theorem Env.BorrowAcyclic.move_restore {Δ : TyVarCtx}
             hcombined
         exact ⟨⟨_, houter_m.mutBorrowRank⟩,
           ⟨_, hinner_m.mutBorrowRank⟩⟩
-    | @mutLoan π Q k k' α₀ α
+    | @mutLoan π Q vis k k' α₀ α
         α'₀ α' τ_p τ'_f τs' v_c
         hs ht houter hinner =>
         subst_vars
@@ -2078,7 +2088,7 @@ theorem Env.BorrowAcyclic.move_restore {Δ : TyVarCtx}
           reloc_out_mutBorrow hlook hread_v hwr' houter
         have hcombined :
             EnvRead Ω (π ++ (.deref :: Q))
-              (.mutLoan k' α'₀ α' τ'_f τs') :=
+              (.mutLoan vis k' α'₀ α' τ'_f τs') :=
           houter.append
             (Read.derefMutBorrow rfl rfl hinner)
         obtain ⟨ρ', hrel', hloan_m⟩ :=
@@ -2167,7 +2177,7 @@ theorem Env.BorrowAcyclic.move_restore {Δ : TyVarCtx}
           have hbot := Eread_underPi_bot hlook hwrite (by
             simpa [hprojs, List.append_assoc] using hinner_m)
           simp at hbot
-    | @mutLoan π Q k k' α₀ α
+    | @mutLoan π Q vis k k' α₀ α
         α'₀ α' τ_p τ'_f τs' v_c
         hs ht houter hinner =>
         subst_vars
@@ -2177,7 +2187,7 @@ theorem Env.BorrowAcyclic.move_restore {Δ : TyVarCtx}
           hrank.unique hwfMoved houter_m.mutBorrowRank
         have hcombined :
             EnvRead Ω (π ++ (.deref :: Q))
-              (.mutLoan k' α'₀ α' τ'_f τs') :=
+              (.mutLoan vis k' α'₀ α' τ'_f τs') :=
           houter.append
             (Read.derefMutBorrow rfl rfl hinner)
         obtain ⟨ρ', hrel', hloan_m⟩ :=
@@ -2213,7 +2223,7 @@ theorem Env.BorrowAcyclic.move_restore {Δ : TyVarCtx}
           rw [hhead] at hloan_m
           have hreadInner :
               Read v R
-                (.mutLoan k' α'₀ α' τ'_f τs') := by
+                (.mutLoan vis k' α'₀ α' τ'_f τs') := by
             rw [consAnon_envRead_zero] at hloan_m
             exact hloan_m
           have hlt :=
@@ -2257,7 +2267,7 @@ theorem Env.BorrowAcyclic.move_restore {Δ : TyVarCtx}
                 τ'_f.assignmentShape Δ := by
             unfold BC.Value.assignmentShape
             exact congrArg (BC.Shape.assignmentShape Δ)
-              (subtypeSequence.latestFuture_shape hwfLoan.2.1)
+              (subtypeSequence.latestFuture_shape hwfLoan.2.2.1)
           rw [hn, hn', houterShape, htargetShape,
             hpromiseFutureShape, ← hlatestShape]
           omega

@@ -41,15 +41,24 @@ theorem ToBC.substLifetimes
       exact .tuple rfl rfl (by simpa) (fun i hi => by
         have hcomponent := ih i (by simpa using hi)
         simpa only [List.getElem_map] using hcomponent)
-  | mutLoan hv hτ =>
+  | mutLoanVisible hv hτ =>
       rename_i ℓ α₀ α τ_f τ_seq
       subst hv
       subst hτ
       simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .mutLoan rfl (by
+      exact .mutLoanVisible rfl (by
         simp only [Option.map_some]
         exact congrArg (BC.Value.mutLoan (some (σ α)))
           (latestFuture_substLifetimes σ _ _).symm)
+  | mutLoanHidden hv hτ =>
+      /- ToBc-MutLoan-Hidden: the loan vanishes, so substitution acts on its
+         latest future view alone. -/
+      rename_i ℓ α₀ α τ_f τ_seq
+      subst hv
+      subst hτ
+      simp only [Value.substLifetimes]
+      exact .mutLoanHidden rfl
+        (latestFuture_substLifetimes σ _ _).symm
   | mutBorrow hv hinner hτ ih =>
       subst hv
       subst hτ
@@ -1203,7 +1212,7 @@ theorem Forgettable.substLifetimes {Δ : TyVarCtx}
         exact .deadMutBorrow rfl
           hforget'
   case mutLoan =>
-    intro inside v ℓ β₀ β τ_f τs hv hforget
+    intro inside v vis ℓ β₀ β τ_f τs hv hforget
     subst hv
     simp only [Value.substLifetimes]
     exact .mutLoan rfl (by
@@ -1410,7 +1419,7 @@ private theorem Value.Frozen.substLifetimes
           | tuple vs =>
               simp only [Value.substLifetimes, Value.Frozen] at hfrozen ⊢
               exact hvals vs hfrozen (by simp at hsize ⊢; omega)
-          | mutLoan _ α₀ α τ_f τs =>
+          | mutLoan _ _ α₀ α τ_f τs =>
               simp only [Value.Frozen] at hfrozen
               simp only [Value.substLifetimes, Value.Frozen]
               refine ⟨by simpa [hfixes α₀ hfrozen.1] using hfrozen.1,
@@ -1910,14 +1919,16 @@ theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
                   exact ⟨ih v (by simp at hsize; omega) hwf.1,
                     ihTail hwf.2 (by simp at hsize ⊢; omega)⟩
             exact listKey vs h hsize
-        | mutLoan ℓ α₀ α τ_f τs =>
+        | mutLoan vis ℓ α₀ α τ_f τs =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
             refine ⟨BC.LftLe.substLifetimes σ hinjective h.1,
-              subtypeSequence.substLifetimes σ hinjective h.2.1,
-              BC.Value.WellFormed.substLifetimes σ h.2.2.1, ?_⟩
+              fun hhidden =>
+                BC.LftDead.substLifetimes σ hinjective (h.2.1 hhidden),
+              subtypeSequence.substLifetimes σ hinjective h.2.2.1,
+              BC.Value.WellFormed.substLifetimes σ h.2.2.2.1, ?_⟩
             intro υ hυ
             obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
-            exact BC.Value.WellFormed.substLifetimes σ (h.2.2.2 w hw)
+            exact BC.Value.WellFormed.substLifetimes σ (h.2.2.2.2 w hw)
         | mutBorrow ℓ α₀ α τ_p v =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
             exact ⟨BC.LftLe.substLifetimes σ hinjective h.1,
@@ -2398,7 +2409,7 @@ theorem Value.substLifetimes_leftInverse
                   exact ⟨ih v (by simp at hsize; omega),
                     ihTail (by simp at hsize ⊢; omega)⟩
             simp [Value.substLifetimes, hvs vs hsize]
-        | mutLoan ℓ α₀ α τ_f τs =>
+        | mutLoan vis ℓ α₀ α τ_f τs =>
             have hτs :=
               BC.Value.list_substLifetimes_leftInverse hleft τs
             simp [Value.substLifetimes, hleft α₀, hleft α,
@@ -3233,7 +3244,7 @@ theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
     exact Value.WellFormed.substLifetimes h.declsWf σ hinjective hfixes
       h.tyVarsFrozen
       (h.bindingsWf (b, v) hq)
-  · intro π_l ℓ α_l₀ α_l τ_f τs hread
+  · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     have hread₀ := EnvRead.unsubstLifetimes hleft hread
     have hround := EnvRead.substLifetimes_roundtrip hleft hread
     simp only [Value.substLifetimes] at hread₀ hround
@@ -3252,20 +3263,20 @@ theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
     have hread₀ := EnvRead.unsubstLifetimes hleft hread
     have hround := EnvRead.substLifetimes_roundtrip hleft hread
     simp only [Value.substLifetimes] at hread₀ hround
-    obtain ⟨π_l, α_l₀, α_l, τ_f, τs,
+    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hdisj, hrel⟩ := h.mbToMl hread₀
     have hloan' := EnvRead.substLifetimes σ hloan
     simp only [Value.substLifetimes] at hloan'
     simp only [Value.mutBorrow.injEq, true_and] at hround
     rcases hround with
       ⟨hα_b₀, hα_b, hτ_p, hv_cur⟩
-    refine ⟨π_l, σ α_l₀, σ α_l,
+    refine ⟨π_l, vis, σ α_l₀, σ α_l,
       τ_f.substLifetimes σ,
       τs.map (BC.Value.substLifetimes σ),
       hloan', hdisj, ?_⟩
     simpa only [hα_b₀, hτ_p] using
       relatedMutb.substLifetimes σ hinjective hrel
-  · intro π π' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs'
+  · intro π π' vis vis' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs'
       hread hread'
     have hread₀ := EnvRead.unsubstLifetimes hleft hread
     have hread₀' := EnvRead.unsubstLifetimes hleft hread'
@@ -3459,7 +3470,7 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
                   exact ⟨ih v (by simp at hsize; omega) hall.1,
                     ihTail hall.2 (by simp at hsize ⊢; omega)⟩
             exact listKey vs h hsize
-        | mutLoan ℓ α₀ α τ_f τs =>
+        | mutLoan vis ℓ α₀ α τ_f τs =>
             exact ⟨hlive α₀ h.1, hlive α h.2.1,
               BC.Value.AllLive.monoLive hlive h.2.2.1,
               fun τ hτ => BC.Value.AllLive.monoLive hlive
@@ -3600,15 +3611,15 @@ theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : En
       allLive := ?_ }
   · intro p hp
     exact (h.bindingsWf p hp).mono hΓΓ' hfrozen
-  · intro π_l ℓ α_l₀ α_l τ_f τs hread
+  · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur,
       hborrow, hdisj, hrel⟩ := h.mlToMb hread
     exact ⟨π_b, α_b₀, α_b, τ_p, v_cur,
       hborrow, hdisj, hrel.mono hΓΓ'⟩
   · intro π_b ℓ α_b₀ α_b τ_p v_cur hread
-    obtain ⟨π_l, α_l₀, α_l, τ_f, τs,
+    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hdisj, hrel⟩ := h.mbToMl hread
-    exact ⟨π_l, α_l₀, α_l, τ_f, τs,
+    exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hdisj, hrel.mono hΓΓ'⟩
   · intro π_b ℓ P α₀ τ₀ α τ hread
     obtain ⟨π_l, π', β, v_l, v', hloan,

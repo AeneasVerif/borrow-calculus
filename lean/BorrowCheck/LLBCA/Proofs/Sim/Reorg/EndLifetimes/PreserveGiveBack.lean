@@ -17,14 +17,14 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π_b π_l : BC.Path} {ℓ : LoanId}
+    {π_b π_l : BC.Path} {vis : Bool} {ℓ : LoanId}
     {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {current restored : Value}
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ α₀ α τ_p current))
     (hloan : EnvRead Ω π_l
-      (.mutLoan ℓ α₀ α_l τ_f τs))
+      (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hα₀ : α₀ ∈ Alpha)
     (hαPending : α = none ∨ BC.LftMem α Alpha)
     (htoCurrent : ToBC current τ_c)
@@ -35,12 +35,12 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     (hrestoredWf :
       restored.WellFormed D Δ (Γ.killSet Alpha))
     (hrestoredEndable :
-      (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable
+      (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable
         D Δ Γ Alpha →
       restored.Endable D Δ Γ Alpha)
     (hα_l : BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
     (hwrite_l : EnvWrite Ω₁ π_l
-      (.fakeMutLoan α'_l restored) Ω₂) :
+      (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂) :
     (∀ p ∈ Ω₁.bindings,
       p.2.WellFormed D Δ (Γ.killSet Alpha)) ∧
     Env.GiveBackLocalPreserves D Δ Γ Alpha Ω₂ := by
@@ -98,8 +98,8 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
           | some α => exact (hfrozen.2.1.2 hmem).elim)
       hborrowBack
   have hloan₁ : EnvRead Ω₁ π_l
-      (.mutLoan ℓ α₀ α_l τ_f τs) := by
-    obtain ⟨π_l₀, α_l₀, α_l', τ_f₀, τs₀,
+      (.mutLoan vis ℓ α₀ α_l τ_f τs) := by
+    obtain ⟨π_l₀, vis₀, α_l₀, α_l', τ_f₀, τs₀,
         hloan₀, hdisj, hrelated⟩ :=
       hinv.2.2.2.2.2.1.mbToMl hborrow
     have hpath : π_l₀ = π_l :=
@@ -107,24 +107,42 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     subst π_l₀
     exact (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
   have hfakeWf :
-      (Value.fakeMutLoan α'_l restored).WellFormed
-        D Δ (Γ.killSet Alpha) :=
-    hrestoredWf
+      (if vis then Value.fakeMutLoan α'_l restored else restored).WellFormed
+        D Δ (Γ.killSet Alpha) := by
+    cases vis with
+    | true => exact hrestoredWf
+    | false => exact hrestoredWf
   have hfakeEnd :
-      (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable
+      (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable
         D Δ Γ Alpha →
-      (Value.fakeMutLoan α'_l restored).Endable
+      (if vis then Value.fakeMutLoan α'_l restored else restored).Endable
         D Δ Γ Alpha := by
     intro hold
-    simpa only [Value.Endable] using
-      hrestoredEndable hold
+    cases vis with
+    | true =>
+        show (Value.fakeMutLoan α'_l restored).Endable D Δ Γ Alpha
+        simpa only [Value.Endable] using hrestoredEndable hold
+    | false =>
+        exact hrestoredEndable hold
   have hloanBack :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha)
-        (Value.fakeMutLoan α'_l restored).toBC
-        (Value.mutLoan ℓ α₀ α_l τ_f τs).toBC := by
-    simp only [Value.toBC]
-    rw [htoRestored.toBC_eq]
-    exact .mutLoan rfl rfl hα_l (.refl rfl)
+        (if vis then Value.fakeMutLoan α'_l restored else restored).toBC
+        (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC := by
+    cases vis with
+    | true =>
+        show BC.Subtype D Δ.toBC (Γ.killSet Alpha)
+          (Value.fakeMutLoan α'_l restored).toBC _
+        simp only [Value.toBC]
+        rw [htoRestored.toBC_eq]
+        exact .mutLoan rfl rfl hα_l (.refl rfl)
+    | false =>
+        /- ToBc-MutLoan-Hidden: the loan has vanished from the BC view, and
+           `ReorgEnd-MutableBorrow-Kill` writes back the bare restored value,
+           whose BC image is exactly the loan's own latest future view. -/
+        show BC.Subtype D Δ.toBC (Γ.killSet Alpha) restored.toBC _
+        simp only [Value.toBC]
+        rw [htoRestored.toBC_eq]
+        exact .refl rfl
   have hlocal₂ :=
     hwrite_l.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
       hlocal₁.bindingsWf hlocal₁.endable
@@ -144,14 +162,14 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow Alpha)
-    {π_b π_l : BC.Path} {ℓ : LoanId}
+    {π_b π_l : BC.Path} {vis : Bool} {ℓ : LoanId}
     {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {current restored : Value}
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ α₀ α τ_p current))
     (hloan : EnvRead Ω π_l
-      (.mutLoan ℓ α₀ α_l τ_f τs))
+      (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hdisj : BC.Path.Disjoint π_l π_b)
     (hα₀ : α₀ ∈ Alpha)
     (hαPending : α = none ∨ BC.LftMem α Alpha)
@@ -166,7 +184,7 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     (hrestoredWf :
       restored.WellFormed D Δ (Γ.killSet Alpha))
     (hrestoredEndable :
-      (Value.mutLoan ℓ α₀ α_l τ_f τs).Endable
+      (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable
         D Δ Γ Alpha →
       restored.Endable D Δ Γ Alpha)
     (hlinks : SequenceLinks D Δ
@@ -174,7 +192,7 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     (hα_l :
       BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
     (hwrite_l : EnvWrite Ω₁ π_l
-      (.fakeMutLoan α'_l restored) Ω₂)
+      (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
     (hend₂ : BC.Env.EndLifetimes D Alpha Ω₂.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
@@ -208,7 +226,8 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
       (BC.LftCtx.dead_killSet hα₀)
       htoCurrent hsourceWf hdeadWf
   have hloanShared :=
-    Value.SharedTransform.returnMutLoan (β := α'_l) hinv.2.2.2.2.2.1.declsWf hkillWf
+    Value.SharedTransform.returnMutLoan (β := α'_l) (vis_l := vis)
+      hinv.2.2.2.2.2.1.declsWf hkillWf
       hloanWf hsourceWf.2.2.1 hrestoredWf
       hsequence htoRestored
   have htargetRootWf_b : ∀ {root out : Value},
@@ -232,12 +251,12 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
   have htargetRootWf_l : ∀ {root out : Value},
       Ω₁.lookup π_l.pos = some root →
       Write root π_l.projs
-        (.fakeMutLoan α'_l restored) out →
+        (if vis then Value.fakeMutLoan α'_l restored else restored) out →
       out.WellFormed D Δ (Γ.killSet Alpha) := by
     intro root out hlook hwrite
     have hgenerated :
         EnvWrite Ω₁ π_l
-          (.fakeMutLoan α'_l restored)
+          (if vis then Value.fakeMutLoan α'_l restored else restored)
           (Ω₁.update π_l.pos out) :=
       .base hlook hwrite rfl
     have henv : Ω₁.update π_l.pos out = Ω₂ :=

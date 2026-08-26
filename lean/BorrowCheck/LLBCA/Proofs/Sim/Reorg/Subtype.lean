@@ -89,9 +89,9 @@ theorem BC.Path.disjoint_of_transport
   · exact BC.Path.disjoint_of_pos_ne hposTarget
 
 private theorem Read.mutLoan_path_eq_nil
-    {P : BC.PathElems} {ℓ : LoanId} {α₀ α : Lifetime}
+    {P : BC.PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} {v : Value}
-    (hread : Read (.mutLoan ℓ α₀ α τ_f τs) P v) :
+    (hread : Read (.mutLoan vis ℓ α₀ α τ_f τs) P v) :
     P = [] := by
   cases hread with
   | base hpath _ => exact hpath
@@ -109,11 +109,11 @@ private theorem Read.mutLoan_path_eq_nil
   | fieldAdt hvalue _ _ _ => simp at hvalue
 
 private theorem Read.mutLoan_paths_eq_of_comparable
-    {v : Value} {P Q : BC.PathElems} {ℓ : LoanId}
+    {v : Value} {P Q : BC.PathElems} {vis vis' : Bool} {ℓ : LoanId}
     {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
     {τs τs' : List BC.Value}
-    (hread : Read v P (.mutLoan ℓ α₀ α τ_f τs))
-    (hread' : Read v Q (.mutLoan ℓ α'₀ α' τ'_f τs'))
+    (hread : Read v P (.mutLoan vis ℓ α₀ α τ_f τs))
+    (hread' : Read v Q (.mutLoan vis' ℓ α'₀ α' τ'_f τs'))
     (hcomparable : P <+: Q ∨ Q <+: P) :
     Q = P := by
   rcases hcomparable with hprefix | hprefix
@@ -137,11 +137,11 @@ private theorem Read.mutLoan_paths_eq_of_comparable
     simp
 
 theorem EnvRead.mutLoan_paths_eq_of_branches
-    {Ω : Env} {π π' : BC.Path} {ℓ : LoanId}
+    {Ω : Env} {π π' : BC.Path} {vis vis' : Bool} {ℓ : LoanId}
     {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
     {τs τs' : List BC.Value}
-    (hread : EnvRead Ω π (.mutLoan ℓ α₀ α τ_f τs))
-    (hread' : EnvRead Ω π' (.mutLoan ℓ α'₀ α' τ'_f τs'))
+    (hread : EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs))
+    (hread' : EnvRead Ω π' (.mutLoan vis' ℓ α'₀ α' τ'_f τs'))
     (hpos : π.pos = π'.pos)
     (hbranches :
       PathElems.branches π.projs =
@@ -982,11 +982,11 @@ theorem BindingRetargets.envRead_mutLoan_target (hD : D.WellFormed) {Δ : TyVarC
     (hwfΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
-    {π : BC.Path} {ℓ : LoanId} {α₀ α : Lifetime}
+    {π : BC.Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (hread : EnvRead Ω π (.mutLoan ℓ α₀ α τ_f τs)) :
-    ∃ (π' : BC.Path) (β : Lifetime) (τs' : List BC.Value),
-      EnvRead Ω' π' (.mutLoan ℓ α₀ β τ_f τs') ∧
+    (hread : EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs)) :
+    ∃ (π' : BC.Path) (vis' : Bool) (β : Lifetime) (τs' : List BC.Value),
+      EnvRead Ω' π' (.mutLoan vis' ℓ α₀ β τ_f τs') ∧
       π'.pos = π.pos ∧
       PathElems.branches π'.projs =
         PathElems.branches π.projs ∧
@@ -1006,11 +1006,11 @@ theorem BindingRetargets.envRead_mutLoan_target (hD : D.WellFormed) {Δ : TyVarC
         rfl
       unfold BindingRetargets at hrel
       rw [hsourceValue] at hrel
-      obtain ⟨Q', β, τs', htarget, hbranches, hle, hsub⟩ :=
+      obtain ⟨Q', vis', β, τs', htarget, hbranches, hle, hsub⟩ :=
         hrel.2.2.1.mutLoanTarget hD
           (hsourceValue ▸
             hwfΩ sourceBinding (List.mem_of_getElem? hsourceGet)) hinner
-      exact ⟨⟨π.pos, Q'⟩, β, τs',
+      exact ⟨⟨π.pos, Q'⟩, vis', β, τs',
         EnvRead.base htargetLook htarget, rfl,
         hbranches, hle, hsub⟩
 
@@ -1019,11 +1019,11 @@ theorem BindingRetargets.envRead_mutLoan_origin (hD : D.WellFormed) {Δ : TyVarC
     (hwfΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
-    {π : BC.Path} {ℓ : LoanId} {α₀ β : Lifetime}
+    {π : BC.Path} {vis' : Bool} {ℓ : LoanId} {α₀ β : Lifetime}
     {τ_f : BC.Value} {τs' : List BC.Value}
-    (hread : EnvRead Ω' π (.mutLoan ℓ α₀ β τ_f τs')) :
-    ∃ (π₀ : BC.Path) (α : Lifetime) (τs : List BC.Value),
-      EnvRead Ω π₀ (.mutLoan ℓ α₀ α τ_f τs) ∧
+    (hread : EnvRead Ω' π (.mutLoan vis' ℓ α₀ β τ_f τs')) :
+    ∃ (π₀ : BC.Path) (vis : Bool) (α : Lifetime) (τs : List BC.Value),
+      EnvRead Ω π₀ (.mutLoan vis ℓ α₀ α τ_f τs) ∧
       π₀.pos = π.pos ∧
       PathElems.branches π₀.projs =
         PathElems.branches π.projs ∧
@@ -1043,10 +1043,10 @@ theorem BindingRetargets.envRead_mutLoan_origin (hD : D.WellFormed) {Δ : TyVarC
         rfl
       unfold BindingRetargets at hrel
       rw [htargetValue] at hrel
-      obtain ⟨Q₀, α, τs, hsource, hbranches, hle, hsub⟩ :=
+      obtain ⟨Q₀, vis, α, τs, hsource, hbranches, hle, hsub⟩ :=
         hrel.2.2.1.mutLoanOrigin hD
           (hwfΩ sourceBinding (List.mem_of_getElem? hsourceGet)) hinner
-      exact ⟨⟨π.pos, Q₀⟩, α, τs,
+      exact ⟨⟨π.pos, Q₀⟩, vis, α, τs,
         EnvRead.base hsourceLook hsource, rfl,
         hbranches, hle, hsub⟩
 
@@ -1469,10 +1469,10 @@ theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
-    {π_l' : BC.Path} {ℓ : LoanId} {α_l₀ α_l' : Lifetime}
+    {π_l' : BC.Path} {vis' : Bool} {ℓ : LoanId} {α_l₀ α_l' : Lifetime}
     {τ_f : BC.Value} {τs' : List BC.Value}
     (hloan' : EnvRead Ω' π_l'
-      (.mutLoan ℓ α_l₀ α_l' τ_f τs')) :
+      (.mutLoan vis' ℓ α_l₀ α_l' τ_f τs')) :
     ∃ (π_b' : BC.Path) (α_b₀ : Lifetime)
       (α_b' : Option Lifetime) (τ_p' : BC.Value)
       (v_c' : Value),
@@ -1481,7 +1481,7 @@ theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
       BC.Path.Disjoint π_l' π_b' ∧
       relatedMutb D Δ Γ α_l₀ α_b₀
         τ_f τ_p' := by
-  obtain ⟨π_l, α_l, τs, hloan, hposLoan,
+  obtain ⟨π_l, vis, α_l, τs, hloan, hposLoan,
       hbranchesLoan, _, _⟩ :=
     BindingRetargets.envRead_mutLoan_origin hD hwf.bindingsWf h hloan'
   obtain ⟨π_b, α_b₀, α_b, τ_p, v_c,
@@ -1510,17 +1510,17 @@ theorem BindingRetargets.mbToMlData (hD : D.WellFormed) {Δ : TyVarCtx}
     {α_b' : Option Lifetime} {τ_p' : BC.Value} {v_c' : Value}
     (hborrow' : EnvRead Ω' π_b'
       (.mutBorrow ℓ α_b₀ α_b' τ_p' v_c')) :
-    ∃ (π_l' : BC.Path) (α_l₀ α_l' : Lifetime)
+    ∃ (π_l' : BC.Path) (vis' : Bool) (α_l₀ α_l' : Lifetime)
       (τ_f : BC.Value) (τs' : List BC.Value),
       EnvRead Ω' π_l'
-        (.mutLoan ℓ α_l₀ α_l' τ_f τs') ∧
+        (.mutLoan vis' ℓ α_l₀ α_l' τ_f τs') ∧
       BC.Path.Disjoint π_l' π_b' ∧
       relatedMutb D Δ Γ α_l₀ α_b₀
         τ_f τ_p' := by
   obtain ⟨π_b, β₀, β, σ_p, w_c, hborrow,
       hposBorrow, _, hbranchesBorrow⟩ :=
     BindingRetargets.envRead_mutBorrow_origin h hborrow'
-  obtain ⟨π_l₀, γ₀, γ, σ_f, σs,
+  obtain ⟨π_l₀, vis₀, γ₀, γ, σ_f, σs,
       hloan₀, hdisjoint₀, hrelated₀⟩ :=
     hwf.mbToMl hborrow
   cases hborrow' with
@@ -1531,20 +1531,20 @@ theorem BindingRetargets.mbToMlData (hD : D.WellFormed) {Δ : TyVarCtx}
         BindingRetargets.getElem?_target h htargetGet
       unfold BindingRetargets at hrel
       rw [htargetValue] at hrel
-      obtain ⟨π_l, α_l₀, α_l, τ_f, τs,
+      obtain ⟨π_l, vis_l, α_l₀, α_l, τ_f, τs,
           hloan, hrelated⟩ :=
         hrel.2.2.2.2.2.2.1 hinner
       have hloanEq : π_l = π_l₀ :=
         hwf.mlUnique hloan₀ hloan
       rw [← hloanEq] at hdisjoint₀
-      obtain ⟨π_l', α_l', τs', hloan',
+      obtain ⟨π_l', vis_l', α_l', τs', hloan',
           hposLoan, hbranchesLoan, _, _⟩ :=
         BindingRetargets.envRead_mutLoan_target hD hwf.bindingsWf h hloan
       have hdisjoint' : BC.Path.Disjoint π_l' π_b' :=
         BC.Path.disjoint_of_transport hdisjoint₀ hloan hborrow
           hposLoan hposBorrow.symm
           hbranchesLoan hbranchesBorrow.symm
-      exact ⟨π_l', α_l₀, α_l', τ_f, τs', hloan',
+      exact ⟨π_l', vis_l', α_l₀, α_l', τ_f, τs', hloan',
         hdisjoint', hrelated⟩
 
 theorem BindingRetargets.mlUnique (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -1552,18 +1552,18 @@ theorem BindingRetargets.mlUnique (hD : D.WellFormed) {Δ : TyVarCtx}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings) :
-    ∀ {π π' : BC.Path} {ℓ : LoanId}
+    ∀ {π π' : BC.Path} {vis vis' : Bool} {ℓ : LoanId}
       {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
       {τs τs' : List BC.Value},
-      EnvRead Ω' π (.mutLoan ℓ α₀ α τ_f τs) →
-      EnvRead Ω' π' (.mutLoan ℓ α'₀ α' τ'_f τs') →
+      EnvRead Ω' π (.mutLoan vis ℓ α₀ α τ_f τs) →
+      EnvRead Ω' π' (.mutLoan vis' ℓ α'₀ α' τ'_f τs') →
       π' = π := by
-  intro π π' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs'
+  intro π π' vis vis' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs'
     hread hread'
-  obtain ⟨π₀, β, σs, hsource, hpos,
+  obtain ⟨π₀, vis₀, β, σs, hsource, hpos,
       hbranches, _, _⟩ :=
     BindingRetargets.envRead_mutLoan_origin hD hwf.bindingsWf h hread
-  obtain ⟨π₁, β', σs', hsource', hpos',
+  obtain ⟨π₁, vis₁, β', σs', hsource', hpos',
       hbranches', _, _⟩ :=
     BindingRetargets.envRead_mutLoan_origin hD hwf.bindingsWf h hread'
   have hsourceEq : π₁ = π₀ :=
@@ -1683,7 +1683,7 @@ theorem BindingRetargets.directBorrowDep_origin (hD : D.WellFormed) {Δ : TyVarC
     (hdep : DirectBorrowDep Ω' ℓ ℓ') :
     DirectBorrowDep Ω ℓ ℓ' := by
   cases hdep with
-  | @mutLoan π Q source target α₀ α α'₀ α'
+  | @mutLoan π Q vis source target α₀ α α'₀ α'
       τ_p τ'_f τs' v hsource htarget houter hinner =>
       subst source
       subst target
@@ -1691,7 +1691,7 @@ theorem BindingRetargets.directBorrowDep_origin (hD : D.WellFormed) {Δ : TyVarC
           hpos, htrace, hbranches, hsteps⟩ :=
         BindingRetargets.envRead_mutBorrow_origin_steps hD
           hinv.1.1 h houter
-      obtain ⟨Q₀, γ₀, γ, σ_f, σs, hinner₀⟩ :=
+      obtain ⟨Q₀, vis₀, γ₀, γ, σ_f, σs, hinner₀⟩ :=
         hsteps.mutLoanOrigin hD
           (hinv.1.1.wellFormed_of_envRead houter₀).2.2.1 hinner
       exact .mutLoan rfl rfl houter₀ hinner₀

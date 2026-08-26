@@ -236,7 +236,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       LftLive Γ β →
       LftGe Γ α β →
       Ω.FreshLoan ℓ →
-      EnvWrite Ω π (.mutLoan ℓ α α τ_p []) Ω' →
+      EnvWrite Ω π (.mutLoan true ℓ α α τ_p []) Ω' →
       v = .mutBorrow ℓ α (some β) τ_p v_c →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-SharedBorrow-Fresh. The accessed value is explicitly retargeted to the value stored in

@@ -162,19 +162,23 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hv
       subst hP
       subst hPi
-      obtain ⟨v_inner, rfl, hto_inner⟩ := toBC_box_inv hto
-      obtain ⟨v', hpe, hto', hup⟩ :=
-        ih hk v_inner (pre ++ [PathElem.deref]) hwf hal hto_inner
-      exact ⟨v', by simpa [List.append_assoc] using
-        PlaceEval.derefBox (Ω := Ω) (π := pre) rfl rfl hpe, hto',
-        .step rfl rfl (by simp) hup⟩
+      rcases toBC_box_inv hto with ⟨v_inner, rfl, hto_inner⟩ | hhidden
+      · obtain ⟨v', hpe, hto', hup⟩ :=
+          ih hk v_inner (pre ++ [PathElem.deref]) hwf hal hto_inner
+        exact ⟨v', by simpa [List.append_assoc] using
+          PlaceEval.derefBox (Ω := Ω) (π := pre) rfl rfl hpe, hto',
+          .step rfl rfl (by simp) hup⟩
+      · /- ToBc-MutLoan-Hidden gives a hidden mutable loan an arbitrary BC image,
+           so it is a possible source of a BC box; but its current lifetime is
+           dead while every lifetime of an accessed value is live. -/
+        exact (hhidden.absurd hΓ hwf hal).elim
   | derefMutBorrow hv hP hPi _ _ ih =>
       intro hk v pre hwf hal hto
       subst hv
       subst hP
       subst hPi
       rcases toBC_mutBorrow_inv hto with
-        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩
+        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | hhidden
       · obtain ⟨v', hpe, hto', hup⟩ :=
           ih hk v_cur (pre ++ [PathElem.deref])
             hwf.2.2.1 hal.2.2.2 hto_cur
@@ -188,6 +192,10 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
             exact (hΓ.not_live_of_dead hwf.2.1 hal.1).elim
         | some v_inner =>
             exact (hΓ.not_live_of_dead hwf.2.1 hal.1).elim
+      · /- ToBc-MutLoan-Hidden: a hidden loan could also produce this BC image,
+           but its current lifetime is dead and `AllValidLifetimes` needs it
+           live. -/
+        exact (hhidden.absurd hΓ hwf hal).elim
   | derefSharedBorrow _ _ _ hallow _ _ =>
       intro hk
       subst hk
@@ -202,7 +210,7 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       rcases toBC_mutLoan_inv hto with
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨v_inner, rfl, hto_inner⟩
+        ⟨v_inner, rfl, hto_inner⟩ | hhidden
       · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
       · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
       · obtain ⟨v', hpe, hto', hup⟩ :=
@@ -211,6 +219,9 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         exact ⟨v', by simpa [List.append_assoc] using
           PlaceEval.enterFakeMutLoan (Ω := Ω) (π := pre) rfl hpe,
           hto', .step rfl rfl (by simp) hup⟩
+      · /- ToBc-MutLoan-Hidden: a hidden loan's BC image is unconstrained, so it
+           may also be a BC mutable loan; it is refuted the same way. -/
+        exact (hhidden.absurd hΓ hwf hal).elim
   | enterSharedLoan _ hkne _ _ _ _ =>
       intro hk
       exact absurd hk hkne
@@ -220,21 +231,24 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hv
       subst hP
       subst hPi
-      obtain ⟨vs, rfl, hlen, htos⟩ := toBC_tuple_inv hto
-      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
-      have hiVs : component < vs.length := by omega
-      have htoComponent := htos component hiVs hi
-      rw [hget] at htoComponent
-      obtain ⟨v', hpe, hto', hup⟩ :=
-        ih hk vs[component] (pre ++ [PathElem.field component])
-          (Values.WellFormed.get hwf component hiVs)
-          (Values.AllValidLifetimes.get hal component hiVs)
-          htoComponent
-      refine ⟨v', ?_, hto',
-        .step rfl (by simp [Value.childAt]) (by simp) hup⟩
-      simpa [List.append_assoc] using
-        PlaceEval.fieldTuple (Ω := Ω) (π := pre) rfl
-          (List.getElem?_eq_getElem hiVs) rfl hpe
+      rcases toBC_tuple_inv hto with ⟨vs, rfl, hlen, htos⟩ | hhidden
+      · obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+        have hiVs : component < vs.length := by omega
+        have htoComponent := htos component hiVs hi
+        rw [hget] at htoComponent
+        obtain ⟨v', hpe, hto', hup⟩ :=
+          ih hk vs[component] (pre ++ [PathElem.field component])
+            (Values.WellFormed.get hwf component hiVs)
+            (Values.AllValidLifetimes.get hal component hiVs)
+            htoComponent
+        refine ⟨v', ?_, hto',
+          .step rfl (by simp [Value.childAt]) (by simp) hup⟩
+        simpa [List.append_assoc] using
+          PlaceEval.fieldTuple (Ω := Ω) (π := pre) rfl
+            (List.getElem?_eq_getElem hiVs) rfl hpe
+      · /- ToBc-MutLoan-Hidden: a hidden loan may present a BC tuple, and is
+           refuted by the dead/live clash on its current lifetime. -/
+        exact (hhidden.absurd hΓ hwf hal).elim
 
   | @fieldCons _ target _ _ _ _ _ _ component _ _ _ _ _
       hv hlookup hP hPi _ ih =>
@@ -242,27 +256,30 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hv
       subst hP
       subst hPi
-      obtain ⟨vs, rfl, hlen, htos⟩ := toBC_cons_inv hto
-      obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
-      have hiVs : component < vs.length := by omega
-      have htoComponent := htos component hiVs hi
-      rw [hget] at htoComponent
-      simp only [Value.WellFormed] at hwf
-      simp only [Value.AllValidLifetimes] at hal
-      obtain ⟨v', hpe, hto', hup⟩ :=
-        ih hk vs[component] (pre ++ [PathElem.field component])
-          (Values.WellFormed.get hwf.2.1 component hiVs)
-          (Values.AllValidLifetimes.get hal.2.2 component hiVs)
-          htoComponent
-      refine ⟨v', ?_, hto',
-        .step rfl (by simp [Value.childAt]) (fun hv _ => by
-            injection hv with _ hn hc _ _ _
-            subst hn
-            subst hc
-            exact ⟨rfl, rfl⟩) hup⟩
-      simpa [List.append_assoc] using
-        PlaceEval.fieldAdt (Ω := Ω) (π := pre) rfl
-          (List.getElem?_eq_getElem hiVs) rfl hpe
+      rcases toBC_cons_inv hto with ⟨vs, rfl, hlen, htos⟩ | hhidden
+      · obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+        have hiVs : component < vs.length := by omega
+        have htoComponent := htos component hiVs hi
+        rw [hget] at htoComponent
+        simp only [Value.WellFormed] at hwf
+        simp only [Value.AllValidLifetimes] at hal
+        obtain ⟨v', hpe, hto', hup⟩ :=
+          ih hk vs[component] (pre ++ [PathElem.field component])
+            (Values.WellFormed.get hwf.2.1 component hiVs)
+            (Values.AllValidLifetimes.get hal.2.2 component hiVs)
+            htoComponent
+        refine ⟨v', ?_, hto',
+          .step rfl (by simp [Value.childAt]) (fun hv _ => by
+              injection hv with _ hn hc _ _ _
+              subst hn
+              subst hc
+              exact ⟨rfl, rfl⟩) hup⟩
+        simpa [List.append_assoc] using
+          PlaceEval.fieldAdt (Ω := Ω) (π := pre) rfl
+            (List.getElem?_eq_getElem hiVs) rfl hpe
+      · /- ToBc-MutLoan-Hidden: a hidden loan may present a BC constructor
+           application, and is refuted the same way. -/
+        exact (hhidden.absurd hΓ hwf hal).elim
 
 theorem access_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}

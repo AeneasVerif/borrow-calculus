@@ -186,7 +186,7 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     rcases hmem with rfl | hmem
     · exact hwt
     · exact hwf.bindingsWf binding hmem
-  · intro π_l k α_l₀ α_l τ_f τs hread
+  · intro π_l vis k α_l₀ α_l τ_f τs hread
     rcases consAnon_shrBorrow_read hread with
       hzero | ⟨ρ, hpath, hsource⟩
     · cases hzero.2 <;> simp_all
@@ -203,14 +203,14 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
       hzero | ⟨ρ, hpath, hsource⟩
     · cases hzero.2 <;> simp_all
     · subst π_b
-      obtain ⟨π_l, α_l₀, α_l, τ_f, τs,
+      obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
           hloan, hdisjoint, hrelated⟩ :=
         hwf.mbToMl hsource
       exact ⟨⟨π_l.pos + 1, π_l.projs⟩,
-        α_l₀, α_l, τ_f, τs,
+        vis, α_l₀, α_l, τ_f, τs,
         (consAnon_envRead_succ (v := head)).mpr hloan,
         Path.disjoint_succ.mpr hdisjoint, hrelated⟩
-  · intro π π' k α₀ α α'₀ α' τ_f τ'_f τs τs'
+  · intro π π' vis vis' k α₀ α α'₀ α' τ_f τ'_f τs τs'
       hread hread'
     rcases consAnon_shrBorrow_read hread with
       hzero | ⟨ρ, hpath, hsource⟩
@@ -500,12 +500,18 @@ private theorem ToBC.frozenDeep
       intro τ hmem
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hmem
       exact ih i (by omega) (Values.Frozen.get hfrozen i (by omega))
-  | mutLoan hv hτ =>
+  | mutLoanVisible hv hτ =>
       subst_vars
       simp only [BCValueAllFrozenDeep]
       exact ⟨hfrozen.2.1,
         latestFuture_allFrozenDeep hfrozen.2.2.1
           hfrozen.2.2.2⟩
+  | mutLoanHidden hv hτ =>
+      /- ToBc-MutLoan-Hidden: the loan vanishes from the BC view, which sees only
+         its latest future view. -/
+      subst_vars
+      exact latestFuture_allFrozenDeep hfrozen.2.2.1
+        hfrozen.2.2.2
   | mutBorrow hv hto hτ ih =>
       subst_vars
       simp only [BCValueAllFrozenDeep]
@@ -593,7 +599,15 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
             wf_consAnon_loanFree hwf rfl
               (by trivial) (by trivial)⟩
       | tuple _ htype _ _ => simp at htype
-      | mutLoan _ htype => simp at htype
+      | mutLoanVisible _ htype => simp at htype
+      | mutLoanHidden hvalue htype =>
+          /- ToBc-MutLoan-Hidden: a hidden loan's BC image is an arbitrary value,
+             so the shape does not refute it; its current lifetime is dead by
+             well-formedness and live by `Value.AllValidLifetimes`, both in `Γ`. -/
+          exact ((Value.HiddenMutLoan.absurd
+            ⟨_, _, _, _, _, hvalue, htype.symm⟩ hwf.lftWf
+            (hwf.wellFormed_of_envRead hread)
+            (hwf.allLive_of_envRead hread)).elim)
       | mutBorrow _ _ htype => simp at htype
       | deadMutBorrow _ htype => simp at htype
       | virtualMutLoan _ htype => simp at htype
@@ -683,7 +697,14 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
             wf_consAnon_var htargetWf htargetInv⟩
       | lit hv hresult => cases hresult
       | tuple hv hresult hlen hcomponents => cases hresult
-      | mutLoan hv hresult => cases hresult
+      | mutLoanVisible hv hresult => cases hresult
+      | mutLoanHidden hvalue hresult =>
+          /- ToBc-MutLoan-Hidden: as above, the hidden source is refuted by
+             well-formedness rather than by the BC shape. -/
+          exact ((Value.HiddenMutLoan.absurd
+            ⟨_, _, _, _, _, hvalue, hresult.symm⟩ hwf.lftWf
+            (hwf.wellFormed_of_envRead hread)
+            (hwf.allLive_of_envRead hread)).elim)
       | mutBorrow hv hinner hresult => cases hresult
       | deadMutBorrow hv hresult => cases hresult
       | virtualMutLoan hv hresult => cases hresult
@@ -702,7 +723,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst target
       rcases toBC_shrBorrow_inv hto with
         ⟨ℓ, P, α₀, τ₀, hvalue⟩ |
-        ⟨v_inner, hvalue⟩
+        ⟨v_inner, hvalue⟩ | hhidden
       · rw [hvalue] at hread
         have hwt := hwf.wellFormed_of_envRead hread
         have hal := hwf.allLive_of_envRead hread
@@ -746,11 +767,20 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           hwt.deadShrBorrow_lifetime_eq_none
             hwf.lftWf hal
         simp at hnone
+      · /- ToBc-MutLoan-Hidden: a hidden loan's BC image is an arbitrary value, so
+           the BC shape does not refute it; its current lifetime is dead by
+           well-formedness and live by `Value.AllValidLifetimes`, both in `Γ`. -/
+        exact (hhidden.absurd hwf.lftWf
+          (hwf.wellFormed_of_envRead hread)
+          (hwf.allLive_of_envRead hread)).elim
   | tuple hsource htarget hlen hcopies ih =>
       subst hsource
       subst htarget
       obtain ⟨vs, hvalue, hlenTo, htos⟩ :=
-        toBC_tuple_inv hto
+        (toBC_tuple_inv hto).resolve_right
+          (fun hhidden => hhidden.absurd hwf.lftWf
+            (hwf.wellFormed_of_envRead hread)
+            (hwf.allLive_of_envRead hread))
       rw [hvalue] at hread
       rename_i τs τs'
       classical
@@ -852,7 +882,10 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | shrLoan hsource hinner ih =>
       subst hsource
       obtain ⟨ℓ, v_inner, hvalue, htoInner⟩ :=
-        toBC_shrLoan_inv hto
+        (toBC_shrLoan_inv hto).resolve_right
+          (fun hhidden => hhidden.absurd hwf.lftWf
+            (hwf.wellFormed_of_envRead hread)
+            (hwf.allLive_of_envRead hread))
       rw [hvalue] at hread
       have hreadInner := hread.append
         (Read.shrLoan rfl rfl (Read.base rfl rfl))

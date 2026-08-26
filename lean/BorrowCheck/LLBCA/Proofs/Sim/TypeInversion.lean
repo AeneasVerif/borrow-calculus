@@ -5,18 +5,46 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+/-- `v` is a mutable loan hidden from the BC view, whose BC image is `τ`.
+
+    `ToBc-MutLoan-Hidden` erases the loan wrapper, so a hidden loan's BC image is
+    an *arbitrary* BC value rather than a constructor application.  A hidden loan
+    is therefore a possible source of every BC shape, and appears as an extra
+    alternative in each inversion of the conversion judgement below. -/
+def Value.HiddenMutLoan (v : Value) (τ : BC.Value) : Prop :=
+  ∃ (ℓ : LoanId) (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value),
+    v = .mutLoan false ℓ α₀ α τ_f τs ∧ latestFuture τ_f τs = τ
+
+/-- Outside reorganization every mutable loan is visible, so the hidden
+    alternative of the inversions below is vacuous there: `Value.WellFormed`
+    forces a hidden loan's current lifetime to be dead, while
+    `Value.AllValidLifetimes` requires that same lifetime to be live in the
+    *same* `Γ`. -/
+theorem Value.HiddenMutLoan.absurd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v : Value} {τ : BC.Value}
+    (h : v.HiddenMutLoan τ)
+    (hΓ : LftCtxWellFormed Γ)
+    (hwf : v.WellFormed D Δ Γ)
+    (hal : v.AllValidLifetimes Γ) :
+    False := by
+  obtain ⟨ℓ, α₀, α, τ_f, τs, rfl, -⟩ := h
+  exact hΓ.not_live_of_dead (hwf.2.1 rfl) hal.2.1
+
 theorem toBC_box_inv {v : Value} {τ : BC.Value}
     (h : ToBC v (.box τ)) :
-    ∃ v', v = .box v' ∧ ToBC v' τ := by
+    (∃ v', v = .box v' ∧ ToBC v' τ) ∨
+    v.HiddenMutLoan (.box τ) := by
   cases h with
   | box hv hc hτ =>
       injection hτ with hτ'
       subst hτ'
-      exact ⟨_, hv, hc⟩
+      exact Or.inl ⟨_, hv, hc⟩
+  | mutLoanHidden hv hτ =>
+      exact Or.inr ⟨_, _, _, _, _, hv, hτ.symm⟩
   | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | tuple _ hτ _ _ => simp at hτ
-  | mutLoan _ hτ => simp at hτ
+  | mutLoanVisible _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ
   | deadMutBorrow _ hτ => simp at hτ
   | virtualMutLoan _ hτ => simp at hτ
@@ -31,11 +59,12 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
 theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {τs μs : List BC.Value}
     (h : ToBC v (.cons T n αs τs μs)) :
-    ∃ (vs : List Value),
+    (∃ (vs : List Value),
       v = .adt T (some n) true αs τs vs ∧
       vs.length = μs.length ∧
       ∀ k (hk : k < vs.length) (hk' : k < μs.length),
-        ToBC vs[k] μs[k] := by
+        ToBC vs[k] μs[k]) ∨
+    v.HiddenMutLoan (.cons T n αs τs μs) := by
   cases h with
   | cons hv hlen htos hτ =>
       injection hτ with hT hn hα hτ' hμ
@@ -44,11 +73,13 @@ theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
       subst hα
       subst hτ'
       subst hμ
-      exact ⟨_, hv, hlen, fun k hk _ => htos k hk⟩
+      exact Or.inl ⟨_, hv, hlen, fun k hk _ => htos k hk⟩
+  | mutLoanHidden hv hτ =>
+      exact Or.inr ⟨_, _, _, _, _, hv, hτ.symm⟩
   | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | tuple _ hτ _ _ => simp at hτ
-  | mutLoan _ hτ => simp at hτ
+  | mutLoanVisible _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ
   | deadMutBorrow _ hτ => simp at hτ
   | virtualMutLoan _ hτ => simp at hτ
@@ -62,19 +93,22 @@ theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
 
 theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
     (h : ToBC v (.tuple τs)) :
-    ∃ vs, v = .tuple vs ∧
+    (∃ vs, v = .tuple vs ∧
       vs.length = τs.length ∧
       ∀ i (hi : i < vs.length) (hi' : i < τs.length),
-        ToBC vs[i] τs[i] := by
+        ToBC vs[i] τs[i]) ∨
+    v.HiddenMutLoan (.tuple τs) := by
   cases h with
   | tuple hv hτ hlen htos =>
       injection hτ with hτs
       subst hτs
-      exact ⟨_, hv, hlen, fun i hi _ => htos i hi⟩
+      exact Or.inl ⟨_, hv, hlen, fun i hi _ => htos i hi⟩
+  | mutLoanHidden hv hτ =>
+      exact Or.inr ⟨_, _, _, _, _, hv, hτ.symm⟩
   | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | box _ _ hτ => simp at hτ
-  | mutLoan _ hτ => simp at hτ
+  | mutLoanVisible _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ
   | deadMutBorrow _ hτ => simp at hτ
   | virtualMutLoan _ hτ => simp at hτ
@@ -90,7 +124,8 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     {τ_p τ_c : BC.Value} (h : ToBC v (.mutBorrow α τ_p τ_c)) :
     (∃ ℓ α₀ v_cur,
       v = .mutBorrow ℓ α₀ α τ_p v_cur ∧ ToBC v_cur τ_c) ∨
-    (∃ v_inner, v = .deadMutBorrow α τ_p τ_c v_inner) := by
+    (∃ v_inner, v = .deadMutBorrow α τ_p τ_c v_inner) ∨
+    v.HiddenMutLoan (.mutBorrow α τ_p τ_c) := by
   cases h with
   | mutBorrow hv hc hτ =>
       injection hτ with hα hτp hτc
@@ -103,12 +138,14 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
       subst hα
       subst hτp
       subst hτc
-      exact Or.inr ⟨_, hv⟩
+      exact Or.inr (Or.inl ⟨_, hv⟩)
+  | mutLoanHidden hv hτ =>
+      exact Or.inr (Or.inr ⟨_, _, _, _, _, hv, hτ.symm⟩)
   | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | tuple _ hτ _ _ => simp at hτ
   | box _ _ hτ => simp at hτ
-  | mutLoan _ hτ => simp at hτ
+  | mutLoanVisible _ hτ => simp at hτ
   | virtualMutLoan _ hτ => simp at hτ
   | fakeMutLoan _ _ hτ => simp at hτ
   | shrLoan _ _ hτ => simp at hτ
@@ -121,14 +158,15 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
 theorem toBC_mutLoan_inv {v : Value} {α : Option Lifetime}
     {τ : BC.Value} (h : ToBC v (.mutLoan α τ)) :
     (∃ ℓ α₀ α' τ_f τs,
-      v = .mutLoan ℓ α₀ α' τ_f τs ∧
+      v = .mutLoan true ℓ α₀ α' τ_f τs ∧
       α = some α' ∧ latestFuture τ_f τs = τ) ∨
     (∃ α₀ α' v_inner τ_f τs,
       v = .virtualMutLoan α₀ α' v_inner τ_f τs ∧
       α = some α' ∧ latestFuture τ_f τs = τ) ∨
-    (∃ v_inner, v = .fakeMutLoan α v_inner ∧ ToBC v_inner τ) := by
+    (∃ v_inner, v = .fakeMutLoan α v_inner ∧ ToBC v_inner τ) ∨
+    v.HiddenMutLoan (.mutLoan α τ) := by
   cases h with
-  | mutLoan hv hτ =>
+  | mutLoanVisible hv hτ =>
       injection hτ with hα hfuture
       exact Or.inl ⟨_, _, _, _, _, hv, hα, hfuture.symm⟩
   | virtualMutLoan hv hτ =>
@@ -139,7 +177,9 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option Lifetime}
       injection hτ with hα hτ
       subst hα
       subst hτ
-      exact Or.inr (Or.inr ⟨_, hv, hinner⟩)
+      exact Or.inr (Or.inr (Or.inl ⟨_, hv, hinner⟩))
+  | mutLoanHidden hv hτ =>
+      exact Or.inr (Or.inr (Or.inr ⟨_, _, _, _, _, hv, hτ.symm⟩))
   | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | tuple _ hτ _ _ => simp at hτ
@@ -155,18 +195,21 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option Lifetime}
 
 theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
     {τ : BC.Value} (h : ToBC v (.shrLoan α τ)) :
-    ∃ ℓ v_inner, v = .shrLoan ℓ α v_inner ∧ ToBC v_inner τ := by
+    (∃ ℓ v_inner, v = .shrLoan ℓ α v_inner ∧ ToBC v_inner τ) ∨
+    v.HiddenMutLoan (.shrLoan α τ) := by
   cases h with
   | shrLoan hv hc hτ =>
       injection hτ with hα hτ
       subst hα
       subst hτ
-      exact ⟨_, _, hv, hc⟩
+      exact Or.inl ⟨_, _, hv, hc⟩
+  | mutLoanHidden hv hτ =>
+      exact Or.inr ⟨_, _, _, _, _, hv, hτ.symm⟩
   | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | tuple _ hτ _ _ => simp at hτ
   | box _ _ hτ => simp at hτ
-  | mutLoan _ hτ => simp at hτ
+  | mutLoanVisible _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ
   | deadMutBorrow _ hτ => simp at hτ
   | virtualMutLoan _ hτ => simp at hτ
@@ -181,7 +224,8 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
     {τ_b : BC.Value} (h : ToBC v (.shrBorrow α τ_b)) :
     (∃ ℓ P α₀ τ₀,
       v = .shrBorrow ℓ P α₀ τ₀ α τ_b) ∨
-    (∃ v_inner, v = .deadShrBorrow α τ_b v_inner) := by
+    (∃ v_inner, v = .deadShrBorrow α τ_b v_inner) ∨
+    v.HiddenMutLoan (.shrBorrow α τ_b) := by
   cases h with
   | shrBorrow hv hτ =>
       injection hτ with hα hτ
@@ -192,12 +236,14 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
       injection hτ with hα hτ
       subst hα
       subst hτ
-      exact Or.inr ⟨_, hv⟩
+      exact Or.inr (Or.inl ⟨_, hv⟩)
+  | mutLoanHidden hv hτ =>
+      exact Or.inr (Or.inr ⟨_, _, _, _, _, hv, hτ.symm⟩)
   | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | tuple _ hτ _ _ => simp at hτ
   | box _ _ hτ => simp at hτ
-  | mutLoan _ hτ => simp at hτ
+  | mutLoanVisible _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ
   | deadMutBorrow _ hτ => simp at hτ
   | virtualMutLoan _ hτ => simp at hτ

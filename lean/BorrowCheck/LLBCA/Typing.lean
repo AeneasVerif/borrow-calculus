@@ -19,7 +19,7 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
   | .var _ v => v.AllValidLifetimes Γ
   | .tuple vs => Values.AllValidLifetimes Γ vs
-  | .mutLoan _ α₀ α τ_f τs =>
+  | .mutLoan _ _ α₀ α τ_f τs =>
       BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧
       BCValueAllLive Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllLive Γ τ
   | .mutBorrow _ α₀ α τ_p v_cur =>
@@ -65,7 +65,7 @@ def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
   | .var _ v => v.MutLoansLive Γ
   | .tuple vs => Values.MutLoansLive Γ vs
-  | .mutLoan _ _ α _ _ => BC.LftLive Γ α
+  | .mutLoan _ _ _ α _ _ => BC.LftLive Γ α
   | .mutBorrow _ _ _ _ v => v.MutLoansLive Γ
   | .deadMutBorrow _ _ _ none => True
   | .deadMutBorrow _ _ _ (some v) => v.MutLoansLive Γ
@@ -121,7 +121,7 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
   | .var _ v => v.Frozen Γ
   | .tuple vs => Values.Frozen Γ vs
-  | .mutLoan _ α₀ α τ_f τs =>
+  | .mutLoan _ _ α₀ α τ_f τs =>
       α₀ ∈ Γ.frozen ∧ α ∈ Γ.frozen ∧
       BCValueAllFrozenDeep Γ τ_f ∧
       ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ

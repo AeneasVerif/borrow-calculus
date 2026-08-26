@@ -284,7 +284,7 @@ theorem Env.RootEndTransform.directBorrowDepOrigin {Δ : TyVarCtx}
     (hdep : DirectBorrowDep Ω' ℓ ℓ') :
     DirectBorrowDep Ω ℓ ℓ' := by
   cases hdep with
-  | @mutLoan π Q sourceId targetId α₀ α
+  | @mutLoan π Q vis sourceId targetId α₀ α
       α'₀ α' τ_p τ'_f τs' current
       hsource htarget houter hinner =>
       subst sourceId
@@ -304,7 +304,7 @@ theorem Env.RootEndTransform.directBorrowDepOrigin {Δ : TyVarCtx}
               h.transform.borrowEdgeOrigin
                 (h.sourceRootMutBorrowUnique hwf) hedge
             cases hedgeSource with
-            | @mutLoan R S β₀ β σ_p sourceCurrent
+            | @mutLoan R S vis_s β₀ β σ_p sourceCurrent
                 β'₀ β' σ'_f σs hsourceOuter hsourceInner =>
                 exact .mutLoan rfl rfl
                   (EnvRead.base
@@ -346,7 +346,7 @@ theorem Env.RootEndTransform.directBorrowDepOrigin {Δ : TyVarCtx}
               h.transform.borrowEdgeOrigin
                 (h.sourceRootMutBorrowUnique hwf) hedge
             cases hedgeSource with
-            | @mutLoan R S γ₀ γ σ_p sourceCurrent
+            | @mutLoan R S vis_s γ₀ γ σ_p sourceCurrent
                 γ'₀ γ' σ'_f σs hsourceOuter hsourceInner =>
                 exact .mutLoan rfl rfl
                   (EnvRead.base

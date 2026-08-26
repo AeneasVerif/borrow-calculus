@@ -1166,7 +1166,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | deadMutBorrow _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ _ _ _ _ => simp [Value.childAt] at hc
         | deadShrBorrow _ => simp [Value.childAt] at hc
-        | mutLoan _ _ _ _ _ => simp [Value.childAt] at hc
+        | mutLoan _ _ _ _ _ _ => simp [Value.childAt] at hc
         | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | fakeMutLoan _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
@@ -1180,7 +1180,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | lit _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
         | tuple _ => simp [Value.childAt] at hc
-        | mutLoan _ _ _ _ _ => simp [Value.childAt] at hc
+        | mutLoan _ _ _ _ _ _ => simp [Value.childAt] at hc
         | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | fakeMutLoan _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
@@ -1205,7 +1205,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | deadMutBorrow _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ _ _ _ _ => simp [Value.childAt] at hc
         | deadShrBorrow _ => simp [Value.childAt] at hc
-        | mutLoan _ _ _ _ _ => simp [Value.childAt] at hc
+        | mutLoan _ _ _ _ _ _ => simp [Value.childAt] at hc
         | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
     | bot =>
@@ -1234,7 +1234,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ _ _ _ _ => simp [Value.childAt] at hc
-        | mutLoan _ _ _ _ _ => simp [Value.childAt] at hc
+        | mutLoan _ _ _ _ _ _ => simp [Value.childAt] at hc
         | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | fakeMutLoan _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
@@ -1250,7 +1250,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | deadMutBorrow _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ _ _ _ _ => simp [Value.childAt] at hc
         | deadShrBorrow _ => simp [Value.childAt] at hc
-        | mutLoan _ _ _ _ _ => simp [Value.childAt] at hc
+        | mutLoan _ _ _ _ _ _ => simp [Value.childAt] at hc
         | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | fakeMutLoan _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc

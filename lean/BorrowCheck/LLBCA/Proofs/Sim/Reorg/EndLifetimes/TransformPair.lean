@@ -221,7 +221,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
     | enterFakeMutLoan hv hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
   · constructor
-    intro Q ℓ α₀ α τ_f τs hread
+    intro Q vis ℓ α₀ α τ_f τs hread
     rcases hread.tuple_root_or_field with
       ⟨rfl, hroot⟩ | ⟨j, component, R,
         hcomponentLookup, rfl, hinner⟩
@@ -232,9 +232,9 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
             component = source :=
           Option.some.inj (hcomponentLookup.symm.trans hlookup)
         subst component
-        obtain ⟨R', β, τs', htarget, hbranches, hle, hsub⟩ :=
+        obtain ⟨R', vis', β, τs', htarget, hbranches, hle, hsub⟩ :=
           h.mutLoanTargets.read hinner
-        exact ⟨.field i :: R', β, τs',
+        exact ⟨.field i :: R', vis', β, τs',
           .fieldTuple rfl htargetLookup rfl htarget,
           by simpa using hbranches, hle, hsub⟩
       · have htargetComponent :
@@ -244,11 +244,11 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
           exact List.getElem?_eq_some_iff.mpr ⟨by simpa using hj, by
             simpa [List.getElem_set_ne
               (fun heq => hji heq.symm)] using hgetComponent⟩
-        exact ⟨.field j :: R, α, τs,
+        exact ⟨.field j :: R, vis, α, τs,
           .fieldTuple rfl htargetComponent rfl hinner,
           rfl, .refl rfl, .refl rfl⟩
   · constructor
-    intro Q ℓ α₀ α τ_f τs hread
+    intro Q vis ℓ α₀ α τ_f τs hread
     rcases hread.tuple_root_or_field with
       ⟨rfl, hroot⟩ | ⟨j, component, R,
         hcomponentLookup, rfl, hinner⟩
@@ -257,12 +257,12 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
         ⟨hjiEq, hcomponentEq⟩ | ⟨hji, hsourceComponent⟩
       · subst j
         subst component
-        obtain ⟨R₀, β, τs₀, hsource, hbranches, hle, hsub⟩ :=
+        obtain ⟨R₀, vis₀, β, τs₀, hsource, hbranches, hle, hsub⟩ :=
           h.mutLoanOrigins.read hinner
-        exact ⟨.field i :: R₀, β, τs₀,
+        exact ⟨.field i :: R₀, vis₀, β, τs₀,
           .fieldTuple rfl hlookup rfl hsource,
           by simpa using hbranches, hle, hsub⟩
-      · exact ⟨.field j :: R, α, τs,
+      · exact ⟨.field j :: R, vis, α, τs,
           .fieldTuple rfl hsourceComponent rfl hinner,
           rfl, .refl rfl, .refl rfl⟩
   · constructor
@@ -452,7 +452,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
         (.fieldTuple rfl hlookup rfl hread')
       exact (List.cons.inj hpath).2
     cases hedge with
-    | @mutLoan Q R α₀ α τ_p current
+    | @mutLoan Q R vis α₀ α τ_p current
         β₀ β τ_f τs houter hinner =>
         rcases houter.tuple_root_or_field with
           ⟨rfl, hroot⟩ | ⟨j, component, S,
@@ -466,7 +466,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
                 target.BorrowEdge sourceId targetId :=
               .mutLoan houterInner hinner
             cases h.borrowEdgeOrigin hsourceUnique hedgeInner with
-            | @mutLoan U V γ₀ γ σ_p sourceCurrent
+            | @mutLoan U V vis_s γ₀ γ σ_p sourceCurrent
                 δ₀ δ σ_f σs hsourceOuter hsourceInner =>
                 exact .mutLoan
                   (.fieldTuple rfl hlookup rfl hsourceOuter)
@@ -493,7 +493,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
                 target.BorrowEdge sourceId targetId :=
               .mutBorrow houterInner hinner
             cases h.borrowEdgeOrigin hsourceUnique hedgeInner with
-            | @mutLoan U V γ₀ γ σ_p sourceCurrent
+            | @mutLoan U V vis_s γ₀ γ σ_p sourceCurrent
                 δ₀ δ σ_f σs hsourceOuter hsourceInner =>
                 exact .mutLoan
                   (.fieldTuple rfl hlookup rfl hsourceOuter)
@@ -756,7 +756,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     | enterFakeMutLoan hv hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
   · constructor
-    intro Q ℓ α₀ α τ_f τs hread
+    intro Q vis ℓ α₀ α τ_f τs hread
     rcases hread.adt_root_or_field with
       ⟨rfl, hroot⟩ | ⟨j, component, R,
         hcomponentLookup, rfl, hinner⟩
@@ -767,9 +767,9 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
             component = source :=
           Option.some.inj (hcomponentLookup.symm.trans hlookup)
         subst component
-        obtain ⟨R', β, τs', htarget, hbranches, hle, hsub⟩ :=
+        obtain ⟨R', vis', β, τs', htarget, hbranches, hle, hsub⟩ :=
           h.mutLoanTargets.read hinner
-        exact ⟨.field i :: R', β, τs',
+        exact ⟨.field i :: R', vis', β, τs',
           .fieldAdt rfl htargetLookup rfl htarget,
           by simpa using hbranches, hle, hsub⟩
       · have htargetComponent :
@@ -779,11 +779,11 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
           exact List.getElem?_eq_some_iff.mpr ⟨by simpa using hj, by
             simpa [List.getElem_set_ne
               (fun heq => hji heq.symm)] using hgetComponent⟩
-        exact ⟨.field j :: R, α, τs,
+        exact ⟨.field j :: R, vis, α, τs,
           .fieldAdt rfl htargetComponent rfl hinner,
           rfl, .refl rfl, .refl rfl⟩
   · constructor
-    intro Q ℓ α₀ α τ_f τs hread
+    intro Q vis ℓ α₀ α τ_f τs hread
     rcases hread.adt_root_or_field with
       ⟨rfl, hroot⟩ | ⟨j, component, R,
         hcomponentLookup, rfl, hinner⟩
@@ -792,12 +792,12 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
         ⟨hjiEq, hcomponentEq⟩ | ⟨hji, hsourceComponent⟩
       · subst j
         subst component
-        obtain ⟨R₀, β, τs₀, hsource, hbranches, hle, hsub⟩ :=
+        obtain ⟨R₀, vis₀, β, τs₀, hsource, hbranches, hle, hsub⟩ :=
           h.mutLoanOrigins.read hinner
-        exact ⟨.field i :: R₀, β, τs₀,
+        exact ⟨.field i :: R₀, vis₀, β, τs₀,
           .fieldAdt rfl hlookup rfl hsource,
           by simpa using hbranches, hle, hsub⟩
-      · exact ⟨.field j :: R, α, τs,
+      · exact ⟨.field j :: R, vis, α, τs,
           .fieldAdt rfl hsourceComponent rfl hinner,
           rfl, .refl rfl, .refl rfl⟩
   · constructor
@@ -993,7 +993,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
         (.fieldAdt rfl hlookup rfl hread')
       exact (List.cons.inj hpath).2
     cases hedge with
-    | @mutLoan Q R α₀ α τ_p current
+    | @mutLoan Q R vis α₀ α τ_p current
         β₀ β τ_f τs houter hinner =>
         rcases houter.adt_root_or_field with
           ⟨rfl, hroot⟩ | ⟨j, component, S,
@@ -1007,7 +1007,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
                 target.BorrowEdge sourceId targetId :=
               .mutLoan houterInner hinner
             cases h.borrowEdgeOrigin hsourceUnique hedgeInner with
-            | @mutLoan U V γ₀ γ σ_p sourceCurrent
+            | @mutLoan U V vis_s γ₀ γ σ_p sourceCurrent
                 δ₀ δ σ_f σs hsourceOuter hsourceInner =>
                 exact .mutLoan
                   (.fieldAdt rfl hlookup rfl hsourceOuter)
@@ -1034,7 +1034,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
                 target.BorrowEdge sourceId targetId :=
               .mutBorrow houterInner hinner
             cases h.borrowEdgeOrigin hsourceUnique hedgeInner with
-            | @mutLoan U V γ₀ γ σ_p sourceCurrent
+            | @mutLoan U V vis_s γ₀ γ σ_p sourceCurrent
                 δ₀ δ σ_f σs hsourceOuter hsourceInner =>
                 exact .mutLoan
                   (.fieldAdt rfl hlookup rfl hsourceOuter)

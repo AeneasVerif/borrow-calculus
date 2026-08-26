@@ -85,7 +85,7 @@ theorem Value.EndLifetimes.exists
           simpa only [List.get_eq_getElem] using hρs.get hj hj'
         · have hk' : k < vs'.length := by rw [← hvs.length_eq]; exact hk
           simpa only [List.get_eq_getElem] using hvs.get hk hk'
-    | mutLoan ℓ α₀ α τ_f τs =>
+    | mutLoan vis ℓ α₀ α τ_f τs =>
         obtain ⟨τ'_f, hf⟩ :=
           BC.Value.existsEndLifetimes Alpha τ_f
         have key : ∀ xs : List BC.Value,
@@ -100,7 +100,7 @@ theorem Value.EndLifetimes.exists
               obtain ⟨ys, hys⟩ := ihList
               exact ⟨τ' :: ys, .cons hτ hys⟩
         obtain ⟨τs', hs⟩ := key τs
-        exact ⟨.mutLoan ℓ α₀ α τ'_f τs',
+        exact ⟨.mutLoan vis ℓ α₀ α τ'_f τs',
           .mutLoan rfl rfl hf hs.length_eq (fun i hi => by
             have hi' : i < τs'.length := by
               rw [← hs.length_eq]
@@ -244,12 +244,21 @@ private theorem Value.EndLifetimes.toBCAux
           (Values.noLifetimeFor_get hnone i
             (by simpa only [List.length_map] using hi))
         simpa only [List.getElem_map] using hcomponent)
-  | mutLoan hsource htarget hf hlen hs =>
+  | @mutLoan _ _ vis ℓ α₀ α τ_f τ'_f τs τs' hsource htarget hf hlen hs =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
       have hlatest := latestFuture.endLifetimes hf hlen hs
-      simp only [Value.toBC]
-      exact .mutLoanLive rfl rfl hnone.2 hlatest
+      cases vis with
+      | true =>
+          /- ToBc-MutLoan-Visible: both images keep the BC mutable-loan wrapper,
+             and its current lifetime survives because it is not being ended. -/
+          simp only [Value.toBC]
+          exact .mutLoanLive rfl rfl hnone.2 hlatest
+      | false =>
+          /- ToBc-MutLoan-Hidden: both images are the latest future view itself,
+             so the wrapper never appears. -/
+          simp only [Value.toBC]
+          exact hlatest
   | mutBorrow hsource htarget hp hcurrent ih =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
@@ -461,22 +470,38 @@ theorem Value.EndLifetimes.existsToBC
         exact ⟨.tuple zs,
           .tuple rfl rfl hzslen (fun i hi => hzs i hi (by omega)),
           by simp [Value.toBC, hzseq]⟩
-    | mutLoan ℓ α₀ α τ_f τs =>
+    | mutLoan vis ℓ α₀ α τ_f τs =>
         simp only [Value.noLifetimeFor] at hnone
-        simp only [Value.toBC] at hend
-        obtain ⟨σ', hout, hinner⟩ :=
-          BC.Value.EndLifetimes.mutLoan_inv hend
-        rw [show BC.endLifetime Alpha (some α) = some α by
-          simp [BC.endLifetime, BC.LftMem, hnone.2]] at hout
-        subst hout
-        obtain ⟨τ'_f, τs', hf, hs2, hlatest⟩ :=
-          List.EndLifetimes.liftLatest Alpha τ_f τs σ' hinner
-        refine ⟨.mutLoan ℓ α₀ α τ'_f τs',
-          .mutLoan rfl rfl hf hs2.length_eq (fun i hi => ?_),
-          by simp [Value.toBC, hlatest]⟩
-        have hi' : i < τs'.length := by
-          rw [← hs2.length_eq]; exact hi
-        simpa only [List.get_eq_getElem] using hs2.get hi hi'
+        cases vis with
+        | true =>
+            /- ToBc-MutLoan-Visible: the BC image is the loan wrapper, so the BC
+               ending is inverted through the BC mutable-loan rule first. -/
+            simp only [Value.toBC] at hend
+            obtain ⟨σ', hout, hinner⟩ :=
+              BC.Value.EndLifetimes.mutLoan_inv hend
+            rw [show BC.endLifetime Alpha (some α) = some α by
+              simp [BC.endLifetime, BC.LftMem, hnone.2]] at hout
+            subst hout
+            obtain ⟨τ'_f, τs', hf, hs2, hlatest⟩ :=
+              List.EndLifetimes.liftLatest Alpha τ_f τs σ' hinner
+            refine ⟨.mutLoan true ℓ α₀ α τ'_f τs',
+              .mutLoan rfl rfl hf hs2.length_eq (fun i hi => ?_),
+              by simp [Value.toBC, hlatest]⟩
+            have hi' : i < τs'.length := by
+              rw [← hs2.length_eq]; exact hi
+            simpa only [List.get_eq_getElem] using hs2.get hi hi'
+        | false =>
+            /- ToBc-MutLoan-Hidden: the BC image is the latest future view itself,
+               so the given BC ending already is an ending of that view. -/
+            simp only [Value.toBC] at hend
+            obtain ⟨τ'_f, τs', hf, hs2, hlatest⟩ :=
+              List.EndLifetimes.liftLatest Alpha τ_f τs τ' hend
+            refine ⟨.mutLoan false ℓ α₀ α τ'_f τs',
+              .mutLoan rfl rfl hf hs2.length_eq (fun i hi => ?_),
+              by simp [Value.toBC, hlatest]⟩
+            have hi' : i < τs'.length := by
+              rw [← hs2.length_eq]; exact hi
+            simpa only [List.get_eq_getElem] using hs2.get hi hi'
     | mutBorrow ℓ α₀ α τ_p current =>
         simp only [Value.noLifetimeFor] at hnone
         simp only [Value.toBC] at hend

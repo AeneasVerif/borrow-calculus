@@ -173,8 +173,14 @@ theorem ToBC.total {v : Value} (hv : v.ConsIndexed) : ToBC v v.toBC := by
                   ih vs[i] (hv.get i hi) (by
                     have hcomponent := Value.getElem_size_lt vs i hi
                     omega))
-        | mutLoan ℓ α_s α τ_s τ_f =>
-            exact ToBC.mutLoan rfl (by simp only [Value.toBC])
+        | mutLoan vis ℓ α₀ α τ_f τ_seq =>
+            /- ToBc-MutLoan-Visible and ToBc-MutLoan-Hidden produce different BC
+               images, so the visibility flag has to be split on. -/
+            cases vis with
+            | false =>
+                exact ToBC.mutLoanHidden rfl (by simp only [Value.toBC])
+            | true =>
+                exact ToBC.mutLoanVisible rfl (by simp only [Value.toBC])
         | mutBorrow ℓ α₀ α τ_p v_c =>
             exact ToBC.mutBorrow rfl
               (ih v_c hv (by simp_all; omega))
@@ -236,7 +242,8 @@ theorem ToBC.toBC_eq {v : Value} {τ : BC.Value} (h : ToBC v τ) : v.toBC = τ :
       · simpa using hlen
       · intro i hi hi'
         simpa only [List.getElem_map] using ih i (by simpa using hi)
-  | mutLoan hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
+  | mutLoanVisible hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
+  | mutLoanHidden hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
   | mutBorrow hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
   | deadMutBorrow hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
   | virtualMutLoan hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
@@ -278,7 +285,8 @@ theorem ToBC.consIndexed {v : Value} {τ : BC.Value} (h : ToBC v τ) :
   | tuple hv _ hlen _ ih =>
       subst hv
       exact Values.ConsIndexed.of_get _ (fun i hi => ih i hi)
-  | mutLoan hv _ => subst hv; trivial
+  | mutLoanVisible hv _ => subst hv; trivial
+  | mutLoanHidden hv _ => subst hv; trivial
   | mutBorrow hv _ _ ih => subst hv; exact ih
   | adt hv _ => subst hv; exact fun hc => by simp at hc
   | cons hv hlen _ _ ih =>
@@ -366,12 +374,19 @@ theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
       have hlists := sizeOf_le_list source target hlen ih
       simp only [Value.tuple.sizeOf_spec, BC.Value.tuple.sizeOf_spec]
       omega
-  | mutLoan hv hτ =>
+  | mutLoanVisible hv hτ =>
       subst hv
       subst hτ
       rename_i ℓ α₀ α τ_f τ_seq
       simp only [Value.mutLoan.sizeOf_spec,
         BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec]
+      have hlatest := latestFuture_sizeOf_le τ_f τ_seq
+      omega
+  | mutLoanHidden hv hτ =>
+      subst hv
+      subst hτ
+      rename_i ℓ α₀ α τ_f τ_seq
+      simp only [Value.mutLoan.sizeOf_spec]
       have hlatest := latestFuture_sizeOf_le τ_f τ_seq
       omega
   | mutBorrow hv _ hτ ih =>

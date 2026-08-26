@@ -106,8 +106,8 @@ theorem EnvRead.loanSet_subset {Ω : Env} {ρ : BC.Path} {v : Value}
 theorem Value.WellFormed.mutLoanLinked {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} (h : v.WellFormed D Δ Γ) :
     v.MutLoanLinked D Δ Γ := by
-  intro Q ℓ α₀ α τ_f τs hread
-  exact ⟨(h.read hread).1, (h.read hread).2.1⟩
+  intro Q vis ℓ α₀ α τ_f τs hread
+  exact ⟨(h.read hread).1, (h.read hread).2.2.1⟩
 
 theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
@@ -115,9 +115,9 @@ theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead {Δ : TyVarCtx}
     (hread : EnvRead Ω π v) :
     v.MutBorrowLinked D Δ Γ Ω := by
   intro Q ℓ α_b₀ α_b τ_p v_c hr
-  obtain ⟨π_l, α_l₀, α_l, τ_f, τs, hloan, _, hrelated⟩ :=
+  obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, _, hrelated⟩ :=
     h.mbToMl (hread.append hr)
-  exact ⟨π_l, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩
+  exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, hrelated⟩
 
 theorem Env.WellFormedAndLive.sharedBorrowLinked_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}

@@ -7,14 +7,31 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx Path LftLive LftGe)
 
+/-- The value held at the head of a core simulation environment is well formed
+    and all its lifetimes are live in the *same* `Γ`, so it can never be a
+    mutable loan hidden from the BC view. -/
+theorem Env.CoreSimInvariant.head_hiddenMutLoan_elim {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {v : Value} {τ : BC.Value}
+    (hinv : Env.CoreSimInvariant D Δ Γ [v] Ω)
+    (hhidden : v.HiddenMutLoan τ) :
+    False :=
+  hhidden.absurd hinv.1.lftWf
+    (hinv.1.bindingsWf (⟨.anon, .bot (.lit .bool)⟩, v)
+      (by simp [Env.consAnonList, Env.consAnon]))
+    (hinv.1.allLive (⟨.anon, .bot (.lit .bool)⟩, v)
+      (by simp [Env.consAnonList, Env.consAnon]))
+
 theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
     (h : ToBC v (.lit τ_lit)) :
-    ∃ lv : Literal, v = .lit lv ∧ lv.toType = .lit τ_lit := by
+    (∃ lv : Literal, v = .lit lv ∧ lv.toType = .lit τ_lit) ∨
+    v.HiddenMutLoan (.lit τ_lit) := by
   cases h with
-  | lit hv hτ => exact ⟨_, hv, hτ.symm⟩
+  | lit hv hτ => exact Or.inl ⟨_, hv, hτ.symm⟩
+  | mutLoanHidden hv hτ =>
+      exact Or.inr ⟨_, _, _, _, _, hv, hτ.symm⟩
   | var _ hτ => simp at hτ
   | tuple _ hτ _ _ => simp at hτ
-  | mutLoan _ hτ => simp at hτ
+  | mutLoanVisible _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ
   | deadMutBorrow _ hτ => simp at hτ
   | virtualMutLoan _ hτ => simp at hτ
@@ -52,7 +69,9 @@ theorem rvBoolNeg_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     CoreRvSim D Δ Γ Ω (.unOp .neg o) (.lit .bool) Ω_r' := by
   obtain ⟨Ω', v, he, hinv', hΩ, hto⟩ :=
     operand_core_sim ho hinv
-  obtain ⟨lv, hv, hty⟩ := toBC_lit_inv hto
+  obtain ⟨lv, hv, hty⟩ :=
+    (toBC_lit_inv hto).resolve_right
+      (Env.CoreSimInvariant.head_hiddenMutLoan_elim hinv')
   subst hv
   obtain ⟨b, rfl⟩ : ∃ b, lv = .bool b := by
     cases lv with
@@ -77,7 +96,9 @@ theorem rvU32Add_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     CoreRvSim D Δ Γ Ω (.binOp .add o₁ o₂) (.lit .u32) Ω_r' := by
   obtain ⟨Ω₁, v₁, he₁, hinv₁, hΩ₁, hto₁⟩ :=
     operand_core_sim ho₁ hinv
-  obtain ⟨lv₁, hv₁, hty₁⟩ := toBC_lit_inv hto₁
+  obtain ⟨lv₁, hv₁, hty₁⟩ :=
+    (toBC_lit_inv hto₁).resolve_right
+      (Env.CoreSimInvariant.head_hiddenMutLoan_elim hinv₁)
   subst hv₁
   obtain ⟨n, rfl⟩ : ∃ n, lv₁ = .u32 n := by
     cases lv₁ with
@@ -88,7 +109,9 @@ theorem rvU32Add_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   rw [← hΩ₁] at ho₂
   obtain ⟨Ω₂, v₂, he₂, hinv₂, hΩ₂, hto₂⟩ :=
     operand_core_sim ho₂ hinv₁'
-  obtain ⟨lv₂, hv₂, hty₂⟩ := toBC_lit_inv hto₂
+  obtain ⟨lv₂, hv₂, hty₂⟩ :=
+    (toBC_lit_inv hto₂).resolve_right
+      (Env.CoreSimInvariant.head_hiddenMutLoan_elim hinv₂)
   subst hv₂
   obtain ⟨m, rfl⟩ : ∃ m, lv₂ = .u32 m := by
     cases lv₂ with
@@ -143,7 +166,7 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     simpa [Env.loanSet] using hfreshSet
   obtain ⟨Ω', hwrite⟩ :=
     writeExists_of_place hpl
-      (.mutLoan ℓ α α τ_p [])
+      (.mutLoan true ℓ α α τ_p [])
   let target :=
     Value.mutBorrow ℓ α (some β) τ_p v_c
   refine ⟨Ω', target,
@@ -151,7 +174,7 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       hβ hαβ hfresh hwrite rfl,
     ?_,
     envWrite_toBC hpl hacc hwrite hwr
-      (ToBC.mutLoan rfl rfl)
+      (ToBC.mutLoanVisible rfl rfl)
       (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq)),
     ToBC.mutBorrow rfl hto rfl⟩
   refine ⟨?_, hanon.write_place hpl hwrite⟩
@@ -351,10 +374,14 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
   obtain ⟨i, Pi_p⟩ := π
   obtain ⟨v, i_l, hpl, hto, hal, _hup⟩ :=
     BorrowCheck.LLBCA.access_toBC_noShrDeref hwf hacc
-  obtain ⟨ℓ, v_l, rfl, hto_l⟩ := toBC_shrLoan_inv hto
+  obtain ⟨ρ_l, hEl⟩ := hpl.envRead
+  obtain ⟨ℓ, v_l, rfl, hto_l⟩ :=
+    (toBC_shrLoan_inv hto).resolve_right
+      (fun hhidden => hhidden.absurd hwf.lftWf
+        (hwf.wellFormed_of_envRead hEl)
+        (hwf.allLive_of_envRead hEl))
   have halAccess : BC.Value.AllLive Γ (.shrLoan (some α) τ_l) :=
     toBC_allLive hal hto
-  obtain ⟨ρ_l, hEl⟩ := hpl.envRead
   have hread_l :
       EnvRead Ω (ρ_l ++ [BC.PathElem.loan]) v_l :=
     hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))

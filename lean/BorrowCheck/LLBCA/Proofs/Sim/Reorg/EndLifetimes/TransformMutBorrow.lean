@@ -171,25 +171,25 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv
   · constructor
-    intro Q k β₀ β τ_f τs hread
+    intro Q vis k β₀ β τ_f τs hread
     rcases hread.mutBorrow_root_or_inner with
       ⟨hQ, hroot⟩ | ⟨R, rfl, hinner⟩
     · subst Q
       simp at hroot
-    · obtain ⟨R', γ, τs', htarget, hbranches, hle, hsub⟩ :=
+    · obtain ⟨R', vis', γ, τs', htarget, hbranches, hle, hsub⟩ :=
         h.mutLoanTargets.read hinner
-      exact ⟨.deref :: R', γ, τs',
+      exact ⟨.deref :: R', vis', γ, τs',
         .derefMutBorrow rfl rfl htarget,
         by simpa using hbranches, hle, hsub⟩
   · constructor
-    intro Q k β₀ β τ_f τs hread
+    intro Q vis k β₀ β τ_f τs hread
     rcases hread.mutBorrow_root_or_inner with
       ⟨hQ, hroot⟩ | ⟨R, rfl, hinner⟩
     · subst Q
       simp at hroot
-    · obtain ⟨R₀, γ, τs₀, hsource, hbranches, hle, hsub⟩ :=
+    · obtain ⟨R₀, vis₀, γ, τs₀, hsource, hbranches, hle, hsub⟩ :=
         h.mutLoanOrigins.read hinner
-      exact ⟨.deref :: R₀, γ, τs₀,
+      exact ⟨.deref :: R₀, vis₀, γ, τs₀,
         .derefMutBorrow rfl rfl hsource,
         by simpa using hbranches, hle, hsub⟩
   · constructor
@@ -282,20 +282,20 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
         (.derefMutBorrow rfl rfl hread')
       injection hpath
     cases hedge with
-    | @mutLoan Q R β₀ β σ_p current
+    | @mutLoan Q R vis β₀ β σ_p current
         γ₀ γ σ_f σs houter hinner =>
         rcases houter.mutBorrow_root_or_inner with
           ⟨rfl, hroot⟩ | ⟨S, rfl, houterInner⟩
         · injection hroot
           subst_vars
-          obtain ⟨R₀, δ, θs, hsourceInner,
+          obtain ⟨R₀, vis₀, δ, θs, hsourceInner,
               hbranches, hle, hsub⟩ :=
             h.mutLoanOrigins.read hinner
           exact .mutLoan (.base rfl rfl) hsourceInner
         · have hedgeInner : target.BorrowEdge sourceId targetId :=
             .mutLoan houterInner hinner
           cases h.borrowEdgeOrigin hsourceUnique hedgeInner with
-          | @mutLoan S T δ₀ δ θ_p sourceCurrent
+          | @mutLoan S T vis_s δ₀ δ θ_p sourceCurrent
               ε₀ ε θ_f θs hsourceOuter hsourceInner =>
               exact .mutLoan
                 (.derefMutBorrow rfl rfl hsourceOuter)
@@ -318,7 +318,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
         · have hedgeInner : target.BorrowEdge sourceId targetId :=
             .mutBorrow houterInner hinner
           cases h.borrowEdgeOrigin hsourceUnique hedgeInner with
-          | @mutLoan S T δ₀ δ θ_p sourceCurrent
+          | @mutLoan S T vis_s δ₀ δ θ_p sourceCurrent
               ε₀ ε θ_f θs hsourceOuter hsourceInner =>
               exact .mutLoan
                 (.derefMutBorrow rfl rfl hsourceOuter)

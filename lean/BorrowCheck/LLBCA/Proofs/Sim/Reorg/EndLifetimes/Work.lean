@@ -106,7 +106,9 @@ theorem ToBC.sizeOf_le_transportWork
       simp only [Value.transportWork, BC.Value.cons.sizeOf_spec,
         Option.some.sizeOf_spec]
       omega
-  | mutLoan hv hτ =>
+  | mutLoanVisible hv hτ =>
+      /- ToBc-MutLoan-Visible: the BC image is the latest future view wrapped in a
+         BC mutable loan, so it costs two units more than the view itself. -/
       subst hv
       subst hτ
       rename_i ℓ α₀ α τ_f τs
@@ -120,6 +122,17 @@ theorem ToBC.sizeOf_le_transportWork
       simp only [Value.transportWork, bcValueWork,
         BC.Value.mutLoan.sizeOf_spec]
       simp
+      omega
+  | mutLoanHidden hv hτ =>
+      /- ToBc-MutLoan-Hidden: the BC image is the latest future view itself, with
+         no loan wrapper, so the bound is immediate. -/
+      subst hv
+      subst hτ
+      rename_i ℓ α₀ α τ_f τs
+      have hlatest :=
+        latestFuture_size_le_work τ_f τs
+      simp only [bcValueWork] at hlatest
+      simp only [Value.transportWork, bcValueWork]
       omega
   | mutBorrow hv hto hτ ih =>
       subst hv

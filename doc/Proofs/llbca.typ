@@ -17,7 +17,7 @@ $
     & x, y, ... && "symbolic values" \
     & #avvar($a$, $v$) && "opaque type variable" \
     & (#ov($v$)) && "tuple" \
-    & #avml($ell$, $alpha_0$, $alpha$, $tau_f$, $(#ov($tau_f^i$))$) && "mutable loan" \
+    & #avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $(#ov($tau_f^i$))$) && "mutable loan" \
     & #avmb($ell$, $alpha_0$, $alpha^?$, $tau_"promise"$, $v_"cur"$) && "mutable borrow" \
     & #avdmb($alpha^?$, $tau_"promise"$, $tau_"cur"$, $v^?$) && "dead mutable borrow" \
     & #avvml($alpha_0$, $alpha$, $v$, $tau_f$, $(#ov($tau_f^i$))$) && "\"virtual\" mutable loan" \
@@ -64,6 +64,15 @@ The type $tau_f$ is the base future type and $tau_s$ records every subsequent
 future-type view. A mutable borrow stores the same $alpha_0$ and an optional
 current observer lifetime $alpha^?$.
 
+In mutable loans, the boolean $#kw("vis")$ records whether the loan is *visible*:
+a visible loan converts to BC as a mutable loan (`ToBc-MutLoan-Visible`), while
+a hidden one converts to its future view alone (`ToBc-MutLoan-Hidden`).
+We need this in the reorganization phase, when ending lifetimes: we may need
+to reflect on the BC side that a loan is going to end, before the concrete loan
+has actually ended. We request all hidden loans to be for a dead lifetime,
+so that such hidden loans can only temporarily be used during a reorganization
+phase.
+
 An ended mutable loan is represented by $#avfml($emptyset$, $v$)$. A dead
 mutable borrow $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$ retains its
 optional lifetime and exact BC promise/current types. It may additionally
@@ -92,7 +101,7 @@ The empty type-variable context $emptyset$ has an empty map and no constraints.
 Similarly to BC, an access is controlled by a capability
 $k in {#kmut, #kimmut, #knoshrderef, #kderef($alpha$)}$.
 The rules operate on _values_ rather than types. Note that mutable loans
-(`ML ℓ α₀ α τ_f τ_s`) contain only lifetime and type annotations (not a
+(`ML vis ℓ α₀ α τ_f τ_s`) contain only lifetime and type annotations (not a
 value): they cannot be projected into. Values retained by fake and virtual
 mutable loans can be reached through loan traversal.
 Path elements distinguish loan traversal $arrow.b$, virtual-bottom traversal
@@ -443,11 +452,18 @@ variable from $Omega$.
       $#jtobc($#avvar($a$, $v$)$, $a$)$,
     ) $,
     $ #nrule(
-      name: [ToBc-MutLoan],
+      name: [ToBc-MutLoan-Visible],
       $$,
       $#jtobc(
-        $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$,
+        $#avml($#kw("true")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$,
         $#tmutl($alpha$, $#platest($tau_f$, $tau_s$)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-MutLoan-Hidden],
+      $$,
+      $#jtobc(
+        $#avml($#kw("false")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$,
+        $#platest($tau_f$, $tau_s$)$)$,
     ) $,
     $ #nrule(
       name: [ToBc-MutBorrow],
@@ -519,24 +535,19 @@ variable from $Omega$.
       name: [ToBc-Tuple],
       $forall i. quad #jtobc($v_i$, $tau_i$)$,
       $#jtobc($(#ov($v_i$))$, $(#ov($tau_i$))$)$,
-    ) $,    [],
-
-
-
-    grid.cell(colspan: 2,
+    ) $,
     $ #nrule(
       name: [ToBc-Adt],
       $$,
       $#jtobc(avadt($Tau$, $n^?$, $#kw("false")$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
         $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
-    ) $),
-    grid.cell(colspan: 2,
+    ) $,
     $ #nrule(
       name: [ToBc-Cons],
       $forall k. quad #jtobc($upsilon_k$, $mu_k$)$,
       $#jtobc(avadt($Tau$, $n$, $#kw("true")$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
         tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($mu$)$))$,
-    ) $),),
+    ) $,),
   caption: [Conversion from $"LLBC"^alpha$ to BC],
 )
 
@@ -645,7 +656,7 @@ no rule looks up a matching loan.
       $tau_"&" in tau_f :: tau_s$,
       $cal(D), Delta_"BC", Gamma tack.r #tmutl($beta^?$, $tau_"&"$) ssubtype tau'$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
-        $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$,
+        $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$,
         $tau'$)$,
     ) $,
     $ #nrule(
@@ -863,9 +874,10 @@ $
       $Gamma tack.r alpha <= beta
         quad #pprefix($tau_s$, $tau'_s$)$,
       $#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $tau_f$, $tau'_s$)$,
+      $not #kw("vis")' arrow.r.double Gamma tack.r #ldead($beta$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Lambda$,
-        $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$,
-        $#avml($ell$, $alpha_0$, $beta$, $tau_f$, $tau'_s$)$)$,
+        $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$,
+        $#avml($#kw("vis")'$, $ell$, $alpha_0$, $beta$, $tau_f$, $tau'_s$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-VirtualMutableLoan],
@@ -1070,7 +1082,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       $#jforgetbc($cal(D)$, $Delta_"BC"$, $Gamma$, $#kw("inside")$,
         $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$,
-        $#avml($ell$, $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
+        $#avml($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
     ) $,
     $ #nrule(
       name: [Forgettable-VirtualMutableLoan],
@@ -1267,7 +1279,7 @@ opaque and the constraint is the only available information).
 
 *Definition ($#box[#raw("is_loan")]$):*
 $
-&#pisloan($#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) = #kw("true") \
+&#pisloan($#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) = #kw("true") \
 &#pisloan($#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) = #kw("true") \
 &#pisloan($#avfml($alpha^?$, $v$)$) = #kw("true") \
 &#pisloan($#avsl($ell$, $alpha^?$, $v$)$) = #kw("true") \
@@ -1306,7 +1318,7 @@ $
 &#pmoveable($cal(D)$, $Delta$, avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$,
   $#ov($tau$)$, $#ov($upsilon$)$)) = \
 &quad forall k. #pmoveable($cal(D)$, $Delta$, $upsilon_k$) \
-&#pmoveable($cal(D)$, $Delta$, $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) = #kw("false") \
+&#pmoveable($cal(D)$, $Delta$, $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) = #kw("false") \
 &#pmoveable($cal(D)$, $Delta$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) = #kw("false") \
 &#pmoveable($cal(D)$, $Delta$, $#avfml($alpha^?$, $v$)$) =
   alpha^? = emptyset and #pmoveable($cal(D)$, $Delta$, $v$) \
@@ -1408,7 +1420,7 @@ are introduced only by ending.
         quad Gamma tack.r alpha >= beta
         quad ell in.not Omega$,
       $#jwrite($Omega$, $pi$,
-        $#avml($ell$, $alpha$, $alpha$, $tau_p$, $[]$)$, $Omega'$)$,
+        $#avml($#kw("true")$, $ell$, $alpha$, $alpha$, $tau_p$, $[]$)$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#embrw($p$)$,
         $#avmb($ell$, $alpha$, $beta$, $tau_p$, $v_c$)$, $Omega'$)$,
     ) $),
@@ -1552,7 +1564,7 @@ $
   #pnolft($Alpha$, $(#ov($v_i$))$)
     &::= forall i, #pnolft($Alpha$, $v_i$) \
   #pnolft($Alpha$,
-      $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
+      $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
     &::= alpha_0 in.not Alpha and alpha in.not Alpha \
   #pnolft($Alpha$,
       $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$)$)
@@ -1642,8 +1654,8 @@ leaves the concrete values unmodified.
       $#jend($cal(D)$, $Alpha$, $tau_f$, $tau'_f$)
         quad forall i. #jend($cal(D)$, $Alpha$, $tau_f^i$, $tau_f'^i$)$,
       $#jend($cal(D)$, $Alpha$,
-        $#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $(#ov($tau_f^i$))$)$,
-        $#avml($ell$, $alpha_0$, $alpha$, $tau'_f$, $(#ov($tau_f'^i$))$)$)$,
+        $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $(#ov($tau_f^i$))$)$,
+        $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau'_f$, $(#ov($tau_f'^i$))$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-FakeMutableLoan],
@@ -1807,7 +1819,7 @@ $E(v) = #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$)$.
       #linebreak()
       $#kw("else") thin E(v_c)$
     ],
-  [$E(#avml($ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$))$],
+  [$E(#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$))$],
     [$::=$],
     [$E(#platest($tau_f$, $tau_s$))$],
   [$E(#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$))$],
@@ -2017,7 +2029,7 @@ $emptyset$.
       $#jread($Omega$, $pi_b$,
           $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
         quad #jread($Omega$, $pi_l$,
-          $#avml($ell$, $alpha_0$, $alpha_l$, $tau_f$, $tau_s$)$)
+          $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha_l$, $tau_f$, $tau_s$)$)
         quad #kw("disjoint") (pi_b, pi_l)$,
       $Gamma tack.r #ldead($alpha_0$)
         quad ((Gamma tack.r alpha_l) and alpha'_l = alpha_l
@@ -2030,8 +2042,9 @@ $emptyset$.
       $#psubtyped_val_sequence($cal(D)$, $Delta$,
         $Gamma$, $#loansOf($Omega$)$, $v_c$,
         $tau_f :: tau_s$, $v_f$)$,
-      $#jwrite($Omega'$, $pi_l$,
-        $#avfml($alpha'_l$, $v_f$)$, $Omega''$)$,
+      $v'_f = #kw("if") thin #kw("vis") thin #kw("then")
+        thin #avfml($alpha'_l$, $v_f$) thin #kw("else") thin v_f$,
+      $#jwrite($Omega'$, $pi_l$, $v'_f$, $Omega''$)$,
       $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$, $Omega''$)$,
     ) $,
     $ #nrule(
@@ -2087,3 +2100,6 @@ fn counterexample() {
 `ReorgEnd-MutableBorrow-Kill` and `ReorgEnd-VirtualMutLoan` consume the stored
 future snapshots with `subtypedValSequence`. Their resulting FML retains the current
 loan lifetime when it is live and uses $emptyset$ otherwise.
+
+`ReorgEnd-MutableBorrow-Kill` gives back a fake mutable loan only when the loan it ends is
+visible to BC (a hidden loan is absent from the BC view, while a fake loan is not).

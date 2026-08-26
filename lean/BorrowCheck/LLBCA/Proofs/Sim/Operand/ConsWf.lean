@@ -263,7 +263,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     · apply hwf.bindingsWf q
       rw [consAnonList_bindings]
       exact List.mem_append_right _ hq
-  · intro π_l ℓ α_l₀ α_l τ_f τs hread
+  · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_cons_to_stack' hread (by simp)
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur, hEb, hdisj, hrel⟩ :=
@@ -274,12 +274,12 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
   · intro π_b ℓ α_b₀ α_b τ_p v_cur hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_cons_to_stack' hread (by simp)
-    obtain ⟨π_l, α_l₀, α_l, τ_f, τs, hEl, hdisj, hrel⟩ :=
+    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hEl, hdisj, hrel⟩ :=
       hwf.mbToMl hread_s
     obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_cons hEl
-    exact ⟨π_l', α_l₀, α_l, τ_f, τs, hEl',
+    exact ⟨π_l', vis, α_l₀, α_l, τ_f, τs, hEl',
       tupleStackCorr_disj hcorr_l hcorr hdisj, hrel⟩
-  · intro π π' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs' hr hr'
+  · intro π π' vis vis' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs' hr hr'
     obtain ⟨σs, hc, hr_s⟩ := envRead_cons_to_stack' hr (by simp)
     obtain ⟨σs', hc', hr_s'⟩ := envRead_cons_to_stack' hr' (by simp)
     have heq := hwf.mlUnique hr_s hr_s'

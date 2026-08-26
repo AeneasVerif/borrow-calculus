@@ -79,9 +79,9 @@ theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
       exact Values.loans_of_getElem?_eq_some hlookup (ih ℓ hℓ)
 
 theorem Read.loanFree_ne_mutLoan {v : Value} {projs : PathElems}
-    {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (hv : v.loans = [])
-    (h : Read v projs (.mutLoan ℓ α₀ α τ_f τs)) : False := by
+    (h : Read v projs (.mutLoan vis ℓ α₀ α τ_f τs)) : False := by
   have hmem := h.loans_subset ℓ (by simp [Value.loans])
   rw [hv] at hmem
   simp at hmem
@@ -181,7 +181,7 @@ theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : En
     · subst hp
       exact hwt
     · exact hwf.bindingsWf p hp
-  · rintro ⟨il, ppl⟩ ℓ α_l₀ α_l τ_f τs hread
+  · rintro ⟨il, ppl⟩ vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨i, rfl, hread'⟩ :=
       consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur, hEb, hdisj, hrel⟩ :=
@@ -193,13 +193,13 @@ theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : En
   · rintro ⟨ib, ppb⟩ ℓ α_b₀ α_b τ_p v_cur hread
     obtain ⟨i, rfl, hread'⟩ :=
       consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
-    obtain ⟨π_l, α_l₀, α_l, τ_f, τs, hEl, hdisj, hrel⟩ :=
+    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hEl, hdisj, hrel⟩ :=
       hwf.mbToMl hread'
     obtain ⟨il, ppl⟩ := π_l
-    exact ⟨⟨il + 1, ppl⟩, α_l₀, α_l, τ_f, τs,
+    exact ⟨⟨il + 1, ppl⟩, vis, α_l₀, α_l, τ_f, τs,
       (consAnon_envRead_succ (v := v0)).mpr hEl,
       Path.disjoint_succ.mpr hdisj, hrel⟩
-  · rintro ⟨i, pi⟩ ⟨i', pi'⟩ ℓ α₀ α α'₀ α' τ_f τ'_f τs τs' hr hr'
+  · rintro ⟨i, pi⟩ ⟨i', pi'⟩ vis vis' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs' hr hr'
     obtain ⟨j, rfl, hj⟩ :=
       consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hr
     obtain ⟨j', rfl, hj'⟩ :=
@@ -295,7 +295,7 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
     exact hwf.bindingsWf p (by
       simp only [Env.consAnon, List.mem_cons]
       exact Or.inr hp)
-  · intro π_l ℓ α_l₀ α_l τ_f τs hread
+  · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur, hEb, hdisj, hrel⟩ :=
       hwf.mlToMb ((consAnon_envRead_succ (v := v0)).mpr hread)
     obtain ⟨ib, ppb⟩ := π_b
@@ -304,14 +304,14 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
     exact ⟨⟨j, ppb⟩, α_b₀, α_b, τ_p, v_cur, hEb',
       Path.disjoint_succ.mp hdisj, hrel⟩
   · intro π_b ℓ α_b₀ α_b τ_p v_cur hread
-    obtain ⟨π_l, α_l₀, α_l, τ_f, τs, hEl, hdisj, hrel⟩ :=
+    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hEl, hdisj, hrel⟩ :=
       hwf.mbToMl ((consAnon_envRead_succ (v := v0)).mpr hread)
     obtain ⟨il, ppl⟩ := π_l
     obtain ⟨j, rfl, hEl'⟩ :=
       consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
-    exact ⟨⟨j, ppl⟩, α_l₀, α_l, τ_f, τs, hEl',
+    exact ⟨⟨j, ppl⟩, vis, α_l₀, α_l, τ_f, τs, hEl',
       Path.disjoint_succ.mp hdisj, hrel⟩
-  · intro π π' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs' hr hr'
+  · intro π π' vis vis' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs' hr hr'
     have heq := hwf.mlUnique
       ((consAnon_envRead_succ (v := v0)).mpr hr)
       ((consAnon_envRead_succ (v := v0)).mpr hr')
@@ -472,7 +472,7 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     · exact hwf.bindingsWf p (by
         simp only [Env.consAnon, List.mem_cons]
         exact Or.inr hp)
-  · intro π_l ℓ α_l₀ α_l τ_f τs hread
+  · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_l', hπl, hread'⟩ :=
       boxShift_read_input hread (by intro w hw; simp at hw)
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur, hEb, hdisj, hrel⟩ :=
@@ -483,12 +483,12 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
   · intro π_b ℓ α_b₀ α_b τ_p v_cur hread
     obtain ⟨π_b', hπb, hread'⟩ :=
       boxShift_read_input hread (by intro w hw; simp at hw)
-    obtain ⟨π_l, α_l₀, α_l, τ_f, τs, hEl, hdisj, hrel⟩ :=
+    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hEl, hdisj, hrel⟩ :=
       hwf.mbToMl hread'
-    exact ⟨boxShift π_l, α_l₀, α_l, τ_f, τs,
+    exact ⟨boxShift π_l, vis, α_l₀, α_l, τ_f, τs,
       boxShift_read_output hEl,
       hπb ▸ boxShift_disjoint.mpr hdisj, hrel⟩
-  · intro π π' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs' hr hr'
+  · intro π π' vis vis' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs' hr hr'
     obtain ⟨π₁, hπ₁, hr₁⟩ :=
       boxShift_read_input hr (by intro w hw; simp at hw)
     obtain ⟨π₂, hπ₂, hr₂⟩ :=
@@ -664,7 +664,7 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
     · exact hwf.bindingsWf p (by
         simp only [Env.consAnon, List.mem_cons]
         exact Or.inr hp)
-  · intro π_l ℓ α_l₀ α_l τ_f τs hread
+  · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_l', hπl, hread'⟩ :=
       varShift_read_input hread (by intro name inner hw; simp at hw)
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur, hEb, hdisj, hrel⟩ :=
@@ -675,12 +675,12 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
   · intro π_b ℓ α_b₀ α_b τ_p v_cur hread
     obtain ⟨π_b', hπb, hread'⟩ :=
       varShift_read_input hread (by intro name inner hw; simp at hw)
-    obtain ⟨π_l, α_l₀, α_l, τ_f, τs, hEl, hdisj, hrel⟩ :=
+    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hEl, hdisj, hrel⟩ :=
       hwf.mbToMl hread'
-    exact ⟨varShift π_l, α_l₀, α_l, τ_f, τs,
+    exact ⟨varShift π_l, vis, α_l₀, α_l, τ_f, τs,
       varShift_read_output hEl,
       hπb ▸ varShift_disjoint.mpr hdisj, hrel⟩
-  · intro π π' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs' hr hr'
+  · intro π π' vis vis' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs' hr hr'
     obtain ⟨π₁, hπ₁, hr₁⟩ :=
       varShift_read_input hr (by intro name inner hw; simp at hw)
     obtain ⟨π₂, hπ₂, hr₂⟩ :=

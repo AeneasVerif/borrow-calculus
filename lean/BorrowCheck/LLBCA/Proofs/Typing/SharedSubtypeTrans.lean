@@ -1310,10 +1310,21 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                     (by
                       have hcomponent := Value.getElem_size_lt vs i hi
                       omega))
-        | mutLoan ℓ α₀ α τ_f τs =>
-            exact .mutLoan rfl hwf.1 (latestFuture_mem τ_f τs)
-              (BC.SharedSubtype.refl (Δ := Δ.toBC)
-                (by simp only [Value.toBC]))
+        | mutLoan vis ℓ α₀ α τ_f τs =>
+            /- ToBc-MutLoan-Visible keeps the BC mutable-loan wrapper, so the shared
+               view is reflexive; ToBc-MutLoan-Hidden drops it, and
+               SharedSubtype-MutableLoan-Dead-Left bridges the gap using the
+               deadness that well-formedness forces on a hidden loan. -/
+            cases vis with
+            | false =>
+                exact .mutLoan rfl hwf.1 (latestFuture_mem τ_f τs)
+                  (.mutLoanDeadLeft rfl (by simp only [Value.toBC])
+                    (hwf.2.1 rfl)
+                    (BC.SharedSubtype.refl (Δ := Δ.toBC) rfl))
+            | true =>
+                exact .mutLoan rfl hwf.1 (latestFuture_mem τ_f τs)
+                  (BC.SharedSubtype.refl (Δ := Δ.toBC)
+                    (by simp only [Value.toBC]))
         | mutBorrow ℓ α₀ α τ_p v =>
             exact .mutBorrow rfl (by simp only [Value.toBC])
               hwf.1 (BC.Compat.refl rfl)

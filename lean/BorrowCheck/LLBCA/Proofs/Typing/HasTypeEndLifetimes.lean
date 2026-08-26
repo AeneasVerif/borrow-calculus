@@ -114,16 +114,25 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       | _ => simp_all [Value.toBC]
   | mutLoan hsource hout hf hlen hs =>
       subst_vars
-      rename_i ℓ α₀ α τ_f τ'_f τs τs'
-      simp only [Value.toBC] at hbc
+      rename_i vis ℓ α₀ α τ_f τ'_f τs τs'
       have hlatest := latestFuture.endLifetimes hf hlen hs
-      obtain ⟨τ_inner, houtBC, hinner⟩ := hbc.mutLoan_inv
-      rw [houtBC]
-      exact .mutLoan (by simp only [Value.toBC]) rfl
-        (BC.LftLe.toEnded (some α))
-        (hlatest.related hD
-          (BC.Value.WellFormed.mutLoan_iff.mp
-            (by simpa only [Value.toBC] using hwf)) hinner).1
+      /- EndValue-MutLoan preserves the visibility flag, so the source and the ended
+         value take the same ToBc-MutLoan rule; the two rules give different BC
+         images, so the flag has to be split on. -/
+      cases vis with
+      | false =>
+          simp only [Value.toBC] at hbc ⊢
+          exact (hlatest.related hD
+            (by simpa only [Value.toBC] using hwf) hbc).1
+      | true =>
+          simp only [Value.toBC] at hbc
+          obtain ⟨τ_inner, houtBC, hinner⟩ := hbc.mutLoan_inv
+          rw [houtBC]
+          exact .mutLoan (by simp only [Value.toBC]) rfl
+            (BC.LftLe.toEnded (some α))
+            (hlatest.related hD
+              (BC.Value.WellFormed.mutLoan_iff.mp
+                (by simpa only [Value.toBC] using hwf)) hinner).1
   | mutBorrow hsource hout hp hc ih =>
       subst_vars
       simp only [Value.toBC] at hbc

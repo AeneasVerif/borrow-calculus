@@ -340,7 +340,7 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     · exact hwf.bindingsWf _ (by simp [Env.consAnon])
     · exact hwf.bindingsWf entry
         (by simp [Env.consAnon, hmem])
-  · intro π_l ℓ α_l₀ α_l τ_f τs hloan
+  · intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
     obtain ⟨source_l, hcorr_l, hloanSource⟩ :=
       envRead_swap_heads hloan
     obtain ⟨source_b, α_b₀, α_b, τ_p, current,
@@ -356,17 +356,17 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
   · intro π_b ℓ α_b₀ α_b τ_p current hborrow
     obtain ⟨source_b, hcorr_b, hborrowSource⟩ :=
       envRead_swap_heads hborrow
-    obtain ⟨source_l, α_l₀, α_l, τ_f, τs,
+    obtain ⟨source_l, vis_l, α_l₀, α_l, τ_f, τs,
         hloanSource, hdisjoint, hrelated⟩ :=
       hwf.mbToMl hborrowSource
     obtain ⟨π_l, hcorr_l, hloan⟩ :=
       envRead_swap_heads hloanSource
-    exact ⟨π_l, α_l₀, α_l, τ_f, τs,
+    exact ⟨π_l, vis_l, α_l₀, α_l, τ_f, τs,
       hloan,
       headSwapCorr_disjoint
         hcorr_l hcorr_b.symm hdisjoint,
       hrelated⟩
-  · intro π₀ π₁ ℓ α₀ α α'₀ α' τ_f τ'_f
+  · intro π₀ π₁ vis vis' ℓ α₀ α α'₀ α' τ_f τ'_f
       τs τs' hread₀ hread₁
     obtain ⟨source₀, hcorr₀, hsource₀⟩ :=
       envRead_swap_heads hread₀
@@ -506,7 +506,7 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
         (by simp [Env.consAnon])
     · exact hwf.bindingsWf entry
         (by simp [Env.consAnon, hmem])
-  · intro π_l ℓ α_l₀ α_l τ_f τs hloan
+  · intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
     obtain ⟨π_b, α_b₀, α_b, τ_p, current,
         hborrow, hdisjoint, hrelated⟩ :=
       hwf.mlToMb hloan.pushAnon_to_consAnon
@@ -514,13 +514,13 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
       hborrow.consAnon_to_pushAnon,
       hdisjoint, hrelated⟩
   · intro π_b ℓ α_b₀ α_b τ_p current hborrow
-    obtain ⟨π_l, α_l₀, α_l, τ_f, τs,
+    obtain ⟨π_l, vis_l, α_l₀, α_l, τ_f, τs,
         hloan, hdisjoint, hrelated⟩ :=
       hwf.mbToMl hborrow.pushAnon_to_consAnon
-    exact ⟨π_l, α_l₀, α_l, τ_f, τs,
+    exact ⟨π_l, vis_l, α_l₀, α_l, τ_f, τs,
       hloan.consAnon_to_pushAnon,
       hdisjoint, hrelated⟩
-  · intro π₀ π₁ ℓ α₀ α α'₀ α' τ_f τ'_f
+  · intro π₀ π₁ vis vis' ℓ α₀ α α'₀ α' τ_f τ'_f
       τs τs' hread₀ hread₁
     exact hwf.mlUnique
       hread₀.pushAnon_to_consAnon
@@ -743,8 +743,18 @@ theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Va
           (Values.AllValidLifetimes.get hal i hi)
           (hmove vs[i].toBC
             (List.mem_map.mpr ⟨vs[i], List.getElem_mem hi, rfl⟩)))
-  | mutLoan =>
-      simp [Value.toBC, BC.Value.AssignmentSafe] at hmove
+  | mutLoan vis =>
+      cases vis with
+      | true =>
+          /- ToBc-MutLoan-Visible: the BC image is a mutable loan, which is never
+             assignment safe. -/
+          simp [Value.toBC, BC.Value.AssignmentSafe] at hmove
+      | false =>
+          /- ToBc-MutLoan-Hidden: the BC image is an arbitrary value, so nothing
+             is refuted there; a hidden loan's current lifetime is dead by
+             well-formedness and live by `Value.AllValidLifetimes`, both in
+             `Γ`. -/
+          exact absurd hal.2.1 (hΓ.not_live_of_dead (hwf.2.1 rfl))
   | mutBorrow =>
       exact .mutBorrow
   | deadMutBorrow =>
@@ -965,18 +975,29 @@ theorem Read.assignmentShape_size_le {Δ : TyVarCtx} {Γ : LftCtx}
       -- instance an explicit well-founded order on loan ids maintained by the
       -- operational semantics), which is an invariant-level design decision.
       sorry
+/-- BC's shape function erases a mutable-loan wrapper, so a mutable loan's BC
+    image has the shape of its latest future view whether `ToBc-MutLoan-Visible`
+    or `ToBc-MutLoan-Hidden` applies. -/
+theorem Value.toBC_shape_mutLoan {vis : Bool} {ℓ : LoanId}
+    {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} :
+    (Value.mutLoan vis ℓ α₀ α τ_f τs).toBC.shape =
+      (latestFuture τ_f τs).shape := by
+  cases vis with
+  | true => simp [Value.toBC, BC.Value.shape]
+  | false => simp [Value.toBC]
+
 private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : LftCtx}
-    {v r : Value} {Q : BC.PathElems} {ℓ : LoanId}
+    {v r : Value} {Q : BC.PathElems} {vis : Bool} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (hsafe : v.AssignmentSafe)
     (hread : Read v Q r)
     (hwf : v.WellFormed D Δ Γ)
     (hconcrete : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.hasNoVariable)
-    (hr : r = .mutLoan ℓ α₀ α τ_f τs) :
+    (hr : r = .mutLoan vis ℓ α₀ α τ_f τs) :
     sizeOf ((latestFuture τ_f τs).assignmentShape Δ) <
       sizeOf (v.assignmentShape D Δ) := by
-  induction hread generalizing ℓ α₀ α τ_f τs with
+  induction hread generalizing vis ℓ α₀ α τ_f τs with
   | base hQ hv =>
       subst hQ
       subst hv
@@ -990,7 +1011,7 @@ private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : 
       obtain ⟨τ, hlookup, hwfInner, htype, _⟩ := hwf
       have hle := hinner.assignmentShape_size_le hwfInner hconcrete
       unfold Value.assignmentShape at hle
-      rw [hr] at hle
+      rw [hr, Value.toBC_shape_mutLoan] at hle
       have hinnerShape :
           inner.assignmentShape D Δ = τ.shape := by
         unfold Value.assignmentShape
@@ -1006,7 +1027,7 @@ private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : 
       subst hv
       have hle := hinner.assignmentShape_size_le hwf hconcrete
       unfold Value.assignmentShape at hle
-      rw [hr] at hle
+      rw [hr, Value.toBC_shape_mutLoan] at hle
       simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
         BC.Shape.assignmentShape, BC.Value.assignmentShape] at hle ⊢
       omega
@@ -1014,7 +1035,7 @@ private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : 
       subst hv
       have hle := hinner.assignmentShape_size_le hwf.2.2.1 hconcrete
       unfold Value.assignmentShape at hle
-      rw [hr] at hle
+      rw [hr, Value.toBC_shape_mutLoan] at hle
       simp [Value.assignmentShape, Value.toBC, BC.Value.shape,
         BC.Shape.assignmentShape, BC.Value.assignmentShape] at hle ⊢
       omega
@@ -1145,10 +1166,10 @@ private theorem Value.AssignmentSafe.mutLoan_shape_lt_aux {Δ : TyVarCtx} {Γ : 
       -- operational semantics), which is an invariant-level design decision.
       sorry
 theorem Value.AssignmentSafe.mutLoan_shape_lt {Δ : TyVarCtx} {Γ : LftCtx}
-    {v : Value} {Q : BC.PathElems} {ℓ : LoanId}
+    {v : Value} {Q : BC.PathElems} {vis : Bool} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (hsafe : v.AssignmentSafe)
-    (hread : Read v Q (.mutLoan ℓ α₀ α τ_f τs))
+    (hread : Read v Q (.mutLoan vis ℓ α₀ α τ_f τs))
     (hwf : v.WellFormed D Δ Γ)
     (hconcrete : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.hasNoVariable) :
@@ -1285,7 +1306,7 @@ theorem Relocated.source_inj {i : Nat} {Pi : BC.PathElems}
 
 theorem reloc_disj_reflect_matching {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {w w' v : Value} {i : Nat} {Pi : BC.PathElems} {τ_h : BC.Value}
-    {π_l π_l' π_b π_b' : BC.Path} {ℓ : LoanId}
+    {π_l π_l' π_b π_b' : BC.Path} {vis_l : Bool} {ℓ : LoanId}
     {α_l₀ α_l α_b₀ : Lifetime} {α_b : Option Lifetime}
     {τ_f τ_p : BC.Value} {τs : List BC.Value}
     {v_cur v'_cur : Value}
@@ -1299,7 +1320,7 @@ theorem reloc_disj_reflect_matching {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hnoVar : BC.PathElem.var ∉ Pi)
     (hwrite : Write w Pi (.bot none τ_h) w')
     (hloan : EnvRead Ω π_l
-      (.mutLoan ℓ α_l₀ α_l τ_f τs))
+      (.mutLoan vis_l ℓ α_l₀ α_l τ_f τs))
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ α_b₀ α_b τ_p v_cur))
     (hcurShape : v_cur.toBC.shape = τ_p.shape)
@@ -1307,7 +1328,7 @@ theorem reloc_disj_reflect_matching {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hrel_l : Relocated i Pi π_l π_l')
     (hrel_b : Relocated i Pi π_b π_b')
     (hloan' : EnvRead (Env.consAnon v (Ω.update i w')) π_l'
-      (.mutLoan ℓ α_l₀ α_l τ_f τs))
+      (.mutLoan vis_l ℓ α_l₀ α_l τ_f τs))
     (hborrow' : EnvRead (Env.consAnon v (Ω.update i w')) π_b'
       (.mutBorrow ℓ α_b₀ α_b τ_p v'_cur))
     (hdisjoint : BC.Path.Disjoint π_l' π_b') :
@@ -1368,7 +1389,7 @@ theorem reloc_disj_reflect_matching {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       rw [hl'] at hloan' hdisjoint
       rw [hbs] at hborrow' hdisjoint
       have hloan_v :
-          Read v Ql (.mutLoan ℓ α_l₀ α_l τ_f τs) := by
+          Read v Ql (.mutLoan vis_l ℓ α_l₀ α_l τ_f τs) := by
         rw [consAnon_envRead_zero] at hloan'
         exact hloan'
       have hnotUnder : ¬ (j = i ∧ Pi <+: B) := by
@@ -1415,7 +1436,7 @@ theorem reloc_disj_reflect_matching {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
                   hsafe.mutLoan_shape_lt hloan_v hwf_v hconcrete
                 have hwfLoan := hwf_v.read hloan_v
                 have hfutureShape :=
-                  subtypeSequence.latestFuture_shape hwfLoan.2.1
+                  subtypeSequence.latestFuture_shape hwfLoan.2.2.1
                 have hpromiseFutureShape :=
                   BC.Subtype.toShape hrelated.2
                 have hcurShape' := congrArg
@@ -2097,7 +2118,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     sbToSl := ?_
     allLive := hallLive
   }
-  · intro π_l ℓ α_l₀ α_l τ_f τs hloan
+  · intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
     obtain ⟨π_l', hrel_l, hloan'⟩ :=
       reloc_out_simple hlook hread_v hwr'
         ⟨by simp, by simp, by simp, by simp, by simp⟩ hloan
@@ -2121,7 +2142,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     obtain ⟨π_b', v'_cur, hrel_b, hborrow'⟩ :=
       reloc_out_mutBorrow hlook hread_v hwr'
         hborrow
-    obtain ⟨π_l', α_l₀, α_l, τ_f, τs,
+    obtain ⟨π_l', vis_l, α_l₀, α_l, τ_f, τs,
         hloan', hdisjoint', hrelated⟩ :=
       hwf.mbToMl hborrow'
     obtain ⟨π_l, hrel_l, hloan⟩ :=
@@ -2135,9 +2156,9 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
         hwf_v hwf.tyVarsConcrete hnoBot hnoVar hwrite hloan hborrow
         hcurShape hrelated hrel_l hrel_b
         hloan' hborrow' hdisjoint'
-    exact ⟨π_l, α_l₀, α_l, τ_f, τs,
+    exact ⟨π_l, vis_l, α_l₀, α_l, τ_f, τs,
       hloan, hdisjoint, hrelated⟩
-  · intro π₀ π₁ ℓ α₀ α α'₀ α' τ_f τ'_f
+  · intro π₀ π₁ vis vis' ℓ α₀ α α'₀ α' τ_f τ'_f
       τs τs' hread₀ hread₁
     obtain ⟨ρ₀, hrel₀, htarget₀⟩ :=
       reloc_out_simple hlook hread_v hwr'

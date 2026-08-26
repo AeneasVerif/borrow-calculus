@@ -5,6 +5,23 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+/-- `ToBc-MutLoan-Hidden` erases the loan wrapper from the BC view, so a hidden
+    loan's BC image is an arbitrary BC value and may match any BC forgettability
+    rule. `Value.WellFormed` forces a hidden loan's current lifetime to be dead,
+    so `Forgettable-MutableLoan` reintroduces the wrapper and applies whatever
+    that image happens to be. -/
+private theorem forgettableOfHiddenMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {inside : Bool} {v : Value} {τ : BC.Value} {ℓ : LoanId}
+    {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    (hwf : v.WellFormed D Δ Γ)
+    (hv : v = .mutLoan false ℓ α₀ α τ_f τs)
+    (hτ : τ = latestFuture τ_f τs)
+    (hforget : BC.Forgettable D Δ.toBC Γ inside τ) :
+    Forgettable D Δ Γ inside v := by
+  subst hτ
+  subst hv
+  exact .mutLoan rfl (.mutLoan rfl hforget (Or.inr (hwf.2.1 rfl)))
+
 /-- BC forgettability of the exact conversion of a well-formed LLBCα value
     implies LLBCα forgettability. -/
 theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -18,6 +35,10 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
   induction hsize : sizeOf v using Nat.strong_induction_on
       generalizing v τ inside with
   | h n ih =>
+      /- `cases hforget` consumes the BC derivation, but every hidden-loan case needs
+         it whole: ToBc-MutLoan-Hidden erases the loan wrapper, so a hidden loan's BC
+         image can be an arbitrary BC value and match any BC forgettability rule. -/
+      have hforgetAll := hforget
       cases hforget with
       | box hτ hinner =>
           subst hτ
@@ -33,7 +54,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
-          | mutLoan hv htarget => simp at htarget
+          | mutLoanVisible hv htarget => simp at htarget
+          | mutLoanHidden hv htarget =>
+              exact forgettableOfHiddenMutLoan hwf hv htarget hforgetAll
           | mutBorrow hv _ htarget => simp at htarget
           | deadMutBorrow hv htarget => simp at htarget
           | virtualMutLoan hv htarget => simp at htarget
@@ -60,7 +83,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   (hsubs i (by grind)) rfl)
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
-          | mutLoan hv htarget => simp at htarget
+          | mutLoanVisible hv htarget => simp at htarget
+          | mutLoanHidden hv htarget =>
+              exact forgettableOfHiddenMutLoan hwf hv htarget hforgetAll
           | mutBorrow hv _ htarget => simp at htarget
           | deadMutBorrow hv htarget => simp at htarget
           | virtualMutLoan hv htarget => simp at htarget
@@ -79,8 +104,10 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | lit hv htarget => exact .lit hv
           | tuple hv htarget _ _ =>
               simp at htarget
-          | mutLoan hv htarget =>
+          | mutLoanVisible hv htarget =>
               simp at htarget
+          | mutLoanHidden hv htarget =>
+              exact forgettableOfHiddenMutLoan hwf hv htarget hforgetAll
           | mutBorrow hv _ htarget =>
               simp at htarget
           | deadMutBorrow hv htarget =>
@@ -110,7 +137,22 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               injection htarget
               subst_vars
               exact .var rfl hconstraint hmono
-          | _ => simp_all [BC.Literal.Val.toType]
+          | mutLoanHidden hv htarget =>
+              exact forgettableOfHiddenMutLoan hwf hv htarget hforgetAll
+          | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
+          | tuple hv htarget _ _ => simp at htarget
+          | mutLoanVisible hv htarget => simp at htarget
+          | mutBorrow hv _ htarget => simp at htarget
+          | deadMutBorrow hv htarget => simp at htarget
+          | virtualMutLoan hv htarget => simp at htarget
+          | fakeMutLoan hv _ htarget => simp at htarget
+          | shrLoan hv _ htarget => simp at htarget
+          | shrBorrow hv htarget => simp at htarget
+          | deadShrBorrow hv htarget => simp at htarget
+          | box hv _ htarget => simp at htarget
+          | bot hv htarget => simp at htarget
+          | adt hv htarget => simp at htarget
+          | cons hv _ _ htarget => simp at htarget
       | mutBorrow hτ hsubInner hforgetInner =>
           subst hτ
           cases hto with
@@ -130,7 +172,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
-          | mutLoan hv htarget => simp at htarget
+          | mutLoanVisible hv htarget => simp at htarget
+          | mutLoanHidden hv htarget =>
+              exact forgettableOfHiddenMutLoan hwf hv htarget hforgetAll
           | virtualMutLoan hv htarget => simp at htarget
           | fakeMutLoan hv _ htarget => simp at htarget
           | shrLoan hv _ htarget => simp at htarget
@@ -155,7 +199,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
-          | mutLoan hv htarget => simp at htarget
+          | mutLoanVisible hv htarget => simp at htarget
+          | mutLoanHidden hv htarget =>
+              exact forgettableOfHiddenMutLoan hwf hv htarget hforgetAll
           | virtualMutLoan hv htarget => simp at htarget
           | fakeMutLoan hv _ htarget => simp at htarget
           | shrLoan hv _ htarget => simp at htarget
@@ -173,7 +219,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
-          | mutLoan hv htarget => simp at htarget
+          | mutLoanVisible hv htarget => simp at htarget
+          | mutLoanHidden hv htarget =>
+              exact forgettableOfHiddenMutLoan hwf hv htarget hforgetAll
           | mutBorrow hv _ htarget => simp at htarget
           | deadMutBorrow hv htarget => simp at htarget
           | virtualMutLoan hv htarget => simp at htarget
@@ -186,7 +234,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
       | mutLoan hτ hforgetInner hdead =>
           subst hτ
           cases hto with
-          | mutLoan hv htarget =>
+          | mutLoanVisible hv htarget =>
               injection htarget
               subst_vars
               exact .mutLoan rfl
@@ -248,6 +296,8 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
+          | mutLoanHidden hv htarget =>
+              exact forgettableOfHiddenMutLoan hwf hv htarget hforgetAll
           | mutBorrow hv _ htarget => simp at htarget
           | deadMutBorrow hv htarget => simp at htarget
           | shrLoan hv _ htarget => simp at htarget
@@ -271,7 +321,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
-          | mutLoan hv htarget => simp at htarget
+          | mutLoanVisible hv htarget => simp at htarget
+          | mutLoanHidden hv htarget =>
+              exact forgettableOfHiddenMutLoan hwf hv htarget hforgetAll
           | mutBorrow hv _ htarget => simp at htarget
           | deadMutBorrow hv htarget => simp at htarget
           | virtualMutLoan hv htarget => simp at htarget
@@ -292,7 +344,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
           | tuple hv htarget _ _ => simp at htarget
-          | mutLoan hv htarget => simp at htarget
+          | mutLoanVisible hv htarget => simp at htarget
+          | mutLoanHidden hv htarget =>
+              exact forgettableOfHiddenMutLoan hwf hv htarget hforgetAll
           | mutBorrow hv _ htarget => simp at htarget
           | deadMutBorrow hv htarget => simp at htarget
           | virtualMutLoan hv htarget => simp at htarget
@@ -348,7 +402,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | tuple hv htarget _ _ => simp at htarget
           | mutBorrow hv _ htarget => simp at htarget
           | deadMutBorrow hv htarget => simp at htarget
-          | mutLoan hv htarget => simp at htarget
+          | mutLoanVisible hv htarget => simp at htarget
+          | mutLoanHidden hv htarget =>
+              exact forgettableOfHiddenMutLoan hwf hv htarget hforgetAll
           | virtualMutLoan hv htarget => simp at htarget
           | fakeMutLoan hv _ htarget => simp at htarget
           | shrLoan hv _ htarget => simp at htarget
@@ -389,7 +445,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | tuple hv htarget _ _ => simp at htarget
           | mutBorrow hv _ htarget => simp at htarget
           | deadMutBorrow hv htarget => simp at htarget
-          | mutLoan hv htarget => simp at htarget
+          | mutLoanVisible hv htarget => simp at htarget
+          | mutLoanHidden hv htarget =>
+              exact forgettableOfHiddenMutLoan hwf hv htarget hforgetAll
           | virtualMutLoan hv htarget => simp at htarget
           | fakeMutLoan hv _ htarget => simp at htarget
           | shrLoan hv _ htarget => simp at htarget
@@ -424,7 +482,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | tuple hv htarget _ _ => simp at htarget
           | mutBorrow hv _ htarget => simp at htarget
           | deadMutBorrow hv htarget => simp at htarget
-          | mutLoan hv htarget => simp at htarget
+          | mutLoanVisible hv htarget => simp at htarget
+          | mutLoanHidden hv htarget =>
+              exact forgettableOfHiddenMutLoan hwf hv htarget hforgetAll
           | virtualMutLoan hv htarget => simp at htarget
           | fakeMutLoan hv _ htarget => simp at htarget
           | shrLoan hv _ htarget => simp at htarget

@@ -30,8 +30,12 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → 
         -- record here that the concrete value satisfies them.
         (∀ inside, TyVarForget Δ name inside → Forgettable D Δ Γ inside v)
   | .tuple vs => Values.WellFormed D Δ Γ vs
-  | .mutLoan _ α₀ α τ_f τs =>
+  | .mutLoan vis _ α₀ α τ_f τs =>
       BC.LftLe Γ (some α₀) (some α) ∧
+      /- A hidden loan is invisible to BC, so it may only exist while its current
+         lifetime is dead; outside reorganization every lifetime a value mentions
+         is live, hence every loan is visible. -/
+      (vis = false → BC.LftDead Γ (some α)) ∧
       subtypeSequence D Δ Γ τ_f τs ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
@@ -526,7 +530,7 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
                   exact ⟨ih h.1 (by simp at hsize; omega),
                     ihTail h.2 (by simp at hsize ⊢; omega)⟩
             exact listKey vs h hsize
-        | mutLoan _ _ _ _ _ =>
+        | mutLoan _ _ _ _ _ _ =>
             exact ⟨hΓΓ' h.1, hΓΓ' h.2.1,
               BCValueAllFrozenDeep.mono hΓΓ' h.2.2.1,
               fun τ hmem =>
@@ -648,9 +652,11 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value}
                   exact ⟨ih hwf.1 (by simp at hsize; omega),
                     ihTail hwf.2 (by simp at hsize ⊢; omega)⟩
             exact listKey vs hwf hsize
-        | mutLoan _ _ _ _ _ =>
-            exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1.mono hΓΓ',
-              hwf.2.2.1, hwf.2.2.2⟩
+        | mutLoan _ _ _ _ _ _ =>
+            exact ⟨hΓΓ'.lftLe hwf.1,
+              fun hvis => hΓΓ'.lftDead (hwf.2.1 hvis),
+              hwf.2.2.1.mono hΓΓ',
+              hwf.2.2.2.1, hwf.2.2.2.2⟩
         | mutBorrow _ _ _ _ v =>
             exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1,
               ih hwf.2.2.1 (by simp_all; omega), hwf.2.2.2⟩
@@ -1004,8 +1010,8 @@ theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     | none => trivial
     | some v_inner => exact h
   case mutLoan =>
-    intro Λ v v' ℓ α₀ α β τ_f τs τs'
-      hv hv' hα hprefix hseq h
+    intro Λ v v' vis vis' ℓ α₀ α β τ_f τs τs'
+      hv hv' hα hprefix hseq hdead h
     subst v
     subst v'
     exact hΓ.2 α β h hα
@@ -1181,11 +1187,21 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             exact listKey vs hwf (by
               simp only [Value.tuple.sizeOf_spec] at hsize
               omega) w hw
-        | mutLoan ℓ α₀ α τ_f τs =>
-            simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff]
-            rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
-            · rw [heq]; exact hwf.2.2.1
-            · exact hwf.2.2.2 _ hmem
+        | mutLoan vis ℓ α₀ α τ_f τs =>
+            /- ToBc-MutLoan-Visible wraps the loan's latest future view in a BC
+               mutable loan; ToBc-MutLoan-Hidden exposes that view directly. Both
+               images are well formed for the same reason. -/
+            have hlatest : BC.Value.WellFormed D Δ.toBC (latestFuture τ_f τs) := by
+              rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
+              · rw [heq]; exact hwf.2.2.2.1
+              · exact hwf.2.2.2.2 _ hmem
+            cases vis with
+            | false =>
+                simp only [Value.toBC]
+                exact hlatest
+            | true =>
+                simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff]
+                exact hlatest
         | mutBorrow ℓ α₀ α τ_p v =>
             obtain ⟨τ_v, hto, hcompat⟩ := hwf.2.1
             simp only [Value.toBC, BC.Value.WellFormed.mutBorrow_iff]
@@ -1319,14 +1335,14 @@ theorem bot_wf_inv {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- Every stored future view of a well-formed concrete mutable loan is a well
     formed BC type. -/
-theorem mutLoan_wf_view {Δ : TyVarCtx} {Γ : LftCtx}
+theorem mutLoan_wf_view {Δ : TyVarCtx} {Γ : LftCtx} {vis : Bool}
     {ℓ : LoanId} {α₀ α : Lifetime} {τ_f τ_view : BC.Value} {τs : List BC.Value}
-    (h : (Value.mutLoan ℓ α₀ α τ_f τs).WellFormed D Δ Γ)
+    (h : (Value.mutLoan vis ℓ α₀ α τ_f τs).WellFormed D Δ Γ)
     (hmem : τ_view ∈ τ_f :: τs) :
     BC.Value.WellFormed D Δ.toBC τ_view := by
   rcases List.mem_cons.mp hmem with heq | hmem'
-  · rw [heq]; exact h.2.2.1
-  · exact h.2.2.2 _ hmem'
+  · rw [heq]; exact h.2.2.2.1
+  · exact h.2.2.2.2 _ hmem'
 
 /-- Every stored future view of a well-formed virtual mutable loan is a well
     formed BC type. -/
@@ -1358,7 +1374,7 @@ def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
       (∃ τ, Δ.types name = some τ ∧ BC.Value.WellFormed D Δ.toBC τ) ∧
       v.BCWellFormed D Δ
   | .tuple vs => Values.BCWellFormed D Δ vs
-  | .mutLoan _ _ _ τ_f τs =>
+  | .mutLoan _ _ _ _ τ_f τs =>
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .mutBorrow _ _ _ τ_p v =>
@@ -1444,9 +1460,9 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
             simp only [Value.BCWellFormed]
             exact listKey vs hwf (by
               simp only [Value.tuple.sizeOf_spec] at hsize; omega)
-        | mutLoan ℓ α₀ α τ_f τs =>
+        | mutLoan vis ℓ α₀ α τ_f τs =>
             simp only [Value.BCWellFormed]
-            exact ⟨hwf.2.2.1, hwf.2.2.2⟩
+            exact ⟨hwf.2.2.2.1, hwf.2.2.2.2⟩
         | mutBorrow ℓ α₀ α τ_p w =>
             simp only [Value.BCWellFormed]
             exact ⟨hwf.2.1, hwf.2.2.2, ih hwf.2.2.1 (by
@@ -1555,11 +1571,20 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
             exact listKey vs hwf (by
               simp only [Value.tuple.sizeOf_spec] at hsize
               omega) w hw
-        | mutLoan ℓ α₀ α τ_f τs =>
-            simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff]
-            rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
-            · rw [heq]; exact hwf.1
-            · exact hwf.2 _ hmem
+        | mutLoan vis ℓ α₀ α τ_f τs =>
+            /- ToBc-MutLoan-Visible and ToBc-MutLoan-Hidden differ only by the
+               BC mutable-loan wrapper, which carries no BC type of its own. -/
+            have hlatest : BC.Value.WellFormed D Δ.toBC (latestFuture τ_f τs) := by
+              rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
+              · rw [heq]; exact hwf.1
+              · exact hwf.2 _ hmem
+            cases vis with
+            | false =>
+                simp only [Value.toBC]
+                exact hlatest
+            | true =>
+                simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff]
+                exact hlatest
         | mutBorrow ℓ α₀ α τ_p w =>
             obtain ⟨τ_v, hto, hcompat⟩ := hwf.1
             simp only [Value.toBC, BC.Value.WellFormed.mutBorrow_iff]

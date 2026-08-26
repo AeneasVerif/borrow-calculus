@@ -74,10 +74,16 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
         BC.Values.AllLive.of_get (fun i hi =>
           ih i (by grind)
             (Values.AllValidLifetimes.get hal.2.2 i (by grind)))⟩
-  | mutLoan hv hτ =>
+  | mutLoanVisible hv hτ =>
       subst hv
       subst hτ
       exact ⟨hal.2.1, latestFuture_allLive hal.2.2.1 hal.2.2.2⟩
+  | mutLoanHidden hv hτ =>
+      /- ToBc-MutLoan-Hidden exposes the latest future view directly, with no BC
+         mutable-loan wrapper, so there is no lifetime left to check. -/
+      subst hv
+      subst hτ
+      exact latestFuture_allLive hal.2.2.1 hal.2.2.2
   | mutBorrow hv _ hτ ih =>
       subst hv
       subst hτ

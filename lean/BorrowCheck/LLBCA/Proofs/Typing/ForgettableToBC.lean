@@ -3,6 +3,29 @@ import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
 
 namespace BorrowCheck.LLBCA
 
+/-- Inverting BC's `Forgettable-MutableLoan`: no other BC forgettability rule
+    concludes about a BC mutable loan, so the wrapped view is itself forgettable.
+    Needed because `ToBc-MutLoan-Hidden` erases the loan wrapper, leaving only
+    that view in the BC image. -/
+private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {Γ : BC.LftCtx} {inside : Bool} {β : Option Lifetime} {τ : BC.Value}
+    (h : BC.Forgettable D Δ Γ inside (.mutLoan β τ)) :
+    BC.Forgettable D Δ Γ inside τ := by
+  cases h with
+  | var hv => simp at hv
+  | box hv => simp at hv
+  | tuple hv => simp at hv
+  | lit hv => simp at hv
+  | mutBorrow hv => simp at hv
+  | mutBorrowEndable hv => simp at hv
+  | shrBorrow hv => simp at hv
+  | mutLoan hv hinner => injection hv with _ hτ; subst hτ; exact hinner
+  | shrLoan hv => simp at hv
+  | adt hv => simp at hv
+  | cons hv => simp at hv
+  | struct hv => simp at hv
+  | bot hv => simp at hv
+
 theorem Forgettable.toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
     {inside : Bool} {v : Value}
@@ -79,8 +102,20 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case mutLoan =>
       intros
       subst_vars
-      simp only [Value.toBC]
-      assumption
+      rename_i inside vis ℓ β₀ β τ_f τ_seq hbc
+      cases vis with
+      | true =>
+          /- ToBc-MutLoan-Visible: the BC image is the latest future view wrapped
+             in a BC mutable loan, which is exactly what Forgettable-MutableLoan
+             already provides. -/
+          simp only [Value.toBC]
+          exact hbc
+      | false =>
+          /- ToBc-MutLoan-Hidden: the loan vanishes from the BC view, so the image
+             is the latest future view alone; strip the wrapper by inverting BC's
+             Forgettable-MutableLoan. -/
+          simp only [Value.toBC]
+          exact bcForgettable_mutLoan_inv hbc
   case virtualMutLoan =>
       intros
       subst_vars

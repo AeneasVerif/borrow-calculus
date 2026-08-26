@@ -8,8 +8,8 @@ noncomputable def Value.endHardShrBorrows
   | .lit lv => .lit lv
   | .var name v => .var name (v.endHardShrBorrows Alpha)
   | .tuple vs => .tuple (Values.endHardShrBorrows Alpha vs)
-  | .mutLoan ℓ α₀ α τ_f τs =>
-      .mutLoan ℓ α₀ α τ_f τs
+  | .mutLoan vis ℓ α₀ α τ_f τs =>
+      .mutLoan vis ℓ α₀ α τ_f τs
   | .mutBorrow ℓ α₀ α τ_p current =>
       .mutBorrow ℓ α₀ α τ_p
         (current.endHardShrBorrows Alpha)

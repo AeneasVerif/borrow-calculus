@@ -197,7 +197,7 @@ theorem EnvWrite.sharedLoanTarget_outside {Δ : TyVarCtx}
 theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : BC.Path}
-    {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
+    {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
     {α_b β : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {source target : Value}
@@ -206,20 +206,21 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ₀ α₀ α_b τ_p source))
     (hloan : EnvRead Ω π_l
-      (.mutLoan ℓ₀ α₀ α_l τ_f τs))
+      (.mutLoan vis₀ ℓ₀ α₀ α_l τ_f τs))
     (hdisj : BC.Path.Disjoint π_l π_b)
     (hwrite_b : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
+    {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
-      (.fakeMutLoan β target) Ω₂)
+      (if vis_l then Value.fakeMutLoan β target else target) Ω₂)
     (hborrowTransform :
       Value.SharedTransform D Δ Γ
         (.mutBorrow ℓ₀ α₀ α_b τ_p source)
         (.deadMutBorrow none τ_p τ_c none))
     (hloanTransform :
       Value.SharedTransform D Δ Γ
-        (.mutLoan ℓ₀ α₀ α_l τ_f τs)
-        (.fakeMutLoan β target))
+        (.mutLoan vis₀ ℓ₀ α₀ α_l τ_f τs)
+        (if vis_l then Value.fakeMutLoan β target else target))
     (hlinks : SequenceLinks D Δ Γ Λ source target)
     (htargetRootWf_b : ∀ {root out : Value},
       Ω.lookup π_b.pos = some root →
@@ -228,7 +229,8 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
       out.WellFormed D Δ Γ)
     (htargetRootWf_l : ∀ {root out : Value},
       Ω₁.lookup π_l.pos = some root →
-      Write root π_l.projs (.fakeMutLoan β target) out →
+      Write root π_l.projs
+        (if vis_l then Value.fakeMutLoan β target else target) out →
       out.WellFormed D Δ Γ) :
     Env.SharedTransform D Δ Γ Ω Ω₂ := {
   sharedLoanTarget := by
@@ -250,9 +252,10 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
             (.derefMutBorrow rfl rfl
               (hinnerRead.append
                 (.shrLoan rfl rfl (.base rfl rfl)))))
-      exact ⟨π_l ++ (.loan :: Q'), γ, inner',
+      exact ⟨π_l ++ (if vis_l then BC.PathElem.loan :: Q' else Q'),
+        γ, inner',
         hwrite_l.read_written.append
-          (.fakeMutLoan rfl rfl htarget),
+          (Read.givenBack_inner_intro htarget),
         hle, hsteps.toSharedTransform hwf.declsWf hinnerWf⟩
     · obtain ⟨inner₁, hread₁, ht₀₁⟩ :=
         hwrite_b.sharedLoanTarget_outside

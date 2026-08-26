@@ -277,11 +277,20 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
       refine Values.Endable.of_get (fun i hi => ?_)
       refine ih i hi ?_ (Values.WellFormed.get hwf.2.1 i hi)
       exact BC.Values.EndableAll.get hend i (by omega)
-  | mutLoan hv hτ =>
+  | mutLoanVisible hv hτ =>
+      /- ToBc-MutLoan-Visible: BC sees the loan wrapper, whose endability is
+         exactly that of the latest future view. -/
       intro hwf
       subst_vars
       simp only [Value.Endable]
       simp only [BC.Value.Endable] at hend
+      exact hend
+  | mutLoanHidden hv hτ =>
+      /- ToBc-MutLoan-Hidden: the loan vanishes from the BC view, so the BC image
+         is already the latest future view. -/
+      intro hwf
+      subst_vars
+      simp only [Value.Endable]
       exact hend
   | mutBorrow hv htoInner hτ ih =>
       intro hwf

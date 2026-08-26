@@ -17,6 +17,18 @@ theorem Value.adt_toBC_shape {T : String} {n? : Option Nat} {cons : Bool}
   | some n, false => simp only [Value.toBC, BC.Value.shape]
   | none, _ => simp only [Value.toBC, BC.Value.shape]
 
+/-- Both branches of `Value.toBC` on a mutable loan produce a BC value with the
+    shape of the loan's latest future view: `ToBc-MutLoan-Visible` wraps that view
+    in a BC mutable loan, `ToBc-MutLoan-Hidden` exposes it directly, and
+    `BC.Value.shape` erases the loan wrapper. -/
+theorem Value.mutLoan_toBC_shape {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
+    {τ_f : BC.Value} {τs : List BC.Value} :
+    (Value.mutLoan vis ℓ α₀ α τ_f τs).toBC.shape
+      = (latestFuture τ_f τs).shape := by
+  cases vis with
+  | false => simp only [Value.toBC]
+  | true => simp only [Value.toBC, BC.Value.shape]
+
 theorem latestFuture_eq_getElem? (τ_f : BC.Value) (τs : List BC.Value) :
     latestFuture τ_f τs = (τ_f :: τs)[τs.length] := by
   induction τs generalizing τ_f with
@@ -79,7 +91,9 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
   case mutLoan =>
     intros
     subst_vars
-    simp only [Value.toBC, BC.Value.shape]
+    /- Subtype-MutableLoan leaves the two visibilities unconstrained, but both
+       ToBc-MutLoan rules yield the shape of the latest future view. -/
+    simp only [Value.mutLoan_toBC_shape]
     exact subtypeSequence.prefixLatest_shape
       (by assumption) (by assumption)
   case virtualMutLoan =>
@@ -333,18 +347,20 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       simpa only [Value.toBC] using
         hinnerShape.symm.trans (ih hwf.2.2.2.1)
   | mutLoan hv hα hmem hshared =>
-      rename_i Γ₀ v₀ τ₀ ℓ α₀ α β τ_f τ_view τ_seq
+      rename_i Γ₀ v₀ τ₀ vis ℓ α₀ α β τ_f τ_view τ_seq
       intro hwf
       subst_vars
       have hlatest :
           (latestFuture τ_f τ_seq).shape = τ_view.shape :=
-        (subtypeSequence.mem_shape hwf.2.1
+        (subtypeSequence.mem_shape hwf.2.2.1
           (latestFuture_mem τ_f τ_seq)).symm.trans
-          (subtypeSequence.mem_shape hwf.2.1 hmem)
+          (subtypeSequence.mem_shape hwf.2.2.1 hmem)
       have htarget : τ_view.shape = τ₀.shape := by
         simpa only [BC.Value.shape] using hshared.toShape
-      simpa [Value.toBC, BC.Value.shape] using
-        hlatest.trans htarget
+      /- SharedSubtype-MutableLoan treats the visibility flag as a pass-through, and
+         both ToBc-MutLoan rules give the shape of the latest future view. -/
+      simp only [Value.mutLoan_toBC_shape]
+      exact hlatest.trans htarget
   | virtualMutLoan hv hα hmem hshared =>
       rename_i Γ₀ v₀ τ₀ α₀ α β v_inner τ_f τ_view τ_seq
       intro hwf
@@ -516,8 +532,8 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       refine (hshared.wellFormed_iff hD).mp
         (BC.Value.WellFormed.mutLoan_iff.mpr ?_)
       rcases List.mem_cons.mp hmem with heq | hmem'
-      · rw [heq]; exact hwf.2.2.1
-      · exact hwf.2.2.2 _ hmem'
+      · rw [heq]; exact hwf.2.2.2.1
+      · exact hwf.2.2.2.2 _ hmem'
   | virtualMutLoan hv hα hmem hshared =>
       intro hwf
       subst_vars

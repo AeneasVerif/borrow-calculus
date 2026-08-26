@@ -128,8 +128,17 @@ private theorem Value.EndLifetimes.toBCShape
         simpa only [List.getElem_map] using ih i (by simpa using hi)
   | mutLoan hsource hout hf hlen hs =>
       subst_vars
-      simp only [Value.toBC, BC.Value.shape]
-      exact latestFuture_shape_end hf hlen hs
+      rename_i vis _ _ _ _ _ _ _
+      /- EndValue-MutLoan preserves the visibility flag, so both values take the same
+         ToBc-MutLoan rule; BC value shapes erase the loan wrapper, so both branches
+         reduce to the shape of the latest future view. -/
+      cases vis with
+      | false =>
+          simp only [Value.toBC]
+          exact latestFuture_shape_end hf hlen hs
+      | true =>
+          simp only [Value.toBC, BC.Value.shape]
+          exact latestFuture_shape_end hf hlen hs
   | mutBorrow hsource hout hp hc ih =>
       subst_vars
       simp only [Value.toBC, BC.Value.shape]
@@ -246,9 +255,17 @@ theorem Value.EndLifetimes.toBC_wellFormed (hD : D.WellFormed) {Δ : TyVarCtx}
         ⟨vs[i], List.getElem_mem (by omega), rfl⟩))
   | mutLoan hsource hout hf hlen hs =>
       subst_vars
+      rename_i vis _ _ _ _ _ _ _
       intro hwf
-      simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff] at hwf ⊢
-      exact ((latestFuture_end hf hlen hs).wellFormed_compat hD).1.mp hwf
+      /- ToBc-MutLoan-Visible keeps the BC mutable-loan wrapper, which carries no
+         well-formedness obligation of its own; ToBc-MutLoan-Hidden drops it. -/
+      cases vis with
+      | false =>
+          simp only [Value.toBC] at hwf ⊢
+          exact ((latestFuture_end hf hlen hs).wellFormed_compat hD).1.mp hwf
+      | true =>
+          simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff] at hwf ⊢
+          exact ((latestFuture_end hf hlen hs).wellFormed_compat hD).1.mp hwf
   | mutBorrow hsource hout hp hc ih =>
       subst_vars
       intro hwf
@@ -535,10 +552,10 @@ private theorem Value.EndLifetimes.fakeMutLoan_inv
   | _ => simp_all
 
 private theorem Value.EndLifetimes.mutLoan_inv
-    {Alpha : Finset Lifetime} {ℓ : LoanId} {α₀ α : Lifetime}
+    {Alpha : Finset Lifetime} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} {out : Value}
-    (h : Value.EndLifetimes D Alpha (.mutLoan ℓ α₀ α τ_f τs) out) :
-    ∃ τ'_f τs', out = .mutLoan ℓ α₀ α τ'_f τs' ∧
+    (h : Value.EndLifetimes D Alpha (.mutLoan vis ℓ α₀ α τ_f τs) out) :
+    ∃ τ'_f τs', out = .mutLoan vis ℓ α₀ α τ'_f τs' ∧
       τ_f.EndLifetimes D Alpha τ'_f ∧
       ∃ hlen : τs.length = τs'.length,
         ∀ i (hi : i < τs.length),
@@ -769,7 +786,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       obtain ⟨τ'_b, v'_inner, rfl, hendb, hendInner⟩ :=
         hendv.deadShrBorrowSome_inv
       exact .deadShrBorrowSkip rfl (ih hctx hwfv.2 hendInner hend hwfτ)
-  | @mutLoan Γ₀ v₀ τ₀ ℓ α₀ α β τ_f τ_view τ_seq
+  | @mutLoan Γ₀ v₀ τ₀ vis ℓ α₀ α β τ_f τ_view τ_seq
       hv hα hmem hshared =>
       intro v' τ' hendv hend hwfτ
       subst hv

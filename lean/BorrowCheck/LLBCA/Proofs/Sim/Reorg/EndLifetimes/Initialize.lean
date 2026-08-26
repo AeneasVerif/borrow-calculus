@@ -80,15 +80,15 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       sbToSl := ?_ }
   · intro p hp
     exact (h.bindingsWf p hp).mono hΓΓ' hFrozenSubset
-  · intro π_l ℓ α_l₀ α_l τ_f τs hread
+  · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur,
       hborrow, hdisj, hrel⟩ := h.mlToMb hread
     exact ⟨π_b, α_b₀, α_b, τ_p, v_cur,
       hborrow, hdisj, hrel.mono hΓΓ'⟩
   · intro π_b ℓ α_b₀ α_b τ_p v_cur hread
-    obtain ⟨π_l, α_l₀, α_l, τ_f, τs,
+    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hdisj, hrel⟩ := h.mbToMl hread
-    exact ⟨π_l, α_l₀, α_l, τ_f, τs,
+    exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hdisj, hrel.mono hΓΓ'⟩
   · intro π_b ℓ P α₀ τ₀ α τ hread
     obtain ⟨π_l, π', β, v_l, v', hloan,

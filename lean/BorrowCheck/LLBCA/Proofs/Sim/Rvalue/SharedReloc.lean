@@ -248,7 +248,8 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       subst hP
       subst hPi
       obtain ⟨inner, rfl, htoInner⟩ :=
-        toBC_box_inv hto
+        (toBC_box_inv hto).resolve_right
+          (fun hhidden => hhidden.absurd hΓ hwf hal)
       obtain ⟨out, hpe, htoOut, hup⟩ :=
         ih hcapa inner (pre ++ [PathElem.deref])
           hwf hal htoInner
@@ -264,7 +265,7 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       subst hPi
       rcases toBC_mutBorrow_inv hto with
         ⟨k, α₀, current, rfl, htoCurrent⟩ |
-        ⟨inner, rfl⟩
+        ⟨inner, rfl⟩ | hhidden
       · obtain ⟨out, hpe, htoOut, hup⟩ :=
           ih hcapa current (pre ++ [PathElem.deref])
             hwf.2.2.1 hal.2.2.2 htoCurrent
@@ -276,6 +277,9 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       · have hnone :=
           hwf.deadMutBorrow_lifetime_eq_none hΓ hal
         simp at hnone
+      · /- ToBc-MutLoan-Hidden: a hidden loan's current lifetime is dead by
+           well-formedness and live by `Value.AllValidLifetimes`, both in `Γ`. -/
+        exact (hhidden.absurd hΓ hwf hal).elim
   | derefSharedBorrow hv hP hPi hallow hinner ih =>
       intro hcapa
       subst hcapa
@@ -291,7 +295,7 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       rcases toBC_mutLoan_inv hto with
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨v_inner, rfl, htoInner⟩
+        ⟨v_inner, rfl, htoInner⟩ | hhidden
       · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
       · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
       · obtain ⟨out, hpe, htoOut, hup⟩ :=
@@ -302,13 +306,16 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
             PlaceEval.enterFakeMutLoan
               (Ω := Ω) (π := pre) rfl hpe,
           htoOut, .step rfl rfl (by simp) hup⟩
+      · /- ToBc-MutLoan-Hidden: as above, the hidden source is vacuous here. -/
+        exact (hhidden.absurd hΓ hwf hal).elim
   | enterSharedLoan hv hk hP hPi hinner ih =>
       intro hcapa v pre hwf hal hto
       subst hv
       subst hP
       subst hPi
       obtain ⟨k, inner, rfl, htoInner⟩ :=
-        toBC_shrLoan_inv hto
+        (toBC_shrLoan_inv hto).resolve_right
+          (fun hhidden => hhidden.absurd hΓ hwf hal)
       obtain ⟨out, hpe, htoOut, hup⟩ :=
         ih hcapa inner (pre ++ [PathElem.loan])
           hwf hal.2 htoInner
@@ -325,7 +332,9 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       subst hv
       subst hP
       subst hPi
-      obtain ⟨vs, rfl, hlen, htos⟩ := toBC_tuple_inv hto
+      obtain ⟨vs, rfl, hlen, htos⟩ :=
+        (toBC_tuple_inv hto).resolve_right
+          (fun hhidden => hhidden.absurd hΓ hwf hal)
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       have hiVs : fieldIndex < vs.length := by omega
       have htoComponent := htos fieldIndex hiVs hi
@@ -349,7 +358,9 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       subst hv
       subst hP
       subst hPi
-      obtain ⟨ws, rfl, hlen, htos⟩ := toBC_cons_inv hto
+      obtain ⟨ws, rfl, hlen, htos⟩ :=
+        (toBC_cons_inv hto).resolve_right
+          (fun hhidden => hhidden.absurd hΓ hwf hal)
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       have hiWs : f < ws.length := by omega
       have htoComponent := htos f hiWs hi

@@ -80,7 +80,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     subst_vars
     exact .mutLoan rfl rfl (by assumption)
-      (by assumption) (by assumption)
+      (by assumption) (by assumption) (by assumption)
   case virtualMutLoan =>
     intros
     subst_vars

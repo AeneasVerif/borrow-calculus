@@ -34,7 +34,7 @@ theorem SequenceLinks.borrowEdgeOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     exact Read.mutBorrow_paths_eq_of_comparable_trace
       hread hread' hcomparable htraceEq
   cases hedge with
-  | @mutLoan Q R α₀ α τ_p current
+  | @mutLoan Q R vis α₀ α τ_p current
       β₀ β τ_f τs houter hinner =>
       obtain ⟨Q₀, γ₀, γ, σ_p, sourceCurrent,
           hsource, htrace⟩ :=
@@ -48,7 +48,7 @@ theorem SequenceLinks.borrowEdgeOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
       have hvalue := Read.det htarget houter
       injection hvalue
       subst_vars
-      obtain ⟨R₀, ε₀, ε, θ_f, θs, hsourceInner⟩ :=
+      obtain ⟨R₀, vis₀, ε₀, ε, θ_f, θs, hsourceInner⟩ :=
         hsteps.mutLoanOrigin hD
           (hwfSource.read hsource).2.2.1 hinner
       exact .mutLoan hsource hsourceInner

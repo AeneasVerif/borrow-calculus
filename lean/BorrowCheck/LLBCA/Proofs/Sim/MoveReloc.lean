@@ -1343,7 +1343,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pl
             · exact hwfMoved
             · exact update_forall hget hwf.bindingsWf
                 hwfOut entry hmem
-          · intro π_l ℓ α_l₀ α_l τ_f τs hloan
+          · intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
             obtain ⟨source_l, hrel_l, hloanSource⟩ :=
               reloc_in_simple hlook hreadV hwrite
                 ⟨by simp, by simp, by simp, by simp, by simp⟩ hloan
@@ -1359,7 +1359,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pl
           · intro π_b ℓ α_b₀ α_b τ_p current hborrow
             obtain ⟨source_b, current₀, hrel_b, hborrowSource⟩ :=
               reloc_in_mutBorrow hlook hreadV hwrite hborrow
-            obtain ⟨source_l, α_l₀, α_l, τ_f, τs,
+            obtain ⟨source_l, vis, α_l₀, α_l, τ_f, τs,
                 hloanSource, hdisjoint, hrelated⟩ :=
               hwf.mbToMl hborrowSource
             obtain ⟨π_l, hrel_l, hloan⟩ :=
@@ -1367,10 +1367,10 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pl
                 (EnvWrite.base hlook hwrite rfl)
                 ⟨by simp, by simp, by simp, by simp, by simp⟩
                 hloanSource
-            exact ⟨π_l, α_l₀, α_l, τ_f, τs,
+            exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
               hloan, reloc_disj hrel_l hrel_b hdisjoint,
               hrelated⟩
-          · intro π₀ π₁ ℓ α₀ α α'₀ α' τ_f τ'_f τs τs'
+          · intro π₀ π₁ vis vis' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs'
               hread₀ hread₁
             obtain ⟨source₀, hrel₀, hsource₀⟩ :=
               reloc_in_simple hlook hreadV hwrite

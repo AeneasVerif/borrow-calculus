@@ -11,7 +11,8 @@ def Value.toBC : Value → BC.Value
   | .lit lv => lv.toType
   | .var name _ => .var name
   | .tuple vs => .tuple (vs.map Value.toBC)
-  | .mutLoan _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
+  | .mutLoan true _ _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
+  | .mutLoan false _ _ _ τ_f τs => latestFuture τ_f τs
   | .mutBorrow _ _ α τ_p v_c => .mutBorrow α τ_p v_c.toBC
   | .deadMutBorrow α τ_p τ_c _ => .mutBorrow α τ_p τ_c
   | .virtualMutLoan _ α _ τ_f τs => .mutLoan (some α) (latestFuture τ_f τs)
@@ -59,10 +60,19 @@ inductive ToBC : Value → BC.Value → Prop where
       (∀ i (hi : i < vs.length),
         ToBC vs[i] τs[i]) →
       ToBC v τ
-  | mutLoan : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
+  /-- ToBc-MutLoan-Visible -/
+  | mutLoanVisible : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
       {α₀ α : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value},
-      v = .mutLoan ℓ α₀ α τ_f τ_seq →
+      v = .mutLoan true ℓ α₀ α τ_f τ_seq →
       τ = .mutLoan α (latestFuture τ_f τ_seq) →
+      ToBC v τ
+  /-- ToBc-MutLoan-Hidden: a hidden loan is invisible to BC, which sees only its
+      future view.  `Value.WellFormed` forces such a loan's current lifetime to be
+      dead, so hidden loans occur only during reorganization. -/
+  | mutLoanHidden : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
+      {α₀ α : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value},
+      v = .mutLoan false ℓ α₀ α τ_f τ_seq →
+      τ = latestFuture τ_f τ_seq →
       ToBC v τ
   | mutBorrow : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
       {α₀ : Lifetime} {α : Option Lifetime}
@@ -134,7 +144,8 @@ inductive ToBC : Value → BC.Value → Prop where
 attribute [docRule "Literal"] ToBC.lit
 attribute [docRule "Var"] ToBC.var
 attribute [docRule "Tuple"] ToBC.tuple
-attribute [docRule "MutLoan"] ToBC.mutLoan
+attribute [docRule "MutLoan-Visible"] ToBC.mutLoanVisible
+attribute [docRule "MutLoan-Hidden"] ToBC.mutLoanHidden
 attribute [docRule "MutBorrow"] ToBC.mutBorrow
 attribute [docRule "DeadMutBorrow"] ToBC.deadMutBorrow
 attribute [docRule "VirtualMutLoan"] ToBC.virtualMutLoan

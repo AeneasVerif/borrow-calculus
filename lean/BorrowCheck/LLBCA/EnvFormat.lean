@@ -27,7 +27,7 @@ private def delabExpr (e : Expr) : DelabM Term :=
 private def isValueAtomExpr (e : Expr) : Bool :=
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.lit 1 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.bot 2 ||
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.mutLoan 5 ||
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.mutLoan 6 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadMutBorrow 4 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.virtualMutLoan 5 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.fakeMutLoan 2 ||
@@ -164,7 +164,7 @@ def Value.fmt : Value → String
     let inner := v.fmt
     s!"Var {name} {if v.isAtom then inner else s!"({inner})"}"
   | .tuple vs => s!"({String.intercalate ", " (vs.map Value.fmt)})"
-  | .mutLoan l α₀ α τ_f τs => s!"ML {l} {α₀} {α} {τ_f} {τs}"
+  | .mutLoan vis l α₀ α τ_f τs => s!"ML {vis} {l} {α₀} {α} {τ_f} {τs}"
   | .mutBorrow l α₀ α τp vc =>
     s!"MB {l} {α₀} {α} ({τp} | {vc.fmt})"
   | .deadMutBorrow α τp τc v =>
@@ -242,9 +242,9 @@ info: (true, 0u32)
 #guard_msgs in #eval Value.tuple [.lit (.bool true), .lit (.u32 0)]
 
 /--
-info: ML ℓ₀ 'α 'α u32 []
+info: ML true ℓ₀ 'α 'α u32 []
 -/
-#guard_msgs in #eval Value.mutLoan l0 α α (.lit .u32) []
+#guard_msgs in #eval Value.mutLoan true l0 α α (.lit .u32) []
 
 /--
 info: MB ℓ₀ 'α (some 'α) (u32 | 0u32)
@@ -279,11 +279,11 @@ info: ⊥(∅, u32)
 #guard_msgs in #eval Value.bot none (.lit .u32)
 
 /--
-info: MB ℓ₀ 'α (some 'α) (u32 | ML ℓ₁ 'β 'β u32 [])
+info: MB ℓ₀ 'α (some 'α) (u32 | ML true ℓ₁ 'β 'β u32 [])
 -/
 #guard_msgs in
 #eval Value.mutBorrow l0 α (some α) (.lit .u32)
-  (Value.mutLoan l1 β β (.lit .u32) [])
+  (Value.mutLoan true l1 β β (.lit .u32) [])
 
 /--
 info: SL ℓ₀ (some 'α) (MB ℓ₁ 'β (some 'β) (u32 | 0u32))
@@ -296,13 +296,13 @@ private def testEnv : Env := ⟨[
   (⟨.named "x", .lit .u32⟩, Value.lit (.u32 0)),
   (⟨.named "p", .mutBorrow (some α) (.lit .u32) (.lit .u32)⟩,
     Value.mutBorrow l0 α (some α) (.lit .u32)
-      (Value.mutLoan l1 β β (.lit .u32) [])),
+      (Value.mutLoan true l1 β β (.lit .u32) [])),
   (⟨.anon, .lit .bool⟩, Value.bot none (.lit .bool))
 ]⟩
 
 /--
 info:   x : u32 ↦ 0u32
-  p : &'α mut (u32 | u32) ↦ MB ℓ₀ 'α (some 'α) (u32 | ML ℓ₁ 'β 'β u32 [])
+  p : &'α mut (u32 | u32) ↦ MB ℓ₀ 'α (some 'α) (u32 | ML true ℓ₁ 'β 'β u32 [])
   _ : bool ↦ ⊥(∅, bool)
 -/
 #guard_msgs in #eval testEnv

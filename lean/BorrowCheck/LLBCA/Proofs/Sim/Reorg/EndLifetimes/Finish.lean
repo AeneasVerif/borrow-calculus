@@ -990,13 +990,20 @@ theorem Value.EndLifetimes.toBC
           ih i hiSource
             (Values.noLifetimeFor_get hnone i hiSource))
   | mutLoan hsource htarget hf hlen hs =>
-      rename_i ℓ α₀ α τ_f τ'_f τs τs'
+      rename_i vis ℓ α₀ α τ_f τ'_f τs τs'
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
       have hlatest := latestFuture.endLifetimes hf hlen hs
-      simpa only [Value.toBC] using
-        BC.Value.EndLifetimes.mutLoanLive rfl rfl
-          (by simpa [BC.LftMem] using hnone.2) hlatest
+      cases vis with
+      | true =>
+          /- `ToBc-MutLoan-Visible`: BC sees the loan wrapper, whose current
+             lifetime is not being ended here. -/
+          simpa only [Value.toBC] using
+            BC.Value.EndLifetimes.mutLoanLive rfl rfl
+              (by simpa [BC.LftMem] using hnone.2) hlatest
+      | false =>
+          /- `ToBc-MutLoan-Hidden`: BC sees only the future view. -/
+          simpa only [Value.toBC] using hlatest
   | mutBorrow hsource htarget hp hcurrent ih =>
       rename_i current current' ℓ α₀ α τ_p τ'_p
       subst_vars
@@ -1690,7 +1697,7 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             (Values.AllValidLifetimes.get hvalid i hiSource)
             (Values.noLifetimeFor_get hnone i hiSource))
     | mutLoan hsource htarget hf hlen hs =>
-        rename_i ℓ α₀ α τ_f τ'_f τs τs'
+        rename_i vis ℓ α₀ α τ_f τ'_f τs τs'
         subst_vars
         simp only [Value.noLifetimeFor] at hnone
         have hle :=
@@ -1700,12 +1707,21 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
               (some α₀) (some α) := by
           simpa [BC.endLifetime, BC.LftMem,
             hnone.1, hnone.2] using hle
-        exact ⟨hle',
+        have hαNot : ¬ BC.LftMem (some α) Alpha := by
+          simpa [BC.LftMem] using hnone.2
+        /- The loan mentions no lifetime of `Alpha`, so a hidden loan's dead
+           current lifetime is carried over unchanged by the ending step. -/
+        have hhidden : vis = false →
+            BC.LftDead (Γ.endLifetimes Alpha) (some α) := by
+          intro hvis
+          have hdead := hctx.lftDead (hwf.2.1 hvis)
+          rwa [BC.endLifetime_eq_self hαNot] at hdead
+        exact ⟨hle', hhidden,
           subtypeSequence.endLifetimesCtx hD
-            hctx hwf.2.1 hwf.2.2.1 hf (List.Forall₂.of_get hlen hs),
-          (hf.wellFormed_iff hD).mp hwf.2.2.1,
+            hctx hwf.2.2.1 hwf.2.2.2.1 hf (List.Forall₂.of_get hlen hs),
+          (hf.wellFormed_iff hD).mp hwf.2.2.2.1,
           BCValues.wellFormed_endLifetimes hD
-            (List.Forall₂.of_get hlen hs) hwf.2.2.2⟩
+            (List.Forall₂.of_get hlen hs) hwf.2.2.2.2⟩
     | mutBorrow hsource htarget hp hcurrent ih =>
         rename_i current current' ℓ α₀ α τ_p τ'_p
         subst_vars
@@ -1960,12 +1976,12 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
               (hendυ k (by omega)) (hendf k (by omega))
 private theorem Value.EndLifetimes.mutLoan_right_inv
     {Alpha : Finset Lifetime} {v : Value}
-    {ℓ : LoanId} {α₀ α : Lifetime}
+    {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (h : v.EndLifetimes D Alpha
-      (.mutLoan ℓ α₀ α τ_f τs)) :
+      (.mutLoan vis ℓ α₀ α τ_f τs)) :
     ∃ σ_f σs,
-      v = .mutLoan ℓ α₀ α σ_f σs ∧
+      v = .mutLoan vis ℓ α₀ α σ_f σs ∧
       σ_f.EndLifetimes D Alpha τ_f ∧
       List.Forall₂ (BC.Value.EndLifetimes D Alpha)
         σs τs := by
@@ -2564,7 +2580,7 @@ theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
     slUnique := ?_
     sbToSl := ?_
   }
-  · intro π_l ℓ α₀ α τ_f τs hloan'
+  · intro π_l vis ℓ α₀ α τ_f τs hloan'
     obtain ⟨loan, hloan, hendLoan⟩ :=
       hend.read_right hloan'
     obtain ⟨σ_f, σs, rfl, hf, hs⟩ :=
@@ -2589,7 +2605,7 @@ theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
       hend.read_right hborrow'
     obtain ⟨σ_p, source, rfl, hp, hcurrent⟩ :=
       hendBorrow.mutBorrow_right_inv
-    obtain ⟨π_l, β₀, β, σ_f, σs,
+    obtain ⟨π_l, vis, β₀, β, σ_f, σs,
         hloan, hdisj, hrelated⟩ :=
       hwf.mbToMl hborrow
     obtain ⟨loan', hloan', hendLoan⟩ :=
@@ -2598,13 +2614,13 @@ theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
     | mutLoan hsource htarget hf hlen hs =>
         cases hsource
         subst_vars
-        exact ⟨π_l, β₀, β, _, _,
+        exact ⟨π_l, vis, β₀, β, _, _,
           hloan', hdisj,
           ⟨hrelated.1,
             hrelated.2.endLifetimesCtx hwf.declsWf hctx
               (hwf.readValue hborrow).2.2.2 hp hf⟩⟩
     | _ => simp_all
-  · intro π π' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs'
+  · intro π π' vis vis' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs'
       hloan hloan'
     obtain ⟨source, hsource, hendSource⟩ :=
       hend.read_right hloan

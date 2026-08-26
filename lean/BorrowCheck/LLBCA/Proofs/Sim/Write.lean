@@ -130,6 +130,28 @@ private theorem ToBC.cons_set {T : String} {n : Nat}
         exact htos j (by simpa only [List.length_set] using hj))
     rfl
 
+/-- No `WriteRead` rule has a mutable loan as its source, so a mutable loan can
+    never be entered along a non-empty write path.
+
+    `ToBc-MutLoan-Hidden` erases the loan wrapper, so a hidden loan's BC image is
+    an arbitrary BC value and each conversion inversion below carries a hidden
+    alternative; every such alternative in this file is discharged by this lemma,
+    because the path accessed there is always non-empty. -/
+private theorem writeRead_hiddenMutLoan_elim {v out : Value} {τ : BC.Value}
+    {p : BC.PathElem} {Pi : PathElems}
+    (hhidden : v.HiddenMutLoan τ) (hread : WriteRead v (p :: Pi) out) :
+    False := by
+  obtain ⟨ℓ, α₀, α, τ_f, τs, rfl, -⟩ := hhidden
+  cases hread with
+  | base hPi _ => simp at hPi
+  | derefBox hv _ _ => simp at hv
+  | derefMutBorrow hv _ _ => simp at hv
+  | shrLoan hv _ _ => simp at hv
+  | fakeMutLoan hv _ _ => simp at hv
+  | virtualBottom hv _ _ => simp at hv
+  | fieldTuple hv _ _ _ => simp at hv
+  | fieldAdt hv _ _ _ => simp at hv
+
 theorem write_toBC_along_access {Γ : BC.LftCtx}
     {nv old_l new_l : Value} {nt old_r new_r new_r' : BC.Value}
     {P : BC.Projs} {Pi : PathElems} {k : BC.Capa} {read_l : Value}
@@ -174,7 +196,9 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       subst hv
       subst hP
       subst hPi
-      obtain ⟨v_inner, rfl, hto_inner⟩ := toBC_box_inv hto_old
+      obtain ⟨v_inner, rfl, hto_inner⟩ :=
+        (toBC_box_inv hto_old).resolve_right
+          (fun hhidden => writeRead_hiddenMutLoan_elim hhidden hread)
       cases hwl with
       | var h _ _ _ => simp at h
       | derefBox hvl hpL hout hwl' =>
@@ -216,7 +240,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       rcases toBC_mutLoan_inv hto_old with
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
-        ⟨v_inner, rfl, hto_inner⟩
+        ⟨v_inner, rfl, hto_inner⟩ | hhidden
       · cases hread with
         | base hPi hout => simp_all
         | derefBox hv hPi hinner => simp_all
@@ -256,12 +280,15 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
                     hread.fakeMutLoan_inv hwl' hwr') rfl
             | _ => simp_all
         | _ => simp_all
+      · /- ToBc-MutLoan-Hidden: the source is a hidden mutable loan, which no
+           `WriteRead` rule can enter. -/
+        exact (writeRead_hiddenMutLoan_elim hhidden hread).elim
   | derefMutBorrow hv hP hPi _ _ ih =>
       subst hv
       subst hP
       subst hPi
       rcases toBC_mutBorrow_inv hto_old with
-        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩
+        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | hhidden
       · cases hwl with
         | var h _ _ _ => simp at h
         | derefMutBorrow hvl hpL hout hwl' =>
@@ -316,6 +343,9 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | shrLoan h _ _ _ => simp at h
         | fieldTuple h _ _ _ _ => simp at h
         | fieldAdt h _ _ _ _ => simp at h
+      · /- ToBc-MutLoan-Hidden: the source is a hidden mutable loan, which no
+           `WriteRead` rule can enter. -/
+        exact (writeRead_hiddenMutLoan_elim hhidden hread).elim
   | derefSharedBorrow _ _ _ hallow _ _ =>
       rcases hk with hk | hk
       · subst hk
@@ -333,7 +363,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         subst hP
         subst hPi
         obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ :=
-          toBC_shrLoan_inv hto_old
+          (toBC_shrLoan_inv hto_old).resolve_right
+            (fun hhidden => writeRead_hiddenMutLoan_elim hhidden hread)
         cases hwl with
         | var h _ _ _ => simp at h
         | shrLoan hvl hpL hout hwl' =>
@@ -377,7 +408,9 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       subst hv
       subst hP
       subst hPi
-      obtain ⟨vs, rfl, hlen, htos⟩ := toBC_tuple_inv hto_old
+      obtain ⟨vs, rfl, hlen, htos⟩ :=
+        (toBC_tuple_inv hto_old).resolve_right
+          (fun hhidden => writeRead_hiddenMutLoan_elim hhidden hread)
       obtain ⟨hiType, hgetType⟩ :=
         List.getElem?_eq_some_iff.mp hlookup
       have hiValue : component < vs.length := by omega
@@ -443,7 +476,9 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       subst hv
       subst hP
       subst hPi
-      obtain ⟨vs, rfl, hlen, htos⟩ := toBC_cons_inv hto_old
+      obtain ⟨vs, rfl, hlen, htos⟩ :=
+        (toBC_cons_inv hto_old).resolve_right
+          (fun hhidden => writeRead_hiddenMutLoan_elim hhidden hread)
       obtain ⟨hiType, hgetType⟩ :=
         List.getElem?_eq_some_iff.mp hlookup
       have hiValue : fieldIndex < vs.length := by omega

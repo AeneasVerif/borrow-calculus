@@ -29,8 +29,11 @@ inductive Value where
   | lit : Literal → Value
   | var : String → Value → Value
   | tuple : List Value → Value
-  /-- Mutable loan `ML ℓ α₀ α τ_f τs`: a base future type and its successive subtype views. -/
-  | mutLoan : LoanId → Lifetime → Lifetime → BC.Value → List BC.Value → Value
+  /-- Mutable loan `ML vis ℓ α₀ α τ_f τs`: a base future type and its successive
+      subtype views.  `vis` records whether the loan is *visible*, i.e. whether BC
+      sees it as a mutable loan at all; a hidden loan must have a dead current
+      lifetime, which confines hidden loans to reorganization. -/
+  | mutLoan : Bool → LoanId → Lifetime → Lifetime → BC.Value → List BC.Value → Value
   /-- Mutable borrow `MB ℓ α₀ α? (τ_p | v_cur)`. -/
   | mutBorrow : LoanId → Lifetime → Option Lifetime → BC.Value → Value → Value
   /-- Dead mutable borrow `DMB α? (τ_p | τ_c) v?`. -/
@@ -66,7 +69,7 @@ def Value.loans : Value → List LoanId
   | .lit _ => []
   | .var _ v => v.loans
   | .tuple vs => Values.loans vs
-  | .mutLoan ℓ _ _ _ _ => [ℓ]
+  | .mutLoan _ ℓ _ _ _ _ => [ℓ]
   | .mutBorrow ℓ _ _ _ v_cur => ℓ :: v_cur.loans
   | .deadMutBorrow _ _ _ none => []
   | .deadMutBorrow _ _ _ (some v) => v.loans
@@ -100,7 +103,7 @@ def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
   | .var _ v => v.lifetimes
   | .tuple vs => vs.foldl (fun acc v => acc ∪ v.lifetimes) ∅
-  | .mutLoan _ α₀ α τ_f τs =>
+  | .mutLoan _ _ α₀ α τ_f τs =>
       {α₀, α} ∪ τ_f.lifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .mutBorrow _ α₀ α τ_p v =>
@@ -197,7 +200,7 @@ def Env.consAnonList : List Value → Env → Env
 attribute [typst "avlit" [true] false] Value.lit
 attribute [typst "avvar" [true, true]] Value.var
 attribute [typst "ttuple" [true] false] Value.tuple
-attribute [typst "avml" [true, true, true, true, true]] Value.mutLoan
+attribute [typst "avml" [true, true, true, true, true, true]] Value.mutLoan
 attribute [typst "avmb" [true, true, true, true, true]] Value.mutBorrow
 attribute [typst "avdmb" [true, true, true, true]] Value.deadMutBorrow
 attribute [typst "avvml" [true, true, true, true, true]] Value.virtualMutLoan

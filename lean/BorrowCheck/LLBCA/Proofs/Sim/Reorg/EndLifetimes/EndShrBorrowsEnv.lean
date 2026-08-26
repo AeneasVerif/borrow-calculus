@@ -51,11 +51,11 @@ private theorem Values.Endable.get {Δ : TyVarCtx}
 
 theorem Value.endHardShrBorrows_mutLoan_inv
     {Alpha : Finset Lifetime} {v : Value}
-    {ℓ : LoanId} {α₀ α : Lifetime}
+    {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (h : v.endHardShrBorrows Alpha =
-      .mutLoan ℓ α₀ α τ_f τs) :
-    v = .mutLoan ℓ α₀ α τ_f τs := by
+      .mutLoan vis ℓ α₀ α τ_f τs) :
+    v = .mutLoan vis ℓ α₀ α τ_f τs := by
   cases v with
   | lit => simp [Value.endHardShrBorrows] at h
   | var => simp [Value.endHardShrBorrows] at h
@@ -560,7 +560,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     tyVarsForget := hinv.2.2.2.2.2.1.tyVarsForget
     bindingsWf := hbindingsWf
     mlToMb := by
-      intro π_l ℓ α_l₀ α_l τ_f τs hloan
+      intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
       obtain ⟨sourceLoan, hsourceLoan, hvalue⟩ :=
         hloan.endHardShrBorrows_inv
       have hloanInv :=
@@ -579,13 +579,13 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       obtain ⟨sourceCurrent, hsourceEq, hcurrentEq⟩ :=
         sourceBorrow.endHardShrBorrows_mutBorrow_inv hvalue.symm
       subst sourceBorrow
-      obtain ⟨π_l, α_l₀, α_l, τ_f, τs,
+      obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
           hloan, hdisj, hrelated⟩ :=
         hinv.2.2.2.2.2.1.mbToMl hsourceBorrow
-      exact ⟨π_l, α_l₀, α_l, τ_f, τs,
+      exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
         hloan.endHardShrBorrows, hdisj, hrelated⟩
     mlUnique := by
-      intro π π' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs'
+      intro π π' vis vis' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs'
         hread hread'
       obtain ⟨source, hsource, hvalue⟩ :=
         hread.endHardShrBorrows_inv
@@ -633,7 +633,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     apply hinv.2.2.2.2.2.2.2.of_direct_origin
     intro ℓ ℓ' hdep
     cases hdep with
-    | @mutLoan π Q sourceId targetId α₀ α
+    | @mutLoan π Q vis sourceId targetId α₀ α
         α'₀ α' τ_p τ'_f τs' current
         hs ht houter hinner =>
         subst sourceId

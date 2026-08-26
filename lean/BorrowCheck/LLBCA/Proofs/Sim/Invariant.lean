@@ -31,9 +31,9 @@ def relatedMutb (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (α_l₀ α_b₀ 
 
 /-- Every concrete mutable loan inside `v` satisfies its regular/shared future contracts. -/
 def Value.MutLoanLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
-  ∀ {Q : BC.PathElems} {ℓ : LoanId} {α₀ α : Lifetime}
+  ∀ {Q : BC.PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value},
-    Read v Q (.mutLoan ℓ α₀ α τ_f τs) →
+    Read v Q (.mutLoan vis ℓ α₀ α τ_f τs) →
     BC.LftLe Γ (some α₀) (some α) ∧ subtypeSequence D Δ Γ τ_f τs
 
 def Value.MutBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -41,9 +41,9 @@ def Value.MutBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   ∀ {Q : BC.PathElems} {ℓ : LoanId} {α_b₀ : Lifetime}
     {α_b : Option Lifetime} {τ_p : BC.Value} {v_c : Value},
     Read v Q (.mutBorrow ℓ α_b₀ α_b τ_p v_c) →
-    ∃ (π_l : BC.Path) (α_l₀ α_l : Lifetime)
+    ∃ (π_l : BC.Path) (vis : Bool) (α_l₀ α_l : Lifetime)
       (τ_f : BC.Value) (τs : List BC.Value),
-      EnvRead Ω π_l (.mutLoan ℓ α_l₀ α_l τ_f τs) ∧
+      EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧
       relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p
 
 def Value.SharedBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -111,10 +111,13 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       BC.Forgettable D BC.TyVarCtx.empty Γ.frozenOnly inside τ
   /-- Every binding value is well-formed. -/
   bindingsWf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ
-  /-- Every mutable loan has a matching, disjoint mutable borrow (`relatedMutb`). -/
-  mlToMb : ∀ {π_l : Path} {ℓ : LoanId} {α_l₀ α_l : Lifetime}
+  /-- Every mutable loan has a matching, disjoint mutable borrow (`relatedMutb`).
+      The obligation is imposed on visible and hidden loans alike: hiding a loan
+      only removes it from the BC view, it does not remove it from the LLBCα
+      environment. -/
+  mlToMb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {α_l₀ α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
-      EnvRead Ω π_l (.mutLoan ℓ α_l₀ α_l τ_f τs) →
+      EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) →
       ∃ (π_b : Path) (α_b₀ : Lifetime) (α_b : Option Lifetime)
         (τ_p : BC.Value) (v_cur : Value),
         EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p v_cur) ∧
@@ -124,17 +127,17 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   mbToMl : ∀ {π_b : Path} {ℓ : LoanId} {α_b₀ : Lifetime}
       {α_b : Option Lifetime} {τ_p : BC.Value} {v_cur : Value},
       EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p v_cur) →
-      ∃ (π_l : Path) (α_l₀ α_l : Lifetime)
+      ∃ (π_l : Path) (vis : Bool) (α_l₀ α_l : Lifetime)
         (τ_f : BC.Value) (τs : List BC.Value),
-        EnvRead Ω π_l (.mutLoan ℓ α_l₀ α_l τ_f τs) ∧
+        EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧
         BC.Path.Disjoint π_l π_b ∧
         relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p
-  /-- Mutable loans are unique per loan id. -/
-  mlUnique : ∀ {π π' : Path} {ℓ : LoanId}
+  /-- Mutable loans are unique per loan id, irrespective of visibility. -/
+  mlUnique : ∀ {π π' : Path} {vis vis' : Bool} {ℓ : LoanId}
       {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
       {τs τs' : List BC.Value},
-      EnvRead Ω π (.mutLoan ℓ α₀ α τ_f τs) →
-      EnvRead Ω π' (.mutLoan ℓ α'₀ α' τ'_f τs') → π' = π
+      EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs) →
+      EnvRead Ω π' (.mutLoan vis' ℓ α'₀ α' τ'_f τs') → π' = π
   /-- Mutable borrows are unique per loan id. -/
   mbUnique : ∀ {π π' : Path} {ℓ : LoanId}
       {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
@@ -265,14 +268,14 @@ attribute [deprecated Env.WellFormed.vmlTyped (since := "2026-08-05")]
 
 /-- One direct mutable-borrow dependency edge. -/
 inductive DirectBorrowDep (Ω : Env) (source target : LoanId) : Prop where
-  | mutLoan : ∀ {π : Path} {Q : BC.PathElems} {ℓ ℓ' : LoanId}
+  | mutLoan : ∀ {π : Path} {Q : BC.PathElems} {vis : Bool} {ℓ ℓ' : LoanId}
       {α₀ : Lifetime} {α : Option Lifetime}
       {α'₀ α' : Lifetime} {τ_p τ'_f : BC.Value}
       {τs' : List BC.Value} {v : Value},
       source = ℓ →
       target = ℓ' →
       EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v) →
-      Read v Q (.mutLoan ℓ' α'₀ α' τ'_f τs') →
+      Read v Q (.mutLoan vis ℓ' α'₀ α' τ'_f τs') →
       DirectBorrowDep Ω source target
   | mutBorrow : ∀ {π : Path} {Q : BC.PathElems} {ℓ ℓ' : LoanId}
       {α₀ β₀ : Lifetime} {α β : Option Lifetime}
@@ -295,11 +298,11 @@ theorem trans {Ω : Env} {ℓ ℓ₀ ℓ' : LoanId}
   Relation.TransGen.trans h₀ h₁
 
 theorem mutLoan {Ω : Env} {π : Path} {Q : BC.PathElems}
-    {ℓ ℓ' : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
+    {vis : Bool} {ℓ ℓ' : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {α'₀ α' : Lifetime} {τ_p τ'_f : BC.Value}
     {τs' : List BC.Value} {v : Value}
     (hread : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v))
-    (hinner : Read v Q (.mutLoan ℓ' α'₀ α' τ'_f τs')) :
+    (hinner : Read v Q (.mutLoan vis ℓ' α'₀ α' τ'_f τs')) :
     BorrowDep Ω ℓ ℓ' :=
   Relation.TransGen.single (.mutLoan rfl rfl hread hinner)
 

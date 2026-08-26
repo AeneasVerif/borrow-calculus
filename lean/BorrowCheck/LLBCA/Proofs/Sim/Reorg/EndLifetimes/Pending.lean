@@ -10,7 +10,7 @@ noncomputable def Value.pendingCount
   | .lit _ => 0
   | .var _ v => v.pendingCount Alpha
   | .tuple vs => Values.pendingCount Alpha vs
-  | .mutLoan _ α₀ α _ _ =>
+  | .mutLoan _ _ α₀ α _ _ =>
       (if α₀ ∈ Alpha then 1 else 0) +
       (if α ∈ Alpha then 1 else 0)
   | .mutBorrow _ α₀ α _ v =>
@@ -153,7 +153,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
           simp only [Value.depth, Value.adt.sizeOf_spec] at hdepth ⊢
           omega
         · rfl
-    | mutLoan ℓ α₀ α τ_f τs =>
+    | mutLoan vis ℓ α₀ α τ_f τs =>
         by_cases hα₀ : α₀ ∈ Alpha
         · simp [Value.pendingCount, Value.noLifetimeFor, hα₀]
         · by_cases hα : α ∈ Alpha
@@ -377,11 +377,13 @@ theorem Value.noLifetimeFor_noHardPending
 
 inductive Value.PendingHead
     (Alpha : Finset Lifetime) (target : Value) : Prop where
-  | mutLoanFixed :
-      target = .mutLoan ℓ α₀ α τ_f τs →
+  | mutLoanFixed : ∀ {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      target = .mutLoan vis ℓ α₀ α τ_f τs →
       α₀ ∈ Alpha → PendingHead Alpha target
-  | mutLoanCurrent :
-      target = .mutLoan ℓ α₀ α τ_f τs →
+  | mutLoanCurrent : ∀ {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      target = .mutLoan vis ℓ α₀ α τ_f τs →
       α ∈ Alpha → PendingHead Alpha target
   | mutBorrowFixed :
       target = .mutBorrow ℓ α₀ α τ_p v →
@@ -495,7 +497,7 @@ theorem Value.pendingCount_pos_ready_read
         exact ⟨.field i :: Q, r,
           .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr,
           hp, hf⟩
-    | mutLoan ℓ α₀ α τ_f τs =>
+    | mutLoan vis ℓ α₀ α τ_f τs =>
         by_cases hα₀ : α₀ ∈ Alpha
         · exact ⟨[], _, .base rfl rfl,
             .mutLoanFixed rfl hα₀, trivial⟩

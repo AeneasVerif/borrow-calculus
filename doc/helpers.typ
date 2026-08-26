@@ -535,7 +535,7 @@
 
 #let lvi32(n) = $#n$
 
-#let avml(l, a0, a, t_f, ts) = $#kw("ML") thin #l thin #a0 thin #a thin #t_f thin #ts$
+#let avml(vis, l, a0, a, t_f, ts) = $#kw("ML") thin #vis thin #l thin #a0 thin #a thin #t_f thin #ts$
 
 #let avvml(a0, a, v, t_f, ts) = $#kw("VML") thin #a0 thin #a thin #v thin #t_f thin #ts$
 

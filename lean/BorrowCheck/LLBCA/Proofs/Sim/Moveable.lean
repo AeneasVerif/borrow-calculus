@@ -201,20 +201,25 @@ theorem Forgettable.isMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
 
 theorem toBC_adt_inv {v : Value} {T : String} {αs : List (Option Lifetime)}
     {τs : List BC.Value} (h : ToBC v (.adt T αs τs)) :
-    ∃ (n? : Option Nat) (vs : List Value),
-      v = .adt T n? false αs τs vs := by
+    (∃ (n? : Option Nat) (vs : List Value),
+      v = .adt T n? false αs τs vs) ∨
+    v.HiddenMutLoan (.adt T αs τs) := by
   cases h with
   | adt hv hτ =>
       injection hτ with hT hα hτ'
       subst hT
       subst hα
       subst hτ'
-      exact ⟨_, _, hv⟩
+      exact Or.inl ⟨_, _, hv⟩
+  | mutLoanHidden hv hτ =>
+      /- ToBc-MutLoan-Hidden: the loan vanishes from the BC view, so the image is
+         the latest future view, which may itself be a folded ADT. -/
+      exact Or.inr ⟨_, _, _, _, _, hv, hτ.symm⟩
   | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | tuple _ hτ _ _ => simp at hτ
   | box _ _ hτ => simp at hτ
-  | mutLoan _ hτ => simp at hτ
+  | mutLoanVisible _ hτ => simp at hτ
   | mutBorrow _ _ hτ => simp at hτ
   | deadMutBorrow _ hτ => simp at hτ
   | virtualMutLoan _ hτ => simp at hτ
@@ -355,13 +360,21 @@ theorem hasType_isMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {μ τ : BC
         | deadShrBorrow hv _ => subst hv; simp only [Value.isMoveable]
         | box hv _ _ => subst hv; simp only [Value.isMoveable]
         | bot hv _ => subst hv; simp only [Value.isMoveable]
-        | mutLoan hv hτ =>
+        | mutLoanVisible hv hτ =>
+            /- ToBc-MutLoan-Visible: BC sees the loan wrapper, so the BC
+               moveability inversion for a mutable loan applies. -/
             subst hv; subst hτ
             rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, _⟩
             · exact hescape hf
             · rcases hβ with hnone | hdead
               · simp at hnone
               · exact absurd hal.2.1 (hΓ.not_live_of_dead hdead)
+        | mutLoanHidden hv hτ =>
+            /- ToBc-MutLoan-Hidden: a hidden loan's current lifetime is dead by
+               well-formedness while `Value.AllValidLifetimes` makes it live in the
+               same `Γ`, so this source cannot occur here. -/
+            subst hv; subst hτ
+            exact absurd hal.2.1 (hΓ.not_live_of_dead (hwf.2.1 rfl))
         | virtualMutLoan hv hτ =>
             subst hv; subst hτ
             rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hβ, _⟩

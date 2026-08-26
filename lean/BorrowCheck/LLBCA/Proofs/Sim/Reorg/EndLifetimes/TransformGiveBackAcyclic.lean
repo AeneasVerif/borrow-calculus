@@ -6,21 +6,21 @@ namespace BorrowCheck.LLBCA
 
 theorem Env.giveBack_sameOuter_movedEdge
     {Ω : Env} {π_l : BC.Path}
-    {ℓ₀ k k' : LoanId} {α₀ α_l γ₀ : Lifetime}
+    {vis₀ : Bool} {ℓ₀ k k' : LoanId} {α₀ α_l γ₀ : Lifetime}
     {γ : Option Lifetime}
     {τ_f σ_p : BC.Value} {τs : List BC.Value}
     {current : Value}
     {sourceOuter targetOuter targetInner : BC.Path}
     {Q' R : BC.PathElems}
     (hloan : EnvRead Ω π_l
-      (.mutLoan ℓ₀ α₀ α_l τ_f τs))
+      (.mutLoan vis₀ ℓ₀ α₀ α_l τ_f τs))
     (hsourceOuter : EnvRead Ω sourceOuter
       (.mutBorrow k γ₀ γ σ_p current))
     (houterSame : targetOuter = sourceOuter)
     (hinnerNested :
       targetInner = targetOuter ++ (.deref :: R))
     (htargetMoved :
-      targetInner = π_l ++ (.loan :: Q'))
+      targetInner = π_l ++ Q')
     (hforward : BorrowDep Ω ℓ₀ k') :
     BorrowDep Ω k k' := by
   have houterPrefixLoan :
@@ -29,14 +29,14 @@ theorem Env.giveBack_sameOuter_movedEdge
     rw [htargetMoved] at hinnerNested
     have houterTargetPrefix :
         BC.Path.IsPrefix sourceOuter
-          (π_l ++ (.loan :: Q')) :=
+          (π_l ++ Q') :=
       ⟨(congrArg BC.Path.pos hinnerNested).symm,
         by
           have hp := congrArg BC.Path.projs hinnerNested
           exact ⟨.deref :: R, hp.symm⟩⟩
     have hπlTarget :
-        BC.Path.IsPrefix π_l (π_l ++ (.loan :: Q')) :=
-      ⟨rfl, ⟨.loan :: Q', rfl⟩⟩
+        BC.Path.IsPrefix π_l (π_l ++ Q') :=
+      ⟨rfl, ⟨Q', rfl⟩⟩
     have hpaths :=
       List.prefix_or_prefix_of_prefix
         houterTargetPrefix.2 hπlTarget.2
@@ -69,7 +69,7 @@ theorem Env.giveBack_sameOuter_movedEdge
 theorem Env.giveBack_directBorrowDepOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : BC.Path}
-    {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
+    {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
     {α_b β : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {source target : Value}
@@ -77,11 +77,12 @@ theorem Env.giveBack_directBorrowDepOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ₀ α₀ α_b τ_p source))
     (hloan : EnvRead Ω π_l
-      (.mutLoan ℓ₀ α₀ α_l τ_f τs))
+      (.mutLoan vis₀ ℓ₀ α₀ α_l τ_f τs))
     (hwrite_b : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
+    {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
-      (.fakeMutLoan β target) Ω₂)
+      (if vis_l then Value.fakeMutLoan β target else target) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ source target)
     {ℓ ℓ' : LoanId}
     (hdep : DirectBorrowDep Ω₂ ℓ ℓ') :
@@ -97,7 +98,7 @@ theorem Env.giveBack_directBorrowDepOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     have hp' := List.append_cancel_left (as := π_b.projs) hp
     exact List.cons.inj hp' |>.2
   cases hdep with
-  | @mutLoan π Q sourceId targetId γ₀ γ
+  | @mutLoan π Q vis sourceId targetId γ₀ γ
       δ₀ δ σ_p σ_f σs current hs ht houter hinner =>
       subst sourceId
       subst targetId
@@ -107,7 +108,7 @@ theorem Env.giveBack_directBorrowDepOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
           hwrite_b hwrite_l hlinks houter
       have htargetInner :=
         houter.append (.derefMutBorrow rfl rfl hinner)
-      obtain ⟨sourceInner, ζ, ζs, hsourceInner,
+      obtain ⟨sourceInner, vis_s, ζ, ζs, hsourceInner,
           hle, hfuture, hinnerRet⟩ :=
         Env.giveBack_mutLoanOrigin hborrow hwrite_b hwrite_l
           hlinks htargetInner
@@ -144,14 +145,14 @@ theorem Env.giveBack_directBorrowDepOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
           | same hinnerEq =>
               have hinnerPath :
                   sourceInner =
-                    π_l ++ (.loan :: R') ++ (.deref :: Q) := by
+                    π_l ++ R' ++ (.deref :: Q) := by
                 rw [← hinnerEq, htargetMoved]
                 rfl
               have hπlPrefix :
                   BC.Path.IsPrefix π_l sourceInner := by
                 rw [hinnerPath]
                 exact ⟨rfl,
-                  ⟨.loan :: R' ++ (.deref :: Q), by
+                  ⟨R' ++ (.deref :: Q), by
                     simp [List.append_assoc]⟩⟩
               have heq :=
                 hloan.mutLoan_prefix_eq hsourceInner hπlPrefix
@@ -160,13 +161,13 @@ theorem Env.giveBack_directBorrowDepOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
               simp at hp
           | moved hsourceMoved' htargetMoved' hbranches' =>
               rw [htargetMoved] at houter
-              have houterLocal :=
-                hwrite_l.read_written.fakeMutLoan_inner_read houter
+              obtain ⟨R₀, rfl, houterLocal⟩ :=
+                hwrite_l.read_written.givenBack_inner_read houter (by simp)
               have hedge : target.BorrowEdge ℓ ℓ' :=
                 .mutLoan houterLocal hinner
               cases hlinks.borrowEdgeOrigin hD
                 (hwf.readValue hborrow).2.2.1 hsourceUnique hedge with
-              | @mutLoan A B η₀ η κ_p sourceCurrent
+              | @mutLoan A B vis_s η₀ η κ_p sourceCurrent
                   θ₀ θ κ_f κs hsourceOuterLocal hsourceInnerLocal =>
                   exact Relation.TransGen.single
                     (.mutLoan rfl rfl
@@ -228,14 +229,14 @@ theorem Env.giveBack_directBorrowDepOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
           | same hinnerEq =>
               have hinnerPath :
                   sourceInner =
-                    π_l ++ (.loan :: R') ++ (.deref :: Q) := by
+                    π_l ++ R' ++ (.deref :: Q) := by
                 rw [← hinnerEq, htargetMoved]
                 rfl
               have hπlPrefix :
                   BC.Path.IsPrefix π_l sourceInner := by
                 rw [hinnerPath]
                 exact ⟨rfl,
-                  ⟨.loan :: R' ++ (.deref :: Q), by
+                  ⟨R' ++ (.deref :: Q), by
                     simp [List.append_assoc]⟩⟩
               have heq :=
                 hloan.mutLoan_prefix_eq hsourceInner hπlPrefix
@@ -244,13 +245,13 @@ theorem Env.giveBack_directBorrowDepOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
               simp at hp
           | moved hsourceMoved' htargetMoved' hbranches' =>
               rw [htargetMoved] at houter
-              have houterLocal :=
-                hwrite_l.read_written.fakeMutLoan_inner_read houter
+              obtain ⟨R₀, rfl, houterLocal⟩ :=
+                hwrite_l.read_written.givenBack_inner_read houter (by simp)
               have hedge : target.BorrowEdge ℓ ℓ' :=
                 .mutBorrow houterLocal hinner
               cases hlinks.borrowEdgeOrigin hD
                 (hwf.readValue hborrow).2.2.1 hsourceUnique hedge with
-              | @mutLoan A B η₀ η κ_p sourceCurrent
+              | @mutLoan A B vis_s η₀ η κ_p sourceCurrent
                   θ₀ θ κ_f κs hsourceOuterLocal hsourceInnerLocal =>
                   exact Relation.TransGen.single
                     (.mutLoan rfl rfl
@@ -269,7 +270,7 @@ theorem Env.giveBack_directBorrowDepOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
 theorem Env.giveBack_borrowAcyclic {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : BC.Path}
-    {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
+    {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
     {α_b β : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {source target : Value}
@@ -278,11 +279,12 @@ theorem Env.giveBack_borrowAcyclic {Δ : TyVarCtx}
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ₀ α₀ α_b τ_p source))
     (hloan : EnvRead Ω π_l
-      (.mutLoan ℓ₀ α₀ α_l τ_f τs))
+      (.mutLoan vis₀ ℓ₀ α₀ α_l τ_f τs))
     (hwrite_b : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
+    {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
-      (.fakeMutLoan β target) Ω₂)
+      (if vis_l then Value.fakeMutLoan β target else target) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ source target) :
     Env.BorrowAcyclic Ω₂ :=
   hacyc.of_direct_origin (fun hdep =>
@@ -298,8 +300,9 @@ theorem Env.giveBack_shrBorrowOrigin {Δ : TyVarCtx}
       (.mutBorrow ℓ₀ α₀ α_b τ_p source))
     (hwrite_b : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
+    {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
-      (.fakeMutLoan β target) Ω₂)
+      (if vis_l then Value.fakeMutLoan β target else target) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ source target)
     {ℓ : LoanId} {P : Projs} {γ₀ : Lifetime}
     {τ₀ : BC.Value} {γ : Option Lifetime} {τ : BC.Value}
@@ -318,12 +321,14 @@ theorem Env.giveBack_shrBorrowOrigin {Δ : TyVarCtx}
       hwrite_b.returnBorrow_shrBorrowOrigin hsource,
       .refl rfl, .refl rfl, .same rfl⟩
   · obtain ⟨R, rfl, hinner⟩ :=
-      hnew.fakeMutLoan_inner_return (by simp)
+      hnew.givenBack_inner_return (by simp)
     obtain ⟨R₀, δ, σ, hsource, hbranches, hle, hsub⟩ :=
       hlinks.sharedBorrowOrigins.read hinner
     exact ⟨π_b ++ (.deref :: R₀), δ, σ,
       hborrow.append (.derefMutBorrow rfl rfl hsource),
-      hle, hsub, .moved rfl hπ hbranches.symm⟩
+      hle, hsub, .moved rfl hπ
+        ((PathElems.branches_givenBack vis_l R).trans
+          hbranches.symm)⟩
   · exact (hwriteOld.shrBorrow_not_ancestor hS).elim
 
 theorem Env.giveBack_noHardShrBorrow {Δ : TyVarCtx}
@@ -335,8 +340,9 @@ theorem Env.giveBack_noHardShrBorrow {Δ : TyVarCtx}
       (.mutBorrow ℓ₀ α₀ α_b τ_p source))
     (hwrite_b : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
+    {vis_l : Bool}
     (hwrite_l : EnvWrite Ω₁ π_l
-      (.fakeMutLoan β target) Ω₂)
+      (if vis_l then Value.fakeMutLoan β target else target) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ source target)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
     Ω₂.NoHardShrBorrow Alpha := by

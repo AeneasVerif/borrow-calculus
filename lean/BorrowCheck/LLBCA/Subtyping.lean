@@ -95,9 +95,9 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-MutableLoan -/
   | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
-      {ℓ : LoanId} {α₀ α : Lifetime} {β : Option Lifetime}
+      {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {β : Option Lifetime}
       {τ_f τ_view : BC.Value} {τ_seq : List BC.Value},
-      v = .mutLoan ℓ α₀ α τ_f τ_seq →
+      v = .mutLoan vis ℓ α₀ α τ_f τ_seq →
       LftLe Γ (some α₀) β →
       τ_view ∈ τ_f :: τ_seq →
       BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ →
@@ -304,13 +304,17 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → Finset LoanId → Val
       Subtype D Δ Γ Λ v v'
   /-- Subtype-MutableLoan -/
   | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
-      {ℓ : LoanId} {α₀ α β : Lifetime}
+      {vis vis' : Bool} {ℓ : LoanId} {α₀ α β : Lifetime}
       {τ_f : BC.Value} {τ_seq τ'_seq : List BC.Value},
-      v = .mutLoan ℓ α₀ α τ_f τ_seq →
-      v' = .mutLoan ℓ α₀ β τ_f τ'_seq →
+      v = .mutLoan vis ℓ α₀ α τ_f τ_seq →
+      v' = .mutLoan vis' ℓ α₀ β τ_f τ'_seq →
       LftLe Γ (some α) (some β) →
       List.IsPrefix τ_seq τ'_seq →
       subtypeSequence D Δ Γ τ_f τ'_seq →
+      /- The two visibilities are unconstrained relative to one another; hiding a
+         loan is allowed exactly when the result stays well formed, i.e. when the
+         target's current lifetime is dead. -/
+      (vis' = false → LftDead Γ (some β)) →
       Subtype D Δ Γ Λ v v'
   /-- Subtype-VirtualMutableLoan -/
   | virtualMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
@@ -547,9 +551,9 @@ inductive Forgettable :
       Forgettable D Δ Γ inside v
   /-- Forgettable-MutableLoan -/
   | mutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
-      {v : Value} {ℓ : LoanId} {β₀ β : Lifetime}
+      {v : Value} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
       {τ_f : BC.Value} {τ_seq : List BC.Value},
-      v = .mutLoan ℓ β₀ β τ_f τ_seq →
+      v = .mutLoan vis ℓ β₀ β τ_f τ_seq →
       BC.Forgettable D Δ.toBC Γ inside
         (.mutLoan (some β) (latestFuture τ_f τ_seq)) →
       Forgettable D Δ Γ inside v

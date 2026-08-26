@@ -2172,7 +2172,7 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (BC.Forgettable.addLive hD hfresh hwb
             (BC.Value.AllLive.not_mem_lifetimes hfresh hall) hforget)
   case mutLoan =>
-    intro inside v ℓ β₀ β τ_f τs hv hforget hal hwf
+    intro inside v vis ℓ β₀ β τ_f τs hv hforget hal hwf
     subst hv
     simp only [Value.WellFormed] at hwf
     have hlatest : BC.Value.AllLive Γ (latestFuture τ_f τs) :=
@@ -2184,7 +2184,7 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact .mutLoan rfl
       (BC.Forgettable.addLive hD hfresh
         (BC.Value.WellFormed.mutLoan_iff.mpr
-          (BC.Value.WellFormed.latestFuture hwf.2.2.1 hwf.2.2.2))
+          (BC.Value.WellFormed.latestFuture hwf.2.2.2.1 hwf.2.2.2.2))
         (BC.Value.AllLive.not_mem_lifetimes hfresh hall) hforget)
   case virtualMutLoan =>
     intro inside v v_inner β₀ β τ_f τs hv hforget
@@ -2317,12 +2317,17 @@ theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
               have hlt := Values.getElem_sizeOf_lt vs i hi
               simp only [Value.adt.sizeOf_spec] at hsize
               omega
-        | mutLoan ℓ α₀ β τ_f τs =>
+        | mutLoan vis ℓ α₀ β τ_f τs =>
+            /- The new well-formedness conjunct is the implication
+               `vis = false → dead(β)`; re-abstract it and transport its
+               conclusion, exactly as for a dead borrow's lifetime. -/
             exact ⟨BC.LftLe.addLive_of_ne hfresh
               (BC.LftLiveOpt.ne_fresh hfresh hal.1) h.1,
-              subtypeSequence.addLive hD hfresh h.2.2.1 hal.2.2.1
-                hal.2.2.2 h.2.1,
-              h.2.2.1, h.2.2.2⟩
+              fun hvis => BC.LftDead.addLive_of_ne hfresh
+                (BC.LftLiveOpt.ne_fresh hfresh hal.2.1) (h.2.1 hvis),
+              subtypeSequence.addLive hD hfresh h.2.2.2.1 hal.2.2.1
+                hal.2.2.2 h.2.2.1,
+              h.2.2.2.1, h.2.2.2.2⟩
         | mutBorrow ℓ α₀ β τ_p v =>
             exact ⟨BC.LftLe.addLive_of_ne hfresh
               (BC.LftLiveOpt.ne_fresh hfresh hal.2.1) h.1,
@@ -2753,7 +2758,7 @@ theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
     exact Value.WellFormed.addLive h.declsWf hfresh h.tyVarsFrozen
       (h.allLive p hp)
       (h.bindingsWf p hp)
-  · intro π_l ℓ α_l₀ α_l τ_f τs hloan
+  · intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur,
       hborrow, hdisj, hrel⟩ := h.mlToMb hloan
     have hall := h.allLive_read hloan
@@ -2764,11 +2769,11 @@ theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env
         (h.toWellFormed.wellFormed_read hborrow).2.2.2
         hall.2.2.1 halb.2.2.1 hrel⟩
   · intro π_b ℓ α_b₀ α_b τ_p v_cur hborrow
-    obtain ⟨π_l, α_l₀, α_l, τ_f, τs,
+    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hdisj, hrel⟩ := h.mbToMl hborrow
     have hall := h.allLive_read hloan
     have halb := h.allLive_read hborrow
-    exact ⟨π_l, α_l₀, α_l, τ_f, τs,
+    exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hdisj,
       relatedMutb.addLive h.declsWf hfresh
         (h.toWellFormed.wellFormed_read hborrow).2.2.2

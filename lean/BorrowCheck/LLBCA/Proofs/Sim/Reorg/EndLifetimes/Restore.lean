@@ -139,7 +139,7 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet
             omega)
             (Values.AllValidLifetimes.get hall i hi)
             (Values.noLifetimeFor_get hnone i hi) rfl)
-    | mutLoan ℓ α₀ α τ_f τs =>
+    | mutLoan vis ℓ α₀ α τ_f τs =>
         simp only [Value.noLifetimeFor] at hnone
         exact ⟨hall.2.1, hnone.2⟩
     | mutBorrow ℓ α₀ α τ_p w =>
@@ -237,7 +237,7 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet_of_noHard
             omega)
             (Values.AllValidLifetimes.get hall i hi)
             (Values.NoHardPending.get hhard i hi) rfl)
-    | mutLoan ℓ α₀ α τ_f τs =>
+    | mutLoan vis ℓ α₀ α τ_f τs =>
         exact ⟨hall.2.1, hhard.2⟩
     | mutBorrow ℓ α₀ α τ_p w =>
         change w.MutLoansLive (Γ.killSet Alpha)
@@ -335,17 +335,16 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
     {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ α₀ α τ_p v_c))
-    (hfuture : ∀ {π_l : BC.Path} {α_l : Lifetime}
+    (hfuture : ∀ {vis : Bool} {π_l : BC.Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
-      EnvRead Ω π_l (.mutLoan ℓ α₀ α_l τ_f τs) →
+      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
       HasType D Δ (Γ.killSet Alpha) v_c τ_f)
-    (hhard : v_c.NoHardPending Alpha)
-    (hmlive : v_c.MutLoansLive (Γ.killSet Alpha)) :
-    ∃ π_l α_l τ_f τs,
-      EnvRead Ω π_l (.mutLoan ℓ α₀ α_l τ_f τs) ∧
+    (hhard : v_c.NoHardPending Alpha) :
+    ∃ π_l vis α_l τ_f τs,
+      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) ∧
       BC.Path.Disjoint π_l π_b ∧
       RestoredSequence D Δ (Γ.killSet Alpha) Γ Alpha Ω v_c τ_f τs := by
-  obtain ⟨π_l, α_l₀, α_l, τ_f, τs,
+  obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hdisj, hrel⟩ := hinv.2.2.2.2.2.1.mbToMl hborrow
   have hfixed : α_l₀ = α₀ := hrel.1
   subst α_l₀
@@ -354,7 +353,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
       subtypeSequence D Δ (Γ.killSet Alpha)
         τ_c (τ_f :: τs) :=
     ⟨hcurrent,
-      (hinv.2.2.2.2.2.1.wellFormed_read hloan).2.1⟩
+      (hinv.2.2.2.2.2.1.wellFormed_read hloan).2.2.1⟩
   have hvalueWf :=
     (hinv.2.2.2.2.2.1.wellFormed_read hborrow).2.2.1
   have hvalueValid :=
@@ -364,7 +363,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
       (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))
   have hloanValid :=
     hinv.2.2.2.1.read hloan
-  obtain ⟨v_f, hsequence, hto_f, hwf_f, hml_f,
+  obtain ⟨v_f, hsequence, hto_f, hwf_f,
       hvalidOut, hclean_f⟩ :=
     transportSubtypeSequenceBackward
       hinv.2.2.2.2.2.1.declsWf
@@ -372,7 +371,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
         hinv.2.1 hinv.1)
       (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
       Finset.Subset.rfl hroot.loanSet_subset
-      hmlive hvalueWf hto_c
+      hvalueWf hto_c
       (BC.LftCtx.UpClosed.killSet Alpha hinv.1.2)
       (fun _ hx => hx.1) hvalueValid
       (by
@@ -387,7 +386,14 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
   have hcleanOut : v_f.NoHardPending Alpha :=
     hclean_f Alpha hhard
       (fun δ hδ => BC.LftCtx.dead_killSet hδ)
-  exact ⟨π_l, α_l, τ_f, τs, hloan, hdisj,
+  /- The transport no longer reports `MutLoansLive`, because it may answer a BC
+     step by hiding a loan. It is recovered here from the transported value's own
+     validity in `Γ` together with the absence of hard pending obligations: a loan
+     that survives in `Γ.killSet Alpha` mentions no lifetime of `Alpha`, so it is
+     still live there. -/
+  have hml_f : v_f.MutLoansLive (Γ.killSet Alpha) :=
+    hvalidOut.mutLoansLive_killSet_of_noHard hcleanOut
+  exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj,
     ⟨v_f, hsequence, by
         simpa [latestFuture] using hto_f,
       hwf_f, hml_f, hvalidOut, hcleanOut,
@@ -402,8 +408,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
     (hread : EnvRead Ω π
       (.virtualMutLoan α₀ α v τ_f τs))
     (hα₀ : α₀ ∈ Alpha)
-    (hhard : v.NoHardPending Alpha)
-    (hmlive : v.MutLoansLive (Γ.killSet Alpha)) :
+    (hhard : v.NoHardPending Alpha) :
     RestoredSequence D Δ (Γ.killSet Alpha) Γ Alpha Ω v τ_f τs := by
   have hwf :=
     hinv.2.2.2.2.2.1.wellFormed_read hread
@@ -422,7 +427,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
   have hroot :=
     hread.append
       (Read.virtualMutLoan rfl rfl (Read.base rfl rfl))
-  obtain ⟨v_f, hsequence, hto_f, hwf_f, hml_f,
+  obtain ⟨v_f, hsequence, hto_f, hwf_f,
       hvalidOut, hclean_f⟩ :=
     transportSubtypeSequenceBackward
       hinv.2.2.2.2.2.1.declsWf
@@ -430,7 +435,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
         hinv.2.1 hinv.1)
       (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
       Finset.Subset.rfl hroot.loanSet_subset
-      hmlive hwf.1 hto_v
+      hwf.1 hto_v
       (BC.LftCtx.UpClosed.killSet Alpha hinv.1.2)
       (fun _ hx => hx.1) hvalid.2.2.1
       (by
@@ -445,6 +450,10 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
   have hcleanOut : v_f.NoHardPending Alpha :=
     hclean_f Alpha hhard
       (fun δ hδ => BC.LftCtx.dead_killSet hδ)
+  /- As in `restore_mutBorrow`: recover `MutLoansLive` from the transported
+     value's validity in `Γ` and its lack of hard pending obligations. -/
+  have hml_f : v_f.MutLoansLive (Γ.killSet Alpha) :=
+    hvalidOut.mutLoansLive_killSet_of_noHard hcleanOut
   exact ⟨v_f, hsequence, by
       simpa [latestFuture] using hto_f,
     hwf_f, hml_f, hvalidOut, hcleanOut,
