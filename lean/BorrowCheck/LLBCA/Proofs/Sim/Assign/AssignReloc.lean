@@ -589,7 +589,7 @@ inductive Value.AssignmentSafe : Value → Prop where
   -- `True`.  Guarding by `cons = true` keeps the two sides in step.
   | adt :
       (cons = true → ∀ i (hi : i < vs.length), AssignmentSafe vs[i]) →
-      AssignmentSafe (.adt T n? cons αs τs βs τs' vs)
+      AssignmentSafe (.adt T n? cons αs τs vs)
   | botNone : AssignmentSafe (.bot none τ)
   | botSome : AssignmentSafe v → AssignmentSafe (.bot (some v) τ)
 
@@ -712,7 +712,7 @@ theorem Value.assignmentSafe_of_forgettable {Δ : TyVarCtx}
         Value.assignmentSafe_of_forgettable hΓ
           (Values.WellFormed.get hwf.2.1 i hi)
           (hfields i hi)
-          (Values.AllValidLifetimes.get hal.2.2.2.2 i hi))
+          (Values.AllValidLifetimes.get hal.2.2 i hi))
 termination_by sizeOf v
 decreasing_by
   all_goals subst_vars
@@ -787,8 +787,8 @@ theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Va
           exact .botSome
             (Value.assignmentSafe_of_forgettable
               hΓ hwf.2.2.1 hwf.1 hal)
-  | adt T n? cons αs τs βs τs' vs =>
-      obtain ⟨⟨_, _, _, _, nn, hnn, _, _⟩, hfieldsWf⟩ := hwf
+  | adt T n? cons αs τs vs =>
+      obtain ⟨⟨_, _, _, nn, hnn, _, _⟩, hfieldsWf⟩ := hwf
       refine .adt (fun hcons i hi => ?_)
       obtain ⟨n, hn⟩ : ∃ n, n? = some n := ⟨nn, hnn⟩
       subst hn
@@ -796,7 +796,7 @@ theorem Value.assignmentSafe_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {v : Va
       simp only [Value.toBC, BC.Value.AssignmentSafe] at hmove
       exact Value.assignmentSafe_of_wellFormed hΓ
         (Values.WellFormed.get hfieldsWf.1 i hi)
-        (Values.AllValidLifetimes.get hal.2.2.2.2 i hi)
+        (Values.AllValidLifetimes.get hal.2.2 i hi)
         (hmove vs[i].toBC
           (List.mem_map.mpr ⟨vs[i], List.getElem_mem hi, rfl⟩))
 termination_by sizeOf v
@@ -1343,7 +1343,7 @@ theorem reloc_disj_reflect_matching {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
               ⟨a, b, c, d, e, hx⟩ |
               ⟨x, σ, hx⟩ |
               ⟨vs, hx⟩ |
-              ⟨T_f, n?_f, cons_f, αs_f, τs_f, βs_f, τs'_f, vs_f, hx⟩ |
+              ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, hx⟩ |
               ⟨α, x, hx⟩
             · simp at hx
             · simp at hx
@@ -1465,8 +1465,8 @@ theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
       (∀ x τ, r ≠ .bot (some x) τ) ∧
       (∀ vs, r ≠ .tuple vs) ∧
       (∀ α x, r ≠ .fakeMutLoan α x) ∧
-      (∀ T n? cons αs τs βs τs' vs,
-        r ≠ .adt T n? cons αs τs βs τs' vs))
+      (∀ T n? cons αs τs vs,
+        r ≠ .adt T n? cons αs τs vs))
     (hnotBot : ∀ x τ, r ≠ .bot x τ)
     (hread : EnvRead Ω σ r)
     (hshift : σ' = ⟨σ.pos + 1, σ.projs⟩)
@@ -1500,13 +1500,13 @@ theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
           ⟨a, b, c, d, e, hx⟩ |
           ⟨x, τ, hx⟩ |
           ⟨vs, hx⟩ |
-          ⟨T_f, n?_f, cons_f, αs_f, τs_f, βs_f, τs'_f, vs_f, hx⟩ |
+          ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, hx⟩ |
           ⟨α, x, hx⟩
         · exact absurd hx (hnd.1 x)
         · exact absurd hx (hnd.2.1 a b c d e)
         · exact absurd hx (hnd.2.2.1 x τ)
         · exact absurd hx (hnd.2.2.2.1 vs)
-        · exact absurd hx (hnd.2.2.2.2.2 T_f n?_f cons_f αs_f τs_f βs_f τs'_f vs_f)
+        · exact absurd hx (hnd.2.2.2.2.2 T_f n?_f cons_f αs_f τs_f vs_f)
         · exact absurd hx (hnd.2.2.2.2.1 α x)
   simp only [BC.Path.Disjoint, BC.Path.IsPrefix]
   constructor
@@ -1532,15 +1532,15 @@ theorem reloc_disj_reflect_simple {Ω : Env}
       (∀ x τ, r₁ ≠ .bot (some x) τ) ∧
       (∀ vs, r₁ ≠ .tuple vs) ∧
       (∀ α x, r₁ ≠ .fakeMutLoan α x) ∧
-      (∀ T n? cons αs τs βs τs' vs,
-        r₁ ≠ .adt T n? cons αs τs βs τs' vs))
+      (∀ T n? cons αs τs vs,
+        r₁ ≠ .adt T n? cons αs τs vs))
     (hnd₂ : (∀ x, r₂ ≠ .box x) ∧
       (∀ a b c d e, r₂ ≠ .mutBorrow a b c d e) ∧
       (∀ x τ, r₂ ≠ .bot (some x) τ) ∧
       (∀ vs, r₂ ≠ .tuple vs) ∧
       (∀ α x, r₂ ≠ .fakeMutLoan α x) ∧
-      (∀ T n? cons αs τs βs τs' vs,
-        r₂ ≠ .adt T n? cons αs τs βs τs' vs))
+      (∀ T n? cons αs τs vs,
+        r₂ ≠ .adt T n? cons αs τs vs))
     (hnotBot₁ : ∀ x τ, r₁ ≠ .bot x τ)
     (hnotBot₂ : ∀ x τ, r₂ ≠ .bot x τ)
     (h₁ : EnvRead Ω σ₁ r₁)

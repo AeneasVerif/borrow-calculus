@@ -33,7 +33,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | field i =>
           simp [Value.endHardShrBorrows, Value.childAt,
             Values.endHardShrBorrows_eq_map, List.getElem?_map]
-  | adt T n? cns αs τs βs τs' vs =>
+  | adt T n? cns αs τs vs =>
       cases e with
       | var => rfl
       | deref => rfl

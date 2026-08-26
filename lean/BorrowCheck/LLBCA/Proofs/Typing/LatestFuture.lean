@@ -1,5 +1,5 @@
 import BorrowCheck.LLBCA.Typing
-import BorrowCheck.LLBCA.Proofs.Typing.ToBC
+import BorrowCheck.LLBCA.Proofs.WellFormed
 
 namespace BorrowCheck.LLBCA
 
@@ -63,17 +63,17 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
   | adt hv hτ =>
       subst hv
       subst hτ
-      exact ⟨hal.2.2.1, BC.Values.AllLive.of_get (fun i hi =>
-        hal.2.2.2.1 _ (List.getElem_mem hi))⟩
+      exact ⟨hal.1, BC.Values.AllLive.of_get (fun i hi =>
+        hal.2.1 _ (List.getElem_mem hi))⟩
   | cons hv hlen htos hτ ih =>
       subst hv
       subst hτ
-      exact ⟨hal.2.2.1,
+      exact ⟨hal.1,
         BC.Values.AllLive.of_get (fun i hi =>
-          hal.2.2.2.1 _ (List.getElem_mem hi)),
+          hal.2.1 _ (List.getElem_mem hi)),
         BC.Values.AllLive.of_get (fun i hi =>
           ih i (by grind)
-            (Values.AllValidLifetimes.get hal.2.2.2.2 i (by grind)))⟩
+            (Values.AllValidLifetimes.get hal.2.2 i (by grind)))⟩
   | mutLoan hv hτ =>
       subst hv
       subst hτ

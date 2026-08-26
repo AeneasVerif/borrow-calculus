@@ -73,8 +73,8 @@ theorem writeRead_ancestor_descendable
     (∃ vs, mid = .tuple vs) ∨
     (∃ k α inner, mid = .shrLoan k α inner) ∨
     (∃ α inner, mid = .fakeMutLoan α inner) ∨
-    (∃ T n? cons αs τs βs τs' vs,
-      mid = .adt T n? cons αs τs βs τs' vs) := by
+    (∃ T n? cons αs τs vs,
+      mid = .adt T n? cons αs τs vs) := by
   obtain ⟨suffix, rfl⟩ := hprefix
   obtain ⟨mid', hleft, hright⟩ := haccess.split
   have heq := Read.det hleft.toRead hmid
@@ -102,7 +102,7 @@ theorem writeRead_ancestor_descendable
 
       | fieldAdt hv hlookup hP hinner =>
           exact Or.inr (Or.inr (Or.inr
-            (Or.inr (Or.inr (Or.inr ⟨_, _, _, _, _, _, _, _, hv⟩)))))
+            (Or.inr (Or.inr (Or.inr ⟨_, _, _, _, _, _, hv⟩)))))
 
 theorem placeEval_shared_read
     {Γ : LftCtx} {Ω : Env} {π π' : Path}
@@ -349,7 +349,7 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       subst hv
       subst hP
       subst hPi
-      obtain ⟨αs₀, τs₀, ws, rfl, hlen, htos⟩ := toBC_cons_inv hto
+      obtain ⟨ws, rfl, hlen, htos⟩ := toBC_cons_inv hto
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       have hiWs : f < ws.length := by omega
       have htoComponent := htos f hiWs hi
@@ -357,7 +357,7 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       obtain ⟨out, hpe, htoOut, hup⟩ :=
         ih hcapa ws[f] (pre ++ [PathElem.field f])
           (Values.WellFormed.get hwf.2.1 f hiWs)
-          (Values.AllValidLifetimes.get hal.2.2.2.2 f hiWs)
+          (Values.AllValidLifetimes.get hal.2.2 f hiWs)
           htoComponent
       exact ⟨out, by
         simpa [List.append_assoc] using
@@ -365,7 +365,7 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
             (Ω := Ω) (π := pre) rfl
             (List.getElem?_eq_getElem hiWs) rfl hpe,
         htoOut, .step rfl (by simp [Value.childAt]) (fun hv _ => by
-            injection hv with _ hn hc _ _ _ _ _
+            injection hv with _ hn hc _ _ _
             subst hn
             subst hc
             exact ⟨rfl, rfl⟩) hup⟩
@@ -701,7 +701,7 @@ theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
                 simp [List.getElem_set_ne (fun h => hji h.symm)]))
       | _ => simp_all
 
-  | @fieldAdt _ _ _ component target T n? consFlag αs βs τs τs' vs
+  | @fieldAdt _ _ _ component target T n? consFlag αs τs vs
       index _ _ hroot hlookup hPi hout hwriteInner ih =>
       subst hroot
       subst hout
@@ -715,7 +715,7 @@ theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
         exact hpath.adt_cons
       subst hcons
       cases hread with
-      | @fieldAdt _ readComponent _ _ _ _ _ _ _ _ readValues
+      | @fieldAdt _ readComponent _ _ _ _ _ _ readValues
           readIndex _ readPi hroot' hlookup' hPi' hreadInner =>
           injection hroot'
           subst_vars

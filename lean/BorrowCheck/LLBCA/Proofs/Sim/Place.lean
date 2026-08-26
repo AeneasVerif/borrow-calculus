@@ -102,10 +102,10 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       Pi = .field i :: Q →
       WriteRead v_i Q out → WriteRead v Pi out
   | fieldAdt : ∀ {v v_i out : Value} {T : String} {n? : Option Nat}
-      {cons : Bool} {αs βs : List (Option Lifetime)}
-      {τs τs' : List BC.Value} {vs : List Value}
+      {cons : Bool} {αs : List (Option Lifetime)}
+      {τs : List BC.Value} {vs : List Value}
       {i : Nat} {Pi Q : PathElems},
-      v = .adt T n? cons αs τs βs τs' vs → vs[i]? = some v_i →
+      v = .adt T n? cons αs τs vs → vs[i]? = some v_i →
       Pi = .field i :: Q →
       WriteRead v_i Q out → WriteRead v Pi out
 
@@ -257,7 +257,7 @@ theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
         rw [hπ]
         simp [List.append_assoc],
         .fieldTuple hv hlookup rfl hread⟩
-  | @fieldAdt π π' v v_i v' T n? cons αs βs τs τs' vs i P Q k
+  | @fieldAdt π π' v v_i v' T n? cons αs τs vs i P Q k
       hv hlookup hP _ ih =>
       intro hk
       obtain ⟨Pi, hπ, hread⟩ := ih hk
@@ -344,7 +344,7 @@ theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
         .fieldTuple hv hlookup rfl hread⟩
       rw [hπ]
       simp [List.append_assoc]
-  | @fieldAdt π π' v v_i v' T n? cons αs βs τs τs' vs i P Q k
+  | @fieldAdt π π' v v_i v' T n? cons αs τs vs i P Q k
       hv hlookup hP _ ih =>
       intro hk
       obtain ⟨Pi, hπ, hread⟩ := ih hk

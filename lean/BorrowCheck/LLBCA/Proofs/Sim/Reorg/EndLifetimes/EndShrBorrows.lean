@@ -36,8 +36,8 @@ noncomputable def Value.endHardShrBorrows
         (some (inner.endHardShrBorrows Alpha))
   | .box inner =>
       .box (inner.endHardShrBorrows Alpha)
-  | .adt T n? cons αs τs βs τs' vs =>
-      .adt T n? cons αs τs βs τs'
+  | .adt T n? cons αs τs vs =>
+      .adt T n? cons αs τs
         (Values.endHardShrBorrows Alpha vs)
   | .bot none τ => .bot none τ
   | .bot (some inner) τ =>
@@ -78,7 +78,7 @@ def Value.NoHardShrBorrow
   | .deadShrBorrow _ _ (some inner) =>
       inner.NoHardShrBorrow Alpha
   | .box inner => inner.NoHardShrBorrow Alpha
-  | .adt _ _ _ _ _ _ _ vs => Values.NoHardShrBorrow Alpha vs
+  | .adt _ _ _ _ _ vs => Values.NoHardShrBorrow Alpha vs
   | .bot none _ => True
   | .bot (some inner) _ =>
       inner.NoHardShrBorrow Alpha
@@ -137,7 +137,7 @@ theorem Values.NoHardShrBorrow.get {Alpha : Finset Lifetime}
               exact ⟨hall head (by simp),
                 ihList (fun w hw => hall w (by simp [hw]))⟩
         exact build vs hcomponents
-    | adt T n? cns αs τs βs τs' vs =>
+    | adt T n? cns αs τs vs =>
         have hcomponents : ∀ w ∈ vs,
             (w.endHardShrBorrows Alpha).NoHardShrBorrow Alpha := by
           intro w hw

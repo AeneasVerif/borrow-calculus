@@ -1253,12 +1253,12 @@ theorem Value.SharedTransform.tuple {Δ : TyVarCtx}
 
 private theorem Value.SharedTransform.adt_shape {target : Value}
     {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat} :
-    (Value.adt T n? cons αs τs βs τs' (vs.set i target)).toBC.shape =
-      (Value.adt T n? cons αs τs βs τs' vs).toBC.shape := by
+    (Value.adt T n? cons αs τs (vs.set i target)).toBC.shape =
+      (Value.adt T n? cons αs τs vs).toBC.shape := by
   -- both `ToBc-Adt` and `ToBc-Cons` produce a BC value whose shape only records
-  -- the type arguments `τs'`, never the field values
+  -- the type arguments `τs`, never the field values
   cases n? with
   | none => simp [Value.toBC, BC.Value.shape]
   | some n =>
@@ -1269,39 +1269,39 @@ private theorem Value.SharedTransform.adt_shape {target : Value}
 private theorem Value.SharedTransform.adt_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
     {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (h : Value.SharedTransform D Δ Γ source target)
     (hlookup : vs[i]? = some source)
     (hD : D.WellFormed)
     (hsourceWf :
-      (Value.adt T n? cons αs τs βs τs' vs).WellFormed D Δ Γ)
+      (Value.adt T n? cons αs τs vs).WellFormed D Δ Γ)
     (htargetWf :
-      (Value.adt T n? cons αs τs βs τs'
+      (Value.adt T n? cons αs τs
         (vs.set i target)).WellFormed D Δ Γ) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs βs τs' vs) τ →
+      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs vs) τ →
       SharedSubtypeVT D Δ Γ'
-        (.adt T n? cons αs τs βs τs' (vs.set i target)) τ := by
+        (.adt T n? cons αs τs (vs.set i target)) τ := by
   intro Γ' τ hΓΓ' hview
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
     (List.getElem?_eq_some_iff.mp hlookup).2
   have hadtShape :
-      (Value.adt T n? cons αs τs βs τs' (vs.set i target)).toBC.shape =
-        (Value.adt T n? cons αs τs βs τs' vs).toBC.shape :=
+      (Value.adt T n? cons αs τs (vs.set i target)).toBC.shape =
+        (Value.adt T n? cons αs τs vs).toBC.shape :=
     Value.SharedTransform.adt_shape
   have hcompatTarget : ∀ {σ : BC.Value},
-      CompatType D (.adt T n? cons αs τs βs τs' vs) σ →
-      CompatType D (.adt T n? cons αs τs βs τs' (vs.set i target)) σ := by
+      CompatType D (.adt T n? cons αs τs vs) σ →
+      CompatType D (.adt T n? cons αs τs (vs.set i target)) σ := by
     intro σ hcompat
     have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
       CompatType.wellFormed_target hD hsourceWf hcompat
     obtain ⟨σ_v, hto, hc⟩ := hcompat
     have hsourceShape :
-        (Value.adt T n? cons αs τs βs τs' vs).toBC.shape = σ.shape :=
+        (Value.adt T n? cons αs τs vs).toBC.shape = σ.shape :=
       (congrArg BC.Value.shape hto.toBC_eq).trans hc.toShape
     exact ⟨_,
       ToBC.total (v := _) (by
@@ -1311,16 +1311,26 @@ private theorem Value.SharedTransform.adt_sharedView {Δ : TyVarCtx}
         (hadtShape.trans hsourceShape)⟩
   cases hview with
   | var hv hτ hcontains => cases hv
-  | adt hsource hτv hshared =>
-      injection hsource with e1 e2 e3 e4 e5 e6 e7 e8
+  | adt hsource hτv hcompat hidx hm hfield hlen hcomponents =>
+      injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
-      subst e7; subst e8
-      exact .adt rfl hτv hshared
-  | cons hsource hτv hshared hlen hcomponents =>
-      injection hsource with e1 e2 e3 e4 e5 e6 e7 e8
+      /- `SharedSubtype-Adt` now constrains the field values, so the replaced
+         field has to be transported like the `SharedSubtype-Cons` case below. -/
+      refine .adt rfl hτv hcompat hidx hm hfield (by simpa using hlen)
+        (fun j hj hj' => ?_)
+      have hjSource : j < vs.length := by simpa using hj
+      by_cases hji : j = i
+      · subst j
+        have hcomponent := hcomponents i (by simpa using hi) (by simpa using hj')
+        rw [hget] at hcomponent
+        simpa [List.getElem_set, hi] using
+          h.sharedView hΓΓ' hcomponent
+      · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
+          hcomponents j (by simpa using hjSource) hj'
+  | cons hsource hτv hcompat hlen hcomponents =>
+      injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
-      subst e7; subst e8
-      refine .cons rfl hτv hshared (by simpa using hlen) (fun j hj => ?_)
+      refine .cons rfl hτv hcompat (by simpa using hlen) (fun j hj => ?_)
       have hjSource : j < vs.length := by simpa using hj
       by_cases hji : j = i
       · subst j
@@ -1365,19 +1375,19 @@ termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.adt {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
     {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
     (h : Value.SharedTransform D Δ Γ source target)
     (hlookup : vs[i]? = some source)
     (hsourceWf :
-      (Value.adt T n? cons αs τs βs τs' vs).WellFormed D Δ Γ)
+      (Value.adt T n? cons αs τs vs).WellFormed D Δ Γ)
     (htargetWf :
-      (Value.adt T n? cons αs τs βs τs'
+      (Value.adt T n? cons αs τs
         (vs.set i target)).WellFormed D Δ Γ) :
     Value.SharedTransform D Δ Γ
-      (.adt T n? cons αs τs βs τs' vs)
-      (.adt T n? cons αs τs βs τs' (vs.set i target)) := by
+      (.adt T n? cons αs τs vs)
+      (.adt T n? cons αs τs (vs.set i target)) := by
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
@@ -1396,17 +1406,16 @@ theorem Value.SharedTransform.adt {Δ : TyVarCtx}
   cases hpe with
   | base hP hout =>
       subst out
-      exact ⟨.adt T n? cons αs τs βs τs' (vs.set i target), π,
+      exact ⟨.adt T n? cons αs τs (vs.set i target), π,
         .base hP rfl,
         fun _ => ⟨htargetWf,
           fun hview =>
             h.adt_sharedView hlookup hD hsourceWf htargetWf
               (BC.Ctx.Le.refl Γ) hview⟩⟩
-  | @fieldAdt _ _ _ component _ _ _ _ _ _ _ _ values j _ Q _
+  | @fieldAdt _ _ _ component _ _ _ _ _ _ values j _ Q _
       hroot hcomponentLookup hP hinner =>
-      injection hroot with e1 e2 e3 e4 e5 e6 e7 e8
+      injection hroot with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
-      subst e7; subst e8
       subst P
       by_cases hji : j = i
       · subst j
@@ -1592,12 +1601,12 @@ theorem Value.SharedTransform.tuples {Δ : TyVarCtx}
 
 private theorem Value.SharedTransform.adts_shape
     {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs vs' : List Value} :
-    (Value.adt T n? cons αs τs βs τs' vs').toBC.shape =
-      (Value.adt T n? cons αs τs βs τs' vs).toBC.shape := by
+    (Value.adt T n? cons αs τs vs').toBC.shape =
+      (Value.adt T n? cons αs τs vs).toBC.shape := by
   -- both `ToBc-Adt` and `ToBc-Cons` produce a BC value whose shape only
-  -- records the type arguments `τs'`, never the field values
+  -- records the type arguments `τs`, never the field values
   cases n? with
   | none => simp [Value.toBC, BC.Value.shape]
   | some n =>
@@ -1608,34 +1617,34 @@ private theorem Value.SharedTransform.adts_shape
 private theorem Value.SharedTransform.adts_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
     {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs vs' : List Value}
     (hlen : vs.length = vs'.length)
     (hcomponents : ∀ i (hi : i < vs.length),
       Value.SharedTransform D Δ Γ vs[i] vs'[i])
     (hD : D.WellFormed)
     (hsourceWf :
-      (Value.adt T n? cons αs τs βs τs' vs).WellFormed D Δ Γ)
+      (Value.adt T n? cons αs τs vs).WellFormed D Δ Γ)
     (htargetWf :
-      (Value.adt T n? cons αs τs βs τs' vs').WellFormed D Δ Γ) :
+      (Value.adt T n? cons αs τs vs').WellFormed D Δ Γ) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs βs τs' vs) τ →
-      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs βs τs' vs') τ := by
+      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs vs) τ →
+      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs vs') τ := by
   intro Γ' τ hΓΓ' hview
   have htupleShape :
-      (Value.adt T n? cons αs τs βs τs' vs').toBC.shape =
-        (Value.adt T n? cons αs τs βs τs' vs).toBC.shape :=
+      (Value.adt T n? cons αs τs vs').toBC.shape =
+        (Value.adt T n? cons αs τs vs).toBC.shape :=
     Value.SharedTransform.adts_shape
   have hcompatTarget : ∀ {σ : BC.Value},
-      CompatType D (.adt T n? cons αs τs βs τs' vs) σ →
-      CompatType D (.adt T n? cons αs τs βs τs' vs') σ := by
+      CompatType D (.adt T n? cons αs τs vs) σ →
+      CompatType D (.adt T n? cons αs τs vs') σ := by
     intro σ hcompat
     have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
       CompatType.wellFormed_target hD hsourceWf hcompat
     obtain ⟨σ_v, hto, hc⟩ := hcompat
     have hsourceShape :
-        (Value.adt T n? cons αs τs βs τs' vs).toBC.shape = σ.shape :=
+        (Value.adt T n? cons αs τs vs).toBC.shape = σ.shape :=
       (congrArg BC.Value.shape hto.toBC_eq).trans hc.toShape
     exact ⟨_, ToBC.total (v := _) (by
         have h' := Value.WellFormed.consIndexed _ htargetWf
@@ -1644,16 +1653,20 @@ private theorem Value.SharedTransform.adts_sharedView {Δ : TyVarCtx}
         (htupleShape.trans hsourceShape)⟩
   cases hview with
   | var hv hτ hcontains => cases hv
-  | adt hsource hτv hshared =>
-      injection hsource with e1 e2 e3 e4 e5 e6 e7 e8
+  | adt hsource hτv hcompat hidx hm hfield hτlen hviews =>
+      injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
-      subst e7; subst e8
-      exact .adt rfl hτv hshared
-  | cons hsource hτv hshared hτlen hviews =>
-      injection hsource with e1 e2 e3 e4 e5 e6 e7 e8
+      /- `SharedSubtype-Adt` now constrains the field values, so each field is
+         transported exactly as in the `SharedSubtype-Cons` case below. -/
+      exact .adt rfl hτv hcompat hidx hm hfield (by omega)
+        (fun i hiTarget hiField => by
+          have hiSource : i < vs.length := by omega
+          exact (hcomponents i hiSource).sharedView hΓΓ'
+            (hviews i hiSource hiField))
+  | cons hsource hτv hcompat hτlen hviews =>
+      injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
-      subst e7; subst e8
-      exact .cons rfl hτv hshared (by omega) (fun i hiTarget => by
+      exact .cons rfl hτv hcompat (by omega) (fun i hiTarget => by
         have hiSource : i < vs.length := by omega
         exact (hcomponents i hiSource).sharedView hΓΓ'
           (hviews i hiSource))
@@ -1692,17 +1705,17 @@ termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.adts {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
     {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs vs' : List Value}
     (hD : D.WellFormed)
     (hlen : vs.length = vs'.length)
     (hcomponents : ∀ i (hi : i < vs.length),
       Value.SharedTransform D Δ Γ vs[i] vs'[i])
     (hsourceWf :
-      (Value.adt T n? cons αs τs βs τs' vs).WellFormed D Δ Γ)
+      (Value.adt T n? cons αs τs vs).WellFormed D Δ Γ)
     (htargetWf :
-      (Value.adt T n? cons αs τs βs τs' vs').WellFormed D Δ Γ) :
-    Value.SharedTransform D Δ Γ (.adt T n? cons αs τs βs τs' vs) (.adt T n? cons αs τs βs τs' vs') := {
+      (Value.adt T n? cons αs τs vs').WellFormed D Δ Γ) :
+    Value.SharedTransform D Δ Γ (.adt T n? cons αs τs vs) (.adt T n? cons αs τs vs') := {
   sourceWf := hsourceWf
   targetWf := htargetWf
   shape := Value.SharedTransform.adts_shape
@@ -1713,17 +1726,16 @@ theorem Value.SharedTransform.adts {Δ : TyVarCtx}
     cases hpe with
     | base hP hout =>
         subst out
-        exact ⟨.adt T n? cons αs τs βs τs' vs', π, .base hP rfl,
+        exact ⟨.adt T n? cons αs τs vs', π, .base hP rfl,
           fun _ => ⟨htargetWf,
             fun hview =>
               Value.SharedTransform.adts_sharedView
                 hlen hcomponents hD hsourceWf htargetWf
                 (BC.Ctx.Le.refl Γ) hview⟩⟩
-    | @fieldAdt _ _ _ component _ _ _ _ _ _ _ _ values i _ Q _
+    | @fieldAdt _ _ _ component _ _ _ _ _ _ values i _ Q _
         hroot hlookup hP hinner =>
-        injection hroot with e1 e2 e3 e4 e5 e6 e7 e8
+        injection hroot with e1 e2 e3 e4 e5 e6
         subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
-        subst e7; subst e8
         subst P
         obtain ⟨hiSource, hget⟩ :=
           List.getElem?_eq_some_iff.mp hlookup
@@ -1917,14 +1929,14 @@ theorem Value.sharedTransform_write {Δ : TyVarCtx}
             hreadInner hlocal).tuple hD hlookup hsourceWf htargetWf
       | _ => simp_all
 
-  | @fieldAdt _ _ _ component componentTarget T n? cons αs βs τs τs'
+  | @fieldAdt _ _ _ component componentTarget T n? cons αs τs
       values index _ _
       hroot hlookup hP hout hinner ih =>
       intro hsourceWf htargetWf hread hlocal
       subst hroot
       subst hout
       cases hread with
-      | @fieldAdt _ _ readComponent _ _ _ _ _ _ _ readValues readIndex
+      | @fieldAdt _ _ readComponent _ _ _ _ _ readValues readIndex
           _ readP hroot' hlookup' hP' hreadInner =>
           injection hroot'
           subst_vars

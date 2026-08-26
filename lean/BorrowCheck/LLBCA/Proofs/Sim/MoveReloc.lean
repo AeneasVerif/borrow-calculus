@@ -106,10 +106,10 @@ theorem Value.AllLive.write {Γ : LftCtx} {w w' nt : Value}
       subst hout
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       simp only [Value.AllValidLifetimes] at hal ⊢
-      obtain ⟨hα, hτ, hβ, hτ', hvs⟩ := hal
+      obtain ⟨hα, hτ, hvs⟩ := hal
       have hal_i := Values.AllValidLifetimes.get hvs _ hi
       rw [hget] at hal_i
-      exact ⟨hα, hτ, hβ, hτ',
+      exact ⟨hα, hτ,
         Values.AllValidLifetimes.set hvs hi (ih hal_i hnt)⟩
 
 inductive MutRead : Value → PathElems → Value → Prop where
@@ -140,10 +140,10 @@ inductive MutRead : Value → PathElems → Value → Prop where
       MutRead v_i Q v' → MutRead v P v'
 
   | fieldAdt : ∀ {v v_i v' : Value} {T : String} {n? : Option Nat}
-      {cons : Bool} {αs βs : List (Option Lifetime)}
-      {τs τs' : List BC.Value} {vs : List Value}
+      {cons : Bool} {αs : List (Option Lifetime)}
+      {τs : List BC.Value} {vs : List Value}
       {i : Nat} {P Q : PathElems},
-      v = .adt T n? cons αs τs βs τs' vs → vs[i]? = some v_i →
+      v = .adt T n? cons αs τs vs → vs[i]? = some v_i →
       P = .field i :: Q →
       MutRead v_i Q v' → MutRead v P v'
 
@@ -163,13 +163,13 @@ theorem MutRead.toRead {v v' : Value} {P : PathElems}
       exact .fieldAdt hv hlookup hP ih
 
 private theorem adt_toBC_shape_set {T : String} {n? : Option Nat}
-    {cons : Bool} {αs βs : List (Option Lifetime)}
-    {τs τs' : List BC.Value} {vs : List Value} {i : Nat}
+    {cons : Bool} {αs : List (Option Lifetime)}
+    {τs : List BC.Value} {vs : List Value} {i : Nat}
     {comp tgt : Value}
     (_hget : vs[i]? = some comp)
     (_hshape : tgt.toBC.shape = comp.toBC.shape) :
-    (Value.adt T n? cons αs τs βs τs' (vs.set i tgt)).toBC.shape
-      = (Value.adt T n? cons αs τs βs τs' vs).toBC.shape := by
+    (Value.adt T n? cons αs τs (vs.set i tgt)).toBC.shape
+      = (Value.adt T n? cons αs τs vs).toBC.shape := by
   -- `BC.Value.shape` of a constructor application ignores the fields, so setting a
   -- field cannot change it
   match n?, cons with
@@ -301,7 +301,7 @@ theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
       subst hout
       cases hread with
       | fieldAdt hv' hlookup' hP' hreadInner =>
-          injection hv' with hT hn hc hα hτ hβ hτ' hvs
+          injection hv' with hT hn hc hα hτ hvs
           subst_vars
           injection hP' with hi hrest
           injection hi with hiEq
@@ -431,7 +431,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
               (hpath.tail (by simpa [Value.childAt] using hlookup)))
       | _ => simp_all
 
-  | @fieldAdt source new out υ_f υ' T n? consFlag αs βs τs τs' υs
+  | @fieldAdt source new out υ_f υ' T n? consFlag αs τs υs
       f projs Pi hv hlookup hP hout hinner ih =>
       subst hv
       subst hout
@@ -441,9 +441,9 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
       subst hcons
       cases hread with
       | fieldAdt hv' hlookup' hP' hreadInner =>
-          injection hv' with hT hn hc hα hτ hβ hτ' hυ
+          injection hv' with hT hn hc hα hτ hυ
           subst_vars
-          rename_i v_i T n? αs βs τs τs' υs i Q
+          rename_i v_i T n? αs τs υs i Q
           injection hP' with hiEq hrest
           injection hiEq with hiEq'
           subst hiEq'
@@ -454,10 +454,10 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
           obtain ⟨hf, hget⟩ :=
             List.getElem?_eq_some_iff.mp hlookup
           have hchild :
-              (Value.adt T n? true αs τs βs τs' υs).childAt
+              (Value.adt T n? true αs τs υs).childAt
                 (.field f) = some υ_f := by
             simpa [Value.childAt] using hlookup
-          obtain ⟨⟨hmem, hlenβ, hlenτs, hview, hmatch⟩, hwfυs, hwfa, hwfa'⟩ := hwf
+          obtain ⟨⟨hmem, hlenα, hlenτs, hmatch⟩, hwfυs, hwfa⟩ := hwf
           have hwf_f : υ_f.WellFormed D Δ Γ := by
             have h := Values.WellFormed.get hwfυs f hf
             rwa [hget] at h
@@ -466,8 +466,8 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
               (by simpa using hnoBot) (hpath.tail hchild)
           have hinnerShape :=
             Write.toBC_shape hinner hreadInner.toRead hshape
-          refine ⟨⟨hmem, hlenβ, hlenτs, hview, ?_⟩,
-            Values.WellFormed.set hwfυs hf hwf', hwfa, hwfa'⟩
+          refine ⟨⟨hmem, hlenα, hlenτs, ?_⟩,
+            Values.WellFormed.set hwfυs hf hwf', hwfa⟩
           obtain ⟨n, hn, hnlt, hrest⟩ := hmatch
           refine ⟨n, hn, hnlt, fun τf hτf => ?_⟩
           obtain ⟨hlenυ, hcompat, _⟩ := hrest τf hτf
@@ -799,8 +799,8 @@ theorem ancestor_descendable {w v mid : Value} {Pi S : PathElems}
       mid = .mutBorrow ℓ α₀ α τ_p current) ∨
     (∃ x τ, mid = .bot (some x) τ) ∨
     (∃ vs, mid = .tuple vs) ∨
-    (∃ T n? cons αs τs βs τs' vs,
-      mid = .adt T n? cons αs τs βs τs' vs) ∨
+    (∃ T n? cons αs τs vs,
+      mid = .adt T n? cons αs τs vs) ∨
     (∃ α x, mid = .fakeMutLoan α x) := by
   obtain ⟨rest, rfl⟩ := hprefix
   obtain ⟨mid', hleft, hright⟩ := hreadV.split
@@ -823,7 +823,7 @@ theorem ancestor_descendable {w v mid : Value} {Pi S : PathElems}
 
       | fieldAdt hv hlookup hP hinner =>
           exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
-            ⟨_, _, _, _, _, _, _, _, hv⟩))))
+            ⟨_, _, _, _, _, _, hv⟩))))
 
 theorem write_out_descendable {mid r nt : Value} {S : PathElems}
     (hwrite : Write mid S nt r)
@@ -834,21 +834,21 @@ theorem write_out_descendable {mid r nt : Value} {S : PathElems}
         mid = .mutBorrow ℓ α₀ α τ_p current) ∨
       (∃ x τ, mid = .bot (some x) τ) ∨
       (∃ vs, mid = .tuple vs) ∨
-      (∃ T n? cons αs τs βs τs' vs,
-        mid = .adt T n? cons αs τs βs τs' vs) ∨
+      (∃ T n? cons αs τs vs,
+        mid = .adt T n? cons αs τs vs) ∨
       (∃ α x, mid = .fakeMutLoan α x)) :
     (∃ x, r = .box x) ∨
     (∃ ℓ α₀ α τ_p current,
       r = .mutBorrow ℓ α₀ α τ_p current) ∨
     (∃ x τ, r = .bot (some x) τ) ∨
     (∃ vs, r = .tuple vs) ∨
-    (∃ T n? cons αs τs βs τs' vs,
-      r = .adt T n? cons αs τs βs τs' vs) ∨
+    (∃ T n? cons αs τs vs,
+      r = .adt T n? cons αs τs vs) ∨
     (∃ α x, r = .fakeMutLoan α x) := by
   rcases hdesc with ⟨x, rfl⟩ |
       ⟨ℓ, α₀, α, τ_p, current, rfl⟩ |
       ⟨x, τ, rfl⟩ | ⟨vs, rfl⟩ |
-      ⟨T, n?, cons, αs, τs, βs, τs', vs, rfl⟩ |
+      ⟨T, n?, cons, αs, τs, vs, rfl⟩ |
       ⟨α, x, rfl⟩
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
@@ -873,7 +873,7 @@ theorem write_out_descendable {mid r nt : Value} {S : PathElems}
     | base hP hout => exact (hS hP).elim
     | fieldAdt hv hlookup hP hout hinner =>
         exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
-          ⟨_, _, _, _, _, _, _, _, hout⟩))))
+          ⟨_, _, _, _, _, _, hout⟩))))
     | _ => simp_all
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
@@ -893,8 +893,8 @@ theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
       (∀ vs, r ≠ .tuple vs) ∧
       (∀ value τ, r ≠ .bot value τ) ∧
       (∀ α value, r ≠ .fakeMutLoan α value) ∧
-      (∀ T n? cons αs τs βs τs' vs,
-        r ≠ .adt T n? cons αs τs βs τs' vs))
+      (∀ T n? cons αs τs vs,
+        r ≠ .adt T n? cons αs τs vs))
     (hread : EnvRead
       (Env.consAnon v (Ω.update i w')) π r) :
     ∃ source,
@@ -931,13 +931,13 @@ theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
                 ⟨x, hx⟩ |
                 ⟨ℓ, α₀, α, τ_p, current, hx⟩ |
                 ⟨x, τ, hx⟩ | ⟨vs, hx⟩ |
-                ⟨T, n?, cns, αs, τs, βs, τs', vs, hx⟩ |
+                ⟨T, n?, cns, αs, τs, vs, hx⟩ |
                 ⟨α, value, hx⟩
               · exact (hnd.1 x hx).elim
               · exact (hnd.2.1 ℓ α₀ α τ_p current hx).elim
               · exact (hnd.2.2.2.1 (some x) τ hx).elim
               · exact (hnd.2.2.1 vs hx).elim
-              · exact (hnd.2.2.2.2.2 T n? cns αs τs βs τs' vs hx).elim
+              · exact (hnd.2.2.2.2.2 T n? cns αs τs vs hx).elim
               · exact (hnd.2.2.2.2.1 α value hx).elim
       · refine ⟨⟨k, projs⟩, Or.inl rfl, ?_⟩
         cases hread with
@@ -1009,8 +1009,8 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
       (∀ value τ, witness ≠ .bot value τ) ∧
       (∀ vs, witness ≠ .tuple vs) ∧
       (∀ α value, witness ≠ .fakeMutLoan α value) ∧
-      (∀ T n? cons αs τs βs τs' vs,
-        witness ≠ .adt T n? cons αs τs βs τs' vs))
+      (∀ T n? cons αs τs vs,
+        witness ≠ .adt T n? cons αs τs vs))
     (hread : EnvRead Ω source witness) :
     ∃ target,
       Relocated i Pi source target ∧
@@ -1036,13 +1036,13 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
               ⟨x, hx⟩ |
               ⟨ℓ, α₀, α, τ_p, current, hx⟩ |
               ⟨x, τ, hx⟩ | ⟨vs, hx⟩ |
-              ⟨T, n?, cns, αs, τs, βs, τs', vs, hx⟩ |
+              ⟨T, n?, cns, αs, τs, vs, hx⟩ |
               ⟨α, value, hx⟩
             · exact (hnd.1 x hx).elim
             · exact (hnd.2.1 ℓ α₀ α τ_p current hx).elim
             · exact (hnd.2.2.1 (some x) τ hx).elim
             · exact (hnd.2.2.2.1 vs hx).elim
-            · exact (hnd.2.2.2.2.2 T n? cns αs τs βs τs' vs hx).elim
+            · exact (hnd.2.2.2.2.2 T n? cns αs τs vs hx).elim
             · exact (hnd.2.2.2.2.1 α value hx).elim
       · have hdisjoint :
             BC.Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
@@ -1161,7 +1161,7 @@ theorem reloc_in_mutBorrow {Ω : Env} {v w0 w' : Value}
                 ⟨x, rfl⟩ |
                 ⟨ℓ₀, α₀₀, α₀', τ_p₀, current₀, rfl⟩ |
                 ⟨x, τ, rfl⟩ | ⟨vs, rfl⟩ |
-                ⟨T_f, n?_f, cons_f, αs_f, τs_f, βs_f, τs'_f, vs_f, rfl⟩ |
+                ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, rfl⟩ |
                 ⟨α_f, value_f, rfl⟩
               · cases hwriteMid with
                 | base _ _ => simp_all

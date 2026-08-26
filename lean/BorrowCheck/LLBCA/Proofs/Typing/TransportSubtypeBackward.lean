@@ -117,9 +117,9 @@ noncomputable def Value.transportWork : Value → Nat
   | .deadShrBorrow α τ (some v) =>
       1 + sizeOf α + sizeOf τ + v.transportWork
   | .box v => 1 + v.transportWork
-  | .adt T n? _ αs τs βs τs' vs =>
-      3 + sizeOf T + sizeOf n? + sizeOf αs + bcListWork τs + sizeOf βs +
-        bcListWork τs' + Values.transportWork vs + vs.length
+  | .adt T n? _ αs τs vs =>
+      3 + sizeOf T + sizeOf n? + sizeOf αs + bcListWork τs +
+        Values.transportWork vs + vs.length
   | .bot none τ => 1 + sizeOf τ
   | .bot (some v) τ => 1 + v.transportWork + sizeOf τ
 
@@ -150,7 +150,7 @@ def Value.NoHardPending
   | .box v => v.NoHardPending Alpha
   -- The lifetime parameters of an ADT designate no loan nor borrow, so only the
   -- fields can carry a pending obligation.
-  | .adt _ _ _ _ _ _ _ vs => Values.NoHardPending Alpha vs
+  | .adt _ _ _ _ _ vs => Values.NoHardPending Alpha vs
   | .bot none _ => True
   | .bot (some v) _ => v.NoHardPending Alpha
 
@@ -1369,7 +1369,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               clear ih hsize
               cases hto with
-              | @adt _ _ _ n? αs τs _ _ vs hv hτ =>
+              | @adt _ _ _ n? αs τs vs hv hτ =>
                   injection hτ with hT hβ hτs
                   subst hT; subst hβ; subst hτs
                   subst hv
@@ -1378,7 +1378,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                         (.adt T βs' τs'') :=
                     .adt rfl rfl hlenα hlft hlenτ
                       (fun j hj => (hargs j hj).toSubtypeV)
-                  obtain ⟨⟨hmem, hlenβ, hlenτs, hview,
+                  obtain ⟨⟨hmem, hlenβ, hlenτs,
                       nn, hnn, hnnlt, hmatch⟩, hwfvs⟩ := hwf
                   have hokf : BC.SubstWfOk D (D.lookup T) Δ.toBC τs' τs'' :=
                     ⟨hD, hlenτs.symm, hlenτs.symm.trans hlenτ,
@@ -1428,7 +1428,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       exact hnnlt) k hk hk'
                     exact ⟨μ, hμ, hsubμ.toCompat hD
                       (hμ.toBC_eq ▸ (Values.WellFormed.get hwfvs.1 k hk).toBC)⟩
-                  refine ⟨.adt T n? false αs τs βs' τs'' vs,
+                  refine ⟨.adt T n? false βs' τs'' vs,
                     .adt rfl rfl hbcsub rfl (fun k _ => .refl rfl)
                       (fun n _ hn hlt τf hτf k hk hk' => by
                         subst hτf
@@ -1436,9 +1436,8 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       (by simp),
                     .adt rfl rfl, ?_, hml, ?_, ?_, ?_⟩
                   · refine ⟨⟨hmem, by omega, by omega,
-                      BC.Subtype.trans hview hbcsub,
                       nn, hnn, hnnlt, fun τf hτf => ?_⟩,
-                    hwfvs.1, hwfvs.2.1, hwfτ'⟩
+                    hwfvs.1, hwfτ'⟩
                     subst hτf
                     obtain ⟨hlenvf, _, _⟩ := hmatch _ rfl
                     refine ⟨by rw [hlenvf, hlenf nn], ?_, ?_⟩
@@ -1447,7 +1446,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     · intro _ k hk hk'
                       exact hhasType nn hnn hnnlt k hk hk'
                   · /- **`Subtype-Adt` output, target-type measure.**  The folded
-                       output `v' = Adt(T, n?, false, ᾱ, τ̄, β̄', τ̄'', v̄)`
+                       output `v' = Adt(T, n?, false, β̄', τ̄'', v̄)`
                        (`cons = false`, via `ToBc-Adt`) keeps the *same* field
                        values `v̄`, so `transportWork v'` differs from
                        `transportWork v` only in the type-argument lists
@@ -1465,8 +1464,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     omega
                   · simp only [Value.AllValidLifetimes] at hvalid ⊢
                     simp only [BC.Value.AllLive] at hallτ'
-                    refine ⟨hvalid.1, hvalid.2.1, hallτ'.1, ?_,
-                      hvalid.2.2.2.2⟩
+                    refine ⟨hallτ'.1, ?_, hvalid.2.2⟩
                     intro τ hτ
                     obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
                     exact BC.Values.AllLive.get hallτ'.2 j hj
@@ -1480,13 +1478,13 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst hfieldTypes
               clear ih hsize
               cases hto with
-              | @cons _ _ _ _ αs τs _ _ vs _ hv hlenv htos hτ =>
+              | @cons _ _ _ _ αs τs vs _ hv hlenv htos hτ =>
                   injection hτ with hT hn hβ hτs hμ
                   subst hT; subst hn; subst hβ; subst hτs; subst hμ
                   subst hv
                   have hargsS := hargs.toSubtype
                   obtain ⟨_, hlenα, hlenτ⟩ := hargsS.adt_arity
-                  obtain ⟨⟨hmem, hlenβ, hlenτs, hview,
+                  obtain ⟨⟨hmem, hlenβ, hlenτs,
                       nn, hnn, hnnlt, hmatch⟩, hwfvs⟩ := hwf
                   obtain rfl : n = nn := Option.some.inj hnn
                   have hhasType : ∀ k (hk : k < vs.length)
@@ -1495,7 +1493,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                         ((D.lookup T).fieldTypes n βs' τs'')[k] :=
                     fun k hk hk' =>
                       ⟨_, htos k hk, (hfields k (by omega)).toSubtype⟩
-                  refine ⟨.adt T (some n) false αs τs βs' τs'' vs,
+                  refine ⟨.adt T (some n) false βs' τs'' vs,
                     .adt rfl rfl hargsS rfl (fun k _ => .refl rfl)
                       (fun m _ hm _ τf hτf k hk hk' => by
                         injection hm with hm
@@ -1505,9 +1503,8 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       (by simp),
                     .adt rfl rfl, ?_, hml, ?_, ?_, ?_⟩
                   · refine ⟨⟨hmem, by omega, by omega,
-                      BC.Subtype.trans hview hargsS,
                       _, rfl, hnnlt, ?_⟩,
-                    hwfvs.1, hwfvs.2.1, hwfτ'⟩
+                    hwfvs.1, hwfτ'⟩
                     · intro τf hτf
                       subst hτf
                       refine ⟨by omega, ?_, ?_⟩
@@ -1525,8 +1522,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     omega
                   · simp only [Value.AllValidLifetimes] at hvalid ⊢
                     simp only [BC.Value.AllLive] at hallτ'
-                    refine ⟨hvalid.1, hvalid.2.1, hallτ'.1, ?_,
-                      hvalid.2.2.2.2⟩
+                    refine ⟨hallτ'.1, ?_, hvalid.2.2⟩
                     intro τ hτ
                     obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
                     exact BC.Values.AllLive.get hallτ'.2 j hj
@@ -1538,14 +1534,14 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst hsource
               subst htarget
               cases hto with
-              | @cons _ _ _ _ αs τs _ _ vs _ hv hlenTo htos hτ =>
+              | @cons _ _ _ _ αs τs vs _ hv hlenTo htos hτ =>
                   injection hτ with hT hn hβ hτs hμ
                   subst hT; subst hn; subst hβ; subst hτs; subst hμ
                   subst hv
                   classical
                   have hargsS := hargs.toSubtype
                   obtain ⟨_, hlenα, hlenτ⟩ := hargsS.adt_arity
-                  obtain ⟨⟨hmem, hlenβ, hlenτs, hview,
+                  obtain ⟨⟨hmem, hlenβ, hlenτs,
                       nn, hnn, hnnlt, hmatch⟩, hwfvs⟩ := hwf
                   obtain rfl : n = nn := Option.some.inj hnn
                   have hshapeArgs :
@@ -1588,7 +1584,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun m => BC.TypeDecl.fieldTypes_shape hshapeArgs rfl
                   have hmlvs : Values.MutLoansLive Γ vs := hml
                   have hvalidvs : Values.AllValidLifetimes Γ' vs :=
-                    hvalid.2.2.2.2
+                    hvalid.2.2
                   have hallμs' : BC.Values.AllLive Γ' μs' := hallτ'.2.2
                   have build : ∀ i, (hi : i ≤ vs.length) →
                       ∃ outs : List Value,
@@ -1756,16 +1752,15 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                         (BC.Compat.ofShape
                           (hwfFieldSrc k (by rw [hlenf n]; exact hk'))
                           (hwfFieldTgt k hk') hshapeField))
-                  refine ⟨.adt T (some n) true αs τs βs' τs'' outs,
+                  refine ⟨.adt T (some n) true βs' τs'' outs,
                     .adt rfl rfl hargsS (by omega) (fun k hk => hsubs k hk)
                       (by simp) (by simp),
                     .cons rfl (by omega)
                       (fun k hk => htosOut k (by omega) (by omega)) rfl,
                     ?_, hmlOut, ?_, ?_, ?_⟩
                   · refine ⟨⟨hmem, by omega, by omega,
-                      BC.Subtype.trans hview hargsS,
                       _, rfl, hnnlt, ?_⟩,
-                    hwfOut, hwfvs.2.1,
+                    hwfOut,
                     (BC.Value.WellFormed.cons_iff.mp hwfτ').1⟩
                     intro τf hτf
                     subst hτf
@@ -1778,7 +1773,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     omega
                   · simp only [Value.AllValidLifetimes] at hvalid ⊢
                     simp only [BC.Value.AllLive] at hallτ'
-                    refine ⟨hvalid.1, hvalid.2.1, hallτ'.1, ?_, ?_⟩
+                    refine ⟨hallτ'.1, ?_, ?_⟩
                     · intro τ hτ
                       obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
                       exact BC.Values.AllLive.get hallτ'.2.1 j hj
@@ -1807,13 +1802,13 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               subst hftypes
               cases hto with
-              | @adt _ _ _ n? αs τs _ _ vs hv hτ =>
+              | @adt _ _ _ n? αs τs vs hv hτ =>
                   injection hτ with hT hβ hτs'
                   subst hT; subst hβ; subst hτs'
                   subst hv
                   classical
-                  obtain ⟨⟨hmem, hlenβ, hlenτs, hview,
-                      nn, hnn, hnnlt, hmatch⟩, hwfvs, hwfadt1, hwfadt2⟩ := hwf
+                  obtain ⟨⟨hmem, hlenβ, hlenτs,
+                      nn, hnn, hnnlt, hmatch⟩, hwfvs, _⟩ := hwf
                   obtain rfl : nn = 0 := by rw [hlen1] at hnnlt; omega
                   subst hnn
                   have hhdrS := hhdr.toSubtype
@@ -1821,7 +1816,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   obtain ⟨hlenvf, _, hhasvs⟩ := hmatch _ rfl
                   have hmlvs : Values.MutLoansLive Γ vs := hml
                   have hvalidvs : Values.AllValidLifetimes Γ' vs :=
-                    hvalid.2.2.2.2
+                    hvalid.2.2
                   have hallυs : BC.Values.AllLive Γ' υs := hallτ'.2.2
                   have hfieldSub : ∀ i (hi : i < vs.length),
                       ∃ σ, ToBC vs[i] σ ∧
@@ -1989,16 +1984,15 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     exact ⟨υs[k]'(by rw [← hlenυ, ← hlenvf]; omega),
                       htosOut k (by omega) (by omega),
                       (hcμ k hk' (by omega)).symm⟩
-                  refine ⟨.adt T (some 0) true αs τs βs' τs'' outs,
+                  refine ⟨.adt T (some 0) true βs' τs'' outs,
                     .adt rfl rfl hhdrS (by omega) (fun k hk => hsubs k hk)
                       (by simp) (by simp),
                     .cons rfl (by omega)
                       (fun k hk => htosOut k (by omega) (by omega)) rfl,
                     ?_, hmlOut, ?_, ?_, ?_⟩
                   · refine ⟨⟨hmem, by omega, by omega,
-                      BC.Subtype.trans hview hhdrS,
                       0, rfl, by omega, ?_⟩,
-                    hwfOut, hwfadt1,
+                    hwfOut,
                     (BC.Value.WellFormed.cons_iff.mp hwfτ').1⟩
                     intro τf hτf
                     subst hτf
@@ -2010,7 +2004,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     omega
                   · simp only [Value.AllValidLifetimes] at hvalid ⊢
                     simp only [BC.Value.AllLive] at hallτ'
-                    refine ⟨hvalid.1, hvalid.2.1, hallτ'.1, ?_, ?_⟩
+                    refine ⟨hallτ'.1, ?_, ?_⟩
                     · intro τ hτ
                       obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
                       exact BC.Values.AllLive.get hallτ'.2.1 j hj

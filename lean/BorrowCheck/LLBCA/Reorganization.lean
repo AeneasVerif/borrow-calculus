@@ -30,7 +30,7 @@ def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   -- The lifetime parameters of an ADT designate no loan or borrow, so the
   -- reorganization rules cannot eliminate them: they are ignored here and
   -- eliminated by the lifetime-ending judgement instead.
-  | .adt _ _ _ _ _ _ _ vs => ∀ v ∈ vs, v.noLifetimeFor Alpha
+  | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.noLifetimeFor Alpha
   | .bot none _ => True
   | .bot (some v) _ => v.noLifetimeFor Alpha
 
@@ -139,15 +139,12 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Alpha : Finset Lifetime) :
       EndLifetimes D Alpha v₀ v'₀ →
       EndLifetimes D Alpha v v'
   | adt : ∀ {v v' : Value} {T : String} {n? : Option Nat} {cons : Bool}
-      {αs βs : List (Option Lifetime)} {τs τs' ρs ρs' : List BC.Value}
+      {αs : List (Option Lifetime)} {τs ρs : List BC.Value}
       {υs υs' : List Value},
-      v = .adt T n? cons αs τs βs τs' υs →
-      v' = .adt T n? cons (BC.endLftArgs Alpha αs) ρs
-             (BC.endLftArgs Alpha βs) ρs' υs' →
+      v = .adt T n? cons αs τs υs →
+      v' = .adt T n? cons (BC.endLftArgs Alpha αs) ρs υs' →
       (hlenτ : τs.length = ρs.length) →
       (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Alpha τs[j] ρs[j]) →
-      (hlenτ' : τs'.length = ρs'.length) →
-      (∀ j (hj : j < τs'.length), BC.Value.EndLifetimes D Alpha τs'[j] ρs'[j]) →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), EndLifetimes D Alpha υs[k] υs'[k]) →
       EndLifetimes D Alpha v v'
@@ -213,11 +210,9 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
       .deadShrBorrow (α.map σ) (τ.substLifetimes σ)
         (some (v.substLifetimes σ))
   | .box v => .box (v.substLifetimes σ)
-  | .adt T n? cons αs τs βs τs' vs =>
+  | .adt T n? cons αs τs vs =>
       .adt T n? cons (αs.map (fun α => α.map σ))
         (τs.map (BC.Value.substLifetimes σ))
-        (βs.map (fun β => β.map σ))
-        (τs'.map (BC.Value.substLifetimes σ))
         (vs.map (Value.substLifetimes σ))
   | .bot none τ =>
       .bot none (τ.substLifetimes σ)
@@ -278,11 +273,11 @@ def Value.Endable
   | .box v => v.Endable D Δ Γ Alpha
   -- Folded ADT fields are omitted from BC and are not traversed. Their folded
   -- BC type remains endable for its declared field types.
-  | .adt T _ cons _ _ βs τs' vs =>
+  | .adt T _ cons αs τs vs =>
       if cons then
         ∀ v ∈ vs, v.Endable D Δ Γ Alpha
       else
-        (BC.Value.adt T βs τs').Endable D Δ.toBC Γ Alpha
+        (BC.Value.adt T αs τs).Endable D Δ.toBC Γ Alpha
   | .bot none _ => True
   | .bot (some _) _ => True
 

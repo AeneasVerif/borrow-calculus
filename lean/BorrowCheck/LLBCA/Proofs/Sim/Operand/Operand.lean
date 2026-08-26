@@ -559,15 +559,15 @@ private theorem ToBC.frozenDeep
       subst_vars
       simp only [Value.Frozen] at hfrozen
       simp only [BCValueAllFrozenDeep]
-      exact ⟨hfrozen.2.2.1, hfrozen.2.2.2.1⟩
+      exact ⟨hfrozen.1, hfrozen.2.1⟩
   | cons hv hlen hcomponents hτ ih =>
       subst_vars
       simp only [Value.Frozen] at hfrozen
       simp only [BCValueAllFrozenDeep]
-      refine ⟨hfrozen.2.2.1, hfrozen.2.2.2.1, ?_⟩
+      refine ⟨hfrozen.1, hfrozen.2.1, ?_⟩
       intro υ hmem
       obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hmem
-      exact ih k (by omega) (Values.Frozen.get hfrozen.2.2.2.2 k (by omega))
+      exact ih k (by omega) (Values.Frozen.get hfrozen.2.2 k (by omega))
 
 theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
@@ -1665,8 +1665,7 @@ theorem operand_core_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
             exact hαsLive a ha)
           hτargsLive
       refine ⟨cur,
-        .adt T (some n) true (αs.map Option.some) τargs
-          (αs.map Option.some) τargs vals,
+        .adt T (some n) true (αs.map Option.some) τargs vals,
         ?_, ?_, ?_, ?_⟩
       · exact EvalOp.cons rfl rfl hmem hn hlenα hlenτ hαsLive hτargsLive
           hτargsWf hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals

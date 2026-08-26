@@ -340,7 +340,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           injection hp' with hhead hP
           injection hhead
           subst_vars
-          injection he0' with _ _ _ _ _ _ _ hlist
+          injection he0' with _ _ _ _ _ hlist
           subst hlist
           rw [hlookup] at hlookup'
           injection hlookup'
@@ -639,7 +639,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | fieldTuple he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldAdt he0' hlookup' hp' hread' =>
         rw [he0] at he0'
-        injection he0' with _ _ _ _ _ _ _ hlist
+        injection he0' with _ _ _ _ _ hlist
         subst hlist
         rw [hp] at hp'
         injection hp' with hhead hP
@@ -877,7 +877,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
     | fieldTuple he0' _ _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldAdt he0' hlookup' hp' ho' hw' =>
         rw [he0] at he0'
-        injection he0' with _ _ _ _ _ _ _ hlist
+        injection he0' with _ _ _ _ _ hlist
         subst hlist
         rw [hp] at hp'
         injection hp' with hhead hP
@@ -996,7 +996,7 @@ def Value.childAt : Value → PathElem → Option Value
   | .bot (some v) _, .bot => some v
   | .shrLoan _ _ t, .loan => some t
   | .tuple vs, .field i => vs[i]?
-  | .adt _ _ _ _ _ _ _ υs, .field f => υs[f]?
+  | .adt _ _ _ _ _ υs, .field f => υs[f]?
   | _, _ => none
 
 /-- `v.UnfoldedPath Pi`: following the path elements `Pi` from `v`, no `field`
@@ -1020,9 +1020,9 @@ inductive Value.UnfoldedPath : Value → PathElems → Prop where
       Pi = e :: Q →
       v.childAt e = some c →
       (∀ {T : String} {n? : Option Nat} {cons : Bool}
-        {αs βs : List (Option BC.Lifetime)}
-        {τs τs' : List BC.Value} {υs : List Value} {f : Nat},
-        v = .adt T n? cons αs τs βs τs' υs → e = .field f →
+        {αs : List (Option BC.Lifetime)}
+        {τs : List BC.Value} {υs : List Value} {f : Nat},
+        v = .adt T n? cons αs τs υs → e = .field f →
         cons = true ∧ n?.isSome) →
       Value.UnfoldedPath c Q →
       Value.UnfoldedPath v Pi
@@ -1046,9 +1046,9 @@ theorem Value.UnfoldedPath.tail {v c : Value} {e : PathElem} {Q : PathElems}
 /-- Inversion: a nonempty unfolded path out of an ADT that selects a field
     forces the ADT to be a constructor application. -/
 theorem Value.UnfoldedPath.adt_cons {T : String} {n? : Option Nat}
-    {cons : Bool} {αs βs : List (Option BC.Lifetime)}
-    {τs τs' : List BC.Value} {υs : List Value} {f : Nat} {Q : PathElems}
-    (h : Value.UnfoldedPath (.adt T n? cons αs τs βs τs' υs)
+    {cons : Bool} {αs : List (Option BC.Lifetime)}
+    {τs : List BC.Value} {υs : List Value} {f : Nat} {Q : PathElems}
+    (h : Value.UnfoldedPath (.adt T n? cons αs τs υs)
       (.field f :: Q)) :
     cons = true ∧ n?.isSome := by
   cases h with
@@ -1096,7 +1096,7 @@ theorem Value.UnfoldedPath.write {w w' nt : Value} {P : PathElems}
       obtain ⟨hcons, hn?⟩ := h.adt_cons
       subst hcons
       refine .step rfl ?_ (fun hv _ => by
-          injection hv with _ hn hc _ _ _ _ _
+          injection hv with _ hn hc _ _ _
           subst hn
           subst hc
           exact ⟨rfl, hn?⟩)
@@ -1170,7 +1170,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | fakeMutLoan _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
-        | adt _ _ _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
     | deref =>
         cases v with
@@ -1186,7 +1186,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | shrLoan _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ _ _ _ _ => simp [Value.childAt] at hc
         | deadShrBorrow _ => simp [Value.childAt] at hc
-        | adt _ _ _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
     | loan =>
         cases v with
@@ -1206,7 +1206,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | shrBorrow _ _ _ _ _ _ => simp [Value.childAt] at hc
         | deadShrBorrow _ => simp [Value.childAt] at hc
         | mutLoan _ _ _ _ _ => simp [Value.childAt] at hc
-        | adt _ _ _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ _ => simp [Value.childAt] at hc
     | bot =>
         cases v with
@@ -1238,11 +1238,11 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | virtualMutLoan _ _ _ _ _ => simp [Value.childAt] at hc
         | fakeMutLoan _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ _ => simp [Value.childAt] at hc
-        | adt _ _ _ _ _ _ _ _ => simp [Value.childAt] at hc
+        | adt _ _ _ _ _ _ => simp [Value.childAt] at hc
     | field i =>
         cases v with
         | tuple vs => exact Read.fieldTuple rfl hc rfl hr
-        | adt _ _ _ _ _ _ _ υs => exact Read.fieldAdt rfl hc rfl hr
+        | adt _ _ _ _ _ υs => exact Read.fieldAdt rfl hc rfl hr
         | lit _ => simp [Value.childAt] at hc
         | var _ _ => simp [Value.childAt] at hc
         | box _ => simp [Value.childAt] at hc

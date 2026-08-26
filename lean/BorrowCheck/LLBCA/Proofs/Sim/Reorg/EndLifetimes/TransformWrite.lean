@@ -1681,14 +1681,14 @@ theorem Value.endTransform_write {Δ : TyVarCtx}
             hsourceWf htargetWf
       | _ => simp_all
 
-  | @fieldAdt _ _ _ component componentTarget T n? cons αs βs τs τs'
+  | @fieldAdt _ _ _ component componentTarget T n? cons αs τs
       values index _ _
       hroot hlookup hP hout hinner ih =>
       intro hsourceWf htargetWf hsourceLoans hread hlocal
       subst hroot
       subst hout
       cases hread with
-      | @fieldAdt _ _ readComponent _ _ _ _ _ _ _ readValues readIndex
+      | @fieldAdt _ _ readComponent _ _ _ _ _ readValues readIndex
           _ readP hroot' hlookup' hP' hreadInner =>
           injection hroot'
           subst_vars

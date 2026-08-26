@@ -1,5 +1,4 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Access
-import BorrowCheck.LLBCA.Proofs.Typing.ToBC
 import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
@@ -964,8 +963,8 @@ theorem placeEval_shared_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       | _ =>
           clear decr
           simp_all
-  | @cons _ _ _ T n consFlag αs βs τs τs' αs' τs'' vs μs
-      hv hσ hview hlen hcomponents ih =>
+  | @cons _ _ _ T n consFlag βs τs' αs' τs'' vs μs
+      hv hσ hcompat hlen hcomponents ih =>
       subst hv
       subst hσ
       subst σ₀
@@ -992,7 +991,7 @@ theorem placeEval_shared_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
               (hcomponents fieldIndex hiValue)
               _ rfl fieldValues[fieldIndex] rfl rfl
               (pre ++ [BC.PathElem.field fieldIndex]) _
-              (Values.AllValidLifetimes.get hal.2.2.2.2 fieldIndex hiValue)
+              (Values.AllValidLifetimes.get hal.2.2 fieldIndex hiValue)
               (BC.Values.AllLive.get halσ.2.2 fieldIndex hiTarget)
               (hread.append
                 (Read.fieldAdt rfl

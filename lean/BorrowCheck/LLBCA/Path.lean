@@ -88,9 +88,9 @@ inductive Read : Value → PathElems → Value → Prop where
       Read v_i Pi v' →
       Read v projs v'
   | fieldAdt : ∀ {v v' υ_f : Value} {T : String} {n? : Option Nat} {cons : Bool}
-      {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+      {αs : List (Option Lifetime)} {τs : List BC.Value}
       {υs : List Value} {f : Nat} {projs Pi : PathElems},
-      v = .adt T n? cons αs τs βs τs' υs →
+      v = .adt T n? cons αs τs υs →
       υs[f]? = some υ_f →
       projs = .field f :: Pi →
       Read υ_f Pi v' →
@@ -181,12 +181,12 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       Write v_i Pi v_n v_i' →
       Write v projs v_n out
   | fieldAdt : ∀ {v v_n out υ_f υ' : Value} {T : String} {n? : Option Nat} {cons : Bool}
-      {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+      {αs : List (Option Lifetime)} {τs : List BC.Value}
       {υs : List Value} {f : Nat} {projs Pi : PathElems},
-      v = .adt T n? cons αs τs βs τs' υs →
+      v = .adt T n? cons αs τs υs →
       υs[f]? = some υ_f →
       projs = .field f :: Pi →
-      out = .adt T n? cons αs τs βs τs' (υs.set f υ') →
+      out = .adt T n? cons αs τs (υs.set f υ') →
       Write υ_f Pi v_n υ' →
       Write v projs v_n out
 
@@ -303,9 +303,9 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Field-Adt -/
   | fieldAdt : ∀ {π π' : Path} {v υ_f v' : Value} {T : String} {n? : Option Nat}
-      {cons : Bool} {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+      {cons : Bool} {αs : List (Option Lifetime)} {τs : List BC.Value}
       {υs : List Value} {f : Nat} {P Q : Projs} {k : Capa},
-      v = .adt T n? cons αs τs βs τs' υs →
+      v = .adt T n? cons αs τs υs →
       υs[f]? = some υ_f →
       P = Proj.field f :: Q →
       PlaceEval Γ Ω (π ++ [PathElem.field f]) υ_f Q k v' π' →

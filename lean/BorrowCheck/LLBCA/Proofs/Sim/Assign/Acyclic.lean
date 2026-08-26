@@ -139,7 +139,7 @@ theorem Env.BorrowAcyclic.cons_of_stack
     (hacyc : Env.BorrowAcyclic
       (Env.consAnonList vs.reverse Ω)) :
     (Env.consAnon
-      (.adt T (some n) true αs τargs αs τargs vs) Ω).BorrowAcyclic := by
+      (.adt T (some n) true αs τargs vs) Ω).BorrowAcyclic := by
   apply hacyc.of_direct_origin
   intro ℓ ℓ' hdep
   cases hdep with
@@ -768,8 +768,7 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
             exact hαsLive a ha)
           hτargsLive
       refine ⟨cur,
-        .adt T (some n) true (αs.map Option.some) τargs
-          (αs.map Option.some) τargs vals,
+        .adt T (some n) true (αs.map Option.some) τargs vals,
         ?_, ?_, ?_, ?_⟩
       · exact EvalOp.cons rfl rfl hmem hn hlenα hlenτ hαsLive hτargsLive
           hτargsWf hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals

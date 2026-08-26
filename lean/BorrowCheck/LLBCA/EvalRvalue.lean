@@ -59,7 +59,7 @@ def Value.isMoveable (Δ : TyVarCtx) : Value → Prop
   | .fakeMutLoan α v => α = none ∧ v.isMoveable Δ
   | .shrLoan _ α v => α = none ∧ v.isMoveable Δ
   -- An LLBCα ADT is moveable when all its field values are.
-  | .adt _ _ _ _ _ _ _ vs => ∀ v ∈ vs, v.isMoveable Δ
+  | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.isMoveable Δ
   | .bot .. => True
 
 abbrev valuesMoveable (Δ : TyVarCtx) (vs : List Value) : Prop :=
@@ -177,7 +177,7 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       {αs : List Lifetime} {τargs : List BC.Value}
       {ops : List Operand} {υs : List Value} {τf : List BC.Value} {Ωs : List Env},
       op = .cons T n αs τargs ops →
-      v = .adt T (some n) true (αs.map Option.some) τargs (αs.map Option.some) τargs υs →
+      v = .adt T (some n) true (αs.map Option.some) τargs υs →
       -- building a constructor application is one of the rules that
       -- *establishes* declaredness, hence the membership premise
       D.Mem T →

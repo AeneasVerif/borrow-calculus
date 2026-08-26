@@ -181,7 +181,7 @@ private theorem Value.Frozen.write
           rw [hget] at hcomponent
           exact hcomponent) hreadInner hnew)
 
-  | @fieldAdt _ _ _ _ _ _ _ _ _ _ _ _ vs index _ _
+  | @fieldAdt _ _ _ _ _ _ _ _ _ _ vs index _ _
       hsourceEq hlookup hP htarget hinner ih =>
       subst hsourceEq
       subst hP
@@ -194,8 +194,8 @@ private theorem Value.Frozen.write
       subst child
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       simp only [Value.Frozen] at hsource ⊢
-      obtain ⟨hα, hτ, hβ, hτ', hvs⟩ := hsource
-      refine ⟨hα, hτ, hβ, hτ', Values.Frozen.set hvs hi ?_⟩
+      obtain ⟨hα, hτ, hvs⟩ := hsource
+      refine ⟨hα, hτ, Values.Frozen.set hvs hi ?_⟩
       refine ih ?_ hreadInner hnew
       have hcomponent := Values.Frozen.get hvs index hi
       rw [hget] at hcomponent
@@ -600,7 +600,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
                   simp [List.getElem_map,
                     List.getElem_set_ne (fun h => hji h.symm)]))⟩
 
-  | @fieldAdt source new target component out T n? cons αs βs τs τs' vs index
+  | @fieldAdt source new target component out T n? cons αs τs vs index
       P Q hsource hlookup hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf
         hnewEndable hnewFrozen hnewSubtype
@@ -615,7 +615,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       subst child
       obtain ⟨hi, hget⟩ :=
         List.getElem?_eq_some_iff.mp hlookup
-      obtain ⟨⟨hlookupT, hlenβ, hlenτ', hshared,
+      obtain ⟨⟨hlookupT, hlenα, hlenτ,
         nn, hnn, hnnlt, hctor⟩, hfieldsWf⟩ := hsourceWf
       simp only [Value.Endable] at hsourceEndable
       have hwf_i := Values.WellFormed.get hfieldsWf.1 index hi
@@ -644,11 +644,11 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       have hsetIndex : (vs.set index out)[index]'(by simpa using hi) = out := by
         simp
       have hwfTarget :
-          (Value.adt T n? cons αs τs βs τs'
+          (Value.adt T n? cons αs τs
             (vs.set index out)).WellFormed D Δ (Γ.killSet Alpha) := by
         simp only [Value.WellFormed]
-        refine ⟨⟨hlookupT, hlenβ, hlenτ', hshared, nn, hnn, hnnlt, ?_⟩,
-          hfieldsWf', hfieldsWf.2.1, hfieldsWf.2.2⟩
+        refine ⟨⟨hlookupT, hlenα, hlenτ, nn, hnn, hnnlt, ?_⟩,
+          hfieldsWf', hfieldsWf.2⟩
         · intro τf hτf
           obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
           refine ⟨by simpa using hlenvs, fun k hk hk' => ?_,
@@ -669,7 +669,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
                   (by
                     subst hτf
                     exact BC.TypeDecl.fieldTypes_wellFormed hD
-                      hfieldsWf.2.2 (n := nn) index hk')
+                      hfieldsWf.2 (n := nn) index hk')
                   hshape⟩
             · simpa [List.getElem_set_ne
                 (fun h => hki h.symm)] using

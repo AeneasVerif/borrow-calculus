@@ -43,7 +43,7 @@ noncomputable def Value.pendingCount
   | .box v => v.pendingCount Alpha
   -- The lifetime parameters of an ADT designate no loan or borrow, so only the
   -- fields can hold a pending obligation (mirrors `Value.noLifetimeFor`).
-  | .adt _ _ _ _ _ _ _ vs => Values.pendingCount Alpha vs
+  | .adt _ _ _ _ _ vs => Values.pendingCount Alpha vs
   | .bot none _ => 0
   | .bot (some v) _ => v.pendingCount Alpha
 
@@ -144,7 +144,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
           simp only [Value.depth] at hdepth ⊢
           omega
         · rfl
-    | adt T n? cons αs τs βs τs' vs =>
+    | adt T n? cons αs τs vs =>
         simp only [Value.pendingCount, Value.noLifetimeFor]
         apply Values.pendingCount_eq_zero_iff
         intro i hi
@@ -300,7 +300,7 @@ theorem Value.noLifetimeFor_noHardPending
           omega
         · exact hcomponent
         · rfl
-    | adt T n? cons αs τs βs τs' vs =>
+    | adt T n? cons αs τs vs =>
         simp only [Value.noLifetimeFor] at hnone
         apply Values.noLifetimeFor_noHardPending_of
           (hnone := hnone)
@@ -467,7 +467,7 @@ theorem Value.pendingCount_pos_ready_read
         exact ⟨.field i :: Q, r,
           .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl hr,
           hp, hf⟩
-    | adt T n? cons αs τs βs τs' vs =>
+    | adt T n? cons αs τs vs =>
         have exists_pos : ∀ xs : List Value,
             0 < Values.pendingCount Alpha xs →
             ∃ i, ∃ hi : i < xs.length,
@@ -689,7 +689,7 @@ private noncomputable def Value.pendingCountAt
           match vs[i]? with
           | none => none
           | some v => v.pendingCountAt Alpha P
-      | .adt _ _ _ _ _ _ _ vs, .field i =>
+      | .adt _ _ _ _ _ vs, .field i =>
           match vs[i]? with
           | none => none
           | some v => v.pendingCountAt Alpha P
@@ -799,7 +799,7 @@ private theorem Write.pendingCount_balance
       have hlist := Values.pendingCount_set_balance
         (Alpha := Alpha) (new := replacement) hlookup
       omega
-  | @fieldAdt _ _ _ old replacement T n? cns αs βs τs τs' vs i projs Pi
+  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP

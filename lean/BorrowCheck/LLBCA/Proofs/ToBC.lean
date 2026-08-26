@@ -51,7 +51,7 @@ def Value.ConsIndexed : Value → Prop
   | .shrBorrow .. => True
   | .deadShrBorrow .. => True
   | .box v => v.ConsIndexed
-  | .adt _ n? cons _ _ _ _ vs =>
+  | .adt _ n? cons _ _ vs =>
       cons = true → n?.isSome ∧ Values.ConsIndexed vs
   | .bot .. => True
 
@@ -87,7 +87,7 @@ def Value.ConsIndexedDeep : Value → Prop
   | .shrBorrow .. => True
   | .deadShrBorrow .. => True
   | .box v => v.ConsIndexedDeep
-  | .adt _ n? cons _ _ _ _ vs =>
+  | .adt _ n? cons _ _ vs =>
       (cons = true → n?.isSome) ∧ Values.ConsIndexedDeep vs
   | .bot .. => True
 
@@ -111,7 +111,7 @@ theorem Value.ConsIndexedDeep.toConsIndexed :
   | .shrBorrow .., _ => trivial
   | .deadShrBorrow .., _ => trivial
   | .box v, h => Value.ConsIndexedDeep.toConsIndexed v h
-  | .adt _ _ _ _ _ _ _ vs, h =>
+  | .adt _ _ _ _ _ vs, h =>
       fun hc => ⟨h.1 hc, Values.ConsIndexedDeep.toConsIndexed vs h.2⟩
   | .bot .., _ => trivial
 
@@ -199,7 +199,7 @@ theorem ToBC.total {v : Value} (hv : v.ConsIndexed) : ToBC v v.toBC := by
             exact ToBC.box rfl
               (ih v hv (by simp_all; omega))
               (by simp only [Value.toBC])
-        | adt T n? cons αs τs βs τs' vs =>
+        | adt T n? cons αs τs vs =>
             match hn : n?, hc : cons with
             | some n, true =>
                 refine ToBC.cons (μs := vs.map Value.toBC) rfl (by simp)

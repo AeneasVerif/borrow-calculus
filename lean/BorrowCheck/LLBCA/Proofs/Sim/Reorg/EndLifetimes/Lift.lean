@@ -45,7 +45,7 @@ theorem Value.EndLifetimes.exists
               exact hi
             have hcomponent := hvs.get hi hi'
             simpa only [List.get_eq_getElem] using hcomponent)⟩
-    | adt T n? cons αs τs βs τs' vs =>
+    | adt T n? cons αs τs vs =>
         have hsmall : ∀ w ∈ vs, sizeOf w < n := by
           intro w hw
           obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
@@ -78,16 +78,11 @@ theorem Value.EndLifetimes.exists
               exact ⟨τ' :: ys, .cons hτ hys⟩
         obtain ⟨vs', hvs⟩ := key vs hsmall
         obtain ⟨ρs, hρs⟩ := keyBC τs
-        obtain ⟨ρs', hρs'⟩ := keyBC τs'
-        refine ⟨.adt T n? cons (BC.endLftArgs Alpha αs) ρs
-          (BC.endLftArgs Alpha βs) ρs' vs',
+        refine ⟨.adt T n? cons (BC.endLftArgs Alpha αs) ρs vs',
           .adt rfl rfl hρs.length_eq (fun j hj => ?_)
-            hρs'.length_eq (fun j hj => ?_)
             hvs.length_eq (fun k hk => ?_)⟩
         · have hj' : j < ρs.length := by rw [← hρs.length_eq]; exact hj
           simpa only [List.get_eq_getElem] using hρs.get hj hj'
-        · have hj' : j < ρs'.length := by rw [← hρs'.length_eq]; exact hj
-          simpa only [List.get_eq_getElem] using hρs'.get hj hj'
         · have hk' : k < vs'.length := by rw [← hvs.length_eq]; exact hk
           simpa only [List.get_eq_getElem] using hvs.get hk hk'
     | mutLoan ℓ α₀ α τ_f τs =>
@@ -317,15 +312,15 @@ private theorem Value.EndLifetimes.toBCAux
       simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .bot rfl rfl hc
-  | adt hsource htarget hlenτ hendsτ hlenτ' hendsτ' hlenυ hendsυ ih =>
-      rename_i T n? cons αs βs τs τs' ρs ρs' υs υs'
+  | adt hsource htarget hlenτ hendsτ hlenυ hendsυ ih =>
+      rename_i T n? cons αs τs ρs υs υs'
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
       match hn : n?, hc : cons with
       | some n, true =>
           subst hn; subst hc
           simp only [Value.toBC]
-          exact .cons rfl rfl hlenτ' hendsτ' (by simpa using hlenυ)
+          exact .cons rfl rfl hlenτ hendsτ (by simpa using hlenυ)
             (fun k hk => by
               simp only [List.length_map] at hk
               have hcomp := ih k hk
@@ -334,11 +329,11 @@ private theorem Value.EndLifetimes.toBCAux
       | some n, false =>
           subst hn; subst hc
           simp only [Value.toBC]
-          exact .adt rfl rfl hlenτ' hendsτ'
+          exact .adt rfl rfl hlenτ hendsτ
       | none, _ =>
           subst hn
           simp only [Value.toBC]
-          exact .adt rfl rfl hlenτ' hendsτ'
+          exact .adt rfl rfl hlenτ hendsτ
 
 private theorem List.EndLifetimes.liftLatest
     (Alpha : Finset Lifetime) :
@@ -396,17 +391,6 @@ theorem Value.EndLifetimes.existsToBC
   induction hsize : sizeOf v using Nat.strong_induction_on
       generalizing v with
   | h n ih =>
-    have keyBC : ∀ xs : List BC.Value,
-        ∃ ys, List.Forall₂
-          (BC.Value.EndLifetimes D Alpha) xs ys := by
-      intro xs
-      induction xs with
-      | nil => exact ⟨[], .nil⟩
-      | cons τ xs ihList =>
-          obtain ⟨τ', hτ⟩ :=
-            BC.Value.existsEndLifetimes Alpha τ
-          obtain ⟨ys, hys⟩ := ihList
-          exact ⟨τ' :: ys, .cons hτ hys⟩
     have keyVals : ∀ (xs : List Value) (ys : List BC.Value),
         (∀ w ∈ xs, sizeOf w < n) →
         (∀ w ∈ xs, w.noLifetimeFor Alpha) →
@@ -644,7 +628,7 @@ theorem Value.EndLifetimes.existsToBC
             exact ⟨.bot (some w) τ'₀,
               .botSome rfl rfl hw hcompat,
               by simp [Value.toBC]⟩
-    | adt T n? cons αs τs βs τs' vs =>
+    | adt T n? cons αs τs vs =>
         simp only [Value.noLifetimeFor] at hnone
         have hsmall : ∀ w ∈ vs, sizeOf w < n := by
           intro w hw
@@ -652,12 +636,6 @@ theorem Value.EndLifetimes.existsToBC
           have hlt := Values.getElem_sizeOf_lt vs i hi
           simp only [Value.adt.sizeOf_spec] at hsize
           omega
-        obtain ⟨ρs, hρs⟩ := keyBC τs
-        have hρslen : τs.length = ρs.length := hρs.length_eq
-        have hρsGet : ∀ j (hj : j < τs.length) (hj' : j < ρs.length),
-            BC.Value.EndLifetimes D Alpha τs[j] ρs[j] :=
-          fun j hj hj' => by
-            simpa only [List.get_eq_getElem] using hρs.get hj hj'
         cases n? with
         | some m =>
           cases cons with
@@ -672,10 +650,9 @@ theorem Value.EndLifetimes.existsToBC
                   have := hendsυ i (by simpa using hi)
                   simpa only [List.getElem_map] using this)
             exact ⟨.adt T (some m) true
-              (BC.endLftArgs Alpha αs) ρs
-              (BC.endLftArgs Alpha βs) τe zs,
-              .adt rfl rfl hρslen (fun j hj => hρsGet j hj (by omega))
-                hlenτ hendsτ hzslen (fun k hk => hzs k hk (by omega)),
+              (BC.endLftArgs Alpha αs) τe zs,
+              .adt rfl rfl hlenτ hendsτ hzslen
+                (fun k hk => hzs k hk (by omega)),
               by simp [Value.toBC, hzseq]⟩
           | false =>
             simp only [Value.toBC] at hend
@@ -685,10 +662,8 @@ theorem Value.EndLifetimes.existsToBC
             obtain ⟨zs, hzs⟩ :=
               Values.EndLifetimes.existsList Alpha vs
             exact ⟨.adt T (some m) false
-              (BC.endLftArgs Alpha αs) ρs
-              (BC.endLftArgs Alpha βs) τe zs,
-              .adt rfl rfl hρslen (fun j hj => hρsGet j hj (by omega))
-                hlenτ hendsτ hzs.length_eq (fun k hk => by
+              (BC.endLftArgs Alpha αs) τe zs,
+              .adt rfl rfl hlenτ hendsτ hzs.length_eq (fun k hk => by
                   have hk' : k < zs.length := by
                     rw [← hzs.length_eq]; exact hk
                   simpa only [List.get_eq_getElem] using hzs.get hk hk'),
@@ -701,10 +676,8 @@ theorem Value.EndLifetimes.existsToBC
             obtain ⟨zs, hzs⟩ :=
               Values.EndLifetimes.existsList Alpha vs
             exact ⟨.adt T none cons
-              (BC.endLftArgs Alpha αs) ρs
-              (BC.endLftArgs Alpha βs) τe zs,
-              .adt rfl rfl hρslen (fun j hj => hρsGet j hj (by omega))
-                hlenτ hendsτ hzs.length_eq (fun k hk => by
+              (BC.endLftArgs Alpha αs) τe zs,
+              .adt rfl rfl hlenτ hendsτ hzs.length_eq (fun k hk => by
                   have hk' : k < zs.length := by
                     rw [← hzs.length_eq]; exact hk
                   simpa only [List.get_eq_getElem] using hzs.get hk hk'),

@@ -311,7 +311,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               -- `LLBCα.Forgettable-Adt` piggy-backs on the BC judgement for the
               -- converted type, which is exactly the hypothesis here
               rename_i _ nq _ _ _ _ vs
-              obtain ⟨hmem, hlenβ, hlenτ', _, mq, hmeq, hmlt, hrest⟩ := hwf.1
+              obtain ⟨hmem, hlenβ, hlenτ', mq, hmeq, hmlt, hrest⟩ := hwf.1
               refine .adt rfl hlenβ.symm hlenτ'.symm hmeq hmlt
                 (by simpa only [BC.TypeDecl.fieldTypes, List.length_map]
                       using (hrest _ rfl).1)
@@ -319,7 +319,6 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                 (fun k hk => ?_)
               injection htarget with hT hβ hτ
               subst hT; subst hβ; subst hτ
-              obtain ⟨hmem, _, hlenτ, _, _, hctor⟩ := hwf.1
               -- forgettability at the clause's own indirection level is enough
               have hlift : ∀ {b : Bool} {w : BC.Value}, (b = true → inside = true) →
                   BC.Forgettable D Δ.toBC Γ b w →
@@ -342,7 +341,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   (hto'.toBC_eq ▸ (Values.WellFormed.get hwf.2.1 k hk).toBC)
                   (hlift hCinside
                   (BC.TypeDecl.fieldTypes_forgettable hD hmem hforget hlenτ'
-                    (BC.Value.WellFormed.adt_iff.mp hwf.2.2.2).2
+                    (BC.Value.WellFormed.adt_iff.mp hwf.2.2).2
                     hlft hvars mq (List.getElem_mem (hlenf ▸ hk))))
           | var hv htarget => simp at htarget
           | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
@@ -364,7 +363,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | adt hv htarget =>
               subst hv
               rename_i _ nq _ _ _ _ vs
-              obtain ⟨hmem, hlenβ, hlenτ', _, mq, hmeq, hmlt, hrest⟩ := hwf.1
+              obtain ⟨hmem, hlenβ, hlenτ', mq, hmeq, hmlt, hrest⟩ := hwf.1
               refine .adt rfl hlenβ.symm hlenτ'.symm hmeq hmlt
                 (by simpa only [BC.TypeDecl.fieldTypes, List.length_map]
                       using (hrest _ rfl).1)
@@ -409,7 +408,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               -- `¬ cons`, which is exactly the branch `ToBc-Cons` rules out, so the
               -- premise is discharged vacuously here — matching `BC.Forgettable-Cons`,
               -- which omits it because the fields can be inspected directly
-              obtain ⟨hmem, hlenβ, hlenτ', _, mq, hmeq, hmlt, hrest⟩ := hwf.1
+              obtain ⟨hmem, hlenβ, hlenτ', mq, hmeq, hmlt, hrest⟩ := hwf.1
               refine .adt rfl hlenβ.symm hlenτ'.symm hmeq hmlt
                 (by simpa only [BC.TypeDecl.fieldTypes, List.length_map]
                       using (hrest _ rfl).1)

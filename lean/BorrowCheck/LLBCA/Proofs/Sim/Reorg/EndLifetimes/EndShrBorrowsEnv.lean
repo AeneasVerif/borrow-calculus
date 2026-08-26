@@ -282,11 +282,10 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
             exact ih (v := inner) (sizeOf inner) (by
               simp at hsize ⊢
               omega) hvalid rfl
-    | adt T n? cons αs τs βs τs' vs =>
+    | adt T n? cons αs τs vs =>
         rw [Value.endHardShrBorrows,
           Values.endHardShrBorrows_eq_map]
-        refine ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1,
-          hvalid.2.2.2.1, ?_⟩
+        refine ⟨hvalid.1, hvalid.2.1, ?_⟩
         exact Values.AllValidLifetimes.of_get (fun i hi => by
           have hiSource : i < vs.length := by simpa using hi
           simpa only [List.getElem_map] using
@@ -294,7 +293,7 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
               have hlt := Values.getElem_sizeOf_lt vs i hiSource
               simp at hsize
               omega)
-              (Values.AllValidLifetimes.get hvalid.2.2.2.2 i hiSource) rfl)
+              (Values.AllValidLifetimes.get hvalid.2.2 i hiSource) rfl)
 
 theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -406,7 +405,7 @@ theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
         cases inner with
         | none => simp [Value.endHardShrBorrows, Value.Endable]
         | some _ => simp [Value.endHardShrBorrows, Value.Endable]
-    | adt T n? cons αs τs βs τs' vs =>
+    | adt T n? cons αs τs vs =>
         rw [Value.endHardShrBorrows,
           Values.endHardShrBorrows_eq_map]
         cases cons with

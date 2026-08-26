@@ -194,23 +194,22 @@ theorem Forgettable.isMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
             have hmem := List.sizeOf_lt_of_mem hw
             simp only [Value.adt.sizeOf_spec] at hsize
             exact ih (by omega) (Values.WellFormed.get hwf.2.1 i hi)
-              (Values.AllValidLifetimes.get hal.2.2.2.2 i hi) (hfields i hi)
+              (Values.AllValidLifetimes.get hal.2.2 i hi) (hfields i hi)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal h
 
 /-! ### Inversion of `ToBC` at a folded ADT -/
 
-theorem toBC_adt_inv {v : Value} {T : String} {βs : List (Option Lifetime)}
-    {τs' : List BC.Value} (h : ToBC v (.adt T βs τs')) :
-    ∃ (n? : Option Nat) (αs : List (Option Lifetime)) (τs : List BC.Value)
-      (vs : List Value),
-      v = .adt T n? false αs τs βs τs' vs := by
+theorem toBC_adt_inv {v : Value} {T : String} {αs : List (Option Lifetime)}
+    {τs : List BC.Value} (h : ToBC v (.adt T αs τs)) :
+    ∃ (n? : Option Nat) (vs : List Value),
+      v = .adt T n? false αs τs vs := by
   cases h with
   | adt hv hτ =>
-      injection hτ with hT hβ hτ'
+      injection hτ with hT hα hτ'
       subst hT
-      subst hβ
+      subst hα
       subst hτ'
-      exact ⟨_, _, _, _, hv⟩
+      exact ⟨_, _, hv⟩
   | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | tuple _ hτ _ _ => simp at hτ
@@ -229,16 +228,16 @@ theorem toBC_adt_inv {v : Value} {T : String} {βs : List (Option Lifetime)}
 /-- The declared field types and the field typing recorded by `Value.WellFormed` for a
     folded ADT value. -/
 private theorem foldedAdt_fields {Δ : TyVarCtx} {Γ : LftCtx}
-    {T : String} {n? : Option Nat} {αs βs : List (Option Lifetime)}
-    {τs τs' : List BC.Value} {vs : List Value}
-    (hwf : Value.WellFormed D Δ Γ (.adt T n? false αs τs βs τs' vs)) :
-    ∃ n, D.Mem T ∧ τs'.length = (D.lookup T).typeVars.length ∧
+    {T : String} {n? : Option Nat} {αs : List (Option Lifetime)}
+    {τs : List BC.Value} {vs : List Value}
+    (hwf : Value.WellFormed D Δ Γ (.adt T n? false αs τs vs)) :
+    ∃ n, D.Mem T ∧ τs.length = (D.lookup T).typeVars.length ∧
       n < (D.lookup T).constructors.length ∧
-      vs.length = ((D.lookup T).fieldTypes n βs τs').length ∧
+      vs.length = ((D.lookup T).fieldTypes n αs τs).length ∧
       ∀ k (hk : k < vs.length)
-        (hk' : k < ((D.lookup T).fieldTypes n βs τs').length),
-        HasType D Δ Γ vs[k] ((D.lookup T).fieldTypes n βs τs')[k] := by
-  obtain ⟨⟨hmem, _, hlenτ, _, n, _, hn, hfields⟩, _⟩ := hwf
+        (hk' : k < ((D.lookup T).fieldTypes n αs τs).length),
+        HasType D Δ Γ vs[k] ((D.lookup T).fieldTypes n αs τs)[k] := by
+  obtain ⟨⟨hmem, _, hlenτ, n, _, hn, hfields⟩, _⟩ := hwf
   obtain ⟨hlen, _, hty⟩ := hfields _ rfl
   exact ⟨n, hmem, hlenτ, hn, hlen, fun k hk hk' => hty rfl k hk hk'⟩
 
@@ -433,26 +432,26 @@ theorem hasType_isMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {μ τ : BC
             rcases BC.Subtype.isMoveable_inv_cons hD hwf.1.1 hwf.1.2.2.1 hstf hmv
               k (by omega) with ⟨ρ, hsubρ, hmvρ⟩ | hforg
             · exact ihv (by omega) (Values.WellFormed.get hwf.2.1 k hk)
-                (Values.AllValidLifetimes.get hal.2.2.2.2 k hk) (htos k hk) hsubρ hmvρ
+                (Values.AllValidLifetimes.get hal.2.2 k hk) (htos k hk) hsubρ hmvρ
             · exact Forgettable.isMoveable hΓ (Values.WellFormed.get hwf.2.1 k hk)
-                (Values.AllValidLifetimes.get hal.2.2.2.2 k hk)
+                (Values.AllValidLifetimes.get hal.2.2 k hk)
                 (Forgettable.of_toBC hD (Values.WellFormed.get hwf.2.1 k hk)
                   (htos k hk) hforg)
-        | @adt _ _ T n? αs τs βs τs' vs hv hτ =>
+        | @adt _ _ T n? αs τs vs hv hτ =>
             subst hv; subst hτ
             obtain ⟨n, hmem, hlenτ, hn, hlenvs, hty⟩ := foldedAdt_fields hwf
             have hfold : BC.Subtype D Δ.toBC Γ
-                (.cons T n βs τs' (vs.map Value.toBC)) (.adt T βs τs') := by
+                (.cons T n αs τs (vs.map Value.toBC)) (.adt T αs τs) := by
               refine .consAdt rfl rfl (.refl rfl) hn rfl (by simp only [List.length_map, hlenvs]) ?_
               intro k hk
               rw [List.length_map] at hk
               obtain ⟨μk, htok, hsubk⟩ := hty k hk (by omega)
               rw [List.getElem_map, htok.toBC_eq]
               exact hsubk
-            have hconswf : (BC.Value.cons T n βs τs' (vs.map Value.toBC)).WellFormed D Δ.toBC :=
-              (BC.Subtype.wellFormed_iff hD hfold).mpr hwf.2.2.2
+            have hconswf : (BC.Value.cons T n αs τs (vs.map Value.toBC)).WellFormed D Δ.toBC :=
+              (BC.Subtype.wellFormed_iff hD hfold).mpr hwf.2.2
             have hstfcons : BC.SubtypeTF D Δ.toBC Γ
-                (.cons T n βs τs' (vs.map Value.toBC)) τ :=
+                (.cons T n αs τs (vs.map Value.toBC)) τ :=
               BC.Subtype.toTransFree hD hconswf (BC.Subtype.transRule hfold hsub)
             simp only [Value.isMoveable]
             intro w hw
@@ -466,10 +465,10 @@ theorem hasType_isMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {μ τ : BC
               ⟨ρ, hsubρ, hmvρ⟩ | hforg
             · rw [List.getElem_map, htok.toBC_eq] at hsubρ
               exact ihv (by omega) (Values.WellFormed.get hwf.2.1 k hk)
-                (Values.AllValidLifetimes.get hal.2.2.2.2 k hk) htok hsubρ hmvρ
+                (Values.AllValidLifetimes.get hal.2.2 k hk) htok hsubρ hmvρ
             · rw [List.getElem_map, htok.toBC_eq] at hforg
               exact Forgettable.isMoveable hΓ (Values.WellFormed.get hwf.2.1 k hk)
-                (Values.AllValidLifetimes.get hal.2.2.2.2 k hk)
+                (Values.AllValidLifetimes.get hal.2.2 k hk)
                 (Forgettable.of_toBC hD (Values.WellFormed.get hwf.2.1 k hk) htok hforg)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal hto hsub hmv
 

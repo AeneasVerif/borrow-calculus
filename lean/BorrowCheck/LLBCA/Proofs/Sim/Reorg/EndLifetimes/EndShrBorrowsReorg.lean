@@ -204,18 +204,18 @@ theorem ShrValueEnd.tuple
 theorem ShrValueEnd.adt
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value} {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     {υs : List Value} {i : Nat}
     (h : ShrValueEnd Γ Alpha source target)
     (hlookup : υs[i]? = some source) :
     ShrValueEnd Γ Alpha
-      (.adt T n? cons αs τs βs τs' υs)
-      (.adt T n? cons αs τs βs τs' (υs.set i target)) := by
+      (.adt T n? cons αs τs υs)
+      (.adt T n? cons αs τs (υs.set i target)) := by
   obtain ⟨hi, hget⟩ :=
     List.getElem?_eq_some_iff.mp hlookup
   have hwrapped :=
     h.wrap (e := .field i)
-      (fun v => .adt T n? cons αs τs βs τs' (υs.set i v))
+      (fun v => .adt T n? cons αs τs (υs.set i v))
       (fun {v r Q} hread =>
         Read.fieldAdt rfl
           (List.getElem?_eq_some_iff.mpr ⟨by simpa using hi, by
@@ -299,14 +299,14 @@ private theorem ShrValueEnd.tuple_map_aux
 private theorem ShrValueEnd.adt_map_aux
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (f : Value → Value) {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value} :
+    {αs : List (Option Lifetime)} {τs : List BC.Value} :
     ∀ (pre values : List Value),
       (∀ i (hi : i < values.length),
         ShrValueEnd Γ Alpha values[i] (f values[i])) →
       ShrValueEnd Γ Alpha
-        (.adt T n? cons αs τs βs τs' (pre ++ values))
-        (.adt T n? cons αs τs βs τs' (pre ++ values.map f)) :=
-  ShrValueEnd.list_map_aux f (Value.adt T n? cons αs τs βs τs')
+        (.adt T n? cons αs τs (pre ++ values))
+        (.adt T n? cons αs τs (pre ++ values.map f)) :=
+  ShrValueEnd.list_map_aux f (Value.adt T n? cons αs τs)
     (fun h hlookup => h.adt hlookup)
 
 theorem Value.endHardShrBorrows_steps
@@ -391,7 +391,7 @@ theorem Value.endHardShrBorrows_steps
             exact (ih (sizeOf inner) (by
               simp at hsize ⊢
               omega) inner rfl).bot τ
-    | adt T n? cons αs τs βs τs' vs =>
+    | adt T n? cons αs τs vs =>
         have hcomponents : ∀ i (hi : i < vs.length),
             ShrValueEnd Γ Alpha vs[i]
               (vs[i].endHardShrBorrows Alpha) := by
@@ -405,7 +405,6 @@ theorem Value.endHardShrBorrows_steps
           List.nil_append] using
           ShrValueEnd.adt_map_aux
             (T := T) (n? := n?) (cons := cons) (αs := αs) (τs := τs)
-            (βs := βs) (τs' := τs')
             (Value.endHardShrBorrows Alpha) [] vs hcomponents
 
 theorem DirectShrValueEnd.lift

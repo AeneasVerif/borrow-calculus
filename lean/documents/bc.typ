@@ -1114,7 +1114,7 @@
   #align(center, $ #nrule(
       name: [Read-FieldAdt],
       $upsilon s_(f) = upsilon_(f) quad #jreadty($upsilon_(f)$, $Pi$, $v'$)$,
-      $#jreadty($#avadt($T$, $n^?$, $"cons"$, $alpha s$, $tau s$, $beta s$, $tau s'$, $upsilon s$)$, $#pfield($f$) :: Pi$, $v'$)$,
+      $#jreadty($#avadt($T$, $n^?$, $"cons"$, $alpha s$, $tau s$, $upsilon s$)$, $#pfield($f$) :: Pi$, $v'$)$,
     ) $)
 ],
   caption: [Path read rules],
@@ -1200,11 +1200,11 @@
     ) $,
   )
   #v(1.4em)
-  #align(center, text(size: 8pt, $ #nrule(
+  #align(center, $ #nrule(
       name: [Write-FieldAdt],
       $upsilon s_(f) = upsilon_(f) quad #jwritety($upsilon_(f)$, $Pi$, $v_(n)$, $upsilon'$)$,
-      $#jwritety($#avadt($T$, $n^?$, $"cons"$, $alpha s$, $tau s$, $beta s$, $tau s'$, $upsilon s$)$, $#pfield($f$) :: Pi$, $v_(n)$, $#avadt($T$, $n^?$, $"cons"$, $alpha s$, $tau s$, $beta s$, $tau s'$, $#kw("set")\(upsilon s, f, upsilon'\)$)$)$,
-    ) $))
+      $#jwritety($#avadt($T$, $n^?$, $"cons"$, $alpha s$, $tau s$, $upsilon s$)$, $#pfield($f$) :: Pi$, $v_(n)$, $#avadt($T$, $n^?$, $"cons"$, $alpha s$, $tau s$, $#kw("set")\(upsilon s, f, upsilon'\)$)$)$,
+    ) $)
 ],
   caption: [Path write rules],
 )
@@ -1296,7 +1296,7 @@
   #align(center, $ #nrule(
       name: [PlaceProj-Field-Adt],
       $upsilon s_(f) = upsilon_(f) quad #jplaceval($Gamma$, $Omega$, $π plus.double [#pfield($f$)]$, $upsilon_(f)$, $Q$, $k$, $v'$, $π'$)$,
-      $#jplaceval($Gamma$, $Omega$, $π$, $#avadt($T$, $n^?$, $"cons"$, $alpha s$, $tau s$, $beta s$, $tau s'$, $upsilon s$)$, $#pfield($f$) :: Q$, $k$, $v'$, $π'$)$,
+      $#jplaceval($Gamma$, $Omega$, $π$, $#avadt($T$, $n^?$, $"cons"$, $alpha s$, $tau s$, $upsilon s$)$, $#pfield($f$) :: Q$, $k$, $v'$, $π'$)$,
     ) $)
 ],
   caption: [Place evaluation rules],
@@ -1370,13 +1370,13 @@
   #align(center, $ #nrule(
       name: [ToBc-Adt],
       $$,
-      $#jtobc($#avadt($T$, $n^?$, $#llfalse$, $alpha s$, $tau s$, $beta s$, $tau s'$, $"vs"$)$, $#tadt($T$, $beta s$, $tau s'$)$)$,
+      $#jtobc($#avadt($T$, $n^?$, $#llfalse$, $alpha s$, $tau s$, $"vs"$)$, $#tadt($T$, $alpha s$, $tau s$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [ToBc-Cons],
       $#kw("len")\("vs"\) = #kw("len")\(mu s\) quad forall k < #kw("len")\("vs"\), #jtobc($"vs"_(k)$, $mu s_(k)$)$,
-      $#jtobc($#avadt($T$, $n$, $#lltrue$, $alpha s$, $tau s$, $beta s$, $tau s'$, $"vs"$)$, $#tcons($T$, $n$, $beta s$, $tau s'$, $mu s$)$)$,
+      $#jtobc($#avadt($T$, $n$, $#lltrue$, $alpha s$, $tau s$, $"vs"$)$, $#tcons($T$, $n$, $alpha s$, $tau s$, $mu s$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -1515,14 +1515,14 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-Adt],
-      $#jssubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s''$)$)$,
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avadt($T$, $n^?$, $"cons"$, $alpha s$, $tau s$, $beta s$, $tau s'$, $"vs"$)$, $#tadt($T$, $alpha s'$, $tau s''$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jcompat($D$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$) quad m < #kw("len")\(#dlookup($D$, $T$)."constructors"\)$, $#dfieldtypes($#dlookup($D$, $T$)$, $m$, $alpha s'$, $tau s'$) = tau f quad #kw("len")\("vs"\) = #kw("len")\(tau f\)$, $forall k < #kw("len")\("vs"\), forall "hk"', #jshared_type($D$, $Delta$, $Gamma$, $"vs"_(k)$, $tau f_(k)$)$),
+      $#jshared_type($D$, $Delta$, $Gamma$, $#avadt($T$, $m$, $"cons"$, $alpha s$, $tau s$, $"vs"$)$, $#tadt($T$, $alpha s'$, $tau s'$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
       name: [SharedSubtype-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jssubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s''$)$) quad #kw("len")\("vs"\) = #kw("len")\(mu s\)$, $forall k < #kw("len")\("vs"\), #jshared_type($D$, $Delta$, $Gamma$, $"vs"_(k)$, $mu s_(k)$)$),
-      $#jshared_type($D$, $Delta$, $Gamma$, $#avadt($T$, $n$, $"cons"$, $alpha s$, $tau s$, $beta s$, $tau s'$, $"vs"$)$, $#tcons($T$, $n$, $alpha s'$, $tau s''$, $mu s$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jcompat($D$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$) quad #kw("len")\("vs"\) = #kw("len")\(mu s\)$, $forall k < #kw("len")\("vs"\), #jshared_type($D$, $Delta$, $Gamma$, $"vs"_(k)$, $mu s_(k)$)$),
+      $#jshared_type($D$, $Delta$, $Gamma$, $#avadt($T$, $n$, $"cons"$, $alpha s$, $tau s$, $"vs"$)$, $#tcons($T$, $n$, $alpha s'$, $tau s'$, $mu s$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -1659,8 +1659,8 @@
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [Subtype-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $#tadt($T$, $beta s$, $tau s'$)$, $#tadt($T$, $beta s'$, $tau s''$)$) quad #kw("len")\("vs"\) = #kw("len")\("vs"'\)$, $forall k < #kw("len")\("vs"\), #jsubv($D$, $Delta$, $Gamma$, $#fsetunion($#fsetunion($Λ$, $#loansOf($#ttuple($#kw("take")\("vs", k\) plus.double #kw("drop")\("vs", (k + 1)\)$)$)$)$, $#loansOf($#ttuple($#kw("take")\("vs"', k\)$)$)$)$, $"vs"_(k)$, $"vs"'_(k)$)$, $forall n, not ("cons"') arrow.r.double n^? = n arrow.r.double n < #kw("len")\(#dlookup($D$, $T$)."constructors"\) arrow.r.double forall tau f, #dfieldtypes($#dlookup($D$, $T$)$, $n$, $beta s'$, $tau s''$) = tau f arrow.r.double forall k < #kw("len")\("vs"'\), forall "hk"', exists mu, #jtobc($"vs"'_(k)$, $mu$) quad #jsubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $mu$, $tau f_(k)$)$, $"cons"' arrow.r.double #oissome($n^?$)$),
-      $#jsubv($D$, $Delta$, $Gamma$, $Λ$, $#avadt($T$, $n^?$, $"cons"$, $alpha s$, $tau s$, $beta s$, $tau s'$, $"vs"$)$, $#avadt($T$, $n^?$, $"cons"'$, $alpha s$, $tau s$, $beta s'$, $tau s''$, $"vs"'$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $#tadt($T$, $alpha s$, $tau s$)$, $#tadt($T$, $alpha s'$, $tau s'$)$) quad #kw("len")\("vs"\) = #kw("len")\("vs"'\)$, $forall k < #kw("len")\("vs"\), #jsubv($D$, $Delta$, $Gamma$, $#fsetunion($#fsetunion($Λ$, $#loansOf($#ttuple($#kw("take")\("vs", k\) plus.double #kw("drop")\("vs", (k + 1)\)$)$)$)$, $#loansOf($#ttuple($#kw("take")\("vs"', k\)$)$)$)$, $"vs"_(k)$, $"vs"'_(k)$)$, $forall n, not ("cons"') arrow.r.double n^? = n arrow.r.double n < #kw("len")\(#dlookup($D$, $T$)."constructors"\) arrow.r.double forall tau f, #dfieldtypes($#dlookup($D$, $T$)$, $n$, $alpha s'$, $tau s'$) = tau f arrow.r.double forall k < #kw("len")\("vs"'\), forall "hk"', exists mu, #jtobc($"vs"'_(k)$, $mu$) quad #jsubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $mu$, $tau f_(k)$)$, $"cons"' arrow.r.double #oissome($n^?$)$),
+      $#jsubv($D$, $Delta$, $Gamma$, $Λ$, $#avadt($T$, $n^?$, $"cons"$, $alpha s$, $tau s$, $"vs"$)$, $#avadt($T$, $n^?$, $"cons"'$, $alpha s'$, $tau s'$, $"vs"'$)$)$,
     ) $))
   #v(1.4em)
   #grid(
@@ -1794,8 +1794,8 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(#dlookup($D$, $T$)."lifetimes"\) = #kw("len")\(beta s\) quad #kw("len")\(#dlookup($D$, $T$)."typeVars"\) = #kw("len")\(tau s'\) quad m < #kw("len")\(#dlookup($D$, $T$)."constructors"\)$, $#kw("len")\("vs"\) = #kw("len")\(#dcons($#dlookup($D$, $T$)$, $m$)."fields"\) quad not ("cons") arrow.r.double #jforgetbc($D$, $#tyvartobc($Delta$)$, $Gamma$, $"inside"$, $#tadt($T$, $beta s$, $tau s'$)$)$, $forall k < #kw("len")\("vs"\), #jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $"vs"_(k)$)$),
-      $#jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $#avadt($T$, $m$, $"cons"$, $alpha s$, $tau s$, $beta s$, $tau s'$, $"vs"$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\(#dlookup($D$, $T$)."lifetimes"\) = #kw("len")\(alpha s\) quad #kw("len")\(#dlookup($D$, $T$)."typeVars"\) = #kw("len")\(tau s\) quad m < #kw("len")\(#dlookup($D$, $T$)."constructors"\)$, $#kw("len")\("vs"\) = #kw("len")\(#dcons($#dlookup($D$, $T$)$, $m$)."fields"\) quad not ("cons") arrow.r.double #jforgetbc($D$, $#tyvartobc($Delta$)$, $Gamma$, $"inside"$, $#tadt($T$, $alpha s$, $tau s$)$)$, $forall k < #kw("len")\("vs"\), #jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $"vs"_(k)$)$),
+      $#jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $#avadt($T$, $m$, $"cons"$, $alpha s$, $tau s$, $"vs"$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -1916,7 +1916,7 @@
   #align(center, text(size: 8pt, $ #nrule(
       name: [Op-Cons],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#dmem($D$, $T$) quad n < #kw("len")\(#dlookup($D$, $T$)."constructors"\) quad #kw("len")\(#dlookup($D$, $T$)."lifetimes"\) = #kw("len")\(alpha s\)$, $#kw("len")\(#dlookup($D$, $T$)."typeVars"\) = #kw("len")\(tau "args"\) quad forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau in tau "args", #jalllive($Gamma$, $tau$)$, $forall tau in tau "args", #pwellformed($D$, $#tyvartobc($Delta$)$, $tau$) quad #kw("len")\(Omega s\) = #kw("len")\("ops"\) + 1 quad Omega s_(0) = Omega quad Omega s_(#kw("len")\("ops"\)) = Omega'$, $#kw("len")\(upsilon s\) = #kw("len")\("ops"\)$, $forall k < #kw("len")\("ops"\), #jevalop($D$, $Delta$, $Gamma$, $#kw("consAnonList")\(#kw("reverse")\(#kw("take")\(upsilon s, k\)\), Omega s_(k)\)$, $"ops"_(k)$, $upsilon s_(k)$, $#kw("consAnonList")\(#kw("reverse")\(#kw("take")\(upsilon s, k\)\), Omega s_((k + 1))\)$)$, $#dfieldtypes($#dlookup($D$, $T$)$, $n$, $alpha s$, $tau "args"$) = tau f quad #kw("len")\(upsilon s\) = #kw("len")\(tau f\)$, $forall k < #kw("len")\(upsilon s\), #jcompat($D$, $upsilon s_(k)$, $tau f_(k)$)$),
-      $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $#ocons($T$, $n$, $alpha s$, $tau "args"$, $"ops"$)$, $#avadt($T$, $n$, $#lltrue$, $alpha s$, $tau "args"$, $alpha s$, $tau "args"$, $upsilon s$)$, $Omega'$)$,
+      $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $#ocons($T$, $n$, $alpha s$, $tau "args"$, $"ops"$)$, $#avadt($T$, $n$, $#lltrue$, $alpha s$, $tau "args"$, $upsilon s$)$, $Omega'$)$,
     ) $))
 ],
   caption: [Operand evaluation rules],

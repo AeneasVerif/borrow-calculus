@@ -180,8 +180,8 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
       (∀ value τ, witness ≠ .bot value τ) ∧
       (∀ vs, witness ≠ .tuple vs) ∧
       (∀ α value, witness ≠ .fakeMutLoan α value) ∧
-      (∀ T n? cons αs τs βs τs' vs,
-        witness ≠ .adt T n? cons αs τs βs τs' vs))
+      (∀ T n? cons αs τs vs,
+        witness ≠ .adt T n? cons αs τs vs))
     (hread : EnvRead Ω source witness) :
     ∃ target,
       MutBorrowRelocated i Pi source target ∧
@@ -213,14 +213,14 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
               ⟨k, α₀, α', τ, current, hx⟩ |
               ⟨x, τ, hx⟩ |
               ⟨vs, hx⟩ |
-              ⟨T, n?, cns, αs, τs, βs, τs', vs, hx⟩ |
+              ⟨T, n?, cns, αs, τs, vs, hx⟩ |
               ⟨α, value, hx⟩
             · exact (hnd.1 x hx).elim
             · exact
                 (hnd.2.1 k α₀ α' τ current hx).elim
             · exact (hnd.2.2.1 (some x) τ hx).elim
             · exact (hnd.2.2.2.1 vs hx).elim
-            · exact (hnd.2.2.2.2.2 T n? cns αs τs βs τs' vs hx).elim
+            · exact (hnd.2.2.2.2.2 T n? cns αs τs vs hx).elim
             · exact (hnd.2.2.2.2.1 α value hx).elim
       · have hdisjoint :
             BC.Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
@@ -494,7 +494,7 @@ theorem mutBorrowReloc_in_mutLoan
                     ⟨k, δ₀, δ, τ, current, hx⟩ |
                     ⟨x, τ, hx⟩ |
                     ⟨vs, hx⟩ |
-                    ⟨T_f, n?_f, cons_f, αs_f, τs_f, βs_f, τs'_f, vs_f, hx⟩ |
+                    ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, hx⟩ |
                     ⟨α_f, value_f, hx⟩
                   · simp_all
                   · simp_all
@@ -592,7 +592,7 @@ theorem mutBorrowReloc_in_mutBorrow
                     ⟨k₀, δ₀, δ, τ₀, current₀, hx⟩ |
                     ⟨x, τ₀, hx⟩ |
                     ⟨vs, hx⟩ |
-                    ⟨T_f, n?_f, cons_f, αs_f, τs_f, βs_f, τs'_f, vs_f, hx⟩ |
+                    ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, hx⟩ |
                     ⟨α_f, value_f, hx⟩
                   · subst hx
                     cases hwriteMid with
@@ -654,8 +654,8 @@ theorem mutBorrowReloc_in_simple
       (∀ k α₀ α' τ_f τs,
         witness ≠ .mutLoan k α₀ α' τ_f τs) ∧
       (∀ α value, witness ≠ .fakeMutLoan α value) ∧
-      (∀ T n? cons αs τs βs τs' vs,
-        witness ≠ .adt T n? cons αs τs βs τs' vs))
+      (∀ T n? cons αs τs vs,
+        witness ≠ .adt T n? cons αs τs vs))
     (hread :
       EnvRead
         (Env.consAnon
@@ -724,7 +724,7 @@ theorem mutBorrowReloc_in_simple
                     ⟨k, δ₀, δ, τ, current, hx⟩ |
                     ⟨x, τ, hx⟩ |
                     ⟨vs, hx⟩ |
-                    ⟨T_f, n?_f, cons_f, αs_f, τs_f, βs_f, τs'_f, vs_f, hx⟩ |
+                    ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, hx⟩ |
                     ⟨α_f, value_f, hx⟩
                   · exact (hnd.1 x hx).elim
                   · exact
@@ -734,8 +734,8 @@ theorem mutBorrowReloc_in_simple
                   · exact
                       (hnd.2.2.2.1 vs hx).elim
                   · exact
-                      (hnd.2.2.2.2.2.2 T_f n?_f cons_f αs_f τs_f βs_f
-                        τs'_f vs_f hx).elim
+                      (hnd.2.2.2.2.2.2 T_f n?_f cons_f αs_f τs_f
+                        vs_f hx).elim
                   · exact
                       (hnd.2.2.2.2.2.1 α_f value_f hx).elim
           · refine ⟨⟨j, projs⟩, Or.inl rfl, ?_⟩

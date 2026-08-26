@@ -31,9 +31,8 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
 theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {τs μs : List BC.Value}
     (h : ToBC v (.cons T n αs τs μs)) :
-    ∃ (αs₀ : List (Option Lifetime)) (τs₀ : List BC.Value)
-      (vs : List Value),
-      v = .adt T (some n) true αs₀ τs₀ αs τs vs ∧
+    ∃ (vs : List Value),
+      v = .adt T (some n) true αs τs vs ∧
       vs.length = μs.length ∧
       ∀ k (hk : k < vs.length) (hk' : k < μs.length),
         ToBC vs[k] μs[k] := by
@@ -45,7 +44,7 @@ theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
       subst hα
       subst hτ'
       subst hμ
-      exact ⟨_, _, _, hv, hlen, fun k hk _ => htos k hk⟩
+      exact ⟨_, hv, hlen, fun k hk _ => htos k hk⟩
   | var _ hτ => simp at hτ
   | lit _ hτ => simp [BC.Literal.Val.toType] at hτ
   | tuple _ hτ _ _ => simp at hτ

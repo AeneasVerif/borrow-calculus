@@ -1,18 +1,17 @@
 import BorrowCheck.LLBCA.Proofs.WellFormed
-import BorrowCheck.LLBCA.Proofs.Typing.ToBC
 
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
 /-- Both branches of `Value.toBC` on an ADT produce a BC value whose `Shape` is
-    `BC.Shape.adt` over the *current* type arguments: `BC.Value.shape` gives a
+    `BC.Shape.adt` over the type arguments: `BC.Value.shape` gives a
     constructor application the shape of its ADT, so neither the constructor index
     nor the fields play any role. -/
 theorem Value.adt_toBC_shape {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value} :
-    (Value.adt T n? cons αs τs βs τs' vs).toBC.shape
-      = BC.Shape.adt T (τs'.map BC.Value.shape) := by
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value} :
+    (Value.adt T n? cons αs τs vs).toBC.shape
+      = BC.Shape.adt T (τs.map BC.Value.shape) := by
   match n?, cons with
   | some n, true => simp only [Value.toBC, BC.Value.shape]
   | some n, false => simp only [Value.toBC, BC.Value.shape]
@@ -179,12 +178,12 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     subst_vars
     simp_all [Value.toBC, BC.Value.shape]
   case adt =>
-    intro Λ v v' T n? cons cons' αs τs βs βs' τs' τs'' vs vs'
-      hv hv' hsub hlen hsubs htyped hcons ih
+    intro Λ v v' T n? cons cons' αs αs' τs τs' vs vs'
+      hv hv' hsub hlen hsubs ih hcons hcons'
     subst v
     subst v'
     -- both sides convert to a BC value whose shape is `BC.Shape.adt` over the
-    -- current type arguments, and `Subtype-Adt` relates those directly
+    -- type arguments, and `Subtype-Adt` relates those directly
     rw [Value.adt_toBC_shape, Value.adt_toBC_shape]
     simpa only [BC.Value.shape] using hsub.toShape
   case lit => intros; trivial
@@ -429,25 +428,24 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       subst_vars
       obtain ⟨τ_v, hto, hcompat⟩ := hcompat
       simpa [hto.toBC_eq] using hcompat.toShape
-  | adt hv hτ hshared =>
+  | adt hv hτ hcompat hidx hm hfieldTypes hlen hfields ih =>
       intro hwf
       subst_vars
-      -- the value converts to a BC value shaped `BC.Shape.adt` over its *current*
-      -- type arguments; well-formedness relates those to the *shared* arguments,
-      -- which `SharedSubtype-Adt` relates to the target's
-      obtain ⟨⟨_, _, _, hcur, _⟩, _⟩ := hwf
+      /- The value converts to a BC value shaped `BC.Shape.adt` over its own type
+         arguments, so the goal is that they agree shape-wise with the target's.
+         That is exactly `SharedSubtype-Adt`'s compatibility premise: `Compat`
+         at an ADT is shape equality of the arguments. -/
       rw [Value.adt_toBC_shape]
-      simpa only [BC.Value.shape] using
-        (hcur.toShape.symm.trans hshared.toShape)
-  | cons hv hτ hshared hlen hfields ih =>
+      simpa only [BC.Value.shape] using hcompat.toShape
+  | cons hv hτ hcompat hlen hfields ih =>
       intro hwf
       subst_vars
-      -- same as the `adt` case: `BC.Value.shape` gives a constructor application
-      -- the shape of its ADT, so the target being `BC.Value.cons` changes nothing
-      obtain ⟨⟨_, _, _, hcur, _⟩, _⟩ := hwf
+      /- `SharedSubtype-Cons`'s compatibility premise is shape equality of the
+         two argument vectors, and `BC.Value.shape` gives a constructor
+         application the shape of its ADT, so the target being a constructor
+         application rather than an ADT changes nothing. -/
       rw [Value.adt_toBC_shape]
-      simpa only [BC.Value.shape] using
-        (hcur.toShape.symm.trans hshared.toShape)
+      simpa only [BC.Value.shape] using hcompat.toShape
 
 /-- Every shared BC view of a well-formed LLBCα value is itself a well-formed BC
 type.  Together with `Value.WellFormed.toBC` this discharges both sides of the
@@ -557,22 +555,24 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       intro hwf
       subst_vars
       exact ih hwf.2.2.1
-  | adt hv hτ hshared =>
+  | adt hv hτ hcompat hidx hm hfieldTypes hlen hfields ih =>
       intro hwf
       subst_vars
-      exact (hshared.wellFormed_iff hD).mp hwf.2.2.1
-  | cons hv hτ hshared hlen hfields ih =>
+      /- The value's own well-formedness gives
+         `BC.Value.WellFormed D Δ.toBC (adt T ᾱ τ̄)`, and `SharedSubtype-Adt`'s
+         compatibility premise transports well-formedness across compatible
+         values. -/
+      exact (BC.Compat.wellFormed_iff hD hcompat).mp hwf.2.2
+  | cons hv hτ hcompat hlen hfields ih =>
       intro hwf
       subst_vars
-      obtain ⟨⟨_, _, _, hcur, m, hm, hmlt, hrest⟩, hvs, hwfa, hwfa'⟩ := hwf
-      injection hm with hm
-      subst hm
+      obtain ⟨⟨_, _, _, m, hidx, hmlt, hrest⟩, hvs, hwfadt⟩ := hwf
+      injection hidx with hidx
+      subst hidx
       obtain ⟨hlenf, hcompatf, _⟩ := hrest _ rfl
-      have hwft := (hshared.wellFormed_iff hD).mp hwfa
-      have h₁ := BC.SharedSubtype.toShape hshared
-      have h₂ := BC.Subtype.toShape hcur
-      simp only [BC.Value.shape, BC.Shape.adt.injEq] at h₁ h₂
-      have hshape := h₁.2.symm.trans h₂.2
+      have hwft := (BC.Compat.wellFormed_iff hD hcompat).mp hwfadt
+      have hshape := BC.Compat.toShape hcompat
+      simp only [BC.Value.shape, BC.Shape.adt.injEq] at hshape
       refine BC.Value.WellFormed.cons_iff.mpr ⟨hwft, ⟨hmlt, ?_, ?_⟩, ?_⟩
       · simp only [BC.TypeDecl.fieldTypes, List.length_map] at hlenf ⊢
         omega
@@ -583,7 +583,7 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx}
           (BC.TypeDecl.fieldTypes_wellFormed hD hwft k hk)
           (ih k hkvs (Values.WellFormed.get hvs _ hkvs)) ?_
         obtain ⟨τ_v, hto, hc⟩ := hcompatf k hkvs hkf
-        refine ((BC.TypeDecl.fieldTypes_compat hD hwft hwfa' hshape
+        refine ((BC.TypeDecl.fieldTypes_compat hD hwft hwfadt hshape.2.symm
           k hk hkf).toShape).trans (hc.toShape.symm.trans ?_)
         rw [← hto.toBC_eq]
         exact (hfields k hkvs).toBC_shape (Values.WellFormed.get hvs _ hkvs)

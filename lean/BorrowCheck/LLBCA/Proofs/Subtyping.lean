@@ -167,7 +167,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       hfreshValue
       (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ))
   case adt =>
-    intro Λ' v v' T n? cons cons' αs τs βs βs' τs' τs'' vs vs'
+    intro Λ' v v' T n? cons cons' αs αs' τs τs' vs vs'
       hv hv' hsub hlen hsubs htyped hcons ih Λ hΛ
     subst v
     subst v'

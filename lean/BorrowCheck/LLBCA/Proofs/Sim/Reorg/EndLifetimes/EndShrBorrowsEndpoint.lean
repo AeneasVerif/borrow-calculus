@@ -212,7 +212,7 @@ theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         | none => exact hend
         | some current =>
             simpa [Value.endHardShrBorrows, Value.toBC] using hend
-    | adt T n? cons αs τs βs τs' vs =>
+    | adt T n? cons αs τs vs =>
         have hsmaller : ∀ k (hk : k < vs.length), sizeOf vs[k] < n := by
           intro k hk
           have hlt := Values.getElem_sizeOf_lt vs k hk
@@ -251,7 +251,7 @@ theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                       hcomponentsυ k (by simpa using hkSource)
                     simp only [List.getElem_map] at hcomponent ⊢
                     exact ih (sizeOf vs[k]) (hsmaller k hkSource)
-                      (Values.AllValidLifetimes.get hvalid.2.2.2.2 k
+                      (Values.AllValidLifetimes.get hvalid.2.2 k
                         hkSource)
                       (Values.WellFormed.get hwf.2.1 k hkSource)
                       hcomponent rfl

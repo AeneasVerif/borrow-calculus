@@ -578,7 +578,7 @@
 
 #let avdsb(a, t, v) = $#kw("DSB") thin #a thin #t thin #v$
 
-#let avadt(adt, n, cons, l0, t0, l, t, vs) = $#kw("Adt") thin #adt thin #n thin #cons thin #l0 thin #t0 thin #l thin #t thin #vs$
+#let avadt(adt, n, cons, l, t, vs) = $#kw("Adt") thin #adt thin #n thin #cons thin #l thin #t thin #vs$
 
 #let avbox(v) = $#kw("Box") #v$
 

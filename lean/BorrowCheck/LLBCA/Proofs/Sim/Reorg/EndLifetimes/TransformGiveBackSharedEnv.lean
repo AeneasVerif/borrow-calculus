@@ -434,7 +434,7 @@ theorem PlaceEval.retargetSharedEnv {Δ : TyVarCtx}
       exact ⟨out', π',
         .fieldTuple rfl hlookup hP hpe', hpres⟩
 
-  | @fieldAdt _ _ _ component _ _ _ _ _ _ _ _ values index _ Q _
+  | @fieldAdt _ _ _ component _ _ _ _ _ _ values index _ Q _
       hsource hlookup hP hinner ih =>
       subst hsource
       have hroot' := hroot.append

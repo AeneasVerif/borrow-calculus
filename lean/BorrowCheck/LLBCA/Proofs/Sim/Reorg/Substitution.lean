@@ -1253,11 +1253,11 @@ theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     simp only [Value.substLifetimes]
     exact .box rfl ih
   case adt =>
-    intro inside v T n? m cns αs βs τs τs' vs
-      hv hlenβ hlenτ' hidx hm hlenvs hclause hfields ih
+    intro inside v T n? m cns αs τs vs
+      hv hlenα hlenτ hidx hm hlenvs hclause hfields ih
     subst hv
     simp only [Value.substLifetimes]
-    refine .adt rfl (by simpa using hlenβ) (by simpa using hlenτ') hidx hm
+    refine .adt rfl (by simpa using hlenα) (by simpa using hlenτ) hidx hm
       (by simpa using hlenvs)
       (fun hc => ?_) (fun k hk => by
       have hs := ih k (by simpa using hk)
@@ -1488,12 +1488,11 @@ private theorem Value.Frozen.substLifetimes
                   simp only [Value.Frozen] at hfrozen
                   simp only [Value.substLifetimes, Value.Frozen]
                   exact ih (by simp_all; omega) hfrozen
-          | adt T n? cns αs τs βs τs' vs =>
+          | adt T n? cns αs τs vs =>
               simp only [Value.Frozen] at hfrozen
               simp only [Value.substLifetimes, Value.Frozen]
               exact ⟨hlft hfrozen.1, hbc hfrozen.2.1,
-                hlft hfrozen.2.2.1, hbc hfrozen.2.2.2.1,
-                hvals vs hfrozen.2.2.2.2 (by simp at hsize ⊢; omega)⟩
+                hvals vs hfrozen.2.2 (by simp at hsize ⊢; omega)⟩
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hfrozen
 
 private theorem BC.Value.AllFrozen.substCtx_fixed
@@ -2003,9 +2002,9 @@ theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
                   CompatType.substLifetimes σ h.2.1,
                   ih v (by simp_all; omega) h.2.2.1,
                   BC.Value.WellFormed.substLifetimes σ h.2.2.2⟩
-        | adt T n? cns αs τs βs τs' vs =>
+        | adt T n? cns αs τs vs =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
-            obtain ⟨⟨hlookup, hlenβ, hlenτ, hsub, nn, hnn, hnlt, hf⟩,
+            obtain ⟨⟨hlookup, hlenα, hlenτ, nn, hnn, hnlt, hf⟩,
               hvals⟩ := h
             have hvalues : ∀ vs : List Value,
                 Values.WellFormed D Δ Γ vs → sizeOf vs < n →
@@ -2018,23 +2017,18 @@ theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
                   intro hall hsizeList
                   exact ⟨ih w (by simp at hsizeList; omega) hall.1,
                     ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
-            refine ⟨⟨hlookup, by simpa using hlenβ,
-              by simpa using hlenτ, ?_, nn, hnn, hnlt, ?_⟩,
+            refine ⟨⟨hlookup, by simpa using hlenα,
+              by simpa using hlenτ, nn, hnn, hnlt, ?_⟩,
               hvalues vs hvals.1 (by simp at hsize ⊢; omega),
               by
                 simpa only [BC.Value.substLifetimes] using
-                  BC.Value.WellFormed.substLifetimes σ hvals.2.1,
-              by
-                simpa only [BC.Value.substLifetimes] using
-                  BC.Value.WellFormed.substLifetimes σ hvals.2.2⟩
-            · have hsub' := BC.Subtype.substLifetimes σ hinjective hsub
-              simpa only [BC.Value.substLifetimes] using hsub'
+                  BC.Value.WellFormed.substLifetimes σ hvals.2⟩
             · intro τf₂ hτf₂
               have hcomm := BC.TypeDecl.fieldTypes_substLifetimes
-                (T_d := D.lookup T) (n := nn) (αs := βs) (τs := τs')
+                (T_d := D.lookup T) (n := nn) (αs := αs) (τs := τs)
                 (σ := σ) rfl
               obtain ⟨hlenvs, hcompat, htyped⟩ :=
-                hf ((D.lookup T).fieldTypes nn βs τs') rfl
+                hf ((D.lookup T).fieldTypes nn αs τs) rfl
               subst hτf₂
               rw [hcomm]
               refine ⟨by simpa using hlenvs, ?_, ?_⟩
@@ -2208,20 +2202,27 @@ theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
       exact .shrBorrowDeadRight rfl
         (BC.LftDead.substLifetimes σ hinjective hdead)
         hc'
-  | adt hv hτ hshared =>
-      subst_vars
-      have hshared' :=
-        BC.SharedSubtype.substLifetimes σ hinjective hshared
-      simp only [BC.Value.substLifetimes] at hshared'
+  | adt hv hτ hcompat hidx hm hfield hlen _ ih =>
+      subst hv
+      subst hτ
+      subst hfield
+      have hcompat' := BC.Compat.substLifetimes σ hcompat
+      simp only [BC.Value.substLifetimes] at hcompat'
       simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .adt rfl rfl hshared'
-  | cons hv hτ hshared hlen _ ih =>
+      /- `SharedSubtype-Adt`'s header premise is a context-free `BC.Compat`,
+         and substituting the lifetimes of the target arguments substitutes them
+         in the declared field types (`fieldTypes_substLifetimes`). -/
+      refine .adt rfl rfl hcompat' hidx hm
+        (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) rfl)
+        (by simpa using hlen) (fun k hk hk' => ?_)
+      have hf := ih k (by simpa using hk) (by simpa using hk')
+      simpa only [List.getElem_map] using hf
+  | cons hv hτ hcompat hlen _ ih =>
       subst_vars
-      have hshared' :=
-        BC.SharedSubtype.substLifetimes σ hinjective hshared
-      simp only [BC.Value.substLifetimes] at hshared'
+      have hcompat' := BC.Compat.substLifetimes σ hcompat
+      simp only [BC.Value.substLifetimes] at hcompat'
       simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .cons rfl rfl hshared' (by simpa) (fun k hk => by
+      exact .cons rfl rfl hcompat' (by simpa) (fun k hk => by
         have hf := ih k (by simpa using hk)
         simpa only [List.getElem_map] using hf)
 
@@ -2493,7 +2494,7 @@ theorem Value.substLifetimes_leftInverse
                 simp [Value.substLifetimes,
                   BC.Value.substLifetimes_leftInverse hleft,
                   ih v (by simp_all; omega)]
-        | adt T n? cns αs τs βs τs' vs =>
+        | adt T n? cns αs τs vs =>
             have hvals : ∀ vs : List Value, sizeOf vs < n →
                 ((vs.map (Value.substLifetimes σ)).map
                   (Value.substLifetimes ρ)) = vs := by
@@ -2517,10 +2518,9 @@ theorem Value.substLifetimes_leftInverse
                 | none => simp
                 | some α => simp [hleft α]
             simp only [Value.substLifetimes, Value.adt.injEq]
-            refine ⟨trivial, trivial, trivial, hlft αs, ?_, hlft βs, ?_,
+            refine ⟨trivial, trivial, trivial, hlft αs, ?_,
               hvals vs (by simp at hsize ⊢; omega)⟩
-            · exact BC.Value.list_substLifetimes_leftInverse hleft τs
-            · exact BC.Value.list_substLifetimes_leftInverse hleft τs'
+            exact BC.Value.list_substLifetimes_leftInverse hleft τs
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _)
 
 theorem Env.substLifetimes_leftInverse
@@ -2894,7 +2894,7 @@ theorem Value.AllValidLifetimes.substLifetimes
                 simp only [Value.substLifetimes,
                   Value.AllValidLifetimes] at h ⊢
                 exact ih v (by simp_all; omega) h
-        | adt T n? cns αs τs βs τs' vs =>
+        | adt T n? cns αs τs vs =>
             simp only [Value.substLifetimes,
               Value.AllValidLifetimes] at h ⊢
             have hlft : ∀ γs : List (Option Lifetime),
@@ -2918,14 +2918,11 @@ theorem Value.AllValidLifetimes.substLifetimes
                   intro hall hsizeList
                   exact ⟨ih w (by simp at hsizeList; omega) hall.1,
                     ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
-            refine ⟨hlft αs h.1, ?_, hlft βs h.2.2.1, ?_,
-              hvals vs h.2.2.2.2 (by simp at hsize ⊢; omega)⟩
-            · intro τ hτ
-              obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
-              exact BC.Value.AllLive.substLifetimes σ (h.2.1 τ₀ hτ₀)
-            · intro τ hτ
-              obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
-              exact BC.Value.AllLive.substLifetimes σ (h.2.2.2.1 τ₀ hτ₀)
+            refine ⟨hlft αs h.1, ?_,
+              hvals vs h.2.2 (by simp at hsize ⊢; omega)⟩
+            intro τ hτ
+            obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
+            exact BC.Value.AllLive.substLifetimes σ (h.2.1 τ₀ hτ₀)
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
 
 theorem Value.loans_substLifetimes
@@ -3006,7 +3003,7 @@ theorem Value.loans_substLifetimes
             | some v =>
                 simp [Value.substLifetimes, Value.loans,
                   ih v (by simp_all; omega)]
-        | adt T n? cns αs τs βs τs' vs =>
+        | adt T n? cns αs τs vs =>
             have hvals : ∀ vs : List Value, sizeOf vs < n →
                 Values.loans (vs.map (Value.substLifetimes σ))
                   = Values.loans vs := by
@@ -3550,7 +3547,7 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
                 exact ih v (by
                   simp [Value.bot.sizeOf_spec] at hsize ⊢
                   omega) h
-        | adt T n? cns αs τs βs τs' vs =>
+        | adt T n? cns αs τs vs =>
             have hlft : ∀ γs : List (Option Lifetime),
                 (∀ α ∈ γs, BC.LftLiveOpt Γ α) →
                 ∀ α ∈ γs, BC.LftLiveOpt Γ' α := by
@@ -3570,9 +3567,7 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
                     ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
             exact ⟨hlft αs h.1,
               fun τ hτ => BC.Value.AllLive.monoLive hlive (h.2.1 τ hτ),
-              hlft βs h.2.2.1,
-              fun τ hτ => BC.Value.AllLive.monoLive hlive (h.2.2.2.1 τ hτ),
-              hvals vs h.2.2.2.2 (by simp at hsize ⊢; omega)⟩
+              hvals vs h.2.2 (by simp at hsize ⊢; omega)⟩
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
 theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ')

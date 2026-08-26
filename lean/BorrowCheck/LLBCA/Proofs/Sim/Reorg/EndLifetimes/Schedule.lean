@@ -29,7 +29,7 @@ noncomputable def Value.hardCount
   | .deadShrBorrow _ _ none => 0
   | .deadShrBorrow _ _ (some v) => v.hardCount Alpha
   | .box v => v.hardCount Alpha
-  | .adt _ _ _ _ _ _ _ vs => Values.hardCount Alpha vs
+  | .adt _ _ _ _ _ vs => Values.hardCount Alpha vs
   | .bot none _ => 0
   | .bot (some v) _ => v.hardCount Alpha
 
@@ -202,7 +202,7 @@ private theorem Values.noHardPending_iff
               ih (sizeOf w) (by
                 simp at hsize ⊢
                 omega) rfl
-    | adt T n? cons αs τs βs τs' vs =>
+    | adt T n? cons αs τs vs =>
         change Values.hardCount Alpha vs = 0 ↔
           Values.NoHardPending Alpha vs
         rw [Values.hardCount_eq_zero_iff,
@@ -405,7 +405,7 @@ theorem Value.hardCount_pos_ready_read
                 omega) (by simpa [Value.hardCount] using hpos) rfl
             exact ⟨.bot :: Q, r,
               .bot rfl rfl hr, hh, hf⟩
-    | adt T n? cons αs τs βs τs' vs =>
+    | adt T n? cons αs τs vs =>
         simp only [Value.hardCount] at hpos
         obtain ⟨i, hi, hcomponent⟩ :=
           Values.hardCount_pos hpos
@@ -564,10 +564,10 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
 private theorem Forgettable.adt_get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {inside : Bool}
     {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     {values : List Value}
     (h : Forgettable D Δ Γ inside
-      (.adt T n? cons αs τs βs τs' values))
+      (.adt T n? cons αs τs values))
     (i : Nat) (hi : i < values.length) :
     Forgettable D Δ Γ inside values[i] := by
   cases h with
@@ -639,7 +639,7 @@ private def BCValueChildSources
       BCValueEndableSource D Δ Γ Alpha τ
   /- A folded ADT exposes no BC child directly: `BC.Access` never descends into
      one.  What a `Read` does reach are the *declared* field types at the ADT's
-     current arguments, which is what an LLBCα field value is typed against. -/
+     type arguments, which is what an LLBCα field value is typed against. -/
   | .adt T βs τs' =>
       ∀ (n k : Nat) (hk : k < ((D.lookup T).fieldTypes n βs τs').length),
         BCValueEndableSource D Δ Γ Alpha ((D.lookup T).fieldTypes n βs τs')[k]
@@ -1440,17 +1440,17 @@ private def EndableTargetFact
 private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
     (hwf : Value.WellFormed D Δ (Γ.killSet Alpha)
-      (.adt T n? cons αs τs βs τs' vs))
+      (.adt T n? cons αs τs vs))
     (hcons : cons = false) (hi : i < vs.length)
-    (hsource : BCValueEndableSource D Δ Γ Alpha (.adt T βs τs')) :
+    (hsource : BCValueEndableSource D Δ Γ Alpha (.adt T αs τs)) :
     BCValueEndableSource D Δ Γ Alpha vs[i].toBC := by
-  obtain ⟨⟨_, _, _, _, n, _, _, hfields⟩, hwfvs, _, hwfAdt⟩ := hwf
+  obtain ⟨⟨_, _, _, n, _, _, hfields⟩, hwfvs, hwfAdt⟩ := hwf
   obtain ⟨hlenf, _, hhas⟩ := hfields _ rfl
-  have hiField : i < ((D.lookup T).fieldTypes n βs τs').length := by
+  have hiField : i < ((D.lookup T).fieldTypes n αs τs).length := by
     rw [← hlenf]; exact hi
   obtain ⟨τ₀, hto, hsub⟩ := hhas hcons i hi hiField
   refine BCValueEndableSource_mono hD
@@ -1767,7 +1767,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                   hs index (by simpa using hi)
                 simpa only [List.getElem_map, hget] using
                   hcomponentSource)
-  | @fieldAdt _ _ component T n? consFlag αs βs τs τs' values index _ Q
+  | @fieldAdt _ _ component T n? consFlag αs τs values index _ Q
       hvalue hlookup hP hinner ih =>
       subst hvalue
       have henv' := henv.append
@@ -1776,24 +1776,24 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
         List.getElem?_eq_some_iff.mp hlookup
       have hwfComponent := Values.WellFormed.get hwf.2.1 index hi
       have hvalidComponent :=
-        Values.AllValidLifetimes.get hvalid.2.2.2.2 index hi
+        Values.AllValidLifetimes.get hvalid.2.2 index hi
       rw [hget] at hwfComponent hvalidComponent
       refine ih henv' hwfComponent hvalidComponent ?_ hshape
       · cases hevidence with
         | endable heq hend =>
             have hendAdt :
-                (Value.adt T n? consFlag αs τs βs τs' values).Endable
+                (Value.adt T n? consFlag αs τs values).Endable
                   D Δ Γ Alpha :=
               heq.symm ▸ hend
             cases consFlag with
             | false =>
                 simp only [Value.Endable] at hendAdt
-                obtain ⟨⟨hmemT, _, _, _, n, hn, _, hfields⟩,
-                    _, _, hwfAdt⟩ := hwf
+                obtain ⟨⟨hmemT, _, _, n, hn, _, hfields⟩,
+                    _, hwfAdt⟩ := hwf
                 have hfieldData := hfields
-                  ((D.lookup T).fieldTypes n βs τs') rfl
+                  ((D.lookup T).fieldTypes n αs τs) rfl
                 have hiField :
-                    index < ((D.lookup T).fieldTypes n βs τs').length := by
+                    index < ((D.lookup T).fieldTypes n αs τs).length := by
                   rw [← hfieldData.1]
                   exact hi
                 have htype :=
@@ -1802,7 +1802,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 obtain ⟨⟨_, hlenβ, hlenτ⟩, _⟩ :=
                   BC.Value.WellFormed.adt_iff.mp hwfAdt
                 have hendBC :
-                    (BC.Value.adt T βs τs').Endable
+                    (BC.Value.adt T αs τs).Endable
                       D Δ.toBC Γ Alpha :=
                   hendAdt
                 simp only [BC.Value.Endable] at hendBC
@@ -1818,8 +1818,8 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                     n (List.getElem_mem hiField)
                 have hliveField :=
                   BC.TypeDecl.fieldTypes_allLive
-                    hvalid.2.2.1
-                    (BC.Values.AllLive.of_forall hvalid.2.2.2.1) n
+                    hvalid.1
+                    (BC.Values.AllLive.of_forall hvalid.2.1) n
                     (List.getElem_mem hiField)
                 exact Value.EndableEvidence.of_hasType
                   hinv.2.2.2.2.2.1.declsWf hwfComponent htype
@@ -1841,7 +1841,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
         | source heq hsource =>
             have hsourceAdt :
                 BCValueEndableSource D Δ Γ Alpha
-                  (Value.adt T n? consFlag αs τs βs τs' values).toBC :=
+                  (Value.adt T n? consFlag αs τs values).toBC :=
               heq.symm ▸ hsource
             refine .source rfl ?_
             have hunfold :
@@ -1862,7 +1862,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 hcomponentSource
             cases n? with
             | none =>
-                exact absurd hwf.1.2.2.2.2 (by simp)
+                exact absurd hwf.1.2.2.2 (by simp)
             | some n =>
                 cases consFlag with
                 | false =>

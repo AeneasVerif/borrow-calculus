@@ -1,5 +1,4 @@
 import BorrowCheck.LLBCA.Proofs.WellFormed
-import BorrowCheck.LLBCA.Proofs.Typing.ToBC
 import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
 import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
 import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward

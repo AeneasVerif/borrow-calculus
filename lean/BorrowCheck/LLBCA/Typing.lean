@@ -45,9 +45,8 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
       BC.LftLiveOpt Γ α ∧ BCValueAllLive Γ τ ∧
       Value.AllValidLifetimes Γ v
   | .box v => Value.AllValidLifetimes Γ v
-  | .adt _ _ _ αs τs βs τs' vs =>
+  | .adt _ _ _ αs τs vs =>
       (∀ α ∈ αs, BC.LftLiveOpt Γ α) ∧ (∀ τ ∈ τs, BCValueAllLive Γ τ) ∧
-      (∀ β ∈ βs, BC.LftLiveOpt Γ β) ∧ (∀ τ ∈ τs', BCValueAllLive Γ τ) ∧
       Values.AllValidLifetimes Γ vs
   | .bot none _ => True
   | .bot (some v) _ => Value.AllValidLifetimes Γ v
@@ -77,7 +76,7 @@ def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some v) => v.MutLoansLive Γ
   | .box v => v.MutLoansLive Γ
-  | .adt _ _ _ _ _ _ _ vs => Values.MutLoansLive Γ vs
+  | .adt _ _ _ _ _ vs => Values.MutLoansLive Γ vs
   | .bot none _ => True
   | .bot (some v) _ => v.MutLoansLive Γ
 
@@ -152,11 +151,9 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
   | .deadShrBorrow α τ (some v) =>
       BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ ∧ v.Frozen Γ
   | .box v => v.Frozen Γ
-  | .adt _ _ _ αs τs βs τs' vs =>
+  | .adt _ _ _ αs τs vs =>
       (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧
       (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) ∧
-      (∀ β ∈ βs, BC.LftFrozenOpt Γ β) ∧
-      (∀ τ ∈ τs', BCValueAllFrozenDeep Γ τ) ∧
       Values.Frozen Γ vs
   | .bot none _ => True
   | .bot (some v) _ => v.Frozen Γ

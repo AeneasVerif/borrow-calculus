@@ -242,7 +242,7 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hv
       subst hP
       subst hPi
-      obtain ⟨αs₀, τs₀, vs, rfl, hlen, htos⟩ := toBC_cons_inv hto
+      obtain ⟨vs, rfl, hlen, htos⟩ := toBC_cons_inv hto
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       have hiVs : component < vs.length := by omega
       have htoComponent := htos component hiVs hi
@@ -252,11 +252,11 @@ theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       obtain ⟨v', hpe, hto', hup⟩ :=
         ih hk vs[component] (pre ++ [PathElem.field component])
           (Values.WellFormed.get hwf.2.1 component hiVs)
-          (Values.AllValidLifetimes.get hal.2.2.2.2 component hiVs)
+          (Values.AllValidLifetimes.get hal.2.2 component hiVs)
           htoComponent
       refine ⟨v', ?_, hto',
         .step rfl (by simp [Value.childAt]) (fun hv _ => by
-            injection hv with _ hn hc _ _ _ _ _
+            injection hv with _ hn hc _ _ _
             subst hn
             subst hc
             exact ⟨rfl, rfl⟩) hup⟩

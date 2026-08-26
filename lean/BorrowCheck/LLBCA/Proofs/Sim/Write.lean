@@ -83,10 +83,10 @@ private theorem WriteRead.fieldTuple_inv
 
 private theorem WriteRead.fieldAdt_inv
     {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat} {v_i out : Value} {Pi : PathElems}
     (hlookup : vs[i]? = some v_i)
-    (h : WriteRead (.adt T n? cons αs τs βs τs' vs) (.field i :: Pi) out) :
+    (h : WriteRead (.adt T n? cons αs τs vs) (.field i :: Pi) out) :
     WriteRead v_i Pi out := by
   cases h with
   | base hPi hout => simp_all
@@ -113,14 +113,14 @@ private theorem ToBC.tuple_set {vs : List Value} {τs : List BC.Value}
       exact htos j (by simpa only [List.length_set] using hj))
 
 private theorem ToBC.cons_set {T : String} {n : Nat}
-    {αs₀ βs : List (Option Lifetime)} {τs₀ τs' : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {μs : List BC.Value}
     {i : Nat} {v : Value} {μ : BC.Value}
     (hlen : vs.length = μs.length)
     (htos : ∀ j (hj : j < vs.length), ToBC vs[j] μs[j])
     (hto : ToBC v μ) :
-    ToBC (.adt T (some n) true αs₀ τs₀ βs τs' (vs.set i v))
-      (.cons T n βs τs' (μs.set i μ)) :=
+    ToBC (.adt T (some n) true αs τs (vs.set i v))
+      (.cons T n αs τs (μs.set i μ)) :=
   ToBC.cons rfl (by simpa only [List.length_set] using hlen)
     (fun j hj => by
       by_cases heq : i = j
@@ -443,7 +443,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       subst hv
       subst hP
       subst hPi
-      obtain ⟨αs₀, τs₀, vs, rfl, hlen, htos⟩ := toBC_cons_inv hto_old
+      obtain ⟨vs, rfl, hlen, htos⟩ := toBC_cons_inv hto_old
       obtain ⟨hiType, hgetType⟩ :=
         List.getElem?_eq_some_iff.mp hlookup
       have hiValue : fieldIndex < vs.length := by omega
@@ -452,9 +452,9 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       cases hwl with
       | var h _ _ _ => simp at h
       | fieldTuple h _ _ _ _ => simp at h
-      | @fieldAdt _ _ _ vi vi' _ _ _ _ _ _ _ sourceValues sourceIndex
+      | @fieldAdt _ _ _ vi vi' _ _ _ _ _ sourceValues sourceIndex
           _ innerPath hvl hlookupL hpL hout hwl' =>
-          injection hvl with hT hn hcons hαs hτs hβs hτs' hvalues
+          injection hvl with hT hn hcons hαs hτs hvalues
           injection hpL with hheadL hpathL
           injection hheadL with hiL
           subst_vars

@@ -509,10 +509,10 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
 
 private theorem Read.adt_root_or_field
     {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {r : Value} {Q : BC.PathElems}
-    (hread : Read (.adt T n? cons αs τs βs τs' vs) Q r) :
-    (Q = [] ∧ r = .adt T n? cons αs τs βs τs' vs) ∨
+    (hread : Read (.adt T n? cons αs τs vs) Q r) :
+    (Q = [] ∧ r = .adt T n? cons αs τs vs) ∨
     ∃ i component R,
       vs[i]? = some component ∧
       Q = .field i :: R ∧ Read component R r := by
@@ -533,14 +533,14 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (h : Value.EndTransform D Δ Γ Λ source target)
     (hlookup : vs[i]? = some source)
     {Γ' : BC.LftCtx} (hΓΓ' : BC.Ctx.Le Γ Γ') :
     BC.Subtype D Δ.toBC Γ'
-      (Value.adt T n? cons αs τs βs τs' (vs.set i target)).toBC
-      (Value.adt T n? cons αs τs βs τs' vs).toBC := by
+      (Value.adt T n? cons αs τs (vs.set i target)).toBC
+      (Value.adt T n? cons αs τs vs).toBC := by
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
@@ -567,32 +567,32 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Λ source target)
     (hlookup : vs[i]? = some source)
     (htargetWf :
-      (Value.adt T n? cons αs τs βs τs'
+      (Value.adt T n? cons αs τs
         (vs.set i target)).WellFormed D Δ Γ) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs βs τs' vs) τ →
-      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs βs τs' (vs.set i target)) τ := by
+      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs vs) τ →
+      SharedSubtypeVT D Δ Γ' (.adt T n? cons αs τs (vs.set i target)) τ := by
   intro Γ' τ hΓΓ' hview
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
     (List.getElem?_eq_some_iff.mp hlookup).2
   have hcompatTarget : ∀ {σ : BC.Value},
-      CompatType D (.adt T n? cons αs τs βs τs' vs) σ →
-      CompatType D (.adt T n? cons αs τs βs τs' (vs.set i target)) σ := by
+      CompatType D (.adt T n? cons αs τs vs) σ →
+      CompatType D (.adt T n? cons αs τs (vs.set i target)) σ := by
     intro σ hcompat
     obtain ⟨σ_v, hto, hc⟩ := hcompat
     have hback :
         BC.Subtype D Δ.toBC Γ'
-          (Value.adt T n? cons αs τs βs τs' (vs.set i target)).toBC
-          (Value.adt T n? cons αs τs βs τs' vs).toBC :=
+          (Value.adt T n? cons αs τs (vs.set i target)).toBC
+          (Value.adt T n? cons αs τs vs).toBC :=
       Value.EndTransform.adt_subtypeBack h hlookup hΓΓ'
     exact ⟨_,
       ToBC.total (v := _)
@@ -604,16 +604,26 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
         exact hc)⟩
   cases hview with
   | var hv hτ hcontains => cases hv
-  | adt hsource hτv hshared =>
-      injection hsource with e1 e2 e3 e4 e5 e6 e7 e8
+  | adt hsource hτv hcompat hidx hm hfield hlen hcomponents =>
+      injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
-      subst e7; subst e8
-      exact .adt rfl hτv hshared
-  | cons hsource hτv hshared hlen hcomponents =>
-      injection hsource with e1 e2 e3 e4 e5 e6 e7 e8
+      /- `SharedSubtype-Adt` now constrains the field values, so the replaced
+         field has to be transported like the `SharedSubtype-Cons` case below. -/
+      refine .adt rfl hτv hcompat hidx hm hfield (by simpa using hlen)
+        (fun j hj hj' => ?_)
+      have hjSource : j < vs.length := by simpa using hj
+      by_cases hji : j = i
+      · subst j
+        have hcomponent := hcomponents i (by simpa using hi) (by simpa using hj')
+        rw [hget] at hcomponent
+        simpa [List.getElem_set, hi] using
+          h.sharedView hΓΓ' hcomponent
+      · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
+          hcomponents j (by simpa using hjSource) hj'
+  | cons hsource hτv hcompat hlen hcomponents =>
+      injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
-      subst e7; subst e8
-      refine .cons rfl hτv hshared (by simpa using hlen) (fun j hj => ?_)
+      refine .cons rfl hτv hcompat (by simpa using hlen) (fun j hj => ?_)
       have hjSource : j < vs.length := by simpa using hj
       by_cases hji : j = i
       · subst j
@@ -659,20 +669,20 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Option Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs τs' : List BC.Value}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Λ source target)
     (hlookup : vs[i]? = some source)
-    (hsourceLoans : (Value.adt T n? cons αs τs βs τs' vs).loanSet ⊆ Λ)
+    (hsourceLoans : (Value.adt T n? cons αs τs vs).loanSet ⊆ Λ)
     (hsourceWf :
-      (Value.adt T n? cons αs τs βs τs' vs).WellFormed D Δ Γ)
+      (Value.adt T n? cons αs τs vs).WellFormed D Δ Γ)
     (htargetWf :
-      (Value.adt T n? cons αs τs βs τs'
+      (Value.adt T n? cons αs τs
         (vs.set i target)).WellFormed D Δ Γ) :
     Value.EndTransform D Δ Γ Λ
-      (.adt T n? cons αs τs βs τs' vs)
-      (.adt T n? cons αs τs βs τs' (vs.set i target)) := by
+      (.adt T n? cons αs τs vs)
+      (.adt T n? cons αs τs (vs.set i target)) := by
   have hi : i < vs.length :=
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
@@ -701,17 +711,16 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     cases hpe with
     | base hP hout =>
         subst out
-        exact ⟨.adt T n? cons αs τs βs τs' (vs.set i target), π,
+        exact ⟨.adt T n? cons αs τs (vs.set i target), π,
           .base hP rfl,
           fun _ => ⟨htargetWf,
             fun hview =>
               h.adt_sharedView hD hlookup htargetWf
                 (BC.Ctx.Le.refl Γ) hview⟩⟩
-    | @fieldAdt _ _ _ component _ _ _ _ _ _ _ _ values j _ Q _
+    | @fieldAdt _ _ _ component _ _ _ _ _ _ values j _ Q _
         hroot hcomponentLookup hP hinner =>
-        injection hroot with e1 e2 e3 e4 e5 e6 e7 e8
+        injection hroot with e1 e2 e3 e4 e5 e6
         subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
-        subst e7; subst e8
         subst P
         by_cases hji : j = i
         · subst j
@@ -939,10 +948,10 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
               injection hhead with hindex
               exact (hj'i hindex).elim
             · have hmem :
-                  ℓ ∈ (Value.adt T n? cons αs τs βs τs' vs).loanSet :=
+                  ℓ ∈ (Value.adt T n? cons αs τs vs).loanSet :=
                 by
                   have hreadRoot :
-                      Read (Value.adt T n? cons αs τs βs τs' vs)
+                      Read (Value.adt T n? cons αs τs vs)
                         _ _ :=
                     Read.fieldAdt rfl hsourceComponent' rfl hinner'
                   have hmemList :=
@@ -962,10 +971,10 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
               injection hhead with hindex
               exact (hji hindex.symm).elim
             · have hmem :
-                  ℓ ∈ (Value.adt T n? cons αs τs βs τs' vs).loanSet :=
+                  ℓ ∈ (Value.adt T n? cons αs τs vs).loanSet :=
                 by
                   have hreadRoot :
-                      Read (Value.adt T n? cons αs τs βs τs' vs)
+                      Read (Value.adt T n? cons αs τs vs)
                         _ _ :=
                     Read.fieldAdt rfl hsourceComponent rfl hinner
                   have hmemList :=

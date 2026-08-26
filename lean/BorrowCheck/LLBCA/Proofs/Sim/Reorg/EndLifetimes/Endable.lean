@@ -139,7 +139,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
               simp only [Value.var.sizeOf_spec]
               omega
             omega
-        | adt T n? cons αs τs βs τs' vs =>
+        | adt T n? cons αs τs vs =>
             simp only [Value.WellFormed] at hwf
             simp only [Value.Frozen] at hfrozen
             cases cons with
@@ -147,13 +147,13 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
                 simp only [Value.Endable]
                 apply BCValueAllFrozenDeep.endable hgroup
                 simp only [BCValueAllFrozenDeep]
-                exact ⟨hfrozen.2.2.1, hfrozen.2.2.2.1⟩
+                exact ⟨hfrozen.1, hfrozen.2.1⟩
             | true =>
                 simp only [Value.Endable]
                 intro v hmem
                 obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hmem
                 refine ih ?_ (Values.WellFormed.get hwf.2.1 i hi)
-                  (Values.Frozen.get hfrozen.2.2.2.2 i hi)
+                  (Values.Frozen.get hfrozen.2.2 i hi)
                 have hchild := Values.getElem_sizeOf_lt vs i hi
                 simp only [Value.adt.sizeOf_spec] at hsize
                 omega

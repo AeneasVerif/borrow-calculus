@@ -66,7 +66,7 @@ theorem Value.EndLifetimes.consIndexed {D : BC.DeclCtx} {Alpha : Finset Lifetime
   | deadShrBorrowNone hs ho _ => intro _; subst_vars; trivial
   | deadShrBorrowSome hs ho _ _ _ => intro _; subst_vars; trivial
   | box hs ho _ ih => intro h; subst_vars; exact ih h
-  | adt hs ho hlenτ _ hlenτ' _ hlenυ _ ih =>
+  | adt hs ho hlenτ _ hlenυ _ ih =>
       intro h
       subst_vars
       intro hc

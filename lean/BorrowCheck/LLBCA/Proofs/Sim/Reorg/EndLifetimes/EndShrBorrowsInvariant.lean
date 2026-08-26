@@ -136,7 +136,7 @@ theorem Value.Frozen.endHardShrBorrows_eq
                     Option.some.sizeOf_spec]
                   omega
                 omega
-        | adt T n? cons αs τs βs τs' vs =>
+        | adt T n? cons αs τs vs =>
             simp only [Value.endHardShrBorrows,
               Values.endHardShrBorrows_eq_map]
             congr 1
@@ -154,7 +154,7 @@ theorem Value.Frozen.endHardShrBorrows_eq
                   simp only [List.map_cons, List.cons.injEq]
                   exact ⟨ih (by simp at hsize; omega) hfrozen.1,
                     ihTail hfrozen.2 (by simp at hsize ⊢; omega)⟩
-            exact listKey vs hfrozen.2.2.2.2
+            exact listKey vs hfrozen.2.2
               (by simp at hsize ⊢; omega)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hfrozen
 
@@ -418,7 +418,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             exact ⟨htargetWf,
               .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
               hinner.shared.bot τ hwf htargetWf⟩
-    | adt T n? cons αs τs βs τs' vs =>
+    | adt T n? cons αs τs vs =>
         have hresults : ∀ i (hi : i < vs.length),
             Value.EndHardShrResult D Δ Γ Alpha vs[i] := by
           intro i hi
@@ -434,14 +434,14 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             simpa only [List.getElem_map] using
               (hresults i hiSource).wellFormed)
         have htargetWf :
-            (Value.adt T n? cons αs τs βs τs'
+            (Value.adt T n? cons αs τs
               (vs.map (Value.endHardShrBorrows Alpha))).WellFormed
               D Δ Γ := by
-          obtain ⟨⟨hmemT, hlenβ, hlenτ', hshared,
-            nn, hnn, hnnlt, hctor⟩, _, hwfa, hwfa'⟩ := hwf
+          obtain ⟨⟨hmemT, hlenα, hlenτ,
+            nn, hnn, hnnlt, hctor⟩, _, hwfa⟩ := hwf
           simp only [Value.WellFormed]
-          refine ⟨⟨hmemT, hlenβ, hlenτ', hshared, nn, hnn, hnnlt, ?_⟩,
-            hfieldsWf, hwfa, hwfa'⟩
+          refine ⟨⟨hmemT, hlenα, hlenτ, nn, hnn, hnnlt, ?_⟩,
+            hfieldsWf, hwfa⟩
           · intro τf hτf
             obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
             refine ⟨by simpa using hlenvs, fun k hk hk' => ?_,

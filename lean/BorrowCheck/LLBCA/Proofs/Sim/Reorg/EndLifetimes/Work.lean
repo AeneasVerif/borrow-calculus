@@ -91,15 +91,15 @@ theorem ToBC.sizeOf_le_transportWork
   | adt hv hτ =>
       subst hv
       subst hτ
-      rename_i T n? αs τs βs τs' vs
-      have hτs' := bcList_size_le_work τs'
+      rename_i T n? αs τs vs
+      have hτs := bcList_size_le_work τs
       simp only [Value.transportWork, BC.Value.adt.sizeOf_spec]
       omega
   | cons hv hlen htos hτ ih =>
       subst hv
       subst hτ
-      rename_i T n αs τs βs τs' vs μs
-      have hτs' := bcList_size_le_work τs'
+      rename_i T n αs τs vs μs
+      have hτs := bcList_size_le_work τs
       have hfields := tuple_size_le_transportWork hlen ih
       simp only [Value.transportWork,
         BC.Value.tuple.sizeOf_spec] at hfields
@@ -228,7 +228,7 @@ private noncomputable def Value.transportWorkAt
           match vs[i]? with
           | none => none
           | some v => v.transportWorkAt P
-      | .adt _ _ _ _ _ _ _ vs, .field i =>
+      | .adt _ _ _ _ _ vs, .field i =>
           match vs[i]? with
           | none => none
           | some v => v.transportWorkAt P
@@ -390,7 +390,7 @@ private theorem Write.transportWork_balance
       have hlenSet : (vs.set i replacement).length = vs.length :=
         List.length_set
       omega
-  | @fieldAdt _ _ _ old replacement T n? cns αs βs τs τs' vs i projs Pi
+  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs i projs Pi
       hv hlookup hP hout hinner ih =>
       subst hv
       subst hP

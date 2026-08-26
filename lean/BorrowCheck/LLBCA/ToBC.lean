@@ -21,10 +21,10 @@ def Value.toBC : Value → BC.Value
   | .deadShrBorrow α τ _ => .shrBorrow α τ
   | .box v => .box v.toBC
   -- `cons = true`: the constructor application over the converted fields;
-  -- otherwise: the folded ADT at its current arguments.
-  | .adt T (some n) true _ _ βs τs' vs =>
-      .cons T n βs τs' (vs.map Value.toBC)
-  | .adt T _ _ _ _ βs τs' _ => .adt T βs τs'
+  -- otherwise: the folded ADT at its type arguments.
+  | .adt T (some n) true αs τs vs =>
+      .cons T n αs τs (vs.map Value.toBC)
+  | .adt T _ _ αs τs _ => .adt T αs τs
   | .bot _ τ => .bot τ
 
 /-- Convert a binding list: anonymous bindings are discarded and named values are converted. -/
@@ -72,19 +72,17 @@ inductive ToBC : Value → BC.Value → Prop where
       τ = .mutBorrow α τ_p τ_c →
       ToBC v τ
   | adt : ∀ {v : Value} {τ : BC.Value} {T : String} {n? : Option Nat}
-      {αs : List (Option Lifetime)} {τs : List BC.Value}
-      {βs : List (Option Lifetime)} {τs' : List BC.Value} {vs : List Value},
-      v = .adt T n? false αs τs βs τs' vs →
-      τ = .adt T βs τs' →
+      {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value},
+      v = .adt T n? false αs τs vs →
+      τ = .adt T αs τs →
       ToBC v τ
   | cons : ∀ {v : Value} {τ : BC.Value} {T : String} {n : Nat}
       {αs : List (Option Lifetime)} {τs : List BC.Value}
-      {βs : List (Option Lifetime)} {τs' : List BC.Value}
       {vs : List Value} {μs : List BC.Value},
-      v = .adt T (some n) true αs τs βs τs' vs →
+      v = .adt T (some n) true αs τs vs →
       (hlen : vs.length = μs.length) →
       (∀ k (hk : k < vs.length), ToBC vs[k] μs[k]) →
-      τ = .cons T n βs τs' μs →
+      τ = .cons T n αs τs μs →
       ToBC v τ
   | deadMutBorrow : ∀ {v : Value} {τ : BC.Value}
       {α : Option Lifetime} {τ_p τ_c : BC.Value} {v_inner : Option Value},
