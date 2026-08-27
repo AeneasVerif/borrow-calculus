@@ -972,4 +972,271 @@ theorem Env.pendingCount_write_lt
       (Alpha := Alpha) hread hwrite
   omega
 
+
+/-! ### The hard-obligation count of an environment
+
+`Env.hardCount` counts exactly the obligations `Value.NoHardPending` forbids.
+It is the measure `Env.ReorgInvariant.runHard` terminates on: a hard step always
+removes at least one hard obligation, whereas it may legitimately *increase* the
+total pending count, because the value it gives back is transported to the
+loan's future type and that type may shorten a borrow's current lifetime into
+`Alpha`.
+
+The balance machinery below mirrors the `Env.pendingCount` machinery above
+one-for-one; both counts are "local charge plus the charges of the children a
+`Read`/`Write` may descend into", which is what makes the balance lemmas hold.
+-/
+
+noncomputable def Env.hardCount
+    (Alpha : Finset Lifetime) (Ω : Env) : Nat :=
+  (Ω.bindings.map fun p => p.2.hardCount Alpha).sum
+
+private noncomputable def Value.hardCountAt
+    (Alpha : Finset Lifetime)
+    (v : Value) (P : BC.PathElems) : Option Nat :=
+  match P with
+  | [] => some (v.hardCount Alpha)
+  | e :: P =>
+      match v, e with
+      | .var _ v, .var => v.hardCountAt Alpha P
+      | .box v, .deref => v.hardCountAt Alpha P
+      | .mutBorrow _ _ _ _ v, .deref =>
+          v.hardCountAt Alpha P
+      | .deadMutBorrow _ _ _ (some v), .bot =>
+          v.hardCountAt Alpha P
+      | .deadShrBorrow _ _ (some v), .bot =>
+          v.hardCountAt Alpha P
+      | .cyclicMutBorrow _ _ _ _ v, .cycle =>
+          v.hardCountAt Alpha P
+      | .virtualMutLoan _ _ v _ _, .loan =>
+          v.hardCountAt Alpha P
+      | .fakeMutLoan _ v, .loan => v.hardCountAt Alpha P
+      | .bot (some v) _, .bot => v.hardCountAt Alpha P
+      | .shrLoan _ _ v, .loan => v.hardCountAt Alpha P
+      | .tuple vs, .field i =>
+          match vs[i]? with
+          | none => none
+          | some v => v.hardCountAt Alpha P
+      | .adt _ _ _ _ _ vs, .field i =>
+          match vs[i]? with
+          | none => none
+          | some v => v.hardCountAt Alpha P
+      | _, _ => none
+
+private theorem Read.hardCountAt
+    {Alpha : Finset Lifetime}
+    {v old : Value} {P : BC.PathElems}
+    (h : Read v P old) :
+    v.hardCountAt Alpha P =
+      some (old.hardCount Alpha) := by
+  induction h with
+  | base hP hv =>
+      subst hP
+      subst hv
+      simp [Value.hardCountAt]
+  | var hv hP hinner ih =>
+      subst hv
+      subst hP
+      exact ih
+  | derefBox hv hP hinner ih
+  | derefMutBorrow hv hP hinner ih
+  | deadMutBorrow hv hP hinner ih
+  | deadShrBorrow hv hP hinner ih
+  | cyclicMutBorrow hv hP hinner ih
+  | virtualMutLoan hv hP hinner ih
+  | fakeMutLoan hv hP hinner ih
+  | bot hv hP hinner ih
+  | shrLoan hv hP hinner ih =>
+      subst hv
+      subst hP
+      exact ih
+  | fieldTuple hv hlookup hP hinner ih =>
+      subst hv
+      subst hP
+      simp only [Value.hardCountAt, hlookup]
+      exact ih
+  | fieldAdt hv hlookup hP hinner ih =>
+      subst hv
+      subst hP
+      simp only [Value.hardCountAt, hlookup]
+      exact ih
+
+private theorem Values.hardCount_set_balance
+    {Alpha : Finset Lifetime} :
+    ∀ {vs : List Value} {i : Nat} {old new : Value},
+      vs[i]? = some old →
+      Values.hardCount Alpha (vs.set i new) +
+          old.hardCount Alpha =
+        Values.hardCount Alpha vs + new.hardCount Alpha := by
+  intro vs
+  induction vs with
+  | nil =>
+      intro i
+      simp
+  | cons v vs ih =>
+      intro i old new hget
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero,
+            Option.some.injEq] at hget
+          subst v
+          simp only [List.set_cons_zero, Values.hardCount]
+          ac_rfl
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          simp only [List.set_cons_succ, Values.hardCount]
+          have hbalance := ih (new := new) hget
+          omega
+
+private theorem Write.hardCount_balance
+    {Alpha : Finset Lifetime}
+    {v new out : Value} {P : BC.PathElems}
+    (h : Write v P new out) :
+    out.hardCount Alpha +
+        (v.hardCountAt Alpha P).getD 0 =
+      v.hardCount Alpha + new.hardCount Alpha := by
+  induction h with
+  | base hP hout =>
+      subst hP
+      subst hout
+      simp [Value.hardCountAt, Nat.add_comm]
+  | var hv hP hout hinner ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp only [Value.hardCount, Value.hardCountAt]
+      omega
+  | derefBox hv hP hout hinner ih
+  | derefMutBorrow hv hP hout hinner ih
+  | deadMutBorrow hv hP hout hinner ih
+  | deadShrBorrow hv hP hout hinner ih
+  | cyclicMutBorrow hv hP hout hinner ih
+  | virtualMutLoan hv hP hout hinner ih
+  | fakeMutLoan hv hP hout hinner ih
+  | bot hv hP hout hinner ih
+  | shrLoan hv hP hout hinner ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp only [Value.hardCount, Value.hardCountAt]
+      omega
+  | @fieldTuple _ _ _ old replacement vs i projs Pi
+      hv hlookup hP hout hinner ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp only [Value.hardCount, Value.hardCountAt, hlookup]
+      have hlist := Values.hardCount_set_balance
+        (Alpha := Alpha) (new := replacement) hlookup
+      omega
+  | @fieldAdt _ _ _ old replacement T n? cns αs τs vs i projs Pi
+      hv hlookup hP hout hinner ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp only [Value.hardCount, Value.hardCountAt, hlookup]
+      have hlist := Values.hardCount_set_balance
+        (Alpha := Alpha) (new := replacement) hlookup
+      omega
+
+theorem Value.hardCount_write_lt
+    {Alpha : Finset Lifetime}
+    {v old new out : Value} {P : BC.PathElems}
+    (hread : Read v P old)
+    (hwrite : Write v P new out)
+    (hlt : new.hardCount Alpha < old.hardCount Alpha) :
+    out.hardCount Alpha < v.hardCount Alpha := by
+  have hbalance :=
+    hwrite.hardCount_balance (Alpha := Alpha)
+  have hAt := hread.hardCountAt (Alpha := Alpha)
+  rw [hAt] at hbalance
+  simp only [Option.getD_some] at hbalance
+  omega
+
+private theorem hardCountSum_set_balance
+    {Alpha : Finset Lifetime} :
+    ∀ {bindings : List (TypedBinder × Value)}
+      {i : Nat} {b : TypedBinder} {old new : Value},
+      bindings[i]? = some (b, old) →
+      ((bindings.set i (b, new)).map
+          fun p => p.2.hardCount Alpha).sum +
+          old.hardCount Alpha =
+        (bindings.map fun p => p.2.hardCount Alpha).sum +
+          new.hardCount Alpha := by
+  intro bindings
+  induction bindings with
+  | nil =>
+      intro i
+      simp
+  | cons p ps ih =>
+      intro i b old new hget
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero,
+            Option.some.injEq] at hget
+          subst p
+          simp
+          omega
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          simp only [List.set_cons_succ, List.map_cons,
+            List.sum_cons]
+          have hbalance := ih (new := new) hget
+          omega
+
+theorem Env.hardCount_write_balance
+    {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {π : BC.Path} {old new : Value}
+    (hread : EnvRead Ω π old)
+    (hwrite : EnvWrite Ω π new Ω') :
+    Ω'.hardCount Alpha + old.hardCount Alpha =
+      Ω.hardCount Alpha + new.hardCount Alpha := by
+  cases hread with
+  | base hlook hread =>
+      cases hwrite with
+      | @base root root' hlook' hwrite hΩ =>
+          have hroot := Option.some.inj
+            (hlook.symm.trans hlook')
+          subst hroot
+          subst Ω'
+          obtain ⟨b, hget, hvalue⟩ :=
+            Option.map_eq_some_iff.mp hlook
+          subst hvalue
+          cases Ω with
+          | mk bindings =>
+              unfold Env.update Env.hardCount
+              simp only [hget]
+              have henv :=
+                hardCountSum_set_balance
+                  (Alpha := Alpha) (new := root') hget
+              have hvalue :=
+                hwrite.hardCount_balance (Alpha := Alpha)
+              have hAt :=
+                hread.hardCountAt (Alpha := Alpha)
+              rw [hAt] at hvalue
+              simp only [Option.getD_some] at hvalue
+              have henv' :
+                  (List.map (fun p =>
+                    p.2.hardCount Alpha)
+                    (bindings.set π.pos (b.1, root'))).sum +
+                      b.2.hardCount Alpha =
+                    (List.map (fun p =>
+                      p.2.hardCount Alpha) bindings).sum +
+                      root'.hardCount Alpha := by
+                simpa using henv
+              omega
+
+theorem Env.hardCount_write_lt
+    {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {π : BC.Path} {old new : Value}
+    (hread : EnvRead Ω π old)
+    (hwrite : EnvWrite Ω π new Ω')
+    (hlt : new.hardCount Alpha <
+      old.hardCount Alpha) :
+    Ω'.hardCount Alpha < Ω.hardCount Alpha := by
+  have hbalance :=
+    Env.hardCount_write_balance
+      (Alpha := Alpha) hread hwrite
+  omega
+
 end BorrowCheck.LLBCA

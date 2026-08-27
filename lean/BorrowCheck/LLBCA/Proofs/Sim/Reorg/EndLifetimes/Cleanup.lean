@@ -273,6 +273,16 @@ inductive DirectSimpleEnd (Γ : BC.LftCtx)
       BC.LftDead Γ α →
       EnvWrite Ω π (.fakeMutLoan none v) Ω' →
       DirectSimpleEnd Γ Alpha Ω Ω'
+  /-- ReorgEnd-CyclicMutableLoan: a cyclic mutable loan stores no value, so its
+      current lifetime may be dropped to `∅` as soon as it is dead, exactly like
+      `shrLoan` / `fakeMutLoan`. -/
+  | cyclicMutLoan : ∀ {π : BC.Path} {vis : Bool} {ℓ : LoanId}
+      {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs) →
+      BC.LftMem α Alpha →
+      BC.LftDead Γ α →
+      EnvWrite Ω π (.cyclicMutLoan vis ℓ none τ_f τs) Ω' →
+      DirectSimpleEnd Γ Alpha Ω Ω'
 
 def SimpleReorgEnd (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
@@ -297,6 +307,8 @@ theorem DirectSimpleEnd.toDirect {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .cyclicMutBorrowKeep hread hwrite
   | fakeMutLoan hread hmem hdead hwrite =>
       exact .fakeMutLoan hread hdead hwrite
+  | cyclicMutLoan hread hmem hdead hwrite =>
+      exact .cyclicMutLoan hread hdead hwrite
 
 theorem DirectSimpleEnd.allValid
     {Γ Γ' : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -359,6 +371,78 @@ theorem DirectSimpleEnd.allValid
           (Value.fakeMutLoan none v).AllValidLifetimes Γ' :=
         ⟨trivial, hold.2⟩
       exact hwrite.allValid hall hread hnew
+  | cyclicMutLoan hread hmem hdead hwrite =>
+      rename_i π vis ℓ α τ_f τs
+      have hold := hall.read hread
+      have hnew :
+          (Value.cyclicMutLoan vis ℓ none τ_f τs).AllValidLifetimes Γ' :=
+        ⟨trivial, hold.2⟩
+      exact hwrite.allValid hall hread hnew
+/-- A simple end step drops a lifetime to `∅` and never introduces a new loan or
+    borrow, so it cannot create a hard obligation.  This is what lets
+    `Env.ReorgInvariant.end_virtualMutLoan` follow its hard step by a local
+    cleanup run without losing the strict `Env.hardCount` decrease. -/
+theorem DirectSimpleEnd.hardCount_le
+    {Γ : BC.LftCtx} {Alpha Alpha' : Finset Lifetime}
+    {Ω Ω' : Env}
+    (h : DirectSimpleEnd Γ Alpha Ω Ω') :
+    Ω'.hardCount Alpha' ≤ Ω.hardCount Alpha' := by
+  cases h with
+  | deadMutBorrow hread hmem hwrite =>
+      rename_i π α τ_p τ_c inner
+      have hbalance :=
+        Env.hardCount_write_balance (Alpha := Alpha') hread hwrite
+      cases inner with
+      | none => simp only [Value.hardCount] at hbalance; omega
+      | some w => simp only [Value.hardCount] at hbalance; omega
+  | deadShrBorrow hread hmem hwrite =>
+      rename_i π α τ inner
+      have hbalance :=
+        Env.hardCount_write_balance (Alpha := Alpha') hread hwrite
+      cases inner with
+      | none => simp only [Value.hardCount] at hbalance; omega
+      | some w => simp only [Value.hardCount] at hbalance; omega
+  | shrBorrowKeep hread hmem hdead hlive hwrite =>
+      have hbalance :=
+        Env.hardCount_write_balance (Alpha := Alpha') hread hwrite
+      simp only [Value.hardCount] at hbalance
+      omega
+  | shrLoan hread hmem hdead hwrite =>
+      have hbalance :=
+        Env.hardCount_write_balance (Alpha := Alpha') hread hwrite
+      simp only [Value.hardCount] at hbalance
+      omega
+  | mutBorrowKeep hread hmem hdead hlive hwrite =>
+      have hbalance :=
+        Env.hardCount_write_balance (Alpha := Alpha') hread hwrite
+      simp only [Value.hardCount] at hbalance
+      omega
+  | cyclicMutBorrowKeep hread hmem hwrite =>
+      have hbalance :=
+        Env.hardCount_write_balance (Alpha := Alpha') hread hwrite
+      simp only [Value.hardCount] at hbalance
+      omega
+  | fakeMutLoan hread hmem hdead hwrite =>
+      have hbalance :=
+        Env.hardCount_write_balance (Alpha := Alpha') hread hwrite
+      simp only [Value.hardCount] at hbalance
+      omega
+  | cyclicMutLoan hread hmem hdead hwrite =>
+      have hbalance :=
+        Env.hardCount_write_balance (Alpha := Alpha') hread hwrite
+      simp [Value.hardCount, BC.LftMem] at hbalance
+      omega
+
+theorem SimpleReorgEnd.hardCount_le
+    {Γ : BC.LftCtx} {Alpha Alpha' : Finset Lifetime}
+    {Ω Ω' : Env}
+    (h : SimpleReorgEnd Γ Alpha Ω Ω') :
+    Ω'.hardCount Alpha' ≤ Ω.hardCount Alpha' := by
+  induction h with
+  | refl => exact Nat.le_refl _
+  | tail hprefix hlast ih =>
+      exact Nat.le_trans hlast.hardCount_le ih
+
 theorem SimpleReorgEnd.allValid
     {Γ Γ' : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env}

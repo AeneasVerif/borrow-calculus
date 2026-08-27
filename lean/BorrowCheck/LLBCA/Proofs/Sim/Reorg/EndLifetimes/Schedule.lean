@@ -4,48 +4,6 @@ import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 
 namespace BorrowCheck.LLBCA
 
-mutual
-noncomputable def Value.hardCount
-    (Alpha : Finset Lifetime) : Value → Nat
-  | .lit _ => 0
-  | .var _ v => v.hardCount Alpha
-  | .tuple vs => Values.hardCount Alpha vs
-  | .mutLoan _ _ α₀ α _ _ =>
-      (if α₀ ∈ Alpha then 1 else 0) +
-      (if α ∈ Alpha then 1 else 0)
-  | .mutBorrow _ α₀ _ _ v =>
-      (if α₀ ∈ Alpha then 1 else 0) +
-      v.hardCount Alpha
-  | .deadMutBorrow _ _ _ none => 0
-  | .deadMutBorrow _ _ _ (some v) => v.hardCount Alpha
-  | .cyclicMutLoan _ _ α _ _ =>
-      if BC.LftMem α Alpha then 1 else 0
-  | .cyclicMutBorrow _ _ _ _ v => v.hardCount Alpha
-  | .virtualMutLoan α₀ α v _ _ =>
-      (if α₀ ∈ Alpha then 1 else 0) +
-      (if α ∈ Alpha then 1 else 0) +
-      v.hardCount Alpha
-  | .fakeMutLoan _ v => v.hardCount Alpha
-  | .shrLoan _ _ v => v.hardCount Alpha
-  | .shrBorrow _ _ α₀ _ _ _ =>
-      if α₀ ∈ Alpha then 1 else 0
-  | .deadShrBorrow _ _ none => 0
-  | .deadShrBorrow _ _ (some v) => v.hardCount Alpha
-  | .box v => v.hardCount Alpha
-  | .adt _ _ _ _ _ vs => Values.hardCount Alpha vs
-  | .bot none _ => 0
-  | .bot (some v) _ => v.hardCount Alpha
-
-noncomputable def Values.hardCount
-    (Alpha : Finset Lifetime) : List Value → Nat
-  | [] => 0
-  | v :: vs => v.hardCount Alpha + Values.hardCount Alpha vs
-end
-
-noncomputable def Env.hardCount
-    (Alpha : Finset Lifetime) (Ω : Env) : Nat :=
-  (Ω.bindings.map fun p => p.2.hardCount Alpha).sum
-
 private theorem Values.hardCount_pos
     {Alpha : Finset Lifetime} {vs : List Value}
     (hpos : 0 < Values.hardCount Alpha vs) :
@@ -60,176 +18,6 @@ private theorem Values.hardCount_pos
         obtain ⟨i, hi, hcomponent⟩ := ih htail
         exact ⟨i + 1, by simpa using hi, by
           simpa only [List.getElem_cons_succ] using hcomponent⟩
-
-private theorem Values.hardCount_eq_zero_iff
-    {Alpha : Finset Lifetime} {vs : List Value} :
-    Values.hardCount Alpha vs = 0 ↔
-      ∀ i (hi : i < vs.length), vs[i].hardCount Alpha = 0 := by
-  induction vs with
-  | nil =>
-      simp [Values.hardCount]
-  | cons head tail ih =>
-      simp only [Values.hardCount, Nat.add_eq_zero_iff]
-      constructor
-      · rintro ⟨hhead, htail⟩ i hi
-        cases i with
-        | zero => exact hhead
-        | succ i =>
-            rw [List.getElem_cons_succ]
-            exact ih.mp htail i (by simpa using hi)
-      · intro hall
-        constructor
-        · exact hall 0 (by simp)
-        · apply ih.mpr
-          intro i hi
-          have hsucc := hall (i + 1) (by simpa using hi)
-          rw [List.getElem_cons_succ] at hsucc
-          exact hsucc
-
-private theorem Values.noHardPending_iff
-    {Alpha : Finset Lifetime} {vs : List Value} :
-    Values.NoHardPending Alpha vs ↔
-      ∀ i (hi : i < vs.length), vs[i].NoHardPending Alpha := by
-  induction vs with
-  | nil =>
-      simp [Values.NoHardPending]
-  | cons head tail ih =>
-      constructor
-      · intro h i hi
-        cases i with
-        | zero => exact h.1
-        | succ i =>
-            rw [List.getElem_cons_succ]
-            exact ih.mp h.2 i (by simpa using hi)
-      · intro hall
-        constructor
-        · exact hall 0 (by simp)
-        · apply ih.mpr
-          intro i hi
-          have hsucc := hall (i + 1) (by simpa using hi)
-          rw [List.getElem_cons_succ] at hsucc
-          exact hsucc
-
-@[simp] theorem Value.hardCount_eq_zero
-    {Alpha : Finset Lifetime} :
-    ∀ {v : Value},
-      v.hardCount Alpha = 0 ↔ v.NoHardPending Alpha := by
-  intro v
-  induction hsize : sizeOf v using Nat.strong_induction_on
-      generalizing v with
-  | h n ih =>
-    cases v with
-    | lit =>
-        simp [Value.hardCount, Value.NoHardPending]
-    | var name inner =>
-        simpa [Value.hardCount, Value.NoHardPending] using
-          ih (sizeOf inner) (by
-            simp at hsize ⊢
-            omega) rfl
-    | tuple vs =>
-        change Values.hardCount Alpha vs = 0 ↔
-          Values.NoHardPending Alpha vs
-        rw [Values.hardCount_eq_zero_iff,
-          Values.noHardPending_iff]
-        constructor
-        · intro hzero i hi
-          exact (ih (sizeOf vs[i]) (by
-            have hlt := Value.getElem_size_lt vs i hi
-            omega) rfl).mp (hzero i hi)
-        · intro hnone i hi
-          exact (ih (sizeOf vs[i]) (by
-            have hlt := Value.getElem_size_lt vs i hi
-            omega) rfl).mpr (hnone i hi)
-    | mutLoan vis ℓ α₀ α τ_f τs =>
-        by_cases hα₀ : α₀ ∈ Alpha
-        · simp [Value.hardCount, Value.NoHardPending, hα₀]
-        · by_cases hα : α ∈ Alpha
-          · simp [Value.hardCount, Value.NoHardPending,
-              hα₀, hα]
-          · simp [Value.hardCount, Value.NoHardPending,
-              hα₀, hα]
-    | mutBorrow ℓ α₀ α τ_p w =>
-        have hi := ih (sizeOf w) (by
-          simp at hsize ⊢
-          omega) rfl
-        by_cases hα₀ : α₀ ∈ Alpha
-        · simp [Value.hardCount, Value.NoHardPending, hα₀]
-        · simp [Value.hardCount, Value.NoHardPending,
-            hα₀, hi]
-    | deadMutBorrow α τ_p τ_c inner =>
-        cases inner with
-        | none =>
-            simp [Value.hardCount, Value.NoHardPending]
-        | some w =>
-            simpa [Value.hardCount, Value.NoHardPending] using
-              ih (sizeOf w) (by
-                simp at hsize ⊢
-                omega) rfl
-    | cyclicMutLoan vis ℓ α τ_f τs =>
-        by_cases hα : BC.LftMem α Alpha
-        · simp [Value.hardCount, Value.NoHardPending, hα]
-        · simp [Value.hardCount, Value.NoHardPending, hα]
-    | cyclicMutBorrow ℓ β τ_p τ_c w =>
-        simpa [Value.hardCount, Value.NoHardPending] using
-          ih (sizeOf w) (by
-            simp at hsize ⊢
-            omega) rfl
-    | virtualMutLoan α₀ α w τ_f τs =>
-        have hi := ih (sizeOf w) (by
-          simp at hsize ⊢
-          omega) rfl
-        by_cases hα₀ : α₀ ∈ Alpha
-        · simp [Value.hardCount, Value.NoHardPending, hα₀]
-        · by_cases hα : α ∈ Alpha
-          · simp [Value.hardCount, Value.NoHardPending,
-              hα₀, hα]
-          · simp [Value.hardCount, Value.NoHardPending,
-              hα₀, hα, hi]
-    | fakeMutLoan α w
-    | shrLoan _ α w
-    | box w =>
-        simpa [Value.hardCount, Value.NoHardPending] using
-          ih (sizeOf w) (by
-            simp at hsize ⊢
-            omega) rfl
-    | shrBorrow ℓ P α₀ τ₀ α τ =>
-        by_cases hα₀ : α₀ ∈ Alpha
-        · simp [Value.hardCount, Value.NoHardPending, hα₀]
-        · simp [Value.hardCount, Value.NoHardPending, hα₀]
-    | deadShrBorrow α τ inner =>
-        cases inner with
-        | none =>
-            simp [Value.hardCount, Value.NoHardPending]
-        | some w =>
-            simpa [Value.hardCount, Value.NoHardPending] using
-              ih (sizeOf w) (by
-                simp at hsize ⊢
-                omega) rfl
-    | bot inner τ =>
-        cases inner with
-        | none =>
-            simp [Value.hardCount, Value.NoHardPending]
-        | some w =>
-            simpa [Value.hardCount, Value.NoHardPending] using
-              ih (sizeOf w) (by
-                simp at hsize ⊢
-                omega) rfl
-    | adt T n? cons αs τs vs =>
-        change Values.hardCount Alpha vs = 0 ↔
-          Values.NoHardPending Alpha vs
-        rw [Values.hardCount_eq_zero_iff,
-          Values.noHardPending_iff]
-        constructor
-        · intro hzero i hi
-          exact (ih (sizeOf vs[i]) (by
-            have hlt := Values.getElem_sizeOf_lt vs i hi
-            simp at hsize
-            omega) rfl).mp (hzero i hi)
-        · intro hnone i hi
-          exact (ih (sizeOf vs[i]) (by
-            have hlt := Values.getElem_sizeOf_lt vs i hi
-            simp at hsize
-            omega) rfl).mpr (hnone i hi)
 
 @[simp] theorem Env.hardCount_eq_zero
     {Alpha : Finset Lifetime} {Ω : Env} :
@@ -1492,6 +1280,31 @@ private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
     (Values.WellFormed.get hwfvs i hi).toBC (hto.toBC_eq ▸ hsub) ?_
   exact BCValueEndableSource_childSources hD hwfAdt hsource n i hiField
 
+/-! ### The endable-source fact for loan future types
+
+Descending from a binding to an arbitrary environment position keeps
+`Value.EndableEvidence` alive at every construct **except** a *pending* mutable
+borrow: there `Value.Endable` only reports `HasType D Δ Γ' v_c τ_p`, and turning
+that into evidence for `v_c` needs `BCValueEndableSource` for the *future type*
+of the borrow's matching loan (`Value.EndableEvidence.of_hasType`).  The same
+holds for a cyclic mutable borrow, whose retained value is typed at the cyclic
+loan's base future type by `Env.WellFormed.cmbToCml`.
+
+`Env.LoanFutureEndableSource` packages exactly those two facts.  It used to be
+derived by well-founded induction over the (now deleted) borrow-dependency
+relation; see `reports/BLOCKERS-schedule-endable-descent.md`. -/
+private def Env.LoanFutureEndableSource
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (Ω : Env) : Prop :=
+  (∀ {π_l : BC.Path} {vis : Bool} {k : LoanId} {α₀ α : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π_l (.mutLoan vis k α₀ α τ_f τs) →
+      BCValueEndableSource D Δ Γ Alpha τ_f) ∧
+  (∀ {π_l : BC.Path} {vis : Bool} {k : LoanId} {α : Option Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π_l (.cyclicMutLoan vis k α τ_f τs) →
+      BCValueEndableSource D Δ Γ Alpha τ_f)
+
 private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
@@ -1503,11 +1316,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
     (hevidence : source.EndableEvidence D Δ Γ Alpha)
     {P : BC.PathElems} (hread : Read source P target)
     {ℓ : LoanId} (hshape : EndableTargetShape ℓ target)
-    (hpred : ∀ {k : LoanId}, BorrowDep Ω k ℓ →
-      ∀ {π_l : BC.Path} {vis : Bool} {α₀ α : Lifetime}
-        {τ_f : BC.Value} {τs : List BC.Value},
-        EnvRead Ω π_l (.mutLoan vis k α₀ α τ_f τs) →
-        BCValueEndableSource D Δ Γ Alpha τ_f) :
+    (hpred : Env.LoanFutureEndableSource D Δ Γ Alpha Ω) :
     EndableTargetFact D Δ Γ Alpha ℓ target := by
   induction hread generalizing π with
   | base hP htarget =>
@@ -1643,17 +1452,11 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
       subst_vars
       have henv' := henv.append
         (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))
-      have hdep : BorrowDep Ω k ℓ := by
-        rcases hshape with
-          ⟨β₀, β, σ_p, current, heq⟩ |
-          ⟨vis, β₀, β, σ_f, σs, heq⟩
-        · exact BorrowDep.mutBorrow henv (heq ▸ hinner)
-        · exact BorrowDep.mutLoan henv (heq ▸ hinner)
       obtain ⟨π_l, vis_l, β₀, β, τ_f, τs, hloan,
-          hdisjoint, hrelated⟩ :=
+          hfixed, hrelated⟩ :=
         hinv.2.2.2.2.2.1.mbToMl henv
       have hfuture : BCValueEndableSource D Δ Γ Alpha τ_f :=
-        hpred hdep hloan
+        hpred.1 hloan
       refine ih henv' hwf.2.2.1 hvalid.2.2.2 ?_ hshape
       · cases hevidence with
         | endable heq hend =>
@@ -1664,7 +1467,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                   HasType D Δ (Γ.killSet Alpha) current τ_p := by
                 simpa [Value.Endable, hpending] using hend
               exact Value.EndableEvidence.of_hasType hinv.2.2.2.2.2.1.declsWf
-                hwf.2.2.1 htype hrelated.2 hfuture
+                hwf.2.2.1 htype hrelated hfuture
             · exact .endable rfl (by
                 simpa [Value.Endable, hpending] using hend)
         | forgettable heq hforget =>
@@ -1678,7 +1481,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 injection htarget
                 subst_vars
                 exact Value.EndableEvidence.of_hasType hinv.2.2.2.2.2.1.declsWf
-                  hwf.2.2.1 ⟨_, hto, hsub⟩ hrelated.2 hfuture
+                  hwf.2.2.1 ⟨_, hto, hsub⟩ hrelated hfuture
             | _ => simp_all
         | source heq hsource =>
             subst_vars
@@ -1695,7 +1498,21 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 ⟨current.toBC, ToBC.total (v := current)
               (Value.WellFormed.consIndexed _ hwf.2.2.1),
                   hcurrentSubtype⟩
-                hrelated.2 hfuture
+                hrelated hfuture
+  | @cyclicMutBorrow v target v_c k β σ_p σ_c projs Pi
+      hvalue hP hinner ih =>
+      /- `Read-CyclicMutableBorrow`: BC does not see the retained value at all,
+         so the only typing link is `Env.WellFormed.cmbToCml`, which types it at
+         the matching cyclic loan's base future type. -/
+      subst_vars
+      have henv' := henv.append
+        (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
+      obtain ⟨π_l, vis_l, α_l, τ_f, τs, hloan, htype⟩ :=
+        hinv.2.2.2.2.2.1.cmbToCml henv
+      exact ih henv' hwf.2.2.2.1 hvalid.2.2.2
+        (Value.EndableEvidence.of_hasType hinv.2.2.2.2.2.1.declsWf
+          hwf.2.2.2.1 htype (BC.Subtype.refl rfl) (hpred.2 hloan))
+        hshape
   | deadMutBorrow hvalue hP hinner ih =>
       subst_vars
       have henv' := henv.append
@@ -1922,10 +1739,74 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                         hinv.2.2.2.2.2.1.declsWf hwf rfl hi hsourceAdt
                 | true => exact hunfold n rfl rfl
 
+/-- **The endable evidence available at any environment read.**
+
+    A read starts at a binding: a named one is `Endable` (`Env.ReorgInvariant`'s
+    conjunct 3), an anonymous one is `Forgettable` (conjunct 7).  Both are
+    `Value.EndableEvidence`, which `read_endableTarget` then carries down to the
+    read target. -/
+private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hpred : Env.LoanFutureEndableSource D Δ Γ Alpha Ω)
+    {π : BC.Path} {target : Value} {ℓ : LoanId}
+    (htarget : EnvRead Ω π target)
+    (hshape : EndableTargetShape ℓ target) :
+    EndableTargetFact D Δ Γ Alpha ℓ target := by
+  cases htarget with
+  | @base root hlook hinner =>
+      obtain ⟨binding, hget, hroot⟩ :=
+        Option.map_eq_some_iff.mp hlook
+      have hmem : binding ∈ Ω.bindings :=
+        List.mem_of_getElem? hget
+      have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root :=
+        EnvRead.base hlook (Read.base rfl rfl)
+      have hrootWf :=
+        hinv.2.2.2.2.2.1.readValue hrootRead
+      have hrootValid :=
+        hinv.2.2.2.1.read hrootRead
+      have hevidence :
+          root.EndableEvidence D Δ Γ Alpha := by
+        obtain ⟨binder, root'⟩ := binding
+        change root' = root at hroot
+        subst root'
+        cases binder with
+        | mk binder ty =>
+            cases binder with
+            | named x =>
+                exact .endable rfl
+                  (by
+                    simpa [Endable] using
+                      hinv.2.2.1 (⟨.named x, ty⟩, root) hmem)
+            | anon =>
+                have hanon :
+                    Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω :=
+                  hinv.2.2.2.2.2.2
+                exact .forgettable rfl
+                  (hanon (b := ⟨.anon, ty⟩) (v := root) hmem rfl)
+      exact hinv.read_endableTarget hrootRead hrootWf hrootValid
+        hevidence hinner hshape hpred
+
+/-- **A pending mutable borrow's retained value has its loan's future type.**
+
+    Two halves, both already at `Γ∖Α` so no context transport is needed:
+
+    * `Value.Endable`'s mutable-borrow clause reads
+      `if α = ∅ ∨ α ∈ Α then Γ∖Α ⊢ v : τ_p else …`, and a borrow whose fixed
+      lifetime is being ended is pending (`mutBorrow_current_pending`), so the
+      `then` branch applies;
+    * `Env.WellFormed.mlToMb` relates the loan to *that* borrow (unicity of
+      mutable borrows) with `relatedMutb`, whose second component is
+      `Γ∖Α ⊢ τ_p ≤ τ_f`.
+
+    Composing the two inside `HasType` gives `Γ∖Α ⊢ v : τ_f`.  No induction over
+    the borrow graph is involved — that graph is cyclic and was deleted. -/
 private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hpred : Env.LoanFutureEndableSource D Δ Γ Alpha Ω)
     {π : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v : Value}
     (hread : EnvRead Ω π
@@ -1936,131 +1817,30 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
     (hloan : EnvRead Ω π_l
       (.mutLoan vis ℓ α₀ α_l τ_f τs)) :
     HasType D Δ (Γ.killSet Alpha) v τ_f := by
-  let T := {k : LoanId // k ∈ Ω.loanSet}
-  let r : T → T → Prop :=
-    fun source target => BorrowDep Ω source target
-  letI : IsTrans T r := {
-    trans := fun _ _ _ h₀ h₁ => h₀.trans h₁
-  }
-  letI : Std.Irrefl r := {
-    irrefl := fun k hcycle =>
-      hinv.2.2.2.2.2.2.2 k k.property hcycle
-  }
-  have hwellFounded : WellFounded r :=
-    Finite.wellFounded_of_trans_of_irrefl r
-  let Fact : T → Prop := fun id =>
-    (∀ {π_b : BC.Path} {α₀ : Lifetime}
-        {α : Option Lifetime} {τ_p : BC.Value}
-        {current : Value},
-        EnvRead Ω π_b
-          (.mutBorrow id α₀ α τ_p current) →
-        α₀ ∈ Alpha →
-        ∀ {π_l : BC.Path} {vis : Bool} {β₀ β : Lifetime}
-          {τ_f : BC.Value} {τs : List BC.Value},
-          EnvRead Ω π_l
-            (.mutLoan vis id β₀ β τ_f τs) →
-          HasType D Δ (Γ.killSet Alpha) current τ_f) ∧
-    (∀ {π_l : BC.Path} {vis : Bool} {α₀ α : Lifetime}
-        {τ_f : BC.Value} {τs : List BC.Value},
-        EnvRead Ω π_l
-          (.mutLoan vis id α₀ α τ_f τs) →
-        BCValueEndableSource D Δ Γ Alpha τ_f)
-  have hfact : ∀ id, Fact id := by
-    intro id
-    apply hwellFounded.induction id
-    intro current ih
-    have readFact :
-        ∀ {π : BC.Path} {target : Value},
-          EnvRead Ω π target →
-          EndableTargetShape current target →
-          EndableTargetFact D Δ Γ Alpha current target := by
-      intro π target htarget hshape
-      cases htarget with
-      | @base root hlook hinner =>
-          obtain ⟨binding, hget, hroot⟩ :=
-            Option.map_eq_some_iff.mp hlook
-          have hmem : binding ∈ Ω.bindings :=
-            List.mem_of_getElem? hget
-          have hrootRead :
-              EnvRead Ω ⟨π.pos, []⟩ root :=
-            EnvRead.base hlook (Read.base rfl rfl)
-          have hrootWf :=
-            hinv.2.2.2.2.2.1.readValue hrootRead
-          have hrootValid :=
-            hinv.2.2.2.1.read hrootRead
-          have hall : Endable D Δ Γ Alpha Ω :=
-            hinv.2.2.1
-          have hanon :
-              Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω :=
-            hinv.2.2.2.2.2.2.1
-          have hevidence :
-              root.EndableEvidence D Δ Γ Alpha := by
-            obtain ⟨binder, root'⟩ := binding
-            change root' = root at hroot
-            subst root'
-            cases binder with
-            | mk binder ty =>
-                cases binder with
-                | named x =>
-                    have hend :=
-                      hall (⟨.named x, ty⟩, root) hmem
-                    exact .endable rfl
-                      (by simpa [Endable] using hend)
-                | anon =>
-                    have hforget :=
-                      hanon (b := ⟨.anon, ty⟩)
-                        (v := root) hmem rfl
-                    exact .forgettable rfl hforget
-          apply hinv.read_endableTarget hrootRead
-            hrootWf hrootValid hevidence hinner hshape
-          intro k hdep π_l vis α₀ α τ_f τs hloan
-          have hk : k ∈ Ω.loanSet :=
-            hdep.source_mem_acyclic
-          exact (ih ⟨k, hk⟩ hdep).2 hloan
-    constructor
-    · intro π_b α₀ α τ_p currentValue
-        hborrow hα₀ π_l vis β₀ β τ_f τs hloan
-      have htarget :=
-        readFact hborrow
-          (Or.inl ⟨α₀, α, τ_p, currentValue, rfl⟩)
-      have hpromise :
-          HasType D Δ (Γ.killSet Alpha) currentValue τ_p := by
-        rcases htarget with
-          ⟨α'₀, α', τ'_p, current', heq, htype⟩ |
-          ⟨vis', α'₀, α', τ'_f, τs', heq, hsource⟩
-        · injection heq
-          subst_vars
-          exact htype
-            (hinv.mutBorrow_current_pending hborrow hα₀)
-        · simp at heq
-      obtain ⟨π'_b, α'_₀, α', τ'_p, current',
-          hborrow', hdisjoint, hrelated⟩ :=
-        hinv.2.2.2.2.2.1.mlToMb hloan
-      have hpath :=
-        hinv.2.2.2.2.2.1.mbUnique hborrow hborrow'
-      subst π'_b
-      have hvalue := EnvRead.det hborrow hborrow'
-      injection hvalue
+  have htarget :=
+    hinv.envRead_endableTargetFact hpred hread
+      (Or.inl ⟨α₀, α, τ_p, v, rfl⟩)
+  have hpromise :
+      HasType D Δ (Γ.killSet Alpha) v τ_p := by
+    rcases htarget with
+      ⟨α'₀, α', τ'_p, current', heq, htype⟩ |
+      ⟨vis', α'₀, α', τ'_f, τs', heq, hsource⟩
+    · injection heq
       subst_vars
-      obtain ⟨τ_v, hto, hsub⟩ := hpromise
-      exact ⟨τ_v, hto,
-        BC.Subtype.trans
-          hsub hrelated.2⟩
-    · intro π_l vis α₀ α τ_f τs hloan
-      have htarget :=
-        readFact hloan
-          (Or.inr ⟨vis, α₀, α, τ_f, τs, rfl⟩)
-      rcases htarget with
-        ⟨α'₀, α', τ'_p, current', heq, htype⟩ |
-        ⟨vis', α'₀, α', τ'_f, τs', heq, hsource⟩
-      · simp at heq
-      · injection heq
-        subst_vars
-        exact hsource
-  have hℓ : ℓ ∈ Ω.loanSet :=
-    hread.loanSet_subset (by
-      simp [Value.loanSet, Value.loans])
-  exact (hfact ⟨ℓ, hℓ⟩).1 hread hα₀ hloan
+      exact htype
+        (hinv.mutBorrow_current_pending hread hα₀)
+    · simp at heq
+  obtain ⟨π'_b, α'₀, α', τ'_p, current',
+      hborrow', hfixed, hrelated⟩ :=
+    hinv.2.2.2.2.2.1.mlToMb hloan
+  have hpath :=
+    hinv.2.2.2.2.2.1.mbUnique hread hborrow'
+  subst π'_b
+  have hvalue := EnvRead.det hread hborrow'
+  injection hvalue
+  subst_vars
+  obtain ⟨τ_v, hto, hsub⟩ := hpromise
+  exact ⟨τ_v, hto, BC.Subtype.trans hsub hrelated⟩
 
 inductive Env.HardReady
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop where
@@ -2085,7 +1865,14 @@ inductive Env.HardReady
         {τ_f : BC.Value} {τs : List BC.Value},
         EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
         HasType D Δ (Γ.killSet Alpha) v τ_f) →
-      v.NoHardPending Alpha →
+      HardReady D Δ Γ Alpha Ω
+  /-- A *hard* cyclic mutable loan — one whose current lifetime is in `Α`.  It
+      stores no value and has no initial lifetime, so `ReorgEnd-CyclicMutableLoan`
+      ends it in a single simple step. -/
+  | cyclicMutLoan : ∀ {π : BC.Path} {vis : Bool} {ℓ : LoanId}
+      {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs) →
+      BC.LftMem α Alpha →
       HardReady D Δ Γ Alpha Ω
 
 theorem Env.ReorgInvariant.ready_of_hardMutBorrowSet {Δ : TyVarCtx}
@@ -2094,76 +1881,23 @@ theorem Env.ReorgInvariant.ready_of_hardMutBorrowSet {Δ : TyVarCtx}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hne : (Ω.hardMutBorrowSetFor Alpha).Nonempty) :
     Env.HardReady D Δ Γ Alpha Ω := by
-  obtain ⟨ℓ, hℓ, hleaf⟩ :=
-    hinv.2.2.2.2.2.2.2.exists_leaf hne
+  /- **No scheduling.**  Borrow-graph acyclicity — and with it the leaf search
+     `Env.BorrowAcyclic.exists_leaf` — was deleted: recursive ADTs make the
+     graph cyclic.  Any element of the nonempty set is taken instead: since
+     `Env.ReorgInvariant.end_mutBorrow` no longer demands that the retained
+     value be free of hard obligations, *every* hard mutable borrow is ready,
+     and progress comes from the cardinality of `Env.hardCount` alone. -/
+  obtain ⟨ℓ, hℓ⟩ := hne
   obtain ⟨π, α₀, α, τ_p, v, hborrow, hα₀⟩ :=
     Env.mem_hardMutBorrowSetFor.mp hℓ
-  by_cases hv : 0 < v.hardCount Alpha
-  · obtain ⟨Q, r, hread, hhead, hinner⟩ :=
-      Value.hardCount_pos_ready_read hv
-    have henv : EnvRead Ω (π ++ (.deref :: Q)) r :=
-      hborrow.append (.derefMutBorrow rfl rfl hread)
-    cases hhead with
-    | @mutLoanFixed vis' ℓ' α'₀ α' τ'_f τs' hr hfixed =>
-        subst hr
-        obtain ⟨π_b, β, τ'_p, v', hborrow',
-            hdisj, hβ⟩ :=
-          hinv.pending_mutLoan_borrow henv (Or.inl hfixed)
-        have hk : ℓ' ∈ Ω.hardMutBorrowSetFor Alpha :=
-          Env.mem_hardMutBorrowSetFor.mpr
-            ⟨π_b, α'₀, β, τ'_p, v', hborrow', hβ⟩
-        exact (hleaf ℓ' hk
-          (BorrowDep.mutLoan hborrow hread)).elim
-    | @mutLoanCurrent vis' ℓ' α'₀ α' τ'_f τs' hr hcurrent =>
-        subst hr
-        obtain ⟨π_b, β, τ'_p, v', hborrow',
-            hdisj, hβ⟩ :=
-          hinv.pending_mutLoan_borrow henv (Or.inr hcurrent)
-        have hk : ℓ' ∈ Ω.hardMutBorrowSetFor Alpha :=
-          Env.mem_hardMutBorrowSetFor.mpr
-            ⟨π_b, α'₀, β, τ'_p, v', hborrow', hβ⟩
-        exact (hleaf ℓ' hk
-          (BorrowDep.mutLoan hborrow hread)).elim
-    | @mutBorrow ℓ' α'₀ α' τ'_p v' hr hfixed =>
-        subst hr
-        have hk : ℓ' ∈ Ω.hardMutBorrowSetFor Alpha :=
-          Env.mem_hardMutBorrowSetFor.mpr
-            ⟨π ++ (.deref :: Q), α'₀, α',
-              τ'_p, v', henv, hfixed⟩
-        exact (hleaf ℓ' hk
-          (BorrowDep.mutBorrow hborrow hread)).elim
-    | @virtualMutLoanFixed α'₀ α' v' τ'_f τs' hr hfixed =>
-        subst hr
-        exact .virtualMutLoan henv hfixed hinner
-    | @virtualMutLoanCurrent α'₀ α' v' τ'_f τs' hr hcurrent =>
-        subst hr
-        have hvalid := hinv.2.2.2.1.read henv
-        have hfixed : α'₀ ∈ Alpha := by
-          by_contra hnot
-          have hlive : BC.LftLive (Γ.killSet Alpha) α'₀ :=
-            ⟨hvalid.1, hnot⟩
-          have hle :=
-            (hinv.2.2.2.2.2.1.readValue henv).2.1
-          have hlive' :=
-            (BC.IsEndableLftGroup.killSet_wellFormed
-              hinv.2.1 hinv.1).2 α'₀ α' hlive hle
-          exact hlive'.2 hcurrent
-        exact .virtualMutLoan henv hfixed hinner
-    | @shrBorrow ℓ' P' α'₀ τ'₀ α' τ' hr hfixed =>
-        subst hr
-        exact .shrBorrow henv hfixed
-  · have hzero : v.hardCount Alpha = 0 :=
-      Nat.eq_zero_of_not_pos hv
-    have hhard :=
-      Value.hardCount_eq_zero.mp hzero
-    have hfuture : ∀ {π_l : BC.Path} {vis : Bool} {α_l : Lifetime}
-        {τ_f : BC.Value} {τs : List BC.Value},
-        EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
-        HasType D Δ (Γ.killSet Alpha) v τ_f := by
-      intro π_l vis α_l τ_f τs hloan
-      exact hinv.pending_mutBorrow_hasFutureType
-        hborrow hα₀ hloan
-    exact .mutBorrow hborrow hα₀ hfuture hhard
+  /- OPEN OBLIGATION, see `reports/BLOCKERS-schedule-endable-descent.md`:
+     the endable-source fact for the future types of the environment's mutable
+     and cyclic mutable loans.  It used to follow by well-founded induction over
+     the borrow-dependency relation, which the cyclic rule change deleted. -/
+  have hpred : Env.LoanFutureEndableSource D Δ Γ Alpha Ω := by
+    skip
+  exact .mutBorrow hborrow hα₀ (fun hloan =>
+    hinv.pending_mutBorrow_hasFutureType hpred hborrow hα₀ hloan)
 
 theorem Env.ReorgInvariant.exists_hardReady {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -2212,6 +1946,9 @@ theorem Env.ReorgInvariant.exists_hardReady {Δ : TyVarCtx}
     | @shrBorrow ℓ' P' α'₀ τ'₀ α' τ' hr hfixed =>
         subst hr
         exact .shrBorrow hread hfixed
+    | cyclicMutLoan hr hmem =>
+        subst hr
+        exact .cyclicMutLoan hread hmem
 
 theorem Env.HardReady.perform {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -2223,7 +1960,7 @@ theorem Env.HardReady.perform {Δ : TyVarCtx}
       ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow Alpha ∧
-      Ω'.pendingCount Alpha < Ω.pendingCount Alpha ∧
+      Ω'.hardCount Alpha < Ω.hardCount Alpha ∧
       BC.Env.EndLifetimes D Alpha Ω'.toBC Ω'_r := by
   cases hready with
   | shrBorrow hread hα₀ =>
@@ -2233,15 +1970,38 @@ theorem Env.HardReady.perform {Δ : TyVarCtx}
           hvalid, hnone, hlt, htarget, hinv', hnosb'⟩ :=
         hinv.end_virtualMutLoan hread hα₀ hhard hnosb
       exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
-  | mutBorrow hread hα₀ hfuture hhard =>
-      rcases hinv.end_mutBorrow hread hα₀ hfuture hhard hnosb with
+  | mutBorrow hread hα₀ hfuture =>
+      rcases hinv.end_mutBorrow hread hα₀ hfuture hnosb with
         ⟨π_l, Ω', v, α, τ_p, τ_c,
-          hsteps, hborrow, hloan, hvalid, hnone, hlt,
+          hsteps, hborrow, hloan, hvalid, hlt,
           htarget, hinv', hnosb'⟩ |
         ⟨Ω', ℓ, τ_p, τ_c, v_c,
           hsteps, hborrow, hvalid, hlt, htarget, hinv', hnosb'⟩
       · exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
       · exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
+  | @cyclicMutLoan π vis ℓ α τ_f τs hread hmem =>
+      /- ReorgEnd-CyclicMutableLoan: a single `DirectSimpleEnd` step drops the
+         loan's current lifetime to `∅`. -/
+      have hdead : BC.LftDead (Γ.killSet Alpha) α := by
+        cases α with
+        | none => simp [BC.LftMem] at hmem
+        | some a => exact BC.LftCtx.dead_killSet hmem
+      obtain ⟨Ω', hwrite⟩ :=
+        hread.write_exists (new := .cyclicMutLoan vis ℓ none τ_f τs)
+      have hstep : DirectSimpleEnd (Γ.killSet Alpha) Alpha Ω Ω' :=
+        .cyclicMutLoan hread hmem hdead hwrite
+      obtain ⟨hinv', hnosb'⟩ := hinv.preserve_simple hnosb hstep
+      obtain ⟨Ω_r, hto, hend⟩ := hinv.2.2.2.2.1
+      rw [← hto] at hend
+      refine ⟨Ω', ReorgEnd.single hstep.toDirect, hinv', hnosb', ?_,
+        hstep.endTarget hend⟩
+      refine Env.hardCount_write_lt hread hwrite ?_
+      cases α with
+      | none => simp [BC.LftMem] at hmem
+      | some a =>
+          change a ∈ Alpha at hmem
+          simp only [Value.hardCount, BC.LftMem, hmem, ↓reduceIte]
+          omega
 
 theorem Env.ReorgInvariant.runHard {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -2253,7 +2013,7 @@ theorem Env.ReorgInvariant.runHard {Δ : TyVarCtx}
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow Alpha ∧
       Ω'.AllNoHard Alpha := by
-  induction hmeasure : Ω.pendingCount Alpha using
+  induction hmeasure : Ω.hardCount Alpha using
       Nat.strong_induction_on generalizing Ω with
   | h n ih =>
     by_cases hzero : Ω.hardCount Alpha = 0
@@ -2266,7 +2026,7 @@ theorem Env.ReorgInvariant.runHard {Δ : TyVarCtx}
           hlt, htarget⟩ :=
         hready.perform hinv hnosb
       obtain ⟨Ω', hrest, hinv', hnosb', hhard'⟩ :=
-        ih (Ω₁.pendingCount Alpha) (by omega)
+        ih (Ω₁.hardCount Alpha) (by omega)
           hinv₁ hnosb₁ rfl
       exact ⟨Ω', hsteps.trans hrest,
         hinv', hnosb', hhard'⟩

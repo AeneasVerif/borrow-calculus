@@ -401,6 +401,20 @@ theorem DirectSimpleEnd.endTarget
         exact .mutLoanLive rfl
           (by simp [BC.endLifetime, hmem])
           (by simp [BC.LftMem]) hτ)
+  | @cyclicMutLoan π vis ℓ α τ_f τs hread hmem hdead hwrite =>
+      /- A hidden cyclic mutable loan has no BC lifetime at all, so its BC image
+         does not move; a visible one is a BC mutable loan at `α`. -/
+      exact BC.Env.EndLifetimes.write_left_llbca
+        hend hread hwrite (by
+        intro target hold
+        cases vis with
+        | false => simpa only [Value.toBC] using hold
+        | true =>
+            simp only [Value.toBC] at hold ⊢
+            obtain ⟨τ', rfl, hτ⟩ := hold.mutLoan_inv
+            exact .mutLoanLive rfl
+              (by simp [BC.endLifetime, hmem])
+              (by simp [BC.LftMem]) hτ)
 
 theorem SimpleReorgEnd.endTarget
     {Alpha : Finset Lifetime} {Γ : BC.LftCtx}

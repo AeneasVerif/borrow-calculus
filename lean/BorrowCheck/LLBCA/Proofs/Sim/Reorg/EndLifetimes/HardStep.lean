@@ -115,7 +115,7 @@ def ShrBorrowEndResult
     ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω env ∧
     EnvRead env π (.deadShrBorrow none τ none) ∧
     Env.AllValidLifetimes Γ env ∧
-    env.pendingCount Alpha < Ω.pendingCount Alpha ∧
+    env.hardCount Alpha < Ω.hardCount Alpha ∧
     BC.Env.EndLifetimes D Alpha env.toBC Ω'_r
 
 theorem Env.ReorgInvariant.end_shrBorrow {Δ : TyVarCtx}
@@ -136,14 +136,14 @@ theorem Env.ReorgInvariant.end_shrBorrow {Δ : TyVarCtx}
       (Value.deadShrBorrow none τ none).AllValidLifetimes Γ :=
     ⟨trivial, hvalid.2.2.2⟩
   have hbalance :=
-    Env.pendingCount_write_balance
+    Env.hardCount_write_balance
       (Alpha := Alpha) hread hwrite
   have holdPos :
-      0 < (Value.shrBorrow ℓ P α₀ τ₀ α τ).pendingCount Alpha := by
-    simp only [Value.pendingCount, hα₀, ↓reduceIte]
+      0 < (Value.shrBorrow ℓ P α₀ τ₀ α τ).hardCount Alpha := by
+    simp only [Value.hardCount, hα₀, ↓reduceIte]
     omega
   have hnewZero :
-      (Value.deadShrBorrow none τ none).pendingCount Alpha = 0 := by
+      (Value.deadShrBorrow none τ none).hardCount Alpha = 0 := by
     rfl
   obtain ⟨Ω_r, hto, hend⟩ :=
     hinv.2.2.2.2.1
@@ -200,7 +200,7 @@ def VmlEndResult
     EnvRead env π (Value.fakeMutLoan lifetime value) ∧
     Env.AllValidLifetimes Γ env ∧
     (Value.fakeMutLoan lifetime value).noLifetimeFor Alpha ∧
-    env.pendingCount Alpha < Ω.pendingCount Alpha ∧
+    env.hardCount Alpha < Ω.hardCount Alpha ∧
     BC.Env.EndLifetimes D Alpha env.toBC Ω'_r ∧
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r env ∧
     env.NoHardShrBorrow Alpha
@@ -217,9 +217,18 @@ theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
     (hhard : v.NoHardPending Alpha)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
     VmlEndResult D Δ Γ Alpha Ω Ω'_r π := by
-  obtain ⟨v_r, hsequence, hto_r, hwf_r, hml_r,
-      hvalid_r, hhard_r, hlinks_r⟩ :=
-    hinv.restore_virtualMutLoan hread hα₀ hhard
+  obtain ⟨v_r, hsequence, hto_r, hwf_r,
+      hvalid_r, hclean_r, hlinks_r⟩ :=
+    hinv.restore_virtualMutLoan hread hα₀
+  /- The transport reports the hard-obligation *bound*; the virtual mutable
+     loan's own retained value is hard-free by `hhard`, so the transported value
+     is too. -/
+  have hhard_r : v_r.NoHardPending Alpha := by
+    have hle :=
+      hclean_r Alpha (fun δ hδ => BC.LftCtx.dead_killSet hδ)
+    have hzero : v.hardCount Alpha = 0 :=
+      Value.hardCount_eq_zero.mpr hhard
+    exact Value.hardCount_eq_zero.mp (by omega)
   have hendable_r :
       (Value.virtualMutLoan α₀ α v τ_f τs).Endable
         D Δ Γ Alpha →
@@ -263,18 +272,17 @@ theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
       exact hwrite.allValid hinv.2.2.2.1 hread hnew
     have hvalid₂ := hcleanEnv.allValid hvalid₁
     have hbalanceFirst :=
-      Env.pendingCount_write_balance
+      Env.hardCount_write_balance
         (Alpha := Alpha) hread hwrite
     have holdPos :
-        0 < (Value.virtualMutLoan α₀ α v τ_f τs).pendingCount Alpha := by
-      simp only [Value.pendingCount, hα₀, ↓reduceIte]
+        0 < (Value.virtualMutLoan α₀ α v τ_f τs).hardCount Alpha := by
+      simp only [Value.hardCount, hα₀, ↓reduceIte]
       omega
-    have hfinalZero :
-        (Value.fakeMutLoan α' v_c).pendingCount Alpha = 0 :=
-      Value.pendingCount_eq_zero.mpr
-        (by
-          simp only [Value.noLifetimeFor]
-          exact ⟨by simp [α', BC.LftMem], hnone_c⟩)
+    have hnewZero :
+        (Value.fakeMutLoan α' v_r).hardCount Alpha = 0 :=
+      Value.hardCount_eq_zero.mpr hhard_r
+    have hcleanLe :=
+      hcleanEnv.hardCount_le (Alpha' := Alpha)
     have htarget₁ :
         BC.Env.EndLifetimes D Alpha Ω₁.toBC Ω'_r :=
       BC.Env.EndLifetimes.write_left_llbca
@@ -315,7 +323,6 @@ theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
       hroot₂, hvalid₂, by
         simp only [Value.noLifetimeFor]
         exact ⟨by simp [α', BC.LftMem], hnone_c⟩, by
-        rw [hfinalZero] at hbalanceClean
         omega,
       htarget₂, hinv₂, hnosb₂
     ⟩
@@ -345,19 +352,19 @@ theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
       exact hwrite.allValid hinv.2.2.2.1 hread hnew
     have hvalid₂ := hcleanEnv.allValid hvalid₁
     have hbalanceFirst :=
-      Env.pendingCount_write_balance
+      Env.hardCount_write_balance
         (Alpha := Alpha) hread hwrite
     have holdPos :
-        0 < (Value.virtualMutLoan α₀ α v τ_f τs).pendingCount Alpha := by
-      simp only [Value.pendingCount, hα₀, ↓reduceIte]
+        0 < (Value.virtualMutLoan α₀ α v τ_f τs).hardCount Alpha := by
+      simp only [Value.hardCount, hα₀, ↓reduceIte]
       omega
     have hα'mem : ¬ BC.LftMem α' Alpha := by
       simpa [α', BC.LftMem] using hα
-    have hfinalZero :
-        (Value.fakeMutLoan α' v_c).pendingCount Alpha = 0 :=
-      Value.pendingCount_eq_zero.mpr (by
-        simp only [Value.noLifetimeFor]
-        exact ⟨hα'mem, hnone_c⟩)
+    have hnewZero :
+        (Value.fakeMutLoan α' v_r).hardCount Alpha = 0 :=
+      Value.hardCount_eq_zero.mpr hhard_r
+    have hcleanLe :=
+      hcleanEnv.hardCount_le (Alpha' := Alpha)
     have htarget₁ :
         BC.Env.EndLifetimes D Alpha Ω₁.toBC Ω'_r :=
       BC.Env.EndLifetimes.write_left_llbca
@@ -392,7 +399,6 @@ theorem Env.ReorgInvariant.end_virtualMutLoan {Δ : TyVarCtx}
       hroot₂, hvalid₂, by
         simp only [Value.noLifetimeFor]
         exact ⟨hα'mem, hnone_c⟩, by
-        rw [hfinalZero] at hbalanceClean
         omega,
       htarget₂, hinv₂, hnosb₂
     ⟩
@@ -410,8 +416,12 @@ def MutBorrowEndResult
     (EnvRead env π_l (.fakeMutLoan lifetime value) ∨
       (lifetime = none ∧ EnvRead env π_l value)) ∧
     Env.AllValidLifetimes Γ env ∧
-    (Value.fakeMutLoan lifetime value).noLifetimeFor Alpha ∧
-    env.pendingCount Alpha < Ω.pendingCount Alpha ∧
+    /- The value written back is **not** claimed to be free of pending
+       lifetimes: since `Env.ReorgInvariant.end_mutBorrow` dropped its
+       `NoHardPending` premise, `Value.simpleEndRun` no longer applies to it.
+       The global simple-end run of `reorganization_endLifetimes_sim` clears
+       whatever is left. -/
+    env.hardCount Alpha < Ω.hardCount Alpha ∧
     BC.Env.EndLifetimes D Alpha env.toBC Ω'_r ∧
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r env ∧
     env.NoHardShrBorrow Alpha
@@ -420,7 +430,7 @@ def MutBorrowEndResult
 /-- The result of `ReorgEnd-MutableBorrow-Cyclic`: no value is given back, so
     there is no `π_l` to speak of and no restored value.  What the schedule
     needs is exactly the common core — a `ReorgEnd` sequence, a strictly smaller
-    pending count, the BC end point, and the invariant. -/
+    hard-obligation count, the BC end point, and the invariant. -/
 def MutBorrowCyclicResult
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (Ω : Env) (Ω'_r : BC.Env)
@@ -429,7 +439,7 @@ def MutBorrowCyclicResult
     ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω env ∧
     EnvRead env π_b (.cyclicMutBorrow ℓ none τ_p τ_c v_c) ∧
     Env.AllValidLifetimes Γ env ∧
-    env.pendingCount Alpha < Ω.pendingCount Alpha ∧
+    env.hardCount Alpha < Ω.hardCount Alpha ∧
     BC.Env.EndLifetimes D Alpha env.toBC Ω'_r ∧
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r env ∧
     env.NoHardShrBorrow Alpha
@@ -498,15 +508,14 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
       HasType D Δ (Γ.killSet Alpha) v τ_f)
-    (hhard : v.NoHardPending Alpha)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
     (∃ π_l,
       MutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∨
     MutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b := by
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdichotomy,
-      v_r, hsequence, hto_r, hwf_r, hml_r,
-      hvalid_r, hhard_r, hlinks_r⟩ :=
-    hinv.restore_mutBorrow hborrow hfuture hhard
+      v_r, hsequence, hto_r, hwf_r,
+      hvalid_r, hclean_r, hlinks_r⟩ :=
+    hinv.restore_mutBorrow hborrow hfuture
   have hendable_r :
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable
         D Δ Γ Alpha →
@@ -517,8 +526,11 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
       (fun γ hmem => by
         change γ ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
         exact hmem.1) hwf_r hinv.2.1 hold
-  obtain ⟨v_c, hclean, hvalid_c, hhard_c, hnone_c⟩ :=
-    Value.simpleEndRun hvalid_r hhard_r
+  /- The hard-obligation bound the backward transport reports: the value given
+     back to the loan carries no more hard obligations than the value the borrow
+     retained.  This is what makes `Env.hardCount` decrease. -/
+  have hclean_v :=
+    hclean_r Alpha (fun δ hδ => BC.LftCtx.dead_killSet hδ)
   let τ_c := v.toBC
   obtain ⟨Ω_r, hto, hend⟩ :=
     hinv.2.2.2.2.1
@@ -698,17 +710,17 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
         toBC_allLive hv'Valid hto_c, hv'Valid⟩
     have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ :=
       hwrite_b.allValid hinv.2.2.2.1 hborrow hcmbValid
-    /- The pending count strictly decreases: the borrow's own `α₀` and the
-       loan's `α₀` both go, and the cyclic loan's lifetime is not pending. -/
-    have hinnerLt : v'_c.pendingCount Alpha < v.pendingCount Alpha := by
-      refine Value.pendingCount_write_lt hreadInner hwriteInner ?_
-      simp only [Value.pendingCount, hα₀, ↓reduceIte]
+    /- The hard-obligation count strictly decreases: the borrow's own `α₀` and
+       the loan's `α₀` both go, and the cyclic loan's lifetime is not hard. -/
+    have hinnerLt : v'_c.hardCount Alpha < v.hardCount Alpha := by
+      refine Value.hardCount_write_lt hreadInner hwriteInner ?_
+      simp only [Value.hardCount, hα₀, ↓reduceIte]
       have : ¬ BC.LftMem α'_l Alpha := hα'notmem
       simp only [this, ↓reduceIte]
       omega
-    have hlt : Ω₁.pendingCount Alpha < Ω.pendingCount Alpha := by
-      refine Env.pendingCount_write_lt hborrow hwrite_b ?_
-      simp only [Value.pendingCount, hα₀, ↓reduceIte, BC.LftMem]
+    have hlt : Ω₁.hardCount Alpha < Ω.hardCount Alpha := by
+      refine Env.hardCount_write_lt hborrow hwrite_b ?_
+      simp only [Value.hardCount, hα₀, ↓reduceIte]
       omega
     /- The BC step is the same `End-MutableBorrow` the `-Kill` branch takes. -/
     have hcmlSameEnd : ∀ {target : BC.Value},
@@ -813,26 +825,10 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
     have hroot₂ : EnvRead Ω₂ π_l
         (if vis then Value.fakeMutLoan α'_l v_r else v_r) :=
       hwrite_l.read_written
-    have hwrapped :
-        SimpleValueEnd (Γ.killSet Alpha) Alpha
-          (if vis then Value.fakeMutLoan α'_l v_r else v_r)
-          (if vis then Value.fakeMutLoan α'_l v_c else v_c) := by
-      cases vis with
-      | true =>
-          show SimpleValueEnd (Γ.killSet Alpha) Alpha
-            (Value.fakeMutLoan α'_l v_r) (Value.fakeMutLoan α'_l v_c)
-          exact hclean.fakeMutLoan
-      | false =>
-          show SimpleValueEnd (Γ.killSet Alpha) Alpha v_r v_c
-          exact hclean
     have hborrow₂ : EnvRead Ω₂ π_b
         (.deadMutBorrow none τ_p τ_c none) :=
       (EnvWrite.read_disjoint hwrite_l hdisj).mpr
         hwrite_b.read_written
-    obtain ⟨Ω₃, hcleanEnv, hroot₃, hborrow₃,
-        hbalanceClean⟩ :=
-      SimpleValueEnd.lift_disjoint
-        hroot₂ hborrow₂ hdisj hwrapped
     have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ := by
       have hold := hinv.2.2.2.1.read hborrow
       have hnew :
@@ -855,40 +851,30 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
             show v_r.AllValidLifetimes Γ
             exact hvalid_r
       exact hwrite_l.allValid hvalid₁ hloan₁ hnew
-    have hvalid₃ := hcleanEnv.allValid hvalid₂
     have hbalanceBorrow :=
-      Env.pendingCount_write_balance
+      Env.hardCount_write_balance
         (Alpha := Alpha) hborrow hwrite_b
     have hdeadZero :
-        (Value.deadMutBorrow none τ_p τ_c none).pendingCount Alpha = 0 := by
+        (Value.deadMutBorrow none τ_p τ_c none).hardCount Alpha = 0 := by
       rfl
     rw [hdeadZero] at hbalanceBorrow
     have hbalanceLoan :=
-      Env.pendingCount_write_balance
+      Env.hardCount_write_balance
         (Alpha := Alpha) hloan₁ hwrite_l
-    have hborrowPos :
-        0 < (Value.mutBorrow ℓ α₀ α τ_p v).pendingCount Alpha := by
-      simp only [Value.pendingCount, hα₀, ↓reduceIte]
-      omega
+    have hborrowCount :
+        (Value.mutBorrow ℓ α₀ α τ_p v).hardCount Alpha =
+          1 + v.hardCount Alpha := by
+      simp only [Value.hardCount, hα₀, ↓reduceIte]
     have hloanPos :
-        0 < (Value.mutLoan vis ℓ α₀ α_l τ_f τs).pendingCount Alpha := by
-      simp only [Value.pendingCount, hα₀, hα_l, ↓reduceIte]
+        0 < (Value.mutLoan vis ℓ α₀ α_l τ_f τs).hardCount Alpha := by
+      simp only [Value.hardCount, hα₀, hα_l, ↓reduceIte]
       omega
-    have hnone_w :
-        (if vis then Value.fakeMutLoan α'_l v_c else v_c).noLifetimeFor
-          Alpha := by
+    have hgivenCount :
+        (if vis then Value.fakeMutLoan α'_l v_r else v_r).hardCount Alpha =
+          v_r.hardCount Alpha := by
       cases vis with
-      | true =>
-          show (Value.fakeMutLoan α'_l v_c).noLifetimeFor Alpha
-          simp only [Value.noLifetimeFor]
-          exact ⟨by simp [α'_l, BC.LftMem], hnone_c⟩
-      | false =>
-          show v_c.noLifetimeFor Alpha
-          exact hnone_c
-    have hfakeZero :
-        (if vis then Value.fakeMutLoan α'_l v_c else v_c).pendingCount
-          Alpha = 0 :=
-      Value.pendingCount_eq_zero.mpr hnone_w
+      | true => rfl
+      | false => rfl
     have htarget₁ :
         BC.Env.EndLifetimes D Alpha Ω₁.toBC Ω'_r :=
       BC.Env.EndLifetimes.write_left_llbca
@@ -935,8 +921,6 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
               show BC.Value.EndLifetimes D Alpha v_r.toBC target
               rw [hto_r.toBC_eq]
               simpa only [Value.toBC] using hold)
-    have htarget₃ :=
-      hcleanEnv.endTarget htarget₂
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hinv.preserve_giveBack hnosb
         hborrow hloan hdisj hα₀ hαPending
@@ -947,22 +931,16 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
         hwf_r hendable_r hlinks_r
         (BC.LftLe.deadLe .empty) hwrite_l
         hvalid₂ htarget₂
-    obtain ⟨hinv₃, hnosb₃⟩ :=
-      hcleanEnv.preserve hinv₂ hnosb₂
-    exact ⟨π_l, Ω₃, v_c, α'_l, τ_p, τ_c,
-      (ReorgEnd.single hstep).trans hcleanEnv.toReorgEnd,
-      hborrow₃, by
+    exact ⟨π_l, Ω₂, v_r, α'_l, τ_p, τ_c,
+      ReorgEnd.single hstep,
+      hborrow₂, by
         cases vis with
         | true =>
-            exact Or.inl hroot₃
+            exact Or.inl hroot₂
         | false =>
-            exact Or.inr ⟨rfl, hroot₃⟩,
-      hvalid₃, by
-        simp only [Value.noLifetimeFor]
-        exact ⟨by simp [α'_l, BC.LftMem], hnone_c⟩, by
-        rw [hfakeZero] at hbalanceClean
-        omega,
-      htarget₃, hinv₃, hnosb₃⟩
+            exact Or.inr ⟨rfl, hroot₂⟩,
+      hvalid₂, by omega,
+      htarget₂, hinv₂, hnosb₂⟩
   · let α'_l : Option Lifetime := some α_l
     have hα_l_live : BC.LftLive (Γ.killSet Alpha) α_l :=
       ⟨(hinv.2.2.2.1.read hloan).2.1, hα_l⟩
@@ -996,15 +974,10 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
           exact h')) hwrite_b hsequence hwrite_l
     have hroot₂ : EnvRead Ω₂ π_l (.fakeMutLoan α'_l v_r) :=
       hwrite_l.read_written
-    have hwrapped := hclean.fakeMutLoan (α := α'_l)
     have hborrow₂ : EnvRead Ω₂ π_b
         (.deadMutBorrow none τ_p τ_c none) :=
       (EnvWrite.read_disjoint hwrite_l hdisj).mpr
         hwrite_b.read_written
-    obtain ⟨Ω₃, hcleanEnv, hroot₃, hborrow₃,
-        hbalanceClean⟩ :=
-      SimpleValueEnd.lift_disjoint
-        hroot₂ hborrow₂ hdisj hwrapped
     have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ := by
       have hold := hinv.2.2.2.1.read hborrow
       have hnew :
@@ -1020,32 +993,27 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
           (Value.fakeMutLoan α'_l v_r).AllValidLifetimes Γ :=
         ⟨(hinv.2.2.2.1.read hloan).2.1, hvalid_r⟩
       exact hwrite_l.allValid hvalid₁ hloan₁ hnew
-    have hvalid₃ := hcleanEnv.allValid hvalid₂
     have hbalanceBorrow :=
-      Env.pendingCount_write_balance
+      Env.hardCount_write_balance
         (Alpha := Alpha) hborrow hwrite_b
     have hdeadZero :
-        (Value.deadMutBorrow none τ_p τ_c none).pendingCount Alpha = 0 := by
+        (Value.deadMutBorrow none τ_p τ_c none).hardCount Alpha = 0 := by
       rfl
     rw [hdeadZero] at hbalanceBorrow
     have hbalanceLoan :=
-      Env.pendingCount_write_balance
+      Env.hardCount_write_balance
         (Alpha := Alpha) hloan₁ hwrite_l
-    have hborrowPos :
-        0 < (Value.mutBorrow ℓ α₀ α τ_p v).pendingCount Alpha := by
-      simp only [Value.pendingCount, hα₀, ↓reduceIte]
-      omega
+    have hborrowCount :
+        (Value.mutBorrow ℓ α₀ α τ_p v).hardCount Alpha =
+          1 + v.hardCount Alpha := by
+      simp only [Value.hardCount, hα₀, ↓reduceIte]
     have hloanPos :
-        0 < (Value.mutLoan true ℓ α₀ α_l τ_f τs).pendingCount Alpha := by
-      simp only [Value.pendingCount, hα₀, ↓reduceIte]
+        0 < (Value.mutLoan true ℓ α₀ α_l τ_f τs).hardCount Alpha := by
+      simp only [Value.hardCount, hα₀, ↓reduceIte]
       omega
-    have hα'mem : ¬ BC.LftMem α'_l Alpha := by
-      simpa [α'_l, BC.LftMem] using hα_l
-    have hfakeZero :
-        (Value.fakeMutLoan α'_l v_c).pendingCount Alpha = 0 :=
-      Value.pendingCount_eq_zero.mpr (by
-        simp only [Value.noLifetimeFor]
-        exact ⟨hα'mem, hnone_c⟩)
+    have hgivenCount :
+        (Value.fakeMutLoan α'_l v_r).hardCount Alpha =
+          v_r.hardCount Alpha := rfl
     have htarget₁ :
         BC.Env.EndLifetimes D Alpha Ω₁.toBC Ω'_r :=
       BC.Env.EndLifetimes.write_left_llbca
@@ -1069,8 +1037,6 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
           simp only [Value.toBC]
           rw [hto_r.toBC_eq]
           simpa [α'_l, hα_l, Value.toBC] using hold)
-    have htarget₃ :=
-      hcleanEnv.endTarget htarget₂
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hinv.preserve_giveBack hnosb
         hborrow hloan hdisj hα₀ hαPending
@@ -1081,15 +1047,9 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
         hwf_r hendable_r hlinks_r
         (BC.LftLe.refl rfl) hwrite_l
         hvalid₂ htarget₂
-    obtain ⟨hinv₃, hnosb₃⟩ :=
-      hcleanEnv.preserve hinv₂ hnosb₂
-    exact ⟨π_l, Ω₃, v_c, α'_l, τ_p, τ_c,
-      (ReorgEnd.single hstep).trans hcleanEnv.toReorgEnd,
-      hborrow₃, Or.inl hroot₃, hvalid₃, by
-        simp only [Value.noLifetimeFor]
-        exact ⟨hα'mem, hnone_c⟩, by
-        rw [hfakeZero] at hbalanceClean
-        omega,
-      htarget₃, hinv₃, hnosb₃⟩
+    exact ⟨π_l, Ω₂, v_r, α'_l, τ_p, τ_c,
+      ReorgEnd.single hstep,
+      hborrow₂, Or.inl hroot₂, hvalid₂, by omega,
+      htarget₂, hinv₂, hnosb₂⟩
 
 end BorrowCheck.LLBCA

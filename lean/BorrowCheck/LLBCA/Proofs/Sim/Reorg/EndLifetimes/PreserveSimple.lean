@@ -415,6 +415,49 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.fakeMutLoan hread hmem hdead hwrite)
         hnewWf hnewEnd hnewFrozen hsub hback
+  | cyclicMutLoan hread hmem hdead hwrite =>
+      rename_i π vis ℓ α τ_f τs
+      have holdWf :=
+        hinv.2.2.2.2.2.1.wellFormed_read hread
+      have hnewWf :
+          (Value.cyclicMutLoan vis ℓ none τ_f τs).WellFormed
+            D Δ (Γ.killSet Alpha) :=
+        ⟨fun _ => .empty, holdWf.2.1, holdWf.2.2.1, holdWf.2.2.2⟩
+      have hnewEnd :
+          (Value.cyclicMutLoan vis ℓ α τ_f τs).Endable
+            D Δ Γ Alpha →
+          (Value.cyclicMutLoan vis ℓ none τ_f τs).Endable
+            D Δ Γ Alpha := by
+        intro holdEnd
+        simpa only [Value.Endable] using holdEnd
+      have hsub :
+          Subtype D Δ (Γ.killSet Alpha) Ω.loanSet
+            (.cyclicMutLoan vis ℓ α τ_f τs)
+            (.cyclicMutLoan vis ℓ none τ_f τs) :=
+        .cyclicMutLoan rfl rfl (.deadLe hdead)
+          (List.prefix_refl τs) holdWf.2.1 (fun _ => .empty)
+      have hback :
+          BC.Subtype D Δ.toBC (Γ.killSet Alpha)
+            (Value.cyclicMutLoan vis ℓ none τ_f τs).toBC
+            (Value.cyclicMutLoan vis ℓ α τ_f τs).toBC := by
+        cases vis with
+        | false =>
+            simp only [Value.toBC]
+            exact .refl rfl
+        | true =>
+            simpa only [Value.toBC] using
+              BC.Subtype.mutLoan rfl rfl (.deadLe .empty) (.refl rfl)
+      have hnewFrozen :
+          (Value.cyclicMutLoan vis ℓ α τ_f τs).Frozen
+              (Γ.killSet Alpha) →
+            (Value.cyclicMutLoan vis ℓ none τ_f τs).Frozen
+              (Γ.killSet Alpha) := by
+        intro hfrozen
+        simp only [Value.Frozen] at hfrozen
+        exact (frozenOpt_not_dead hkillWf hfrozen.1 hdead).elim
+      exact hinv.preserve_simple_write hnosb hread hwrite
+        (.cyclicMutLoan hread hmem hdead hwrite)
+        hnewWf hnewEnd hnewFrozen hsub hback
 
 theorem SimpleReorgEnd.preserve {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
