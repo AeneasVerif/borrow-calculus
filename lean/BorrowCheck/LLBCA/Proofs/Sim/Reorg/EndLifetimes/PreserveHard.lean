@@ -27,7 +27,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     hwrite.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
       hinv.2.2.2.2.2.1.bindingsWf
       hinv.2.2.1
-      hinv.2.2.2.2.2.2.1
+      hinv.2.2.2.2.2.2
       hread htransform.targetWf
       hnewEndable
       hnewFrozen
@@ -55,21 +55,13 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hnewEndable
       hnewFrozen
       htransform.subtypeBack).wellFormed
-  obtain ⟨binder, source, target, hroot⟩ :=
-    hwrite.rootEndTransform
-      hinv.2.2.2.2.2.1.declsWf hinv.2.2.2.2.2.1 hread
+  obtain ⟨hwf', hnosb'⟩ :=
+    hwrite.endWrite_rootPreserves
+      hinv.2.2.2.2.2.1 hinv.2.2.2.1 hnosb hread
       htransform htargetRootWf
-  have hwf' :=
-    hroot.wellFormed hinv.2.2.2.2.2.1 hinv.2.2.2.1 hnosb
-  have hacyc' :=
-    hroot.borrowAcyclic
-      hinv.2.2.2.2.2.1 hinv.2.2.2.2.2.2.2
-  have hnosb' : Ω'.NoHardShrBorrow Alpha :=
-    Env.RootEndTransform.noHardShrBorrow
-      (Alpha := Alpha) hroot hnosb
   exact ⟨⟨hinv.1, hinv.2.1, hlocalPres.endable,
     hvalid', ⟨Ω'.toBC, rfl, hend'⟩,
-    hwf', hlocalPres.anonDroppable, hacyc'⟩,
+    hwf', hlocalPres.anonDroppable⟩,
     hnosb'⟩
 
 end BorrowCheck.LLBCA

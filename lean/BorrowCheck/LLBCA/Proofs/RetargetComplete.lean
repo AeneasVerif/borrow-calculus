@@ -115,6 +115,71 @@ private theorem BC.Values.AllLive.get {Γ : LftCtx}
     {m n : Nat} (h : m < n) : n - 1 < n :=
   Nat.sub_lt (Nat.zero_lt_of_lt h) (by omega)
 
+/-- **A cyclic mutable loan at a dead lifetime retargets to any BC type below
+    its image.**
+
+    A cyclic mutable loan stores no value, so — exactly as for a concrete mutable
+    loan (`hideMutLoanStep`) — the BC step is absorbed by appending the target
+    type to the loan's own future chain and hiding the loan.  This is the move
+    that replaces the *refutation* used for a hidden concrete mutable loan: a
+    hidden cyclic loan cannot be refuted, because its lifetime is optional and
+    `BC.LftLiveOpt Γ none` is vacuously true. -/
+private theorem retargets_of_cyclicMutLoan {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {Λ : Finset LoanId} {vis : Bool} {ℓ : LoanId}
+    {α : Option Lifetime} {τ_f targetTy : BC.Value} {τs : List BC.Value}
+    (hdead : BC.LftDead Γ α)
+    (hwt : Value.WellFormed D Δ Γ (.cyclicMutLoan vis ℓ α τ_f τs))
+    (hal : Value.AllValidLifetimes Γ (.cyclicMutLoan vis ℓ α τ_f τs))
+    (hwfT : BC.Value.WellFormed D Δ.toBC targetTy)
+    (halT : BC.Value.AllLive Γ targetTy)
+    (hsub : BC.Subtype D Δ.toBC Γ (latestFuture τ_f τs) targetTy) :
+    Value.Retargets D Δ Γ Ω Λ (.cyclicMutLoan vis ℓ α τ_f τs) targetTy := by
+  have hseq : subtypeSequence D Δ Γ τ_f (τs ++ [targetTy]) :=
+    subtypeSequence.append_one hwt.2.1 hsub
+  have hwfAll : ∀ σ ∈ τs ++ [targetTy], BC.Value.WellFormed D Δ.toBC σ := by
+    intro σ hσ
+    rcases List.mem_append.mp hσ with hσ | hσ
+    · exact hwt.2.2.2 σ hσ
+    · simp only [List.mem_singleton] at hσ
+      subst σ
+      exact hwfT
+  have hallAll : ∀ σ ∈ τs ++ [targetTy], BCValueAllLive Γ σ := by
+    intro σ hσ
+    rcases List.mem_append.mp hσ with hσ | hσ
+    · exact hal.2.2 σ hσ
+    · simp only [List.mem_singleton] at hσ
+      subst σ
+      exact halT
+  have hwt_out :
+      Value.WellFormed D Δ Γ (.cyclicMutLoan false ℓ α τ_f (τs ++ [targetTy])) :=
+    ⟨fun _ => hdead, hseq, hwt.2.2.1, hwfAll⟩
+  refine ⟨.cyclicMutLoan false ℓ α τ_f (τs ++ [targetTy]),
+    .cyclicMutLoan rfl rfl (BC.LftLe.refl rfl) ⟨[targetTy], rfl⟩ hseq
+      (fun _ => hdead),
+    .cyclicMutLoanHidden rfl (by simp [latestFuture_append, latestFuture]),
+    ⟨hal.1, hal.2.1, hallAll⟩, hwt_out, hwt_out.mutLoanLinked, ?_, ?_⟩
+  · intro Q k α₀ α' τ_p v_c hr
+    cases hr <;> simp_all
+  · intro Q k P α₀ τ₀ α' τ hr
+    cases hr <;> simp_all
+
+/-- The hidden-loan alternatives of the `ToBC` inversions: a hidden *concrete*
+    mutable loan is refuted, a hidden *cyclic* one is re-hidden. -/
+private theorem retargets_of_hidden {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} {Λ : Finset LoanId} {v : Value} {τ targetTy : BC.Value}
+    (hΓ : LftCtxWellFormed Γ)
+    (hwt : Value.WellFormed D Δ Γ v)
+    (hal : Value.AllValidLifetimes Γ v)
+    (hwfT : BC.Value.WellFormed D Δ.toBC targetTy)
+    (halT : BC.Value.AllLive Γ targetTy)
+    (hsub : BC.Subtype D Δ.toBC Γ τ targetTy)
+    (h : v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ) :
+    Value.Retargets D Δ Γ Ω Λ v targetTy := by
+  rcases h with hhid | hcyc
+  · exact (hhid.absurd hΓ hwt hal).elim
+  · obtain ⟨ℓ, α, τ_f, τs, rfl, rfl⟩ := hcyc
+    exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT halT hsub
+
 set_option maxHeartbeats 1000000 in
 private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
     {Γ : LftCtx} {τ targetTy : BC.Value}
@@ -138,6 +203,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
   have hwfτ : BC.Value.WellFormed D Δ.toBC τ := hto.toBC_eq ▸ hwt.toBC
   have hwfT : BC.Value.WellFormed D Δ.toBC targetTy :=
     (BC.Subtype.wellFormed_compat hD hsub.toSubtype).1.mp hwfτ
+  have hsubOrig : BC.Subtype D Δ.toBC Γ τ targetTy := hsub.toSubtype
   cases hsub with
   | refl heq =>
       subst heq
@@ -146,9 +212,9 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
   | box hv ht hinner =>
       subst hv
       subst ht
-      obtain ⟨v_inner, rfl, hto_inner⟩ :=
-        (toBC_box_inv hto).resolve_right
-          (fun hhidden => hhidden.absurd hΓ hwt hal)
+      refine (toBC_box_inv hto).elim (fun hgood => ?_) (fun hrest =>
+        retargets_of_hidden hΓ hwt hal hwfT hal' hsubOrig hrest)
+      obtain ⟨v_inner, rfl, hto_inner⟩ := hgood
       obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
         hmutl_t, hmutb_t, hshared_t⟩ :=
         BC.Subtype.retargetValueAux (rank - 1) sourceRank hD (by simp_all; omega) (by simp_all; omega)
@@ -189,9 +255,9 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       subst hv
       subst ht
       rename_i sourceTypes targetTypes
-      obtain ⟨vs, rfl, hlenTo, htos⟩ :=
-        (toBC_tuple_inv hto).resolve_right
-          (fun hhidden => hhidden.absurd hΓ hwt hal)
+      refine (toBC_tuple_inv hto).elim (fun hgood => ?_) (fun hrest =>
+        retargets_of_hidden hΓ hwt hal hwfT hal' hsubOrig hrest)
+      obtain ⟨vs, rfl, hlenTo, htos⟩ := hgood
       classical
       let Good := fun (outs : List Value) (i : Nat)
           (hi : i < vs.length) (hiTarget : i < targetTypes.length)
@@ -347,9 +413,9 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
   | shrLoan hv ht hle hinner =>
       subst hv
       subst ht
-      obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ :=
-        (toBC_shrLoan_inv hto).resolve_right
-          (fun hhidden => hhidden.absurd hΓ hwt hal)
+      refine (toBC_shrLoan_inv hto).elim (fun hgood => ?_) (fun hrest =>
+        retargets_of_hidden hΓ hwt hal hwfT hal' hsubOrig hrest)
+      obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ := hgood
       have hvalid_inner : v_inner.loanSet ⊆ insert ℓ Λ := by
         intro k hk
         exact Finset.mem_insert.mpr (Or.inr
@@ -457,16 +523,13 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                     subst hw
                     exact hshared (Read.deadShrBorrow rfl rfl hr)
                 | _ => simp_all)⟩
-      · /- ToBc-MutLoan-Hidden: a hidden loan's current lifetime is dead by
-           well-formedness and live by `Value.AllValidLifetimes`, both in `Γ`,
-           so this source cannot occur here. -/
-        exact (hhidden.absurd hΓ hwt hal).elim
+      · exact retargets_of_hidden hΓ hwt hal hwfT hal' hsubOrig hhidden
   | mutBorrow hv ht hle hpromise hcurrent =>
       rename_i α β τ_p τ'_p τ_c τ'_c
       subst hv
       subst ht
       rcases toBC_mutBorrow_inv hto with
-        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | hhidden
+        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, v_c, rfl⟩ | hhidden
       · have hvalid_cur : v_cur.loanSet ⊆ insert ℓ Λ := by
           intro k hk
           exact Finset.mem_insert.mpr (Or.inr
@@ -560,10 +623,38 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                     subst hw
                     exact hshared (Read.deadMutBorrow rfl rfl hr)
                 | _ => simp_all)⟩
-      · /- ToBc-MutLoan-Hidden: a hidden loan's current lifetime is dead by
-           well-formedness and live by `Value.AllValidLifetimes`, both in `Γ`,
-           so this source cannot occur here. -/
-        exact (hhidden.absurd hΓ hwt hal).elim
+      · /- `Subtype-CyclicMutableBorrow` retargets the borrow in place: BC sees
+           only the stored types and the borrow is dead, so any compatible
+           retyping is a legal step. -/
+        have hsub_out : Subtype D Δ Γ Λ
+            (.cyclicMutBorrow ℓ α τ_p τ_c v_c)
+            (.cyclicMutBorrow ℓ β τ'_p τ'_c v_c) :=
+          .cyclicMutBorrow rfl rfl hle
+            (BC.Compat.symm
+              ((BC.Subtype.wellFormed_compat hD hpromise.toSubtype).2
+                (BC.Value.WellFormed.mutBorrow_iff.mp hwfT).2.1))
+            ((BC.Subtype.wellFormed_compat hD hcurrent.toSubtype).2
+              (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.2)
+        have hwt_out := hwt.subtype hD hsub_out
+        exact ⟨.cyclicMutBorrow ℓ β τ'_p τ'_c v_c, hsub_out,
+          .cyclicMutBorrow rfl rfl,
+          ⟨hal'.1, hal'.2.1, hal'.2.2, hal.2.2.2⟩, hwt_out,
+          hwt_out.mutLoanLinked, (by
+            intro Q k α₀ α'' σ_p v_cc hr
+            cases hr with
+            | cyclicMutBorrow hv _ hr =>
+                injection hv with _ _ _ _ hw
+                subst hw
+                exact hmutb (Read.cyclicMutBorrow rfl rfl hr)
+            | _ => simp_all), (by
+            intro Q k P α₀ τ₀ α'' σ hr
+            cases hr with
+            | cyclicMutBorrow hv _ hr =>
+                injection hv with _ _ _ _ hw
+                subst hw
+                exact hshared (Read.cyclicMutBorrow rfl rfl hr)
+            | _ => simp_all)⟩
+      · exact retargets_of_hidden hΓ hwt hal hwfT hal' hsubOrig hhidden
   | bot hv ht hforget hc =>
       subst hv
       subst ht
@@ -724,6 +815,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       subst ht
       rcases toBC_mutLoan_inv hto with
         ⟨ℓ, α₀, α', τ_f, τs, rfl, hα, hlatest⟩ |
+        ⟨ℓ, α', τ_f, τs, rfl, hα, hlatest⟩ |
         ⟨α₀, α', v_inner, τ_f, τs, rfl, hα, hlatest⟩ |
         ⟨v_inner, rfl, hto_inner⟩ | hhidden
       · subst hα
@@ -755,6 +847,30 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 cases hr <;> simp_all), (by
                 intro Q k P α₀ τ₀ α τ hr
                 cases hr <;> simp_all)⟩
+      · /- `Subtype-CyclicMutableLoan`: the same move, but a cyclic loan's
+           lifetime is optional, so no `cases β` is needed. -/
+        subst hα
+        have hseq := subtypeSequence.append_one hwt.2.1
+          (hlatest ▸ hinner.toSubtype)
+        have hsub_out : Subtype D Δ Γ Λ
+            (.cyclicMutLoan true ℓ α τ_f τs)
+            (.cyclicMutLoan true ℓ β τ_f (τs ++ [τ'])) :=
+          .cyclicMutLoan rfl rfl hle ⟨[τ'], rfl⟩ hseq (by simp)
+        have hwt_out := hwt.subtype hD hsub_out
+        exact ⟨.cyclicMutLoan true ℓ β τ_f (τs ++ [τ']),
+          hsub_out, .cyclicMutLoanVisible rfl (by
+            simp [latestFuture_append, latestFuture]),
+          ⟨hal'.1, hal.2.1, by
+            intro σ hσ
+            simp at hσ
+            rcases hσ with hσ | rfl
+            · exact hal.2.2 σ hσ
+            · exact hal'.2⟩,
+          hwt_out, hwt_out.mutLoanLinked, (by
+            intro Q k α₀ α τ_p v_c hr
+            cases hr <;> simp_all), (by
+            intro Q k P α₀ τ₀ α τ hr
+            cases hr <;> simp_all)⟩
       · subst hα
         cases β with
         | none =>
@@ -829,20 +945,24 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 subst hv
                 exact hshared_t hr
             | _ => simp_all)⟩
-      · /- ToBc-MutLoan-Hidden: a hidden loan's current lifetime is dead by
-           well-formedness and live by `Value.AllValidLifetimes`, both in `Γ`,
-           so this source cannot occur here. -/
-        exact (hhidden.absurd hΓ hwt hal).elim
+      · exact retargets_of_hidden hΓ hwt hal hwfT hal' hsubOrig hhidden
   | mutLoanDeadLeft hv ht hdead hinner =>
       rename_i α τ τ'
       subst hv
       subst ht
       rcases toBC_mutLoan_inv hto with
         ⟨ℓ, α₀, α', τ_f, τs, rfl, hα, hlatest⟩ |
+        ⟨ℓ, α', τ_f, τs, rfl, hα, hlatest⟩ |
         ⟨α₀, α', v_inner, τ_f, τs, rfl, hα, hlatest⟩ |
         ⟨v_inner, rfl, hto_inner⟩ | hhidden
       · subst hα
         exact (hΓ.not_live_of_dead hdead hal.2.1).elim
+      · /- A *cyclic* mutable loan cannot be refuted here: its lifetime is
+           optional, so it may be dead and valid at once (namely `∅`).  The BC
+           step is absorbed into the loan's own future chain instead. -/
+        subst hα
+        exact retargets_of_cyclicMutLoan hdead hwt hal hwfT hal'
+          (hlatest ▸ hinner.toSubtype)
       · subst hα
         exact (hΓ.not_live_of_dead hdead hal.2.1).elim
       · obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
@@ -861,17 +981,14 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
         exact ⟨target,
           .fakeMutLoanDeadLeft rfl hdead hsub_t,
           hto_t, hal_t, hwt_t, hmutl_t, hmutb_t, hshared_t⟩
-      · /- ToBc-MutLoan-Hidden: a hidden loan's current lifetime is dead by
-           well-formedness and live by `Value.AllValidLifetimes`, both in `Γ`,
-           so this source cannot occur here. -/
-        exact (hhidden.absurd hΓ hwt hal).elim
+      · exact retargets_of_hidden hΓ hwt hal hwfT hal' hsubOrig hhidden
   | shrLoanDeadLeft hv ht hdead hinner =>
       rename_i α τ τ'
       subst hv
       subst ht
-      obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ :=
-        (toBC_shrLoan_inv hto).resolve_right
-          (fun hhidden => hhidden.absurd hΓ hwt hal)
+      refine (toBC_shrLoan_inv hto).elim (fun hgood => ?_) (fun hrest =>
+        retargets_of_hidden hΓ hwt hal hwfT hal' hsubOrig hrest)
+      obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ := hgood
       cases α with
       | some α =>
           exact (hΓ.not_live_of_dead hdead hal.1).elim
@@ -1085,6 +1202,14 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
              here. -/
           subst hvv
           exact (hΓ.not_live_of_dead (hwt.2.1 rfl) hal.2.1).elim
+      | cyclicMutLoanHidden hvv hττ =>
+          /- ToBc-CyclicMutLoan-Hidden is a second source of every BC shape and,
+             unlike the concrete case, cannot be refuted: a cyclic loan's
+             lifetime is optional, so it may be dead and valid at once.  The BC
+             step is absorbed into the loan's own future chain instead. -/
+          subst hvv
+          exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT hal'
+            (hττ ▸ hsubOrig)
       | _ => simp_all [BC.Literal.Val.toType]
   | cons hv ht hargs hlenυ hfields =>
       -- `Subtype-Cons` keeps the value unfolded, so the field values really are
@@ -1310,6 +1435,14 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
              here. -/
           subst hvv
           exact (hΓ.not_live_of_dead (hwt.2.1 rfl) hal.2.1).elim
+      | cyclicMutLoanHidden hvv hττ =>
+          /- ToBc-CyclicMutLoan-Hidden is a second source of every BC shape and,
+             unlike the concrete case, cannot be refuted: a cyclic loan's
+             lifetime is optional, so it may be dead and valid at once.  The BC
+             step is absorbed into the loan's own future chain instead. -/
+          subst hvv
+          exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT hal'
+            (hττ ▸ hsubOrig)
       | _ => simp_all [BC.Literal.Val.toType]
   | consAdt hv ht hargs hnidx hfieldTypes hlenυ hfields =>
       -- `Subtype-Cons-Adt` *folds* the value: the BC target is the folded ADT,
@@ -1391,6 +1524,14 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
              here. -/
           subst hvv
           exact (hΓ.not_live_of_dead (hwt.2.1 rfl) hal.2.1).elim
+      | cyclicMutLoanHidden hvv hττ =>
+          /- ToBc-CyclicMutLoan-Hidden is a second source of every BC shape and,
+             unlike the concrete case, cannot be refuted: a cyclic loan's
+             lifetime is optional, so it may be dead and valid at once.  The BC
+             step is absorbed into the loan's own future chain instead. -/
+          subst hvv
+          exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT hal'
+            (hττ ▸ hsubOrig)
       | _ => simp_all [BC.Literal.Val.toType]
   | adtStruct hv ht hone hargs hfieldTypes hlenυ hfields =>
       /- `Subtype-Adt-Struct` *unfolds* the value: the retargeted value switches
@@ -1635,6 +1776,14 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
              here. -/
           subst hvv
           exact (hΓ.not_live_of_dead (hwt.2.1 rfl) hal.2.1).elim
+      | cyclicMutLoanHidden hvv hττ =>
+          /- ToBc-CyclicMutLoan-Hidden is a second source of every BC shape and,
+             unlike the concrete case, cannot be refuted: a cyclic loan's
+             lifetime is optional, so it may be dead and valid at once.  The BC
+             step is absorbed into the loan's own future chain instead. -/
+          subst hvv
+          exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT hal'
+            (hττ ▸ hsubOrig)
       | _ => simp_all [BC.Literal.Val.toType]
 termination_by (rank, sourceRank)
 decreasing_by

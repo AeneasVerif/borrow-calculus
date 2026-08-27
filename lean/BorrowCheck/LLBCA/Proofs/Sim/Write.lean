@@ -139,18 +139,11 @@ private theorem ToBC.cons_set {T : String} {n : Nat}
     because the path accessed there is always non-empty. -/
 private theorem writeRead_hiddenMutLoan_elim {v out : Value} {τ : BC.Value}
     {p : BC.PathElem} {Pi : PathElems}
-    (hhidden : v.HiddenMutLoan τ) (hread : WriteRead v (p :: Pi) out) :
+    (hhidden : v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ)
+    (hread : WriteRead v (p :: Pi) out) :
     False := by
-  obtain ⟨ℓ, α₀, α, τ_f, τs, rfl, -⟩ := hhidden
-  cases hread with
-  | base hPi _ => simp at hPi
-  | derefBox hv _ _ => simp at hv
-  | derefMutBorrow hv _ _ => simp at hv
-  | shrLoan hv _ _ => simp at hv
-  | fakeMutLoan hv _ _ => simp at hv
-  | virtualBottom hv _ _ => simp at hv
-  | fieldTuple hv _ _ _ => simp at hv
-  | fieldAdt hv _ _ _ => simp at hv
+  rcases hhidden with ⟨ℓ, α₀, α, τ_f, τs, rfl, -⟩ | ⟨ℓ, α, τ_f, τs, rfl, -⟩ <;>
+    cases hread <;> simp_all
 
 theorem write_toBC_along_access {Γ : BC.LftCtx}
     {nv old_l new_l : Value} {nt old_r new_r new_r' : BC.Value}
@@ -186,6 +179,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | derefMutBorrow _ hp _ _ => simp at hp
       | deadMutBorrow _ hp _ _ => simp at hp
       | deadShrBorrow _ hp _ _ => simp at hp
+      | cyclicMutBorrow _ hp _ _ => simp at hp
       | virtualMutLoan _ hp _ _ => simp at hp
       | fakeMutLoan _ hp _ _ => simp at hp
       | bot _ hp _ _ => simp at hp
@@ -227,6 +221,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | derefMutBorrow h _ _ _ => simp at h
       | deadMutBorrow h _ _ _ => simp at h
       | deadShrBorrow h _ _ _ => simp at h
+      | cyclicMutBorrow h _ _ _ => simp at h
       | virtualMutLoan h _ _ _ => simp at h
       | fakeMutLoan h _ _ _ => simp at h
       | bot h _ _ _ => simp at h
@@ -239,8 +234,18 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       subst hPi
       rcases toBC_mutLoan_inv hto_old with
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
+        ⟨ℓ, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨v_inner, rfl, hto_inner⟩ | hhidden
+      · cases hread with
+        | base hPi hout => simp_all
+        | derefBox hv hPi hinner => simp_all
+        | derefMutBorrow hv hPi hinner => simp_all
+        | shrLoan hv hPi hinner => simp_all
+        | fakeMutLoan hv hPi hinner => simp_all
+        | virtualBottom hv hPi hinner => simp_all
+        | fieldTuple hv hlookup hPi hinner => simp_all
+        | fieldAdt hv hlookup hPi hinner => simp_all
       · cases hread with
         | base hPi hout => simp_all
         | derefBox hv hPi hinner => simp_all
@@ -288,7 +293,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       subst hP
       subst hPi
       rcases toBC_mutBorrow_inv hto_old with
-        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | hhidden
+        ⟨ℓ, α₀, v_cur, rfl, hto_cur⟩ | ⟨v_inner, rfl⟩ | ⟨ℓ, v_c, rfl⟩ | hhidden
       · cases hwl with
         | var h _ _ _ => simp at h
         | derefMutBorrow hvl hpL hout hwl' =>
@@ -324,6 +329,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | derefBox h _ _ _ => simp at h
         | deadMutBorrow h _ _ _ => simp at h
         | deadShrBorrow h _ _ _ => simp at h
+        | cyclicMutBorrow h _ _ _ => simp at h
         | virtualMutLoan h _ _ _ => simp at h
         | fakeMutLoan h _ _ _ => simp at h
         | bot h _ _ _ => simp at h
@@ -337,12 +343,16 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | derefMutBorrow h _ _ _ => simp at h
         | deadMutBorrow _ hp _ _ => simp at hp
         | deadShrBorrow h _ _ _ => simp at h
+        | cyclicMutBorrow h _ _ _ => simp at h
         | virtualMutLoan h _ _ _ => simp at h
         | fakeMutLoan h _ _ _ => simp at h
         | bot h _ _ _ => simp at h
         | shrLoan h _ _ _ => simp at h
         | fieldTuple h _ _ _ _ => simp at h
         | fieldAdt h _ _ _ _ => simp at h
+      · /- A cyclic mutable borrow has ended, so no `Write` enters it through a
+           `deref`; only a `cycle` projection can, and BC has none. -/
+        cases hwl <;> simp_all
       · /- ToBc-MutLoan-Hidden: the source is a hidden mutable loan, which no
            `WriteRead` rule can enter. -/
         exact (writeRead_hiddenMutLoan_elim hhidden hread).elim
@@ -398,6 +408,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | derefMutBorrow h _ _ _ => simp at h
         | deadMutBorrow h _ _ _ => simp at h
         | deadShrBorrow h _ _ _ => simp at h
+        | cyclicMutBorrow h _ _ _ => simp at h
         | virtualMutLoan h _ _ _ => simp at h
         | fakeMutLoan h _ _ _ => simp at h
         | bot h _ _ _ => simp at h
@@ -466,6 +477,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | derefMutBorrow h _ _ _ => simp at h
       | deadMutBorrow h _ _ _ => simp at h
       | deadShrBorrow h _ _ _ => simp at h
+      | cyclicMutBorrow h _ _ _ => simp at h
       | virtualMutLoan h _ _ _ => simp at h
       | fakeMutLoan h _ _ _ => simp at h
       | bot h _ _ _ => simp at h
@@ -526,6 +538,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | derefMutBorrow h _ _ _ => simp at h
       | deadMutBorrow h _ _ _ => simp at h
       | deadShrBorrow h _ _ _ => simp at h
+      | cyclicMutBorrow h _ _ _ => simp at h
       | virtualMutLoan h _ _ _ => simp at h
       | fakeMutLoan h _ _ _ => simp at h
       | bot h _ _ _ => simp at h
@@ -551,8 +564,9 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
         Ω.toBC_resolve hfind_r hlook_r
       cases hpl with
       | @base i_l source hfind_l hlook_l hpe =>
-          obtain ⟨Pi_l, hpath_l, hread_l⟩ :=
-            placeEval_writeRead hpe (Or.inl rfl)
+          rcases placeEval_writeRead_or_cycle hpe (Or.inl rfl) with
+            ⟨Pi_l, hpath_l, hread_l⟩ | hcyc
+          case inr => exact absurd hcyc hacc_inner.cycle_not_mem
           simp only [BC.Path.mk.injEq, List.nil_append] at hpath_l
           obtain ⟨hil, hPi_l⟩ := hpath_l
           subst hil

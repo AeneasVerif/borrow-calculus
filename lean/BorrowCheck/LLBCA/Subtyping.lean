@@ -52,6 +52,16 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       BC.Compat D τ_p τ'_p →
       SharedSubtypeVT D Δ Γ v_c τ'_c →
       SharedSubtypeVT D Δ Γ v τ
+  /-- SharedSubtype-CyclicMutableBorrow -/
+  | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
+      {ℓ : LoanId} {α β : Option Lifetime}
+      {τ_p τ_c τ'_p τ'_c : BC.Value} {v_c : Value},
+      v = .cyclicMutBorrow ℓ α τ_p τ_c v_c →
+      τ = .mutBorrow β τ'_p τ'_c →
+      LftGe Γ α β →
+      BC.Compat D τ_p τ'_p →
+      BC.SharedSubtype D Δ.toBC Γ τ_c τ'_c →
+      SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
       {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : BC.Value}
@@ -108,6 +118,21 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       {τ_f τ_view : BC.Value} {τ_seq : List BC.Value},
       v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
       LftLe Γ (some α₀) β →
+      τ_view ∈ τ_f :: τ_seq →
+      BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ →
+      SharedSubtypeVT D Δ Γ v τ
+  /-- SharedSubtype-CyclicMutableLoan -/
+  | cyclicMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ : BC.Value}
+      {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
+      {τ_f τ_view : BC.Value} {τ_seq : List BC.Value},
+      v = .cyclicMutLoan vis ℓ α τ_f τ_seq →
+      /- Unlike `SharedSubtype-MutableLoan` there is no lower bound on `β`: that
+         rule anchors at the loan's *initial* lifetime `α₀`, and a cyclic loan's
+         `α₀` is the lifetime of a borrow that has already ended.  A dead
+         lifetime is below everything, so `α₀ ≤ β` would hold for every `β`.
+         Anchoring at the *current* `α` instead would be unsound in the other
+         direction: `Subtype-CyclicMutableLoan` raises it, which would shrink the
+         admissible shared views. -/
       τ_view ∈ τ_f :: τ_seq →
       BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ →
       SharedSubtypeVT D Δ Γ v τ
@@ -274,6 +299,22 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → Finset LoanId → Val
       BC.Subtype D Δ.toBC Γ τ'_p τ_p →
       Subtype D Δ Γ (insert ℓ Λ) v_c v'_c →
       Subtype D Δ Γ Λ v v'
+  /-- Subtype-CyclicMutableBorrow -/
+  | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
+      {v v' : Value} {ℓ : LoanId} {α β : Option Lifetime}
+      {τ_p τ_c τ'_p τ'_c : BC.Value} {v_c : Value},
+      v = .cyclicMutBorrow ℓ α τ_p τ_c v_c →
+      v' = .cyclicMutBorrow ℓ β τ'_p τ'_c v_c →
+      LftGe Γ α β →
+      /- BC sees only the stored types, and the borrow is dead, so any
+         compatible retyping is a legal BC step (`Subtype-MutableBorrow-Dead-Right`).
+         The retained value is left untouched, exactly as
+         `Subtype-DeadMutableBorrow` leaves its hidden value untouched: it is
+         invisible to BC, and moving it would break `Env.WellFormed.cmlToCmb`,
+         whose payload types it at the matching loan's fixed base future type. -/
+      BC.Compat D τ_p τ'_p →
+      BC.Compat D τ_c τ'_c →
+      Subtype D Δ Γ Λ v v'
   /-- Subtype-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
       {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : BC.Value}
@@ -315,6 +356,17 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → Finset LoanId → Val
          loan is allowed exactly when the result stays well formed, i.e. when the
          target's current lifetime is dead. -/
       (vis' = false → LftDead Γ (some β)) →
+      Subtype D Δ Γ Λ v v'
+  /-- Subtype-CyclicMutableLoan -/
+  | cyclicMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
+      {v v' : Value} {vis vis' : Bool} {ℓ : LoanId} {α β : Option Lifetime}
+      {τ_f : BC.Value} {τ_seq τ'_seq : List BC.Value},
+      v = .cyclicMutLoan vis ℓ α τ_f τ_seq →
+      v' = .cyclicMutLoan vis' ℓ β τ_f τ'_seq →
+      LftLe Γ α β →
+      List.IsPrefix τ_seq τ'_seq →
+      subtypeSequence D Δ Γ τ_f τ'_seq →
+      (vis' = false → LftDead Γ β) →
       Subtype D Δ Γ Λ v v'
   /-- Subtype-VirtualMutableLoan -/
   | virtualMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
@@ -557,6 +609,23 @@ inductive Forgettable :
       BC.Forgettable D Δ.toBC Γ inside
         (.mutLoan (some β) (latestFuture τ_f τ_seq)) →
       Forgettable D Δ Γ inside v
+  /-- Forgettable-CyclicMutableLoan -/
+  | cyclicMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
+      {v : Value} {vis : Bool} {ℓ : LoanId} {β : Option Lifetime}
+      {τ_f : BC.Value} {τ_seq : List BC.Value},
+      v = .cyclicMutLoan vis ℓ β τ_f τ_seq →
+      BC.Forgettable D Δ.toBC Γ inside
+        (.mutLoan β (latestFuture τ_f τ_seq)) →
+      Forgettable D Δ Γ inside v
+  /-- Forgettable-CyclicMutableBorrow: a cyclic mutable borrow is a dead borrow,
+      so this matches BC's `Forgettable-MutableBorrow-Endable` at the empty
+      lifetime.  Because the borrow stores its current type `τ_c`, no `ToBC`
+      premise is needed: the obligation is directly on the stored types. -/
+  | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
+      {v v_c : Value} {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value},
+      v = .cyclicMutBorrow ℓ β τ_p τ_c v_c →
+      BC.Subtype D Δ.toBC Γ τ_c τ_p →
+      Forgettable D Δ Γ inside v
   /-- Forgettable-VirtualMutableLoan -/
   | virtualMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v v_inner : Value} {β₀ β : Lifetime}
@@ -671,6 +740,8 @@ attribute [docRule "Bot"] Subtype.bot
 attribute [docRule "Bot-Bot-Empty"] Subtype.botBotEmpty
 attribute [docRule "Bot-Bot-Value"] Subtype.botBotValue
 attribute [docRule "MutableBorrow-Dead-Right"] Subtype.mutBorrowDeadRight
+attribute [docRule "CyclicMutableBorrow"] Subtype.cyclicMutBorrow
+attribute [docRule "CyclicMutableLoan"] Subtype.cyclicMutLoan
 attribute [docRule "SharedBorrow-Dead-Right"] Subtype.shrBorrowDeadRight
 attribute [docRule "SharedLoan-Dead-Left"] Subtype.shrLoanDeadLeft
 attribute [docRule "VirtualMutableLoan-Right"] Subtype.virtualMutLoanRight
@@ -681,6 +752,8 @@ attribute [docRule "Var"] Forgettable.var
 attribute [docRule "Tuple"] Forgettable.tuple
 attribute [docRule "MutableBorrow"] Forgettable.mutBorrow
 attribute [docRule "MutableBorrow-Endable"] Forgettable.mutBorrowEndable
+attribute [docRule "CyclicMutableBorrow"] Forgettable.cyclicMutBorrow
+attribute [docRule "CyclicMutableLoan"] Forgettable.cyclicMutLoan
 attribute [docRule "DeadMutableBorrow"] Forgettable.deadMutBorrow
 attribute [docRule "MutableLoan"] Forgettable.mutLoan
 attribute [docRule "VirtualMutableLoan"] Forgettable.virtualMutLoan
@@ -694,6 +767,8 @@ attribute [docRule "Bottom"] Forgettable.bot
 attribute [docRule "Literal"] SharedSubtypeVT.lit
 attribute [docRule "Var"] SharedSubtypeVT.var
 attribute [docRule "MutableBorrow"] SharedSubtypeVT.mutBorrow
+attribute [docRule "CyclicMutableBorrow"] SharedSubtypeVT.cyclicMutBorrow
+attribute [docRule "CyclicMutableLoan"] SharedSubtypeVT.cyclicMutLoan
 attribute [docRule "DeadMutableBorrow"] SharedSubtypeVT.deadMutBorrow
 attribute [docRule "DeadMutableBorrow-Skip"] SharedSubtypeVT.deadMutBorrowSkip
 attribute [docRule "SharedBorrow"] SharedSubtypeVT.shrBorrow

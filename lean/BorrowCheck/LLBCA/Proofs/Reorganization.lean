@@ -59,6 +59,8 @@ theorem Value.EndLifetimes.consIndexed {D : BC.DeclCtx} {Alpha : Finset Lifetime
   | mutBorrow hs ho _ _ ih => intro h; subst_vars; exact ih h
   | deadMutBorrowNone hs ho _ _ => intro _; subst_vars; trivial
   | deadMutBorrowSome hs ho _ _ _ _ => intro _; subst_vars; trivial
+  | cyclicMutLoan hs ho _ _ _ => intro _; subst_vars; trivial
+  | cyclicMutBorrow hs ho _ _ _ _ => intro _; subst_vars; trivial
   | virtualMutLoan hs ho _ _ _ _ _ => intro _; subst_vars; trivial
   | fakeMutLoan hs ho _ ih => intro h; subst_vars; exact ih h
   | shrLoan hs ho _ ih => intro h; subst_vars; exact ih h

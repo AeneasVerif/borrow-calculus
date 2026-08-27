@@ -23,6 +23,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | deref => rfl
       | loan => rfl
       | bot => rfl
+      | cycle => rfl
       | field i => rfl
   | tuple vs =>
       cases e with
@@ -30,6 +31,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | deref => rfl
       | loan => rfl
       | bot => rfl
+      | cycle => rfl
       | field i =>
           simp [Value.endHardShrBorrows, Value.childAt,
             Values.endHardShrBorrows_eq_map, List.getElem?_map]
@@ -39,6 +41,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | deref => rfl
       | loan => rfl
       | bot => rfl
+      | cycle => rfl
       | field i =>
           simp [Value.endHardShrBorrows, Value.childAt,
             Values.endHardShrBorrows_eq_map, List.getElem?_map]
@@ -49,6 +52,16 @@ private theorem Values.endHardShrBorrows_eq_map
       | deref => rfl
       | loan => rfl
       | bot => rfl
+      | cycle => rfl
+      | field i => rfl
+  | cyclicMutLoan => rfl
+  | cyclicMutBorrow =>
+      cases e with
+      | var => rfl
+      | deref => rfl
+      | loan => rfl
+      | bot => rfl
+      | cycle => rfl
       | field i => rfl
   | deadMutBorrow α τ_p τ_c inner =>
       cases inner with
@@ -59,6 +72,7 @@ private theorem Values.endHardShrBorrows_eq_map
           | deref => rfl
           | loan => rfl
           | bot => rfl
+          | cycle => rfl
           | field i => rfl
   | virtualMutLoan =>
       cases e with
@@ -66,6 +80,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | deref => rfl
       | loan => rfl
       | bot => rfl
+      | cycle => rfl
       | field i => rfl
   | fakeMutLoan =>
       cases e with
@@ -73,6 +88,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | deref => rfl
       | loan => rfl
       | bot => rfl
+      | cycle => rfl
       | field i => rfl
   | shrLoan =>
       cases e with
@@ -80,6 +96,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | deref => rfl
       | loan => rfl
       | bot => rfl
+      | cycle => rfl
       | field i => rfl
   | shrBorrow ℓ P α₀ τ₀ α τ =>
       by_cases hmem : α₀ ∈ Alpha
@@ -94,6 +111,7 @@ private theorem Values.endHardShrBorrows_eq_map
           | deref => rfl
           | loan => rfl
           | bot => rfl
+          | cycle => rfl
           | field i => rfl
   | box =>
       cases e with
@@ -101,6 +119,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | deref => rfl
       | loan => rfl
       | bot => rfl
+      | cycle => rfl
       | field i => rfl
   | bot inner τ =>
       cases inner with
@@ -111,6 +130,7 @@ private theorem Values.endHardShrBorrows_eq_map
           | deref => rfl
           | loan => rfl
           | bot => rfl
+          | cycle => rfl
           | field i => rfl
 
 theorem Read.endHardShrBorrows
@@ -135,6 +155,9 @@ theorem Read.endHardShrBorrows
   | deadMutBorrow hsource hQ hinner ih =>
       subst hsource
       exact .deadMutBorrow rfl hQ ih
+  | cyclicMutBorrow hsource hQ hinner ih =>
+      subst hsource
+      exact .cyclicMutBorrow rfl hQ ih
   | deadShrBorrow hsource hQ hinner ih =>
       subst hsource
       exact .deadShrBorrow rfl hQ ih

@@ -18,6 +18,9 @@ noncomputable def Value.hardCount
       v.hardCount Alpha
   | .deadMutBorrow _ _ _ none => 0
   | .deadMutBorrow _ _ _ (some v) => v.hardCount Alpha
+  | .cyclicMutLoan _ _ α _ _ =>
+      if BC.LftMem α Alpha then 1 else 0
+  | .cyclicMutBorrow _ _ _ _ v => v.hardCount Alpha
   | .virtualMutLoan α₀ α v _ _ =>
       (if α₀ ∈ Alpha then 1 else 0) +
       (if α ∈ Alpha then 1 else 0) +
@@ -162,6 +165,15 @@ private theorem Values.noHardPending_iff
               ih (sizeOf w) (by
                 simp at hsize ⊢
                 omega) rfl
+    | cyclicMutLoan vis ℓ α τ_f τs =>
+        by_cases hα : BC.LftMem α Alpha
+        · simp [Value.hardCount, Value.NoHardPending, hα]
+        · simp [Value.hardCount, Value.NoHardPending, hα]
+    | cyclicMutBorrow ℓ β τ_p τ_c w =>
+        simpa [Value.hardCount, Value.NoHardPending] using
+          ih (sizeOf w) (by
+            simp at hsize ⊢
+            omega) rfl
     | virtualMutLoan α₀ α w τ_f τs =>
         have hi := ih (sizeOf w) (by
           simp at hsize ⊢
@@ -260,6 +272,11 @@ inductive Value.HardHead
   | shrBorrow :
       target = .shrBorrow ℓ P α₀ τ₀ α τ →
       α₀ ∈ Alpha → HardHead Alpha target
+  /-- A cyclic mutable loan carries no initial lifetime, so the only pending
+      obligation it can hold is its own current lifetime. -/
+  | cyclicMutLoan :
+      target = .cyclicMutLoan vis ℓ α τ_f τs →
+      BC.LftMem α Alpha → HardHead Alpha target
 
 def Value.HardHead.InnerNoHard
     (Alpha : Finset Lifetime) : Value → Prop
@@ -335,6 +352,19 @@ theorem Value.hardCount_pos_ready_read
                 omega) (by simpa [Value.hardCount] using hpos) rfl
             exact ⟨.bot :: Q, r,
               .deadMutBorrow rfl rfl hr, hh, hf⟩
+    | cyclicMutLoan vis ℓ α τ_f τs =>
+        have hα : BC.LftMem α Alpha := by
+          by_contra hα
+          simp [Value.hardCount, hα] at hpos
+        exact ⟨[], _, .base rfl rfl,
+          .cyclicMutLoan rfl hα, trivial⟩
+    | cyclicMutBorrow ℓ β τ_p τ_c w =>
+        obtain ⟨Q, r, hr, hh, hf⟩ :=
+          ih (sizeOf w) (by
+            simp at hsize ⊢
+            omega) (by simpa [Value.hardCount] using hpos) rfl
+        exact ⟨.cycle :: Q, r,
+          .cyclicMutBorrow rfl rfl hr, hh, hf⟩
     | virtualMutLoan α₀ α w τ_f τs =>
         simp only [Value.hardCount] at hpos
         by_cases hw : 0 < w.hardCount Alpha
@@ -458,10 +488,10 @@ theorem Env.ReorgInvariant.pending_mutLoan_borrow {Δ : TyVarCtx}
     ∃ (π_b : BC.Path) (β : Option Lifetime)
       (τ_p : BC.Value) (v : Value),
       EnvRead Ω π_b (.mutBorrow ℓ α₀ β τ_p v) ∧
-      BC.Path.Disjoint π_l π_b ∧
+      (BC.Path.Disjoint π_l π_b ∨
+        BC.Path.IsPrefix (π_b ++ [BC.PathElem.deref]) π_l) ∧
       α₀ ∈ Alpha := by
-  obtain ⟨π_b, β₀, β, τ_p, v, hborrow,
-      hdisj, hrelated⟩ :=
+  obtain ⟨π_b, β₀, β, τ_p, v, hborrow, hrelated⟩ :=
     hinv.2.2.2.2.2.1.mlToMb hloan
   have hfixed : β₀ = α₀ := hrelated.1.symm
   subst β₀
@@ -479,7 +509,8 @@ theorem Env.ReorgInvariant.pending_mutLoan_borrow {Δ : TyVarCtx}
         (BC.IsEndableLftGroup.killSet_wellFormed
           hinv.2.1 hinv.1).2 α₀ α hα₀Live hle
       exact hαLive.2 hα
-  exact ⟨π_b, β, τ_p, v, hborrow, hdisj, hα₀⟩
+  exact ⟨π_b, β, τ_p, v, hborrow,
+    EnvRead.mutLoan_disjoint_or_inside hloan hborrow, hα₀⟩
 
 noncomputable def Env.hardMutBorrowSetFor
     (Alpha : Finset Lifetime) (Ω : Env) : Finset LoanId := by
@@ -551,6 +582,8 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
   | mutBorrowEndable htarget hto hsub => cases htarget
   | deadMutBorrow htarget hinner => cases htarget
   | mutLoan htarget hinner => cases htarget
+  | cyclicMutLoan htarget hinner => cases htarget
+  | cyclicMutBorrow htarget hsub => cases htarget
   | virtualMutLoan htarget houter hinner => cases htarget
   | fakeMutLoan htarget hallow hinner => cases htarget
   | shrLoan htarget hallow hinner => cases htarget
@@ -582,6 +615,8 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
   | mutBorrowEndable htarget hto hsub => cases htarget
   | deadMutBorrow htarget hinner => cases htarget
   | mutLoan htarget hinner => cases htarget
+  | cyclicMutLoan htarget hinner => cases htarget
+  | cyclicMutBorrow htarget hsub => cases htarget
   | virtualMutLoan htarget houter hinner => cases htarget
   | fakeMutLoan htarget hallow hinner => cases htarget
   | shrLoan htarget hallow hinner => cases htarget
@@ -2199,11 +2234,14 @@ theorem Env.HardReady.perform {Δ : TyVarCtx}
         hinv.end_virtualMutLoan hread hα₀ hhard hnosb
       exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
   | mutBorrow hread hα₀ hfuture hhard =>
-      obtain ⟨π_l, Ω', v, α, τ_p, τ_c,
+      rcases hinv.end_mutBorrow hread hα₀ hfuture hhard hnosb with
+        ⟨π_l, Ω', v, α, τ_p, τ_c,
           hsteps, hborrow, hloan, hvalid, hnone, hlt,
-          htarget, hinv', hnosb'⟩ :=
-        hinv.end_mutBorrow hread hα₀ hfuture hhard hnosb
-      exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
+          htarget, hinv', hnosb'⟩ |
+        ⟨Ω', ℓ, τ_p, τ_c, v_c,
+          hsteps, hborrow, hvalid, hlt, htarget, hinv', hnosb'⟩
+      · exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
+      · exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
 
 theorem Env.ReorgInvariant.runHard {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

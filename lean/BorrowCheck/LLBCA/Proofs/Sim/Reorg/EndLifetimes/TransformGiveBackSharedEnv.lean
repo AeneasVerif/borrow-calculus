@@ -1,5 +1,4 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedWrite
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackAcyclic
 
 namespace BorrowCheck.LLBCA
 
@@ -21,6 +20,18 @@ structure Env.SharedTransform
       EnvRead Ω π₀ (.shrBorrow ℓ P α₀ τ₀ α τ) ∧
       BC.LftLe Γ β α ∧
       BC.SharedSubtype D Δ.toBC Γ τ τ'
+  /-- Every cyclic mutable borrow is still there afterwards, with the same loan
+      identifier.  Its retained value may itself have been transformed — a
+      reorganization write can reach inside a cyclic mutable borrow — so, unlike
+      `Env.RootEndTransform.cyclicMutBorrowTarget`, the value is not fixed but
+      only related by `Value.SharedTransform`.  That is exactly what
+      `PlaceProj-CyclicMutableLoan` needs in order to be replayed in `Ω'`. -/
+  cyclicMutBorrowTarget : ∀ {π : BC.Path} {ℓ : LoanId}
+    {α : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value},
+    EnvRead Ω π (.cyclicMutBorrow ℓ α τ_p τ_c v_c) →
+    ∃ π' β τ'_p τ'_c v'_c,
+      EnvRead Ω' π' (.cyclicMutBorrow ℓ β τ'_p τ'_c v'_c) ∧
+      Value.SharedTransform D Δ Γ v_c v'_c
 
 theorem Env.SharedTransform.refl {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env}
@@ -34,6 +45,11 @@ theorem Env.SharedTransform.refl {Δ : TyVarCtx}
   sharedBorrowOrigin := by
     intro π ℓ P α₀ τ₀ β τ hread
     exact ⟨π, β, τ, hread, .refl rfl, .refl rfl⟩
+  cyclicMutBorrowTarget := by
+    intro π ℓ α τ_p τ_c v_c hread
+    exact ⟨π, α, τ_p, τ_c, v_c, hread,
+      Value.SharedTransform.refl (hwf.wellFormed_read
+        (hread.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))⟩
 }
 
 theorem Env.SharedTransform.trans (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -61,6 +77,13 @@ theorem Env.SharedTransform.trans (hD : D.WellFormed) {Δ : TyVarCtx}
       .trans hγβ hβα,
       BC.SharedSubtype.trans hD
         (hwf₀.readValue hread₀).2.2.2 hτ₀₁ hτ₁₂⟩
+  cyclicMutBorrowTarget := by
+    intro π ℓ α τ_p τ_c v_c hread
+    obtain ⟨π₁, β₁, τ₁_p, τ₁_c, v₁_c, hread₁, ht₀₁⟩ :=
+      h₀₁.cyclicMutBorrowTarget hread
+    obtain ⟨π₂, β₂, τ₂_p, τ₂_c, v₂_c, hread₂, ht₁₂⟩ :=
+      h₁₂.cyclicMutBorrowTarget hread₁
+    exact ⟨π₂, β₂, τ₂_p, τ₂_c, v₂_c, hread₂, ht₀₁.trans ht₁₂⟩
 }
 
 theorem Env.wellFormed_read_of_bindings {Δ : TyVarCtx}
@@ -176,6 +199,8 @@ theorem EnvWrite.sharedLoanTarget_outside {Δ : TyVarCtx}
                     cases hsource
                 | deadMutBorrow hsource hP htarget hinner =>
                     cases hsource
+                | cyclicMutBorrow hsource hP htarget hinner =>
+                    cases hsource
                 | deadShrBorrow hsource hP htarget hinner =>
                     cases hsource
                 | virtualMutLoan hsource hP htarget hinner =>
@@ -193,6 +218,125 @@ theorem EnvWrite.sharedLoanTarget_outside {Δ : TyVarCtx}
       (EnvWrite.read_disjoint hwrite hdisj).mpr hloan,
       Value.SharedTransform.refl (Env.wellFormed_read_of_bindings hwf
         (hloan.append (.shrLoan rfl rfl (.base rfl rfl))))⟩
+
+/-- Inversion of a non-empty write into a cyclic mutable borrow: its only child
+    is the `cycle` child holding the retained value. -/
+private theorem Write.cyclicMutBorrow_inv {ℓ : LoanId} {β : Option Lifetime}
+    {τ_p τ_c : BC.Value} {v_c new out : Value} {S : BC.PathElems}
+    (h : Write (.cyclicMutBorrow ℓ β τ_p τ_c v_c) S new out)
+    (hS : S ≠ []) :
+    ∃ (Pi : BC.PathElems) (w' : Value),
+      S = BC.PathElem.cycle :: Pi ∧
+      out = .cyclicMutBorrow ℓ β τ_p τ_c w' ∧
+      Write v_c Pi new w' := by
+  cases h with
+  | base hP _ => exact (hS hP).elim
+  | var hsource _ _ _ => cases hsource
+  | derefBox hsource _ _ _ => cases hsource
+  | derefMutBorrow hsource _ _ _ => cases hsource
+  | deadMutBorrow hsource _ _ _ => cases hsource
+  | deadShrBorrow hsource _ _ _ => cases hsource
+  | virtualMutLoan hsource _ _ _ => cases hsource
+  | fakeMutLoan hsource _ _ _ => cases hsource
+  | bot hsource _ _ _ => cases hsource
+  | shrLoan hsource _ _ _ => cases hsource
+  | fieldTuple hsource _ _ _ _ => cases hsource
+  | fieldAdt hsource _ _ _ _ => cases hsource
+  | cyclicMutBorrow hsource hP htarget hinner =>
+      simp only [Value.cyclicMutBorrow.injEq] at hsource
+      obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hsource
+      exact ⟨_, _, hP, htarget, hinner⟩
+
+/-- Inversion of a read that enters a cyclic mutable borrow. -/
+private theorem Read.cyclicMutBorrow_inv {ℓ : LoanId} {β : Option Lifetime}
+    {τ_p τ_c : BC.Value} {v_c out : Value} {Pi : BC.PathElems}
+    (h : Read (.cyclicMutBorrow ℓ β τ_p τ_c v_c) (BC.PathElem.cycle :: Pi) out) :
+    Read v_c Pi out := by
+  rw [Read.cons_iff] at h
+  obtain ⟨child, hchild, hr⟩ := h
+  simp only [Value.childAt, Option.some.injEq] at hchild
+  subst child
+  exact hr
+
+/-- A cyclic mutable borrow read *outside* the written subtree survives an
+    environment write.  Either the write is disjoint from it (nothing changes),
+    or the write lands strictly inside its retained value — the only child a
+    cyclic mutable borrow has is its `cycle` child — and the retained value moves
+    by `Value.sharedTransform_write`. -/
+theorem EnvWrite.cyclicMutBorrowTarget_outside {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {p q : BC.Path} {old new : Value}
+    (hD : D.WellFormed)
+    (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ)
+    (hchanged : EnvRead Ω p old)
+    (hwrite : EnvWrite Ω p new Ω')
+    (hlocal : Value.SharedTransform D Δ Γ old new)
+    (htargetRootWf : ∀ {root target : Value},
+      Ω.lookup p.pos = some root →
+      Write root p.projs new target →
+      target.WellFormed D Δ Γ)
+    {ℓ : LoanId} {α : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value}
+    (hborrow : EnvRead Ω q (.cyclicMutBorrow ℓ α τ_p τ_c v_c))
+    (hnotInside : ¬ BC.Path.IsPrefix p q) :
+    ∃ v'_c,
+      EnvRead Ω' q (.cyclicMutBorrow ℓ α τ_p τ_c v'_c) ∧
+      Value.SharedTransform D Δ Γ v_c v'_c := by
+  have hsourceInnerWf :=
+    Env.wellFormed_read_of_bindings hwf
+      (hborrow.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
+  rcases Classical.em (BC.Path.IsPrefix q p) with
+    hancestor | hancestor
+  · obtain ⟨S, hprojs⟩ := hancestor.2
+    have hS : S ≠ [] := by
+      rintro rfl
+      simp only [List.append_nil] at hprojs
+      exact hnotInside ⟨hancestor.1.symm, hprojs ▸ List.prefix_rfl⟩
+    have hpeq : p = ⟨q.pos, q.projs ++ S⟩ := by
+      have hpos : p.pos = q.pos := hancestor.1.symm
+      cases p; simp_all
+    subst hpeq
+    have hq : (⟨q.pos, q.projs⟩ : BC.Path) = q := by cases q; rfl
+    obtain ⟨v₁, v₁', hread₁, hwrite₁, hwrite₀⟩ := EnvWrite.split hwrite
+    rw [hq] at hread₁ hwrite₀
+    have hv₁ := EnvRead.det hread₁ hborrow
+    subst hv₁
+    obtain ⟨mid, hmidHead, hmidTail⟩ := hchanged.split
+    rw [hq] at hmidHead
+    have hmid := EnvRead.det hmidHead hborrow
+    subst mid
+    obtain ⟨Pi, w'_c, hSeq, hv₁', hinnerWrite⟩ :=
+      Write.cyclicMutBorrow_inv hwrite₁ hS
+    subst hSeq
+    subst hv₁'
+    have hinnerRead : Read v_c Pi old :=
+      Read.cyclicMutBorrow_inv hmidTail
+    have htargetInnerWf : w'_c.WellFormed D Δ Γ := by
+      cases hwrite₀ with
+      | @base root root' hlook hwriteValue hΩ =>
+          have hrootRead : Read root q.projs
+              (.cyclicMutBorrow ℓ α τ_p τ_c v_c) := by
+            cases hread₁ with
+            | base hlook' hr =>
+                have : root = _ := Option.some.inj (hlook.symm.trans hlook')
+                subst root
+                exact hr
+          have hrootWf : root'.WellFormed D Δ Γ :=
+            htargetRootWf (root := root) (target := root') hlook
+              (Write.append hrootRead
+                (Write.cyclicMutBorrow (v_c := v_c) rfl rfl rfl hinnerWrite)
+                hwriteValue)
+          exact hrootWf.read
+            ((Write.readback hwriteValue).append
+              (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
+    refine ⟨w'_c, ?_, Value.sharedTransform_write hD
+      hsourceInnerWf htargetInnerWf hinnerRead hinnerWrite hlocal⟩
+    have hout := (EnvWrite.read_append (π' := []) hwrite₀
+      (r := Value.cyclicMutBorrow ℓ α τ_p τ_c w'_c)).mpr (.base rfl rfl)
+    simpa using hout
+  · have hdisj : BC.Path.Disjoint p q := ⟨hnotInside, hancestor⟩
+    exact ⟨v_c,
+      (EnvWrite.read_disjoint hwrite hdisj).mpr hborrow,
+      Value.SharedTransform.refl hsourceInnerWf⟩
 
 theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -281,6 +425,49 @@ theorem Env.SharedTransform.giveBack {Δ : TyVarCtx}
       Env.giveBack_shrBorrowOrigin hborrow hwrite_b hwrite_l
         hlinks hread
     exact ⟨π₀, α, τ, hsource, hle, hsub⟩
+  cyclicMutBorrowTarget := by
+    intro π ℓ α τ_p' τ_c' v_c hread
+    by_cases hprefix : BC.Path.IsPrefix π_b π
+    · /- The cyclic borrow sits inside the value that is being given back.
+         `SequenceLinks.cyclicLinks` carries it over to the returned value, with
+         its retained value fixed — `Subtype-CyclicMutableBorrow` never moves
+         it — so the transform on the retained value is the identity. -/
+      have hneq : π ≠ π_b := by
+        intro heq
+        subst π
+        have hvalue := EnvRead.det hborrow hread
+        simp at hvalue
+      obtain ⟨Q, hpath, hinnerRead⟩ :=
+        hborrow.mutBorrow_prefix_inner hread hprefix hneq
+      obtain ⟨Q', β', σ_p, σ_c, htarget, htrace⟩ :=
+        hlinks.cyclicLinks.borrowTarget hinnerRead
+      have hinnerWf :=
+        hwf.wellFormed_read
+          (hborrow.append
+            (.derefMutBorrow rfl rfl
+              (hinnerRead.append
+                (.cyclicMutBorrow rfl rfl (.base rfl rfl)))))
+      exact ⟨π_l ++ (if vis_l then BC.PathElem.loan :: Q' else Q'),
+        β', σ_p, σ_c, v_c,
+        hwrite_l.read_written.append
+          (Read.givenBack_inner_intro htarget),
+        Value.SharedTransform.refl hinnerWf⟩
+    · obtain ⟨v₁_c, hread₁, ht₀₁⟩ :=
+        hwrite_b.cyclicMutBorrowTarget_outside
+          hwf.declsWf hwf.bindingsWf hborrow hborrowTransform
+          htargetRootWf_b hread hprefix
+      have hloan₁ :=
+        (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
+      have hnotInside : ¬ BC.Path.IsPrefix π_l π := by
+        intro hp
+        have heq := hloan₁.mutLoan_prefix_eq hread₁ hp
+        have hvalue := heq.2
+        simp at hvalue
+      obtain ⟨v₂_c, hread₂, ht₁₂⟩ :=
+        hwrite_l.cyclicMutBorrowTarget_outside
+          hwf.declsWf hwf₁ hloan₁ hloanTransform
+          htargetRootWf_l hread₁ hnotInside
+      exact ⟨π, α, τ_p', τ_c', v₂_c, hread₂, ht₀₁.trans ht₁₂⟩
 }
 
 def Env.AllShrBorrowFixedLive
@@ -419,6 +606,31 @@ theorem PlaceEval.retargetSharedEnv {Δ : TyVarCtx}
         ih hroot' (pre' ++ [BC.PathElem.loan]) hcapa
       exact ⟨out', π',
         .enterFakeMutLoan rfl hpe', hpres⟩
+  | cyclicMutLoan hsource hborrow hinner ih =>
+      /- `PlaceProj-CyclicMutableLoan` leaves the current binding and continues
+         inside the matching cyclic mutable borrow, exactly as
+         `PlaceProj-Deref-SharedBorrow` continues inside the matching shared
+         loan.  `Env.SharedTransform.cyclicMutBorrowTarget` pushes the borrow
+         forward; its retained value may have moved, so the inner place
+         evaluation is first replayed in `Ω'` at the *old* retained value and
+         then transported by `Value.SharedTransform.placeDeref`. -/
+      subst hsource
+      subst hcapa
+      obtain ⟨π_b', β', σ_p, σ_c, v'_c, hborrow', hvalueTransform⟩ :=
+        htransform.cyclicMutBorrowTarget hborrow
+      have hrootBorrow := hborrow.append
+        (.cyclicMutBorrow rfl rfl (.base rfl rfl))
+      obtain ⟨mid, π_mid, hmid, hpres₀⟩ :=
+        ih hrootBorrow (π_b' ++ [BC.PathElem.cycle]) rfl
+      obtain ⟨out', π', hout, hpres₁⟩ :=
+        hvalueTransform.placeDeref hδ hmid
+      exact ⟨out', π',
+        .cyclicMutLoan rfl hborrow' hout,
+        fun hwfOut => by
+          obtain ⟨hwfMid, hviews₀⟩ := hpres₀ hwfOut
+          obtain ⟨hwfOut', hviews₁⟩ := hpres₁ hwfMid
+          exact ⟨hwfOut', fun hview =>
+            hviews₁ (hviews₀ hview)⟩⟩
   | enterVirtualBottom hsource hinner ih =>
       subst hsource
       have hroot' := hroot.append

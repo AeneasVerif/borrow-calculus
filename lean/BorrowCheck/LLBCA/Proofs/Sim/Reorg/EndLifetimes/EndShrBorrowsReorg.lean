@@ -121,6 +121,17 @@ theorem ShrValueEnd.deadMutBorrow
     (fun hread => .deadMutBorrow rfl rfl hread)
     (fun hwrite => .deadMutBorrow rfl rfl rfl hwrite)
 
+theorem ShrValueEnd.cyclicMutBorrow
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {source target : Value} (h : ShrValueEnd Γ Alpha source target)
+    (ℓ : LoanId) (β : Option Lifetime) (τ_p τ_c : BC.Value) :
+    ShrValueEnd Γ Alpha
+      (.cyclicMutBorrow ℓ β τ_p τ_c source)
+      (.cyclicMutBorrow ℓ β τ_p τ_c target) :=
+  h.wrap (fun v => .cyclicMutBorrow ℓ β τ_p τ_c v)
+    (fun hread => .cyclicMutBorrow rfl rfl hread)
+    (fun hwrite => .cyclicMutBorrow rfl rfl rfl hwrite)
+
 theorem ShrValueEnd.deadShrBorrow
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value} (h : ShrValueEnd Γ Alpha source target)
@@ -319,8 +330,12 @@ theorem Value.endHardShrBorrows_steps
       generalizing v with
   | h n ih =>
     cases v with
-    | lit | mutLoan =>
+    | lit | mutLoan | cyclicMutLoan =>
         exact .refl
+    | cyclicMutBorrow ℓ β τ_p τ_c current =>
+        exact (ih (sizeOf current) (by
+          simp at hsize ⊢
+          omega) current rfl).cyclicMutBorrow ℓ β τ_p τ_c
     | var name inner =>
         exact (ih (sizeOf inner) (by
           simp only [Value.var.sizeOf_spec] at hsize

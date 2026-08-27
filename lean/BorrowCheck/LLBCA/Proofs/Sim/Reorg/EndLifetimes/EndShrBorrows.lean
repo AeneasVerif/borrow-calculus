@@ -18,6 +18,11 @@ noncomputable def Value.endHardShrBorrows
   | .deadMutBorrow α τ_p τ_c (some inner) =>
       .deadMutBorrow α τ_p τ_c
         (some (inner.endHardShrBorrows Alpha))
+  | .cyclicMutLoan vis ℓ α τ_f τs =>
+      .cyclicMutLoan vis ℓ α τ_f τs
+  | .cyclicMutBorrow ℓ β τ_p τ_c current =>
+      .cyclicMutBorrow ℓ β τ_p τ_c
+        (current.endHardShrBorrows Alpha)
   | .virtualMutLoan α₀ α inner τ_f τs =>
       .virtualMutLoan α₀ α
         (inner.endHardShrBorrows Alpha) τ_f τs
@@ -67,6 +72,9 @@ def Value.NoHardShrBorrow
   | .deadMutBorrow _ _ _ none => True
   | .deadMutBorrow _ _ _ (some inner) =>
       inner.NoHardShrBorrow Alpha
+  | .cyclicMutLoan .. => True
+  | .cyclicMutBorrow _ _ _ _ current =>
+      current.NoHardShrBorrow Alpha
   | .virtualMutLoan _ _ inner _ _ =>
       inner.NoHardShrBorrow Alpha
   | .fakeMutLoan _ inner =>
@@ -110,7 +118,7 @@ theorem Values.NoHardShrBorrow.get {Alpha : Finset Lifetime}
       generalizing v with
   | h n ih =>
     cases v with
-    | lit | mutLoan =>
+    | lit | mutLoan | cyclicMutLoan =>
         trivial
     | var name v =>
         exact ih (v := v) (sizeOf v) (by
@@ -159,7 +167,8 @@ theorem Values.NoHardShrBorrow.get {Alpha : Finset Lifetime}
               exact ⟨hall head (by simp),
                 ihList (fun w hw => hall w (by simp [hw]))⟩
         exact build vs hcomponents
-    | mutBorrow ℓ α₀ α τ_p current =>
+    | mutBorrow ℓ α₀ α τ_p current
+    | cyclicMutBorrow ℓ α τ_p τ_c current =>
         exact ih (sizeOf current) (by
           simp at hsize ⊢
           omega) (v := current) rfl
@@ -215,6 +224,9 @@ theorem Value.NoHardShrBorrow.read
       subst hsource
       exact ih h
   | deadShrBorrow hsource hQ hinner ih =>
+      subst hsource
+      exact ih h
+  | cyclicMutBorrow hsource hQ hinner ih =>
       subst hsource
       exact ih h
   | virtualMutLoan hsource hQ hinner ih =>

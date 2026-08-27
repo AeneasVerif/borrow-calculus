@@ -183,6 +183,20 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | shrBorrowDeadRight hτ hdead hcompat => simp_all
             | adt hv hτ => simp_all
             | cons hv hτ hcompat hlen hfields => simp_all
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (cyclicMutLoan_wf_view hwf hmem))
+                    hinner
+                    (.mutBorrow rfl rfl hα hpromise hcurrent))
+            | cyclicMutBorrow hv hτ hαC hpromiseC hinnerC =>
+                injection hτ
+                subst_vars
+                exact .cyclicMutBorrow rfl rfl
+                  (BC.LftLe.trans hα hαC)
+                  (BC.Compat.trans hpromiseC hpromise)
+                  (BC.SharedSubtype.trans hD hwf.2.2.2.2.2 hinnerC hcurrent)
         | shrBorrow hsource htarget hα hcurrent =>
             subst hsource
             subst htarget
@@ -283,6 +297,14 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | mutBorrowDeadRight hτ hdead hcompat => simp_all
             | adt hv hτ => simp_all
             | cons hv hτ hcompat hlen hfields => simp_all
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (cyclicMutLoan_wf_view hwf hmem))
+                    hinner
+                    (.shrBorrow rfl rfl hα hcurrent))
+            | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp_all
         | mutLoan hsource htarget hα hcurrent =>
             subst hsource
             subst htarget
@@ -386,6 +408,14 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | shrBorrowDeadRight hτ hdead hcompat => simp_all
             | adt hv hτ => simp_all
             | cons hv hτ hcompat hlen hfields => simp_all
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (cyclicMutLoan_wf_view hwf hmem))
+                    hinner
+                    (.mutLoan rfl rfl hα hcurrent))
+            | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp_all
         | shrLoan hsource htarget hcurrent =>
             subst hsource
             subst htarget
@@ -483,6 +513,14 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | shrBorrowDeadRight hτ hdead hcompat => simp_all
             | adt hv hτ => simp_all
             | cons hv hτ hcompat hlen hfields => simp_all
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (cyclicMutLoan_wf_view hwf hmem))
+                    hinner
+                    (.shrLoan rfl rfl hcurrent))
+            | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp_all
         | box hsource htarget hcurrent =>
             subst hsource
             subst htarget
@@ -569,6 +607,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | shrBorrowDeadRight hτ hdead hcompat => simp_all
             | adt hv hτ => simp_all
             | cons hv hτ hcompat hlen hfields => simp_all
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (cyclicMutLoan_wf_view hwf hmem))
+                    hinner (.box rfl rfl hcurrent))
+            | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp_all
         | tuple hsource htarget hlen hcomponents =>
             subst hsource
             subst htarget
@@ -657,6 +702,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | shrBorrowDeadRight hτ hdead hcompat => simp at hτ
             | adt hv hτ => simp at hτ
             | cons hv hτ hcompat hlen hfields => simp at hτ
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (cyclicMutLoan_wf_view hwf hmem))
+                    hinner htuple)
+            | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp at hτ
         | mutLoanDeadLeft hsource htarget hdead hcurrent =>
             subst hsource
             subst htarget
@@ -766,6 +818,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | shrBorrowDeadRight hτ hdead hcompat => simp_all
             | adt hv hτ => simp_all
             | cons hv hτ hcompat hlen hfields => simp_all
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (cyclicMutLoan_wf_view hwf hmem))
+                    hinner houter)
+            | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp_all
         | shrLoanLeft hsource htarget hcurrent =>
             subst hsource
             subst htarget
@@ -865,6 +924,14 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | shrBorrowDeadRight hτ hdead hcompat => simp_all
             | adt hv hτ => simp_all
             | cons hv hτ hcompat hlen hfields => simp_all
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (cyclicMutLoan_wf_view hwf hmem))
+                    hinner
+                    houter)
+            | cyclicMutBorrow hv hτ hα₀ hpromise hinner => simp_all
         | adt hsource htarget hlenα hlft hlenτ hargs =>
             subst hsource
             subst htarget
@@ -980,6 +1047,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | mutBorrowDeadRight hτ hdead hcompat => simp_all
             | shrBorrowDeadRight hτ hdead hcompat => simp_all
             | cons hv hτ hcompat hlen hfields => simp_all
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (cyclicMutLoan_wf_view hwf hmem))
+                    hinner (.adt rfl rfl hlenα hlft hlenτ hargs))
+            | cyclicMutBorrow hv hτ ha0 hpromise hinner => simp_all
         | cons hsource htarget hargs hlenυ hfields =>
             subst hsource
             subst htarget
@@ -1069,6 +1143,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | mutBorrowDeadRight hτ hdead hcompat => simp_all
             | shrBorrowDeadRight hτ hdead hcompat => simp_all
             | adt hv hτ => simp_all
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (cyclicMutLoan_wf_view hwf hmem))
+                    hinner (.cons rfl rfl hargs hlenυ hfields))
+            | cyclicMutBorrow hv hτ ha0 hpromise hinner => simp_all
         | consAdt hsource htarget hargs hnidx hfieldTypes hlenυ hfields =>
             subst hsource
             subst htarget
@@ -1160,6 +1241,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | mutBorrowDeadRight hτ hdead hcompat => simp_all
             | shrBorrowDeadRight hτ hdead hcompat => simp_all
             | adt hv hτ => simp_all
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (cyclicMutLoan_wf_view hwf hmem))
+                    hinner (.consAdt rfl rfl hargs hnidx hfieldTypes hlenυ hfields))
+            | cyclicMutBorrow hv hτ ha0 hpromise hinner => simp_all
         | adtStruct hsource htarget hone hargs hfieldTypes hlenυ hfields =>
             subst hsource
             subst htarget
@@ -1259,6 +1347,13 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | mutBorrowDeadRight hτ hdead hcompat => simp_all
             | shrBorrowDeadRight hτ hdead hcompat => simp_all
             | cons hv hτ hcompat hlen hfieldsv => simp_all
+            | cyclicMutLoan hv hmem hinner =>
+                subst hv
+                exact .cyclicMutLoan rfl hmem
+                  (BC.SharedSubtype.trans hD
+                    (BC.Value.WellFormed.mutLoan_iff.mpr (cyclicMutLoan_wf_view hwf hmem))
+                    hinner (.adtStruct rfl rfl hone hargs hfieldTypes hlenυ hfields))
+            | cyclicMutBorrow hv hτ ha0 hpromise hinner => simp_all
   have key : ∀ N, ∀ {Γ Γwf : LftCtx} {v : Value} {τ τ' : BC.Value},
       v.WellFormed D Δ Γwf →
       SharedSubtypeVT D Δ Γ v τ →
@@ -1333,6 +1428,25 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
             exact .deadMutBorrow rfl (by simp only [Value.toBC])
               (BC.LftLe.refl rfl)
               (BC.Compat.refl rfl) (BC.SharedSubtype.refl (Δ := Δ.toBC) rfl)
+        | cyclicMutBorrow ℓ β τ_p τ_c v =>
+            /- A cyclic mutable borrow is a dead borrow, so the shared view is
+               reflexive on its stored lifetime and its two stored types. -/
+            exact .cyclicMutBorrow rfl (by simp only [Value.toBC])
+              (BC.LftLe.refl rfl)
+              (BC.Compat.refl rfl) (BC.SharedSubtype.refl (Δ := Δ.toBC) rfl)
+        | cyclicMutLoan vis ℓ α τ_f τs =>
+            cases vis with
+            | false =>
+                exact .cyclicMutLoan rfl
+                  (latestFuture_mem τ_f τs)
+                  (.mutLoanDeadLeft rfl (by simp only [Value.toBC])
+                    (hwf.1 rfl)
+                    (BC.SharedSubtype.refl (Δ := Δ.toBC) rfl))
+            | true =>
+                exact .cyclicMutLoan (β := α) rfl
+                  (latestFuture_mem τ_f τs)
+                  (BC.SharedSubtype.refl (Δ := Δ.toBC)
+                    (by simp only [Value.toBC]))
         | virtualMutLoan α₀ α v τ_f τs =>
             exact .virtualMutLoan rfl hwf.2.1
               (latestFuture_mem τ_f τs)

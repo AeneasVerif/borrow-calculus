@@ -23,6 +23,7 @@ private theorem Read.mutBorrow_root_or_inner
           exact Or.inr ⟨R, rfl, hinner⟩
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
+      | cycle => simp [Value.childAt] at hchild
       | field i => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
@@ -102,6 +103,8 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
+  | cyclicMutBorrow hv hτ hle hp hc => cases hv
+  | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
@@ -134,6 +137,10 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
+    cyclicLinks := Value.CyclicLinks.wrap (e := BC.PathElem.deref)
+      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
+      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
+      rfl rfl trivial trivial h.cyclicLinks
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
   }
@@ -167,6 +174,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
+    | cyclicMutLoan hv hborrow hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
     | fieldTuple hv hlookup hP hinner => cases hv
     | fieldAdt hv hlookup hP hinner => cases hv

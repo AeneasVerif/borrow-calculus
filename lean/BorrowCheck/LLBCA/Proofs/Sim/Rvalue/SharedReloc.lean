@@ -104,29 +104,44 @@ theorem writeRead_ancestor_descendable
           exact Or.inr (Or.inr (Or.inr
             (Or.inr (Or.inr (Or.inr ⟨_, _, _, _, _, _, hv⟩)))))
 
+/-- A `noShrDeref` place evaluation stays inside its own root binding.
+
+    The `Env.ClosedCycles` hypothesis (with the `cycle`-freeness of the incoming
+    path) is what rules out `PlaceProj-CyclicMutableLoan`, the only rule that
+    *leaves* the root: WF-CYCLE puts every cyclic mutable loan strictly inside
+    its own cyclic mutable borrow, so a `cycle`-free read never lands on one. -/
 theorem placeEval_shared_read
     {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {capa : Capa}
+    (hclosed : Env.ClosedCycles Ω)
     (hpe : PlaceEval Γ Ω π v P capa v' π') :
     capa = .noShrDeref →
+    EnvRead Ω π v → PathElem.cycle ∉ π.projs →
     ∃ Pi : PathElems,
       π' = ⟨π.pos, π.projs ++ Pi⟩ ∧
       WriteRead v Pi v' := by
   induction hpe with
   | base hP hv =>
-      intro hcapa
+      intro hcapa _ _
       subst hv
       exact ⟨[], by simp, WriteRead.base rfl rfl⟩
-  | derefBox hv hP hinner ih =>
-      intro hcapa
+  | @derefBox π π' v v₀ v' P Q k hv hP hinner ih =>
+      intro hcapa hrd hnc
       obtain ⟨Pi, hpath, hread⟩ := ih hcapa
+        (by obtain ⟨pos, projs⟩ := π
+            exact (hv ▸ hrd).append (Read.derefBox rfl rfl (.base rfl rfl)))
+        (by simpa using hnc)
       exact ⟨.deref :: Pi, by
         rw [hpath]
         simp [List.append_assoc],
         WriteRead.derefBox hv rfl hread⟩
-  | derefMutBorrow hv hP hallow hinner ih =>
-      intro hcapa
+  | @derefMutBorrow π π' v v_c v' ℓ α₀ α τ_p P Q k
+      hv hP hallow hinner ih =>
+      intro hcapa hrd hnc
       obtain ⟨Pi, hpath, hread⟩ := ih hcapa
+        (by obtain ⟨pos, projs⟩ := π
+            exact (hv ▸ hrd).append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
+        (by simpa using hnc)
       exact ⟨.deref :: Pi, by
         rw [hpath]
         simp [List.append_assoc],
@@ -153,9 +168,12 @@ theorem placeEval_shared_read
       rcases hallow with hallow | ⟨β, hallow⟩
       · cases hallow
       · cases hallow
-  | enterSharedLoan hv hk hinner ih =>
-      intro hcapa
+  | @enterSharedLoan π π' v v₀ v' ℓ α P k hv hk hinner ih =>
+      intro hcapa hrd hnc
       obtain ⟨Pi, hpath, hread⟩ := ih hcapa
+        (by obtain ⟨pos, projs⟩ := π
+            exact (hv ▸ hrd).append (Read.shrLoan rfl rfl (.base rfl rfl)))
+        (by simpa using hnc)
       exact ⟨.loan :: Pi, by
         rw [hpath]
         simp [List.append_assoc],
@@ -166,48 +184,86 @@ theorem placeEval_shared_read
       rcases hallow with hallow | ⟨β, hallow⟩
       · cases hallow
       · cases hallow
-  | enterFakeMutLoan hv hinner ih =>
-      intro hcapa
+  | @enterFakeMutLoan π π' v v₀ v' α P k hv hinner ih =>
+      intro hcapa hrd hnc
       obtain ⟨Pi, hpath, hread⟩ := ih hcapa
+        (by obtain ⟨pos, projs⟩ := π
+            exact (hv ▸ hrd).append (Read.fakeMutLoan rfl rfl (.base rfl rfl)))
+        (by simpa using hnc)
       exact ⟨.loan :: Pi, by
         rw [hpath]
         simp [List.append_assoc],
         WriteRead.fakeMutLoan hv rfl hread⟩
-  | enterVirtualBottom hv hinner ih =>
-      intro hcapa
+  | cyclicMutLoan hv hborrow hinner ih =>
+      /- `PlaceProj-CyclicMutableLoan` is the only rule that leaves the root
+         binding, and WF-CYCLE forbids reaching a cyclic mutable loan along a
+         `cycle`-free path. -/
+      intro hcapa hrd hnc
+      exact (hclosed.cyclicMutLoan_absurd hnc (hv ▸ hrd)).elim
+  | @enterVirtualBottom π π' v v₀ v' τ P k hv hinner ih =>
+      intro hcapa hrd hnc
       obtain ⟨Pi, hpath, hread⟩ := ih hcapa
+        (by obtain ⟨pos, projs⟩ := π
+            exact (hv ▸ hrd).append (Read.bot rfl rfl (.base rfl rfl)))
+        (by simpa using hnc)
       exact ⟨.bot :: Pi, by
         rw [hpath]
         simp [List.append_assoc],
         WriteRead.virtualBottom hv rfl hread⟩
-  | fieldTuple hv hlookup hP hinner ih =>
-      intro hcapa
+  | @fieldTuple π π' v v_i v' vs index P Q k hv hlookup hP hinner ih =>
+      intro hcapa hrd hnc
       obtain ⟨Pi, hpath, hread⟩ := ih hcapa
-      rename_i component target vs index rest pi capa
+        (by obtain ⟨pos, projs⟩ := π
+            exact (hv ▸ hrd).append
+              (Read.fieldTuple rfl hlookup rfl (.base rfl rfl)))
+        (by simpa using hnc)
       exact ⟨.field index :: Pi, by
         rw [hpath]
         simp [List.append_assoc],
         WriteRead.fieldTuple hv hlookup rfl hread⟩
 
-  | fieldAdt hv hlookup hP hinner ih =>
-      intro hcapa
+  | @fieldAdt π π' v υ_f v' T n? cons αs τs υs index P Q k
+      hv hlookup hP hinner ih =>
+      intro hcapa hrd hnc
       obtain ⟨Pi, hpath, hread⟩ := ih hcapa
-      rename_i component target vs index rest pi capa
+        (by obtain ⟨pos, projs⟩ := π
+            exact (hv ▸ hrd).append
+              (Read.fieldAdt rfl hlookup rfl (.base rfl rfl)))
+        (by simpa using hnc)
       exact ⟨.field index :: Pi, by
         rw [hpath]
         simp [List.append_assoc],
         WriteRead.fieldAdt hv hlookup rfl hread⟩
 
+/-- A `noShrDeref` place reads its value at exactly the place's own path. -/
+theorem place_noShrDeref_envRead {Γ : LftCtx} {Ω : Env} {p : BC.Place}
+    {v : Value} {i : Nat} {Pi : PathElems}
+    (hclosed : Env.ClosedCycles Ω)
+    (hpl : Place Γ Ω p .noShrDeref v ⟨i, Pi⟩) :
+    EnvRead Ω ⟨i, Pi⟩ v := by
+  cases hpl with
+  | base hfind hlook hpe =>
+      obtain ⟨Pi', hpath, hread⟩ :=
+        placeEval_shared_read hclosed hpe rfl
+          (EnvRead.base hlook (.base rfl rfl)) (by simp)
+      simp only [Path.mk.injEq, List.nil_append] at hpath
+      obtain ⟨hpos, hprojs⟩ := hpath
+      subst hpos
+      subst hprojs
+      exact EnvRead.base hlook hread.toRead
+
 theorem writeExists_of_place_shared
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {i : Nat} {Pi : PathElems}
+    (hclosed : Env.ClosedCycles Ω)
     (hpl : Place Γ Ω p .noShrDeref v ⟨i, Pi⟩) :
     ∀ new, ∃ Ω', EnvWrite Ω ⟨i, Pi⟩ new Ω' := by
   intro new
   cases hpl with
   | base hfind hlook hpe =>
       obtain ⟨Pi', hpath, hread⟩ :=
-        placeEval_shared_read hpe rfl
+        placeEval_shared_read hclosed hpe rfl
+          (EnvRead.base hlook (.base rfl rfl)) (by simp)
       simp only [Path.mk.injEq, List.nil_append] at hpath
       obtain ⟨hpos, hprojs⟩ := hpath
       subst hpos
@@ -218,13 +274,14 @@ theorem writeExists_of_place_shared
 
 theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    (hΓ : LftCtxWellFormed Γ)
+    (hΓ : LftCtxWellFormed Γ) (hclosed : Env.ClosedCycles Ω)
     {σ : BC.Value} {P : BC.Projs}
     {capa : BC.Capa} {τ : BC.Value}
     {Pi : PathElems}
     (hacc : BC.Access Γ σ P capa τ Pi) :
     capa = .noShrDeref →
     ∀ (v : Value) (pre : Path),
+      EnvRead Ω pre v → PathElem.cycle ∉ pre.projs →
       v.WellFormed D Δ Γ →
       v.AllValidLifetimes Γ →
       ToBC v σ →
@@ -234,7 +291,7 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
         ToBC v' τ ∧ v.UnfoldedPath Pi := by
   induction hacc with
   | base hP hτ hPi =>
-      intro hcapa v pre hwf hal hto
+      intro hcapa v pre _ _ hwf hal hto
       subst hP
       subst hτ
       subst hPi
@@ -243,15 +300,18 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
           PlaceEval.base (Ω := Ω) (π := pre) rfl rfl,
         hto, .nil rfl⟩
   | derefBox hv hP hPi hinner ih =>
-      intro hcapa v pre hwf hal hto
+      intro hcapa v pre hrd hnc hwf hal hto
       subst hv
       subst hP
       subst hPi
       obtain ⟨inner, rfl, htoInner⟩ :=
         (toBC_box_inv hto).resolve_right
-          (fun hhidden => hhidden.absurd hΓ hwf hal)
+          (fun hhidden => hiddenLoan_absurd hΓ hclosed hnc hrd hwf hal hhidden)
       obtain ⟨out, hpe, htoOut, hup⟩ :=
         ih hcapa inner (pre ++ [PathElem.deref])
+          (by obtain ⟨pos, projs⟩ := pre
+              exact hrd.append (Read.derefBox rfl rfl (.base rfl rfl)))
+          (by simpa using hnc)
           hwf hal htoInner
       exact ⟨out, by
         simpa [List.append_assoc] using
@@ -259,15 +319,19 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
             (Ω := Ω) (π := pre) rfl rfl hpe,
         htoOut, .step rfl rfl (by simp) hup⟩
   | derefMutBorrow hv hP hPi hallow hinner ih =>
-      intro hcapa v pre hwf hal hto
+      intro hcapa v pre hrd hnc hwf hal hto
       subst hv
       subst hP
       subst hPi
       rcases toBC_mutBorrow_inv hto with
         ⟨k, α₀, current, rfl, htoCurrent⟩ |
-        ⟨inner, rfl⟩ | hhidden
+        ⟨inner, rfl⟩ | ⟨ℓ, v_c, rfl⟩ | hhidden
       · obtain ⟨out, hpe, htoOut, hup⟩ :=
           ih hcapa current (pre ++ [PathElem.deref])
+            (by obtain ⟨pos, projs⟩ := pre
+                exact hrd.append
+                  (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
+            (by simpa using hnc)
             hwf.2.2.1 hal.2.2.2 htoCurrent
         refine ⟨out, ?_, htoOut, .step rfl rfl (by simp) hup⟩
         simpa [List.append_assoc] using
@@ -277,9 +341,10 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       · have hnone :=
           hwf.deadMutBorrow_lifetime_eq_none hΓ hal
         simp at hnone
-      · /- ToBc-MutLoan-Hidden: a hidden loan's current lifetime is dead by
-           well-formedness and live by `Value.AllValidLifetimes`, both in `Γ`. -/
-        exact (hhidden.absurd hΓ hwf hal).elim
+      · /- A cyclic mutable borrow is a dead borrow: its lifetime is dead by
+           well-formedness and live by `Value.AllValidLifetimes`. -/
+        exact (hΓ.not_live_of_dead hwf.2.1 hal.1).elim
+      · exact (hiddenLoan_absurd hΓ hclosed hnc hrd hwf hal hhidden).elim
   | derefSharedBorrow hv hP hPi hallow hinner ih =>
       intro hcapa
       subst hcapa
@@ -287,37 +352,46 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       · cases hallow
       · cases hallow
   | enterMutableLoan hv hdead hP hPi hinner ih =>
-      intro hcapa v pre hwf hal hto
+      intro hcapa v pre hrd hnc hwf hal hto
       subst hcapa
       subst hv
       subst hP
       subst hPi
       rcases toBC_mutLoan_inv hto with
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
+        ⟨ℓ, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨v_inner, rfl, htoInner⟩ | hhidden
       · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
+      · /- A *visible* cyclic mutable loan has an optional lifetime, so the
+           dead/live clash is unavailable; WF-CYCLE refutes it instead. -/
+        exact (hclosed.cyclicMutLoan_absurd hnc hrd).elim
       · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
       · obtain ⟨out, hpe, htoOut, hup⟩ :=
           ih rfl v_inner (pre ++ [PathElem.loan])
+            (by obtain ⟨pos, projs⟩ := pre
+                exact hrd.append (Read.fakeMutLoan rfl rfl (.base rfl rfl)))
+            (by simpa using hnc)
             hwf hal.2 htoInner
         exact ⟨out, by
           simpa [List.append_assoc] using
             PlaceEval.enterFakeMutLoan
               (Ω := Ω) (π := pre) rfl hpe,
           htoOut, .step rfl rfl (by simp) hup⟩
-      · /- ToBc-MutLoan-Hidden: as above, the hidden source is vacuous here. -/
-        exact (hhidden.absurd hΓ hwf hal).elim
+      · exact (hiddenLoan_absurd hΓ hclosed hnc hrd hwf hal hhidden).elim
   | enterSharedLoan hv hk hP hPi hinner ih =>
-      intro hcapa v pre hwf hal hto
+      intro hcapa v pre hrd hnc hwf hal hto
       subst hv
       subst hP
       subst hPi
       obtain ⟨k, inner, rfl, htoInner⟩ :=
         (toBC_shrLoan_inv hto).resolve_right
-          (fun hhidden => hhidden.absurd hΓ hwf hal)
+          (fun hhidden => hiddenLoan_absurd hΓ hclosed hnc hrd hwf hal hhidden)
       obtain ⟨out, hpe, htoOut, hup⟩ :=
         ih hcapa inner (pre ++ [PathElem.loan])
+          (by obtain ⟨pos, projs⟩ := pre
+              exact hrd.append (Read.shrLoan rfl rfl (.base rfl rfl)))
+          (by simpa using hnc)
           hwf hal.2 htoInner
       exact ⟨out, by
         simpa [List.append_assoc] using
@@ -328,13 +402,13 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
   | fieldTuple hv hlookup hP hPi hinner ih =>
       rename_i sourceType componentType targetType types fieldIndex
         projs rest pathElems innerPath capa
-      intro hcapa v pre hwf hal hto
+      intro hcapa v pre hrd hnc hwf hal hto
       subst hv
       subst hP
       subst hPi
       obtain ⟨vs, rfl, hlen, htos⟩ :=
         (toBC_tuple_inv hto).resolve_right
-          (fun hhidden => hhidden.absurd hΓ hwf hal)
+          (fun hhidden => hiddenLoan_absurd hΓ hclosed hnc hrd hwf hal hhidden)
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       have hiVs : fieldIndex < vs.length := by omega
       have htoComponent := htos fieldIndex hiVs hi
@@ -342,6 +416,10 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       obtain ⟨out, hpe, htoOut, hup⟩ :=
         ih hcapa vs[fieldIndex]
           (pre ++ [PathElem.field fieldIndex])
+          (by obtain ⟨pos, projs⟩ := pre
+              exact hrd.append (Read.fieldTuple rfl
+                (List.getElem?_eq_getElem hiVs) rfl (.base rfl rfl)))
+          (by simpa using hnc)
           (Values.WellFormed.get hwf fieldIndex hiVs)
           (Values.AllValidLifetimes.get hal fieldIndex hiVs)
           htoComponent
@@ -354,19 +432,23 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
 
   | @fieldCons v τ' υ_f T n αs τs υs f ps P ps' Pi k
       hv hlookup hP hPi hinner ih =>
-      intro hcapa w pre hwf hal hto
+      intro hcapa w pre hrd hnc hwf hal hto
       subst hv
       subst hP
       subst hPi
       obtain ⟨ws, rfl, hlen, htos⟩ :=
         (toBC_cons_inv hto).resolve_right
-          (fun hhidden => hhidden.absurd hΓ hwf hal)
+          (fun hhidden => hiddenLoan_absurd hΓ hclosed hnc hrd hwf hal hhidden)
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       have hiWs : f < ws.length := by omega
       have htoComponent := htos f hiWs hi
       rw [hget] at htoComponent
       obtain ⟨out, hpe, htoOut, hup⟩ :=
         ih hcapa ws[f] (pre ++ [PathElem.field f])
+          (by obtain ⟨pos, projs⟩ := pre
+              exact hrd.append (Read.fieldAdt rfl
+                (List.getElem?_eq_getElem hiWs) rfl (.base rfl rfl)))
+          (by simpa using hnc)
           (Values.WellFormed.get hwf.2.1 f hiWs)
           (Values.AllValidLifetimes.get hal.2.2 f hiWs)
           htoComponent
@@ -385,6 +467,7 @@ theorem access_toBC_noShrDeref {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hclosed : Env.ClosedCycles Ω)
     (hbc :
       BC.EnvAccess Γ Ω.toBC p .noShrDeref τ
         ⟨i_r, Pi⟩) :
@@ -412,10 +495,12 @@ theorem access_toBC_noShrDeref {Δ : TyVarCtx}
       rw [htoEq] at htoRoot
       obtain ⟨v, hpe, htoV, hup⟩ :=
         placeEval_toBC_noShrDeref
-          hwf.lftWf hacc rfl root ⟨i_l, []⟩
+          hwf.lftWf hclosed hacc rfl root ⟨i_l, []⟩
+          (EnvRead.base hlook_l (.base rfl rfl)) (by simp)
           hwfRoot halRoot htoRoot
       obtain ⟨Pi', hpath', hread⟩ :=
-        placeEval_shared_read hpe rfl
+        placeEval_shared_read hclosed hpe rfl
+          (EnvRead.base hlook_l (.base rfl rfl)) (by simp)
       refine ⟨v, i_l,
         Place.base hfind_l hlook_l (by simpa using hpe),
         htoV, Value.AllLive.read halRoot hread.toRead, ?_⟩
@@ -430,6 +515,7 @@ theorem envWrite_toBC_noShrDeref
     {Ω_r' : BC.Env} {p : BC.Place}
     {i_l i_r : Nat} {Pi : PathElems}
     {v new : Value} {τ nt : BC.Value}
+    (hclosed : Env.ClosedCycles Ω)
     (hpl : Place Γ Ω p .noShrDeref v ⟨i_l, Pi⟩)
     (hacc :
       BC.EnvAccess Γ Ω.toBC p .noShrDeref τ
@@ -451,7 +537,8 @@ theorem envWrite_toBC_noShrDeref
       cases hpl with
       | @base i_l source hfind_l hlook_l hpe =>
           obtain ⟨Pi_l, hpath_l, hread_l⟩ :=
-            placeEval_shared_read hpe rfl
+            placeEval_shared_read hclosed hpe rfl
+              (EnvRead.base hlook_l (.base rfl rfl)) (by simp)
           simp only [Path.mk.injEq,
             List.nil_append] at hpath_l
           obtain ⟨hil, hPi_l⟩ := hpath_l
@@ -604,6 +691,12 @@ theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
   | deadShrBorrow hroot hPi hout hwriteInner ih =>
       exact (hnoBot (by rw [hPi]; simp)).elim
   | virtualMutLoan hroot hPi hout hwriteInner ih =>
+      cases hread with
+      | base _ hv => simp_all
+      | _ => simp_all
+  | cyclicMutBorrow hroot hPi hout hwriteInner ih =>
+      /- `WriteRead` has no `cycle` step: a place evaluation cannot enter a
+         cyclic mutable borrow. -/
       cases hread with
       | base _ hv => simp_all
       | _ => simp_all
@@ -1064,6 +1157,7 @@ theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
     {α : Lifetime}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hclosed : Env.ClosedCycles Ω)
     (hpl : Place Γ Ω p .noShrDeref v_a ⟨i, Pi⟩)
     (hsub : Subtype D Δ Γ Ω.loanSet v_a v_l)
     (hal_l : Value.AllValidLifetimes Γ v_l)
@@ -1083,7 +1177,8 @@ theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
   cases hpl with
   | base hfind hlook hpe =>
       obtain ⟨Pi₀, hpath, hreadA⟩ :=
-        placeEval_shared_read hpe rfl
+        placeEval_shared_read hclosed hpe rfl
+          (EnvRead.base hlook (.base rfl rfl)) (by simp)
       simp only [Path.mk.injEq, List.nil_append] at hpath
       obtain ⟨rfl, rfl⟩ := hpath
       cases hwrite with
@@ -1151,6 +1246,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
     {α : Lifetime}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    (hclosed : Env.ClosedCycles Ω)
     (hpl : Place Γ Ω p .noShrDeref v_a ⟨i, Pi⟩)
     (hsub : Subtype D Δ Γ Ω.loanSet v_a v_l)
     (hal_l : Value.AllValidLifetimes Γ v_l)
@@ -1170,7 +1266,8 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
   cases hpl with
   | base hfind hlook hpe =>
       obtain ⟨Pi₀, hpath, hreadA⟩ :=
-        placeEval_shared_read hpe rfl
+        placeEval_shared_read hclosed hpe rfl
+          (EnvRead.base hlook (.base rfl rfl)) (by simp)
       simp only [Path.mk.injEq, List.nil_append] at hpath
       obtain ⟨rfl, rfl⟩ := hpath
       cases hwrite with
@@ -1237,13 +1334,15 @@ theorem Env.AnonDroppable.write_place_shared {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v new : Value} {π : Path}
     (hdrop : Env.AnonDroppable D Δ Γ Ω)
+    (hclosed : Env.ClosedCycles Ω)
     (hpl : Place Γ Ω p .noShrDeref v π)
     (hwrite : EnvWrite Ω π new Ω') :
     Env.AnonDroppable D Δ Γ Ω' := by
   cases hpl with
   | base hfind hlook hpe =>
       obtain ⟨Pi, hpath, hread⟩ :=
-        placeEval_shared_read hpe rfl
+        placeEval_shared_read hclosed hpe rfl
+          (EnvRead.base hlook (.base rfl rfl)) (by simp)
       cases hwrite with
       | @base old out hlook' hwriteValue hΩ =>
           subst hΩ

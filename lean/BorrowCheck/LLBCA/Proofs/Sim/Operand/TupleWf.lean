@@ -128,6 +128,7 @@ theorem envRead_tuple_to_stack {vs : List Value} {r : Value}
       | derefMutBorrow hv _ _ => simp at hv
       | deadMutBorrow hv _ _ => simp at hv
       | deadShrBorrow hv _ _ => simp at hv
+      | cyclicMutBorrow hv _ _ => simp at hv
       | virtualMutLoan hv _ _ => simp at hv
       | fakeMutLoan hv _ _ => simp at hv
       | bot hv _ _ => simp at hv
@@ -225,6 +226,10 @@ theorem PlaceEval.stack_to_tuple {Γ : LftCtx} {vs : List Value}
   | enterFakeMutLoan hv _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
       exact ⟨σt', hcorr', .enterFakeMutLoan hv hpe⟩
+  | cyclicMutLoan hv hread _ ih =>
+      obtain ⟨π_b, hcorr_b, hread_b⟩ := envRead_stack_to_tuple hread
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr_b.append .cycle)
+      exact ⟨σt', hcorr', .cyclicMutLoan hv hread_b hpe⟩
   | enterVirtualBottom hv _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .bot)
       exact ⟨σt', hcorr', .enterVirtualBottom hv hpe⟩
@@ -322,9 +327,10 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
-      mlUnique := ?_
-      mbUnique := ?_
-      slUnique := ?_
+      cmlToCmb := ?_
+      cmbToCml := ?_
+      loanUnique := ?_
+      borrowUnique := ?_
       sbToSl := ?_
       allLive := ?_ }
   · intro q hq
@@ -338,35 +344,45 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_tuple_to_stack' hread (by simp)
-    obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur, hEb, hdisj, hrel⟩ :=
+    obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur, hEb, hrel⟩ :=
       hwf.mlToMb hread_s
     obtain ⟨π_b', hcorr_b, hEb'⟩ := envRead_stack_to_tuple hEb
-    exact ⟨π_b', α_b₀, α_b, τ_p, v_cur, hEb',
-      tupleStackCorr_disj hcorr hcorr_b hdisj, hrel⟩
+    exact ⟨π_b', α_b₀, α_b, τ_p, v_cur, hEb', hrel⟩
   · intro π_b ℓ α_b₀ α_b τ_p v_cur hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_tuple_to_stack' hread (by simp)
-    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hEl, hdisj, hrel⟩ :=
+    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hEl, hrel⟩ :=
       hwf.mbToMl hread_s
     obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_tuple hEl
-    exact ⟨π_l', vis, α_l₀, α_l, τ_f, τs, hEl',
-      tupleStackCorr_disj hcorr_l hcorr hdisj, hrel⟩
-  · intro π π' vis vis' ℓ α₀ α α'₀ α' τ_f τ'_f τs τs' hr hr'
-    obtain ⟨σs, hc, hr_s⟩ := envRead_tuple_to_stack' hr (by simp)
-    obtain ⟨σs', hc', hr_s'⟩ := envRead_tuple_to_stack' hr' (by simp)
-    have heq := hwf.mlUnique hr_s hr_s'
+    exact ⟨π_l', vis, α_l₀, α_l, τ_f, τs, hEl', hrel⟩
+  · intro π_l vis ℓ α τ_f τs hread
+    obtain ⟨σs, hcorr, hread_s⟩ :=
+      envRead_tuple_to_stack' hread (by simp)
+    obtain ⟨π_b, β, τ_p, τ_c, v_c, hEb, htype⟩ := hwf.cmlToCmb hread_s
+    obtain ⟨π_b', hcorr_b, hEb'⟩ := envRead_stack_to_tuple hEb
+    exact ⟨π_b', β, τ_p, τ_c, v_c, hEb', htype⟩
+  · intro π_b ℓ β τ_p τ_c v_c hread
+    obtain ⟨σs, hcorr, hread_s⟩ :=
+      envRead_tuple_to_stack' hread (by simp)
+    obtain ⟨π_l, vis, α, τ_f, τs, hEl, htype⟩ := hwf.cmbToCml hread_s
+    obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_tuple hEl
+    exact ⟨π_l', vis, α, τ_f, τs, hEl', htype⟩
+  · intro π π' ℓ u u' hr hr' hid hid'
+    obtain ⟨σs, hc, hr_s⟩ :=
+      envRead_tuple_to_stack' hr (by rintro rfl; simp [Value.loanId] at hid)
+    obtain ⟨σs', hc', hr_s'⟩ :=
+      envRead_tuple_to_stack' hr' (by rintro rfl; simp [Value.loanId] at hid')
+    have heq := hwf.loanUnique hr_s hr_s' hid hid'
     subst heq
     exact tupleStackCorr_inj hc' hc
-  · intro π π' ℓ α₀ α'₀ α α' τ_p τ'_p u u' hr hr'
-    obtain ⟨σs, hc, hr_s⟩ := envRead_tuple_to_stack' hr (by simp)
-    obtain ⟨σs', hc', hr_s'⟩ := envRead_tuple_to_stack' hr' (by simp)
-    have heq := hwf.mbUnique hr_s hr_s'
-    subst heq
-    exact tupleStackCorr_inj hc' hc
-  · intro π π' ℓ α α' u u' hr hr'
-    obtain ⟨σs, hc, hr_s⟩ := envRead_tuple_to_stack' hr (by simp)
-    obtain ⟨σs', hc', hr_s'⟩ := envRead_tuple_to_stack' hr' (by simp)
-    have heq := hwf.slUnique hr_s hr_s'
+  · intro π π' ℓ u u' hr hr' hid hid'
+    obtain ⟨σs, hc, hr_s⟩ :=
+      envRead_tuple_to_stack' hr
+        (by rintro rfl; simp [Value.mutBorrowId] at hid)
+    obtain ⟨σs', hc', hr_s'⟩ :=
+      envRead_tuple_to_stack' hr'
+        (by rintro rfl; simp [Value.mutBorrowId] at hid')
+    have heq := hwf.borrowUnique hr_s hr_s' hid hid'
     subst heq
     exact tupleStackCorr_inj hc' hc
   · intro π_b ℓ P α₀ τ₀ α τ hread

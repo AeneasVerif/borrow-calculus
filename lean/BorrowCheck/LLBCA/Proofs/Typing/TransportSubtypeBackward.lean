@@ -111,6 +111,15 @@ noncomputable def Value.transportWork : Value → Nat
       1 + sizeOf α + sizeOf τ_p + sizeOf τ_c
   | .deadMutBorrow α τ_p τ_c (some v) =>
       1 + sizeOf α + sizeOf τ_p + sizeOf τ_c + v.transportWork
+  /- A cyclic mutable loan mirrors a concrete one: it stores no sub-value, so
+     only its chain is charged, and it carries no initial lifetime. -/
+  | .cyclicMutLoan _ _ α τ_f τs =>
+      1 + sizeOf α + bcValueWork τ_f + bcListWork τs
+  /- A cyclic mutable borrow mirrors a *dead* mutable borrow: BC sees only its
+     two stored types, and the retained value is charged so that wrapping the
+     whole value in a `deadMutBorrow` stays within budget. -/
+  | .cyclicMutBorrow _ β τ_p τ_c v =>
+      1 + sizeOf β + sizeOf τ_p + sizeOf τ_c + v.transportWork
   | .virtualMutLoan α₀ α v τ_f τs =>
       1 + sizeOf α₀ + sizeOf α + v.transportWork +
         bcValueWork τ_f + bcListWork τs + τs.length
@@ -145,6 +154,8 @@ def Value.NoHardPending
       α₀ ∉ Alpha ∧ v.NoHardPending Alpha
   | .deadMutBorrow _ _ _ none => True
   | .deadMutBorrow _ _ _ (some v) => v.NoHardPending Alpha
+  | .cyclicMutLoan _ _ α _ _ => ¬ BC.LftMem α Alpha
+  | .cyclicMutBorrow _ _ _ _ v => v.NoHardPending Alpha
   | .virtualMutLoan α₀ α v _ _ =>
       α₀ ∉ Alpha ∧ α ∉ Alpha ∧ v.NoHardPending Alpha
   | .fakeMutLoan _ v => v.NoHardPending Alpha
@@ -336,6 +347,48 @@ private theorem hideMutLoanStep {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     .mutLoanHidden rfl (by simp only [latestFuture_append_one]),
     ⟨hwf.1, fun _ => hdead, hseq, hwf.2.2.2.1, hwfAll⟩,
     ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hallAll⟩⟩
+
+/-- The cyclic counterpart of `hideMutLoanStep`.  A cyclic mutable loan stores
+    no value either, so the same move applies: append the BC target type to the
+    stored chain and hide the loan.  Its current lifetime is optional, so the
+    deadness hypothesis is stated at `BC.LftDead Γ α` directly. -/
+private theorem hideCyclicMutLoanStep {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+    {Λ : Finset LoanId} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+    {τ τ_f τ' : BC.Value} {τs : List BC.Value}
+    (hτ : τ = latestFuture τ_f τs)
+    (hdead : BC.LftDead Γ α)
+    (hwf : (Value.cyclicMutLoan vis ℓ α τ_f τs).WellFormed D Δ Γ)
+    (hvalid : (Value.cyclicMutLoan vis ℓ α τ_f τs).AllValidLifetimes Γ')
+    (hwfτ' : BC.Value.WellFormed D Δ.toBC τ')
+    (hallτ' : BC.Value.AllLive Γ' τ')
+    (hsub : BC.Subtype D Δ.toBC Γ τ τ') :
+    Subtype D Δ Γ Λ (.cyclicMutLoan vis ℓ α τ_f τs)
+        (.cyclicMutLoan false ℓ α τ_f (τs ++ [τ'])) ∧
+      ToBC (Value.cyclicMutLoan false ℓ α τ_f (τs ++ [τ'])) τ' ∧
+      (Value.cyclicMutLoan false ℓ α τ_f (τs ++ [τ'])).WellFormed D Δ Γ ∧
+      (Value.cyclicMutLoan false ℓ α τ_f (τs ++ [τ'])).AllValidLifetimes Γ' := by
+  subst hτ
+  have hseq : subtypeSequence D Δ Γ τ_f (τs ++ [τ']) :=
+    subtypeSequence.append_one hwf.2.1 hsub
+  have hwfAll : ∀ σ ∈ τs ++ [τ'], BC.Value.WellFormed D Δ.toBC σ := by
+    intro σ hσ
+    rcases List.mem_append.mp hσ with hσ | hσ
+    · exact hwf.2.2.2 σ hσ
+    · simp only [List.mem_singleton] at hσ
+      subst σ
+      exact hwfτ'
+  have hallAll : ∀ σ ∈ τs ++ [τ'], BCValueAllLive Γ' σ := by
+    intro σ hσ
+    rcases List.mem_append.mp hσ with hσ | hσ
+    · exact hvalid.2.2 σ hσ
+    · simp only [List.mem_singleton] at hσ
+      subst σ
+      exact hallτ'
+  exact ⟨.cyclicMutLoan rfl rfl (BC.LftLe.refl rfl) ⟨[τ'], rfl⟩ hseq
+      (fun _ => hdead),
+    .cyclicMutLoanHidden rfl (by simp only [latestFuture_append_one]),
+    ⟨fun _ => hdead, hseq, hwf.2.2.1, hwfAll⟩,
+    ⟨hvalid.1, hvalid.2.1, hallAll⟩⟩
 
 set_option maxHeartbeats 1000000 in
 /-- Transport BC subtyping back to LLBCα. A concrete mutable loan carries no
@@ -643,6 +696,50 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun _ hnone _ => hnone⟩
                   simp only [Value.transportWork, bcListWork_append_one]
                   omega
+              | cyclicMutLoanHidden hv htype =>
+                  /- ToBc-MutLoan-Hidden: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ hnone _ => hnone⟩
+                  simp only [Value.transportWork, bcListWork_append_one]
+                  omega
+              | cyclicMutLoanVisible hv htype => simp at htype
+              | cyclicMutBorrow hv htype =>
+                  /- RESOLVED (was wave 3 §3.2).  A cyclic mutable borrow now
+                     carries its own — necessarily dead — lifetime, so BC's
+                     `Subtype-MutableBorrow` step is mirrored **in place** by
+                     `Subtype-CyclicMutableBorrow`.  No `deadMutBorrow` wrapper
+                     is needed, hence no `Forgettable` premise and no
+                     `τ_c ≤ τ_p` obligation. -/
+                  injection htype with hαeq hpeq hceq
+                  subst hαeq
+                  subst hpeq
+                  subst hceq
+                  subst hv
+                  have hdeadβ : BC.LftDead Γ β :=
+                    BC.LftDead.leDead hwf.2.1 hα
+                  have hcompatP : BC.Compat D τ_p τ'_p :=
+                    (hpromise.toSubtype.toCompat hD hwfP').symm
+                  have hcompatC : BC.Compat D τ_c τ'_c :=
+                    hcurrent.toSubtype.toCompat hD hwfC
+                  refine ⟨.cyclicMutBorrow _ β τ'_p τ'_c _,
+                    .cyclicMutBorrow rfl rfl hα hcompatP hcompatC,
+                    .cyclicMutBorrow rfl rfl,
+                    ⟨BC.Compat.trans (BC.Compat.symm hcompatP)
+                        (BC.Compat.trans hwf.1 hcompatC),
+                      hdeadβ, hwf.2.2.1.compat hcompatC, hwf.2.2.2.1,
+                      hwfP', hwfC'⟩,
+                    ?_,
+                    ⟨hallτ'.1, hallτ'.2.1, hallτ'.2.2, hvalid.2.2.2⟩,
+                    fun _ hnone _ => hnone⟩
+                  simp only [Value.transportWork, bcValueWork,
+                    BC.Value.mutBorrow.sizeOf_spec]
+                  omega
               | mutBorrow hv htoInner htype =>
                   injection htype
                   subst_vars
@@ -774,6 +871,20 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun _ hnone _ => hnone⟩
                   simp only [Value.transportWork, bcListWork_append_one]
                   omega
+              | cyclicMutLoanHidden hv htype =>
+                  /- ToBc-MutLoan-Hidden: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ hnone _ => hnone⟩
+                  simp only [Value.transportWork, bcListWork_append_one]
+                  omega
+              | cyclicMutLoanVisible hv htype => simp at htype
+              | cyclicMutBorrow hv htype => simp at htype
               | shrBorrow hv htype =>
                   injection htype
                   subst_vars
@@ -845,6 +956,83 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun _ hnone _ => hnone⟩
                   simp only [Value.transportWork, bcListWork_append_one]
                   omega
+              | cyclicMutLoanHidden hv htype =>
+                  /- ToBc-MutLoan-Hidden: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ hnone _ => hnone⟩
+                  simp only [Value.transportWork, bcListWork_append_one]
+                  omega
+              | cyclicMutLoanVisible hv htype =>
+                  /- A cyclic mutable loan's current lifetime is already
+                     optional, so — unlike a concrete one — it can be retargeted
+                     in place at `∅`.  The split is therefore on liveness of the
+                     target, not on its shape: at a *live* target the loan stays
+                     visible; at a dead one it is hidden and rewrapped as a fake
+                     mutable loan, exactly as in the concrete case. -/
+                  injection htype
+                  subst_vars
+                  rename_i ℓ current τ_f τs
+                  by_cases hβlive : BC.LftLiveOpt Γ β
+                  · have hseq :=
+                      subtypeSequence.append_one hwf.2.1 hinner.toSubtype
+                    exact ⟨.cyclicMutLoan true ℓ β τ_f (τs ++ [τ'_inner]),
+                      .cyclicMutLoan rfl rfl hα ⟨[τ'_inner], rfl⟩ hseq (by simp),
+                      .cyclicMutLoanVisible rfl (by
+                        simp only [latestFuture_append_one]),
+                      ⟨by simp, hseq, hwf.2.2.1, by
+                          intro t ht
+                          rcases List.mem_append.mp ht with ht | ht
+                          · exact hwf.2.2.2 t ht
+                          · simp only [List.mem_singleton] at ht
+                            subst t
+                            exact BC.Value.WellFormed.mutLoan_iff.mp hwfτ'⟩,
+                      by
+                        simp only [Value.transportWork, bcValueWork,
+                          bcListWork_append_one,
+                          BC.Value.mutLoan.sizeOf_spec]
+                        omega,
+                      ⟨hallτ'.1, hvalid.2.1, by
+                        intro t ht
+                        rcases List.mem_append.mp ht with ht | ht
+                        · exact hvalid.2.2 t ht
+                        · simp only [List.mem_singleton] at ht
+                          subst t
+                          exact hallτ'.2⟩,
+                      fun Alpha hnone hdead => by
+                        cases β with
+                        | none => exact fun h => h.elim
+                        | some β =>
+                            exact fun hβ => hΓ.not_live_of_dead
+                              (hdead β hβ) hβlive⟩
+                  · /- The target lifetime is dead, hence so is the loan's own:
+                       hide the loan and rewrap it as a fake mutable loan at
+                       `β`, which reproduces the BC image `⌊β mut τ'⌋`. -/
+                    have hdeadβ : BC.LftDead Γ β := by
+                      cases β with
+                      | none => exact BC.LftDead.empty
+                      | some β => exact .mem hβlive
+                    have hdeadCurrent : BC.LftDead Γ current :=
+                      BC.LftDead.leDead hdeadβ hα
+                    obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                      hideCyclicMutLoanStep (Λ := Λ) rfl hdeadCurrent hwf hvalid
+                        (BC.Value.WellFormed.mutLoan_iff.mp hwfτ')
+                        hallτ'.2 hinner.toSubtype
+                    refine ⟨.fakeMutLoan β
+                        (.cyclicMutLoan false ℓ current τ_f (τs ++ [τ'_inner])),
+                      .fakeMutLoanRight rfl rfl hsubV,
+                      .fakeMutLoan rfl hto' rfl, hwf', ?_,
+                      ⟨hallτ'.1, hvalid'⟩, fun _ hnone _ => hnone⟩
+                    simp only [Value.transportWork, bcValueWork,
+                      bcListWork_append_one,
+                      BC.Value.mutLoan.sizeOf_spec]
+                    omega
+              | cyclicMutBorrow hv htype => simp at htype
               | mutLoanVisible hv htype =>
                   injection htype
                   subst_vars
@@ -1150,6 +1338,20 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun _ hnone _ => hnone⟩
                   simp only [Value.transportWork, bcListWork_append_one]
                   omega
+              | cyclicMutLoanHidden hv htype =>
+                  /- ToBc-MutLoan-Hidden: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ hnone _ => hnone⟩
+                  simp only [Value.transportWork, bcListWork_append_one]
+                  omega
+              | cyclicMutLoanVisible hv htype => simp at htype
+              | cyclicMutBorrow hv htype => simp at htype
               | shrLoan hv htoInner htype =>
                   injection htype
                   subst_vars
@@ -1196,6 +1398,20 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun _ hnone _ => hnone⟩
                   simp only [Value.transportWork, bcListWork_append_one]
                   omega
+              | cyclicMutLoanHidden hv htype =>
+                  /- ToBc-MutLoan-Hidden: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ hnone _ => hnone⟩
+                  simp only [Value.transportWork, bcListWork_append_one]
+                  omega
+              | cyclicMutLoanVisible hv htype => simp at htype
+              | cyclicMutBorrow hv htype => simp at htype
               | box hv htoInner htype =>
                   injection htype
                   subst_vars
@@ -1235,6 +1451,20 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun _ hnone _ => hnone⟩
                   simp only [Value.transportWork, bcListWork_append_one]
                   omega
+              | cyclicMutLoanHidden hv htype =>
+                  /- ToBc-MutLoan-Hidden: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ hnone _ => hnone⟩
+                  simp only [Value.transportWork, bcListWork_append_one]
+                  omega
+              | cyclicMutLoanVisible hv htype => simp at htype
+              | cyclicMutBorrow hv htype => simp at htype
               | tuple hv htype hlenTo htos =>
                   injection htype
                   subst_vars
@@ -1404,6 +1634,33 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun _ hnone _ => hnone⟩
                   simp only [Value.transportWork, bcListWork_append_one]
                   omega
+              | cyclicMutLoanHidden hv htype =>
+                  /- ToBc-MutLoan-Hidden: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ hnone _ => hnone⟩
+                  simp only [Value.transportWork, bcListWork_append_one]
+                  omega
+              | cyclicMutLoanVisible hv htype =>
+                  /- Same as the concrete case: `Subtype-MutableLoan-Dead-Left`
+                     makes the cyclic loan's current lifetime dead, so the loan
+                     may be hidden and its BC image becomes the bare target. -/
+                  injection htype
+                  subst_vars
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep (Λ := Λ) rfl hdead hwf hvalid hwfτ'
+                      hallτ' hinner.toSubtype
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ hnone _ => hnone⟩
+                  simp only [Value.transportWork, bcValueWork,
+                    bcListWork_append_one]
+                  omega
+              | cyclicMutBorrow hv htype => simp at htype
               | mutLoanVisible hv htype =>
                   /- BC applied `Subtype-MutableLoan-Dead-Left`, so the loan's
                      current lifetime is dead: `Subtype-MutableLoan` may hide the
@@ -1517,6 +1774,20 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun _ hnone _ => hnone⟩
                   simp only [Value.transportWork, bcListWork_append_one]
                   omega
+              | cyclicMutLoanHidden hv htype =>
+                  /- ToBc-MutLoan-Hidden: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ hnone _ => hnone⟩
+                  simp only [Value.transportWork, bcListWork_append_one]
+                  omega
+              | cyclicMutLoanVisible hv htype => simp at htype
+              | cyclicMutBorrow hv htype => simp at htype
               | shrLoan hv htoInner htype =>
                   injection htype
                   subst_vars
@@ -1561,6 +1832,20 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun _ hnone _ => hnone⟩
                   simp only [Value.transportWork, bcListWork_append_one]
                   omega
+              | cyclicMutLoanHidden hv htype =>
+                  /- ToBc-MutLoan-Hidden: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ hnone _ => hnone⟩
+                  simp only [Value.transportWork, bcListWork_append_one]
+                  omega
+              | cyclicMutLoanVisible hv htype => simp at htype
+              | cyclicMutBorrow hv htype => simp at htype
               | @adt _ _ _ n? αs τs vs hv hτ =>
                   injection hτ with hT hβ hτs
                   subst hT; subst hβ; subst hτs
@@ -1682,6 +1967,20 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun _ hnone _ => hnone⟩
                   simp only [Value.transportWork, bcListWork_append_one]
                   omega
+              | cyclicMutLoanHidden hv htype =>
+                  /- ToBc-MutLoan-Hidden: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ hnone _ => hnone⟩
+                  simp only [Value.transportWork, bcListWork_append_one]
+                  omega
+              | cyclicMutLoanVisible hv htype => simp at htype
+              | cyclicMutBorrow hv htype => simp at htype
               | @cons _ _ _ _ αs τs vs _ hv hlenv htos hτ =>
                   injection hτ with hT hn hβ hτs hμ
                   subst hT; subst hn; subst hβ; subst hτs; subst hμ
@@ -1750,6 +2049,20 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun _ hnone _ => hnone⟩
                   simp only [Value.transportWork, bcListWork_append_one]
                   omega
+              | cyclicMutLoanHidden hv htype =>
+                  /- ToBc-MutLoan-Hidden: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ hnone _ => hnone⟩
+                  simp only [Value.transportWork, bcListWork_append_one]
+                  omega
+              | cyclicMutLoanVisible hv htype => simp at htype
+              | cyclicMutBorrow hv htype => simp at htype
               | @cons _ _ _ _ αs τs vs _ hv hlenTo htos hτ =>
                   injection hτ with hT hn hβ hτs hμ
                   subst hT; subst hn; subst hβ; subst hτs; subst hμ
@@ -2026,6 +2339,20 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun _ hnone _ => hnone⟩
                   simp only [Value.transportWork, bcListWork_append_one]
                   omega
+              | cyclicMutLoanHidden hv htype =>
+                  /- ToBc-MutLoan-Hidden: BC sees only the loan's latest future
+                     view, so whatever step BC took is absorbed by appending the
+                     target type to the loan's own chain, keeping it hidden. -/
+                  subst hv
+                  obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=
+                    hideCyclicMutLoanStep htype (hwf.1 rfl) hwf hvalid hwfτ'
+                      hallτ' hsubBC
+                  refine ⟨_, hsubV, hto', hwf', ?_, hvalid',
+                    fun _ hnone _ => hnone⟩
+                  simp only [Value.transportWork, bcListWork_append_one]
+                  omega
+              | cyclicMutLoanVisible hv htype => simp at htype
+              | cyclicMutBorrow hv htype => simp at htype
               | @adt _ _ _ n? αs τs vs hv hτ =>
                   injection hτ with hT hβ hτs'
                   subst hT; subst hβ; subst hτs'

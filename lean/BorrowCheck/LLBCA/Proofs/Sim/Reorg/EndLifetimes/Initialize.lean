@@ -74,22 +74,31 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
-      mlUnique := h.mlUnique
-      mbUnique := h.mbUnique
-      slUnique := h.slUnique
+      cmlToCmb := ?_
+      cmbToCml := ?_
+      loanUnique := h.loanUnique
+      borrowUnique := h.borrowUnique
       sbToSl := ?_ }
   · intro p hp
     exact (h.bindingsWf p hp).mono hΓΓ' hFrozenSubset
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur,
-      hborrow, hdisj, hrel⟩ := h.mlToMb hread
+      hborrow, hrel⟩ := h.mlToMb hread
     exact ⟨π_b, α_b₀, α_b, τ_p, v_cur,
-      hborrow, hdisj, hrel.mono hΓΓ'⟩
+      hborrow, hrel.mono hΓΓ'⟩
   · intro π_b ℓ α_b₀ α_b τ_p v_cur hread
     obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
-      hloan, hdisj, hrel⟩ := h.mbToMl hread
+      hloan, hrel⟩ := h.mbToMl hread
     exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
-      hloan, hdisj, hrel.mono hΓΓ'⟩
+      hloan, hrel.mono hΓΓ'⟩
+  · intro π_l vis ℓ α τ_f τs hread
+    obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hty⟩ :=
+      h.cmlToCmb hread
+    exact ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hty.mono hΓΓ'⟩
+  · intro π_b ℓ β τ_p τ_c v_c hread
+    obtain ⟨π_l, vis, α, τ_f, τs, hloan, hty⟩ :=
+      h.cmbToCml hread
+    exact ⟨π_l, vis, α, τ_f, τs, hloan, hty.mono hΓΓ'⟩
   · intro π_b ℓ P α₀ τ₀ α τ hread
     obtain ⟨π_l, π', β, v_l, v', hloan,
       hle, hpe, hsub⟩ := h.sbToSl hread
@@ -168,7 +177,6 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
         exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
       hwf.toWellFormed,
     Env.AnonDroppable.mono
-      (BC.Ctx.Le.killSet_self Γ Alpha) hinv.1.2,
-    by simpa [Env.consAnonList] using hinv.2⟩
+      (BC.Ctx.Le.killSet_self Γ Alpha) hinv.1.2⟩
 
 end BorrowCheck.LLBCA

@@ -47,6 +47,10 @@ theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     cases v with
     | lit =>
         exact hend
+    | cyclicMutLoan =>
+        exact hend
+    | cyclicMutBorrow ℓ β τ_p τ_c current =>
+        simpa only [Value.endHardShrBorrows, Value.toBC] using hend
     | var =>
         simpa [Value.endHardShrBorrows, Value.toBC] using hend
     | tuple vs =>

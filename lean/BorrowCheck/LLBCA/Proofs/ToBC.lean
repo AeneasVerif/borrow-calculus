@@ -45,6 +45,8 @@ def Value.ConsIndexed : Value → Prop
   | .mutLoan .. => True
   | .mutBorrow _ _ _ _ v => v.ConsIndexed
   | .deadMutBorrow .. => True
+  | .cyclicMutLoan .. => True
+  | .cyclicMutBorrow .. => True
   | .virtualMutLoan .. => True
   | .fakeMutLoan _ v => v.ConsIndexed
   | .shrLoan _ _ v => v.ConsIndexed
@@ -77,6 +79,8 @@ def Value.ConsIndexedDeep : Value → Prop
   | .mutLoan .. => True
   | .mutBorrow _ _ _ _ v => v.ConsIndexedDeep
   | .deadMutBorrow .. => True
+  | .cyclicMutLoan .. => True
+  | .cyclicMutBorrow _ _ _ _ v => v.ConsIndexedDeep
   -- unlike `Value.ConsIndexed` this descends into the payload of a virtual mutable
   -- loan: `Subtype-VirtualMutableLoan-Dead-Left` replaces the whole value by the last
   -- element of a chain that starts at the payload, so the payload's invariant is what
@@ -105,6 +109,8 @@ theorem Value.ConsIndexedDeep.toConsIndexed :
   | .mutLoan .., _ => trivial
   | .mutBorrow _ _ _ _ v, h => Value.ConsIndexedDeep.toConsIndexed v h
   | .deadMutBorrow .., _ => trivial
+  | .cyclicMutLoan .., _ => trivial
+  | .cyclicMutBorrow .., _ => trivial
   | .virtualMutLoan .., _ => trivial
   | .fakeMutLoan _ v, h => Value.ConsIndexedDeep.toConsIndexed v h
   | .shrLoan _ _ v, h => Value.ConsIndexedDeep.toConsIndexed v h
@@ -187,6 +193,16 @@ theorem ToBC.total {v : Value} (hv : v.ConsIndexed) : ToBC v v.toBC := by
               (by simp only [Value.toBC])
         | deadMutBorrow α τ_p τ_c v_inner =>
             exact ToBC.deadMutBorrow rfl (by simp only [Value.toBC])
+        | cyclicMutLoan vis ℓ α τ_f τ_seq =>
+            /- As for an ordinary mutable loan, the visible and hidden rules
+               produce different BC images. -/
+            cases vis with
+            | false =>
+                exact ToBC.cyclicMutLoanHidden rfl (by simp only [Value.toBC])
+            | true =>
+                exact ToBC.cyclicMutLoanVisible rfl (by simp only [Value.toBC])
+        | cyclicMutBorrow ℓ τ_p τ_c v_c =>
+            exact ToBC.cyclicMutBorrow rfl (by simp only [Value.toBC])
         | virtualMutLoan α_s α v τ_s τ_f =>
             exact ToBC.virtualMutLoan rfl (by simp only [Value.toBC])
         | fakeMutLoan α v =>
@@ -246,6 +262,9 @@ theorem ToBC.toBC_eq {v : Value} {τ : BC.Value} (h : ToBC v τ) : v.toBC = τ :
   | mutLoanHidden hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
   | mutBorrow hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
   | deadMutBorrow hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
+  | cyclicMutLoanVisible hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
+  | cyclicMutLoanHidden hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
+  | cyclicMutBorrow hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
   | virtualMutLoan hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
   | fakeMutLoan hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
   | shrLoan hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
@@ -293,6 +312,9 @@ theorem ToBC.consIndexed {v : Value} {τ : BC.Value} (h : ToBC v τ) :
       subst hv
       exact fun _ => ⟨rfl, Values.ConsIndexed.of_get _ (fun k hk => ih k hk)⟩
   | deadMutBorrow hv _ => subst hv; trivial
+  | cyclicMutLoanVisible hv _ => subst hv; trivial
+  | cyclicMutLoanHidden hv _ => subst hv; trivial
+  | cyclicMutBorrow hv _ => subst hv; trivial
   | virtualMutLoan hv _ => subst hv; trivial
   | fakeMutLoan hv _ _ ih => subst hv; exact ih
   | shrLoan hv _ _ ih => subst hv; exact ih
@@ -408,6 +430,27 @@ theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
       simp only [Value.virtualMutLoan.sizeOf_spec,
         BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec]
       have hlatest := latestFuture_sizeOf_le τ_f τ_seq
+      omega
+  | cyclicMutLoanVisible hv hτ =>
+      subst hv
+      subst hτ
+      rename_i ℓ α τ_f τ_seq
+      simp only [Value.cyclicMutLoan.sizeOf_spec,
+        BC.Value.mutLoan.sizeOf_spec]
+      have hlatest := latestFuture_sizeOf_le τ_f τ_seq
+      omega
+  | cyclicMutLoanHidden hv hτ =>
+      subst hv
+      subst hτ
+      rename_i ℓ α τ_f τ_seq
+      simp only [Value.cyclicMutLoan.sizeOf_spec]
+      have hlatest := latestFuture_sizeOf_le τ_f τ_seq
+      omega
+  | cyclicMutBorrow hv hτ =>
+      subst hv
+      subst hτ
+      simp [Value.cyclicMutBorrow.sizeOf_spec,
+        BC.Value.mutBorrow.sizeOf_spec]
       omega
   | fakeMutLoan hv _ hτ ih =>
       subst hv

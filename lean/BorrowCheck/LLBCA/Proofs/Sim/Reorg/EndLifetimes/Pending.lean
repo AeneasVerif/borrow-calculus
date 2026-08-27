@@ -22,6 +22,15 @@ noncomputable def Value.pendingCount
   | .deadMutBorrow α _ _ (some v) =>
       (if BC.LftMem α Alpha then 1 else 0) +
       v.pendingCount Alpha
+  -- A cyclic mutable loan has no initial lifetime (its borrow has ended) and
+  -- stores no value, so only its optional current lifetime can be pending.
+  | .cyclicMutLoan _ _ α _ _ =>
+      if BC.LftMem α Alpha then 1 else 0
+  -- A cyclic mutable borrow is a dead mutable borrow that still holds its
+  -- value, so it is charged exactly like `deadMutBorrow _ _ _ (some v)`.
+  | .cyclicMutBorrow _ β _ _ v =>
+      (if BC.LftMem β Alpha then 1 else 0) +
+      v.pendingCount Alpha
   | .virtualMutLoan α₀ α v _ _ =>
       (if α₀ ∈ Alpha then 1 else 0) +
       (if α ∈ Alpha then 1 else 0) +
@@ -186,6 +195,17 @@ private theorem Values.noLifetimeFor_noHardPending_of
             · simp [Value.pendingCount, Value.noLifetimeFor, hα]
             · simp [Value.pendingCount, Value.noLifetimeFor,
                 hα, hi]
+    | cyclicMutLoan vis ℓ α τ_f τs =>
+        by_cases hα : BC.LftMem α Alpha
+        · simp [Value.pendingCount, Value.noLifetimeFor, hα]
+        · simp [Value.pendingCount, Value.noLifetimeFor, hα]
+    | cyclicMutBorrow ℓ β τ_p τ_c w =>
+        have hi := ih w.depth (by
+          simp [Value.depth] at hdepth ⊢
+          omega) rfl
+        by_cases hβ : BC.LftMem β Alpha
+        · simp [Value.pendingCount, Value.noLifetimeFor, hβ]
+        · simp [Value.pendingCount, Value.noLifetimeFor, hβ, hi]
     | virtualMutLoan α₀ α w τ_f τs =>
         have hi := ih w.depth (by
           simp [Value.depth] at hdepth ⊢
@@ -328,6 +348,15 @@ theorem Value.noLifetimeFor_noHardPending
             exact ih w.depth (by
               simp [Value.depth] at hdepth ⊢
               omega) hnone.2 rfl
+    | cyclicMutLoan =>
+        simp only [Value.noLifetimeFor] at hnone
+        exact hnone
+    | cyclicMutBorrow ℓ β τ_p τ_c w =>
+        simp only [Value.noLifetimeFor] at hnone
+        change w.NoHardPending Alpha
+        exact ih w.depth (by
+          simp [Value.depth] at hdepth ⊢
+          omega) hnone.2 rfl
     | virtualMutLoan α₀ α w τ_f τs =>
         simp only [Value.noLifetimeFor] at hnone
         have hα₀ : α₀ ∉ Alpha := by
@@ -394,6 +423,15 @@ inductive Value.PendingHead
   | deadMutBorrow :
       target = .deadMutBorrow α τ_p τ_c inner →
       BC.LftMem α Alpha → PendingHead Alpha target
+  /-- A cyclic mutable loan has a single, optional lifetime. -/
+  | cyclicMutLoan :
+      target = .cyclicMutLoan vis ℓ α τ_f τs →
+      BC.LftMem α Alpha → PendingHead Alpha target
+  /-- A cyclic mutable borrow is a dead borrow that still holds its value; its
+      own lifetime can be pending, exactly as a dead mutable borrow's. -/
+  | cyclicMutBorrow :
+      target = .cyclicMutBorrow ℓ β τ_p τ_c v →
+      BC.LftMem β Alpha → PendingHead Alpha target
   | virtualMutLoanFixed :
       target = .virtualMutLoan α₀ α v τ_f τs →
       α₀ ∈ Alpha → PendingHead Alpha target
@@ -543,6 +581,25 @@ theorem Value.pendingCount_pos_ready_read
               · exact ⟨[], _, .base rfl rfl,
                   .deadMutBorrow rfl hα, trivial⟩
               · simp [Value.pendingCount, hα, hw0] at hpos
+    | cyclicMutLoan vis ℓ α τ_f τs =>
+        by_cases hα : BC.LftMem α Alpha
+        · exact ⟨[], _, .base rfl rfl,
+            .cyclicMutLoan rfl hα, trivial⟩
+        · simp [Value.pendingCount, hα] at hpos
+    | cyclicMutBorrow ℓ β τ_p τ_c w =>
+        by_cases hw : 0 < w.pendingCount Alpha
+        · obtain ⟨Q, r, hr, hp, hf⟩ :=
+            ih w.depth (by
+              simp [Value.depth] at hdepth ⊢
+              omega) hw rfl
+          exact ⟨.cycle :: Q, r,
+            .cyclicMutBorrow rfl rfl hr, hp, hf⟩
+        · have hw0 : w.pendingCount Alpha = 0 :=
+            Nat.eq_zero_of_not_pos hw
+          by_cases hβ : BC.LftMem β Alpha
+          · exact ⟨[], _, .base rfl rfl,
+              .cyclicMutBorrow rfl hβ, trivial⟩
+          · simp [Value.pendingCount, hβ, hw0] at hpos
     | virtualMutLoan α₀ α w τ_f τs =>
         by_cases hw : 0 < w.pendingCount Alpha
         · obtain ⟨Q, r, hr, hp, hf⟩ :=
@@ -682,6 +739,8 @@ private noncomputable def Value.pendingCountAt
           v.pendingCountAt Alpha P
       | .deadShrBorrow _ _ (some v), .bot =>
           v.pendingCountAt Alpha P
+      | .cyclicMutBorrow _ _ _ _ v, .cycle =>
+          v.pendingCountAt Alpha P
       | .virtualMutLoan _ _ v _ _, .loan =>
           v.pendingCountAt Alpha P
       | .fakeMutLoan _ v, .loan => v.pendingCountAt Alpha P
@@ -716,6 +775,7 @@ private theorem Read.pendingCountAt
   | derefMutBorrow hv hP hinner ih
   | deadMutBorrow hv hP hinner ih
   | deadShrBorrow hv hP hinner ih
+  | cyclicMutBorrow hv hP hinner ih
   | virtualMutLoan hv hP hinner ih
   | fakeMutLoan hv hP hinner ih
   | bot hv hP hinner ih
@@ -783,6 +843,7 @@ private theorem Write.pendingCount_balance
   | derefMutBorrow hv hP hout hinner ih
   | deadMutBorrow hv hP hout hinner ih
   | deadShrBorrow hv hP hout hinner ih
+  | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
   | fakeMutLoan hv hP hout hinner ih
   | bot hv hP hout hinner ih

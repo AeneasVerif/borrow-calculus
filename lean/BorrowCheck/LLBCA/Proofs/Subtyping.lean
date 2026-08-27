@@ -24,6 +24,7 @@ private theorem accumulatedLoanSet_mono {Λ Λ' : Finset LoanId}
 attribute [aesop safe]
   SharedSubtypeVT.lit SharedSubtypeVT.var SharedSubtypeVT.tuple
   SharedSubtypeVT.mutBorrow SharedSubtypeVT.deadMutBorrow
+  SharedSubtypeVT.cyclicMutBorrow SharedSubtypeVT.cyclicMutLoan
   SharedSubtypeVT.deadMutBorrowSkip
   SharedSubtypeVT.shrBorrow SharedSubtypeVT.deadShrBorrow
   SharedSubtypeVT.deadShrBorrowSkip
@@ -68,6 +69,15 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst_vars
     exact .deadMutBorrow rfl rfl (by assumption)
       (by assumption) (by assumption)
+  case cyclicMutBorrow =>
+    intros
+    subst_vars
+    exact .cyclicMutBorrow rfl rfl (by assumption) (by assumption) (by assumption)
+  case cyclicMutLoan =>
+    intros
+    subst_vars
+    exact .cyclicMutLoan rfl rfl (by assumption)
+      (by assumption) (by assumption) (by assumption)
   case shrBorrow =>
     intros
     subst_vars
@@ -186,6 +196,8 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case mutBorrowEndable => intros; trivial
   case adt => intros; trivial
   case deadMutBorrow => intros; trivial
+  case cyclicMutLoan => intros; trivial
+  case cyclicMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial
   case fakeMutLoan => intros; trivial

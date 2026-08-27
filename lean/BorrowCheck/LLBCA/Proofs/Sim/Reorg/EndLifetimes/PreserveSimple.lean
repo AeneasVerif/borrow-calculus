@@ -47,7 +47,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     hwrite.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
       hinv.2.2.2.2.2.1.bindingsWf
       hinv.2.2.1
-      hinv.2.2.2.2.2.2.1
+      hinv.2.2.2.2.2.2
       hread hnewWf hnewEndable hnewFrozen hback
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
@@ -69,18 +69,10 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
             subst root
             exact hreadValue)
       hwriteValue hnewWf hnewEndable hnewFrozen hback).wellFormed
-  obtain ⟨binder, source, target, hroot⟩ :=
-    hwrite.rootEndTransform
-      hinv.2.2.2.2.2.1.declsWf hinv.2.2.2.2.2.1 hread
+  obtain ⟨hwf', hnosb'⟩ :=
+    hwrite.endWrite_rootPreserves
+      hinv.2.2.2.2.2.1 hinv.2.2.2.1 hnosb hread
       hlocalTransform htargetRootWf
-  have hwf' :=
-    hroot.wellFormed hinv.2.2.2.2.2.1 hinv.2.2.2.1 hnosb
-  have hacyc' :=
-    hroot.borrowAcyclic
-      hinv.2.2.2.2.2.1 hinv.2.2.2.2.2.2.2
-  have hnosb' : Ω'.NoHardShrBorrow Alpha :=
-    Env.RootEndTransform.noHardShrBorrow
-      (Alpha := Alpha) hroot hnosb
   obtain ⟨Ω_r, hto, hend⟩ :=
     hinv.2.2.2.2.1
   rw [← hto] at hend
@@ -88,7 +80,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
   have hvalid' := hstep.allValid hinv.2.2.2.1
   exact ⟨⟨hinv.1, hinv.2.1, hlocalPres.endable,
     hvalid', ⟨Ω'.toBC, rfl, hend'⟩,
-    hwf', hlocalPres.anonDroppable, hacyc'⟩,
+    hwf', hlocalPres.anonDroppable⟩,
     hnosb'⟩
 
 theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
@@ -343,6 +335,51 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         exact (frozenOpt_not_dead hkillWf hfrozen.2.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.mutBorrowKeep hread hmem hdead hlive hwrite)
+        hnewWf hnewEnd hnewFrozen hsub hback
+  | cyclicMutBorrowKeep hread hmem hwrite =>
+      rename_i π ℓ β τ_p τ_c current
+      have holdWf :=
+        hinv.2.2.2.2.2.1.wellFormed_read hread
+      have hdead : BC.LftDead (Γ.killSet Alpha) β := by
+        cases β with
+        | none => exact .empty
+        | some b => exact BC.LftCtx.dead_killSet hmem
+      have hnewWf :
+          (Value.cyclicMutBorrow ℓ none τ_p τ_c current).WellFormed
+            D Δ (Γ.killSet Alpha) :=
+        ⟨holdWf.1, .empty, holdWf.2.2⟩
+      have hnewEnd :
+          (Value.cyclicMutBorrow ℓ β τ_p τ_c current).Endable
+            D Δ Γ Alpha →
+          (Value.cyclicMutBorrow ℓ none τ_p τ_c current).Endable
+            D Δ Γ Alpha := by
+        intro holdEnd
+        simp only [Value.Endable, BC.Value.Endable] at holdEnd ⊢
+        simp only [hmem, or_true, ↓reduceIte] at holdEnd
+        simpa using holdEnd
+      have hsub :
+          Subtype D Δ (Γ.killSet Alpha) Ω.loanSet
+            (.cyclicMutBorrow ℓ β τ_p τ_c current)
+            (.cyclicMutBorrow ℓ none τ_p τ_c current) :=
+        .cyclicMutBorrow rfl rfl (.deadLe .empty)
+          (.refl rfl) (.refl rfl)
+      have hback :
+          BC.Subtype D Δ.toBC (Γ.killSet Alpha)
+            (Value.cyclicMutBorrow ℓ none τ_p τ_c current).toBC
+            (Value.cyclicMutBorrow ℓ β τ_p τ_c current).toBC := by
+        simpa only [Value.toBC] using
+          BC.Subtype.mutBorrow rfl rfl (.deadLe hdead)
+            (.refl rfl) (.refl rfl)
+      have hnewFrozen :
+          (Value.cyclicMutBorrow ℓ β τ_p τ_c current).Frozen
+              (Γ.killSet Alpha) →
+            (Value.cyclicMutBorrow ℓ none τ_p τ_c current).Frozen
+              (Γ.killSet Alpha) := by
+        intro hfrozen
+        simp only [Value.Frozen] at hfrozen
+        exact (frozenOpt_not_dead hkillWf hfrozen.1 hdead).elim
+      exact hinv.preserve_simple_write hnosb hread hwrite
+        (.cyclicMutBorrowKeep hread hmem hwrite)
         hnewWf hnewEnd hnewFrozen hsub hback
   | fakeMutLoan hread hmem hdead hwrite =>
       rename_i π α inner

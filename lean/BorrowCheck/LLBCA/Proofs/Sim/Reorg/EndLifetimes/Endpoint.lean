@@ -24,6 +24,9 @@ private theorem Write.read_source
   | deadShrBorrow hv hP hout hinner ih =>
       obtain ⟨old, hread⟩ := ih
       exact ⟨old, .deadShrBorrow hv hP hread⟩
+  | cyclicMutBorrow hv hP hout hinner ih =>
+      obtain ⟨old, hread⟩ := ih
+      exact ⟨old, .cyclicMutBorrow hv hP hread⟩
   | virtualMutLoan hv hP hout hinner ih =>
       obtain ⟨old, hread⟩ := ih
       exact ⟨old, .virtualMutLoan hv hP hread⟩
@@ -98,6 +101,11 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       subst_vars
       simpa only [Value.toBC] using hend
   | deadShrBorrow hv hP hout hinner ih =>
+      subst_vars
+      simpa only [Value.toBC] using hend
+  | cyclicMutBorrow hv hP hout hinner ih =>
+      /- The retained value is hidden from BC, exactly as a dead mutable
+         borrow's is, so the BC image does not move. -/
       subst_vars
       simpa only [Value.toBC] using hend
   | virtualMutLoan hv hP hout hinner ih =>
@@ -325,6 +333,19 @@ theorem DirectSimpleEnd.endTarget
     BC.Env.EndLifetimes D Alpha Ω'.toBC Ω_r := by
   cases hstep with
   | deadMutBorrow hread hmem hwrite =>
+      exact BC.Env.EndLifetimes.write_left_llbca
+        hend hread hwrite (by
+        intro target hold
+        simp only [Value.toBC] at hold ⊢
+        obtain ⟨τ'_p, τ'_c, rfl, hp, hc⟩ :=
+          hold.mutBorrow_inv
+        exact .mutBorrowLive rfl
+          (by simp [BC.endLifetime, hmem])
+          (by simp [BC.LftMem]) hp hc)
+  | cyclicMutBorrowKeep hread hmem hwrite =>
+      /- A cyclic mutable borrow's BC image is a mutable borrow at its stored
+         lifetime, so dropping that lifetime to `∅` is the same BC move as for a
+         dead mutable borrow. -/
       exact BC.Env.EndLifetimes.write_left_llbca
         hend hread hwrite (by
         intro target hold

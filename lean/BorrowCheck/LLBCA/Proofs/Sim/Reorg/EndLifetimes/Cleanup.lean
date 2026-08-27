@@ -47,6 +47,9 @@ private theorem Value.NoHardPending.read
   | deadShrBorrow hv hP hinner ih =>
       subst hv
       exact ih h
+  | cyclicMutBorrow hv hP hinner ih =>
+      subst hv
+      exact ih h
   | virtualMutLoan hv hP hinner ih =>
       subst hv
       exact ih h.2.2
@@ -116,6 +119,10 @@ private theorem Value.NoHardPending.write
       subst hout
       exact ih h hnew
   | deadShrBorrow hv hP hout hinner ih =>
+      subst hv
+      subst hout
+      exact ih h hnew
+  | cyclicMutBorrow hv hP hout hinner ih =>
       subst hv
       subst hout
       exact ih h hnew
@@ -251,6 +258,14 @@ inductive DirectSimpleEnd (Γ : BC.LftCtx)
       BC.LftLive Γ α₀ →
       EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p v) Ω' →
       DirectSimpleEnd Γ Alpha Ω Ω'
+  /-- A cyclic mutable borrow is a dead borrow, so — exactly like
+      `deadMutBorrow` — its retained lifetime may simply be dropped to `∅`. -/
+  | cyclicMutBorrowKeep : ∀ {π : BC.Path} {ℓ : LoanId}
+      {β : Option Lifetime} {τ_p τ_c : BC.Value} {v : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v) →
+      BC.LftMem β Alpha →
+      EnvWrite Ω π (.cyclicMutBorrow ℓ none τ_p τ_c v) Ω' →
+      DirectSimpleEnd Γ Alpha Ω Ω'
   | fakeMutLoan : ∀ {π : BC.Path} {α : Option Lifetime}
       {v : Value},
       EnvRead Ω π (.fakeMutLoan α v) →
@@ -278,6 +293,8 @@ theorem DirectSimpleEnd.toDirect {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .shrLoan hread hdead hwrite
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
       exact .mutBorrowKeep hread hdead hlive hwrite
+  | cyclicMutBorrowKeep hread hmem hwrite =>
+      exact .cyclicMutBorrowKeep hread hwrite
   | fakeMutLoan hread hmem hdead hwrite =>
       exact .fakeMutLoan hread hdead hwrite
 
@@ -320,6 +337,13 @@ theorem DirectSimpleEnd.allValid
       have hnew :
           (Value.shrLoan ℓ none v).AllValidLifetimes Γ' :=
         ⟨trivial, hold.2⟩
+      exact hwrite.allValid hall hread hnew
+  | cyclicMutBorrowKeep hread hmem hwrite =>
+      rename_i π ℓ β τ_p τ_c v
+      have hold := hall.read hread
+      have hnew :
+          (Value.cyclicMutBorrow ℓ none τ_p τ_c v).AllValidLifetimes Γ' :=
+        ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2⟩
       exact hwrite.allValid hall hread hnew
   | mutBorrowKeep hread hmem hdead hlive hwrite =>
       rename_i π ℓ α₀ α τ_p v
@@ -443,6 +467,36 @@ theorem Env.simpleEndStep
                   simp only [Value.pendingCount, BC.LftMem,
                     hα, ↓reduceIte]
                   omega)⟩
+  | cyclicMutLoan hr hα =>
+      subst hr
+      exact (hnoHard hα).elim
+  | cyclicMutBorrow hr hα =>
+      /- ReorgEnd-CyclicMutableBorrow-Keep: a cyclic mutable borrow is a dead
+         borrow, so its retained lifetime may simply be dropped to `∅`, exactly
+         as `ReorgEnd-DeadMutableBorrow` does. -/
+      rename_i ℓ β τ_p τ_c v_c
+      subst hr
+      obtain ⟨Ω', hwrite⟩ :=
+        hread.write_exists
+          (new := .cyclicMutBorrow ℓ none τ_p τ_c v_c)
+      have hnewValid :
+          (Value.cyclicMutBorrow ℓ none τ_p τ_c v_c).AllValidLifetimes Γ :=
+        ⟨trivial, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2⟩
+      have hnewHard :
+          (Value.cyclicMutBorrow ℓ none τ_p τ_c v_c).NoHardPending Alpha :=
+        hnoHard
+      exact ⟨Ω', .cyclicMutBorrowKeep hread hα hwrite,
+        hwrite.allValid hall hread hnewValid,
+        hwrite.allNoHard hhard hread hnewHard,
+        Env.pendingCount_write_lt
+          (Alpha := Alpha) hread hwrite (by
+          cases β with
+          | none => simp [BC.LftMem] at hα
+          | some β =>
+              change β ∈ Alpha at hα
+              simp only [Value.pendingCount, BC.LftMem,
+                hα, ↓reduceIte]
+              omega)⟩
   | virtualMutLoanFixed hr hα =>
       subst hr
       exact (hnoHard.1 hα).elim

@@ -20,6 +20,8 @@ $
     & #avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $(#ov($tau_f^i$))$) && "mutable loan" \
     & #avmb($ell$, $alpha_0$, $alpha^?$, $tau_"promise"$, $v_"cur"$) && "mutable borrow" \
     & #avdmb($alpha^?$, $tau_"promise"$, $tau_"cur"$, $v^?$) && "dead mutable borrow" \
+    & #avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $(#ov($tau_f^i$))$) && "cyclic mutable loan" \
+    & #avcmb($ell$, $alpha^?$, $tau_"promise"$, $tau_"cur"$, $v_"cur"$) && "cyclic mutable borrow" \
     & #avvml($alpha_0$, $alpha$, $v$, $tau_f$, $(#ov($tau_f^i$))$) && "\"virtual\" mutable loan" \
     & #avfml($alpha^?$, $v$) && "fake mutable loan" \
     & #avsl($ell$, $alpha^?$, $v$) && "shared loan" \
@@ -81,6 +83,36 @@ $#avdsb($alpha^?$, $tau$, $v^?$)$ similarly retains its optional lifetime and
 exact BC type, with an optional hidden forgettable value. A retained nonempty
 lifetime is temporary during lifetime-ending reorganization and is replaced
 by $emptyset$ before that phase completes.
+
+*Cyclic mutable borrows and loans:*
+Combining recursive ADTs with the possibility of moving values that contain
+loans leads to cyclic borrow graphs (!). For instance:
+```rust
+struct T<'a> {
+    slot: Option<Box<T<'a>>>,
+}
+
+let mut x = Box::new(T { slot: None });
+let l = &mut *x;
+// x: Box<mut_loan 'b T<'b>>
+// l: &'b mut T<'b>
+l.slot = Some(x);
+// l contains its own loan!
+// l: &'b mut { slot: Option<Box<mut_loan 'b T<'b>>> }
+```
+This is problematic when ending mutable borrows: we have no valid place to give
+back the borrowed value. We therefor inroduce a *cyclic* pair of ended mutable borrow and
+loan. A cyclic mutable borrow $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$ retains the borrowed value
+$v_c$ in place, and the matching cyclic mutable loan $#avcml($#kw("vis")$, $ell$,
+$alpha^?$, $tau_f$, $(#ov($tau_f^i$))$)$ records that the value which belongs at the
+loan's place is exactly the content of the borrow. When evaluating places, we can jump
+from a cyclic loan to its borrow (the loan has ended, so we pretend the borrowed value has
+been put back where it belongs). Note that cyclic borrows and loans create infinite values
+(in the example above, we actually made the box point to itself).
+
+`ReorgEnd-MutableBorrow-Cyclic` creates such a pair, and
+`ReorgEnd-CyclicMutableBorrow` eliminates it if the cycle has been broken,
+for instance by ending an unrelated mutable borrow.
 
 == Type-variable context
 
@@ -149,6 +181,13 @@ wrappers represent operationally ended borrows.
       $#jreadty(
         $(#avdmb($alpha^?$, $tau_p$, $tau_c$, $(#psome($v$))$))$,
         $#pbot :: Pi$, $v'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-CyclicMutableBorrow],
+      $#jreadty($v_c$, $Pi$, $v'$)$,
+      $#jreadty(
+        $(#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$))$,
+        $#pcycle :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Read-DeadSharedBorrow],
@@ -241,6 +280,15 @@ wrappers represent operationally ended borrows.
         $(#avdmb($alpha^?$, $tau_p$, $tau_c$, $(#psome($v$))$))$,
         $#pbot :: Pi$, $v_n$,
         $#avdmb($alpha^?$, $tau_p$, $tau_c$, $(#psome($v'$))$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Write-CyclicMutableBorrow],
+      $#jwritety($v_"cur"$, $Pi$, $v_n$, $v'_"cur"$)$,
+      $#jwritety(
+        $(#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_"cur"$))$,
+        $#pcycle :: Pi$, $v_n$,
+        $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v'_"cur"$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -409,6 +457,15 @@ variable from $Omega$.
         $P$, $k$, $v'$, $pi'$)$,
     ) $,
     $ #nrule(
+      name: [PlaceProj-CyclicMutableLoan],
+      $#jread($Omega$, $pi_b$, $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)$,
+      $#jplaceval($Gamma$, $Omega$, $pi_b pconcat [pcycle]$,
+        $v_c$, $P$, $k$, $v'$, $pi'$)$,
+      $#jplaceval($Gamma$, $Omega$, $pi$,
+        $(#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$))$,
+        $P$, $k$, $v'$, $pi'$)$,
+    ) $,
+    $ #nrule(
       name: [PlaceProj-Enter-VirtualBottom],
       $#jplaceval($Gamma$, $Omega$, $pi pconcat [pbot]$,
         $v$, $P$, $k$, $v'$, $pi'$)$,
@@ -479,6 +536,28 @@ variable from $Omega$.
         $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$,
         $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
     ) $,
+    $ #nrule(
+      name: [ToBc-CyclicMutLoan-Visible],
+      $$,
+      $#jtobc(
+        $#avcml($#kw("true")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$,
+        $#tmutl($alpha^?$, $#platest($tau_f$, $tau_s$)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToBc-CyclicMutLoan-Hidden],
+      $$,
+      $#jtobc(
+        $#avcml($#kw("false")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$,
+        $#platest($tau_f$, $tau_s$)$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [ToBc-CyclicMutBorrow],
+      $$,
+      $#jtobc(
+        $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$,
+        $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
+    ) $),
     $ #nrule(
       name: [ToBc-VirtualMutLoan],
       $#jtobc(
@@ -612,10 +691,19 @@ no rule looks up a matching loan.
         $#tmutb($beta^?$, $tau'_p$, $tau'_c$)$)$,
     ) $,
     $ #nrule(
-      name: [SharedSubtype-DeadMutableBorrow],
-      $Gamma tack.r alpha^? >= beta^?
-        quad #jcompat($cal(D)$, $tau_p$, $tau'_p$)
+      name: [SharedSubtype-CyclicMutableBorrow],
+      $Gamma tack.r alpha^? >= beta^?$,
+      $#jcompat($cal(D)$, $tau_p$, $tau'_p$)
         quad cal(D), Delta_"BC", Gamma tack.r tau_c ssubtype tau'_c$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
+        $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$,
+        $#tmutb($beta^?$, $tau'_p$, $tau'_c$)$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-DeadMutableBorrow],
+      $Gamma tack.r alpha^? >= beta^?$,
+      $#jcompat($cal(D)$, $tau_p$, $tau'_p$)$,
+      $cal(D), Delta_"BC", Gamma tack.r tau_c ssubtype tau'_c$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
         $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$,
         $#tmutb($beta^?$, $tau'_p$, $tau'_c$)$)$,
@@ -666,6 +754,14 @@ no rule looks up a matching loan.
       $cal(D), Delta_"BC", Gamma tack.r #tmutl($beta^?$, $tau_"&"$) ssubtype tau'$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
         $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,
+        $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [SharedSubtype-CyclicMutableLoan],
+      $tau_"&" in tau_f :: tau_s$,
+      $cal(D), Delta_"BC", Gamma tack.r #tmutl($beta^?$, $tau_"&"$) ssubtype tau'$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
+        $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$,
         $tau'$)$,
     ) $,
     $ #nrule(
@@ -846,12 +942,23 @@ $
     ) $,
     $ #nrule(
       name: [Subtype-DeadMutableBorrow],
-      $Gamma tack.r alpha^? >= beta^?
-        quad cal(D), Delta_"BC", Gamma tack.r tau_p >= tau'_p
-        quad cal(D), Delta_"BC", Gamma tack.r tau_c <= tau'_c$,
+      $Gamma tack.r alpha^? >= beta^?$,
+      $cal(D), Delta_"BC", Gamma tack.r tau_p >= tau'_p$,
+      $cal(D), Delta_"BC", Gamma tack.r tau_c <= tau'_c$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Lambda$,
         $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$,
         $#avdmb($beta^?$, $tau'_p$, $tau'_c$, $v^?$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-CyclicMutableBorrow],
+      $Gamma tack.r alpha^? >= beta^?
+        quad #jcompat($cal(D)$, $tau_p$, $tau'_p$)
+        quad #jcompat($cal(D)$, $tau_c$, $tau'_c$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Lambda union {ell}$,
+          $v_c$, $v'_c$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Lambda$,
+        $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$,
+        $#avcmb($ell$, $beta^?$, $tau'_p$, $tau'_c$, $v'_c$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow],
@@ -878,6 +985,16 @@ $
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Lambda$,
         $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$,
         $#avml($#kw("vis")'$, $ell$, $alpha_0$, $beta$, $tau_f$, $tau'_s$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-CyclicMutableLoan],
+      $Gamma tack.r alpha^? <= beta^?
+        quad #pprefix($tau_s$, $tau'_s$)$,
+      $#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $tau_f$, $tau'_s$)$,
+      $not #kw("vis")' arrow.r.double Gamma tack.r #ldead($beta^?$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Lambda$,
+        $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$,
+        $#avcml($#kw("vis")'$, $ell$, $beta^?$, $tau_f$, $tau'_s$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-VirtualMutableLoan],
@@ -1085,6 +1202,19 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
         $#avml($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
     ) $,
     $ #nrule(
+      name: [Forgettable-CyclicMutableLoan],
+      $#jforgetbc($cal(D)$, $Delta_"BC"$, $Gamma$, $#kw("inside")$,
+        $#tmutl($beta^?$, $#platest($tau_f$, $tau_s$)$)$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$,
+        $#avcml($#kw("vis")$, $ell$, $beta^?$, $tau_f$, $tau_s$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Forgettable-CyclicMutableBorrow],
+      $cal(D), Delta_"BC", Gamma tack.r tau_c <= tau_p$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$,
+        $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)$,
+    ) $,
+    $ #nrule(
       name: [Forgettable-VirtualMutableLoan],
       $#jforgetbc($cal(D)$, $Delta_"BC"$, $Gamma$, $#kw("inside")$,
         $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
@@ -1280,6 +1410,7 @@ opaque and the constraint is the only available information).
 *Definition ($#box[#raw("is_loan")]$):*
 $
 &#pisloan($#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) = #kw("true") \
+&#pisloan($#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$) = #kw("true") \
 &#pisloan($#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) = #kw("true") \
 &#pisloan($#avfml($alpha^?$, $v$)$) = #kw("true") \
 &#pisloan($#avsl($ell$, $alpha^?$, $v$)$) = #kw("true") \
@@ -1289,6 +1420,7 @@ $
 *Definition ($#box[#raw("is_borrow")]$):*
 $
 &#pisborrow($#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$) = #kw("true") \
+&#pisborrow($#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$) = #kw("true") \
 &#pisborrow($#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$) = #kw("true") \
 &#pisborrow(
   $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$) = #kw("true") \
@@ -1302,29 +1434,105 @@ $
 &#pisbox($\_$) = #kw("false")
 $
 
-*Definition (moveable):*
-$
-&#pmoveable($cal(D)$, $Delta$, $v_"lit"$) = #kw("true") \
-&#pmoveable($cal(D)$, $Delta$, $#avvar($a$, $v$)$) =
-  #pmoveable($cal(D)$, $Delta$, $v$) \
-&#pmoveable($cal(D)$, $Delta$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$) = #kw("true") \
-&#pmoveable($cal(D)$, $Delta$, $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$) = #kw("true") \
-&#pmoveable($cal(D)$, $Delta$,
-  $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$) = #kw("true") \
-&#pmoveable($cal(D)$, $Delta$, $#avdsb($alpha^?$, $tau$, $v^?$)$) = #kw("true") \
-&#pmoveable($cal(D)$, $Delta$, $#avbox($v$)$) = #kw("true") \
-&#pmoveable($cal(D)$, $Delta$, $#avbot($v^?$, $tau$)$) = #kw("true") \
-&#pmoveable($cal(D)$, $Delta$, $(#ov($v_i$))$) = forall i. #pmoveable($cal(D)$, $Delta$, $v_i$) \
-&#pmoveable($cal(D)$, $Delta$, avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$,
-  $#ov($tau$)$, $#ov($upsilon$)$)) = \
-&quad forall k. #pmoveable($cal(D)$, $Delta$, $upsilon_k$) \
-&#pmoveable($cal(D)$, $Delta$, $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) = #kw("false") \
-&#pmoveable($cal(D)$, $Delta$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) = #kw("false") \
-&#pmoveable($cal(D)$, $Delta$, $#avfml($alpha^?$, $v$)$) =
-  alpha^? = emptyset and #pmoveable($cal(D)$, $Delta$, $v$) \
-&#pmoveable($cal(D)$, $Delta$, $#avsl($ell$, $alpha^?$, $v$)$) =
-  alpha^? = emptyset and #pmoveable($cal(D)$, $Delta$, $v$)
-$
+Moveability is a *judgement* $#pamoveable($cal(D)$, $Delta$, $Omega$, $v$)$
+rather than a recursive definition, because of the `Moveable-CyclicMutableLoan` rule:
+because of this rule, we can't prove termination of the corresponding recursive
+definition.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Moveable-Literal],
+      $$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$, $v_"lit"$)$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-Var],
+      $#pamoveable($cal(D)$, $Delta$, $Omega$, $v$)$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$, $#avvar($a$, $v$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-Tuple],
+      $forall i. quad #pamoveable($cal(D)$, $Delta$, $Omega$, $v_i$)$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$, $(#ov($v_i$))$)$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-Adt],
+      $forall k. quad #pamoveable($cal(D)$, $Delta$, $Omega$, $upsilon_k$)$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$,
+        avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$,
+          $#ov($tau$)$, $#ov($upsilon$)$))$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-MutableBorrow],
+      $$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$,
+        $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-DeadMutableBorrow],
+      $$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$,
+        $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-CyclicMutableBorrow],
+      $$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$,
+        $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-SharedBorrow],
+      $$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$,
+        $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-DeadSharedBorrow],
+      $$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$,
+        $#avdsb($alpha^?$, $tau$, $v^?$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-Box],
+      $$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$, $#avbox($v$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-Bottom],
+      $$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$, $#avbot($v^?$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-FakeMutableLoan],
+      $alpha^? = emptyset
+        quad #pamoveable($cal(D)$, $Delta$, $Omega$, $v$)$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$, $#avfml($alpha^?$, $v$)$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Moveable-CyclicMutableLoan],
+      $alpha^? = emptyset$,
+      $#jread($Omega$, $pi_l$,
+        $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)
+        quad #jwrite($Omega$, $pi_l$, $#avbot($#pnone$, $tau_f$)$, $Omega'$)$,
+      $#jread($Omega'$, $pi_b$, $#avcmb($ell$, $beta^?$, $tau_p$, $tau_c$, $v_c$)$)
+        quad #pamoveable($cal(D)$, $Delta$, $Omega'$, $v_c$)$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$,
+        $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)$,
+    ) $),
+    $ #nrule(
+      name: [Moveable-SharedLoan],
+      $alpha^? = emptyset
+        quad #pamoveable($cal(D)$, $Delta$, $Omega$, $v$)$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$, $#avsl($ell$, $alpha^?$, $v$)$)$,
+    ) $,
+  ),
+  caption: [#llbca moveability rules],
+)
 
 == Operand evaluation rules
 
@@ -1337,7 +1545,7 @@ $
     $ #nrule(
       name: [Op-Move],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $v$, $pi$)
-        quad #pmoveable($cal(D)$, $Delta$, $v$)$,
+        quad #pamoveable($cal(D)$, $Delta$, $Omega$, $v$)$,
       $#jtobc($v$, $tau_v$) quad #jcompat($cal(D)$, $tau_v$, $tau_"bot"$)$,
       $#jwrite($Omega$, $pi$,
         $#avbot($#pnone$, $tau_"bot"$)$, $Omega'$)$,
@@ -1819,6 +2027,12 @@ $E(v) = #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$)$.
       #linebreak()
       $#kw("else") thin E(v_c)$
     ],
+  [$E(#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$))$],
+    [$::=$],
+    [$E(#tmutb($alpha^?$, $tau_p$, $tau_c$))$],
+  [$E(#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$))$],
+    [$::=$],
+    [$E(#platest($tau_f$, $tau_s$))$],
   [$E(#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$))$],
     [$::=$],
     [$E(#platest($tau_f$, $tau_s$))$],
@@ -1930,6 +2144,7 @@ typed binder, while preserving binders and loan identifiers.
         $#lkill($Gamma$, $Alpha$)$,
         $Alpha$, $Omega$, $Omega_e$)$,
       $#pnolft($Alpha$, $Omega_e$)
+        quad #pclosedcycles($Omega_e$)
         quad #jend($cal(D)$, $Alpha$, $Omega_e$, $Omega'$)$,
       $Gamma' = #lkill($Gamma$, $Alpha$)
         without {alpha <= beta | alpha in Alpha or beta in Alpha}$,
@@ -1941,6 +2156,15 @@ typed binder, while preserving binders and loan identifiers.
   )
 ]
 
+*Definition ($#box[#raw("closed_cycles")]$):*
+$
+  #pclosedcycles($Omega$) := forall pi_l thin #kw("vis") thin ell thin alpha^? thin tau_f thin tau_s. quad
+    &#jread($Omega$, $pi_l$,
+      $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)
+    arrow.r.double \
+  &exists pi_b thin tau_p thin tau_c thin v_c. quad
+    #jread($Omega$, $pi_b$, $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)
+    and pi_b pconcat [pcycle] prec.eq pi_l
 The auxiliary judgement
 $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$, $Omega'$)$ ends individual loans and
 borrows for $Alpha$. Its rules do not impose a global order; an existence proof
@@ -2067,6 +2291,57 @@ $emptyset$.
         quad Gamma tack.r #ldead($alpha^?$)$,
       $#jwrite($Omega$, $pi$, $#avfml($emptyset$, $v$)$, $Omega'$)$,
       $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-CyclicMutableBorrow-Keep],
+      $#jread($Omega$, $pi$,
+        $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)$,
+      $#jwrite($Omega$, $pi$,
+        $#avcmb($ell$, $emptyset$, $tau_p$, $tau_c$, $v_c$)$, $Omega'$)$,
+      $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-CyclicMutableLoan],
+      $#jread($Omega$, $pi$,
+        $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)
+        quad Gamma tack.r #ldead($alpha^?$)$,
+      $#jwrite($Omega$, $pi$,
+        $#avcml($#kw("vis")$, $ell$, $emptyset$, $tau_f$, $tau_s$)$, $Omega'$)$,
+      $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-MutableBorrow-Cyclic],
+      $#jread($Omega$, $pi_b$,
+          $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
+        quad #jread($Omega$, $pi_b pconcat [*] pconcat pi_l$,
+          $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha_l$, $tau_f$, $tau_s$)$)$,
+      $Gamma tack.r #ldead($alpha_0$)
+        quad ((Gamma tack.r alpha_l) and alpha'_l = alpha_l
+          or (Gamma tack.r #ldead($alpha_l$))
+            and alpha'_l = emptyset)$,
+      $#jwritety($v_c$, $pi_l$,
+        $#avcml($#kw("vis")$, $ell$, $alpha'_l$, $tau_f$, $tau_s$)$, $v'_c$)$,
+      $#jtobc($v'_c$, $tau_c$)
+        quad #jwrite($Omega$, $pi_b$,
+          $#avcmb($ell$, $emptyset$, $tau_p$, $tau_c$, $v'_c$)$, $Omega'$)$,
+      $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-CyclicMutableBorrow],
+      $#jread($Omega$, $pi_b$, $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)
+        quad #jread($Omega$, $pi_l$,
+          $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)
+        quad #kw("disjoint") (pi_b, pi_l)$,
+      $#jwrite($Omega$, $pi_b$,
+          $#avdmb($emptyset$, $tau_p$, $tau_c$, $#pnone$)$,
+          $Omega'$)$,
+      $#psubtyped_val_sequence($cal(D)$, $Delta$,
+        $Gamma$, $#loansOf($Omega$)$, $v_c$,
+        $tau_f :: tau_s$, $v_f$)$,
+      $v'_f = #kw("if") thin #kw("vis") thin #kw("then")
+        thin #avfml($alpha^?$, $v_f$) thin #kw("else") thin v_f$,
+      $#jwrite($Omega'$, $pi_l$, $v'_f$, $Omega''$)$,
+      $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$, $Omega''$)$,
     ) $,
     ),
     caption: [Rules for ending individual #llbca loans and borrows],

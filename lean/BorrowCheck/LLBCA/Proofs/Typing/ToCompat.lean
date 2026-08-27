@@ -29,6 +29,16 @@ theorem Value.mutLoan_toBC_shape {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetim
   | false => simp only [Value.toBC]
   | true => simp only [Value.toBC, BC.Value.shape]
 
+/-- The cyclic analogue of `Value.mutLoan_toBC_shape`. -/
+theorem Value.cyclicMutLoan_toBC_shape {vis : Bool} {ℓ : LoanId}
+    {α : Option Lifetime}
+    {τ_f : BC.Value} {τs : List BC.Value} :
+    (Value.cyclicMutLoan vis ℓ α τ_f τs).toBC.shape
+      = (latestFuture τ_f τs).shape := by
+  cases vis with
+  | false => simp only [Value.toBC]
+  | true => simp only [Value.toBC, BC.Value.shape]
+
 theorem latestFuture_eq_getElem? (τ_f : BC.Value) (τs : List BC.Value) :
     latestFuture τ_f τs = (τ_f :: τs)[τs.length] := by
   induction τs generalizing τ_f with
@@ -71,6 +81,15 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     subst_vars
     simpa [Value.toBC, BC.Value.shape] using
       BC.SharedSubtype.toShape (by assumption)
+  case cyclicMutBorrow =>
+    intros
+    subst_vars
+    /- Both sides convert to a dead BC mutable borrow over the stored types, and
+       `Subtype-CyclicMutableBorrow` relates those by compatibility. -/
+    simp only [Value.toBC, BC.Value.shape]
+    exact congrArg₂ BC.Shape.mutBorrow
+      (BC.Compat.toShape (by assumption))
+      (BC.Compat.toShape (by assumption))
   case deadShrBorrow =>
     intros
     subst_vars
@@ -94,6 +113,12 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     /- Subtype-MutableLoan leaves the two visibilities unconstrained, but both
        ToBc-MutLoan rules yield the shape of the latest future view. -/
     simp only [Value.mutLoan_toBC_shape]
+    exact subtypeSequence.prefixLatest_shape
+      (by assumption) (by assumption)
+  case cyclicMutLoan =>
+    intros
+    subst_vars
+    simp only [Value.cyclicMutLoan_toBC_shape]
     exact subtypeSequence.prefixLatest_shape
       (by assumption) (by assumption)
   case virtualMutLoan =>
@@ -207,6 +232,8 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
   case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
+  case cyclicMutLoan => intros; trivial
+  case cyclicMutBorrow => intros; trivial
   case virtualMutLoan => intros; trivial
   case fakeMutLoan => intros; trivial
   case shrLoan => intros; trivial
@@ -316,6 +343,12 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       simp only [Value.toBC, BC.Value.shape]
       exact congrArg₂ BC.Shape.mutBorrow hpromise.toShape
         hcurrent.toShape
+  | cyclicMutBorrow hv hτ hdead hpromise hcurrent =>
+      intro hwf
+      subst_vars
+      simp only [Value.toBC, BC.Value.shape]
+      exact congrArg₂ BC.Shape.mutBorrow hpromise.toShape
+        hcurrent.toShape
   | deadMutBorrowSkip hv hinner ih =>
       rename_i Γ₀ v₀ τ₀ α τ_p τ_c v_inner
       intro hwf
@@ -360,6 +393,19 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       /- SharedSubtype-MutableLoan treats the visibility flag as a pass-through, and
          both ToBc-MutLoan rules give the shape of the latest future view. -/
       simp only [Value.mutLoan_toBC_shape]
+      exact hlatest.trans htarget
+  | cyclicMutLoan hv hmem hshared =>
+      rename_i Γ₀ v₀ τ₀ vis ℓ α β τ_f τ_view τ_seq
+      intro hwf
+      subst_vars
+      have hlatest :
+          (latestFuture τ_f τ_seq).shape = τ_view.shape :=
+        (subtypeSequence.mem_shape hwf.2.1
+          (latestFuture_mem τ_f τ_seq)).symm.trans
+          (subtypeSequence.mem_shape hwf.2.1 hmem)
+      have htarget : τ_view.shape = τ₀.shape := by
+        simpa only [BC.Value.shape] using hshared.toShape
+      simp only [Value.cyclicMutLoan_toBC_shape]
       exact hlatest.trans htarget
   | virtualMutLoan hv hα hmem hshared =>
       rename_i Γ₀ v₀ τ₀ α₀ α β v_inner τ_f τ_view τ_seq
@@ -508,6 +554,16 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx}
           (BC.Compat.trans hpc (hcurrent.toCompat hD hwfc)),
          (BC.Compat.wellFormed_iff hD hpromise).mp hwfp,
          (hcurrent.wellFormed_iff hD).mp hwfc⟩
+  | cyclicMutBorrow hv hτ hα hpromise hcurrent =>
+      intro hwf
+      subst_vars
+      /- Same argument as `deadMutBorrow`: the two stored types are compatible
+         and BC sees nothing else. -/
+      exact BC.Value.WellFormed.mutBorrow_iff.mpr
+        ⟨BC.Compat.trans hpromise.symm
+          (BC.Compat.trans hwf.1 (hcurrent.toCompat hD hwf.2.2.2.2.2)),
+         (BC.Compat.wellFormed_iff hD hpromise).mp hwf.2.2.2.2.1,
+         (hcurrent.wellFormed_iff hD).mp hwf.2.2.2.2.2⟩
   | deadMutBorrowSkip hv hinner ih =>
       intro hwf
       subst_vars
@@ -534,6 +590,14 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       rcases List.mem_cons.mp hmem with heq | hmem'
       · rw [heq]; exact hwf.2.2.2.1
       · exact hwf.2.2.2.2 _ hmem'
+  | cyclicMutLoan hv hmem hshared =>
+      intro hwf
+      subst_vars
+      refine (hshared.wellFormed_iff hD).mp
+        (BC.Value.WellFormed.mutLoan_iff.mpr ?_)
+      rcases List.mem_cons.mp hmem with heq | hmem'
+      · rw [heq]; exact hwf.2.2.1
+      · exact hwf.2.2.2 _ hmem'
   | virtualMutLoan hv hα hmem hshared =>
       intro hwf
       subst_vars

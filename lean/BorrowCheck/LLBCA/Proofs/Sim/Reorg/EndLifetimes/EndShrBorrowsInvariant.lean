@@ -86,7 +86,12 @@ theorem Value.Frozen.endHardShrBorrows_eq
                     ihTail hfrozen.2 (by simp at hsize ⊢; omega)⟩
             exact listKey vs hfrozen hsize
         | mutLoan => rfl
+        | cyclicMutLoan => rfl
         | mutBorrow _ _ _ _ inner =>
+            simp only [Value.endHardShrBorrows]
+            congr 1
+            exact ih (by simp_all; omega) hfrozen.2.2.2
+        | cyclicMutBorrow _ _ _ _ inner =>
             simp only [Value.endHardShrBorrows]
             congr 1
             exact ih (by simp_all; omega) hfrozen.2.2.2
@@ -232,6 +237,24 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
     | mutLoan ℓ α₀ α τ_f τs =>
         exact ⟨hwf, .refl rfl,
           Value.SharedTransform.refl hwf⟩
+    | cyclicMutLoan vis ℓ α τ_f τs =>
+        exact ⟨hwf, .refl rfl,
+          Value.SharedTransform.refl hwf⟩
+    | cyclicMutBorrow ℓ β τ_p τ_c current =>
+        have hcurrent := ih (sizeOf current) (by
+          simp at hsize ⊢
+          omega) hwf.2.2.2.1 rfl
+        have hcompat :=
+          hcurrent.shared.compatType hD hwf.2.2.1
+        have htargetWf :
+            (Value.cyclicMutBorrow ℓ β τ_p τ_c
+              (current.endHardShrBorrows Alpha)).WellFormed D Δ Γ :=
+          ⟨hwf.1, hwf.2.1, hcompat, hcurrent.wellFormed,
+            hwf.2.2.2.2.1, hwf.2.2.2.2.2⟩
+        exact ⟨htargetWf,
+          .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
+          hcurrent.shared.cyclicMutBorrow ℓ β τ_p τ_c
+            hwf htargetWf⟩
     | mutBorrow ℓ α₀ α τ_p current =>
         have hcurrent := ih (sizeOf current) (by
           simp at hsize ⊢

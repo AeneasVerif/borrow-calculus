@@ -1,4 +1,7 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Assign.Acyclic
+import BorrowCheck.LLBCA.Proofs.Sim.Assign.AssignReloc
+import BorrowCheck.BC.EvalStatement
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
+import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
 
 namespace BorrowCheck.LLBCA
 
@@ -18,15 +21,19 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
       obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hΩ₁, hto_rv⟩ :=
         rvalue_sim hrv hinv hD
       rw [← hΩ₁] at hacc hwr
-      obtain ⟨hcore₁, hacyc₁⟩ := hinv₁
+      have hcore₁ := hinv₁.1
+      have hclosed₁ :
+          Env.ClosedCycles (Env.consAnonList [v_rv] Ω₁) := hinv₁.2
       obtain ⟨hwf₁, hanon₁⟩ := hcore₁
       obtain ⟨i, Pi⟩ := π_dest
       obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest, hup⟩ :=
-        access_toBC_mut_held (held := [v_rv]) hwf₁ hacc
+        access_toBC_mut_held (held := [v_rv]) hwf₁
+          (Env.ClosedCycles.tail_consAnon hclosed₁) hacc
       cases hpl with
       | base hfind hlook_dest hpe =>
-          obtain ⟨Pi₀, hπ, hread_dest⟩ :=
-            place_mut_read hpe rfl
+          rcases place_mut_read hpe rfl with
+            ⟨Pi₀, hπ, hread_dest⟩ | hcyc
+          case inr => exact absurd hcyc hacc.cycle_not_mem
           simp only [BC.Path.mk.injEq, List.nil_append] at hπ
           obtain ⟨rfl, rfl⟩ := hπ
           have hlookHeld :
@@ -68,12 +75,6 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
             hwf₁.allLive
               (⟨.anon, .bot (.lit .bool)⟩, v_rv)
               (by simp [Env.consAnonList, Env.consAnon])
-          have hsafeShape : v_rv.toBC.AssignmentSafe := by
-            rw [hto_rv.toBC_eq]
-            exact hrv.result_assignmentSafe
-          have hsafe_rv : v_rv.AssignmentSafe :=
-            Value.assignmentSafe_of_wellFormed
-            hwf₁.lftWf hwf_v hal_v hsafeShape
           obtain ⟨Ω_b, hbot⟩ :=
             writeExists_of_place
               (.base hfind hlook_dest hpe)
@@ -92,17 +93,8 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
             exact wf_move_relocate hwf₁ hplHeld
               hto_dest hbotHeld
               (Env.UnfoldedPath.consAnonList (held := [v_rv]) hup)
-              hacc.bot_not_mem
-          have hacycMoved :
-              (Env.consAnon v_dest
-                (Env.consAnon v_rv Ω_b)).BorrowAcyclic := by
-            change
-              (Env.consAnon v_dest
-                (Env.consAnonList [v_rv] Ω_b)).BorrowAcyclic
-            exact hacyc₁.move_relocate hplHeld hbotHeld
+              hacc.bot_not_mem hacc.cycle_not_mem
           have hwfSwapped := hwfMoved.swap_heads
-          have hacycSwapped :=
-            hacycMoved.swap_heads
           cases hwl with
           | @base old_new out_new hlook_new
               hwrite_new hΩ₂ =>
@@ -160,16 +152,11 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                             i_l out_bot).symm)
                   have hwfRestored :=
                     wf_move_restore hwfSwapped hlookNew
-                      hreadNew hto_rv hsafe_rv
+                      hreadNew hto_rv
                       (BC.Compat.toShape hcompat).symm
-                      hrestore hacc.bot_not_mem hacc.var_not_mem
+                      hrestore hacc.bot_not_mem
                       (Value.UnfoldedPath.write hwrite_new
                         (hup _ hlook_dest))
-                  have hacycRestored :=
-                    hacycSwapped.move_restore
-                      hwfSwapped hwfRestored hlookNew
-                      hreadNew hsafe_rv hrestore
-                      hacc.bot_not_mem
                   refine ⟨
                     (Ω₁.update i_l out_new).pushAnon
                       τ_dest v_dest,
@@ -180,15 +167,42 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                       (EnvWrite.base hlook_new hwrite_new rfl)
                       rfl,
                     ?_, by simpa using hΩ₂⟩
+                  have hclosedDest : Value.ClosedCycles v_dest :=
+                    Env.ClosedCycles.envRead hclosed₁ hreadHeld
+                      (by simpa using hacc.cycle_not_mem)
+                  have hclosedRv : Value.ClosedCycles v_rv :=
+                    Env.ClosedCycles.head_consAnon hclosed₁
+                  have hclosedUpdated :
+                      Env.ClosedCycles (Ω₁.update i_l out_new) :=
+                    Env.ClosedCycles.writeAt
+                      (Env.ClosedCycles.tail_consAnon hclosed₁)
+                      hlook_dest hwrite_new hclosedRv
+                      hacc.cycle_not_mem
+                  have hclosedOut :
+                      Env.ClosedCycles
+                        ((Ω₁.update i_l out_new).pushAnon
+                          τ_dest v_dest) := by
+                    have hcons :
+                        Env.ClosedCycles
+                          (Env.consAnon v_dest
+                            (Ω₁.update i_l out_new)) :=
+                      Env.ClosedCycles.consAnon
+                        hclosedUpdated hclosedDest
+                    intro π_l vis ℓ α τ_f τs hreadLoan
+                    obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hpre⟩ :=
+                      hcons hreadLoan.pushAnon_to_consAnon
+                    exact ⟨π_b, β, τ_p, τ_c, v_c,
+                      hborrow.consAnon_to_pushAnon, hpre⟩
                   exact ⟨⟨
                     Env.WellFormedAndLive.pushAnon_of_consAnon
                       hwfRestored,
                     Env.AnonDroppable.pushAnon
                       (hanon₁.write_place
                         (.base hfind hlook_dest hpe)
+                        hacc.cycle_not_mem
                         (EnvWrite.base hlook_new
                           hwrite_new rfl))
                       hforget_dest⟩,
-                    hacycRestored.pushAnon_of_consAnon⟩
+                    hclosedOut⟩
 
 end BorrowCheck.LLBCA

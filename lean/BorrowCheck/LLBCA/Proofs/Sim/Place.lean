@@ -31,6 +31,10 @@ theorem read_write_exists {v r : Value} {P : PathElems}
       intro nv
       obtain ⟨out', hw⟩ := ih nv
       exact ⟨_, .deadShrBorrow hv hp rfl hw⟩
+  | cyclicMutBorrow hv hp _ ih =>
+      intro nv
+      obtain ⟨out', hw⟩ := ih nv
+      exact ⟨_, .cyclicMutBorrow hv hp rfl hw⟩
   | virtualMutLoan hv hp _ ih =>
       intro nv
       obtain ⟨out', hw⟩ := ih nv
@@ -175,32 +179,49 @@ theorem WriteRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
           obtain ⟨v₁, hleft, hright⟩ := ih hinner
           exact ⟨v₁, .fieldAdt hv hlookup rfl hleft, hright⟩
 
+/-- The root a `mut`/`noShrDeref` place evaluation ends up in: either the
+    starting value itself, or — after `PlaceProj-CyclicMutableLoan` jumped to the
+    matching cyclic mutable borrow — some other environment-reachable value.
+
+    `PlaceProj-CyclicMutableLoan` carries no capability guard (the place holding
+    a cyclic mutable loan must stay writable through to the value parked in its
+    borrow), so unlike `PlaceProj-Deref-SharedBorrow` it is *not* excluded at
+    `mut`, and a mutable place evaluation genuinely need not stay in its own
+    root. -/
+def PlaceRoot (Ω : Env) (π : Path) (v : Value) (π₀ : Path) (v₀ : Value) : Prop :=
+  (π₀ = π ∧ v₀ = v) ∨ EnvRead Ω π₀ v₀
+
 theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
     k = .mut ∨ k = .noShrDeref →
-      ∃ Pi : PathElems,
-        π' = ⟨π.pos, π.projs ++ Pi⟩ ∧ WriteRead v Pi v' := by
+      ∃ (π₀ : Path) (v₀ : Value) (Pi : PathElems),
+        PlaceRoot Ω π v π₀ v₀ ∧
+        π' = ⟨π₀.pos, π₀.projs ++ Pi⟩ ∧ WriteRead v₀ Pi v' := by
   induction h with
   | base hP hv =>
       intro _
       subst hv
-      exact ⟨[], by simp, .base rfl rfl⟩
+      exact ⟨_, _, [], Or.inl ⟨rfl, rfl⟩, by simp, .base rfl rfl⟩
   | @derefBox π π' v v₀ v' P Q k hv hP _ ih =>
       intro hk
-      obtain ⟨Pi, hπ, hread⟩ := ih hk
-      exact ⟨.deref :: Pi, by
-        rw [hπ]
-        simp [List.append_assoc],
-        .derefBox hv rfl hread⟩
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · exact ⟨_, _, .deref :: Pi, Or.inl ⟨rfl, rfl⟩, by
+          rw [hπ]
+          simp [List.append_assoc],
+          .derefBox hv rfl hread⟩
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | @derefMutBorrow π π' v v_c v' ℓ α₀ α τ_p P Q k
       hv hP _ _ ih =>
       intro hk
-      obtain ⟨Pi, hπ, hread⟩ := ih hk
-      exact ⟨.deref :: Pi, by
-        rw [hπ]
-        simp [List.append_assoc],
-        .derefMutBorrow hv rfl hread⟩
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · exact ⟨_, _, .deref :: Pi, Or.inl ⟨rfl, rfl⟩, by
+          rw [hπ]
+          simp [List.append_assoc],
+          .derefMutBorrow hv rfl hread⟩
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | derefMutBorrowDerefCapa _ _ hkcap _ _ _ =>
       intro hk
       rcases hk with rfl | rfl
@@ -225,74 +246,198 @@ theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
       intro hk
       rcases hk with rfl | rfl
       · exact (hkne rfl).elim
-      · obtain ⟨Pi, hπ, hread⟩ := ih (Or.inr rfl)
-        exact ⟨.loan :: Pi, by
-          rw [hπ]
-          simp [List.append_assoc],
-          .shrLoan hv rfl hread⟩
+      · obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih (Or.inr rfl)
+        rcases hsrc with ⟨rfl, rfl⟩ | henv
+        · exact ⟨_, _, .loan :: Pi, Or.inl ⟨rfl, rfl⟩, by
+            rw [hπ]
+            simp [List.append_assoc],
+            .shrLoan hv rfl hread⟩
+        · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | enterVirtualMutLoan _ hallow _ _ =>
       intro hk
       rcases hk with rfl | rfl
       · simp at hallow
       · simp at hallow
+  | cyclicMutLoan hv hread _ ih =>
+      /- The jump: place evaluation continues from the matching cyclic mutable
+         borrow's retained value, so the reached root is that borrow's content,
+         which the rule's own `EnvRead` premise makes environment-reachable. -/
+      intro hk
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hwr⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · refine ⟨_, _, Pi, Or.inr ?_, hπ, hwr⟩
+        exact hread.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hwr⟩
   | @enterFakeMutLoan π π' v v₀ v' α P k hv _ ih =>
       intro hk
-      obtain ⟨Pi, hπ, hread⟩ := ih hk
-      exact ⟨.loan :: Pi, by
-        rw [hπ]
-        simp [List.append_assoc],
-        .fakeMutLoan hv rfl hread⟩
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · exact ⟨_, _, .loan :: Pi, Or.inl ⟨rfl, rfl⟩, by
+          rw [hπ]
+          simp [List.append_assoc],
+          .fakeMutLoan hv rfl hread⟩
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | @enterVirtualBottom π π' v v₀ v' τ P k hv _ ih =>
       intro hk
-      obtain ⟨Pi, hπ, hread⟩ := ih hk
-      exact ⟨.bot :: Pi, by
-        rw [hπ]
-        simp [List.append_assoc],
-        .virtualBottom hv rfl hread⟩
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · exact ⟨_, _, .bot :: Pi, Or.inl ⟨rfl, rfl⟩, by
+          rw [hπ]
+          simp [List.append_assoc],
+          .virtualBottom hv rfl hread⟩
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | @fieldTuple π π' v v_i v' vs i P Q k
       hv hlookup hP _ ih =>
       intro hk
-      obtain ⟨Pi, hπ, hread⟩ := ih hk
-      exact ⟨.field i :: Pi, by
-        rw [hπ]
-        simp [List.append_assoc],
-        .fieldTuple hv hlookup rfl hread⟩
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · exact ⟨_, _, .field i :: Pi, Or.inl ⟨rfl, rfl⟩, by
+          rw [hπ]
+          simp [List.append_assoc],
+          .fieldTuple hv hlookup rfl hread⟩
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | @fieldAdt π π' v v_i v' T n? cons αs τs vs i P Q k
       hv hlookup hP _ ih =>
       intro hk
-      obtain ⟨Pi, hπ, hread⟩ := ih hk
-      exact ⟨.field i :: Pi, by
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · exact ⟨_, _, .field i :: Pi, Or.inl ⟨rfl, rfl⟩, by
+          rw [hπ]
+          simp [List.append_assoc],
+          .fieldAdt hv hlookup rfl hread⟩
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
+
+/-- **A writable place evaluation either stays `WriteRead`-reachable inside its
+    own root, or its result path goes through a `cycle` projection.**
+
+    The `PlaceRoot` form of `placeEval_writeRead` above says *where* the
+    evaluation ended up; this form says instead that a jump is always visible in
+    the resulting path.  Callers whose path comes from a BC access — which has
+    no `cycle` rule — discharge the second disjunct with
+    `BC.EnvAccess.cycle_not_mem`. -/
+theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
+    {v v' : Value} {P : BC.Projs} {k : Capa}
+    (h : PlaceEval Γ Ω π v P k v' π') :
+    k = .mut ∨ k = .noShrDeref →
+      (∃ Pi : PathElems,
+        π' = ⟨π.pos, π.projs ++ Pi⟩ ∧ WriteRead v Pi v') ∨
+      PathElem.cycle ∈ π'.projs := by
+  induction h with
+  | base hP hv =>
+      intro _
+      subst hv
+      exact Or.inl ⟨[], by simp, .base rfl rfl⟩
+  | derefBox hv hP _ ih =>
+      intro hk
+      rcases ih hk with ⟨Pi, hπ, hread⟩ | hcyc
+      · exact Or.inl ⟨.deref :: Pi, by
+          rw [hπ]; simp [List.append_assoc], .derefBox hv rfl hread⟩
+      · exact Or.inr hcyc
+  | derefMutBorrow hv hP _ _ ih =>
+      intro hk
+      rcases ih hk with ⟨Pi, hπ, hread⟩ | hcyc
+      · exact Or.inl ⟨.deref :: Pi, by
+          rw [hπ]; simp [List.append_assoc], .derefMutBorrow hv rfl hread⟩
+      · exact Or.inr hcyc
+  | derefMutBorrowDerefCapa _ _ hkcap _ _ _ =>
+      intro hk
+      rcases hk with rfl | rfl
+      · simp at hkcap
+      · simp at hkcap
+  | derefShrBorrow _ _ _ hallow _ _ =>
+      intro hk
+      rcases hk with rfl | rfl
+      · simp at hallow
+      · simp at hallow
+  | enterDeadMutBorrow _ hallow _ _ =>
+      intro hk
+      rcases hk with rfl | rfl
+      · simp at hallow
+      · simp at hallow
+  | enterDeadShrBorrow _ hallow _ _ =>
+      intro hk
+      rcases hk with rfl | rfl
+      · simp at hallow
+      · simp at hallow
+  | enterSharedLoan hv hkne _ ih =>
+      intro hk
+      rcases hk with rfl | rfl
+      · exact (hkne rfl).elim
+      · rcases ih (Or.inr rfl) with ⟨Pi, hπ, hread⟩ | hcyc
+        · exact Or.inl ⟨.loan :: Pi, by
+            rw [hπ]; simp [List.append_assoc], .shrLoan hv rfl hread⟩
+        · exact Or.inr hcyc
+  | enterVirtualMutLoan _ hallow _ _ =>
+      intro hk
+      rcases hk with rfl | rfl
+      · simp at hallow
+      · simp at hallow
+  | @cyclicMutLoan π π_b π' v v_c v' vis ℓ α β τ_p τ_bc τ_f τ_seq P k
+      hv hread _ ih =>
+      intro hk
+      rcases ih hk with ⟨Pi, hπ, _⟩ | hcyc
+      · refine Or.inr ?_
         rw [hπ]
-        simp [List.append_assoc],
-        .fieldAdt hv hlookup rfl hread⟩
+        simp
+      · exact Or.inr hcyc
+  | enterFakeMutLoan hv _ ih =>
+      intro hk
+      rcases ih hk with ⟨Pi, hπ, hread⟩ | hcyc
+      · exact Or.inl ⟨.loan :: Pi, by
+          rw [hπ]; simp [List.append_assoc], .fakeMutLoan hv rfl hread⟩
+      · exact Or.inr hcyc
+  | enterVirtualBottom hv _ ih =>
+      intro hk
+      rcases ih hk with ⟨Pi, hπ, hread⟩ | hcyc
+      · exact Or.inl ⟨.bot :: Pi, by
+          rw [hπ]; simp [List.append_assoc], .virtualBottom hv rfl hread⟩
+      · exact Or.inr hcyc
+  | @fieldTuple π π' v v_i v' vs i P Q k hv hlookup hP _ ih =>
+      intro hk
+      rcases ih hk with ⟨Pi, hπ, hread⟩ | hcyc
+      · exact Or.inl ⟨.field i :: Pi, by
+          rw [hπ]; simp [List.append_assoc],
+          .fieldTuple hv hlookup rfl hread⟩
+      · exact Or.inr hcyc
+  | @fieldAdt π π' v v_i v' T n? cons αs τs vs i P Q k hv hlookup hP _ ih =>
+      intro hk
+      rcases ih hk with ⟨Pi, hπ, hread⟩ | hcyc
+      · exact Or.inl ⟨.field i :: Pi, by
+          rw [hπ]; simp [List.append_assoc],
+          .fieldAdt hv hlookup rfl hread⟩
+      · exact Or.inr hcyc
 
 theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
     k = .mut →
-      ∃ Pi : PathElems,
-        π' = ⟨π.pos, π.projs ++ Pi⟩ ∧ Read v Pi v' := by
+      ∃ (π₀ : Path) (v₀ : Value) (Pi : PathElems),
+        PlaceRoot Ω π v π₀ v₀ ∧
+        π' = ⟨π₀.pos, π₀.projs ++ Pi⟩ ∧ Read v₀ Pi v' := by
   induction h with
   | base hP hv =>
       intro _
-      refine ⟨[], ?_, ?_⟩
-      · subst hv
-        simp
-      · subst hv
-        exact .base rfl rfl
+      subst hv
+      exact ⟨_, _, [], Or.inl ⟨rfl, rfl⟩, by simp, .base rfl rfl⟩
   | @derefBox π π' v v₀ v' P Q k hv hP _ ih =>
       intro hk
-      obtain ⟨Pi, hπ, hread⟩ := ih hk
-      refine ⟨PathElem.deref :: Pi, ?_, .derefBox hv rfl hread⟩
-      rw [hπ]
-      simp [List.append_assoc]
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · refine ⟨_, _, PathElem.deref :: Pi, Or.inl ⟨rfl, rfl⟩, ?_,
+          .derefBox hv rfl hread⟩
+        rw [hπ]
+        simp [List.append_assoc]
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | @derefMutBorrow π π' v v_c v' ℓ α₀ α τ_p P Q k
       hv hP _ _ ih =>
       intro hk
-      obtain ⟨Pi, hπ, hread⟩ := ih hk
-      refine ⟨PathElem.deref :: Pi, ?_, .derefMutBorrow hv rfl hread⟩
-      rw [hπ]
-      simp [List.append_assoc]
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · refine ⟨_, _, PathElem.deref :: Pi, Or.inl ⟨rfl, rfl⟩, ?_,
+          .derefMutBorrow hv rfl hread⟩
+        rw [hπ]
+        simp [List.append_assoc]
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | derefMutBorrowDerefCapa _ _ hkcap _ _ _ =>
       intro hk
       rw [hk] at hkcap
@@ -324,34 +469,66 @@ theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
       rcases hk with hk | ⟨β, hk⟩
       · cases hk
       · cases hk
+  | cyclicMutLoan hv hread _ ih =>
+      /- See `placeEval_writeRead`: this is the environment jump. -/
+      intro hk
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hrd⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · refine ⟨_, _, Pi, Or.inr ?_, hπ, hrd⟩
+        exact hread.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hrd⟩
   | @enterFakeMutLoan π π' v v₀ v' α P k hv _ ih =>
       intro hk
-      obtain ⟨Pi, hπ, hread⟩ := ih hk
-      refine ⟨PathElem.loan :: Pi, ?_, .fakeMutLoan hv rfl hread⟩
-      rw [hπ]
-      simp [List.append_assoc]
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · refine ⟨_, _, PathElem.loan :: Pi, Or.inl ⟨rfl, rfl⟩, ?_,
+          .fakeMutLoan hv rfl hread⟩
+        rw [hπ]
+        simp [List.append_assoc]
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | @enterVirtualBottom π π' v v₀ v' τ P k hv _ ih =>
       intro hk
-      obtain ⟨Pi, hπ, hread⟩ := ih hk
-      refine ⟨PathElem.bot :: Pi, ?_, .bot hv rfl hread⟩
-      rw [hπ]
-      simp [List.append_assoc]
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · refine ⟨_, _, PathElem.bot :: Pi, Or.inl ⟨rfl, rfl⟩, ?_,
+          .bot hv rfl hread⟩
+        rw [hπ]
+        simp [List.append_assoc]
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | @fieldTuple π π' v v_i v' vs i P Q k
       hv hlookup hP _ ih =>
       intro hk
-      obtain ⟨Pi, hπ, hread⟩ := ih hk
-      refine ⟨PathElem.field i :: Pi, ?_,
-        .fieldTuple hv hlookup rfl hread⟩
-      rw [hπ]
-      simp [List.append_assoc]
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · refine ⟨_, _, PathElem.field i :: Pi, Or.inl ⟨rfl, rfl⟩, ?_,
+          .fieldTuple hv hlookup rfl hread⟩
+        rw [hπ]
+        simp [List.append_assoc]
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | @fieldAdt π π' v v_i v' T n? cons αs τs vs i P Q k
       hv hlookup hP _ ih =>
       intro hk
-      obtain ⟨Pi, hπ, hread⟩ := ih hk
-      refine ⟨PathElem.field i :: Pi, ?_,
-        .fieldAdt hv hlookup rfl hread⟩
-      rw [hπ]
-      simp [List.append_assoc]
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · refine ⟨_, _, PathElem.field i :: Pi, Or.inl ⟨rfl, rfl⟩, ?_,
+          .fieldAdt hv hlookup rfl hread⟩
+        rw [hπ]
+        simp [List.append_assoc]
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
+
+/-- Whatever root a mutable place evaluation reaches, the resulting place is
+    environment-reachable. -/
+theorem placeEval_mut_envRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
+    {v v' : Value} {P : BC.Projs} {k : Capa}
+    (hstart : EnvRead Ω π v)
+    (h : PlaceEval Γ Ω π v P k v' π') (hk : k = .mut) :
+    EnvRead Ω π' v' := by
+  obtain ⟨π₀, v₀, Pi, hsrc, rfl, hread⟩ := placeEval_mut_read h hk
+  rcases hsrc with ⟨rfl, rfl⟩ | henv
+  · obtain ⟨pos, projs⟩ := π₀
+    exact hstart.append hread
+  · obtain ⟨pos, projs⟩ := π₀
+    exact henv.append hread
 
 theorem writeExists_of_place {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {v : Value} {i : Nat} {Pi : PathElems}
@@ -359,15 +536,14 @@ theorem writeExists_of_place {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     ∀ nv, ∃ Ω', EnvWrite Ω ⟨i, Pi⟩ nv Ω' := by
   intro nv
   cases h with
-  | base hfind hlook hpe =>
-      obtain ⟨Pi', hπ, hread⟩ := placeEval_mut_read hpe rfl
-      simp only [Path.mk.injEq, List.nil_append] at hπ
-      obtain ⟨hpos, hPi⟩ := hπ
-      subst hpos
-      subst hPi
-      obtain ⟨out, hw⟩ := read_write_exists hread nv
-      exact ⟨_, .base hlook hw rfl⟩
-
+  | @base i₀ v₀ hfind hlook hpe =>
+      have hstart : EnvRead Ω ⟨i₀, []⟩ v₀ :=
+        EnvRead.base hlook (.base rfl rfl)
+      have hreach := placeEval_mut_envRead hstart hpe rfl
+      cases hreach with
+      | base hlook' hread' =>
+          obtain ⟨out, hw⟩ := read_write_exists hread' nv
+          exact ⟨_, .base hlook' hw rfl⟩
 theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx}
     {τ_v τ : BC.Value}
     (hD : D.WellFormed) (hwf : BC.Value.WellFormed D Δ.toBC τ_v)

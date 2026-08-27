@@ -30,6 +30,7 @@ def PathElem.fmt : PathElem → String
   | .loan => "↓"
   | .bot => "↓₍bot₎"
   | .var => "↓₍var₎"
+  | .cycle => "*₍cycle₎"
   | .field i => s!".{i}"
 
 def Path.fmt (p : Path) : String :=
@@ -152,6 +153,7 @@ private def projDelabFmt : PathElem → String
   | .loan => "↓"
   | .bot => "↓₍bot₎"
   | .var => "↓₍var₎"
+  | .cycle => "*₍cycle₎"
   | .field i => s!".{i}"
 
 private def pathDelabFmt (var : Nat) (projs : List PathElem) : String :=

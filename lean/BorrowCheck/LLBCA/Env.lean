@@ -39,6 +39,24 @@ inductive Value where
   /-- Dead mutable borrow `DMB α? (τ_p | τ_c) v?`. -/
   | deadMutBorrow :
       Option Lifetime → BC.Value → BC.Value → Option Value → Value
+  /-- Cyclic mutable loan `CML vis ℓ α? τ_f τs`: the loan half of a *cyclic*
+      pair, produced by `ReorgEnd-MutableBorrow-Cyclic` when a mutable loan sits
+      inside its own mutable borrow.  It stores no value: the value that belongs
+      here is the content of the matching cyclic mutable borrow, which place
+      evaluation reaches through `PlaceProj-CyclicMutableLoan`.  Unlike `ML` it
+      carries no initial lifetime (the borrow has ended) and its current
+      lifetime is optional. -/
+  | cyclicMutLoan :
+      Bool → LoanId → Option Lifetime → BC.Value → List BC.Value → Value
+  /-- Cyclic mutable borrow `CMB ℓ β? (τ_p | τ_c) v_cur`: the borrow half of a
+      cyclic pair.  It is exactly a dead mutable borrow that still holds its
+      value: it stores an optional (always dead) lifetime and its exact BC
+      promise/current types, and **BC sees only those** — the retained LLBCα
+      value `v_cur` is hidden from BC.  The path judgements enter `v_cur` through
+      the dedicated `PathElem.cycle` projection, while place evaluation may not
+      (the borrow has ended). -/
+  | cyclicMutBorrow :
+      LoanId → Option Lifetime → BC.Value → BC.Value → Value → Value
   /-- Virtual mutable loan `VML α₀ α v τ_f τs`. -/
   | virtualMutLoan :
       Lifetime → Lifetime → Value → BC.Value → List BC.Value → Value
@@ -73,6 +91,8 @@ def Value.loans : Value → List LoanId
   | .mutBorrow ℓ _ _ _ v_cur => ℓ :: v_cur.loans
   | .deadMutBorrow _ _ _ none => []
   | .deadMutBorrow _ _ _ (some v) => v.loans
+  | .cyclicMutLoan _ ℓ _ _ _ => [ℓ]
+  | .cyclicMutBorrow ℓ _ _ _ v_cur => ℓ :: v_cur.loans
   | .virtualMutLoan _ _ v _ _ => v.loans
   | .fakeMutLoan _ v => v.loans
   | .shrLoan ℓ _ v => ℓ :: v.loans
@@ -93,6 +113,28 @@ end
 def Value.loanSet (v : Value) : Finset LoanId :=
   v.loans.toFinset
 
+/-- The identifier of the *loan* a value is, if it is one.
+
+    Mutable loans, cyclic mutable loans and shared loans all live in the same
+    namespace: an identifier designates at most one loan, of one kind. -/
+def Value.loanId : Value → Option LoanId
+  | .mutLoan _ ℓ _ _ _ _ => some ℓ
+  | .cyclicMutLoan _ ℓ _ _ _ => some ℓ
+  | .shrLoan ℓ _ _ => some ℓ
+  | _ => none
+
+/-- The identifier of the *mutable borrow* a value is, if it is one.
+
+    Ordinary and cyclic mutable borrows share one namespace.  Shared borrows are
+    deliberately excluded: several shared borrows may name the same shared loan.
+    A shared borrow can still not share its identifier with a mutable borrow,
+    because both would have to designate a loan of their own kind and
+    `Value.loanId` is unique. -/
+def Value.mutBorrowId : Value → Option LoanId
+  | .mutBorrow ℓ _ _ _ _ => some ℓ
+  | .cyclicMutBorrow ℓ _ _ _ _ => some ℓ
+  | _ => none
+
 /-- The singleton set of an optional lifetime, or the empty set for `none`. -/
 def optionalLifetimeSet : Option Lifetime → Finset Lifetime
   | none => ∅
@@ -112,6 +154,11 @@ def Value.lifetimes : Value → Finset Lifetime
       optionalLifetimeSet α ∪ τ_p.lifetimes ∪ τ_c.lifetimes
   | .deadMutBorrow α τ_p τ_c (some v) =>
       optionalLifetimeSet α ∪ τ_p.lifetimes ∪ τ_c.lifetimes ∪ v.lifetimes
+  | .cyclicMutLoan _ _ α τ_f τs =>
+      optionalLifetimeSet α ∪ τ_f.lifetimes ∪
+        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
+  | .cyclicMutBorrow _ β τ_p τ_c v =>
+      optionalLifetimeSet β ∪ τ_p.lifetimes ∪ τ_c.lifetimes ∪ v.lifetimes
   | .virtualMutLoan α₀ α v τ_f τs =>
       {α₀, α} ∪
         v.lifetimes ∪ τ_f.lifetimes ∪
@@ -203,6 +250,8 @@ attribute [typst "ttuple" [true] false] Value.tuple
 attribute [typst "avml" [true, true, true, true, true, true]] Value.mutLoan
 attribute [typst "avmb" [true, true, true, true, true]] Value.mutBorrow
 attribute [typst "avdmb" [true, true, true, true]] Value.deadMutBorrow
+attribute [typst "avcml" [true, true, true, true, true]] Value.cyclicMutLoan
+attribute [typst "avcmb" [true, true, true, true, true]] Value.cyclicMutBorrow
 attribute [typst "avvml" [true, true, true, true, true]] Value.virtualMutLoan
 attribute [typst "avfml" [true, true]] Value.fakeMutLoan
 attribute [typst "avsl" [true, true, true]] Value.shrLoan

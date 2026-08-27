@@ -42,6 +42,8 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case shrBorrow => intros; trivial
   case deadShrBorrow => intros; trivial
   case mutLoan => intros; trivial
+  case cyclicMutLoan => intros; trivial
+  case cyclicMutBorrow => intros; trivial
   case virtualMutLoan => intros; trivial
   case fakeMutLoan => intros; trivial
   case virtualMutLoanDeadLeft => intros; trivial
@@ -116,6 +118,32 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
              Forgettable-MutableLoan. -/
           simp only [Value.toBC]
           exact bcForgettable_mutLoan_inv hbc
+  case cyclicMutLoan =>
+      intros
+      subst_vars
+      rename_i inside vis ℓ β τ_f τ_seq hbc
+      cases vis with
+      | true =>
+          /- ToBc-CyclicMutLoan-Visible: the BC image is the latest future view
+             wrapped in a BC mutable loan, which is exactly what
+             Forgettable-CyclicMutableLoan already provides. -/
+          simp only [Value.toBC]
+          exact hbc
+      | false =>
+          /- ToBc-CyclicMutLoan-Hidden: the loan vanishes from the BC view, so
+             the image is the latest future view alone; strip the wrapper by
+             inverting BC's Forgettable-MutableLoan. -/
+          simp only [Value.toBC]
+          exact bcForgettable_mutLoan_inv hbc
+  case cyclicMutBorrow =>
+      intros
+      subst_vars
+      /- ToBc-CyclicMutBorrow: BC sees a mutable borrow at the *empty* lifetime
+         built from the stored types, and `LftCtx.kill Γ ∅ = Γ`, so
+         `Forgettable-CyclicMutableBorrow`'s `τ_c ≤ τ_p` premise is exactly
+         BC's `Forgettable-MutableBorrow-Endable` premise. -/
+      simp only [Value.toBC]
+      exact .mutBorrowEndable rfl (by assumption)
   case virtualMutLoan =>
       intros
       subst_vars

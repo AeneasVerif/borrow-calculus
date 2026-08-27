@@ -15,6 +15,9 @@ def Value.toBC : Value → BC.Value
   | .mutLoan false _ _ _ τ_f τs => latestFuture τ_f τs
   | .mutBorrow _ _ α τ_p v_c => .mutBorrow α τ_p v_c.toBC
   | .deadMutBorrow α τ_p τ_c _ => .mutBorrow α τ_p τ_c
+  | .cyclicMutLoan true _ α τ_f τs => .mutLoan α (latestFuture τ_f τs)
+  | .cyclicMutLoan false _ _ τ_f τs => latestFuture τ_f τs
+  | .cyclicMutBorrow _ β τ_p τ_c _ => .mutBorrow β τ_p τ_c
   | .virtualMutLoan _ α _ τ_f τs => .mutLoan (some α) (latestFuture τ_f τs)
   | .fakeMutLoan α v => .mutLoan α v.toBC
   | .shrLoan _ α v => .shrLoan α v.toBC
@@ -105,6 +108,27 @@ inductive ToBC : Value → BC.Value → Prop where
       v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
       τ = .mutLoan (some α) (latestFuture τ_f τ_seq) →
       ToBC v τ
+  /-- ToBc-CyclicMutLoan-Visible -/
+  | cyclicMutLoanVisible : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
+      {α : Option Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value},
+      v = .cyclicMutLoan true ℓ α τ_f τ_seq →
+      τ = .mutLoan α (latestFuture τ_f τ_seq) →
+      ToBC v τ
+  /-- ToBc-CyclicMutLoan-Hidden -/
+  | cyclicMutLoanHidden : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
+      {α : Option Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value},
+      v = .cyclicMutLoan false ℓ α τ_f τ_seq →
+      τ = latestFuture τ_f τ_seq →
+      ToBC v τ
+  /-- ToBc-CyclicMutBorrow: the borrow has ended, so BC sees a mutable borrow at
+      its stored (always dead) lifetime, built from the *stored* types.  The
+      retained value `v_c` is hidden from BC, exactly as for a dead mutable
+      borrow. -/
+  | cyclicMutBorrow : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
+      {β : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value},
+      v = .cyclicMutBorrow ℓ β τ_p τ_c v_c →
+      τ = .mutBorrow β τ_p τ_c →
+      ToBC v τ
   | fakeMutLoan : ∀ {v : Value} {τ : BC.Value}
       {α : Option Lifetime} {v_inner : Value} {τ_inner : BC.Value},
       v = .fakeMutLoan α v_inner →
@@ -149,6 +173,9 @@ attribute [docRule "MutLoan-Hidden"] ToBC.mutLoanHidden
 attribute [docRule "MutBorrow"] ToBC.mutBorrow
 attribute [docRule "DeadMutBorrow"] ToBC.deadMutBorrow
 attribute [docRule "VirtualMutLoan"] ToBC.virtualMutLoan
+attribute [docRule "CyclicMutLoan-Visible"] ToBC.cyclicMutLoanVisible
+attribute [docRule "CyclicMutLoan-Hidden"] ToBC.cyclicMutLoanHidden
+attribute [docRule "CyclicMutBorrow"] ToBC.cyclicMutBorrow
 attribute [docRule "FakeMutableLoan"] ToBC.fakeMutLoan
 attribute [docRule "SharedLoan"] ToBC.shrLoan
 attribute [docRule "SharedBorrow"] ToBC.shrBorrow

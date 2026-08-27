@@ -310,6 +310,17 @@ theorem PlaceEval.mutBorrowReloc_out
         ih (hrel.append .loan)
       exact ⟨ρ', hrel',
         PlaceEval.enterFakeMutLoan hv hpe'⟩
+  | cyclicMutLoan hv hread_b _ ih =>
+      /- The environment jump: relocate the read of the matching cyclic mutable
+         borrow (which `MutRead` never descends into) and continue at
+         `π_b ++ [cycle]`, exactly as for `PlaceProj-Deref-SharedBorrow`. -/
+      obtain ⟨ρ_b, hrel_b, hread_b'⟩ :=
+        mutBorrowReloc_out_simple hlook hreadV hwrite
+          ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩
+          hread_b
+      obtain ⟨ρ', hrel', hpe'⟩ := ih (hrel_b.append .cycle)
+      exact ⟨ρ', hrel',
+        PlaceEval.cyclicMutLoan hv hread_b' hpe'⟩
   | enterVirtualBottom hv hinner ih =>
       obtain ⟨ρ', hrel', hpe'⟩ :=
         ih (hrel.append .bot)
@@ -878,16 +889,16 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
       EnvWrite Ω ⟨i, Pi⟩
         (.mutLoan true ℓ α α τ_p []) Ω')
     (hpath : Env.UnfoldedPath Ω ⟨i, Pi⟩) :
-    PathElem.bot ∉ Pi →
+    PathElem.bot ∉ Pi → PathElem.cycle ∉ Pi →
     WellFormedVal D Δ Γ
       (.mutBorrow ℓ α (some β) τ_p v_c) Ω' := by
-  intro hnoBot
+  intro hnoBot hnoCycle
   cases hpl with
   | base hfind hlook hpe =>
-      obtain ⟨Pi₀, hpath, hreadV⟩ :=
-        place_mut_read hpe rfl
-      simp only [Path.mk.injEq, List.nil_append] at hpath
-      obtain ⟨rfl, rfl⟩ := hpath
+      rcases place_mut_read hpe rfl with ⟨Pi₀, hpath', hreadV⟩ | hcyc
+      case inr => exact absurd hcyc hnoCycle
+      simp only [Path.mk.injEq, List.nil_append] at hpath'
+      obtain ⟨rfl, rfl⟩ := hpath'
       cases hwrite with
       | @base old out hlook' hwriteValue hΩ =>
           change Ω.lookup i = some old at hlook'
@@ -958,6 +969,84 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
           have hfreshSet : ℓ ∉ Ω.loanSet := by
             unfold Env.FreshLoan at hfresh
             simpa [Env.loanSet] using hfresh
+          have hloanMem : ∀ {r : Value} {k : LoanId},
+              r.loanId = some k → k ∈ r.loanSet := by
+            intro r k hid
+            rcases Value.loanId_eq_some_iff.mp hid with
+              ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ |
+                ⟨_, _, rfl⟩ <;>
+              simp [Value.loanSet, Value.loans]
+          have hborrowMem : ∀ {r : Value} {k : LoanId},
+              r.mutBorrowId = some k → k ∈ r.loanSet := by
+            intro r k hid
+            rcases Value.mutBorrowId_eq_some_iff.mp hid with
+              ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ <;>
+              simp [Value.loanSet, Value.loans]
+          /- Every loan reachable after the relocation is either the freshly
+             written mutable loan or the relocation of a loan of `Ω`.  The
+             cyclic and shared cases are `simple`: no path enters them. -/
+          have loanSplit : ∀ {ρ : Path} {r : Value} {k : LoanId},
+              EnvRead
+                (Env.consAnon
+                  (.mutBorrow ℓ α (some β) τ_p v_c)
+                  (Ω.update i out)) ρ r →
+              r.loanId = some k →
+              (ρ = ⟨i + 1, Pi⟩ ∧ k = ℓ) ∨
+              (∃ source,
+                MutBorrowRelocated i Pi source ρ ∧
+                EnvRead Ω source r) := by
+            intro ρ r k hread hid
+            rcases Value.loanId_eq_some_iff.mp hid with
+              ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ |
+                ⟨_, _, rfl⟩
+            · rcases mutBorrowReloc_in_mutLoan
+                  hlook hreadV
+                  (EnvWrite.base hlook hwriteValue rfl)
+                  hread with
+                ⟨hpath, hk, _, _, _, _⟩ |
+                ⟨source, hrel, hsource⟩
+              · exact Or.inl ⟨hpath, hk⟩
+              · exact Or.inr ⟨source, hrel, hsource⟩
+            · exact Or.inr
+                (mutBorrowReloc_in_simple hlook hreadV
+                  (EnvWrite.base hlook hwriteValue rfl)
+                  ⟨by simp, by simp, by simp, by simp, by simp,
+                    by simp, by simp⟩ hread)
+            · exact Or.inr
+                (mutBorrowReloc_in_simple hlook hreadV
+                  (EnvWrite.base hlook hwriteValue rfl)
+                  ⟨by simp, by simp, by simp, by simp, by simp,
+                    by simp, by simp⟩ hread)
+          /- Dually for mutable borrows: an ordinary borrow may have had its
+             current value rewritten, so only its identifier is preserved. -/
+          have borrowSplit : ∀ {ρ : Path} {r : Value} {k : LoanId},
+              EnvRead
+                (Env.consAnon
+                  (.mutBorrow ℓ α (some β) τ_p v_c)
+                  (Ω.update i out)) ρ r →
+              r.mutBorrowId = some k →
+              (ρ = ⟨0, []⟩ ∧ k = ℓ) ∨
+              (∃ source r₀,
+                MutBorrowRelocated i Pi source ρ ∧
+                EnvRead Ω source r₀ ∧
+                r₀.mutBorrowId = some k) := by
+            intro ρ r k hread hid
+            rcases Value.mutBorrowId_eq_some_iff.mp hid with
+              ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩
+            · rcases mutBorrowReloc_in_mutBorrow
+                  hlook hreadV
+                  (EnvWrite.base hlook hwriteValue rfl)
+                  hread with
+                ⟨hpath, hk, _, _, _, _⟩ |
+                ⟨source, current₀, hrel, hsource⟩
+              · exact Or.inl ⟨hpath, hk⟩
+              · exact Or.inr ⟨source, _, hrel, hsource, rfl⟩
+            · obtain ⟨source, hrel, hsource⟩ :=
+                mutBorrowReloc_in_simple hlook hreadV
+                  (EnvWrite.base hlook hwriteValue rfl)
+                  ⟨by simp, by simp, by simp, by simp, by simp,
+                    by simp, by simp⟩ hread
+              exact Or.inr ⟨source, _, hrel, hsource, rfl⟩
           let target :=
             Env.consAnon
               (.mutBorrow ℓ α (some β) τ_p v_c)
@@ -973,9 +1062,10 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             bindingsWf := ?_
             mlToMb := ?_
             mbToMl := ?_
-            mlUnique := ?_
-            mbUnique := ?_
-            slUnique := ?_
+            cmlToCmb := ?_
+            cmbToCml := ?_
+            loanUnique := ?_
+            borrowUnique := ?_
             sbToSl := ?_
             allLive := ?_
           }
@@ -999,14 +1089,13 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               subst τ_f
               subst τs
               refine ⟨⟨0, []⟩, α, some β, τ_p, v_c,
-                ?_, ?_, ?_⟩
+                ?_, ?_⟩
               · exact EnvRead.base
                   (consAnon_lookup_zero _ _)
                   (Read.base rfl rfl)
-              · simp [BC.Path.Disjoint, BC.Path.IsPrefix]
               · exact ⟨rfl, BC.Subtype.refl rfl⟩
             · obtain ⟨source_b, α_b₀, α_b, τ_b,
-                current, hborrowSource, hdisjoint,
+                current, hborrowSource,
                 hrelated⟩ := hwf.mlToMb hloanSource
               obtain ⟨π_b, current', hrel_b, hborrow⟩ :=
                 mutBorrowReloc_out_mutBorrow
@@ -1014,10 +1103,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                   (EnvWrite.base hlook hwriteValue rfl)
                   hborrowSource
               exact ⟨π_b, α_b₀, α_b, τ_b, current',
-                hborrow,
-                mutBorrowRelocated_disjoint
-                  hrel_l hrel_b hdisjoint,
-                hrelated⟩
+                hborrow, hrelated⟩
           · intro π_b k α_b₀ α_b τ_b current hborrow
             rcases mutBorrowReloc_in_mutBorrow
                 hlook hreadV
@@ -1033,15 +1119,14 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               subst τ_b
               subst current
               refine ⟨⟨i + 1, Pi⟩, true, α, α, τ_p, [],
-                ?_, ?_, ?_⟩
+                ?_, ?_⟩
               · exact (consAnon_envRead_succ).mpr
                   (EnvRead.base
                     (Env.lookup_update_self hlook)
                     (Write.readback hwriteValue))
-              · simp [BC.Path.Disjoint, BC.Path.IsPrefix]
               · exact ⟨rfl, BC.Subtype.refl rfl⟩
             · obtain ⟨source_l, vis, α_l₀, α_l, τ_f, τs,
-                hloanSource, hdisjoint, hrelated⟩ :=
+                hloanSource, hrelated⟩ :=
                 hwf.mbToMl hborrowSource
               obtain ⟨π_l, hrel_l, hloan⟩ :=
                 mutBorrowReloc_out_simple
@@ -1050,117 +1135,100 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                   ⟨by simp, by simp, by simp, by simp, by simp⟩
                   hloanSource
               exact ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
-                hloan,
-                mutBorrowRelocated_disjoint
-                  hrel_l hrel_b hdisjoint,
-                hrelated⟩
-          · intro π₀ π₁ vis vis' k α₀ α'₀ α₁ α₁'
-              τ_f τ_f' τs τs' hread₀ hread₁
-            rcases mutBorrowReloc_in_mutLoan
-                hlook hreadV
+                hloan, hrelated⟩
+          · -- cmlToCmb
+            intro π_l vis k α_c τ_f τs hloan
+            obtain ⟨source_l, hrel_l, hloanSource⟩ :=
+              mutBorrowReloc_in_simple hlook hreadV
                 (EnvWrite.base hlook hwriteValue rfl)
-                hread₀ with
-              hnew₀ | ⟨source₀, hrel₀, hsource₀⟩
-            · rcases mutBorrowReloc_in_mutLoan
-                  hlook hreadV
-                  (EnvWrite.base hlook hwriteValue rfl)
-                  hread₁ with
-                hnew₁ | ⟨source₁, hrel₁, hsource₁⟩
-              · exact hnew₁.1.trans hnew₀.1.symm
-              · have hk : k = ℓ := hnew₀.2.1
-                subst k
-                exact (hfreshSet
-                  (hsource₁.loanSet_subset_reloc
-                    (by simp [Value.loanSet, Value.loans]))).elim
-            · rcases mutBorrowReloc_in_mutLoan
-                  hlook hreadV
-                  (EnvWrite.base hlook hwriteValue rfl)
-                  hread₁ with
-                hnew₁ | ⟨source₁, hrel₁, hsource₁⟩
-              · have hk : k = ℓ := hnew₁.2.1
-                subst k
-                exact (hfreshSet
-                  (hsource₀.loanSet_subset_reloc
-                    (by simp [Value.loanSet, Value.loans]))).elim
-              · have heq := hwf.mlUnique hsource₀ hsource₁
-                subst source₁
-                have hk : k ≠ ℓ := by
-                  intro heq
-                  subst k
+                ⟨by simp, by simp, by simp, by simp, by simp,
+                  by simp, by simp⟩ hloan
+            obtain ⟨source_b, γ, σ_p, σ_c, w_c,
+                hborrowSource, hty⟩ :=
+              hwf.cmlToCmb hloanSource
+            obtain ⟨π_b, hrel_b, hborrow⟩ :=
+              mutBorrowReloc_out_simple hlook hreadV
+                (EnvWrite.base hlook hwriteValue rfl)
+                ⟨by simp, by simp, by simp, by simp, by simp,
+                  by simp⟩ hborrowSource
+            exact ⟨π_b, γ, σ_p, σ_c, w_c, hborrow, hty⟩
+          · -- cmbToCml
+            intro π_b k γ σ_p σ_c w_c hborrow
+            obtain ⟨source_b, hrel_b, hborrowSource⟩ :=
+              mutBorrowReloc_in_simple hlook hreadV
+                (EnvWrite.base hlook hwriteValue rfl)
+                ⟨by simp, by simp, by simp, by simp, by simp,
+                  by simp, by simp⟩ hborrow
+            obtain ⟨source_l, vis, α_c, τ_f, τs,
+                hloanSource, hty⟩ :=
+              hwf.cmbToCml hborrowSource
+            obtain ⟨π_l, hrel_l, hloan⟩ :=
+              mutBorrowReloc_out_simple hlook hreadV
+                (EnvWrite.base hlook hwriteValue rfl)
+                ⟨by simp, by simp, by simp, by simp, by simp,
+                  by simp⟩ hloanSource
+            exact ⟨π_l, vis, α_c, τ_f, τs, hloan, hty⟩
+          · -- loanUnique
+            intro π₀ π₁ k r₀ r₁ hread₀ hread₁ hid₀ hid₁
+            rcases loanSplit hread₀ hid₀ with
+              ⟨hpath₀, rfl⟩ | ⟨source₀, hrel₀, hsource₀⟩
+            · rcases loanSplit hread₁ hid₁ with
+                ⟨hpath₁, _⟩ | ⟨source₁, hrel₁, hsource₁⟩
+              · rw [hpath₀, hpath₁]
+              · exact absurd
+                  (hsource₁.loanSet_subset_reloc (hloanMem hid₁))
+                  hfreshSet
+            · rcases loanSplit hread₁ hid₁ with
+                ⟨hpath₁, rfl⟩ | ⟨source₁, hrel₁, hsource₁⟩
+              · exact absurd
+                  (hsource₀.loanSet_subset_reloc (hloanMem hid₀))
+                  hfreshSet
+              · have hne : k ≠ ℓ := by
+                  intro hk
+                  subst hk
                   exact hfreshSet
-                    (hsource₀.loanSet_subset_reloc
-                      (by simp [Value.loanSet, Value.loans]))
-                exact (mutBorrowReloc_old_inj
-                  hlook
+                    (hsource₀.loanSet_subset_reloc (hloanMem hid₀))
+                have heq := hwf.loanUnique hsource₀ hsource₁ hid₀ hid₁
+                subst heq
+                exact (mutBorrowReloc_old_inj hlook
                   (EnvWrite.base hlook hwriteValue rfl)
                   hrel₀ hrel₁ hread₀ hread₁
                   (by
-                    intro heq
-                    have hid : k = ℓ := by injection heq
-                    exact hk hid)
+                    rintro rfl
+                    simp only [Value.loanId,
+                      Option.some.injEq] at hid₀
+                    exact hne hid₀.symm)
                   (by
-                    intro heq
-                    have hid : k = ℓ := by injection heq
-                    exact hk hid)).symm
-          · intro π₀ π₁ k α₀ α'₀ α₁ α₁'
-              τ₀ τ₁ current₀ current₁ hread₀ hread₁
-            rcases mutBorrowReloc_in_mutBorrow
-                hlook hreadV
-                (EnvWrite.base hlook hwriteValue rfl)
-                hread₀ with
-              hnew₀ |
-              ⟨source₀, sourceCurrent₀, hrel₀, hsource₀⟩
-            · rcases mutBorrowReloc_in_mutBorrow
-                  hlook hreadV
-                  (EnvWrite.base hlook hwriteValue rfl)
-                  hread₁ with
-                hnew₁ |
-                ⟨source₁, sourceCurrent₁, hrel₁, hsource₁⟩
-              · exact hnew₁.1.trans hnew₀.1.symm
-              · have hk : k = ℓ := hnew₀.2.1
-                subst k
-                exact (hfreshSet
-                  (hsource₁.loanSet_subset_reloc
-                    (by simp [Value.loanSet, Value.loans]))).elim
-            · rcases mutBorrowReloc_in_mutBorrow
-                  hlook hreadV
-                  (EnvWrite.base hlook hwriteValue rfl)
-                  hread₁ with
-                hnew₁ |
-                ⟨source₁, sourceCurrent₁, hrel₁, hsource₁⟩
-              · have hk : k = ℓ := hnew₁.2.1
-                subst k
-                exact (hfreshSet
-                  (hsource₀.loanSet_subset_reloc
-                    (by simp [Value.loanSet, Value.loans]))).elim
-              · have heq := hwf.mbUnique hsource₀ hsource₁
-                subst source₁
-                exact (mutBorrowReloc_old_inj
-                  hlook
+                    rintro rfl
+                    simp only [Value.loanId,
+                      Option.some.injEq] at hid₁
+                    exact hne hid₁.symm)).symm
+          · -- borrowUnique
+            intro π₀ π₁ k r₀ r₁ hread₀ hread₁ hid₀ hid₁
+            rcases borrowSplit hread₀ hid₀ with
+              ⟨hpath₀, rfl⟩ | ⟨source₀, w₀, hrel₀, hsource₀, hw₀⟩
+            · rcases borrowSplit hread₁ hid₁ with
+                ⟨hpath₁, _⟩ | ⟨source₁, w₁, hrel₁, hsource₁, hw₁⟩
+              · rw [hpath₀, hpath₁]
+              · exact absurd
+                  (hsource₁.loanSet_subset_reloc (hborrowMem hw₁))
+                  hfreshSet
+            · rcases borrowSplit hread₁ hid₁ with
+                ⟨hpath₁, rfl⟩ | ⟨source₁, w₁, hrel₁, hsource₁, hw₁⟩
+              · exact absurd
+                  (hsource₀.loanSet_subset_reloc (hborrowMem hw₀))
+                  hfreshSet
+              · have heq := hwf.borrowUnique hsource₀ hsource₁ hw₀ hw₁
+                subst heq
+                exact (mutBorrowReloc_old_inj hlook
                   (EnvWrite.base hlook hwriteValue rfl)
                   hrel₀ hrel₁ hread₀ hread₁
-                  (by simp) (by simp)).symm
-          · intro π₀ π₁ k α₀ α₁ value₀ value₁
-              hread₀ hread₁
-            obtain ⟨source₀, hrel₀, hsource₀⟩ :=
-              mutBorrowReloc_in_simple
-                hlook hreadV
-                (EnvWrite.base hlook hwriteValue rfl)
-                ⟨by simp, by simp, by simp, by simp,
-                  by simp⟩ hread₀
-            obtain ⟨source₁, hrel₁, hsource₁⟩ :=
-              mutBorrowReloc_in_simple
-                hlook hreadV
-                (EnvWrite.base hlook hwriteValue rfl)
-                ⟨by simp, by simp, by simp, by simp,
-                  by simp⟩ hread₁
-            have heq := hwf.slUnique hsource₀ hsource₁
-            subst source₁
-            exact (mutBorrowReloc_old_inj
-              hlook
-              (EnvWrite.base hlook hwriteValue rfl)
-              hrel₀ hrel₁ hread₀ hread₁
-              (by simp) (by simp)).symm
+                  (by
+                    rintro rfl
+                    simp [Value.mutBorrowId] at hid₀)
+                  (by
+                    rintro rfl
+                    simp [Value.mutBorrowId] at hid₁)).symm
           · intro π_b k P α₀ τ₀ α' τ hborrow
             obtain ⟨source_b, hrel_b, hborrowSource⟩ :=
               mutBorrowReloc_in_simple

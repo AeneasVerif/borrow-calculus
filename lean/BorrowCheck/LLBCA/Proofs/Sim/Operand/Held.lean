@@ -68,50 +68,24 @@ theorem consAnonList_envRead_add {held : List Value} {Ω : Env} {i : Nat} {projs
 
 /-! ### `.mut` place-access simulation under a held prefix -/
 
-/-- `.mut` place evaluation is independent of the environment and the starting position (it never
-    jumps), so it can be re-based to any environment and position. -/
-theorem placeEval_mut_posShift {Γ : LftCtx} {Ω Ω' : Env} {v v' : Value}
-    {P : BC.Projs} {π π' : Path} {k : Capa}
-    (h : PlaceEval Γ Ω π v P k v' π') (hk : k = .mut) (q : Nat) :
-    PlaceEval Γ Ω' ⟨q, π.projs⟩ v P k v' ⟨q, π'.projs⟩ := by
-  induction h with
-  | base hP hv => exact PlaceEval.base hP hv
-  | derefBox hv hP _ ih => exact PlaceEval.derefBox hv hP (ih hk)
-  | derefMutBorrow hv hP hallow _ ih =>
-      exact PlaceEval.derefMutBorrow hv hP (Or.inl hk) (ih hk)
-  | derefMutBorrowDerefCapa _ _ hkcap _ _ _ =>
-      rw [hk] at hkcap
-      cases hkcap
-  | derefShrBorrow _ _ _ hallow _ _ =>
-      subst hk
-      rcases hallow with h | ⟨β, h, _⟩
-      · cases h
-      · cases h
-  | enterDeadMutBorrow _ hallow _ _ =>
-      subst hk
-      rcases hallow with h | ⟨β, h⟩
-      · cases h
-      · cases h
-  | enterDeadShrBorrow _ hallow _ _ =>
-      subst hk
-      rcases hallow with h | ⟨β, h⟩
-      · cases h
-      · cases h
-  | enterSharedLoan _ hkne _ _ => exact absurd hk hkne
-  | enterVirtualMutLoan _ hallow _ _ =>
-      subst hk
-      rcases hallow with h | ⟨β, h⟩
-      · cases h
-      · cases h
-  | enterFakeMutLoan hv _ ih =>
-      exact PlaceEval.enterFakeMutLoan hv (ih hk)
-  | enterVirtualBottom hv _ ih =>
-      exact PlaceEval.enterVirtualBottom hv (ih hk)
-  | fieldTuple hv hlookup hP _ ih =>
-      exact PlaceEval.fieldTuple hv hlookup hP (ih hk)
+/-- Shift a place evaluation from the base environment into the held-prefixed
+    one.
 
-  | fieldAdt hv hlookup hP _ ih =>
-      exact PlaceEval.fieldAdt hv hlookup hP (ih hk)
+    Before the cyclic rules this was `placeEval_mut_posShift`, which re-based a
+    `.mut` place evaluation to an *arbitrary* environment and position on the
+    grounds that it "never jumps".  `PlaceProj-CyclicMutableLoan` reads the
+    environment, so that is no longer true; the lemma is now a genuine
+    environment map, which is all its only caller needed. -/
+theorem PlaceEval.consAnonListShift {Γ : LftCtx} {Ω : Env} {held : List Value}
+    {v v' : Value} {P : BC.Projs} {π π' : Path} {k : Capa}
+    (h : PlaceEval Γ Ω π v P k v' π') :
+    PlaceEval Γ (Env.consAnonList held Ω)
+      ⟨held.length + π.pos, π.projs⟩ v P k v'
+      ⟨held.length + π'.pos, π'.projs⟩ :=
+  h.mapEnv (fun ρ => ⟨held.length + ρ.pos, ρ.projs⟩)
+    (fun _ _ => rfl)
+    (fun hread => consAnonList_envRead_add.mpr hread)
+    (fun hread => consAnonList_envRead_add.mpr hread)
 
 /-- Lift a `.mut` place from the base to the held-prefixed environment (position shifts by the
     held length). -/
@@ -120,12 +94,9 @@ theorem place_mut_lift {Ω_base : Env} {held : List Value} {p : BC.Place} {v : V
     Place Γ (Env.consAnonList held Ω_base) p .mut v ⟨held.length + i, Pi⟩ := by
   cases h with
   | base hfind hlook hpe =>
-      obtain ⟨Pi', hπ, _⟩ := placeEval_mut_read hpe rfl
-      simp only [Path.mk.injEq, List.nil_append] at hπ
-      obtain ⟨hi0, hPi'⟩ := hπ; subst hi0; subst hPi'
-      refine Place.base (findVarPos_consAnonList held Ω_base p.var hfind)
-        ((lookup_consAnonList held Ω_base _).trans hlook) ?_
-      simpa using placeEval_mut_posShift (Ω' := Env.consAnonList held Ω_base) hpe rfl (held.length + _)
+      exact Place.base (findVarPos_consAnonList held Ω_base p.var hfind)
+        ((lookup_consAnonList held Ω_base _).trans hlook)
+        (by simpa using hpe.consAnonListShift (held := held))
 
 /-- The folded-ADT side condition survives the shift by a held prefix. -/
 theorem Env.UnfoldedPath.consAnonList {Ω : Env} {held : List Value}

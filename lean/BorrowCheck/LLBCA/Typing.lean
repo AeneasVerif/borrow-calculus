@@ -34,6 +34,12 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
       BC.LftLiveOpt Γ α₀ ∧ BC.LftLiveOpt Γ α ∧
       Value.AllValidLifetimes Γ v ∧
       BCValueAllLive Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllLive Γ τ
+  | .cyclicMutLoan _ _ α τ_f τs =>
+      BC.LftLiveOpt Γ α ∧
+      BCValueAllLive Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllLive Γ τ
+  | .cyclicMutBorrow _ β τ_p τ_c v_cur =>
+      BC.LftLiveOpt Γ β ∧ BCValueAllLive Γ τ_p ∧ BCValueAllLive Γ τ_c ∧
+      Value.AllValidLifetimes Γ v_cur
   | .fakeMutLoan α v =>
       BC.LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ v
   | .shrLoan _ α v => BC.LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ v
@@ -70,6 +76,8 @@ def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .deadMutBorrow _ _ _ none => True
   | .deadMutBorrow _ _ _ (some v) => v.MutLoansLive Γ
   | .virtualMutLoan _ _ v _ _ => v.MutLoansLive Γ
+  | .cyclicMutLoan _ _ _ _ _ => True
+  | .cyclicMutBorrow _ _ _ _ v => v.MutLoansLive Γ
   | .fakeMutLoan _ v => v.MutLoansLive Γ
   | .shrLoan _ _ v => v.MutLoansLive Γ
   | .shrBorrow _ _ _ _ _ _ => True
@@ -135,6 +143,13 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       BC.LftFrozenOpt Γ α ∧
       BCValueAllFrozenDeep Γ τ_p ∧
       BCValueAllFrozenDeep Γ τ_c ∧ v.Frozen Γ
+  | .cyclicMutLoan _ _ α τ_f τs =>
+      BC.LftFrozenOpt Γ α ∧
+      BCValueAllFrozenDeep Γ τ_f ∧
+      ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
+  | .cyclicMutBorrow _ β τ_p τ_c v =>
+      BC.LftFrozenOpt Γ β ∧
+      BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_c ∧ v.Frozen Γ
   | .virtualMutLoan α₀ α v τ_f τs =>
       α₀ ∈ Γ.frozen ∧ α ∈ Γ.frozen ∧ v.Frozen Γ ∧
       BCValueAllFrozenDeep Γ τ_f ∧

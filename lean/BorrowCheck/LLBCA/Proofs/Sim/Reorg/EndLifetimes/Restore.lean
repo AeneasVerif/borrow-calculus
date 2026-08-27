@@ -110,6 +110,8 @@ private theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
     sharedBorrowOrigins := Value.SharedBorrowOrigins.chain hD hwf
       hfirst' hlast' (fun i hi =>
         (hsubs' i hi).sharedBorrowOrigins hD (hwfGetD i hi))
+    cyclicLinks := Value.CyclicLinks.chain
+      hfirst' hlast' (fun i hi => (hsubs' i hi).cyclicLinks)
   }
 
 theorem Value.AllValidLifetimes.mutLoansLive_killSet
@@ -157,6 +159,14 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet
             exact ih w.depth (by
               simp [Value.depth] at hdepth ⊢
               omega) hall.2.2.2 hnone.2 rfl
+    | cyclicMutLoan vis ℓ α τ_f τs =>
+        trivial
+    | cyclicMutBorrow ℓ β τ_p τ_c w =>
+        simp only [Value.noLifetimeFor] at hnone
+        change w.MutLoansLive (Γ.killSet Alpha)
+        exact ih w.depth (by
+          simp [Value.depth] at hdepth ⊢
+          omega) hall.2.2.2 hnone.2 rfl
     | virtualMutLoan α₀ α w τ_f τs =>
         simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
@@ -252,6 +262,13 @@ theorem Value.AllValidLifetimes.mutLoansLive_killSet_of_noHard
             exact ih w.depth (by
               simp [Value.depth] at hdepth ⊢
               omega) hall.2.2.2 hhard rfl
+    | cyclicMutLoan vis ℓ α τ_f τs =>
+        trivial
+    | cyclicMutBorrow ℓ β τ_p τ_c w =>
+        change w.MutLoansLive (Γ.killSet Alpha)
+        exact ih w.depth (by
+          simp [Value.depth] at hdepth ⊢
+          omega) hall.2.2.2 hhard rfl
     | virtualMutLoan α₀ α w τ_f τs =>
         change w.MutLoansLive (Γ.killSet Alpha)
         exact ih w.depth (by
@@ -327,6 +344,71 @@ def RestoredSequence
     value.AllValidLifetimes Γ' ∧
     value.NoHardPending Alpha ∧
     SequenceLinks D Δ Γ Ω.loanSet source value
+/-- A mutable loan is a *leaf*, so the path of a mutable loan and the path of a
+    mutable borrow in the same environment are never merely comparable: they are
+    either disjoint, or the loan lies strictly *inside* the borrow, below its
+    `deref`.
+
+    This is the general path fact `Env.WellFormed.mlToMb`'s documentation refers
+    to.  Since recursive ADTs made the borrow graph possibly cyclic, `mlToMb` and
+    `mbToMl` no longer claim disjointness themselves; a consumer that needs to
+    pick between `ReorgEnd-MutableBorrow-Kill` (disjoint) and
+    `ReorgEnd-MutableBorrow-Cyclic` (nested) gets the two alternatives here. -/
+theorem EnvRead.mutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : BC.Path}
+    {vis : Bool} {ℓ ℓ_b : LoanId} {α₀ α_l α_b₀ : Lifetime}
+    {α : Option Lifetime} {τ_f τ_p : BC.Value}
+    {τs : List BC.Value} {v_c : Value}
+    (hloan : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
+    (hborrow : EnvRead Ω π_b (.mutBorrow ℓ_b α_b₀ α τ_p v_c)) :
+    BC.Path.Disjoint π_l π_b ∨
+      BC.Path.IsPrefix (π_b ++ [BC.PathElem.deref]) π_l := by
+  obtain ⟨pos_l, P_l⟩ := π_l
+  obtain ⟨pos_b, P_b⟩ := π_b
+  by_cases hpos : pos_l = pos_b
+  · subst hpos
+    rcases Classical.em (P_l <+: P_b) with ⟨Q, hQ⟩ | hnotlb
+    · -- the borrow would be reachable *from* the loan, which is a leaf
+      subst hQ
+      obtain ⟨w, hw, hinner⟩ := EnvRead.split hborrow
+      obtain rfl : w = Value.mutLoan vis ℓ α₀ α_l τ_f τs :=
+        EnvRead.det hw hloan
+      cases hinner with
+      | base hpath hvalue => simp at hvalue
+      | var hvalue _ _ => simp at hvalue
+      | derefBox hvalue _ _ => simp at hvalue
+      | derefMutBorrow hvalue _ _ => simp at hvalue
+      | deadMutBorrow hvalue _ _ => simp at hvalue
+      | cyclicMutBorrow hvalue _ _ => simp at hvalue
+      | deadShrBorrow hvalue _ _ => simp at hvalue
+      | virtualMutLoan hvalue _ _ => simp at hvalue
+      | fakeMutLoan hvalue _ _ => simp at hvalue
+      | bot hvalue _ _ => simp at hvalue
+      | shrLoan hvalue _ _ => simp at hvalue
+      | fieldTuple hvalue _ _ _ => simp at hvalue
+      | fieldAdt hvalue _ _ _ => simp at hvalue
+    · rcases Classical.em (P_b <+: P_l) with ⟨Q, hQ⟩ | hnotbl
+      · -- the loan is reachable from the borrow: the first step is `deref`
+        subst hQ
+        obtain ⟨w, hw, hinner⟩ := EnvRead.split hloan
+        obtain rfl : w = Value.mutBorrow ℓ_b α_b₀ α τ_p v_c :=
+          EnvRead.det hw hborrow
+        cases Q with
+        | nil =>
+            cases hinner with
+            | base _ hvalue => simp at hvalue
+            | _ => simp_all
+        | cons e Q' =>
+            cases hinner with
+            | derefMutBorrow hvalue hpath _ =>
+                obtain rfl : e = BC.PathElem.deref := by
+                  simp only [List.cons.injEq] at hpath
+                  exact hpath.1
+                exact Or.inr ⟨rfl, ⟨Q', by simp⟩⟩
+            | base _ hvalue => simp at hvalue
+            | _ => simp_all
+      · exact Or.inl ⟨fun h => hnotlb h.2, fun h => hnotbl h.2⟩
+  · exact Or.inl ⟨fun h => hpos h.1, fun h => hpos h.1.symm⟩
+
 theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
@@ -342,10 +424,15 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
     (hhard : v_c.NoHardPending Alpha) :
     ∃ π_l vis α_l τ_f τs,
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) ∧
-      BC.Path.Disjoint π_l π_b ∧
+      (BC.Path.Disjoint π_l π_b ∨
+        BC.Path.IsPrefix (π_b ++ [BC.PathElem.deref]) π_l) ∧
       RestoredSequence D Δ (Γ.killSet Alpha) Γ Alpha Ω v_c τ_f τs := by
   obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
-      hloan, hdisj, hrel⟩ := hinv.2.2.2.2.2.1.mbToMl hborrow
+      hloan, hrel⟩ := hinv.2.2.2.2.2.1.mbToMl hborrow
+  have hdisj :
+      BC.Path.Disjoint π_l π_b ∨
+        BC.Path.IsPrefix (π_b ++ [BC.PathElem.deref]) π_l :=
+    EnvRead.mutLoan_disjoint_or_inside hloan hborrow
   have hfixed : α_l₀ = α₀ := hrel.1
   subst α_l₀
   obtain ⟨τ_c, hto_c, hcurrent⟩ := hfuture hloan

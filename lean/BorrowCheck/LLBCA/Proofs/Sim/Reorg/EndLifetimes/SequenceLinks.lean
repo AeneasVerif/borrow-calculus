@@ -14,5 +14,10 @@ structure SequenceLinks
   sharedLoanOriginsOrFresh :
     source.SharedLoanOriginsOrFresh Λ target
   sharedBorrowOrigins : source.SharedBorrowOrigins D Δ Γ target
+  /-- The cyclic pair transports both ways across the sequence, exactly as it
+      does across a single `Subtype` step: `Subtype-CyclicMutableLoan` fixes the
+      base future type and `Subtype-CyclicMutableBorrow` fixes the retained
+      value, so only the *position* of the read has to be tracked. -/
+  cyclicLinks : source.CyclicLinks target
 
 end BorrowCheck.LLBCA

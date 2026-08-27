@@ -151,6 +151,37 @@ theorem ToBC.sizeOf_le_transportWork
       | some v =>
           simp [Value.transportWork,
             BC.Value.mutBorrow.sizeOf_spec]
+  | cyclicMutLoanVisible hv hτ =>
+      /- ToBc-CyclicMutLoan-Visible mirrors the concrete visible case, but a
+         cyclic loan's current lifetime is already optional, so no extra unit is
+         needed for the `some` wrapper. -/
+      subst hv
+      subst hτ
+      rename_i ℓ α τ_f τs
+      have hlatest := latestFuture_size_le_work τ_f τs
+      simp only [bcValueWork] at hlatest
+      simp only [Value.transportWork, bcValueWork,
+        BC.Value.mutLoan.sizeOf_spec]
+      omega
+  | cyclicMutLoanHidden hv hτ =>
+      /- ToBc-CyclicMutLoan-Hidden: the BC image is the latest future view
+         itself, so the bound is immediate. -/
+      subst hv
+      subst hτ
+      rename_i ℓ α τ_f τs
+      have hlatest := latestFuture_size_le_work τ_f τs
+      simp only [bcValueWork] at hlatest
+      simp only [Value.transportWork, bcValueWork]
+      omega
+  | cyclicMutBorrow hv hτ =>
+      /- ToBc-CyclicMutBorrow: BC sees the stored lifetime and the two stored
+         types, all of which the cyclic borrow charges for directly. -/
+      subst hv
+      subst hτ
+      rename_i ℓ β τ_p τ_c v_c
+      simp only [Value.transportWork,
+        BC.Value.mutBorrow.sizeOf_spec]
+      omega
   | virtualMutLoan hv hτ =>
       subst hv
       subst hτ
@@ -232,6 +263,8 @@ private noncomputable def Value.transportWorkAt
           v.transportWorkAt P
       | .deadShrBorrow _ _ (some v), .bot =>
           v.transportWorkAt P
+      | .cyclicMutBorrow _ _ _ _ v, .cycle =>
+          v.transportWorkAt P
       | .virtualMutLoan _ _ v _ _, .loan =>
           v.transportWorkAt P
       | .fakeMutLoan _ v, .loan => v.transportWorkAt P
@@ -273,6 +306,10 @@ private theorem Read.transportWorkAt
       subst hP
       exact ih
   | deadShrBorrow hv hP hinner ih =>
+      subst hv
+      subst hP
+      exact ih
+  | cyclicMutBorrow hv hP hinner ih =>
       subst hv
       subst hP
       exact ih
@@ -363,6 +400,12 @@ private theorem Write.transportWork_balance
       simp only [Value.transportWork, Value.transportWorkAt]
       omega
   | deadShrBorrow hv hP hout hinner ih =>
+      subst hv
+      subst hP
+      subst hout
+      simp only [Value.transportWork, Value.transportWorkAt]
+      omega
+  | cyclicMutBorrow hv hP hout hinner ih =>
       subst hv
       subst hP
       subst hout

@@ -1,8 +1,29 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedEnv
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackAcyclic
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveHard
 
 namespace BorrowCheck.LLBCA
+
+/-- Resurrected from the deleted `TransformGiveBackAcyclic.lean`: a give-back
+    creates no shared borrow, so it cannot create a *hard* one either. -/
+theorem Env.giveBack_noHardShrBorrow {Δ : TyVarCtx}
+    {Alpha : Finset Lifetime}
+    {Ω Ω₁ Ω₂ : Env} {π_b π_l : BC.Path}
+    {ℓ₀ : LoanId} {α₀ : Lifetime} {α_b β : Option Lifetime}
+    {τ_p τ_c : BC.Value} {source target : Value}
+    (hborrow : EnvRead Ω π_b
+      (.mutBorrow ℓ₀ α₀ α_b τ_p source))
+    (hwrite_b : EnvWrite Ω π_b
+      (.deadMutBorrow none τ_p τ_c none) Ω₁)
+    {vis_l : Bool}
+    (hwrite_l : EnvWrite Ω₁ π_l
+      (if vis_l then Value.fakeMutLoan β target else target) Ω₂)
+    (hlinks : SequenceLinks D Δ Γ Λ source target)
+    (hnosb : Ω.NoHardShrBorrow Alpha) :
+    Ω₂.NoHardShrBorrow Alpha := by
+  intro π ℓ P γ₀ σ₀ γ σ hread
+  obtain ⟨π₀, δ, θ, hsource, _, _, _⟩ :=
+    Env.giveBack_shrBorrowOrigin hborrow hwrite_b hwrite_l hlinks hread
+  exact hnosb hsource
 
 structure Env.GiveBackLocalPreserves
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
@@ -25,6 +46,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
       (.mutBorrow ℓ α₀ α τ_p current))
     (hloan : EnvRead Ω π_l
       (.mutLoan vis ℓ α₀ α_l τ_f τs))
+    (hdisj : BC.Path.Disjoint π_l π_b)
     (hα₀ : α₀ ∈ Alpha)
     (hαPending : α = none ∨ BC.LftMem α Alpha)
     (htoCurrent : ToBC current τ_c)
@@ -43,7 +65,13 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂) :
     (∀ p ∈ Ω₁.bindings,
       p.2.WellFormed D Δ (Γ.killSet Alpha)) ∧
-    Env.GiveBackLocalPreserves D Δ Γ Alpha Ω₂ := by
+    Env.GiveBackLocalPreserves D Δ Γ Alpha Ω₂ ∧
+    EndWriteData D Δ Γ Alpha
+      (.mutBorrow ℓ α₀ α τ_p current)
+      (.deadMutBorrow none τ_p τ_c none) ∧
+    EndWriteData D Δ Γ Alpha
+      (.mutLoan vis ℓ α₀ α_l τ_f τs)
+      (if vis then Value.fakeMutLoan α'_l restored else restored) := by
   have hborrowWf :=
     hinv.2.2.2.2.2.1.wellFormed_read hborrow
   obtain ⟨σ, htoσ, hcompatσ⟩ := hborrowWf.2.1
@@ -84,7 +112,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     hwrite_b.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
       hinv.2.2.2.2.2.1.bindingsWf
       hinv.2.2.1
-      hinv.2.2.2.2.2.2.1
+      hinv.2.2.2.2.2.2
       hborrow hdeadWf
       (fun _ => hdeadEnd)
       (by
@@ -98,14 +126,8 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
           | some α => exact (hfrozen.2.1.2 hmem).elim)
       hborrowBack
   have hloan₁ : EnvRead Ω₁ π_l
-      (.mutLoan vis ℓ α₀ α_l τ_f τs) := by
-    obtain ⟨π_l₀, vis₀, α_l₀, α_l', τ_f₀, τs₀,
-        hloan₀, hdisj, hrelated⟩ :=
-      hinv.2.2.2.2.2.1.mbToMl hborrow
-    have hpath : π_l₀ = π_l :=
-      hinv.2.2.2.2.2.1.mlUnique hloan hloan₀
-    subst π_l₀
-    exact (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
+      (.mutLoan vis ℓ α₀ α_l τ_f τs) :=
+    (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
   have hfakeWf :
       (if vis then Value.fakeMutLoan α'_l restored else restored).WellFormed
         D Δ (Γ.killSet Alpha) := by
@@ -143,19 +165,35 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
         simp only [Value.toBC]
         rw [htoRestored.toBC_eq]
         exact .refl rfl
+  have hloanFrozen :
+      (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Frozen (Γ.killSet Alpha) →
+      (if vis then Value.fakeMutLoan α'_l restored else restored).Frozen
+        (Γ.killSet Alpha) := by
+    intro hfrozen
+    simp only [Value.Frozen] at hfrozen
+    exact (hfrozen.1.2 hα₀).elim
+  have hborrowFrozen :
+      (Value.mutBorrow ℓ α₀ α τ_p current).Frozen (Γ.killSet Alpha) →
+      (Value.deadMutBorrow none τ_p τ_c none).Frozen (Γ.killSet Alpha) := by
+    intro hfrozen
+    simp only [Value.Frozen] at hfrozen
+    rcases hαPending with hnone | hmem
+    · subst α
+      exact hfrozen.2.1.elim
+    · cases α with
+      | none => simp [BC.LftMem] at hmem
+      | some α => exact (hfrozen.2.1.2 hmem).elim
   have hlocal₂ :=
     hwrite_l.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
       hlocal₁.bindingsWf hlocal₁.endable
       hlocal₁.anonDroppable hloan₁
-      hfakeWf hfakeEnd
-      (by
-        intro hfrozen
-        simp only [Value.Frozen] at hfrozen
-        exact (hfrozen.1.2 hα₀).elim)
+      hfakeWf hfakeEnd hloanFrozen
       hloanBack
   exact ⟨hlocal₁.bindingsWf,
-    hlocal₂.bindingsWf, hlocal₂.endable,
-    hlocal₂.anonDroppable⟩
+    ⟨hlocal₂.bindingsWf, hlocal₂.endable,
+      hlocal₂.anonDroppable⟩,
+    ⟨hdeadWf, fun _ => hdeadEnd, hborrowFrozen, hborrowBack⟩,
+    ⟨hfakeWf, hfakeEnd, hloanFrozen, hloanBack⟩⟩
 
 theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -197,8 +235,8 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     (hend₂ : BC.Env.EndLifetimes D Alpha Ω₂.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow Alpha := by
-  obtain ⟨hbindings₁, hlocal₂⟩ :=
-    hinv.preserve_giveBack_local hborrow hloan hα₀ hαPending
+  obtain ⟨hbindings₁, hlocal₂, hdata_b, hdata_l⟩ :=
+    hinv.preserve_giveBack_local hborrow hloan hdisj hα₀ hαPending
       htoCurrent hwrite_b htoRestored hrestoredWf
       hrestoredEndable hα_l hwrite_l
   have hkillWf :=
@@ -301,34 +339,34 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     tyVarsForget := hinv.2.2.2.2.2.1.tyVarsForget
     bindingsWf := hlocal₂.bindingsWf
     mlToMb := Env.giveBack_mlToMb
-      hinv.2.2.2.2.2.1 hinv.2.2.2.2.2.2.2
+      hinv.2.2.2.2.2.1
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
     mbToMl := Env.giveBack_mbToMl
-      hinv.2.2.2.2.2.1 hinv.2.2.2.2.2.2.2
+      hinv.2.2.2.2.2.1
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
-    mlUnique := Env.giveBack_mlUnique
+    cmlToCmb := Env.giveBack_cmlToCmb
+      hinv.2.2.2.2.2.1.declsWf hinv.2.2.2.2.2.1
+      hbindings₁ hlocal₂.bindingsWf
+      hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks
+    cmbToCml := Env.giveBack_cmbToCml
+      hinv.2.2.2.2.2.1.declsWf hinv.2.2.2.2.2.1
+      hbindings₁ hlocal₂.bindingsWf
+      hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks
+    loanUnique := Env.giveBack_loanUnique
+      hinv.2.2.2.2.2.1 Finset.Subset.rfl hborrow hdisj
+      hwrite_b hwrite_l hlinks htargetSharedUnique
+    borrowUnique := Env.giveBack_borrowUnique
       hinv.2.2.2.2.2.1 hborrow hdisj
       hwrite_b hwrite_l hlinks
-    mbUnique := Env.giveBack_mbUnique
-      hinv.2.2.2.2.2.1 hborrow hdisj
-      hwrite_b hwrite_l hlinks
-    slUnique := Env.giveBack_slUnique
-      hinv.2.2.2.2.2.1 Finset.Subset.rfl
-      hborrow hdisj hwrite_b hwrite_l hlinks
-      htargetSharedUnique
     sbToSl := hsharedTransform.sbToSl hkillWf
       hinv.2.2.2.2.2.1 hshrLive
   }
-  have hacyc₂ :=
-    Env.giveBack_borrowAcyclic
-      hinv.2.2.2.2.2.1 hinv.2.2.2.2.2.2.2
-      hborrow hloan hwrite_b hwrite_l hlinks
   have hnosb₂ : Ω₂.NoHardShrBorrow Alpha :=
     Env.giveBack_noHardShrBorrow (Alpha := Alpha)
       hborrow hwrite_b hwrite_l hlinks hnosb
   exact ⟨⟨hinv.1, hinv.2.1, hlocal₂.endable,
     hvalid₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
-    hwf₂, hlocal₂.anonDroppable, hacyc₂⟩,
+    hwf₂, hlocal₂.anonDroppable⟩,
     hnosb₂⟩
 
 end BorrowCheck.LLBCA

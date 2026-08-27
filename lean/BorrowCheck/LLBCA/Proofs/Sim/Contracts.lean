@@ -41,7 +41,7 @@ def CoreStmtSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (s : S
     EvalStmt D Δ Γ Ω s Ω' ∧
     Env.CoreSimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω_r'
 
-/-- Operand simulation including borrow-graph acyclicity. -/
+/-- Operand simulation including WF-CYCLE (`Env.CyclesInside`). -/
 def OpSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (op : Operand) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=
@@ -49,7 +49,7 @@ def OpSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     EvalOp D Δ Γ Ω op v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
     Ω'.toBC = Ω_r' ∧ ToBC v τ
 
-/-- Operand simulation under held intermediate values, including acyclicity. -/
+/-- Operand simulation under held intermediate values, including WF-CYCLE. -/
 def OpSimHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env)
     (op : Operand) (τ : BC.Value) (Ω_r' : BC.Env) : Prop :=
@@ -58,7 +58,7 @@ def OpSimHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
     Ω'.toBC = Ω_r' ∧ ToBC v τ
 
-/-- Rvalue simulation including borrow-graph acyclicity. -/
+/-- Rvalue simulation including WF-CYCLE (`Env.CyclesInside`). -/
 def RvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (rv : Rvalue) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=
@@ -66,7 +66,7 @@ def RvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
     Ω'.toBC = Ω_r' ∧ ToBC v τ
 
-/-- Statement simulation including borrow-graph acyclicity. -/
+/-- Statement simulation including WF-CYCLE (`Env.CyclesInside`). -/
 def StmtSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (s : Statement)
     (Ω_r' : BC.Env) : Prop :=

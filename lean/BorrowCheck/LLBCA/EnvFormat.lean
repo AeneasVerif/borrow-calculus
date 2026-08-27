@@ -154,6 +154,7 @@ def projsFmt (P : Projs) : String :=
 def Value.isAtom : Value → Bool
   | .lit _ | .var .. | .bot .. | .mutLoan ..
   | .deadMutBorrow .. | .virtualMutLoan .. | .shrLoan .. | .deadShrBorrow .. => true
+  | .cyclicMutLoan .. => true
   | .fakeMutLoan .. => true
   | _ => false
 
@@ -174,6 +175,8 @@ def Value.fmt : Value → String
   | .virtualMutLoan α₀ α v τ_f τs =>
     s!"VML {α₀} {α} {v.fmt} {τ_f} {τs}"
   | .fakeMutLoan α v => s!"FML {α} {v.fmt}"
+  | .cyclicMutLoan vis l α τ_f τs => s!"CML {vis} {l} {α} {τ_f} {τs}"
+  | .cyclicMutBorrow l β τp τc vc => s!"CMB {l} {β} ({τp} | {τc}) {vc.fmt}"
   | .shrLoan l α v =>
     let inner := v.fmt
     s!"SL {l} {α} {if v.isAtom then inner else s!"({inner})"}"

@@ -88,6 +88,21 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
       subst hv
       subst hτ
       exact ⟨hal.2.1, hal.2.2.1, ih hal.2.2.2⟩
+  | cyclicMutLoanVisible hv hτ =>
+      subst hv
+      subst hτ
+      exact ⟨hal.1, latestFuture_allLive hal.2.1 hal.2.2⟩
+  | cyclicMutLoanHidden hv hτ =>
+      /- Like `ToBc-MutLoan-Hidden`: the latest future view is exposed directly. -/
+      subst hv
+      subst hτ
+      exact latestFuture_allLive hal.2.1 hal.2.2
+  | cyclicMutBorrow hv hτ =>
+      /- A cyclic mutable borrow converts to a dead BC mutable borrow over its
+         stored lifetime and its two stored types only. -/
+      subst hv
+      subst hτ
+      exact ⟨hal.1, hal.2.1, hal.2.2.1⟩
   | deadMutBorrow hv hτ =>
       rename_i α τ_p τ_c v_inner
       subst hv

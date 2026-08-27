@@ -138,6 +138,23 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         ih hroot' hcap (pre' ++ [BC.PathElem.loan])
       exact ⟨out', π',
         .enterFakeMutLoan rfl hpe', hview⟩
+  | @cyclicMutLoan π π_b π_out v v_c out vis ℓ α β
+      τ_p τ_bc τ_f τ_seq P capa
+      hv hborrow hinner ih =>
+      /- `PlaceProj-CyclicMutableLoan` jumps to the matching cyclic mutable
+         borrow, exactly like `PlaceProj-Deref-SharedBorrow` jumps to the
+         matching shared loan.  The borrow is pushed forward by
+         `cyclicMutBorrowTarget`, which keeps the retained value `v_c` fixed —
+         `Subtype-CyclicMutableBorrow` does not touch it — so the recursion
+         continues in the very same value at `π_b' ++ [cycle]`. -/
+      subst hv
+      obtain ⟨π_b', β', τ'_p, τ'_bc, hborrow', hposBorrow, htraceBorrow⟩ :=
+        htransform.cyclicMutBorrowTarget hborrow
+      have hrootBorrow := hborrow.append
+        (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
+      obtain ⟨out', π', hpe', hview⟩ :=
+        ih hrootBorrow hcap (π_b' ++ [BC.PathElem.cycle])
+      exact ⟨out', π', .cyclicMutLoan rfl hborrow' hpe', hview⟩
   | enterVirtualBottom hv hinner ih =>
       subst hv
       have hroot' := hroot.append
@@ -249,9 +266,10 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
       h.transform.targetWf
   mlToMb := h.mlToMb hwf
   mbToMl := h.mbToMl hwf
-  mlUnique := h.mlUnique hwf
-  mbUnique := h.mbUnique hwf
-  slUnique := h.slUnique hwf
+  cmlToCmb := h.cmlToCmb hwf
+  cmbToCml := h.cmbToCml hwf
+  loanUnique := h.loanUnique hwf
+  borrowUnique := h.borrowUnique hwf
   sbToSl := h.sbToSl hwf hvalid hnosb
 }
 
@@ -273,113 +291,6 @@ theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
         (π := ⟨changed, Q'⟩)
         h.sourceLookup hread')
   injection hpath
-
-theorem Env.RootEndTransform.directBorrowDepOrigin {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform D Δ Γ Ω Ω'
-      changed binder source target)
-    (hwf : Env.WellFormed D Δ Γ Ω)
-    {ℓ ℓ' : LoanId}
-    (hdep : DirectBorrowDep Ω' ℓ ℓ') :
-    DirectBorrowDep Ω ℓ ℓ' := by
-  cases hdep with
-  | @mutLoan π Q vis sourceId targetId α₀ α
-      α'₀ α' τ_p τ'_f τs' current
-      hsource htarget houter hinner =>
-      subst sourceId
-      subst targetId
-      cases houter with
-      | @base root hlook houterRoot =>
-          by_cases hpos : π.pos = changed
-          · cases hpos
-            have hroot : root = target :=
-              Option.some.inj
-                (hlook.symm.trans h.targetLookup)
-            subst root
-            have hedge :
-                target.BorrowEdge ℓ ℓ' :=
-              .mutLoan houterRoot hinner
-            have hedgeSource :=
-              h.transform.borrowEdgeOrigin
-                (h.sourceRootMutBorrowUnique hwf) hedge
-            cases hedgeSource with
-            | @mutLoan R S vis_s β₀ β σ_p sourceCurrent
-                β'₀ β' σ'_f σs hsourceOuter hsourceInner =>
-                exact .mutLoan rfl rfl
-                  (EnvRead.base
-                    (π := ⟨π.pos, R⟩)
-                    h.sourceLookup hsourceOuter)
-                  hsourceInner
-            | @mutBorrow R S β₀ β'₀ β β'
-                σ_p σ'_p sourceCurrent sourceInner
-                hsourceOuter hsourceInner =>
-                exact .mutBorrow rfl rfl
-                  (EnvRead.base
-                    (π := ⟨π.pos, R⟩)
-                    h.sourceLookup hsourceOuter)
-                  hsourceInner
-          · have hsourceLook :
-                Ω.lookup π.pos = some root := by
-              rw [← h.lookup_ne hpos]
-              exact hlook
-            exact .mutLoan rfl rfl
-              (EnvRead.base hsourceLook houterRoot)
-              hinner
-  | @mutBorrow π Q sourceId targetId α₀ β₀
-      α β τ_p τ'_p current inner
-      hsource htarget houter hinner =>
-      subst sourceId
-      subst targetId
-      cases houter with
-      | @base root hlook houterRoot =>
-          by_cases hpos : π.pos = changed
-          · cases hpos
-            have hroot : root = target :=
-              Option.some.inj
-                (hlook.symm.trans h.targetLookup)
-            subst root
-            have hedge :
-                target.BorrowEdge ℓ ℓ' :=
-              .mutBorrow houterRoot hinner
-            have hedgeSource :=
-              h.transform.borrowEdgeOrigin
-                (h.sourceRootMutBorrowUnique hwf) hedge
-            cases hedgeSource with
-            | @mutLoan R S vis_s γ₀ γ σ_p sourceCurrent
-                γ'₀ γ' σ'_f σs hsourceOuter hsourceInner =>
-                exact .mutLoan rfl rfl
-                  (EnvRead.base
-                    (π := ⟨π.pos, R⟩)
-                    h.sourceLookup hsourceOuter)
-                  hsourceInner
-            | @mutBorrow R S γ₀ γ'₀ γ γ'
-                σ_p σ'_p sourceCurrent sourceInner
-                hsourceOuter hsourceInner =>
-                exact .mutBorrow rfl rfl
-                  (EnvRead.base
-                    (π := ⟨π.pos, R⟩)
-                    h.sourceLookup hsourceOuter)
-                  hsourceInner
-          · have hsourceLook :
-                Ω.lookup π.pos = some root := by
-              rw [← h.lookup_ne hpos]
-              exact hlook
-            exact .mutBorrow rfl rfl
-              (EnvRead.base hsourceLook houterRoot)
-              hinner
-
-theorem Env.RootEndTransform.borrowAcyclic {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
-    (h : Env.RootEndTransform D Δ Γ Ω Ω'
-      changed binder source target)
-    (hwf : Env.WellFormed D Δ Γ Ω)
-    (hacyc : Env.BorrowAcyclic Ω) :
-    Env.BorrowAcyclic Ω' :=
-  hacyc.of_direct_origin
-    (fun hdep => Relation.TransGen.single
-      (h.directBorrowDepOrigin hwf hdep))
 
 theorem Env.RootEndTransform.noHardShrBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

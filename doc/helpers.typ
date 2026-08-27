@@ -377,6 +377,9 @@
 /// Moveable predicate: moveable(𝒟, Δ, τ)
 #let pmoveable(dctx, delta, t) = $#box[#raw("moveable")$(#dctx, #delta, #t)$]$
 
+/// LLBC^alpha moveable predicate (takes the environment)
+#let pamoveable(dctx, delta, omega, t) = $#box[#raw("moveable")$(#dctx, #delta, #omega, #t)$]$
+
 /// is_loan predicate
 #let pisloan(t) = $#box[#raw("is_loan")$(#t)$]$
 
@@ -399,6 +402,9 @@
 
 /// "dive into a type-variable wrapper" projection
 #let pvar = $arrow.b_"var"$
+
+/// "dive into a cyclic mutable borrow" projection
+#let pcycle = $*_"cycle"$
 
 /// Empty projection sequence: []
 #let pempty = $bracket.l bracket.r$
@@ -560,6 +566,10 @@
 
 #let avdmb(a, tp, tc, v) = $#kw("DMB") thin #a thin \(#tp | #tc\) thin #v$
 
+#let avcml(vis, l, a, t_f, ts) = $#kw("CML") thin #vis thin #l thin #a thin #t_f thin #ts$
+
+#let avcmb(l, a, tp, tc, vc) = $#kw("CMB") thin #l thin #a thin \(#tp | #tc\) thin #vc$
+
 #let avrl(l, v) = $#kw("RL") #l thin #v$
 
 #let avrb(l) = $#kw("RB") #l$
@@ -604,6 +614,9 @@
 #let loansOf(v) = $#kw("loans_of") \(#v\)$
 
 #let pnolft(a, x) = $#kw("no_lifetime_for") (#a, #x)$
+
+/// every cyclic borrow/loan pair has been dissolved
+#let pclosedcycles(x) = $#kw("closed_cycles") (#x)$
 
 #let fsetunion(a, b) = $#a union #b$
 

@@ -111,44 +111,67 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       BC.Forgettable D BC.TyVarCtx.empty Γ.frozenOnly inside τ
   /-- Every binding value is well-formed. -/
   bindingsWf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ
-  /-- Every mutable loan has a matching, disjoint mutable borrow (`relatedMutb`).
+  /-- Every mutable loan has a matching mutable borrow (`relatedMutb`).
       The obligation is imposed on visible and hidden loans alike: hiding a loan
       only removes it from the BC view, it does not remove it from the LLBCα
-      environment. -/
+      environment.
+
+      Because ADT declarations may be recursive, the borrow graph need not be
+      acyclic and the loan may sit *inside* its own borrow, so no disjointness
+      is claimed here.  What does hold — and is a general fact about paths, not
+      an invariant — is that the two paths are either disjoint or the loan lies
+      under the borrow, since a mutable loan is a leaf. -/
   mlToMb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {α_l₀ α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) →
       ∃ (π_b : Path) (α_b₀ : Lifetime) (α_b : Option Lifetime)
         (τ_p : BC.Value) (v_cur : Value),
         EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p v_cur) ∧
-        BC.Path.Disjoint π_l π_b ∧
         relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p
-  /-- Every mutable borrow has a matching, disjoint mutable loan (`relatedMutb`). -/
+  /-- Every mutable borrow has a matching mutable loan (`relatedMutb`). -/
   mbToMl : ∀ {π_b : Path} {ℓ : LoanId} {α_b₀ : Lifetime}
       {α_b : Option Lifetime} {τ_p : BC.Value} {v_cur : Value},
       EnvRead Ω π_b (.mutBorrow ℓ α_b₀ α_b τ_p v_cur) →
       ∃ (π_l : Path) (vis : Bool) (α_l₀ α_l : Lifetime)
         (τ_f : BC.Value) (τs : List BC.Value),
         EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧
-        BC.Path.Disjoint π_l π_b ∧
         relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p
-  /-- Mutable loans are unique per loan id, irrespective of visibility. -/
-  mlUnique : ∀ {π π' : Path} {vis vis' : Bool} {ℓ : LoanId}
-      {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
-      {τs τs' : List BC.Value},
-      EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs) →
-      EnvRead Ω π' (.mutLoan vis' ℓ α'₀ α' τ'_f τs') → π' = π
-  /-- Mutable borrows are unique per loan id. -/
-  mbUnique : ∀ {π π' : Path} {ℓ : LoanId}
-      {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
-      {τ_p τ_p' : BC.Value} {v v' : Value},
-      EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v) →
-      EnvRead Ω π' (.mutBorrow ℓ α'₀ α' τ_p' v') → π' = π
-  /-- Shared loans are unique per loan id. Shared borrows themselves need not be unique. -/
-  slUnique : ∀ {π π' : Path} {ℓ : LoanId}
-      {α α' : Option Lifetime} {v v' : Value},
-      EnvRead Ω π (.shrLoan ℓ α v) →
-      EnvRead Ω π' (.shrLoan ℓ α' v') → π' = π
+  /-- Every cyclic mutable loan has a matching cyclic mutable borrow, whose
+      content is typed at the loan's *base future type*.  A cyclic mutable
+      borrow is a dead borrow, so `Value.WellFormed` deliberately does not relate
+      its content to its own promise type `τ_p`; this cross-value link is what
+      `ReorgEnd-CyclicMutableBorrow` consumes to build its `subtypedValSequence`,
+      exactly as `relatedMutb` serves `ReorgEnd-MutableBorrow-Kill`.
+
+      Under `Env.ClosedCycles` the loan additionally lies inside that borrow;
+      during lifetime-ending reorganization that containment is deliberately
+      dropped, because breaking the cycle is exactly what moves the loan out. -/
+  cmlToCmb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) →
+      ∃ (π_b : Path) (β : Option Lifetime) (τ_p τ_c : BC.Value) (v_c : Value),
+        EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧
+        HasType D Δ Γ v_c τ_f
+  /-- Every cyclic mutable borrow has a matching cyclic mutable loan. -/
+  cmbToCml : ∀ {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
+      {τ_p τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) →
+      ∃ (π_l : Path) (vis : Bool) (α : Option Lifetime)
+        (τ_f : BC.Value) (τs : List BC.Value),
+        EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) ∧
+        HasType D Δ Γ v_c τ_f
+  /-- UNICITY (loans): a loan identifier designates at most one loan, of at most
+      one kind.  Mutable, cyclic mutable and shared loans share one namespace. -/
+  loanUnique : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
+      EnvRead Ω π v → EnvRead Ω π' v' →
+      v.loanId = some ℓ → v'.loanId = some ℓ → π' = π
+  /-- UNICITY (borrows): a loan identifier designates at most one mutable
+      borrow, ordinary or cyclic.  Shared borrows are not unique, but cannot
+      share an identifier with a mutable borrow, since both would then have to
+      own a loan of their own kind at the same place. -/
+  borrowUnique : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
+      EnvRead Ω π v → EnvRead Ω π' v' →
+      v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π
   /-- Every shared borrow has a corresponding shared loan; following the borrow's place
       projections into the loan value yields a value that shared-subtypes the borrow's type.
       The borrow may be nested inside its matching loan. Place evaluation is used here because
@@ -266,74 +289,93 @@ attribute [deprecated Env.WellFormed.vmlLinked (since := "2026-08-05")]
 attribute [deprecated Env.WellFormed.vmlTyped (since := "2026-08-05")]
   Env.VmlTyped
 
-/-- One direct mutable-borrow dependency edge. -/
-inductive DirectBorrowDep (Ω : Env) (source target : LoanId) : Prop where
-  | mutLoan : ∀ {π : Path} {Q : BC.PathElems} {vis : Bool} {ℓ ℓ' : LoanId}
-      {α₀ : Lifetime} {α : Option Lifetime}
-      {α'₀ α' : Lifetime} {τ_p τ'_f : BC.Value}
-      {τs' : List BC.Value} {v : Value},
-      source = ℓ →
-      target = ℓ' →
-      EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v) →
-      Read v Q (.mutLoan vis ℓ' α'₀ α' τ'_f τs') →
-      DirectBorrowDep Ω source target
-  | mutBorrow : ∀ {π : Path} {Q : BC.PathElems} {ℓ ℓ' : LoanId}
-      {α₀ β₀ : Lifetime} {α β : Option Lifetime}
-      {τ_p τ'_p : BC.Value} {v v' : Value},
-      source = ℓ →
-      target = ℓ' →
-      EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v) →
-      Read v Q (.mutBorrow ℓ' β₀ β τ'_p v') →
-      DirectBorrowDep Ω source target
+/-! ### UNICITY, derived per-kind forms
 
-/-- Transitive borrow dependency `Ω ⊢ ℓ ↢ ℓ'`. -/
-def BorrowDep (Ω : Env) : LoanId → LoanId → Prop :=
-  Relation.TransGen (DirectBorrowDep Ω)
+The merged `loanUnique`/`borrowUnique` fields imply the per-kind statements the
+proofs use; a value has exactly one constructor, so two different kinds of loan
+at the same path is already a contradiction. -/
 
-namespace BorrowDep
+namespace Env.WellFormed
 
-theorem trans {Ω : Env} {ℓ ℓ₀ ℓ' : LoanId}
-    (h₀ : BorrowDep Ω ℓ ℓ₀) (h₁ : BorrowDep Ω ℓ₀ ℓ') :
-    BorrowDep Ω ℓ ℓ' :=
-  Relation.TransGen.trans h₀ h₁
+variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 
-theorem mutLoan {Ω : Env} {π : Path} {Q : BC.PathElems}
-    {vis : Bool} {ℓ ℓ' : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {α'₀ α' : Lifetime} {τ_p τ'_f : BC.Value}
-    {τs' : List BC.Value} {v : Value}
-    (hread : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v))
-    (hinner : Read v Q (.mutLoan vis ℓ' α'₀ α' τ'_f τs')) :
-    BorrowDep Ω ℓ ℓ' :=
-  Relation.TransGen.single (.mutLoan rfl rfl hread hinner)
+/-- Mutable loans are unique per loan id, irrespective of visibility. -/
+theorem mlUnique (h : Env.WellFormed D Δ Γ Ω) {π π' : Path} {vis vis' : Bool}
+    {ℓ : LoanId} {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
+    {τs τs' : List BC.Value}
+    (h₁ : EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs))
+    (h₂ : EnvRead Ω π' (.mutLoan vis' ℓ α'₀ α' τ'_f τs')) : π' = π :=
+  h.loanUnique h₁ h₂ rfl rfl
 
-theorem mutBorrow {Ω : Env} {π : Path} {Q : BC.PathElems}
-    {ℓ ℓ' : LoanId} {α₀ β₀ : Lifetime}
-    {α β : Option Lifetime} {τ_p τ'_p : BC.Value}
-    {v v' : Value}
-    (hread : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v))
-    (hinner : Read v Q (.mutBorrow ℓ' β₀ β τ'_p v')) :
-    BorrowDep Ω ℓ ℓ' :=
-  Relation.TransGen.single (.mutBorrow rfl rfl hread hinner)
+/-- Cyclic mutable loans are unique per loan id. -/
+theorem cmlUnique (h : Env.WellFormed D Δ Γ Ω) {π π' : Path} {vis vis' : Bool}
+    {ℓ : LoanId} {α α' : Option Lifetime} {τ_f τ'_f : BC.Value}
+    {τs τs' : List BC.Value}
+    (h₁ : EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs))
+    (h₂ : EnvRead Ω π' (.cyclicMutLoan vis' ℓ α' τ'_f τs')) : π' = π :=
+  h.loanUnique h₁ h₂ rfl rfl
 
-end BorrowDep
+/-- Shared loans are unique per loan id. Shared borrows themselves need not be unique. -/
+theorem slUnique (h : Env.WellFormed D Δ Γ Ω) {π π' : Path} {ℓ : LoanId}
+    {α α' : Option Lifetime} {v v' : Value}
+    (h₁ : EnvRead Ω π (.shrLoan ℓ α v))
+    (h₂ : EnvRead Ω π' (.shrLoan ℓ α' v')) : π' = π :=
+  h.loanUnique h₁ h₂ rfl rfl
 
-/-- The transitive borrow-dependency graph has no cycle. -/
-def Env.BorrowAcyclic (Ω : Env) : Prop :=
-  ∀ ℓ ∈ Ω.loanSet, ¬ BorrowDep Ω ℓ ℓ
+/-- Mutable borrows are unique per loan id. -/
+theorem mbUnique (h : Env.WellFormed D Δ Γ Ω) {π π' : Path} {ℓ : LoanId}
+    {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
+    {τ_p τ_p' : BC.Value} {v v' : Value}
+    (h₁ : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v))
+    (h₂ : EnvRead Ω π' (.mutBorrow ℓ α'₀ α' τ_p' v')) : π' = π :=
+  h.borrowUnique h₁ h₂ rfl rfl
 
-/-- The structural simulation invariant, excluding borrow-graph acyclicity. `held` is a
-    distinguished prefix of intermediate operand results; only anonymous bindings in the
-    persistent base `Ω` must be droppable. -/
+/-- Cyclic mutable borrows are unique per loan id. -/
+theorem cmbUnique (h : Env.WellFormed D Δ Γ Ω) {π π' : Path} {ℓ : LoanId}
+    {β β' : Option Lifetime} {τ_p τ_c τ_p' τ_c' : BC.Value} {v v' : Value}
+    (h₁ : EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v))
+    (h₂ : EnvRead Ω π' (.cyclicMutBorrow ℓ β' τ_p' τ_c' v')) : π' = π :=
+  h.borrowUnique h₁ h₂ rfl rfl
+
+end Env.WellFormed
+
+/-! ### Shape inversion for the merged UNICITY fields
+
+`loanUnique` and `borrowUnique` are stated over *arbitrary* values through
+`Value.loanId` / `Value.mutBorrowId`.  At an `Env.WellFormed` construction site
+the surrounding proof usually knows how to relate reads of a *concrete* shape;
+these two lemmas turn the merged hypothesis into exactly that case split, and
+back.  Discharging a merged field then reduces to the three (resp. two) old
+per-kind arguments, with no new mathematics. -/
+
+theorem Value.loanId_eq_some_iff {v : Value} {ℓ : LoanId} :
+    v.loanId = some ℓ ↔
+      (∃ vis α₀ α τ_f τs, v = .mutLoan vis ℓ α₀ α τ_f τs) ∨
+      (∃ vis α τ_f τs, v = .cyclicMutLoan vis ℓ α τ_f τs) ∨
+      (∃ α w, v = .shrLoan ℓ α w) := by
+  cases v <;> simp [Value.loanId, eq_comm]
+
+theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
+    v.mutBorrowId = some ℓ ↔
+      (∃ α₀ α τ_p w, v = .mutBorrow ℓ α₀ α τ_p w) ∨
+      (∃ β τ_p τ_c w, v = .cyclicMutBorrow ℓ β τ_p τ_c w) := by
+  cases v <;> simp [Value.mutBorrowId, eq_comm]
+
+/-- The structural simulation invariant, excluding the cycle-containment
+    obligation. `held` is a distinguished prefix of intermediate operand
+    results; only anonymous bindings in the persistent base `Ω` must be
+    droppable. -/
 def Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env) : Prop :=
   Env.WellFormedAndLive D Δ Γ (Env.consAnonList held Ω) ∧
   Env.AnonDroppable D Δ Γ Ω
 
-/-- Full simulation invariant: the core invariant plus an acyclic borrow graph. -/
+/-- Full simulation invariant: the core invariant plus WF-CYCLE
+    (`Env.ClosedCycles`, defined in `LLBCA/Reorganization.lean`). -/
 def Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env) : Prop :=
   Env.CoreSimInvariant D Δ Γ held Ω ∧
-  Env.BorrowAcyclic (Env.consAnonList held Ω)
+  Env.ClosedCycles (Env.consAnonList held Ω)
 
 /-- Invariant maintained while simulating `Reorg-EndLifetimes`.
     `Ω'_r` is the final BC environment fixed by the source derivation. -/
@@ -346,8 +388,7 @@ def Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : F
   (∃ Ω' : BC.Env,
     Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D Alpha Ω' Ω'_r) ∧
   Env.WellFormed D Δ (Γ.killSet Alpha) Ω ∧
-  Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω ∧
-  Env.BorrowAcyclic Ω
+  Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
 
 /-- Every value reachable in a well-formed environment is well-formed. -/
 theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}

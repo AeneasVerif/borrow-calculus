@@ -19,6 +19,7 @@ private theorem Read.tuple_root_or_field
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
+      | cycle => simp [Value.childAt] at hchild
       | field i =>
           exact Or.inr ⟨i, child, R, hchild, rfl, hinner⟩
 
@@ -109,6 +110,8 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
+  | cyclicMutBorrow hv hτ hle hp hc => cases hv
+  | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 private theorem List.set_lookup_cases
@@ -170,6 +173,25 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
+    cyclicLinks := cyclicLinks_fields
+      (by
+        intro e u hc
+        cases e with
+        | field j => exact ⟨j, rfl, hc⟩
+        | _ => simp [Value.childAt] at hc)
+      (by
+        intro e u hc
+        cases e with
+        | field j => exact ⟨j, rfl, hc⟩
+        | _ => simp [Value.childAt] at hc)
+      (fun _ _ => rfl) (fun _ _ => rfl) trivial trivial (by simp)
+      (fun j hj => by
+        by_cases hji : j = i
+        · subst j
+          simpa [List.getElem_set, hi, hget] using h.cyclicLinks
+        · exact (by
+            simp only [List.getElem_set_ne (fun heq => hji heq.symm)]
+            exact Value.CyclicLinks.refl))
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
   }
@@ -219,6 +241,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
+    | cyclicMutLoan hv hborrow hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
   · constructor
     intro Q vis ℓ α₀ α τ_f τs hread
@@ -526,6 +549,7 @@ private theorem Read.adt_root_or_field
       | deref => simp [Value.childAt] at hchild
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
+      | cycle => simp [Value.childAt] at hchild
       | field i =>
           exact Or.inr ⟨i, child, R, hchild, rfl, hinner⟩
 
@@ -662,6 +686,8 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
   | box hv hτ hinner => cases hv
   | botBot hv hτ hc => cases hv
   | botEnter hv hinner => cases hv
+  | cyclicMutBorrow hv hτ hle hp hc => cases hv
+  | cyclicMutLoan hv hmem hshared => cases hv
   | shrLoanLeft hv hinner => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 
@@ -704,6 +730,25 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
+    cyclicLinks := cyclicLinks_fields
+      (by
+        intro e u hc
+        cases e with
+        | field j => exact ⟨j, rfl, hc⟩
+        | _ => simp [Value.childAt] at hc)
+      (by
+        intro e u hc
+        cases e with
+        | field j => exact ⟨j, rfl, hc⟩
+        | _ => simp [Value.childAt] at hc)
+      (fun _ _ => rfl) (fun _ _ => rfl) trivial trivial (by simp)
+      (fun j hj => by
+        by_cases hji : j = i
+        · subst j
+          simpa [List.getElem_set, hi, hget] using h.cyclicLinks
+        · exact (by
+            simp only [List.getElem_set_ne (fun heq => hji heq.symm)]
+            exact Value.CyclicLinks.refl))
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
   }
@@ -754,6 +799,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     | enterSharedLoan hv hk hinner => cases hv
     | enterVirtualMutLoan hv hallow hinner => cases hv
     | enterFakeMutLoan hv hinner => cases hv
+    | cyclicMutLoan hv hborrow hinner => cases hv
     | enterVirtualBottom hv hinner => cases hv
   · constructor
     intro Q vis ℓ α₀ α τ_f τs hread

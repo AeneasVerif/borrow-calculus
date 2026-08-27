@@ -1473,8 +1473,8 @@ theorem Ctx.Le.kill_le {Γ : LftCtx}
             exact (LftDead.mem hdead).kill_mono (some α)
 
 /-- Retarget the ghost type of a bottom on the right of shared subtyping. -/
-theorem SharedSubtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b c : Value}
-    (_h : SharedSubtype D Δ Γ a (.bot b)) (hcompat : Compat D a c) :
+theorem SharedSubtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a c : Value}
+    (hcompat : Compat D a c) :
     SharedSubtype D Δ Γ a (.bot c) :=
   SharedSubtype.bot rfl rfl hcompat
 
@@ -1529,8 +1529,7 @@ theorem SharedSubtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b 
 -/
 
 /-- Shared subtyping preserves structural droppability. -/
-theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b : Value}
-    (_h : SharedSubtype D Δ Γ a b) (_hb : SharedSubtype D Δ Γ b (.bot b)) :
+theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Value} :
     SharedSubtype D Δ Γ a (.bot a) :=
   SharedSubtype.bot rfl rfl (Compat.refl rfl)
 
@@ -1585,14 +1584,14 @@ theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a
           subst δ; subst σ
           subst he1'
           have hself : SharedSubtype D Δ Γ0 τ' (.bot τ') :=
-            SharedSubtype.retarget (a := τ') (b := .mutLoan β τ') (c := τ') hs Compat.refl
+            SharedSubtype.retarget (a := τ') (c := τ') Compat.refl
           have htarget : SharedSubtype D Δ (Γ0.kill β) τ' (.bot τ') :=
             hself.mono (Ctx.Le.kill_self Γ0 β)
           have hinnerKill := ih htarget
           have hinner : SharedSubtype D Δ Γ0 τ (.bot τ) :=
             hinnerKill.mono (Ctx.Le.kill_dead hdead)
           exact SharedSubtype.mutLoanDeadLeft rfl rfl (LftDead.leDead hdead hle)
-            (SharedSubtype.retarget hinner
+            (SharedSubtype.retarget
               (Compat.symm (Compat.mutLoan rfl Compat.refl)))
       | refl he => exact absurd he (by simp)
       | mutBorrow he0' _ _ _ => exact absurd he0' (by simp)
@@ -1615,9 +1614,9 @@ theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a
       cases hb with
       | shrLoanLeft he0' _ hs =>
           injection he0' with eα eτ; subst_vars
-          have hinner := ih (SharedSubtype.retarget hs Compat.refl)
+          have hinner := ih (SharedSubtype.retarget Compat.refl)
           exact SharedSubtype.shrLoanLeft rfl rfl
-            (SharedSubtype.retarget hinner
+            (SharedSubtype.retarget
               (Compat.symm (Compat.shrLoan rfl Compat.refl)))
       | refl he => exact absurd he (by simp)
       | mutBorrow he0' _ _ _ => exact absurd he0' (by simp)
@@ -1701,13 +1700,13 @@ theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a
       subst he0; subst he1
       have hinner := ih hb
       exact SharedSubtype.mutLoanDeadLeft rfl rfl hdead
-        (SharedSubtype.retarget hinner
+        (SharedSubtype.retarget
           (Compat.symm (Compat.mutLoan rfl Compat.refl)))
   | shrLoanLeft he0 he1 _ ih =>
       subst he0; subst he1
       have hinner := ih hb
       exact SharedSubtype.shrLoanLeft rfl rfl
-        (SharedSubtype.retarget hinner
+        (SharedSubtype.retarget
           (Compat.symm (Compat.shrLoan rfl Compat.refl)))
   | @mutLoanRight Γ0 v0 v1 α τ τ' he0 he1 hs0 ih =>
       subst he0; subst he1
@@ -1717,7 +1716,7 @@ theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a
           subst δ; subst σ
           subst he1'
           have hself : SharedSubtype D Δ Γ0 τ' (.bot τ') :=
-            SharedSubtype.retarget (a := τ') (b := .mutLoan α τ') (c := τ') hs Compat.refl
+            SharedSubtype.retarget (a := τ') (c := τ') Compat.refl
           have htarget : SharedSubtype D Δ (Γ0.kill α) τ' (.bot τ') :=
             hself.mono (Ctx.Le.kill_self Γ0 α)
           exact (ih htarget).mono (Ctx.Le.kill_dead hdead)
@@ -1742,7 +1741,7 @@ theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a
       cases hb with
       | shrLoanLeft he0' _ hs =>
           injection he0' with eα eτ; subst_vars
-          exact ih (SharedSubtype.retarget hs Compat.refl)
+          exact ih (SharedSubtype.retarget Compat.refl)
       | refl he => exact absurd he (by simp)
       | mutBorrow he0' _ _ _ => exact absurd he0' (by simp)
       | shrBorrow he0' _ _ _ => exact absurd he0' (by simp)

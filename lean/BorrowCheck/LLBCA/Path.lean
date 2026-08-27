@@ -56,6 +56,16 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .bot :: Pi →
       Read v_inner Pi v' →
       Read v projs v'
+  /-- Read-CyclicMutableBorrow: a cyclic mutable borrow retains its value, which
+      is entered through the dedicated `cycle` projection.  There is no
+      counterpart for a cyclic mutable *loan*: like an ordinary mutable loan it
+      stores no value, so paths do not dive into it. -/
+  | cyclicMutBorrow : ∀ {v v' v_c : Value} {ℓ : LoanId}
+      {β : Option Lifetime} {τ_p τ_c : BC.Value} {projs Pi : PathElems},
+      v = .cyclicMutBorrow ℓ β τ_p τ_c v_c →
+      projs = .cycle :: Pi →
+      Read v_c Pi v' →
+      Read v projs v'
   | virtualMutLoan : ∀ {v v' v_inner : Value} {α₀ α : Lifetime}
       {τ_f : BC.Value} {τ_seq : List BC.Value}
       {projs Pi : PathElems},
@@ -143,6 +153,14 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       projs = .bot :: Pi →
       out = .deadShrBorrow α τ (some out') →
       Write v_inner Pi v_n out' →
+      Write v projs v_n out
+  /-- Write-CyclicMutableBorrow -/
+  | cyclicMutBorrow : ∀ {v v_n out v_c v'_c : Value} {ℓ : LoanId}
+      {β : Option Lifetime} {τ_p τ_c : BC.Value} {projs Pi : PathElems},
+      v = .cyclicMutBorrow ℓ β τ_p τ_c v_c →
+      projs = .cycle :: Pi →
+      out = .cyclicMutBorrow ℓ β τ_p τ_c v'_c →
+      Write v_c Pi v_n v'_c →
       Write v projs v_n out
   | virtualMutLoan : ∀ {v v_n out v_inner out' : Value}
       {α₀ α : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value}
@@ -286,6 +304,19 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       v = .fakeMutLoan α v₀ →
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v₀ P k v' π' →
       PlaceEval Γ Ω π v P k v' π'
+  /-- PlaceProj-CyclicMutableLoan: the loan has ended, so we pretend the borrowed
+      value has been put back where it belongs and continue from the content of
+      the matching cyclic mutable borrow.  There is deliberately no rule for
+      entering a cyclic mutable *borrow*: the borrow has ended. -/
+  | cyclicMutLoan : ∀ {π π_b π' : Path} {v v_c v' : Value}
+      {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+      {β : Option Lifetime}
+      {τ_p τ_bc τ_f : BC.Value} {τ_seq : List BC.Value}
+      {P : Projs} {k : Capa},
+      v = .cyclicMutLoan vis ℓ α τ_f τ_seq →
+      EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_bc v_c) →
+      PlaceEval Γ Ω (π_b ++ [PathElem.cycle]) v_c P k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Enter-VirtualBottom: a virtual bottom is transparent for every capability
       (record a `bot` path element and recurse into the preserved value). -/
   | enterVirtualBottom : ∀ {π π' : Path} {v v₀ v' : Value} {τ : BC.Value}
@@ -339,6 +370,7 @@ attribute [docRule "DerefBox"] Read.derefBox
 attribute [docRule "MutableBorrow"] Read.derefMutBorrow
 attribute [docRule "DeadMutableBorrow"] Read.deadMutBorrow
 attribute [docRule "DeadSharedBorrow"] Read.deadShrBorrow
+attribute [docRule "CyclicMutableBorrow"] Read.cyclicMutBorrow
 attribute [docRule "VirtualMutableLoan"] Read.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] Read.fakeMutLoan
 attribute [docRule "VirtualBottom"] Read.bot
@@ -352,6 +384,7 @@ attribute [docRule "DerefBox"] Write.derefBox
 attribute [docRule "MutableBorrow"] Write.derefMutBorrow
 attribute [docRule "DeadMutableBorrow"] Write.deadMutBorrow
 attribute [docRule "DeadSharedBorrow"] Write.deadShrBorrow
+attribute [docRule "CyclicMutableBorrow"] Write.cyclicMutBorrow
 attribute [docRule "VirtualMutableLoan"] Write.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] Write.fakeMutLoan
 attribute [docRule "VirtualBottom"] Write.bot
@@ -369,6 +402,7 @@ attribute [docRule "Enter-DeadSharedBorrow"] PlaceEval.enterDeadShrBorrow
 attribute [docRule "Enter-SharedLoan"] PlaceEval.enterSharedLoan
 attribute [docRule "Enter-VirtualMutableLoan"] PlaceEval.enterVirtualMutLoan
 attribute [docRule "Enter-FakeMutableLoan"] PlaceEval.enterFakeMutLoan
+attribute [docRule "CyclicMutableLoan"] PlaceEval.cyclicMutLoan
 attribute [docRule "Enter-VirtualBottom"] PlaceEval.enterVirtualBottom
 attribute [docRule "Field-Tuple"] PlaceEval.fieldTuple
 attribute [docRule "Field-Adt"] PlaceEval.fieldAdt

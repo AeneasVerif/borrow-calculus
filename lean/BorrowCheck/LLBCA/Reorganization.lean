@@ -15,6 +15,9 @@ def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   | .deadMutBorrow α _ _ none => ¬ BC.LftMem α Alpha
   | .deadMutBorrow α _ _ (some v) =>
       ¬ BC.LftMem α Alpha ∧ v.noLifetimeFor Alpha
+  | .cyclicMutLoan _ _ α _ _ => ¬ BC.LftMem α Alpha
+  | .cyclicMutBorrow _ β _ _ v =>
+      ¬ BC.LftMem β Alpha ∧ v.noLifetimeFor Alpha
   | .virtualMutLoan α_s α v _ _ =>
       ¬ BC.LftMem α_s Alpha ∧ ¬ BC.LftMem α Alpha ∧
         v.noLifetimeFor Alpha
@@ -33,6 +36,26 @@ def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.noLifetimeFor Alpha
   | .bot none _ => True
   | .bot (some v) _ => v.noLifetimeFor Alpha
+
+/-- `closed_cycles(Ω)`: every cyclic mutable loan lies *inside* its matching
+    cyclic mutable borrow.
+
+    `ReorgEnd-MutableBorrow-Cyclic` creates a cyclic pair with the loan inside
+    the borrow, so the property holds by construction at that point.  The cycle
+    is *broken* when some intervening borrow is ended and moves the loan back
+    out, and `ReorgEnd-CyclicMutableBorrow` then dissolves the pair.  Between
+    those two moments the property fails.
+
+    This single predicate plays both roles: it is the phase-exit condition of
+    `Reorg-EndLifetimes` — no cycle may be left broken when the phase ends — and
+    it is the corresponding conjunct of the simulation invariant. -/
+def Env.ClosedCycles (Ω : Env) : Prop :=
+  ∀ {π_l : BC.Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+    {τ_f : BC.Value} {τs : List BC.Value},
+    EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) →
+    ∃ (π_b : BC.Path) (β : Option Lifetime) (τ_p τ_c : BC.Value) (v_c : Value),
+      EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧
+      BC.Path.IsPrefix (π_b ++ [BC.PathElem.cycle]) π_l
 
 abbrev Values.noLifetimeFor
     (Alpha : Finset Lifetime) (vs : List Value) : Prop :=
@@ -88,6 +111,24 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Alpha : Finset Lifetime) :
       τ_p.EndLifetimes D Alpha τ'_p →
       τ_c.EndLifetimes D Alpha τ'_c →
       EndLifetimes D Alpha v₀ v'₀ →
+      EndLifetimes D Alpha v v'
+  | cyclicMutLoan : ∀ {v v' : Value} {vis : Bool} {ℓ : LoanId}
+      {α : Option Lifetime} {τ_f τ'_f : BC.Value}
+      {τs τs' : List BC.Value},
+      v = .cyclicMutLoan vis ℓ α τ_f τs →
+      v' = .cyclicMutLoan vis ℓ α τ'_f τs' →
+      τ_f.EndLifetimes D Alpha τ'_f →
+      (hlen : τs.length = τs'.length) →
+      (∀ i (hi : i < τs.length),
+        BC.Value.EndLifetimes D Alpha τs[i] τs'[i]) →
+      EndLifetimes D Alpha v v'
+  | cyclicMutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId}
+      {β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : BC.Value},
+      v = .cyclicMutBorrow ℓ β τ_p τ_c v_c →
+      v' = .cyclicMutBorrow ℓ β τ'_p τ'_c v'_c →
+      τ_p.EndLifetimes D Alpha τ'_p →
+      τ_c.EndLifetimes D Alpha τ'_c →
+      EndLifetimes D Alpha v_c v'_c →
       EndLifetimes D Alpha v v'
   | virtualMutLoan : ∀ {v v' v₀ v'₀ : Value}
       {α₀ α : Lifetime} {τ_f τ'_f : BC.Value}
@@ -193,6 +234,12 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
       .deadMutBorrow (α.map σ)
         (τ_p.substLifetimes σ) (τ_c.substLifetimes σ)
         (some (v.substLifetimes σ))
+  | .cyclicMutLoan vis ℓ α τ_f τs =>
+      .cyclicMutLoan vis ℓ (α.map σ)
+        (τ_f.substLifetimes σ) (τs.map (BC.Value.substLifetimes σ))
+  | .cyclicMutBorrow ℓ β τ_p τ_c v =>
+      .cyclicMutBorrow ℓ (β.map σ) (τ_p.substLifetimes σ) (τ_c.substLifetimes σ)
+        (v.substLifetimes σ)
   | .virtualMutLoan α₀ α v τ_f τs =>
       .virtualMutLoan (σ α₀) (σ α) (v.substLifetimes σ)
         (τ_f.substLifetimes σ) (τs.map (BC.Value.substLifetimes σ))
@@ -261,6 +308,15 @@ def Value.Endable
         v_c.Endable D Δ Γ Alpha
   | .deadMutBorrow _ _ _ none => True
   | .deadMutBorrow _ _ _ (some _) => True
+  | .cyclicMutLoan _ _ _ τ_f τs =>
+      (latestFuture τ_f τs).Endable D Δ.toBC Γ Alpha
+  | .cyclicMutBorrow _ β τ_p τ_c _ =>
+      /- `Endable` records that the *BC projection* of the environment was
+         endable, and BC sees a cyclic mutable borrow as `mut_borrow β τ_p τ_c`
+         — the retained value is erased.  So the obligation is exactly BC's own,
+         on the projection; unfolded it reads
+           `if β = ∅ ∨ β ∈ Α then Γ∖Α ⊢ τ_c ≤ τ_p else τ_c.Endable`. -/
+      (BC.Value.mutBorrow β τ_p τ_c).Endable D Δ.toBC Γ Alpha
   | .virtualMutLoan _ _ _ τ_f τs =>
       (latestFuture τ_f τs).Endable D Δ.toBC Γ Alpha
   | .fakeMutLoan _ v =>
@@ -357,6 +413,56 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
          unchanged: `v_f` converts to exactly the hidden loan's own BC image. -/
       EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) Ω' →
       DirectReorgEnd D Δ Γ Alpha Ω Ω'
+  /-- ReorgEnd-MutableBorrow-Cyclic: the loan sits *inside* its own borrow, so
+      the borrowed value cannot be given back.  The pair becomes cyclic instead;
+      the future snapshots are consumed later, by `cyclicMutBorrow`. -/
+  | mutBorrowCyclic : ∀ {π_b : BC.Path} {π_l : BC.PathElems}
+      {vis_l : Bool} {ℓ : LoanId}
+      {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
+      {τ_p τ_f : BC.Value} {τs : List BC.Value}
+      {v_c v'_c : Value},
+      EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v_c) →
+      EnvRead Ω (π_b ++ (BC.PathElem.deref :: π_l))
+        (.mutLoan vis_l ℓ α₀ α_l τ_f τs) →
+      LftDead Γ (some α₀) →
+      ((LftLive Γ α_l ∧ α'_l = some α_l) ∨
+        (LftDead Γ (some α_l) ∧ α'_l = none)) →
+      Write v_c π_l (.cyclicMutLoan vis_l ℓ α'_l τ_f τs) v'_c →
+      /- `τ_c` is the BC type of the retained value at the moment the borrow is
+         ended; from here on BC sees `τ_c` and never `v'_c` itself. -/
+      ToBC v'_c τ_c →
+      EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω' →
+      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+  /-- ReorgEnd-CyclicMutableBorrow: `mutBorrowKill` transposed to a cyclic pair,
+      applicable once the cycle has been broken. -/
+  | cyclicMutBorrow : ∀ {π_b π_l : BC.Path} {vis_l : Bool} {ℓ : LoanId}
+      {α_l β : Option Lifetime}
+      {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
+      {v_c v_f : Value} {Ω₁ : Env},
+      EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) →
+      EnvRead Ω π_l (.cyclicMutLoan vis_l ℓ α_l τ_f τs) →
+      BC.Path.Disjoint π_b π_l →
+      /- The stored types are exactly the dead borrow's, so the BC view of `π_b`
+         does not move at all. -/
+      EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁ →
+      subtypedValSequence D Δ Γ Ω.loanSet v_c (τ_f :: τs) v_f →
+      EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α_l v_f else v_f) Ω' →
+      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+  /-- ReorgEnd-CyclicMutableBorrow-Keep: a cyclic mutable borrow is a dead
+      borrow, so — exactly like `ReorgEnd-DeadMutableBorrow` — its retained
+      lifetime may be dropped to `∅`. -/
+  | cyclicMutBorrowKeep : ∀ {π : BC.Path} {ℓ : LoanId}
+      {β : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v_c) →
+      EnvWrite Ω π (.cyclicMutBorrow ℓ none τ_p τ_c v_c) Ω' →
+      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+  /-- ReorgEnd-CyclicMutableLoan -/
+  | cyclicMutLoan : ∀ {π : BC.Path} {vis : Bool} {ℓ : LoanId}
+      {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs) →
+      LftDead Γ α →
+      EnvWrite Ω π (.cyclicMutLoan vis ℓ none τ_f τs) Ω' →
+      DirectReorgEnd D Δ Γ Alpha Ω Ω'
   | virtualMutLoan : ∀ {π : BC.Path} {α₀ α : Lifetime}
       {α' : Option Lifetime} {v v_f : Value}
       {τ_f : BC.Value} {τs : List BC.Value},
@@ -407,6 +513,9 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = Γ.endLifetimes Alpha →
       ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ωe →
       Ωe.noLifetimeFor Alpha →
+      /- Phase-exit condition: no cycle may be left broken when the phase ends,
+         which is exactly the simulation invariant's own requirement. -/
+      Ωe.ClosedCycles →
       Env.EndLifetimes D Alpha Ωe Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
 

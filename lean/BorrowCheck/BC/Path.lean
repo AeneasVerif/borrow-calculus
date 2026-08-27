@@ -15,6 +15,8 @@ inductive PathElem where
   | loan : PathElem
   | bot : PathElem
   | var : PathElem
+  /-- Dive into a cyclic mutable borrow (LLBC^α only). -/
+  | cycle : PathElem
   | field : Nat → PathElem
   deriving DecidableEq, Inhabited
 
@@ -181,6 +183,7 @@ attribute [typst "pderef"] PathElem.deref
 attribute [typst "ploan"] PathElem.loan
 attribute [typst "pbot"] PathElem.bot
 attribute [typst "pvar"] PathElem.var
+attribute [typst "pcycle"] PathElem.cycle
 attribute [typst "pfield" [true] false] PathElem.field
 attribute [typst "tpath"] Path.mk
 attribute [docRule "Empty"] Read.base

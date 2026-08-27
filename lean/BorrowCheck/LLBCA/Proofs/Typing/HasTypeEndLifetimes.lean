@@ -165,6 +165,39 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         (BC.LftLe.fromEnded _)
         (hpBC.related hD hwfb.2.1 hp).1
         (hc.related hD hwfb.2.2 hcBC).1
+  | cyclicMutLoan hsource hout hf hlen hs =>
+      subst_vars
+      have hlatest := latestFuture.endLifetimes hf hlen hs
+      /- Exactly as for `mutLoan`: `EndValue-CyclicMutLoan` preserves the
+         visibility flag, and the two `ToBc` rules give different BC images. -/
+      rename_i vis _ _ _ _ _ _
+      cases vis with
+      | false =>
+          simp only [Value.toBC] at hbc ⊢
+          exact (hlatest.related hD
+            (by simpa only [Value.toBC] using hwf) hbc).1
+      | true =>
+          simp only [Value.toBC] at hbc
+          obtain ⟨τ_inner, houtBC, hinner⟩ := hbc.mutLoan_inv
+          rw [houtBC]
+          exact .mutLoan (by simp only [Value.toBC]) rfl
+            (BC.LftLe.toEnded _)
+            (hlatest.related hD
+              (BC.Value.WellFormed.mutLoan_iff.mp
+                (by simpa only [Value.toBC] using hwf)) hinner).1
+  | cyclicMutBorrow hsource hout hp hc hinner ih =>
+      subst_vars
+      /- A cyclic mutable borrow converts like a dead one: BC never sees the
+         retained value, so the inner IH is unused. -/
+      simp only [Value.toBC] at hbc
+      obtain ⟨τ_p', τ_c', houtBC, hpBC, hcBC⟩ := hbc.mutBorrow_inv
+      rw [houtBC]
+      have hwfb := BC.Value.WellFormed.mutBorrow_iff.mp
+        (by simpa only [Value.toBC] using hwf)
+      exact .mutBorrow (by simp only [Value.toBC]) rfl
+        (BC.LftLe.fromEnded _)
+        (hpBC.related hD hwfb.2.1 hp).1
+        (hc.related hD hwfb.2.2 hcBC).1
   | virtualMutLoan hsource hout hinner hf hlen hs ih =>
       subst_vars
       simp only [Value.toBC] at hbc

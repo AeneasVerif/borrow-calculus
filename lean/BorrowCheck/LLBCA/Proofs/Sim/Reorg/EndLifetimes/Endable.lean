@@ -187,6 +187,18 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
             cases inner with
             | none => simp only [Value.Endable]
             | some _ => simp only [Value.Endable]
+        | cyclicMutLoan _ _ _ τ_f τs =>
+            simp only [Value.Endable]
+            exact BCValueAllFrozenDeep.endable hgroup
+              (latestFuture_allFrozenDeep hfrozen.2.1 hfrozen.2.2)
+        | cyclicMutBorrow _ β τ_p τ_c v =>
+            /- `Value.Endable` of a cyclic mutable borrow is the BC endability
+               of its projection `mut_borrow β τ_p τ_c`, and all three of its
+               components are frozen. -/
+            simp only [Value.Endable]
+            refine BCValueAllFrozenDeep.endable hgroup ?_
+            simp only [BCValueAllFrozenDeep]
+            exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1⟩
         | virtualMutLoan _ _ _ τ_f τs =>
             simp only [Value.Endable]
             exact BCValueAllFrozenDeep.endable hgroup
@@ -288,6 +300,25 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
   | mutLoanHidden hv hτ =>
       /- ToBc-MutLoan-Hidden: the loan vanishes from the BC view, so the BC image
          is already the latest future view. -/
+      intro hwf
+      subst_vars
+      simp only [Value.Endable]
+      exact hend
+  | cyclicMutLoanVisible hv hτ =>
+      intro hwf
+      subst_vars
+      simp only [Value.Endable]
+      simp only [BC.Value.Endable] at hend
+      exact hend
+  | cyclicMutLoanHidden hv hτ =>
+      intro hwf
+      subst_vars
+      simp only [Value.Endable]
+      exact hend
+  | cyclicMutBorrow hv hτ =>
+      /- ToBc-CyclicMutBorrow hides the retained value, and `Value.Endable` of a
+         cyclic mutable borrow is *defined* as the BC endability of its
+         projection, so the BC hypothesis is the goal. -/
       intro hwf
       subst_vars
       simp only [Value.Endable]

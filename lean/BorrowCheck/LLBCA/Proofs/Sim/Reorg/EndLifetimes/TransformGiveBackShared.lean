@@ -199,6 +199,8 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
   | deadShrBorrow hsource hτ hle hshared => cases hsource
   | deadShrBorrowSkip hsource hinner => cases hsource
   | mutLoan hsource hle hmem hshared => cases hsource
+  | cyclicMutBorrow hsource hτ hle hp hc => cases hsource
+  | cyclicMutLoan hsource hmemCyc hsharedCyc => cases hsource
   | virtualMutLoan hsource hle hmem hshared => cases hsource
   | fakeMutLoan hsource hτ hle hinner => cases hsource
   | virtualMutLoanSkip hsource hinner => cases hsource
@@ -267,6 +269,7 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
     | enterSharedLoan hsource hk hinner => cases hsource
     | enterVirtualMutLoan hsource hallow hinner => cases hsource
     | enterFakeMutLoan hsource hinner => cases hsource
+    | cyclicMutLoan hsource hborrow hinner => cases hsource
     | enterVirtualBottom hsource hinner => cases hsource
     | fieldTuple hsource hlookup hP hinner => cases hsource
     | fieldAdt hsource hlookup hP hinner => cases hsource
@@ -402,6 +405,8 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
   | shrBorrow hsource hτ hle hshared => cases hsource
   | deadShrBorrow hsource hτ hle hshared => cases hsource
   | deadShrBorrowSkip hsource hinner => cases hsource
+  | cyclicMutBorrow hsource hτ hle hp hc => cases hsource
+  | cyclicMutLoan hsource hmemCyc hsharedCyc => cases hsource
   | virtualMutLoan hsource hle hmem hshared => cases hsource
   | fakeMutLoan hsource hτ hle hinner => cases hsource
   | virtualMutLoanSkip hsource hinner => cases hsource
@@ -490,6 +495,7 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
     | enterSharedLoan hsource hk hinner => cases hsource
     | enterVirtualMutLoan hsource hallow hinner => cases hsource
     | enterFakeMutLoan hsource hinner => cases hsource
+    | cyclicMutLoan hsource hborrow hinner => cases hsource
     | enterVirtualBottom hsource hinner => cases hsource
     | fieldTuple hsource hlookup hP hinner => cases hsource
     | fieldAdt hsource hlookup hP hinner => cases hsource
@@ -569,6 +575,8 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
   | deadShrBorrow hsource hτ hle hshared => cases hsource
   | deadShrBorrowSkip hsource hinner => cases hsource
   | mutLoan hsource hle hmem hshared => cases hsource
+  | cyclicMutBorrow hsource hτ hle hp hc => cases hsource
+  | cyclicMutLoan hsource hmemCyc hsharedCyc => cases hsource
   | virtualMutLoan hsource hle hmem hshared => cases hsource
   | fakeMutLoan hsource hτ hle hinner => cases hsource
   | virtualMutLoanSkip hsource hinner => cases hsource
@@ -630,6 +638,7 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
     | enterSharedLoan hsource hk hinner => cases hsource
     | enterVirtualMutLoan hsource hallow hinner => cases hsource
     | enterFakeMutLoan hsource hinner => cases hsource
+    | cyclicMutLoan hsource hborrow hinner => cases hsource
     | enterVirtualBottom hsource hinner => cases hsource
     | fieldTuple hsource hlookup hP hinner => cases hsource
     | fieldAdt hsource hlookup hP hinner => cases hsource
