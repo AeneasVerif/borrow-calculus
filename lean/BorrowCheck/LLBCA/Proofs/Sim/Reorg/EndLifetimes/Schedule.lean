@@ -1890,12 +1890,31 @@ theorem Env.ReorgInvariant.ready_of_hardMutBorrowSet {Δ : TyVarCtx}
   obtain ⟨ℓ, hℓ⟩ := hne
   obtain ⟨π, α₀, α, τ_p, v, hborrow, hα₀⟩ :=
     Env.mem_hardMutBorrowSetFor.mp hℓ
-  /- OPEN OBLIGATION, see `reports/BLOCKERS-schedule-endable-descent.md`:
-     the endable-source fact for the future types of the environment's mutable
-     and cyclic mutable loans.  It used to follow by well-founded induction over
-     the borrow-dependency relation, which the cyclic rule change deleted. -/
+  /- KNOWN GAP — deliberately left as `sorry`.  Full analysis and the proposed
+     fix are in `reports/BLOCKERS-schedule-promise-endable.md`; the seven
+     machine-checked witnesses live in `lean/witness/`.
+
+     This is the endable-source fact for the future types of the environment's
+     mutable and cyclic mutable loans.  It used to follow by well-founded
+     induction over the borrow-dependency relation, whose irreflexivity was
+     `Env.BorrowAcyclic`; recursive ADTs make the borrow graph cyclic, so that
+     relation was deleted and the induction with it.
+
+     **The statement is FALSE as it stands** (`witness/SeedCounterexample.lean`,
+     `witness/SeedCounterexampleInitial.lean`), so it cannot be closed by any
+     proof: the definitions must change first.  The missing fact is that a
+     mutable borrow's *promise* type carries an endable source; nothing in
+     `Env.WellFormed`, `Env.AllValidLifetimes` or `D.WellFormed` supplies it,
+     and `witness/GapAuditEndableSel.lean`'s `no_adt_condition_can_help` shows
+     no condition on ADTs can, since the witness type is not an ADT.
+
+     Once `BCValueEndableSource τ_p` is required wherever a mutable borrow's
+     payload is reasoned about, this hypothesis becomes unnecessary rather than
+     provable: see the blocker note, which also records why removing
+     `Forgettable-MutableBorrow-Endable` is not an option
+     (`witness/RemoveFECompleteness.lean`). -/
   have hpred : Env.LoanFutureEndableSource D Δ Γ Alpha Ω := by
-    skip
+    sorry
   exact .mutBorrow hborrow hα₀ (fun hloan =>
     hinv.pending_mutBorrow_hasFutureType hpred hborrow hα₀ hloan)
 
