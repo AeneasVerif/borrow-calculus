@@ -35,6 +35,8 @@ import BorrowCheck.BC.Proofs.Transitivity.SubtypeTTrans
 import BorrowCheck.BC.Proofs.Transitivity.ForgetBack
 import BorrowCheck.BC.Proofs.Transitivity.GenNodes
 import BorrowCheck.BC.Proofs.Transitivity.FrontWalk
+import BorrowCheck.BC.Proofs.Transitivity.NoDeclSub
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HeaderReach
 
 namespace BorrowCheck.BC
 
@@ -322,7 +324,8 @@ noncomputable def composeHeader {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   match hhdr : GenChain.asAdtHeader? w.1 with
   | none => none
   | some hd =>
-  match GenChain.normaliseFullFlip (hd.hdr.decl + 1) hd.hdr (Nat.lt_succ_self _) with
+  match hnf : GenChain.normaliseFullFlip (hd.hdr.decl + 1) hd.hdr
+      (Nat.lt_succ_self _) with
   | .inl g =>
       some
         { T := hd.T, αs := hd.αs, τs := hd.τs
@@ -332,7 +335,18 @@ noncomputable def composeHeader {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           hdr := g.1.denote }
   | .inr wn =>
   match harg : GenChain.asAdtArg? wn.1 with
-  | none => none
+  | none => by
+      have hcu : c.AllUses NoDeclSub.NDS :=
+        NoDeclSub.reachable_allUses_noDeclSub_uncond hr
+      have hwu : w.1.AllUses NoDeclSub.NDS :=
+        w.2.2.2.2.2.2.2 NoDeclSub.NDS hcu
+      have hdu : hd.hdr.AllUses NoDeclSub.NDS :=
+        NoDeclSub.chain_asAdtHeader?_uses w.1 hwu hd
+          (Option.mem_def.mpr hhdr)
+      have hfire :=
+        HeaderReach.asAdtArg?_isSome_of_asAdtHeader?_nds w.1 hhdr hdu hnf
+      rw [harg] at hfire
+      simp at hfire
   | some ar => by
       obtain ⟨T, αs, τs, αs', τs', hLp, hRp, ac⟩ := ar
       injection hLp.down with hT hαs hτs

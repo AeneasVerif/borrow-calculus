@@ -426,6 +426,16 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.PartnerForgetBound
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.AdtValueDescent
 -- ⛔⛔⛔ the third rank ERASES over `Prop` derivations — proved by `rfl`.
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.RankErasure
+-- ⭐ K1's constructive residue: the ternary composition primitive.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Compose3
+-- ⛔⛔⛔ the four `PartnerForget` rows: the residue is the conjunct itself, not `TransAll`.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.PartnerForgetRows
+-- ⛔⛔⛔ `ForgetBackFuel` is compose-dependent through `FrozenGC` — not a second hole.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetBackFuelDep
+-- ⭐⭐⭐ the missing `Reachable`/`Fresh`: the strengthening is FREE for the sole consumer.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetBackChainR
+-- ⛔⛔⛔ THE ARM: `composeFuel`'s cascade fall-through, with its full binder list.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.TheArm
 -- laneLoanW: the 28th case — needs-a-lemma, and the lemma is shipped.
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.AdtStructCase
 -- laneLoanW: the closure result at `Nonempty`, in the cover slot's shape.
@@ -466,6 +476,9 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.ReachableBlockScalar
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.SectionAComposed
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.SectionAWalkVerdict
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.UnfGate5
+-- laneLoanW: the twentieth view — the arm with its real residue, and the
+-- covariant / contravariant all-`base` slice eliminated.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.TwentiethView
 
 /-!
   # `Scratch/` aggregator

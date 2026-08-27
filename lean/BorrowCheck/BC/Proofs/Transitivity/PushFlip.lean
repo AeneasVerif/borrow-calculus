@@ -35,7 +35,7 @@
   `Subperm`; the only two consumers, `Normalised.fresh` and
   `GenChain.comp₁_le_of_nodes_subperm`, need nothing more than `⊆`.
 -/
-import BorrowCheck.BC.Proofs.Transitivity.GenNodes
+import BorrowCheck.BC.Proofs.Transitivity.BlockAdtShaped
 
 namespace BorrowCheck.BC
 
@@ -100,7 +100,9 @@ noncomputable def Gen.pushFlip? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (∀ s ∈ g'.roots, Roots.Covers g.roots s) ∧ g'.nodes.Subperm g.nodes ∧
       (g.handOut? = none → g'.handOut? = none) ∧
       (g.isRefl? = none → g'.isRefl? = none) ∧
-      ∀ S : GenKinds, g.Uses S → g'.Uses S }
+      (∀ S : GenKinds, g.Uses S → g'.Uses S) ∧
+      (TwentiethView.Gen.BlockAdtShaped g →
+        TwentiethView.Gen.BlockAdtShaped g') }
   | .base _ => none
   | .subst _ _ _ _ _ _ _ _ _ _ _ _ _ => none
   | .declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => none
@@ -109,7 +111,7 @@ noncomputable def Gen.pushFlip? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | some _ => none
       | none => by
           refine some ⟨.base h.reverseVariance, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-            fun _ _ => trivial⟩
+            (fun _ _ => trivial), ?_⟩
           · simp only [Gen.npromoAt, SubtypeVT.npromo_reverseVariance]
           · rfl
           · simp only [Gen.mass, SubtypeVT.size_reverseVariance]
@@ -121,8 +123,9 @@ noncomputable def Gen.pushFlip? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · simpa only [Gen.nodes] using SubtypeVT.reverseVariance_nodes_subperm h
           · intro _; rfl
           · intro _; exact hres
+          · intro _; trivial
   | .flip g₀ => (Gen.pushFlip? g₀).map fun w => by
-      refine ⟨.flip w.1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨.flip w.1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · simpa only [Gen.npromoAt] using w.2.1
       · simpa only [Gen.declSize] using w.2.2.1
       · simpa only [Gen.mass] using w.2.2.2.1
@@ -137,10 +140,11 @@ noncomputable def Gen.pushFlip? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         exact Gen.isRefl?_flip_eq_none
           (w.2.2.2.2.2.2.2.2.1 (Gen.isRefl?_of_flip_eq_none hr))
       · exact fun S hS =>
-          Gen.Uses.flip hS (w.2.2.2.2.2.2.2.2.2 S (Gen.Uses.of_flip hS))
+          Gen.Uses.flip hS (w.2.2.2.2.2.2.2.2.2.1 S (Gen.Uses.of_flip hS))
+      · exact w.2.2.2.2.2.2.2.2.2.2
   | .both (.base (.covariant h₀)) (.base (.covariant h₁)) => by
       refine some ⟨.base (.invariant h₀ h₁), ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-        fun _ _ => trivial⟩
+        (fun _ _ => trivial), ?_⟩
       · rfl
       · rfl
       · simp only [Gen.mass, SubtypeVT.size]; omega
@@ -160,10 +164,12 @@ noncomputable def Gen.pushFlip? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         rw [hnd]
       · intro _; rfl
       · exact Gen.isRefl?_base_invariant
+      · intro _; trivial
   | .both g₀ g₁ =>
       match Gen.pushFlip? g₀, Gen.pushFlip? g₁ with
       | some w, _ => by
-          refine some ⟨.both w.1 g₁, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+          refine some ⟨.both w.1 g₁, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+            ?_⟩
           · simp only [Gen.npromoAt, w.2.1]
           · simp only [Gen.declSize, w.2.2.1]
           · have := w.2.2.2.1
@@ -188,10 +194,13 @@ noncomputable def Gen.pushFlip? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               (w.2.2.2.2.2.2.2.2.1 (Gen.isRefl?_of_both_eq_none hr))
               (Gen.isRefl?_of_both_eq_none_right hr)
           · exact fun S hS => Gen.Uses.both hS
-              (w.2.2.2.2.2.2.2.2.2 S (Gen.Uses.of_both hS).1)
+              (w.2.2.2.2.2.2.2.2.2.1 S (Gen.Uses.of_both hS).1)
               (Gen.Uses.of_both hS).2
+          · intro hb
+            exact ⟨w.2.2.2.2.2.2.2.2.2.2 hb.1, hb.2⟩
       | none, some v => by
-          refine some ⟨.both g₀ v.1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+          refine some ⟨.both g₀ v.1, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+            ?_⟩
           · simp only [Gen.npromoAt, v.2.1]
           · simp only [Gen.declSize, v.2.2.1]
           · have := v.2.2.2.1
@@ -215,8 +224,22 @@ noncomputable def Gen.pushFlip? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             exact Gen.isRefl?_both_eq_none (Gen.isRefl?_of_both_eq_none hr)
               (v.2.2.2.2.2.2.2.2.1 (Gen.isRefl?_of_both_eq_none_right hr))
           · exact fun S hS => Gen.Uses.both hS (Gen.Uses.of_both hS).1
-              (v.2.2.2.2.2.2.2.2.2 S (Gen.Uses.of_both hS).2)
+              (v.2.2.2.2.2.2.2.2.2.1 S (Gen.Uses.of_both hS).2)
+          · intro hb
+            exact ⟨hb.1, v.2.2.2.2.2.2.2.2.2.2 hb.2⟩
       | none, none => none
+
+/-- The tenth result component: every successful push preserves ADT-shaped
+    declared block types. -/
+theorem Gen.blockAdtShaped_of_pushFlip?_eq_some
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a b : Value}
+    {g : Gen D Δ Γ p a b} {w}
+    (hb : TwentiethView.Gen.BlockAdtShaped g)
+    (hw : Gen.pushFlip? g = some w) :
+    TwentiethView.Gen.BlockAdtShaped w.1 := by
+  exact Eq.rec
+    (motive := fun _ _ => TwentiethView.Gen.BlockAdtShaped w.1)
+    (w.2.2.2.2.2.2.2.2.2.2 hb) hw
 
 /-! ## The pass, along a chain
 
@@ -262,7 +285,7 @@ noncomputable def GenChain.pushFlipStep {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
           .inl ⟨.single w.1, w.2.1, w.2.2.1, w.2.2.2.1, w.2.2.2.2.1,
             w.2.2.2.2.2.1, w.2.2.2.2.2.2.1,
             w.2.2.2.2.2.2.2.1 hn, w.2.2.2.2.2.2.2.2.1 hr,
-            fun S hS => w.2.2.2.2.2.2.2.2.2 S hS⟩
+            fun S hS => w.2.2.2.2.2.2.2.2.2.1 S hS⟩
   | _, _, .cons g t, hn, hr =>
       match hg : g.pushFlip?, GenChain.pushFlipStep t hn.2 hr.2 with
       | none, .inr hf => .inr ⟨hg, hf.down⟩
@@ -293,7 +316,7 @@ noncomputable def GenChain.pushFlipStep {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
           · exact GenChain.covers_cons w.2.2.2.2.2.1 t.covers_self
           · simp only [GenChain.nodes]
             exact (w.2.2.2.2.2.2.1).append (List.Subperm.refl _)
-          · exact fun S hS => ⟨w.2.2.2.2.2.2.2.2.2 S hS.1, hS.2⟩
+          · exact fun S hS => ⟨w.2.2.2.2.2.2.2.2.2.1 S hS.1, hS.2⟩
       | some w, .inl v => by
           refine .inl ⟨.cons w.1 v.1, ?_, ?_, ?_, ?_, ?_, ?_,
             ⟨w.2.2.2.2.2.2.2.1 hn.1, v.2.2.2.2.2.2.2.1⟩,
@@ -309,7 +332,7 @@ noncomputable def GenChain.pushFlipStep {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
           · exact GenChain.covers_cons w.2.2.2.2.2.1 v.2.2.2.2.2.1
           · simp only [GenChain.nodes]
             exact (w.2.2.2.2.2.2.1).append v.2.2.2.2.2.2.1
-          · exact fun S hS => ⟨w.2.2.2.2.2.2.2.2.2 S hS.1,
+          · exact fun S hS => ⟨w.2.2.2.2.2.2.2.2.2.1 S hS.1,
               v.2.2.2.2.2.2.2.2.2 S hS.2⟩
 
 /-- **Pushing to a fixpoint.**  Ordered by `GenChain.flipCount`, which the step
@@ -362,5 +385,11 @@ noncomputable def GenChain.normaliseFullFlip {D : DeclCtx} {Δ : TyVarCtx}
             List.Subperm.trans r.2.2.2.2.2.2.1 w.2.2.2.2.2.1.subperm,
             r.2.2.2.2.1,
             fun S hS => r.2.2.2.2.2.2.2 S (w.2.2.2.2.2.2 S hS)⟩
+
+section Audit
+
+#print axioms BorrowCheck.BC.Gen.blockAdtShaped_of_pushFlip?_eq_some
+
+end Audit
 
 end BorrowCheck.BC
