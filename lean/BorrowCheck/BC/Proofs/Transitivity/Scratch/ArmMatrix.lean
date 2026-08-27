@@ -228,7 +228,7 @@ theorem pair_pairContractBlk :
   -- `0 < declSize` guard is false and the base-keyed variant applies unchanged.
   Gen.pairContractBlk?_eq_none_of_noShrBorrow_base _ _
     (pair_pairContract hle c₀ c₁ hle' d₀ d₁)
-    (pair_asShrBorrowF hle' d₀ d₁)
+    (pair_asShrBorrowF hle' d₀ d₁) rfl
 
 theorem pair_pairStep :
     (gMismatch hle c₀ c₁).pairStep? (gMismatch hle' d₀ d₁) = none := rfl

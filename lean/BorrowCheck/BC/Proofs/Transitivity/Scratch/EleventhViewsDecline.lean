@@ -244,7 +244,8 @@ theorem pairContractBlk?_none :
   -- ⭐ laneShr: `e0` is a `Gen.base`; base-keyed variant, hypotheses unchanged.
   Gen.pairContractBlk?_eq_none_of_noShrBorrow_base _ _
     (pairContract?_none hle hinL hinR hfR)
-    (Gen.asShrBorrowF?_eq_none_of_src_ne _ (by intro _ _ h; exact Value.noConfusion h))
+    (Gen.asShrBorrowF?_eq_none_of_src_ne _
+      (by intro _ _ h; exact Value.noConfusion h)) rfl
 
 theorem d14_asLoanCancelBlk :
     (ch (Γ := Γ) hle hinL hinR hfR).asLoanCancelBlk? = none := by

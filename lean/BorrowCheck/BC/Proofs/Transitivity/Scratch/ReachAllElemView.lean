@@ -98,9 +98,13 @@ theorem reachable_allElemView {Γ : LftCtx} {p : Variance} {a b : Value}
   | mutBorrowCurrentBlkF _ _ ih => exact fun _ => sorry
   | mutBorrowPromiseBlkFF _ _ ih => exact fun _ => sorry
   | mutBorrowCurrentBlkFF _ _ ih => exact fun _ => sorry
+  | mutLoanSameInterior _ _ _ ih => exact fun _ => sorry
+  | shrLoanRightInterior _ _ _ ih => exact fun _ => sorry
+  | loanCancelInterior _ _ _ ih => exact fun _ => sorry
   | mutLoanSame _ _ ih => exact fun _ => sorry
   | shrLoanRight _ _ ih => exact fun _ => sorry
   | mutLoanDeadLeft _ _ ih => exact fun _ => sorry
+  | mutLoanRunDeadLeft _ _ ih => exact fun _ => sorry
   | shrLoanDeadLeft _ _ ih => exact fun _ => sorry
   | mutLoanRight _ _ ih => exact fun _ => sorry
   | mutLoanRightFront _ _ ih => exact fun _ => sorry

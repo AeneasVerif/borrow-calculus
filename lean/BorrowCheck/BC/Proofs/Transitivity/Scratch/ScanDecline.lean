@@ -111,10 +111,10 @@ theorem pairContractBlk?_eq_none_of_mid
   simp only [Gen.pairContractBlk?, hpc]
   split
   case isTrue hw =>
-      simp only [contractShrBlk?_eq_none_of_mid hw.1 hw.2 g h hm,
+      simp only [Gen.contractMutBlk?_eq_none_of_mid hw.1 hw.2 g h hmm,
+        contractShrBlk?_eq_none_of_mid hw.1 hw.2 g h hm,
         contractShrBlkContra?_eq_none_of_mid hw.1 hw.2 g h hm,
-        Gen.contractMutBlkContra?_eq_none_of_mid hw.1 hw.2 g h hmm,
-        Option.map_none]
+        Gen.contractMutBlkContra?_eq_none_of_mid hw.1 hw.2 g h hmm]
       rfl
   case isFalse => rfl
 
@@ -124,15 +124,16 @@ theorem pairContractBlk?_eq_none_of_mid_rightNotBase
     (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
     (hpc : g.pairContract? h = none)
     (hm : ∀ (α : Option Lifetime) (τ : Value), m ≠ .shrBorrow α τ)
+    (hmR : h.asMutBorrowBlkFF? = none)
     (hnb : ∀ k : SubtypeVT D Δ Γ p m b, h ≠ Gen.base k) :
     g.pairContractBlk? h = none := by
   simp only [Gen.pairContractBlk?, hpc]
   split
   case isTrue hw =>
-      simp only [contractShrBlk?_eq_none_of_mid hw.1 hw.2 g h hm,
+      simp only [Gen.contractMutBlk?_eq_none_of_noMutBorrow hw.1 hw.2 g h hmR,
+        contractShrBlk?_eq_none_of_mid hw.1 hw.2 g h hm,
         contractShrBlkContra?_eq_none_of_mid hw.1 hw.2 g h hm,
-        Gen.contractMutBlkContra?_eq_none_of_rightNotBase hw.1 hw.2 g h hnb,
-        Option.map_none]
+        Gen.contractMutBlkContra?_eq_none_of_rightNotBase hw.1 hw.2 g h hnb]
       rfl
   case isFalse => rfl
 
@@ -141,10 +142,40 @@ theorem asLoanCancelBlk?_cons_single_eq_none_rightNotBase
     (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
     (hs : g.pairStep? h = none) (hpc : g.pairContract? h = none)
     (hm : ∀ (α : Option Lifetime) (τ : Value), m ≠ .shrBorrow α τ)
+    (hmR : h.asMutBorrowBlkFF? = none)
     (hnb : ∀ k : SubtypeVT D Δ Γ p m b, h ≠ Gen.base k) :
     GenChain.asLoanCancelBlk? (GenChain.cons g (GenChain.single h)) = none := by
   simp only [GenChain.asLoanCancelBlk?, hs,
-    pairContractBlk?_eq_none_of_mid_rightNotBase g h hpc hm hnb]
+    pairContractBlk?_eq_none_of_mid_rightNotBase g h hpc hm hmR hnb]
+
+/-- Two symbolic elements decline the complete block contraction family. -/
+theorem pairContractBlk?_eq_none_of_bothNotBase
+    (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
+    (hpc : g.pairContract? h = none)
+    (hsR : h.asShrBorrowF? = none) (hsL : g.asShrBorrowF? = none)
+    (hnbL : ∀ k : SubtypeVT D Δ Γ p a m, g ≠ Gen.base k)
+    (hnbR : ∀ k : SubtypeVT D Δ Γ p m b, h ≠ Gen.base k) :
+    g.pairContractBlk? h = none := by
+  simp only [Gen.pairContractBlk?, hpc]
+  split
+  · next hw =>
+      rw [Gen.contractMutBlk?_eq_none_of_leftNotBase hw.1 hw.2 g h hnbL,
+        Gen.contractShrBlk?_eq_none_of_noShrBorrow hw.1 hw.2 g h hsR,
+        Gen.contractShrBlkContra?_eq_none_of_noShrBorrow hw.1 hw.2 g h hsL,
+        Gen.contractMutBlkContra?_eq_none_of_rightNotBase hw.1 hw.2 g h hnbR]
+      rfl
+  · rfl
+
+/-- The two-block scan variant. -/
+theorem asLoanCancelBlk?_cons_single_eq_none_bothNotBase
+    (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
+    (hs : g.pairStep? h = none) (hpc : g.pairContract? h = none)
+    (hsR : h.asShrBorrowF? = none) (hsL : g.asShrBorrowF? = none)
+    (hnbL : ∀ k : SubtypeVT D Δ Γ p a m, g ≠ Gen.base k)
+    (hnbR : ∀ k : SubtypeVT D Δ Γ p m b, h ≠ Gen.base k) :
+    GenChain.asLoanCancelBlk? (GenChain.cons g (GenChain.single h)) = none := by
+  simp only [GenChain.asLoanCancelBlk?, hs,
+    pairContractBlk?_eq_none_of_bothNotBase g h hpc hsR hsL hnbL hnbR]
 
 /-! ## §2 — the scan, assembled
 

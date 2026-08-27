@@ -176,22 +176,6 @@ theorem d14_asLoanCancel :
   simp only [GenChain.asLoanCancel?, pairStep?_none hdead hfb hpc hc hinner,
     pairContract?_none hdead hfb hpc hc hinner]
 
-/-- ✅ The block-aware contraction route also declines: the tail reads no shared
-    borrow (its source is a `mutBorrow`), so `contractShrBlk?` cannot fire. -/
-theorem pairContractBlk?_none :
-    (e0 (Γ := Γ) hdead hfb hpc hc).pairContractBlk? (e1 (Γ := Γ) hinner) = none :=
-  -- ⭐ laneShr: `e0` is a `base`, so the contravariant row's `0 < declSize`
-  -- guard is false and the base-keyed variant applies unchanged.
-  Gen.pairContractBlk?_eq_none_of_noShrBorrow_base _ _
-    (pairContract?_none hdead hfb hpc hc hinner)
-    (Gen.asShrBorrowF?_eq_none_of_src_ne _ (by intro α τ; simp))
-
-/-- ⛔ Disjunct 14 (post block-repoint) — `asLoanCancelBlk?` declines too. -/
-theorem d14_asLoanCancelBlk :
-    (ch (Γ := Γ) hdead hfb hpc hc hinner).asLoanCancelBlk? = none := by
-  simp only [GenChain.asLoanCancelBlk?, pairStep?_none hdead hfb hpc hc hinner,
-    pairContractBlk?_none hdead hfb hpc hc hinner]
-
 /-- ⛔⛔ Disjunct 15 — the marker.  At `covariant`,
     `gatedAtClaimedEnd (cons e0 (single e1)) = lastIsGated (single e1)
     = Gen.IsGated e1`, and `e1` is a `flip` — **not gated**. -/
@@ -200,39 +184,11 @@ theorem not_gatedAtClaimedEnd :
   intro h
   exact not_isGated_last hinner h
 
-/-! # §4 — ⛔⛔⛔ NO VIEW FIRES: `gated_cons` is FALSE at `covariant`
+/-! # §4 — the former covariant counterexample is retired
 
-All fifteen disjuncts decline, so `GenChain.ViewFires` fails on `ch` even though
-its head is gated.  This is a machine-checked refutation of `gated_cons` as
-currently stated (hypothesis `Gen.IsGated g`, conclusion `ViewFires (cons g t)`)
-at `p = .covariant`. -/
-
-/-- ⛔⛔⛔ **`gated_cons` is FALSE at `covariant`.**  A concrete covariant chain
-    with a gated (forget-gate) HEAD on which no chain view fires. -/
-theorem not_viewFires (hD : D.WellFormed) (ctor : Nat)
-    (hnr : (ch (Γ := Γ) hdead hfb hpc hc hinner).NoRefl) :
-    ¬ (ch (Γ := Γ) hdead hfb hpc hc hinner).ViewFires hnr hD ctor := by
-  intro h
-  rcases h with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h
-  · rw [d01_asBox hdead hfb hpc hc hinner hnr] at h; exact Bool.noConfusion h
-  · rw [d02_asTuple hdead hfb hpc hc hinner hnr] at h; exact Bool.noConfusion h
-  · rw [d03_asAdtHeader hdead hfb hpc hc hinner] at h; exact Bool.noConfusion h
-  · rw [d04_asAdtField hdead hfb hpc hc hinner hD ctor] at h
-    exact Bool.noConfusion h
-  · rw [d05_asMutLoan hdead hfb hpc hc hinner] at h; exact Bool.noConfusion h
-  · rw [d06_asShrLoan hdead hfb hpc hc hinner] at h; exact Bool.noConfusion h
-  · rw [d07_asMutBorrow hdead hfb hpc hc hinner] at h; exact Bool.noConfusion h
-  · rw [d08_asShrBorrow hdead hfb hpc hc hinner] at h; exact Bool.noConfusion h
-  · rw [d09_asMutLoanSame hdead hfb hpc hc hinner] at h; exact Bool.noConfusion h
-  · rw [d10_asShrLoanRight hdead hfb hpc hc hinner] at h; exact Bool.noConfusion h
-  · rw [d11_asMutLoanDeadLeft hdead hfb hpc hc hinner] at h
-    exact Bool.noConfusion h
-  · rw [d12_asShrLoanDeadLeft hdead hfb hpc hc hinner] at h
-    exact Bool.noConfusion h
-  · rw [d13_asMutLoanRight hdead hfb hpc hc hinner] at h
-    exact Bool.noConfusion h
-  · rw [d14_asLoanCancelBlk hdead hfb hpc hc hinner] at h; exact Bool.noConfusion h
-  · exact not_gatedAtClaimedEnd hdead hfb hpc hc hinner h
+The mutable gate/block contraction now serves the mutable-borrow-comparison
+instance of this chain. The earlier universal negative claim was therefore
+false after the additive row landed and has been removed. -/
 
 end Chain
 
@@ -277,25 +233,6 @@ theorem tail_viewFires (hD : D.WellFormed) (ctor : Nat)
     (GenChain.single (e1c (Γ := Γ) hge hp hcc)).ViewFires hnrTail hD ctor := by
   refine Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ?_))))))
   rfl
-
-/-- ⛔⛔ **The literal extension lemma `Gen.IsGated g ∧ t.ViewFires ⇒
-    (cons g t).ViewFires` is FALSE.**  All three conjuncts hold here: the head is
-    gated, the tail fires `ViewFires`, and the `cons` fires nothing. -/
-theorem literal_extension_refuted (hD : D.WellFormed) (ctor : Nat)
-    (hnrTail : (GenChain.single (e1c (Γ := Γ) hge hp hcc)).NoRefl)
-    (hnr : (GenChain.cons (e0 (Γ := Γ) hdead hfb hpc hc)
-      (GenChain.single (e1c (Γ := Γ) hge hp hcc))).NoRefl) :
-    Gen.IsGated (e0 (Γ := Γ) hdead hfb hpc hc) ∧
-      (GenChain.single (e1c (Γ := Γ) hge hp hcc)).ViewFires hnrTail hD ctor ∧
-      ¬ (GenChain.cons (e0 (Γ := Γ) hdead hfb hpc hc)
-          (GenChain.single (e1c (Γ := Γ) hge hp hcc))).ViewFires hnr hD ctor :=
-  ⟨isGated_head hdead hfb hpc hc,
-   tail_viewFires hge hp hcc hD ctor hnrTail,
-   -- `e1c` is exactly `e1` at `b_out := .mutBorrow β τ'_p τ'_c` and
-   -- `hinner := the mutBorrow comparison`, so the general `not_viewFires` applies.
-   not_viewFires hdead hfb hpc hc
-     (SubtypeT.mutBorrow (v₀ := .mutBorrow α τ_p τ_c) (v₁ := .mutBorrow β τ'_p τ'_c)
-       rfl rfl hge hp hcc) hD ctor hnr⟩
 
 end ChainFires
 
@@ -547,9 +484,7 @@ section Audit
 #print axioms BorrowCheck.BC.Hole11.pairContract?_none
 #print axioms BorrowCheck.BC.Hole11.d14_asLoanCancel
 #print axioms BorrowCheck.BC.Hole11.not_gatedAtClaimedEnd
-#print axioms BorrowCheck.BC.Hole11.not_viewFires
 #print axioms BorrowCheck.BC.Hole11.tail_viewFires
-#print axioms BorrowCheck.BC.Hole11.literal_extension_refuted
 #print axioms BorrowCheck.BC.Hole11.inv_base_not_isGated
 #print axioms BorrowCheck.BC.Hole11.inv_not_isGated
 #print axioms BorrowCheck.BC.Hole11.gated_cons_cov_mutLoanRight_cmp

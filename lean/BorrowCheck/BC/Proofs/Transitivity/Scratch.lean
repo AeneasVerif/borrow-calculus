@@ -284,6 +284,8 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1Third
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1CoveredPlusG
 -- laneThird: Block1Split3.Third leg reduced to the arm-firing obligation (laneFire's target).
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ThirdServe
+-- laneThird: the requested unconditional firing residue and its invariant-variance obstruction.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ThirdFire
 -- laneThird: leg 2 (AllElemBlkFlip) discharged UNCONDITIONALLY into coveredPlusG.
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1FlipLeg
 -- laneThird: three-leg assembly ⇒ ∀ s, coveredPlusG s ⇒ Subtype.trans (conditional on Hbv, Hfire).
@@ -319,6 +321,152 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1LoanClassify
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1LoanEngine
 -- laneThird (T21): restructured third leg (polarity/coverage split), factored for a further arm.
 import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ThirdSplit
+-- laneThird: corrected third split with every coverage hypothesis widened to coveredPlusGB.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ThirdSplitW
+-- Public size/fuel infrastructure for the direct Subtype transitivity port.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.TransPortInfra
+-- Direct-transitivity mechanical constructor cases and consolidated audit.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.TransPortCasesBoth
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.TransPortCasesProm
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.TransPortCasesThird
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.TransPortCasesAudit
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ThirdNonInvariantResidue
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.InteriorSplit
+
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ThirdNoSubst
+-- laneProm/laneRead: multi-element noSubst lift and Hloan counterexamples.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1NoSubstLift
+-- Demand-restricted arm-13 splice interface.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1HgfClose
+-- Corrected Hloan attempts and the four-way refuting family.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1HloanClose
+-- Reachable interior-loan-block refuter: a genuine uncovered family.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1HloanReachable
+-- Splice-free interior mutable-loan-block arm and additive cascade.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1InteriorLoanArm
+-- laneLoanW: the splice-free interior loan-CANCELLATION arm.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1InteriorLoanCancelArm
+-- ⭐ Registered DIRECTLY by laneLoanW: it was already gated transitively via
+-- Block1CoveredPlusGBL, but it is half of a user-approved atomic Reachable
+-- landing, so it must not depend on the cascade keeping its import.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1InteriorShrLoanArm
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1CoveredPlusGBL
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ThirdSplitWL
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1HloanRepaired
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1HloanW3Refute
+-- laneLoanW: the interior loan-CANCELLATION family refuting `LoanPrefixScanW4`.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1HloanW4Refute
+-- laneLoanW: the W5 residual, its reduction, and its consumption theorem.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1HloanW5
+-- laneLoanW: end-to-end assembly scoreboard for the widened cover.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1HloanW5Scoreboard
+-- laneLoanW: the mutLoanRight-headed family refuting LoanPrefixScanW5.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1HloanW6Refute
+-- laneLoanW: deadness walks backwards along a mutable-loan run.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1LoanRunDead
+-- laneLoanW: the W6 repair — the mutLoanRight-headed escape, landed.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1HloanW6
+-- laneLoanW: ⭐ the head-quantified CLOSURE theorem — no W7 of this family.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1LoanCancelClosure
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1LoanSrcDisposition
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1RowBFromGlobal
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1RowBStrand
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1RowBReroute
+-- laneLoanW: the MISSING cascade arm, stated rec-free and parameterised.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.MissingArmMutLoanRight
+-- laneLoanW: the missing arm's termination obligation, discharged standalone.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.MissingArmTermination
+-- laneLoanW: row B's unfold half, REFUTED at chain level.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.RowBDomainW2
+-- laneLoanW: the refutation attempt on the residue, and its two blockers.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.RefutationBlocked
+-- laneLoanW: the residue decided SHAPE BY SHAPE — a closed eleven-row table.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ResidueByShape
+-- laneLoanW: the WALK's termination obstacle — at the `Forgettable-Adt` target.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetAdtDescent
+-- laneLoanW: row 9b vs laneFR2 — no contradiction; and the fixpoint obstruction.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.RowNineBResolved
+-- laneLoanW: who supplies `CompL`/`CompR` — the live answer.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.CompLRSupplier
+-- laneLoanW: the `bundle_mutBorrow` test — the prediction refuted.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.BundleMutBorrow
+-- laneLoanW: the ADT transport — it EXISTS for `Subtype` and is clean.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.SubstDeclTransAudit
+-- laneLoanW: `Bundle` IS a legal `Subtype.rec` motive — and there is a third one.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.BundleElim
+-- laneLoanW: the ADT header IS suppliable from the IHs; `SubtypeV.Comp` is missing.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.AdtHeaderFromIH
+-- laneLoanW: the header BUILT from the IHs — no `Subtype.trans`.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.HdrFromIH
+-- laneLoanW: `motive_2` INHABITED — all three `SubtypeV` constructors.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.SubtypeVCompCases
+-- laneLoanW: `ForgetComp` INHABITED — 3 of 3; and a correction to Addendum 48.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetCompCases
+-- laneLoanW: the `Adt ∘ Adt-Struct` instrument — it CLOSES structurally.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.AdtStructStep
+-- ⭐⭐⭐ laneLoanW — THE 27 CASES OF THE `Subtype.rec` STRUCTURAL RECURSION.
+-- Family B (`ForgetBack`, `motive_1`'s second component): 19 of 19.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetBackCases
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetBackLemmaRows
+-- Family A (`Bundle`, `motive_1`'s first component): the eight missing cases.
+-- ⛔ Four of them are conditional on `BundleCasesRest.PartnerForget`.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.BundleCasesRest
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.BundleAdtCases
+-- ⛔ the single global object the four conditional cases are conditional on.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.BundleGap
+-- ⭐⭐⭐ the circularity's exact shape: `MutBorrowLeg ↔ TransAll`.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.BundleGapShape
+-- ⛔ the shipped bridge lands on the gap — and moves it to a HARDER hole.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ForgetBackChainBridge
+-- ⛔ §5 executed: `PartnerForget`'s `mutBorrow` row, and its residue.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.PartnerForgetStep
+-- ⛔ correction to checkpoint 13: the row is BOUNDED transitivity, not transitivity.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.PartnerForgetBound
+-- ⛔ the coverage question a VALUE-indexed joint recursion must answer at the two ADT rules.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.AdtValueDescent
+-- ⛔⛔⛔ the third rank ERASES over `Prop` derivations — proved by `rfl`.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.RankErasure
+-- laneLoanW: the 28th case — needs-a-lemma, and the lemma is shipped.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.AdtStructCase
+-- laneLoanW: the closure result at `Nonempty`, in the cover slot's shape.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1LoanCancelQuantHead
+-- laneLoanW: Hclass decomposed into two checked rows.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1HclassRows
+-- laneLoanW: Hclass rows B and C — what they actually are.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1HclassRowsBC
+-- laneLoanW: ⛔ row B's rec-free core, refuted.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1RowBCore
+-- laneLoanW: ⭐ the recursive arm that serves row B's chain.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1RunDeadLeftArm
+-- ⭐ laneLoanW gate-integrity restore: these modules existed on disk but were
+-- unreachable from this aggregator, so `lake build Scratch` never built them and
+-- they could rot undetected.  ⭐ QuantHev/QuantHevResidue DID rot — root cause
+-- `Gen.IsInvGated` growing from two clauses to four while their `rintro`
+-- destructured two — and are now REPAIRED (laneFR's `isInvGated_polarity`
+-- factoring, ported from `-w5`) and gated here.  They carry five named negative
+-- facts, so leaving them ungated left those facts unchecked.
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantHev
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.QuantHevResidue
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ArityRobustDecline
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1FlipCascadeExp
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1FuelPlus
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.DeclPosMutBorrowArm
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvContractLand
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvGatedFamily
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.InvGatedMixed
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.LaneShrHTProbe
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.LaneShrMutRow
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.LoanBlockReadAudit
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.MutBorrowBlkRec
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.MutBorrowBlkRecursive
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.MutBorrowChainShip
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.MutLoanRightPosition
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.PairReadableProbe
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.ReachableBlockScalar
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.SectionAComposed
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.SectionAWalkVerdict
+import BorrowCheck.BC.Proofs.Transitivity.Scratch.UnfGate5
+
 /-!
   # `Scratch/` aggregator
 
@@ -335,5 +483,3 @@ import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ThirdSplit
   `GenChain.Reachable`: adding a constructor can falsify the **negative**
   reachability facts that only `Scratch/` states.
 -/
-
-import BorrowCheck.BC.Proofs.Transitivity.Scratch.Block1ThirdNoSubst

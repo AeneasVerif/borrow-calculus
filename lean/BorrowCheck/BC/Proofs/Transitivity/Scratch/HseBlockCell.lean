@@ -71,7 +71,7 @@ noncomputable def blockL (hD : D.WellFormed) :
     Gen D Δ Γ .contravariant (σl.substDecl Tl [] []) (σl.substDecl Tl [] []) :=
   Gen.subst (D := D) (Δ := Δ) (Γ := Γ) (p := .contravariant) Tl σl [] [] [] []
     (WfVariance.mutLoan (i := 0) (by simp [Tl]) rfl rfl rfl (WfVariance.lit rfl))
-    (by simp [σl, Value.WellFormed]) (by simp [σl, Value.ArityOk])
+    (by simp [σl]) (by simp [σl, Value.ArityOk])
     (by intro l hl
         have hl0 : l = 0 := by
           simp only [Tl, List.length_cons, List.length_nil] at hl; omega
@@ -139,7 +139,7 @@ theorem pairContractBlk_none_blockL (hD : D.WellFormed) :
   -- **mutLoan**, so it reads no borrow of EITHER kind — which is exactly why
   -- neither contravariant row can rescue this `hse` cell.
   Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
-    (pairContract_none_blockL hD) rfl rfl rfl
+    (pairContract_none_blockL hD) rfl rfl rfl rfl
 
 /-- ⛔ **(b) fails.** -/
 theorem not_headMoves_blockL (hD : D.WellFormed) :

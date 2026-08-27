@@ -560,7 +560,7 @@ theorem introBlock_reaches_fallthrough
       Gen.pairContractBlk?_eq_none_of_noShrBorrow_base _ _
         (pairContract_none_of_blockR _ _ hb)
         (Gen.asShrBorrowF?_eq_none_of_src_ne _
-          (by intro α τ; rw [Value.substDecl]; simp))]
+          (by intro α τ; rw [Value.substDecl]; simp)) rfl]
   simp only [composeLoanCancel]
   split
   case h_1 => rfl
@@ -734,7 +734,7 @@ theorem shrIntroBlock_reaches_fallthrough
       Gen.pairContractBlk?_eq_none_of_noShrBorrow_base _ _
         (pairContract_none_of_blockR _ _ hb)
         (Gen.asShrBorrowF?_eq_none_of_src_ne _
-          (by intro α τ; rw [Value.substDecl]; simp))]
+          (by intro α τ; rw [Value.substDecl]; simp)) rfl]
   simp only [composeLoanCancel]
   split
   case h_1 => rfl
@@ -1087,10 +1087,8 @@ theorem introBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
         -- ⚠ survives the SHARED fold too: the head is a *mutable*-loan
         -- introduction, so `Gen.asShrLoanRightLast?` declines on it and the
         -- shared arm never fires.  Robust to the wiring toggling.
-        first
-          | exact GenChain.asShrLoanRight?_cons_single_eq_none _ blk q6
-              (GenChain.shrEndReadArm?_eq_none_of_head _ blk rfl)
-          | simp only [GenChain.asShrLoanRight?, q6]
+        exact GenChain.asShrLoanRight?_cons_single_eq_none _ blk q6
+          (GenChain.shrEndReadArm?_eq_none_of_head _ blk rfl)
       simp only [composeShrLoanRight]
       split
       case h_1 => rfl
@@ -1124,6 +1122,12 @@ theorem introBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
       case h_1 => rfl
       case h_2 hs => exact absurd ((hv _ _).symm.trans hs) (by simp)
   case refine_5 =>
+      have hm : blk.asMutBorrowBlkFF? = none := by
+        cases hq : blk.asMutBorrowBlkFF? with
+        | none => rfl
+        | some v =>
+            exact Value.noConfusion
+              (v.2.2.2.2.2.2.1.down.symm.trans hv')
       have hv : GenChain.asLoanCancelBlk? (GenChain.cons
           (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
             (.covariant (SubtypeT.mutLoanSame (v₀ := τ) rfl hv' hin)))
@@ -1135,7 +1139,7 @@ theorem introBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
           Gen.pairContractBlk?_eq_none_of_noShrBorrow_base _ _
             (pairContract_none_of_blockR _ _ hbb)
             (Gen.asShrBorrowF?_eq_none_of_src_ne blk
-              (by intro α τ; rw [hv']; simp))]
+              (by intro α τ; rw [hv']; simp)) hm]
       simp only [composeLoanCancel]
       split
       case h_1 => rfl
@@ -1220,10 +1224,8 @@ theorem shrIntroBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
         -- ⛔ NARROWED BY THE SHARED FOLD, exactly as its mutable twin was by R1:
         -- the head IS a shared-loan introduction, so the arm fires whenever the
         -- trailing element is a shared-loan block.  `hnsb` records the exclusion.
-        first
-          | exact GenChain.asShrLoanRight?_cons_single_eq_none _ blk q6
-              (GenChain.shrEndReadArm?_eq_none_of_blk _ blk hnsb)
-          | simp only [GenChain.asShrLoanRight?, q6]
+        exact GenChain.asShrLoanRight?_cons_single_eq_none _ blk q6
+          (GenChain.shrEndReadArm?_eq_none_of_blk _ blk hnsb)
       simp only [composeShrLoanRight]
       split
       case h_1 => rfl
@@ -1257,6 +1259,12 @@ theorem shrIntroBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
       case h_1 => rfl
       case h_2 hs => exact absurd ((hv _ _).symm.trans hs) (by simp)
   case refine_5 =>
+      have hm : blk.asMutBorrowBlkFF? = none := by
+        cases hq : blk.asMutBorrowBlkFF? with
+        | none => rfl
+        | some v =>
+            exact Value.noConfusion
+              (v.2.2.2.2.2.2.1.down.symm.trans hv')
       have hv : GenChain.asLoanCancelBlk? (GenChain.cons
           (Gen.base (D := D) (Δ := Δ) (Γ := Γ) (p := .covariant)
             (.covariant (SubtypeT.shrLoanRight (v₀ := τ) rfl hv' hin)))
@@ -1268,7 +1276,7 @@ theorem shrIntroBlockShape_reaches_fallthrough {m b : Value} {τ τ' : Value}
           Gen.pairContractBlk?_eq_none_of_noShrBorrow_base _ _
             (pairContract_none_of_blockR _ _ hbb)
             (Gen.asShrBorrowF?_eq_none_of_src_ne blk
-              (by intro α τ; rw [hv']; simp))]
+              (by intro α τ; rw [hv']; simp)) hm]
       simp only [composeLoanCancel]
       split
       case h_1 => rfl
@@ -2119,7 +2127,7 @@ theorem loanDecl_ctors : loanDecl.WellFormedCtors loanCtx := by
   subst hC
   have h0 : i = 0 := by simp only [List.length_singleton] at hi; omega
   subst h0
-  simp [loanDecl, Value.WellFormed]
+  simp [loanDecl]
 
 theorem loanDecl_variance : loanDecl.WfVarianceCond loanCtx := by
   intro C hC τ hτ

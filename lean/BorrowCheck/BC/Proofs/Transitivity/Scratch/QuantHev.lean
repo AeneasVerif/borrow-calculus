@@ -32,10 +32,25 @@ non-invariant polarity the widening adds nothing at all.
 question "does the `AllElemViewQ` weakening rescue `hev`?" therefore has a
 one-line answer at covariant polarity: **no, it cannot**. -/
 
+/-- **Every clause of `Gen.IsInvGated` begins by asserting the polarity.**
+    ⭐ REPAIR (2026-08-26, laneFR): `Gen.IsInvGated` grew from two clauses to
+    **four** (`GlobalCoverage.lean:1228`; the mutable-loan and shared-loan
+    families were added), and this file's `rintro` still destructured two — the
+    committed rot that made `QuantHev` red in live, `-w4` and `-w5` alike.
+    Factoring the polarity extraction out makes the repair local and the
+    downstream proofs clause-count-independent. -/
+theorem isInvGated_polarity {p : Variance} {a b : Value}
+    (g : Gen D Δ Γ p a b) (h : Gen.IsInvGated g) : p = .invariant := by
+  obtain ⟨hp, _⟩ | ⟨hp, _⟩ | ⟨hp, _⟩ | ⟨hp, _⟩ := h
+  case inl h => exact hp
+  case inr.inl h => exact hp
+  case inr.inr.inl h => exact hp
+  case inr.inr.inr h => exact hp
+
 /-- ✅ `Gen.IsInvGated` is FALSE at any non-invariant polarity. -/
 theorem not_isInvGated_of_ne_invariant {p : Variance} {a b : Value}
-    (g : Gen D Δ Γ p a b) (hne : p ≠ .invariant) : ¬ Gen.IsInvGated g := by
-  rintro (⟨hp, _⟩ | ⟨hp, _⟩) <;> exact hne hp
+    (g : Gen D Δ Γ p a b) (hne : p ≠ .invariant) : ¬ Gen.IsInvGated g :=
+  fun h => hne (isInvGated_polarity g h)
 
 /-- ✅ **THE INERTNESS LEMMA.**  Off `invariant`, `HasElemViewQ` *is*
     `HasElemView`. -/
@@ -68,8 +83,21 @@ theorem substLit_not_isInvGated {p : Variance}
     (hv hwf har hα hτsh hok ps) :
     ¬ Gen.IsInvGated (Gen.subst (D := D) (Δ := Δ) (Γ := Γ) (p := p) T_d (.lit l)
         αs αs' τs τs' hv hwf har hα hτsh hok ps) := by
-  rintro (⟨rfl, h1, h2⟩ | ⟨rfl, h1, h2⟩) <;>
-    simp [InvSplit.Gen.halvesS, Gen.asForgetGate?, Gen.asMutLoanRightLast?] at h1 h2
+  intro h
+  obtain ⟨rfl, h1, h2⟩ | ⟨rfl, h1, h2⟩ | ⟨rfl, h1, h2⟩ | ⟨rfl, h1, h2⟩ := h
+  case inl =>
+    simp [InvSplit.Gen.halvesS, Gen.asForgetGate?, Gen.asMutLoanRightLast?]
+      at h1 h2
+  case inr.inl =>
+    simp [InvSplit.Gen.halvesS, Gen.asForgetGate?, Gen.asMutLoanRightLast?]
+      at h1 h2
+  case inr.inr.inl =>
+    simp [InvSplit.Gen.halvesS, Gen.asMutLoanF?, Gen.asMutLoanSameLast?,
+      Gen.asMutLoanRightLast?, Gen.asMutLoanDeadLeftFirst?,
+      Gen.asMutLoanBlk?] at h1 h2
+  case inr.inr.inr =>
+    simp [InvSplit.Gen.halvesS, Gen.asShrLoanF?, Gen.asShrLoanRightLast?,
+      Gen.asShrLoanDeadLeftFirst?, Gen.asShrLoanBlk?] at h1 h2
 
 /-- ⛔ **The workhorse negative, widened.**  No `HasElemViewQ` either. -/
 theorem substLit_not_hasElemViewQ {p : Variance}

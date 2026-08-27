@@ -377,12 +377,13 @@ theorem pairContractBlk2?_eq_none_of_noShrBorrow {p : Variance} {a m b : Value}
     (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b)
     (hpc : g.pairContract? h = none)
     (hsR : h.asShrBorrowF? = none) (hsL : g.asShrBorrowF? = none)
+    (hmR : h.asMutBorrowBlkFF? = none)
     -- ⭐ laneShr (mutable landing): the mutable reader's decline, tracking the
     -- shipped lemma's new hypothesis.
     (hmL : g.asMutBorrowBlkFF? = none) :
     pairContractBlk2? g h = none := by
   simp only [pairContractBlk2?,
-    Gen.pairContractBlk?_eq_none_of_noShrBorrow g h hpc hsR hsL hmL]
+    Gen.pairContractBlk?_eq_none_of_noShrBorrow g h hpc hsR hsL hmR hmL]
   split
   · next hw =>
       rw [contractShrBlkContra?_eq_none_of_noShrBorrow hw.1 hw.2 g h hsL]; rfl
@@ -460,10 +461,12 @@ theorem pairContractBlk2?_eq_none_of_src_ne {p : Variance} {a m b : Value}
     -- ⭐ laneShr (mutable landing): the mutable source-shape pin, read off the
     -- mutable reader's own payload exactly as `…_of_src_ne` reads the shared one.
     (hnem : ∀ (α : Option Lifetime) (τ_p τ_c : Value),
-      a ≠ .mutBorrow α τ_p τ_c) :
+      a ≠ .mutBorrow α τ_p τ_c)
+    (hmR : h.asMutBorrowBlkFF? = none) :
     pairContractBlk2? g h = none :=
   pairContractBlk2?_eq_none_of_noShrBorrow g h hpc hsR
     (Gen.asShrBorrowF?_eq_none_of_src_ne g hne)
+    hmR
     (by cases hq : g.asMutBorrowBlkFF? with
         | none => rfl
         | some w => exact absurd w.2.2.2.2.2.2.1.down (hnem _ _ _))
@@ -486,9 +489,9 @@ theorem contractShrBlkContra?_none_of_isElim {p : Variance} {a m b : Value}
   split
   · rename_i hpos
     cases hb : g.asShrBorrowF? with
-    | none => simp [hb]
+    | none => simp
     | some w =>
-        simp only [hb, Option.bind_some]
+        simp only [Option.bind_some]
         cases h with
         | base hh =>
             cases hh with

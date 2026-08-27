@@ -368,9 +368,13 @@ theorem pairContractBlk_eq_pairContract_of_gate_right {a m x : Value}
     -- new hypothesis below.
     (hL : g.asShrBorrowF? = none)
     -- ⭐ laneShr (mutable landing): the mutable twin of `hL`.
-    (hLm : g.asMutBorrowBlkFF? = none) : g.pairContractBlk? h = none := by
+    (hLm : g.asMutBorrowBlkFF? = none)
+    (hnb : ∀ k : SubtypeVT D Δ Γ .contravariant a m, g ≠ Gen.base k) :
+    g.pairContractBlk? h = none := by
   simp only [Gen.pairContractBlk?, hpc]
-  rw [dif_pos ⟨hD, hwa⟩, contractShrBlk_none_of_gate_right hD hwa g h hgate,
+  rw [dif_pos ⟨hD, hwa⟩,
+    Gen.contractMutBlk?_eq_none_of_leftNotBase hD hwa g h hnb,
+    contractShrBlk_none_of_gate_right hD hwa g h hgate,
     Gen.contractShrBlkContra?_eq_none_of_noShrBorrow hD hwa g h hL,
     Gen.contractMutBlkContra?_eq_none_of_noMutBorrow hD hwa g h hLm]
   rfl

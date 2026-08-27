@@ -122,6 +122,7 @@ theorem not_headMoves :
     apply Gen.pairContractBlk?_eq_none_of_noShrBorrow_base
     · simp only [Gen.pairContract?]; split <;> rfl
     · rfl
+    · rfl
   simp only [GenChain.headMoves, Gen.PairMovesBlk, hstep, hcontr, Option.isSome_none,
     Bool.false_eq_true, or_self, not_false_eq_true]
 
@@ -188,6 +189,7 @@ theorem not_headMovesGF :
       (Gen.base (SubtypeVT.covariant (hMLR (D := D) (Δ := Δ) (Γ := Γ)))) = none := by
     apply Gen.pairContractBlk?_eq_none_of_noShrBorrow_base
     · simp only [Gen.pairContract?]; split <;> rfl
+    · rfl
     · rfl
   simp only [GenChain.headMoves, Gen.PairMovesBlk, hstep, hcontr, Option.isSome_none,
     Bool.false_eq_true, or_self, not_false_eq_true]

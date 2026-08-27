@@ -15,6 +15,7 @@
 import BorrowCheck.BC.Proofs.Transitivity.Step.Fields
 import BorrowCheck.BC.Proofs.Transitivity.Step.BlockCancel
 import BorrowCheck.BC.Proofs.Transitivity.Step.LoansFlipChain
+import BorrowCheck.BC.Proofs.Transitivity.InteriorSplit
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTRoots
 import BorrowCheck.BC.Proofs.Transitivity.SubtypeTNodes
 import BorrowCheck.BC.Proofs.Transitivity.MutLoanRight
@@ -169,6 +170,34 @@ inductive GenChain.Reachable {D : DeclCtx} {Δ : TyVarCtx} :
       (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
       (v) (hv : v ∈ ch.asMutBorrowBlkFF?) :
       GenChain.Reachable v.2.2.2.2.2.2.2.2.2.2.1
+  /-- **The interior mutable-loan-block descent.**  The prefix is read by the
+      extended mutable-loan end reader, the suffix by the structural mutable
+      loan reader, and the compose arm recurses once on their appended content
+      children. -/
+  | mutLoanSameInterior {Γ : LftCtx} {a b : Value}
+      (ch : GenChain D Δ Γ .covariant a b) (hr : ch.Reachable)
+      (d : ch.MutLoanSameInteriorData) :
+      GenChain.Reachable d.child
+  /-- Shared-loan mirror of `mutLoanSameInterior`. -/
+  | shrLoanRightInterior {Γ : LftCtx} {a b : Value}
+      (ch : GenChain D Δ Γ .covariant a b) (hr : ch.Reachable)
+      (d : ch.ShrLoanRightInteriorData) :
+      GenChain.Reachable d.child
+  /-- **The interior loan-CANCELLATION descent.**  The prefix is read by the
+      extended mutable-loan (resp. shared-loan) end reader and the suffix by the
+      loan-run dead-left reader, so the introduction's content child and the
+      elimination's content child meet at the loan's content and append to a
+      chain with the parent's **own** endpoints — the same shape of rewrite
+      descent as `loanCancel`, but across a `subst` block, which
+      `Gen.pairStep?`/`Gen.pairContract?` cannot cross (both are `base`/`base`
+      keyed).  `Block1HloanClose.ReachCancelChain` is the reachable family that
+      forced this constructor: it satisfies every premise of
+      `Block1HloanRepaired.LoanPrefixScanW4` and neither `asMutLoan?` nor
+      `asShrLoan?` reads any of its suffixes. -/
+  | loanCancelInterior {Γ : LftCtx} {a b : Value}
+      (ch : GenChain D Δ Γ .covariant a b) (hr : ch.Reachable)
+      (d : ch.LoanCancelInteriorData) :
+      GenChain.Reachable d.child
   /-- **The mutable-loan-introduction descent** (`composeMutLoanSame`). -/
   | mutLoanSame {Γ : LftCtx} {p : Variance} {a b : Value}
       (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
@@ -189,6 +218,29 @@ inductive GenChain.Reachable {D : DeclCtx} {Δ : TyVarCtx} :
       (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
       (v) (hv : v ∈ ch.asShrLoanDeadLeft?) :
       GenChain.Reachable v.2.2.2.2.1
+  /-- **The mutable dead-loan-elimination descent at the end of a loan RUN**
+      (`Block1RunDeadLeftArm.composeMutLoanRunDeadLeft`).
+
+      ⭐ `GenChain.asMutLoanRunDeadLeft?` walks a run of *structural* mutable
+      loans — `subst` blocks included — and fires when that run ends in the
+      elimination, so it is strictly wider than `asMutLoanDeadLeft?`
+      (`GenChain.asMutLoanRunDeadLeft?_isSome_of_head`).  The shipped
+      head-keyed reader declines on `[subst@mutLoan, mutLoanDeadLeft]`, a chain
+      that no `GenChain.ViewFires` disjunct reads at all
+      (`Block1RowBCore.not_RowBViewCore`); this descent is what serves it.
+
+      ⚠ **It does NOT subsume `mutLoanDeadLeft`.**  That payload carries a
+      `build` closure at `.2.2.1` and its content chain at `.2.2.2.2.1`; the run
+      payload has no closure and its content chain is at `.2.2.2.1`.  The two
+      constructors produce different terms and both are needed.
+
+      ⚠ `ch.Reachable` appears in **parameter** position, the silent widening
+      shape — `scripts/refuter_arity_audit.py` ratchets this inductive's arity
+      for exactly that reason. -/
+  | mutLoanRunDeadLeft {Γ : LftCtx} {p : Variance} {a b : Value}
+      (ch : GenChain D Δ Γ p a b) (hr : ch.Reachable)
+      (v) (hv : v ∈ ch.asMutLoanRunDeadLeft?) :
+      GenChain.Reachable v.2.2.2.1
   /-- **The killed-context mutable-loan-introduction descent**
       (`composeMutLoanRight`, via `GenChain.asMutLoanRight?`).  The only descent
       that changes the lifetime context: `Subtype-MutableLoan-Right` states its

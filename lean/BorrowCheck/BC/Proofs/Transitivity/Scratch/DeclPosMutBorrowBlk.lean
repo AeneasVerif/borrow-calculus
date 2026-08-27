@@ -609,8 +609,8 @@ theorem mutBorrowBlkPair_reaches_fallthrough (hD : D.WellFormed) :
     -- ⭐ laneShr: the middle here genuinely IS a `mutBorrow`, so the mutable
     -- mid-pin cannot be supplied; the RIGHT element is a `Gen.subst`, which
     -- declines every block-contraction row.
-    ScanDecline.asLoanCancelBlk?_cons_single_eq_none_rightNotBase _ _ hps hpc
-      (by simp [Value.substDecl]) (by intro k hk; simp at hk)
+    ScanDecline.asLoanCancelBlk?_cons_single_eq_none_bothNotBase _ _ hps hpc
+      rfl rfl (by intro k hk; simp at hk) (by intro k hk; simp at hk)
   unfold composeLoanCancel
   split
   · rfl

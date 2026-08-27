@@ -660,11 +660,13 @@ theorem composeLoanCancel_eq_none_of_cons_single_rightNotBase {p : Variance}
     (hw1 : w.1 = GenChain.cons g (GenChain.single h))
     (hstep : g.pairStep? h = none) (hpc : g.pairContract? h = none)
     (hm : ∀ (α : Option Lifetime) (τ : Value), m ≠ .shrBorrow α τ)
+    (hmR : h.asMutBorrowBlkFF? = none)
     (hnb : ∀ k : SubtypeVT D Δ Γ p m b, h ≠ Gen.base k) :
     composeLoanCancel hwa hwb c hr hf w rec = none := by
   have hv : GenChain.asLoanCancelBlk? w.1 = none := by
     rw [hw1]
-    exact ScanDecline.asLoanCancelBlk?_cons_single_eq_none_rightNotBase g h hstep hpc hm hnb
+    exact ScanDecline.asLoanCancelBlk?_cons_single_eq_none_rightNotBase
+      g h hstep hpc hm hmR hnb
   simp only [composeLoanCancel]
   split
   case h_1 => rfl

@@ -135,7 +135,7 @@ theorem ceCmp_pairContractBlk_none :
   -- ⭐ laneShr (mutable landing): a sixth argument, the mutable reader's decline.
   -- `ceCmp` is a `Gen.flip` over a mutLoan comparison — no borrow of either kind.
   Gen.pairContractBlk?_eq_none_of_noShrBorrow _ _
-    (ceCmp_pairContract_none D Δ Γ t) rfl rfl rfl
+    (ceCmp_pairContract_none D Δ Γ t) rfl rfl rfl rfl
 
 /-- ⭐⭐ **…and therefore the refutation holds in the WIDE dialect as well.**
     ⇒ `pairResidual_not_universal` still stands, and the GROUP 2 canary

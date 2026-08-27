@@ -199,15 +199,40 @@ theorem tailBlock_noStrandedElim {Γ : LftCtx} {p : Variance} {a m b : Value}
   refine ⟨fun h => ?_, trivial⟩
   exact absurd h (not_isElim_of_isBlock blk hbk)
 
-/-! # §2 — measurement induction for `NoStrandedIntro` (now a GENUINE open target)
+/-! # §2 — ⛔⛔ `NoStrandedIntro`: **REFUTED AGAIN**, against the CURRENT definition
 
-⚠ **STATUS UPDATED (Lane A admit-and-serve).**  This theorem was previously
-recorded as FALSE, because the `adtField` field chains are intro-block chains
-that the *original* (block-blind) `NoStrandedIntro` rejected.  With
-`NoStrandedIntro`'s new third disjunct `endReadFires`, those field chains now
-**satisfy** `NoStrandedIntro` (`reachable_field_noStrandedIntro`, §1, positive
-and `sorry`-free), so `adtField` is no longer a refuting edge and the theorem is
-no longer false.  It is now a genuine (open) target.
+-- SORRY-STATUS: KNOWN-FALSE reachable_noStrandedIntro — refuted against the
+-- 3-disjunct `NoStrandedIntro` by `StrandedIntroRefuted.not_reachable_noStrandedIntro`
+-- (witnesses `wChain = [mutLoanSame-intro, bot]` and `wChainGF =
+-- [mutLoanSame-intro, mutLoanRight]`, both `Reachable` by `entry`, both
+-- axiom-clean; `wChainGF` is additionally gate-free).  Kept so the refutation is
+-- visible here rather than only in a report.  ⛔ Never build on it.
+
+⚠⚠ **STATUS CORRECTED AGAIN (laneLoanW, 2026-08-26).**  The note this replaces
+said the theorem *"is no longer false … a genuine (open) target"*.  ⛔ **That is
+stale and materially false**, and a lane budgeting from it would be budgeting an
+impossible task.
+
+The earlier reprieve was real but partial: `NoStrandedIntro`'s third disjunct
+`endReadFires` rescued the **intro-block** family (`reachable_field_noStrandedIntro`,
+§1), so `adtField` stopped being a refuting edge.  ⭐ But `endReadFires` requires
+the chain's **last element to be a block** (`GlobalCoverage.lean:785`), and
+`StrandedIntroRefuted` supplies witnesses whose tail is a **base**:
+
+* `wChain  = [mutLoanSame-intro, bot]`          — `not_reachable_noStrandedIntro`
+* `wChainGF = [mutLoanSame-intro, mutLoanRight]` — `wChainGF_not_noStrandedIntro`,
+  and additionally `Reachable` **and gate-free** (`wChainGF_gateFree`).
+
+Both are `Reachable` by `entry`, both axiom-clean.  All three disjuncts fail: the
+tail head is not an introduction, the pair does not move, and `endReadFires` is
+vacuous because the tail is a `base`.
+
+⇒ ⛔ **`c.Reachable → c.NoStrandedIntro` is FALSE with the current definitions.**
+The twenty descent obligations below are therefore **not** the remaining work —
+the statement itself is unsound and needs a strictly stronger hypothesis.
+⭐ One such hypothesis is known to exclude *both* witnesses and is already in use:
+`¬ c.HeadIsLoanIntroP` (`Block1RowBFromGlobal.strandedIntro_witness_is_headIntro`,
+`wChain_headIsLoanIntroP`) — each witness has a loan-introduction head.
 
 ⛔ **REMAINING WORK — BLOCKED AT SCALE.**  `entry` is the only base case; the
 other twenty are descent-transport obligations "does the child view preserve
@@ -245,9 +270,13 @@ theorem reachable_noStrandedIntro {Γ : LftCtx} {p : Variance} {a b : Value}
   | mutBorrowCurrentBlkF _ _ ih => sorry
   | mutBorrowPromiseBlkFF _ _ ih => sorry
   | mutBorrowCurrentBlkFF _ _ ih => sorry
+  | mutLoanSameInterior _ _ _ ih => sorry
+  | shrLoanRightInterior _ _ _ ih => sorry
+  | loanCancelInterior _ _ _ ih => sorry
   | mutLoanSame _ _ ih => sorry
   | shrLoanRight _ _ ih => sorry
   | mutLoanDeadLeft _ _ ih => sorry
+  | mutLoanRunDeadLeft _ _ ih => sorry
   | shrLoanDeadLeft _ _ ih => sorry
   | mutLoanRight _ _ ih => sorry
   | mutLoanRightFront _ _ ih => sorry
@@ -270,6 +299,13 @@ theorem reachable_noStrandedIntro {Γ : LftCtx} {p : Variance} {a b : Value}
   | conHalfMutBorrowCurrent _ _ ih => sorry
 
 /-! # §3 — measurement induction for `NoStrandedElim` (VERDICT: NOT REFUTED; proof blocked on missing pair-transport apparatus)
+
+-- SORRY-STATUS: OPEN-MEASUREMENT reachable_noStrandedElim — a named open
+-- obligation, NOT a refuted statement: every `sorry` below is one missing
+-- per-view pair-transport lemma, and no refuting witness is known.
+-- ⚠ Explicitly distinguished from §2: `StrandedIntroRefuted.wChainGF` does NOT
+-- refute this one — its tail head `mutLoanRight` is not an elimination, so the
+-- `Elim` clause is vacuous there (cf. `tailBlock_noStrandedElim`, §1b).
 
 ⚠ **Verdict (item 1).**  `reachable_noStrandedElim` is **not refuted** — no
 `block-next-to-elim` reachable chain is known, and the sole constructed
@@ -322,9 +358,13 @@ theorem reachable_noStrandedElim {Γ : LftCtx} {p : Variance} {a b : Value}
   | mutBorrowCurrentBlkF _ _ ih => sorry
   | mutBorrowPromiseBlkFF _ _ ih => sorry
   | mutBorrowCurrentBlkFF _ _ ih => sorry
+  | mutLoanSameInterior _ _ _ ih => sorry
+  | shrLoanRightInterior _ _ _ ih => sorry
+  | loanCancelInterior _ _ _ ih => sorry
   | mutLoanSame _ _ ih => sorry
   | shrLoanRight _ _ ih => sorry
   | mutLoanDeadLeft _ _ ih => sorry
+  | mutLoanRunDeadLeft _ _ ih => sorry
   | shrLoanDeadLeft _ _ ih => sorry
   | mutLoanRight _ _ ih => sorry
   | mutLoanRightFront _ _ ih => sorry

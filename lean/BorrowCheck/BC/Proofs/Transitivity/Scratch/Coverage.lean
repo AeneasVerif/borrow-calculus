@@ -2836,6 +2836,21 @@ theorem allUses_append {p : Variance} {S : GenKinds} :
   | _, _, _, .single g, t, hs, ht => ⟨hs, ht⟩
   | _, _, _, .cons g s, t, hs, ht => ⟨hs.1, allUses_append s t hs.2 ht⟩
 
+theorem allUses_left_of_append {p : Variance} {S : GenKinds} :
+    ∀ {a b d : Value} (s : GenChain D Δ Γ p a b)
+      (t : GenChain D Δ Γ p b d),
+      (s.append t).AllUses S → s.AllUses S
+  | _, _, _, .single _, _, h => h.1
+  | _, _, _, .cons _ s, t, h =>
+      ⟨h.1, allUses_left_of_append s t h.2⟩
+
+theorem allUses_right_of_append {p : Variance} {S : GenKinds} :
+    ∀ {a b d : Value} (s : GenChain D Δ Γ p a b)
+      (t : GenChain D Δ Γ p b d),
+      (s.append t).AllUses S → t.AllUses S
+  | _, _, _, .single _, _, h => h.2
+  | _, _, _, .cons _ s, t, h => allUses_right_of_append s t h.2
+
 /-- ⚠ **The `F`-side block view's promise half preserves `NDS`.**  Five arms:
     the `subst` block over a `.mutBorrow` builds a `Gen.subst` child, so its
     `Uses NDS` is the parent's own `NDS.subst`; `base`/`both` delegate through
@@ -3348,6 +3363,74 @@ theorem chain_asShrLoanDeadLeft?_uses {p : Variance} {a b : Value}
           subst hv'
           exact ⟨asShrLoanDeadLeftFirst?_uses g hd.1 u (Option.mem_def.mpr hu),
             hd.2⟩
+
+/-- **The mutable loan-run dead-left descent preserves the invariant.** -/
+theorem chain_asMutLoanRunDeadLeft?_uses {p : Variance} : {a b : Value} →
+    (c : GenChain D Δ Γ p a b) → c.AllUses NDS →
+    ∀ v ∈ c.asMutLoanRunDeadLeft?, v.2.2.2.1.AllUses NDS
+  | _, _, .single g, hd, v, hv => by
+      simp only [GenChain.asMutLoanRunDeadLeft?] at hv
+      split at hv
+      case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact asMutLoanDeadLeftFirst?_uses g hd u (Option.mem_def.mpr hu)
+  | _, _, .cons g t, hd, v, hv => by
+      simp only [GenChain.asMutLoanRunDeadLeft?] at hv
+      split at hv
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact ⟨asMutLoanDeadLeftFirst?_uses g hd.1 u (Option.mem_def.mpr hu),
+            hd.2⟩
+      case _ =>
+          split at hv
+          case _ u t' hu ht =>
+              rw [Option.mem_def] at hv
+              injection hv with hv'
+              subst hv'
+              refine ⟨asMutLoanB?_uses g hd.1 u (Option.mem_def.mpr hu), ?_⟩
+              exact castLeft_allUses _ _
+                (chain_asMutLoanRunDeadLeft?_uses t hd.2 t'
+                  (Option.mem_def.mpr ht))
+          case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
+
+/-- **The shared loan-run dead-left descent preserves the invariant.** -/
+theorem chain_asShrLoanRunDeadLeft?_uses {p : Variance} : {a b : Value} →
+    (c : GenChain D Δ Γ p a b) → c.AllUses NDS →
+    ∀ v ∈ c.asShrLoanRunDeadLeft?, v.2.2.2.1.AllUses NDS
+  | _, _, .single g, hd, v, hv => by
+      simp only [GenChain.asShrLoanRunDeadLeft?] at hv
+      split at hv
+      case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact asShrLoanDeadLeftFirst?_uses g hd u (Option.mem_def.mpr hu)
+  | _, _, .cons g t, hd, v, hv => by
+      simp only [GenChain.asShrLoanRunDeadLeft?] at hv
+      split at hv
+      case _ u hu =>
+          rw [Option.mem_def] at hv
+          injection hv with hv'
+          subst hv'
+          exact ⟨asShrLoanDeadLeftFirst?_uses g hd.1 u (Option.mem_def.mpr hu),
+            hd.2⟩
+      case _ =>
+          split at hv
+          case _ u t' hu ht =>
+              rw [Option.mem_def] at hv
+              injection hv with hv'
+              subst hv'
+              refine ⟨asShrLoanB?_uses g hd.1 u (Option.mem_def.mpr hu), ?_⟩
+              exact castLeft_allUses _ _
+                (chain_asShrLoanRunDeadLeft?_uses t hd.2 t'
+                  (Option.mem_def.mpr ht))
+          case _ => rw [Option.mem_def] at hv; exact absurd hv (by simp)
 
 
 
@@ -4316,9 +4399,79 @@ theorem reachable_allUses_noDeclSub (H : RemainingDescents D Δ)
       exact chain_asMutBorrowBlkFF?_uses_promise ch ih v hv
   | mutBorrowCurrentBlkFF ch hr v hv ih =>
       exact chain_asMutBorrowBlkFF?_uses_current ch ih v hv
+  | mutLoanSameInterior ch hr d ih =>
+      have happ :
+          (d.split.left.append d.split.right).AllUses NDS := by
+        rw [d.split.whole]
+        exact ih
+      have hleft := allUses_left_of_append d.split.left d.split.right happ
+      have hright := allUses_right_of_append d.split.left d.split.right happ
+      exact allUses_append _ _
+        (chain_asMutLoanSame?_uses d.split.left hleft d.leftPayload
+          d.leftPayload_mem)
+        (castLeft_allUses _ _
+          (chain_asMutLoan?_uses d.split.right hright d.rightPayload
+            d.rightPayload_mem))
+  | shrLoanRightInterior ch hr d ih =>
+      have happ :
+          (d.split.left.append d.split.right).AllUses NDS := by
+        rw [d.split.whole]
+        exact ih
+      have hleft := allUses_left_of_append d.split.left d.split.right happ
+      have hright := allUses_right_of_append d.split.left d.split.right happ
+      exact allUses_append _ _
+        (chain_asShrLoanRight?_uses d.split.left hleft d.leftPayload
+          d.leftPayload_mem)
+        (castLeft_allUses _ _
+          (chain_asShrLoan?_uses d.split.right hright d.rightPayload
+            d.rightPayload_mem))
+  | loanCancelInterior ch hr d ih =>
+      cases d with
+      | mutable d =>
+          have happ :
+              (d.split.left.append d.split.right).AllUses NDS := by
+            rw [d.split.whole]
+            exact ih
+          have hleft := allUses_left_of_append d.split.left d.split.right happ
+          have hright := allUses_right_of_append d.split.left d.split.right happ
+          exact allUses_append _ _
+            (chain_asMutLoanSame?_uses d.split.left hleft d.leftPayload
+              d.leftPayload_mem)
+            (castLeft_allUses _ _
+              (chain_asMutLoanRunDeadLeft?_uses d.split.right hright
+                d.rightPayload d.rightPayload_mem))
+      | shared d =>
+          have happ :
+              (d.split.left.append d.split.right).AllUses NDS := by
+            rw [d.split.whole]
+            exact ih
+          have hleft := allUses_left_of_append d.split.left d.split.right happ
+          have hright := allUses_right_of_append d.split.left d.split.right happ
+          exact allUses_append _ _
+            (chain_asShrLoanRight?_uses d.split.left hleft d.leftPayload
+              d.leftPayload_mem)
+            (castLeft_allUses _ _
+              (chain_asShrLoanRunDeadLeft?_uses d.split.right hright
+                d.rightPayload d.rightPayload_mem))
+      | mutRight d =>
+          have happ :
+              (d.split.left.append d.split.right).AllUses NDS := by
+            rw [d.split.whole]
+            exact ih
+          have hleft := allUses_left_of_append d.split.left d.split.right happ
+          have hright := allUses_right_of_append d.split.left d.split.right happ
+          exact allUses_append _ _
+            (chain_mono_allUses _ _
+              (chain_asMutLoanRight?_uses d.split.left hleft d.leftPayload
+                d.leftPayload_mem))
+            (castLeft_allUses _ _
+              (chain_asMutLoanRunDeadLeft?_uses d.split.right hright
+                d.rightPayload d.rightPayload_mem))
   | mutLoanSame ch hr v hv ih => exact chain_asMutLoanSame?_uses ch ih v hv
   | shrLoanRight ch hr v hv ih => exact chain_asShrLoanRight?_uses ch ih v hv
   | mutLoanDeadLeft ch hr v hv ih => exact chain_asMutLoanDeadLeft?_uses ch ih v hv
+  | mutLoanRunDeadLeft ch hr v hv ih =>
+      exact chain_asMutLoanRunDeadLeft?_uses ch ih v hv
   | shrLoanDeadLeft ch hr v hv ih => exact chain_asShrLoanDeadLeft?_uses ch ih v hv
   | mutLoanRight ch hr v hv ih => exact chain_asMutLoanRight?_uses ch ih v hv
   | mutLoanRightFront ch hr v hv ih =>

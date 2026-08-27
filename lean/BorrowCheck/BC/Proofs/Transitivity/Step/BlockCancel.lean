@@ -115,6 +115,114 @@ noncomputable def Gen.contractShrBlk? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   | flip _ => exact none
   | both _ _ => exact none
 
+/-- The covariant mutable-borrow mirror of `contractShrBlk?`: a
+    `Subtype-MutableBorrow-Dead-Right` gate followed by a symbolic mutable-borrow
+    block. The source forgettability proof is reused unchanged; strict descent
+    is paid entirely by the block's positive declaration size. -/
+noncomputable def Gen.contractMutBlk? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {a m b : Value} (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
+    (g : Gen D Δ Γ p a m) (h : Gen D Δ Γ p m b) :
+    Option { r : PairContract D Δ Γ p a b g.measure h.measure g.nodes h.nodes //
+      ∀ S : GenKinds, r.elem.Uses S } := by
+  refine dite (0 < h.declSize) (fun hpos => ?_) (fun _ => none)
+  refine Option.bind h.asMutBorrowBlkFF? (fun w => ?_)
+  cases g with
+  | base hg =>
+      cases hg with
+      | covariant hgt =>
+          cases hgt with
+          | mutBorrowDeadRight hvm hd hf hpc hc =>
+              have heq := w.2.2.2.2.2.2.1.down.symm.trans hvm
+              injection heq with hα hτp hτc
+              subst hα
+              subst hτp
+              subst hτc
+              refine some ⟨⟨.base (.covariant
+                (.mutBorrowDeadRight w.2.2.2.2.2.2.2.1.down ?_ hf ?_ ?_)),
+                ?_, ?_⟩, ?_⟩
+              · exact LftDead.leDead hd w.2.2.2.2.2.2.2.2.1.down
+              · have hwm : m.WellFormed D Δ :=
+                  (Subtype.wellFormed_iff hD
+                    (SubtypeT.mutBorrowDeadRight hvm hd hf hpc hc).toProp).mp hwa
+                have hwb : b.WellFormed D Δ :=
+                  (Subtype.wellFormed_iff hD h.denote.out_cov.toProp).mp hwm
+                rw [w.2.2.2.2.2.2.2.1.down] at hwb
+                exact (Value.WellFormed.mutBorrow_iff.mp hwb).1
+              · have hwm : m.WellFormed D Δ :=
+                  (Subtype.wellFormed_iff hD
+                    (SubtypeT.mutBorrowDeadRight hvm hd hf hpc hc).toProp).mp hwa
+                have hcm : Compat D m b :=
+                  Subtype.toCompat hD h.denote.out_cov.toProp hwm
+                exact w.2.2.2.2.2.2.2.1.down ▸ Compat.trans hc (hvm ▸ hcm)
+              · simp only [Gen.measure, Gen.npromoAt, Gen.declSize, Gen.mass,
+                  Descends, SubtypeVT.npromo, SubtypeVT.size, SubtypeT.npromo,
+                  SubtypeT.size]
+                exact ⟨Nat.le_add_right _ _, Nat.le_add_right _ _,
+                  Nat.le_add_right _ _, Or.inl (by omega)⟩
+              · simp only [Gen.nodes, SubtypeVT.nodes_covariant, SubtypeT.nodes,
+                  SubtypeT.skel,
+                  DerivSkel.nodes_ordinary .mutBorrowDeadRight rfl,
+                  List.map_cons, List.map_nil, List.flatten_cons,
+                  List.flatten_nil, List.append_nil]
+                exact (List.Sublist.refl _).trans
+                  (List.sublist_append_left _ _)
+              · intro S
+                simp only [Gen.Uses]
+          | _ => exact none
+      | contravariant _ => exact none
+      | invariant _ _ => exact none
+  | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => exact none
+  | flip _ => exact none
+  | both _ _ => exact none
+
+/-- The mutable covariant row declines when its right-hand block reader does. -/
+theorem Gen.contractMutBlk?_eq_none_of_noMutBorrow {D : DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a m b : Value}
+    (hD : D.WellFormed) (hwa : a.WellFormed D Δ) (g : Gen D Δ Γ p a m)
+    (h : Gen D Δ Γ p m b) (hm : h.asMutBorrowBlkFF? = none) :
+    Gen.contractMutBlk? hD hwa g h = none := by
+  simp only [Gen.contractMutBlk?]
+  split
+  · rw [hm]
+    rfl
+  · rfl
+
+/-- A middle endpoint that is not a mutable borrow kills the covariant row. -/
+theorem Gen.contractMutBlk?_eq_none_of_mid {D : DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a m b : Value}
+    (hD : D.WellFormed) (hwa : a.WellFormed D Δ) (g : Gen D Δ Γ p a m)
+    (h : Gen D Δ Γ p m b)
+    (hm : ∀ (α : Option Lifetime) (τ_p τ_c : Value),
+      m ≠ .mutBorrow α τ_p τ_c) :
+    Gen.contractMutBlk? hD hwa g h = none := by
+  have hb : h.asMutBorrowBlkFF? = none := by
+    cases hq : h.asMutBorrowBlkFF? with
+    | none => rfl
+    | some w => exact absurd w.2.2.2.2.2.2.1.down (hm _ _ _)
+  exact Gen.contractMutBlk?_eq_none_of_noMutBorrow hD hwa g h hb
+
+/-- The covariant row requires a `Gen.base` gate on the left. -/
+theorem Gen.contractMutBlk?_eq_none_of_leftNotBase {D : DeclCtx}
+    {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a m b : Value}
+    (hD : D.WellFormed) (hwa : a.WellFormed D Δ) (g : Gen D Δ Γ p a m)
+    (h : Gen D Δ Γ p m b)
+    (hnb : ∀ k : SubtypeVT D Δ Γ p a m, g ≠ Gen.base k) :
+    Gen.contractMutBlk? hD hwa g h = none := by
+  simp only [Gen.contractMutBlk?]
+  split
+  · cases hq : h.asMutBorrowBlkFF? with
+    | none => rfl
+    | some w =>
+        simp only [Option.bind_some]
+        cases g with
+        | base k => exact absurd rfl (hnb k)
+        | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => rfl
+        | declSub _ _ _ _ _ _ _ _ _ _ _ _ _ => rfl
+        | flip _ => rfl
+        | both _ _ => rfl
+  · rfl
+
 /-- ⭐⭐ **THE MISSING ROW: the contravariant `[block, gate]` shared contraction.**
     (laneShr; built and proved firing off-tree as
     `Scratch.GatedContraContract.contractShrBlkContra?`, landed here verbatim.)
@@ -326,9 +434,9 @@ theorem Gen.contractMutBlkContra?_eq_none_of_rightNotBase {D : DeclCtx}
   simp only [Gen.contractMutBlkContra?]
   split
   · cases hq : g.asMutBorrowBlkFF? with
-    | none => simp [hq]
+    | none => simp
     | some w =>
-        simp only [hq, Option.bind_some]
+        simp only [Option.bind_some]
         cases h with
         | base k => exact absurd rfl (hnb k)
         | subst _ _ _ _ _ _ _ _ _ _ _ _ _ => rfl
@@ -368,7 +476,8 @@ noncomputable def Gen.pairContractBlk? {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
           -- ⭐ laneShr: covariant [gate,block], then contravariant [block,gate]
           -- SHARED, then contravariant [block,gate] MUTABLE.  All three inside
           -- the `Option.map`, so the `…_uses` proofs keep their skeleton.
-          ((((Gen.contractShrBlk? hw.1 hw.2 g h).orElse
+          (((((Gen.contractShrBlk? hw.1 hw.2 g h).orElse
+              (fun _ => Gen.contractMutBlk? hw.1 hw.2 g h)).orElse
               (fun _ => Gen.contractShrBlkContra? hw.1 hw.2 g h)).orElse
               (fun _ => Gen.contractMutBlkContra? hw.1 hw.2 g h)).map (·.1)))
         (fun _ => none)
@@ -417,6 +526,7 @@ theorem Gen.pairContractBlk?_eq_none_of_noShrBorrow {D : DeclCtx} {Δ : TyVarCtx
     {Γ : LftCtx} {p : Variance} {a m b : Value} (g : Gen D Δ Γ p a m)
     (h : Gen D Δ Γ p m b) (hpc : g.pairContract? h = none)
     (hs : h.asShrBorrowF? = none) (hsL : g.asShrBorrowF? = none)
+    (hmR : h.asMutBorrowBlkFF? = none)
     -- ⭐ laneShr (mutable landing): the third symmetric hypothesis, for the
     -- mutable row's reader.  ⚠ Most call sites do not need it — they route
     -- through the GUARD-keyed `…_base` variant below, which is immune to every
@@ -426,7 +536,8 @@ theorem Gen.pairContractBlk?_eq_none_of_noShrBorrow {D : DeclCtx} {Δ : TyVarCtx
   simp only [Gen.pairContractBlk?, hpc]
   split
   · next hw =>
-      rw [Gen.contractShrBlk?_eq_none_of_noShrBorrow hw.1 hw.2 g h hs,
+      rw [Gen.contractMutBlk?_eq_none_of_noMutBorrow hw.1 hw.2 g h hmR,
+        Gen.contractShrBlk?_eq_none_of_noShrBorrow hw.1 hw.2 g h hs,
         Gen.contractShrBlkContra?_eq_none_of_noShrBorrow hw.1 hw.2 g h hsL,
         Gen.contractMutBlkContra?_eq_none_of_noMutBorrow hw.1 hw.2 g h hmL]
       rfl
@@ -458,14 +569,16 @@ theorem Gen.pairContractBlk?_eq_none_of_noShrBorrow_base {D : DeclCtx}
     {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance} {a m b : Value}
     (h₀ : SubtypeVT D Δ Γ p a m) (h : Gen D Δ Γ p m b)
     (hpc : (Gen.base h₀).pairContract? h = none)
-    (hs : h.asShrBorrowF? = none) :
+    (hs : h.asShrBorrowF? = none)
+    (hm : h.asMutBorrowBlkFF? = none) :
     (Gen.base h₀).pairContractBlk? h = none := by
   simp only [Gen.pairContractBlk?, hpc]
   split
   · next hw =>
       -- ⭐ THE FIREBREAK: both contravariant rows die to the same `declSize = 0`
       -- guard, so this variant absorbs the mutable row with NO new hypothesis.
-      rw [Gen.contractShrBlk?_eq_none_of_noShrBorrow hw.1 hw.2 _ h hs,
+      rw [Gen.contractMutBlk?_eq_none_of_noMutBorrow hw.1 hw.2 _ h hm,
+        Gen.contractShrBlk?_eq_none_of_noShrBorrow hw.1 hw.2 _ h hs,
         Gen.contractShrBlkContra?_eq_none_of_base hw.1 hw.2 h₀ h,
         Gen.contractMutBlkContra?_eq_none_of_base hw.1 hw.2 h₀ h]
       rfl
@@ -622,3 +735,9 @@ theorem GenChain.asLoanCancelBlk?_isSome_cons {D : DeclCtx} {Δ : TyVarCtx}
               | some v => rfl
 
 end BorrowCheck.BC
+
+section Audit
+#print axioms BorrowCheck.BC.Gen.contractMutBlk?
+#print axioms BorrowCheck.BC.Gen.pairContractBlk?
+#print axioms BorrowCheck.BC.GenChain.asLoanCancelBlk?
+end Audit
