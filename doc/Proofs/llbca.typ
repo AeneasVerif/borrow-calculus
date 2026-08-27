@@ -954,11 +954,9 @@ $
       $Gamma tack.r alpha^? >= beta^?
         quad #jcompat($cal(D)$, $tau_p$, $tau'_p$)
         quad #jcompat($cal(D)$, $tau_c$, $tau'_c$)$,
-      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Lambda union {ell}$,
-          $v_c$, $v'_c$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Lambda$,
         $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$,
-        $#avcmb($ell$, $beta^?$, $tau'_p$, $tau'_c$, $v'_c$)$)$,
+        $#avcmb($ell$, $beta^?$, $tau'_p$, $tau'_c$, $v_c$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedBorrow],
