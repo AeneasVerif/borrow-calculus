@@ -1045,7 +1045,6 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
   case tuple => intros; trivial
   case adt => intros; trivial
   case mutBorrow => intros; trivial
-  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial
@@ -1672,7 +1671,6 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
   case tuple => intros; trivial
   case adt => intros; trivial
   case mutBorrow => intros; trivial
-  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial
@@ -2415,7 +2413,6 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
   case tuple => intros; trivial
   case adt => intros; trivial
   case mutBorrow => intros; trivial
-  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial
@@ -3688,7 +3685,6 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
   case tuple => intros; trivial
   case adt => intros; trivial
   case mutBorrow => intros; trivial
-  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial

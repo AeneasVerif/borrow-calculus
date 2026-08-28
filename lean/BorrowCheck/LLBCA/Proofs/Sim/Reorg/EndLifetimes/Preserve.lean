@@ -345,33 +345,25 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
             simp at hhidden
         | false =>
             intro _
-            by_cases hpending :
-                α = none ∨ BC.LftMem α Alpha
-            · have hsourceTyped :
-                  HasType D Δ (Γ.killSet Alpha) current τ_p := by
-                simpa [Value.Endable, hpending] using
-                  hsourceEndable rfl
-              obtain ⟨τ_c, hto_c, hcurrent⟩ := hsourceTyped
-              have hback :
-                  BC.Subtype D Δ.toBC (Γ.killSet Alpha)
-                    out.toBC τ_c := by
-                simpa [hto_c.toBC_eq] using hpres.subtype
-              have houtTyped :
-                  HasType D Δ (Γ.killSet Alpha) out τ_p :=
-                ⟨out.toBC, ToBC.total (v := out) (by
+            /- Both halves of the (now conjunctive) clause have to be produced:
+               the give-back check, when the borrow is pending, and the
+               unconditional recursion into the current value. -/
+            have hsourceEnd := hsourceEndable rfl
+            simp only [Value.Endable] at hsourceEnd
+            have houtInner : out.Endable D Δ Γ Alpha :=
+              (ih (hidden := false) hsourceWf.2.2.1
+                (fun _ => hsourceEnd.2) hreadInner hnewWf
+                hnewEndable hnewFrozen hnewSubtype).endable rfl
+            simp only [Value.Endable]
+            refine ⟨fun hpending => ?_, houtInner⟩
+            obtain ⟨τ_c, hto_c, hcurrent⟩ := hsourceEnd.1 hpending
+            have hback :
+                BC.Subtype D Δ.toBC (Γ.killSet Alpha)
+                  out.toBC τ_c := by
+              simpa [hto_c.toBC_eq] using hpres.subtype
+            exact ⟨out.toBC, ToBC.total (v := out) (by
         have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'),
-                  BC.Subtype.trans
-                    hback hcurrent⟩
-              simpa [Value.Endable, hpending] using houtTyped
-            · have hcurrentEndable :
-                  current.Endable D Δ Γ Alpha := by
-                simpa [Value.Endable, hpending] using
-                  hsourceEndable rfl
-              have hpresEndable := ih (hidden := false) hsourceWf.2.2.1
-                (fun _ => hcurrentEndable) hreadInner hnewWf
-                hnewEndable hnewFrozen hnewSubtype
-              simpa [Value.Endable, hpending] using
-                hpresEndable.endable rfl
+              BC.Subtype.trans hback hcurrent⟩
       exact
         ⟨⟨hsourceWf.1, houtCompat, hpres.wellFormed, hsourceWf.2.2.2⟩,
           houtEndable, by simpa only [Value.toBC] using hsub⟩
@@ -390,22 +382,9 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       have hpres := ih (hidden := true) hsourceWf.2.2.2.2.1
         (fun hhidden => by simp at hhidden)
         hreadInner hnewWf hnewEndable hnewFrozen hnewSubtype
-      obtain ⟨τ_v, hto_v, hcompat⟩ := hsourceWf.2.2.1
-      have hshape :
-          out.toBC.shape =
-            (BC.Value.mutBorrow α τ_p τ_c).shape :=
-        (hpres.subtype.toCompat hD hpres.wellFormed.toBC).toShape.trans
-          ((congrArg BC.Value.shape hto_v.toBC_eq).trans
-            hcompat.toShape)
-      have houtCompat :
-          CompatType D out (.mutBorrow α τ_p τ_c) :=
-        ⟨out.toBC, ToBC.total (v := out) (by
-        have h' := Value.WellFormed.consIndexed _ hpres.wellFormed; exact h'),
-          BC.Compat.ofShape hpres.wellFormed.toBC
-            (BC.Value.WellFormed.mutBorrow_iff.mpr
-              ⟨hsourceWf.1, hsourceWf.2.2.2.2.2.1,
-                hsourceWf.2.2.2.2.2.2⟩)
-            hshape⟩
+      have houtType :
+          HasType D Δ (Γ.killSet Alpha) out (.mutBorrow α τ_p τ_c) :=
+        HasType.ofSubtypeBack hpres.wellFormed hpres.subtype hsourceWf.2.2.1
       have houtForget : Forgettable D Δ
           (Γ.killSet Alpha) false out :=
         transportForgettableBackward hD hpres.wellFormed
@@ -414,10 +393,14 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
           (hpres.subtype.forgettable_left hD hpres.wellFormed.toBC
             hsourceWf.2.2.2.1.toBC)
       exact
-        ⟨⟨hsourceWf.1, hsourceWf.2.1, houtCompat,
+        ⟨⟨hsourceWf.1, hsourceWf.2.1, houtType,
             houtForget, hpres.wellFormed,
             hsourceWf.2.2.2.2.2.1, hsourceWf.2.2.2.2.2.2⟩,
-          fun _ => by simp only [Value.Endable],
+          /- `Value.Endable` of a dead mutable borrow is the endability of its
+             BC projection, and the write does not touch it. -/
+          fun h => by
+            simp only [Value.Endable]
+            exact hsourceEndable h,
           .refl (by simp [Value.toBC])⟩
   | @cyclicMutBorrow source new target inner out ℓ β τ_p τ_c
       P Q hsource hP htarget hinner ih =>
@@ -436,18 +419,10 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
       have hpres := ih (hidden := true) hsourceWf.2.2.2.1
         (fun hhidden => by simp at hhidden)
         hreadInner hnewWf hnewEndable hnewFrozen hnewSubtype
-      obtain ⟨τ_v, hto_v, hcompat⟩ := hsourceWf.2.2.1
-      have hshape : out.toBC.shape = τ_c.shape :=
-        (hpres.subtype.toCompat hD hpres.wellFormed.toBC).toShape.trans
-          ((congrArg BC.Value.shape hto_v.toBC_eq).trans hcompat.toShape)
-      have houtCompat : CompatType D out τ_c :=
-        ⟨out.toBC, ToBC.total (v := out) (by
-          have h' := Value.WellFormed.consIndexed _ hpres.wellFormed
-          exact h'),
-          BC.Compat.ofShape hpres.wellFormed.toBC
-            hsourceWf.2.2.2.2.2 hshape⟩
+      have houtType : HasType D Δ (Γ.killSet Alpha) out τ_c :=
+        HasType.ofSubtypeBack hpres.wellFormed hpres.subtype hsourceWf.2.2.1
       exact
-        ⟨⟨hsourceWf.1, hsourceWf.2.1, houtCompat, hpres.wellFormed,
+        ⟨⟨hsourceWf.1, hsourceWf.2.1, houtType, hpres.wellFormed,
             hsourceWf.2.2.2.2.1, hsourceWf.2.2.2.2.2⟩,
           fun hvisible => by
             simp only [Value.Endable] at hsourceEndable ⊢
@@ -1073,6 +1048,44 @@ def Value.MutBorrowUnique (v : Value) : Prop :=
     Read v Q' (.mutBorrow ℓ α'₀ α' τ'_p current') →
     Q' = Q
 
+/-- The relation a transport step maintains between the *retained value* of a
+    cyclic mutable borrow and its image.
+
+    `Subtype-CyclicMutableBorrow` keeps a retained value fixed, but a
+    reorganization write may reach inside a cyclic mutable borrow through
+    `cycle` — `Value.AllValidLifetimes` descends into the retained value, so a
+    dying lifetime stored there must be ended like any other.  BC cannot see the
+    retained value at all (`toBC (CMB ℓ β τ_p τ_c v) = mut_borrow β τ_p τ_c`),
+    so only two facts about it are ever consumed: place evaluation can be
+    replayed through it (`PlaceProj-CyclicMutableLoan` jumps to the retained
+    value of the matching cyclic mutable borrow), and its BC typing is
+    preserved (`Env.WellFormed.{cmlToCmb,cmbToCml}` relate the retained value to
+    the cyclic loan's base future type).
+
+    The relation is reflexive, which is what the generic `Value.CyclicLinksR`
+    combinators used here require. -/
+structure Value.RetainedTransform
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (source target : Value) : Prop where
+  placeEval : ∀ {Ω : Env} {π π_out : BC.Path}
+    {P : Projs} {capa : Capa} {out : Value},
+    PlaceEval Γ Ω π source P capa out π_out →
+    (capa = .immut ∨ ∃ α, capa = .deref α) →
+    ∃ out' π',
+      PlaceEval Γ Ω π target P capa out' π' ∧
+      (out.WellFormed D Δ Γ →
+        out'.WellFormed D Δ Γ ∧
+        ∀ {τ : BC.Value},
+          SharedSubtypeVT D Δ Γ out τ →
+          SharedSubtypeVT D Δ Γ out' τ)
+  hasType : ∀ {τ_f : BC.Value},
+    HasType D Δ Γ source τ_f → HasType D Δ Γ target τ_f
+
+theorem Value.RetainedTransform.refl {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v : Value} : Value.RetainedTransform D Δ Γ v v where
+  placeEval := fun hpe _ => ⟨_, _, hpe, fun hwf => ⟨hwf, fun hview => hview⟩⟩
+  hasType := fun htype => htype
+
 structure Value.EndTransform
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Λ : Finset LoanId)
     (source target : Value) : Prop where
@@ -1103,11 +1116,14 @@ structure Value.EndTransform
     source.SharedLoanOriginsOrFresh Λ target
   sharedBorrowOrigins : source.SharedBorrowOrigins D Δ Γ target
   /-- The cyclic pair transports both ways.  `Subtype-CyclicMutableLoan` fixes
-      the base future type `τ_f` and `Subtype-CyclicMutableBorrow` fixes the
-      retained value `v_c`, so no subtyping data has to be tracked — only the
-      *position* of the read, through `branches` for the leaf-like loan and
-      `borrowTrace` for the borrow. -/
-  cyclicLinks : source.CyclicLinks target
+      the base future type `τ_f`, so the cyclic loan half carries no subtyping
+      data and only the *position* of the read has to be tracked, through
+      `branches`.  A cyclic mutable *borrow* keeps its loan identifier and is
+      tracked through `borrowTrace`, but its retained value may itself have been
+      transformed — a reorganization write can reach inside a cyclic mutable
+      borrow — so it is only related by `Value.RetainedTransform`. -/
+  cyclicLinks :
+    Value.CyclicLinksR (Value.RetainedTransform D Δ Γ) source target
   sharedLoanUnique :
     source.SharedLoanUnique → target.SharedLoanUnique
   borrowEdgeOrigin :
@@ -1132,6 +1148,29 @@ theorem Value.EndTransform.compatType {Δ : TyVarCtx}
   exact ⟨target.toBC, ToBC.total (v := target) (by
         have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'),
     BC.Compat.ofShape h.targetWf.toBC hwfτ hshape⟩
+
+/-- An end-transform preserves BC typing: `subtypeBack` gives
+    `target.toBC ≤ source.toBC`, and BC subtyping is transitive. -/
+theorem Value.EndTransform.hasType {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {source target : Value}
+    (h : Value.EndTransform D Δ Γ Λ source target)
+    {τ : BC.Value} (htype : HasType D Δ Γ source τ) :
+    HasType D Δ Γ target τ := by
+  obtain ⟨σ, hto, hsub⟩ := htype
+  refine ⟨target.toBC, ToBC.total (v := target)
+    (Value.WellFormed.consIndexed _ h.targetWf), ?_⟩
+  exact BC.Subtype.trans h.subtypeBack (hto.toBC_eq ▸ hsub)
+
+/-- The retained-value relation carried by `Value.EndTransform.cyclicLinks` is
+    weaker than `Value.EndTransform` itself. -/
+theorem Value.EndTransform.toRetainedTransform {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {source target : Value}
+    (h : Value.EndTransform D Δ Γ Λ source target) :
+    Value.RetainedTransform D Δ Γ source target where
+  placeEval := h.placeEval
+  hasType := h.hasType
 
 theorem Subtype.toEndTransform {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -1163,7 +1202,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh :=
       hsub.sharedLoanOriginsOrFresh
     sharedBorrowOrigins := hsub.sharedBorrowOrigins hD hsourceWf
-    cyclicLinks := hsub.cyclicLinks
+    cyclicLinks := hsub.cyclicLinks.toR (fun _ => .refl)
     sharedLoanUnique := fun huniq =>
       hsub.sharedLoanUnique_of_retarget huniq
     borrowEdgeOrigin := ?_
@@ -1458,7 +1497,7 @@ theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
-    cyclicLinks := Value.CyclicLinks.wrap
+    cyclicLinks := Value.CyclicLinksR.wrap
       (e := BC.PathElem.bot)
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
@@ -2241,9 +2280,13 @@ theorem Env.RootEndTransform.mbToMl {Δ : TyVarCtx}
 
 The four transports below are the exact twins of `mutLoanTarget`/`mutLoanOrigin`
 and `mutBorrowTarget`/`mutBorrowOrigin`, obtained from the single
-`Value.CyclicLinks` field: `Subtype-CyclicMutableLoan` fixes the base future
-type and `Subtype-CyclicMutableBorrow` fixes the retained value, so only the
-*position* of the read has to be tracked. -/
+`Value.EndTransform.cyclicLinks` field.  For the cyclic *loan* half nothing but
+the position of the read has to be tracked, through `branches`:
+`Subtype-CyclicMutableLoan` fixes the base future type.  For the cyclic *borrow*
+half the position is tracked through `borrowTrace`, but the retained value is
+not fixed — a reorganization write may reach inside a cyclic mutable borrow — so
+the two retained values are additionally related by
+`Value.RetainedTransform`. -/
 
 theorem Env.RootEndTransform.cyclicMutLoanTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
@@ -2309,8 +2352,10 @@ theorem Env.RootEndTransform.cyclicMutBorrowTarget {Δ : TyVarCtx}
     {π : BC.Path} {ℓ : LoanId} {α : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c : Value}
     (hread : EnvRead Ω π (.cyclicMutBorrow ℓ α τ_p τ_c v_c)) :
-    ∃ (π' : BC.Path) (β : Option Lifetime) (τ'_p τ'_c : BC.Value),
-      EnvRead Ω' π' (.cyclicMutBorrow ℓ β τ'_p τ'_c v_c) ∧
+    ∃ (π' : BC.Path) (β : Option Lifetime) (τ'_p τ'_c : BC.Value)
+      (v'_c : Value),
+      EnvRead Ω' π' (.cyclicMutBorrow ℓ β τ'_p τ'_c v'_c) ∧
+      Value.RetainedTransform D Δ Γ v_c v'_c ∧
       π'.pos = π.pos ∧
       PathElems.borrowTrace π'.projs =
         PathElems.borrowTrace π.projs := by
@@ -2321,13 +2366,13 @@ theorem Env.RootEndTransform.cyclicMutBorrowTarget {Δ : TyVarCtx}
         have hroot : root = source :=
           Option.some.inj (hlook.symm.trans h.sourceLookup)
         subst root
-        obtain ⟨Q', β, τ'_p, τ'_c, htarget, htrace⟩ :=
+        obtain ⟨Q', β, τ'_p, τ'_c, v'_c, htarget, hrel, htrace⟩ :=
           h.transform.cyclicLinks.borrowTarget hinner
-        exact ⟨⟨π.pos, Q'⟩, β, τ'_p, τ'_c,
-          .base h.targetLookup htarget, rfl, htrace⟩
-      · exact ⟨π, α, τ_p, τ_c,
+        exact ⟨⟨π.pos, Q'⟩, β, τ'_p, τ'_c, v'_c,
+          .base h.targetLookup htarget, hrel, rfl, htrace⟩
+      · exact ⟨π, α, τ_p, τ_c, v_c,
           .base (by rw [h.lookup_ne hpos]; exact hlook) hinner,
-          rfl, rfl⟩
+          .refl, rfl, rfl⟩
 
 theorem Env.RootEndTransform.cyclicMutBorrowOrigin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
@@ -2337,8 +2382,10 @@ theorem Env.RootEndTransform.cyclicMutBorrowOrigin {Δ : TyVarCtx}
     {π : BC.Path} {ℓ : LoanId} {α : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c : Value}
     (hread : EnvRead Ω' π (.cyclicMutBorrow ℓ α τ_p τ_c v_c)) :
-    ∃ (π₀ : BC.Path) (β : Option Lifetime) (τ₀_p τ₀_c : BC.Value),
-      EnvRead Ω π₀ (.cyclicMutBorrow ℓ β τ₀_p τ₀_c v_c) ∧
+    ∃ (π₀ : BC.Path) (β : Option Lifetime) (τ₀_p τ₀_c : BC.Value)
+      (v₀_c : Value),
+      EnvRead Ω π₀ (.cyclicMutBorrow ℓ β τ₀_p τ₀_c v₀_c) ∧
+      Value.RetainedTransform D Δ Γ v₀_c v_c ∧
       π₀.pos = π.pos ∧
       PathElems.borrowTrace π₀.projs =
         PathElems.borrowTrace π.projs := by
@@ -2349,13 +2396,13 @@ theorem Env.RootEndTransform.cyclicMutBorrowOrigin {Δ : TyVarCtx}
         have hroot : root = target :=
           Option.some.inj (hlook.symm.trans h.targetLookup)
         subst root
-        obtain ⟨Q₀, β, τ₀_p, τ₀_c, hsource, htrace⟩ :=
+        obtain ⟨Q₀, β, τ₀_p, τ₀_c, v₀_c, hsource, hrel, htrace⟩ :=
           h.transform.cyclicLinks.borrowOrigin hinner
-        exact ⟨⟨π.pos, Q₀⟩, β, τ₀_p, τ₀_c,
-          .base h.sourceLookup hsource, rfl, htrace⟩
-      · exact ⟨π, α, τ_p, τ_c,
+        exact ⟨⟨π.pos, Q₀⟩, β, τ₀_p, τ₀_c, v₀_c,
+          .base h.sourceLookup hsource, hrel, rfl, htrace⟩
+      · exact ⟨π, α, τ_p, τ_c, v_c,
           .base (by rw [← h.lookup_ne hpos]; exact hlook) hinner,
-          rfl, rfl⟩
+          .refl, rfl, rfl⟩
 
 theorem Env.RootEndTransform.cmlToCmb {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
@@ -2373,9 +2420,9 @@ theorem Env.RootEndTransform.cmlToCmb {Δ : TyVarCtx}
   intro π_l' vis' ℓ α' τ_f τs' hloan'
   obtain ⟨π_l, vis, α, τs, hloan, _, _⟩ := h.cyclicMutLoanOrigin hloan'
   obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, htype⟩ := hwf.cmlToCmb hloan
-  obtain ⟨π_b', β', τ'_p, τ'_c, hborrow', _, _⟩ :=
+  obtain ⟨π_b', β', τ'_p, τ'_c, v'_c, hborrow', hrel, _, _⟩ :=
     h.cyclicMutBorrowTarget hborrow
-  exact ⟨π_b', β', τ'_p, τ'_c, v_c, hborrow', htype⟩
+  exact ⟨π_b', β', τ'_p, τ'_c, v'_c, hborrow', hrel.hasType htype⟩
 
 theorem Env.RootEndTransform.cmbToCml {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
@@ -2391,11 +2438,11 @@ theorem Env.RootEndTransform.cmbToCml {Δ : TyVarCtx}
         EnvRead Ω' π_l' (.cyclicMutLoan vis' ℓ α' τ_f τs') ∧
         HasType D Δ Γ v_c τ_f := by
   intro π_b' ℓ β τ_p τ_c v_c hborrow'
-  obtain ⟨π_b, β₀, τ₀_p, τ₀_c, hborrow, _, _⟩ :=
+  obtain ⟨π_b, β₀, τ₀_p, τ₀_c, v₀_c, hborrow, hrel, _, _⟩ :=
     h.cyclicMutBorrowOrigin hborrow'
   obtain ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩ := hwf.cmbToCml hborrow
   obtain ⟨π_l', vis', α', τs', hloan', _, _⟩ := h.cyclicMutLoanTarget hloan
-  exact ⟨π_l', vis', α', τ_f, τs', hloan', htype⟩
+  exact ⟨π_l', vis', α', τ_f, τs', hloan', hrel.hasType htype⟩
 
 /-! ### The merged UNICITY fields under a root end-transform -/
 
@@ -2514,7 +2561,7 @@ theorem Env.RootEndTransform.borrowUnique {Δ : TyVarCtx}
     · obtain ⟨π₀, β₀, β, σ_p, w₀, hsource, hpos, htrace, _⟩ :=
         h.mutBorrowOrigin hread
       exact ⟨π₀, _, hsource, rfl, rfl, hpos, htrace⟩
-    · obtain ⟨π₀, γ, σ_p, σ_c, hsource, hpos, htrace⟩ :=
+    · obtain ⟨π₀, γ, σ_p, σ_c, w₀, hsource, _, hpos, htrace⟩ :=
         h.cyclicMutBorrowOrigin hread
       exact ⟨π₀, _, hsource, rfl, rfl, hpos, htrace⟩
   intro π π' ℓ v v' hread hread' hid hid'

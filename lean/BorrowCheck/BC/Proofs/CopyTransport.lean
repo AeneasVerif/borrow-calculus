@@ -174,7 +174,7 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
     ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
   case refl =>
       intros
@@ -248,7 +248,7 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       subst he₀; subst he₁
       exact ih hkill hc
   case covariant | contravariant | invariant
-  | fVar | fBox | fTuple | fLit | fMutBorrow | fMutBorrowEndable
+  | fVar | fBox | fTuple | fLit | fMutBorrow
   | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot =>
       intros; trivial
 

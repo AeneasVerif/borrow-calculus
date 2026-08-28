@@ -708,7 +708,7 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
+    ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot h
   case refl =>
       intros
@@ -924,12 +924,6 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
       rw [BC.LftCtx.substLifetimes_kill σ hinjective] at ihsub
       simp only [BC.Value.substLifetimes]
       exact .mutBorrow rfl ihsub ihinner
-  case fmutBorrowEndable =>
-      intros
-      rename_i hτ _ ih
-      subst hτ
-      simp only [BC.Value.substLifetimes]
-      exact .mutBorrowEndable rfl ih
   case fshrBorrow =>
       intros
       rename_i hτ
@@ -1012,7 +1006,7 @@ theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
+    ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot h
   case refl | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan
   | box | tuple | bot
@@ -1054,13 +1048,6 @@ theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
       rw [BC.LftCtx.substLifetimes_kill σ hinjective] at hsub'
       simp only [BC.Value.substLifetimes]
       exact .mutBorrow rfl hsub' ihinner
-  case fmutBorrowEndable =>
-      intros
-      rename_i hτ hsub _
-      subst hτ
-      simp only [BC.Value.substLifetimes]
-      exact .mutBorrowEndable rfl
-        (BC.Subtype.substLifetimes σ hinjective hsub)
   case fshrBorrow =>
       intros
       rename_i hτ
@@ -1213,13 +1200,6 @@ theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     rw [BC.LftCtx.substLifetimes_kill σ hinjective] at hsub'
     simp only [Value.substLifetimes]
     exact .mutBorrow rfl (hto.substLifetimes σ) hsub' ih
-  case mutBorrowEndable =>
-    intro inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub
-    subst hv
-    simp only [Value.substLifetimes]
-    exact .mutBorrowEndable rfl
-      (hto.substLifetimes σ)
-      (BC.Subtype.substLifetimes σ hinjective hsub)
   case deadMutBorrow =>
     intro inside v β τ_p τ_c v_inner hv hforget
     subst hv
@@ -1251,11 +1231,12 @@ theorem Forgettable.substLifetimes {Δ : TyVarCtx}
         latestFuture_substLifetimes] using
         BC.Forgettable.substLifetimes σ hinjective hforget)
   case cyclicMutBorrow =>
-    intro inside v v_c ℓ β τ_p τ_c hv hsub
+    intro inside v v_c ℓ β τ_p τ_c hv hsub hforgetC
     subst hv
     simp only [Value.substLifetimes]
     exact .cyclicMutBorrow rfl
       (BC.Subtype.substLifetimes σ hinjective hsub)
+      (BC.Forgettable.substLifetimes σ hinjective hforgetC)
   case virtualMutLoan =>
     intro inside v v_inner β₀ β τ_f τs hv hforget _ ih
     subst hv
@@ -1995,12 +1976,12 @@ theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
                   BC.Value.WellFormed.substLifetimes σ h.2.2.2⟩
             | some v =>
                 simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
-                have hcompat :=
-                  CompatType.substLifetimes σ h.2.2.1
-                simp only [BC.Value.substLifetimes] at hcompat
+                have htype :=
+                  HasType.substLifetimes σ hinjective h.2.2.1
+                simp only [BC.Value.substLifetimes] at htype
                 exact ⟨BC.Compat.substLifetimes σ h.1,
                   BC.LftDead.substLifetimes σ hinjective h.2.1,
-                  hcompat,
+                  htype,
                   Forgettable.substLifetimes σ hinjective h.2.2.2.1,
                   ih v (by simp_all; omega) h.2.2.2.2.1,
                   BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.2.1,
@@ -2018,7 +1999,7 @@ theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
             exact ⟨BC.Compat.substLifetimes σ h.1,
               BC.LftDead.substLifetimes σ hinjective h.2.1,
-              CompatType.substLifetimes σ h.2.2.1,
+              HasType.substLifetimes σ hinjective h.2.2.1,
               ih v (by simp_all; omega) h.2.2.2.1,
               BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.1,
               BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.2⟩

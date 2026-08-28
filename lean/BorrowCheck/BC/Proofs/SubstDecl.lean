@@ -1203,7 +1203,7 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
   case refl =>
       intro _ _ _ he₀; subst he₀; exact Iff.rfl
@@ -1322,7 +1322,6 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
   case fTuple => intros; trivial
   case fLit => intros; trivial
   case fMutBorrow => intros; trivial
-  case fMutBorrowEndable => intros; trivial
   case fShrBorrow => intros; trivial
   case fMutLoan => intros; trivial
   case fShrLoan => intros; trivial
@@ -1714,7 +1713,7 @@ theorem Subtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
   case refl =>
       intro _ _ _ he₀; subst he₀
@@ -1942,7 +1941,6 @@ theorem Subtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
   case fTuple => intros; trivial
   case fLit => intros; trivial
   case fMutBorrow => intros; trivial
-  case fMutBorrowEndable => intros; trivial
   case fShrBorrow => intros; trivial
   case fMutLoan => intros; trivial
   case fShrLoan => intros; trivial

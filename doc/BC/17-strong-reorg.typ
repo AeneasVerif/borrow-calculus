@@ -48,14 +48,10 @@ $
   #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$) \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
   $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::= \
-  & #kw("if") thin
-      (alpha^? = emptyset or alpha^? in Alpha)
-    #kw("then") \
-  & quad #kw("if") thin p = + #kw("then")
-      #jsubtype($cal(D)$, $Delta$, 
-        $#lkill($Gamma$, $alpha^?$)$, $tau_c$, $tau_p$)
-    #kw("else") thin #kw("true") \
-  & #kw("else") \
+  & ((alpha^? = emptyset or alpha^? in Alpha) arrow.r.double \
+  & quad (p = + arrow.r.double
+      #jsubtype($cal(D)$, $Delta$,
+        $#lkill($Gamma$, $alpha^?$)$, $tau_c$, $tau_p$))) and \
   & quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $overline(p)$, $tau_p$) and
       #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau_c$) \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $#tshrb($alpha^?$, $tau$)$) &::=

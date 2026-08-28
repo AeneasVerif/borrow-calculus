@@ -3434,7 +3434,7 @@ theorem Subtype.toTransFree {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h hwf
   case refl => intro _ _ _ he₀ _; exact .refl he₀
   case transRule =>
@@ -3532,7 +3532,7 @@ theorem Subtype.toTransFree {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case invariant =>
       intro _ _ _ _ _ ih ih'
       exact fun hwa hwb => .invariant (ih hwa) (ih' hwb)
-  case fVar | fBox | fTuple | fLit | fMutBorrow | fMutBorrowEndable
+  case fVar | fBox | fTuple | fLit | fMutBorrow
     | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot =>
       intros; trivial
 

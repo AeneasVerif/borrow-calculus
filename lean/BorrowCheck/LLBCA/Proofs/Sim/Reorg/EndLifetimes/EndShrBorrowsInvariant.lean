@@ -244,12 +244,13 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         have hcurrent := ih (sizeOf current) (by
           simp at hsize ⊢
           omega) hwf.2.2.2.1 rfl
-        have hcompat :=
-          hcurrent.shared.compatType hD hwf.2.2.1
+        have htype :=
+          HasType.ofSubtypeBack hcurrent.wellFormed
+            hcurrent.subtypeBack hwf.2.2.1
         have htargetWf :
             (Value.cyclicMutBorrow ℓ β τ_p τ_c
               (current.endHardShrBorrows Alpha)).WellFormed D Δ Γ :=
-          ⟨hwf.1, hwf.2.1, hcompat, hcurrent.wellFormed,
+          ⟨hwf.1, hwf.2.1, htype, hcurrent.wellFormed,
             hwf.2.2.2.2.1, hwf.2.2.2.2.2⟩
         exact ⟨htargetWf,
           .refl (by simp [Value.endHardShrBorrows, Value.toBC]),
@@ -280,8 +281,9 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             have hinner := ih (sizeOf inner) (by
               simp at hsize ⊢
               omega) hwf.2.2.2.2.1 rfl
-            have hcompat :=
-              hinner.shared.compatType hD hwf.2.2.1
+            have htype :=
+              HasType.ofSubtypeBack hinner.wellFormed
+                hinner.subtypeBack hwf.2.2.1
             have hforget :
                 Forgettable D Δ Γ false
                   (inner.endHardShrBorrows Alpha) :=
@@ -294,7 +296,7 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             have htargetWf :
                 (Value.deadMutBorrow α τ_p τ_c
                   (some (inner.endHardShrBorrows Alpha))).WellFormed D Δ Γ :=
-              ⟨hwf.1, hwf.2.1, hcompat,
+              ⟨hwf.1, hwf.2.1, htype,
                 hforget, hinner.wellFormed,
                 hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
             exact ⟨htargetWf,

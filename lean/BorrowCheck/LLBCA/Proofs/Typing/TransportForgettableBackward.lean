@@ -215,52 +215,15 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                  `Forgettable-CyclicMutableBorrow` wants it in `Γ`.  The gap
                  closes because a cyclic mutable borrow's lifetime is already
                  dead (`Value.WellFormed`), and `Ctx.Le.kill_dead` then makes
-                 `Γ.kill β` weaker than `Γ`. -/
+                 `Γ.kill β` weaker than `Γ`.  The recursive premise transfers
+                 unchanged. -/
               injection htarget with hβ hτp hτc
               subst hβ
               subst hτp
               subst hτc
               subst hv
               exact .cyclicMutBorrow rfl
-                (hsubInner.mono (BC.Ctx.Le.kill_dead hwf.2.1))
-          | virtualMutLoan hv htarget => simp at htarget
-          | fakeMutLoan hv _ htarget => simp at htarget
-          | shrLoan hv _ htarget => simp at htarget
-          | shrBorrow hv htarget => simp at htarget
-          | deadShrBorrow hv htarget => simp at htarget
-          | box hv _ htarget => simp at htarget
-          | bot hv htarget => simp at htarget
-          | adt hv htarget => simp at htarget
-          | cons hv _ _ htarget => simp at htarget
-      | mutBorrowEndable hτ hsubInner =>
-          subst hτ
-          cases hto with
-          | mutBorrow hv htoInner htarget =>
-              injection htarget
-              subst_vars
-              exact .mutBorrowEndable rfl htoInner hsubInner
-          | deadMutBorrow hv htarget =>
-              injection htarget
-              subst_vars
-              exact .deadMutBorrow rfl
-                (.mutBorrowEndable rfl hsubInner)
-          | var hv htarget => simp at htarget
-          | lit hv htarget => simp [BC.Literal.Val.toType] at htarget
-          | tuple hv htarget _ _ => simp at htarget
-          | mutLoanVisible hv htarget => simp at htarget
-          | mutLoanHidden hv htarget =>
-              exact forgettableOfHiddenMutLoan hwf hv htarget hforgetAll
-          | cyclicMutLoanVisible hv htarget => simp at htarget
-          | cyclicMutLoanHidden hv htarget =>
-            exact forgettableOfHiddenCyclicMutLoan hwf hv htarget hforgetAll
-          | cyclicMutBorrow hv htarget =>
-              /- `Forgettable-MutableBorrow-Endable` hands over exactly the
-                 premise that `Forgettable-CyclicMutableBorrow` requires. -/
-              injection htarget with hβ hτp hτc
-              subst hβ
-              subst hτp
-              subst hτc
-              exact .cyclicMutBorrow hv hsubInner
+                (hsubInner.mono (BC.Ctx.Le.kill_dead hwf.2.1)) hforgetInner
           | virtualMutLoan hv htarget => simp at htarget
           | fakeMutLoan hv _ htarget => simp at htarget
           | shrLoan hv _ htarget => simp at htarget

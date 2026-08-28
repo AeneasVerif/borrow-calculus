@@ -459,37 +459,29 @@ theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
         change (Value.mutBorrow ℓ α₀ α τ_p
           (current.endHardShrBorrows Alpha)).Endable
             D Δ Γ Alpha
-        by_cases hpending :
-            α = none ∨ BC.LftMem α Alpha
-        · have hsourceTyped :
-              HasType D Δ (Γ.killSet Alpha) current τ_p := by
-            simpa [Value.Endable, hpending] using hend
-          obtain ⟨τ_c, hto_c, hcurrent⟩ := hsourceTyped
-          have hresult :=
-            Value.endHardShrBorrows_result hD
-              hΓ hdead hwf.2.2.1
-          have hback :
-              BC.Subtype D Δ.toBC (Γ.killSet Alpha)
-                (current.endHardShrBorrows Alpha).toBC τ_c := by
-            simpa [hto_c.toBC_eq] using hresult.subtypeBack
-          have htyped :
-              HasType D Δ (Γ.killSet Alpha)
-                (current.endHardShrBorrows Alpha) τ_p :=
-            ⟨_, ToBC.total (v := _) (by have h' := Value.WellFormed.consIndexed _ hresult.wellFormed; exact h'),
-              BC.Subtype.trans
-                hback hcurrent⟩
-          simpa [Value.Endable, hpending] using htyped
-        · have hcurrentEndable :
-              current.Endable D Δ Γ Alpha := by
-            simpa [Value.Endable, hpending] using hend
-          have hinner := ih (sizeOf current) (by
-              simp at hsize ⊢
-              omega) hwf.2.2.1 hcurrentEndable rfl
-          simpa [Value.Endable, hpending] using hinner
+        simp only [Value.Endable] at hend ⊢
+        have hresult :=
+          Value.endHardShrBorrows_result hD
+            hΓ hdead hwf.2.2.1
+        have hinner := ih (sizeOf current) (by
+            simp at hsize ⊢
+            omega) hwf.2.2.1 hend.2 rfl
+        refine ⟨fun hpending => ?_, hinner⟩
+        obtain ⟨τ_c, hto_c, hcurrent⟩ := hend.1 hpending
+        have hback :
+            BC.Subtype D Δ.toBC (Γ.killSet Alpha)
+              (current.endHardShrBorrows Alpha).toBC τ_c := by
+          simpa [hto_c.toBC_eq] using hresult.subtypeBack
+        exact ⟨_, ToBC.total (v := _) (by have h' := Value.WellFormed.consIndexed _ hresult.wellFormed; exact h'),
+          BC.Subtype.trans hback hcurrent⟩
     | deadMutBorrow α τ_p τ_c inner =>
+        /- Ending the hard shared borrows does not touch `α`, `τ_p` or `τ_c`,
+           which is all `Value.Endable` reads here. -/
         cases inner with
-        | none => simp [Value.endHardShrBorrows, Value.Endable]
-        | some _ => simp [Value.endHardShrBorrows, Value.Endable]
+        | none =>
+            simpa only [Value.endHardShrBorrows, Value.Endable] using hend
+        | some _ =>
+            simpa only [Value.endHardShrBorrows, Value.Endable] using hend
     | cyclicMutLoan vis ℓ α τ_f τs =>
         exact hend
     | cyclicMutBorrow ℓ β τ_p τ_c inner =>

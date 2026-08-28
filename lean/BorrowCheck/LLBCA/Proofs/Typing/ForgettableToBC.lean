@@ -17,7 +17,6 @@ private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | tuple hv => simp at hv
   | lit hv => simp at hv
   | mutBorrow hv => simp at hv
-  | mutBorrowEndable hv => simp at hv
   | shrBorrow hv => simp at hv
   | mutLoan hv hinner => injection hv with _ hτ; subst hτ; exact hinner
   | shrLoan hv => simp at hv
@@ -89,13 +88,6 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       simp only [Value.toBC]
       rw [hto.toBC_eq]
       exact .mutBorrow rfl hsub ih'
-  case mutBorrowEndable =>
-      intros
-      subst_vars
-      rename_i inside current ℓ β₀ β τ_p τ_c hto hsub
-      simp only [Value.toBC]
-      rw [hto.toBC_eq]
-      exact .mutBorrowEndable rfl hsub
   case deadMutBorrow =>
       intros
       subst_vars
@@ -138,12 +130,15 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case cyclicMutBorrow =>
       intros
       subst_vars
-      /- ToBc-CyclicMutBorrow: BC sees a mutable borrow at the *empty* lifetime
-         built from the stored types, and `LftCtx.kill Γ ∅ = Γ`, so
-         `Forgettable-CyclicMutableBorrow`'s `τ_c ≤ τ_p` premise is exactly
-         BC's `Forgettable-MutableBorrow-Endable` premise. -/
+      rename_i hsub hforget
+      /- ToBc-CyclicMutBorrow: BC sees a mutable borrow at the borrow's own
+         (dead) lifetime over the stored types, so `Forgettable-MutableBorrow`
+         applies directly: its give-back premise is checked in `Γ.kill β`, which
+         is weaker than the `τ_c ≤ τ_p` that `Forgettable-CyclicMutableBorrow`
+         supplies in `Γ`, and its recursive premise is the cyclic rule's own
+         `Forgettable τ_c`. -/
       simp only [Value.toBC]
-      exact .mutBorrowEndable rfl (by assumption)
+      exact .mutBorrow rfl (hsub.kill_mono _) hforget
   case virtualMutLoan =>
       intros
       subst_vars

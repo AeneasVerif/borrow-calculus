@@ -408,11 +408,6 @@
       $#jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $#tmutb($beta^?$, $tau_(p)$, $tau_(c)$)$)$,
     ) $,
     $ #nrule(
-      name: [Forgettable-MutableBorrow-Endable],
-      $#jsubtype($D$, $Delta$, $Gamma$, $tau_(c)$, $tau_(p)$)$,
-      $#jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $#tmutb($beta^?$, $tau_(p)$, $tau_(c)$)$)$,
-    ) $,
-    $ #nrule(
       name: [Forgettable-SharedBorrow],
       $$,
       $#jforgetbc($D$, $Delta$, $Gamma$, $"inside"$, $#tshrb($beta^?$, $tau$)$)$,
@@ -1744,8 +1739,8 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Subtype-CyclicMutableBorrow],
-      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jcompat($D$, $tau_(p)$, $tau'_(p)$) quad #jcompat($D$, $tau_(c)$, $tau'_(c)$) quad #jsubv($D$, $Delta$, $Gamma$, $#fsetinsert($ell$, $Λ$)$, $v_(c)$, $v'_(c)$)$,
-      $#jsubv($D$, $Delta$, $Gamma$, $Λ$, $#avcmb($ell$, $alpha^?$, $tau_(p)$, $tau_(c)$, $v_(c)$)$, $(#avcmb($ell$, $beta^?$, $tau'_(p)$, $tau'_(c)$, $v'_(c)$))$)$,
+      $#jlftge($Gamma$, $alpha^?$, $beta^?$) quad #jsubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $tau'_(p)$, $tau_(p)$) quad #jsubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $tau_(c)$, $tau'_(c)$)$,
+      $#jsubv($D$, $Delta$, $Gamma$, $Λ$, $#avcmb($ell$, $alpha^?$, $tau_(p)$, $tau_(c)$, $v_(c)$)$, $(#avcmb($ell$, $beta^?$, $tau'_(p)$, $tau'_(c)$, $v_(c)$))$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
@@ -1817,13 +1812,8 @@
       $#jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $(#avmb($ell$, $beta_(0)$, $beta^?$, $tau_(p)$, $v_(c)$))$)$,
     ) $,
     $ #nrule(
-      name: [Forgettable-MutableBorrow-Endable],
-      $#jtobc($v_(c)$, $tau_(c)$) quad #jsubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $tau_(c)$, $tau_(p)$)$,
-      $#jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $(#avmb($ell$, $beta_(0)$, $beta^?$, $tau_(p)$, $v_(c)$))$)$,
-    ) $,
-    $ #nrule(
       name: [Forgettable-CyclicMutableBorrow],
-      $#jsubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $tau_(c)$, $tau_(p)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jsubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $tau_(c)$, $tau_(p)$)$, $#jforgetbc($D$, $#tyvartobc($Delta$)$, $Gamma$, $#lltrue$, $tau_(c)$)$),
       $#jforgetv($D$, $Delta$, $Gamma$, $"inside"$, $(#avcmb($ell$, $beta^?$, $tau_(p)$, $tau_(c)$, $v_(c)$))$)$,
     ) $,
     $ #nrule(

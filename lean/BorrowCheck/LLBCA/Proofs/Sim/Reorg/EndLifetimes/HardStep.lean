@@ -3,6 +3,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveGiveBack
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformVirtualToFake
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Restore
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.LocalCleanup
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CyclicPair
 
 namespace BorrowCheck.LLBCA
 
@@ -444,56 +445,42 @@ def MutBorrowCyclicResult
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r env ∧
     env.NoHardShrBorrow Alpha
 
-/-- **KNOWN GAP** — the cross-value obligations of `Env.WellFormed` for the one
-    environment write that *creates* a cyclic pair
+/-- The cross-value obligations of `Env.WellFormed`, plus `NoHardShrBorrow`, for
+    the one environment write that *creates* a cyclic pair
     (`ReorgEnd-MutableBorrow-Cyclic`).
 
-    See `reports/BLOCKERS-cyclic-pair-creation.md`.
-
-    The statement is *believed true*, and it is discharged **by construction**:
-
-    * `cmlToCmb` / `cmbToCml`: the freshly written cyclic mutable loan sits at
-      `π_b ++ (.cycle :: P_l)` in `Ω₁` and the freshly written cyclic mutable
-      borrow at `π_b`, both carrying the identifier `ℓ`, and `hfuture` types the
-      retained value `v'_c` at the loan's base future type `τ_f`.  Every *other*
-      cyclic pair is transported unchanged, because a `Write` neither creates
-      nor destroys a constructor away from its own path.
-    * `loanUnique` / `borrowUnique`: the write neither creates nor destroys an
-      identifier — `ℓ` moves from a `(mutLoan, mutBorrow)` pair to a
-      `(cyclicMutLoan, cyclicMutBorrow)` pair at *related* paths (the loan stays
-      at the same position inside the borrowed value, only reached through
-      `cycle` instead of `deref`), and both `PathElems.branches` and
-      `PathElems.borrowTrace` treat `cycle` exactly as `deref`.
-    * `mlToMb` / `mbToMl`: the only mutable loan and mutable borrow that
-      disappear are `ℓ`'s own pair, and they disappear together.
-    * `sbToSl`: no shared loan or shared borrow is touched, and place evaluation
-      reaches the retained value through `PlaceProj-CyclicMutableLoan`.
-    * `NoHardShrBorrow`: no shared borrow is created.
-
-    What is missing is *machinery*: every existing environment-level transport
-    family (`Env.RootEndTransform`, `Env.SharedTransform`, `Value.EndTransform`)
-    presupposes that the local step is a `Subtype`/end step, which
-    `ReorgEnd-MutableBorrow-Cyclic` deliberately is **not** — it is the one rule
-    that turns a `(ML, MB)` pair into a `(CML, CMB)` pair.  A dedicated
-    `Env.CyclicPairCreated` transport family is needed. -/
+    The whole transport family that discharges them — the path relation
+    `Env.CycledPath` and its origin/target transports — lives in
+    `Sim/Reorg/EndLifetimes/CyclicPair.lean`; this is the packaging
+    `Env.ReorgInvariant.end_mutBorrow` consumes. -/
 private theorem Env.cyclicPairCreated_wellFormed {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ : Env} {π_b : BC.Path} {P_l : BC.PathElems}
     {vis : Bool} {ℓ : LoanId} {α₀ α_l : Lifetime}
     {α α'_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value} {v v'_c : Value}
-    (_hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω)
-    (_hnosb : Ω.NoHardShrBorrow Alpha)
-    (_hbindings : ∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha))
-    (_hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
-    (_hloan : EnvRead Ω (π_b ++ (BC.PathElem.deref :: P_l))
+    (hΓ : LftCtxWellFormed (Γ.killSet Alpha))
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω)
+    (hvalid : Env.AllValidLifetimes Γ Ω)
+    (hnosb : Ω.NoHardShrBorrow Alpha)
+    (hbindings : ∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha))
+    (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
+    (hloan : EnvRead Ω (π_b ++ (BC.PathElem.deref :: P_l))
       (.mutLoan vis ℓ α₀ α_l τ_f τs))
-    (_hfuture : HasType D Δ (Γ.killSet Alpha) v'_c τ_f)
-    (_hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
-    (_hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁) :
+    (hfixed : BC.LftDead (Γ.killSet Alpha) (some α₀))
+    (hfuture : HasType D Δ (Γ.killSet Alpha) v'_c τ_f)
+    (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
+    (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
+    (hdataInner : EndWriteData D Δ Γ Alpha
+      (.mutLoan vis ℓ α₀ α_l τ_f τs)
+      (.cyclicMutLoan vis ℓ α'_l τ_f τs))
+    (hdataOuter : EndWriteData D Δ Γ Alpha
+      (.mutBorrow ℓ α₀ α τ_p v)
+      (.cyclicMutBorrow ℓ none τ_p τ_c v'_c)) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω₁ ∧
-      Ω₁.NoHardShrBorrow Alpha := by
-  sorry
+      Ω₁.NoHardShrBorrow Alpha :=
+  Env.cyclicPairCreated hΓ hwf hvalid hnosb hbindings hborrow hloan
+    hfixed hfuture hwriteInner hwrite hdataInner hdataOuter
 
 theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -673,19 +660,27 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
         (Value.cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c).WellFormed
           D Δ (Γ.killSet Alpha) :=
       ⟨hretainedCompat.symm, .empty,
-        ⟨v'_c.toBC, hto_c, BC.Compat.refl rfl⟩, hv'Wf,
+        ⟨v'_c.toBC, hto_c, BC.Subtype.refl rfl⟩, hv'Wf,
         hborrowWf.2.2.2, hv'Wf.toBC⟩
     have hcmbEnd :
         (Value.mutBorrow ℓ α₀ α τ_p v).Endable D Δ Γ Alpha →
         (Value.cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c).Endable
           D Δ Γ Alpha := by
       intro hold
-      simp only [Value.Endable] at hold ⊢
-      rw [if_pos hαPending] at hold
-      obtain ⟨σ, htoσ, hsubσ⟩ := hold
+      simp only [Value.Endable, BC.Value.Endable] at hold ⊢
+      obtain ⟨σ, htoσ, hsubσ⟩ := hold.1 hαPending
       rw [← htoσ.toBC_eq] at hsubσ
-      simpa [BC.Value.Endable] using
-        BC.Subtype.trans hpres.subtype hsubσ
+      /- `Value.Endable` of a cyclic mutable borrow is the BC endability of its
+         projection, and the projection's current type is `v'_c.toBC`.  The
+         give-back half comes from the borrow's own; the recursive half is the
+         retained value's endability, replayed at `hidden = false` and pushed
+         through `Value.Endable.toBC`. -/
+      refine ⟨fun _ => BC.Subtype.trans hpres.subtype hsubσ, ?_⟩
+      have hpresEnd :=
+        Value.endWrite_preserves (hidden := false) (Alpha := Alpha)
+          hD hvWf (fun _ => hold.2) hreadInner hwriteInner
+          hcmlWf hcmlEnd hcmlFrozen hcmlSub
+      exact (hpresEnd.endable rfl).toBC hv'Wf
     have hcmbFrozen :
         (Value.mutBorrow ℓ α₀ α τ_p v).Frozen (Γ.killSet Alpha) →
         (Value.cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c).Frozen
@@ -787,14 +782,19 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
           | adt => simp_all
           | cons => simp_all)
     obtain ⟨hwf₁, hnosb₁⟩ :=
-      Env.cyclicPairCreated_wellFormed hinv.2.2.2.2.2.1 hnosb
+      Env.cyclicPairCreated_wellFormed
+        (BC.IsEndableLftGroup.killSet_wellFormed hinv.2.1 hinv.1)
+        hinv.2.2.2.2.2.1 hinv.2.2.2.1 hnosb
         hlocal.bindingsWf hborrow (hπ_l ▸ hloan)
+        (BC.LftCtx.dead_killSet hα₀)
         (by
           obtain ⟨σ, htoσ, hsubσ⟩ := hfuture hloan
           exact ⟨v'_c.toBC, hto_c,
             BC.Subtype.trans hpres.subtype
               (by rw [htoσ.toBC_eq]; exact hsubσ)⟩)
         hwriteInner hwrite_b
+        ⟨hcmlWf, hcmlEnd, hcmlFrozen, hcmlSub⟩
+        ⟨hcmbWf, hcmbEnd, hcmbFrozen, hcmbSub⟩
     exact ⟨Ω₁, ℓ, τ_p, v'_c.toBC, v'_c,
       ReorgEnd.single hstep, hwrite_b.read_written,
       hvalid₁, hlt, htarget₁,

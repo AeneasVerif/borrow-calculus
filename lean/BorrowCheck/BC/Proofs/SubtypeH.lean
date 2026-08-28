@@ -524,7 +524,7 @@ theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
   case refl =>
       intro _ _ _ he₀
@@ -652,7 +652,7 @@ theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨n, hn⟩ := ih
       obtain ⟨n', hn'⟩ := ih'
       exact ⟨_, .invariant hn hn'⟩
-  case fVar | fBox | fTuple | fLit | fMutBorrow | fMutBorrowEndable
+  case fVar | fBox | fTuple | fLit | fMutBorrow
     | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot =>
       intros; trivial
 

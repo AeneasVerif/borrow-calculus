@@ -474,13 +474,6 @@ inductive Forgettable :
       Subtype D Δ (Γ.kill β) τ_c τ_p →
       Forgettable D Δ Γ true τ_c →
       Forgettable D Δ Γ inside v
-  /-- Forgettable-MutableBorrow-Endable -/
-  | mutBorrowEndable : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {inside : Bool} {v : Value}
-      {β : Option Lifetime} {τ_p τ_c : Value},
-      v = .mutBorrow β τ_p τ_c →
-      Subtype D Δ Γ τ_c τ_p →
-      Forgettable D Δ Γ inside v
   /-- Forgettable-SharedBorrow -/
   | shrBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {inside : Bool} {v : Value}
@@ -631,7 +624,6 @@ attribute [docRule "Var"] Forgettable.var
 attribute [docRule "Tuple"] Forgettable.tuple
 attribute [docRule "Literal"] Forgettable.lit
 attribute [docRule "MutableBorrow"] Forgettable.mutBorrow
-attribute [docRule "MutableBorrow-Endable"] Forgettable.mutBorrowEndable
 attribute [docRule "SharedBorrow"] Forgettable.shrBorrow
 attribute [docRule "MutableLoan"] Forgettable.mutLoan
 attribute [docRule "SharedLoan"] Forgettable.shrLoan

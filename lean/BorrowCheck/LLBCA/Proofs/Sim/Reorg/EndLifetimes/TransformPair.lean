@@ -173,7 +173,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
-    cyclicLinks := cyclicLinks_fields
+    cyclicLinks := cyclicLinksR_fields
       (by
         intro e u hc
         cases e with
@@ -191,7 +191,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
           simpa [List.getElem_set, hi, hget] using h.cyclicLinks
         · exact (by
             simp only [List.getElem_set_ne (fun heq => hji heq.symm)]
-            exact Value.CyclicLinks.refl))
+            exact Value.CyclicLinksR.refl (fun _ => .refl)))
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
   }
@@ -730,7 +730,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
-    cyclicLinks := cyclicLinks_fields
+    cyclicLinks := cyclicLinksR_fields
       (by
         intro e u hc
         cases e with
@@ -748,7 +748,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
           simpa [List.getElem_set, hi, hget] using h.cyclicLinks
         · exact (by
             simp only [List.getElem_set_ne (fun heq => hji heq.symm)]
-            exact Value.CyclicLinks.refl))
+            exact Value.CyclicLinksR.refl (fun _ => .refl)))
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
   }

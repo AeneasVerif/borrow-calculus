@@ -176,18 +176,14 @@ $E(tau) = #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$.
     [$forall tau_i in (#ov($tau$)), E(tau_i)$],
   [$E(#tmutb($alpha^?$, $tau_p$, $tau_c$))$], [$::=$],
     [
-      $#kw("if") thin
-        (alpha^? = emptyset or alpha^? in Alpha)
-      #kw("then")$
-      #linebreak()
+      $((alpha^? = emptyset or alpha^? in Alpha)
+        arrow.r.double$
       #box[
-        $quad$
         #jsubtype($cal(D)$, $Delta$,
           $#lkill($Gamma$, $Alpha$)$, $tau_c$, $tau_p$,
         )
       ]
-      #linebreak()
-      $#kw("else") thin E(tau_c)$
+      $) and E(tau_c)$
     ],
   [$E(#tshrb($alpha^?$, $tau$))$], [$::=$], [$#kw("true")$],
   [$E(#tmutl($alpha^?$, $tau$))$], [$::=$], [$E(tau)$],

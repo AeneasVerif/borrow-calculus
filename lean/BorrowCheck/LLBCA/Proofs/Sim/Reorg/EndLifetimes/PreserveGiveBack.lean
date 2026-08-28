@@ -97,9 +97,20 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     ⟨hpromiseCompat, .empty, hborrowWf.2.2.2,
       htoCurrent.toBC_eq ▸ hborrowWf.2.2.1.toBC⟩
   have hdeadEnd :
+      (Value.mutBorrow ℓ α₀ α τ_p current).Endable D Δ Γ Alpha →
       (Value.deadMutBorrow none τ_p τ_c none).Endable
         D Δ Γ Alpha := by
-    simp [Value.Endable]
+    /- A dead mutable borrow records the endability of its BC projection
+       `mut_borrow ∅ τ_p τ_c`: the give-back is the borrow's own (its lifetime is
+       pending), and the recursive half is the retained value's endability read
+       through `Value.Endable.toBC`. -/
+    intro hborrowEnd
+    simp only [Value.Endable, BC.Value.Endable] at hborrowEnd ⊢
+    obtain ⟨σ', hto', hsub'⟩ := hborrowEnd.1 hαPending
+    refine ⟨fun _ => ?_, ?_⟩
+    · rw [← htoCurrent.toBC_eq, hto'.toBC_eq]
+      exact hsub'
+    · exact htoCurrent.toBC_eq ▸ hborrowEnd.2.toBC hborrowWf.2.2.1
   have hborrowBack :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha)
         (Value.deadMutBorrow none τ_p τ_c none).toBC
@@ -114,7 +125,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
       hinv.2.2.1
       hinv.2.2.2.2.2.2
       hborrow hdeadWf
-      (fun _ => hdeadEnd)
+      hdeadEnd
       (by
         intro hfrozen
         simp only [Value.Frozen] at hfrozen
@@ -192,7 +203,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
   exact ⟨hlocal₁.bindingsWf,
     ⟨hlocal₂.bindingsWf, hlocal₂.endable,
       hlocal₂.anonDroppable⟩,
-    ⟨hdeadWf, fun _ => hdeadEnd, hborrowFrozen, hborrowBack⟩,
+    ⟨hdeadWf, hdeadEnd, hborrowFrozen, hborrowBack⟩,
     ⟨hfakeWf, hfakeEnd, hloanFrozen, hloanBack⟩⟩
 
 theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}

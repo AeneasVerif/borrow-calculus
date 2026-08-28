@@ -53,7 +53,6 @@ private theorem bcForgettable_mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | tuple hv _ => simp at hv
   | lit hv => simp at hv
   | mutBorrow hv _ _ => simp at hv
-  | mutBorrowEndable hv _ => simp at hv
   | shrBorrow hv => simp at hv
   | shrLoan hv _ _ => simp at hv
   | adt hv _ _ _ _ _ _ => simp at hv
@@ -78,7 +77,6 @@ private theorem bcForgettable_shrLoan_dead {Δ : TyVarCtx} {Γ : LftCtx}
   | tuple hv _ => simp at hv
   | lit hv => simp at hv
   | mutBorrow hv _ _ => simp at hv
-  | mutBorrowEndable hv _ => simp at hv
   | shrBorrow hv => simp at hv
   | mutLoan hv _ _ => simp at hv
   | adt hv _ _ _ _ _ _ => simp at hv
@@ -212,9 +210,6 @@ theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
             exact ih (by omega) (Values.WellFormed.get hwf i hi)
               (Values.AllValidLifetimes.get hal i hi) (hfields i hi)
         | mutBorrow hv _ _ _ =>
-            subst hv
-            simp only [Value.StructMoveable]
-        | mutBorrowEndable hv _ _ =>
             subst hv
             simp only [Value.StructMoveable]
         | deadMutBorrow hv _ =>

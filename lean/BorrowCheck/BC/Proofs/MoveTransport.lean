@@ -122,7 +122,6 @@ theorem Forgettable.cons_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | tuple hv _ => simp at hv
   | lit hv => simp at hv
   | mutBorrow hv _ _ => simp at hv
-  | mutBorrowEndable hv _ => simp at hv
   | shrBorrow hv => simp at hv
   | mutLoan hv _ _ => simp at hv
   | shrLoan hv _ _ => simp at hv

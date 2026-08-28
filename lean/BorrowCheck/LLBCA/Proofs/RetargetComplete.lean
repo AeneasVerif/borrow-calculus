@@ -623,18 +623,13 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                     subst hw
                     exact hshared (Read.deadMutBorrow rfl rfl hr)
                 | _ => simp_all)⟩
-      · /- `Subtype-CyclicMutableBorrow` retargets the borrow in place: BC sees
-           only the stored types and the borrow is dead, so any compatible
-           retyping is a legal step. -/
+      · /- `Subtype-CyclicMutableBorrow` retargets the borrow in place: the
+           promise moves contravariantly and the current type covariantly, and
+           the retained value is left untouched. -/
         have hsub_out : Subtype D Δ Γ Λ
             (.cyclicMutBorrow ℓ α τ_p τ_c v_c)
             (.cyclicMutBorrow ℓ β τ'_p τ'_c v_c) :=
-          .cyclicMutBorrow rfl rfl hle
-            (BC.Compat.symm
-              ((BC.Subtype.wellFormed_compat hD hpromise.toSubtype).2
-                (BC.Value.WellFormed.mutBorrow_iff.mp hwfT).2.1))
-            ((BC.Subtype.wellFormed_compat hD hcurrent.toSubtype).2
-              (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.2)
+          .cyclicMutBorrow rfl rfl hle hpromise.toSubtype hcurrent.toSubtype
         have hwt_out := hwt.subtype hD hsub_out
         exact ⟨.cyclicMutBorrow ℓ β τ'_p τ'_c v_c, hsub_out,
           .cyclicMutBorrow rfl rfl,

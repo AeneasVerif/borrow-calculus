@@ -773,7 +773,7 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
+    ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot
     d
   case transRule =>
@@ -2458,28 +2458,6 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
       | var a => exact hdr.varForget hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
-  case fmutBorrowEndable =>
-      intro Γ' ins v β τp τc he hsub ihsub hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .mutBorrowEndable he hsub
-      subst he
-      cases f with
-      | mutBorrow γ gp gc =>
-          obtain ⟨i, hi, rfl, hq, hgc⟩ := hf.mutBorrow_inv
-          have hgp := hf.mutBorrow_inv_promise
-          refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with _ hep hec
-            exact .mutBorrowEndable rfl
-              (((ihsub hΓ hgc).2 (ihsub hΓ hgc).1 hgp (ihsub hΓ hgp).1).1
-                hp (Variance.reverse_le_reverse hp) hec hep)
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with _ hep hec
-            exact .mutBorrowEndable rfl
-              (((ihsub hΓ hgc).2 (ihsub hΓ hgc).1 hgp (ihsub hΓ hgp).1).2
-                hp (Variance.reverse_le_reverse hp) hec hep)
-      | var a => exact hdr.varForget hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-               fun _ he => by simp [Value.substDecl] at he⟩
   case fshrBorrow =>
       intro Γ' ins v β τ he hΓ p f hf
       have d : Forgettable D Δ Γ' ins v := .shrBorrow he
@@ -2718,7 +2696,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fmutBorrowEndable ?fshrBorrow
+    ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
     ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot
     d
   case refl => intros; trivial
@@ -2836,29 +2814,6 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
                 hp (Variance.reverse_le_reverse hp) hec hep).mono
                   (Ctx.Le.kill_le (hdr.lftAt hΓ hi (Variance.le_trans hp hq))))
               ((ihfc hΓ hgc).2 hp hec)
-      | var a => exact hdr.varForget hΓ hf d
-      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
-               fun _ he => by simp [Value.substDecl] at he⟩
-  case fmutBorrowEndable =>
-      intro Γ' ins v β τp τc he hsub _ hΓ p f hf
-      have ihsub := Subtype.substDeclTrans hD hdr hsub
-      have d : Forgettable D Δ Γ' ins v := .mutBorrowEndable he hsub
-      subst he
-      cases f with
-      | mutBorrow γ gp gc =>
-          obtain ⟨i, hi, rfl, hq, hgc⟩ := hf.mutBorrow_inv
-          have hgp := hf.mutBorrow_inv_promise
-          refine ⟨fun hp he => ?_, fun hp he => ?_⟩
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with _ hep hec
-            exact .mutBorrowEndable rfl
-              (((ihsub hΓ hgc).2 (ihsub hΓ hgc).1 hgp (ihsub hΓ hgp).1).1
-                hp (Variance.reverse_le_reverse hp) hec hep)
-          · simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with _ hep hec
-            exact .mutBorrowEndable rfl
-              (((ihsub hΓ hgc).2 (ihsub hΓ hgc).1 hgp (ihsub hΓ hgp).1).2
-                hp (Variance.reverse_le_reverse hp) hec hep)
       | var a => exact hdr.varForget hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩

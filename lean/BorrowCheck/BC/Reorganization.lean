@@ -418,12 +418,14 @@ def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | .var _ => True
   | .tuple τs =>
       ∀ τ ∈ τs, τ.StrongEndable D Δ Γ Alpha positive
+  /- As for `Value.Endable`, both recursive positions are entered
+     unconditionally; only the give-back check is guarded, and it is checked
+     solely at positive polarity. -/
   | .mutBorrow α τ_p τ_c =>
-      if α = none ∨ LftMem α Alpha then
-        if positive then Subtype D Δ (Γ.kill α) τ_c τ_p else True
-      else
-        τ_p.StrongEndable D Δ Γ Alpha (!positive) ∧
-        τ_c.StrongEndable D Δ Γ Alpha positive
+      ((α = none ∨ LftMem α Alpha) →
+        (positive = true → Subtype D Δ (Γ.kill α) τ_c τ_p)) ∧
+      τ_p.StrongEndable D Δ Γ Alpha (!positive) ∧
+      τ_c.StrongEndable D Δ Γ Alpha positive
   | .shrBorrow _ _ => True
   | .mutLoan _ τ => τ.StrongEndable D Δ Γ Alpha positive
   | .shrLoan _ τ => τ.StrongEndable D Δ Γ Alpha positive
@@ -494,11 +496,13 @@ def Value.Endable
   | .lit _ => True
   | .var _ => True
   | .tuple τs => Values.EndableAll D Δ Γ Alpha τs
+  /- The recursion into `τ_c` is *unconditional*: skipping it for a borrow that
+     is being ended would let an obligation nested inside the current type
+     escape the check, which is what breaks preservation of forgettability and
+     subtyping under lifetime ending. -/
   | .mutBorrow α τ_p τ_c =>
-      if α = none ∨ LftMem α Alpha then
-        Subtype D Δ (Γ.killSet Alpha) τ_c τ_p
-      else
-        τ_c.Endable D Δ Γ Alpha
+      ((α = none ∨ LftMem α Alpha) → Subtype D Δ (Γ.killSet Alpha) τ_c τ_p) ∧
+      τ_c.Endable D Δ Γ Alpha
   | .shrBorrow _ _ => True
   | .mutLoan _ τ => τ.Endable D Δ Γ Alpha
   | .shrLoan _ τ => τ.Endable D Δ Γ Alpha

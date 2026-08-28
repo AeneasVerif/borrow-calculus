@@ -1914,16 +1914,16 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
                   (.mutBorrow α τ_p τ_c)
                   (.mutBorrow α τ'_p τ'_c) := by
               exact .mutBorrowLive rfl rfl hnone.1 hp hc
-            have hcompat :=
-              hwf.2.2.1.endLifetimes hD
-                hwf.2.2.2.2.1.bcWellFormed hcurrent hbc
+            have htype :=
+              HasType.endLifetimesCtx hD hctx hwf.2.2.1
+                hwf.2.2.2.2.1.bcWellFormed hnone.2 hcurrent hbc
             have hforget :=
               Forgettable.endLifetimesTerminal hD
                 hΓ hgroup hvalid.2.2.2 hcurrentWf
                 hwf.2.2.2.2.1.bcWellFormed
                 hnone.2 hwf.2.2.2.1 hcurrent
             exact ⟨hwf.1.endLifetimes hD hwf.2.2.2.2.2.1 hp hc, hdead',
-              hcompat, hforget, hcurrentWf,
+              htype, hforget, hcurrentWf,
               (hp.wellFormed_iff hD).mp hwf.2.2.2.2.2.1,
               (hc.wellFormed_iff hD).mp hwf.2.2.2.2.2.2⟩
     | cyclicMutLoan hsource htarget hf hlen hs =>
@@ -1954,13 +1954,13 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           simpa [BC.endLifetime_eq_self hnone.1] using hdead
         have hcurrentWf :=
           ih hwf.2.2.2.1 hvalid.2.2.2 hnone.2
-        /- A cyclic mutable borrow is a dead borrow whose retained value is tied
-           only to `τ_c`, so the compatibility is transported along `hc`. -/
-        have hcompat :=
-          hwf.2.2.1.endLifetimes hD
-            hwf.2.2.2.1.bcWellFormed hcurrent hc
+        /- A cyclic mutable borrow is a dead borrow whose retained value is
+           typed at `τ_c`, so the typing is transported along `hc`. -/
+        have htype :=
+          HasType.endLifetimesCtx hD hctx hwf.2.2.1
+            hwf.2.2.2.1.bcWellFormed hnone.2 hcurrent hc
         exact ⟨hwf.1.endLifetimes hD hwf.2.2.2.2.1 hp hc, hdead',
-          hcompat, hcurrentWf,
+          htype, hcurrentWf,
           (hp.wellFormed_iff hD).mp hwf.2.2.2.2.1,
           (hc.wellFormed_iff hD).mp hwf.2.2.2.2.2⟩
     | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>

@@ -771,7 +771,6 @@ theorem Subtype.closedCycles {Δ : TyVarCtx}
   case tuple => intros; trivial
   case adt => intros; trivial
   case mutBorrow => intros; trivial
-  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case virtualMutLoan => intros; trivial

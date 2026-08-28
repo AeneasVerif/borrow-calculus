@@ -1989,16 +1989,6 @@ macro_rules
                   hw.2.2 hw.2.1 hw'.2.2 hw'.2.1 hc hp).mono
                   (Ctx.Le.kill_killOpt hlive))
                 (ihf hclosed hlive hw.2.2 hw'.2.2 hc)
-      case fMutBorrowEndable =>
-          intro _ _ _ _ _ _ he _ ihs hclosed hlive σ hw hw' hr
-          subst he
-          match σ with
-          | .mutBorrow _ _ _ =>
-              simp only [KillRel] at hr
-              obtain ⟨_, hp, hc⟩ := hr
-              rw [Value.WellFormed.mutBorrow_iff] at hw hw'
-              exact .mutBorrowEndable rfl
-                (ihs hclosed hlive hw.2.2 hw.2.1 hw'.2.2 hw'.2.1 hc hp)
       case fShrBorrow =>
           intro _ _ _ _ _ he _ _ σ _ _ hr
           subst he
@@ -2122,7 +2112,7 @@ theorem Subtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
     ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
 
   /- `Subtype-Refl` relates a value to itself, but its two `KillRel` images need
@@ -2163,7 +2153,7 @@ theorem Forgettable.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
     ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
 
   /- `Subtype-Refl` relates a value to itself, but its two `KillRel` images need

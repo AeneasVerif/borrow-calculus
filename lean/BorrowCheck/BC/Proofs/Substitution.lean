@@ -699,11 +699,6 @@ macro_rules
           subst hv
           simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
           exact .mutBorrow rfl (ihsub _ (hΓ.kill _) h₀.2 h₀.1) (ihf Γ hΓ h₀.2)
-      case mutBorrowEndable =>
-          intros; rename_i hv _ ihsub Γ hΓ h₀
-          subst hv
-          simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
-          exact .mutBorrowEndable rfl (ihsub Γ hΓ h₀.2 h₀.1)
       case shrBorrow_1 =>
           intros; rename_i hv Γ hΓ h₀
           subst hv
@@ -793,7 +788,7 @@ theorem Subtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1
+    ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?shrBorrow_1
     ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
   substDeclCases
 
@@ -821,7 +816,7 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?mutBorrowEndable ?shrBorrow_1
+    ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?shrBorrow_1
     ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
   substDeclCases
 

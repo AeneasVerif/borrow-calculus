@@ -193,7 +193,6 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case var => intros; trivial
   case tuple => intros; trivial
   case mutBorrow => intros; trivial
-  case mutBorrowEndable => intros; trivial
   case adt => intros; trivial
   case deadMutBorrow => intros; trivial
   case cyclicMutLoan => intros; trivial

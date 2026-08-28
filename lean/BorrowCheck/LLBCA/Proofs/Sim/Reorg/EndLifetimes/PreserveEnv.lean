@@ -144,17 +144,25 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       /- `PlaceProj-CyclicMutableLoan` jumps to the matching cyclic mutable
          borrow, exactly like `PlaceProj-Deref-SharedBorrow` jumps to the
          matching shared loan.  The borrow is pushed forward by
-         `cyclicMutBorrowTarget`, which keeps the retained value `v_c` fixed —
-         `Subtype-CyclicMutableBorrow` does not touch it — so the recursion
-         continues in the very same value at `π_b' ++ [cycle]`. -/
+         `cyclicMutBorrowTarget`; its retained value may itself have moved — a
+         reorganization write can reach inside a cyclic mutable borrow — so the
+         inner place evaluation is first replayed in `Ω'` at the *old* retained
+         value and then transported by `Value.RetainedTransform.placeEval`. -/
       subst hv
-      obtain ⟨π_b', β', τ'_p, τ'_bc, hborrow', hposBorrow, htraceBorrow⟩ :=
+      obtain ⟨π_b', β', τ'_p, τ'_bc, v'_c, hborrow', hvalueTransform, _, _⟩ :=
         htransform.cyclicMutBorrowTarget hborrow
       have hrootBorrow := hborrow.append
         (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
-      obtain ⟨out', π', hpe', hview⟩ :=
+      obtain ⟨mid, π_mid, hmid, hview₀⟩ :=
         ih hrootBorrow hcap (π_b' ++ [BC.PathElem.cycle])
-      exact ⟨out', π', .cyclicMutLoan rfl hborrow' hpe', hview⟩
+      obtain ⟨out', π', hout, hview₁⟩ :=
+        hvalueTransform.placeEval hmid hcap
+      exact ⟨out', π', .cyclicMutLoan rfl hborrow' hout,
+        fun hwfOut => by
+          obtain ⟨hwfMid, hviews₀⟩ := hview₀ hwfOut
+          obtain ⟨hwfOut', hviews₁⟩ := hview₁ hwfMid
+          exact ⟨hwfOut', fun hview =>
+            hviews₁ (hviews₀ hview)⟩⟩
   | enterVirtualBottom hv hinner ih =>
       subst hv
       have hroot' := hroot.append

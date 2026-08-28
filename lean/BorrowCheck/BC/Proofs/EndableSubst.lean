@@ -260,23 +260,21 @@ theorem WfEndable.substDecl {D : DeclCtx} (hD : D.WellFormed)
         hb a (by
           simp only [Value.allLifetimes]
           exact Finset.mem_union_right _ ha)
-      split
-      · -- the borrow is pending: replay the declared `τ_c ≤ τ_p`
-        rename_i hpending
-        -- the borrow's own lifetime is one of the arguments, so the guard fires
-        have hguard := guard_of_bind (Alpha := Alpha) hlenα hne.1
-          (fun a ha => hb a (by
-            simp only [Value.allLifetimes, ha]
-            exact Finset.mem_union_left _ (Finset.mem_union_left _ (by simp))))
-          hpending
-        have hsubst : LftSubstOk T_d αs T_d.lftCtx Γ :=
-          LftSubstOk.of_entailed (hcons hguard)
-        refine Subtype.substDecl (Δ := Δ) hD hwf.1 _
-          ⟨?_, hvars hguard⟩
-          hok.2 hok.1
-        have hk := (hsubst.mono (Ctx.Le.killSet_self Γ Alpha)).kill α
-        rwa [LftCtx.killSet_kill_of_pending Γ hpending] at hk
-      · exact ihc hwf.2 hok.2 hbc hne.2.2
+      refine ⟨fun hpending => ?_, ihc hwf.2 hok.2 hbc hne.2.2⟩
+      -- the borrow is pending: replay the declared `τ_c ≤ τ_p`
+      -- the borrow's own lifetime is one of the arguments, so the guard fires
+      have hguard := guard_of_bind (Alpha := Alpha) hlenα hne.1
+        (fun a ha => hb a (by
+          simp only [Value.allLifetimes, ha]
+          exact Finset.mem_union_left _ (Finset.mem_union_left _ (by simp))))
+        hpending
+      have hsubst : LftSubstOk T_d αs T_d.lftCtx Γ :=
+        LftSubstOk.of_entailed (hcons hguard)
+      refine Subtype.substDecl (Δ := Δ) hD hwf.1 _
+        ⟨?_, hvars hguard⟩
+        hok.2 hok.1
+      have hk := (hsubst.mono (Ctx.Le.killSet_self Γ Alpha)).kill α
+      rwa [LftCtx.killSet_kill_of_pending Γ hpending] at hk
   | shrBorrow => intro _ _ _ _; simp [Value.substDecl, Value.Endable]
   | mutLoan α τ ih =>
       intro hwf hok hb hne

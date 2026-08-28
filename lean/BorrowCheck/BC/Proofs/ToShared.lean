@@ -35,7 +35,7 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h h₀ h₁
   case refl =>
       intros; rename_i he₀ _ _; subst he₀
@@ -151,7 +151,6 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
   case fTuple => intros; trivial
   case fLit => intros; trivial
   case fMutBorrow => intros; trivial
-  case fMutBorrowEndable => intros; trivial
   case fShrBorrow => intros; trivial
   case fMutLoan => intros; trivial
   case fShrLoan => intros; trivial

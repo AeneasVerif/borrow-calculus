@@ -107,18 +107,15 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | none =>
             exact ⟨holdWf.1, .empty, holdWf.2.2.1, holdWf.2.2.2⟩
         | some v =>
-            have hcompat :
-                CompatType D v (.mutBorrow none τ_p τ_c) :=
-              holdWf.2.2.1.compat
-                (BC.Compat.ofShape
-                  (BC.Value.WellFormed.mutBorrow_iff.mpr
-                    ⟨holdWf.1, holdWf.2.2.2.2.2.1,
-                      holdWf.2.2.2.2.2.2⟩)
-                  (BC.Value.WellFormed.mutBorrow_iff.mpr
-                    ⟨holdWf.1, holdWf.2.2.2.2.2.1,
-                      holdWf.2.2.2.2.2.2⟩)
-                  (by simp [BC.Value.shape]))
-            exact ⟨holdWf.1, .empty, hcompat,
+            /- Only the borrow's lifetime moves, from the pending `α` to `∅`;
+               `Subtype-MutableBorrow` with `Lft-Dead-Le` covers that step, so
+               the stored typing goes through unchanged. -/
+            have hstep :
+                BC.Subtype D Δ.toBC (Γ.killSet Alpha)
+                  (.mutBorrow α τ_p τ_c) (.mutBorrow none τ_p τ_c) :=
+              .mutBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl)
+            obtain ⟨τ_v, hto, hsubv⟩ := holdWf.2.2.1
+            exact ⟨holdWf.1, .empty, ⟨τ_v, hto, hsubv.trans hstep⟩,
               holdWf.2.2.2.1, holdWf.2.2.2.2.1,
               holdWf.2.2.2.2.2.1, holdWf.2.2.2.2.2.2⟩
       have hnewEnd :
@@ -126,10 +123,12 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             D Δ Γ Alpha →
           (Value.deadMutBorrow none τ_p τ_c inner).Endable
             D Δ Γ Alpha := by
-        intro _
-        cases inner with
-        | none => simp only [Value.Endable]
-        | some _ => simp only [Value.Endable]
+        /- As for `cyclicMutBorrowKeep`: dropping the (pending) lifetime to `∅`
+           makes the give-back check unconditional, and it is available because
+           the old lifetime was pending. -/
+        intro holdEnd
+        simp only [Value.Endable, BC.Value.Endable] at holdEnd ⊢
+        exact ⟨fun _ => holdEnd.1 (Or.inr hmem), holdEnd.2⟩
       have hsub :
           Subtype D Δ (Γ.killSet Alpha) Ω.loanSet
             (.deadMutBorrow α τ_p τ_c inner)
@@ -355,8 +354,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             D Δ Γ Alpha := by
         intro holdEnd
         simp only [Value.Endable, BC.Value.Endable] at holdEnd ⊢
-        simp only [hmem, or_true, ↓reduceIte] at holdEnd
-        simpa using holdEnd
+        exact ⟨fun _ => holdEnd.1 (Or.inr hmem), holdEnd.2⟩
       have hsub :
           Subtype D Δ (Γ.killSet Alpha) Ω.loanSet
             (.cyclicMutBorrow ℓ β τ_p τ_c current)

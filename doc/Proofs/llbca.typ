@@ -952,8 +952,8 @@ $
     $ #nrule(
       name: [Subtype-CyclicMutableBorrow],
       $Gamma tack.r alpha^? >= beta^?
-        quad #jcompat($cal(D)$, $tau_p$, $tau'_p$)
-        quad #jcompat($cal(D)$, $tau_c$, $tau'_c$)$,
+        quad cal(D), Delta_"BC", Gamma tack.r tau_p >= tau'_p
+        quad cal(D), Delta_"BC", Gamma tack.r tau_c <= tau'_c$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Lambda$,
         $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$,
         $#avcmb($ell$, $beta^?$, $tau'_p$, $tau'_c$, $v_c$)$)$,
@@ -1209,6 +1209,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     $ #nrule(
       name: [Forgettable-CyclicMutableBorrow],
       $cal(D), Delta_"BC", Gamma tack.r tau_c <= tau_p$,
+      $#jforgetbc($cal(D)$, $Delta_"BC"$, $Gamma$, $#kw("true")$, $tau_c$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$,
         $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)$,
     ) $,
@@ -1275,15 +1276,6 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Forgettable-MutableBorrow-Endable],
-      $#jtobc($v_c$, $tau_c$)
-        quad cal(D), Delta_"BC", Gamma tack.r tau_c <= tau_p$,
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$,
-        $#avmb($ell$, $beta_0$, $beta^?$, $tau_p$, $v_c$)$)$,
-    ) $),
-
-    grid.cell(colspan: 2,
-    $ #nrule(
       name: [Forgettable-Adt],
       $#dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length")
         quad #dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
@@ -1300,9 +1292,6 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     ) $),),
   caption: [#llbca forgettability rules],
 )
-
-`Forgettable-MutableBorrow` and `Forgettable-MutableBorrow-Endable` are the
-structural counterparts of the canonical BC rules.
 
 #info[
 The relation satisfies the following generalized transitivity property:
@@ -1995,8 +1984,8 @@ the judgement does not remove any remaining value-level loan or borrow
 constructor. We lift it pointwise to environments using the same notation.
 
 *Definition (#llbca $#box[#raw("endable")]$):*
-The recursive component of a mutable borrow is its current value, not its
-promise. Subvalues hidden from BC are not traversed. Write
+We mirror BC by traversing the values visible from BC while not entering
+the sub-values that are hidden. Write
 $E(tau) = #pendable($cal(D)$, $Delta_"BC"$, $Gamma$, $Alpha$, $tau$)$ and
 $E(v) = #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$)$.
 
@@ -2012,18 +2001,14 @@ $E(v) = #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$)$.
   [$E(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$))$],
     [$::=$],
     [
-      $#kw("if") thin
-        (alpha^? = emptyset or alpha^? in Alpha)
-        thin #kw("then")$
-      #linebreak()
+      $((alpha^? = emptyset or alpha^? in Alpha)
+        arrow.r.double$
       #box[
-        $quad$
         #jtypev($cal(D)$, $Delta$,
           $#lkill($Gamma$, $Alpha$)$, $v_c$, $tau_p$,
         )
       ]
-      #linebreak()
-      $#kw("else") thin E(v_c)$
+      $) and E(v_c)$
     ],
   [$E(#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$))$],
     [$::=$],
@@ -2041,10 +2026,8 @@ $E(v) = #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$)$.
   [$E(#avsl($ell$, $alpha^?$, $v$))$], [$::=$], [$E(v)$],
   [$E(#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$))$],
     [$::=$], [$#kw("true")$],
-  [$E(#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$))$],
-    [$::=$], [$#kw("true")$],
-  [$E(#avdmb($alpha^?$, $tau_p$, $tau_c$, $(#psome($v$))$))$],
-    [$::=$], [$#kw("true")$],
+  [$E(#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$))$],
+    [$::=$], [$E(#tmutb($alpha^?$, $tau_p$, $tau_c$))$],
   [$E(#avdsb($alpha^?$, $tau$, $#pnone$))$],
     [$::=$], [$#kw("true")$],
   [$E(#avdsb($alpha^?$, $tau$, $(#psome($v$))$))$],

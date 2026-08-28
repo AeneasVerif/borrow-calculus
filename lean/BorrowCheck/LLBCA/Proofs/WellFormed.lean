@@ -50,7 +50,10 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → 
   | .deadMutBorrow α τ_p τ_c (some v) =>
       BC.Compat D τ_p τ_c ∧
       BC.LftDead Γ α ∧
-      CompatType D v (.mutBorrow α τ_p τ_c) ∧
+      /- Subtyping, not mere compatibility: `Subtype-DeadMutableBorrow` moves
+         `τ_p` contravariantly and `τ_c` covariantly, so the whole borrow type
+         only ever goes *up* and `v.toBC ≤ …` survives the step. -/
+      HasType D Δ Γ v (.mutBorrow α τ_p τ_c) ∧
       Forgettable D Δ Γ false v ∧
       v.WellFormed D Δ Γ ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
@@ -63,14 +66,17 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → 
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .cyclicMutBorrow _ β τ_p τ_c v =>
-      /- A cyclic mutable borrow is a dead borrow: BC sees only `τ_p`/`τ_c` and
-         the retained value `v` is hidden from it.  We therefore only tie `v` to
-         `τ_c` by compatibility.  The typing link that matters is cross-value and
-         lives in `Env.WellFormed.cmbToCml`: `v` is typed at the *base future
-         type* of the matching cyclic mutable loan. -/
+      /- Only compatibility: `Subtype-CyclicMutableBorrow` moves `τ_p` and `τ_c`
+         to arbitrary *compatible* types, so no subtyping relation between them
+         is preserved.  The typing link is cross-value and lives in
+         `Env.WellFormed.cmbToCml`: `v` is typed at the matching cyclic mutable
+         loan's base future type. -/
       BC.Compat D τ_p τ_c ∧
       BC.LftDead Γ β ∧
-      CompatType D v τ_c ∧
+      /- Subtyping, not mere compatibility: `Subtype-CyclicMutableBorrow` moves
+         `τ_c` covariantly and leaves `v` alone, so `v.toBC ≤ τ_c ≤ τ'_c`
+         survives the step.  Note this subsumes the former `CompatType`. -/
+      HasType D Δ Γ v τ_c ∧
       v.WellFormed D Δ Γ ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
   | .virtualMutLoan α₀ α v τ_f τs =>
@@ -385,6 +391,23 @@ theorem HasType.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ : BC.Valu
   obtain ⟨τ_v, hto, hsub⟩ := h
   exact ⟨τ_v, hto, hsub.mono hΓΓ'⟩
 
+/-- Typing descends along a BC subtyping step into the *source*: if `target`'s
+    BC image is below `source`'s and `source` is typed at `τ`, then so is
+    `target`.  This is the shape every end-transform takes — the rewritten value
+    is a BC subtype of the value it replaces — so it is what carries
+    `Value.WellFormed`'s `HasType` conjuncts through a write. -/
+theorem HasType.ofSubtypeBack {Δ : TyVarCtx} {Γ : LftCtx}
+    {source target : Value} {τ : BC.Value}
+    (hwfTarget : target.WellFormed D Δ Γ)
+    (hback : BC.Subtype D Δ.toBC Γ target.toBC source.toBC)
+    (h : HasType D Δ Γ source τ) :
+    HasType D Δ Γ target τ := by
+  obtain ⟨τ_v, hto, hsub⟩ := h
+  exact ⟨target.toBC,
+    ToBC.total (v := target)
+      (Value.WellFormed.consIndexed _ hwfTarget),
+    BC.Subtype.trans (by simpa [hto.toBC_eq] using hback) hsub⟩
+
 /-- LLBCα forgettability is preserved by lifetime-context weakening. -/
 theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {inside : Bool} {v : Value}
@@ -433,10 +456,6 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     exact .mutBorrow (by assumption) (by assumption)
       ((by assumption : BC.Subtype _ _ _ _ _).mono (hΓΓ'.kill _))
       (by assumption)
-  case mutBorrowEndable =>
-    intros
-    exact .mutBorrowEndable (by assumption) (by assumption)
-      ((by assumption : BC.Subtype _ _ _ _ _).mono hΓΓ')
   case deadMutBorrow =>
     intros
     exact .deadMutBorrow (by assumption)
@@ -453,6 +472,7 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     intros
     exact .cyclicMutBorrow (by assumption)
       ((by assumption : BC.Subtype _ _ _ _ _).mono hΓΓ')
+      ((by assumption : BC.Forgettable _ _ _ _ _).mono hΓΓ')
   case virtualMutLoan =>
     intros
     exact .virtualMutLoan (by assumption)
@@ -714,7 +734,8 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value}
             | none =>
                 exact ⟨hwf.1, hΓΓ'.lftDead hwf.2.1, hwf.2.2.1, hwf.2.2.2⟩
             | some v =>
-                exact ⟨hwf.1, hΓΓ'.lftDead hwf.2.1, hwf.2.2.1,
+                exact ⟨hwf.1, hΓΓ'.lftDead hwf.2.1,
+                  hwf.2.2.1.mono hΓΓ',
                   hwf.2.2.2.1.mono hΓΓ',
                   ih hwf.2.2.2.2.1 (by simp_all; omega),
                   hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩
@@ -723,7 +744,8 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value}
               hwf.2.1.mono hΓΓ',
               hwf.2.2.1, hwf.2.2.2⟩
         | cyclicMutBorrow _ _ _ _ v =>
-            exact ⟨hwf.1, hΓΓ'.lftDead hwf.2.1, hwf.2.2.1,
+            exact ⟨hwf.1, hΓΓ'.lftDead hwf.2.1,
+              hwf.2.2.1.mono hΓΓ',
               ih hwf.2.2.2.1 (by simp_all; omega),
               hwf.2.2.2.2.1, hwf.2.2.2.2.2⟩
         | virtualMutLoan _ _ v _ _ =>
@@ -1198,7 +1220,6 @@ theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
   case var => intros; trivial
   case tuple => intros; trivial
   case mutBorrow => intros; trivial
-  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case cyclicMutLoan => intros; trivial

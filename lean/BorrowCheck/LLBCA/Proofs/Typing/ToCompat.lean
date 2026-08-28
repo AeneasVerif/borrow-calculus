@@ -84,12 +84,13 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
   case cyclicMutBorrow =>
     intros
     subst_vars
-    /- Both sides convert to a dead BC mutable borrow over the stored types, and
-       `Subtype-CyclicMutableBorrow` relates those by compatibility. -/
+    /- Both sides convert to a BC mutable borrow over the stored types, and
+       `Subtype-CyclicMutableBorrow` relates those by subtyping: contravariantly
+       on the promise, covariantly on the current view. -/
     simp only [Value.toBC, BC.Value.shape]
     exact congrArg₂ BC.Shape.mutBorrow
-      (BC.Compat.toShape (by assumption))
-      (BC.Compat.toShape (by assumption))
+      (BC.Subtype.toShape (by assumption)).symm
+      (BC.Subtype.toShape (by assumption))
   case deadShrBorrow =>
     intros
     subst_vars
@@ -229,7 +230,6 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
   case var => intros; trivial
   case tuple => intros; trivial
   case mutBorrow => intros; trivial
-  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case cyclicMutLoan => intros; trivial

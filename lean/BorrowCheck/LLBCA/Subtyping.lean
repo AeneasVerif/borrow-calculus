@@ -306,14 +306,15 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → Finset LoanId → Val
       v = .cyclicMutBorrow ℓ α τ_p τ_c v_c →
       v' = .cyclicMutBorrow ℓ β τ'_p τ'_c v_c →
       LftGe Γ α β →
-      /- BC sees only the stored types, and the borrow is dead, so any
-         compatible retyping is a legal BC step (`Subtype-MutableBorrow-Dead-Right`).
-         The retained value is left untouched, exactly as
-         `Subtype-DeadMutableBorrow` leaves its hidden value untouched: it is
-         invisible to BC, and moving it would break `Env.WellFormed.cmlToCmb`,
-         whose payload types it at the matching loan's fixed base future type. -/
-      BC.Compat D τ_p τ'_p →
-      BC.Compat D τ_c τ'_c →
+      /- Exactly the variance of `Subtype-DeadMutableBorrow`: the promise moves
+         contravariantly and the current type covariantly.  Covariance of `τ_c`
+         is what preserves `Value.WellFormed`'s `v ≤ τ_c`; `Compat τ_p τ_c` is
+         preserved because `Subtype` implies `Compat` on both sides.  The
+         retained value is left untouched, so the environment invariant, which
+         types it at the matching cyclic loan's fixed base future type, is
+         preserved too. -/
+      BC.Subtype D Δ.toBC Γ τ'_p τ_p →
+      BC.Subtype D Δ.toBC Γ τ_c τ'_c →
       Subtype D Δ Γ Λ v v'
   /-- Subtype-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
@@ -586,14 +587,6 @@ inductive Forgettable :
       BC.Subtype D Δ.toBC (Γ.kill β) τ_c τ_p →
       Forgettable D Δ Γ true v_c →
       Forgettable D Δ Γ inside v
-  /-- Forgettable-MutableBorrow-Endable -/
-  | mutBorrowEndable : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
-      {v v_c : Value} {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
-      {τ_p τ_c : BC.Value},
-      v = .mutBorrow ℓ β₀ β τ_p v_c →
-      ToBC v_c τ_c →
-      BC.Subtype D Δ.toBC Γ τ_c τ_p →
-      Forgettable D Δ Γ inside v
   /-- Forgettable-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v : Value} {β : Option Lifetime} {τ_p τ_c : BC.Value}
@@ -625,6 +618,7 @@ inductive Forgettable :
       {v v_c : Value} {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value},
       v = .cyclicMutBorrow ℓ β τ_p τ_c v_c →
       BC.Subtype D Δ.toBC Γ τ_c τ_p →
+      BC.Forgettable D Δ.toBC Γ true τ_c →
       Forgettable D Δ Γ inside v
   /-- Forgettable-VirtualMutableLoan -/
   | virtualMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
@@ -751,7 +745,6 @@ attribute [docRule "Literal"] Forgettable.lit
 attribute [docRule "Var"] Forgettable.var
 attribute [docRule "Tuple"] Forgettable.tuple
 attribute [docRule "MutableBorrow"] Forgettable.mutBorrow
-attribute [docRule "MutableBorrow-Endable"] Forgettable.mutBorrowEndable
 attribute [docRule "CyclicMutableBorrow"] Forgettable.cyclicMutBorrow
 attribute [docRule "CyclicMutableLoan"] Forgettable.cyclicMutLoan
 attribute [docRule "DeadMutableBorrow"] Forgettable.deadMutBorrow

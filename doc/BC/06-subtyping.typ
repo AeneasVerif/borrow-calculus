@@ -562,14 +562,6 @@ are mutually recursive.
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Forgettable-MutableBorrow-Endable],
-      $cal(D), Delta, Gamma tack.r tau_c <= tau_p$,
-      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$,
-        $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
-    ) $),
-
-    grid.cell(colspan: 2,
-    $ #nrule(
       name: [Forgettable-Adt],
       $#dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length")
         quad #dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")$,

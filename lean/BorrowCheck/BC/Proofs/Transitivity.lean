@@ -90,7 +90,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h hwa (Ctx.Le.refl Γ) hb
   case refl =>
       intro _ _ _ he₀ _ _ _ _ hb
@@ -113,11 +113,6 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hle))))
               ((hp.mono hΓ).mono (Ctx.Le.kill_self Γ' α)))
             (ihc hwc hΓ hcurrent)
-      | mutBorrowEndable hb' hpc =>
-          injection hb'
-          subst_vars
-          exact .mutBorrowEndable rfl
-            (.transRule (.transRule (hc.mono hΓ) hpc) (hp.mono hΓ))
       | _ => simp_all
   case shrBorrow =>
       intro _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ hb
@@ -371,7 +366,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro _ _ _ _ _ ih ih'
       exact ⟨fun _ hwa _ _ hΓ hf => ih hwa hΓ hf,
         fun _ hwb _ _ hΓ hf => ih' hwb hΓ hf⟩
-  case fVar | fBox | fTuple | fLit | fMutBorrow | fMutBorrowEndable
+  case fVar | fBox | fTuple | fLit | fMutBorrow
     | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot =>
       intros; trivial
 

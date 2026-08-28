@@ -303,7 +303,7 @@ theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h x hx
   case refl =>
       intro _ _ _ he₀
@@ -394,7 +394,7 @@ theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst he₀; subst he₁
       exact ihhdr x hx
   case covariant | contravariant | invariant => intros; trivial
-  case fVar | fBox | fTuple | fLit | fMutBorrow | fMutBorrowEndable
+  case fVar | fBox | fTuple | fLit | fMutBorrow
     | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot =>
       intros; trivial
 
@@ -757,7 +757,7 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ :
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
   case refl =>
       intros; rename_i he₀; subst he₀; rfl
@@ -850,7 +850,6 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ :
   case fTuple => intros; trivial
   case fLit => intros; trivial
   case fMutBorrow => intros; trivial
-  case fMutBorrowEndable => intros; trivial
   case fShrBorrow => intros; trivial
   case fMutLoan => intros; trivial
   case fShrLoan => intros; trivial
@@ -1146,7 +1145,7 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ 
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h Γ' hΓΓ'
   case refl => intros; rename_i he₀ _ _; exact .refl he₀
   case transRule =>
@@ -1226,9 +1225,6 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ 
   case fMutBorrow =>
       intros; rename_i hv _ _ ihs ihc _ hΓ
       exact .mutBorrow hv (ihs _ (hΓ.kill _)) (ihc _ hΓ)
-  case fMutBorrowEndable =>
-      intros; rename_i hv _ ih _ hΓ
-      exact .mutBorrowEndable hv (ih _ hΓ)
   case fShrBorrow => intros; rename_i hv _ _; exact .shrBorrow hv
   case fMutLoan =>
       intros; rename_i hv _ hallow ih _ hΓ
@@ -1263,7 +1259,7 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h Γ' hΓΓ'
   case refl => intros; trivial
   case transRule => intros; trivial
@@ -1297,9 +1293,6 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   case fMutBorrow =>
       intros; rename_i hv hsub _ _ ihc _ hΓ
       exact .mutBorrow hv (hsub.mono (hΓ.kill _)) (ihc _ hΓ)
-  case fMutBorrowEndable =>
-      intros; rename_i hv hsub _ _ hΓ
-      exact .mutBorrowEndable hv (hsub.mono hΓ)
   case fShrBorrow => intros; rename_i hv _ _; exact .shrBorrow hv
   case fMutLoan =>
       intros; rename_i hv _ hallow ih _ hΓ
@@ -1357,7 +1350,7 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot rfl
   case refl | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan | box
     | tuple | bot
@@ -1380,9 +1373,6 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       -- stand: `Forgettable-MutableBorrow` concludes at any level
       intros; rename_i hv hsub hinner _ _ _
       exact .mutBorrow hv hsub hinner
-  case fMutBorrowEndable =>
-      intros; rename_i hv hsub _ _
-      exact .mutBorrowEndable hv hsub
   case fShrBorrow => intros; rename_i hv _; exact .shrBorrow hv
   case fMutLoan =>
       intros; rename_i hv _ _ ih hins
@@ -1859,7 +1849,7 @@ theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
   case refl =>
       intro _ _ _ he₀ _ _ _ hpeel
@@ -1981,7 +1971,7 @@ theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp)) (by simp)
   case covariant | contravariant | invariant => intros; trivial
-  case fVar | fBox | fTuple | fLit | fMutBorrow | fMutBorrowEndable
+  case fVar | fBox | fTuple | fLit | fMutBorrow
     | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot =>
       intros; trivial
 

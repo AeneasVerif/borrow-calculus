@@ -1301,16 +1301,6 @@ macro_rules
               rw [BC.LftCtx.addLive_kill_killOpt hfresh]
               exact ihs (BC.LftCtx.fresh_kill hfresh)
                 hw.2.2 hw.2.1 hw'.2.2 hw'.2.1 hc hp
-      case fMutBorrowEndable =>
-          intro _ _ _ _ _ _ he _ ihs hfresh σ hw hw' hr
-          subst he
-          match σ with
-          | .mutBorrow _ _ _ =>
-              simp only [BC.KillRel] at hr
-              obtain ⟨_, hp, hc⟩ := hr
-              rw [BC.Value.WellFormed.mutBorrow_iff] at hw hw'
-              exact .mutBorrowEndable rfl
-                (ihs hfresh hw.2.2 hw.2.1 hw'.2.2 hw'.2.1 hc hp)
       case fShrBorrow =>
           intro _ _ _ _ _ he _ σ _ _ hr
           subst he
@@ -1441,7 +1431,7 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx} {α : Lifetime}
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
     ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
 
   addLiveCases
@@ -1480,7 +1470,7 @@ private theorem BC.forgettableAddLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
     ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
-    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fMutBorrowEndable ?fShrBorrow
+    ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
 
   addLiveCases
@@ -2158,19 +2148,6 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     rw [← BC.LftCtx.addLive_kill
       (BC.LftLiveOpt.ne_fresh hfresh hal.2.1)] at hsub'
     exact .mutBorrow rfl hto hsub' (ih hal.2.2.2 hwf.2.2.1)
-  case mutBorrowEndable =>
-    intro inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub hal hwf
-    subst hv
-    simp only [Value.WellFormed] at hwf
-    have hτ_c : BC.Value.AllLive Γ τ_c :=
-      toBC_allLive hal.2.2.2 hto
-    have hwτ_c : BC.Value.WellFormed D Δ.toBC τ_c :=
-      hto.toBC_eq ▸ Value.WellFormed.toBC hwf.2.2.1
-    have hsub' := BC.Subtype.addLive hD hfresh hwτ_c
-      (BC.Value.AllLive.not_mem_lifetimes hfresh hτ_c)
-      (BC.Value.AllLive.not_mem_lifetimes
-        hfresh hal.2.2.1) hsub
-    exact .mutBorrowEndable rfl hto hsub'
   case deadMutBorrow =>
     intro inside v β τ_p τ_c v_inner hv hforget hal hwf
     subst hv
@@ -2226,9 +2203,9 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (BC.Value.WellFormed.latestFuture hwf.2.2.1 hwf.2.2.2))
         (BC.Value.AllLive.not_mem_lifetimes hfresh hall) hforget)
   case cyclicMutBorrow =>
-    /- Mirrors `Forgettable-MutableBorrow-Endable`: the obligation is directly
-       on the stored types, so no `ToBC` premise has to be transported. -/
-    intro inside v v_c ℓ β τ_p τ_c hv hsub hal hwf
+    /- Both obligations are directly on the stored types, so no `ToBC` premise
+       has to be transported. -/
+    intro inside v v_c ℓ β τ_p τ_c hv hsub hforgetC hal hwf
     subst hv
     simp only [Value.WellFormed] at hwf
     exact .cyclicMutBorrow rfl
@@ -2236,6 +2213,8 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (BC.Value.AllLive.not_mem_lifetimes hfresh hal.2.2.1)
         (BC.Value.AllLive.not_mem_lifetimes hfresh hal.2.1)
         hsub)
+      (BC.Forgettable.addLive hD hfresh hwf.2.2.2.2.2
+        (BC.Value.AllLive.not_mem_lifetimes hfresh hal.2.2.1) hforgetC)
   case virtualMutLoan =>
     intro inside v v_inner β₀ β τ_f τs hv hforget
       hinner ih hal hwf
@@ -2283,6 +2262,39 @@ theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact .bot hv
   case a => exact hal
   case a => exact hwf
+
+/-- Typing transports to an extended lifetime context: exact conversion is
+    context-free, and the BC subtyping step transports by `BC.Subtype.addLive`
+    once the fresh lifetime is known to occur in neither side. -/
+theorem HasType.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {α : Lifetime} {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed) (hfresh : Γ.fresh α)
+    (hwf : Value.WellFormed D Δ Γ v)
+    (hal : Value.AllValidLifetimes Γ v)
+    (hτ : α ∉ τ.lifetimes)
+    (h : HasType D Δ Γ v τ) :
+    HasType D Δ (Γ.addLive α) v τ := by
+  obtain ⟨τ_v, hto, hsub⟩ := h
+  exact ⟨τ_v, hto, BC.Subtype.addLive hD hfresh
+    (hto.toBC_eq ▸ Value.WellFormed.toBC hwf)
+    (BC.Value.AllLive.not_mem_lifetimes hfresh (toBC_allLive hal hto))
+    hτ hsub⟩
+
+/-- A fresh lifetime occurs in a BC mutable borrow type only if it occurs in its
+    lifetime slot or in one of the two stored types. -/
+private theorem BC.Value.not_mem_mutBorrow_lifetimes {Γ : BC.LftCtx}
+    {α : Lifetime} {β : Option Lifetime} {τ_p τ_c : BC.Value}
+    (hfresh : Γ.fresh α) (hβ : BC.LftLiveOpt Γ β)
+    (hp : BC.Value.AllLive Γ τ_p) (hc : BC.Value.AllLive Γ τ_c) :
+    α ∉ (BC.Value.mutBorrow β τ_p τ_c).lifetimes := by
+  have hne : β ≠ some α := BC.LftLiveOpt.ne_fresh hfresh hβ
+  have hp' := BC.Value.AllLive.not_mem_lifetimes hfresh hp
+  have hc' := BC.Value.AllLive.not_mem_lifetimes hfresh hc
+  cases β with
+  | none => simpa [BC.Value.lifetimes] using ⟨hp', hc'⟩
+  | some β =>
+      have hβα : ¬ α = β := fun heq => hne (by rw [heq])
+      simpa [BC.Value.lifetimes] using ⟨hβα, hp', hc'⟩
 
 theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Lifetime} {v : Value}
@@ -2393,7 +2405,10 @@ theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
             | some v =>
                 exact ⟨h.1, BC.LftDead.addLive_of_ne hfresh
                     (BC.LftLiveOpt.ne_fresh hfresh hal.1) h.2.1,
-                  h.2.2.1,
+                  HasType.addLive hD hfresh h.2.2.2.2.1 hal.2.2.2
+                    (BC.Value.not_mem_mutBorrow_lifetimes hfresh hal.1
+                      hal.2.1 hal.2.2.1)
+                    h.2.2.1,
                   Forgettable.addLive hD hfresh hal.2.2.2 h.2.2.2.2.1
                     h.2.2.2.1,
                   ih v (by simp_all; omega) hal.2.2.2 h.2.2.2.2.1,
@@ -2407,7 +2422,9 @@ theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         | cyclicMutBorrow ℓ β τ_p τ_c v =>
             exact ⟨h.1, BC.LftDead.addLive_of_ne hfresh
                 (BC.LftLiveOpt.ne_fresh hfresh hal.1) h.2.1,
-              h.2.2.1,
+              HasType.addLive hD hfresh h.2.2.2.1 hal.2.2.2
+                (BC.Value.AllLive.not_mem_lifetimes hfresh hal.2.2.1)
+                h.2.2.1,
               ih v (by simp_all; omega) hal.2.2.2 h.2.2.2.1,
               h.2.2.2.2.1, h.2.2.2.2.2⟩
         | virtualMutLoan α₀ β v τ_f τs =>

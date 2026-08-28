@@ -367,7 +367,6 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
       exact hcomponents i hi
   | lit htarget => cases htarget
   | mutBorrow htarget hto hsub hinner => cases htarget
-  | mutBorrowEndable htarget hto hsub => cases htarget
   | deadMutBorrow htarget hinner => cases htarget
   | mutLoan htarget hinner => cases htarget
   | cyclicMutLoan htarget hinner => cases htarget
@@ -400,7 +399,6 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
   | tuple htarget hcomponents => cases htarget
   | lit htarget => cases htarget
   | mutBorrow htarget hto hsub hinner => cases htarget
-  | mutBorrowEndable htarget hto hsub => cases htarget
   | deadMutBorrow htarget hinner => cases htarget
   | mutLoan htarget hinner => cases htarget
   | cyclicMutLoan htarget hinner => cases htarget
@@ -450,9 +448,12 @@ private def BCValueChildSources
   | .tuple τs =>
       ∀ i (hi : i < τs.length),
         BCValueEndableSource D Δ Γ Alpha τs[i]
-  | .mutBorrow _ τ_p τ_c =>
-      BCValueEndableSource D Δ Γ Alpha τ_c ∨
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) τ_c τ_p
+  /- `BC.Value.Endable`'s mutable-borrow clause now recurses into the current
+     type *unconditionally*, so the child of a borrow always has a genuine
+     endable source; the former `∨ Γ' ⊢ τ_c ≤ τ_p` escape hatch is no longer
+     needed by any producer. -/
+  | .mutBorrow _ _ τ_c =>
+      BCValueEndableSource D Δ Γ Alpha τ_c
   | .shrBorrow _ _ => True
   | .mutLoan _ τ =>
       BCValueEndableSource D Δ Γ Alpha τ
@@ -503,11 +504,7 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
       trivial
   | mutBorrow htarget hsub hinner =>
       subst_vars
-      exact Or.inl
-        (BCValueEndableSource_of_forgettable hinner)
-  | mutBorrowEndable htarget hsub =>
-      subst_vars
-      exact Or.inr hsub
+      exact BCValueEndableSource_of_forgettable hinner
   | shrBorrow htarget =>
       subst_vars
       trivial
@@ -562,15 +559,12 @@ private theorem endable_live_childSources {Δ : TyVarCtx}
             BC.Values.EndableAll.get hend i hi,
             BC.Values.AllLive.get hlive i hi⟩
       | mutBorrow α τ_p τ_c =>
+          /- The recursion into the current type is now unconditional, so the
+             `endable-source` disjunct is available whether or not the borrow is
+             pending. -/
           simp only [BC.Value.Endable] at hend
-          by_cases hpending :
-              α = none ∨ BC.LftMem α Alpha
-          · exact Or.inr (by
-              simpa [hpending] using hend)
-          · exact Or.inl (Or.inl
-              ⟨τ_c, .refl rfl,
-                by simpa [hpending] using hend,
-                hlive.2.2⟩)
+          exact Or.inl
+            ⟨τ_c, .refl rfl, hend.2, hlive.2.2⟩
       | shrBorrow =>
           trivial
       | mutLoan α τ =>
@@ -706,7 +700,7 @@ private theorem BCValueDeepSources_of_forgettable {Δ : TyVarCtx}
             (by simpa only [BC.Value.WellFormed.mutLoan_iff] using hwf)
             (BC.Forgettable.mutLoan rfl hinner hallow),
             ih hwf hinner⟩
-      case var | box | tuple | lit | mutBorrow | mutBorrowEndable
+      case var | box | tuple | lit | mutBorrow
       | shrBorrow | shrLoan | bot | adt | cons | struct => simp_all
   | shrLoan α τ ih =>
       intro inside hwf hforget
@@ -719,7 +713,7 @@ private theorem BCValueDeepSources_of_forgettable {Δ : TyVarCtx}
             (by simpa only [BC.Value.WellFormed.shrLoan_iff] using hwf)
             (BC.Forgettable.shrLoan rfl hinner hallow),
             ih hwf hinner⟩
-      case var | box | tuple | lit | mutBorrow | mutBorrowEndable
+      case var | box | tuple | lit | mutBorrow
       | shrBorrow | mutLoan | bot | adt | cons | struct => simp_all
   | lit _ | var _ | tuple _ _ | mutBorrow _ _ _ _ _ | shrBorrow _ _ _
   | box _ _ | adt _ _ _ _ | cons _ _ _ _ _ _ _ | bot _ _ =>
@@ -770,10 +764,7 @@ private theorem BCValueDeepSources_of_subtype {Δ : TyVarCtx}
       have hcs := hds.childSources
       simp only [BCValueChildSources] at hcs
       rw [BC.Value.WellFormed.mutBorrow_iff] at hwfS
-      rcases hcs with hsrc | hsub'
-      · exact Or.inl (BCValueEndableSource_mono hD hwfS.2.2 hcurrent hsrc)
-      · exact Or.inr (BC.Subtype.trans hcurrent
-          (BC.Subtype.trans hsub' hpromise))
+      exact BCValueEndableSource_mono hD hwfS.2.2 hcurrent hcs
   case shrBorrow =>
       intros
       subst_vars
@@ -929,7 +920,7 @@ private theorem BCValueDeepSources_of_subtype {Δ : TyVarCtx}
   case covariant | contravariant | invariant => intros; trivial
   /- The remaining alternatives are `Forgettable`'s, which shares constructor
      names with `Subtype`; the third motive is `True`. -/
-  case var | box | tuple | lit | mutBorrow | mutBorrowEndable | shrBorrow
+  case var | box | tuple | lit | mutBorrow | shrBorrow
   | mutLoan | shrLoan | bot | adt | cons | struct => intros; trivial
   case a => rfl
 
@@ -955,8 +946,7 @@ private theorem BCValueEndableSource_mutBorrow_current {Δ : TyVarCtx}
     (hsource :
       BCValueEndableSource D Δ Γ Alpha
         (.mutBorrow α τ_p τ_c)) :
-    BCValueEndableSource D Δ Γ Alpha τ_c ∨
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) τ_c τ_p := by
+    BCValueEndableSource D Δ Γ Alpha τ_c := by
   exact BCValueEndableSource_childSources hD hwf hsource
 
 /-! ### The pending-mutable-borrow variant
@@ -1011,7 +1001,8 @@ private theorem endable_live_deadBorrow {Δ : TyVarCtx}
         | some a =>
             exact Or.inr (BC.IsEndableLftGroup.mem_of_dead_killSet
               hgroup hΓ hlive.1 hdead)
-      simpa [BC.Value.Endable, hpending] using hend
+      simp only [BC.Value.Endable] at hend
+      exact hend.1 hpending
   | mutLoan α τ ih =>
       intro hend hlive
       simp only [BC.Value.Endable] at hend
@@ -1044,10 +1035,6 @@ private theorem BCValueDeadBorrow_of_forgettable {Δ : TyVarCtx}
           injection heq with hα hp hc
           subst hα; subst hp; subst hc
           rwa [killDead_eq_self hΓ' hdead] at hsub
-      case mutBorrowEndable hsub heq =>
-          injection heq with hα hp hc
-          subst hα; subst hp; subst hc
-          exact hsub
       case var | box | tuple | lit | shrBorrow | mutLoan | shrLoan
       | bot | adt | cons | struct => simp_all
   | mutLoan α τ ih =>
@@ -1057,7 +1044,7 @@ private theorem BCValueDeadBorrow_of_forgettable {Δ : TyVarCtx}
           injection heq with hα hτ
           subst hα; subst hτ
           exact ih hinner
-      case var | box | tuple | lit | mutBorrow | mutBorrowEndable
+      case var | box | tuple | lit | mutBorrow
       | shrBorrow | shrLoan | bot | adt | cons | struct => simp_all
   | shrLoan α τ ih =>
       intro inside hforget
@@ -1066,7 +1053,7 @@ private theorem BCValueDeadBorrow_of_forgettable {Δ : TyVarCtx}
           injection heq with hα hτ
           subst hα; subst hτ
           exact ih hinner
-      case var | box | tuple | lit | mutBorrow | mutBorrowEndable
+      case var | box | tuple | lit | mutBorrow
       | shrBorrow | mutLoan | bot | adt | cons | struct => simp_all
   | lit _ | var _ | tuple _ _ | shrBorrow _ _ _ | box _ _
   | adt _ _ _ _ | cons _ _ _ _ _ _ _ | bot _ _ =>
@@ -1144,7 +1131,7 @@ private theorem BCValueDeadBorrow_of_subtype {Δ : TyVarCtx}
       subst_vars
       trivial
   case covariant | contravariant | invariant => intros; trivial
-  case var | box | tuple | lit | mutBorrow | mutBorrowEndable | shrBorrow
+  case var | box | tuple | lit | mutBorrow | shrBorrow
   | mutLoan | shrLoan | bot | adt | cons | struct => intros; trivial
   case a => rfl
 
@@ -1280,30 +1267,26 @@ private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
     (Values.WellFormed.get hwfvs i hi).toBC (hto.toBC_eq ▸ hsub) ?_
   exact BCValueEndableSource_childSources hD hwfAdt hsource n i hiField
 
-/-! ### The endable-source fact for loan future types
+/-! ### Carrying the endable evidence down a read
 
 Descending from a binding to an arbitrary environment position keeps
-`Value.EndableEvidence` alive at every construct **except** a *pending* mutable
-borrow: there `Value.Endable` only reports `HasType D Δ Γ' v_c τ_p`, and turning
-that into evidence for `v_c` needs `BCValueEndableSource` for the *future type*
-of the borrow's matching loan (`Value.EndableEvidence.of_hasType`).  The same
-holds for a cyclic mutable borrow, whose retained value is typed at the cyclic
-loan's base future type by `Env.WellFormed.cmbToCml`.
+`Value.EndableEvidence` alive at *every* construct.  It used to fail at a
+*pending* mutable borrow — `Value.Endable` reported only
+`HasType D Δ Γ' v_c τ_p` there and stopped — and the gap was patched by an
+auxiliary `Env.LoanFutureEndableSource` hypothesis about the borrow's matching
+loan, which was false as stated (see
+`reports/BLOCKERS-schedule-promise-endable.md`).
 
-`Env.LoanFutureEndableSource` packages exactly those two facts.  It used to be
-derived by well-founded induction over the (now deleted) borrow-dependency
-relation; see `reports/BLOCKERS-schedule-endable-descent.md`. -/
-private def Env.LoanFutureEndableSource
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
-    (Ω : Env) : Prop :=
-  (∀ {π_l : BC.Path} {vis : Bool} {k : LoanId} {α₀ α : Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value},
-      EnvRead Ω π_l (.mutLoan vis k α₀ α τ_f τs) →
-      BCValueEndableSource D Δ Γ Alpha τ_f) ∧
-  (∀ {π_l : BC.Path} {vis : Bool} {k : LoanId} {α : Option Lifetime}
-      {τ_f : BC.Value} {τs : List BC.Value},
-      EnvRead Ω π_l (.cyclicMutLoan vis k α τ_f τs) →
-      BCValueEndableSource D Δ Γ Alpha τ_f)
+Both endability predicates now recurse into the current value
+*unconditionally*, so the descent never needs the loan at all:
+
+* at a pending mutable borrow, `Value.Endable` yields `v_c.Endable` directly;
+* at a cyclic mutable borrow, whose retained value is invisible to BC, the
+  stored current type `τ_c` carries the evidence and `Value.WellFormed` types
+  the retained value at it.
+
+Correspondingly `BCValueChildSources`' mutable-borrow clause is now the plain
+`BCValueEndableSource τ_c`, with no `∨ Γ' ⊢ τ_c ≤ τ_p` escape hatch. -/
 
 private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -1315,8 +1298,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
     (hvalid : source.AllValidLifetimes Γ)
     (hevidence : source.EndableEvidence D Δ Γ Alpha)
     {P : BC.PathElems} (hread : Read source P target)
-    {ℓ : LoanId} (hshape : EndableTargetShape ℓ target)
-    (hpred : Env.LoanFutureEndableSource D Δ Γ Alpha Ω) :
+    {ℓ : LoanId} (hshape : EndableTargetShape ℓ target) :
     EndableTargetFact D Δ Γ Alpha ℓ target := by
   induction hread generalizing π with
   | base hP htarget =>
@@ -1331,7 +1313,8 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
         cases hevidence with
         | endable heq hend =>
             subst_vars
-            simpa [Value.Endable, hpending] using hend
+            simp only [Value.Endable] at hend
+            exact hend.1 hpending
         | forgettable heq hforget =>
             subst_vars
             have hsource :
@@ -1452,24 +1435,15 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
       subst_vars
       have henv' := henv.append
         (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))
-      obtain ⟨π_l, vis_l, β₀, β, τ_f, τs, hloan,
-          hfixed, hrelated⟩ :=
-        hinv.2.2.2.2.2.1.mbToMl henv
-      have hfuture : BCValueEndableSource D Δ Γ Alpha τ_f :=
-        hpred.1 hloan
       refine ih henv' hwf.2.2.1 hvalid.2.2.2 ?_ hshape
       · cases hevidence with
         | endable heq hend =>
             subst_vars
-            by_cases hpending :
-                α = none ∨ BC.LftMem α Alpha
-            · have htype :
-                  HasType D Δ (Γ.killSet Alpha) current τ_p := by
-                simpa [Value.Endable, hpending] using hend
-              exact Value.EndableEvidence.of_hasType hinv.2.2.2.2.2.1.declsWf
-                hwf.2.2.1 htype hrelated hfuture
-            · exact .endable rfl (by
-                simpa [Value.Endable, hpending] using hend)
+            /- `Value.Endable` now always carries the endability of the current
+               value, so the pending case no longer has to go through the
+               promised type. -/
+            simp only [Value.Endable] at hend
+            exact .endable rfl hend.2
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
@@ -1477,11 +1451,6 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 injection htarget
                 subst_vars
                 exact .forgettable rfl hforgetInner
-            | mutBorrowEndable htarget hto hsub =>
-                injection htarget
-                subst_vars
-                exact Value.EndableEvidence.of_hasType hinv.2.2.2.2.2.1.declsWf
-                  hwf.2.2.1 ⟨_, hto, hsub⟩ hrelated hfuture
             | _ => simp_all
         | source heq hsource =>
             subst_vars
@@ -1489,29 +1458,47 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 BCValueEndableSource D Δ Γ Alpha
                   (.mutBorrow α τ_p current.toBC) := by
               simpa [Value.toBC] using hsource
-            rcases BCValueEndableSource_mutBorrow_current hinv.2.2.2.2.2.1.declsWf
-               (by simpa only [Value.toBC] using hwf.toBC) hwhole with
-              hcurrentSource | hcurrentSubtype
-            · exact .source rfl hcurrentSource
-            · exact Value.EndableEvidence.of_hasType hinv.2.2.2.2.2.1.declsWf
-                hwf.2.2.1
-                ⟨current.toBC, ToBC.total (v := current)
-              (Value.WellFormed.consIndexed _ hwf.2.2.1),
-                  hcurrentSubtype⟩
-                hrelated hfuture
+            exact .source rfl
+              (BCValueEndableSource_mutBorrow_current
+                hinv.2.2.2.2.2.1.declsWf
+                (by simpa only [Value.toBC] using hwf.toBC) hwhole)
   | @cyclicMutBorrow v target v_c k β σ_p σ_c projs Pi
       hvalue hP hinner ih =>
-      /- `Read-CyclicMutableBorrow`: BC does not see the retained value at all,
-         so the only typing link is `Env.WellFormed.cmbToCml`, which types it at
-         the matching cyclic loan's base future type. -/
+      /- `Read-CyclicMutableBorrow`: BC does not see the retained value, but the
+         borrow *stores* its current type `σ_c`, `Value.WellFormed` types the
+         retained value at it, and each of the three forms of evidence at the
+         borrow yields an endable source for `σ_c` — endability because
+         `Value.Endable`'s clause is BC's own on the projection, whose recursion
+         into the current type is unconditional; forgettability because
+         `Forgettable-CyclicMutableBorrow` states its obligation directly on
+         `σ_c`; and an endable source because BC's projection is
+         `mut_borrow β σ_p σ_c`. -/
       subst_vars
       have henv' := henv.append
         (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
-      obtain ⟨π_l, vis_l, α_l, τ_f, τs, hloan, htype⟩ :=
-        hinv.2.2.2.2.2.1.cmbToCml henv
+      have hcurrentSource : BCValueEndableSource D Δ Γ Alpha σ_c := by
+        cases hevidence with
+        | endable heq hend =>
+            subst_vars
+            simp only [Value.Endable, BC.Value.Endable] at hend
+            exact Or.inl ⟨σ_c, .refl rfl, hend.2, hvalid.2.2.1⟩
+        | forgettable heq hforget =>
+            subst_vars
+            cases hforget with
+            | cyclicMutBorrow htarget hsub hforgetInner =>
+                injection htarget
+                subst_vars
+                exact Or.inr ⟨_, hforgetInner⟩
+            | _ => simp_all
+        | source heq hsource =>
+            subst_vars
+            exact BCValueEndableSource_mutBorrow_current
+              hinv.2.2.2.2.2.1.declsWf
+              (by simpa only [Value.toBC] using hwf.toBC)
+              (by simpa [Value.toBC] using hsource)
       exact ih henv' hwf.2.2.2.1 hvalid.2.2.2
         (Value.EndableEvidence.of_hasType hinv.2.2.2.2.2.1.declsWf
-          hwf.2.2.2.1 htype (BC.Subtype.refl rfl) (hpred.2 hloan))
+          hwf.2.2.2.1 hwf.2.2.1 (BC.Subtype.refl rfl) hcurrentSource)
         hshape
   | deadMutBorrow hvalue hP hinner ih =>
       subst_vars
@@ -1749,7 +1736,6 @@ private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    (hpred : Env.LoanFutureEndableSource D Δ Γ Alpha Ω)
     {π : BC.Path} {target : Value} {ℓ : LoanId}
     (htarget : EnvRead Ω π target)
     (hshape : EndableTargetShape ℓ target) :
@@ -1786,7 +1772,7 @@ private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
                 exact .forgettable rfl
                   (hanon (b := ⟨.anon, ty⟩) (v := root) hmem rfl)
       exact hinv.read_endableTarget hrootRead hrootWf hrootValid
-        hevidence hinner hshape hpred
+        hevidence hinner hshape
 
 /-- **A pending mutable borrow's retained value has its loan's future type.**
 
@@ -1806,7 +1792,6 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    (hpred : Env.LoanFutureEndableSource D Δ Γ Alpha Ω)
     {π : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v : Value}
     (hread : EnvRead Ω π
@@ -1818,7 +1803,7 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
       (.mutLoan vis ℓ α₀ α_l τ_f τs)) :
     HasType D Δ (Γ.killSet Alpha) v τ_f := by
   have htarget :=
-    hinv.envRead_endableTargetFact hpred hread
+    hinv.envRead_endableTargetFact hread
       (Or.inl ⟨α₀, α, τ_p, v, rfl⟩)
   have hpromise :
       HasType D Δ (Γ.killSet Alpha) v τ_p := by
@@ -1890,33 +1875,8 @@ theorem Env.ReorgInvariant.ready_of_hardMutBorrowSet {Δ : TyVarCtx}
   obtain ⟨ℓ, hℓ⟩ := hne
   obtain ⟨π, α₀, α, τ_p, v, hborrow, hα₀⟩ :=
     Env.mem_hardMutBorrowSetFor.mp hℓ
-  /- KNOWN GAP — deliberately left as `sorry`.  Full analysis and the proposed
-     fix are in `reports/BLOCKERS-schedule-promise-endable.md`; the seven
-     machine-checked witnesses live in `lean/witness/`.
-
-     This is the endable-source fact for the future types of the environment's
-     mutable and cyclic mutable loans.  It used to follow by well-founded
-     induction over the borrow-dependency relation, whose irreflexivity was
-     `Env.BorrowAcyclic`; recursive ADTs make the borrow graph cyclic, so that
-     relation was deleted and the induction with it.
-
-     **The statement is FALSE as it stands** (`witness/SeedCounterexample.lean`,
-     `witness/SeedCounterexampleInitial.lean`), so it cannot be closed by any
-     proof: the definitions must change first.  The missing fact is that a
-     mutable borrow's *promise* type carries an endable source; nothing in
-     `Env.WellFormed`, `Env.AllValidLifetimes` or `D.WellFormed` supplies it,
-     and `witness/GapAuditEndableSel.lean`'s `no_adt_condition_can_help` shows
-     no condition on ADTs can, since the witness type is not an ADT.
-
-     Once `BCValueEndableSource τ_p` is required wherever a mutable borrow's
-     payload is reasoned about, this hypothesis becomes unnecessary rather than
-     provable: see the blocker note, which also records why removing
-     `Forgettable-MutableBorrow-Endable` is not an option
-     (`witness/RemoveFECompleteness.lean`). -/
-  have hpred : Env.LoanFutureEndableSource D Δ Γ Alpha Ω := by
-    sorry
   exact .mutBorrow hborrow hα₀ (fun hloan =>
-    hinv.pending_mutBorrow_hasFutureType hpred hborrow hα₀ hloan)
+    hinv.pending_mutBorrow_hasFutureType hborrow hα₀ hloan)
 
 theorem Env.ReorgInvariant.exists_hardReady {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

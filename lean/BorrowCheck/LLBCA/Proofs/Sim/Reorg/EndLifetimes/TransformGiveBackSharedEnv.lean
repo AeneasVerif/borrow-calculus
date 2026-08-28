@@ -22,10 +22,11 @@ structure Env.SharedTransform
       BC.SharedSubtype D Δ.toBC Γ τ τ'
   /-- Every cyclic mutable borrow is still there afterwards, with the same loan
       identifier.  Its retained value may itself have been transformed — a
-      reorganization write can reach inside a cyclic mutable borrow — so, unlike
-      `Env.RootEndTransform.cyclicMutBorrowTarget`, the value is not fixed but
-      only related by `Value.SharedTransform`.  That is exactly what
-      `PlaceProj-CyclicMutableLoan` needs in order to be replayed in `Ω'`. -/
+      reorganization write can reach inside a cyclic mutable borrow — so the
+      value is not fixed but only related by `Value.SharedTransform`, exactly as
+      `Env.RootEndTransform.cyclicMutBorrowTarget` relates it by
+      `Value.RetainedTransform`.  That is what `PlaceProj-CyclicMutableLoan`
+      needs in order to be replayed in `Ω'`. -/
   cyclicMutBorrowTarget : ∀ {π : BC.Path} {ℓ : LoanId}
     {α : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value},
     EnvRead Ω π (.cyclicMutBorrow ℓ α τ_p τ_c v_c) →

@@ -301,13 +301,17 @@ def Value.Endable
   | .tuple vs => ∀ v ∈ vs, v.Endable D Δ Γ Alpha
   | .mutLoan _ _ _ _ τ_f τs =>
       (latestFuture τ_f τs).Endable D Δ.toBC Γ Alpha
+  /- Mirrors BC's clause: the recursion into the current value is
+     unconditional, and only the give-back check is guarded. -/
   | .mutBorrow _ _ α τ_p v_c =>
-      if α = none ∨ BC.LftMem α Alpha then
-        HasType D Δ (Γ.killSet Alpha) v_c τ_p
-      else
-        v_c.Endable D Δ Γ Alpha
-  | .deadMutBorrow _ _ _ none => True
-  | .deadMutBorrow _ _ _ (some _) => True
+      ((α = none ∨ BC.LftMem α Alpha) → HasType D Δ (Γ.killSet Alpha) v_c τ_p) ∧
+      v_c.Endable D Δ Γ Alpha
+  /- Like the cyclic case below, a dead mutable borrow records that its *BC
+     projection* is endable.  Answering `True` would make LLBCα's `Endable`
+     strictly weaker than BC's on this constructor, which breaks
+     `Value.Endable v → BC.Value.Endable v.toBC`. -/
+  | .deadMutBorrow α τ_p τ_c _ =>
+      (BC.Value.mutBorrow α τ_p τ_c).Endable D Δ.toBC Γ Alpha
   | .cyclicMutLoan _ _ _ τ_f τs =>
       (latestFuture τ_f τs).Endable D Δ.toBC Γ Alpha
   | .cyclicMutBorrow _ β τ_p τ_c _ =>

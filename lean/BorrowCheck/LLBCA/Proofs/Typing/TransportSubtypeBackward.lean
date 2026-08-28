@@ -758,7 +758,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                 .mutBorrowDeadRight rfl hdead hforgetV hpc
                   ⟨τ, hto, hcompat⟩,
                 .deadMutBorrow rfl rfl,
-                ⟨hpc, hdead, ⟨τ, hto, hcompat⟩,
+                ⟨hpc, hdead, ⟨τ, hto, hsubBC⟩,
                   hforgetV, hwf,
                   (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ').2.1,
                   (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ').2.2⟩,
@@ -941,16 +941,22 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   subst hv
                   have hdeadβ : BC.LftDead Γ β :=
                     BC.LftDead.leDead hwf.2.1 hα
+                  have hsubP : BC.Subtype D Δ.toBC Γ τ'_p τ_p :=
+                    hpromise.toSubtype
+                  have hsubC : BC.Subtype D Δ.toBC Γ τ_c τ'_c :=
+                    hcurrent.toSubtype
                   have hcompatP : BC.Compat D τ_p τ'_p :=
-                    (hpromise.toSubtype.toCompat hD hwfP').symm
+                    (hsubP.toCompat hD hwfP').symm
                   have hcompatC : BC.Compat D τ_c τ'_c :=
-                    hcurrent.toSubtype.toCompat hD hwfC
+                    hsubC.toCompat hD hwfC
+                  obtain ⟨τ_v, htoV, hsubV⟩ := hwf.2.2.1
                   refine ⟨.cyclicMutBorrow _ β τ'_p τ'_c _,
-                    .cyclicMutBorrow rfl rfl hα hcompatP hcompatC,
+                    .cyclicMutBorrow rfl rfl hα hsubP hsubC,
                     .cyclicMutBorrow rfl rfl,
                     ⟨BC.Compat.trans (BC.Compat.symm hcompatP)
                         (BC.Compat.trans hwf.1 hcompatC),
-                      hdeadβ, hwf.2.2.1.compat hcompatC, hwf.2.2.2.1,
+                      hdeadβ, ⟨τ_v, htoV, hsubV.trans hsubC⟩,
+                      hwf.2.2.2.1,
                       hwfP', hwfC'⟩,
                     ?_,
                     ⟨hallτ'.1, hallτ'.2.1, hallτ'.2.2, hvalid.2.2.2⟩,
@@ -1029,12 +1035,10 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                           (.mutBorrow β τ'_p τ'_c) :=
                         .mutBorrow rfl rfl hα hpromise.toSubtype
                           hcurrent.toSubtype
-                      obtain ⟨τ_compat, htoCompat, hcompat⟩ :=
-                        hwf.2.2.1
-                      have hcompatTarget : CompatType D v_inner
-                          (.mutBorrow β τ'_p τ'_c) := by
-                        refine ⟨τ_compat, htoCompat, ?_⟩
-                        exact BC.Compat.trans hcompat (hbc.toCompat hD hwfτ)
+                      obtain ⟨τ_v, htoV, hsubV⟩ := hwf.2.2.1
+                      have htypeTarget : HasType D Δ Γ v_inner
+                          (.mutBorrow β τ'_p τ'_c) :=
+                        ⟨τ_v, htoV, hsubV.trans hbc⟩
                       exact ⟨.deadMutBorrow β τ'_p τ'_c (some v_inner),
                         .deadMutBorrow rfl rfl hα hpromise.toSubtype
                           hcurrent.toSubtype,
@@ -1044,7 +1048,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                             (BC.Compat.trans hwf.1
                               (hcurrent.toSubtype.toCompat hD hwfC)),
                           BC.LftDead.leDead hwf.2.1 hα,
-                          hcompatTarget,
+                          htypeTarget,
                           hwf.2.2.2.1, hwf.2.2.2.2.1,
                           hwfP', hwfC'⟩,
                         by

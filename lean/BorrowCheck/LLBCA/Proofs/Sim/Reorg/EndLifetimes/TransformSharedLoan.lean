@@ -130,7 +130,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
-    cyclicLinks := Value.CyclicLinks.wrap (e := BC.PathElem.loan)
+    cyclicLinks := Value.CyclicLinksR.wrap (e := BC.PathElem.loan)
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       rfl rfl trivial trivial h.cyclicLinks

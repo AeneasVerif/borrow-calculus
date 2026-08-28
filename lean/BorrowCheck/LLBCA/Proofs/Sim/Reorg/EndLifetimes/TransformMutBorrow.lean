@@ -137,7 +137,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
-    cyclicLinks := Value.CyclicLinks.wrap (e := BC.PathElem.deref)
+    cyclicLinks := Value.CyclicLinksR.wrap (e := BC.PathElem.deref)
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       rfl rfl trivial trivial h.cyclicLinks

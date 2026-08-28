@@ -1,4 +1,5 @@
 import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
+import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 
 namespace BorrowCheck.LLBCA
 
@@ -84,13 +85,12 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
         have hwfC' : BC.Value.WellFormed D Δ.toBC τ'_c :=
           (BC.Subtype.wellFormed_compat hD hcurrent).1.mp
             hwf.2.2.2.2.2.2
+        obtain ⟨τ_v, htoV, hsubV⟩ := hwf.2.2.1
         exact ⟨BC.Compat.trans (hpromise.toCompat hD hwfP')
             (BC.Compat.trans hwf.1
               (hcurrent.toCompat hD hwf.2.2.2.2.2.2)),
           BC.LftDead.leDead hwf.2.1 (hΓΓ'.lftLe hα),
-          hwf.2.2.1.compat (hbc.toCompat hD
-            (BC.Value.WellFormed.mutBorrow_iff.mpr
-              ⟨hwf.1, hwf.2.2.2.2.2.1, hwf.2.2.2.2.2.2⟩)),
+          ⟨τ_v, htoV, hsubV.trans hbc⟩,
           hwf.2.2.2.1, hwf.2.2.2.2.1, hwfP', hwfC'⟩
   case shrBorrow =>
     intro Λ v v' ℓ P α₀ τ₀ α β τ τ'
@@ -138,21 +138,24 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
       hseq.mono hΓΓ', hwf.2.2.1,
       subtypeSequence.wellFormed hD hseq hwf.2.2.1⟩
   case cyclicMutBorrow =>
-    /- Subtype-CyclicMutableBorrow mirrors Subtype-DeadMutableBorrow: both BC
-       steps are plain compatibilities and the retained value is left fixed. -/
+    /- Subtype-CyclicMutableBorrow mirrors Subtype-DeadMutableBorrow: the
+       promise moves contravariantly, the current type covariantly, and the
+       retained value is left fixed, so `v_c ≤ τ_c ≤ τ'_c` survives. -/
     intro Λ v v' ℓ α β τ_p τ_c τ'_p τ'_c v_c
       hv hv' hα hpromise hcurrent hwf
     subst v
     subst v'
     have hwfInner : v_c.WellFormed D Δ Γ' := hwf.2.2.2.1
     have hwfP' : BC.Value.WellFormed D Δ.toBC τ'_p :=
-      (BC.Compat.wellFormed_iff hD hpromise).mp hwf.2.2.2.2.1
+      (BC.Subtype.wellFormed_compat hD hpromise).1.mpr hwf.2.2.2.2.1
     have hwfC' : BC.Value.WellFormed D Δ.toBC τ'_c :=
-      (BC.Compat.wellFormed_iff hD hcurrent).mp hwf.2.2.2.2.2
-    exact ⟨BC.Compat.trans (BC.Compat.symm hpromise)
-        (BC.Compat.trans hwf.1 hcurrent),
+      (BC.Subtype.wellFormed_compat hD hcurrent).1.mp hwf.2.2.2.2.2
+    obtain ⟨τ_v, htoV, hsubV⟩ := hwf.2.2.1
+    exact ⟨BC.Compat.trans (hpromise.toCompat hD hwfP')
+        (BC.Compat.trans hwf.1
+          (hcurrent.toCompat hD hwf.2.2.2.2.2)),
       BC.LftDead.leDead hwf.2.1 (hΓΓ'.lftLe hα),
-      hwf.2.2.1.compat hcurrent,
+      ⟨τ_v, htoV, hsubV.trans (hcurrent.mono hΓΓ')⟩,
       hwfInner, hwfP', hwfC'⟩
   case virtualMutLoan =>
     intro Λ v v' v_inner v'_inner α₀ α β τ_f τ_v
@@ -221,8 +224,17 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
     subst v'
     have hwfB : BC.Value.WellFormed D Δ.toBC (BC.Value.mutBorrow α τ_p τ_c) :=
       CompatType.wellFormed_target hD hwf hcompat
-    exact ⟨hpc, hΓΓ'.lftDead hdead, hcompat,
-      hforget.mono hΓΓ', hwf,
+    have hforget' : Forgettable D Δ Γ' false v := hforget.mono hΓΓ'
+    obtain ⟨τ_v, htoV, hcompatV⟩ := hcompat
+    /- The premise only gives compatibility, but BC's own
+       `Subtype-MutableBorrow-Dead-Right` turns it into subtyping: the borrow's
+       lifetime is dead and the value is forgettable, which is exactly what that
+       rule asks for. -/
+    have htype : HasType D Δ Γ' v (.mutBorrow α τ_p τ_c) :=
+      ⟨τ_v, htoV, .mutBorrowDeadRight rfl (hΓΓ'.lftDead hdead)
+        (htoV.toBC_eq ▸ hforget'.toBC) hpc hcompatV⟩
+    exact ⟨hpc, hΓΓ'.lftDead hdead, htype,
+      hforget', hwf,
       (BC.Value.WellFormed.mutBorrow_iff.mp hwfB).2.1,
       (BC.Value.WellFormed.mutBorrow_iff.mp hwfB).2.2⟩
   case shrBorrowDeadRight =>
@@ -334,7 +346,6 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
   case var => intros; trivial
   case tuple => intros; trivial
   case mutBorrow => intros; trivial
-  case mutBorrowEndable => intros; trivial
   case deadMutBorrow => intros; trivial
   case mutLoan => intros; trivial
   case cyclicMutLoan => intros; trivial
@@ -1925,7 +1936,6 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
     case var => intros; trivial
     case tuple => intros; trivial
     case mutBorrow => intros; trivial
-    case mutBorrowEndable => intros; trivial
     case deadMutBorrow => intros; trivial
     case mutLoan => intros; trivial
     case cyclicMutLoan => intros; trivial

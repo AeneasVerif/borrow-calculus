@@ -186,10 +186,10 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh :=
       hwholeLinks.sharedLoanOriginsOrFresh
     sharedBorrowOrigins := hwholeLinks.sharedBorrowOrigins
-    cyclicLinks := Value.CyclicLinks.wrap (e := BC.PathElem.loan)
+    cyclicLinks := Value.CyclicLinksR.wrap (e := BC.PathElem.loan)
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
-      rfl rfl trivial trivial hsteps.cyclicLinks
+      rfl rfl trivial trivial (hsteps.cyclicLinks.toR (fun _ => .refl))
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
   }
