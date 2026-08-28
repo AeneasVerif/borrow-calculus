@@ -251,7 +251,7 @@ noncomputable def Env.transportWork (Ω : Env) : Nat :=
   (Ω.bindings.map fun p => p.2.transportWork).sum
 
 private noncomputable def Value.transportWorkAt
-    (v : Value) (P : BC.PathElems) : Option Nat :=
+    (v : Value) (P : PathElems) : Option Nat :=
   match P with
   | [] => some v.transportWork
   | e :: P =>
@@ -281,7 +281,7 @@ private noncomputable def Value.transportWorkAt
       | _, _ => none
 
 private theorem Read.transportWorkAt
-    {v old : Value} {P : BC.PathElems}
+    {v old : Value} {P : PathElems}
     (h : Read v P old) :
     v.transportWorkAt P = some old.transportWork := by
   induction h with
@@ -366,7 +366,7 @@ private theorem Values.transportWork_set_balance :
           omega
 
 private theorem Write.transportWork_balance
-    {v new out : Value} {P : BC.PathElems}
+    {v new out : Value} {P : PathElems}
     (h : Write v P new out) :
     out.transportWork + (v.transportWorkAt P).getD 0 =
       v.transportWork + new.transportWork := by
@@ -459,7 +459,7 @@ private theorem Write.transportWork_balance
       omega
 
 theorem Value.transportWork_write_balance
-    {v old new out : Value} {P : BC.PathElems}
+    {v old new out : Value} {P : PathElems}
     (hread : Read v P old) (hwrite : Write v P new out) :
     out.transportWork + old.transportWork =
       v.transportWork + new.transportWork := by
@@ -509,7 +509,7 @@ theorem Env.transportWork_update_balance
       exact transportWorkSum_set_balance hget
 
 theorem Env.transportWork_write_balance
-    {Ω Ω' : Env} {π : BC.Path} {old new : Value}
+    {Ω Ω' : Env} {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω') :
     Ω'.transportWork + old.transportWork =

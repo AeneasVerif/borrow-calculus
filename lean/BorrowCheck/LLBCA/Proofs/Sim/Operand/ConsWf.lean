@@ -2,7 +2,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Operand.TupleWf
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx Path PathElem PathElems)
+open BorrowCheck.BC (LftCtx)
 
 /-! # Well-formedness of a folded constructor application
 
@@ -202,7 +202,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     (hcompat : ∀ k (hk : k < vs.length) (hk' : k < τf.length),
       CompatType D vs[k] τf[k])
     (hαs : ∀ α ∈ αs, BC.LftLiveOpt Γ α)
-    (hτargs : ∀ τ ∈ τargs, BCValueAllLive Γ τ)
+    (hτargs : ∀ τ ∈ τargs, τ.AllValidLifetimes Γ)
     (hτargsWf : ∀ τ ∈ τargs, BC.Value.WellFormed D Δ.toBC τ) :
     Env.WellFormedAndLive D Δ Γ
       (Env.consAnon

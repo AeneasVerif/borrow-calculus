@@ -7,7 +7,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx Path PathElem PathElems)
+open BorrowCheck.BC (LftCtx)
 
 private theorem List.take_set_eq_take {α : Type}
     (xs : List α) (i : Nat) (x : α) :
@@ -277,7 +277,7 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
     (hΓ : LftCtxWellFormed Γ) (hclosed : Env.ClosedCycles Ω)
     {σ : BC.Value} {P : BC.Projs}
     {capa : BC.Capa} {τ : BC.Value}
-    {Pi : PathElems}
+    {Pi : BC.PathElems}
     (hacc : BC.Access Γ σ P capa τ Pi) :
     capa = .noShrDeref →
     ∀ (v : Value) (pre : Path),
@@ -287,8 +287,8 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       ToBC v σ →
       ∃ v',
         PlaceEval Γ Ω pre v P .noShrDeref v'
-          ⟨pre.pos, pre.projs ++ Pi⟩ ∧
-        ToBC v' τ ∧ v.UnfoldedPath Pi := by
+          ⟨pre.pos, pre.projs ++ BC.PathElems.toLLBCA Pi⟩ ∧
+        ToBC v' τ ∧ v.UnfoldedPath (BC.PathElems.toLLBCA Pi) := by
   induction hacc with
   | base hP hτ hPi =>
       intro hcapa v pre _ _ hwf hal hto
@@ -465,19 +465,19 @@ theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
 
 theorem access_toBC_noShrDeref {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
-    {τ : BC.Value} {i_r : Nat} {Pi : PathElems}
+    {τ : BC.Value} {i_r : Nat} {Pi : BC.PathElems}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
     (hbc :
       BC.EnvAccess Γ Ω.toBC p .noShrDeref τ
         ⟨i_r, Pi⟩) :
     ∃ v i_l,
-      Place Γ Ω p .noShrDeref v ⟨i_l, Pi⟩ ∧
-      ToBC v τ ∧ Value.AllLive Γ v ∧
-      Env.UnfoldedPath Ω ⟨i_l, Pi⟩ := by
+      Place Γ Ω p .noShrDeref v ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
+      ToBC v τ ∧ Value.AllValidLifetimes Γ v ∧
+      Env.UnfoldedPath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ := by
   cases hbc with
   | base hfind hlook hacc hpath =>
-      simp only [Path.mk.injEq] at hpath
+      simp only [BC.Path.mk.injEq] at hpath
       obtain ⟨hpos, hPi⟩ := hpath
       subst hPi
       obtain ⟨i_l, root, hfind_l, hlook_l, htoEq⟩ :=
@@ -503,7 +503,7 @@ theorem access_toBC_noShrDeref {Δ : TyVarCtx}
           (EnvRead.base hlook_l (.base rfl rfl)) (by simp)
       refine ⟨v, i_l,
         Place.base hfind_l hlook_l (by simpa using hpe),
-        htoV, Value.AllLive.read halRoot hread.toRead, ?_⟩
+        htoV, Value.AllValidLifetimes.read halRoot hread.toRead, ?_⟩
       intro r hr
       have : r = root :=
         Option.some.inj (hr.symm.trans hlook_l)
@@ -513,14 +513,14 @@ theorem access_toBC_noShrDeref {Δ : TyVarCtx}
 theorem envWrite_toBC_noShrDeref
     {Γ : LftCtx} {Ω Ω_l' : Env}
     {Ω_r' : BC.Env} {p : BC.Place}
-    {i_l i_r : Nat} {Pi : PathElems}
+    {i_l i_r : Nat} {Pi : BC.PathElems}
     {v new : Value} {τ nt : BC.Value}
     (hclosed : Env.ClosedCycles Ω)
-    (hpl : Place Γ Ω p .noShrDeref v ⟨i_l, Pi⟩)
+    (hpl : Place Γ Ω p .noShrDeref v ⟨i_l, BC.PathElems.toLLBCA Pi⟩)
     (hacc :
       BC.EnvAccess Γ Ω.toBC p .noShrDeref τ
         ⟨i_r, Pi⟩)
-    (hwrite : EnvWrite Ω ⟨i_l, Pi⟩ new Ω_l')
+    (hwrite : EnvWrite Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ new Ω_l')
     (hwriteBC :
       BC.EnvWrite Ω.toBC ⟨i_r, Pi⟩ nt Ω_r')
     (htoNew : ToBC new nt)
@@ -528,7 +528,7 @@ theorem envWrite_toBC_noShrDeref
     Ω_l'.toBC = Ω_r' := by
   cases hacc with
   | @base i_r₀ σ Pi₀ hfind_r hlook_r haccInner hpath =>
-      simp only [Path.mk.injEq] at hpath
+      simp only [BC.Path.mk.injEq] at hpath
       obtain ⟨hir, hPi⟩ := hpath
       subst hir
       subst hPi
@@ -1223,7 +1223,7 @@ theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
             (hwf.wellTyped_of_envRead hrootRead).subtype hwf.declsWf
               hrootSub
           have halOut : out.AllValidLifetimes Γ :=
-            Value.AllLive.write
+            Value.AllValidLifetimes.write
               (hwf.allLive_of_envRead hrootRead)
               hwriteValue
               ⟨by simpa [BC.LftLiveOpt] using hα, hal_l⟩
@@ -1311,7 +1311,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
           have hwfOut : out.WellFormed D Δ Γ :=
             (hwf.wellTyped_of_envRead hrootRead).subtype hwf.declsWf hrootSub
           have halOut : out.AllValidLifetimes Γ :=
-            Value.AllLive.write
+            Value.AllValidLifetimes.write
               (hwf.allLive_of_envRead hrootRead)
               hwriteValue
               ⟨by simpa [BC.LftLiveOpt] using hα, hal_l⟩

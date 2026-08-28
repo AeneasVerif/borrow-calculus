@@ -183,7 +183,7 @@ theorem LftCtxWellFormed.endLifetimesCtx
       hdead
   exact ⟨hmapLe, hmapDead⟩
 theorem EnvRead.write_exists
-    {Ω : Env} {π : BC.Path} {old new : Value}
+    {Ω : Env} {π : Path} {old new : Value}
     (hread : EnvRead Ω π old) :
     ∃ Ω', EnvWrite Ω π new Ω' := by
   cases hread with

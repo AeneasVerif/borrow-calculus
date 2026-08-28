@@ -1,5 +1,5 @@
 #import "../helpers.typ": *
-== Lifetimes
+== Lifetimes <sec-lifetimes>
 
 *Lifetime context* $Gamma$: a structure containing a set of live lifetimes
 (e.g., $alpha$), a set of frozen lifetimes (frozen lifetimes are lifetimes
@@ -78,3 +78,68 @@ The following judgement assesses whether a lifetime is dead or not, as well as c
   ),
   caption: [Dead lifetime rules],
 ) <fig-dead-lifetime>
+
+#v(1em)
+
+=== Liveness, validity, and types with all-valid lifetimes <sec-all-live>
+
+*Definition (liveness):* $#jlftlive($Gamma$, $alpha^?$)$ states that the
+lifetime $alpha^?$ is *live* under $Gamma$. It is defined on *optional*
+lifetimes, so both $#jlftlive($Gamma$, $alpha$)$ and
+$#jlftlive($Gamma$, $alpha^?$)$ are meaningful:
+$
+  #jlftlive($Gamma$, $emptyset$) &::= bot \
+  #jlftlive($Gamma$, $alpha$) &::= alpha in Gamma."live"
+    quad #text(style: "italic")[($alpha$ concrete)]
+$
+Liveness therefore asserts in particular that $alpha^? != emptyset$.
+
+*Definition ($#box[#raw("lft_valid")]$):* an optional lifetime is *valid* when
+it is empty or live:
+$
+#plftvalid($Gamma$, $alpha^?$) ::= (alpha^? = emptyset) or #jlftlive($Gamma$, $alpha^?$).
+$
+Validity and liveness differ exactly at $emptyset$, which is valid but never
+live. The two must not be confused: a borrow or loan whose lifetime has been
+emptied is still well formed, but it is no longer usable.
+
+*Definition (all valid lifetimes):* $#jallvalid($Gamma$, $tau$)$ means that every lifetime
+occurring in the type $tau$ is *valid* under $Gamma$ --- not that it is live,
+since the lifetimes of ended borrows and loans are $emptyset$. It is used as a
+well-formedness premise on the types of freshly created loans, borrows and
+constructor applications (see #link(<fig-operand-eval>)[_Op-Cons_] and
+@fig-rvalue-eval). As everywhere else, the type carried by a $bot$ is only a
+memory-layout witness and is *not* inspected.
+$
+  #jallvalid($Gamma$, $tau_"lit"$) &::= top \
+  #jallvalid($Gamma$, $a$) &::= top \
+  #jallvalid($Gamma$, $(#ov($tau_i$))$)
+    &::= forall i. #jallvalid($Gamma$, $tau_i$) \
+  #jallvalid($Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$)
+      and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_c$) \
+  #jallvalid($Gamma$, $#tshrb($alpha^?$, $tau$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau$) \
+  #jallvalid($Gamma$, $#tmutl($alpha^?$, $tau$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau$) \
+  #jallvalid($Gamma$, $#tshrl($alpha^?$, $tau$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau$) \
+  #jallvalid($Gamma$, $#tbox($tau$)$) &::= #jallvalid($Gamma$, $tau$) \
+  #jallvalid($Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)
+    &::= forall i. #plftvalid($Gamma$, $alpha^?_i$)
+      and forall j. #jallvalid($Gamma$, $tau_j$) \
+  #jallvalid($Gamma$,
+      $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$)
+    &::= forall i. #plftvalid($Gamma$, $alpha^?_i$)
+      and forall j. #jallvalid($Gamma$, $tau_j$)
+      and forall k. #jallvalid($Gamma$, $upsilon_k$) \
+  #jallvalid($Gamma$, $#tbot($tau$)$) &::= top.
+$
+
+It is lifted to lists of types pointwise, and to environments by
+$
+  #jallvalid($Gamma$, $Omega$)
+  &::= forall (b, tau) in Omega."bindings", #jallvalid($Gamma$, $tau$).
+$
+The environment lifting is what #link(<sec-reorganization>)[_Reorg-Subtype_]
+requires of the environment it produces.

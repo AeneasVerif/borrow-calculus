@@ -17,7 +17,162 @@ BC's `mutLoan` and `derefShrBorrow` cases.
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (PathElem PathElems Path)
+@[simp] theorem Path.append_pos (π : Path) (pe : PathElems) :
+    (π ++ pe).pos = π.pos := rfl
+
+@[simp] theorem Path.append_projs (π : Path) (pe : PathElems) :
+    (π ++ pe).projs = π.projs ++ pe := rfl
+
+/-! ### The injection `ι` of BC paths into LLBC^α paths
+
+`BC.PathElem.toLLBCA` is `ι` of the reference. Its image consists exactly of the four BC
+productions, which is what makes `bot`, `var` and `cycle` impossible in a path produced by a
+BC judgement — no induction on the derivation required. -/
+
+@[simp] theorem _root_.BorrowCheck.BC.PathElem.toLLBCA_deref :
+    BC.PathElem.deref.toLLBCA = PathElem.deref := rfl
+
+@[simp] theorem _root_.BorrowCheck.BC.PathElem.toLLBCA_loan :
+    BC.PathElem.loan.toLLBCA = PathElem.loan := rfl
+
+@[simp] theorem _root_.BorrowCheck.BC.PathElem.toLLBCA_field (i : Nat) :
+    (BC.PathElem.field i).toLLBCA = PathElem.field i := rfl
+
+@[simp] theorem _root_.BorrowCheck.BC.PathElems.toLLBCA_nil :
+    BC.PathElems.toLLBCA [] = [] := rfl
+
+@[simp] theorem _root_.BorrowCheck.BC.PathElems.toLLBCA_cons
+    (e : BC.PathElem) (Pi : BC.PathElems) :
+    BC.PathElems.toLLBCA (e :: Pi) = e.toLLBCA :: BC.PathElems.toLLBCA Pi := rfl
+
+@[simp] theorem _root_.BorrowCheck.BC.PathElems.toLLBCA_append
+    (Pi Pi' : BC.PathElems) :
+    BC.PathElems.toLLBCA (Pi ++ Pi')
+      = BC.PathElems.toLLBCA Pi ++ BC.PathElems.toLLBCA Pi' := by
+  simp [BC.PathElems.toLLBCA]
+
+@[simp] theorem _root_.BorrowCheck.BC.PathElems.toLLBCA_eq_nil_iff
+    {Pi : BC.PathElems} : BC.PathElems.toLLBCA Pi = [] ↔ Pi = [] := by
+  cases Pi with
+  | nil => simp
+  | cons e Pi => simp
+
+@[simp] theorem _root_.BorrowCheck.BC.Path.toLLBCA_pos (π : BC.Path) :
+    π.toLLBCA.pos = π.pos := rfl
+
+@[simp] theorem _root_.BorrowCheck.BC.Path.toLLBCA_projs (π : BC.Path) :
+    π.toLLBCA.projs = BC.PathElems.toLLBCA π.projs := rfl
+
+@[simp] theorem _root_.BorrowCheck.BC.Path.toLLBCA_mk (pos : Nat) (Pi : BC.PathElems) :
+    (BC.Path.mk pos Pi).toLLBCA = ⟨pos, BC.PathElems.toLLBCA Pi⟩ := rfl
+
+@[simp] theorem _root_.BorrowCheck.BC.Path.toLLBCA_append
+    (π : BC.Path) (pe : BC.PathElems) :
+    (π ++ pe).toLLBCA = π.toLLBCA ++ BC.PathElems.toLLBCA pe := by
+  obtain ⟨pos, projs⟩ := π
+  show (⟨pos, BC.PathElems.toLLBCA (projs ++ pe)⟩ : Path)
+      = ⟨pos, BC.PathElems.toLLBCA projs ++ BC.PathElems.toLLBCA pe⟩
+  rw [BC.PathElems.toLLBCA_append]
+
+/-- `ι` is injective on single projections. -/
+theorem _root_.BorrowCheck.BC.PathElem.toLLBCA_injective {e e' : BC.PathElem}
+    (h : e.toLLBCA = e'.toLLBCA) : e = e' := by
+  cases e with
+  | deref =>
+      cases e' with
+      | deref => rfl
+      | loan => simp [BC.PathElem.toLLBCA] at h
+      | field i => simp [BC.PathElem.toLLBCA] at h
+  | loan =>
+      cases e' with
+      | deref => simp [BC.PathElem.toLLBCA] at h
+      | loan => rfl
+      | field i => simp [BC.PathElem.toLLBCA] at h
+  | field i =>
+      cases e' with
+      | deref => simp [BC.PathElem.toLLBCA] at h
+      | loan => simp [BC.PathElem.toLLBCA] at h
+      | field j => simpa [BC.PathElem.toLLBCA] using h
+
+/-- `ι` is injective on projection sequences. -/
+theorem _root_.BorrowCheck.BC.PathElems.toLLBCA_injective {Pi Pi' : BC.PathElems}
+    (h : BC.PathElems.toLLBCA Pi = BC.PathElems.toLLBCA Pi') : Pi = Pi' := by
+  induction Pi generalizing Pi' with
+  | nil =>
+      cases Pi' with
+      | nil => rfl
+      | cons e' Pi' => simp at h
+  | cons e Pi ih =>
+      cases Pi' with
+      | nil => simp at h
+      | cons e' Pi' =>
+          obtain ⟨he, hPi⟩ := List.cons.inj h
+          exact congrArg₂ _ (BC.PathElem.toLLBCA_injective he) (ih hPi)
+
+/-- `ι` is injective on paths: `ι(·) : Π → Π^α` is a total injection, as the reference
+    states. -/
+theorem _root_.BorrowCheck.BC.Path.toLLBCA_injective {π π' : BC.Path}
+    (h : π.toLLBCA = π'.toLLBCA) : π = π' := by
+  obtain ⟨pos, projs⟩ := π
+  obtain ⟨pos', projs'⟩ := π'
+  obtain ⟨hpos, hprojs⟩ := Path.mk.injEq .. ▸ h
+  exact congrArg₂ _ hpos (BC.PathElems.toLLBCA_injective hprojs)
+
+/-- Membership transfers along `ι` in both directions. -/
+@[simp] theorem _root_.BorrowCheck.BC.PathElems.mem_toLLBCA
+    {e : BC.PathElem} {Pi : BC.PathElems} :
+    e.toLLBCA ∈ BC.PathElems.toLLBCA Pi ↔ e ∈ Pi := by
+  constructor
+  · intro h
+    obtain ⟨e', hmem, he⟩ := List.mem_map.mp h
+    exact BC.PathElem.toLLBCA_injective he ▸ hmem
+  · intro h
+    exact List.mem_map.mpr ⟨e, h, rfl⟩
+
+/-- No BC projection is mapped to `bot`. -/
+theorem _root_.BorrowCheck.BC.PathElem.toLLBCA_ne_bot (e : BC.PathElem) :
+    e.toLLBCA ≠ PathElem.bot := by
+  cases e with
+  | deref => simp [BC.PathElem.toLLBCA]
+  | loan => simp [BC.PathElem.toLLBCA]
+  | field i => simp [BC.PathElem.toLLBCA]
+
+/-- No BC projection is mapped to `var`. -/
+theorem _root_.BorrowCheck.BC.PathElem.toLLBCA_ne_var (e : BC.PathElem) :
+    e.toLLBCA ≠ PathElem.var := by
+  cases e with
+  | deref => simp [BC.PathElem.toLLBCA]
+  | loan => simp [BC.PathElem.toLLBCA]
+  | field i => simp [BC.PathElem.toLLBCA]
+
+/-- No BC projection is mapped to `cycle`. -/
+theorem _root_.BorrowCheck.BC.PathElem.toLLBCA_ne_cycle (e : BC.PathElem) :
+    e.toLLBCA ≠ PathElem.cycle := by
+  cases e with
+  | deref => simp [BC.PathElem.toLLBCA]
+  | loan => simp [BC.PathElem.toLLBCA]
+  | field i => simp [BC.PathElem.toLLBCA]
+
+/-- A BC path never mentions `bot`: it is not in the image of `ι`. -/
+@[simp] theorem _root_.BorrowCheck.BC.PathElems.bot_not_mem_toLLBCA
+    (Pi : BC.PathElems) : PathElem.bot ∉ BC.PathElems.toLLBCA Pi := by
+  intro h
+  obtain ⟨e, -, he⟩ := List.mem_map.mp h
+  exact BC.PathElem.toLLBCA_ne_bot e he
+
+/-- A BC path never mentions `var`: it is not in the image of `ι`. -/
+@[simp] theorem _root_.BorrowCheck.BC.PathElems.var_not_mem_toLLBCA
+    (Pi : BC.PathElems) : PathElem.var ∉ BC.PathElems.toLLBCA Pi := by
+  intro h
+  obtain ⟨e, -, he⟩ := List.mem_map.mp h
+  exact BC.PathElem.toLLBCA_ne_var e he
+
+/-- A BC path never mentions `cycle`: it is not in the image of `ι`. -/
+@[simp] theorem _root_.BorrowCheck.BC.PathElems.cycle_not_mem_toLLBCA
+    (Pi : BC.PathElems) : PathElem.cycle ∉ BC.PathElems.toLLBCA Pi := by
+  intro h
+  obtain ⟨e, -, he⟩ := List.mem_map.mp h
+  exact BC.PathElem.toLLBCA_ne_cycle e he
 
 /-! ### A. Prefix characterization -/
 
@@ -1216,7 +1371,7 @@ def Env.UnfoldedPath (Ω : Env) (π : Path) : Prop :=
 
 /-- Disjointness is preserved by dropping a shared head element. -/
 theorem PathElems.disjoint_cons {e : PathElem} {P P' : PathElems}
-    (hd : BC.PathElems.Disjoint (e :: P) (e :: P')) : BC.PathElems.Disjoint P P' :=
+    (hd : PathElems.Disjoint (e :: P) (e :: P')) : PathElems.Disjoint P P' :=
   ⟨fun h => hd.1 (List.cons_prefix_cons.mpr ⟨rfl, h⟩),
    fun h => hd.2 (List.cons_prefix_cons.mpr ⟨rfl, h⟩)⟩
 
@@ -1906,7 +2061,7 @@ theorem Read.mutBorrow_paths_eq_of_comparable_trace
         hsuffixRead hsuffix htraceSuffix).elim
 
 /-- Writing at a path does not affect a read at a disjoint path (value level). -/
-theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems} (hw : Write v π nt out) (hd : BC.PathElems.Disjoint π π') :
+theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems} (hw : Write v π nt out) (hd : PathElems.Disjoint π π') :
     Read out π' r ↔ Read v π' r := by
   induction hw generalizing π' r with
   | base hp _ => subst hp; exact absurd List.nil_prefix hd.1
@@ -2119,7 +2274,7 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems} (hw 
 
 /-- Writing at `p` does not affect a read at a disjoint path `p'`. -/
 theorem EnvWrite.read_disjoint {nt r : Value} {env env' : Env} {p p' : Path} (hw : EnvWrite env p nt env')
-    (hd : BC.Path.Disjoint p p') : EnvRead env' p' r ↔ EnvRead env p' r := by
+    (hd : Path.Disjoint p p') : EnvRead env' p' r ↔ EnvRead env p' r := by
   obtain ⟨pos, π⟩ := p
   obtain ⟨pos', π'⟩ := p'
   cases hw with
@@ -2127,7 +2282,7 @@ theorem EnvWrite.read_disjoint {nt r : Value} {env env' : Env} {p p' : Path} (hw
       subst henv
       by_cases hpos : pos = pos'
       · subst hpos
-        have hdπ : BC.PathElems.Disjoint π π' :=
+        have hdπ : PathElems.Disjoint π π' :=
           ⟨fun h => hd.1 ⟨rfl, h⟩, fun h => hd.2 ⟨rfl, h⟩⟩
         constructor
         · intro hr

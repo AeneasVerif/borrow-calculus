@@ -469,7 +469,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → Finset LoanId → Val
           vs[k]
           vs'[k]) →
       (∀ (n : Nat), cons' = false → n? = some n →
-        n < (D.lookup T).constructors.length →
+        n < (D.lookup T).constructors.length ∧
         ∀ (τf : List BC.Value), (D.lookup T).fieldTypes n αs' τs' = τf →
           ∀ k (hk : k < vs'.length) (hk' : k < τf.length),
             -- `HasType D Δ Γ vs'[k] τf[k]`, inlined: it is defined after this

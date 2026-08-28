@@ -3,7 +3,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx Path PathElem PathElems LftLive LftGe)
+open BorrowCheck.BC (LftCtx LftLive LftGe)
 
 /-! ### Relocation for a freshly created mutable borrow -/
 
@@ -30,11 +30,11 @@ theorem mutBorrowRelocated_disjoint {i : Nat} {Pi : PathElems}
     {source₀ target₀ source₁ target₁ : Path}
     (h₀ : MutBorrowRelocated i Pi source₀ target₀)
     (h₁ : MutBorrowRelocated i Pi source₁ target₁)
-    (hdisjoint : BC.Path.Disjoint source₀ source₁) :
-    BC.Path.Disjoint target₀ target₁ := by
+    (hdisjoint : Path.Disjoint source₀ source₁) :
+    Path.Disjoint target₀ target₁ := by
   obtain ⟨p₀, P₀⟩ := source₀
   obtain ⟨p₁, P₁⟩ := source₁
-  simp only [BC.Path.Disjoint, BC.Path.IsPrefix] at hdisjoint ⊢
+  simp only [Path.Disjoint, Path.IsPrefix] at hdisjoint ⊢
   rcases h₀ with rfl | ⟨rfl, Q₀, rfl, rfl⟩
   case inl =>
     rcases h₁ with rfl | ⟨hpos, Q₁, hprojs, rfl⟩
@@ -131,7 +131,7 @@ theorem write_read_cases {w w' nt r : Value}
     {Pi R : PathElems}
     (hwrite : Write w Pi nt w')
     (hread : Read w' R r) :
-    (BC.PathElems.Disjoint Pi R ∧ Read w R r) ∨
+    (PathElems.Disjoint Pi R ∧ Read w R r) ∨
     (∃ suffix, R = Pi ++ suffix ∧ Read nt suffix r) ∨
     (∃ suffix, Pi = R ++ suffix ∧ suffix ≠ [] ∧
       ∃ mid, Read w R mid ∧ Write mid suffix nt r) := by
@@ -223,7 +223,7 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
             · exact (hnd.2.2.2.2.2 T n? cns αs τs vs hx).elim
             · exact (hnd.2.2.2.2.1 α value hx).elim
       · have hdisjoint :
-            BC.Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
+            Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
           ⟨fun h => hprefix h.2,
             fun h => hprefix' h.2⟩
         exact ⟨⟨i + 1, S⟩, Or.inl rfl,
@@ -231,7 +231,7 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
             ((EnvWrite.read_disjoint hwrite
               hdisjoint).mpr hread)⟩
   · have hdisjoint :
-        BC.Path.Disjoint ⟨i, Pi⟩ ⟨j, S⟩ :=
+        Path.Disjoint ⟨i, Pi⟩ ⟨j, S⟩ :=
       ⟨fun h => hj h.1.symm, fun h => hj h.1⟩
     exact ⟨⟨j + 1, S⟩, Or.inl rfl,
       (consAnon_envRead_succ).mpr
@@ -403,7 +403,7 @@ theorem mutBorrowReloc_out_mutBorrow
                       (Env.lookup_update_self hlook)
                       (Write.readback hwriteOuter))⟩
       · have hdisjoint :
-            BC.Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
+            Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
           ⟨fun h => hprefix h.2,
             fun h => hprefix' h.2⟩
         exact ⟨⟨i + 1, S⟩, current,
@@ -412,7 +412,7 @@ theorem mutBorrowReloc_out_mutBorrow
             ((EnvWrite.read_disjoint hwrite
               hdisjoint).mpr hread)⟩
   · have hdisjoint :
-        BC.Path.Disjoint ⟨i, Pi⟩ ⟨j, S⟩ :=
+        Path.Disjoint ⟨i, Pi⟩ ⟨j, S⟩ :=
       ⟨fun h => hj h.1.symm, fun h => hj h.1⟩
     exact ⟨⟨j + 1, S⟩, current,
       Or.inl rfl,
@@ -879,7 +879,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hpl : Place Γ Ω p .mut v_c ⟨i, Pi⟩)
     (hto : ToBC v_c τ_c)
-    (hwfτ : BC.Value.AllLive Γ τ_p)
+    (hwfτ : BC.Value.AllValidLifetimes Γ τ_p)
     (hcompat : BC.Compat D τ_p τ_c)
     (hα : LftLive Γ α)
     (hβ : LftLive Γ β)
@@ -930,7 +930,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
           have hwfCurrent : v_c.WellFormed D Δ Γ :=
             hwfOld.read hreadV.toRead
           have halCurrent : v_c.AllValidLifetimes Γ :=
-            Value.AllLive.read halOld hreadV.toRead
+            Value.AllValidLifetimes.read halOld hreadV.toRead
           have hwfτp : BC.Value.WellFormed D Δ.toBC τ_p :=
             (BC.Compat.wellFormed_iff hwf.declsWf hcompat).mpr
               (hto.toBC_eq ▸ hwfCurrent.toBC)
@@ -954,7 +954,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             hwfOld.write_pres hwriteValue hreadV
               hwfLoan hshape hnoBot (hpath old hlook)
           have halOut : out.AllValidLifetimes Γ :=
-            Value.AllLive.write halOld hwriteValue halLoan
+            Value.AllValidLifetimes.write halOld hwriteValue halLoan
           have hwfHead :
               Value.WellFormed D Δ Γ
                 (.mutBorrow ℓ α (some β) τ_p v_c) := by

@@ -203,7 +203,7 @@ theorem Values.NoHardShrBorrow.get {Alpha : Finset Lifetime}
 
 theorem Value.NoHardShrBorrow.read
     {Alpha : Finset Lifetime} {v r : Value}
-    {Q : BC.PathElems}
+    {Q : PathElems}
     (h : v.NoHardShrBorrow Alpha)
     (hread : Read v Q r) :
     r.NoHardShrBorrow Alpha := by

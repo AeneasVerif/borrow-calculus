@@ -48,10 +48,10 @@ theorem List.mem_of_mem_set_named
           · exact Or.inr (ih hget hmem)
 
 theorem Env.AnonDroppable.write_place {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
-    {p : BC.Place} {v nv : Value} {π : BC.Path}
+    {p : BC.Place} {v nv : Value} {π : Path}
     (hdrop : Env.AnonDroppable D Δ Γ Ω)
     (hpl : Place Γ Ω p .mut v π)
-    (hnc : BC.PathElem.cycle ∉ π.projs)
+    (hnc : PathElem.cycle ∉ π.projs)
     (hwr : EnvWrite Ω π nv Ω') :
     Env.AnonDroppable D Δ Γ Ω' := by
   cases hpl with
@@ -109,7 +109,8 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   obtain ⟨v, i_l, hpl_base, hto, hal, hup⟩ :=
     access_toBC_mut_held hwf hclosed.tail_consAnonList hacc
   have hpl := place_mut_lift (held := held) hpl_base
-  have hnc : BC.PathElem.cycle ∉ Pi := hacc.cycle_not_mem
+  have hnc : PathElem.cycle ∉ BC.PathElems.toLLBCA Pi :=
+    BC.PathElems.cycle_not_mem_toLLBCA Pi
   have hwf_v : v.WellFormed D Δ Γ := place_wellFormed hwf.bindingsWf hpl
   have hmv_v : Moveable D Δ (Env.consAnonList held Ω) v :=
     toBC_moveable hwf hwf.tyVarsMove (place_envRead hpl) hwf_v hal hto hmv
@@ -131,7 +132,8 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   refine ⟨Ω', v,
     EvalOp.move rfl hpl hmv_v hto (.refl rfl) hwl, ?_, ?_, hto⟩
   · refine ⟨⟨wf_move_relocate hwf hpl hto hwl
-      (Env.UnfoldedPath.consAnonList (held := held) hup) hacc.bot_not_mem hnc,
+      (Env.UnfoldedPath.consAnonList (held := held) hup)
+      (BC.PathElems.bot_not_mem_toLLBCA Pi) hnc,
       hanon.write_place hpl_base hnc hwl_base⟩, ?_⟩
     intro π_l vis ℓ α τ_f τs hread
     exact Env.ClosedCycles.movePlace hclosed hpl hnc hwl
@@ -139,10 +141,10 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   · simpa using hto_env
 
 private theorem consAnon_shrBorrow_read
-    {Ω : Env} {head r : Value} {π : BC.Path}
+    {Ω : Env} {head r : Value} {π : Path}
     (hread : EnvRead (Env.consAnon head Ω) π r) :
     (π.pos = 0 ∧ Read head π.projs r) ∨
-    ∃ ρ : BC.Path,
+    ∃ ρ : Path,
       π = ⟨ρ.pos + 1, ρ.projs⟩ ∧ EnvRead Ω ρ r := by
   obtain ⟨i, Q⟩ := π
   cases i with
@@ -162,11 +164,11 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
       (.shrBorrow ℓ P α₀ τ₀ α τ))
     (hal : Value.AllValidLifetimes Γ
       (.shrBorrow ℓ P α₀ τ₀ α τ))
-    (hmatch : ∃ (π_l π' : BC.Path) (β : Option Lifetime)
+    (hmatch : ∃ (π_l π' : Path) (β : Option Lifetime)
       (v_l v' : Value),
       EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧
       BC.LftLe Γ (some α₀) β ∧
-      PlaceEval Γ Ω (π_l ++ [BC.PathElem.loan])
+      PlaceEval Γ Ω (π_l ++ [PathElem.loan])
         v_l P (.deref α₀) v' π' ∧
       SharedSubtypeVT D Δ Γ v' τ₀) :
     Env.WellFormedAndLive D Δ Γ
@@ -281,7 +283,7 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
                 (Env.consAnon
                   (Value.shrBorrow k Q β₀ σ₀ β σ) Ω)
                 ⟨π_l.pos + 1,
-                  π_l.projs ++ [BC.PathElem.loan]⟩
+                  π_l.projs ++ [PathElem.loan]⟩
                 v_l Q (.deref β₀) v' (shiftPath π')
               simpa [shiftPath] using hpe',
             hshared⟩
@@ -308,7 +310,7 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
         by
           change PlaceEval Γ (Env.consAnon head Ω)
             ⟨π_l.pos + 1,
-              π_l.projs ++ [BC.PathElem.loan]⟩
+              π_l.projs ++ [PathElem.loan]⟩
             v_l Q (.deref β₀) v' (shiftPath π')
           simpa [head, shiftPath] using
             hpe.consAnon (v₀ := head),
@@ -324,9 +326,9 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     is (or contains) a `CML`.  This is what keeps the `Env.ClosedCycles`
     bookkeeping of `Value.exactCopy` / `Value.sharedCopy` trivial when a partial
     tuple of copies is pushed onto the environment. -/
-theorem Copy.noCyclicMutLoan {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
-    (h : Copy Δ Γ v v') :
-    ∀ {Q : BC.PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v v' : Value} (h : Copy D Δ Γ v v') :
+    ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       ¬ Read v' Q (.cyclicMutLoan vis ℓ α τ_f τs) := by
   induction h with
@@ -367,8 +369,8 @@ theorem Copy.noCyclicMutLoan {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
   | deadMutBorrowSkip _ _ ih | deadShrBorrowSkip _ _ ih | botSkip _ _ ih =>
       exact ih
 
-theorem Copy.closedCycles {Δ : TyVarCtx} {Γ : LftCtx} {v v' : Value}
-    (h : Copy Δ Γ v v') : Value.ClosedCycles v' :=
+theorem Copy.closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {v v' : Value} (h : Copy D Δ Γ v v') : Value.ClosedCycles v' :=
   Value.ClosedCycles.of_noCyclicMutLoan h.noCyclicMutLoan
 
 theorem Env.ClosedCycles.mem_consAnonList {Ω : Env} :
@@ -386,7 +388,7 @@ def Value.ExactCopyResult
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (source : Value)
     (targetTy : BC.Value) : Prop :=
   ∃ target : Value,
-    Copy Δ Γ source target ∧
+    Copy D Δ Γ source target ∧
     ToBC target targetTy ∧
     Env.WellFormedAndLive D Δ Γ (Env.consAnon target Ω)
 
@@ -394,7 +396,7 @@ def Value.ExactCopyFrozenResult
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (source : Value)
     (targetTy : BC.Value) : Prop :=
   ∃ target : Value,
-    Copy Δ Γ source target ∧
+    Copy D Δ Γ source target ∧
     ToBC target targetTy ∧
     (source.Frozen Γ → target.Frozen Γ) ∧
     Env.WellFormedAndLive D Δ Γ (Env.consAnon target Ω)
@@ -675,11 +677,11 @@ private theorem ToBC.frozenDeep
     entered through a `cycle` projection, so a `cycle`-free read never lands on
     one. -/
 theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
+    {Γ : LftCtx} {Ω : Env} {ρ : Path}
     {v : Value} {τ τ' : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
-    (hnc : BC.PathElem.cycle ∉ ρ.projs)
+    (hnc : PathElem.cycle ∉ ρ.projs)
     (hread : EnvRead Ω ρ v)
     (hto : ToBC v τ)
     (hcp : BC.Copy Δ.toBC τ τ')
@@ -850,7 +852,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           hwf.sbToSl hread
         let copied :=
           Value.shrBorrow ℓ P α τ (some α) τ
-        have hcopy : Copy Δ Γ
+        have hcopy : Copy D Δ Γ
             v copied :=
           .shrBorrow hvalue rfl hwt.2.1 hwt.1
         have hwtCopied : copied.WellFormed D Δ Γ :=
@@ -905,7 +907,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           ∃ outs : List Value,
             outs.length = i ∧
             (∀ j (hj : j < i) (hjOut : j < outs.length),
-              Copy Δ Γ (vs.get ⟨j, by omega⟩)
+              Copy D Δ Γ (vs.get ⟨j, by omega⟩)
                 (outs.get ⟨j, hjOut⟩)) ∧
             (∀ j (hj : j < i) (hjOut : j < outs.length),
               ToBC (outs.get ⟨j, hjOut⟩)
@@ -1037,7 +1039,7 @@ private theorem BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCtx}
     (hΓ : LftCtxWellFormed Γ)
     (hnotDead : ¬ BC.LftDead Γ α)
     (hsub : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α τ) σ)
-    (hal : BC.Value.AllLive Γ σ)
+    (hal : BC.Value.AllValidLifetimes Γ σ)
     (hcp : BC.Copy Δ.toBC σ σ') :
     False := by
   cases hsub with
@@ -1090,10 +1092,10 @@ decreasing_by
   simp
   omega
 
-private theorem BC.Values.AllLive.get {Γ : LftCtx}
+private theorem BC.Values.AllValidLifetimes.get {Γ : LftCtx}
     {τs : List BC.Value}
-    (h : BC.Values.AllLive Γ τs) (i : Nat) (hi : i < τs.length) :
-    BC.Value.AllLive Γ τs[i] := by
+    (h : BC.Values.AllValidLifetimes Γ τs) (i : Nat) (hi : i < τs.length) :
+    BC.Value.AllValidLifetimes Γ τs[i] := by
   induction τs generalizing i with
   | nil => simp at hi
   | cons τ τs ih =>
@@ -1113,15 +1115,15 @@ private theorem BC.Values.AllLive.get {Γ : LftCtx}
     recursive call below extends the read path by a non-`cycle` element, so the
     hypothesis is genuinely inductive. -/
 theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {ρ : BC.Path}
+    {Γ : LftCtx} {Ω : Env} {ρ : Path}
     {v : Value} {τ τ' : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
-    (hnc : BC.PathElem.cycle ∉ ρ.projs)
+    (hnc : PathElem.cycle ∉ ρ.projs)
     (hread : EnvRead Ω ρ v)
-    (hal : Value.AllLive Γ v)
+    (hal : Value.AllValidLifetimes Γ v)
     (hrel : SharedSubtypeVT D Δ Γ v τ)
-    (halτ : BC.Value.AllLive Γ τ)
+    (halτ : BC.Value.AllValidLifetimes Γ τ)
     (hcp : BC.Copy Δ.toBC τ τ') :
     Value.ExactCopyResult D Δ Γ Ω v τ' := by
   induction hrel generalizing Ω ρ τ' with
@@ -1174,7 +1176,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
               ∃ outs : List Value,
                 outs.length = i ∧
                 (∀ j (hj : j < i) (hjOut : j < outs.length),
-                  Copy Δ Γ' (vs.get ⟨j, by omega⟩)
+                  Copy D Δ Γ' (vs.get ⟨j, by omega⟩)
                     (outs.get ⟨j, hjOut⟩)) ∧
                 (∀ j (hj : j < i) (hjOut : j < outs.length),
                   ToBC (outs.get ⟨j, hjOut⟩)
@@ -1215,7 +1217,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
                 obtain ⟨out, hcopyOne, htoOne, hwfOne⟩ :=
                   ih i hiVs hwfOut hclosedOut (by simpa using hnc) hreadHeld
                     (Values.AllValidLifetimes.get hal i hiVs)
-                    (BC.Values.AllLive.get halτ i (by omega))
+                    (BC.Values.AllValidLifetimes.get halτ i (by omega))
                     (hcopies i (by omega))
                 refine ⟨outs ++ [out], by simp [hlenOut],
                   ?_, ?_, ?_⟩
@@ -1259,7 +1261,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           subst_vars
           let copied :=
             Value.shrBorrow ℓ P δ τ (some δ) τ
-          have hcopy : Copy Δ Γ'
+          have hcopy : Copy D Δ Γ'
               (.shrBorrow ℓ P α₀ τ₀ α τ_b) copied :=
             .shrBorrow rfl rfl hshared hge
           have hwfτb :
@@ -1489,11 +1491,11 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
     statement is believed true; and every theorem reaching it already depends on
     `sorryAx` through `access_shared` itself, so it adds no new dependency. -/
 private theorem access_shared_cycleFreeRead {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω : Env} {p : BC.Place} {v : Value} {π : BC.Path}
+    {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
     (hpl : Place Γ Ω p .immut v π) :
-    ∃ ρ, EnvRead Ω ρ v ∧ BC.PathElem.cycle ∉ ρ.projs := by
+    ∃ ρ, EnvRead Ω ρ v ∧ PathElem.cycle ∉ ρ.projs := by
   sorry
 
 theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
@@ -1511,7 +1513,7 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   obtain ⟨v, π', ρ, hpl, hrel, hread, hal⟩ :=
     access_shared hwf haccFull
   obtain ⟨i, Pi⟩ := π
-  have halτ : BC.Value.AllLive Γ τ :=
+  have halτ : BC.Value.AllValidLifetimes Γ τ :=
     access_toBC_allLive hwf haccFull
   obtain ⟨ρ₀, hread₀, hnc⟩ :=
     access_shared_cycleFreeRead hwf hclosed hpl

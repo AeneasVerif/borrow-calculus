@@ -32,10 +32,10 @@ abbrev Value.FieldsLive (Γ : LftCtx) (v : Value) : Prop :=
   Value.AllValidLifetimes Γ v
 
 abbrev BCValueFieldsLive (Γ : LftCtx) (τ : BC.Value) : Prop :=
-  BC.Value.AllLive Γ τ
+  BC.Value.AllValidLifetimes Γ τ
 
-theorem BC.Value.AllLive.fieldsLive {Γ : LftCtx} {τ : BC.Value}
-    (h : τ.AllLive Γ) : BCValueFieldsLive Γ τ := by
+theorem BC.Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {τ : BC.Value}
+    (h : τ.AllValidLifetimes Γ) : BCValueFieldsLive Γ τ := by
   exact h
 
 theorem ToBC.fieldsLive {Γ : LftCtx} {v : Value} {τ : BC.Value}
@@ -43,8 +43,8 @@ theorem ToBC.fieldsLive {Γ : LftCtx} {v : Value} {τ : BC.Value}
     BCValueFieldsLive Γ τ :=
   toBC_allLive h hto
 
-theorem Value.AllLive.fieldsLive {Γ : LftCtx} {v : Value}
-    (h : v.AllLive Γ) : v.FieldsLive Γ :=
+theorem Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {v : Value}
+    (h : v.AllValidLifetimes Γ) : v.FieldsLive Γ :=
   h
 
 def Value.Retargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -53,7 +53,7 @@ def Value.Retargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   ∃ target : Value,
     Subtype D Δ Γ Λ source target ∧
     ToBC target targetTy ∧
-    Value.AllLive Γ target ∧
+    Value.AllValidLifetimes Γ target ∧
     Value.WellFormed D Δ Γ target ∧
     target.MutLoanLinked D Δ Γ ∧
     target.MutBorrowLinked D Δ Γ Ω ∧
@@ -72,7 +72,7 @@ def Value.CoreRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env
 
 theorem Env.WellFormedAndLive.wellTyped_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : BC.Path} {v : Value}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
     (hread : EnvRead Ω π v) : Value.WellFormed D Δ Γ v := by
   cases hread with
   | base hlook hinner =>
@@ -83,11 +83,11 @@ theorem Env.WellFormedAndLive.wellTyped_of_envRead {Δ : TyVarCtx}
 
 theorem Env.WellFormedAndLive.allLive_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : BC.Path} {v : Value}
-    (hread : EnvRead Ω π v) : Value.AllLive Γ v :=
+    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
+    (hread : EnvRead Ω π v) : Value.AllValidLifetimes Γ v :=
   h.allLive_read hread
 
-theorem EnvRead.loanSet_subset {Ω : Env} {ρ : BC.Path} {v : Value}
+theorem EnvRead.loanSet_subset {Ω : Env} {ρ : Path} {v : Value}
     (h : EnvRead Ω ρ v) : v.loanSet ⊆ Ω.loanSet := by
   intro ℓ hmem
   have hmem' : ℓ ∈ v.loans := by
@@ -111,7 +111,7 @@ theorem Value.WellFormed.mutLoanLinked {Δ : TyVarCtx}
 
 theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : BC.Path} {v : Value}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
     v.MutBorrowLinked D Δ Γ Ω := by
   intro Q ℓ α_b₀ α_b τ_p v_c hr
@@ -121,7 +121,7 @@ theorem Env.WellFormedAndLive.mutBorrowLinked_of_envRead {Δ : TyVarCtx}
 
 theorem Env.WellFormedAndLive.sharedBorrowLinked_of_envRead {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : BC.Path} {v : Value}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
     v.SharedBorrowLinked D Δ Γ Ω := by
   intro Q ℓ P α₀ τ₀ α τ hr

@@ -5,7 +5,53 @@ import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (PathElem PathElems Path Proj Projs)
+open BorrowCheck.BC (Proj Projs)
+
+/-! ### Path projections
+
+LLBC^α has its *own* category of path projections `Π^α`: it repeats BC's four productions and
+adds three of its own (`bot`, `var`, `cycle`). BC paths are injected into it by `ι`
+(`PathElem.toLLBCA` below); there is no map in the other direction, because BC *produces*
+paths and LLBC^α *consumes* them. -/
+
+inductive PathElem where
+  | deref : PathElem
+  | loan : PathElem
+  /-- Dive into a virtual bottom. -/
+  | bot : PathElem
+  /-- Dive into a type-variable wrapper. -/
+  | var : PathElem
+  /-- Dive into a cyclic mutable borrow. -/
+  | cycle : PathElem
+  | field : Nat → PathElem
+  deriving DecidableEq, Inhabited
+
+abbrev PathElems := List PathElem
+
+structure Path where
+  pos : Nat
+  projs : PathElems
+  deriving DecidableEq, Inhabited
+
+/-- Extend a path with further projections: `π ++ pe = ⟨π.pos, π.projs ++ pe⟩`. -/
+instance : HAppend Path PathElems Path where
+  hAppend π pe := ⟨π.pos, π.projs ++ pe⟩
+
+/-- `ι` on a single projection: every BC projection has an identically named LLBC^α
+    counterpart. `bot`, `var` and `cycle` are not in the image, which is why a BC path can
+    never mention them. -/
+def _root_.BorrowCheck.BC.PathElem.toLLBCA : BC.PathElem → PathElem
+  | .deref => .deref
+  | .loan => .loan
+  | .field i => .field i
+
+/-- `ι` on a projection sequence. -/
+def _root_.BorrowCheck.BC.PathElems.toLLBCA (Pi : BC.PathElems) : PathElems :=
+  Pi.map BC.PathElem.toLLBCA
+
+/-- `ι` on a path: `ι(⟨i, Π⟩) = ⟨i, ι(Π)⟩`. -/
+def _root_.BorrowCheck.BC.Path.toLLBCA (π : BC.Path) : Path :=
+  ⟨π.pos, BC.PathElems.toLLBCA π.projs⟩
 
 /-- LLBC^α access capability. -/
 inductive Capa where
@@ -353,16 +399,38 @@ inductive Place (Γ : BC.LftCtx) (Ω : Env) (place : BC.Place) (k : Capa)
       PlaceEval Γ Ω ⟨i, []⟩ v place.elems k v' π →
       Place Γ Ω place k v' π
 
-/-! ### Path prefixes and disjointness (reused from BC)
+/-! ### Path prefixes and disjointness
 
-The path/projection types are BC's, so LLBC^α proofs reuse BC's `PathElems.Disjoint`,
-`Path.IsPrefix` and `Path.Disjoint`. -/
+As in BC, list prefix `π <+: π'` (`List.IsPrefix`) is the prefix relation on `PathElems`. -/
+
+/-- Two value paths are disjoint iff neither is a prefix of the other. -/
+def PathElems.Disjoint (π π' : PathElems) : Prop :=
+  ¬ (π <+: π') ∧ ¬ (π' <+: π)
+
+/-- `p ≺ p'`: environment-path prefix. -/
+def Path.IsPrefix (p p' : Path) : Prop :=
+  p.pos = p'.pos ∧ p.projs <+: p'.projs
+
+/-- Two environment paths are disjoint iff neither is a prefix of the other. -/
+@[typst "pdisjoint" [true, true] false]
+def Path.Disjoint (p p' : Path) : Prop :=
+  ¬ p.IsPrefix p' ∧ ¬ p'.IsPrefix p
 
 /-! ### DocGen annotations -/
 attribute [typst "kmut"] Capa.mut
 attribute [typst "kimmut"] Capa.immut
 attribute [typst "knoshrderef"] Capa.noShrDeref
 attribute [typst "kderef"] Capa.deref
+attribute [typst "pderef"] PathElem.deref
+attribute [typst "ploan"] PathElem.loan
+attribute [typst "pbot"] PathElem.bot
+attribute [typst "pvar"] PathElem.var
+attribute [typst "pcycle"] PathElem.cycle
+attribute [typst "pfield" [true] false] PathElem.field
+attribute [typst "tpath"] Path.mk
+attribute [typst "pinj" [true] false] _root_.BorrowCheck.BC.PathElem.toLLBCA
+attribute [typst "pinj" [true] false] _root_.BorrowCheck.BC.PathElems.toLLBCA
+attribute [typst "pinj" [true] false] _root_.BorrowCheck.BC.Path.toLLBCA
 attribute [docRule "Base"] EnvRead.base
 attribute [docRule "Empty"] Read.base
 attribute [docRule "Var"] Read.var

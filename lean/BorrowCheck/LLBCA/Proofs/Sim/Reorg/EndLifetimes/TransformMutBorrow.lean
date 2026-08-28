@@ -4,7 +4,7 @@ namespace BorrowCheck.LLBCA
 
 private theorem Read.mutBorrow_root_or_inner
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
-    {τ_p : BC.Value} {current r : Value} {Q : BC.PathElems}
+    {τ_p : BC.Value} {current r : Value} {Q : PathElems}
     (hread : Read (.mutBorrow ℓ α₀ α τ_p current) Q r) :
     (Q = [] ∧ r = .mutBorrow ℓ α₀ α τ_p current) ∨
     ∃ R, Q = .deref :: R ∧ Read current R r := by
@@ -137,7 +137,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
-    cyclicLinks := Value.CyclicLinksR.wrap (e := BC.PathElem.deref)
+    cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.deref)
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       rfl rfl trivial trivial h.cyclicLinks

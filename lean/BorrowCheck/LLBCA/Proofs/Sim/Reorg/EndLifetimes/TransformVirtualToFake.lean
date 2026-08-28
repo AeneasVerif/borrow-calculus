@@ -5,7 +5,7 @@ namespace BorrowCheck.LLBCA
 
 private theorem Read.fakeMutLoan_inner_vtf
     {α : Option Lifetime} {v : Value}
-    {Q : BC.PathElems} {r : Value}
+    {Q : PathElems} {r : Value}
     (hread : Read (.fakeMutLoan α v) Q r)
     (hroot : r ≠ .fakeMutLoan α v) :
     ∃ R, Q = .loan :: R ∧ Read v R r := by
@@ -186,7 +186,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh :=
       hwholeLinks.sharedLoanOriginsOrFresh
     sharedBorrowOrigins := hwholeLinks.sharedBorrowOrigins
-    cyclicLinks := Value.CyclicLinksR.wrap (e := BC.PathElem.loan)
+    cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.loan)
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       rfl rfl trivial trivial (hsteps.cyclicLinks.toR (fun _ => .refl))

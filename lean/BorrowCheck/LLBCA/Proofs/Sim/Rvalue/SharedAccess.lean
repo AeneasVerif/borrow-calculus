@@ -7,10 +7,10 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-private theorem BC.Values.AllLive.get {Γ : LftCtx}
-    {τs : List BC.Value} (h : BC.Values.AllLive Γ τs)
+private theorem BC.Values.AllValidLifetimes.get {Γ : LftCtx}
+    {τs : List BC.Value} (h : BC.Values.AllValidLifetimes Γ τs)
     (i : Nat) (hi : i < τs.length) :
-    BC.Value.AllLive Γ τs[i] := by
+    BC.Value.AllValidLifetimes Γ τs[i] := by
   induction τs generalizing i with
   | nil => simp at hi
   | cons τ τs ih =>
@@ -24,7 +24,7 @@ inductive Capa.Sim (k : BC.Capa) (k' : Capa) : Prop where
       k = .deref δ → k' = .deref δ → Capa.Sim k k'
 
 theorem PlaceEval.envRead_output {Ω : Env}
-    {π π' ρ : BC.Path} {v v' : Value}
+    {π π' ρ : Path} {v v' : Value}
     {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π')
     (hread : EnvRead Ω ρ v) :
@@ -96,7 +96,7 @@ theorem PlaceEval.envRead_output {Ω : Env}
         (Read.fieldAdt rfl hlookup rfl (Read.base rfl rfl)))
 
 theorem PlaceEval.then {Ω : Env}
-    {π π' π'' : BC.Path} {v v' out : Value}
+    {π π' π'' : Path} {v v' out : Value}
     {P Q : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π')
     (hnext : PlaceEval Γ Ω π' v' Q k out π'') :
@@ -143,7 +143,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (hΓ : LftCtxWellFormed Γ)
     (hnotDead : ¬ BC.LftDead Γ β)
-    (hall : BC.Value.AllLive Γ σ)
+    (hall : BC.Value.AllValidLifetimes Γ σ)
     (hshared : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) σ)
     (hacc : BC.Access Γ σ P k τ Pi) :
     (P = [] ∧ τ = σ ∧ Pi = []) ∨
@@ -347,7 +347,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base {Δ : TyVa
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (hΓ : LftCtxWellFormed Γ)
     (hnotDead : ¬ BC.LftDead Γ β)
-    (hall : BC.Value.AllLive Γ σ)
+    (hall : BC.Value.AllValidLifetimes Γ σ)
     (hshared : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) σ)
     (hacc : BC.Access Γ σ P k τ Pi) :
     P = [] ∧ BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ := by
@@ -357,7 +357,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base {Δ : TyVa
         haccInner, hinner⟩
   · subst τ
     exact ⟨hP, hshared⟩
-  · have hallInner : BC.Value.AllLive Γ σ_inner := by
+  · have hallInner : BC.Value.AllValidLifetimes Γ σ_inner := by
       rcases hσ with hσ | hσ
       · rw [hσ] at hall
         exact hall.2
@@ -436,7 +436,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ 
   | adtStruct => simp_all
 
 theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {ρ : BC.Path} {v : Value} {τ : BC.Value}
+    {ρ : Path} {v : Value} {τ : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hread : EnvRead Ω ρ v) (hto : ToBC v τ) :
     SharedSubtypeVT D Δ Γ v τ := by
@@ -655,11 +655,11 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
     AccessFuel Γ n σ P k τ Pi → Capa.Sim k k' → ∀ (v : Value),
     SharedSubtypeVT D Δ Γ v σ →
     ∀ (P₀ : BC.Projs), P = P₀ → ∀ (σ₀ : BC.Value), σ = σ₀ →
-    ∀ (pre ρ : BC.Path),
-      Value.AllLive Γ v → BC.Value.AllLive Γ σ → EnvRead Ω ρ v →
+    ∀ (pre ρ : Path),
+      Value.AllValidLifetimes Γ v → BC.Value.AllValidLifetimes Γ σ → EnvRead Ω ρ v →
     ∃ v_a π',
       PlaceEval Γ Ω pre v P k' v_a π' ∧
-      SharedSubtypeVT D Δ Γ v_a τ ∧ Value.AllLive Γ v_a := by
+      SharedSubtypeVT D Δ Γ v_a τ ∧ Value.AllValidLifetimes Γ v_a := by
   intro n
   induction n using Nat.strong_induction_on with
   | h n decr => {
@@ -710,9 +710,9 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
               hwf hinner hcap vs[tupleIndex]
               (hcomponents tupleIndex hiValue)
               _ rfl targetTypes[tupleIndex] rfl
-              (pre ++ [BC.PathElem.field tupleIndex]) _
+              (pre ++ [PathElem.field tupleIndex]) _
               (Values.AllValidLifetimes.get hal tupleIndex hiValue)
-              (BC.Values.AllLive.get halσ tupleIndex hiTarget)
+              (BC.Values.AllValidLifetimes.get halσ tupleIndex hiTarget)
               (hread.append
                 (Read.fieldTuple rfl
                   (List.getElem?_eq_getElem hiValue) rfl
@@ -742,7 +742,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
             decr _ (Nat.lt_succ_self _)
               hwf hinner hcap v_c hcur _ rfl τ'_c rfl
-              (pre ++ [BC.PathElem.deref]) _
+              (pre ++ [PathElem.deref]) _
               hal.2.2.2 halσ.2.2
               (hread.append
                 (Read.derefMutBorrow rfl rfl (Read.base rfl rfl)))
@@ -797,7 +797,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           obtain ⟨hallow', hpePrefix'⟩ :
               (k' = .immut ∨
                 ∃ δ, k' = .deref δ ∧ BC.LftLe _ δ α₀) ∧
-              PlaceEval _ Ω (π_l ++ [BC.PathElem.loan])
+              PlaceEval _ Ω (π_l ++ [PathElem.loan])
                 v_l P_b k' v_prefix π_prefix := by
             cases hcap with
             | immut hk hk' =>
@@ -837,7 +837,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
             decr _ (Nat.lt_succ_self _)
               hwf hacc_inner hcap v_inner hinner _ rfl τ' rfl
-              (pre ++ [BC.PathElem.loan]) _
+              (pre ++ [PathElem.loan]) _
               hal.2 halσ.2
               (hread.append
                 (Read.shrLoan rfl rfl (Read.base rfl rfl)))
@@ -865,7 +865,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
             decr _ (Nat.lt_succ_self _)
               hwf hacc_inner hcap v_inner hinner _ rfl τ' rfl
-              (pre ++ [BC.PathElem.deref]) _
+              (pre ++ [PathElem.deref]) _
               hal halσ
               (hread.append
                 (Read.derefBox rfl rfl (Read.base rfl rfl)))
@@ -877,7 +877,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
         ih hwf _ hσ₀
-          (pre ++ [BC.PathElem.bot]) _ hal halσ
+          (pre ++ [PathElem.bot]) _ hal halσ
           (hread.append
             (Read.bot rfl rfl (Read.base rfl rfl))) hacc hinner
       exact ⟨v_a, π', PlaceEval.enterVirtualBottom rfl hpe, hrel, hal_a⟩
@@ -885,7 +885,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
         ih hwf _ hσ₀
-          (pre ++ [BC.PathElem.loan]) _ hal.2 halσ
+          (pre ++ [PathElem.loan]) _ hal.2 halσ
           (hread.append
             (Read.shrLoan rfl rfl (Read.base rfl rfl))) hacc hinner
       have hk' : k' ≠ .mut := by
@@ -899,7 +899,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
         ih hwf _ hσ₀
-          (pre ++ [BC.PathElem.loan]) _
+          (pre ++ [PathElem.loan]) _
           hal.2.2.1 halσ
           (hread.append
             (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
@@ -1018,7 +1018,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
                 decr _ (Nat.lt_succ_self _) hwf hinner hcap v_c
                   (SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub)
                   P₀ rfl _ rfl
-                  (π_b ++ [BC.PathElem.cycle]) (π_b ++ [BC.PathElem.cycle])
+                  (π_b ++ [PathElem.cycle]) (π_b ++ [PathElem.cycle])
                   halC halσ.2 hreadC
               exact ⟨v_a, π', .cyclicMutLoan rfl hborrow hpe, hrelA, halA⟩
             · exact decr _ (Nat.lt_succ_self _) hwf hinner hcap _
@@ -1120,7 +1120,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
                fuel does not shrink and no measure is available.
 
                An ordinary mutable loan is immune: `SharedSubtype-MutableLoan`
-               carries `Γ ⊢ α₀ ≤ β` and `Value.AllLive` keeps `α₀` live, which
+               carries `Γ ⊢ α₀ ≤ β` and `Value.AllValidLifetimes` keeps `α₀` live, which
                refutes `mutLoanDeadLeft`.  A cyclic loan has no `α₀`.
 
                Not closable by proof restructuring alone; it needs one of the
@@ -1190,15 +1190,15 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           injection hv
           subst_vars
           have hreadInner :
-              EnvRead Ω (ρ ++ [BC.PathElem.loan]) v_inner :=
+              EnvRead Ω (ρ ++ [PathElem.loan]) v_inner :=
             hread.append
               (Read.fakeMutLoan rfl rfl (Read.base rfl rfl))
           obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
             decr _ (Nat.lt_succ_self _)
               hwf haccInner hcap v_inner hinner
               P₀ rfl targetInner rfl
-              (pre ++ [BC.PathElem.loan])
-              (ρ ++ [BC.PathElem.loan])
+              (pre ++ [PathElem.loan])
+              (ρ ++ [PathElem.loan])
               hal.2 halσ.2 hreadInner
           exact ⟨v_a, π',
             .enterFakeMutLoan rfl hpe,
@@ -1295,7 +1295,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
         ih hwf _ hσ₀
-          (pre ++ [BC.PathElem.bot]) _
+          (pre ++ [PathElem.bot]) _
           hal.2.2.2 halσ
           (hread.append
             (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)))
@@ -1310,7 +1310,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
         ih hwf _ hσ₀
-          (pre ++ [BC.PathElem.bot]) _
+          (pre ++ [PathElem.bot]) _
           hal.2.2 halσ
           (hread.append
             (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)))
@@ -1325,7 +1325,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
         ih hwf _ hσ₀
-          (pre ++ [BC.PathElem.loan]) _
+          (pre ++ [PathElem.loan]) _
           hal.2 halσ
           (hread.append
             (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)))
@@ -1366,9 +1366,9 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
               hwf hinner hcap vs[fieldIndex]
               (hcomponents fieldIndex hiValue)
               _ rfl fieldValues[fieldIndex] rfl
-              (pre ++ [BC.PathElem.field fieldIndex]) _
+              (pre ++ [PathElem.field fieldIndex]) _
               (Values.AllValidLifetimes.get hal.2.2 fieldIndex hiValue)
-              (BC.Values.AllLive.get halσ.2.2 fieldIndex hiTarget)
+              (BC.Values.AllValidLifetimes.get halσ.2.2 fieldIndex hiTarget)
               (hread.append
                 (Read.fieldAdt rfl
                   (List.getElem?_eq_getElem hiValue) rfl
@@ -1390,11 +1390,11 @@ theorem placeEval_shared_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hrel : SharedSubtypeVT D Δ Γ v σ)
     (P₀ : BC.Projs) (hP₀ : P = P₀)
     (σ₀ : BC.Value) (hσ₀ : σ = σ₀) :
-    ∀ (pre ρ : BC.Path),
-      Value.AllLive Γ v → BC.Value.AllLive Γ σ → EnvRead Ω ρ v →
+    ∀ (pre ρ : Path),
+      Value.AllValidLifetimes Γ v → BC.Value.AllValidLifetimes Γ σ → EnvRead Ω ρ v →
     ∃ v_a π',
       PlaceEval Γ Ω pre v P k' v_a π' ∧
-      SharedSubtypeVT D Δ Γ v_a τ ∧ Value.AllLive Γ v_a := by
+      SharedSubtypeVT D Δ Γ v_a τ ∧ Value.AllValidLifetimes Γ v_a := by
   obtain ⟨n, hn⟩ := hacc.fuel
   exact placeEval_shared_subtype_aux n hwf hn hcap v hrel P₀ hP₀ σ₀ hσ₀
 
@@ -1402,11 +1402,11 @@ theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ : BC.Value} {Pi : BC.PathElems}
     (hacc : BC.Access Γ σ P k τ Pi) (v : Value) :
-    k = .immut → ∀ (pre ρ : BC.Path), ToBC v σ →
-      Value.AllLive Γ v → EnvRead Ω ρ v →
+    k = .immut → ∀ (pre ρ : Path), ToBC v σ →
+      Value.AllValidLifetimes Γ v → EnvRead Ω ρ v →
     ∃ v_a π',
       PlaceEval Γ Ω pre v P .immut v_a π' ∧
-      SharedSubtypeVT D Δ Γ v_a τ ∧ Value.AllLive Γ v_a := by
+      SharedSubtypeVT D Δ Γ v_a τ ∧ Value.AllValidLifetimes Γ v_a := by
   intro hk pre ρ hto hal hread
   subst k
   exact placeEval_shared_subtype hwf hacc (.immut rfl rfl) v
@@ -1420,12 +1420,12 @@ theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π) :
     ∃ v π' ρ',
       Place Γ Ω p .immut v π' ∧ SharedSubtypeVT D Δ Γ v τ ∧
-      EnvRead Ω ρ' v ∧ Value.AllLive Γ v := by
+      EnvRead Ω ρ' v ∧ Value.AllValidLifetimes Γ v := by
   cases hacc with
   | base hfind hlook hacc hpath =>
       obtain ⟨i_l, v_bind, hf_l, hl_l, hto_eq⟩ := Ω.toBC_resolve hfind hlook
       obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
-      have hal : Value.AllLive Γ v_bind :=
+      have hal : Value.AllValidLifetimes Γ v_bind :=
         hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
       have hto : ToBC v_bind _ := ToBC.total (v := v_bind) (by
         have h' := Value.WellFormed.consIndexed _
@@ -1442,7 +1442,7 @@ theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       obtain ⟨ρ', hread'⟩ := hpe.envRead_output hread
       exact ⟨v, π', ρ', Place.base hf_l hl_l hpe, hrel, hread', hal_v⟩
 
-theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : BC.Path}
+theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : Path}
     {v v' out : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π')
     (hnext : PlaceEval Γ Ω π' v' [] k out π'') :
@@ -1479,35 +1479,35 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : BC.Path}
   | fieldAdt hv hlookup hP _ ih =>
       exact PlaceEval.fieldAdt hv hlookup hP (ih hnext)
 
-theorem PlaceEval.enter_output_sharedLoan {Ω : Env} {π π' : BC.Path}
+theorem PlaceEval.enter_output_sharedLoan {Ω : Env} {π π' : Path}
     {v v_l : Value} {P : Projs} {ℓ : LoanId} {α : Option Lifetime}
     (h : PlaceEval Γ Ω π v P .immut (.shrLoan ℓ α v_l) π') :
-    PlaceEval Γ Ω π v P .immut v_l (π' ++ [BC.PathElem.loan]) :=
+    PlaceEval Γ Ω π v P .immut v_l (π' ++ [PathElem.loan]) :=
   h.then_empty (PlaceEval.enterSharedLoan rfl (by decide) (PlaceEval.base rfl rfl))
 
-theorem Place.enter_output_sharedLoan {Ω : Env} {p : BC.Place} {π : BC.Path}
+theorem Place.enter_output_sharedLoan {Ω : Env} {p : BC.Place} {π : Path}
     {v_l : Value} {ℓ : LoanId} {α : Option Lifetime}
     (h : Place Γ Ω p .immut (.shrLoan ℓ α v_l) π) :
-    Place Γ Ω p .immut v_l (π ++ [BC.PathElem.loan]) := by
+    Place Γ Ω p .immut v_l (π ++ [PathElem.loan]) := by
   cases h with
   | base hfind hlook hpe =>
       exact Place.base hfind hlook hpe.enter_output_sharedLoan
 
-theorem Place.enter_output_virtualBottom {Ω : Env} {p : BC.Place} {π : BC.Path}
+theorem Place.enter_output_virtualBottom {Ω : Env} {p : BC.Place} {π : Path}
     {v : Value} {τ : BC.Value}
     (h : Place Γ Ω p .immut (.bot (some v) τ) π) :
-    Place Γ Ω p .immut v (π ++ [BC.PathElem.bot]) := by
+    Place Γ Ω p .immut v (π ++ [PathElem.bot]) := by
   cases h with
   | base hfind hlook hpe =>
       exact Place.base hfind hlook
         (hpe.then_empty
           (PlaceEval.enterVirtualBottom rfl (PlaceEval.base rfl rfl)))
 
-theorem Place.enter_output_virtualMutLoan {Ω : Env} {p : BC.Place} {π : BC.Path}
+theorem Place.enter_output_virtualMutLoan {Ω : Env} {p : BC.Place} {π : Path}
     {v : Value} {α_s α : Lifetime} {τ_f : BC.Value}
     {τ_s : List BC.Value}
     (h : Place Γ Ω p .immut (.virtualMutLoan α_s α v τ_f τ_s) π) :
-    Place Γ Ω p .immut v (π ++ [BC.PathElem.loan]) := by
+    Place Γ Ω p .immut v (π ++ [PathElem.loan]) := by
   cases h with
   | base hfind hlook hpe =>
       exact Place.base hfind hlook
@@ -1516,11 +1516,11 @@ theorem Place.enter_output_virtualMutLoan {Ω : Env} {p : BC.Place} {π : BC.Pat
             (Or.inl rfl) (PlaceEval.base rfl rfl)))
 
 theorem Place.enter_output_deadMutBorrow {Ω : Env} {p : BC.Place}
-    {π : BC.Path} {v : Value} {α : Option Lifetime}
+    {π : Path} {v : Value} {α : Option Lifetime}
     {τ_p τ_c : BC.Value}
     (h : Place Γ Ω p .immut
       (.deadMutBorrow α τ_p τ_c (some v)) π) :
-    Place Γ Ω p .immut v (π ++ [BC.PathElem.bot]) := by
+    Place Γ Ω p .immut v (π ++ [PathElem.bot]) := by
   cases h with
   | base hfind hlook hpe =>
       exact Place.base hfind hlook
@@ -1529,10 +1529,10 @@ theorem Place.enter_output_deadMutBorrow {Ω : Env} {p : BC.Place}
             (Or.inl rfl) (PlaceEval.base rfl rfl)))
 
 theorem Place.enter_output_deadShrBorrow {Ω : Env} {p : BC.Place}
-    {π : BC.Path} {v : Value} {α : Option Lifetime} {τ : BC.Value}
+    {π : Path} {v : Value} {α : Option Lifetime} {τ : BC.Value}
     (h : Place Γ Ω p .immut
       (.deadShrBorrow α τ (some v)) π) :
-    Place Γ Ω p .immut v (π ++ [BC.PathElem.bot]) := by
+    Place Γ Ω p .immut v (π ++ [PathElem.bot]) := by
   cases h with
   | base hfind hlook hpe =>
       exact Place.base hfind hlook
@@ -1541,9 +1541,9 @@ theorem Place.enter_output_deadShrBorrow {Ω : Env} {p : BC.Place}
             (Or.inl rfl) (PlaceEval.base rfl rfl)))
 
 theorem Place.enter_output_fakeMutLoan {Ω : Env} {p : BC.Place}
-    {π : BC.Path} {v : Value} {α : Option Lifetime}
+    {π : Path} {v : Value} {α : Option Lifetime}
     (h : Place Γ Ω p .immut (.fakeMutLoan α v) π) :
-    Place Γ Ω p .immut v (π ++ [BC.PathElem.loan]) := by
+    Place Γ Ω p .immut v (π ++ [PathElem.loan]) := by
   cases h with
   | base hfind hlook hpe =>
       exact Place.base hfind hlook
@@ -1552,7 +1552,7 @@ theorem Place.enter_output_fakeMutLoan {Ω : Env} {p : BC.Place}
             (PlaceEval.base rfl rfl)))
 
 theorem Place.envRead {Ω : Env} {p : BC.Place} {k : Capa}
-    {v : Value} {π : BC.Path}
+    {v : Value} {π : Path}
     (h : Place Γ Ω p k v π) :
     ∃ ρ, EnvRead Ω ρ v := by
   cases h with
@@ -1562,11 +1562,11 @@ theorem Place.envRead {Ω : Env} {p : BC.Place} {k : Capa}
 
 
 theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
-    {v : Value} {π : BC.Path} {β : Lifetime} {τ : BC.Value}
+    {v : Value} {π : Path} {β : Lifetime} {τ : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hpl : Place Γ Ω p .immut v π)
     (hrel : SharedSubtypeVT D Δ Γ v (.shrBorrow β τ))
-    (hal : Value.AllLive Γ v) (hβlive : BC.LftLive Γ β) :
+    (hal : Value.AllValidLifetimes Γ v) (hβlive : BC.LftLive Γ β) :
     ∃ ℓ P α₀ τ₀ α τ_b π_b ρ_b π_l π_a γ v_l v_a,
       Place Γ Ω p .immut (.shrBorrow ℓ P α₀ τ₀ α τ_b) π_b ∧
       BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧
@@ -1574,7 +1574,7 @@ theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p
       EnvRead Ω ρ_b (.shrBorrow ℓ P α₀ τ₀ α τ_b) ∧
       EnvRead Ω π_l (.shrLoan ℓ γ v_l) ∧
       BC.LftGe Γ γ β ∧
-      PlaceEval Γ Ω (π_l ++ [BC.PathElem.loan])
+      PlaceEval Γ Ω (π_l ++ [PathElem.loan])
         v_l P (.deref β) v_a π_a ∧
       SharedSubtypeVT D Δ Γ v_a τ := by
   generalize htarget : BC.Value.shrBorrow β τ = target at hrel

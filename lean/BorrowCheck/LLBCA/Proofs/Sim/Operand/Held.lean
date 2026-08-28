@@ -11,7 +11,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Place
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx Path PathElem PathElems)
+open BorrowCheck.BC (LftCtx)
 
 /-! ### Position/lookup shifts for a held prefix -/
 

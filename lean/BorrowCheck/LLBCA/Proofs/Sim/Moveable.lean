@@ -32,7 +32,7 @@ LLBC^α, forgettability implies moveability — this fails in BC, where
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx Path PathElem PathElems LftLive LftLiveOpt LftDead)
+open BorrowCheck.BC (LftCtx LftLive LftLiveOpt LftDead)
 
 /-- A BC mutable loan that is forgettable outside a mutable borrow has a dead
     lifetime, and its inner type is itself forgettable. -/
@@ -859,7 +859,7 @@ private theorem Read.nil_of_botNone {τ : BC.Value} {Q : PathElems} {r : Value}
   cases h <;> simp_all
 
 private theorem path_trichotomy (p q : Path) :
-    p.IsPrefix q ∨ q.IsPrefix p ∨ BC.Path.Disjoint p q := by
+    p.IsPrefix q ∨ q.IsPrefix p ∨ Path.Disjoint p q := by
   by_cases h1 : p.IsPrefix q
   · exact Or.inl h1
   · by_cases h2 : q.IsPrefix p
@@ -1266,7 +1266,7 @@ theorem place_envRead {Γ : LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : 
 /-- Every value reached by a mutable place evaluation in a well-formed environment is
     itself well formed. -/
 theorem place_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
-    {v : Value} {π : BC.Path}
+    {v : Value} {π : Path}
     (hwf : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ)
     (h : Place Γ Ω p .mut v π) :
     v.WellFormed D Δ Γ := by

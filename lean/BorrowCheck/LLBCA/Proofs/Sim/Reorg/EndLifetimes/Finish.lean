@@ -7,7 +7,7 @@ namespace BorrowCheck.LLBCA
 
 theorem Value.EndLifetimes.childAt
     {Alpha : Finset Lifetime} {v v' child : Value}
-    {e : BC.PathElem}
+    {e : PathElem}
     (hend : v.EndLifetimes D Alpha v')
     (hchild : v.childAt e = some child) :
     ∃ child', v'.childAt e = some child' ∧
@@ -229,7 +229,7 @@ theorem Value.EndLifetimes.childAt
 
 theorem Value.EndLifetimes.read
     {Alpha : Finset Lifetime}
-    {v v' r : Value} {P : BC.PathElems}
+    {v v' r : Value} {P : PathElems}
     (hend : v.EndLifetimes D Alpha v')
     (hread : Read v P r) :
     ∃ r', Read v' P r' ∧ r.EndLifetimes D Alpha r' := by
@@ -317,7 +317,7 @@ private theorem List.Forall₂.of_get
 theorem Env.EndLifetimes.read
     {Alpha : Finset Lifetime} {Ω Ω' : Env}
     (hend : Env.EndLifetimes D Alpha Ω Ω')
-    {π : BC.Path} {v : Value}
+    {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
     ∃ v', EnvRead Ω' π v' ∧
       Value.EndLifetimes D Alpha v v' := by
@@ -340,7 +340,7 @@ theorem Env.EndLifetimes.read
 
 private theorem Value.EndLifetimes.childAt_right
     {Alpha : Finset Lifetime} {v v' child' : Value}
-    {e : BC.PathElem}
+    {e : PathElem}
     (hend : v.EndLifetimes D Alpha v')
     (hchild : v'.childAt e = some child') :
     ∃ child, v.childAt e = some child ∧
@@ -562,7 +562,7 @@ private theorem Value.EndLifetimes.childAt_right
 
 theorem Value.EndLifetimes.read_right
     {Alpha : Finset Lifetime} {v v' r' : Value}
-    {P : BC.PathElems}
+    {P : PathElems}
     (hend : v.EndLifetimes D Alpha v')
     (hread : Read v' P r') :
     ∃ r, Read v P r ∧ r.EndLifetimes D Alpha r' := by
@@ -584,7 +584,7 @@ theorem Value.EndLifetimes.read_right
 theorem Env.EndLifetimes.read_right
     {Alpha : Finset Lifetime} {Ω Ω' : Env}
     (hend : Env.EndLifetimes D Alpha Ω Ω')
-    {π : BC.Path} {v' : Value}
+    {π : Path} {v' : Value}
     (hread : EnvRead Ω' π v') :
     ∃ v, EnvRead Ω π v ∧
       Value.EndLifetimes D Alpha v v' := by
@@ -625,10 +625,10 @@ private theorem BC.LftLiveOpt.endLifetimes
           Set.mem_sdiff]
         exact ⟨hlive, hα⟩
 
-private theorem BC.Values.AllLive.of_get
+private theorem BC.Values.AllValidLifetimes.of_get
     {Γ : BC.LftCtx} {τs : List BC.Value}
-    (h : ∀ i (hi : i < τs.length), τs[i].AllLive Γ) :
-    BC.Values.AllLive Γ τs := by
+    (h : ∀ i (hi : i < τs.length), τs[i].AllValidLifetimes Γ) :
+    BC.Values.AllValidLifetimes Γ τs := by
   induction τs with
   | nil => trivial
   | cons head tail ih =>
@@ -639,12 +639,12 @@ private theorem BC.Values.AllLive.of_get
           rw [List.getElem_cons_succ] at hsucc
           exact hsucc)
 
-theorem BC.Value.AllLive.endLifetimes
+theorem BC.Value.AllValidLifetimes.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
     ∀ {τ τ' : BC.Value},
-      τ.AllLive Γ →
+      τ.AllValidLifetimes Γ →
       τ.EndLifetimes D Alpha τ' →
-      τ'.AllLive (Γ.endLifetimes Alpha) := by
+      τ'.AllValidLifetimes (Γ.endLifetimes Alpha) := by
   intro τ τ' hall hend
   induction hend with
   | lit hsource htarget =>
@@ -656,10 +656,10 @@ theorem BC.Value.AllLive.endLifetimes
   | tuple hsource htarget hlen hcomponents ih =>
       rename_i τs τs'
       subst_vars
-      exact BC.Values.AllLive.of_get (fun i hiTarget => by
+      exact BC.Values.AllValidLifetimes.of_get (fun i hiTarget => by
         have hiSource : i < τs.length := by omega
         exact ih i hiSource
-          (BC.Values.AllLive.get hall i hiSource))
+          (BC.Values.AllValidLifetimes.get hall i hiSource))
   | mutBorrowDead hsource htarget hmem hp hc ihp ihc =>
       subst_vars
       exact ⟨by
@@ -718,30 +718,30 @@ theorem BC.Value.AllLive.endLifetimes
       rename_i T n αs τs τs' υs υs'
       subst_vars
       refine ⟨fun α hα => ?_,
-        BC.Values.AllLive.of_get (fun j hjTarget => ?_),
-        BC.Values.AllLive.of_get (fun k hkTarget => ?_)⟩
+        BC.Values.AllValidLifetimes.of_get (fun j hjTarget => ?_),
+        BC.Values.AllValidLifetimes.of_get (fun k hkTarget => ?_)⟩
       · obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
         exact BC.LftLiveOpt.endLifetimes (Alpha := Alpha) (hall.1 β hβ)
       · have hjSource : j < τs.length := by omega
-        exact ihτ j hjSource (BC.Values.AllLive.get hall.2.1 j hjSource)
+        exact ihτ j hjSource (BC.Values.AllValidLifetimes.get hall.2.1 j hjSource)
       · have hkSource : k < υs.length := by omega
-        exact ihυ k hkSource (BC.Values.AllLive.get hall.2.2 k hkSource)
+        exact ihυ k hkSource (BC.Values.AllValidLifetimes.get hall.2.2 k hkSource)
   | adt hsource htarget hlen hargs ih =>
       rename_i T αs τs τs'
       subst_vars
-      refine ⟨fun α hα => ?_, BC.Values.AllLive.of_get (fun j hjTarget => ?_)⟩
+      refine ⟨fun α hα => ?_, BC.Values.AllValidLifetimes.of_get (fun j hjTarget => ?_)⟩
       · obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
         exact BC.LftLiveOpt.endLifetimes (Alpha := Alpha) (hall.1 β hβ)
       · have hjSource : j < τs.length := by omega
-        exact ih j hjSource (BC.Values.AllLive.get hall.2 j hjSource)
+        exact ih j hjSource (BC.Values.AllValidLifetimes.get hall.2 j hjSource)
 
 private theorem List.Forall₂.allLive_endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {τs τs' : List BC.Value}
-    (hall : ∀ τ ∈ τs, τ.AllLive Γ)
+    (hall : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (hend : List.Forall₂
       (BC.Value.EndLifetimes D Alpha) τs τs') :
-    ∀ τ' ∈ τs', τ'.AllLive (Γ.endLifetimes Alpha) := by
+    ∀ τ' ∈ τs', τ'.AllValidLifetimes (Γ.endLifetimes Alpha) := by
   induction hend with
   | nil =>
       intro τ' hτ'
@@ -750,7 +750,7 @@ private theorem List.Forall₂.allLive_endLifetimes
       intro target htarget
       simp only [List.mem_cons] at htarget
       rcases htarget with rfl | htarget
-      · exact BC.Value.AllLive.endLifetimes
+      · exact BC.Value.AllValidLifetimes.endLifetimes
           (hall τ (by simp)) hhead
       · exact ih
           (fun value hvalue => hall value (by simp [hvalue]))
@@ -794,14 +794,14 @@ private theorem Values.noLifetimeFor_get
   simp only [Values.noLifetimeFor] at h
   exact h vs[i] (List.getElem_mem hi)
 
-private theorem BC.Values.AllLive.endLifetimes
+private theorem BC.Values.AllValidLifetimes.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {τs τs' : List BC.Value}
     (hlen : τs.length = τs'.length)
-    (hall : ∀ τ ∈ τs, τ.AllLive Γ)
+    (hall : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (hend : ∀ i (hi : i < τs.length),
       BC.Value.EndLifetimes D Alpha τs[i] τs'[i]) :
-    ∀ τ' ∈ τs', τ'.AllLive (Γ.endLifetimes Alpha) := by
+    ∀ τ' ∈ τs', τ'.AllValidLifetimes (Γ.endLifetimes Alpha) := by
   induction τs generalizing τs' with
   | nil =>
       cases τs' with
@@ -819,7 +819,7 @@ private theorem BC.Values.AllLive.endLifetimes
           rcases hτ' with rfl | htail
           · have hhead := hend 0 (by simp)
             simpa only [List.getElem_cons_zero] using
-              BC.Value.AllLive.endLifetimes
+              BC.Value.AllValidLifetimes.endLifetimes
                 (hall head (by simp)) hhead
           · apply ih (by simpa using hlen)
               (fun τ hτ => hall τ (by simp [hτ]))
@@ -869,8 +869,8 @@ theorem Value.AllValidLifetimes.endLifetimes
         change α ∈ (Γ.killSet Alpha).live
         exact ⟨hall.2.1, hnone.2⟩
       exact ⟨hα₀, hα,
-        BC.Value.AllLive.endLifetimes hall.2.2.1 hf,
-        BC.Values.AllLive.endLifetimes hlen hall.2.2.2 hs⟩
+        BC.Value.AllValidLifetimes.endLifetimes hall.2.2.1 hf,
+        BC.Values.AllValidLifetimes.endLifetimes hlen hall.2.2.2 hs⟩
   | mutBorrow hsource htarget hp hc ih =>
       rename_i current current' ℓ α₀ α τ_p τ'_p
       subst_vars
@@ -887,7 +887,7 @@ theorem Value.AllValidLifetimes.endLifetimes
             change α ∈ (Γ.killSet Alpha).live
             exact ⟨hall.2.1, hnone.2.1⟩
       exact ⟨hα₀, hα,
-        BC.Value.AllLive.endLifetimes hall.2.2.1 hp,
+        BC.Value.AllValidLifetimes.endLifetimes hall.2.2.1 hp,
         ih hall.2.2.2 hnone.2.2⟩
   | deadMutBorrowNone hsource htarget hp hc =>
       rename_i α τ_p τ'_p τ_c τ'_c
@@ -901,8 +901,8 @@ theorem Value.AllValidLifetimes.endLifetimes
             change α ∈ (Γ.killSet Alpha).live
             exact ⟨hall.1, hnone⟩
       exact ⟨hα,
-        BC.Value.AllLive.endLifetimes hall.2.1 hp,
-        BC.Value.AllLive.endLifetimes hall.2.2 hc⟩
+        BC.Value.AllValidLifetimes.endLifetimes hall.2.1 hp,
+        BC.Value.AllValidLifetimes.endLifetimes hall.2.2 hc⟩
   | deadMutBorrowSome hsource htarget hp hc hcurrent ih =>
       rename_i current current' α τ_p τ'_p τ_c τ'_c
       subst_vars
@@ -915,8 +915,8 @@ theorem Value.AllValidLifetimes.endLifetimes
             change α ∈ (Γ.killSet Alpha).live
             exact ⟨hall.1, hnone.1⟩
       exact ⟨hα,
-        BC.Value.AllLive.endLifetimes hall.2.1 hp,
-        BC.Value.AllLive.endLifetimes hall.2.2.1 hc,
+        BC.Value.AllValidLifetimes.endLifetimes hall.2.1 hp,
+        BC.Value.AllValidLifetimes.endLifetimes hall.2.2.1 hc,
         ih hall.2.2.2 hnone.2⟩
   | cyclicMutLoan hsource htarget hf hlen hs =>
       rename_i vis ℓ α τ_f τ'_f τs τs'
@@ -930,8 +930,8 @@ theorem Value.AllValidLifetimes.endLifetimes
             change α ∈ (Γ.killSet Alpha).live
             exact ⟨hall.1, hnone⟩
       exact ⟨hα,
-        BC.Value.AllLive.endLifetimes hall.2.1 hf,
-        BC.Values.AllLive.endLifetimes hlen hall.2.2 hs⟩
+        BC.Value.AllValidLifetimes.endLifetimes hall.2.1 hf,
+        BC.Values.AllValidLifetimes.endLifetimes hlen hall.2.2 hs⟩
   | cyclicMutBorrow hsource htarget hp hc hcurrent ih =>
       rename_i current current' ℓ β τ_p τ'_p τ_c τ'_c
       subst_vars
@@ -944,8 +944,8 @@ theorem Value.AllValidLifetimes.endLifetimes
             change β ∈ (Γ.killSet Alpha).live
             exact ⟨hall.1, hnone.1⟩
       exact ⟨hβ,
-        BC.Value.AllLive.endLifetimes hall.2.1 hp,
-        BC.Value.AllLive.endLifetimes hall.2.2.1 hc,
+        BC.Value.AllValidLifetimes.endLifetimes hall.2.1 hp,
+        BC.Value.AllValidLifetimes.endLifetimes hall.2.2.1 hc,
         ih hall.2.2.2 hnone.2⟩
   | virtualMutLoan hsource htarget hcurrent hf hlen hs ih =>
       rename_i current current' α₀ α τ_f τ'_f τs τs'
@@ -962,8 +962,8 @@ theorem Value.AllValidLifetimes.endLifetimes
           by simpa [BC.LftMem] using hnone.2.1⟩
       exact ⟨hα₀, hα,
         ih hall.2.2.1 hnone.2.2,
-        BC.Value.AllLive.endLifetimes hall.2.2.2.1 hf,
-        BC.Values.AllLive.endLifetimes hlen hall.2.2.2.2 hs⟩
+        BC.Value.AllValidLifetimes.endLifetimes hall.2.2.2.1 hf,
+        BC.Values.AllValidLifetimes.endLifetimes hlen hall.2.2.2.2 hs⟩
   | fakeMutLoan hsource htarget hcurrent ih =>
       rename_i current current' α
       subst_vars
@@ -1004,8 +1004,8 @@ theorem Value.AllValidLifetimes.endLifetimes
             change α ∈ (Γ.killSet Alpha).live
             exact ⟨hall.2.2.1, hnone.2⟩
       exact ⟨hα₀,
-        BC.Value.AllLive.endLifetimes hall.2.1 h₀,
-        hα, BC.Value.AllLive.endLifetimes hall.2.2.2 hτ⟩
+        BC.Value.AllValidLifetimes.endLifetimes hall.2.1 h₀,
+        hα, BC.Value.AllValidLifetimes.endLifetimes hall.2.2.2 hτ⟩
   | deadShrBorrowNone hsource htarget hτ =>
       rename_i α τ τ'
       subst_vars
@@ -1018,7 +1018,7 @@ theorem Value.AllValidLifetimes.endLifetimes
             change α ∈ (Γ.killSet Alpha).live
             exact ⟨hall.1, hnone⟩
       exact ⟨hα,
-        BC.Value.AllLive.endLifetimes hall.2 hτ⟩
+        BC.Value.AllValidLifetimes.endLifetimes hall.2 hτ⟩
   | deadShrBorrowSome hsource htarget hτ hcurrent ih =>
       rename_i current current' α τ τ'
       subst_vars
@@ -1031,7 +1031,7 @@ theorem Value.AllValidLifetimes.endLifetimes
             change α ∈ (Γ.killSet Alpha).live
             exact ⟨hall.1, hnone.1⟩
       exact ⟨hα,
-        BC.Value.AllLive.endLifetimes hall.2.1 hτ,
+        BC.Value.AllValidLifetimes.endLifetimes hall.2.1 hτ,
         ih hall.2.2 hnone.2⟩
   | box hsource htarget hcurrent ih =>
       subst_vars
@@ -1060,7 +1060,7 @@ theorem Value.AllValidLifetimes.endLifetimes
       · intro τ hmem
         obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hmem
         have hjSource : j < τs'.length := by omega
-        exact BC.Value.AllLive.endLifetimes
+        exact BC.Value.AllValidLifetimes.endLifetimes
           (hall.2.1 _ (List.getElem_mem hjSource))
           (hτ' j hjSource)
       · refine Values.AllValidLifetimes.of_get (fun k hk => ?_)
@@ -2385,7 +2385,7 @@ private theorem Value.EndLifetimes.mutBorrowId_eq
 
 theorem Value.noLifetimeFor_read
     {Alpha : Finset Lifetime} {v r : Value}
-    {P : BC.PathElems}
+    {P : PathElems}
     (hnone : v.noLifetimeFor Alpha)
     (hread : Read v P r) :
     r.noLifetimeFor Alpha := by
@@ -2457,7 +2457,7 @@ theorem Value.noLifetimeFor_read
 theorem Env.noLifetimeFor_read
     {Alpha : Finset Lifetime} {Ω : Env}
     (hnone : Ω.noLifetimeFor Alpha)
-    {π : BC.Path} {v : Value}
+    {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
     v.noLifetimeFor Alpha := by
   cases hread with
@@ -2532,7 +2532,7 @@ theorem PlaceEval.endLifetimes
       (Γ.endLifetimes Alpha) Alpha)
     (henv : Env.EndLifetimes D Alpha Ω Ω')
     (hnoneEnv : Ω.noLifetimeFor Alpha)
-    {π π' : BC.Path} {v v' out : Value}
+    {π π' : Path} {v v' out : Value}
     {P : Projs} {k : Capa}
     (hpe : PlaceEval (Γ.killSet Alpha) Ω
       π v P k out π')

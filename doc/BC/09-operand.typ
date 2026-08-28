@@ -173,7 +173,7 @@ fields (they are all explicit).
       $#dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha$).#kw("length")$,
       $#dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
       $forall i. quad #jlftlive($Gamma$, $alpha_i$)$,
-      $forall j. quad #jalllive($Gamma$, $tau_j$)$,
+      $forall j. quad #jallvalid($Gamma$, $tau_j$)$,
       $forall j. #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
       $forall k. quad #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_(k-1)$, $o p_k$, $upsilon_k$, $Omega_k$)$,
       $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha_i,
@@ -187,3 +187,5 @@ fields (they are all explicit).
   ),
   caption: [Operand evaluation rules],
 ) <fig-operand-eval>
+
+#todo[do we really need all lifetime parameters to be live? I think validity is enough.]

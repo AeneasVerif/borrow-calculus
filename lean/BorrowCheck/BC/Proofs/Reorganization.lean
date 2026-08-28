@@ -4,6 +4,35 @@ import BorrowCheck.BC.Proofs.SubstDecl
 
 namespace BorrowCheck.BC
 
+/-! ### Ending the lifetime arguments of an ADT -/
+
+/-- After `endLftArgs`, no lifetime argument belongs to `Alpha` any more. -/
+theorem endLftArgs_notMem {Alpha : Finset Lifetime}
+    {αs : List (Option Lifetime)} :
+    ∀ α ∈ endLftArgs Alpha αs, ¬ LftMem α Alpha := by
+  intro α hα
+  simp only [endLftArgs, List.mem_map] at hα
+  obtain ⟨β, _, hβ⟩ := hα
+  by_cases hmem : LftMem β Alpha
+  · rw [if_pos hmem] at hβ
+    subst hβ
+    simp [LftMem]
+  · rw [if_neg hmem] at hβ
+    subst hβ
+    exact hmem
+
+/-- `End-Adt` and `End-Cons` leave the lifetime arguments alone exactly when none of
+    them belongs to `Alpha`, which is what `no_lifetime_for` records. -/
+theorem endLftArgs_eq_self {Alpha : Finset Lifetime}
+    {αs : List (Option Lifetime)} (h : ∀ α ∈ αs, ¬ LftMem α Alpha) :
+    endLftArgs Alpha αs = αs := by
+  induction αs with
+  | nil => rfl
+  | cons α αs ih =>
+      simp only [endLftArgs, List.map_cons, List.cons.injEq]
+      refine ⟨if_neg (h α (by simp)), ?_⟩
+      exact ih (fun β hβ => h β (by simp [hβ]))
+
 /-! ### Endability of lists of type arguments -/
 
 theorem Values.EndableAll.of_mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

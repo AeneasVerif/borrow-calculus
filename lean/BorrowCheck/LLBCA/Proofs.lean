@@ -9,3 +9,4 @@ import BorrowCheck.LLBCA.Proofs.Retarget
 import BorrowCheck.LLBCA.Proofs.RetargetComplete
 import BorrowCheck.LLBCA.Proofs.RetargetLinks
 import BorrowCheck.LLBCA.Proofs.Sim
+import BorrowCheck.LLBCA.Proofs.Frozen

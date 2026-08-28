@@ -21,14 +21,16 @@ open BorrowCheck Lean
 /-- The ordered, sectioned table of contents for the generated typst document. -/
 def documentSections : List (String × List Lean.Name) :=
   [ ("Borrow Calculus (BC)",
-      [ ``BC.LftLe, ``BC.LftDead,
+      [ ``BC.TyVarCopy,
+        ``BC.LftLe, ``BC.LftDead,
         ``BC.Compat, ``BC.SharedSubtype, ``BC.Subtype, ``BC.Forgettable,
         ``BC.Read, ``BC.Write,
         ``BC.Access,
         ``BC.Copyable, ``BC.Copy,
         ``BC.EvalOp, ``BC.EvalRv, ``BC.EvalStmt,
         ``BC.Value.EndLifetimes, ``BC.Value.StrongEndLifetimes,
-        ``BC.DirectReorg ])
+        ``BC.DirectReorg,
+        ``BC.WfVariance ])
   , ("LLBC#super[$alpha$]",
       [ ``LLBCA.Read, ``LLBCA.Write,
         ``LLBCA.PlaceEval,
@@ -37,6 +39,8 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.Subtype,
         ``LLBCA.Forgettable, ``LLBCA.Copy,
         ``LLBCA.Moveable,
-        ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt ]) ]
+        ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt,
+        ``LLBCA.Value.EndLifetimes,
+        ``LLBCA.DirectReorg, ``LLBCA.DirectReorgEnd ]) ]
 
 end BorrowCheck.DocGen

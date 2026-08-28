@@ -7,7 +7,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedWr
 namespace BorrowCheck.LLBCA
 
 private theorem Read.box_inner
-    {v : Value} {Q : BC.PathElems} {r : Value}
+    {v : Value} {Q : PathElems} {r : Value}
     (hread : Read (.box v) Q r)
     (hroot : r ≠ .box v) :
     ∃ R, Q = .deref :: R ∧ Read v R r := by
@@ -123,7 +123,7 @@ theorem Value.EndTransform.box {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
-    cyclicLinks := Value.CyclicLinksR.wrap (e := BC.PathElem.deref)
+    cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.deref)
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       rfl rfl trivial trivial h.cyclicLinks
@@ -268,7 +268,7 @@ theorem Value.EndTransform.box {Δ : TyVarCtx}
 
 private theorem Read.deadShrBorrow_inner
     {α : Option Lifetime} {τ : BC.Value}
-    {v : Value} {Q : BC.PathElems} {r : Value}
+    {v : Value} {Q : PathElems} {r : Value}
     (hread : Read (.deadShrBorrow α τ (some v)) Q r)
     (hroot : r ≠ .deadShrBorrow α τ (some v)) :
     ∃ R, Q = .bot :: R ∧ Read v R r := by
@@ -393,7 +393,7 @@ theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
-    cyclicLinks := Value.CyclicLinksR.wrap (e := BC.PathElem.bot)
+    cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.bot)
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       rfl rfl trivial trivial h.cyclicLinks
@@ -555,7 +555,7 @@ theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
 
 private theorem Read.fakeMutLoan_inner
     {α : Option Lifetime} {v : Value}
-    {Q : BC.PathElems} {r : Value}
+    {Q : PathElems} {r : Value}
     (hread : Read (.fakeMutLoan α v) Q r)
     (hroot : r ≠ .fakeMutLoan α v) :
     ∃ R, Q = .loan :: R ∧ Read v R r := by
@@ -682,7 +682,7 @@ theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
-    cyclicLinks := Value.CyclicLinksR.wrap (e := BC.PathElem.loan)
+    cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.loan)
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       rfl rfl trivial trivial h.cyclicLinks
@@ -829,7 +829,7 @@ theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
 private theorem Read.virtualMutLoan_inner
     {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
-    {Q : BC.PathElems} {r : Value}
+    {Q : PathElems} {r : Value}
     (hread : Read (.virtualMutLoan α₀ α v τ_f τs) Q r)
     (hroot : r ≠ .virtualMutLoan α₀ α v τ_f τs) :
     ∃ R, Q = .loan :: R ∧ Read v R r := by
@@ -944,7 +944,7 @@ theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
-    cyclicLinks := Value.CyclicLinksR.wrap (e := BC.PathElem.loan)
+    cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.loan)
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       rfl rfl trivial trivial h.cyclicLinks
@@ -1090,7 +1090,7 @@ theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
               (.virtualMutLoan rfl rfl hsourceOuter) hsourceInner
 
 private theorem Read.bot_inner
-    {v : Value} {τ : BC.Value} {Q : BC.PathElems} {r : Value}
+    {v : Value} {τ : BC.Value} {Q : PathElems} {r : Value}
     (hread : Read (.bot (some v) τ) Q r)
     (hroot : r ≠ .bot (some v) τ) :
     ∃ R, Q = .bot :: R ∧ Read v R r := by
@@ -1197,7 +1197,7 @@ theorem Value.EndTransform.bot {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
-    cyclicLinks := Value.CyclicLinksR.wrap (e := BC.PathElem.bot)
+    cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.bot)
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       rfl rfl trivial trivial h.cyclicLinks
@@ -1325,7 +1325,7 @@ theorem Value.EndTransform.bot {Δ : TyVarCtx}
             exact .mutBorrow (.bot rfl rfl hsourceOuter) hsourceInner
 
 private theorem Read.var_inner
-    {name : String} {v r : Value} {Q : BC.PathElems}
+    {name : String} {v r : Value} {Q : PathElems}
     (hread : Read (.var name v) Q r)
     (hroot : r ≠ .var name v) :
     ∃ R, Q = .var :: R ∧ Read v R r := by
@@ -1370,7 +1370,7 @@ theorem Value.EndTransform.var {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
-    cyclicLinks := Value.CyclicLinksR.wrap (e := BC.PathElem.var)
+    cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.var)
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       rfl rfl trivial trivial h.cyclicLinks
@@ -1493,7 +1493,7 @@ theorem Value.EndTransform.var {Δ : TyVarCtx}
 
 private theorem Read.cyclicMutBorrow_root_or_inner
     {ℓ : LoanId} {β : Option Lifetime}
-    {τ_p τ_c : BC.Value} {retained r : Value} {Q : BC.PathElems}
+    {τ_p τ_c : BC.Value} {retained r : Value} {Q : PathElems}
     (hread : Read (.cyclicMutBorrow ℓ β τ_p τ_c retained) Q r) :
     (Q = [] ∧ r = .cyclicMutBorrow ℓ β τ_p τ_c retained) ∨
     ∃ R, Q = .cycle :: R ∧ Read retained R r := by
@@ -1799,7 +1799,7 @@ theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
 
 theorem Value.endTransform_write {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
-    {source target old new : Value} {P : BC.PathElems}
+    {source target old new : Value} {P : PathElems}
     (hD : D.WellFormed)
     (hsourceWf : source.WellFormed D Δ Γ)
     (htargetWf : target.WellFormed D Δ Γ)
@@ -2102,7 +2102,7 @@ theorem Value.endTransform_write {Δ : TyVarCtx}
       | _ => simp_all
 theorem EnvWrite.rootEndTransform {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : BC.Path} {old new : Value}
+    {π : Path} {old new : Value}
     (hD : D.WellFormed)
     (hwf : Env.WellFormed D Δ Γ Ω)
     (hread : EnvRead Ω π old)
@@ -2160,7 +2160,7 @@ restriction on the write path is needed. -/
     `Env.RootEndTransform.wellFormed`. -/
 theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω Ω' : Env} {π : BC.Path} {old new : Value}
+    {Ω Ω' : Env} {π : Path} {old new : Value}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω)
     (hvalid : Env.AllValidLifetimes Γ Ω)
     (hnosb : Ω.NoHardShrBorrow Alpha)

@@ -14,7 +14,7 @@ private theorem Values.endHardShrBorrows_eq_map
 inductive DirectShrEnvEnd
     (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (Ω Ω' : Env) : Prop where
-  | kill : ∀ {π : BC.Path} {ℓ : LoanId} {P : Projs}
+  | kill : ∀ {π : Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
       EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
@@ -46,10 +46,10 @@ theorem ShrEnvEnd.toReorgEnd {Δ : TyVarCtx}
 inductive DirectShrValueEnd
     (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
     (source target : Value) : Prop where
-  | step : ∀ {Q : BC.PathElems} {old new : Value},
+  | step : ∀ {Q : PathElems} {old new : Value},
       Read source Q old →
       Write source Q new target →
-      (∀ {Ω Ω' : Env} {π : BC.Path},
+      (∀ {Ω Ω' : Env} {π : Path},
         EnvRead Ω π old →
         EnvWrite Ω π new Ω' →
         DirectShrEnvEnd Γ Alpha Ω Ω') →
@@ -424,7 +424,7 @@ theorem Value.endHardShrBorrows_steps
 
 theorem DirectShrValueEnd.lift
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω : Env} {π : BC.Path} {source target : Value}
+    {Ω : Env} {π : Path} {source target : Value}
     (hroot : EnvRead Ω π source)
     (hstep : DirectShrValueEnd Γ Alpha source target) :
     ∃ Ω',
@@ -441,7 +441,7 @@ theorem DirectShrValueEnd.lift
 
 theorem ShrValueEnd.lift
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω : Env} {π : BC.Path} {source target : Value}
+    {Ω : Env} {π : Path} {source target : Value}
     (hroot : EnvRead Ω π source)
     (hsteps : ShrValueEnd Γ Alpha source target) :
     ∃ Ω',
@@ -531,7 +531,7 @@ private def Env.consBinding
 
 theorem EnvRead.consBinding
     {p : TypedBinder × Value} {Ω : Env}
-    {π : BC.Path} {v : Value}
+    {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
     EnvRead (Env.consBinding p Ω)
       ⟨π.pos + 1, π.projs⟩ v := by
@@ -542,7 +542,7 @@ theorem EnvRead.consBinding
 
 theorem EnvWrite.consBinding
     {p : TypedBinder × Value} {Ω Ω' : Env}
-    {π : BC.Path} {new : Value}
+    {π : Path} {new : Value}
     (hwrite : EnvWrite Ω π new Ω') :
     EnvWrite (Env.consBinding p Ω)
       ⟨π.pos + 1, π.projs⟩ new

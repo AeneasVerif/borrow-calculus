@@ -24,7 +24,7 @@ private theorem Values.NoHardPending.set
 
 private theorem Value.NoHardPending.read
     {Alpha : Finset Lifetime} {v r : Value}
-    {P : BC.PathElems}
+    {P : PathElems}
     (h : v.NoHardPending Alpha) (hread : Read v P r) :
     r.NoHardPending Alpha := by
   induction hread with
@@ -81,7 +81,7 @@ private theorem Value.NoHardPending.read
 private theorem Env.AllNoHard.read
     {Alpha : Finset Lifetime} {Ω : Env}
     (h : Ω.AllNoHard Alpha)
-    {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
+    {π : Path} {v : Value} (hread : EnvRead Ω π v) :
     v.NoHardPending Alpha := by
   cases hread with
   | base hlook hinner =>
@@ -93,7 +93,7 @@ private theorem Env.AllNoHard.read
 
 private theorem Value.NoHardPending.write
     {Alpha : Finset Lifetime}
-    {v new out : Value} {P : BC.PathElems}
+    {v new out : Value} {P : PathElems}
     (h : v.NoHardPending Alpha)
     (hnew : new.NoHardPending Alpha)
     (hwrite : Write v P new out) :
@@ -164,7 +164,7 @@ private theorem Value.NoHardPending.write
 
 theorem EnvWrite.allValid
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π : BC.Path} {old new : Value}
+    {π : Path} {old new : Value}
     (hall : Env.AllValidLifetimes Γ Ω)
     (hread : EnvRead Ω π old)
     (hnew : new.AllValidLifetimes Γ)
@@ -184,12 +184,12 @@ theorem EnvWrite.allValid
           have hrootValid :=
             hall b (List.mem_of_getElem? hget)
           have houtValid :=
-            Value.AllLive.write hrootValid hwrite hnew
+            Value.AllValidLifetimes.write hrootValid hwrite hnew
           exact update_forall hget hall houtValid
 
 private theorem EnvWrite.allNoHard
     {Alpha : Finset Lifetime} {Ω Ω' : Env}
-    {π : BC.Path} {old new : Value}
+    {π : Path} {old new : Value}
     (hall : Ω.AllNoHard Alpha)
     (hread : EnvRead Ω π old)
     (hnew : new.NoHardPending Alpha)
@@ -221,19 +221,19 @@ private theorem BC.LftDead.of_mem_killSet
 
 inductive DirectSimpleEnd (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop where
-  | deadMutBorrow : ∀ {π : BC.Path} {α : Option Lifetime}
+  | deadMutBorrow : ∀ {π : Path} {α : Option Lifetime}
       {τ_p τ_c : BC.Value} {inner : Option Value},
       EnvRead Ω π (.deadMutBorrow α τ_p τ_c inner) →
       BC.LftMem α Alpha →
       EnvWrite Ω π (.deadMutBorrow none τ_p τ_c inner) Ω' →
       DirectSimpleEnd Γ Alpha Ω Ω'
-  | deadShrBorrow : ∀ {π : BC.Path} {α : Option Lifetime}
+  | deadShrBorrow : ∀ {π : Path} {α : Option Lifetime}
       {τ : BC.Value} {inner : Option Value},
       EnvRead Ω π (.deadShrBorrow α τ inner) →
       BC.LftMem α Alpha →
       EnvWrite Ω π (.deadShrBorrow none τ inner) Ω' →
       DirectSimpleEnd Γ Alpha Ω Ω'
-  | shrBorrowKeep : ∀ {π : BC.Path} {ℓ : LoanId} {P : Projs}
+  | shrBorrowKeep : ∀ {π : Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
       EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
@@ -242,14 +242,14 @@ inductive DirectSimpleEnd (Γ : BC.LftCtx)
       BC.LftLive Γ α₀ →
       EnvWrite Ω π (.shrBorrow ℓ P α₀ τ₀ none τ) Ω' →
       DirectSimpleEnd Γ Alpha Ω Ω'
-  | shrLoan : ∀ {π : BC.Path} {ℓ : LoanId}
+  | shrLoan : ∀ {π : Path} {ℓ : LoanId}
       {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.shrLoan ℓ α v) →
       BC.LftMem α Alpha →
       BC.LftDead Γ α →
       EnvWrite Ω π (.shrLoan ℓ none v) Ω' →
       DirectSimpleEnd Γ Alpha Ω Ω'
-  | mutBorrowKeep : ∀ {π : BC.Path} {ℓ : LoanId}
+  | mutBorrowKeep : ∀ {π : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p : BC.Value} {v : Value},
       EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v) →
@@ -260,13 +260,13 @@ inductive DirectSimpleEnd (Γ : BC.LftCtx)
       DirectSimpleEnd Γ Alpha Ω Ω'
   /-- A cyclic mutable borrow is a dead borrow, so — exactly like
       `deadMutBorrow` — its retained lifetime may simply be dropped to `∅`. -/
-  | cyclicMutBorrowKeep : ∀ {π : BC.Path} {ℓ : LoanId}
+  | cyclicMutBorrowKeep : ∀ {π : Path} {ℓ : LoanId}
       {β : Option Lifetime} {τ_p τ_c : BC.Value} {v : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v) →
       BC.LftMem β Alpha →
       EnvWrite Ω π (.cyclicMutBorrow ℓ none τ_p τ_c v) Ω' →
       DirectSimpleEnd Γ Alpha Ω Ω'
-  | fakeMutLoan : ∀ {π : BC.Path} {α : Option Lifetime}
+  | fakeMutLoan : ∀ {π : Path} {α : Option Lifetime}
       {v : Value},
       EnvRead Ω π (.fakeMutLoan α v) →
       BC.LftMem α Alpha →
@@ -276,7 +276,7 @@ inductive DirectSimpleEnd (Γ : BC.LftCtx)
   /-- ReorgEnd-CyclicMutableLoan: a cyclic mutable loan stores no value, so its
       current lifetime may be dropped to `∅` as soon as it is dead, exactly like
       `shrLoan` / `fakeMutLoan`. -/
-  | cyclicMutLoan : ∀ {π : BC.Path} {vis : Bool} {ℓ : LoanId}
+  | cyclicMutLoan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs) →
       BC.LftMem α Alpha →

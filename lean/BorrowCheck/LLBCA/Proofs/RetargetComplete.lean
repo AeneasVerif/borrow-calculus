@@ -100,10 +100,10 @@ private theorem Values.WellFormed.of_get {Δ : TyVarCtx} {Γ : LftCtx}
           (by simpa using Nat.succ_lt_succ hi) using 1
         simp only [List.getElem_cons_succ])⟩
 
-private theorem BC.Values.AllLive.get {Γ : LftCtx}
-    {τs : List BC.Value} (h : BC.Values.AllLive Γ τs)
+private theorem BC.Values.AllValidLifetimes.getElem {Γ : LftCtx}
+    {τs : List BC.Value} (h : BC.Values.AllValidLifetimes Γ τs)
     (i : Nat) (hi : i < τs.length) :
-    BC.Value.AllLive Γ τs[i] := by
+    BC.Value.AllValidLifetimes Γ τs[i] := by
   induction τs generalizing i with
   | nil => simp at hi
   | cons τ τs ih =>
@@ -131,7 +131,7 @@ private theorem retargets_of_cyclicMutLoan {Δ : TyVarCtx} {Γ : LftCtx}
     (hwt : Value.WellFormed D Δ Γ (.cyclicMutLoan vis ℓ α τ_f τs))
     (hal : Value.AllValidLifetimes Γ (.cyclicMutLoan vis ℓ α τ_f τs))
     (hwfT : BC.Value.WellFormed D Δ.toBC targetTy)
-    (halT : BC.Value.AllLive Γ targetTy)
+    (halT : BC.Value.AllValidLifetimes Γ targetTy)
     (hsub : BC.Subtype D Δ.toBC Γ (latestFuture τ_f τs) targetTy) :
     Value.Retargets D Δ Γ Ω Λ (.cyclicMutLoan vis ℓ α τ_f τs) targetTy := by
   have hseq : subtypeSequence D Δ Γ τ_f (τs ++ [targetTy]) :=
@@ -143,7 +143,7 @@ private theorem retargets_of_cyclicMutLoan {Δ : TyVarCtx} {Γ : LftCtx}
     · simp only [List.mem_singleton] at hσ
       subst σ
       exact hwfT
-  have hallAll : ∀ σ ∈ τs ++ [targetTy], BCValueAllLive Γ σ := by
+  have hallAll : ∀ σ ∈ τs ++ [targetTy], σ.AllValidLifetimes Γ := by
     intro σ hσ
     rcases List.mem_append.mp hσ with hσ | hσ
     · exact hal.2.2 σ hσ
@@ -171,7 +171,7 @@ private theorem retargets_of_hidden {Δ : TyVarCtx} {Γ : LftCtx}
     (hwt : Value.WellFormed D Δ Γ v)
     (hal : Value.AllValidLifetimes Γ v)
     (hwfT : BC.Value.WellFormed D Δ.toBC targetTy)
-    (halT : BC.Value.AllLive Γ targetTy)
+    (halT : BC.Value.AllValidLifetimes Γ targetTy)
     (hsub : BC.Subtype D Δ.toBC Γ τ targetTy)
     (h : v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ) :
     Value.Retargets D Δ Γ Ω Λ v targetTy := by
@@ -196,7 +196,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
     (hmutb : v.MutBorrowLinked D Δ Γ Ω)
     (hshared : v.SharedBorrowLinked D Δ Γ Ω)
     (hvalid : v.loanSet ⊆ Λ)
-    (hal' : BC.Value.AllLive Γ targetTy) :
+    (hal' : BC.Value.AllValidLifetimes Γ targetTy) :
     Value.Retargets D Δ Γ Ω Λ v targetTy := by
   /- Both BC types are well formed: the source because it is the conversion of
      the well-formed value, the target because subtyping preserves it. -/
@@ -327,7 +327,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                     (Read.fieldTuple rfl
                       (List.getElem?_eq_getElem hiSource) rfl hr))
                 hvalid_i
-                (BC.Values.AllLive.get hal' i hiTarget)
+                (BC.Values.AllValidLifetimes.getElem hal' i hiTarget)
             refine ⟨outs ++ [target], by simp [hlenOut], ?_⟩
             intro j hj hjSource hjTarget hjOut
             by_cases hji : j < i
@@ -1083,7 +1083,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
             .adt rfl rfl hlenα hlft hlenτ (fun j hj => (hargs j hj).toSubtypeV)
           -- reading into the retargeted value is reading into the original one:
           -- only the type arguments changed, never the field values
-          have hreadConv : ∀ {Q : BC.PathElems} {r : Value},
+          have hreadConv : ∀ {Q : PathElems} {r : Value},
               Read (.adt T n? false as' ts' υs) Q r →
               Read (.adt T n? false as ts υs) Q r ∨
                 r = .adt T n? false as' ts' υs := by
@@ -1119,10 +1119,10 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               BC.Value.WellFormed D Δ.toBC
                 ((D.lookup T).fieldTypes m as ts)[k] :=
             fun m => BC.TypeDecl.fieldTypes_wellFormed hD hwfτ
-          have hallts' : ∀ τ ∈ ts', BCValueAllLive Γ τ := by
+          have hallts' : ∀ τ ∈ ts', τ.AllValidLifetimes Γ := by
             intro τ hτ
             obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
-            exact BC.Values.AllLive.get hal'.2 j hj
+            exact BC.Values.AllValidLifetimes.getElem hal'.2 j hj
           have hhasType : ∀ (n : Nat), n? = some n →
               ∀ k (hk : k < υs.length)
                 (hk' : k < ((D.lookup T).fieldTypes n as' ts').length),
@@ -1157,9 +1157,13 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                  read result is a borrow or a loan, never an ADT), so these
                  follow from `hwt.mutLoanLinked`, `hmutb` and `hshared`. -/
           case _ =>
-              intro n _ hn _ τf hτf k hk hk'
-              subst hτf
-              exact hhasType n hn k hk hk'
+              intro n _ hn
+              refine ⟨?_, ?_⟩
+              · obtain rfl : n = nn := Option.some.inj (hn.symm.trans hnn)
+                exact hnnlt
+              · intro τf hτf k hk hk'
+                subst hτf
+                exact hhasType n hn k hk hk'
           case _ =>
               exact ⟨hal'.1, hallts', hal.2.2⟩
           case _ =>
@@ -1318,7 +1322,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                         (Read.fieldAdt rfl
                           (List.getElem?_eq_getElem hiSource) rfl hr))
                     hvalid_i
-                    (BC.Values.AllLive.get hal'.2.2 i hiTarget)
+                    (BC.Values.AllValidLifetimes.getElem hal'.2.2 i hiTarget)
                 refine ⟨outs ++ [target], by simp [hlenOut], ?_⟩
                 intro j hj hjSource hjTarget hjOut
                 by_cases hji : j < i
@@ -1349,10 +1353,10 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                                 (show target.SharedBorrowLinked D Δ Γ Ω from
                                   hsharedTarget))))))
           obtain ⟨outs, hlenOut, hgood⟩ := build υs.length (by omega)
-          have hallts' : ∀ τ ∈ ts', BCValueAllLive Γ τ := by
+          have hallts' : ∀ τ ∈ ts', τ.AllValidLifetimes Γ := by
             intro τ hτ
             obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
-            exact BC.Values.AllLive.get hal'.2.1 j hj
+            exact BC.Values.AllValidLifetimes.getElem hal'.2.1 j hj
           have hcompatOut : ∀ k (hk : k < outs.length)
               (hk' : k < ((D.lookup T).fieldTypes n as' ts').length),
               CompatType D outs[k] ((D.lookup T).fieldTypes n as' ts')[k] := by
@@ -1460,7 +1464,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           obtain ⟨⟨hmem, hlenαs, hlenτs, nn, hnn, hnnlt, hmatch⟩, hwfυs⟩ := hwt
           obtain rfl : n = nn := Option.some.inj hnn
           have hn' := hnnlt
-          have hreadConv : ∀ {Q : BC.PathElems} {r : Value},
+          have hreadConv : ∀ {Q : PathElems} {r : Value},
               Read (.adt T (some n) false as' ts' υs) Q r →
               Read (.adt T (some n) true as ts υs) Q r ∨
                 r = .adt T (some n) false as' ts' υs := by
@@ -1472,10 +1476,10 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 subst hυ
                 exact Or.inl (.fieldAdt rfl hlookup hP hinner)
             | _ => simp_all
-          have hallts' : ∀ τ ∈ ts', BCValueAllLive Γ τ := by
+          have hallts' : ∀ τ ∈ ts', τ.AllValidLifetimes Γ := by
             intro τ hτ
             obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
-            exact BC.Values.AllLive.get hal'.2 j hj
+            exact BC.Values.AllValidLifetimes.getElem hal'.2 j hj
           have hhas : ∀ k (hk : k < υs.length)
               (hk' : k < ((D.lookup T).fieldTypes n as' ts').length),
               HasType D Δ Γ υs[k] ((D.lookup T).fieldTypes n as' ts')[k] :=
@@ -1484,9 +1488,11 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           obtain ⟨_, hlenα', hlenτ'⟩ := hargs.toSubtype.adt_arity
           refine ⟨.adt T (some n) false as' ts' υs,
             .adt rfl rfl hargs.toSubtype rfl (fun k _ => .refl rfl)
-              (fun m _ hm _ τf hτf k hk hk' => by
-                injection hm with hm; subst hm; subst hτf
-                exact hhas k hk hk') (by simp),
+              (fun m _ hm => by
+                injection hm with hm; subst hm
+                exact ⟨hn', fun τf hτf k hk hk' => by
+                  subst hτf
+                  exact hhas k hk hk'⟩) (by simp),
             .adt rfl rfl,
             ⟨hal'.1, hallts', hal.2.2⟩, ?_, ?_, ?_, ?_⟩
           · refine ⟨⟨hmem, by omega, by omega,
@@ -1660,7 +1666,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                         (Read.fieldAdt rfl
                           (List.getElem?_eq_getElem hiSource) rfl hr))
                     hvalid_i
-                    (BC.Values.AllLive.get hal'.2.2 i hiTarget)
+                    (BC.Values.AllValidLifetimes.getElem hal'.2.2 i hiTarget)
                 refine ⟨outs ++ [target], by simp [hlenOut], ?_⟩
                 intro j hj hjSource hjTarget hjOut
                 by_cases hji : j < i
@@ -1691,10 +1697,10 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                                 (show target.SharedBorrowLinked D Δ Γ Ω from
                                   hsharedTarget))))))
           obtain ⟨outs, hlenOut, hgood⟩ := build υs.length (by omega)
-          have hallts' : ∀ τ ∈ ts', BCValueAllLive Γ τ := by
+          have hallts' : ∀ τ ∈ ts', τ.AllValidLifetimes Γ := by
             intro τ hτ
             obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
-            exact BC.Values.AllLive.get hal'.2.1 j hj
+            exact BC.Values.AllValidLifetimes.getElem hal'.2.1 j hj
           have hcompatOut : ∀ k (hk : k < outs.length)
               (hk' : k < ((D.lookup T).fieldTypes 0 as' ts').length),
               CompatType D outs[k] ((D.lookup T).fieldTypes 0 as' ts')[k] := by
@@ -1798,7 +1804,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
       v.MutBorrowLinked D Δ Γ Ω →
       v.SharedBorrowLinked D Δ Γ Ω →
       v.loanSet ⊆ Λ →
-      BC.Value.AllLive Γ τ' →
+      BC.Value.AllValidLifetimes Γ τ' →
       D.WellFormed →
       Value.Retargets D Δ Γ Ω Λ v τ' := by
   intro Ω Λ v hwf hto hal hwt hmutb hshared hvalid hal' hD

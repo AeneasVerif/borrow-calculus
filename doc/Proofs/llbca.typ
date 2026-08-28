@@ -101,8 +101,8 @@ l.slot = Some(x);
 // l: &'b mut { slot: Option<Box<mut_loan 'b T<'b>>> }
 ```
 This is problematic when ending mutable borrows: we have no valid place to give
-back the borrowed value. We therefor inroduce a *cyclic* pair of ended mutable borrow and
-loan. A cyclic mutable borrow $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$ retains the borrowed value
+back the borrowed value to. We therefore introduce a *cyclic* pair of ended mutable borrow and
+loan. A cyclic mutable borrow $#avcmb($ell$, $beta^?$, $tau_p$, $tau_c$, $v_c$)$ retains the borrowed value
 $v_c$ in place, and the matching cyclic mutable loan $#avcml($#kw("vis")$, $ell$,
 $alpha^?$, $tau_f$, $(#ov($tau_f^i$))$)$ records that the value which belongs at the
 loan's place is exactly the content of the borrow. When evaluating places, we can jump
@@ -130,14 +130,30 @@ The empty type-variable context $emptyset$ has an empty map and no constraints.
 
 == Path Access
 
+The $"LLBC"^alpha$ path projections repeat the four BC productions and add three of its own:
+
+*$"LLBC"^alpha$ path projections:*
+$
+  Pi^alpha ::=& &"               "& "path projection sequence" \
+    & #pempty && "empty" \
+    & * :: Pi^alpha && "deref" \
+    & .f :: Pi^alpha && "field selection" \
+    & #ploan :: Pi^alpha && "dive into a loan" \
+    & #pbot :: Pi^alpha && "dive into a virtual bottom" \
+    & #pvar :: Pi^alpha && "dive into a type-variable wrapper" \
+    & #pcycle :: Pi^alpha && "dive into a cyclic mutable borrow" \
+$
+$
+  pi ::= (x, Pi^alpha)
+$
 Similarly to BC, an access is controlled by a capability
 $k in {#kmut, #kimmut, #knoshrderef, #kderef($alpha$)}$.
 The rules operate on _values_ rather than types. Note that mutable loans
 (`ML vis ℓ α₀ α τ_f τ_s`) contain only lifetime and type annotations (not a
 value): they cannot be projected into. Values retained by fake and virtual
 mutable loans can be reached through loan traversal.
-Path elements distinguish loan traversal $arrow.b$, virtual-bottom traversal
-$arrow.b_(bot)$, and type-variable traversal $#pvar$.
+Path elements distinguish loan traversal $#ploan$, virtual-bottom traversal
+$#pbot$, and type-variable traversal $#pvar$.
 
 Only a dead borrow containing `some(v)` has a traversable hidden child. A
 payload-free DMB/DSB has no value-level child and cannot be entered; such
@@ -458,7 +474,7 @@ variable from $Omega$.
     ) $,
     $ #nrule(
       name: [PlaceProj-CyclicMutableLoan],
-      $#jread($Omega$, $pi_b$, $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)$,
+      $#jread($Omega$, $pi_b$, $#avcmb($ell$, $beta^?$, $tau_p$, $tau_c$, $v_c$)$)$,
       $#jplaceval($Gamma$, $Omega$, $pi_b pconcat [pcycle]$,
         $v_c$, $P$, $k$, $v'$, $pi'$)$,
       $#jplaceval($Gamma$, $Omega$, $pi$,
@@ -634,7 +650,7 @@ The conversion of an environment is defined as the conversion of its values, ign
 
 == Compatibility and typing
 
-=== Basic
+=== Basic <sec-llbca-basic-defs>
 *Definition (compatibility between #llbca values):*\
 $cal(D) tack.r v ~ v' := exists tau thin tau', #jtobc($v$, $tau$) and #jtobc($v'$, $tau'$) and #jcompat($cal(D)$, $tau$, $tau'$)$.
 
@@ -644,10 +660,90 @@ $cal(D) tack.r v ~ tau := exists tau', #jtobc($v$, $tau'$) and #jcompat($cal(D)$
 *Definition ((sub-)typing of an #llbca value as a BC type):*\
 The value is converted exactly, then its BC type may be widened:
 $
-  #jtypev($cal(D)$, $Delta$, $Gamma$, $v$, $tau$)
+  #phas_type($cal(D)$, $Delta$, $Gamma$, $v$, $tau$)
   &::= exists tau',
     #jtobc($v$, $tau'$)
     and cal(D), Delta_"BC", Gamma tack.r tau' <= tau.
+$
+
+*Definition (an #llbca value has valid lifetimes):*\
+We overload BC's all-live notation $#jallvalid($Gamma$, $tau$)$ ("every lifetime
+used in $tau$ is valid in $Gamma$", that is: is live in $Gamma$ or is $emptyset$)
+to #llbca values: $#jallvalid($Gamma$, $v$)$
+states that every optional lifetime stored in $v$ is empty or live in $Gamma$,
+and that every BC type stored in $v$ uses valid lifetimes. Recall that
+$#plftvalid($Gamma$, $alpha^?$)$ holds when $alpha^? = emptyset$ or $alpha^?$ is
+live in $Gamma$.
+
+$
+  #jallvalid($Gamma$, $v_"lit"$) &::= top \
+  #jallvalid($Gamma$, $x$) &::= top \
+  #jallvalid($Gamma$, $#avvar($a$, $v$)$) &::= #jallvalid($Gamma$, $v$) \
+  #jallvalid($Gamma$, $(#ov($v_i$))$)
+    &::= forall i. #jallvalid($Gamma$, $v_i$) \
+  #jallvalid($Gamma$,
+      $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $(#ov($tau_f^i$))$)$)
+    &::= #jlftlive($Gamma$, $alpha_0$) and #jlftlive($Gamma$, $alpha$)
+      and #jallvalid($Gamma$, $tau_f$)
+      and forall i. #jallvalid($Gamma$, $tau_f^i$) \
+  #jallvalid($Gamma$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
+    &::= #jlftlive($Gamma$, $alpha_0$) and #plftvalid($Gamma$, $alpha^?$)
+      and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $v_c$) \
+  #jallvalid($Gamma$, $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$)
+      and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_c$) \
+  #jallvalid($Gamma$, $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#psome($v$)$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$)
+      and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_c$)
+      and #jallvalid($Gamma$, $v$) \
+  #jallvalid($Gamma$,
+      $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $(#ov($tau_f^i$))$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau_f$)
+      and forall i. #jallvalid($Gamma$, $tau_f^i$) \
+  #jallvalid($Gamma$, $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$)
+      and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_c$)
+      and #jallvalid($Gamma$, $v_c$) \
+  #jallvalid($Gamma$,
+      $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $(#ov($tau_f^i$))$)$)
+    &::= #jlftlive($Gamma$, $alpha_0$) and #jlftlive($Gamma$, $alpha$)
+      and #jallvalid($Gamma$, $v$) and #jallvalid($Gamma$, $tau_f$)
+      and forall i. #jallvalid($Gamma$, $tau_f^i$) \
+  #jallvalid($Gamma$, $#avfml($alpha^?$, $v$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $v$) \
+  #jallvalid($Gamma$, $#avsl($ell$, $alpha^?$, $v$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $v$) \
+  #jallvalid($Gamma$,
+      $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)
+    &::= #jlftlive($Gamma$, $alpha_0$) and #jallvalid($Gamma$, $tau_0$)
+      and #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau$) \
+  #jallvalid($Gamma$, $#avdsb($alpha^?$, $tau$, $#pnone$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau$) \
+  #jallvalid($Gamma$, $#avdsb($alpha^?$, $tau$, $#psome($v$)$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau$)
+      and #jallvalid($Gamma$, $v$) \
+  #jallvalid($Gamma$, $#avrl($ell$, $v$)$) &::= #jallvalid($Gamma$, $v$) \
+  #jallvalid($Gamma$, $#avrb($ell$)$) &::= top \
+  #jallvalid($Gamma$, $#avbox($v$)$) &::= #jallvalid($Gamma$, $v$) \
+  #jallvalid($Gamma$, avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$))
+    &::= forall i. #plftvalid($Gamma$, $alpha^?_i$)
+      and forall j. #jallvalid($Gamma$, $tau_j$)
+      and forall k. #jallvalid($Gamma$, $upsilon_k$) \
+  #jallvalid($Gamma$, $#avbot($#pnone$, $tau$)$) &::= top \
+  #jallvalid($Gamma$, $#avbot($#psome($v$)$, $tau$)$)
+    &::= #jallvalid($Gamma$, $v$).
+$
+
+Unlike $#pnolft($Alpha$, $v$)$, this predicate does look at the BC types stored
+inside a value, but — exactly as for $#pnolft($Alpha$, $v$)$ and BC's own
+all valid lifetimes predicate — it ignores the BC type carried by a bottom, which is only a
+memory-layout witness. It is lifted to lists of values pointwise, and toa
+environments by
+$
+  #jallvalid($Gamma$, $Omega$)
+  &::= forall b v,
+    ((b, v) in Omega."bindings") arrow.r.double
+    #jallvalid($Gamma$, $v$).
 $
 
 *Definition (forgettable #llbca value):*\
@@ -1145,9 +1241,11 @@ $
         #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau'_j}$,
       $#kw("cons")' arrow.r.double exists m. quad n^? = #kw("some") m$,
       $forall m. quad not #kw("cons")' arrow.r.double
-       n^? = #kw("some") m arrow.r.double forall k. quad
-        #jtypev($cal(D)$, $Delta$, $Gamma$, $upsilon'_k$,
-          tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $m$, $k$)))$,
+       n^? = #kw("some") m arrow.r.double
+       (m < #dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length")
+       and forall k. quad
+        #phas_type($cal(D)$, $Delta$, $Gamma$, $upsilon'_k$,
+          tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $m$, $k$))))$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Lambda$,
         avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
         avadt($Tau$, $n^?$, $#kw("cons")'$, $#ov($alpha'^?$)$, $#ov($tau'$)$,
@@ -1313,6 +1411,8 @@ judgement below has a result. In particular, `Copy-SharedBorrow` requires a
 shared borrow with any optional current lifetime. A DSB with a hidden value
 may instead be skipped when that hidden value is copyable.
 
+The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
+
 #figure(
   grid(
     columns: 2,
@@ -1321,63 +1421,63 @@ may instead be skipped when that hidden value is copyable.
     $ #nrule(
       name: [Copy-Var],
       $#jtycopy($Delta$, $a$)
-        quad #jacopy($Delta$, $Gamma$, $v$, $v'$)$,
-      $#jacopy($Delta$, $Gamma$, $#avvar($a$, $v$)$,
+        quad #jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $#avvar($a$, $v$)$,
         $#avvar($a$, $v'$)$)$,
     ) $,
     $ #nrule(
       name: [Copy-Literal],
       $$,
-      $#jacopy($Delta$, $Gamma$, $v_"lit"$, $v_"lit"$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $v_"lit"$, $v_"lit"$)$,
     ) $,
     $ #nrule(
       name: [Copy-SharedBorrow],
       $cal(D), Delta_"BC", Gamma tack.r tau_0 ssubtype tau'
         quad Gamma tack.r alpha_0 >= beta$,
-      $#jacopy($Delta$, $Gamma$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$,
         $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$,
         $#avsb($ell$, $P$, $beta$, $tau'$, $beta$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [Copy-Tuple],
-      $forall i. quad #jacopy($Delta$, $Gamma$, $v_i$, $v'_i$)$,
-      $#jacopy($Delta$, $Gamma$, $(#ov($v_i$))$, $(#ov($v'_i$))$)$,
+      $forall i. quad #jacopy($cal(D)$, $Delta$, $Gamma$, $v_i$, $v'_i$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $(#ov($v_i$))$, $(#ov($v'_i$))$)$,
     ) $,
     $ #nrule(
       name: [Copy-SharedLoan],
-      $#jacopy($Delta$, $Gamma$, $v$, $v'$)$,
-      $#jacopy($Delta$, $Gamma$, $#avsl($ell$, $alpha^?$, $v$)$, $v'$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $#avsl($ell$, $alpha^?$, $v$)$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Copy-VirtualMutableLoan-Skip],
-      $#jacopy($Delta$, $Gamma$, $v$, $v'$)$,
-      $#jacopy($Delta$, $Gamma$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$,
         $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,
         $v'$)$,
     ) $,
     $ #nrule(
       name: [Copy-FakeMutableLoan-Skip],
-      $#jacopy($Delta$, $Gamma$, $v$, $v'$)$,
-      $#jacopy($Delta$, $Gamma$, $#avfml($alpha^?$, $v$)$, $v'$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $#avfml($alpha^?$, $v$)$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Copy-DeadMutableBorrow-Skip],
-      $#jacopy($Delta$, $Gamma$, $v$, $v'$)$,
-      $#jacopy($Delta$, $Gamma$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$,
         $#avdmb($alpha^?$, $tau_p$, $tau_c$, $(#psome($v$))$)$,
         $v'$)$,
     ) $,
     $ #nrule(
       name: [Copy-DeadSharedBorrow-Skip],
-      $#jacopy($Delta$, $Gamma$, $v$, $v'$)$,
-      $#jacopy($Delta$, $Gamma$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$,
         $#avdsb($alpha^?$, $tau$, $#psome($v$)$)$,
         $v'$)$,
     ) $,
     $ #nrule(
       name: [Copy-Bottom-Skip],
-      $#jacopy($Delta$, $Gamma$, $v$, $v'$)$,
-      $#jacopy($Delta$, $Gamma$, $#avbot($v$, $tau$)$, $v'$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $#avbot($v$, $tau$)$, $v'$)$,
     ) $,
   ),
   caption: [#llbca copy rules],
@@ -1393,33 +1493,6 @@ value $v$ rather than at the constraint $#jtymove($Delta$, $a$)$: an #llbca
 variable always carries the value it stands for, so moveability is a purely
 structural property of #llbca values (unlike in BC, where a type variable is
 opaque and the constraint is the only available information).
-
-*Definition ($#box[#raw("is_loan")]$):*
-$
-&#pisloan($#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$) = #kw("true") \
-&#pisloan($#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$) = #kw("true") \
-&#pisloan($#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$) = #kw("true") \
-&#pisloan($#avfml($alpha^?$, $v$)$) = #kw("true") \
-&#pisloan($#avsl($ell$, $alpha^?$, $v$)$) = #kw("true") \
-&#pisloan($\_$) = #kw("false")
-$
-
-*Definition ($#box[#raw("is_borrow")]$):*
-$
-&#pisborrow($#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$) = #kw("true") \
-&#pisborrow($#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$) = #kw("true") \
-&#pisborrow($#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$) = #kw("true") \
-&#pisborrow(
-  $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$) = #kw("true") \
-&#pisborrow($#avdsb($alpha^?$, $tau$, $v^?$)$) = #kw("true") \
-&#pisborrow($\_$) = #kw("false")
-$
-
-*Definition ($#box[#raw("is_box")]$):*
-$
-&#pisbox($#avbox($v$)$) = #kw("true") \
-&#pisbox($\_$) = #kw("false")
-$
 
 Moveability is a *judgement* $#pamoveable($cal(D)$, $Delta$, $Omega$, $v$)$
 rather than a recursive definition, because of the `Moveable-CyclicMutableLoan` rule:
@@ -1542,7 +1615,7 @@ definition.
     $ #nrule(
       name: [Op-Copy],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $v$, $pi$)
-        quad #jacopy($Delta$, $Gamma$, $v$, $v'$)$,
+        quad #jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $#loansOf($Omega$)$, $v'$, $v_c$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ecopy($p$)$, $v_"c"$, $Omega$)$,
     ) $),
@@ -1571,7 +1644,7 @@ definition.
       $#dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha$).#kw("length")
         quad #dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
       $forall i. quad #jlftlive($Gamma$, $alpha_i$)$,
-      $forall j. quad #jalllive($Gamma$, $tau_j$)$,
+      $forall j. quad #jallvalid($Gamma$, $tau_j$)$,
       $forall j. #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
       $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha_i,
         #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau_j}$,
@@ -1626,7 +1699,7 @@ are introduced only by ending.
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $#loansOf($Omega$)$, $v$, $v_l$)
         quad #jshared_type($cal(D)$, $Delta$, $Gamma$, $v_l$, $tau_c$)$,
-      $Gamma tack.r v_l quad Gamma tack.r tau_c$,
+      $#jallvalid($Gamma$, $v_l$) quad #jallvalid($Gamma$, $tau_c$)$,
       $ell in.not Omega quad ell in.not v_l$,
       $#jwrite($Omega$, $pi$, $#avsl($ell$, $alpha$, $v_l$)$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($p$)$,
@@ -1729,7 +1802,7 @@ $
       and #pnolft($Alpha$, $tau_p$) and #pnolft($Alpha$, $tau_c$) \
   #pnolft($Alpha$, $#tshrb($alpha^?$, $tau$)$)
     &::= alpha^? in.not Alpha and #pnolft($Alpha$, $tau$) \
-  #pnolft($Alpha$, $#tresb_old($ell$, $tau$)$)
+  #pnolft($Alpha$, $#tresb($ell$, $tau$)$)
     &::= #pnolft($Alpha$, $tau$) \
   #pnolft($Alpha$, $#tmutl($alpha^?$, $tau$)$)
     &::= alpha^? in.not Alpha and #pnolft($Alpha$, $tau$) \
@@ -1771,6 +1844,10 @@ $
   #pnolft($Alpha$,
       $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#psome($v$)$)$)
     &::= alpha^? in.not Alpha and #pnolft($Alpha$, $v$) \
+  #pnolft($Alpha$, $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)
+    &::= alpha^? in.not Alpha \
+  #pnolft($Alpha$, $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)
+    &::= alpha^? in.not Alpha and #pnolft($Alpha$, $v_c$) \
   #pnolft($Alpha$,
       $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
     &::= alpha_0 in.not Alpha and alpha in.not Alpha
@@ -1853,6 +1930,14 @@ leaves the concrete values unmodified.
         $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau'_f$, $(#ov($tau_f'^i$))$)$)$,
     ) $,
     $ #nrule(
+      name: [EndValue-CyclicMutLoan],
+      $#jend($cal(D)$, $Alpha$, $tau_f$, $tau'_f$)
+        quad forall i. #jend($cal(D)$, $Alpha$, $tau_f^i$, $tau_f'^i$)$,
+      $#jend($cal(D)$, $Alpha$,
+        $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $(#ov($tau_f^i$))$)$,
+        $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau'_f$, $(#ov($tau_f'^i$))$)$)$,
+    ) $,
+    $ #nrule(
       name: [EndValue-FakeMutableLoan],
       $#jend($cal(D)$, $Alpha$, $v$, $v'$)$,
       $#jend($cal(D)$, $Alpha$,
@@ -1915,12 +2000,11 @@ leaves the concrete values unmodified.
       $#jend($cal(D)$, $Alpha$, $#avbot($#psome($v$)$, $tau$)$,
         $#avbot($#psome($v'$)$, $tau'$)$)$,
     ) $,
-    grid.cell(colspan: 2,
     $ #nrule(
       name: [EndValue-Tuple],
       $forall i. quad #jend($cal(D)$, $Alpha$, $v_i$, $v'_i$)$,
       $#jend($cal(D)$, $Alpha$, $(#ov($v_i$))$, $(#ov($v'_i$))$)$,
-    ) $),
+    ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [EndValue-MutBorrow],
@@ -1948,6 +2032,16 @@ leaves the concrete values unmodified.
       $#jend($cal(D)$, $Alpha$,
         $#avdmb($alpha^?$, $tau_p$, $tau_c$, $(#psome($v$))$)$,
         $#avdmb($alpha^?$, $tau'_p$, $tau'_c$, $(#psome($v'$))$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [EndValue-CyclicMutBorrow],
+      $#jend($cal(D)$, $Alpha$, $tau_p$, $tau'_p$)$,
+      $#jend($cal(D)$, $Alpha$, $tau_c$, $tau'_c$)$,
+      $#jend($cal(D)$, $Alpha$, $v_c$, $v'_c$)$,
+      $#jend($cal(D)$, $Alpha$,
+        $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$,
+        $#avcmb($ell$, $alpha^?$, $tau'_p$, $tau'_c$, $v'_c$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -2004,7 +2098,7 @@ $E(v) = #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$)$.
       $((alpha^? = emptyset or alpha^? in Alpha)
         arrow.r.double$
       #box[
-        #jtypev($cal(D)$, $Delta$,
+        #phas_type($cal(D)$, $Delta$,
           $#lkill($Gamma$, $Alpha$)$, $v_c$, $tau_p$,
         )
       ]
@@ -2064,6 +2158,9 @@ For an #llbca environment, only named bindings are checked:
 
 The main reorganization rules are:
 
+The premise $forall (b, v) in Omega', thin #jallvalid($Gamma$, $v$)$ of
+`Reorg-Subtype` states that subtyping must not introduce a dead lifetime.
+
 For a function $sigma : #kw("Lifetime") arrow #kw("Lifetime")$, the notation
 $sigma(Gamma)$ maps $sigma$ over the live and frozen lifetime sets and over
 both endpoints of every constraint. The notation $sigma(v)$ recursively maps
@@ -2092,7 +2189,7 @@ typed binder, while preserving binders and loan identifiers.
     $ #nrule(
       name: [Reorg-Subtype],
       $#jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
-      $forall (b, v) in Omega', thin Gamma tack.r v$,
+      $forall (b, v) in Omega', thin #jallvalid($Gamma$, $v$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -2137,15 +2234,19 @@ typed binder, while preserving binders and loan identifiers.
   )
 ]
 
+We request that no cycles are left broken at the end of the reorganization phase through
+the premise $#pclosedcycles($Omega_e$)$ of `Reorg-EndLifetimes`.
+
 *Definition ($#box[#raw("closed_cycles")]$):*
 $
   #pclosedcycles($Omega$) := forall pi_l thin #kw("vis") thin ell thin alpha^? thin tau_f thin tau_s. quad
     &#jread($Omega$, $pi_l$,
       $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)
     arrow.r.double \
-  &exists pi_b thin tau_p thin tau_c thin v_c. quad
-    #jread($Omega$, $pi_b$, $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)
+  &exists pi_b thin beta^? thin tau_p thin tau_c thin v_c. quad
+    #jread($Omega$, $pi_b$, $#avcmb($ell$, $beta^?$, $tau_p$, $tau_c$, $v_c$)$)
     and pi_b pconcat [pcycle] prec.eq pi_l
+$
 The auxiliary judgement
 $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$, $Omega'$)$ ends individual loans and
 borrows for $Alpha$. Its rules do not impose a global order; an existence proof
@@ -2309,7 +2410,7 @@ $emptyset$.
     ) $,
     $ #nrule(
       name: [ReorgEnd-CyclicMutableBorrow],
-      $#jread($Omega$, $pi_b$, $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)
+      $#jread($Omega$, $pi_b$, $#avcmb($ell$, $beta^?$, $tau_p$, $tau_c$, $v_c$)$)
         quad #jread($Omega$, $pi_l$,
           $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)
         quad #kw("disjoint") (pi_b, pi_l)$,

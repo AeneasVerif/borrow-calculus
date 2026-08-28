@@ -5,11 +5,13 @@
   that would be overwritten to an anonymous binding*, matching the hand-written Eval-Assign rule
   in `doc/Proofs/llbca.typ`:
 
-      Γ,Ω ⊢ rv ⇓ (τ_rv, Ω₁)    Ω₁ ⊢ p ⇒[mut] (τ_dest, π_dest)
-      Γ ⊢ τ_dest ≤ ⊥(τ_dest)    Ω₁ ⊢ π_dest ← τ_rv ⇒ Ω₂
-      Ω' = (_ ↦ τ_dest), Ω₂
+      𝒟,Δ,Γ,Ω ⊢ rv ⇓ (v_rv, Ω₁)    Γ,Ω₁ ⊢ p ⇒[mut] (v_dest, π_dest)
+      ⊢ v_dest ⇝ τ_dest
+      forget(𝒟, Δ, Γ, false, v_dest)    forget(𝒟, Δ_BC, Γ, false, τ_dest)
+      𝒟 ⊢ v_rv ~ v_dest    Ω₁ ⊢ π_dest ← v_rv ⇒ Ω₂
+      Ω' = (_ : τ_dest ↦ v_dest), Ω₂
       ─────────────────────────────────────────────────────────────
-      Γ,Ω ⊢ p := rv ⇓ Ω'
+      𝒟,Δ,Γ,Ω ⊢ p := rv ⇓ Ω'
 -/
 import BorrowCheck.BC.Statement
 import BorrowCheck.LLBCA.EvalRvalue

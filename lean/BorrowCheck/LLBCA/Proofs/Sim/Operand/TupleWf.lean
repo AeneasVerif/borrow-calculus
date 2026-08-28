@@ -4,7 +4,7 @@ import BorrowCheck.LLBCA.Proofs.Path
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx Path PathElem PathElems)
+open BorrowCheck.BC (LftCtx)
 
 def TupleStackCorr (n : Nat) (σt σs : Path) : Prop :=
   (∃ i Q, i < n ∧

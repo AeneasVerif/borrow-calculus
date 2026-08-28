@@ -44,8 +44,11 @@ def LftCtx.empty : LftCtx := ⟨∅, ∅, ∅⟩
 @[typst "jlftlive"]
 def LftLive (Γ : LftCtx) (α : Lifetime) : Prop := α ∈ Γ.live
 
-/-- An optional lifetime is live when it is empty or contains a live lifetime. -/
-@[typst "jlftlive"]
+/-- An optional lifetime is *valid* when it is empty or contains a live
+    lifetime.  Rendered `lft_valid(Γ, α?)`, **not** `Γ ⊢ α?`: the turnstile is
+    liveness, which is false at `∅`, whereas `lft_valid(Γ, ∅)` holds.  The two
+    coincide on concrete lifetimes and differ exactly at `∅`. -/
+@[typst "plftvalid"]
 def LftLiveOpt (Γ : LftCtx) : Option Lifetime → Prop
   | none => True
   | some α => LftLive Γ α
@@ -105,14 +108,6 @@ def LftEq (Γ : LftCtx) (α β : Option Lifetime) : Prop :=
 abbrev LftGe (Γ : LftCtx) (α β : Option Lifetime) : Prop := LftLe Γ β α
 
 def Lifetime.isFrozen (Γ : LftCtx) (α : Lifetime) : Prop := α ∈ Γ.frozen
-
-def LftCtx.frozenOnly (Γ : LftCtx) : LftCtx :=
-  { live := Γ.frozen
-    frozen := Γ.frozen
-    constraints := { c |
-      c.shorter ∈ Γ.frozen ∧
-      c.longer ∈ Γ.frozen ∧
-      LftLe Γ (some c.shorter) (some c.longer) } }
 
 /-! ### DocGen annotations -/
 attribute [typst "lconstr"] LftConstraint.mk

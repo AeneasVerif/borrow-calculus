@@ -129,6 +129,17 @@ partial def litListElems? (e : Expr) : Option (Array Expr) :=
   else
     none
 
+/-- Whether `e` renders as reference notation — either through a `@[typst]`
+    mapping or through one of the built-in indexing renderings — rather than
+    through the generic structure-projection fallback. -/
+def rendersAsNotation (e : Expr) : MetaM Bool := do
+  match e.getAppFn.constName? with
+  | some n =>
+    if n == ``GetElem?.getElem? || n == ``GetElem.getElem then
+      return true
+    return (typstEntry? (← getEnv) n).isSome
+  | none => return false
+
 mutual
 
 /-- Does `e` need parentheses when used as an ungrouped argument? -/
@@ -261,6 +272,14 @@ partial def ppTypst (e : Expr) : TypstM String := do
       let b ← ppTypst args[3]!
       let inner := if b.startsWith "(" && b.endsWith ")" then b.drop 1 |>.dropEnd 1 else b
       return s!"({a}, {inner})"
+    -- `if c then a else b` occurring inside a term (the reference spells the
+    -- conditional out the same way, e.g. in `ReorgEnd-MutableBorrow-Kill`).
+    if fn == ``ite && args.size ≥ 5 then
+      let cond ← ppTypst args[args.size - 4]!
+      let yes ← ppArg args[args.size - 2]!
+      let no ← ppArg args[args.size - 1]!
+      return s!"#kw(\"if\") thin {cond} thin #kw(\"then\") thin {yes} \
+        thin #kw(\"else\") thin {no}"
     -- Options are normally implicit in judgements: `some a` renders as `a`
     -- and `none` as `∅`. LLBCα constructors with explicit optional values are
     -- handled by `mappedArgs`.
@@ -325,18 +344,32 @@ partial def ppTypst (e : Expr) : TypstM String := do
         return s!"{← ppArg structArg}.{renderRun fn.getString!.toList}"
     -- Equality / disequality / connectives
     if fn == ``Eq then
+      let lhs := args[1]!
       let rhs := args[2]!
       if rhs.isConstOf ``Bool.true then
-        return (← ppTypst args[1]!)
+        return (← ppTypst lhs)
       if rhs.isConstOf ``Bool.false then
-        return s!"not ({← ppTypst args[1]!})"
-      return s!"{← ppTypst args[1]!} = {← ppTypst args[2]!}"
+        return s!"not ({← ppTypst lhs})"
+      /- `some` is normally invisible: the reference writes lookup notation such
+         as `Ω[x] = τ`, not `Ω[x] = some τ`.  That only reads correctly when the
+         left-hand side is itself reference notation (a `@[typst]` mapping or an
+         indexing).  A bare structure projection such as `𝒟[Τ].forget` is
+         `Option`-valued in the reference too, so there the `some` must stay
+         (`Forgettable-Adt`). -/
+      let (rhsFn, rhsArgs) := rhs.getAppFnArgs
+      if rhsFn == ``Option.some && !(← rendersAsNotation lhs) then
+        return s!"{← ppTypst lhs} = #psome(${← ppTypst rhsArgs[1]!}$)"
+      return s!"{← ppTypst lhs} = {← ppTypst rhs}"
     if fn == ``Ne then
       return s!"{← ppTypst args[1]!} != {← ppTypst args[2]!}"
     if fn == ``Or then
-      return s!"{← ppTypst args[0]!} or {← ppTypst args[1]!}"
+      return s!"{← ppGrouped args[0]!} or {← ppGrouped args[1]!}"
+    /- A conjunction *inside* a premise is a genuine `and`.  Premise separation
+       is done before rendering (`classifyBinders` for constructors,
+       `expandRuleRhs` for equation definitions), so a surviving `∧` must not be
+       printed as the premise separator `quad`. -/
     if fn == ``And then
-      return s!"{← ppTypst args[0]!} quad {← ppTypst args[1]!}"
+      return s!"{← ppTypst args[0]!} and {← ppTypst args[1]!}"
     if fn == ``Not then
       match args[0]!.eq? with
       | some (_, a, b) => return s!"{← ppTypst a} != {← ppTypst b}"
@@ -373,7 +406,15 @@ partial def ppArg (e : Expr) : TypstM String := do
   let s ← ppTypst e
   if (← needsParens e) then return s!"({s})" else return s
 
+/-- Render `e` as an operand of a connective: a quantified body is parenthesized
+    so that its scope is unambiguous, as the reference writes it. -/
+partial def ppGrouped (e : Expr) : TypstM String := do
+  let s ← ppTypst e
+  let (fn, _) := e.getAppFnArgs
+  if fn == ``Exists then return s!"({s})" else return s
+
 end
+
 
 /-- Split a telescope into value binders and Prop-typed premise binders. -/
 def classifyBinders (xs : Array Expr) : MetaM (Array FVarId × Array Expr) := do
@@ -517,11 +558,20 @@ def renderCtor (ruleName : String) (ctor : Name) : TypstM (Bool × String) := do
         substitutePass vars premises concl
     return renderRuleTree ruleName (← renderRuleBody premises concl)
 
+/-- Choose which form of a leaf premise to render.  `whnf` is needed to expose
+    `∧`, `∃`, `ite` and `Decidable.rec` structure, but it also unfolds notations
+    such as `x ∈ s` (a `Set` membership) into a bare application of the set
+    itself, whose head is not a constant and therefore renders as `?`.  When
+    reduction destroys a renderable head, keep the unreduced form. -/
+def leaf (original reduced : Expr) : Expr :=
+  if reduced.getAppFn.isConst || !original.getAppFn.isConst then reduced else original
+
 mutual
 
 partial def expandRuleRhs
     (vars : Array FVarId) (premises : Array Expr)
     (concl rhs : Expr) : TypstM (Array RuleBody) := do
+  let rhs₀ := rhs
   let rhs ← whnf rhs
   let (fn, args) := rhs.getAppFnArgs
   if fn == ``True then
@@ -549,7 +599,7 @@ partial def expandRuleRhs
       expandRuleRhs (vars ++ xs.map (·.fvarId!))
         (premises ++ branchPremises) concl body
     return yes ++ no
-  let (premises, concl) := substitutePass vars (premises.push rhs) concl
+  let (premises, concl) := substitutePass vars (premises.push (leaf rhs₀ rhs)) concl
   return #[← renderRuleBody premises concl]
 
 partial def expandRuleRhsCont
@@ -557,6 +607,7 @@ partial def expandRuleRhsCont
     (concl rhs : Expr)
     (k : Array FVarId → Array Expr → TypstM (Array RuleBody)) :
     TypstM (Array RuleBody) := do
+  let rhs₀ := rhs
   let rhs ← whnf rhs
   let (fn, args) := rhs.getAppFnArgs
   if fn == ``True then return ← k vars premises
@@ -584,7 +635,7 @@ partial def expandRuleRhsCont
       expandRuleRhsCont (vars ++ xs.map (·.fvarId!))
         (premises ++ branchPremises) concl body k
     return yes ++ no
-  return ← k vars (premises.push rhs)
+  return ← k vars (premises.push (leaf rhs₀ rhs))
 
 end
 
@@ -688,36 +739,37 @@ def renderJudgement (entry : RulesEntry) : TypstM String := do
   let merges := (rulesExtExt.getState (← getEnv)).filter
     (fun m => m.targetLast.getString! == entry.ind.getString! &&
               m.ext.getPrefix == entry.ind.getPrefix)
+  let renderMerge (merge : RulesExtEntry) : TypstM (Array (Bool × String)) := do
+    let mergeInfo ← getConstInfo merge.ext
+    match mergeInfo with
+    | .inductInfo _ =>
+      let specs ← specsFor merge.ext merge.«prefix»
+      specs.mapM (fun (c, n) => renderCtor n c)
+    | .thmInfo _ =>
+      let overrides := (docRuleExt.getState (← getEnv)).filter
+        (·.ctor == merge.ext)
+      let some override := overrides[0]?
+        | throwError s!"presentation theorem '{merge.ext}' merged by rules_ext \
+            carries no @[docRule] name"
+      pure #[← renderCtor s!"{merge.«prefix»}-{override.name}" merge.ext]
+    | _ =>
+      renderDefinition {
+        ind := merge.ext
+        title := ""
+        «prefix» := merge.«prefix»
+      }
   let info ← getConstInfo entry.ind
-  let rendered ← match info with
+  let base ← match info with
     | .inductInfo _ =>
       let baseSpecs ← specsFor entry.ind entry.«prefix»
-      let mut result ← baseSpecs.mapM (fun (c, n) => renderCtor n c)
-      for merge in merges do
-        let mergeInfo ← getConstInfo merge.ext
-        let added ← match mergeInfo with
-          | .inductInfo _ =>
-            let specs ← specsFor merge.ext merge.«prefix»
-            specs.mapM (fun (c, n) => renderCtor n c)
-          | _ =>
-            let overrides := (docRuleExt.getState (← getEnv)).filter
-              (·.ctor == merge.ext)
-            if let some override := overrides[0]? then
-              pure #[← renderCtor s!"{merge.«prefix»}-{override.name}" merge.ext]
-            else
-              renderDefinition {
-                ind := merge.ext
-                title := ""
-                «prefix» := merge.«prefix»
-              }
-        let position := min merge.position result.size
-        result := (result.toList.take position ++ added.toList ++
-          result.toList.drop position).toArray
-      pure result
-    | _ =>
-      if !merges.isEmpty then
-        throwError s!"rules_ext is not supported for equation definition '{entry.ind}'"
-      renderDefinition entry
+      baseSpecs.mapM (fun (c, n) => renderCtor n c)
+    | _ => renderDefinition entry
+  let mut rendered := base
+  for merge in merges do
+    let added ← renderMerge merge
+    let position := min merge.position rendered.size
+    rendered := (rendered.toList.take position ++ added.toList ++
+      rendered.toList.drop position).toArray
   let mkGrid (cells : Array String) : String :=
     let body := String.intercalate ",\n" (cells.toList.map (fun c => s!"    {c}"))
     s!"  #grid(\n    columns: 2,\n    column-gutter: 1.5em,\n    row-gutter: 1.5em,\n{body},\n  )"
@@ -751,9 +803,58 @@ def renderBody (sections : List (String × List Name)) : TypstM String := do
     sectionStrs := sectionStrs.push s!"= {secTitle}\n\n{secBody}"
   return String.intercalate "\n\n#pagebreak()\n\n" sectionStrs.toList
 
+/-- Check that `@[docRule]` registration is exhaustive per inductive.
+
+    A partially registered inductive is a silent divergence channel: `specsFor` emits
+    *exactly* the registered constructors, so an unregistered constructor never reaches
+    the generated document and the reference/generated-document diff cannot see it.
+    This check turns that into a generation-time failure: if **any** constructor of an
+    inductive carries `@[docRule]`, then **every** constructor of that inductive must.
+
+    Registrations attached to a presentation theorem named after a constructor (the
+    `extras` of `specsFor`) count for the constructor they are named after. -/
+def checkDocRuleExhaustive : MetaM Unit := do
+  let env ← getEnv
+  let entries := docRuleExt.getState env
+  /- Inductives with at least one registered constructor, paired with the set of
+     constructor names that registration covers. -/
+  let mut covered : Std.HashMap Name (Array Name) := {}
+  for entry in entries do
+    let ind := entry.ctor.getPrefix
+    let some (.inductInfo iv) := env.find? ind | continue
+    let ctor? : Option Name :=
+      if iv.ctors.contains entry.ctor then
+        some entry.ctor
+      else
+        /- A presentation theorem `Ind.ctorSomething` stands in for `Ind.ctor`. -/
+        (iv.ctors.filter (fun c => entry.ctor.getString!.startsWith c.getString!)).foldl
+          (fun best c =>
+            match best with
+            | none => some c
+            | some previous =>
+              if previous.getString!.length < c.getString!.length then some c else best)
+          none
+    let some ctor := ctor? | continue
+    covered := covered.insert ind ((covered.getD ind #[]).push ctor)
+  let mut failures : Array String := #[]
+  for (ind, ctors) in covered.toArray.qsort (fun a b => a.1.lt b.1) do
+    let some (.inductInfo iv) := env.find? ind | continue
+    let missing := iv.ctors.filter (fun c => !ctors.contains c)
+    if !missing.isEmpty then
+      let names := String.intercalate ", " (missing.map (·.getString!))
+      failures := failures.push
+        s!"  {ind}: {missing.length} of {iv.ctors.length} constructor(s) \
+           unregistered: {names}"
+  unless failures.isEmpty do
+    throwError s!"@[docRule] registration is not exhaustive.\n\
+      Every constructor of an inductive with any @[docRule]-registered constructor must \
+      itself be registered, otherwise it is silently dropped from the generated \
+      document.\n{String.intercalate "\n" failures.toList}"
+
 /-- Render the annotated inductives named by `sections` into a complete typst document,
     grouped into the given typst sections and emitted in the given order. -/
 def renderDocument (sections : List (String × List Name)) : MetaM (String × Array Name) := do
+  checkDocRuleExhaustive
   let (body, warnings) ← (renderBody sections).run #[]
   let header :=
     "#import \"../../doc/helpers.typ\": *\n\

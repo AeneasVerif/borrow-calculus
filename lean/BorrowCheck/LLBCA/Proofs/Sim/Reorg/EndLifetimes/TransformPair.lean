@@ -3,7 +3,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
 namespace BorrowCheck.LLBCA
 
 private theorem Read.tuple_root_or_field
-    {vs : List Value} {r : Value} {Q : BC.PathElems}
+    {vs : List Value} {r : Value} {Q : PathElems}
     (hread : Read (.tuple vs) Q r) :
     (Q = [] ∧ r = .tuple vs) ∨
     ∃ i component R,
@@ -425,7 +425,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
             ⟨hj'iEq, hcomponent'Eq⟩ | ⟨hj'i, hsourceComponent'⟩
           · rw [hj'iEq]
             subst component'
-            exact congrArg (fun S => BC.PathElem.field i :: S)
+            exact congrArg (fun S => PathElem.field i :: S)
               (htargetUnique hinner hinner')
           · rcases h.sharedLoanOriginsOrFresh.read hinner with
               ⟨S, β, value, hsource, hbranches⟩ | hfresh
@@ -533,7 +533,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
 private theorem Read.adt_root_or_field
     {T : String} {n? : Option Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
-    {vs : List Value} {r : Value} {Q : BC.PathElems}
+    {vs : List Value} {r : Value} {Q : PathElems}
     (hread : Read (.adt T n? cons αs τs vs) Q r) :
     (Q = [] ∧ r = .adt T n? cons αs τs vs) ∨
     ∃ i component R,
@@ -983,7 +983,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
             ⟨hj'iEq, hcomponent'Eq⟩ | ⟨hj'i, hsourceComponent'⟩
           · rw [hj'iEq]
             subst component'
-            exact congrArg (fun S => BC.PathElem.field i :: S)
+            exact congrArg (fun S => PathElem.field i :: S)
               (htargetUnique hinner hinner')
           · rcases h.sharedLoanOriginsOrFresh.read hinner with
               ⟨S, β, value, hsource, hbranches⟩ | hfresh

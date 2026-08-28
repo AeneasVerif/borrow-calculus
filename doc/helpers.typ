@@ -97,14 +97,23 @@
 /// Shared borrow
 #let tshrb(l, t) = $\&#l thin #t$
 
-/// Reserved borrow (old version): &α res τ
-#let tresb_old(l, t) = $\&#l #kw("res") #t$
-
 /// Reserved loan: RL l tau
 #let tresl(l, t) = $#kw("RL") thin #l thin #t$
 
-/// Reserved borrow: RB l
-#let tresb(l) = $#kw("RB") thin #l$
+/// Reserved borrow.
+///
+/// With one argument — `tresb(ℓ)` — this is the LLBCα *value* form `RB ℓ`, which
+/// carries no payload: the borrowed value lives in the matching reserved loan.
+/// With two arguments — `tresb(ℓ, τ)` — this is the BC *type* form `RB ℓ τ`,
+/// which carries the borrowed type.  (This replaces the former `tresb_old`,
+/// which wrote the same BC construct `&ℓ res τ`.)
+#let tresb(l, ..rest) = {
+  if rest.pos().len() == 0 {
+    $#kw("RB") thin #l$
+  } else {
+    $#kw("RB") thin #l thin #(rest.pos().at(0))$
+  }
+}
 
 /// Mutable loan: ⌊α mut τ⌋
 #let tmutl(l, t) = $floor.l #l #kmut #t floor.r$
@@ -725,13 +734,9 @@
 
 #let jcopyable(delta, t) = $#delta tack.r #kw("copyable")\(#t\)$
 
-#let jacopy(delta, gamma, v_or_omega, v2_or_v, ..rest) = {
-  if rest.pos().len() == 0 {
-    $#delta, #gamma tack.r #kw("copy") (#v_or_omega) = #v2_or_v$
-  } else {
-    let v2 = rest.pos().at(0)
-    $#delta, #gamma, #v_or_omega tack.r #kw("copy") (#v2_or_v) = #v2$
-  }
+/// LLBCα copy judgement: 𝒟, Δ, Γ ⊢ copy(v) = v'.
+#let jacopy(dctx, delta, gamma, v, v2) = {
+  $#dctx, #delta, #gamma tack.r #kw("copy") (#v) = #v2$
 }
 
 #let jshared_type(dctx, delta, gamma, v_or_omega, tau_or_v, ..rest) = {
@@ -752,8 +757,7 @@
   }
 }
 
-#let jtypev(dctx, delta, gamma, v, tau) = $#dctx, #delta, #gamma tack.r #v <= #tau$
-
+/// (Sub-)typing of an LLBCα value as a BC type: 𝒟, Δ, Γ ⊢ v ≤ τ.
 #let phas_type(dctx, delta, gamma, v, tau) = $#dctx, #delta, #gamma tack.r #v subtype #tau$
 
 #let pending_has_type(dctx, delta, gamma, alpha, v, tau) = $#kw("EndingHasType")\(#dctx, #delta, #gamma, #alpha, #v, #tau\)$
@@ -787,6 +791,15 @@
 
 #let jlftdead(g, a) = $#g tack.r #a^dagger$
 
+/// Liveness: Γ ⊢ α?
 #let jlftlive(g, a) = $#g tack.r #a$
 
-#let jalllive(g, t) = $#g tack.r #t$
+/// Validity of an *optional* lifetime: lft_valid(Γ, α?) ≝ α? = ∅ ∨ α? ∈ Γ.
+/// Written as a predicate rather than a turnstile precisely because it is
+/// *not* liveness: the empty lifetime is valid but not live.
+#let plftvalid(g, a) = $#kw("lft_valid") (#g, #a)$
+
+/// Every lifetime occurring in a type (or an LLBCα value, or an environment)
+/// is *valid* under Γ — i.e. empty or live: Γ ⊢ τ.  Note this is validity, not
+/// liveness: the lifetimes of ended borrows and loans are ∅.
+#let jallvalid(g, t) = $#g tack.r #t$

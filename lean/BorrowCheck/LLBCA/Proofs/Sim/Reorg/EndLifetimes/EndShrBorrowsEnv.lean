@@ -584,7 +584,7 @@ private theorem endHardShrBorrows_hasType {Δ : TyVarCtx}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hΓ' : LftCtxWellFormed (Γ.killSet Alpha))
     (hdead : ∀ α ∈ Alpha, BC.LftDead (Γ.killSet Alpha) (some α))
-    {π_b : BC.Path} {ℓ : LoanId} {β : Option Lifetime}
+    {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {v_c : Value}
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c))
     (htype : HasType D Δ (Γ.killSet Alpha) v_c τ_f) :
@@ -689,7 +689,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
   have hshared :=
     Env.SharedTransform.endHardShrBorrows
       hΓ' hdead hinv.2.2.2.2.2.1
-  have hshrLive : ∀ {π π' : BC.Path} {ℓ : LoanId}
+  have hshrLive : ∀ {π π' : Path} {ℓ : LoanId}
       {P : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
       {α α' : Option Lifetime} {τ τ' : BC.Value},
       EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →

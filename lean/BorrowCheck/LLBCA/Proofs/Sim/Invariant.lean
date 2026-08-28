@@ -20,7 +20,7 @@ import BorrowCheck.BC.DeclWellFormed
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx LftLive LftLe Path)
+open BorrowCheck.BC (LftCtx LftLive LftLe)
 
 /-! ### Relation between a mutable loan and its mutable borrow -/
 
@@ -31,31 +31,31 @@ def relatedMutb (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (α_l₀ α_b₀ 
 
 /-- Every concrete mutable loan inside `v` satisfies its regular/shared future contracts. -/
 def Value.MutLoanLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
-  ∀ {Q : BC.PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
+  ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value},
     Read v Q (.mutLoan vis ℓ α₀ α τ_f τs) →
     BC.LftLe Γ (some α₀) (some α) ∧ subtypeSequence D Δ Γ τ_f τs
 
 def Value.MutBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (v : Value) : Prop :=
-  ∀ {Q : BC.PathElems} {ℓ : LoanId} {α_b₀ : Lifetime}
+  ∀ {Q : PathElems} {ℓ : LoanId} {α_b₀ : Lifetime}
     {α_b : Option Lifetime} {τ_p : BC.Value} {v_c : Value},
     Read v Q (.mutBorrow ℓ α_b₀ α_b τ_p v_c) →
-    ∃ (π_l : BC.Path) (vis : Bool) (α_l₀ α_l : Lifetime)
+    ∃ (π_l : Path) (vis : Bool) (α_l₀ α_l : Lifetime)
       (τ_f : BC.Value) (τs : List BC.Value),
       EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧
       relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p
 
 def Value.SharedBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (v : Value) : Prop :=
-  ∀ {Q : BC.PathElems} {ℓ : LoanId} {P : Projs}
+  ∀ {Q : PathElems} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
     {τ : BC.Value},
     Read v Q (.shrBorrow ℓ P α₀ τ₀ α τ) →
-    ∃ (π_l π' : BC.Path) (β : Option Lifetime) (v_l v' : Value),
+    ∃ (π_l π' : Path) (β : Option Lifetime) (v_l v' : Value),
       EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧
       BC.LftLe Γ (some α₀) β ∧
-      PlaceEval Γ Ω (π_l ++ [BC.PathElem.loan])
+      PlaceEval Γ Ω (π_l ++ [PathElem.loan])
         v_l P (.deref α₀) v' π' ∧
       SharedSubtypeVT D Δ Γ v' τ₀
 
@@ -63,7 +63,7 @@ def Value.SharedBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     `Value.WellFormed`; use `Value.WellFormed.vmlTyped` to query a reachable
     virtual mutable loan. -/
 def Value.VmlTyped (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
-  ∀ {P : BC.PathElems} {α₀ α : Lifetime} {w : Value}
+  ∀ {P : PathElems} {α₀ α : Lifetime} {w : Value}
     {τ_f : BC.Value} {τs : List BC.Value},
     Read v P (.virtualMutLoan α₀ α w τ_f τs) →
     HasType D Δ (Γ.kill (some α₀)) w τ_f
@@ -80,7 +80,7 @@ locations. -/
 /-- Interpret a place projection as a path projection, so a shared borrow's stored projection
     can be followed into the shared loan's value via `Read`. (INFERRED modeling of the
     reference's informal `v[proj]`.) -/
-def projToPathElem : BC.Proj → BC.PathElem
+def projToPathElem : BC.Proj → PathElem
   | .deref => .deref
   | .field i => .field i
 
@@ -183,7 +183,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvRead Ω π_b (.shrBorrow ℓ P α₀ τ₀ α τ) →
       ∃ (π_l π' : Path) (β : Option Lifetime) (v_l v' : Value),
         EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧ LftLe Γ (some α₀) β ∧
-        PlaceEval Γ Ω (π_l ++ [BC.PathElem.loan])
+        PlaceEval Γ Ω (π_l ++ [PathElem.loan])
           v_l P (.deref α₀) v' π' ∧
         SharedSubtypeVT D Δ Γ v' τ₀
 
@@ -240,7 +240,7 @@ def Env.VmlTyped (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Pro
 
 theorem Value.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} (hwf : v.WellFormed D Δ Γ) :
-    ∀ {P : BC.PathElems} {α₀ α : Lifetime} {w : Value}
+    ∀ {P : PathElems} {α₀ α : Lifetime} {w : Value}
       {τ_f : BC.Value} {τs : List BC.Value},
       Read v P (.virtualMutLoan α₀ α w τ_f τs) →
       BC.LftLe Γ (some α₀) (some α) ∧ subtypeSequence D Δ Γ τ_f τs := by
@@ -250,7 +250,7 @@ theorem Value.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem Value.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} (hwf : v.WellFormed D Δ Γ)
-    {P : BC.PathElems} {α₀ α : Lifetime} {w : Value}
+    {P : PathElems} {α₀ α : Lifetime} {w : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : Read v P (.virtualMutLoan α₀ α w τ_f τs)) :
     HasType D Δ (Γ.kill (some α₀)) w τ_f := by
@@ -393,7 +393,7 @@ def Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : F
 /-- Every value reachable in a well-formed environment is well-formed. -/
 theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (hwf : Env.WellFormed D Δ Γ Ω)
-    {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
+    {π : Path} {v : Value} (hread : EnvRead Ω π v) :
     v.WellFormed D Δ Γ := by
   cases hread with
   | base hlook hinner =>
@@ -405,7 +405,7 @@ theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hroot.read hinner
 
 theorem Env.WellFormedAndLive.wellFormed_of_envRead {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {ρ : BC.Path} {v : Value}
+    {Γ : LftCtx} {Ω : Env} {ρ : Path} {v : Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hread : EnvRead Ω ρ v) :
     v.WellFormed D Δ Γ := by
@@ -421,7 +421,7 @@ theorem Env.WellFormedAndLive.wellFormed_of_envRead {D : BC.DeclCtx} {Δ : TyVar
 theorem Env.WellFormed.wellFormed_read {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormed D Δ Γ Ω)
-    {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
+    {π : Path} {v : Value} (hread : EnvRead Ω π v) :
     v.WellFormed D Δ Γ := by
   cases hread with
   | base hlook hinner =>
@@ -435,7 +435,7 @@ theorem Env.WellFormed.wellFormed_read {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem Env.AllValidLifetimes.read
     {Γ : LftCtx} {Ω : Env}
     (h : Env.AllValidLifetimes Γ Ω)
-    {π : BC.Path} {v : Value} (hread : EnvRead Ω π v) :
+    {π : Path} {v : Value} (hread : EnvRead Ω π v) :
     v.AllValidLifetimes Γ := by
   cases hread with
   | base hlook hinner =>

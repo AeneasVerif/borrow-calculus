@@ -22,6 +22,7 @@
 -/
 import BorrowCheck.BC.Proofs.Subtyping
 import BorrowCheck.BC.Proofs.SubstDecl
+import BorrowCheck.BC.Proofs.Frozen
 
 namespace BorrowCheck.BC
 

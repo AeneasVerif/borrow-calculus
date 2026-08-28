@@ -4,7 +4,7 @@ import BorrowCheck.LLBCA.Proofs.Typing.Shape
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx Path PathElem PathElems)
+open BorrowCheck.BC (LftCtx)
 
 def HeadSwapCorr (source target : Path) : Prop :=
   (∃ Q, source = ⟨0, Q⟩ ∧ target = ⟨1, Q⟩) ∨
@@ -34,16 +34,16 @@ theorem HeadSwapCorr.append {source target : Path}
 theorem headSwapCorr_prefix {source₀ target₀ source₁ target₁ : Path}
     (h₀ : HeadSwapCorr source₀ target₀)
     (h₁ : HeadSwapCorr source₁ target₁)
-    (hprefix : BC.Path.IsPrefix source₀ source₁) :
-    BC.Path.IsPrefix target₀ target₁ := by
-  grind [HeadSwapCorr, BC.Path.IsPrefix]
+    (hprefix : Path.IsPrefix source₀ source₁) :
+    Path.IsPrefix target₀ target₁ := by
+  grind [HeadSwapCorr, Path.IsPrefix]
 
 theorem headSwapCorr_disjoint
     {source₀ target₀ source₁ target₁ : Path}
     (h₀ : HeadSwapCorr source₀ target₀)
     (h₁ : HeadSwapCorr source₁ target₁)
-    (hdisjoint : BC.Path.Disjoint source₀ source₁) :
-    BC.Path.Disjoint target₀ target₁ := by
+    (hdisjoint : Path.Disjoint source₀ source₁) :
+    Path.Disjoint target₀ target₁ := by
   exact ⟨fun h =>
       hdisjoint.1
         (headSwapCorr_prefix h₀.symm h₁.symm h),
@@ -443,13 +443,13 @@ theorem Env.AnonDroppable.pushAnon {Δ : TyVarCtx}
     exact hv
   · exact hdrop htail hAnon
 
-theorem Relocated.source_inj {i : Nat} {Pi : BC.PathElems}
-    {σ σ' ρ : BC.Path}
+theorem Relocated.source_inj {i : Nat} {Pi : PathElems}
+    {σ σ' ρ : Path}
     (h : Relocated i Pi σ ρ) (h' : Relocated i Pi σ' ρ) :
     σ = σ' := by
   rcases h with hs | ⟨hi, Q, hP, hρ⟩
   · rcases h' with hs' | ⟨_, Q', _, hρ'⟩
-    · have heq : (⟨σ.pos + 1, σ.projs⟩ : BC.Path) =
+    · have heq : (⟨σ.pos + 1, σ.projs⟩ : Path) =
           ⟨σ'.pos + 1, σ'.projs⟩ := hs.symm.trans hs'
       obtain ⟨p, P⟩ := σ
       obtain ⟨p', P'⟩ := σ'
@@ -457,16 +457,16 @@ theorem Relocated.source_inj {i : Nat} {Pi : BC.PathElems}
       have hp : p = p' := Nat.succ.inj (by simpa using hpos)
       subst p'
       congr
-    · have heq : (⟨σ.pos + 1, σ.projs⟩ : BC.Path) = ⟨0, Q'⟩ :=
+    · have heq : (⟨σ.pos + 1, σ.projs⟩ : Path) = ⟨0, Q'⟩ :=
         hs.symm.trans hρ'
-      have hpos := congrArg BC.Path.pos heq
+      have hpos := congrArg Path.pos heq
       simp at hpos
   · rcases h' with hs' | ⟨hi', Q', hP', hρ'⟩
-    · have heq : (⟨0, Q⟩ : BC.Path) = ⟨σ'.pos + 1, σ'.projs⟩ :=
+    · have heq : (⟨0, Q⟩ : Path) = ⟨σ'.pos + 1, σ'.projs⟩ :=
         hρ.symm.trans hs'
-      have hpos := congrArg BC.Path.pos heq
+      have hpos := congrArg Path.pos heq
       simp at hpos
-    · have heq : (⟨0, Q⟩ : BC.Path) = ⟨0, Q'⟩ := hρ.symm.trans hρ'
+    · have heq : (⟨0, Q⟩ : Path) = ⟨0, Q'⟩ := hρ.symm.trans hρ'
       injection heq with _ hQ
       obtain ⟨p, P⟩ := σ
       obtain ⟨p', P'⟩ := σ'
@@ -477,8 +477,8 @@ theorem Relocated.source_inj {i : Nat} {Pi : BC.PathElems}
       rw [hP, hP', hQ]
 
 theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
-    {i : Nat} {Pi : BC.PathElems} {τ_v : BC.Value}
-    {σ σ' ρ : BC.Path}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
+    {σ σ' ρ : Path}
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
     (hwrite : Write w Pi (.bot none τ_v) w')
@@ -493,9 +493,9 @@ theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
     (hread : EnvRead Ω σ r)
     (hshift : σ' = ⟨σ.pos + 1, σ.projs⟩)
     (hread' : EnvRead (Env.consAnon v (Ω.update i w')) σ' r)
-    (hunderPos : ρ.pos = i) (Q : BC.PathElems)
+    (hunderPos : ρ.pos = i) (Q : PathElems)
     (hunderProjs : ρ.projs = Pi ++ Q) :
-    BC.Path.Disjoint σ ρ := by
+    Path.Disjoint σ ρ := by
   obtain ⟨j, L⟩ := σ
   obtain ⟨k, R⟩ := ρ
   simp only at hshift hunderPos hunderProjs
@@ -529,7 +529,7 @@ theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
         · exact absurd hx (hnd.2.2.2.1 vs)
         · exact absurd hx (hnd.2.2.2.2.2 T_f n?_f cons_f αs_f τs_f vs_f)
         · exact absurd hx (hnd.2.2.2.2.1 α x)
-  simp only [BC.Path.Disjoint, BC.Path.IsPrefix]
+  simp only [Path.Disjoint, Path.IsPrefix]
   constructor
   · rintro ⟨hji, hpre⟩
     have hPi : Pi <+: Pi ++ Q := ⟨Q, rfl⟩
@@ -543,8 +543,8 @@ theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
 
 theorem reloc_disj_reflect_simple {Ω : Env}
     {v w w' r₁ r₂ : Value}
-    {i : Nat} {Pi : BC.PathElems} {τ_v : BC.Value}
-    {σ₁ σ₁' σ₂ σ₂' : BC.Path}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
+    {σ₁ σ₁' σ₂ σ₂' : Path}
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
     (hwrite : Write w Pi (.bot none τ_v) w')
@@ -570,13 +570,13 @@ theorem reloc_disj_reflect_simple {Ω : Env}
     (hrel₂ : Relocated i Pi σ₂ σ₂')
     (h₁' : EnvRead (Env.consAnon v (Ω.update i w')) σ₁' r₁)
     (h₂' : EnvRead (Env.consAnon v (Ω.update i w')) σ₂' r₂)
-    (hdisjoint : BC.Path.Disjoint σ₁' σ₂') :
-    BC.Path.Disjoint σ₁ σ₂ := by
+    (hdisjoint : Path.Disjoint σ₁' σ₂') :
+    Path.Disjoint σ₁ σ₂ := by
   rcases hrel₁ with hs₁ | ⟨hi₁, Q₁, hP₁, hρ₁⟩
   · rcases hrel₂ with hs₂ | ⟨hi₂, Q₂, hP₂, -⟩
     · subst hs₁
       subst hs₂
-      simpa [BC.Path.Disjoint, BC.Path.IsPrefix] using hdisjoint
+      simpa [Path.Disjoint, Path.IsPrefix] using hdisjoint
     · exact reloc_shift_under_disj hlook hread_v hwrite
         hnd₁ hnotBot₁ h₁ hs₁ h₁' hi₂ Q₂ hP₂
   · rcases hrel₂ with hs₂ | ⟨hi₂, Q₂, hP₂, hρ₂⟩
@@ -591,11 +591,11 @@ theorem reloc_disj_reflect_simple {Ω : Env}
       subst P₁
       subst P₂
       rw [hρ₁, hρ₂] at hdisjoint
-      simpa [BC.Path.Disjoint, BC.Path.IsPrefix,
+      simpa [Path.Disjoint, Path.IsPrefix,
         List.prefix_self_append_iff] using hdisjoint
 
 theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
-    {P : BC.PathElems}
+    {P : PathElems}
     (h₁ : Write w P n₁ out₁)
     (h₂ : Write w P n₂ out₂) :
     Write out₁ P n₂ out₂ := by
@@ -747,7 +747,7 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
       | _ => simp_all
 
 theorem MutRead.write_new {w old new out : Value}
-    {P : BC.PathElems}
+    {P : PathElems}
     (hread : MutRead w P old)
     (hwrite : Write w P new out) :
     MutRead out P new := by
@@ -831,7 +831,7 @@ theorem MutRead.write_new {w old new out : Value}
             simp [hi]) hP (ih hw₂)
       | _ => simp_all
 
-theorem MutRead.write_self {w old : Value} {P : BC.PathElems}
+theorem MutRead.write_self {w old : Value} {P : PathElems}
     (hread : MutRead w P old) :
     Write w P old w := by
   induction hread with
@@ -917,12 +917,12 @@ theorem update_forall_restore {P : Value → Prop}
                 exact ih hw htail hallTail q hq
 
 theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
-    {v w w' : Value} {i : Nat} {Pi : BC.PathElems}
+    {v w w' : Value} {i : Nat} {Pi : PathElems}
     {τ_v : BC.Value}
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
     (hwrite : Write w Pi (.bot none τ_v) w')
-    {σ ρ ρ' : BC.Path} {u u' : Value}
+    {σ ρ ρ' : Path} {u u' : Value}
     {P : BC.Projs} {k : Capa}
     (hrel : Relocated i Pi σ ρ)
     (h : PlaceEval Γ (Env.consAnon v (Ω.update i w'))
@@ -1020,7 +1020,7 @@ private theorem loanId_notDescendable' {r : Value} {ℓ : LoanId}
   cases r <;> simp_all [Value.loanId]
 
 private theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
-    {i : Nat} {Pi : BC.PathElems} {τ_v : BC.Value} {source : Path}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}
     {ℓ : LoanId}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v)
@@ -1035,7 +1035,7 @@ private theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
     environment.  An ordinary borrow may have to change its current value — the
     moved-out region may sit inside it — so only the identifier is preserved. -/
 private theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
-    {i : Nat} {Pi : BC.PathElems} {τ_v : BC.Value} {source : Path}
+    {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}
     {ℓ : LoanId}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v)
@@ -1056,7 +1056,7 @@ private theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
     exact ⟨target, _, hrel, htgt, rfl⟩
 
 theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
-    {w v : Value} {i : Nat} {Pi : BC.PathElems}
+    {w v : Value} {i : Nat} {Pi : PathElems}
     {τ_v τ_h : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω'))
     (hlook : Ω.lookup i = some w)
@@ -1064,7 +1064,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (hto : ToBC v τ_v)
     (hshape : τ_h.shape = τ_v.shape)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) Ω')
-    (hnoBot : BC.PathElem.bot ∉ Pi)
+    (hnoBot : PathElem.bot ∉ Pi)
     (hpath : w.UnfoldedPath Pi) :
     Env.WellFormedAndLive D Δ Γ Ω := by
   obtain ⟨w', hwrite, hΩ'⟩ :
@@ -1114,14 +1114,14 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     hwf.bindingsWf
       (⟨.anon, .bot (.lit .bool)⟩, v)
       (by simp [Env.consAnon])
-  have hal_v : v.AllLive Γ :=
+  have hal_v : v.AllValidLifetimes Γ :=
     hwf.allLive
       (⟨.anon, .bot (.lit .bool)⟩, v)
       (by simp [Env.consAnon])
   have hwf_w' : w'.WellFormed D Δ Γ :=
     hwf.bindingsWf (b', w')
       (List.mem_cons_of_mem _ hmem')
-  have hal_w' : w'.AllLive Γ :=
+  have hal_w' : w'.AllValidLifetimes Γ :=
     hwf.allLive (b', w')
       (List.mem_cons_of_mem _ hmem')
   have hreverse : Write w' Pi v w :=
@@ -1137,8 +1137,8 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       hreadBot hwf_v
       (by simpa [Value.toBC, BC.Value.shape] using hvShape)
       hnoBot (Value.UnfoldedPath.write hwrite hpath)
-  have hal_w : w.AllLive Γ :=
-    Value.AllLive.write hal_w' hreverse hal_v
+  have hal_w : w.AllValidLifetimes Γ :=
+    Value.AllValidLifetimes.write hal_w' hreverse hal_v
   have hbindingsWf :
       ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ Γ :=
     update_forall_restore hbmem
@@ -1147,14 +1147,14 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
           (List.mem_cons_of_mem _ hq))
       hwf_w
   have hallLive :
-      ∀ q ∈ Ω.bindings, q.2.AllLive Γ :=
+      ∀ q ∈ Ω.bindings, q.2.AllValidLifetimes Γ :=
     update_forall_restore hbmem
       (fun q hq =>
         hwf.allLive q
           (List.mem_cons_of_mem _ hq))
       hal_w
   have sourceReadWf :
-      ∀ {π : BC.Path} {r : Value},
+      ∀ {π : Path} {r : Value},
         EnvRead Ω π r → r.WellFormed D Δ Γ := by
     intro π r hread
     cases hread with
@@ -1267,7 +1267,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
 
 theorem EnvWrite.consAnonList {Ω Ω' : Env}
     {held : List Value} {i : Nat}
-    {Pi : BC.PathElems} {v : Value}
+    {Pi : PathElems} {v : Value}
     (h : EnvWrite Ω ⟨i, Pi⟩ v Ω') :
     EnvWrite (Env.consAnonList held Ω)
       ⟨held.length + i, Pi⟩ v

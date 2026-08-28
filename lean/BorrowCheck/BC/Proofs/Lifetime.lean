@@ -10,11 +10,4 @@ theorem lftEqRule
     LftEq Γ α β :=
   ⟨hleft, hright⟩
 
-@[rules_ext LftDead "Lft" 3, docRule "Dead-Le"]
-theorem lftDeadLeRule
-    {Γ : LftCtx} {α β : Option Lifetime}
-    (hdead : LftDead Γ α) :
-    LftLe Γ α β :=
-  LftLe.deadLe hdead
-
 end BorrowCheck.BC

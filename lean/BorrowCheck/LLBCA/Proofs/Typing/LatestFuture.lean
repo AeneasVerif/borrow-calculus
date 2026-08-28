@@ -5,11 +5,11 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-theorem BC.Value.AllLive.latestFuture
+theorem BC.Value.AllValidLifetimes.latestFuture
     {Γ : BC.LftCtx} {τ_f : BC.Value} {τs : List BC.Value}
-    (hf : BC.Value.AllLive Γ τ_f)
-    (hs : ∀ τ ∈ τs, BC.Value.AllLive Γ τ) :
-    BC.Value.AllLive Γ (latestFuture τ_f τs) := by
+    (hf : BC.Value.AllValidLifetimes Γ τ_f)
+    (hs : ∀ τ ∈ τs, BC.Value.AllValidLifetimes Γ τ) :
+    BC.Value.AllValidLifetimes Γ (latestFuture τ_f τs) := by
   induction τs generalizing τ_f with
   | nil => exact hf
   | cons τ τs ih =>
@@ -18,9 +18,9 @@ theorem BC.Value.AllLive.latestFuture
 
 theorem latestFuture_allLive {Γ : LftCtx} {τ_f : BC.Value}
     {τs : List BC.Value}
-    (hbase : BC.Value.AllLive Γ τ_f)
-    (hseq : ∀ τ ∈ τs, BC.Value.AllLive Γ τ) :
-    BC.Value.AllLive Γ (latestFuture τ_f τs) := by
+    (hbase : BC.Value.AllValidLifetimes Γ τ_f)
+    (hseq : ∀ τ ∈ τs, BC.Value.AllValidLifetimes Γ τ) :
+    BC.Value.AllValidLifetimes Γ (latestFuture τ_f τs) := by
   induction τs generalizing τ_f with
   | nil =>
       exact hbase
@@ -29,10 +29,10 @@ theorem latestFuture_allLive {Γ : LftCtx} {τ_f : BC.Value}
       intro τ' hτ'
       exact hseq τ' (by simp [hτ'])
 
-private theorem BC.Values.AllLive.of_get {Γ : LftCtx}
+private theorem BC.Values.AllValidLifetimes.of_get {Γ : LftCtx}
     {τs : List BC.Value}
-    (h : ∀ i (hi : i < τs.length), τs[i].AllLive Γ) :
-    BC.Values.AllLive Γ τs := by
+    (h : ∀ i (hi : i < τs.length), τs[i].AllValidLifetimes Γ) :
+    BC.Values.AllValidLifetimes Γ τs := by
   induction τs with
   | nil => trivial
   | cons τ τs ih =>
@@ -45,8 +45,8 @@ private theorem BC.Values.AllLive.of_get {Γ : LftCtx}
           simp only [List.getElem_cons_succ])⟩
 
 theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
-    (hal : Value.AllLive Γ v) (h : ToBC v τ_v) :
-    BCValueAllLive Γ τ_v := by
+    (hal : Value.AllValidLifetimes Γ v) (h : ToBC v τ_v) :
+    τ_v.AllValidLifetimes Γ := by
   induction h with
   | lit _ hτ =>
       subst hτ
@@ -57,21 +57,21 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
   | tuple hv hτ hlen htos ih =>
       subst hv
       subst hτ
-      exact BC.Values.AllLive.of_get (fun i hi =>
+      exact BC.Values.AllValidLifetimes.of_get (fun i hi =>
         ih i (by grind)
           (Values.AllValidLifetimes.get hal i (by grind)))
   | adt hv hτ =>
       subst hv
       subst hτ
-      exact ⟨hal.1, BC.Values.AllLive.of_get (fun i hi =>
+      exact ⟨hal.1, BC.Values.AllValidLifetimes.of_get (fun i hi =>
         hal.2.1 _ (List.getElem_mem hi))⟩
   | cons hv hlen htos hτ ih =>
       subst hv
       subst hτ
       exact ⟨hal.1,
-        BC.Values.AllLive.of_get (fun i hi =>
+        BC.Values.AllValidLifetimes.of_get (fun i hi =>
           hal.2.1 _ (List.getElem_mem hi)),
-        BC.Values.AllLive.of_get (fun i hi =>
+        BC.Values.AllValidLifetimes.of_get (fun i hi =>
           ih i (by grind)
             (Values.AllValidLifetimes.get hal.2.2 i (by grind)))⟩
   | mutLoanVisible hv hτ =>

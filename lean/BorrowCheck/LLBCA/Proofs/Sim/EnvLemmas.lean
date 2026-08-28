@@ -10,8 +10,6 @@ import BorrowCheck.LLBCA.Proofs.Path
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (Path)
-
 @[simp]
 theorem consAnon_lookup_zero (v : Value) (Ω : Env) :
     (Env.consAnon v Ω).lookup 0 = some v := rfl
@@ -21,7 +19,7 @@ theorem consAnon_lookup_succ (v : Value) (Ω : Env) (i : Nat) :
     (Env.consAnon v Ω).lookup (i + 1) = Ω.lookup i := rfl
 
 /-- Reading the extended environment at a shifted position is reading the original. -/
-theorem consAnon_envRead_succ {v : Value} {Ω : Env} {projs : BC.PathElems} {i : Nat} {r : Value} :
+theorem consAnon_envRead_succ {v : Value} {Ω : Env} {projs : PathElems} {i : Nat} {r : Value} :
     EnvRead (Env.consAnon v Ω) ⟨i + 1, projs⟩ r ↔ EnvRead Ω ⟨i, projs⟩ r := by
   constructor
   · intro h
@@ -36,7 +34,7 @@ theorem consAnon_envRead_succ {v : Value} {Ω : Env} {projs : BC.PathElems} {i :
         simp only [consAnon_lookup_succ]; exact hl
 
 /-- Reading the extended environment at position 0 is reading the prepended value. -/
-theorem consAnon_envRead_zero {v : Value} {Ω : Env} {projs : BC.PathElems} {r : Value} :
+theorem consAnon_envRead_zero {v : Value} {Ω : Env} {projs : PathElems} {r : Value} :
     EnvRead (Env.consAnon v Ω) ⟨0, projs⟩ r ↔ Read v projs r := by
   constructor
   · intro h
@@ -47,17 +45,17 @@ theorem consAnon_envRead_zero {v : Value} {Ω : Env} {projs : BC.PathElems} {r :
   · intro h
     exact EnvRead.base (by simp) h
 
-theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : BC.Path → BC.Path)
-    (happend : ∀ (π : BC.Path) (e : BC.PathElem),
+theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
+    (happend : ∀ (π : Path) (e : PathElem),
       f (π ++ [e]) = f π ++ [e])
-    (hloan : ∀ {π : BC.Path} {ℓ : LoanId} {α : Option Lifetime} {v : Value},
+    (hloan : ∀ {π : Path} {ℓ : LoanId} {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.shrLoan ℓ α v) →
       EnvRead Ω' (f π) (.shrLoan ℓ α v))
-    (hcyclic : ∀ {π : BC.Path} {ℓ : LoanId} {β : Option Lifetime}
+    (hcyclic : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
       {τ_p τ_c : BC.Value} {v : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v) →
       EnvRead Ω' (f π) (.cyclicMutBorrow ℓ β τ_p τ_c v))
-    {π π' : BC.Path} {v v' : Value} {P : Projs} {k : Capa}
+    {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ Ω' (f π) v P k v' (f π') := by
   induction h with
@@ -122,13 +120,13 @@ evaluation trivial. -/
 /-- Value-level WF-CYCLE: every cyclic mutable loan inside `v` sits behind the
     `cycle` step of a cyclic mutable borrow that is itself inside `v`. -/
 def Value.ClosedCycles (v : Value) : Prop :=
-  ∀ {Q : BC.PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+  ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value},
     Read v Q (.cyclicMutLoan vis ℓ α τ_f τs) →
-    ∃ (Q_b : BC.PathElems) (β : Option Lifetime) (τ_p τ_c : BC.Value)
+    ∃ (Q_b : PathElems) (β : Option Lifetime) (τ_p τ_c : BC.Value)
       (v_c : Value),
       Read v Q_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧
-      Q_b ++ [BC.PathElem.cycle] <+: Q
+      Q_b ++ [PathElem.cycle] <+: Q
 
 theorem Env.closedCycles_iff {Ω : Env} :
     Env.ClosedCycles Ω ↔
@@ -140,7 +138,7 @@ theorem Env.closedCycles_iff {Ω : Env} :
     obtain ⟨pos_b, projs_b⟩ := π_b
     have hpos' : pos_b = i := hpos
     subst hpos'
-    have hprojs' : projs_b ++ [BC.PathElem.cycle] <+: Q := hprojs
+    have hprojs' : projs_b ++ [PathElem.cycle] <+: Q := hprojs
     cases hborrow with
     | base hlook' hread' =>
         simp only at hlook'
@@ -156,7 +154,7 @@ theorem Env.closedCycles_iff {Ω : Env} :
           EnvRead.base hlook hborrow, rfl, hprefix⟩
 
 theorem Value.ClosedCycles.of_noCyclicMutLoan {v : Value}
-    (h : ∀ {Q : BC.PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+    (h : ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       ¬ Read v Q (.cyclicMutLoan vis ℓ α τ_f τs)) :
     Value.ClosedCycles v := fun hread => absurd hread h
@@ -181,7 +179,7 @@ theorem Value.ClosedCycles.bot {v? : Option Value} {τ : BC.Value}
       subst hτ
       subst hQ
       obtain ⟨Q_b, β, τ_p, τ_c, v_c, hborrow, hprefix⟩ := h _ rfl hinner
-      exact ⟨BC.PathElem.bot :: Q_b, β, τ_p, τ_c, v_c,
+      exact ⟨PathElem.bot :: Q_b, β, τ_p, τ_c, v_c,
         Read.bot rfl rfl hborrow, by simpa using hprefix⟩
   | _ => simp_all
 
@@ -195,7 +193,7 @@ theorem Value.ClosedCycles.box {v : Value} (h : Value.ClosedCycles v) :
       subst hv'
       subst hQ
       obtain ⟨Q_b, β, τ_p, τ_c, v_c, hborrow, hprefix⟩ := h hinner
-      exact ⟨BC.PathElem.deref :: Q_b, β, τ_p, τ_c, v_c,
+      exact ⟨PathElem.deref :: Q_b, β, τ_p, τ_c, v_c,
         Read.derefBox rfl rfl hborrow, by simpa using hprefix⟩
   | _ => simp_all
 
@@ -211,7 +209,7 @@ theorem Value.ClosedCycles.mutBorrow {ℓ : LoanId} {α₀ : Lifetime}
       subst hv'
       subst hQ
       obtain ⟨Q_b, β, τ_p', τ_c, v_c, hborrow, hprefix⟩ := h hinner
-      exact ⟨BC.PathElem.deref :: Q_b, β, τ_p', τ_c, v_c,
+      exact ⟨PathElem.deref :: Q_b, β, τ_p', τ_c, v_c,
         Read.derefMutBorrow rfl rfl hborrow, by simpa using hprefix⟩
   | _ => simp_all
 
@@ -226,7 +224,7 @@ theorem Value.ClosedCycles.shrLoan {ℓ : LoanId} {α : Option Lifetime}
       subst hv'
       subst hQ
       obtain ⟨Q_b, β, τ_p, τ_c, v_c, hborrow, hprefix⟩ := h hinner
-      exact ⟨BC.PathElem.loan :: Q_b, β, τ_p, τ_c, v_c,
+      exact ⟨PathElem.loan :: Q_b, β, τ_p, τ_c, v_c,
         Read.shrLoan rfl rfl hborrow, by simpa using hprefix⟩
   | _ => simp_all
 
@@ -258,7 +256,7 @@ theorem Value.ClosedCycles.var {name : String} {v : Value}
       subst hv'
       subst hQ
       obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := h hinner
-      exact ⟨BC.PathElem.var :: Q_b, β, τ_p, τ_c, v_c,
+      exact ⟨PathElem.var :: Q_b, β, τ_p, τ_c, v_c,
         Read.var rfl rfl hb, by simpa using hpre⟩
   | _ => simp_all
 
@@ -274,7 +272,7 @@ theorem Value.ClosedCycles.deadMutBorrow {α : Option Lifetime}
       subst hv'
       subst hQ
       obtain ⟨Q_b, β, σ_p, σ_c, v_c, hb, hpre⟩ := h _ rfl hinner
-      exact ⟨BC.PathElem.bot :: Q_b, β, σ_p, σ_c, v_c,
+      exact ⟨PathElem.bot :: Q_b, β, σ_p, σ_c, v_c,
         Read.deadMutBorrow rfl rfl hb, by simpa using hpre⟩
   | _ => simp_all
 
@@ -290,7 +288,7 @@ theorem Value.ClosedCycles.deadShrBorrow {α : Option Lifetime}
       subst hv'
       subst hQ
       obtain ⟨Q_b, β, σ_p, σ_c, v_c, hb, hpre⟩ := h _ rfl hinner
-      exact ⟨BC.PathElem.bot :: Q_b, β, σ_p, σ_c, v_c,
+      exact ⟨PathElem.bot :: Q_b, β, σ_p, σ_c, v_c,
         Read.deadShrBorrow rfl rfl hb, by simpa using hpre⟩
   | _ => simp_all
 
@@ -306,7 +304,7 @@ theorem Value.ClosedCycles.virtualMutLoan {α₀ α : Lifetime} {v : Value}
       subst hv'
       subst hQ
       obtain ⟨Q_b, β, σ_p, σ_c, v_c, hb, hpre⟩ := h hinner
-      exact ⟨BC.PathElem.loan :: Q_b, β, σ_p, σ_c, v_c,
+      exact ⟨PathElem.loan :: Q_b, β, σ_p, σ_c, v_c,
         Read.virtualMutLoan rfl rfl hb, by simpa using hpre⟩
   | _ => simp_all
 
@@ -321,7 +319,7 @@ theorem Value.ClosedCycles.fakeMutLoan {α : Option Lifetime} {v : Value}
       subst hv'
       subst hQ
       obtain ⟨Q_b, β, σ_p, σ_c, v_c, hb, hpre⟩ := h hinner
-      exact ⟨BC.PathElem.loan :: Q_b, β, σ_p, σ_c, v_c,
+      exact ⟨PathElem.loan :: Q_b, β, σ_p, σ_c, v_c,
         Read.fakeMutLoan rfl rfl hb, by simpa using hpre⟩
   | _ => simp_all
 
@@ -338,7 +336,7 @@ theorem Value.ClosedCycles.tuple {vs : List Value}
       subst hget
       subst hQ
       obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := h i hi hinner
-      exact ⟨BC.PathElem.field i :: Q_b, β, τ_p, τ_c, v_c,
+      exact ⟨PathElem.field i :: Q_b, β, τ_p, τ_c, v_c,
         Read.fieldTuple rfl hlookup rfl hb, by simpa using hpre⟩
   | _ => simp_all
 
@@ -356,7 +354,7 @@ theorem Value.ClosedCycles.adt {T : String} {n? : Option Nat} {cons : Bool}
       subst hget
       subst hQ
       obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := h f hf hinner
-      exact ⟨BC.PathElem.field f :: Q_b, β, τ_p, τ_c, v_c,
+      exact ⟨PathElem.field f :: Q_b, β, τ_p, τ_c, v_c,
         Read.fieldAdt rfl hlookup rfl hb, by simpa using hpre⟩
   | _ => simp_all
 
@@ -394,7 +392,7 @@ theorem Value.ClosedCycles.cyclicMutBorrow_congr {ℓ : LoanId}
           subst hQb
           injection hv' with _ _ _ _ hvv
           subst hvv
-          exact ⟨BC.PathElem.cycle :: Q_b', δ, ρ_p, ρ_c, w_c,
+          exact ⟨PathElem.cycle :: Q_b', δ, ρ_p, ρ_c, w_c,
             Read.cyclicMutBorrow rfl rfl hinnerB, hpre⟩
       | _ => simp_all
   | _ => simp_all
@@ -444,9 +442,9 @@ theorem Env.ClosedCycles.tail_consAnonList {Ω : Env} : ∀ {held : List Value},
     path (and lands inside the new value), or it stops strictly above it (and so
     sees the rewritten ancestor).  `writeBot_readI` in `Sim/MoveReloc.lean` is
     the `⊥`-specialised version of this. -/
-theorem Value.write_readI {w nv w' r : Value} {Pi R : BC.PathElems}
+theorem Value.write_readI {w nv w' r : Value} {Pi R : PathElems}
     (hwrite : Write w Pi nv w') (hread : Read w' R r) :
-    (BC.PathElems.Disjoint Pi R ∧ Read w R r) ∨
+    (PathElems.Disjoint Pi R ∧ Read w R r) ∨
     (∃ S, R = Pi ++ S ∧ Read nv S r) ∨
     (∃ S, Pi = R ++ S ∧ S ≠ [] ∧
       ∃ mid, Read w R mid ∧ Write mid S nv r) := by
@@ -482,17 +480,17 @@ packaged as the prefix arithmetic of `cycleFree_prefix`. -/
 /-- If `A ++ [cycle]` sits inside `Pi ++ Q` and `Pi` mentions no `cycle`, then
     `Pi` is a prefix of `A`: the `cycle` step has to come at or after the end of
     `Pi`. -/
-theorem cycleFree_prefix {A Pi Q : BC.PathElems}
-    (h : A ++ [BC.PathElem.cycle] <+: Pi ++ Q)
-    (hnc : BC.PathElem.cycle ∉ Pi) : Pi <+: A := by
+theorem cycleFree_prefix {A Pi Q : PathElems}
+    (h : A ++ [PathElem.cycle] <+: Pi ++ Q)
+    (hnc : PathElem.cycle ∉ Pi) : Pi <+: A := by
   rcases List.prefix_or_prefix_of_prefix h (List.prefix_append Pi Q) with
     hle | hge
   · exact absurd (hle.subset (by simp)) hnc
   · rcases List.prefix_or_prefix_of_prefix hge
-      (List.prefix_append A [BC.PathElem.cycle]) with hle' | hge'
+      (List.prefix_append A [PathElem.cycle]) with hle' | hge'
     · exact hle'
     · obtain ⟨R, hR⟩ := hge'
-      have hRcycle : R <+: [BC.PathElem.cycle] := by
+      have hRcycle : R <+: [PathElem.cycle] := by
         refine (List.prefix_append_right_inj A).mp ?_
         rw [hR]
         exact hge
@@ -505,9 +503,9 @@ theorem cycleFree_prefix {A Pi Q : BC.PathElems}
           exact absurd (hR ▸ List.mem_append_right A (by simp)) hnc
 
 /-- A sub-value reached without crossing a `cycle` step inherits WF-CYCLE. -/
-theorem Value.ClosedCycles.read {w v : Value} {Pi : BC.PathElems}
+theorem Value.ClosedCycles.read {w v : Value} {Pi : PathElems}
     (h : Value.ClosedCycles w) (hread : Read w Pi v)
-    (hnc : BC.PathElem.cycle ∉ Pi) : Value.ClosedCycles v := by
+    (hnc : PathElem.cycle ∉ Pi) : Value.ClosedCycles v := by
   intro Q vis ℓ α τ_f τs hloan
   obtain ⟨Q_b, β, τ_p, τ_c, v_c, hborrow, hpre⟩ := h (hread.append hloan)
   obtain ⟨Q_b', rfl⟩ := cycleFree_prefix hpre hnc
@@ -515,23 +513,23 @@ theorem Value.ClosedCycles.read {w v : Value} {Pi : BC.PathElems}
   have := Read.det hleft hread
   subst this
   refine ⟨Q_b', β, τ_p, τ_c, v_c, hright, ?_⟩
-  have : Pi ++ (Q_b' ++ [BC.PathElem.cycle]) <+: Pi ++ Q := by
+  have : Pi ++ (Q_b' ++ [PathElem.cycle]) <+: Pi ++ Q := by
     simpa [List.append_assoc] using hpre
   exact (List.prefix_append_right_inj Pi).mp this
 
 /-- Writing a value that itself satisfies WF-CYCLE at a `cycle`-free path
     preserves WF-CYCLE. -/
-theorem Value.ClosedCycles.write {w nv out : Value} {Pi : BC.PathElems}
+theorem Value.ClosedCycles.write {w nv out : Value} {Pi : PathElems}
     (h : Value.ClosedCycles w) (hnv : Value.ClosedCycles nv)
-    (hwrite : Write w Pi nv out) (hnc : BC.PathElem.cycle ∉ Pi) :
+    (hwrite : Write w Pi nv out) (hnc : PathElem.cycle ∉ Pi) :
     Value.ClosedCycles out := by
   intro Q vis ℓ α τ_f τs hloan
   rcases Value.write_readI hwrite hloan with
     ⟨hdisj, hsource⟩ | ⟨S, rfl, hinner⟩ | ⟨S, hPi, hS, mid, hmid, hwriteMid⟩
   · obtain ⟨Q_b, β, τ_p, τ_c, v_c, hborrow, hpre⟩ := h hsource
     have hQbQ : Q_b <+: Q :=
-      (List.prefix_append Q_b [BC.PathElem.cycle]).trans hpre
-    have hdisjB : BC.PathElems.Disjoint Pi Q_b := by
+      (List.prefix_append Q_b [PathElem.cycle]).trans hpre
+    have hdisjB : PathElems.Disjoint Pi Q_b := by
       refine ⟨fun hp => hdisj.1 (hp.trans hQbQ), fun hp => ?_⟩
       by_cases hEq : Q_b = Pi
       · exact hdisj.1 (hEq ▸ hQbQ)
@@ -554,7 +552,7 @@ theorem Value.ClosedCycles.write {w nv out : Value} {Pi : BC.PathElems}
   · obtain ⟨S_b, β, τ_p, τ_c, v_c, hborrow, hpre⟩ := hnv hinner
     refine ⟨Pi ++ S_b, β, τ_p, τ_c, v_c,
       (Write.readback hwrite).append hborrow, ?_⟩
-    have : Pi ++ (S_b ++ [BC.PathElem.cycle]) <+: Pi ++ S :=
+    have : Pi ++ (S_b ++ [PathElem.cycle]) <+: Pi ++ S :=
       (List.prefix_append_right_inj Pi).mpr hpre
     simpa [List.append_assoc] using this
   · cases S with
@@ -563,9 +561,9 @@ theorem Value.ClosedCycles.write {w nv out : Value} {Pi : BC.PathElems}
 
 /-- A value read from a WF-CYCLE environment at a `cycle`-free path satisfies
     value-level WF-CYCLE. -/
-theorem Env.ClosedCycles.envRead {Ω : Env} {π : BC.Path} {v : Value}
+theorem Env.ClosedCycles.envRead {Ω : Env} {π : Path} {v : Value}
     (h : Env.ClosedCycles Ω) (hread : EnvRead Ω π v)
-    (hnc : BC.PathElem.cycle ∉ π.projs) : Value.ClosedCycles v := by
+    (hnc : PathElem.cycle ∉ π.projs) : Value.ClosedCycles v := by
   cases hread with
   | base hlook hrd =>
       exact Value.ClosedCycles.read (Env.closedCycles_iff.mp h hlook) hrd hnc
@@ -788,13 +786,13 @@ theorem Subtype.closedCycles {Δ : TyVarCtx}
     mutable loan inside it keeps its matching borrow inside it, and the ⊥ left
     behind carries no cycle of its own. -/
 theorem Env.ClosedCycles.moveRelocate {Ω : Env} {w0 w' v nv : Value}
-    {i : Nat} {Pi : BC.PathElems}
+    {i : Nat} {Pi : PathElems}
     (hclosed : Env.ClosedCycles Ω)
     (hlook : Ω.lookup i = some w0)
     (hreadV : Read w0 Pi v)
     (hwrite : Write w0 Pi nv w')
     (hnv : Value.ClosedCycles nv)
-    (hnc : BC.PathElem.cycle ∉ Pi) :
+    (hnc : PathElem.cycle ∉ Pi) :
     Env.ClosedCycles (Env.consAnon v (Ω.update i w')) := by
   have hw0 : Value.ClosedCycles w0 := Env.closedCycles_iff.mp hclosed hlook
   have htail : Env.ClosedCycles (Ω.update i w') := by
@@ -812,12 +810,12 @@ theorem Env.ClosedCycles.moveRelocate {Ω : Env} {w0 w' v nv : Value}
 
 /-- WF-CYCLE survives an in-place write at a `cycle`-free path. -/
 theorem Env.ClosedCycles.writeAt {Ω : Env} {w0 w' nv : Value}
-    {i : Nat} {Pi : BC.PathElems}
+    {i : Nat} {Pi : PathElems}
     (hclosed : Env.ClosedCycles Ω)
     (hlook : Ω.lookup i = some w0)
     (hwrite : Write w0 Pi nv w')
     (hnv : Value.ClosedCycles nv)
-    (hnc : BC.PathElem.cycle ∉ Pi) :
+    (hnc : PathElem.cycle ∉ Pi) :
     Env.ClosedCycles (Ω.update i w') := by
   have hw0 : Value.ClosedCycles w0 := Env.closedCycles_iff.mp hclosed hlook
   rw [Env.closedCycles_iff]
@@ -831,28 +829,28 @@ theorem Env.ClosedCycles.writeAt {Ω : Env} {w0 w' nv : Value}
     exact Env.closedCycles_iff.mp hclosed hlookk
 
 /-- The environment-level form of `Env.ClosedCycles.writeAt`. -/
-theorem Env.ClosedCycles.envWrite {Ω Ω' : Env} {nv : Value} {π : BC.Path}
+theorem Env.ClosedCycles.envWrite {Ω Ω' : Env} {nv : Value} {π : Path}
     (hclosed : Env.ClosedCycles Ω)
     (hwrite : EnvWrite Ω π nv Ω')
     (hnv : Value.ClosedCycles nv)
-    (hnc : BC.PathElem.cycle ∉ π.projs) :
+    (hnc : PathElem.cycle ∉ π.projs) :
     Env.ClosedCycles Ω' := by
   cases hwrite with
   | base hlook hw hΩ =>
       subst hΩ
       exact hclosed.writeAt hlook hw hnv hnc
 
-def shiftPath : BC.Path → BC.Path
+def shiftPath : Path → Path
   | ⟨i, P⟩ => ⟨i + 1, P⟩
 
 @[simp]
-theorem shiftPath_append (π : BC.Path) (e : BC.PathElem) :
+theorem shiftPath_append (π : Path) (e : PathElem) :
     shiftPath (π ++ [e]) = shiftPath π ++ [e] := by
   obtain ⟨i, P⟩ := π
   rfl
 
 theorem PlaceEval.consAnon {Γ : BC.LftCtx} {Ω : Env} {v₀ v v' : Value}
-    {π π' : BC.Path} {P : Projs} {k : Capa}
+    {π π' : Path} {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ (Env.consAnon v₀ Ω) (shiftPath π) v P k v'
       (shiftPath π') :=

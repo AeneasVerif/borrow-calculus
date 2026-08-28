@@ -9,7 +9,7 @@ $
     & (#ov($tau$)) && "tuple (or unit)" \
     & #tmutb($alpha^?$, $tau_"promise"$, $tau_"actual"$) && "mutable borrow" \
     & #tshrb($alpha^?$, $tau$) && "shared borrow" \
-    & #tresb_old($ell$, $tau$) && "reserved borrow" \
+    & #tresb($ell$, $tau$) && "reserved borrow" \
     & #tbox($tau$) && "box" \
     & #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$] && "ADT" \
     & #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$) && "ADT constructor application" \
@@ -98,7 +98,7 @@ $
     & #emove($p$) && "ownership transfer" \
     & #ecopy($p$) && "scalar copy" \
     & l i t && "literal" \
-    & C(#ov($o p$)) && "ADT constructor" \
+    & #ocons($Tau$, $n$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$) && "ADT constructor" \
     & (#ov($o p$)) && "tuple (len > 0) or unit (len = 0)" \
 $
 

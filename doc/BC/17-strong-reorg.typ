@@ -1,5 +1,5 @@
 #import "../helpers.typ": *
-= Strong Reorganization
+= Strong Reorganization <sec-strong-reorg>
 
 This section explores a simpler type system that would be directly derived
 from BC. In this system, the end lifetime operation replaces borrows with
@@ -18,6 +18,19 @@ $
   (alpha <= beta) in Gamma."constraints" arrow.r.double
   (Gamma tack.r alpha) and (Gamma tack.r beta).
 $
+
+*Definition ($#box[#raw("polarity_ok")]$):*
+$#ppolarityok($#kw("variance")$, $p$, $q$)$ gives the polarities $q$ at which a
+$#kw("variance")$ position sitting inside a $p$ position has to be checked. A
+polarity belongs to ${+, -}$, with $overline(+) = -$ and $overline(-) = +$.
+$
+  #ppolarityok($#vcovar$, $p$, $q$) &::= q = p \
+  #ppolarityok($#vcontra$, $p$, $q$) &::= q = overline(p) \
+  #ppolarityok($#vinv$, $p$, $q$) &::= #kw("true")
+$
+An invariant position must therefore be checked at *both* polarities. This
+predicate is used by $#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$)$
+below, and nowhere else.
 
 *Definition ($#box[#raw("strong_endable")]$):*
 Unlike $#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$,

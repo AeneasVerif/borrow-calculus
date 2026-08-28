@@ -4,10 +4,10 @@ namespace BorrowCheck.LLBCA
 
 inductive DirectSimpleValue (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (v v' : Value) : Prop where
-  | step : ∀ {P : BC.PathElems} {old new : Value},
+  | step : ∀ {P : PathElems} {old new : Value},
       Read v P old →
       Write v P new v' →
-      (∀ {Ω Ω' : Env} {π : BC.Path},
+      (∀ {Ω Ω' : Env} {π : Path},
         EnvRead Ω π old →
         EnvWrite Ω π new Ω' →
         DirectSimpleEnd Γ Alpha Ω Ω') →
@@ -49,7 +49,7 @@ private theorem singletonEnv.pendingCount
   simp [singletonEnv, Env.consAnon, Env.pendingCount]
 
 private theorem EnvRead.singleton_inv
-    {v old : Value} {π : BC.Path}
+    {v old : Value} {π : Path}
     (h : EnvRead (singletonEnv v) π old) :
     π.pos = 0 ∧ Read v π.projs old := by
   cases h with
@@ -67,7 +67,7 @@ private theorem EnvRead.singleton_inv
               simp [singletonEnv, Env.consAnon, Env.lookup] at hlook
 
 private theorem EnvWrite.singleton_inv
-    {v new : Value} {π : BC.Path} {Ω' : Env}
+    {v new : Value} {π : Path} {Ω' : Env}
     (h : EnvWrite (singletonEnv v) π new Ω') :
     ∃ v',
       Write v π.projs new v' ∧ Ω' = singletonEnv v' := by
@@ -207,7 +207,7 @@ theorem SimpleValueEnd.fakeMutLoan
 
 theorem DirectSimpleValue.lift
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω : Env} {π : BC.Path} {v v' : Value}
+    {Ω : Env} {π : Path} {v v' : Value}
     (hroot : EnvRead Ω π v)
     (hstep : DirectSimpleValue Γ Alpha v v') :
     ∃ Ω',
@@ -229,7 +229,7 @@ theorem DirectSimpleValue.lift
 
 theorem SimpleValueEnd.lift
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω : Env} {π : BC.Path} {v v' : Value}
+    {Ω : Env} {π : Path} {v v' : Value}
     (hroot : EnvRead Ω π v)
     (hsteps : SimpleValueEnd Γ Alpha v v') :
     ∃ Ω',
@@ -249,10 +249,10 @@ theorem SimpleValueEnd.lift
 
 theorem SimpleValueEnd.lift_disjoint
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω : Env} {π π' : BC.Path} {v v' other : Value}
+    {Ω : Env} {π π' : Path} {v v' other : Value}
     (hroot : EnvRead Ω π v)
     (hother : EnvRead Ω π' other)
-    (hdisj : BC.Path.Disjoint π π')
+    (hdisj : Path.Disjoint π π')
     (hsteps : SimpleValueEnd Γ Alpha v v') :
     ∃ Ω',
       SimpleReorgEnd Γ Alpha Ω Ω' ∧

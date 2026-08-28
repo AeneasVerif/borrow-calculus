@@ -112,6 +112,8 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
     ever yields `LftComp Γ variance`, which entails `LftComp Γ q'` exactly when
     `q' ≤ variance`. `WfVariance-Var` reads the same way, at position variance
     `.covariant`. -/
+@[rules "Well-formed variance rules", "WfVariance",
+  typst "pwfvariance" [true, true, true, true, true]]
 inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → Prop where
   /-- WfVariance-Literal -/
   | lit : ∀ {D shared p T_d} {τ : Value} {l : Literal.Ty},
@@ -162,8 +164,8 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       WfVariance D false p T_d τ₀ →
       WfVariance D false p T_d τ
   /-- WfVariance-SharedLoan-Shared -/
-  | shrLoanShared : ∀ {D p T_d} {τ : Value} {α : Option Lifetime} {τ₀ : Value},
-      τ = .shrLoan α τ₀ →
+  | shrLoanShared : ∀ {D p T_d} {τ : Value} {α : Lifetime} {τ₀ : Value},
+      τ = .shrLoan (some α) τ₀ →
       WfVariance D true p T_d τ₀ →
       WfVariance D true p T_d τ
   /-- WfVariance-Box -/
@@ -274,6 +276,7 @@ mutual
     `T_d` is the *enclosing* declaration whose field type is being checked.  It
     stays fixed through the recursion — every type reached is written in `T_d`'s
     scope — and is consulted at a type-variable leaf. -/
+@[typst "pwfendable" [true, true, true, true, true] false]
 def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
     Value → Prop
   | .lit _ => True
@@ -406,5 +409,19 @@ def TypeDecl.WellFormed (D : DeclCtx) (T_d : TypeDecl) : Prop :=
 /-- Every type declaration of a declaration context is well formed. -/
 def DeclCtx.WellFormed (D : DeclCtx) : Prop :=
   ∀ T, D.Mem T → (D.lookup T).WellFormed D
+
+/-! ### DocGen annotations -/
+attribute [docRule "Literal"] WfVariance.lit
+attribute [docRule "Var"] WfVariance.var
+attribute [docRule "Tuple"] WfVariance.tuple
+attribute [docRule "MutBorrow"] WfVariance.mutBorrow
+attribute [docRule "SharedBorrow"] WfVariance.shrBorrow
+attribute [docRule "MutLoan"] WfVariance.mutLoan
+attribute [docRule "SharedLoan-Regular"] WfVariance.shrLoanRegular
+attribute [docRule "SharedLoan-Shared"] WfVariance.shrLoanShared
+attribute [docRule "Box"] WfVariance.box
+attribute [docRule "Adt"] WfVariance.adt
+attribute [docRule "Cons"] WfVariance.cons
+attribute [docRule "Bottom"] WfVariance.bot
 
 end BorrowCheck.BC

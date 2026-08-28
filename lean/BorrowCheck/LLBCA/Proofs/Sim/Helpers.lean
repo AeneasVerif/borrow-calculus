@@ -5,7 +5,7 @@ import BorrowCheck.BC.Proofs.Path
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx Path PathElem PathElems LftLive LftDead)
+open BorrowCheck.BC (LftCtx LftLive LftDead)
 
 theorem Read.lit_eq {lv : Literal} {projs : PathElems} {r : Value}
     (h : Read (.lit lv) projs r) : projs = [] ∧ r = .lit lv := by
@@ -143,9 +143,9 @@ theorem Value.loans_ne_nil_of_mutBorrowId {v : Value} {ℓ : LoanId}
   cases v <;> simp_all [Value.mutBorrowId, Value.loans]
 
 theorem Path.disjoint_succ {i j : Nat} {pi pj : PathElems} :
-    BC.Path.Disjoint ⟨i + 1, pi⟩ ⟨j + 1, pj⟩ ↔
-      BC.Path.Disjoint ⟨i, pi⟩ ⟨j, pj⟩ := by
-  unfold BC.Path.Disjoint BC.Path.IsPrefix
+    Path.Disjoint ⟨i + 1, pi⟩ ⟨j + 1, pj⟩ ↔
+      Path.Disjoint ⟨i, pi⟩ ⟨j, pj⟩ := by
+  unfold Path.Disjoint Path.IsPrefix
   simp
 
 theorem shiftPath_injective : Function.Injective shiftPath := by
@@ -259,7 +259,7 @@ theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : En
         change PlaceEval Γ (Env.consAnon v0 Ω)
           ⟨il + 1, ppl ++ [PathElem.loan]⟩
           v_l P (.deref α₀) v' (shiftPath π')
-        simpa only [shiftPath, BC.Path.append_pos, BC.Path.append_projs] using
+        simpa only [shiftPath, Path.append_pos, Path.append_projs] using
           hplace.consAnon (v₀ := v0),
       hsub⟩
   · intro p hp
@@ -408,24 +408,24 @@ theorem boxShift_injective : Function.Injective boxShift := by
           exact h
 
 theorem boxShift_disjoint {π₁ π₂ : Path} :
-    BC.Path.Disjoint (boxShift π₁) (boxShift π₂) ↔
-      BC.Path.Disjoint π₁ π₂ := by
+    Path.Disjoint (boxShift π₁) (boxShift π₂) ↔
+      Path.Disjoint π₁ π₂ := by
   obtain ⟨p1, pj1⟩ := π₁
   obtain ⟨p2, pj2⟩ := π₂
   cases p1 with
   | zero =>
       cases p2 with
       | zero =>
-          simp [boxShift, BC.Path.Disjoint, BC.Path.IsPrefix,
+          simp [boxShift, Path.Disjoint, Path.IsPrefix,
             List.cons_prefix_cons]
       | succ j =>
-          simp [boxShift, BC.Path.Disjoint, BC.Path.IsPrefix]
+          simp [boxShift, Path.Disjoint, Path.IsPrefix]
   | succ i =>
       cases p2 with
       | zero =>
-          simp [boxShift, BC.Path.Disjoint, BC.Path.IsPrefix]
+          simp [boxShift, Path.Disjoint, Path.IsPrefix]
       | succ j =>
-          simp [boxShift, BC.Path.Disjoint, BC.Path.IsPrefix]
+          simp [boxShift, Path.Disjoint, Path.IsPrefix]
 
 theorem boxShift_read_input {v : Value} {Ω : Env} {π : Path} {r : Value}
     (h : EnvRead (Env.consAnon (.box v) Ω) π r)
@@ -602,24 +602,24 @@ theorem varShift_injective : Function.Injective varShift := by
           exact h
 
 theorem varShift_disjoint {π₁ π₂ : Path} :
-    BC.Path.Disjoint (varShift π₁) (varShift π₂) ↔
-      BC.Path.Disjoint π₁ π₂ := by
+    Path.Disjoint (varShift π₁) (varShift π₂) ↔
+      Path.Disjoint π₁ π₂ := by
   obtain ⟨p1, pj1⟩ := π₁
   obtain ⟨p2, pj2⟩ := π₂
   cases p1 with
   | zero =>
       cases p2 with
       | zero =>
-          simp [varShift, BC.Path.Disjoint, BC.Path.IsPrefix,
+          simp [varShift, Path.Disjoint, Path.IsPrefix,
             List.cons_prefix_cons]
       | succ j =>
-          simp [varShift, BC.Path.Disjoint, BC.Path.IsPrefix]
+          simp [varShift, Path.Disjoint, Path.IsPrefix]
   | succ i =>
       cases p2 with
       | zero =>
-          simp [varShift, BC.Path.Disjoint, BC.Path.IsPrefix]
+          simp [varShift, Path.Disjoint, Path.IsPrefix]
       | succ j =>
-          simp [varShift, BC.Path.Disjoint, BC.Path.IsPrefix]
+          simp [varShift, Path.Disjoint, Path.IsPrefix]
 
 theorem varShift_read_input {name : String} {v : Value} {Ω : Env}
     {π : Path} {r : Value}

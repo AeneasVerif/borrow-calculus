@@ -12,7 +12,7 @@ structure Value.SharedTransform
     BC.Ctx.Le Γ Γ' →
     SharedSubtypeVT D Δ Γ' source τ →
     SharedSubtypeVT D Δ Γ' target τ
-  placeDeref : ∀ {Ω : Env} {π π_out : BC.Path}
+  placeDeref : ∀ {Ω : Env} {π π_out : Path}
     {P : Projs} {δ : Lifetime} {out : Value},
     BC.LftLive Γ δ →
     PlaceEval Γ Ω π source P (.deref δ) out π_out →

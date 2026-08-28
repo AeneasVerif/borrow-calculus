@@ -5,7 +5,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx Path LftLive LftGe)
+open BorrowCheck.BC (LftCtx LftLive LftGe)
 
 /-- The value held at the head of a simulation environment is well formed and
     all its lifetimes are live in the *same* `Γ`, so it can never be a mutable
@@ -163,12 +163,12 @@ theorem rvNew_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     (Value.ClosedCycles.box hclosed'.head_consAnon) hread
 
 theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
-    {τ_p τ_c : BC.Value} {π : Path} {α β : Lifetime}
+    {τ_p τ_c : BC.Value} {π : BC.Path} {α β : Lifetime}
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ_c π)
     (hcompat : BC.Compat D τ_p τ_c)
-    (hwfτ : BC.Value.AllLive Γ τ_p)
+    (hwfτ : BC.Value.AllValidLifetimes Γ τ_p)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
     (hwr : BC.EnvWrite Ω.toBC π (.mutLoan (some α) τ_p) Ω_r') :
     RvSim D Δ Γ Ω (.mutBorrow p)
@@ -199,12 +199,14 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       (ToBC.mutLoanVisible rfl rfl)
       (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq)),
     ToBC.mutBorrow rfl hto rfl⟩
-  have hnc : BC.PathElem.cycle ∉ Pi := hacc.cycle_not_mem
+  have hnc : PathElem.cycle ∉ BC.PathElems.toLLBCA Pi :=
+    BC.PathElems.cycle_not_mem_toLLBCA Pi
   refine ⟨⟨?_, hanon.write_place hpl hnc hwrite⟩, ?_⟩
   · simpa [Env.consAnonList, target, WellFormedVal] using
       BorrowCheck.LLBCA.wf_mutBorrow_relocate
         hwf hpl hto hwfτ hcompat
-        hα hβ hαβ hfresh hwrite hup hacc.bot_not_mem hnc
+        hα hβ hαβ hfresh hwrite hup
+        (BC.PathElems.bot_not_mem_toLLBCA Pi) hnc
   · have hmove :
         Env.ClosedCycles (Env.consAnon v_c Ω') :=
       Env.ClosedCycles.movePlace hclosed hpl hnc hwrite
@@ -215,15 +217,15 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       (Value.ClosedCycles.mutBorrow hmove.head_consAnon) hread
 
 theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
-    {τ_a τ_l τ_c : BC.Value} {π : Path} {α β : Lifetime}
+    {τ_a τ_l τ_c : BC.Value} {π : BC.Path} {α β : Lifetime}
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .noShrDeref τ_a π)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
     (hsub : BC.Subtype D Δ.toBC Γ τ_a τ_l)
     (hss : BC.SharedSubtype D Δ.toBC Γ τ_l τ_c)
-    (hal_l : BC.Value.AllLive Γ τ_l)
-    (hal_c : BC.Value.AllLive Γ τ_c)
+    (hal_l : BC.Value.AllValidLifetimes Γ τ_l)
+    (hal_c : BC.Value.AllValidLifetimes Γ τ_c)
     (hwr : BC.EnvWrite Ω.toBC π (.shrLoan (some α) τ_l) Ω_r')
     (hD : D.WellFormed) :
     RvSim D Δ Γ Ω (.shrBorrow p) (.shrBorrow (some β) τ_c) Ω_r' := by
@@ -271,8 +273,9 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
   have hwf' : Env.WellFormedAndLive D Δ Γ Ω' :=
     sharedLoan_write_preserves
       hwf hclosed hpl hsub_l hal_v_l hmut_l hshared_l
-      hα hfreshΩ hfreshValue hwrite hup hacc.bot_not_mem
-      hacc.var_not_mem
+      hα hfreshΩ hfreshValue hwrite hup
+      (BC.PathElems.bot_not_mem_toLLBCA Pi)
+      (BC.PathElems.var_not_mem_toLLBCA Pi)
   let target :=
     Value.shrBorrow ℓ [] β τ_c (some β) τ_c
   have hwfTarget : target.WellFormed D Δ Γ :=
@@ -285,8 +288,8 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
         (Env.consAnon target Ω') := by
     apply wf_consAnon_shrBorrow_existing
       hwf' hwfTarget halTarget
-    exact ⟨⟨i_l, Pi⟩,
-      ⟨i_l, Pi ++ [BC.PathElem.loan]⟩,
+    exact ⟨⟨i_l, BC.PathElems.toLLBCA Pi⟩,
+      ⟨i_l, BC.PathElems.toLLBCA Pi ++ [PathElem.loan]⟩,
       some α, v_l, v_l,
       hwrite.read_written, hαβ,
       PlaceEval.base rfl rfl, hrel_l⟩
@@ -303,28 +306,29 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
   refine ⟨⟨by
     simpa [Env.consAnonList, target] using hwfResult,
     hanon.write_place_shared hclosed hpl hwrite⟩, ?_⟩
-  have hreadPl : EnvRead Ω ⟨i_l, Pi⟩ v_a :=
+  have hreadPl : EnvRead Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ v_a :=
     place_noShrDeref_envRead hclosed hpl
   have hccA : Value.ClosedCycles v_a :=
-    Env.ClosedCycles.envRead hclosed hreadPl hacc.cycle_not_mem
+    Env.ClosedCycles.envRead hclosed hreadPl
+      (BC.PathElems.cycle_not_mem_toLLBCA Pi)
   have hclosed' : Env.ClosedCycles Ω' :=
     Env.ClosedCycles.envWrite hclosed hwrite
       (Value.ClosedCycles.shrLoan (hsub_l.closedCycles hccA))
-      hacc.cycle_not_mem
+      (BC.PathElems.cycle_not_mem_toLLBCA Pi)
   intro π_l vis ℓ' α' τ_f τs hread
   exact Env.ClosedCycles.consAnon (w := target) hclosed'
     Value.ClosedCycles.shrBorrow hread
 
 theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
-    {π_b : Path} {Pi : BC.PathElems}
+    {π_b : BC.Path} {Pi : BC.PathElems}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut
       (.shrBorrow (some α) τ_l) π_b)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
     (hproj : BC.Access Γ τ_l P (.deref β) τ_a Pi)
     (hss : BC.SharedSubtype D Δ.toBC Γ τ_a τ_c)
-    (hal_c : BC.Value.AllLive Γ τ_c) :
+    (hal_c : BC.Value.AllValidLifetimes Γ τ_c) :
     RvSim D Δ Γ Ω (.shrBorrow (p ++ .deref :: P))
       (.shrBorrow (some β) τ_c) Ω.toBC := by
   obtain ⟨⟨hwfHeld, hanon⟩, hclosed⟩ := hinv
@@ -351,7 +355,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   have hα₀β : LftGe Γ (some α₀) (some β) :=
     BC.LftLe.trans hαβ hα₀α
   have hread_l :
-      EnvRead Ω (π_l ++ [BC.PathElem.loan]) v_l :=
+      EnvRead Ω (π_l ++ [PathElem.loan]) v_l :=
     hloan.append
       (Read.shrLoan rfl rfl (Read.base rfl rfl))
   obtain ⟨ρ_a, hread_a⟩ :=
@@ -370,7 +374,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   have hγβ : LftGe Γ γ (some β) :=
     BC.LftLe.trans hαβ hγα
   have hpeFull :
-      PlaceEval Γ Ω (π_l ++ [BC.PathElem.loan])
+      PlaceEval Γ Ω (π_l ++ [PathElem.loan])
         v_l (P_b ++ P) (.deref β) v_out π' :=
     (hpePrefix.deref_mono hαβ).then hpe
   let target :=
@@ -403,14 +407,14 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
 
 theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {P : BC.Projs} {α β : Lifetime} {τ_l τ_a τ_c : BC.Value}
-    {π : Path} {Pi : BC.PathElems}
+    {π : BC.Path} {Pi : BC.PathElems}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .noShrDeref
       (.shrLoan (some α) τ_l) π)
     (hβ : LftLive Γ β) (hαβ : LftGe Γ (some α) (some β))
     (hproj : BC.Access Γ τ_l P (.deref β) τ_a Pi)
     (hss : BC.SharedSubtype D Δ.toBC Γ τ_a τ_c)
-    (hal_c : BC.Value.AllLive Γ τ_c) :
+    (hal_c : BC.Value.AllValidLifetimes Γ τ_c) :
     RvSim D Δ Γ Ω (.shrBorrow (p ++ P))
       (.shrBorrow (some β) τ_c) Ω.toBC := by
   obtain ⟨⟨hwfHeld, hanon⟩, hclosed⟩ := hinv
@@ -419,18 +423,20 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
   obtain ⟨i, Pi_p⟩ := π
   obtain ⟨v, i_l, hpl, hto, hal, _hup⟩ :=
     BorrowCheck.LLBCA.access_toBC_noShrDeref hwf hclosed hacc
-  have hEl : EnvRead Ω ⟨i_l, Pi_p⟩ v := place_noShrDeref_envRead hclosed hpl
-  have hncl : BC.PathElem.cycle ∉ (⟨i_l, Pi_p⟩ : Path).projs :=
-    hacc.cycle_not_mem
+  have hEl : EnvRead Ω ⟨i_l, BC.PathElems.toLLBCA Pi_p⟩ v :=
+    place_noShrDeref_envRead hclosed hpl
+  have hncl :
+      PathElem.cycle ∉ (⟨i_l, BC.PathElems.toLLBCA Pi_p⟩ : Path).projs :=
+    BC.PathElems.cycle_not_mem_toLLBCA Pi_p
   obtain ⟨ℓ, v_l, rfl, hto_l⟩ :=
     (toBC_shrLoan_inv hto).resolve_right
       (fun hhidden => hiddenLoan_absurd hwf.lftWf hclosed hncl hEl
         (hwf.wellFormed_of_envRead hEl)
         (hwf.allLive_of_envRead hEl) hhidden)
-  have halAccess : BC.Value.AllLive Γ (.shrLoan (some α) τ_l) :=
+  have halAccess : BC.Value.AllValidLifetimes Γ (.shrLoan (some α) τ_l) :=
     toBC_allLive hal hto
   have hread_l :
-      EnvRead Ω ((⟨i_l, Pi_p⟩ : Path) ++ [BC.PathElem.loan]) v_l :=
+      EnvRead Ω ((⟨i_l, BC.PathElems.toLLBCA Pi_p⟩ : Path) ++ [PathElem.loan]) v_l :=
     hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
   have hrel_l : SharedSubtypeVT D Δ Γ v_l τ_l := by
     rw [← hto_l.toBC_eq]
@@ -439,8 +445,8 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     placeEval_shared_subtype hwf hproj
       (.deref β rfl rfl) v_l hrel_l
       P rfl τ_l rfl
-      ((⟨i_l, Pi_p⟩ : Path) ++ [BC.PathElem.loan])
-      ((⟨i_l, Pi_p⟩ : Path) ++ [BC.PathElem.loan])
+      ((⟨i_l, BC.PathElems.toLLBCA Pi_p⟩ : Path) ++ [PathElem.loan])
+      ((⟨i_l, BC.PathElems.toLLBCA Pi_p⟩ : Path) ++ [PathElem.loan])
       (hwf.allLive_read hread_l) halAccess.2 hread_l
   have hrel_c :=
     SharedSubtypeVT.trans hwf.declsWf
@@ -448,7 +454,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
         (hpe.envRead_output hread_l).choose_spec)
       hrel_out hss
   obtain ⟨π_eval, hpe_eval⟩ :=
-    hpe.rebase ((⟨i_l, Pi_p⟩ : BC.Path) ++ [BC.PathElem.loan])
+    hpe.rebase ((⟨i_l, BC.PathElems.toLLBCA Pi_p⟩ : Path) ++ [PathElem.loan])
   let target :=
     Value.shrBorrow ℓ P β τ_c (some β) τ_c
   have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
@@ -463,7 +469,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       Env.WellFormedAndLive D Δ Γ (Env.consAnon target Ω) :=
     wf_consAnon_shrBorrow_existing
       hwf hwtTarget halTarget
-      ⟨⟨i_l, Pi_p⟩, π', some α, v_l, v_out, hEl,
+      ⟨⟨i_l, BC.PathElems.toLLBCA Pi_p⟩, π', some α, v_l, v_out, hEl,
         hαβ, hpe, hrel_c⟩
   refine ⟨Ω, target,
     EvalRv.shrBorrowLoan rfl hpl hβ hαβ hpe_eval

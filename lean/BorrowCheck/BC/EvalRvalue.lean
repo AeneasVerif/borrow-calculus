@@ -26,8 +26,7 @@ inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → Path
       ps' = PathElem.deref :: Pi →
       Access Γ τ P k τ' Pi →
       Access Γ v ps k τ' ps'
-  /-- PlaceProj-Deref-MutableBorrow. The reference writes the borrow lifetime `ρ`
-      (a don't-care here), unlike the shared-borrow rules which use `α`. -/
+  /-- PlaceProj-Deref-MutableBorrow -/
   | derefMutBorrow : ∀ {v τ' : Value} {α : Lifetime} {τ_p τ_c : Value}
       {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
       v = .mutBorrow (some α) τ_p τ_c →
@@ -119,18 +118,6 @@ def Value.isBox : Value → Bool
 def Value.isBot : Value → Bool
   | .bot _ => true
   | _ => false
-
-def Value.isCopyable (Δ : TyVarCtx) : Value → Prop
-  | .lit _ => True
-  | .var name => TyVarCopy Δ name
-  | .shrBorrow (some _) _ => True
-  | .shrBorrow none _ => False
-  | .shrLoan _ v => v.isCopyable Δ
-  | .tuple vs => ∀ v ∈ vs, v.isCopyable Δ
-  | _ => False
-
-abbrev valuesCopyable (Δ : TyVarCtx) (vs : List Value) : Prop :=
-  ∀ v ∈ vs, v.isCopyable Δ
 
 mutual
 
@@ -275,7 +262,7 @@ inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value
       (D.lookup T).typeVars.length = τargs.length →
       -- and they only mention live lifetimes, as for the borrow rules
       (∀ α ∈ αs, LftLive Γ α) →
-      (∀ τ ∈ τargs, Value.AllLive Γ τ) →
+      (∀ τ ∈ τargs, Value.AllValidLifetimes Γ τ) →
       -- and they are well formed: nothing else in this rule constrains a type
       -- argument that the selected constructor never mentions, so without this
       -- premise the value built here need not be well formed
@@ -305,7 +292,7 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       rv = .mutBorrow p →
       EnvAccess Γ Ω p .mut τ_c π →
       Compat D τ_p τ_c →
-      Value.AllLive Γ τ_p →
+      Value.AllValidLifetimes Γ τ_p →
       LftLive Γ β →
       LftGe Γ (some α) (some β) →
       EnvWrite Ω π (.mutLoan (some α) τ_p) Ω' →
@@ -323,8 +310,8 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       LftGe Γ (some α) (some β) →
       Subtype D Δ Γ τ_a τ_l →
       SharedSubtype D Δ Γ τ_l τ_c →
-      Value.AllLive Γ τ_l →
-      Value.AllLive Γ τ_c →
+      Value.AllValidLifetimes Γ τ_l →
+      Value.AllValidLifetimes Γ τ_c →
       EnvWrite Ω π (.shrLoan (some α) τ_l) Ω' →
       τ = .shrBorrow (some β) τ_c →
       EvalRv D Δ Γ Ω rv τ Ω'
@@ -336,7 +323,7 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       LftGe Γ (some α) (some β) →
       Access Γ τ_l P (.deref β) τ_a Pi →
       SharedSubtype D Δ Γ τ_a τ_c →
-      Value.AllLive Γ τ_c →
+      Value.AllValidLifetimes Γ τ_c →
       τ = .shrBorrow (some β) τ_c →
       Ω' = Ω →
       EvalRv D Δ Γ Ω rv τ Ω'
@@ -350,7 +337,7 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       LftGe Γ (some α) (some β) →
       Access Γ τ_l P (.deref β) τ_a Pi →
       SharedSubtype D Δ Γ τ_a τ_c →
-      Value.AllLive Γ τ_c →
+      Value.AllValidLifetimes Γ τ_c →
       τ = .shrBorrow (some β) τ_c →
       Ω' = Ω →
       EvalRv D Δ Γ Ω rv τ Ω'

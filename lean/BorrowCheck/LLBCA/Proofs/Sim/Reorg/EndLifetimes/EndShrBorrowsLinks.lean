@@ -12,7 +12,7 @@ private theorem Values.endHardShrBorrows_eq_map
       simp [Values.endHardShrBorrows, ih]
 
 @[simp] theorem Value.childAt_endHardShrBorrows
-    (Alpha : Finset Lifetime) (v : Value) (e : BC.PathElem) :
+    (Alpha : Finset Lifetime) (v : Value) (e : PathElem) :
     (v.endHardShrBorrows Alpha).childAt e =
       Option.map (Value.endHardShrBorrows Alpha) (v.childAt e) := by
   cases v with
@@ -135,7 +135,7 @@ private theorem Values.endHardShrBorrows_eq_map
 
 theorem Read.endHardShrBorrows
     {Alpha : Finset Lifetime} {v r : Value}
-    {Q : BC.PathElems}
+    {Q : PathElems}
     (hread : Read v Q r) :
     Read (v.endHardShrBorrows Alpha) Q
       (r.endHardShrBorrows Alpha) := by
@@ -193,7 +193,7 @@ theorem Read.endHardShrBorrows
 
 theorem Read.endHardShrBorrows_inv
     (Alpha : Finset Lifetime) :
-    ∀ {v r' : Value} {Q : BC.PathElems},
+    ∀ {v r' : Value} {Q : PathElems},
       Read (v.endHardShrBorrows Alpha) Q r' →
       ∃ r, Read v Q r ∧ r' = r.endHardShrBorrows Alpha := by
   intro v r' Q hread
@@ -213,7 +213,7 @@ theorem Read.endHardShrBorrows_inv
 
 theorem EnvRead.endHardShrBorrows
     {Alpha : Finset Lifetime} {Ω : Env}
-    {π : BC.Path} {v : Value}
+    {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
     EnvRead (Ω.endHardShrBorrows Alpha) π
       (v.endHardShrBorrows Alpha) := by
@@ -232,7 +232,7 @@ theorem EnvRead.endHardShrBorrows
 
 theorem EnvRead.endHardShrBorrows_inv
     {Alpha : Finset Lifetime} {Ω : Env}
-    {π : BC.Path} {v' : Value}
+    {π : Path} {v' : Value}
     (hread : EnvRead (Ω.endHardShrBorrows Alpha) π v') :
     ∃ v, EnvRead Ω π v ∧
       v' = v.endHardShrBorrows Alpha := by

@@ -276,14 +276,14 @@ def RestoredSequence
     `mbToMl` no longer claim disjointness themselves; a consumer that needs to
     pick between `ReorgEnd-MutableBorrow-Kill` (disjoint) and
     `ReorgEnd-MutableBorrow-Cyclic` (nested) gets the two alternatives here. -/
-theorem EnvRead.mutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : BC.Path}
+theorem EnvRead.mutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
     {vis : Bool} {ℓ ℓ_b : LoanId} {α₀ α_l α_b₀ : Lifetime}
     {α : Option Lifetime} {τ_f τ_p : BC.Value}
     {τs : List BC.Value} {v_c : Value}
     (hloan : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ_b α_b₀ α τ_p v_c)) :
-    BC.Path.Disjoint π_l π_b ∨
-      BC.Path.IsPrefix (π_b ++ [BC.PathElem.deref]) π_l := by
+    Path.Disjoint π_l π_b ∨
+      Path.IsPrefix (π_b ++ [PathElem.deref]) π_l := by
   obtain ⟨pos_l, P_l⟩ := π_l
   obtain ⟨pos_b, P_b⟩ := π_b
   by_cases hpos : pos_l = pos_b
@@ -322,7 +322,7 @@ theorem EnvRead.mutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : BC.Path}
         | cons e Q' =>
             cases hinner with
             | derefMutBorrow hvalue hpath _ =>
-                obtain rfl : e = BC.PathElem.deref := by
+                obtain rfl : e = PathElem.deref := by
                   simp only [List.cons.injEq] at hpath
                   exact hpath.1
                 exact Or.inr ⟨rfl, ⟨Q', by simp⟩⟩
@@ -335,24 +335,24 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π_b : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ α₀ α τ_p v_c))
-    (hfuture : ∀ {vis : Bool} {π_l : BC.Path} {α_l : Lifetime}
+    (hfuture : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
       HasType D Δ (Γ.killSet Alpha) v_c τ_f) :
     ∃ π_l vis α_l τ_f τs,
       EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) ∧
-      (BC.Path.Disjoint π_l π_b ∨
-        BC.Path.IsPrefix (π_b ++ [BC.PathElem.deref]) π_l) ∧
+      (Path.Disjoint π_l π_b ∨
+        Path.IsPrefix (π_b ++ [PathElem.deref]) π_l) ∧
       RestoredSequence D Δ (Γ.killSet Alpha) Γ Ω v_c τ_f τs := by
   obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
       hloan, hrel⟩ := hinv.2.2.2.2.2.1.mbToMl hborrow
   have hdisj :
-      BC.Path.Disjoint π_l π_b ∨
-        BC.Path.IsPrefix (π_b ++ [BC.PathElem.deref]) π_l :=
+      Path.Disjoint π_l π_b ∨
+        Path.IsPrefix (π_b ++ [PathElem.deref]) π_l :=
     EnvRead.mutLoan_disjoint_or_inside hloan hborrow
   have hfixed : α_l₀ = α₀ := hrel.1
   subst α_l₀
@@ -401,7 +401,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π : BC.Path} {α₀ α : Lifetime}
+    {π : Path} {α₀ α : Lifetime}
     {v : Value} {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π
       (.virtualMutLoan α₀ α v τ_f τs))

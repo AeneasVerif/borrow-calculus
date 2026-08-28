@@ -18,7 +18,6 @@ $
 $
 
 In the Borrow Calculus, $P$ (place projections) and $Pi$ (path projections) differ only by the $#ploan$ projection.
-They will further diverge once we introduce HLPL (High-Level Pointer Language).
 
 We define two judgements for reading and writing at an environment path $pi$.  These are
 structural operations on already resolved paths: they may traverse a borrow with the empty

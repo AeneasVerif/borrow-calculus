@@ -23,8 +23,10 @@ abbrev Projs := BC.Projs
     This mechanization covers the **BC-supported subset**. The following LLBC^α value forms
     from the hand-written reference (`doc/Proofs/llbca.typ`) are **out of scope** because the
     Borrow Calculus target (`BC.Value`, which LLBC^α converts to via `ToBC`) cannot represent
-    them: reserved loans `RL(ℓ,v)`, reserved borrows `RB(ℓ)`, constructors `Cons(v⃗)`, and
-    symbolic values. They are intentionally omitted. -/
+    them: reserved loans `RL(ℓ,v)`, reserved borrows `RB(ℓ)`, and symbolic values `x, y, …`.
+    They are intentionally omitted. Constructor applications are *not* omitted: LLBC^α writes
+    them `Adt T n? cons (α?⃗) (τ⃗) (υ⃗)` with `cons = true` (`Value.adt` below), and they are
+    mechanized (`ToBc-Cons`). -/
 inductive Value where
   | lit : Literal → Value
   | var : String → Value → Value

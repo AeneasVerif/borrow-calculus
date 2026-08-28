@@ -269,15 +269,15 @@ theorem Env.ReorgInvariant.pending_mutLoan_borrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π_l : BC.Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
+    {π_l : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hloan : EnvRead Ω π_l (.mutLoan vis ℓ α₀ α τ_f τs))
     (hpending : α₀ ∈ Alpha ∨ α ∈ Alpha) :
-    ∃ (π_b : BC.Path) (β : Option Lifetime)
+    ∃ (π_b : Path) (β : Option Lifetime)
       (τ_p : BC.Value) (v : Value),
       EnvRead Ω π_b (.mutBorrow ℓ α₀ β τ_p v) ∧
-      (BC.Path.Disjoint π_l π_b ∨
-        BC.Path.IsPrefix (π_b ++ [BC.PathElem.deref]) π_l) ∧
+      (Path.Disjoint π_l π_b ∨
+        Path.IsPrefix (π_b ++ [PathElem.deref]) π_l) ∧
       α₀ ∈ Alpha := by
   obtain ⟨π_b, β₀, β, τ_p, v, hborrow, hrelated⟩ :=
     hinv.2.2.2.2.2.1.mlToMb hloan
@@ -332,13 +332,13 @@ private def BCValueEndableSource
   (∃ τ',
     BC.Subtype D Δ.toBC (Γ.killSet Alpha) τ τ' ∧
     τ'.Endable D Δ.toBC Γ Alpha ∧
-    τ'.AllLive Γ) ∨
+    τ'.AllValidLifetimes Γ) ∨
   ∃ inside,
     BC.Forgettable D Δ.toBC (Γ.killSet Alpha) inside τ
 
-private theorem BC.Values.AllLive.of_forall {Γ : BC.LftCtx}
-    {τs : List BC.Value} (h : ∀ τ ∈ τs, BCValueAllLive Γ τ) :
-    BC.Values.AllLive Γ τs := by
+private theorem BC.Values.AllValidLifetimes.of_forall {Γ : BC.LftCtx}
+    {τs : List BC.Value} (h : ∀ τ ∈ τs, τ.AllValidLifetimes Γ) :
+    BC.Values.AllValidLifetimes Γ τs := by
   induction τs with
   | nil => trivial
   | cons τ τs ih =>
@@ -414,7 +414,7 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
 /-- An endable, live type is its own endable source. -/
 private theorem BCValueEndableSource_of_endable {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
-    (hend : τ.Endable D Δ.toBC Γ Alpha) (hlive : τ.AllLive Γ) :
+    (hend : τ.Endable D Δ.toBC Γ Alpha) (hlive : τ.AllValidLifetimes Γ) :
     BCValueEndableSource D Δ Γ Alpha τ :=
   Or.inl ⟨τ, .refl rfl, hend, hlive⟩
 
@@ -545,7 +545,7 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
 private theorem endable_live_childSources {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} (hD : D.WellFormed)
     {τ : BC.Value} (hwfS : BC.Value.WellFormed D Δ.toBC τ)
-    (hend : τ.Endable D Δ.toBC Γ Alpha) (hlive : τ.AllLive Γ) :
+    (hend : τ.Endable D Δ.toBC Γ Alpha) (hlive : τ.AllValidLifetimes Γ) :
     BCValueChildSources D Δ Γ Alpha τ := by
       cases τ with
       | lit =>
@@ -557,7 +557,7 @@ private theorem endable_live_childSources {Δ : TyVarCtx}
           intro i hi
           exact Or.inl ⟨τs[i], .refl rfl,
             BC.Values.EndableAll.get hend i hi,
-            BC.Values.AllLive.get hlive i hi⟩
+            BC.Values.AllValidLifetimes.get hlive i hi⟩
       | mutBorrow α τ_p τ_c =>
           /- The recursion into the current type is now unconditional, so the
              `endable-source` disjunct is available whether or not the borrow is
@@ -596,7 +596,7 @@ private theorem endable_live_childSources {Δ : TyVarCtx}
           intro k hk
           exact Or.inl ⟨υs[k], .refl rfl,
             BC.Values.EndableAll.get hend k hk,
-            BC.Values.AllLive.get hlive.2.2 k hk⟩
+            BC.Values.AllValidLifetimes.get hlive.2.2 k hk⟩
 
 /-! ### Closing `BCValueChildSources` under loan unwrapping
 
@@ -647,11 +647,11 @@ private theorem BC.Subtype.le_shrLoan {Δ : TyVarCtx} {Γ : BC.LftCtx}
   .shrLoanRight rfl rfl (.refl rfl)
 
 /-- **Entry**: an endable, live type is deeply sourced.  Both `Endable` and
-    `AllLive` are transparent through loan wrappers. -/
+    `AllValidLifetimes` are transparent through loan wrappers. -/
 private theorem endable_live_deepSources {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} (hD : D.WellFormed) :
     ∀ {τ : BC.Value}, BC.Value.WellFormed D Δ.toBC τ →
-      τ.Endable D Δ.toBC Γ Alpha → τ.AllLive Γ →
+      τ.Endable D Δ.toBC Γ Alpha → τ.AllValidLifetimes Γ →
       BCValueDeepSources D Δ Γ Alpha τ := by
   intro τ
   induction τ using BC.Value.induct with
@@ -659,21 +659,21 @@ private theorem endable_live_deepSources {Δ : TyVarCtx}
       intro hwf hend hlive
       rw [BC.Value.WellFormed.mutLoan_iff] at hwf
       simp only [BC.Value.Endable] at hend
-      simp only [BC.Value.AllLive] at hlive
+      simp only [BC.Value.AllValidLifetimes] at hlive
       exact ⟨endable_live_childSources hD (by
           simpa only [BC.Value.WellFormed.mutLoan_iff] using hwf)
           (by simpa only [BC.Value.Endable] using hend)
-          (by simpa only [BC.Value.AllLive] using hlive),
+          (by simpa only [BC.Value.AllValidLifetimes] using hlive),
         ih hwf hend hlive.2⟩
   | shrLoan α τ ih =>
       intro hwf hend hlive
       rw [BC.Value.WellFormed.shrLoan_iff] at hwf
       simp only [BC.Value.Endable] at hend
-      simp only [BC.Value.AllLive] at hlive
+      simp only [BC.Value.AllValidLifetimes] at hlive
       exact ⟨endable_live_childSources hD (by
           simpa only [BC.Value.WellFormed.shrLoan_iff] using hwf)
           (by simpa only [BC.Value.Endable] using hend)
-          (by simpa only [BC.Value.AllLive] using hlive),
+          (by simpa only [BC.Value.AllValidLifetimes] using hlive),
         ih hwf hend hlive.2⟩
   | lit _ | var _ | tuple _ _ | mutBorrow _ _ _ _ _ | shrBorrow _ _ _
   | box _ _ | adt _ _ _ _ | cons _ _ _ _ _ _ _ | bot _ _ =>
@@ -988,13 +988,13 @@ private def BCValueDeadBorrow
 private theorem endable_live_deadBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hΓ : LftCtxWellFormed Γ) (hgroup : BC.IsEndableLftGroup Γ Alpha) :
-    ∀ {τ : BC.Value}, τ.Endable D Δ.toBC Γ Alpha → τ.AllLive Γ →
+    ∀ {τ : BC.Value}, τ.Endable D Δ.toBC Γ Alpha → τ.AllValidLifetimes Γ →
       BCValueDeadBorrow D Δ Γ Alpha τ := by
   intro τ
   induction τ using BC.Value.induct with
   | mutBorrow α τ_p τ_c _ _ =>
       intro hend hlive hdead
-      simp only [BC.Value.AllLive] at hlive
+      simp only [BC.Value.AllValidLifetimes] at hlive
       have hpending : α = none ∨ BC.LftMem α Alpha := by
         cases α with
         | none => exact Or.inl rfl
@@ -1006,12 +1006,12 @@ private theorem endable_live_deadBorrow {Δ : TyVarCtx}
   | mutLoan α τ ih =>
       intro hend hlive
       simp only [BC.Value.Endable] at hend
-      simp only [BC.Value.AllLive] at hlive
+      simp only [BC.Value.AllValidLifetimes] at hlive
       exact ih hend hlive.2
   | shrLoan α τ ih =>
       intro hend hlive
       simp only [BC.Value.Endable] at hend
-      simp only [BC.Value.AllLive] at hlive
+      simp only [BC.Value.AllValidLifetimes] at hlive
       exact ih hend hlive.2
   | lit _ | var _ | tuple _ _ | shrBorrow _ _ _ | box _ _
   | adt _ _ _ _ | cons _ _ _ _ _ _ _ | bot _ _ =>
@@ -1163,7 +1163,7 @@ private theorem Env.ReorgInvariant.mutBorrow_current_pending {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v : Value}
     (hread : EnvRead Ω π
       (.mutBorrow ℓ α₀ α τ_p v))
@@ -1292,12 +1292,12 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {source target : Value} {π : BC.Path}
+    {source target : Value} {π : Path}
     (henv : EnvRead Ω π source)
     (hwf : source.WellFormed D Δ (Γ.killSet Alpha))
     (hvalid : source.AllValidLifetimes Γ)
     (hevidence : source.EndableEvidence D Δ Γ Alpha)
-    {P : BC.PathElems} (hread : Read source P target)
+    {P : PathElems} (hread : Read source P target)
     {ℓ : LoanId} (hshape : EndableTargetShape ℓ target) :
     EndableTargetFact D Δ Γ Alpha ℓ target := by
   induction hread generalizing π with
@@ -1353,7 +1353,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
               exact Or.inl
                 ⟨latestFuture τ_f τs, .refl rfl,
                   hend,
-                  BC.Value.AllLive.latestFuture
+                  BC.Value.AllValidLifetimes.latestFuture
                     hvalid.2.2.1 hvalid.2.2.2⟩
           | forgettable heq hforget =>
               subst_vars
@@ -1673,7 +1673,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 have hliveField :=
                   BC.TypeDecl.fieldTypes_allLive
                     hvalid.1
-                    (BC.Values.AllLive.of_forall hvalid.2.1) n
+                    (BC.Values.AllValidLifetimes.of_forall hvalid.2.1) n
                     (List.getElem_mem hiField)
                 exact Value.EndableEvidence.of_hasType
                   hinv.2.2.2.2.2.1.declsWf hwfComponent htype
@@ -1736,7 +1736,7 @@ private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π : BC.Path} {target : Value} {ℓ : LoanId}
+    {π : Path} {target : Value} {ℓ : LoanId}
     (htarget : EnvRead Ω π target)
     (hshape : EndableTargetShape ℓ target) :
     EndableTargetFact D Δ Γ Alpha ℓ target := by
@@ -1792,12 +1792,12 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v : Value}
     (hread : EnvRead Ω π
       (.mutBorrow ℓ α₀ α τ_p v))
     (hα₀ : α₀ ∈ Alpha)
-    {π_l : BC.Path} {vis : Bool} {α_l : Lifetime}
+    {π_l : Path} {vis : Bool} {α_l : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hloan : EnvRead Ω π_l
       (.mutLoan vis ℓ α₀ α_l τ_f τs)) :
@@ -1829,24 +1829,24 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
 
 inductive Env.HardReady
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop where
-  | shrBorrow : ∀ {π : BC.Path} {ℓ : LoanId} {P : Projs}
+  | shrBorrow : ∀ {π : Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
       EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
       α₀ ∈ Alpha →
       HardReady D Δ Γ Alpha Ω
-  | virtualMutLoan : ∀ {π : BC.Path} {α₀ α : Lifetime}
+  | virtualMutLoan : ∀ {π : Path} {α₀ α : Lifetime}
       {v : Value} {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs) →
       α₀ ∈ Alpha →
       v.NoHardPending Alpha →
       HardReady D Δ Γ Alpha Ω
-  | mutBorrow : ∀ {π : BC.Path} {ℓ : LoanId}
+  | mutBorrow : ∀ {π : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p : BC.Value} {v : Value},
       EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v) →
       α₀ ∈ Alpha →
-      (∀ {π_l : BC.Path} {vis : Bool} {α_l : Lifetime}
+      (∀ {π_l : Path} {vis : Bool} {α_l : Lifetime}
         {τ_f : BC.Value} {τs : List BC.Value},
         EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
         HasType D Δ (Γ.killSet Alpha) v τ_f) →
@@ -1854,7 +1854,7 @@ inductive Env.HardReady
   /-- A *hard* cyclic mutable loan — one whose current lifetime is in `Α`.  It
       stores no value and has no initial lifetime, so `ReorgEnd-CyclicMutableLoan`
       ends it in a single simple step. -/
-  | cyclicMutLoan : ∀ {π : BC.Path} {vis : Bool} {ℓ : LoanId}
+  | cyclicMutLoan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs) →
       BC.LftMem α Alpha →

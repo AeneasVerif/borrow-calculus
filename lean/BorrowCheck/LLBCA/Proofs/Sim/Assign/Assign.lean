@@ -33,8 +33,8 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
       | base hfind hlook_dest hpe =>
           rcases place_mut_read hpe rfl with
             ⟨Pi₀, hπ, hread_dest⟩ | hcyc
-          case inr => exact absurd hcyc hacc.cycle_not_mem
-          simp only [BC.Path.mk.injEq, List.nil_append] at hπ
+          case inr => exact absurd hcyc (BC.PathElems.cycle_not_mem_toLLBCA Pi)
+          simp only [Path.mk.injEq, List.nil_append] at hπ
           obtain ⟨rfl, rfl⟩ := hπ
           have hlookHeld :
               (Env.consAnon v_rv Ω₁).lookup (i_l + 1) =
@@ -43,9 +43,9 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
               hlook_dest
           have hreadHeld :
               EnvRead (Env.consAnonList [v_rv] Ω₁)
-                ⟨i_l + 1, Pi⟩ v_dest := by
+                ⟨i_l + 1, BC.PathElems.toLLBCA Pi⟩ v_dest := by
             change EnvRead (Env.consAnon v_rv Ω₁)
-              ⟨i_l + 1, Pi⟩ v_dest
+              ⟨i_l + 1, BC.PathElems.toLLBCA Pi⟩ v_dest
             exact EnvRead.base hlookHeld hread_dest.toRead
           have hwf_dest : v_dest.WellFormed D Δ Γ :=
             hwf₁.wellFormed_of_envRead hreadHeld
@@ -71,7 +71,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
             hwf₁.bindingsWf
               (⟨.anon, .bot (.lit .bool)⟩, v_rv)
               (by simp [Env.consAnonList, Env.consAnon])
-          have hal_v : v_rv.AllLive Γ :=
+          have hal_v : v_rv.AllValidLifetimes Γ :=
             hwf₁.allLive
               (⟨.anon, .bot (.lit .bool)⟩, v_rv)
               (by simp [Env.consAnonList, Env.consAnon])
@@ -93,7 +93,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
             exact wf_move_relocate hwf₁ hplHeld
               hto_dest hbotHeld
               (Env.UnfoldedPath.consAnonList (held := [v_rv]) hup)
-              hacc.bot_not_mem hacc.cycle_not_mem
+              (BC.PathElems.bot_not_mem_toLLBCA Pi) (BC.PathElems.cycle_not_mem_toLLBCA Pi)
           have hwfSwapped := hwfMoved.swap_heads
           cases hwl with
           | @base old_new out_new hlook_new
@@ -112,7 +112,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                   subst hΩ₂
                   subst hΩ_b
                   have hreadNew :
-                      MutRead out_new Pi v_rv :=
+                      MutRead out_new (BC.PathElems.toLLBCA Pi) v_rv :=
                     hread_dest.write_new hwrite_new
                   have hlookNew :
                       (Env.consAnon v_dest
@@ -122,14 +122,14 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                       (Ω₁.update i_l out_new) i_l).trans
                       (Env.lookup_update_self hlook_dest)
                   have hwriteRestore :
-                      Write out_new Pi
+                      Write out_new (BC.PathElems.toLLBCA Pi)
                         (.bot none τ_dest) out_bot :=
                     hwrite_new.replace hwrite_bot
                   have hrestore :
                       EnvWrite
                         (Env.consAnon v_dest
                           (Ω₁.update i_l out_new))
-                        ⟨i_l + 1, Pi⟩
+                        ⟨i_l + 1, BC.PathElems.toLLBCA Pi⟩
                         (.bot none τ_dest)
                         (Env.consAnon v_dest
                           (Ω₁.update i_l out_bot)) := by
@@ -154,7 +154,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                     wf_move_restore hwfSwapped hlookNew
                       hreadNew hto_rv
                       (BC.Compat.toShape hcompat).symm
-                      hrestore hacc.bot_not_mem
+                      hrestore (BC.PathElems.bot_not_mem_toLLBCA Pi)
                       (Value.UnfoldedPath.write hwrite_new
                         (hup _ hlook_dest))
                   refine ⟨
@@ -169,7 +169,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                     ?_, by simpa using hΩ₂⟩
                   have hclosedDest : Value.ClosedCycles v_dest :=
                     Env.ClosedCycles.envRead hclosed₁ hreadHeld
-                      (by simpa using hacc.cycle_not_mem)
+                      (BC.PathElems.cycle_not_mem_toLLBCA Pi)
                   have hclosedRv : Value.ClosedCycles v_rv :=
                     Env.ClosedCycles.head_consAnon hclosed₁
                   have hclosedUpdated :
@@ -177,7 +177,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                     Env.ClosedCycles.writeAt
                       (Env.ClosedCycles.tail_consAnon hclosed₁)
                       hlook_dest hwrite_new hclosedRv
-                      hacc.cycle_not_mem
+                      (BC.PathElems.cycle_not_mem_toLLBCA Pi)
                   have hclosedOut :
                       Env.ClosedCycles
                         ((Ω₁.update i_l out_new).pushAnon
@@ -199,7 +199,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                     Env.AnonDroppable.pushAnon
                       (hanon₁.write_place
                         (.base hfind hlook_dest hpe)
-                        hacc.cycle_not_mem
+                        (BC.PathElems.cycle_not_mem_toLLBCA Pi)
                         (EnvWrite.base hlook_new
                           hwrite_new rfl))
                       hforget_dest⟩,

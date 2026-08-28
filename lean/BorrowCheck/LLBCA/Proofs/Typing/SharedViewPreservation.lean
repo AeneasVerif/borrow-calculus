@@ -340,7 +340,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
           (hwfτf' k hk')
           (BC.Values.shape_map_getElem hshapesf k hkf hk'))
     · obtain ⟨μ, hto, hsub⟩ :=
-        hfieldTypes n hconsFalse hn hnlt τf' hτf' k hk hk'
+        (hfieldTypes n hconsFalse hn).2 τf' hτf' k hk hk'
       exact ⟨μ, hto, hsub.mono hΓΓ'⟩
   case lit => intros; trivial
   case var => intros; trivial

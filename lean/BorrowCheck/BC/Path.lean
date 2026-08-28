@@ -10,13 +10,11 @@ inductive Capa where
   | deref : Lifetime → Capa
   deriving DecidableEq, Inhabited
 
+/-- BC path projections `Π`. LLBC^α has its own, larger category (`LLBCA.PathElem`); the two
+    are related by the injection `ι` (`BC.PathElem.toLLBCA`), never by an erasure. -/
 inductive PathElem where
   | deref : PathElem
   | loan : PathElem
-  | bot : PathElem
-  | var : PathElem
-  /-- Dive into a cyclic mutable borrow (LLBC^α only). -/
-  | cycle : PathElem
   | field : Nat → PathElem
   deriving DecidableEq, Inhabited
 
@@ -171,6 +169,7 @@ def Path.IsPrefix (p p' : Path) : Prop :=
   p.pos = p'.pos ∧ p.projs <+: p'.projs
 
 /-- Two environment paths are disjoint iff neither is a prefix of the other. -/
+@[typst "pdisjoint" [true, true] false]
 def Path.Disjoint (p p' : Path) : Prop :=
   ¬ p.IsPrefix p' ∧ ¬ p'.IsPrefix p
 
@@ -181,9 +180,6 @@ attribute [typst "knoshrderef"] Capa.noShrDeref
 attribute [typst "kderef"] Capa.deref
 attribute [typst "pderef"] PathElem.deref
 attribute [typst "ploan"] PathElem.loan
-attribute [typst "pbot"] PathElem.bot
-attribute [typst "pvar"] PathElem.var
-attribute [typst "pcycle"] PathElem.cycle
 attribute [typst "pfield" [true] false] PathElem.field
 attribute [typst "tpath"] Path.mk
 attribute [docRule "Empty"] Read.base

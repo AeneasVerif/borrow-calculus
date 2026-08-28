@@ -9,3 +9,4 @@ import BorrowCheck.LLBCA.Typing
 import BorrowCheck.LLBCA.Subtyping
 import BorrowCheck.LLBCA.EvalRvalue
 import BorrowCheck.LLBCA.EvalStatement
+import BorrowCheck.LLBCA.Reorganization

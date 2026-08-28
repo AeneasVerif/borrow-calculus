@@ -2,7 +2,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Place
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx Path PathElem PathElems)
+open BorrowCheck.BC (LftCtx)
 
 theorem List.set_getElem_self {α : Type} (xs : List α)
     (i : Nat) (hi : i < xs.length) :
@@ -44,12 +44,12 @@ theorem Values.WellFormed.set {Δ : TyVarCtx} {Γ : LftCtx}
       | succ i =>
           exact ⟨hwf.1, ih hwf.2 (by simpa using hi)⟩
 
-theorem Value.AllLive.write {Γ : LftCtx} {w w' nt : Value}
+theorem Value.AllValidLifetimes.write {Γ : LftCtx} {w w' nt : Value}
     {P : PathElems}
-    (hal : Value.AllLive Γ w)
+    (hal : Value.AllValidLifetimes Γ w)
     (hw : Write w P nt w')
-    (hnt : Value.AllLive Γ nt) :
-    Value.AllLive Γ w' := by
+    (hnt : Value.AllValidLifetimes Γ nt) :
+    Value.AllValidLifetimes Γ w' := by
   induction hw with
   | base hP hout =>
       subst hout
@@ -528,7 +528,7 @@ theorem writeBot_readI {w w' r : Value} {Pi R : PathElems}
     {τ_v : BC.Value}
     (hwrite : Write w Pi (.bot none τ_v) w')
     (hread : Read w' R r) :
-    (BC.PathElems.Disjoint Pi R ∧ Read w R r) ∨
+    (PathElems.Disjoint Pi R ∧ Read w R r) ∨
     (∃ S, R = Pi ++ S ∧ Read (.bot none τ_v) S r) ∨
     (∃ S, Pi = R ++ S ∧ S ≠ [] ∧
       ∃ mid, Read w R mid ∧ Write mid S (.bot none τ_v) r) := by
@@ -648,11 +648,11 @@ theorem reloc_disj {i : Nat} {Pi : PathElems}
     {source₀ target₀ source₁ target₁ : Path}
     (h₀ : Relocated i Pi source₀ target₀)
     (h₁ : Relocated i Pi source₁ target₁)
-    (hdisjoint : BC.Path.Disjoint source₀ source₁) :
-    BC.Path.Disjoint target₀ target₁ := by
+    (hdisjoint : Path.Disjoint source₀ source₁) :
+    Path.Disjoint target₀ target₁ := by
   obtain ⟨p₀, P₀⟩ := source₀
   obtain ⟨p₁, P₁⟩ := source₁
-  simp only [BC.Path.Disjoint, BC.Path.IsPrefix] at hdisjoint ⊢
+  simp only [Path.Disjoint, Path.IsPrefix] at hdisjoint ⊢
   rcases h₀ with rfl | ⟨rfl, Q₀, rfl, rfl⟩
   · rcases h₁ with rfl | ⟨hpos, Q₁, hprojs, rfl⟩
     · exact ⟨fun h => hdisjoint.1 ⟨Nat.succ.inj h.1, h.2⟩,
@@ -726,9 +726,9 @@ theorem MutRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
     mutable borrow and carries no capability guard, so the unconditional
     root-locality statement is false (wave 3, §3.3).  The jump is however always
     *visible in the resulting path*: the recursive evaluation restarts at
-    `π_b ++ [cycle]`, so `cycle` occurs in `π'`.  Callers that know their path
-    comes from a BC access (which has no `cycle` rule) discharge the second
-    disjunct with `BC.EnvAccess.cycle_not_mem`. -/
+    `π_b ++ [cycle]`, so `cycle` occurs in `π'`.  Callers whose path is the
+    image `ι(Π)` of a BC path discharge the second disjunct with
+    `BC.PathElems.cycle_not_mem_toLLBCA`: `cycle` is not in the image of `ι`. -/
 theorem place_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
@@ -1078,13 +1078,13 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
             · exact (hnd.2.2.2.2.2 T n? cns αs τs vs hx).elim
             · exact (hnd.2.2.2.2.1 α value hx).elim
       · have hdisjoint :
-            BC.Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
+            Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
           ⟨fun h => hprefix h.2, fun h => hprefix' h.2⟩
         exact ⟨⟨i + 1, S⟩, Or.inl rfl,
           (consAnon_envRead_succ).mpr
             ((EnvWrite.read_disjoint hwrite hdisjoint).mpr hread)⟩
   · have hdisjoint :
-        BC.Path.Disjoint ⟨i, Pi⟩ ⟨j, S⟩ :=
+        Path.Disjoint ⟨i, Pi⟩ ⟨j, S⟩ :=
       ⟨fun h => hj h.1.symm, fun h => hj h.1⟩
     exact ⟨⟨j + 1, S⟩, Or.inl rfl,
       (consAnon_envRead_succ).mpr
@@ -1301,13 +1301,13 @@ theorem reloc_out_mutBorrow {Ω Ω' : Env} {v w0 : Value}
                 | base hP hout => exact (hrest hP).elim
                 | _ => simp_all
       · have hdisjoint :
-            BC.Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
+            Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
           ⟨fun h => hprefix h.2, fun h => hprefix' h.2⟩
         exact ⟨⟨i + 1, S⟩, current₀, Or.inl rfl,
           (consAnon_envRead_succ).mpr
             ((EnvWrite.read_disjoint hwrite hdisjoint).mpr hread)⟩
   · have hdisjoint :
-        BC.Path.Disjoint ⟨i, Pi⟩ ⟨j, S⟩ :=
+        Path.Disjoint ⟨i, Pi⟩ ⟨j, S⟩ :=
       ⟨fun h => hj h.1.symm, fun h => hj h.1⟩
     exact ⟨⟨j + 1, S⟩, current₀, Or.inl rfl,
       (consAnon_envRead_succ).mpr
@@ -1412,12 +1412,12 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pl
           have hwfMoved : v.WellFormed D Δ Γ :=
             hwfOld.read hreadV.toRead
           have halMoved : v.AllValidLifetimes Γ :=
-            Value.AllLive.read halOld hreadV.toRead
+            Value.AllValidLifetimes.read halOld hreadV.toRead
           have hwfOut : out.WellFormed D Δ Γ :=
             hwfOld.write_bot hwrite hreadV hto hnoBot
               (hpath old hlook)
           have halOut : out.AllValidLifetimes Γ :=
-            Value.AllLive.write halOld hwrite (by trivial)
+            Value.AllValidLifetimes.write halOld hwrite (by trivial)
           refine {
             lftWf := hwf.lftWf
             declsWf := hwf.declsWf

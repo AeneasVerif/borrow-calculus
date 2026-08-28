@@ -2,8 +2,6 @@ import BorrowCheck.LLBCA.Proofs.Sim.Access
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (PathElems)
-
 private theorem WriteRead.derefBox_inv {v out : Value} {Pi : PathElems}
     (h : WriteRead (.box v) (.deref :: Pi) out) :
     WriteRead v Pi out := by
@@ -138,7 +136,7 @@ private theorem ToBC.cons_set {T : String} {n : Nat}
     alternative; every such alternative in this file is discharged by this lemma,
     because the path accessed there is always non-empty. -/
 private theorem writeRead_hiddenMutLoan_elim {v out : Value} {τ : BC.Value}
-    {p : BC.PathElem} {Pi : PathElems}
+    {p : PathElem} {Pi : PathElems}
     (hhidden : v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ)
     (hread : WriteRead v (p :: Pi) out) :
     False := by
@@ -147,12 +145,12 @@ private theorem writeRead_hiddenMutLoan_elim {v out : Value} {τ : BC.Value}
 
 theorem write_toBC_along_access {Γ : BC.LftCtx}
     {nv old_l new_l : Value} {nt old_r new_r new_r' : BC.Value}
-    {P : BC.Projs} {Pi : PathElems} {k : BC.Capa} {read_l : Value}
+    {P : BC.Projs} {Pi : BC.PathElems} {k : BC.Capa} {read_l : Value}
     (hacc : BC.Access Γ old_r P k nt Pi)
     (hk : k = .mut ∨ k = .noShrDeref)
     (hto_old : ToBC old_l old_r) (hto_new : ToBC nv new_r)
-    (hread : WriteRead old_l Pi read_l)
-    (hwl : Write old_l Pi nv new_l)
+    (hread : WriteRead old_l (BC.PathElems.toLLBCA Pi) read_l)
+    (hwl : Write old_l (BC.PathElems.toLLBCA Pi) nv new_l)
     (hwr : BC.Write old_r Pi new_r new_r') :
     ToBC new_l new_r' := by
   induction hacc generalizing old_l new_l new_r' read_l with
@@ -545,11 +543,11 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | shrLoan h _ _ _ => simp at h
 
 theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
-    {i_l i_r : Nat} {Pi : PathElems} {v nv : Value}
+    {i_l i_r : Nat} {Pi : BC.PathElems} {v nv : Value}
     {τ nt : BC.Value}
-    (hpl : Place Γ Ω p .mut v ⟨i_l, Pi⟩)
+    (hpl : Place Γ Ω p .mut v ⟨i_l, BC.PathElems.toLLBCA Pi⟩)
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩)
-    (hwl : EnvWrite Ω ⟨i_l, Pi⟩ nv Ω_l')
+    (hwl : EnvWrite Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ nv Ω_l')
     (hwr : BC.EnvWrite Ω.toBC ⟨i_r, Pi⟩ nt Ω_r')
     (hto_new : ToBC nv nt)
     (hcons : ∀ q ∈ Ω.bindings, q.2.ConsIndexed) :
@@ -566,8 +564,9 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
       | @base i_l source hfind_l hlook_l hpe =>
           rcases placeEval_writeRead_or_cycle hpe (Or.inl rfl) with
             ⟨Pi_l, hpath_l, hread_l⟩ | hcyc
-          case inr => exact absurd hcyc hacc_inner.cycle_not_mem
-          simp only [BC.Path.mk.injEq, List.nil_append] at hpath_l
+          case inr =>
+            exact absurd hcyc (BC.PathElems.cycle_not_mem_toLLBCA Pi)
+          simp only [Path.mk.injEq, List.nil_append] at hpath_l
           obtain ⟨hil, hPi_l⟩ := hpath_l
           subst hil
           subst hPi_l

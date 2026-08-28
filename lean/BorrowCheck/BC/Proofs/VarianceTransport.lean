@@ -444,6 +444,15 @@ theorem WfDeclTy.shared_mono {shared p} {T_d : TypeDecl} {f : Value}
     (h : WfDeclTy D shared p T_d f) : WfDeclTy D true p T_d f :=
   ⟨h.variance.shared_mono, h.wf⟩
 
+/-- A lifetime bound by `U_d` is the name of one of `U_d`'s binders. -/
+theorem TypeDecl.exists_binder_of_mem_boundLifetimes {U_d : TypeDecl} {α : Lifetime}
+    (hα : α ∈ U_d.boundLifetimes) :
+    ∃ i, ∃ _ : i < U_d.lifetimes.length, (U_d.lifetimes[i]).name = α := by
+  simp only [TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map] at hα
+  obtain ⟨b, hb, hbname⟩ := hα
+  obtain ⟨i, hi, hbi⟩ := List.getElem_of_mem hb
+  exact ⟨i, hi, by rw [hbi]; exact hbname⟩
+
 /-- **Variance composition.**  A declared type of `U` that is well-varianced for
     `U`'s own binders becomes well-varianced for `T_d`'s binders once `U`'s binders
     are instantiated by arguments that are themselves well-varianced for `T_d`.
@@ -462,6 +471,7 @@ theorem WfVariance.substDecl_wf {T_d U_d : TypeDecl} {p : Variance} {U : String}
     (hndt : (U_d.typeVars.map TyVarBinder.name).Nodup)
     (hadt : WfVariance D true p T_d (.adt U βs υs)) :
     ∀ {sh : Bool} {q : Variance} {g : Value}, WfVariance D sh q U_d g →
+      (∀ a ∈ g.allLifetimes, a ∈ U_d.boundLifetimes) →
       WfVariance D true (p.compose q) T_d (g.substDecl U_d βs υs) := by
   obtain ⟨hlα, hcl, hlτ, hgl⟩ := hadt.adt_inv
   rw [hU] at hlα hcl hlτ hgl
@@ -470,66 +480,103 @@ theorem WfVariance.substDecl_wf {T_d U_d : TypeDecl} {p : Variance} {U : String}
   induction h with
   | lit heq =>
       subst heq
+      intro _
       simp only [Value.substDecl]
       exact .lit rfl
   | @var _ _ _ _ _ i hi heq hname hle =>
       subst heq; subst hname
+      intro _
       have hiυ : i < υs.length := by omega
       simp only [Value.substDecl, TypeDecl.tyArg_getElem hndt hi,
         List.getElem?_eq_getElem hiυ, Option.getD_some]
       refine (hgl i hiυ).of_le (Variance.compose_le_compose_right ?_ p)
       rw [TypeDecl.tyVarVariance_getElem hi]
       exact hle
-  | tuple heq _ ih =>
+  | @tuple _ _ _ _ τs heq _ ih =>
       subst heq
+      intro hb
       simp only [Value.substDecl]
-      exact .tuple rfl (fun i hi => by
-        simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi) hnd hndt hlα hcl hlτ hgl)
+      refine .tuple rfl (fun i hi => ?_)
+      have hi' : i < τs.length := by simpa only [List.length_map] using hi
+      simpa only [List.getElem_map] using
+        ih i hi' hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using
+            Values.mem_foldl_allLifetimes (List.getElem_mem hi') ha))
   | @mutBorrow _ _ _ _ _ _ _ i hi heq hname hle _ _ _ ihc =>
       subst heq; subst hname
+      intro hb
       have hiβ : i < βs.length := by omega
       obtain ⟨l, hl, hβ, hle'⟩ := hcl i hiβ
       simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
         List.getElem?_eq_getElem hiβ, Option.getD_some, hβ]
-      refine .mutBorrow hl rfl rfl ?_ (fun hs => absurd hs (by simp)) (ihc hnd hndt hlα hcl hlτ hgl)
+      refine .mutBorrow hl rfl rfl ?_ (fun hs => absurd hs (by simp))
+        (ihc hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha)))
       refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
       rw [TypeDecl.lftVariance_getElem hi]
       exact hle
   | @shrBorrow _ _ _ _ _ _ i hi heq hname hle _ ih =>
       subst heq; subst hname
+      intro hb
       have hiβ : i < βs.length := by omega
       obtain ⟨l, hl, hβ, hle'⟩ := hcl i hiβ
       simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
         List.getElem?_eq_getElem hiβ, Option.getD_some, hβ]
-      refine .shrBorrow hl rfl rfl ?_ (ih hnd hndt hlα hcl hlτ hgl)
+      refine .shrBorrow hl rfl rfl ?_
+        (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha)))
       refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
       rw [TypeDecl.lftVariance_getElem hi]
       exact hle
   | @mutLoan _ _ _ _ _ _ i hi heq hname hle _ ih =>
       subst heq; subst hname
+      intro hb
       have hiβ : i < βs.length := by omega
       obtain ⟨l, hl, hβ, hle'⟩ := hcl i hiβ
       simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
         List.getElem?_eq_getElem hiβ, Option.getD_some, hβ]
-      refine .mutLoan hl rfl rfl ?_ (ih hnd hndt hlα hcl hlτ hgl)
+      refine .mutLoan hl rfl rfl ?_
+        (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha)))
       rw [Variance.compose_reverse]
       refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
       rw [TypeDecl.lftVariance_getElem hi]
       exact hle
-  | shrLoanRegular _ heq _ _ _ ih =>
+  | @shrLoanRegular _ _ _ _ _ i hi heq hname hle _ ih =>
+      subst heq; subst hname
+      intro hb
+      have hiβ : i < βs.length := by omega
+      obtain ⟨l, hl, hβ, hle'⟩ := hcl i hiβ
+      simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
+        List.getElem?_eq_getElem hiβ, Option.getD_some, hβ]
+      exact .shrLoanShared rfl
+        (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha)))
+  | @shrLoanShared _ _ _ α τ₀ heq _ ih =>
       subst heq
-      simp only [Value.substDecl]
-      exact .shrLoanShared rfl (ih hnd hndt hlα hcl hlτ hgl)
-  | shrLoanShared heq _ ih =>
-      subst heq
-      simp only [Value.substDecl]
-      exact .shrLoanShared rfl (ih hnd hndt hlα hcl hlτ hgl)
+      intro hb
+      /- `WfVariance-SharedLoan-Shared` puts no condition on the loan's lifetime,
+         so its boundedness has to come from the hypothesis: without it the
+         substituted lifetime could be `∅`, for which the rule no longer applies. -/
+      have hα := hb α (by simp [Value.allLifetimes])
+      obtain ⟨i, hi, hname⟩ := TypeDecl.exists_binder_of_mem_boundLifetimes hα
+      subst hname
+      have hiβ : i < βs.length := by omega
+      obtain ⟨l, hl, hβ, hle'⟩ := hcl i hiβ
+      simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
+        List.getElem?_eq_getElem hiβ, Option.getD_some, hβ]
+      exact .shrLoanShared rfl
+        (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha)))
   | box heq _ ih =>
       subst heq
+      intro hb
       simp only [Value.substDecl]
-      exact .box rfl (ih hnd hndt hlα hcl hlτ hgl)
+      exact .box rfl (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+        simpa only [Value.allLifetimes] using ha)))
   | @adt _ _ _ _ U' cs gs heq hlenα hl hlenτ _ ih =>
       subst heq
+      intro hb
       simp only [Value.substDecl]
       refine .adt rfl (by simpa only [List.length_map] using hlenα) ?_
         (by simpa only [List.length_map] using hlenτ) ?_
@@ -550,16 +597,27 @@ theorem WfVariance.substDecl_wf {T_d U_d : TypeDecl} {p : Variance} {U : String}
         simp only [List.length_map] at hj
         simp only [List.getElem_map]
         rw [Variance.compose_assoc]
-        exact ih j hj hnd hndt hlα hcl hlτ hgl
-  | cons heq _ _ iha ihw =>
+        exact ih j hj hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using
+            Finset.mem_union_right _ (Values.mem_foldl_allLifetimes
+              (List.getElem_mem hj) ha)))
+  | @cons _ _ _ _ _ _ _ _ υs heq _ _ iha ihw =>
       subst heq
-      have iha' := iha hnd hndt hlα hcl hlτ hgl
+      intro hb
+      have iha' := iha hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+        simp only [Value.allLifetimes] at ha ⊢
+        exact Finset.mem_union_left _ ha))
       simp only [Value.substDecl] at iha' ⊢
-      exact .cons rfl iha' (fun k hk => by
-        simpa only [List.getElem_map] using
-          ihw k (by simpa only [List.length_map] using hk) hnd hndt hlα hcl hlτ hgl)
+      refine .cons rfl iha' (fun k hk => ?_)
+      have hk' : k < υs.length := by simpa only [List.length_map] using hk
+      simpa only [List.getElem_map] using
+        ihw k hk' hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using
+            Finset.mem_union_right _ (Values.mem_foldl_allLifetimes
+              (List.getElem_mem hk') ha)))
   | bot heq =>
       subst heq
+      intro _
       simp only [Value.substDecl]
       exact .bot rfl
 
@@ -571,6 +629,7 @@ theorem WfVariance.substDecl_wf_gen {T_d U_d : TypeDecl} {p : Variance} {U : Str
     (hndt : (U_d.typeVars.map TyVarBinder.name).Nodup)
     (hadt : WfVariance D false p T_d (.adt U βs υs)) :
     ∀ {sh : Bool} {q : Variance} {g : Value}, WfVariance D sh q U_d g →
+      (∀ a ∈ g.allLifetimes, a ∈ U_d.boundLifetimes) →
       WfVariance D sh (p.compose q) T_d (g.substDecl U_d βs υs) := by
   obtain ⟨hlα, hcl, hlτ, hgl⟩ := hadt.adt_inv
   rw [hU] at hlα hcl hlτ hgl
@@ -579,10 +638,12 @@ theorem WfVariance.substDecl_wf_gen {T_d U_d : TypeDecl} {p : Variance} {U : Str
   induction h with
   | lit heq =>
       subst heq
+      intro _
       simp only [Value.substDecl]
       exact .lit rfl
   | @var _ _ _ _ _ i hi heq hname hle =>
       subst heq; subst hname
+      intro _
       have hiυ : i < υs.length := by omega
       simp only [Value.substDecl, TypeDecl.tyArg_getElem hndt hi,
         List.getElem?_eq_getElem hiυ, Option.getD_some]
@@ -590,13 +651,19 @@ theorem WfVariance.substDecl_wf_gen {T_d U_d : TypeDecl} {p : Variance} {U : Str
       refine (hgl i hiυ).of_le (Variance.compose_le_compose_right ?_ p)
       rw [TypeDecl.tyVarVariance_getElem hi]
       exact hle
-  | tuple heq _ ih =>
+  | @tuple _ _ _ _ τs heq _ ih =>
       subst heq
+      intro hb
       simp only [Value.substDecl]
-      exact .tuple rfl (fun i hi => by
-        simpa only [List.getElem_map] using ih i (by simpa only [List.length_map] using hi) hnd hndt hlα hcl hlτ hgl)
+      refine .tuple rfl (fun i hi => ?_)
+      have hi' : i < τs.length := by simpa only [List.length_map] using hi
+      simpa only [List.getElem_map] using
+        ih i hi' hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using
+            Values.mem_foldl_allLifetimes (List.getElem_mem hi') ha))
   | @mutBorrow _ _ _ _ _ _ _ i hi heq hname hle _ _ ihp ihc =>
       subst heq; subst hname
+      intro hb
       have hiβ : i < βs.length := by omega
       obtain ⟨l, hl, hβ, hle'⟩ := hcl i hiβ
       simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
@@ -604,53 +671,81 @@ theorem WfVariance.substDecl_wf_gen {T_d U_d : TypeDecl} {p : Variance} {U : Str
       refine .mutBorrow hl rfl rfl ?_
         (fun hs => by
           rw [Variance.compose_reverse]
-          exact ihp hs hnd hndt hlα hcl hlτ hgl)
-        (ihc hnd hndt hlα hcl hlτ hgl)
+          exact ihp hs hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+            simpa only [Value.allLifetimes] using
+              Finset.mem_union_left _ (Finset.mem_union_right _ ha)))
+        )
+        (ihc hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha)))
       refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
       rw [TypeDecl.lftVariance_getElem hi]
       exact hle
   | @shrBorrow _ _ _ _ _ _ i hi heq hname hle _ ih =>
       subst heq; subst hname
+      intro hb
       have hiβ : i < βs.length := by omega
       obtain ⟨l, hl, hβ, hle'⟩ := hcl i hiβ
       simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
         List.getElem?_eq_getElem hiβ, Option.getD_some, hβ]
-      refine .shrBorrow hl rfl rfl ?_ (ih hnd hndt hlα hcl hlτ hgl)
+      refine .shrBorrow hl rfl rfl ?_
+        (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha)))
       refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
       rw [TypeDecl.lftVariance_getElem hi]
       exact hle
   | @mutLoan _ _ _ _ _ _ i hi heq hname hle _ ih =>
       subst heq; subst hname
+      intro hb
       have hiβ : i < βs.length := by omega
       obtain ⟨l, hl, hβ, hle'⟩ := hcl i hiβ
       simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
         List.getElem?_eq_getElem hiβ, Option.getD_some, hβ]
-      refine .mutLoan hl rfl rfl ?_ (ih hnd hndt hlα hcl hlτ hgl)
+      refine .mutLoan hl rfl rfl ?_
+        (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha)))
       rw [Variance.compose_reverse]
       refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
       rw [TypeDecl.lftVariance_getElem hi]
       exact hle
   | @shrLoanRegular _ _ _ _ _ i hi heq hname hle _ ih =>
       subst heq; subst hname
+      intro hb
       have hiβ : i < βs.length := by omega
       obtain ⟨l, hl, hβ, hle'⟩ := hcl i hiβ
       simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
         List.getElem?_eq_getElem hiβ, Option.getD_some, hβ]
-      refine .shrLoanRegular hl rfl rfl ?_ (ih hnd hndt hlα hcl hlτ hgl)
+      refine .shrLoanRegular hl rfl rfl ?_
+        (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha)))
       rw [Variance.compose_reverse]
       refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
       rw [TypeDecl.lftVariance_getElem hi]
       exact hle
-  | shrLoanShared heq _ ih =>
+  | @shrLoanShared _ _ _ α τ₀ heq _ ih =>
       subst heq
-      simp only [Value.substDecl]
-      exact .shrLoanShared rfl (ih hnd hndt hlα hcl hlτ hgl)
+      intro hb
+      /- `WfVariance-SharedLoan-Shared` puts no condition on the loan's lifetime,
+         so its boundedness has to come from the hypothesis: without it the
+         substituted lifetime could be `∅`, for which the rule no longer applies. -/
+      have hα := hb α (by simp [Value.allLifetimes])
+      obtain ⟨i, hi, hname⟩ := TypeDecl.exists_binder_of_mem_boundLifetimes hα
+      subst hname
+      have hiβ : i < βs.length := by omega
+      obtain ⟨l, hl, hβ, hle'⟩ := hcl i hiβ
+      simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
+        List.getElem?_eq_getElem hiβ, Option.getD_some, hβ]
+      exact .shrLoanShared rfl
+        (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using Finset.mem_union_right _ ha)))
   | box heq _ ih =>
       subst heq
+      intro hb
       simp only [Value.substDecl]
-      exact .box rfl (ih hnd hndt hlα hcl hlτ hgl)
+      exact .box rfl (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+        simpa only [Value.allLifetimes] using ha)))
   | @adt _ _ _ _ U' cs gs heq hlenα hl hlenτ _ ih =>
       subst heq
+      intro hb
       simp only [Value.substDecl]
       refine .adt rfl (by simpa only [List.length_map] using hlenα) ?_
         (by simpa only [List.length_map] using hlenτ) ?_
@@ -671,16 +766,27 @@ theorem WfVariance.substDecl_wf_gen {T_d U_d : TypeDecl} {p : Variance} {U : Str
         simp only [List.length_map] at hj
         simp only [List.getElem_map]
         rw [Variance.compose_assoc]
-        exact ih j hj hnd hndt hlα hcl hlτ hgl
-  | cons heq _ _ iha ihw =>
+        exact ih j hj hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using
+            Finset.mem_union_right _ (Values.mem_foldl_allLifetimes
+              (List.getElem_mem hj) ha)))
+  | @cons _ _ _ _ _ _ _ _ υs' heq _ _ iha ihw =>
       subst heq
-      have iha' := iha hnd hndt hlα hcl hlτ hgl
+      intro hb
+      have iha' := iha hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+        simp only [Value.allLifetimes] at ha ⊢
+        exact Finset.mem_union_left _ ha))
       simp only [Value.substDecl] at iha' ⊢
-      exact .cons rfl iha' (fun k hk => by
-        simpa only [List.getElem_map] using
-          ihw k (by simpa only [List.length_map] using hk) hnd hndt hlα hcl hlτ hgl)
+      refine .cons rfl iha' (fun k hk => ?_)
+      have hk' : k < υs'.length := by simpa only [List.length_map] using hk
+      simpa only [List.getElem_map] using
+        ihw k hk' hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
+          simpa only [Value.allLifetimes] using
+            Finset.mem_union_right _ (Values.mem_foldl_allLifetimes
+              (List.getElem_mem hk') ha)))
   | bot heq =>
       subst heq
+      intro _
       simp only [Value.substDecl]
       exact .bot rfl
 
@@ -718,6 +824,29 @@ theorem DeclCtx.WellFormed.lookup_nodup (hD : D.WellFormed) (U : String) :
     rw [hdef]
     exact ⟨by simp [TypeDecl.default], by simp [TypeDecl.default]⟩
 
+/-- Every lifetime of a declared field type is bound by the declaration: this is
+    the first conjunct of `TypeDecl.Consistent`, and it is what
+    `WfVariance.substDecl_wf` needs, since `WfVariance-SharedLoan-Shared` imposes
+    no condition of its own on a shared loan's lifetime. -/
+theorem DeclCtx.WellFormed.ctor_field_bound (hD : D.WellFormed) (U : String) (n : Nat)
+    {τ : Value} (hτ : τ ∈ ((D.lookup U).ctor n).fields) :
+    ∀ a ∈ τ.allLifetimes, a ∈ (D.lookup U).boundLifetimes := by
+  by_cases hmem : D.Mem U
+  · have hC : ((D.lookup U).ctor n) ∈ (D.lookup U).constructors := by
+      simp only [TypeDecl.ctor] at hτ ⊢
+      cases hn : (D.lookup U).constructors[n]? with
+      | none => rw [hn] at hτ; simp at hτ
+      | some C => simpa using List.mem_of_getElem? hn
+    exact fun a ha => ((hD U hmem).1.1 _ hC τ hτ).1 ha
+  · exfalso
+    have hdef : D.lookup U = TypeDecl.default := by
+      simp only [DeclCtx.lookup]
+      cases hU : D.types U with
+      | none => rfl
+      | some _ => exact absurd (by simp [DeclCtx.Mem, hU]) hmem
+    rw [hdef] at hτ
+    simp [TypeDecl.ctor, TypeDecl.default] at hτ
+
 /-- **An instantiated field type inherits the variance of the ADT it comes from.**
     This is `WfVariance.substDecl_wf` at the declared field types, and it is what
     `substDeclTrans` needs in its `Cons-Adt` and `Adt-Struct` cases. -/
@@ -731,6 +860,7 @@ theorem WfVariance.fieldType_wf (hD : D.WellFormed) {T_d : TypeDecl} {p : Varian
   simp only [TypeDecl.fieldTypes, List.getElem_map]
   have hg := (hD.ctor_wfVariance U n (List.getElem_mem hk)).shared_mono
   have hres := WfVariance.substDecl_wf rfl hnd hndt hadt hg
+    (hD.ctor_field_bound U n (List.getElem_mem hk))
   rwa [Variance.compose_covariant] at hres
 
 /-- The `shared = false` companion of `fieldType_wf`, for the full subtyping
@@ -746,6 +876,7 @@ theorem WfVariance.fieldType_wf_false (hD : D.WellFormed) {T_d : TypeDecl} {p : 
   simp only [TypeDecl.fieldTypes, List.getElem_map]
   have hg := hD.ctor_wfVariance U n (List.getElem_mem hk)
   have hres := WfVariance.substDecl_wf_gen rfl hnd hndt hadt hg
+    (hD.ctor_field_bound U n (List.getElem_mem hk))
   rwa [Variance.compose_covariant] at hres
 
 /-- The bundled companion of `WfVariance.fieldType_wf`: an instantiated field

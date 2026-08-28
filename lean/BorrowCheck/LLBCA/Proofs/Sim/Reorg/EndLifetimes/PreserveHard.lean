@@ -7,7 +7,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     {Ω Ω' : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow Alpha)
-    {π : BC.Path} {old new : Value}
+    {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (htransform :

@@ -411,14 +411,14 @@ theorem Values.EndableSel.tyArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-! ### Liveness of instantiated field types -/
 
-theorem Values.AllLive.of_mem {Γ : LftCtx} {τs : List Value}
-    (h : ∀ τ ∈ τs, Value.AllLive Γ τ) : Values.AllLive Γ τs := by
+theorem Values.AllValidLifetimes.of_mem {Γ : LftCtx} {τs : List Value}
+    (h : ∀ τ ∈ τs, Value.AllValidLifetimes Γ τ) : Values.AllValidLifetimes Γ τs := by
   induction τs with
   | nil => trivial
   | cons τ τs ih => exact ⟨h τ (by simp), ih (fun w hw => h w (by simp [hw]))⟩
 
-theorem Values.AllLive.mem {Γ : LftCtx} {τs : List Value}
-    (h : Values.AllLive Γ τs) {τ : Value} (hτ : τ ∈ τs) : Value.AllLive Γ τ := by
+theorem Values.AllValidLifetimes.mem {Γ : LftCtx} {τs : List Value}
+    (h : Values.AllValidLifetimes Γ τs) {τ : Value} (hτ : τ ∈ τs) : Value.AllValidLifetimes Γ τ := by
   induction τs with
   | nil => simp at hτ
   | cons w ws ih =>
@@ -426,9 +426,9 @@ theorem Values.AllLive.mem {Γ : LftCtx} {τs : List Value}
       · exact h.1
       · exact ih h.2 hmem
 
-/-- `Value.AllLive` implies liveness of every lifetime the value mentions. -/
+/-- `Value.AllValidLifetimes` implies liveness of every lifetime the value mentions. -/
 theorem Value.lifetimes_allLive {Γ : LftCtx} :
-    ∀ {τ : Value}, Value.AllLive Γ τ → ∀ α ∈ τ.lifetimes, LftLive Γ α := by
+    ∀ {τ : Value}, Value.AllValidLifetimes Γ τ → ∀ α ∈ τ.lifetimes, LftLive Γ α := by
   have hopt : ∀ {a : Option Lifetime}, LftLiveOpt Γ a →
       ∀ α ∈ a.toList.toFinset, LftLive Γ α := by
     rintro (_ | a) h α hα
@@ -460,7 +460,7 @@ theorem Value.lifetimes_allLive {Γ : LftCtx} :
       simp only [Value.lifetimes] at ha
       rcases Values.mem_foldl_lifetimes_iff.mp ha with ha | ⟨w, hw, haw⟩
       · simp at ha
-      · exact ih w hw (Values.AllLive.mem h hw) a haw
+      · exact ih w hw (Values.AllValidLifetimes.mem h hw) a haw
   | adt U βs τs ih =>
       intro h a ha
       simp only [Value.lifetimes, Finset.mem_union] at ha
@@ -468,7 +468,7 @@ theorem Value.lifetimes_allLive {Γ : LftCtx} :
       · exact hlist h.1 a ha
       · rcases Values.mem_foldl_lifetimes_iff.mp ha with ha | ⟨w, hw, haw⟩
         · simp at ha
-        · exact ih w hw (Values.AllLive.mem h.2 hw) a haw
+        · exact ih w hw (Values.AllValidLifetimes.mem h.2 hw) a haw
   | cons U n βs τs υs ihτ ihυ =>
       intro h a ha
       simp only [Value.lifetimes, Finset.mem_union] at ha
@@ -476,14 +476,14 @@ theorem Value.lifetimes_allLive {Γ : LftCtx} :
       · exact hlist h.1 a ha
       · rcases Values.mem_foldl_lifetimes_iff.mp ha with ha | ⟨w, hw, haw⟩
         · simp at ha
-        · exact ihτ w hw (Values.AllLive.mem h.2.1 hw) a haw
+        · exact ihτ w hw (Values.AllValidLifetimes.mem h.2.1 hw) a haw
       · rcases Values.mem_foldl_lifetimes_iff.mp ha with ha | ⟨w, hw, haw⟩
         · simp at ha
-        · exact ihυ w hw (Values.AllLive.mem h.2.2 hw) a haw
+        · exact ihυ w hw (Values.AllValidLifetimes.mem h.2.2 hw) a haw
 
-/-- `Value.AllLive` is exactly liveness of every lifetime the value mentions. -/
+/-- `Value.AllValidLifetimes` is exactly liveness of every lifetime the value mentions. -/
 theorem Value.allLive_of_lifetimes {Γ : LftCtx} :
-    ∀ τ : Value, (∀ α ∈ τ.lifetimes, LftLive Γ α) → Value.AllLive Γ τ := by
+    ∀ τ : Value, (∀ α ∈ τ.lifetimes, LftLive Γ α) → Value.AllValidLifetimes Γ τ := by
   have hopt : ∀ {a : Option Lifetime},
       (∀ α ∈ a.toList.toFinset, LftLive Γ α) → LftLiveOpt Γ a := by
     rintro (_ | a) h
@@ -532,13 +532,13 @@ theorem Value.allLive_of_lifetimes {Γ : LftCtx} :
           simp only [Value.lifetimes]; exact Finset.mem_union_right _ ha))
   | tuple τs ih =>
       intro h
-      refine Values.AllLive.of_mem (fun w hw => ih w hw (fun a ha => h a ?_))
+      refine Values.AllValidLifetimes.of_mem (fun w hw => ih w hw (fun a ha => h a ?_))
       simpa only [Value.lifetimes] using Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨_, hw, ha⟩)
   | adt U βs τs ih =>
       intro h
       refine ⟨hlist (fun a ha => h a (by
           simp only [Value.lifetimes]; exact Finset.mem_union_left _ ha)), ?_⟩
-      refine Values.AllLive.of_mem (fun w hw => ih w hw (fun a ha => h a ?_))
+      refine Values.AllValidLifetimes.of_mem (fun w hw => ih w hw (fun a ha => h a ?_))
       simp only [Value.lifetimes]
       exact Finset.mem_union_right _ (Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨_, hw, ha⟩))
   | cons U n βs τs υs ihτ ihυ =>
@@ -546,11 +546,11 @@ theorem Value.allLive_of_lifetimes {Γ : LftCtx} :
       refine ⟨hlist (fun a ha => h a (by
           simp only [Value.lifetimes]
           exact Finset.mem_union_left _ (Finset.mem_union_left _ ha))), ?_, ?_⟩
-      · refine Values.AllLive.of_mem (fun w hw => ihτ w hw (fun a ha => h a ?_))
+      · refine Values.AllValidLifetimes.of_mem (fun w hw => ihτ w hw (fun a ha => h a ?_))
         simp only [Value.lifetimes]
         exact Finset.mem_union_left _
           (Finset.mem_union_right _ (Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨_, hw, ha⟩)))
-      · refine Values.AllLive.of_mem (fun w hw => ihυ w hw (fun a ha => h a ?_))
+      · refine Values.AllValidLifetimes.of_mem (fun w hw => ihυ w hw (fun a ha => h a ?_))
         simp only [Value.lifetimes]
         exact Finset.mem_union_right _ (Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨_, hw, ha⟩))
 
@@ -561,13 +561,13 @@ theorem Value.allLive_of_lifetimes {Γ : LftCtx} :
     arguments or from its type arguments -- all of which are live. -/
 theorem TypeDecl.fieldTypes_allLive {D : DeclCtx} {Γ : LftCtx} {T : String}
     {αs : List (Option Lifetime)} {τs : List Value}
-    (hαs : ∀ α ∈ αs, LftLiveOpt Γ α) (hτs : Values.AllLive Γ τs)
+    (hαs : ∀ α ∈ αs, LftLiveOpt Γ α) (hτs : Values.AllValidLifetimes Γ τs)
     (n : Nat) {τ : Value} (hτ : τ ∈ (D.lookup T).fieldTypes n αs τs) :
-    Value.AllLive Γ τ := by
+    Value.AllValidLifetimes Γ τ := by
   obtain ⟨f, _, rfl⟩ := List.mem_map.mp hτ
   refine Value.allLive_of_lifetimes _ (fun α hα => ?_)
   rcases Value.mem_substDecl_lifetimes _ hα with hmem | ⟨v, hv, hvα⟩
   · exact hαs _ hmem
-  · exact Value.lifetimes_allLive (Values.AllLive.mem hτs hv) α hvα
+  · exact Value.lifetimes_allLive (Values.AllValidLifetimes.mem hτs hv) α hvα
 
 end BorrowCheck.BC

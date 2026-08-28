@@ -13,13 +13,13 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
     (htransform : Env.RootEndTransform D Δ
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
-    {π π_out ρ : BC.Path} {v out : Value}
+    {π π_out ρ : Path} {v out : Value}
     {P : Projs} {capa : Capa}
     (hpe : PlaceEval (Γ.killSet Alpha) Ω
       π v P capa out π_out)
     (hroot : EnvRead Ω ρ v)
     (hcap : capa = .immut ∨ ∃ α, capa = .deref α)
-    (pre' : BC.Path) :
+    (pre' : Path) :
     ∃ out' π',
       PlaceEval (Γ.killSet Alpha) Ω'
         pre' v P capa out' π' ∧
@@ -37,14 +37,14 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       have hroot' := hroot.append
         (Read.derefBox rfl rfl (Read.base rfl rfl))
       obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [BC.PathElem.deref])
+        ih hroot' hcap (pre' ++ [PathElem.deref])
       exact ⟨out', π', .derefBox rfl hP hpe', hview⟩
   | derefMutBorrow hv hP hallow hinner ih =>
       subst hv
       have hroot' := hroot.append
         (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))
       obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [BC.PathElem.deref])
+        ih hroot' hcap (pre' ++ [PathElem.deref])
       exact ⟨out', π',
         .derefMutBorrow rfl hP hallow hpe', hview⟩
   | derefMutBorrowDerefCapa hv hP hk hle hinner ih =>
@@ -52,7 +52,7 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       have hroot' := hroot.append
         (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))
       obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [BC.PathElem.deref])
+        ih hroot' hcap (pre' ++ [PathElem.deref])
       exact ⟨out', π',
         .derefMutBorrowDerefCapa rfl hP hk hle hpe',
         hview⟩
@@ -88,7 +88,7 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         (Read.shrLoan rfl rfl (Read.base rfl rfl))
       obtain ⟨mid, π_mid, hmid, hview₀⟩ :=
         ih hrootLoan hcap
-          (π_l' ++ [BC.PathElem.loan])
+          (π_l' ++ [PathElem.loan])
       obtain ⟨out', π', hout, hview₁⟩ :=
         hloanPlace hmid hcap
       exact ⟨out', π',
@@ -103,7 +103,7 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       have hroot' := hroot.append
         (Read.deadMutBorrow rfl rfl (Read.base rfl rfl))
       obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [BC.PathElem.bot])
+        ih hroot' hcap (pre' ++ [PathElem.bot])
       exact ⟨out', π',
         .enterDeadMutBorrow rfl hallow hpe', hview⟩
   | enterDeadShrBorrow hv hallow hinner ih =>
@@ -111,7 +111,7 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       have hroot' := hroot.append
         (Read.deadShrBorrow rfl rfl (Read.base rfl rfl))
       obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [BC.PathElem.bot])
+        ih hroot' hcap (pre' ++ [PathElem.bot])
       exact ⟨out', π',
         .enterDeadShrBorrow rfl hallow hpe', hview⟩
   | enterSharedLoan hv hk hinner ih =>
@@ -119,7 +119,7 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       have hroot' := hroot.append
         (Read.shrLoan rfl rfl (Read.base rfl rfl))
       obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [BC.PathElem.loan])
+        ih hroot' hcap (pre' ++ [PathElem.loan])
       exact ⟨out', π',
         .enterSharedLoan rfl hk hpe', hview⟩
   | enterVirtualMutLoan hv hallow hinner ih =>
@@ -127,7 +127,7 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       have hroot' := hroot.append
         (Read.virtualMutLoan rfl rfl (Read.base rfl rfl))
       obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [BC.PathElem.loan])
+        ih hroot' hcap (pre' ++ [PathElem.loan])
       exact ⟨out', π',
         .enterVirtualMutLoan rfl hallow hpe', hview⟩
   | enterFakeMutLoan hv hinner ih =>
@@ -135,7 +135,7 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       have hroot' := hroot.append
         (Read.fakeMutLoan rfl rfl (Read.base rfl rfl))
       obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [BC.PathElem.loan])
+        ih hroot' hcap (pre' ++ [PathElem.loan])
       exact ⟨out', π',
         .enterFakeMutLoan rfl hpe', hview⟩
   | @cyclicMutLoan π π_b π_out v v_c out vis ℓ α β
@@ -154,7 +154,7 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       have hrootBorrow := hborrow.append
         (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
       obtain ⟨mid, π_mid, hmid, hview₀⟩ :=
-        ih hrootBorrow hcap (π_b' ++ [BC.PathElem.cycle])
+        ih hrootBorrow hcap (π_b' ++ [PathElem.cycle])
       obtain ⟨out', π', hout, hview₁⟩ :=
         hvalueTransform.placeEval hmid hcap
       exact ⟨out', π', .cyclicMutLoan rfl hborrow' hout,
@@ -168,7 +168,7 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       have hroot' := hroot.append
         (Read.bot rfl rfl (Read.base rfl rfl))
       obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [BC.PathElem.bot])
+        ih hroot' hcap (pre' ++ [PathElem.bot])
       exact ⟨out', π',
         .enterVirtualBottom rfl hpe', hview⟩
   | fieldTuple hv hlookup hP hinner ih =>
@@ -178,7 +178,7 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       have hroot' := hroot.append
         (Read.fieldTuple rfl hlookup rfl (Read.base rfl rfl))
       obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [BC.PathElem.field _])
+        ih hroot' hcap (pre' ++ [PathElem.field _])
       exact ⟨out', π',
         .fieldTuple rfl hlookup hP hpe', hview⟩
 
@@ -189,7 +189,7 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       have hroot' := hroot.append
         (Read.fieldAdt rfl hlookup rfl (Read.base rfl rfl))
       obtain ⟨out', π', hpe', hview⟩ :=
-        ih hroot' hcap (pre' ++ [BC.PathElem.field _])
+        ih hroot' hcap (pre' ++ [PathElem.field _])
       exact ⟨out', π',
         .fieldAdt rfl hlookup hP hpe', hview⟩
 
@@ -203,17 +203,17 @@ theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω)
     (hvalid : Env.AllValidLifetimes Γ Ω)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
-    ∀ {π_b' : BC.Path} {ℓ : LoanId} {P : Projs}
+    ∀ {π_b' : Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α' : Option Lifetime} {τ' : BC.Value},
       EnvRead Ω' π_b'
         (.shrBorrow ℓ P α₀ τ₀ α' τ') →
-      ∃ (π_l' π_a' : BC.Path) (β' : Option Lifetime)
+      ∃ (π_l' π_a' : Path) (β' : Option Lifetime)
         (v_l' v_a' : Value),
         EnvRead Ω' π_l' (.shrLoan ℓ β' v_l') ∧
         BC.LftLe (Γ.killSet Alpha) (some α₀) β' ∧
         PlaceEval (Γ.killSet Alpha) Ω'
-          (π_l' ++ [BC.PathElem.loan])
+          (π_l' ++ [PathElem.loan])
           v_l' P (.deref α₀) v_a' π_a' ∧
         SharedSubtypeVT D Δ (Γ.killSet Alpha) v_a' τ₀ := by
   intro π_b' ℓ P α₀ τ₀ α' τ' hborrow'
@@ -239,7 +239,7 @@ theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
   obtain ⟨mid, π_mid, hmid, hview₀⟩ :=
     hpe.retargetEndEnv hwf hvalid hnosb h
       hrootLoan (Or.inr ⟨α₀, rfl⟩)
-      (π_l' ++ [BC.PathElem.loan])
+      (π_l' ++ [PathElem.loan])
   obtain ⟨v_a', π_a', hpe', hview₁⟩ :=
     hloanPlace hmid (Or.inr ⟨α₀, rfl⟩)
   obtain ⟨ρ_a, hread_a⟩ :=

@@ -1,5 +1,5 @@
 #import "../helpers.typ": *
-== Statement Evaluation
+== Statement Evaluation <sec-statements>
 
 TODO:
 - nil

@@ -645,8 +645,6 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         exact ⟨_, hlookup, hr⟩
   · rintro ⟨c, hc, hr⟩
     cases e with
-    | var => simp [Value.childAt] at hc
-    | cycle => simp [Value.childAt] at hc
     | deref =>
         cases v with
         | box _ => simp only [Value.childAt, Option.some.injEq] at hc; subst hc; exact Read.derefBox rfl rfl hr
@@ -670,19 +668,6 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | box _ => simp [Value.childAt] at hc
         | mutBorrow _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ => simp [Value.childAt] at hc
-        | adt _ _ _ => simp [Value.childAt] at hc
-        | cons _ _ _ _ _ => simp [Value.childAt] at hc
-        | bot _ => simp [Value.childAt] at hc
-    | bot =>
-        cases v with
-        | lit _ => simp [Value.childAt] at hc
-        | var _ => simp [Value.childAt] at hc
-        | tuple _ => simp [Value.childAt] at hc
-        | mutBorrow _ _ _ => simp [Value.childAt] at hc
-        | shrBorrow _ _ => simp [Value.childAt] at hc
-        | mutLoan _ _ => simp [Value.childAt] at hc
-        | shrLoan _ _ => simp [Value.childAt] at hc
-        | box _ => simp [Value.childAt] at hc
         | adt _ _ _ => simp [Value.childAt] at hc
         | cons _ _ _ _ _ => simp [Value.childAt] at hc
         | bot _ => simp [Value.childAt] at hc
@@ -712,13 +697,10 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems} (hw 
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
-          | var => simp [Value.childAt]
-          | cycle => simp [Value.childAt]
           | deref =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
           | loan => simp [Value.childAt]
-          | bot => simp [Value.childAt]
           | field _ => simp [Value.childAt]
   | derefMutBorrow he0 hp ho hw' ih =>
       subst he0; subst hp; subst ho
@@ -727,13 +709,10 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems} (hw 
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
-          | var => simp [Value.childAt]
-          | cycle => simp [Value.childAt]
           | deref =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
           | loan => simp [Value.childAt]
-          | bot => simp [Value.childAt]
           | field _ => simp [Value.childAt]
   | derefShrBorrow he0 hp ho hw' ih =>
       subst he0; subst hp; subst ho
@@ -742,13 +721,10 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems} (hw 
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
-          | var => simp [Value.childAt]
-          | cycle => simp [Value.childAt]
           | deref =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
           | loan => simp [Value.childAt]
-          | bot => simp [Value.childAt]
           | field _ => simp [Value.childAt]
   | mutLoan he0 hp ho hw' ih =>
       subst he0; subst hp; subst ho
@@ -757,12 +733,9 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems} (hw 
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
-          | var => simp [Value.childAt]
-          | cycle => simp [Value.childAt]
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
-          | bot => simp [Value.childAt]
           | deref => simp [Value.childAt]
           | field _ => simp [Value.childAt]
   | shrLoan he0 hp ho hw' ih =>
@@ -772,12 +745,9 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems} (hw 
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
-          | var => simp [Value.childAt]
-          | cycle => simp [Value.childAt]
           | loan =>
               have hd2 := PathElems.disjoint_cons hd
               simp only [Value.childAt, Option.some.injEq, exists_eq_left']; exact ih hd2
-          | bot => simp [Value.childAt]
           | deref => simp [Value.childAt]
           | field _ => simp [Value.childAt]
   | fieldTuple he0 hlookup hp ho hw' ih =>
@@ -790,11 +760,8 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems} (hw 
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
-          | var => simp [Value.childAt]
-          | cycle => simp [Value.childAt]
           | deref => simp [Value.childAt]
           | loan => simp [Value.childAt]
-          | bot => simp [Value.childAt]
           | field j =>
               by_cases hij : items = j
               · subst j
@@ -816,11 +783,8 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems} (hw 
       | cons e' P' =>
           rw [Read.cons_iff, Read.cons_iff]
           cases e' with
-          | var => simp [Value.childAt]
-          | cycle => simp [Value.childAt]
           | deref => simp [Value.childAt]
           | loan => simp [Value.childAt]
-          | bot => simp [Value.childAt]
           | field j =>
               by_cases hij : fieldIndex = j
               · subst j

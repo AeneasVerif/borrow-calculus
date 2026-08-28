@@ -3,7 +3,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup
 namespace BorrowCheck.LLBCA
 
 private theorem Write.read_source
-    {v new out : Value} {P : BC.PathElems}
+    {v new out : Value} {P : PathElems}
     (hwrite : Write v P new out) :
     ∃ old, Read v P old := by
   induction hwrite with
@@ -50,7 +50,7 @@ private theorem Write.read_source
 theorem BC.Value.EndLifetimes.write_left_llbca
     {Alpha : Finset Lifetime}
     {v old new out : Value} {τ' : BC.Value}
-    {P : BC.PathElems}
+    {P : PathElems}
     (hend : v.toBC.EndLifetimes D Alpha τ')
     (hread : Read v P old)
     (hwrite : Write v P new out)
@@ -294,7 +294,7 @@ private theorem bindingsToBC_endLifetimes_set_left
 
 theorem BC.Env.EndLifetimes.write_left_llbca
     {Alpha : Finset Lifetime}
-    {Ω Ω' : Env} {Ω_r : BC.Env} {π : BC.Path}
+    {Ω Ω' : Env} {Ω_r : BC.Env} {π : Path}
     {old new : Value}
     (hend : BC.Env.EndLifetimes D Alpha Ω.toBC Ω_r)
     (hread : EnvRead Ω π old)

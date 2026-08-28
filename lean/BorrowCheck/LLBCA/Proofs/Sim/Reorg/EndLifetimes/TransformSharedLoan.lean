@@ -4,7 +4,7 @@ namespace BorrowCheck.LLBCA
 
 private theorem Read.shrLoan_root_or_inner
     {ℓ : LoanId} {α : Option Lifetime} {inner r : Value}
-    {Q : BC.PathElems}
+    {Q : PathElems}
     (hread : Read (.shrLoan ℓ α inner) Q r) :
     (Q = [] ∧ r = .shrLoan ℓ α inner) ∨
     ∃ R, Q = .loan :: R ∧ Read inner R r := by
@@ -130,7 +130,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
-    cyclicLinks := Value.CyclicLinksR.wrap (e := BC.PathElem.loan)
+    cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.loan)
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       rfl rfl trivial trivial h.cyclicLinks

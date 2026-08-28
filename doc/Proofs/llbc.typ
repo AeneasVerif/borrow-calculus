@@ -38,7 +38,7 @@ where $ell$ is a unique loan identifier.
 Similarly to BC, an access is controlled by a capability $k in {#kmut, #kimmut, #knoshrderef}$.
 The rules operate on _values_. Note that mutable loans (`ML ℓ`) cannot be projected into.
 
-#todo[shared borrows/loans]
+#todo[shared borrows/loans: similar to LLBCA^{alpha}]
 
 #figure(
   grid(
@@ -65,16 +65,6 @@ The rules operate on _values_. Note that mutable loans (`ML ℓ`) cannot be proj
       $#jplacety($v$, $P$, $k$, $v'$, $Pi$)$,
       $#jplacety($#vmb($ell$, $v$)$, $* :: P$, $k$, $v'$, $* :: Pi$)$,
     ) $,
-    /*$ #nrule(
-      name: [AccessProj-Deref-SharedBorrow],
-      $#jplacety($v$, $P$, $#kimmut$, $v'$, $Pi$)$,
-      $#jplacety($(#kw("SB") ell thin v)$, $* :: P$, $#kimmut$, $v'$, $* :: Pi$)$,
-    ) $,
-    $ #nrule(
-      name: [AccessProj-SharedLoan],
-      $P != #pempty quad #jplacety($v$, $P$, $#kimmut$, $v'$, $Pi$)$,
-      $#jplacety($#vsl($ell$, $v$)$, $P$, $#kimmut$, $v'$, $#ploan :: Pi$)$,
-    ) $,*/
     $ #nrule(
       name: [AccessProj-Field-Tuple],
       $#jplacety($v_i$, $P$, $k$, $v'$, $Pi$)$,
@@ -115,11 +105,6 @@ The rules operate on _values_. Note that mutable loans (`ML ℓ`) cannot be proj
       name: [Read-MutableBorrow],
       $#jreadty($v$, $Pi$, $v'$)$,
       $#jreadty($#vmb($ell$, $v$)$, $* :: Pi$, $v'$)$,
-    ) $,
-    $ #nrule(
-      name: [Read-SharedBorrow],
-      $#jreadty($v$, $Pi$, $v'$)$,
-      $#jreadty($(#kw("SB") ell thin v)$, $* :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Read-SharedLoan],
@@ -167,11 +152,6 @@ The rules operate on _values_. Note that mutable loans (`ML ℓ`) cannot be proj
       name: [Write-MutableBorrow],
       $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
       $#jwritety($#vmb($ell$, $v$)$, $* :: Pi$, $v_n$, $#vmb($ell$, $v'$)$)$,
-    ) $,
-    $ #nrule(
-      name: [Write-SharedBorrow],
-      $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
-      $#jwritety($(#kw("SB") ell thin v)$, $* :: Pi$, $v_n$, $#vsb($ell$)$)$,
     ) $,
     $ #nrule(
       name: [Write-SharedLoan],

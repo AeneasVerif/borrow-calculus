@@ -2,7 +2,10 @@
 == Rvalue
 
 The evaluation of rvalues uses the same judgement as operands: $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $tau$, $Omega'$)$.
-Note that operands are also rvalues. We only show an excerpt of the rules for unary and binary operations.
+Note that operands are also rvalues: there is therefore no rule to state here,
+while the mechanization splits the judgement in two and uses a rule `Rv-Op` to
+inject an operand evaluation into an rvalue evaluation.
+We only show an excerpt of the rules for unary and binary operations.
 
 #todo[
 For reserved borrows we'll add reserved borrows/loans.
@@ -43,8 +46,8 @@ Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
 ```
 ]
 
-*Definition (all live):* $Gamma tack.r tau$ means that all the lifetimes used
-in $tau$ are live according to $Gamma$.
+*Definition (all valid):* $#jallvalid($Gamma$, $tau$)$ means that all the lifetimes used
+in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clauses.
 
 #figure(
   grid(

@@ -113,52 +113,52 @@ theorem SubtypeSteps.sharedSubtype {Δ : TyVarCtx}
 
 theorem PlaceEval.rebase
     {Γ : LftCtx} {Ω : Env}
-    {π π' : BC.Path} {v v' : Value}
+    {π π' : Path} {v v' : Value}
     {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π')
-    (ρ : BC.Path) :
+    (ρ : Path) :
     ∃ ρ', PlaceEval Γ Ω ρ v P k v' ρ' := by
   induction h generalizing ρ with
   | base hP hv =>
       exact ⟨ρ, .base hP hv⟩
   | derefBox hv hP _ ih =>
       obtain ⟨ρ', hinner⟩ :=
-        ih (ρ ++ [BC.PathElem.deref])
+        ih (ρ ++ [PathElem.deref])
       exact ⟨ρ', .derefBox hv hP hinner⟩
   | derefMutBorrow hv hP hallow _ ih =>
       obtain ⟨ρ', hinner⟩ :=
-        ih (ρ ++ [BC.PathElem.deref])
+        ih (ρ ++ [PathElem.deref])
       exact ⟨ρ', .derefMutBorrow hv hP hallow hinner⟩
   | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
       obtain ⟨ρ', hinner⟩ :=
-        ih (ρ ++ [BC.PathElem.deref])
+        ih (ρ ++ [PathElem.deref])
       exact ⟨ρ',
         .derefMutBorrowDerefCapa hv hP hk hle hinner⟩
   | derefShrBorrow hv hread hPk hallow hinner ih =>
       exact ⟨_, .derefShrBorrow hv hread hPk hallow hinner⟩
   | enterDeadMutBorrow hv hallow _ ih =>
       obtain ⟨ρ', hinner⟩ :=
-        ih (ρ ++ [BC.PathElem.bot])
+        ih (ρ ++ [PathElem.bot])
       exact ⟨ρ', .enterDeadMutBorrow hv hallow hinner⟩
   | enterDeadShrBorrow hv hallow _ ih =>
       obtain ⟨ρ', hinner⟩ :=
-        ih (ρ ++ [BC.PathElem.bot])
+        ih (ρ ++ [PathElem.bot])
       exact ⟨ρ', .enterDeadShrBorrow hv hallow hinner⟩
   | enterSharedLoan hv hk _ ih =>
       obtain ⟨ρ', hinner⟩ :=
-        ih (ρ ++ [BC.PathElem.loan])
+        ih (ρ ++ [PathElem.loan])
       exact ⟨ρ', .enterSharedLoan hv hk hinner⟩
   | enterVirtualMutLoan hv hallow _ ih =>
       obtain ⟨ρ', hinner⟩ :=
-        ih (ρ ++ [BC.PathElem.loan])
+        ih (ρ ++ [PathElem.loan])
       exact ⟨ρ', .enterVirtualMutLoan hv hallow hinner⟩
   | enterFakeMutLoan hv _ ih =>
       obtain ⟨ρ', hinner⟩ :=
-        ih (ρ ++ [BC.PathElem.loan])
+        ih (ρ ++ [PathElem.loan])
       exact ⟨ρ', .enterFakeMutLoan hv hinner⟩
   | enterVirtualBottom hv _ ih =>
       obtain ⟨ρ', hinner⟩ :=
-        ih (ρ ++ [BC.PathElem.bot])
+        ih (ρ ++ [PathElem.bot])
       exact ⟨ρ', .enterVirtualBottom hv hinner⟩
   | cyclicMutLoan hv hread hinner ih =>
       /- The environment jump discards the incoming path, exactly as
@@ -167,17 +167,17 @@ theorem PlaceEval.rebase
   | @fieldTuple π₀ π₁ source component out vs index
       P₀ Q capa hv hlookup hP hinner ih =>
       obtain ⟨ρ', hinner⟩ :=
-        ih (ρ ++ [BC.PathElem.field _])
+        ih (ρ ++ [PathElem.field _])
       exact ⟨ρ', .fieldTuple hv hlookup hP hinner⟩
 
   | fieldAdt hv hlookup hP hinner ih =>
       obtain ⟨ρ', hinner⟩ :=
-        ih (ρ ++ [BC.PathElem.field _])
+        ih (ρ ++ [PathElem.field _])
       exact ⟨ρ', .fieldAdt hv hlookup hP hinner⟩
 
 theorem PlaceEval.outputEnvRead
     {Γ : LftCtx} {Ω : Env}
-    {π π' ρ : BC.Path} {v v' : Value}
+    {π π' ρ : Path} {v v' : Value}
     {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π')
     (hread : EnvRead Ω ρ v) :
@@ -249,11 +249,11 @@ theorem PlaceEval.outputEnvRead
 
 structure Value.SharedLoanTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
-  read : ∀ {Q : BC.PathElems} {ℓ : LoanId}
+  read : ∀ {Q : PathElems} {ℓ : LoanId}
     {α : Option Lifetime} {v_inner : Value},
     Read source Q (.shrLoan ℓ α v_inner) →
     UsableSharedLifetime Γ α →
-    ∃ (Q' : BC.PathElems) (β : Option Lifetime)
+    ∃ (Q' : PathElems) (β : Option Lifetime)
       (v'_inner : Value),
       Read target Q' (.shrLoan ℓ β v'_inner) ∧
       PathElems.branches Q' = PathElems.branches Q ∧
@@ -262,11 +262,11 @@ structure Value.SharedLoanTargets
 
 structure Value.SharedBorrowOrigins
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (source target : Value) : Prop where
-  read : ∀ {Q : BC.PathElems} {ℓ : LoanId} {P : Projs}
+  read : ∀ {Q : PathElems} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value}
     {β : Option Lifetime} {τ' : BC.Value},
     Read target Q (.shrBorrow ℓ P α₀ τ₀ β τ') →
-    ∃ (Q₀ : BC.PathElems) (α : Option Lifetime) (τ : BC.Value),
+    ∃ (Q₀ : PathElems) (α : Option Lifetime) (τ : BC.Value),
       Read source Q₀ (.shrBorrow ℓ P α₀ τ₀ α τ) ∧
       PathElems.branches Q₀ = PathElems.branches Q ∧
       BC.LftLe Γ β α ∧
@@ -1061,11 +1061,11 @@ theorem Subtype.sharedBorrowOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Λ : Finset LoanId} {v v' : Value}
     (hwf : v.WellFormed D Δ Γ)
     (hsub : Subtype D Δ Γ Λ v v')
-    {Q : BC.PathElems} {ℓ : LoanId} {P : Projs}
+    {Q : PathElems} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value}
     {β : Option Lifetime} {τ' : BC.Value}
     (hread : Read v' Q (.shrBorrow ℓ P α₀ τ₀ β τ')) :
-    ∃ (Q₀ : BC.PathElems) (α : Option Lifetime) (τ : BC.Value),
+    ∃ (Q₀ : PathElems) (α : Option Lifetime) (τ : BC.Value),
       Read v Q₀ (.shrBorrow ℓ P α₀ τ₀ α τ) ∧
       PathElems.branches Q₀ = PathElems.branches Q ∧
       BC.LftLe Γ β α ∧
@@ -1073,7 +1073,7 @@ theorem Subtype.sharedBorrowOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
   (hsub.sharedBorrowOrigins hD hwf).read hread
 
 private theorem Read.sharedLoan_mem_loanSet
-    {v : Value} {Q : BC.PathElems} {ℓ : LoanId}
+    {v : Value} {Q : PathElems} {ℓ : LoanId}
     {α : Option Lifetime} {v_inner : Value}
     (hread : Read v Q (.shrLoan ℓ α v_inner)) :
     ℓ ∈ v.loanSet := by
@@ -1686,11 +1686,11 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
 structure Value.PlaceEvalTargetsSameEnv
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
     (source target : Value) : Prop where
-  eval : ∀ {π π_out : BC.Path} {P : Projs}
+  eval : ∀ {π π_out : Path} {P : Projs}
     {capa : Capa} {out : Value},
     PlaceEval Γ Ω π source P capa out π_out →
     (capa = .immut ∨ ∃ α, capa = .deref α) →
-    ∀ pre' : BC.Path,
+    ∀ pre' : Path,
       ∃ out' π',
         PlaceEval Γ Ω pre' target P capa out' π' ∧
         SubtypeSteps D Δ Γ out out'
@@ -1739,14 +1739,14 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         injection hv with hℓ hα₀ hα hτp hvc
         subst_vars
         obtain ⟨out', π', hpe', hsteps⟩ :=
-          ih.eval hinner hcap (pre' ++ [BC.PathElem.deref])
+          ih.eval hinner hcap (pre' ++ [PathElem.deref])
         exact ⟨out', π', .derefMutBorrow rfl rfl hallow hpe',
           hsteps⟩
     | derefMutBorrowDerefCapa hv hP hk hα₀le hinner =>
         injection hv with hℓ hα₀ hα hτp hvc
         subst_vars
         obtain ⟨out', π', hpe', hsteps⟩ :=
-          ih.eval hinner hcap (pre' ++ [BC.PathElem.deref])
+          ih.eval hinner hcap (pre' ++ [PathElem.deref])
         exact ⟨out', π',
           .derefMutBorrowDerefCapa rfl rfl rfl hα₀le hpe',
           hsteps⟩
@@ -1779,7 +1779,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         injection hv with hα hτp hτc hopt
         subst_vars
         obtain ⟨π', hinner'⟩ :=
-          hinner.rebase (pre' ++ [BC.PathElem.bot])
+          hinner.rebase (pre' ++ [PathElem.bot])
         exact ⟨out, π',
           .enterDeadMutBorrow rfl hallow hinner', .refl⟩
     | derefBox hv _ _ => simp at hv
@@ -1843,7 +1843,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         injection hv with hα hτ hopt
         subst_vars
         obtain ⟨π', hinner'⟩ :=
-          hinner.rebase (pre' ++ [BC.PathElem.bot])
+          hinner.rebase (pre' ++ [PathElem.bot])
         exact ⟨out, π',
           .enterDeadShrBorrow rfl hallow hinner', .refl⟩
     | derefBox hv _ _ => simp at hv
@@ -1904,7 +1904,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         injection hv with hα₀ hα hinner hτf hτs
         subst_vars
         obtain ⟨out', π', hpe', hsteps⟩ :=
-          ih.eval hinnerPe hcap (pre' ++ [BC.PathElem.loan])
+          ih.eval hinnerPe hcap (pre' ++ [PathElem.loan])
         exact ⟨out', π',
           .enterVirtualMutLoan rfl hallow hpe', hsteps⟩
     | derefBox hv _ _ => simp at hv
@@ -1936,7 +1936,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         injection hv with hα hinner
         subst_vars
         obtain ⟨out', π', hpe', hsteps⟩ :=
-          ih.eval hinnerPe hcap (pre' ++ [BC.PathElem.loan])
+          ih.eval hinnerPe hcap (pre' ++ [PathElem.loan])
         exact ⟨out', π',
           .enterFakeMutLoan rfl hpe', hsteps⟩
     | derefBox hv _ _ => simp at hv
@@ -1971,16 +1971,16 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         injection hv with hα₀ hα hinner hτf hτs
         subst_vars
         have hinnerPe0 :
-            PlaceEval Γ Ω (π ++ [BC.PathElem.loan])
+            PlaceEval Γ Ω (π ++ [PathElem.loan])
               vl[0]
               P capa out π_out := by
           simpa [hfirst'] using hinnerPe
         have htransport : ∀ i, i ≤ n →
             (hiVl : i < vl.length) →
-            ∀ {π π_out : BC.Path} {out : Value},
+            ∀ {π π_out : Path} {out : Value},
               PlaceEval Γ Ω π vl[0]
                 P capa out π_out →
-              ∀ pre' : BC.Path,
+              ∀ pre' : Path,
                 ∃ out' π',
                   PlaceEval Γ Ω pre'
                     vl[i] P capa out' π' ∧
@@ -2063,7 +2063,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         injection hv with hℓ hα hinner
         subst_vars
         obtain ⟨out', π', hpe', hsteps⟩ :=
-          ih.eval hinnerPe hcap (pre' ++ [BC.PathElem.loan])
+          ih.eval hinnerPe hcap (pre' ++ [PathElem.loan])
         exact ⟨out', π',
           .enterSharedLoan rfl hk hpe', hsteps⟩
     | derefBox hv _ _ => simp at hv
@@ -2123,7 +2123,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         injection hv with hinner
         subst_vars
         obtain ⟨out', π', hpe', hsteps⟩ :=
-          ih.eval hinnerPe hcap (pre' ++ [BC.PathElem.deref])
+          ih.eval hinnerPe hcap (pre' ++ [PathElem.deref])
         exact ⟨out', π', .derefBox rfl rfl hpe', hsteps⟩
     | derefMutBorrow hv _ _ _ => simp at hv
     | derefMutBorrowDerefCapa hv _ _ _ _ => simp at hv
@@ -2160,7 +2160,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         rw [← hget] at hinnerPe
         obtain ⟨out', π', hpe', hsteps⟩ :=
           (ih index hi).eval hinnerPe hcap
-            (pre' ++ [BC.PathElem.field _])
+            (pre' ++ [PathElem.field _])
         exact ⟨out', π',
           .fieldTuple rfl (List.getElem?_eq_getElem hi') rfl hpe',
           hsteps⟩
@@ -2200,7 +2200,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         rw [← hget] at hinnerPe
         obtain ⟨out', π', hpe', hsteps⟩ :=
           (ih index hi).eval hinnerPe hcap
-            (pre' ++ [BC.PathElem.field _])
+            (pre' ++ [PathElem.field _])
         exact ⟨out', π',
           .fieldAdt rfl (List.getElem?_eq_getElem hi') rfl hpe',
           hsteps⟩
@@ -2223,7 +2223,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     subst source
     subst target
     obtain ⟨out', π', hpe', hsteps⟩ :=
-      ih.eval hpe hcap (pre' ++ [BC.PathElem.bot])
+      ih.eval hpe hcap (pre' ++ [PathElem.bot])
     exact ⟨out', π',
       .enterVirtualBottom rfl hpe', hsteps⟩
   case botBotEmpty =>
@@ -2272,7 +2272,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         injection hopt with hinner
         subst_vars
         obtain ⟨out', π', hpe', hsteps⟩ :=
-          ih.eval hinnerPe hcap (pre' ++ [BC.PathElem.bot])
+          ih.eval hinnerPe hcap (pre' ++ [PathElem.bot])
         exact ⟨out', π',
           .enterVirtualBottom rfl hpe', hsteps⟩
     | derefBox hv _ _ => simp at hv
@@ -2294,7 +2294,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     intro π π_out P capa out hpe hcap pre'
     subst target
     obtain ⟨π', hpe'⟩ :=
-      hpe.rebase (pre' ++ [BC.PathElem.bot])
+      hpe.rebase (pre' ++ [PathElem.bot])
     exact ⟨out, π',
       .enterDeadMutBorrow rfl hcap hpe', .refl⟩
   case shrBorrowDeadRight =>
@@ -2304,7 +2304,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     intro π π_out P capa out hpe hcap pre'
     subst target
     obtain ⟨π', hpe'⟩ :=
-      hpe.rebase (pre' ++ [BC.PathElem.bot])
+      hpe.rebase (pre' ++ [PathElem.bot])
     exact ⟨out, π',
       .enterDeadShrBorrow rfl hcap hpe', .refl⟩
   case virtualMutLoanRight =>
@@ -2315,7 +2315,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     subst source
     subst target
     obtain ⟨out', π', hpe', hsteps⟩ :=
-      ih.eval hpe hcap (pre' ++ [BC.PathElem.loan])
+      ih.eval hpe hcap (pre' ++ [PathElem.loan])
     exact ⟨out', π',
       .enterVirtualMutLoan rfl hcap hpe', hsteps⟩
   case fakeMutLoanRight =>
@@ -2326,7 +2326,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     subst source
     subst target
     obtain ⟨out', π', hpe', hsteps⟩ :=
-      ih.eval hpe hcap (pre' ++ [BC.PathElem.loan])
+      ih.eval hpe hcap (pre' ++ [PathElem.loan])
     exact ⟨out', π',
       .enterFakeMutLoan rfl hpe', hsteps⟩
   case shrLoanRight =>
@@ -2337,7 +2337,7 @@ theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     subst source
     subst target
     obtain ⟨out', π', hpe', hsteps⟩ :=
-      ih.eval hpe hcap (pre' ++ [BC.PathElem.loan])
+      ih.eval hpe hcap (pre' ++ [PathElem.loan])
     have hne : capa ≠ .mut := by
       intro heq
       rcases hcap with heq' | ⟨β, heq'⟩
@@ -2429,11 +2429,11 @@ theorem Subtype.placeEval_sameEnv {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Λ v v')
-    {π π_out : BC.Path} {P : Projs}
+    {π π_out : Path} {P : Projs}
     {capa : Capa} {out : Value}
     (hpe : PlaceEval Γ Ω π v P capa out π_out)
     (hcap : capa = .immut ∨ ∃ α, capa = .deref α)
-    (pre' : BC.Path) :
+    (pre' : Path) :
     ∃ out' π',
       PlaceEval Γ Ω pre' v' P capa out' π' ∧
       SubtypeSteps D Δ Γ out out' :=
@@ -2442,11 +2442,11 @@ theorem Subtype.placeEval_sameEnv {Δ : TyVarCtx}
 theorem SubtypeSteps.placeEval_sameEnv {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     {v v' : Value} (hsteps : SubtypeSteps D Δ Γ v v')
-    {π π_out : BC.Path} {P : Projs}
+    {π π_out : Path} {P : Projs}
     {capa : Capa} {out : Value}
     (hpe : PlaceEval Γ Ω π v P capa out π_out)
     (hcap : capa = .immut ∨ ∃ α, capa = .deref α)
-    (pre' : BC.Path) :
+    (pre' : Path) :
     ∃ out' π',
       PlaceEval Γ Ω pre' v' P capa out' π' ∧
       SubtypeSteps D Δ Γ out out' := by
@@ -2468,11 +2468,11 @@ theorem SubtypeSteps.mutLoanOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value}
     (hsteps : SubtypeSteps D Δ Γ v v')
     (hwfv : v.WellFormed D Δ Γ)
-    {Q : BC.PathElems} {vis : Bool} {ℓ : LoanId}
+    {Q : PathElems} {vis : Bool} {ℓ : LoanId}
     {α₀ α : Lifetime} {τ_f : BC.Value}
     {τs : List BC.Value}
     (hread : Read v' Q (.mutLoan vis ℓ α₀ α τ_f τs)) :
-    ∃ (Q₀ : BC.PathElems) (vis₀ : Bool) (β₀ β : Lifetime)
+    ∃ (Q₀ : PathElems) (vis₀ : Bool) (β₀ β : Lifetime)
       (σ_f : BC.Value) (σs : List BC.Value),
       Read v Q₀ (.mutLoan vis₀ ℓ β₀ β σ_f σs) := by
   induction hsteps generalizing Q vis α₀ α τ_f τs with
@@ -2491,12 +2491,12 @@ theorem SubtypeSteps.mutLoanOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
 theorem SubtypeSteps.mutBorrowOrigin {Δ : TyVarCtx}
     {Γ : LftCtx} {v v' : Value}
     (hsteps : SubtypeSteps D Δ Γ v v')
-    {Q : BC.PathElems} {ℓ : LoanId}
+    {Q : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {v_c : Value}
     (hread : Read v' Q
       (.mutBorrow ℓ α₀ α τ_p v_c)) :
-    ∃ (Q₀ : BC.PathElems) (β₀ : Lifetime)
+    ∃ (Q₀ : PathElems) (β₀ : Lifetime)
       (β : Option Lifetime) (σ_p : BC.Value) (w_c : Value),
       Read v Q₀ (.mutBorrow ℓ β₀ β σ_p w_c) := by
   induction hsteps generalizing Q α₀ α τ_p v_c with
@@ -2551,7 +2551,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
                 (Read.derefMutBorrow rfl rfl h₀)
                 (Read.derefMutBorrow rfl rfl h₁))).2
             have heq := ih huniqInner hinner hinner'
-            exact congrArg (fun R => BC.PathElem.deref :: R) heq
+            exact congrArg (fun R => PathElem.deref :: R) heq
         | base hpath hvalue => simp at hvalue
         | derefBox hvalue _ _ => simp at hvalue
         | deadMutBorrow hvalue _ _ => simp at hvalue
@@ -2721,7 +2721,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
                 (Read.virtualMutLoan rfl rfl h₀)
                 (Read.virtualMutLoan rfl rfl h₁))).2
             have heq := ih huniqInner hinnerRead hinnerRead'
-            exact congrArg (fun R => BC.PathElem.loan :: R) heq
+            exact congrArg (fun R => PathElem.loan :: R) heq
         | base hpath hvalue => simp at hvalue
         | derefBox hvalue _ _ => simp at hvalue
         | derefMutBorrow hvalue _ _ => simp at hvalue
@@ -2766,7 +2766,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
                 (Read.fakeMutLoan rfl rfl h₀)
                 (Read.fakeMutLoan rfl rfl h₁))).2
             have heq := ih huniqInner hinnerRead hinnerRead'
-            exact congrArg (fun R => BC.PathElem.loan :: R) heq
+            exact congrArg (fun R => PathElem.loan :: R) heq
         | base hpath hvalue => simp at hvalue
         | derefBox hvalue _ _ => simp at hvalue
         | derefMutBorrow hvalue _ _ => simp at hvalue
@@ -2891,7 +2891,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
             injection hwrap' with hk' hβ' htargetInner'
             subst_vars
             have heq := ih huniqInner hinnerRead hinnerRead'
-            exact congrArg (fun R => BC.PathElem.loan :: R) heq
+            exact congrArg (fun R => PathElem.loan :: R) heq
         | derefBox hvalue _ _ => simp at hvalue
         | derefMutBorrow hvalue _ _ => simp at hvalue
         | deadMutBorrow hvalue _ _ => simp at hvalue
@@ -2945,7 +2945,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
                 (Read.derefBox rfl rfl h₀)
                 (Read.derefBox rfl rfl h₁))).2
             have heq := ih huniqInner hinnerRead hinnerRead'
-            exact congrArg (fun R => BC.PathElem.deref :: R) heq
+            exact congrArg (fun R => PathElem.deref :: R) heq
         | base hpath hvalue => simp at hvalue
         | derefMutBorrow hvalue _ _ => simp at hvalue
         | deadMutBorrow hvalue _ _ => simp at hvalue
@@ -3010,7 +3010,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
                 ih indexI hiSource huniqComponent
                   hcomponentRead hcomponentRead'
               exact congrArg
-                (fun R => BC.PathElem.field indexI :: R) heq
+                (fun R => PathElem.field indexI :: R) heq
             · by_cases hijOrder : indexI < indexJ
               · rcases (hcomponents indexJ hjSource).sharedLoanOriginOrFresh
                     hcomponentRead' with
@@ -3159,7 +3159,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
                 ih indexI hiSource huniqComponent
                   hcomponentRead hcomponentRead'
               exact congrArg
-                (fun R => BC.PathElem.field indexI :: R) heq
+                (fun R => PathElem.field indexI :: R) heq
             · by_cases hijOrder : indexI < indexJ
               · rcases (hcomponents indexJ hjSource).sharedLoanOriginOrFresh
                     hcomponentRead' with
@@ -3284,7 +3284,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
             injection hoption' with htargetInner'
             subst_vars
             have heq := (ih huniq) hinnerRead hinnerRead'
-            exact congrArg (fun R => BC.PathElem.bot :: R) heq
+            exact congrArg (fun R => PathElem.bot :: R) heq
         | base hpath hvalue => simp at hvalue
         | derefBox hvalue _ _ => simp at hvalue
         | derefMutBorrow hvalue _ _ => simp at hvalue
@@ -3351,7 +3351,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
             injection hoption' with htargetInner'
             subst_vars
             have heq := (ih huniqInner) hinnerRead hinnerRead'
-            exact congrArg (fun R => BC.PathElem.bot :: R) heq
+            exact congrArg (fun R => PathElem.bot :: R) heq
         | base hpath hvalue => simp at hvalue
         | derefBox hvalue _ _ => simp at hvalue
         | derefMutBorrow hvalue _ _ => simp at hvalue
@@ -3392,7 +3392,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
             injection hoption' with hsource'
             subst_vars
             have heq := huniq hinnerRead hinnerRead'
-            exact congrArg (fun R => BC.PathElem.bot :: R) heq
+            exact congrArg (fun R => PathElem.bot :: R) heq
         | base hpath hvalue => simp at hvalue
         | derefBox hvalue _ _ => simp at hvalue
         | derefMutBorrow hvalue _ _ => simp at hvalue
@@ -3433,7 +3433,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
             injection hoption' with hsource'
             subst_vars
             have heq := huniq hinnerRead hinnerRead'
-            exact congrArg (fun R => BC.PathElem.bot :: R) heq
+            exact congrArg (fun R => PathElem.bot :: R) heq
         | base hpath hvalue => simp at hvalue
         | derefBox hvalue _ _ => simp at hvalue
         | derefMutBorrow hvalue _ _ => simp at hvalue
@@ -3474,7 +3474,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
             injection hvalue' with hα₀' hα' htargetInner' hτf' hτs'
             subst_vars
             have heq := (ih huniq) hinnerRead hinnerRead'
-            exact congrArg (fun R => BC.PathElem.loan :: R) heq
+            exact congrArg (fun R => PathElem.loan :: R) heq
         | base hpath hvalue => simp at hvalue
         | derefBox hvalue _ _ => simp at hvalue
         | derefMutBorrow hvalue _ _ => simp at hvalue
@@ -3514,7 +3514,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
             injection hvalue' with hα' htargetInner'
             subst_vars
             have heq := (ih huniq) hinnerRead hinnerRead'
-            exact congrArg (fun R => BC.PathElem.loan :: R) heq
+            exact congrArg (fun R => PathElem.loan :: R) heq
         | base hpath hvalue => simp at hvalue
         | derefBox hvalue _ _ => simp at hvalue
         | derefMutBorrow hvalue _ _ => simp at hvalue
@@ -3590,7 +3590,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
             injection hwrap' with hk' hα' htargetInner'
             subst_vars
             have heq := (ih huniq) hinnerRead hinnerRead'
-            exact congrArg (fun R => BC.PathElem.loan :: R) heq
+            exact congrArg (fun R => PathElem.loan :: R) heq
         | derefBox hvalue _ _ => simp at hvalue
         | derefMutBorrow hvalue _ _ => simp at hvalue
         | deadMutBorrow hvalue _ _ => simp at hvalue
@@ -3637,7 +3637,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
             injection hvalue' with hℓ' hβ' hτp' hτc' hcurTarget'
             subst_vars
             have heq := huniqInner hinner hinner'
-            exact congrArg (fun R => BC.PathElem.cycle :: R) heq
+            exact congrArg (fun R => PathElem.cycle :: R) heq
         | base hpath hvalue => simp at hvalue
         | derefBox hvalue _ _ => simp at hvalue
         | derefMutBorrow hvalue _ _ => simp at hvalue

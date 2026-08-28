@@ -726,7 +726,7 @@ theorem Env.pendingCount_pos_ready_read
 
 private noncomputable def Value.pendingCountAt
     (Alpha : Finset Lifetime)
-    (v : Value) (P : BC.PathElems) : Option Nat :=
+    (v : Value) (P : PathElems) : Option Nat :=
   match P with
   | [] => some (v.pendingCount Alpha)
   | e :: P =>
@@ -758,7 +758,7 @@ private noncomputable def Value.pendingCountAt
 
 private theorem Read.pendingCountAt
     {Alpha : Finset Lifetime}
-    {v old : Value} {P : BC.PathElems}
+    {v old : Value} {P : PathElems}
     (h : Read v P old) :
     v.pendingCountAt Alpha P =
       some (old.pendingCount Alpha) := by
@@ -823,7 +823,7 @@ private theorem Values.pendingCount_set_balance
 
 private theorem Write.pendingCount_balance
     {Alpha : Finset Lifetime}
-    {v new out : Value} {P : BC.PathElems}
+    {v new out : Value} {P : PathElems}
     (h : Write v P new out) :
     out.pendingCount Alpha +
         (v.pendingCountAt Alpha P).getD 0 =
@@ -874,7 +874,7 @@ private theorem Write.pendingCount_balance
 
 theorem Value.pendingCount_write_lt
     {Alpha : Finset Lifetime}
-    {v old new out : Value} {P : BC.PathElems}
+    {v old new out : Value} {P : PathElems}
     (hread : Read v P old)
     (hwrite : Write v P new out)
     (hlt : new.pendingCount Alpha < old.pendingCount Alpha) :
@@ -919,7 +919,7 @@ private theorem pendingCountSum_set_balance
 
 theorem Env.pendingCount_write_balance
     {Alpha : Finset Lifetime}
-    {Ω Ω' : Env} {π : BC.Path} {old new : Value}
+    {Ω Ω' : Env} {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω') :
     Ω'.pendingCount Alpha + old.pendingCount Alpha =
@@ -961,7 +961,7 @@ theorem Env.pendingCount_write_balance
 
 theorem Env.pendingCount_write_lt
     {Alpha : Finset Lifetime}
-    {Ω Ω' : Env} {π : BC.Path} {old new : Value}
+    {Ω Ω' : Env} {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (hlt : new.pendingCount Alpha <
@@ -993,7 +993,7 @@ noncomputable def Env.hardCount
 
 private noncomputable def Value.hardCountAt
     (Alpha : Finset Lifetime)
-    (v : Value) (P : BC.PathElems) : Option Nat :=
+    (v : Value) (P : PathElems) : Option Nat :=
   match P with
   | [] => some (v.hardCount Alpha)
   | e :: P =>
@@ -1025,7 +1025,7 @@ private noncomputable def Value.hardCountAt
 
 private theorem Read.hardCountAt
     {Alpha : Finset Lifetime}
-    {v old : Value} {P : BC.PathElems}
+    {v old : Value} {P : PathElems}
     (h : Read v P old) :
     v.hardCountAt Alpha P =
       some (old.hardCount Alpha) := by
@@ -1090,7 +1090,7 @@ private theorem Values.hardCount_set_balance
 
 private theorem Write.hardCount_balance
     {Alpha : Finset Lifetime}
-    {v new out : Value} {P : BC.PathElems}
+    {v new out : Value} {P : PathElems}
     (h : Write v P new out) :
     out.hardCount Alpha +
         (v.hardCountAt Alpha P).getD 0 =
@@ -1141,7 +1141,7 @@ private theorem Write.hardCount_balance
 
 theorem Value.hardCount_write_lt
     {Alpha : Finset Lifetime}
-    {v old new out : Value} {P : BC.PathElems}
+    {v old new out : Value} {P : PathElems}
     (hread : Read v P old)
     (hwrite : Write v P new out)
     (hlt : new.hardCount Alpha < old.hardCount Alpha) :
@@ -1186,7 +1186,7 @@ private theorem hardCountSum_set_balance
 
 theorem Env.hardCount_write_balance
     {Alpha : Finset Lifetime}
-    {Ω Ω' : Env} {π : BC.Path} {old new : Value}
+    {Ω Ω' : Env} {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω') :
     Ω'.hardCount Alpha + old.hardCount Alpha =
@@ -1228,7 +1228,7 @@ theorem Env.hardCount_write_balance
 
 theorem Env.hardCount_write_lt
     {Alpha : Finset Lifetime}
-    {Ω Ω' : Env} {π : BC.Path} {old new : Value}
+    {Ω Ω' : Env} {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (hlt : new.hardCount Alpha <

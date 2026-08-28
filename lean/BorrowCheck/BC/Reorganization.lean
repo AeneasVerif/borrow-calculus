@@ -1,6 +1,5 @@
 import BorrowCheck.BC.Path
 import BorrowCheck.BC.Subtyping
-import BorrowCheck.BC.Proofs.WellFormed
 import BorrowCheck.BC.EvalRvalue
 import BorrowCheck.DocGen.Attr
 
@@ -72,6 +71,7 @@ def LftCtx.endLifetimes (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
   { Γ.killSet Alpha with
     constraints := Γ.constraints \ { c | c.mentions Alpha } }
 
+@[typst "pnolft" [true, true] false]
 def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
   | .lit _ => True
   | .var _ => True
@@ -99,36 +99,10 @@ def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
 
 /-- Ending the lifetime arguments of an ADT: every argument that belongs to
     `Alpha` becomes the empty lifetime, the others are unchanged. -/
+@[typst "endlftargs" [true, true] false]
 def endLftArgs (Alpha : Finset Lifetime) (αs : List (Option Lifetime)) :
     List (Option Lifetime) :=
   αs.map (fun α => if LftMem α Alpha then none else α)
-
-/-- After `endLftArgs`, no lifetime argument belongs to `Alpha` any more. -/
-theorem endLftArgs_notMem {Alpha : Finset Lifetime}
-    {αs : List (Option Lifetime)} :
-    ∀ α ∈ endLftArgs Alpha αs, ¬ LftMem α Alpha := by
-  intro α hα
-  simp only [endLftArgs, List.mem_map] at hα
-  obtain ⟨β, _, hβ⟩ := hα
-  by_cases hmem : LftMem β Alpha
-  · rw [if_pos hmem] at hβ
-    subst hβ
-    simp [LftMem]
-  · rw [if_neg hmem] at hβ
-    subst hβ
-    exact hmem
-
-/-- `End-Adt` and `End-Cons` leave the lifetime arguments alone exactly when none of
-    them belongs to `Alpha`, which is what `no_lifetime_for` records. -/
-theorem endLftArgs_eq_self {Alpha : Finset Lifetime}
-    {αs : List (Option Lifetime)} (h : ∀ α ∈ αs, ¬ LftMem α Alpha) :
-    endLftArgs Alpha αs = αs := by
-  induction αs with
-  | nil => rfl
-  | cons α αs ih =>
-      simp only [endLftArgs, List.map_cons, List.cons.injEq]
-      refine ⟨if_neg (h α (by simp)), ?_⟩
-      exact ih (fun β hβ => h β (by simp [hβ]))
 
 @[rules "BC lifetime-ending rules", "End", typst "jend" [true, true, true, true]]
 inductive Value.EndLifetimes (D : DeclCtx) (Alpha : Finset Lifetime) :
@@ -411,6 +385,16 @@ def AdtLftOk (D : DeclCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
       LftLe Γ ((D.lookup T).lftArg αs c.shorter)
         ((D.lookup T).lftArg αs c.longer)
 
+/-- `polarity_ok(variance, p, q)`: the polarities `q` at which a `variance`
+    position sitting inside a `p`-position has to be checked. A covariant
+    position keeps the polarity, a contravariant one reverses it, and an
+    invariant one has to be checked at both. -/
+@[typst "ppolarityok" [true, true, true] false]
+def Variance.PolarityOk : Variance → Bool → Bool → Prop
+  | .covariant, p, q => q = p
+  | .contravariant, p, q => q = !p
+  | .invariant, _, _ => True
+
 def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime)
     (positive : Bool) : Value → Prop
@@ -481,6 +465,7 @@ def IsEndableLftGroup (Γ : LftCtx) (Alpha : Finset Lifetime) : Prop :=
   (∀ α ∈ Alpha, ∀ β, LftLe Γ (some β) (some α) →
     LftDead Γ (some β) ∨ β ∈ Alpha)
 
+@[typst "pwellformedlftctx"]
 def LftCtx.WellFormed (Γ : LftCtx) : Prop :=
   ∀ c ∈ Γ.constraints,
     LftLive Γ c.shorter ∧ LftLive Γ c.longer
@@ -568,9 +553,9 @@ def EnvSubtype (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop
     (fun p p' => p.1 = p'.1 ∧ Subtype D Δ Γ p.2 p'.2)
     Ω.bindings Ω'.bindings
 
-@[typst "jalllive" [true, true]]
-def Env.AllLive (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.bindings, Value.AllLive Γ p.2
+@[typst "jallvalid" [true, true]]
+def Env.AllValidLifetimes (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ p ∈ Ω.bindings, Value.AllValidLifetimes Γ p.2
 
 @[typst "pfresh"]
 def LftCtx.fresh (Γ : LftCtx) (α : Lifetime) : Prop :=
@@ -597,7 +582,7 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | subtype :
       Γ' = Γ →
       EnvSubtype D Δ Γ Ω Ω' →
-      Env.AllLive Γ Ω' →
+      Env.AllValidLifetimes Γ Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | freshLifetime : ∀ {α : Lifetime},
       Γ.fresh α →
@@ -643,6 +628,8 @@ attribute [docRule "MutLoan-Live"] Value.EndLifetimes.mutLoanLive
 attribute [docRule "SharedLoan-Dead"] Value.EndLifetimes.shrLoanDead
 attribute [docRule "SharedLoan-Live"] Value.EndLifetimes.shrLoanLive
 attribute [docRule "Bottom"] Value.EndLifetimes.bot
+attribute [docRule "Adt"] Value.EndLifetimes.adt
+attribute [docRule "Cons"] Value.EndLifetimes.cons
 attribute [docRule "Literal"] Value.StrongEndLifetimes.lit
 attribute [docRule "Var"] Value.StrongEndLifetimes.var
 attribute [docRule "Tuple"] Value.StrongEndLifetimes.tuple
@@ -656,6 +643,8 @@ attribute [docRule "MutLoan-Live"] Value.StrongEndLifetimes.mutLoanLive
 attribute [docRule "SharedLoan-Dead"] Value.StrongEndLifetimes.shrLoanDead
 attribute [docRule "SharedLoan-Live"] Value.StrongEndLifetimes.shrLoanLive
 attribute [docRule "Bottom"] Value.StrongEndLifetimes.bot
+attribute [docRule "Adt"] Value.StrongEndLifetimes.adt
+attribute [docRule "Cons"] Value.StrongEndLifetimes.cons
 attribute [docRule "EndLifetimes"] DirectReorg.endLifetimes
 attribute [docKeepEqualities] DirectReorg.endLifetimes
 attribute [docRule "Subtype"] DirectReorg.subtype

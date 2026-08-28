@@ -550,26 +550,26 @@ def EquivType (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ₁ τ₂ : Value) 
 mutual
 /-- `Γ ⊢ τ` — every lifetime occurring in the type `τ` is live under `Γ`. Used as a
     well-formedness premise on promise types (so freshly-created loans/borrows are all-live). -/
-@[typst "jalllive" [true, true]]
-def Value.AllLive (Γ : LftCtx) : Value → Prop
+@[typst "jallvalid" [true, true]]
+def Value.AllValidLifetimes (Γ : LftCtx) : Value → Prop
   | .lit _ => True
   | .var _ => True
-  | .tuple τs => Values.AllLive Γ τs
+  | .tuple τs => Values.AllValidLifetimes Γ τs
   | .mutBorrow α τ_p τ_c =>
-      LftLiveOpt Γ α ∧ Value.AllLive Γ τ_p ∧ Value.AllLive Γ τ_c
-  | .shrBorrow α τ => LftLiveOpt Γ α ∧ Value.AllLive Γ τ
-  | .mutLoan α τ => LftLiveOpt Γ α ∧ Value.AllLive Γ τ
-  | .shrLoan α τ => LftLiveOpt Γ α ∧ Value.AllLive Γ τ
-  | .box τ => Value.AllLive Γ τ
+      LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ τ_p ∧ Value.AllValidLifetimes Γ τ_c
+  | .shrBorrow α τ => LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ τ
+  | .mutLoan α τ => LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ τ
+  | .shrLoan α τ => LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ τ
+  | .box τ => Value.AllValidLifetimes Γ τ
   | .adt _ αs τs =>
-      (∀ α ∈ αs, LftLiveOpt Γ α) ∧ Values.AllLive Γ τs
+      (∀ α ∈ αs, LftLiveOpt Γ α) ∧ Values.AllValidLifetimes Γ τs
   | .cons _ _ αs τs υs =>
-      (∀ α ∈ αs, LftLiveOpt Γ α) ∧ Values.AllLive Γ τs ∧ Values.AllLive Γ υs
+      (∀ α ∈ αs, LftLiveOpt Γ α) ∧ Values.AllValidLifetimes Γ τs ∧ Values.AllValidLifetimes Γ υs
   | .bot _ => True
 
-def Values.AllLive (Γ : LftCtx) : List Value → Prop
+def Values.AllValidLifetimes (Γ : LftCtx) : List Value → Prop
   | [] => True
-  | τ :: τs => Value.AllLive Γ τ ∧ Values.AllLive Γ τs
+  | τ :: τs => Value.AllValidLifetimes Γ τ ∧ Values.AllValidLifetimes Γ τs
 end
 
 /-! ### DocGen annotations -/

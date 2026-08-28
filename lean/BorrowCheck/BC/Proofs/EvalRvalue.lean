@@ -18,27 +18,16 @@ theorem Value.isMoveable_tuple {D : DeclCtx} {Δ : TyVarCtx} {vs : List Value} :
         exact ⟨h v (List.mem_cons_self ..),
           ih.2 (fun w hw => h w (List.mem_cons_of_mem _ hw))⟩
 
-theorem Copy.implies_isCopyable (Δ : TyVarCtx)
+/-- `Copy` only ever applies to a copyable type: `Copy-*` and `Copyable-*` match
+    the same value forms, rule for rule (`doc/BC/09-operand.typ`). -/
+theorem Copy.implies_copyable (Δ : TyVarCtx)
     (v v' : Value) (h : Copy Δ v v') :
-    v.isCopyable Δ := by
+    Copyable Δ v := by
   induction h with
-  | lit hv _ =>
-      subst hv
-      simp only [Value.isCopyable]
-  | var hv _ hcopy =>
-      subst hv
-      simpa only [Value.isCopyable] using hcopy
-  | shrBorrow hv _ =>
-      subst hv
-      simp only [Value.isCopyable]
-  | tuple hv _ _ _ ih =>
-      subst hv
-      simp only [Value.isCopyable]
-      intro τ hτ
-      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
-      exact ih i hi
-  | shrLoan hv _ ih =>
-      subst hv
-      simpa only [Value.isCopyable] using ih
+  | lit hv _ => exact .lit hv
+  | var hv _ hcopy => exact .var hv hcopy
+  | shrBorrow hv _ => exact .shrBorrow hv
+  | tuple hv _ _ _ ih => exact .tuple hv ih
+  | shrLoan hv _ ih => exact .shrLoan hv ih
 
 end BorrowCheck.BC

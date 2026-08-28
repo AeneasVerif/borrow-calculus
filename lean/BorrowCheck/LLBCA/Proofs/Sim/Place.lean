@@ -3,7 +3,7 @@ import BorrowCheck.BC.Proofs.Subtyping
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx Path PathElem PathElems)
+open BorrowCheck.BC (LftCtx)
 
 theorem read_write_exists {v r : Value} {P : PathElems}
     (h : Read v P r) : ∀ nv, ∃ out, Write v P nv out := by
@@ -70,11 +70,6 @@ theorem EnvWrite.read_written
       exact EnvRead.base
         (Env.lookup_update_self hlook)
         (Write.readback hwriteValue)
-
-theorem Value.AllLive.read {Γ : LftCtx} {w r : Value}
-    {P : PathElems} (hal : Value.AllLive Γ w)
-    (hr : Read w P r) : Value.AllLive Γ r :=
-  Value.AllValidLifetimes.read hal hr
 
 inductive WriteRead : Value → PathElems → Value → Prop where
   | base : ∀ {v out : Value} {Pi : PathElems},
@@ -312,9 +307,9 @@ theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
 
     The `PlaceRoot` form of `placeEval_writeRead` above says *where* the
     evaluation ended up; this form says instead that a jump is always visible in
-    the resulting path.  Callers whose path comes from a BC access — which has
-    no `cycle` rule — discharge the second disjunct with
-    `BC.EnvAccess.cycle_not_mem`. -/
+    the resulting path.  Callers whose path is the image `ι(Π)` of a BC path
+    discharge the second disjunct with `BC.PathElems.cycle_not_mem_toLLBCA`:
+    `cycle` is not in the image of `ι`. -/
 theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :

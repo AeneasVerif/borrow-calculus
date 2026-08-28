@@ -5,10 +5,10 @@ import BorrowCheck.BC.Proofs.Variance
 import BorrowCheck.LLBCA.Proofs.Lifetime
 import BorrowCheck.BC.Proofs.Subtyping
 import BorrowCheck.BC.Proofs.Transitivity
+import BorrowCheck.BC.Proofs.Frozen
+import BorrowCheck.LLBCA.Proofs.Frozen
 
 namespace BorrowCheck.LLBCA
-
-abbrev Value.AllLive := Value.AllValidLifetimes
 
 open BorrowCheck.BC (LftCtx)
 
@@ -237,7 +237,7 @@ theorem Value.WellFormed.deadShrBorrow_lifetime_eq_none {Δ : TyVarCtx}
 
 /-- Every value reachable inside a well-formed value is well-formed. -/
 theorem Value.WellFormed.read {Δ : TyVarCtx} {Γ : LftCtx} {v r : Value}
-    {P : BC.PathElems} (hwf : v.WellFormed D Δ Γ) (hread : Read v P r) :
+    {P : PathElems} (hwf : v.WellFormed D Δ Γ) (hread : Read v P r) :
     r.WellFormed D Δ Γ := by
   induction hread with
   | base _ hv =>
@@ -298,7 +298,7 @@ theorem Value.WellFormed.read {Δ : TyVarCtx} {Γ : LftCtx} {v r : Value}
       exact ih (Values.WellFormed.get hwf.2.1 _ hi)
 
 theorem Value.AllValidLifetimes.read {Γ : LftCtx} {w r : Value}
-    {P : BC.PathElems} (hal : Value.AllValidLifetimes Γ w)
+    {P : PathElems} (hal : Value.AllValidLifetimes Γ w)
     (hr : Read w P r) : Value.AllValidLifetimes Γ r := by
   induction hr with
   | base _ hv =>

@@ -7,7 +7,7 @@ namespace BorrowCheck.LLBCA
     creates no shared borrow, so it cannot create a *hard* one either. -/
 theorem Env.giveBack_noHardShrBorrow {Δ : TyVarCtx}
     {Alpha : Finset Lifetime}
-    {Ω Ω₁ Ω₂ : Env} {π_b π_l : BC.Path}
+    {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime} {α_b β : Option Lifetime}
     {τ_p τ_c : BC.Value} {source target : Value}
     (hborrow : EnvRead Ω π_b
@@ -38,7 +38,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π_b π_l : BC.Path} {vis : Bool} {ℓ : LoanId}
+    {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {current restored : Value}
@@ -46,7 +46,7 @@ theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
       (.mutBorrow ℓ α₀ α τ_p current))
     (hloan : EnvRead Ω π_l
       (.mutLoan vis ℓ α₀ α_l τ_f τs))
-    (hdisj : BC.Path.Disjoint π_l π_b)
+    (hdisj : Path.Disjoint π_l π_b)
     (hα₀ : α₀ ∈ Alpha)
     (hαPending : α = none ∨ BC.LftMem α Alpha)
     (htoCurrent : ToBC current τ_c)
@@ -211,7 +211,7 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow Alpha)
-    {π_b π_l : BC.Path} {vis : Bool} {ℓ : LoanId}
+    {π_b π_l : Path} {vis : Bool} {ℓ : LoanId}
     {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {current restored : Value}
@@ -219,7 +219,7 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
       (.mutBorrow ℓ α₀ α τ_p current))
     (hloan : EnvRead Ω π_l
       (.mutLoan vis ℓ α₀ α_l τ_f τs))
-    (hdisj : BC.Path.Disjoint π_l π_b)
+    (hdisj : Path.Disjoint π_l π_b)
     (hα₀ : α₀ ∈ Alpha)
     (hαPending : α = none ∨ BC.LftMem α Alpha)
     (htoCurrent : ToBC current τ_c)
@@ -321,7 +321,7 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
       hborrow hloan hdisj hwrite_b hwrite_l
       hborrowShared hloanShared hlinks
       htargetRootWf_b htargetRootWf_l
-  have hshrLive : ∀ {π π' : BC.Path} {k : LoanId} {P : Projs}
+  have hshrLive : ∀ {π π' : Path} {k : LoanId} {P : Projs}
       {γ₀ : Lifetime} {σ₀ : BC.Value}
       {γ γ' : Option Lifetime} {σ σ' : BC.Value},
       EnvRead Ω π (.shrBorrow k P γ₀ σ₀ γ σ) →
@@ -336,7 +336,7 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
       hinv.2.2.2.2.2.1.slUnique
         (hborrow.append (.derefMutBorrow rfl rfl hread))
         (hborrow.append (.derefMutBorrow rfl rfl hread'))
-    have hp := congrArg BC.Path.projs hpath
+    have hp := congrArg Path.projs hpath
     have hp' := List.append_cancel_left (as := π_b.projs) hp
     exact List.cons.inj hp' |>.2
   have htargetSharedUnique : restored.SharedLoanUnique :=

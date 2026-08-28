@@ -1920,7 +1920,7 @@ theorem Value.SharedTransform.adts {Δ : TyVarCtx}
 
 theorem Value.sharedTransform_write {Δ : TyVarCtx}
     {Γ : BC.LftCtx}
-    {source target old new : Value} {P : BC.PathElems}
+    {source target old new : Value} {P : PathElems}
     (hD : D.WellFormed)
     (hsourceWf : source.WellFormed D Δ Γ)
     (htargetWf : target.WellFormed D Δ Γ)

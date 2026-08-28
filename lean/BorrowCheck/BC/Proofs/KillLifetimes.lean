@@ -95,7 +95,7 @@ noncomputable def Value.killOutside (Γ' : LftCtx) : Value → Value
   | .cons T n αs τs υs =>
       .cons T n (αs.map Γ'.killOpt) (τs.map (Value.killOutside Γ'))
         (υs.map (Value.killOutside Γ'))
-  /- A bottom is opaque: `Value.AllLive` imposes nothing on the type it
+  /- A bottom is opaque: `Value.AllValidLifetimes` imposes nothing on the type it
      records, so recursing into it would break `killOutside_eq_self`. -/
   | .bot τ => .bot τ
 
@@ -107,99 +107,99 @@ noncomputable abbrev Values.killOutside (Γ' : LftCtx) (τs : List Value) :
 mutual
 /-- Everything `killOutside` produces is live. -/
 theorem Value.allLive_killOutside (Γ' : LftCtx) (τ : Value) :
-    Value.AllLive Γ' (τ.killOutside Γ') := by
+    Value.AllValidLifetimes Γ' (τ.killOutside Γ') := by
   match τ with
-  | .lit _ => simp only [Value.killOutside, Value.AllLive]
-  | .var _ => simp only [Value.killOutside, Value.AllLive]
+  | .lit _ => simp only [Value.killOutside, Value.AllValidLifetimes]
+  | .var _ => simp only [Value.killOutside, Value.AllValidLifetimes]
   | .tuple τs =>
-      simp only [Value.killOutside, Value.AllLive]
+      simp only [Value.killOutside, Value.AllValidLifetimes]
       exact Values.allLive_killOutside Γ' τs
   | .mutBorrow α τ_p τ_c =>
-      simp only [Value.killOutside, Value.AllLive]
+      simp only [Value.killOutside, Value.AllValidLifetimes]
       exact ⟨Γ'.killOpt_live α, Value.allLive_killOutside Γ' τ_p,
         Value.allLive_killOutside Γ' τ_c⟩
   | .shrBorrow α τ =>
-      simp only [Value.killOutside, Value.AllLive]
+      simp only [Value.killOutside, Value.AllValidLifetimes]
       exact ⟨Γ'.killOpt_live α, Value.allLive_killOutside Γ' τ⟩
   | .mutLoan α τ =>
-      simp only [Value.killOutside, Value.AllLive]
+      simp only [Value.killOutside, Value.AllValidLifetimes]
       exact ⟨Γ'.killOpt_live α, Value.allLive_killOutside Γ' τ⟩
   | .shrLoan α τ =>
-      simp only [Value.killOutside, Value.AllLive]
+      simp only [Value.killOutside, Value.AllValidLifetimes]
       exact ⟨Γ'.killOpt_live α, Value.allLive_killOutside Γ' τ⟩
   | .box τ =>
-      simp only [Value.killOutside, Value.AllLive]
+      simp only [Value.killOutside, Value.AllValidLifetimes]
       exact Value.allLive_killOutside Γ' τ
   | .adt T αs τs =>
-      simp only [Value.killOutside, Value.AllLive]
+      simp only [Value.killOutside, Value.AllValidLifetimes]
       refine ⟨?_, Values.allLive_killOutside Γ' τs⟩
       intro β hβ
       obtain ⟨α, _, rfl⟩ := List.mem_map.mp hβ
       exact Γ'.killOpt_live α
   | .cons T n αs τs υs =>
-      simp only [Value.killOutside, Value.AllLive]
+      simp only [Value.killOutside, Value.AllValidLifetimes]
       refine ⟨?_, Values.allLive_killOutside Γ' τs,
         Values.allLive_killOutside Γ' υs⟩
       intro β hβ
       obtain ⟨α, _, rfl⟩ := List.mem_map.mp hβ
       exact Γ'.killOpt_live α
-  | .bot _ => simp only [Value.killOutside, Value.AllLive]
+  | .bot _ => simp only [Value.killOutside, Value.AllValidLifetimes]
 
 theorem Values.allLive_killOutside (Γ' : LftCtx) (τs : List Value) :
-    Values.AllLive Γ' (Values.killOutside Γ' τs) := by
+    Values.AllValidLifetimes Γ' (Values.killOutside Γ' τs) := by
   match τs with
-  | [] => simp only [Values.killOutside, List.map_nil, Values.AllLive]
+  | [] => simp only [Values.killOutside, List.map_nil, Values.AllValidLifetimes]
   | τ :: τs =>
-      simp only [Values.killOutside, List.map_cons, Values.AllLive]
+      simp only [Values.killOutside, List.map_cons, Values.AllValidLifetimes]
       exact ⟨Value.allLive_killOutside Γ' τ, Values.allLive_killOutside Γ' τs⟩
 end
 
 mutual
 /-- `killOutside` is the identity on a type all of whose lifetimes are live. -/
 theorem Value.killOutside_eq_self {Γ' : LftCtx} {τ : Value}
-    (h : Value.AllLive Γ' τ) : τ.killOutside Γ' = τ := by
+    (h : Value.AllValidLifetimes Γ' τ) : τ.killOutside Γ' = τ := by
   match τ with
   | .lit _ => simp only [Value.killOutside]
   | .var _ => simp only [Value.killOutside]
   | .tuple τs =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       simp only [Value.killOutside, Values.killOutside_eq_self h]
   | .mutBorrow α τ_p τ_c =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       simp only [Value.killOutside, LftCtx.killOpt_eq_self h.1,
         Value.killOutside_eq_self h.2.1, Value.killOutside_eq_self h.2.2]
   | .shrBorrow α τ =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       simp only [Value.killOutside, LftCtx.killOpt_eq_self h.1,
         Value.killOutside_eq_self h.2]
   | .mutLoan α τ =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       simp only [Value.killOutside, LftCtx.killOpt_eq_self h.1,
         Value.killOutside_eq_self h.2]
   | .shrLoan α τ =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       simp only [Value.killOutside, LftCtx.killOpt_eq_self h.1,
         Value.killOutside_eq_self h.2]
   | .box τ =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       simp only [Value.killOutside, Value.killOutside_eq_self h]
   | .adt T αs τs =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       simp only [Value.killOutside, Values.killOutside_eq_self h.2,
         LftCtx.map_killOpt_eq_self h.1]
   | .cons T n αs τs υs =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       simp only [Value.killOutside, Values.killOutside_eq_self h.2.1,
         Values.killOutside_eq_self h.2.2,
         LftCtx.map_killOpt_eq_self h.1]
   | .bot _ => simp only [Value.killOutside]
 
 theorem Values.killOutside_eq_self {Γ' : LftCtx} {τs : List Value}
-    (h : Values.AllLive Γ' τs) : Values.killOutside Γ' τs = τs := by
+    (h : Values.AllValidLifetimes Γ' τs) : Values.killOutside Γ' τs = τs := by
   match τs with
   | [] => rfl
   | τ :: τs =>
-      simp only [Values.AllLive] at h
+      simp only [Values.AllValidLifetimes] at h
       simp only [Values.killOutside, List.map_cons] at *
       rw [Value.killOutside_eq_self h.1]
       congr 1
@@ -581,63 +581,63 @@ end
 mutual
 /-- A type all of whose lifetimes are already live is related to itself. -/
 theorem KillRel.of_allLive {Γ' : LftCtx} :
-    ∀ {a : Value}, Value.AllLive Γ' a → KillRel Γ' a a := by
+    ∀ {a : Value}, Value.AllValidLifetimes Γ' a → KillRel Γ' a a := by
   intro a h
   match a with
   | .lit _ => show _ = _; rfl
   | .var _ => show _ = _; rfl
   | .tuple as =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       show KillRels Γ' as as
       exact KillRels.of_allLive h
   | .mutBorrow α a b =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       exact ⟨(LftCtx.killOpt_eq_self h.1).symm, KillRel.of_allLive h.2.1,
         KillRel.of_allLive h.2.2⟩
   | .shrBorrow α a =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       exact ⟨(LftCtx.killOpt_eq_self h.1).symm, KillRel.of_allLive h.2⟩
   | .mutLoan α a =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       exact ⟨(LftCtx.killOpt_eq_self h.1).symm, KillRel.of_allLive h.2⟩
   | .shrLoan α a =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       exact ⟨(LftCtx.killOpt_eq_self h.1).symm, KillRel.of_allLive h.2⟩
   | .box a =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       show KillRel Γ' a a
       exact KillRel.of_allLive h
   | .adt _ αs as =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       exact ⟨rfl, (LftCtx.map_killOpt_eq_self h.1).symm,
         KillRels.of_allLive h.2⟩
   | .cons _ _ αs as us =>
-      simp only [Value.AllLive] at h
+      simp only [Value.AllValidLifetimes] at h
       exact ⟨rfl, rfl, (LftCtx.map_killOpt_eq_self h.1).symm,
         KillRels.of_allLive h.2.1, KillRels.of_allLive h.2.2⟩
   | .bot _ => show _ = _; rfl
 
 theorem KillRels.of_allLive {Γ' : LftCtx} :
-    ∀ {as : List Value}, Values.AllLive Γ' as → KillRels Γ' as as := by
+    ∀ {as : List Value}, Values.AllValidLifetimes Γ' as → KillRels Γ' as as := by
   intro as h
   match as with
   | [] => trivial
   | a :: as =>
-      simp only [Values.AllLive] at h
+      simp only [Values.AllValidLifetimes] at h
       exact ⟨KillRel.of_allLive h.1, KillRels.of_allLive h.2⟩
 end
 
 mutual
 /-- Everything in the image of `KillRel Γ'` is `Γ'`-live. -/
 theorem KillRel.allLive {Γ' : LftCtx} :
-    ∀ {a b : Value}, KillRel Γ' a b → Value.AllLive Γ' b := by
+    ∀ {a b : Value}, KillRel Γ' a b → Value.AllValidLifetimes Γ' b := by
   intro a b h
   match a, b with
-  | .lit _, .lit _ => simp only [Value.AllLive]
-  | .var _, .var _ => simp only [Value.AllLive]
+  | .lit _, .lit _ => simp only [Value.AllValidLifetimes]
+  | .var _, .var _ => simp only [Value.AllValidLifetimes]
   | .tuple _, .tuple _ =>
       simp only [KillRel] at h
-      simp only [Value.AllLive]
+      simp only [Value.AllValidLifetimes]
       exact KillRels.allLive h
   | .mutBorrow _ _ _, .mutBorrow _ _ _ =>
       simp only [KillRel] at h
@@ -661,7 +661,7 @@ theorem KillRel.allLive {Γ' : LftCtx} :
       exact ⟨Γ'.killOpt_live _, KillRel.allLive h₀⟩
   | .box _, .box _ =>
       simp only [KillRel] at h
-      simp only [Value.AllLive]
+      simp only [Value.AllValidLifetimes]
       exact KillRel.allLive h
   | .adt _ _ _, .adt _ _ _ =>
       simp only [KillRel] at h
@@ -679,10 +679,10 @@ theorem KillRel.allLive {Γ' : LftCtx} :
       intro α hα
       obtain ⟨β, _, rfl⟩ := List.mem_map.mp hα
       exact Γ'.killOpt_live β
-  | .bot _, .bot _ => simp only [Value.AllLive]
+  | .bot _, .bot _ => simp only [Value.AllValidLifetimes]
 
 theorem KillRels.allLive {Γ' : LftCtx} :
-    ∀ {as bs : List Value}, KillRels Γ' as bs → Values.AllLive Γ' bs := by
+    ∀ {as bs : List Value}, KillRels Γ' as bs → Values.AllValidLifetimes Γ' bs := by
   intro as bs h
   match as, bs with
   | [], [] => trivial

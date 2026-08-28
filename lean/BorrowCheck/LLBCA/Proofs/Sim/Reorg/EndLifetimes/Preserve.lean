@@ -72,7 +72,7 @@ private theorem Values.Frozen.get
 
 private theorem Value.Frozen.write
     {Γ : BC.LftCtx} {source old new target : Value}
-    {P : BC.PathElems}
+    {P : PathElems}
     (hsource : source.Frozen Γ)
     (hread : Read source P old)
     (hwrite : Write source P new target)
@@ -215,7 +215,7 @@ private theorem Value.Frozen.write
 theorem Value.endWrite_preserves {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {hidden : Bool} {source target old new : Value}
-    {P : BC.PathElems}
+    {P : PathElems}
     (hD : D.WellFormed)
     (hsourceWf : source.WellFormed D Δ (Γ.killSet Alpha))
     (hsourceEndable :
@@ -748,7 +748,7 @@ structure Env.EndWritePreserves
 
 theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω Ω' : Env} {π : BC.Path} {old new : Value}
+    {Ω Ω' : Env} {π : Path} {old new : Value}
     (hD : D.WellFormed)
     (hbindingsWf :
       ∀ p ∈ Ω.bindings,
@@ -838,7 +838,7 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
 private theorem Read.virtualMutLoan_inner
     {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
-    {Q : BC.PathElems} {r : Value}
+    {Q : PathElems} {r : Value}
     (hread : Read (.virtualMutLoan α₀ α v τ_f τs) Q r)
     (hroot :
       r ≠ .virtualMutLoan α₀ α v τ_f τs) :
@@ -865,7 +865,7 @@ private theorem Read.virtualMutLoan_inner
 
 private theorem Read.fakeMutLoan_inner
     {α : Option Lifetime} {v : Value}
-    {Q : BC.PathElems} {r : Value}
+    {Q : PathElems} {r : Value}
     (hread : Read (.fakeMutLoan α v) Q r)
     (hroot : r ≠ .fakeMutLoan α v) :
     ∃ R, Q = .loan :: R ∧ Read v R r := by
@@ -906,7 +906,7 @@ theorem SequenceLinks.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
     sharedLoanTargets := ?_
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
-    cyclicLinks := Value.CyclicLinks.wrap (e := BC.PathElem.loan)
+    cyclicLinks := Value.CyclicLinks.wrap (e := PathElem.loan)
       (by intro e' u hchild; cases e' <;> simp_all [Value.childAt])
       (by intro e' u hchild; cases e' <;> simp_all [Value.childAt])
       rfl rfl trivial trivial hlinks.cyclicLinks
@@ -984,11 +984,11 @@ theorem SequenceLinks.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
 
 structure Value.MutBorrowEndTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (source target : Value) : Prop where
-  read : ∀ {Q : BC.PathElems} {ℓ : LoanId}
+  read : ∀ {Q : PathElems} {ℓ : LoanId}
     {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {v_c : Value},
     Read source Q (.mutBorrow ℓ α₀ α τ_p v_c) →
-    ∃ (Q' : BC.PathElems) (β : Option Lifetime)
+    ∃ (Q' : PathElems) (β : Option Lifetime)
       (τ'_p : BC.Value) (v'_c : Value),
       Read target Q' (.mutBorrow ℓ α₀ β τ'_p v'_c) ∧
       PathElems.borrowTrace Q' =
@@ -997,11 +997,11 @@ structure Value.MutBorrowEndTargets
 
 structure Value.SharedLoanEndTargets
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (source target : Value) : Prop where
-  read : ∀ {Q : BC.PathElems} {ℓ : LoanId}
+  read : ∀ {Q : PathElems} {ℓ : LoanId}
     {α : Option Lifetime} {v_inner : Value},
     Read source Q (.shrLoan ℓ α v_inner) →
     UsableSharedLifetime Γ α →
-    ∃ (Q' : BC.PathElems) (β : Option Lifetime)
+    ∃ (Q' : PathElems) (β : Option Lifetime)
       (v'_inner : Value),
       Read target Q' (.shrLoan ℓ β v'_inner) ∧
       PathElems.branches Q' = PathElems.branches Q ∧
@@ -1009,7 +1009,7 @@ structure Value.SharedLoanEndTargets
       (∀ {τ : BC.Value},
         SharedSubtypeVT D Δ Γ v_inner τ →
         SharedSubtypeVT D Δ Γ v'_inner τ) ∧
-      (∀ {Ω : Env} {π π_out : BC.Path}
+      (∀ {Ω : Env} {π π_out : Path}
         {P : Projs} {capa : Capa} {out : Value},
         PlaceEval Γ Ω π v_inner P capa out π_out →
         (capa = .immut ∨ ∃ α, capa = .deref α) →
@@ -1023,7 +1023,7 @@ structure Value.SharedLoanEndTargets
 
 inductive Value.BorrowEdge
     (v : Value) (source target : LoanId) : Prop where
-  | mutLoan : ∀ {Q R : BC.PathElems} {vis : Bool}
+  | mutLoan : ∀ {Q R : PathElems} {vis : Bool}
       {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p : BC.Value} {current : Value}
       {α'₀ α' : Lifetime} {τ'_f : BC.Value}
@@ -1032,7 +1032,7 @@ inductive Value.BorrowEdge
       Read current R
         (.mutLoan vis target α'₀ α' τ'_f τs') →
       Value.BorrowEdge v source target
-  | mutBorrow : ∀ {Q R : BC.PathElems}
+  | mutBorrow : ∀ {Q R : PathElems}
       {α₀ β₀ : Lifetime} {α β : Option Lifetime}
       {τ_p τ'_p : BC.Value} {current inner : Value},
       Read v Q (.mutBorrow source α₀ α τ_p current) →
@@ -1041,7 +1041,7 @@ inductive Value.BorrowEdge
       Value.BorrowEdge v source target
 
 def Value.MutBorrowUnique (v : Value) : Prop :=
-  ∀ {Q Q' : BC.PathElems} {ℓ : LoanId}
+  ∀ {Q Q' : PathElems} {ℓ : LoanId}
     {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
     {τ_p τ'_p : BC.Value} {current current' : Value},
     Read v Q (.mutBorrow ℓ α₀ α τ_p current) →
@@ -1067,7 +1067,7 @@ def Value.MutBorrowUnique (v : Value) : Prop :=
 structure Value.RetainedTransform
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (source target : Value) : Prop where
-  placeEval : ∀ {Ω : Env} {π π_out : BC.Path}
+  placeEval : ∀ {Ω : Env} {π π_out : Path}
     {P : Projs} {capa : Capa} {out : Value},
     PlaceEval Γ Ω π source P capa out π_out →
     (capa = .immut ∨ ∃ α, capa = .deref α) →
@@ -1096,7 +1096,7 @@ structure Value.EndTransform
     BC.Ctx.Le Γ Γ' →
     SharedSubtypeVT D Δ Γ' source τ →
     SharedSubtypeVT D Δ Γ' target τ
-  placeEval : ∀ {Ω : Env} {π π_out : BC.Path}
+  placeEval : ∀ {Ω : Env} {π π_out : Path}
     {P : Projs} {capa : Capa} {out : Value},
     PlaceEval Γ Ω π source P capa out π_out →
     (capa = .immut ∨ ∃ α, capa = .deref α) →
@@ -1364,7 +1364,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
 
 private theorem Read.deadMutBorrow_inner
     {α : Option Lifetime} {τ_p τ_c : BC.Value}
-    {v : Value} {Q : BC.PathElems} {r : Value}
+    {v : Value} {Q : PathElems} {r : Value}
     (hread : Read (.deadMutBorrow α τ_p τ_c (some v)) Q r)
     (hroot : r ≠ .deadMutBorrow α τ_p τ_c (some v)) :
     ∃ R, Q = .bot :: R ∧ Read v R r := by
@@ -1498,7 +1498,7 @@ theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
     cyclicLinks := Value.CyclicLinksR.wrap
-      (e := BC.PathElem.bot)
+      (e := PathElem.bot)
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
       rfl rfl trivial trivial h.cyclicLinks
@@ -1721,10 +1721,10 @@ theorem Env.RootEndTransform.mutLoanTarget {Δ : TyVarCtx}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
-    {π : BC.Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
+    {π : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs)) :
-    ∃ (π' : BC.Path) (vis' : Bool) (β : Lifetime) (τs' : List BC.Value),
+    ∃ (π' : Path) (vis' : Bool) (β : Lifetime) (τs' : List BC.Value),
       EnvRead Ω' π' (.mutLoan vis' ℓ α₀ β τ_f τs') ∧
       π'.pos = π.pos ∧
       PathElems.branches π'.projs =
@@ -1758,10 +1758,10 @@ theorem Env.RootEndTransform.mutLoanOrigin {Δ : TyVarCtx}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
-    {π : BC.Path} {vis' : Bool} {ℓ : LoanId} {α₀ β : Lifetime}
+    {π : Path} {vis' : Bool} {ℓ : LoanId} {α₀ β : Lifetime}
     {τ_f : BC.Value} {τs' : List BC.Value}
     (hread : EnvRead Ω' π (.mutLoan vis' ℓ α₀ β τ_f τs')) :
-    ∃ (π₀ : BC.Path) (vis : Bool) (α : Lifetime) (τs : List BC.Value),
+    ∃ (π₀ : Path) (vis : Bool) (α : Lifetime) (τs : List BC.Value),
       EnvRead Ω π₀ (.mutLoan vis ℓ α₀ α τ_f τs) ∧
       π₀.pos = π.pos ∧
       PathElems.branches π₀.projs =
@@ -1795,10 +1795,10 @@ theorem Env.RootEndTransform.mutBorrowTarget {Δ : TyVarCtx}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
-    {π : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
     (hread : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v_c)) :
-    ∃ (π' : BC.Path) (β : Option Lifetime)
+    ∃ (π' : Path) (β : Option Lifetime)
       (τ'_p : BC.Value) (v'_c : Value),
       EnvRead Ω' π' (.mutBorrow ℓ α₀ β τ'_p v'_c) ∧
       π'.pos = π.pos ∧
@@ -1835,10 +1835,10 @@ theorem Env.RootEndTransform.mutBorrowOrigin {Δ : TyVarCtx}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
-    {π : BC.Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
     (hread : EnvRead Ω' π (.mutBorrow ℓ α₀ α τ_p v_c)) :
-    ∃ (π₀ : BC.Path) (β₀ : Lifetime)
+    ∃ (π₀ : Path) (β₀ : Lifetime)
       (β : Option Lifetime) (σ_p : BC.Value) (w_c : Value),
       EnvRead Ω π₀ (.mutBorrow ℓ β₀ β σ_p w_c) ∧
       π₀.pos = π.pos ∧
@@ -1873,11 +1873,11 @@ theorem Env.RootEndTransform.sharedLoanTarget {Δ : TyVarCtx}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
-    {π : BC.Path} {ℓ : LoanId} {α : Option Lifetime}
+    {π : Path} {ℓ : LoanId} {α : Option Lifetime}
     {v_inner : Value}
     (hread : EnvRead Ω π (.shrLoan ℓ α v_inner))
     (husable : UsableSharedLifetime Γ α) :
-    ∃ (π' : BC.Path) (β : Option Lifetime)
+    ∃ (π' : Path) (β : Option Lifetime)
       (v'_inner : Value),
       EnvRead Ω' π' (.shrLoan ℓ β v'_inner) ∧
       π'.pos = π.pos ∧
@@ -1887,7 +1887,7 @@ theorem Env.RootEndTransform.sharedLoanTarget {Δ : TyVarCtx}
       (∀ {τ : BC.Value},
         SharedSubtypeVT D Δ Γ v_inner τ →
         SharedSubtypeVT D Δ Γ v'_inner τ) ∧
-      (∀ {Ω'' : Env} {ρ ρ_out : BC.Path}
+      (∀ {Ω'' : Env} {ρ ρ_out : Path}
         {P : Projs} {capa : Capa} {out : Value},
         PlaceEval Γ Ω'' ρ v_inner P capa out ρ_out →
         (capa = .immut ∨ ∃ α, capa = .deref α) →
@@ -1926,12 +1926,12 @@ theorem Env.RootEndTransform.sharedBorrowOrigin {Δ : TyVarCtx}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
-    {π : BC.Path} {ℓ : LoanId} {P : Projs}
+    {π : Path} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value}
     {β : Option Lifetime} {τ' : BC.Value}
     (hread : EnvRead Ω' π
       (.shrBorrow ℓ P α₀ τ₀ β τ')) :
-    ∃ (π₀ : BC.Path) (α : Option Lifetime) (τ : BC.Value),
+    ∃ (π₀ : Path) (α : Option Lifetime) (τ : BC.Value),
       EnvRead Ω π₀ (.shrBorrow ℓ P α₀ τ₀ α τ) ∧
       π₀.pos = π.pos ∧
       PathElems.branches π₀.projs =
@@ -1964,10 +1964,10 @@ theorem Env.RootEndTransform.sharedLoanOriginOrFresh {Δ : TyVarCtx}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
-    {π : BC.Path} {ℓ : LoanId} {α : Option Lifetime}
+    {π : Path} {ℓ : LoanId} {α : Option Lifetime}
     {v_inner : Value}
     (hread : EnvRead Ω' π (.shrLoan ℓ α v_inner)) :
-    (∃ (π₀ : BC.Path) (β : Option Lifetime)
+    (∃ (π₀ : Path) (β : Option Lifetime)
       (w_inner : Value),
       EnvRead Ω π₀ (.shrLoan ℓ β w_inner) ∧
       π₀.pos = π.pos ∧
@@ -2028,7 +2028,7 @@ theorem Env.RootEndTransform.slUnique {Δ : TyVarCtx}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω) :
-    ∀ {π π' : BC.Path} {ℓ : LoanId}
+    ∀ {π π' : Path} {ℓ : LoanId}
       {α α' : Option Lifetime} {v v' : Value},
       EnvRead Ω' π (.shrLoan ℓ α v) →
       EnvRead Ω' π' (.shrLoan ℓ α' v') →
@@ -2058,7 +2058,7 @@ theorem Env.RootEndTransform.slUnique {Δ : TyVarCtx}
                   hinner hinner'
               cases π
               cases π'
-              simp only [BC.Path.mk.injEq]
+              simp only [Path.mk.injEq]
               exact ⟨hpos', hprojs⟩
             · rcases h.transform.sharedLoanOriginsOrFresh.read
                   hinner with
@@ -2076,7 +2076,7 @@ theorem Env.RootEndTransform.slUnique {Δ : TyVarCtx}
                       h.sourceLookup hsource)
                     houtside
                 have hposEq :=
-                  congrArg BC.Path.pos hsourcePath
+                  congrArg Path.pos hsourcePath
                 exact (hpos' hposEq).elim
               · have hmem : ℓ ∈ Ω.loanSet :=
                   (EnvRead.base (by
@@ -2105,7 +2105,7 @@ theorem Env.RootEndTransform.slUnique {Δ : TyVarCtx}
                       (π := ⟨π'.pos, Q₀⟩)
                       h.sourceLookup hsource)
                 have hposEq :=
-                  congrArg BC.Path.pos hsourcePath
+                  congrArg Path.pos hsourcePath
                 exact (hpos hposEq.symm).elim
               · have hmem : ℓ ∈ Ω.loanSet :=
                   (EnvRead.base (by
@@ -2133,7 +2133,7 @@ theorem Env.RootEndTransform.mlUnique {Δ : TyVarCtx}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω) :
-    ∀ {π π' : BC.Path} {vis vis' : Bool} {ℓ : LoanId}
+    ∀ {π π' : Path} {vis vis' : Bool} {ℓ : LoanId}
       {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
       {τs τs' : List BC.Value},
       EnvRead Ω' π (.mutLoan vis ℓ α₀ α τ_f τs) →
@@ -2151,7 +2151,7 @@ theorem Env.RootEndTransform.mlUnique {Δ : TyVarCtx}
     hwf.mlUnique hsource hsource'
   have htargetPos : π.pos = π'.pos := by
     rw [← hpos, ← hpos']
-    exact congrArg BC.Path.pos hsourceEq |>.symm
+    exact congrArg Path.pos hsourceEq |>.symm
   have htargetBranches :
       PathElems.branches π.projs =
         PathElems.branches π'.projs := by
@@ -2168,7 +2168,7 @@ theorem Env.RootEndTransform.mbUnique {Δ : TyVarCtx}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω) :
-    ∀ {π π' : BC.Path} {ℓ : LoanId}
+    ∀ {π π' : Path} {ℓ : LoanId}
       {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
       {τ_p τ'_p : BC.Value} {v v' : Value},
       EnvRead Ω' π (.mutBorrow ℓ α₀ α τ_p v) →
@@ -2186,7 +2186,7 @@ theorem Env.RootEndTransform.mbUnique {Δ : TyVarCtx}
     hwf.mbUnique hsource hsource'
   have htargetPos : π.pos = π'.pos := by
     rw [← hpos, ← hpos']
-    exact congrArg BC.Path.pos hsourceEq |>.symm
+    exact congrArg Path.pos hsourceEq |>.symm
   have htargetTrace :
       PathElems.borrowTrace π'.projs =
         PathElems.borrowTrace π.projs := by
@@ -2207,12 +2207,12 @@ theorem Env.RootEndTransform.mlToMb {Δ : TyVarCtx}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω) :
-    ∀ {π_l' : BC.Path} {vis' : Bool} {ℓ : LoanId}
+    ∀ {π_l' : Path} {vis' : Bool} {ℓ : LoanId}
       {α_l₀ α_l' : Lifetime} {τ_f : BC.Value}
       {τs' : List BC.Value},
       EnvRead Ω' π_l'
         (.mutLoan vis' ℓ α_l₀ α_l' τ_f τs') →
-      ∃ (π_b' : BC.Path) (α_b₀ : Lifetime)
+      ∃ (π_b' : Path) (α_b₀ : Lifetime)
         (α_b' : Option Lifetime) (τ_p' : BC.Value)
         (v_c' : Value),
         EnvRead Ω' π_b'
@@ -2240,12 +2240,12 @@ theorem Env.RootEndTransform.mbToMl {Δ : TyVarCtx}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω) :
-    ∀ {π_b' : BC.Path} {ℓ : LoanId}
+    ∀ {π_b' : Path} {ℓ : LoanId}
       {α_b₀ : Lifetime} {α_b' : Option Lifetime}
       {τ_p' : BC.Value} {v_c' : Value},
       EnvRead Ω' π_b'
         (.mutBorrow ℓ α_b₀ α_b' τ_p' v_c') →
-      ∃ (π_l' : BC.Path) (vis' : Bool) (α_l₀ α_l' : Lifetime)
+      ∃ (π_l' : Path) (vis' : Bool) (α_l₀ α_l' : Lifetime)
         (τ_f : BC.Value) (τs' : List BC.Value),
         EnvRead Ω' π_l'
           (.mutLoan vis' ℓ α_l₀ α_l' τ_f τs') ∧
@@ -2293,10 +2293,10 @@ theorem Env.RootEndTransform.cyclicMutLoanTarget {Δ : TyVarCtx}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
-    {π : BC.Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+    {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs)) :
-    ∃ (π' : BC.Path) (vis' : Bool) (β : Option Lifetime)
+    ∃ (π' : Path) (vis' : Bool) (β : Option Lifetime)
       (τs' : List BC.Value),
       EnvRead Ω' π' (.cyclicMutLoan vis' ℓ β τ_f τs') ∧
       π'.pos = π.pos ∧
@@ -2321,10 +2321,10 @@ theorem Env.RootEndTransform.cyclicMutLoanOrigin {Δ : TyVarCtx}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
-    {π : BC.Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+    {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω' π (.cyclicMutLoan vis ℓ α τ_f τs)) :
-    ∃ (π₀ : BC.Path) (vis₀ : Bool) (β : Option Lifetime)
+    ∃ (π₀ : Path) (vis₀ : Bool) (β : Option Lifetime)
       (τs₀ : List BC.Value),
       EnvRead Ω π₀ (.cyclicMutLoan vis₀ ℓ β τ_f τs₀) ∧
       π₀.pos = π.pos ∧
@@ -2349,10 +2349,10 @@ theorem Env.RootEndTransform.cyclicMutBorrowTarget {Δ : TyVarCtx}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
-    {π : BC.Path} {ℓ : LoanId} {α : Option Lifetime}
+    {π : Path} {ℓ : LoanId} {α : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c : Value}
     (hread : EnvRead Ω π (.cyclicMutBorrow ℓ α τ_p τ_c v_c)) :
-    ∃ (π' : BC.Path) (β : Option Lifetime) (τ'_p τ'_c : BC.Value)
+    ∃ (π' : Path) (β : Option Lifetime) (τ'_p τ'_c : BC.Value)
       (v'_c : Value),
       EnvRead Ω' π' (.cyclicMutBorrow ℓ β τ'_p τ'_c v'_c) ∧
       Value.RetainedTransform D Δ Γ v_c v'_c ∧
@@ -2379,10 +2379,10 @@ theorem Env.RootEndTransform.cyclicMutBorrowOrigin {Δ : TyVarCtx}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
-    {π : BC.Path} {ℓ : LoanId} {α : Option Lifetime}
+    {π : Path} {ℓ : LoanId} {α : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c : Value}
     (hread : EnvRead Ω' π (.cyclicMutBorrow ℓ α τ_p τ_c v_c)) :
-    ∃ (π₀ : BC.Path) (β : Option Lifetime) (τ₀_p τ₀_c : BC.Value)
+    ∃ (π₀ : Path) (β : Option Lifetime) (τ₀_p τ₀_c : BC.Value)
       (v₀_c : Value),
       EnvRead Ω π₀ (.cyclicMutBorrow ℓ β τ₀_p τ₀_c v₀_c) ∧
       Value.RetainedTransform D Δ Γ v₀_c v_c ∧
@@ -2410,10 +2410,10 @@ theorem Env.RootEndTransform.cmlToCmb {Δ : TyVarCtx}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω) :
-    ∀ {π_l' : BC.Path} {vis' : Bool} {ℓ : LoanId}
+    ∀ {π_l' : Path} {vis' : Bool} {ℓ : LoanId}
       {α' : Option Lifetime} {τ_f : BC.Value} {τs' : List BC.Value},
       EnvRead Ω' π_l' (.cyclicMutLoan vis' ℓ α' τ_f τs') →
-      ∃ (π_b' : BC.Path) (β : Option Lifetime) (τ_p τ_c : BC.Value)
+      ∃ (π_b' : Path) (β : Option Lifetime) (τ_p τ_c : BC.Value)
         (v_c : Value),
         EnvRead Ω' π_b' (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧
         HasType D Δ Γ v_c τ_f := by
@@ -2430,10 +2430,10 @@ theorem Env.RootEndTransform.cmbToCml {Δ : TyVarCtx}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω) :
-    ∀ {π_b' : BC.Path} {ℓ : LoanId} {β : Option Lifetime}
+    ∀ {π_b' : Path} {ℓ : LoanId} {β : Option Lifetime}
       {τ_p τ_c : BC.Value} {v_c : Value},
       EnvRead Ω' π_b' (.cyclicMutBorrow ℓ β τ_p τ_c v_c) →
-      ∃ (π_l' : BC.Path) (vis' : Bool) (α' : Option Lifetime)
+      ∃ (π_l' : Path) (vis' : Bool) (α' : Option Lifetime)
         (τ_f : BC.Value) (τs' : List BC.Value),
         EnvRead Ω' π_l' (.cyclicMutLoan vis' ℓ α' τ_f τs') ∧
         HasType D Δ Γ v_c τ_f := by
@@ -2462,7 +2462,7 @@ private theorem Value.loanKindIdx_eq_three {v : Value}
     (h : v.loanKindIdx = 3) : ∃ ℓ α w, v = .shrLoan ℓ α w := by
   cases v <;> simp_all [Value.loanKindIdx]
 
-private theorem endTransform_loanId_mem {Ω : Env} {π : BC.Path} {v : Value}
+private theorem endTransform_loanId_mem {Ω : Env} {π : Path} {v : Value}
     {ℓ : LoanId} (hread : EnvRead Ω π v) (hid : v.loanId = some ℓ) :
     ℓ ∈ Ω.loanSet := by
   refine hread.loanSet_subset ?_
@@ -2474,12 +2474,12 @@ theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω) :
-    ∀ {π π' : BC.Path} {ℓ : LoanId} {v v' : Value},
+    ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
       EnvRead Ω' π v → EnvRead Ω' π' v' →
       v.loanId = some ℓ → v'.loanId = some ℓ → π' = π := by
-  have pullback : ∀ {π : BC.Path} {ℓ : LoanId} {v : Value},
+  have pullback : ∀ {π : Path} {ℓ : LoanId} {v : Value},
       EnvRead Ω' π v → v.loanId = some ℓ →
-      (∃ (π₀ : BC.Path) (v₀ : Value),
+      (∃ (π₀ : Path) (v₀ : Value),
         EnvRead Ω π₀ v₀ ∧ v₀.loanId = some ℓ ∧
         v₀.loanKindIdx = v.loanKindIdx ∧
         π₀.pos = π.pos ∧
@@ -2545,12 +2545,12 @@ theorem Env.RootEndTransform.borrowUnique {Δ : TyVarCtx}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω) :
-    ∀ {π π' : BC.Path} {ℓ : LoanId} {v v' : Value},
+    ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
       EnvRead Ω' π v → EnvRead Ω' π' v' →
       v.mutBorrowId = some ℓ → v'.mutBorrowId = some ℓ → π' = π := by
-  have pullback : ∀ {π : BC.Path} {ℓ : LoanId} {v : Value},
+  have pullback : ∀ {π : Path} {ℓ : LoanId} {v : Value},
       EnvRead Ω' π v → v.mutBorrowId = some ℓ →
-      ∃ (π₀ : BC.Path) (v₀ : Value),
+      ∃ (π₀ : Path) (v₀ : Value),
         EnvRead Ω π₀ v₀ ∧ v₀.mutBorrowId = some ℓ ∧
         v₀.borrowKindIdx = v.borrowKindIdx ∧
         π₀.pos = π.pos ∧

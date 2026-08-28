@@ -6,7 +6,15 @@ import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
-/-- Deterministic conversion of an LLBC^α value to its BC type. -/
+/-- Deterministic conversion of an LLBC^α value to its BC type.
+
+    The function is total, the `ToBC` judgement is not: `ToBc-Adt` requires
+    `cons = false` and `ToBc-Cons` requires `n? = some n`, so
+    `Adt T ∅ true (α?⃗) (τ⃗) (υ⃗)` — a value flagged as a constructor application
+    but recording no constructor index — has no `ToBC` rule while `toBC` still
+    answers `Adt T (α?⃗) (τ⃗)`. That case is unreachable: `Value.WellFormed`
+    (`LLBCA/Proofs/WellFormed.lean`) requires `∃ n, n? = some n` of *every* ADT
+    value, so no well-formed value takes it. -/
 def Value.toBC : Value → BC.Value
   | .lit lv => lv.toType
   | .var name _ => .var name

@@ -124,6 +124,8 @@ a shared borrow, and the variance $p$ is the current *polarity*.
     ) $,
     $ #nrule(
       name: [WfVariance-Adt],
+      $#dfield(dlookup($cal(D)$, $Upsilon$), "lifetimes").#kw("length") = #ov($alpha$).#kw("length")
+        quad #dfield(dlookup($cal(D)$, $Upsilon$), "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
       $forall i. quad exists l. quad #dat($T_d$, "lifetimes", $l$) = alpha_i^#kw("variance")
         and #vcompose($p$, $#dvariance(dlookup($cal(D)$, $Upsilon$), "lifetimes", $i$)$) <= #kw("variance")$,
       $forall j. quad #pwfvariance($cal(D)$, $#kw("shared")$,

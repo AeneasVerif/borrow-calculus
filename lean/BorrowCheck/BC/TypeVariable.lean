@@ -16,43 +16,29 @@ structure TyVarConstraint where
   capability : TyVarCapability
   deriving DecidableEq, Inhabited
 
+attribute [typst "tycapcopy"] TyVarCapability.copy
+attribute [typst "tycapmove"] TyVarCapability.move
+attribute [typst "tycapforget" [true] false] TyVarCapability.forget
+attribute [typst "tyvarconstraint" [true, true] false] TyVarConstraint.mk
+
 structure TyVarCtx where
   names : Set String
   constraints : Set TyVarConstraint
 
 def TyVarCtx.empty : TyVarCtx := ⟨∅, ∅⟩
 
-@[typst "jtycopy" [true, true]]
+@[rules "Type-variable constraint rules", "TyVar",
+  typst "jtycopy" [true, true], docRule "Copy"]
 def TyVarCopy (Δ : TyVarCtx) (name : String) : Prop :=
   ⟨name, .copy⟩ ∈ Δ.constraints
 
-@[typst "jtymove" [true, true]]
+@[rules_ext TyVarCopy "TyVar" 1, typst "jtymove" [true, true], docRule "Move"]
 def TyVarMove (Δ : TyVarCtx) (name : String) : Prop :=
   ⟨name, .move⟩ ∈ Δ.constraints
 
-@[typst "jtyforget" [true, true, true]]
+@[rules_ext TyVarCopy "TyVar" 2, typst "jtyforget" [true, true, true],
+  docRule "Forget"]
 def TyVarForget (Δ : TyVarCtx) (name : String) (inside : Bool) : Prop :=
   ⟨name, .forget inside⟩ ∈ Δ.constraints
-
-def LftFrozenOpt (Γ : LftCtx) : Option Lifetime → Prop
-  | none => False
-  | some α => α ∈ Γ.frozen
-
-def Value.AllFrozen (Γ : LftCtx) : Value → Prop
-  | .lit _ => True
-  | .var _ => True
-  | .tuple τs => ∀ τ ∈ τs, τ.AllFrozen Γ
-  | .mutBorrow α τ_p τ_c =>
-      LftFrozenOpt Γ α ∧ τ_p.AllFrozen Γ ∧ τ_c.AllFrozen Γ
-  | .shrBorrow α τ => LftFrozenOpt Γ α ∧ τ.AllFrozen Γ
-  | .mutLoan α τ => LftFrozenOpt Γ α ∧ τ.AllFrozen Γ
-  | .shrLoan α τ => LftFrozenOpt Γ α ∧ τ.AllFrozen Γ
-  | .box τ => τ.AllFrozen Γ
-  | .adt _ αs τs =>
-      (∀ α ∈ αs, LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, τ.AllFrozen Γ)
-  | .cons _ _ αs τs υs =>
-      (∀ α ∈ αs, LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, τ.AllFrozen Γ) ∧
-        (∀ υ ∈ υs, υ.AllFrozen Γ)
-  | .bot _ => True
 
 end BorrowCheck.BC

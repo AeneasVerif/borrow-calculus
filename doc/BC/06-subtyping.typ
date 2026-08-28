@@ -216,7 +216,7 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
     /*$ #nrule(
       name: [SharedSubtype-ReservedBorrow-Bot],
       $$,
-      $Gamma tack.r #tresb_old($l$, $tau$) ssubtype #stbot$,
+      $Gamma tack.r #tresb($l$, $tau$) ssubtype #stbot$,
     ) $,*/
         grid.cell(colspan: 2,
     $ #nrule(
@@ -388,7 +388,7 @@ p1 = &**p0;
     /*$ #nrule(
       name: [Subtype-ReservedBorrow-Bot],
       $$,
-      $Gamma tack.r #tresb_old($l$, $tau$) <= #stbot$,
+      $Gamma tack.r #tresb($l$, $tau$) <= #stbot$,
     ) $,*/
 
     grid.cell(colspan: 2,
@@ -484,15 +484,12 @@ The forgettable judgement
 $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $tau$)$ records whether the
 current position is inside a mutable borrow.
 
-A mutable borrow is forgettable in two situations:
-- when its current type is already a subtype of its promised type, in which case
-  we can technically already end it
-- or if the current type is a subtype of its promised type _later_, under the
-  assumption that the borrow's own lifetime is dead, and also if the current
-  value is forgettable.
-A loan is forgettable when it is
-inside a mutable borrow or its lifetime is dead. Subtyping and forgettability
-are mutually recursive.
+A mutable borrow is forgettable when:
+- in the future, when the borrow's lifetime is killed, the current type is
+  a subtype of its promised type
+- its current type is itself forgettable (at $#kw("inside") = #kw("true")$).
+A loan is forgettable when it is inside a mutable borrow or its lifetime is
+dead. Subtyping and forgettability are mutually recursive.
 
 #figure(
   grid(
