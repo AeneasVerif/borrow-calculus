@@ -1007,7 +1007,7 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
         .fieldAdt hu hlookup hP hpe⟩
 
 /-- Push a loan read (mutable, cyclic mutable or shared) forward into the
-    relocated environment.  A loan value is a leaf, so it can never be an
+    relocated environment. A loan value is a leaf, so it can never be an
     ancestor of the moved-out region and `reloc_out_simple` applies. -/
 private theorem loanId_notDescendable' {r : Value} {ℓ : LoanId}
     (h : r.loanId = some ℓ) :
@@ -1032,7 +1032,7 @@ private theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
   reloc_out_simple hlook hreadV hwrite (loanId_notDescendable' hid) hread
 
 /-- Push a mutable-borrow read (ordinary or cyclic) forward into the relocated
-    environment.  An ordinary borrow may have to change its current value — the
+    environment. An ordinary borrow may have to change its current value — the
     moved-out region may sit inside it — so only the identifier is preserved. -/
 private theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}

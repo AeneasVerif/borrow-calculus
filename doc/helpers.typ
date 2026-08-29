@@ -2,9 +2,9 @@
 
 // ── Proof tree wrapper ─────────────────────────────────────────────────────
 // Curryst 0.6.0 places rule names to the right of the inference bar via the
-// `name:` parameter, which makes wide rules even wider.  This wrapper renders
+// `name:` parameter, which makes wide rules even wider. This wrapper renders
 // the proof tree *without* a name and stacks a smallcaps label centered above
-// it instead.  Callers pass plain content for `name:` (no need for smallcaps).
+// it instead. Callers pass plain content for `name:` (no need for smallcaps).
 // We also bump `vertical-spacing` from the default to 0.5em so that rules with
 // tall symbols (subscripts, accents, overlines) don't visually overlap the bar.
 #let nrule(name: none, ..args) = {
@@ -105,7 +105,7 @@
 /// With one argument — `tresb(ℓ)` — this is the LLBCα *value* form `RB ℓ`, which
 /// carries no payload: the borrowed value lives in the matching reserved loan.
 /// With two arguments — `tresb(ℓ, τ)` — this is the BC *type* form `RB ℓ τ`,
-/// which carries the borrowed type.  (This replaces the former `tresb_old`,
+/// which carries the borrowed type. (This replaces the former `tresb_old`,
 /// which wrote the same BC construct `&ℓ res τ`.)
 #let tresb(l, ..rest) = {
   if rest.pos().len() == 0 {
@@ -231,12 +231,12 @@
 // ── Total declaration lookups ───────────────────────────────────────────────
 //
 // The helpers above take a type *declaration* $T_d$, so using them in a rule
-// requires an explicit $#dlookup($cal(D)$, $Tau$) = T_d$ premise.  The helpers
+// requires an explicit $#dlookup($cal(D)$, $Tau$) = T_d$ premise. The helpers
 // below take the declaration *context* and the type name instead, and are
 // *total*: when $Tau$ is not declared in $cal(D)$ they take the default value
 // of the corresponding field of a declaration, namely the empty list for
 // `lifetimes`, `typeVars`, `constructors` and `fields`, and `invariant` for a
-// variance.  Well-formed types are always declared, so the defaults are never
+// variance. Well-formed types are always declared, so the defaults are never
 // observed; making the lookups total lets the rules below drop the lookup
 // premise altogether.
 
@@ -485,7 +485,7 @@
 #let pisborrowfor(a, t) = $#box[#raw("is_borrow_for")$(#a, #t)$]$
 
 /// adt_lft_pending(A, α⃗?): at least one of the lifetime arguments an ADT is applied
-/// to has to end.  Shared guard of adt_lft_ok and of the forgettability conjunct of
+/// to has to end. Shared guard of adt_lft_ok and of the forgettability conjunct of
 /// the endable predicate.
 #let padtlftpending(a, l) = $#box[#raw("adt_lft_pending")$(#a, #l)$]$
 
@@ -800,6 +800,6 @@
 #let plftvalid(g, a) = $#kw("lft_valid") (#g, #a)$
 
 /// Every lifetime occurring in a type (or an LLBCα value, or an environment)
-/// is *valid* under Γ — i.e. empty or live: Γ ⊢ τ.  Note this is validity, not
+/// is *valid* under Γ — i.e. empty or live: Γ ⊢ τ. Note this is validity, not
 /// liveness: the lifetimes of ended borrows and loans are ∅.
 #let jallvalid(g, t) = $#g tack.r #t$

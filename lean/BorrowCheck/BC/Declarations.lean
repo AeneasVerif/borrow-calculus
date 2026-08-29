@@ -74,7 +74,7 @@ structure ForgetClause where
     `type T⟨α^variance⃗, a^variance⃗⟩ = C₀(τ⃗) | … | Cₘ(τ⃗) where …`.
 
     Two presentational differences from the reference, both without semantic
-    content.  The reference writes the moveability, forgettability and
+    content. The reference writes the moveability, forgettability and
     endability clauses as sets of constraints on named parameters (`a : Move`,
     `a : Forget_inside`, `a : ∅`); here each clause is a *list* with one entry
     per type parameter, identified by its index — a boolean for moveability and
@@ -157,7 +157,7 @@ declaration together with the actual arguments. -/
 /-- The declared variance of the `i`-th lifetime parameter of `T_d`.
 
     The lookup is *total*: an index beyond the declared arity gets `invariant`,
-    the most restrictive variance.  Well-formed values never index out of range
+    the most restrictive variance. Well-formed values never index out of range
     (their argument lists have the declared arity), so the default is never
     observed; making the lookup total lets the subtyping rules quantify over the
     *value's* argument list without restating the arity. -/

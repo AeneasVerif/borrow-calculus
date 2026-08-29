@@ -45,7 +45,7 @@ def LftComp (Γ : LftCtx) : Variance → Option Lifetime → Option Lifetime →
 
     That weakening makes it *unsuitable for endability*: every lifetime argument
     may be weakened to `∅`, which is dead and so below everything, collapsing
-    the instantiated constraints to `∅ ≤ ∅`.  `AdtLftOk`
+    the instantiated constraints to `∅ ≤ ∅`. `AdtLftOk`
     (`BC/Reorganization.lean`) therefore states its entailment directly at the
     arguments; see `BorrowCheck/BC/Proofs/Counterexamples.lean`. -/
 @[typst "padtlftforgettable" [true, true, true, true] false]
@@ -499,7 +499,7 @@ inductive Forgettable :
       {v : Value} {T : String} {C : ForgetClause}
       {αs : List (Option Lifetime)} {τs : List Value},
       v = .adt T αs τs →
-      /- The value is applied at the declared arity.  Substitution into a
+      /- The value is applied at the declared arity. Substitution into a
          declared field type is positional, so without this the clause premise
          below would say nothing about the type variables left unsubstituted,
          and `Subtype.forgettable_left` would fail. -/

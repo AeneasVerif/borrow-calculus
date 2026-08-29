@@ -186,7 +186,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
     let decl ← fid.getDecl
     let ty ← whnf (← inferType e)
     if ty.isAppOf ``Option then
-      -- Optional values carry a `?` decoration in the reference.  A binder that
+      -- Optional values carry a `?` decoration in the reference. A binder that
       -- is *already* spelled with a trailing `?` (such as `n?`) must not gain a
       -- second one: strip it and let the decoration supply it.
       let uname := decl.userName.eraseMacroScopes.toString
@@ -220,7 +220,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
         return none
       if let some rendered := bounded? then
         return rendered
-      /- Otherwise peel a *single* binder and recurse.  Taking the whole
+      /- Otherwise peel a *single* binder and recurse. Taking the whole
          telescope at once would swallow the non-dependent binders further along
          and print them as anonymous quantifiers (`∀ n a a a, …`), silently
          dropping the hypotheses they stand for; recursing lets each of those be
@@ -351,9 +351,9 @@ partial def ppTypst (e : Expr) : TypstM String := do
       if rhs.isConstOf ``Bool.false then
         return s!"not ({← ppTypst lhs})"
       /- `some` is normally invisible: the reference writes lookup notation such
-         as `Ω[x] = τ`, not `Ω[x] = some τ`.  That only reads correctly when the
+         as `Ω[x] = τ`, not `Ω[x] = some τ`. That only reads correctly when the
          left-hand side is itself reference notation (a `@[typst]` mapping or an
-         indexing).  A bare structure projection such as `𝒟[Τ].forget` is
+         indexing). A bare structure projection such as `𝒟[Τ].forget` is
          `Option`-valued in the reference too, so there the `some` must stay
          (`Forgettable-Adt`). -/
       let (rhsFn, rhsArgs) := rhs.getAppFnArgs
@@ -364,7 +364,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
       return s!"{← ppTypst args[1]!} != {← ppTypst args[2]!}"
     if fn == ``Or then
       return s!"{← ppGrouped args[0]!} or {← ppGrouped args[1]!}"
-    /- A conjunction *inside* a premise is a genuine `and`.  Premise separation
+    /- A conjunction *inside* a premise is a genuine `and`. Premise separation
        is done before rendering (`classifyBinders` for constructors,
        `expandRuleRhs` for equation definitions), so a surviving `∧` must not be
        printed as the premise separator `quad`. -/
@@ -558,10 +558,10 @@ def renderCtor (ruleName : String) (ctor : Name) : TypstM (Bool × String) := do
         substitutePass vars premises concl
     return renderRuleTree ruleName (← renderRuleBody premises concl)
 
-/-- Choose which form of a leaf premise to render.  `whnf` is needed to expose
+/-- Choose which form of a leaf premise to render. `whnf` is needed to expose
     `∧`, `∃`, `ite` and `Decidable.rec` structure, but it also unfolds notations
     such as `x ∈ s` (a `Set` membership) into a bare application of the set
-    itself, whose head is not a constant and therefore renders as `?`.  When
+    itself, whose head is not a constant and therefore renders as `?`. When
     reduction destroys a renderable head, keep the unreduced form. -/
 def leaf (original reduced : Expr) : Expr :=
   if reduced.getAppFn.isConst || !original.getAppFn.isConst then reduced else original

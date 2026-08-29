@@ -1263,7 +1263,7 @@ def Value.childAt : Value → PathElem → Option Value
     BC place projection has no rule for a folded ADT — `PlaceProj-Field-Cons`
     requires a constructor application and there is no `PlaceProj-Field-Adt` on
     the BC side — so every LLBCα path that mirrors a BC access satisfies this
-    (`PlaceEval.unfoldedPath`).  Auxiliary results that must rebuild BC typing
+    (`PlaceEval.unfoldedPath`). Auxiliary results that must rebuild BC typing
     information after walking a path take it as a side condition: for a folded
     ADT, `Value.WellFormed` constrains the fields by the *declared* field types
     (`HasType`), and that cannot be re-established from the layout information a
@@ -1363,7 +1363,7 @@ theorem Value.UnfoldedPath.write {w w' nt : Value} {P : PathElems}
         List.getElem?_set_self (by simpa using hi)
 
 /-- `Ω.UnfoldedPath π`: the environment path `π` never selects a field of a
-    folded ADT (see `Value.UnfoldedPath`).  This is the form in which the side
+    folded ADT (see `Value.UnfoldedPath`). This is the form in which the side
     condition travels through the simulation proofs, because a place evaluation
     resolves a variable before walking its projections. -/
 def Env.UnfoldedPath (Ω : Env) (π : Path) : Prop :=

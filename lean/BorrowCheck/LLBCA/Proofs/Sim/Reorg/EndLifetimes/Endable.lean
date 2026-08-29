@@ -88,7 +88,7 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
       simp only [BC.Value.Endable]
   | adt T αs τs ihs =>
       -- `AdtLftOk` only constrains a declared constraint whose *longer*
-      -- lifetime is pending.  Every lifetime argument of a frozen ADT is
+      -- lifetime is pending. Every lifetime argument of a frozen ADT is
       -- frozen, hence never pending, so the condition holds vacuously.
       simp only [BCValueAllFrozenDeep] at hfrozen
       simp only [BC.Value.Endable, BC.AdtLftOk]
@@ -394,7 +394,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
     Every clause of `Value.Endable` either repeats BC's clause on the projection
     (`mutBorrow`, `tuple`, the loans, `box`, a constructor application) or *is*
     BC's clause on the projection (`deadMutBorrow`, `cyclicMutBorrow`, a folded
-    ADT).  Well-formedness is needed only to know that an ADT value really
+    ADT). Well-formedness is needed only to know that an ADT value really
     carries a constructor index, which is what decides whether its projection is
     the constructor application or the folded ADT. -/
 theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}

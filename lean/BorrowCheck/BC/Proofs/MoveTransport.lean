@@ -5,17 +5,17 @@
   every forgettable type below `⊥⟨τ_b⟩`, and a bottom is moveable; `Subtype-Adt-
   Struct` unfolds a folded ADT (whose moveability is move-clause based) into a
   constructor application (whose moveability is field based), so a folded ADT with
-  no move clause can sit below a moveable constructor application.  There is no
+  no move clause can sit below a moveable constructor application. There is no
   sound *type-level* backward transport of moveability, so this module instead
   provides, per source head, an inversion of the trans-free subtyping mirror
   `SubtypeTF` (obtained from `Subtype.toTransFree`): from `SubtypeTF μ τ` with
   `τ.isMoveable`, it extracts either `Forgettable D Δ Γ false μ` or a structural
   certificate — for a tuple/constructor application, each field sits below some
   moveable type; for a loan, the lifetime is dead/empty and the inner type sits
-  below some moveable type.  The folded/unfolded asymmetry is harmless at the
+  below some moveable type. The folded/unfolded asymmetry is harmless at the
   LLBCα level, where an ADT value always carries its fields, so
   `LLBCA.hasType_isMoveable` folds a folded-ADT value to a constructor application
-  and consumes `Subtype.isMoveable_inv_cons`.  These are the only consumers.
+  and consumes `Subtype.isMoveable_inv_cons`. These are the only consumers.
 -/
 
 import BorrowCheck.BC.Proofs.SubtypeTransport
@@ -370,7 +370,7 @@ theorem Subtype.isMoveable_inv_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
 
 /-- **Constructor-application inversion.** A constructor application below a
     moveable type has, field by field, either a moveable super-type or a
-    forgettable field.  `hmem`/`hlenτ` feed `fieldTypes_isMoveable` in the
+    forgettable field. `hmem`/`hlenτ` feed `fieldTypes_isMoveable` in the
     `Subtype-Cons-Adt` case, where the moveable target is a folded ADT. -/
 theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {n : Nat}

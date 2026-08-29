@@ -10,24 +10,24 @@
   `SharedSubtype.substDeclTrans` from `BC.Proofs.VarianceTransport`, which in
   turn needs `WfVariance.substDeclShared` from `BC.Proofs.Variance` — and
   `Variance.lean` imports `BC.Proofs.Subtyping`, where the rest of the subtyping
-  theory lives.  Splitting them out is what breaks that cycle.
+  theory lives. Splitting them out is what breaks that cycle.
 
   Transitivity of *shared* subtyping is proved upstream, in
   `BC.Proofs.SharedTransitivity`.
 
   `Forgettable.of_subtype` recurses structurally on the subtyping derivation,
   through `Subtype.rec` — plain structural recursion, with no measure on the
-  compared values.  That matters because `Subtype-Adt-Struct` unfolds a
+  compared values. That matters because `Subtype-Adt-Struct` unfolds a
   structure into `𝒟`'s declared field types,
   which a declaration such as `struct T⟨X⟩ { (X, X, X) }` makes strictly larger
   than the ADT value they came from; recursing on the derivation instead
-  sidesteps that entirely.  Notably `Subtype-Adt-Struct` costs nothing here:
+  sidesteps that entirely. Notably `Subtype-Adt-Struct` costs nothing here:
   it unfolds the source at the source's *own* arguments `ᾱ`/`τ̄`, and the
   `Forgettable-Struct` rule we conclude with unfolds the value at its own
   arguments too, so both sit at the same instantiation and no
   substitution-transport across the ADT header (no `Forgettable.substDeclTrans`)
   is needed — unlike the `Subtype-Adt`/`Subtype-Cons-Adt` cases, where the two
-  unfoldings live at different instantiations.  Two things make the structural
+  unfoldings live at different instantiations. Two things make the structural
   recursion go through:
 
   * the motive is generalized over a weakening `Ctx.Le Γ Γ'`, which is what lets
@@ -52,7 +52,7 @@ theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v�
 by the second motive of `Forgettable.of_subtype`.
 
 Unlike a plain `SubtypeV`, it records the two one-sided transports separately,
-each guarded by the polarity that makes it available.  That is exactly the shape
+each guarded by the polarity that makes it available. That is exactly the shape
 of `SubstHdrT`, which is what lets the `Subtype-Adt` case feed
 `Forgettable.substDeclTrans` from the induction hypotheses at the rule's own
 type-argument premises. -/
@@ -72,7 +72,7 @@ set_option maxHeartbeats 2000000 in
 `Subtype-SharedBorrow-Dead-Right` and `Subtype-MutableLoan-Right` each carry a
 `Forgettable` premise on their *source*, and `Forgettable-MutableBorrow` and
 `-MutableBorrow-Endable` carry a subtyping premise between the borrow's current
-and promise types.  `Subtype-Trans` discharges the latter directly, so this
+and promise types. `Subtype-Trans` discharges the latter directly, so this
 statement is not mutually recursive with transitivity. -/
 theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {inside : Bool} {a b : Value}
@@ -249,7 +249,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hb2 with hT hα2 hτ2
           subst hT; subst hα2; subst hτ2; subst hτf2
           /- The target is forgettable through its *unfolded* fields, so the
-             source's own unfolding has to be compared against it.  Both come
+             source's own unfolding has to be compared against it. Both come
              from the same declared field types, at the two instantiations the
              `Subtype-Adt` header relates: `Forgettable.substDeclTrans` moves
              forgettability across that header. -/

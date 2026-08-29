@@ -8,15 +8,15 @@
   **Design (post cut-elimination).**  The transport recurses on the *trans-free*
   mirror `BC.SubtypeTF`, obtained from the incoming `BC.Subtype` by
   `Subtype.toTransFree` (cut elimination for `Subtype-Trans`, `BC/Proofs/
-  TransFree.lean`).  Because `SubtypeTF` has no `Subtype-Trans` constructor, the
+  TransFree.lean`). Because `SubtypeTF` has no `Subtype-Trans` constructor, the
   wrapper-materialising step that once forced a derivation-size measure is gone,
   and the recursion measure reverts to the pre-`b9fde8b` **target-type** measure
   `v.transportWork + bcValueWork τ'` (sequence form
-  `v.transportWork + bcListWork τs + τs.length`).  Every recursive call descends
+  `v.transportWork + bcListWork τs + τs.length`). Every recursive call descends
   to a strict subterm of the target (a field `ῡ_k` at `Subtype-Adt-Struct`, the
   loan/borrow inner type, …) or, at a virtual mutable loan, exposes it along its
   own stored chain, whose cost `Value.transportWork` already charges — so the
-  measure strictly decreases in every case.  No derivation-size budget
+  measure strictly decreases in every case. No derivation-size budget
   (`Value.SizedLe`) is needed.
 
   The result context `Γ'` is fixed up front so `AllValidLifetimes Γ'` is
@@ -98,7 +98,7 @@ noncomputable def Value.transportWork : Value → Nat
   | .var name v => 1 + sizeOf name + v.transportWork
   | .tuple vs => 2 + Values.transportWork vs + vs.length
   /- A concrete mutable loan carries no sub-value, so its stored future chain is
-     never traversed recursively and needs no per-element charge.  Charging only
+     never traversed recursively and needs no per-element charge. Charging only
      `bcListWork` makes appending a target type `τ'` to the chain cost exactly
      `bcValueWork τ'`, which is what the hidden-loan step of the transport
      spends. -/
@@ -179,7 +179,7 @@ end
 
 mutual
 /-- The number of *hard* pending obligations a value carries for `Alpha`:
-    exactly the occurrences `Value.NoHardPending` forbids.  It is defined here,
+    exactly the occurrences `Value.NoHardPending` forbids. It is defined here,
     next to `Value.NoHardPending`, because the backward transport's
     hard-obligation bound is stated with it. -/
 noncomputable def Value.hardCount
@@ -525,7 +525,7 @@ theorem Subtype.antiLoanSet {Δ : TyVarCtx} {Γ : LftCtx} {Λ Λ' : Finset LoanI
 
 /-- The single move a concrete mutable loan whose current lifetime is dead can
     always make: append the BC target type to its stored future chain and hide
-    it.  `Subtype-MutableLoan` permits the visibility flip to `false` precisely
+    it. `Subtype-MutableLoan` permits the visibility flip to `false` precisely
     because `Γ ⊢ dead(α)`, and `ToBc-MutLoan-Hidden` then converts the result to
     the bare appended view, so the resulting BC image is exactly `τ'`.
 
@@ -570,9 +570,9 @@ private theorem hideMutLoanStep {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     ⟨hwf.1, fun _ => hdead, hseq, hwf.2.2.2.1, hwfAll⟩,
     ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hallAll⟩⟩
 
-/-- The cyclic counterpart of `hideMutLoanStep`.  A cyclic mutable loan stores
+/-- The cyclic counterpart of `hideMutLoanStep`. A cyclic mutable loan stores
     no value either, so the same move applies: append the BC target type to the
-    stored chain and hide the loan.  Its current lifetime is optional, so the
+    stored chain and hide the loan. Its current lifetime is optional, so the
     deadness hypothesis is stated at `BC.LftDead Γ α` directly. -/
 private theorem hideCyclicMutLoanStep {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {Λ : Finset LoanId} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
@@ -930,7 +930,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               | cyclicMutBorrow hv htype =>
                   /- A cyclic mutable borrow carries its own — necessarily dead
                      — lifetime, so BC's `Subtype-MutableBorrow` step is
-                     mirrored **in place** by `Subtype-CyclicMutableBorrow`.  No
+                     mirrored **in place** by `Subtype-CyclicMutableBorrow`. No
                      `deadMutBorrow` wrapper is needed, hence no `Forgettable`
                      premise and no `τ_c ≤ τ_p` obligation. -/
                   injection htype with hαeq hpeq hceq
@@ -1190,7 +1190,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               | cyclicMutLoanVisible hv htype =>
                   /- A cyclic mutable loan's current lifetime is already
                      optional, so — unlike a concrete one — it can be retargeted
-                     in place at `∅`.  The split is therefore on liveness of the
+                     in place at `∅`. The split is therefore on liveness of the
                      target, not on its shape: at a *live* target the loan stays
                      visible; at a dead one it is hidden and rewrapped as a fake
                      mutable loan, exactly as in the concrete case. -/
@@ -2167,7 +2167,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                        values `v̄`, so `transportWork v'` differs from
                        `transportWork v` only in the type-argument lists
                        `β̄', τ̄''` (vs `β̄, τ̄'`), which are subterms of the target
-                       type `τ' = T⟨β̄'⟩⟨τ̄''⟩`.  The target-type charge
+                       type `τ' = T⟨β̄'⟩⟨τ̄''⟩`. The target-type charge
                        `bcValueWork τ'` therefore dominates the growth: recursing
                        on a trans-free derivation removed the `Subtype-Trans`
                        intermediate whose unbounded `bcValueWork m` sank this
@@ -2554,17 +2554,17 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
               | _ => simp_all [BC.Literal.Val.toType]
           | adtStruct hsource htarget hlen1 hhdr hftypes hlenυ hfields =>
               /- `Subtype-Adt-Struct` unfolds the source ADT `T⟨ᾱ⟩⟨τ̄⟩` into the
-                 constructor `Cons(T, 0, ᾱ', τ̄', ῡ)`.  The source LLBCα value is
+                 constructor `Cons(T, 0, ᾱ', τ̄', ῡ)`. The source LLBCα value is
                  a folded `.adt T (some 0) false … ᾱ τ̄ vs` (via `ToBc-Adt`, whose
                  well-formedness and `𝒟[T].constructors.length = 1` pin the index
-                 to `0`).  Retargeting field `i` from its conversion `μ_i` to
+                 to `0`). Retargeting field `i` from its conversion `μ_i` to
                  `ῡ_i` runs along the composite `μ_i ≤ 𝒟[T].fieldTypes 0 ᾱ τ̄ [i]
                  ≤ ῡ_i`: the first leg is the field's `HasType` derivation (from
                  the value's well-formedness), the second is the rule's own field
-                 premise.  Both start at the *source* arguments, so the two legs
+                 premise. Both start at the *source* arguments, so the two legs
                  compose by `Subtype-Trans` with no variance transport; the
                  composite is normalised trans-free by `Subtype.toTransFree`
-                 before the field recursion.  Since the retargeted field lands at
+                 before the field recursion. Since the retargeted field lands at
                  `ῡ_i`, a strict subterm of the target `Cons(T, 0, ᾱ', τ̄', ῡ)`,
                  the target-type charge `bcValueWork` drops and no
                  derivation-size budget is needed. -/
@@ -2864,9 +2864,9 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
     exact ⟨v', hseq', hto', hwf', hvalid', hclean'⟩
 /-- Transport a single BC subtyping step back to LLBCα.
 
-    `Γ'` is the context the *result*'s lifetimes must be valid in.  It is fixed
+    `Γ'` is the context the *result*'s lifetimes must be valid in. It is fixed
     up front so the result's `AllValidLifetimes Γ'` is available in every case;
-    the intended instance is `Γ = Γ₀.killSet Alpha`, `Γ' = Γ₀`.  The transport
+    the intended instance is `Γ = Γ₀.killSet Alpha`, `Γ' = Γ₀`. The transport
     recurses on the **trans-free** mirror `BC.SubtypeTF` obtained from the
     incoming `BC.Subtype` by `Subtype.toTransFree` (cut elimination), so the
     measure can be the target-type-based `transportWork + bcValueWork τ'`. -/

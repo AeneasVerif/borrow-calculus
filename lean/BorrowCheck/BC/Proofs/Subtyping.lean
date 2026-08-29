@@ -88,14 +88,14 @@ theorem Value.induct {motive : Value → Prop}
 /-! ### Reflexivity
 
 `Subtype` has no reflexivity *rule*: the only reflexive axioms are
-`Subtype-Literal` and `Subtype-Var`, at the leaves.  General reflexivity is
+`Subtype-Literal` and `Subtype-Var`, at the leaves. General reflexivity is
 recovered here as a theorem, by induction on the type, so the 'refl' spelling
 stays available to every downstream proof.
 
 Confining reflexivity to the leaves is what makes derivation *size* a usable
-measure.  A general reflexivity axiom would derive `τ ≤ τ` in one step however
+measure. A general reflexivity axiom would derive `τ ≤ τ` in one step however
 large `τ` is, so two derivations differing only in the types stored inside a
-`⊥` could have wildly different sizes.  With the axioms at the leaves, any such
+`⊥` could have wildly different sizes. With the axioms at the leaves, any such
 pair is structurally identical node for node — `Subtype-Bot` never inspects the
 stored type beyond `Compat`, which is shape-based. -/
 
@@ -288,7 +288,7 @@ def Value.adtArity : Value → Option (String × Nat × Nat)
   | _ => none
 
 /-- The ADT identity of the target of a subtyping step is inherited by its
-source.  Every rule either keeps both sides' identities equal, or gives the
+source. Every rule either keeps both sides' identities equal, or gives the
 target no identity at all — no rule can *create* one, which is what makes the
 `Subtype-Trans` case go through. -/
 theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -399,7 +399,7 @@ theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; trivial
 
 /-- Inverting an ADT-to-ADT subtyping step: the type name and both argument
-    arities are preserved.  With `Subtype-Trans` in the judgement the derivation
+    arities are preserved. With `Subtype-Trans` in the judgement the derivation
     may run through arbitrary intermediate values, so this reads the arities off
     the invariant of `Subtype.adtArity_target` instead of off a single rule.
     This is what lets a well-formedness proof transport the declared arity from
@@ -484,7 +484,7 @@ theorem Compat.consFold {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
 
 Well-formedness is genuinely needed: `Value.shape` erases the constructor index and the
 fields of a constructor application, so two constructor applications of the same ADT
-always have the same shape even when their fields disagree.  `Value.WellFormed` pins the
+always have the same shape even when their fields disagree. `Value.WellFormed` pins the
 fields down: it requires them to be compatible with the field types the constructor
 declares, which is exactly what makes the folded ADT a faithful stand-in for a
 constructor application.
@@ -496,7 +496,7 @@ are peeled off the left with the corresponding constructors and off the right vi
 shape equality pins down. -/
 theorem Compat.ofShape {D : DeclCtx} {Δ : TyVarCtx} : ∀ {v₀ v₁ : Value},
     v₀.WellFormed D Δ → v₁.WellFormed D Δ → v₀.shape = v₁.shape → Compat D v₀ v₁
-  -- A constructor application is folded into the ADT it belongs to.  Both sides have
+  -- A constructor application is folded into the ADT it belongs to. Both sides have
   -- the same shape as that ADT, so `h` is reused unchanged.
   | .cons _ _ _ _ υs, _, h₀, h₁, h => by
       have hsz : 0 < sizeOf υs := by cases υs <;> simp +arith
@@ -657,7 +657,7 @@ theorem Compat.shrLoan_left {D : DeclCtx} {α : Option Lifetime} {τ τ' : Value
   Compat.trans (Compat.symm (Compat.shrLoan rfl (Compat.refl rfl))) h
 
 /-- Shared subtyping preserves shapes: if `Γ ⊢ v₀ ≤ˢ v₁` then `v₀` and `v₁` have the
-same shape.  Unlike `SharedSubtype.toCompat` this needs no well-formedness, because
+same shape. Unlike `SharedSubtype.toCompat` this needs no well-formedness, because
 shapes are `𝒟`-free. -/
 theorem SharedSubtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
     (h : SharedSubtype D Δ Γ v₀ v₁) : v₀.shape = v₁.shape := by
@@ -745,7 +745,7 @@ theorem SharedSubtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ 
   case invariant => intro _ _ _ _ _ ih _; exact ih
 
 /-- Subtyping preserves shapes: if `Γ ⊢ v₀ ≤ v₁` then `v₀` and `v₁` have the same
-shape.  Unlike `Subtype.toCompat` this needs no well-formedness, because shapes are
+shape. Unlike `Subtype.toCompat` this needs no well-formedness, because shapes are
 `𝒟`-free. -/
 theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
     (h : Subtype D Δ Γ v₀ v₁) : v₀.shape = v₁.shape := by
@@ -1805,10 +1805,10 @@ theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a
 
 `Subtype-Trans` lets a derivation run through arbitrary intermediate values, so a
 target of a given shape does not pin down the shape of the source by a single
-rule.  What survives is: the source reduces to that shape after *peeling dead
-loans*.  `DeadLoanPeel` names that reduction and `Subtype.box_right_peel` is the
+rule. What survives is: the source reduces to that shape after *peeling dead
+loans*. `DeadLoanPeel` names that reduction and `Subtype.box_right_peel` is the
 resulting inversion principle for a boxed target — the transitivity-stable
-alternative to a bare `cases` on the derivation.  It has no consumer inside BC;
+alternative to a bare `cases` on the derivation. It has no consumer inside BC;
 it is the shape the LLBCα inversions in `LLBCA.Proofs.Sim.TypeInversion` are
 built on. -/
 
@@ -1832,7 +1832,7 @@ theorem DeadLoanPeel.eq_of_not_loan {Γ : LftCtx} {v w : Value}
 
 /-- **Inverting a subtyping step whose target peels to a box.**
 
-The source peels to a box too, and the two contents are related.  The statement
+The source peels to a box too, and the two contents are related. The statement
 is generalized over a weakening `Ctx.Le Γ Γ'` so that `Subtype-MutableLoan-Right`,
 whose premise lives at `Γ.kill α`, can re-enter at the ambient context. -/
 theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

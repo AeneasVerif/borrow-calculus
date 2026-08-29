@@ -555,14 +555,14 @@ theorem BC.Value.AllValidLifetimes.not_mem_lifetimes {Γ : BC.LftCtx}
 
 `BC.addLiveBoth` cannot be proved with the types held fixed: `Subtype-Trans`
 introduces an intermediate type out of thin air, and nothing forces that
-intermediate to avoid the lifetime `α` that is about to be revived.  A
+intermediate to avoid the lifetime `α` that is about to be revived. A
 derivation of `Γ ⊢ τ₀ ≤ τ₁` with `α`-free endpoints may perfectly well go
 through `α` — and every step that did so used `Γ ⊢ dead(α)`, which reviving `α`
 destroys.
 
 The repair is the one `KillRel` was built for: prove the statement for types
 from which `α` has been *erased*, and let the `Subtype-Trans` case erase its own
-intermediate.  The public wrappers recover the original statement because
+intermediate. The public wrappers recover the original statement because
 erasure is the identity on `α`-free types.
 
 `BC.LftCtx.without α` is the context that keeps every lifetime but `α` alive,
@@ -1397,7 +1397,7 @@ set_option maxHeartbeats 1000000 in
 
     A derivation may go through `α` even when its endpoints do not mention it —
     through `Subtype-Trans`'s intermediate, or through a `Lft-Dead` premise on
-    `α` itself.  Erasing `α` from every type removes both: what was justified by
+    `α` itself. Erasing `α` from every type removes both: what was justified by
     `Γ ⊢ dead(α)` is justified by `Lft-Empty-Dead` after erasure. -/
 private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx} {α : Lifetime}
     {a b : BC.Value} (hD : D.WellFormed) (h : BC.Subtype D Δ.toBC Γ a b) :
@@ -2486,9 +2486,9 @@ theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- **Dropping a mutable loan on the source of a shared subtyping.**
 
 `SharedSubtype-MutableLoan-Right` makes `τ ≤ˢ mut_loan α τ` derivable, so this is
-morally an instance of transitivity.  It is proved instead by recursion on the
+morally an instance of transitivity. It is proved instead by recursion on the
 target, because `SharedSubtype.trans` needs the source to be well formed and the
-callers below only carry lifetime validity.  Only
+callers below only carry lifetime validity. Only
 `SharedSubtype-MutableLoan-Right` and `-SharedLoan-Right` recurse, and both strip
 a constructor off the target. -/
 theorem BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
@@ -2585,7 +2585,7 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
       subst hty
       simp only [Value.AllValidLifetimes] at hv
       /- `SharedSubtype-Adt`'s header premise is a context-free `BC.Compat`,
-         so it needs no transport to the extended context.  Each declared
+         so it needs no transport to the extended context. Each declared
          field type is live because the target's own arguments are. -/
       refine .adt rfl rfl hcompat hidx hm hfield hlen (fun k hk hk' => ?_)
       exact ih k hk hk' hfreshΓ hfreshΓ'

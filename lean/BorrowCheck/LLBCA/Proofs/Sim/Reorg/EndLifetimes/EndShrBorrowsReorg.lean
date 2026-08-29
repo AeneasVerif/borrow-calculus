@@ -245,7 +245,7 @@ theorem ShrValueEnd.adt
   simpa only [hself] using hwrapped
 
 /-- Rewrites every component of a value's list of children, one `ShrValueEnd`
-    step at a time.  `mk` rebuilds the enclosing value from its children and
+    step at a time. `mk` rebuilds the enclosing value from its children and
     `hstep` is the corresponding single-child congruence rule (`ShrValueEnd.tuple`
     for tuples, `ShrValueEnd.adt` for ADTs). -/
 private theorem ShrValueEnd.list_map_aux

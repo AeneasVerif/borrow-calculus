@@ -724,9 +724,9 @@ theorem MutRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
 
     `PlaceProj-CyclicMutableLoan` jumps to the content of the matching cyclic
     mutable borrow and carries no capability guard, so the unconditional
-    root-locality statement is false.  The jump is however always
+    root-locality statement is false. The jump is however always
     *visible in the resulting path*: the recursive evaluation restarts at
-    `π_b ++ [cycle]`, so `cycle` occurs in `π'`.  Callers whose path is the
+    `π_b ++ [cycle]`, so `cycle` occurs in `π'`. Callers whose path is the
     image `ι(Π)` of a BC path discharge the second disjunct with
     `BC.PathElems.cycle_not_mem_toLLBCA`: `cycle` is not in the image of `ι`. -/
 theorem place_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
@@ -1346,7 +1346,7 @@ private theorem reloc_in_loan {Ω : Env} {v w0 w' r : Value}
   reloc_in_simple hlook hreadV hwrite (loanId_notDescendable hid) hread
 
 /-- Pull a mutable-borrow read (ordinary or cyclic) in the relocated environment
-    back to the source environment.  The ordinary case may have to change the
+    back to the source environment. The ordinary case may have to change the
     borrow's current value (the moved-out region may sit inside it), which is why
     only the identifier is preserved. -/
 private theorem reloc_in_borrow {Ω : Env} {v w0 w' r : Value}
@@ -1538,7 +1538,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pl
 /-- **WF-CYCLE survives moving out of a `cycle`-free place.**
 
     The moved value is relocated to a fresh anonymous binding and the place is
-    overwritten.  Because the place path mentions no `cycle` step, no cyclic
+    overwritten. Because the place path mentions no `cycle` step, no cyclic
     mutable loan can be separated from its borrow: the loan either stays inside
     the moved value together with its borrow, or stays put together with it. -/
 theorem Env.ClosedCycles.movePlace {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}

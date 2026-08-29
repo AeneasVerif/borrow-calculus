@@ -112,8 +112,8 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
 
 `Env.ClosedCycles` requires the matching cyclic mutable borrow to sit at a path
 of which the loan's path is an *extension* — in particular at the same binding
-position.  So the predicate never relates two bindings, and it is equivalent to
-a purely value-local statement about every bound value.  That equivalence is
+position. So the predicate never relates two bindings, and it is equivalent to
+a purely value-local statement about every bound value. That equivalence is
 what makes the `Env.consAnon` / `Env.consAnonList` bookkeeping of operand
 evaluation trivial. -/
 
@@ -440,7 +440,7 @@ theorem Env.ClosedCycles.tail_consAnonList {Ω : Env} : ∀ {held : List Value},
 /-- **Reading after a write**, in general position: the read is either disjoint
     from the written path (and so unaffected), or it goes through the written
     path (and lands inside the new value), or it stops strictly above it (and so
-    sees the rewritten ancestor).  `writeBot_readI` in `Sim/MoveReloc.lean` is
+    sees the rewritten ancestor). `writeBot_readI` in `Sim/MoveReloc.lean` is
     the `⊥`-specialised version of this. -/
 theorem Value.write_readI {w nv w' r : Value} {Pi R : PathElems}
     (hwrite : Write w Pi nv w') (hread : Read w' R r) :
@@ -474,7 +474,7 @@ theorem Value.write_readI {w nv w' r : Value} {Pi R : PathElems}
 
 A cyclic mutable borrow's retained value can only be entered through a `cycle`
 projection, so a path that never mentions `cycle` neither escapes from nor
-enters a cyclic pair.  Both lemmas below are consequences of that single fact,
+enters a cyclic pair. Both lemmas below are consequences of that single fact,
 packaged as the prefix arithmetic of `cycleFree_prefix`. -/
 
 /-- If `A ++ [cycle]` sits inside `Pi ++ Q` and `Pi` mentions no `cycle`, then

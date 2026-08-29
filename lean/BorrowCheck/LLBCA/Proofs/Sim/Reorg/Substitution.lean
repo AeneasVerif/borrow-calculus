@@ -665,7 +665,7 @@ theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
   | invariant _ _ ih ih' => exact .invariant ih ih'
 
 /-- `Subtype`, `SubtypeV` and `Forgettable` are mutually inductive, so this is a
-    *structural* induction on the derivation.  A `sizeOf`-based measure would not
+    *structural* induction on the derivation. A `sizeOf`-based measure would not
     do: `Subtype-Cons-Adt` and `Subtype-Adt-Struct` compare the field values
     against the instantiated declared field types, whose size comes from `𝒟` and
     is unrelated to either compared value.
@@ -1376,7 +1376,7 @@ private theorem Values.Frozen.get
         | zero => exact h.1
         | succ i => exact ih h.2 i (by simpa using hi)
 
-/-- The LLBCα counterpart of `BCValueAllFrozenDeep.substLifetimes`.  It is stated
+/-- The LLBCα counterpart of `BCValueAllFrozenDeep.substLifetimes`. It is stated
     as a `Frozen`-preservation rather than a syntactic equality because
     `frozen_value` puts no constraint on bottom annotations, which `subst` does
     rewrite. -/

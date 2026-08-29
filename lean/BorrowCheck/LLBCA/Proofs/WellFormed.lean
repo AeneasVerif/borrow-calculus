@@ -59,7 +59,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → 
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
   | .cyclicMutLoan vis _ α τ_f τs =>
       /- The cyclic loan has no initial lifetime: the borrow it belongs to has
-         already ended.  As for an ordinary mutable loan, hiding it from BC is
+         already ended. As for an ordinary mutable loan, hiding it from BC is
          only allowed while its current lifetime is dead. -/
       (vis = false → BC.LftDead Γ α) ∧
       subtypeSequence D Δ Γ τ_f τs ∧
@@ -68,14 +68,14 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → 
   | .cyclicMutBorrow _ β τ_p τ_c v =>
       /- Only compatibility: `Subtype-CyclicMutableBorrow` moves `τ_p` and `τ_c`
          to arbitrary *compatible* types, so no subtyping relation between them
-         is preserved.  The typing link is cross-value and lives in
+         is preserved. The typing link is cross-value and lives in
          `Env.WellFormed.cmbToCml`: `v` is typed at the matching cyclic mutable
          loan's base future type. -/
       BC.Compat D τ_p τ_c ∧
       BC.LftDead Γ β ∧
       /- Subtyping, not mere compatibility: `Subtype-CyclicMutableBorrow` moves
          `τ_c` covariantly and leaves `v` alone, so `v.toBC ≤ τ_c ≤ τ'_c`
-         survives the step.  Note this subsumes the `CompatType` conjunct that
+         survives the step. Note this subsumes the `CompatType` conjunct that
          the mutable-borrow clause above carries. -/
       HasType D Δ Γ v τ_c ∧
       v.WellFormed D Δ Γ ∧
@@ -394,7 +394,7 @@ theorem HasType.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ : BC.Valu
 
 /-- Typing descends along a BC subtyping step into the *source*: if `target`'s
     BC image is below `source`'s and `source` is typed at `τ`, then so is
-    `target`.  This is the shape every end-transform takes — the rewritten value
+    `target`. This is the shape every end-transform takes — the rewritten value
     is a BC subtype of the value it replaces — so it is what carries
     `Value.WellFormed`'s `HasType` conjuncts through a write. -/
 theorem HasType.ofSubtypeBack {Δ : TyVarCtx} {Γ : LftCtx}
@@ -855,7 +855,7 @@ theorem subtypeSequence.prefixLatest {Δ : TyVarCtx} {Γ : LftCtx} {τ_f : BC.Va
   | nil => exact subtypeSequence.baseToLatest hD hwf h
   | cons τ τs ih => exact ih ((h.1.wellFormed_iff hD).mp hwf) h.2
 
-/-- The shape of the latest future is the shape of the base type.  Unlike
+/-- The shape of the latest future is the shape of the base type. Unlike
 `subtypeSequence.baseToLatest` this needs no well-formedness, because shapes are
 `𝒟`-free. -/
 theorem subtypeSequence.latestFuture_shape {Δ : TyVarCtx} {Γ : LftCtx} {τ_f : BC.Value}
@@ -1488,9 +1488,9 @@ theorem virtualMutLoan_wf_view {Δ : TyVarCtx} {Γ : LftCtx}
 /-! ### The lifetime-context-independent part of `Value.WellFormed`
 
 `Value.WellFormed` records, at every node, that the BC types the value carries
-are well formed in BC.  Those conjuncts do not mention the lifetime context,
+are well formed in BC. Those conjuncts do not mention the lifetime context,
 whereas the surrounding definition does (through `BC.LftLe`, `BC.LftDead`,
-`HasType` and `Frozen`).  The `EndLifetimes` transport lemmas recurse
+`HasType` and `Frozen`). The `EndLifetimes` transport lemmas recurse
 through rules such as `SharedSubtype-MutableLoan-Right` that *shrink* the
 lifetime context, so they cannot carry `Value.WellFormed` itself; they carry
 this projection instead. -/

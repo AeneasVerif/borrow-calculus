@@ -241,7 +241,7 @@ private theorem latestFuture_end
 /-- **Ending a lifetime group preserves well-formedness of the BC conversion.**
 
 `Value.WellFormed.toBC` says the conversion of a well-formed LLBCα value is a
-well-formed BC type; this says that property survives `EndValue`.  Together they
+well-formed BC type; this says that property survives `EndValue`. Together they
 let the `CompatType` transport lemmas below assume only that the *source* LLBCα
 value is well formed, rather than taking BC well-formedness of the ended value
 and the ended type as extra hypotheses. -/
@@ -1117,7 +1117,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
           rename_i T₀ αs₀ τs₀ τs'₀
           /- Ending lifetimes on the *target* field types `(fieldTypes m αs₀ τs₀)`
              requires a `SubstWfOk`, hence the well-formedness of the BC target
-             `.adt T₀ αs₀ τs₀`.  That fact is one-sided and is supplied by the
+             `.adt T₀ αs₀ τs₀`. That fact is one-sided and is supplied by the
              theorem's `hwfτ` hypothesis. -/
           have hwfTgt : BC.Value.WellFormed D Δ.toBC (.adt T₀ αs₀ τs₀) := hwfτ
           have hwfTgt' :=

@@ -12,7 +12,7 @@ The measure is `Env.cmbCount`, the number of cyclic mutable borrows
 (`CmbCount.lean`): the step destroys the dissolved borrow and writes back a
 value obtained from its retained value by subtyping, and **no subtyping step
 ever creates a cyclic mutable borrow** (`subtypedValSequence.cmbCount_le`), so
-the count falls by at least one.  `Ω.loanSet.card` would *not* do: the backward
+the count falls by at least one. `Ω.loanSet.card` would *not* do: the backward
 transport mints fresh shared-loan identifiers. -/
 
 namespace BorrowCheck.LLBCA
@@ -188,7 +188,7 @@ theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
 /-- **W8** — the phase-3 loop: dissolve broken cycles until there are none.
 
     `Nat.strong_induction_on` on `Env.cmbCount`, branching on
-    `Env.ClosedCycles`.  No ordering discipline is needed: it does not matter
+    `Env.ClosedCycles`. No ordering discipline is needed: it does not matter
     whether a dissolve breaks further cycles, because the measure falls
     regardless. -/
 theorem Env.dissolveRun {Δ : TyVarCtx}

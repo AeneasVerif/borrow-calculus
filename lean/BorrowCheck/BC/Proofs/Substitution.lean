@@ -502,7 +502,7 @@ theorem SubstOk.kill {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
 
     `Subtype`, `SubtypeV` and `Forgettable` form one mutual family, so their
     recursors take the *same* minor premises but each returns only its own
-    motive.  Transporting a `Subtype` and transporting a `Forgettable` through a
+    motive. Transporting a `Subtype` and transporting a `Forgettable` through a
     declaration's instantiation therefore need identical case analyses; this
     macro holds them once so the two theorems below can each apply their own
     recursor without duplicating ~250 lines of proof. -/

@@ -16,9 +16,9 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
     SharedSubtypeVT D Δ Γ v τ' := by
   /- **Termination.** `SharedSubtype-Adt`'s field premises force the recursion to
      compose a field value with a BC step through a *computed field type*, whose
-     size is not bounded by `sizeOf v + sizeOf τ + sizeOf τ'`.  What does strictly
+     size is not bounded by `sizeOf v + sizeOf τ + sizeOf τ'`. What does strictly
      decrease in those cases is the value `v` (the field `vs[k]` is a subterm of
-     `v`).  So the primary measure is `sizeOf v`: `keyInner` runs the whole case
+     `v`). So the primary measure is `sizeOf v`: `keyInner` runs the whole case
      analysis for a fixed `v`, using the outer hypothesis `ihv` for every recursion
      that strictly shrinks `v`, and an inner induction on `sizeOf τ + sizeOf τ'`
      only for the two value-preserving `…-Right` steps
@@ -942,7 +942,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
                    lifetime/type-argument premises (`hlenα`, `hlft`, `hlenτ`,
                    `hargs`), which `TypeDecl.fieldTypes_sharedSubtype` turns into a
                    BC shared subtyping between the field types at the two argument
-                   tuples.  Composing `SharedSubtype-Adt`'s own field premises
+                   tuples. Composing `SharedSubtype-Adt`'s own field premises
                    (`hfields`, at the intermediate arguments) with those field
                    steps through `ihv` (on the strictly smaller `vs[k]`) supplies
                    the field premises at the target arguments. -/
@@ -1157,7 +1157,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | cons hv hτ hcompat hlenv hfieldsv =>
                 /- Compose the LLBCα field premises `vs[k] ≤ˢ υs[k]` with the BC
                    `SharedSubtype-Cons-Adt` field steps `υs[k] ≤ τf[k]` via `ihv`
-                   (on the strictly smaller field value `vs[k]`).  The rebuilt
+                   (on the strictly smaller field value `vs[k]`). The rebuilt
                    `SharedSubtype-Adt` needs a compatibility header at the target
                    arguments: compose `SharedSubtype-Cons`'s own compatibility
                    header with the compatibility read off the BC step. -/
@@ -1255,17 +1255,17 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx}
             | adt hv hτ hcompatv hidxv hmv hfieldTypesv hlenv hfieldsv =>
                 /- `SharedSubtype-Adt` carries its field premises `hfieldsv`
                    (`vs[k] ≤ˢ (fieldTypes m ᾱ' τ̄')[k]`), instantiated at the target
-                   ADT's arguments.  `Adt-Struct` forces a single constructor
+                   ADT's arguments. `Adt-Struct` forces a single constructor
                    (`hone`), so `m = 0` and those field types are exactly the
                    `Adt-Struct` field types read by `hfields` (`(fieldTypes 0 …)[k]
-                   ≤ υs[k]`).  Composing the two pointwise through `ihv` closes the
+                   ≤ υs[k]`). Composing the two pointwise through `ihv` closes the
                    `SharedSubtype-Cons` field premises. -/
                 injection hτ
                 subst_vars
                 obtain rfl := Nat.lt_one_iff.mp (hone ▸ hmv)
                 /- The rebuilt `SharedSubtype-Cons` header is `SharedSubtype-Adt`'s
                    own compatibility premise composed with the compatibility read
-                   off the BC `SharedSubtype-Adt-Struct` step's header.  Both are
+                   off the BC `SharedSubtype-Adt-Struct` step's header. Both are
                    between ADT headers, and compatibility is transitive, so the
                    span closes -- which it does not for an ordering premise. -/
                 have hwfMid := (BC.Compat.wellFormed_iff hD hcompatv).mp hwf.2.2

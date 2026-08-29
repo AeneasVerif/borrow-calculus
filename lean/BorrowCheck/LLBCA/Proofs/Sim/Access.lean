@@ -31,7 +31,7 @@ private theorem BC.Values.AllValidLifetimes.of_getElem?
     A cyclic mutable loan lies inside its own cyclic mutable borrow, and a
     cyclic mutable borrow's retained value is hidden from BC (`Value.toBC` maps
     it to a plain mutable borrow), so it can only be entered through a `cycle`
-    projection.  Any path that avoids `cycle` therefore cannot end on a cyclic
+    projection. Any path that avoids `cycle` therefore cannot end on a cyclic
     mutable loan — which is what makes the hidden-cyclic alternative of the
     `ToBC` inversions refutable *here*, where the concrete-loan refutation
     (dead vs. live) fails because a cyclic loan's lifetime is optional. -/

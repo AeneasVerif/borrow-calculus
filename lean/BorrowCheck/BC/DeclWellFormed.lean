@@ -245,7 +245,7 @@ def TypeDecl.lftCtx (T_d : TypeDecl) : LftCtx :=
 
     The variance condition is the moveability counterpart of the one in
     `TypeDecl.WfForgettable`, and is there for the same reason: it is what lets
-    moveability travel backwards along `Subtype-Adt`.  At a contravariant
+    moveability travel backwards along `Subtype-Adt`. At a contravariant
     selected parameter the clause premise would have to travel the *wrong* way,
     since `Subtype-Adt` compares a contravariant argument the other way round. -/
 def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
@@ -262,7 +262,7 @@ def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
     parameter the clause selects must be declared covariant or invariant.
 
     The variance condition is what gives `Subtype.forgettable_left` — if a
-    supertype may be forgotten then so may the type itself.  At a contravariant
+    supertype may be forgotten then so may the type itself. At a contravariant
     selected parameter the clause premise of `Forgettable-Adt` would have to
     travel the *wrong* way along `Subtype-Adt`. -/
 def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
@@ -280,7 +280,7 @@ mutual
 
 /-- `wf_endable(𝒟, Δ, Γ, T_d, τ)`.
 
-    `T_d` is the *enclosing* declaration whose field type is being checked.  It
+    `T_d` is the *enclosing* declaration whose field type is being checked. It
     stays fixed through the recursion — every type reached is written in `T_d`'s
     scope — and is consulted at a type-variable leaf. -/
 @[typst "pwfendable" [true, true, true, true, true] false]
@@ -288,7 +288,7 @@ def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
     Value → Prop
   | .lit _ => True
   -- Reaching a type variable in a position that ending has to explore is only
-  -- legitimate when `T_d` declares that parameter endable.  This is what makes
+  -- legitimate when `T_d` declares that parameter endable. This is what makes
   -- `Value.Endable`'s ADT case sound in ignoring the arguments a declaration's
   -- `end` clause does not select: no declared field can put a non-selected
   -- parameter where ending would have to look.
@@ -313,9 +313,9 @@ def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
   -- The constraint-entailment conjunct is what makes endability stable under
   -- unfolding a declaration: `Value.Endable` at an ADT node requires
   -- `AdtLftOk`, i.e. exactly that the *instantiated* declared constraints hold
-  -- in the ambient context.  Without it, a declaration could hold a field whose
+  -- in the ambient context. Without it, a declaration could hold a field whose
   -- type is an ADT imposing constraints that the enclosing declaration never
-  -- promises, and the field type of an endable ADT would not be endable.  See
+  -- promises, and the field type of an endable ADT would not be endable. See
   -- `BorrowCheck/BC/Proofs/Counterexamples.lean`.
   --
   -- This is the entailment of `AdtLftForgettable` (`BC/Subtyping.lean`), but
@@ -328,10 +328,10 @@ def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
         LftLe Γ ((D.lookup U).lftArg αs c.shorter)
           ((D.lookup U).lftArg αs c.longer)) ∧
       /- The declaration-level image of `Value.Endable`'s own forgettability
-         conjunct.  `Forgettable-Adt` requires the forget-constrained type
+         conjunct. `Forgettable-Adt` requires the forget-constrained type
          arguments of an ADT to be forgettable; endability of a *use* of `U`
          therefore requires it too, and instantiating this field type has to
-         reproduce it (`WfEndable.substDecl`).  Like the entailment above it is
+         reproduce it (`WfEndable.substDecl`). Like the entailment above it is
          unguarded here — the guard belongs at the use site, while a declaration
          must promise exactly what its own fields need. -/
       ∀ C, (D.lookup U).forget = some C →
@@ -346,10 +346,10 @@ def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
         LftLe Γ ((D.lookup U).lftArg αs c.shorter)
           ((D.lookup U).lftArg αs c.longer)) ∧
       /- The declaration-level image of `Value.Endable`'s own forgettability
-         conjunct.  `Forgettable-Adt` requires the forget-constrained type
+         conjunct. `Forgettable-Adt` requires the forget-constrained type
          arguments of an ADT to be forgettable; endability of a *use* of `U`
          therefore requires it too, and instantiating this field type has to
-         reproduce it (`WfEndable.substDecl`).  Like the entailment above it is
+         reproduce it (`WfEndable.substDecl`). Like the entailment above it is
          unguarded here — the guard belongs at the use site, while a declaration
          must promise exactly what its own fields need. -/
       ∀ C, (D.lookup U).forget = some C →
@@ -386,7 +386,7 @@ def TypeDecl.WfLftConstraints (D : DeclCtx) (T_d : TypeDecl) : Prop :=
 /-! ### Well-formed constructors -/
 
 /-- The bare type-variable context of a declaration: only the type variables it
-    binds, with no constraint.  `Value.WellFormed` only ever looks at the names,
+    binds, with no constraint. `Value.WellFormed` only ever looks at the names,
     so the moveability and forgettability clauses that `TypeDecl.tyVarCtx` adds
     are not needed here. -/
 def TypeDecl.boundTyVarCtx (T_d : TypeDecl) : TyVarCtx :=

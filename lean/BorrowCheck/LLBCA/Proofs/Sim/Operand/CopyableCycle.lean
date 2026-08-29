@@ -9,16 +9,16 @@
   The argument does **not** go through `BC.Copyable`: the step
   "`Subtype σ τ` + `Copy τ τ'` ⟹ `σ` is copyable" is *false* for `BC.Copyable`,
   because `Subtype-MutableLoan-Dead-Left` puts a non-copyable `mut_loan` below a
-  copyable type.  It goes through `BC.Value.CopyableD`
+  copyable type. It goes through `BC.Value.CopyableD`
   (`BorrowCheck/BC/Proofs/CopyTransport.lean`), which is copyability relaxed so
   that it transports *down* a subtyping — `BC.Subtype.copyableD` and
   `BC.SharedSubtype.copyableD` — with no frozenness hypothesis.
 
   The core lemma is `noIndirection_of_copyableD`: a value whose BC view is
-  `CopyableD` has nothing behind an indirection.  Every recursive `Read` case
+  `CopyableD` has nothing behind an indirection. Every recursive `Read` case
   crosses an *uncounted* projection (`.var`, `.loan`, `.field i`) and every
   *counted* one (`.deref`, `.cycle`) lands on a node whose `CopyableD` clause is
-  `False`.  `Env.BorrowDepAcyclic` then bites: `BorrowDep-Loan` makes the cyclic
+  `False`. `Env.BorrowDepAcyclic` then bites: `BorrowDep-Loan` makes the cyclic
   pair depend on itself at `PathElems.derefCount Q`, which the invariant forces
   to be positive.
 -/
@@ -101,7 +101,7 @@ private theorem bcValues_allValid_get {Γ : LftCtx} :
       | zero => exact h.1
       | succ i => exact ih h.2 i (by simpa using hi)
 
-/-- The *live* bridge from `BC.Copyable` to `BC.Value.CopyableD`.  The two
+/-- The *live* bridge from `BC.Copyable` to `BC.Value.CopyableD`. The two
     predicates differ only on a shared borrow, where `Copyable` demands
     `some α` and `CopyableD` demands `¬ LftDead Γ α`;
     `BC.Value.AllValidLifetimes` supplies the latter. -/
@@ -138,7 +138,7 @@ theorem copyableD_of_copyable_live {Γ : LftCtx} {Δ₀ : BC.TyVarCtx}
 
 `BC.Value.CopyableD` is `False` on `box`, `mut_borrow`, `adt`, `cons` and `⊥` —
 exactly the `Value.toBC` images a *counted* `Read` step can cross, plus the
-bottom.  The `.var` case is a recursion step, not a hole: `Env.WellFormed`'s
+bottom. The `.var` case is a recursion step, not a hole: `Env.WellFormed`'s
 `tyVarsCopy` makes the concretization copyable, `tyVarsFrozen` makes it frozen,
 and `Value.WellFormed`'s type-variable clause types the wrapped value at that
 concretization, so `BC.Subtype.copyableD` transports copyability inwards. -/
@@ -203,7 +203,7 @@ theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
       exact absurd BC.LftDead.empty hcp
   | @cyclicMutBorrow v v' v_c ℓ β τ_p τ_c projs Pi hv hQ _ _ =>
       /- `Read-CyclicMutableBorrow`: `ToBc-CyclicMutBorrow` gives a mutable
-         borrow, which is not `CopyableD`.  This is the only *counted* step by
+         borrow, which is not `CopyableD`. This is the only *counted* step by
          which a cyclic mutable loan can be reached at all. -/
       intro hcp _ _
       subst hv
@@ -264,7 +264,7 @@ theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
 /-! ## Extracting the cyclic route from `Env.ClosedCycles`
 
 `Env.ClosedCycles` says every cyclic mutable loan lies inside its matching
-cyclic mutable borrow, as a *path prefix*.  What the refutation needs is the
+cyclic mutable borrow, as a *path prefix*. What the refutation needs is the
 `Read` route from the borrow's retained value down to the loan, because that is
 what `BorrowDep-Loan` measures. -/
 
@@ -321,7 +321,7 @@ theorem Env.WellFormedAndLive.cyclicMutLoan_route {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-! ## The two replacement obligations
 
-Both are the same five steps.  The `latestFuture` view is `CopyableD` because
+Both are the same five steps. The `latestFuture` view is `CopyableD` because
 `BC.Copy` consumes it; that transports down to the retained value's own BC type,
 `noIndirection_of_copyableD` turns it into `PathElems.derefCount Q = 0`, and
 `BorrowDep-Loan` plus `Env.BorrowDepAcyclic` refute that. -/
@@ -378,7 +378,7 @@ theorem hiddenView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 
     This is the `Value.sharedCopy` obligation, arriving through
     `SharedSubtype-CyclicMutableLoan`, whose premise is a `BC.SharedSubtype`
-    from `mut_loan β τ_view`.  `BC.SharedSubtype.copyableD` transports
+    from `mut_loan β τ_view`. `BC.SharedSubtype.copyableD` transports
     `CopyableD` across it, and the `mut_loan` clause of `BC.Value.CopyableD`
     hands back the view itself. -/
 theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}

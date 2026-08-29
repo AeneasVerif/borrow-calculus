@@ -2,16 +2,16 @@
   BorrowCheck.BC.Proofs.KillLifetimes — nullifying the lifetimes that a context
   does not keep live.
 
-  `Subtype-Trans` introduces an intermediate type out of thin air.  Anything the
+  `Subtype-Trans` introduces an intermediate type out of thin air. Anything the
   LLBCα transport builds from that intermediate inherits its lifetimes, and no
   caller can be asked to vouch for them: a caller only ever knows about the two
   *endpoints* of the derivation.
 
   The way out is to replace the intermediate by one that mentions no
-  questionable lifetime at all.  `Value.killOutside Γ'` rewrites every lifetime
+  questionable lifetime at all. `Value.killOutside Γ'` rewrites every lifetime
   annotation that is not live in `Γ'` to the empty lifetime `none`, which is
   always live (`LftLiveOpt Γ' none = True`) and is the bottom of the lifetime
-  order (`Lft-Empty-Dead` plus `Lft-Dead-Le`).  The main results here are that
+  order (`Lft-Empty-Dead` plus `Lft-Dead-Le`). The main results here are that
   every judgement BC subtyping depends on survives that rewriting, and that
   `SubtypeH` survives it *at the same size* — so a proof recursing on derivation
   size may substitute freely.
@@ -23,7 +23,7 @@
     This is what makes `Lft-Assum` survive — if the smaller lifetime is kept,
     the larger one must be kept too, or the constraint would be rewritten to
     `α ≤ ∅`, which only holds for dead `α`.
-  * `hlive`: `Γ'` keeps every `Γ`-live lifetime.  This is what makes the rules
+  * `hlive`: `Γ'` keeps every `Γ`-live lifetime. This is what makes the rules
     whose premise sits at `Γ.kill α` survive: when `α` is nullified,
     `Γ.kill none = Γ`, and re-entering the premise at the ambient context is
     legitimate exactly because `α` was already dead in `Γ`.
@@ -212,10 +212,10 @@ end
     to be below it.
 
     The quantification is over raw constraint membership, **not** over derived
-    `LftLe Γ`.  Stating it over `LftLe` would be strictly stronger and false in
+    `LftLe Γ`. Stating it over `LftLe` would be strictly stronger and false in
     the intended instance: `Lft-Dead-Le` puts every `Γ`-dead lifetime below
     everything, so an upward-closure over derived `LftLe` would force `Γ'` to
-    keep every lifetime alive as soon as `Γ` has killed one.  Only the
+    keep every lifetime alive as soon as `Γ` has killed one. Only the
     `Lft-Assum` case of `LftLe.killOutside` needs this, and it has a constraint
     in hand. -/
 def LftCtx.UpClosed (Γ Γ' : LftCtx) : Prop :=
@@ -294,7 +294,7 @@ theorem LftComp.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
 /-! ### Shape, instantiation and well-formedness survive
 
 `killOutside` only rewrites lifetime annotations, so it leaves the *shape* of a
-type — and hence its compatibility class — untouched.  That is the cheapest
+type — and hence its compatibility class — untouched. That is the cheapest
 route to `Compat`: `Compat` has no rule relating two constructor applications
 directly, so a head-on induction gets stuck at `.cons`, whereas `Compat.ofShape`
 needs only shape equality plus well-formedness on both sides. -/
@@ -329,7 +329,7 @@ theorem Value.shape_killOutside (Γ' : LftCtx) :
     shape**.
 
     Not on the nose: `substDecl` descends into a `.bot` payload and `killOutside`
-    deliberately does not, so the two disagree there.  Shape is exactly the right
+    deliberately does not, so the two disagree there. Shape is exactly the right
     granularity — it is what `Compat` sees, and it is blind to lifetimes while
     still descending into `.bot`. -/
 theorem Value.shape_substDecl_killOutside {Γ' : LftCtx} {T_d : TypeDecl}
@@ -486,21 +486,21 @@ theorem Compat.killOutside_self {D : DeclCtx} (hD : D.WellFormed)
 /-! ### `KillRel`: what `killOutside` does, up to bottom payloads
 
 `killOutside` is opaque on `.bot` (§ above) while `substDecl` descends into it,
-so the two commute only *up to bottom payloads*.  That is enough, because
+so the two commute only *up to bottom payloads*. That is enough, because
 subtyping cannot see a bottom's payload except through `Compat`, which is
 shape-based.
 
-This is exactly where confining reflexivity to the leaves pays off.  With a
+This is exactly where confining reflexivity to the leaves pays off. With a
 general `Subtype-Refl`, `⊥⟨X⟩ ≤ ⊥⟨X⟩` was a one-node derivation while
 `⊥⟨X⟩ ≤ ⊥⟨Y⟩` needs `Subtype-Bot`, so replacing a payload could change the size
-of a derivation.  With `Subtype-Literal`/`Subtype-Var` as the only axioms, the
+of a derivation. With `Subtype-Literal`/`Subtype-Var` as the only axioms, the
 *only* rule whose target is a bottom is `Subtype-Bot`, whose payload premise is
 `Compat` — so swapping payloads of equal shape leaves the derivation, and its
 size, untouched.
 
 `KillRel Γ'` is that slack built into `killOutside` itself: `b` is `a` with
 every lifetime `Γ'` does not keep live nullified, and with the payload of every
-bottom replaced by anything of the same shape.  Carrying the slack inside the
+bottom replaced by anything of the same shape. Carrying the slack inside the
 relation — rather than composing `killOutside` with a separate bottom-payload
 congruence — means the whole development is a *single* induction per judgement.
 -/
@@ -509,7 +509,7 @@ mutual
 /-- `KillRel Γ' a b`: `b` is `a` with every lifetime not live in `Γ'` nullified,
     up to bottom payloads, which need only have equal shapes.
 
-    The bottom case asks only for equal *shapes*.  That keeps the relation, and
+    The bottom case asks only for equal *shapes*. That keeps the relation, and
     everything that pushes it through substitution, free of well-formedness
     side conditions; the places that need to turn a shape equality back into a
     `Compat` have the well-formedness of both payloads available anyway. -/
@@ -784,7 +784,7 @@ theorem Compat.killRel {D : DeclCtx} {Δ : TyVarCtx} {Γ' : LftCtx}
 
 /-! ### `KillRel` is preserved by instantiating a declaration's binders
 
-This is the lemma the five `fieldTypes` premises need.  `substDecl` rewrites a
+This is the lemma the five `fieldTypes` premises need. `substDecl` rewrites a
 declaration's lifetime binders through `Option.bind (T_d.lftArg αs)`, and every
 lifetime it produces is either `none` or an entry of `αs` — so nullifying the
 entries of `αs` beforehand is the same as nullifying the result afterwards.
@@ -818,7 +818,7 @@ mutual
 
     `Subtype-Cons-Adt`, `Subtype-Adt-Struct` and `Forgettable-Struct` state their
     premises at `(D.lookup T).fieldTypes n αs τs`, so relating the arguments must
-    relate the instantiated field types.  No well-formedness is required — that
+    relate the instantiated field types. No well-formedness is required — that
     is the point of phrasing the bottom case with shapes. -/
 theorem KillRel.substDecl {Γ' : LftCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {as bs : List Value}
@@ -928,7 +928,7 @@ theorem LftComp.rfl' {Γ : LftCtx} {q : Variance} {α : Option Lifetime} :
   | invariant => exact ⟨LftLe.refl rfl, LftLe.refl rfl⟩
 
 /-- The context a rule's `Γ.kill α` premise must be re-entered at after `α` has
-    been nullified.  When `Γ'` keeps every `Γ`-live lifetime, a lifetime that
+    been nullified. When `Γ'` keeps every `Γ`-live lifetime, a lifetime that
     `killOpt` erases was already dead in `Γ`, so killing it was a no-op. -/
 theorem Ctx.Le.kill_killOpt {Γ Γ' : LftCtx} {α : Option Lifetime}
     (hlive : ∀ x : Lifetime, LftLive Γ x → LftLive Γ' x) :
@@ -959,8 +959,8 @@ theorem AdtLftForgettable.killOutside {D : DeclCtx} {Γ Γ' : LftCtx} {T : Strin
 /-! ### `SharedSubtype-Refl` needs a diagonal lemma
 
 `SharedSubtype-Refl` is the one rule whose two sides are literally the same
-value.  Their `KillRel` images need not be: a bottom payload may be replaced
-independently on each side.  `SharedSubtype-Bot` puts the two back in relation.
+value. Their `KillRel` images need not be: a bottom payload may be replaced
+independently on each side. `SharedSubtype-Bot` puts the two back in relation.
 -/
 
 /-- Two `KillRel Γ'`-images of the *same* type are shared subtypes. -/
@@ -1116,7 +1116,7 @@ theorem KillRel.sharedSubtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
 
 `Subtype-Refl` is the one rule whose two sides are literally the same value.
 Their `KillRel Γ'` images need not be: a bottom payload may be replaced
-independently on each side.  `Subtype-Bot` puts the two back in relation, and
+independently on each side. `Subtype-Bot` puts the two back in relation, and
 every other head is a congruence.
 
 This mirrors `KillRel.sharedSubtypeDiag`; the type-argument premises of an ADT
@@ -1606,14 +1606,14 @@ theorem SharedSubtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
 
 /-! ### Subtyping and forgettability survive `KillRel`
 
-The unsized statement.  It is proved first because `Forgettable`'s
+The unsized statement. It is proved first because `Forgettable`'s
 `Forgettable-MutableBorrow` premise is a `Subtype`, so the two judgements must
 be handled in one induction; the sized mirror below then reuses the
 `Forgettable` half unchanged. -/
 
 /-! ### Subtyping and forgettability survive `KillRel`
 
-The unsized statement.  `Forgettable`'s `Forgettable-MutableBorrow` premise is a
+The unsized statement. `Forgettable`'s `Forgettable-MutableBorrow` premise is a
 `Subtype`, so the two judgements have to be handled in one induction; the sized
 mirror below then reuses the `Forgettable` half unchanged.
 
@@ -2169,7 +2169,7 @@ theorem Forgettable.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
 /-! ### The sized mirror
 
 The whole point: the derivation moves onto the nullified types **at the same
-index**, so a proof recursing on derivation size may substitute freely.  This is
+index**, so a proof recursing on derivation size may substitute freely. This is
 what leaf-only reflexivity buys — with a general `Subtype-Refl`, replacing a
 bottom payload could inflate a derivation by `O(sizeOf τ)`. -/
 

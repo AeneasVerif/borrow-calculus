@@ -337,7 +337,7 @@ def Env.StrongEndLifetimes (D : DeclCtx) (Alpha : Finset Lifetime) (Ω Ω' : Env
     Ω.bindings Ω'.bindings
 
 /-- `adt_lft_pending(Alpha, α?⃗)`: at least one of the lifetime arguments an ADT
-    is applied to has to end.  This is the guard shared by `AdtLftOk` and by the
+    is applied to has to end. This is the guard shared by `AdtLftOk` and by the
     forgettability conjunct of `Value.Endable`'s ADT case: an ADT with nothing to
     end promises nothing.
 
@@ -362,19 +362,19 @@ def AdtLftPending (Alpha : Finset Lifetime)
 
     *The guard.*  Without it a frozen ADT would stop being endable: frozen
     lifetimes need not be related in `Γ`, yet none of them is pending, so
-    nothing has to be replayed.  See `BCValueAllFrozenDeep.endable`.
+    nothing has to be replayed. See `BCValueAllFrozenDeep.endable`.
 
     *The direct reading.*  The entailment is required at `α?⃗` itself, not at
-    some variance-compatible witness as in `AdtLftForgettable`.  The witness form
+    some variance-compatible witness as in `AdtLftForgettable`. The witness form
     is too weak here: every lifetime argument may be weakened to `∅`, which is
     dead and so below everything, making the instantiated constraints collapse
-    to `∅ ≤ ∅`.  `BorrowCheck/BC/Proofs/Counterexamples.lean` proves that
+    to `∅ ≤ ∅`. `BorrowCheck/BC/Proofs/Counterexamples.lean` proves that
     `AdtLftForgettable` holds at an instantiation this condition rejects.
 
     This subsumes the weaker reading — "if a constraint's longer
     lifetime must end then `Γ` knows the shorter one is below it" — because
     `σ(c.longer)` is always one of the `α?⃗`, so a pending `σ(c.longer)` fires
-    the guard.  Transitive chains are covered a second way too:
+    the guard. Transitive chains are covered a second way too:
     `IsEndableLftGroup` forces anything below a pending lifetime to be dead or
     pending in turn. -/
 @[typst "padtlftok" [true, true, true, true, true, true] false]
@@ -493,7 +493,7 @@ def Value.Endable
   | .shrLoan _ τ => τ.Endable D Δ Γ Alpha
   | .box τ => τ.Endable D Δ Γ Alpha
   -- Only the type parameters that the declaration's endability clause selects
-  -- have to be endable.  `wf_endable` guarantees this is enough: no declared
+  -- have to be endable. `wf_endable` guarantees this is enough: no declared
   -- field of `T` can reach a non-selected parameter in a position that ending
   -- has to explore (see `WfEndable`'s `.var` case).
   | .adt T αs τs =>
@@ -504,7 +504,7 @@ def Value.Endable
         -- Instantiating a declared field type of `T` goes through `SubstOk`,
         -- whose type-variable component is precisely this; without it the field
         -- types of an endable ADT are not endable
-        -- (`TypeDecl.fieldTypes_endable`).  It is stated in the *killed*
+        -- (`TypeDecl.fieldTypes_endable`). It is stated in the *killed*
         -- context, which is where ending has to reason, and it is guarded like
         -- `AdtLftOk` so that a frozen ADT stays endable
         -- (`BCValueAllFrozenDeep.endable`).
@@ -522,7 +522,7 @@ def Values.EndableAll
   | [] => True
   | τ :: τs => τ.Endable D Δ Γ Alpha ∧ Values.EndableAll D Δ Γ Alpha τs
 
-/-- Endability of the type parameters selected by an endability clause.  The two
+/-- Endability of the type parameters selected by an endability clause. The two
     lists are walked in lockstep; surplus type parameters impose no condition,
     as for `Values.isMoveableSel`. -/
 def Values.EndableSel
@@ -611,9 +611,9 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 /-- The full reorganization judgement `𝒟, Δ ⊢ (Γ, Ω) ⟹ (Γ', Ω')`.
 
     The reference states `Reorg-Refl` and `Reorg-Trans` as rules of the
-    judgement itself.  Here the judgement is instead the reflexive-transitive
+    judgement itself. Here the judgement is instead the reflexive-transitive
     closure of the five *direct* rules above, so those two have no constructor
-    of their own and do not appear in the generated document.  The two
+    of their own and do not appear in the generated document. The two
     presentations are equivalent. -/
 def Reorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop :=

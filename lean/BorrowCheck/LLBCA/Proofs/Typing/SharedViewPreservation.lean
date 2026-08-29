@@ -488,9 +488,9 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
        the `Subtype-Adt` field step descends a sub-derivation while moving to a
        *computed* field type of unbounded size, whereas the
        `SharedSubtype-MutableLoan-Right` / `SharedSubtype-SharedLoan-Right` peels
-       keep the derivation and shrink the target.  `Subtype.rec` therefore runs
+       keep the derivation and shrink the target. `Subtype.rec` therefore runs
        outermost, and each of its cases opens its own `fuel` induction on
-       `sizeOf τ`.  An outer fuel on `sizeOf v` would not do: `Subtype-Trans`
+       `sizeOf τ`. An outer fuel on `sizeOf v` would not do: `Subtype-Trans`
        recurses at an intermediate value of unbounded size. -/
     intro Γ Γwf Λ v v' hΓwf hsub
     apply Subtype.rec (t := hsub)
@@ -901,7 +901,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           /- `SharedSubtype-CyclicMutableLoan` puts no constraint on the view's
              lifetime: a cyclic loan's *initial* lifetime — the analogue of an
              `ML`'s `α₀` — is the lifetime of a borrow that has already ended,
-             hence dead, hence below every `β`.  With no such premise the view
+             hence dead, hence below every `β`. With no such premise the view
              set does not depend on the current `α`, so raising it by
              `Subtype-CyclicMutableLoan` preserves every view and the branch is
              a verbatim transposition of the concrete `Subtype-MutableLoan`
@@ -981,7 +981,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           /- A cyclic mutable borrow is a dead borrow, so the BC view is a
              *dead* mutable borrow and `SharedSubtype-MutableBorrow-Dead-Right`
              applies to the retyped value — exactly as in the
-             `Subtype-DeadMutableBorrow` case above.  Deadness of the view's
+             `Subtype-DeadMutableBorrow` case above. Deadness of the view's
              lifetime now comes from the source value's own dead lifetime
              (`Value.WellFormed`) pushed down along `SharedSubtype`'s
              `LftGe`. -/
@@ -1849,7 +1849,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           subst_vars
           /- `Subtype-Adt` moves the value's ADT arguments from `ᾱ τ̄` to
              `ᾱ' τ̄'`, and `SharedSubtype-Adt`'s header is stated at the value's
-             arguments.  Because the header is a *compatibility* — symmetric
+             arguments. Because the header is a *compatibility* — symmetric
              and transitive — the span completes: `Subtype-Adt`'s BC premise is
              a compatibility between the two argument tuples, so composing its
              inverse with the stored header gives the header at `ᾱ' τ̄'`. -/
@@ -1858,7 +1858,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           refine .adt rfl rfl hcompat' rfl hm rfl (by omega) (fun k hk hk' => ?_)
           /- The field premise is transported by the `Subtype-Adt` field
              sub-derivation `ih k`, at the *computed* field type
-             `(fieldTypes m ᾱ'✝ τ̄'✝)[k]`.  This is the recursion that forces the
+             `(fieldTypes m ᾱ'✝ τ̄'✝)[k]`. This is the recursion that forces the
              lexicographic order: the target is unbounded, so `ih` is used at a
              fresh fuel of its own, which is available precisely because
              `Subtype.rec` runs outside the `fuel` induction. -/
@@ -1874,10 +1874,10 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
             (fun k hk => ?_)
           · /- Exactly as in the `SharedSubtype-Adt` case above: `Subtype-Adt`
                moves the value's ADT arguments from `ᾱ τ̄` to `ᾱ' τ̄'`, while
-               `SharedSubtype-Cons`'s header is stated at `ᾱ τ̄`.  Both this
+               `SharedSubtype-Cons`'s header is stated at `ᾱ τ̄`. Both this
                header and `Subtype-Adt`'s BC premise are compatibilities,
                and compatibility is symmetric and transitive, so the span
-               `ᾱ' τ̄' ← ᾱ τ̄ → ᾱ'✝ τ̄'✝` completes.  An ordering header does not
+               `ᾱ' τ̄' ← ᾱ τ̄ → ᾱ'✝ τ̄'✝` completes. An ordering header does not
                complete it -- witness: a covariant `struct S⟨'a⟩ { f : &'a u32 }` with two
                incomparable lifetimes below a common bound. -/
             exact (BC.Subtype.toCompat hD hbcsub hwf.2.2).symm.trans hbccompat

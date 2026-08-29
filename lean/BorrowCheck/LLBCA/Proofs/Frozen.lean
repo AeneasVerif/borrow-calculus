@@ -95,7 +95,7 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       BCValueAllFrozenDeep Γ τ_p ∧
       BCValueAllFrozenDeep Γ τ_c ∧ v.Frozen Γ
   | .cyclicMutLoan _ _ _ _ _ =>
-      -- A cyclic mutable loan is never frozen.  This mirrors the *derived* fact
+      -- A cyclic mutable loan is never frozen. This mirrors the *derived* fact
       -- that a cyclic mutable borrow is never frozen in a well-formed value (its
       -- retained lifetime is dead, and `LftFrozenOpt Γ none = False`), and it is
       -- what `EnvWrite.endWrite_preserves` needs at the write that dissolves a

@@ -4,7 +4,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
 # The number of cyclic mutable borrows
 
 `Env.cmbCount` counts the `CMB` (cyclic mutable borrow) occurrences of an
-environment.  It is the termination measure of the cycle-dissolution phase of
+environment. It is the termination measure of the cycle-dissolution phase of
 `Reorg-EndLifetimes`: a `ReorgEnd-CyclicMutableBorrow` step destroys one `CMB`
 and writes back a value obtained from the destroyed borrow's retained value by
 subtyping, and subtyping never *creates* a cyclic mutable borrow

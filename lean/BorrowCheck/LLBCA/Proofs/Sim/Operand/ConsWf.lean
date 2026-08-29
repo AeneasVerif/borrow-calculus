@@ -8,7 +8,7 @@ open BorrowCheck.BC (LftCtx)
 
 The ADT analogue of `Sim/Operand/TupleWf.lean`: `Op-Cons` evaluates its operands
 one at a time, pushing each result onto an anonymous stack, and only then folds
-the stack into a single constructor application.  These lemmas move reads,
+the stack into a single constructor application. These lemmas move reads,
 writes and place evaluations between the two presentations.
 
 `TupleStackCorr` (defined in `TupleWf.lean`) relates the two path shapes; it

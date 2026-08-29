@@ -204,7 +204,7 @@ theorem SharedSubtypeV.of_reverse {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-! ### Building a variance-indexed comparison out of composed premises
 
 The premises of `Subtype-Adt` compare the `i`-th argument at the variance
-declared for the `i`-th binder of the ADT.  To conclude
+declared for the `i`-th binder of the ADT. To conclude
 `subtype(𝒟, Δ, Γ, p, Υ⟨…⟩, Υ⟨…⟩)` it is therefore enough to have each argument
 compared at `compose(p, declared variance)`. -/
 
@@ -479,16 +479,16 @@ theorem SharedSubtypeV.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-! ### Variance soundness
 
 Instantiating a type that uses the binders of `T_d` consistently with their
-declared variance is monotone in those variances.  The instantiation arguments
+declared variance is monotone in those variances. The instantiation arguments
 and the hypotheses about them are quantified *inside* the conclusion so that the
 induction on `WfVariance` — whose `𝒟` and `T_d` are indices — does not have to
 revert them.
 
-The two statements below are the *shared* and the *regular* half.  The shared one
+The two statements below are the *shared* and the *regular* half. The shared one
 comes first because it does not depend on the regular one, whereas
 `WfVariance-SharedBorrow` makes the regular one appeal to it. -/
 
-/-- Variance soundness for shared subtyping.  The `shared` flag plays no role
+/-- Variance soundness for shared subtyping. The `shared` flag plays no role
     here: the shared conclusion is available at every node. -/
 theorem WfVariance.substDeclShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} {shared : Bool} {p : Variance} {τ : Value}
@@ -735,7 +735,7 @@ theorem WfVariance.substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-! ### From positional to binder-indexed hypotheses
 
 The subtyping rules compare the argument lists *positionally*, whereas
-`Value.substDecl` looks the arguments up *by binder name*.  The two agree as soon
+`Value.substDecl` looks the arguments up *by binder name*. The two agree as soon
 as the binder names are pairwise distinct, which is part of `TypeDecl.Consistent`. -/
 
 private theorem findIdx?_map_nodup {α β : Type} [DecidableEq β] (f : α → β) :
@@ -981,7 +981,7 @@ theorem AdtRel.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T : String}
 
 `Subtype-Trans` lets a derivation between two ADTs run through arbitrary
 intermediate values, so the variance premises cannot be read off a single
-rule.  They are recovered from this invariant instead: whenever the *target* of a
+rule. They are recovered from this invariant instead: whenever the *target* of a
 derivation exposes an ADT header, so does its source, and the two headers are
 related by the premises of `Subtype-Adt`.
 
@@ -1196,7 +1196,7 @@ theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; trivial
 
 /-- Inverting an ADT-to-ADT subtyping step into the variance premises of
-    `Subtype-Adt`.  With `Subtype-Trans` in the judgement the derivation may run
+    `Subtype-Adt`. With `Subtype-Trans` in the judgement the derivation may run
     through arbitrary intermediate values, so this is read off
     `Subtype.adtHdr_inv` rather than off a single rule. -/
 theorem Subtype.adt_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -1256,7 +1256,7 @@ theorem TypeDecl.fieldTypes_sharedSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
 
 `𝒟[Τ]` is total: an undeclared type gets `TypeDecl.default`, which has no
 binders and no constructors and hence satisfies every well-formedness condition
-vacuously.  So the two results above only need `𝒟` to be well formed — never that
+vacuously. So the two results above only need `𝒟` to be well formed — never that
 the type is declared. -/
 
 theorem DeclCtx.lookup_of_not_mem {D : DeclCtx} {T : String} (h : ¬ D.Mem T) :

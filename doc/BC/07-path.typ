@@ -19,7 +19,7 @@ $
 
 In the Borrow Calculus, $P$ (place projections) and $Pi$ (path projections) differ only by the $#ploan$ projection.
 
-We define two judgements for reading and writing at an environment path $pi$.  These are
+We define two judgements for reading and writing at an environment path $pi$. These are
 structural operations on already resolved paths: they may traverse a borrow with the empty
 lifetime, but do not that the corresponding place is valid. The place-evaluation rules
 separately require a non-empty borrow lifetime before producing a dereference path.

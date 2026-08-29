@@ -4,7 +4,7 @@
 
   `Subtype μ τ → Copyable τ → Copyable μ` is **false**:
   `Subtype-SharedBorrow-Dead-Right` puts *any* forgettable type below
-  `&ᵈ α τ`, and a shared borrow is copyable.  The usual repair is to require
+  `&ᵈ α τ`, and a shared borrow is copyable. The usual repair is to require
   every lifetime in sight to be frozen, but that cannot survive
   `Subtype-Trans`: nothing constrains the intermediate type.
 
@@ -148,7 +148,7 @@ theorem Value.copyable_of_CopyableD {Γ : LftCtx} {Δ : TyVarCtx}
 /-! ### The backward transport
 
 The point of the relaxation: `Value.CopyableD` *is* preserved by going down a
-subtyping, so `Subtype-Trans` is a plain composition.  The two rules that defeat
+subtyping, so `Subtype-Trans` is a plain composition. The two rules that defeat
 `Copyable` become vacuous instead:
 `Subtype-SharedBorrow-Dead-Right` because the target's clause says its lifetime
 is not dead, and `Subtype-Bot` (with `-MutableBorrow-Dead-Right`, `-Box`,
@@ -256,13 +256,13 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
 set_option maxHeartbeats 1000000 in
 /-- **Relaxed copyability is preserved by going down a *shared* subtyping.**
 
-The mirror of `Subtype.copyableD` for `SharedSubtype`.  It is the simpler of the
+The mirror of `Subtype.copyableD` for `SharedSubtype`. It is the simpler of the
 two: shared subtyping has no `SharedSubtype-Trans`, so there is no intermediate
 type to worry about, and the same three groups of rules close it.
 
 `SharedSubtype-MutableLoan-Dead-Left` is the rule the `mutLoan` clause of
 `Value.CopyableD` was relaxed for: it supplies the `LftDead Γ α` the clause
-asks for, and its premise supplies the rest.  `SharedSubtype-SharedBorrow-Dead-
+asks for, and its premise supplies the rest. `SharedSubtype-SharedBorrow-Dead-
 Right` is vacuous because the target's clause forbids a dead lifetime, and every
 rule whose target is a mutable borrow, a box, an ADT, a folded constructor
 application or a bottom is vacuous because those heads are not

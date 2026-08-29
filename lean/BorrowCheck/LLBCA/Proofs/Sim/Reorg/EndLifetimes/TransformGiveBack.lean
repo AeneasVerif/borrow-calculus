@@ -1801,10 +1801,10 @@ theorem Env.giveBack_shrBorrowOrigin {Δ : TyVarCtx}
 /-! ### The cyclic pair across `ReorgEnd-MutableBorrow-Kill`
 
 A cyclic mutable loan is a *leaf*, exactly like an ordinary mutable loan, so it
-transports like one.  A cyclic mutable borrow is entered through `cycle`, so a
+transports like one. A cyclic mutable borrow is entered through `cycle`, so a
 reorganization write may land strictly *inside* its retained value; the retained
 value is then no longer fixed, and what survives is that its BC image still
-subtypes the old one.  That is exactly enough to carry the `HasType` payload of
+subtypes the old one. That is exactly enough to carry the `HasType` payload of
 `Env.WellFormed.{cmlToCmb,cmbToCml}` over. -/
 
 theorem Read.cyclicMutLoan_nil
@@ -1913,7 +1913,7 @@ structure EndWriteData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     BC.Subtype D Δ.toBC (Γ.killSet Alpha) new.toBC old.toBC
 
 /-- Transport of a cyclic mutable borrow across a single reorganization write
-    that does not land inside it.  The write may still land inside the borrow's
+    that does not land inside it. The write may still land inside the borrow's
     *retained value* — `cycle` is an ordinary path step — so the retained value
     is not fixed; what survives is that its BC image still subtypes the old one,
     which is exactly what the `HasType` payload of
@@ -2117,7 +2117,7 @@ theorem Env.giveBack_cyclicMutLoanOrigin {Δ : TyVarCtx}
 
 /-- Cyclic mutable borrows of the environment after a give-back all come from
     cyclic mutable borrows of the environment before it, with the same
-    identifier.  The retained value is *not* fixed — see
+    identifier. The retained value is *not* fixed — see
     `Env.giveBack_cyclicMutBorrowTarget` for the payload that is. -/
 theorem Env.giveBack_cyclicMutBorrowOrigin {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
@@ -2552,7 +2552,7 @@ private theorem giveBack_loanId_mem {Ω : Env} {π : Path} {v : Value}
   refine hread.loanSet_subset ?_
   cases v <;> simp_all [Value.loanId, Value.loanSet, Value.loans]
 
-/-- The merged UNICITY field for loans, across a give-back.  The three
+/-- The merged UNICITY field for loans, across a give-back. The three
     same-kind cases are the existing per-kind lemmas; the cross-kind cases are
     contradictory because both reads pull back to the *same* path in `Ω`, where
     a value has exactly one constructor. -/

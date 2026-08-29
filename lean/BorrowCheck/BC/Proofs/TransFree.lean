@@ -4,14 +4,14 @@
 
   `BC.Subtype` carries `Subtype-Trans` as a *primitive* rule: a derivation may
   pass through an arbitrary, unbounded intermediate type conjured from thin
-  air.  That single rule is the sole obstacle to the LLBCα backward transport
+  air. That single rule is the sole obstacle to the LLBCα backward transport
   `transportSubtypeBackwardCore`: the pre-`b9fde8b` measure
   `transportWork + bcValueWork τ'` (which measures the *target* type) is
   well-founded for every rule *except* `Subtype-Trans`, whose intermediate type
   is unbounded.
 
   `SubtypeTF` mirrors `Subtype` constructor for constructor, minus
-  `Subtype-Trans`.  Cut elimination is the pair
+  `Subtype-Trans`. Cut elimination is the pair
 
     * `SubtypeTF.toSubtype`  : `SubtypeTF … → Subtype …`               (soundness)
     * `Subtype.toTransFree`  : well-formed `Subtype … → SubtypeTF …`   (completeness)
@@ -27,7 +27,7 @@
   The proof of `SubtypeTF.trans` is modelled line by line on
   `SharedSubtype.trans` (`BC/Proofs/SharedTransitivity.lean`), the in-repo
   precedent: a judgement with `Adt-Struct` and *no* `Trans`, whose transitivity
-  is proved.  `Forgettable` is not mirrored — it appears only in premises, never
+  is proved. `Forgettable` is not mirrored — it appears only in premises, never
   recursed into here, and `Forgettable.of_subtype` is proved independently — so,
   exactly as in `BC/Proofs/SubtypeH.lean`, plain `Forgettable` is used as-is.
 -/
@@ -38,7 +38,7 @@ namespace BorrowCheck.BC
 
 mutual
 
-/-- `SubtypeTF D Δ Γ v₀ v₁`: subtyping without `Subtype-Trans`.  Mirrors
+/-- `SubtypeTF D Δ Γ v₀ v₁`: subtyping without `Subtype-Trans`. Mirrors
     `Subtype` constructor for constructor except `Subtype-Trans`. -/
 inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
     LftCtx → Value → Value → Prop where
@@ -224,7 +224,7 @@ end
 
 /-! ### Soundness — a trans-free derivation is a derivation -/
 
-/-- `SubtypeTF … → Subtype …`.  Every trans-free constructor has a `Subtype`
+/-- `SubtypeTF … → Subtype …`. Every trans-free constructor has a `Subtype`
     twin, so this is a constructor-for-constructor image. -/
 theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ v₀ v₁) : Subtype D Δ Γ v₀ v₁ := by
@@ -410,7 +410,7 @@ theorem SubtypeTF.wellFormed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
 
 Mirror of `SharedSubtypeV.Comp`: at a variance-indexed premise `a ≤_q b` the
 four one-sided compositions are recorded separately, each guarded by the
-polarity that makes it available.  This is the shape the `Subtype-Adt` case
+polarity that makes it available. This is the shape the `Subtype-Adt` case
 composes. -/
 
 /-- The composition package for a variance-indexed trans-free premise. -/
@@ -452,7 +452,7 @@ theorem SubtypeVTF.Comp.compR {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
 /-! ### Variance-indexed smart constructors for `SubtypeVTF`
 
 Trans-free mirrors of the `SubtypeV.*` congruence combinators in
-`BC/Proofs/Variance.lean`.  These are the building blocks of the trans-free
+`BC/Proofs/Variance.lean`. These are the building blocks of the trans-free
 declared-field-type transport `WfVariance.substDeclTF` below. -/
 
 theorem SubtypeVTF.of_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -627,10 +627,10 @@ theorem SubtypeVTF.map_shape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-! ### The trans-free declared-field-type transport
 
 `WfVariance.substDeclTF` is the trans-free twin of `WfVariance.substDecl`
-(`BC/Proofs/Variance.lean`).  It is a **pure congruence over the declared type
+(`BC/Proofs/Variance.lean`). It is a **pure congruence over the declared type
 `f`**: structural recursion on the `WfVariance` derivation, emitting a
 `SubtypeVTF` congruence rule at every node and returning the header
-type-argument premise at a `.var` leaf.  It never uses `Subtype-Trans` — no
+type-argument premise at a `.var` leaf. It never uses `Subtype-Trans` — no
 composition happens here — so it does not depend on `SubtypeTF.trans`. -/
 theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} {shared : Bool} {p : Variance} {τ : Value}
@@ -808,7 +808,7 @@ theorem TypeDecl.tyArg_bridgeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- **The trans-free declared-field-type transport, positional form.**  Mirror of
     `TypeDecl.fieldTypes_subtype`, built from `WfVariance.substDeclTF`, so it
-    stays entirely trans-free.  This is what the `Cons-Adt`/`Adt-Struct`
+    stays entirely trans-free. This is what the `Cons-Adt`/`Adt-Struct`
     first-rule cases of `SubtypeTF.trans` compose with their own field IHs. -/
 theorem TypeDecl.fieldTypes_subtypeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} (hcons : T_d.Consistent) (hvar : T_d.WfVarianceCond D)
@@ -855,10 +855,10 @@ theorem TypeDecl.fieldTypes_subtypeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
 
 `SubtypeTF.substDeclTrans` composes an ADT header's variance transport onto one
 side of an arbitrary partner derivation, by structural recursion on the
-*partner*.  It is the trans-free twin of `Subtype.substDeclTrans`
+*partner*. It is the trans-free twin of `Subtype.substDeclTrans`
 (`BC/Proofs/SubtypeTransport.lean`), but — mirroring `SharedSubtype.substDeclTrans`
 (`BC/Proofs/VarianceTransport.lean`) — carries only the four directional clauses,
-never the two-instantiation second component.  It **never** calls
+never the two-instantiation second component. It **never** calls
 `SubtypeTF.trans`, so the `Subtype-Adt` cross-instantiation sub-branches close
 without circularity.
 
@@ -950,7 +950,7 @@ theorem SubstHdrTF.tyV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDe
         (hdr.postRev j hj (by rw [hv]; exact Variance.le_invariant) (Ctx.Le.refl _) (.refl rfl))
 
 /-- The header's own variance transport: the two instantiations of a
-    well-varianced declared type are related at the polarity `p`.  This is
+    well-varianced declared type are related at the polarity `p`. This is
     `WfVariance.substDeclTF` fed the header premises. -/
 theorem SubstHdrTF.transport {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
@@ -1064,9 +1064,9 @@ theorem SubstHdrTF.ofPositional {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d
 
 /-- **The fused trans-free substitution transport.**  Composes an ADT header's
     variance transport onto one side of an arbitrary partner derivation, by
-    structural recursion on the *partner*.  Trans-free twin of
+    structural recursion on the *partner*. Trans-free twin of
     `Subtype.substDeclTrans`, carrying only the four directional clauses (as
-    `SharedSubtype.substDeclTrans` does), never `SubtypeTF.trans`.  The
+    `SharedSubtype.substDeclTrans` does), never `SubtypeTF.trans`. The
     `Subtype-Bot`/`-*-Dead-Right`/`-MutableLoan-Right` cases transport their
     `Forgettable` premise with `Forgettable.of_subtype`; `Subtype-SharedBorrow`
     reuses `SharedSubtype.substDeclTrans` on its shared inner. -/
@@ -1962,7 +1962,7 @@ private theorem sizeOf_adt_lt_cons_tf {T : String} {m n : Nat}
 
 /-- **Cut elimination: the trans-free judgement is closed under composition.**
 
-Modelled on `SharedSubtype.trans`.  Structural recursion on the *first*
+Modelled on `SharedSubtype.trans`. Structural recursion on the *first*
 derivation via `SubtypeTF.rec`, two motives (compose-left `.1`, compose-right
 `.2`), each generalised over a weakening `Ctx.Le Γ₀ Γ'` and carrying a
 value-size fuel for the partner. -/
@@ -3417,10 +3417,10 @@ theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v
 set_option maxHeartbeats 1000000 in
 /-- **Completeness: every well-formed subtyping normalises to a trans-free one.**
 
-Structural recursion on the `Subtype` derivation through `Subtype.rec`.  Every
+Structural recursion on the `Subtype` derivation through `Subtype.rec`. Every
 rule but `Subtype-Trans` maps to its `SubtypeTF` twin, threading the source
 well-formedness each premise needs; the `Subtype-Trans` case is discharged by
-the cut-elimination theorem `SubtypeTF.trans`.  `Forgettable` premises pass
+the cut-elimination theorem `SubtypeTF.trans`. `Forgettable` premises pass
 through unchanged (motive_3 is trivial), exactly as in `SubtypeTF`. -/
 theorem Subtype.toTransFree {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ : Value} (hD : D.WellFormed) (hwf : v₀.WellFormed D Δ)

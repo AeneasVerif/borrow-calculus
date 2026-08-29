@@ -103,7 +103,7 @@ inductive Read : Value → PathElems → Value → Prop where
       Read v_inner Pi v' →
       Read v projs v'
   /-- Read-CyclicMutableBorrow: a cyclic mutable borrow retains its value, which
-      is entered through the dedicated `cycle` projection.  There is no
+      is entered through the dedicated `cycle` projection. There is no
       counterpart for a cyclic mutable *loan*: like an ordinary mutable loan it
       stores no value, so paths do not dive into it. -/
   | cyclicMutBorrow : ∀ {v v' v_c : Value} {ℓ : LoanId}
@@ -352,7 +352,7 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-CyclicMutableLoan: the loan has ended, so we pretend the borrowed
       value has been put back where it belongs and continue from the content of
-      the matching cyclic mutable borrow.  There is deliberately no rule for
+      the matching cyclic mutable borrow. There is deliberately no rule for
       entering a cyclic mutable *borrow*: the borrow has ended. -/
   | cyclicMutLoan : ∀ {π π_b π' : Path} {v v_c v' : Value}
       {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}

@@ -3,7 +3,7 @@
   transport onto one side of an arbitrary `Subtype` or `Forgettable` derivation.
 
   This is the full-subtyping twin of `SharedSubtype.substDeclTrans`, proved
-  simultaneously with its `Forgettable` companion.  The two must be mutual:
+  simultaneously with its `Forgettable` companion. The two must be mutual:
 
     * `Subtype-Bot` and the two `-Dead-Right` rules carry a `Forgettable`
       premise on the source, which moves in the third and fourth conjuncts, so
@@ -13,7 +13,7 @@
 
   Neither needs *transitivity*: both merely compose a transport onto one side of
   an arbitrary derivation, and the header's type-argument premises are taken in
-  already-composed, Γ-generalized form (`SubstHdrT`).  That is what lets
+  already-composed, Γ-generalized form (`SubstHdrT`). That is what lets
   `TypeDecl.fieldTypes_forgettable` be proved here rather than downstream of
   `Subtype.forgettable_left`, which is what breaks the cycle blocking
   `Forgettable.of_subtype`.
@@ -35,9 +35,9 @@ private def tyDT (T_d : TypeDecl) (τs : List Value) (j : Nat)
     of `T_d` at the full subtyping level.
 
     Besides the four composed subtyping transports of `SubstHdr` it carries two
-    *forgettability* transports.  Those cannot be derived from the subtyping
+    *forgettability* transports. Those cannot be derived from the subtyping
     ones — deriving them is exactly `Subtype.forgettable_left`, which is
-    downstream of this module.  At a lifetime-only header (`τs = τs'`) they are
+    downstream of this module. At a lifetime-only header (`τs = τs'`) they are
     the identity, which is all `TypeDecl.fieldTypes_forgettable` needs. -/
 structure SubstHdrT (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
     (αs αs' : List (Option Lifetime)) (τs τs' : List Value) : Prop where
@@ -261,11 +261,11 @@ private theorem subtypeV_of_dirs {Γ : LftCtx} {q : Variance} {a b : Value}
 This is the `Subtype-Refl` case of the two-sided component of
 `Subtype.substDeclTrans`: there `v = w`, so the two declared types `f` and `f₂`
 are unrelated apart from having the *same* instantiation at `αs'`/`τs'`, and the
-recursor supplies no induction hypothesis.  So it is proved separately, by
+recursor supplies no induction hypothesis. So it is proved separately, by
 recursion on the declared types rather than on a derivation.
 
 Note that `σ'(f) = σ'(f₂)` does **not** give `σ(f) = σ(f₂)`: two distinct type
-variables may be instantiated alike by `τs'` and differently by `τs`.  What
+variables may be instantiated alike by `τs'` and differently by `τs`. What
 carries the argument is that at every leaf the header's own transport applies,
 and that a repeated *lifetime* binder still compares correctly because the two
 occurrences are related through the shared instantiated lifetime. -/
@@ -616,10 +616,10 @@ theorem SubstHdrT.eqInst {Γ Γ' : LftCtx} {T_d : TypeDecl}
         | _ => exact ⟨fun _ _ he => by simp [Value.substDecl] at he,
                  fun _ _ he => by simp [Value.substDecl] at he⟩
 
-/-- The header of a *lifetime-only* comparison.  With the same type arguments on
+/-- The header of a *lifetime-only* comparison. With the same type arguments on
     both sides every type-argument transport — subtyping and forgettability
     alike — is the identity, so only the lifetime comparisons have to be
-    supplied.  This is the shape `TypeDecl.fieldTypes_forgettable` needs, where
+    supplied. This is the shape `TypeDecl.fieldTypes_forgettable` needs, where
     `AdtLftForgettable`'s witness differs from the actual arguments in its
     lifetimes only. -/
 theorem SubstHdrT.ofLft {Γ : LftCtx} {T_d : TypeDecl}
@@ -649,7 +649,7 @@ theorem SubstHdrT.ofLft {Γ : LftCtx} {T_d : TypeDecl}
 at the full subtyping level.**
 
 Writing `A = σ(f)` and `B = σ'(f)` for the two instantiations of a well-varianced
-declared type `f`, `WfVariance.substDecl` gives `SubtypeV p A B`.  The conjuncts
+declared type `f`, `WfVariance.substDecl` gives `SubtypeV p A B`. The conjuncts
 below are the ways of composing that transport onto one side of an arbitrary
 derivation; `.covariant ≤ p` is exactly "the transport supplies `A ≤ B`".
 
@@ -2665,7 +2665,7 @@ theorem Subtype.substDeclTrans (hD : D.WellFormed)
 /-- **The `Forgettable` half of `Subtype.substDeclTrans`, standalone.**
 
 The mutual recursor forces the two halves to be proved together, but only the
-`Subtype` half is what the recursor's conclusion exposes.  Now that the
+`Subtype` half is what the recursor's conclusion exposes. Now that the
 `Subtype` half is available for *arbitrary* derivations, the `Forgettable` half
 is a self-contained induction: `Forgettable-MutableBorrow`'s subtyping premise is
 discharged by `Subtype.substDeclTrans` rather than by an induction hypothesis, so

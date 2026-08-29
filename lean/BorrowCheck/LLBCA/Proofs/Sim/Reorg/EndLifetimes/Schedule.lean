@@ -462,7 +462,7 @@ private def BCValueChildSources
   | .box τ =>
       BCValueEndableSource D Δ Γ Alpha τ
   /- A folded ADT exposes no BC child directly: `BC.Access` never descends into
-     one.  What a `Read` does reach are the *declared* field types at the ADT's
+     one. What a `Read` does reach are the *declared* field types at the ADT's
      type arguments, which is what an LLBCα field value is typed against. -/
   | .adt T βs τs' =>
       ∀ (n k : Nat) (hk : k < ((D.lookup T).fieldTypes n βs τs').length),
@@ -646,7 +646,7 @@ private theorem BC.Subtype.le_shrLoan {Δ : TyVarCtx} {Γ : BC.LftCtx}
     BC.Subtype D Δ.toBC Γ τ (.shrLoan α τ) :=
   .shrLoanRight rfl rfl (.refl rfl)
 
-/-- **Entry**: an endable, live type is deeply sourced.  Both `Endable` and
+/-- **Entry**: an endable, live type is deeply sourced. Both `Endable` and
     `AllValidLifetimes` are transparent through loan wrappers. -/
 private theorem endable_live_deepSources {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} (hD : D.WellFormed) :
@@ -953,7 +953,7 @@ private theorem BCValueEndableSource_mutBorrow_current {Δ : TyVarCtx}
 
 `BCValueEndableSource_pending_mutBorrow` picks one side of
 `BCValueChildSources`'s mutable-borrow disjunction, so it is not a corollary of
-`BCValueEndableSource_childSources`.  It gets its own — much smaller — deep
+`BCValueEndableSource_childSources`. It gets its own — much smaller — deep
 predicate: `Value.Endable`'s own mutable-borrow clause is *pending-aware*, and
 what survives subtyping is its `Γ'`-dead form, because
 `Γ' ⊢ β ≤ α` and `Γ' ⊢ dead(α)` give `Γ' ⊢ dead(β)` outright (`Lft-Le-Dead`).
@@ -1271,7 +1271,7 @@ private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
 
 Descending from a binding to an arbitrary environment position keeps
 `Value.EndableEvidence` alive at *every* construct, because both endability
-predicates recurse into the current value *unconditionally*.  The descent
+predicates recurse into the current value *unconditionally*. The descent
 therefore never needs to consult a borrow's matching loan:
 
 * at a pending mutable borrow, `Value.Endable` yields `v_c.Endable` directly;
@@ -1723,7 +1723,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
 /-- **The endable evidence available at any environment read.**
 
     A read starts at a binding: a named one is `Endable` (`Env.ReorgInvariant`'s
-    conjunct 3), an anonymous one is `Forgettable` (conjunct 7).  Both are
+    conjunct 3), an anonymous one is `Forgettable` (conjunct 7). Both are
     `Value.EndableEvidence`, which `read_endableTarget` then carries down to the
     read target. -/
 private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
@@ -1780,7 +1780,7 @@ private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
       mutable borrows) with `relatedMutb`, whose second component is
       `Γ∖Α ⊢ τ_p ≤ τ_f`.
 
-    Composing the two inside `HasType` gives `Γ∖Α ⊢ v : τ_f`.  No induction over
+    Composing the two inside `HasType` gives `Γ∖Α ⊢ v : τ_f`. No induction over
     the borrow graph is involved — that graph is cyclic. -/
 private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -1845,7 +1845,7 @@ inductive Env.HardReady
         EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
         HasType D Δ (Γ.killSet Alpha) v τ_f) →
       HardReady D Δ Γ Alpha Ω
-  /-- A *hard* cyclic mutable loan — one whose current lifetime is in `Α`.  It
+  /-- A *hard* cyclic mutable loan — one whose current lifetime is in `Α`. It
       stores no value and has no initial lifetime, so `ReorgEnd-CyclicMutableLoan`
       ends it in a single simple step. -/
   | cyclicMutLoan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
@@ -1861,7 +1861,7 @@ theorem Env.ReorgInvariant.ready_of_hardMutBorrowSet {Δ : TyVarCtx}
     (hne : (Ω.hardMutBorrowSetFor Alpha).Nonempty) :
     Env.HardReady D Δ Γ Alpha Ω := by
   /- **No scheduling.**  Recursive ADTs make the borrow graph cyclic, so there
-     is no acyclicity to search a leaf in.  Any element of the nonempty set is
+     is no acyclicity to search a leaf in. Any element of the nonempty set is
      taken instead: `Env.ReorgInvariant.end_mutBorrow` does not demand that the
      retained value be free of hard obligations, so *every* hard mutable borrow
      is ready, and progress comes from the cardinality of `Env.hardCount`

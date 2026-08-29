@@ -8,7 +8,7 @@ open BorrowCheck.BC (LftCtx)
 /-- `v` is a mutable loan hidden from the BC view, whose BC image is `τ`.
 
     `ToBc-MutLoan-Hidden` erases the loan wrapper, so a hidden loan's BC image is
-    an *arbitrary* BC value rather than a constructor application.  A hidden loan
+    an *arbitrary* BC value rather than a constructor application. A hidden loan
     is therefore a possible source of every BC shape, and appears as an extra
     alternative in each inversion of the conversion judgement below. -/
 def Value.HiddenMutLoan (v : Value) (τ : BC.Value) : Prop :=
@@ -31,7 +31,7 @@ theorem Value.HiddenMutLoan.absurd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   exact hΓ.not_live_of_dead (hwf.2.1 rfl) hal.2.1
 
 /-- `v` is a *cyclic* mutable loan hidden from the BC view, whose BC image is
-    `τ`.  `ToBc-CyclicMutLoan-Hidden` erases the loan wrapper exactly as
+    `τ`. `ToBc-CyclicMutLoan-Hidden` erases the loan wrapper exactly as
     `ToBc-MutLoan-Hidden` does, so it is a second source of every BC shape and
     appears as one more alternative in each inversion below. -/
 def Value.HiddenCyclicMutLoan (v : Value) (τ : BC.Value) : Prop :=
@@ -39,10 +39,10 @@ def Value.HiddenCyclicMutLoan (v : Value) (τ : BC.Value) : Prop :=
     v = .cyclicMutLoan false ℓ α τ_f τs ∧ latestFuture τ_f τs = τ
 
 /-- Unlike a hidden *mutable* loan, a hidden **cyclic** mutable loan cannot be
-    refuted outright.  `Value.WellFormed` forces its current lifetime to be dead
+    refuted outright. `Value.WellFormed` forces its current lifetime to be dead
     and `Value.AllValidLifetimes` forces it to be live, but a cyclic loan's
     lifetime is optional and `BC.LftLiveOpt Γ none` is `True`, so `α = ∅`
-    satisfies both.  What does follow is that the lifetime *is* `∅`. -/
+    satisfies both. What does follow is that the lifetime *is* `∅`. -/
 theorem Value.HiddenCyclicMutLoan.empty_lifetime {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (h : v.HiddenCyclicMutLoan τ)

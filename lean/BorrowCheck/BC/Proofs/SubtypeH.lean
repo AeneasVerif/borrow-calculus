@@ -3,22 +3,22 @@
   judgements.
 
   `BC.Subtype` is a `Prop`, so it admits no large elimination: there is no
-  `size : Subtype … → Nat`.  Proofs that need to recurse on "the derivation,
+  `size : Subtype … → Nat`. Proofs that need to recurse on "the derivation,
   measured" therefore go through `SubtypeH n`, which carries a derivation size
   as an index, together with `Subtype.exists_sized` and `SubtypeH.toSubtype`.
 
-  The index is the *node count*, not the height.  Node count is additive —
+  The index is the *node count*, not the height. Node count is additive —
   `Subtype-Trans` gets `1 + n₀ + n₁` — and additivity is exactly what a proof
   composing two transports needs: the intermediate type `Subtype-Trans`
   introduces is unbounded, but the cost of the sub-derivation that produced it
-  is already inside the index.  A height index would give `1 + max n₀ n₁`,
+  is already inside the index. A height index would give `1 + max n₀ n₁`,
   which does not dominate `n₀ + n₁`.
 
   For the same reason every premise list carries its own list of indices,
   summed in the conclusion: a rule comparing `k` components can grow a value by
   the sum of the components' costs, not by a uniform bound.
 
-  `Forgettable` is *not* mirrored.  It appears only in premises here, never as
+  `Forgettable` is *not* mirrored. It appears only in premises here, never as
   something these proofs recurse into (backward transport of forgettability is
   the standalone `Forgettable.of_subtype`), so plain `Forgettable` is used and
   the mirror needs no mutual block with it.
@@ -30,7 +30,7 @@ namespace BorrowCheck.BC
 mutual
 
 /-- `SubtypeH D Δ n Γ v₀ v₁`: there is a `Subtype D Δ Γ v₀ v₁` derivation whose
-    node count is `n`.  Mirrors `Subtype` constructor for constructor. -/
+    node count is `n`. Mirrors `Subtype` constructor for constructor. -/
 inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
     Nat → LftCtx → Value → Value → Prop where
   /-- Subtype-Literal -/
@@ -319,7 +319,7 @@ end
 
 /-! ### Weakening
 
-Index-preserving mirror of `Subtype.mono`.  Preserving the index is the whole
+Index-preserving mirror of `Subtype.mono`. Preserving the index is the whole
 point: a proof recursing on the derivation size must be able to move a premise
 that lives at `Γ.kill α` back to the ambient context without paying for it. -/
 
@@ -396,13 +396,13 @@ end
 /-! ### Producing an index
 
 The direction that matters: an arbitrary derivation can be *entered* into the
-sized world.  `Subtype` is a `Prop` and the motive `∃ n, SubtypeH n …` is a
+sized world. `Subtype` is a `Prop` and the motive `∃ n, SubtypeH n …` is a
 `Prop` too, so this goes through `Subtype.rec` without needing large
 elimination — which is exactly why the index has to be reconstructed rather
 than read off. -/
 
 /-- Collect a pointwise existential over an index range into a single list of
-    witnesses.  This is what the rules with a list of premises need: each
+    witnesses. This is what the rules with a list of premises need: each
     premise supplies its own index, and the conclusion sums them. -/
 theorem Values.exists_natList (k : Nat) (P : Nat → Nat → Prop)
     (h : ∀ i, i < k → ∃ n, P i n) :
@@ -443,7 +443,7 @@ theorem SubtypeVH.of_refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 `Subtype-Refl` is a rule of the judgement, but the sized normal form has no such
 axiom: only `Subtype-Literal` and `Subtype-Var` are reflexive, and every other
 reflexive instance is built from the congruence rules, with `⊥` reached through
-`Subtype-Bot`.  This is the translation, and the only place where reflexivity
+`Subtype-Bot`. This is the translation, and the only place where reflexivity
 costs an induction on the type.
 
 Confining reflexivity to the leaves is what makes the index meaningful: as an

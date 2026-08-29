@@ -104,7 +104,7 @@ declared* field types
 which come from `𝒟` and are unrelated to the size of either compared value, and
 that transporting those premises along `End-Adt`/`StrongEnd-Adt` (which rewrite
 the lifetime arguments through `endLftArgs`) needs the soundness of the declared
-variances (`WfVariance`, doc/BC/14-adt.typ).  See the header of
+variances (`WfVariance`, doc/BC/14-adt.typ). See the header of
 `BC/Proofs/Subtyping.lean`.
 
 `Value.EndLifetimes.refl_of_noLifetime` avoids both: `noLifetimeFor` lists an
@@ -746,7 +746,7 @@ compatibility.**
 `End-Cons` keeps the constructor index while ending the type arguments, so the
 constructor's field compatibility has to be re-established at the ended
 arguments — which needs `TypeDecl.fieldTypes_compat`, hence the declaration
-context.  Preservation and compatibility are proved by a single induction
+context. Preservation and compatibility are proved by a single induction
 because `End-Cons`'s field compatibility needs the compatibility of the fields
 at a strict sub-derivation. -/
 theorem Value.EndLifetimes.wellFormed_compat (hD : D.WellFormed) {Δ : TyVarCtx}

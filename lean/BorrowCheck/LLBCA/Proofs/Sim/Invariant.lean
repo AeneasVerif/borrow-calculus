@@ -109,7 +109,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
       Because ADT declarations may be recursive, the borrow graph need not be
       acyclic and the loan may sit *inside* its own borrow, so no disjointness
-      is claimed here.  What does hold — and is a general fact about paths, not
+      is claimed here. What does hold — and is a general fact about paths, not
       an invariant — is that the two paths are either disjoint or the loan lies
       under the borrow, since a mutable loan is a leaf. -/
   mlToMb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {α_l₀ α_l : Lifetime}
@@ -128,7 +128,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧
         relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p
   /-- Every cyclic mutable loan has a matching cyclic mutable borrow, whose
-      content is typed at the loan's *base future type*.  A cyclic mutable
+      content is typed at the loan's *base future type*. A cyclic mutable
       borrow is a dead borrow, so `Value.WellFormed` deliberately does not relate
       its content to its own promise type `τ_p`; this cross-value link is what
       `ReorgEnd-CyclicMutableBorrow` consumes to build its `subtypedValSequence`,
@@ -152,12 +152,12 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) ∧
         HasType D Δ Γ v_c τ_f
   /-- UNICITY (loans): a loan identifier designates at most one loan, of at most
-      one kind.  Mutable, cyclic mutable and shared loans share one namespace. -/
+      one kind. Mutable, cyclic mutable and shared loans share one namespace. -/
   loanUnique : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
       EnvRead Ω π v → EnvRead Ω π' v' →
       v.loanId = some ℓ → v'.loanId = some ℓ → π' = π
   /-- UNICITY (borrows): a loan identifier designates at most one mutable
-      borrow, ordinary or cyclic.  Shared borrows are not unique, but cannot
+      borrow, ordinary or cyclic. Shared borrows are not unique, but cannot
       share an identifier with a mutable borrow, since both would then have to
       own a loan of their own kind at the same place. -/
   borrowUnique : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
@@ -310,10 +310,10 @@ end Env.WellFormed
 /-! ### Shape inversion for the merged UNICITY fields
 
 `loanUnique` and `borrowUnique` are stated over *arbitrary* values through
-`Value.loanId` / `Value.mutBorrowId`.  At an `Env.WellFormed` construction site
+`Value.loanId` / `Value.mutBorrowId`. At an `Env.WellFormed` construction site
 the surrounding proof usually knows how to relate reads of a *concrete* shape;
 these two lemmas turn the merged hypothesis into exactly that case split, and
-back.  Discharging a merged field then reduces to the three (resp. two) old
+back. Discharging a merged field then reduces to the three (resp. two) old
 per-kind arguments, with no new mathematics. -/
 
 theorem Value.loanId_eq_some_iff {v : Value} {ℓ : LoanId} :

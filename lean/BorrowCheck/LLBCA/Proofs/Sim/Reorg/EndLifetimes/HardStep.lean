@@ -429,7 +429,7 @@ def MutBorrowEndResult
 
 
 /-- The result of `ReorgEnd-MutableBorrow-Cyclic`: no value is given back, so
-    there is no `π_l` to speak of and no restored value.  What the schedule
+    there is no `π_l` to speak of and no restored value. What the schedule
     needs is exactly the common core — a `ReorgEnd` sequence, a strictly smaller
     hard-obligation count, the BC end point, and the invariant. -/
 def MutBorrowCyclicResult
@@ -515,7 +515,7 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
         exact hmem.1) hwf_r hinv.2.1 hold
   /- The hard-obligation bound the backward transport reports: the value given
      back to the loan carries no more hard obligations than the value the borrow
-     retained.  This is what makes `Env.hardCount` decrease. -/
+     retained. This is what makes `Env.hardCount` decrease. -/
   have hclean_v :=
     hclean_r Alpha (fun δ hδ => BC.LftCtx.dead_killSet hδ)
   let τ_c := v.toBC
@@ -547,7 +547,7 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
   case neg =>
     /- **`ReorgEnd-MutableBorrow-Cyclic`.**  The mutable loan does not sit
        beside its borrow but strictly *inside* it, so the borrowed value cannot
-       be given back: the pair becomes cyclic instead.  The whole rule is a
+       be given back: the pair becomes cyclic instead. The whole rule is a
        **single** environment write at `π_b`; the loan is turned into a cyclic
        mutable loan at the *value* level, before the environment ever sees a
        cyclic mutable borrow. -/
@@ -671,7 +671,7 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
       obtain ⟨σ, htoσ, hsubσ⟩ := hold.1 hαPending
       rw [← htoσ.toBC_eq] at hsubσ
       /- `Value.Endable` of a cyclic mutable borrow is the BC endability of its
-         projection, and the projection's current type is `v'_c.toBC`.  The
+         projection, and the projection's current type is `v'_c.toBC`. The
          give-back half comes from the borrow's own; the recursive half is the
          retained value's endability, replayed at `hidden = false` and pushed
          through `Value.Endable.toBC`. -/

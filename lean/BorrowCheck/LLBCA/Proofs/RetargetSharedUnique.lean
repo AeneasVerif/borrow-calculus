@@ -3619,7 +3619,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     intro Q Q' k γ γ' u u' hread hread'
     /- The retained value is unchanged by `Subtype-CyclicMutableBorrow`, so the
        inner uniqueness comes from the source itself, not from an induction
-       hypothesis.  It is established before the inversions below so that the
+       hypothesis. It is established before the inversions below so that the
        substitutions they perform rewrite it along with everything else. -/
     have huniqInner : v_c.SharedLoanUnique := by
       intro R R' j δ δ' w w' h₀ h₁

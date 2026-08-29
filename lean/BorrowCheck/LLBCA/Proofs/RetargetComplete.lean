@@ -8,12 +8,12 @@
   **Design (post cut-elimination).**  The core `retargetValueAux` recurses on the
   *trans-free* mirror `BC.SubtypeTF` obtained from the incoming `BC.Subtype` by
   `Subtype.toTransFree` (cut elimination for `Subtype-Trans`, `BC/Proofs/
-  TransFree.lean`).  Dropping `Subtype-Trans` removes the case whose unbounded
+  TransFree.lean`). Dropping `Subtype-Trans` removes the case whose unbounded
   intermediate type sank every value/type-size measure, so termination reverts
   to the pre-`b9fde8b` lexicographic measure `(sizeOf targetTy, sizeOf v)`:
   target-shrinking rules (`box`, borrows, `…-Right`, ADT fields including
   `Subtype-Adt-Struct`) decrease the target; source-shrinking rules
-  (`Subtype-*Loan-Dead-Left`) keep the target and decrease the value.  At
+  (`Subtype-*Loan-Dead-Left`) keep the target and decrease the value. At
   `Subtype-Adt-Struct` the field is retargeted along the composite
   `σ_k ⊑ 𝒟[T].fieldTypes 0 ᾱ τ̄ [k] ⊑ ῡ_k` (field `HasType` ∘ rule premise),
   normalised trans-free by `Subtype.toTransFree`, landing at the strict subterm
@@ -120,7 +120,7 @@ private theorem BC.Values.AllValidLifetimes.getElem {Γ : LftCtx}
 
     A cyclic mutable loan stores no value, so — exactly as for a concrete mutable
     loan (`hideMutLoanStep`) — the BC step is absorbed by appending the target
-    type to the loan's own future chain and hiding the loan.  This is the move
+    type to the loan's own future chain and hiding the loan. This is the move
     that replaces the *refutation* used for a hidden concrete mutable loan: a
     hidden cyclic loan cannot be refuted, because its lifetime is optional and
     `BC.LftLiveOpt Γ none` is vacuously true. -/
@@ -953,7 +953,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       · subst hα
         exact (hΓ.not_live_of_dead hdead hal.2.1).elim
       · /- A *cyclic* mutable loan cannot be refuted here: its lifetime is
-           optional, so it may be dead and valid at once (namely `∅`).  The BC
+           optional, so it may be dead and valid at once (namely `∅`). The BC
            step is absorbed into the loan's own future chain instead. -/
         subst hα
         exact retargets_of_cyclicMutLoan hdead hwt hal hwfT hal'
@@ -1195,7 +1195,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               · exact absurd hr' (by simp)
       | mutLoanHidden hvv hττ =>
           /- ToBc-MutLoan-Hidden: the loan vanishes from the BC view, so its BC
-             image is an arbitrary value and can match this BC shape.  Such a
+             image is an arbitrary value and can match this BC shape. Such a
              loan's current lifetime is dead by well-formedness and live by
              `Value.AllValidLifetimes`, both in `Γ`, so this source cannot occur
              here. -/
@@ -1204,7 +1204,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       | cyclicMutLoanHidden hvv hττ =>
           /- ToBc-CyclicMutLoan-Hidden is a second source of every BC shape and,
              unlike the concrete case, cannot be refuted: a cyclic loan's
-             lifetime is optional, so it may be dead and valid at once.  The BC
+             lifetime is optional, so it may be dead and valid at once. The BC
              step is absorbed into the loan's own future chain instead. -/
           subst hvv
           exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT hal'
@@ -1428,7 +1428,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
             | _ => simp_all
       | mutLoanHidden hvv hττ =>
           /- ToBc-MutLoan-Hidden: the loan vanishes from the BC view, so its BC
-             image is an arbitrary value and can match this BC shape.  Such a
+             image is an arbitrary value and can match this BC shape. Such a
              loan's current lifetime is dead by well-formedness and live by
              `Value.AllValidLifetimes`, both in `Γ`, so this source cannot occur
              here. -/
@@ -1437,7 +1437,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       | cyclicMutLoanHidden hvv hττ =>
           /- ToBc-CyclicMutLoan-Hidden is a second source of every BC shape and,
              unlike the concrete case, cannot be refuted: a cyclic loan's
-             lifetime is optional, so it may be dead and valid at once.  The BC
+             lifetime is optional, so it may be dead and valid at once. The BC
              step is absorbed into the loan's own future chain instead. -/
           subst hvv
           exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT hal'
@@ -1446,7 +1446,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
   | consAdt hv ht hargs hnidx hfieldTypes hlenυ hfields =>
       -- `Subtype-Cons-Adt` *folds* the value: the BC target is the folded ADT,
       -- so the retargeted LLBCα value is the same one with `cons := false` and
-      -- its arguments moved to the target arguments.  The field values stay
+      -- its arguments moved to the target arguments. The field values stay
       -- untouched; the `HasType` clause that folding switches on is exactly the
       -- rule's own field premise composed with the fields' conversions.
       rename_i T n as as' ts ts' υbcs τf
@@ -1519,7 +1519,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
             · exact absurd hr' (by simp)
       | mutLoanHidden hvv hττ =>
           /- ToBc-MutLoan-Hidden: the loan vanishes from the BC view, so its BC
-             image is an arbitrary value and can match this BC shape.  Such a
+             image is an arbitrary value and can match this BC shape. Such a
              loan's current lifetime is dead by well-formedness and live by
              `Value.AllValidLifetimes`, both in `Γ`, so this source cannot occur
              here. -/
@@ -1528,7 +1528,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       | cyclicMutLoanHidden hvv hττ =>
           /- ToBc-CyclicMutLoan-Hidden is a second source of every BC shape and,
              unlike the concrete case, cannot be refuted: a cyclic loan's
-             lifetime is optional, so it may be dead and valid at once.  The BC
+             lifetime is optional, so it may be dead and valid at once. The BC
              step is absorbed into the loan's own future chain instead. -/
           subst hvv
           exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT hal'
@@ -1771,7 +1771,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
             | _ => simp_all
       | mutLoanHidden hvv hττ =>
           /- ToBc-MutLoan-Hidden: the loan vanishes from the BC view, so its BC
-             image is an arbitrary value and can match this BC shape.  Such a
+             image is an arbitrary value and can match this BC shape. Such a
              loan's current lifetime is dead by well-formedness and live by
              `Value.AllValidLifetimes`, both in `Γ`, so this source cannot occur
              here. -/
@@ -1780,7 +1780,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       | cyclicMutLoanHidden hvv hττ =>
           /- ToBc-CyclicMutLoan-Hidden is a second source of every BC shape and,
              unlike the concrete case, cannot be refuted: a cyclic loan's
-             lifetime is optional, so it may be dead and valid at once.  The BC
+             lifetime is optional, so it may be dead and valid at once. The BC
              step is absorbed into the loan's own future chain instead. -/
           subst hvv
           exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT hal'

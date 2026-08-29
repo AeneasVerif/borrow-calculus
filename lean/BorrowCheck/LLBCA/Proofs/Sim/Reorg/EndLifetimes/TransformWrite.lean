@@ -1591,9 +1591,9 @@ termination_by Γ' τ _ => sizeOf τ
 
     BC cannot see the retained value at all
     (`toBC (CMB ℓ β τ_p τ_c v) = mut_borrow β τ_p τ_c`), so `subtypeBack` is
-    reflexivity and the shared view does not move.  No place evaluation and no
+    reflexivity and the shared view does not move. No place evaluation and no
     mutable/shared loan or borrow read enters a cyclic mutable borrow except
-    through `cycle`, which `borrowTrace` treats exactly like `deref`.  The one
+    through `cycle`, which `borrowTrace` treats exactly like `deref`. The one
     field that records the move is `cyclicLinks`, which relates the two retained
     values by `Value.RetainedTransform`. -/
 theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
@@ -1899,7 +1899,7 @@ theorem Value.endTransform_write {Δ : TyVarCtx}
       P Q hsource hP htarget hinner ih =>
       /- Reorganization *does* write inside a cyclic mutable borrow:
          `Value.AllValidLifetimes` descends into the retained value, so a dying
-         lifetime stored there must be ended like any other.  BC cannot see the
+         lifetime stored there must be ended like any other. BC cannot see the
          retained value, so the whole borrow moves by an end-transform as soon
          as the retained value does. -/
       intro hsourceWf htargetWf hsourceLoans hread hlocal

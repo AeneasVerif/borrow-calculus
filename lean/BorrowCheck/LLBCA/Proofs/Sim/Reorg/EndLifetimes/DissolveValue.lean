@@ -237,7 +237,7 @@ theorem Value.dissolveAt_id {ℓ₀ : LoanId} {v_f v : Value}
 /-! ## 3 — the dissolve data
 
 What `ReorgEnd-CyclicMutableBorrow` knows about the value it writes back at the
-dissolved loan.  Every field is supplied by `RestoredSequence`
+dissolved loan. Every field is supplied by `RestoredSequence`
 (`Restore.lean`), except `restoredFrozen`, which is the `hnewFrozen` premise the
 existing write-preservation machinery (`EnvWrite.endWrite_preserves`) demands
 of every reorganization write. -/
@@ -255,7 +255,7 @@ structure Value.DissolveData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- The restored value realizes the loan's latest future view, so the BC image
       at the loan does not move at all. -/
   restoredToBC : ToBC v_f (latestFuture τ_f τs)
-  /-- The `hnewFrozen` obligation of the write at the loan.  Unlike the
+  /-- The `hnewFrozen` obligation of the write at the loan. Unlike the
       give-back's, it is *not* vacuous: an ordinary mutable loan carries a fixed
       lifetime `α₀ ∈ Alpha`, which is dead and therefore never frozen, whereas a
       cyclic mutable loan has no fixed lifetime and a *visible* one may have a
@@ -276,7 +276,7 @@ def Value.DissolveUnique (ℓ₀ : LoanId) (τ_f : BC.Value)
 /-! ## 4 — the rewriting preserves frozenness
 
 A cyclic mutable *borrow* is never frozen in a well-formed value: its retained
-lifetime is dead, and a frozen lifetime is live.  So only the loan half has
+lifetime is dead, and a frozen lifetime is live. So only the loan half has
 anything to prove, and that is exactly `Value.DissolveData.restoredFrozen`. -/
 
 theorem Value.Frozen.dissolveAt {Γ : LftCtx} {Λ : Finset LoanId}
@@ -438,7 +438,7 @@ It cannot be a `Value.SharedTransform`: at the dissolved cyclic mutable loan
 the `placeDeref` field quantifies over *all* environments and asks for a place
 evaluation of the rewritten value wherever the loan had one, and there is
 none once the partner borrow is gone: `PlaceProj-CyclicMutableLoan` is the only
-rule that enters a cyclic mutable loan, and it needs the partner borrow.  So
+rule that enters a cyclic mutable loan, and it needs the partner borrow. So
 none of the
 `Value.SharedTransform.{var,box,tuple,adt,…}` combinators applies here and the
 bundle is proved from scratch. -/
@@ -821,7 +821,7 @@ theorem Value.dissolveAt_wellFormed {Γ : LftCtx} {Λ : Finset LoanId}
 
 /-! ## 6 — the shared views survive the rewriting
 
-One induction on the `SharedSubtypeVT` derivation.  The give-back needs one
+One induction on the `SharedSubtypeVT` derivation. The give-back needs one
 70-line lemma per value constructor (`TransformGiveBackSharedWrite.lean`)
 because `Value.SharedTransform` relates two *arbitrary* values; here the target
 is a *function* of the source, so a single induction reaches every constructor.

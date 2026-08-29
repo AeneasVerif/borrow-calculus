@@ -492,7 +492,7 @@ theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
     This is the liveness-free counterpart of
     `BC.SharedSubtype.access_usableMutLoan`: it does not assume `β` alive, and
     therefore keeps `SharedSubtype-MutableLoan-Dead-Left` as a last alternative
-    instead of refuting it.  In the first two alternatives a BC access into `σ`
+    instead of refuting it. In the first two alternatives a BC access into `σ`
     has something *strictly smaller* left to do; in the middle three `σ` admits
     no BC access at all beyond `PlaceProj-Base`. -/
 theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
@@ -550,7 +550,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
     consumes no place projection and resets the `SharedSubtypeVT` derivation —
     only the BC access is guaranteed to shrink (BC must have taken
     `PlaceProj-Enter-MutableLoan` to look through the loan the cyclic loan
-    presents).  This mirror carries that measure as an explicit fuel. -/
+    presents). This mirror carries that measure as an explicit fuel. -/
 inductive AccessFuel (Γ : LftCtx) :
     Nat → BC.Value → BC.Projs → BC.Capa → BC.Value → BC.PathElems → Prop where
   | base : ∀ {n : Nat} {τ τ' : BC.Value} {ps : BC.Projs} {ps' : BC.PathElems}
@@ -650,7 +650,7 @@ theorem _root_.BorrowCheck.BC.Access.fuel {Γ : LftCtx} {σ τ : BC.Value}
 set_option maxHeartbeats 3000000 in
 /-- The lexicographic measure is `(n, |Ω.loanSet| - |V|)`: `n` is the BC access
     fuel, and `V` is the set of cyclic mutable loans already jumped through by
-    `PlaceProj-CyclicMutableLoan`.  `Env.ZeroReach Ω V v` (see
+    `PlaceProj-CyclicMutableLoan`. `Env.ZeroReach Ω V v` (see
     `Proofs/Sim/BorrowDep.lean`) says every mutable or cyclic mutable loan still
     reachable from `v` without crossing an indirection is at borrow-distance `0`
     from every identifier of `V`; `Env.BorrowDepAcyclic` then forbids revisiting
@@ -658,7 +658,7 @@ set_option maxHeartbeats 3000000 in
 
     Every step that leaves the access fuel unchanged extends the environment read
     path by a `.bot` or a `.loan`, neither of which `PathElems.derefCount`
-    counts, so `Env.ZeroReach` survives them (`Env.ZeroReach.elem`).  Every step
+    counts, so `Env.ZeroReach` survives them (`Env.ZeroReach.elem`). Every step
     that consumes fuel resets `V` to `∅`. -/
 private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
     ∀ (n m : Nat) {Γ : LftCtx} {Ω : Env} {V : Finset LoanId}
@@ -1003,7 +1003,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
   | @cyclicMutLoan _ _ _ vis ℓ α β τ_f τ_view τ_seq hv hmem hshared =>
       /- A cyclic mutable loan stores no value: the value that belongs here is
          the content `v_c` of the matching cyclic mutable borrow, which
-         `PlaceProj-CyclicMutableLoan` reaches.  `Env.WellFormed.cmlToCmb` types
+         `PlaceProj-CyclicMutableLoan` reaches. `Env.WellFormed.cmlToCmb` types
          `v_c` at the loan's *base* future type `τ_f`, and `subtypeSequence`
          raises that to the view `τ_view` the shared subtyping picked.
 
@@ -1121,7 +1121,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       · /- `SharedSubtype-MutableLoan-Dead-Left`: the shared view's lifetime `β`
            is dead, so the loan has already disappeared at the BC level and BC
            may project into `σ` without ever taking
-           `PlaceProj-Enter-MutableLoan`.  The jump is still forced on the
+           `PlaceProj-Enter-MutableLoan`. The jump is still forced on the
            LLBC^α side, and the BC access does *not* shrink — this is the step
            the *second* component of the measure pays for.
 
@@ -1129,7 +1129,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
            without crossing an indirection is at borrow-distance `0` from every
            identifier already jumped through, so `Env.BorrowDepAcyclic` forbids
            `ℓ` from being one of them (`Env.ZeroReach.not_mem`); adding it to `V`
-           strictly shrinks `|Ω.loanSet| - |V|`.  The hypothesis is
+           strictly shrinks `|Ω.loanSet| - |V|`. The hypothesis is
            re-established at the jump target by `Env.ZeroReach.jump`. -/
         have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
         have hloanId :
@@ -1728,7 +1728,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
         exact absurd hβlive (lftDead_not_live hwf.lftWf hdeadb)
       · /- `SharedSubtype-MutableLoan-Dead-Left`: the loan is transparent at the
            BC level, so the `PlaceProj-CyclicMutableLoan` jump is forced with
-           nothing consumed on the BC side.  `Env.ZeroReach` plus
+           nothing consumed on the BC side. `Env.ZeroReach` plus
            `Env.BorrowDepAcyclic` pay for it: `ℓ` cannot already be in `V`, so
            `|Ω.loanSet| - |V|` strictly decreases. -/
         have hloanId :

@@ -78,7 +78,7 @@ inductive ToBC : Value → BC.Value → Prop where
       τ = .mutLoan α (latestFuture τ_f τ_seq) →
       ToBC v τ
   /-- ToBc-MutLoan-Hidden: a hidden loan is invisible to BC, which sees only its
-      future view.  `Value.WellFormed` forces such a loan's current lifetime to be
+      future view. `Value.WellFormed` forces such a loan's current lifetime to be
       dead, so hidden loans occur only during reorganization. -/
   | mutLoanHidden : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
       {α₀ α : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value},
@@ -129,7 +129,7 @@ inductive ToBC : Value → BC.Value → Prop where
       τ = latestFuture τ_f τ_seq →
       ToBC v τ
   /-- ToBc-CyclicMutBorrow: the borrow has ended, so BC sees a mutable borrow at
-      its stored (always dead) lifetime, built from the *stored* types.  The
+      its stored (always dead) lifetime, built from the *stored* types. The
       retained value `v_c` is hidden from BC, exactly as for a dead mutable
       borrow. -/
   | cyclicMutBorrow : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}

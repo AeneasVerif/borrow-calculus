@@ -4,13 +4,13 @@ import BorrowCheck.DocGen.Attr
 namespace BorrowCheck.BC
 
 /-- Compatibility: checks that two types have the same memory layout, ignoring
-    lifetimes.  This is an equivalence relation (`Compat-Refl`, `Compat-Symm`,
+    lifetimes. This is an equivalence relation (`Compat-Refl`, `Compat-Symm`,
     `Compat-Trans`).
 
     The ADT-shaped rules mirror the corresponding subtyping rules: `Compat-Adt`
     requires matching argument-list lengths and compares them pointwise, and
     `Compat-Cons-Adt` compares a constructor's fields against the field types the
-    declaration prescribes at the *target's* arguments.  A `Compat-Cons` rule is
+    declaration prescribes at the *target's* arguments. A `Compat-Cons` rule is
     not needed: a constructor-to-constructor comparison is recovered from
     `Compat-Cons-Adt` on each side plus `Compat-Trans` and `Compat-Symm`. -/
 @[rules "Compatibility rules", "Compat", typst "jcompat" [true, true, true]]

@@ -379,7 +379,7 @@ theorem DirectSimpleEnd.allValid
         ⟨trivial, hold.2⟩
       exact hwrite.allValid hall hread hnew
 /-- A simple end step drops a lifetime to `∅` and never introduces a new loan or
-    borrow, so it cannot create a hard obligation.  This is what lets
+    borrow, so it cannot create a hard obligation. This is what lets
     `Env.ReorgInvariant.end_virtualMutLoan` follow its hard step by a local
     cleanup run without losing the strict `Env.hardCount` decrease. -/
 theorem DirectSimpleEnd.hardCount_le

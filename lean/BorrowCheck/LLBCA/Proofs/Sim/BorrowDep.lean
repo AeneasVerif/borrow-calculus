@@ -30,7 +30,7 @@ open BorrowCheck.BC (LftCtx)
 
 `.deref` is consumed by `Read-DerefBox` and `Read-Deref-MutableBorrow`, and
 `.cycle` by `Read-CyclicMutableBorrow`, which enters the retained value of a
-cyclic mutable borrow.  A cyclic mutable borrow is a dead mutable borrow that
+cyclic mutable borrow. A cyclic mutable borrow is a dead mutable borrow that
 still holds its value, so entering it crosses exactly one indirection, just as
 dereferencing the live borrow it came from did; `ReorgEnd-MutableBorrow-Cyclic`
 turns the one into the other in place, so the two must weigh the same.
@@ -74,7 +74,7 @@ def PathElems.derefCount (Pi : PathElems) : Nat :=
 /-! ### Recognisers for the two ends of a dependency edge -/
 
 /-- The identifier and *retained value* of the mutable borrow a value is, if it
-    is one.  Ordinary and cyclic mutable borrows are both accepted: a cyclic
+    is one. Ordinary and cyclic mutable borrows are both accepted: a cyclic
     mutable borrow is a dead mutable borrow that still holds its value, and both
     are the source of a borrow dependency.
 
@@ -86,7 +86,7 @@ def Value.toMutOrCyclicBorrow : Value → Option (LoanId × Value)
   | .cyclicMutBorrow ℓ _ _ _ v_c => some (ℓ, v_c)
   | _ => none
 
-/-- The identifier of the mutable loan a value is, if it is one.  Shared loans
+/-- The identifier of the mutable loan a value is, if it is one. Shared loans
     are deliberately excluded — they are not the far end of a mutable-borrow
     dependency — which is exactly where this differs from `Value.loanId`
     (`Value.toMutOrCyclicLoan_loanId`). -/
@@ -132,7 +132,7 @@ inductive DirectBorrowDep (Ω : Env) (source target : LoanId) (n : Nat) : Prop w
       v'.toMutOrCyclicBorrow = some (target, v'_c) →
       n = 1 + PathElems.derefCount P →
       DirectBorrowDep Ω source target n
-  /-- BorrowDep-Loan: the loan `ℓ'` lies below the pointee of `ℓ`.  A mutable
+  /-- BorrowDep-Loan: the loan `ℓ'` lies below the pointee of `ℓ`. A mutable
       loan occupies the very slot the borrowed value returns to, so it *is* the
       pointee of `ℓ'` and there is no `1 +` here. -/
   | loan : ∀ {π : Path} {P : PathElems} {v_b v v_l : Value},
@@ -221,7 +221,7 @@ end BorrowDep
     through at least one dereference**.
 
     Forbidding cycles outright would be falsified by the cyclic mutable pairs
-    that `ReorgEnd-MutableBorrow-Cyclic` creates.  The name records what the
+    that `ReorgEnd-MutableBorrow-Cyclic` creates. The name records what the
     predicate says: it is acyclicity *of the zero-distance sub-graph* of
     `BorrowDep`, not of `BorrowDep` itself.
 
@@ -259,7 +259,7 @@ theorem Env.BorrowDepAcyclic.of_direct_origin {Ω Ω' : Env}
 
 `x ↦ CMB ℓ ∅ (τ_p | τ_c) (CML true ℓ ∅ τ_f [])` — a cyclic mutable borrow whose
 retained value *is* its own partner cyclic mutable loan, with no dereference in
-between.  This configuration satisfies every other invariant and defeats every
+between. This configuration satisfies every other invariant and defeats every
 measure that does not count indirections, so ruling it out is the first thing
 `Env.BorrowDepAcyclic` is asked to do. -/
 
@@ -287,7 +287,7 @@ theorem Env.BorrowDepAcyclic.not_selfLoan_nil {Ω : Env}
 
 /-- The same exclusion stated on the *pre-state* of
     `ReorgEnd-MutableBorrow-Cyclic`: a live mutable borrow whose pointee is
-    immediately its own mutable loan.  Firing the rule on this configuration is
+    immediately its own mutable loan. Firing the rule on this configuration is
     exactly what would manufacture the degenerate self-referential borrow above,
     so excluding it is what makes the invariant inherited rather than
     re-established. -/
@@ -304,16 +304,16 @@ theorem Env.BorrowDepAcyclic.not_degenerate_selfLoan {Ω : Env}
 
 /-! ### The termination measure for shared access through a cyclic mutable loan
 
-This is the payoff the invariant was designed for.  In
+This is the payoff the invariant was designed for. In
 `placeEval_shared_subtype` (and in `Place.normalize_sharedBorrow`), the
 alternative `SharedSubtype-MutableLoan-Dead-Left` applied to
 `SharedSubtype-CyclicMutableLoan` forces `PlaceProj-CyclicMutableLoan` on the
 LLBC^α side while BC consumes no access step, so the access fuel does not
-shrink.  Between two such jumps the proof descends only through
+shrink. Between two such jumps the proof descends only through
 `SharedSubtype-Bot-Enter`, `-SharedLoan-Left`, `-VirtualMutableLoan-Skip`,
 `-FakeMutableLoan-Skip`, `-DeadMutableBorrow-Skip` and `-DeadSharedBorrow-Skip`,
 each of which appends a `.bot` or a `.loan` to the environment read path — and
-neither counts.  So every jump edge is a `BorrowDep` edge of count `0`, a
+neither counts. So every jump edge is a `BorrowDep` edge of count `0`, a
 repeated jump target would give `BorrowDep Ω ℓ ℓ 0`, and
 `Env.BorrowDepAcyclic` forbids it.
 
@@ -335,7 +335,7 @@ theorem Env.ZeroReach.empty {Ω : Env} {v : Value} : Env.ZeroReach Ω ∅ v := b
   exact absurd hmem (by simp)
 
 /-- Descending through wrappers that cross no indirection preserves the
-    hypothesis.  This is what the `.bot`/`.loan` steps of
+    hypothesis. This is what the `.bot`/`.loan` steps of
     `placeEval_shared_subtype` use. -/
 theorem Env.ZeroReach.read {Ω : Env} {V : Finset LoanId} {v v₀ : Value}
     {Q₀ : PathElems} (h : Env.ZeroReach Ω V v)

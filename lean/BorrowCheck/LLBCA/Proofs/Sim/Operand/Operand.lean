@@ -329,7 +329,7 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
 
 /-- A copied value never contains a cyclic mutable loan: `Copy` only ever builds
     literals, type-variable wrappers, shared borrows and tuples, none of which
-    is (or contains) a `CML`.  This is what keeps the `Env.ClosedCycles`
+    is (or contains) a `CML`. This is what keeps the `Env.ClosedCycles`
     bookkeeping of `Value.exactCopy` / `Value.sharedCopy` trivial when a partial
     tuple of copies is pushed onto the environment. -/
 theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -667,7 +667,7 @@ private theorem ToBC.frozenDeep
     two hidden-loan alternatives of the `ToBC` inversions refutable:
     `ToBc-CyclicMutLoan-Hidden` erases the loan wrapper just as
     `ToBc-MutLoan-Hidden` does, but a cyclic loan's lifetime is optional so the
-    dead/live clash is unavailable.  `hiddenView_not_copyable` refutes it
+    dead/live clash is unavailable. `hiddenView_not_copyable` refutes it
     instead: the loan's hidden view is `BC.Copyable` here, so the retained value
     of its partner cyclic mutable borrow has nothing behind an indirection,
     which contradicts the counted self-dependency `BorrowDep-Loan` builds. -/
@@ -1446,7 +1446,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | cyclicMutLoan hv hmem hshared =>
       /- `SharedSubtype-CyclicMutableLoan` puts no lower bound on the shared
          view's lifetime, so — unlike `mutLoan`/`virtualMutLoan` above — it
-         cannot be refuted through `usableMutLoan_not_copy`.  WF-CYCLE plus the
+         cannot be refuted through `usableMutLoan_not_copy`. WF-CYCLE plus the
          counted invariant rule the case out instead: were the shared view
          copyable, the retained value of the loan's partner cyclic mutable
          borrow would have nothing behind an indirection, while `BorrowDep-Loan`

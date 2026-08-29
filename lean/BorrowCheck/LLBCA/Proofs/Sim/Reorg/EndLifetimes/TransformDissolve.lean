@@ -19,7 +19,7 @@ values — `EnvWrite.read_cases`, the `Write.*` inversions, the six
 `EnvWrite.returnBorrow_*Origin` pull-backs, `Read.givenBack_inner_return` /
 `_intro`, `PathElems.branches_givenBack`, `EnvWrite.mutBorrowTarget_outside`,
 `EnvWrite.cyclicMutBorrowTarget_subtype`, `EndWriteData` — is therefore reused
-verbatim.  What this module adds is everything that depends on the two
+verbatim. What this module adds is everything that depends on the two
 *sources*.
 
 The roles of the two halves of `Env.WellFormed` are **swapped** relative to the
@@ -37,7 +37,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- How a path in the environment after `ReorgEnd-CyclicMutableBorrow` relates
     to a path before it: either the value did not move, or it travelled from
     inside the dissolved borrow's retained value — entered through `cycle`, not
-    `deref` — to inside the value restored at the loan's path.  The restored
+    `deref` — to inside the value restored at the loan's path. The restored
     value is a fake mutable loan around `v_f` for a visible loan and the bare
     `v_f` for a hidden one, so the target path's tail is left unconstrained
     apart from its branch structure. -/
@@ -860,7 +860,7 @@ theorem Env.dissolve_cyclicMutBorrowTarget
 /-! ## The dissolved identifier does not survive
 
 These are the dissolve's counterparts of `Env.giveBack_no_outer_mutLoan` and
-`Env.giveBack_no_outer_mutBorrow`.  The give-back needs them for the *ordinary*
+`Env.giveBack_no_outer_mutBorrow`. The give-back needs them for the *ordinary*
 pair; the dissolve needs them for the *cyclic* one. -/
 
 theorem Env.dissolve_no_outer_cyclicMutLoan
@@ -1335,7 +1335,7 @@ theorem Env.dissolve_slUnique
 
 Unlike the give-back's, these are written out constructor pair by constructor
 pair rather than with a `<;> first | …` broadcast, per the repository's
-explicit-cases rule.  The cross-kind pairs are contradictory because both reads
+explicit-cases rule. The cross-kind pairs are contradictory because both reads
 pull back to the *same* path in `Ω`, where a value has one constructor. -/
 
 theorem Env.dissolve_loanUnique
@@ -1527,7 +1527,7 @@ theorem Env.dissolve_borrowUnique
 
 The two ordinary transports are *pure*: the dissolve destroys no mutable
 borrow and no mutable loan, so a surviving `ML`/`MB` pair is simply carried
-across.  The two cyclic ones must first rule out the dissolved identifier. -/
+across. The two cyclic ones must first rule out the dissolved identifier. -/
 
 theorem Env.dissolve_mlToMb
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}

@@ -3695,17 +3695,17 @@ theorem Subtype.sharedLoanOriginOrFresh {Δ : TyVarCtx}
 /-! ### Cyclic loan/borrow links across a transport step
 
 `Value.CyclicLinksR R` records that cyclic mutable loans and cyclic mutable
-borrows correspond, in both directions, across a transport step.  The loan
+borrows correspond, in both directions, across a transport step. The loan
 identifier and the base future type `τ_f` are always preserved, so for the
 leaf-like cyclic loan the only thing to track is the position of the read,
-through `branches`.  A cyclic borrow's position is tracked through `borrowTrace`
+through `branches`. A cyclic borrow's position is tracked through `borrowTrace`
 (a `cycle` step crosses a borrow exactly as `deref` does), and its retained
 value is related by the parameter `R`.
 
 `Value.CyclicLinks` is the instantiation at `Eq`, used for a retargeting step:
 `Subtype-CyclicMutableBorrow` preserves the retained value, so both directions
 of transport carry the whole payload of `Env.WellFormed.{cmlToCmb,cmbToCml}`
-unchanged.  A reorganization *write* may instead reach inside a cyclic mutable
+unchanged. A reorganization *write* may instead reach inside a cyclic mutable
 borrow through `cycle`, and then `R` is the relation that write maintains. -/
 
 /-- A value whose head constructor is neither of the two cyclic constructors. -/
@@ -3718,7 +3718,7 @@ def Value.NotCyclicRoot : Value → Prop
     both directions, between two values related by a transport step.
 
     The retained value of a cyclic mutable borrow is related by the parameter
-    `R`.  A `Subtype` step keeps it *equal* (`Subtype-CyclicMutableBorrow` fixes
+    `R`. A `Subtype` step keeps it *equal* (`Subtype-CyclicMutableBorrow` fixes
     it), which is the `Value.CyclicLinks` instantiation below; a reorganization
     write may however reach *inside* a cyclic mutable borrow through `cycle`,
     and then `R` is the relation that write maintains. -/
@@ -3962,7 +3962,7 @@ theorem Value.CyclicLinks.wrap {S T inner inner' : Value} {e : PathElem}
     (h : inner.CyclicLinks inner') : S.CyclicLinks T :=
   Value.CyclicLinksR.wrap hSinv hTinv hSchild hTchild hSroot hTroot h
 
-/-- Transport through a wrapper added on the *target* side only.  The path
+/-- Transport through a wrapper added on the *target* side only. The path
     element must be invisible to both `branches` and `borrowTrace`, i.e. one of
     `loan`, `bot`, `var`. -/
 theorem Value.CyclicLinksR.wrapRight {R : Value → Value → Prop}
@@ -4228,7 +4228,7 @@ private theorem childAt_cyclicMutBorrow {ℓ : LoanId} {α : Option Lifetime}
   cases e' <;> simp_all [Value.childAt]
 
 /-- `Subtype-CyclicMutableBorrow` keeps the loan identifier and the retained
-    value; the retained value is reached through `cycle` on either side.  In the
+    value; the retained value is reached through `cycle` on either side. In the
     general form the two retained values only have to be related by `R`. -/
 theorem Value.CyclicLinksR.cyclicMutBorrow {R : Value → Value → Prop}
     {ℓ : LoanId} {α β : Option Lifetime}
@@ -4288,7 +4288,7 @@ theorem Value.CyclicLinks.cyclicMutBorrow {ℓ : LoanId} {α β : Option Lifetim
 
 
 /-- Cyclic mutable loans and cyclic mutable borrows correspond, in both
-    directions, across a single `Subtype` step.  Neither of the two rules that
+    directions, across a single `Subtype` step. Neither of the two rules that
     relate them touches the payload of `Env.WellFormed.{cmlToCmb,cmbToCml}`:
     `Subtype-CyclicMutableLoan` fixes the base future type `τ_f` and
     `Subtype-CyclicMutableBorrow` fixes the retained value `v_c`. -/

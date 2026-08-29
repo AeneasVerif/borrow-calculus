@@ -42,9 +42,9 @@ def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
     cyclic mutable borrow.
 
     `ReorgEnd-MutableBorrow-Cyclic` creates a cyclic pair with the loan inside
-    the borrow, so the property holds by construction at that point.  The cycle
+    the borrow, so the property holds by construction at that point. The cycle
     is *broken* when some intervening borrow is ended and moves the loan back
-    out, and `ReorgEnd-CyclicMutableBorrow` then dissolves the pair.  Between
+    out, and `ReorgEnd-CyclicMutableBorrow` then dissolves the pair. Between
     those two moments the property fails.
 
     This single predicate plays both roles: it is the phase-exit condition of
@@ -315,7 +315,7 @@ def Value.Endable
       ((α = none ∨ BC.LftMem α Alpha) → HasType D Δ (Γ.killSet Alpha) v_c τ_p) ∧
       v_c.Endable D Δ Γ Alpha
   /- Like the cyclic case below, a dead mutable borrow records that its *BC
-     projection* is endable.  Answering `True` would make LLBCα's `Endable`
+     projection* is endable. Answering `True` would make LLBCα's `Endable`
      strictly weaker than BC's on this constructor, which breaks
      `Value.Endable v → BC.Value.Endable v.toBC`. -/
   | .deadMutBorrow α τ_p τ_c _ =>
@@ -325,7 +325,7 @@ def Value.Endable
   | .cyclicMutBorrow _ β τ_p τ_c _ =>
       /- `Endable` records that the *BC projection* of the environment was
          endable, and BC sees a cyclic mutable borrow as `mut_borrow β τ_p τ_c`
-         — the retained value is erased.  So the obligation is exactly BC's own,
+         — the retained value is erased. So the obligation is exactly BC's own,
          on the projection; unfolded it reads
            `((β = ∅ ∨ β ∈ Α) → Γ∖Α ⊢ τ_c ≤ τ_p) ∧ τ_c.Endable`,
          i.e. the recursion into `τ_c` is unconditional and only the give-back
@@ -425,13 +425,13 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁ →
       subtypedValSequence D Δ Γ Ω.loanSet v_c (τ_f :: τs) v_f →
       /- A hidden loan is absent from the BC view and a fake mutable loan is not,
-         so giving one back would introduce a mutable loan into that view.  In
+         so giving one back would introduce a mutable loan into that view. In
          that case the bare value is written instead, leaving the BC view
          unchanged: `v_f` converts to exactly the hidden loan's own BC image. -/
       EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) Ω' →
       DirectReorgEnd D Δ Γ Alpha Ω Ω'
   /-- ReorgEnd-MutableBorrow-Cyclic: the loan sits *inside* its own borrow, so
-      the borrowed value cannot be given back.  The pair becomes cyclic instead;
+      the borrowed value cannot be given back. The pair becomes cyclic instead;
       the future snapshots are consumed later, by `cyclicMutBorrow`. -/
   | mutBorrowCyclic : ∀ {π_b : Path} {π_l : PathElems}
       {vis_l : Bool} {ℓ : LoanId}
@@ -547,9 +547,9 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 /-- The full reorganization judgement.
 
     The reference states `Reorg-Refl` and `Reorg-Trans` as rules of the
-    judgement itself.  Here the judgement is instead the reflexive-transitive
+    judgement itself. Here the judgement is instead the reflexive-transitive
     closure of the direct rules above, so those two have no constructor of their
-    own and do not appear in the generated document.  The two presentations are
+    own and do not appear in the generated document. The two presentations are
     equivalent. -/
 @[typst "jreorg" [true, true, true, true, true, true]]
 def Reorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)

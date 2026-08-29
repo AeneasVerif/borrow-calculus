@@ -111,7 +111,7 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       Moveable D Δ Ω v
   /-- Moveable-CyclicMutableLoan: a cyclic mutable loan stores no value — the
       value that belongs at its place lives in the matching cyclic mutable
-      borrow, so moveability has to look there.  To keep the judgement well
+      borrow, so moveability has to look there. To keep the judgement well
       founded in the presence of a genuine cycle, the loan is first replaced by a
       bottom in the environment, so every such step strictly decreases the number
       of cyclic mutable loans. -/
@@ -129,7 +129,7 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
 
 /-- A concrete mutable loan and a virtual mutable loan are never moveable: the
     former always carries a non-empty lifetime, the latter hides a value that is
-    still owed to a borrow.  There is deliberately no rule for either. -/
+    still owed to a borrow. There is deliberately no rule for either. -/
 abbrev valuesMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω : Env) (vs : List Value) : Prop :=
   ∀ v ∈ vs, Moveable D Δ Ω v
 
@@ -292,9 +292,9 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
   /-- An operand is an rvalue.
 
       The reference uses one and the same judgement for operands and rvalues, so
-      it states no rule here.  This mechanization keeps the two judgements
+      it states no rule here. This mechanization keeps the two judgements
       separate, and this constructor is the injection of an operand evaluation
-      into an rvalue evaluation.  The two presentations are equivalent. -/
+      into an rvalue evaluation. The two presentations are equivalent. -/
   | op : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o},
       rv = .op o →
       EvalOp D Δ Γ Ω o v Ω' →
@@ -330,7 +330,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       EnvWrite Ω π (.shrLoan ℓ (some α) v_l) Ω' →
       v = .shrBorrow ℓ [] β τ_c (some β) τ_c →
       EvalRv D Δ Γ Ω rv v Ω'
-  /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`.  The
+  /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. The
       borrow's stored view `τ₀` is *not* projected: BC has no projection into a folded
       ADT, so the rule looks up the shared loan `ℓ` the borrow points to and projects the
       shared value it holds, prefixing the borrow's own projections `P_b`. -/

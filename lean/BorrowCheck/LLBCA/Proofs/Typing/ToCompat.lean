@@ -510,7 +510,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       simpa only [BC.Value.shape] using hcompat.toShape
 
 /-- Every shared BC view of a well-formed LLBCα value is itself a well-formed BC
-type.  Together with `Value.WellFormed.toBC` this discharges both sides of the
+type. Together with `Value.WellFormed.toBC` this discharges both sides of the
 `BC.Compat.ofShape` obligation in `SharedSubtypeVT.toCompat`. -/
 theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx}
     (hD : D.WellFormed) {v : Value} {τ : BC.Value}

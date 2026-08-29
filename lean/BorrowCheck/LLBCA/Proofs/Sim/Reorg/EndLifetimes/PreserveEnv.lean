@@ -143,7 +143,7 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       hv hborrow hinner ih =>
       /- `PlaceProj-CyclicMutableLoan` jumps to the matching cyclic mutable
          borrow, exactly like `PlaceProj-Deref-SharedBorrow` jumps to the
-         matching shared loan.  The borrow is pushed forward by
+         matching shared loan. The borrow is pushed forward by
          `cyclicMutBorrowTarget`; its retained value may itself have moved — a
          reorganization write can reach inside a cyclic mutable borrow — so the
          inner place evaluation is first replayed in `Ω'` at the *old* retained

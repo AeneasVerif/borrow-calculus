@@ -128,7 +128,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       v = .cyclicMutLoan vis ℓ α τ_f τ_seq →
       /- Unlike `SharedSubtype-MutableLoan` there is no lower bound on `β`: that
          rule anchors at the loan's *initial* lifetime `α₀`, and a cyclic loan's
-         `α₀` is the lifetime of a borrow that has already ended.  A dead
+         `α₀` is the lifetime of a borrow that has already ended. A dead
          lifetime is below everything, so `α₀ ≤ β` would hold for every `β`.
          Anchoring at the *current* `α` instead would be unsound in the other
          direction: `Subtype-CyclicMutableLoan` raises it, which would shrink the
@@ -192,7 +192,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       "the arguments have the same shape" (`BC.Compat_iff_shape`), which is what
       `CompatType` at an ADT target demands, yet being symmetric it survives
       `Subtype-Adt` moving the value's arguments -- an ordering premise does
-      not.  Without it the rule is vacuous at a nullary constructor, where
+      not. Without it the rule is vacuous at a nullary constructor, where
       `fieldTypes` is empty for *every* instantiation. -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
       {τ : BC.Value} {T : String} {n? : Option Nat} {m : Nat} {cons : Bool}
@@ -210,7 +210,7 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
         SharedSubtypeVT D Δ Γ vs[k] τf[k]) →
       SharedSubtypeVT D Δ Γ v τ
   /-- SharedSubtype-Cons: as for `SharedSubtype-Adt`, the two argument vectors are
-      related by compatibility rather than by shared subtyping.  Everything that
+      related by compatibility rather than by shared subtyping. Everything that
       consumes this premise needs only compatibility out of it, and being
       symmetric it survives `Subtype-Adt` moving the value's arguments -- which
       an ordering premise does not. -/
@@ -307,9 +307,9 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → Finset LoanId → Val
       v' = .cyclicMutBorrow ℓ β τ'_p τ'_c v_c →
       LftGe Γ α β →
       /- Exactly the variance of `Subtype-DeadMutableBorrow`: the promise moves
-         contravariantly and the current type covariantly.  Covariance of `τ_c`
+         contravariantly and the current type covariantly. Covariance of `τ_c`
          is what preserves `Value.WellFormed`'s `v ≤ τ_c`; `Compat τ_p τ_c` is
-         preserved because `Subtype` implies `Compat` on both sides.  The
+         preserved because `Subtype` implies `Compat` on both sides. The
          retained value is left untouched, so the environment invariant, which
          types it at the matching cyclic loan's fixed base future type, is
          preserved too. -/
@@ -612,7 +612,7 @@ inductive Forgettable :
       Forgettable D Δ Γ inside v
   /-- Forgettable-CyclicMutableBorrow: a cyclic mutable borrow is a dead borrow,
       so this matches BC's `Forgettable-MutableBorrow-Endable` at the empty
-      lifetime.  Because the borrow stores its current type `τ_c`, no `ToBC`
+      lifetime. Because the borrow stores its current type `τ_c`, no `ToBC`
       premise is needed: the obligation is directly on the stored types. -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {inside : Bool}
       {v v_c : Value} {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value},
@@ -669,7 +669,7 @@ inductive Forgettable :
       v = .adt T n? cons αs τs vs →
       /- The type arguments carry the declared arity, the value names its
          constructor, and the fields have the declared layout -- the same facts
-         `Value.WellFormed` records for an ADT value.  Whichever of
+         `Value.WellFormed` records for an ADT value. Whichever of
          `BC.Forgettable-Adt` and `BC.Forgettable-Cons` the converted value
          meets, these are the premises it needs. -/
       (hlenα : (D.lookup T).lifetimes.length = αs.length) →

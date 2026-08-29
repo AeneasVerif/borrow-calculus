@@ -3,7 +3,7 @@
   header's variance transport.
 
   `WfVariance.substDeclShared` says that the two instantiations of a declared
-  type are related at the polarity the declaration demands.  The main result
+  type are related at the polarity the declaration demands. The main result
   here, `SharedSubtype.substDeclTrans`, composes that transport onto *either*
   side of an *arbitrary* shared-subtyping derivation.
 
@@ -12,7 +12,7 @@
   descending on, so it cannot be obtained from an induction hypothesis.
 
   The recursion is on the arbitrary derivation alone; the declared type `f`, the
-  declaration and the header are parameters.  That is what lets the `Cons-Adt`
+  declaration and the header are parameters. That is what lets the `Cons-Adt`
   and `Adt-Struct` cases step into field types: substitution composes
   (`TypeDecl.fieldTypes_substDecl`), so the *same* header applies at a different
   declared type, provided that type is still well-varianced — which is
@@ -20,7 +20,7 @@
 
   The header's type-argument premises are taken in *already-composed*,
   Γ-generalized form (`SubstHdr.post`/`pre`), which makes the `.var` case
-  immediate and the whole development independent of transitivity.  Call sites
+  immediate and the whole development independent of transitivity. Call sites
   inside `trans` supply them from the transitivity induction hypotheses.
 -/
 import BorrowCheck.BC.Proofs.Subtyping
@@ -68,7 +68,7 @@ theorem WfVariance.of_le {shared : Bool} {T_d : TypeDecl} {q : Variance} :
 /-- **`WfVariance` is monotone in the `shared` flag.**  Only the two shared-loan
     rules are flag-sensitive: a `false` derivation ending in
     `WfVariance-SharedLoan-Regular` is reproduced at `true` by
-    `WfVariance-SharedLoan-Shared`, whose lifetime premise is simply absent.  The
+    `WfVariance-SharedLoan-Shared`, whose lifetime premise is simply absent. The
     `mutBorrow` promise premise becomes vacuous at `true`. -/
 theorem WfVariance.shared_mono {T_d : TypeDecl} {p : Variance} {sh : Bool} :
     ∀ {τ : Value}, WfVariance D sh p T_d τ → WfVariance D true p T_d τ := by
@@ -105,7 +105,7 @@ private def tyD (T_d : TypeDecl) (τs : List Value) (j : Nat)
 /-- A *declared* type together with the side conditions every declared field
     type satisfies: it is well varianced for `T_d`'s binders and well formed at
     those binders (whence, by `Value.WellFormed.arityOk`, the ADT arity
-    invariant).  Bundling the two lets the transport inductions below thread a
+    invariant). Bundling the two lets the transport inductions below thread a
     single hypothesis. -/
 structure WfDeclTy (D : DeclCtx) (shared : Bool) (p : Variance) (T_d : TypeDecl)
     (f : Value) : Prop where
@@ -227,8 +227,8 @@ theorem SubstHdr.transport {Γ Γ' : LftCtx} {T_d : TypeDecl}
 /-! ### Inverting `WfVariance` at a known head
 
 `WfVariance` states each constructor with an explicit `τ = …` equation, so
-inverting it at a concrete head is a `cases` plus an `injection`.  These are the
-shapes `substDeclTrans` meets.  Everything is at `shared = true`, which kills
+inverting it at a concrete head is a `cases` plus an `injection`. These are the
+shapes `substDeclTrans` meets. Everything is at `shared = true`, which kills
 `WfVariance-SharedLoan-Regular` and makes the `mutBorrow` promise premise vacuous
 — exactly matching `SharedSubtype`, whose borrow promise is `Compat` only. -/
 
@@ -290,7 +290,7 @@ theorem WfVariance.shrLoan_inv {p} {T_d : TypeDecl}
   | _ => simp_all
 
 /-- At `shared = false` the promise type of a mutable borrow *is* checked, at
-    the reversed polarity.  `mutBorrow_inv` drops that premise because the
+    the reversed polarity. `mutBorrow_inv` drops that premise because the
     shared calculus's borrow promise is a `Compat` and the condition is
     vacuous there; `Subtype-MutableBorrow` has a real contravariant premise and
     needs it. -/
@@ -351,7 +351,7 @@ theorem WfVariance.cons_inv {shared p} {T_d : TypeDecl} {U : String} {n : Nat}
 
 `Compat` does not follow from shape equality alone, so the transport
 inductions below must carry the well-formedness of the declared type they walk
-down.  `WfDeclTy` bundles the two, and these are the inversions at each head. -/
+down. `WfDeclTy` bundles the two, and these are the inversions at each head. -/
 
 theorem WfDeclTy.box_inv {shared p} {T_d : TypeDecl} {g : Value}
     (h : WfDeclTy D shared p T_d (.box g)) : WfDeclTy D shared p T_d g :=
@@ -864,7 +864,7 @@ theorem WfVariance.fieldType_wf (hD : D.WellFormed) {T_d : TypeDecl} {p : Varian
   rwa [Variance.compose_covariant] at hres
 
 /-- The `shared = false` companion of `fieldType_wf`, for the full subtyping
-    transport.  No `shared_mono` is needed: `ctor_wfVariance` already delivers a
+    transport. No `shared_mono` is needed: `ctor_wfVariance` already delivers a
     `false` derivation. -/
 theorem WfVariance.fieldType_wf_false (hD : D.WellFormed) {T_d : TypeDecl} {p : Variance}
     {U : String} {βs : List (Option Lifetime)} {υs : List Value}
@@ -931,7 +931,7 @@ theorem SharedSubtypeV.map_shape {Γ : LftCtx} {ps : Nat → Variance}
 
 The subtyping rules compare the argument lists positionally, while `SubstHdr`
 reads them by binder name; `TypeDecl.lftArg_bridge` and `TypeDecl.tyArg_getElem`
-mediate.  A binder whose position is out of range of the supplied arguments
+mediate. A binder whose position is out of range of the supplied arguments
 receives `.var` on both sides, where all four transports are the identity. -/
 theorem SubstHdr.ofPositional {Γ : LftCtx} {T_d : TypeDecl}
     (hndl : (T_d.lifetimes.map LftBinder.name).Nodup)
@@ -1036,14 +1036,14 @@ theorem SubstHdr.varTrans {Γ Γ' : LftCtx} {T_d : TypeDecl}
 /-- **Composing an arbitrary derivation with an ADT header's variance transport.**
 
 Writing `A = σ(f)` and `B = σ'(f)` for the two instantiations of a well-varianced
-declared type `f`, `WfVariance.substDeclShared` gives `SharedSubtypeV p A B`.  The
+declared type `f`, `WfVariance.substDeclShared` gives `SharedSubtypeV p A B`. The
 four conjuncts below are the four ways of composing that transport onto one side
 of an arbitrary derivation; `.covariant ≤ p` is exactly "the transport supplies
 `A ≤ B`" and `.contravariant ≤ p` is "it supplies `B ≤ A`" (`Variance.Le` has
-invariance at the top).  At the variance-indexed level the two conditions become
+invariance at the top). At the variance-indexed level the two conditions become
 `q ≤ p` and `q.reverse ≤ p`.
 
-The recursion is on the derivation alone.  `f`, `p` and the header are
+The recursion is on the derivation alone. `f`, `p` and the header are
 universally quantified, so the `consAdt`/`adtStruct` cases may jump to the field
 types of a *different* declaration under a *different* header — which is what
 makes this lemma possible at all. -/

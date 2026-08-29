@@ -6,12 +6,12 @@ import BorrowCheck.BC.DeclWellFormed
 # Commuting declaration instantiation with a lifetime renaming
 
 `Value.substDecl` instantiates the binders of a declaration inside a *declared*
-field type; `Value.substLifetimes` renames the lifetimes of a value.  The two
+field type; `Value.substLifetimes` renames the lifetimes of a value. The two
 commute — but only under the hypotheses that a well-formed declaration context
 supplies:
 
 * every lifetime occurring in a declared field type is **bound** by the
-  declaration (`TypeDecl.Consistent`'s first clause).  Otherwise `lftArg` sends
+  declaration (`TypeDecl.Consistent`'s first clause). Otherwise `lftArg` sends
   it through untouched, the left-hand side renames it and the right-hand side
   does not;
 * the lifetime argument list is at least as long as the declared arity.
@@ -328,7 +328,7 @@ theorem Value.mem_substDecl_lifetimes {T_d : TypeDecl}
       · exact hlist υs ihυ h
 
 /-- The instantiated field types of a constructor commute with a lifetime
-    renaming.  Like `Value.substDecl_substLifetimes`, this needs no hypothesis:
+    renaming. Like `Value.substDecl_substLifetimes`, this needs no hypothesis:
     in particular neither the declared arity of `ᾱ?` nor `𝒟.WellFormed`. -/
 theorem TypeDecl.fieldTypes_substLifetimes {T_d : TypeDecl}
     {n : Nat} {αs : List (Option Lifetime)} {τs τf : List Value}
@@ -352,9 +352,9 @@ instantiating `U` at the already-instantiated arguments.
 
 The lifetime half needs no hypothesis at all — `TypeDecl.lftArg_map` is
 unconditional, because both of `lftArg`'s total-lookup defaults are the empty
-lifetime, which every substitution fixes.  The type-variable half does need
+lifetime, which every substitution fixes. The type-variable half does need
 hypotheses: `tyArg`'s default is the *variable itself*, which the outer
-substitution may capture.  So we ask that the declared type only mentions `U`'s
+substitution may capture. So we ask that the declared type only mentions `U`'s
 binders, and that enough type arguments were supplied. -/
 
 /-- Membership in a `foldl`-shaped union of `Value.typeVars`. -/
@@ -477,7 +477,7 @@ theorem Value.substDecl_substDecl {U_d T_d : TypeDecl}
       exact List.map_congr_left (fun a _ => hopt)
 
 /-- A declaration whose constructors are consistent has, for every constructor
-    index, declared field types mentioning only its own binders.  Undeclared
+    index, declared field types mentioning only its own binders. Undeclared
     types are covered too: the default declaration has no constructors. -/
 theorem DeclCtx.WellFormed.ctor_typeVars {D : DeclCtx} (hD : D.WellFormed)
     (U : String) (n : Nat) {τ : Value} (hτ : τ ∈ ((D.lookup U).ctor n).fields) :
@@ -517,7 +517,7 @@ theorem TypeDecl.fieldTypes_substDecl {D : DeclCtx} (hD : D.WellFormed)
 
 `Subtype-Cons-Adt` and `Subtype-Adt-Struct` compare their fields against
 `fieldTypes`, and `Value.substDecl_substDecl` only composes when enough type
-arguments were supplied.  `WellTyped` records that, but it also records the
+arguments were supplied. `WellTyped` records that, but it also records the
 field *layout*, which the subtyping induction would then have to re-establish.
 `ArityOk` keeps only what is needed, and is consequently closed under
 instantiation with no side conditions. -/
@@ -656,7 +656,7 @@ theorem Value.ArityOk.substDecl {D : DeclCtx} {T_d : TypeDecl}
       exact ⟨by simpa using h.1, hmap vs ihτ h.2.1, hmap υs ihυ h.2.2⟩
 
 /-- Every declared field type of every constructor satisfies the arity
-    invariant.  Undeclared types are covered: the default declaration has no
+    invariant. Undeclared types are covered: the default declaration has no
     constructors. -/
 theorem DeclCtx.WellFormed.ctor_arityOk {D : DeclCtx} (hD : D.WellFormed)
     (U : String) (n : Nat) {τ : Value} (hτ : τ ∈ ((D.lookup U).ctor n).fields) :
@@ -679,7 +679,7 @@ theorem DeclCtx.WellFormed.ctor_arityOk {D : DeclCtx} (hD : D.WellFormed)
     simp [TypeDecl.ctor, TypeDecl.default] at hτ
 
 /-- Every declared field type of every constructor is well formed at the
-    declaration's own binders.  Undeclared types are covered: the default
+    declaration's own binders. Undeclared types are covered: the default
     declaration has no constructors. -/
 theorem DeclCtx.WellFormed.ctor_wellFormed {D : DeclCtx} (hD : D.WellFormed)
     (U : String) (n : Nat) {τ : Value} (hτ : τ ∈ ((D.lookup U).ctor n).fields) :
@@ -730,7 +730,7 @@ theorem TypeDecl.fieldTypes_arityOk {D : DeclCtx} (hD : D.WellFormed)
 
 It has to be stated as an *equivalence*: `Compat-Symm` is a primitive rule, so
 any induction on `Compat` that concluded in one direction only would not go
-through.  Stating it as an `Iff` also supplies the missing hypothesis in the
+through. Stating it as an `Iff` also supplies the missing hypothesis in the
 `Compat-Trans` case, where nothing is known a priori about the middle value. -/
 theorem Compat.arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
     (h : Compat D τ τ') : τ.ArityOk D ↔ τ'.ArityOk D := by
@@ -865,7 +865,7 @@ theorem Compat.substDecl {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
 /-! ### Well-formedness survives instantiation
 
 Instantiating a declaration's binders inside a *declared* type yields a type
-that is well formed in the ambient context.  The type-variable case is exactly
+that is well formed in the ambient context. The type-variable case is exactly
 why `Value.WellFormed` carries a type-variable context: a declared type may
 mention the declaration's own type variables, and instantiation replaces each of
 them by one of the supplied arguments, whose well-formedness is a hypothesis. -/
@@ -883,7 +883,7 @@ theorem Value.WellFormed.substDecl {D : DeclCtx} (hD : D.WellFormed)
   | lit _ => intro _ _; simp only [Value.substDecl, Value.WellFormed]
   | var a =>
       intro hv _
-      -- The only interesting case.  A *declared* type is well formed at the
+      -- The only interesting case. A *declared* type is well formed at the
       -- declaration's own binders, so `a` is one of them and the lookup
       -- succeeds; instantiation then replaces it by one of the arguments, whose
       -- well-formedness is the hypothesis `hargs`.
@@ -1071,7 +1071,7 @@ theorem TypeDecl.fieldTypes_compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
 With `Compat-Cons` gone, every rule that relates two constructor applications
 relates their type-argument lists pointwise (directly, or through the field
 types the declaration prescribes), so the arity invariant travels along a
-derivation with no well-formedness premise at all.  As for `Compat` the
+derivation with no well-formedness premise at all. As for `Compat` the
 statement has to be an equivalence, because `Subtype-Adt` compares its type
 arguments at a *variance*. -/
 
@@ -1334,7 +1334,7 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
 
 Compatibility is an equivalence relation whose ADT-shaped rules mirror the
 subtyping ones, so it relates only values that agree on every condition
-`Value.WellFormed` records.  The statement has to be an **equivalence**:
+`Value.WellFormed` records. The statement has to be an **equivalence**:
 `Compat-Symm` is a primitive rule, and `Compat-Trans` says nothing about the
 middle value, so a one-directional statement would not survive its own
 induction. -/
@@ -1408,7 +1408,7 @@ theorem Compat.wellFormed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
 /-! ### Shared subtyping preserves well-formedness
 
 `Value.WellFormed` records, for a constructor application, that its fields are
-compatible with the field types its declaration prescribes.  Establishing that
+compatible with the field types its declaration prescribes. Establishing that
 for the *target* of a `SharedSubtype-Cons` step needs the compatibility of the
 corresponding fields, i.e. `SharedSubtype.toCompat` at a strict sub-derivation —
 so preservation and `toCompat` are proved by a single recursion. -/
@@ -1666,7 +1666,7 @@ theorem SharedSubtypeV.wellFormed_iff {D : DeclCtx} (hD : D.WellFormed)
   | contravariant h => exact (h.wellFormed_iff hD).symm
   | invariant h _ => exact h.wellFormed_iff hD
 
-/-- Shared subtyping implies compatibility.  Only the *source* needs to be well
+/-- Shared subtyping implies compatibility. Only the *source* needs to be well
     formed: shared subtyping preserves well-formedness. -/
 theorem SharedSubtype.toCompat {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
@@ -1684,7 +1684,7 @@ theorem SharedSubtype.toCompat_target {D : DeclCtx} (hD : D.WellFormed)
 
 /-! ### Subtyping preserves well-formedness
 
-Same statement, same proof shape as for shared subtyping.  `Subtype-SharedBorrow`
+Same statement, same proof shape as for shared subtyping. `Subtype-SharedBorrow`
 appeals to `SharedSubtype.wellFormed_compat`, and `Subtype-MutableBorrow`
 recovers the target's borrow compatibility from the source's by composing the
 contravariant promise premise with the covariant current one. -/
@@ -1964,7 +1964,7 @@ theorem SubtypeV.wellFormed_iff {D : DeclCtx} (hD : D.WellFormed)
   | contravariant h => exact (h.wellFormed_iff hD).symm
   | invariant h _ => exact h.wellFormed_iff hD
 
-/-- Subtyping implies compatibility.  Only the *source* needs to be well formed:
+/-- Subtyping implies compatibility. Only the *source* needs to be well formed:
     subtyping preserves well-formedness. -/
 theorem Subtype.toCompat {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}

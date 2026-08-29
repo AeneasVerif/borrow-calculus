@@ -209,7 +209,7 @@ theorem EnvRead.mutBorrow_paths_eq_of_trace
 
 A cyclic mutable loan is a leaf, exactly like an ordinary mutable loan, so the
 `branches` argument of `EnvRead.mutLoan_paths_eq_of_branches` transfers
-verbatim.  A cyclic mutable borrow is entered through `cycle`, which
+verbatim. A cyclic mutable borrow is entered through `cycle`, which
 `PathElem.borrowTrace?` counts exactly as `deref`, so the `borrowTrace`
 argument of `EnvRead.mutBorrow_paths_eq_of_trace` transfers verbatim too. -/
 
@@ -389,7 +389,7 @@ theorem EnvRead.cyclicMutBorrow_paths_eq_of_trace
 
 /-- A cyclic mutable loan whose `branches` sit below those of a cyclic mutable
     borrow in the same binding lies *inside* that borrow, behind its `cycle`
-    step.  This is a general fact about paths: the loan is a leaf and the only
+    step. This is a general fact about paths: the loan is a leaf and the only
     way out of the borrow is `cycle`. -/
 theorem EnvRead.cyclicMutBorrow_contains_of_branches_prefix
     {Ω : Env} {π_b π_l : Path} {ℓ ℓ' : LoanId} {vis : Bool}
@@ -1722,7 +1722,7 @@ theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
   | cyclicMutLoan hv hborrow hinner ih =>
       /- `PlaceProj-CyclicMutableLoan` jumps to the matching cyclic mutable
          borrow and continues in its retained value, discarding the incoming
-         path exactly as `derefShrBorrow` does.  Retargeting keeps both the
+         path exactly as `derefShrBorrow` does. Retargeting keeps both the
          loan identifier and the retained value, so the jump lands at the
          retargeted borrow and continues in the very same value. -/
       subst hv
@@ -2014,13 +2014,13 @@ theorem BindingRetargets.envRead_mutBorrow_origin_steps (hD : D.WellFormed) {Δ 
 
 `Env.WellFormed`'s UNICITY fields `loanUnique` and `borrowUnique` range over
 arbitrary values through `Value.loanId` / `Value.mutBorrowId` rather than over
-one loan or borrow kind at a time.  Each is discharged by pulling both reads
+one loan or borrow kind at a time. Each is discharged by pulling both reads
 back to the source environment, applying the source field there, and pushing
 the resulting path equality forward with the per-kind `paths_eq` lemmas above; a
 *mixed* pair is refuted because the two source reads then sit at the same
 path. -/
 
-/-- Which of the three loan constructors a value is, or `0`.  Used only to
+/-- Which of the three loan constructors a value is, or `0`. Used only to
     refute the *mixed* alternatives of the merged UNICITY fields. -/
 private def Value.loanKindIdx : Value → Nat
   | .mutLoan .. => 1
@@ -2044,7 +2044,7 @@ private theorem envRead_loanId_mem {Ω : Env} {π : Path} {v : Value}
   cases v <;> simp_all [Value.loanId, Value.loanSet, Value.loans]
 
 /-- Pull a target read carrying a loan identifier back to a source read of the
-    same kind carrying the same identifier.  Only a *shared* loan may be absent
+    same kind carrying the same identifier. Only a *shared* loan may be absent
     from the source (`Subtype-SharedLoan-Right` invents one). -/
 private theorem BindingRetargets.loanPullback (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -2210,7 +2210,7 @@ theorem BindingRetargets.cmbToCmlData {Δ : TyVarCtx}
     BindingRetargets.envRead_cyclicMutLoan_target h hloan
   exact ⟨π_l', vis', α', τ_f, τs', hloan', htype⟩
 
-/-- WF-CYCLE survives retargeting.  The containment itself is *not* transported;
+/-- WF-CYCLE survives retargeting. The containment itself is *not* transported;
     it is rebuilt from the general path fact
     `EnvRead.cyclicMutBorrow_contains_of_branches_prefix`, whose only input is
     that the retargeted borrow's `branches` still sit below the retargeted

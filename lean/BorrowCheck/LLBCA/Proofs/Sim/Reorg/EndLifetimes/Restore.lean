@@ -271,7 +271,7 @@ def RestoredSequence
     `deref`.
 
     This is the general path fact `Env.WellFormed.mlToMb`'s documentation refers
-    to.  Recursive ADTs make the borrow graph possibly cyclic, so `mlToMb` and
+    to. Recursive ADTs make the borrow graph possibly cyclic, so `mlToMb` and
     `mbToMl` do not claim disjointness themselves; a consumer that needs to
     pick between `ReorgEnd-MutableBorrow-Kill` (disjoint) and
     `ReorgEnd-MutableBorrow-Cyclic` (nested) gets the two alternatives here. -/

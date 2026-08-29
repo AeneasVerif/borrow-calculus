@@ -4,7 +4,7 @@
 
   `Subtype-Trans` is a rule of the judgement, so the bridge has to compose two
   shared derivations; that is `SharedSubtype.trans`, proved in
-  `BC.Proofs.SharedTransitivity`.  These declarations therefore live downstream
+  `BC.Proofs.SharedTransitivity`. These declarations therefore live downstream
   of that module rather than beside the rest of the substitution theory.
   `TypeDecl.fieldTypes_subtype` comes along because it feeds the shared bridge
   to `TypeDecl.tyArg_bridgeShared`.

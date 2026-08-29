@@ -45,8 +45,8 @@ def LftCtx.empty : LftCtx := ⟨∅, ∅, ∅⟩
 def LftLive (Γ : LftCtx) (α : Lifetime) : Prop := α ∈ Γ.live
 
 /-- An optional lifetime is *valid* when it is empty or contains a live
-    lifetime.  Rendered `lft_valid(Γ, α?)`, **not** `Γ ⊢ α?`: the turnstile is
-    liveness, which is false at `∅`, whereas `lft_valid(Γ, ∅)` holds.  The two
+    lifetime. Rendered `lft_valid(Γ, α?)`, **not** `Γ ⊢ α?`: the turnstile is
+    liveness, which is false at `∅`, whereas `lft_valid(Γ, ∅)` holds. The two
     coincide on concrete lifetimes and differ exactly at `∅`. -/
 @[typst "plftvalid"]
 def LftLiveOpt (Γ : LftCtx) : Option Lifetime → Prop

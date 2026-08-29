@@ -2,7 +2,7 @@
 """Diff *rule names* between the generated document and the hand-written reference.
 
 The generated `lean/documents/bc.typ` and the hand-written `doc/` sources legitimately
-differ in layout and prose, so whole-file text comparison is useless.  What must agree
+differ in layout and prose, so whole-file text comparison is useless. What must agree
 is the *set of named rules*: every `#nrule(name: [Foo-Bar], ...)` in one document should
 have a counterpart in the other.
 
@@ -12,7 +12,7 @@ Two sections are compared independently:
   * the generated `= LLBC^alpha` section against `doc/Proofs/llbca.typ`.
 
 Names listed in `scripts/check-doc-allow.txt` are exempt; that file records, with a
-justification, every rule that legitimately lives on only one side.  It should only ever
+justification, every rule that legitimately lives on only one side. It should only ever
 shrink.
 
 Exit status is 1 when an unexplained difference is found.

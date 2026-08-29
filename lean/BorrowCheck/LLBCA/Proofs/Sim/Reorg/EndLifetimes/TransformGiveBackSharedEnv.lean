@@ -21,11 +21,11 @@ structure Env.SharedTransform
       BC.LftLe Γ β α ∧
       BC.SharedSubtype D Δ.toBC Γ τ τ'
   /-- Every cyclic mutable borrow is still there afterwards, with the same loan
-      identifier.  Its retained value may itself have been transformed — a
+      identifier. Its retained value may itself have been transformed — a
       reorganization write can reach inside a cyclic mutable borrow — so the
       value is not fixed but only related by `Value.SharedTransform`, exactly as
       `Env.RootEndTransform.cyclicMutBorrowTarget` relates it by
-      `Value.RetainedTransform`.  That is what `PlaceProj-CyclicMutableLoan`
+      `Value.RetainedTransform`. That is what `PlaceProj-CyclicMutableLoan`
       needs in order to be replayed in `Ω'`. -/
   cyclicMutBorrowTarget : ∀ {π : Path} {ℓ : LoanId}
     {α : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value},
@@ -260,7 +260,7 @@ private theorem Read.cyclicMutBorrow_inv {ℓ : LoanId} {β : Option Lifetime}
   exact hr
 
 /-- A cyclic mutable borrow read *outside* the written subtree survives an
-    environment write.  Either the write is disjoint from it (nothing changes),
+    environment write. Either the write is disjoint from it (nothing changes),
     or the write lands strictly inside its retained value — the only child a
     cyclic mutable borrow has is its `cycle` child — and the retained value moves
     by `Value.sharedTransform_write`. -/
@@ -611,7 +611,7 @@ theorem PlaceEval.retargetSharedEnv {Δ : TyVarCtx}
       /- `PlaceProj-CyclicMutableLoan` leaves the current binding and continues
          inside the matching cyclic mutable borrow, exactly as
          `PlaceProj-Deref-SharedBorrow` continues inside the matching shared
-         loan.  `Env.SharedTransform.cyclicMutBorrowTarget` pushes the borrow
+         loan. `Env.SharedTransform.cyclicMutBorrowTarget` pushes the borrow
          forward; its retained value may have moved, so the inner place
          evaluation is first replayed in `Ω'` at the *old* retained value and
          then transported by `Value.SharedTransform.placeDeref`. -/

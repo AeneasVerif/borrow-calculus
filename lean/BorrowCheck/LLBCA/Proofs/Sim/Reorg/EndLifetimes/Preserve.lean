@@ -1054,7 +1054,7 @@ def Value.MutBorrowUnique (v : Value) : Prop :=
     `Subtype-CyclicMutableBorrow` keeps a retained value fixed, but a
     reorganization write may reach inside a cyclic mutable borrow through
     `cycle` — `Value.AllValidLifetimes` descends into the retained value, so a
-    dying lifetime stored there must be ended like any other.  BC cannot see the
+    dying lifetime stored there must be ended like any other. BC cannot see the
     retained value at all (`toBC (CMB ℓ β τ_p τ_c v) = mut_borrow β τ_p τ_c`),
     so only two facts about it are ever consumed: place evaluation can be
     replayed through it (`PlaceProj-CyclicMutableLoan` jumps to the retained
@@ -1115,10 +1115,10 @@ structure Value.EndTransform
   sharedLoanOriginsOrFresh :
     source.SharedLoanOriginsOrFresh Λ target
   sharedBorrowOrigins : source.SharedBorrowOrigins D Δ Γ target
-  /-- The cyclic pair transports both ways.  `Subtype-CyclicMutableLoan` fixes
+  /-- The cyclic pair transports both ways. `Subtype-CyclicMutableLoan` fixes
       the base future type `τ_f`, so the cyclic loan half carries no subtyping
       data and only the *position* of the read has to be tracked, through
-      `branches`.  A cyclic mutable *borrow* keeps its loan identifier and is
+      `branches`. A cyclic mutable *borrow* keeps its loan identifier and is
       tracked through `borrowTrace`, but its retained value may itself have been
       transformed — a reorganization write can reach inside a cyclic mutable
       borrow — so it is only related by `Value.RetainedTransform`. -/
@@ -2280,9 +2280,9 @@ theorem Env.RootEndTransform.mbToMl {Δ : TyVarCtx}
 
 The four transports below are the exact twins of `mutLoanTarget`/`mutLoanOrigin`
 and `mutBorrowTarget`/`mutBorrowOrigin`, obtained from the single
-`Value.EndTransform.cyclicLinks` field.  For the cyclic *loan* half nothing but
+`Value.EndTransform.cyclicLinks` field. For the cyclic *loan* half nothing but
 the position of the read has to be tracked, through `branches`:
-`Subtype-CyclicMutableLoan` fixes the base future type.  For the cyclic *borrow*
+`Subtype-CyclicMutableLoan` fixes the base future type. For the cyclic *borrow*
 half the position is tracked through `borrowTrace`, but the retained value is
 not fixed — a reorganization write may reach inside a cyclic mutable borrow — so
 the two retained values are additionally related by

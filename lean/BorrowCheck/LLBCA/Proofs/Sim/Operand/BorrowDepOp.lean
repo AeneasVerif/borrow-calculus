@@ -43,7 +43,7 @@ theorem Value.toMutOrCyclicLoan_eq_some_iff {v : Value} {ℓ : LoanId} :
 
 /-! ### Values that can never be the source of a dependency edge -/
 
-/-- No mutable or cyclic mutable borrow is reachable inside `v`.  A value with
+/-- No mutable or cyclic mutable borrow is reachable inside `v`. A value with
     this property contributes no `DirectBorrowDep` *source* when it is pushed on
     the environment. -/
 def Value.NoMutOrCyclicBorrow (v : Value) : Prop :=
@@ -227,7 +227,7 @@ theorem Env.BorrowDepAcyclic.cons_of_stack {Ω : Env} {T : String} {n : Nat}
 /-! ### `Op-Move`: the `⊥`-write and the relocation of the moved value -/
 
 /-- If two source paths relocate to `target` and to `target ++ suffix`, the
-    second is the first extended by the same suffix.  Recovered verbatim from the
+    second is the first extended by the same suffix. Recovered verbatim from the
     pre-`4c4a1d5` `Proofs/Sim/Assign/Acyclic.lean`. -/
 theorem Relocated.source_append {i : Nat} {Pi suffix : PathElems}
     {source target source' : Path}
@@ -263,7 +263,7 @@ theorem Relocated.source_append {i : Nat} {Pi suffix : PathElems}
     source is an *ordinary* mutable borrow.
 
     The `⊥`-write may have removed part of the borrow's pointee, so relocating
-    the source read alone loses the inner read.  Relocating the *combined* path
+    the source read alone loses the inner read. Relocating the *combined* path
     `π ++ (deref :: P)` instead, and splitting it again at the relocated source,
     recovers an inner read along the very same `P` — which is what keeps the
     edge's count `PathElems.derefCount P` unchanged. -/
@@ -312,7 +312,7 @@ private theorem move_reloc_deref_edge {Ω : Env} {v old out : Value} {i : Nat}
 
     The moved value `v` is relocated to a fresh anonymous binding and the place
     it came from is overwritten with `⊥` (with *no* retained value, so the
-    subtree simply disappears).  Every direct edge of the resulting environment
+    subtree simply disappears). Every direct edge of the resulting environment
     maps back to a direct edge of `Ω` **at the same count**: the inner path `P`
     of the edge is carried across the relocation unchanged. -/
 theorem Env.BorrowDepAcyclic.move_relocate {Γ : LftCtx} {Ω Ω' : Env}

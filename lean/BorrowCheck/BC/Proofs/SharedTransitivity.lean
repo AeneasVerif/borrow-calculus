@@ -3,7 +3,7 @@
 
   Shared subtyping is a self-contained fragment: none of its rules mentions
   `Subtype` or `Forgettable`, so its transitivity can be proved before the full
-  subtyping theory.  Keeping it in its own module lets
+  subtyping theory. Keeping it in its own module lets
   `BC.Proofs.SubtypeTransport` use it, which is what supplies the
   `Subtype-SharedBorrow` premise when both endpoints of a derivation move under
   an ADT header substitution.
@@ -13,7 +13,7 @@ import BorrowCheck.BC.Proofs.VarianceTransport
 namespace BorrowCheck.BC
 
 /-- The two `-Dead-Right` rules can follow *any* derivation: their only premises
-    are a dead lifetime and a compatibility, and compatibility composes.  So they
+    are a dead lifetime and a compatibility, and compatibility composes. So they
     are dispatched once, up front, instead of appearing in all 21 partner case
     analyses of `SharedSubtype.trans`. -/
 theorem SharedSubtype.deadRight_comp {D : DeclCtx} (hD : D.WellFormed)
@@ -30,7 +30,7 @@ theorem SharedSubtype.deadRight_comp {D : DeclCtx} (hD : D.WellFormed)
       (Compat.trans (hbase.toCompat hD ha) (h.toCompat hD hb))
 
 /-- Unfolding an ADT header to a constructor value strictly increases the value
-    size.  This is what lets the `-Cons-Adt`/`-Adt-Struct` partner analyses of
+    size. This is what lets the `-Cons-Adt`/`-Adt-Struct` partner analyses of
     `SharedSubtype.trans` re-enter the fuel induction at the header comparison. -/
 private theorem sizeOf_adt_lt_cons {T : String} {m n : Nat}
     {αs : List (Option Lifetime)} {τs υs : List Value}
@@ -47,7 +47,7 @@ private theorem sizeOf_adt_lt_cons {T : String} {m n : Nat}
 motive of `SharedSubtype.trans`.
 
 Unlike a plain `SharedSubtypeV`, it records the four one-sided compositions
-separately, each guarded by the polarity that makes it available.  That is
+separately, each guarded by the polarity that makes it available. That is
 exactly the shape of `SubstHdr`, which is what lets the `Adt ∘ Adt-Struct` case
 build a header at the ambient context out of the induction hypotheses at the
 rule's own type-argument premises. -/
@@ -90,19 +90,19 @@ theorem SharedSubtypeV.Comp.compR {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
 
 The recursion is structural on the *first* derivation, carrying two motives:
 `M d` composes `d` on the left of an arbitrary derivation, `N d` composes it on
-the right.  `N` is what absorbs the contravariant swap in the `Adt ∘ Adt` case,
+the right. `N` is what absorbs the contravariant swap in the `Adt ∘ Adt` case,
 where the two variance-indexed premises must be composed in the opposite order.
 
 Both motives are generalized over a weakening `Ctx.Le Γ Γ'`, which is what lets
 the `-Right` rules re-enter at `Γ'.kill α` without an unusable `mono` step, and
-carry a value-size fuel for the partner derivation.  The fuel is only needed for
+carry a value-size fuel for the partner derivation. The fuel is only needed for
 the four "universal" rules — `mutLoanRight`/`shrLoanRight` in `M` and
 `mutLoanDeadLeft`/`shrLoanLeft` in `N` — each of which strips a loan off the
 partner's far endpoint, so that endpoint's `sizeOf` decreases.
 
 The `Adt ∘ Adt-Struct` case is the one that cannot be closed by an induction
 hypothesis at all: it needs a manufactured variance transport on the side the
-recursion is not descending on.  That is `SharedSubtype.substDeclTrans`, whose
+recursion is not descending on. That is `SharedSubtype.substDeclTrans`, whose
 header premises are supplied here from the `M`/`N` induction hypotheses at this
 rule's own type-argument premises. -/
 theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}

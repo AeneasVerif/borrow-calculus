@@ -5,7 +5,7 @@ import BorrowCheck.BC.Proofs.MoveTransport
 /-! # Moveability of LLBC^α values
 
 LLBC^α moveability is the *environment-carrying* judgement `Moveable D Δ Ω v`
-(`LLBCA/EvalRvalue.lean`).  All of its rules except `Moveable-CyclicMutableLoan`
+(`LLBCA/EvalRvalue.lean`). All of its rules except `Moveable-CyclicMutableLoan`
 are structural; that one rule jumps to the matching cyclic mutable borrow after
 replacing the loan by a bottom, because a cyclic mutable loan stores no value.
 
@@ -16,7 +16,7 @@ The proofs here are therefore organized in two layers:
   empty and its *base future type* sits below a moveable BC type).
   `Forgettable.structMoveable` and `hasType_structMoveable` establish it;
 * the bridge `Value.StructMoveable.moveable`, which turns the structural
-  predicate into the inductive judgement inside a well-formed environment.  Its
+  predicate into the inductive judgement inside a well-formed environment. Its
   cyclic-mutable-loan case is a well-founded recursion on
   `Env.cyclicMutLoanCount`, the measure `Moveable-CyclicMutableLoan` was
   designed around: the ⊥-substitution it prescribes strictly decreases the
@@ -110,7 +110,7 @@ theorem LftCtxWellFormed.kill_eq_self {Γ : LftCtx}
 
 `Value.StructMoveable` is the structural reading of `Moveable`: it holds exactly
 when every loan reachable *inside the value* sits behind a borrow or a box, or
-carries the empty lifetime.  It is the structural analogue of BC's
+carries the empty lifetime. It is the structural analogue of BC's
 `Value.isMoveable`, plus the
 certificate a cyclic mutable loan needs to justify the environment jump of
 `Moveable-CyclicMutableLoan`: its lifetime is empty, and its base future type —
@@ -118,7 +118,7 @@ the type at which `Env.WellFormed.cmlToCmb` types the value parked in the
 matching cyclic mutable borrow — sits below a moveable BC type. -/
 
 /-- The certificate a cyclic mutable loan's base future type must carry: it is
-    below some moveable BC type.  `BC.Forgettable D Δ.toBC Γ false τ` implies it,
+    below some moveable BC type. `BC.Forgettable D Δ.toBC Γ false τ` implies it,
     at `ρ = ⊥⟨τ⟩`. -/
 def BC.Value.SubMoveable (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : LftCtx)
     (τ : BC.Value) : Prop :=
@@ -145,7 +145,7 @@ def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value 
   | .box _ => True
   -- A loan is moveable exactly when its lifetime is empty: a loan for a non-empty
   -- lifetime records an outstanding borrow, but a loan for `∅` can never be claimed,
-  -- so the place simply holds the value under it.  A concrete mutable loan always
+  -- so the place simply holds the value under it. A concrete mutable loan always
   -- carries a non-empty lifetime, so it is never moveable.
   | .mutLoan .. => False
   | .virtualMutLoan .. => False
@@ -166,7 +166,7 @@ def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value 
     Outside a mutable borrow, a forgettable value has no reachable loan with a
     non-empty lifetime: `Forgettable-MutableLoan` and its siblings force the
     lifetime dead, and `Value.AllValidLifetimes` forces it live, so it must be
-    the empty lifetime.  Unlike its BC counterpart the LLBC^α judgement recurses
+    the empty lifetime. Unlike its BC counterpart the LLBC^α judgement recurses
     into the field values of an ADT and, through `Value.WellFormed`, into the
     concrete value carried by a type variable, which is exactly what
     `Value.StructMoveable` inspects. -/
@@ -241,7 +241,7 @@ theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
         | cyclicMutLoan hv hbc =>
             /- `Forgettable-CyclicMutableLoan` mirrors `Forgettable-MutableLoan`,
                but a cyclic loan's lifetime is *optional*, so it cannot be
-               refuted: it is dead and valid, hence empty.  The certificate on
+               refuted: it is dead and valid, hence empty. The certificate on
                the base future type comes from the loan's subtype sequence:
                `τ_f` is below the latest future, which the BC premise makes
                forgettable. -/
@@ -408,11 +408,11 @@ abbrev TyVarsMoveAgree (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
 /-- **Subtyping reflects moveability in LLBC^α.**
 
     If an LLBC^α value converts to a BC type below a moveable type, then the value
-    itself is moveable.  The *type-level* BC statement is false — `Subtype-Bot`
+    itself is moveable. The *type-level* BC statement is false — `Subtype-Bot`
     places every forgettable type below `⊥⟨τ_b⟩`, which is moveable;
     `Subtype-MutableLoan` only makes the loan lifetime *dead*, not empty; and
     `Subtype-Adt-Struct` unfolds a folded ADT (move-clause based moveability) into
-    a constructor application (field based moveability).  So the subtyping is
+    a constructor application (field based moveability). So the subtyping is
     inverted per source head by the `SubtypeTF` inversions in
     `BC/Proofs/MoveTransport.lean`, each returning either `Forgettable false μ` or
     a field/loan certificate, and the value carries its fields, closing every gap
@@ -604,7 +604,7 @@ theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {μ τ 
 
 /-- A BC-moveable type has a structurally moveable LLBC^α value behind it.
 
-    This is `hasType_structMoveable` at `Subtype-Refl`.  Only this direction is
+    This is `hasType_structMoveable` at `Subtype-Refl`. Only this direction is
     needed (by `opMove_sim_held`); the converse fails on a folded ADT, whose
     LLBC^α moveability is the pointwise reading of the fields while
     `BC.Value.isMoveable` additionally requires the declaration to carry a move
@@ -621,7 +621,7 @@ theorem toBC_structMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ_v : BC
 `Moveable-CyclicMutableLoan` replaces the loan by a bottom *before* recursing
 into the matching cyclic mutable borrow, precisely so that the recursion is well
 founded when the borrow transitively contains the loan again: each such step
-strictly decreases the number of cyclic mutable loans in the environment.  The
+strictly decreases the number of cyclic mutable loans in the environment. The
 counting apparatus below mirrors `Value.pendingCount` /
 `Write.pendingCount_balance` in `Sim/Reorg/EndLifetimes/Pending.lean`. -/
 
@@ -845,7 +845,7 @@ theorem Env.cyclicMutLoanCount_write_lt {Ω Ω' : Env} {π : Path} {old new : Va
 /-! ### Transporting reads across the ⊥-substitution
 
 Both a cyclic mutable loan and `⊥⟨τ⟩` (without a virtual value) are *leaves*: no
-path descends into them.  That is what makes the two transport lemmas below go
+path descends into them. That is what makes the two transport lemmas below go
 through without any disjointness assumption. -/
 
 private theorem Read.nil_of_cyclicMutLoan {vis : Bool} {ℓ : LoanId}
@@ -1027,7 +1027,7 @@ private theorem Write.structMoveable {Δ : TyVarCtx} {Γ : LftCtx} :
     below a moveable BC type has a matching cyclic mutable borrow whose retained
     value is structurally moveable.
 
-    This is the environment-level fact `Moveable-CyclicMutableLoan` consumes.  It
+    This is the environment-level fact `Moveable-CyclicMutableLoan` consumes. It
     is *not* an invariant of an arbitrary well-formed environment on its own —
     a cyclic mutable borrow may perfectly well retain an outstanding mutable loan
     — which is why the certificate on `τ_f` is a hypothesis: through

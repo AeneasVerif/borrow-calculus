@@ -212,10 +212,10 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | cyclicMutBorrow hv htarget =>
               /- BC's `Forgettable-MutableBorrow` only gives `τ_c ≤ τ_p` *after*
                  the borrow's lifetime dies, whereas
-                 `Forgettable-CyclicMutableBorrow` wants it in `Γ`.  The gap
+                 `Forgettable-CyclicMutableBorrow` wants it in `Γ`. The gap
                  closes because a cyclic mutable borrow's lifetime is already
                  dead (`Value.WellFormed`), and `Ctx.Le.kill_dead` then makes
-                 `Γ.kill β` weaker than `Γ`.  The recursive premise transfers
+                 `Γ.kill β` weaker than `Γ`. The recursive premise transfers
                  unchanged. -/
               injection htarget with hβ hτp hτc
               subst hβ

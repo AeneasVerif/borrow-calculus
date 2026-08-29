@@ -307,7 +307,7 @@ theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
 
     The `PlaceRoot` form of `placeEval_writeRead` above says *where* the
     evaluation ended up; this form says instead that a jump is always visible in
-    the resulting path.  Callers whose path is the image `ι(Π)` of a BC path
+    the resulting path. Callers whose path is the image `ι(Π)` of a BC path
     discharge the second disjunct with `BC.PathElems.cycle_not_mem_toLLBCA`:
     `cycle` is not in the image of `ι`. -/
 theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}

@@ -983,7 +983,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ <;>
               simp [Value.loanSet, Value.loans]
           /- Every loan reachable after the relocation is either the freshly
-             written mutable loan or the relocation of a loan of `Ω`.  The
+             written mutable loan or the relocation of a loan of `Ω`. The
              cyclic and shared cases are `simple`: no path enters them. -/
           have loanSplit : ∀ {ρ : Path} {r : Value} {k : LoanId},
               EnvRead

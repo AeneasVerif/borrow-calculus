@@ -11,7 +11,7 @@ namespace BorrowCheck.BC
 /-! ### Instantiation commutes with lifetime ending
 
 `endLftArgs` is the pointwise `endLifetime`, and `TypeDecl.lftArg` is a total
-lookup whose default is the empty lifetime, which `endLifetime` fixes.  So
+lookup whose default is the empty lifetime, which `endLifetime` fixes. So
 instantiating a declared type and *then* ending `Alpha` gives exactly the same
 result as ending the arguments first — which is what `End-Adt`/`End-Cons` do. -/
 

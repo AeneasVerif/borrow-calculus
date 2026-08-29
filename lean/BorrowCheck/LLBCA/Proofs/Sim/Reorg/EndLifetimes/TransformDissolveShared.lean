@@ -4,14 +4,14 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolveValue
 /-! # The shared layer of the transport family for `ReorgEnd-CyclicMutableBorrow`
 
 This module provides, for the *dissolve*, the counterpart of the pair
-`Value.SharedTransform` / `Env.SharedTransform` that the give-back uses.  It
+`Value.SharedTransform` / `Env.SharedTransform` that the give-back uses. It
 cannot reuse them: `Value.SharedTransform.placeDeref` is *provably*
 unsatisfiable at the dissolved cyclic mutable loan, because
 `PlaceProj-CyclicMutableLoan` needs the partner cyclic mutable borrow, which the
 dissolve has just destroyed.
 
 The construction is built on the *total rewriting function* `Value.dissolveAt`
-(`DissolveValue.lean`).  Because it is a function, the two obligations
+(`DissolveValue.lean`). Because it is a function, the two obligations
 that the give-back discharges with one combinator per constructor become one
 induction each. -/
 
@@ -29,9 +29,9 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Λ : Finset LoanId}
     * `inner` — strictly inside the retained value `v_c`, whose image is the
       restored value `v_f`, the two are related by the subtyping sequence.
 
-    The two locality premises of `inner` are **required**.  Without the first,
+    The two locality premises of `inner` are **required**. Without the first,
     `inner .refl` relates a dissolved `.cyclicMutLoan ℓ₀` to itself and the
-    design is inconsistent with `cml_no_placeEval_of_no_cmb`.  The second is
+    design is inconsistent with `cml_no_placeEval_of_no_cmb`. The second is
     what lets `PlaceEval.dissolveCorr_lift` reduce the `inner` regime to the
     `outer` one through `Value.dissolveAt_id`. -/
 inductive Value.DissolveCorr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
@@ -98,7 +98,7 @@ The analogue of `Value.sharedTransform_write`
 Because `Value.dissolveAt` is a *function*, it is one induction on the write. -/
 
 /-- Setting a list component to the rewriting of the component that is already
-    there changes nothing.  Used by the `fieldTuple` and `fieldAdt` cases
+    there changes nothing. Used by the `fieldTuple` and `fieldAdt` cases
     below. -/
 private theorem Values.set_dissolveAt_self {ℓ₀ : LoanId} {v_f : Value}
     {vs : List Value} {i : Nat} {v_i : Value} (hget : vs[i]? = some v_i) :
@@ -323,7 +323,7 @@ private theorem EnvWrite.dissolveAt_image_outside
       rfl⟩
 
 /-- The restored value carries neither half of the dissolved pair, so the
-    rewriting fixes it.  This is what makes the write at the loan's path an
+    rewriting fixes it. This is what makes the write at the loan's path an
     image-preserving write. -/
 theorem Env.dissolve_restored_id
     {Ω : Env} {π_b π_l : Path}
@@ -598,7 +598,7 @@ private theorem Env.dissolve_unique_of_read
 /-- The `inner` regime of `Value.DissolveCorr` reduces to the `outer` one: a
     value satisfying both locality premises is fixed by `Value.dissolveAt`, and
     `SubtypeSteps.placeEval_sameEnv` then moves the replay from it to the
-    subtype-transported value **inside `Ω₂`**.  This is what makes the two
+    subtype-transported value **inside `Ω₂`**. This is what makes the two
     regimes cost one lemma instead of a `SubtypeSteps` head inversion per
     `PlaceEval` constructor. -/
 private theorem PlaceEval.dissolveCorr_lift
@@ -870,7 +870,7 @@ theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env}
 
 /-! ## 6 — the deliverable: `sbToSl` for the post-dissolve environment
 
-This replaces `Env.SharedTransform.sbToSl` outright.  `Env.SharedTransform` is
+This replaces `Env.SharedTransform.sbToSl` outright. `Env.SharedTransform` is
 **not** mentioned and **not** changed, so `CyclicPair.lean` and
 `EndShrBorrowsEnv.lean` stay untouched. -/
 

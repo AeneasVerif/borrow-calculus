@@ -14,7 +14,7 @@ namespace BorrowCheck.BC
 
 `Value.WellFormed` is defined by well-founded recursion (its constructor case
 mentions the folded ADT, which is not a subterm), so it does not unfold
-definitionally.  These lemmas expose each equation. -/
+definitionally. These lemmas expose each equation. -/
 
 @[simp] theorem Value.WellFormed.tuple_iff {D : DeclCtx} {Δ : TyVarCtx} {τs : List Value} :
     (Value.tuple τs).WellFormed D Δ ↔ ∀ τ ∈ τs, τ.WellFormed D Δ := by

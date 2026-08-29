@@ -32,7 +32,7 @@ inductive Value where
   | var : String → Value → Value
   | tuple : List Value → Value
   /-- Mutable loan `ML vis ℓ α₀ α τ_f τs`: a base future type and its successive
-      subtype views.  `vis` records whether the loan is *visible*, i.e. whether BC
+      subtype views. `vis` records whether the loan is *visible*, i.e. whether BC
       sees it as a mutable loan at all; a hidden loan must have a dead current
       lifetime, which confines hidden loans to reorganization. -/
   | mutLoan : Bool → LoanId → Lifetime → Lifetime → BC.Value → List BC.Value → Value
@@ -43,18 +43,18 @@ inductive Value where
       Option Lifetime → BC.Value → BC.Value → Option Value → Value
   /-- Cyclic mutable loan `CML vis ℓ α? τ_f τs`: the loan half of a *cyclic*
       pair, produced by `ReorgEnd-MutableBorrow-Cyclic` when a mutable loan sits
-      inside its own mutable borrow.  It stores no value: the value that belongs
+      inside its own mutable borrow. It stores no value: the value that belongs
       here is the content of the matching cyclic mutable borrow, which place
-      evaluation reaches through `PlaceProj-CyclicMutableLoan`.  Unlike `ML` it
+      evaluation reaches through `PlaceProj-CyclicMutableLoan`. Unlike `ML` it
       carries no initial lifetime (the borrow has ended) and its current
       lifetime is optional. -/
   | cyclicMutLoan :
       Bool → LoanId → Option Lifetime → BC.Value → List BC.Value → Value
   /-- Cyclic mutable borrow `CMB ℓ β? (τ_p | τ_c) v_cur`: the borrow half of a
-      cyclic pair.  It is exactly a dead mutable borrow that still holds its
+      cyclic pair. It is exactly a dead mutable borrow that still holds its
       value: it stores an optional (always dead) lifetime and its exact BC
       promise/current types, and **BC sees only those** — the retained LLBCα
-      value `v_cur` is hidden from BC.  The path judgements enter `v_cur` through
+      value `v_cur` is hidden from BC. The path judgements enter `v_cur` through
       the dedicated `PathElem.cycle` projection, while place evaluation may not
       (the borrow has ended). -/
   | cyclicMutBorrow :
@@ -127,7 +127,7 @@ def Value.loanId : Value → Option LoanId
 
 /-- The identifier of the *mutable borrow* a value is, if it is one.
 
-    Ordinary and cyclic mutable borrows share one namespace.  Shared borrows are
+    Ordinary and cyclic mutable borrows share one namespace. Shared borrows are
     deliberately excluded: several shared borrows may name the same shared loan.
     A shared borrow can still not share its identifier with a mutable borrow,
     because both would have to designate a loan of their own kind and

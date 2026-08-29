@@ -22,7 +22,7 @@ namespace BorrowCheck.LLBCA
 Steps 4 and 5 *re-establish* `Env.ClosedCycles` rather than transporting it: the
 phase does not preserve closedness, because `ReorgEnd-MutableBorrow-Kill` moves
 a cyclic mutable loan out of its partner borrow whenever the loan sits inside
-the value being given back.  The environment's
+the value being given back. The environment's
 closedness at entry is therefore not used. -/
 theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

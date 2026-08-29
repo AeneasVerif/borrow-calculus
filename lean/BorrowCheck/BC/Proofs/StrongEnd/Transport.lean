@@ -495,7 +495,7 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
       rename_i hctx' hwv hs₀ hs₁
       exact .invariant (ih hctx' hwv hs₀ hs₁)
         (ih' hctx' ((hs.wellFormed_iff hD).mp hwv) hs₁ hs₀)
-/-- Every value has *some* ending: `Value.EndLifetimes` is total.  This is what
+/-- Every value has *some* ending: `Value.EndLifetimes` is total. This is what
     lets `Subtype-Forgettable` pick an ending for the intermediate type it
     quantifies over. -/
 theorem Values.exists_endLifetimes {D : DeclCtx} (Alpha : Finset Lifetime) :
@@ -1048,7 +1048,7 @@ theorem Subtype.endLifetimesCtx {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
 
     The recursion is on the *derivation* rather than on `sizeOf τ`, because
     `Forgettable-Struct`'s premise is about `field_types`, which a recursive
-    declaration can make strictly larger than the value it came from.  The
+    declaration can make strictly larger than the value it came from. The
     `subtype` premises of `Forgettable-MutableBorrow` and
     `-MutableBorrow-Endable` are discharged by `Subtype.endTransport`, so the
     two `Subtype` motives stay trivial. -/
@@ -1261,7 +1261,7 @@ private def EndingSharedSubtype (D : DeclCtx) (Δ : TyVarCtx) (polarity : Ending
     `Value.StrongEndable` records only the give-back check: a *live* mutable
     borrow nested inside the current type of a borrow that is being ended is
     never constrained by endability, so its own give-back has to be assumed
-    separately.  That is what this predicate records; it is checked at every
+    separately. That is what this predicate records; it is checked at every
     mutable borrow that may be pending, in both promise and current position,
     which makes it trivially preserved by every recursive step. -/
 def Value.PendingForgettable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)

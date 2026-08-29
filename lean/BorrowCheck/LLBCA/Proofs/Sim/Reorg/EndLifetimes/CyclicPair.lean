@@ -5,7 +5,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.NoHardShrBorrow
 # Creating a cyclic pair — `ReorgEnd-MutableBorrow-Cyclic`
 
 `ReorgEnd-MutableBorrow-Cyclic` is the one reorganization rule that turns an
-ordinary `(ML, MB)` pair into a `(CML, CMB)` pair.  It is a *single*
+ordinary `(ML, MB)` pair into a `(CML, CMB)` pair. It is a *single*
 environment write at the borrow's path `π_b`,
 
 ```
@@ -20,7 +20,7 @@ Every existing environment-level transport family presupposes that the local
 step is a `Subtype`/end step, which this one deliberately is not — it neither
 keeps mutable loans mutable (`Value.EndTransform.mutLoanTargets`) nor preserves
 the retained value of a cyclic mutable borrow it *creates*
-(`Value.CyclicLinks.borrowOrigin`).  This module therefore re-establishes the
+(`Value.CyclicLinks.borrowOrigin`). This module therefore re-establishes the
 cross-value half of `Env.WellFormed` for `Ω₁` directly, around the dedicated
 path relation `Env.CycledPath`.
 -/
@@ -28,9 +28,9 @@ path relation `Env.CycledPath`.
 namespace BorrowCheck.LLBCA
 
 /-- How a path in the environment after `ReorgEnd-MutableBorrow-Cyclic` relates
-    to a path before it.  Everything outside the ended borrow stays where it is;
+    to a path before it. Everything outside the ended borrow stays where it is;
     everything *inside* it is reached through `cycle` instead of `deref`, at the
-    very same offset.  The relation is therefore `branches`- and
+    very same offset. The relation is therefore `branches`- and
     `borrowTrace`-preserving by construction
     (`PathElems.branches_cycle`, `PathElems.borrowTrace_cycle`), and — on paths
     that carry a read in the written environment — functional
@@ -139,7 +139,7 @@ private theorem Env.CycledPath.target_eq
           rfl
 
 /-- Classification of a read in the environment `Ω₁` produced by
-    `ReorgEnd-MutableBorrow-Cyclic`.  Apart from the two freshly written values
+    `ReorgEnd-MutableBorrow-Cyclic`. Apart from the two freshly written values
     — the cyclic mutable borrow at `π_b` and the cyclic mutable loan at
     `π_b ++ (.cycle :: P_l)` — every read is either literally a read of `Ω`, at
     a `Env.CycledPath`-related path, or a read of a strict *ancestor* of one of
@@ -340,7 +340,7 @@ private theorem Read.mutLoan_nil_cyc
       | cycle => simp [Value.childAt] at hchild
       | field i => simp [Value.childAt] at hchild
 
-/-- Transport of a read *strictly inside* the ended borrow.  Away from the
+/-- Transport of a read *strictly inside* the ended borrow. Away from the
     rewritten leaf the value is untouched; on a strict ancestor of the leaf it
     is rewritten by the very same inner write, which is what carries the
     `EndWriteData` side conditions down. -/
@@ -505,7 +505,7 @@ private theorem Env.cyclicPair_mutBorrowTarget
     exact ⟨π, w, hout, .same rfl⟩
 
 /-- A cyclic mutable borrow of `Ω` survives into `Ω₁` with its identifier and
-    stored types fixed.  Its *retained* value need not be fixed — `cycle` is an
+    stored types fixed. Its *retained* value need not be fixed — `cycle` is an
     ordinary path step, so the inner write may land strictly inside it — but its
     BC image still subtypes the old one, which is exactly what the `HasType`
     payload of `Env.WellFormed.{cmlToCmb,cmbToCml}` needs. -/
@@ -666,7 +666,7 @@ private theorem Env.cyclicPair_mbToMl
       hml hne_l
   exact ⟨π', vis', β₀, β, σ_f, σs, hml', hrelated⟩
 
-/-- `Env.WellFormed.loanUnique` for `Ω₁`.  Every loan of `Ω₁` pulls back to a
+/-- `Env.WellFormed.loanUnique` for `Ω₁`. Every loan of `Ω₁` pulls back to a
     loan of `Ω` with the same identifier — the freshly created cyclic mutable
     loan pulls back to the mutable loan it replaced — so `Ω`'s own UNICITY
     identifies the two sources, and `Env.CycledPath.target_eq` identifies the
@@ -877,7 +877,7 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | cons => simp_all
 
 /-- The local shared-layer step of `ReorgEnd-MutableBorrow-Cyclic` at the loan:
-    a mutable loan becomes a cyclic mutable loan.  Place evaluation never enters
+    a mutable loan becomes a cyclic mutable loan. Place evaluation never enters
     a mutable loan, so only the shared view has anything to check. -/
 private theorem Value.SharedTransform.cycleMutLoan {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hD : D.WellFormed)
@@ -926,7 +926,7 @@ private theorem Value.SharedTransform.cycleMutLoan {Δ : TyVarCtx} {Γ : BC.LftC
 /-- `SharedSubtype-MutableBorrow` implies `SharedSubtype-MutableBorrow-Dead-Right`
     once the borrow's fixed lifetime is dead — exactly as for
     `ReorgEnd-MutableBorrow-Kill`, the only difference being that here the
-    borrow becomes a *cyclic* mutable borrow instead of a dead one.  Both are
+    borrow becomes a *cyclic* mutable borrow instead of a dead one. Both are
     `mut_borrow ∅ τ_p τ_c` in BC. -/
 private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hD : D.WellFormed)
@@ -1003,7 +1003,7 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
   | cons => simp_all
 
 /-- The local shared-layer step of `ReorgEnd-MutableBorrow-Cyclic` at the
-    borrow.  Place evaluation cannot enter the resulting cyclic mutable borrow,
+    borrow. Place evaluation cannot enter the resulting cyclic mutable borrow,
     but it could not enter the source either: the borrow's fixed lifetime is
     dead, so `PlaceProj-MutableBorrow` cannot fire. -/
 private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
@@ -1198,7 +1198,7 @@ private theorem Value.hasType_of_subtype_toBC_cyc {Δ : TyVarCtx}
     ToBC.total (v := w) (Value.WellFormed.consIndexed _ hwf),
     BC.Subtype.trans hsub hsubσ⟩
 
-/-- `Env.WellFormed.cmlToCmb` for `Ω₁`.  The freshly created cyclic mutable loan
+/-- `Env.WellFormed.cmlToCmb` for `Ω₁`. The freshly created cyclic mutable loan
     is matched by the freshly created cyclic mutable borrow at `π_b`, whose
     retained value `hfuture` types at the loan's base future type; every other
     cyclic mutable loan keeps its partner, whose retained value may have been
@@ -1313,7 +1313,7 @@ private theorem Env.cyclicPair_cmbToCml
     * `cmlToCmb` / `cmbToCml`: the freshly written cyclic mutable loan sits at
       `π_b ++ (.cycle :: P_l)` in `Ω₁` and the freshly written cyclic mutable
       borrow at `π_b`, both carrying the identifier `ℓ`, and `hfuture` types the
-      retained value `v'_c` at the loan's base future type `τ_f`.  Every *other*
+      retained value `v'_c` at the loan's base future type `τ_f`. Every *other*
       cyclic pair is transported by `Env.cyclicPair_cyclicMutBorrowTarget`,
       which keeps the identifier and the stored types and bounds the new
       retained value below the old one in BC subtyping — enough to carry the
@@ -1324,7 +1324,7 @@ private theorem Env.cyclicPair_cmbToCml
       — and `Env.CycledPath` is functional on paths carrying a read of `Ω₁`.
     * `mlToMb` / `mbToMl`: the only mutable loan and mutable borrow that
       disappear are `ℓ`'s own pair, and they disappear together.
-    * `sbToSl`: no shared loan or shared borrow is created or destroyed.  Place
+    * `sbToSl`: no shared loan or shared borrow is created or destroyed. Place
       evaluation could not enter the ended mutable borrow in the first place —
       its fixed lifetime `α₀` is dead — and it may not enter the resulting
       cyclic mutable borrow either, so only the shared *views* have to be

@@ -5,7 +5,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveGiveBack
 
 `Env.ReorgInvariant.preserve_dissolve` is to the dissolve what
 `Env.ReorgInvariant.preserve_giveBack` (`PreserveGiveBack.lean`) is to
-`ReorgEnd-MutableBorrow-Kill`.  The two writes are literally the same values, so
+`ReorgEnd-MutableBorrow-Kill`. The two writes are literally the same values, so
 the local half is a close copy; the `sbToSl` field of `Env.WellFormed` is the
 one that differs — it is `Env.dissolve_sbToSl` instead of
 `Env.SharedTransform.sbToSl`, and **no `Value.SharedTransform` or
@@ -14,7 +14,7 @@ one that differs — it is `Env.dissolve_sbToSl` instead of
 ## The frozenness obligation at the loan's path
 
 `EnvWrite.endWrite_preserves` demands, of every reorganization write,
-`hnewFrozen : old.Frozen (Γ∖Α) → new.Frozen (Γ∖Α)`.  For
+`hnewFrozen : old.Frozen (Γ∖Α) → new.Frozen (Γ∖Α)`. For
 `ReorgEnd-MutableBorrow-Kill` this is *vacuous*: the source is
 `ML vis ℓ α₀ α_l τ_f τs` with `α₀ ∈ Α`, `Value.Frozen` demands
 `α₀ ∈ (Γ∖Α).frozen`, and a killed lifetime is not frozen.
@@ -29,7 +29,7 @@ nothing either.
 
 This is why `Value.Frozen` of a cyclic mutable loan is `False`
 (`Proofs/Frozen.lean`): both halves of the obligation are then vacuous, exactly
-as both halves of the give-back's are.  It is discharged below by
+as both halves of the give-back's are. It is discharged below by
 `simp only [Value.Frozen]`. -/
 
 namespace BorrowCheck.LLBCA

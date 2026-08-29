@@ -6,7 +6,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CyclicPair
 
 `Reorg-EndLifetimes`'s cycle-dissolution phase applies
 `ReorgEnd-CyclicMutableBorrow`, whose third premise is
-`Path.Disjoint π_b π_l`.  This module supplies it.
+`Path.Disjoint π_b π_l`. This module supplies it.
 
 `EnvRead.cyclicMutLoan_disjoint_or_inside` is the cyclic analogue of
 `EnvRead.mutLoan_disjoint_or_inside` (`Restore.lean`): a cyclic mutable loan
@@ -76,7 +76,7 @@ theorem EnvRead.cyclicMutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
     `Env.ClosedCycles` fails at some cyclic mutable loan `ℓ`; the environment
     invariant still provides a partner cyclic mutable borrow carrying the loan's
     base future type, and closedness fails precisely because that borrow does
-    not contain the loan.  The dichotomy above then upgrades "not contained" to
+    not contain the loan. The dichotomy above then upgrades "not contained" to
     "disjoint", which is the premise
     `ReorgEnd-CyclicMutableBorrow` demands. -/
 theorem Env.brokenCycle_disjoint {Γ : BC.LftCtx} {Ω : Env}

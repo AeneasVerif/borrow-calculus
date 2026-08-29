@@ -6,12 +6,12 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBack
 
 Phase 4 of the extended `Reorg-EndLifetimes` schedule re-runs `Env.simpleEndRun`
 after the cycle-dissolution phase, because a dissolve may write back a value
-carrying a dead lifetime of `Alpha`.  That trailing run must not undo phase 3's
+carrying a dead lifetime of `Alpha`. That trailing run must not undo phase 3's
 achievement, `Env.ClosedCycles`.
 
 It does not: every `DirectSimpleEnd` rule reads a value at `π`, drops one
 `Option Lifetime` header field to `none`, and writes the result back at the very
-same `π`.  Such a write
+same `π`. Such a write
 
 * preserves `Value.childAt` at every path element, so every read elsewhere
   survives in both directions with the same value;

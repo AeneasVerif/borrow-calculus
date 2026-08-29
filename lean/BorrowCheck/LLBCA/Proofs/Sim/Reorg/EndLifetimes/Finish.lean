@@ -1541,7 +1541,7 @@ private theorem BCValueAllFrozenDeep.endLifetimes
       intro _
       simp only [BCValueAllFrozenDeep]
 
-/-- The LLBCα counterpart: lifetime ending preserves `frozen_value`.  It is
+/-- The LLBCα counterpart: lifetime ending preserves `frozen_value`. It is
     stated as a `Frozen`-preservation rather than a syntactic equality because
     `EndValue-Bottom-None` and `EndValue-Bottom-Some` let the bottom annotation
     be replaced by any compatible type. -/
@@ -2093,7 +2093,7 @@ theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
     | @adt v v' T n? cons βs τs' ρs' υs υs'
         hsource htarget hlenτ' hends' hlenυ hendυ ih =>
         -- `End-Adt` rewrites the lifetime arguments with `BC.endLftArgs` and the
-        -- type arguments with `BC.Value.EndLifetimes`.  Every clause of
+        -- type arguments with `BC.Value.EndLifetimes`. Every clause of
         -- `Value.WellFormed` transports: the arities are preserved because
         -- `endLftArgs` is a `map` and the type-argument lists keep their length;
         -- and the declared field types transport by

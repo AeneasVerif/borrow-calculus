@@ -2,7 +2,7 @@
   BorrowCheck.BC.Proofs.EndableSubst — endability of instantiated field types.
 
   The unfolding property for endability: if a folded ADT is endable, so is each
-  of its instantiated declared field types.  This is what the LLBCα simulation
+  of its instantiated declared field types. This is what the LLBCα simulation
   proof needs for `Subtype-Cons-Adt`, where an unfolded constructor application
   is related to a folded ADT.
 
@@ -16,25 +16,25 @@
       `  Value.Endable D Δ Γ Alpha (f.substDecl T_d αs ρs)`
 
   proved by induction on the declared field type `f`, and its corollary
-  `TypeDecl.fieldTypes_endable`.  The three non-trivial premises are exactly the
+  `TypeDecl.fieldTypes_endable`. The three non-trivial premises are exactly the
   three conjuncts of `Value.Endable`'s ADT case, so a use site that knows the
   folded ADT is endable supplies all of them:
 
   * `hcons` — the instantiated lifetime-constraint entailment, i.e. `AdtLftOk`;
   * `hvars` — `SubstOk`'s `var` obligation, that the type arguments at the
-    positions the declaration's *forget* clause selects are forgettable.  This
+    positions the declaration's *forget* clause selects are forgettable. This
     is the forgettability conjunct of `Value.Endable`'s ADT case, read by name
-    through `TyVarForget.tyArg`.  It is vacuous whenever `T_d.forget = none`,
+    through `TyVarForget.tyArg`. It is vacuous whenever `T_d.forget = none`,
     since `T_d.tyVarCtx` then carries no `TyVarForget` constraint at all;
   * `hsel` — `Values.EndableSel D Δ Γ Alpha ρs T_d.end`, read by name through
     `Values.EndableSel.tyArg`.
 
   `hcons` and `hvars` both carry `AdtLftPending`'s guard, exactly as
-  `Value.Endable` states them.  The guard is discharged inside the induction at
+  `Value.Endable` states them. The guard is discharged inside the induction at
   the two places those premises are used: the pending mutable-borrow case, where
   the borrow's own substituted lifetime witnesses it (`guard_of_bind`), and the
   nested-ADT case, where the nested guard transports back across the
-  substitution (`pending_of_map`).  Discharging it needs the declared field type
+  substitution (`pending_of_map`). Discharging it needs the declared field type
   to mention only bound, non-empty lifetimes, which `TypeDecl.Consistent`
   provides and which the induction therefore threads.
 
@@ -94,7 +94,7 @@ theorem WfEndables.mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       · exact h.1
       · exact ih h.2 hmem
 
-/-- Discharging `AdtLftOk`'s guard.  If a *substituted* lifetime is pending,
+/-- Discharging `AdtLftOk`'s guard. If a *substituted* lifetime is pending,
     then so is one of the lifetime arguments actually supplied to `T_d` --
     provided the pre-substitution lifetime is a non-empty bound lifetime. -/
 private theorem guard_of_bind {T_d : TypeDecl} {αs : List (Option Lifetime)}
@@ -205,14 +205,14 @@ private theorem selCase {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- **Endability is preserved by instantiating a declaration's binders.**
 
     The declaration-level input is `WfEndable` at `T_d`'s own contexts; the
-    conclusion is `Value.Endable` at the use site.  The premises mirror
+    conclusion is `Value.Endable` at the use site. The premises mirror
     `TypeDecl.fieldTypes_forgettable`: `hcons` is the instantiated entailment
     that `AdtLftOk` provides, `hvars` is `SubstOk`'s forgettability obligation,
     and `hsel` is what the folded ADT's own endability gives for the type
     arguments its `end` clause selects.
 
     `hcons` and `hvars` both carry `AdtLftPending`'s guard, exactly as they are
-    stated in `Value.Endable`'s ADT case.  The guard is discharged inside the
+    stated in `Value.Endable`'s ADT case. The guard is discharged inside the
     induction, at the two places these premises are used: the pending
     mutable-borrow case, where the borrow's own substituted lifetime witnesses
     it (`guard_of_bind`), and the nested-ADT case, where the nested guard
@@ -341,7 +341,7 @@ theorem WfEndable.substDecl {D : DeclCtx} (hD : D.WellFormed)
     endable supplies all of them: `hcons` is `AdtLftOk`, `hsel` is the
     `Values.EndableSel` conjunct read by name (`Values.EndableSel.tyArg`), and
     `hvars` is the forgettability conjunct read by name
-    (`TyVarForget.tyArg`).  `hcons` and `hvars` keep `AdtLftPending`'s guard,
+    (`TyVarForget.tyArg`). `hcons` and `hvars` keep `AdtLftPending`'s guard,
     which is discharged inside the induction. -/
 theorem TypeDecl.fieldTypes_endable {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime} {T : String}
