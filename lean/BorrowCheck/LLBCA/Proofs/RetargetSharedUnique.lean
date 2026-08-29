@@ -459,7 +459,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
                 simp only [Value.childAt,
                   Option.some.injEq] at hchild
                 subst child
-                exact ⟨.bot :: Q, γ, τ, 
+                exact ⟨.bot :: Q, γ, τ,
                   Read.deadMutBorrow rfl rfl hread,
                   rfl, .refl rfl, .refl rfl⟩
         | cycle => simp [Value.childAt] at hchild

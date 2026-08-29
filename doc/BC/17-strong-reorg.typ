@@ -228,7 +228,7 @@ $
 $
 then
 $
-#jsubenv($cal(D)$, $Delta$, 
+#jsubenv($cal(D)$, $Delta$,
   $#lkill($Gamma$, $Alpha$)
     without {alpha <= beta | alpha in Alpha or beta in Alpha}$,
   $Omega'$, $Omega''$).

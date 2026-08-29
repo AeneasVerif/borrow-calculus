@@ -1114,7 +1114,7 @@ $
     $ #nrule(
       name: [Subtype-VirtualMutableLoan-Dead-Left],
       $Gamma tack.r #ldead($alpha$)$,
-      $#psubtyped_val_sequence($cal(D)$, $Delta$, 
+      $#psubtyped_val_sequence($cal(D)$, $Delta$,
           $Gamma$, $Lambda$, $v$, $tau_f :: tau_s$, $v'$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Lambda$,
         $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,

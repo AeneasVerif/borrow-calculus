@@ -127,7 +127,7 @@ let p2 = &mut (*p1);
 // **Beginning of reorganization.**
 // We anticipate on the assert by ending the mut_loan in x.
 // We want to end `mut_loan 'a u32`: we first end `'a`, then
-// 
+//
 
 assert!(x == 0);
 ```
@@ -1164,7 +1164,7 @@ fn new() -> S {
   // alloc -> Box<[u32]>
   // s1 -> &'a mut [u32]
   // s2 -> &'a mut [u32]
-  
+
   let s = S { alloc : move alloc, s1 : move s1, s2 : move s2 }
   // s -> S {
   //  alloc : Box<mut_loan 'a [u32]>,

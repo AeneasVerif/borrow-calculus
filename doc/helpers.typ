@@ -105,8 +105,7 @@
 /// With one argument — `tresb(ℓ)` — this is the LLBCα *value* form `RB ℓ`, which
 /// carries no payload: the borrowed value lives in the matching reserved loan.
 /// With two arguments — `tresb(ℓ, τ)` — this is the BC *type* form `RB ℓ τ`,
-/// which carries the borrowed type. (This replaces the former `tresb_old`,
-/// which wrote the same BC construct `&ℓ res τ`.)
+/// which carries the borrowed type.
 #let tresb(l, ..rest) = {
   if rest.pos().len() == 0 {
     $#kw("RB") thin #l$
