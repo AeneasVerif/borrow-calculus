@@ -47,7 +47,7 @@ def load_imports():
 def read_imports(p):
     deps = []
     for line in open(p):
-        m = re.match(r'\s*import\s+(BorrowCheck[\w.]*)', line)
+        m = re.match(r'\s*(?:public )?(?:meta )?import\s+(BorrowCheck[\w.]*)', line)
         if m:
             deps.append(m.group(1))
     return deps

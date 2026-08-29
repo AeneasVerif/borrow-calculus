@@ -22,10 +22,10 @@ def scan(mod):
     if not os.path.exists(p):
         return []
     orig = open(p).read()
-    imps = re.findall(r'^import (BorrowCheck[\w.]*)$', orig, re.M)
+    imps = re.findall(r'^(?:public )?(?:meta )?import (BorrowCheck[\w.]*)$', orig, re.M)
     out = []
     for imp in imps:
-        stripped = re.sub(r'^import ' + re.escape(imp) + r'\n', '', orig, count=1, flags=re.M)
+        stripped = re.sub(r'^(?:public )?(?:meta )?import ' + re.escape(imp) + r'\n', '', orig, count=1, flags=re.M)
         open(p, 'w').write(stripped)
         r = subprocess.run(['lake', 'env', 'lean', f], cwd=ROOT,
                            capture_output=True, text=True)

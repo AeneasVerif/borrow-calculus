@@ -40,7 +40,7 @@ imp_mod = sys.argv[2]
 f = path_of(sys.argv[1])
 p = os.path.join(ROOT, f)
 orig = open(p).read()
-open(p, 'w').write(re.sub(r'^import ' + re.escape(imp_mod) + r'\n', '', orig,
+open(p, 'w').write(re.sub(r'^(?:public )?(?:meta )?import ' + re.escape(imp_mod) + r'\n', '', orig,
                           count=1, flags=re.M))
 r = subprocess.run(['lake', 'env', 'lean', f], cwd=ROOT, capture_output=True, text=True)
 open(p, 'w').write(orig)

@@ -50,7 +50,10 @@ compiling, reverting exactly the sites the compiler blames, and repeating until
 it converges. A file is restored untouched if any diagnostic cannot be
 attributed to a rewritten site, so a failure never leaves the tree broken. It is
 also restored if the rewrite fails to make the file measurably faster, since a
-rung that type-checks is not necessarily an improvement.
+rung that type-checks is not necessarily an improvement. "Measurably" means the
+median of several runs improves by at least 5% or half a second, whichever is
+larger: identical runs of the same file differ by a few percent, and a single
+before/after pair is easily noise.
 
 Usage, from the repository root:
 
@@ -71,8 +74,12 @@ import time
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lean")
 
-# The rewrite has to pay for itself; timings are noisy, so require a real gain.
-MIN_GAIN = 0.3
+# The rewrite has to pay for itself. Per-file timings vary by several percent
+# between identical runs, so a single measurement cannot tell a real gain from
+# noise: compare medians of repeated runs and demand a margin that clears it.
+TIMING_RUNS = 3
+MIN_GAIN_ABS = 0.5
+MIN_GAIN_REL = 0.05
 
 # A `simp_all` token, with optional arguments and an optional trailing `; omega`.
 SITE = re.compile(
@@ -86,6 +93,12 @@ def check(rel: str) -> tuple[str, float]:
         ["lake", "env", "lean", rel], cwd=ROOT, capture_output=True, text=True
     )
     return r.stdout + r.stderr, time.time() - t0
+
+
+def median_time(rel: str) -> float:
+    """Median wall time of several identical checks, to see past run-to-run noise."""
+    ts = sorted(check(rel)[1] for _ in range(TIMING_RUNS))
+    return ts[len(ts) // 2]
 
 
 def sites(text: str) -> list[dict]:
@@ -166,10 +179,11 @@ def run(rel: str) -> None:
         print(f"--  {rel}: no `simp_all`")
         return
 
-    baseline_out, t_before = check(rel)
+    baseline_out, _ = check(rel)
     if baseline_out.strip():
         print(f"--  {rel}: does not type-check before the rewrite; skipped")
         return
+    t_before = median_time(rel)
 
     ladders = [ladder(s) for s in found]
     owner = claim(original.split("\n"), found)
@@ -208,10 +222,12 @@ def run(rel: str) -> None:
         print(f"REVERTED {rel}: did not converge")
         return
 
-    _, t_after = check(rel)
-    if t_after + MIN_GAIN > t_before:
+    t_after = median_time(rel)
+    needed = max(MIN_GAIN_ABS, MIN_GAIN_REL * t_before)
+    if t_before - t_after < needed:
         open(path, "w", encoding="utf-8").write(original)
-        print(f"--  {rel}: no gain ({t_before:.1f}s -> {t_after:.1f}s); reverted")
+        print(f"--  {rel}: no gain ({t_before:.1f}s -> {t_after:.1f}s, "
+              f"needed {needed:.1f}s); reverted")
         return
 
     tally = {}
