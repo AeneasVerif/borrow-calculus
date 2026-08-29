@@ -389,9 +389,9 @@ def AdtLftOk (D : DeclCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
     position keeps the polarity, a contravariant one reverses it, and an
     invariant one has to be checked at both. -/
 @[typst "ppolarityok" [true, true, true] false]
-def Variance.PolarityOk : Variance → Bool → Bool → Prop
+def Variance.PolarityOk : Variance → Polarity → Polarity → Prop
   | .covariant, p, q => q = p
-  | .contravariant, p, q => q = !p
+  | .contravariant, p, q => q = p.flip
   | .invariant, _, _ => True
 
 /-- Recursive strong endability of a BC value, tracking the polarity of the
@@ -399,11 +399,11 @@ def Variance.PolarityOk : Variance → Bool → Bool → Prop
 @[typst "pstrongendable" [true, true, true, true, true, true] false]
 def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime)
-    (positive : Bool) : Value → Prop
+    (p : Polarity) : Value → Prop
   | .lit _ => True
   | .var _ => True
   | .tuple τs =>
-      ∀ τ ∈ τs, τ.StrongEndable D Δ Γ Alpha positive
+      ∀ τ ∈ τs, τ.StrongEndable D Δ Γ Alpha p
   /- A mutable borrow that is being ended is replaced by a bottom, so nothing
      below it is ever used and the recursion stops. What is required instead is
      that the borrow be forgettable once `Alpha` is dead — that is exactly what
@@ -414,25 +414,25 @@ def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
      compatibility premises follow from well-formedness. -/
   | .mutBorrow α τ_p τ_c =>
       if α = none ∨ LftMem α Alpha then
-        positive = true →
+        p = .positive →
           Forgettable D Δ (Γ.killSet Alpha) false (.mutBorrow α τ_p τ_c)
       else
-        τ_p.StrongEndable D Δ Γ Alpha (!positive) ∧
-        τ_c.StrongEndable D Δ Γ Alpha positive
+        τ_p.StrongEndable D Δ Γ Alpha p.flip ∧
+        τ_c.StrongEndable D Δ Γ Alpha p
   | .shrBorrow _ _ => True
-  | .mutLoan _ τ => τ.StrongEndable D Δ Γ Alpha positive
-  | .shrLoan _ τ => τ.StrongEndable D Δ Γ Alpha positive
-  | .box τ => τ.StrongEndable D Δ Γ Alpha positive
+  | .mutLoan _ τ => τ.StrongEndable D Δ Γ Alpha p
+  | .shrLoan _ τ => τ.StrongEndable D Δ Γ Alpha p
+  | .box τ => τ.StrongEndable D Δ Γ Alpha p
   | .adt T αs τs =>
       AdtLftOk D Γ Alpha T αs τs ∧
-        (∀ j (hj : j < τs.length) (q : Bool),
-          ((D.lookup T).tyVarVariance j).PolarityOk positive q →
+        (∀ j (hj : j < τs.length) (q : Polarity),
+          ((D.lookup T).tyVarVariance j).PolarityOk p q →
           τs[j].StrongEndable D Δ Γ Alpha q)
   -- as for `Subtype-Cons`, the lifetime and type arguments of a constructor
   -- application are checked by delegating to the folded ADT
   | .cons T _ αs τs υs =>
-      (Value.adt T αs τs).StrongEndable D Δ Γ Alpha positive ∧
-        ∀ υ ∈ υs, υ.StrongEndable D Δ Γ Alpha positive
+      (Value.adt T αs τs).StrongEndable D Δ Γ Alpha p ∧
+        ∀ υ ∈ υs, υ.StrongEndable D Δ Γ Alpha p
   | .bot _ => True
 termination_by τ => sizeOf τ
 decreasing_by
@@ -462,7 +462,7 @@ decreasing_by
 def Env.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime)
     (Ω : Env) : Prop :=
-  Ω.bindings.Forall (fun p => p.2.StrongEndable D Δ Γ Alpha true)
+  Ω.bindings.Forall (fun p => p.2.StrongEndable D Δ Γ Alpha .positive)
 
 def Value.isBorrowFor (Alpha : Finset Lifetime) : Value → Prop
   | .mutBorrow α _ _ => LftMem α Alpha

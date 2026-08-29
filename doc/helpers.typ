@@ -520,6 +520,11 @@
 /// sitting inside a `p` position has to be checked
 #let ppolarityok(v, p, q) = $#box[#raw("polarity_ok")$(#v, #p, #q)$]$
 
+/// Polarities: positive, negative, and reversal
+#let polpos = $+$
+#let polneg = $-$
+#let polflip(p) = $overline(#p)$
+
 /// dead(A): the set {α† | α ∈ A}
 #let ldeadset(a) = $#ldead($#a$)$
 

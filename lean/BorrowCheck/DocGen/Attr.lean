@@ -147,6 +147,20 @@ private partial def explicitArity : Expr → Nat
   | .letE _ _ _ body _ => explicitArity body
   | _ => 0
 
+/-- Whether a name is an equation-compiler auxiliary rather than the declaration
+    the user wrote.
+
+    An attribute on a recursive definition is applied to the compiler's
+    companions as well as to the definition itself. Those companions do not
+    share its interface: `Value.StrongEndable` recurses with a flipped
+    `positive`, so its `_unary` companion packs that argument together with the
+    value and exposes one explicit argument fewer. Only the user-facing
+    declaration ever appears in a rendered term, so the companions are ignored
+    instead of being checked against the macro's arity. -/
+private def isEqnCompilerAux : Name → Bool
+  | .str _ s => s.startsWith "_"
+  | _ => false
+
 /-- `@[typst "name" [argGrouped…] parenthesize]` maps a declaration to a
     Typst macro and controls grouping. Both metadata arguments are optional:
     argument flags default to `false`, and `parenthesize` defaults to `true`. -/
@@ -157,6 +171,8 @@ initialize registerBuiltinAttribute {
   name := `typstAttr
   descr := "map a Lean declaration to a Typst macro with grouping metadata"
   add := fun decl stx _ => do
+    if isEqnCompilerAux decl then
+      return
     let name := stx[1].isStrLit?.getD ""
     let argGrouped ← collectBools stx[2]
     let parenthesizeFlags ← collectBools stx[3]

@@ -1228,25 +1228,13 @@ theorem Forgettable.endLifetimes_top {D : DeclCtx} (hD : D.WellFormed)
     Forgettable D Δ (Γ.killSet Alpha) false τ' :=
   h.endLifetimes hD hgroup hw hend
 
-private inductive EndingPolarity where
-  | positive
-  | negative
-
-private def EndingPolarity.flip : EndingPolarity → EndingPolarity
-  | .positive => .negative
-  | .negative => .positive
-
-private def EndingPolarity.toBool : EndingPolarity → Bool
-  | .positive => true
-  | .negative => false
-
-private def EndingSubtype (D : DeclCtx) (Δ : TyVarCtx) (polarity : EndingPolarity)
+private def EndingSubtype (D : DeclCtx) (Δ : TyVarCtx) (polarity : Polarity)
     (Γ : LftCtx) (regular strong : Value) : Prop :=
   match polarity with
   | .positive => Subtype D Δ Γ regular strong
   | .negative => Subtype D Δ Γ strong regular
 
-private def EndingSharedSubtype (D : DeclCtx) (Δ : TyVarCtx) (polarity : EndingPolarity)
+private def EndingSharedSubtype (D : DeclCtx) (Δ : TyVarCtx) (polarity : Polarity)
     (Γ : LftCtx) (regular strong : Value) : Prop :=
   match polarity with
   | .positive => SharedSubtype D Δ Γ regular strong
@@ -1322,7 +1310,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
     {τ τ_e τ_s : Value}
     (hend : τ.EndLifetimes D Alpha τ_e)
     (hstrong : τ.StrongEndLifetimes D Alpha τ_s)
-    (polarity : EndingPolarity)
+    (polarity : Polarity)
     (hvalueWf : τ.WellFormed D Δ) :
     EndingSharedSubtype D Δ polarity (Γ.endLifetimes Alpha) τ_e τ_s := by
   induction hstrong generalizing τ_e polarity with
@@ -1656,9 +1644,9 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
     {τ τ_e τ_s : Value}
     (hend : τ.EndLifetimes D Alpha τ_e)
     (hstrong : τ.StrongEndLifetimes D Alpha τ_s)
-    (polarity : EndingPolarity)
+    (polarity : Polarity)
     (hvalueWf : τ.WellFormed D Δ)
-    (hendable : τ.StrongEndable D Δ Γ Alpha polarity.toBool) :
+    (hendable : τ.StrongEndable D Δ Γ Alpha polarity) :
     EndingSubtype D Δ polarity (Γ.endLifetimes Alpha) τ_e τ_s := by
   induction hstrong generalizing τ_e polarity with
   | lit hτ hτs =>
@@ -1749,7 +1737,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         have hforgetKilled :
             Forgettable D Δ (Γ.killSet Alpha) false
               (.mutBorrow α τ_p τ_c) := by
-          simp only [Value.StrongEndable, EndingPolarity.toBool,
+          simp only [Value.StrongEndable,
             if_pos hdead] at hendable
           exact hendable trivial
         have hforget' :
@@ -1773,7 +1761,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       have hnotPending :
           ¬ (α = none ∨ LftMem α Alpha) :=
         fun h => h.elim hnone hmem
-      simp only [Value.StrongEndable, EndingPolarity.toBool,
+      simp only [Value.StrongEndable,
         if_neg hnotPending] at hendable
       obtain ⟨τ_ep, τ_ec, hout, hp, hc⟩ :=
         Value.EndLifetimes.mutBorrow_inv (out := τ_e) hend
@@ -1942,18 +1930,18 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         cases p with
         | covariant =>
             exact .covariant (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
-              (hp true (by simp [Variance.PolarityOk, EndingPolarity.toBool])))
+              (hp .positive (by simp [Variance.PolarityOk])))
         | contravariant =>
             exact .contravariant
               (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
-                (hp false (by
-                  simp [Variance.PolarityOk, EndingPolarity.toBool])))
+                (hp .negative (by
+                  simp [Variance.PolarityOk, Polarity.flip])))
         | invariant =>
             exact .invariant
               (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
-                (hp true (by simp [Variance.PolarityOk])))
+                (hp .positive (by simp [Variance.PolarityOk])))
               (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
-                (hp false (by simp [Variance.PolarityOk])))
+                (hp .negative (by simp [Variance.PolarityOk])))
       · refine .adt rfl rfl (by omega) (fun i hi => hlft _ i hi)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
@@ -1962,18 +1950,18 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         cases p with
         | covariant =>
             exact .covariant (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
-              (hp false (by simp [Variance.PolarityOk, EndingPolarity.toBool])))
+              (hp .negative (by simp [Variance.PolarityOk])))
         | contravariant =>
             exact .contravariant
               (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
-                (hp true (by
-                  simp [Variance.PolarityOk, EndingPolarity.toBool])))
+                (hp .positive (by
+                  simp [Variance.PolarityOk, Polarity.flip])))
         | invariant =>
             exact .invariant
               (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
-                (hp false (by simp [Variance.PolarityOk])))
+                (hp .negative (by simp [Variance.PolarityOk])))
               (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
-                (hp true (by simp [Variance.PolarityOk])))
+                (hp .positive (by simp [Variance.PolarityOk])))
   | cons hτ hτs hlenτStrong hstrongτ hlenυStrong hstrongυ ihτ ihυ =>
       rename_i T n αs τs ss υs υss
       subst hτ
@@ -2012,18 +2000,18 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         cases p with
         | covariant =>
             exact .covariant (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀)
-              (hp true (by simp [Variance.PolarityOk, EndingPolarity.toBool])))
+              (hp .positive (by simp [Variance.PolarityOk])))
         | contravariant =>
             exact .contravariant
               (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀)
-                (hp false (by
-                  simp [Variance.PolarityOk, EndingPolarity.toBool])))
+                (hp .negative (by
+                  simp [Variance.PolarityOk, Polarity.flip])))
         | invariant =>
             exact .invariant
               (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀)
-                (hp true (by simp [Variance.PolarityOk])))
+                (hp .positive (by simp [Variance.PolarityOk])))
               (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀)
-                (hp false (by simp [Variance.PolarityOk])))
+                (hp .negative (by simp [Variance.PolarityOk])))
       · refine .cons rfl rfl ?_ (by omega) (fun k hk =>
           ihυ k (by omega) (hendsυ k (by omega)) .negative
             (hfieldsWf _ (List.getElem_mem (by omega)))
@@ -2036,18 +2024,18 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         cases p with
         | covariant =>
             exact .covariant (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀)
-              (hp false (by simp [Variance.PolarityOk, EndingPolarity.toBool])))
+              (hp .negative (by simp [Variance.PolarityOk])))
         | contravariant =>
             exact .contravariant
               (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀)
-                (hp true (by
-                  simp [Variance.PolarityOk, EndingPolarity.toBool])))
+                (hp .positive (by
+                  simp [Variance.PolarityOk, Polarity.flip])))
         | invariant =>
             exact .invariant
               (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀)
-                (hp false (by simp [Variance.PolarityOk])))
+                (hp .negative (by simp [Variance.PolarityOk])))
               (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀)
-                (hp true (by simp [Variance.PolarityOk])))
+                (hp .positive (by simp [Variance.PolarityOk])))
 theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' Ω'' : Env}
@@ -2070,7 +2058,7 @@ theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} (hD : D.WellFormed)
       Value.StrongEndLifetimes D Alpha p.2 p'.2)
     bindings bindings'' at hstrong
   change bindings.Forall
-    (fun p => p.2.StrongEndable D Δ Γ Alpha true) at hendable
+    (fun p => p.2.StrongEndable D Δ Γ Alpha .positive) at hendable
   change bindings.Forall
     (fun p => p.2.WellFormed D Δ) at hΩwf
   change List.Forall₂
