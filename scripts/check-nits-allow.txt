@@ -1,0 +1,9 @@
+# Exemptions for scripts/check-nits.py.
+#
+# One `<path>:<check>` per line, with a justification. A single line can also be
+# exempted in place with a trailing `nit-ok: <check>` comment.
+#
+# This file should only ever shrink.
+
+# Toolchain pin read by elan; leave the file byte-exact.
+lean/lean-toolchain:final-newline

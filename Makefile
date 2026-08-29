@@ -1,4 +1,4 @@
-.PHONY: main lean-doc check-doc check
+.PHONY: main lean-doc check-doc lint lint-fix check
 main: BC.pdf BC-rules.pdf Proofs.pdf
 
 %.pdf:
@@ -15,6 +15,16 @@ lean-doc:
 check-doc: lean-doc
 	python3 scripts/check-doc.py
 
+# Repository hygiene: whitespace, development-process residue left in tracked
+# files, forbidden proof constructs, and the reference describing the
+# mechanization. `python3 scripts/check-nits.py --list` shows every check.
+lint:
+	python3 scripts/check-nits.py
+
+# The same checks, applying the automatic fixes.
+lint-fix:
+	python3 scripts/check-nits.py --fix
+
 # Everything that must hold before a change is considered done.
-check: check-doc
+check: lint check-doc
 	cd lean && lake build
