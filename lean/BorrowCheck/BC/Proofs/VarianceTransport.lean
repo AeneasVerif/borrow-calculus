@@ -236,14 +236,14 @@ theorem WfVariance.box_inv {shared p} {T_d : TypeDecl} {g : Value}
     (h : WfVariance D shared p T_d (.box g)) : WfVariance D shared p T_d g := by
   cases h with
   | box heq h => injection heq with hg; exact hg ▸ h
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem WfVariance.tuple_inv {shared p} {T_d : TypeDecl} {gs : List Value}
     (h : WfVariance D shared p T_d (.tuple gs)) :
     ∀ i (hi : i < gs.length), WfVariance D shared p T_d gs[i] := by
   cases h with
   | tuple heq h => injection heq with hg; subst hg; exact h
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem WfVariance.mutBorrow_inv {shared p} {T_d : TypeDecl}
     {α : Option Lifetime} {gp gc : Value}
@@ -255,7 +255,7 @@ theorem WfVariance.mutBorrow_inv {shared p} {T_d : TypeDecl}
   | mutBorrow hi heq hname hle _ h =>
       injection heq with hα hp hc
       exact ⟨_, hi, by rw [hα, hname], hle, hc ▸ h⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem WfVariance.shrBorrow_inv {shared p} {T_d : TypeDecl}
     {α : Option Lifetime} {g : Value}
@@ -267,7 +267,7 @@ theorem WfVariance.shrBorrow_inv {shared p} {T_d : TypeDecl}
   | shrBorrow hi heq hname hle h =>
       injection heq with hα hg
       exact ⟨_, hi, by rw [hα, hname], hle, hg ▸ h⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem WfVariance.mutLoan_inv {shared p} {T_d : TypeDecl}
     {α : Option Lifetime} {g : Value}
@@ -279,7 +279,7 @@ theorem WfVariance.mutLoan_inv {shared p} {T_d : TypeDecl}
   | mutLoan hi heq hname hle h =>
       injection heq with hα hg
       exact ⟨_, hi, by rw [hα, hname], hle, hg ▸ h⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 /-- At `shared = true` a shared loan carries no lifetime condition at all. -/
 theorem WfVariance.shrLoan_inv {p} {T_d : TypeDecl}
@@ -287,7 +287,7 @@ theorem WfVariance.shrLoan_inv {p} {T_d : TypeDecl}
     (h : WfVariance D true p T_d (.shrLoan α g)) : WfVariance D true p T_d g := by
   cases h with
   | shrLoanShared heq h => injection heq with _ hg; exact hg ▸ h
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 /-- At `shared = false` the promise type of a mutable borrow *is* checked, at
     the reversed polarity. `mutBorrow_inv` drops that premise because the
@@ -302,7 +302,7 @@ theorem WfVariance.mutBorrow_inv_promise {p} {T_d : TypeDecl}
   | mutBorrow _ heq _ _ hprom _ =>
       injection heq with _ hp _
       exact hp ▸ hprom rfl
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 /-- At `shared = false` a shared loan carries the same lifetime condition as a
     mutable loan. -/
@@ -316,7 +316,7 @@ theorem WfVariance.shrLoanRegular_inv {p} {T_d : TypeDecl}
   | shrLoanRegular hi heq hname hle h =>
       injection heq with hα hg
       exact ⟨_, hi, by rw [hα, hname], hle, hg ▸ h⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem WfVariance.adt_inv {shared p} {T_d : TypeDecl} {U : String}
     {cs : List (Option Lifetime)} {gs : List Value}
@@ -333,7 +333,7 @@ theorem WfVariance.adt_inv {shared p} {T_d : TypeDecl} {U : String}
       injection heq with hU hcs hgs
       subst hU; subst hcs; subst hgs
       exact ⟨hlα, hl, hlτ, hg⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem WfVariance.cons_inv {shared p} {T_d : TypeDecl} {U : String} {n : Nat}
     {cs : List (Option Lifetime)} {gs ws : List Value}
@@ -345,7 +345,7 @@ theorem WfVariance.cons_inv {shared p} {T_d : TypeDecl} {U : String} {n : Nat}
       injection heq with hU hn hcs hgs hws
       subst hU; subst hn; subst hcs; subst hgs; subst hws
       exact ⟨ha, hw⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 /-! ### The same inversions, bundled with well-formedness
 
@@ -1031,7 +1031,7 @@ theorem SubstHdr.varTrans {Γ Γ' : LftCtx} {T_d : TypeDecl}
         fun hp he => hdr.postRev i hi (Variance.le_trans hp hle) hΓ (he ▸ d),
         fun hp he => hdr.pre i hi (Variance.le_trans hp hle) hΓ (he ▸ d),
         fun hp he => hdr.preRev i hi (Variance.le_trans hp hle) hΓ (he ▸ d)⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 /-- **Composing an arbitrary derivation with an ADT header's variance transport.**
 

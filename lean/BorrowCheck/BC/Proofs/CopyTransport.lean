@@ -20,6 +20,7 @@
   Frozenness then enters only at the two ends, through `Value.AllFrozen`:
   `CopyableD_of_copyable` going in and `copyable_of_CopyableD` coming out.
 -/
+import BorrowCheck.BC.EvalRvalue
 import BorrowCheck.BC.Proofs.Subtyping
 import BorrowCheck.BC.Proofs.SubstDecl
 import BorrowCheck.BC.Proofs.Frozen

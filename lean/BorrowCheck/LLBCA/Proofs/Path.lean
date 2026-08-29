@@ -1,4 +1,5 @@
 import BorrowCheck.LLBCA.Path
+import BorrowCheck.LLBCA.Proofs.Env
 import BorrowCheck.BC.Proofs.Subtyping
 
 /-!
@@ -2439,5 +2440,65 @@ theorem PlaceEval.deref_to_immut {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
     (h : PlaceEval Γ Ω π v P (.deref β) v' π') :
     PlaceEval Γ Ω π v P .immut v' π' :=
   PlaceEval.deref_to_immut_aux rfl h
+
+theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
+    (h : Read v projs r) : ∀ ℓ ∈ r.loans, ℓ ∈ v.loans := by
+  induction h with
+  | base _ he =>
+      subst he
+      exact fun _ hℓ => hℓ
+  | var he0 _ _ ih =>
+      subst he0
+      intro ℓ hℓ
+      exact ih ℓ hℓ
+  | derefBox he0 _ _ ih =>
+      subst he0
+      intro ℓ hℓ
+      exact ih ℓ hℓ
+  | derefMutBorrow he0 _ _ ih =>
+      subst he0
+      intro ℓ hℓ
+      simp only [Value.loans, List.mem_cons]
+      exact Or.inr (ih ℓ hℓ)
+  | deadMutBorrow he0 _ _ ih =>
+      subst he0
+      intro ℓ hℓ
+      exact ih ℓ hℓ
+  | deadShrBorrow he0 _ _ ih =>
+      subst he0
+      intro ℓ hℓ
+      exact ih ℓ hℓ
+  | cyclicMutBorrow he0 _ _ ih =>
+      subst he0
+      intro ℓ hℓ
+      simp only [Value.loans, List.mem_cons]
+      exact Or.inr (ih ℓ hℓ)
+  | virtualMutLoan he0 _ _ ih =>
+      subst he0
+      intro ℓ hℓ
+      exact ih ℓ hℓ
+  | fakeMutLoan he0 _ _ ih =>
+      subst he0
+      intro ℓ hℓ
+      exact ih ℓ hℓ
+  | bot he0 _ _ ih =>
+      subst he0
+      intro ℓ hℓ
+      exact ih ℓ hℓ
+  | shrLoan he0 _ _ ih =>
+      subst he0
+      intro ℓ hℓ
+      simp only [Value.loans, List.mem_cons]
+      exact Or.inr (ih ℓ hℓ)
+  | fieldTuple he0 hlookup _ _ ih =>
+      subst he0
+      intro ℓ hℓ
+      simp only [Value.loans]
+      exact Values.loans_of_getElem?_eq_some hlookup (ih ℓ hℓ)
+  | fieldAdt he0 hlookup _ _ ih =>
+      subst he0
+      intro ℓ hℓ
+      simp only [Value.loans]
+      exact Values.loans_of_getElem?_eq_some hlookup (ih ℓ hℓ)
 
 end BorrowCheck.LLBCA

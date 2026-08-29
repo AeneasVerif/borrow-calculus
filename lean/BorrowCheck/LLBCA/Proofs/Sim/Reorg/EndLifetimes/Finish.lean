@@ -1,5 +1,4 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
-import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes
 import BorrowCheck.LLBCA.Proofs.Typing.Shape
 
@@ -2183,7 +2182,7 @@ private theorem Value.EndLifetimes.mutLoan_right_inv
   | botNone hsource htarget => cases htarget
   | botSome hsource htarget hinner => cases htarget
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.mutBorrow_right_inv
     {Alpha : Finset Lifetime} {v : Value}
@@ -2219,7 +2218,7 @@ private theorem Value.EndLifetimes.mutBorrow_right_inv
   | botNone hsource htarget => cases htarget
   | botSome hsource htarget hinner => cases htarget
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.shrLoan_right_inv
     {Alpha : Finset Lifetime} {v : Value}
@@ -2251,7 +2250,7 @@ private theorem Value.EndLifetimes.shrLoan_right_inv
   | botNone hsource htarget => cases htarget
   | botSome hsource htarget hinner => cases htarget
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.shrBorrow_right_inv
     {Alpha : Finset Lifetime} {v : Value}
@@ -2286,7 +2285,7 @@ private theorem Value.EndLifetimes.shrBorrow_right_inv
   | botNone hsource htarget => cases htarget
   | botSome hsource htarget hinner => cases htarget
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.cyclicMutLoan_right_inv
     {Alpha : Finset Lifetime} {v : Value}
@@ -2322,7 +2321,7 @@ private theorem Value.EndLifetimes.cyclicMutLoan_right_inv
   | botNone hsource htarget => cases htarget
   | botSome hsource htarget hinner => cases htarget
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.cyclicMutBorrow_right_inv
     {Alpha : Finset Lifetime} {v : Value}
@@ -2358,7 +2357,7 @@ private theorem Value.EndLifetimes.cyclicMutBorrow_right_inv
   | botNone hsource htarget => cases htarget
   | botSome hsource htarget hinner => cases htarget
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
 
 /-- Ending lifetimes preserves the head constructor of a value, hence its loan
     identifier. -/
@@ -2552,7 +2551,7 @@ theorem PlaceEval.endLifetimes
           obtain ⟨out', hpe', hendOut⟩ :=
             ih hendInner hnone hk
           exact ⟨out', .derefBox rfl rfl hpe', hendOut⟩
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | derefMutBorrow hv hP hallow hinner ih =>
       subst hv
       subst hP
@@ -2565,7 +2564,7 @@ theorem PlaceEval.endLifetimes
             ih hcurrent hnone.2.2 hk
           exact ⟨out',
             .derefMutBorrow rfl rfl hallow hpe', hendOut⟩
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | derefMutBorrowDerefCapa hv hP hkEq hle hinner ih =>
       subst hv
       rename_i π₀ πout current out₀ ℓ α₀ γ α
@@ -2589,7 +2588,7 @@ theorem PlaceEval.endLifetimes
           exact ⟨out',
             .derefMutBorrowDerefCapa rfl rfl rfl hle' hpe',
             hendOut⟩
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | derefShrBorrow hv hloan hPk hallow hinner ih =>
       subst hv
       rename_i π₀ πloan πout vl out₀ ℓ P_b α₀
@@ -2629,8 +2628,8 @@ theorem PlaceEval.endLifetimes
             exact ⟨out',
               .derefShrBorrow rfl hloan' rfl hallow' hpe',
               hendOut⟩
-        | _ => simp_all
-      | _ => simp_all
+        | _ => simp only [reduceCtorEq] at *
+      | _ => simp only [reduceCtorEq] at *
   | enterDeadMutBorrow hv hallow hinner ih =>
       subst hv
       simp only [Value.noLifetimeFor] at hnone
@@ -2642,7 +2641,7 @@ theorem PlaceEval.endLifetimes
             ih hendInner hnone.2 hk
           exact ⟨out',
             .enterDeadMutBorrow rfl hallow hpe', hendOut⟩
-      | _ => simp_all
+      | _ => simp at *
   | enterDeadShrBorrow hv hallow hinner ih =>
       subst hv
       simp only [Value.noLifetimeFor] at hnone
@@ -2654,7 +2653,7 @@ theorem PlaceEval.endLifetimes
             ih hendInner hnone.2 hk
           exact ⟨out',
             .enterDeadShrBorrow rfl hallow hpe', hendOut⟩
-      | _ => simp_all
+      | _ => simp at *
   | enterSharedLoan hv hnotMut hinner ih =>
       subst hv
       simp only [Value.noLifetimeFor] at hnone
@@ -2666,7 +2665,7 @@ theorem PlaceEval.endLifetimes
             ih hendInner hnone.2 hk
           exact ⟨out',
             .enterSharedLoan rfl hnotMut hpe', hendOut⟩
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | enterVirtualMutLoan hv hallow hinner ih =>
       subst hv
       simp only [Value.noLifetimeFor] at hnone
@@ -2678,7 +2677,7 @@ theorem PlaceEval.endLifetimes
             ih hendInner hnone.2.2 hk
           exact ⟨out',
             .enterVirtualMutLoan rfl hallow hpe', hendOut⟩
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | enterFakeMutLoan hv hinner ih =>
       subst hv
       simp only [Value.noLifetimeFor] at hnone
@@ -2690,7 +2689,7 @@ theorem PlaceEval.endLifetimes
             ih hendInner hnone.2 hk
           exact ⟨out',
             .enterFakeMutLoan rfl hpe', hendOut⟩
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | cyclicMutLoan hv hborrow hinner ih =>
       subst hv
       cases hendv with
@@ -2710,8 +2709,8 @@ theorem PlaceEval.endLifetimes
                 ih hendCur hborrowNone.2 hk
               exact ⟨out',
                 .cyclicMutLoan rfl hborrow' hpe', hendOut⟩
-          | _ => simp_all
-      | _ => simp_all
+          | _ => simp only [reduceCtorEq] at *
+      | _ => simp only [reduceCtorEq] at *
   | enterVirtualBottom hv hinner ih =>
       subst hv
       simp only [Value.noLifetimeFor] at hnone
@@ -2723,7 +2722,7 @@ theorem PlaceEval.endLifetimes
             ih hendInner hnone hk
           exact ⟨out',
             .enterVirtualBottom rfl hpe', hendOut⟩
-      | _ => simp_all
+      | _ => simp at *
   | @fieldTuple _ _ _ component _ values index _ Q _
       hv hlookup hP hinner ih =>
       subst hv
@@ -2746,7 +2745,7 @@ theorem PlaceEval.endLifetimes
             .fieldTuple rfl
               (List.getElem?_eq_getElem hiTarget) rfl hpe',
             hendOut⟩
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | @fieldAdt _ _ _ component _ _ _ _ _ _ values index _ Q _
       hv hlookup hP hinner ih =>
       subst hv
@@ -2769,7 +2768,7 @@ theorem PlaceEval.endLifetimes
             .fieldAdt rfl
               (List.getElem?_eq_getElem hiTarget) rfl hpe',
             hendOut⟩
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
 
 private theorem BC.Value.AllFrozen.endLifetimesCtx
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
@@ -2895,7 +2894,7 @@ theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
           ⟨hrelated.1,
             hrelated.2.endLifetimesCtx hwf.declsWf hctx
               (hwf.readValue hborrow).2.2.2 hp hf⟩⟩
-    | _ => simp_all
+    | _ => simp only [reduceCtorEq] at *
   · intro π_b ℓ α₀ α τ_p current hborrow'
     obtain ⟨borrow, hborrow, hendBorrow⟩ :=
       hend.read_right hborrow'
@@ -2915,7 +2914,7 @@ theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
           ⟨hrelated.1,
             hrelated.2.endLifetimesCtx hwf.declsWf hctx
               (hwf.readValue hborrow).2.2.2 hp hf⟩⟩
-    | _ => simp_all
+    | _ => simp only [reduceCtorEq] at *
   · intro π_l vis ℓ α τ_f τs hloan'
     obtain ⟨loan, hloan, hendLoan⟩ :=
       hend.read_right hloan'
@@ -2936,7 +2935,7 @@ theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
         exact htype.endLifetimesCtx hwf.declsWf hctx
           (hwf.readValue hborrow).2.2.2.1.bcWellFormed
           hborrowNone.2 hcurrent hf
-    | _ => simp_all
+    | _ => simp only [reduceCtorEq] at *
   · intro π_b ℓ β τ_p τ_c current hborrow'
     obtain ⟨borrow, hborrow, hendBorrow⟩ :=
       hend.read_right hborrow'
@@ -2957,7 +2956,7 @@ theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
         exact htype.endLifetimesCtx hwf.declsWf hctx
           (hwf.readValue hborrow).2.2.2.1.bcWellFormed
           hborrowNone.2 hcurrent hf
-    | _ => simp_all
+    | _ => simp only [reduceCtorEq] at *
   · intro π π' ℓ v v' hread hread' hloanId hloanId'
     obtain ⟨source, hsource, hendSource⟩ :=
       hend.read_right hread
@@ -3014,7 +3013,7 @@ theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
             (hwf.readValue hborrow).2.2.1 hv_out h₀
         exact ⟨π_l, π_out, β, _, v_out',
           hloan', hle', hpe', hsub'⟩
-    | _ => simp_all
+    | _ => simp only [reduceCtorEq] at *
 
 theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -3118,7 +3117,7 @@ theorem Env.ClosedCycles.endLifetimes
       cases hsource
       subst_vars
       exact ⟨π_b, _, _, _, _, hborrow', hprefix⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

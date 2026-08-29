@@ -29,7 +29,7 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
       injection hsource
       subst_vars
       exact (hnot hmem).elim
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

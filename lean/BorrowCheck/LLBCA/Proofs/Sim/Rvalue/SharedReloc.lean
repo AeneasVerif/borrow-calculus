@@ -892,7 +892,7 @@ theorem Write.source_mutBorrow_of_target
       injection hout
       subst_vars
       exact ⟨_, rfl⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Write.not_sharedBorrow_target_nonempty
     {source new : Value} {Pi : PathElems}
@@ -905,7 +905,7 @@ theorem Write.not_sharedBorrow_target_nonempty
     False := by
   cases hwrite with
   | base hPi' hout => exact hPi hPi'
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Write.mutBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
@@ -929,7 +929,7 @@ theorem Write.mutBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
         injection hv
         subst_vars
         exact hvalue hinner
-    | _ => simp_all
+    | _ => simp only [reduceCtorEq] at *
   · have hprefix : Q <+: Pi := ⟨suffix, hPi.symm⟩
     have hne : Q ≠ Pi := by
       rintro rfl
@@ -961,7 +961,7 @@ theorem Write.sharedBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
         injection hv
         subst_vars
         exact hvalue hinner
-    | _ => simp_all
+    | _ => simp only [reduceCtorEq] at *
   · have hprefix : Q <+: Pi := ⟨suffix, hPi.symm⟩
     have hne : Q ≠ Pi := by
       rintro rfl

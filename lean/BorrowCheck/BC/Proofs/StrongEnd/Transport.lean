@@ -66,7 +66,7 @@ theorem Value.EndLifetimes.related {D : DeclCtx} (hD : D.WellFormed)
           injection hs with hs
           subst_vars
           exact ⟨.refl rfl, .refl rfl, .refl rfl, .refl rfl⟩
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | var he₀ he₁ =>
       subst_vars
       intro hw τ₁ h₁
@@ -75,7 +75,7 @@ theorem Value.EndLifetimes.related {D : DeclCtx} (hD : D.WellFormed)
           injection hs with hs
           subst_vars
           exact ⟨.refl rfl, .refl rfl, .refl rfl, .refl rfl⟩
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | bot he₀ he₁ hc =>
       subst_vars
       intro hw τ₁ h₁
@@ -89,7 +89,7 @@ theorem Value.EndLifetimes.related {D : DeclCtx} (hD : D.WellFormed)
           exact ⟨.bot rfl rfl (.bot rfl) hs₀.symm,
             .bot rfl rfl (.bot rfl) hs₁.symm,
             .bot rfl rfl hs₀, .bot rfl rfl hs₁⟩
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | box he₀ he₁ _ ih =>
       subst_vars
       intro hw τ₁ h₁
@@ -100,7 +100,7 @@ theorem Value.EndLifetimes.related {D : DeclCtx} (hD : D.WellFormed)
           obtain ⟨s₀, s₁, ss₀, ss₁⟩ := ih (Value.WellFormed.box_iff.mp hw) hi
           exact ⟨.box rfl rfl s₀, .box rfl rfl s₁,
             .box rfl rfl ss₀, .box rfl rfl ss₁⟩
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | mutBorrowDead he₀ he₁ hm hep _ ihp ihc
   | mutBorrowLive he₀ he₁ hm hep _ ihp ihc =>
       subst_vars
@@ -161,7 +161,7 @@ theorem Value.EndLifetimes.related {D : DeclCtx} (hD : D.WellFormed)
             .tuple rfl rfl (by omega) (fun i hi => (key i (by omega)).2.1),
             .tuple rfl rfl (by omega) (fun i hi => (key i (by omega)).2.2.1),
             .tuple rfl rfl (by omega) (fun i hi => (key i (by omega)).2.2.2)⟩
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | adt he₀ he₁ hlen _ ih =>
       subst_vars
       intro hw τ₁ h₁
@@ -299,8 +299,8 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
           injection hsource
           subst_vars
           exact .box rfl rfl (ih hctx (Value.WellFormed.box_iff.mp hw) ha hb)
-        | _ => simp_all
-      | _ => simp_all
+        | _ => simp only [reduceCtorEq] at *
+      | _ => simp only [reduceCtorEq] at *
   | tuple he₀ he₁ hlen hsubs ih =>
       rename_i τs τs'
       subst he₀
@@ -320,8 +320,8 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
                 (Value.WellFormed.tuple_iff.mp hw _ (List.getElem_mem (by grind)))
                 (ha i (by grind))
                 (hb i (by grind)))
-        | _ => simp_all
-      | _ => simp_all
+        | _ => simp only [reduceCtorEq] at *
+      | _ => simp only [reduceCtorEq] at *
   | bot he₀ he₁ hc =>
       subst he₀
       subst he₁
@@ -333,7 +333,7 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
         exact .bot rfl rfl
           (Compat.trans ((h₀.wellFormed_compat hD (Δ := Δ)).2 hw).symm
             (hc.trans hcb))
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | mutBorrowDeadRight he₁ hdead hc =>
       subst he₁
       obtain ⟨b_p, b_c, hout₁, hb_p, hb_c⟩ :=
@@ -1414,7 +1414,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
         cases polarity
         · exact SharedSubtype.refl rfl
         · exact SharedSubtype.refl rfl
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | var hτ hτs =>
       subst hτ
       subst hτs
@@ -1425,7 +1425,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
         cases polarity
         · exact SharedSubtype.refl rfl
         · exact SharedSubtype.refl rfl
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | tuple hτ hτs hlenStrong hstrongs ih =>
       rename_i τs ss
       subst hτ
@@ -1446,7 +1446,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
             (fun i hi =>
               ih i (by grind) (hends i (by grind)) .negative
                 (hvalueWf _ (List.getElem_mem (by grind))))
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | box hτ hτs hstrong ih =>
       subst hτ
       subst hτs
@@ -1458,7 +1458,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
         cases polarity
         · exact .box rfl rfl (ih hended .positive hvalueWf)
         · exact .box rfl rfl (ih hended .negative hvalueWf)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | mutBorrowDead hτ hτs hdead hcompat =>
       rename_i τ_p τ_c τ_b α
       subst hτ
@@ -1621,7 +1621,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
             (Compat.bot rfl (hce.symm.trans hcs))
         · exact SharedSubtype.bot rfl rfl
             (Compat.bot rfl (hcs.symm.trans hce))
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | adt hτ hτs hlenStrong hstrongs ih =>
       rename_i T αs τs ss
       subst hτ
@@ -1750,7 +1750,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         cases polarity
         · exact Subtype.refl rfl
         · exact Subtype.refl rfl
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | var hτ hτs =>
       subst hτ
       subst hτs
@@ -1761,7 +1761,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         cases polarity
         · exact Subtype.refl rfl
         · exact Subtype.refl rfl
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | tuple hτ hτs hlenStrong hstrongs ih =>
       rename_i τs ss
       subst hτ
@@ -1787,7 +1787,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
                 (Values.WellFormed.get hvalueWf _ (by omega))
                 (hforget _ (List.getElem_mem (by omega)))
                 (hendable _ (List.getElem_mem (by omega))))
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | box hτ hτs hstrong ih =>
       subst hτ
       subst hτs
@@ -1802,7 +1802,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
             (ih hended .positive hvalueWf hforget hendable)
         · exact .box rfl rfl
             (ih hended .negative hvalueWf hforget hendable)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | mutBorrowDead hτ hτs hdead hcompat =>
       rename_i τ_p τ_c τ_b α
       subst hτ
@@ -2006,7 +2006,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
             (Compat.symm (Compat.bot rfl (hce.symm.trans hcs)))
         · exact Subtype.bot rfl rfl (Forgettable.bot rfl)
             (Compat.symm (Compat.bot rfl (hcs.symm.trans hce)))
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | adt hτ hτs hlenStrong hstrongs ih =>
       rename_i T αs τs ss
       subst hτ

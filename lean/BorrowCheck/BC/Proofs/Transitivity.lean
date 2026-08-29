@@ -113,7 +113,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hle))))
               ((hp.mono hΓ).mono (Ctx.Le.kill_self Γ' α)))
             (ihc hwc hΓ hcurrent)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   case shrBorrow =>
       intro _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ hb
       subst ha; subst hb'
@@ -121,7 +121,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | shrBorrow hb' =>
           injection hb'
           exact .shrBorrow rfl
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   case mutLoan =>
       intro _ _ _ _ _ _ _ ha hb' hle _ ih hwa _ _ hΓ hb
       subst ha; subst hb'
@@ -132,7 +132,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           exact .mutLoan rfl (ih hwi hΓ hforget)
             (hallow.imp_right fun hdead => LftDead.leDead hdead (hΓ.lftLe hle))
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   case shrLoan =>
       intro _ _ _ _ _ _ _ ha hb' hle _ ih hwa _ _ hΓ hb
       subst ha; subst hb'
@@ -143,7 +143,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           exact .shrLoan rfl (ih hwi hΓ hforget)
             (hallow.imp_right fun hdead => LftDead.leDead hdead (hΓ.lftLe hle))
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   case box =>
       intro _ _ _ _ _ ha hb' _ ih hwa _ _ hΓ hb
       subst ha; subst hb'
@@ -153,7 +153,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hb'
           subst_vars
           exact .box rfl (ih hwi hΓ hforget)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   case tuple =>
       intro _ _ _ as _ ha hb' _ _ ih hwa _ _ hΓ hb
       subst ha; subst hb'
@@ -164,7 +164,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst hlist
           exact .tuple rfl (fun i hi =>
             ih i hi (hwi as[i] (List.getElem_mem hi)) hΓ (hforget i (by grind)))
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   case bot =>
       intro _ _ _ _ _ ha _ hforget _ _ _ _ _ hΓ _
       subst ha
@@ -199,7 +199,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · /- `α` is dead in `Γ'`, so the premise's context `Γ₀.kill α` is
                itself a weakening of `Γ'`. -/
             exact ih hwa ((hΓ.kill _).trans (Ctx.Le.kill_dead hdead)) hforget
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   case mutLoanSame =>
       intro _ _ _ _ _ _ ha hb' _ ih hwa _ _ hΓ hb
       subst ha; subst hb'
@@ -208,7 +208,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hb'
           subst_vars
           exact ih hwa hΓ hforget
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   case shrLoanRight =>
       intro _ _ _ _ _ _ ha hb' _ ih hwa _ _ hΓ hb
       subst ha; subst hb'
@@ -217,7 +217,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hb'
           subst_vars
           exact ih hwa hΓ hforget
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   case adt =>
       intro Γ₀ _ _ T αs αs' τs τs' ha hb' hlenα hα hlenτ hτ ihτ hwa Γ' ins hΓ hb
       subst ha; subst hb'
@@ -287,7 +287,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           refine (Forgettable.substDeclTrans hD hdr hd hΓ hf).1
             Variance.le_refl ?_
           simp only [TypeDecl.fieldTypes, List.getElem_map]
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   case cons =>
       intro _ _ _ _ _ _ _ _ _ _ _ ha hb' hhdr hlenυ _ _ ihfields hwa _ _ hΓ hb
       subst ha; subst hb'
@@ -299,7 +299,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst hT; subst hn2; subst hυ
           exact .cons rfl hlenα hlenτ hn (by omega) (fun k hk =>
             ihfields k hk (hwυ _ (List.getElem_mem hk)) hΓ (hfg k (by omega)))
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   case consAdt =>
       intro _ _ _ T n αs αs' τs τs' υs _ ha hb' hhdr hn hτf hlenυ _ _ ihfields
         hwa Γ' ins hΓ hb
@@ -328,7 +328,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             intro τ hτmem
             obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτmem
             exact hfg k hk
-        | _ => simp_all
+        | _ => simp only [reduceCtorEq] at *
       refine .cons rfl hlenα hlenτ hn
         (by simp only [TypeDecl.fieldTypes, List.length_map] at hlenf; omega) ?_
       intro k hk
@@ -353,7 +353,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           intro k hk
           exact ihfields k hk (TypeDecl.fieldTypes_wellFormed hD hwa k hk) hΓ
             (hfg k (by omega))
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   case covariant =>
       intro _ _ _ _ ih
       exact ⟨fun _ hwa _ _ hΓ hf => ih hwa hΓ hf,

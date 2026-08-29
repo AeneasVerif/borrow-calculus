@@ -567,7 +567,7 @@ theorem read_bot_eq {τ : BC.Value} {P : PathElems} {r : Value}
     P = [] ∧ r = .bot none τ := by
   cases h with
   | base hP hv => exact ⟨hP, hv⟩
-  | _ => simp_all
+  | _ => simp at *
 
 theorem reloc_zero {Ω Ω' : Env} {w v r : Value}
     {Pi Q : PathElems} {i : Nat}
@@ -886,33 +886,33 @@ theorem write_out_descendable {mid r nt : Value} {S : PathElems}
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
     | derefBox hv hP hout hinner => exact Or.inl ⟨_, hout⟩
-    | _ => simp_all
+    | _ => simp only [reduceCtorEq] at *
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
     | derefMutBorrow hv hP hout hinner =>
         exact Or.inr (Or.inl ⟨_, _, _, _, _, hout⟩)
-    | _ => simp_all
+    | _ => simp only [reduceCtorEq] at *
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
     | bot hv hP hout hinner =>
         exact Or.inr (Or.inr (Or.inl ⟨_, _, hout⟩))
-    | _ => simp_all
+    | _ => simp only [reduceCtorEq] at *
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
     | fieldTuple hv hlookup hP hout hinner =>
         exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, hout⟩)))
-    | _ => simp_all
+    | _ => simp only [reduceCtorEq] at *
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
     | fieldAdt hv hlookup hP hout hinner =>
         exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
           ⟨_, _, _, _, _, _, hout⟩))))
-    | _ => simp_all
+    | _ => simp only [reduceCtorEq] at *
   · cases hwrite with
     | base hP hout => exact (hS hP).elim
     | fakeMutLoan hv hP hout hinner =>
         exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨_, _, hout⟩))))
-    | _ => simp_all
+    | _ => simp only [reduceCtorEq] at *
 
 theorem reloc_in_simple {Ω : Env} {v w0 w' r : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {π : Path}
@@ -1206,8 +1206,8 @@ theorem reloc_in_mutBorrow {Ω : Env} {v w0 w' : Value}
                 ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, rfl⟩ |
                 ⟨α_f, value_f, rfl⟩
               · cases hwriteMid with
-                | base _ _ => simp_all
-                | _ => simp_all
+                | base _ _ => simp only [reduceCtorEq] at *
+                | _ => simp only [reduceCtorEq] at *
               · cases hwriteMid with
                 | derefMutBorrow hv hP hout hinner =>
                     injection hv with hvℓ hvα₀ hvα hvτ_p hvcurrent
@@ -1221,19 +1221,19 @@ theorem reloc_in_mutBorrow {Ω : Env} {v w0 w' : Value}
                     exact ⟨⟨i, projs⟩, current₀, Or.inl rfl,
                       EnvRead.base hlook hmid⟩
                 | base hP hout => exact (hS hP).elim
-                | _ => simp_all
+                | _ => simp only [reduceCtorEq] at *
               · cases hwriteMid with
-                | base _ _ => simp_all
-                | _ => simp_all
+                | base _ _ => simp only [reduceCtorEq] at *
+                | _ => simp only [reduceCtorEq] at *
               · cases hwriteMid with
-                | base _ _ => simp_all
-                | _ => simp_all
+                | base _ _ => simp only [reduceCtorEq] at *
+                | _ => simp only [reduceCtorEq] at *
               · cases hwriteMid with
-                | base _ _ => simp_all
-                | _ => simp_all
+                | base _ _ => simp only [reduceCtorEq] at *
+                | _ => simp only [reduceCtorEq] at *
               · cases hwriteMid with
-                | base _ _ => simp_all
-                | _ => simp_all
+                | base _ _ => simp only [reduceCtorEq] at *
+                | _ => simp only [reduceCtorEq] at *
       · refine ⟨⟨k, projs⟩, current, Or.inl rfl, ?_⟩
         cases hread with
         | base hlook' hinner =>
@@ -1299,7 +1299,7 @@ theorem reloc_out_mutBorrow {Ω Ω' : Env} {v w0 : Value}
                       (by
                         simpa using Write.readback hwriteOuter)
                 | base hP hout => exact (hrest hP).elim
-                | _ => simp_all
+                | _ => simp only [reduceCtorEq] at *
       · have hdisjoint :
             Path.Disjoint ⟨i, Pi⟩ ⟨i, S⟩ :=
           ⟨fun h => hprefix h.2, fun h => hprefix' h.2⟩

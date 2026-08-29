@@ -1,3 +1,4 @@
+import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
 import BorrowCheck.LLBCA.Proofs.RetargetLinks
 import BorrowCheck.LLBCA.Proofs.Sim.Helpers
 

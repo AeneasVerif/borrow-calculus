@@ -6,15 +6,15 @@ private theorem WriteRead.derefBox_inv {v out : Value} {Pi : PathElems}
     (h : WriteRead (.box v) (.deref :: Pi) out) :
     WriteRead v Pi out := by
   cases h with
-  | base hPi hout => simp_all
+  | base hPi hout => simp only [reduceCtorEq] at *
   | derefBox hv hPi hinner => simp_all
-  | derefMutBorrow hv hPi hinner => simp_all
-  | shrLoan hv hPi hinner => simp_all
-  | fakeMutLoan hv hPi hinner => simp_all
-  | virtualBottom hv hPi hinner => simp_all
-  | fieldTuple hv hlookup hPi hinner => simp_all
+  | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+  | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
+  | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
+  | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+  | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
 
-  | fieldAdt hv hlookup hPi hinner => simp_all
+  | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
 
 private theorem WriteRead.derefMutBorrow_inv
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
@@ -22,15 +22,15 @@ private theorem WriteRead.derefMutBorrow_inv
     (h : WriteRead (.mutBorrow ℓ α₀ α τ_p v) (.deref :: Pi) out) :
     WriteRead v Pi out := by
   cases h with
-  | base hPi hout => simp_all
-  | derefBox hv hPi hinner => simp_all
+  | base hPi hout => simp only [reduceCtorEq] at *
+  | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
   | derefMutBorrow hv hPi hinner => simp_all
-  | shrLoan hv hPi hinner => simp_all
-  | fakeMutLoan hv hPi hinner => simp_all
-  | virtualBottom hv hPi hinner => simp_all
-  | fieldTuple hv hlookup hPi hinner => simp_all
+  | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
+  | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
+  | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+  | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
 
-  | fieldAdt hv hlookup hPi hinner => simp_all
+  | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
 
 private theorem WriteRead.shrLoan_inv
     {ℓ : LoanId} {α : Option Lifetime}
@@ -38,30 +38,30 @@ private theorem WriteRead.shrLoan_inv
     (h : WriteRead (.shrLoan ℓ α v) (.loan :: Pi) out) :
     WriteRead v Pi out := by
   cases h with
-  | base hPi hout => simp_all
-  | derefBox hv hPi hinner => simp_all
-  | derefMutBorrow hv hPi hinner => simp_all
+  | base hPi hout => simp only [reduceCtorEq] at *
+  | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
+  | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
   | shrLoan hv hPi hinner => simp_all
-  | fakeMutLoan hv hPi hinner => simp_all
-  | virtualBottom hv hPi hinner => simp_all
-  | fieldTuple hv hlookup hPi hinner => simp_all
+  | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
+  | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+  | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
 
-  | fieldAdt hv hlookup hPi hinner => simp_all
+  | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
 
 private theorem WriteRead.fakeMutLoan_inv
     {α : Option Lifetime} {v out : Value} {Pi : PathElems}
     (h : WriteRead (.fakeMutLoan α v) (.loan :: Pi) out) :
     WriteRead v Pi out := by
   cases h with
-  | base hPi hout => simp_all
-  | derefBox hv hPi hinner => simp_all
-  | derefMutBorrow hv hPi hinner => simp_all
-  | shrLoan hv hPi hinner => simp_all
+  | base hPi hout => simp only [reduceCtorEq] at *
+  | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
+  | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+  | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
   | fakeMutLoan hv hPi hinner => simp_all
-  | virtualBottom hv hPi hinner => simp_all
-  | fieldTuple hv hlookup hPi hinner => simp_all
+  | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+  | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
 
-  | fieldAdt hv hlookup hPi hinner => simp_all
+  | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
 
 private theorem WriteRead.fieldTuple_inv
     {vs : List Value} {i : Nat} {v_i out : Value} {Pi : PathElems}
@@ -69,15 +69,15 @@ private theorem WriteRead.fieldTuple_inv
     (h : WriteRead (.tuple vs) (.field i :: Pi) out) :
     WriteRead v_i Pi out := by
   cases h with
-  | base hPi hout => simp_all
-  | derefBox hv hPi hinner => simp_all
-  | derefMutBorrow hv hPi hinner => simp_all
-  | shrLoan hv hPi hinner => simp_all
-  | fakeMutLoan hv hPi hinner => simp_all
-  | virtualBottom hv hPi hinner => simp_all
+  | base hPi hout => simp only [reduceCtorEq] at *
+  | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
+  | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+  | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
+  | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
+  | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
   | fieldTuple hv hlookup' hPi hinner => simp_all
 
-  | fieldAdt hv hlookup' hPi hinner => simp_all
+  | fieldAdt hv hlookup' hPi hinner => simp only [reduceCtorEq] at *
 
 private theorem WriteRead.fieldAdt_inv
     {T : String} {n? : Option Nat} {cons : Bool}
@@ -87,13 +87,13 @@ private theorem WriteRead.fieldAdt_inv
     (h : WriteRead (.adt T n? cons αs τs vs) (.field i :: Pi) out) :
     WriteRead v_i Pi out := by
   cases h with
-  | base hPi hout => simp_all
-  | derefBox hv hPi hinner => simp_all
-  | derefMutBorrow hv hPi hinner => simp_all
-  | shrLoan hv hPi hinner => simp_all
-  | fakeMutLoan hv hPi hinner => simp_all
-  | virtualBottom hv hPi hinner => simp_all
-  | fieldTuple hv hlookup' hPi hinner => simp_all
+  | base hPi hout => simp only [reduceCtorEq] at *
+  | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
+  | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+  | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
+  | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
+  | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+  | fieldTuple hv hlookup' hPi hinner => simp only [reduceCtorEq] at *
   | fieldAdt hv hlookup' hPi hinner => simp_all
 
 private theorem ToBC.tuple_set {vs : List Value} {τs : List BC.Value}
@@ -236,32 +236,32 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨v_inner, rfl, hto_inner⟩ | hhidden
       · cases hread with
-        | base hPi hout => simp_all
-        | derefBox hv hPi hinner => simp_all
-        | derefMutBorrow hv hPi hinner => simp_all
-        | shrLoan hv hPi hinner => simp_all
-        | fakeMutLoan hv hPi hinner => simp_all
-        | virtualBottom hv hPi hinner => simp_all
-        | fieldTuple hv hlookup hPi hinner => simp_all
-        | fieldAdt hv hlookup hPi hinner => simp_all
+        | base hPi hout => simp at *
+        | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
+        | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+        | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
+        | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
+        | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+        | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
+        | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
       · cases hread with
-        | base hPi hout => simp_all
-        | derefBox hv hPi hinner => simp_all
-        | derefMutBorrow hv hPi hinner => simp_all
-        | shrLoan hv hPi hinner => simp_all
-        | fakeMutLoan hv hPi hinner => simp_all
-        | virtualBottom hv hPi hinner => simp_all
-        | fieldTuple hv hlookup hPi hinner => simp_all
-        | fieldAdt hv hlookup hPi hinner => simp_all
+        | base hPi hout => simp at *
+        | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
+        | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+        | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
+        | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
+        | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+        | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
+        | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
       · cases hread with
-        | base hPi hout => simp_all
-        | derefBox hv hPi hinner => simp_all
-        | derefMutBorrow hv hPi hinner => simp_all
-        | shrLoan hv hPi hinner => simp_all
-        | fakeMutLoan hv hPi hinner => simp_all
-        | virtualBottom hv hPi hinner => simp_all
-        | fieldTuple hv hlookup hPi hinner => simp_all
-        | fieldAdt hv hlookup hPi hinner => simp_all
+        | base hPi hout => simp at *
+        | derefBox hv hPi hinner => simp only [reduceCtorEq] at *
+        | derefMutBorrow hv hPi hinner => simp only [reduceCtorEq] at *
+        | shrLoan hv hPi hinner => simp only [reduceCtorEq] at *
+        | fakeMutLoan hv hPi hinner => simp only [reduceCtorEq] at *
+        | virtualBottom hv hPi hinner => simp only [reduceCtorEq] at *
+        | fieldTuple hv hlookup hPi hinner => simp only [reduceCtorEq] at *
+        | fieldAdt hv hlookup hPi hinner => simp only [reduceCtorEq] at *
       · cases hwl with
         | fakeMutLoan hvl hpL hout hwl' =>
             injection hvl with hα hv
@@ -281,8 +281,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
                 exact ToBC.fakeMutLoan rfl
                   (ih hk hto_inner
                     hread.fakeMutLoan_inv hwl' hwr') rfl
-            | _ => simp_all
-        | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
+        | _ => simp at *
       · /- ToBc-MutLoan-Hidden: the source is a hidden mutable loan, which no
            `WriteRead` rule can enter. -/
         exact (writeRead_hiddenMutLoan_elim hhidden hread).elim

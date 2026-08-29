@@ -211,9 +211,9 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p τ_c : BC.Value}
@@ -417,9 +417,9 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
@@ -587,9 +587,9 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value}

@@ -873,8 +873,8 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | botBot hsource _ _ => cases hsource
   | botEnter hsource _ => cases hsource
   | shrLoanLeft hsource _ => cases hsource
-  | adt => simp_all
-  | cons => simp_all
+  | adt => simp only [reduceCtorEq] at *
+  | cons => simp only [reduceCtorEq] at *
 
 /-- The local shared-layer step of `ReorgEnd-MutableBorrow-Cyclic` at the loan:
     a mutable loan becomes a cyclic mutable loan. Place evaluation never enters
@@ -999,8 +999,8 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
   | botBot hsource _ _ => cases hsource
   | botEnter hsource _ => cases hsource
   | shrLoanLeft hsource _ => cases hsource
-  | adt => simp_all
-  | cons => simp_all
+  | adt => simp only [reduceCtorEq] at *
+  | cons => simp only [reduceCtorEq] at *
 
 /-- The local shared-layer step of `ReorgEnd-MutableBorrow-Cyclic` at the
     borrow. Place evaluation cannot enter the resulting cyclic mutable borrow,

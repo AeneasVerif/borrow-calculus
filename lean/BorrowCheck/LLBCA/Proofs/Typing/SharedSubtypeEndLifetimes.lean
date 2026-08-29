@@ -508,7 +508,7 @@ private theorem Value.EndLifetimes.deadMutBorrowNone_inv
       injection hsource
       subst_vars
       exact ⟨_, _, rfl, hp, hc⟩
-  | _ => simp_all
+  | _ => simp at *
 
 private theorem Value.EndLifetimes.deadMutBorrowSome_inv
     {Alpha : Finset Lifetime} {α : Option Lifetime}
@@ -527,7 +527,7 @@ private theorem Value.EndLifetimes.deadMutBorrowSome_inv
       subst hvalue
       subst_vars
       exact ⟨_, _, _, rfl, hp, hc, hv⟩
-  | _ => simp_all
+  | _ => simp at *
 
 private theorem Value.EndLifetimes.shrBorrow_inv
     {Alpha : Finset Lifetime} {ℓ : LoanId} {P : Projs}
@@ -543,7 +543,7 @@ private theorem Value.EndLifetimes.shrBorrow_inv
       injection hsource
       subst_vars
       exact ⟨_, _, rfl, h₀, hb⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.deadShrBorrowNone_inv
     {Alpha : Finset Lifetime} {α : Option Lifetime}
@@ -556,7 +556,7 @@ private theorem Value.EndLifetimes.deadShrBorrowNone_inv
       injection hsource
       subst_vars
       exact ⟨_, rfl, hb⟩
-  | _ => simp_all
+  | _ => simp at *
 
 private theorem Value.EndLifetimes.deadShrBorrowSome_inv
     {Alpha : Finset Lifetime} {α : Option Lifetime}
@@ -571,7 +571,7 @@ private theorem Value.EndLifetimes.deadShrBorrowSome_inv
       subst hvalue
       subst_vars
       exact ⟨_, _, rfl, hb, hv⟩
-  | _ => simp_all
+  | _ => simp at *
 
 private theorem Value.EndLifetimes.fakeMutLoan_inv
     {Alpha : Finset Lifetime} {α : Option Lifetime}
@@ -584,7 +584,7 @@ private theorem Value.EndLifetimes.fakeMutLoan_inv
       subst hvalue
       subst_vars
       exact ⟨_, rfl, hv⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.mutLoan_inv
     {Alpha : Finset Lifetime} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
@@ -600,7 +600,7 @@ private theorem Value.EndLifetimes.mutLoan_inv
       injection hsource
       subst_vars
       exact ⟨_, _, rfl, hf, hlen, hs⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.cyclicMutLoan_inv
     {Alpha : Finset Lifetime} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
@@ -616,7 +616,7 @@ private theorem Value.EndLifetimes.cyclicMutLoan_inv
       injection hsource
       subst_vars
       exact ⟨_, _, rfl, hf, hlen, hs⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.cyclicMutBorrow_inv
     {Alpha : Finset Lifetime} {ℓ : LoanId} {β : Option Lifetime}
@@ -632,7 +632,7 @@ private theorem Value.EndLifetimes.cyclicMutBorrow_inv
       injection hsource
       subst_vars
       exact ⟨_, _, _, rfl, hp, hc, hv⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.virtualMutLoan_inv
     {Alpha : Finset Lifetime} {α₀ α : Lifetime}
@@ -651,7 +651,7 @@ private theorem Value.EndLifetimes.virtualMutLoan_inv
       injection hsource
       subst_vars
       exact ⟨_, _, _, rfl, hv, hf, hlen, hs⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.shrLoan_inv
     {Alpha : Finset Lifetime} {ℓ : LoanId} {α : Option Lifetime}
@@ -664,7 +664,7 @@ private theorem Value.EndLifetimes.shrLoan_inv
       subst_vars
       refine ⟨_, rfl, ?_⟩
       simpa using hv
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.box_inv
     {Alpha : Finset Lifetime} {v out : Value}
@@ -675,7 +675,7 @@ private theorem Value.EndLifetimes.box_inv
       injection hsource
       subst_vars
       exact ⟨_, rfl, hv⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.botNone_inv
     {Alpha : Finset Lifetime} {τ : BC.Value} {out : Value}
@@ -687,7 +687,7 @@ private theorem Value.EndLifetimes.botNone_inv
       subst hτ
       subst hout
       exact ⟨_, rfl, hc⟩
-  | _ => simp_all
+  | _ => simp at *
 
 private theorem Value.EndLifetimes.botSome_inv
     {Alpha : Finset Lifetime} {v : Value} {τ : BC.Value}
@@ -703,7 +703,7 @@ private theorem Value.EndLifetimes.botSome_inv
       subst hτ
       subst hout
       exact ⟨_, _, rfl, hv, hc⟩
-  | _ => simp_all
+  | _ => simp at *
 
 /-- LLBCα shared typing is preserved when an endable lifetime group is ended
     in the observed BC type. -/
@@ -736,7 +736,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
           subst_vars
           exact .lit rfl (by simp only [BC.Literal.Val.toType])
         | _ => simp_all [BC.Literal.Val.toType]
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | var hv hτ hcontains =>
       intro v' τ' hendv hend hwfτ
       subst hv
@@ -750,8 +750,8 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
           injection hsourceBC
           subst_vars
           exact .var rfl rfl hcontains
-        | _ => simp_all
-      | _ => simp_all
+        | _ => simp only [reduceCtorEq] at *
+      | _ => simp only [reduceCtorEq] at *
   | tuple hv hτ hlenType htypes ih =>
       intro v' τ' hendv hend hwfτ
       subst hv
@@ -771,8 +771,8 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
                 (Values.BCWellFormed.get hwfv i (by grind))
                 (hendsV i (by grind)) (hendsT i (by grind))
                 (BC.Value.WellFormed.tuple_iff.mp hwfτ _ (List.getElem_mem _)))
-        | _ => simp_all
-      | _ => simp_all
+        | _ => simp only [reduceCtorEq] at *
+      | _ => simp only [reduceCtorEq] at *
   | mutBorrow hv hτ hα hpromise hcurrent ih =>
       intro v' τ' hendv hend hwfτ
       subst hv
@@ -789,7 +789,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
           (hpromise.endLifetimes hD hwfv.2.1 hendp hendp')
           (ih hctx hwfv.2.2 hendc hendc'
             (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ).2.2)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | @deadMutBorrow Γ₀ v₀ τ₀ α β τ_p τ'_p τ_c τ'_c
       v_inner hv hτ hα hpromise hcurrent =>
       intro v' τ' hendv hend hwfτ
@@ -1013,7 +1013,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
         subst_vars
         exact .box rfl rfl (ih hctx hwfv hendInner hend'
           (BC.Value.WellFormed.box_iff.mp hwfτ))
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | @botBot Γ₀ v₀ τ₀ v_inner τ_stored τ_b hv hτ hcompat =>
       intro v' τ' hendv hend hwfτ
       subst hv
@@ -1042,7 +1042,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
                 ((BC.Compat.wellFormed_iff hD hcb).mp
                   ((BC.Compat.wellFormed_iff hD hcompat).mp hwfv.1))
                 (hcs.toShape.symm.trans (hcompat.toShape.trans hcb.toShape)))
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | botEnter hv hinner ih =>
       intro v' τ' hendv hend hwfτ
       subst hv
@@ -1067,7 +1067,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
             ((BC.Compat.wellFormed_iff hD hcb).mp
               ((BC.Compat.wellFormed_iff hD hc).mp hwfμ))
             (hc.toShape.trans hcb.toShape)⟩
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | shrLoanLeft hv hinner ih =>
       intro v' τ' hendv hend hwfτ
       subst hv
@@ -1156,8 +1156,8 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
               (BC.TypeDecl.fieldTypes_wellFormed hD hwfTgt k
                 (by simp only [BC.TypeDecl.fieldTypes, List.length_map] at hlen ⊢
                     omega))
-        | _ => simp_all
-      | _ => simp_all
+        | _ => simp only [reduceCtorEq] at *
+      | _ => simp only [reduceCtorEq] at *
   | cons hv hτ hcompat hlen hfields ih =>
       intro v' τ' hendv hend hwfτ
       subst hv
@@ -1185,8 +1185,8 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
                 (hendsυ k (by grind)) (hendsμ k (by grind))
                 ((BC.Value.WellFormed.cons_iff.mp hwfτ).2.2 _
                   (List.getElem_mem _)))
-        | _ => simp_all
-      | _ => simp_all
+        | _ => simp only [reduceCtorEq] at *
+      | _ => simp only [reduceCtorEq] at *
 
 theorem SharedSubtypeVT.endLifetimes {Δ : TyVarCtx} {Γ : LftCtx}
     (hD : D.WellFormed)

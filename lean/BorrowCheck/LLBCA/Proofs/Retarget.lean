@@ -1,6 +1,6 @@
 import BorrowCheck.LLBCA.Proofs.WellFormed
 import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-import BorrowCheck.LLBCA.Proofs.Sim.Place
+import BorrowCheck.LLBCA.Proofs.Path
 import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 
 namespace BorrowCheck.LLBCA

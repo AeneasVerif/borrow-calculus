@@ -606,7 +606,7 @@ theorem Write.replace {w out₁ out₂ n₁ n₂ : Value}
       cases h₂ with
       | base hP hout =>
           exact Write.base hP hout
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | var he hP hout _ ih =>
       subst he
       subst hout
@@ -758,7 +758,7 @@ theorem MutRead.write_new {w old new out : Value}
       cases hwrite with
       | base hP hout =>
           exact MutRead.base hP hout.symm
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | derefBox he hP _ ih =>
       subst he
       cases hwrite with

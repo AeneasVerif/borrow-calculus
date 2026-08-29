@@ -364,9 +364,9 @@ private theorem Value.EndTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
   | botEnter hv hinner => cases hv
   | shrLoanLeft hv hinner => cases hv
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}

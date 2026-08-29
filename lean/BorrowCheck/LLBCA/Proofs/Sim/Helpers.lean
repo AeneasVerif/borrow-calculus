@@ -24,66 +24,6 @@ theorem Read.lit_eq {lv : Literal} {projs : PathElems} {r : Value}
   | fieldTuple he0 _ _ _ => simp at he0
   | fieldAdt he0 _ _ _ => simp at he0
 
-theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
-    (h : Read v projs r) : ∀ ℓ ∈ r.loans, ℓ ∈ v.loans := by
-  induction h with
-  | base _ he =>
-      subst he
-      exact fun _ hℓ => hℓ
-  | var he0 _ _ ih =>
-      subst he0
-      intro ℓ hℓ
-      exact ih ℓ hℓ
-  | derefBox he0 _ _ ih =>
-      subst he0
-      intro ℓ hℓ
-      exact ih ℓ hℓ
-  | derefMutBorrow he0 _ _ ih =>
-      subst he0
-      intro ℓ hℓ
-      simp only [Value.loans, List.mem_cons]
-      exact Or.inr (ih ℓ hℓ)
-  | deadMutBorrow he0 _ _ ih =>
-      subst he0
-      intro ℓ hℓ
-      exact ih ℓ hℓ
-  | deadShrBorrow he0 _ _ ih =>
-      subst he0
-      intro ℓ hℓ
-      exact ih ℓ hℓ
-  | cyclicMutBorrow he0 _ _ ih =>
-      subst he0
-      intro ℓ hℓ
-      simp only [Value.loans, List.mem_cons]
-      exact Or.inr (ih ℓ hℓ)
-  | virtualMutLoan he0 _ _ ih =>
-      subst he0
-      intro ℓ hℓ
-      exact ih ℓ hℓ
-  | fakeMutLoan he0 _ _ ih =>
-      subst he0
-      intro ℓ hℓ
-      exact ih ℓ hℓ
-  | bot he0 _ _ ih =>
-      subst he0
-      intro ℓ hℓ
-      exact ih ℓ hℓ
-  | shrLoan he0 _ _ ih =>
-      subst he0
-      intro ℓ hℓ
-      simp only [Value.loans, List.mem_cons]
-      exact Or.inr (ih ℓ hℓ)
-  | fieldTuple he0 hlookup _ _ ih =>
-      subst he0
-      intro ℓ hℓ
-      simp only [Value.loans]
-      exact Values.loans_of_getElem?_eq_some hlookup (ih ℓ hℓ)
-  | fieldAdt he0 hlookup _ _ ih =>
-      subst he0
-      intro ℓ hℓ
-      simp only [Value.loans]
-      exact Values.loans_of_getElem?_eq_some hlookup (ih ℓ hℓ)
-
 theorem Read.loanFree_ne_mutLoan {v : Value} {projs : PathElems}
     {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (hv : v.loans = [])
@@ -117,17 +57,6 @@ theorem Read.loanFree_ne_shrBorrow {v : Value} {projs : PathElems}
   have hmem := h.loans_subset ℓ (by simp [Value.loans])
   rw [hv] at hmem
   simp at hmem
-
-theorem Env.WellFormedAndLive.allLive_read {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {π : Path} {v : Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hread : EnvRead Ω π v) :
-    Value.AllValidLifetimes Γ v := by
-  cases hread with
-  | base hlook hr =>
-      obtain ⟨q, hq, hval⟩ := Option.map_eq_some_iff.mp hlook
-      have hal := hwf.allLive q (List.mem_of_getElem? hq)
-      rw [hval] at hal
-      exact hal.read hr
 
 /-- A value that *is* a loan owns that loan, so its loan list is nonempty.
     Used to feed the merged UNICITY fields into path-transport lemmas that are

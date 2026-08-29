@@ -581,7 +581,7 @@ theorem Value.EndLifetimes.mutBorrow_inv {Alpha : Finset Lifetime}
       injection hτ
       subst_vars
       exact ⟨_, _, by simp [endLifetime, hnot], hp, hc⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.EndLifetimes.lit_inv {Alpha : Finset Lifetime}
     {l : Literal.Ty} {out : Value}
@@ -592,7 +592,7 @@ theorem Value.EndLifetimes.lit_inv {Alpha : Finset Lifetime}
       injection hsource
       subst_vars
       rfl
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.EndLifetimes.var_inv {Alpha : Finset Lifetime}
     {name : String} {out : Value}
@@ -603,7 +603,7 @@ theorem Value.EndLifetimes.var_inv {Alpha : Finset Lifetime}
       injection hsource
       subst_vars
       rfl
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.EndLifetimes.tuple_inv {Alpha : Finset Lifetime}
     {τs : List Value} {out : Value}
@@ -617,7 +617,7 @@ theorem Value.EndLifetimes.tuple_inv {Alpha : Finset Lifetime}
       injection hsource with hτ
       subst_vars
       exact ⟨_, rfl, hlen, hcomponents⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.EndLifetimes.box_inv {Alpha : Finset Lifetime}
     {τ out : Value}
@@ -628,7 +628,7 @@ theorem Value.EndLifetimes.box_inv {Alpha : Finset Lifetime}
       injection hsource with hτ
       subst_vars
       exact ⟨_, rfl, hinner⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.EndLifetimes.bot_inv {Alpha : Finset Lifetime}
     {τ out : Value}
@@ -639,7 +639,7 @@ theorem Value.EndLifetimes.bot_inv {Alpha : Finset Lifetime}
       injection hsource with hτ
       subst_vars
       exact ⟨_, rfl, hcompat⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.EndLifetimes.shrBorrow_inv {Alpha : Finset Lifetime}
     {α : Option Lifetime} {τ out : Value}
@@ -655,7 +655,7 @@ theorem Value.EndLifetimes.shrBorrow_inv {Alpha : Finset Lifetime}
       injection hsource
       subst_vars
       exact ⟨_, by simp [endLifetime, hnot], hinner⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.EndLifetimes.mutLoan_inv {Alpha : Finset Lifetime}
     {α : Option Lifetime} {τ out : Value}
@@ -671,7 +671,7 @@ theorem Value.EndLifetimes.mutLoan_inv {Alpha : Finset Lifetime}
       injection hsource
       subst_vars
       exact ⟨_, by simp [endLifetime, hnot], hinner⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.EndLifetimes.shrLoan_inv {Alpha : Finset Lifetime}
     {α : Option Lifetime} {τ out : Value}
@@ -687,7 +687,7 @@ theorem Value.EndLifetimes.shrLoan_inv {Alpha : Finset Lifetime}
       injection hsource
       subst_vars
       exact ⟨_, by simp [endLifetime, hnot], hinner⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.EndLifetimes.adt_inv {Alpha : Finset Lifetime}
     {T : String} {αs : List (Option Lifetime)} {τs : List Value} {out : Value}
@@ -701,7 +701,7 @@ theorem Value.EndLifetimes.adt_inv {Alpha : Finset Lifetime}
       injection hsource with hT hα hτ
       subst_vars
       exact ⟨_, rfl, hlen, hargs⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.EndLifetimes.cons_inv {Alpha : Finset Lifetime}
     {T : String} {n : Nat} {αs : List (Option Lifetime)}
@@ -719,7 +719,7 @@ theorem Value.EndLifetimes.cons_inv {Alpha : Finset Lifetime}
       injection hsource with hT hn hα hτ hυ
       subst_vars
       exact ⟨_, _, rfl, hlenτ, hlenυ, hargs, hfields⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 /-- The `End-Adt` step of `Value.EndLifetimes.wellFormed_compat`, factored out so
     that `End-Cons` can reuse it on its header without a non-structural

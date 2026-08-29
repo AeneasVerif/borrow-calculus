@@ -81,7 +81,7 @@ theorem mutBorrowReloc_zero {Ω Ω' : Env} {w v_c r : Value}
         exact EnvRead.base hlook
           (hreadV.toRead.append hinner)
     | base hP hv => simp at hP
-    | _ => simp_all
+    | _ => simp only [reduceCtorEq] at *
   · intro hread
     cases hread with
     | base hlook' hinner =>
@@ -110,7 +110,7 @@ theorem Write.mutBorrow_inv
       injection hv
       subst_vars
       exact ⟨_, _, rfl, rfl, hinner⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Read.mutBorrow_inv
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
@@ -125,7 +125,7 @@ theorem Read.mutBorrow_inv
       injection hv
       subst_vars
       exact ⟨_, rfl, hinner⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem write_read_cases {w w' nt r : Value}
     {Pi R : PathElems}
@@ -463,7 +463,7 @@ theorem mutBorrowReloc_in_mutLoan
                 EnvRead.base hlook
                   (hreadV.toRead.append hinner)⟩
           | base hP hv => simp at hv
-          | _ => simp_all
+          | _ => simp only [reduceCtorEq] at *
       | succ j =>
           rw [consAnon_envRead_succ] at hread
           by_cases hj : j = i
@@ -490,7 +490,7 @@ theorem mutBorrowReloc_in_mutLoan
                       subst_vars
                       left
                       exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-                  | _ => simp_all
+                  | _ => simp only [reduceCtorEq] at *
                 · have hprefix : projs <+: Pi :=
                     ⟨suffix, hPi.symm⟩
                   have hne : projs ≠ Pi := by
@@ -570,7 +570,7 @@ theorem mutBorrowReloc_in_mutBorrow
                 Or.inr ⟨rfl, _, rfl, rfl⟩,
                 EnvRead.base hlook
                   (hreadV.toRead.append hinner)⟩
-          | _ => simp_all
+          | _ => simp only [reduceCtorEq] at *
       | succ j =>
           rw [consAnon_envRead_succ] at hread
           by_cases hj : j = i
@@ -590,7 +590,7 @@ theorem mutBorrowReloc_in_mutBorrow
                     Or.inl rfl, EnvRead.base hlook hsource⟩
                 · cases hwritten with
                   | base hP hv => simp at hv
-                  | _ => simp_all
+                  | _ => simp only [reduceCtorEq] at *
                 · have hprefix : projs <+: Pi :=
                     ⟨suffix, hPi.symm⟩
                   have hne : projs ≠ Pi := by
@@ -609,7 +609,7 @@ theorem mutBorrowReloc_in_mutBorrow
                     cases hwriteMid with
                     | base hP hout =>
                         exact (hsuffix hP).elim
-                    | _ => simp_all
+                    | _ => simp only [reduceCtorEq] at *
                   · subst hx
                     obtain ⟨Q, current', hpath, hout,
                         hwriteCurrent⟩ :=
@@ -622,22 +622,22 @@ theorem mutBorrowReloc_in_mutBorrow
                     cases hwriteMid with
                     | base hP hout =>
                         exact (hsuffix hP).elim
-                    | _ => simp_all
+                    | _ => simp only [reduceCtorEq] at *
                   · subst hx
                     cases hwriteMid with
                     | base hP hout =>
                         exact (hsuffix hP).elim
-                    | _ => simp_all
+                    | _ => simp only [reduceCtorEq] at *
                   · subst hx
                     cases hwriteMid with
                     | base hP hout =>
                         exact (hsuffix hP).elim
-                    | _ => simp_all
+                    | _ => simp only [reduceCtorEq] at *
                   · subst hx
                     cases hwriteMid with
                     | base hP hout =>
                         exact (hsuffix hP).elim
-                    | _ => simp_all
+                    | _ => simp only [reduceCtorEq] at *
           · right
             refine ⟨⟨j, projs⟩, current,
               Or.inl rfl, ?_⟩
@@ -698,7 +698,7 @@ theorem mutBorrowReloc_in_simple
           | base hP hv =>
               subst hv
               exact (hnd.2.1 _ _ _ _ _ rfl).elim
-          | _ => simp_all
+          | _ => simp only [reduceCtorEq] at *
       | succ j =>
           rw [consAnon_envRead_succ] at hread
           by_cases hj : j = i
@@ -720,7 +720,7 @@ theorem mutBorrowReloc_in_simple
                       subst hv
                       exact
                         (hnd.2.2.2.2.1 _ _ _ _ _ _ rfl).elim
-                  | _ => simp_all
+                  | _ => simp only [reduceCtorEq] at *
                 · have hprefix : projs <+: Pi :=
                     ⟨suffix, hPi.symm⟩
                   have hne : projs ≠ Pi := by
@@ -764,7 +764,7 @@ theorem read_mutLoan_leaf
     r = .mutLoan vis k α₀ α τ_f τs := by
   cases hread with
   | base hP hv => exact hv
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem mutBorrowReloc_vacated
     {Ω Ω' : Env} {v_c w r : Value}

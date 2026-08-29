@@ -37,9 +37,9 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
   | box hsource htarget hinner => cases hsource
   | bot hsource htarget => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 
 private theorem BC.Value.EndLifetimes.mutLoan_none_left
     {Alpha : Finset Lifetime} {α : Option Lifetime}
@@ -71,9 +71,9 @@ private theorem BC.Value.EndLifetimes.mutLoan_none_left
   | box hsource htarget hinner => cases hsource
   | bot hsource htarget => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 
 theorem BC.Value.EndLifetimes.mutBorrow_none_left
     {Alpha : Finset Lifetime} {α : Option Lifetime}
@@ -105,9 +105,9 @@ theorem BC.Value.EndLifetimes.mutBorrow_none_left
   | box hsource htarget hinner => cases hsource
   | bot hsource htarget => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 
 def ShrBorrowEndResult
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
@@ -779,7 +779,7 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
           | shrLoanLive hsource _ _ _ => cases hsource
           | box hsource _ _ => cases hsource
           | bot hsource _ => cases hsource
-          | adt => simp_all
+          | adt => simp only [reduceCtorEq] at *
           | cons => simp_all)
     obtain ⟨hwf₁, hnosb₁⟩ :=
       Env.cyclicPairCreated_wellFormed

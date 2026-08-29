@@ -343,7 +343,7 @@ theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro Q vis ℓ α τ_f τs hread
       cases hread with
       | base _ hv => simp at hv
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | var _ hv' _ _ ih =>
       subst hv'
       intro Q vis ℓ α τ_f τs hread
@@ -353,13 +353,13 @@ theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hv with _ hv'
           subst hv'
           exact ih hinner
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | shrBorrow _ hv' _ _ =>
       subst hv'
       intro Q vis ℓ α τ_f τs hread
       cases hread with
       | base _ hv => simp at hv
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | tuple _ hv' hlen _ ih =>
       subst hv'
       intro Q vis ℓ α τ_f τs hread
@@ -370,7 +370,7 @@ theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst hvs
           obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
           exact ih i (by omega) (by rw [← hget] at hinner; exact hinner)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | shrLoan _ _ ih | virtualMutLoanSkip _ _ ih | fakeMutLoanSkip _ _ ih
   | deadMutBorrowSkip _ _ ih | deadShrBorrowSkip _ _ ih | botSkip _ _ ih =>
       exact ih
@@ -725,9 +725,9 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | box _ _ htype => simp at htype
       | bot _ htype => simp at htype
       | adt =>
-          simp_all
+          simp only [reduceCtorEq] at *
       | cons =>
-          simp_all
+          simp only [reduceCtorEq] at *
   | var hτ hτ' hconstraint =>
       rename_i vSource vTarget name
       subst_vars
@@ -829,9 +829,9 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | box hv hinner hresult => cases hresult
       | bot hv hresult => cases hresult
       | adt =>
-          simp_all
+          simp only [reduceCtorEq] at *
       | cons =>
-          simp_all
+          simp only [reduceCtorEq] at *
   | @shrBorrow source target α τ hsource htarget =>
       subst source
       subst target
@@ -1078,13 +1078,13 @@ private theorem BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCtx}
       | tuple _ _ _ _ => simp_all
       | shrLoan _ _ => simp_all
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | consAdt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | adtStruct =>
-      simp_all
+      simp only [reduceCtorEq] at *
 termination_by sizeOf σ
 decreasing_by
   subst_vars
@@ -1163,7 +1163,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hv
       subst hτ
       cases hcp with
-      | var hsource htarget hconstraint => simp_all
+      | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | tuple hsource htarget hlenCopy hcopies =>
           subst τ'
           injection hsource
@@ -1259,7 +1259,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hv
       subst hτ
       cases hcp with
-      | var hsource htarget hconstraint => simp_all
+      | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | @shrBorrow _ _ δ τ hsource htarget =>
           subst τ'
           injection hsource
@@ -1311,7 +1311,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hv
       subst hτ
       cases hcp with
-      | var hsource htarget hconstraint => simp_all
+      | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | shrLoan hsource hcpInner =>
           injection hsource
           subst_vars
@@ -1381,7 +1381,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | shrLoanRight hτ hinner ih =>
       subst hτ
       cases hcp with
-      | var hsource htarget hconstraint => simp_all
+      | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | shrLoan hsource hcpInner =>
           injection hsource
           subst_vars
@@ -1394,7 +1394,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | shrBorrowDeadRight hτ hdead hcompat =>
       subst hτ
       cases hcp with
-      | var hsource htarget hconstraint => simp_all
+      | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | shrBorrow hsource htarget =>
           injection hsource
           subst_vars
@@ -1410,7 +1410,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hv
       subst hτ
       cases hcp with
-      | var hsource htarget hconstraint => simp_all
+      | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | shrBorrow hsource htarget =>
           injection hsource
           subst_vars

@@ -52,9 +52,9 @@ theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
   | box _ _ hτ => simp at hτ
   | bot _ hτ => simp at hτ
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 
 theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {lv : Literal}

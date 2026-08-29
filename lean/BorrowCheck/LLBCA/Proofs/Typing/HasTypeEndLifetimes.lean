@@ -329,7 +329,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
                     υs[k].toBC
                     (List.mem_map.mpr
                       ⟨υs[k], List.getElem_mem hkυ, rfl⟩)) hb
-          | _ => simp_all
+          | _ => simp only [reduceCtorEq] at *
       | some n, false =>
           subst hn; subst hc
           simp only [Value.toBC] at hbc
@@ -338,7 +338,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
               injection hsourceBC with hT hα hτ
               subst_vars
               simpa only [Value.toBC] using hlist _ hlenBC hendsBC
-          | _ => simp_all
+          | _ => simp only [reduceCtorEq] at *
       | none, _ =>
           subst hn
           simp only [Value.toBC] at hbc
@@ -347,7 +347,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
               injection hsourceBC with hT hα hτ
               subst_vars
               simpa only [Value.toBC] using hlist _ hlenBC hendsBC
-          | _ => simp_all
+          | _ => simp only [reduceCtorEq] at *
   | botNone hsource hout hc =>
       subst_vars
       simp only [Value.toBC] at hbc

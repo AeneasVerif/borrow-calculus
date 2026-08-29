@@ -1,5 +1,4 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-import BorrowCheck.LLBCA.Proofs.Sim.Helpers
 
 namespace BorrowCheck.LLBCA
 

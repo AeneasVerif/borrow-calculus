@@ -991,7 +991,7 @@ theorem SubstHdrTF.varTrans {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T_d
         fun hp he => hdr.postRev i hi (Variance.le_trans hp hle) hΓ (he ▸ d),
         fun hp he => hdr.pre i hi (Variance.le_trans hp hle) hΓ (he ▸ d),
         fun hp he => hdr.preRev i hi (Variance.le_trans hp hle) hΓ (he ▸ d)⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 /-- **Building the trans-free header from positional premises**, mirror of
     `SubstHdr.ofPositional`: the four directional transports are supplied at the

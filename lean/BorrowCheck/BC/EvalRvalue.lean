@@ -2,6 +2,7 @@ import BorrowCheck.BC.WellFormed
 import BorrowCheck.BC.Rvalue
 import BorrowCheck.BC.Subtyping
 import BorrowCheck.DocGen.Attr
+import BorrowCheck.BC.Moveable
 
 namespace BorrowCheck.BC
 
@@ -118,53 +119,6 @@ def Value.isBox : Value → Bool
 def Value.isBot : Value → Bool
   | .bot _ => true
   | _ => false
-
-mutual
-
-@[typst "vmoveable" [true, true, true]]
-def Value.isMoveable (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
-  | .lit _ => True
-  | .var name => TyVarMove Δ name
-  | .tuple vs => Values.isMoveable D Δ vs
-  | .mutBorrow .. => True
-  | .shrBorrow .. => True
-  | .box _ => True
-  -- A loan is moveable exactly when its lifetime is empty: a loan for a non-empty
-  -- lifetime records an outstanding borrow, but a loan for `∅` can never be claimed,
-  -- so the place simply holds `τ`.
-  | .mutLoan α τ => α = none ∧ τ.isMoveable D Δ
-  | .shrLoan α τ => α = none ∧ τ.isMoveable D Δ
-  -- An ADT is moveable only if it declares a move clause, and then only the
-  -- type parameters that the clause selects have to be moveable.
-  | .adt T _ τs =>
-      ∃ C, (D.lookup T).move = some C ∧
-        Values.isMoveableSel D Δ τs C
-  -- A constructor application is moveable when all its fields are.
-  | .cons _ _ _ _ υs => Values.isMoveable D Δ υs
-  | .bot _ => True
-
-def Values.isMoveable (D : DeclCtx) (Δ : TyVarCtx) : List Value → Prop
-  | [] => True
-  | v :: vs => v.isMoveable D Δ ∧ Values.isMoveable D Δ vs
-
-/-- Moveability of the type parameters selected by a moveability clause.
-
-    The two lists are walked in lockstep. Surplus type parameters (when the value
-    carries more arguments than the clause has entries) impose no condition: this
-    can only happen outside the well-formed regime, since `TypeDecl.Consistent`
-    forces the clause to have one entry per type parameter and `Value.WellFormed`
-    forces the arguments to have the declared arity. -/
-def Values.isMoveableSel (D : DeclCtx) (Δ : TyVarCtx) :
-    List Value → List Bool → Prop
-  | [], _ => True
-  | _ :: _, [] => True
-  | v :: vs, b :: bs =>
-      (b = true → v.isMoveable D Δ) ∧ Values.isMoveableSel D Δ vs bs
-
-end
-
-abbrev valuesMoveable (D : DeclCtx) (Δ : TyVarCtx) (vs : List Value) : Prop :=
-  ∀ v ∈ vs, v.isMoveable D Δ
 
 @[rules "Copyable types", "Copyable", typst "jcopyable" [true, true]]
 inductive Copyable : TyVarCtx → Value → Prop where

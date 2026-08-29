@@ -23,8 +23,9 @@ import BorrowCheck.BC.Proofs.Variance
 import BorrowCheck.BC.Proofs.KillLifetimes
 import BorrowCheck.BC.Proofs.TransFree
 import BorrowCheck.LLBCA.Proofs.Retarget
+import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
 import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
-import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
+import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
 
 namespace BorrowCheck.LLBCA
 
@@ -236,21 +237,21 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               injection hv with hv
               subst hv
               exact hmutl_t hr
-          | _ => simp_all), (by
+          | _ => simp only [reduceCtorEq] at *), (by
             intro Q ℓ α₀ α τ_p v_c hr
             cases hr with
             | derefBox hv _ hr =>
                 injection hv with hv
                 subst hv
                 exact hmutb_t hr
-            | _ => simp_all), (by
+            | _ => simp only [reduceCtorEq] at *), (by
             intro Q ℓ P α₀ τ₀ α τ hr
             cases hr with
             | derefBox hv _ hr =>
                 injection hv with hv
                 subst hv
                 exact hshared_t hr
-            | _ => simp_all)⟩
+            | _ => simp only [reduceCtorEq] at *)⟩
   | tuple hv ht hlen hcomponents =>
       subst hv
       subst ht
@@ -383,7 +384,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 hgood _ (by omega) (by omega) (by omega) hi
               rw [← hget] at hr
               exact hgood_i.2.2.2.2.1 hr
-          | _ => simp_all),
+          | _ => simp only [reduceCtorEq] at *),
         (by
           intro Q ℓ α₀ α τ_p v_c hr
           cases hr with
@@ -396,7 +397,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 hgood _ (by omega) (by omega) (by omega) hi
               rw [← hget] at hr
               exact hgood_i.2.2.2.2.2.1 hr
-          | _ => simp_all),
+          | _ => simp only [reduceCtorEq] at *),
         (by
           intro Q ℓ P α₀ τ₀ α τ hr
           cases hr with
@@ -409,7 +410,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 hgood _ (by omega) (by omega) (by omega) hi
               rw [← hget] at hr
               exact hgood_i.2.2.2.2.2.2 hr
-          | _ => simp_all)⟩
+          | _ => simp only [reduceCtorEq] at *)⟩
   | shrLoan hv ht hle hinner =>
       subst hv
       subst ht
@@ -447,14 +448,14 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               injection hv with _ _ hv
               subst hv
               exact hmutb_t hr
-          | _ => simp_all), (by
+          | _ => simp only [reduceCtorEq] at *), (by
           intro Q k P α₀ τ₀ α τ hr
           cases hr with
           | shrLoan hv _ hr =>
               injection hv with _ _ hv
               subst hv
               exact hshared_t hr
-          | _ => simp_all)⟩
+          | _ => simp only [reduceCtorEq] at *)⟩
   | shrBorrow hv ht hle hinner =>
       rename_i α β τ τ'
       subst hv
@@ -475,7 +476,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               injection heq with _ _ _ _ _ _
               subst_vars
               exact hshared (Read.base rfl rfl)
-          | _ => simp_all
+          | _ => simp only [reduceCtorEq] at *
         exact ⟨.shrBorrow ℓ P α₀ τ₀ β τ', hsub_out,
           .shrBorrow rfl rfl,
           ⟨hal.1, hal.2.1, hal'.1, hal'.2⟩, hwt_out,
@@ -514,7 +515,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                     injection hw with hw
                     subst hw
                     exact hmutb (Read.deadShrBorrow rfl rfl hr)
-                | _ => simp_all), (by
+                | _ => simp only [reduceCtorEq] at *), (by
                 intro Q k P α₀ τ₀ α τ hr
                 cases hr with
                 | deadShrBorrow hv _ hr =>
@@ -522,7 +523,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                     injection hw with hw
                     subst hw
                     exact hshared (Read.deadShrBorrow rfl rfl hr)
-                | _ => simp_all)⟩
+                | _ => simp only [reduceCtorEq] at *)⟩
       · exact retargets_of_hidden hΓ hwt hal hwfT hal' hsubOrig hhidden
   | mutBorrow hv ht hle hpromise hcurrent =>
       rename_i α β τ_p τ'_p τ_c τ'_c
@@ -570,7 +571,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               injection hv with _ _ _ _ hv
               subst hv
               exact hmutb_t hr
-          | _ => simp_all
+          | _ => simp only [reduceCtorEq] at *
         exact ⟨.mutBorrow ℓ α₀ β τ'_p target, hsub_out,
           .mutBorrow rfl hto_t rfl,
           ⟨hal.1, hal'.1, hal'.2.1, hal_t⟩, hwt_out,
@@ -581,7 +582,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 injection hv with _ _ _ _ hv
                 subst hv
                 exact hshared_t hr
-            | _ => simp_all)⟩
+            | _ => simp only [reduceCtorEq] at *)⟩
       · cases v_inner with
         | none =>
             have hsub_out : Subtype D Δ Γ Λ
@@ -614,7 +615,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                     injection hw with hw
                     subst hw
                     exact hmutb (Read.deadMutBorrow rfl rfl hr)
-                | _ => simp_all), (by
+                | _ => simp only [reduceCtorEq] at *), (by
                 intro Q k P α₀ τ₀ α τ hr
                 cases hr with
                 | deadMutBorrow hv _ hr =>
@@ -622,7 +623,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                     injection hw with hw
                     subst hw
                     exact hshared (Read.deadMutBorrow rfl rfl hr)
-                | _ => simp_all)⟩
+                | _ => simp only [reduceCtorEq] at *)⟩
       · /- `Subtype-CyclicMutableBorrow` retargets the borrow in place: the
            promise moves contravariantly and the current type covariantly, and
            the retained value is left untouched. -/
@@ -641,14 +642,14 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 injection hv with _ _ _ _ hw
                 subst hw
                 exact hmutb (Read.cyclicMutBorrow rfl rfl hr)
-            | _ => simp_all), (by
+            | _ => simp only [reduceCtorEq] at *), (by
             intro Q k P α₀ τ₀ α'' σ hr
             cases hr with
             | cyclicMutBorrow hv _ hr =>
                 injection hv with _ _ _ _ hw
                 subst hw
                 exact hshared (Read.cyclicMutBorrow rfl rfl hr)
-            | _ => simp_all)⟩
+            | _ => simp only [reduceCtorEq] at *)⟩
       · exact retargets_of_hidden hΓ hwt hal hwfT hal' hsubOrig hhidden
   | bot hv ht hforget hc =>
       subst hv
@@ -669,7 +670,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               injection hv with hv
               subst hv
               exact hmutb hr
-          | _ => simp_all), (by
+          | _ => simp only [reduceCtorEq] at *), (by
           intro Q k P α₀ τ₀ α τ hr
           cases hr with
           | bot hv _ hr =>
@@ -677,7 +678,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               injection hv with hv
               subst hv
               exact hshared hr
-          | _ => simp_all)⟩
+          | _ => simp only [reduceCtorEq] at *)⟩
   | mutLoanRight hv ht hinner hforget =>
       rename_i α τ τ'
       subst hv
@@ -702,14 +703,14 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                   injection hv with _ hv
                   subst hv
                   exact hmutb_t hr
-              | _ => simp_all), (by
+              | _ => simp only [reduceCtorEq] at *), (by
               intro Q k P α₀ τ₀ α τ hr
               cases hr with
               | fakeMutLoan hv _ hr =>
                   injection hv with _ hv
                   subst hv
                   exact hshared_t hr
-              | _ => simp_all)⟩
+              | _ => simp only [reduceCtorEq] at *)⟩
       | some α =>
           have hforget' :=
             Forgettable.of_toBC hD hwt hto hforget
@@ -731,14 +732,14 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                   injection hv with _ _ hv _ _
                   subst hv
                   exact hmutb hr
-              | _ => simp_all), (by
+              | _ => simp only [reduceCtorEq] at *), (by
               intro Q k P α₀ τ₀ α' τ hr
               cases hr with
               | virtualMutLoan hv _ hr =>
                   injection hv with _ _ hv _ _
                   subst hv
                   exact hshared hr
-              | _ => simp_all)⟩
+              | _ => simp only [reduceCtorEq] at *)⟩
   | mutLoanSame hv ht hinner =>
       rename_i α τ τ'
       subst hv
@@ -762,14 +763,14 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               injection hv with _ hv
               subst hv
               exact hmutb_t hr
-          | _ => simp_all), (by
+          | _ => simp only [reduceCtorEq] at *), (by
           intro Q k P α₀ τ₀ α' τ hr
           cases hr with
           | fakeMutLoan hv _ hr =>
               injection hv with _ hv
               subst hv
               exact hshared_t hr
-          | _ => simp_all)⟩
+          | _ => simp only [reduceCtorEq] at *)⟩
   | shrLoanRight hv ht hinner =>
       rename_i α τ τ'
       subst hv
@@ -796,14 +797,14 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               injection hv with _ _ hv
               subst hv
               exact hmutb_t hr
-          | _ => simp_all), (by
+          | _ => simp only [reduceCtorEq] at *), (by
           intro Q k P α₀ τ₀ α' τ hr
           cases hr with
           | shrLoan hv _ hr =>
               injection hv with _ _ hv
               subst hv
               exact hshared_t hr
-          | _ => simp_all)⟩
+          | _ => simp only [reduceCtorEq] at *)⟩
   | mutLoan hv ht hle hinner =>
       rename_i α β τ τ'
       subst hv
@@ -897,7 +898,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                     subst hv
                     exact hmutb
                       (Read.virtualMutLoan rfl rfl hr)
-                | _ => simp_all), (by
+                | _ => simp only [reduceCtorEq] at *), (by
                 intro Q k P α_b₀ τ₀ α_b τ_b hr
                 cases hr with
                 | virtualMutLoan hv _ hr =>
@@ -905,7 +906,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                     subst hv
                     exact hshared
                       (Read.virtualMutLoan rfl rfl hr)
-                | _ => simp_all)⟩
+                | _ => simp only [reduceCtorEq] at *)⟩
       · obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
           hmutl_t, hmutb_t, hshared_t⟩ :=
           BC.Subtype.retargetValueAux (rank - 1) sourceRank hD (by simp_all; omega) (by simp_all; omega)
@@ -932,14 +933,14 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 injection hv with _ hv
                 subst hv
                 exact hmutb_t hr
-            | _ => simp_all), (by
+            | _ => simp only [reduceCtorEq] at *), (by
             intro Q k P α₀ τ₀ α τ hr
             cases hr with
             | fakeMutLoan hv _ hr =>
                 injection hv with _ hv
                 subst hv
                 exact hshared_t hr
-            | _ => simp_all)⟩
+            | _ => simp only [reduceCtorEq] at *)⟩
       · exact retargets_of_hidden hΓ hwt hal hwfT hal' hsubOrig hhidden
   | mutLoanDeadLeft hv ht hdead hinner =>
       rename_i α τ τ'
@@ -1029,7 +1030,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               injection hv with hv
               subst hv
               exact hmutb hr
-          | _ => simp_all), (by
+          | _ => simp only [reduceCtorEq] at *), (by
           intro Q k P α₀ τ₀ α τ hr
           cases hr with
           | deadMutBorrow hv _ hr =>
@@ -1037,7 +1038,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               injection hv with hv
               subst hv
               exact hshared hr
-          | _ => simp_all)⟩
+          | _ => simp only [reduceCtorEq] at *)⟩
   | shrBorrowDeadRight ht hdead hforget hcompat =>
       subst ht
       have hforget' := Forgettable.of_toBC hD hwt hto hforget
@@ -1057,7 +1058,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               injection hv with hv
               subst hv
               exact hmutb hr
-          | _ => simp_all), (by
+          | _ => simp only [reduceCtorEq] at *), (by
           intro Q k P α₀ τ₀ α τ hr
           cases hr with
           | deadShrBorrow hv _ hr =>
@@ -1065,7 +1066,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               injection hv with hv
               subst hv
               exact hshared hr
-          | _ => simp_all)⟩
+          | _ => simp only [reduceCtorEq] at *)⟩
   | adt hv ht hlenα hlft hlenτ hargs =>
       rename_i T as as' ts ts'
       subst hv; subst ht
@@ -1094,7 +1095,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 injection hv with _ _ _ _ _ hυ
                 subst hυ
                 exact Or.inl (.fieldAdt rfl hlookup hP hinner)
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
           have hfsub : ∀ (m : Nat) k
               (hk : k < ((D.lookup T).fieldTypes m as ts).length),
               BC.Subtype D Δ.toBC Γ ((D.lookup T).fieldTypes m as ts)[k]
@@ -1209,7 +1210,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           subst hvv
           exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT hal'
             (hττ ▸ hsubOrig)
-      | _ => simp_all [BC.Literal.Val.toType]
+      | _ => simp only [reduceCtorEq, BC.Literal.Val.toType] at *
   | cons hv ht hargs hlenυ hfields =>
       -- `Subtype-Cons` keeps the value unfolded, so the field values really are
       -- retargeted one by one, exactly as in the `tuple` case above.
@@ -1405,7 +1406,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 have hgood_i := hgood _ (by omega) (by omega) (by omega) hi
                 rw [← hget] at hr
                 exact hgood_i.2.2.2.2.1 hr
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
           · intro Q ℓ α₀ α τ_p v_c hr
             cases hr with
             | fieldAdt hv hlookup _ hr =>
@@ -1415,7 +1416,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 have hgood_i := hgood _ (by omega) (by omega) (by omega) hi
                 rw [← hget] at hr
                 exact hgood_i.2.2.2.2.2.1 hr
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
           · intro Q ℓ P α₀ τ₀ α τ hr
             cases hr with
             | fieldAdt hv hlookup _ hr =>
@@ -1425,7 +1426,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 have hgood_i := hgood _ (by omega) (by omega) (by omega) hi
                 rw [← hget] at hr
                 exact hgood_i.2.2.2.2.2.2 hr
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
       | mutLoanHidden hvv hττ =>
           /- ToBc-MutLoan-Hidden: the loan vanishes from the BC view, so its BC
              image is an arbitrary value and can match this BC shape. Such a
@@ -1442,7 +1443,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           subst hvv
           exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT hal'
             (hττ ▸ hsubOrig)
-      | _ => simp_all [BC.Literal.Val.toType]
+      | _ => simp only [reduceCtorEq, BC.Literal.Val.toType] at *
   | consAdt hv ht hargs hnidx hfieldTypes hlenυ hfields =>
       -- `Subtype-Cons-Adt` *folds* the value: the BC target is the folded ADT,
       -- so the retargeted LLBCα value is the same one with `cons := false` and
@@ -1475,7 +1476,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 injection hv with _ _ _ _ _ hυ
                 subst hυ
                 exact Or.inl (.fieldAdt rfl hlookup hP hinner)
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
           have hallts' : ∀ τ ∈ ts', τ.AllValidLifetimes Γ := by
             intro τ hτ
             obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
@@ -1533,7 +1534,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           subst hvv
           exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT hal'
             (hττ ▸ hsubOrig)
-      | _ => simp_all [BC.Literal.Val.toType]
+      | _ => simp only [reduceCtorEq, BC.Literal.Val.toType] at *
   | adtStruct hv ht hone hargs hfieldTypes hlenυ hfields =>
       /- `Subtype-Adt-Struct` *unfolds* the value: the retargeted value switches
          to `cons := true` and its fields are retargeted to `ῡ`, the BC subtyping
@@ -1748,7 +1749,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 have hgood_i := hgood _ (by omega) (by omega) (by omega) hi
                 rw [← hget] at hr
                 exact hgood_i.2.2.2.2.1 hr
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
           · intro Q ℓ α₀ α τ_p v_c hr
             cases hr with
             | fieldAdt hv hlookup _ hr =>
@@ -1758,7 +1759,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 have hgood_i := hgood _ (by omega) (by omega) (by omega) hi
                 rw [← hget] at hr
                 exact hgood_i.2.2.2.2.2.1 hr
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
           · intro Q ℓ P α₀ τ₀ α τ hr
             cases hr with
             | fieldAdt hv hlookup _ hr =>
@@ -1768,7 +1769,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 have hgood_i := hgood _ (by omega) (by omega) (by omega) hi
                 rw [← hget] at hr
                 exact hgood_i.2.2.2.2.2.2 hr
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
       | mutLoanHidden hvv hττ =>
           /- ToBc-MutLoan-Hidden: the loan vanishes from the BC view, so its BC
              image is an arbitrary value and can match this BC shape. Such a
@@ -1785,7 +1786,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           subst hvv
           exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT hal'
             (hττ ▸ hsubOrig)
-      | _ => simp_all [BC.Literal.Val.toType]
+      | _ => simp only [reduceCtorEq, BC.Literal.Val.toType] at *
 termination_by (rank, sourceRank)
 decreasing_by
   all_goals

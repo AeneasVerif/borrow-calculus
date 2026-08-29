@@ -1,6 +1,5 @@
 import BorrowCheck.BC.Path
 import BorrowCheck.BC.Subtyping
-import BorrowCheck.BC.EvalRvalue
 import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC

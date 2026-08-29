@@ -5,8 +5,8 @@
 -/
 import BorrowCheck.BC.WellFormed
 import BorrowCheck.BC.Subtyping
-import BorrowCheck.BC.EvalRvalue
 import BorrowCheck.DocGen.Attr
+import BorrowCheck.BC.Moveable
 
 namespace BorrowCheck.BC
 

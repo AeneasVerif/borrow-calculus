@@ -72,9 +72,9 @@ private theorem Value.SharedTransform.box_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 private theorem Value.SharedTransform.var_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
@@ -147,9 +147,9 @@ private theorem Value.SharedTransform.var_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.var {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
@@ -308,9 +308,9 @@ private theorem Value.SharedTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.fakeMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
@@ -430,9 +430,9 @@ private theorem Value.SharedTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.deadMutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
@@ -554,9 +554,9 @@ private theorem Value.SharedTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 
 theorem Value.SharedTransform.cyclicMutBorrow {Δ : TyVarCtx}
@@ -672,9 +672,9 @@ private theorem Value.SharedTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.deadShrBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
@@ -795,9 +795,9 @@ private theorem Value.SharedTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.virtualMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
@@ -910,9 +910,9 @@ private theorem Value.SharedTransform.bot_sharedView {Δ : TyVarCtx}
   | box hsource hτ hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.bot {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
@@ -1033,9 +1033,9 @@ private theorem Value.SharedTransform.mutBorrow_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.mutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
@@ -1163,9 +1163,9 @@ private theorem Value.SharedTransform.shrLoan_sharedView {Δ : TyVarCtx}
   | botBot hsource hτ hc => cases hsource
   | botEnter hsource hinner => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.shrLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
@@ -1317,9 +1317,9 @@ private theorem Value.SharedTransform.tuple_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.tuple {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
@@ -1382,7 +1382,7 @@ theorem Value.SharedTransform.tuple {Δ : TyVarCtx}
           .fieldTuple rfl htargetComponent rfl hinner,
           fun hwf => ⟨hwf, fun hview => hview⟩⟩
   | fieldAdt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | derefBox hsource hP hinner => cases hsource
   | derefMutBorrow hsource hP hallow hinner => cases hsource
   | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
@@ -1587,7 +1587,7 @@ theorem Value.SharedTransform.adt {Δ : TyVarCtx}
           .fieldAdt rfl htargetComponent rfl hinner,
           fun hwf => ⟨hwf, fun hview => hview⟩⟩
   | fieldTuple =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | derefBox hsource hP hinner => cases hsource
   | derefMutBorrow hsource hP hallow hinner => cases hsource
   | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
@@ -1690,9 +1690,9 @@ private theorem Value.SharedTransform.tuples_sharedView {Δ : TyVarCtx}
   | botEnter hsource hinner => cases hsource
   | shrLoanLeft hsource hinner => cases hsource
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
+      simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.tuples {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {vs vs' : List Value}
@@ -1735,7 +1735,7 @@ theorem Value.SharedTransform.tuples {Δ : TyVarCtx}
             (List.getElem?_eq_getElem hiTarget) rfl hinner',
           hpres⟩
     | fieldAdt =>
-        simp_all
+        simp only [reduceCtorEq] at *
     | derefBox hsource hP hinner => cases hsource
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>
@@ -1902,7 +1902,7 @@ theorem Value.SharedTransform.adts {Δ : TyVarCtx}
             (List.getElem?_eq_getElem hiTarget) rfl hinner',
           hpres⟩
     | fieldTuple =>
-        simp_all
+        simp only [reduceCtorEq] at *
     | derefBox hsource hP hinner => cases hsource
     | derefMutBorrow hsource hP hallow hinner => cases hsource
     | derefMutBorrowDerefCapa hsource hP hk hle hinner =>

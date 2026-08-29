@@ -1,5 +1,4 @@
 import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
-import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
 
 namespace BorrowCheck.LLBCA
 

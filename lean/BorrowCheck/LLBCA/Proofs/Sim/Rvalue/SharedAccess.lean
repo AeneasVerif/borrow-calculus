@@ -72,7 +72,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             SharedSubtypeVT.lit rfl rfl, hal⟩
       | _ =>
           clear decr
-          simp_all [BC.Literal.Val.toType]
+          simp only [reduceCtorEq, BC.Literal.Val.toType] at *
   | @var _ _ _ name v_inner hv hσ hcontains =>
       subst_vars
       cases hacc with
@@ -82,7 +82,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             SharedSubtypeVT.var rfl rfl hcontains, hal⟩
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | @tuple _ _ _ vs τs hv hσ hlen hcomponents ih =>
       subst hv
       subst hσ
@@ -118,10 +118,10 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
               (List.getElem?_eq_getElem hiValue) rfl hpe,
             hrel, hal_a⟩
       | fieldCons hv hlookup hP hPi hinner =>
-          simp_all
+          simp only [reduceCtorEq] at *
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | @mutBorrow _ _ _ ℓ α₀ α β τ_p τ'_p τ'_c v_c
       hv hσ hge hc hcur _ =>
       subst hv
@@ -162,7 +162,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
                   hrel, hal_a⟩
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | @shrBorrow _ _ _ ℓ P_b α₀ τ₀ α β τ_b τ'
       hv hσ hge hshared =>
       subst hv
@@ -218,7 +218,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           subst σ₀
-          simp_all
+          simp only [reduceCtorEq] at *
   | @shrLoan _ _ _ ℓ α β v_inner τ' hv hσ hinner _ =>
       subst hv
       subst hσ
@@ -248,7 +248,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             hrel, hal_a⟩
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | @box _ _ _ v_inner τ' hv hσ hinner _ =>
       subst hv
       subst hσ
@@ -271,7 +271,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           exact ⟨v_a, π', PlaceEval.derefBox rfl rfl hpe, hrel, hal_a⟩
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | botEnter hv hinner ih =>
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
@@ -328,7 +328,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             pre ρ hal halσ.2 hread Env.ZeroReach.empty
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | deadMutBorrow hv hσ hge hp hshared =>
       subst hv
       subst hσ
@@ -350,7 +350,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           exact (hwf.lftWf.not_le_none halσ.1 hge).elim
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | cyclicMutBorrow hv hσ hge hp hshared =>
       /- A cyclic mutable borrow is a *dead* mutable borrow that still holds
          its value, so this case mirrors `deadMutBorrow`: `Value.WellFormed`
@@ -373,7 +373,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             (BC.LftDead.leDead hsourceWf.2.1 hge) halσ.1).elim
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | @cyclicMutLoan _ _ _ vis ℓ α β τ_f τ_view τ_seq hv hmem hshared =>
       /- A cyclic mutable loan stores no value: the value that belongs here is
          the content `v_c` of the matching cyclic mutable borrow, which
@@ -429,7 +429,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
                 P₀ rfl _ rfl pre ρ hal halσ.2 hread Env.ZeroReach.empty
         | _ =>
             clear decr
-            simp_all
+            simp only [reduceCtorEq] at *
       · -- BC sees a shared loan wrapped around the loan: step through it
         subst hσ
         cases hacc with
@@ -450,7 +450,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
               P₀ rfl _ rfl pre ρ hal halσ.2 hread Env.ZeroReach.empty
         | _ =>
             clear decr
-            simp_all
+            simp only [reduceCtorEq] at *
       · -- a bottom type admits no projection
         subst hσ
         cases hacc with
@@ -461,7 +461,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
         | _ =>
             clear decr
-            simp_all
+            simp only [reduceCtorEq] at *
       · -- `SharedSubtype-MutableBorrow-Dead-Right`: BC cannot dereference it
         subst hσ
         cases hacc with
@@ -476,7 +476,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             exact (hwf.lftWf.not_live_of_dead hdeadb halσ.1).elim
         | _ =>
             clear decr
-            simp_all
+            simp only [reduceCtorEq] at *
       · -- `SharedSubtype-SharedBorrow-Dead-Right`: likewise
         subst hσ
         cases hacc with
@@ -491,7 +491,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             exact (hwf.lftWf.not_live_of_dead hdeadb halσ.1).elim
         | _ =>
             clear decr
-            simp_all
+            simp only [reduceCtorEq] at *
       · /- `SharedSubtype-MutableLoan-Dead-Left`: the shared view's lifetime `β`
            is dead, so the loan has already disappeared at the BC level and BC
            may project into `σ` without ever taking
@@ -543,7 +543,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           exact (hwf.lftWf.not_le_none halσ.1 hge).elim
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | mutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
@@ -600,7 +600,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             hrel, hal_a⟩
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | botBot hv hσ hcompat =>
       subst hv
       subst hσ
@@ -615,7 +615,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           simp at hv
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | bot hσ hcompat =>
       subst hσ
       subst σ₀
@@ -627,7 +627,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | mutLoanRight hσ hinner ih =>
       rename_i sourceValue α τ_inner
       subst hσ
@@ -653,7 +653,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             hal halσ.2 hread Env.ZeroReach.empty
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | mutBorrowDeadRight hσ hd hcompat =>
       subst hσ
       subst σ₀
@@ -669,7 +669,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           exact (hwf.lftWf.not_live_of_dead hd halσ.1).elim
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | shrBorrowDeadRight hσ hd hcompat =>
       subst hσ
       subst σ₀
@@ -685,7 +685,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           exact (hwf.lftWf.not_live_of_dead hd halσ.1).elim
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | deadMutBorrowSkip hv hinner ih =>
       subst hv
       obtain ⟨v_a, π', hpe, hrel, hal_a⟩ :=
@@ -741,7 +741,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           exact ⟨_, pre, PlaceEval.base rfl rfl, hwhole, hal⟩
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   | @cons _ _ _ T n consFlag βs τs' αs' τs'' vs μs
       hv hσ hcompat hlen hcomponents ih =>
       subst hv
@@ -778,7 +778,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
             hrel, hal_a⟩
       | _ =>
           clear decr
-          simp_all
+          simp only [reduceCtorEq] at *
   }
   }
 

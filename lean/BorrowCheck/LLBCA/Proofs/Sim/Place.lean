@@ -1,4 +1,5 @@
 import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
+import BorrowCheck.LLBCA.Proofs.Sim.Helpers
 import BorrowCheck.BC.Proofs.Subtyping
 
 namespace BorrowCheck.LLBCA

@@ -317,7 +317,7 @@ theorem EnvRead.mutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
         | nil =>
             cases hinner with
             | base _ hvalue => simp at hvalue
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
         | cons e Q' =>
             cases hinner with
             | derefMutBorrow hvalue hpath _ =>
@@ -326,7 +326,7 @@ theorem EnvRead.mutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
                   exact hpath.1
                 exact Or.inr ⟨rfl, ⟨Q', by simp⟩⟩
             | base _ hvalue => simp at hvalue
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
       · exact Or.inl ⟨fun h => hnotlb h.2, fun h => hnotbl h.2⟩
   · exact Or.inl ⟨fun h => hpos h.1, fun h => hpos h.1.symm⟩
 

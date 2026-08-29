@@ -163,7 +163,7 @@ theorem SubstHdrT.varTrans {Γ Γ' : LftCtx} {T_d : TypeDecl}
         fun hp he => hdr.postRev i hi (Variance.le_trans hp hle) hΓ (he ▸ d),
         fun hp he => hdr.pre i hi (Variance.le_trans hp hle) hΓ (he ▸ d),
         fun hp he => hdr.preRev i hi (Variance.le_trans hp hle) hΓ (he ▸ d)⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 /-- The `f = .var a` case for the forgettability half. -/
 theorem SubstHdrT.varForget {Γ Γ' : LftCtx} {T_d : TypeDecl}
@@ -186,7 +186,7 @@ theorem SubstHdrT.varForget {Γ Γ' : LftCtx} {T_d : TypeDecl}
       simp only [hsub]
       exact ⟨fun hp he => hdr.forget i hi (Variance.le_trans hp hle) hΓ (he ▸ h),
         fun hp he => hdr.forgetRev i hi (Variance.le_trans hp hle) hΓ (he ▸ h)⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 /-- A variance that is not contravariant composes without losing a comparison.
     `TypeDecl.WfForgettable` forbids contravariant forget-selected parameters

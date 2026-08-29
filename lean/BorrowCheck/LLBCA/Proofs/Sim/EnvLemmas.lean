@@ -181,7 +181,7 @@ theorem Value.ClosedCycles.bot {v? : Option Value} {τ : BC.Value}
       obtain ⟨Q_b, β, τ_p, τ_c, v_c, hborrow, hprefix⟩ := h _ rfl hinner
       exact ⟨PathElem.bot :: Q_b, β, τ_p, τ_c, v_c,
         Read.bot rfl rfl hborrow, by simpa using hprefix⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.ClosedCycles.box {v : Value} (h : Value.ClosedCycles v) :
     Value.ClosedCycles (.box v) := by
@@ -195,7 +195,7 @@ theorem Value.ClosedCycles.box {v : Value} (h : Value.ClosedCycles v) :
       obtain ⟨Q_b, β, τ_p, τ_c, v_c, hborrow, hprefix⟩ := h hinner
       exact ⟨PathElem.deref :: Q_b, β, τ_p, τ_c, v_c,
         Read.derefBox rfl rfl hborrow, by simpa using hprefix⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.ClosedCycles.mutBorrow {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v : Value}
@@ -211,7 +211,7 @@ theorem Value.ClosedCycles.mutBorrow {ℓ : LoanId} {α₀ : Lifetime}
       obtain ⟨Q_b, β, τ_p', τ_c, v_c, hborrow, hprefix⟩ := h hinner
       exact ⟨PathElem.deref :: Q_b, β, τ_p', τ_c, v_c,
         Read.derefMutBorrow rfl rfl hborrow, by simpa using hprefix⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.ClosedCycles.shrLoan {ℓ : LoanId} {α : Option Lifetime}
     {v : Value} (h : Value.ClosedCycles v) :
@@ -226,7 +226,7 @@ theorem Value.ClosedCycles.shrLoan {ℓ : LoanId} {α : Option Lifetime}
       obtain ⟨Q_b, β, τ_p, τ_c, v_c, hborrow, hprefix⟩ := h hinner
       exact ⟨PathElem.loan :: Q_b, β, τ_p, τ_c, v_c,
         Read.shrLoan rfl rfl hborrow, by simpa using hprefix⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.ClosedCycles.mutLoan {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} :
@@ -258,7 +258,7 @@ theorem Value.ClosedCycles.var {name : String} {v : Value}
       obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := h hinner
       exact ⟨PathElem.var :: Q_b, β, τ_p, τ_c, v_c,
         Read.var rfl rfl hb, by simpa using hpre⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.ClosedCycles.deadMutBorrow {α : Option Lifetime}
     {τ_p τ_c : BC.Value} {v? : Option Value}
@@ -274,7 +274,7 @@ theorem Value.ClosedCycles.deadMutBorrow {α : Option Lifetime}
       obtain ⟨Q_b, β, σ_p, σ_c, v_c, hb, hpre⟩ := h _ rfl hinner
       exact ⟨PathElem.bot :: Q_b, β, σ_p, σ_c, v_c,
         Read.deadMutBorrow rfl rfl hb, by simpa using hpre⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.ClosedCycles.deadShrBorrow {α : Option Lifetime}
     {τ : BC.Value} {v? : Option Value}
@@ -290,7 +290,7 @@ theorem Value.ClosedCycles.deadShrBorrow {α : Option Lifetime}
       obtain ⟨Q_b, β, σ_p, σ_c, v_c, hb, hpre⟩ := h _ rfl hinner
       exact ⟨PathElem.bot :: Q_b, β, σ_p, σ_c, v_c,
         Read.deadShrBorrow rfl rfl hb, by simpa using hpre⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.ClosedCycles.virtualMutLoan {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -306,7 +306,7 @@ theorem Value.ClosedCycles.virtualMutLoan {α₀ α : Lifetime} {v : Value}
       obtain ⟨Q_b, β, σ_p, σ_c, v_c, hb, hpre⟩ := h hinner
       exact ⟨PathElem.loan :: Q_b, β, σ_p, σ_c, v_c,
         Read.virtualMutLoan rfl rfl hb, by simpa using hpre⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.ClosedCycles.fakeMutLoan {α : Option Lifetime} {v : Value}
     (h : Value.ClosedCycles v) :
@@ -321,7 +321,7 @@ theorem Value.ClosedCycles.fakeMutLoan {α : Option Lifetime} {v : Value}
       obtain ⟨Q_b, β, σ_p, σ_c, v_c, hb, hpre⟩ := h hinner
       exact ⟨PathElem.loan :: Q_b, β, σ_p, σ_c, v_c,
         Read.fakeMutLoan rfl rfl hb, by simpa using hpre⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.ClosedCycles.tuple {vs : List Value}
     (h : ∀ i (hi : i < vs.length), Value.ClosedCycles vs[i]) :
@@ -338,7 +338,7 @@ theorem Value.ClosedCycles.tuple {vs : List Value}
       obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := h i hi hinner
       exact ⟨PathElem.field i :: Q_b, β, τ_p, τ_c, v_c,
         Read.fieldTuple rfl hlookup rfl hb, by simpa using hpre⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Value.ClosedCycles.adt {T : String} {n? : Option Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
@@ -356,7 +356,7 @@ theorem Value.ClosedCycles.adt {T : String} {n? : Option Nat} {cons : Bool}
       obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := h f hf hinner
       exact ⟨PathElem.field f :: Q_b, β, τ_p, τ_c, v_c,
         Read.fieldAdt rfl hlookup rfl hb, by simpa using hpre⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 /-- A cyclic mutable loan is never closed on its own: WF-CYCLE demands a
     matching cyclic mutable borrow *strictly above* it. -/
@@ -394,8 +394,8 @@ theorem Value.ClosedCycles.cyclicMutBorrow_congr {ℓ : LoanId}
           subst hvv
           exact ⟨PathElem.cycle :: Q_b', δ, ρ_p, ρ_c, w_c,
             Read.cyclicMutBorrow rfl rfl hinnerB, hpre⟩
-      | _ => simp_all
-  | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
+  | _ => simp only [reduceCtorEq] at *
 
 theorem Env.ClosedCycles.consAnon {Ω : Env} {w : Value}
     (h : Env.ClosedCycles Ω) (hw : Value.ClosedCycles w) :
@@ -546,7 +546,7 @@ theorem Value.ClosedCycles.write {w nv out : Value} {Pi : PathElems}
                 injection hP with he
                 subst he
                 exact hnc (List.mem_append_right _ (by simp))
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
     exact ⟨Q_b, β, τ_p, τ_c, v_c,
       (Write.read_disjoint_value hwrite hdisjB).mpr hborrow, hpre⟩
   · obtain ⟨S_b, β, τ_p, τ_c, v_c, hborrow, hpre⟩ := hnv hinner

@@ -231,7 +231,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
             .fieldTuple rfl htargetComponent rfl hinner,
             fun hwf => ⟨hwf, fun hview => hview⟩⟩
     | fieldAdt hroot hcomponentLookup hP hinner =>
-        simp_all
+        simp only [reduceCtorEq] at *
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv
@@ -789,7 +789,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
             .fieldAdt rfl htargetComponent rfl hinner,
             fun hwf => ⟨hwf, fun hview => hview⟩⟩
     | fieldTuple hroot hcomponentLookup hP hinner =>
-        simp_all
+        simp only [reduceCtorEq] at *
     | derefBox hv hP hinner => cases hv
     | derefMutBorrow hv hP hallow hinner => cases hv
     | derefMutBorrowDerefCapa hv hP hk hle hinner => cases hv

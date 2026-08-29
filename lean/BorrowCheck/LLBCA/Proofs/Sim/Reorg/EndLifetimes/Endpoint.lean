@@ -80,7 +80,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
           subst_vars
           exact .box rfl rfl
             (ih hinnerEnd hread₀ hsame)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | derefMutBorrow hv hP hout hinner ih =>
       subst_vars
       obtain ⟨old₀, hread₀⟩ := hinner.read_source
@@ -180,7 +180,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
               simpa [List.getElem_map,
                 List.getElem_set_ne (fun h => hji h.symm)] using
                 hendj)
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
 
   | @fieldAdt _ _ _ component target T n? consFlag αs τs vs index _ Pi
       hv hlookup hP hout hinner ih =>
@@ -220,7 +220,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
                   simpa [List.getElem_map,
                     List.getElem_set_ne (fun h => hji h.symm)] using
                     hendj)
-        | _ => simp_all
+        | _ => simp only [reduceCtorEq] at *
       cases n? with
       | none =>
           -- a folded ADT converts to `T⟨βs, τs'⟩`, which the write leaves alone

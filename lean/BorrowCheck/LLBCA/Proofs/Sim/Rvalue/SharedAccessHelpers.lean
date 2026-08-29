@@ -163,22 +163,22 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
           subst_vars
           exact (hnotDead hdead).elim
       | refl heq => simp_all
-      | mutBorrow hsource htarget hge hcompat hsub => simp_all
-      | shrBorrow hsource htarget hge hsub => simp_all
+      | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
+      | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
       | mutLoan hsource htarget hge hsub => simp_all
-      | shrLoan hsource htarget hsub => simp_all
-      | box hsource htarget hsub => simp_all
-      | tuple hsource htarget hlen hcomponents => simp_all
+      | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
+      | box hsource htarget hsub => simp only [reduceCtorEq] at *
+      | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
       | bot hsource htarget hcompat => simp_all
       | mutBorrowDeadRight htarget hdead hcompat => simp_all
       | shrBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrLoanLeft hsource htarget hsub => simp_all
+      | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
       | mutLoanRight hsource htarget hsub => simp_all
       | shrLoanRight hsource htarget hsub => simp_all
-      | adt => simp_all
-      | cons => simp_all
-      | consAdt => simp_all
-      | adtStruct => simp_all
+      | adt => simp only [reduceCtorEq] at *
+      | cons => simp only [reduceCtorEq] at *
+      | consAdt => simp only [reduceCtorEq] at *
+      | adtStruct => simp only [reduceCtorEq] at *
   | derefMutBorrow hv hP hPi hallow hinner =>
       cases hshared with
       | mutLoanDeadLeft hsource htarget hdead hsub =>
@@ -190,21 +190,21 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
           subst_vars
           exact (hΓ.not_live_of_dead hdead hall.1).elim
       | refl heq => simp_all
-      | mutBorrow hsource htarget hge hcompat hsub => simp_all
-      | shrBorrow hsource htarget hge hsub => simp_all
+      | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
+      | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
       | mutLoan hsource htarget hge hsub => simp_all
-      | shrLoan hsource htarget hsub => simp_all
-      | box hsource htarget hsub => simp_all
-      | tuple hsource htarget hlen hcomponents => simp_all
+      | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
+      | box hsource htarget hsub => simp only [reduceCtorEq] at *
+      | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
       | bot hsource htarget hcompat => simp_all
       | shrBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrLoanLeft hsource htarget hsub => simp_all
+      | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
       | mutLoanRight hsource htarget hsub => simp_all
       | shrLoanRight hsource htarget hsub => simp_all
-      | adt => simp_all
-      | cons => simp_all
-      | consAdt => simp_all
-      | adtStruct => simp_all
+      | adt => simp only [reduceCtorEq] at *
+      | cons => simp only [reduceCtorEq] at *
+      | consAdt => simp only [reduceCtorEq] at *
+      | adtStruct => simp only [reduceCtorEq] at *
   | derefSharedBorrow hv hP hPi hallow hinner =>
       cases hshared with
       | mutLoanDeadLeft hsource htarget hdead hsub =>
@@ -216,21 +216,21 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
           subst_vars
           exact (hΓ.not_live_of_dead hdead hall.1).elim
       | refl heq => simp_all
-      | mutBorrow hsource htarget hge hcompat hsub => simp_all
-      | shrBorrow hsource htarget hge hsub => simp_all
+      | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
+      | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
       | mutLoan hsource htarget hge hsub => simp_all
-      | shrLoan hsource htarget hsub => simp_all
-      | box hsource htarget hsub => simp_all
-      | tuple hsource htarget hlen hcomponents => simp_all
+      | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
+      | box hsource htarget hsub => simp only [reduceCtorEq] at *
+      | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
       | bot hsource htarget hcompat => simp_all
       | mutBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrLoanLeft hsource htarget hsub => simp_all
+      | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
       | mutLoanRight hsource htarget hsub => simp_all
       | shrLoanRight hsource htarget hsub => simp_all
-      | adt => simp_all
-      | cons => simp_all
-      | consAdt => simp_all
-      | adtStruct => simp_all
+      | adt => simp only [reduceCtorEq] at *
+      | cons => simp only [reduceCtorEq] at *
+      | consAdt => simp only [reduceCtorEq] at *
+      | adtStruct => simp only [reduceCtorEq] at *
   | enterSharedLoan hv hk hP hPi hinner =>
       cases hshared with
       | shrLoanRight hsource htarget hsub =>
@@ -244,21 +244,21 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
           subst_vars
           exact (hnotDead hdead).elim
       | refl heq => simp_all
-      | mutBorrow hsource htarget hge hcompat hsub => simp_all
-      | shrBorrow hsource htarget hge hsub => simp_all
+      | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
+      | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
       | mutLoan hsource htarget hge hsub => simp_all
-      | shrLoan hsource htarget hsub => simp_all
-      | box hsource htarget hsub => simp_all
-      | tuple hsource htarget hlen hcomponents => simp_all
+      | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
+      | box hsource htarget hsub => simp only [reduceCtorEq] at *
+      | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
       | bot hsource htarget hcompat => simp_all
       | mutBorrowDeadRight htarget hdead hcompat => simp_all
       | shrBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrLoanLeft hsource htarget hsub => simp_all
+      | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
       | mutLoanRight hsource htarget hsub => simp_all
-      | adt => simp_all
-      | cons => simp_all
-      | consAdt => simp_all
-      | adtStruct => simp_all
+      | adt => simp only [reduceCtorEq] at *
+      | cons => simp only [reduceCtorEq] at *
+      | consAdt => simp only [reduceCtorEq] at *
+      | adtStruct => simp only [reduceCtorEq] at *
   | enterMutableLoan hv hdead hP hPi hinner =>
       cases hshared with
       | refl heq =>
@@ -279,20 +279,20 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
           subst_vars
           exact Or.inr ⟨_, _, _, Or.inr rfl, rfl,
             hinner, hsub.mono (BC.Ctx.Le.kill_dead hdead)⟩
-      | shrBorrow hsource htarget hge hsub => simp_all
-      | mutBorrow hsource htarget hge hcompat hsub => simp_all
-      | shrLoan hsource htarget hsub => simp_all
-      | box hsource htarget hsub => simp_all
-      | tuple hsource htarget hlen hcomponents => simp_all
+      | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
+      | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
+      | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
+      | box hsource htarget hsub => simp only [reduceCtorEq] at *
+      | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
       | bot hsource htarget hcompat => simp_all
       | mutBorrowDeadRight htarget hdead' hcompat => simp_all
       | shrBorrowDeadRight htarget hdead' hcompat => simp_all
-      | shrLoanLeft hsource htarget hsub => simp_all
+      | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
       | shrLoanRight hsource htarget hsub => simp_all
-      | adt => simp_all
-      | cons => simp_all
-      | consAdt => simp_all
-      | adtStruct => simp_all
+      | adt => simp only [reduceCtorEq] at *
+      | cons => simp only [reduceCtorEq] at *
+      | consAdt => simp only [reduceCtorEq] at *
+      | adtStruct => simp only [reduceCtorEq] at *
   | fieldTuple hv hlookup hP hPi hinner =>
       cases hshared with
       | mutLoanDeadLeft hsource htarget hdead hsub =>
@@ -300,22 +300,22 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
           subst_vars
           exact (hnotDead hdead).elim
       | refl heq => simp_all
-      | mutBorrow hsource htarget hge hcompat hsub => simp_all
-      | shrBorrow hsource htarget hge hsub => simp_all
+      | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
+      | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
       | mutLoan hsource htarget hge hsub => simp_all
-      | shrLoan hsource htarget hsub => simp_all
-      | box hsource htarget hsub => simp_all
-      | tuple hsource htarget hlen hcomponents => simp_all
+      | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
+      | box hsource htarget hsub => simp only [reduceCtorEq] at *
+      | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
       | bot hsource htarget hcompat => simp_all
       | mutBorrowDeadRight htarget hdead hcompat => simp_all
       | shrBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrLoanLeft hsource htarget hsub => simp_all
+      | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
       | mutLoanRight hsource htarget hsub => simp_all
       | shrLoanRight hsource htarget hsub => simp_all
-      | adt => simp_all
-      | cons => simp_all
-      | consAdt => simp_all
-      | adtStruct => simp_all
+      | adt => simp only [reduceCtorEq] at *
+      | cons => simp only [reduceCtorEq] at *
+      | consAdt => simp only [reduceCtorEq] at *
+      | adtStruct => simp only [reduceCtorEq] at *
 
   | fieldCons hv hlookup hP hPi hinner =>
       cases hshared with
@@ -324,22 +324,22 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
           subst_vars
           exact (hnotDead hdead).elim
       | refl heq => simp_all
-      | mutBorrow hsource htarget hge hcompat hsub => simp_all
-      | shrBorrow hsource htarget hge hsub => simp_all
+      | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
+      | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
       | mutLoan hsource htarget hge hsub => simp_all
-      | shrLoan hsource htarget hsub => simp_all
-      | box hsource htarget hsub => simp_all
-      | tuple hsource htarget hlen hcomponents => simp_all
+      | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
+      | box hsource htarget hsub => simp only [reduceCtorEq] at *
+      | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
       | bot hsource htarget hcompat => simp_all
       | mutBorrowDeadRight htarget hdead hcompat => simp_all
       | shrBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrLoanLeft hsource htarget hsub => simp_all
+      | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
       | mutLoanRight hsource htarget hsub => simp_all
       | shrLoanRight hsource htarget hsub => simp_all
-      | adt => simp_all
-      | cons => simp_all
-      | consAdt => simp_all
-      | adtStruct => simp_all
+      | adt => simp only [reduceCtorEq] at *
+      | cons => simp only [reduceCtorEq] at *
+      | consAdt => simp only [reduceCtorEq] at *
+      | adtStruct => simp only [reduceCtorEq] at *
 
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
@@ -427,12 +427,12 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ 
   | refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | tuple | bot |
       mutBorrowDeadRight | shrLoanLeft | mutLoanRight |
       shrLoanRight =>
-      simp_all
-  | adt => simp_all
+      simp only [reduceCtorEq] at *
+  | adt => simp only [reduceCtorEq] at *
   | cons =>
-      simp_all
-  | consAdt => simp_all
-  | adtStruct => simp_all
+      simp only [reduceCtorEq] at *
+  | consAdt => simp only [reduceCtorEq] at *
+  | adtStruct => simp only [reduceCtorEq] at *
 
 theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ρ : Path} {v : Value} {τ : BC.Value}
@@ -529,16 +529,16 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
       injection hsource with hβ hτ
       subst_vars
       exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨hdead, hsub⟩))))
-  | mutBorrow hsource htarget hge hcompat hsub => simp_all
-  | shrBorrow hsource htarget hge hsub => simp_all
-  | shrLoan hsource htarget hsub => simp_all
-  | box hsource htarget hsub => simp_all
-  | tuple hsource htarget hlen hcomponents => simp_all
-  | shrLoanLeft hsource htarget hsub => simp_all
-  | adt => simp_all
-  | cons => simp_all
-  | consAdt => simp_all
-  | adtStruct => simp_all
+  | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
+  | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
+  | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
+  | box hsource htarget hsub => simp only [reduceCtorEq] at *
+  | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
+  | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
+  | adt => simp only [reduceCtorEq] at *
+  | cons => simp only [reduceCtorEq] at *
+  | consAdt => simp only [reduceCtorEq] at *
+  | adtStruct => simp only [reduceCtorEq] at *
 
 /-- A depth-indexed copy of `BC.Access`.
 

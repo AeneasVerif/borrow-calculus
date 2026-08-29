@@ -430,7 +430,7 @@ theorem SharedSubtype.adt_arity {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       injection hv' with hT' hα' hτ'
       subst_vars
       exact ⟨rfl, hlenα, hlenτ⟩
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 /-- Compatible values have the same shape. -/
 theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁) : v₀.shape = v₁.shape := by

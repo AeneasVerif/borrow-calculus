@@ -379,7 +379,7 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
   | box htarget hinner => cases htarget
   | bot htarget => cases htarget
   | adt =>
-      simp_all
+      simp only [reduceCtorEq] at *
 
 private theorem Forgettable.adt_get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {inside : Bool}
@@ -1417,7 +1417,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 injection htarget
                 subst_vars
                 exact .forgettable rfl hforgetInner
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
         | source heq hsource =>
             subst_vars
             exact .source rfl (by
@@ -1445,7 +1445,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 injection htarget
                 subst_vars
                 exact .forgettable rfl hforgetInner
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
         | source heq hsource =>
             subst_vars
             have hwhole :
@@ -1483,7 +1483,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 injection htarget
                 subst_vars
                 exact Or.inr ⟨_, hforgetInner⟩
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
         | source heq hsource =>
             subst_vars
             exact BCValueEndableSource_mutBorrow_current
@@ -1532,7 +1532,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 injection htarget
                 subst_vars
                 exact .forgettable rfl hforgetInner
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
         | source heq hsource =>
             subst_vars
             exact .source rfl (by
@@ -1563,7 +1563,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 injection htarget
                 subst_vars
                 exact .forgettable rfl hforgetInner
-            | _ => simp_all
+            | _ => simp only [reduceCtorEq] at *
         | source heq hsource =>
             subst_vars
             exact .source rfl (by

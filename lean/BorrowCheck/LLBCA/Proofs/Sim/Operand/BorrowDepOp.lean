@@ -57,7 +57,7 @@ theorem Value.NoMutOrCyclicBorrow.lit {lv : Literal} :
   | base hQ hw =>
       subst hw
       simp [Value.toMutOrCyclicBorrow]
-  | _ => simp_all
+  | _ => simp only [reduceCtorEq] at *
 
 /-- `Copy` builds only literals, type-variable wrappers, shared borrows and
     tuples, so its result contains no mutable borrow and — since there is no
@@ -73,7 +73,7 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
       | base hQ hw =>
           subst hw
           simp [Value.toMutOrCyclicBorrow]
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | var hv hout _ hinner ih =>
       subst hv
       subst hout
@@ -86,7 +86,7 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
       | base hQ hw =>
           subst hw
           simp [Value.toMutOrCyclicBorrow]
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | shrBorrow hv hout _ _ =>
       subst hv
       subst hout
@@ -95,7 +95,7 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
       | base hQ hw =>
           subst hw
           simp [Value.toMutOrCyclicBorrow]
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | tuple hv hout hlen hcomponents ih =>
       subst hv
       subst hout
@@ -110,7 +110,7 @@ theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
       | base hQ hw =>
           subst hw
           simp [Value.toMutOrCyclicBorrow]
-      | _ => simp_all
+      | _ => simp only [reduceCtorEq] at *
   | shrLoan hv _ ih => exact ih
   | virtualMutLoanSkip hv _ ih => exact ih
   | fakeMutLoanSkip hv _ ih => exact ih

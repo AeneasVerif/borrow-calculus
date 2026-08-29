@@ -413,6 +413,17 @@ theorem Env.AllValidLifetimes.read
       rw [hv] at hroot
       exact hroot.read hinner
 
+theorem Env.WellFormedAndLive.allLive_read {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {π : Path} {v : Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hread : EnvRead Ω π v) :
+    Value.AllValidLifetimes Γ v := by
+  cases hread with
+  | base hlook hr =>
+      obtain ⟨q, hq, hval⟩ := Option.map_eq_some_iff.mp hlook
+      have hal := hwf.allLive q (List.mem_of_getElem? hq)
+      rw [hval] at hal
+      exact hal.read hr
+
 /-! ### Well-formedness of a value paired with an environment
 
 `(v, Ω)` is well-formed iff the environment extended with an anonymous binding `_ ↦ v` is
