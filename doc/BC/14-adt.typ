@@ -4,8 +4,8 @@
 The syntax of type declarations is given in @sec-type-declarations. We now define
 what it means for a type declaration to be *well formed*. The conditions below are
 stated in such a way that implementing the corresponding decision procedures should be
-straightforward; in the mechanization we then have to show that they imply the
-relevant theorems about forgettability, moveability, endability, etc.
+straightforward; they then have to be shown to imply the relevant theorems about
+forgettability, moveability, endability, etc.
 
 Throughout this section $T_d$ ranges over type declarations and $Tau$ over types;
 recall that $#dlookup($cal(D)$, $Tau$)$ looks $Tau$'s declaration up in $cal(D)$.

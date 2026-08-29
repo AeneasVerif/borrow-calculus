@@ -496,6 +496,11 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvWrite Ω π (.fakeMutLoan none v) Ω' →
       DirectReorgEnd D Δ Γ Alpha Ω Ω'
 
+/-- Reorganization restricted to ending the lifetimes of `Alpha`.
+
+    As for `Reorg` below, the reference states reflexivity and transitivity as
+    rules of the judgement; here the judgement is the reflexive-transitive
+    closure of the direct rules above. -/
 @[typst "jreorgend" [true, true, true, true, true, true]]
 def ReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
@@ -539,6 +544,13 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Env.EndLifetimes D Alpha Ωe Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
 
+/-- The full reorganization judgement.
+
+    The reference states `Reorg-Refl` and `Reorg-Trans` as rules of the
+    judgement itself.  Here the judgement is instead the reflexive-transitive
+    closure of the direct rules above, so those two have no constructor of their
+    own and do not appear in the generated document.  The two presentations are
+    equivalent. -/
 @[typst "jreorg" [true, true, true, true, true, true]]
 def Reorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop :=

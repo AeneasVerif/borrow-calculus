@@ -1026,7 +1026,7 @@ else {
 // e -> E<'a1, 'b1, u32>
 ```
 
-In the example above: in the borrow-checker implementation it would be nice to keep track of covariance/contravariance/invariant of the parameters (lifetimes and types). In the mechanization we'll probably treat them all as invariant.
+In the example above: in the borrow-checker implementation it would be nice to keep track of covariance/contravariance/invariant of the parameters (lifetimes and types).
 
 #todo[Write an example with ADTs where we need to keep track of covariance/contravariance of lifetime and type parameters.]
 

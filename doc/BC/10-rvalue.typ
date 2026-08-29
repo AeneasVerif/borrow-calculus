@@ -2,9 +2,7 @@
 == Rvalue
 
 The evaluation of rvalues uses the same judgement as operands: $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $tau$, $Omega'$)$.
-Note that operands are also rvalues: there is therefore no rule to state here,
-while the mechanization splits the judgement in two and uses a rule `Rv-Op` to
-inject an operand evaluation into an rvalue evaluation.
+Note that operands are also rvalues: there is therefore no rule to state here.
 We only show an excerpt of the rules for unary and binary operations.
 
 #todo[

@@ -186,14 +186,6 @@ These three clauses are used, respectively: by the moveability predicate
 endability predicate (@sec-reorganization). What it means for the clauses
 themselves to be well formed is defined in @sec-adt.
 
-In the mechanization we represent the moveability, forgettability and endability
-clauses as lists — one entry per type parameter, identified by its index in the
-list. The moveability and endability clauses are lists of booleans
-($a : #kw("Move")$ is #kw("true") and $a : emptyset$ is #kw("false")), and are
-optional for moveability; the forgettability clause is optional and pairs the
-declaration-level $#kw("inside")$ boolean with a list of optional booleans
-($a : #kw("Forget")_#kw("inside")$ is $#kw("some") #kw("inside")$ and
-$a : emptyset$ is #kw("none")).
 
 The lifetimes and type parameters are annotated with a variance, which indicates
 how they may evolve when subtyping elements of $Tau$.
@@ -208,12 +200,9 @@ write:
   write $#dfield($#dcons($T_d$, $n$)$, "fields")$ for its list of fields (a list of
   types) and $#dconsfield($T_d$, $n$, $k$)$ for its $k$-th field.
 - $#dfield($T_d$, "lifetimes")$: the lifetimes bound in $T_d$, and
-  $#dvariance($T_d$, "lifetimes", $i$)$ for the variance of lifetime $i$. In the
-  mechanization a bound lifetime is a structure with a name and a variance.
+  $#dvariance($T_d$, "lifetimes", $i$)$ for the variance of lifetime of index $i$.
 - $#dfield($T_d$, "typeVars")$: the type variables bound in $T_d$, and
-  $#dvariance($T_d$, "typeVars", $i$)$ for the variance of type variable $i$. In
-  the mechanization a bound type variable is a structure with a name and a
-  variance.
+  $#dvariance($T_d$, "typeVars", $i$)$ for the variance of type variable of index $i$.
 - $#dfield($T_d$, "move")$: the optional move clause of $T_d$;
   $#dat($T_d$, "move", $i$)$ is the boolean stating whether the type variable of
   index $i$ must be moveable.

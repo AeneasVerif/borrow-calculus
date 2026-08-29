@@ -71,7 +71,17 @@ structure ForgetClause where
   deriving DecidableEq, Inhabited
 
 /-- A type declaration
-    `type T⟨α^variance⃗, a^variance⃗⟩ = C₀(τ⃗) | … | Cₘ(τ⃗) where …`. -/
+    `type T⟨α^variance⃗, a^variance⃗⟩ = C₀(τ⃗) | … | Cₘ(τ⃗) where …`.
+
+    Two presentational differences from the reference, both without semantic
+    content.  The reference writes the moveability, forgettability and
+    endability clauses as sets of constraints on named parameters (`a : Move`,
+    `a : Forget_inside`, `a : ∅`); here each clause is a *list* with one entry
+    per type parameter, identified by its index — a boolean for moveability and
+    endability, an `Option Bool` for forgettability, with `none` for `a : ∅`.
+    And where the reference reads a binder's variance with a separate accessor
+    `variance(T_d, lifetimes, i)`, here a binder is a structure carrying its
+    name and its variance together. -/
 structure TypeDecl where
   /-- The lifetimes bound by the declaration, with their variances. -/
   lifetimes : List LftBinder

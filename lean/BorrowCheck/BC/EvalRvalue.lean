@@ -282,7 +282,12 @@ inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value
 
 @[rules "Rvalue evaluation rules", "Rv", typst "jevalrv" [true, true, true, true, true, true, true]]
 inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value → Env → Prop where
-  /-- an operand is an rvalue -/
+  /-- An operand is an rvalue.
+
+      The reference uses one and the same judgement for operands and rvalues, so
+      it states no rule here. This mechanization keeps the two judgements
+      separate, and this constructor is the injection of an operand evaluation
+      into an rvalue evaluation. The two presentations are equivalent. -/
   | op : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' op},
       rv = .op op →
       EvalOp D Δ Γ Ω op τ Ω' →

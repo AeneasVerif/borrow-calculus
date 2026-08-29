@@ -212,7 +212,14 @@ def TypeDecl.WfVarianceCond (D : DeclCtx) (T_d : TypeDecl) : Prop :=
 
 /-- The type-variable context of a declaration: its bound type variables, with
     the `Move` constraints of its move clause and the `Forget` constraints of its
-    forget clause. -/
+    forget clause.
+
+    The reference builds a separate context for each condition — one carrying
+    the move clause, used for moveability, and one carrying the forget clause,
+    used for forgettability. Here a single context carries both at once and is
+    used for both. This is equivalent: moveability only ever reads `Move`
+    constraints and the forgettable judgement only ever reads `Forget`
+    constraints, so neither clause is observable by the other condition. -/
 def TypeDecl.tyVarCtx (T_d : TypeDecl) : TyVarCtx :=
   { names := { a | a ∈ T_d.boundTypeVars }
     constraints :=

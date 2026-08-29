@@ -608,6 +608,13 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = Γ.endLifetimes Alpha →
       DirectReorg D Δ Γ Ω Γ' Ω'
 
+/-- The full reorganization judgement `𝒟, Δ ⊢ (Γ, Ω) ⟹ (Γ', Ω')`.
+
+    The reference states `Reorg-Refl` and `Reorg-Trans` as rules of the
+    judgement itself.  Here the judgement is instead the reflexive-transitive
+    closure of the five *direct* rules above, so those two have no constructor
+    of their own and do not appear in the generated document.  The two
+    presentations are equivalent. -/
 def Reorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop :=
   Relation.ReflTransGen

@@ -80,7 +80,12 @@ inductive Binder where
   deriving DecidableEq, Inhabited
 
 /-- A BC environment: a list of (variable name, type) pairs. BC bindings are always named;
-    there are no anonymous bindings in the Borrow Calculus. -/
+    there are no anonymous bindings in the Borrow Calculus.
+
+    Where the reference writes `Ω[x]` and `Ω[x := τ]`, addressing a binding by
+    *name*, this mechanization addresses it by *position*: `Env.findVarPos`
+    resolves a variable to the index of its binding, and `Env.lookup` /
+    `Env.update` act at that index. -/
 structure Env where
   bindings : List (String × Value)
   deriving Inhabited

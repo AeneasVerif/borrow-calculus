@@ -160,11 +160,11 @@ names and the judgement relates each input type to the corresponding output
 type.
 
 *Definition ($#box[#raw("endable")]$):*
-The recursive predicate follows the current type of mutable borrows that are
-not being ended. When a mutable borrow is being ended, it only checks that its
-current type is a subtype of its promised type; it does not recurse into the
-current type. Write
-$E(tau) = #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$.
+A value is endable for a set of lifetimes $Alpha$ if for all mutable borrows
+in $Alpha$ the current type is a subtype of the promised type.
+Note that we only explore current types: we do not recurse into promised types
+(these describe contracts that must hold, they do not really describe the values we manipulate).
+Write $E(tau) = #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$.
 
 #grid(
   columns: (auto, auto, 1fr),
