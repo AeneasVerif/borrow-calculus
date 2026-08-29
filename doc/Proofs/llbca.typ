@@ -1594,6 +1594,21 @@ definition.
   caption: [#llbca moveability rules],
 )
 
+There is deliberately no rule for a mutable loan or a virtual mutable loan:
+neither is ever moveable. A loan is moveable exactly when its lifetime is empty
+— a loan for a non-empty lifetime records an outstanding borrow, while a loan
+for $emptyset$ can never be claimed, so the place simply holds the value under
+it — and a concrete mutable loan always carries a non-empty lifetime.
+
+A cyclic mutable borrow is a dead borrow, so it is moveable for the same reason
+as a dead mutable borrow. A cyclic mutable *loan* stores no value: the value
+that belongs at its place lives in the matching cyclic mutable borrow, so
+moveability has to jump there. Because the borrow may transitively contain the
+loan again, we replace the loan by a bottom before recursing; each such step
+therefore strictly decreases the number of cyclic mutable loans in $Omega$, which
+is what makes the definition well founded. This is also why $#kw("moveable")$
+takes the environment $Omega$ as an argument.
+
 == Operand evaluation rules
 
 #figure(
@@ -1670,7 +1685,11 @@ definition.
 
 Below, by $ell$ fresh we mean that $ell$ does not occur in $Omega$. Borrow
 creation always uses concrete, non-empty lifetimes; optional empty lifetimes
-are introduced only by ending.
+are introduced only by subtyping or when ending lifetimes during a reorganization
+phase.
+
+Operands are also rvalues. Because the reference uses one and the same
+judgement for both, there is no rule to state here.
 
 #figure(
   grid(
@@ -2247,6 +2266,11 @@ $
     #jread($Omega$, $pi_b$, $#avcmb($ell$, $beta^?$, $tau_p$, $tau_c$, $v_c$)$)
     and pi_b pconcat [pcycle] prec.eq pi_l
 $
+
+That is, every cyclic mutable loan lies *inside* its matching cyclic mutable
+borrow (that is, the cyclic mutable borrows and loans remaining in the environment
+are truly necessary).
+
 The auxiliary judgement
 $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$, $Omega'$)$ ends individual loans and
 borrows for $Alpha$. Its rules do not impose a global order; an existence proof
@@ -2460,3 +2484,16 @@ loan lifetime when it is live and uses $emptyset$ otherwise.
 
 `ReorgEnd-MutableBorrow-Kill` gives back a fake mutable loan only when the loan it ends is
 visible to BC (a hidden loan is absent from the BC view, while a fake loan is not).
+
+Because we both have (recursive) ADTs and we allow moving values that contain loans,
+we may have cycles in the borrow graph. This means it can happen that a mutable loan
+lives _inside_ its corresponding mutable borrow. For this reason, ending mutable
+borrows has two cases. Either the mutable borrow and its corresponding loan are
+at disjoint paths, in which case we can apply `ReorgEnd-MutableBorrow-Kill` to
+move the borrowed value back to its original place. Or the loan is inside the
+borrow: we have a cycle, and we can't move the value back. When this happens,
+we use `ReorgEnd-MutableBorrow-Cyclic` to introduce a pair cyclic ended mutable
+borrow/cyclic ended mutable loan. It can happen that the cycle gets broken later:
+for instance, ending a mutable borrow can move the ended cyclic mutable loan outside of
+its borrow. When that happens, we use `ReorgEnd-CyclicMutableBorrow` to move the
+value where it belongs, discarding the cycle altogether.
