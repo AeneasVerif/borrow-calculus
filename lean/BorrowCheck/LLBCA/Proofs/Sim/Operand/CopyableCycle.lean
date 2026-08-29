@@ -25,7 +25,7 @@
 import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
 import BorrowCheck.LLBCA.Proofs.Sim.Moveable
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.BorrowDepOp
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
+import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 import BorrowCheck.BC.Proofs.CopyTransport
 
 set_option autoImplicit false

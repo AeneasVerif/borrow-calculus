@@ -88,9 +88,11 @@ CHECKS = [
         "severity": "error",
         "suffixes": (".lean", ".typ", ".py", ".md"),
         "line": lambda s: (
-            "two spaces after a period; use one" if re.search(r"\.  (?=[^ ])", s) else None
+            "two spaces after a period; use one"  # nit-ok: double-space
+            if re.search(r"\.  (?=[^ ])", s)  # nit-ok: double-space
+            else None
         ),
-        "fix": lambda s: re.sub(r"\.  (?=[^ ])", ". ", s),
+        "fix": lambda s: re.sub(r"\.  (?=[^ ])", ". ", s),  # nit-ok: double-space
     },
     {
         "name": "trailing-whitespace",

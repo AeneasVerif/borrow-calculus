@@ -1,5 +1,6 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Operand
 import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
+import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedNormalize
 import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
 import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 

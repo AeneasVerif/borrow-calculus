@@ -1,4 +1,5 @@
 import BorrowCheck.BC.Proofs.Subtyping
+import BorrowCheck.LLBCA.Env
 
 namespace BorrowCheck.LLBCA
 
@@ -129,5 +130,36 @@ theorem BC.Ctx.Le.kill_dead_reverse {Γ : LftCtx} {α : BC.Lifetime}
     · simpa [heq] using hdead
     · exact .mem (fun hlive =>
         hnot ⟨hlive, heq⟩)
+
+def UsableSharedLifetime (Γ : LftCtx)
+    (α : Option Lifetime) : Prop :=
+  ∃ α₀, BC.LftLive Γ α₀ ∧ BC.LftLe Γ (some α₀) α
+
+theorem UsableSharedLifetime.live_some
+    {Γ : LftCtx} (hΓ : LftCtxWellFormed Γ)
+    {α : Option Lifetime}
+    (husable : UsableSharedLifetime Γ α) :
+    ∃ β, α = some β ∧ BC.LftLive Γ β := by
+  obtain ⟨α₀, hα₀, hle⟩ := husable
+  cases α with
+  | none => exact (hΓ.not_le_none hα₀ hle).elim
+  | some β => exact ⟨β, rfl, hΓ.2 α₀ β hα₀ hle⟩
+
+theorem UsableSharedLifetime.not_dead
+    {Γ : LftCtx} (hΓ : LftCtxWellFormed Γ)
+    {α : Option Lifetime}
+    (husable : UsableSharedLifetime Γ α) :
+    ¬ BC.LftDead Γ α := by
+  obtain ⟨β, rfl, hβ⟩ :=
+    husable.live_some hΓ
+  exact fun hdead => hΓ.not_live_of_dead hdead hβ
+
+theorem UsableSharedLifetime.trans
+    {Γ : LftCtx} {α β : Option Lifetime}
+    (husable : UsableSharedLifetime Γ α)
+    (hle : BC.LftLe Γ α β) :
+    UsableSharedLifetime Γ β := by
+  obtain ⟨α₀, hα₀, hle₀⟩ := husable
+  exact ⟨α₀, hα₀, .trans hle₀ hle⟩
 
 end BorrowCheck.LLBCA
