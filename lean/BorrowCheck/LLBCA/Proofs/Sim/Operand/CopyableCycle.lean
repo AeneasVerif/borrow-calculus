@@ -2,12 +2,9 @@
   BorrowCheck.LLBCA.Proofs.Sim.Operand.CopyableCycle — **a cyclic mutable loan's
   BC view is never `BC.Copy`-able.**
 
-  This is what replaces the false `access_shared_cycleFreeRead` (S3).  That
-  statement claimed the value reached by `access_shared` can always be read at a
-  `cycle`-free path, which is refuted by `lean/witness/S3CounterWf.lean` and
-  `lean/witness/S3CounterBox.lean`.  Its only purpose was to refute the cyclic
-  mutable loan at six sites in `Value.exactCopy` and `Value.sharedCopy`, and the
-  refutation below does that directly, from `Env.BorrowDepAcyclic` instead.
+  This is what refutes the cyclic mutable loan at six sites in
+  `Value.exactCopy` and `Value.sharedCopy`, directly from
+  `Env.BorrowDepAcyclic`.
 
   The argument does **not** go through `BC.Copyable`: the step
   "`Subtype σ τ` + `Copy τ τ'` ⟹ `σ` is copyable" is *false* for `BC.Copyable`,
@@ -24,9 +21,6 @@
   `False`.  `Env.BorrowDepAcyclic` then bites: `BorrowDep-Loan` makes the cyclic
   pair depend on itself at `PathElems.derefCount Q`, which the invariant forces
   to be positive.
-
-  This module is the proof-tree port of `lean/witness/CopyCMLHiddenView.lean`,
-  which stays in place as the original evidence.
 -/
 import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
 import BorrowCheck.LLBCA.Proofs.Sim.Moveable

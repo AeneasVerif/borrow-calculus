@@ -448,10 +448,10 @@ private def BCValueChildSources
   | .tuple τs =>
       ∀ i (hi : i < τs.length),
         BCValueEndableSource D Δ Γ Alpha τs[i]
-  /- `BC.Value.Endable`'s mutable-borrow clause now recurses into the current
+  /- `BC.Value.Endable`'s mutable-borrow clause recurses into the current
      type *unconditionally*, so the child of a borrow always has a genuine
-     endable source; the former `∨ Γ' ⊢ τ_c ≤ τ_p` escape hatch is no longer
-     needed by any producer. -/
+     endable source and no `∨ Γ' ⊢ τ_c ≤ τ_p` escape hatch is needed by any
+     producer. -/
   | .mutBorrow _ _ τ_c =>
       BCValueEndableSource D Δ Γ Alpha τ_c
   | .shrBorrow _ _ => True
@@ -539,9 +539,9 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
 
 /-- **A type that is itself endable and live has endable-source children.**
 
-    This is the base of the development: it is the old `Subtype-Refl` case of
-    `BCValueEndableSource_childSources`, extracted now that reflexivity is no
-    longer a rule. -/
+    This is the base of the development: the case of
+    `BCValueEndableSource_childSources` where the type is its own endable
+    source. -/
 private theorem endable_live_childSources {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} (hD : D.WellFormed)
     {τ : BC.Value} (hwfS : BC.Value.WellFormed D Δ.toBC τ)
@@ -559,7 +559,7 @@ private theorem endable_live_childSources {Δ : TyVarCtx}
             BC.Values.EndableAll.get hend i hi,
             BC.Values.AllValidLifetimes.get hlive i hi⟩
       | mutBorrow α τ_p τ_c =>
-          /- The recursion into the current type is now unconditional, so the
+          /- The recursion into the current type is unconditional, so the
              `endable-source` disjunct is available whether or not the borrow is
              pending. -/
           simp only [BC.Value.Endable] at hend
@@ -1270,22 +1270,16 @@ private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
 /-! ### Carrying the endable evidence down a read
 
 Descending from a binding to an arbitrary environment position keeps
-`Value.EndableEvidence` alive at *every* construct.  It used to fail at a
-*pending* mutable borrow — `Value.Endable` reported only
-`HasType D Δ Γ' v_c τ_p` there and stopped — and the gap was patched by an
-auxiliary `Env.LoanFutureEndableSource` hypothesis about the borrow's matching
-loan, which was false as stated (see
-`reports/BLOCKERS-schedule-promise-endable.md`).
-
-Both endability predicates now recurse into the current value
-*unconditionally*, so the descent never needs the loan at all:
+`Value.EndableEvidence` alive at *every* construct, because both endability
+predicates recurse into the current value *unconditionally*.  The descent
+therefore never needs to consult a borrow's matching loan:
 
 * at a pending mutable borrow, `Value.Endable` yields `v_c.Endable` directly;
 * at a cyclic mutable borrow, whose retained value is invisible to BC, the
   stored current type `τ_c` carries the evidence and `Value.WellFormed` types
   the retained value at it.
 
-Correspondingly `BCValueChildSources`' mutable-borrow clause is now the plain
+Correspondingly `BCValueChildSources`' mutable-borrow clause is the plain
 `BCValueEndableSource τ_c`, with no `∨ Γ' ⊢ τ_c ≤ τ_p` escape hatch. -/
 
 private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
@@ -1439,8 +1433,8 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
       · cases hevidence with
         | endable heq hend =>
             subst_vars
-            /- `Value.Endable` now always carries the endability of the current
-               value, so the pending case no longer has to go through the
+            /- `Value.Endable` always carries the endability of the current
+               value, so the pending case does not have to go through the
                promised type. -/
             simp only [Value.Endable] at hend
             exact .endable rfl hend.2
@@ -1787,7 +1781,7 @@ private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
       `Γ∖Α ⊢ τ_p ≤ τ_f`.
 
     Composing the two inside `HasType` gives `Γ∖Α ⊢ v : τ_f`.  No induction over
-    the borrow graph is involved — that graph is cyclic and was deleted. -/
+    the borrow graph is involved — that graph is cyclic. -/
 private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
@@ -1866,12 +1860,12 @@ theorem Env.ReorgInvariant.ready_of_hardMutBorrowSet {Δ : TyVarCtx}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hne : (Ω.hardMutBorrowSetFor Alpha).Nonempty) :
     Env.HardReady D Δ Γ Alpha Ω := by
-  /- **No scheduling.**  Borrow-graph acyclicity — and with it the leaf search
-     `Env.BorrowAcyclic.exists_leaf` — was deleted: recursive ADTs make the
-     graph cyclic.  Any element of the nonempty set is taken instead: since
-     `Env.ReorgInvariant.end_mutBorrow` no longer demands that the retained
-     value be free of hard obligations, *every* hard mutable borrow is ready,
-     and progress comes from the cardinality of `Env.hardCount` alone. -/
+  /- **No scheduling.**  Recursive ADTs make the borrow graph cyclic, so there
+     is no acyclicity to search a leaf in.  Any element of the nonempty set is
+     taken instead: `Env.ReorgInvariant.end_mutBorrow` does not demand that the
+     retained value be free of hard obligations, so *every* hard mutable borrow
+     is ready, and progress comes from the cardinality of `Env.hardCount`
+     alone. -/
   obtain ⟨ℓ, hℓ⟩ := hne
   obtain ⟨π, α₀, α, τ_p, v, hborrow, hα₀⟩ :=
     Env.mem_hardMutBorrowSetFor.mp hℓ

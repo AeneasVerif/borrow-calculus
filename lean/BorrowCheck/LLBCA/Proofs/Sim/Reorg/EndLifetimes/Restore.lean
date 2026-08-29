@@ -239,19 +239,18 @@ private theorem BC.LftCtx.killSet_kill_pending
 /-- What the backward transport gives back to `ReorgEnd-MutableBorrow-Kill` and
     `ReorgEnd-VirtualMutableLoan`.
 
-    Two fields are gone since the campaign dropped the `NoHardPending` premise of
-    `Env.ReorgInvariant.end_mutBorrow`:
+    The transport reports a **hard-obligation bound** rather than
+    `value.NoHardPending Alpha` or `value.MutLoansLive Γ`:
 
-    * `value.MutLoansLive Γ` was **dead** — neither `end_mutBorrow` nor
-      `end_virtualMutLoan` ever used it;
-    * `value.NoHardPending Alpha` is no longer derivable for `end_mutBorrow`,
-      because a hard mutable borrow may legitimately retain a value that still
-      holds hard obligations (with the borrow graph cyclic there need not be a
-      hard borrow whose retained value is hard-free).
+    * `value.MutLoansLive Γ` would be dead weight — neither `end_mutBorrow` nor
+      `end_virtualMutLoan` has any use for it;
+    * `value.NoHardPending Alpha` is not derivable for `end_mutBorrow`, because
+      a hard mutable borrow may legitimately retain a value that still holds
+      hard obligations (with the borrow graph cyclic there need not be a hard
+      borrow whose retained value is hard-free).
 
-    In its place the transport reports the **hard-obligation bound**, which is
-    what `Env.ReorgInvariant.runHard`'s measure needs, and from which
-    `NoHardPending` still follows whenever the source has it. -/
+    The bound is what `Env.ReorgInvariant.runHard`'s measure needs, and
+    `NoHardPending` follows from it whenever the source has it. -/
 def RestoredSequence
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ Γ' : BC.LftCtx)
     (Ω : Env) (source : Value)
@@ -272,8 +271,8 @@ def RestoredSequence
     `deref`.
 
     This is the general path fact `Env.WellFormed.mlToMb`'s documentation refers
-    to.  Since recursive ADTs made the borrow graph possibly cyclic, `mlToMb` and
-    `mbToMl` no longer claim disjointness themselves; a consumer that needs to
+    to.  Recursive ADTs make the borrow graph possibly cyclic, so `mlToMb` and
+    `mbToMl` do not claim disjointness themselves; a consumer that needs to
     pick between `ReorgEnd-MutableBorrow-Kill` (disjoint) and
     `ReorgEnd-MutableBorrow-Cyclic` (nested) gets the two alternatives here. -/
 theorem EnvRead.mutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}

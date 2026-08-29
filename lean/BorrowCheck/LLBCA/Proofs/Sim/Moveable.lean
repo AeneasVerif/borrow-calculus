@@ -11,11 +11,10 @@ replacing the loan by a bottom, because a cyclic mutable loan stores no value.
 
 The proofs here are therefore organized in two layers:
 
-* a purely structural predicate `Value.StructMoveable`, which is the old
-  structural moveability extended with the certificate a cyclic mutable loan
-  needs (its lifetime is empty and its *base future type* sits below a moveable
-  BC type).  `Forgettable.structMoveable` and `hasType_structMoveable` establish
-  it, exactly as they used to establish the deleted `Value.isMoveable`;
+* a purely structural predicate `Value.StructMoveable`: structural moveability
+  extended with the certificate a cyclic mutable loan needs (its lifetime is
+  empty and its *base future type* sits below a moveable BC type).
+  `Forgettable.structMoveable` and `hasType_structMoveable` establish it;
 * the bridge `Value.StructMoveable.moveable`, which turns the structural
   predicate into the inductive judgement inside a well-formed environment.  Its
   cyclic-mutable-loan case is a well-founded recursion on
@@ -111,7 +110,8 @@ theorem LftCtxWellFormed.kill_eq_self {Γ : LftCtx}
 
 `Value.StructMoveable` is the structural reading of `Moveable`: it holds exactly
 when every loan reachable *inside the value* sits behind a borrow or a box, or
-carries the empty lifetime.  It is the old `Value.isMoveable`, plus the
+carries the empty lifetime.  It is the structural analogue of BC's
+`Value.isMoveable`, plus the
 certificate a cyclic mutable loan needs to justify the environment jump of
 `Moveable-CyclicMutableLoan`: its lifetime is empty, and its base future type —
 the type at which `Env.WellFormed.cmlToCmb` types the value parked in the

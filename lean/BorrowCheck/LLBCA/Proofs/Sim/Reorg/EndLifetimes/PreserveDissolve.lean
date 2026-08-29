@@ -7,7 +7,7 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveGiveBack
 `Env.ReorgInvariant.preserve_giveBack` (`PreserveGiveBack.lean`) is to
 `ReorgEnd-MutableBorrow-Kill`.  The two writes are literally the same values, so
 the local half is a close copy; the `sbToSl` field of `Env.WellFormed` is the
-one that differs — it is `Env.dissolve_sbToSl` (wave C2) instead of
+one that differs — it is `Env.dissolve_sbToSl` instead of
 `Env.SharedTransform.sbToSl`, and **no `Value.SharedTransform` or
 `Env.SharedTransform` is constructed anywhere on the dissolve path**.
 
@@ -48,7 +48,7 @@ private theorem dissolveFrozenOpt_not_dead
 
 /-- The local half of `preserve_dissolve`: the two writes preserve
     `bindingsWf`, `Endable` and `AnonDroppable`, and produce the two
-    `EndWriteData` bundles that wave C1's transports consume. -/
+    `EndWriteData` bundles that the invariant transports consume. -/
 theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}

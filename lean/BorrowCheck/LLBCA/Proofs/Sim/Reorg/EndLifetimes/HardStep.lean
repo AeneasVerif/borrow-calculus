@@ -418,8 +418,8 @@ def MutBorrowEndResult
       (lifetime = none ∧ EnvRead env π_l value)) ∧
     Env.AllValidLifetimes Γ env ∧
     /- The value written back is **not** claimed to be free of pending
-       lifetimes: since `Env.ReorgInvariant.end_mutBorrow` dropped its
-       `NoHardPending` premise, `Value.simpleEndRun` no longer applies to it.
+       lifetimes: `Env.ReorgInvariant.end_mutBorrow` carries no `NoHardPending`
+       premise, so `Value.simpleEndRun` does not apply to it.
        The global simple-end run of `reorganization_endLifetimes_sim` clears
        whatever is left. -/
     env.hardCount Alpha < Ω.hardCount Alpha ∧

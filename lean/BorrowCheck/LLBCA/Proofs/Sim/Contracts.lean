@@ -49,8 +49,7 @@ def CoreStmtSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (s : S
     `Env.SimInvariant` because the environment produced by an operand step is
     existentially bound here, and consumers that chain two operand evaluations
     (`rvU32Add_sim`, and `operand_sim_held`'s `Op-Tuple` case) need the
-    invariant for the *intermediate* environment.  See
-    `reports/report-acyc4-landing.md`. -/
+    invariant for the *intermediate* environment. -/
 def OpSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (op : Operand) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=

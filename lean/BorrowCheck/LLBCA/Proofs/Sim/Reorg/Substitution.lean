@@ -1376,9 +1376,10 @@ private theorem Values.Frozen.get
         | zero => exact h.1
         | succ i => exact ih h.2 i (by simpa using hi)
 
-/-- The LLBCα counterpart of `BCValueAllFrozenDeep.substLifetimes`. This
-    replaces the earlier syntactic-equality statement: `frozen_value` no longer
-    constrains bottom annotations, which `subst` does rewrite. -/
+/-- The LLBCα counterpart of `BCValueAllFrozenDeep.substLifetimes`.  It is stated
+    as a `Frozen`-preservation rather than a syntactic equality because
+    `frozen_value` puts no constraint on bottom annotations, which `subst` does
+    rewrite. -/
 private theorem Value.Frozen.substLifetimes
     {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {v : Value}
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
@@ -1739,7 +1740,7 @@ private theorem BC.Value.AllFrozen.substEquiv {Δ : TyVarCtx}
         .bot rfl rfl (.bot rfl hc),
         .bot rfl rfl (.bot rfl hc.symm)⟩
   | adt T αs τs ihs =>
-      -- `Subtype-Adt` no longer carries the declared arities (`𝒟[T]` is a
+      -- `Subtype-Adt` does not carry the declared arities (`𝒟[T]` is a
       -- total lookup), so the frozen lifetime arguments — which `σ` fixes —
       -- and the induction hypotheses on the type arguments are enough.
       simp only [BC.Value.AllFrozen] at hfrozen
@@ -1787,7 +1788,7 @@ private theorem BC.Value.AllFrozen.substEquiv {Δ : TyVarCtx}
           BC.SharedSubtypeV.of_both (harg j hj).2.2.2 (harg j hj).2.2.1
   | cons T n αs τs υs ihτ ihυ =>
       -- `Subtype-Cons` goes through `Subtype-Adt` on the type arguments and
-      -- compares the fields pointwise; both are now available.
+      -- compares the fields pointwise; the induction hypotheses supply both.
       simp only [BC.Value.AllFrozen] at hfrozen
       simp only [BC.Value.substLifetimes]
       have hαs : αs.map (fun α => α.map σ) = αs := by

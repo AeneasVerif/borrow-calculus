@@ -59,15 +59,6 @@ def Value.SharedBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         v_l P (.deref α₀) v' π' ∧
       SharedSubtypeVT D Δ Γ v' τ₀
 
-/-- Deprecated compatibility predicate. VML typing is a direct consequence of
-    `Value.WellFormed`; use `Value.WellFormed.vmlTyped` to query a reachable
-    virtual mutable loan. -/
-def Value.VmlTyped (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
-  ∀ {P : PathElems} {α₀ α : Lifetime} {w : Value}
-    {τ_f : BC.Value} {τs : List BC.Value},
-    Read v P (.virtualMutLoan α₀ α w τ_f τs) →
-    HasType D Δ (Γ.kill (some α₀)) w τ_f
-
 /-! ### Environment well-formedness (the simulation invariant)
 
 `Env.WellFormed D Δ Γ Ω` contains structural cross-value obligations;
@@ -222,22 +213,6 @@ def Env.AnonDroppable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) 
   ∀ {b : TypedBinder} {v : Value}, (b, v) ∈ Ω.bindings → b.binder = .anon →
     Forgettable D Δ Γ false v
 
-/-- Deprecated compatibility predicate. Use
-    `Env.WellFormed.vmlLinked` on the relevant environment read. -/
-def Env.VmlLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ {π : Path} {α₀ α : Lifetime} {v : Value}
-    {τ_f : BC.Value} {τs : List BC.Value},
-    EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs) →
-    BC.LftLe Γ (some α₀) (some α) ∧ subtypeSequence D Δ Γ τ_f τs
-
-/-- Deprecated compatibility predicate. Use
-    `Env.WellFormed.vmlTyped` on the relevant environment read. -/
-def Env.VmlTyped (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ {π : Path} {α₀ α : Lifetime} {v : Value}
-    {τ_f : BC.Value} {τs : List BC.Value},
-    EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs) →
-    HasType D Δ (Γ.kill (some α₀)) v τ_f
-
 theorem Value.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} (hwf : v.WellFormed D Δ Γ) :
     ∀ {P : PathElems} {α₀ α : Lifetime} {w : Value}
@@ -281,13 +256,6 @@ theorem Env.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hroot := hwf.bindingsWf p (List.mem_of_getElem? hp)
       rw [hvalue] at hroot
       exact hroot.vmlTyped hinner
-
-attribute [deprecated Value.WellFormed.vmlTyped (since := "2026-08-05")]
-  Value.VmlTyped
-attribute [deprecated Env.WellFormed.vmlLinked (since := "2026-08-05")]
-  Env.VmlLinked
-attribute [deprecated Env.WellFormed.vmlTyped (since := "2026-08-05")]
-  Env.VmlTyped
 
 /-! ### UNICITY, derived per-kind forms
 

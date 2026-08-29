@@ -1314,7 +1314,7 @@ theorem HasType.endLifetimesCtx {Δ : TyVarCtx}
     HasType D Δ Γ' v' τ' := by
   obtain ⟨τ_v, hto, hsub⟩ := hty
   have hwfτ_v : BC.Value.WellFormed D Δ.toBC τ_v := hto.toBC_eq ▸ hwfv.toBC
-  -- `End-Bottom` is no longer deterministic, so instead of picking an
+  -- `End-Bottom` is not deterministic, so instead of picking an
   -- arbitrary ending of `τ_v` we take the one the LLBCα ending already
   -- produced, namely `v'.toBC`
   have hendτ_v : τ_v.EndLifetimes D Alpha v'.toBC := by
@@ -1541,10 +1541,10 @@ private theorem BCValueAllFrozenDeep.endLifetimes
       intro _
       simp only [BCValueAllFrozenDeep]
 
-/-- The LLBCα counterpart: lifetime ending preserves `frozen_value`. This
-    replaces the earlier syntactic-equality statement, which the relaxed
-    `EndValue-Bottom-None` and `EndValue-Bottom-Some` rules invalidate: the
-    bottom annotation may be replaced by any compatible type. -/
+/-- The LLBCα counterpart: lifetime ending preserves `frozen_value`.  It is
+    stated as a `Frozen`-preservation rather than a syntactic equality because
+    `EndValue-Bottom-None` and `EndValue-Bottom-Some` let the bottom annotation
+    be replaced by any compatible type. -/
 private theorem Value.Frozen.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (havoid : ∀ α ∈ Γ.frozen, α ∉ Alpha) :

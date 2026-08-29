@@ -1172,8 +1172,8 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
           subst_vars
           /- `SharedSubtype-Cons`'s compatibility premise is transported along the
              two `EndValue` derivations by `BC.Compat.endLifetimes`, exactly as in
-             the `SharedSubtype-Adt` case; unlike the former subtyping header it
-             needs no `EndCtx`. -/
+             the `SharedSubtype-Adt` case; being a compatibility rather than a
+             subtyping header, it needs no `EndCtx`. -/
           exact .cons rfl rfl
             (BC.Compat.endLifetimes hD hcompat hwfv.2.1
               (BC.Value.EndLifetimes.adt rfl rfl hlenτ hendsτ)

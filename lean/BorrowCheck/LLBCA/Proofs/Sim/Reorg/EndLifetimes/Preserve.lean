@@ -345,7 +345,7 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
             simp at hhidden
         | false =>
             intro _
-            /- Both halves of the (now conjunctive) clause have to be produced:
+            /- Both halves of the conjunctive clause have to be produced:
                the give-back check, when the borrow is pending, and the
                unconditional recursion into the current value. -/
             have hsourceEnd := hsourceEndable rfl

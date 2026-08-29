@@ -71,11 +71,10 @@ theorem consAnonList_envRead_add {held : List Value} {Ω : Env} {i : Nat} {projs
 /-- Shift a place evaluation from the base environment into the held-prefixed
     one.
 
-    Before the cyclic rules this was `placeEval_mut_posShift`, which re-based a
-    `.mut` place evaluation to an *arbitrary* environment and position on the
-    grounds that it "never jumps".  `PlaceProj-CyclicMutableLoan` reads the
-    environment, so that is no longer true; the lemma is now a genuine
-    environment map, which is all its only caller needed. -/
+    This is a genuine environment map rather than a re-basing to an arbitrary
+    environment and position: `PlaceProj-CyclicMutableLoan` reads the
+    environment, so a `.mut` place evaluation is not environment-independent.
+    The map is all the only caller needs. -/
 theorem PlaceEval.consAnonListShift {Γ : LftCtx} {Ω : Env} {held : List Value}
     {v v' : Value} {P : BC.Projs} {π π' : Path} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :

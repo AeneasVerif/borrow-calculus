@@ -3,16 +3,15 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolveValue
 
 /-! # The shared layer of the transport family for `ReorgEnd-CyclicMutableBorrow`
 
-This module replaces, for the *dissolve*, the pair
+This module provides, for the *dissolve*, the counterpart of the pair
 `Value.SharedTransform` / `Env.SharedTransform` that the give-back uses.  It
 cannot reuse them: `Value.SharedTransform.placeDeref` is *provably*
-unsatisfiable at the dissolved cyclic mutable loan
-(`lean/witness/W5FixEvidence.lean`, `cml_no_placeEval_of_no_cmb`), because
+unsatisfiable at the dissolved cyclic mutable loan, because
 `PlaceProj-CyclicMutableLoan` needs the partner cyclic mutable borrow, which the
 dissolve has just destroyed.
 
-The replacement is built on the *total rewriting function* `Value.dissolveAt`
-(wave B, `DissolveValue.lean`).  Because it is a function, the two obligations
+The construction is built on the *total rewriting function* `Value.dissolveAt`
+(`DissolveValue.lean`).  Because it is a function, the two obligations
 that the give-back discharges with one combinator per constructor become one
 induction each. -/
 

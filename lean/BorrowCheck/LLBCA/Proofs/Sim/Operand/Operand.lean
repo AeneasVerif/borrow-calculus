@@ -1107,8 +1107,7 @@ private theorem BC.Values.AllValidLifetimes.get {Γ : LftCtx}
     `hclosed`/`hacyc` express the project's design intent that *"we should never
     have to directly copy a cyclic mutable loan"*: `Copy` has no rule whose
     source is a cyclic mutable loan and no environment to jump through, so
-    `SharedSubtype-CyclicMutableLoan` has to be *refuted* (see
-    `reports/BLOCKERS-cyclic-shared-access.md`, §"Second consumer").
+    `SharedSubtype-CyclicMutableLoan` has to be *refuted*.
     `sharedView_not_copyable` does that: a cyclic mutable loan's shared view is
     never `BC.Copy`-able, because the retained value of its partner cyclic
     mutable borrow would then have nothing behind an indirection, contradicting
@@ -1451,8 +1450,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
          counted invariant rule the case out instead: were the shared view
          copyable, the retained value of the loan's partner cyclic mutable
          borrow would have nothing behind an indirection, while `BorrowDep-Loan`
-         makes the pair depend on itself at a positive count.  See
-         `reports/BLOCKERS-cyclic-shared-access.md`, §"Second consumer". -/
+         makes the pair depend on itself at a positive count. -/
       subst hv
       exact (sharedView_not_copyable hwf hclosed hacyc hread hmem hshared halτ
         (copyable_of_copy hcp)).elim

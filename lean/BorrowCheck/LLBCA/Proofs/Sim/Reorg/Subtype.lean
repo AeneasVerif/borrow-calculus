@@ -2012,12 +2012,13 @@ theorem BindingRetargets.envRead_mutBorrow_origin_steps (hD : D.WellFormed) {Δ 
 
 /-! ### The merged UNICITY fields, and the cyclic pair
 
-Wave 6: `Env.WellFormed` no longer has per-kind unicity fields; `loanUnique`
-and `borrowUnique` range over arbitrary values through `Value.loanId` /
-`Value.mutBorrowId`.  Each is discharged by pulling both reads back to the
-source environment, applying the source field there, and pushing the resulting
-path equality forward with the per-kind `paths_eq` lemmas above; a *mixed* pair
-is refuted because the two source reads then sit at the same path. -/
+`Env.WellFormed`'s UNICITY fields `loanUnique` and `borrowUnique` range over
+arbitrary values through `Value.loanId` / `Value.mutBorrowId` rather than over
+one loan or borrow kind at a time.  Each is discharged by pulling both reads
+back to the source environment, applying the source field there, and pushing
+the resulting path equality forward with the per-kind `paths_eq` lemmas above; a
+*mixed* pair is refuted because the two source reads then sit at the same
+path. -/
 
 /-- Which of the three loan constructors a value is, or `0`.  Used only to
     refute the *mixed* alternatives of the merged UNICITY fields. -/

@@ -17,8 +17,8 @@
 
   `Forgettable.of_subtype` recurses structurally on the subtyping derivation,
   through `Subtype.rec` — plain structural recursion, with no measure on the
-  compared values.  That matters because `Subtype-Adt-Struct` (deleted for a
-  while, now a rule again) unfolds a structure into `𝒟`'s declared field types,
+  compared values.  That matters because `Subtype-Adt-Struct` unfolds a
+  structure into `𝒟`'s declared field types,
   which a declaration such as `struct T⟨X⟩ { (X, X, X) }` makes strictly larger
   than the ADT value they came from; recursing on the derivation instead
   sidesteps that entirely.  Notably `Subtype-Adt-Struct` costs nothing here:
@@ -72,8 +72,8 @@ set_option maxHeartbeats 2000000 in
 `Subtype-SharedBorrow-Dead-Right` and `Subtype-MutableLoan-Right` each carry a
 `Forgettable` premise on their *source*, and `Forgettable-MutableBorrow` and
 `-MutableBorrow-Endable` carry a subtyping premise between the borrow's current
-and promise types.  The latter is what used to make this statement mutually
-recursive with transitivity; `Subtype-Trans` now discharges it directly. -/
+and promise types.  `Subtype-Trans` discharges the latter directly, so this
+statement is not mutually recursive with transitivity. -/
 theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {inside : Bool} {a b : Value}
     (hD : D.WellFormed) (hwa : a.WellFormed D Δ)

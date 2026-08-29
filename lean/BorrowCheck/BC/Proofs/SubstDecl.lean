@@ -1024,7 +1024,7 @@ structure SubstWfOk (D : DeclCtx) (T_d : TypeDecl) (Δ : TyVarCtx)
 /-- **Two instantiations of the same declared type are compatible** as soon as
 the type arguments have the same shapes.
 
-This is the `Compat` companion of `Value.shape_substDecl`: shapes alone no longer
+This is the `Compat` companion of `Value.shape_substDecl`: shapes alone do not
 give compatibility (`Compat.ofShape` needs well-formedness), but both
 instantiations of a *declared* type are well formed by
 `Value.WellFormed.substDecl`, which supplies exactly the missing premises. -/

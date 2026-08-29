@@ -898,14 +898,14 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       cases hshared with
       | var hv hτ hcontains => cases hv
       | cyclicMutLoan hsource hmem hview =>
-          /- RESOLVED (was wave 3 §3.1).  `SharedSubtype-CyclicMutableLoan` no
-             longer constrains the view's lifetime: a cyclic loan's *initial*
-             lifetime — the analogue of an `ML`'s `α₀` — is the lifetime of a
-             borrow that has already ended, hence dead, hence below every `β`.
-             With the premise gone the view set no longer depends on the
-             current `α`, so raising it by `Subtype-CyclicMutableLoan` preserves
-             every view and the branch is a verbatim transposition of the
-             concrete `Subtype-MutableLoan` one. -/
+          /- `SharedSubtype-CyclicMutableLoan` puts no constraint on the view's
+             lifetime: a cyclic loan's *initial* lifetime — the analogue of an
+             `ML`'s `α₀` — is the lifetime of a borrow that has already ended,
+             hence dead, hence below every `β`.  With no such premise the view
+             set does not depend on the current `α`, so raising it by
+             `Subtype-CyclicMutableLoan` preserves every view and the branch is
+             a verbatim transposition of the concrete `Subtype-MutableLoan`
+             one. -/
           injection hsource
           subst_vars
           obtain ⟨suffix, rfl⟩ := hprefix
@@ -1875,7 +1875,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           · /- Exactly as in the `SharedSubtype-Adt` case above: `Subtype-Adt`
                moves the value's ADT arguments from `ᾱ τ̄` to `ᾱ' τ̄'`, while
                `SharedSubtype-Cons`'s header is stated at `ᾱ τ̄`.  Both this
-               header and `Subtype-Adt`'s BC premise are now compatibilities,
+               header and `Subtype-Adt`'s BC premise are compatibilities,
                and compatibility is symmetric and transitive, so the span
                `ᾱ' τ̄' ← ᾱ τ̄ → ᾱ'✝ τ̄'✝` completes.  An ordering header does not
                complete it -- witness: a covariant `struct S⟨'a⟩ { f : &'a u32 }` with two

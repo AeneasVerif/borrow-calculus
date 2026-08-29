@@ -2,9 +2,9 @@
   BorrowCheck.LLBCA.Proofs.Sim.Operand.BorrowDepOp — preservation of the counted
   borrow-dependency invariant `Env.BorrowDepAcyclic` across operand evaluation.
 
-  This is the cyclic-aware, *counted* successor of the `EvalOp` part of the
-  pre-`4c4a1d5` `Proofs/Sim/Assign/Acyclic.lean`, which maintained the strictly
-  stronger uncounted `Env.BorrowAcyclic`.
+  The invariant maintained here is the *counted* one: cyclic mutable pairs make
+  outright acyclicity of the borrow-dependency graph unattainable, so what is
+  preserved is that every cycle crosses a dereference.
 
   Only `Op-Move` has real content: its `⊥`-write both removes a subtree from the
   environment and relocates the moved value to a fresh anonymous binding.
@@ -16,7 +16,7 @@
   direct edge of the pre-state whose *inner* path `P` is literally the same
   list, so `PathElems.derefCount P` — and hence the edge's count — is unchanged.
   No case decreases a count, which is what `Env.BorrowDepAcyclic.of_direct_origin`
-  needs.  See `reports/report-acyc4-landing.md` for the case-by-case analysis.
+  needs.
 -/
 import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
 import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc

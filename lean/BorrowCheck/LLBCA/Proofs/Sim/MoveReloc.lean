@@ -724,7 +724,7 @@ theorem MutRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
 
     `PlaceProj-CyclicMutableLoan` jumps to the content of the matching cyclic
     mutable borrow and carries no capability guard, so the unconditional
-    root-locality statement is false (wave 3, §3.3).  The jump is however always
+    root-locality statement is false.  The jump is however always
     *visible in the resulting path*: the recursive evaluation restarts at
     `π_b ++ [cycle]`, so `cycle` occurs in `π'`.  Callers whose path is the
     image `ι(Π)` of a BC path discharge the second disjunct with

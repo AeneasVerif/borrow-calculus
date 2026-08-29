@@ -253,8 +253,8 @@ inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value
       -- building a constructor application is one of the rules that
       -- *establishes* declaredness, hence the membership premise
       D.Mem T →
-      -- and `n` is a real constructor index (this used to be implied by the
-      -- partial `fieldTypes` lookup below)
+      -- and `n` is a real constructor index, which the *total* `fieldTypes`
+      -- lookup below does not imply on its own
       n < (D.lookup T).constructors.length →
       -- the arguments have the arity declared for `T`, so that the
       -- instantiation `σ` below really substitutes every binder

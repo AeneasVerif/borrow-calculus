@@ -436,9 +436,10 @@ The `placeDeref`-free part of `Value.SharedTransform`, for `Value.dissolveAt`.
 
 It cannot be a `Value.SharedTransform`: at the dissolved cyclic mutable loan
 the `placeDeref` field quantifies over *all* environments and asks for a place
-evaluation of the rewritten value wherever the loan had one, and
-`cml_no_placeEval_of_no_cmb` (`lean/witness/W5FixEvidence.lean`) shows there is
-none once the partner borrow is gone.  So none of the
+evaluation of the rewritten value wherever the loan had one, and there is
+none once the partner borrow is gone: `PlaceProj-CyclicMutableLoan` is the only
+rule that enters a cyclic mutable loan, and it needs the partner borrow.  So
+none of the
 `Value.SharedTransform.{var,box,tuple,adt,…}` combinators applies here and the
 bundle is proved from scratch. -/
 

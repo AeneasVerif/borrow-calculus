@@ -428,7 +428,7 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
       -- The declared field types are instantiated at the *current* arguments,
       -- and `TypeDecl.fieldTypes_endLifetimes` says instantiation commutes
       -- with ending. No bottom-freedom condition is needed: `End-Bottom` may
-      -- now replace a bottom annotation by any compatible type, and
+      -- replace a bottom annotation by any compatible type, and
       -- instantiation preserves the layout.
       subst he₀
       subst he₁

@@ -10,8 +10,8 @@ This file proves the "warming up" properties of the BC subtyping judgement:
 * `Subtype.toCompat` — subtyping implies compatibility;
 * `Subtype.refl'` — subtyping is reflexive;
 * `Subtype.adt_arity` and `Subtype.box_right_peel` — inverting a derivation
-  whose target has a known shape, which `Subtype-Trans` no longer lets a single
-  rule decide.
+  whose target has a known shape, which `Subtype-Trans` prevents a single
+  rule from deciding.
 -/
 
 namespace BorrowCheck.BC
@@ -276,7 +276,7 @@ theorem TypeDecl.fieldTypes_shape {T_d : TypeDecl} {n : Nat}
 together with the lifetime- and type-argument arities.
 
 `Subtype-Trans` lets an ADT-to-ADT comparison run through an arbitrary
-intermediate value, so the arities can no longer be read off a single rule.
+intermediate value, so the arities cannot be read off a single rule.
 This is the invariant that survives the whole derivation instead: whenever the
 *target* of a subtyping step has an ADT identity, so does its source, and they
 agree (`Subtype.adtArity_target`). -/
@@ -1804,13 +1804,13 @@ theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a
 /-! ### Inverting subtyping through dead loans
 
 `Subtype-Trans` lets a derivation run through arbitrary intermediate values, so a
-target of a given shape no longer pins down the shape of the source by a single
+target of a given shape does not pin down the shape of the source by a single
 rule.  What survives is: the source reduces to that shape after *peeling dead
 loans*.  `DeadLoanPeel` names that reduction and `Subtype.box_right_peel` is the
 resulting inversion principle for a boxed target — the transitivity-stable
-replacement for a bare `cases` on the derivation.  It has no consumer inside BC;
-it is the shape the LLBCα inversions in `LLBCA.Proofs.Sim.TypeInversion` have to
-be rebuilt on. -/
+alternative to a bare `cases` on the derivation.  It has no consumer inside BC;
+it is the shape the LLBCα inversions in `LLBCA.Proofs.Sim.TypeInversion` are
+built on. -/
 
 /-- `DeadLoanPeel Γ v w`: `w` is `v` with some prefix of mutable and shared loan
     wrappers removed, all of whose lifetimes are dead in `Γ`. -/

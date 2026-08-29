@@ -1714,8 +1714,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
          mutable loan as `shrBorrow (some β) τ` are impossible; the sixth,
          `SharedSubtype-MutableLoan-Dead-Left`, forces the
          `PlaceProj-CyclicMutableLoan` jump and there is no measure that pays
-         for it here (this judgement has no BC access to shrink).  See
-         `reports/report-cyclic-w7.md` §2. -/
+         for it here (this judgement has no BC access to shrink). -/
       subst hv
       rcases hshared.mutLoan_source_inv with
         ⟨_, _, hσ, _⟩ | ⟨_, _, hσ, _⟩ | ⟨_, hσ⟩ |

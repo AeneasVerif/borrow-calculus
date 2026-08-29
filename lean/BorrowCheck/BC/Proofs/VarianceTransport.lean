@@ -184,7 +184,7 @@ theorem SubstHdr.shape {Γ : LftCtx} {T_d : TypeDecl}
 /-- **Two instantiations of the same declared type are compatible.**  This is the
     `Compat` companion of `SubstHdr.shape`: since the `Compat` rules compare a
     constructor application against the field types its declaration prescribes,
-    shape equality alone no longer suffices — well-formedness of the declared
+    shape equality alone does not suffice — well-formedness of the declared
     type supplies the missing premises. -/
 theorem SubstHdr.compat {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
@@ -349,7 +349,7 @@ theorem WfVariance.cons_inv {shared p} {T_d : TypeDecl} {U : String} {n : Nat}
 
 /-! ### The same inversions, bundled with well-formedness
 
-`Compat` no longer follows from shape equality alone, so the transport
+`Compat` does not follow from shape equality alone, so the transport
 inductions below must carry the well-formedness of the declared type they walk
 down.  `WfDeclTy` bundles the two, and these are the inversions at each head. -/
 
@@ -557,7 +557,7 @@ theorem WfVariance.substDecl_wf {T_d U_d : TypeDecl} {p : Variance} {U : String}
       intro hb
       /- `WfVariance-SharedLoan-Shared` puts no condition on the loan's lifetime,
          so its boundedness has to come from the hypothesis: without it the
-         substituted lifetime could be `∅`, for which the rule no longer applies. -/
+         substituted lifetime could be `∅`, for which the rule does not apply. -/
       have hα := hb α (by simp [Value.allLifetimes])
       obtain ⟨i, hi, hname⟩ := TypeDecl.exists_binder_of_mem_boundLifetimes hα
       subst hname
@@ -726,7 +726,7 @@ theorem WfVariance.substDecl_wf_gen {T_d U_d : TypeDecl} {p : Variance} {U : Str
       intro hb
       /- `WfVariance-SharedLoan-Shared` puts no condition on the loan's lifetime,
          so its boundedness has to come from the hypothesis: without it the
-         substituted lifetime could be `∅`, for which the rule no longer applies. -/
+         substituted lifetime could be `∅`, for which the rule does not apply. -/
       have hα := hb α (by simp [Value.allLifetimes])
       obtain ⟨i, hi, hname⟩ := TypeDecl.exists_binder_of_mem_boundLifetimes hα
       subst hname

@@ -529,9 +529,9 @@ theorem Subtype.antiLoanSet {Δ : TyVarCtx} {Γ : LftCtx} {Λ Λ' : Finset LoanI
     because `Γ ⊢ dead(α)`, and `ToBc-MutLoan-Hidden` then converts the result to
     the bare appended view, so the resulting BC image is exactly `τ'`.
 
-    This replaces the `MutLoansLive` precondition that the backward transport
-    used to need: instead of ruling out a BC step that drops a loan wrapper, the
-    transport now answers it by hiding the loan. -/
+    This is what lets the backward transport dispense with a `MutLoansLive`
+    precondition: instead of ruling out a BC step that drops a loan wrapper, the
+    transport answers it by hiding the loan. -/
 private theorem hideMutLoanStep {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {Λ : Finset LoanId} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ τ_f τ' : BC.Value} {τs : List BC.Value}
@@ -928,12 +928,11 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   omega
               | cyclicMutLoanVisible hv htype => simp at htype
               | cyclicMutBorrow hv htype =>
-                  /- RESOLVED (was wave 3 §3.2).  A cyclic mutable borrow now
-                     carries its own — necessarily dead — lifetime, so BC's
-                     `Subtype-MutableBorrow` step is mirrored **in place** by
-                     `Subtype-CyclicMutableBorrow`.  No `deadMutBorrow` wrapper
-                     is needed, hence no `Forgettable` premise and no
-                     `τ_c ≤ τ_p` obligation. -/
+                  /- A cyclic mutable borrow carries its own — necessarily dead
+                     — lifetime, so BC's `Subtype-MutableBorrow` step is
+                     mirrored **in place** by `Subtype-CyclicMutableBorrow`.  No
+                     `deadMutBorrow` wrapper is needed, hence no `Forgettable`
+                     premise and no `τ_c ≤ τ_p` obligation. -/
                   injection htype with hαeq hpeq hceq
                   subst hαeq
                   subst hpeq
@@ -1898,8 +1897,8 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   /- BC applied `Subtype-MutableLoan-Dead-Left`, so the loan's
                      current lifetime is dead: `Subtype-MutableLoan` may hide the
                      loan, and `ToBc-MutLoan-Hidden` then makes its BC image the
-                     bare target type. This is the case the `MutLoansLive`
-                     precondition used to rule out by contradiction. -/
+                     bare target type. This is the case a `MutLoansLive`
+                     precondition would have to rule out by contradiction. -/
                   injection htype
                   subst_vars
                   obtain ⟨hsubV, hto', hwf', hvalid'⟩ :=

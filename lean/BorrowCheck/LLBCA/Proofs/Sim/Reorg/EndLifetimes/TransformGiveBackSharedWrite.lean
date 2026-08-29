@@ -1460,7 +1460,7 @@ private theorem Value.SharedTransform.adt_sharedView {Δ : TyVarCtx}
   | adt hsource hτv hcompat hidx hm hfield hlen hcomponents =>
       injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
-      /- `SharedSubtype-Adt` now constrains the field values, so the replaced
+      /- `SharedSubtype-Adt` constrains the field values, so the replaced
          field has to be transported like the `SharedSubtype-Cons` case below. -/
       refine .adt rfl hτv hcompat hidx hm hfield (by simpa using hlen)
         (fun j hj hj' => ?_)
@@ -1808,7 +1808,7 @@ private theorem Value.SharedTransform.adts_sharedView {Δ : TyVarCtx}
   | adt hsource hτv hcompat hidx hm hfield hτlen hviews =>
       injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
-      /- `SharedSubtype-Adt` now constrains the field values, so each field is
+      /- `SharedSubtype-Adt` constrains the field values, so each field is
          transported exactly as in the `SharedSubtype-Cons` case below. -/
       exact .adt rfl hτv hcompat hidx hm hfield (by omega)
         (fun i hiTarget hiField => by

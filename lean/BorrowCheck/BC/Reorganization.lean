@@ -371,7 +371,7 @@ def AdtLftPending (Alpha : Finset Lifetime)
     to `∅ ≤ ∅`.  `BorrowCheck/BC/Proofs/Counterexamples.lean` proves that
     `AdtLftForgettable` holds at an instantiation this condition rejects.
 
-    This subsumes the earlier, weaker reading — "if a constraint's longer
+    This subsumes the weaker reading — "if a constraint's longer
     lifetime must end then `Γ` knows the shorter one is below it" — because
     `σ(c.longer)` is always one of the `α?⃗`, so a pending `σ(c.longer)` fires
     the guard.  Transitive chains are covered a second way too:

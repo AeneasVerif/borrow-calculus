@@ -980,7 +980,7 @@ theorem AdtRel.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T : String}
 /-- **Inverting a subtyping step at an ADT header.**
 
 `Subtype-Trans` lets a derivation between two ADTs run through arbitrary
-intermediate values, so the variance premises can no longer be read off a single
+intermediate values, so the variance premises cannot be read off a single
 rule.  They are recovered from this invariant instead: whenever the *target* of a
 derivation exposes an ADT header, so does its source, and the two headers are
 related by the premises of `Subtype-Adt`.

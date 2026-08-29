@@ -386,9 +386,8 @@ def TypeDecl.boundTyVarCtx (T_d : TypeDecl) : TyVarCtx :=
   { names := { a | a ∈ T_d.boundTypeVars }, constraints := ∅ }
 
 /-- A declaration has *well-formed constructors* when every declared field of
-    every constructor is well formed at the binders of the declaration.  This
-    replaces the former `WellTyped` judgement: the conditions it checked are
-    exactly those of `Value.WellFormed`. -/
+    every constructor is well formed at the binders of the declaration:
+    the conditions to check are exactly those of `Value.WellFormed`. -/
 def TypeDecl.WellFormedCtors (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   ∀ C ∈ T_d.constructors, ∀ i (hi : i < C.fields.length),
     C.fields[i].WellFormed D T_d.boundTyVarCtx

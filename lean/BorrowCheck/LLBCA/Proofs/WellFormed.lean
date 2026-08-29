@@ -75,7 +75,8 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value → 
       BC.LftDead Γ β ∧
       /- Subtyping, not mere compatibility: `Subtype-CyclicMutableBorrow` moves
          `τ_c` covariantly and leaves `v` alone, so `v.toBC ≤ τ_c ≤ τ'_c`
-         survives the step.  Note this subsumes the former `CompatType`. -/
+         survives the step.  Note this subsumes the `CompatType` conjunct that
+         the mutable-borrow clause above carries. -/
       HasType D Δ Γ v τ_c ∧
       v.WellFormed D Δ Γ ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c

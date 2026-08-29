@@ -2,15 +2,17 @@
   BorrowCheck.LLBCA.Proofs.Sim.BorrowDep — the *counted* borrow-dependency
   judgement and the acyclicity invariant built on it.
 
-  This is the cyclic-aware successor of the `DirectBorrowDep` / `BorrowDep` /
-  `Env.BorrowAcyclic` triple that lived in `Proofs/Sim/Invariant.lean` before
-  commit `4c4a1d5` ("Start adding cyclic ended mutable borrows and loans").
+  The combination of supporting recursive ADTs *and* allowing to move values
+  that contain loans can lead to cycles in the mutable borrow graph (there
+  are also cycles in the shared borrow graph, but these don't even need
+  recursive ADTs), hence the cyclic ended mutable borrows and loans. We track
+  the fact that such cycles need to go through at least one dereference (that is:
+  there can be cycles, but they can not create values that live on the stack and have
+  an infinite size - we need this for instance for the copy judgement, to prove
+  there does not exist copyable values of an infinite size).
 
-  The old relation was uncounted and the invariant was "the borrow-dependency
-  graph has no cycle at all".  Cyclic mutable borrows make that false by
-  design: `ReorgEnd-MutableBorrow-Cyclic` creates a pair whose loan sits inside
-  its own borrow, which *is* a cycle.  The counted relation replaces it by the
-  weaker statement that **every cycle must go through a dereference**.
+  For instance, the following is possible: `CMB l (SL l' (Box (CML l)))`, but
+  the following is not: `CMB l (SL l' (CML l))`.
 
   Everything here is proof-layer machinery: it is used only to state and prove
   simulation theorems, never by the definition layer.
@@ -201,8 +203,7 @@ theorem source_mem {Ω : Env} {ℓ ℓ' : LoanId} {n : Nat}
   | trans _ _ _ ih _ => exact ih
 
 /-- Transport a dependency along a map that sends every *direct* edge of `Ω'` to
-    a dependency of `Ω` at the same count.  This is the counted analogue of the
-    old `BorrowDep.map_direct_acyclic`. -/
+    a dependency of `Ω` at the same count. -/
 theorem map_direct {Ω Ω' : Env}
     (hmap : ∀ {ℓ ℓ' : LoanId} {n : Nat},
       DirectBorrowDep Ω' ℓ ℓ' n → BorrowDep Ω ℓ ℓ' n) :
@@ -219,15 +220,14 @@ end BorrowDep
 /-- `Env.BorrowDepAcyclic Ω`: **every cycle of the borrow-dependency graph goes
     through at least one dereference**.
 
-    This replaces the pre-`4c4a1d5` `Env.BorrowAcyclic`, which forbade cycles
-    outright and is falsified by the cyclic mutable pairs that
-    `ReorgEnd-MutableBorrow-Cyclic` creates.  The name records what it now says:
-    it is acyclicity *of the zero-distance sub-graph* of `BorrowDep`, not of
-    `BorrowDep` itself.
+    Forbidding cycles outright would be falsified by the cyclic mutable pairs
+    that `ReorgEnd-MutableBorrow-Cyclic` creates.  The name records what the
+    predicate says: it is acyclicity *of the zero-distance sub-graph* of
+    `BorrowDep`, not of `BorrowDep` itself.
 
-    Unlike the old definition there is no `ℓ ∈ Ω.loanSet` guard: it was needed
-    only to make `Env.BorrowAcyclic` provable for identifiers absent from `Ω`,
-    and `BorrowDep.source_mem` supplies it wherever it is wanted. -/
+    There is no `ℓ ∈ Ω.loanSet` guard: such a guard would only serve to make the
+    statement provable for identifiers absent from `Ω`, and
+    `BorrowDep.source_mem` supplies that membership wherever it is wanted. -/
 def Env.BorrowDepAcyclic (Ω : Env) : Prop :=
   ∀ {ℓ : LoanId} {n : Nat}, BorrowDep Ω ℓ ℓ n → 0 < n
 
@@ -238,15 +238,14 @@ theorem Env.BorrowDepAcyclic.not_self_zero {Ω : Env}
   absurd (h hdep) (by simp)
 
 /-- The zero-distance sub-relation is transitive; with `not_self_zero` it is
-    therefore a strict partial order, which is what the replacement for the old
-    `Env.BorrowAcyclic.exists_leaf` needs. -/
+    therefore a strict partial order, which is what makes a repeated jump
+    target impossible in the shared-access termination measure below. -/
 theorem BorrowDep.zero_trans {Ω : Env} {ℓ ℓ'' ℓ' : LoanId}
     (h₀ : BorrowDep Ω ℓ ℓ'' 0) (h₁ : BorrowDep Ω ℓ'' ℓ' 0) :
     BorrowDep Ω ℓ ℓ' 0 :=
   .trans (by simp) h₀ h₁
 
-/-- Monotonicity/transport of the invariant, in the shape of the old
-    `Env.BorrowAcyclic.of_direct_origin`: if every direct edge of `Ω'` is
+/-- Monotonicity/transport of the invariant: if every direct edge of `Ω'` is
     already a dependency of `Ω` **at the same count**, then `Ω'` inherits the
     invariant from `Ω`. -/
 theorem Env.BorrowDepAcyclic.of_direct_origin {Ω Ω' : Env}
@@ -256,18 +255,18 @@ theorem Env.BorrowDepAcyclic.of_direct_origin {Ω Ω' : Env}
     Ω'.BorrowDepAcyclic :=
   fun hcycle => hacyc (BorrowDep.map_direct hmap hcycle)
 
-/-! ### Criterion 1: the blocker witness is excluded
+/-! ### Excluding the degenerate self-referential borrow
 
 `x ↦ CMB ℓ ∅ (τ_p | τ_c) (CML true ℓ ∅ τ_f [])` — a cyclic mutable borrow whose
 retained value *is* its own partner cyclic mutable loan, with no dereference in
-between.  This is the configuration of
-`reports/BLOCKERS-cyclic-shared-access.md` that satisfies every current
-invariant and defeats every measure. -/
+between.  This configuration satisfies every other invariant and defeats every
+measure that does not count indirections, so ruling it out is the first thing
+`Env.BorrowDepAcyclic` is asked to do. -/
 
 /-- Any environment that reads a cyclic mutable borrow whose retained value is
     immediately its own cyclic mutable loan exhibits a zero-distance
     self-dependency. -/
-theorem BorrowDep.of_blocker_witness {Ω : Env} {π : Path} {ℓ : LoanId}
+theorem BorrowDep.of_selfLoan_nil {Ω : Env} {π : Path} {ℓ : LoanId}
     {vis : Bool} {β α : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
     {τs : List BC.Value}
     (hread : EnvRead Ω π
@@ -275,22 +274,23 @@ theorem BorrowDep.of_blocker_witness {Ω : Env} {π : Path} {ℓ : LoanId}
     BorrowDep Ω ℓ ℓ 0 :=
   by simpa using BorrowDep.loan (P := []) hread rfl (Read.base rfl rfl) rfl
 
-/-- Criterion 1 of the design: `Env.BorrowDepAcyclic` rules the blocker witness
-    out. -/
-theorem Env.BorrowDepAcyclic.not_blocker_witness {Ω : Env}
+/-- `Env.BorrowDepAcyclic` rules out a cyclic mutable borrow whose retained
+    value is immediately its own cyclic mutable loan. -/
+theorem Env.BorrowDepAcyclic.not_selfLoan_nil {Ω : Env}
     (hacyc : Ω.BorrowDepAcyclic) {π : Path} {ℓ : LoanId}
     {vis : Bool} {β α : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
     {τs : List BC.Value}
     (hread : EnvRead Ω π
       (.cyclicMutBorrow ℓ β τ_p τ_c (.cyclicMutLoan vis ℓ α τ_f τs))) :
     False :=
-  hacyc.not_self_zero (BorrowDep.of_blocker_witness hread)
+  hacyc.not_self_zero (BorrowDep.of_selfLoan_nil hread)
 
 /-- The same exclusion stated on the *pre-state* of
     `ReorgEnd-MutableBorrow-Cyclic`: a live mutable borrow whose pointee is
     immediately its own mutable loan.  Firing the rule on this configuration is
-    exactly what would manufacture the blocker witness, so excluding it is what
-    makes the invariant inherited rather than re-established. -/
+    exactly what would manufacture the degenerate self-referential borrow above,
+    so excluding it is what makes the invariant inherited rather than
+    re-established. -/
 theorem Env.BorrowDepAcyclic.not_degenerate_selfLoan {Ω : Env}
     (hacyc : Ω.BorrowDepAcyclic) {π : Path} {ℓ : LoanId} {vis : Bool}
     {α₀ α_l : Lifetime} {α : Option Lifetime} {τ_p τ_f : BC.Value}
