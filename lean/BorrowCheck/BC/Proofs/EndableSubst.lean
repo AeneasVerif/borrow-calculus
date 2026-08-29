@@ -381,7 +381,7 @@ theorem TyVarForget.tyArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         C.vars[j]? = some (some inside_j) → Forgettable D Δ Γ inside_j τs[j])
     {a : String} {b : Bool} (hb : TyVarForget T_d.tyVarCtx a b) :
     Forgettable D Δ Γ b ((T_d.tyArg τs a).getD (.var a)) := by
-  simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_setOf_eq] at hb
+  simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hb
   rcases hb with ⟨i, hi, C, _, hmove⟩ | ⟨i, hi, C, inside, hforget, hvar, heq⟩
   · exact absurd hmove.2 (by simp)
   · simp only [TyVarConstraint.mk.injEq, TyVarCapability.forget.injEq] at heq

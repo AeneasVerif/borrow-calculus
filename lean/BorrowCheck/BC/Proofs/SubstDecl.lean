@@ -888,7 +888,7 @@ theorem Value.WellFormed.substDecl {D : DeclCtx} (hD : D.WellFormed)
       -- succeeds; instantiation then replaces it by one of the arguments, whose
       -- well-formedness is the hypothesis `hargs`.
       rw [Value.WellFormed.var_iff] at hv
-      simp only [TypeDecl.boundTyVarCtx, Set.mem_setOf_eq,
+      simp only [TypeDecl.boundTyVarCtx, Set.mem_ofPred_eq,
         TypeDecl.boundTypeVars, List.mem_toFinset, List.mem_map] at hv
       obtain ⟨b, hb, rfl⟩ := hv
       simp only [Value.substDecl, TypeDecl.tyArg]

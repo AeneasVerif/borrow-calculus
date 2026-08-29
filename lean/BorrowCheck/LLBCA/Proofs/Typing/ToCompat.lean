@@ -525,7 +525,7 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx}
   | var hv hτ hcontains =>
       intro _
       subst_vars
-      simpa only [BC.Value.WellFormed.var_iff, TyVarCtx.toBC, Set.mem_setOf_eq]
+      simpa only [BC.Value.WellFormed.var_iff, TyVarCtx.toBC, Set.mem_ofPred_eq]
         using hcontains
   | tuple hv hτ hlen hsubs ih =>
       intro hwf

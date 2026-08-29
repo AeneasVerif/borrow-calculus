@@ -93,7 +93,7 @@ theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
     hwfT.2.2.2.1.1 C hmove _ hctor f hf
   refine Value.isMoveable_substDecl hlen ?_ f hdecl
   intro j hj hjmove hj'
-  simp only [TyVarMove, TypeDecl.tyVarCtx, Set.mem_setOf_eq] at hjmove
+  simp only [TyVarMove, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hjmove
   rcases hjmove with ⟨i, hi, C', hmove', hC', heq⟩ | ⟨_, _, _, _, _, _, heq⟩
   · injection heq with hname _
     rw [hmove] at hmove'

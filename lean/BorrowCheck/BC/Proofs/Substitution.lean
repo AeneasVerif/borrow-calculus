@@ -24,7 +24,7 @@ one of the declaration's binders, and we can name its index. -/
 theorem TyVarMove.tyVarCtx_index {T_d : TypeDecl} {a : String}
     (h : TyVarMove T_d.tyVarCtx a) :
     ∃ i, ∃ _ : i < T_d.typeVars.length, (T_d.typeVars[i]).name = a := by
-  simp only [TyVarMove, TypeDecl.tyVarCtx, Set.mem_setOf_eq] at h
+  simp only [TyVarMove, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at h
   rcases h with ⟨i, hi, C, _, _, heq⟩ | ⟨i, hi, C, inside, _, _, heq⟩
   · exact ⟨i, hi, by injection heq with h1 _; exact h1.symm⟩
   · exact ⟨i, hi, by injection heq with h1 _; exact h1.symm⟩
@@ -80,7 +80,7 @@ theorem LftLe.substDecl {T_d : TypeDecl} {Γ : LftCtx}
   case mem =>
       intros; rename_i x hlive
       have hx : x ∉ T_d.boundLifetimes := by
-        simpa only [LftLive, TypeDecl.lftCtx, Set.mem_setOf_eq] using hlive
+        simpa only [LftLive, TypeDecl.lftCtx, Set.mem_ofPred_eq] using hlive
       simp only [Option.bind_some,
         TypeDecl.lftArg_eq_none_of_not_bound (αs := αs) hx]
       exact LftDead.empty
@@ -122,7 +122,7 @@ theorem LftSubstOk.of_entailed {T_d : TypeDecl} {Γ : LftCtx}
   case mem =>
       intros; rename_i x hlive
       have hx : x ∉ T_d.boundLifetimes := by
-        simpa only [LftLive, TypeDecl.lftCtx, Set.mem_setOf_eq] using hlive
+        simpa only [LftLive, TypeDecl.lftCtx, Set.mem_ofPred_eq] using hlive
       simp only [Option.bind_some,
         TypeDecl.lftArg_eq_none_of_not_bound (αs := αs) hx]
       exact LftDead.empty
@@ -868,7 +868,7 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
   refine Forgettable.substDecl (Δ := Δ) hD hdecl Γ ⟨LftSubstOk.of_entailed hcons, ?_⟩
     (hD.ctor_arityOk T n hf)
   intro a b hb
-  simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_setOf_eq] at hb
+  simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hb
   rcases hb with ⟨i, hi, _, _, _, heq⟩ | ⟨i, hi, C', inside, hforget', hvi, heq⟩
   · exact absurd heq (by simp)
   · injection heq with hname hcap

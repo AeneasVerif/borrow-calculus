@@ -4,8 +4,10 @@ open Lake DSL
 package «BorrowCheck» where
   version := v!"0.1.0"
 
+-- Pinned to the tag matching `lean-toolchain`. A floating `master` can move to a
+-- revision built for a different toolchain on any `lake update`.
 require mathlib from git
-  "https://github.com/leanprover-community/mathlib4" @ "master"
+  "https://github.com/leanprover-community/mathlib4" @ "v4.33.1"
 
 @[default_target]
 lean_lib «BorrowCheck» where
