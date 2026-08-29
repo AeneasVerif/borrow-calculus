@@ -60,7 +60,7 @@ private theorem subset_accumulatedLoanSet
           (ih (Λ ∪ v.loanSet))
   exact foldSubset (vs.take i) Λ
 
-private theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
+theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} {τs : List BC.Value}
     (hΓ : LftCtxWellFormed Γ)

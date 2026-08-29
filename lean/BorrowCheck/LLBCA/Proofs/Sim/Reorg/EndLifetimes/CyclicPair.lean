@@ -77,7 +77,7 @@ private theorem Read.cyclicMutLoan_nil_cyc
       | field i => simp [Value.childAt] at hchild
 
 /-- A cyclic mutable borrow has exactly one child, reached through `cycle`. -/
-private theorem Read.cyclicMutBorrow_child
+theorem Read.cyclicMutBorrow_child
     {ℓ' : LoanId} {β : Option Lifetime} {σ_p σ_c : BC.Value}
     {w : Value} {e : PathElem} {P : PathElems} {r : Value}
     (hread : Read (.cyclicMutBorrow ℓ' β σ_p σ_c w) (e :: P) r) :

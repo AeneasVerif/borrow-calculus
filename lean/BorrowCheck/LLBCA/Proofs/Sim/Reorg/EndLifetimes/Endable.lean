@@ -196,9 +196,8 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
             | none => exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2⟩
             | some _ => exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1⟩
         | cyclicMutLoan _ _ _ τ_f τs =>
-            simp only [Value.Endable]
-            exact BCValueAllFrozenDeep.endable hgroup
-              (latestFuture_allFrozenDeep hfrozen.2.1 hfrozen.2.2)
+            -- `Value.Frozen` of a cyclic mutable loan is `False`.
+            exact hfrozen.elim
         | cyclicMutBorrow _ β τ_p τ_c v =>
             /- `Value.Endable` of a cyclic mutable borrow is the BC endability
                of its projection `mut_borrow β τ_p τ_c`, and all three of its

@@ -78,7 +78,7 @@ private theorem Value.NoHardPending.read
       rw [hget] at hcomponent
       exact ih hcomponent
 
-private theorem Env.AllNoHard.read
+theorem Env.AllNoHard.read
     {Alpha : Finset Lifetime} {Ω : Env}
     (h : Ω.AllNoHard Alpha)
     {π : Path} {v : Value} (hread : EnvRead Ω π v) :
@@ -187,7 +187,7 @@ theorem EnvWrite.allValid
             Value.AllValidLifetimes.write hrootValid hwrite hnew
           exact update_forall hget hall houtValid
 
-private theorem EnvWrite.allNoHard
+theorem EnvWrite.allNoHard
     {Alpha : Finset Lifetime} {Ω Ω' : Env}
     {π : Path} {old new : Value}
     (hall : Ω.AllNoHard Alpha)

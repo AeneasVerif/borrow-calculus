@@ -75,7 +75,7 @@ private theorem BC.Value.EndLifetimes.mutLoan_none_left
   | cons =>
       simp_all
 
-private theorem BC.Value.EndLifetimes.mutBorrow_none_left
+theorem BC.Value.EndLifetimes.mutBorrow_none_left
     {Alpha : Finset Lifetime} {α : Option Lifetime}
     {τ_p τ_c target : BC.Value}
     (hmem : BC.LftMem α Alpha)

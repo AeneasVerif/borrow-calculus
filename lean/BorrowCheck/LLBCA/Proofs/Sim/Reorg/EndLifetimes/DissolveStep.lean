@@ -1,0 +1,218 @@
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveDissolve
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.RestoreCyclic
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CmbCount
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HardStep
+
+/-! # Phase 3 — dissolving the broken cycles
+
+`Env.ReorgInvariant.dissolve` applies `ReorgEnd-CyclicMutableBorrow` to one
+broken cycle and `Env.dissolveRun` iterates it to a fixed point.
+
+The measure is `Env.cmbCount`, the number of cyclic mutable borrows
+(`CmbCount.lean`): the step destroys the dissolved borrow and writes back a
+value obtained from its retained value by subtyping, and **no subtyping step
+ever creates a cyclic mutable borrow** (`subtypedValSequence.cmbCount_le`), so
+the count falls by at least one.  `Ω.loanSet.card` would *not* do: the backward
+transport mints fresh shared-loan identifiers. -/
+
+namespace BorrowCheck.LLBCA
+
+variable {D : BC.DeclCtx}
+
+/-- **W7** — one dissolution step.
+
+    The trimmed “kill” branch of `Env.ReorgInvariant.end_mutBorrow`: a broken
+    cycle supplies a *disjoint* borrow/loan pair (`Env.brokenCycle_disjoint`),
+    `Env.ReorgInvariant.restore_cyclicMutBorrow` supplies the value to write
+    back, and `Env.ReorgInvariant.preserve_dissolve` carries the invariant
+    across the two writes. -/
+theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hnosb : Ω.NoHardShrBorrow Alpha)
+    (hhard : Ω.AllNoHard Alpha)
+    (hbroken : ¬ Ω.ClosedCycles) :
+    ∃ Ω',
+      ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ω' ∧
+      Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
+      Ω'.NoHardShrBorrow Alpha ∧
+      Ω'.AllNoHard Alpha ∧
+      Ω'.cmbCount < Ω.cmbCount := by
+  have hwf := hinv.2.2.2.2.2.1
+  have hkillWf :=
+    BC.IsEndableLftGroup.killSet_wellFormed hinv.2.1 hinv.1
+  obtain ⟨π_l, π_b, vis₀, ℓ, α₀, β, σ_f, τ_p, τ_c, σs, v_c,
+      hloan₀, hborrow, _htype, hdisjRule⟩ :=
+    Env.brokenCycle_disjoint hwf hbroken
+  obtain ⟨π_l', vis, α_l, τ_f, τs, hloan, _hdichotomy,
+      v_f, hsequence, hto_r, hwf_r, hvalid_r, hclean_r, hlinks_r⟩ :=
+    hinv.restore_cyclicMutBorrow hborrow
+  /- The partner loan `restore_cyclicMutBorrow` finds is the very loan whose
+     cycle is broken: cyclic mutable loans are unique per identifier. -/
+  have hloanPath : π_l' = π_l := hwf.cmlUnique hloan₀ hloan
+  subst π_l'
+  have hloanValue := EnvRead.det hloan₀ hloan
+  injection hloanValue with _hvis _hℓ _hα _hτf _hτs
+  subst vis₀
+  subst α₀
+  subst σ_f
+  subst σs
+  have hdisj : Path.Disjoint π_l π_b := ⟨hdisjRule.2, hdisjRule.1⟩
+  have hborrowWf := hwf.wellFormed_read hborrow
+  have hborrowValid := hinv.2.2.2.1.read hborrow
+  have hloanValid := hinv.2.2.2.1.read hloan
+  obtain ⟨Ω_r, hto, hend⟩ := hinv.2.2.2.2.1
+  rw [← hto] at hend
+  have hβPending : β = none ∨ BC.LftMem β Alpha := by
+    cases β with
+    | none => exact Or.inl rfl
+    | some b =>
+        by_cases hb : b ∈ Alpha
+        · exact Or.inr hb
+        · exact (hkillWf.not_live_of_dead hborrowWf.2.1
+            ⟨hborrowValid.1, hb⟩).elim
+  /- The two writes of `ReorgEnd-CyclicMutableBorrow`. -/
+  obtain ⟨Ω₁, hwrite_b⟩ :=
+    hborrow.write_exists (new := .deadMutBorrow none τ_p τ_c none)
+  have hloan₁ : EnvRead Ω₁ π_l
+      (.cyclicMutLoan vis ℓ α_l τ_f τs) :=
+    (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
+  obtain ⟨Ω₂, hwrite_l⟩ :=
+    hloan₁.write_exists
+      (new := if vis then Value.fakeMutLoan α_l v_f else v_f)
+  have hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ω₂ :=
+    .cyclicMutBorrow hborrow hloan hdisjRule hwrite_b hsequence hwrite_l
+  /- Endability of the value written back. -/
+  have hendable_r :
+      (Value.cyclicMutLoan vis ℓ α_l τ_f τs).Endable D Δ Γ Alpha →
+      v_f.Endable D Δ Γ Alpha := by
+    intro hold
+    simp only [Value.Endable] at hold
+    exact Value.Endable.of_toBC hto_r
+      (fun γ hmem => by
+        change γ ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
+        exact hmem.1) hwf_r hinv.2.1 hold
+  /- Lifetime validity. -/
+  have hdeadValid :
+      (Value.deadMutBorrow none τ_p τ_c none).AllValidLifetimes Γ :=
+    ⟨trivial, hborrowValid.2.1, hborrowValid.2.2.1⟩
+  have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ :=
+    hwrite_b.allValid hinv.2.2.2.1 hborrow hdeadValid
+  have hvalid₂ : Env.AllValidLifetimes Γ Ω₂ := by
+    refine hwrite_l.allValid hvalid₁ hloan₁ ?_
+    cases vis with
+    | true =>
+        show (Value.fakeMutLoan α_l v_f).AllValidLifetimes Γ
+        exact ⟨hloanValid.1, hvalid_r⟩
+    | false =>
+        show v_f.AllValidLifetimes Γ
+        exact hvalid_r
+  /- The BC end point does not move: at `π_b` this is the same `End-MutableBorrow`
+     step the give-back takes, and at `π_l` the BC image is literally unchanged
+     because the restored value realizes the loan's latest future view. -/
+  have htarget₁ : BC.Env.EndLifetimes D Alpha Ω₁.toBC Ω'_r :=
+    BC.Env.EndLifetimes.write_left_llbca
+      hend hborrow hwrite_b (by
+        intro target hold
+        rcases hβPending with hnone | hmem
+        · subst β
+          simpa only [Value.toBC] using hold
+        · simpa only [Value.toBC] using
+            BC.Value.EndLifetimes.mutBorrow_none_left hmem
+              (by simpa only [Value.toBC] using hold))
+  have htarget₂ : BC.Env.EndLifetimes D Alpha Ω₂.toBC Ω'_r :=
+    BC.Env.EndLifetimes.write_left_llbca
+      htarget₁ hloan₁ hwrite_l (by
+        intro target hold
+        cases vis with
+        | true =>
+            show BC.Value.EndLifetimes D Alpha
+              (Value.fakeMutLoan α_l v_f).toBC target
+            simp only [Value.toBC]
+            rw [hto_r.toBC_eq]
+            simpa only [Value.toBC] using hold
+        | false =>
+            show BC.Value.EndLifetimes D Alpha v_f.toBC target
+            rw [hto_r.toBC_eq]
+            simpa only [Value.toBC] using hold)
+  obtain ⟨hinv₂, hnosb₂⟩ :=
+    hinv.preserve_dissolve hnosb hborrow hloan hdisj hwrite_b
+      hsequence hto_r hwf_r hendable_r hlinks_r hwrite_l
+      hvalid₂ htarget₂
+  /- No hard obligation is reintroduced: the value written back carries no more
+     of them than the retained value did, which carried none. -/
+  have hborrowNoHard := hhard.read hborrow
+  have hretainedNoHard : v_c.NoHardPending Alpha := hborrowNoHard
+  have hrestoredNoHard : v_f.NoHardPending Alpha := by
+    rw [← Value.hardCount_eq_zero]
+    have hle := hclean_r Alpha (fun δ hδ => BC.LftCtx.dead_killSet hδ)
+    have hzero : v_c.hardCount Alpha = 0 :=
+      Value.hardCount_eq_zero.mpr hretainedNoHard
+    omega
+  have hdeadNoHard :
+      (Value.deadMutBorrow none τ_p τ_c none).NoHardPending Alpha := trivial
+  have hhard₁ : Ω₁.AllNoHard Alpha :=
+    EnvWrite.allNoHard hhard hborrow hdeadNoHard hwrite_b
+  have hhard₂ : Ω₂.AllNoHard Alpha := by
+    refine EnvWrite.allNoHard hhard₁ hloan₁ ?_ hwrite_l
+    cases vis with
+    | true =>
+        show (Value.fakeMutLoan α_l v_f).NoHardPending Alpha
+        exact hrestoredNoHard
+    | false =>
+        show v_f.NoHardPending Alpha
+        exact hrestoredNoHard
+  /- The measure: two writes at disjoint paths, and `Env.cmbCount_write_balance`
+     is an equality, so the bookkeeping closes by `omega`. -/
+  have hbalance_b := Env.cmbCount_write_balance hborrow hwrite_b
+  have hbalance_l := Env.cmbCount_write_balance hloan₁ hwrite_l
+  have hborrowCount :
+      (Value.cyclicMutBorrow ℓ β τ_p τ_c v_c).cmbCount = 1 + v_c.cmbCount :=
+    rfl
+  have hdeadCount :
+      (Value.deadMutBorrow none τ_p τ_c none).cmbCount = 0 := rfl
+  have hloanCount :
+      (Value.cyclicMutLoan vis ℓ α_l τ_f τs).cmbCount = 0 := rfl
+  have hgivenCount :
+      (if vis then Value.fakeMutLoan α_l v_f else v_f).cmbCount
+        = v_f.cmbCount := by
+    cases vis with
+    | true => rfl
+    | false => rfl
+  have hle : v_f.cmbCount ≤ v_c.cmbCount := hsequence.cmbCount_le
+  rw [hborrowCount, hdeadCount] at hbalance_b
+  rw [hloanCount, hgivenCount] at hbalance_l
+  exact ⟨Ω₂, ReorgEnd.single hstep, hinv₂, hnosb₂, hhard₂, by omega⟩
+
+/-- **W8** — the phase-3 loop: dissolve broken cycles until there are none.
+
+    `Nat.strong_induction_on` on `Env.cmbCount`, branching on
+    `Env.ClosedCycles`.  No ordering discipline is needed: it does not matter
+    whether a dissolve breaks further cycles, because the measure falls
+    regardless. -/
+theorem Env.dissolveRun {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hnosb : Ω.NoHardShrBorrow Alpha)
+    (hhard : Ω.AllNoHard Alpha) :
+    ∃ Ω',
+      ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ω' ∧
+      Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
+      Ω'.NoHardShrBorrow Alpha ∧
+      Ω'.AllNoHard Alpha ∧
+      Ω'.ClosedCycles := by
+  induction hmeasure : Ω.cmbCount using
+      Nat.strong_induction_on generalizing Ω with
+  | h n ih =>
+    by_cases hclosed : Ω.ClosedCycles
+    · exact ⟨Ω, Relation.ReflTransGen.refl, hinv, hnosb, hhard, hclosed⟩
+    · obtain ⟨Ω₁, hstep, hinv₁, hnosb₁, hhard₁, hlt⟩ :=
+        hinv.dissolve hnosb hhard hclosed
+      obtain ⟨Ω', hrest, hinv', hnosb', hhard', hclosed'⟩ :=
+        ih (Ω₁.cmbCount) (by omega) hinv₁ hnosb₁ hhard₁ rfl
+      exact ⟨Ω', Relation.ReflTransGen.trans hstep hrest,
+        hinv', hnosb', hhard', hclosed'⟩
+
+end BorrowCheck.LLBCA

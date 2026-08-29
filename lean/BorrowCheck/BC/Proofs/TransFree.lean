@@ -8,7 +8,7 @@
   `transportSubtypeBackwardCore`: the pre-`b9fde8b` measure
   `transportWork + bcValueWork τ'` (which measures the *target* type) is
   well-founded for every rule *except* `Subtype-Trans`, whose intermediate type
-  is unbounded (see `reports/report-lean-wave9-transport-measure.md`).
+  is unbounded.
 
   `SubtypeTF` mirrors `Subtype` constructor for constructor, minus
   `Subtype-Trans`.  Cut elimination is the pair

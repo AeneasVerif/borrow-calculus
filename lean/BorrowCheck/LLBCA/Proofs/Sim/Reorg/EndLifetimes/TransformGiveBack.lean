@@ -1807,7 +1807,7 @@ value is then no longer fixed, and what survives is that its BC image still
 subtypes the old one.  That is exactly enough to carry the `HasType` payload of
 `Env.WellFormed.{cmlToCmb,cmbToCml}` over. -/
 
-private theorem Read.cyclicMutLoan_nil
+theorem Read.cyclicMutLoan_nil
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     {P : PathElems} {r : Value}
@@ -2009,7 +2009,7 @@ theorem EnvWrite.cyclicMutBorrowTarget_subtype {Δ : TyVarCtx}
     exact ⟨v_c, (EnvWrite.read_disjoint hwrite hdisj).mpr hborrow,
       .refl rfl⟩
 
-private theorem EnvRead.cyclicMutLoan_prefix_eq
+theorem EnvRead.cyclicMutLoan_prefix_eq
     {Ω : Env} {π_l π : Path}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} {r : Value}

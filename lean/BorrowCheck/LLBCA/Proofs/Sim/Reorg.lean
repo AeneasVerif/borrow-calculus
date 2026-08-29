@@ -3,3 +3,12 @@ import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Reorganization
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CmbCount
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolvePath
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ClosedCyclesSimple
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.RestoreCyclic
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolveValue
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformDissolve
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformDissolveShared
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveDissolve
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolveStep

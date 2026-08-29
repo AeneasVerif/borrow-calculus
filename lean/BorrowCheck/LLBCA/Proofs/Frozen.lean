@@ -94,10 +94,15 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       BC.LftFrozenOpt Γ α ∧
       BCValueAllFrozenDeep Γ τ_p ∧
       BCValueAllFrozenDeep Γ τ_c ∧ v.Frozen Γ
-  | .cyclicMutLoan _ _ α τ_f τs =>
-      BC.LftFrozenOpt Γ α ∧
-      BCValueAllFrozenDeep Γ τ_f ∧
-      ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
+  | .cyclicMutLoan _ _ _ _ _ =>
+      -- A cyclic mutable loan is never frozen.  This mirrors the *derived* fact
+      -- that a cyclic mutable borrow is never frozen in a well-formed value (its
+      -- retained lifetime is dead, and `LftFrozenOpt Γ none = False`), and it is
+      -- what `EnvWrite.endWrite_preserves` needs at the write that dissolves a
+      -- broken cycle: for a *visible* cyclic mutable loan the obligation
+      -- `old.Frozen → new.Frozen` is otherwise not dischargeable, because
+      -- `Value.Frozen` is not preserved by `Subtype`.
+      False
   | .cyclicMutBorrow _ β τ_p τ_c v =>
       BC.LftFrozenOpt Γ β ∧
       BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_c ∧ v.Frozen Γ

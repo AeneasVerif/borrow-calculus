@@ -613,12 +613,11 @@ private theorem ToBC.frozenDeep
           hfrozen.2.2.2.2⟩
   | cyclicMutLoanVisible hv hτ =>
       subst_vars
-      simp only [BCValueAllFrozenDeep]
-      exact ⟨hfrozen.1,
-        latestFuture_allFrozenDeep hfrozen.2.1 hfrozen.2.2⟩
+      -- `Value.Frozen` of a cyclic mutable loan is `False`.
+      exact hfrozen.elim
   | cyclicMutLoanHidden hv hτ =>
       subst_vars
-      exact latestFuture_allFrozenDeep hfrozen.2.1 hfrozen.2.2
+      exact hfrozen.elim
   | cyclicMutBorrow hv hτ =>
       subst_vars
       simp only [BCValueAllFrozenDeep]

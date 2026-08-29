@@ -1467,11 +1467,8 @@ private theorem Value.Frozen.substLifetimes
                     BCValueAllFrozenDeep.substLifetimes hfixes hfrozen.2.2.1,
                     ih (by simp_all; omega) hfrozen.2.2.2⟩
           | cyclicMutLoan _ _ α τ_f τs =>
+              -- `Value.Frozen` of a cyclic mutable loan is `False`.
               simp only [Value.Frozen] at hfrozen
-              simp only [Value.substLifetimes, Value.Frozen]
-              exact ⟨hopt hfrozen.1,
-                BCValueAllFrozenDeep.substLifetimes hfixes hfrozen.2.1,
-                hbc hfrozen.2.2⟩
           | cyclicMutBorrow _ β τ_p τ_c inner =>
               simp only [Value.Frozen] at hfrozen
               simp only [Value.substLifetimes, Value.Frozen]

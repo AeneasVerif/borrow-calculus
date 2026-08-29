@@ -1,60 +1,31 @@
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsEndpoint
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Initialize
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolveStep
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ClosedCyclesSimple
 
 namespace BorrowCheck.LLBCA
 
-/-- **KNOWN GAP — WF-CYCLE at the exit of `Reorg-EndLifetimes`.**
+/-- The lifetime-ending phase of reorganization, in five steps:
 
-    `DirectReorg.endLifetimes` requires the final environment `Ωe` of the
-    lifetime-ending phase to satisfy `Env.ClosedCycles`: *no cycle may be left
-    broken when the phase ends*.  Nothing in the schedule established by
-    `Env.ReorgInvariant.runHard` and `Env.simpleEndRun` produces that fact, and
-    `Env.ReorgInvariant` deliberately does not carry it, because breaking a
-    cycle is a legitimate intermediate state.
+1. **`endHardShrBorrows`** — kill every *hard* shared borrow in one batch;
+2. **`runHard`** — kill every remaining hard obligation, one
+   `ReorgEnd-MutableBorrow-Kill` / `-Cyclic` at a time;
+3. **`simpleEndRun`** — clear the remaining pending lifetimes of `Alpha`;
+4. **`dissolveRun`** — dissolve every *broken* cycle with
+   `ReorgEnd-CyclicMutableBorrow`, so that `Env.ClosedCycles` holds again;
+5. **`simpleEndRun`** once more — a dissolve writes back a value that may carry
+   dead lifetimes of `Alpha`, so `noLifetimeFor` has to be re-established;
+   `SimpleReorgEnd` moves no cyclic loan or borrow, so closedness survives
+   (`SimpleReorgEnd.closedCycles`).
 
-    **The statement is FALSE as it stands for the schedule this file runs.**
-    `ReorgEnd-MutableBorrow-Kill` (`DirectReorgEnd.mutBorrowKill`) empties the
-    borrow at `π_b` and writes the restored value at the disjoint `π_l`.  If a
-    `CML` sat inside the borrowed value while its matching `CMB` sat *above*
-    `π_b` — i.e. `π_b` is itself reached through that `CMB`'s `cycle` step —
-    then after the kill the `CML` lives under `π_l`, which need not be under
-    the `CMB` any more.  The pair is broken, and nothing in the remainder of the
-    run dissolves it: `Value.NoHardPending` only constrains a `CML`'s optional
-    current lifetime and `Value.pendingCount` charges a `CMB` with `β = ∅`
-    nothing at all, so both the hard run and the simple-end run terminate with
-    the broken pair in place.
-
-    **What must change.**  The schedule must be extended with a
-    *cycle-dissolution* cleanup that applies
-    `ReorgEnd-CyclicMutableBorrow` (`DirectReorgEnd.cyclicMutBorrow`) to every
-    broken pair.  Its hardest premise,
-    `subtypedValSequence D Δ Γ Ω.loanSet v_c (τ_f :: τs) v_f`, is *already*
-    reachable: `Env.WellFormed.cmbToCml` hands out both the matching `CML` and
-    `HasType D Δ Γ v_c τ_f`, and `transportSubtypeSequenceBackward` then builds
-    the sequence exactly as `Env.ReorgInvariant.restore_mutBorrow` does for an
-    ordinary mutable borrow (a `restore_cyclicMutBorrow` is a near-copy of it).
-    What is missing is (a) the invariant-preservation transport for that write
-    pair — the dual of `Env.cyclicPairCreated_wellFormed`, itself still open —
-    and (b) a combined termination measure, since the value written back at
-    `π_l` may carry fresh pending obligations that re-enter the hard/simple
-    runs, which may in turn break further cycles.
-
-    See `reports/BLOCKERS-endlifetimes-closed-cycles.md`.  This is the same
-    casualty of the deleted borrow-graph acyclicity as
-    `Schedule.lean`'s `hpred`, and the `# TODO: cycles` section of `TODO.md`
-    (graded `BorrowDep`) is the owner's plan for both. -/
-private theorem Env.closedCyclesAtEndLifetimesExit {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {Ω Ω_e : Env} {Ω'_r : BC.Env}
-    (_hstart : Env.ClosedCycles Ω)
-    (_hsteps : ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ω_e)
-    (_hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω_e)
-    (_hhard : Ω_e.AllNoHard Alpha)
-    (_hnone : Ω_e.noLifetimeFor Alpha) :
-    Ω_e.ClosedCycles := by
-  sorry
-
+Steps 4 and 5 replace the former `Env.closedCyclesAtEndLifetimesExit`, which
+claimed `Env.ClosedCycles` was *preserved* by the phase.  It is not:
+`ReorgEnd-MutableBorrow-Kill` moves a cyclic mutable loan out of its partner
+borrow whenever the loan sits inside the value being given back
+(`lean/witness/S7BrokenCycle.lean` exhibits a two-binding environment where
+exactly that happens).  Closedness is therefore *re-established*, not
+transported, and the environment's closedness at entry is not used. -/
 theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
@@ -94,24 +65,34 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
   obtain ⟨Ω_h, hhardSteps, hreorgInvHard,
       hhardNoShr, hnoHard⟩ :=
     hreorgInvBatch.runHard hbatchNoShr
-  obtain ⟨Ω_e, hsimpleSteps, hvalidEnd,
-      hnoHardEnd, hnone⟩ :=
+  obtain ⟨Ω_e, hsimpleSteps, _hvalidEnd,
+      hnoHardEnd, _hnoneEnd⟩ :=
     Env.simpleEndRun hreorgInvHard.2.2.2.1 hnoHard
   obtain ⟨hreorgInvEnd, hsimpleNoShr⟩ :=
     hsimpleSteps.preserve hreorgInvHard hhardNoShr
+  /- **Phase 3a** — dissolve every broken cycle. -/
+  obtain ⟨Ω_c, hdissolve, hreorgInvCyc,
+      hnoShrCyc, hnoHardCyc, hclosedCyc⟩ :=
+    Env.dissolveRun hreorgInvEnd hsimpleNoShr hnoHardEnd
+  /- **Phase 3b** — one more simple-end run. -/
+  obtain ⟨Ω_f, hsimpleSteps₂, _hvalidFin,
+      _hnoHardFin, hnoneFin⟩ :=
+    Env.simpleEndRun hreorgInvCyc.2.2.2.1 hnoHardCyc
+  obtain ⟨hreorgInvFin, _⟩ :=
+    hsimpleSteps₂.preserve hreorgInvCyc hnoShrCyc
+  have hclosedFin : Ω_f.ClosedCycles :=
+    SimpleReorgEnd.closedCycles hclosedCyc hsimpleSteps₂
   have hendingSteps :
-      ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ω_e :=
+      ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ω_f :=
     hbatchSteps.trans
-      (hhardSteps.trans hsimpleSteps.toReorgEnd)
-  have hclosedEnd : Ω_e.ClosedCycles :=
-    Env.closedCyclesAtEndLifetimesExit
-      (Env.consAnonList_nil Ω ▸ hinv.2)
-      hendingSteps hreorgInvEnd hnoHardEnd hnone
+      (hhardSteps.trans
+        (hsimpleSteps.toReorgEnd.trans
+          (hdissolve.trans hsimpleSteps₂.toReorgEnd)))
   obtain ⟨Ω', hendLift, hinv', hto⟩ :=
-    hreorgInvEnd.finish hnone hclosedEnd
+    hreorgInvFin.finish hnoneFin hclosedFin
   exact ⟨Ω',
     Reorg.single (.endLifetimes hgroup
-      hreorgInv.2.2.1 rfl hendingSteps hnone hclosedEnd hendLift),
+      hreorgInv.2.2.1 rfl hendingSteps hnoneFin hclosedFin hendLift),
     hinv', hto⟩
 
 end BorrowCheck.LLBCA

@@ -1608,15 +1608,8 @@ private theorem Value.Frozen.endLifetimes
   | cyclicMutLoan hsource htarget hfuture hlen hcomponents =>
       subst_vars
       intro hfrozen
-      simp only [Value.Frozen] at hfrozen ⊢
-      refine ⟨hfrozen.1,
-        BCValueAllFrozenDeep.endLifetimes havoid hfuture
-          hfrozen.2.1, ?_⟩
-      intro σ hσ
-      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hσ
-      exact BCValueAllFrozenDeep.endLifetimes havoid
-        (hcomponents i (by omega))
-        (hfrozen.2.2 _ (List.getElem_mem (by omega)))
+      -- `Value.Frozen` of a cyclic mutable loan is `False`.
+      simp only [Value.Frozen] at hfrozen
   | cyclicMutBorrow hsource htarget hp hc hinner ih =>
       subst_vars
       intro hfrozen

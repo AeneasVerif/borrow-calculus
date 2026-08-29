@@ -451,8 +451,8 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (Value.cyclicMutLoan vis ℓ none τ_f τs).Frozen
               (Γ.killSet Alpha) := by
         intro hfrozen
+        -- `Value.Frozen` of a cyclic mutable loan is `False`.
         simp only [Value.Frozen] at hfrozen
-        exact (frozenOpt_not_dead hkillWf hfrozen.1 hdead).elim
       exact hinv.preserve_simple_write hnosb hread hwrite
         (.cyclicMutLoan hread hmem hdead hwrite)
         hnewWf hnewEnd hnewFrozen hsub hback

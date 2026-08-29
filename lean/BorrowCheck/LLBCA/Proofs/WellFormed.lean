@@ -610,10 +610,9 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
                   BCValueAllFrozenDeep.mono hΓΓ' h.2.2.1,
                   ih h.2.2.2 (by simp_all; omega)⟩
         | cyclicMutLoan _ _ _ _ _ =>
-            exact ⟨hopt h.1,
-              BCValueAllFrozenDeep.mono hΓΓ' h.2.1,
-              fun τ hmem =>
-                BCValueAllFrozenDeep.mono hΓΓ' (h.2.2 τ hmem)⟩
+            -- `Value.Frozen` of a cyclic mutable loan is `False`, so there is
+            -- nothing to transport.
+            exact h.elim
         | cyclicMutBorrow _ _ _ _ v =>
             exact ⟨hopt h.1,
               BCValueAllFrozenDeep.mono hΓΓ' h.2.1,
