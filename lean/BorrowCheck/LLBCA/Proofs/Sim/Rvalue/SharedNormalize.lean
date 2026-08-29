@@ -300,7 +300,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
           (Env.ZeroReach.jump hzr hborrow rfl hloanId)
   | _ =>
       clear decrV
-      simp_all [BC.Literal.Val.toType]
+      grind [BC.Literal.Val.toType]
 
 theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {v : Value} {π : Path} {β : Lifetime} {τ : BC.Value}

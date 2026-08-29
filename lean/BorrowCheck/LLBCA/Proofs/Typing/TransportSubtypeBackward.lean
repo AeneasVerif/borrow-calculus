@@ -1157,7 +1157,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                           omega,
                         ⟨hallτ'.1, hallτ'.2, hvalid.2.2⟩,
                         fun _ _ => Nat.le_refl _⟩
-              | _ => simp_all [BC.Literal.Val.toType]
+              | _ => simp only [BC.Literal.Val.toType, reduceCtorEq] at *
           | mutLoan hsource htarget hα hinner =>
               subst hsource
               subst htarget
@@ -1547,7 +1547,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       omega, ⟨hallτ'.1, hvalid'⟩,
                     fun Alpha hdead =>
                       hclean' Alpha hdead⟩
-              | _ => simp_all [BC.Literal.Val.toType]
+              | _ => simp only [BC.Literal.Val.toType, reduceCtorEq] at *
           | shrLoan hsource htarget hα hinner =>
               subst hsource
               subst htarget
@@ -1607,7 +1607,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       omega, ⟨hallτ'.1, hvalid'⟩,
                     fun Alpha hdead =>
                       hclean' Alpha hdead⟩
-              | _ => simp_all [BC.Literal.Val.toType]
+              | _ => simp only [BC.Literal.Val.toType, reduceCtorEq] at *
           | box hsource htarget hinner =>
               subst hsource
               subst htarget
@@ -1661,7 +1661,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       omega, hvalid',
                     fun Alpha hdead =>
                       hclean' Alpha hdead⟩
-              | _ => simp_all [BC.Literal.Val.toType]
+              | _ => simp only [BC.Literal.Val.toType, reduceCtorEq] at *
           | tuple hsource htarget hlen hcomponents =>
               subst hsource
               subst htarget
@@ -1848,7 +1848,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun Alpha hdead => by
                       have h := hcleanOut Alpha hdead
                       simpa only [Value.hardCount, List.take_length] using h⟩
-              | _ => simp_all [BC.Literal.Val.toType]
+              | _ => simp only [BC.Literal.Val.toType, reduceCtorEq] at *
           | mutLoanDeadLeft hsource htarget hdead hinner =>
               subst hsource
               subst htarget
@@ -1990,7 +1990,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       omega, hvalid',
                     fun Alpha hdead =>
                       hclean' Alpha hdead⟩
-              | _ => simp_all [BC.Literal.Val.toType]
+              | _ => simp only [BC.Literal.Val.toType, reduceCtorEq] at *
           | shrLoanDeadLeft hsource htarget hdead hinner =>
               subst hsource
               subst htarget
@@ -2047,7 +2047,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       omega, hvalid',
                     fun Alpha hdead =>
                       hclean' Alpha hdead⟩
-              | _ => simp_all [BC.Literal.Val.toType]
+              | _ => simp only [BC.Literal.Val.toType, reduceCtorEq] at *
           | adt hsource htarget hlenα hlft hlenτ hargs =>
               rename_i T βs βs' τs' τs''
               subst hsource
@@ -2186,7 +2186,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     exact BC.Values.AllValidLifetimes.get hallτ'.2 j hj
                   · intro Alpha _
                     exact Nat.le_refl _
-              | _ => simp_all [BC.Literal.Val.toType]
+              | _ => simp only [BC.Literal.Val.toType, reduceCtorEq] at *
           | consAdt hsource htarget hargs hnidx hfieldTypes hlenυ hfields =>
               rename_i T n βs βs' τs' τs'' μs τf
               subst hsource
@@ -2271,7 +2271,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     exact BC.Values.AllValidLifetimes.get hallτ'.2 j hj
                   · intro Alpha _
                     exact Nat.le_refl _
-              | _ => simp_all [BC.Literal.Val.toType]
+              | _ => simp only [BC.Literal.Val.toType, reduceCtorEq] at *
           | cons hsource htarget hargs hlenυ hfields =>
               rename_i T n βs βs' τs' τs'' μs μs'
               subst hsource
@@ -2551,7 +2551,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   · intro Alpha hdead
                     have h := hcleanOut Alpha hdead
                     simpa only [Value.hardCount, List.take_length] using h
-              | _ => simp_all [BC.Literal.Val.toType]
+              | _ => simp only [BC.Literal.Val.toType, reduceCtorEq] at *
           | adtStruct hsource htarget hlen1 hhdr hftypes hlenυ hfields =>
               /- `Subtype-Adt-Struct` unfolds the source ADT `T⟨ᾱ⟩⟨τ̄⟩` into the
                  constructor `Cons(T, 0, ᾱ', τ̄', ῡ)`. The source LLBCα value is
@@ -2810,7 +2810,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   · intro Alpha hdead
                     have h := hcleanOut Alpha hdead
                     simpa only [Value.hardCount, List.take_length] using h
-              | _ => simp_all [BC.Literal.Val.toType]
+              | _ => simp only [BC.Literal.Val.toType, reduceCtorEq] at *
         · intro Γ Γ' Λ₀ Λ v τ τs hΓ hclosed hlive hΛ₀ hΛ hto hwf
             hvalid hallτs hseq hsize
           cases τs with
