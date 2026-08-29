@@ -37,10 +37,19 @@ Unlike $#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$,
 $#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$)$ tracks the polarity of the
 current position. The initial polarity is positive. Entering the promised
 type of a mutable borrow reverses the polarity; all other recursive positions
-preserve it. A mutable borrow being ended is checked only at positive
-polarity.
+preserve it.
 The polarity $p$ belongs to ${+, -}$, with
 $overline(+)= -$ and $overline(-)= +$.
+
+A mutable borrow that is being ended is replaced by a $bot$, so nothing below
+it is ever used and the recursion stops there. What is required instead is that
+the borrow be forgettable once $Alpha$ is dead --- which is exactly what makes
+the regularly ended borrow a subtype of that $bot$. The requirement is imposed
+only at positive polarity: at negative polarity the goal is
+$bot <= #tmutb($emptyset$, $tau'_p$, $tau'_c$)$, which
+#box[Subtype-MutableBorrow-Dead-Right] discharges without it, since $bot$ is
+forgettable, $emptyset$ is dead, and both compatibility premises follow from
+well-formedness.
 $
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau_"lit"$) &::= #kw("true") \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $a$) &::= #kw("true") \
@@ -61,12 +70,13 @@ $
   #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$) \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
   $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::= \
-  & ((alpha^? = emptyset or alpha^? in Alpha) arrow.r.double \
+  & #kw("if") thin (alpha^? = emptyset or alpha^? in Alpha) thin #kw("then") \
   & quad (p = + arrow.r.double
-      #jsubtype($cal(D)$, $Delta$,
-        $#lkill($Gamma$, $alpha^?$)$, $tau_c$, $tau_p$))) and \
-  & quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $overline(p)$, $tau_p$) and
-      #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau_c$) \
+      #jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $#kw("false")$,
+        $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)) \
+  & #kw("else") \
+  & quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $overline(p)$, $tau_p$) and \
+  & quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau_c$) \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $#tshrb($alpha^?$, $tau$)$) &::=
   #kw("true") \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $#tmutl($alpha^?$, $tau$)$) &::=

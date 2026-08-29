@@ -1252,52 +1252,6 @@ private def EndingSharedSubtype (D : DeclCtx) (Δ : TyVarCtx) (polarity : Ending
   | .positive => SharedSubtype D Δ Γ regular strong
   | .negative => SharedSubtype D Δ Γ strong regular
 
-/-- The forgettability side condition of `Value.endLifetimes_strongEnd`.
-
-    `Value.StrongEndLifetimes` replaces a mutable borrow that is being ended by
-    a bottom, so the *regular* ending — which keeps the borrow, at the empty
-    lifetime — has to be a subtype of that bottom, i.e. forgettable.
-    `Forgettable-MutableBorrow` recurses into the current type, and
-    `Value.StrongEndable` records only the give-back check: a *live* mutable
-    borrow nested inside the current type of a borrow that is being ended is
-    never constrained by endability, so its own give-back has to be assumed
-    separately. That is what this predicate records; it is checked at every
-    mutable borrow that may be pending, in both promise and current position,
-    which makes it trivially preserved by every recursive step. -/
-def Value.PendingForgettable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Alpha : Finset Lifetime) : Value → Prop
-  | .lit _ => True
-  | .var _ => True
-  | .tuple τs => ∀ τ ∈ τs, τ.PendingForgettable D Δ Γ Alpha
-  | .mutBorrow α τ_p τ_c =>
-      ((α = none ∨ LftMem α Alpha) → Forgettable D Δ Γ true τ_c) ∧
-      τ_p.PendingForgettable D Δ Γ Alpha ∧
-      τ_c.PendingForgettable D Δ Γ Alpha
-  | .shrBorrow _ _ => True
-  | .mutLoan _ τ => τ.PendingForgettable D Δ Γ Alpha
-  | .shrLoan _ τ => τ.PendingForgettable D Δ Γ Alpha
-  | .box τ => τ.PendingForgettable D Δ Γ Alpha
-  | .adt _ _ τs => ∀ τ ∈ τs, τ.PendingForgettable D Δ Γ Alpha
-  | .cons _ _ _ τs υs =>
-      (∀ τ ∈ τs, τ.PendingForgettable D Δ Γ Alpha) ∧
-      (∀ υ ∈ υs, υ.PendingForgettable D Δ Γ Alpha)
-  | .bot _ => True
-termination_by τ => sizeOf τ
-decreasing_by
-  all_goals
-    first
-      | (have hmem := List.sizeOf_lt_of_mem (by assumption)
-         simp only [Value.tuple.sizeOf_spec, Value.adt.sizeOf_spec,
-           Value.cons.sizeOf_spec]
-         omega)
-      | (simp only [Value.mutBorrow.sizeOf_spec, Value.mutLoan.sizeOf_spec,
-           Value.shrLoan.sizeOf_spec, Value.box.sizeOf_spec]
-         omega)
-
-def Env.PendingForgettable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
-  Ω.bindings.Forall (fun p => p.2.PendingForgettable D Δ Γ Alpha)
-
 theorem Value.StrongEndLifetimes.shape
     {Alpha : Finset Lifetime} {τ τ' : Value}
     (h : τ.StrongEndLifetimes D Alpha τ') :
@@ -1362,38 +1316,6 @@ theorem Value.StrongEndLifetimes.shape
       · simpa using hlenτ.symm
       · intro j hj hj'
         simpa only [List.getElem_map] using ihτ j (by simpa using hj')
-private theorem LftCtx.kill_killSet_eq
-    {Γ : LftCtx} {Alpha : Finset Lifetime}
-    {α : Option Lifetime}
-    (h : α = none ∨ LftMem α Alpha) :
-    (Γ.kill α).killSet Alpha = Γ.killSet Alpha := by
-  rcases h with rfl | h
-  · rfl
-  · cases α with
-    | none =>
-        simp [LftMem] at h
-    | some β =>
-        simp only [LftMem] at h
-        cases Γ with
-        | mk live frozen constraints =>
-            simp only [LftCtx.kill, LftCtx.killSet]
-            have hβ : β ∈ (Alpha : Set Lifetime) := h
-            congr 1
-            · ext x
-              simp only [Set.mem_sdiff, Set.mem_singleton_iff]
-              constructor
-              · rintro ⟨⟨hx, hne⟩, hnot⟩
-                exact ⟨hx, hnot⟩
-              · rintro ⟨hx, hnot⟩
-                exact ⟨⟨hx, fun heq => hnot (heq ▸ hβ)⟩, hnot⟩
-            · ext x
-              simp only [Set.mem_sdiff, Set.mem_singleton_iff]
-              constructor
-              · rintro ⟨⟨hx, hne⟩, hnot⟩
-                exact ⟨hx, hnot⟩
-              · rintro ⟨hx, hnot⟩
-                exact ⟨⟨hx, fun heq => hnot (heq ▸ hβ)⟩, hnot⟩
-
 private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
     (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
@@ -1736,7 +1658,6 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
     (hstrong : τ.StrongEndLifetimes D Alpha τ_s)
     (polarity : EndingPolarity)
     (hvalueWf : τ.WellFormed D Δ)
-    (hforget : τ.PendingForgettable D Δ Γ Alpha)
     (hendable : τ.StrongEndable D Δ Γ Alpha polarity.toBool) :
     EndingSubtype D Δ polarity (Γ.endLifetimes Alpha) τ_e τ_s := by
   induction hstrong generalizing τ_e polarity with
@@ -1766,8 +1687,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       rename_i τs ss
       subst hτ
       subst hτs
-      simp only [Value.WellFormed.tuple_iff, Value.StrongEndable,
-        Value.PendingForgettable] at hvalueWf hendable hforget
+      simp only [Value.WellFormed.tuple_iff, Value.StrongEndable] at hvalueWf hendable
       cases hend with
       | tuple hsource hout hlenEnd hends =>
         injection hsource
@@ -1778,30 +1698,27 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
             (fun i hi =>
               ih i (by grind) (hends i (by grind)) .positive
                 (Values.WellFormed.get hvalueWf _ (by omega))
-                (hforget _ (List.getElem_mem (by omega)))
                 (hendable _ (List.getElem_mem (by omega))))
         · exact .tuple rfl rfl
             (hlenStrong.symm.trans hlenEnd)
             (fun i hi =>
               ih i (by grind) (hends i (by grind)) .negative
                 (Values.WellFormed.get hvalueWf _ (by omega))
-                (hforget _ (List.getElem_mem (by omega)))
                 (hendable _ (List.getElem_mem (by omega))))
       | _ => simp only [reduceCtorEq] at *
   | box hτ hτs hstrong ih =>
       subst hτ
       subst hτs
-      simp only [Value.WellFormed.box_iff, Value.StrongEndable,
-        Value.PendingForgettable] at hvalueWf hendable hforget
+      simp only [Value.WellFormed.box_iff, Value.StrongEndable] at hvalueWf hendable
       cases hend with
       | box hsource hout hended =>
         injection hsource
         subst_vars
         cases polarity
         · exact .box rfl rfl
-            (ih hended .positive hvalueWf hforget hendable)
+            (ih hended .positive hvalueWf hendable)
         · exact .box rfl rfl
-            (ih hended .negative hvalueWf hforget hendable)
+            (ih hended .negative hvalueWf hendable)
       | _ => simp only [reduceCtorEq] at *
   | mutBorrowDead hτ hτs hdead hcompat =>
       rename_i τ_p τ_c τ_b α
@@ -1825,36 +1742,27 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
           Compat D τ_b (Value.mutBorrow none τ_ep τ_ec) :=
         hcompat.trans ((hend'.wellFormed_compat hD (Δ := Δ)).2
           (Value.WellFormed.mutBorrow_iff.mpr hvalueWf))
-      have hvw := hvalueWf
-      simp only [Value.PendingForgettable] at hforget
       cases polarity
-      · have hsub := hendable
-        simp only [EndingPolarity.toBool, Value.StrongEndable] at hsub
-        have hsubKilled :
-            Subtype D Δ (Γ.killSet Alpha) τ_c τ_p := by
-          have hsub' := (hsub.1 hdead trivial).killSet_mono Alpha
-          rw [LftCtx.kill_killSet_eq hdead] at hsub'
-          exact hsub'
-        have hsubEnded :
-            Subtype D Δ (Γ.endLifetimes Alpha) τ_ec τ_ep :=
-          hsubKilled.endLifetimesCtx hD
-            (EndCtx.of_group_endLifetimes hwf hgroup) hvw.2.2 hc hp
-        /- `Forgettable-MutableBorrow` also demands the *current* type to be
-           forgettable; endability does not imply it, so it comes from
-           `Value.PendingForgettable` and is transported across the ending. -/
-        have hforgetCurrent :
-            Forgettable D Δ (Γ.endLifetimes Alpha) true τ_ec :=
-          ((hforget.1 hdead).killSet_mono Alpha).endLifetimesCtx hD
-            (EndCtx.of_group_endLifetimes hwf hgroup) hvw.2.2 hc
+      · /- The borrow is replaced by a bottom, so the regularly ended borrow has
+           to be forgettable. `Value.StrongEndable` demands exactly that, at
+           `Γ.killSet Alpha`, and it is transported across the ending. -/
+        have hforgetKilled :
+            Forgettable D Δ (Γ.killSet Alpha) false
+              (.mutBorrow α τ_p τ_c) := by
+          simp only [Value.StrongEndable, EndingPolarity.toBool,
+            if_pos hdead] at hendable
+          exact hendable trivial
         have hforget' :
             Forgettable D Δ (Γ.endLifetimes Alpha) false
               (.mutBorrow none τ_ep τ_ec) :=
-          .mutBorrow rfl (hsubEnded.kill_mono none) hforgetCurrent
+          hforgetKilled.endLifetimesCtx hD
+            (EndCtx.of_group_endLifetimes hwf hgroup)
+            (Value.WellFormed.mutBorrow_iff.mpr hvalueWf) hend'
         apply Subtype.bot rfl rfl
         · exact hforget'
         · exact hcompat'
       · have hpc : Compat D τ_ep τ_ec :=
-          hvw.1.endLifetimes hD hvw.2.1 hp hc
+          hvalueWf.1.endLifetimes hD hvalueWf.2.1 hp hc
         exact .mutBorrowDeadRight rfl LftDead.empty
           (.bot rfl) hpc (Compat.bot rfl hcompat')
   | mutBorrowLive hτ hτs hnone hmem hstrongp hstrongc ihp ihc =>
@@ -1865,8 +1773,8 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       have hnotPending :
           ¬ (α = none ∨ LftMem α Alpha) :=
         fun h => h.elim hnone hmem
-      simp only [Value.StrongEndable, EndingPolarity.toBool] at hendable
-      simp only [Value.PendingForgettable] at hforget
+      simp only [Value.StrongEndable, EndingPolarity.toBool,
+        if_neg hnotPending] at hendable
       obtain ⟨τ_ep, τ_ec, hout, hp, hc⟩ :=
         Value.EndLifetimes.mutBorrow_inv (out := τ_e) hend
       rw [hout]
@@ -1875,11 +1783,11 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       rw [hα]
       cases polarity
       · exact .mutBorrow rfl rfl (LftLe.refl rfl)
-          (ihp hp .negative hvalueWf.2.1 hforget.2.1 hendable.2.1)
-          (ihc hc .positive hvalueWf.2.2 hforget.2.2 hendable.2.2)
+          (ihp hp .negative hvalueWf.2.1 hendable.1)
+          (ihc hc .positive hvalueWf.2.2 hendable.2)
       · exact .mutBorrow rfl rfl (LftLe.refl rfl)
-          (ihp hp .positive hvalueWf.2.1 hforget.2.1 hendable.2.1)
-          (ihc hc .negative hvalueWf.2.2 hforget.2.2 hendable.2.2)
+          (ihp hp .positive hvalueWf.2.1 hendable.1)
+          (ihc hc .negative hvalueWf.2.2 hendable.2)
   | shrBorrowDead hτ hτs hdead hcompat =>
       rename_i τ τ_b α
       subst hτ
@@ -1923,8 +1831,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       rename_i τ τ' α
       subst hτ
       subst hτs
-      simp only [Value.WellFormed.mutLoan_iff, Value.StrongEndable,
-        Value.PendingForgettable] at hvalueWf hendable hforget
+      simp only [Value.WellFormed.mutLoan_iff, Value.StrongEndable] at hvalueWf hendable
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.mutLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1936,15 +1843,14 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       rw [hα]
       cases polarity
       · exact .mutLoanDeadLeft rfl rfl LftDead.empty
-          (ih hi .positive hvalueWf hforget hendable)
+          (ih hi .positive hvalueWf hendable)
       · exact .mutLoanSame rfl rfl
-          (ih hi .negative hvalueWf hforget hendable)
+          (ih hi .negative hvalueWf hendable)
   | mutLoanLive hτ hτs hnone hmem hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
-      simp only [Value.WellFormed.mutLoan_iff, Value.StrongEndable,
-        Value.PendingForgettable] at hvalueWf hendable hforget
+      simp only [Value.WellFormed.mutLoan_iff, Value.StrongEndable] at hvalueWf hendable
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.mutLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1953,15 +1859,14 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       rw [hα]
       cases polarity
       · exact .mutLoan rfl rfl (LftLe.refl rfl)
-          (ih hi .positive hvalueWf hforget hendable)
+          (ih hi .positive hvalueWf hendable)
       · exact .mutLoan rfl rfl (LftLe.refl rfl)
-          (ih hi .negative hvalueWf hforget hendable)
+          (ih hi .negative hvalueWf hendable)
   | shrLoanDead hτ hτs hdead hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
-      simp only [Value.WellFormed.shrLoan_iff, Value.StrongEndable,
-        Value.PendingForgettable] at hvalueWf hendable hforget
+      simp only [Value.WellFormed.shrLoan_iff, Value.StrongEndable] at hvalueWf hendable
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1973,15 +1878,14 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       rw [hα]
       cases polarity
       · exact .shrLoanDeadLeft rfl rfl LftDead.empty
-          (ih hi .positive hvalueWf hforget hendable)
+          (ih hi .positive hvalueWf hendable)
       · exact .shrLoanRight rfl rfl
-          (ih hi .negative hvalueWf hforget hendable)
+          (ih hi .negative hvalueWf hendable)
   | shrLoanLive hτ hτs hnone hmem hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
-      simp only [Value.WellFormed.shrLoan_iff, Value.StrongEndable,
-        Value.PendingForgettable] at hvalueWf hendable hforget
+      simp only [Value.WellFormed.shrLoan_iff, Value.StrongEndable] at hvalueWf hendable
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1990,9 +1894,9 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       rw [hα]
       cases polarity
       · exact .shrLoan rfl rfl (LftLe.refl rfl)
-          (ih hi .positive hvalueWf hforget hendable)
+          (ih hi .positive hvalueWf hendable)
       · exact .shrLoan rfl rfl (LftLe.refl rfl)
-          (ih hi .negative hvalueWf hforget hendable)
+          (ih hi .negative hvalueWf hendable)
   | bot hτ hτs hcs =>
       subst hτ
       subst hτs
@@ -2011,8 +1915,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       rename_i T αs τs ss
       subst hτ
       subst hτs
-      simp only [Value.WellFormed.adt_iff, Value.StrongEndable,
-        Value.PendingForgettable] at hvalueWf hendable hforget
+      simp only [Value.WellFormed.adt_iff, Value.StrongEndable] at hvalueWf hendable
       obtain ⟨⟨hlookup, hlenαd, hlenτd⟩, hargsWf⟩ := hvalueWf
       obtain ⟨_, hpol⟩ := hendable
       obtain ⟨τe, hout, hlenEnd, hends⟩ :=
@@ -2030,9 +1933,6 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         | invariant => exact ⟨LftLe.refl rfl, LftLe.refl rfl⟩
       have hargWf : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ :=
         fun j hj => hargsWf _ (List.getElem_mem hj)
-      have hargF : ∀ j (hj : j < τs.length),
-          τs[j].PendingForgettable D Δ Γ Alpha :=
-        fun j hj => hforget _ (List.getElem_mem hj)
       cases polarity
       · refine .adt rfl rfl (by omega) (fun i hi => hlft _ i hi)
           (by omega) (fun j hj => ?_)
@@ -2041,18 +1941,18 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         generalize hv : (D.lookup T).tyVarVariance j = p at hp ⊢
         cases p with
         | covariant =>
-            exact .covariant (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀) (hargF j hj₀)
+            exact .covariant (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
               (hp true (by simp [Variance.PolarityOk, EndingPolarity.toBool])))
         | contravariant =>
             exact .contravariant
-              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀) (hargF j hj₀)
+              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
                 (hp false (by
                   simp [Variance.PolarityOk, EndingPolarity.toBool])))
         | invariant =>
             exact .invariant
-              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀) (hargF j hj₀)
+              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
                 (hp true (by simp [Variance.PolarityOk])))
-              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀) (hargF j hj₀)
+              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
                 (hp false (by simp [Variance.PolarityOk])))
       · refine .adt rfl rfl (by omega) (fun i hi => hlft _ i hi)
           (by omega) (fun j hj => ?_)
@@ -2061,25 +1961,25 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         generalize hv : (D.lookup T).tyVarVariance j = p at hp ⊢
         cases p with
         | covariant =>
-            exact .covariant (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀) (hargF j hj₀)
+            exact .covariant (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
               (hp false (by simp [Variance.PolarityOk, EndingPolarity.toBool])))
         | contravariant =>
             exact .contravariant
-              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀) (hargF j hj₀)
+              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
                 (hp true (by
                   simp [Variance.PolarityOk, EndingPolarity.toBool])))
         | invariant =>
             exact .invariant
-              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀) (hargF j hj₀)
+              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
                 (hp false (by simp [Variance.PolarityOk])))
-              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀) (hargF j hj₀)
+              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
                 (hp true (by simp [Variance.PolarityOk])))
   | cons hτ hτs hlenτStrong hstrongτ hlenυStrong hstrongυ ihτ ihυ =>
       rename_i T n αs τs ss υs υss
       subst hτ
       subst hτs
       simp only [Value.WellFormed.cons_iff, Value.WellFormed.adt_iff,
-        Value.StrongEndable, Value.PendingForgettable] at hvalueWf hendable hforget
+        Value.StrongEndable] at hvalueWf hendable
       obtain ⟨⟨hlookup, hlenαd, hlenτd⟩, hargsWf⟩ := hvalueWf.1
       have hfieldsWf := hvalueWf.2.2
       obtain ⟨hadtEndable, hfieldsEndable⟩ := hendable
@@ -2099,14 +1999,10 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         | invariant => exact ⟨LftLe.refl rfl, LftLe.refl rfl⟩
       have hargWf : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ :=
         fun j hj => hargsWf _ (List.getElem_mem hj)
-      have hargF : ∀ j (hj : j < τs.length),
-          τs[j].PendingForgettable D Δ Γ Alpha :=
-        fun j hj => hforget.1 _ (List.getElem_mem hj)
       cases polarity
       · refine .cons rfl rfl ?_ (by omega) (fun k hk =>
           ihυ k (by omega) (hendsυ k (by omega)) .positive
             (hfieldsWf _ (List.getElem_mem (by omega)))
-            (hforget.2 _ (List.getElem_mem (by omega)))
             (hfieldsEndable _ (List.getElem_mem (by omega))))
         refine .adt rfl rfl (by omega) (fun i hi => hlft _ i hi)
           (by omega) (fun j hj => ?_)
@@ -2115,23 +2011,22 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         generalize hv : (D.lookup T).tyVarVariance j = p at hp ⊢
         cases p with
         | covariant =>
-            exact .covariant (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀) (hargF j hj₀)
+            exact .covariant (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀)
               (hp true (by simp [Variance.PolarityOk, EndingPolarity.toBool])))
         | contravariant =>
             exact .contravariant
-              (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀) (hargF j hj₀)
+              (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀)
                 (hp false (by
                   simp [Variance.PolarityOk, EndingPolarity.toBool])))
         | invariant =>
             exact .invariant
-              (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀) (hargF j hj₀)
+              (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀)
                 (hp true (by simp [Variance.PolarityOk])))
-              (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀) (hargF j hj₀)
+              (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀)
                 (hp false (by simp [Variance.PolarityOk])))
       · refine .cons rfl rfl ?_ (by omega) (fun k hk =>
           ihυ k (by omega) (hendsυ k (by omega)) .negative
             (hfieldsWf _ (List.getElem_mem (by omega)))
-            (hforget.2 _ (List.getElem_mem (by omega)))
             (hfieldsEndable _ (List.getElem_mem (by omega))))
         refine .adt rfl rfl (by omega) (fun i hi => hlft _ i hi)
           (by omega) (fun j hj => ?_)
@@ -2140,18 +2035,18 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
         generalize hv : (D.lookup T).tyVarVariance j = p at hp ⊢
         cases p with
         | covariant =>
-            exact .covariant (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀) (hargF j hj₀)
+            exact .covariant (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀)
               (hp false (by simp [Variance.PolarityOk, EndingPolarity.toBool])))
         | contravariant =>
             exact .contravariant
-              (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀) (hargF j hj₀)
+              (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀)
                 (hp true (by
                   simp [Variance.PolarityOk, EndingPolarity.toBool])))
         | invariant =>
             exact .invariant
-              (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀) (hargF j hj₀)
+              (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀)
                 (hp false (by simp [Variance.PolarityOk])))
-              (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀) (hargF j hj₀)
+              (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀)
                 (hp true (by simp [Variance.PolarityOk])))
 theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx}
@@ -2160,7 +2055,6 @@ theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} (hD : D.WellFormed)
     (hgroup : IsEndableLftGroup Γ Alpha)
     (hΩwf : Ω.WellFormed D Δ)
     (hendable : Ω.StrongEndable D Δ Γ Alpha)
-    (hforget : Ω.PendingForgettable D Δ Γ Alpha)
     (hend : Ω.EndLifetimes D Alpha Ω')
     (hstrong : Ω.StrongEndLifetimes D Alpha Ω'') :
     EnvSubtype D Δ (Γ.endLifetimes Alpha) Ω' Ω'' := by
@@ -2178,8 +2072,6 @@ theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} (hD : D.WellFormed)
   change bindings.Forall
     (fun p => p.2.StrongEndable D Δ Γ Alpha true) at hendable
   change bindings.Forall
-    (fun p => p.2.PendingForgettable D Δ Γ Alpha) at hforget
-  change bindings.Forall
     (fun p => p.2.WellFormed D Δ) at hΩwf
   change List.Forall₂
     (fun p p' => p.1 = p'.1 ∧
@@ -2192,12 +2084,12 @@ theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} (hD : D.WellFormed)
   | cons hhead htail ih =>
       cases hstrong with
       | cons hstrongHead hstrongTail =>
-          simp only [List.forall_cons] at hΩwf hendable hforget
+          simp only [List.forall_cons] at hΩwf hendable
           exact .cons
             ⟨hhead.1.symm.trans hstrongHead.1,
               Value.endLifetimes_strongEnd hD hwf hgroup
                 hhead.2 hstrongHead.2 .positive
-                hΩwf.1 hforget.1 hendable.1⟩
-            (ih _ hstrongTail hendable.2 hforget.2 hΩwf.2)
+                hΩwf.1 hendable.1⟩
+            (ih _ hstrongTail hendable.2 hΩwf.2)
 
 end BorrowCheck.BC

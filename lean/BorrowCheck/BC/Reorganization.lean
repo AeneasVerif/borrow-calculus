@@ -394,6 +394,9 @@ def Variance.PolarityOk : Variance → Bool → Bool → Prop
   | .contravariant, p, q => q = !p
   | .invariant, _, _ => True
 
+/-- Recursive strong endability of a BC value, tracking the polarity of the
+    current position. -/
+@[typst "pstrongendable" [true, true, true, true, true, true] false]
 def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime)
     (positive : Bool) : Value → Prop
@@ -401,14 +404,21 @@ def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | .var _ => True
   | .tuple τs =>
       ∀ τ ∈ τs, τ.StrongEndable D Δ Γ Alpha positive
-  /- As for `Value.Endable`, both recursive positions are entered
-     unconditionally; only the give-back check is guarded, and it is checked
-     solely at positive polarity. -/
+  /- A mutable borrow that is being ended is replaced by a bottom, so nothing
+     below it is ever used and the recursion stops. What is required instead is
+     that the borrow be forgettable once `Alpha` is dead — that is exactly what
+     makes the regularly ended borrow a subtype of that bottom. Only positive
+     polarity is constrained: at negative polarity the goal is
+     `⊥ ≤ &∅ mut (τ'_p | τ'_c)`, which `Subtype-MutableBorrow-Dead-Right`
+     discharges without it, since `⊥` is forgettable, `∅` is dead, and both
+     compatibility premises follow from well-formedness. -/
   | .mutBorrow α τ_p τ_c =>
-      ((α = none ∨ LftMem α Alpha) →
-        (positive = true → Subtype D Δ (Γ.kill α) τ_c τ_p)) ∧
-      τ_p.StrongEndable D Δ Γ Alpha (!positive) ∧
-      τ_c.StrongEndable D Δ Γ Alpha positive
+      if α = none ∨ LftMem α Alpha then
+        positive = true →
+          Forgettable D Δ (Γ.killSet Alpha) false (.mutBorrow α τ_p τ_c)
+      else
+        τ_p.StrongEndable D Δ Γ Alpha (!positive) ∧
+        τ_c.StrongEndable D Δ Γ Alpha positive
   | .shrBorrow _ _ => True
   | .mutLoan _ τ => τ.StrongEndable D Δ Γ Alpha positive
   | .shrLoan _ τ => τ.StrongEndable D Δ Γ Alpha positive
@@ -447,6 +457,8 @@ decreasing_by
          simp only [Value.adt.sizeOf_spec, Value.cons.sizeOf_spec]
          omega)
 
+/-- Pointwise strong endability of a BC environment, at positive polarity. -/
+@[typst "pstrongendableenv" [true, true, true, true, true] false]
 def Env.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime)
     (Ω : Env) : Prop :=

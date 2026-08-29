@@ -5,7 +5,7 @@ Usage:
   python3 scripts/build_time/dag.py <log> [--path] [--slack N] [--mod M] [--what-if ...]
 
 Reads per-module times from a lake build log and the import graph from the
-working tree.  Reports the time-weighted critical path, per-module slack, and
+working tree. Reports the time-weighted critical path, per-module slack, and
 lets you simulate edits (module time changes, edge removals) without building.
 """
 import re, sys, os
