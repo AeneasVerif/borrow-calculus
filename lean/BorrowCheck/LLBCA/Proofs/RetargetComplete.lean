@@ -24,7 +24,6 @@ import BorrowCheck.BC.Proofs.KillLifetimes
 import BorrowCheck.BC.Proofs.TransFree
 import BorrowCheck.LLBCA.Proofs.Retarget
 import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
-import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
 
 namespace BorrowCheck.LLBCA

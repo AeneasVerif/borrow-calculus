@@ -1,10 +1,8 @@
 import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SequenceLinks
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endable
-import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
-import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
 import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
+import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endable
 
 namespace BorrowCheck.LLBCA
 

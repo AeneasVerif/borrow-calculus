@@ -1,8 +1,4 @@
-import BorrowCheck.LLBCA.Proofs.RetargetComplete
-import BorrowCheck.LLBCA.Proofs.RetargetLinks
 import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
-import BorrowCheck.LLBCA.Proofs.Path
-import BorrowCheck.LLBCA.Reorganization
 
 namespace BorrowCheck.LLBCA
 

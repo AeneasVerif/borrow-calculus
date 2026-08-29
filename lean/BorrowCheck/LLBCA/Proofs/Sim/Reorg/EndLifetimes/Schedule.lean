@@ -1,6 +1,5 @@
 import BorrowCheck.BC.Proofs.EndableSubst
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HardStep
-import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 
 namespace BorrowCheck.LLBCA
 

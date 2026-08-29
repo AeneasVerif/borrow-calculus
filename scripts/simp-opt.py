@@ -32,10 +32,23 @@ A `simp_all [lemmas]` carries its arguments down the whole ladder, becoming
 locally, which is what a global `@[grind =]` would do without enlarging the
 E-matching set for every other `grind` in the development.
 
+A site is a *token*, not a line: most `simp_all` calls in this development sit
+inside a term (`(by simp_all [Value.childAt])`, `(by simp_all; omega)`), often
+several to a line, so a line-oriented rewriter simply cannot see them. A
+trailing `; omega` is absorbed into the site, which lets the ladder try bare
+`omega` first and `grind` — which does its own linear arithmetic — instead of
+the pair:
+
+    1. omega                            -- when simp was only normalising
+    2. simp only [reduceCtorEq] at *; omega
+    3. simp [lemmas] at *; omega
+    4. grind [lemmas]
+    5. simp_all [lemmas]; omega         -- unchanged
+
 Sites interact, so the script works by rewriting every candidate at once,
 compiling, reverting exactly the sites the compiler blames, and repeating until
 it converges. A file is restored untouched if any diagnostic cannot be
-attributed to a rewritten line, so a failure never leaves the tree broken. It is
+attributed to a rewritten site, so a failure never leaves the tree broken. It is
 also restored if the rewrite fails to make the file measurably faster, since a
 rung that type-checks is not necessarily an improvement.
 
@@ -58,21 +71,13 @@ import time
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lean")
 
-# Cheapest first. A site only moves up a rung when the compiler blames it.
-# Each entry is a template taking the site's own `simp_all` arguments.
-LADDER = [
-    lambda args: f"simp only [{args + ', ' if args else ''}reduceCtorEq] at *",
-    lambda args: f"simp [{args}] at *" if args else "simp at *",
-    lambda args: f"grind [{args}]" if args else "grind",
-]
-
 # The rewrite has to pay for itself; timings are noisy, so require a real gain.
 MIN_GAIN = 0.3
 
-# `simp_all`, with optional arguments, either as the whole tactic of a match arm
-# or on a line of its own.
-ARM = re.compile(r"^(\s*\|[^|]*=>\s*)simp_all(?:\s*\[([^\]]*)\])?$")
-BARE = re.compile(r"^(\s*)simp_all(?:\s*\[([^\]]*)\])?$")
+# A `simp_all` token, with optional arguments and an optional trailing `; omega`.
+SITE = re.compile(
+    r"simp_all(?![A-Za-z0-9_'!])[ \t]*(\[[^\]]*\])?([ \t]*;[ \t]*omega(?![A-Za-z0-9_'!]))?"
+)
 
 
 def check(rel: str) -> tuple[str, float]:
@@ -83,56 +88,80 @@ def check(rel: str) -> tuple[str, float]:
     return r.stdout + r.stderr, time.time() - t0
 
 
-def sites(lines: list[str]) -> dict[int, tuple[str, str]]:
-    """Line number (1-based) -> (prefix to keep, the site's `simp_all` arguments)."""
-    found = {}
-    for i, line in enumerate(lines):
-        m = ARM.match(line) or BARE.match(line)
-        if m:
-            found[i + 1] = (m.group(1), (m.group(2) or "").strip())
+def sites(text: str) -> list[dict]:
+    """Every `simp_all` token, with its span, arguments and `; omega` suffix."""
+    found = []
+    for m in SITE.finditer(text):
+        args = (m.group(1) or "").strip()
+        if args.startswith("["):
+            args = args[1:-1].strip()
+        found.append({
+            "start": m.start(),
+            "end": m.end(),
+            "args": args,
+            "omega": m.group(2) is not None,
+            "line": text.count("\n", 0, m.start()) + 1,
+        })
     return found
 
 
-def apply(lines: list[str], found: dict[int, tuple[str, str]], chosen: dict[int, str]) -> None:
-    for ln, tactic in chosen.items():
-        lines[ln - 1] = found[ln][0] + tactic
+def ladder(site: dict) -> tuple[list[str], str]:
+    """The rungs to try for a site, cheapest first, and its unchanged form."""
+    args = site["args"]
+    simp_only = f"simp only [{args + ', ' if args else ''}reduceCtorEq] at *"
+    simp_at = f"simp [{args}] at *" if args else "simp at *"
+    grind = f"grind [{args}]" if args else "grind"
+    original = f"simp_all [{args}]" if args else "simp_all"
+    if site["omega"]:
+        return (["omega", f"{simp_only}; omega", f"{simp_at}; omega", grind],
+                f"{original}; omega")
+    return ([simp_only, simp_at, grind], original)
 
 
-def claim(lines: list[str], found: dict[int, tuple[str, str]]) -> dict[int, int]:
-    """Map every line a site may be blamed for to that site.
+def render(text: str, found: list[dict], chosen: dict[int, str]) -> str:
+    """Rebuild the file from the original text, splicing in the chosen tactics.
 
-    Lean reports `unsolved goals` at the head of the enclosing tactic block, not
-    at the tactic that failed to close the goal, so a site has to claim its whole
-    block. Over-claiming is harmless: a rewrite is only ever accepted when the
-    file compiles clean, so attribution decides which site moves up the ladder,
-    never whether the result is correct.
+    Every rung is a single line, so splicing never moves a site to another line
+    and the line numbers computed once up front stay valid.
     """
-    owner = {}
-    for ln in sorted(found):
-        i = ln - 1
-        indent = len(lines[i]) - len(lines[i].lstrip())
-        owner[ln] = ln
-        for j in range(i - 1, -1, -1):
-            if j + 1 in found:
-                break
-            owner[j + 1] = ln
-            if lines[j].strip() and len(lines[j]) - len(lines[j].lstrip()) < indent:
+    out, cursor = [], 0
+    for i, site in enumerate(found):
+        out.append(text[cursor:site["start"]])
+        out.append(chosen[i])
+        cursor = site["end"]
+    out.append(text[cursor:])
+    return "".join(out)
+
+
+def claim(lines: list[str], found: list[dict]) -> dict[int, list[int]]:
+    """Map every line a site may be blamed for to the sites responsible.
+
+    Lean reports `unsolved goals` at the head of the enclosing block — which for
+    a term-mode `(by …)` is the surrounding `theorem … := by`, often hundreds of
+    lines above — not at the tactic that failed to close the goal. A site
+    therefore claims every line from the start of its top-level declaration down
+    to itself, and a diagnostic blames every site at or below it in that
+    declaration.
+
+    Over-claiming is harmless: a rewrite is only ever accepted when the file
+    compiles clean, so attribution decides which sites move up the ladder, never
+    whether the result is correct.
+    """
+    owner: dict[int, list[int]] = {}
+    for i, site in enumerate(found):
+        start = site["line"] - 1
+        for j in range(start, -1, -1):
+            owner.setdefault(j + 1, []).append(i)
+            stripped = lines[j].strip()
+            if stripped and not lines[j][0].isspace():
                 break
     return owner
-
-
-def tactic_at(found: dict[int, tuple[str, str]], ln: int, rung: int) -> str:
-    args = found[ln][1]
-    if rung < len(LADDER):
-        return LADDER[rung](args)
-    return f"simp_all [{args}]" if args else "simp_all"
 
 
 def run(rel: str) -> None:
     path = os.path.join(ROOT, rel)
     original = open(path, encoding="utf-8").read()
-    lines = original.split("\n")
-    found = sites(lines)
+    found = sites(original)
     if not found:
         print(f"--  {rel}: no `simp_all`")
         return
@@ -142,14 +171,15 @@ def run(rel: str) -> None:
         print(f"--  {rel}: does not type-check before the rewrite; skipped")
         return
 
-    # Start every site at the cheapest rung, then push failing sites up.
-    rung = {ln: 0 for ln in found}
-    chosen = {ln: tactic_at(found, ln, 0) for ln in found}
-    owner = claim(lines, found)
+    ladders = [ladder(s) for s in found]
+    owner = claim(original.split("\n"), found)
 
-    for _ in range(20):
-        apply(lines, found, chosen)
-        open(path, "w", encoding="utf-8").write("\n".join(lines))
+    # Start every site at the cheapest rung, then push failing sites up.
+    rung = {i: 0 for i in range(len(found))}
+    chosen = {i: ladders[i][0][0] for i in range(len(found))}
+
+    for _ in range(24):
+        open(path, "w", encoding="utf-8").write(render(original, found, chosen))
         out, _ = check(rel)
         if not out.strip():
             break
@@ -160,7 +190,7 @@ def run(rel: str) -> None:
         ):
             ln = int(m.group(1))
             if ln in owner:
-                blamed.add(owner[ln])
+                blamed.update(owner[ln])
             else:
                 unattributable = True
         if unattributable or not blamed:
@@ -169,9 +199,10 @@ def run(rel: str) -> None:
             print("\n".join(out.strip().split("\n")[:3]))
             return
 
-        for ln in blamed:
-            rung[ln] += 1
-            chosen[ln] = tactic_at(found, ln, rung[ln])
+        for i in blamed:
+            rung[i] += 1
+            rungs, top = ladders[i]
+            chosen[i] = rungs[rung[i]] if rung[i] < len(rungs) else top
     else:
         open(path, "w", encoding="utf-8").write(original)
         print(f"REVERTED {rel}: did not converge")
@@ -184,8 +215,8 @@ def run(rel: str) -> None:
         return
 
     tally = {}
-    for ln in found:
-        tally[chosen[ln]] = tally.get(chosen[ln], 0) + 1
+    for i in range(len(found)):
+        tally[chosen[i]] = tally.get(chosen[i], 0) + 1
     detail = ", ".join(f"{n}x `{t}`" for t, n in sorted(tally.items()))
     print(f"OK  {rel}: {t_before:.1f}s -> {t_after:.1f}s  ({detail})")
 

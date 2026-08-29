@@ -2,11 +2,13 @@
 """Critical-path analysis of the BorrowCheck import DAG.
 
 Usage:
-  python3 scripts/build_time/dag.py <log> [--path] [--slack N] [--mod M] [--what-if ...]
+  python3 scripts/build_time/dag.py <log> [--path] [--slack N]
+                                          [--cut Mod Imported] [--set Mod Secs]
 
 Reads per-module times from a lake build log and the import graph from the
 working tree. Reports the time-weighted critical path, per-module slack, and
-lets you simulate edits (module time changes, edge removals) without building.
+lets you simulate edits — `--set` changes a module's time, `--cut` removes an
+import edge — without building.
 """
 import re, sys, os
 
