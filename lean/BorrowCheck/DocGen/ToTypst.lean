@@ -200,6 +200,11 @@ partial def ppTypst (e : Expr) : TypstM String := do
       return "#lltrue"
     if e.isConstOf ``Bool.false then
       return "#llfalse"
+    -- A trivially satisfied clause. Rule rendering drops `True` premises, but a
+    -- defining equation may have it as its whole right-hand side, which the
+    -- reference spells out as the keyword.
+    if e.isConstOf ``True then
+      return "#lltrue"
     -- A non-dependent `∀` is an implication: render it with an arrow rather
     -- than as a quantifier over an anonymous binder.
     if e.isArrow then
@@ -788,17 +793,105 @@ def renderJudgement (entry : RulesEntry) : TypstM String := do
   let content := String.intercalate "\n  #v(1.4em)\n" segments.toList
   return s!"#figure(\n[\n{content}\n],\n  caption: [{entry.title}],\n)"
 
+/-- Split a rendered right-hand side at the top-level structure the reference
+    also breaks on: the arms of a conditional, and the conjuncts of an `and`.
+    Each separator opens the continuation line it introduces.
+
+    Only separators at bracket depth zero are cut, so a conditional or
+    conjunction nested inside an argument stays on one line. -/
+private def splitRhs (s : String) : Array String := Id.run do
+  let markers :=
+    [(" thin #kw(\"then\") thin ", "#kw(\"then\") "),
+     (" thin #kw(\"else\") thin ", "#kw(\"else\") "),
+     (" and ", "and ")]
+  let cs := s.toList
+  let mut segments : Array String := #[]
+  let mut current : List Char := []
+  let mut depth : Nat := 0
+  let mut i := 0
+  while i < cs.length do
+    let c := cs[i]!
+    if c == '(' || c == '[' then
+      depth := depth + 1
+    else if c == ')' || c == ']' then
+      depth := depth - 1
+    let mut cut := false
+    if depth == 0 then
+      for (sep, opener) in markers do
+        if !cut && (s.drop i).startsWith sep then
+          segments := segments.push (String.ofList current.reverse)
+          current := opener.toList.reverse
+          i := i + sep.length
+          cut := true
+    if !cut then
+      current := c :: current
+      i := i + 1
+  segments := segments.push (String.ofList current.reverse)
+  return segments.filter (fun seg => seg.any (· != ' '))
+
+/-- Render one equation of a definition as an aligned `lhs &::= rhs` row.
+
+    Unlike `renderEquation`, which turns each branch into an inference rule, this
+    keeps the branch in the shape the reference uses for a defining equation. A
+    branch's right-hand side is rendered whole, conditionals included: `ppTypst`
+    already spells `ite` out as `if … then … else …`, exactly as the reference
+    writes it. A row too wide for the page is broken at its top-level structure
+    and continued on indented lines. -/
+def renderEquationRow (decl eqn : Name) (budget : Nat) : TypstM String := do
+  let info ← getConstInfo eqn
+  let sourceNames ← explicitBinderNames decl
+  forallTelescopeReducing info.type fun _ eq => do
+    match eq.eq? with
+    | some (_, lhs, rhs) =>
+      let (_, lhsArgs) := lhs.getAppFnArgs
+      let explicit ← explicitArgs decl lhsArgs
+      let mut lctx ← getLCtx
+      for i in [0:min sourceNames.size explicit.size] do
+        if let .fvar fid := explicit[i]! then
+          let name := sourceNames[i]!
+          if !name.isAnonymous then
+            lctx := lctx.setUserName fid name
+      withLCtx lctx (← getLocalInstances) do
+        let l ← ppTypst lhs
+        let r ← ppTypst rhs
+        if estWidth l + estWidth r ≤ budget then
+          return s!"{l} &::= {r}"
+        let segments := splitRhs r
+        if segments.size ≤ 1 then
+          return s!"{l} &::= {r}"
+        let continued := segments.toList.map (fun seg => s!"  & quad {seg}")
+        return s!"{l} &::= \\\n" ++ String.intercalate " \\\n" continued
+    | none =>
+      throwError s!"equation theorem '{eqn}' does not conclude with equality"
+
+/-- Render an `@[equations ...]` definition as a `#figure` holding one aligned
+    `::=` row per defining branch. -/
+def renderEquationBlock (entry : EquationsEntry) : TypstM String := do
+  let some eqns ← getEqnsFor? entry.decl
+    | throwError s!"'{entry.decl}' has no equations to render"
+  let mut rows : Array String := #[]
+  for eqn in eqns do
+    rows := rows.push (← renderEquationRow entry.decl eqn 60)
+  let body := String.intercalate " \\\n" rows.toList
+  return s!"#figure(\n[\n$\n{body}\n$\n],\n  caption: [{entry.title}],\n)"
+
 /-- Render the ordered, sectioned body. `sections` lists, per typst section, the ordered
     judgement names to emit; each name must carry a `@[rules ...]` annotation. -/
 def renderBody (sections : List (String × List Name)) : TypstM String := do
   let entries := rulesExt.getState (← getEnv)
+  let equations := equationsExt.getState (← getEnv)
   let mut sectionStrs : Array String := #[]
   for (secTitle, names) in sections do
     let mut figs : Array String := #[]
     for nm in names do
       match entries.find? (·.ind == nm) with
-      | none => throwError s!"documentSections references '{nm}', which has no @[rules ...] annotation"
       | some entry => figs := figs.push (← renderJudgement entry)
+      | none =>
+        match equations.find? (·.decl == nm) with
+        | some entry => figs := figs.push (← renderEquationBlock entry)
+        | none =>
+          throwError s!"documentSections references '{nm}', which has no \
+            @[rules ...] or @[equations ...] annotation"
     let secBody := String.intercalate "\n\n#v(2em)\n\n" figs.toList
     sectionStrs := sectionStrs.push s!"= {secTitle}\n\n{secBody}"
   return String.intercalate "\n\n#pagebreak()\n\n" sectionStrs.toList

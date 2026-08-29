@@ -1046,6 +1046,48 @@
 
 #figure(
 [
+$
+#ppolarityok($#vcovar$, $p$, $q$) &::= q = p \
+#ppolarityok($#vcontra$, $p$, $q$) &::= q = #polflip($p$) \
+#ppolarityok($#vinv$, $p$, $q$) &::= #lltrue
+$
+],
+  caption: [Polarity of a position inside a variance],
+)
+
+#v(2em)
+
+#figure(
+[
+$
+#pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tlit($l$)$) &::= #lltrue \
+#pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tvar($"name"$)$) &::= #lltrue \
+#pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#ttuple($tau s$)$) &::= forall tau in tau s, #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$) \
+#pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$) &::= \
+  & quad #kw("if") thin alpha^? = emptyset or #jlftmem($alpha^?$, $Alpha$) \
+  & quad #kw("then") p = #polpos arrow.r.double #jforgetbc($D$, $Delta$, $#lkillset($Gamma$, $Alpha$)$, $#llfalse$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$) \
+  & quad #kw("else") #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $#polflip($p$)$, $tau_(p)$) \
+  & quad and #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $tau_(c)$) \
+#pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tshrb($alpha^?$, $tau$)$) &::= #lltrue \
+#pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tmutl($alpha^?$, $tau$)$) &::= #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$) \
+#pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tshrl($alpha^?$, $tau$)$) &::= #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$) \
+#pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tbox($tau$)$) &::= #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$) \
+#pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tadt($T$, $alpha s$, $tau s$)$) &::= \
+  & quad #padtlftok($D$, $Gamma$, $Alpha$, $T$, $alpha s$, $tau s$) \
+  & quad and forall j < #kw("len")\(tau s\), forall q, #ppolarityok($#dtyvariance($#dlookup($D$, $T$)$, $j$)$, $p$, $q$) arrow.r.double #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $q$, $tau s_(j)$) \
+#pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tcons($T$, $n$, $alpha s$, $tau s$, $upsilon s$)$) &::= \
+  & quad #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tadt($T$, $alpha s$, $tau s$)$) \
+  & quad and forall upsilon in upsilon s, #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $upsilon$) \
+#pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tbot($tau$)$) &::= #lltrue
+$
+],
+  caption: [Strong endability of a BC type],
+)
+
+#v(2em)
+
+#figure(
+[
   #align(center, $ #nrule(
       name: [Reorg-EndLifetimes],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#pisendlftgroup($Gamma$, $Alpha$) quad #pendable($D$, $Delta$, $Gamma$, $Alpha$, $Omega$) quad #jend($D$, $Alpha$, $Omega$, $Omega'$)$, $Gamma' = #lend($Gamma$, $Alpha$)$),

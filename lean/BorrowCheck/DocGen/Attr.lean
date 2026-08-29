@@ -10,6 +10,9 @@ Lean mechanization:
   proposition-valued definition that should be turned into a typst `#figure`.
   Inductive constructors and recursive equation branches become rules.
 
+* `@[equations "Figure title"]` marks a recursive definition that the reference
+  presents as a block of `::=` equations instead of as inference rules.
+
 * `@[typst "name" [argGrouped…] parenthesize]` maps a Lean declaration (an
   inductive judgement, a data constructor, or a helper definition) to the
   Typst function/macro that renders it and records grouping metadata.
@@ -39,6 +42,23 @@ structure RulesEntry where
 
 /-- Extension collecting all `@[rules ...]`-annotated inductives, in registration order. -/
 initialize rulesExt : SimplePersistentEnvExtension RulesEntry (Array RulesEntry) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := Array.push
+    addImportedFn := fun as => as.foldl Array.append #[]
+  }
+
+/-- A definition marked for equation-block generation. -/
+structure EquationsEntry where
+  /-- The name of the annotated definition. -/
+  decl : Name
+  /-- The figure title (typst `caption`). -/
+  title : String
+  deriving Inhabited, Repr
+
+/-- Extension collecting all `@[equations ...]`-annotated definitions, in
+    registration order. -/
+initialize equationsExt :
+    SimplePersistentEnvExtension EquationsEntry (Array EquationsEntry) ←
   registerSimplePersistentEnvExtension {
     addEntryFn := Array.push
     addImportedFn := fun as => as.foldl Array.append #[]
@@ -103,6 +123,19 @@ initialize docRuleExt : SimplePersistentEnvExtension DocRuleEntry (Array DocRule
     addImportedFn := fun as => as.foldl Array.append #[]
   }
 
+/-- Whether a name is an equation-compiler auxiliary rather than the declaration
+    the user wrote.
+
+    An attribute on a recursive definition is applied to the compiler's
+    companions as well as to the definition itself. Those companions do not
+    share its interface: `Value.StrongEndable` recurses with a flipped polarity,
+    so its `_unary` companion packs that argument together with the value and
+    exposes one explicit argument fewer. Only the user-facing declaration is
+    ever rendered, so the companions are ignored. -/
+private def isEqnCompilerAux : Name → Bool
+  | .str _ s => s.startsWith "_"
+  | _ => false
+
 /-- `@[rules "Figure title", "Prefix"]` on a proposition-valued judgement. -/
 syntax (name := rulesAttr) "rules" str "," str : attr
 
@@ -110,9 +143,25 @@ initialize registerBuiltinAttribute {
   name := `rulesAttr
   descr := "mark a judgement for typst figure generation"
   add := fun decl stx _ => do
+    if isEqnCompilerAux decl then
+      return
     let title := stx[1].isStrLit?.getD ""
     let «prefix» := stx[3].isStrLit?.getD ""
     modifyEnv (rulesExt.addEntry · { ind := decl, title, «prefix» })
+}
+
+/-- `@[equations "Figure title"]` on a recursive definition that the reference
+    presents as a block of `::=` equations rather than as inference rules. -/
+syntax (name := equationsAttr) "equations" str : attr
+
+initialize registerBuiltinAttribute {
+  name := `equationsAttr
+  descr := "mark a definition for typst equation-block generation"
+  add := fun decl stx _ => do
+    if isEqnCompilerAux decl then
+      return
+    let title := stx[1].isStrLit?.getD ""
+    modifyEnv (equationsExt.addEntry · { decl, title })
 }
 
 /-- Parse a boolean identifier used in Typst rendering metadata. -/
@@ -146,20 +195,6 @@ private partial def explicitArity : Expr → Nat
       (if binderInfo.isExplicit then 1 else 0) + explicitArity body
   | .letE _ _ _ body _ => explicitArity body
   | _ => 0
-
-/-- Whether a name is an equation-compiler auxiliary rather than the declaration
-    the user wrote.
-
-    An attribute on a recursive definition is applied to the compiler's
-    companions as well as to the definition itself. Those companions do not
-    share its interface: `Value.StrongEndable` recurses with a flipped
-    `positive`, so its `_unary` companion packs that argument together with the
-    value and exposes one explicit argument fewer. Only the user-facing
-    declaration ever appears in a rendered term, so the companions are ignored
-    instead of being checked against the macro's arity. -/
-private def isEqnCompilerAux : Name → Bool
-  | .str _ s => s.startsWith "_"
-  | _ => false
 
 /-- `@[typst "name" [argGrouped…] parenthesize]` maps a declaration to a
     Typst macro and controls grouping. Both metadata arguments are optional:

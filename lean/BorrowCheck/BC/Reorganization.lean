@@ -388,15 +388,17 @@ def AdtLftOk (D : DeclCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
     position sitting inside a `p`-position has to be checked. A covariant
     position keeps the polarity, a contravariant one reverses it, and an
     invariant one has to be checked at both. -/
-@[typst "ppolarityok" [true, true, true] false]
-def Variance.PolarityOk : Variance → Polarity → Polarity → Prop
+@[typst "ppolarityok" [true, true, true] false,
+  equations "Polarity of a position inside a variance"]
+def Variance.PolarityOk : (v : Variance) → (p q : Polarity) → Prop
   | .covariant, p, q => q = p
   | .contravariant, p, q => q = p.flip
   | .invariant, _, _ => True
 
 /-- Recursive strong endability of a BC value, tracking the polarity of the
     current position. -/
-@[typst "pstrongendable" [true, true, true, true, true, true] false]
+@[typst "pstrongendable" [true, true, true, true, true, true] false,
+  equations "Strong endability of a BC type"]
 def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime)
     (p : Polarity) : Value → Prop
