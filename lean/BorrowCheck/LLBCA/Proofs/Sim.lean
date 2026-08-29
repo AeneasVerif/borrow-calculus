@@ -1,3 +1,4 @@
+import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
 import BorrowCheck.LLBCA.Proofs.Sim.Invariant
 import BorrowCheck.LLBCA.Proofs.Sim.EnvLemmas
 import BorrowCheck.LLBCA.Proofs.Sim.Contracts

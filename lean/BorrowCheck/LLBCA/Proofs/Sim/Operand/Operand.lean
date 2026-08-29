@@ -7,6 +7,8 @@ import BorrowCheck.BC.Proofs.CopyTransport
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.TupleWf
 import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
+import BorrowCheck.LLBCA.Proofs.Sim.Operand.BorrowDepOp
+import BorrowCheck.LLBCA.Proofs.Sim.Operand.CopyableCycle
 import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
 import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
@@ -84,10 +86,12 @@ theorem Env.AnonDroppable.write_place {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : En
 
 theorem opLit_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {lv : Literal}
-    (hinv : Env.SimInvariant D Δ Γ held Ω) :
+    (hinv : Env.SimInvariant D Δ Γ held Ω)
+    (hacyc : Env.BorrowDepAcyclic (Env.consAnonList held Ω)) :
     OpSimHeld D Δ Γ held Ω (.lit lv) lv.toType Ω.toBC := by
   obtain ⟨⟨hwf, hanon⟩, hclosed⟩ := hinv
-  refine ⟨Ω, .lit lv, EvalOp.lit rfl rfl rfl, ?_, rfl,
+  refine ⟨Ω, .lit lv, EvalOp.lit rfl rfl rfl, ?_,
+    hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit, rfl,
     ToBC.lit rfl rfl⟩
   refine ⟨⟨?_, hanon⟩, ?_⟩
   · simpa [Env.consAnonList] using
@@ -100,6 +104,7 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ : BC.Value}
     {π : BC.Path} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ held Ω)
+    (hacyc : Env.BorrowDepAcyclic (Env.consAnonList held Ω))
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ π)
     (hmv : τ.isMoveable D Δ.toBC)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
@@ -130,7 +135,8 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     envWrite_toBC hpl hacc_full hwl hwr_full (ToBC.bot rfl rfl)
       (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq))
   refine ⟨Ω', v,
-    EvalOp.move rfl hpl hmv_v hto (.refl rfl) hwl, ?_, ?_, hto⟩
+    EvalOp.move rfl hpl hmv_v hto (.refl rfl) hwl, ?_,
+    hacyc.move_relocate hpl hnc hwl, ?_, hto⟩
   · refine ⟨⟨wf_move_relocate hwf hpl hto hwl
       (Env.UnfoldedPath.consAnonList (held := held) hup)
       (BC.PathElems.bot_not_mem_toLLBCA Pi) hnc,
@@ -471,16 +477,6 @@ private theorem BC.Copyable.copyResult {Δ : TyVarCtx}
       exact ⟨τ', .shrLoan rfl hcopy,
         .shrLoanRight rfl rfl hsub⟩
 
-/-- Every lifetime of an all-frozen type is live, hence not dead; the empty
-    lifetime is never frozen. -/
-private theorem frozen_not_dead {Γ : LftCtx} (hΓ : LftCtxWellFormed Γ)
-    (α : Option Lifetime) (h : BC.LftFrozenOpt Γ α) : ¬ BC.LftDead Γ α := by
-  cases α with
-  | none => exact absurd h (by simp [BC.LftFrozenOpt])
-  | some a =>
-      intro hdead
-      exact hΓ.not_live_of_dead hdead (hΓ.1 h)
-
 /-- `BCValueAllFrozenDeep` is `BC.Value.AllFrozen` spelled out again; the two
     definitions agree clause for clause. -/
 private theorem BCValueAllFrozenDeep.allFrozen {Γ : LftCtx} :
@@ -667,20 +663,20 @@ private theorem ToBC.frozenDeep
 
 /-- Copying an LLBCα value at its *own* BC type.
 
-    The `Env.ClosedCycles` hypothesis together with the cycle-freeness of the
-    read path is what makes the two hidden-loan alternatives of the `ToBC`
-    inversions refutable: `ToBc-CyclicMutLoan-Hidden` erases the loan wrapper
-    just as `ToBc-MutLoan-Hidden` does, but a cyclic loan's lifetime is optional
-    so the dead/live clash is unavailable.  WF-CYCLE puts every cyclic mutable
-    loan strictly inside its own cyclic mutable borrow, which can only be
-    entered through a `cycle` projection, so a `cycle`-free read never lands on
-    one. -/
+    `Env.ClosedCycles` together with `Env.BorrowDepAcyclic` is what makes the
+    two hidden-loan alternatives of the `ToBC` inversions refutable:
+    `ToBc-CyclicMutLoan-Hidden` erases the loan wrapper just as
+    `ToBc-MutLoan-Hidden` does, but a cyclic loan's lifetime is optional so the
+    dead/live clash is unavailable.  `hiddenView_not_copyable` refutes it
+    instead: the loan's hidden view is `BC.Copyable` here, so the retained value
+    of its partner cyclic mutable borrow has nothing behind an indirection,
+    which contradicts the counted self-dependency `BorrowDep-Loan` builds. -/
 theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {ρ : Path}
     {v : Value} {τ τ' : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
-    (hnc : PathElem.cycle ∉ ρ.projs)
+    (hacyc : Ω.BorrowDepAcyclic)
     (hread : EnvRead Ω ρ v)
     (hto : ToBC v τ)
     (hcp : BC.Copy Δ.toBC τ τ')
@@ -716,10 +712,10 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | cyclicMutLoanVisible _ htype => simp at htype
       | cyclicMutLoanHidden hvalue htype =>
           /- ToBc-CyclicMutLoan-Hidden: the dead/live clash is unavailable here
-             (a cyclic loan's lifetime is optional), so WF-CYCLE does the work. -/
-          exact ((hiddenLoan_absurd hwf.lftWf hclosed hnc hread
-            (hwf.wellFormed_of_envRead hread)
-            (hwf.allLive_of_envRead hread)
+             (a cyclic loan's lifetime is optional), so the copyability of the
+             hidden view does the work. -/
+          exact ((hiddenLoan_absurd_copyable hwf hclosed hacyc hread
+            (BC.Copyable.lit rfl)
             (Or.inr ⟨_, _, _, _, hvalue, htype.symm⟩)).elim)
       | cyclicMutBorrow _ htype => simp at htype
       | fakeMutLoan _ _ htype => simp at htype
@@ -777,7 +773,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
             omega
           obtain ⟨targetInner, hcopyInner, htoTarget,
               htargetFrozen, htargetInv⟩ :=
-            Value.exactCopy hD hwf hclosed (by simpa using hnc)
+            Value.exactCopy hD hwf hclosed hacyc
               hreadInner htoInner hcopyBC
               (sizeOf inner + 1) (Nat.lt_succ_self _)
           have htargetInnerWf :=
@@ -822,9 +818,8 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       | virtualMutLoan hv hresult => cases hresult
       | cyclicMutLoanVisible hv hresult => cases hresult
       | cyclicMutLoanHidden hvalue hresult =>
-          exact ((hiddenLoan_absurd hwf.lftWf hclosed hnc hread
-            (hwf.wellFormed_of_envRead hread)
-            (hwf.allLive_of_envRead hread)
+          exact ((hiddenLoan_absurd_copyable hwf hclosed hacyc hread
+            (BC.Copyable.var rfl hconstraint)
             (Or.inr ⟨_, _, _, _, hvalue, hresult.symm⟩)).elim)
       | cyclicMutBorrow hv hresult => cases hresult
       | fakeMutLoan hv hinner hresult => cases hresult
@@ -887,18 +882,17 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
             hwf.lftWf hal
         simp at hnone
       · /- Hidden loans: an ordinary one by the dead/live clash, a cyclic one by
-           WF-CYCLE (`hiddenLoan_absurd`). -/
-        exact (hiddenLoan_absurd hwf.lftWf hclosed hnc hread
-          (hwf.wellFormed_of_envRead hread)
-          (hwf.allLive_of_envRead hread) hhidden).elim
+           the copyability of its hidden view. -/
+        exact (hiddenLoan_absurd_copyable hwf hclosed hacyc hread
+          (BC.Copyable.shrBorrow rfl) hhidden).elim
   | tuple hsource htarget hlen hcopies ih =>
       subst hsource
       subst htarget
       obtain ⟨vs, hvalue, hlenTo, htos⟩ :=
         (toBC_tuple_inv hto).resolve_right
-          (fun hhidden => hiddenLoan_absurd hwf.lftWf hclosed hnc hread
-            (hwf.wellFormed_of_envRead hread)
-            (hwf.allLive_of_envRead hread) hhidden)
+          (fun hhidden => hiddenLoan_absurd_copyable hwf hclosed hacyc hread
+            (BC.Copyable.tuple rfl
+              (fun i hi => copyable_of_copy (hcopies i hi))) hhidden)
       rw [hvalue] at hread
       rename_i τs τs'
       classical
@@ -950,9 +944,16 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
                 obtain ⟨j, hj, rfl⟩ :=
                   List.mem_iff_getElem.mp (List.mem_reverse.mp hw)
                 exact (hcopyOut j (by omega) hj).closedCycles)
+            have hacycOut :
+                Env.BorrowDepAcyclic (Env.consAnonList outs.reverse Ω) :=
+              hacyc.consAnonList_noMutOrCyclicBorrow (by
+                intro w hw
+                obtain ⟨j, hj, rfl⟩ :=
+                  List.mem_iff_getElem.mp (List.mem_reverse.mp hw)
+                exact (hcopyOut j (by omega) hj).noMutOrCyclicBorrow)
             obtain ⟨out, hcopyOne, htoOne,
                 hfrozenOne, hwfOne⟩ :=
-              ih i (by omega) hwfOut hclosedOut (by simpa using hnc)
+              ih i (by omega) hwfOut hclosedOut hacycOut
                 hreadHeld
                 (htos i hiVs (by omega))
                 (by
@@ -1009,15 +1010,14 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hsource
       obtain ⟨ℓ, v_inner, hvalue, htoInner⟩ :=
         (toBC_shrLoan_inv hto).resolve_right
-          (fun hhidden => hiddenLoan_absurd hwf.lftWf hclosed hnc hread
-            (hwf.wellFormed_of_envRead hread)
-            (hwf.allLive_of_envRead hread) hhidden)
+          (fun hhidden => hiddenLoan_absurd_copyable hwf hclosed hacyc hread
+            (BC.Copyable.shrLoan rfl (copyable_of_copy hinner)) hhidden)
       rw [hvalue] at hread
       have hreadInner := hread.append
         (Read.shrLoan rfl rfl (Read.base rfl rfl))
       obtain ⟨target, hcopy, htoTarget,
           htargetFrozen, hinvariant⟩ :=
-        ih hwf hclosed (by simpa using hnc) hreadInner htoInner
+        ih hwf hclosed hacyc hreadInner htoInner
           (by
             have hbound :
                 sizeOf v_inner < sizeOf v := by
@@ -1104,21 +1104,21 @@ private theorem BC.Values.AllValidLifetimes.get {Γ : LftCtx}
 
 /-- Copying a value **through a shared view**.
 
-    `hclosed`/`hnc` express the project's design intent that *"we should never
-    have to directly copy a cyclic mutable loan"*: WF-CYCLE puts every `CML`
-    strictly inside its own `CMB`, which can only be entered through a `cycle`
-    projection, so a value read at a `cycle`-free path is never a cyclic mutable
-    loan.  Without them the statement is **false**, because `Copy` has no rule
-    whose source is a cyclic mutable loan and no environment to jump through
-    (see `reports/BLOCKERS-cyclic-shared-access.md`, §"Second consumer").  Every
-    recursive call below extends the read path by a non-`cycle` element, so the
-    hypothesis is genuinely inductive. -/
+    `hclosed`/`hacyc` express the project's design intent that *"we should never
+    have to directly copy a cyclic mutable loan"*: `Copy` has no rule whose
+    source is a cyclic mutable loan and no environment to jump through, so
+    `SharedSubtype-CyclicMutableLoan` has to be *refuted* (see
+    `reports/BLOCKERS-cyclic-shared-access.md`, §"Second consumer").
+    `sharedView_not_copyable` does that: a cyclic mutable loan's shared view is
+    never `BC.Copy`-able, because the retained value of its partner cyclic
+    mutable borrow would then have nothing behind an indirection, contradicting
+    the counted self-dependency `BorrowDep-Loan` builds from WF-CYCLE. -/
 theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {ρ : Path}
     {v : Value} {τ τ' : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
-    (hnc : PathElem.cycle ∉ ρ.projs)
+    (hacyc : Ω.BorrowDepAcyclic)
     (hread : EnvRead Ω ρ v)
     (hal : Value.AllValidLifetimes Γ v)
     (hrel : SharedSubtypeVT D Δ Γ v τ)
@@ -1157,7 +1157,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       rename_i source τ name inner
       obtain ⟨target, hcopy, htoTarget, _,
           hinvariant⟩ :=
-        Value.exactCopy hD hwf hclosed hnc hread (.var hv hτ) hcp
+        Value.exactCopy hD hwf hclosed hacyc hread (.var hv hτ) hcp
           (sizeOf source + 1) (Nat.lt_succ_self _)
       exact ⟨target, hcopy, htoTarget, hinvariant⟩
   | @tuple Γ' _ _ _ _ hv hτ hlenShared hrels ih =>
@@ -1213,8 +1213,15 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
                     obtain ⟨j, hj, rfl⟩ :=
                       List.mem_iff_getElem.mp (List.mem_reverse.mp hw)
                     exact (hcopyOut j (by omega) hj).closedCycles)
+                have hacycOut :
+                    Env.BorrowDepAcyclic (Env.consAnonList outs.reverse Ω) :=
+                  hacyc.consAnonList_noMutOrCyclicBorrow (by
+                    intro w hw
+                    obtain ⟨j, hj, rfl⟩ :=
+                      List.mem_iff_getElem.mp (List.mem_reverse.mp hw)
+                    exact (hcopyOut j (by omega) hj).noMutOrCyclicBorrow)
                 obtain ⟨out, hcopyOne, htoOne, hwfOne⟩ :=
-                  ih i hiVs hwfOut hclosedOut (by simpa using hnc) hreadHeld
+                  ih i hiVs hwfOut hclosedOut hacycOut hreadHeld
                     (Values.AllValidLifetimes.get hal i hiVs)
                     (BC.Values.AllValidLifetimes.get halτ i (by omega))
                     (hcopies i (by omega))
@@ -1312,7 +1319,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           have hreadInner := hread.append
             (Read.shrLoan rfl rfl (Read.base rfl rfl))
           obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
-            ih hwf hclosed (by simpa using hnc) hreadInner hal.2 halτ.2 hcpInner
+            ih hwf hclosed hacyc hreadInner hal.2 halτ.2 hcpInner
           exact ⟨target, .shrLoan rfl hcopy,
             htoTarget, hinvariant⟩
       | lit hsource htarget => simp at hsource
@@ -1321,7 +1328,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | deadMutBorrowSkip hv hinner ih =>
       subst hv
       obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
-        ih hwf hclosed (by simpa using hnc)
+        ih hwf hclosed hacyc
           (hread.append
             (Read.deadMutBorrow rfl rfl (Read.base rfl rfl)))
           hal.2.2.2 halτ hcp
@@ -1330,7 +1337,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | deadShrBorrowSkip hv hinner ih =>
       subst hv
       obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
-        ih hwf hclosed (by simpa using hnc)
+        ih hwf hclosed hacyc
           (hread.append
             (Read.deadShrBorrow rfl rfl (Read.base rfl rfl)))
           hal.2.2 halτ hcp
@@ -1339,7 +1346,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | botEnter hv hinner ih =>
       subst hv
       obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
-        ih hwf hclosed (by simpa using hnc)
+        ih hwf hclosed hacyc
           (hread.append
             (Read.bot rfl rfl (Read.base rfl rfl)))
           hal halτ hcp
@@ -1348,7 +1355,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | shrLoanLeft hv hinner ih =>
       subst hv
       obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
-        ih hwf hclosed (by simpa using hnc)
+        ih hwf hclosed hacyc
           (hread.append
             (Read.shrLoan rfl rfl (Read.base rfl rfl)))
           hal.2 halτ hcp
@@ -1357,7 +1364,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | virtualMutLoanSkip hv hinner ih =>
       subst hv
       obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
-        ih hwf hclosed (by simpa using hnc)
+        ih hwf hclosed hacyc
           (hread.append
             (Read.virtualMutLoan rfl rfl (Read.base rfl rfl)))
           hal.2.2.1 halτ hcp
@@ -1366,7 +1373,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | fakeMutLoanSkip hv hinner ih =>
       subst hv
       obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
-        ih hwf hclosed (by simpa using hnc)
+        ih hwf hclosed hacyc
           (hread.append
             (Read.fakeMutLoan rfl rfl (Read.base rfl rfl)))
           hal.2 halτ hcp
@@ -1380,7 +1387,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           injection hsource
           subst_vars
           obtain ⟨target, hcopy, htoTarget, hinvariant⟩ :=
-            ih hwf hclosed hnc hread hal halτ.2 hcpInner
+            ih hwf hclosed hacyc hread hal halτ.2 hcpInner
           exact ⟨target, hcopy, htoTarget, hinvariant⟩
       | lit hsource htarget => simp at hsource
       | shrBorrow hsource htarget => simp at hsource
@@ -1440,12 +1447,15 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | cyclicMutLoan hv hmem hshared =>
       /- `SharedSubtype-CyclicMutableLoan` puts no lower bound on the shared
          view's lifetime, so — unlike `mutLoan`/`virtualMutLoan` above — it
-         cannot be refuted through `usableMutLoan_not_copy`.  It is WF-CYCLE
-         that rules the case out: the loan sits strictly inside its own cyclic
-         mutable borrow, which a `cycle`-free read never enters.  See
+         cannot be refuted through `usableMutLoan_not_copy`.  WF-CYCLE plus the
+         counted invariant rule the case out instead: were the shared view
+         copyable, the retained value of the loan's partner cyclic mutable
+         borrow would have nothing behind an indirection, while `BorrowDep-Loan`
+         makes the pair depend on itself at a positive count.  See
          `reports/BLOCKERS-cyclic-shared-access.md`, §"Second consumer". -/
       subst hv
-      exact (hclosed.cyclicMutLoan_absurd hnc hread).elim
+      exact (sharedView_not_copyable hwf hclosed hacyc hread hmem hshared halτ
+        (copyable_of_copy hcp)).elim
   | mutBorrow hv hτ hge hcompat hinner
   | cyclicMutBorrow hv hτ hge hcompat hshared
   | deadMutBorrow hv hτ hge hcompat hshared
@@ -1470,37 +1480,11 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst_vars
       cases hcp <;> simp_all
 
-/-- **KNOWN GAP — the second consumer of the parked cyclic-shared-access
-    blocker.**  See `reports/BLOCKERS-cyclic-shared-access.md`, §"Second
-    consumer".
-
-    `access_shared` hands back the accessed LLBCα value together with *some*
-    path at which the environment reads it, but it does not certify that this
-    path avoids the `cycle` projection — that is, that the accessed value does
-    not sit inside a cyclic mutable borrow.  Under the project's design intent
-    it never does: *"the simulation invariant will prevent us from directly
-    accessing a cyclic mutable loan"*, and a `CMB` can only be entered by first
-    reaching the matching `CML`.  Proving it, however, needs exactly the measure
-    that `placeEval_shared_subtype` is missing at its two documented `sorry`s —
-    a `PlaceProj-CyclicMutableLoan` jump is unpaid for, because the BC access
-    does not shrink.
-
-    Unlike the pre-wave-9 `Value.sharedCopy`, whose
-    `SharedSubtypeVT-CyclicMutableLoan` case was *false as stated*, this
-    statement is believed true; and every theorem reaching it already depends on
-    `sorryAx` through `access_shared` itself, so it adds no new dependency. -/
-private theorem access_shared_cycleFreeRead {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hclosed : Env.ClosedCycles Ω)
-    (hpl : Place Γ Ω p .immut v π) :
-    ∃ ρ, EnvRead Ω ρ v ∧ PathElem.cycle ∉ ρ.projs := by
-  sorry
-
 theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
     {π : BC.Path}
     (hinv : Env.SimInvariant D Δ Γ held Ω)
+    (hacyc : Env.BorrowDepAcyclic (Env.consAnonList held Ω))
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcp : BC.Copy Δ.toBC τ τ') :
     OpSimHeld D Δ Γ held Ω (.copy p) τ' Ω.toBC := by
@@ -1510,17 +1494,16 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
         p .immut τ π := by
     simpa using hacc
   obtain ⟨v, π', ρ, hpl, hrel, hread, hal⟩ :=
-    access_shared hwf haccFull
+    access_shared hwf hacyc haccFull
   obtain ⟨i, Pi⟩ := π
   have halτ : BC.Value.AllValidLifetimes Γ τ :=
     access_toBC_allLive hwf haccFull
-  obtain ⟨ρ₀, hread₀, hnc⟩ :=
-    access_shared_cycleFreeRead hwf hclosed hpl
   obtain ⟨target, hcopy, htoTarget, hwfTarget⟩ :=
-    Value.sharedCopy hwf.declsWf hwf hclosed hnc hread₀ hal hrel halτ hcp
+    Value.sharedCopy hwf.declsWf hwf hclosed hacyc hread hal hrel halτ hcp
   refine ⟨Ω, target,
     EvalOp.copy rfl hpl hcopy (.refl rfl) rfl,
-    ?_, rfl, htoTarget⟩
+    ?_, hacyc.consAnon_noMutOrCyclicBorrow hcopy.noMutOrCyclicBorrow,
+    rfl, htoTarget⟩
   refine ⟨⟨by simpa [Env.consAnonList] using hwfTarget, hanon⟩, ?_⟩
   intro π_l vis ℓ α τ_f τs hread
   exact Env.ClosedCycles.consAnon (w := target) hclosed
@@ -1530,28 +1513,29 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
     (hbc : BC.EvalOp D Δ.toBC Γ Ω_r op τ Ω_r') :
     ∀ {held : List Value} {Ω : Env},
-      Env.SimInvariant D Δ Γ held Ω → Ω.toBC = Ω_r →
+      Env.SimInvariant D Δ Γ held Ω →
+      Env.BorrowDepAcyclic (Env.consAnonList held Ω) → Ω.toBC = Ω_r →
       OpSimHeld D Δ Γ held Ω op τ Ω_r' := by
   induction hbc with
   | move hop hacc hmv hwr =>
-      intro held Ω hinv hΩ
+      intro held Ω hinv hacyc hΩ
       subst hop
       rw [← hΩ] at hacc hwr
-      exact opMove_sim_held hinv hacc hmv hwr
+      exact opMove_sim_held hinv hacyc hacc hmv hwr
   | copy hop hacc hcp hΩ' =>
-      intro held Ω hinv hΩ
+      intro held Ω hinv hacyc hΩ
       subst hop
       subst hΩ'
       rw [← hΩ] at hacc
-      simpa [hΩ] using opCopy_sim_held hinv hacc hcp
+      simpa [hΩ] using opCopy_sim_held hinv hacyc hacc hcp
   | lit hop hτ hΩ' =>
-      intro held Ω hinv hΩ
+      intro held Ω hinv hacyc hΩ
       subst hop
       subst hτ
       subst hΩ'
-      simpa [hΩ] using opLit_sim_held hinv
+      simpa [hΩ] using opLit_sim_held hinv hacyc
   | tuple hop hτ henvs hfirst hlast htypes hsteps ih =>
-      intro held Ω hinv hΩ
+      intro held Ω hinv hacyc hΩ
       subst hop
       rename_i ops τs Ωs
       classical
@@ -1567,29 +1551,33 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
                 ops[j] vals[j]
                 (Env.consAnonList (vals.take j).reverse envs[j + 1])) ∧
             Env.SimInvariant D Δ Γ (vals.reverse ++ held) cur ∧
+            Env.BorrowDepAcyclic
+              (Env.consAnonList (vals.reverse ++ held) cur) ∧
             cur.toBC = Ωs[i] ∧
             (∀ j (hj : j < i), ToBC vals[j] τs[j]) := by
         intro i hi
         induction i with
         | zero =>
             refine ⟨[], [Env.consAnonList held Ω], Ω,
-              rfl, rfl, rfl, ?_, ?_, hinv, ?_, (fun _ hj => by omega)⟩
+              rfl, rfl, rfl, ?_, ?_, hinv, ?_, ?_,
+              (fun _ hj => by omega)⟩
             · simp
             · intro j hj
               omega
+            · exact hacyc
             · simpa [hfirst] using hΩ
         | succ i ihi =>
             have hiOps : i < ops.length := by omega
             obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
-                henvFirst, henvLast, hevals, hinvCur,
+                henvFirst, henvLast, hevals, hinvCur, hacycCur,
                 hcurBC, htos⟩ := ihi (by omega)
-            obtain ⟨next, value, heval, hinvNext,
+            obtain ⟨next, value, heval, hinvNext, hacycNext,
                 hnextBC, htoValue⟩ :=
-              ih i hiOps hinvCur hcurBC
+              ih i hiOps hinvCur hacycCur hcurBC
             refine ⟨vals ++ [value],
               envs ++ [Env.consAnonList held next], next,
               by simp [hlenVals], by simp [hlenEnvs],
-              ?_, ?_, ?_, ?_, hnextBC, ?_⟩
+              ?_, ?_, ?_, ?_, ?_, hnextBC, ?_⟩
             · convert henvFirst using 1
               exact List.getElem_append_left (by omega)
             · simp [hlenEnvs]
@@ -1687,6 +1675,12 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
                 simpa only [hinput, hvalueCurrent, houtput] using heval
             · simpa [List.reverse_append, List.append_assoc] using
                 hinvNext
+            · have hreverse :
+                  (vals ++ [value]).reverse ++ held =
+                    value :: (vals.reverse ++ held) := by simp
+              rw [hreverse]
+              intro ℓ n hdep
+              exact hacycNext hdep
             · intro j hj
               by_cases hji : j < i
               · convert htos j hji using 1
@@ -1695,7 +1689,7 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
                 subst j
                 simpa [hlenVals] using htoValue
       obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
-          henvFirst, henvLast, hevals, hinvFinal,
+          henvFirst, henvLast, hevals, hinvFinal, hacycFinal,
           hcurBC, htos⟩ := build ops.length (by omega)
       obtain ⟨⟨hwfStack, hanon⟩, hclosedStack⟩ := hinvFinal
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
@@ -1718,13 +1712,15 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
           (Value.ClosedCycles.tuple (fun i hi =>
             hprefixClosed.mem_consAnonList
               (List.mem_reverse.mpr (List.getElem_mem hi)))) hread
-      refine ⟨cur, .tuple vals, ?_, ?_, ?_, ?_⟩
+      refine ⟨cur, .tuple vals, ?_, ?_, ?_, ?_, ?_⟩
       · exact EvalOp.tuple rfl rfl hlenEnvs henvFirst
           (by simp [henvLast]) hlenVals hevals
       · refine ⟨⟨?_, hanon⟩, ?_⟩
         · simpa [Env.consAnonList] using hwfTuple
         · intro π_l vis ℓ α τ_f τs hread
           exact hclosedTuple hread
+      · exact Env.BorrowDepAcyclic.tuple_of_stack
+          (by rw [← consAnonList_append]; exact hacycFinal)
       · simp [hlast] at hcurBC
         exact hcurBC
       · subst hτ
@@ -1732,7 +1728,7 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
           (fun i hi => htos i (by omega))
   | cons hop hτ hmem hn hlenα hlenτ hαsLive hτargsLive hτargsWf henvs
       hfirst hlast htypes hsteps hfieldTypes hlenf hcompatBC ih =>
-      intro held Ω hinv hΩ
+      intro held Ω hinv hacyc hΩ
       subst hop
       rename_i T n αs τargs ops υs τf Ωs
       classical
@@ -1748,29 +1744,33 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
                 ops[j] vals[j]
                 (Env.consAnonList (vals.take j).reverse envs[j + 1])) ∧
             Env.SimInvariant D Δ Γ (vals.reverse ++ held) cur ∧
+            Env.BorrowDepAcyclic
+              (Env.consAnonList (vals.reverse ++ held) cur) ∧
             cur.toBC = Ωs[i] ∧
             (∀ j (hj : j < i), ToBC vals[j] υs[j]) := by
         intro i hi
         induction i with
         | zero =>
             refine ⟨[], [Env.consAnonList held Ω], Ω,
-              rfl, rfl, rfl, ?_, ?_, hinv, ?_, (fun _ hj => by omega)⟩
+              rfl, rfl, rfl, ?_, ?_, hinv, ?_, ?_,
+              (fun _ hj => by omega)⟩
             · simp
             · intro j hj
               omega
+            · exact hacyc
             · simpa [hfirst] using hΩ
         | succ i ihi =>
             have hiOps : i < ops.length := by omega
             obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
-                henvFirst, henvLast, hevals, hinvCur,
+                henvFirst, henvLast, hevals, hinvCur, hacycCur,
                 hcurBC, htos⟩ := ihi (by omega)
-            obtain ⟨next, value, heval, hinvNext,
+            obtain ⟨next, value, heval, hinvNext, hacycNext,
                 hnextBC, htoValue⟩ :=
-              ih i hiOps hinvCur hcurBC
+              ih i hiOps hinvCur hacycCur hcurBC
             refine ⟨vals ++ [value],
               envs ++ [Env.consAnonList held next], next,
               by simp [hlenVals], by simp [hlenEnvs],
-              ?_, ?_, ?_, ?_, hnextBC, ?_⟩
+              ?_, ?_, ?_, ?_, ?_, hnextBC, ?_⟩
             · convert henvFirst using 1
               exact List.getElem_append_left (by omega)
             · simp [hlenEnvs]
@@ -1868,6 +1868,12 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
                 simpa only [hinput, hvalueCurrent, houtput] using heval
             · simpa [List.reverse_append, List.append_assoc] using
                 hinvNext
+            · have hreverse :
+                  (vals ++ [value]).reverse ++ held =
+                    value :: (vals.reverse ++ held) := by simp
+              rw [hreverse]
+              intro ℓ n hdep
+              exact hacycNext hdep
             · intro j hj
               by_cases hji : j < i
               · convert htos j hji using 1
@@ -1876,7 +1882,7 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
                 subst j
                 simpa [hlenVals] using htoValue
       obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
-          henvFirst, henvLast, hevals, hinvFinal,
+          henvFirst, henvLast, hevals, hinvFinal, hacycFinal,
           hcurBC, htos⟩ := build ops.length (by omega)
       obtain ⟨⟨hwfStack, hanon⟩, hclosedStack⟩ := hinvFinal
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
@@ -1921,7 +1927,7 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
           hτargsLive
       refine ⟨cur,
         .adt T (some n) true (αs.map Option.some) τargs vals,
-        ?_, ?_, ?_, ?_⟩
+        ?_, ?_, ?_, ?_, ?_⟩
       · exact EvalOp.cons rfl rfl hmem hn hlenα hlenτ hαsLive hτargsLive
           hτargsWf hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals
           hfieldTypes (by omega)
@@ -1930,6 +1936,8 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
         · simpa [Env.consAnonList] using hwfCons hτargsWf
         · intro π_l vis ℓ α τ_f τs hread
           exact hclosedAdt hread
+      · exact Env.BorrowDepAcyclic.cons_of_stack
+          (by rw [← consAnonList_append]; exact hacycFinal)
       · simp [hlast] at hcurBC
         exact hcurBC
       · subst hτ
@@ -1938,34 +1946,34 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
 theorem operand_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
     (hbc : BC.EvalOp D Δ.toBC Γ Ω.toBC op τ Ω_r')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic) :
     OpSim D Δ Γ Ω op τ Ω_r' := by
   simpa [OpSimHeld, OpSim, Env.consAnonList] using
-    (operand_sim_held hbc hinv rfl)
+    (operand_sim_held hbc hinv hacyc rfl)
 
 theorem opLit_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {lv : Literal}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic) :
     OpSim D Δ Γ Ω (.lit lv) lv.toType Ω.toBC := by
   simpa [OpSimHeld, OpSim, Env.consAnonList] using
-    (opLit_sim_held (held := []) hinv)
+    (opLit_sim_held (held := []) hinv hacyc)
 
 theorem opMove_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ π)
     (hmv : τ.isMoveable D Δ.toBC)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
     OpSim D Δ Γ Ω (.move p) τ Ω_r' := by
   simpa [OpSimHeld, OpSim, Env.consAnonList] using
-    (opMove_sim_held (held := []) hinv hacc hmv hwr)
+    (opMove_sim_held (held := []) hinv hacyc hacc hmv hwr)
 
 theorem opCopy_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ τ' : BC.Value} {π : BC.Path}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcp : BC.Copy Δ.toBC τ τ') :
     OpSim D Δ Γ Ω (.copy p) τ' Ω.toBC := by
   simpa [OpSimHeld, OpSim, Env.consAnonList] using
-    (opCopy_sim_held (held := []) hinv hacc hcp)
+    (opCopy_sim_held (held := []) hinv hacyc hacc hcp)
 
 end BorrowCheck.LLBCA

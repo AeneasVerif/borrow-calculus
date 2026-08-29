@@ -253,6 +253,101 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
   | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot =>
       intros; trivial
 
+set_option maxHeartbeats 1000000 in
+/-- **Relaxed copyability is preserved by going down a *shared* subtyping.**
+
+The mirror of `Subtype.copyableD` for `SharedSubtype`.  It is the simpler of the
+two: shared subtyping has no `SharedSubtype-Trans`, so there is no intermediate
+type to worry about, and the same three groups of rules close it.
+
+`SharedSubtype-MutableLoan-Dead-Left` is the rule the `mutLoan` clause of
+`Value.CopyableD` was relaxed for: it supplies the `LftDead Γ α` the clause
+asks for, and its premise supplies the rest.  `SharedSubtype-SharedBorrow-Dead-
+Right` is vacuous because the target's clause forbids a dead lifetime, and every
+rule whose target is a mutable borrow, a box, an ADT, a folded constructor
+application or a bottom is vacuous because those heads are not
+relaxed-copyable. -/
+theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
+    {μ τ : Value} (h : SharedSubtype D Δ Γ μ τ) :
+    (∀ α : Option Lifetime, LftDead Γ α → Γ.kill α = Γ) →
+    τ.CopyableD Γ Δ' → μ.CopyableD Γ Δ' := by
+  refine SharedSubtype.rec (t := h)
+    (motive_1 := fun Γ₀ μ τ _ =>
+      (∀ α : Option Lifetime, LftDead Γ₀ α → Γ₀.kill α = Γ₀) →
+      τ.CopyableD Γ₀ Δ' → μ.CopyableD Γ₀ Δ')
+    (motive_2 := fun _ _ _ _ _ => True)
+    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
+    ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?covariant ?contravariant ?invariant
+  case refl =>
+      intros
+      rename_i he₀ _ hc
+      subst he₀
+      exact hc
+  /- Every rule whose *target* is a mutable borrow, a box, an ADT, a folded
+     constructor application or a bottom is vacuous: those heads are not
+     relaxed-copyable. -/
+  case mutBorrow | box | bot | mutBorrowDeadRight | adt | cons | consAdt
+  | adtStruct =>
+      intros
+      subst_vars
+      simp only [Value.CopyableD] at *
+  case shrBorrow =>
+      intros
+      rename_i he₀ he₁ hlft _ _ _ hc
+      subst he₀; subst he₁
+      simp only [Value.CopyableD] at hc ⊢
+      exact fun hdead => hc (.leDead hdead hlft)
+  case mutLoan =>
+      intros
+      rename_i he₀ he₁ hlft _ ih hkill hc
+      subst he₀; subst he₁
+      exact ⟨.leDead hc.1 hlft, ih hkill hc.2⟩
+  case shrLoan =>
+      intros
+      rename_i he₀ he₁ _ ih hkill hc
+      subst he₀; subst he₁
+      exact ih hkill hc
+  case tuple =>
+      intros
+      rename_i he₀ he₁ hlen _ ih hkill hc
+      subst he₀; subst he₁
+      refine Values.CopyableD_of_get (fun i hi => ?_)
+      exact ih i hi hkill (Values.CopyableD_get hc i (by omega))
+  case shrBorrowDeadRight =>
+      /- The rule that defeats plain `Copyable`: its target's lifetime is dead,
+         which the relaxed clause forbids outright. -/
+      intros
+      rename_i he₁ hdead _ _ hc
+      subst he₁
+      exact absurd hdead hc
+  case mutLoanDeadLeft =>
+      intros
+      rename_i he₀ he₁ hdead _ ih hkill hc
+      subst he₀; subst he₁
+      exact ⟨hdead, ih hkill hc⟩
+  case shrLoanLeft =>
+      intros
+      rename_i he₀ he₁ _ ih hkill hc
+      subst he₀; subst he₁
+      exact ih hkill hc
+  case mutLoanRight =>
+      /- The only rule whose premise sits at `Γ.kill α`; the target's clause
+         supplies `LftDead Γ α`, and `hkill` turns that into `Γ.kill α = Γ`. -/
+      intros
+      rename_i he₀ he₁ _ ih hkill hc
+      subst he₀; subst he₁
+      rw [hkill _ hc.1] at ih
+      exact ih hkill hc.2
+  case shrLoanRight =>
+      intros
+      rename_i he₀ he₁ _ ih hkill hc
+      subst he₀; subst he₁
+      exact ih hkill hc
+  case covariant | contravariant | invariant =>
+      intros; trivial
+
 /-- **Copyability travels backwards along subtyping between frozen types.** -/
 theorem Subtype.copyable {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
     (hnd : ∀ α : Option Lifetime, LftFrozenOpt Γ α → ¬ LftDead Γ α)

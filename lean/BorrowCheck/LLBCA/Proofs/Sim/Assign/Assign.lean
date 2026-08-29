@@ -9,7 +9,7 @@ open BorrowCheck.BC (LftCtx)
 
 theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
     {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
     (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC s Ω_r')
     (hD : D.WellFormed) :
     StmtSim D Δ Γ Ω s Ω_r' := by
@@ -19,7 +19,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
       subst hs
       subst hΩ
       obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hΩ₁, hto_rv⟩ :=
-        rvalue_sim hrv hinv hD
+        rvalue_sim hrv hinv hacyc hD
       rw [← hΩ₁] at hacc hwr
       have hcore₁ := hinv₁.1
       have hclosed₁ :

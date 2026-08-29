@@ -3,6 +3,7 @@
   forward simulation.
 -/
 import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
 import BorrowCheck.LLBCA.EvalStatement
 
 namespace BorrowCheck.LLBCA
@@ -41,21 +42,32 @@ def CoreStmtSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (s : S
     EvalStmt D Δ Γ Ω s Ω' ∧
     Env.CoreSimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω_r'
 
-/-- Operand simulation including WF-CYCLE (`Env.CyclesInside`). -/
+/-- Operand simulation including WF-CYCLE (`Env.CyclesInside`) and the counted
+    borrow-dependency invariant.
+
+    `Env.BorrowDepAcyclic` is carried in the conclusion rather than in
+    `Env.SimInvariant` because the environment produced by an operand step is
+    existentially bound here, and consumers that chain two operand evaluations
+    (`rvU32Add_sim`, and `operand_sim_held`'s `Op-Tuple` case) need the
+    invariant for the *intermediate* environment.  See
+    `reports/report-acyc4-landing.md`. -/
 def OpSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (op : Operand) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
     EvalOp D Δ Γ Ω op v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+    Env.BorrowDepAcyclic (Env.consAnonList [v] Ω') ∧
     Ω'.toBC = Ω_r' ∧ ToBC v τ
 
-/-- Operand simulation under held intermediate values, including WF-CYCLE. -/
+/-- Operand simulation under held intermediate values, including WF-CYCLE and
+    the counted borrow-dependency invariant. -/
 def OpSimHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env)
     (op : Operand) (τ : BC.Value) (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
     EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
     Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
+    Env.BorrowDepAcyclic (Env.consAnonList (v :: held) Ω') ∧
     Ω'.toBC = Ω_r' ∧ ToBC v τ
 
 /-- Rvalue simulation including WF-CYCLE (`Env.CyclesInside`). -/
