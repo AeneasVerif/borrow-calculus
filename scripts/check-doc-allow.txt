@@ -1,0 +1,39 @@
+# Rules that legitimately appear on only one side of the `check-doc` rule-name diff.
+#
+# Every entry needs a justification. An entry may be added only when the
+# divergence is *structural* — the two documents genuinely describe the same
+# calculus but factor it differently — and never to paper over a real
+# difference, which must be fixed instead. Prefer allow-listing to editing the
+# reference: padding `doc/` with a rule that exists only to satisfy this diff
+# defeats the check it is meant to pass.
+#
+# --- Reflexive-transitive closures -------------------------------------------
+# `Reorg` (BC and LLBCa) and `ReorgEnd` (LLBCa) are mechanized as
+# `Relation.ReflTransGen` of the corresponding `DirectReorg*` inductive, so the
+# reflexivity and transitivity rules have no constructor to generate from. The
+# reference records the split (doc/BC/12-reorganization.typ, doc/Proofs/llbca.typ).
+Reorg-Refl
+Reorg-Trans
+ReorgEnd-Refl
+ReorgEnd-Trans
+#
+# --- Value forms deliberately outside the mechanization ----------------------
+# Symbolic values and reserved loans/borrows RL(l, v) / RB(l) are in the reference
+# grammar but intentionally absent from `LLBCA.Value` (documented in the `Value`
+# docstring of lean/BorrowCheck/LLBCA/Env.lean; the owner ruled that the reference
+# keeps them, see BC audit F1/F2/F3). Every rule that matches only such a value
+# form therefore has no Lean counterpart.
+EndValue-Symbolic
+EndValue-ReservedLoan
+EndValue-ReservedBorrow
+ToBc-ReservedLoan
+ToBc-ReservedBorrow
+Write-ReservedLoan
+#
+# --- Judgement splits with no reference counterpart --------------------------
+# The reference merges operand and rvalue evaluation into one judgement; the
+# mechanization splits them, and `Rv-Op` is the injection. The rule is therefore
+# vacuous in the reference (premise identical to conclusion) and is recorded here
+# rather than padded into doc/BC/10-rvalue.typ and doc/Proofs/llbca.typ, whose
+# prose explains the correspondence.
+Rv-Op
