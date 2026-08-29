@@ -23,15 +23,19 @@
   available in every case; the intended instance is `Γ = Γ₀.killSet Alpha`,
   `Γ' = Γ₀`.
 -/
-import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
-import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
-import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
-import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
-import BorrowCheck.BC.Proofs.TransFree
-import BorrowCheck.BC.Proofs.KillLifetimes
-import BorrowCheck.LLBCA.Typing
-import BorrowCheck.LLBCA.Reorganization
-import BorrowCheck.BC.Proofs.Reorganization
+module
+
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
+public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
+public import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
+public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
+public import BorrowCheck.BC.Proofs.TransFree
+public import BorrowCheck.BC.Proofs.KillLifetimes
+public import BorrowCheck.LLBCA.Typing
+public import BorrowCheck.LLBCA.Reorganization
+public import BorrowCheck.BC.Proofs.Reorganization
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -2913,3 +2917,5 @@ theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
   exact (transportSubtypeBackwardCore hD hΓ hclosed hlive hΛ hwf hvalid
     hto (toBC_allLive hvalid hto) (BC.Subtype.refl' τ)).2 hΛ₀ hallτs hseq
 end BorrowCheck.LLBCA
+
+end

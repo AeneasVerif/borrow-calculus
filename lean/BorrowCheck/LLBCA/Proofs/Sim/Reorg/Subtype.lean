@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
+module
+
+public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -2336,3 +2340,5 @@ theorem Env.exists_retargeted_sim {Δ : TyVarCtx} {Γ : BC.LftCtx}
     hbindings.simInvariant hD hinv, hto⟩
 
 end BorrowCheck.LLBCA
+
+end

@@ -1,7 +1,11 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-import BorrowCheck.LLBCA.Proofs.Sim.EnvLemmas
-import BorrowCheck.LLBCA.Proofs.Path
-import BorrowCheck.BC.Proofs.Path
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+public import BorrowCheck.LLBCA.Proofs.Sim.EnvLemmas
+public import BorrowCheck.LLBCA.Proofs.Path
+public import BorrowCheck.BC.Proofs.Path
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -713,3 +717,5 @@ theorem lftDead_not_live {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
   exact hwf.not_live_of_dead hdead
 
 end BorrowCheck.LLBCA
+
+end

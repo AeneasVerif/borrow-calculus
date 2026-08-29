@@ -1,5 +1,9 @@
-import BorrowCheck.BC.Proofs.Reorganization
-import BorrowCheck.LLBCA.Proofs.Sim.Place
+module
+
+public import BorrowCheck.BC.Proofs.Reorganization
+public import BorrowCheck.LLBCA.Proofs.Sim.Place
+
+@[expose] public section
 
 namespace BorrowCheck
 
@@ -194,3 +198,5 @@ theorem EnvRead.write_exists
 end LLBCA
 
 end BorrowCheck
+
+end

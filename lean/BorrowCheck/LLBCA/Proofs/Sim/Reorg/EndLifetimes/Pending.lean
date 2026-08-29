@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Work
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Work
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -85,8 +89,9 @@ private theorem Values.pendingCount_eq_zero_iff
             tail[i].noLifetimeFor Alpha := by
         intro i hi
         convert h (i + 1)
-          (by simpa using Nat.succ_lt_succ hi) using 1 <;>
-          simp only [List.getElem_cons_succ]
+          (by simpa using Nat.succ_lt_succ hi) using 1
+        · simp only [List.getElem_cons_succ]
+        · simp only [List.getElem_cons_succ]
       constructor
       · rintro ⟨hheadZero, htailZero⟩ v hv
         rcases List.mem_cons.mp hv with rfl | hv
@@ -121,8 +126,8 @@ private theorem Values.noLifetimeFor_noHardPending_of
             hnone head List.mem_cons_self)
       · intro i hi
         convert h (i + 1)
-          (by simpa using Nat.succ_lt_succ hi) using 1 <;>
-          simp only [List.getElem_cons_succ]
+          (by simpa using Nat.succ_lt_succ hi) using 1
+        · simp only [List.getElem_cons_succ]
       · simp only [Values.noLifetimeFor]
         intro v hv
         exact hnone v (List.mem_cons_of_mem head hv)
@@ -1240,3 +1245,5 @@ theorem Env.hardCount_write_lt
   omega
 
 end BorrowCheck.LLBCA
+
+end

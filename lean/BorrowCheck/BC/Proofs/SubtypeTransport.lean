@@ -18,8 +18,12 @@
   `Subtype.forgettable_left`, which is what breaks the cycle blocking
   `Forgettable.of_subtype`.
 -/
-import BorrowCheck.BC.Proofs.SharedTransitivity
-import BorrowCheck.BC.Proofs.ToShared
+module
+
+public import BorrowCheck.BC.Proofs.SharedTransitivity
+public import BorrowCheck.BC.Proofs.ToShared
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -27,7 +31,7 @@ variable {D : DeclCtx} {Δ : TyVarCtx}
 
 /-- The instantiated `j`-th type argument of `T_d`, as `WfVariance.substDecl`
     reads it. -/
-private def tyDT (T_d : TypeDecl) (τs : List Value) (j : Nat)
+def tyDT (T_d : TypeDecl) (τs : List Value) (j : Nat)
     (hj : j < T_d.typeVars.length) : Value :=
   (T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name)
 
@@ -3142,3 +3146,5 @@ theorem SubstHdrT.ofPositional (hD : D.WellFormed) {Γ : LftCtx} {T_d : TypeDecl
 
 
 end BorrowCheck.BC
+
+end

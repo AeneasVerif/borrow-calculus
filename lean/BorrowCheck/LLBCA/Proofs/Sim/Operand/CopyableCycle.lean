@@ -22,11 +22,15 @@
   pair depend on itself at `PathElems.derefCount Q`, which the invariant forces
   to be positive.
 -/
-import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
-import BorrowCheck.LLBCA.Proofs.Sim.Moveable
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.BorrowDepOp
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
-import BorrowCheck.BC.Proofs.CopyTransport
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
+public import BorrowCheck.LLBCA.Proofs.Sim.Moveable
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.BorrowDepOp
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
+public import BorrowCheck.BC.Proofs.CopyTransport
+
+@[expose] public section
 
 set_option autoImplicit false
 
@@ -443,3 +447,5 @@ theorem hiddenLoan_absurd_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       (by rw [hτ]; exact hcopyable)
 
 end BorrowCheck.LLBCA
+
+end

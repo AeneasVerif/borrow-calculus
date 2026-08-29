@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformDissolveShared
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveGiveBack
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformDissolveShared
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveGiveBack
+
+@[expose] public section
 
 /-! # Invariant preservation across `ReorgEnd-CyclicMutableBorrow`
 
@@ -281,3 +285,5 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     hnosb₂⟩
 
 end BorrowCheck.LLBCA
+
+end

@@ -8,7 +8,11 @@
   because `DeclWellFormed.lean` needs moveability to state the well-formedness of
   a move clause, and must not depend on the evaluation judgements.
 -/
-import BorrowCheck.BC.Declarations
+module
+
+public import BorrowCheck.BC.Declarations
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -59,3 +63,5 @@ end
 abbrev valuesMoveable (D : DeclCtx) (Δ : TyVarCtx) (vs : List Value) : Prop :=
   ∀ v ∈ vs, v.isMoveable D Δ
 end BorrowCheck.BC
+
+end

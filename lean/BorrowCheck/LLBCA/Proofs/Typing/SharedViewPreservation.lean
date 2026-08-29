@@ -11,8 +11,12 @@
   statement that needs none of the shared-subtyping theory; it lives in
   `Typing/WellFormedSubtype.lean`, which this module imports and re-exports.
 -/
-import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
-import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
+module
+
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
+public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -1636,3 +1640,5 @@ theorem SharedSubtypeVT.subtype_of_le {Δ : TyVarCtx} {Γ Γ' Γwf : LftCtx}
   SharedSubtypeVT.subtype_structural hD
     hΓΓ' hΓwf hWfΓ' hwf hshared hsub
 end BorrowCheck.LLBCA
+
+end

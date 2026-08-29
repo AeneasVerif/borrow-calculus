@@ -1,4 +1,9 @@
-import Lean
+module
+
+public import Lean
+
+
+public meta section
 
 /-!
 # Attributes driving typst document generation
@@ -287,3 +292,5 @@ def keepEqualities (env : Environment) (decl : Name) : Bool :=
   (keepEqualitiesExt.getState env).contains decl
 
 end BorrowCheck.DocGen
+
+end

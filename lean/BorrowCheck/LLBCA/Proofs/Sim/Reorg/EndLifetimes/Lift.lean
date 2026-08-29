@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
-import BorrowCheck.LLBCA.Proofs.Typing.HasTypeEndLifetimes
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
+public import BorrowCheck.LLBCA.Proofs.Typing.HasTypeEndLifetimes
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -897,3 +901,5 @@ theorem Env.endLifetimes_lift
           congrArg BC.Env.mk hto⟩
 
 end BorrowCheck.LLBCA
+
+end

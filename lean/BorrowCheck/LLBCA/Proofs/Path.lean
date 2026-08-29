@@ -1,6 +1,10 @@
-import BorrowCheck.LLBCA.Path
-import BorrowCheck.LLBCA.Proofs.Env
-import BorrowCheck.BC.Proofs.Subtyping
+module
+
+public import BorrowCheck.LLBCA.Path
+public import BorrowCheck.LLBCA.Proofs.Env
+public import BorrowCheck.BC.Proofs.Subtyping
+
+@[expose] public section
 
 /-!
 # Properties of LLBC^α path access
@@ -2502,3 +2506,5 @@ theorem Read.loans_subset {v : Value} {projs : PathElems} {r : Value}
       exact Values.loans_of_getElem?_eq_some hlookup (ih ℓ hℓ)
 
 end BorrowCheck.LLBCA
+
+end

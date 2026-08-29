@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Access
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Access
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -629,3 +633,5 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
                   exact congrArg BC.Env.mk hupd
 
 end BorrowCheck.LLBCA
+
+end

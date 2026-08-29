@@ -1,5 +1,9 @@
-import BorrowCheck.LLBC.Env
-import BorrowCheck.BC.Path
+module
+
+public import BorrowCheck.LLBC.Env
+public import BorrowCheck.BC.Path
+
+@[expose] public section
 
 namespace BorrowCheck.LLBC
 
@@ -105,3 +109,5 @@ inductive EnvWrite (env : Env) (path : Path) (v_new : Value) (env' : Env) : Prop
       EnvWrite env path v_new env'
 
 end BorrowCheck.LLBC
+
+end

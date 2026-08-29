@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
-import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
+module
+
+public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -68,3 +72,5 @@ theorem SubtypeSteps.sharedSubtype_of_le {Δ : TyVarCtx}
       have hwf₁ := h₀₁.wellFormed_of_le hD hΓwf hwf
       exact ih₁₂ hwf₁ hview₁
 end BorrowCheck.LLBCA
+
+end

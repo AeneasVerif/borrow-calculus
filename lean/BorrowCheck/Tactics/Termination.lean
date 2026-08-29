@@ -1,5 +1,9 @@
-import Lean
-import Mathlib.Tactic.Core
+module
+
+public import Lean
+public import Mathlib.Tactic.Core
+
+public meta section
 
 namespace BorrowCheck.Tactics
 
@@ -27,3 +31,5 @@ elab "remove_invImage_assumptions" : tactic =>
   removeInvImageAssumptions
 
 end BorrowCheck.Tactics
+
+end

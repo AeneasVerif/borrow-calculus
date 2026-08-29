@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
+module
+
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -206,3 +210,5 @@ theorem Forgettable.of_toBC {Δ : TyVarCtx}
 
 
 end BorrowCheck.LLBCA
+
+end

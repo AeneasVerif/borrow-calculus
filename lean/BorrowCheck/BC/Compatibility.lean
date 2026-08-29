@@ -1,5 +1,9 @@
-import BorrowCheck.BC.Declarations
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.BC.Declarations
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -102,3 +106,5 @@ attribute [docRule "Adt"] Compat.adt
 attribute [docRule "Cons-Adt"] Compat.consAdt
 
 end BorrowCheck.BC
+
+end

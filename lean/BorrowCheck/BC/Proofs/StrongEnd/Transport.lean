@@ -9,7 +9,11 @@
   ADT needs the declaration to exist. Do not use `BC.Value.WellFormed` outside
   this development.
 -/
-import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
+module
+
+public import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -2081,3 +2085,5 @@ theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} (hD : D.WellFormed)
             (ih _ hstrongTail hendable.2 hΩwf.2)
 
 end BorrowCheck.BC
+
+end

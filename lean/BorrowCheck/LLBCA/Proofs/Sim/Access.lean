@@ -1,8 +1,12 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Environment
-import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
-import BorrowCheck.LLBCA.Proofs.Sim.Place
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
-import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment
+public import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
+public import BorrowCheck.LLBCA.Proofs.Sim.Place
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
+public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -352,3 +356,5 @@ theorem access_toBC_allLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       exact bcAccess_allLive hacc (toBC_allLive hal hto)
 
 end BorrowCheck.LLBCA
+
+end

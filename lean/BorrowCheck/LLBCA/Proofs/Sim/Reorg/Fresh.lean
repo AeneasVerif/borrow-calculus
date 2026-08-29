@@ -1,10 +1,14 @@
-import BorrowCheck.LLBCA.Reorganization
-import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-import BorrowCheck.LLBCA.Proofs.Sim.Place
-import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
-import BorrowCheck.BC.Proofs.SubstDecl
-import BorrowCheck.BC.Proofs.KillLifetimes
-import BorrowCheck.BC.Proofs.EndableSubst
+module
+
+public import BorrowCheck.LLBCA.Reorganization
+public import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Place
+public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
+public import BorrowCheck.BC.Proofs.SubstDecl
+public import BorrowCheck.BC.Proofs.KillLifetimes
+public import BorrowCheck.BC.Proofs.EndableSubst
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -931,6 +935,7 @@ the case analysis is held once in a macro. -/
 local syntax "addLiveCases" : tactic
 
 set_option hygiene false in
+public meta section
 macro_rules
   | `(tactic| addLiveCases) => `(tactic| (
       case refl =>
@@ -1391,6 +1396,8 @@ macro_rules
           subst he
           match σ with
           | .bot _ => exact .bot rfl))
+
+end
 
 set_option maxHeartbeats 1000000 in
 /-- **Reviving a fresh lifetime preserves subtyping, on the erased types.**
@@ -2936,3 +2943,5 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     Env.AnonDroppable.addLive hfresh h.1.1 h.1.2⟩, h.2⟩
 
 end BorrowCheck.LLBCA
+
+end

@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
+module
+
+public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -17,3 +21,5 @@ theorem HasType.toBC_shape {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
     hsub.toShape
 
 end BorrowCheck.LLBCA
+
+end

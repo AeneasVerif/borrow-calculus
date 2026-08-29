@@ -1,8 +1,15 @@
-import Mathlib.Data.Finset.Basic
-import BorrowCheck.BC.Lifetime
-import BorrowCheck.DocGen.Attr
+module
 
+public import Mathlib.Data.Finset.Basic
+public import BorrowCheck.BC.Lifetime
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
+
+public meta section
 macro "get_elem_tactic" : tactic => `(tactic| grind)
+
+end
 
 namespace BorrowCheck.BC
 
@@ -124,3 +131,5 @@ attribute [typst "tu32"] Literal.Ty.u32
 attribute [typst "ti32"] Literal.Ty.i32
 
 end BorrowCheck.BC
+
+end

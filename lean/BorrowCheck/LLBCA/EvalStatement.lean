@@ -13,10 +13,14 @@
       ─────────────────────────────────────────────────────────────
       𝒟,Δ,Γ,Ω ⊢ p := rv ⇓ Ω'
 -/
-import BorrowCheck.BC.Statement
-import BorrowCheck.LLBCA.EvalRvalue
-import BorrowCheck.LLBCA.Compatibility
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.BC.Statement
+public import BorrowCheck.LLBCA.EvalRvalue
+public import BorrowCheck.LLBCA.Compatibility
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -46,3 +50,5 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 attribute [docRule "Assign"] EvalStmt.assign
 
 end BorrowCheck.LLBCA
+
+end

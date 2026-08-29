@@ -1,10 +1,16 @@
-import BorrowCheck.LLBCA.Proofs.WellFormed
-import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
-import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
-import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
-import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
-import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
-import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
-import BorrowCheck.LLBCA.Proofs.Typing.HasTypeEndLifetimes
-import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes
-import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
+module
+
+public import BorrowCheck.LLBCA.Proofs.WellFormed
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportForgettableBackward
+public import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
+public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
+public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
+public import BorrowCheck.LLBCA.Proofs.Typing.HasTypeEndLifetimes
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
+
+@[expose] public section
+
+end

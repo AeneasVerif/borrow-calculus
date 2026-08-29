@@ -5,8 +5,12 @@
   one. These lemmas characterize `Env.lookup` / `EnvRead` on the extended environment, which is
   what the `WellFormedVal (v, Ω)` obligations reduce to.
 -/
-import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-import BorrowCheck.LLBCA.Proofs.Path
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+public import BorrowCheck.LLBCA.Proofs.Path
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -859,3 +863,5 @@ theorem PlaceEval.consAnon {Γ : BC.LftCtx} {Ω : Env} {v₀ v v' : Value}
     (fun hread => (consAnon_envRead_succ (v := v₀)).mpr hread)
 
 end BorrowCheck.LLBCA
+
+end

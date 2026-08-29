@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
+module
+
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -531,3 +535,5 @@ theorem Env.transportWork_write_balance
           omega
 
 end BorrowCheck.LLBCA
+
+end

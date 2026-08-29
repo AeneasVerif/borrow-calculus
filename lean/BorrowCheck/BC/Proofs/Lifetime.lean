@@ -1,4 +1,8 @@
-import BorrowCheck.BC.Lifetime
+module
+
+public import BorrowCheck.BC.Lifetime
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -11,3 +15,5 @@ theorem lftEqRule
   ⟨hleft, hright⟩
 
 end BorrowCheck.BC
+
+end

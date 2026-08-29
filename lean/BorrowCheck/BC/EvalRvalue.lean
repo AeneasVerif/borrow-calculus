@@ -1,8 +1,12 @@
-import BorrowCheck.BC.WellFormed
-import BorrowCheck.BC.Rvalue
-import BorrowCheck.BC.Subtyping
-import BorrowCheck.DocGen.Attr
-import BorrowCheck.BC.Moveable
+module
+
+public import BorrowCheck.BC.WellFormed
+public import BorrowCheck.BC.Rvalue
+public import BorrowCheck.BC.Subtyping
+public import BorrowCheck.DocGen.Attr
+public import BorrowCheck.BC.Moveable
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -356,3 +360,5 @@ attribute [docRule "U32Add"] EvalRv.u32Add
 attribute [docRule "New"] EvalRv.new
 
 end BorrowCheck.BC
+
+end

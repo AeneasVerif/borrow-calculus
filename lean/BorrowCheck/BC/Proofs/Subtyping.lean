@@ -1,6 +1,10 @@
-import BorrowCheck.BC.Subtyping
-import BorrowCheck.BC.DeclWellFormed
-import BorrowCheck.BC.Proofs.WellFormed
+module
+
+public import BorrowCheck.BC.Subtyping
+public import BorrowCheck.BC.DeclWellFormed
+public import BorrowCheck.BC.Proofs.WellFormed
+
+@[expose] public section
 
 /-!
 # Properties of BC subtyping
@@ -1976,3 +1980,5 @@ theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; trivial
 
 end BorrowCheck.BC
+
+end

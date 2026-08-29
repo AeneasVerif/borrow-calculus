@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.ToBC
-import BorrowCheck.LLBCA.Proofs.Env
+module
+
+public import BorrowCheck.LLBCA.ToBC
+public import BorrowCheck.LLBCA.Proofs.Env
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -521,3 +525,5 @@ theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
   simp [bindingsToBC, hb]
 
 end BorrowCheck.LLBCA
+
+end

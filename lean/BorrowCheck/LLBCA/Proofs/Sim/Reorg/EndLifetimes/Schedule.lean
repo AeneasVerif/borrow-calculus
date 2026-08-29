@@ -1,5 +1,9 @@
-import BorrowCheck.BC.Proofs.EndableSubst
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HardStep
+module
+
+public import BorrowCheck.BC.Proofs.EndableSubst
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HardStep
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -2004,3 +2008,5 @@ theorem Env.ReorgInvariant.runHard {Δ : TyVarCtx}
         hinv', hnosb', hhard'⟩
 
 end BorrowCheck.LLBCA
+
+end

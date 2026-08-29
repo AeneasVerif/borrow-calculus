@@ -1,6 +1,10 @@
-import BorrowCheck.BC.Compatibility
-import BorrowCheck.BC.TypeVariable
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.BC.Compatibility
+public import BorrowCheck.BC.TypeVariable
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -633,3 +637,5 @@ attribute [docRule "Struct"] Forgettable.struct
 attribute [docRule "Bot"] Forgettable.bot
 
 end BorrowCheck.BC
+
+end

@@ -23,7 +23,11 @@
   the standalone `Forgettable.of_subtype`), so plain `Forgettable` is used and
   the mirror needs no mutual block with it.
 -/
-import BorrowCheck.BC.Proofs.Subtyping
+module
+
+public import BorrowCheck.BC.Proofs.Subtyping
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -673,3 +677,5 @@ theorem SubtypeV.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       exact ⟨_, .invariant hn hn'⟩
 
 end BorrowCheck.BC
+
+end

@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -15,3 +19,5 @@ theorem Env.AnonDroppable.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
   intro b v hmem hb
   exact (h hmem hb).mono hΓΓ'
 end BorrowCheck.LLBCA
+
+end

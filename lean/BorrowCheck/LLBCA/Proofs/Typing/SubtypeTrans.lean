@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.WellFormed
+module
+
+public import BorrowCheck.LLBCA.Proofs.WellFormed
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -14,3 +18,5 @@ theorem Subtype.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Λ Λ' : F
   .transRule h₀₁ (h₁₂.narrowLoans hΛ)
 
 end BorrowCheck.LLBCA
+
+end

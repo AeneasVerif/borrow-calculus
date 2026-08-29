@@ -1,5 +1,9 @@
-import BorrowCheck.BC.Proofs.Subtyping
-import BorrowCheck.LLBCA.Env
+module
+
+public import BorrowCheck.BC.Proofs.Subtyping
+public import BorrowCheck.LLBCA.Env
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -163,3 +167,5 @@ theorem UsableSharedLifetime.trans
   exact ⟨α₀, hα₀, .trans hle₀ hle⟩
 
 end BorrowCheck.LLBCA
+
+end

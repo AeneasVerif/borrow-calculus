@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endable
-import BorrowCheck.LLBCA.Proofs.Sim.Monotonicity
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endable
+public import BorrowCheck.LLBCA.Proofs.Sim.Monotonicity
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -180,3 +184,5 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
       (BC.Ctx.Le.killSet_self Γ Alpha) hinv.1.2⟩
 
 end BorrowCheck.LLBCA
+
+end

@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
+
+@[expose] public section
 
 
 namespace BorrowCheck.LLBCA
@@ -1260,3 +1264,5 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                 halOut entry hmem
 
 end BorrowCheck.LLBCA
+
+end

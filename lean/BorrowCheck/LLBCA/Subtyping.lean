@@ -1,8 +1,12 @@
-import Mathlib.Data.Finset.Basic
-import BorrowCheck.LLBCA.ToBC
-import BorrowCheck.LLBCA.Compatibility
-import BorrowCheck.BC.Subtyping
-import BorrowCheck.DocGen.Attr
+module
+
+public import Mathlib.Data.Finset.Basic
+public import BorrowCheck.LLBCA.ToBC
+public import BorrowCheck.LLBCA.Compatibility
+public import BorrowCheck.BC.Subtyping
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -787,3 +791,5 @@ attribute [docRule "MutableBorrow-Dead-Right"] SharedSubtypeVT.mutBorrowDeadRigh
 attribute [docRule "SharedBorrow-Dead-Right"] SharedSubtypeVT.shrBorrowDeadRight
 
 end BorrowCheck.LLBCA
+
+end

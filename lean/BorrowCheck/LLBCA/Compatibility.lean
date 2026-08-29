@@ -3,9 +3,13 @@
 
   Definition: Γ ⊢ v ~ v' := ∃ τ τ', ToBC v τ ∧ ToBC v' τ' ∧ BC.Compat τ τ'
 -/
-import BorrowCheck.LLBCA.ToBC
-import BorrowCheck.BC.Compatibility
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.LLBCA.ToBC
+public import BorrowCheck.BC.Compatibility
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -23,3 +27,5 @@ def CompatType (D : BC.DeclCtx) (v : Value) (τ : BC.Value) : Prop :=
 /-! ### DocGen annotations -/
 
 end BorrowCheck.LLBCA
+
+end

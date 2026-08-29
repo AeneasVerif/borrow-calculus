@@ -1,6 +1,10 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Pending
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
-import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Pending
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
+public import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -729,3 +733,5 @@ theorem Env.simpleEndRun
         hall', hhard', hnone⟩
 
 end BorrowCheck.LLBCA
+
+end

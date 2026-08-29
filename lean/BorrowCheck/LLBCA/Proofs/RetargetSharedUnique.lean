@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
-import BorrowCheck.LLBCA.Proofs.RetargetLinks
+module
+
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedViewPreservation
+public import BorrowCheck.LLBCA.Proofs.RetargetLinks
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -3667,3 +3671,5 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
   case cyclicMutBorrow => intros; trivial
 
 end BorrowCheck.LLBCA
+
+end

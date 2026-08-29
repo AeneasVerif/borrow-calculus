@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.NoHardShrBorrow
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.NoHardShrBorrow
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -274,3 +278,5 @@ theorem Env.endHardShrBorrows_noHardShr
       exact hrootNoHard.read hinner
 
 end BorrowCheck.LLBCA
+
+end

@@ -1,8 +1,12 @@
-import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SequenceLinks
-import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endable
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SequenceLinks
+public import BorrowCheck.LLBCA.Proofs.Typing.SubtypeTrans
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endable
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -2587,3 +2591,5 @@ theorem Env.RootEndTransform.borrowUnique {Δ : TyVarCtx}
       | exact absurd hsame (by simp [Value.borrowKindIdx])
 
 end BorrowCheck.LLBCA
+
+end

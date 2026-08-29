@@ -1,6 +1,12 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedNormalize
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPlace
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedNormalize
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPlace
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
+
+@[expose] public section
+
+end

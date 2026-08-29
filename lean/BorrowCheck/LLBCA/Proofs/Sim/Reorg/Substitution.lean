@@ -1,11 +1,15 @@
-import BorrowCheck.LLBCA.Reorganization
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
-import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-import BorrowCheck.LLBCA.Proofs.Sim.Monotonicity
-import BorrowCheck.LLBCA.Proofs.Path
-import BorrowCheck.BC.Proofs.Path
-import BorrowCheck.BC.Proofs.SubstDecl
+module
+
+public import BorrowCheck.LLBCA.Reorganization
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
+public import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Monotonicity
+public import BorrowCheck.LLBCA.Proofs.Path
+public import BorrowCheck.BC.Proofs.Path
+public import BorrowCheck.BC.Proofs.SubstDecl
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -3858,3 +3862,5 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
 
 
 end BorrowCheck.LLBCA
+
+end

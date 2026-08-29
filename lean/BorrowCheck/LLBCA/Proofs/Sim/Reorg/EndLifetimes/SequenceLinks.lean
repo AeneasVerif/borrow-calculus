@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.RetargetLinks
-import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
+module
+
+public import BorrowCheck.LLBCA.Proofs.RetargetLinks
+public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -21,3 +25,5 @@ structure SequenceLinks
   cyclicLinks : source.CyclicLinks target
 
 end BorrowCheck.LLBCA
+
+end

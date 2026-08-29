@@ -1,6 +1,10 @@
-import BorrowCheck.BC.Proofs.Subtyping
-import BorrowCheck.BC.Reorganization
-import BorrowCheck.BC.DeclWellFormed
+module
+
+public import BorrowCheck.BC.Proofs.Subtyping
+public import BorrowCheck.BC.Reorganization
+public import BorrowCheck.BC.DeclWellFormed
+
+@[expose] public section
 
 /-!
 # Commuting declaration instantiation with a lifetime renaming
@@ -1978,3 +1982,5 @@ theorem Subtype.toCompat_target {D : DeclCtx} (hD : D.WellFormed)
   (h.wellFormed_compat hD).2 ((h.wellFormed_compat hD).1.mpr h₁)
 
 end BorrowCheck.BC
+
+end

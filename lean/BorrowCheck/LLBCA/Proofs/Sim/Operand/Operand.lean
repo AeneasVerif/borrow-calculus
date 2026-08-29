@@ -1,17 +1,21 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Contracts
-import BorrowCheck.LLBCA.Proofs.Sim.Access
-import BorrowCheck.LLBCA.Proofs.Sim.Write
-import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
-import BorrowCheck.LLBCA.Proofs.Sim.Moveable
-import BorrowCheck.BC.Proofs.CopyTransport
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.TupleWf
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.BorrowDepOp
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.CopyableCycle
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
-import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
-import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Contracts
+public import BorrowCheck.LLBCA.Proofs.Sim.Access
+public import BorrowCheck.LLBCA.Proofs.Sim.Write
+public import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
+public import BorrowCheck.LLBCA.Proofs.Sim.Moveable
+public import BorrowCheck.BC.Proofs.CopyTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.TupleWf
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.BorrowDepOp
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.CopyableCycle
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
+public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -1975,3 +1979,5 @@ theorem opCopy_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (opCopy_sim_held (held := []) hinv hacyc hacc hcp)
 
 end BorrowCheck.LLBCA
+
+end

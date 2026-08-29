@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
+module
+
+public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -1508,3 +1512,5 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 end BorrowCheck.LLBCA
+
+end

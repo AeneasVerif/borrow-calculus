@@ -1,7 +1,11 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveDissolve
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.RestoreCyclic
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CmbCount
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HardStep
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveDissolve
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.RestoreCyclic
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CmbCount
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HardStep
+
+@[expose] public section
 
 /-! # Phase 3 — dissolving the broken cycles
 
@@ -216,3 +220,5 @@ theorem Env.dissolveRun {Δ : TyVarCtx}
         hinv', hnosb', hhard', hclosed'⟩
 
 end BorrowCheck.LLBCA
+
+end

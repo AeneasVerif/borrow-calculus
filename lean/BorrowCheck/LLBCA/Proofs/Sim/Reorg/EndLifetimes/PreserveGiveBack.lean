@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedEnv
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveHard
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedEnv
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveHard
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -381,3 +385,5 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     hnosb₂⟩
 
 end BorrowCheck.LLBCA
+
+end

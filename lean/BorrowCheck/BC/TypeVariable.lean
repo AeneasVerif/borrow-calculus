@@ -1,4 +1,8 @@
-import BorrowCheck.BC.Env
+module
+
+public import BorrowCheck.BC.Env
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -42,3 +46,5 @@ def TyVarForget (Δ : TyVarCtx) (name : String) (inside : Bool) : Prop :=
   ⟨name, .forget inside⟩ ∈ Δ.constraints
 
 end BorrowCheck.BC
+
+end

@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.RetargetComplete
-import BorrowCheck.LLBCA.Proofs.Path
+module
+
+public import BorrowCheck.LLBCA.Proofs.RetargetComplete
+public import BorrowCheck.LLBCA.Proofs.Path
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -4572,3 +4576,5 @@ theorem SubtypeSteps.cyclicLinks {Δ : TyVarCtx}
   | trans _ _ ih₀ ih₁ => exact ih₀.trans ih₁
 
 end BorrowCheck.LLBCA
+
+end

@@ -19,12 +19,16 @@
   normalised trans-free by `Subtype.toTransFree`, landing at the strict subterm
   `ῡ_k` of the target.
 -/
-import BorrowCheck.BC.Proofs.Variance
-import BorrowCheck.BC.Proofs.KillLifetimes
-import BorrowCheck.BC.Proofs.TransFree
-import BorrowCheck.LLBCA.Proofs.Retarget
-import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
-import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
+module
+
+public import BorrowCheck.BC.Proofs.Variance
+public import BorrowCheck.BC.Proofs.KillLifetimes
+public import BorrowCheck.BC.Proofs.TransFree
+public import BorrowCheck.LLBCA.Proofs.Retarget
+public import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
+public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -1815,3 +1819,5 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     hvalid hal'
 
 end BorrowCheck.LLBCA
+
+end

@@ -1,8 +1,12 @@
-import BorrowCheck.BC.DeclWellFormed
-import BorrowCheck.BC.Proofs.Subtyping
-import BorrowCheck.BC.Proofs.SubstDecl
-import BorrowCheck.BC.Proofs.Variance
-import BorrowCheck.BC.Proofs.SubtypeTransport
+module
+
+public import BorrowCheck.BC.DeclWellFormed
+public import BorrowCheck.BC.Proofs.Subtyping
+public import BorrowCheck.BC.Proofs.SubstDecl
+public import BorrowCheck.BC.Proofs.Variance
+public import BorrowCheck.BC.Proofs.SubtypeTransport
+
+@[expose] public section
 
 /-!
 # Substitution lemmas for declared field types
@@ -509,6 +513,7 @@ theorem SubstOk.kill {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
 local syntax "substDeclCases" : tactic
 
 set_option hygiene false in
+public meta section
 macro_rules
   | `(tactic| substDeclCases) => `(tactic| (
       case refl =>
@@ -760,6 +765,8 @@ macro_rules
           simp only [Value.substDecl]
           exact .bot rfl))
 
+end
+
 /-- **Subtyping is preserved by instantiating a declaration's binders.**
 
     This is `motive_1` of the shared case analysis; `Forgettable.substDecl`
@@ -883,3 +890,5 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     exact hvars i hiρ b hvi
 
 end BorrowCheck.BC
+
+end

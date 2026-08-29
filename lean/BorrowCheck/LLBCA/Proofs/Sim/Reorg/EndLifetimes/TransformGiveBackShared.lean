@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBack
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SubtypeStepsPreservation
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBack
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SubtypeStepsPreservation
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -645,3 +649,5 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
 }
 
 end BorrowCheck.LLBCA
+
+end

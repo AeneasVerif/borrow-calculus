@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackShared
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackShared
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -2129,3 +2133,5 @@ theorem Value.sharedTransform_write {Δ : TyVarCtx}
             hreadInner hlocal).adt hD hlookup hsourceWf htargetWf
       | _ => simp_all
 end BorrowCheck.LLBCA
+
+end

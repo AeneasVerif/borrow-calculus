@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
+
+@[expose] public section
 
 /-! # Normalizing a place to a shared borrow
 
@@ -322,3 +326,5 @@ theorem Place.normalize_sharedBorrow {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (Finset.empty_subset _) (by simp) hpl hrel hal hβlive Env.ZeroReach.empty
 
 end BorrowCheck.LLBCA
+
+end

@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -275,3 +279,5 @@ theorem SimpleValueEnd.lift_disjoint
         hroot', hother', by omega⟩
 
 end BorrowCheck.LLBCA
+
+end

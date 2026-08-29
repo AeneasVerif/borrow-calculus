@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveSimple
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveSimple
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -65,3 +69,5 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     hnosb'⟩
 
 end BorrowCheck.LLBCA
+
+end

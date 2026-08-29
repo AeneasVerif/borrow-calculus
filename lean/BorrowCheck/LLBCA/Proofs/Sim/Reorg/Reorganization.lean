@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -14,3 +18,5 @@ theorem reorganization_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   reorganization_steps_sim hinv rfl hbc hD
 
 end BorrowCheck.LLBCA
+
+end

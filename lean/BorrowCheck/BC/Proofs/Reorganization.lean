@@ -1,6 +1,10 @@
-import BorrowCheck.BC.Reorganization
-import BorrowCheck.BC.Proofs.Subtyping
-import BorrowCheck.BC.Proofs.SubstDecl
+module
+
+public import BorrowCheck.BC.Reorganization
+public import BorrowCheck.BC.Proofs.Subtyping
+public import BorrowCheck.BC.Proofs.SubstDecl
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -1042,3 +1046,5 @@ theorem single {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env}
 end Reorg
 
 end BorrowCheck.BC
+
+end

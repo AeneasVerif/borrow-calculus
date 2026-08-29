@@ -1,12 +1,18 @@
-import BorrowCheck.LLBCA.Proofs.Env
-import BorrowCheck.LLBCA.Proofs.HasNoVariable
-import BorrowCheck.LLBCA.Proofs.Path
-import BorrowCheck.LLBCA.Proofs.Reorganization
-import BorrowCheck.LLBCA.Proofs.Subtyping
-import BorrowCheck.LLBCA.Proofs.ToBC
-import BorrowCheck.LLBCA.Proofs.Typing
-import BorrowCheck.LLBCA.Proofs.Retarget
-import BorrowCheck.LLBCA.Proofs.RetargetComplete
-import BorrowCheck.LLBCA.Proofs.RetargetLinks
-import BorrowCheck.LLBCA.Proofs.Sim
-import BorrowCheck.LLBCA.Proofs.Frozen
+module
+
+public import BorrowCheck.LLBCA.Proofs.Env
+public import BorrowCheck.LLBCA.Proofs.HasNoVariable
+public import BorrowCheck.LLBCA.Proofs.Path
+public import BorrowCheck.LLBCA.Proofs.Reorganization
+public import BorrowCheck.LLBCA.Proofs.Subtyping
+public import BorrowCheck.LLBCA.Proofs.ToBC
+public import BorrowCheck.LLBCA.Proofs.Typing
+public import BorrowCheck.LLBCA.Proofs.Retarget
+public import BorrowCheck.LLBCA.Proofs.RetargetComplete
+public import BorrowCheck.LLBCA.Proofs.RetargetLinks
+public import BorrowCheck.LLBCA.Proofs.Sim
+public import BorrowCheck.LLBCA.Proofs.Frozen
+
+@[expose] public section
+
+end

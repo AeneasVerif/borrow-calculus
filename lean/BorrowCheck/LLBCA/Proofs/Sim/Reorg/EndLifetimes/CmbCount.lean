@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
+
+@[expose] public section
 
 /-!
 # The number of cyclic mutable borrows
@@ -475,3 +479,5 @@ theorem Env.cmbCount_write_balance
               omega
 
 end BorrowCheck.LLBCA
+
+end

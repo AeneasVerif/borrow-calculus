@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolvePath
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolvePath
+
+@[expose] public section
 
 /-!
 # The restored sequence of a cyclic mutable borrow
@@ -92,3 +96,5 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
         hinv.2.2.2.2.2.1.declsWf hkillWf hvalueWf hsequence⟩⟩
 
 end BorrowCheck.LLBCA
+
+end

@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsEnv
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsEnv
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -525,7 +529,7 @@ theorem ShrValueEnd.liftHead
       rw [Env.update_override hlook] at hlastStep
       exact .tail hprefixSteps hlastStep
 
-private def Env.consBinding
+def Env.consBinding
     (p : TypedBinder × Value) (Ω : Env) : Env :=
   ⟨p :: Ω.bindings⟩
 
@@ -625,3 +629,5 @@ theorem Env.endHardShrBorrows_reorg {Δ : TyVarCtx}
   (Env.endHardShrBorrows_shr hdead Ω).toReorgEnd
 
 end BorrowCheck.LLBCA
+
+end

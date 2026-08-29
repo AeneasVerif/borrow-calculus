@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformDissolve
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolveValue
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformDissolve
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolveValue
+
+@[expose] public section
 
 /-! # The shared layer of the transport family for `ReorgEnd-CyclicMutableBorrow`
 
@@ -922,3 +926,5 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env}
     .trans hα₀β hβγ, hpe', hviews hshared⟩
 
 end BorrowCheck.LLBCA
+
+end

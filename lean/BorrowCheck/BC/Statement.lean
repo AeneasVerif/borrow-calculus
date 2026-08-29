@@ -1,8 +1,12 @@
 /-
   BorrowCheck.BC.Statement — Statement definitions (simplified)
 -/
-import BorrowCheck.BC.Rvalue
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.BC.Rvalue
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -15,3 +19,5 @@ inductive Statement where
 attribute [typst "sassign" [false, true] false] Statement.assign
 
 end BorrowCheck.BC
+
+end

@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Reorganization
-import BorrowCheck.LLBCA.Proofs.ToBC
+module
+
+public import BorrowCheck.LLBCA.Reorganization
+public import BorrowCheck.LLBCA.Proofs.ToBC
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -79,3 +83,5 @@ theorem Value.EndLifetimes.consIndexed {D : BC.DeclCtx} {Alpha : Finset Lifetime
   | botSome hs ho _ _ _ => intro _; subst_vars; trivial
 
 end BorrowCheck.LLBCA
+
+end

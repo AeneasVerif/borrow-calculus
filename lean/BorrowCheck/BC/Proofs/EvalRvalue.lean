@@ -1,4 +1,8 @@
-import BorrowCheck.BC.EvalRvalue
+module
+
+public import BorrowCheck.BC.EvalRvalue
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -31,3 +35,5 @@ theorem Copy.implies_copyable (Δ : TyVarCtx)
   | shrLoan hv _ ih => exact .shrLoan hv ih
 
 end BorrowCheck.BC
+
+end

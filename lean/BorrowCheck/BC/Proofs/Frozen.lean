@@ -1,5 +1,9 @@
-import BorrowCheck.BC.Lifetime
-import BorrowCheck.BC.Env
+module
+
+public import BorrowCheck.BC.Lifetime
+public import BorrowCheck.BC.Env
+
+@[expose] public section
 
 /-!
 # Frozen lifetimes and frozen BC types
@@ -43,3 +47,5 @@ def LftCtx.frozenOnly (Γ : LftCtx) : LftCtx :=
       LftLe Γ (some c.shorter) (some c.longer) } }
 
 end BorrowCheck.BC
+
+end

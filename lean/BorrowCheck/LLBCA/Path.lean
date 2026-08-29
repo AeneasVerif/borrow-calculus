@@ -1,7 +1,11 @@
-import BorrowCheck.LLBCA.Env
-import BorrowCheck.BC.Path
-import BorrowCheck.BC.Rvalue
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.LLBCA.Env
+public import BorrowCheck.BC.Path
+public import BorrowCheck.BC.Rvalue
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -476,3 +480,5 @@ attribute [docRule "Field-Tuple"] PlaceEval.fieldTuple
 attribute [docRule "Field-Adt"] PlaceEval.fieldAdt
 
 end BorrowCheck.LLBCA
+
+end

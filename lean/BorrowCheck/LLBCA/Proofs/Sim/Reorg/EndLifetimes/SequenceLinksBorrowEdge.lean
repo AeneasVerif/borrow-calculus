@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -71,3 +75,5 @@ theorem SequenceLinks.borrowEdgeOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
       exact .mutBorrow hsource hsourceInner
 
 end BorrowCheck.LLBCA
+
+end

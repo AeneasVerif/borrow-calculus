@@ -3,10 +3,14 @@
 
   See `doc/BC/14-adt.typ` for the canonical definitions.
 -/
-import BorrowCheck.BC.WellFormed
-import BorrowCheck.BC.Subtyping
-import BorrowCheck.DocGen.Attr
-import BorrowCheck.BC.Moveable
+module
+
+public import BorrowCheck.BC.WellFormed
+public import BorrowCheck.BC.Subtyping
+public import BorrowCheck.DocGen.Attr
+public import BorrowCheck.BC.Moveable
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -431,3 +435,5 @@ attribute [docRule "Cons"] WfVariance.cons
 attribute [docRule "Bottom"] WfVariance.bot
 
 end BorrowCheck.BC
+
+end

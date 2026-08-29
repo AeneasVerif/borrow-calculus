@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrows
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedWrite
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrows
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedWrite
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -533,3 +537,5 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                       (hresults k hkSource).subtypeBack)
 
 end BorrowCheck.LLBCA
+
+end

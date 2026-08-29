@@ -9,8 +9,12 @@
   that also travel along `Subtype` live in
   `Typing/SharedViewPreservation.lean`, which imports this module.
 -/
-import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
-import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
+module
+
+public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
+public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -375,3 +379,5 @@ theorem Value.WellFormed.subtype {Δ : TyVarCtx} (hD : D.WellFormed)
   Value.WellFormed.subtype_of_le hD (BC.Ctx.Le.refl Γ) hwf hsub
 
 end BorrowCheck.LLBCA
+
+end

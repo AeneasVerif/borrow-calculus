@@ -1,6 +1,10 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Place
-import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
-import BorrowCheck.BC.Proofs.MoveTransport
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Place
+public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
+public import BorrowCheck.BC.Proofs.MoveTransport
+
+@[expose] public section
 
 /-! # Moveability of LLBC^α values
 
@@ -1311,3 +1315,5 @@ theorem toBC_moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : Path}
   hasType_moveable hwfΩ htyMove hread hwf hal h (.refl rfl) hmv
 
 end BorrowCheck.LLBCA
+
+end

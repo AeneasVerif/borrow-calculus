@@ -18,10 +18,14 @@
   and consumes `Subtype.isMoveable_inv_cons`. These are the only consumers.
 -/
 
-import BorrowCheck.BC.Proofs.SubtypeTransport
-import BorrowCheck.BC.Proofs.Substitution
-import BorrowCheck.BC.Proofs.Transitivity
-import BorrowCheck.BC.Proofs.TransFree
+module
+
+public import BorrowCheck.BC.Proofs.SubtypeTransport
+public import BorrowCheck.BC.Proofs.Substitution
+public import BorrowCheck.BC.Proofs.Transitivity
+public import BorrowCheck.BC.Proofs.TransFree
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -442,3 +446,5 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
   exact key (sizeOf τ₀ + 1) (Nat.lt_succ_self _) h hmv
 
 end BorrowCheck.BC
+
+end

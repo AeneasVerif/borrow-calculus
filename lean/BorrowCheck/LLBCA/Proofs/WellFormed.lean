@@ -1,8 +1,12 @@
-import BorrowCheck.LLBCA.Proofs.Subtyping
-import BorrowCheck.LLBCA.Path
-import BorrowCheck.LLBCA.Proofs.Lifetime
-import BorrowCheck.BC.Proofs.Transitivity
-import BorrowCheck.LLBCA.Proofs.Frozen
+module
+
+public import BorrowCheck.LLBCA.Proofs.Subtyping
+public import BorrowCheck.LLBCA.Path
+public import BorrowCheck.LLBCA.Proofs.Lifetime
+public import BorrowCheck.BC.Proofs.Transitivity
+public import BorrowCheck.LLBCA.Proofs.Frozen
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -1833,3 +1837,5 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 end BorrowCheck.LLBCA
+
+end

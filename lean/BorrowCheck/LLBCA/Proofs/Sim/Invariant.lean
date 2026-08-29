@@ -8,15 +8,19 @@
   Value-local consistency is expressed by `Value.WellFormed`; this file only
   retains cross-value and environment-level obligations.
 -/
-import BorrowCheck.LLBCA.EvalRvalue
-import BorrowCheck.LLBCA.Proofs.Reorganization
-import BorrowCheck.LLBCA.Typing
-import BorrowCheck.LLBCA.Compatibility
-import BorrowCheck.LLBCA.Proofs.WellFormed
-import BorrowCheck.LLBCA.Proofs.Lifetime
-import BorrowCheck.LLBCA.Proofs.HasNoVariable
-import BorrowCheck.BC.Subtyping
-import BorrowCheck.BC.DeclWellFormed
+module
+
+public import BorrowCheck.LLBCA.EvalRvalue
+public import BorrowCheck.LLBCA.Proofs.Reorganization
+public import BorrowCheck.LLBCA.Typing
+public import BorrowCheck.LLBCA.Compatibility
+public import BorrowCheck.LLBCA.Proofs.WellFormed
+public import BorrowCheck.LLBCA.Proofs.Lifetime
+public import BorrowCheck.LLBCA.Proofs.HasNoVariable
+public import BorrowCheck.BC.Subtyping
+public import BorrowCheck.BC.DeclWellFormed
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -436,3 +440,5 @@ def WellFormedVal (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)
 
 end BorrowCheck.LLBCA
+
+end

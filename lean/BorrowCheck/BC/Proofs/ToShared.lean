@@ -9,7 +9,11 @@
   `TypeDecl.fieldTypes_subtype` comes along because it feeds the shared bridge
   to `TypeDecl.tyArg_bridgeShared`.
 -/
-import BorrowCheck.BC.Proofs.SharedTransitivity
+module
+
+public import BorrowCheck.BC.Proofs.SharedTransitivity
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -219,3 +223,5 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (Value.WellFormed.arityOk hwff)).out_cov
 
 end BorrowCheck.BC
+
+end

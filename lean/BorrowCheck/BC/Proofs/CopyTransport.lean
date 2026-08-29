@@ -20,10 +20,14 @@
   Frozenness then enters only at the two ends, through `Value.AllFrozen`:
   `CopyableD_of_copyable` going in and `copyable_of_CopyableD` coming out.
 -/
-import BorrowCheck.BC.EvalRvalue
-import BorrowCheck.BC.Proofs.Subtyping
-import BorrowCheck.BC.Proofs.SubstDecl
-import BorrowCheck.BC.Proofs.Frozen
+module
+
+public import BorrowCheck.BC.EvalRvalue
+public import BorrowCheck.BC.Proofs.Subtyping
+public import BorrowCheck.BC.Proofs.SubstDecl
+public import BorrowCheck.BC.Proofs.Frozen
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -359,3 +363,5 @@ theorem Subtype.copyable {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
     (h.copyableD hkill (Value.CopyableD_of_copyable hnd hτ hcopy))
 
 end BorrowCheck.BC
+
+end

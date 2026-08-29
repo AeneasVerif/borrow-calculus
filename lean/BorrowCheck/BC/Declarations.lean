@@ -3,8 +3,12 @@
 
   See `doc/BC/01-grammar.typ` (§ Type declarations) for the canonical definitions.
 -/
-import BorrowCheck.BC.TypeVariable
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.BC.TypeVariable
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -273,3 +277,5 @@ def TypeDecl.instLftCtx (T_d : TypeDecl)
           T_d.lftArg αs c.longer = some c'.longer } }
 
 end BorrowCheck.BC
+
+end

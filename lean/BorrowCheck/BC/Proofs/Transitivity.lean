@@ -37,7 +37,11 @@
     the two one-sided transports guarded by their polarity, which is the shape
     `SubstHdrT.ofPositional` consumes.
 -/
-import BorrowCheck.BC.Proofs.Substitution
+module
+
+public import BorrowCheck.BC.Proofs.Substitution
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -1093,3 +1097,4 @@ theorem Subtype.forgettable_left {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 end BorrowCheck.BC
 
+end

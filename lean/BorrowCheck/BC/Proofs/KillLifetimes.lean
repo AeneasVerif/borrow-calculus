@@ -28,8 +28,12 @@
     `Γ.kill none = Γ`, and re-entering the premise at the ambient context is
     legitimate exactly because `α` was already dead in `Γ`.
 -/
-import BorrowCheck.BC.Proofs.SubtypeH
-import BorrowCheck.BC.Proofs.SubstDecl
+module
+
+public import BorrowCheck.BC.Proofs.SubtypeH
+public import BorrowCheck.BC.Proofs.SubstDecl
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -1623,6 +1627,7 @@ cases are held once in a macro, as for `substDeclCases`. -/
 local syntax "killRelCases" : tactic
 
 set_option hygiene false in
+public meta section
 macro_rules
   | `(tactic| killRelCases) => `(tactic| (
       case transRule =>
@@ -2080,6 +2085,8 @@ macro_rules
           match σ with
           | .bot _ => exact .bot rfl))
 
+end
+
 set_option maxHeartbeats 1000000 in
 /-- **Subtyping is preserved by nullifying the lifetimes `Γ'` does not keep
     live** (and by replacing bottom payloads at equal shape).
@@ -2524,3 +2531,5 @@ theorem SubtypeH.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
         (ih₁ hclosed hlive hwb hwa hwb' hwa' hrb hra)
 
 end BorrowCheck.BC
+
+end

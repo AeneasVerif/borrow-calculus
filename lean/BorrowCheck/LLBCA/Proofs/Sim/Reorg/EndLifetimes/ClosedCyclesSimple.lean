@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBack
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBack
+
+@[expose] public section
 
 /-!
 # The simple-end run preserves closed cycles
@@ -302,3 +306,5 @@ theorem SimpleReorgEnd.closedCycles {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
   | tail _ hlast ih => exact hlast.closedCycles ih
 
 end BorrowCheck.LLBCA
+
+end

@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedEnv
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.NoHardShrBorrow
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedEnv
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.NoHardShrBorrow
+
+@[expose] public section
 
 /-!
 # Creating a cyclic pair — `ReorgEnd-MutableBorrow-Cyclic`
@@ -1402,3 +1406,5 @@ theorem Env.cyclicPairCreated
 end CyclicPair
 
 end BorrowCheck.LLBCA
+
+end

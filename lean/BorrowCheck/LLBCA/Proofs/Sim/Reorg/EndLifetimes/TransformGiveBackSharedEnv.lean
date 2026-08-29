@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedWrite
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedWrite
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -710,3 +714,5 @@ theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
     hpe', hviews₁ (hviews₀ hshared)⟩
 
 end BorrowCheck.LLBCA
+
+end

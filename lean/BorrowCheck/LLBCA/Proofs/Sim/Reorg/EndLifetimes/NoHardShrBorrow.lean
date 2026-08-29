@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -30,3 +34,5 @@ theorem Env.hardShrBorrow_or_noHard
     exact h ⟨π, ℓ, P, α₀, τ₀, α, τ, hread, hmem⟩
 
 end BorrowCheck.LLBCA
+
+end

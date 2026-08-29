@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.WellFormed
+module
+
+public import BorrowCheck.LLBCA.Proofs.WellFormed
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -243,6 +247,7 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
   case bot => intros; trivial
   case adt => intros; trivial
 
+public meta section
 /-- Discharges the `Value.ConsIndexedDeep` side condition of `CompatType.subtype` and
     `Subtype.toCompat` from a well-formedness hypothesis in the context. -/
 macro "consdeep" : tactic => `(tactic| first
@@ -252,6 +257,9 @@ macro "consdeep" : tactic => `(tactic| first
   | (apply Value.WellFormed.consIndexedDeep; simp_all only []; assumption)
   | (apply Value.WellFormed.consIndexedDeep; tauto))
 
+end
+
+public meta section
 /-- Discharges the `Value.ConsIndexed` side condition of `ToBC.total` from a
     well-formedness hypothesis in the context. -/
 macro "consindexed" : tactic => `(tactic| first
@@ -266,6 +274,8 @@ macro "consindexed" : tactic => `(tactic| first
   | (apply Value.ConsIndexedDeep.toConsIndexed
      apply Value.WellFormed.consIndexedDeep
      first | assumption | tauto))
+
+end
 
 /-- Ordinary LLBCα subtyping preserves compatibility with BC types. -/
 theorem CompatType.subtype {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Λ : Finset LoanId}
@@ -734,3 +744,5 @@ theorem Subtype.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Λ : Finset LoanId}
     BC.Compat.ofShape hwf.toBC hwf'.toBC (h.toBC_shape)⟩
 
 end BorrowCheck.LLBCA
+
+end

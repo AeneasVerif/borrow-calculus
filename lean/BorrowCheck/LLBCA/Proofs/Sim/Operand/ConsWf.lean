@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.TupleWf
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.TupleWf
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -332,3 +336,5 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       exact List.mem_append_right _ hq
 
 end BorrowCheck.LLBCA
+
+end

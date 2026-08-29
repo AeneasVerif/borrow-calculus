@@ -11,9 +11,13 @@
   `TypeDecl.fieldTypes_subtype` lives in `BC.Proofs.ToShared`, because it needs
   the shared bridge.
 -/
-import BorrowCheck.BC.DeclWellFormed
-import BorrowCheck.BC.Proofs.Subtyping
-import BorrowCheck.BC.Proofs.SubstDecl
+module
+
+public import BorrowCheck.BC.DeclWellFormed
+public import BorrowCheck.BC.Proofs.Subtyping
+public import BorrowCheck.BC.Proofs.SubstDecl
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -1284,3 +1288,5 @@ theorem DeclCtx.WellFormed.wfVarianceCond {D : DeclCtx} (h : D.WellFormed)
     simp [TypeDecl.default] at hC
 
 end BorrowCheck.BC
+
+end

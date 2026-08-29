@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.NoHardShrBorrow
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.NoHardShrBorrow
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -315,3 +319,5 @@ theorem Env.RootEndTransform.noHardShrBorrow {Δ : TyVarCtx}
   exact hnosb hsource
 
 end BorrowCheck.LLBCA
+
+end

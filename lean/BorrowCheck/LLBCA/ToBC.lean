@@ -1,8 +1,12 @@
 /-
   BorrowCheck.LLBCA.ToBC — Conversion from LLBC^α values to BC types
 -/
-import BorrowCheck.LLBCA.Env
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.LLBCA.Env
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -194,3 +198,5 @@ attribute [docRule "Box"] ToBC.box
 attribute [docRule "Bottom"] ToBC.bot
 
 end BorrowCheck.LLBCA
+
+end

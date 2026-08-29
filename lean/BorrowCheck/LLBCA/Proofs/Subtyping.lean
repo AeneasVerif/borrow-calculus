@@ -1,7 +1,11 @@
-import BorrowCheck.LLBCA.Subtyping
-import BorrowCheck.LLBCA.Proofs.Env
-import BorrowCheck.LLBCA.Proofs.ToBC
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.LLBCA.Subtyping
+public import BorrowCheck.LLBCA.Proofs.Env
+public import BorrowCheck.LLBCA.Proofs.ToBC
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -266,3 +270,5 @@ theorem Subtype.virtualMutLoanDeadLeftRule {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
 attribute [docRule "VirtualMutableLoan-Dead-Left"] Subtype.virtualMutLoanDeadLeftRule
 
 end BorrowCheck.LLBCA
+
+end

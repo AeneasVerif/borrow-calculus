@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Typing
-import BorrowCheck.LLBCA.Proofs.WellFormed
+module
+
+public import BorrowCheck.LLBCA.Typing
+public import BorrowCheck.LLBCA.Proofs.WellFormed
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -145,3 +149,5 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
 
 
 end BorrowCheck.LLBCA
+
+end

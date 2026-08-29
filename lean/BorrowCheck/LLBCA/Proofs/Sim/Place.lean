@@ -1,6 +1,10 @@
-import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
-import BorrowCheck.LLBCA.Proofs.Sim.Helpers
-import BorrowCheck.BC.Proofs.Subtyping
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
+public import BorrowCheck.LLBCA.Proofs.Sim.Helpers
+public import BorrowCheck.BC.Proofs.Subtyping
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -550,3 +554,5 @@ theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx}
     (BC.Compat.symm (BC.Compat.bot rfl (hsub.toCompat hD hwf)))
 
 end BorrowCheck.LLBCA
+
+end

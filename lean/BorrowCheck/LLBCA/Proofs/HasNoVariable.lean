@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.TypeVariable
+module
+
+public import BorrowCheck.LLBCA.TypeVariable
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -17,3 +21,5 @@ def Value.hasNoVariable : Value → Prop
   | .bot τ => τ.hasNoVariable
 
 end BorrowCheck.BC
+
+end

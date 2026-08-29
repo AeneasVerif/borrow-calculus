@@ -1,8 +1,12 @@
-import BorrowCheck.LLBCA.Proofs.WellFormed
-import BorrowCheck.LLBCA.Reorganization
-import BorrowCheck.LLBCA.Proofs.Reorganization
-import BorrowCheck.BC.Proofs.Reorganization
-import BorrowCheck.BC.Proofs.StrongEnd.Transport
+module
+
+public import BorrowCheck.LLBCA.Proofs.WellFormed
+public import BorrowCheck.LLBCA.Reorganization
+public import BorrowCheck.LLBCA.Proofs.Reorganization
+public import BorrowCheck.BC.Proofs.Reorganization
+public import BorrowCheck.BC.Proofs.StrongEnd.Transport
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -1202,3 +1206,5 @@ theorem SharedSubtypeVT.endLifetimes {Δ : TyVarCtx} {Γ : LftCtx}
   hty.endLifetimesCtx hD (SharedEndCtx.ofGroup hgroup) hwfv hwfτ hendv hend
 
 end BorrowCheck.LLBCA
+
+end

@@ -1,8 +1,12 @@
-import BorrowCheck.LLBCA.Proofs.RetargetLinks
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPlace
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
-import BorrowCheck.LLBCA.Proofs.Sim.Operand
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
+module
+
+public import BorrowCheck.LLBCA.Proofs.RetargetLinks
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPlace
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
+
+@[expose] public section
 
 
 namespace BorrowCheck.LLBCA
@@ -1369,3 +1373,5 @@ theorem Env.AnonDroppable.write_place_shared {Δ : TyVarCtx}
           · exact hAnon
 
 end BorrowCheck.LLBCA
+
+end

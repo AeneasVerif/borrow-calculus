@@ -2,9 +2,13 @@
   BorrowCheck.LLBCA.Proofs.Sim.Contracts — Public contracts for the exact LLBC^α-to-BC
   forward simulation.
 -/
-import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
-import BorrowCheck.LLBCA.EvalStatement
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
+public import BorrowCheck.LLBCA.EvalStatement
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -86,3 +90,5 @@ def StmtSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω_r'
 
 end BorrowCheck.LLBCA
+
+end

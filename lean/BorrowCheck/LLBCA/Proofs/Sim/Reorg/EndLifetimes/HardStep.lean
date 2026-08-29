@@ -1,8 +1,12 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveGiveBack
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformVirtualToFake
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Restore
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.LocalCleanup
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CyclicPair
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveGiveBack
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformVirtualToFake
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Restore
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.LocalCleanup
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CyclicPair
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -1052,3 +1056,5 @@ theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
       htarget₂, hinv₂, hnosb₂⟩
 
 end BorrowCheck.LLBCA
+
+end

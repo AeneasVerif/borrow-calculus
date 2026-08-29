@@ -1,7 +1,11 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Assign.AssignReloc
-import BorrowCheck.BC.EvalStatement
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Assign.AssignReloc
+public import BorrowCheck.BC.EvalStatement
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -206,3 +210,5 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                     hclosedOut⟩
 
 end BorrowCheck.LLBCA
+
+end

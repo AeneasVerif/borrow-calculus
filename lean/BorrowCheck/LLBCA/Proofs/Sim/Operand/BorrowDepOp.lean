@@ -18,10 +18,14 @@
   No case decreases a count, which is what `Env.BorrowDepAcyclic.of_direct_origin`
   needs.
 -/
-import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
-import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.TupleWf
-import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
+public import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.TupleWf
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -401,3 +405,5 @@ theorem Env.BorrowDepAcyclic.move_relocate {Γ : LftCtx} {Ω Ω' : Env}
                 exact BorrowDep.loan houter₀ rfl hinner hloan
 
 end BorrowCheck.LLBCA
+
+end

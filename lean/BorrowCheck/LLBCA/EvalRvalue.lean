@@ -10,13 +10,17 @@
 
   Out of scope (see `Env.lean`): reserved borrows/loans.
 -/
-import BorrowCheck.LLBCA.Path
-import BorrowCheck.LLBCA.ToBC
-import BorrowCheck.LLBCA.Compatibility
-import BorrowCheck.LLBCA.Typing
-import BorrowCheck.LLBCA.Subtyping
-import BorrowCheck.BC.EvalRvalue
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.LLBCA.Path
+public import BorrowCheck.LLBCA.ToBC
+public import BorrowCheck.LLBCA.Compatibility
+public import BorrowCheck.LLBCA.Typing
+public import BorrowCheck.LLBCA.Subtyping
+public import BorrowCheck.BC.EvalRvalue
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -418,3 +422,5 @@ attribute [docRule "U32Add"] EvalRv.u32Add
 attribute [docRule "New"] EvalRv.new
 
 end BorrowCheck.LLBCA
+
+end

@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -500,3 +504,5 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hend
 
 end BorrowCheck.LLBCA
+
+end

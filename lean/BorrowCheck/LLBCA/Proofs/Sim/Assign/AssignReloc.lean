@@ -1,6 +1,10 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue
-import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
-import BorrowCheck.LLBCA.Proofs.Typing.Shape
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue
+public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
+public import BorrowCheck.LLBCA.Proofs.Typing.Shape
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -1281,3 +1285,5 @@ theorem EnvWrite.consAnonList {Ω Ω' : Env}
         (update_consAnonList held Ω i _).symm
 
 end BorrowCheck.LLBCA
+
+end

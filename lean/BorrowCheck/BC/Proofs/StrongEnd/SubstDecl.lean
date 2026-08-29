@@ -4,7 +4,11 @@
 
   Part of the strong-ending development (see `StrongEnd/Transport.lean`).
 -/
-import BorrowCheck.BC.Proofs.Reorganization
+module
+
+public import BorrowCheck.BC.Proofs.Reorganization
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -194,3 +198,5 @@ theorem TypeDecl.fieldTypes_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
   exact Value.substDecl_endLifetimes hok hlen hends _ (hctors _ hmemC k hk')
 
 end BorrowCheck.BC
+
+end

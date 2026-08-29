@@ -1,14 +1,20 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Reorganization
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CmbCount
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolvePath
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ClosedCyclesSimple
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.RestoreCyclic
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolveValue
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformDissolve
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformDissolveShared
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveDissolve
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolveStep
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Step
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Reorganization
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CmbCount
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolvePath
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ClosedCyclesSimple
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.RestoreCyclic
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolveValue
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformDissolve
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformDissolveShared
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveDissolve
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolveStep
+
+@[expose] public section
+
+end

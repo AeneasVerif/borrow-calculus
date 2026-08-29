@@ -7,7 +7,11 @@
   where the held values are exempt from droppability. Position and lookup shift lemmas here lift
   place-access and write machinery from the base to the full held-prefixed environment.
 -/
-import BorrowCheck.LLBCA.Proofs.Sim.Place
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Place
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -140,3 +144,5 @@ theorem envWrite_consAnonList_inv {Ω_base Ω_out : Env} {held : List Value} {i 
       · exact (lookup_consAnonList held Ω_base i).symm.trans hl
 
 end BorrowCheck.LLBCA
+
+end

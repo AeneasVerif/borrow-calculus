@@ -4,9 +4,13 @@
   See `doc/BC/13-well-formed.typ` for the canonical definition; the predicate
   itself lives in `BorrowCheck.BC.WellFormed`.
 -/
-import BorrowCheck.BC.WellFormed
-import BorrowCheck.BC.Subtyping
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.BC.WellFormed
+public import BorrowCheck.BC.Subtyping
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -87,3 +91,5 @@ theorem Values.WellFormed.get {D : DeclCtx} {Δ : TyVarCtx} {τs : List Value}
   h τs[i] (List.getElem_mem hi)
 
 end BorrowCheck.BC
+
+end

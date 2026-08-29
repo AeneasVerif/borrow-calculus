@@ -1,10 +1,14 @@
 /-
   BorrowCheck.BC.EvalStatement — Statement evaluation judgements
 -/
-import BorrowCheck.BC.Statement
-import BorrowCheck.BC.EvalRvalue
-import BorrowCheck.BC.Subtyping
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.BC.Statement
+public import BorrowCheck.BC.EvalRvalue
+public import BorrowCheck.BC.Subtyping
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -28,3 +32,5 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
 attribute [docRule "Assign"] EvalStmt.assign
 
 end BorrowCheck.BC
+
+end

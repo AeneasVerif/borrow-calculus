@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Env
+module
+
+public import BorrowCheck.LLBCA.Env
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -76,3 +80,5 @@ theorem Values.loans_of_getElem?_eq_some {vs : List Value} {i : Nat}
 
 
 end BorrowCheck.LLBCA
+
+end

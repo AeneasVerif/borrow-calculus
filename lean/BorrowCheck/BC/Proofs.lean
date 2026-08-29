@@ -1,22 +1,28 @@
-import BorrowCheck.BC.Proofs.EvalRvalue
-import BorrowCheck.BC.Proofs.Lifetime
-import BorrowCheck.BC.Proofs.Subtyping
-import BorrowCheck.BC.Proofs.WellFormed
-import BorrowCheck.BC.Proofs.Path
-import BorrowCheck.BC.Proofs.Reorganization
-import BorrowCheck.BC.Proofs.SubstDecl
-import BorrowCheck.BC.Proofs.Variance
-import BorrowCheck.BC.Proofs.VarianceTransport
-import BorrowCheck.BC.Proofs.SharedTransitivity
-import BorrowCheck.BC.Proofs.ToShared
-import BorrowCheck.BC.Proofs.SubtypeTransport
-import BorrowCheck.BC.Proofs.Transitivity
-import BorrowCheck.BC.Proofs.SubtypeH
-import BorrowCheck.BC.Proofs.TransFree
-import BorrowCheck.BC.Proofs.KillLifetimes
-import BorrowCheck.BC.Proofs.MoveTransport
-import BorrowCheck.BC.Proofs.CopyTransport
-import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
-import BorrowCheck.BC.Proofs.StrongEnd.Transport
-import BorrowCheck.BC.Proofs.EndableSubst
-import BorrowCheck.BC.Proofs.Frozen
+module
+
+public import BorrowCheck.BC.Proofs.EvalRvalue
+public import BorrowCheck.BC.Proofs.Lifetime
+public import BorrowCheck.BC.Proofs.Subtyping
+public import BorrowCheck.BC.Proofs.WellFormed
+public import BorrowCheck.BC.Proofs.Path
+public import BorrowCheck.BC.Proofs.Reorganization
+public import BorrowCheck.BC.Proofs.SubstDecl
+public import BorrowCheck.BC.Proofs.Variance
+public import BorrowCheck.BC.Proofs.VarianceTransport
+public import BorrowCheck.BC.Proofs.SharedTransitivity
+public import BorrowCheck.BC.Proofs.ToShared
+public import BorrowCheck.BC.Proofs.SubtypeTransport
+public import BorrowCheck.BC.Proofs.Transitivity
+public import BorrowCheck.BC.Proofs.SubtypeH
+public import BorrowCheck.BC.Proofs.TransFree
+public import BorrowCheck.BC.Proofs.KillLifetimes
+public import BorrowCheck.BC.Proofs.MoveTransport
+public import BorrowCheck.BC.Proofs.CopyTransport
+public import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
+public import BorrowCheck.BC.Proofs.StrongEnd.Transport
+public import BorrowCheck.BC.Proofs.EndableSubst
+public import BorrowCheck.BC.Proofs.Frozen
+
+@[expose] public section
+
+end

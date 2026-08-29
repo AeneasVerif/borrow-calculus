@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
+
+@[expose] public section
 
 /-! # The shared-access simulation
 
@@ -846,3 +850,5 @@ theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       exact ⟨v, π', ρ', Place.base hf_l hl_l hpe, hrel, hread', hal_v⟩
 
 end BorrowCheck.LLBCA
+
+end

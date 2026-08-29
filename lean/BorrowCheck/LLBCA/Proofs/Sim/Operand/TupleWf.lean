@@ -1,6 +1,10 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-import BorrowCheck.LLBCA.Proofs.Sim.EnvLemmas
-import BorrowCheck.LLBCA.Proofs.Path
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+public import BorrowCheck.LLBCA.Proofs.Sim.EnvLemmas
+public import BorrowCheck.LLBCA.Proofs.Path
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -405,3 +409,5 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
       exact List.mem_append_right _ hq
 
 end BorrowCheck.LLBCA
+
+end

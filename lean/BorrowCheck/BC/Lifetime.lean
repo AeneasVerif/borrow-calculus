@@ -1,8 +1,12 @@
 /-
   BorrowCheck.BC.Lifetime — Lifetimes, lifetime contexts, and lifetime judgements
 -/
-import Mathlib.Data.Set.Basic
-import BorrowCheck.DocGen.Attr
+module
+
+public import Mathlib.Data.Set.Basic
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -120,3 +124,5 @@ attribute [docRule "Empty-Dead"] LftDead.empty
 attribute [docRule "Le-Dead"] LftDead.leDead
 
 end BorrowCheck.BC
+
+end

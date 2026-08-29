@@ -1,5 +1,9 @@
-import BorrowCheck.BC.Reorganization
-import BorrowCheck.LLBCA.EvalStatement
+module
+
+public import BorrowCheck.BC.Reorganization
+public import BorrowCheck.LLBCA.EvalStatement
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -600,3 +604,5 @@ attribute [docRule "SubstLifetimes"] DirectReorg.substLifetimes
 attribute [docRule "EndLifetimes"] DirectReorg.endLifetimes
 
 end BorrowCheck.LLBCA
+
+end

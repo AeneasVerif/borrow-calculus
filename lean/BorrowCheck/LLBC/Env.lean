@@ -7,7 +7,11 @@
   - No reserved borrows
   - No symbolic values
 -/
-import BorrowCheck.BC.Env
+module
+
+public import BorrowCheck.BC.Env
+
+@[expose] public section
 
 namespace BorrowCheck.LLBC
 
@@ -17,7 +21,7 @@ structure LoanId where
   deriving DecidableEq, Inhabited
 
 /-- Convert a digit character to its Unicode subscript equivalent. -/
-private def digitToSubscript (c : Char) : Char :=
+def digitToSubscript (c : Char) : Char :=
   match c with
   | '0' => '₀' | '1' => '₁' | '2' => '₂' | '3' => '₃' | '4' => '₄'
   | '5' => '₅' | '6' => '₆' | '7' => '₇' | '8' => '₈' | '9' => '₉'
@@ -77,3 +81,5 @@ def Env.findIndex (env : Env) (x : String) : Option Nat :=
   env.bindings.findIdx? (fun (tb, _) => tb.binder == .named x)
 
 end BorrowCheck.LLBC
+
+end

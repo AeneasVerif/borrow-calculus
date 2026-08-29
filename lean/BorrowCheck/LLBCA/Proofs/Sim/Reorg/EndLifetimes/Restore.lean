@@ -1,7 +1,11 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Pending
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Lift
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endable
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SequenceLinks
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Pending
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Lift
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endable
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SequenceLinks
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -449,3 +453,5 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
     hsequence.links hinv.2.2.2.2.2.1.declsWf hkillWf hwf.1⟩
 
 end BorrowCheck.LLBCA
+
+end

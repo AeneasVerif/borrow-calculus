@@ -1,4 +1,8 @@
-import BorrowCheck.BC.Path
+module
+
+public import BorrowCheck.BC.Path
+
+@[expose] public section
 
 /-!
 # Properties of BC path access
@@ -835,3 +839,5 @@ theorem EnvWrite.read_disjoint {nt r : Value} {env env' : Env} {p p' : Path} (hw
               exact EnvRead.base (by rw [Env.lookup_update_ne hpos]; exact hl') hread
 
 end BorrowCheck.BC
+
+end

@@ -1,6 +1,10 @@
-import BorrowCheck.BC.Env
-import BorrowCheck.BC.Path
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.BC.Env
+public import BorrowCheck.BC.Path
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -70,3 +74,5 @@ attribute [typst "bsub"] BinOp.sub
 attribute [typst "uneg"] UnOp.neg
 
 end BorrowCheck.BC
+
+end

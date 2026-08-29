@@ -1,8 +1,12 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveEnv
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformMutBorrow
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformPair
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformSharedLoan
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedWrite
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveEnv
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformMutBorrow
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformPair
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformSharedLoan
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedWrite
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -2182,3 +2186,5 @@ theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
     Env.RootEndTransform.noHardShrBorrow (Alpha := Alpha) hroot hnosb⟩
 
 end BorrowCheck.LLBCA
+
+end

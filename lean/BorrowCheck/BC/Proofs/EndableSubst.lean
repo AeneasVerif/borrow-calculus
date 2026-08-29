@@ -45,8 +45,12 @@
   This module also proves the corresponding liveness statement,
   `TypeDecl.fieldTypes_allLive`, which the same use sites need.
 -/
-import BorrowCheck.BC.Proofs.Reorganization
-import BorrowCheck.BC.Proofs.Substitution
+module
+
+public import BorrowCheck.BC.Proofs.Reorganization
+public import BorrowCheck.BC.Proofs.Substitution
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -571,3 +575,5 @@ theorem TypeDecl.fieldTypes_allLive {D : DeclCtx} {Γ : LftCtx} {T : String}
   · exact Value.lifetimes_allLive (Values.AllValidLifetimes.mem hτs hv) α hvα
 
 end BorrowCheck.BC
+
+end

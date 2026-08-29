@@ -1,5 +1,9 @@
 /- Exact LLBC^α/BC environment conversion lemmas. -/
-import BorrowCheck.LLBCA.ToBC
+module
+
+public import BorrowCheck.LLBCA.ToBC
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -109,3 +113,5 @@ theorem bindingsToBC_update {new_l : Value} {new_r : BC.Value}
             simpa [bindingsToBC, hb] using ih hfind' hget hfind_r' hget_r
 
 end BorrowCheck.LLBCA
+
+end

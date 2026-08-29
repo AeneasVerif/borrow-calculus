@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -429,3 +433,5 @@ theorem SimpleReorgEnd.endTarget
       exact hlast.endTarget ih
 
 end BorrowCheck.LLBCA
+
+end

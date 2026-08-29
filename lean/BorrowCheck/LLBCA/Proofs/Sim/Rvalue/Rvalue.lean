@@ -1,8 +1,12 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Operand
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedNormalize
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
-import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Operand
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccess
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedNormalize
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
+public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -528,3 +532,5 @@ theorem rvalue_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {rv : BC.Rvalue}
       exact rvNew_sim hinv hacyc ho
 
 end BorrowCheck.LLBCA
+
+end

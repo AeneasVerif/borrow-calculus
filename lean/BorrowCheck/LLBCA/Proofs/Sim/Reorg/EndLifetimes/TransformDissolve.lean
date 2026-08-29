@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBack
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.NoHardShrBorrow
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBack
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.NoHardShrBorrow
+
+@[expose] public section
 
 /-! # The mutable layer of the transport family for `ReorgEnd-CyclicMutableBorrow`
 
@@ -1793,3 +1797,5 @@ theorem Env.dissolve_noHardShrBorrow
   exact hnosb hsource
 
 end BorrowCheck.LLBCA
+
+end

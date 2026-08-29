@@ -17,8 +17,12 @@
   Everything here is proof-layer machinery: it is used only to state and prove
   simulation theorems, never by the definition layer.
 -/
-import BorrowCheck.LLBCA.Proofs.Retarget
-import Mathlib.Data.Finset.Card
+module
+
+public import BorrowCheck.LLBCA.Proofs.Retarget
+public import Mathlib.Data.Finset.Card
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -400,3 +404,5 @@ theorem Env.ZeroReach.insert_subset {Ω : Env} {V : Finset LoanId}
     hsub
 
 end BorrowCheck.LLBCA
+
+end

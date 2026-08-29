@@ -1,8 +1,12 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsEndpoint
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Initialize
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolveStep
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ClosedCyclesSimple
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsEndpoint
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Initialize
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolveStep
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ClosedCyclesSimple
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -94,3 +98,5 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
     hinv', hto⟩
 
 end BorrowCheck.LLBCA
+
+end

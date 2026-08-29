@@ -1,6 +1,10 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
-import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes
-import BorrowCheck.LLBCA.Proofs.Typing.Shape
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes
+public import BorrowCheck.LLBCA.Proofs.Typing.Shape
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -3166,3 +3170,5 @@ theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
     hto'⟩
 
 end BorrowCheck.LLBCA
+
+end

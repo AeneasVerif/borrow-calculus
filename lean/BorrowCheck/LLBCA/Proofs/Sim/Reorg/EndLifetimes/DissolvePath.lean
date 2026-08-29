@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Restore
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CyclicPair
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Restore
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CyclicPair
+
+@[expose] public section
 
 /-!
 # The leaf dichotomy for a cyclic pair
@@ -113,3 +117,5 @@ theorem Env.brokenCycle_disjoint {Γ : BC.LftCtx} {Ω : Env}
   · exact absurd hinside (hnoinside π_b β τ_p τ_c v_c hborrow)
 
 end BorrowCheck.LLBCA
+
+end

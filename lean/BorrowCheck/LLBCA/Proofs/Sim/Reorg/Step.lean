@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -188,3 +192,5 @@ theorem reorganization_steps_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   exact key hbc hinv hto
 
 end BorrowCheck.LLBCA
+
+end

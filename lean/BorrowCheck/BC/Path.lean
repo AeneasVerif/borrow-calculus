@@ -1,5 +1,9 @@
-import BorrowCheck.BC.Env
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.BC.Env
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -206,3 +210,5 @@ attribute [docRule "FieldCons"] Write.fieldCons
 attribute [docRule "Base"] EnvWrite.base
 
 end BorrowCheck.BC
+
+end

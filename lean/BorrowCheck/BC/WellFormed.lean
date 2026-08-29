@@ -3,9 +3,13 @@
 
   See `doc/BC/13-well-formed.typ` for the canonical definition.
 -/
-import BorrowCheck.BC.Compatibility
-import BorrowCheck.BC.Env
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.BC.Compatibility
+public import BorrowCheck.BC.Env
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -63,3 +67,5 @@ def Env.WellFormed (D : DeclCtx) (Δ : TyVarCtx) (Ω : Env) : Prop :=
   Ω.bindings.Forall (fun p => p.2.WellFormed D Δ)
 
 end BorrowCheck.BC
+
+end

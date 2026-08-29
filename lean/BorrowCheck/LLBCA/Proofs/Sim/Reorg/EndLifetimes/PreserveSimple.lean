@@ -1,6 +1,10 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformWrite
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endpoint
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endable
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformWrite
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endpoint
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endable
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -474,3 +478,5 @@ theorem SimpleReorgEnd.preserve {Δ : TyVarCtx}
       exact hinv₁.preserve_simple hnosb₁ hlast
 
 end BorrowCheck.LLBCA
+
+end

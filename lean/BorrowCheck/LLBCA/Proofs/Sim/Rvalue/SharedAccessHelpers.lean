@@ -1,8 +1,12 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Access
-import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
-import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
-import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
-import BorrowCheck.LLBCA.Proofs.Lifetime
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Access
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
+public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
+public import BorrowCheck.LLBCA.Proofs.Lifetime
+
+@[expose] public section
 
 /-! # Building blocks of the shared-access simulation
 
@@ -646,3 +650,5 @@ theorem _root_.BorrowCheck.BC.Access.fuel {Γ : LftCtx} {σ τ : BC.Value}
       obtain ⟨n, hn⟩ := ih; exact ⟨n + 1, .fieldCons hv hl hp hp' hn⟩
 
 end BorrowCheck.LLBCA
+
+end

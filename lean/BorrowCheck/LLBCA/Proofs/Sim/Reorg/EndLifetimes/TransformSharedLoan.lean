@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -322,3 +326,5 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
                 hsourceInner
 
 end BorrowCheck.LLBCA
+
+end

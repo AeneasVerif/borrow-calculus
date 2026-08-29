@@ -1,8 +1,12 @@
-import BorrowCheck.LLBCA.Proofs.WellFormed
-import BorrowCheck.LLBCA.Reorganization
-import BorrowCheck.LLBCA.Proofs.Reorganization
-import BorrowCheck.BC.Proofs.Reorganization
-import BorrowCheck.BC.Proofs.StrongEnd.Transport
+module
+
+public import BorrowCheck.LLBCA.Proofs.WellFormed
+public import BorrowCheck.LLBCA.Reorganization
+public import BorrowCheck.LLBCA.Proofs.Reorganization
+public import BorrowCheck.BC.Proofs.Reorganization
+public import BorrowCheck.BC.Proofs.StrongEnd.Transport
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -482,3 +486,5 @@ theorem HasType.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alp
       (hsub.endLifetimes hD hgroup (hto.toBC_eq ▸ hwf) hendτ_v hend)⟩
 
 end BorrowCheck.LLBCA
+
+end

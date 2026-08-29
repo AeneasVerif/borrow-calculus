@@ -23,9 +23,13 @@
   immediate and the whole development independent of transitivity. Call sites
   inside `trans` supply them from the transitivity induction hypotheses.
 -/
-import BorrowCheck.BC.Proofs.Subtyping
-import BorrowCheck.BC.Proofs.Variance
-import BorrowCheck.BC.Proofs.SubstDecl
+module
+
+public import BorrowCheck.BC.Proofs.Subtyping
+public import BorrowCheck.BC.Proofs.Variance
+public import BorrowCheck.BC.Proofs.SubstDecl
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -98,7 +102,7 @@ theorem WfVariance.any_flag {T_d : TypeDecl} {p : Variance} {τ : Value}
 
 /-- The instantiated `j`-th type argument of `T_d`, as `WfVariance.substDeclShared`
     reads it. -/
-private def tyD (T_d : TypeDecl) (τs : List Value) (j : Nat)
+def tyD (T_d : TypeDecl) (τs : List Value) (j : Nat)
     (hj : j < T_d.typeVars.length) : Value :=
   (T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name)
 
@@ -1849,3 +1853,5 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
         fun hp he => .invariant ((ih₀ hΓ hf).2.2.2 (hco hp) he) ((ih₁ hΓ hf).1 (hco hp) he)⟩
 
 end BorrowCheck.BC
+
+end

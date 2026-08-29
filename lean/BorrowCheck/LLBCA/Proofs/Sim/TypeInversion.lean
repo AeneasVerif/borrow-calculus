@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -327,3 +331,5 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
   | cons _ _ _ hτ => simp at hτ
 
 end BorrowCheck.LLBCA
+
+end

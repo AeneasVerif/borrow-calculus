@@ -1,7 +1,11 @@
-import BorrowCheck.LLBCA.Proofs.WellFormed
-import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-import BorrowCheck.LLBCA.Proofs.Path
-import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
+module
+
+public import BorrowCheck.LLBCA.Proofs.WellFormed
+public import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+public import BorrowCheck.LLBCA.Proofs.Path
+public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -130,3 +134,5 @@ theorem Env.WellFormedAndLive.sharedBorrowLinked_of_envRead {Δ : TyVarCtx}
   exact ⟨π_l, π', β, v_l, v', hloan, hle, hpe, hshared⟩
 
 end BorrowCheck.LLBCA
+
+end

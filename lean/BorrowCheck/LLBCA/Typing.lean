@@ -3,8 +3,12 @@
 
   Definition: Γ ⊢ v ≤ τ := ∃ τ_v, ToBC v τ_v ∧ BC.Subtype Γ τ_v τ
 -/
-import BorrowCheck.LLBCA.Subtyping
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.LLBCA.Subtyping
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -67,3 +71,5 @@ def Env.AllValidLifetimes (Γ : BC.LftCtx) (Ω : Env) : Prop :=
 /-! ### DocGen annotations -/
 
 end BorrowCheck.LLBCA
+
+end

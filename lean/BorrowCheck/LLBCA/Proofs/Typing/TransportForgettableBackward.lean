@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.WellFormed
-import BorrowCheck.BC.Proofs.Substitution
+module
+
+public import BorrowCheck.LLBCA.Proofs.WellFormed
+public import BorrowCheck.BC.Proofs.Substitution
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -549,3 +553,5 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | adt hv htarget => simp at htarget
 
 end BorrowCheck.LLBCA
+
+end

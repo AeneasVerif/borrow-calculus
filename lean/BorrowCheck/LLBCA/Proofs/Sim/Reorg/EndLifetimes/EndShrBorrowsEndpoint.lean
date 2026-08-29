@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsReorg
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsReorg
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -319,3 +323,5 @@ theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                         (fun p hp => hbindingsWf p (by simp [hp])))
 
 end BorrowCheck.LLBCA
+
+end

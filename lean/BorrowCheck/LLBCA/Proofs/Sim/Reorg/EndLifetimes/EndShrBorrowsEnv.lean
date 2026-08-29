@@ -1,7 +1,11 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsLinks
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsInvariant
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedEnv
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsLinks
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsInvariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBackSharedEnv
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Basic
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -790,3 +794,5 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     ⟨(Ω.endHardShrBorrows Alpha).toBC, rfl, hendTarget⟩,
     hwfTarget, hdrop⟩
 end BorrowCheck.LLBCA
+
+end

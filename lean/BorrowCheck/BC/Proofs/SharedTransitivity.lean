@@ -8,7 +8,11 @@
   `Subtype-SharedBorrow` premise when both endpoints of a derivation move under
   an ADT header substitution.
 -/
-import BorrowCheck.BC.Proofs.VarianceTransport
+module
+
+public import BorrowCheck.BC.Proofs.VarianceTransport
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -1403,3 +1407,5 @@ theorem SharedSubtype.botTrans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ �
     hright
 
 end BorrowCheck.BC
+
+end

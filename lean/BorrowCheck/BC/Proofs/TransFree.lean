@@ -31,8 +31,12 @@
   recursed into here, and `Forgettable.of_subtype` is proved independently — so,
   exactly as in `BC/Proofs/SubtypeH.lean`, plain `Forgettable` is used as-is.
 -/
-import BorrowCheck.BC.Proofs.SubtypeTransport
-import BorrowCheck.BC.Proofs.Transitivity
+module
+
+public import BorrowCheck.BC.Proofs.SubtypeTransport
+public import BorrowCheck.BC.Proofs.Transitivity
+
+@[expose] public section
 
 namespace BorrowCheck.BC
 
@@ -868,7 +872,7 @@ facts) together with the four directional `SubtypeTF` type-argument transports. 
 
 /-- The declared type-argument slot at binder position `j`, trans-free copy of
     `tyD`/`tyDT`. -/
-private def tyDTF (T_d : TypeDecl) (τs : List Value) (j : Nat)
+def tyDTF (T_d : TypeDecl) (τs : List Value) (j : Nat)
     (hj : j < T_d.typeVars.length) : Value :=
   (T_d.tyArg τs (T_d.typeVars[j]).name).getD (.var (T_d.typeVars[j]).name)
 
@@ -3537,3 +3541,5 @@ theorem Subtype.toTransFree {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; trivial
 
 end BorrowCheck.BC
+
+end

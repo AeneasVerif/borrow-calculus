@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
+
+@[expose] public section
 
 /-!
 # `Value.dissolveAt` — the rewriting performed by `ReorgEnd-CyclicMutableBorrow`
@@ -1082,3 +1086,5 @@ theorem Value.dissolveAt_result {Γ : LftCtx} {Λ : Finset LoanId}
       Value.dissolveAt_sharedView hD hΓ hdata hview hΓΓ' hwf hunique }
 
 end BorrowCheck.LLBCA
+
+end

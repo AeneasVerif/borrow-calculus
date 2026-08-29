@@ -1,5 +1,9 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SequenceLinksBorrowEdge
-import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SubtypeStepsPreservation
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SequenceLinksBorrowEdge
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SubtypeStepsPreservation
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -268,3 +272,5 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     exact hwholeLinks.borrowEdgeOrigin hD hsourceWf huniq hedge
 
 end BorrowCheck.LLBCA
+
+end

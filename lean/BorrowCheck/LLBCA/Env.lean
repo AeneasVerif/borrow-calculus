@@ -1,10 +1,14 @@
 /-
   LLBC^α grammar definitions
 -/
-import BorrowCheck.LLBC.Env
-import BorrowCheck.BC.Rvalue
-import BorrowCheck.LLBCA.TypeVariable
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.LLBC.Env
+public import BorrowCheck.BC.Rvalue
+public import BorrowCheck.LLBCA.TypeVariable
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -267,3 +271,5 @@ attribute [typst "lvu32" [true] false] BorrowCheck.BC.Literal.Val.u32
 attribute [typst "lvi32" [true] false] BorrowCheck.BC.Literal.Val.i32
 
 end BorrowCheck.LLBCA
+
+end

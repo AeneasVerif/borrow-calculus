@@ -1,4 +1,8 @@
-import BorrowCheck.BC.TypeVariable
+module
+
+public import BorrowCheck.BC.TypeVariable
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -31,3 +35,5 @@ abbrev TyVarForget (Δ : TyVarCtx) (name : String) (inside : Bool) : Prop :=
   BC.TyVarForget Δ.toBC name inside
 
 end BorrowCheck.LLBCA
+
+end

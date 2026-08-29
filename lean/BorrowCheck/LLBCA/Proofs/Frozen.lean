@@ -1,6 +1,10 @@
-import BorrowCheck.LLBCA.Typing
-import BorrowCheck.BC.Proofs.Frozen
-import BorrowCheck.DocGen.Attr
+module
+
+public import BorrowCheck.LLBCA.Typing
+public import BorrowCheck.BC.Proofs.Frozen
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
 
 /-!
 # Frozen and mut-loan-live LLBCα values
@@ -135,3 +139,5 @@ def Values.Frozen (Γ : BC.LftCtx) : List Value → Prop
 end
 
 end BorrowCheck.LLBCA
+
+end

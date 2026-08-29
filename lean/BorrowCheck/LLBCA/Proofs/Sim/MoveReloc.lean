@@ -1,4 +1,8 @@
-import BorrowCheck.LLBCA.Proofs.Sim.Place
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Place
+
+@[expose] public section
 
 namespace BorrowCheck.LLBCA
 
@@ -1564,3 +1568,5 @@ theorem Env.ClosedCycles.movePlace {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
             hnv (by simpa using hnc)
 
 end BorrowCheck.LLBCA
+
+end
