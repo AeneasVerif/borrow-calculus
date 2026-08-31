@@ -132,7 +132,7 @@ def Value.ClosedCycles (v : Value) : Prop :=
       Read v Q_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧
       Q_b ++ [PathElem.cycle] <+: Q
 
-theorem Env.closedCycles_iff {Ω : Env} :
+private theorem Env.closedCycles_iff {Ω : Env} :
     Env.ClosedCycles Ω ↔
       ∀ {i : Nat} {v : Value}, Ω.lookup i = some v → Value.ClosedCycles v := by
   constructor
@@ -250,7 +250,7 @@ theorem Value.ClosedCycles.shrBorrow {ℓ : LoanId} {P : Projs} {α₀ : Lifetim
     | base _ hv => simp at hv
     | _ => simp_all)
 
-theorem Value.ClosedCycles.var {name : String} {v : Value}
+private theorem Value.ClosedCycles.var {name : String} {v : Value}
     (h : Value.ClosedCycles v) : Value.ClosedCycles (.var name v) := by
   intro Q vis ℓ α τ_f τs hread
   cases hread with
@@ -264,7 +264,7 @@ theorem Value.ClosedCycles.var {name : String} {v : Value}
         Read.var rfl rfl hb, by simpa using hpre⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.ClosedCycles.deadMutBorrow {α : Option Lifetime}
+private theorem Value.ClosedCycles.deadMutBorrow {α : Option Lifetime}
     {τ_p τ_c : BC.Value} {v? : Option Value}
     (h : ∀ w, v? = some w → Value.ClosedCycles w) :
     Value.ClosedCycles (.deadMutBorrow α τ_p τ_c v?) := by
@@ -280,7 +280,7 @@ theorem Value.ClosedCycles.deadMutBorrow {α : Option Lifetime}
         Read.deadMutBorrow rfl rfl hb, by simpa using hpre⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.ClosedCycles.deadShrBorrow {α : Option Lifetime}
+private theorem Value.ClosedCycles.deadShrBorrow {α : Option Lifetime}
     {τ : BC.Value} {v? : Option Value}
     (h : ∀ w, v? = some w → Value.ClosedCycles w) :
     Value.ClosedCycles (.deadShrBorrow α τ v?) := by
@@ -296,7 +296,7 @@ theorem Value.ClosedCycles.deadShrBorrow {α : Option Lifetime}
         Read.deadShrBorrow rfl rfl hb, by simpa using hpre⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.ClosedCycles.virtualMutLoan {α₀ α : Lifetime} {v : Value}
+private theorem Value.ClosedCycles.virtualMutLoan {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
     (h : Value.ClosedCycles v) :
     Value.ClosedCycles (.virtualMutLoan α₀ α v τ_f τs) := by
@@ -312,7 +312,7 @@ theorem Value.ClosedCycles.virtualMutLoan {α₀ α : Lifetime} {v : Value}
         Read.virtualMutLoan rfl rfl hb, by simpa using hpre⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.ClosedCycles.fakeMutLoan {α : Option Lifetime} {v : Value}
+private theorem Value.ClosedCycles.fakeMutLoan {α : Option Lifetime} {v : Value}
     (h : Value.ClosedCycles v) :
     Value.ClosedCycles (.fakeMutLoan α v) := by
   intro Q vis ℓ α' τ_f τs hread
@@ -364,7 +364,7 @@ theorem Value.ClosedCycles.adt {T : String} {n? : Option Nat} {cons : Bool}
 
 /-- A cyclic mutable loan is never closed on its own: WF-CYCLE demands a
     matching cyclic mutable borrow *strictly above* it. -/
-theorem Value.ClosedCycles.cyclicMutLoan_elim {vis : Bool} {ℓ : LoanId}
+private theorem Value.ClosedCycles.cyclicMutLoan_elim {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (h : Value.ClosedCycles (.cyclicMutLoan vis ℓ α τ_f τs)) : False := by
   obtain ⟨Q_b, β, τ_p, τ_c, v_c, hb, hpre⟩ := h (Read.base rfl rfl)
@@ -372,7 +372,7 @@ theorem Value.ClosedCycles.cyclicMutLoan_elim {vis : Bool} {ℓ : LoanId}
 
 /-- WF-CYCLE of a cyclic mutable borrow depends only on its loan identifier and
     on the retained value, both of which `Subtype-CyclicMutableBorrow` fixes. -/
-theorem Value.ClosedCycles.cyclicMutBorrow_congr {ℓ : LoanId}
+private theorem Value.ClosedCycles.cyclicMutBorrow_congr {ℓ : LoanId}
     {α β : Option Lifetime} {τ_p τ_c τ'_p τ'_c : BC.Value} {v : Value}
     (h : Value.ClosedCycles (.cyclicMutBorrow ℓ α τ_p τ_c v)) :
     Value.ClosedCycles (.cyclicMutBorrow ℓ β τ'_p τ'_c v) := by
@@ -446,7 +446,7 @@ theorem Env.ClosedCycles.tail_consAnonList {Ω : Env} : ∀ {held : List Value},
     path (and lands inside the new value), or it stops strictly above it (and so
     sees the rewritten ancestor). `writeBot_readI` in `Sim/MoveReloc.lean` is
     the `⊥`-specialised version of this. -/
-theorem Value.write_readI {w nv w' r : Value} {Pi R : PathElems}
+private theorem Value.write_readI {w nv w' r : Value} {Pi R : PathElems}
     (hwrite : Write w Pi nv w') (hread : Read w' R r) :
     (PathElems.Disjoint Pi R ∧ Read w R r) ∨
     (∃ S, R = Pi ++ S ∧ Read nv S r) ∨
@@ -484,7 +484,7 @@ packaged as the prefix arithmetic of `cycleFree_prefix`. -/
 /-- If `A ++ [cycle]` sits inside `Pi ++ Q` and `Pi` mentions no `cycle`, then
     `Pi` is a prefix of `A`: the `cycle` step has to come at or after the end of
     `Pi`. -/
-theorem cycleFree_prefix {A Pi Q : PathElems}
+private theorem cycleFree_prefix {A Pi Q : PathElems}
     (h : A ++ [PathElem.cycle] <+: Pi ++ Q)
     (hnc : PathElem.cycle ∉ Pi) : Pi <+: A := by
   rcases List.prefix_or_prefix_of_prefix h (List.prefix_append Pi Q) with
@@ -507,7 +507,7 @@ theorem cycleFree_prefix {A Pi Q : PathElems}
           exact absurd (hR ▸ List.mem_append_right A (by simp)) hnc
 
 /-- A sub-value reached without crossing a `cycle` step inherits WF-CYCLE. -/
-theorem Value.ClosedCycles.read {w v : Value} {Pi : PathElems}
+private theorem Value.ClosedCycles.read {w v : Value} {Pi : PathElems}
     (h : Value.ClosedCycles w) (hread : Read w Pi v)
     (hnc : PathElem.cycle ∉ Pi) : Value.ClosedCycles v := by
   intro Q vis ℓ α τ_f τs hloan
@@ -523,7 +523,7 @@ theorem Value.ClosedCycles.read {w v : Value} {Pi : PathElems}
 
 /-- Writing a value that itself satisfies WF-CYCLE at a `cycle`-free path
     preserves WF-CYCLE. -/
-theorem Value.ClosedCycles.write {w nv out : Value} {Pi : PathElems}
+private theorem Value.ClosedCycles.write {w nv out : Value} {Pi : PathElems}
     (h : Value.ClosedCycles w) (hnv : Value.ClosedCycles nv)
     (hwrite : Write w Pi nv out) (hnc : PathElem.cycle ∉ Pi) :
     Value.ClosedCycles out := by

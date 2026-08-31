@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.Shape
 
 namespace BorrowCheck.LLBCA
 
-theorem Value.EndLifetimes.childAt
+private theorem Value.EndLifetimes.childAt
     {Alpha : Finset Lifetime} {v v' child : Value}
     {e : PathElem}
     (hend : v.EndLifetimes D Alpha v')
@@ -230,7 +230,7 @@ theorem Value.EndLifetimes.childAt
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
 
-theorem Value.EndLifetimes.read
+private theorem Value.EndLifetimes.read
     {Alpha : Finset Lifetime}
     {v v' r : Value} {P : PathElems}
     (hend : v.EndLifetimes D Alpha v')
@@ -317,7 +317,7 @@ private theorem List.Forall₂.of_get
               List.getElem_cons_succ] at hcomponent
             exact hcomponent
 
-theorem Env.EndLifetimes.read
+private theorem Env.EndLifetimes.read
     {Alpha : Finset Lifetime} {Ω Ω' : Env}
     (hend : Env.EndLifetimes D Alpha Ω Ω')
     {π : Path} {v : Value}
@@ -563,7 +563,7 @@ private theorem Value.EndLifetimes.childAt_right
       | loan => simp [Value.childAt] at hchild
       | bot => simp [Value.childAt] at hchild
 
-theorem Value.EndLifetimes.read_right
+private theorem Value.EndLifetimes.read_right
     {Alpha : Finset Lifetime} {v v' r' : Value}
     {P : PathElems}
     (hend : v.EndLifetimes D Alpha v')
@@ -584,7 +584,7 @@ theorem Value.EndLifetimes.read_right
       exact ⟨r, Read.cons_iff.mpr
         ⟨child, hchild, hr⟩, hendr⟩
 
-theorem Env.EndLifetimes.read_right
+private theorem Env.EndLifetimes.read_right
     {Alpha : Finset Lifetime} {Ω Ω' : Env}
     (hend : Env.EndLifetimes D Alpha Ω Ω')
     {π : Path} {v' : Value}
@@ -642,7 +642,7 @@ private theorem BC.Values.AllValidLifetimes.of_get
           rw [List.getElem_cons_succ] at hsucc
           exact hsucc)
 
-theorem BC.Value.AllValidLifetimes.endLifetimes
+private theorem BC.Value.AllValidLifetimes.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
     ∀ {τ τ' : BC.Value},
       τ.AllValidLifetimes Γ →
@@ -834,7 +834,7 @@ private theorem BC.Values.AllValidLifetimes.endLifetimes
                 exact hcomponent)
               τ' htail
 
-theorem Value.AllValidLifetimes.endLifetimes
+private theorem Value.AllValidLifetimes.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
     ∀ {v v' : Value},
       v.AllValidLifetimes Γ →
@@ -1072,7 +1072,7 @@ theorem Value.AllValidLifetimes.endLifetimes
           (Values.AllValidLifetimes.get hall.2.2 k hkSource)
           (hnone _ (List.getElem_mem hkSource))
 
-theorem Value.EndLifetimes.toBC
+private theorem Value.EndLifetimes.toBC
     {Alpha : Finset Lifetime} :
     ∀ {v v' : Value}, v.EndLifetimes D Alpha v' →
       v.noLifetimeFor Alpha →
@@ -1227,7 +1227,7 @@ theorem Value.EndLifetimes.toBC
             simpa only [Value.toBC] using
               BC.Value.EndLifetimes.adt rfl rfl hlenτ' hτ'
 
-theorem Env.AllValidLifetimes.endLifetimes
+private theorem Env.AllValidLifetimes.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env}
     (hall : Env.AllValidLifetimes Γ Ω)
@@ -1263,7 +1263,7 @@ theorem Env.AllValidLifetimes.endLifetimes
               (fun q hq => hnone q (by simp [hq]))
               hp'
 
-theorem LftCtxWellFormed.endLifetimes
+private theorem LftCtxWellFormed.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hwf : LftCtxWellFormed Γ) :
     LftCtxWellFormed (Γ.endLifetimes Alpha) := by
@@ -1304,7 +1304,7 @@ theorem LftCtxWellFormed.endLifetimes
         hle
     exact hmain hα
 
-theorem HasType.endLifetimesCtx {Δ : TyVarCtx}
+private theorem HasType.endLifetimesCtx {Δ : TyVarCtx}
     (hD : D.WellFormed)
     {Γ Γ' : BC.LftCtx} {Alpha : Finset Lifetime}
     (hctx : BC.EndCtx Γ Γ' Alpha)
@@ -1776,7 +1776,7 @@ private theorem Forgettable.endLifetimesTerminal {Δ : TyVarCtx}
         consindexed)) hbcForget
   exact hresult
 
-theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
+private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hD : D.WellFormed)
     (hΓ : LftCtxWellFormed Γ)
@@ -2379,7 +2379,7 @@ private theorem Value.EndLifetimes.mutBorrowId_eq
     v.mutBorrowId = v'.mutBorrowId := by
   cases h <;> subst_vars <;> rfl
 
-theorem Value.noLifetimeFor_read
+private theorem Value.noLifetimeFor_read
     {Alpha : Finset Lifetime} {v r : Value}
     {P : PathElems}
     (hnone : v.noLifetimeFor Alpha)
@@ -2450,7 +2450,7 @@ theorem Value.noLifetimeFor_read
       rw [hget] at hcomponent
       exact ih hcomponent
 
-theorem Env.noLifetimeFor_read
+private theorem Env.noLifetimeFor_read
     {Alpha : Finset Lifetime} {Ω : Env}
     (hnone : Ω.noLifetimeFor Alpha)
     {π : Path} {v : Value}
@@ -2521,7 +2521,7 @@ def Capa.NoLifetimeFor
   | .deref α => α ∉ Alpha
   | _ => True
 
-theorem PlaceEval.endLifetimes
+private theorem PlaceEval.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env}
     (hctx : BC.EndCtx (Γ.killSet Alpha)
@@ -2823,7 +2823,7 @@ decreasing_by
        omega)
     | decreasing_tactic
 
-theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
+private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hΓ : LftCtxWellFormed Γ)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
@@ -3019,7 +3019,7 @@ theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
           hloan', hle', hpe', hsub'⟩
     | _ => simp only [reduceCtorEq] at *
 
-theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}
+private theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hΓ : LftCtxWellFormed Γ)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
@@ -3102,7 +3102,7 @@ theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}
 /-- WF-CYCLE transports across a lifetime-ending step: `Value.EndLifetimes`
     preserves every value's head constructor, so reads of cyclic loans and
     borrows correspond one-for-one at the very same paths. -/
-theorem Env.ClosedCycles.endLifetimes
+private theorem Env.ClosedCycles.endLifetimes
     {Alpha : Finset Lifetime} {Ω Ω' : Env}
     (hclosed : Ω.ClosedCycles)
     (hend : Env.EndLifetimes D Alpha Ω Ω') :

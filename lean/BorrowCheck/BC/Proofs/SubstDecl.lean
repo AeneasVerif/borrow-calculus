@@ -29,7 +29,7 @@ out-of-range and the unbound case degrade to the same variable on both sides.
 namespace BorrowCheck.BC
 
 /-- `findIdx?` of a bound lifetime is in range. -/
-theorem TypeDecl.findIdx?_of_mem_boundLifetimes {T_d : TypeDecl} {α : Lifetime}
+private theorem TypeDecl.findIdx?_of_mem_boundLifetimes {T_d : TypeDecl} {α : Lifetime}
     (h : α ∈ T_d.boundLifetimes) :
     ∃ i, T_d.lifetimes.findIdx? (fun b => b.name = α) = some i ∧
       i < T_d.lifetimes.length := by
@@ -80,14 +80,14 @@ theorem TypeDecl.lftArg_map {T_d : TypeDecl}
             simpa using hge),
           Option.getD_none, hf]
 
-theorem TypeDecl.lftArg_substLifetimes {T_d : TypeDecl}
+private theorem TypeDecl.lftArg_substLifetimes {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {σ : Lifetime → Lifetime} {α : Lifetime} :
     (T_d.lftArg αs α).map σ =
       T_d.lftArg (αs.map (Option.map σ)) α :=
   TypeDecl.lftArg_map (f := Option.map σ) rfl
 
 /-- The type-argument lookup commutes with a renaming unconditionally. -/
-theorem TypeDecl.tyArg_substLifetimes {T_d : TypeDecl} {τs : List Value}
+private theorem TypeDecl.tyArg_substLifetimes {T_d : TypeDecl} {τs : List Value}
     {σ : Lifetime → Lifetime} {a : String} :
     ((T_d.tyArg τs a).getD (.var a)).substLifetimes σ =
       (T_d.tyArg (τs.map (Value.substLifetimes σ)) a).getD (.var a) := by
@@ -142,7 +142,7 @@ theorem Values.mem_foldl_allLifetimes {α : Lifetime} {τs : List Value}
     No hypothesis is needed: `TypeDecl.lftArg` and `TypeDecl.tyArg` are total
     lookups whose defaults (the empty lifetime, resp. the type variable itself)
     are fixed by every renaming. -/
-theorem Value.substDecl_substLifetimes {T_d : TypeDecl}
+private theorem Value.substDecl_substLifetimes {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs : List Value} {σ : Lifetime → Lifetime} :
     ∀ τ : Value,
       (τ.substDecl T_d αs τs).substLifetimes σ =
@@ -403,7 +403,7 @@ private theorem TypeDecl.findIdx?_of_mem_boundTypeVars {U_d : TypeDecl}
   exact ⟨j, hj, (List.findIdx?_eq_some_iff_findIdx_eq.mp hj).1⟩
 
 /-- **Instantiation composes.** -/
-theorem Value.substDecl_substDecl {U_d T_d : TypeDecl}
+private theorem Value.substDecl_substDecl {U_d T_d : TypeDecl}
     {βs : List (Option Lifetime)} {υs : List Value}
     {αs : List (Option Lifetime)} {τs : List Value}
     (hυ : U_d.typeVars.length ≤ υs.length) :
@@ -483,7 +483,7 @@ theorem Value.substDecl_substDecl {U_d T_d : TypeDecl}
 /-- A declaration whose constructors are consistent has, for every constructor
     index, declared field types mentioning only its own binders. Undeclared
     types are covered too: the default declaration has no constructors. -/
-theorem DeclCtx.WellFormed.ctor_typeVars {D : DeclCtx} (hD : D.WellFormed)
+private theorem DeclCtx.WellFormed.ctor_typeVars {D : DeclCtx} (hD : D.WellFormed)
     (U : String) (n : Nat) {τ : Value} (hτ : τ ∈ ((D.lookup U).ctor n).fields) :
     τ.typeVars ⊆ (D.lookup U).boundTypeVars := by
   by_cases hmem : D.Mem U
@@ -560,7 +560,7 @@ theorem Values.ArityOk.get {D : DeclCtx} {τs : List Value}
       | zero => exact h.1
       | succ i => exact ih h.2 i (by simpa using hi)
 
-theorem Values.ArityOk.of_forall {D : DeclCtx} {τs : List Value}
+private theorem Values.ArityOk.of_forall {D : DeclCtx} {τs : List Value}
     (h : ∀ τ ∈ τs, τ.ArityOk D) : Values.ArityOk D τs := by
   induction τs with
   | nil => trivial
@@ -608,7 +608,7 @@ theorem Value.WellFormed.arityOk {D : DeclCtx} {Δ : TyVarCtx} :
   | bot _ ih => intro h; rw [Value.WellFormed.bot_iff] at h; exact ih h
 
 /-- The arity invariant is closed under instantiation. -/
-theorem Value.ArityOk.substDecl {D : DeclCtx} {T_d : TypeDecl}
+private theorem Value.ArityOk.substDecl {D : DeclCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs : List Value}
     (hargs : Values.ArityOk D τs) :
     ∀ τ : Value, τ.ArityOk D → (τ.substDecl T_d αs τs).ArityOk D := by
@@ -736,7 +736,7 @@ It has to be stated as an *equivalence*: `Compat-Symm` is a primitive rule, so
 any induction on `Compat` that concluded in one direction only would not go
 through. Stating it as an `Iff` also supplies the missing hypothesis in the
 `Compat-Trans` case, where nothing is known a priori about the middle value. -/
-theorem Compat.arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
+private theorem Compat.arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {τ τ' : Value}
     (h : Compat D τ τ') : τ.ArityOk D ↔ τ'.ArityOk D := by
   induction h with
   | refl hv => subst hv; exact Iff.rfl
@@ -1080,7 +1080,7 @@ statement has to be an equivalence, because `Subtype-Adt` compares its type
 arguments at a *variance*. -/
 
 /-- **Shared subtyping preserves the ADT arity invariant.** -/
-theorem SharedSubtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
+private theorem SharedSubtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value} (h : SharedSubtype D Δ Γ v₀ v₁) :
     v₀.ArityOk D ↔ v₁.ArityOk D := by
   refine SharedSubtype.rec

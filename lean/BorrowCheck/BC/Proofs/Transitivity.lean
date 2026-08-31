@@ -378,14 +378,14 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 bottom's inner type only appears in the compatibility premise of the bot rules,
 so it can be swapped for any compatible type: the source is forgettable by
 `Forgettable.of_subtype`, which is all `Subtype-Bot` needs. -/
-theorem Subtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b c : Value}
+private theorem Subtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b c : Value}
     (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
     (h : Subtype D Δ Γ a (.bot b)) (hcompat : Compat D a c) :
     Subtype D Δ Γ a (.bot c) :=
   .bot rfl rfl (Forgettable.of_subtype hD hwa h (.bot rfl)) (Compat.symm hcompat)
 
 /-- A value below its own bottom is forgettable. -/
-theorem Subtype.canonicalBot_forgettable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Subtype.canonicalBot_forgettable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {a : Value} (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
     (h : Subtype D Δ Γ a (.bot a)) :
     Forgettable D Δ Γ false a :=

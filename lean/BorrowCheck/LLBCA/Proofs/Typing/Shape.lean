@@ -13,7 +13,7 @@ theorem CompatType.toBC_shape {v : Value} {τ : BC.Value}
   exact congrArg BC.Value.shape hto.toBC_eq |>.trans
     hcompat.toShape
 
-theorem HasType.toBC_shape {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
+private theorem HasType.toBC_shape {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
     {τ : BC.Value} (h : HasType D Δ Γ v τ) :
     v.toBC.shape = τ.shape := by
   obtain ⟨τ_v, hto, hsub⟩ := h

@@ -249,7 +249,7 @@ well-formed BC type; this says that property survives `EndValue`. Together they
 let the `CompatType` transport lemmas below assume only that the *source* LLBCα
 value is well formed, rather than taking BC well-formedness of the ended value
 and the ended type as extra hypotheses. -/
-theorem Value.EndLifetimes.toBC_wellFormed (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem Value.EndLifetimes.toBC_wellFormed (hD : D.WellFormed) {Δ : TyVarCtx}
     {Alpha : Finset Lifetime} :
     ∀ {v v' : Value}, v.EndLifetimes D Alpha v' →
       BC.Value.WellFormed D Δ.toBC v.toBC →
@@ -1192,7 +1192,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
         | _ => simp only [reduceCtorEq] at *
       | _ => simp only [reduceCtorEq] at *
 
-theorem SharedSubtypeVT.endLifetimes {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SharedSubtypeVT.endLifetimes {Δ : TyVarCtx} {Γ : LftCtx}
     (hD : D.WellFormed)
     {Alpha : Finset Lifetime}
     (hgroup : BC.IsEndableLftGroup Γ Alpha)

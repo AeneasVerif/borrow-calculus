@@ -33,13 +33,13 @@ open BorrowCheck.BC (LftCtx)
 
 /-! ### Shape inversion for the two edge recognisers -/
 
-theorem Value.toMutOrCyclicBorrow_eq_some_iff {v v_c : Value} {ℓ : LoanId} :
+private theorem Value.toMutOrCyclicBorrow_eq_some_iff {v v_c : Value} {ℓ : LoanId} :
     v.toMutOrCyclicBorrow = some (ℓ, v_c) ↔
       (∃ α₀ α τ_p, v = .mutBorrow ℓ α₀ α τ_p v_c) ∨
       (∃ β τ_p τ_c, v = .cyclicMutBorrow ℓ β τ_p τ_c v_c) := by
   cases v <;> simp [Value.toMutOrCyclicBorrow, eq_comm]
 
-theorem Value.toMutOrCyclicLoan_eq_some_iff {v : Value} {ℓ : LoanId} :
+private theorem Value.toMutOrCyclicLoan_eq_some_iff {v : Value} {ℓ : LoanId} :
     v.toMutOrCyclicLoan = some ℓ ↔
       (∃ vis α₀ α τ_f τs, v = .mutLoan vis ℓ α₀ α τ_f τs) ∨
       (∃ vis α τ_f τs, v = .cyclicMutLoan vis ℓ α τ_f τs) := by
@@ -157,7 +157,7 @@ theorem Env.BorrowDepAcyclic.consAnon_noMutOrCyclicBorrow {Ω : Env} {v : Value}
 
 /-- Dropping the head anonymous binding cannot create a dependency: every edge of
     the tail is an edge of the whole, at the same count. -/
-theorem Env.BorrowDepAcyclic.tail_consAnon {Ω : Env} {v : Value}
+private theorem Env.BorrowDepAcyclic.tail_consAnon {Ω : Env} {v : Value}
     (hacyc : (Env.consAnon v Ω).BorrowDepAcyclic) : Ω.BorrowDepAcyclic := by
   apply hacyc.of_direct_origin
   intro ℓ ℓ' n hdep
@@ -233,7 +233,7 @@ theorem Env.BorrowDepAcyclic.cons_of_stack {Ω : Env} {T : String} {n : Nat}
 /-- If two source paths relocate to `target` and to `target ++ suffix`, the
     second is the first extended by the same suffix. Recovered verbatim from the
     pre-`4c4a1d5` `Proofs/Sim/Assign/Acyclic.lean`. -/
-theorem Relocated.source_append {i : Nat} {Pi suffix : PathElems}
+private theorem Relocated.source_append {i : Nat} {Pi suffix : PathElems}
     {source target source' : Path}
     (h₀ : Relocated i Pi source target)
     (h₁ : Relocated i Pi source' (target ++ suffix)) :

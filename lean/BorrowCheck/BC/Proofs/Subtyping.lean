@@ -104,7 +104,7 @@ pair is structurally identical node for node — `Subtype-Bot` never inspects th
 stored type beyond `Compat`, which is shape-based. -/
 
 /-- Reflexivity of the variance-indexed judgement, given the underlying one. -/
-theorem SubtypeV.of_refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SubtypeV.of_refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {q : Variance} {v : Value} (h : Subtype D Δ Γ v v) :
     SubtypeV D Δ Γ q v v := by
   cases q with
@@ -295,7 +295,7 @@ def Value.adtArity : Value → Option (String × Nat × Nat)
 source. Every rule either keeps both sides' identities equal, or gives the
 target no identity at all — no rule can *create* one, which is what makes the
 `Subtype-Trans` case go through. -/
-theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ : Value} (h : Subtype D Δ Γ v₀ v₁) {x : String × Nat × Nat}
     (hx : v₁.adtArity = some x) : v₀.adtArity = some x := by
   refine Subtype.rec
@@ -419,7 +419,7 @@ theorem Subtype.adt_arity {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   exact ⟨hx.1, hx.2.1, hx.2.2⟩
 
 /-- The `SharedSubtype` analogue of `Subtype.adt_arity`. -/
-theorem SharedSubtype.adt_arity {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SharedSubtype.adt_arity {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T T' : String} {αs αs' : List (Option Lifetime)}
     {τs τs' : List Value}
     (h : SharedSubtype D Δ Γ (.adt T αs τs) (.adt T' αs' τs')) :
@@ -474,7 +474,7 @@ theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁
       simpa only [Value.shape] using ihAdt
 
 /-- A well-formed constructor application folds into the ADT it belongs to. -/
-theorem Compat.consFold {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
+private theorem Compat.consFold {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {τs υs : List Value}
     (h : (Value.cons T n αs τs υs).WellFormed D Δ) :
     Compat D (.cons T n αs τs υs) (.adt T αs τs) := by
@@ -633,16 +633,16 @@ theorem Compat.ofShape {D : DeclCtx} {Δ : TyVarCtx} : ∀ {v₀ v₁ : Value},
     all_goals omega
 
 /-- Compatibility is equivalent to having the same shape, for well-formed values. -/
-theorem Compat_iff_shape {D : DeclCtx} {Δ : TyVarCtx} {v₀ v₁ : Value}
+private theorem Compat_iff_shape {D : DeclCtx} {Δ : TyVarCtx} {v₀ v₁ : Value}
     (h₀ : v₀.WellFormed D Δ) (h₁ : v₁.WellFormed D Δ) :
     Compat D v₀ v₁ ↔ v₀.shape = v₁.shape :=
   ⟨Compat.toShape, Compat.ofShape h₀ h₁⟩
 
 /-- Compatibility is reflexive. -/
-theorem Compat.refl' {D : DeclCtx} (v : Value) : Compat D v v := Compat.refl rfl
+private theorem Compat.refl' {D : DeclCtx} (v : Value) : Compat D v v := Compat.refl rfl
 
 /-- The inner type of a bottom is compatible with anything the bottom is compatible with. -/
-theorem Compat.bot_left {D : DeclCtx} {τ τ' : Value} (h : Compat D (.bot τ) τ') : Compat D τ τ' :=
+private theorem Compat.bot_left {D : DeclCtx} {τ τ' : Value} (h : Compat D (.bot τ) τ') : Compat D τ τ' :=
   Compat.trans (Compat.symm (Compat.bot rfl (Compat.refl rfl))) h
 
 theorem Compat.bot_right {D : DeclCtx} {τ τ' : Value} (h : Compat D τ' (.bot τ)) : Compat D τ' τ :=
@@ -656,7 +656,7 @@ theorem Compat.mutLoan_left {D : DeclCtx} {α : Option Lifetime} {τ τ' : Value
 
 /-- The inner type of a shared loan is compatible with anything the loan is
     compatible with. -/
-theorem Compat.shrLoan_left {D : DeclCtx} {α : Option Lifetime} {τ τ' : Value}
+private theorem Compat.shrLoan_left {D : DeclCtx} {α : Option Lifetime} {τ τ' : Value}
     (h : Compat D (.shrLoan α τ) τ') : Compat D τ τ' :=
   Compat.trans (Compat.symm (Compat.shrLoan rfl (Compat.refl rfl))) h
 
@@ -873,7 +873,7 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ :
   · rfl
 
 /-- Killing a lifetime never makes a live lifetime live: `LftLive` is anti-monotone. -/
-theorem not_lftLive_kill {Γ : LftCtx} {γ : Option Lifetime}
+private theorem not_lftLive_kill {Γ : LftCtx} {γ : Option Lifetime}
     {a : Lifetime} (h : ¬ LftLive Γ a) :
     ¬ LftLive (Γ.kill γ) a := by
   cases γ with
@@ -883,7 +883,7 @@ theorem not_lftLive_kill {Γ : LftCtx} {γ : Option Lifetime}
       exact h hc.1
 
 /-- A dead lifetime is smaller than every lifetime. -/
-theorem LftDead.le {Γ : LftCtx} {a : Option Lifetime}
+private theorem LftDead.le {Γ : LftCtx} {a : Option Lifetime}
     (h : LftDead Γ a) (b : Option Lifetime) :
     LftLe Γ a b :=
   LftLe.deadLe h
@@ -975,7 +975,7 @@ theorem LftComp.mono {Γ Γ' : LftCtx} {p : Variance} {α β : Option Lifetime}
   | invariant => exact ⟨hΓΓ'.lftLe h.1, hΓΓ'.lftLe h.2⟩
 
 /-- Weakening preserves entailment of an ADT's declared lifetime constraints. -/
-theorem AdtLftForgettable.mono {D : DeclCtx} {Γ Γ' : LftCtx} {T : String}
+private theorem AdtLftForgettable.mono {D : DeclCtx} {Γ Γ' : LftCtx} {T : String}
     {αs : List (Option Lifetime)}
     (h : AdtLftForgettable D Γ T αs) (hΓ : Ctx.Le Γ Γ') :
     AdtLftForgettable D Γ' T αs := by
@@ -984,7 +984,7 @@ theorem AdtLftForgettable.mono {D : DeclCtx} {Γ Γ' : LftCtx} {T : String}
 
 /-- The direct reading — the constraints hold at the instantiated arguments
     themselves — is the special case where the witness is the argument list. -/
-theorem AdtLftForgettable.of_direct {D : DeclCtx} {Γ : LftCtx} {T : String}
+private theorem AdtLftForgettable.of_direct {D : DeclCtx} {Γ : LftCtx} {T : String}
     {αs : List (Option Lifetime)}
     (h : ∀ c ∈ (D.lookup T).lifetimeConstraints,
       LftLe Γ ((D.lookup T).lftArg αs c.shorter)
@@ -1131,7 +1131,7 @@ theorem SharedSubtype.kill_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     SharedSubtype D Δ (Γ.kill α) v₀ v₁ :=
   h.mono (Ctx.Le.kill_self Γ α)
 
-theorem SharedSubtype.killSet_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SharedSubtype.killSet_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ : Value} (Alpha : Finset Lifetime)
     (h : SharedSubtype D Δ Γ v₀ v₁) :
     SharedSubtype D Δ (Γ.killSet Alpha) v₀ v₁ :=
@@ -1322,13 +1322,13 @@ theorem Subtype.kill_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     Subtype D Δ (Γ.kill α) v₀ v₁ :=
   h.mono (Ctx.Le.kill_self Γ α)
 
-theorem Subtype.killSet_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Subtype.killSet_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ : Value} (Alpha : Finset Lifetime)
     (h : Subtype D Δ Γ v₀ v₁) :
     Subtype D Δ (Γ.killSet Alpha) v₀ v₁ :=
   h.mono (Ctx.Le.killSet_self Γ Alpha)
 
-theorem Forgettable.killSet_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Forgettable.killSet_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {inside : Bool} {v : Value}
     (Alpha : Finset Lifetime)
     (h : Forgettable D Δ Γ inside v) :
@@ -1467,7 +1467,7 @@ theorem Ctx.Le.kill_le {Γ : LftCtx}
             exact (LftDead.mem hdead).kill_mono (some α)
 
 /-- Retarget the ghost type of a bottom on the right of shared subtyping. -/
-theorem SharedSubtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a c : Value}
+private theorem SharedSubtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a c : Value}
     (hcompat : Compat D a c) :
     SharedSubtype D Δ Γ a (.bot c) :=
   SharedSubtype.bot rfl rfl hcompat
@@ -1523,7 +1523,7 @@ theorem SharedSubtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a c 
 -/
 
 /-- Shared subtyping preserves structural droppability. -/
-theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Value} :
+private theorem SharedSubtype.forget_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a : Value} :
     SharedSubtype D Δ Γ a (.bot a) :=
   SharedSubtype.bot rfl rfl (Compat.refl rfl)
 
@@ -1826,7 +1826,7 @@ inductive DeadLoanPeel (Γ : LftCtx) : Value → Value → Prop where
       v = .shrLoan α u → LftDead Γ α → DeadLoanPeel Γ u w → DeadLoanPeel Γ v w
 
 /-- A value that is not a loan peels only to itself. -/
-theorem DeadLoanPeel.eq_of_not_loan {Γ : LftCtx} {v w : Value}
+private theorem DeadLoanPeel.eq_of_not_loan {Γ : LftCtx} {v w : Value}
     (h : DeadLoanPeel Γ v w)
     (hm : ∀ α u, v ≠ .mutLoan α u) (hs : ∀ α u, v ≠ .shrLoan α u) : v = w := by
   cases h with
@@ -1839,7 +1839,7 @@ theorem DeadLoanPeel.eq_of_not_loan {Γ : LftCtx} {v w : Value}
 The source peels to a box too, and the two contents are related. The statement
 is generalized over a weakening `Ctx.Le Γ Γ'` so that `Subtype-MutableLoan-Right`,
 whose premise lives at `Γ.kill α`, can re-enter at the ambient context. -/
-theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ : Value} (h : Subtype D Δ Γ v₀ v₁) :
     ∀ {Γ' : LftCtx}, Ctx.Le Γ Γ' → ∀ {τ : Value}, DeadLoanPeel Γ' v₁ (.box τ) →
       ∃ σ, DeadLoanPeel Γ' v₀ (.box σ) ∧ Subtype D Δ Γ' σ τ := by

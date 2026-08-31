@@ -137,7 +137,7 @@ private theorem Values.endHardShrBorrows_eq_map
           | cycle => rfl
           | field i => rfl
 
-theorem Read.endHardShrBorrows
+private theorem Read.endHardShrBorrows
     {Alpha : Finset Lifetime} {v r : Value}
     {Q : PathElems}
     (hread : Read v Q r) :
@@ -195,7 +195,7 @@ theorem Read.endHardShrBorrows
       · exact hQ
       · exact ih
 
-theorem Read.endHardShrBorrows_inv
+private theorem Read.endHardShrBorrows_inv
     (Alpha : Finset Lifetime) :
     ∀ {v r' : Value} {Q : PathElems},
       Read (v.endHardShrBorrows Alpha) Q r' →

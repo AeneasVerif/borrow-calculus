@@ -38,16 +38,16 @@ abbrev Value.FieldsLive (Γ : LftCtx) (v : Value) : Prop :=
 abbrev BCValueFieldsLive (Γ : LftCtx) (τ : BC.Value) : Prop :=
   BC.Value.AllValidLifetimes Γ τ
 
-theorem BC.Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {τ : BC.Value}
+private theorem BC.Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {τ : BC.Value}
     (h : τ.AllValidLifetimes Γ) : BCValueFieldsLive Γ τ := by
   exact h
 
-theorem ToBC.fieldsLive {Γ : LftCtx} {v : Value} {τ : BC.Value}
+private theorem ToBC.fieldsLive {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (hto : ToBC v τ) (h : v.FieldsLive Γ) :
     BCValueFieldsLive Γ τ :=
   toBC_allLive h hto
 
-theorem Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {v : Value}
+private theorem Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : v.FieldsLive Γ :=
   h
 

@@ -102,7 +102,7 @@ def Values.NoHardShrBorrow
       v.NoHardShrBorrow Alpha ∧ Values.NoHardShrBorrow Alpha vs
 end
 
-theorem Values.NoHardShrBorrow.get {Alpha : Finset Lifetime}
+private theorem Values.NoHardShrBorrow.get {Alpha : Finset Lifetime}
     {vs : List Value} (h : Values.NoHardShrBorrow Alpha vs)
     (i : Nat) (hi : i < vs.length) :
     vs[i].NoHardShrBorrow Alpha := by
@@ -205,7 +205,7 @@ theorem Values.NoHardShrBorrow.get {Alpha : Finset Lifetime}
               simp at hsize ⊢
               omega) (v := inner) rfl
 
-theorem Value.NoHardShrBorrow.read
+private theorem Value.NoHardShrBorrow.read
     {Alpha : Finset Lifetime} {v r : Value}
     {Q : PathElems}
     (h : v.NoHardShrBorrow Alpha)

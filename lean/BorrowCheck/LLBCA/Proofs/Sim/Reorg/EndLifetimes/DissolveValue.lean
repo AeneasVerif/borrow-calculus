@@ -283,7 +283,7 @@ A cyclic mutable *borrow* is never frozen in a well-formed value: its retained
 lifetime is dead, and a frozen lifetime is live. So only the loan half has
 anything to prove, and that is exactly `Value.DissolveData.restoredFrozen`. -/
 
-theorem Value.Frozen.dissolveAt {Γ : LftCtx} {Λ : Finset LoanId}
+private theorem Value.Frozen.dissolveAt {Γ : LftCtx} {Λ : Finset LoanId}
     {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
     (hΓ : LftCtxWellFormed Γ)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f) :
@@ -494,7 +494,7 @@ private theorem CompatType.ofSubtypeBack (hD : D.WellFormed) {Γ : LftCtx}
 
 /-- **W4, the mutable half of the bundle.**  `Value.dissolveAt` preserves
     well-formedness and moves the BC image *down*. -/
-theorem Value.dissolveAt_wellFormed {Γ : LftCtx} {Λ : Finset LoanId}
+private theorem Value.dissolveAt_wellFormed {Γ : LftCtx} {Λ : Finset LoanId}
     {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
     (hD : D.WellFormed)
     (hΓ : LftCtxWellFormed Γ)
@@ -837,7 +837,7 @@ future view `τ_view`, and `SharedSubtypeVT.chain_from_stored_view` climbs the
 subtyped chain of `ReorgEnd-CyclicMutableBorrow`'s fifth premise from there to
 the restored value. -/
 
-theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId}
+private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId}
     {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
     (hD : D.WellFormed)
     (hΓ : LftCtxWellFormed Γ)

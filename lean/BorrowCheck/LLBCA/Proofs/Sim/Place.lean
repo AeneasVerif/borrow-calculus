@@ -191,7 +191,7 @@ theorem WriteRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
 def PlaceRoot (Ω : Env) (π : Path) (v : Value) (π₀ : Path) (v₀ : Value) : Prop :=
   (π₀ = π ∧ v₀ = v) ∨ EnvRead Ω π₀ v₀
 
-theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
+private theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
     k = .mut ∨ k = .noShrDeref →
@@ -407,7 +407,7 @@ theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
           .fieldAdt hv hlookup rfl hread⟩
       · exact Or.inr hcyc
 
-theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
+private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
     k = .mut →
@@ -544,7 +544,7 @@ theorem writeExists_of_place {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       | base hlook' hread' =>
           obtain ⟨out, hw⟩ := read_write_exists hread' nv
           exact ⟨_, .base hlook' hw rfl⟩
-theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx}
     {τ_v τ : BC.Value}
     (hD : D.WellFormed) (hwf : BC.Value.WellFormed D Δ.toBC τ_v)
     (hsub : BC.Subtype D Δ.toBC Γ τ_v τ) :

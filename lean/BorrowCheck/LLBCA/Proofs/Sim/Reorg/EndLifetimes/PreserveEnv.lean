@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.NoHardShrBorrow
 
 namespace BorrowCheck.LLBCA
 
-theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
+private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
@@ -197,7 +197,7 @@ theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       exact ⟨out', π',
         .fieldAdt rfl hlookup hP hpe', hview⟩
 
-theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
@@ -285,7 +285,7 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
   sbToSl := h.sbToSl hwf hvalid hnosb
 }
 
-theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'

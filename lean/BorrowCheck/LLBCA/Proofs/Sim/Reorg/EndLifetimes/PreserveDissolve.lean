@@ -53,7 +53,7 @@ private theorem dissolveFrozenOpt_not_dead
 /-- The local half of `preserve_dissolve`: the two writes preserve
     `bindingsWf`, `Endable` and `AnonDroppable`, and produce the two
     `EndWriteData` bundles that the invariant transports consume. -/
-theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
+private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)

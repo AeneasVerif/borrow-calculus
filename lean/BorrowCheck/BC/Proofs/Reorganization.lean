@@ -11,7 +11,7 @@ namespace BorrowCheck.BC
 /-! ### Ending the lifetime arguments of an ADT -/
 
 /-- After `endLftArgs`, no lifetime argument belongs to `Alpha` any more. -/
-theorem endLftArgs_notMem {Alpha : Finset Lifetime}
+private theorem endLftArgs_notMem {Alpha : Finset Lifetime}
     {αs : List (Option Lifetime)} :
     ∀ α ∈ endLftArgs Alpha αs, ¬ LftMem α Alpha := by
   intro α hα
@@ -48,7 +48,7 @@ theorem Values.EndableAll.of_mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | cons τ τs ih =>
       exact ⟨h τ (by simp), ih (fun σ hσ => h σ (by simp [hσ]))⟩
 
-theorem Values.EndableAll.mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Values.EndableAll.mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {τs : List Value}
     (h : Values.EndableAll D Δ Γ Alpha τs) :
     ∀ τ ∈ τs, τ.Endable D Δ Γ Alpha := by
@@ -160,7 +160,7 @@ theorem Value.EndLifetimes.refl_of_noLifetime
       rw [endLftArgs_eq_self hnone.1]
   | bot τ => exact .bot rfl rfl (Compat.refl rfl)
 
-theorem Value.EndLifetimes.noLifetimeFor_right
+private theorem Value.EndLifetimes.noLifetimeFor_right
     {Alpha : Finset Lifetime} :
     ∀ {τ τ' : Value}, τ.EndLifetimes D Alpha τ' →
       τ'.noLifetimeFor Alpha := by
@@ -239,7 +239,7 @@ def endLifetime (Alpha : Finset Lifetime) (α : Option Lifetime) :
     Option Lifetime :=
   if LftMem α Alpha then none else α
 
-theorem LftLe.endLifetimes {Γ : LftCtx} {Alpha : Finset Lifetime}
+private theorem LftLe.endLifetimes {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hgroup : IsEndableLftGroup Γ Alpha)
     {α β : Option Lifetime} (h : LftLe Γ α β) :
     LftLe (Γ.killSet Alpha)
@@ -275,7 +275,7 @@ theorem LftLe.endLifetimes {Γ : LftCtx} {Alpha : Finset Lifetime}
             · simpa [endLifetime, LftMem, hα, hβ] using
                 (Ctx.Le.killSet_self Γ Alpha).lftLe h
 
-theorem LftDead.endLifetimes {Γ : LftCtx}
+private theorem LftDead.endLifetimes {Γ : LftCtx}
     {Alpha : Finset Lifetime} {α : Option Lifetime}
     (h : LftDead Γ α) :
     LftDead (Γ.killSet Alpha) (endLifetime Alpha α) := by
@@ -332,7 +332,7 @@ private theorem LftCtx.WellFormed.active_of_lftLe
       (fun _ _ ihdead ihle hactive => ihdead (ihle hactive))
       h
 
-theorem LftCtx.WellFormed.not_lftDead_of_live
+private theorem LftCtx.WellFormed.not_lftDead_of_live
     {Γ : LftCtx} (hwf : Γ.WellFormed) {α : Lifetime}
     (hlive : LftLive Γ α) :
     ¬ LftDead Γ (some α) := by
@@ -1015,7 +1015,7 @@ theorem Value.StrongEndLifetimes.wellFormed_compat (hD : D.WellFormed)
         fun _ => (Compat.bot rfl (Compat.symm (Compat.bot rfl hc))).symm⟩
 
 /-- Well-formedness is preserved by strong lifetime ending. -/
-theorem Value.StrongEndLifetimes.wellFormed_iff (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem Value.StrongEndLifetimes.wellFormed_iff (hD : D.WellFormed) {Δ : TyVarCtx}
     {Alpha : Finset Lifetime} {τ τ' : Value} (h : τ.StrongEndLifetimes D Alpha τ') :
     τ.WellFormed D Δ ↔ τ'.WellFormed D Δ :=
   (h.wellFormed_compat hD).1
@@ -1031,15 +1031,15 @@ theorem Compat.endLifetimes (hD : D.WellFormed) {Δ : TyVarCtx}
 
 namespace Reorg
 
-theorem refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} : Reorg D Δ Γ Ω Γ Ω :=
+private theorem refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} : Reorg D Δ Γ Ω Γ Ω :=
   Relation.ReflTransGen.refl
 
-theorem trans {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ Γ' : LftCtx} {Ω Ω₁ Ω' : Env}
+private theorem trans {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ Γ' : LftCtx} {Ω Ω₁ Ω' : Env}
     (h₀ : Reorg D Δ Γ Ω Γ₁ Ω₁) (h₁ : Reorg D Δ Γ₁ Ω₁ Γ' Ω') :
     Reorg D Δ Γ Ω Γ' Ω' :=
   Relation.ReflTransGen.trans h₀ h₁
 
-theorem single {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env}
+private theorem single {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env}
     (h : DirectReorg D Δ Γ Ω Γ' Ω') : Reorg D Δ Γ Ω Γ' Ω' :=
   Relation.ReflTransGen.single h
 

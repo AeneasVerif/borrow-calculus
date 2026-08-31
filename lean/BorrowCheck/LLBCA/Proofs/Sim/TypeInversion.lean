@@ -46,7 +46,7 @@ def Value.HiddenCyclicMutLoan (v : Value) (τ : BC.Value) : Prop :=
     and `Value.AllValidLifetimes` forces it to be live, but a cyclic loan's
     lifetime is optional and `BC.LftLiveOpt Γ none` is `True`, so `α = ∅`
     satisfies both. What does follow is that the lifetime *is* `∅`. -/
-theorem Value.HiddenCyclicMutLoan.empty_lifetime {D : BC.DeclCtx} {Δ : TyVarCtx}
+private theorem Value.HiddenCyclicMutLoan.empty_lifetime {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} {τ : BC.Value}
     (h : v.HiddenCyclicMutLoan τ)
     (hΓ : LftCtxWellFormed Γ)

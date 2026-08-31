@@ -128,7 +128,7 @@ def BC.Value.SubMoveable (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : LftCtx)
     (τ : BC.Value) : Prop :=
   ∃ ρ, BC.Subtype D Δ Γ τ ρ ∧ ρ.isMoveable D Δ
 
-theorem BC.Value.SubMoveable.of_forgettable {Δ : BC.TyVarCtx} {Γ : LftCtx}
+private theorem BC.Value.SubMoveable.of_forgettable {Δ : BC.TyVarCtx} {Γ : LftCtx}
     {τ : BC.Value} (h : BC.Forgettable D Δ Γ false τ) :
     BC.Value.SubMoveable D Δ Γ τ :=
   ⟨.bot τ, .bot rfl rfl h (BC.Compat.refl rfl), by simp only [BC.Value.isMoveable]⟩
@@ -174,7 +174,7 @@ def Value.StructMoveable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) : Value 
     into the field values of an ADT and, through `Value.WellFormed`, into the
     concrete value carried by a type variable, which is exactly what
     `Value.StructMoveable` inspects. -/
-theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
+private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
     (hD : D.WellFormed) (hΓ : LftCtxWellFormed Γ)
     (hwf : v.WellFormed D Δ Γ)
     (hal : Value.AllValidLifetimes Γ v)
@@ -285,7 +285,7 @@ theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
 
 /-! ### Inversion of `ToBC` at a folded ADT -/
 
-theorem toBC_adt_inv {v : Value} {T : String} {αs : List (Option Lifetime)}
+private theorem toBC_adt_inv {v : Value} {T : String} {αs : List (Option Lifetime)}
     {τs : List BC.Value} (h : ToBC v (.adt T αs τs)) :
     (∃ (n? : Option Nat) (vs : List Value),
       v = .adt T n? false αs τs vs) ∨
@@ -425,7 +425,7 @@ abbrev TyVarsMoveAgree (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
     — folding the folded-ADT value to a constructor application
     (`Subtype-Cons-Adt`) and consuming `Subtype.isMoveable_inv_cons`, whose fields
     are then genuinely field based on both sides of the unfold. -/
-theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {μ τ : BC.Value}
+private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {μ τ : BC.Value}
     (hD : D.WellFormed) (hΓ : LftCtxWellFormed Γ) (htyMove : TyVarsMoveAgree D Δ)
     (hwf : v.WellFormed D Δ Γ) (hal : Value.AllValidLifetimes Γ v)
     (hto : ToBC v μ) (hsub : BC.Subtype D Δ.toBC Γ μ τ)
@@ -613,7 +613,7 @@ theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {μ τ 
     LLBC^α moveability is the pointwise reading of the fields while
     `BC.Value.isMoveable` additionally requires the declaration to carry a move
     clause. -/
-theorem toBC_structMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
+private theorem toBC_structMoveable {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
     (hD : D.WellFormed) (hΓ : LftCtxWellFormed Γ) (htyMove : TyVarsMoveAgree D Δ)
     (hwf : v.WellFormed D Δ Γ) (hal : Value.AllValidLifetimes Γ v)
     (h : ToBC v τ_v) (hmv : τ_v.isMoveable D Δ.toBC) :
@@ -809,7 +809,7 @@ private theorem cyclicMutLoanCountSum_set_balance :
           have hbalance := ih (new := new) hget
           omega
 
-theorem Env.cyclicMutLoanCount_write_balance {Ω Ω' : Env} {π : Path} {old new : Value}
+private theorem Env.cyclicMutLoanCount_write_balance {Ω Ω' : Env} {π : Path} {old new : Value}
     (hread : EnvRead Ω π old) (hwrite : EnvWrite Ω π new Ω') :
     Ω'.cyclicMutLoanCount + old.cyclicMutLoanCount =
       Ω.cyclicMutLoanCount + new.cyclicMutLoanCount := by
@@ -839,7 +839,7 @@ theorem Env.cyclicMutLoanCount_write_balance {Ω Ω' : Env} {π : Path} {old new
                 simpa using henv
               omega
 
-theorem Env.cyclicMutLoanCount_write_lt {Ω Ω' : Env} {π : Path} {old new : Value}
+private theorem Env.cyclicMutLoanCount_write_lt {Ω Ω' : Env} {π : Path} {old new : Value}
     (hread : EnvRead Ω π old) (hwrite : EnvWrite Ω π new Ω')
     (hlt : new.cyclicMutLoanCount < old.cyclicMutLoanCount) :
     Ω'.cyclicMutLoanCount < Ω.cyclicMutLoanCount := by
@@ -1044,7 +1044,7 @@ def Env.CmlCertified (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) :
     ∃ (π_b : Path) (β : Option Lifetime) (τ_p τ_c : BC.Value) (v_c : Value),
       EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧ v_c.StructMoveable D Δ Γ
 
-theorem Env.WellFormedAndLive.cmlCertified {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+private theorem Env.WellFormedAndLive.cmlCertified {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (htyMove : TyVarsMoveAgree D Δ) :
     Env.CmlCertified D Δ Γ Ω := by
   intro π_l vis ℓ τ_f τs hread hcert
@@ -1065,7 +1065,7 @@ theorem Env.WellFormedAndLive.cmlCertified {Δ : TyVarCtx} {Γ : LftCtx} {Ω : E
   exact hasType_structMoveable hwf.declsWf hwf.lftWf htyMove hwfc halc hto
     (BC.Subtype.transRule hsub hsubρ) hmvρ
 
-theorem Env.CmlCertified.writeBot {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
+private theorem Env.CmlCertified.writeBot {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {τ_f : BC.Value} {τs : List BC.Value}
     (hcert : Env.CmlCertified D Δ Γ Ω)
     (hread : EnvRead Ω π_l (.cyclicMutLoan vis ℓ none τ_f τs))
@@ -1124,7 +1124,7 @@ theorem Env.CmlCertified.writeBot {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     mutable loans in the environment, which `Moveable-CyclicMutableLoan` strictly
     decreases by replacing the loan it fires on with a bottom; the inner measure
     is the size of the value, which every structural rule decreases. -/
-theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+private theorem Value.StructMoveable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {π : Path} {v : Value}
     (hcert : Env.CmlCertified D Δ Γ Ω)
     (hread : EnvRead Ω π v) (hsm : v.StructMoveable D Δ Γ) :
@@ -1282,7 +1282,7 @@ theorem place_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       exact hroot.read hread
 
 /-- **In LLBC^α, forgettability implies moveability.** -/
-theorem Forgettable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : Path}
+private theorem Forgettable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : Path}
     {v : Value}
     (hwfΩ : Env.WellFormedAndLive D Δ Γ Ω) (htyMove : TyVarsMoveAgree D Δ)
     (hread : EnvRead Ω π v)
@@ -1293,7 +1293,7 @@ theorem Forgettable.moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : Path
     (Forgettable.structMoveable hwfΩ.declsWf hwfΩ.lftWf hwf hal h)
 
 /-- **Subtyping reflects moveability in LLBC^α.** -/
-theorem hasType_moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : Path}
+private theorem hasType_moveable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : Path}
     {v : Value} {μ τ : BC.Value}
     (hwfΩ : Env.WellFormedAndLive D Δ Γ Ω) (htyMove : TyVarsMoveAgree D Δ)
     (hread : EnvRead Ω π v)

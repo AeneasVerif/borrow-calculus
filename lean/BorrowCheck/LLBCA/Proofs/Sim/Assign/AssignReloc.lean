@@ -16,7 +16,7 @@ def HeadSwapCorr (source target : Path) : Prop :=
   (∃ i Q, source = ⟨i + 2, Q⟩ ∧
     target = ⟨i + 2, Q⟩)
 
-theorem HeadSwapCorr.symm {source target : Path}
+private theorem HeadSwapCorr.symm {source target : Path}
     (h : HeadSwapCorr source target) :
     HeadSwapCorr target source := by
   rcases h with ⟨Q, rfl, rfl⟩ |
@@ -25,7 +25,7 @@ theorem HeadSwapCorr.symm {source target : Path}
   · exact Or.inl ⟨Q, rfl, rfl⟩
   · exact Or.inr (Or.inr ⟨i, Q, rfl, rfl⟩)
 
-theorem HeadSwapCorr.append {source target : Path}
+private theorem HeadSwapCorr.append {source target : Path}
     (h : HeadSwapCorr source target) (e : PathElem) :
     HeadSwapCorr (source ++ [e]) (target ++ [e]) := by
   rcases h with ⟨Q, rfl, rfl⟩ |
@@ -35,14 +35,14 @@ theorem HeadSwapCorr.append {source target : Path}
   · exact Or.inr (Or.inr
       ⟨i, Q ++ [e], rfl, rfl⟩)
 
-theorem headSwapCorr_prefix {source₀ target₀ source₁ target₁ : Path}
+private theorem headSwapCorr_prefix {source₀ target₀ source₁ target₁ : Path}
     (h₀ : HeadSwapCorr source₀ target₀)
     (h₁ : HeadSwapCorr source₁ target₁)
     (hprefix : Path.IsPrefix source₀ source₁) :
     Path.IsPrefix target₀ target₁ := by
   grind [HeadSwapCorr, Path.IsPrefix]
 
-theorem headSwapCorr_disjoint
+private theorem headSwapCorr_disjoint
     {source₀ target₀ source₁ target₁ : Path}
     (h₀ : HeadSwapCorr source₀ target₀)
     (h₁ : HeadSwapCorr source₁ target₁)
@@ -55,13 +55,13 @@ theorem headSwapCorr_disjoint
       hdisjoint.2
         (headSwapCorr_prefix h₁.symm h₀.symm h)⟩
 
-theorem headSwapCorr_inj {source target₀ target₁ : Path}
+private theorem headSwapCorr_inj {source target₀ target₁ : Path}
     (h₀ : HeadSwapCorr source target₀)
     (h₁ : HeadSwapCorr source target₁) :
     target₀ = target₁ := by
   grind [HeadSwapCorr]
 
-theorem envRead_swap_heads {a b r : Value} {Ω : Env}
+private theorem envRead_swap_heads {a b r : Value} {Ω : Env}
     {source : Path}
     (hread :
       EnvRead (Env.consAnon a (Env.consAnon b Ω))
@@ -94,7 +94,7 @@ theorem envRead_swap_heads {a b r : Value} {Ω : Env}
             (consAnon_envRead_succ).mpr
               ((consAnon_envRead_succ).mpr hread)⟩
 
-theorem PlaceEval.swap_heads {Γ : LftCtx}
+private theorem PlaceEval.swap_heads {Γ : LftCtx}
     {a b v out : Value} {Ω : Env}
     {source sourceOut target : Path}
     {P : Projs} {capa : Capa}
@@ -315,7 +315,7 @@ theorem EnvRead.pushAnon_to_consAnon
         | zero => exact hlook
         | succ i => exact hlook) hinner
 
-theorem PlaceEval.consAnon_to_pushAnon
+private theorem PlaceEval.consAnon_to_pushAnon
     {Γ : LftCtx} {Ω : Env} {τ : BC.Value}
     {head v out : Value} {π π' : Path}
     {P : Projs} {capa : Capa}
@@ -447,7 +447,7 @@ theorem Env.AnonDroppable.pushAnon {Δ : TyVarCtx}
     exact hv
   · exact hdrop htail hAnon
 
-theorem Relocated.source_inj {i : Nat} {Pi : PathElems}
+private theorem Relocated.source_inj {i : Nat} {Pi : PathElems}
     {σ σ' ρ : Path}
     (h : Relocated i Pi σ ρ) (h' : Relocated i Pi σ' ρ) :
     σ = σ' := by
@@ -480,7 +480,7 @@ theorem Relocated.source_inj {i : Nat} {Pi : PathElems}
       congr
       rw [hP, hP', hQ]
 
-theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
+private theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
     {σ σ' ρ : Path}
     (hlook : Ω.lookup i = some w)
@@ -545,7 +545,7 @@ theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
     exact hnotUnder ⟨hij.symm,
       List.IsPrefix.trans ⟨Q, rfl⟩ hpre⟩
 
-theorem reloc_disj_reflect_simple {Ω : Env}
+private theorem reloc_disj_reflect_simple {Ω : Env}
     {v w w' r₁ r₂ : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
     {σ₁ σ₁' σ₂ σ₂' : Path}
@@ -835,7 +835,7 @@ theorem MutRead.write_new {w old new out : Value}
             simp [hi]) hP (ih hw₂)
       | _ => simp_all
 
-theorem MutRead.write_self {w old : Value} {P : PathElems}
+private theorem MutRead.write_self {w old : Value} {P : PathElems}
     (hread : MutRead w P old) :
     Write w P old w := by
   induction hread with
@@ -873,7 +873,7 @@ theorem MutRead.write_self {w old : Value} {P : PathElems}
           congr 1
           exact (List.set_getElem_self _ _ hi).symm) ih
 
-theorem update_forall_restore {P : Value → Prop}
+private theorem update_forall_restore {P : Value → Prop}
     {Ω : Env} {i : Nat} {b : TypedBinder} {w w' : Value}
     (hget : Ω.bindings[i]? = some (b, w))
     (hall : ∀ q ∈ (Ω.update i w').bindings, P q.2)
@@ -920,7 +920,7 @@ theorem update_forall_restore {P : Value → Prop}
                     simpa [Env.update, htail] using hall.2
                 exact ih hw htail hallTail q hq
 
-theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
+private theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
     {v w w' : Value} {i : Nat} {Pi : PathElems}
     {τ_v : BC.Value}
     (hlook : Ω.lookup i = some w)

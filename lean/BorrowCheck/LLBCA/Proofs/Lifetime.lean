@@ -71,7 +71,7 @@ theorem LftCtxWellFormed.not_live_of_dead {Γ : LftCtx}
   exact hwf.not_le_none hlive (.deadLe hdead)
 
 /-- Killing an already-dead lifetime preserves context well-formedness. -/
-theorem LftCtxWellFormed.kill_dead {Γ : LftCtx}
+private theorem LftCtxWellFormed.kill_dead {Γ : LftCtx}
     (hwf : LftCtxWellFormed Γ) {α : BC.Lifetime}
     (hdead : BC.LftDead Γ (some α)) :
     LftCtxWellFormed (Γ.kill (some α)) := by
@@ -139,7 +139,7 @@ def UsableSharedLifetime (Γ : LftCtx)
     (α : Option Lifetime) : Prop :=
   ∃ α₀, BC.LftLive Γ α₀ ∧ BC.LftLe Γ (some α₀) α
 
-theorem UsableSharedLifetime.live_some
+private theorem UsableSharedLifetime.live_some
     {Γ : LftCtx} (hΓ : LftCtxWellFormed Γ)
     {α : Option Lifetime}
     (husable : UsableSharedLifetime Γ α) :

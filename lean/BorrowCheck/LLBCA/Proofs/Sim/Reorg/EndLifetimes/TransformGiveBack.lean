@@ -204,7 +204,7 @@ theorem Write.shrLoan_ancestor
 
   | fieldAdt hv hlookup hP hout hinner => cases hout
 
-theorem Write.shrLoan_target
+private theorem Write.shrLoan_target
     {new : Value} {S : PathElems}
     {ℓ : LoanId} {α : Option Lifetime}
     {sourceInner target : Value}
@@ -254,7 +254,7 @@ theorem Read.deadMutBorrow_none_eq
 
   | fieldAdt hv hlookup hQ hinner => cases hv
 
-theorem Read.mutLoan_eq
+private theorem Read.mutLoan_eq
     {vis vis' : Bool} {ℓ k : LoanId} {α₀ α β₀ β : Lifetime}
     {τ_f σ_f : BC.Value} {τs σs : List BC.Value}
     {Q : PathElems}
@@ -462,7 +462,7 @@ theorem EnvWrite.returnBorrow_shrBorrowOrigin
     simp at hvalue
   · exact (hwriteOld.shrBorrow_not_ancestor hS).elim
 
-theorem Read.fakeMutLoan_inner_return
+private theorem Read.fakeMutLoan_inner_return
     {α : Option Lifetime} {v : Value}
     {Q : PathElems} {r : Value}
     (hread : Read (.fakeMutLoan α v) Q r)
@@ -521,7 +521,7 @@ theorem Read.givenBack_inner_intro {vis_l : Bool}
   | true => exact .fakeMutLoan rfl rfl hread
   | false => exact hread
 
-theorem Env.giveBack_mutLoanOrigin {Δ : TyVarCtx}
+private theorem Env.giveBack_mutLoanOrigin {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime} {α_b : Option Lifetime}
     {τ_p τ_c : BC.Value} {source target : Value}
@@ -563,7 +563,7 @@ theorem Env.giveBack_mutLoanOrigin {Δ : TyVarCtx}
           hbranches.symm)⟩
   · exact (hwriteOld.mutLoan_not_ancestor hS).elim
 
-theorem Env.giveBack_mutBorrowOrigin {Δ : TyVarCtx}
+private theorem Env.giveBack_mutBorrowOrigin {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime} {α_b : Option Lifetime}
     {τ_p τ_c : BC.Value} {source target : Value}
@@ -661,7 +661,7 @@ theorem SequenceLinks.mutBorrowOriginFull {Δ : TyVarCtx}
   exact ⟨Q₀, β₀, β, σ_p, sourceCurrent,
     hsource, rfl, hpromise, htrace.symm⟩
 
-theorem Env.giveBack_mutBorrowOriginFull {Δ : TyVarCtx}
+private theorem Env.giveBack_mutBorrowOriginFull {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime} {α_b : Option Lifetime}
@@ -889,7 +889,7 @@ theorem EnvRead.mutBorrow_inner_read
           subst child
           exact hinner
 
-theorem EnvRead.fakeMutLoan_inner_read
+private theorem EnvRead.fakeMutLoan_inner_read
     {Ω : Env} {π_l : Path} {Q : PathElems}
     {α : Option Lifetime} {inner r : Value}
     (hloan : EnvRead Ω π_l (.fakeMutLoan α inner))
@@ -927,7 +927,7 @@ theorem EnvRead.givenBack_inner_read {vis_l : Bool}
   subst mid
   exact htail.givenBack_inner_return hroot
 
-theorem Path.disjoint_under
+private theorem Path.disjoint_under
     {π : Path} {e : PathElem}
     {Q Q' : PathElems}
     (hdisj : PathElems.Disjoint Q Q') :
@@ -953,7 +953,7 @@ theorem Path.disjoint_under
       injection hs'
     exact hdisj.2 ⟨S, htail⟩
 
-theorem PathElems.disjoint_of_under
+private theorem PathElems.disjoint_of_under
     {π : Path} {e : PathElem}
     {Q Q' : PathElems}
     (hdisj : Path.Disjoint
@@ -975,7 +975,7 @@ theorem PathElems.disjoint_of_under
     simpa [List.append_assoc] using
       congrArg (fun R => π.projs ++ (e :: R)) hs
 
-theorem Path.prefix_under_inv
+private theorem Path.prefix_under_inv
     {π : Path} {Q Q' : PathElems}
     (hprefix : Path.IsPrefix
       (π ++ Q) (π ++ Q')) :
@@ -984,7 +984,7 @@ theorem Path.prefix_under_inv
   exact ⟨S, List.append_cancel_left (as := π.projs) (by
     simpa [List.append_assoc] using hs)⟩
 
-theorem Env.giveBack_mutBorrowTarget {Δ : TyVarCtx}
+private theorem Env.giveBack_mutBorrowTarget {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
     {α_b : Option Lifetime}
@@ -1083,7 +1083,7 @@ theorem Env.giveBack_mutBorrowTarget {Δ : TyVarCtx}
     exact ⟨π, γ, σ_p, targetCurrent, hborrow₂,
       .refl rfl, .refl rfl, .same rfl⟩
 
-theorem Env.giveBack_no_outer_mutLoan {Δ : TyVarCtx}
+private theorem Env.giveBack_no_outer_mutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ : Lifetime}
@@ -1144,7 +1144,7 @@ theorem Env.giveBack_no_outer_mutLoan {Δ : TyVarCtx}
       rw [hsourceEq]
       exact ⟨rfl, ⟨.deref :: Q, rfl⟩⟩
 
-theorem Env.giveBack_no_outer_mutBorrow {Δ : TyVarCtx}
+private theorem Env.giveBack_no_outer_mutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime}
@@ -1244,7 +1244,7 @@ theorem Env.giveBack_mlToMb {Δ : TyVarCtx}
     BC.Subtype.trans
       hpromise hrelated.2⟩
 
-theorem Env.giveBack_mutLoanTarget {Δ : TyVarCtx}
+private theorem Env.giveBack_mutLoanTarget {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
     {α_b β : Option Lifetime}
@@ -1366,7 +1366,7 @@ theorem Env.giveBack_mbToMl {Δ : TyVarCtx}
     BC.Subtype.trans
       hpromise hrelated.2⟩
 
-theorem Env.giveBack_no_read_at_moved_source
+private theorem Env.giveBack_no_read_at_moved_source
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {τ_p τ_c : BC.Value} {β : Option Lifetime}
     {target r : Value} {Q : PathElems}
@@ -1403,7 +1403,7 @@ theorem Env.giveBack_no_read_at_moved_source
   have hpath := hinside.deadMutBorrow_none_eq
   simp at hpath
 
-theorem Env.giveBack_mlUnique {Δ : TyVarCtx}
+private theorem Env.giveBack_mlUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime}
@@ -1485,7 +1485,7 @@ theorem Env.giveBack_mlUnique {Δ : TyVarCtx}
               rw [PathElems.branches_append,
                 PathElems.branches_append, htargetBranches])
 
-theorem Env.giveBack_mbUnique {Δ : TyVarCtx}
+private theorem Env.giveBack_mbUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime}
@@ -1604,7 +1604,7 @@ theorem Env.giveBack_mbUnique {Δ : TyVarCtx}
             (fun S => π_l ++
               (if vis_l then PathElem.loan :: S else S)) hlocalEq
 
-theorem Env.giveBack_shrLoanOriginOrFresh {Δ : TyVarCtx}
+private theorem Env.giveBack_shrLoanOriginOrFresh {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime} {α_b : Option Lifetime}
     {τ_p τ_c : BC.Value} {source target : Value}
@@ -1647,7 +1647,7 @@ theorem Env.giveBack_shrLoanOriginOrFresh {Δ : TyVarCtx}
       hwrite_b.returnBorrow_shrLoanOrigin hold
     exact Or.inl ⟨π, γ, sourceInner₀, hsource₀, .same rfl⟩
 
-theorem Env.giveBack_slUnique {Δ : TyVarCtx}
+private theorem Env.giveBack_slUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime}
@@ -2083,7 +2083,7 @@ theorem EnvWrite.returnBorrow_cyclicMutBorrowOrigin
 /-- Cyclic mutable loans of the environment after a give-back all come from
     cyclic mutable loans of the environment before it, with the same identifier
     and the same *base future type* (`Subtype-CyclicMutableLoan` fixes it). -/
-theorem Env.giveBack_cyclicMutLoanOrigin {Δ : TyVarCtx}
+private theorem Env.giveBack_cyclicMutLoanOrigin {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime} {α_b : Option Lifetime}
     {τ_p τ_c : BC.Value} {source target : Value}
@@ -2123,7 +2123,7 @@ theorem Env.giveBack_cyclicMutLoanOrigin {Δ : TyVarCtx}
     cyclic mutable borrows of the environment before it, with the same
     identifier. The retained value is *not* fixed — see
     `Env.giveBack_cyclicMutBorrowTarget` for the payload that is. -/
-theorem Env.giveBack_cyclicMutBorrowOrigin {Δ : TyVarCtx}
+private theorem Env.giveBack_cyclicMutBorrowOrigin {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime} {α_b : Option Lifetime}
     {τ_p τ_c : BC.Value} {source target : Value}
@@ -2168,7 +2168,7 @@ theorem Env.giveBack_cyclicMutBorrowOrigin {Δ : TyVarCtx}
 /-- A cyclic mutable loan survives a give-back: it is a leaf, so it is either
     untouched or carried into the value given back by `Value.CyclicLinks`, which
     fixes its base future type. -/
-theorem Env.giveBack_cyclicMutLoanTarget {Δ : TyVarCtx}
+private theorem Env.giveBack_cyclicMutLoanTarget {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
     {α_b β : Option Lifetime}
@@ -2233,7 +2233,7 @@ theorem Env.giveBack_cyclicMutLoanTarget {Δ : TyVarCtx}
 
 /-- A cyclic mutable borrow survives a give-back, with its identifier fixed and
     its retained value's BC image still subtyping the old one. -/
-theorem Env.giveBack_cyclicMutBorrowTarget {Δ : TyVarCtx}
+private theorem Env.giveBack_cyclicMutBorrowTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {α₀ α_l : Lifetime}
@@ -2306,7 +2306,7 @@ theorem Env.giveBack_cyclicMutBorrowTarget {Δ : TyVarCtx}
 
 /-- Two paths of the *same* origin, after a give-back, agree on position and
     branch structure. -/
-theorem Env.giveBack_target_pos_branches
+private theorem Env.giveBack_target_pos_branches
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π₀ π π' : Path}
     {τ_p τ_c : BC.Value} {β : Option Lifetime}
     {target r r' : Value} {vis_l : Bool}
@@ -2365,7 +2365,7 @@ inductive Env.GivenBackTrace
       PathElems.borrowTrace Q' = PathElems.borrowTrace Q →
       Env.GivenBackTrace π_b π_l source target
 
-theorem Env.GivenBackTrace.toGivenBack
+private theorem Env.GivenBackTrace.toGivenBack
     {π_b π_l source target : Path}
     (h : Env.GivenBackTrace π_b π_l source target) :
     Env.GivenBack π_b π_l source target := by
@@ -2375,7 +2375,7 @@ theorem Env.GivenBackTrace.toGivenBack
       exact .moved hsource htarget
         (PathElems.branches_eq_of_borrowTrace_eq htrace)
 
-theorem Env.giveBack_target_pos_trace
+private theorem Env.giveBack_target_pos_trace
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π₀ π π' : Path}
     {τ_p τ_c : BC.Value} {β : Option Lifetime}
     {target r r' : Value} {vis_l : Bool}
@@ -2420,7 +2420,7 @@ theorem Env.giveBack_target_pos_trace
             htrace, htrace']
 
 /-- `Env.giveBack_cyclicMutBorrowOrigin` with the finer `borrowTrace` bound. -/
-theorem Env.giveBack_cyclicMutBorrowOriginTrace {Δ : TyVarCtx}
+private theorem Env.giveBack_cyclicMutBorrowOriginTrace {Δ : TyVarCtx}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime} {α_b : Option Lifetime}
     {τ_p τ_c : BC.Value} {source target : Value}
@@ -2464,7 +2464,7 @@ theorem Env.giveBack_cyclicMutBorrowOriginTrace {Δ : TyVarCtx}
     exact ⟨π, γ, σ_p, σ_c, w'_c, hsource₀, .same rfl⟩
 
 /-- Cyclic mutable loans stay unique across a give-back. -/
-theorem Env.giveBack_cmlUnique {Δ : TyVarCtx}
+private theorem Env.giveBack_cmlUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime}
@@ -2499,7 +2499,7 @@ theorem Env.giveBack_cmlUnique {Δ : TyVarCtx}
   exact EnvRead.cyclicMutLoan_paths_eq_of_branches hread hread' hpos hbranches
 
 /-- Cyclic mutable borrows stay unique across a give-back. -/
-theorem Env.giveBack_cmbUnique {Δ : TyVarCtx}
+private theorem Env.giveBack_cmbUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime}

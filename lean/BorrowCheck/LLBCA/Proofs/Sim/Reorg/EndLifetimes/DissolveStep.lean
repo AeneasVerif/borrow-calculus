@@ -30,7 +30,7 @@ variable {D : BC.DeclCtx}
     `Env.ReorgInvariant.restore_cyclicMutBorrow` supplies the value to write
     back, and `Env.ReorgInvariant.preserve_dissolve` carries the invariant
     across the two writes. -/
-theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
+private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)

@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 
 /-- Resurrected from the deleted `TransformGiveBackAcyclic.lean`: a give-back
     creates no shared borrow, so it cannot create a *hard* one either. -/
-theorem Env.giveBack_noHardShrBorrow {Δ : TyVarCtx}
+private theorem Env.giveBack_noHardShrBorrow {Δ : TyVarCtx}
     {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {α₀ : Lifetime} {α_b β : Option Lifetime}
@@ -38,7 +38,7 @@ structure Env.GiveBackLocalPreserves
   anonDroppable :
     Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
 
-theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
+private theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)

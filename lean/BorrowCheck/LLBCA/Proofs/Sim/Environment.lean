@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 
 /-- Resolve a named binding selected in an exactly converted binding list back to the original
     LLBC^α binding and its exact converted value. -/
-theorem bindingsToBC_resolve {bl : List (TypedBinder × Value)}
+private theorem bindingsToBC_resolve {bl : List (TypedBinder × Value)}
     {x : String} {j : Nat} {τ : BC.Value}
     (hfind : (bindingsToBC bl).findIdx? (fun p => p.1 == x) = some j)
     (hlook : ((bindingsToBC bl)[j]?).map Prod.snd = some τ) :

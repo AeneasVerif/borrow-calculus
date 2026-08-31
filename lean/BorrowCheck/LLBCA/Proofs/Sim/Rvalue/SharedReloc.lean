@@ -64,7 +64,7 @@ private theorem Value.tuple_loanSet_subset_of_mem
       | inr hxs =>
           exact ih (fun y hy => hmem y (by simp [hy])) hxs
 
-theorem writeRead_ancestor_descendable
+private theorem writeRead_ancestor_descendable
     {root accessed mid : Value} {Pi Q : PathElems}
     (haccess : WriteRead root Pi accessed)
     (hmid : Read root Q mid)
@@ -114,7 +114,7 @@ theorem writeRead_ancestor_descendable
     path) is what rules out `PlaceProj-CyclicMutableLoan`, the only rule that
     *leaves* the root: WF-CYCLE puts every cyclic mutable loan strictly inside
     its own cyclic mutable borrow, so a `cycle`-free read never lands on one. -/
-theorem placeEval_shared_read
+private theorem placeEval_shared_read
     {Γ : LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : BC.Projs} {capa : Capa}
     (hclosed : Env.ClosedCycles Ω)
@@ -276,7 +276,7 @@ theorem writeExists_of_place_shared
         read_write_exists hread.toRead new
       exact ⟨_, EnvWrite.base hlook hwrite rfl⟩
 
-theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
+private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (hΓ : LftCtxWellFormed Γ) (hclosed : Env.ClosedCycles Ω)
     {σ : BC.Value} {P : BC.Projs}
@@ -613,7 +613,7 @@ theorem envWrite_toBC_noShrDeref
                   simp only [hget_l, hget_r']
                   exact congrArg BC.Env.mk hupdate
 
-theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
+private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
     {Γ : LftCtx} {root accessed out v_l : Value}
     {Pi : PathElems} {Λ : Finset LoanId}
     {ℓ : LoanId} {α : Lifetime}
@@ -880,7 +880,7 @@ theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               simp [List.getElem_set_ne (fun h => hji h.symm)])
       | _ => simp_all
 
-theorem Write.source_mutBorrow_of_target
+private theorem Write.source_mutBorrow_of_target
     {source new : Value} {Pi : PathElems}
     {k : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {current : Value}
@@ -898,7 +898,7 @@ theorem Write.source_mutBorrow_of_target
       exact ⟨_, rfl⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Write.not_sharedBorrow_target_nonempty
+private theorem Write.not_sharedBorrow_target_nonempty
     {source new : Value} {Pi : PathElems}
     {k : LoanId} {P : Projs} {α₀ : Lifetime}
     {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
@@ -911,7 +911,7 @@ theorem Write.not_sharedBorrow_target_nonempty
   | base hPi' hout => exact hPi hPi'
   | _ => simp only [reduceCtorEq] at *
 
-theorem Write.mutBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
+private theorem Write.mutBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     {root out accessed v_l : Value} {Pi : PathElems}
     {ℓ : LoanId} {α : Lifetime}
@@ -943,7 +943,7 @@ theorem Write.mutBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
     subst mid
     exact hsource hmid
 
-theorem Write.sharedBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
+private theorem Write.sharedBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     {root out accessed v_l : Value} {Pi : PathElems}
     {ℓ : LoanId} {α : Lifetime}
@@ -1043,7 +1043,7 @@ private theorem RetargetedBindings.reflFrom {Δ : TyVarCtx}
             (ih (pre ++ [(b, v)]) htailBindings
               (Λ ∪ v.loanSet))
 
-theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
+private theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     {i : Nat} {b : TypedBinder} {old out : Value}
@@ -1155,7 +1155,7 @@ theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
   rw [hsplit, hupdate]
   exact hrelation
 
-theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
+private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v_a v_l : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}

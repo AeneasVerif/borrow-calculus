@@ -122,7 +122,7 @@ def ShrBorrowEndResult
     env.hardCount Alpha < Ω.hardCount Alpha ∧
     BC.Env.EndLifetimes D Alpha env.toBC Ω'_r
 
-theorem Env.ReorgInvariant.end_shrBorrow {Δ : TyVarCtx}
+private theorem Env.ReorgInvariant.end_shrBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)

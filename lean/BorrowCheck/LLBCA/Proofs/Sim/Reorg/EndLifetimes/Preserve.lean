@@ -1133,7 +1133,7 @@ structure Value.EndTransform
     ∀ {ℓ ℓ' : LoanId},
       target.BorrowEdge ℓ ℓ' →
       source.BorrowEdge ℓ ℓ'
-theorem Value.EndTransform.compatType {Δ : TyVarCtx}
+private theorem Value.EndTransform.compatType {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Λ source target)
@@ -1153,7 +1153,7 @@ theorem Value.EndTransform.compatType {Δ : TyVarCtx}
 
 /-- An end-transform preserves BC typing: `subtypeBack` gives
     `target.toBC ≤ source.toBC`, and BC subtyping is transitive. -/
-theorem Value.EndTransform.hasType {Δ : TyVarCtx}
+private theorem Value.EndTransform.hasType {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
     (h : Value.EndTransform D Δ Γ Λ source target)
@@ -1321,7 +1321,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
           hsteps.mutBorrowOrigin hinner
         exact .mutBorrow hsource hinner₀
 
-theorem Value.EndTransform.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
+private theorem Value.EndTransform.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
     {α₀ α : Lifetime} {β : Option Lifetime}
@@ -1699,7 +1699,7 @@ theorem Env.RootEndTransform.sourceLookup {Δ : TyVarCtx}
   rw [h.get]
   rfl
 
-theorem Env.RootEndTransform.targetLookup {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.targetLookup {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {pos : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -1708,7 +1708,7 @@ theorem Env.RootEndTransform.targetLookup {Δ : TyVarCtx}
   rw [h.output]
   exact Env.lookup_update_self h.sourceLookup
 
-theorem Env.RootEndTransform.lookup_ne {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.lookup_ne {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed pos : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -1718,7 +1718,7 @@ theorem Env.RootEndTransform.lookup_ne {Δ : TyVarCtx}
   rw [h.output]
   exact Env.lookup_update_ne hne.symm
 
-theorem Env.RootEndTransform.mutLoanTarget {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.mutLoanTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -1755,7 +1755,7 @@ theorem Env.RootEndTransform.mutLoanTarget {Δ : TyVarCtx}
             hinner,
           rfl, rfl, .refl rfl, .refl rfl⟩
 
-theorem Env.RootEndTransform.mutLoanOrigin {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.mutLoanOrigin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -1792,7 +1792,7 @@ theorem Env.RootEndTransform.mutLoanOrigin {Δ : TyVarCtx}
             hinner,
           rfl, rfl, .refl rfl, .refl rfl⟩
 
-theorem Env.RootEndTransform.mutBorrowTarget {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.mutBorrowTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -1832,7 +1832,7 @@ theorem Env.RootEndTransform.mutBorrowTarget {Δ : TyVarCtx}
             hinner,
           rfl, rfl, rfl, .refl rfl, .refl rfl⟩
 
-theorem Env.RootEndTransform.mutBorrowOrigin {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.mutBorrowOrigin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -1961,7 +1961,7 @@ theorem Env.RootEndTransform.sharedBorrowOrigin {Δ : TyVarCtx}
             hinner,
           rfl, rfl, .refl rfl, .refl rfl⟩
 
-theorem Env.RootEndTransform.sharedLoanOriginOrFresh {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.sharedLoanOriginOrFresh {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -1996,7 +1996,7 @@ theorem Env.RootEndTransform.sharedLoanOriginOrFresh {Δ : TyVarCtx}
             hinner,
           rfl, rfl⟩
 
-theorem Env.RootEndTransform.sourceRootSharedLoanUnique {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.sourceRootSharedLoanUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -2014,7 +2014,7 @@ theorem Env.RootEndTransform.sourceRootSharedLoanUnique {Δ : TyVarCtx}
     hwf.slUnique hreadEnv hreadEnv'
   injection hpath
 
-theorem Env.RootEndTransform.targetRootSharedLoanUnique {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.targetRootSharedLoanUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -2024,7 +2024,7 @@ theorem Env.RootEndTransform.targetRootSharedLoanUnique {Δ : TyVarCtx}
   h.transform.sharedLoanUnique
     (h.sourceRootSharedLoanUnique hwf)
 
-theorem Env.RootEndTransform.slUnique {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.slUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -2129,7 +2129,7 @@ theorem Env.RootEndTransform.slUnique {Δ : TyVarCtx}
                   hinner'
               exact hwf.slUnique hreadSource hreadSource'
 
-theorem Env.RootEndTransform.mlUnique {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.mlUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -2164,7 +2164,7 @@ theorem Env.RootEndTransform.mlUnique {Δ : TyVarCtx}
   exact EnvRead.mutLoan_paths_eq_of_branches
     hread hread' htargetPos htargetBranches
 
-theorem Env.RootEndTransform.mbUnique {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.mbUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -2290,7 +2290,7 @@ not fixed — a reorganization write may reach inside a cyclic mutable borrow �
 the two retained values are additionally related by
 `Value.RetainedTransform`. -/
 
-theorem Env.RootEndTransform.cyclicMutLoanTarget {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.cyclicMutLoanTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -2318,7 +2318,7 @@ theorem Env.RootEndTransform.cyclicMutLoanTarget {Δ : TyVarCtx}
           .base (by rw [h.lookup_ne hpos]; exact hlook) hinner,
           rfl, rfl⟩
 
-theorem Env.RootEndTransform.cyclicMutLoanOrigin {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.cyclicMutLoanOrigin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
@@ -2376,7 +2376,7 @@ theorem Env.RootEndTransform.cyclicMutBorrowTarget {Δ : TyVarCtx}
           .base (by rw [h.lookup_ne hpos]; exact hlook) hinner,
           .refl, rfl, rfl⟩
 
-theorem Env.RootEndTransform.cyclicMutBorrowOrigin {Δ : TyVarCtx}
+private theorem Env.RootEndTransform.cyclicMutBorrowOrigin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'

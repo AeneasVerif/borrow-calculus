@@ -176,7 +176,7 @@ theorem SubtypeV.of_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         · exact .invariant h₀ h₁
   · exact h
 
-theorem SubtypeV.of_reverse {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SubtypeV.of_reverse {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {τ τ' : Value}
     (h : SubtypeV D Δ Γ p.reverse τ τ') : SubtypeV D Δ Γ p τ' τ := by
   cases p
@@ -197,7 +197,7 @@ theorem SharedSubtypeV.of_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         · exact .invariant h₀ h₁
   · exact h
 
-theorem SharedSubtypeV.of_reverse {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SharedSubtypeV.of_reverse {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {τ τ' : Value}
     (h : SharedSubtypeV D Δ Γ p.reverse τ τ') : SharedSubtypeV D Δ Γ p τ' τ := by
   cases p
@@ -212,7 +212,7 @@ declared for the `i`-th binder of the ADT. To conclude
 `subtype(𝒟, Δ, Γ, p, Υ⟨…⟩, Υ⟨…⟩)` it is therefore enough to have each argument
 compared at `compose(p, declared variance)`. -/
 
-theorem SubtypeV.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeV.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {U : String} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length),
@@ -239,7 +239,7 @@ theorem SubtypeV.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
         SubtypeV.of_reverse (p := (D.lookup U).tyVarVariance j)
           (SubtypeV.of_le Variance.le_invariant (hτ j (by omega)))
 
-theorem SharedSubtypeV.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SharedSubtypeV.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {U : String} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length),
@@ -276,7 +276,7 @@ theorem SubtypeV.out_contra {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' 
     (h : SubtypeV D Δ Γ .contravariant τ τ') : Subtype D Δ Γ τ' τ := by
   cases h with | contravariant h₀ => exact h₀
 
-theorem SubtypeV.out_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
+private theorem SubtypeV.out_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
     (h : SubtypeV D Δ Γ .invariant τ τ') :
     Subtype D Δ Γ τ τ' ∧ Subtype D Δ Γ τ' τ := by
   cases h with | invariant h₀ h₁ => exact ⟨h₀, h₁⟩
@@ -301,7 +301,7 @@ at which a *lifetime* premise has to be supplied is the composition of the
 polarity with the variance of the position: `p` for the lifetime of a borrow
 (covariant) and `reverse(p)` for the lifetime of a loan (contravariant). -/
 
-theorem SubtypeV.tupleV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeV.tupleV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {τs τs' : List Value} (hlen : τs.length = τs'.length)
     (h : ∀ i (hi : i < τs.length), SubtypeV D Δ Γ p τs[i] τs'[i]) :
     SubtypeV D Δ Γ p (.tuple τs) (.tuple τs') := by
@@ -312,7 +312,7 @@ theorem SubtypeV.tupleV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Varianc
   · exact .invariant (.tuple rfl rfl hlen fun i hi => (h i hi).out_inv.1)
       (.tuple rfl rfl hlen.symm fun i hi => (h i (by omega)).out_inv.2)
 
-theorem SharedSubtypeV.tupleV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SharedSubtypeV.tupleV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {τs τs' : List Value} (hlen : τs.length = τs'.length)
     (h : ∀ i (hi : i < τs.length), SharedSubtypeV D Δ Γ p τs[i] τs'[i]) :
     SharedSubtypeV D Δ Γ p (.tuple τs) (.tuple τs') := by
@@ -323,7 +323,7 @@ theorem SharedSubtypeV.tupleV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : V
   · exact .invariant (.tuple rfl rfl hlen fun i hi => (h i hi).out_inv.1)
       (.tuple rfl rfl hlen.symm fun i hi => (h i (by omega)).out_inv.2)
 
-theorem SubtypeV.boxV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeV.boxV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {τ τ' : Value} (h : SubtypeV D Δ Γ p τ τ') :
     SubtypeV D Δ Γ p (.box τ) (.box τ') := by
   cases p
@@ -331,7 +331,7 @@ theorem SubtypeV.boxV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
   · exact .contravariant (.box rfl rfl h.out_contra)
   · exact .invariant (.box rfl rfl h.out_inv.1) (.box rfl rfl h.out_inv.2)
 
-theorem SharedSubtypeV.boxV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SharedSubtypeV.boxV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {τ τ' : Value} (h : SharedSubtypeV D Δ Γ p τ τ') :
     SharedSubtypeV D Δ Γ p (.box τ) (.box τ') := by
   cases p
@@ -339,7 +339,7 @@ theorem SharedSubtypeV.boxV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Var
   · exact .contravariant (.box rfl rfl h.out_contra)
   · exact .invariant (.box rfl rfl h.out_inv.1) (.box rfl rfl h.out_inv.2)
 
-theorem SubtypeV.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeV.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value}
     (hlft : LftComp Γ p α β)
     (hp : SubtypeV D Δ Γ p.reverse τ_p τ'_p)
@@ -352,7 +352,7 @@ theorem SubtypeV.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Var
       (.mutBorrow rfl rfl hlft.2 hp.out_inv.2 hc.out_inv.1)
       (.mutBorrow rfl rfl hlft.1 hp.out_inv.1 hc.out_inv.2)
 
-theorem SharedSubtypeV.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SharedSubtypeV.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value}
     (hlft : LftComp Γ p α β)
     (hp : Compat D τ_p τ'_p)
@@ -365,7 +365,7 @@ theorem SharedSubtypeV.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       (.mutBorrow rfl rfl hlft.2 hp hc.out_inv.1)
       (.mutBorrow rfl rfl hlft.1 hp.symm hc.out_inv.2)
 
-theorem SubtypeV.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeV.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {α β : Option Lifetime} {τ τ' : Value}
     (hlft : LftComp Γ p α β) (h : SharedSubtypeV D Δ Γ p τ τ') :
     SubtypeV D Δ Γ p (.shrBorrow α τ) (.shrBorrow β τ') := by
@@ -375,7 +375,7 @@ theorem SubtypeV.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Var
   · exact .invariant (.shrBorrow rfl rfl hlft.2 h.out_inv.1)
       (.shrBorrow rfl rfl hlft.1 h.out_inv.2)
 
-theorem SharedSubtypeV.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SharedSubtypeV.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {α β : Option Lifetime} {τ τ' : Value}
     (hlft : LftComp Γ p α β) (h : SharedSubtypeV D Δ Γ p τ τ') :
     SharedSubtypeV D Δ Γ p (.shrBorrow α τ) (.shrBorrow β τ') := by
@@ -385,7 +385,7 @@ theorem SharedSubtypeV.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   · exact .invariant (.shrBorrow rfl rfl hlft.2 h.out_inv.1)
       (.shrBorrow rfl rfl hlft.1 h.out_inv.2)
 
-theorem SubtypeV.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeV.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {α β : Option Lifetime} {τ τ' : Value}
     (hlft : LftComp Γ p.reverse α β) (h : SubtypeV D Δ Γ p τ τ') :
     SubtypeV D Δ Γ p (.mutLoan α τ) (.mutLoan β τ') := by
@@ -395,7 +395,7 @@ theorem SubtypeV.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Varia
   · exact .invariant (.mutLoan rfl rfl hlft.1 h.out_inv.1)
       (.mutLoan rfl rfl hlft.2 h.out_inv.2)
 
-theorem SharedSubtypeV.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SharedSubtypeV.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {α β : Option Lifetime} {τ τ' : Value}
     (hlft : LftComp Γ p.reverse α β) (h : SharedSubtypeV D Δ Γ p τ τ') :
     SharedSubtypeV D Δ Γ p (.mutLoan α τ) (.mutLoan β τ') := by
@@ -405,7 +405,7 @@ theorem SharedSubtypeV.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   · exact .invariant (.mutLoan rfl rfl hlft.1 h.out_inv.1)
       (.mutLoan rfl rfl hlft.2 h.out_inv.2)
 
-theorem SubtypeV.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeV.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {α β : Option Lifetime} {τ τ' : Value}
     (hlft : LftComp Γ p.reverse α β) (h : SubtypeV D Δ Γ p τ τ') :
     SubtypeV D Δ Γ p (.shrLoan α τ) (.shrLoan β τ') := by
@@ -417,7 +417,7 @@ theorem SubtypeV.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Varia
 
 /-- `SharedSubtype-SharedLoan` leaves the lifetimes of the two shared loans
     unconstrained, so no variance premise is needed. -/
-theorem SharedSubtypeV.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SharedSubtypeV.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {α β : Option Lifetime} {τ τ' : Value}
     (h : SharedSubtypeV D Δ Γ p τ τ') :
     SharedSubtypeV D Δ Γ p (.shrLoan α τ) (.shrLoan β τ') := by
@@ -426,7 +426,7 @@ theorem SharedSubtypeV.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   · exact .contravariant (.shrLoan rfl rfl h.out_contra)
   · exact .invariant (.shrLoan rfl rfl h.out_inv.1) (.shrLoan rfl rfl h.out_inv.2)
 
-theorem SubtypeV.consV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeV.consV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {U : String} {n : Nat} {αs αs' : List (Option Lifetime)}
     {τs τs' υs υs' : List Value}
     (hadt : SubtypeV D Δ Γ p (.adt U αs τs) (.adt U αs' τs'))
@@ -442,7 +442,7 @@ theorem SubtypeV.consV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance
       (.cons rfl rfl hadt.out_inv.1 hlen fun k hk => (h k hk).out_inv.1)
       (.cons rfl rfl hadt.out_inv.2 hlen.symm fun k hk => (h k (by omega)).out_inv.2)
 
-theorem SharedSubtypeV.consV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SharedSubtypeV.consV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {U : String} {n : Nat} {αs αs' : List (Option Lifetime)}
     {τs τs' υs υs' : List Value}
     (hadt : SharedSubtypeV D Δ Γ p (.adt U αs τs) (.adt U αs' τs'))
@@ -465,18 +465,18 @@ theorem SubtypeV.botV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl hc)))
     (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl (Compat.symm hc))))
 
-theorem SharedSubtypeV.botV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SharedSubtypeV.botV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {a b : Value} (hc : Compat D a b) :
     SharedSubtypeV D Δ Γ p (.bot a) (.bot b) :=
   SharedSubtypeV.of_both
     (.bot rfl rfl (Compat.bot rfl hc))
     (.bot rfl rfl (Compat.bot rfl (Compat.symm hc)))
 
-theorem SubtypeV.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeV.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {τ : Value} : SubtypeV D Δ Γ p τ τ :=
   SubtypeV.of_both (.refl rfl) (.refl rfl)
 
-theorem SharedSubtypeV.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SharedSubtypeV.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {τ : Value} : SharedSubtypeV D Δ Γ p τ τ :=
   SharedSubtypeV.of_both (.refl rfl) (.refl rfl)
 
@@ -909,7 +909,7 @@ inductive AdtHdr (Γ : LftCtx) (T : String) (αs : List (Option Lifetime))
 
 /-- An ADT header is preserved by context weakening: weakening only kills more
     lifetimes, and the wrappers' lifetimes are already dead. -/
-theorem AdtHdr.mono {Γ Γ' : LftCtx} {T : String} {αs : List (Option Lifetime)}
+private theorem AdtHdr.mono {Γ Γ' : LftCtx} {T : String} {αs : List (Option Lifetime)}
     {τs : List Value} {v : Value} (hΓ : Ctx.Le Γ Γ') (h : AdtHdr Γ T αs τs v) :
     AdtHdr Γ' T αs τs v := by
   induction h with
@@ -919,7 +919,7 @@ theorem AdtHdr.mono {Γ Γ' : LftCtx} {T : String} {αs : List (Option Lifetime)
   | shrLoan he hdead _ ih => exact .shrLoan he (hΓ.lftDead hdead) ih
 
 /-- Reading an ADT header off a bare ADT value pins down its arguments. -/
-theorem AdtHdr.adt_inv {Γ : LftCtx} {T T' : String}
+private theorem AdtHdr.adt_inv {Γ : LftCtx} {T T' : String}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (h : AdtHdr Γ T αs τs (.adt T' αs' τs')) :
     T = T' ∧ αs = αs' ∧ τs = τs' := by
@@ -931,7 +931,7 @@ theorem AdtHdr.adt_inv {Γ : LftCtx} {T T' : String}
 
 /-- Variance-indexed subtyping is transitive: at each polarity it is built out of
     `Subtype`, which `Subtype-Trans` composes. -/
-theorem SubtypeV.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeV.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {a b c : Value} (h : SubtypeV D Δ Γ p a b) (h' : SubtypeV D Δ Γ p b c) :
     SubtypeV D Δ Γ p a c := by
   cases h with
@@ -956,12 +956,12 @@ def AdtRel (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T : String)
     (∀ j (hj : j < τs.length) (hj' : j < τs'.length),
       SubtypeV D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] τs'[j])
 
-theorem AdtRel.refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String}
+private theorem AdtRel.refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String}
     {αs : List (Option Lifetime)} {τs : List Value} :
     AdtRel D Δ Γ T αs αs τs τs :=
   ⟨rfl, rfl, (fun _ _ _ => LftComp.refl_self), (fun _ _ _ => SubtypeV.refl_self)⟩
 
-theorem AdtRel.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String}
+private theorem AdtRel.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String}
     {αs αs' αs'' : List (Option Lifetime)} {τs τs' τs'' : List Value}
     (h : AdtRel D Δ Γ T αs αs' τs τs') (h' : AdtRel D Δ Γ T αs' αs'' τs' τs'') :
     AdtRel D Δ Γ T αs αs'' τs τs'' := by
@@ -973,7 +973,7 @@ theorem AdtRel.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String}
   · exact fun j hj hj' =>
       ((hτ j hj (by omega)).trans (hτ' j (by omega) hj'))
 
-theorem AdtRel.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T : String}
+private theorem AdtRel.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T : String}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hΓ : Ctx.Le Γ Γ') (h : AdtRel D Δ Γ T αs αs' τs τs') :
     AdtRel D Δ Γ' T αs αs' τs τs' := by
@@ -993,7 +993,7 @@ The statement is generalized over a weakening `Ctx.Le Γ Γ'` so that
 `Subtype-MutableLoan-Right`, whose premise lives at `Γ.kill α`, can re-enter at
 the ambient context: the header hypothesis supplies exactly the deadness of `α`
 that makes `Γ.kill α` a weakening of `Γ'`. -/
-theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ : Value} (h : Subtype D Δ Γ v₀ v₁) :
     ∀ {Γ' : LftCtx}, Ctx.Le Γ Γ' →
       ∀ {T : String} {αs' : List (Option Lifetime)} {τs' : List Value},

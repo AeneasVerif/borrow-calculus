@@ -56,7 +56,7 @@ namespace BorrowCheck.BC
 
 /-- Killing a lifetime that is already pending for `Alpha` does nothing: both
     `kill` and `killSet` only shrink `live` and `frozen`. -/
-theorem LftCtx.killSet_kill_of_pending (Γ : LftCtx) {Alpha : Finset Lifetime}
+private theorem LftCtx.killSet_kill_of_pending (Γ : LftCtx) {Alpha : Finset Lifetime}
     {α : Option Lifetime} (hα : α = none ∨ LftMem α Alpha) :
     (Γ.killSet Alpha).kill α = Γ.killSet Alpha := by
   cases α with
@@ -81,13 +81,13 @@ theorem LftCtx.killSet_kill_of_pending (Γ : LftCtx) {Alpha : Finset Lifetime}
       exact ⟨key Γ.live, key Γ.frozen⟩
 
 /-- `LftSubstOk` transports along a weakening of the target context. -/
-theorem LftSubstOk.mono {T_d : TypeDecl} {αs : List (Option Lifetime)}
+private theorem LftSubstOk.mono {T_d : TypeDecl} {αs : List (Option Lifetime)}
     {Γ_d Γ Γ' : LftCtx} (h : LftSubstOk T_d αs Γ_d Γ) (hΓ : Ctx.Le Γ Γ') :
     LftSubstOk T_d αs Γ_d Γ' :=
   ⟨fun hle => hΓ.lftLe (h.1 hle), fun hdead => hΓ.lftDead (h.2 hdead)⟩
 
 /-- Membership form of `WfEndables`. -/
-theorem WfEndables.mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem WfEndables.mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} {τs : List Value}
     (h : WfEndables D Δ Γ T_d τs) {τ : Value} (hτ : τ ∈ τs) :
     WfEndable D Δ Γ T_d τ := by
@@ -221,7 +221,7 @@ private theorem selCase {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     mutable-borrow case, where the borrow's own substituted lifetime witnesses
     it (`guard_of_bind`), and the nested-ADT case, where the nested guard
     transports back across the substitution (`pending_of_map`). -/
-theorem WfEndable.substDecl {D : DeclCtx} (hD : D.WellFormed)
+private theorem WfEndable.substDecl {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {ρs : List Value}
     (hlenα : T_d.lifetimes.length = αs.length)
@@ -415,13 +415,13 @@ theorem Values.EndableSel.tyArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-! ### Liveness of instantiated field types -/
 
-theorem Values.AllValidLifetimes.of_mem {Γ : LftCtx} {τs : List Value}
+private theorem Values.AllValidLifetimes.of_mem {Γ : LftCtx} {τs : List Value}
     (h : ∀ τ ∈ τs, Value.AllValidLifetimes Γ τ) : Values.AllValidLifetimes Γ τs := by
   induction τs with
   | nil => trivial
   | cons τ τs ih => exact ⟨h τ (by simp), ih (fun w hw => h w (by simp [hw]))⟩
 
-theorem Values.AllValidLifetimes.mem {Γ : LftCtx} {τs : List Value}
+private theorem Values.AllValidLifetimes.mem {Γ : LftCtx} {τs : List Value}
     (h : Values.AllValidLifetimes Γ τs) {τ : Value} (hτ : τ ∈ τs) : Value.AllValidLifetimes Γ τ := by
   induction τs with
   | nil => simp at hτ
@@ -431,7 +431,7 @@ theorem Values.AllValidLifetimes.mem {Γ : LftCtx} {τs : List Value}
       · exact ih h.2 hmem
 
 /-- `Value.AllValidLifetimes` implies liveness of every lifetime the value mentions. -/
-theorem Value.lifetimes_allLive {Γ : LftCtx} :
+private theorem Value.lifetimes_allLive {Γ : LftCtx} :
     ∀ {τ : Value}, Value.AllValidLifetimes Γ τ → ∀ α ∈ τ.lifetimes, LftLive Γ α := by
   have hopt : ∀ {a : Option Lifetime}, LftLiveOpt Γ a →
       ∀ α ∈ a.toList.toFinset, LftLive Γ α := by
@@ -486,7 +486,7 @@ theorem Value.lifetimes_allLive {Γ : LftCtx} :
         · exact ihυ w hw (Values.AllValidLifetimes.mem h.2.2 hw) a haw
 
 /-- `Value.AllValidLifetimes` is exactly liveness of every lifetime the value mentions. -/
-theorem Value.allLive_of_lifetimes {Γ : LftCtx} :
+private theorem Value.allLive_of_lifetimes {Γ : LftCtx} :
     ∀ τ : Value, (∀ α ∈ τ.lifetimes, LftLive Γ α) → Value.AllValidLifetimes Γ τ := by
   have hopt : ∀ {a : Option Lifetime},
       (∀ α ∈ a.toList.toFinset, LftLive Γ α) → LftLiveOpt Γ a := by

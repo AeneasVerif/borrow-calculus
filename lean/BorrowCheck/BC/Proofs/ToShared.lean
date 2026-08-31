@@ -175,7 +175,7 @@ theorem SubtypeV.toShared {D : DeclCtx} (hD : D.WellFormed)
       exact .invariant (h.toShared hD h₀) (h'.toShared hD h₁)
 
 /-- Subtyping implies shared subtyping, read from the *target*. -/
-theorem Subtype.toShared_target {D : DeclCtx} (hD : D.WellFormed)
+private theorem Subtype.toShared_target {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
     (h : Subtype D Δ Γ v₀ v₁) (h₁ : v₁.WellFormed D Δ) :
     SharedSubtype D Δ Γ v₀ v₁ :=

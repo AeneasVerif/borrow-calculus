@@ -209,7 +209,7 @@ theorem SimpleValueEnd.fakeMutLoan
               hdirect
           exact Relation.ReflTransGen.tail ih hstep
 
-theorem DirectSimpleValue.lift
+private theorem DirectSimpleValue.lift
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {π : Path} {v v' : Value}
     (hroot : EnvRead Ω π v)
@@ -251,7 +251,7 @@ theorem SimpleValueEnd.lift
       exact ⟨Ω', Relation.ReflTransGen.tail hprefix' hlast',
         hroot', by omega⟩
 
-theorem SimpleValueEnd.lift_disjoint
+private theorem SimpleValueEnd.lift_disjoint
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {π π' : Path} {v v' other : Value}
     (hroot : EnvRead Ω π v)

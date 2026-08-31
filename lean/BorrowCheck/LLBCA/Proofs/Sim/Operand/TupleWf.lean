@@ -16,7 +16,7 @@ def TupleStackCorr (n : Nat) (σt σs : Path) : Prop :=
     σs = ⟨n - 1 - i, Q⟩) ∨
   (∃ k Q, σt = ⟨k + 1, Q⟩ ∧ σs = ⟨k + n, Q⟩)
 
-theorem tupleStackCorr_isPrefix {n : Nat} {σt σs σt' σs' : Path}
+private theorem tupleStackCorr_isPrefix {n : Nat} {σt σs σt' σs' : Path}
     (h : TupleStackCorr n σt σs)
     (h' : TupleStackCorr n σt' σs')
     (hpre : Path.IsPrefix σt σt') :
@@ -31,7 +31,7 @@ theorem tupleStackCorr_isPrefix {n : Nat} {σt σs σt' σs' : Path}
     · simp_all
     · simp_all
 
-theorem tupleStackCorr_disj {n : Nat} {σt σs σt' σs' : Path}
+private theorem tupleStackCorr_disj {n : Nat} {σt σs σt' σs' : Path}
     (h : TupleStackCorr n σt σs)
     (h' : TupleStackCorr n σt' σs')
     (hd : Path.Disjoint σs σs') :
@@ -94,7 +94,7 @@ theorem consAnonList_envRead_shift
       rw [hpos, consAnon_envRead_succ]
       exact ih
 
-theorem envRead_tuple_to_stack {vs : List Value} {r : Value}
+private theorem envRead_tuple_to_stack {vs : List Value} {r : Value}
     {Ω : Env} {σt : Path}
     (h : EnvRead (Env.consAnon (.tuple vs) Ω) σt r) :
     (σt = ⟨0, []⟩ ∧ r = .tuple vs) ∨
@@ -147,7 +147,7 @@ theorem envRead_tuple_to_stack {vs : List Value} {r : Value}
           (held := vs.reverse) (Ω := Ω) (k := k)
           (P := projs) (r := r)).2 h
 
-theorem envRead_stack_to_tuple {vs : List Value} {r : Value}
+private theorem envRead_stack_to_tuple {vs : List Value} {r : Value}
     {Ω : Env} {σs : Path}
     (h : EnvRead (Env.consAnonList vs.reverse Ω) σs r) :
     ∃ σt, TupleStackCorr vs.length σt σs ∧
@@ -189,7 +189,7 @@ theorem envRead_stack_to_tuple {vs : List Value} {r : Value}
     · rw [consAnon_envRead_succ]
       exact hreadΩ
 
-theorem PlaceEval.stack_to_tuple {Γ : LftCtx} {vs : List Value}
+private theorem PlaceEval.stack_to_tuple {Γ : LftCtx} {vs : List Value}
     {w w' : Value} {Ω : Env} {σt σs σs' : Path}
     {P : Projs} {k : Capa}
     (hcorr : TupleStackCorr vs.length σt σs)

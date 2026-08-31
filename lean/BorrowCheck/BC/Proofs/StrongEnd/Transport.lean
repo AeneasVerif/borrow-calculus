@@ -17,7 +17,7 @@ public import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
 
 namespace BorrowCheck.BC
 
-theorem Value.EndLifetimes.compat (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem Value.EndLifetimes.compat (hD : D.WellFormed) {Δ : TyVarCtx}
     {Alpha : Finset Lifetime} {τ τ₀ τ₁ : Value} (hw : τ.WellFormed D Δ)
     (h₀ : τ.EndLifetimes D Alpha τ₀)
     (h₁ : τ.EndLifetimes D Alpha τ₁) :
@@ -502,7 +502,7 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
 /-- Every value has *some* ending: `Value.EndLifetimes` is total. This is what
     lets `Subtype-Forgettable` pick an ending for the intermediate type it
     quantifies over. -/
-theorem Values.exists_endLifetimes {D : DeclCtx} (Alpha : Finset Lifetime) :
+private theorem Values.exists_endLifetimes {D : DeclCtx} (Alpha : Finset Lifetime) :
     ∀ (τs : List Value), (∀ τ ∈ τs, ∃ τ', Value.EndLifetimes D Alpha τ τ') →
       ∃ τs' : List Value, ∃ _hlen : τs.length = τs'.length,
         ∀ i (hi : i < τs.length), Value.EndLifetimes D Alpha τs[i] τs'[i] := by
@@ -520,7 +520,7 @@ theorem Values.exists_endLifetimes {D : DeclCtx} (Alpha : Finset Lifetime) :
       | succ i =>
           simpa only [List.getElem_cons_succ] using hends i (by simpa using hi)
 
-theorem Value.exists_endLifetimes {D : DeclCtx} (Alpha : Finset Lifetime) :
+private theorem Value.exists_endLifetimes {D : DeclCtx} (Alpha : Finset Lifetime) :
     ∀ τ : Value, ∃ τ', Value.EndLifetimes D Alpha τ τ' := by
   intro τ
   induction τ using Value.induct with
@@ -1203,7 +1203,7 @@ theorem Subtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     Subtype D Δ (Γ.killSet Alpha) τ'₀ τ'₁ :=
   h.endLifetimesCtx hD (EndCtx.of_group hgroup) hw h₀ h₁
 
-theorem SharedSubtype.endLifetimes_killSet {D : DeclCtx} (hD : D.WellFormed)
+private theorem SharedSubtype.endLifetimes_killSet {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hgroup : IsEndableLftGroup Γ Alpha)
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : SharedSubtype D Δ Γ τ₀ τ₁)
@@ -1213,7 +1213,7 @@ theorem SharedSubtype.endLifetimes_killSet {D : DeclCtx} (hD : D.WellFormed)
     SharedSubtype D Δ (Γ.killSet Alpha) τ'₀ τ'₁ :=
   h.endLifetimes hD (EndCtx.of_group hgroup) hw h₀ h₁
 
-theorem Forgettable.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
+private theorem Forgettable.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime}
     (hgroup : IsEndableLftGroup Γ Alpha)
@@ -1223,7 +1223,7 @@ theorem Forgettable.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
     Forgettable D Δ (Γ.killSet Alpha) inside τ' :=
   h.endLifetimesCtx hD (EndCtx.of_group hgroup) hw hend
 
-theorem Forgettable.endLifetimes_top {D : DeclCtx} (hD : D.WellFormed)
+private theorem Forgettable.endLifetimes_top {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime}
     (hgroup : IsEndableLftGroup Γ Alpha)
@@ -1244,7 +1244,7 @@ private def EndingSharedSubtype (D : DeclCtx) (Δ : TyVarCtx) (polarity : Polari
   | .positive => SharedSubtype D Δ Γ regular strong
   | .negative => SharedSubtype D Δ Γ strong regular
 
-theorem Value.StrongEndLifetimes.shape
+private theorem Value.StrongEndLifetimes.shape
     {Alpha : Finset Lifetime} {τ τ' : Value}
     (h : τ.StrongEndLifetimes D Alpha τ') :
     τ'.shape = τ.shape := by

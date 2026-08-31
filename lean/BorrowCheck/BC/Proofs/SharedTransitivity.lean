@@ -20,7 +20,7 @@ namespace BorrowCheck.BC
     are a dead lifetime and a compatibility, and compatibility composes. So they
     are dispatched once, up front, instead of appearing in all 21 partner case
     analyses of `SharedSubtype.trans`. -/
-theorem SharedSubtype.deadRight_comp {D : DeclCtx} (hD : D.WellFormed)
+private theorem SharedSubtype.deadRight_comp {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {a b z : Value} (ha : a.WellFormed D Δ)
     (hbase : SharedSubtype D Δ Γ a b) (h : SharedSubtype D Δ Γ b z)
     (hz : (∃ α τ_p τ_c, z = .mutBorrow α τ_p τ_c ∧ LftDead Γ α) ∨
@@ -67,7 +67,7 @@ def SharedSubtypeV.Comp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Varianc
       SharedSubtype D Δ Γ' w b → SharedSubtype D Δ Γ' w a)
 
 /-- Compose the package on the left of a variance-indexed partner. -/
-theorem SharedSubtypeV.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+private theorem SharedSubtypeV.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {q : Variance} {a b c : Value}
     (h : SharedSubtypeV.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ')
     (g : SharedSubtypeV D Δ Γ' q b c) : SharedSubtypeV D Δ Γ' q a c := by
@@ -79,7 +79,7 @@ theorem SharedSubtypeV.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx
         (h.2.2.2 Variance.le_invariant hΓ g')
 
 /-- Compose the package on the right of a variance-indexed partner. -/
-theorem SharedSubtypeV.Comp.compR {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+private theorem SharedSubtypeV.Comp.compR {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {q : Variance} {a b c : Value}
     (h : SharedSubtypeV.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ')
     (g : SharedSubtypeV D Δ Γ' q c a) : SharedSubtypeV D Δ Γ' q c b := by
@@ -1397,7 +1397,7 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
           fun _ _ _ hΓ h => ih₁.2 _ hΓ (Nat.lt_succ_self _) h⟩
   exact (key h₀ hw₀).1 (sizeOf v₂ + 1) (Ctx.Le.refl Γ) (Nat.lt_succ_self _) h₁
 
-theorem SharedSubtype.botTrans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ_b τ' : Value}
+private theorem SharedSubtype.botTrans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ_b τ' : Value}
     (hD : D.WellFormed) (hw : τ.WellFormed D Δ)
     (hleft : Subtype D Δ Γ τ (.bot τ_b))
     (hright : SharedSubtype D Δ Γ (.bot τ_b) τ') :

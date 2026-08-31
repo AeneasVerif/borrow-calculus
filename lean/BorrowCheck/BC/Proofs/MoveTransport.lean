@@ -42,7 +42,7 @@ private theorem getElem_name_inj {T_d : TypeDecl}
 
 
 /-- Non-relaxed BC: reading a selected-argument conjunction. -/
-theorem Values.isMoveableSel_get {D : DeclCtx} {Δ : TyVarCtx} :
+private theorem Values.isMoveableSel_get {D : DeclCtx} {Δ : TyVarCtx} :
     ∀ {τs : List Value} {C : List Bool} {j : Nat},
       Values.isMoveableSel D Δ τs C → C[j]? = some true →
       ∀ (hj : j < τs.length), τs[j].isMoveable D Δ := by
@@ -64,7 +64,7 @@ theorem Values.isMoveableSel_get {D : DeclCtx} {Δ : TyVarCtx} :
               simpa using ih hsel.2 hC (by simpa using hj)
 
 /-- Non-relaxed BC: reading a pointwise moveability conjunction. -/
-theorem Values.isMoveable_get {D : DeclCtx} {Δ : TyVarCtx} :
+private theorem Values.isMoveable_get {D : DeclCtx} {Δ : TyVarCtx} :
     ∀ {τs : List Value}, Values.isMoveable D Δ τs →
       ∀ i (hi : i < τs.length), τs[i].isMoveable D Δ := by
   intro τs
@@ -78,7 +78,7 @@ theorem Values.isMoveable_get {D : DeclCtx} {Δ : TyVarCtx} :
 
 /-- **Every declared field type of a moveable folded ADT is moveable** (non-relaxed
     analogue of the deleted `TypeDecl.fieldTypes_isMoveableD`). -/
-theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
+private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {T : String} {αs : List (Option Lifetime)}
     {τs : List Value} (hmem : D.Mem T)
     (hlen : τs.length = (D.lookup T).typeVars.length)
@@ -111,7 +111,7 @@ theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
 
 /-- Inverting `Forgettable-Cons`: every field of a forgettable constructor
     application is forgettable. -/
-theorem Forgettable.cons_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Forgettable.cons_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ins : Bool} {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {τs υs : List Value}
     (h : Forgettable D Δ Γ ins (.cons T n αs τs υs)) :

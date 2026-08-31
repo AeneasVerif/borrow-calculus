@@ -54,7 +54,7 @@ inductive Value.DissolveCorr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       Value.DissolveCorr D Δ Γ ℓ₀ v_f v v'
 
 /-- A value satisfying `inner`'s locality premises is fixed by the rewriting. -/
-theorem Value.DissolveCorr.inner_dissolveAt_id
+private theorem Value.DissolveCorr.inner_dissolveAt_id
     {ℓ₀ : LoanId} {v_f v : Value}
     (hloan : ∀ {Q : PathElems} {vis : Bool} {α : Option Lifetime}
       {τ'_f : BC.Value} {τ's : List BC.Value},
@@ -124,7 +124,7 @@ private theorem Values.set_dissolveAt_self {ℓ₀ : LoanId} {v_f : Value}
 /-- Writing, at a path that does not pass strictly through a dissolved cyclic
     mutable borrow, a value whose dissolve image is the dissolve image of what
     was there, does not change the dissolve image of the whole value. -/
-theorem Value.dissolveAt_write_image {ℓ₀ : LoanId} {v_f : Value}
+private theorem Value.dissolveAt_write_image {ℓ₀ : LoanId} {v_f : Value}
     {v new v' : Value} {S : PathElems}
     (hwrite : Write v S new v')
     (himage : ∀ {old : Value}, Read v S old →
@@ -329,7 +329,7 @@ private theorem EnvWrite.dissolveAt_image_outside
 /-- The restored value carries neither half of the dissolved pair, so the
     rewriting fixes it. This is what makes the write at the loan's path an
     image-preserving write. -/
-theorem Env.dissolve_restored_id
+private theorem Env.dissolve_restored_id
     {Ω : Env} {π_b π_l : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
@@ -388,7 +388,7 @@ private theorem Env.dissolve_mid_no_cyclicMutBorrow
 
 /-- **The outer regime.**  A value read outside the dissolved borrow's retained
     value is found again after the dissolve, rewritten by `Value.dissolveAt`. -/
-theorem Env.dissolve_outer_target
+private theorem Env.dissolve_outer_target
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
@@ -643,7 +643,7 @@ private theorem PlaceEval.dissolveCorr_lift
     `PlaceEval.retargetSharedEnv ∘ Value.SharedTransform.placeDeref`: it changes
     the environment **and** the value at once, which is what the dissolve needs
     and what the two-step factorisation cannot express. -/
-theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env}
+private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env}
     {π_b π_l : Path} {vis₀ : Bool} {ℓ₀ : LoanId}
     {β_b α_l : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
     {τs : List BC.Value} {v_c v_f : Value}

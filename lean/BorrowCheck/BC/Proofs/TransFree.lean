@@ -382,7 +382,7 @@ theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       intro _ _ _ _ _ ih ih' _ hΓ; exact .invariant (ih _ hΓ) (ih' _ hΓ)
 
 /-- The `SubtypeVTF` companion of `SubtypeTF.mono`. -/
-theorem SubtypeVTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+private theorem SubtypeVTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {q : Variance} {τ τ' : Value} (hΓΓ' : Ctx.Le Γ Γ')
     (h : SubtypeVTF D Δ Γ q τ τ') : SubtypeVTF D Δ Γ' q τ τ' := by
   cases h with
@@ -393,19 +393,19 @@ theorem SubtypeVTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
 /-! ### Compatibility and well-formedness, routed through soundness -/
 
 /-- Trans-free subtyping implies compatibility (source well formed). -/
-theorem SubtypeTF.toCompat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem SubtypeTF.toCompat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ v₀ v₁)
     (h₀ : v₀.WellFormed D Δ) : Compat D v₀ v₁ :=
   h.toSubtype.toCompat hD h₀
 
 /-- `SubtypeTF.toCompat` read from the target. -/
-theorem SubtypeTF.toCompat_target {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem SubtypeTF.toCompat_target {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ v₀ v₁)
     (h₁ : v₁.WellFormed D Δ) : Compat D v₀ v₁ :=
   h.toSubtype.toCompat_target hD h₁
 
 /-- Trans-free subtyping preserves well-formedness. -/
-theorem SubtypeTF.wellFormed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem SubtypeTF.wellFormed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ v₀ v₁) :
     v₀.WellFormed D Δ ↔ v₁.WellFormed D Δ :=
   h.toSubtype.wellFormed_iff hD
@@ -430,7 +430,7 @@ def SubtypeVTF.Comp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
       SubtypeTF D Δ Γ' w b → SubtypeTF D Δ Γ' w a)
 
 /-- Compose the package on the left of a variance-indexed partner. -/
-theorem SubtypeVTF.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+private theorem SubtypeVTF.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {q : Variance} {a b c : Value}
     (h : SubtypeVTF.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ')
     (g : SubtypeVTF D Δ Γ' q b c) : SubtypeVTF D Δ Γ' q a c := by
@@ -442,7 +442,7 @@ theorem SubtypeVTF.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
         (h.2.2.2 Variance.le_invariant hΓ g')
 
 /-- Compose the package on the right of a variance-indexed partner. -/
-theorem SubtypeVTF.Comp.compR {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+private theorem SubtypeVTF.Comp.compR {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {q : Variance} {a b c : Value}
     (h : SubtypeVTF.Comp D Δ Γ q a b) (hΓ : Ctx.Le Γ Γ')
     (g : SubtypeVTF D Δ Γ' q c a) : SubtypeVTF D Δ Γ' q c b := by
@@ -459,7 +459,7 @@ Trans-free mirrors of the `SubtypeV.*` congruence combinators in
 `BC/Proofs/Variance.lean`. These are the building blocks of the trans-free
 declared-field-type transport `WfVariance.substDeclTF` below. -/
 
-theorem SubtypeVTF.of_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SubtypeVTF.of_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p q : Variance} {τ τ' : Value}
     (hpq : p ≤ q) (h : SubtypeVTF D Δ Γ q τ τ') : SubtypeVTF D Δ Γ p τ τ' := by
   rcases Variance.le_elim hpq with rfl | rfl
@@ -471,7 +471,7 @@ theorem SubtypeVTF.of_le {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         · exact .invariant h₀ h₁
   · exact h
 
-theorem SubtypeVTF.of_reverse {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SubtypeVTF.of_reverse {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {τ τ' : Value}
     (h : SubtypeVTF D Δ Γ p.reverse τ τ') : SubtypeVTF D Δ Γ p τ' τ := by
   cases p
@@ -479,20 +479,20 @@ theorem SubtypeVTF.of_reverse {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   · cases h with | covariant h₀ => exact .contravariant h₀
   · cases h with | invariant h₀ h₁ => exact .invariant h₁ h₀
 
-theorem SubtypeVTF.out_cov {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
+private theorem SubtypeVTF.out_cov {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
     (h : SubtypeVTF D Δ Γ .covariant τ τ') : SubtypeTF D Δ Γ τ τ' := by
   cases h with | covariant h₀ => exact h₀
 
-theorem SubtypeVTF.out_contra {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
+private theorem SubtypeVTF.out_contra {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
     (h : SubtypeVTF D Δ Γ .contravariant τ τ') : SubtypeTF D Δ Γ τ' τ := by
   cases h with | contravariant h₀ => exact h₀
 
-theorem SubtypeVTF.out_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
+private theorem SubtypeVTF.out_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
     (h : SubtypeVTF D Δ Γ .invariant τ τ') :
     SubtypeTF D Δ Γ τ τ' ∧ SubtypeTF D Δ Γ τ' τ := by
   cases h with | invariant h₀ h₁ => exact ⟨h₀, h₁⟩
 
-theorem SubtypeVTF.of_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SubtypeVTF.of_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {τ τ' : Value}
     (h : SubtypeTF D Δ Γ τ τ') (h' : SubtypeTF D Δ Γ τ' τ) :
     SubtypeVTF D Δ Γ p τ τ' := by
@@ -501,18 +501,18 @@ theorem SubtypeVTF.of_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   · exact .contravariant h'
   · exact .invariant h h'
 
-theorem SubtypeVTF.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeVTF.refl_self {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {τ : Value} : SubtypeVTF D Δ Γ p τ τ :=
   SubtypeVTF.of_both (.refl rfl) (.refl rfl)
 
-theorem SubtypeVTF.botV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeVTF.botV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {a b : Value} (hc : Compat D a b) :
     SubtypeVTF D Δ Γ p (.bot a) (.bot b) :=
   SubtypeVTF.of_both
     (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl hc)))
     (.bot rfl rfl (.bot rfl) (Compat.symm (Compat.bot rfl (Compat.symm hc))))
 
-theorem SubtypeVTF.boxV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeVTF.boxV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {τ τ' : Value} (h : SubtypeVTF D Δ Γ p τ τ') :
     SubtypeVTF D Δ Γ p (.box τ) (.box τ') := by
   cases p
@@ -520,7 +520,7 @@ theorem SubtypeVTF.boxV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Varianc
   · exact .contravariant (.box rfl rfl h.out_contra)
   · exact .invariant (.box rfl rfl h.out_inv.1) (.box rfl rfl h.out_inv.2)
 
-theorem SubtypeVTF.tupleV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeVTF.tupleV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {τs τs' : List Value} (hlen : τs.length = τs'.length)
     (h : ∀ i (hi : i < τs.length), SubtypeVTF D Δ Γ p τs[i] τs'[i]) :
     SubtypeVTF D Δ Γ p (.tuple τs) (.tuple τs') := by
@@ -531,7 +531,7 @@ theorem SubtypeVTF.tupleV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Varia
   · exact .invariant (.tuple rfl rfl hlen fun i hi => (h i hi).out_inv.1)
       (.tuple rfl rfl hlen.symm fun i hi => (h i (by omega)).out_inv.2)
 
-theorem SubtypeVTF.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeVTF.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value}
     (hlft : LftComp Γ p α β)
     (hp : SubtypeVTF D Δ Γ p.reverse τ_p τ'_p)
@@ -544,7 +544,7 @@ theorem SubtypeVTF.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : V
       (.mutBorrow rfl rfl hlft.2 hp.out_inv.2 hc.out_inv.1)
       (.mutBorrow rfl rfl hlft.1 hp.out_inv.1 hc.out_inv.2)
 
-theorem SubtypeVTF.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeVTF.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {α β : Option Lifetime} {τ τ' : Value}
     (hlft : LftComp Γ p α β) (h : SharedSubtypeV D Δ Γ p τ τ') :
     SubtypeVTF D Δ Γ p (.shrBorrow α τ) (.shrBorrow β τ') := by
@@ -554,7 +554,7 @@ theorem SubtypeVTF.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : V
   · exact .invariant (.shrBorrow rfl rfl hlft.2 h.out_inv.1)
       (.shrBorrow rfl rfl hlft.1 h.out_inv.2)
 
-theorem SubtypeVTF.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeVTF.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {α β : Option Lifetime} {τ τ' : Value}
     (hlft : LftComp Γ p.reverse α β) (h : SubtypeVTF D Δ Γ p τ τ') :
     SubtypeVTF D Δ Γ p (.mutLoan α τ) (.mutLoan β τ') := by
@@ -564,7 +564,7 @@ theorem SubtypeVTF.mutLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Var
   · exact .invariant (.mutLoan rfl rfl hlft.1 h.out_inv.1)
       (.mutLoan rfl rfl hlft.2 h.out_inv.2)
 
-theorem SubtypeVTF.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeVTF.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {α β : Option Lifetime} {τ τ' : Value}
     (hlft : LftComp Γ p.reverse α β) (h : SubtypeVTF D Δ Γ p τ τ') :
     SubtypeVTF D Δ Γ p (.shrLoan α τ) (.shrLoan β τ') := by
@@ -574,7 +574,7 @@ theorem SubtypeVTF.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Var
   · exact .invariant (.shrLoan rfl rfl hlft.1 h.out_inv.1)
       (.shrLoan rfl rfl hlft.2 h.out_inv.2)
 
-theorem SubtypeVTF.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeVTF.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {U : String} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length),
@@ -601,7 +601,7 @@ theorem SubtypeVTF.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance
         SubtypeVTF.of_reverse (p := (D.lookup U).tyVarVariance j)
           (SubtypeVTF.of_le Variance.le_invariant (hτ j (by omega)))
 
-theorem SubtypeVTF.consV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
+private theorem SubtypeVTF.consV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {U : String} {n : Nat} {αs αs' : List (Option Lifetime)}
     {τs τs' υs υs' : List Value}
     (hadt : SubtypeVTF D Δ Γ p (.adt U αs τs) (.adt U αs' τs'))
@@ -618,7 +618,7 @@ theorem SubtypeVTF.consV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Varian
       (.cons rfl rfl hadt.out_inv.2 hlen.symm fun k hk => (h k (by omega)).out_inv.2)
 
 /-- Equal shapes of two argument lists related pointwise by `SubtypeVTF`. -/
-theorem SubtypeVTF.map_shape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SubtypeVTF.map_shape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {ps : Nat → Variance} {τs τs' : List Value} (hlen : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
       SubtypeVTF D Δ Γ (ps j) τs[j] (τs'[j]'(by omega))) :
@@ -636,7 +636,7 @@ theorem SubtypeVTF.map_shape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 `SubtypeVTF` congruence rule at every node and returning the header
 type-argument premise at a `.var` leaf. It never uses `Subtype-Trans` — no
 composition happens here — so it does not depend on `SubtypeTF.trans`. -/
-theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} {shared : Bool} {p : Variance} {τ : Value}
     (h : WfVariance D shared p T_d τ) :
     ∀ {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
@@ -761,7 +761,7 @@ theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-- `Subtype-Bot` composes onto the right of any base derivation: its
     `Forgettable` premise on the (intermediate) source transports backward along
     the base via `Forgettable.of_subtype`, and its `Compat` premise composes. -/
-theorem SubtypeTF.bot_comp {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SubtypeTF.bot_comp {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {x y τ_b : Value} (hD : D.WellFormed) (hwf : x.WellFormed D Δ)
     (hbase : SubtypeTF D Δ Γ x y) (hf : Forgettable D Δ Γ false y)
     (hc : Compat D τ_b y) : SubtypeTF D Δ Γ x (.bot τ_b) :=
@@ -769,7 +769,7 @@ theorem SubtypeTF.bot_comp {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (Compat.trans hc (hbase.toCompat hD hwf).symm)
 
 /-- `Subtype-MutableBorrow-Dead-Right` composes onto the right of any base. -/
-theorem SubtypeTF.mutBorrowDeadRight_comp {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SubtypeTF.mutBorrowDeadRight_comp {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {x y : Value} {α : Option Lifetime} {τ_p τ_c : Value}
     (hD : D.WellFormed) (hwf : x.WellFormed D Δ) (hbase : SubtypeTF D Δ Γ x y)
     (hdead : LftDead Γ α) (hf : Forgettable D Δ Γ false y)
@@ -779,7 +779,7 @@ theorem SubtypeTF.mutBorrowDeadRight_comp {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     hpc (Compat.trans (hbase.toCompat hD hwf) hc)
 
 /-- `Subtype-SharedBorrow-Dead-Right` composes onto the right of any base. -/
-theorem SubtypeTF.shrBorrowDeadRight_comp {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SubtypeTF.shrBorrowDeadRight_comp {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {x y : Value} {α : Option Lifetime} {τ : Value}
     (hD : D.WellFormed) (hwf : x.WellFormed D Δ) (hbase : SubtypeTF D Δ Γ x y)
     (hdead : LftDead Γ α) (hf : Forgettable D Δ Γ false y)
@@ -789,7 +789,7 @@ theorem SubtypeTF.shrBorrowDeadRight_comp {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
     (Compat.trans (hbase.toCompat hD hwf) hc)
 
 /-- Trans-free positional-to-binder bridge, mirror of `TypeDecl.tyArg_bridge`. -/
-theorem TypeDecl.tyArg_bridgeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem TypeDecl.tyArg_bridgeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup)
     {τs τs' : List Value} (hlen : τs.length = τs'.length)
     (hτ : ∀ j (hj : j < τs.length),
@@ -814,7 +814,7 @@ theorem TypeDecl.tyArg_bridgeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     `TypeDecl.fieldTypes_subtype`, built from `WfVariance.substDeclTF`, so it
     stays entirely trans-free. This is what the `Cons-Adt`/`Adt-Struct`
     first-rule cases of `SubtypeTF.trans` compose with their own field IHs. -/
-theorem TypeDecl.fieldTypes_subtypeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem TypeDecl.fieldTypes_subtypeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T_d : TypeDecl} (hcons : T_d.Consistent) (hvar : T_d.WfVarianceCond D)
     (hctors : T_d.WellFormedCtors D)
     {n : Nat} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
@@ -900,7 +900,7 @@ structure SubstHdrTF (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl
       SubtypeTF D Δ Γ' (tyDTF T_d τs j hj) w → SubtypeTF D Δ Γ' (tyDTF T_d τs' j hj) w
 
 /-- The header's lifetime comparison at binder position `i`. -/
-theorem SubstHdrTF.lftAt {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrTF.lftAt {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {i : Nat} (hi : i < T_d.lifetimes.length) {q : Variance}
@@ -910,7 +910,7 @@ theorem SubstHdrTF.lftAt {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T_d : 
   hdr.shared.lftAt hΓ hi hq
 
 /-- The two instantiations of any well-formed declared type are compatible. -/
-theorem SubstHdrTF.compat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrTF.compat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') {g : Value}
     (hg : g.WellFormed D T_d.boundTyVarCtx) :
@@ -918,7 +918,7 @@ theorem SubstHdrTF.compat {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : Typ
   hdr.shared.compat hg
 
 /-- Either instantiation of a well-formed declared type is well formed. -/
-theorem SubstHdrTF.wfInst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrTF.wfInst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') {g : Value}
     (hg : g.WellFormed D T_d.boundTyVarCtx) :
@@ -926,7 +926,7 @@ theorem SubstHdrTF.wfInst {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : Typ
   hdr.shared.wfInst hg
 
 /-- The second instantiation of a well-formed declared type is well formed. -/
-theorem SubstHdrTF.wfInst' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrTF.wfInst' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') {g : Value}
     (hg : g.WellFormed D T_d.boundTyVarCtx) :
@@ -934,7 +934,7 @@ theorem SubstHdrTF.wfInst' {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : Ty
   hdr.shared.wfInst' hg
 
 /-- The raw variance-indexed type-argument transport at binder position `j`. -/
-theorem SubstHdrTF.tyV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrTF.tyV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') :
     ∀ j (hj : j < T_d.typeVars.length),
@@ -956,7 +956,7 @@ theorem SubstHdrTF.tyV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDe
 /-- The header's own variance transport: the two instantiations of a
     well-varianced declared type are related at the polarity `p`. This is
     `WfVariance.substDeclTF` fed the header premises. -/
-theorem SubstHdrTF.transport {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrTF.transport {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {f : Value} (hf : WfDeclTy D false p T_d f) :
@@ -969,7 +969,7 @@ theorem SubstHdrTF.transport {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T_
 
 /-- The `f = .var a` case of the transport: no recursion, the composed header
     hypotheses are exactly the four statements. -/
-theorem SubstHdrTF.varTrans {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrTF.varTrans {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {a : String} (hf : WfDeclTy D false p T_d (.var a))
@@ -1001,7 +1001,7 @@ theorem SubstHdrTF.varTrans {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T_d
     `SubstHdr.ofPositional`: the four directional transports are supplied at the
     argument positions and lifted to binder positions; out-of-range positions
     receive `.var` on both sides where all four transports are the identity. -/
-theorem SubstHdrTF.ofPositional {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrTF.ofPositional {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d : TypeDecl}
     (hndt : (T_d.typeVars.map TyVarBinder.name).Nodup)
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (shared : SubstHdr D Δ Γ T_d αs αs' τs τs')
@@ -1074,7 +1074,7 @@ theorem SubstHdrTF.ofPositional {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T_d
     `Subtype-Bot`/`-*-Dead-Right`/`-MutableLoan-Right` cases transport their
     `Forgettable` premise with `Forgettable.of_subtype`; `Subtype-SharedBorrow`
     reuses `SharedSubtype.substDeclTrans` on its shared inner. -/
-theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs')
@@ -1933,7 +1933,7 @@ theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellForme
     case needs *shared* ones; those are recovered here from `SharedSubtype.trans`
     (well-formedness of an arbitrary composed endpoint follows from
     `SharedSubtype.wellFormed_iff`). -/
-theorem SharedSubtypeV.Comp.of_wf {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
+private theorem SharedSubtypeV.Comp.of_wf {D : DeclCtx} {Δ : TyVarCtx} (hD : D.WellFormed)
     {Γ : LftCtx} {q : Variance} {a b : Value}
     (hwa : a.WellFormed D Δ) (h : SharedSubtypeV D Δ Γ q a b) :
     SharedSubtypeV.Comp D Δ Γ q a b := by
@@ -1970,7 +1970,7 @@ Modelled on `SharedSubtype.trans`. Structural recursion on the *first*
 derivation via `SubtypeTF.rec`, two motives (compose-left `.1`, compose-right
 `.2`), each generalised over a weakening `Ctx.Le Γ₀ Γ'` and carrying a
 value-size fuel for the partner. -/
-theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
+private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (hD : D.WellFormed) (hw₀ : v₀.WellFormed D Δ)
     (h₀ : SubtypeTF D Δ Γ v₀ v₁) (h₁ : SubtypeTF D Δ Γ v₁ v₂) :
     SubtypeTF D Δ Γ v₀ v₂ := by

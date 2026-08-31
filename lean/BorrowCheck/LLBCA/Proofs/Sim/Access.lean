@@ -62,7 +62,7 @@ theorem hiddenLoan_absurd {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {π : Path}
   · obtain ⟨ℓ, α, τ_f, τs, rfl, -⟩ := hcyc
     exact hclosed.cyclicMutLoan_absurd hnc hread
 
-theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa}
     {τ : BC.Value} {Pi : BC.PathElems}
     (hΓ : LftCtxWellFormed Γ) (hclosed : Env.ClosedCycles Ω)
@@ -301,7 +301,7 @@ theorem access_toBC_mut_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst this
       exact hup
 
-theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
+private theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (h : BC.Access Γ σ P k τ Pi)
     (hal : σ.AllValidLifetimes Γ) :

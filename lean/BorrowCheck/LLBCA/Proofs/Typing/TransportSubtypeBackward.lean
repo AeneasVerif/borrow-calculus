@@ -41,7 +41,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-theorem subtypeSequence.append_one {Δ : TyVarCtx} {Γ : LftCtx} {τ_f τ' : BC.Value}
+private theorem subtypeSequence.append_one {Δ : TyVarCtx} {Γ : LftCtx} {τ_f τ' : BC.Value}
     {τs : List BC.Value}
     (hseq : subtypeSequence D Δ Γ τ_f τs)
     (hsub : BC.Subtype D Δ.toBC Γ (latestFuture τ_f τs) τ') :
@@ -403,7 +403,7 @@ private theorem Values.noHardPending_iff
   | cons head tail ih =>
       simp only [List.cons_append, Values.transportWork, ih, Nat.add_assoc]
 
-theorem Values.transportWork_get_le (vs : List Value) (i : Nat)
+private theorem Values.transportWork_get_le (vs : List Value) (i : Nat)
     (hi : i < vs.length) :
     vs[i].transportWork ≤ Values.transportWork vs := by
   induction vs generalizing i with
@@ -418,7 +418,7 @@ theorem Values.transportWork_get_le (vs : List Value) (i : Nat)
           have hi' : i < vs.length := by simpa using hi
           exact Nat.le_trans (ih i hi') (Nat.le_add_left _ _)
 
-theorem bcListWork_le_tuple (τs : List BC.Value) :
+private theorem bcListWork_le_tuple (τs : List BC.Value) :
     bcListWork τs ≤ bcValueWork (.tuple τs) := by
   induction τs with
   | nil =>
@@ -431,7 +431,7 @@ theorem bcListWork_le_tuple (τs : List BC.Value) :
 /-- A sharper bound than `bcListWork_le_tuple`, without the tuple wrapper's
     constant: it is needed for the ADT cases, whose `transportWork` already
     charges the type-argument lists. -/
-theorem bcListWork_le_sizeOf (τs : List BC.Value) :
+private theorem bcListWork_le_sizeOf (τs : List BC.Value) :
     bcListWork τs ≤ 4 * sizeOf τs := by
   induction τs with
   | nil => simp [bcListWork]
@@ -450,7 +450,7 @@ theorem Values.NoHardPending.get {Alpha : Finset Lifetime}
       | zero => exact h.1
       | succ i => exact ih h.2 i (by simpa using hi)
 
-theorem Values.WellFormed.append_one {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Values.WellFormed.append_one {Δ : TyVarCtx} {Γ : LftCtx}
     {vs : List Value} {v : Value}
     (hvs : Values.WellFormed D Δ Γ vs) (hv : v.WellFormed D Δ Γ) :
     Values.WellFormed D Δ Γ (vs ++ [v]) := by
@@ -458,7 +458,7 @@ theorem Values.WellFormed.append_one {Δ : TyVarCtx} {Γ : LftCtx}
   | nil => exact ⟨hv, trivial⟩
   | cons head tail ih => exact ⟨hvs.1, ih hvs.2⟩
 
-theorem Values.AllValidLifetimes.append_one {Γ : LftCtx}
+private theorem Values.AllValidLifetimes.append_one {Γ : LftCtx}
     {vs : List Value} {v : Value}
     (hvs : Values.AllValidLifetimes Γ vs)
     (hv : v.AllValidLifetimes Γ) :
@@ -467,7 +467,7 @@ theorem Values.AllValidLifetimes.append_one {Γ : LftCtx}
   | nil => exact ⟨hv, trivial⟩
   | cons head tail ih => exact ⟨hvs.1, ih hvs.2⟩
 
-theorem Values.NoHardPending.append_one {Alpha : Finset Lifetime}
+private theorem Values.NoHardPending.append_one {Alpha : Finset Lifetime}
     {vs : List Value} {v : Value}
     (hvs : Values.NoHardPending Alpha vs)
     (hv : v.NoHardPending Alpha) :
@@ -520,7 +520,7 @@ private theorem loanSet_get_subset_tuple (vs : List Value)
 
 /-- LLBCα subtyping is antitone in the set of loan identifiers reserved by
     the surrounding value. -/
-theorem Subtype.antiLoanSet {Δ : TyVarCtx} {Γ : LftCtx} {Λ Λ' : Finset LoanId}
+private theorem Subtype.antiLoanSet {Δ : TyVarCtx} {Γ : LftCtx} {Λ Λ' : Finset LoanId}
     {v v' : Value}
     (hΛ : Λ ⊆ Λ')
     (hsub : Subtype D Δ Γ Λ' v v') :
@@ -2874,7 +2874,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
     recurses on the **trans-free** mirror `BC.SubtypeTF` obtained from the
     incoming `BC.Subtype` by `Subtype.toTransFree` (cut elimination), so the
     measure can be the target-type-based `transportWork + bcValueWork τ'`. -/
-theorem transportSubtypeBackward {Δ : TyVarCtx}
+private theorem transportSubtypeBackward {Δ : TyVarCtx}
     {Γ Γ' : LftCtx} {Λ : Finset LoanId} {v : Value} {τ τ' : BC.Value}
     (hD : D.WellFormed)
     (hΓ : LftCtxWellFormed Γ)

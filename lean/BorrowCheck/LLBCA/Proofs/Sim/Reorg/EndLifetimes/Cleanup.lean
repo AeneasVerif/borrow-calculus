@@ -386,7 +386,7 @@ theorem DirectSimpleEnd.allValid
     borrow, so it cannot create a hard obligation. This is what lets
     `Env.ReorgInvariant.end_virtualMutLoan` follow its hard step by a local
     cleanup run without losing the strict `Env.hardCount` decrease. -/
-theorem DirectSimpleEnd.hardCount_le
+private theorem DirectSimpleEnd.hardCount_le
     {Γ : BC.LftCtx} {Alpha Alpha' : Finset Lifetime}
     {Ω Ω' : Env}
     (h : DirectSimpleEnd Γ Alpha Ω Ω') :
@@ -466,7 +466,7 @@ theorem SimpleReorgEnd.toReorgEnd {Δ : TyVarCtx}
   | tail hsteps hstep ih =>
       exact ih.trans (.single hstep.toDirect)
 
-theorem Env.simpleEndStep
+private theorem Env.simpleEndStep
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env}
     (hall : Env.AllValidLifetimes Γ Ω)

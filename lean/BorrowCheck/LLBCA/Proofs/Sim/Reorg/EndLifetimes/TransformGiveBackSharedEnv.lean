@@ -38,7 +38,7 @@ structure Env.SharedTransform
       EnvRead Ω' π' (.cyclicMutBorrow ℓ β τ'_p τ'_c v'_c) ∧
       Value.SharedTransform D Δ Γ v_c v'_c
 
-theorem Env.SharedTransform.refl {Δ : TyVarCtx}
+private theorem Env.SharedTransform.refl {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormed D Δ Γ Ω) :
     Env.SharedTransform D Δ Γ Ω Ω := {
@@ -57,7 +57,7 @@ theorem Env.SharedTransform.refl {Δ : TyVarCtx}
         (hread.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))⟩
 }
 
-theorem Env.SharedTransform.trans (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem Env.SharedTransform.trans (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω₀ Ω₁ Ω₂ : Env}
     (hwf₀ : Env.WellFormed D Δ Γ Ω₀)
     (h₀₁ : Env.SharedTransform D Δ Γ Ω₀ Ω₁)
@@ -483,7 +483,7 @@ def Env.AllShrBorrowFixedLive
     EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
     BC.LftLive Γ α₀
 
-theorem PlaceEval.retargetSharedEnv {Δ : TyVarCtx}
+private theorem PlaceEval.retargetSharedEnv {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hΓ : LftCtxWellFormed Γ)
     (hwf : Env.WellFormed D Δ Γ Ω)

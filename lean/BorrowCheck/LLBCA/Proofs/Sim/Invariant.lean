@@ -191,7 +191,7 @@ structure Env.WellFormedAndLive (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- All lifetimes stored in the environment are valid. -/
   allLive : Env.AllValidLifetimes Γ Ω
 
-theorem Env.virtualBottomForgettable_of_bindingsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
+private theorem Env.virtualBottomForgettable_of_bindingsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ)
     {π : Path} {v : Value} {τ : BC.Value}
@@ -204,7 +204,7 @@ theorem Env.virtualBottomForgettable_of_bindingsWf {D : BC.DeclCtx} {Δ : TyVarC
       rw [hv] at hroot
       exact (hroot.read hr).1
 
-theorem Env.WellFormed.virtualBottomForgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
+private theorem Env.WellFormed.virtualBottomForgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (h : Env.WellFormed D Δ Γ Ω)
     {π : Path} {v : Value} {τ : BC.Value}
     (hread : EnvRead Ω π (.bot (some v) τ)) :
@@ -217,7 +217,7 @@ def Env.AnonDroppable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) 
   ∀ {b : TypedBinder} {v : Value}, (b, v) ∈ Ω.bindings → b.binder = .anon →
     Forgettable D Δ Γ false v
 
-theorem Value.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
+private theorem Value.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} (hwf : v.WellFormed D Δ Γ) :
     ∀ {P : PathElems} {α₀ α : Lifetime} {w : Value}
       {τ_f : BC.Value} {τs : List BC.Value},
@@ -227,7 +227,7 @@ theorem Value.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
   have htarget := hwf.read hread
   exact ⟨htarget.2.1, htarget.2.2.2.1⟩
 
-theorem Value.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
+private theorem Value.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} (hwf : v.WellFormed D Δ Γ)
     {P : PathElems} {α₀ α : Lifetime} {w : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -235,7 +235,7 @@ theorem Value.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
     HasType D Δ (Γ.kill (some α₀)) w τ_f := by
   exact (hwf.read hread).2.2.1
 
-theorem Env.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
+private theorem Env.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed D Δ Γ)
     {π : Path} {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -248,7 +248,7 @@ theorem Env.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hvalue] at hroot
       exact hroot.vmlLinked hinner
 
-theorem Env.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
+private theorem Env.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed D Δ Γ)
     {π : Path} {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value}

@@ -297,7 +297,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
             exact ⟨hall p (Or.inl rfl),
               ih.mpr (fun q hq => hall q (Or.inr hq))⟩
 
-theorem Value.noLifetimeFor_noHardPending
+private theorem Value.noLifetimeFor_noHardPending
     {Alpha : Finset Lifetime} :
     ∀ {v : Value}, v.noLifetimeFor Alpha →
       v.NoHardPending Alpha := by
@@ -465,7 +465,7 @@ def Value.PendingHead.InnerFree
   | .virtualMutLoan _ _ v _ _ => v.pendingCount Alpha = 0
   | _ => True
 
-theorem Value.pendingCount_pos_ready_read
+private theorem Value.pendingCount_pos_ready_read
     {Alpha : Finset Lifetime} :
     ∀ {v : Value}, 0 < v.pendingCount Alpha →
       ∃ Q r, Read v Q r ∧ r.PendingHead Alpha ∧
@@ -877,7 +877,7 @@ private theorem Write.pendingCount_balance
         (Alpha := Alpha) (new := replacement) hlookup
       omega
 
-theorem Value.pendingCount_write_lt
+private theorem Value.pendingCount_write_lt
     {Alpha : Finset Lifetime}
     {v old new out : Value} {P : PathElems}
     (hread : Read v P old)

@@ -150,7 +150,7 @@ private theorem Env.closedCycles_header_write
   exact ⟨π_b, β', τ'_p, τ'_c, v'_c, hborrow', hprefix⟩
 
 /-- **W9a** — one simple-end step preserves `Env.ClosedCycles`. -/
-theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env}
     (hclosed : Ω.ClosedCycles)
     (hstep : DirectSimpleEnd Γ Alpha Ω Ω') :

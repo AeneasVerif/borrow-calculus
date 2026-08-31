@@ -31,7 +31,7 @@ private theorem bindingsToBC_mem_named
                 simp only [List.mem_cons]
                 exact Or.inr (ih hmem)
 
-theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
+private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)

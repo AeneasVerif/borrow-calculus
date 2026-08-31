@@ -19,7 +19,7 @@ lookup whose default is the empty lifetime, which `endLifetime` fixes. So
 instantiating a declared type and *then* ending `Alpha` gives exactly the same
 result as ending the arguments first — which is what `End-Adt`/`End-Cons` do. -/
 
-theorem TypeDecl.lftArg_endLftArgs {T_d : TypeDecl} {Alpha : Finset Lifetime}
+private theorem TypeDecl.lftArg_endLftArgs {T_d : TypeDecl} {Alpha : Finset Lifetime}
     {αs : List (Option Lifetime)} {α : Lifetime} :
     endLifetime Alpha (T_d.lftArg αs α) =
       T_d.lftArg (endLftArgs Alpha αs) α :=
@@ -42,7 +42,7 @@ theorem AdtLftForgettable.endLifetimes {D : DeclCtx} {Γ Γ' : LftCtx}
 /-- Instantiating a *declared* type commutes with ending `Alpha`: the lifetime
     arguments are ended pointwise and the type arguments are ended by the
     hypothesis. -/
-theorem Value.substDecl_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
+private theorem Value.substDecl_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
     {Alpha : Finset Lifetime}
     {αs : List (Option Lifetime)} {τs τs' : List Value}
     (hok : SubstWfOk D T_d Δ τs τs')

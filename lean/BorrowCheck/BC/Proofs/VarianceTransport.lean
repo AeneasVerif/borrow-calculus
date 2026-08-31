@@ -38,7 +38,7 @@ variable {D : DeclCtx} {Δ : TyVarCtx}
 /-- **`WfVariance` is antitone in the polarity.**  Every side condition has the
     shape `<polarity expression> ≤ <declared variance>`, and each polarity
     expression is monotone, so weakening the polarity only weakens the demands. -/
-theorem WfVariance.of_le {shared : Bool} {T_d : TypeDecl} {q : Variance} :
+private theorem WfVariance.of_le {shared : Bool} {T_d : TypeDecl} {q : Variance} :
     ∀ {τ : Value}, WfVariance D shared q T_d τ →
       ∀ {p : Variance}, p ≤ q → WfVariance D shared p T_d τ := by
   intro τ h
@@ -74,7 +74,7 @@ theorem WfVariance.of_le {shared : Bool} {T_d : TypeDecl} {q : Variance} :
     `WfVariance-SharedLoan-Regular` is reproduced at `true` by
     `WfVariance-SharedLoan-Shared`, whose lifetime premise is simply absent. The
     `mutBorrow` promise premise becomes vacuous at `true`. -/
-theorem WfVariance.shared_mono {T_d : TypeDecl} {p : Variance} {sh : Bool} :
+private theorem WfVariance.shared_mono {T_d : TypeDecl} {p : Variance} {sh : Bool} :
     ∀ {τ : Value}, WfVariance D sh p T_d τ → WfVariance D true p T_d τ := by
   intro τ h
   induction h with
@@ -93,7 +93,7 @@ theorem WfVariance.shared_mono {T_d : TypeDecl} {p : Variance} {sh : Bool} :
   | bot heq => exact .bot heq
 
 /-- A `shared = false` derivation is available at any flag. -/
-theorem WfVariance.any_flag {T_d : TypeDecl} {p : Variance} {τ : Value}
+private theorem WfVariance.any_flag {T_d : TypeDecl} {p : Variance} {τ : Value}
     (h : WfVariance D false p T_d τ) : ∀ {sh : Bool}, WfVariance D sh p T_d τ := by
   intro sh
   cases sh with
@@ -236,20 +236,20 @@ shapes `substDeclTrans` meets. Everything is at `shared = true`, which kills
 `WfVariance-SharedLoan-Regular` and makes the `mutBorrow` promise premise vacuous
 — exactly matching `SharedSubtype`, whose borrow promise is `Compat` only. -/
 
-theorem WfVariance.box_inv {shared p} {T_d : TypeDecl} {g : Value}
+private theorem WfVariance.box_inv {shared p} {T_d : TypeDecl} {g : Value}
     (h : WfVariance D shared p T_d (.box g)) : WfVariance D shared p T_d g := by
   cases h with
   | box heq h => injection heq with hg; exact hg ▸ h
   | _ => simp only [reduceCtorEq] at *
 
-theorem WfVariance.tuple_inv {shared p} {T_d : TypeDecl} {gs : List Value}
+private theorem WfVariance.tuple_inv {shared p} {T_d : TypeDecl} {gs : List Value}
     (h : WfVariance D shared p T_d (.tuple gs)) :
     ∀ i (hi : i < gs.length), WfVariance D shared p T_d gs[i] := by
   cases h with
   | tuple heq h => injection heq with hg; subst hg; exact h
   | _ => simp only [reduceCtorEq] at *
 
-theorem WfVariance.mutBorrow_inv {shared p} {T_d : TypeDecl}
+private theorem WfVariance.mutBorrow_inv {shared p} {T_d : TypeDecl}
     {α : Option Lifetime} {gp gc : Value}
     (h : WfVariance D shared p T_d (.mutBorrow α gp gc)) :
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
@@ -261,7 +261,7 @@ theorem WfVariance.mutBorrow_inv {shared p} {T_d : TypeDecl}
       exact ⟨_, hi, by rw [hα, hname], hle, hc ▸ h⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem WfVariance.shrBorrow_inv {shared p} {T_d : TypeDecl}
+private theorem WfVariance.shrBorrow_inv {shared p} {T_d : TypeDecl}
     {α : Option Lifetime} {g : Value}
     (h : WfVariance D shared p T_d (.shrBorrow α g)) :
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
@@ -273,7 +273,7 @@ theorem WfVariance.shrBorrow_inv {shared p} {T_d : TypeDecl}
       exact ⟨_, hi, by rw [hα, hname], hle, hg ▸ h⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem WfVariance.mutLoan_inv {shared p} {T_d : TypeDecl}
+private theorem WfVariance.mutLoan_inv {shared p} {T_d : TypeDecl}
     {α : Option Lifetime} {g : Value}
     (h : WfVariance D shared p T_d (.mutLoan α g)) :
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
@@ -286,7 +286,7 @@ theorem WfVariance.mutLoan_inv {shared p} {T_d : TypeDecl}
   | _ => simp only [reduceCtorEq] at *
 
 /-- At `shared = true` a shared loan carries no lifetime condition at all. -/
-theorem WfVariance.shrLoan_inv {p} {T_d : TypeDecl}
+private theorem WfVariance.shrLoan_inv {p} {T_d : TypeDecl}
     {α : Option Lifetime} {g : Value}
     (h : WfVariance D true p T_d (.shrLoan α g)) : WfVariance D true p T_d g := by
   cases h with
@@ -298,7 +298,7 @@ theorem WfVariance.shrLoan_inv {p} {T_d : TypeDecl}
     shared calculus's borrow promise is a `Compat` and the condition is
     vacuous there; `Subtype-MutableBorrow` has a real contravariant premise and
     needs it. -/
-theorem WfVariance.mutBorrow_inv_promise {p} {T_d : TypeDecl}
+private theorem WfVariance.mutBorrow_inv_promise {p} {T_d : TypeDecl}
     {α : Option Lifetime} {gp gc : Value}
     (h : WfVariance D false p T_d (.mutBorrow α gp gc)) :
     WfVariance D false p.reverse T_d gp := by
@@ -310,7 +310,7 @@ theorem WfVariance.mutBorrow_inv_promise {p} {T_d : TypeDecl}
 
 /-- At `shared = false` a shared loan carries the same lifetime condition as a
     mutable loan. -/
-theorem WfVariance.shrLoanRegular_inv {p} {T_d : TypeDecl}
+private theorem WfVariance.shrLoanRegular_inv {p} {T_d : TypeDecl}
     {α : Option Lifetime} {g : Value}
     (h : WfVariance D false p T_d (.shrLoan α g)) :
     ∃ i, ∃ hi : i < T_d.lifetimes.length,
@@ -322,7 +322,7 @@ theorem WfVariance.shrLoanRegular_inv {p} {T_d : TypeDecl}
       exact ⟨_, hi, by rw [hα, hname], hle, hg ▸ h⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem WfVariance.adt_inv {shared p} {T_d : TypeDecl} {U : String}
+private theorem WfVariance.adt_inv {shared p} {T_d : TypeDecl} {U : String}
     {cs : List (Option Lifetime)} {gs : List Value}
     (h : WfVariance D shared p T_d (.adt U cs gs)) :
     cs.length = (D.lookup U).lifetimes.length ∧
@@ -339,7 +339,7 @@ theorem WfVariance.adt_inv {shared p} {T_d : TypeDecl} {U : String}
       exact ⟨hlα, hl, hlτ, hg⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem WfVariance.cons_inv {shared p} {T_d : TypeDecl} {U : String} {n : Nat}
+private theorem WfVariance.cons_inv {shared p} {T_d : TypeDecl} {U : String} {n : Nat}
     {cs : List (Option Lifetime)} {gs ws : List Value}
     (h : WfVariance D shared p T_d (.cons U n cs gs ws)) :
     WfVariance D shared p T_d (.adt U cs gs) ∧
@@ -369,7 +369,7 @@ theorem WfDeclTy.tuple_inv {shared p} {T_d : TypeDecl} {gs : List Value}
 
 /-- The promise side of a mutable borrow is not *varianced* at `shared = true`,
     but it is still well formed — which is all the `Compat` premises need. -/
-theorem WfDeclTy.promise_wf {shared p} {T_d : TypeDecl} {α : Option Lifetime}
+private theorem WfDeclTy.promise_wf {shared p} {T_d : TypeDecl} {α : Option Lifetime}
     {gp gc : Value} (h : WfDeclTy D shared p T_d (.mutBorrow α gp gc)) :
     gp.WellFormed D T_d.boundTyVarCtx :=
   (Value.WellFormed.mutBorrow_iff.mp h.wf).2.1
@@ -401,7 +401,7 @@ theorem WfDeclTy.mutLoan_inv {shared p} {T_d : TypeDecl}
   obtain ⟨i, hi, hα, hle, hg⟩ := h.variance.mutLoan_inv
   exact ⟨i, hi, hα, hle, ⟨hg, Value.WellFormed.mutLoan_iff.mp h.wf⟩⟩
 
-theorem WfDeclTy.shrLoan_inv {p} {T_d : TypeDecl} {α : Option Lifetime} {g : Value}
+private theorem WfDeclTy.shrLoan_inv {p} {T_d : TypeDecl} {α : Option Lifetime} {g : Value}
     (h : WfDeclTy D true p T_d (.shrLoan α g)) : WfDeclTy D true p T_d g :=
   ⟨h.variance.shrLoan_inv, Value.WellFormed.shrLoan_iff.mp h.wf⟩
 
@@ -444,12 +444,12 @@ theorem WfDeclTy.cons_inv {shared p} {T_d : TypeDecl} {U : String} {n : Nat}
   exact ⟨⟨ha, hadt⟩, fun k hk => ⟨hw k hk, hυ ws[k] (List.getElem_mem hk)⟩⟩
 
 /-- The `shared = true` weakening, lifted to the bundle. -/
-theorem WfDeclTy.shared_mono {shared p} {T_d : TypeDecl} {f : Value}
+private theorem WfDeclTy.shared_mono {shared p} {T_d : TypeDecl} {f : Value}
     (h : WfDeclTy D shared p T_d f) : WfDeclTy D true p T_d f :=
   ⟨h.variance.shared_mono, h.wf⟩
 
 /-- A lifetime bound by `U_d` is the name of one of `U_d`'s binders. -/
-theorem TypeDecl.exists_binder_of_mem_boundLifetimes {U_d : TypeDecl} {α : Lifetime}
+private theorem TypeDecl.exists_binder_of_mem_boundLifetimes {U_d : TypeDecl} {α : Lifetime}
     (hα : α ∈ U_d.boundLifetimes) :
     ∃ i, ∃ _ : i < U_d.lifetimes.length, (U_d.lifetimes[i]).name = α := by
   simp only [TypeDecl.boundLifetimes, List.mem_toFinset, List.mem_map] at hα
@@ -468,7 +468,7 @@ theorem TypeDecl.exists_binder_of_mem_boundLifetimes {U_d : TypeDecl} {α : Life
 
     The conclusion is always at `shared = true`; a `false` premise is absorbed
     because a shared loan needs no lifetime condition at `true`. -/
-theorem WfVariance.substDecl_wf {T_d U_d : TypeDecl} {p : Variance} {U : String}
+private theorem WfVariance.substDecl_wf {T_d U_d : TypeDecl} {p : Variance} {U : String}
     {βs : List (Option Lifetime)} {υs : List Value}
     (hU : D.lookup U = U_d)
     (hnd : (U_d.lifetimes.map LftBinder.name).Nodup)
@@ -626,7 +626,7 @@ theorem WfVariance.substDecl_wf {T_d U_d : TypeDecl} {p : Variance} {U : String}
       exact .bot rfl
 
 
-theorem WfVariance.substDecl_wf_gen {T_d U_d : TypeDecl} {p : Variance} {U : String}
+private theorem WfVariance.substDecl_wf_gen {T_d U_d : TypeDecl} {p : Variance} {U : String}
     {βs : List (Option Lifetime)} {υs : List Value}
     (hU : D.lookup U = U_d)
     (hnd : (U_d.lifetimes.map LftBinder.name).Nodup)
@@ -832,7 +832,7 @@ theorem DeclCtx.WellFormed.lookup_nodup (hD : D.WellFormed) (U : String) :
     the first conjunct of `TypeDecl.Consistent`, and it is what
     `WfVariance.substDecl_wf` needs, since `WfVariance-SharedLoan-Shared` imposes
     no condition of its own on a shared loan's lifetime. -/
-theorem DeclCtx.WellFormed.ctor_field_bound (hD : D.WellFormed) (U : String) (n : Nat)
+private theorem DeclCtx.WellFormed.ctor_field_bound (hD : D.WellFormed) (U : String) (n : Nat)
     {τ : Value} (hτ : τ ∈ ((D.lookup U).ctor n).fields) :
     ∀ a ∈ τ.allLifetimes, a ∈ (D.lookup U).boundLifetimes := by
   by_cases hmem : D.Mem U
@@ -854,7 +854,7 @@ theorem DeclCtx.WellFormed.ctor_field_bound (hD : D.WellFormed) (U : String) (n 
 /-- **An instantiated field type inherits the variance of the ADT it comes from.**
     This is `WfVariance.substDecl_wf` at the declared field types, and it is what
     `substDeclTrans` needs in its `Cons-Adt` and `Adt-Struct` cases. -/
-theorem WfVariance.fieldType_wf (hD : D.WellFormed) {T_d : TypeDecl} {p : Variance}
+private theorem WfVariance.fieldType_wf (hD : D.WellFormed) {T_d : TypeDecl} {p : Variance}
     {U : String} {βs : List (Option Lifetime)} {υs : List Value}
     (hadt : WfVariance D true p T_d (.adt U βs υs)) {n k : Nat}
     (hk : k < ((D.lookup U).fieldTypes n βs υs).length) :
@@ -870,7 +870,7 @@ theorem WfVariance.fieldType_wf (hD : D.WellFormed) {T_d : TypeDecl} {p : Varian
 /-- The `shared = false` companion of `fieldType_wf`, for the full subtyping
     transport. No `shared_mono` is needed: `ctor_wfVariance` already delivers a
     `false` derivation. -/
-theorem WfVariance.fieldType_wf_false (hD : D.WellFormed) {T_d : TypeDecl} {p : Variance}
+private theorem WfVariance.fieldType_wf_false (hD : D.WellFormed) {T_d : TypeDecl} {p : Variance}
     {U : String} {βs : List (Option Lifetime)} {υs : List Value}
     (hadt : WfVariance D false p T_d (.adt U βs υs)) {n k : Nat}
     (hk : k < ((D.lookup U).fieldTypes n βs υs).length) :
@@ -885,7 +885,7 @@ theorem WfVariance.fieldType_wf_false (hD : D.WellFormed) {T_d : TypeDecl} {p : 
 
 /-- The bundled companion of `WfVariance.fieldType_wf`: an instantiated field
     type is well formed at `T_d`'s binders because the ADT it comes from is. -/
-theorem WfDeclTy.fieldType (hD : D.WellFormed) {shared : Bool} {T_d : TypeDecl}
+private theorem WfDeclTy.fieldType (hD : D.WellFormed) {shared : Bool} {T_d : TypeDecl}
     {p : Variance} {U : String} {βs : List (Option Lifetime)} {υs : List Value}
     (hadt : WfDeclTy D shared p T_d (.adt U βs υs)) {n k : Nat}
     (hk : k < ((D.lookup U).fieldTypes n βs υs).length) :
@@ -1009,7 +1009,7 @@ theorem SubstHdr.ofPositional {Γ : LftCtx} {T_d : TypeDecl}
     the composed header hypotheses are exactly the four statements, and the
     `WfVariance-Var` premise `p ≤ variance` upgrades the polarity side condition
     to the declared variance the header is stated at. -/
-theorem SubstHdr.varTrans {Γ Γ' : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdr.varTrans {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdr D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {a : String} (hf : WfDeclTy D true p T_d (.var a))

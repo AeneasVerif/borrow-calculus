@@ -245,7 +245,7 @@ end
 
 /-- An element of a list of naturals is at most the list's sum: the premise
     indices of a rule with a list of premises are each below the conclusion's. -/
-theorem Values.Nat.getElem_le_sum (ns : List Nat) (i : Nat) (hi : i < ns.length) :
+private theorem Values.Nat.getElem_le_sum (ns : List Nat) (i : Nat) (hi : i < ns.length) :
     ns[i] ≤ ns.sum := by
   induction ns generalizing i with
   | nil => simp at hi
@@ -309,7 +309,7 @@ decreasing_by
           (Values.Nat.getElem_le_sum _ _ (by omega)) (by omega)
 
 /-- A sized variance-indexed derivation is a derivation. -/
-theorem SubtypeVH.toSubtypeV {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SubtypeVH.toSubtypeV {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {q : Variance} {τ τ' : Value} (h : SubtypeVH D Δ n Γ q τ τ') :
     SubtypeV D Δ Γ q τ τ' := by
   cases h with
@@ -385,7 +385,7 @@ decreasing_by
           (Values.Nat.getElem_le_sum _ _ (by omega)) (by omega)
 
 /-- The `SubtypeVH` companion of `SubtypeH.mono`. -/
-theorem SubtypeVH.mono {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
+private theorem SubtypeVH.mono {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     {q : Variance} {τ τ' : Value} (hΓΓ' : Ctx.Le Γ Γ')
     (h : SubtypeVH D Δ n Γ q τ τ') : SubtypeVH D Δ n Γ' q τ τ' := by
   cases h with
@@ -408,7 +408,7 @@ than read off. -/
 /-- Collect a pointwise existential over an index range into a single list of
     witnesses. This is what the rules with a list of premises need: each
     premise supplies its own index, and the conclusion sums them. -/
-theorem Values.exists_natList (k : Nat) (P : Nat → Nat → Prop)
+private theorem Values.exists_natList (k : Nat) (P : Nat → Nat → Prop)
     (h : ∀ i, i < k → ∃ n, P i n) :
     ∃ ns : List Nat, ∃ hlen : ns.length = k,
       ∀ i (hi : i < k), P i (ns[i]'(by omega)) := by
@@ -434,7 +434,7 @@ theorem Values.exists_natList (k : Nat) (P : Nat → Nat → Prop)
         exact hn
 
 /-- A reflexive sized derivation is reflexive at any variance. -/
-theorem SubtypeVH.of_refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SubtypeVH.of_refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {τ : Value} {n : Nat} (h : SubtypeH D Δ n Γ τ τ) :
     ∃ m, SubtypeVH D Δ m Γ p τ τ := by
   cases p with
@@ -455,7 +455,7 @@ axiom, `τ ≤ τ` would cost one node however large `τ` is, so two derivations
 differing only in the types stored inside a `⊥` could have wildly different
 sizes — and `SubtypeH.killRel`, which has to swap exactly those, could not
 preserve the index. -/
-theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+private theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     ∀ v : Value, ∃ n, SubtypeH D Δ n Γ v v := by
   intro v
   induction v using Value.induct with
@@ -517,7 +517,7 @@ theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
 /-- **Every derivation has a size.**  Together with `SubtypeH.toSubtype` this
     makes `SubtypeH` an exact stand-in for `Subtype` in proofs that need to
     recurse on a measured derivation. -/
-theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {v₀ v₁ : Value} (h : Subtype D Δ Γ v₀ v₁) :
     ∃ n, SubtypeH D Δ n Γ v₀ v₁ := by
   refine Subtype.rec
@@ -661,7 +661,7 @@ theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; trivial
 
 /-- The `SubtypeV` companion of `Subtype.exists_sized`. -/
-theorem SubtypeV.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SubtypeV.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {q : Variance} {τ τ' : Value} (h : SubtypeV D Δ Γ q τ τ') :
     ∃ n, SubtypeVH D Δ n Γ q τ τ' := by
   cases h with

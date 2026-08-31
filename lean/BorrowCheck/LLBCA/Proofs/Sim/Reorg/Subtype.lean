@@ -12,7 +12,7 @@ theorem Path.disjoint_of_pos_ne {π π' : Path}
   exact ⟨fun hprefix => h hprefix.1,
     fun hprefix => h hprefix.1.symm⟩
 
-theorem Path.disjoint_of_projs {i : Nat}
+private theorem Path.disjoint_of_projs {i : Nat}
     {P Q : PathElems} (h : PathElems.Disjoint P Q) :
     Path.Disjoint ⟨i, P⟩ ⟨i, Q⟩ := by
   exact ⟨fun hprefix => h.1 hprefix.2,
@@ -47,7 +47,7 @@ private theorem EnvRead.projs_comparable_of_branches
           exact hinner.comparable_of_branches_comparable
             hinner' hbranches
 
-theorem Path.disjoint_of_transport
+private theorem Path.disjoint_of_transport
     {Ω : Env} {π π' ρ ρ' : Path} {v v' : Value}
     (hdisjoint : Path.Disjoint π π')
     (hread : EnvRead Ω π v) (hread' : EnvRead Ω π' v')
@@ -391,7 +391,7 @@ theorem EnvRead.cyclicMutBorrow_paths_eq_of_trace
     borrow in the same binding lies *inside* that borrow, behind its `cycle`
     step. This is a general fact about paths: the loan is a leaf and the only
     way out of the borrow is `cycle`. -/
-theorem EnvRead.cyclicMutBorrow_contains_of_branches_prefix
+private theorem EnvRead.cyclicMutBorrow_contains_of_branches_prefix
     {Ω : Env} {π_b π_l : Path} {ℓ ℓ' : LoanId} {vis : Bool}
     {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
     {v_c : Value}
@@ -437,7 +437,7 @@ theorem EnvRead.cyclicMutBorrow_contains_of_branches_prefix
             have := Read.det hsuffixRead (Read.base rfl rfl)
             simp at this
 
-theorem Subtype.forall₂_refl {Δ : TyVarCtx} {Γ : BC.LftCtx} (Λ : Finset LoanId) :
+private theorem Subtype.forall₂_refl {Δ : TyVarCtx} {Γ : BC.LftCtx} (Λ : Finset LoanId) :
     ∀ bindings : List (TypedBinder × Value),
       List.Forall₂
         (fun p p' => p.1 = p'.1 ∧ Subtype D Δ Γ Λ p.2 p'.2)
@@ -446,7 +446,7 @@ theorem Subtype.forall₂_refl {Δ : TyVarCtx} {Γ : BC.LftCtx} (Λ : Finset Loa
   | _ :: bindings =>
       .cons ⟨rfl, .refl rfl⟩ (Subtype.forall₂_refl Λ bindings)
 
-theorem EnvSubtype.update {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+private theorem EnvSubtype.update {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {i : Nat} {b : TypedBinder} {v out : Value}
     (hget : Ω.bindings[i]? = some (b, v))
     (hsub : Subtype D Δ Γ Ω.loanSet v out) :
@@ -918,7 +918,7 @@ private theorem Env.bindingLoanSet_subset
     List.mem_toFinset] at hℓ ⊢
   exact List.mem_flatMap.mpr ⟨p, hp, hℓ⟩
 
-theorem RetargetedBindings.envSharedLoanUnique {Δ : TyVarCtx}
+private theorem RetargetedBindings.envSharedLoanUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (h : RetargetedBindings D Δ Γ Ω Ω.loanSet
@@ -1055,7 +1055,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
                     (x, τ') :: targets
                   rw [hto_out.toBC_eq, hto_tail]⟩
 
-theorem Env.exists_retargeted {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Env.exists_retargeted {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
@@ -1210,7 +1210,7 @@ private theorem BindingRetargets.getElem?_source {Δ : TyVarCtx}
             simp only [List.getElem?_cons_succ]
             exact htarget, hrel⟩
 
-theorem BindingRetargets.envRead_mutLoan_target (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem BindingRetargets.envRead_mutLoan_target (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwfΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -1247,7 +1247,7 @@ theorem BindingRetargets.envRead_mutLoan_target (hD : D.WellFormed) {Δ : TyVarC
         EnvRead.base htargetLook htarget, rfl,
         hbranches, hle, hsub⟩
 
-theorem BindingRetargets.envRead_mutLoan_origin (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem BindingRetargets.envRead_mutLoan_origin (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwfΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -1283,7 +1283,7 @@ theorem BindingRetargets.envRead_mutLoan_origin (hD : D.WellFormed) {Δ : TyVarC
         EnvRead.base hsourceLook hsource, rfl,
         hbranches, hle, hsub⟩
 
-theorem BindingRetargets.envRead_mutBorrow_target (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem BindingRetargets.envRead_mutBorrow_target (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwfΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -1325,7 +1325,7 @@ theorem BindingRetargets.envRead_mutBorrow_target (hD : D.WellFormed) {Δ : TyVa
         EnvRead.base htargetLook htarget, rfl,
         htrace, hbranches, hle, hsub, hsteps⟩
 
-theorem BindingRetargets.envRead_mutBorrow_origin {Δ : TyVarCtx}
+private theorem BindingRetargets.envRead_mutBorrow_origin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -1362,7 +1362,7 @@ theorem BindingRetargets.envRead_mutBorrow_origin {Δ : TyVarCtx}
         EnvRead.base hsourceLook hsource, rfl,
         htrace, hbranches⟩
 
-theorem BindingRetargets.envRead_sharedLoan_origin_or_fresh {Δ : TyVarCtx}
+private theorem BindingRetargets.envRead_sharedLoan_origin_or_fresh {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -1394,7 +1394,7 @@ theorem BindingRetargets.envRead_sharedLoan_origin_or_fresh {Δ : TyVarCtx}
           EnvRead.base hsourceLook hsource, rfl, hbranches⟩
       · exact Or.inr hfresh
 
-theorem BindingRetargets.envRead_sharedBorrow_origin (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem BindingRetargets.envRead_sharedBorrow_origin (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwfΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -1432,7 +1432,7 @@ theorem BindingRetargets.envRead_sharedBorrow_origin (hD : D.WellFormed) {Δ : T
         EnvRead.base hsourceLook hsource, rfl,
         hbranches, hle, hsub⟩
 
-theorem RetargetedBindings.envRead_sharedLoan_target {Δ : TyVarCtx}
+private theorem RetargetedBindings.envRead_sharedLoan_target {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId}
     (hΓ : LftCtxWellFormed Γ)
     (h : RetargetedBindings D Δ Γ Ω Λ
@@ -1476,7 +1476,7 @@ type, `Subtype-CyclicMutableBorrow` preserves the loan identifier and the
 retained value, so the payloads of `Env.WellFormed.{cmlToCmb,cmbToCml}` cross a
 retargeting step unchanged (`Subtype.cyclicLinks`). -/
 
-theorem BindingRetargets.envRead_cyclicMutLoan_target {Δ : TyVarCtx}
+private theorem BindingRetargets.envRead_cyclicMutLoan_target {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -1506,7 +1506,7 @@ theorem BindingRetargets.envRead_cyclicMutLoan_target {Δ : TyVarCtx}
       exact ⟨⟨π.pos, Q'⟩, vis', β, τs',
         EnvRead.base htargetLook htarget, rfl, hbranches⟩
 
-theorem BindingRetargets.envRead_cyclicMutLoan_origin {Δ : TyVarCtx}
+private theorem BindingRetargets.envRead_cyclicMutLoan_origin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -1536,7 +1536,7 @@ theorem BindingRetargets.envRead_cyclicMutLoan_origin {Δ : TyVarCtx}
       exact ⟨⟨π.pos, Q₀⟩, vis₀, β, τs₀,
         EnvRead.base hsourceLook hsource, rfl, hbranches⟩
 
-theorem BindingRetargets.envRead_cyclicMutBorrow_target {Δ : TyVarCtx}
+private theorem BindingRetargets.envRead_cyclicMutBorrow_target {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -1567,7 +1567,7 @@ theorem BindingRetargets.envRead_cyclicMutBorrow_target {Δ : TyVarCtx}
         EnvRead.base htargetLook htarget, rfl, htrace,
         PathElems.branches_eq_of_borrowTrace_eq htrace⟩
 
-theorem BindingRetargets.envRead_cyclicMutBorrow_origin {Δ : TyVarCtx}
+private theorem BindingRetargets.envRead_cyclicMutBorrow_origin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
       Ω.bindings Ω'.bindings)
@@ -1598,7 +1598,7 @@ theorem BindingRetargets.envRead_cyclicMutBorrow_origin {Δ : TyVarCtx}
         EnvRead.base hsourceLook hsource, rfl, htrace,
         PathElems.branches_eq_of_borrowTrace_eq htrace⟩
 
-theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
+private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId}
     (hΓ : LftCtxWellFormed Γ)
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -1761,7 +1761,7 @@ theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
       exact ⟨out', π',
         .fieldAdt rfl hlookup hP hpe', hsteps⟩
 
-theorem PlaceEval.retarget_shared {Δ : TyVarCtx}
+private theorem PlaceEval.retarget_shared {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ₀ Λ : Finset LoanId}
     (hΓ : LftCtxWellFormed Γ)
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
@@ -1784,7 +1784,7 @@ theorem PlaceEval.retarget_shared {Δ : TyVarCtx}
   exact ⟨out', π', hout,
     .trans hsteps₀ hsteps₁⟩
 
-theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hbindings : RetargetedBindings D Δ Γ Ω Λ
@@ -1841,7 +1841,7 @@ theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
     hloan', .trans hα₀β hβγ,
     hpe', hshared'⟩
 
-theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -1872,7 +1872,7 @@ theorem BindingRetargets.mlToMbData (hD : D.WellFormed) {Δ : TyVarCtx}
     BC.Subtype.trans
       hpromise hrelated.2⟩
 
-theorem BindingRetargets.mbToMlData (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem BindingRetargets.mbToMlData (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -1904,7 +1904,7 @@ theorem BindingRetargets.mbToMlData (hD : D.WellFormed) {Δ : TyVarCtx}
       exact ⟨π_l', vis_l', α_l₀, α_l', τ_f, τs', hloan',
         hrelated⟩
 
-theorem BindingRetargets.mlUnique (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem BindingRetargets.mlUnique (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -1938,7 +1938,7 @@ theorem BindingRetargets.mlUnique (hD : D.WellFormed) {Δ : TyVarCtx}
   exact EnvRead.mutLoan_paths_eq_of_branches
     hread hread' htargetPos htargetBranches
 
-theorem BindingRetargets.mbUnique {Δ : TyVarCtx}
+private theorem BindingRetargets.mbUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -1976,7 +1976,7 @@ theorem BindingRetargets.mbUnique {Δ : TyVarCtx}
   exact EnvRead.mutBorrow_paths_eq_of_trace
     hread hread' htargetPos htargetTrace
 
-theorem BindingRetargets.envRead_mutBorrow_origin_steps (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem BindingRetargets.envRead_mutBorrow_origin_steps (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -2072,7 +2072,7 @@ private theorem BindingRetargets.loanPullback (hD : D.WellFormed) {Δ : TyVarCtx
     · exact Or.inl ⟨π₀, _, hsource, rfl, rfl, hpos, hbranches⟩
     · exact Or.inr ⟨rfl, hfresh⟩
 
-theorem BindingRetargets.loanUnique (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem BindingRetargets.loanUnique (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hslUnique : ∀ {π π' : Path} {ℓ : LoanId}
@@ -2124,7 +2124,7 @@ theorem BindingRetargets.loanUnique (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hid'
       exact hslUnique hread hread'
 
-theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
+private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -2172,7 +2172,7 @@ theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
           htargetPos htargetTrace
       | exact absurd hsame (by simp [Value.borrowKindIdx])
 
-theorem BindingRetargets.cmlToCmbData {Δ : TyVarCtx}
+private theorem BindingRetargets.cmlToCmbData {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -2191,7 +2191,7 @@ theorem BindingRetargets.cmlToCmbData {Δ : TyVarCtx}
     BindingRetargets.envRead_cyclicMutBorrow_target h hborrow
   exact ⟨π_b', β', τ'_p, τ'_c, v_c, hborrow', htype⟩
 
-theorem BindingRetargets.cmbToCmlData {Δ : TyVarCtx}
+private theorem BindingRetargets.cmbToCmlData {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -2215,7 +2215,7 @@ theorem BindingRetargets.cmbToCmlData {Δ : TyVarCtx}
     `EnvRead.cyclicMutBorrow_contains_of_branches_prefix`, whose only input is
     that the retargeted borrow's `branches` still sit below the retargeted
     loan's — and `branches` is exactly what both transports preserve. -/
-theorem RetargetedBindings.closedCycles {Δ : TyVarCtx}
+private theorem RetargetedBindings.closedCycles {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hclosed : Env.ClosedCycles Ω)
     (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
@@ -2267,7 +2267,7 @@ theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
     allLive := BindingRetargets.allValidLifetimes hpointwise
   }
 
-theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
@@ -2287,7 +2287,7 @@ theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarCtx}
   intro π_l vis ℓ α τ_f τs hloan
   exact RetargetedBindings.closedCycles hclosed hpointwise hloan
 
-theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')

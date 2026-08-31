@@ -25,7 +25,7 @@ namespace BorrowCheck.BC
 
 /-- If a type variable is `move` in a declaration's own type-variable context then it is
 one of the declaration's binders, and we can name its index. -/
-theorem TyVarMove.tyVarCtx_index {T_d : TypeDecl} {a : String}
+private theorem TyVarMove.tyVarCtx_index {T_d : TypeDecl} {a : String}
     (h : TyVarMove T_d.tyVarCtx a) :
     ∃ i, ∃ _ : i < T_d.typeVars.length, (T_d.typeVars[i]).name = a := by
   simp only [TyVarMove, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at h
@@ -35,7 +35,7 @@ theorem TyVarMove.tyVarCtx_index {T_d : TypeDecl} {a : String}
 
 /-- `findIdx?` on the declaration's binder names succeeds whenever some binder carries the
 name we are looking for. -/
-theorem TypeDecl.findIdx?_isSome_of_mem {T_d : TypeDecl} {a : String}
+private theorem TypeDecl.findIdx?_isSome_of_mem {T_d : TypeDecl} {a : String}
     {i : Nat} (hi : i < T_d.typeVars.length) (hname : (T_d.typeVars[i]).name = a) :
     ∃ j, ∃ _ : j < T_d.typeVars.length,
       T_d.typeVars.findIdx? (fun b => b.name = a) = some j ∧
@@ -49,7 +49,7 @@ theorem TypeDecl.findIdx?_isSome_of_mem {T_d : TypeDecl} {a : String}
 
 /-- A lifetime that is not one of the declaration's binders reads back to
 nothing. -/
-theorem TypeDecl.lftArg_eq_none_of_not_bound {T_d : TypeDecl}
+private theorem TypeDecl.lftArg_eq_none_of_not_bound {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {x : Lifetime}
     (hx : x ∉ T_d.boundLifetimes) :
     T_d.lftArg αs x = none := by
@@ -64,7 +64,7 @@ theorem TypeDecl.lftArg_eq_none_of_not_bound {T_d : TypeDecl}
 
 /-- Lifetime orderings declared by a type declaration transfer to any ambient
 context that entails the declaration's lifetime constraints. -/
-theorem LftLe.substDecl {T_d : TypeDecl} {Γ : LftCtx}
+private theorem LftLe.substDecl {T_d : TypeDecl} {Γ : LftCtx}
     {αs : List (Option Lifetime)}
     (hlft : ∀ c ∈ T_d.lifetimeConstraints,
       LftLe Γ (T_d.lftArg αs c.shorter) (T_d.lftArg αs c.longer))
@@ -265,7 +265,7 @@ theorem Value.isMoveable_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl
       exact Values.isMoveable_substDecl hlen hargs ws h
   | .bot _, _ => by simp only [Value.substDecl, Value.isMoveable]
 
-theorem Values.isMoveable_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
+private theorem Values.isMoveable_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs : List Value}
     (hlen : τs.length = T_d.typeVars.length)
     (hargs : ∀ j (hj : j < T_d.typeVars.length),
@@ -278,7 +278,7 @@ theorem Values.isMoveable_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDec
       ⟨Value.isMoveable_substDecl hlen hargs v h.1,
         Values.isMoveable_substDecl hlen hargs vs h.2⟩
 
-theorem Values.isMoveableSel_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
+private theorem Values.isMoveableSel_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs : List Value}
     (hlen : τs.length = T_d.typeVars.length)
     (hargs : ∀ j (hj : j < T_d.typeVars.length),
@@ -302,7 +302,7 @@ data the induction has to carry is the lifetime simulation `LftSubstOk` and the
 arity invariant needed by the ADT rules. -/
 
 /-- Variance-indexed lifetime comparison transfers along an instantiation. -/
-theorem LftComp.substDecl {T_d : TypeDecl} {αs : List (Option Lifetime)}
+private theorem LftComp.substDecl {T_d : TypeDecl} {αs : List (Option Lifetime)}
     {Γ_d Γ : LftCtx} (h : LftSubstOk T_d αs Γ_d Γ) {var : Variance}
     {α β : Option Lifetime} (hc : LftComp Γ_d var α β) :
     LftComp Γ var (α.bind (T_d.lftArg αs)) (β.bind (T_d.lftArg αs)) := by
@@ -315,7 +315,7 @@ theorem LftComp.substDecl {T_d : TypeDecl} {αs : List (Option Lifetime)}
 
 `SharedSubtype` never inspects the type-variable context, so the conclusion is
 available at an arbitrary `Δ'`. -/
-theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : TypeDecl}
+private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {ρs : List Value}
     (hD : D.WellFormed)
     {Γ_d : LftCtx} {v₀ v₁ : Value}
@@ -496,7 +496,7 @@ structure SubstOk (D : DeclCtx) (Δ Δ_d : TyVarCtx) (T_d : TypeDecl)
     Forgettable D Δ Γ b ((T_d.tyArg ρs a).getD (.var a))
 
 /-- Killing a lifetime on both sides preserves the simulation. -/
-theorem SubstOk.kill {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
+private theorem SubstOk.kill {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}
     (h : SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ) (β : Option Lifetime) :
     SubstOk D Δ Δ_d T_d αs ρs (Γ_d.kill β) (Γ.kill (β.bind (T_d.lftArg αs))) :=

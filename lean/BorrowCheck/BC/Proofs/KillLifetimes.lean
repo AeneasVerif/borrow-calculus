@@ -49,16 +49,16 @@ noncomputable def LftCtx.killOpt (Γ' : LftCtx) : Option Lifetime → Option Lif
 
 @[simp] theorem LftCtx.killOpt_none (Γ' : LftCtx) : Γ'.killOpt none = none := rfl
 
-theorem LftCtx.killOpt_some_of_live {Γ' : LftCtx} {α : Lifetime}
+private theorem LftCtx.killOpt_some_of_live {Γ' : LftCtx} {α : Lifetime}
     (h : LftLive Γ' α) : Γ'.killOpt (some α) = some α := by
   simp only [LftCtx.killOpt, if_pos h]
 
-theorem LftCtx.killOpt_some_of_not_live {Γ' : LftCtx} {α : Lifetime}
+private theorem LftCtx.killOpt_some_of_not_live {Γ' : LftCtx} {α : Lifetime}
     (h : ¬ LftLive Γ' α) : Γ'.killOpt (some α) = none := by
   simp only [LftCtx.killOpt, if_neg h]
 
 /-- The result of `killOpt` is always live. -/
-theorem LftCtx.killOpt_live (Γ' : LftCtx) (α : Option Lifetime) :
+private theorem LftCtx.killOpt_live (Γ' : LftCtx) (α : Option Lifetime) :
     LftLiveOpt Γ' (Γ'.killOpt α) := by
   cases α with
   | none => trivial
@@ -68,14 +68,14 @@ theorem LftCtx.killOpt_live (Γ' : LftCtx) (α : Option Lifetime) :
       · rw [LftCtx.killOpt_some_of_not_live h]; trivial
 
 /-- `killOpt` is the identity on a live lifetime. -/
-theorem LftCtx.killOpt_eq_self {Γ' : LftCtx} {α : Option Lifetime}
+private theorem LftCtx.killOpt_eq_self {Γ' : LftCtx} {α : Option Lifetime}
     (h : LftLiveOpt Γ' α) : Γ'.killOpt α = α := by
   cases α with
   | none => rfl
   | some a => exact LftCtx.killOpt_some_of_live h
 
 /-- `killOpt` is the identity on a list of live lifetimes. -/
-theorem LftCtx.map_killOpt_eq_self {Γ' : LftCtx} {αs : List (Option Lifetime)}
+private theorem LftCtx.map_killOpt_eq_self {Γ' : LftCtx} {αs : List (Option Lifetime)}
     (h : ∀ α ∈ αs, LftLiveOpt Γ' α) : αs.map Γ'.killOpt = αs := by
   induction αs with
   | nil => rfl
@@ -110,7 +110,7 @@ noncomputable abbrev Values.killOutside (Γ' : LftCtx) (τs : List Value) :
 
 mutual
 /-- Everything `killOutside` produces is live. -/
-theorem Value.allLive_killOutside (Γ' : LftCtx) (τ : Value) :
+private theorem Value.allLive_killOutside (Γ' : LftCtx) (τ : Value) :
     Value.AllValidLifetimes Γ' (τ.killOutside Γ') := by
   match τ with
   | .lit _ => simp only [Value.killOutside, Value.AllValidLifetimes]
@@ -149,7 +149,7 @@ theorem Value.allLive_killOutside (Γ' : LftCtx) (τ : Value) :
       exact Γ'.killOpt_live α
   | .bot _ => simp only [Value.killOutside, Value.AllValidLifetimes]
 
-theorem Values.allLive_killOutside (Γ' : LftCtx) (τs : List Value) :
+private theorem Values.allLive_killOutside (Γ' : LftCtx) (τs : List Value) :
     Values.AllValidLifetimes Γ' (Values.killOutside Γ' τs) := by
   match τs with
   | [] => simp only [Values.killOutside, List.map_nil, Values.AllValidLifetimes]
@@ -160,7 +160,7 @@ end
 
 mutual
 /-- `killOutside` is the identity on a type all of whose lifetimes are live. -/
-theorem Value.killOutside_eq_self {Γ' : LftCtx} {τ : Value}
+private theorem Value.killOutside_eq_self {Γ' : LftCtx} {τ : Value}
     (h : Value.AllValidLifetimes Γ' τ) : τ.killOutside Γ' = τ := by
   match τ with
   | .lit _ => simp only [Value.killOutside]
@@ -198,7 +198,7 @@ theorem Value.killOutside_eq_self {Γ' : LftCtx} {τ : Value}
         LftCtx.map_killOpt_eq_self h.1]
   | .bot _ => simp only [Value.killOutside]
 
-theorem Values.killOutside_eq_self {Γ' : LftCtx} {τs : List Value}
+private theorem Values.killOutside_eq_self {Γ' : LftCtx} {τs : List Value}
     (h : Values.AllValidLifetimes Γ' τs) : Values.killOutside Γ' τs = τs := by
   match τs with
   | [] => rfl
@@ -234,7 +234,7 @@ theorem LftCtx.UpClosed.killSet {Γ : LftCtx} (Alpha : Finset Lifetime)
     LftCtx.UpClosed (Γ.killSet Alpha) Γ :=
   fun α β hα hmem => hwf α β hα (.assum hmem)
 
-theorem LftLe.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
+private theorem LftLe.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
     {a b : Option Lifetime} (h : LftLe Γ a b) :
     LftLe Γ (Γ'.killOpt a) (Γ'.killOpt b) := by
   refine LftLe.rec
@@ -260,7 +260,7 @@ theorem LftLe.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
   case empty => exact .empty
   case leDead => intro _ _ _ _ ih ihle; exact .leDead ih ihle
 
-theorem LftDead.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
+private theorem LftDead.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
     {a : Option Lifetime} (h : LftDead Γ a) : LftDead Γ (Γ'.killOpt a) := by
   refine LftDead.rec
     (motive_1 := fun a b _ => LftLe Γ (Γ'.killOpt a) (Γ'.killOpt b))
@@ -285,7 +285,7 @@ theorem LftDead.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
   case empty => exact .empty
   case leDead => intro _ _ _ _ ih ihle; exact .leDead ih ihle
 
-theorem LftComp.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
+private theorem LftComp.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
     {q : Variance} {a b : Option Lifetime} (h : LftComp Γ q a b) :
     LftComp Γ q (Γ'.killOpt a) (Γ'.killOpt b) := by
   cases q with
@@ -303,7 +303,7 @@ route to `Compat`: `Compat` has no rule relating two constructor applications
 directly, so a head-on induction gets stuck at `.cons`, whereas `Compat.ofShape`
 needs only shape equality plus well-formedness on both sides. -/
 
-theorem Value.shape_killOutside (Γ' : LftCtx) :
+private theorem Value.shape_killOutside (Γ' : LftCtx) :
     ∀ τ : Value, (τ.killOutside Γ').shape = τ.shape := by
   intro τ
   induction τ using Value.induct with
@@ -336,7 +336,7 @@ theorem Value.shape_killOutside (Γ' : LftCtx) :
     deliberately does not, so the two disagree there. Shape is exactly the right
     granularity — it is what `Compat` sees, and it is blind to lifetimes while
     still descending into `.bot`. -/
-theorem Value.shape_substDecl_killOutside {Γ' : LftCtx} {T_d : TypeDecl}
+private theorem Value.shape_substDecl_killOutside {Γ' : LftCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs : List Value} :
     ∀ τ : Value,
       (τ.substDecl T_d (αs.map Γ'.killOpt)
@@ -376,7 +376,7 @@ theorem Value.shape_substDecl_killOutside {Γ' : LftCtx} {T_d : TypeDecl}
   | bot _ ih => simp only [Value.substDecl, Value.shape, ih]
 
 /-- The declared field types commute with `killOutside` up to shape. -/
-theorem TypeDecl.fieldTypes_shape_killOutside {Γ' : LftCtx} {U : String}
+private theorem TypeDecl.fieldTypes_shape_killOutside {Γ' : LftCtx} {U : String}
     {D : DeclCtx} {n : Nat} {βs : List (Option Lifetime)} {υs : List Value} :
     ((D.lookup U).fieldTypes n (βs.map Γ'.killOpt)
         (υs.map (Value.killOutside Γ'))).map Value.shape =
@@ -481,7 +481,7 @@ theorem Value.wellFormed_killOutside {D : DeclCtx} (hD : D.WellFormed)
       assumption
 
 /-- A type is compatible with its `killOutside` image. -/
-theorem Compat.killOutside_self {D : DeclCtx} (hD : D.WellFormed)
+private theorem Compat.killOutside_self {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ' : LftCtx} {τ : Value} (h : τ.WellFormed D Δ) :
     Compat D τ (τ.killOutside Γ') :=
   Compat.ofShape h (Value.wellFormed_killOutside hD h)
@@ -574,7 +574,7 @@ theorem KillRel.killOutside (Γ' : LftCtx) :
         KillRels.killOutside Γ' us⟩
   | .bot _ => by simp only [Value.killOutside]; show _ = _; rfl
 
-theorem KillRels.killOutside (Γ' : LftCtx) :
+private theorem KillRels.killOutside (Γ' : LftCtx) :
     ∀ as : List Value, KillRels Γ' as (Values.killOutside Γ' as)
   | [] => trivial
   | a :: as => by
@@ -621,7 +621,7 @@ theorem KillRel.of_allLive {Γ' : LftCtx} :
         KillRels.of_allLive h.2.1, KillRels.of_allLive h.2.2⟩
   | .bot _ => show _ = _; rfl
 
-theorem KillRels.of_allLive {Γ' : LftCtx} :
+private theorem KillRels.of_allLive {Γ' : LftCtx} :
     ∀ {as : List Value}, Values.AllValidLifetimes Γ' as → KillRels Γ' as as := by
   intro as h
   match as with
@@ -685,7 +685,7 @@ theorem KillRel.allLive {Γ' : LftCtx} :
       exact Γ'.killOpt_live β
   | .bot _, .bot _ => simp only [Value.AllValidLifetimes]
 
-theorem KillRels.allLive {Γ' : LftCtx} :
+private theorem KillRels.allLive {Γ' : LftCtx} :
     ∀ {as bs : List Value}, KillRels Γ' as bs → Values.AllValidLifetimes Γ' bs := by
   intro as bs h
   match as, bs with
@@ -697,7 +697,7 @@ end
 
 mutual
 /-- Related types have the same shape. -/
-theorem KillRel.shape {Γ' : LftCtx} :
+private theorem KillRel.shape {Γ' : LftCtx} :
     ∀ {a b : Value}, KillRel Γ' a b → a.shape = b.shape := by
   intro a b h
   match a, b with
@@ -738,7 +738,7 @@ theorem KillRel.shape {Γ' : LftCtx} :
       simp only [KillRel] at h
       simpa only [Value.shape] using h
 
-theorem KillRels.shape {Γ' : LftCtx} : ∀ {as bs : List Value},
+private theorem KillRels.shape {Γ' : LftCtx} : ∀ {as bs : List Value},
     KillRels Γ' as bs → as.map Value.shape = bs.map Value.shape := by
   intro as bs h
   match as, bs with
@@ -796,7 +796,7 @@ Inside a bottom the two disagree, and `KillRel`'s bottom case absorbs exactly
 that. -/
 
 /-- Nullifying a declaration's lifetime arguments commutes with looking one up. -/
-theorem TypeDecl.lftArg_killOpt {T_d : TypeDecl} {Γ' : LftCtx}
+private theorem TypeDecl.lftArg_killOpt {T_d : TypeDecl} {Γ' : LftCtx}
     {αs : List (Option Lifetime)} (α : Lifetime) :
     T_d.lftArg (αs.map Γ'.killOpt) α = Γ'.killOpt (T_d.lftArg αs α) := by
   simp only [TypeDecl.lftArg]
@@ -809,7 +809,7 @@ theorem TypeDecl.lftArg_killOpt {T_d : TypeDecl} {Γ' : LftCtx}
       | some a => simp only [Option.map_some, Option.getD_some]
 
 /-- The same, on an optional lifetime. -/
-theorem TypeDecl.bind_lftArg_killOpt {T_d : TypeDecl} {Γ' : LftCtx}
+private theorem TypeDecl.bind_lftArg_killOpt {T_d : TypeDecl} {Γ' : LftCtx}
     {αs : List (Option Lifetime)} (α : Option Lifetime) :
     α.bind (T_d.lftArg (αs.map Γ'.killOpt)) =
       Γ'.killOpt (α.bind (T_d.lftArg αs)) := by
@@ -824,7 +824,7 @@ mutual
     premises at `(D.lookup T).fieldTypes n αs τs`, so relating the arguments must
     relate the instantiated field types. No well-formedness is required — that
     is the point of phrasing the bottom case with shapes. -/
-theorem KillRel.substDecl {Γ' : LftCtx} {T_d : TypeDecl}
+private theorem KillRel.substDecl {Γ' : LftCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {as bs : List Value}
     (h : KillRels Γ' as bs) :
     ∀ τ : Value,
@@ -883,7 +883,7 @@ theorem KillRel.substDecl {Γ' : LftCtx} {T_d : TypeDecl}
       show _ = _
       exact Value.shape_substDecl h.shape τ
 
-theorem KillRels.substDecl {Γ' : LftCtx} {T_d : TypeDecl}
+private theorem KillRels.substDecl {Γ' : LftCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {as bs : List Value}
     (h : KillRels Γ' as bs) :
     ∀ τs : List Value,
@@ -910,21 +910,21 @@ theorem KillRels.fieldTypes {D : DeclCtx} {Γ' : LftCtx} {T : String} {n : Nat}
 /-! ### Side conditions and small lifetime facts -/
 
 /-- Killing a lifetime can only shrink the live set. -/
-theorem LftLive.of_kill {Γ : LftCtx} {α : Option Lifetime} {x : Lifetime}
+private theorem LftLive.of_kill {Γ : LftCtx} {α : Option Lifetime} {x : Lifetime}
     (h : LftLive (Γ.kill α) x) : LftLive Γ x := by
   cases α with
   | none => exact h
   | some _ => exact h.1
 
 /-- Upward closure only mentions the constraints, which killing leaves alone. -/
-theorem LftCtx.UpClosed.kill {Γ Γ' : LftCtx} (h : LftCtx.UpClosed Γ Γ')
+private theorem LftCtx.UpClosed.kill {Γ Γ' : LftCtx} (h : LftCtx.UpClosed Γ Γ')
     (α : Option Lifetime) : LftCtx.UpClosed (Γ.kill α) Γ' := by
   cases α with
   | none => exact h
   | some _ => exact h
 
 /-- Reflexivity of the variance-indexed lifetime comparison. -/
-theorem LftComp.rfl' {Γ : LftCtx} {q : Variance} {α : Option Lifetime} :
+private theorem LftComp.rfl' {Γ : LftCtx} {q : Variance} {α : Option Lifetime} :
     LftComp Γ q α α := by
   cases q with
   | covariant => exact LftLe.refl rfl
@@ -934,7 +934,7 @@ theorem LftComp.rfl' {Γ : LftCtx} {q : Variance} {α : Option Lifetime} :
 /-- The context a rule's `Γ.kill α` premise must be re-entered at after `α` has
     been nullified. When `Γ'` keeps every `Γ`-live lifetime, a lifetime that
     `killOpt` erases was already dead in `Γ`, so killing it was a no-op. -/
-theorem Ctx.Le.kill_killOpt {Γ Γ' : LftCtx} {α : Option Lifetime}
+private theorem Ctx.Le.kill_killOpt {Γ Γ' : LftCtx} {α : Option Lifetime}
     (hlive : ∀ x : Lifetime, LftLive Γ x → LftLive Γ' x) :
     Ctx.Le (Γ.kill α) (Γ.kill (Γ'.killOpt α)) := by
   cases α with
@@ -968,7 +968,7 @@ independently on each side. `SharedSubtype-Bot` puts the two back in relation.
 -/
 
 /-- Two `KillRel Γ'`-images of the *same* type are shared subtypes. -/
-theorem KillRel.sharedSubtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
+private theorem KillRel.sharedSubtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
     ∀ a : Value, ∀ {a' b' : Value},
       a'.WellFormed D Δ → b'.WellFormed D Δ →
       KillRel Γ' a a' → KillRel Γ' a b' → SharedSubtype D Δ Γ a' b' := by
@@ -1127,7 +1127,7 @@ This mirrors `KillRel.sharedSubtypeDiag`; the type-argument premises of an ADT
 need both directions, which is what `SubtypeV.ofDiag` packages. -/
 
 /-- A two-sided subtyping is a variance-indexed subtyping at *any* variance. -/
-theorem SubtypeV.ofDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem SubtypeV.ofDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {a b : Value}
     (hab : Subtype D Δ Γ a b) (hba : Subtype D Δ Γ b a) :
     SubtypeV D Δ Γ p a b := by
@@ -2094,7 +2094,7 @@ set_option maxHeartbeats 1000000 in
     `hclosed` is what makes `Lft-Assum` survive, `hlive` what makes the premises
     that sit at `Γ.kill α` survive when `α` is nullified: `α` was then already
     dead in `Γ`, so killing it was a no-op. -/
-theorem Subtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem Subtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ' Γ : LftCtx} {a b : Value} (h : Subtype D Δ Γ a b) :
     LftCtx.UpClosed Γ Γ' → (∀ x : Lifetime, LftLive Γ x → LftLive Γ' x) →
     ∀ {a' b' : Value}, a.WellFormed D Δ → b.WellFormed D Δ →
@@ -2135,7 +2135,7 @@ theorem Subtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
 set_option maxHeartbeats 1000000 in
 /-- **Forgettability is preserved by nullifying the lifetimes `Γ'` does not keep
     live.**  Same induction as `Subtype.killRel`, read off the third motive. -/
-theorem Forgettable.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem Forgettable.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ' Γ : LftCtx} {inside : Bool} {τ : Value}
     (h : Forgettable D Δ Γ inside τ) :
     LftCtx.UpClosed Γ Γ' → (∀ x : Lifetime, LftLive Γ x → LftLive Γ' x) →
@@ -2182,7 +2182,7 @@ bottom payload could inflate a derivation by `O(sizeOf τ)`. -/
 
 set_option maxHeartbeats 1000000 in
 /-- **Sized subtyping is preserved by `KillRel`, at the same size.** -/
-theorem SubtypeH.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem SubtypeH.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ' Γ : LftCtx} {n : Nat} {a b : Value} (h : SubtypeH D Δ n Γ a b) :
     LftCtx.UpClosed Γ Γ' → (∀ x : Lifetime, LftLive Γ x → LftLive Γ' x) →
     ∀ {a' b' : Value}, a.WellFormed D Δ → b.WellFormed D Δ →

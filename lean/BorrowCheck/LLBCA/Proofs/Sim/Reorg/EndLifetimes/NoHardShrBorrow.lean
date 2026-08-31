@@ -14,7 +14,7 @@ def Env.NoHardShrBorrow
     EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
     α₀ ∉ Alpha
 
-theorem Env.hardShrBorrow_or_noHard
+private theorem Env.hardShrBorrow_or_noHard
     {Alpha : Finset Lifetime} {Ω : Env} :
     (∃ (π : Path) (ℓ : LoanId) (P : Projs)
       (α₀ : Lifetime) (τ₀ : BC.Value)

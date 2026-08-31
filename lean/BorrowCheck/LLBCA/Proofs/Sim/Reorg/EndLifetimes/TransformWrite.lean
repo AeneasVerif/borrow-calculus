@@ -104,7 +104,7 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
   | botEnter hv hinner => cases hv
   | shrLoanLeft hv hinner => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
-theorem Value.EndTransform.box {Δ : TyVarCtx}
+private theorem Value.EndTransform.box {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
@@ -372,7 +372,7 @@ private theorem Value.EndTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
   | cons =>
       simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
-theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
+private theorem Value.EndTransform.deadShrBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
     (h : Value.EndTransform D Δ Γ Λ source target)
@@ -661,7 +661,7 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
   | botEnter hv hinner => cases hv
   | shrLoanLeft hv hinner => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
-theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
+private theorem Value.EndTransform.fakeMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
@@ -923,7 +923,7 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
   | botEnter hv hinner => cases hv
   | shrLoanLeft hv hinner => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
-theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
+private theorem Value.EndTransform.virtualMutLoan {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
     (h : Value.EndTransform D Δ Γ Λ source target)
@@ -1180,7 +1180,7 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
   | box hv hτ hinner => cases hv
   | shrLoanLeft hv hinner => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
-theorem Value.EndTransform.bot {Δ : TyVarCtx}
+private theorem Value.EndTransform.bot {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
     (h : Value.EndTransform D Δ Γ Λ source target) (τ : BC.Value)
@@ -1350,7 +1350,7 @@ private theorem Read.var_inner
       | field i => simp [Value.childAt] at hchild
       | cycle => simp [Value.childAt] at hchild
 
-theorem Value.EndTransform.var {Δ : TyVarCtx}
+private theorem Value.EndTransform.var {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value} (name : String)
     (hD : D.WellFormed)
@@ -1600,7 +1600,7 @@ termination_by Γ' τ _ => sizeOf τ
     through `cycle`, which `borrowTrace` treats exactly like `deref`. The one
     field that records the move is `cyclicLinks`, which relates the two retained
     values by `Value.RetainedTransform`. -/
-theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
+private theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target : Value}
     (h : Value.EndTransform D Δ Γ Λ source target)
@@ -1801,7 +1801,7 @@ theorem Value.EndTransform.cyclicMutBorrow {Δ : TyVarCtx}
                 (.cyclicMutBorrow rfl rfl hsourceOuter)
                 hsourceInner
 
-theorem Value.endTransform_write {Δ : TyVarCtx}
+private theorem Value.endTransform_write {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Λ : Finset LoanId}
     {source target old new : Value} {P : PathElems}
     (hD : D.WellFormed)
@@ -2104,7 +2104,7 @@ theorem Value.endTransform_write {Δ : TyVarCtx}
           exact htransform.adt hD hlookup hsourceLoans
             hsourceWf htargetWf
       | _ => simp_all
-theorem EnvWrite.rootEndTransform {Δ : TyVarCtx}
+private theorem EnvWrite.rootEndTransform {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value}
     (hD : D.WellFormed)

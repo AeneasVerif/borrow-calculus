@@ -20,7 +20,7 @@ theorem List.set_getElem_self {α : Type} (xs : List α)
           have hiTail : i < tail.length := by simpa using hi
           exact congrArg (List.cons head) (ih i hiTail)
 
-theorem Values.AllValidLifetimes.set {Γ : LftCtx}
+private theorem Values.AllValidLifetimes.set {Γ : LftCtx}
     {vs : List Value} {i : Nat} {v : Value}
     (hall : Values.AllValidLifetimes Γ vs)
     (hi : i < vs.length)
@@ -183,7 +183,7 @@ private theorem adt_toBC_shape_set {T : String} {n? : Option Nat}
   | some n, false => simp only [Value.toBC, BC.Value.shape]
   | none, _ => simp only [Value.toBC, BC.Value.shape]
 
-theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
+private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
     (hwrite : Write w P nt w')
     (hread : Read w P old)
     (hshape : nt.toBC.shape = old.toBC.shape) :
@@ -499,7 +499,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx}
             exact hcompat k (by simpa using hk) hk'
       | _ => simp_all
 
-theorem Value.WellFormed.write_bot {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Value.WellFormed.write_bot {Δ : TyVarCtx} {Γ : LftCtx}
     {w w' old : Value} {P : PathElems} {τ_v : BC.Value}
     (hwf : w.WellFormed D Δ Γ)
     (hwrite : Write w P (.bot none τ_v) w')
@@ -528,7 +528,7 @@ theorem update_forall {P : Value → Prop} {Ω : Env} {i : Nat}
   · exact hall q hq
   · exact hw'
 
-theorem writeBot_readI {w w' r : Value} {Pi R : PathElems}
+private theorem writeBot_readI {w w' r : Value} {Pi R : PathElems}
     {τ_v : BC.Value}
     (hwrite : Write w Pi (.bot none τ_v) w')
     (hread : Read w' R r) :
@@ -566,14 +566,14 @@ theorem writeBot_readI {w w' r : Value} {Pi R : PathElems}
           (Write.read_disjoint_value hwrite
             ⟨hprefix, hprefix'⟩).mp hread⟩
 
-theorem read_bot_eq {τ : BC.Value} {P : PathElems} {r : Value}
+private theorem read_bot_eq {τ : BC.Value} {P : PathElems} {r : Value}
     (h : Read (.bot none τ) P r) :
     P = [] ∧ r = .bot none τ := by
   cases h with
   | base hP hv => exact ⟨hP, hv⟩
   | _ => simp at *
 
-theorem reloc_zero {Ω Ω' : Env} {w v r : Value}
+private theorem reloc_zero {Ω Ω' : Env} {w v r : Value}
     {Pi Q : PathElems} {i : Nat}
     (hlook : Ω.lookup i = some w)
     (hreadV : Read w Pi v) :
@@ -594,7 +594,7 @@ theorem reloc_zero {Ω Ω' : Env} {w v r : Value}
         subst mid
         exact hrest
 
-theorem reloc_succ_ne {Ω : Env} {v r w' : Value}
+private theorem reloc_succ_ne {Ω : Env} {v r w' : Value}
     {R : PathElems} {i k : Nat}
     (hne : k ≠ i) :
     EnvRead (Env.consAnon v (Ω.update i w')) ⟨k + 1, R⟩ r ↔
@@ -615,7 +615,7 @@ theorem reloc_succ_ne {Ω : Env} {v r w' : Value}
             exact hlook)
           hread
 
-theorem reloc_succ_self {Ω : Env} {v r w w' : Value}
+private theorem reloc_succ_self {Ω : Env} {v r w w' : Value}
     {R : PathElems} {i : Nat}
     (hlook : Ω.lookup i = some w) :
     EnvRead (Env.consAnon v (Ω.update i w')) ⟨i + 1, R⟩ r ↔
@@ -648,7 +648,7 @@ theorem Relocated.append {i : Nat} {Pi : PathElems}
       rw [hprojs]
       simp [List.append_assoc], rfl⟩
 
-theorem reloc_disj {i : Nat} {Pi : PathElems}
+private theorem reloc_disj {i : Nat} {Pi : PathElems}
     {source₀ target₀ source₁ target₁ : Path}
     (h₀ : Relocated i Pi source₀ target₀)
     (h₁ : Relocated i Pi source₁ target₁)
@@ -677,7 +677,7 @@ theorem reloc_disj {i : Nat} {Pi : PathElems}
           hdisjoint.2 ⟨rfl,
             (List.prefix_self_append_iff).mpr h.2⟩⟩
 
-theorem MutRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
+private theorem MutRead.split {v₀ v₂ : Value} {P₀ P₁ : PathElems}
     (h : MutRead v₀ (P₀ ++ P₁) v₂) :
     ∃ v₁, MutRead v₀ P₀ v₁ ∧ MutRead v₁ P₁ v₂ := by
   induction P₀ generalizing v₀ with
@@ -1000,7 +1000,7 @@ theorem Eread_underPi_bot {Ω : Env} {v w0 w' r : Value}
       subst mid
       exact (read_bot_eq hrest).2
 
-theorem reloc_read_inj {Ω : Env} {v w0 w' r₀ r₁ : Value}
+private theorem reloc_read_inj {Ω : Env} {v w0 w' r₀ r₁ : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
     {source target₀ target₁ : Path}
     (hlook : Ω.lookup i = some w0)
@@ -1094,7 +1094,7 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
       (consAnon_envRead_succ).mpr
         ((EnvWrite.read_disjoint hwrite hdisjoint).mpr hread)⟩
 
-theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
+private theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
     {v w : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v)

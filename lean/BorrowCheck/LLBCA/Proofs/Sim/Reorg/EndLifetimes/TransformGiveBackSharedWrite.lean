@@ -1325,7 +1325,7 @@ private theorem Value.SharedTransform.tuple_sharedView {Δ : TyVarCtx}
   | cons =>
       simp only [reduceCtorEq] at *
 termination_by Γ' τ _ _ => sizeOf τ
-theorem Value.SharedTransform.tuple {Δ : TyVarCtx}
+private theorem Value.SharedTransform.tuple {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
@@ -1524,7 +1524,7 @@ private theorem Value.SharedTransform.adt_sharedView {Δ : TyVarCtx}
   | shrLoanLeft hsource hinner => cases hsource
 termination_by Γ' τ _ _ => sizeOf τ
 
-theorem Value.SharedTransform.adt {Δ : TyVarCtx}
+private theorem Value.SharedTransform.adt {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {source target : Value}
     {T : String} {n? : Option Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}

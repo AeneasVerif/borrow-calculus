@@ -75,7 +75,7 @@ def Value.HardHead.InnerNoHard
   | .virtualMutLoan _ _ v _ _ => v.NoHardPending Alpha
   | _ => True
 
-theorem Value.hardCount_pos_ready_read
+private theorem Value.hardCount_pos_ready_read
     {Alpha : Finset Lifetime} :
     ∀ {v : Value}, 0 < v.hardCount Alpha →
       ∃ Q r, Read v Q r ∧ r.HardHead Alpha ∧
@@ -239,7 +239,7 @@ theorem Value.hardCount_pos_ready_read
           .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl hr,
           hh, hf⟩
 
-theorem Env.hardCount_pos_ready_read
+private theorem Env.hardCount_pos_ready_read
     {Alpha : Finset Lifetime} {Ω : Env}
     (hpos : 0 < Ω.hardCount Alpha) :
     ∃ π r, EnvRead Ω π r ∧ r.HardHead Alpha ∧
@@ -268,7 +268,7 @@ theorem Env.hardCount_pos_ready_read
                     simpa [Env.lookup] using hlook) hread,
               hh, hf⟩
 
-theorem Env.ReorgInvariant.pending_mutLoan_borrow {Δ : TyVarCtx}
+private theorem Env.ReorgInvariant.pending_mutLoan_borrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
@@ -1857,7 +1857,7 @@ inductive Env.HardReady
       BC.LftMem α Alpha →
       HardReady D Δ Γ Alpha Ω
 
-theorem Env.ReorgInvariant.ready_of_hardMutBorrowSet {Δ : TyVarCtx}
+private theorem Env.ReorgInvariant.ready_of_hardMutBorrowSet {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
@@ -1875,7 +1875,7 @@ theorem Env.ReorgInvariant.ready_of_hardMutBorrowSet {Δ : TyVarCtx}
   exact .mutBorrow hborrow hα₀ (fun hloan =>
     hinv.pending_mutBorrow_hasFutureType hborrow hα₀ hloan)
 
-theorem Env.ReorgInvariant.exists_hardReady {Δ : TyVarCtx}
+private theorem Env.ReorgInvariant.exists_hardReady {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
@@ -1926,7 +1926,7 @@ theorem Env.ReorgInvariant.exists_hardReady {Δ : TyVarCtx}
         subst hr
         exact .cyclicMutLoan hread hmem
 
-theorem Env.HardReady.perform {Δ : TyVarCtx}
+private theorem Env.HardReady.perform {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hready : Env.HardReady D Δ Γ Alpha Ω)

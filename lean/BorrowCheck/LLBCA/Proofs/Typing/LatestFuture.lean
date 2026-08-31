@@ -20,7 +20,7 @@ theorem BC.Value.AllValidLifetimes.latestFuture
       exact ih (hs τ (by simp))
         (fun τ' hτ' => hs τ' (by simp [hτ']))
 
-theorem latestFuture_allLive {Γ : LftCtx} {τ_f : BC.Value}
+private theorem latestFuture_allLive {Γ : LftCtx} {τ_f : BC.Value}
     {τs : List BC.Value}
     (hbase : BC.Value.AllValidLifetimes Γ τ_f)
     (hseq : ∀ τ ∈ τs, BC.Value.AllValidLifetimes Γ τ) :

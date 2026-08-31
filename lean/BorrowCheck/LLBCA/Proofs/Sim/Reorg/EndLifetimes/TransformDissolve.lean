@@ -69,7 +69,7 @@ inductive Env.DissolvedTrace
       PathElems.borrowTrace Q' = PathElems.borrowTrace Q →
       Env.DissolvedTrace π_b π_l source target
 
-theorem Env.DissolvedTrace.toDissolved
+private theorem Env.DissolvedTrace.toDissolved
     {π_b π_l source target : Path}
     (h : Env.DissolvedTrace π_b π_l source target) :
     Env.Dissolved π_b π_l source target := by
@@ -140,7 +140,7 @@ theorem EnvRead.cyclicMutBorrow_prefix_inner
 
 /-- Nothing can be read at a path that the dissolve emptied: the retained value
     of the borrow was replaced by a childless dead borrow. -/
-theorem Env.dissolve_no_read_at_moved_source
+private theorem Env.dissolve_no_read_at_moved_source
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {τ_p τ_c : BC.Value} {α_l : Option Lifetime}
     {v_f r : Value} {Q : PathElems}
@@ -179,7 +179,7 @@ theorem Env.dissolve_no_read_at_moved_source
 
 /-- Two paths of the *same* origin, after a dissolve, agree on position and
     branch structure. -/
-theorem Env.dissolve_target_pos_branches
+private theorem Env.dissolve_target_pos_branches
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π₀ π π' : Path}
     {τ_p τ_c : BC.Value} {α_l : Option Lifetime}
     {v_f r r' : Value} {vis_l : Bool}
@@ -224,7 +224,7 @@ theorem Env.dissolve_target_pos_branches
             hbranches, hbranches']
 
 /-- `Env.dissolve_target_pos_branches` with the finer `borrowTrace` bound. -/
-theorem Env.dissolve_target_pos_trace
+private theorem Env.dissolve_target_pos_trace
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π₀ π π' : Path}
     {τ_p τ_c : BC.Value} {α_l : Option Lifetime}
     {v_f r r' : Value} {vis_l : Bool}
@@ -270,7 +270,7 @@ theorem Env.dissolve_target_pos_trace
 
 /-! ## Origins: pulling a read in `Ω₂` back to `Ω` -/
 
-theorem Env.dissolve_mutLoanOrigin
+private theorem Env.dissolve_mutLoanOrigin
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
@@ -311,7 +311,7 @@ theorem Env.dissolve_mutLoanOrigin
           hbranches.symm)⟩
   · exact (hwriteOld.mutLoan_not_ancestor hS).elim
 
-theorem Env.dissolve_mutBorrowOrigin
+private theorem Env.dissolve_mutBorrowOrigin
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
@@ -360,7 +360,7 @@ theorem Env.dissolve_mutBorrowOrigin
 
 /-- `Env.dissolve_mutBorrowOrigin` with the fixed lifetime and the promise type
     pinned down, which is what `Env.WellFormed.mbToMl` needs. -/
-theorem Env.dissolve_mutBorrowOriginFull
+private theorem Env.dissolve_mutBorrowOriginFull
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
@@ -423,7 +423,7 @@ theorem Env.dissolve_mutBorrowOriginFull
     exact ⟨π, γ₀, γ, σ_p, sourceCurrent₀,
       hsource₀, rfl, .refl rfl, .same rfl⟩
 
-theorem Env.dissolve_shrLoanOriginOrFresh
+private theorem Env.dissolve_shrLoanOriginOrFresh
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
@@ -506,7 +506,7 @@ theorem Env.dissolve_shrBorrowOrigin
           hbranches.symm)⟩
   · exact (hwriteOld.shrBorrow_not_ancestor hS).elim
 
-theorem Env.dissolve_cyclicMutLoanOrigin
+private theorem Env.dissolve_cyclicMutLoanOrigin
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
@@ -541,7 +541,7 @@ theorem Env.dissolve_cyclicMutLoanOrigin
           hbranches.symm)⟩
   · exact (hwriteOld.cyclicMutLoan_not_ancestor hS).elim
 
-theorem Env.dissolve_cyclicMutBorrowOriginTrace
+private theorem Env.dissolve_cyclicMutBorrowOriginTrace
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
@@ -583,7 +583,7 @@ theorem Env.dissolve_cyclicMutBorrowOriginTrace
       hwrite_b.returnBorrow_cyclicMutBorrowOrigin hold
     exact ⟨π, γ, σ_p, σ_c, u'_c, hsource₀, .same rfl⟩
 
-theorem Env.dissolve_cyclicMutBorrowOrigin
+private theorem Env.dissolve_cyclicMutBorrowOrigin
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
@@ -608,7 +608,7 @@ theorem Env.dissolve_cyclicMutBorrowOrigin
 
 /-! ## Targets: pushing a read in `Ω` forward to `Ω₂` -/
 
-theorem Env.dissolve_mutLoanTarget
+private theorem Env.dissolve_mutLoanTarget
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
@@ -673,7 +673,7 @@ theorem Env.dissolve_mutLoanTarget
         ⟨hnotLoanPrefix, hnotReadPrefix⟩).mpr hread₁,
       .refl rfl, .refl rfl, .same rfl⟩
 
-theorem Env.dissolve_mutBorrowTarget
+private theorem Env.dissolve_mutBorrowTarget
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
@@ -735,7 +735,7 @@ theorem Env.dissolve_mutBorrowTarget
 /-- A cyclic mutable loan *other than the dissolved one* survives a dissolve.
     Unlike the give-back's cyclic transport, this one needs `hnotOuter`: the
     loan at `π_l` is exactly the one the dissolve destroys. -/
-theorem Env.dissolve_cyclicMutLoanTarget
+private theorem Env.dissolve_cyclicMutLoanTarget
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
@@ -798,7 +798,7 @@ theorem Env.dissolve_cyclicMutLoanTarget
 /-- A cyclic mutable borrow *other than the dissolved one* survives a dissolve,
     with its identifier fixed and its retained value's BC image still subtyping
     the old one. -/
-theorem Env.dissolve_cyclicMutBorrowTarget
+private theorem Env.dissolve_cyclicMutBorrowTarget
     {Ω Ω₁ Ω₂ : Env} {π_b π_l π : Path}
     {vis₀ : Bool} {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
@@ -966,7 +966,7 @@ theorem Env.dissolve_no_outer_cyclicMutBorrow
 
 /-! ## The per-kind UNICITY fields across a dissolve -/
 
-theorem Env.dissolve_mlUnique
+private theorem Env.dissolve_mlUnique
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
@@ -1045,7 +1045,7 @@ theorem Env.dissolve_mlUnique
               rw [PathElems.branches_append,
                 PathElems.branches_append, htargetBranches])
 
-theorem Env.dissolve_cmlUnique
+private theorem Env.dissolve_cmlUnique
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
@@ -1077,7 +1077,7 @@ theorem Env.dissolve_cmlUnique
       hread hread' hret hret'
   exact EnvRead.cyclicMutLoan_paths_eq_of_branches hread hread' hpos hbranches
 
-theorem Env.dissolve_cmbUnique
+private theorem Env.dissolve_cmbUnique
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
@@ -1110,7 +1110,7 @@ theorem Env.dissolve_cmbUnique
       hread hread' hret hret'
   exact EnvRead.cyclicMutBorrow_paths_eq_of_trace hread hread' hpos htrace
 
-theorem Env.dissolve_mbUnique
+private theorem Env.dissolve_mbUnique
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
@@ -1226,7 +1226,7 @@ theorem Env.dissolve_mbUnique
             (fun S => π_l ++
               (if vis_l then PathElem.loan :: S else S)) hlocalEq
 
-theorem Env.dissolve_slUnique
+private theorem Env.dissolve_slUnique
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}

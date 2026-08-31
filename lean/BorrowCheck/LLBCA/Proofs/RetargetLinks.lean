@@ -77,14 +77,14 @@ structure Value.MutLoanTargets
       BC.Subtype D Δ.toBC Γ (latestFuture τ_f τs)
         (latestFuture τ_f τs')
 
-theorem Value.MutLoanTargets.refl {Δ : TyVarCtx}
+private theorem Value.MutLoanTargets.refl {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} :
     v.MutLoanTargets D Δ Γ v := by
   constructor
   intro Q vis ℓ α₀ α τ_f τs hread
   exact ⟨Q, vis, α, τs, hread, rfl, .refl rfl, .refl rfl⟩
 
-theorem Value.MutLoanTargets.trans {Δ : TyVarCtx}
+private theorem Value.MutLoanTargets.trans {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.MutLoanTargets D Δ Γ v₁)
     (h₁₂ : v₁.MutLoanTargets D Δ Γ v₂) :
@@ -816,14 +816,14 @@ structure Value.MutLoanOrigins
       BC.Subtype D Δ.toBC Γ (latestFuture τ_f τs)
         (latestFuture τ_f τs')
 
-theorem Value.MutLoanOrigins.refl {Δ : TyVarCtx}
+private theorem Value.MutLoanOrigins.refl {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} :
     v.MutLoanOrigins D Δ Γ v := by
   constructor
   intro Q vis ℓ α₀ α τ_f τs hread
   exact ⟨Q, vis, α, τs, hread, rfl, .refl rfl, .refl rfl⟩
 
-theorem Value.MutLoanOrigins.trans {Δ : TyVarCtx}
+private theorem Value.MutLoanOrigins.trans {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.MutLoanOrigins D Δ Γ v₁)
     (h₁₂ : v₁.MutLoanOrigins D Δ Γ v₂) :
@@ -1565,7 +1565,7 @@ structure Value.MutBorrowTargets
       BC.LftGe Γ α β ∧ BC.Subtype D Δ.toBC Γ τ'_p τ_p ∧
       SubtypeSteps D Δ Γ v_c v'_c
 
-theorem Value.MutBorrowTargets.refl {Δ : TyVarCtx}
+private theorem Value.MutBorrowTargets.refl {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} :
     v.MutBorrowTargets D Δ Γ v := by
   constructor
@@ -1573,7 +1573,7 @@ theorem Value.MutBorrowTargets.refl {Δ : TyVarCtx}
   exact ⟨Q, α, τ_p, v_c, hread, rfl,
     .refl rfl, .refl rfl, .refl⟩
 
-theorem Value.MutBorrowTargets.trans {Δ : TyVarCtx}
+private theorem Value.MutBorrowTargets.trans {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.MutBorrowTargets D Δ Γ v₁)
     (h₁₂ : v₁.MutBorrowTargets D Δ Γ v₂) :
@@ -2267,13 +2267,13 @@ structure Value.MutBorrowOrigins
       Read source Q₀ (.mutBorrow ℓ β₀ β σ_p w_c) ∧
       PathElems.borrowTrace Q₀ = PathElems.borrowTrace Q
 
-theorem Value.MutBorrowOrigins.refl {v : Value} :
+private theorem Value.MutBorrowOrigins.refl {v : Value} :
     v.MutBorrowOrigins v := by
   constructor
   intro Q ℓ α₀ α τ_p v_c hread
   exact ⟨Q, α₀, α, τ_p, v_c, hread, rfl⟩
 
-theorem Value.MutBorrowOrigins.trans
+private theorem Value.MutBorrowOrigins.trans
     {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.MutBorrowOrigins v₁)
     (h₁₂ : v₁.MutBorrowOrigins v₂) :
@@ -2961,7 +2961,7 @@ structure Value.SharedLoanOriginsOrFresh
       PathElems.branches Q₀ = PathElems.branches Q) ∨
     ℓ ∉ Λ
 
-theorem Value.SharedLoanOriginsOrFresh.narrow
+private theorem Value.SharedLoanOriginsOrFresh.narrow
     {Λ Λ' : Finset LoanId} {source target : Value}
     (hΛ : Λ ⊆ Λ')
     (h : source.SharedLoanOriginsOrFresh Λ' target) :
@@ -2979,14 +2979,14 @@ def Value.SharedLoanUnique (v : Value) : Prop :=
     Read v Q' (.shrLoan ℓ α' v'_inner) →
     Q' = Q
 
-theorem Value.SharedLoanOriginsOrFresh.refl
+private theorem Value.SharedLoanOriginsOrFresh.refl
     {Λ : Finset LoanId} {v : Value} :
     v.SharedLoanOriginsOrFresh Λ v := by
   constructor
   intro Q ℓ α v_inner hread
   exact Or.inl ⟨Q, α, v_inner, hread, rfl⟩
 
-theorem Value.SharedLoanOriginsOrFresh.trans
+private theorem Value.SharedLoanOriginsOrFresh.trans
     {Λ Λ' : Finset LoanId} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.SharedLoanOriginsOrFresh Λ v₁)
     (h₁₂ : v₁.SharedLoanOriginsOrFresh Λ' v₂)
@@ -3762,7 +3762,7 @@ structure Value.CyclicLinksR (R : Value → Value → Prop)
 abbrev Value.CyclicLinks (source target : Value) : Prop :=
   Value.CyclicLinksR Eq source target
 
-theorem Value.CyclicLinksR.mono {R R' : Value → Value → Prop}
+private theorem Value.CyclicLinksR.mono {R R' : Value → Value → Prop}
     (hRR' : ∀ {a b : Value}, R a b → R' a b) {v w : Value}
     (h : Value.CyclicLinksR R v w) : Value.CyclicLinksR R' v w := by
   refine ⟨h.loanTarget, h.loanOrigin, ?_, ?_⟩
@@ -3806,7 +3806,7 @@ theorem Value.CyclicLinks.borrowOrigin {v w : Value} (h : v.CyclicLinks w)
   subst hrel
   exact ⟨Q₀, β, σ_p, σ_c, hread₀, hb⟩
 
-theorem Value.CyclicLinksR.symm {R : Value → Value → Prop} {v w : Value}
+private theorem Value.CyclicLinksR.symm {R : Value → Value → Prop} {v w : Value}
     (h : Value.CyclicLinksR R v w) :
     Value.CyclicLinksR (fun a b => R b a) w v :=
   ⟨h.loanOrigin, h.loanTarget, h.borrowOrigin, h.borrowTarget⟩
@@ -3823,10 +3823,10 @@ theorem Value.CyclicLinksR.refl {R : Value → Value → Prop}
   · intro Q ℓ α τ_p τ_c v_c hread
     exact ⟨Q, α, τ_p, τ_c, v_c, hread, hR _, rfl⟩
 
-theorem Value.CyclicLinks.refl {v : Value} : v.CyclicLinks v :=
+private theorem Value.CyclicLinks.refl {v : Value} : v.CyclicLinks v :=
   Value.CyclicLinksR.refl (fun _ => rfl)
 
-theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
+private theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
     (hR : ∀ a b c : Value, R a b → R b c → R a c) {u v w : Value}
     (h₀ : Value.CyclicLinksR R u v) (h₁ : Value.CyclicLinksR R v w) :
     Value.CyclicLinksR R u w := by
@@ -3848,12 +3848,12 @@ theorem Value.CyclicLinksR.trans {R : Value → Value → Prop}
     obtain ⟨Q₂, γ, ρ_p, ρ_c, v₂_c, hread₂, hrel₂, hb₂⟩ := h₀.borrowOrigin hread₁
     exact ⟨Q₂, γ, ρ_p, ρ_c, v₂_c, hread₂, hR _ _ _ hrel₂ hrel₁, hb₂.trans hb₁⟩
 
-theorem Value.CyclicLinks.trans {u v w : Value}
+private theorem Value.CyclicLinks.trans {u v w : Value}
     (h₀ : u.CyclicLinks v) (h₁ : v.CyclicLinks w) :
     u.CyclicLinks w :=
   Value.CyclicLinksR.trans (fun _ _ _ h h' => h.trans h') h₀ h₁
 
-theorem Value.CyclicLinksR.chain {R : Value → Value → Prop}
+private theorem Value.CyclicLinksR.chain {R : Value → Value → Prop}
     (hRrefl : ∀ x : Value, R x x)
     (hRtrans : ∀ a b c : Value, R a b → R b c → R a c)
     {vl : List Value} {n : Nat} {source target : Value}
@@ -3969,7 +3969,7 @@ theorem Value.CyclicLinks.wrap {S T inner inner' : Value} {e : PathElem}
 /-- Transport through a wrapper added on the *target* side only. The path
     element must be invisible to both `branches` and `borrowTrace`, i.e. one of
     `loan`, `bot`, `var`. -/
-theorem Value.CyclicLinksR.wrapRight {R : Value → Value → Prop}
+private theorem Value.CyclicLinksR.wrapRight {R : Value → Value → Prop}
     {S T inner' : Value} {e : PathElem}
     (hTinv : ∀ {e' : PathElem} {u : Value},
       T.childAt e' = some u → e' = e ∧ u = inner')
@@ -4006,7 +4006,7 @@ theorem Value.CyclicLinksR.wrapRight {R : Value → Value → Prop}
       obtain ⟨Q', β, σ_p, σ_c, v₀_c, hread', hrel, hb⟩ := h.borrowOrigin hread₀
       exact ⟨Q', β, σ_p, σ_c, v₀_c, hread', hrel, by rw [htrace]; exact hb⟩
 
-theorem Value.CyclicLinks.wrapRight {S T inner' : Value} {e : PathElem}
+private theorem Value.CyclicLinks.wrapRight {S T inner' : Value} {e : PathElem}
     (hTinv : ∀ {e' : PathElem} {u : Value},
       T.childAt e' = some u → e' = e ∧ u = inner')
     (hTchild : T.childAt e = some inner')
@@ -4019,7 +4019,7 @@ theorem Value.CyclicLinks.wrapRight {S T inner' : Value} {e : PathElem}
   Value.CyclicLinksR.wrapRight hTinv hTchild hTroot hbranch htrace h
 
 /-- Transport through a wrapper present on the *source* side only. -/
-theorem Value.CyclicLinksR.wrapLeft {R : Value → Value → Prop}
+private theorem Value.CyclicLinksR.wrapLeft {R : Value → Value → Prop}
     {S T inner : Value} {e : PathElem}
     (hSinv : ∀ {e' : PathElem} {u : Value},
       S.childAt e' = some u → e' = e ∧ u = inner)
@@ -4033,7 +4033,7 @@ theorem Value.CyclicLinksR.wrapLeft {R : Value → Value → Prop}
   (Value.CyclicLinksR.wrapRight hSinv hSchild hSroot hbranch htrace
     h.symm).symm
 
-theorem Value.CyclicLinks.wrapLeft {S T inner : Value} {e : PathElem}
+private theorem Value.CyclicLinks.wrapLeft {S T inner : Value} {e : PathElem}
     (hSinv : ∀ {e' : PathElem} {u : Value},
       S.childAt e' = some u → e' = e ∧ u = inner)
     (hSchild : S.childAt e = some inner)
@@ -4057,7 +4057,7 @@ private theorem read_of_leaf {S : Value}
       exact absurd hchild hS
 
 /-- Two leaves carry no cyclic read at all. -/
-theorem Value.CyclicLinksR.leaf {R : Value → Value → Prop} {S T : Value}
+private theorem Value.CyclicLinksR.leaf {R : Value → Value → Prop} {S T : Value}
     (hS : ∀ {e : PathElem} {u : Value}, S.childAt e ≠ some u)
     (hT : ∀ {e : PathElem} {u : Value}, T.childAt e ≠ some u)
     (hSroot : S.NotCyclicRoot) (hTroot : T.NotCyclicRoot) :
@@ -4076,7 +4076,7 @@ theorem Value.CyclicLinksR.leaf {R : Value → Value → Prop} {S T : Value}
     obtain ⟨_, hT'⟩ := read_of_leaf hT hread
     subst hT'; simp [Value.NotCyclicRoot] at hTroot
 
-theorem Value.CyclicLinks.leaf {S T : Value}
+private theorem Value.CyclicLinks.leaf {S T : Value}
     (hS : ∀ {e : PathElem} {u : Value}, S.childAt e ≠ some u)
     (hT : ∀ {e : PathElem} {u : Value}, T.childAt e ≠ some u)
     (hSroot : S.NotCyclicRoot) (hTroot : T.NotCyclicRoot) :
@@ -4171,7 +4171,7 @@ theorem cyclicLinksR_fields {R : Value → Value → Prop}
         rw [hSfield i hi']
         simp
 
-theorem cyclicLinks_fields {S T : Value} {vs vs' : List Value}
+private theorem cyclicLinks_fields {S T : Value} {vs vs' : List Value}
     (hS : ∀ {e : PathElem} {u : Value},
       S.childAt e = some u → ∃ i, e = PathElem.field i ∧ vs[i]? = some u)
     (hT : ∀ {e : PathElem} {u : Value},
@@ -4186,7 +4186,7 @@ theorem cyclicLinks_fields {S T : Value} {vs vs' : List Value}
 
 /-- `Subtype-CyclicMutableLoan` keeps the loan identifier and the base future
     type; a cyclic mutable loan is a leaf. -/
-theorem Value.CyclicLinksR.cyclicMutLoan {R : Value → Value → Prop}
+private theorem Value.CyclicLinksR.cyclicMutLoan {R : Value → Value → Prop}
     {vis vis' : Bool} {ℓ : LoanId}
     {α β : Option Lifetime} {τ_f : BC.Value} {τs τs' : List BC.Value} :
     Value.CyclicLinksR R (Value.cyclicMutLoan vis ℓ α τ_f τs)
@@ -4217,7 +4217,7 @@ theorem Value.CyclicLinksR.cyclicMutLoan {R : Value → Value → Prop}
     obtain ⟨hQ, heq⟩ := read_of_leaf hT hread
     simp at heq
 
-theorem Value.CyclicLinks.cyclicMutLoan {vis vis' : Bool} {ℓ : LoanId}
+private theorem Value.CyclicLinks.cyclicMutLoan {vis vis' : Bool} {ℓ : LoanId}
     {α β : Option Lifetime} {τ_f : BC.Value} {τs τs' : List BC.Value} :
     (Value.cyclicMutLoan vis ℓ α τ_f τs).CyclicLinks
       (.cyclicMutLoan vis' ℓ β τ_f τs') :=
@@ -4284,7 +4284,7 @@ theorem Value.CyclicLinksR.cyclicMutBorrow {R : Value → Value → Prop}
       exact ⟨.cycle :: Q', γ, ρ_p, ρ_c, w₀,
         Read.cyclicMutBorrow rfl rfl hread', hrel', by simp [hb]⟩
 
-theorem Value.CyclicLinks.cyclicMutBorrow {ℓ : LoanId} {α β : Option Lifetime}
+private theorem Value.CyclicLinks.cyclicMutBorrow {ℓ : LoanId} {α β : Option Lifetime}
     {τ_p τ_c τ'_p τ'_c : BC.Value} {v_c : Value} :
     (Value.cyclicMutBorrow ℓ α τ_p τ_c v_c).CyclicLinks
       (.cyclicMutBorrow ℓ β τ'_p τ'_c v_c) :=

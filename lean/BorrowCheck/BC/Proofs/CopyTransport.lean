@@ -87,7 +87,7 @@ theorem Values.CopyableD_of_get {Γ : LftCtx} {Δ : TyVarCtx} :
 
 /-! ### The empty lifetime is dead -/
 
-theorem LftDead.not_none {Γ : LftCtx} {α : Option Lifetime}
+private theorem LftDead.not_none {Γ : LftCtx} {α : Option Lifetime}
     (h : ¬ LftDead Γ α) : α ≠ none := by
   intro hα; subst hα; exact h .empty
 
@@ -118,7 +118,7 @@ theorem Value.CopyableD_of_copyable {Γ : LftCtx} {Δ : TyVarCtx}
       simp only [Value.AllFrozen] at hfrozen
       exact ih hfrozen.2
 
-theorem Value.copyable_of_CopyableD {Γ : LftCtx} {Δ : TyVarCtx}
+private theorem Value.copyable_of_CopyableD {Γ : LftCtx} {Δ : TyVarCtx}
     (hnd : ∀ α : Option Lifetime, LftFrozenOpt Γ α → ¬ LftDead Γ α) :
     ∀ {τ : Value}, τ.AllFrozen Γ → τ.CopyableD Γ Δ → Copyable Δ τ := by
   intro τ

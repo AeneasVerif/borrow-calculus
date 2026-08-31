@@ -64,7 +64,7 @@ private theorem tuple_size_le_transportWork
             List.length_cons]
           omega
 
-theorem ToBC.sizeOf_le_transportWork
+private theorem ToBC.sizeOf_le_transportWork
     {v : Value} {τ : BC.Value} (h : ToBC v τ) :
     sizeOf τ ≤ v.transportWork := by
   induction h with
@@ -462,7 +462,7 @@ private theorem Write.transportWork_balance
         List.length_set
       omega
 
-theorem Value.transportWork_write_balance
+private theorem Value.transportWork_write_balance
     {v old new out : Value} {P : PathElems}
     (hread : Read v P old) (hwrite : Write v P new out) :
     out.transportWork + old.transportWork =
@@ -501,7 +501,7 @@ private theorem transportWorkSum_set_balance :
           have hbalance := ih (new := new) hget
           omega
 
-theorem Env.transportWork_update_balance
+private theorem Env.transportWork_update_balance
     {Ω : Env} {i : Nat} {b : TypedBinder} {old new : Value}
     (hget : Ω.bindings[i]? = some (b, old)) :
     (Ω.update i new).transportWork + old.transportWork =
@@ -512,7 +512,7 @@ theorem Env.transportWork_update_balance
       simp only [hget]
       exact transportWorkSum_set_balance hget
 
-theorem Env.transportWork_write_balance
+private theorem Env.transportWork_write_balance
     {Ω Ω' : Env} {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω') :

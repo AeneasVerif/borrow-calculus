@@ -23,14 +23,14 @@ namespace BorrowCheck.BC
 /-! ### A. Prefix characterization -/
 
 /-- A list prefix `π <+: π'` exhibits the suffix: `π' = π ++ π''`. -/
-theorem PathElems.isPrefix_exists_append {π π' : PathElems} (h : π <+: π') :
+private theorem PathElems.isPrefix_exists_append {π π' : PathElems} (h : π <+: π') :
     ∃ π'', π' = π ++ π'' := by
   obtain ⟨t, ht⟩ := h
   exact ⟨t, ht.symm⟩
 
 /-! ### B. Read concatenation -/
 
-theorem Read.append {v₀ v₁ v₂ : Value} {π₀ π₁ : PathElems} (h₀ : Read v₀ π₀ v₁) (h₁ : Read v₁ π₁ v₂) :
+private theorem Read.append {v₀ v₁ v₂ : Value} {π₀ π₁ : PathElems} (h₀ : Read v₀ π₀ v₁) (h₁ : Read v₁ π₁ v₂) :
     Read v₀ (π₀ ++ π₁) v₂ := by
   induction h₀ with
   | base hp he => subst hp; subst he; exact h₁
@@ -48,7 +48,7 @@ theorem Read.append {v₀ v₁ v₂ : Value} {π₀ π₁ : PathElems} (h₀ : R
       subst hp
       exact Read.fieldCons rfl hlookup rfl (ih h₁)
 
-theorem Read.split {v₀ v₂ : Value} {π₀ π₁ : PathElems} (h : Read v₀ (π₀ ++ π₁) v₂) :
+private theorem Read.split {v₀ v₂ : Value} {π₀ π₁ : PathElems} (h : Read v₀ (π₀ ++ π₁) v₂) :
     ∃ v₁, Read v₀ π₀ v₁ ∧ Read v₁ π₁ v₂ := by
   induction π₀ generalizing v₀ with
   | nil => exact ⟨v₀, Read.base rfl rfl, h⟩
@@ -84,12 +84,13 @@ theorem Read.split {v₀ v₂ : Value} {π₀ π₁ : PathElems} (h : Read v₀ 
           obtain ⟨v₁, h1, h2⟩ := ih hr
           exact ⟨v₁, Read.fieldCons he0 hlookup rfl h1, h2⟩
 
-theorem EnvRead.append {v₁ v₂ : Value} {π₀ π₁ : PathElems} {pos : Nat} {env : Env} (h₀ : EnvRead env ⟨pos, π₀⟩ v₁) (h₁ : Read v₁ π₁ v₂) :
+private theorem EnvRead.append {v₁ v₂ : Value} {π₀ π₁ : PathElems} {pos : Nat} {env : Env} (h₀ : EnvRead env ⟨pos, π₀⟩ v₁) (h₁ : Read v₁ π₁ v₂) :
     EnvRead env ⟨pos, π₀ ++ π₁⟩ v₂ := by
   cases h₀ with
   | base hl hr => exact EnvRead.base hl (hr.append h₁)
 
-theorem EnvRead.split {v₂ : Value} {π₀ π₁ : PathElems} {pos : Nat} {env : Env} (h : EnvRead env ⟨pos, π₀ ++ π₁⟩ v₂) :
+private theorem EnvRead.split {v₂ : Value} {π₀ π₁ : PathElems} {pos : Nat} {env : Env}
+    (h : EnvRead env ⟨pos, π₀ ++ π₁⟩ v₂) :
     ∃ v₁, EnvRead env ⟨pos, π₀⟩ v₁ ∧ Read v₁ π₁ v₂ := by
   cases h with
   | base hl hr =>
@@ -98,7 +99,8 @@ theorem EnvRead.split {v₂ : Value} {π₀ π₁ : PathElems} {pos : Nat} {env 
 
 /-! ### C. Write concatenation -/
 
-theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} (hr : Read v₀ π₀ v₁) (hw₁ : Write v₁ π₁ nt v₁')
+private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems}
+    (hr : Read v₀ π₀ v₁) (hw₁ : Write v₁ π₁ nt v₁')
     (hw₀ : Write v₀ π₀ v₁' out) : Write v₀ (π₀ ++ π₁) nt out := by
   induction hr generalizing v₁' out with
   | base hp he =>
@@ -220,7 +222,7 @@ theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : PathElems} 
           subst_vars
           exact Write.fieldCons rfl hlookup rfl rfl (ih hw₁ hw₀')
 
-theorem Write.split {v₀ nt out : Value} {π₀ π₁ : PathElems} (h : Write v₀ (π₀ ++ π₁) nt out) :
+private theorem Write.split {v₀ nt out : Value} {π₀ π₁ : PathElems} (h : Write v₀ (π₀ ++ π₁) nt out) :
     ∃ v₁ v₁', Read v₀ π₀ v₁ ∧ Write v₁ π₁ nt v₁' ∧ Write v₀ π₀ v₁' out := by
   induction π₀ generalizing v₀ out with
   | nil => exact ⟨v₀, out, Read.base rfl rfl, h, Write.base rfl rfl⟩
@@ -260,7 +262,7 @@ theorem Write.split {v₀ nt out : Value} {π₀ π₁ : PathElems} (h : Write v
             Read.fieldCons he0 hlookup rfl hread,
             hw1, Write.fieldCons he0 hlookup rfl ho hw0⟩
 
-theorem EnvWrite.append {v₁ v₁' nt : Value} {π₀ π₁ : PathElems} {pos : Nat} {env env' : Env} (hr : EnvRead env ⟨pos, π₀⟩ v₁) (hw₁ : Write v₁ π₁ nt v₁')
+private theorem EnvWrite.append {v₁ v₁' nt : Value} {π₀ π₁ : PathElems} {pos : Nat} {env env' : Env} (hr : EnvRead env ⟨pos, π₀⟩ v₁) (hw₁ : Write v₁ π₁ nt v₁')
     (hw₀ : EnvWrite env ⟨pos, π₀⟩ v₁' env') : EnvWrite env ⟨pos, π₀ ++ π₁⟩ nt env' := by
   cases hr with
   | base hl hread =>
@@ -269,7 +271,7 @@ theorem EnvWrite.append {v₁ v₁' nt : Value} {π₀ π₁ : PathElems} {pos :
           rw [hl] at hl₀; injection hl₀ with ht; subst ht
           exact EnvWrite.base hl (Write.append hread hw₁ hwrite) he'
 
-theorem EnvWrite.split {nt : Value} {π₀ π₁ : PathElems} {pos : Nat} {env env' : Env} (h : EnvWrite env ⟨pos, π₀ ++ π₁⟩ nt env') :
+private theorem EnvWrite.split {nt : Value} {π₀ π₁ : PathElems} {pos : Nat} {env env' : Env} (h : EnvWrite env ⟨pos, π₀ ++ π₁⟩ nt env') :
     ∃ v₁ v₁', EnvRead env ⟨pos, π₀⟩ v₁ ∧ Write v₁ π₁ nt v₁' ∧ EnvWrite env ⟨pos, π₀⟩ v₁' env' := by
   cases h with
   | base hl hwrite he' =>
@@ -278,7 +280,7 @@ theorem EnvWrite.split {nt : Value} {π₀ π₁ : PathElems} {pos : Nat} {env e
 
 /-! ### D. Injectivity (determinism) -/
 
-theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read v π r') : r = r' := by
+private theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read v π r') : r = r' := by
   induction h generalizing r' with
   | base hp he =>
     subst he
@@ -399,7 +401,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
         subst_vars
         exact ih hread'
 
-theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
+private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
   induction h generalizing o' with
   | base hp ho =>
     subst ho
@@ -527,7 +529,7 @@ theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h'
         subst_vars
         rw [ih hw']
 
-theorem EnvRead.det {r r' : Value} {π : PathElems} {pos : Nat} {env : Env} (h : EnvRead env ⟨pos, π⟩ r) (h' : EnvRead env ⟨pos, π⟩ r') : r = r' := by
+private theorem EnvRead.det {r r' : Value} {π : PathElems} {pos : Nat} {env : Env} (h : EnvRead env ⟨pos, π⟩ r) (h' : EnvRead env ⟨pos, π⟩ r') : r = r' := by
   cases h with
   | base hl hr =>
     cases h' with
@@ -535,7 +537,7 @@ theorem EnvRead.det {r r' : Value} {π : PathElems} {pos : Nat} {env : Env} (h :
         rw [hl] at hl'; injection hl' with ht; subst ht
         exact Read.det hr hr'
 
-theorem EnvWrite.det {nt : Value} {π : PathElems} {pos : Nat} {env env' env'' : Env} (h : EnvWrite env ⟨pos, π⟩ nt env') (h' : EnvWrite env ⟨pos, π⟩ nt env'') :
+private theorem EnvWrite.det {nt : Value} {π : PathElems} {pos : Nat} {env env' env'' : Env} (h : EnvWrite env ⟨pos, π⟩ nt env') (h' : EnvWrite env ⟨pos, π⟩ nt env'') :
     env' = env'' := by
   cases h with
   | base hl hw he =>
@@ -548,7 +550,7 @@ theorem EnvWrite.det {nt : Value} {π : PathElems} {pos : Nat} {env env' env'' :
 /-! ### E. Write then read -/
 
 /-- Reading back the path that was just written returns the written value. -/
-theorem Write.readback {v nt out : Value} {π : PathElems} (h : Write v π nt out) : Read out π nt := by
+private theorem Write.readback {v nt out : Value} {π : PathElems} (h : Write v π nt out) : Read out π nt := by
   induction h with
   | base hp ho => subst ho; exact Read.base hp rfl
   | derefBox _ hp ho _ ih => subst ho; exact Read.derefBox rfl hp ih
@@ -568,7 +570,7 @@ theorem Write.readback {v nt out : Value} {π : PathElems} (h : Write v π nt ou
         simp [hi]) hp ih
 
 /-- Looking up a position right after updating it returns the new value. -/
-theorem Env.lookup_update_self {env : Env} {pos : Nat} {told t' : Value}
+private theorem Env.lookup_update_self {env : Env} {pos : Nat} {told t' : Value}
     (h : env.lookup pos = some told) : (env.update pos t').lookup pos = some t' := by
   unfold Env.update Env.lookup at *
   cases hb : env.bindings[pos]? with
@@ -579,7 +581,7 @@ theorem Env.lookup_update_self {env : Env} {pos : Nat} {told t' : Value}
       simp [hlt]
 
 /-- Updating one position does not change the lookup at a different position. -/
-theorem Env.lookup_update_ne {env : Env} {pos pos' : Nat} {t' : Value} (hne : pos ≠ pos') :
+private theorem Env.lookup_update_ne {env : Env} {pos pos' : Nat} {t' : Value} (hne : pos ≠ pos') :
     (env.update pos t').lookup pos' = env.lookup pos' := by
   unfold Env.update Env.lookup
   cases hb : env.bindings[pos]? with
@@ -587,7 +589,7 @@ theorem Env.lookup_update_ne {env : Env} {pos pos' : Nat} {t' : Value} (hne : po
   | some bt => simp [hne]
 
 /-- Reading through a just-written location returns (a subread of) the written value. -/
-theorem EnvWrite.read_append {nt r : Value} {π π' : PathElems} {pos : Nat} {env env' : Env} (hw : EnvWrite env ⟨pos, π⟩ nt env') :
+private theorem EnvWrite.read_append {nt r : Value} {π π' : PathElems} {pos : Nat} {env env' : Env} (hw : EnvWrite env ⟨pos, π⟩ nt env') :
     EnvRead env' ⟨pos, π ++ π'⟩ r ↔ Read nt π' r := by
   cases hw with
   | base hl hwrite henv =>
@@ -617,14 +619,14 @@ def Value.childAt : Value → PathElem → Option Value
   | _, _ => none
 
 /-- Disjointness is preserved by dropping a shared head element. -/
-theorem PathElems.disjoint_cons {e : PathElem} {P P' : PathElems}
+private theorem PathElems.disjoint_cons {e : PathElem} {P P' : PathElems}
     (hd : PathElems.Disjoint (e :: P) (e :: P')) : PathElems.Disjoint P P' :=
   ⟨fun h => hd.1 (List.cons_prefix_cons.mpr ⟨rfl, h⟩),
    fun h => hd.2 (List.cons_prefix_cons.mpr ⟨rfl, h⟩)⟩
 
 /-- A single-step read peels one path element: it succeeds exactly when that element selects
 a child, and then reads recursively into it. -/
-theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
+private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
     Read v (e :: P) r ↔ ∃ c, v.childAt e = some c ∧ Read c P r := by
   constructor
   · intro h
@@ -690,7 +692,7 @@ theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | bot _ => simp [Value.childAt] at hc
 
 /-- Writing at a path does not affect a read at a disjoint path (value level). -/
-theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems} (hw : Write v π nt out) (hd : PathElems.Disjoint π π') :
+private theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems} (hw : Write v π nt out) (hd : PathElems.Disjoint π π') :
     Read out π' r ↔ Read v π' r := by
   induction hw generalizing π' r with
   | base hp _ => subst hp; exact absurd List.nil_prefix hd.1
@@ -802,7 +804,7 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems} (hw 
               · simp [Value.childAt, hij]
 
 /-- Writing at `p` does not affect a read at a disjoint path `p'`. -/
-theorem EnvWrite.read_disjoint {nt r : Value} {env env' : Env} {p p' : Path} (hw : EnvWrite env p nt env')
+private theorem EnvWrite.read_disjoint {nt r : Value} {env env' : Env} {p p' : Path} (hw : EnvWrite env p nt env')
     (hd : Path.Disjoint p p') : EnvRead env' p' r ↔ EnvRead env p' r := by
   obtain ⟨pos, π⟩ := p
   obtain ⟨pos', π'⟩ := p'

@@ -15,7 +15,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : Path}
+private theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : Path}
     {v v' out : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π')
     (hnext : PlaceEval Γ Ω π' v' [] k out π'') :
@@ -52,13 +52,13 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : Path}
   | fieldAdt hv hlookup hP _ ih =>
       exact PlaceEval.fieldAdt hv hlookup hP (ih hnext)
 
-theorem PlaceEval.enter_output_sharedLoan {Ω : Env} {π π' : Path}
+private theorem PlaceEval.enter_output_sharedLoan {Ω : Env} {π π' : Path}
     {v v_l : Value} {P : Projs} {ℓ : LoanId} {α : Option Lifetime}
     (h : PlaceEval Γ Ω π v P .immut (.shrLoan ℓ α v_l) π') :
     PlaceEval Γ Ω π v P .immut v_l (π' ++ [PathElem.loan]) :=
   h.then_empty (PlaceEval.enterSharedLoan rfl (by decide) (PlaceEval.base rfl rfl))
 
-theorem Place.enter_output_sharedLoan {Ω : Env} {p : BC.Place} {π : Path}
+private theorem Place.enter_output_sharedLoan {Ω : Env} {p : BC.Place} {π : Path}
     {v_l : Value} {ℓ : LoanId} {α : Option Lifetime}
     (h : Place Γ Ω p .immut (.shrLoan ℓ α v_l) π) :
     Place Γ Ω p .immut v_l (π ++ [PathElem.loan]) := by
@@ -66,7 +66,7 @@ theorem Place.enter_output_sharedLoan {Ω : Env} {p : BC.Place} {π : Path}
   | base hfind hlook hpe =>
       exact Place.base hfind hlook hpe.enter_output_sharedLoan
 
-theorem Place.enter_output_virtualBottom {Ω : Env} {p : BC.Place} {π : Path}
+private theorem Place.enter_output_virtualBottom {Ω : Env} {p : BC.Place} {π : Path}
     {v : Value} {τ : BC.Value}
     (h : Place Γ Ω p .immut (.bot (some v) τ) π) :
     Place Γ Ω p .immut v (π ++ [PathElem.bot]) := by
@@ -76,7 +76,7 @@ theorem Place.enter_output_virtualBottom {Ω : Env} {p : BC.Place} {π : Path}
         (hpe.then_empty
           (PlaceEval.enterVirtualBottom rfl (PlaceEval.base rfl rfl)))
 
-theorem Place.enter_output_virtualMutLoan {Ω : Env} {p : BC.Place} {π : Path}
+private theorem Place.enter_output_virtualMutLoan {Ω : Env} {p : BC.Place} {π : Path}
     {v : Value} {α_s α : Lifetime} {τ_f : BC.Value}
     {τ_s : List BC.Value}
     (h : Place Γ Ω p .immut (.virtualMutLoan α_s α v τ_f τ_s) π) :
@@ -88,7 +88,7 @@ theorem Place.enter_output_virtualMutLoan {Ω : Env} {p : BC.Place} {π : Path}
           (PlaceEval.enterVirtualMutLoan rfl
             (Or.inl rfl) (PlaceEval.base rfl rfl)))
 
-theorem Place.enter_output_deadMutBorrow {Ω : Env} {p : BC.Place}
+private theorem Place.enter_output_deadMutBorrow {Ω : Env} {p : BC.Place}
     {π : Path} {v : Value} {α : Option Lifetime}
     {τ_p τ_c : BC.Value}
     (h : Place Γ Ω p .immut
@@ -101,7 +101,7 @@ theorem Place.enter_output_deadMutBorrow {Ω : Env} {p : BC.Place}
           (PlaceEval.enterDeadMutBorrow rfl
             (Or.inl rfl) (PlaceEval.base rfl rfl)))
 
-theorem Place.enter_output_deadShrBorrow {Ω : Env} {p : BC.Place}
+private theorem Place.enter_output_deadShrBorrow {Ω : Env} {p : BC.Place}
     {π : Path} {v : Value} {α : Option Lifetime} {τ : BC.Value}
     (h : Place Γ Ω p .immut
       (.deadShrBorrow α τ (some v)) π) :
@@ -113,7 +113,7 @@ theorem Place.enter_output_deadShrBorrow {Ω : Env} {p : BC.Place}
           (PlaceEval.enterDeadShrBorrow rfl
             (Or.inl rfl) (PlaceEval.base rfl rfl)))
 
-theorem Place.enter_output_fakeMutLoan {Ω : Env} {p : BC.Place}
+private theorem Place.enter_output_fakeMutLoan {Ω : Env} {p : BC.Place}
     {π : Path} {v : Value} {α : Option Lifetime}
     (h : Place Γ Ω p .immut (.fakeMutLoan α v) π) :
     Place Γ Ω p .immut v (π ++ [PathElem.loan]) := by
@@ -128,7 +128,7 @@ theorem Place.enter_output_fakeMutLoan {Ω : Env} {p : BC.Place}
     *through* a cyclic mutable loan and continues from the retained value of the
     matching cyclic mutable borrow, so the output path moves to
     `π_b ++ [cycle]`. -/
-theorem Place.enter_output_cyclicMutLoan {Ω : Env} {p : BC.Place}
+private theorem Place.enter_output_cyclicMutLoan {Ω : Env} {p : BC.Place}
     {π π_b : Path} {v_c : Value} {vis : Bool} {ℓ : LoanId}
     {α β : Option Lifetime} {τ_f τ_p τ_bc : BC.Value}
     {τ_seq : List BC.Value}

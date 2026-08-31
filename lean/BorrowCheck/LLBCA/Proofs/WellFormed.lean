@@ -174,7 +174,7 @@ theorem Value.WellFormed.consIndexed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         Values.WellFormed.consIndexed (D := D) (Δ := Δ) (Γ := Γ) vs h.2.1⟩
   | .bot .., _ => trivial
 
-theorem Values.WellFormed.consIndexed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
+private theorem Values.WellFormed.consIndexed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     ∀ (vs : List Value), Values.WellFormed D Δ Γ vs → Values.ConsIndexed vs
   | [], _ => trivial
   | v :: vs, h =>
@@ -193,7 +193,7 @@ theorem Values.AllValidLifetimes.get {Γ : LftCtx} {vs : List Value}
       | zero => exact h.1
       | succ i => exact ih h.2 i (by simpa using hi)
 
-theorem Values.MutLoansLive.get {Γ : LftCtx} {vs : List Value}
+private theorem Values.MutLoansLive.get {Γ : LftCtx} {vs : List Value}
     (h : Values.MutLoansLive Γ vs) (i : Nat) (hi : i < vs.length) :
     vs[i].MutLoansLive Γ := by
   induction vs generalizing i with
@@ -508,7 +508,7 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx}
     exact .bot (by assumption)
 
 /-- Deep frozen BC types remain frozen when the frozen set grows. -/
-theorem BCValueAllFrozenDeep.mono {Γ Γ' : LftCtx} {τ : BC.Value}
+private theorem BCValueAllFrozenDeep.mono {Γ Γ' : LftCtx} {τ : BC.Value}
     (hΓΓ' : Γ.frozen ⊆ Γ'.frozen)
     (h : BCValueAllFrozenDeep Γ τ) :
     BCValueAllFrozenDeep Γ' τ := by
@@ -836,7 +836,7 @@ theorem subtypeSequence.baseToLatest {Δ : TyVarCtx} {Γ : LftCtx} {τ_f : BC.Va
       exact BC.Subtype.trans h.1
         (ih ((h.1.wellFormed_iff hD).mp hwf) h.2)
 
-theorem subtypeSequence.ofAppend {Δ : TyVarCtx} {Γ : LftCtx} {τ_f : BC.Value}
+private theorem subtypeSequence.ofAppend {Δ : TyVarCtx} {Γ : LftCtx} {τ_f : BC.Value}
     {τs τs' : List BC.Value}
     (h : subtypeSequence D Δ Γ τ_f (τs ++ τs')) :
     subtypeSequence D Δ Γ (latestFuture τ_f τs) τs' := by
@@ -969,7 +969,7 @@ theorem Value.WellFormed.consIndexedDeep {Δ : TyVarCtx} {Γ : LftCtx} :
         Values.WellFormed.consIndexedDeep (Δ := Δ) (Γ := Γ) vs h.2.1⟩
   | .bot .., _ => trivial
 
-theorem Values.WellFormed.consIndexedDeep {Δ : TyVarCtx} {Γ : LftCtx} :
+private theorem Values.WellFormed.consIndexedDeep {Δ : TyVarCtx} {Γ : LftCtx} :
     ∀ (vs : List Value), Values.WellFormed D Δ Γ vs → Values.ConsIndexedDeep vs
   | [], _ => trivial
   | v :: vs, h =>
@@ -1024,14 +1024,14 @@ theorem Subtype.consIndexedDeep {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanI
     | simp_all [Value.ConsIndexedDeep])
 
 /-- Ordinary subtyping keeps a well-formed value convertible to BC. -/
-theorem Subtype.consIndexed {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
+private theorem Subtype.consIndexed {Δ : TyVarCtx} {Γ : LftCtx} {Λ : Finset LoanId}
     {v v' : Value}
     (hsub : Subtype D Δ Γ Λ v v') (hwf : v.WellFormed D Δ Γ) : v'.ConsIndexed :=
   Value.ConsIndexedDeep.toConsIndexed _
     (hsub.consIndexedDeep (Value.WellFormed.consIndexedDeep _ hwf))
 
 /-- LLBCα subtyping preserves liveness of every concrete mutable loan. -/
-theorem Values.MutLoansLive.pointwise {Γ : LftCtx} :
+private theorem Values.MutLoansLive.pointwise {Γ : LftCtx} :
     ∀ (vs vs' : List Value) (hlen : vs.length = vs'.length),
       (∀ i (hi : i < vs.length),
         vs[i].MutLoansLive Γ → vs'[i].MutLoansLive Γ) →
@@ -1055,7 +1055,7 @@ theorem Values.MutLoansLive.pointwise {Γ : LftCtx} :
               h.2⟩
 
 /-- LLBCα subtyping preserves liveness of every concrete mutable loan. -/
-theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     (hΓ : LftCtxWellFormed Γ) {Λ : Finset LoanId} {v v' : Value}
     (h : v.MutLoansLive Γ) (hsub : Subtype D Δ Γ Λ v v') :
     v'.MutLoansLive Γ := by

@@ -19,7 +19,7 @@ writes and place evaluations between the two presentations.
 talks only about paths, so it is reused verbatim.
 -/
 
-theorem envRead_cons_to_stack {T : String} {n : Nat} {αs : List (Option Lifetime)}
+private theorem envRead_cons_to_stack {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {τargs : List BC.Value} {vs : List Value} {r : Value}
     {Ω : Env} {σt : Path}
     (h : EnvRead (Env.consAnon (Value.adt T (some n) true αs τargs vs) Ω) σt r) :
@@ -73,7 +73,7 @@ theorem envRead_cons_to_stack {T : String} {n : Nat} {αs : List (Option Lifetim
           (held := vs.reverse) (Ω := Ω) (k := k)
           (P := projs) (r := r)).2 h
 
-theorem envRead_stack_to_cons {T : String} {n : Nat} {αs : List (Option Lifetime)}
+private theorem envRead_stack_to_cons {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {τargs : List BC.Value} {vs : List Value} {r : Value}
     {Ω : Env} {σs : Path}
     (h : EnvRead (Env.consAnonList vs.reverse Ω) σs r) :
@@ -116,7 +116,7 @@ theorem envRead_stack_to_cons {T : String} {n : Nat} {αs : List (Option Lifetim
     · rw [consAnon_envRead_succ]
       exact hreadΩ
 
-theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {αs : List (Option Lifetime)}
+private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {τargs : List BC.Value} {vs : List Value}
     {w w' : Value} {Ω : Env} {σt σs σs' : Path}
     {P : Projs} {k : Capa}

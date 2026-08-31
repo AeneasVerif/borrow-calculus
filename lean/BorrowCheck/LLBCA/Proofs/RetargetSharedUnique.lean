@@ -245,14 +245,14 @@ structure Value.SharedBorrowOrigins
       BC.LftLe Γ β α ∧
       BC.SharedSubtype D Δ.toBC Γ τ τ'
 
-theorem Value.SharedBorrowOrigins.refl {Δ : TyVarCtx}
+private theorem Value.SharedBorrowOrigins.refl {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} :
     v.SharedBorrowOrigins D Δ Γ v := by
   constructor
   intro Q ℓ P α₀ τ₀ β τ hread
   exact ⟨Q, β, τ, hread, rfl, .refl rfl, .refl rfl⟩
 
-theorem Value.SharedBorrowOrigins.trans (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem Value.SharedBorrowOrigins.trans (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (hwf : v₀.WellFormed D Δ Γ)
     (h₀₁ : v₀.SharedBorrowOrigins D Δ Γ v₁)
@@ -303,7 +303,7 @@ theorem Value.SharedBorrowOrigins.chain (hD : D.WellFormed) {Δ : TyVarCtx}
   rw [hend] at hresult
   exact hresult
 
-theorem Value.SharedLoanTargets.refl {Δ : TyVarCtx}
+private theorem Value.SharedLoanTargets.refl {Δ : TyVarCtx}
     {Γ : LftCtx} {v : Value} :
     v.SharedLoanTargets D Δ Γ v := by
   constructor
@@ -311,7 +311,7 @@ theorem Value.SharedLoanTargets.refl {Δ : TyVarCtx}
   exact ⟨Q, α, v_inner, hread, rfl,
     .refl rfl, .refl⟩
 
-theorem Value.SharedLoanTargets.trans {Δ : TyVarCtx}
+private theorem Value.SharedLoanTargets.trans {Δ : TyVarCtx}
     {Γ : LftCtx} {v₀ v₁ v₂ : Value}
     (h₀₁ : v₀.SharedLoanTargets D Δ Γ v₁)
     (h₁₂ : v₁.SharedLoanTargets D Δ Γ v₂) :
@@ -1668,7 +1668,7 @@ structure Value.PlaceEvalTargetsSameEnv
         PlaceEval Γ Ω pre' target P capa out' π' ∧
         SubtypeSteps D Δ Γ out out'
 
-theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
+private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Λ v v') :

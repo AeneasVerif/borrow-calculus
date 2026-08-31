@@ -19,13 +19,13 @@ open BorrowCheck.BC (LftCtx)
 
 /-! ### Position/lookup shifts for a held prefix -/
 
-theorem findVarPos_consAnon (v : Value) (Ω : Env) (x : String) :
+private theorem findVarPos_consAnon (v : Value) (Ω : Env) (x : String) :
     (Env.consAnon v Ω).findVarPos x = (Ω.findVarPos x).map (· + 1) := by
   simp only [Env.findVarPos, Env.consAnon, List.findIdx?_cons]
   have : ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder).binder == BC.Binder.named x) = false := by simp
   rw [this]; simp
 
-theorem findVarPos_consAnonList (held : List Value) (Ω : Env) (x : String) {i : Nat}
+private theorem findVarPos_consAnonList (held : List Value) (Ω : Env) (x : String) {i : Nat}
     (h : Ω.findVarPos x = some i) :
     (Env.consAnonList held Ω).findVarPos x = some (held.length + i) := by
   induction held with
@@ -60,7 +60,7 @@ theorem mem_consAnonList_of_mem {held : List Value} {Ω : Env} {p : TypedBinder 
   | cons v vs ih => simp only [Env.consAnonList_cons, Env.consAnon, List.mem_cons]; exact Or.inr ih
 
 /-- Reading the held-prefixed environment at a shifted position is reading the base. -/
-theorem consAnonList_envRead_add {held : List Value} {Ω : Env} {i : Nat} {projs : PathElems}
+private theorem consAnonList_envRead_add {held : List Value} {Ω : Env} {i : Nat} {projs : PathElems}
     {r : Value} :
     EnvRead (Env.consAnonList held Ω) ⟨held.length + i, projs⟩ r ↔ EnvRead Ω ⟨i, projs⟩ r := by
   induction held with
@@ -79,7 +79,7 @@ theorem consAnonList_envRead_add {held : List Value} {Ω : Env} {i : Nat} {projs
     environment and position: `PlaceProj-CyclicMutableLoan` reads the
     environment, so a `.mut` place evaluation is not environment-independent.
     The map is all the only caller needs. -/
-theorem PlaceEval.consAnonListShift {Γ : LftCtx} {Ω : Env} {held : List Value}
+private theorem PlaceEval.consAnonListShift {Γ : LftCtx} {Ω : Env} {held : List Value}
     {v v' : Value} {P : BC.Projs} {π π' : Path} {k : Capa}
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ (Env.consAnonList held Ω)

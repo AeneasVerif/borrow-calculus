@@ -66,7 +66,7 @@ theorem latestFuture.endLifetimes
           change BC.Value.EndLifetimes D Alpha τs[i] τs'[i] at h
           exact h
 
-theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
+private theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} (hD : D.WellFormed) :
     ∀ {v v' : Value} {τ' : BC.Value},
       v.EndLifetimes D Alpha v' →
@@ -365,7 +365,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
         ((BC.Value.EndLifetimes.bot rfl rfl hc).related hD
           (by simpa only [Value.toBC] using hwf) hbc).1
 
-theorem BC.Values.existsEndLifetimes
+private theorem BC.Values.existsEndLifetimes
     (Alpha : Finset Lifetime) :
     ∀ (τs : List BC.Value),
       (∀ τ ∈ τs, ∃ τ', BC.Value.EndLifetimes D Alpha τ τ') →
@@ -459,7 +459,7 @@ theorem BC.Value.existsEndLifetimes
 
 /-- LLBCα typing is preserved when an endable lifetime group is ended in the
     observed BC type. -/
-theorem HasType.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
+private theorem HasType.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hD : D.WellFormed)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     {v v' : Value} {τ τ' : BC.Value}

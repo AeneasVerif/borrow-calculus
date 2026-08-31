@@ -125,7 +125,7 @@ theorem Value.ConsIndexedDeep.toConsIndexed :
       fun hc => ⟨h.1 hc, Values.ConsIndexedDeep.toConsIndexed vs h.2⟩
   | .bot .., _ => trivial
 
-theorem Values.ConsIndexedDeep.toConsIndexed :
+private theorem Values.ConsIndexedDeep.toConsIndexed :
     ∀ (vs : List Value), Values.ConsIndexedDeep vs → Values.ConsIndexed vs
   | [], _ => trivial
   | v :: vs, h =>
@@ -327,7 +327,7 @@ theorem ToBC.consIndexed {v : Value} {τ : BC.Value} (h : ToBC v τ) :
   | box hv _ _ ih => subst hv; exact ih
   | bot hv _ => subst hv; trivial
 
-theorem toBC_iff {v : Value} {τ : BC.Value} (hv : v.ConsIndexed) :
+private theorem toBC_iff {v : Value} {τ : BC.Value} (hv : v.ConsIndexed) :
     ToBC v τ ↔ v.toBC = τ :=
   ⟨ToBC.toBC_eq, fun h => h ▸ ToBC.total hv⟩
 
@@ -369,7 +369,7 @@ private theorem sizeOf_le_list : ∀ (vs : List Value) (τs : List BC.Value),
           omega
 
 /-- Exact BC conversion does not increase structural size. -/
-theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
+private theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
     (h : ToBC v τ) : sizeOf τ ≤ 2 * sizeOf v := by
   induction h with
   | lit hv hτ =>

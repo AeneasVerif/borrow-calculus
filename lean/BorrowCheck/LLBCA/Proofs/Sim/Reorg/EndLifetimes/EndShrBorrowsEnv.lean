@@ -53,7 +53,7 @@ private theorem Values.Endable.get {Δ : TyVarCtx}
   simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
-theorem Value.endHardShrBorrows_mutLoan_inv
+private theorem Value.endHardShrBorrows_mutLoan_inv
     {Alpha : Finset Lifetime} {v : Value}
     {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -91,7 +91,7 @@ theorem Value.endHardShrBorrows_mutLoan_inv
       | some inner => simp [Value.endHardShrBorrows] at h
   | adt => simp [Value.endHardShrBorrows] at h
 
-theorem Value.endHardShrBorrows_mutBorrow_inv
+private theorem Value.endHardShrBorrows_mutBorrow_inv
     {Alpha : Finset Lifetime} {v : Value}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {current : Value}
@@ -134,7 +134,7 @@ theorem Value.endHardShrBorrows_mutBorrow_inv
       | some inner => simp [Value.endHardShrBorrows] at h
   | adt => simp [Value.endHardShrBorrows] at h
 
-theorem Value.endHardShrBorrows_shrLoan_inv
+private theorem Value.endHardShrBorrows_shrLoan_inv
     {Alpha : Finset Lifetime} {v : Value}
     {ℓ : LoanId} {α : Option Lifetime} {inner : Value}
     (h : v.endHardShrBorrows Alpha = .shrLoan ℓ α inner) :
@@ -175,7 +175,7 @@ theorem Value.endHardShrBorrows_shrLoan_inv
       | some inner => simp [Value.endHardShrBorrows] at h
   | adt => simp [Value.endHardShrBorrows] at h
 
-theorem Value.endHardShrBorrows_shrBorrow_inv
+private theorem Value.endHardShrBorrows_shrBorrow_inv
     {Alpha : Finset Lifetime} {v : Value}
     {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
     {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
@@ -215,7 +215,7 @@ theorem Value.endHardShrBorrows_shrBorrow_inv
       | some inner => simp [Value.endHardShrBorrows] at h
   | adt => simp [Value.endHardShrBorrows] at h
 
-theorem Value.endHardShrBorrows_cyclicMutLoan_inv
+private theorem Value.endHardShrBorrows_cyclicMutLoan_inv
     {Alpha : Finset Lifetime} {v : Value}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -236,7 +236,7 @@ theorem Value.endHardShrBorrows_cyclicMutLoan_inv
   | cyclicMutLoan => simpa [Value.endHardShrBorrows] using h
   | _ => simp [Value.endHardShrBorrows] at h
 
-theorem Value.endHardShrBorrows_cyclicMutBorrow_inv
+private theorem Value.endHardShrBorrows_cyclicMutBorrow_inv
     {Alpha : Finset Lifetime} {v : Value}
     {ℓ : LoanId} {β : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c : Value}
@@ -265,7 +265,7 @@ theorem Value.endHardShrBorrows_cyclicMutBorrow_inv
 
 /-- Ending hard shared borrows never changes a loan identifier: the only
     constructor it rewrites is a shared *borrow*, which owns no loan. -/
-theorem Value.endHardShrBorrows_loanId
+private theorem Value.endHardShrBorrows_loanId
     {Alpha : Finset Lifetime} {v : Value} {ℓ : LoanId}
     (h : (v.endHardShrBorrows Alpha).loanId = some ℓ) :
     v.loanId = some ℓ := by
@@ -292,7 +292,7 @@ theorem Value.endHardShrBorrows_loanId
   | _ => simp [Value.endHardShrBorrows, Value.loanId] at h
 
 /-- Ending hard shared borrows never changes a mutable-borrow identifier. -/
-theorem Value.endHardShrBorrows_mutBorrowId
+private theorem Value.endHardShrBorrows_mutBorrowId
     {Alpha : Finset Lifetime} {v : Value} {ℓ : LoanId}
     (h : (v.endHardShrBorrows Alpha).mutBorrowId = some ℓ) :
     v.mutBorrowId = some ℓ := by
@@ -316,7 +316,7 @@ theorem Value.endHardShrBorrows_mutBorrowId
       simpa [Value.endHardShrBorrows, Value.mutBorrowId] using h
   | _ => simp [Value.endHardShrBorrows, Value.mutBorrowId] at h
 
-theorem Value.AllValidLifetimes.endHardShrBorrows
+private theorem Value.AllValidLifetimes.endHardShrBorrows
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {v : Value}
     (hvalid : v.AllValidLifetimes Γ) :
@@ -415,7 +415,7 @@ theorem Value.AllValidLifetimes.endHardShrBorrows
               omega)
               (Values.AllValidLifetimes.get hvalid.2.2 i hiSource) rfl)
 
-theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
+private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {v : Value}
     (hD : D.WellFormed)
@@ -541,7 +541,7 @@ theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
                 (hend vs[i] (List.getElem_mem hiSource))
                 rfl
 
-theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}
+private theorem Env.SharedTransform.endHardShrBorrows {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hΓ : LftCtxWellFormed Γ)
     (hdead : ∀ α ∈ Alpha, BC.LftDead Γ (some α))

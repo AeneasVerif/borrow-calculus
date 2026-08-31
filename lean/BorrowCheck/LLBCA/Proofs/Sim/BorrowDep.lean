@@ -99,15 +99,15 @@ def Value.toMutOrCyclicLoan : Value → Option LoanId
   | .cyclicMutLoan _ ℓ _ _ _ => some ℓ
   | _ => none
 
-theorem Value.toMutOrCyclicBorrow_mutBorrowId {v v_c : Value} {ℓ : LoanId}
+private theorem Value.toMutOrCyclicBorrow_mutBorrowId {v v_c : Value} {ℓ : LoanId}
     (h : v.toMutOrCyclicBorrow = some (ℓ, v_c)) : v.mutBorrowId = some ℓ := by
   cases v <;> simp_all [Value.toMutOrCyclicBorrow, Value.mutBorrowId]
 
-theorem Value.toMutOrCyclicLoan_loanId {v : Value} {ℓ : LoanId}
+private theorem Value.toMutOrCyclicLoan_loanId {v : Value} {ℓ : LoanId}
     (h : v.toMutOrCyclicLoan = some ℓ) : v.loanId = some ℓ := by
   cases v <;> simp_all [Value.toMutOrCyclicLoan, Value.loanId]
 
-theorem Value.toMutOrCyclicBorrow_mem_loans {v v_c : Value} {ℓ : LoanId}
+private theorem Value.toMutOrCyclicBorrow_mem_loans {v v_c : Value} {ℓ : LoanId}
     (h : v.toMutOrCyclicBorrow = some (ℓ, v_c)) : ℓ ∈ v.loans := by
   cases v <;> simp_all [Value.toMutOrCyclicBorrow, Value.loans]
 
@@ -159,7 +159,7 @@ inductive BorrowDep (Ω : Env) : LoanId → LoanId → Nat → Prop where
       BorrowDep Ω ℓ'' ℓ' m →
       BorrowDep Ω ℓ ℓ' n
 
-theorem DirectBorrowDep.source_mem {Ω : Env} {ℓ ℓ' : LoanId} {n : Nat}
+private theorem DirectBorrowDep.source_mem {Ω : Env} {ℓ ℓ' : LoanId} {n : Nat}
     (h : DirectBorrowDep Ω ℓ ℓ' n) : ℓ ∈ Ω.loanSet := by
   cases h with
   | borrow hread hborrow _ _ _ =>
@@ -194,13 +194,13 @@ theorem borrow {Ω : Env} {π : Path} {P : PathElems}
   .single (.borrow hread hborrow hinner htarget rfl)
 
 /-- Transitivity at the summed count. -/
-theorem trans' {Ω : Env} {ℓ ℓ'' ℓ' : LoanId} {n m : Nat}
+private theorem trans' {Ω : Env} {ℓ ℓ'' ℓ' : LoanId} {n m : Nat}
     (h₀ : BorrowDep Ω ℓ ℓ'' n) (h₁ : BorrowDep Ω ℓ'' ℓ' m) :
     BorrowDep Ω ℓ ℓ' (n + m) :=
   .trans rfl h₀ h₁
 
 /-- The source of a dependency is a loan identifier of the environment. -/
-theorem source_mem {Ω : Env} {ℓ ℓ' : LoanId} {n : Nat}
+private theorem source_mem {Ω : Env} {ℓ ℓ' : LoanId} {n : Nat}
     (h : BorrowDep Ω ℓ ℓ' n) : ℓ ∈ Ω.loanSet := by
   induction h with
   | single hedge => exact hedge.source_mem
@@ -208,7 +208,7 @@ theorem source_mem {Ω : Env} {ℓ ℓ' : LoanId} {n : Nat}
 
 /-- Transport a dependency along a map that sends every *direct* edge of `Ω'` to
     a dependency of `Ω` at the same count. -/
-theorem map_direct {Ω Ω' : Env}
+private theorem map_direct {Ω Ω' : Env}
     (hmap : ∀ {ℓ ℓ' : LoanId} {n : Nat},
       DirectBorrowDep Ω' ℓ ℓ' n → BorrowDep Ω ℓ ℓ' n) :
     ∀ {ℓ ℓ' : LoanId} {n : Nat}, BorrowDep Ω' ℓ ℓ' n → BorrowDep Ω ℓ ℓ' n := by
@@ -237,14 +237,14 @@ def Env.BorrowDepAcyclic (Ω : Env) : Prop :=
 
 /-- The specialisation the termination argument uses: no borrow depends on
     itself at distance zero. -/
-theorem Env.BorrowDepAcyclic.not_self_zero {Ω : Env}
+private theorem Env.BorrowDepAcyclic.not_self_zero {Ω : Env}
     (h : Ω.BorrowDepAcyclic) {ℓ : LoanId} (hdep : BorrowDep Ω ℓ ℓ 0) : False :=
   absurd (h hdep) (by simp)
 
 /-- The zero-distance sub-relation is transitive; with `not_self_zero` it is
     therefore a strict partial order, which is what makes a repeated jump
     target impossible in the shared-access termination measure below. -/
-theorem BorrowDep.zero_trans {Ω : Env} {ℓ ℓ'' ℓ' : LoanId}
+private theorem BorrowDep.zero_trans {Ω : Env} {ℓ ℓ'' ℓ' : LoanId}
     (h₀ : BorrowDep Ω ℓ ℓ'' 0) (h₁ : BorrowDep Ω ℓ'' ℓ' 0) :
     BorrowDep Ω ℓ ℓ' 0 :=
   .trans (by simp) h₀ h₁
@@ -270,7 +270,7 @@ measure that does not count indirections, so ruling it out is the first thing
 /-- Any environment that reads a cyclic mutable borrow whose retained value is
     immediately its own cyclic mutable loan exhibits a zero-distance
     self-dependency. -/
-theorem BorrowDep.of_selfLoan_nil {Ω : Env} {π : Path} {ℓ : LoanId}
+private theorem BorrowDep.of_selfLoan_nil {Ω : Env} {π : Path} {ℓ : LoanId}
     {vis : Bool} {β α : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
     {τs : List BC.Value}
     (hread : EnvRead Ω π
@@ -280,7 +280,7 @@ theorem BorrowDep.of_selfLoan_nil {Ω : Env} {π : Path} {ℓ : LoanId}
 
 /-- `Env.BorrowDepAcyclic` rules out a cyclic mutable borrow whose retained
     value is immediately its own cyclic mutable loan. -/
-theorem Env.BorrowDepAcyclic.not_selfLoan_nil {Ω : Env}
+private theorem Env.BorrowDepAcyclic.not_selfLoan_nil {Ω : Env}
     (hacyc : Ω.BorrowDepAcyclic) {π : Path} {ℓ : LoanId}
     {vis : Bool} {β α : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
     {τs : List BC.Value}
@@ -295,7 +295,7 @@ theorem Env.BorrowDepAcyclic.not_selfLoan_nil {Ω : Env}
     exactly what would manufacture the degenerate self-referential borrow above,
     so excluding it is what makes the invariant inherited rather than
     re-established. -/
-theorem Env.BorrowDepAcyclic.not_degenerate_selfLoan {Ω : Env}
+private theorem Env.BorrowDepAcyclic.not_degenerate_selfLoan {Ω : Env}
     (hacyc : Ω.BorrowDepAcyclic) {π : Path} {ℓ : LoanId} {vis : Bool}
     {α₀ α_l : Lifetime} {α : Option Lifetime} {τ_p τ_f : BC.Value}
     {τs : List BC.Value}
@@ -341,7 +341,7 @@ theorem Env.ZeroReach.empty {Ω : Env} {v : Value} : Env.ZeroReach Ω ∅ v := b
 /-- Descending through wrappers that cross no indirection preserves the
     hypothesis. This is what the `.bot`/`.loan` steps of
     `placeEval_shared_subtype` use. -/
-theorem Env.ZeroReach.read {Ω : Env} {V : Finset LoanId} {v v₀ : Value}
+private theorem Env.ZeroReach.read {Ω : Env} {V : Finset LoanId} {v v₀ : Value}
     {Q₀ : PathElems} (h : Env.ZeroReach Ω V v)
     (hrd : Read v Q₀ v₀) (hQ₀ : PathElems.derefCount Q₀ = 0) :
     Env.ZeroReach Ω V v₀ := by

@@ -38,7 +38,7 @@ theorem subtypedValSequence.sharedLoanUnique {Δ : TyVarCtx}
       obtain ⟨next, hsub, hto, hrest⟩ := hseq
       exact ih hrest (hsub.sharedLoanUnique_of_retarget huniq)
 
-theorem SubtypeSteps.wellFormed_of_le (hD : D.WellFormed) {Δ : TyVarCtx}
+private theorem SubtypeSteps.wellFormed_of_le (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {source target : Value}
     (hsteps : SubtypeSteps D Δ Γ source target)
     (hΓΓ' : BC.Ctx.Le Γ Γ')

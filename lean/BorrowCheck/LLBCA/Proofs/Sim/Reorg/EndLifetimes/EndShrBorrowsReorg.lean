@@ -30,7 +30,7 @@ def ShrEnvEnd (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
   Relation.ReflTransGen (DirectShrEnvEnd Γ Alpha) Ω Ω'
 
-theorem DirectShrEnvEnd.toDirect {Δ : TyVarCtx}
+private theorem DirectShrEnvEnd.toDirect {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} (h : DirectShrEnvEnd Γ Alpha Ω Ω') :
     DirectReorgEnd D Δ Γ Alpha Ω Ω' := by
@@ -38,7 +38,7 @@ theorem DirectShrEnvEnd.toDirect {Δ : TyVarCtx}
   | kill hread hdead hwrite =>
       exact .shrBorrowKill hread hdead hwrite
 
-theorem ShrEnvEnd.toReorgEnd {Δ : TyVarCtx}
+private theorem ShrEnvEnd.toReorgEnd {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} (h : ShrEnvEnd Γ Alpha Ω Ω') :
     ReorgEnd D Δ Γ Alpha Ω Ω' := by
@@ -63,7 +63,7 @@ def ShrValueEnd (Γ : BC.LftCtx)
     (Alpha : Finset Lifetime) (source target : Value) : Prop :=
   Relation.ReflTransGen (DirectShrValueEnd Γ Alpha) source target
 
-theorem ShrValueEnd.wrap
+private theorem ShrValueEnd.wrap
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value}
     (hsteps : ShrValueEnd Γ Alpha source target)
@@ -83,7 +83,7 @@ theorem ShrValueEnd.wrap
           exact .tail ih (.step
             (readWrap hread) (writeWrap hwrite) hdirect)
 
-theorem ShrValueEnd.box
+private theorem ShrValueEnd.box
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value}
     (h : ShrValueEnd Γ Alpha source target) :
@@ -92,7 +92,7 @@ theorem ShrValueEnd.box
     (fun hread => .derefBox rfl rfl hread)
     (fun hwrite => .derefBox rfl rfl rfl hwrite)
 
-theorem ShrValueEnd.var
+private theorem ShrValueEnd.var
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value} (h : ShrValueEnd Γ Alpha source target)
     (name : String) :
@@ -102,7 +102,7 @@ theorem ShrValueEnd.var
     (fun hread => .var rfl rfl hread)
     (fun hwrite => .var rfl rfl rfl hwrite)
 
-theorem ShrValueEnd.mutBorrow
+private theorem ShrValueEnd.mutBorrow
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value} (h : ShrValueEnd Γ Alpha source target)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
@@ -114,7 +114,7 @@ theorem ShrValueEnd.mutBorrow
     (fun hread => .derefMutBorrow rfl rfl hread)
     (fun hwrite => .derefMutBorrow rfl rfl rfl hwrite)
 
-theorem ShrValueEnd.deadMutBorrow
+private theorem ShrValueEnd.deadMutBorrow
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value} (h : ShrValueEnd Γ Alpha source target)
     (α : Option Lifetime) (τ_p τ_c : BC.Value) :
@@ -125,7 +125,7 @@ theorem ShrValueEnd.deadMutBorrow
     (fun hread => .deadMutBorrow rfl rfl hread)
     (fun hwrite => .deadMutBorrow rfl rfl rfl hwrite)
 
-theorem ShrValueEnd.cyclicMutBorrow
+private theorem ShrValueEnd.cyclicMutBorrow
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value} (h : ShrValueEnd Γ Alpha source target)
     (ℓ : LoanId) (β : Option Lifetime) (τ_p τ_c : BC.Value) :
@@ -136,7 +136,7 @@ theorem ShrValueEnd.cyclicMutBorrow
     (fun hread => .cyclicMutBorrow rfl rfl hread)
     (fun hwrite => .cyclicMutBorrow rfl rfl rfl hwrite)
 
-theorem ShrValueEnd.deadShrBorrow
+private theorem ShrValueEnd.deadShrBorrow
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value} (h : ShrValueEnd Γ Alpha source target)
     (α : Option Lifetime) (τ : BC.Value) :
@@ -147,7 +147,7 @@ theorem ShrValueEnd.deadShrBorrow
     (fun hread => .deadShrBorrow rfl rfl hread)
     (fun hwrite => .deadShrBorrow rfl rfl rfl hwrite)
 
-theorem ShrValueEnd.virtualMutLoan
+private theorem ShrValueEnd.virtualMutLoan
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value} (h : ShrValueEnd Γ Alpha source target)
     (α₀ α : Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
@@ -158,7 +158,7 @@ theorem ShrValueEnd.virtualMutLoan
     (fun hread => .virtualMutLoan rfl rfl hread)
     (fun hwrite => .virtualMutLoan rfl rfl rfl hwrite)
 
-theorem ShrValueEnd.fakeMutLoan
+private theorem ShrValueEnd.fakeMutLoan
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value} (h : ShrValueEnd Γ Alpha source target)
     (α : Option Lifetime) :
@@ -168,7 +168,7 @@ theorem ShrValueEnd.fakeMutLoan
     (fun hread => .fakeMutLoan rfl rfl hread)
     (fun hwrite => .fakeMutLoan rfl rfl rfl hwrite)
 
-theorem ShrValueEnd.shrLoan
+private theorem ShrValueEnd.shrLoan
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value} (h : ShrValueEnd Γ Alpha source target)
     (ℓ : LoanId) (α : Option Lifetime) :
@@ -178,7 +178,7 @@ theorem ShrValueEnd.shrLoan
     (fun hread => .shrLoan rfl rfl hread)
     (fun hwrite => .shrLoan rfl rfl rfl hwrite)
 
-theorem ShrValueEnd.bot
+private theorem ShrValueEnd.bot
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value} (h : ShrValueEnd Γ Alpha source target)
     (τ : BC.Value) :
@@ -188,7 +188,7 @@ theorem ShrValueEnd.bot
     (fun hread => .bot rfl rfl hread)
     (fun hwrite => .bot rfl rfl rfl hwrite)
 
-theorem ShrValueEnd.tuple
+private theorem ShrValueEnd.tuple
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value} {vs : List Value} {i : Nat}
     (h : ShrValueEnd Γ Alpha source target)
@@ -216,7 +216,7 @@ theorem ShrValueEnd.tuple
     exact List.set_getElem_self vs i hi
   simpa only [hself] using hwrapped
 
-theorem ShrValueEnd.adt
+private theorem ShrValueEnd.adt
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value} {T : String} {n? : Option Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
@@ -324,7 +324,7 @@ private theorem ShrValueEnd.adt_map_aux
   ShrValueEnd.list_map_aux f (Value.adt T n? cons αs τs)
     (fun h hlookup => h.adt hlookup)
 
-theorem Value.endHardShrBorrows_steps
+private theorem Value.endHardShrBorrows_steps
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hdead : ∀ α ∈ Alpha, BC.LftDead Γ (some α)) :
     ∀ v : Value,
@@ -426,7 +426,7 @@ theorem Value.endHardShrBorrows_steps
             (T := T) (n? := n?) (cons := cons) (αs := αs) (τs := τs)
             (Value.endHardShrBorrows Alpha) [] vs hcomponents
 
-theorem DirectShrValueEnd.lift
+private theorem DirectShrValueEnd.lift
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {π : Path} {source target : Value}
     (hroot : EnvRead Ω π source)
@@ -443,7 +443,7 @@ theorem DirectShrValueEnd.lift
       exact ⟨Ω', hdirect (hroot.append hread) hwrite',
         hrootWrite.read_written⟩
 
-theorem ShrValueEnd.lift
+private theorem ShrValueEnd.lift
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {π : Path} {source target : Value}
     (hroot : EnvRead Ω π source)
@@ -459,7 +459,7 @@ theorem ShrValueEnd.lift
       obtain ⟨Ω', hlast', hroot'⟩ := hlast.lift hroot₁
       exact ⟨Ω', .tail hsteps₁ hlast', hroot'⟩
 
-theorem List.set_eq_self_of_getElem?
+private theorem List.set_eq_self_of_getElem?
     {α : Type} {xs : List α} {i : Nat} {a : α}
     (hget : xs[i]? = some a) :
     xs.set i a = xs := by
@@ -478,7 +478,7 @@ theorem List.set_eq_self_of_getElem?
           simp only [List.set_cons_succ]
           rw [ih hget]
 
-theorem Env.update_self
+private theorem Env.update_self
     {Ω : Env} {i : Nat} {v : Value}
     (hlook : Ω.lookup i = some v) :
     Ω.update i v = Ω := by
@@ -495,7 +495,7 @@ theorem Env.update_self
     exact congrArg Env.mk
       (List.set_eq_self_of_getElem? h)
 
-theorem DirectShrValueEnd.liftHead
+private theorem DirectShrValueEnd.liftHead
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {i : Nat} {source target : Value}
     (hlook : Ω.lookup i = some source)
@@ -510,7 +510,7 @@ theorem DirectShrValueEnd.liftHead
         .base hlook hwrite rfl
       exact hdirect hreadEnv hwriteEnv
 
-theorem ShrValueEnd.liftHead
+private theorem ShrValueEnd.liftHead
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {i : Nat} {source target : Value}
     (hlook : Ω.lookup i = some source)
@@ -533,7 +533,7 @@ def Env.consBinding
     (p : TypedBinder × Value) (Ω : Env) : Env :=
   ⟨p :: Ω.bindings⟩
 
-theorem EnvRead.consBinding
+private theorem EnvRead.consBinding
     {p : TypedBinder × Value} {Ω : Env}
     {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
@@ -544,7 +544,7 @@ theorem EnvRead.consBinding
       exact .base (by
         simpa [Env.consBinding, Env.lookup] using hlook) hinner
 
-theorem EnvWrite.consBinding
+private theorem EnvWrite.consBinding
     {p : TypedBinder × Value} {Ω Ω' : Env}
     {π : Path} {new : Value}
     (hwrite : EnvWrite Ω π new Ω') :
@@ -565,7 +565,7 @@ theorem EnvWrite.consBinding
             simp at hlook
           · simp [hget])
 
-theorem DirectShrEnvEnd.consBinding
+private theorem DirectShrEnvEnd.consBinding
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {p : TypedBinder × Value} {Ω Ω' : Env}
     (hstep : DirectShrEnvEnd Γ Alpha Ω Ω') :
@@ -575,7 +575,7 @@ theorem DirectShrEnvEnd.consBinding
   | kill hread hdead hwrite =>
       exact .kill hread.consBinding hdead hwrite.consBinding
 
-theorem ShrEnvEnd.consBinding
+private theorem ShrEnvEnd.consBinding
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {p : TypedBinder × Value} {Ω Ω' : Env}
     (hsteps : ShrEnvEnd Γ Alpha Ω Ω') :

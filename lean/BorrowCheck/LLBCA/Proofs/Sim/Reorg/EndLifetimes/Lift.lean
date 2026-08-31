@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Typing.HasTypeEndLifetimes
 
 namespace BorrowCheck.LLBCA
 
-theorem Value.EndLifetimes.exists
+private theorem Value.EndLifetimes.exists
     (Alpha : Finset Lifetime) :
     ∀ v : Value, ∃ v', v.EndLifetimes D Alpha v' := by
   intro v
@@ -443,7 +443,7 @@ set_option maxHeartbeats 1000000 in
     construction is still available — the bottom rules let the LLBCα ending
     store exactly the annotation the BC ending chose — but it has to be
     directed by `τ'`. -/
-theorem Value.EndLifetimes.existsToBC
+private theorem Value.EndLifetimes.existsToBC
     (Alpha : Finset Lifetime) :
     ∀ (v : Value) (τ' : BC.Value),
       v.noLifetimeFor Alpha →
@@ -801,7 +801,7 @@ theorem Value.EndLifetimes.existsToBC
                   simpa only [List.get_eq_getElem] using hzs.get hk hk'),
               by simp [Value.toBC]⟩
 
-theorem Value.endLifetimes_lift
+private theorem Value.endLifetimes_lift
     (Alpha : Finset Lifetime) :
     ∀ (v : Value) (τ' : BC.Value),
       v.ConsIndexed →

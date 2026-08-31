@@ -80,14 +80,14 @@ structure SubstHdrT (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
       Forgettable D Δ Γ' ins (tyDT T_d τs' j hj)
 
 /-- The two argument lists have equal shapes. -/
-theorem SubstHdrT.shape {Γ : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrT.shape {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') :
     τs.map Value.shape = τs'.map Value.shape :=
   hdr.shared.shape
 
 /-- Two instantiations of the same well-formed declared type are compatible. -/
-theorem SubstHdrT.compat {Γ : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrT.compat {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') {g : Value}
     (hg : g.WellFormed D T_d.boundTyVarCtx) :
@@ -96,7 +96,7 @@ theorem SubstHdrT.compat {Γ : LftCtx} {T_d : TypeDecl}
 
 /-- The *raw* variance-indexed header premises, recovered by feeding
     `Subtype.refl` to the composed forms. -/
-theorem SubstHdrT.tyV {Γ : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrT.tyV {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') :
     ∀ j (hj : j < T_d.typeVars.length),
@@ -116,7 +116,7 @@ theorem SubstHdrT.tyV {Γ : LftCtx} {T_d : TypeDecl}
         (hdr.postRev j hj (by rw [hv]; exact Variance.le_invariant) (Ctx.Le.refl _) (.refl rfl))
 
 /-- The header's variance transport itself. -/
-theorem SubstHdrT.transport {Γ Γ' : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrT.transport {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {f : Value} (hf : WfDeclTy D false p T_d f) :
@@ -129,7 +129,7 @@ theorem SubstHdrT.transport {Γ Γ' : LftCtx} {T_d : TypeDecl}
 
 /-- The header comparison for a lifetime binder, read at the polarity the
     position demands. -/
-theorem SubstHdrT.lftAt {Γ Γ' : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrT.lftAt {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {i : Nat} (hi : i < T_d.lifetimes.length) {q : Variance}
@@ -141,7 +141,7 @@ theorem SubstHdrT.lftAt {Γ Γ' : LftCtx} {T_d : TypeDecl}
 /-- **The `f = .var a` case.**  No recursion at all: the composed header
     hypotheses *are* the six statements, and the `WfVariance-Var` premise
     `p ≤ variance` upgrades the polarity side condition. -/
-theorem SubstHdrT.varTrans {Γ Γ' : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrT.varTrans {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {a : String} (hf : WfDeclTy D false p T_d (.var a))
@@ -170,7 +170,7 @@ theorem SubstHdrT.varTrans {Γ Γ' : LftCtx} {T_d : TypeDecl}
   | _ => simp only [reduceCtorEq] at *
 
 /-- The `f = .var a` case for the forgettability half. -/
-theorem SubstHdrT.varForget {Γ Γ' : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrT.varForget {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {a : String} (hf : WfDeclTy D false p T_d (.var a))
@@ -222,7 +222,7 @@ theorem DeclCtx.WellFormed.forget_var_ne_contravariant {D : DeclCtx} (hD : D.Wel
 
 /-- A type parameter selected by a declaration's move clause is never declared
     contravariant. -/
-theorem DeclCtx.WellFormed.move_var_ne_contravariant {D : DeclCtx} (hD : D.WellFormed)
+private theorem DeclCtx.WellFormed.move_var_ne_contravariant {D : DeclCtx} (hD : D.WellFormed)
     {U : String} {C : List Bool} (hC : (D.lookup U).move = some C)
     {j : Nat} (hj : j < (D.lookup U).typeVars.length)
     (hvj : C[j]? = some true) :
@@ -273,7 +273,7 @@ variables may be instantiated alike by `τs'` and differently by `τs`. What
 carries the argument is that at every leaf the header's own transport applies,
 and that a repeated *lifetime* binder still compares correctly because the two
 occurrences are related through the shared instantiated lifetime. -/
-theorem SubstHdrT.eqInst {Γ Γ' : LftCtx} {T_d : TypeDecl}
+private theorem SubstHdrT.eqInst {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hD : D.WellFormed) (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ') :
     ∀ (n : Nat) {f f₂ : Value}, sizeOf f + sizeOf f₂ < n →
@@ -660,7 +660,7 @@ derivation; `.covariant ≤ p` is exactly "the transport supplies `A ≤ B`".
 Proved simultaneously for `Subtype`, `SubtypeV` and `Forgettable`: `Subtype-Bot`
 and the two `-Dead-Right` rules move a `Forgettable` premise, and
 `Forgettable-MutableBorrow` moves a `Subtype` premise. -/
-theorem Subtype.substDeclTrans (hD : D.WellFormed)
+private theorem Subtype.substDeclTrans (hD : D.WellFormed)
     {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs')

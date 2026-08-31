@@ -118,7 +118,7 @@ theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
       hfirst' hlast' (fun i hi => (hsubs' i hi).cyclicLinks)
   }
 
-theorem Value.AllValidLifetimes.mutLoansLive_killSet
+private theorem Value.AllValidLifetimes.mutLoansLive_killSet
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
     ∀ {v : Value}, v.AllValidLifetimes Γ →
       v.noLifetimeFor Alpha →

@@ -72,7 +72,7 @@ theorem frozen_not_dead {Γ : LftCtx} (hΓ : LftCtxWellFormed Γ)
 /-- `BC.Copyable` at the empty type-variable context weakens to any context: the
     only `Δ`-sensitive rule is `Copyable-Var`, whose premise `TyVarCopy` is
     unsatisfiable at `BC.TyVarCtx.empty`. -/
-theorem copyable_weaken {Δ₀ : BC.TyVarCtx} {τ : BC.Value}
+private theorem copyable_weaken {Δ₀ : BC.TyVarCtx} {τ : BC.Value}
     (h : BC.Copyable BC.TyVarCtx.empty τ) : BC.Copyable Δ₀ τ := by
   induction h with
   | lit hv => exact .lit hv
@@ -109,7 +109,7 @@ private theorem bcValues_allValid_get {Γ : LftCtx} :
     predicates differ only on a shared borrow, where `Copyable` demands
     `some α` and `CopyableD` demands `¬ LftDead Γ α`;
     `BC.Value.AllValidLifetimes` supplies the latter. -/
-theorem copyableD_of_copyable_live {Γ : LftCtx} {Δ₀ : BC.TyVarCtx}
+private theorem copyableD_of_copyable_live {Γ : LftCtx} {Δ₀ : BC.TyVarCtx}
     (hΓ : LftCtxWellFormed Γ) :
     ∀ {τ : BC.Value}, BC.Value.AllValidLifetimes Γ τ → BC.Copyable Δ₀ τ →
       τ.CopyableD Γ Δ₀ := by
@@ -147,7 +147,7 @@ bottom. The `.var` case is a recursion step, not a hole: `Env.WellFormed`'s
 and `Value.WellFormed`'s type-variable clause types the wrapped value at that
 concretization, so `BC.Subtype.copyableD` transports copyability inwards. -/
 
-theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
     (hΓ : LftCtxWellFormed Γ)
     (hfroz : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ)
@@ -279,7 +279,7 @@ what `BorrowDep-Loan` measures. -/
     `Env.WellFormed.cmlToCmb` supplies the typing but at a borrow of its own
     choosing, and `Env.ClosedCycles` supplies the containment at a borrow of
     *its* choosing; `Env.WellFormed.borrowUnique` identifies the two. -/
-theorem Env.WellFormedAndLive.cyclicMutLoan_route {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem Env.WellFormedAndLive.cyclicMutLoan_route {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω : Env} {π_l : Path}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
@@ -335,7 +335,7 @@ Both are the same five steps. The `latestFuture` view is `CopyableD` because
     This is the `Value.exactCopy` obligation: there `ToBc-CyclicMutLoan-Hidden`
     exposes `latestFuture τ_f τs` as the value's *own* BC type, and the
     surrounding `BC.Copy` derivation makes it copyable. -/
-theorem hiddenView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+private theorem hiddenView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ρ : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)

@@ -18,7 +18,7 @@ def MutBorrowRelocated (i : Nat) (Pi : PathElems)
     ∃ Q, source.projs = Pi ++ Q ∧
       target = ⟨0, PathElem.deref :: Q⟩)
 
-theorem MutBorrowRelocated.append {i : Nat} {Pi : PathElems}
+private theorem MutBorrowRelocated.append {i : Nat} {Pi : PathElems}
     {source target : Path}
     (h : MutBorrowRelocated i Pi source target)
     (e : PathElem) :
@@ -30,7 +30,7 @@ theorem MutBorrowRelocated.append {i : Nat} {Pi : PathElems}
       rw [hprojs]
       simp [List.append_assoc], rfl⟩
 
-theorem mutBorrowRelocated_disjoint {i : Nat} {Pi : PathElems}
+private theorem mutBorrowRelocated_disjoint {i : Nat} {Pi : PathElems}
     {source₀ target₀ source₁ target₁ : Path}
     (h₀ : MutBorrowRelocated i Pi source₀ target₀)
     (h₁ : MutBorrowRelocated i Pi source₁ target₁)
@@ -63,7 +63,7 @@ theorem mutBorrowRelocated_disjoint {i : Nat} {Pi : PathElems}
             (List.prefix_self_append_iff).mpr
               (List.cons_prefix_cons.mp h.2).2⟩⟩
 
-theorem mutBorrowReloc_zero {Ω Ω' : Env} {w v_c r : Value}
+private theorem mutBorrowReloc_zero {Ω Ω' : Env} {w v_c r : Value}
     {Pi Q : PathElems} {i : Nat} {ℓ : LoanId}
     {α β : Lifetime} {τ_p : BC.Value}
     (hlook : Ω.lookup i = some w)
@@ -97,7 +97,7 @@ theorem mutBorrowReloc_zero {Ω Ω' : Env} {w v_c r : Value}
         subst mid
         exact Read.derefMutBorrow rfl rfl hrest
 
-theorem Write.mutBorrow_inv
+private theorem Write.mutBorrow_inv
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {current nt out : Value}
     {P : PathElems}
@@ -116,7 +116,7 @@ theorem Write.mutBorrow_inv
       exact ⟨_, _, rfl, rfl, hinner⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Read.mutBorrow_inv
+private theorem Read.mutBorrow_inv
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {current r : Value} {P : PathElems}
     (hread :
@@ -168,7 +168,7 @@ theorem write_read_cases {w w' nt r : Value}
           (Write.read_disjoint_value hwrite
             ⟨hprefix, hprefix'⟩).mp hread⟩
 
-theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
+private theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
     {v_c w witness : Value} {i : Nat} {Pi : PathElems}
     {ℓ : LoanId} {α β : Lifetime} {τ_p : BC.Value}
     {source : Path}
@@ -242,7 +242,7 @@ theorem mutBorrowReloc_out_simple {Ω Ω' : Env}
         ((EnvWrite.read_disjoint hwrite
           hdisjoint).mpr hread)⟩
 
-theorem PlaceEval.mutBorrowReloc_out
+private theorem PlaceEval.mutBorrowReloc_out
     {Γ : LftCtx} {Ω Ω' : Env} {v_c w : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
     {α β : Lifetime} {τ_p : BC.Value}
@@ -343,7 +343,7 @@ theorem PlaceEval.mutBorrowReloc_out
       exact ⟨ρ', hrel',
         PlaceEval.fieldAdt hv hlookup hP hpe'⟩
 
-theorem mutBorrowReloc_out_mutBorrow
+private theorem mutBorrowReloc_out_mutBorrow
     {Ω Ω' : Env} {v_c w current : Value}
     {i : Nat} {Pi : PathElems} {ℓ k : LoanId}
     {α β α₀ : Lifetime} {α' : Option Lifetime}
@@ -424,7 +424,7 @@ theorem mutBorrowReloc_out_mutBorrow
         ((EnvWrite.read_disjoint hwrite
           hdisjoint).mpr hread)⟩
 
-theorem mutBorrowReloc_in_mutLoan
+private theorem mutBorrowReloc_in_mutLoan
     {Ω Ω' : Env} {v_c w : Value} {vis : Bool}
     {i : Nat} {Pi : PathElems} {ℓ k : LoanId}
     {α β α₀ α' : Lifetime} {τ_p τ_f : BC.Value}
@@ -525,7 +525,7 @@ theorem mutBorrowReloc_in_mutLoan
                   (fun h => hj h.symm)] at hlookTarget
                 exact EnvRead.base hlookTarget hinner
 
-theorem mutBorrowReloc_in_mutBorrow
+private theorem mutBorrowReloc_in_mutBorrow
     {Ω Ω' : Env} {v_c w current : Value}
     {i : Nat} {Pi : PathElems} {ℓ k : LoanId}
     {α β α₀ : Lifetime} {α' : Option Lifetime}
@@ -651,7 +651,7 @@ theorem mutBorrowReloc_in_mutBorrow
                   (fun h => hj h.symm)] at hlookTarget
                 exact EnvRead.base hlookTarget hinner
 
-theorem mutBorrowReloc_in_simple
+private theorem mutBorrowReloc_in_simple
     {Ω Ω' : Env} {v_c w witness : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
     {α β : Lifetime} {τ_p : BC.Value} {target : Path}
@@ -760,7 +760,7 @@ theorem mutBorrowReloc_in_simple
                   (fun h => hj h.symm)] at hlookTarget
                 exact EnvRead.base hlookTarget hinner
 
-theorem read_mutLoan_leaf
+private theorem read_mutLoan_leaf
     {vis : Bool} {k : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     {P : PathElems} {r : Value}
@@ -770,7 +770,7 @@ theorem read_mutLoan_leaf
   | base hP hv => exact hv
   | _ => simp only [reduceCtorEq] at *
 
-theorem mutBorrowReloc_vacated
+private theorem mutBorrowReloc_vacated
     {Ω Ω' : Env} {v_c w r : Value}
     {i : Nat} {Pi R : PathElems} {ℓ : LoanId}
     {α β : Lifetime} {τ_p : BC.Value}
@@ -806,7 +806,7 @@ theorem mutBorrowReloc_vacated
           subst mid
           exact read_mutLoan_leaf hright
 
-theorem mutBorrowReloc_old_inj
+private theorem mutBorrowReloc_old_inj
     {Ω Ω' : Env} {v_c w r₀ r₁ : Value}
     {i : Nat} {Pi : PathElems} {ℓ : LoanId}
     {α β : Lifetime} {τ_p : BC.Value}

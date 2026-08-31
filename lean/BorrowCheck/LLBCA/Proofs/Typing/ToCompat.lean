@@ -12,7 +12,7 @@ open BorrowCheck.BC (LftCtx)
     `BC.Shape.adt` over the type arguments: `BC.Value.shape` gives a
     constructor application the shape of its ADT, so neither the constructor index
     nor the fields play any role. -/
-theorem Value.adt_toBC_shape {T : String} {n? : Option Nat} {cons : Bool}
+private theorem Value.adt_toBC_shape {T : String} {n? : Option Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value} :
     (Value.adt T n? cons αs τs vs).toBC.shape
       = BC.Shape.adt T (τs.map BC.Value.shape) := by
@@ -25,7 +25,7 @@ theorem Value.adt_toBC_shape {T : String} {n? : Option Nat} {cons : Bool}
     shape of the loan's latest future view: `ToBc-MutLoan-Visible` wraps that view
     in a BC mutable loan, `ToBc-MutLoan-Hidden` exposes it directly, and
     `BC.Value.shape` erases the loan wrapper. -/
-theorem Value.mutLoan_toBC_shape {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
+private theorem Value.mutLoan_toBC_shape {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} :
     (Value.mutLoan vis ℓ α₀ α τ_f τs).toBC.shape
       = (latestFuture τ_f τs).shape := by
@@ -34,7 +34,7 @@ theorem Value.mutLoan_toBC_shape {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetim
   | true => simp only [Value.toBC, BC.Value.shape]
 
 /-- The cyclic analogue of `Value.mutLoan_toBC_shape`. -/
-theorem Value.cyclicMutLoan_toBC_shape {vis : Bool} {ℓ : LoanId}
+private theorem Value.cyclicMutLoan_toBC_shape {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value} :
     (Value.cyclicMutLoan vis ℓ α τ_f τs).toBC.shape
@@ -43,7 +43,7 @@ theorem Value.cyclicMutLoan_toBC_shape {vis : Bool} {ℓ : LoanId}
   | false => simp only [Value.toBC]
   | true => simp only [Value.toBC, BC.Value.shape]
 
-theorem latestFuture_eq_getElem? (τ_f : BC.Value) (τs : List BC.Value) :
+private theorem latestFuture_eq_getElem? (τ_f : BC.Value) (τs : List BC.Value) :
     latestFuture τ_f τs = (τ_f :: τs)[τs.length] := by
   induction τs generalizing τ_f with
   | nil => simp [latestFuture]
@@ -724,7 +724,7 @@ theorem SharedSubtypeVT.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx}
     BC.Compat.ofShape hwf.toBC (h.wellFormed hD hwf) (h.toBC_shape hwf)⟩
 
 /-- LLBCα typing implies compatibility with the observed BC type. -/
-theorem HasType.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx} {v : Value} {τ : BC.Value}
+private theorem HasType.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx} {v : Value} {τ : BC.Value}
     (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γwf)
     (h : HasType D Δ Γ v τ) :
     CompatType D v τ := by
@@ -734,7 +734,7 @@ theorem HasType.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx} {v : Value} {τ : BC
   exact hwf.toBC
 
 /-- LLBCα value subtyping preserves the value's BC memory layout. -/
-theorem Subtype.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Λ : Finset LoanId} {v v' : Value}
+private theorem Subtype.toCompat {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Λ : Finset LoanId} {v v' : Value}
     (hwf : v.WellFormed D Δ Γwf) (hwf' : v'.WellFormed D Δ Γwf)
     (h : Subtype D Δ Γ Λ v v') (hv : v.ConsIndexedDeep) :
     Compat D v v' :=

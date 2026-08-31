@@ -35,7 +35,7 @@ private theorem BC.Value.EndLifetimes.shrBorrow_none_left
       exact (hnot hmem).elim
   | _ => simp only [reduceCtorEq] at *
 
-theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
+private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {v : Value} {target : BC.Value}
     (hΓ : LftCtxWellFormed (Γ.killSet Alpha))

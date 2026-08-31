@@ -879,7 +879,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
         subst_vars
         exact ih hread'
 
-theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
+private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
   induction h generalizing o' with
   | base hp ho =>
     subst ho
@@ -1375,7 +1375,7 @@ def Env.UnfoldedPath (Ω : Env) (π : Path) : Prop :=
   ∀ root, Ω.lookup π.pos = some root → root.UnfoldedPath π.projs
 
 /-- Disjointness is preserved by dropping a shared head element. -/
-theorem PathElems.disjoint_cons {e : PathElem} {P P' : PathElems}
+private theorem PathElems.disjoint_cons {e : PathElem} {P P' : PathElems}
     (hd : PathElems.Disjoint (e :: P) (e :: P')) : PathElems.Disjoint P P' :=
   ⟨fun h => hd.1 (List.cons_prefix_cons.mpr ⟨rfl, h⟩),
    fun h => hd.2 (List.cons_prefix_cons.mpr ⟨rfl, h⟩)⟩

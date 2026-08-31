@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLive LftDead)
 
-theorem Read.lit_eq {lv : Literal} {projs : PathElems} {r : Value}
+private theorem Read.lit_eq {lv : Literal} {projs : PathElems} {r : Value}
     (h : Read (.lit lv) projs r) : projs = [] ∧ r = .lit lv := by
   cases h with
   | base hp he => exact ⟨hp, he⟩
@@ -28,7 +28,7 @@ theorem Read.lit_eq {lv : Literal} {projs : PathElems} {r : Value}
   | fieldTuple he0 _ _ _ => simp at he0
   | fieldAdt he0 _ _ _ => simp at he0
 
-theorem Read.loanFree_ne_mutLoan {v : Value} {projs : PathElems}
+private theorem Read.loanFree_ne_mutLoan {v : Value} {projs : PathElems}
     {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
     (hv : v.loans = [])
     (h : Read v projs (.mutLoan vis ℓ α₀ α τ_f τs)) : False := by
@@ -36,7 +36,7 @@ theorem Read.loanFree_ne_mutLoan {v : Value} {projs : PathElems}
   rw [hv] at hmem
   simp at hmem
 
-theorem Read.loanFree_ne_mutBorrow {v : Value} {projs : PathElems}
+private theorem Read.loanFree_ne_mutBorrow {v : Value} {projs : PathElems}
     {ℓ : LoanId} {α₀ : Lifetime} {α : Option Lifetime}
     {τ_p : BC.Value} {v_c : Value}
     (hv : v.loans = [])
@@ -45,7 +45,7 @@ theorem Read.loanFree_ne_mutBorrow {v : Value} {projs : PathElems}
   rw [hv] at hmem
   simp at hmem
 
-theorem Read.loanFree_ne_shrLoan {v : Value} {projs : PathElems}
+private theorem Read.loanFree_ne_shrLoan {v : Value} {projs : PathElems}
     {ℓ : LoanId} {α : Option Lifetime} {v_inner : Value}
     (hv : v.loans = [])
     (h : Read v projs (.shrLoan ℓ α v_inner)) : False := by
@@ -53,7 +53,7 @@ theorem Read.loanFree_ne_shrLoan {v : Value} {projs : PathElems}
   rw [hv] at hmem
   simp at hmem
 
-theorem Read.loanFree_ne_shrBorrow {v : Value} {projs : PathElems}
+private theorem Read.loanFree_ne_shrBorrow {v : Value} {projs : PathElems}
     {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
     {α : Option Lifetime} {τ : BC.Value}
     (hv : v.loans = [])
@@ -65,28 +65,28 @@ theorem Read.loanFree_ne_shrBorrow {v : Value} {projs : PathElems}
 /-- A value that *is* a loan owns that loan, so its loan list is nonempty.
     Used to feed the merged UNICITY fields into path-transport lemmas that are
     stated for values carrying at least one loan. -/
-theorem Value.loans_ne_nil_of_loanId {v : Value} {ℓ : LoanId}
+private theorem Value.loans_ne_nil_of_loanId {v : Value} {ℓ : LoanId}
     (h : v.loanId = some ℓ) : v.loans ≠ [] := by
   cases v <;> simp_all [Value.loanId, Value.loans]
 
 /-- A value that *is* a mutable borrow owns its loan identifier, so its loan
     list is nonempty. -/
-theorem Value.loans_ne_nil_of_mutBorrowId {v : Value} {ℓ : LoanId}
+private theorem Value.loans_ne_nil_of_mutBorrowId {v : Value} {ℓ : LoanId}
     (h : v.mutBorrowId = some ℓ) : v.loans ≠ [] := by
   cases v <;> simp_all [Value.mutBorrowId, Value.loans]
 
-theorem Path.disjoint_succ {i j : Nat} {pi pj : PathElems} :
+private theorem Path.disjoint_succ {i j : Nat} {pi pj : PathElems} :
     Path.Disjoint ⟨i + 1, pi⟩ ⟨j + 1, pj⟩ ↔
       Path.Disjoint ⟨i, pi⟩ ⟨j, pj⟩ := by
   unfold Path.Disjoint Path.IsPrefix
   simp
 
-theorem shiftPath_injective : Function.Injective shiftPath := by
+private theorem shiftPath_injective : Function.Injective shiftPath := by
   rintro ⟨i, P⟩ ⟨j, Q⟩ h
   simp only [shiftPath, Path.mk.injEq] at h ⊢
   exact ⟨Nat.add_right_cancel h.1, h.2⟩
 
-theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env}
+private theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env}
     {pos : Nat} {pj : PathElems} {r : Value}
     (hlf : v0.loans = []) (hnl : r.loans ≠ [])
     (h : EnvRead (Env.consAnon v0 Ω) ⟨pos, pj⟩ r) :
@@ -214,7 +214,7 @@ theorem tailPath_append (π : Path) (e : PathElem) :
   | zero => rfl
   | succ i => rfl
 
-theorem PlaceEval.tail_consAnon_loanFree {Γ : LftCtx} {v0 : Value}
+private theorem PlaceEval.tail_consAnon_loanFree {Γ : LftCtx} {v0 : Value}
     {Ω : Env} {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
     (hlf : v0.loans = [])
     (h : PlaceEval Γ (Env.consAnon v0 Ω) π v P k v' π') :
@@ -322,7 +322,7 @@ def boxShift : Path → Path
   | ⟨0, P⟩ => ⟨0, PathElem.deref :: P⟩
   | ⟨i + 1, P⟩ => ⟨i + 1, P⟩
 
-theorem boxShift_injective : Function.Injective boxShift := by
+private theorem boxShift_injective : Function.Injective boxShift := by
   intro π π' h
   obtain ⟨i, P⟩ := π
   obtain ⟨i', P'⟩ := π'
@@ -340,7 +340,7 @@ theorem boxShift_injective : Function.Injective boxShift := by
           simp only [boxShift, Path.mk.injEq] at h ⊢
           exact h
 
-theorem boxShift_disjoint {π₁ π₂ : Path} :
+private theorem boxShift_disjoint {π₁ π₂ : Path} :
     Path.Disjoint (boxShift π₁) (boxShift π₂) ↔
       Path.Disjoint π₁ π₂ := by
   obtain ⟨p1, pj1⟩ := π₁
@@ -360,7 +360,7 @@ theorem boxShift_disjoint {π₁ π₂ : Path} :
       | succ j =>
           simp [boxShift, Path.Disjoint, Path.IsPrefix]
 
-theorem boxShift_read_input {v : Value} {Ω : Env} {π : Path} {r : Value}
+private theorem boxShift_read_input {v : Value} {Ω : Env} {π : Path} {r : Value}
     (h : EnvRead (Env.consAnon (.box v) Ω) π r)
     (hne : ∀ w, r ≠ .box w) :
     ∃ π', π = boxShift π' ∧ EnvRead (Env.consAnon v Ω) π' r := by
@@ -391,7 +391,7 @@ theorem boxShift_read_input {v : Value} {Ω : Env} {π : Path} {r : Value}
       exact ⟨⟨i + 1, pj⟩, rfl,
         (consAnon_envRead_succ (v := v)).mpr h⟩
 
-theorem boxShift_read_output {v : Value} {Ω : Env} {π' : Path} {r : Value}
+private theorem boxShift_read_output {v : Value} {Ω : Env} {π' : Path} {r : Value}
     (h : EnvRead (Env.consAnon v Ω) π' r) :
     EnvRead (Env.consAnon (.box v) Ω) (boxShift π') r := by
   obtain ⟨p, pj⟩ := π'
@@ -412,7 +412,7 @@ theorem boxShift_append (π : Path) (e : PathElem) :
   | zero => rfl
   | succ i => rfl
 
-theorem PlaceEval.boxShift {Γ : LftCtx} {v : Value} {Ω : Env}
+private theorem PlaceEval.boxShift {Γ : LftCtx} {v : Value} {Ω : Env}
     {π π' : Path} {w w' : Value} {P : Projs} {k : Capa}
     (h : PlaceEval Γ (Env.consAnon v Ω) π w P k w' π') :
     PlaceEval Γ (Env.consAnon (.box v) Ω) (boxShift π) w P k w'
@@ -516,7 +516,7 @@ def varShift : Path → Path
   | ⟨0, P⟩ => ⟨0, PathElem.var :: P⟩
   | ⟨i + 1, P⟩ => ⟨i + 1, P⟩
 
-theorem varShift_injective : Function.Injective varShift := by
+private theorem varShift_injective : Function.Injective varShift := by
   intro π π' h
   obtain ⟨i, P⟩ := π
   obtain ⟨i', P'⟩ := π'
@@ -534,7 +534,7 @@ theorem varShift_injective : Function.Injective varShift := by
           simp only [varShift, Path.mk.injEq] at h ⊢
           exact h
 
-theorem varShift_disjoint {π₁ π₂ : Path} :
+private theorem varShift_disjoint {π₁ π₂ : Path} :
     Path.Disjoint (varShift π₁) (varShift π₂) ↔
       Path.Disjoint π₁ π₂ := by
   obtain ⟨p1, pj1⟩ := π₁
@@ -554,7 +554,7 @@ theorem varShift_disjoint {π₁ π₂ : Path} :
       | succ j =>
           simp [varShift, Path.Disjoint, Path.IsPrefix]
 
-theorem varShift_read_input {name : String} {v : Value} {Ω : Env}
+private theorem varShift_read_input {name : String} {v : Value} {Ω : Env}
     {π : Path} {r : Value}
     (h : EnvRead (Env.consAnon (.var name v) Ω) π r)
     (hne : ∀ name inner, r ≠ .var name inner) :
@@ -585,7 +585,7 @@ theorem varShift_read_input {name : String} {v : Value} {Ω : Env}
       exact ⟨⟨i + 1, pj⟩, rfl,
         (consAnon_envRead_succ (v := v)).mpr h⟩
 
-theorem varShift_read_output {name : String} {v : Value} {Ω : Env}
+private theorem varShift_read_output {name : String} {v : Value} {Ω : Env}
     {π' : Path} {r : Value}
     (h : EnvRead (Env.consAnon v Ω) π' r) :
     EnvRead (Env.consAnon (.var name v) Ω) (varShift π') r := by
@@ -607,7 +607,7 @@ theorem varShift_append (π : Path) (e : PathElem) :
   | zero => rfl
   | succ i => rfl
 
-theorem PlaceEval.varShift {Γ : LftCtx} {name : String}
+private theorem PlaceEval.varShift {Γ : LftCtx} {name : String}
     {v : Value} {Ω : Env} {π π' : Path} {w w' : Value}
     {P : Projs} {k : Capa}
     (h : PlaceEval Γ (Env.consAnon v Ω) π w P k w' π') :
