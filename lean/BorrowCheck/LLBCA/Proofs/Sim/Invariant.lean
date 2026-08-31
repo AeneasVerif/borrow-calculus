@@ -73,8 +73,7 @@ environment at a path (`EnvRead Ω π (…)`); two such paths being *disjoint*
 locations. -/
 
 /-- Interpret a place projection as a path projection, so a shared borrow's stored projection
-    can be followed into the shared loan's value via `Read`. (INFERRED modeling of the
-    reference's informal `v[proj]`.) -/
+    can be followed into the shared loan's value via `Read`. -/
 def projToPathElem : BC.Proj → PathElem
   | .deref => .deref
   | .field i => .field i
