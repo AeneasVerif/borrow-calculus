@@ -34,7 +34,7 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     (`Path.Disjoint π_l π_b`), matching `restore_mutBorrow` and
     `EnvRead.cyclicMutLoan_disjoint_or_inside`; note that the rule itself wants
     the other orientation, `Path.Disjoint π_b π_l`. -/
-theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
+theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
@@ -46,7 +46,8 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ α_l τ_f τs) ∧
       (Path.Disjoint π_l π_b ∨
         Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l) ∧
-      RestoredSequence D Δ (Γ.killSet Alpha) Γ Ω v_c τ_f τs := by
+      RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω
+        (Ω.alphaAt π_l) v_c τ_f τs := by
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hcurrent⟩ :=
     hinv.2.2.2.2.2.1.cmbToCml hborrow
   have hdisj :
@@ -54,13 +55,23 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
         Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l :=
     EnvRead.cyclicMutLoan_disjoint_or_inside hloan hborrow
   obtain ⟨τ_cur, hto_c, hsub_c⟩ := hcurrent
+  /- The loan's future sequence and the borrow's retained value are read at two
+     *independent* existential indices (`Value.WellFormed.read` cannot pin
+     either). They are reconciled here without a join: the cyclic-mutable-borrow
+     clause states its payload's well-formedness at `∅` — the payload sits
+     behind a borrow indirection — so it lifts to the loan's index by
+     `of_empty_alpha`, and `cmbToCml`'s typing is likewise at `∅`. -/
+  have hwfLoan :=
+    Env.wellFormed_read_at hinv.2.2.2.2.2.1.bindingsWf hloan
+  obtain ⟨_, hwfBorrow⟩ :=
+    hinv.2.2.2.2.2.1.wellFormed_read hborrow
   have hseq :
-      subtypeSequence D Δ (Γ.killSet Alpha)
+      subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l)
         τ_cur (τ_f :: τs) :=
-    ⟨hsub_c,
-      (hinv.2.2.2.2.2.1.wellFormed_read hloan).2.1⟩
-  have hvalueWf :=
-    (hinv.2.2.2.2.2.1.wellFormed_read hborrow).2.2.2.1
+    ⟨hsub_c.of_empty_alpha, hwfLoan.2.1⟩
+  have hvalueWf :
+      v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true :=
+    hwfBorrow.2.2.2.1.of_empty_alpha
   have hvalueValid :=
     (hinv.2.2.2.1.read hborrow).2.2.2
   have hroot :=
@@ -94,6 +105,25 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
       hwf_f, hvalidOut, hclean_f,
       subtypedValSequence.links
         hinv.2.2.2.2.2.1.declsWf hkillWf hvalueWf hsequence⟩⟩
+
+/-- The index-existential form of
+    `Env.ReorgInvariant.restore_cyclicMutBorrow_at`. -/
+theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
+    {τ_p τ_c : BC.Value} {v_c : Value}
+    (hborrow : EnvRead Ω π_b
+      (.cyclicMutBorrow ℓ β τ_p τ_c v_c)) :
+    ∃ π_l vis α_l τ_f τs,
+      EnvRead Ω π_l (.cyclicMutLoan vis ℓ α_l τ_f τs) ∧
+      (Path.Disjoint π_l π_b ∨
+        Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l) ∧
+      RestoredSequence D Δ (Γ.killSet Alpha) Γ Ω v_c τ_f τs := by
+  obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, hrestored⟩ :=
+    hinv.restore_cyclicMutBorrow_at hborrow
+  exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, _, hrestored⟩
 
 end BorrowCheck.LLBCA
 

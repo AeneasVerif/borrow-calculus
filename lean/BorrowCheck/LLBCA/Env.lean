@@ -68,8 +68,13 @@ inductive Value where
       Lifetime → Lifetime → Value → BC.Value → List BC.Value → Value
   /-- Fake mutable loan `FML α? v`, representing `Subtype-MutableLoan-Same`. -/
   | fakeMutLoan : Option Lifetime → Value → Value
-  /-- Shared loan `SL ℓ α? v`. -/
-  | shrLoan : LoanId → Option Lifetime → Value → Value
+  /-- Shared loan `SL vis ℓ α? v`: as for mutable loans, `vis` records whether
+      the loan is *visible*, i.e. whether BC sees it as a shared loan at all
+      (`ToBc-SharedLoan-Visible`/`-Hidden`). Unlike a hidden mutable loan, a
+      hidden shared loan is not tied to a dead lifetime: it is justified by an
+      enclosing *visible* shared loan of a longer lifetime that subsumes it,
+      exactly as BC's `Subtype-SharedLoan-Subsumed` requires. -/
+  | shrLoan : Bool → LoanId → Option Lifetime → Value → Value
   /-- Shared borrow `SB ℓ P α₀ τ₀ α? τ`. -/
   | shrBorrow :
       LoanId → Projs → Lifetime → BC.Value → Option Lifetime → BC.Value → Value
@@ -101,7 +106,7 @@ def Value.loans : Value → List LoanId
   | .cyclicMutBorrow ℓ _ _ _ v_cur => ℓ :: v_cur.loans
   | .virtualMutLoan _ _ v _ _ => v.loans
   | .fakeMutLoan _ v => v.loans
-  | .shrLoan ℓ _ v => ℓ :: v.loans
+  | .shrLoan _ ℓ _ v => ℓ :: v.loans
   | .shrBorrow ℓ _ _ _ _ _ => [ℓ]
   | .deadShrBorrow _ _ none => []
   | .deadShrBorrow _ _ (some v) => v.loans
@@ -126,7 +131,7 @@ def Value.loanSet (v : Value) : Finset LoanId :=
 def Value.loanId : Value → Option LoanId
   | .mutLoan _ ℓ _ _ _ _ => some ℓ
   | .cyclicMutLoan _ ℓ _ _ _ => some ℓ
-  | .shrLoan ℓ _ _ => some ℓ
+  | .shrLoan _ ℓ _ _ => some ℓ
   | _ => none
 
 /-- The identifier of the *mutable borrow* a value is, if it is one.
@@ -170,7 +175,7 @@ def Value.lifetimes : Value → Finset Lifetime
         v.lifetimes ∪ τ_f.lifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .fakeMutLoan α v => optionalLifetimeSet α ∪ v.lifetimes
-  | .shrLoan _ α v => optionalLifetimeSet α ∪ v.lifetimes
+  | .shrLoan _ _ α v => optionalLifetimeSet α ∪ v.lifetimes
   | .shrBorrow _ _ α₀ τ₀ α τ =>
       {α₀} ∪ τ₀.lifetimes ∪ optionalLifetimeSet α ∪ τ.lifetimes
   | .adt _ _ _ αs τs vs =>
@@ -260,7 +265,7 @@ attribute [typst "avcml" [true, true, true, true, true]] Value.cyclicMutLoan
 attribute [typst "avcmb" [true, true, true, true, true]] Value.cyclicMutBorrow
 attribute [typst "avvml" [true, true, true, true, true]] Value.virtualMutLoan
 attribute [typst "avfml" [true, true]] Value.fakeMutLoan
-attribute [typst "avsl" [true, true, true]] Value.shrLoan
+attribute [typst "avsl" [true, true, true, true]] Value.shrLoan
 attribute [typst "avsb" [true, false, true, true, true, true]] Value.shrBorrow
 attribute [typst "avdsb" [true, true, true]] Value.deadShrBorrow
 attribute [typst "tbox" [true]] Value.box

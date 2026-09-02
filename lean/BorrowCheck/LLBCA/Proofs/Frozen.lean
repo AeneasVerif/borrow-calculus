@@ -34,7 +34,7 @@ def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .cyclicMutLoan _ _ _ _ _ => True
   | .cyclicMutBorrow _ _ _ _ v => v.MutLoansLive Γ
   | .fakeMutLoan _ v => v.MutLoansLive Γ
-  | .shrLoan _ _ v => v.MutLoansLive Γ
+  | .shrLoan _ _ _ v => v.MutLoansLive Γ
   | .shrBorrow _ _ _ _ _ _ => True
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some v) => v.MutLoansLive Γ
@@ -116,7 +116,7 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
   | .fakeMutLoan α v =>
       BC.LftFrozenOpt Γ α ∧ v.Frozen Γ
-  | .shrLoan _ α v =>
+  | .shrLoan _ _ α v =>
       BC.LftFrozenOpt Γ α ∧ v.Frozen Γ
   | .shrBorrow _ _ α₀ τ₀ α τ =>
       α₀ ∈ Γ.frozen ∧ BCValueAllFrozenDeep Γ τ₀ ∧

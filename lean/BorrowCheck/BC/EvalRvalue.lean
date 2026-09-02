@@ -264,18 +264,18 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
   /-- Rv-SharedBorrow-Fresh. The reference writes the accessed type as plain `τ`, but that
       name is occupied here by the judgement's result-type index `τ` (bound via the
       `τ = …` equality premise, per the no-dependent-index convention), so the accessed type
-      is named `τ_a`. The loan is created at an intermediate type `τ_l` with `τ_a ≤ τ_l` and
-      `τ_l ≤ˢ τ_c` (plain subtyping and shared subtyping do not compose into one step). -/
-  | shrBorrowFresh : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_a τ_l τ_c π α β},
+      is named `τ_a`. The accessed type itself is written into the fresh shared loan, and
+      the shared subtyping is taken directly from it, exactly as in `Rv-SharedBorrow-Borrow`
+      and `Rv-SharedBorrow-Loan`. To create the loan at a strictly larger type, raise the
+      type at the place with `Reorg-Subtype` first. -/
+  | shrBorrowFresh : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_a τ_c π α β},
       rv = .shrBorrow p →
       EnvAccess Γ Ω p .noShrDeref τ_a π →
       LftLive Γ β →
       LftGe Γ (some α) (some β) →
-      Subtype D Δ Γ τ_a τ_l →
-      SharedSubtype D Δ Γ τ_l τ_c →
-      Value.AllValidLifetimes Γ τ_l →
+      SharedSubtype D Δ Γ τ_a τ_c →
       Value.AllValidLifetimes Γ τ_c →
-      EnvWrite Ω π (.shrLoan (some α) τ_l) Ω' →
+      EnvWrite Ω π (.shrLoan (some α) τ_a) Ω' →
       τ = .shrBorrow (some β) τ_c →
       EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. -/

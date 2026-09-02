@@ -821,7 +821,7 @@ theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h' : Read 
     | fakeMutLoan he0' _ _ => rw [he0] at he0'; simp at he0'
     | bot he0' _ _ => rw [he0] at he0'; simp at he0'
     | shrLoan he0' hp' hread' =>
-        rw [he0] at he0'; injection he0' with _ _ ht; subst ht
+        rw [he0] at he0'; injection he0' with _ _ _ ht; subst ht
         rw [hp] at hp'; injection hp' with _ hP; subst hP
         exact ih hread'
     | fieldTuple _ _ hp' _ => rw [hp] at hp'; simp at hp'
@@ -1256,7 +1256,7 @@ def Value.childAt : Value → PathElem → Option Value
   | .virtualMutLoan _ _ v _ _, .loan => some v
   | .fakeMutLoan _ v, .loan => some v
   | .bot (some v) _, .bot => some v
-  | .shrLoan _ _ t, .loan => some t
+  | .shrLoan _ _ _ t, .loan => some t
   | .tuple vs, .field i => vs[i]?
   | .adt _ _ _ _ _ υs, .field f => υs[f]?
   | _, _ => none

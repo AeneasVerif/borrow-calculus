@@ -42,8 +42,9 @@ theorem Values.loans_of_getElem?_eq_some {vs : List Value} {i : Nat}
   ext k
   simp [Value.loanSet, Value.loans]
 
-@[simp] theorem Value.loanSet_shrLoan (ℓ : LoanId) (α : Option Lifetime) (v : Value) :
-    (Value.shrLoan ℓ α v).loanSet = insert ℓ v.loanSet := by
+@[simp] theorem Value.loanSet_shrLoan (vis : Bool) (ℓ : LoanId) (α : Option Lifetime)
+    (v : Value) :
+    (Value.shrLoan vis ℓ α v).loanSet = insert ℓ v.loanSet := by
   ext k
   simp [Value.loanSet, Value.loans]
 

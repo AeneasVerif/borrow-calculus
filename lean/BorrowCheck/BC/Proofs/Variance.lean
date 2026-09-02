@@ -269,16 +269,16 @@ private theorem SharedSubtypeV.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {
 /-! ### Destructing a variance-indexed comparison -/
 
 theorem SubtypeV.out_cov {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
-    (h : SubtypeV D Δ Γ .covariant τ τ') : Subtype D Δ Γ τ τ' := by
+    (h : SubtypeV D Δ Γ .covariant τ τ') : Subtype D Δ Γ ∅ τ τ' := by
   cases h with | covariant h₀ => exact h₀
 
 theorem SubtypeV.out_contra {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
-    (h : SubtypeV D Δ Γ .contravariant τ τ') : Subtype D Δ Γ τ' τ := by
+    (h : SubtypeV D Δ Γ .contravariant τ τ') : Subtype D Δ Γ ∅ τ' τ := by
   cases h with | contravariant h₀ => exact h₀
 
 private theorem SubtypeV.out_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
     (h : SubtypeV D Δ Γ .invariant τ τ') :
-    Subtype D Δ Γ τ τ' ∧ Subtype D Δ Γ τ' τ := by
+    Subtype D Δ Γ ∅ τ τ' ∧ Subtype D Δ Γ ∅ τ' τ := by
   cases h with | invariant h₀ h₁ => exact ⟨h₀, h₁⟩
 
 theorem SharedSubtypeV.out_cov {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
@@ -409,11 +409,13 @@ private theorem SubtypeV.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p
     {α β : Option Lifetime} {τ τ' : Value}
     (hlft : LftComp Γ p.reverse α β) (h : SubtypeV D Δ Γ p τ τ') :
     SubtypeV D Δ Γ p (.shrLoan α τ) (.shrLoan β τ') := by
+  /- `Subtype-SharedLoan` recurses under the *target*'s shared loan, so its
+     premise sits at `insert β ∅`; `Subtype.of_empty_alpha` puts it there. -/
   cases p
-  · exact .covariant (.shrLoan rfl rfl hlft h.out_cov)
-  · exact .contravariant (.shrLoan rfl rfl hlft h.out_contra)
-  · exact .invariant (.shrLoan rfl rfl hlft.1 h.out_inv.1)
-      (.shrLoan rfl rfl hlft.2 h.out_inv.2)
+  · exact .covariant (.shrLoan rfl rfl hlft h.out_cov.of_empty_alpha)
+  · exact .contravariant (.shrLoan rfl rfl hlft h.out_contra.of_empty_alpha)
+  · exact .invariant (.shrLoan rfl rfl hlft.1 h.out_inv.1.of_empty_alpha)
+      (.shrLoan rfl rfl hlft.2 h.out_inv.2.of_empty_alpha)
 
 /-- `SharedSubtype-SharedLoan` leaves the lifetimes of the two shared loans
     unconstrained, so no variance premise is needed. -/
@@ -992,38 +994,50 @@ related by the premises of `Subtype-Adt`.
 The statement is generalized over a weakening `Ctx.Le Γ Γ'` so that
 `Subtype-MutableLoan-Right`, whose premise lives at `Γ.kill α`, can re-enter at
 the ambient context: the header hypothesis supplies exactly the deadness of `α`
-that makes `Γ.kill α` a weakening of `Γ'`. -/
+that makes `Γ.kill α` a weakening of `Γ'`.
+
+The subtyping index is pinned at `∅`, and for good reason: with a *live* `β ∈ Α`
+and `α ≤ β`, `Subtype-SharedLoan-Subsumed` derives
+`Γ; Α ⊢ shrLoan α (Υ⟨ᾱ?, τ̄⟩) ≤ Υ⟨ᾱ?, τ̄⟩` while `AdtHdr` refuses to strip a
+shared loan whose lifetime is live. The induction therefore carries the
+invariant `∀ β ∈ Α, LftDead Γ' β`, which is vacuous at `∅` and is *maintained*
+by `Subtype-SharedLoan` / `Subtype-SharedLoan-Right`: those two grow `Α` by the
+lifetime of a target-side shared loan that the header hypothesis has just
+stripped, and stripping it required that lifetime to be dead. -/
 private theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v₀ v₁ : Value} (h : Subtype D Δ Γ v₀ v₁) :
+    {v₀ v₁ : Value} (h : Subtype D Δ Γ ∅ v₀ v₁) :
     ∀ {Γ' : LftCtx}, Ctx.Le Γ Γ' →
       ∀ {T : String} {αs' : List (Option Lifetime)} {τs' : List Value},
         AdtHdr Γ' T αs' τs' v₁ →
         ∃ αs τs, AdtHdr Γ' T αs τs v₀ ∧ AdtRel D Δ Γ' T αs αs' τs τs' := by
+  intro Γ' hΓΓ' T αs' τs' hhdr₀
+  have hempty : ∀ β ∈ (∅ : LftSet), LftDead Γ' β := by simp
   refine Subtype.rec
-    (motive_1 := fun Γ v₀ v₁ _ =>
-      ∀ {Γ' : LftCtx}, Ctx.Le Γ Γ' →
+    (motive_1 := fun Γ Α v₀ v₁ _ =>
+      ∀ {Γ' : LftCtx}, Ctx.Le Γ Γ' → (∀ β ∈ Α, LftDead Γ' β) →
         ∀ {T : String} {αs' : List (Option Lifetime)} {τs' : List Value},
           AdtHdr Γ' T αs' τs' v₁ →
           ∃ αs τs, AdtHdr Γ' T αs τs v₀ ∧ AdtRel D Δ Γ' T αs αs' τs τs')
     (motive_2 := fun _ _ _ _ _ => True)
-    (motive_3 := fun _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    (motive_3 := fun _ _ _ _ _ => True)
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
+    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h hΓΓ' hempty hhdr₀
   case refl =>
-      intro _ _ _ he₀ _ _ _ _ _ hhdr
+      intro _ _ _ _ he₀ _ _ _ _ _ _ hhdr
       subst he₀
       exact ⟨_, _, hhdr, AdtRel.refl⟩
   case transRule =>
-      intro _ _ _ _ _ _ ih₀ ih₁ _ hΓ _ _ _ hhdr
-      obtain ⟨αs₁, τs₁, hhdr₁, hrel₁⟩ := ih₁ hΓ hhdr
-      obtain ⟨αs₀, τs₀, hhdr₀, hrel₀⟩ := ih₀ hΓ hhdr₁
+      intro _ _ _ _ _ _ _ ih₀ ih₁ _ hΓ hdΑ _ _ _ hhdr
+      obtain ⟨αs₁, τs₁, hhdr₁, hrel₁⟩ := ih₁ hΓ hdΑ hhdr
+      obtain ⟨αs₀, τs₀, hhdr₀, hrel₀⟩ := ih₀ hΓ hdΑ hhdr₁
       exact ⟨αs₀, τs₀, hhdr₀, hrel₀.trans hrel₁⟩
   case mutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ hhdr
+      intro _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ hhdr
       subst he₁
       cases hhdr with
       | adt he => simp at he
@@ -1031,7 +1045,7 @@ private theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | mutLoan he _ _ => simp at he
       | shrLoan he _ _ => simp at he
   case shrBorrow =>
-      intro _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ hhdr
+      intro _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ hhdr
       subst he₁
       cases hhdr with
       | adt he => simp at he
@@ -1039,7 +1053,7 @@ private theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | mutLoan he _ _ => simp at he
       | shrLoan he _ _ => simp at he
   case box =>
-      intro _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ hhdr
+      intro _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ hhdr
       subst he₁
       cases hhdr with
       | adt he => simp at he
@@ -1047,7 +1061,7 @@ private theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | mutLoan he _ _ => simp at he
       | shrLoan he _ _ => simp at he
   case tuple =>
-      intro _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ hhdr
+      intro _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ hhdr
       subst he₁
       cases hhdr with
       | adt he => simp at he
@@ -1055,7 +1069,7 @@ private theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | mutLoan he _ _ => simp at he
       | shrLoan he _ _ => simp at he
   case bot =>
-      intro _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ hhdr
+      intro _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ hhdr
       subst he₁
       cases hhdr with
       | adt he => simp at he
@@ -1063,7 +1077,7 @@ private theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | mutLoan he _ _ => simp at he
       | shrLoan he _ _ => simp at he
   case mutBorrowDeadRight =>
-      intro _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ hhdr
+      intro _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ hhdr
       subst he₁
       cases hhdr with
       | adt he => simp at he
@@ -1071,7 +1085,7 @@ private theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | mutLoan he _ _ => simp at he
       | shrLoan he _ _ => simp at he
   case shrBorrowDeadRight =>
-      intro _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ hhdr
+      intro _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ hhdr
       subst he₁
       cases hhdr with
       | adt he => simp at he
@@ -1079,43 +1093,59 @@ private theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | mutLoan he _ _ => simp at he
       | shrLoan he _ _ => simp at he
   case mutLoan =>
-      intro _ _ _ _ _ _ _ he₀ he₁ hle _ ih _ hΓ _ _ _ hhdr
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hle _ ih _ hΓ hdΑ _ _ _ hhdr
       subst he₀; subst he₁
       cases hhdr with
       | mutLoan he hdead hinner =>
           injection he with hlft hw
           subst hlft; subst hw
-          obtain ⟨αs, τs, hhdr₀, hrel⟩ := ih hΓ hinner
+          obtain ⟨αs, τs, hhdr₀, hrel⟩ := ih hΓ hdΑ hinner
           exact ⟨αs, τs,
             .mutLoan rfl (LftDead.leDead hdead (hΓ.lftLe hle)) hhdr₀, hrel⟩
       | adt he => simp at he
       | cons he => simp at he
       | shrLoan he _ _ => simp at he
   case shrLoan =>
-      intro _ _ _ _ _ _ _ he₀ he₁ hle _ ih _ hΓ _ _ _ hhdr
+      /- The header hypothesis has just stripped the target's shared loan, so
+         its lifetime `β` is dead: the invariant survives the growth of `Α`. -/
+      intro _ Α _ _ _ β _ _ he₀ he₁ hle _ ih Γ'' hΓ hdΑ _ _ _ hhdr
       subst he₀; subst he₁
       cases hhdr with
       | shrLoan he hdead hinner =>
           injection he with hlft hw
           subst hlft; subst hw
-          obtain ⟨αs, τs, hhdr₀, hrel⟩ := ih hΓ hinner
+          have hdβ : ∀ γ ∈ insert β Α, LftDead Γ'' γ := by
+            intro γ hγ
+            rcases Finset.mem_insert.mp hγ with rfl | hγ
+            · exact hdead
+            · exact hdΑ γ hγ
+          obtain ⟨αs, τs, hhdr₀, hrel⟩ := ih hΓ hdβ hinner
           exact ⟨αs, τs,
             .shrLoan rfl (LftDead.leDead hdead (hΓ.lftLe hle)) hhdr₀, hrel⟩
       | adt he => simp at he
       | cons he => simp at he
       | mutLoan he _ _ => simp at he
-  case mutLoanDeadLeft =>
-      intro _ _ _ _ _ _ he₀ he₁ hdead _ ih _ hΓ _ _ _ hhdr
+  case shrLoanSubsumed =>
+      /- The source's shared loan is dropped against an enclosing target-side
+         shared loan of lifetime `β ∈ Α`; the invariant makes `β`, hence `α`,
+         dead, which is exactly what `AdtHdr` needs to strip it again. -/
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hmem hle _ ih _ hΓ hdΑ _ _ _ hhdr
       subst he₀; subst he₁
-      obtain ⟨αs, τs, hhdr₀, hrel⟩ := ih hΓ hhdr
+      obtain ⟨αs, τs, hhdr₀, hrel⟩ := ih hΓ hdΑ hhdr
+      exact ⟨αs, τs,
+        .shrLoan rfl (LftDead.leDead (hdΑ _ hmem) (hΓ.lftLe hle)) hhdr₀, hrel⟩
+  case mutLoanDeadLeft =>
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih _ hΓ hdΑ _ _ _ hhdr
+      subst he₀; subst he₁
+      obtain ⟨αs, τs, hhdr₀, hrel⟩ := ih hΓ hdΑ hhdr
       exact ⟨αs, τs, .mutLoan rfl (hΓ.lftDead hdead) hhdr₀, hrel⟩
   case shrLoanDeadLeft =>
-      intro _ _ _ _ _ _ he₀ he₁ hdead _ ih _ hΓ _ _ _ hhdr
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih _ hΓ hdΑ _ _ _ hhdr
       subst he₀; subst he₁
-      obtain ⟨αs, τs, hhdr₀, hrel⟩ := ih hΓ hhdr
+      obtain ⟨αs, τs, hhdr₀, hrel⟩ := ih hΓ hdΑ hhdr
       exact ⟨αs, τs, .shrLoan rfl (hΓ.lftDead hdead) hhdr₀, hrel⟩
   case mutLoanRight =>
-      intro _ _ _ _ _ _ he₀ he₁ _ _ ih _ _ hΓ _ _ _ hhdr
+      intro _ _ _ _ _ _ _ he₀ he₁ _ _ ih _ _ hΓ hdΑ _ _ _ hhdr
       subst he₀; subst he₁
       cases hhdr with
       | mutLoan he hdead hinner =>
@@ -1123,34 +1153,41 @@ private theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst hlft; subst hw
           /- The header hypothesis makes `α` dead in `Γ'`, so the premise's
              context `Γ.kill α` is itself a weakening of `Γ'`. -/
-          exact ih ((hΓ.kill _).trans (Ctx.Le.kill_dead hdead)) hinner
+          exact ih ((hΓ.kill _).trans (Ctx.Le.kill_dead hdead)) hdΑ hinner
       | adt he => simp at he
       | cons he => simp at he
       | shrLoan he _ _ => simp at he
   case mutLoanSame =>
-      intro _ _ _ _ _ _ he₀ he₁ _ ih _ hΓ _ _ _ hhdr
+      intro _ _ _ _ _ _ _ he₀ he₁ _ ih _ hΓ hdΑ _ _ _ hhdr
       subst he₀; subst he₁
       cases hhdr with
       | mutLoan he _ hinner =>
           injection he with hlft hw
           subst hlft; subst hw
-          exact ih hΓ hinner
+          exact ih hΓ hdΑ hinner
       | adt he => simp at he
       | cons he => simp at he
       | shrLoan he _ _ => simp at he
   case shrLoanRight =>
-      intro _ _ _ _ _ _ he₀ he₁ _ ih _ hΓ _ _ _ hhdr
+      /- Same as `Subtype-SharedLoan`: the stripped target-side loan's lifetime
+         is dead, so the invariant survives the growth of `Α`. -/
+      intro _ Α _ _ α _ _ he₀ he₁ _ ih Γ'' hΓ hdΑ _ _ _ hhdr
       subst he₀; subst he₁
       cases hhdr with
-      | shrLoan he _ hinner =>
+      | shrLoan he hdead hinner =>
           injection he with hlft hw
           subst hlft; subst hw
-          exact ih hΓ hinner
+          have hdα : ∀ γ ∈ insert α Α, LftDead Γ'' γ := by
+            intro γ hγ
+            rcases Finset.mem_insert.mp hγ with rfl | hγ
+            · exact hdead
+            · exact hdΑ γ hγ
+          exact ih hΓ hdα hinner
       | adt he => simp at he
       | cons he => simp at he
       | mutLoan he _ _ => simp at he
   case adt =>
-      intro _ _ _ _ _ _ _ _ he₀ he₁ hlenα hα hlenτ hτ _ _ hΓ _ _ _ hhdr
+      intro _ _ _ _ _ _ _ _ _ he₀ he₁ hlenα hα hlenτ hτ _ _ hΓ _ _ _ _ hhdr
       subst he₀; subst he₁
       obtain ⟨hT, hα', hτ'⟩ := hhdr.adt_inv
       subst hT; subst hα'; subst hτ'
@@ -1158,13 +1195,13 @@ private theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         AdtRel.mono hΓ ⟨hlenα, hlenτ, (fun i hi _ => hα i hi),
           (fun j hj _ => hτ j hj)⟩⟩
   case cons =>
-      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ ihhdr _ _ hΓ _ _ _ hhdr
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ ihhdr _ _ hΓ hdΑ _ _ _ hhdr
       subst he₀; subst he₁
       cases hhdr with
       | cons he =>
           injection he with hT _ hα hτ _
           subst hT; subst hα; subst hτ
-          obtain ⟨αs, τs, hhdr₀, hrel⟩ := ihhdr hΓ (.adt rfl)
+          obtain ⟨αs, τs, hhdr₀, hrel⟩ := ihhdr hΓ hdΑ (.adt rfl)
           obtain ⟨_, hα', hτ'⟩ := hhdr₀.adt_inv
           subst hα'; subst hτ'
           exact ⟨_, _, .cons rfl, hrel⟩
@@ -1172,22 +1209,22 @@ private theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | mutLoan he _ _ => simp at he
       | shrLoan he _ _ => simp at he
   case consAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ ihhdr _ _ hΓ _ _ _ hhdr
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ ihhdr _ _ hΓ hdΑ _ _ _ hhdr
       subst he₀; subst he₁
       obtain ⟨hT, hα, hτ⟩ := hhdr.adt_inv
       subst hT; subst hα; subst hτ
-      obtain ⟨αs, τs, hhdr₀, hrel⟩ := ihhdr hΓ (.adt rfl)
+      obtain ⟨αs, τs, hhdr₀, hrel⟩ := ihhdr hΓ hdΑ (.adt rfl)
       obtain ⟨_, hα', hτ'⟩ := hhdr₀.adt_inv
       subst hα'; subst hτ'
       exact ⟨_, _, .cons rfl, hrel⟩
   case adtStruct =>
-      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ ihhdr _ _ hΓ _ _ _ hhdr
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ ihhdr _ _ hΓ hdΑ _ _ _ hhdr
       subst he₀; subst he₁
       cases hhdr with
       | cons he =>
           injection he with hT _ hα hτ _
           subst hT; subst hα; subst hτ
-          obtain ⟨αs, τs, hhdr₀, hrel⟩ := ihhdr hΓ (.adt rfl)
+          obtain ⟨αs, τs, hhdr₀, hrel⟩ := ihhdr hΓ hdΑ (.adt rfl)
           obtain ⟨_, hα', hτ'⟩ := hhdr₀.adt_inv
           subst hα'; subst hτ'
           exact ⟨_, _, .adt rfl, hrel⟩
@@ -1205,7 +1242,7 @@ private theorem Subtype.adtHdr_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     `Subtype.adtHdr_inv` rather than off a single rule. -/
 theorem Subtype.adt_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T : String} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
-    (h : Subtype D Δ Γ (.adt T αs τs) (.adt T αs' τs')) :
+    (h : Subtype D Δ Γ ∅ (.adt T αs τs) (.adt T αs' τs')) :
     ∃ _ : αs.length = αs'.length, ∃ _ : τs.length = τs'.length,
       (∀ i (hi : i < αs.length) (hi' : i < αs'.length),
         LftComp Γ ((D.lookup T).lftVariance i) αs[i] αs'[i]) ∧
@@ -1286,6 +1323,7 @@ theorem DeclCtx.WellFormed.wfVarianceCond {D : DeclCtx} (h : D.WellFormed)
   · rw [DeclCtx.lookup_of_not_mem hm]
     intro C hC
     simp [TypeDecl.default] at hC
+
 
 end BorrowCheck.BC
 

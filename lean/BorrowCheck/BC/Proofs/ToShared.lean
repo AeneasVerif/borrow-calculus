@@ -18,24 +18,27 @@ public import BorrowCheck.BC.Proofs.SharedTransitivity
 namespace BorrowCheck.BC
 
 /-- Every subtyping derivation is also a shared-subtyping derivation: on every
-    shape, the shared judgement has the same or weaker premises. The two rules
+    shape, the shared judgement has the same or weaker premises. The rules
     that have no exact shared counterpart are still covered:
-    `Subtype-SharedLoan-Dead-Left` maps to `SharedSubtype-SharedLoan-Left`,
-    which drops the deadness premise, and `Subtype-MutableLoan-Same` maps to
+    `Subtype-SharedLoan-Dead-Left` and `Subtype-SharedLoan-Subsumed` both map to
+    `SharedSubtype-SharedLoan-Left`, which drops the source loan without any
+    deadness or subsumption premise, and `Subtype-MutableLoan-Same` maps to
     `SharedSubtype-MutableLoan-Right` after weakening the context with
-    `SharedSubtype.kill_mono`. -/
+    `SharedSubtype.kill_mono`. The shared judgement has no index `Α`, so the
+    bridge holds at every `Α`. -/
 theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
-    {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-    (h : Subtype D Δ Γ v₀ v₁) (h₀ : v₀.WellFormed D Δ) :
+    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+    (h : Subtype D Δ Γ Α v₀ v₁) (h₀ : v₀.WellFormed D Δ) :
     SharedSubtype D Δ Γ v₀ v₁ := by
   have h₁ : v₁.WellFormed D Δ := (h.wellFormed_iff hD).mp h₀
   refine Subtype.rec
-    (motive_1 := fun Γ v₀ v₁ _ =>
+    (motive_1 := fun Γ _ v₀ v₁ _ =>
       v₀.WellFormed D Δ → v₁.WellFormed D Δ → SharedSubtype D Δ Γ v₀ v₁)
     (motive_2 := fun Γ p τ τ' _ =>
       τ.WellFormed D Δ → τ'.WellFormed D Δ → SharedSubtypeV D Δ Γ p τ τ')
-    (motive_3 := fun _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    (motive_3 := fun _ _ _ _ _ => True)
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
@@ -47,7 +50,7 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
   case transRule =>
       /- The intermediate value is well formed by `Subtype.wellFormed_iff`, so
          both halves become shared derivations and compose. -/
-      intro _ _ _ _ hs₀ _ ih₀ ih₁ hw₀ hw₂
+      intro _ _ _ _ _ hs₀ _ ih₀ ih₁ hw₀ hw₂
       have hwm := (hs₀.wellFormed_iff hD).mp hw₀
       exact SharedSubtype.trans hD hw₀ (ih₀ hw₀ hwm) (ih₁ hwm hw₂)
   case mutBorrow =>
@@ -69,6 +72,15 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
       subst he0; subst he1
       rw [Value.WellFormed.shrLoan_iff] at hw₀ hw₁
       exact .shrLoan rfl rfl (ih hw₀ hw₁)
+  case shrLoanSubsumed =>
+      /- The target is the inner type itself, so — exactly as in
+         `Subtype-SharedLoan-Dead-Left` — the source's shared loan is simply
+         dropped by `SharedSubtype-SharedLoan-Left`, which needs neither the
+         subsumption premise nor `Α`. -/
+      intros; rename_i he0 he1 _ _ _ ih hw₀ hw₁
+      subst he0; subst he1
+      rw [Value.WellFormed.shrLoan_iff] at hw₀
+      exact .shrLoanLeft rfl rfl (ih hw₀ hw₁)
   case box =>
       intros; rename_i he0 he1 _ ih hw₀ hw₁
       subst he0; subst he1
@@ -176,13 +188,14 @@ theorem SubtypeV.toShared {D : DeclCtx} (hD : D.WellFormed)
 
 /-- Subtyping implies shared subtyping, read from the *target*. -/
 private theorem Subtype.toShared_target {D : DeclCtx} (hD : D.WellFormed)
-    {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-    (h : Subtype D Δ Γ v₀ v₁) (h₁ : v₁.WellFormed D Δ) :
+    {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+    (h : Subtype D Δ Γ Α v₀ v₁) (h₁ : v₁.WellFormed D Δ) :
     SharedSubtype D Δ Γ v₀ v₁ :=
   h.toShared hD ((h.wellFormed_iff hD).mpr h₁)
 
 theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {T_d : TypeDecl} (hcons : T_d.Consistent) (hvar : T_d.WfVarianceCond D)
+    {Α : LftSet} {T_d : TypeDecl} (hcons : T_d.Consistent)
+    (hvar : T_d.WfVarianceCond D)
     (hctors : T_d.WellFormedCtors D)
     {n : Nat} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hok : SubstWfOk D T_d Δ τs τs')
@@ -192,7 +205,7 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (hτ : ∀ j (hj : j < τs.length),
       SubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
     ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
-      Subtype D Δ Γ (T_d.fieldTypes n αs τs)[k]
+      Subtype D Δ Γ Α (T_d.fieldTypes n αs τs)[k]
         ((T_d.fieldTypes n αs' τs')[k]'(by
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
   have hshape : τs.map Value.shape = τs'.map Value.shape := by
@@ -220,7 +233,7 @@ theorem TypeDecl.fieldTypes_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (TypeDecl.tyArg_bridgeShared hcons.2.2.2.2.1 hlenτ (fun j hj =>
       (hτ j hj).toShared hok.decls (hok.args _ (List.getElem_mem hj))))
     rfl hok hwff
-    (Value.WellFormed.arityOk hwff)).out_cov
+    (Value.WellFormed.arityOk hwff)).out_cov.of_empty_alpha
 
 end BorrowCheck.BC
 

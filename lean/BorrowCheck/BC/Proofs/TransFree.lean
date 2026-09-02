@@ -11,7 +11,9 @@
   is unbounded.
 
   `SubtypeTF` mirrors `Subtype` constructor for constructor, minus
-  `Subtype-Trans`. Cut elimination is the pair
+  `Subtype-Trans`. That includes the subtyping index `Α` — the lifetimes of the
+  *target*-side shared loans enclosing the current position — and the rule
+  `Subtype-SharedLoan-Subsumed` that reads it. Cut elimination is the pair
 
     * `SubtypeTF.toSubtype`  : `SubtypeTF … → Subtype …`               (soundness)
     * `Subtype.toTransFree`  : well-formed `Subtype … → SubtypeTF …`   (completeness)
@@ -28,8 +30,9 @@
   `SharedSubtype.trans` (`BC/Proofs/SharedTransitivity.lean`), the in-repo
   precedent: a judgement with `Adt-Struct` and *no* `Trans`, whose transitivity
   is proved. `Forgettable` is not mirrored — it appears only in premises, never
-  recursed into here, and `Forgettable.of_subtype` is proved independently — so,
-  exactly as in `BC/Proofs/SubtypeH.lean`, plain `Forgettable` is used as-is.
+  recursed into here, and `Forgettable.of_subtype` is proved independently at an
+  arbitrary `Α` — so, exactly as in `BC/Proofs/SubtypeH.lean`, plain
+  `Forgettable` is used as-is, at the ambient index.
 -/
 module
 
@@ -42,125 +45,135 @@ namespace BorrowCheck.BC
 
 mutual
 
-/-- `SubtypeTF D Δ Γ v₀ v₁`: subtyping without `Subtype-Trans`. Mirrors
-    `Subtype` constructor for constructor except `Subtype-Trans`. -/
+/-- `SubtypeTF D Δ Γ Α v₀ v₁`: subtyping without `Subtype-Trans`. Mirrors
+    `Subtype` constructor for constructor except `Subtype-Trans`, index `Α`
+    included. -/
 inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
-    LftCtx → Value → Value → Prop where
+    LftCtx → LftSet → Value → Value → Prop where
   /-- Subtype-Refl -/
-  | refl : ∀ {Γ : LftCtx} {v₀ τ : Value},
+  | refl : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ τ : Value},
       v₀ = τ →
-      SubtypeTF D Δ Γ v₀ τ
+      SubtypeTF D Δ Γ Α v₀ τ
   /-- Subtype-MutableBorrow -/
-  | mutBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | mutBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
       v₀ = .mutBorrow α τ_p τ_c →
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
-      SubtypeTF D Δ Γ τ'_p τ_p →
-      SubtypeTF D Δ Γ τ_c τ'_c →
-      SubtypeTF D Δ Γ v₀ v₁
+      SubtypeTF D Δ Γ ∅ τ'_p τ_p →
+      SubtypeTF D Δ Γ ∅ τ_c τ'_c →
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-SharedBorrow -/
-  | shrBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | shrBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrBorrow α τ →
       v₁ = .shrBorrow β τ' →
       LftGe Γ α β →
       SharedSubtype D Δ Γ τ τ' →
-      SubtypeTF D Δ Γ v₀ v₁
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan -/
-  | mutLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | mutLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ →
       v₁ = .mutLoan β τ' →
       LftLe Γ α β →
-      SubtypeTF D Δ Γ τ τ' →
-      SubtypeTF D Δ Γ v₀ v₁
+      SubtypeTF D Δ Γ Α τ τ' →
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-SharedLoan -/
-  | shrLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | shrLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ →
       v₁ = .shrLoan β τ' →
       LftLe Γ α β →
-      SubtypeTF D Δ Γ τ τ' →
-      SubtypeTF D Δ Γ v₀ v₁
+      SubtypeTF D Δ Γ (insert β Α) τ τ' →
+      SubtypeTF D Δ Γ Α v₀ v₁
+  /-- Subtype-SharedLoan-Subsumed -/
+  | shrLoanSubsumed : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ τ' : Value},
+      v₀ = .shrLoan α τ →
+      v₁ = τ' →
+      β ∈ Α →
+      LftLe Γ α β →
+      SubtypeTF D Δ Γ Α τ τ' →
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-Box -/
-  | box : ∀ {Γ : LftCtx} {v₀ v₁ τ τ' : Value},
+  | box : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ τ' : Value},
       v₀ = .box τ →
       v₁ = .box τ' →
-      SubtypeTF D Δ Γ τ τ' →
-      SubtypeTF D Δ Γ v₀ v₁
+      SubtypeTF D Δ Γ Α τ τ' →
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-Tuple -/
-  | tuple : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τs τs' : List Value},
+  | tuple : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {τs τs' : List Value},
       v₀ = .tuple τs →
       v₁ = .tuple τs' →
       (hlen : τs.length = τs'.length) →
       (∀ i (hi : i < τs.length),
-        SubtypeTF D Δ Γ τs[i] τs'[i]) →
-      SubtypeTF D Δ Γ v₀ v₁
+        SubtypeTF D Δ Γ Α τs[i] τs'[i]) →
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-Bot -/
-  | bot : ∀ {Γ : LftCtx} {v₀ v₁ τ τ_b : Value},
+  | bot : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ τ_b : Value},
       v₀ = τ →
       v₁ = .bot τ_b →
-      Forgettable D Δ Γ false τ →
+      Forgettable D Δ Γ Α false τ →
       Compat D τ_b τ →
-      SubtypeTF D Δ Γ v₀ v₁
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-MutableBorrow-Dead-Right -/
-  | mutBorrowDeadRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | mutBorrowDeadRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ_p τ_c : Value},
       v₁ = .mutBorrow α τ_p τ_c →
       LftDead Γ α →
-      Forgettable D Δ Γ false v₀ →
+      Forgettable D Δ Γ Α false v₀ →
       Compat D τ_p τ_c →
       Compat D v₀ (.mutBorrow α τ_p τ_c) →
-      SubtypeTF D Δ Γ v₀ v₁
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-SharedBorrow-Dead-Right -/
-  | shrBorrowDeadRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | shrBorrowDeadRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ : Value},
       v₁ = .shrBorrow α τ →
       LftDead Γ α →
-      Forgettable D Δ Γ false v₀ →
+      Forgettable D Δ Γ Α false v₀ →
       Compat D v₀ (.shrBorrow α τ) →
-      SubtypeTF D Δ Γ v₀ v₁
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Dead-Left -/
-  | mutLoanDeadLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | mutLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = .mutLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
-      SubtypeTF D Δ Γ τ τ' →
-      SubtypeTF D Δ Γ v₀ v₁
+      SubtypeTF D Δ Γ Α τ τ' →
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Dead-Left -/
-  | shrLoanDeadLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | shrLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
-      SubtypeTF D Δ Γ τ τ' →
-      SubtypeTF D Δ Γ v₀ v₁
+      SubtypeTF D Δ Γ Α τ τ' →
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Right -/
-  | mutLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | mutLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      SubtypeTF D Δ (Γ.kill α) τ τ' →
-      Forgettable D Δ Γ true τ →
-      SubtypeTF D Δ Γ v₀ v₁
+      SubtypeTF D Δ (Γ.kill α) Α τ τ' →
+      Forgettable D Δ Γ Α true τ →
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Same -/
-  | mutLoanSame : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | mutLoanSame : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      SubtypeTF D Δ Γ τ τ' →
-      SubtypeTF D Δ Γ v₀ v₁
+      SubtypeTF D Δ Γ Α τ τ' →
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Right -/
-  | shrLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | shrLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value},
       v₀ = τ →
       v₁ = .shrLoan α τ' →
-      SubtypeTF D Δ Γ τ τ' →
-      SubtypeTF D Δ Γ v₀ v₁
+      SubtypeTF D Δ Γ (insert α Α) τ τ' →
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-Adt -/
-  | adt : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | adt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String}
       {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
       v₀ = .adt T αs τs →
@@ -171,57 +184,58 @@ inductive SubtypeTF (D : DeclCtx) (Δ : TyVarCtx) :
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
         SubtypeVTF D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] τs'[j]) →
-      SubtypeTF D Δ Γ v₀ v₁
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-Cons -/
-  | cons : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | cons : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {n : Nat}
       {αs αs' : List (Option Lifetime)} {τs τs' υs υs' : List Value},
       v₀ = .cons T n αs τs υs →
       v₁ = .cons T n αs' τs' υs' →
-      SubtypeTF D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
+      SubtypeTF D Δ Γ Α (.adt T αs τs) (.adt T αs' τs') →
       (hlenυ : υs.length = υs'.length) →
-      (∀ k (hk : k < υs.length), SubtypeTF D Δ Γ υs[k] υs'[k]) →
-      SubtypeTF D Δ Γ v₀ v₁
+      (∀ k (hk : k < υs.length), SubtypeTF D Δ Γ Α υs[k] υs'[k]) →
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-Cons-Adt -/
-  | consAdt : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | consAdt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {n : Nat}
       {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
       v₀ = .cons T n αs τs υs →
       v₁ = .adt T αs' τs' →
-      SubtypeTF D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
+      SubtypeTF D Δ Γ Α (.adt T αs τs) (.adt T αs' τs') →
       n < (D.lookup T).constructors.length →
       (D.lookup T).fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
-      (∀ k (hk : k < υs.length), SubtypeTF D Δ Γ υs[k] τf[k]) →
-      SubtypeTF D Δ Γ v₀ v₁
+      (∀ k (hk : k < υs.length), SubtypeTF D Δ Γ Α υs[k] τf[k]) →
+      SubtypeTF D Δ Γ Α v₀ v₁
   /-- Subtype-Adt-Struct -/
-  | adtStruct : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | adtStruct : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String}
       {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
       v₀ = .adt T αs τs →
       v₁ = .cons T 0 αs' τs' υs →
       (D.lookup T).constructors.length = 1 →
-      SubtypeTF D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
+      SubtypeTF D Δ Γ Α (.adt T αs τs) (.adt T αs' τs') →
       (D.lookup T).fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
-      (∀ k (hk : k < τf.length), SubtypeTF D Δ Γ τf[k] υs[k]) →
-      SubtypeTF D Δ Γ v₀ v₁
+      (∀ k (hk : k < τf.length), SubtypeTF D Δ Γ Α τf[k] υs[k]) →
+      SubtypeTF D Δ Γ Α v₀ v₁
 
-/-- Trans-free mirror of `SubtypeV`. -/
+/-- Trans-free mirror of `SubtypeV`. Like `SubtypeV` it carries no index; its
+    three constructors call `SubtypeTF` at `∅`. -/
 inductive SubtypeVTF (D : DeclCtx) (Δ : TyVarCtx) :
     LftCtx → Variance → Value → Value → Prop where
   /-- SubtypeV-Covariant -/
   | covariant : ∀ {Γ : LftCtx} {τ τ' : Value},
-      SubtypeTF D Δ Γ τ τ' →
+      SubtypeTF D Δ Γ ∅ τ τ' →
       SubtypeVTF D Δ Γ .covariant τ τ'
   /-- SubtypeV-Contravariant -/
   | contravariant : ∀ {Γ : LftCtx} {τ τ' : Value},
-      SubtypeTF D Δ Γ τ' τ →
+      SubtypeTF D Δ Γ ∅ τ' τ →
       SubtypeVTF D Δ Γ .contravariant τ τ'
   /-- SubtypeV-Invariant -/
   | invariant : ∀ {Γ : LftCtx} {τ τ' : Value},
-      SubtypeTF D Δ Γ τ τ' →
-      SubtypeTF D Δ Γ τ' τ →
+      SubtypeTF D Δ Γ ∅ τ τ' →
+      SubtypeTF D Δ Γ ∅ τ' τ →
       SubtypeVTF D Δ Γ .invariant τ τ'
 
 end
@@ -230,69 +244,72 @@ end
 
 /-- `SubtypeTF … → Subtype …`. Every trans-free constructor has a `Subtype`
     twin, so this is a constructor-for-constructor image. -/
-theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ v₀ v₁) : Subtype D Δ Γ v₀ v₁ := by
+theorem SubtypeTF.toSubtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ Α v₀ v₁) : Subtype D Δ Γ Α v₀ v₁ := by
   refine SubtypeTF.rec
-    (motive_1 := fun Γ v₀ v₁ _ => Subtype D Δ Γ v₀ v₁)
+    (motive_1 := fun Γ Α v₀ v₁ _ => Subtype D Δ Γ Α v₀ v₁)
     (motive_2 := fun Γ q τ τ' _ => SubtypeV D Δ Γ q τ τ')
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant h
-  case refl => intro _ _ _ he; exact .refl he
+  case refl => intro _ _ _ _ he; exact .refl he
   case mutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ he₀ he₁ hlft _ _ ihp ihc
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hlft _ _ ihp ihc
       exact .mutBorrow he₀ he₁ hlft ihp ihc
   case shrBorrow =>
-      intro _ _ _ _ _ _ _ he₀ he₁ hlft hss
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hlft hss
       exact .shrBorrow he₀ he₁ hlft hss
   case mutLoan =>
-      intro _ _ _ _ _ _ _ he₀ he₁ hlft _ ih
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hlft _ ih
       exact .mutLoan he₀ he₁ hlft ih
   case shrLoan =>
-      intro _ _ _ _ _ _ _ he₀ he₁ hlft _ ih
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hlft _ ih
       exact .shrLoan he₀ he₁ hlft ih
+  case shrLoanSubsumed =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hmem hlft _ ih
+      exact .shrLoanSubsumed he₀ he₁ hmem hlft ih
   case box =>
-      intro _ _ _ _ _ he₀ he₁ _ ih
+      intro _ _ _ _ _ _ he₀ he₁ _ ih
       exact .box he₀ he₁ ih
   case tuple =>
-      intro _ _ _ _ _ he₀ he₁ hlen _ ih
+      intro _ _ _ _ _ _ he₀ he₁ hlen _ ih
       exact .tuple he₀ he₁ hlen ih
   case bot =>
-      intro _ _ _ _ _ he₀ he₁ hf hc
+      intro _ _ _ _ _ _ he₀ he₁ hf hc
       exact .bot he₀ he₁ hf hc
   case mutBorrowDeadRight =>
-      intro _ _ _ _ _ _ he hdead hf hpc hc
+      intro _ _ _ _ _ _ _ he hdead hf hpc hc
       exact .mutBorrowDeadRight he hdead hf hpc hc
   case shrBorrowDeadRight =>
-      intro _ _ _ _ _ he hdead hf hc
+      intro _ _ _ _ _ _ he hdead hf hc
       exact .shrBorrowDeadRight he hdead hf hc
   case mutLoanDeadLeft =>
-      intro _ _ _ _ _ _ he₀ he₁ hdead _ ih
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih
       exact .mutLoanDeadLeft he₀ he₁ hdead ih
   case shrLoanDeadLeft =>
-      intro _ _ _ _ _ _ he₀ he₁ hdead _ ih
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih
       exact .shrLoanDeadLeft he₀ he₁ hdead ih
   case mutLoanRight =>
-      intro _ _ _ _ _ _ he₀ he₁ _ hf ih
+      intro _ _ _ _ _ _ _ he₀ he₁ _ hf ih
       exact .mutLoanRight he₀ he₁ ih hf
   case mutLoanSame =>
-      intro _ _ _ _ _ _ he₀ he₁ _ ih
+      intro _ _ _ _ _ _ _ he₀ he₁ _ ih
       exact .mutLoanSame he₀ he₁ ih
   case shrLoanRight =>
-      intro _ _ _ _ _ _ he₀ he₁ _ ih
+      intro _ _ _ _ _ _ _ he₀ he₁ _ ih
       exact .shrLoanRight he₀ he₁ ih
   case adt =>
-      intro _ _ _ _ _ _ _ _ he₀ he₁ hlenα hα hlenτ _ ihτ
+      intro _ _ _ _ _ _ _ _ _ he₀ he₁ hlenα hα hlenτ _ ihτ
       exact .adt he₀ he₁ hlenα hα hlenτ ihτ
   case cons =>
-      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hlenυ _ ihadt ihυ
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hlenυ _ ihadt ihυ
       exact .cons he₀ he₁ ihadt hlenυ ihυ
   case consAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hn hτf hlenυ _ ihadt ihυ
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hn hτf hlenυ _ ihadt ihυ
       exact .consAdt he₀ he₁ ihadt hn hτf hlenυ ihυ
   case adtStruct =>
-      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hone _ hτf hlenυ _ ihadt ihυ
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hone _ hτf hlenυ _ ihadt ihυ
       exact .adtStruct he₀ he₁ hone ihadt hτf hlenυ ihυ
   case covariant => intro _ _ _ _ ih; exact .covariant ih
   case contravariant => intro _ _ _ _ ih; exact .contravariant ih
@@ -310,71 +327,74 @@ theorem SubtypeVTF.toSubtypeV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 /-! ### Weakening — index-free mirror of `Subtype.mono` -/
 
 /-- Trans-free subtyping is preserved by context weakening. -/
-theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {v₀ v₁ : Value} (hΓΓ' : Ctx.Le Γ Γ') (h : SubtypeTF D Δ Γ v₀ v₁) :
-    SubtypeTF D Δ Γ' v₀ v₁ := by
+theorem SubtypeTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSet}
+    {v₀ v₁ : Value} (hΓΓ' : Ctx.Le Γ Γ') (h : SubtypeTF D Δ Γ Α v₀ v₁) :
+    SubtypeTF D Δ Γ' Α v₀ v₁ := by
   refine SubtypeTF.rec
-    (motive_1 := fun Γ v₀ v₁ _ => ∀ Γ', Ctx.Le Γ Γ' → SubtypeTF D Δ Γ' v₀ v₁)
+    (motive_1 := fun Γ Α v₀ v₁ _ => ∀ Γ', Ctx.Le Γ Γ' → SubtypeTF D Δ Γ' Α v₀ v₁)
     (motive_2 := fun Γ q τ τ' _ => ∀ Γ', Ctx.Le Γ Γ' → SubtypeVTF D Δ Γ' q τ τ')
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant h Γ' hΓΓ'
-  case refl => intro _ _ _ he₀ _ _; exact .refl he₀
+  case refl => intro _ _ _ _ he₀ _ _; exact .refl he₀
   case mutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ he₀ he₁ hle _ _ ihp ihc _ hΓ
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hle _ _ ihp ihc _ hΓ
       exact .mutBorrow he₀ he₁ (hΓ.lftLe hle) (ihp _ hΓ) (ihc _ hΓ)
   case shrBorrow =>
-      intro _ _ _ _ _ _ _ he₀ he₁ hle hss _ hΓ
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hle hss _ hΓ
       exact .shrBorrow he₀ he₁ (hΓ.lftLe hle) (hss.mono hΓ)
   case mutLoan =>
-      intro _ _ _ _ _ _ _ he₀ he₁ hle _ ih _ hΓ
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hle _ ih _ hΓ
       exact .mutLoan he₀ he₁ (hΓ.lftLe hle) (ih _ hΓ)
   case shrLoan =>
-      intro _ _ _ _ _ _ _ he₀ he₁ hle _ ih _ hΓ
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hle _ ih _ hΓ
       exact .shrLoan he₀ he₁ (hΓ.lftLe hle) (ih _ hΓ)
+  case shrLoanSubsumed =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hmem hle _ ih _ hΓ
+      exact .shrLoanSubsumed he₀ he₁ hmem (hΓ.lftLe hle) (ih _ hΓ)
   case box =>
-      intro _ _ _ _ _ he₀ he₁ _ ih _ hΓ
+      intro _ _ _ _ _ _ he₀ he₁ _ ih _ hΓ
       exact .box he₀ he₁ (ih _ hΓ)
   case tuple =>
-      intro _ _ _ _ _ he₀ he₁ hlen _ ih _ hΓ
+      intro _ _ _ _ _ _ he₀ he₁ hlen _ ih _ hΓ
       exact .tuple he₀ he₁ hlen (fun i hi => ih i hi _ hΓ)
   case bot =>
-      intro _ _ _ _ _ he₀ he₁ hf hc _ hΓ
+      intro _ _ _ _ _ _ he₀ he₁ hf hc _ hΓ
       exact .bot he₀ he₁ (hf.mono hΓ) hc
   case mutBorrowDeadRight =>
-      intro _ _ _ _ _ _ he hdead hf hpc hc _ hΓ
+      intro _ _ _ _ _ _ _ he hdead hf hpc hc _ hΓ
       exact .mutBorrowDeadRight he (hΓ.lftDead hdead) (hf.mono hΓ) hpc hc
   case shrBorrowDeadRight =>
-      intro _ _ _ _ _ he hdead hf hc _ hΓ
+      intro _ _ _ _ _ _ he hdead hf hc _ hΓ
       exact .shrBorrowDeadRight he (hΓ.lftDead hdead) (hf.mono hΓ) hc
   case mutLoanDeadLeft =>
-      intro _ _ _ _ _ _ he₀ he₁ hdead _ ih _ hΓ
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih _ hΓ
       exact .mutLoanDeadLeft he₀ he₁ (hΓ.lftDead hdead) (ih _ hΓ)
   case shrLoanDeadLeft =>
-      intro _ _ _ _ _ _ he₀ he₁ hdead _ ih _ hΓ
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih _ hΓ
       exact .shrLoanDeadLeft he₀ he₁ (hΓ.lftDead hdead) (ih _ hΓ)
   case mutLoanRight =>
-      intro _ _ _ _ _ _ he₀ he₁ _ hf ih _ hΓ
+      intro _ _ _ _ _ _ _ he₀ he₁ _ hf ih _ hΓ
       exact .mutLoanRight he₀ he₁ (ih _ (hΓ.kill _)) (hf.mono hΓ)
   case mutLoanSame =>
-      intro _ _ _ _ _ _ he₀ he₁ _ ih _ hΓ
+      intro _ _ _ _ _ _ _ he₀ he₁ _ ih _ hΓ
       exact .mutLoanSame he₀ he₁ (ih _ hΓ)
   case shrLoanRight =>
-      intro _ _ _ _ _ _ he₀ he₁ _ ih _ hΓ
+      intro _ _ _ _ _ _ _ he₀ he₁ _ ih _ hΓ
       exact .shrLoanRight he₀ he₁ (ih _ hΓ)
   case adt =>
-      intro _ _ _ _ _ _ _ _ he₀ he₁ hlenα hα hlenτ _ ih _ hΓ
+      intro _ _ _ _ _ _ _ _ _ he₀ he₁ hlenα hα hlenτ _ ih _ hΓ
       exact .adt he₀ he₁ hlenα (fun i hi => LftComp.mono hΓ (hα i hi))
         hlenτ (fun j hj => ih j hj _ hΓ)
   case cons =>
-      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hlenυ _ ihadt ihυ _ hΓ
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hlenυ _ ihadt ihυ _ hΓ
       exact .cons he₀ he₁ (ihadt _ hΓ) hlenυ (fun k hk => ihυ k hk _ hΓ)
   case consAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hn hτf hlenυ _ ihadt ihυ _ hΓ
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hn hτf hlenυ _ ihadt ihυ _ hΓ
       exact .consAdt he₀ he₁ (ihadt _ hΓ) hn hτf hlenυ (fun k hk => ihυ k hk _ hΓ)
   case adtStruct =>
-      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hone _ hτf hlenυ _ ihadt ihυ _ hΓ
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hone _ hτf hlenυ _ ihadt ihυ _ hΓ
       exact .adtStruct he₀ he₁ hone (ihadt _ hΓ) hτf hlenυ (fun k hk => ihυ k hk _ hΓ)
   case covariant => intro _ _ _ _ ih _ hΓ; exact .covariant (ih _ hΓ)
   case contravariant => intro _ _ _ _ ih _ hΓ; exact .contravariant (ih _ hΓ)
@@ -390,23 +410,213 @@ private theorem SubtypeVTF.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
   | contravariant h => exact .contravariant (h.mono hΓΓ')
   | invariant h h' => exact .invariant (h.mono hΓΓ') (h'.mono hΓΓ')
 
+/-! ### Retargeting the enclosing shared-loan index
+
+`Subtype` splits index retargeting into two lemmas: `Subtype.change_alpha`
+keeps a lifetime or drops a *dead* one, `Subtype.relax_alpha` replaces a
+lifetime by a *longer* one. `SubtypeTF.trans` needs both halves at once — the
+`Subtype-SharedLoan`/`Subtype-SharedLoan` composition relaxes `insert β Α` to
+`insert γ Α'` along `Γ ⊢ β ≤ γ`, while the
+`Subtype-SharedLoan`/`Subtype-SharedLoan-Dead-Left` composition drops `β` from
+`insert β Α` because it is dead — so the trans-free mirror takes their union as
+its primitive. -/
+
+/-- `AlphaRetarget Γ Α Α'`: every enclosing target-side shared loan recorded in
+    `Α` is either dead in `Γ` or subsumed by one recorded in `Α'`. This is
+    exactly the side condition of `Forgettable.change_alpha` at
+    `inside = false`, which is what the four `Forgettable` premises of
+    `SubtypeTF` need. -/
+abbrev AlphaRetarget (Γ : LftCtx) (Α Α' : LftSet) : Prop :=
+  ∀ β ∈ Α, LftDead Γ β ∨ ∃ γ ∈ Α', LftLe Γ β γ
+
+/-- Every lifetime subsumes itself. -/
+theorem AlphaRetarget.same {Γ : LftCtx} {Α : LftSet} : AlphaRetarget Γ Α Α :=
+  fun β hβ => Or.inr ⟨β, hβ, LftLe.refl rfl⟩
+
+/-- A larger target index retargets from a smaller source index. -/
+theorem AlphaRetarget.of_subset {Γ : LftCtx} {Α Α' : LftSet} (hsub : Α ⊆ Α') :
+    AlphaRetarget Γ Α Α' :=
+  fun β hβ => Or.inr ⟨β, hsub hβ, LftLe.refl rfl⟩
+
+/-- The empty index retargets to anything. -/
+theorem AlphaRetarget.empty {Γ : LftCtx} {Α : LftSet} : AlphaRetarget Γ ∅ Α :=
+  AlphaRetarget.of_subset (Finset.empty_subset Α)
+
+/-- The side condition survives context weakening: both `LftDead` and `LftLe`
+    do. -/
+theorem AlphaRetarget.mono {Γ Γ' : LftCtx} {Α Α' : LftSet} (hΓ : Ctx.Le Γ Γ')
+    (h : AlphaRetarget Γ Α Α') : AlphaRetarget Γ' Α Α' := by
+  intro β hβ
+  rcases h β hβ with hdead | ⟨γ, hmem, hle⟩
+  · exact Or.inl (hΓ.lftDead hdead)
+  · exact Or.inr ⟨γ, hmem, hΓ.lftLe hle⟩
+
+/-- The side condition survives killing a lifetime — what
+    `Subtype-MutableLoan-Right` needs, since its premise sits under `Γ[α? ↦ †]`. -/
+theorem AlphaRetarget.kill {Γ : LftCtx} {Α Α' : LftSet} (h : AlphaRetarget Γ Α Α')
+    (α : Option Lifetime) : AlphaRetarget (Γ.kill α) Α Α' :=
+  h.mono (Ctx.Le.kill_self Γ α)
+
+/-- Retargeting under a shared loan: the innermost element moves up the
+    lifetime order, the rest retarget as before. -/
+theorem AlphaRetarget.insert_le {Γ : LftCtx} {Α Α' : LftSet} {β β' : Option Lifetime}
+    (h : AlphaRetarget Γ Α Α') (hle : LftLe Γ β β') :
+    AlphaRetarget Γ (insert β Α) (insert β' Α') := by
+  intro γ hγ
+  rcases Finset.mem_insert.mp hγ with rfl | hγ
+  · exact Or.inr ⟨β', Finset.mem_insert_self _ _, hle⟩
+  · rcases h γ hγ with hdead | ⟨δ, hmem, hle'⟩
+    · exact Or.inl hdead
+    · exact Or.inr ⟨δ, Finset.mem_insert_of_mem hmem, hle'⟩
+
+/-- Retargeting away the innermost element, which is discharged on its own. -/
+theorem AlphaRetarget.insert_head {Γ : LftCtx} {Α Α' : LftSet} {β : Option Lifetime}
+    (h : AlphaRetarget Γ Α Α')
+    (hβ : LftDead Γ β ∨ ∃ γ ∈ Α', LftLe Γ β γ) :
+    AlphaRetarget Γ (insert β Α) Α' := by
+  intro γ hγ
+  rcases Finset.mem_insert.mp hγ with rfl | hγ
+  · exact hβ
+  · exact h γ hγ
+
+/-- Retargeting away a *dead* innermost element. -/
+theorem AlphaRetarget.insert_dead {Γ : LftCtx} {Α Α' : LftSet} {β : Option Lifetime}
+    (h : AlphaRetarget Γ Α Α') (hdead : LftDead Γ β) :
+    AlphaRetarget Γ (insert β Α) Α' :=
+  h.insert_head (Or.inl hdead)
+
+/-- Adding an element to the target index only helps. -/
+theorem AlphaRetarget.insert_right {Γ : LftCtx} {Α Α' : LftSet}
+    (h : AlphaRetarget Γ Α Α') (γ : Option Lifetime) :
+    AlphaRetarget Γ Α (insert γ Α') := by
+  intro δ hδ
+  rcases h δ hδ with hdead | ⟨ε, hmem, hle⟩
+  · exact Or.inl hdead
+  · exact Or.inr ⟨ε, Finset.mem_insert_of_mem hmem, hle⟩
+
+/-- The side condition of `Forgettable.change_alpha` is weaker. -/
+theorem AlphaRetarget.forgettable {Γ : LftCtx} {Α Α' : LftSet} {inside : Bool}
+    (h : AlphaRetarget Γ Α Α') :
+    ∀ β ∈ Α, inside = true ∨ LftDead Γ β ∨ ∃ γ ∈ Α', LftLe Γ β γ :=
+  fun β hβ => Or.inr (h β hβ)
+
+/-- **Retargeting the enclosing shared-loan index of a trans-free derivation.**
+    The union of `Subtype.change_alpha` and `Subtype.relax_alpha`. -/
+theorem SubtypeTF.retarget_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α Α' : LftSet} {v₀ v₁ : Value}
+    (h : SubtypeTF D Δ Γ Α v₀ v₁) (hΑ : AlphaRetarget Γ Α Α') :
+    SubtypeTF D Δ Γ Α' v₀ v₁ := by
+  refine SubtypeTF.rec
+    (motive_1 := fun Γ Α v₀ v₁ _ =>
+      ∀ Α' : LftSet, AlphaRetarget Γ Α Α' → SubtypeTF D Δ Γ Α' v₀ v₁)
+    (motive_2 := fun _ _ _ _ _ => True)
+    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed ?box ?tuple ?bot
+    ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
+    ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
+    ?covariant ?contravariant ?invariant h Α' hΑ
+  case refl => intro _ _ _ _ he₀ _ _; exact .refl he₀
+  case mutBorrow =>
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hle hp hc _ _ _ _
+      exact .mutBorrow he₀ he₁ hle hp hc
+  case shrBorrow =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hle hss _ _
+      exact .shrBorrow he₀ he₁ hle hss
+  case mutLoan =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hle _ ih Α'' hΑ''
+      exact .mutLoan he₀ he₁ hle (ih Α'' hΑ'')
+  case shrLoan =>
+      intro _ _ _ _ _ β _ _ he₀ he₁ hle _ ih Α'' hΑ''
+      exact .shrLoan he₀ he₁ hle (ih (insert β Α'') (hΑ''.insert_le (LftLe.refl rfl)))
+  case shrLoanSubsumed =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hmem hle _ ih Α'' hΑ''
+      rcases hΑ'' _ hmem with hdead | ⟨β', hmem', hle'⟩
+      · exact .shrLoanDeadLeft he₀ he₁ (LftDead.leDead hdead hle) (ih Α'' hΑ'')
+      · exact .shrLoanSubsumed he₀ he₁ hmem' (LftLe.trans hle hle') (ih Α'' hΑ'')
+  case box =>
+      intro _ _ _ _ _ _ he₀ he₁ _ ih Α'' hΑ''
+      exact .box he₀ he₁ (ih Α'' hΑ'')
+  case tuple =>
+      intro _ _ _ _ _ _ he₀ he₁ hlen _ ih Α'' hΑ''
+      exact .tuple he₀ he₁ hlen (fun i hi => ih i hi Α'' hΑ'')
+  case bot =>
+      intro _ _ _ _ _ _ he₀ he₁ hf hc _ hΑ''
+      exact .bot he₀ he₁ (hf.change_alpha hΑ''.forgettable) hc
+  case mutBorrowDeadRight =>
+      intro _ _ _ _ _ _ _ he hdead hf hpc hc _ hΑ''
+      exact .mutBorrowDeadRight he hdead (hf.change_alpha hΑ''.forgettable) hpc hc
+  case shrBorrowDeadRight =>
+      intro _ _ _ _ _ _ he hdead hf hc _ hΑ''
+      exact .shrBorrowDeadRight he hdead (hf.change_alpha hΑ''.forgettable) hc
+  case mutLoanDeadLeft =>
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih Α'' hΑ''
+      exact .mutLoanDeadLeft he₀ he₁ hdead (ih Α'' hΑ'')
+  case shrLoanDeadLeft =>
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih Α'' hΑ''
+      exact .shrLoanDeadLeft he₀ he₁ hdead (ih Α'' hΑ'')
+  case mutLoanRight =>
+      intro _ _ _ _ α _ _ he₀ he₁ _ hf ih Α'' hΑ''
+      exact .mutLoanRight he₀ he₁ (ih Α'' (hΑ''.kill α)) hf.change_alpha_inside
+  case mutLoanSame =>
+      intro _ _ _ _ _ _ _ he₀ he₁ _ ih Α'' hΑ''
+      exact .mutLoanSame he₀ he₁ (ih Α'' hΑ'')
+  case shrLoanRight =>
+      intro _ _ _ _ α _ _ he₀ he₁ _ ih Α'' hΑ''
+      exact .shrLoanRight he₀ he₁ (ih (insert α Α'') (hΑ''.insert_le (LftLe.refl rfl)))
+  case adt =>
+      intro _ _ _ _ _ _ _ _ _ he₀ he₁ hlenα hα hlenτ hτ _ _ _
+      exact .adt he₀ he₁ hlenα hα hlenτ hτ
+  case cons =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hlenυ _ ihadt ihυ Α'' hΑ''
+      exact .cons he₀ he₁ (ihadt Α'' hΑ'') hlenυ (fun k hk => ihυ k hk Α'' hΑ'')
+  case consAdt =>
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hn hτf hlenυ _ ihadt ihυ Α'' hΑ''
+      exact .consAdt he₀ he₁ (ihadt Α'' hΑ'') hn hτf hlenυ
+        (fun k hk => ihυ k hk Α'' hΑ'')
+  case adtStruct =>
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hone _ hτf hlenυ _ ihadt ihυ Α'' hΑ''
+      exact .adtStruct he₀ he₁ hone (ihadt Α'' hΑ'') hτf hlenυ
+        (fun k hk => ihυ k hk Α'' hΑ'')
+  case covariant => intros; trivial
+  case contravariant => intros; trivial
+  case invariant => intros; trivial
+
+/-- **Weakening in `Α`.** -/
+theorem SubtypeTF.mono_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α Α' : LftSet} {v₀ v₁ : Value}
+    (h : SubtypeTF D Δ Γ Α v₀ v₁) (hsub : Α ⊆ Α') :
+    SubtypeTF D Δ Γ Α' v₀ v₁ :=
+  h.retarget_alpha (AlphaRetarget.of_subset hsub)
+
+/-- A derivation with no enclosing shared loan is a derivation at any `Α`. -/
+theorem SubtypeTF.of_empty_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ ∅ v₀ v₁) :
+    SubtypeTF D Δ Γ Α v₀ v₁ :=
+  h.mono_alpha (Finset.empty_subset Α)
+
+/-- Moving the innermost element of the index up the lifetime order. -/
+theorem SubtypeTF.relax_insert {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {β β' : Option Lifetime} {v₀ v₁ : Value}
+    (h : SubtypeTF D Δ Γ (insert β Α) v₀ v₁) (hle : LftLe Γ β β') :
+    SubtypeTF D Δ Γ (insert β' Α) v₀ v₁ :=
+  h.retarget_alpha (AlphaRetarget.same.insert_le hle)
+
 /-! ### Compatibility and well-formedness, routed through soundness -/
 
 /-- Trans-free subtyping implies compatibility (source well formed). -/
 private theorem SubtypeTF.toCompat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ v₀ v₁)
+    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ Α v₀ v₁)
     (h₀ : v₀.WellFormed D Δ) : Compat D v₀ v₁ :=
   h.toSubtype.toCompat hD h₀
 
 /-- `SubtypeTF.toCompat` read from the target. -/
 private theorem SubtypeTF.toCompat_target {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ v₀ v₁)
+    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ Α v₀ v₁)
     (h₁ : v₁.WellFormed D Δ) : Compat D v₀ v₁ :=
   h.toSubtype.toCompat_target hD h₁
 
 /-- Trans-free subtyping preserves well-formedness. -/
 private theorem SubtypeTF.wellFormed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ v₀ v₁) :
+    {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeTF D Δ Γ Α v₀ v₁) :
     v₀.WellFormed D Δ ↔ v₁.WellFormed D Δ :=
   h.toSubtype.wellFormed_iff hD
 
@@ -417,17 +627,22 @@ four one-sided compositions are recorded separately, each guarded by the
 polarity that makes it available. This is the shape the `Subtype-Adt` case
 composes. -/
 
-/-- The composition package for a variance-indexed trans-free premise. -/
+/-- The composition package for a variance-indexed trans-free premise. The
+    premise itself sits at the empty index — that is where `SubtypeV`'s three
+    constructors put theirs — but the *partner* is arbitrary: composing against
+    a derivation at `∅` imposes no constraint on the ambient index, since
+    `AlphaRetarget Γ ∅ Α` holds for every `Α`. `SubstHdrTF` needs that
+    generality. -/
 def SubtypeVTF.Comp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
     (a b : Value) : Prop :=
-  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {z : Value}, Ctx.Le Γ Γ' →
-      SubtypeTF D Δ Γ' b z → SubtypeTF D Δ Γ' a z) ∧
-  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      SubtypeTF D Δ Γ' w a → SubtypeTF D Δ Γ' w b) ∧
-  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {z : Value}, Ctx.Le Γ Γ' →
-      SubtypeTF D Δ Γ' a z → SubtypeTF D Δ Γ' b z) ∧
-  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      SubtypeTF D Δ Γ' w b → SubtypeTF D Δ Γ' w a)
+  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Value}, Ctx.Le Γ Γ' →
+      SubtypeTF D Δ Γ' Α b z → SubtypeTF D Δ Γ' Α a z) ∧
+  (Variance.covariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      SubtypeTF D Δ Γ' Α w a → SubtypeTF D Δ Γ' Α w b) ∧
+  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {z : Value}, Ctx.Le Γ Γ' →
+      SubtypeTF D Δ Γ' Α a z → SubtypeTF D Δ Γ' Α b z) ∧
+  (Variance.contravariant ≤ q → ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      SubtypeTF D Δ Γ' Α w b → SubtypeTF D Δ Γ' Α w a)
 
 /-- Compose the package on the left of a variance-indexed partner. -/
 private theorem SubtypeVTF.Comp.compL {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
@@ -480,21 +695,21 @@ private theorem SubtypeVTF.of_reverse {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
   · cases h with | invariant h₀ h₁ => exact .invariant h₁ h₀
 
 private theorem SubtypeVTF.out_cov {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
-    (h : SubtypeVTF D Δ Γ .covariant τ τ') : SubtypeTF D Δ Γ τ τ' := by
+    (h : SubtypeVTF D Δ Γ .covariant τ τ') : SubtypeTF D Δ Γ ∅ τ τ' := by
   cases h with | covariant h₀ => exact h₀
 
 private theorem SubtypeVTF.out_contra {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
-    (h : SubtypeVTF D Δ Γ .contravariant τ τ') : SubtypeTF D Δ Γ τ' τ := by
+    (h : SubtypeVTF D Δ Γ .contravariant τ τ') : SubtypeTF D Δ Γ ∅ τ' τ := by
   cases h with | contravariant h₀ => exact h₀
 
 private theorem SubtypeVTF.out_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ' : Value}
     (h : SubtypeVTF D Δ Γ .invariant τ τ') :
-    SubtypeTF D Δ Γ τ τ' ∧ SubtypeTF D Δ Γ τ' τ := by
+    SubtypeTF D Δ Γ ∅ τ τ' ∧ SubtypeTF D Δ Γ ∅ τ' τ := by
   cases h with | invariant h₀ h₁ => exact ⟨h₀, h₁⟩
 
 private theorem SubtypeVTF.of_both {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {p : Variance} {τ τ' : Value}
-    (h : SubtypeTF D Δ Γ τ τ') (h' : SubtypeTF D Δ Γ τ' τ) :
+    (h : SubtypeTF D Δ Γ ∅ τ τ') (h' : SubtypeTF D Δ Γ ∅ τ' τ) :
     SubtypeVTF D Δ Γ p τ τ' := by
   cases p
   · exact .covariant h
@@ -568,11 +783,13 @@ private theorem SubtypeVTF.shrLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} 
     {α β : Option Lifetime} {τ τ' : Value}
     (hlft : LftComp Γ p.reverse α β) (h : SubtypeVTF D Δ Γ p τ τ') :
     SubtypeVTF D Δ Γ p (.shrLoan α τ) (.shrLoan β τ') := by
+  /- `Subtype-SharedLoan` recurses under the *target*'s shared loan, so its
+     premise sits at `insert β ∅`; `SubtypeTF.of_empty_alpha` puts it there. -/
   cases p
-  · exact .covariant (.shrLoan rfl rfl hlft h.out_cov)
-  · exact .contravariant (.shrLoan rfl rfl hlft h.out_contra)
-  · exact .invariant (.shrLoan rfl rfl hlft.1 h.out_inv.1)
-      (.shrLoan rfl rfl hlft.2 h.out_inv.2)
+  · exact .covariant (.shrLoan rfl rfl hlft h.out_cov.of_empty_alpha)
+  · exact .contravariant (.shrLoan rfl rfl hlft h.out_contra.of_empty_alpha)
+  · exact .invariant (.shrLoan rfl rfl hlft.1 h.out_inv.1.of_empty_alpha)
+      (.shrLoan rfl rfl hlft.2 h.out_inv.2.of_empty_alpha)
 
 private theorem SubtypeVTF.adt {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {U : String} {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
@@ -762,29 +979,29 @@ private theorem WfVariance.substDeclTF {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     `Forgettable` premise on the (intermediate) source transports backward along
     the base via `Forgettable.of_subtype`, and its `Compat` premise composes. -/
 private theorem SubtypeTF.bot_comp {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {x y τ_b : Value} (hD : D.WellFormed) (hwf : x.WellFormed D Δ)
-    (hbase : SubtypeTF D Δ Γ x y) (hf : Forgettable D Δ Γ false y)
-    (hc : Compat D τ_b y) : SubtypeTF D Δ Γ x (.bot τ_b) :=
+    {Α : LftSet} {x y τ_b : Value} (hD : D.WellFormed) (hwf : x.WellFormed D Δ)
+    (hbase : SubtypeTF D Δ Γ Α x y) (hf : Forgettable D Δ Γ Α false y)
+    (hc : Compat D τ_b y) : SubtypeTF D Δ Γ Α x (.bot τ_b) :=
   .bot rfl rfl (Forgettable.of_subtype hD hwf hbase.toSubtype hf)
     (Compat.trans hc (hbase.toCompat hD hwf).symm)
 
 /-- `Subtype-MutableBorrow-Dead-Right` composes onto the right of any base. -/
 private theorem SubtypeTF.mutBorrowDeadRight_comp {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {x y : Value} {α : Option Lifetime} {τ_p τ_c : Value}
-    (hD : D.WellFormed) (hwf : x.WellFormed D Δ) (hbase : SubtypeTF D Δ Γ x y)
-    (hdead : LftDead Γ α) (hf : Forgettable D Δ Γ false y)
+    {Α : LftSet} {x y : Value} {α : Option Lifetime} {τ_p τ_c : Value}
+    (hD : D.WellFormed) (hwf : x.WellFormed D Δ) (hbase : SubtypeTF D Δ Γ Α x y)
+    (hdead : LftDead Γ α) (hf : Forgettable D Δ Γ Α false y)
     (hpc : Compat D τ_p τ_c) (hc : Compat D y (.mutBorrow α τ_p τ_c)) :
-    SubtypeTF D Δ Γ x (.mutBorrow α τ_p τ_c) :=
+    SubtypeTF D Δ Γ Α x (.mutBorrow α τ_p τ_c) :=
   .mutBorrowDeadRight rfl hdead (Forgettable.of_subtype hD hwf hbase.toSubtype hf)
     hpc (Compat.trans (hbase.toCompat hD hwf) hc)
 
 /-- `Subtype-SharedBorrow-Dead-Right` composes onto the right of any base. -/
 private theorem SubtypeTF.shrBorrowDeadRight_comp {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {x y : Value} {α : Option Lifetime} {τ : Value}
-    (hD : D.WellFormed) (hwf : x.WellFormed D Δ) (hbase : SubtypeTF D Δ Γ x y)
-    (hdead : LftDead Γ α) (hf : Forgettable D Δ Γ false y)
+    {Α : LftSet} {x y : Value} {α : Option Lifetime} {τ : Value}
+    (hD : D.WellFormed) (hwf : x.WellFormed D Δ) (hbase : SubtypeTF D Δ Γ Α x y)
+    (hdead : LftDead Γ α) (hf : Forgettable D Δ Γ Α false y)
     (hc : Compat D y (.shrBorrow α τ)) :
-    SubtypeTF D Δ Γ x (.shrBorrow α τ) :=
+    SubtypeTF D Δ Γ Α x (.shrBorrow α τ) :=
   .shrBorrowDeadRight rfl hdead (Forgettable.of_subtype hD hwf hbase.toSubtype hf)
     (Compat.trans (hbase.toCompat hD hwf) hc)
 
@@ -825,7 +1042,7 @@ private theorem TypeDecl.fieldTypes_subtypeTF {D : DeclCtx} {Δ : TyVarCtx} {Γ 
     (hτ : ∀ j (hj : j < τs.length),
       SubtypeVTF D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
     ∀ k (hk : k < (T_d.fieldTypes n αs τs).length),
-      SubtypeTF D Δ Γ (T_d.fieldTypes n αs τs)[k]
+      SubtypeTF D Δ Γ ∅ (T_d.fieldTypes n αs τs)[k]
         ((T_d.fieldTypes n αs' τs')[k]'(by
           simpa only [TypeDecl.fieldTypes, List.length_map] using hk)) := by
   have hshape : τs.map Value.shape = τs'.map Value.shape := by
@@ -884,20 +1101,24 @@ structure SubstHdrTF (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl
   shared : SubstHdr D Δ Γ T_d αs αs' τs τs'
   post : ∀ j (hj : j < T_d.typeVars.length),
     .covariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      SubtypeTF D Δ Γ' w (tyDTF T_d τs j hj) → SubtypeTF D Δ Γ' w (tyDTF T_d τs' j hj)
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      SubtypeTF D Δ Γ' Α w (tyDTF T_d τs j hj) →
+      SubtypeTF D Δ Γ' Α w (tyDTF T_d τs' j hj)
   postRev : ∀ j (hj : j < T_d.typeVars.length),
     .contravariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      SubtypeTF D Δ Γ' w (tyDTF T_d τs' j hj) → SubtypeTF D Δ Γ' w (tyDTF T_d τs j hj)
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      SubtypeTF D Δ Γ' Α w (tyDTF T_d τs' j hj) →
+      SubtypeTF D Δ Γ' Α w (tyDTF T_d τs j hj)
   pre : ∀ j (hj : j < T_d.typeVars.length),
     .covariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      SubtypeTF D Δ Γ' (tyDTF T_d τs' j hj) w → SubtypeTF D Δ Γ' (tyDTF T_d τs j hj) w
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      SubtypeTF D Δ Γ' Α (tyDTF T_d τs' j hj) w →
+      SubtypeTF D Δ Γ' Α (tyDTF T_d τs j hj) w
   preRev : ∀ j (hj : j < T_d.typeVars.length),
     .contravariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      SubtypeTF D Δ Γ' (tyDTF T_d τs j hj) w → SubtypeTF D Δ Γ' (tyDTF T_d τs' j hj) w
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      SubtypeTF D Δ Γ' Α (tyDTF T_d τs j hj) w →
+      SubtypeTF D Δ Γ' Α (tyDTF T_d τs' j hj) w
 
 /-- The header's lifetime comparison at binder position `i`. -/
 private theorem SubstHdrTF.lftAt {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {T_d : TypeDecl}
@@ -973,15 +1194,15 @@ private theorem SubstHdrTF.varTrans {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftC
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {a : String} (hf : WfDeclTy D false p T_d (.var a))
-    {v w : Value} (d : SubtypeTF D Δ Γ' v w) :
+    {Α : LftSet} {v w : Value} (d : SubtypeTF D Δ Γ' Α v w) :
     (.covariant ≤ p → w = (Value.var a).substDecl T_d αs τs →
-       SubtypeTF D Δ Γ' v ((Value.var a).substDecl T_d αs' τs')) ∧
+       SubtypeTF D Δ Γ' Α v ((Value.var a).substDecl T_d αs' τs')) ∧
     (.contravariant ≤ p → w = (Value.var a).substDecl T_d αs' τs' →
-       SubtypeTF D Δ Γ' v ((Value.var a).substDecl T_d αs τs)) ∧
+       SubtypeTF D Δ Γ' Α v ((Value.var a).substDecl T_d αs τs)) ∧
     (.covariant ≤ p → v = (Value.var a).substDecl T_d αs' τs' →
-       SubtypeTF D Δ Γ' ((Value.var a).substDecl T_d αs τs) w) ∧
+       SubtypeTF D Δ Γ' Α ((Value.var a).substDecl T_d αs τs) w) ∧
     (.contravariant ≤ p → v = (Value.var a).substDecl T_d αs τs →
-       SubtypeTF D Δ Γ' ((Value.var a).substDecl T_d αs' τs') w) := by
+       SubtypeTF D Δ Γ' Α ((Value.var a).substDecl T_d αs' τs') w) := by
   cases hf.variance with
   | @var _ _ _ _ _ i hi heq hname hle =>
       injection heq with ha
@@ -1008,20 +1229,20 @@ private theorem SubstHdrTF.ofPositional {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hlenτ : τs.length = τs'.length)
     (hpost : ∀ j (hj : j < τs.length),
       Variance.covariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-        SubtypeTF D Δ Γ' w τs[j] → SubtypeTF D Δ Γ' w (τs'[j]'(by omega)))
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+        SubtypeTF D Δ Γ' Α w τs[j] → SubtypeTF D Δ Γ' Α w (τs'[j]'(by omega)))
     (hpostRev : ∀ j (hj : j < τs.length),
       Variance.contravariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-        SubtypeTF D Δ Γ' w (τs'[j]'(by omega)) → SubtypeTF D Δ Γ' w τs[j])
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+        SubtypeTF D Δ Γ' Α w (τs'[j]'(by omega)) → SubtypeTF D Δ Γ' Α w τs[j])
     (hpre : ∀ j (hj : j < τs.length),
       Variance.covariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-        SubtypeTF D Δ Γ' (τs'[j]'(by omega)) w → SubtypeTF D Δ Γ' τs[j] w)
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+        SubtypeTF D Δ Γ' Α (τs'[j]'(by omega)) w → SubtypeTF D Δ Γ' Α τs[j] w)
     (hpreRev : ∀ j (hj : j < τs.length),
       Variance.contravariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-        SubtypeTF D Δ Γ' τs[j] w → SubtypeTF D Δ Γ' (τs'[j]'(by omega)) w) :
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+        SubtypeTF D Δ Γ' Α τs[j] w → SubtypeTF D Δ Γ' Α (τs'[j]'(by omega)) w) :
     SubstHdrTF D Δ Γ T_d αs αs' τs τs' := by
   have hin : ∀ j (hj : j < T_d.typeVars.length) (hlt : j < τs.length),
       tyDTF T_d τs j hj = τs[j] ∧ tyDTF T_d τs' j hj = τs'[j]'(by omega) := by
@@ -1041,25 +1262,25 @@ private theorem SubstHdrTF.ofPositional {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       (T_d.typeVars[j]).variance = T_d.tyVarVariance j :=
     fun j hj _ => (TypeDecl.tyVarVariance_getElem hj).symm
   refine ⟨shared, ?_, ?_, ?_, ?_⟩
-  · intro j hj hp Γ' w hΓ h
+  · intro j hj hp Γ' Α w hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).2]
       rw [(hin j hj hlt).1] at h
       exact hpost j hlt ((hvar j hj hlt) ▸ hp) hΓ h
     · rw [← hout j hj hlt]; exact h
-  · intro j hj hp Γ' w hΓ h
+  · intro j hj hp Γ' Α w hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).1]
       rw [(hin j hj hlt).2] at h
       exact hpostRev j hlt ((hvar j hj hlt) ▸ hp) hΓ h
     · rw [hout j hj hlt]; exact h
-  · intro j hj hp Γ' w hΓ h
+  · intro j hj hp Γ' Α w hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).1]
       rw [(hin j hj hlt).2] at h
       exact hpre j hlt ((hvar j hj hlt) ▸ hp) hΓ h
     · rw [hout j hj hlt]; exact h
-  · intro j hj hp Γ' w hΓ h
+  · intro j hj hp Γ' Α w hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).2]
       rw [(hin j hj hlt).1] at h
@@ -1078,27 +1299,27 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
     {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrTF D Δ Γ T_d αs αs' τs τs')
-    {Γ₀ : LftCtx} {v₀ w₀ : Value} (d : SubtypeTF D Δ Γ₀ v₀ w₀) :
+    {Γ₀ : LftCtx} {Α : LftSet} {v₀ w₀ : Value} (d : SubtypeTF D Δ Γ₀ Α v₀ w₀) :
     Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
       (.covariant ≤ p → w₀ = f.substDecl T_d αs τs →
-         SubtypeTF D Δ Γ₀ v₀ (f.substDecl T_d αs' τs')) ∧
+         SubtypeTF D Δ Γ₀ Α v₀ (f.substDecl T_d αs' τs')) ∧
       (.contravariant ≤ p → w₀ = f.substDecl T_d αs' τs' →
-         SubtypeTF D Δ Γ₀ v₀ (f.substDecl T_d αs τs)) ∧
+         SubtypeTF D Δ Γ₀ Α v₀ (f.substDecl T_d αs τs)) ∧
       (.covariant ≤ p → v₀ = f.substDecl T_d αs' τs' →
-         SubtypeTF D Δ Γ₀ (f.substDecl T_d αs τs) w₀) ∧
+         SubtypeTF D Δ Γ₀ Α (f.substDecl T_d αs τs) w₀) ∧
       (.contravariant ≤ p → v₀ = f.substDecl T_d αs τs →
-         SubtypeTF D Δ Γ₀ (f.substDecl T_d αs' τs') w₀) := by
+         SubtypeTF D Δ Γ₀ Α (f.substDecl T_d αs' τs') w₀) := by
   refine SubtypeTF.rec
-    (motive_1 := fun Γ' v w _ =>
+    (motive_1 := fun Γ' Α v w _ =>
       Ctx.Le Γ Γ' → ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
         (.covariant ≤ p → w = f.substDecl T_d αs τs →
-           SubtypeTF D Δ Γ' v (f.substDecl T_d αs' τs')) ∧
+           SubtypeTF D Δ Γ' Α v (f.substDecl T_d αs' τs')) ∧
         (.contravariant ≤ p → w = f.substDecl T_d αs' τs' →
-           SubtypeTF D Δ Γ' v (f.substDecl T_d αs τs)) ∧
+           SubtypeTF D Δ Γ' Α v (f.substDecl T_d αs τs)) ∧
         (.covariant ≤ p → v = f.substDecl T_d αs' τs' →
-           SubtypeTF D Δ Γ' (f.substDecl T_d αs τs) w) ∧
+           SubtypeTF D Δ Γ' Α (f.substDecl T_d αs τs) w) ∧
         (.contravariant ≤ p → v = f.substDecl T_d αs τs →
-           SubtypeTF D Δ Γ' (f.substDecl T_d αs' τs') w))
+           SubtypeTF D Δ Γ' Α (f.substDecl T_d αs' τs') w))
     (motive_2 := fun Γ' q a b _ =>
       Ctx.Le Γ Γ' → ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
         (q ≤ p → b = f.substDecl T_d αs τs →
@@ -1109,20 +1330,20 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
            SubtypeVTF D Δ Γ' q (f.substDecl T_d αs τs) b) ∧
         (q.reverse ≤ p → a = f.substDecl T_d αs τs →
            SubtypeVTF D Δ Γ' q (f.substDecl T_d αs' τs') b))
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant d
   case refl =>
-      intro Γ' v w he₀ hΓ p f hf
+      intro Γ' Α₀ v w he₀ hΓ p f hf
       subst he₀
-      exact ⟨fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_cov,
-        fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_contra,
-        fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_cov,
-        fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_contra⟩
+      exact ⟨fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_cov.of_empty_alpha,
+        fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_contra.of_empty_alpha,
+        fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_cov.of_empty_alpha,
+        fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_contra.of_empty_alpha⟩
   case mutBorrow =>
-      intro Γ' v w α β τp τ'p τc τ'c he0 he1 hle hprom hcur ihp ihc hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .mutBorrow he0 he1 hle hprom hcur
+      intro Γ' Α₀ v w α β τp τ'p τc τ'c he0 he1 hle hprom hcur ihp ihc hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .mutBorrow he0 he1 hle hprom hcur
       subst he0; subst he1
       cases f with
       | mutBorrow γ gp gc =>
@@ -1161,8 +1382,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
   case shrBorrow =>
-      intro Γ' v w α β τ τ' he0 he1 hle hss hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .shrBorrow he0 he1 hle hss
+      intro Γ' Α₀ v w α β τ τ' he0 he1 hle hss hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .shrBorrow he0 he1 hle hss
       subst he0; subst he1
       cases f with
       | shrBorrow γ g =>
@@ -1193,8 +1414,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
   case mutLoan =>
-      intro Γ' v w α β τ τ' he0 he1 hle hs ih hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .mutLoan he0 he1 hle hs
+      intro Γ' Α₀ v w α β τ τ' he0 he1 hle hs ih hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .mutLoan he0 he1 hle hs
       subst he0; subst he1
       cases f with
       | mutLoan γ g =>
@@ -1224,8 +1445,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
   case shrLoan =>
-      intro Γ' v w α β τ τ' he0 he1 hle hs ih hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .shrLoan he0 he1 hle hs
+      intro Γ' Α₀ v w α β τ τ' he0 he1 hle hs ih hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .shrLoan he0 he1 hle hs
       subst he0; subst he1
       cases f with
       | shrLoan γ g =>
@@ -1241,9 +1462,11 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
           simp only [Value.substDecl, Option.bind_some]
           refine ⟨fun hp he => ?_, fun hp he => ?_, fun hp he => ?_, fun hp he => ?_⟩
           · injection he with hβ hge
-            exact .shrLoan rfl rfl (LftLe.trans (hβ ▸ hle) (hfwd hp)) ((ih hΓ hg).1 hp hge)
+            exact .shrLoan rfl rfl (LftLe.trans (hβ ▸ hle) (hfwd hp))
+              (((ih hΓ hg).1 hp hge).relax_insert (LftLe.trans (LftLe.refl hβ) (hfwd hp)))
           · injection he with hβ hge
-            exact .shrLoan rfl rfl (LftLe.trans (hβ ▸ hle) (hbwd hp)) ((ih hΓ hg).2.1 hp hge)
+            exact .shrLoan rfl rfl (LftLe.trans (hβ ▸ hle) (hbwd hp))
+              (((ih hΓ hg).2.1 hp hge).relax_insert (LftLe.trans (LftLe.refl hβ) (hbwd hp)))
           · injection he with hα hge
             exact .shrLoan rfl rfl (LftLe.trans (hfwd hp) (hα ▸ hle)) ((ih hΓ hg).2.2.1 hp hge)
           · injection he with hα hge
@@ -1254,9 +1477,45 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
+  case shrLoanSubsumed =>
+      /- The target is the inner type itself, so — exactly as in
+         `Subtype-SharedLoan-Dead-Left` — the source keeps its shared loan and
+         `Subtype-SharedLoan-Subsumed` is re-applied at the transported source
+         lifetime, which is still below the same witness `β? ∈ Α`. -/
+      intro Γ' Α₀ v w α β τ τ' he0 he1 hmem hle hs ih hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .shrLoanSubsumed he0 he1 hmem hle hs
+      subst he0; subst he1
+      refine ⟨fun hp he => .shrLoanSubsumed rfl rfl hmem hle ((ih hΓ hf).1 hp he),
+        fun hp he => .shrLoanSubsumed rfl rfl hmem hle ((ih hΓ hf).2.1 hp he), ?_, ?_⟩
+      · intro hp he
+        cases f with
+        | shrLoan γ g =>
+            obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
+            simp only [Value.substDecl, Option.bind_some] at he ⊢
+            injection he with hα hτ
+            exact .shrLoanSubsumed rfl rfl hmem
+              (LftLe.trans
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))
+                (hα ▸ hle))
+              ((ih hΓ hg).2.2.1 hp hτ)
+        | var a => exact (hdr.varTrans hΓ hf d).2.2.1 hp he
+        | _ => simp [Value.substDecl] at he
+      · intro hp he
+        cases f with
+        | shrLoan γ g =>
+            obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
+            simp only [Value.substDecl, Option.bind_some] at he ⊢
+            injection he with hα hτ
+            exact .shrLoanSubsumed rfl rfl hmem
+              (LftLe.trans
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))
+                (hα ▸ hle))
+              ((ih hΓ hg).2.2.2 hp hτ)
+        | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he
+        | _ => simp [Value.substDecl] at he
   case box =>
-      intro Γ' v w τ τ' he0 he1 hs ih hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .box he0 he1 hs
+      intro Γ' Α₀ v w τ τ' he0 he1 hs ih hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .box he0 he1 hs
       subst he0; subst he1
       cases f with
       | box g =>
@@ -1273,8 +1532,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
   case tuple =>
-      intro Γ' v w as bs he0 he1 hlen hss ih hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .tuple he0 he1 hlen hss
+      intro Γ' Α₀ v w as bs he0 he1 hlen hss ih hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .tuple he0 he1 hlen hss
       subst he0; subst he1
       cases f with
       | tuple gs =>
@@ -1325,17 +1584,17 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
   case bot =>
-      intro Γ' v w τ τb he0 he1 hforget hcompat hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .bot he0 he1 hforget hcompat
+      intro Γ' Α₀ v w τ τb he0 he1 hforget hcompat hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .bot he0 he1 hforget hcompat
       subst he0; subst he1
       refine ⟨?_, ?_,
         fun hp he => .bot rfl rfl
           (Forgettable.of_subtype hD (hdr.wfInst hf.wf)
-            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype (he ▸ hforget))
+            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype.of_empty_alpha (he ▸ hforget))
           (Compat.trans (he ▸ hcompat) ((hdr.compat hf.wf).symm)),
         fun hp he => .bot rfl rfl
           (Forgettable.of_subtype hD (hdr.wfInst' hf.wf)
-            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype (he ▸ hforget))
+            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype.of_empty_alpha (he ▸ hforget))
           (Compat.trans (he ▸ hcompat) (hdr.compat hf.wf))⟩
       · intro hp he
         cases f with
@@ -1356,17 +1615,17 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
               (Compat.trans (hdr.compat (Value.WellFormed.bot_iff.mp hf.wf)) (hg ▸ hcompat))
         | _ => simp [Value.substDecl] at he
   case mutBorrowDeadRight =>
-      intro Γ' v w α τp τc he1 hd hforget hpc hc hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .mutBorrowDeadRight he1 hd hforget hpc hc
+      intro Γ' Α₀ v w α τp τc he1 hd hforget hpc hc hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .mutBorrowDeadRight he1 hd hforget hpc hc
       subst he1
       refine ⟨?_, ?_,
         fun hp he => .mutBorrowDeadRight rfl hd
           (Forgettable.of_subtype hD (hdr.wfInst hf.wf)
-            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype (he ▸ hforget)) hpc
+            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype.of_empty_alpha (he ▸ hforget)) hpc
           (Compat.trans (hdr.compat hf.wf) (he ▸ hc)),
         fun hp he => .mutBorrowDeadRight rfl hd
           (Forgettable.of_subtype hD (hdr.wfInst' hf.wf)
-            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype (he ▸ hforget)) hpc
+            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype.of_empty_alpha (he ▸ hforget)) hpc
           (Compat.trans ((hdr.compat hf.wf).symm) (he ▸ hc))⟩
       · intro hp he
         cases f with
@@ -1399,17 +1658,17 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he
         | _ => simp [Value.substDecl] at he
   case shrBorrowDeadRight =>
-      intro Γ' v w α τ he1 hd hforget hc hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .shrBorrowDeadRight he1 hd hforget hc
+      intro Γ' Α₀ v w α τ he1 hd hforget hc hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .shrBorrowDeadRight he1 hd hforget hc
       subst he1
       refine ⟨?_, ?_,
         fun hp he => .shrBorrowDeadRight rfl hd
           (Forgettable.of_subtype hD (hdr.wfInst hf.wf)
-            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype (he ▸ hforget))
+            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype.of_empty_alpha (he ▸ hforget))
           (Compat.trans (hdr.compat hf.wf) (he ▸ hc)),
         fun hp he => .shrBorrowDeadRight rfl hd
           (Forgettable.of_subtype hD (hdr.wfInst' hf.wf)
-            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype (he ▸ hforget))
+            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype.of_empty_alpha (he ▸ hforget))
           (Compat.trans ((hdr.compat hf.wf).symm) (he ▸ hc))⟩
       · intro hp he
         cases f with
@@ -1436,8 +1695,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he
         | _ => simp [Value.substDecl] at he
   case mutLoanDeadLeft =>
-      intro Γ' v w α τ τ' he0 he1 hd hs ih hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .mutLoanDeadLeft he0 he1 hd hs
+      intro Γ' Α₀ v w α τ τ' he0 he1 hd hs ih hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .mutLoanDeadLeft he0 he1 hd hs
       subst he0; subst he1
       refine ⟨fun hp he => .mutLoanDeadLeft rfl rfl hd ((ih hΓ hf).1 hp he),
         fun hp he => .mutLoanDeadLeft rfl rfl hd ((ih hΓ hf).2.1 hp he), ?_, ?_⟩
@@ -1466,8 +1725,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he
         | _ => simp [Value.substDecl] at he
   case shrLoanDeadLeft =>
-      intro Γ' v w α τ τ' he0 he1 hd hs ih hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .shrLoanDeadLeft he0 he1 hd hs
+      intro Γ' Α₀ v w α τ τ' he0 he1 hd hs ih hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .shrLoanDeadLeft he0 he1 hd hs
       subst he0; subst he1
       refine ⟨fun hp he => .shrLoanDeadLeft rfl rfl hd ((ih hΓ hf).1 hp he),
         fun hp he => .shrLoanDeadLeft rfl rfl hd ((ih hΓ hf).2.1 hp he), ?_, ?_⟩
@@ -1496,17 +1755,17 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he
         | _ => simp [Value.substDecl] at he
   case mutLoanRight =>
-      intro Γ' v w α τ τ' he0 he1 hs hforget ih hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .mutLoanRight he0 he1 hs hforget
+      intro Γ' Α₀ v w α τ τ' he0 he1 hs hforget ih hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .mutLoanRight he0 he1 hs hforget
       subst he0; subst he1
       have hkill : Ctx.Le Γ (Γ'.kill α) := Ctx.Le.trans hΓ (Ctx.Le.kill_self Γ' α)
       refine ⟨?_, ?_,
         fun hp he => .mutLoanRight rfl rfl ((ih hkill hf).2.2.1 hp he)
           (Forgettable.of_subtype hD (hdr.wfInst hf.wf)
-            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype (he ▸ hforget)),
+            ((hdr.transport hΓ hf).of_le hp).out_cov.toSubtype.of_empty_alpha (he ▸ hforget)),
         fun hp he => .mutLoanRight rfl rfl ((ih hkill hf).2.2.2 hp he)
           (Forgettable.of_subtype hD (hdr.wfInst' hf.wf)
-            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype (he ▸ hforget))⟩
+            ((hdr.transport hΓ hf).of_le hp).out_contra.toSubtype.of_empty_alpha (he ▸ hforget))⟩
       · intro hp he
         cases f with
         | mutLoan γ g =>
@@ -1534,8 +1793,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he
         | _ => simp [Value.substDecl] at he
   case mutLoanSame =>
-      intro Γ' v w α τ τ' he0 he1 hs ih hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .mutLoanSame he0 he1 hs
+      intro Γ' Α₀ v w α τ τ' he0 he1 hs ih hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .mutLoanSame he0 he1 hs
       subst he0; subst he1
       refine ⟨?_, ?_,
         fun hp he => .mutLoanSame rfl rfl ((ih hΓ hf).2.2.1 hp he),
@@ -1559,8 +1818,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he
         | _ => simp [Value.substDecl] at he
   case shrLoanRight =>
-      intro Γ' v w α τ τ' he0 he1 hs ih hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .shrLoanRight he0 he1 hs
+      intro Γ' Α₀ v w α τ τ' he0 he1 hs ih hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .shrLoanRight he0 he1 hs
       subst he0; subst he1
       refine ⟨?_, ?_,
         fun hp he => .shrLoanRight rfl rfl ((ih hΓ hf).2.2.1 hp he),
@@ -1570,8 +1829,10 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         | shrLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
             simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with _ hτ'
-            exact .shrLoanRight rfl rfl ((ih hΓ hg).1 hp hτ')
+            injection he with hα' hτ'
+            exact .shrLoanRight rfl rfl
+              (((ih hΓ hg).1 hp hτ').relax_insert (LftLe.trans (LftLe.refl hα')
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
         | var a => exact (hdr.varTrans hΓ hf d).1 hp he
         | _ => simp [Value.substDecl] at he
       · intro hp he
@@ -1579,13 +1840,15 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         | shrLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
             simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with _ hτ'
-            exact .shrLoanRight rfl rfl ((ih hΓ hg).2.1 hp hτ')
+            injection he with hα' hτ'
+            exact .shrLoanRight rfl rfl
+              (((ih hΓ hg).2.1 hp hτ').relax_insert (LftLe.trans (LftLe.refl hα')
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he
         | _ => simp [Value.substDecl] at he
   case adt =>
-      intro Γ' v w U bs bs' σs σs' he0 he1 hlenb hlft hlenσ hsv ihv hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .adt he0 he1 hlenb hlft hlenσ hsv
+      intro Γ' Α₀ v w U bs bs' σs σs' he0 he1 hlenb hlft hlenσ hsv ihv hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .adt he0 he1 hlenb hlft hlenσ hsv
       subst he0; subst he1
       cases f with
       | adt U' cs gs =>
@@ -1677,8 +1940,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
   case cons =>
-      intro Γ' v w U n bs bs' σs σs' us us' he0 he1 hadtp hlenu hus ihadt ihus hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .cons he0 he1 hadtp hlenu hus
+      intro Γ' Α₀ v w U n bs bs' σs σs' us us' he0 he1 hadtp hlenu hus ihadt ihus hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .cons he0 he1 hadtp hlenu hus
       subst he0; subst he1
       cases f with
       | cons U' n' cs gs ws =>
@@ -1739,8 +2002,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
   case consAdt =>
-      intro Γ' v w U n bs bs' σs σs' us tf he0 he1 hadtp hn htf hlenu hus ihadt ihus hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .consAdt he0 he1 hadtp hn htf hlenu hus
+      intro Γ' Α₀ v w U n bs bs' σs σs' us tf he0 he1 hadtp hn htf hlenu hus ihadt ihus hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .consAdt he0 he1 hadtp hn htf hlenu hus
       subst he0; subst he1
       refine ⟨fun hp he => ?_, fun hp he => ?_, fun hp he => ?_, fun hp he => ?_⟩
       · cases f with
@@ -1820,8 +2083,8 @@ private theorem SubtypeTF.substDeclTrans {D : DeclCtx} {Δ : TyVarCtx} (hD : D.W
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he
         | _ => simp [Value.substDecl] at he
   case adtStruct =>
-      intro Γ' v w U bs bs' σs σs' us tf he0 he1 hcl hhdr htf hlenu hus ihadt ihus hΓ p f hf
-      have d : SubtypeTF D Δ Γ' v w := .adtStruct he0 he1 hcl hhdr htf hlenu hus
+      intro Γ' Α₀ v w U bs bs' σs σs' us tf he0 he1 hcl hhdr htf hlenu hus ihadt ihus hΓ p f hf
+      have d : SubtypeTF D Δ Γ' Α₀ v w := .adtStruct he0 he1 hcl hhdr htf hlenu hus
       subst he0; subst he1
       refine ⟨fun hp he => ?_, fun hp he => ?_, fun hp he => ?_, fun hp he => ?_⟩
       · cases f with
@@ -1970,37 +2233,41 @@ Modelled on `SharedSubtype.trans`. Structural recursion on the *first*
 derivation via `SubtypeTF.rec`, two motives (compose-left `.1`, compose-right
 `.2`), each generalised over a weakening `Ctx.Le Γ₀ Γ'` and carrying a
 value-size fuel for the partner. -/
-private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
-    (hD : D.WellFormed) (hw₀ : v₀.WellFormed D Δ)
-    (h₀ : SubtypeTF D Δ Γ v₀ v₁) (h₁ : SubtypeTF D Δ Γ v₁ v₂) :
-    SubtypeTF D Δ Γ v₀ v₂ := by
-  have key : ∀ {Γ₀ : LftCtx} {x y : Value}, SubtypeTF D Δ Γ₀ x y →
+private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {v₀ v₁ v₂ : Value} (hD : D.WellFormed) (hw₀ : v₀.WellFormed D Δ)
+    (h₀ : SubtypeTF D Δ Γ Α v₀ v₁) (h₁ : SubtypeTF D Δ Γ Α v₁ v₂) :
+    SubtypeTF D Δ Γ Α v₀ v₂ := by
+  have key : ∀ {Γ₀ : LftCtx} {Α₀ : LftSet} {x y : Value}, SubtypeTF D Δ Γ₀ Α₀ x y →
       x.WellFormed D Δ →
-      (∀ (n : Nat) {Γ' : LftCtx} {z : Value}, Ctx.Le Γ₀ Γ' → sizeOf z < n →
-         SubtypeTF D Δ Γ' y z → SubtypeTF D Δ Γ' x z) ∧
-      (∀ (n : Nat) {Γ' : LftCtx} {w : Value}, Ctx.Le Γ₀ Γ' → sizeOf w < n →
-         SubtypeTF D Δ Γ' w x → SubtypeTF D Δ Γ' w y) := by
-    intro Γ₀ x y d
+      (∀ (n : Nat) {Γ' : LftCtx} {Α' : LftSet} {z : Value}, Ctx.Le Γ₀ Γ' →
+         AlphaRetarget Γ' Α₀ Α' → sizeOf z < n →
+         SubtypeTF D Δ Γ' Α' y z → SubtypeTF D Δ Γ' Α' x z) ∧
+      (∀ (n : Nat) {Γ' : LftCtx} {Α' : LftSet} {w : Value}, Ctx.Le Γ₀ Γ' →
+         AlphaRetarget Γ' Α₀ Α' → sizeOf w < n →
+         SubtypeTF D Δ Γ' Α' w x → SubtypeTF D Δ Γ' Α' w y) := by
+    intro Γ₀ Α₀ x y d
     refine SubtypeTF.rec
-      (motive_1 := fun Γ' a b _ => a.WellFormed D Δ →
-        (∀ (n : Nat) {Γ'' : LftCtx} {z : Value}, Ctx.Le Γ' Γ'' → sizeOf z < n →
-           SubtypeTF D Δ Γ'' b z → SubtypeTF D Δ Γ'' a z) ∧
-        (∀ (n : Nat) {Γ'' : LftCtx} {w : Value}, Ctx.Le Γ' Γ'' → sizeOf w < n →
-           SubtypeTF D Δ Γ'' w a → SubtypeTF D Δ Γ'' w b))
+      (motive_1 := fun Γ' Α₁ a b _ => a.WellFormed D Δ →
+        (∀ (n : Nat) {Γ'' : LftCtx} {Α₂ : LftSet} {z : Value}, Ctx.Le Γ' Γ'' →
+           AlphaRetarget Γ'' Α₁ Α₂ → sizeOf z < n →
+           SubtypeTF D Δ Γ'' Α₂ b z → SubtypeTF D Δ Γ'' Α₂ a z) ∧
+        (∀ (n : Nat) {Γ'' : LftCtx} {Α₂ : LftSet} {w : Value}, Ctx.Le Γ' Γ'' →
+           AlphaRetarget Γ'' Α₁ Α₂ → sizeOf w < n →
+           SubtypeTF D Δ Γ'' Α₂ w a → SubtypeTF D Δ Γ'' Α₂ w b))
       (motive_2 := fun Γ' q a b _ => a.WellFormed D Δ →
         SubtypeVTF.Comp D Δ Γ' q a b)
-      ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+      ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed ?box ?tuple ?bot
       ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
       ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
       ?covariant ?contravariant ?invariant d
     case refl =>
-        intro _ a b heq hwf
+        intro _ _ a b heq hwf
         subst heq
-        exact ⟨fun _ _ _ _ _ h => h, fun _ _ _ _ _ h => h⟩
+        exact ⟨fun _ _ _ _ _ _ _ h => h, fun _ _ _ _ _ _ _ h => h⟩
     case mutBorrow =>
-        intro Γ₁ _ _ α β τ_p τ'_p τ_c τ'_c he₀ he₁ hlft hp hcur ihp ihc hwf
+        intro Γ₁ Α₁ _ _ α β τ_p τ'_p τ_c τ'_c he₀ he₁ hlft hp hcur ihp ihc hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) :=
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) :=
           .mutBorrow rfl rfl hlft hp hcur
         have hwfd := Value.WellFormed.mutBorrow_iff.mp hwf
         have ihp := ihp ((hp.wellFormed_iff hD).mpr hwfd.2.1)
@@ -2008,42 +2275,46 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | mutBorrow he he' hlft' hp' hcur' =>
                   injection he with eα eτp eτc
                   subst eα; subst eτp; subst eτc; subst he'
                   exact .mutBorrow rfl rfl (LftLe.trans hlft' (hΓ.lftLe hlft))
-                    (ihp.2 _ hΓ (Nat.lt_succ_self _) hp')
-                    (ihc.1 _ hΓ (Nat.lt_succ_self _) hcur')
+                    (ihp.2 _ hΓ AlphaRetarget.empty (Nat.lt_succ_self _) hp')
+                    (ihc.1 _ hΓ AlphaRetarget.empty (Nat.lt_succ_self _) hcur')
               | bot he he' hf hc =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf hc
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf hc
               | mutBorrowDeadRight he' hdead hf hpc hc =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hpc hc
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hpc hc
               | shrBorrowDeadRight he' hdead hf hc =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hc
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hc
               | mutLoanRight he he' hr hf =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf)
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | shrBorrow he _ _ _ | mutLoan he _ _ _ | shrLoan he _ _ _
-              | tuple he _ _ _ | mutLoanDeadLeft he _ _ _ | shrLoanDeadLeft he _ _ _ =>
+              | tuple he _ _ _ | mutLoanDeadLeft he _ _ _ | shrLoanDeadLeft he _ _ _
+              | shrLoanSubsumed he _ _ _ _ =>
                   exact nomatch he
               | box he _ _ => exact nomatch he
               | adt he _ _ _ _ _ => exact nomatch he
@@ -2052,17 +2323,17 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
                   exact nomatch he
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' w hΓ hsz g
+              intro Γ' Α' w hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | mutBorrow he he' hlft' hp' hcur' =>
                   injection he' with eα eτp eτc
                   subst eα; subst eτp; subst eτc; subst he
                   exact .mutBorrow rfl rfl (LftLe.trans (hΓ.lftLe hlft) hlft')
-                    (ihp.1 _ hΓ (Nat.lt_succ_self _) hp')
-                    (ihc.2 _ hΓ (Nat.lt_succ_self _) hcur')
+                    (ihp.1 _ hΓ AlphaRetarget.empty (Nat.lt_succ_self _) hp')
+                    (ihc.2 _ hΓ AlphaRetarget.empty (Nat.lt_succ_self _) hcur')
               | mutBorrowDeadRight he' hdead hf hpc hc =>
                   injection he' with eα eτp eτc
                   subst eα; subst eτp; subst eτc
@@ -2072,11 +2343,15 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
                     (Compat.trans hc (hbase.toCompat hD hwf))
               | mutLoanDeadLeft he he' hdead hr =>
                   subst he; subst he'
-                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hr)
+                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanDeadLeft he he' hdead hr =>
                   subst he; subst he'
-                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hr)
+                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hr)
+                  simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
+              | shrLoanSubsumed he he' hmem₂ hle₂ hr =>
+                  subst he; subst he'
+                  refine .shrLoanSubsumed rfl rfl hmem₂ hle₂ (ihn hΓ hΑ ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | shrBorrowDeadRight he' _ _ _ => exact nomatch he'
               | shrBorrow _ he' _ _ | mutLoan _ he' _ _ | shrLoan _ he' _ _
@@ -2089,19 +2364,19 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
               | consAdt _ he' _ _ _ _ _ | adtStruct _ he' _ _ _ _ _ =>
                   exact nomatch he'
     case shrBorrow =>
-        intro Γ₁ _ _ α β τ τ' he₀ he₁ hlft hss hwf
+        intro Γ₁ Α₁ _ _ α β τ τ' he₀ he₁ hlft hss hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ (.shrBorrow α τ) (.shrBorrow β τ') :=
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ (.shrBorrow α τ) (.shrBorrow β τ') :=
           .shrBorrow rfl rfl hlft hss
         have hwfτ := Value.WellFormed.shrBorrow_iff.mp hwf
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | shrBorrow he he' hlft' hss' =>
                   injection he with eα eτ
                   subst eα; subst eτ; subst he'
@@ -2109,29 +2384,33 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
                     (SharedSubtype.trans hD hwfτ (hss.mono hΓ) hss')
               | bot he he' hf hc =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf hc
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf hc
               | mutBorrowDeadRight he' hdead hf hpc hc =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hpc hc
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hpc hc
               | shrBorrowDeadRight he' hdead hf hc =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hc
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hc
               | mutLoanRight he he' hr hf =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf)
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrow he _ _ _ _ | mutLoan he _ _ _ | shrLoan he _ _ _
-              | tuple he _ _ _ | mutLoanDeadLeft he _ _ _ | shrLoanDeadLeft he _ _ _ =>
+              | tuple he _ _ _ | mutLoanDeadLeft he _ _ _ | shrLoanDeadLeft he _ _ _
+              | shrLoanSubsumed he _ _ _ _ =>
                   exact nomatch he
               | box he _ _ => exact nomatch he
               | adt he _ _ _ _ _ => exact nomatch he
@@ -2140,11 +2419,11 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
                   exact nomatch he
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' w hΓ hsz g
+              intro Γ' Α' w hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | shrBorrow he he' hlft' hss' =>
                   injection he' with eα eτ
                   subst eα; subst eτ; subst he
@@ -2158,11 +2437,15 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
                     (Compat.trans hc (hbase.toCompat hD hwf))
               | mutLoanDeadLeft he he' hdead hr =>
                   subst he; subst he'
-                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hr)
+                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanDeadLeft he he' hdead hr =>
                   subst he; subst he'
-                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hr)
+                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hr)
+                  simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
+              | shrLoanSubsumed he he' hmem₂ hle₂ hr =>
+                  subst he; subst he'
+                  refine .shrLoanSubsumed rfl rfl hmem₂ hle₂ (ihn hΓ hΑ ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrowDeadRight he' _ _ _ _ => exact nomatch he'
               | mutBorrow _ he' _ _ _ | mutLoan _ he' _ _ | shrLoan _ he' _ _
@@ -2175,54 +2458,58 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
               | consAdt _ he' _ _ _ _ _ | adtStruct _ he' _ _ _ _ _ =>
                   exact nomatch he'
     case mutLoan =>
-        intro Γ₁ _ _ α β τ τ' he₀ he₁ hlft h ih hwf
+        intro Γ₁ Α₁ _ _ α β τ τ' he₀ he₁ hlft h ih hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ (.mutLoan α τ) (.mutLoan β τ') :=
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ (.mutLoan α τ) (.mutLoan β τ') :=
           .mutLoan rfl rfl hlft h
         have ih := ih (Value.WellFormed.mutLoan_iff.mp hwf)
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | mutLoan he he' hlft' hs' =>
                   injection he with eα eτ
                   subst eα; subst eτ; subst he'
                   exact .mutLoan rfl rfl (LftLe.trans (hΓ.lftLe hlft) hlft')
-                    (ih.1 _ hΓ (Nat.lt_succ_self _) hs')
+                    (ih.1 _ hΓ hΑ (Nat.lt_succ_self _) hs')
               | mutLoanDeadLeft he he' hdead hs' =>
                   injection he with eα eτ
                   subst eα; subst eτ; subst he'
                   exact .mutLoanDeadLeft rfl rfl (LftDead.leDead hdead (hΓ.lftLe hlft))
-                    (ih.1 _ hΓ (Nat.lt_succ_self _) hs')
+                    (ih.1 _ hΓ hΑ (Nat.lt_succ_self _) hs')
               | bot he he' hf hc =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf hc
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf hc
               | mutBorrowDeadRight he' hdead hf hpc hc =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hpc hc
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hpc hc
               | shrBorrowDeadRight he' hdead hf hc =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hc
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hc
               | mutLoanRight he he' hr hf =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf)
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrow he _ _ _ _ | shrBorrow he _ _ _ | shrLoan he _ _ _
-              | tuple he _ _ _ | shrLoanDeadLeft he _ _ _ =>
+              | tuple he _ _ _ | shrLoanDeadLeft he _ _ _
+              | shrLoanSubsumed he _ _ _ _ =>
                   exact nomatch he
               | box he _ _ => exact nomatch he
               | adt he _ _ _ _ _ => exact nomatch he
@@ -2231,33 +2518,39 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
                   exact nomatch he
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' w hΓ hsz g
+              intro Γ' Α' w hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | mutLoan he he' hlft' hs' =>
                   injection he' with eα eτ
                   subst eα; subst eτ; subst he
                   exact .mutLoan rfl rfl (LftLe.trans hlft' (hΓ.lftLe hlft))
-                    (ih.2 _ hΓ (Nat.lt_succ_self _) hs')
+                    (ih.2 _ hΓ hΑ (Nat.lt_succ_self _) hs')
               | mutLoanRight he he' hr hf =>
                   injection he' with eα eτ
                   subst eα; subst eτ; subst he
                   exact .mutLoanRight rfl rfl
-                    (ih.2 _ (hΓ.trans (Ctx.Le.kill_self Γ' β)) (Nat.lt_succ_self _)
-                      (hr.mono (Ctx.Le.kill_le (hΓ.lftLe hlft)))) hf
+                    (ih.2 _ (hΓ.trans (Ctx.Le.kill_self Γ' β)) (hΑ.kill β)
+                      (Nat.lt_succ_self _)
+                      (hr.mono (Ctx.Le.kill_le (hΓ.lftLe hlft))))
+                    hf.change_alpha_inside
               | mutLoanSame he he' hr =>
                   injection he' with eα eτ
                   subst eα; subst eτ; subst he
-                  exact .mutLoanSame rfl rfl (ih.2 _ hΓ (Nat.lt_succ_self _) hr)
+                  exact .mutLoanSame rfl rfl (ih.2 _ hΓ hΑ (Nat.lt_succ_self _) hr)
               | mutLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
+                  simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
+              | shrLoanSubsumed he he' hmem₂ hle₂ hs' =>
+                  subst he; subst he'
+                  refine .shrLoanSubsumed rfl rfl hmem₂ hle₂ (ihn hΓ hΑ ?_ hs')
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrowDeadRight he' _ _ _ _ => exact nomatch he'
               | mutBorrow _ he' _ _ _ | shrBorrow _ he' _ _ | shrLoan _ he' _ _
@@ -2270,51 +2563,61 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
               | consAdt _ he' _ _ _ _ _ | adtStruct _ he' _ _ _ _ _ =>
                   exact nomatch he'
     case shrLoan =>
-        intro Γ₁ _ _ α β τ τ' he₀ he₁ hlft h ih hwf
+        intro Γ₁ Α₁ _ _ α β τ τ' he₀ he₁ hlft h ih hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ (.shrLoan α τ) (.shrLoan β τ') :=
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ (.shrLoan α τ) (.shrLoan β τ') :=
           .shrLoan rfl rfl hlft h
         have ih := ih (Value.WellFormed.shrLoan_iff.mp hwf)
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | shrLoan he he' hlft' hs' =>
                   injection he with eα eτ
                   subst eα; subst eτ; subst he'
                   exact .shrLoan rfl rfl (LftLe.trans (hΓ.lftLe hlft) hlft')
-                    (ih.1 _ hΓ (Nat.lt_succ_self _) hs')
+                    (ih.1 _ hΓ (hΑ.insert_le hlft') (Nat.lt_succ_self _) hs')
               | shrLoanDeadLeft he he' hdead hs' =>
                   injection he with eα eτ
                   subst eα; subst eτ; subst he'
                   exact .shrLoanDeadLeft rfl rfl (LftDead.leDead hdead (hΓ.lftLe hlft))
-                    (ih.1 _ hΓ (Nat.lt_succ_self _) hs')
+                    (ih.1 _ hΓ (hΑ.insert_dead hdead) (Nat.lt_succ_self _) hs')
+              | shrLoanSubsumed he he' hmem hle' hs' =>
+                  injection he with eα eτ
+                  subst eα; subst eτ; subst he'
+                  exact .shrLoanSubsumed rfl rfl hmem
+                    (LftLe.trans (hΓ.lftLe hlft) hle')
+                    (ih.1 _ hΓ (hΑ.insert_head (Or.inr ⟨_, hmem, hle'⟩))
+                      (Nat.lt_succ_self _) hs')
               | bot he he' hf hc =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf hc
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf hc
               | mutBorrowDeadRight he' hdead hf hpc hc =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hpc hc
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hpc hc
               | shrBorrowDeadRight he' hdead hf hc =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hc
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hc
               | mutLoanRight he he' hr hf =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf)
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrow he _ _ _ _ | shrBorrow he _ _ _ | mutLoan he _ _ _
               | tuple he _ _ _ | mutLoanDeadLeft he _ _ _ =>
@@ -2326,27 +2629,105 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
                   exact nomatch he
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' w hΓ hsz g
+              intro Γ' Α' w hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | shrLoan he he' hlft' hs' =>
                   injection he' with eα eτ
                   subst eα; subst eτ; subst he
                   exact .shrLoan rfl rfl (LftLe.trans hlft' (hΓ.lftLe hlft))
-                    (ih.2 _ hΓ (Nat.lt_succ_self _) hs')
+                    (ih.2 _ hΓ (hΑ.insert_le (LftLe.refl rfl)) (Nat.lt_succ_self _)
+                      (hs'.relax_insert (hΓ.lftLe hlft)))
               | shrLoanRight he he' hr =>
                   injection he' with eα eτ
                   subst eα; subst eτ; subst he
-                  exact .shrLoanRight rfl rfl (ih.2 _ hΓ (Nat.lt_succ_self _) hr)
+                  exact .shrLoanRight rfl rfl
+                    (ih.2 _ hΓ (hΑ.insert_le (LftLe.refl rfl)) (Nat.lt_succ_self _)
+                      (hr.relax_insert (hΓ.lftLe hlft)))
               | mutLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
+                  simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
+              | shrLoanSubsumed he he' hmem₂ hle₂ hs' =>
+                  subst he; subst he'
+                  refine .shrLoanSubsumed rfl rfl hmem₂ hle₂ (ihn hΓ hΑ ?_ hs')
+                  simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
+              | mutBorrowDeadRight he' _ _ _ _ => exact nomatch he'
+              | mutBorrow _ he' _ _ _ | shrBorrow _ he' _ _ | mutLoan _ he' _ _
+              | tuple _ he' _ _ | bot _ he' _ _ | shrBorrowDeadRight he' _ _ _ =>
+                  exact nomatch he'
+              | mutLoanRight _ he' _ _ | mutLoanSame _ he' _ | box _ he' _ =>
+                  exact nomatch he'
+              | adt _ he' _ _ _ _ => exact nomatch he'
+              | cons _ he' _ _ _ => exact nomatch he'
+              | consAdt _ he' _ _ _ _ _ | adtStruct _ he' _ _ _ _ _ =>
+                  exact nomatch he'
+    case shrLoanSubsumed =>
+        /- The source keeps its shared loan while the target is the inner type
+           itself, so — exactly as in `Subtype-SharedLoan-Dead-Left` — every
+           composition re-applies `Subtype-SharedLoan-Subsumed`. The witness
+           `β? ∈ Α₁` need not survive retargeting verbatim: it is either dead,
+           in which case `Subtype-SharedLoan-Dead-Left` applies instead, or
+           subsumed by some `β'? ∈ Α₂`. `hwrap` packages that choice. -/
+        intro Γ₁ Α₁ _ y₁ α β τ τ' he₀ he₁ hmem hle hs ih hwf
+        subst he₀; subst he₁
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ (.shrLoan α τ) y₁ :=
+          .shrLoanSubsumed rfl rfl hmem hle hs
+        have ih := ih (Value.WellFormed.shrLoan_iff.mp hwf)
+        have hwrap : ∀ {Γ' : LftCtx} {Α₂ : LftSet} {δ : Option Lifetime} {σ u : Value},
+            Ctx.Le Γ₁ Γ' → AlphaRetarget Γ' Α₁ Α₂ → LftLe Γ' δ α →
+            SubtypeTF D Δ Γ' Α₂ σ u → SubtypeTF D Δ Γ' Α₂ (.shrLoan δ σ) u := by
+          intro Γ' Α₂ δ σ u hΓ hΑ hδ hσ
+          rcases hΑ _ hmem with hdead | ⟨β', hmem', hle'⟩
+          · exact .shrLoanDeadLeft rfl rfl
+              (LftDead.leDead hdead (LftLe.trans hδ (hΓ.lftLe hle))) hσ
+          · exact .shrLoanSubsumed rfl rfl hmem'
+              (LftLe.trans hδ (LftLe.trans (hΓ.lftLe hle) hle')) hσ
+        have hpeel : ∀ {Γ' : LftCtx} {Α₂ : LftSet}, Ctx.Le Γ₁ Γ' →
+            AlphaRetarget Γ' Α₁ Α₂ → AlphaRetarget Γ' (insert α Α₂) Α₂ := by
+          intro Γ' Α₂ hΓ hΑ
+          refine AlphaRetarget.same.insert_head ?_
+          rcases hΑ _ hmem with hdead | ⟨β', hmem', hle'⟩
+          · exact Or.inl (LftDead.leDead hdead (hΓ.lftLe hle))
+          · exact Or.inr ⟨β', hmem', LftLe.trans (hΓ.lftLe hle) hle'⟩
+        refine ⟨?_, ?_⟩
+        · intro n Γ' Α₂ z hΓ hΑ hsz g
+          exact hwrap hΓ hΑ (LftLe.refl rfl) (ih.1 n hΓ hΑ hsz g)
+        · intro n
+          induction n with
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | succ n ihn =>
+              intro Γ' Α₂ w hΓ hΑ hsz g
+              cases g with
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
+              | shrLoan he he' hlft' hs' =>
+                  injection he' with eα eτ
+                  subst eα; subst eτ; subst he
+                  exact hwrap hΓ hΑ hlft'
+                    (ih.2 _ hΓ hΑ (Nat.lt_succ_self _)
+                      (hs'.retarget_alpha (hpeel hΓ hΑ)))
+              | shrLoanRight he he' hr =>
+                  injection he' with eα eτ
+                  subst eα; subst eτ; subst he
+                  exact ih.2 _ hΓ hΑ (Nat.lt_succ_self _)
+                    (hr.retarget_alpha (hpeel hΓ hΑ))
+              | mutLoanDeadLeft he he' hdead' hs' =>
+                  subst he; subst he'
+                  refine .mutLoanDeadLeft rfl rfl hdead' (ihn hΓ hΑ ?_ hs')
+                  simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
+              | shrLoanDeadLeft he he' hdead' hs' =>
+                  subst he; subst he'
+                  refine .shrLoanDeadLeft rfl rfl hdead' (ihn hΓ hΑ ?_ hs')
+                  simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
+              | shrLoanSubsumed he he' hmem₂ hle₂ hs' =>
+                  subst he; subst he'
+                  refine .shrLoanSubsumed rfl rfl hmem₂ hle₂ (ihn hΓ hΑ ?_ hs')
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrowDeadRight he' _ _ _ _ => exact nomatch he'
               | mutBorrow _ he' _ _ _ | shrBorrow _ he' _ _ | mutLoan _ he' _ _
@@ -2359,48 +2740,52 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
               | consAdt _ he' _ _ _ _ _ | adtStruct _ he' _ _ _ _ _ =>
                   exact nomatch he'
     case box =>
-        intro Γ₁ _ _ τ τ' he₀ he₁ h ih hwf
+        intro Γ₁ Α₁ _ _ τ τ' he₀ he₁ h ih hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ (.box τ) (.box τ') := .box rfl rfl h
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ (.box τ) (.box τ') := .box rfl rfl h
         have ih := ih (Value.WellFormed.box_iff.mp hwf)
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | box he he' hs' =>
                   injection he with eτ
                   subst eτ; subst he'
-                  exact .box rfl rfl (ih.1 _ hΓ (Nat.lt_succ_self _) hs')
+                  exact .box rfl rfl (ih.1 _ hΓ hΑ (Nat.lt_succ_self _) hs')
               | bot he he' hf hc =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf hc
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf hc
               | mutBorrowDeadRight he' hdead hf hpc hc =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hpc hc
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hpc hc
               | shrBorrowDeadRight he' hdead hf hc =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hc
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hc
               | mutLoanRight he he' hr hf =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf)
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrow he _ _ _ _ | shrBorrow he _ _ _ | mutLoan he _ _ _
               | shrLoan he _ _ _ | tuple he _ _ _ | mutLoanDeadLeft he _ _ _
-              | shrLoanDeadLeft he _ _ _ =>
+              | shrLoanDeadLeft he _ _ _
+              | shrLoanSubsumed he _ _ _ _ =>
                   exact nomatch he
               | adt he _ _ _ _ _ => exact nomatch he
               | cons he _ _ _ _ => exact nomatch he
@@ -2408,22 +2793,26 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
                   exact nomatch he
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' w hΓ hsz g
+              intro Γ' Α' w hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | box he he' hs' =>
                   injection he' with eτ
                   subst eτ; subst he
-                  exact .box rfl rfl (ih.2 _ hΓ (Nat.lt_succ_self _) hs')
+                  exact .box rfl rfl (ih.2 _ hΓ hΑ (Nat.lt_succ_self _) hs')
               | mutLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
+                  simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
+              | shrLoanSubsumed he he' hmem₂ hle₂ hs' =>
+                  subst he; subst he'
+                  refine .shrLoanSubsumed rfl rfl hmem₂ hle₂ (ihn hΓ hΑ ?_ hs')
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrowDeadRight he' _ _ _ _ => exact nomatch he'
               | mutBorrow _ he' _ _ _ | shrBorrow _ he' _ _ | mutLoan _ he' _ _
@@ -2437,49 +2826,53 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
               | consAdt _ he' _ _ _ _ _ | adtStruct _ he' _ _ _ _ _ =>
                   exact nomatch he'
     case tuple =>
-        intro Γ₁ _ _ τs τs' he₀ he₁ hlen hsub ih hwf
+        intro Γ₁ Α₁ _ _ τs τs' he₀ he₁ hlen hsub ih hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ (.tuple τs) (.tuple τs') := .tuple rfl rfl hlen hsub
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ (.tuple τs) (.tuple τs') := .tuple rfl rfl hlen hsub
         have ih := fun i (hi : i < τs.length) =>
           ih i hi (Value.WellFormed.tuple_iff.mp hwf τs[i] (List.getElem_mem hi))
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | tuple he he' hlen' hsub' =>
                   injection he with eτ
                   subst eτ; subst he'
                   exact .tuple rfl rfl (by omega)
-                    (fun i hi => (ih i hi).1 _ hΓ (Nat.lt_succ_self _) (hsub' i (by omega)))
+                    (fun i hi => (ih i hi).1 _ hΓ hΑ (Nat.lt_succ_self _) (hsub' i (by omega)))
               | bot he he' hf hc =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf hc
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf hc
               | mutBorrowDeadRight he' hdead hf hpc hc =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hpc hc
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hpc hc
               | shrBorrowDeadRight he' hdead hf hc =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hc
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hc
               | mutLoanRight he he' hr hf =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf)
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrow he _ _ _ _ | shrBorrow he _ _ _ | mutLoan he _ _ _
-              | shrLoan he _ _ _ | mutLoanDeadLeft he _ _ _ | shrLoanDeadLeft he _ _ _ =>
+              | shrLoan he _ _ _ | mutLoanDeadLeft he _ _ _ | shrLoanDeadLeft he _ _ _
+              | shrLoanSubsumed he _ _ _ _ =>
                   exact nomatch he
               | box he _ _ => exact nomatch he
               | adt he _ _ _ _ _ => exact nomatch he
@@ -2488,23 +2881,27 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
                   exact nomatch he
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' w hΓ hsz g
+              intro Γ' Α' w hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | tuple he he' hlen' hsub' =>
                   injection he' with eτ
                   subst eτ; subst he
                   exact .tuple rfl rfl (by omega)
-                    (fun i hi => (ih i (by omega)).2 _ hΓ (Nat.lt_succ_self _) (hsub' i hi))
+                    (fun i hi => (ih i (by omega)).2 _ hΓ hΑ (Nat.lt_succ_self _) (hsub' i hi))
               | mutLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
+                  simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
+              | shrLoanSubsumed he he' hmem₂ hle₂ hs' =>
+                  subst he; subst he'
+                  refine .shrLoanSubsumed rfl rfl hmem₂ hle₂ (ihn hΓ hΑ ?_ hs')
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrowDeadRight he' _ _ _ _ => exact nomatch he'
               | mutBorrow _ he' _ _ _ | shrBorrow _ he' _ _ | mutLoan _ he' _ _
@@ -2518,202 +2915,221 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
               | consAdt _ he' _ _ _ _ _ | adtStruct _ he' _ _ _ _ _ =>
                   exact nomatch he'
     case bot =>
-        intro Γ₁ x₀ _ τ τ_b he₀ he₁ hf hc hwf
+        intro Γ₁ Α₁ x₀ _ τ τ_b he₀ he₁ hf hc hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ x₀ (.bot τ_b) := .bot rfl rfl hf hc
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ x₀ (.bot τ_b) := .bot rfl rfl hf hc
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | bot he he' hf' hc' =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf' hc'
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf' hc'
               | mutBorrowDeadRight he' hdead hf' hpc hc' =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf' hpc hc'
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf' hpc hc'
               | shrBorrowDeadRight he' hdead hf' hc' =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf' hc'
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf' hc'
               | mutLoanRight he he' hr hf' =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf')
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrow he _ _ _ _ | shrBorrow he _ _ _ | mutLoan he _ _ _
               | shrLoan he _ _ _ | tuple he _ _ _ | mutLoanDeadLeft he _ _ _
-              | shrLoanDeadLeft he _ _ _ =>
+              | shrLoanDeadLeft he _ _ _
+              | shrLoanSubsumed he _ _ _ _ =>
                   exact nomatch he
               | box he _ _ => exact nomatch he
               | adt he _ _ _ _ _ => exact nomatch he
               | cons he _ _ _ _ => exact nomatch he
               | consAdt he _ _ _ _ _ _ | adtStruct he _ _ _ _ _ _ =>
                   exact nomatch he
-        · intro _ Γ' w hΓ _ g
+        · intro _ Γ' Α' w hΓ hΑ _ g
           exact .bot rfl rfl
-            (Forgettable.of_subtype hD ((g.wellFormed_iff hD).mpr hwf) g.toSubtype (hf.mono hΓ))
+            (Forgettable.of_subtype hD ((g.wellFormed_iff hD).mpr hwf) g.toSubtype
+              ((hf.mono hΓ).change_alpha hΑ.forgettable))
             (Compat.trans hc (g.toCompat_target hD hwf).symm)
     case mutBorrowDeadRight =>
-        intro Γ₁ x₀ _ α τ_p τ_c he₁ hdead hf hpc hc hwf
+        intro Γ₁ Α₁ x₀ _ α τ_p τ_c he₁ hdead hf hpc hc hwf
         subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ x₀ (.mutBorrow α τ_p τ_c) :=
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ x₀ (.mutBorrow α τ_p τ_c) :=
           .mutBorrowDeadRight rfl hdead hf hpc hc
         have hyWF := (hbase.wellFormed_iff hD).mp hwf
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               have hgc := g.toCompat hD hyWF
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | mutBorrow he he' hlft' hp' hcur' =>
                   injection he with eα eτp eτc
                   subst eα; subst eτp; subst eτc; subst he'
                   have hzWF :=
-                    (SubtypeTF.mutBorrow (D := D) rfl rfl hlft' hp' hcur').wellFormed_iff hD
+                    (SubtypeTF.mutBorrow (D := D) (Α := ∅) rfl rfl hlft' hp'
+                      hcur').wellFormed_iff hD
                   exact .mutBorrowDeadRight rfl (LftDead.leDead (hΓ.lftDead hdead) hlft')
-                    (hf.mono hΓ) (Value.WellFormed.mutBorrow_iff.mp (hzWF.mp hyWF)).1
+                    ((hf.mono hΓ).change_alpha hΑ.forgettable)
+                    (Value.WellFormed.mutBorrow_iff.mp (hzWF.mp hyWF)).1
                     (Compat.trans hc hgc)
               | bot he he' hf' hc' =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf' hc'
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf' hc'
               | mutBorrowDeadRight he' hdead' hf' hpc' hc' =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead' hf' hpc' hc'
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead' hf' hpc' hc'
               | shrBorrowDeadRight he' hdead' hf' hc' =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead' hf' hc'
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead' hf' hc'
               | mutLoanRight he he' hr hf' =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf')
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | shrBorrow he _ _ _ | mutLoan he _ _ _ | shrLoan he _ _ _
-              | tuple he _ _ _ | mutLoanDeadLeft he _ _ _ | shrLoanDeadLeft he _ _ _ =>
+              | tuple he _ _ _ | mutLoanDeadLeft he _ _ _ | shrLoanDeadLeft he _ _ _
+              | shrLoanSubsumed he _ _ _ _ =>
                   exact nomatch he
               | box he _ _ => exact nomatch he
               | adt he _ _ _ _ _ => exact nomatch he
               | cons he _ _ _ _ => exact nomatch he
               | consAdt he _ _ _ _ _ _ | adtStruct he _ _ _ _ _ _ =>
                   exact nomatch he
-        · intro _ Γ' w hΓ _ g
+        · intro _ Γ' Α' w hΓ hΑ _ g
           exact .mutBorrowDeadRight rfl (hΓ.lftDead hdead)
-            (Forgettable.of_subtype hD ((g.wellFormed_iff hD).mpr hwf) g.toSubtype (hf.mono hΓ))
+            (Forgettable.of_subtype hD ((g.wellFormed_iff hD).mpr hwf) g.toSubtype
+              ((hf.mono hΓ).change_alpha hΑ.forgettable))
             hpc (Compat.trans (g.toCompat_target hD hwf) hc)
     case shrBorrowDeadRight =>
-        intro Γ₁ x₀ _ α τ he₁ hdead hf hc hwf
+        intro Γ₁ Α₁ x₀ _ α τ he₁ hdead hf hc hwf
         subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ x₀ (.shrBorrow α τ) :=
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ x₀ (.shrBorrow α τ) :=
           .shrBorrowDeadRight rfl hdead hf hc
         have hyWF := (hbase.wellFormed_iff hD).mp hwf
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               have hgc := g.toCompat hD hyWF
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | shrBorrow he he' hlft' _ =>
                   injection he with eα eτ
                   subst eα; subst eτ; subst he'
                   exact .shrBorrowDeadRight rfl (LftDead.leDead (hΓ.lftDead hdead) hlft')
-                    (hf.mono hΓ) (Compat.trans hc hgc)
+                    ((hf.mono hΓ).change_alpha hΑ.forgettable) (Compat.trans hc hgc)
               | bot he he' hf' hc' =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf' hc'
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf' hc'
               | mutBorrowDeadRight he' hdead' hf' hpc' hc' =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead' hf' hpc' hc'
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead' hf' hpc' hc'
               | shrBorrowDeadRight he' hdead' hf' hc' =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead' hf' hc'
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead' hf' hc'
               | mutLoanRight he he' hr hf' =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf')
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrow he _ _ _ _ | mutLoan he _ _ _ | shrLoan he _ _ _
-              | tuple he _ _ _ | mutLoanDeadLeft he _ _ _ | shrLoanDeadLeft he _ _ _ =>
+              | tuple he _ _ _ | mutLoanDeadLeft he _ _ _ | shrLoanDeadLeft he _ _ _
+              | shrLoanSubsumed he _ _ _ _ =>
                   exact nomatch he
               | box he _ _ => exact nomatch he
               | adt he _ _ _ _ _ => exact nomatch he
               | cons he _ _ _ _ => exact nomatch he
               | consAdt he _ _ _ _ _ _ | adtStruct he _ _ _ _ _ _ =>
                   exact nomatch he
-        · intro _ Γ' w hΓ _ g
+        · intro _ Γ' Α' w hΓ hΑ _ g
           exact .shrBorrowDeadRight rfl (hΓ.lftDead hdead)
-            (Forgettable.of_subtype hD ((g.wellFormed_iff hD).mpr hwf) g.toSubtype (hf.mono hΓ))
+            (Forgettable.of_subtype hD ((g.wellFormed_iff hD).mpr hwf) g.toSubtype
+              ((hf.mono hΓ).change_alpha hΑ.forgettable))
             (Compat.trans (g.toCompat_target hD hwf) hc)
     case mutLoanDeadLeft =>
-        intro Γ₁ _ y₁ α τ τ' he₀ he₁ hdead hs ih hwf
+        intro Γ₁ Α₁ _ y₁ α τ τ' he₀ he₁ hdead hs ih hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ (.mutLoan α τ) y₁ := .mutLoanDeadLeft rfl rfl hdead hs
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ (.mutLoan α τ) y₁ := .mutLoanDeadLeft rfl rfl hdead hs
         have ih := ih (Value.WellFormed.mutLoan_iff.mp hwf)
         refine ⟨?_, ?_⟩
-        · intro n Γ' z hΓ hsz g
-          exact .mutLoanDeadLeft rfl rfl (hΓ.lftDead hdead) (ih.1 n hΓ hsz g)
+        · intro n Γ' Α' z hΓ hΑ hsz g
+          exact .mutLoanDeadLeft rfl rfl (hΓ.lftDead hdead) (ih.1 n hΓ hΑ hsz g)
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' w hΓ hsz g
+              intro Γ' Α' w hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | mutLoan he he' hlft' hs' =>
                   injection he' with eα eτ
                   subst eα; subst eτ; subst he
                   exact .mutLoanDeadLeft rfl rfl (LftDead.leDead (hΓ.lftDead hdead) hlft')
-                    (ih.2 _ hΓ (Nat.lt_succ_self _) hs')
+                    (ih.2 _ hΓ hΑ (Nat.lt_succ_self _) hs')
               | mutLoanRight he he' hr _ =>
                   injection he' with eα eτ
                   subst eα; subst eτ; subst he
-                  exact ih.2 _ hΓ (Nat.lt_succ_self _)
+                  exact ih.2 _ hΓ hΑ (Nat.lt_succ_self _)
                     (hr.mono (Ctx.Le.kill_dead (hΓ.lftDead hdead)))
               | mutLoanSame he he' hr =>
                   injection he' with eα eτ
                   subst eα; subst eτ; subst he
-                  exact ih.2 _ hΓ (Nat.lt_succ_self _) hr
+                  exact ih.2 _ hΓ hΑ (Nat.lt_succ_self _) hr
               | mutLoanDeadLeft he he' hdead' hs' =>
                   subst he; subst he'
-                  refine .mutLoanDeadLeft rfl rfl hdead' (ihn hΓ ?_ hs')
+                  refine .mutLoanDeadLeft rfl rfl hdead' (ihn hΓ hΑ ?_ hs')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanDeadLeft he he' hdead' hs' =>
                   subst he; subst he'
-                  refine .shrLoanDeadLeft rfl rfl hdead' (ihn hΓ ?_ hs')
+                  refine .shrLoanDeadLeft rfl rfl hdead' (ihn hΓ hΑ ?_ hs')
+                  simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
+              | shrLoanSubsumed he he' hmem₂ hle₂ hs' =>
+                  subst he; subst he'
+                  refine .shrLoanSubsumed rfl rfl hmem₂ hle₂ (ihn hΓ hΑ ?_ hs')
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrowDeadRight he' _ _ _ _ => exact nomatch he'
               | mutBorrow _ he' _ _ _ | shrBorrow _ he' _ _ | shrLoan _ he' _ _
@@ -2726,36 +3142,44 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
               | consAdt _ he' _ _ _ _ _ | adtStruct _ he' _ _ _ _ _ =>
                   exact nomatch he'
     case shrLoanDeadLeft =>
-        intro Γ₁ _ y₁ α τ τ' he₀ he₁ hdead hs ih hwf
+        intro Γ₁ Α₁ _ y₁ α τ τ' he₀ he₁ hdead hs ih hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ (.shrLoan α τ) y₁ := .shrLoanDeadLeft rfl rfl hdead hs
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ (.shrLoan α τ) y₁ := .shrLoanDeadLeft rfl rfl hdead hs
         have ih := ih (Value.WellFormed.shrLoan_iff.mp hwf)
         refine ⟨?_, ?_⟩
-        · intro n Γ' z hΓ hsz g
-          exact .shrLoanDeadLeft rfl rfl (hΓ.lftDead hdead) (ih.1 n hΓ hsz g)
+        · intro n Γ' Α' z hΓ hΑ hsz g
+          exact .shrLoanDeadLeft rfl rfl (hΓ.lftDead hdead) (ih.1 n hΓ hΑ hsz g)
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' w hΓ hsz g
+              intro Γ' Α' w hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | shrLoan he he' hlft' hs' =>
                   injection he' with eα eτ
                   subst eα; subst eτ; subst he
                   exact .shrLoanDeadLeft rfl rfl (LftDead.leDead (hΓ.lftDead hdead) hlft')
-                    (ih.2 _ hΓ (Nat.lt_succ_self _) hs')
+                    (ih.2 _ hΓ hΑ (Nat.lt_succ_self _)
+                      (hs'.retarget_alpha
+                        (AlphaRetarget.same.insert_dead (hΓ.lftDead hdead))))
               | shrLoanRight he he' hr =>
                   injection he' with eα eτ
                   subst eα; subst eτ; subst he
-                  exact ih.2 _ hΓ (Nat.lt_succ_self _) hr
+                  exact ih.2 _ hΓ hΑ (Nat.lt_succ_self _)
+                    (hr.retarget_alpha
+                      (AlphaRetarget.same.insert_dead (hΓ.lftDead hdead)))
               | mutLoanDeadLeft he he' hdead' hs' =>
                   subst he; subst he'
-                  refine .mutLoanDeadLeft rfl rfl hdead' (ihn hΓ ?_ hs')
+                  refine .mutLoanDeadLeft rfl rfl hdead' (ihn hΓ hΑ ?_ hs')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanDeadLeft he he' hdead' hs' =>
                   subst he; subst he'
-                  refine .shrLoanDeadLeft rfl rfl hdead' (ihn hΓ ?_ hs')
+                  refine .shrLoanDeadLeft rfl rfl hdead' (ihn hΓ hΑ ?_ hs')
+                  simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
+              | shrLoanSubsumed he he' hmem₂ hle₂ hs' =>
+                  subst he; subst he'
+                  refine .shrLoanSubsumed rfl rfl hmem₂ hle₂ (ihn hΓ hΑ ?_ hs')
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrowDeadRight he' _ _ _ _ => exact nomatch he'
               | mutBorrow _ he' _ _ _ | shrBorrow _ he' _ _ | mutLoan _ he' _ _
@@ -2768,162 +3192,181 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
               | consAdt _ he' _ _ _ _ _ | adtStruct _ he' _ _ _ _ _ =>
                   exact nomatch he'
     case mutLoanRight =>
-        intro Γ₁ x₀ _ α τ τ' he₀ he₁ hs hforget ih hwf
+        intro Γ₁ Α₁ x₀ _ α τ τ' he₀ he₁ hs hforget ih hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ x₀ (.mutLoan α τ') := .mutLoanRight rfl rfl hs hforget
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ x₀ (.mutLoan α τ') := .mutLoanRight rfl rfl hs hforget
         have ih := ih hwf
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | mutLoan he he' hlft' hs' =>
                   injection he with eα eτ
                   subst eα; subst eτ; subst he'
                   exact .mutLoanRight rfl rfl
-                    (ih.1 _ ((hΓ.kill α).trans (Ctx.Le.kill_le hlft')) (Nat.lt_succ_self _)
-                      (hs'.mono (Ctx.Le.kill_self Γ' _))) (hforget.mono hΓ)
+                    (ih.1 _ ((hΓ.kill α).trans (Ctx.Le.kill_le hlft')) (hΑ.kill _)
+                      (Nat.lt_succ_self _) (hs'.mono (Ctx.Le.kill_self Γ' _)))
+                    ((hforget.mono hΓ).change_alpha_inside)
               | mutLoanDeadLeft he he' hdead hs' =>
                   injection he with eα eτ
                   subst eα; subst eτ; subst he'
-                  exact ih.1 _ ((hΓ.kill α).trans (Ctx.Le.kill_dead hdead))
+                  exact ih.1 _ ((hΓ.kill α).trans (Ctx.Le.kill_dead hdead)) hΑ
                     (Nat.lt_succ_self _) hs'
               | bot he he' hf' hc' =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf' hc'
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf' hc'
               | mutBorrowDeadRight he' hdead' hf' hpc' hc' =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead' hf' hpc' hc'
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead' hf' hpc' hc'
               | shrBorrowDeadRight he' hdead' hf' hc' =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead' hf' hc'
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead' hf' hc'
               | mutLoanRight he he' hr hf' =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf')
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrow he _ _ _ _ | shrBorrow he _ _ _ | shrLoan he _ _ _
-              | tuple he _ _ _ | shrLoanDeadLeft he _ _ _ =>
+              | tuple he _ _ _ | shrLoanDeadLeft he _ _ _
+              | shrLoanSubsumed he _ _ _ _ =>
                   exact nomatch he
               | box he _ _ => exact nomatch he
               | adt he _ _ _ _ _ => exact nomatch he
               | cons he _ _ _ _ => exact nomatch he
               | consAdt he _ _ _ _ _ _ | adtStruct he _ _ _ _ _ _ =>
                   exact nomatch he
-        · intro _ Γ' w hΓ _ g
+        · intro _ Γ' Α' w hΓ hΑ _ g
           exact .mutLoanRight rfl rfl
-            (ih.2 _ (hΓ.kill α) (Nat.lt_succ_self _) (g.mono (Ctx.Le.kill_self Γ' α)))
+            (ih.2 _ (hΓ.kill α) (hΑ.kill α) (Nat.lt_succ_self _)
+              (g.mono (Ctx.Le.kill_self Γ' α)))
             (Forgettable.of_subtype hD ((g.wellFormed_iff hD).mpr hwf) g.toSubtype
-              (hforget.mono hΓ))
+              ((hforget.mono hΓ).change_alpha_inside))
     case mutLoanSame =>
-        intro Γ₁ x₀ _ α τ τ' he₀ he₁ hs ih hwf
+        intro Γ₁ Α₁ x₀ _ α τ τ' he₀ he₁ hs ih hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ x₀ (.mutLoan α τ') := .mutLoanSame rfl rfl hs
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ x₀ (.mutLoan α τ') := .mutLoanSame rfl rfl hs
         have ih := ih hwf
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | mutLoan he he' _ hs' =>
                   injection he with eα eτ
                   subst eα; subst eτ; subst he'
-                  exact .mutLoanSame rfl rfl (ih.1 _ hΓ (Nat.lt_succ_self _) hs')
+                  exact .mutLoanSame rfl rfl (ih.1 _ hΓ hΑ (Nat.lt_succ_self _) hs')
               | mutLoanDeadLeft he he' _ hs' =>
                   injection he with eα eτ
                   subst eα; subst eτ; subst he'
-                  exact ih.1 _ hΓ (Nat.lt_succ_self _) hs'
+                  exact ih.1 _ hΓ hΑ (Nat.lt_succ_self _) hs'
               | bot he he' hf' hc' =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf' hc'
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf' hc'
               | mutBorrowDeadRight he' hdead' hf' hpc' hc' =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead' hf' hpc' hc'
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead' hf' hpc' hc'
               | shrBorrowDeadRight he' hdead' hf' hc' =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead' hf' hc'
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead' hf' hc'
               | mutLoanRight he he' hr hf' =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf')
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrow he _ _ _ _ | shrBorrow he _ _ _ | shrLoan he _ _ _
-              | tuple he _ _ _ | shrLoanDeadLeft he _ _ _ =>
+              | tuple he _ _ _ | shrLoanDeadLeft he _ _ _
+              | shrLoanSubsumed he _ _ _ _ =>
                   exact nomatch he
               | box he _ _ => exact nomatch he
               | adt he _ _ _ _ _ => exact nomatch he
               | cons he _ _ _ _ => exact nomatch he
               | consAdt he _ _ _ _ _ _ | adtStruct he _ _ _ _ _ _ =>
                   exact nomatch he
-        · intro _ Γ' w hΓ _ g
-          exact .mutLoanSame rfl rfl (ih.2 _ hΓ (Nat.lt_succ_self _) g)
+        · intro _ Γ' Α' w hΓ hΑ _ g
+          exact .mutLoanSame rfl rfl (ih.2 _ hΓ hΑ (Nat.lt_succ_self _) g)
     case shrLoanRight =>
-        intro Γ₁ x₀ _ α τ τ' he₀ he₁ hs ih hwf
+        intro Γ₁ Α₁ x₀ _ α τ τ' he₀ he₁ hs ih hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ x₀ (.shrLoan α τ') := .shrLoanRight rfl rfl hs
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ x₀ (.shrLoan α τ') := .shrLoanRight rfl rfl hs
         have ih := ih hwf
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
-              | shrLoan he he' _ hs' =>
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
+              | shrLoan he he' hlft' hs' =>
                   injection he with eα eτ
                   subst eα; subst eτ; subst he'
-                  exact .shrLoanRight rfl rfl (ih.1 _ hΓ (Nat.lt_succ_self _) hs')
-              | shrLoanDeadLeft he he' _ hs' =>
+                  exact .shrLoanRight rfl rfl
+                    (ih.1 _ hΓ (hΑ.insert_le hlft') (Nat.lt_succ_self _) hs')
+              | shrLoanDeadLeft he he' hdead hs' =>
                   injection he with eα eτ
                   subst eα; subst eτ; subst he'
-                  exact ih.1 _ hΓ (Nat.lt_succ_self _) hs'
+                  exact ih.1 _ hΓ (hΑ.insert_dead hdead) (Nat.lt_succ_self _) hs'
+              | shrLoanSubsumed he he' hmem hle' hs' =>
+                  injection he with eα eτ
+                  subst eα; subst eτ; subst he'
+                  exact ih.1 _ hΓ (hΑ.insert_head (Or.inr ⟨_, hmem, hle'⟩))
+                    (Nat.lt_succ_self _) hs'
               | bot he he' hf' hc' =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf' hc'
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf' hc'
               | mutBorrowDeadRight he' hdead' hf' hpc' hc' =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead' hf' hpc' hc'
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead' hf' hpc' hc'
               | shrBorrowDeadRight he' hdead' hf' hc' =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead' hf' hc'
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead' hf' hc'
               | mutLoanRight he he' hr hf' =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf')
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrow he _ _ _ _ | shrBorrow he _ _ _ | mutLoan he _ _ _
               | tuple he _ _ _ | mutLoanDeadLeft he _ _ _ =>
@@ -2933,12 +3376,14 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
               | cons he _ _ _ _ => exact nomatch he
               | consAdt he _ _ _ _ _ _ | adtStruct he _ _ _ _ _ _ =>
                   exact nomatch he
-        · intro _ Γ' w hΓ _ g
-          exact .shrLoanRight rfl rfl (ih.2 _ hΓ (Nat.lt_succ_self _) g)
+        · intro _ Γ' Α' w hΓ hΑ _ g
+          exact .shrLoanRight rfl rfl
+            (ih.2 _ hΓ (hΑ.insert_le (LftLe.refl rfl)) (Nat.lt_succ_self _)
+              (g.mono_alpha (Finset.subset_insert _ _)))
     case cons =>
-        intro Γ₁ _ _ T m αs αs' τs τs' υs υs' he₀ he₁ hadt hlenυ hυ ihadt ihυ hwf
+        intro Γ₁ Α₁ _ _ T m αs αs' τs τs' υs υs' he₀ he₁ hadt hlenυ hυ ihadt ihυ hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ (.cons T m αs τs υs) (.cons T m αs' τs' υs') :=
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ (.cons T m αs τs υs) (.cons T m αs' τs' υs') :=
           .cons rfl rfl hadt hlenυ hυ
         have hwfc := Value.WellFormed.cons_iff.mp hwf
         have ihadt := ihadt hwfc.1
@@ -2947,77 +3392,85 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | cons he he' hadt' hlenυ' hυ' =>
                   injection he with eT em eαs eτs eυs
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he'
-                  exact .cons rfl rfl (ihadt.1 _ hΓ (Nat.lt_succ_self _) hadt') (by omega)
-                    (fun k hk => (ihυ k hk).1 _ hΓ (Nat.lt_succ_self _) (hυ' k (by omega)))
+                  exact .cons rfl rfl (ihadt.1 _ hΓ hΑ (Nat.lt_succ_self _) hadt') (by omega)
+                    (fun k hk => (ihυ k hk).1 _ hΓ hΑ (Nat.lt_succ_self _) (hυ' k (by omega)))
               | consAdt he he' hadt' hm hfields hlenυ' hυ' =>
                   injection he with eT em eαs eτs eυs
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he'
-                  exact .consAdt rfl rfl (ihadt.1 _ hΓ (Nat.lt_succ_self _) hadt') hm hfields
+                  exact .consAdt rfl rfl (ihadt.1 _ hΓ hΑ (Nat.lt_succ_self _) hadt') hm hfields
                     (by omega)
-                    (fun k hk => (ihυ k hk).1 _ hΓ (Nat.lt_succ_self _) (hυ' k (by omega)))
+                    (fun k hk => (ihυ k hk).1 _ hΓ hΑ (Nat.lt_succ_self _) (hυ' k (by omega)))
               | bot he he' hf hc =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf hc
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf hc
               | mutBorrowDeadRight he' hdead hf hpc hc =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hpc hc
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hpc hc
               | shrBorrowDeadRight he' hdead hf hc =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hc
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hc
               | mutLoanRight he he' hr hf =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf)
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrow he _ _ _ _ | shrBorrow he _ _ _ | mutLoan he _ _ _
               | shrLoan he _ _ _ | tuple he _ _ _ | mutLoanDeadLeft he _ _ _
-              | shrLoanDeadLeft he _ _ _ =>
+              | shrLoanDeadLeft he _ _ _
+              | shrLoanSubsumed he _ _ _ _ =>
                   exact nomatch he
               | box he _ _ => exact nomatch he
               | adt he _ _ _ _ _ => exact nomatch he
               | adtStruct he _ _ _ _ _ _ => exact nomatch he
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' w hΓ hsz g
+              intro Γ' Α' w hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | cons he he' hadt' hlenυ' hυ' =>
                   injection he' with eT em eαs eτs eυs
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he
-                  exact .cons rfl rfl (ihadt.2 _ hΓ (Nat.lt_succ_self _) hadt') (by omega)
-                    (fun k hk => (ihυ k (by omega)).2 _ hΓ (Nat.lt_succ_self _) (hυ' k hk))
+                  exact .cons rfl rfl (ihadt.2 _ hΓ hΑ (Nat.lt_succ_self _) hadt') (by omega)
+                    (fun k hk => (ihυ k (by omega)).2 _ hΓ hΑ (Nat.lt_succ_self _) (hυ' k hk))
               | adtStruct he he' hone hadt' hfields hlenυ' hυ' =>
                   injection he' with eT em eαs eτs eυs
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he
-                  exact .adtStruct rfl rfl hone (ihadt.2 _ hΓ (Nat.lt_succ_self _) hadt')
+                  exact .adtStruct rfl rfl hone (ihadt.2 _ hΓ hΑ (Nat.lt_succ_self _) hadt')
                     hfields (by omega)
-                    (fun k hk => (ihυ k (by omega)).2 _ hΓ (Nat.lt_succ_self _) (hυ' k hk))
+                    (fun k hk => (ihυ k (by omega)).2 _ hΓ hΑ (Nat.lt_succ_self _) (hυ' k hk))
               | mutLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
+                  simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
+              | shrLoanSubsumed he he' hmem₂ hle₂ hs' =>
+                  subst he; subst he'
+                  refine .shrLoanSubsumed rfl rfl hmem₂ hle₂ (ihn hΓ hΑ ?_ hs')
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrowDeadRight he' _ _ _ _ => exact nomatch he'
               | mutBorrow _ he' _ _ _ | shrBorrow _ he' _ _ | mutLoan _ he' _ _
@@ -3030,9 +3483,9 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
               | adt _ he' _ _ _ _ => exact nomatch he'
               | consAdt _ he' _ _ _ _ _ => exact nomatch he'
     case adt =>
-        intro Γ₁ _ _ T αs αs' τs τs' he₀ he₁ hlenα hα hlenτ hτ ihτ hwf
+        intro Γ₁ Α₁ _ _ T αs αs' τs τs' he₀ he₁ hlenα hα hlenτ hτ ihτ hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ (.adt T αs τs) (.adt T αs' τs') :=
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ (.adt T αs τs) (.adt T αs' τs') :=
           .adt rfl rfl hlenα hα hlenτ hτ
         have hwfa := Value.WellFormed.adt_iff.mp hwf
         have ih := fun j (hj : j < τs.length) =>
@@ -3053,18 +3506,18 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
             (fun j hj hp _ _ hΓ' h => (hshComp j hj).2.2.1 hp hΓ' h)
         have hdr : SubstHdrTF D Δ Γ₁ (D.lookup T) αs αs' τs τs' :=
           SubstHdrTF.ofPositional hndt hdrsh hlenτ
-            (fun j hj hp _ _ hΓ' h => (ih j hj).2.1 hp hΓ' h)
-            (fun j hj hp _ _ hΓ' h => (ih j hj).2.2.2 hp hΓ' h)
-            (fun j hj hp _ _ hΓ' h => (ih j hj).1 hp hΓ' h)
-            (fun j hj hp _ _ hΓ' h => (ih j hj).2.2.1 hp hΓ' h)
+            (fun j hj hp _ _ _ hΓ' h => (ih j hj).2.1 hp hΓ' h)
+            (fun j hj hp _ _ _ hΓ' h => (ih j hj).2.2.2 hp hΓ' h)
+            (fun j hj hp _ _ _ hΓ' h => (ih j hj).1 hp hΓ' h)
+            (fun j hj hp _ _ _ hΓ' h => (ih j hj).2.2.1 hp hΓ' h)
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | adt he he' hlenα' hα' hlenτ' hτ' =>
                   injection he with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he'
@@ -3076,7 +3529,7 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
                   injection he with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he'; subst hfields'
                   refine .adtStruct rfl rfl hone
-                    (ihn hΓ (sizeOf_adt_lt_cons_tf hsz) hadt') rfl ?_ ?_
+                    (ihn hΓ hΑ (sizeOf_adt_lt_cons_tf hsz) hadt') rfl ?_ ?_
                   · simpa only [TypeDecl.fieldTypes, List.length_map] using hlenυ'
                   · intro k hk
                     have hk' : k < ((D.lookup T).ctor 0).fields.length := by
@@ -3093,41 +3546,45 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
                     simp only [TypeDecl.fieldTypes, List.getElem_map]
               | bot he he' hf hc =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf hc
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf hc
               | mutBorrowDeadRight he' hdead hf hpc hc =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hpc hc
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hpc hc
               | shrBorrowDeadRight he' hdead hf hc =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hc
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hc
               | mutLoanRight he he' hr hf =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf)
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrow he _ _ _ _ | shrBorrow he _ _ _ | mutLoan he _ _ _
               | shrLoan he _ _ _ | tuple he _ _ _ | mutLoanDeadLeft he _ _ _
-              | shrLoanDeadLeft he _ _ _ =>
+              | shrLoanDeadLeft he _ _ _
+              | shrLoanSubsumed he _ _ _ _ =>
                   exact nomatch he
               | box he _ _ => exact nomatch he
               | cons he _ _ _ _ => exact nomatch he
               | consAdt he _ _ _ _ _ _ => exact nomatch he
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' w hΓ hsz g
+              intro Γ' Α' w hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | adt he he' hlenα' hα' hlenτ' hτ' =>
                   injection he' with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he
@@ -3138,7 +3595,7 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
               | consAdt he he' hadt' hm hfields' hlenυ' hυ' =>
                   injection he' with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he; subst hfields'
-                  refine .consAdt rfl rfl (ihn hΓ (sizeOf_adt_lt_cons_tf hsz) hadt') hm
+                  refine .consAdt rfl rfl (ihn hΓ hΑ (sizeOf_adt_lt_cons_tf hsz) hadt') hm
                     rfl ?_ ?_
                   · simpa only [TypeDecl.fieldTypes, List.length_map] using hlenυ'
                   · intro k hk
@@ -3155,11 +3612,15 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
                     simp only [TypeDecl.fieldTypes, List.getElem_map]
               | mutLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
+                  simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
+              | shrLoanSubsumed he he' hmem₂ hle₂ hs' =>
+                  subst he; subst he'
+                  refine .shrLoanSubsumed rfl rfl hmem₂ hle₂ (ihn hΓ hΑ ?_ hs')
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrowDeadRight he' _ _ _ _ => exact nomatch he'
               | mutBorrow _ he' _ _ _ | shrBorrow _ he' _ _ | mutLoan _ he' _ _
@@ -3172,9 +3633,9 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
               | cons _ he' _ _ _ => exact nomatch he'
               | adtStruct _ he' _ _ _ _ _ => exact nomatch he'
     case consAdt =>
-        intro Γ₁ _ _ T m αs αs' τs τs' υs τf he₀ he₁ hadt hm hfields hlenυ hυ ihadt ihυ hwf
+        intro Γ₁ Α₁ _ _ T m αs αs' τs τs' υs τf he₀ he₁ hadt hm hfields hlenυ hυ ihadt ihυ hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ (.cons T m αs τs υs) (.adt T αs' τs') :=
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ (.cons T m αs τs υs) (.adt T αs' τs') :=
           .consAdt rfl rfl hadt hm hfields hlenυ hυ
         have hwfc := Value.WellFormed.cons_iff.mp hwf
         have ihadt := ihadt hwfc.1
@@ -3183,30 +3644,30 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | adt he he' hlenα' hα' hlenτ' hτ' =>
                   injection he with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he'; subst hfields
                   refine .consAdt rfl rfl
-                    (ihadt.1 _ hΓ (Nat.lt_succ_self _) (.adt rfl rfl hlenα' hα' hlenτ' hτ'))
+                    (ihadt.1 _ hΓ hΑ (Nat.lt_succ_self _) (.adt rfl rfl hlenα' hα' hlenτ' hτ'))
                     hm rfl ?_ ?_
                   · simpa only [TypeDecl.fieldTypes, List.length_map] using hlenυ
                   · intro k hk
-                    have hgadt : SubtypeTF D Δ Γ' _ _ :=
+                    have hgadt : SubtypeTF D Δ Γ' ∅ _ _ :=
                       SubtypeTF.adt rfl rfl hlenα' hα' hlenτ' hτ'
                     have hwfm := (hadt.wellFormed_iff hD).mp hwfc.1
                     have hwf1 := Value.WellFormed.adt_iff.mp hwfm
                     have hwf2 := Value.WellFormed.adt_iff.mp ((hgadt.wellFormed_iff hD).mp hwfm)
-                    exact (ihυ k hk).1 _ hΓ (Nat.lt_succ_self _)
-                      (TypeDecl.fieldTypes_subtypeTF (hD.consistent T) (hD.wfVarianceCond T)
+                    exact (ihυ k hk).1 _ hΓ hΑ (Nat.lt_succ_self _)
+                      ((TypeDecl.fieldTypes_subtypeTF (hD.consistent T) (hD.wfVarianceCond T)
                         (hD.wellFormedCtors T)
                         ⟨hD, hwf1.1.2.2, hwf2.1.2.2, hwf1.2, hwf2.2,
                           SubtypeVTF.map_shape hlenτ' hτ'⟩
-                        hlenα' hα' hlenτ' hτ' k (hlenυ ▸ hk))
+                        hlenα' hα' hlenτ' hτ' k (hlenυ ▸ hk)).of_empty_alpha)
               | adtStruct he he' hone hadt' hfields' hlenυ' hυ' =>
                   injection he with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he'
@@ -3214,62 +3675,70 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
                   subst hm0
                   rw [hfields'] at hfields
                   subst hfields
-                  exact .cons rfl rfl (ihadt.1 _ hΓ (Nat.lt_succ_self _) hadt') (by omega)
-                    (fun k hk => (ihυ k hk).1 _ hΓ (Nat.lt_succ_self _) (hυ' k (by omega)))
+                  exact .cons rfl rfl (ihadt.1 _ hΓ hΑ (Nat.lt_succ_self _) hadt') (by omega)
+                    (fun k hk => (ihυ k hk).1 _ hΓ hΑ (Nat.lt_succ_self _) (hυ' k (by omega)))
               | bot he he' hf hc =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf hc
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf hc
               | mutBorrowDeadRight he' hdead hf hpc hc =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hpc hc
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hpc hc
               | shrBorrowDeadRight he' hdead hf hc =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hc
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hc
               | mutLoanRight he he' hr hf =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf)
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrow he _ _ _ _ | shrBorrow he _ _ _ | mutLoan he _ _ _
               | shrLoan he _ _ _ | tuple he _ _ _ | mutLoanDeadLeft he _ _ _
-              | shrLoanDeadLeft he _ _ _ =>
+              | shrLoanDeadLeft he _ _ _
+              | shrLoanSubsumed he _ _ _ _ =>
                   exact nomatch he
               | box he _ _ => exact nomatch he
               | cons he _ _ _ _ => exact nomatch he
               | consAdt he _ _ _ _ _ _ => exact nomatch he
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' w hΓ hsz g
+              intro Γ' Α' w hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | cons he he' hadt' hlenυ' hυ' =>
                   injection he' with eT em eαs eτs eυs
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he
-                  exact .consAdt rfl rfl (ihadt.2 _ hΓ (Nat.lt_succ_self _) hadt') hm hfields
+                  exact .consAdt rfl rfl (ihadt.2 _ hΓ hΑ (Nat.lt_succ_self _) hadt') hm hfields
                     (by omega)
-                    (fun k hk => (ihυ k (by omega)).2 _ hΓ (Nat.lt_succ_self _) (hυ' k hk))
+                    (fun k hk => (ihυ k (by omega)).2 _ hΓ hΑ (Nat.lt_succ_self _) (hυ' k hk))
               | adtStruct he he' hone hadt' hfields' hlenυ' hυ' =>
                   injection he' with eT em eαs eτs eυs
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he
-                  exact ihadt.2 _ hΓ (Nat.lt_succ_self _) hadt'
+                  exact ihadt.2 _ hΓ hΑ (Nat.lt_succ_self _) hadt'
               | mutLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
+                  simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
+              | shrLoanSubsumed he he' hmem₂ hle₂ hs' =>
+                  subst he; subst he'
+                  refine .shrLoanSubsumed rfl rfl hmem₂ hle₂ (ihn hΓ hΑ ?_ hs')
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrowDeadRight he' _ _ _ _ => exact nomatch he'
               | mutBorrow _ he' _ _ _ | shrBorrow _ he' _ _ | mutLoan _ he' _ _
@@ -3282,9 +3751,9 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
               | adt _ he' _ _ _ _ => exact nomatch he'
               | consAdt _ he' _ _ _ _ _ => exact nomatch he'
     case adtStruct =>
-        intro Γ₁ _ _ T αs αs' τs τs' υs τf he₀ he₁ hone hadt hfields hlenυ hυ ihadt ihυ hwf
+        intro Γ₁ Α₁ _ _ T αs αs' τs τs' υs τf he₀ he₁ hone hadt hfields hlenυ hυ ihadt ihυ hwf
         subst he₀; subst he₁
-        have hbase : SubtypeTF D Δ Γ₁ (.adt T αs τs) (.cons T 0 αs' τs' υs) :=
+        have hbase : SubtypeTF D Δ Γ₁ Α₁ (.adt T αs τs) (.cons T 0 αs' τs' υs) :=
           .adtStruct rfl rfl hone hadt hfields hlenυ hυ
         have ihadt := ihadt hwf
         have hτfwf : ∀ k (hk : k < τf.length), τf[k].WellFormed D Δ := by
@@ -3294,78 +3763,82 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
         refine ⟨?_, ?_⟩
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' z hΓ hsz g
+              intro Γ' Α' z hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | cons he he' hadt' hlenυ' hυ' =>
                   injection he with eT em eαs eτs eυs
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he'
-                  exact .adtStruct rfl rfl hone (ihadt.1 _ hΓ (Nat.lt_succ_self _) hadt')
+                  exact .adtStruct rfl rfl hone (ihadt.1 _ hΓ hΑ (Nat.lt_succ_self _) hadt')
                     hfields (by omega)
-                    (fun k hk => (ihυ k hk).1 _ hΓ (Nat.lt_succ_self _) (hυ' k (by omega)))
+                    (fun k hk => (ihυ k hk).1 _ hΓ hΑ (Nat.lt_succ_self _) (hυ' k (by omega)))
               | consAdt he he' hadt' _ _ _ _ =>
                   injection he with eT em eαs eτs eυs
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he'
-                  exact ihadt.1 _ hΓ (Nat.lt_succ_self _) hadt'
+                  exact ihadt.1 _ hΓ hΑ (Nat.lt_succ_self _) hadt'
               | bot he he' hf hc =>
                   subst he; subst he'
-                  exact SubtypeTF.bot_comp hD hwf (hbase.mono hΓ) hf hc
+                  exact SubtypeTF.bot_comp hD hwf ((hbase.mono hΓ).retarget_alpha hΑ) hf hc
               | mutBorrowDeadRight he' hdead hf hpc hc =>
                   subst he'
-                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hpc hc
+                  exact SubtypeTF.mutBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hpc hc
               | shrBorrowDeadRight he' hdead hf hc =>
                   subst he'
-                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf (hbase.mono hΓ) hdead hf hc
+                  exact SubtypeTF.shrBorrowDeadRight_comp hD hwf
+                    ((hbase.mono hΓ).retarget_alpha hΑ) hdead hf hc
               | mutLoanRight he he' hr hf =>
                   subst he; subst he'
                   refine .mutLoanRight rfl rfl
-                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) ?_ hr)
-                    (Forgettable.of_subtype hD hwf (hbase.mono hΓ).toSubtype hf)
+                    (ihn (hΓ.trans (Ctx.Le.kill_self Γ' _)) (hΑ.kill _) ?_ hr)
+                    (Forgettable.of_subtype hD hwf
+                      ((hbase.mono hΓ).retarget_alpha hΑ).toSubtype hf)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | mutLoanSame he he' hr =>
                   subst he; subst he'
-                  refine .mutLoanSame rfl rfl (ihn hΓ ?_ hr)
+                  refine .mutLoanSame rfl rfl (ihn hΓ hΑ ?_ hr)
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanRight he he' hr =>
                   subst he; subst he'
-                  refine .shrLoanRight rfl rfl (ihn hΓ ?_ hr)
+                  refine .shrLoanRight rfl rfl (ihn hΓ (hΑ.insert_right _) ?_ hr)
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrow he _ _ _ _ | shrBorrow he _ _ _ | mutLoan he _ _ _
               | shrLoan he _ _ _ | tuple he _ _ _ | mutLoanDeadLeft he _ _ _
-              | shrLoanDeadLeft he _ _ _ =>
+              | shrLoanDeadLeft he _ _ _
+              | shrLoanSubsumed he _ _ _ _ =>
                   exact nomatch he
               | box he _ _ => exact nomatch he
               | adt he _ _ _ _ _ => exact nomatch he
               | adtStruct he _ _ _ _ _ _ => exact nomatch he
         · intro n
           induction n with
-          | zero => exact fun _ hsz _ => absurd hsz (Nat.not_lt_zero _)
+          | zero => exact fun _ _ hsz _ => absurd hsz (Nat.not_lt_zero _)
           | succ n ihn =>
-              intro Γ' w hΓ hsz g
+              intro Γ' Α' w hΓ hΑ hsz g
               cases g with
-              | refl he => subst he; exact hbase.mono hΓ
+              | refl he => subst he; exact (hbase.mono hΓ).retarget_alpha hΑ
               | adt he he' hlenα' hα' hlenτ' hτ' =>
                   injection he' with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he; subst hfields
                   refine .adtStruct rfl rfl hone
-                    (ihadt.2 _ hΓ (Nat.lt_succ_self _) (.adt rfl rfl hlenα' hα' hlenτ' hτ'))
+                    (ihadt.2 _ hΓ hΑ (Nat.lt_succ_self _) (.adt rfl rfl hlenα' hα' hlenτ' hτ'))
                     rfl ?_ ?_
                   · simpa only [TypeDecl.fieldTypes, List.length_map] using hlenυ
                   · intro k hk
                     refine (ihυ k (by
-                        simpa only [TypeDecl.fieldTypes, List.length_map] using hk)).2 _ hΓ
+                        simpa only [TypeDecl.fieldTypes, List.length_map] using hk)).2 _ hΓ hΑ
                       (Nat.lt_succ_self _) ?_
-                    have hgadt : SubtypeTF D Δ Γ' _ _ :=
+                    have hgadt : SubtypeTF D Δ Γ' ∅ _ _ :=
                       SubtypeTF.adt rfl rfl hlenα' hα' hlenτ' hτ'
                     have hwf1 := Value.WellFormed.adt_iff.mp hwf
                     have hwf2 := Value.WellFormed.adt_iff.mp ((hgadt.wellFormed_iff hD).mpr hwf)
-                    exact TypeDecl.fieldTypes_subtypeTF (hD.consistent T) (hD.wfVarianceCond T)
-                      (hD.wellFormedCtors T)
+                    exact (TypeDecl.fieldTypes_subtypeTF (hD.consistent T)
+                      (hD.wfVarianceCond T) (hD.wellFormedCtors T)
                       ⟨hD, hwf2.1.2.2, hwf1.1.2.2, hwf2.2, hwf1.2,
                         SubtypeVTF.map_shape hlenτ' hτ'⟩
-                      hlenα' hα' hlenτ' hτ' k hk
+                      hlenα' hα' hlenτ' hτ' k hk).of_empty_alpha
               | consAdt he he' hadt' hm hfields' hlenυ' hυ' =>
                   injection he' with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he
@@ -3374,15 +3847,19 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
                   subst hm0
                   rw [hfields] at hfields'
                   subst hfields'
-                  exact .cons rfl rfl (ihadt.2 _ hΓ (Nat.lt_succ_self _) hadt') (by omega)
-                    (fun k hk => (ihυ k (by omega)).2 _ hΓ (Nat.lt_succ_self _) (hυ' k hk))
+                  exact .cons rfl rfl (ihadt.2 _ hΓ hΑ (Nat.lt_succ_self _) hadt') (by omega)
+                    (fun k hk => (ihυ k (by omega)).2 _ hΓ hΑ (Nat.lt_succ_self _) (hυ' k hk))
               | mutLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .mutLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
                   simp only [Value.mutLoan.sizeOf_spec] at hsz; omega
               | shrLoanDeadLeft he he' hdead hs' =>
                   subst he; subst he'
-                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ ?_ hs')
+                  refine .shrLoanDeadLeft rfl rfl hdead (ihn hΓ hΑ ?_ hs')
+                  simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
+              | shrLoanSubsumed he he' hmem₂ hle₂ hs' =>
+                  subst he; subst he'
+                  refine .shrLoanSubsumed rfl rfl hmem₂ hle₂ (ihn hΓ hΑ ?_ hs')
                   simp only [Value.shrLoan.sizeOf_spec] at hsz; omega
               | mutBorrowDeadRight he' _ _ _ _ => exact nomatch he'
               | mutBorrow _ he' _ _ _ | shrBorrow _ he' _ _ | mutLoan _ he' _ _
@@ -3397,8 +3874,8 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
     case covariant =>
         intro _ a b _ ih hwf
         have ih := ih hwf
-        exact ⟨fun _ _ _ hΓ h => ih.1 _ hΓ (Nat.lt_succ_self _) h,
-          fun _ _ _ hΓ h => ih.2 _ hΓ (Nat.lt_succ_self _) h,
+        exact ⟨fun _ _ _ _ hΓ h => ih.1 _ hΓ AlphaRetarget.empty (Nat.lt_succ_self _) h,
+          fun _ _ _ _ hΓ h => ih.2 _ hΓ AlphaRetarget.empty (Nat.lt_succ_self _) h,
           fun hp => absurd hp Variance.contravariant_not_le_covariant,
           fun hp => absurd hp Variance.contravariant_not_le_covariant⟩
     case contravariant =>
@@ -3406,17 +3883,18 @@ private theorem SubtypeTF.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v�
         have ih := ih ((hsub.wellFormed_iff hD).mpr hwf)
         exact ⟨fun hp => absurd hp Variance.covariant_not_le_contravariant,
           fun hp => absurd hp Variance.covariant_not_le_contravariant,
-          fun _ _ _ hΓ h => ih.1 _ hΓ (Nat.lt_succ_self _) h,
-          fun _ _ _ hΓ h => ih.2 _ hΓ (Nat.lt_succ_self _) h⟩
+          fun _ _ _ _ hΓ h => ih.1 _ hΓ AlphaRetarget.empty (Nat.lt_succ_self _) h,
+          fun _ _ _ _ hΓ h => ih.2 _ hΓ AlphaRetarget.empty (Nat.lt_succ_self _) h⟩
     case invariant =>
         intro _ a b hsub _ ih₀ ih₁ hwf
         have ih₁ := ih₁ ((hsub.wellFormed_iff hD).mp hwf)
         have ih₀ := ih₀ hwf
-        exact ⟨fun _ _ _ hΓ h => ih₀.1 _ hΓ (Nat.lt_succ_self _) h,
-          fun _ _ _ hΓ h => ih₀.2 _ hΓ (Nat.lt_succ_self _) h,
-          fun _ _ _ hΓ h => ih₁.1 _ hΓ (Nat.lt_succ_self _) h,
-          fun _ _ _ hΓ h => ih₁.2 _ hΓ (Nat.lt_succ_self _) h⟩
-  exact (key h₀ hw₀).1 (sizeOf v₂ + 1) (Ctx.Le.refl Γ) (Nat.lt_succ_self _) h₁
+        exact ⟨fun _ _ _ _ hΓ h => ih₀.1 _ hΓ AlphaRetarget.empty (Nat.lt_succ_self _) h,
+          fun _ _ _ _ hΓ h => ih₀.2 _ hΓ AlphaRetarget.empty (Nat.lt_succ_self _) h,
+          fun _ _ _ _ hΓ h => ih₁.1 _ hΓ AlphaRetarget.empty (Nat.lt_succ_self _) h,
+          fun _ _ _ _ hΓ h => ih₁.2 _ hΓ AlphaRetarget.empty (Nat.lt_succ_self _) h⟩
+  exact (key h₀ hw₀).1 (sizeOf v₂ + 1) (Ctx.Le.refl Γ) AlphaRetarget.same
+    (Nat.lt_succ_self _) h₁
 
 set_option maxHeartbeats 1000000 in
 /-- **Completeness: every well-formed subtyping normalises to a trans-free one.**
@@ -3426,104 +3904,110 @@ rule but `Subtype-Trans` maps to its `SubtypeTF` twin, threading the source
 well-formedness each premise needs; the `Subtype-Trans` case is discharged by
 the cut-elimination theorem `SubtypeTF.trans`. `Forgettable` premises pass
 through unchanged (motive_3 is trivial), exactly as in `SubtypeTF`. -/
-theorem Subtype.toTransFree {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Subtype.toTransFree {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
     {v₀ v₁ : Value} (hD : D.WellFormed) (hwf : v₀.WellFormed D Δ)
-    (h : Subtype D Δ Γ v₀ v₁) : SubtypeTF D Δ Γ v₀ v₁ := by
+    (h : Subtype D Δ Γ Α v₀ v₁) : SubtypeTF D Δ Γ Α v₀ v₁ := by
   refine Subtype.rec
-    (motive_1 := fun Γ a b _ => a.WellFormed D Δ → SubtypeTF D Δ Γ a b)
+    (motive_1 := fun Γ Α a b _ => a.WellFormed D Δ → SubtypeTF D Δ Γ Α a b)
     (motive_2 := fun Γ q a b _ =>
       a.WellFormed D Δ → b.WellFormed D Δ → SubtypeVTF D Δ Γ q a b)
-    (motive_3 := fun _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    (motive_3 := fun _ _ _ _ _ => True)
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h hwf
-  case refl => intro _ _ _ he₀ _; exact .refl he₀
+  case refl => intro _ _ _ _ he₀ _; exact .refl he₀
   case transRule =>
-      intro _ _ _ _ hs₀ _ ih₀ ih₁ hwa
+      intro _ _ _ _ _ hs₀ _ ih₀ ih₁ hwa
       exact SubtypeTF.trans hD hwa (ih₀ hwa) (ih₁ ((hs₀.wellFormed_iff hD).mp hwa))
   case mutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ he₀ he₁ hle hp _ ihp ihc hwa
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hle hp _ ihp ihc hwa
       subst he₀; subst he₁
       obtain ⟨_, hwfp, hwfc⟩ := Value.WellFormed.mutBorrow_iff.mp hwa
       exact .mutBorrow rfl rfl hle (ihp ((hp.wellFormed_iff hD).mpr hwfp)) (ihc hwfc)
   case shrBorrow =>
-      intro _ _ _ _ _ _ _ he₀ he₁ hle hss _
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hle hss _
       subst he₀; subst he₁
       exact .shrBorrow rfl rfl hle hss
   case mutLoan =>
-      intro _ _ _ _ _ _ _ he₀ he₁ hle _ ih hwa
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hle _ ih hwa
       subst he₀; subst he₁
       exact .mutLoan rfl rfl hle (ih (Value.WellFormed.mutLoan_iff.mp hwa))
   case shrLoan =>
-      intro _ _ _ _ _ _ _ he₀ he₁ hle _ ih hwa
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hle _ ih hwa
       subst he₀; subst he₁
       exact .shrLoan rfl rfl hle (ih (Value.WellFormed.shrLoan_iff.mp hwa))
+  case shrLoanSubsumed =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hmem hle _ ih hwa
+      subst he₀; subst he₁
+      exact .shrLoanSubsumed rfl rfl hmem hle
+        (ih (Value.WellFormed.shrLoan_iff.mp hwa))
   case box =>
-      intro _ _ _ _ _ he₀ he₁ _ ih hwa
+      intro _ _ _ _ _ _ he₀ he₁ _ ih hwa
       subst he₀; subst he₁
       exact .box rfl rfl (ih (Value.WellFormed.box_iff.mp hwa))
   case tuple =>
-      intro _ _ _ τs _ he₀ he₁ hlen _ ih hwa
+      intro _ _ _ _ τs _ he₀ he₁ hlen _ ih hwa
       subst he₀; subst he₁
       exact .tuple rfl rfl hlen
         (fun i hi => ih i hi (Value.WellFormed.tuple_iff.mp hwa τs[i] (List.getElem_mem hi)))
   case bot =>
-      intro _ _ _ _ _ he₀ he₁ hforget hcompat _ _
+      intro _ _ _ _ _ _ he₀ he₁ hforget hcompat _ _
       subst he₀; subst he₁
       exact .bot rfl rfl hforget hcompat
   case mutBorrowDeadRight =>
-      intro _ _ _ _ _ _ he₁ hdead hforget hpc hc _ _
+      intro _ _ _ _ _ _ _ he₁ hdead hforget hpc hc _ _
       subst he₁
       exact .mutBorrowDeadRight rfl hdead hforget hpc hc
   case shrBorrowDeadRight =>
-      intro _ _ _ _ _ he₁ hdead hforget hc _ _
+      intro _ _ _ _ _ _ he₁ hdead hforget hc _ _
       subst he₁
       exact .shrBorrowDeadRight rfl hdead hforget hc
   case mutLoanDeadLeft =>
-      intro _ _ _ _ _ _ he₀ he₁ hdead _ ih hwa
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih hwa
       subst he₀; subst he₁
       exact .mutLoanDeadLeft rfl rfl hdead (ih (Value.WellFormed.mutLoan_iff.mp hwa))
   case shrLoanDeadLeft =>
-      intro _ _ _ _ _ _ he₀ he₁ hdead _ ih hwa
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih hwa
       subst he₀; subst he₁
       exact .shrLoanDeadLeft rfl rfl hdead (ih (Value.WellFormed.shrLoan_iff.mp hwa))
   case mutLoanRight =>
-      intro _ _ _ _ _ _ he₀ he₁ _ hforget ih _ hwa
+      intro _ _ _ _ _ _ _ he₀ he₁ _ hforget ih _ hwa
       subst he₀; subst he₁
       exact .mutLoanRight rfl rfl (ih hwa) hforget
   case mutLoanSame =>
-      intro _ _ _ _ _ _ he₀ he₁ _ ih hwa
+      intro _ _ _ _ _ _ _ he₀ he₁ _ ih hwa
       subst he₀; subst he₁
       exact .mutLoanSame rfl rfl (ih hwa)
   case shrLoanRight =>
-      intro _ _ _ _ _ _ he₀ he₁ _ ih hwa
+      intro _ _ _ _ _ _ _ he₀ he₁ _ ih hwa
       subst he₀; subst he₁
       exact .shrLoanRight rfl rfl (ih hwa)
   case adt =>
-      intro _ _ _ _ αs αs' τs τs' he₀ he₁ hlenα hα hlenτ hτ ihτ hwa
+      intro _ _ _ _ _ αs αs' τs τs' he₀ he₁ hlenα hα hlenτ hτ ihτ hwa
       subst he₀; subst he₁
       have hwb :=
-        ((Subtype.adt (D := D) (Δ := Δ) rfl rfl hlenα hα hlenτ hτ).wellFormed_iff hD).mp hwa
+        ((Subtype.adt (D := D) (Δ := Δ) (Α := ∅) rfl rfl hlenα hα hlenτ hτ).wellFormed_iff hD).mp hwa
       have hwτs := (Value.WellFormed.adt_iff.mp hwa).2
       have hwτs' := (Value.WellFormed.adt_iff.mp hwb).2
       exact .adt rfl rfl hlenα hα hlenτ
         (fun j hj => ihτ j hj (hwτs τs[j] (List.getElem_mem hj))
           (hwτs' τs'[j] (List.getElem_mem (by omega))))
   case cons =>
-      intro _ _ _ _ _ _ _ _ _ υs _ he₀ he₁ _ hlenυ _ ihadt ihυ hwa
+      intro _ _ _ _ _ _ _ _ _ _ υs _ he₀ he₁ _ hlenυ _ ihadt ihυ hwa
       subst he₀; subst he₁
       exact .cons rfl rfl (ihadt (Value.WellFormed.ofCons hwa)) hlenυ
         (fun k hk => ihυ k hk ((Value.WellFormed.cons_iff.mp hwa).2.2 υs[k] (List.getElem_mem hk)))
   case consAdt =>
-      intro _ _ _ _ _ _ _ _ _ υs _ he₀ he₁ _ hn hτf hlenυ _ ihadt ihυ hwa
+      intro _ _ _ _ _ _ _ _ _ _ υs _ he₀ he₁ _ hn hτf hlenυ _ ihadt ihυ hwa
       subst he₀; subst he₁
       exact .consAdt rfl rfl (ihadt (Value.WellFormed.ofCons hwa)) hn hτf hlenυ
         (fun k hk => ihυ k hk ((Value.WellFormed.cons_iff.mp hwa).2.2 υs[k] (List.getElem_mem hk)))
   case adtStruct =>
-      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hone _ hτf hlenυ _ ihadt ihυ hwa
+      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ hone _ hτf hlenυ _ ihadt ihυ hwa
       subst he₀; subst he₁; subst hτf
       exact .adtStruct rfl rfl hone (ihadt hwa) rfl hlenυ
         (fun k hk => ihυ k hk (TypeDecl.fieldTypes_wellFormed hD hwa k hk))

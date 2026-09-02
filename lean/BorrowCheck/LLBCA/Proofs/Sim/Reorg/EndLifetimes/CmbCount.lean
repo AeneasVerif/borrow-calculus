@@ -40,7 +40,7 @@ noncomputable def Value.cmbCount : Value → Nat
   | .cyclicMutBorrow _ _ _ _ v => 1 + v.cmbCount
   | .virtualMutLoan _ _ v _ _ => v.cmbCount
   | .fakeMutLoan _ v => v.cmbCount
-  | .shrLoan _ _ v => v.cmbCount
+  | .shrLoan _ _ _ v => v.cmbCount
   | .shrBorrow _ _ _ _ _ _ => 0
   | .deadShrBorrow _ _ none => 0
   | .deadShrBorrow _ _ (some v) => v.cmbCount
@@ -111,12 +111,12 @@ private theorem Values.cmbCount_chain_le {vl : List Value} (h0 : 0 < vl.length) 
     `.cyclicMutBorrow`, and its source is a `.cyclicMutBorrow` with the *same*
     retained value, so the count is preserved there; every other rule either
     keeps or drops sub-values. -/
-private theorem Subtype.cmbCount_le {Γ : LftCtx} {Λ : Finset LoanId}
-    {v v' : Value} (hsub : Subtype D Δ Γ Λ v v') :
+private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {v v' : Value} (hsub : Subtype D Δ Γ Α Λ v v') :
     v'.cmbCount ≤ v.cmbCount := by
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun _ v v' _ => v'.cmbCount ≤ v.cmbCount)
-    (motive_2 := fun _ _ _ => True)
+    (motive_1 := fun _ _ v v' _ => v'.cmbCount ≤ v.cmbCount)
+    (motive_2 := fun _ _ _ _ => True)
   case refl =>
     intros
     subst_vars
@@ -134,7 +134,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Λ : Finset LoanId}
     subst_vars
     exact Nat.le_refl _
   case deadMutBorrow =>
-    intro _ _ _ _ _ _ _ _ _ v_inner hv hv' _ _ _
+    intro _ _ _ _ _ _ _ _ _ _ v_inner hv hv' _ _ _
     subst_vars
     cases v_inner with
     | none => exact Nat.le_refl _
@@ -144,7 +144,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Λ : Finset LoanId}
     subst_vars
     exact Nat.le_refl _
   case deadShrBorrow =>
-    intro _ _ _ _ _ _ _ v_inner hv hv' _ _
+    intro _ _ _ _ _ _ _ _ v_inner hv hv' _ _
     subst_vars
     cases v_inner with
     | none => exact Nat.le_refl _
@@ -168,7 +168,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Λ : Finset LoanId}
     simp only [Value.cmbCount]
     assumption
   case virtualMutLoanDeadLeft =>
-    intro _ _ _ v_inner _ _ τ_f τ_seq vl hv _ hlen hfirst hlast _ _ ih
+    intro _ _ _ _ v_inner _ _ τ_f τ_seq vl hv _ hlen hfirst hlast _ _ ih
     subst hv
     have h0 : 0 < vl.length := by
       simp only [List.length_cons] at hlen
@@ -200,7 +200,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Λ : Finset LoanId}
     simp only [Value.cmbCount]
     assumption
   case tuple =>
-    intro _ _ _ vs vs' hv hv' hlen _ ih
+    intro _ _ _ _ vs vs' hv hv' hlen _ ih
     subst_vars
     simp only [Value.cmbCount]
     exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
@@ -242,7 +242,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Λ : Finset LoanId}
     simp only [Value.cmbCount]
     assumption
   case adt =>
-    intro _ _ _ _ _ _ _ _ _ _ _ vs vs' hv hv' _ hlen _ _ _ ih
+    intro _ _ _ _ _ _ _ _ _ _ _ _ vs vs' hv hv' _ hlen _ _ _ ih
     subst_vars
     simp only [Value.cmbCount]
     exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)
@@ -264,9 +264,10 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Λ : Finset LoanId}
   case adt => intros; trivial
 
 /-- **W1b** — the same bound along a whole `subtypedValSequence`. -/
-theorem subtypedValSequence.cmbCount_le {Γ : LftCtx} {Λ : Finset LoanId}
+theorem subtypedValSequence.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet}
+    {Λ : Finset LoanId}
     {v v_f : Value} {τs : List BC.Value}
-    (hseq : subtypedValSequence D Δ Γ Λ v τs v_f) :
+    (hseq : subtypedValSequence D Δ Γ Α Λ v τs v_f) :
     v_f.cmbCount ≤ v.cmbCount := by
   induction τs generalizing v Λ with
   | nil =>
@@ -294,7 +295,7 @@ private noncomputable def Value.cmbCountAt
       | .virtualMutLoan _ _ v _ _, .loan => v.cmbCountAt P
       | .fakeMutLoan _ v, .loan => v.cmbCountAt P
       | .bot (some v) _, .bot => v.cmbCountAt P
-      | .shrLoan _ _ v, .loan => v.cmbCountAt P
+      | .shrLoan _ _ _ v, .loan => v.cmbCountAt P
       | .tuple vs, .field i =>
           match vs[i]? with
           | none => none

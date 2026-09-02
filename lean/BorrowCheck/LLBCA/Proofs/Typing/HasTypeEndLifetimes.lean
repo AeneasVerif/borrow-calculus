@@ -72,7 +72,7 @@ private theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       v.EndLifetimes D Alpha v' →
       BC.Value.WellFormed D Δ.toBC v.toBC →
       v.toBC.EndLifetimes D Alpha τ' →
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) v'.toBC τ' := by
+      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v'.toBC τ' := by
   intro v v' τ' hend hwf hbc
   induction hend generalizing τ' with
   | lit hsource hout =>
@@ -224,13 +224,23 @@ private theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           (by simpa only [Value.toBC] using hwf)) hinnerBC)
   | shrLoan hsource hout hinner ih =>
       subst_vars
-      simp only [Value.toBC] at hbc
-      obtain ⟨τ_inner, houtBC, hinnerBC⟩ := hbc.shrLoan_inv
-      rw [houtBC]
-      exact .shrLoan (by simp only [Value.toBC]) rfl
-        (BC.LftLe.toEnded _)
-        (ih (BC.Value.WellFormed.shrLoan_iff.mp
-          (by simpa only [Value.toBC] using hwf)) hinnerBC)
+      rename_i vis ℓ α
+      /- EndValue-SharedLoan preserves the visibility flag, so the source and the
+         ended value take the same ToBc rule; as for a mutable loan, the two
+         rules give different BC images, so the flag has to be split on. -/
+      cases vis with
+      | false =>
+          simp only [Value.toBC] at hbc ⊢
+          exact ih (by simpa only [Value.toBC] using hwf) hbc
+      | true =>
+          simp only [Value.toBC] at hbc
+          obtain ⟨τ_inner, houtBC, hinnerBC⟩ := hbc.shrLoan_inv
+          rw [houtBC]
+          exact .shrLoan (by simp only [Value.toBC]) rfl
+            (BC.LftLe.toEnded _)
+            ((ih (BC.Value.WellFormed.shrLoan_iff.mp
+              (by simpa only [Value.toBC] using hwf))
+              hinnerBC).of_empty_alpha)
   | shrBorrow hsource hout h₀ hb =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -304,7 +314,7 @@ private theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
                   (by simpa only [Value.toBC] using hwf)
       have hlist : ∀ (σs : List BC.Value) (hlenσ : τs.length = σs.length),
           (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Alpha τs[j] σs[j]) →
-          BC.Subtype D Δ.toBC (Γ.killSet Alpha)
+          BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
             (.adt T (BC.endLftArgs Alpha αs) ρs)
             (.adt T (BC.endLftArgs Alpha αs) σs) := fun σs hlenσ hendsσ =>
         ((BC.Value.EndLifetimes.adt rfl rfl hlenτ hendsτ).related hD hwfAdt
@@ -458,23 +468,27 @@ theorem BC.Value.existsEndLifetimes
         .cons rfl rfl hlenτ hendsτ hlenυ hendsυ⟩
 
 /-- LLBCα typing is preserved when an endable lifetime group is ended in the
-    observed BC type. -/
+    observed BC type.
+
+    The typing is stated at `Α = ∅`: `BC.Subtype.endLifetimes`, which transports
+    the underlying BC derivation, is itself only available at `∅`, and nothing
+    relates an enclosing shared loan of `Γ` to one of `Γ.killSet Alpha`. -/
 private theorem HasType.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hD : D.WellFormed)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     {v v' : Value} {τ τ' : BC.Value}
-    (hty : HasType D Δ Γ v τ)
+    (hty : HasType D Δ Γ ∅ v τ)
     (hwf : BC.Value.WellFormed D Δ.toBC v.toBC)
     (hendv : v.EndLifetimes D Alpha v')
     (hend : τ.EndLifetimes D Alpha τ') :
-    HasType D Δ (Γ.killSet Alpha) v' τ' := by
+    HasType D Δ (Γ.killSet Alpha) ∅ v' τ' := by
   obtain ⟨τ_v, hto, hsub⟩ := hty
   obtain ⟨τ'_v, hendτ_v⟩ :=
     BC.Value.existsEndLifetimes Alpha τ_v
   have hendSource : v.toBC.EndLifetimes D Alpha τ'_v := by
     rw [hto.toBC_eq]
     exact hendτ_v
-  have hsubv : BC.Subtype D Δ.toBC (Γ.killSet Alpha) v'.toBC τ'_v :=
+  have hsubv : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v'.toBC τ'_v :=
     hendv.toBCSubtype hD hwf hendSource
   /- `v'.toBC` is well formed because `τ'_v` is an ending of the well-formed
      `v.toBC`, and `hsubv` relates the two. -/

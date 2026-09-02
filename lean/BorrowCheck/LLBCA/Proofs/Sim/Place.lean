@@ -89,8 +89,8 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       Pi = .deref :: Q →
       WriteRead current Q out → WriteRead v Pi out
   | shrLoan : ∀ {v inner out : Value} {Pi Q : PathElems}
-      {ℓ : LoanId} {α : Option Lifetime},
-      v = .shrLoan ℓ α inner → Pi = .loan :: Q →
+      {vis : Bool} {ℓ : LoanId} {α : Option Lifetime},
+      v = .shrLoan vis ℓ α inner → Pi = .loan :: Q →
       WriteRead inner Q out → WriteRead v Pi out
   | fakeMutLoan : ∀ {v inner out : Value} {Pi Q : PathElems}
       {α : Option Lifetime},
@@ -242,7 +242,7 @@ private theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
       rcases hk with rfl | rfl
       · simp at hallow
       · simp at hallow
-  | @enterSharedLoan π π' v v₀ v' ℓ α P k hv hkne _ ih =>
+  | @enterSharedLoan π π' v v₀ v' vis ℓ α P k hv hkne _ ih =>
       intro hk
       rcases hk with rfl | rfl
       · exact (hkne rfl).elim
@@ -544,11 +544,11 @@ theorem writeExists_of_place {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       | base hlook' hread' =>
           obtain ⟨out, hw⟩ := read_write_exists hread' nv
           exact ⟨_, .base hlook' hw rfl⟩
-private theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx}
+private theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {τ_v τ : BC.Value}
     (hD : D.WellFormed) (hwf : BC.Value.WellFormed D Δ.toBC τ_v)
-    (hsub : BC.Subtype D Δ.toBC Γ τ_v τ) :
-    HasType D Δ Γ (.bot none τ_v) (.bot τ) := by
+    (hsub : BC.Subtype D Δ.toBC Γ Α τ_v τ) :
+    HasType D Δ Γ Α (.bot none τ_v) (.bot τ) := by
   refine ⟨.bot τ_v, ToBC.bot rfl rfl, ?_⟩
   exact BC.Subtype.bot rfl rfl (.bot rfl)
     (BC.Compat.symm (BC.Compat.bot rfl (hsub.toCompat hD hwf)))

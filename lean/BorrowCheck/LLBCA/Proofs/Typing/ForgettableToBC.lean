@@ -11,9 +11,10 @@ namespace BorrowCheck.LLBCA
     Needed because `ToBc-MutLoan-Hidden` erases the loan wrapper, leaving only
     that view in the BC image. -/
 private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ : BC.LftCtx} {inside : Bool} {β : Option Lifetime} {τ : BC.Value}
-    (h : BC.Forgettable D Δ Γ inside (.mutLoan β τ)) :
-    BC.Forgettable D Δ Γ inside τ := by
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime}
+    {τ : BC.Value}
+    (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
+    BC.Forgettable D Δ Γ Α inside τ := by
   cases h with
   | var hv => simp at hv
   | box hv => simp at hv
@@ -29,14 +30,14 @@ private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | bot hv => simp at hv
 
 theorem Forgettable.toBC {Δ : TyVarCtx}
-    {Γ : BC.LftCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet}
     {inside : Bool} {v : Value}
-    (hforget : Forgettable D Δ Γ inside v) :
-    BC.Forgettable D Δ.toBC Γ inside v.toBC := by
+    (hforget : Forgettable D Δ Γ Α inside v) :
+    BC.Forgettable D Δ.toBC Γ Α inside v.toBC := by
   apply Forgettable.rec (t := hforget)
-    (motive_1 := fun _ _ _ _ => True)
-    (motive_2 := fun inside v _ =>
-      BC.Forgettable D Δ.toBC Γ inside v.toBC)
+    (motive_1 := fun _ _ _ _ _ => True)
+    (motive_2 := fun Α inside v _ =>
+      BC.Forgettable D Δ.toBC Γ Α inside v.toBC)
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial
@@ -85,7 +86,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       subst_vars
       rename_i inside current ℓ β₀ β τ_p τ_c
         hto hsub hinner ih
-      have ih' : BC.Forgettable D Δ.toBC Γ true τ_c := by
+      have ih' : BC.Forgettable D Δ.toBC Γ ∅ true τ_c := by
         rw [← hto.toBC_eq]
         exact ih
       simp only [Value.toBC]
@@ -141,7 +142,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
          supplies in `Γ`, and its recursive premise is the cyclic rule's own
          `Forgettable τ_c`. -/
       simp only [Value.toBC]
-      exact .mutBorrow rfl (hsub.kill_mono _) hforget
+      exact .mutBorrow rfl (hsub.kill_mono _) hforget.change_alpha_inside
   case virtualMutLoan =>
       intros
       subst_vars
@@ -155,8 +156,19 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case shrLoan =>
       intros
       subst_vars
-      simp only [Value.toBC]
-      exact .shrLoan rfl (by assumption) (by assumption)
+      rename_i vis ℓ β hguard hinner ih
+      cases vis with
+      | true =>
+          /- ToBc-SharedLoan-Visible: BC sees the loan, so `Forgettable-SharedLoan`
+             applies and its side condition is exactly the one the LLBCα rule
+             supplies at `vis = true`. -/
+          simp only [Value.toBC]
+          exact .shrLoan rfl ih (hguard rfl)
+      | false =>
+          /- ToBc-SharedLoan-Hidden: the loan vanishes from the BC view, so
+             forgetting the value is forgetting its payload. -/
+          simp only [Value.toBC]
+          exact ih
   case shrBorrow =>
       intros
       subst_vars
@@ -199,13 +211,13 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
           exact hclause rfl
 
 theorem Forgettable.of_toBC {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {inside : Bool}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
-    (hwf : v.WellFormed D Δ Γ)
+    (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hto : ToBC v τ)
-    (hforget : BC.Forgettable D Δ.toBC Γ inside τ) :
-    Forgettable D Δ Γ inside v := by
+    (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
+    Forgettable D Δ Γ Α inside v := by
   exact transportForgettableBackward hD hwf hto hforget
 
 

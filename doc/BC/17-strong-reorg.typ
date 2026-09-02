@@ -72,7 +72,7 @@ $
   $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::= \
   & #kw("if") thin (alpha^? = emptyset or alpha^? in Alpha) thin #kw("then") \
   & quad (p = + arrow.r.double
-      #jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $#kw("false")$,
+      #jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$,
         $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)) \
   & #kw("else") \
   & quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $overline(p)$, $tau_p$) and \

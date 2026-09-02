@@ -166,17 +166,17 @@ its target's clause supplies `LftDead Γ α`, and `hkill` turns that into
 
 set_option maxHeartbeats 1000000 in
 /-- **Relaxed copyability is preserved by going down a subtyping.** -/
-theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
-    {μ τ : Value} (h : Subtype D Δ Γ μ τ) :
+theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {μ τ : Value} (h : Subtype D Δ Γ Α μ τ) :
     (∀ α : Option Lifetime, LftDead Γ α → Γ.kill α = Γ) →
     τ.CopyableD Γ Δ' → μ.CopyableD Γ Δ' := by
   refine Subtype.rec (t := h)
-    (motive_1 := fun Γ₀ μ τ _ =>
+    (motive_1 := fun Γ₀ _ μ τ _ =>
       (∀ α : Option Lifetime, LftDead Γ₀ α → Γ₀.kill α = Γ₀) →
       τ.CopyableD Γ₀ Δ' → μ.CopyableD Γ₀ Δ')
     (motive_2 := fun _ _ _ _ _ => True)
-    (motive_3 := fun _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box
+    (motive_3 := fun _ _ _ _ _ => True)
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed ?box
     ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft
     ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons
     ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
@@ -219,6 +219,14 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
   case shrLoan =>
       intros
       rename_i he₀ he₁ _ _ ih hkill hc
+      subst he₀; subst he₁
+      exact ih hkill hc
+  case shrLoanSubsumed =>
+      /- The target is the inner type itself, so — exactly as in
+         `Subtype-SharedLoan-Dead-Left` — the source's shared loan is dropped
+         and relaxed copyability of the inner type is all that is needed. -/
+      intros
+      rename_i he₀ he₁ _ _ _ ih hkill hc
       subst he₀; subst he₁
       exact ih hkill hc
   case tuple =>
@@ -354,13 +362,14 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       intros; trivial
 
 /-- **Copyability travels backwards along subtyping between frozen types.** -/
-theorem Subtype.copyable {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
+theorem Subtype.copyable {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
     (hnd : ∀ α : Option Lifetime, LftFrozenOpt Γ α → ¬ LftDead Γ α)
     (hkill : ∀ α : Option Lifetime, LftDead Γ α → Γ.kill α = Γ)
     {μ τ : Value} (hμ : μ.AllFrozen Γ) (hτ : τ.AllFrozen Γ)
-    (h : Subtype D Δ Γ μ τ) (hcopy : Copyable Δ' τ) : Copyable Δ' μ :=
+    (h : Subtype D Δ Γ Α μ τ) (hcopy : Copyable Δ' τ) : Copyable Δ' μ :=
   Value.copyable_of_CopyableD hnd hμ
     (h.copyableD hkill (Value.CopyableD_of_copyable hnd hτ hcopy))
+
 
 end BorrowCheck.BC
 

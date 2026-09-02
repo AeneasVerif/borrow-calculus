@@ -1397,9 +1397,10 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
           fun _ _ _ hΓ h => ih₁.2 _ hΓ (Nat.lt_succ_self _) h⟩
   exact (key h₀ hw₀).1 (sizeOf v₂ + 1) (Ctx.Le.refl Γ) (Nat.lt_succ_self _) h₁
 
-private theorem SharedSubtype.botTrans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ τ_b τ' : Value}
+private theorem SharedSubtype.botTrans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {τ τ_b τ' : Value}
     (hD : D.WellFormed) (hw : τ.WellFormed D Δ)
-    (hleft : Subtype D Δ Γ τ (.bot τ_b))
+    (hleft : Subtype D Δ Γ Α τ (.bot τ_b))
     (hright : SharedSubtype D Δ Γ (.bot τ_b) τ') :
     SharedSubtype D Δ Γ τ τ' :=
   SharedSubtype.trans hD hw

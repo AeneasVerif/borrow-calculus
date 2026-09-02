@@ -272,7 +272,7 @@ def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
 def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   (∀ C, T_d.forget = some C →
     ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.fields,
-      Forgettable D T_d.tyVarCtx T_d.lftCtx C.inside τ) ∧
+      Forgettable D T_d.tyVarCtx T_d.lftCtx ∅ C.inside τ) ∧
   (∀ C, T_d.forget = some C →
     ∀ j (hj : j < T_d.typeVars.length) (inside_j : Bool),
       C.vars[j]? = some (some inside_j) →
@@ -300,7 +300,7 @@ def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
   | .tuple τs => WfEndables D Δ Γ T_d τs
   | .shrBorrow _ _ => True
   | .mutBorrow α τ_p τ_c =>
-      Subtype D Δ (Γ.kill α) τ_c τ_p ∧ WfEndable D Δ Γ T_d τ_c
+      Subtype D Δ (Γ.kill α) ∅ τ_c τ_p ∧ WfEndable D Δ Γ T_d τ_c
   | .box τ => WfEndable D Δ Γ T_d τ
   | .mutLoan _ τ => WfEndable D Δ Γ T_d τ
   | .shrLoan _ τ => WfEndable D Δ Γ T_d τ
@@ -341,7 +341,7 @@ def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
       ∀ C, (D.lookup U).forget = some C →
         ∀ j (hj : j < τs.length) (inside_j : Bool),
           C.vars[j]? = some (some inside_j) →
-          Forgettable D Δ Γ inside_j τs[j]
+          Forgettable D Δ Γ ∅ inside_j τs[j]
   -- as in the reference, the constructor case delegates the declaration checks
   -- to the ADT case (inlined here, so that the recursion stays structural)
   | .cons U _ αs τs υs =>
@@ -359,7 +359,7 @@ def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
       ∀ C, (D.lookup U).forget = some C →
         ∀ j (hj : j < τs.length) (inside_j : Bool),
           C.vars[j]? = some (some inside_j) →
-          Forgettable D Δ Γ inside_j τs[j]) ∧
+          Forgettable D Δ Γ ∅ inside_j τs[j]) ∧
         WfEndables D Δ Γ T_d υs
 
 def WfEndables (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :

@@ -31,10 +31,10 @@ private theorem Read.mutBorrow_root_or_inner
       | field i => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.EndTransform D Δ Γ Λ source target)
+    (h : Value.EndTransform D Δ Γ Α Λ source target)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
     (τ_p : BC.Value) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
@@ -112,17 +112,17 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
   | shrLoanLeft hv hinner => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.EndTransform D Δ Γ Λ source target)
+    (h : Value.EndTransform D Δ Γ ∅ Λ source target)
     (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
     (τ_p : BC.Value)
     (hsourceWf :
-      (Value.mutBorrow ℓ α₀ α τ_p source).WellFormed D Δ Γ)
+      (Value.mutBorrow ℓ α₀ α τ_p source).WellFormed D Δ Γ Α true)
     (htargetWf :
-      (Value.mutBorrow ℓ α₀ α τ_p target).WellFormed D Δ Γ) :
-    Value.EndTransform D Δ Γ Λ
+      (Value.mutBorrow ℓ α₀ α τ_p target).WellFormed D Δ Γ Α true) :
+    Value.EndTransform D Δ Γ Α Λ
       (.mutBorrow ℓ α₀ α τ_p source)
       (.mutBorrow ℓ α₀ α τ_p target) := by
   refine {
@@ -153,7 +153,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     | base hP hout =>
         subst out
         exact ⟨.mutBorrow ℓ α₀ α τ_p target, π,
-          .base hP rfl, fun hwf => ⟨htargetWf,
+          .base hP rfl, fun hwf => ⟨⟨Α, htargetWf⟩,
             fun hview => h.mutBorrow_sharedView hD ℓ α₀ α τ_p
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | derefMutBorrow hv hP hallow hinner =>
@@ -232,26 +232,26 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
         .derefMutBorrow rfl rfl hsource,
         by simpa using htrace⟩
   · constructor
-    intro Q k β inner hread husable
+    intro Q visR k β inner hread husable
     rcases hread.mutBorrow_root_or_inner with
       ⟨hQ, hroot⟩ | ⟨R, rfl, hinner⟩
     · subst Q
       simp at hroot
-    · obtain ⟨R', γ, inner', htarget, hbranches,
+    · obtain ⟨R', visT, γ, inner', htarget, hbranches,
           hle, hview, hplace⟩ :=
         h.sharedLoanTargets.read hinner husable
-      exact ⟨.deref :: R', γ, inner',
+      exact ⟨.deref :: R', visT, γ, inner',
         .derefMutBorrow rfl rfl htarget,
         by simpa using hbranches, hle, hview, hplace⟩
   · constructor
-    intro Q k β inner hread
+    intro Q visR k β inner hread
     rcases hread.mutBorrow_root_or_inner with
       ⟨hQ, hroot⟩ | ⟨R, rfl, hinner⟩
     · subst Q
       simp at hroot
     · rcases h.sharedLoanOriginsOrFresh.read hinner with
-        ⟨R₀, γ, sourceInner, hsource, hbranches⟩ | hfresh
-      · exact Or.inl ⟨.deref :: R₀, γ, sourceInner,
+        ⟨R₀, vis₀, γ, sourceInner, hsource, hbranches⟩ | hfresh
+      · exact Or.inl ⟨.deref :: R₀, vis₀, γ, sourceInner,
           .derefMutBorrow rfl rfl hsource,
           by simpa using hbranches⟩
       · exact Or.inr hfresh
@@ -266,7 +266,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
       exact ⟨.deref :: R₀, γ, σ,
         .derefMutBorrow rfl rfl hsource,
         by simpa using hbranches, hle, hsub⟩
-  · intro huniq Q Q' k β β' inner inner' hread hread'
+  · intro huniq Q Q' visR visR' k β β' inner inner' hread hread'
     rcases hread.mutBorrow_root_or_inner with
       ⟨hQ, hroot⟩ | ⟨R, rfl, hinner⟩
     · subst Q
@@ -276,7 +276,7 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
       · subst Q'
         simp at hroot'
       · have hsourceUnique : source.SharedLoanUnique := by
-          intro S S' j γ γ' v v' hs hs'
+          intro S S' visS visS' j γ γ' v v' hs hs'
           have hpath := huniq
             (.derefMutBorrow rfl rfl hs)
             (.derefMutBorrow rfl rfl hs')

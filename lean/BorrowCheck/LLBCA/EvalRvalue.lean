@@ -108,8 +108,8 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       Moveable D Δ Ω v
   /-- Moveable-SharedLoan -/
   | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_inner : Value}
-      {ℓ : LoanId} {α : Option Lifetime},
-      v = .shrLoan ℓ α v_inner →
+      {vis : Bool} {ℓ : LoanId} {α : Option Lifetime},
+      v = .shrLoan vis ℓ α v_inner →
       α = none →
       Moveable D Δ Ω v_inner →
       Moveable D Δ Ω v
@@ -174,8 +174,8 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       Copy D Δ Γ v v'
   /-- Copy-SharedLoan -/
   | shrLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
-      {ℓ : LoanId} {α : Option Lifetime},
-      v = .shrLoan ℓ α v_inner → Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
+      {vis : Bool} {ℓ : LoanId} {α : Option Lifetime},
+      v = .shrLoan vis ℓ α v_inner → Copy D Δ Γ v_inner v' → Copy D Δ Γ v v'
   | virtualMutLoanSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v' v_inner : Value}
       {α₀ α : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value},
       v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
@@ -216,7 +216,7 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       op = .copy p →
       Place Γ Ω p .immut v π →
       Copy D Δ Γ v v' →
-      Subtype D Δ Γ Ω.loanSet v' v_c →
+      Subtype D Δ Γ ∅ Ω.loanSet v' v_c →
       Ω' = Ω →
       EvalOp D Δ Γ Ω op v_c Ω'
   /-- Op-Literal -/
@@ -317,21 +317,22 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       EnvWrite Ω π (.mutLoan true ℓ α α τ_p []) Ω' →
       v = .mutBorrow ℓ α (some β) τ_p v_c →
       EvalRv D Δ Γ Ω rv v Ω'
-  /-- Rv-SharedBorrow-Fresh. The accessed value is explicitly retargeted to the value stored in
-      the new shared loan; the loan-id set records all identifiers already used by `Ω`. -/
-  | shrBorrowFresh : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' p v_a v_l τ_c π ℓ}
+  /-- Rv-SharedBorrow-Fresh. The accessed value itself is stored in the new shared loan,
+      and the shared subtyping is taken directly from it, exactly as in
+      `Rv-SharedBorrow-Borrow` and `Rv-SharedBorrow-Loan`. To create the loan at a
+      strictly larger value, raise it at the place with `Reorg-Subtype` first. The new
+      loan identifier is fresh for the whole environment (`ℓ ∉ Ω`); since `v_a` is read
+      out of `Ω`, that already gives `ℓ ∉ v_a`. -/
+  | shrBorrowFresh : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' p v_a τ_c π ℓ}
       {α β : Lifetime},
       rv = .shrBorrow p →
       Place Γ Ω p .noShrDeref v_a π →
       LftLive Γ β →
       LftGe Γ α β →
-      Subtype D Δ Γ Ω.loanSet v_a v_l →
-      SharedSubtypeVT D Δ Γ v_l τ_c →
-      Value.AllValidLifetimes Γ v_l →
+      SharedSubtypeVT D Δ Γ v_a τ_c →
       BC.Value.AllValidLifetimes Γ τ_c →
       Ω.FreshLoan ℓ →
-      ℓ ∉ v_l.loanSet →
-      EnvWrite Ω π (.shrLoan ℓ (some α) v_l) Ω' →
+      EnvWrite Ω π (.shrLoan true ℓ (some α) v_a) Ω' →
       v = .shrBorrow ℓ [] β τ_c (some β) τ_c →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-SharedBorrow-Borrow: extend an existing shared borrow by projections `P`. The
@@ -340,10 +341,10 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       shared value it holds, prefixing the borrow's own projections `P_b`. -/
   | shrBorrowBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx}
       {Γ Ω rv v p τ₀ τ v_l v_a τ_c π_b π_l π' ℓ P_b P}
-      {α₀ β : Lifetime} {α α_l : Option Lifetime},
+      {vis_l : Bool} {α₀ β : Lifetime} {α α_l : Option Lifetime},
       rv = .shrBorrow (p ++ .deref :: P) →
       Place Γ Ω p .immut (.shrBorrow ℓ P_b α₀ τ₀ α τ) π_b →
-      EnvRead Ω π_l (.shrLoan ℓ α_l v_l) →
+      EnvRead Ω π_l (.shrLoan vis_l ℓ α_l v_l) →
       LftLive Γ β →
       LftGe Γ α₀ β →
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) v_l (P_b ++ P) (.deref β) v_a π' →
@@ -354,7 +355,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
   /-- Rv-SharedBorrow-Loan: borrow a projection from an existing shared loan. -/
   | shrBorrowLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v p v_l v_a τ_c π π' α β ℓ P},
       rv = .shrBorrow (p ++ P) →
-      Place Γ Ω p .noShrDeref (.shrLoan ℓ (some α) v_l) π →
+      Place Γ Ω p .noShrDeref (.shrLoan true ℓ (some α) v_l) π →
       LftLive Γ β →
       LftGe Γ α β →
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v_l P (.deref β) v_a π' →

@@ -54,30 +54,34 @@ structure SubstHdrT (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl)
       (T_d.lftArg αs' (T_d.lifetimes[l]).name)
   post : ∀ j (hj : j < T_d.typeVars.length),
     .covariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      Subtype D Δ Γ' w (tyDT T_d τs j hj) → Subtype D Δ Γ' w (tyDT T_d τs' j hj)
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      Subtype D Δ Γ' Α w (tyDT T_d τs j hj) →
+      Subtype D Δ Γ' Α w (tyDT T_d τs' j hj)
   postRev : ∀ j (hj : j < T_d.typeVars.length),
     .contravariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      Subtype D Δ Γ' w (tyDT T_d τs' j hj) → Subtype D Δ Γ' w (tyDT T_d τs j hj)
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      Subtype D Δ Γ' Α w (tyDT T_d τs' j hj) →
+      Subtype D Δ Γ' Α w (tyDT T_d τs j hj)
   pre : ∀ j (hj : j < T_d.typeVars.length),
     .covariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      Subtype D Δ Γ' (tyDT T_d τs' j hj) w → Subtype D Δ Γ' (tyDT T_d τs j hj) w
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      Subtype D Δ Γ' Α (tyDT T_d τs' j hj) w →
+      Subtype D Δ Γ' Α (tyDT T_d τs j hj) w
   preRev : ∀ j (hj : j < T_d.typeVars.length),
     .contravariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-      Subtype D Δ Γ' (tyDT T_d τs j hj) w → Subtype D Δ Γ' (tyDT T_d τs' j hj) w
+    ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+      Subtype D Δ Γ' Α (tyDT T_d τs j hj) w →
+      Subtype D Δ Γ' Α (tyDT T_d τs' j hj) w
   forget : ∀ j (hj : j < T_d.typeVars.length),
     .covariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {ins : Bool}, Ctx.Le Γ Γ' →
-      Forgettable D Δ Γ' ins (tyDT T_d τs' j hj) →
-      Forgettable D Δ Γ' ins (tyDT T_d τs j hj)
+    ∀ {Γ' : LftCtx} {Α : LftSet} {ins : Bool}, Ctx.Le Γ Γ' →
+      Forgettable D Δ Γ' Α ins (tyDT T_d τs' j hj) →
+      Forgettable D Δ Γ' Α ins (tyDT T_d τs j hj)
   forgetRev : ∀ j (hj : j < T_d.typeVars.length),
     .contravariant ≤ (T_d.typeVars[j]).variance →
-    ∀ {Γ' : LftCtx} {ins : Bool}, Ctx.Le Γ Γ' →
-      Forgettable D Δ Γ' ins (tyDT T_d τs j hj) →
-      Forgettable D Δ Γ' ins (tyDT T_d τs' j hj)
+    ∀ {Γ' : LftCtx} {Α : LftSet} {ins : Bool}, Ctx.Le Γ Γ' →
+      Forgettable D Δ Γ' Α ins (tyDT T_d τs j hj) →
+      Forgettable D Δ Γ' Α ins (tyDT T_d τs' j hj)
 
 /-- The two argument lists have equal shapes. -/
 private theorem SubstHdrT.shape {Γ : LftCtx} {T_d : TypeDecl}
@@ -145,15 +149,15 @@ private theorem SubstHdrT.varTrans {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {a : String} (hf : WfDeclTy D false p T_d (.var a))
-    {v w : Value} (d : Subtype D Δ Γ' v w) :
+    {Α : LftSet} {v w : Value} (d : Subtype D Δ Γ' Α v w) :
     (.covariant ≤ p → w = (Value.var a).substDecl T_d αs τs →
-       Subtype D Δ Γ' v ((Value.var a).substDecl T_d αs' τs')) ∧
+       Subtype D Δ Γ' Α v ((Value.var a).substDecl T_d αs' τs')) ∧
     (.contravariant ≤ p → w = (Value.var a).substDecl T_d αs' τs' →
-       Subtype D Δ Γ' v ((Value.var a).substDecl T_d αs τs)) ∧
+       Subtype D Δ Γ' Α v ((Value.var a).substDecl T_d αs τs)) ∧
     (.covariant ≤ p → v = (Value.var a).substDecl T_d αs' τs' →
-       Subtype D Δ Γ' ((Value.var a).substDecl T_d αs τs) w) ∧
+       Subtype D Δ Γ' Α ((Value.var a).substDecl T_d αs τs) w) ∧
     (.contravariant ≤ p → v = (Value.var a).substDecl T_d αs τs →
-       Subtype D Δ Γ' ((Value.var a).substDecl T_d αs' τs') w) := by
+       Subtype D Δ Γ' Α ((Value.var a).substDecl T_d αs' τs') w) := by
   cases hf.variance with
   | @var _ _ _ _ _ i hi heq hname hle =>
       injection heq with ha
@@ -174,11 +178,11 @@ private theorem SubstHdrT.varForget {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ')
     {p : Variance} {a : String} (hf : WfDeclTy D false p T_d (.var a))
-    {ins : Bool} {g : Value} (h : Forgettable D Δ Γ' ins g) :
+    {Α : LftSet} {ins : Bool} {g : Value} (h : Forgettable D Δ Γ' Α ins g) :
     (.covariant ≤ p → g = (Value.var a).substDecl T_d αs' τs' →
-       Forgettable D Δ Γ' ins ((Value.var a).substDecl T_d αs τs)) ∧
+       Forgettable D Δ Γ' Α ins ((Value.var a).substDecl T_d αs τs)) ∧
     (.contravariant ≤ p → g = (Value.var a).substDecl T_d αs τs →
-       Forgettable D Δ Γ' ins ((Value.var a).substDecl T_d αs' τs')) := by
+       Forgettable D Δ Γ' Α ins ((Value.var a).substDecl T_d αs' τs')) := by
   cases hf.variance with
   | @var _ _ _ _ _ i hi heq hname hle =>
       injection heq with ha
@@ -252,8 +256,8 @@ private theorem map_getElem_eq {α β : Type} {F : α → β} {l l' : List α}
 /-- A variance-indexed comparison is exactly the two directions the variance
     licenses. -/
 private theorem subtypeV_of_dirs {Γ : LftCtx} {q : Variance} {a b : Value}
-    (hfwd : Variance.covariant ≤ q → Subtype D Δ Γ a b)
-    (hbwd : Variance.contravariant ≤ q → Subtype D Δ Γ b a) :
+    (hfwd : Variance.covariant ≤ q → Subtype D Δ Γ ∅ a b)
+    (hbwd : Variance.contravariant ≤ q → Subtype D Δ Γ ∅ b a) :
     SubtypeV D Δ Γ q a b := by
   cases q with
   | covariant => exact .covariant (hfwd Variance.le_refl)
@@ -277,13 +281,14 @@ private theorem SubstHdrT.eqInst {Γ Γ' : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hD : D.WellFormed) (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs') (hΓ : Ctx.Le Γ Γ') :
     ∀ (n : Nat) {f f₂ : Value}, sizeOf f + sizeOf f₂ < n →
-      ∀ {p p₂ : Variance}, WfDeclTy D false p T_d f → WfDeclTy D false p₂ T_d f₂ →
+      ∀ {p p₂ : Variance} {Α : LftSet},
+      WfDeclTy D false p T_d f → WfDeclTy D false p₂ T_d f₂ →
       ((Variance.covariant ≤ p → Variance.contravariant ≤ p₂ →
           f.substDecl T_d αs' τs' = f₂.substDecl T_d αs' τs' →
-          Subtype D Δ Γ' (f.substDecl T_d αs τs) (f₂.substDecl T_d αs τs)) ∧
+          Subtype D Δ Γ' Α (f.substDecl T_d αs τs) (f₂.substDecl T_d αs τs)) ∧
        (Variance.contravariant ≤ p → Variance.covariant ≤ p₂ →
           f.substDecl T_d αs τs = f₂.substDecl T_d αs τs →
-          Subtype D Δ Γ' (f.substDecl T_d αs' τs') (f₂.substDecl T_d αs' τs'))) := by
+          Subtype D Δ Γ' Α (f.substDecl T_d αs' τs') (f₂.substDecl T_d αs' τs'))) := by
   have hsh : ∀ g : Value,
       (Value.substDecl T_d αs τs g).shape = (Value.substDecl T_d αs' τs' g).shape :=
     Value.shape_substDecl hdr.shape
@@ -291,19 +296,23 @@ private theorem SubstHdrT.eqInst {Γ Γ' : LftCtx} {T_d : TypeDecl}
   induction n with
   | zero => intro f f₂ hn; exact absurd hn (Nat.not_lt_zero _)
   | succ n ih =>
-    intro f f₂ hn p p₂ hf hf₂
+    intro f f₂ hn p p₂ Α hf hf₂
     by_cases hv : ∃ a : String, f = .var a
     · obtain ⟨a, rfl⟩ := hv
       exact ⟨fun hp₁ hp₂ he =>
-          (hdr.varTrans hΓ hf ((hdr.transport hΓ hf₂).of_le hp₂).out_contra).2.2.1 hp₁ he.symm,
+          (hdr.varTrans hΓ hf
+            ((hdr.transport hΓ hf₂).of_le hp₂).out_contra.of_empty_alpha).2.2.1 hp₁ he.symm,
         fun hp₁ hp₂ he =>
-          (hdr.varTrans hΓ hf ((hdr.transport hΓ hf₂).of_le hp₂).out_cov).2.2.2 hp₁ he.symm⟩
+          (hdr.varTrans hΓ hf
+            ((hdr.transport hΓ hf₂).of_le hp₂).out_cov.of_empty_alpha).2.2.2 hp₁ he.symm⟩
     by_cases hv₂ : ∃ b : String, f₂ = .var b
     · obtain ⟨b, rfl⟩ := hv₂
       exact ⟨fun hp₁ hp₂ he =>
-          (hdr.varTrans hΓ hf₂ ((hdr.transport hΓ hf).of_le hp₁).out_cov).2.1 hp₂ he,
+          (hdr.varTrans hΓ hf₂
+            ((hdr.transport hΓ hf).of_le hp₁).out_cov.of_empty_alpha).2.1 hp₂ he,
         fun hp₁ hp₂ he =>
-          (hdr.varTrans hΓ hf₂ ((hdr.transport hΓ hf).of_le hp₁).out_contra).1 hp₂ he⟩
+          (hdr.varTrans hΓ hf₂
+            ((hdr.transport hΓ hf).of_le hp₁).out_contra.of_empty_alpha).1 hp₂ he⟩
     cases f with
     | var a => exact absurd ⟨a, rfl⟩ hv
     | lit l =>
@@ -323,12 +332,12 @@ private theorem SubstHdrT.eqInst {Γ Γ' : LftCtx} {T_d : TypeDecl}
               injection he with heg
               have hwg := hdr.compat (Value.WellFormed.bot_iff.mp hf.wf)
               have hwg₂ := hdr.compat (Value.WellFormed.bot_iff.mp hf₂.wf)
-              exact (SubtypeV.botV ((heg ▸ hwg).trans hwg₂.symm)).out_cov
+              exact (SubtypeV.botV ((heg ▸ hwg).trans hwg₂.symm)).out_cov.of_empty_alpha
             · simp only [Value.substDecl] at he ⊢
               injection he with heg
               have hwg := hdr.compat (Value.WellFormed.bot_iff.mp hf.wf)
               have hwg₂ := hdr.compat (Value.WellFormed.bot_iff.mp hf₂.wf)
-              exact (SubtypeV.botV ((heg ▸ hwg.symm).trans hwg₂)).out_cov
+              exact (SubtypeV.botV ((heg ▸ hwg.symm).trans hwg₂)).out_cov.of_empty_alpha
         | _ => exact ⟨fun _ _ he => by simp [Value.substDecl] at he,
                  fun _ _ he => by simp [Value.substDecl] at he⟩
     | box g =>
@@ -336,7 +345,7 @@ private theorem SubstHdrT.eqInst {Γ Γ' : LftCtx} {T_d : TypeDecl}
         | var b => exact absurd ⟨b, rfl⟩ hv₂
         | box g₂ =>
             simp only [Value.box.sizeOf_spec] at hn
-            have hr := ih (f := g) (f₂ := g₂) (by omega) hf.box_inv hf₂.box_inv
+            have hr := ih (f := g) (f₂ := g₂) (Α := Α) (by omega) hf.box_inv hf₂.box_inv
             refine ⟨fun hp₁ hp₂ he => ?_, fun hp₁ hp₂ he => ?_⟩
             · simp only [Value.substDecl] at he ⊢
               injection he with heg
@@ -590,7 +599,7 @@ private theorem SubstHdrT.eqInst {Γ Γ' : LftCtx} {T_d : TypeDecl}
               subst hU; subst hm
               have hlw : ws.length = ws₂.length := by
                 simpa only [List.length_map] using congrArg List.length hwse
-              have hadt' := (ih hszadt hfa hfa₂).1 hp₁ hp₂
+              have hadt' := (ih (Α := Α) hszadt hfa hfa₂).1 hp₁ hp₂
                 (by simp only [Value.substDecl, hcse, hgse])
               simp only [Value.substDecl] at hadt'
               refine .cons rfl rfl hadt' (by simp only [List.length_map]; omega) ?_
@@ -606,7 +615,7 @@ private theorem SubstHdrT.eqInst {Γ Γ' : LftCtx} {T_d : TypeDecl}
               subst hU; subst hm
               have hlw : ws.length = ws₂.length := by
                 simpa only [List.length_map] using congrArg List.length hwse
-              have hadt' := (ih hszadt hfa hfa₂).2 hp₁ hp₂
+              have hadt' := (ih (Α := Α) hszadt hfa hfa₂).2 hp₁ hp₂
                 (by simp only [Value.substDecl, hcse, hgse])
               simp only [Value.substDecl] at hadt'
               refine .cons rfl rfl hadt' (by simp only [List.length_map]; omega) ?_
@@ -642,12 +651,12 @@ theorem SubstHdrT.ofLft {Γ : LftCtx} {T_d : TypeDecl}
       pre := by intro _ _ _ _ _ _ h; exact h
       preRev := by intro _ _ _ _ _ _ h; exact h }
   lft := hlft
-  post := by intro _ _ _ _ _ _ h; exact h
-  postRev := by intro _ _ _ _ _ _ h; exact h
-  pre := by intro _ _ _ _ _ _ h; exact h
-  preRev := by intro _ _ _ _ _ _ h; exact h
-  forget := by intro _ _ _ _ _ _ h; exact h
-  forgetRev := by intro _ _ _ _ _ _ h; exact h
+  post := by intro _ _ _ _ _ _ _ h; exact h
+  postRev := by intro _ _ _ _ _ _ _ h; exact h
+  pre := by intro _ _ _ _ _ _ _ h; exact h
+  preRev := by intro _ _ _ _ _ _ _ h; exact h
+  forget := by intro _ _ _ _ _ _ _ h; exact h
+  forgetRev := by intro _ _ _ _ _ _ _ h; exact h
 
 /-- **Composing an arbitrary derivation with an ADT header's variance transport,
 at the full subtyping level.**
@@ -664,76 +673,76 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
     {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs')
-    {Γ₀ : LftCtx} {v₀ w₀ : Value} (d : Subtype D Δ Γ₀ v₀ w₀) :
+    {Γ₀ : LftCtx} {Α : LftSet} {v₀ w₀ : Value} (d : Subtype D Δ Γ₀ Α v₀ w₀) :
     Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
       ((.covariant ≤ p → w₀ = f.substDecl T_d αs τs →
-          Subtype D Δ Γ₀ v₀ (f.substDecl T_d αs' τs')) ∧
+          Subtype D Δ Γ₀ Α v₀ (f.substDecl T_d αs' τs')) ∧
        (.contravariant ≤ p → w₀ = f.substDecl T_d αs' τs' →
-          Subtype D Δ Γ₀ v₀ (f.substDecl T_d αs τs)) ∧
+          Subtype D Δ Γ₀ Α v₀ (f.substDecl T_d αs τs)) ∧
        (.covariant ≤ p → v₀ = f.substDecl T_d αs' τs' →
-          Subtype D Δ Γ₀ (f.substDecl T_d αs τs) w₀) ∧
+          Subtype D Δ Γ₀ Α (f.substDecl T_d αs τs) w₀) ∧
        (.contravariant ≤ p → v₀ = f.substDecl T_d αs τs →
-          Subtype D Δ Γ₀ (f.substDecl T_d αs' τs') w₀)) ∧
+          Subtype D Δ Γ₀ Α (f.substDecl T_d αs' τs') w₀)) ∧
       (((.covariant ≤ p → w₀ = f.substDecl T_d αs τs →
-            Subtype D Δ Γ₀ v₀ (f.substDecl T_d αs' τs')) ∧
+            Subtype D Δ Γ₀ Α v₀ (f.substDecl T_d αs' τs')) ∧
          (.contravariant ≤ p → w₀ = f.substDecl T_d αs' τs' →
-            Subtype D Δ Γ₀ v₀ (f.substDecl T_d αs τs)) ∧
+            Subtype D Δ Γ₀ Α v₀ (f.substDecl T_d αs τs)) ∧
          (.covariant ≤ p → v₀ = f.substDecl T_d αs' τs' →
-            Subtype D Δ Γ₀ (f.substDecl T_d αs τs) w₀) ∧
+            Subtype D Δ Γ₀ Α (f.substDecl T_d αs τs) w₀) ∧
          (.contravariant ≤ p → v₀ = f.substDecl T_d αs τs →
-            Subtype D Δ Γ₀ (f.substDecl T_d αs' τs') w₀)) →
+            Subtype D Δ Γ₀ Α (f.substDecl T_d αs' τs') w₀)) →
         ∀ {p₂ : Variance} {f₂ : Value}, WfDeclTy D false p₂ T_d f₂ →
         ((.covariant ≤ p₂ → w₀ = f₂.substDecl T_d αs τs →
-            Subtype D Δ Γ₀ v₀ (f₂.substDecl T_d αs' τs')) ∧
+            Subtype D Δ Γ₀ Α v₀ (f₂.substDecl T_d αs' τs')) ∧
          (.contravariant ≤ p₂ → w₀ = f₂.substDecl T_d αs' τs' →
-            Subtype D Δ Γ₀ v₀ (f₂.substDecl T_d αs τs)) ∧
+            Subtype D Δ Γ₀ Α v₀ (f₂.substDecl T_d αs τs)) ∧
          (.covariant ≤ p₂ → v₀ = f₂.substDecl T_d αs' τs' →
-            Subtype D Δ Γ₀ (f₂.substDecl T_d αs τs) w₀) ∧
+            Subtype D Δ Γ₀ Α (f₂.substDecl T_d αs τs) w₀) ∧
          (.contravariant ≤ p₂ → v₀ = f₂.substDecl T_d αs τs →
-            Subtype D Δ Γ₀ (f₂.substDecl T_d αs' τs') w₀)) →
+            Subtype D Δ Γ₀ Α (f₂.substDecl T_d αs' τs') w₀)) →
         (.covariant ≤ p → .contravariant ≤ p₂ →
            v₀ = f.substDecl T_d αs' τs' → w₀ = f₂.substDecl T_d αs' τs' →
-           Subtype D Δ Γ₀ (f.substDecl T_d αs τs) (f₂.substDecl T_d αs τs)) ∧
+           Subtype D Δ Γ₀ Α (f.substDecl T_d αs τs) (f₂.substDecl T_d αs τs)) ∧
         (.contravariant ≤ p → .covariant ≤ p₂ →
            v₀ = f.substDecl T_d αs τs → w₀ = f₂.substDecl T_d αs τs →
-           Subtype D Δ Γ₀ (f.substDecl T_d αs' τs') (f₂.substDecl T_d αs' τs'))) := by
+           Subtype D Δ Γ₀ Α (f.substDecl T_d αs' τs') (f₂.substDecl T_d αs' τs'))) := by
   have hsh : ∀ g : Value,
       (Value.substDecl T_d αs τs g).shape = (Value.substDecl T_d αs' τs' g).shape :=
     Value.shape_substDecl hdr.shape
   refine Subtype.rec
-    (motive_1 := fun Γ' v w _ =>
+    (motive_1 := fun Γ' Α v w _ =>
       Ctx.Le Γ Γ' → ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
         ((.covariant ≤ p → w = f.substDecl T_d αs τs →
-            Subtype D Δ Γ' v (f.substDecl T_d αs' τs')) ∧
+            Subtype D Δ Γ' Α v (f.substDecl T_d αs' τs')) ∧
          (.contravariant ≤ p → w = f.substDecl T_d αs' τs' →
-            Subtype D Δ Γ' v (f.substDecl T_d αs τs)) ∧
+            Subtype D Δ Γ' Α v (f.substDecl T_d αs τs)) ∧
          (.covariant ≤ p → v = f.substDecl T_d αs' τs' →
-            Subtype D Δ Γ' (f.substDecl T_d αs τs) w) ∧
+            Subtype D Δ Γ' Α (f.substDecl T_d αs τs) w) ∧
          (.contravariant ≤ p → v = f.substDecl T_d αs τs →
-            Subtype D Δ Γ' (f.substDecl T_d αs' τs') w)) ∧
+            Subtype D Δ Γ' Α (f.substDecl T_d αs' τs') w)) ∧
         (((.covariant ≤ p → w = f.substDecl T_d αs τs →
-              Subtype D Δ Γ' v (f.substDecl T_d αs' τs')) ∧
+              Subtype D Δ Γ' Α v (f.substDecl T_d αs' τs')) ∧
            (.contravariant ≤ p → w = f.substDecl T_d αs' τs' →
-              Subtype D Δ Γ' v (f.substDecl T_d αs τs)) ∧
+              Subtype D Δ Γ' Α v (f.substDecl T_d αs τs)) ∧
            (.covariant ≤ p → v = f.substDecl T_d αs' τs' →
-              Subtype D Δ Γ' (f.substDecl T_d αs τs) w) ∧
+              Subtype D Δ Γ' Α (f.substDecl T_d αs τs) w) ∧
            (.contravariant ≤ p → v = f.substDecl T_d αs τs →
-              Subtype D Δ Γ' (f.substDecl T_d αs' τs') w)) →
+              Subtype D Δ Γ' Α (f.substDecl T_d αs' τs') w)) →
           ∀ {p₂ : Variance} {f₂ : Value}, WfDeclTy D false p₂ T_d f₂ →
           ((.covariant ≤ p₂ → w = f₂.substDecl T_d αs τs →
-              Subtype D Δ Γ' v (f₂.substDecl T_d αs' τs')) ∧
+              Subtype D Δ Γ' Α v (f₂.substDecl T_d αs' τs')) ∧
            (.contravariant ≤ p₂ → w = f₂.substDecl T_d αs' τs' →
-              Subtype D Δ Γ' v (f₂.substDecl T_d αs τs)) ∧
+              Subtype D Δ Γ' Α v (f₂.substDecl T_d αs τs)) ∧
            (.covariant ≤ p₂ → v = f₂.substDecl T_d αs' τs' →
-              Subtype D Δ Γ' (f₂.substDecl T_d αs τs) w) ∧
+              Subtype D Δ Γ' Α (f₂.substDecl T_d αs τs) w) ∧
            (.contravariant ≤ p₂ → v = f₂.substDecl T_d αs τs →
-              Subtype D Δ Γ' (f₂.substDecl T_d αs' τs') w)) →
+              Subtype D Δ Γ' Α (f₂.substDecl T_d αs' τs') w)) →
           (.covariant ≤ p → .contravariant ≤ p₂ →
              v = f.substDecl T_d αs' τs' → w = f₂.substDecl T_d αs' τs' →
-             Subtype D Δ Γ' (f.substDecl T_d αs τs) (f₂.substDecl T_d αs τs)) ∧
+             Subtype D Δ Γ' Α (f.substDecl T_d αs τs) (f₂.substDecl T_d αs τs)) ∧
           (.contravariant ≤ p → .covariant ≤ p₂ →
              v = f.substDecl T_d αs τs → w = f₂.substDecl T_d αs τs →
-             Subtype D Δ Γ' (f.substDecl T_d αs' τs') (f₂.substDecl T_d αs' τs'))))
+             Subtype D Δ Γ' Α (f.substDecl T_d αs' τs') (f₂.substDecl T_d αs' τs'))))
     (motive_2 := fun Γ' q a b _ =>
       Ctx.Le Γ Γ' → ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
         ((q ≤ p → b = f.substDecl T_d αs τs →
@@ -767,13 +776,14 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
           (q.reverse ≤ p → q ≤ p₂ →
              a = f.substDecl T_d αs τs → b = f₂.substDecl T_d αs τs →
              SubtypeV D Δ Γ' q (f.substDecl T_d αs' τs') (f₂.substDecl T_d αs' τs'))))
-    (motive_3 := fun Γ' ins g _ =>
+    (motive_3 := fun Γ' Α ins g _ =>
       Ctx.Le Γ Γ' → ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
         (.covariant ≤ p → g = f.substDecl T_d αs' τs' →
-           Forgettable D Δ Γ' ins (f.substDecl T_d αs τs)) ∧
+           Forgettable D Δ Γ' Α ins (f.substDecl T_d αs τs)) ∧
         (.contravariant ≤ p → g = f.substDecl T_d αs τs →
-           Forgettable D Δ Γ' ins (f.substDecl T_d αs' τs')))
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+           Forgettable D Δ Γ' Α ins (f.substDecl T_d αs' τs')))
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
@@ -783,7 +793,7 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
   case transRule =>
       /- The transported halves compose with the *untransported* other half:
          only one endpoint of each premise has to be an instantiation. -/
-      intro Γ' _ _ _ d₀ d₁ ih₀ ih₁ hΓ p f hf
+      intro Γ' _ _ _ _ d₀ d₁ ih₀ ih₁ hΓ p f hf
       refine ⟨⟨fun hp he => .transRule d₀ ((ih₁ hΓ hf).1.1 hp he),
           fun hp he => .transRule d₀ ((ih₁ hΓ hf).1.2.1 hp he),
           fun hp he => .transRule ((ih₀ hΓ hf).1.2.2.1 hp he) d₁,
@@ -794,13 +804,13 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
         fun hp hp₂ he₀ he₁ =>
           .transRule ((ih₀ hΓ hf).1.2.2.2 hp he₀) ((ih₁ hΓ hf₂).1.1 hp₂ he₁)⟩
   case refl =>
-      intro Γ' v w he₀ hΓ p f hf
+      intro Γ' _ v w he₀ hΓ p f hf
       subst he₀
       refine ⟨?_, ?_⟩
-      exact ⟨fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_cov,
-        fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_contra,
-        fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_cov,
-        fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_contra⟩
+      exact ⟨fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_cov.of_empty_alpha,
+        fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_contra.of_empty_alpha,
+        fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_cov.of_empty_alpha,
+        fun hp he => he ▸ ((hdr.transport hΓ hf).of_le hp).out_contra.of_empty_alpha⟩
       intro _ p₂ f₂ hf₂ _
       exact ⟨fun hp₁ hp₂ he₁ he₂ =>
           (hdr.eqInst hD hΓ (sizeOf f + sizeOf f₂ + 1) (by omega) hf hf₂).1 hp₁ hp₂
@@ -809,8 +819,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
           (hdr.eqInst hD hΓ (sizeOf f + sizeOf f₂ + 1) (by omega) hf hf₂).2 hp₁ hp₂
             (he₁.symm.trans he₂)⟩
   case mutBorrow =>
-      intro Γ' v w α β τp τ'p τc τ'c he0 he1 hle hprom hcur ihp ihc hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .mutBorrow he0 he1 hle hprom hcur
+      intro Γ' Α₀ v w α β τp τ'p τc τ'c he0 he1 hle hprom hcur ihp ihc hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .mutBorrow he0 he1 hle hprom hcur
       subst he0; subst he1
       refine ⟨?_, ?_⟩
       cases f with
@@ -896,8 +906,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
             | _ => simp [Value.substDecl] at he₂
         | _ => simp [Value.substDecl] at he₁
   case shrBorrow =>
-      intro Γ' v w α β τ τ' he0 he1 hle hss hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .shrBorrow he0 he1 hle hss
+      intro Γ' Α₀ v w α β τ τ' he0 he1 hle hss hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .shrBorrow he0 he1 hle hss
       subst he0; subst he1
       refine ⟨?_, ?_⟩
       cases f with
@@ -973,8 +983,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
             | _ => simp [Value.substDecl] at he₂
         | _ => simp [Value.substDecl] at he₁
   case mutLoan =>
-      intro Γ' v w α β τ τ' he0 he1 hle hs ih hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .mutLoan he0 he1 hle hs
+      intro Γ' Α₀ v w α β τ τ' he0 he1 hle hs ih hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .mutLoan he0 he1 hle hs
       subst he0; subst he1
       refine ⟨?_, ?_⟩
       cases f with
@@ -1047,8 +1057,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
             | _ => simp [Value.substDecl] at he₂
         | _ => simp [Value.substDecl] at he₁
   case shrLoan =>
-      intro Γ' v w α β τ τ' he0 he1 hle hs ih hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .shrLoan he0 he1 hle hs
+      intro Γ' Α₀ v w α β τ τ' he0 he1 hle hs ih hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .shrLoan he0 he1 hle hs
       subst he0; subst he1
       refine ⟨?_, ?_⟩
       cases f with
@@ -1065,9 +1075,11 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
           simp only [Value.substDecl, Option.bind_some]
           refine ⟨fun hp he => ?_, fun hp he => ?_, fun hp he => ?_, fun hp he => ?_⟩
           · injection he with hβ hge
-            exact .shrLoan rfl rfl (LftLe.trans (hβ ▸ hle) (hfwd hp)) ((ih hΓ hg).1.1 hp hge)
+            exact .shrLoan rfl rfl (LftLe.trans (hβ ▸ hle) (hfwd hp))
+              (((ih hΓ hg).1.1 hp hge).relax_insert (LftLe.trans (LftLe.refl hβ) (hfwd hp)))
           · injection he with hβ hge
-            exact .shrLoan rfl rfl (LftLe.trans (hβ ▸ hle) (hbwd hp)) ((ih hΓ hg).1.2.1 hp hge)
+            exact .shrLoan rfl rfl (LftLe.trans (hβ ▸ hle) (hbwd hp))
+              (((ih hΓ hg).1.2.1 hp hge).relax_insert (LftLe.trans (LftLe.refl hβ) (hbwd hp)))
           · injection he with hα hge
             exact .shrLoan rfl rfl (LftLe.trans (hfwd hp) (hα ▸ hle)) ((ih hΓ hg).1.2.2.1 hp hge)
           · injection he with hα hge
@@ -1097,7 +1109,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
                     (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp₁) hq))
                     (LftLe.trans hle
                       (hdr.lftAt hΓ hi₂ (Variance.le_trans (Variance.reverse_le_reverse hp₂) hq₂))))
-                  (((ih hΓ hg).2 (ih hΓ hg).1 hg₂ (ih hΓ hg₂).1).1 hp₁ hp₂ hτ hτ')
+                  ((((ih hΓ hg).2 (ih hΓ hg).1 hg₂ (ih hΓ hg₂).1).1 hp₁ hp₂ hτ hτ').relax_insert
+                    (hdr.lftAt hΓ hi₂ (Variance.le_trans (Variance.reverse_le_reverse hp₂) hq₂)))
             | _ => simp [Value.substDecl] at he₂
         | _ => simp [Value.substDecl] at he₁
       · cases f with
@@ -1117,12 +1130,76 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
                     (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp₁) hq))
                     (LftLe.trans hle
                       (hdr.lftAt hΓ hi₂ (Variance.le_trans (Variance.reverse_le_reverse hp₂) hq₂))))
-                  (((ih hΓ hg).2 (ih hΓ hg).1 hg₂ (ih hΓ hg₂).1).2 hp₁ hp₂ hτ hτ')
+                  ((((ih hΓ hg).2 (ih hΓ hg).1 hg₂ (ih hΓ hg₂).1).2 hp₁ hp₂ hτ hτ').relax_insert
+                    (hdr.lftAt hΓ hi₂ (Variance.le_trans (Variance.reverse_le_reverse hp₂) hq₂)))
             | _ => simp [Value.substDecl] at he₂
         | _ => simp [Value.substDecl] at he₁
+  case shrLoanSubsumed =>
+      /- The target is the inner type itself, so — exactly as in
+         `Subtype-SharedLoan-Dead-Left` — the source keeps its shared loan and
+         `Subtype-SharedLoan-Subsumed` is re-applied at the transported source
+         lifetime, which is still below the same witness `β? ∈ Α`. -/
+      intro Γ' Α₀ v w α β τ τ' he0 he1 hmem hle hs ih hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .shrLoanSubsumed he0 he1 hmem hle hs
+      subst he0; subst he1
+      refine ⟨?_, ?_⟩
+      refine ⟨fun hp he => .shrLoanSubsumed rfl rfl hmem hle ((ih hΓ hf).1.1 hp he),
+        fun hp he => .shrLoanSubsumed rfl rfl hmem hle ((ih hΓ hf).1.2.1 hp he), ?_, ?_⟩
+      · intro hp he
+        cases f with
+        | shrLoan γ g =>
+            obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
+            simp only [Value.substDecl, Option.bind_some] at he ⊢
+            injection he with hα hτ
+            exact .shrLoanSubsumed rfl rfl hmem
+              (LftLe.trans
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))
+                (hα ▸ hle))
+              ((ih hΓ hg).1.2.2.1 hp hτ)
+        | var a => exact (hdr.varTrans hΓ hf d).2.2.1 hp he
+        | _ => simp [Value.substDecl] at he
+      · intro hp he
+        cases f with
+        | shrLoan γ g =>
+            obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
+            simp only [Value.substDecl, Option.bind_some] at he ⊢
+            injection he with hα hτ
+            exact .shrLoanSubsumed rfl rfl hmem
+              (LftLe.trans
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))
+                (hα ▸ hle))
+              ((ih hΓ hg).1.2.2.2 hp hτ)
+        | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he
+        | _ => simp [Value.substDecl] at he
+      intro _ p₂ f₂ hf₂ hone₂
+      refine ⟨fun hp₁ hp₂ he₁ he₂ => ?_, fun hp₁ hp₂ he₁ he₂ => ?_⟩
+      · cases f with
+        | var a => exact (hdr.varTrans hΓ hf (hone₂.2.1 hp₂ he₂)).2.2.1 hp₁ he₁
+        | shrLoan γ g =>
+            obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
+            simp only [Value.substDecl, Option.bind_some] at he₁ ⊢
+            injection he₁ with hα hτ
+            exact .shrLoanSubsumed rfl rfl hmem
+              (LftLe.trans
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp₁) hq))
+                (hα ▸ hle))
+              (((ih hΓ hg).2 (ih hΓ hg).1 hf₂ (ih hΓ hf₂).1).1 hp₁ hp₂ hτ he₂)
+        | _ => simp [Value.substDecl] at he₁
+      · cases f with
+        | var a => exact (hdr.varTrans hΓ hf (hone₂.1 hp₂ he₂)).2.2.2 hp₁ he₁
+        | shrLoan γ g =>
+            obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
+            simp only [Value.substDecl, Option.bind_some] at he₁ ⊢
+            injection he₁ with hα hτ
+            exact .shrLoanSubsumed rfl rfl hmem
+              (LftLe.trans
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp₁) hq))
+                (hα ▸ hle))
+              (((ih hΓ hg).2 (ih hΓ hg).1 hf₂ (ih hΓ hf₂).1).2 hp₁ hp₂ hτ he₂)
+        | _ => simp [Value.substDecl] at he₁
   case box =>
-      intro Γ' v w τ τ' he0 he1 hs ih hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .box he0 he1 hs
+      intro Γ' Α₀ v w τ τ' he0 he1 hs ih hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .box he0 he1 hs
       subst he0; subst he1
       refine ⟨?_, ?_⟩
       cases f with
@@ -1166,8 +1243,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
             | _ => simp [Value.substDecl] at he₂
         | _ => simp [Value.substDecl] at he₁
   case tuple =>
-      intro Γ' v w as bs he0 he1 hlen hss ih hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .tuple he0 he1 hlen hss
+      intro Γ' Α₀ v w as bs he0 he1 hlen hss ih hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .tuple he0 he1 hlen hss
       subst he0; subst he1
       refine ⟨?_, ?_⟩
       cases f with
@@ -1271,8 +1348,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
             | _ => simp [Value.substDecl] at he₂
         | _ => simp [Value.substDecl] at he₁
   case bot =>
-      intro Γ' v w τ τb he0 he1 hforget hcompat ihfg hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .bot he0 he1 hforget hcompat
+      intro Γ' Α₀ v w τ τb he0 he1 hforget hcompat ihfg hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .bot he0 he1 hforget hcompat
       subst he0; subst he1
       refine ⟨?_, ?_⟩
       refine ⟨?_, ?_,
@@ -1321,8 +1398,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
                 (Compat.trans (he₁ ▸ hcompat) (hdr.compat hf.wf)))
         | _ => simp [Value.substDecl] at he₂
   case mutBorrowDeadRight =>
-      intro Γ' v w α τp τc he1 hd hforget hpc hc ihfg hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .mutBorrowDeadRight he1 hd hforget hpc hc
+      intro Γ' Α₀ v w α τp τc he1 hd hforget hpc hc ihfg hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .mutBorrowDeadRight he1 hd hforget hpc hc
       subst he1
       refine ⟨?_, ?_⟩
       refine ⟨?_, ?_,
@@ -1397,8 +1474,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
                 (Compat.trans hpc (hdr.compat (Value.WellFormed.mutBorrow_iff.mp hf₂.wf).2.2))) hcv
         | _ => simp [Value.substDecl] at he₂
   case shrBorrowDeadRight =>
-      intro Γ' v w α τ he1 hd hforget hc ihfg hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .shrBorrowDeadRight he1 hd hforget hc
+      intro Γ' Α₀ v w α τ he1 hd hforget hc ihfg hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .shrBorrowDeadRight he1 hd hforget hc
       subst he1
       refine ⟨?_, ?_⟩
       refine ⟨?_, ?_,
@@ -1461,8 +1538,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
               ((ihfg hΓ hf).2 hp₁ rfl) hcv
         | _ => simp [Value.substDecl] at he₂
   case mutLoanDeadLeft =>
-      intro Γ' v w α τ τ' he0 he1 hd hs ih hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .mutLoanDeadLeft he0 he1 hd hs
+      intro Γ' Α₀ v w α τ τ' he0 he1 hd hs ih hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .mutLoanDeadLeft he0 he1 hd hs
       subst he0; subst he1
       refine ⟨?_, ?_⟩
       refine ⟨fun hp he => .mutLoanDeadLeft rfl rfl hd ((ih hΓ hf).1.1 hp he),
@@ -1516,8 +1593,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
               (((ih hΓ hg).2 (ih hΓ hg).1 hf₂ (ih hΓ hf₂).1).2 hp₁ hp₂ hτ he₂)
         | _ => simp [Value.substDecl] at he₁
   case shrLoanDeadLeft =>
-      intro Γ' v w α τ τ' he0 he1 hd hs ih hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .shrLoanDeadLeft he0 he1 hd hs
+      intro Γ' Α₀ v w α τ τ' he0 he1 hd hs ih hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .shrLoanDeadLeft he0 he1 hd hs
       subst he0; subst he1
       refine ⟨?_, ?_⟩
       refine ⟨fun hp he => .shrLoanDeadLeft rfl rfl hd ((ih hΓ hf).1.1 hp he),
@@ -1571,8 +1648,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
               (((ih hΓ hg).2 (ih hΓ hg).1 hf₂ (ih hΓ hf₂).1).2 hp₁ hp₂ hτ he₂)
         | _ => simp [Value.substDecl] at he₁
   case mutLoanRight =>
-      intro Γ' v w α τ τ' he0 he1 hs hforget ih ihfg hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .mutLoanRight he0 he1 hs hforget
+      intro Γ' Α₀ v w α τ τ' he0 he1 hs hforget ih ihfg hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .mutLoanRight he0 he1 hs hforget
       subst he0; subst he1
       have hkill : Ctx.Le Γ (Γ'.kill α) := Ctx.Le.trans hΓ (Ctx.Le.kill_self Γ' α)
       refine ⟨?_, ?_⟩
@@ -1636,8 +1713,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
               ((ihfg hΓ hf).2 hp₁ he₁)
         | _ => simp [Value.substDecl] at he₂
   case mutLoanSame =>
-      intro Γ' v w α τ τ' he0 he1 hs ih hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .mutLoanSame he0 he1 hs
+      intro Γ' Α₀ v w α τ τ' he0 he1 hs ih hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .mutLoanSame he0 he1 hs
       subst he0; subst he1
       refine ⟨?_, ?_⟩
       refine ⟨?_, ?_,
@@ -1682,8 +1759,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
               (((ih hΓ hf).2 (ih hΓ hf).1 hg₂ (ih hΓ hg₂).1).2 hp₁ hp₂ he₁ hτ')
         | _ => simp [Value.substDecl] at he₂
   case shrLoanRight =>
-      intro Γ' v w α τ τ' he0 he1 hs ih hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .shrLoanRight he0 he1 hs
+      intro Γ' Α₀ v w α τ τ' he0 he1 hs ih hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .shrLoanRight he0 he1 hs
       subst he0; subst he1
       refine ⟨?_, ?_⟩
       refine ⟨?_, ?_,
@@ -1694,8 +1771,10 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
         | shrLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
             simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with _ hτ'
-            exact .shrLoanRight rfl rfl ((ih hΓ hg).1.1 hp hτ')
+            injection he with hα' hτ'
+            exact .shrLoanRight rfl rfl
+              (((ih hΓ hg).1.1 hp hτ').relax_insert (LftLe.trans (LftLe.refl hα')
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
         | var a => exact (hdr.varTrans hΓ hf d).1 hp he
         | _ => simp [Value.substDecl] at he
       · intro hp he
@@ -1703,8 +1782,10 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
         | shrLoan γ g =>
             obtain ⟨i, hi, rfl, hq, hg⟩ := hf.shrLoanRegular_inv
             simp only [Value.substDecl, Option.bind_some] at he ⊢
-            injection he with _ hτ'
-            exact .shrLoanRight rfl rfl ((ih hΓ hg).1.2.1 hp hτ')
+            injection he with hα' hτ'
+            exact .shrLoanRight rfl rfl
+              (((ih hΓ hg).1.2.1 hp hτ').relax_insert (LftLe.trans (LftLe.refl hα')
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he
         | _ => simp [Value.substDecl] at he
       intro hone p₂ f₂ hf₂ hone₂
@@ -1712,24 +1793,28 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
       · cases f₂ with
         | var b => exact (hdr.varTrans hΓ hf₂ (hone.2.2.1 hp₁ he₁)).2.1 hp₂ he₂
         | shrLoan δ g₂ =>
-            obtain ⟨_, _, _, _, hg₂⟩ := hf₂.shrLoanRegular_inv
-            simp only [Value.substDecl] at he₂ ⊢
-            injection he₂ with _ hτ'
+            obtain ⟨i₂, hi₂, rfl, hq₂, hg₂⟩ := hf₂.shrLoanRegular_inv
+            simp only [Value.substDecl, Option.bind_some] at he₂ ⊢
+            injection he₂ with hα' hτ'
             exact .shrLoanRight rfl rfl
-              (((ih hΓ hf).2 (ih hΓ hf).1 hg₂ (ih hΓ hg₂).1).1 hp₁ hp₂ he₁ hτ')
+              ((((ih hΓ hf).2 (ih hΓ hf).1 hg₂ (ih hΓ hg₂).1).1 hp₁ hp₂ he₁ hτ').relax_insert
+                (LftLe.trans (LftLe.refl hα')
+                  (hdr.lftAt hΓ hi₂ (Variance.le_trans (Variance.reverse_le_reverse hp₂) hq₂))))
         | _ => simp [Value.substDecl] at he₂
       · cases f₂ with
         | var b => exact (hdr.varTrans hΓ hf₂ (hone.2.2.2 hp₁ he₁)).1 hp₂ he₂
         | shrLoan δ g₂ =>
-            obtain ⟨_, _, _, _, hg₂⟩ := hf₂.shrLoanRegular_inv
-            simp only [Value.substDecl] at he₂ ⊢
-            injection he₂ with _ hτ'
+            obtain ⟨i₂, hi₂, rfl, hq₂, hg₂⟩ := hf₂.shrLoanRegular_inv
+            simp only [Value.substDecl, Option.bind_some] at he₂ ⊢
+            injection he₂ with hα' hτ'
             exact .shrLoanRight rfl rfl
-              (((ih hΓ hf).2 (ih hΓ hf).1 hg₂ (ih hΓ hg₂).1).2 hp₁ hp₂ he₁ hτ')
+              ((((ih hΓ hf).2 (ih hΓ hf).1 hg₂ (ih hΓ hg₂).1).2 hp₁ hp₂ he₁ hτ').relax_insert
+                (LftLe.trans (LftLe.refl hα')
+                  (hdr.lftAt hΓ hi₂ (Variance.le_trans (Variance.reverse_le_reverse hp₂) hq₂))))
         | _ => simp [Value.substDecl] at he₂
   case adt =>
-      intro Γ' v w U bs bs' σs σs' he0 he1 hlenb hlft hlenσ hsv ihv hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .adt he0 he1 hlenb hlft hlenσ hsv
+      intro Γ' Α₀ v w U bs bs' σs σs' he0 he1 hlenb hlft hlenσ hsv ihv hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .adt he0 he1 hlenb hlft hlenσ hsv
       subst he0; subst he1
       refine ⟨?_, ?_⟩
       cases f with
@@ -1900,8 +1985,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
             | _ => simp [Value.substDecl] at he₂
         | _ => simp [Value.substDecl] at he₁
   case cons =>
-      intro Γ' v w U n bs bs' σs σs' us us' he0 he1 hadtp hlenu hus ihadt ihus hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .cons he0 he1 hadtp hlenu hus
+      intro Γ' Α₀ v w U n bs bs' σs σs' us us' he0 he1 hadtp hlenu hus ihadt ihus hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .cons he0 he1 hadtp hlenu hus
       subst he0; subst he1
       refine ⟨?_, ?_⟩
       cases f with
@@ -2023,8 +2108,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
             | _ => simp [Value.substDecl] at he₂
         | _ => simp [Value.substDecl] at he₁
   case consAdt =>
-      intro Γ' v w U n bs bs' σs σs' us tf he0 he1 hadtp hn htf hlenu hus ihadt ihus hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .consAdt he0 he1 hadtp hn htf hlenu hus
+      intro Γ' Α₀ v w U n bs bs' σs σs' us tf he0 he1 hadtp hn htf hlenu hus ihadt ihus hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .consAdt he0 he1 hadtp hn htf hlenu hus
       subst he0; subst he1
       refine ⟨?_, ?_⟩
       refine ⟨fun hp he => ?_, fun hp he => ?_, fun hp he => ?_, fun hp he => ?_⟩
@@ -2175,8 +2260,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
             | _ => simp [Value.substDecl] at he₂
         | _ => simp [Value.substDecl] at he₁
   case adtStruct =>
-      intro Γ' v w U bs bs' σs σs' us tf he0 he1 hcl hhdr htf hlenu hus ihadt ihus hΓ p f hf
-      have d : Subtype D Δ Γ' v w := .adtStruct he0 he1 hcl hhdr htf hlenu hus
+      intro Γ' Α₀ v w U bs bs' σs σs' us tf he0 he1 hcl hhdr htf hlenu hus ihadt ihus hΓ p f hf
+      have d : Subtype D Δ Γ' Α₀ v w := .adtStruct he0 he1 hcl hhdr htf hlenu hus
       subst he0; subst he1
       refine ⟨?_, ?_⟩
       refine ⟨fun hp he => ?_, fun hp he => ?_, fun hp he => ?_, fun hp he => ?_⟩
@@ -2369,16 +2454,16 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
           .invariant (((ih₀ hΓ hf).2 (ih₀ hΓ hf).1 hf₂ (ih₀ hΓ hf₂).1).2 (hco hp₁) (hco hp₂) he₁ he₂)
             (((ih₁ hΓ hf₂).2 (ih₁ hΓ hf₂).1 hf (ih₁ hΓ hf).1).2 (hco hp₂) (hco hp₁) he₂ he₁)⟩
   case fvar =>
-      intro Γ' ins ins' v name he htv hins hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .var he htv hins
+      intro Γ' Α₀ ins ins' v name he htv hins hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .var he htv hins
       subst he
       cases f with
       | var a => exact hdr.varForget hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fbox =>
-      intro Γ' ins v τ he hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .box he hfg
+      intro Γ' Α₀ ins v τ he hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .box he hfg
       subst he
       cases f with
       | box g =>
@@ -2393,8 +2478,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case ftuple =>
-      intro Γ' ins v σs he hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .tuple he hfg
+      intro Γ' Α₀ ins v σs he hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .tuple he hfg
       subst he
       cases f with
       | tuple gs =>
@@ -2422,8 +2507,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case flit =>
-      intro Γ' ins v tl he hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .lit he
+      intro Γ' Α₀ ins v tl he hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .lit he
       subst he
       cases f with
       | lit l =>
@@ -2434,8 +2519,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fmutBorrow =>
-      intro Γ' ins v β τp τc he hsub hfc ihsub ihfc hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .mutBorrow he hsub hfc
+      intro Γ' Α₀ ins v β τp τc he hsub hfc ihsub ihfc hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .mutBorrow he hsub hfc
       subst he
       have hkill : Ctx.Le Γ (Γ'.kill β) := Ctx.Le.trans hΓ (Ctx.Le.kill_self Γ' β)
       cases f with
@@ -2463,8 +2548,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fshrBorrow =>
-      intro Γ' ins v β τ he hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .shrBorrow he
+      intro Γ' Α₀ ins v β τ he hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .shrBorrow he
       subst he
       cases f with
       | shrBorrow γ g =>
@@ -2475,8 +2560,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fmutLoan =>
-      intro Γ' ins v β τ he hfg hcond ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .mutLoan he hfg hcond
+      intro Γ' Α₀ ins v β τ he hfg hcond ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .mutLoan he hfg hcond
       subst he
       cases f with
       | mutLoan γ g =>
@@ -2502,8 +2587,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fshrLoan =>
-      intro Γ' ins v β τ he hfg hcond ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .shrLoan he hfg hcond
+      intro Γ' Α₀ ins v β τ he hfg hcond ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .shrLoan he hfg hcond
       subst he
       cases f with
       | shrLoan γ g =>
@@ -2513,24 +2598,28 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
             injection he with hβ hτ
             subst hβ
             refine .shrLoan rfl ((ih hΓ hg).1 hp hτ) ?_
-            rcases hcond with h | h
+            rcases hcond with h | h | ⟨γ₀, hmem, hle⟩
             · exact Or.inl h
-            · exact Or.inr (LftDead.leDead h
-                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)))
+            · exact Or.inr (Or.inl (LftDead.leDead h
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
+            · exact Or.inr (Or.inr ⟨γ₀, hmem, LftLe.trans
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)) hle⟩)
           · simp only [Value.substDecl, Option.bind_some] at he ⊢
             injection he with hβ hτ
             subst hβ
             refine .shrLoan rfl ((ih hΓ hg).2 hp hτ) ?_
-            rcases hcond with h | h
+            rcases hcond with h | h | ⟨γ₀, hmem, hle⟩
             · exact Or.inl h
-            · exact Or.inr (LftDead.leDead h
-                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)))
+            · exact Or.inr (Or.inl (LftDead.leDead h
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
+            · exact Or.inr (Or.inr ⟨γ₀, hmem, LftLe.trans
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)) hle⟩)
       | var a => exact hdr.varForget hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fadt =>
-      intro Γ' ins v U C bs σs he hlenα hlenτ hforget hinside hent hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .adt he hlenα hlenτ hforget hinside hent hfg
+      intro Γ' Α₀ ins v U C bs σs he hlenα hlenτ hforget hinside hent hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .adt he hlenα hlenτ hforget hinside hent hfg
       subst he
       cases f with
       | adt U' cs gs =>
@@ -2581,8 +2670,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fcons =>
-      intro Γ' ins v U m bs σs us he hlenα hlenτ hn hlenυ hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .cons he hlenα hlenτ hn hlenυ hfg
+      intro Γ' Α₀ ins v U m bs σs us he hlenα hlenτ hn hlenυ hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .cons he hlenα hlenτ hn hlenυ hfg
       subst he
       cases f with
       | cons U' m' cs gs ws =>
@@ -2614,8 +2703,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fstruct =>
-      intro Γ' ins v U bs σs tf he hlenα hlenτ hone htf hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .struct he hlenα hlenτ hone htf hfg
+      intro Γ' Α₀ ins v U bs σs tf he hlenα hlenτ hone htf hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .struct he hlenα hlenτ hone htf hfg
       subst he
       cases f with
       | adt U' cs gs =>
@@ -2654,8 +2743,8 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fbot =>
-      intro Γ' ins v τ he hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .bot he
+      intro Γ' Α₀ ins v τ he hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .bot he
       subst he
       cases f with
       | bot g =>
@@ -2681,22 +2770,24 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
     {Γ : LftCtx} {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hdr : SubstHdrT D Δ Γ T_d αs αs' τs τs')
-    {Γ₀ : LftCtx} {ins₀ : Bool} {g₀ : Value} (d : Forgettable D Δ Γ₀ ins₀ g₀) :
+    {Γ₀ : LftCtx} {Α₀ : LftSet} {ins₀ : Bool} {g₀ : Value}
+    (d : Forgettable D Δ Γ₀ Α₀ ins₀ g₀) :
     Ctx.Le Γ Γ₀ → ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
       (Variance.covariant ≤ p → g₀ = f.substDecl T_d αs' τs' →
-         Forgettable D Δ Γ₀ ins₀ (f.substDecl T_d αs τs)) ∧
+         Forgettable D Δ Γ₀ Α₀ ins₀ (f.substDecl T_d αs τs)) ∧
       (Variance.contravariant ≤ p → g₀ = f.substDecl T_d αs τs →
-         Forgettable D Δ Γ₀ ins₀ (f.substDecl T_d αs' τs')) := by
+         Forgettable D Δ Γ₀ Α₀ ins₀ (f.substDecl T_d αs' τs')) := by
   refine Forgettable.rec
-    (motive_1 := fun _ _ _ _ => True)
+    (motive_1 := fun _ _ _ _ _ => True)
     (motive_2 := fun _ _ _ _ _ => True)
-    (motive_3 := fun Γ' ins g _ =>
+    (motive_3 := fun Γ' Α ins g _ =>
       Ctx.Le Γ Γ' → ∀ {p : Variance} {f : Value}, WfDeclTy D false p T_d f →
         (Variance.covariant ≤ p → g = f.substDecl T_d αs' τs' →
-           Forgettable D Δ Γ' ins (f.substDecl T_d αs τs)) ∧
+           Forgettable D Δ Γ' Α ins (f.substDecl T_d αs τs)) ∧
         (Variance.contravariant ≤ p → g = f.substDecl T_d αs τs →
-           Forgettable D Δ Γ' ins (f.substDecl T_d αs' τs')))
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+           Forgettable D Δ Γ' Α ins (f.substDecl T_d αs' τs')))
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
@@ -2709,6 +2800,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
   case shrBorrow => intros; trivial
   case mutLoan => intros; trivial
   case shrLoan => intros; trivial
+  case shrLoanSubsumed => intros; trivial
   case box => intros; trivial
   case tuple => intros; trivial
   case bot => intros; trivial
@@ -2727,16 +2819,16 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
   case contravariant => intros; trivial
   case invariant => intros; trivial
   case fvar =>
-      intro Γ' ins ins' v name he htv hins hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .var he htv hins
+      intro Γ' Α₀ ins ins' v name he htv hins hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .var he htv hins
       subst he
       cases f with
       | var a => exact hdr.varForget hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fbox =>
-      intro Γ' ins v τ he hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .box he hfg
+      intro Γ' Α₀ ins v τ he hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .box he hfg
       subst he
       cases f with
       | box g =>
@@ -2751,8 +2843,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case ftuple =>
-      intro Γ' ins v σs he hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .tuple he hfg
+      intro Γ' Α₀ ins v σs he hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .tuple he hfg
       subst he
       cases f with
       | tuple gs =>
@@ -2780,8 +2872,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case flit =>
-      intro Γ' ins v tl he hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .lit he
+      intro Γ' Α₀ ins v tl he hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .lit he
       subst he
       cases f with
       | lit l =>
@@ -2792,9 +2884,9 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fmutBorrow =>
-      intro Γ' ins v β τp τc he hsub hfc _ ihfc hΓ p f hf
+      intro Γ' Α₀ ins v β τp τc he hsub hfc _ ihfc hΓ p f hf
       have ihsub := Subtype.substDeclTrans hD hdr hsub
-      have d : Forgettable D Δ Γ' ins v := .mutBorrow he hsub hfc
+      have d : Forgettable D Δ Γ' Α₀ ins v := .mutBorrow he hsub hfc
       subst he
       have hkill : Ctx.Le Γ (Γ'.kill β) := Ctx.Le.trans hΓ (Ctx.Le.kill_self Γ' β)
       cases f with
@@ -2822,8 +2914,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fshrBorrow =>
-      intro Γ' ins v β τ he hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .shrBorrow he
+      intro Γ' Α₀ ins v β τ he hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .shrBorrow he
       subst he
       cases f with
       | shrBorrow γ g =>
@@ -2834,8 +2926,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fmutLoan =>
-      intro Γ' ins v β τ he hfg hcond ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .mutLoan he hfg hcond
+      intro Γ' Α₀ ins v β τ he hfg hcond ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .mutLoan he hfg hcond
       subst he
       cases f with
       | mutLoan γ g =>
@@ -2861,8 +2953,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fshrLoan =>
-      intro Γ' ins v β τ he hfg hcond ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .shrLoan he hfg hcond
+      intro Γ' Α₀ ins v β τ he hfg hcond ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .shrLoan he hfg hcond
       subst he
       cases f with
       | shrLoan γ g =>
@@ -2872,24 +2964,28 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
             injection he with hβ hτ
             subst hβ
             refine .shrLoan rfl ((ih hΓ hg).1 hp hτ) ?_
-            rcases hcond with h | h
+            rcases hcond with h | h | ⟨γ₀, hmem, hle⟩
             · exact Or.inl h
-            · exact Or.inr (LftDead.leDead h
-                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)))
+            · exact Or.inr (Or.inl (LftDead.leDead h
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
+            · exact Or.inr (Or.inr ⟨γ₀, hmem, LftLe.trans
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)) hle⟩)
           · simp only [Value.substDecl, Option.bind_some] at he ⊢
             injection he with hβ hτ
             subst hβ
             refine .shrLoan rfl ((ih hΓ hg).2 hp hτ) ?_
-            rcases hcond with h | h
+            rcases hcond with h | h | ⟨γ₀, hmem, hle⟩
             · exact Or.inl h
-            · exact Or.inr (LftDead.leDead h
-                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)))
+            · exact Or.inr (Or.inl (LftDead.leDead h
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq))))
+            · exact Or.inr (Or.inr ⟨γ₀, hmem, LftLe.trans
+                (hdr.lftAt hΓ hi (Variance.le_trans (Variance.reverse_le_reverse hp) hq)) hle⟩)
       | var a => exact hdr.varForget hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fadt =>
-      intro Γ' ins v U C bs σs he hlenα hlenτ hforget hinside hent hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .adt he hlenα hlenτ hforget hinside hent hfg
+      intro Γ' Α₀ ins v U C bs σs he hlenα hlenτ hforget hinside hent hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .adt he hlenα hlenτ hforget hinside hent hfg
       subst he
       cases f with
       | adt U' cs gs =>
@@ -2940,8 +3036,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fcons =>
-      intro Γ' ins v U m bs σs us he hlenα hlenτ hn hlenυ hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .cons he hlenα hlenτ hn hlenυ hfg
+      intro Γ' Α₀ ins v U m bs σs us he hlenα hlenτ hn hlenυ hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .cons he hlenα hlenτ hn hlenυ hfg
       subst he
       cases f with
       | cons U' m' cs gs ws =>
@@ -2973,8 +3069,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fstruct =>
-      intro Γ' ins v U bs σs tf he hlenα hlenτ hone htf hfg ih hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .struct he hlenα hlenτ hone htf hfg
+      intro Γ' Α₀ ins v U bs σs tf he hlenα hlenτ hone htf hfg ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .struct he hlenα hlenτ hone htf hfg
       subst he
       cases f with
       | adt U' cs gs =>
@@ -3013,8 +3109,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fbot =>
-      intro Γ' ins v τ he hΓ p f hf
-      have d : Forgettable D Δ Γ' ins v := .bot he
+      intro Γ' Α₀ ins v τ he hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .bot he
       subst he
       cases f with
       | bot g =>
@@ -3047,28 +3143,28 @@ theorem SubstHdrT.ofPositional (hD : D.WellFormed) {Γ : LftCtx} {T_d : TypeDecl
       SubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j])
     (hpost : ∀ j (hj : j < τs.length),
       Variance.covariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-        Subtype D Δ Γ' w τs[j] → Subtype D Δ Γ' w (τs'[j]'(by omega)))
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+        Subtype D Δ Γ' Α w τs[j] → Subtype D Δ Γ' Α w (τs'[j]'(by omega)))
     (hpostRev : ∀ j (hj : j < τs.length),
       Variance.contravariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-        Subtype D Δ Γ' w (τs'[j]'(by omega)) → Subtype D Δ Γ' w τs[j])
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+        Subtype D Δ Γ' Α w (τs'[j]'(by omega)) → Subtype D Δ Γ' Α w τs[j])
     (hpre : ∀ j (hj : j < τs.length),
       Variance.covariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-        Subtype D Δ Γ' (τs'[j]'(by omega)) w → Subtype D Δ Γ' τs[j] w)
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+        Subtype D Δ Γ' Α (τs'[j]'(by omega)) w → Subtype D Δ Γ' Α τs[j] w)
     (hpreRev : ∀ j (hj : j < τs.length),
       Variance.contravariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {w : Value}, Ctx.Le Γ Γ' →
-        Subtype D Δ Γ' τs[j] w → Subtype D Δ Γ' (τs'[j]'(by omega)) w)
+      ∀ {Γ' : LftCtx} {Α : LftSet} {w : Value}, Ctx.Le Γ Γ' →
+        Subtype D Δ Γ' Α τs[j] w → Subtype D Δ Γ' Α (τs'[j]'(by omega)) w)
     (hforget : ∀ j (hj : j < τs.length),
       Variance.covariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {ins : Bool}, Ctx.Le Γ Γ' →
-        Forgettable D Δ Γ' ins (τs'[j]'(by omega)) → Forgettable D Δ Γ' ins τs[j])
+      ∀ {Γ' : LftCtx} {Α : LftSet} {ins : Bool}, Ctx.Le Γ Γ' →
+        Forgettable D Δ Γ' Α ins (τs'[j]'(by omega)) → Forgettable D Δ Γ' Α ins τs[j])
     (hforgetRev : ∀ j (hj : j < τs.length),
       Variance.contravariant ≤ T_d.tyVarVariance j →
-      ∀ {Γ' : LftCtx} {ins : Bool}, Ctx.Le Γ Γ' →
-        Forgettable D Δ Γ' ins τs[j] → Forgettable D Δ Γ' ins (τs'[j]'(by omega))) :
+      ∀ {Γ' : LftCtx} {Α : LftSet} {ins : Bool}, Ctx.Le Γ Γ' →
+        Forgettable D Δ Γ' Α ins τs[j] → Forgettable D Δ Γ' Α ins (τs'[j]'(by omega))) :
     SubstHdrT D Δ Γ T_d αs αs' τs τs' := by
   have hin : ∀ j (hj : j < T_d.typeVars.length) (hlt : j < τs.length),
       tyDT T_d τs j hj = τs[j] ∧ tyDT T_d τs' j hj = τs'[j]'(by omega) := by
@@ -3107,37 +3203,37 @@ theorem SubstHdrT.ofPositional (hD : D.WellFormed) {Γ : LftCtx} {T_d : TypeDecl
     · exact fun j hj hp _ _ hΓ h =>
         SharedSubtype.trans hD (hwfj' j (by omega))
           ((((hτ j hj).of_le hp).out_contra.toShared hD (hwfj' j (by omega))).mono hΓ) h
-  · intro j hj hp Γ' w hΓ h
+  · intro j hj hp Γ' Α w hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).2]
       rw [(hin j hj hlt).1] at h
       exact hpost j hlt ((hvar j hj hlt) ▸ hp) hΓ h
     · rw [← hout j hj hlt]; exact h
-  · intro j hj hp Γ' w hΓ h
+  · intro j hj hp Γ' Α w hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).1]
       rw [(hin j hj hlt).2] at h
       exact hpostRev j hlt ((hvar j hj hlt) ▸ hp) hΓ h
     · rw [hout j hj hlt]; exact h
-  · intro j hj hp Γ' w hΓ h
+  · intro j hj hp Γ' Α w hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).1]
       rw [(hin j hj hlt).2] at h
       exact hpre j hlt ((hvar j hj hlt) ▸ hp) hΓ h
     · rw [hout j hj hlt]; exact h
-  · intro j hj hp Γ' w hΓ h
+  · intro j hj hp Γ' Α w hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).2]
       rw [(hin j hj hlt).1] at h
       exact hpreRev j hlt ((hvar j hj hlt) ▸ hp) hΓ h
     · rw [← hout j hj hlt]; exact h
-  · intro j hj hp Γ' ins hΓ h
+  · intro j hj hp Γ' Α ins hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).1]
       rw [(hin j hj hlt).2] at h
       exact hforget j hlt ((hvar j hj hlt) ▸ hp) hΓ h
     · rw [hout j hj hlt]; exact h
-  · intro j hj hp Γ' ins hΓ h
+  · intro j hj hp Γ' Α ins hΓ h
     by_cases hlt : j < τs.length
     · rw [(hin j hj hlt).2]
       rw [(hin j hj hlt).1] at h

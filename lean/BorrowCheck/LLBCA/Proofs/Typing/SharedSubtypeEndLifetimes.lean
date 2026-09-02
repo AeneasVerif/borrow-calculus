@@ -170,10 +170,21 @@ private theorem Value.EndLifetimes.toBCShape
       subst_vars
       simp only [Value.toBC, BC.Value.shape]
       exact latestFuture_shape_end hf hlen hs
-  | fakeMutLoan hsource hout _ ih
-  | shrLoan hsource hout _ ih =>
+  | fakeMutLoan hsource hout _ ih =>
       subst_vars
       simpa only [Value.toBC, BC.Value.shape] using ih
+  | shrLoan hsource hout _ ih =>
+      subst_vars
+      rename_i vis _ _ _
+      /- As for a mutable loan: the flag is preserved, and both ToBc rules give a
+         BC value whose shape is the payload's. -/
+      cases vis with
+      | false =>
+          simp only [Value.toBC]
+          exact ih
+      | true =>
+          simp only [Value.toBC, BC.Value.shape]
+          exact ih
   | shrBorrow hsource hout _ hb
   | deadShrBorrowNone hsource hout hb
   | deadShrBorrowSome hsource hout hb _ _ =>
@@ -347,9 +358,15 @@ private theorem Value.EndLifetimes.toBC_wellFormed (hD : D.WellFormed) {Δ : TyV
       exact ih hwf
   | shrLoan hsource hout hinner ih =>
       subst_vars
+      rename_i vis _ _
       intro hwf
-      simp only [Value.toBC, BC.Value.WellFormed.shrLoan_iff] at hwf ⊢
-      exact ih hwf
+      cases vis with
+      | false =>
+          simp only [Value.toBC] at hwf ⊢
+          exact ih hwf
+      | true =>
+          simp only [Value.toBC, BC.Value.WellFormed.shrLoan_iff] at hwf ⊢
+          exact ih hwf
   | shrBorrow hsource hout h₀ hb =>
       subst_vars
       intro hwf
@@ -658,10 +675,10 @@ private theorem Value.EndLifetimes.virtualMutLoan_inv
   | _ => simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.shrLoan_inv
-    {Alpha : Finset Lifetime} {ℓ : LoanId} {α : Option Lifetime}
+    {Alpha : Finset Lifetime} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {v out : Value}
-    (h : Value.EndLifetimes D Alpha (.shrLoan ℓ α v) out) :
-    ∃ v', out = .shrLoan ℓ α v' ∧ v.EndLifetimes D Alpha v' := by
+    (h : Value.EndLifetimes D Alpha (.shrLoan vis ℓ α v) out) :
+    ∃ v', out = .shrLoan vis ℓ α v' ∧ v.EndLifetimes D Alpha v' := by
   cases h with
   | shrLoan hsource hout hv =>
       injection hsource

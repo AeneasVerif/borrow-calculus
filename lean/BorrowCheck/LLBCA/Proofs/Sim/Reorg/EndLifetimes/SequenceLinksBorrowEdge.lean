@@ -7,10 +7,11 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
 namespace BorrowCheck.LLBCA
 
 theorem SequenceLinks.borrowEdgeOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
+    {allowDead : Bool}
     {source target : Value}
     (hlinks : SequenceLinks D Δ Γ Λ source target)
-    (hwfSource : source.WellFormed D Δ Γ)
+    (hwfSource : source.WellFormed D Δ Γ Α allowDead)
     (huniq : source.MutBorrowUnique)
     {ℓ ℓ' : LoanId}
     (hedge : target.BorrowEdge ℓ ℓ') :
@@ -52,9 +53,10 @@ theorem SequenceLinks.borrowEdgeOrigin (hD : D.WellFormed) {Δ : TyVarCtx}
       have hvalue := Read.det htarget houter
       injection hvalue
       subst_vars
+      obtain ⟨Α_c, hwfCurrent⟩ := hwfSource.read hsource
       obtain ⟨R₀, vis₀, ε₀, ε, θ_f, θs, hsourceInner⟩ :=
         hsteps.mutLoanOrigin hD
-          (hwfSource.read hsource).2.2.1 hinner
+          ⟨_, hwfCurrent.2.2.1⟩ hinner
       exact .mutLoan hsource hsourceInner
   | @mutBorrow Q R α₀ β₀ α β τ_p τ'_p
       current inner houter hinner =>

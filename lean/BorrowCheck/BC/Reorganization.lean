@@ -421,7 +421,7 @@ def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | .mutBorrow α τ_p τ_c =>
       if α = none ∨ LftMem α Alpha then
         p = .positive →
-          Forgettable D Δ (Γ.killSet Alpha) false (.mutBorrow α τ_p τ_c)
+          Forgettable D Δ (Γ.killSet Alpha) ∅ false (.mutBorrow α τ_p τ_c)
       else
         τ_p.StrongEndable D Δ Γ Alpha p.flip ∧
         τ_c.StrongEndable D Δ Γ Alpha p
@@ -503,7 +503,7 @@ def Value.Endable
      escape the check, which is what breaks preservation of forgettability and
      subtyping under lifetime ending. -/
   | .mutBorrow α τ_p τ_c =>
-      ((α = none ∨ LftMem α Alpha) → Subtype D Δ (Γ.killSet Alpha) τ_c τ_p) ∧
+      ((α = none ∨ LftMem α Alpha) → Subtype D Δ (Γ.killSet Alpha) ∅ τ_c τ_p) ∧
       τ_c.Endable D Δ Γ Alpha
   | .shrBorrow _ _ => True
   | .mutLoan _ τ => τ.Endable D Δ Γ Alpha
@@ -529,7 +529,7 @@ def Value.Endable
           ∀ C, (D.lookup T).forget = some C →
             ∀ j (hj : j < τs.length) (inside_j : Bool),
               C.vars[j]? = some (some inside_j) →
-              Forgettable D Δ (Γ.killSet Alpha) inside_j τs[j])
+              Forgettable D Δ (Γ.killSet Alpha) ∅ inside_j τs[j])
   | .cons _ _ _ _ υs => Values.EndableAll D Δ Γ Alpha υs
   | .bot _ => True
 
@@ -567,7 +567,7 @@ def Endable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 @[typst "jsubenv" [true, true, true, true, true]]
 def EnvSubtype (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
   List.Forall₂
-    (fun p p' => p.1 = p'.1 ∧ Subtype D Δ Γ p.2 p'.2)
+    (fun p p' => p.1 = p'.1 ∧ Subtype D Δ Γ ∅ p.2 p'.2)
     Ω.bindings Ω'.bindings
 
 @[typst "jallvalid" [true, true]]

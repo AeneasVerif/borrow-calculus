@@ -202,7 +202,7 @@ $Gamma := #dfield($T_d$, "lifetimes") union
   #dfield($T_d$, "lifetimeConstraints")$, we require that for every constructor
 $#dcons($T_d$, $n$)$ and every declared field $tau_k$ of that constructor:
 $
-#jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $tau_k$)
+#jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("inside")$, $tau_k$)
 $
 (all the fields of all the constructors are forgettable at the indirection level
 declared by the type, assuming that the variables declared as requiring
@@ -227,10 +227,10 @@ $
 #info[
 This last condition is what gives us the property
 $
-cal(D), Delta, Gamma tack.r tau <= tau' quad and quad
-  #jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $tau'$)
+cal(D), Delta, Gamma, Alpha tack.r tau <= tau' quad and quad
+  #jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau'$)
   quad arrow.r.double quad
-  #jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")$, $tau$)
+  #jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$)
 $
 (if we may forget a supertype, we may forget the type itself), which is a good
 property to have, and which the proofs need.
@@ -256,7 +256,7 @@ $
   forall i. thin #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau_i$) \
 #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $#tshrb($alpha^?$, $tau$)$) &::= #kw("true") \
 #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::=
-  (cal(D), Delta, #lkill($Gamma$, $alpha^?$) tack.r tau_c <= tau_p) and \
+  (cal(D), Delta, #lkill($Gamma$, $alpha^?$), emptyset tack.r tau_c <= tau_p) and \
   & quad #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau_c$) \
 #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $#tbox($tau$)$) &::=
   #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau$) \
@@ -276,7 +276,7 @@ $
     arrow.r.double \
   & quad quad forall j < #ov($tau$).#kw("length"). thin forall #kw("inside")_j. thin
     C_f [j] = #psome($#kw("inside")_j$) arrow.r.double \
-  & quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("inside")_j$, $tau_j$)) and \
+  & quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("inside")_j$, $tau_j$)) and \
   & quad #kw("let") thin C = #dfield(dlookup($cal(D)$, $Upsilon$), "end") thin #kw("in") \
   & quad forall j. thin C[j] arrow.r.double
     #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau_j$) \

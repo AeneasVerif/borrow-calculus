@@ -51,7 +51,7 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
     Env.brokenCycle_disjoint hwf hbroken
   obtain ⟨π_l', vis, α_l, τ_f, τs, hloan, _hdichotomy,
       v_f, hsequence, hto_r, hwf_r, hvalid_r, hclean_r, hlinks_r⟩ :=
-    hinv.restore_cyclicMutBorrow hborrow
+    hinv.restore_cyclicMutBorrow_at hborrow
   /- The partner loan `restore_cyclicMutBorrow` finds is the very loan whose
      cycle is broken: cyclic mutable loans are unique per identifier. -/
   have hloanPath : π_l' = π_l := hwf.cmlUnique hloan₀ hloan
@@ -63,7 +63,7 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
   subst σ_f
   subst σs
   have hdisj : Path.Disjoint π_l π_b := ⟨hdisjRule.2, hdisjRule.1⟩
-  have hborrowWf := hwf.wellFormed_read hborrow
+  have hborrowWf := Env.wellFormed_read_at hwf.bindingsWf hborrow
   have hborrowValid := hinv.2.2.2.1.read hborrow
   have hloanValid := hinv.2.2.2.1.read hloan
   obtain ⟨Ω_r, hto, hend⟩ := hinv.2.2.2.2.1
@@ -85,8 +85,22 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
   obtain ⟨Ω₂, hwrite_l⟩ :=
     hloan₁.write_exists
       (new := if vis then Value.fakeMutLoan α_l v_f else v_f)
+  /- `ReorgEnd-CyclicMutableBorrow` asks for the enclosing visible shared loans
+     of the loan's position as an `OuterSharedLoans` walk; `Env.alphaAt` — the
+     index `restore_cyclicMutBorrow_at` reports — is exactly what such a walk
+     accumulates. A path crossing a type-variable wrapper would make the loan
+     `Frozen`, and a cyclic mutable loan is never frozen. -/
+  obtain ⟨π_src, v_src, P_src, hsrc, houter⟩ :
+      ∃ (π_src : Path) (v_src : Value) (P_src : Projs),
+        EnvRead Ω π_src v_src ∧
+        OuterSharedLoans Ω ∅ π_src v_src P_src (Ω.alphaAt π_l) π_l := by
+    rcases Env.outerSharedLoans_alphaAt (Γ := Γ.killSet Alpha)
+        hwf.bindingsWf hloan with hwalk | hfroz
+    · exact hwalk
+    · exact hfroz.elim
   have hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ω₂ :=
-    .cyclicMutBorrow hborrow hloan hdisjRule hwrite_b hsequence hwrite_l
+    .cyclicMutBorrow hborrow hloan hdisjRule hwrite_b hsrc houter
+      hsequence hwrite_l
   /- Endability of the value written back. -/
   have hendable_r :
       (Value.cyclicMutLoan vis ℓ α_l τ_f τs).Endable D Δ Γ Alpha →

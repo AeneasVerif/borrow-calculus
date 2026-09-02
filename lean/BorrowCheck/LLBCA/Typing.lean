@@ -1,7 +1,8 @@
 /-
   BorrowCheck.LLBCA.Typing — Typing of an LLBC^α value as a BC type
 
-  Definition: Γ ⊢ v ≤ τ := ∃ τ_v, ToBC v τ_v ∧ BC.Subtype Γ τ_v τ
+  `HasType` is defined in `LLBCA.Subtyping`:
+    D, Δ, Γ, Α ⊢ v ⊑ τ := ∃ τ_v, ToBC v τ_v ∧ BC.Subtype D Δ.toBC Γ Α τ_v τ
 -/
 module
 
@@ -42,7 +43,7 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
       Value.AllValidLifetimes Γ v_cur
   | .fakeMutLoan α v =>
       BC.LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ v
-  | .shrLoan _ α v => BC.LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ v
+  | .shrLoan _ _ α v => BC.LftLiveOpt Γ α ∧ Value.AllValidLifetimes Γ v
   | .shrBorrow _ _ α₀ τ₀ α τ =>
       BC.LftLive Γ α₀ ∧ τ₀.AllValidLifetimes Γ ∧
       BC.LftLiveOpt Γ α ∧ τ.AllValidLifetimes Γ

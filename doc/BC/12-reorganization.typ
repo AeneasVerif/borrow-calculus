@@ -180,7 +180,7 @@ Write $E(tau) = #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$.
         arrow.r.double$
       #box[
         #jsubtype($cal(D)$, $Delta$,
-          $#lkill($Gamma$, $Alpha$)$, $tau_c$, $tau_p$,
+          $#lkill($Gamma$, $Alpha$)$, $emptyset$, $tau_c$, $tau_p$,
         )
       ]
       $) and E(tau_c)$
@@ -211,7 +211,7 @@ Write $E(tau) = #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$.
       ]
       #linebreak()
       #box[
-        $quad quad quad #jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$,
+        $quad quad quad #jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $emptyset$,
           $#kw("inside")_j$, $tau_j$))$
       ]],
   [$E(#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau_k$)$, $#ov($upsilon$)$))$], [$::=$],
@@ -260,9 +260,9 @@ $
 The ending judgement was carefully written so that it would preserve forgettability:
 $
 #pisendlftgroup($Gamma$, $Alpha$) arrow.r.double \
-#jforgetbc($cal(D)$, $Delta$, $Gamma$, $#kw("false")$, $tau$) arrow.r.double \
+#jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $tau$) arrow.r.double \
 #jend($cal(D)$, $Alpha$, $tau$, $tau'$) arrow.r.double \
-#jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $#kw("false")$, $tau'$).
+#jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$, $tau'$).
 $
 ]
 

@@ -449,10 +449,10 @@
 /// Evaluate operand/rvalue: Δ, Γ, Ω ⊢ e ⇓ τ, Ω'
 #let jeval(dctx, delta, gamma, omega, e, ty, omega2) = $#dctx, #delta, #gamma, #omega tack.r #e arrow.b.double #ty, #omega2$
 
-/// BC forgettable judgement: 𝒟, Δ, Γ ⊢_inside τ ≤ ⊥.
-#let jforgetbc(dctx, delta, gamma, inside, ty) = $#dctx, #delta, #gamma tack.r_#inside #ty <= bot$
-/// LLBCα forgettable judgement: 𝒟, Δ, Γ ⊢_inside v ≤ ⊥.
-#let jforgetv(dctx, delta, gamma, inside, value) = $#dctx, #delta, #gamma tack.r_#inside #value <= bot$
+/// BC forgettable judgement: 𝒟, Δ, Γ, Α ⊢_inside τ ≤ ⊥.
+#let jforgetbc(dctx, delta, gamma, alpha, inside, ty) = $#dctx, #delta, #gamma, #alpha tack.r_#inside #ty <= bot$
+/// LLBCα forgettable judgement: 𝒟, Δ, Γ, Α ⊢_inside v ≤ ⊥.
+#let jforgetv(dctx, delta, gamma, alpha, inside, value) = $#dctx, #delta, #gamma, #alpha tack.r_#inside #value <= bot$
 
 /// Reorganization judgement: 𝒟, Δ ⊢ Γ, Ω ⤳ Γ', Ω'
 #let jreorg(dctx, delta, gamma, omega, gamma2, omega2) = $#dctx, #delta tack.r #gamma, #omega arrow.r.triple #gamma2, #omega2$
@@ -558,9 +558,9 @@
 
 #let avvml(a0, a, v, t_f, ts) = $#kw("VML") thin #a0 thin #a thin #v thin #t_f thin #ts$
 
-#let psubtype_sequence(dctx, delta, gamma, tau, taus) = $#kw("subtypeSequence") (#dctx, #delta, #gamma, #tau, #taus)$
+#let psubtype_sequence(dctx, delta, gamma, alpha, tau, taus) = $#kw("subtypeSequence") (#dctx, #delta, #gamma, #alpha, #tau, #taus)$
 
-#let psubtyped_val_sequence(dctx, delta, gamma, lambda, v, taus, vf) = $#kw("subtypedValSequence") (#dctx, #delta, #gamma, #lambda, #v, #taus, #vf)$
+#let psubtyped_val_sequence(dctx, delta, gamma, alpha, lambda, v, taus, vf) = $#kw("subtypedValSequence") (#dctx, #delta, #gamma, #alpha, #lambda, #v, #taus, #vf)$
 
 #let platest(tau, taus) = $(#tau :: #taus).#kw("last")$
 
@@ -587,7 +587,7 @@
 
 #let avrb(l) = $#kw("RB") #l$
 
-#let avsl(l, a, v) = $#kw("SL") thin #l thin #a thin #v$
+#let avsl(vis, l, a, v) = $#kw("SL") thin #vis thin #l thin #a thin #v$
 
 #let avsb(l, p, a0, t0, ..rest) = {
   if rest.pos().len() == 0 {
@@ -636,6 +636,8 @@
 #let fsetinsert(x, s) = $#s union {#x}$
 
 #let jplaceval(g, o, pi, ty, projs, k, ty2, path) = $#g, #o, #pi tack.r #ty [#projs] =>^#k #ty2, #path$
+
+#let jouterloans(o, a, pi, v, projs, a2, pi2) = $#o, #a, #pi tack.r #v [#projs] arrow.b.double #a2, #pi2$
 
 #let efresh(o, l) = $#l in.not #o$
 
@@ -727,7 +729,7 @@
 
 #let jenvwrite(o, path, ty, o2) = $tack.r #o\[#path\] arrow.l #ty = #o2$
 
-#let jsubtype(dctx, delta, g, a, b) = $#dctx, #delta, #g tack.r #a <= #b$
+#let jsubtype(dctx, delta, g, alpha, a, b) = $#dctx, #delta, #g, #alpha tack.r #a <= #b$
 #let jequiv(dctx, delta, g, a, b) = $#dctx, #delta, #g tack.r #a tequiv #b$
 
 #let jlftmem(a, alpha) = $#a in #alpha$
@@ -752,17 +754,17 @@
   }
 }
 
-#let jsubv(dctx, delta, gamma, lambda_or_omega, v_or_lambda, v2_or_v, ..rest) = {
+#let jsubv(dctx, delta, gamma, alpha, lambda_or_omega, v_or_lambda, v2_or_v, ..rest) = {
   if rest.pos().len() == 0 {
-    $#dctx, #delta, #gamma, #lambda_or_omega tack.r #v_or_lambda <= #v2_or_v$
+    $#dctx, #delta, #gamma, #alpha, #lambda_or_omega tack.r #v_or_lambda <= #v2_or_v$
   } else {
     let v2 = rest.pos().at(0)
-    $#dctx, #delta, #gamma, #lambda_or_omega, #v_or_lambda tack.r #v2_or_v <= #v2$
+    $#dctx, #delta, #gamma, #alpha, #lambda_or_omega, #v_or_lambda tack.r #v2_or_v <= #v2$
   }
 }
 
-/// (Sub-)typing of an LLBCα value as a BC type: 𝒟, Δ, Γ ⊢ v ≤ τ.
-#let phas_type(dctx, delta, gamma, v, tau) = $#dctx, #delta, #gamma tack.r #v subtype #tau$
+/// (Sub-)typing of an LLBCα value as a BC type: 𝒟, Δ, Γ, Α ⊢ v ≤ τ.
+#let phas_type(dctx, delta, gamma, alpha, v, tau) = $#dctx, #delta, #gamma, #alpha tack.r #v subtype #tau$
 
 #let pending_has_type(dctx, delta, gamma, alpha, v, tau) = $#kw("EndingHasType")\(#dctx, #delta, #gamma, #alpha, #v, #tau\)$
 

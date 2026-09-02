@@ -113,9 +113,21 @@ private theorem reorganization_addConstraint_sim {Δ : TyVarCtx}
       exact BC.LftDead.mem (fun hlive => hnot (by
         simpa [Γ', BC.LftCtx.frozenOnly, BC.LftCtx.addConstraint,
           BC.LftLive] using hlive))
+  /- Adding a constraint leaves the live set alone, so it can only *add*
+     lifetime orderings, never kill a lifetime: in the well-formed extended
+     context deadness is exactly non-liveness. -/
+  have hDeadBack : ∀ γ : Option Lifetime,
+      BC.LftDead Γ' γ → BC.LftDead Γ γ := by
+    intro γ hdead
+    cases γ with
+    | none => exact BC.LftDead.empty
+    | some x =>
+        refine BC.LftDead.mem (fun hlive => ?_)
+        exact hlftWf.not_live_of_dead hdead
+          (by simpa [Γ', BC.LftCtx.addConstraint, BC.LftLive] using hlive)
   exact ⟨Ω, Reorg.single
     (DirectReorg.addConstraint hα hβ rfl rfl),
-    hinv.mono hctx (fun _ hγ => hγ) hlive hlftWf
+    hinv.mono hctx (fun _ hγ => hγ) hDeadBack hlive hlftWf
       (fun hlookup => by
         exact BC.Value.AllFrozen.addConstraint
           (hinv.1.1.tyVarsFrozen hlookup))

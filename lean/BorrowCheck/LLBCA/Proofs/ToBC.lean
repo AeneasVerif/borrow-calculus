@@ -53,7 +53,7 @@ def Value.ConsIndexed : Value → Prop
   | .cyclicMutBorrow .. => True
   | .virtualMutLoan .. => True
   | .fakeMutLoan _ v => v.ConsIndexed
-  | .shrLoan _ _ v => v.ConsIndexed
+  | .shrLoan _ _ _ v => v.ConsIndexed
   | .shrBorrow .. => True
   | .deadShrBorrow .. => True
   | .box v => v.ConsIndexed
@@ -91,7 +91,7 @@ def Value.ConsIndexedDeep : Value → Prop
   -- carries over to the target
   | .virtualMutLoan _ _ v _ _ => v.ConsIndexedDeep
   | .fakeMutLoan _ v => v.ConsIndexedDeep
-  | .shrLoan _ _ v => v.ConsIndexedDeep
+  | .shrLoan _ _ _ v => v.ConsIndexedDeep
   | .shrBorrow .. => True
   | .deadShrBorrow .. => True
   | .box v => v.ConsIndexedDeep
@@ -117,7 +117,7 @@ theorem Value.ConsIndexedDeep.toConsIndexed :
   | .cyclicMutBorrow .., _ => trivial
   | .virtualMutLoan .., _ => trivial
   | .fakeMutLoan _ v, h => Value.ConsIndexedDeep.toConsIndexed v h
-  | .shrLoan _ _ v, h => Value.ConsIndexedDeep.toConsIndexed v h
+  | .shrLoan _ _ _ v, h => Value.ConsIndexedDeep.toConsIndexed v h
   | .shrBorrow .., _ => trivial
   | .deadShrBorrow .., _ => trivial
   | .box v, h => Value.ConsIndexedDeep.toConsIndexed v h
@@ -213,10 +213,19 @@ theorem ToBC.total {v : Value} (hv : v.ConsIndexed) : ToBC v v.toBC := by
             exact ToBC.fakeMutLoan rfl
               (ih v hv (by simp_all; omega))
               (by simp only [Value.toBC])
-        | shrLoan ℓ α v =>
-            exact ToBC.shrLoan rfl
-              (ih v hv (by simp_all; omega))
-              (by simp only [Value.toBC])
+        | shrLoan vis ℓ α v =>
+            /- As for a mutable loan, ToBc-SharedLoan-Visible and
+               ToBc-SharedLoan-Hidden produce different BC images: the hidden
+               loan disappears entirely. -/
+            cases vis with
+            | false =>
+                exact ToBC.shrLoanHidden rfl
+                  (ih v hv (by simp_all; omega))
+                  (by simp only [Value.toBC])
+            | true =>
+                exact ToBC.shrLoanVisible rfl
+                  (ih v hv (by simp_all; omega))
+                  (by simp only [Value.toBC])
         | shrBorrow ℓ P α₀ τ₀ α τ =>
             exact ToBC.shrBorrow rfl (by simp only [Value.toBC])
         | deadShrBorrow α τ v_inner =>
@@ -271,7 +280,8 @@ theorem ToBC.toBC_eq {v : Value} {τ : BC.Value} (h : ToBC v τ) : v.toBC = τ :
   | cyclicMutBorrow hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
   | virtualMutLoan hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
   | fakeMutLoan hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
-  | shrLoan hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
+  | shrLoanVisible hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
+  | shrLoanHidden hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
   | shrBorrow hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
   | deadShrBorrow hv hτ => subst hv; simpa only [Value.toBC] using hτ.symm
   | box hv _ hτ ih => subst hv; subst hτ; simp only [Value.toBC, ih]
@@ -321,7 +331,8 @@ theorem ToBC.consIndexed {v : Value} {τ : BC.Value} (h : ToBC v τ) :
   | cyclicMutBorrow hv _ => subst hv; trivial
   | virtualMutLoan hv _ => subst hv; trivial
   | fakeMutLoan hv _ _ ih => subst hv; exact ih
-  | shrLoan hv _ _ ih => subst hv; exact ih
+  | shrLoanVisible hv _ _ ih => subst hv; exact ih
+  | shrLoanHidden hv _ _ ih => subst hv; exact ih
   | shrBorrow hv _ => subst hv; trivial
   | deadShrBorrow hv _ => subst hv; trivial
   | box hv _ _ ih => subst hv; exact ih
@@ -462,11 +473,16 @@ private theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
       simp only [Value.fakeMutLoan.sizeOf_spec,
         BC.Value.mutLoan.sizeOf_spec]
       omega
-  | shrLoan hv _ hτ ih =>
+  | shrLoanVisible hv _ hτ ih =>
       subst hv
       subst hτ
       simp only [Value.shrLoan.sizeOf_spec,
         BC.Value.shrLoan.sizeOf_spec]
+      omega
+  | shrLoanHidden hv _ hτ ih =>
+      subst hv
+      subst hτ
+      simp only [Value.shrLoan.sizeOf_spec]
       omega
   | shrBorrow hv hτ =>
       subst hv

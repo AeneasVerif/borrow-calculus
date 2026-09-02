@@ -171,10 +171,10 @@ private theorem ShrValueEnd.fakeMutLoan
 private theorem ShrValueEnd.shrLoan
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {source target : Value} (h : ShrValueEnd Γ Alpha source target)
-    (ℓ : LoanId) (α : Option Lifetime) :
+    (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) :
     ShrValueEnd Γ Alpha
-      (.shrLoan ℓ α source) (.shrLoan ℓ α target) :=
-  h.wrap (Value.shrLoan ℓ α)
+      (.shrLoan vis ℓ α source) (.shrLoan vis ℓ α target) :=
+  h.wrap (Value.shrLoan vis ℓ α)
     (fun hread => .shrLoan rfl rfl hread)
     (fun hwrite => .shrLoan rfl rfl rfl hwrite)
 
@@ -376,10 +376,10 @@ private theorem Value.endHardShrBorrows_steps
         exact (ih (sizeOf inner) (by
           simp at hsize ⊢
           omega) inner rfl).fakeMutLoan α
-    | shrLoan ℓ α inner =>
+    | shrLoan vis ℓ α inner =>
         exact (ih (sizeOf inner) (by
           simp at hsize ⊢
-          omega) inner rfl).shrLoan ℓ α
+          omega) inner rfl).shrLoan vis ℓ α
     | shrBorrow ℓ P α₀ τ₀ α τ =>
         by_cases hmem : α₀ ∈ Alpha
         · have hstep : DirectShrValueEnd Γ Alpha

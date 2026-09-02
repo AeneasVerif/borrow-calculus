@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPlace
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
+public import BorrowCheck.LLBCA.Proofs.Sim.Write
 
 @[expose] public section
 
@@ -75,7 +76,7 @@ private theorem writeRead_ancestor_descendable
       mid = .mutBorrow k α₀ α τ_p current) ∨
     (∃ inner τ, mid = .bot (some inner) τ) ∨
     (∃ vs, mid = .tuple vs) ∨
-    (∃ k α inner, mid = .shrLoan k α inner) ∨
+    (∃ vis k α inner, mid = .shrLoan vis k α inner) ∨
     (∃ α inner, mid = .fakeMutLoan α inner) ∨
     (∃ T n? cons αs τs vs,
       mid = .adt T n? cons αs τs vs) := by
@@ -94,7 +95,7 @@ private theorem writeRead_ancestor_descendable
           exact Or.inr (Or.inl ⟨_, _, _, _, _, hv⟩)
       | shrLoan hv hP hinner =>
           exact Or.inr (Or.inr (Or.inr
-            (Or.inr (Or.inl ⟨_, _, _, hv⟩))))
+            (Or.inr (Or.inl ⟨_, _, _, _, hv⟩))))
       | fakeMutLoan hv hP hinner =>
           exact Or.inr (Or.inr (Or.inr
             (Or.inr (Or.inr (Or.inl ⟨_, _, hv⟩)))))
@@ -172,7 +173,7 @@ private theorem placeEval_shared_read
       rcases hallow with hallow | ⟨β, hallow⟩
       · cases hallow
       · cases hallow
-  | @enterSharedLoan π π' v v₀ v' ℓ α P k hv hk hinner ih =>
+  | @enterSharedLoan π π' v v₀ v' vis ℓ α P k hv hk hinner ih =>
       intro hcapa hrd hnc
       obtain ⟨Pi, hpath, hread⟩ := ih hcapa
         (by obtain ⟨pos, projs⟩ := π
@@ -276,6 +277,52 @@ theorem writeExists_of_place_shared
         read_write_exists hread.toRead new
       exact ⟨_, EnvWrite.base hlook hwrite rfl⟩
 
+/-- The three hidden-loan alternatives of the `ToBC` inversions, refuted once
+    the leading hidden shared loans have been peeled off (§2.4).
+
+    Unlike `Sim/Access.lean`'s `∅`-indexed refutation, the shared-loan
+    alternative is **not** refutable from well-formedness here: the
+    `noShrDeref` descent enters shared loans, so the index is not `∅` and a
+    hidden shared loan below a visible one is legal at `allowDead = false`. It
+    is discharged by `Value.HiddenPeel.notHidden` instead — the descent enters
+    such a loan and records the extra `loan` projection, which is exactly what
+    `Value.RealizesPath` accounts for. -/
+private theorem hidden_absurd_peeled {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {Ω : Env} {π : Path} {v : Value} {τ : BC.Value}
+    (hΓ : LftCtxWellFormed Γ) (hclosed : Env.ClosedCycles Ω)
+    (hnc : PathElem.cycle ∉ π.projs) (hread : EnvRead Ω π v)
+    (hwf : v.WellFormed D Δ Γ Α) (hal : Value.AllValidLifetimes Γ v)
+    (hguard : ∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
+      v ≠ .shrLoan false ℓ α u)
+    (h : v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ ∨ v.HiddenShrLoan τ) :
+    False := by
+  rcases h with hhid | hcyc | ⟨ℓ_h, α_h, w_h, hv_h, -⟩
+  · exact hiddenLoan_absurd hΓ hclosed hnc hread hwf hal (Or.inl hhid)
+  · exact hiddenLoan_absurd hΓ hclosed hnc hread hwf hal (Or.inr hcyc)
+  · exact hguard ℓ_h α_h w_h hv_h
+
+/-- The peel only crosses `loan` projections, so it cannot introduce a
+    `cycle`. -/
+private theorem peel_cycle_not_mem {pre : Path} {Pi_h : PathElems}
+    {v w : Value} (hnc : PathElem.cycle ∉ pre.projs)
+    (hpeel : Value.HiddenPeel v Pi_h w) :
+    PathElem.cycle ∉ (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path).projs := by
+  intro hmem
+  rcases List.mem_append.mp hmem with hmem | hmem
+  · exact hnc hmem
+  · exact absurd (hpeel.mem_loan _ hmem) (by simp)
+
+/-- **BC `noShrDeref` access is matched by LLBCα place evaluation.**
+
+    Unlike its `mut` counterpart (`placeEval_toBC_mut`) this descent *enters*
+    shared loans, so the enclosing-shared-loan index `Α` grows and a **hidden**
+    shared loan below a visible one is legal at `allowDead = false`. Such a loan
+    is invisible to BC (`ToBc-SharedLoan-Hidden`) but `PlaceProj-Enter-SharedLoan`
+    still records a `loan` projection for it, so the LLBCα path is strictly
+    longer than `ι(Π)`. §2.4: the conclusion therefore no longer pins the path
+    to `ι(Π)` — it produces a path that *realises* `Π` (`Value.RealizesPath`).
+    The well-formedness premise is existential in `Α`, since the descent moves
+    the index. -/
 private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (hΓ : LftCtxWellFormed Γ) (hclosed : Env.ClosedCycles Ω)
@@ -286,69 +333,109 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
     capa = .noShrDeref →
     ∀ (v : Value) (pre : Path),
       EnvRead Ω pre v → PathElem.cycle ∉ pre.projs →
-      v.WellFormed D Δ Γ →
+      (∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α) →
       v.AllValidLifetimes Γ →
       ToBC v σ →
-      ∃ v',
-        PlaceEval Γ Ω pre v P .noShrDeref v'
-          ⟨pre.pos, pre.projs ++ BC.PathElems.toLLBCA Pi⟩ ∧
-        ToBC v' τ ∧ v.UnfoldedPath (BC.PathElems.toLLBCA Pi) := by
+      ∃ (v' : Value) (Pi_l : PathElems),
+        PlaceEval Γ Ω pre v P .noShrDeref v' ⟨pre.pos, pre.projs ++ Pi_l⟩ ∧
+        ToBC v' τ ∧ v.UnfoldedPath Pi_l ∧ v.RealizesPath Pi Pi_l ∧
+        (∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
+          v' ≠ .shrLoan false ℓ α u) := by
   induction hacc with
   | base hP hτ hPi =>
-      intro hcapa v pre _ _ hwf hal hto
+      /- §2.4: the accessed value is peeled here too, so the result is never a
+         hidden shared loan — BC would not see it, and every consumer inverts
+         `ToBC` on the result. -/
+      intro hcapa v pre hrd hnc hwf hal hto
       subst hP
       subst hτ
       subst hPi
-      exact ⟨v, by
-        simpa using
-          PlaceEval.base (Ω := Ω) (π := pre) rfl rfl,
-        hto, .nil rfl⟩
+      obtain ⟨Pi_h, w, hpeel⟩ := Value.exists_hiddenPeel v
+      refine ⟨w, Pi_h, ?_, hpeel.toBC hto,
+        by simpa using hpeel.unfoldedPath (Value.UnfoldedPath.nil rfl),
+        by simpa using hpeel.realizesPath (Value.RealizesPath.nil rfl rfl),
+        hpeel.notHidden⟩
+      refine hpeel.placeEval (by decide) ?_
+      exact PlaceEval.base
+        (Ω := Ω) (π := (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path)) rfl rfl
   | derefBox hv hP hPi hinner ih =>
       intro hcapa v pre hrd hnc hwf hal hto
       subst hv
       subst hP
       subst hPi
+      obtain ⟨Α_v, hwfv⟩ := hwf
+      obtain ⟨Pi_h, w, hpeel⟩ := Value.exists_hiddenPeel v
+      have hrdW := hpeel.envRead hrd
+      have hncW :
+          PathElem.cycle ∉ (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path).projs :=
+        peel_cycle_not_mem hnc hpeel
+      have hwfW := hpeel.wellFormed hwfv
+      have halW := hpeel.allValidLifetimes hal
+      have htoW := hpeel.toBC hto
       obtain ⟨inner, rfl, htoInner⟩ :=
-        (toBC_box_inv hto).resolve_right
-          (fun hhidden => hiddenLoan_absurd hΓ hclosed hnc hrd hwf hal hhidden)
-      obtain ⟨out, hpe, htoOut, hup⟩ :=
-        ih hcapa inner (pre ++ [PathElem.deref])
-          (by obtain ⟨pos, projs⟩ := pre
-              exact hrd.append (Read.derefBox rfl rfl (.base rfl rfl)))
-          (by simpa using hnc)
-          hwf hal htoInner
-      exact ⟨out, by
-        simpa [List.append_assoc] using
-          PlaceEval.derefBox
-            (Ω := Ω) (π := pre) rfl rfl hpe,
-        htoOut, .step rfl rfl (by simp) hup⟩
+        (toBC_box_inv htoW).resolve_right
+          (fun hhidden =>
+            hidden_absurd_peeled hΓ hclosed hncW hrdW hwfW halW
+              hpeel.notHidden hhidden)
+      obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
+        ih hcapa inner ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.deref])
+          (hrdW.append (Read.derefBox rfl rfl (.base rfl rfl)))
+          (by simpa using hncW)
+          ⟨Α_v, hwfW⟩ halW htoInner
+      refine ⟨out, Pi_h ++ (PathElem.deref :: Pi_l), ?_,
+        htoOut,
+        hpeel.unfoldedPath (.step rfl rfl (by simp) hup),
+        hpeel.realizesPath
+          (Value.RealizesPath.step (by simp) rfl
+            (by simp [Value.childAt, BC.PathElem.toLLBCA]) rfl hreal),
+        hnh⟩
+      refine hpeel.placeEval (by decide) ?_
+      simpa [List.append_assoc] using
+        PlaceEval.derefBox
+          (Ω := Ω) (π := (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path)) rfl rfl hpe
   | derefMutBorrow hv hP hPi hallow hinner ih =>
       intro hcapa v pre hrd hnc hwf hal hto
       subst hv
       subst hP
       subst hPi
-      rcases toBC_mutBorrow_inv hto with
+      obtain ⟨Α_v, hwfv⟩ := hwf
+      obtain ⟨Pi_h, w, hpeel⟩ := Value.exists_hiddenPeel v
+      have hrdW := hpeel.envRead hrd
+      have hncW :
+          PathElem.cycle ∉ (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path).projs :=
+        peel_cycle_not_mem hnc hpeel
+      have hwfW := hpeel.wellFormed hwfv
+      have halW := hpeel.allValidLifetimes hal
+      have htoW := hpeel.toBC hto
+      rcases toBC_mutBorrow_inv htoW with
         ⟨k, α₀, current, rfl, htoCurrent⟩ |
         ⟨inner, rfl⟩ | ⟨ℓ, v_c, rfl⟩ | hhidden
-      · obtain ⟨out, hpe, htoOut, hup⟩ :=
-          ih hcapa current (pre ++ [PathElem.deref])
-            (by obtain ⟨pos, projs⟩ := pre
-                exact hrd.append
-                  (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
-            (by simpa using hnc)
-            hwf.2.2.1 hal.2.2.2 htoCurrent
-        refine ⟨out, ?_, htoOut, .step rfl rfl (by simp) hup⟩
+      · obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
+          ih hcapa current ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.deref])
+            (hrdW.append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
+            (by simpa using hncW)
+            ⟨∅, hwfW.2.2.1⟩ halW.2.2.2 htoCurrent
+        refine ⟨out, Pi_h ++ (PathElem.deref :: Pi_l), ?_,
+          htoOut,
+          hpeel.unfoldedPath (.step rfl rfl (by simp) hup),
+          hpeel.realizesPath
+            (Value.RealizesPath.step (by simp) rfl
+              (by simp [Value.childAt, BC.PathElem.toLLBCA]) rfl hreal),
+        hnh⟩
+        refine hpeel.placeEval (by decide) ?_
         simpa [List.append_assoc] using
           PlaceEval.derefMutBorrow
-            (Ω := Ω) (π := pre) rfl rfl
+            (Ω := Ω) (π := (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path)) rfl rfl
             (Or.inr (Or.inr rfl)) hpe
       · have hnone :=
-          hwf.deadMutBorrow_lifetime_eq_none hΓ hal
+          hwfW.deadMutBorrow_lifetime_eq_none hΓ halW
         simp at hnone
       · /- A cyclic mutable borrow is a dead borrow: its lifetime is dead by
            well-formedness and live by `Value.AllValidLifetimes`. -/
-        exact (hΓ.not_live_of_dead hwf.2.1 hal.1).elim
-      · exact (hiddenLoan_absurd hΓ hclosed hnc hrd hwf hal hhidden).elim
+        exact (hΓ.not_live_of_dead hwfW.2.1 halW.1).elim
+      · exact
+          (hidden_absurd_peeled hΓ hclosed hncW hrdW hwfW halW
+            hpeel.notHidden hhidden).elim
   | derefSharedBorrow hv hP hPi hallow hinner ih =>
       intro hcapa
       subst hcapa
@@ -361,48 +448,85 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       subst hv
       subst hP
       subst hPi
-      rcases toBC_mutLoan_inv hto with
+      obtain ⟨Α_v, hwfv⟩ := hwf
+      obtain ⟨Pi_h, w, hpeel⟩ := Value.exists_hiddenPeel v
+      have hrdW := hpeel.envRead hrd
+      have hncW :
+          PathElem.cycle ∉ (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path).projs :=
+        peel_cycle_not_mem hnc hpeel
+      have hwfW := hpeel.wellFormed hwfv
+      have halW := hpeel.allValidLifetimes hal
+      have htoW := hpeel.toBC hto
+      rcases toBC_mutLoan_inv htoW with
         ⟨ℓ, α₀, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨ℓ, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨v_inner, rfl, htoInner⟩ | hhidden
-      · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
+      · exact (hΓ.not_live_of_dead hdead halW.2.1).elim
       · /- A *visible* cyclic mutable loan has an optional lifetime, so the
            dead/live clash is unavailable; WF-CYCLE refutes it instead. -/
-        exact (hclosed.cyclicMutLoan_absurd hnc hrd).elim
-      · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
-      · obtain ⟨out, hpe, htoOut, hup⟩ :=
-          ih rfl v_inner (pre ++ [PathElem.loan])
-            (by obtain ⟨pos, projs⟩ := pre
-                exact hrd.append (Read.fakeMutLoan rfl rfl (.base rfl rfl)))
-            (by simpa using hnc)
-            hwf hal.2 htoInner
-        exact ⟨out, by
-          simpa [List.append_assoc] using
-            PlaceEval.enterFakeMutLoan
-              (Ω := Ω) (π := pre) rfl hpe,
-          htoOut, .step rfl rfl (by simp) hup⟩
-      · exact (hiddenLoan_absurd hΓ hclosed hnc hrd hwf hal hhidden).elim
+        exact (hclosed.cyclicMutLoan_absurd hncW hrdW).elim
+      · exact (hΓ.not_live_of_dead hdead halW.2.1).elim
+      · obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
+          ih rfl v_inner ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.loan])
+            (hrdW.append (Read.fakeMutLoan rfl rfl (.base rfl rfl)))
+            (by simpa using hncW)
+            ⟨Α_v, hwfW⟩ halW.2 htoInner
+        refine ⟨out, Pi_h ++ (PathElem.loan :: Pi_l), ?_,
+          htoOut,
+          hpeel.unfoldedPath (.step rfl rfl (by simp) hup),
+          hpeel.realizesPath
+            (Value.RealizesPath.step (by simp) rfl
+              (by simp [Value.childAt, BC.PathElem.toLLBCA]) rfl hreal),
+        hnh⟩
+        refine hpeel.placeEval (by decide) ?_
+        simpa [List.append_assoc] using
+          PlaceEval.enterFakeMutLoan
+            (Ω := Ω) (π := (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path)) rfl hpe
+      · exact
+          (hidden_absurd_peeled hΓ hclosed hncW hrdW hwfW halW
+            hpeel.notHidden hhidden).elim
   | enterSharedLoan hv hk hP hPi hinner ih =>
+      /- §2.4: the hidden-shared-loan alternative of `toBC_shrLoan_inv` is **not**
+         refutable from well-formedness here — below a visible shared loan `Α` is
+         nonempty and such a loan is legal — so it is peeled off instead, and the
+         `loan` projections it costs are recorded by `Value.RealizesPath`. -/
       intro hcapa v pre hrd hnc hwf hal hto
       subst hv
       subst hP
       subst hPi
+      obtain ⟨Α_v, hwfv⟩ := hwf
+      obtain ⟨Pi_h, w, hpeel⟩ := Value.exists_hiddenPeel v
+      have hrdW := hpeel.envRead hrd
+      have hncW :
+          PathElem.cycle ∉ (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path).projs :=
+        peel_cycle_not_mem hnc hpeel
+      have hwfW := hpeel.wellFormed hwfv
+      have halW := hpeel.allValidLifetimes hal
+      have htoW := hpeel.toBC hto
       obtain ⟨k, inner, rfl, htoInner⟩ :=
-        (toBC_shrLoan_inv hto).resolve_right
-          (fun hhidden => hiddenLoan_absurd hΓ hclosed hnc hrd hwf hal hhidden)
-      obtain ⟨out, hpe, htoOut, hup⟩ :=
-        ih hcapa inner (pre ++ [PathElem.loan])
-          (by obtain ⟨pos, projs⟩ := pre
-              exact hrd.append (Read.shrLoan rfl rfl (.base rfl rfl)))
-          (by simpa using hnc)
-          hwf hal.2 htoInner
-      exact ⟨out, by
-        simpa [List.append_assoc] using
-          PlaceEval.enterSharedLoan
-            (Ω := Ω) (π := pre) rfl
-            (by decide) hpe,
-        htoOut, .step rfl rfl (by simp) hup⟩
+        (toBC_shrLoan_inv htoW).resolve_right
+          (fun hhidden =>
+            hidden_absurd_peeled hΓ hclosed hncW hrdW hwfW halW
+              hpeel.notHidden hhidden)
+      simp only [Value.WellFormed, if_true] at hwfW
+      obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
+        ih hcapa inner ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.loan])
+          (hrdW.append (Read.shrLoan rfl rfl (.base rfl rfl)))
+          (by simpa using hncW)
+          ⟨_, hwfW.2⟩ halW.2 htoInner
+      refine ⟨out, Pi_h ++ (PathElem.loan :: Pi_l), ?_,
+        htoOut,
+        hpeel.unfoldedPath (.step rfl rfl (by simp) hup),
+        hpeel.realizesPath
+          (Value.RealizesPath.step (by simp) rfl
+            (by simp [Value.childAt, BC.PathElem.toLLBCA]) rfl hreal),
+        hnh⟩
+      refine hpeel.placeEval (by decide) ?_
+      simpa [List.append_assoc] using
+        PlaceEval.enterSharedLoan
+          (Ω := Ω) (π := (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path)) rfl
+          (by decide) hpe
   | fieldTuple hv hlookup hP hPi hinner ih =>
       rename_i sourceType componentType targetType types fieldIndex
         projs rest pathElems innerPath capa
@@ -410,63 +534,104 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       subst hv
       subst hP
       subst hPi
+      obtain ⟨Α_v, hwfv⟩ := hwf
+      obtain ⟨Pi_h, w, hpeel⟩ := Value.exists_hiddenPeel v
+      have hrdW := hpeel.envRead hrd
+      have hncW :
+          PathElem.cycle ∉ (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path).projs :=
+        peel_cycle_not_mem hnc hpeel
+      have hwfW := hpeel.wellFormed hwfv
+      have halW := hpeel.allValidLifetimes hal
+      have htoW := hpeel.toBC hto
       obtain ⟨vs, rfl, hlen, htos⟩ :=
-        (toBC_tuple_inv hto).resolve_right
-          (fun hhidden => hiddenLoan_absurd hΓ hclosed hnc hrd hwf hal hhidden)
+        (toBC_tuple_inv htoW).resolve_right
+          (fun hhidden =>
+            hidden_absurd_peeled hΓ hclosed hncW hrdW hwfW halW
+              hpeel.notHidden hhidden)
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       have hiVs : fieldIndex < vs.length := by omega
       have htoComponent := htos fieldIndex hiVs hi
       rw [hget] at htoComponent
-      obtain ⟨out, hpe, htoOut, hup⟩ :=
+      obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
         ih hcapa vs[fieldIndex]
-          (pre ++ [PathElem.field fieldIndex])
-          (by obtain ⟨pos, projs⟩ := pre
-              exact hrd.append (Read.fieldTuple rfl
-                (List.getElem?_eq_getElem hiVs) rfl (.base rfl rfl)))
-          (by simpa using hnc)
-          (Values.WellFormed.get hwf fieldIndex hiVs)
-          (Values.AllValidLifetimes.get hal fieldIndex hiVs)
+          ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.field fieldIndex])
+          (hrdW.append (Read.fieldTuple rfl
+            (List.getElem?_eq_getElem hiVs) rfl (.base rfl rfl)))
+          (by simpa using hncW)
+          ⟨Α_v, Values.WellFormed.get hwfW fieldIndex hiVs⟩
+          (Values.AllValidLifetimes.get halW fieldIndex hiVs)
           htoComponent
-      exact ⟨out, by
-        simpa [List.append_assoc] using
-          PlaceEval.fieldTuple
-            (Ω := Ω) (π := pre) rfl
-            (List.getElem?_eq_getElem hiVs) rfl hpe,
-        htoOut, .step rfl (by simp [Value.childAt]) (by simp) hup⟩
-
+      refine ⟨out, Pi_h ++ (PathElem.field fieldIndex :: Pi_l), ?_,
+        htoOut,
+        hpeel.unfoldedPath
+          (.step rfl (by simp [Value.childAt, List.getElem?_eq_getElem hiVs])
+            (by simp) hup),
+        hpeel.realizesPath
+          (Value.RealizesPath.step (by simp) rfl
+            (by simp [Value.childAt, BC.PathElem.toLLBCA,
+              List.getElem?_eq_getElem hiVs]) rfl hreal),
+        hnh⟩
+      refine hpeel.placeEval (by decide) ?_
+      simpa [List.append_assoc] using
+        PlaceEval.fieldTuple
+          (Ω := Ω) (π := (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path)) rfl
+          (List.getElem?_eq_getElem hiVs) rfl hpe
   | @fieldCons v τ' υ_f T n αs τs υs f ps P ps' Pi k
       hv hlookup hP hPi hinner ih =>
-      intro hcapa w pre hrd hnc hwf hal hto
+      intro hcapa w₀ pre hrd hnc hwf hal hto
       subst hv
       subst hP
       subst hPi
+      obtain ⟨Α_v, hwfv⟩ := hwf
+      obtain ⟨Pi_h, w, hpeel⟩ := Value.exists_hiddenPeel w₀
+      have hrdW := hpeel.envRead hrd
+      have hncW :
+          PathElem.cycle ∉ (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path).projs :=
+        peel_cycle_not_mem hnc hpeel
+      have hwfW := hpeel.wellFormed hwfv
+      have halW := hpeel.allValidLifetimes hal
+      have htoW := hpeel.toBC hto
       obtain ⟨ws, rfl, hlen, htos⟩ :=
-        (toBC_cons_inv hto).resolve_right
-          (fun hhidden => hiddenLoan_absurd hΓ hclosed hnc hrd hwf hal hhidden)
+        (toBC_cons_inv htoW).resolve_right
+          (fun hhidden =>
+            hidden_absurd_peeled hΓ hclosed hncW hrdW hwfW halW
+              hpeel.notHidden hhidden)
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       have hiWs : f < ws.length := by omega
       have htoComponent := htos f hiWs hi
       rw [hget] at htoComponent
-      obtain ⟨out, hpe, htoOut, hup⟩ :=
-        ih hcapa ws[f] (pre ++ [PathElem.field f])
-          (by obtain ⟨pos, projs⟩ := pre
-              exact hrd.append (Read.fieldAdt rfl
-                (List.getElem?_eq_getElem hiWs) rfl (.base rfl rfl)))
-          (by simpa using hnc)
-          (Values.WellFormed.get hwf.2.1 f hiWs)
-          (Values.AllValidLifetimes.get hal.2.2 f hiWs)
+      obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
+        ih hcapa ws[f] ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.field f])
+          (hrdW.append (Read.fieldAdt rfl
+            (List.getElem?_eq_getElem hiWs) rfl (.base rfl rfl)))
+          (by simpa using hncW)
+          ⟨Α_v, Values.WellFormed.get hwfW.2.1 f hiWs⟩
+          (Values.AllValidLifetimes.get halW.2.2 f hiWs)
           htoComponent
-      exact ⟨out, by
-        simpa [List.append_assoc] using
-          PlaceEval.fieldAdt
-            (Ω := Ω) (π := pre) rfl
-            (List.getElem?_eq_getElem hiWs) rfl hpe,
-        htoOut, .step rfl (by simp [Value.childAt]) (fun hv _ => by
-            injection hv with _ hn hc _ _ _
-            subst hn
-            subst hc
-            exact ⟨rfl, rfl⟩) hup⟩
+      refine ⟨out, Pi_h ++ (PathElem.field f :: Pi_l), ?_,
+        htoOut,
+        hpeel.unfoldedPath
+          (.step rfl (by simp [Value.childAt, List.getElem?_eq_getElem hiWs])
+            (fun hv _ => by
+              injection hv with _ hn hc _ _ _
+              subst hn
+              subst hc
+              exact ⟨rfl, rfl⟩) hup),
+        hpeel.realizesPath
+          (Value.RealizesPath.step (by simp) rfl
+            (by simp [Value.childAt, BC.PathElem.toLLBCA,
+              List.getElem?_eq_getElem hiWs]) rfl hreal),
+        hnh⟩
+      refine hpeel.placeEval (by decide) ?_
+      simpa [List.append_assoc] using
+        PlaceEval.fieldAdt
+          (Ω := Ω) (π := (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path)) rfl
+          (List.getElem?_eq_getElem hiWs) rfl hpe
 
+/-- **§2.4.** The LLBCα path is no longer `ι(Π)`: it is produced by the
+    conclusion, together with the fact that it *realises* `Π` in the root
+    binding (`Value.RealizesPath`). The realisation is stated over every
+    position because the LLBCα position `i_l` is only produced here. -/
 theorem access_toBC_noShrDeref {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : BC.PathElems}
@@ -475,10 +640,13 @@ theorem access_toBC_noShrDeref {Δ : TyVarCtx}
     (hbc :
       BC.EnvAccess Γ Ω.toBC p .noShrDeref τ
         ⟨i_r, Pi⟩) :
-    ∃ v i_l,
-      Place Γ Ω p .noShrDeref v ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
+    ∃ (v : Value) (i_l : Nat) (Pi_l : PathElems),
+      Place Γ Ω p .noShrDeref v ⟨i_l, Pi_l⟩ ∧
       ToBC v τ ∧ Value.AllValidLifetimes Γ v ∧
-      Env.UnfoldedPath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ := by
+      Env.UnfoldedPath Ω ⟨i_l, Pi_l⟩ ∧
+      (∀ r, Ω.lookup i_l = some r → r.RealizesPath Pi Pi_l) ∧
+      (∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
+        v ≠ .shrLoan false ℓ α u) := by
   cases hbc with
   | base hfind hlook hacc hpath =>
       simp only [BC.Path.mk.injEq] at hpath
@@ -491,40 +659,48 @@ theorem access_toBC_noShrDeref {Δ : TyVarCtx}
       have halRoot : root.AllValidLifetimes Γ :=
         hvalue ▸ hwf.allLive entry
           (List.mem_of_getElem? hentry)
-      have hwfRoot : root.WellFormed D Δ Γ :=
+      have hwfRoot : root.WellFormed D Δ Γ ∅ :=
         hvalue ▸ hwf.bindingsWf entry
           (List.mem_of_getElem? hentry)
       have htoRoot : ToBC root _ := ToBC.total (v := root) (by
         consindexed)
       rw [htoEq] at htoRoot
-      obtain ⟨v, hpe, htoV, hup⟩ :=
+      obtain ⟨v, Pi_l, hpe, htoV, hup, hreal, hnh⟩ :=
         placeEval_toBC_noShrDeref
           hwf.lftWf hclosed hacc rfl root ⟨i_l, []⟩
           (EnvRead.base hlook_l (.base rfl rfl)) (by simp)
-          hwfRoot halRoot htoRoot
+          ⟨∅, hwfRoot⟩ halRoot htoRoot
       obtain ⟨Pi', hpath', hread⟩ :=
         placeEval_shared_read hclosed hpe rfl
           (EnvRead.base hlook_l (.base rfl rfl)) (by simp)
-      refine ⟨v, i_l,
+      refine ⟨v, i_l, Pi_l,
         Place.base hfind_l hlook_l (by simpa using hpe),
-        htoV, Value.AllValidLifetimes.read halRoot hread.toRead, ?_⟩
-      intro r hr
-      have : r = root :=
-        Option.some.inj (hr.symm.trans hlook_l)
-      subst this
-      exact hup
+        htoV, Value.AllValidLifetimes.read halRoot hread.toRead, ?_, ?_, hnh⟩
+      · intro r hr
+        have : r = root :=
+          Option.some.inj (hr.symm.trans hlook_l)
+        subst this
+        exact hup
+      · intro r hr
+        have : r = root :=
+          Option.some.inj (hr.symm.trans hlook_l)
+        subst this
+        exact hreal
 
+/-- **§2.4.** `hreal` replaces the old `ι(Π)` pinning: the LLBCα path only has
+    to *realise* the BC path in the root binding this write goes through. -/
 theorem envWrite_toBC_noShrDeref
     {Γ : LftCtx} {Ω Ω_l' : Env}
     {Ω_r' : BC.Env} {p : BC.Place}
-    {i_l i_r : Nat} {Pi : BC.PathElems}
+    {i_l i_r : Nat} {Pi : BC.PathElems} {Pi_l : PathElems}
     {v new : Value} {τ nt : BC.Value}
     (hclosed : Env.ClosedCycles Ω)
-    (hpl : Place Γ Ω p .noShrDeref v ⟨i_l, BC.PathElems.toLLBCA Pi⟩)
+    (hreal : ∀ r, Ω.lookup i_l = some r → r.RealizesPath Pi Pi_l)
+    (hpl : Place Γ Ω p .noShrDeref v ⟨i_l, Pi_l⟩)
     (hacc :
       BC.EnvAccess Γ Ω.toBC p .noShrDeref τ
         ⟨i_r, Pi⟩)
-    (hwrite : EnvWrite Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ new Ω_l')
+    (hwrite : EnvWrite Ω ⟨i_l, Pi_l⟩ new Ω_l')
     (hwriteBC :
       BC.EnvWrite Ω.toBC ⟨i_r, Pi⟩ nt Ω_r')
     (htoNew : ToBC new nt)
@@ -581,6 +757,7 @@ theorem envWrite_toBC_noShrDeref
                     write_toBC_along_access haccInner
                       (Or.inr rfl) htoOld htoNew
                       hread_l hwrite_l hwrite_r
+                      (hreal root hlook)
                   obtain ⟨b_l, hget_l, hbval⟩ :=
                     Option.map_eq_some_iff.mp hlook_wl
                   obtain ⟨b_r, hget_r, hbrval⟩ :=
@@ -615,31 +792,38 @@ theorem envWrite_toBC_noShrDeref
 
 private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
     {Γ : LftCtx} {root accessed out v_l : Value}
-    {Pi : PathElems} {Λ : Finset LoanId}
+    {Pi : PathElems} {Α : BC.LftSet} {Λ : Finset LoanId}
     {ℓ : LoanId} {α : Lifetime}
     (hread : WriteRead root Pi accessed)
     (hwrite :
-      Write root Pi (.shrLoan ℓ (some α) v_l) out)
-    (hsub : Subtype D Δ Γ Λ accessed v_l)
+      Write root Pi (.shrLoan true ℓ (some α) v_l) out)
+    (hsub : Subtype D Δ Γ ∅ Λ accessed v_l)
     (hvalid : root.loanSet ⊆ Λ)
     (hfresh : ℓ ∉ Λ)
     (hfreshValue : ℓ ∉ v_l.loanSet)
     (hnoBot : PathElem.bot ∉ Pi)
     (hnoVar : PathElem.var ∉ Pi)
-    (hpath : root.UnfoldedPath Pi) :
-    Subtype D Δ Γ Λ root out := by
+    (hpath : root.UnfoldedPath Pi)
+    /- §2.4: a *hidden* shared loan on the write path is legal, and rebuilding
+       it needs `Subtype-SharedLoan`'s target-side side condition. That
+       condition is exactly the hidden-shared-loan clause of
+       `Value.WellFormed`, at the very index the induction threads, so it is
+       supplied by the root's well-formedness rather than excluded. -/
+    (hwfRoot : root.WellFormed D Δ Γ Α) :
+    Subtype D Δ Γ Α Λ root out := by
   generalize hnew :
-    Value.shrLoan ℓ (some α) v_l = new at hwrite
-  induction hwrite generalizing accessed Λ v_l with
+    Value.shrLoan true ℓ (some α) v_l = new at hwrite
+  induction hwrite generalizing accessed Λ v_l Α with
   | base hPi hout =>
       subst hout
       cases hread with
       | base hPi' hvalue =>
           subst_vars
-          refine Subtype.transRule hsub ?_
+          refine Subtype.transRule
+            (hsub.mono_alpha (Finset.empty_subset _)) ?_
           rw [Finset.union_eq_left.mpr hvalid]
           exact Subtype.shrLoanRight rfl rfl hfresh
-            hfreshValue (Subtype.refl rfl)
+            hfreshValue (by simp) (Subtype.refl rfl)
       | _ => simp_all
   | var hv hPi hout hinner ih =>
       subst hPi
@@ -660,7 +844,8 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
           exact Subtype.box rfl rfl
             (ih hreadInner hsub hvalidInner hfresh
               hfreshValue (by simpa using hnoBot)
-              (by simpa using hnoVar) (hpath.tail rfl) rfl)
+              (by simpa using hnoVar) (hpath.tail rfl)
+              (by simpa only [Value.WellFormed] using hwfRoot) rfl)
       | _ => simp_all
   | @derefMutBorrow _ _ _ k α₀ α' τ_p current
       current' _ _ hroot hPi hout hwriteInner ih =>
@@ -682,9 +867,10 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               rw [Value.loanSet_mutBorrow]
               exact Finset.mem_insert_of_mem hj)
           have hinnerSub :=
-            ih hreadInner hsub hvalidInner hfresh
+            ih (Α := ∅) hreadInner hsub hvalidInner hfresh
               hfreshValue (by simpa using hnoBot)
-              (by simpa using hnoVar) (hpath.tail rfl) rfl
+              (by simpa using hnoVar) (hpath.tail rfl)
+              (by simpa only [Value.WellFormed] using hwfRoot.2.2.1) rfl
           exact Subtype.mutBorrow rfl rfl
             (BC.LftLe.refl rfl) (BC.Subtype.refl rfl)
             (by simpa [Finset.insert_eq_of_mem hk] using
@@ -717,11 +903,12 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
             (BC.LftLe.refl rfl)
             (ih hreadInner hsub hvalid hfresh
               hfreshValue (by simpa using hnoBot)
-              (by simpa using hnoVar) (hpath.tail rfl) rfl)
+              (by simpa using hnoVar) (hpath.tail rfl)
+              (by simpa only [Value.WellFormed] using hwfRoot) rfl)
       | _ => simp_all
   | bot hroot hPi hout hwriteInner ih =>
       exact (hnoBot (by rw [hPi]; simp)).elim
-  | @shrLoan _ _ _ current current' k β _ _ hroot
+  | @shrLoan _ _ _ current current' visL k β _ _ hroot
       hPi hout hwriteInner ih =>
       subst hroot
       subst hout
@@ -731,7 +918,13 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
           subst_vars
           injection hPi' with _ hrest
           subst hrest
-          rename_i current k β headEq
+          rename_i current visL k β headEq
+          /- §2.4: the loan on the write path may be *hidden*. Its own
+             `Value.WellFormed` clause is exactly `Subtype-SharedLoan`'s
+             target-side side condition at the ambient index, so rebuilding the
+             loan is possible either way. -/
+          have hcond := hwfRoot.1
+          have hinnerWf := hwfRoot.2
           have hk : k ∈ Λ := by
             exact hvalid (by
               simp [Value.loanSet, Value.loans])
@@ -741,13 +934,17 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
               rw [Value.loanSet_shrLoan]
               exact Finset.mem_insert_of_mem hj)
           have hinnerSub :=
-            ih hreadInner hsub hvalidInner hfresh
+            ih (Α := if visL then insert β Α else Α)
+              hreadInner hsub hvalidInner hfresh
               hfreshValue (by simpa using hnoBot)
-              (by simpa using hnoVar) (hpath.tail rfl) rfl
-          exact Subtype.shrLoan rfl rfl
-            (BC.LftLe.refl rfl)
-            (by simpa [Finset.insert_eq_of_mem hk] using
-              hinnerSub)
+              (by simpa using hnoVar) (hpath.tail rfl)
+              hinnerWf rfl
+          refine Subtype.shrLoan rfl rfl (BC.LftLe.refl rfl) ?_
+            (by simpa [Finset.insert_eq_of_mem hk] using hinnerSub)
+          intro hhidden
+          rcases hcond hhidden with ⟨hbad, -⟩ | ⟨γ, hγ, hle, -⟩
+          · exact absurd hbad (by simp)
+          · exact Or.inr ⟨γ, hγ, hle⟩
       | _ => simp_all
   | @fieldTuple _ _ _ component target vs index _ _
       hroot hlookup hPi hout hwriteInner ih =>
@@ -774,10 +971,15 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
                 Values.loans_of_getElem?_eq_some hlookup
                   (by simpa [Value.loanSet] using hj))
           have hcomponentSub :=
-            ih hreadInner hsub hvalidComponent hfresh
+            ih (Α := Α) hreadInner hsub hvalidComponent hfresh
               hfreshValue (by simpa using hnoBot)
               (by simpa using hnoVar)
-              (hpath.tail (by simpa [Value.childAt] using hlookup)) rfl
+              (hpath.tail (by simpa [Value.childAt] using hlookup))
+              (by
+                have hcomp :=
+                  Values.WellFormed.get
+                    (by simpa only [Value.WellFormed] using hwfRoot) index hi
+                rwa [hget] at hcomp) rfl
           exact Subtype.tuple rfl rfl (by simp) (fun j hj => by
             by_cases hji : j = index
             · subst j
@@ -843,10 +1045,16 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
                 Values.loans_of_getElem?_eq_some hlookup
                   (by simpa [Value.loanSet] using hj))
           have hcomponentSub :=
-            ih hreadInner hsub hvalidComponent hfresh
+            ih (Α := Α) hreadInner hsub hvalidComponent hfresh
               hfreshValue (by simpa using hnoBot)
               (by simpa using hnoVar)
               (hpath.tail (by simpa [Value.childAt] using hlookup))
+              (by
+                have hcomp :=
+                  Values.WellFormed.get
+                    (by simpa only [Value.WellFormed] using hwfRoot.2.1)
+                    index hi
+                rwa [hget] at hcomp)
               rfl
           refine Subtype.adt rfl rfl (.refl rfl) (by simp)
             (fun j hj => ?_) (by simp) (fun _ => hn?)
@@ -898,6 +1106,175 @@ private theorem Write.source_mutBorrow_of_target
       exact ⟨_, rfl⟩
   | _ => simp only [reduceCtorEq] at *
 
+/-- **The strict mode survives the shared-loan write** (closes wave z7's §2.3
+    residue).
+
+    `Value.WellFormed.subtype` only concludes at `allowDead = true`, while
+    `BindingRetargets` — and hence `Env.SimInvariant` — needs the default mode.
+    Every mode-*independent* conjunct (`CompatType`, `HasType`, `Forgettable`,
+    the BC-side obligations) is read off the permissive-mode well-formedness of
+    the result; only the recursive conjuncts are rebuilt, the written leaf from
+    `v_l` and every untouched sibling from the source. No `Α = ∅` obstruction
+    arises, because the loan the write inserts is *visible*: it never has to be
+    justified by deadness. -/
+private theorem write_freshSharedLoan_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
+    {root accessed out v_l : Value} {Pi : PathElems} {Α : BC.LftSet}
+    {ℓ : LoanId} {α : Lifetime}
+    (hread : WriteRead root Pi accessed)
+    (hwrite : Write root Pi (.shrLoan true ℓ (some α) v_l) out)
+    (hwfRoot : root.WellFormed D Δ Γ Α)
+    (hwfOut : out.WellFormed D Δ Γ Α true)
+    /- The payload's well formedness is required at the index the write position
+       carries, not at `∅`: the accessed value may sit under visible shared
+       loans, and `Rv-SharedBorrow-Fresh` writes it back unchanged. Supplying
+       it as a *transport* from the accessed value covers both the identity
+       case (`v_l = accessed`) and any caller holding it at `∅`, via
+       `Value.WellFormed.mono_alpha`. -/
+    (hwf_l : ∀ {Α' : BC.LftSet},
+      accessed.WellFormed D Δ Γ Α' → v_l.WellFormed D Δ Γ Α')
+    (hnoBot : PathElem.bot ∉ Pi)
+    (hnoVar : PathElem.var ∉ Pi) :
+    out.WellFormed D Δ Γ Α := by
+  generalize hnew :
+    Value.shrLoan true ℓ (some α) v_l = new at hwrite
+  induction hwrite generalizing Α with
+  | base hPi hout =>
+      subst hout
+      subst hnew
+      cases hread with
+      | base hPi' hvalue =>
+          subst hvalue
+          refine ⟨by simp, ?_⟩
+          exact (hwf_l hwfRoot).mono_alpha (Finset.subset_insert _ _)
+      | _ => simp_all
+  | var hv hPi hout hinner ih =>
+      subst hPi
+      exact (hnoVar (by simp)).elim
+  | derefBox hroot hPi hout hwriteInner ih =>
+      subst hroot
+      subst hout
+      cases hread with
+      | derefBox hroot' hPi' hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hPi' with _ hrest
+          subst hrest
+          exact ih hreadInner
+            (by simpa only [Value.WellFormed] using hwfRoot)
+            (by simpa only [Value.WellFormed] using hwfOut)
+            (by simpa using hnoBot) (by simpa using hnoVar) rfl
+      | _ => simp_all
+  | derefMutBorrow hroot hPi hout hwriteInner ih =>
+      subst hroot
+      subst hout
+      cases hread with
+      | derefMutBorrow hroot' hPi' hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hPi' with _ hrest
+          subst hrest
+          exact ⟨hwfOut.1, hwfOut.2.1,
+            ih hreadInner hwfRoot.2.2.1 hwfOut.2.2.1
+              (by simpa using hnoBot) (by simpa using hnoVar) rfl,
+            hwfOut.2.2.2⟩
+      | _ => simp_all
+  | deadMutBorrow hroot hPi hout hwriteInner ih =>
+      exact (hnoBot (by rw [hPi]; simp)).elim
+  | deadShrBorrow hroot hPi hout hwriteInner ih =>
+      exact (hnoBot (by rw [hPi]; simp)).elim
+  | virtualMutLoan hroot hPi hout hwriteInner ih =>
+      cases hread with
+      | base _ hv => simp_all
+      | _ => simp_all
+  | cyclicMutBorrow hroot hPi hout hwriteInner ih =>
+      cases hread with
+      | base _ hv => simp_all
+      | _ => simp_all
+  | fakeMutLoan hroot hPi hout hwriteInner ih =>
+      subst hroot
+      subst hout
+      cases hread with
+      | fakeMutLoan hroot' hPi' hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hPi' with _ hrest
+          subst hrest
+          exact ih hreadInner
+            (by simpa only [Value.WellFormed] using hwfRoot)
+            (by simpa only [Value.WellFormed] using hwfOut)
+            (by simpa using hnoBot) (by simpa using hnoVar) rfl
+      | _ => simp_all
+  | bot hroot hPi hout hwriteInner ih =>
+      exact (hnoBot (by rw [hPi]; simp)).elim
+  | shrLoan hroot hPi hout hwriteInner ih =>
+      subst hroot
+      subst hout
+      cases hread with
+      | shrLoan hroot' hPi' hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hPi' with _ hrest
+          subst hrest
+          exact ⟨hwfRoot.1,
+            ih hreadInner hwfRoot.2 hwfOut.2
+              (by simpa using hnoBot) (by simpa using hnoVar) rfl⟩
+      | _ => simp_all
+  | fieldTuple hroot hlookup hPi hout hwriteInner ih =>
+      subst hroot
+      subst hout
+      cases hread with
+      | @fieldTuple _ readComponent _ readValues readIndex _ readPi
+          hroot' hlookup' hPi' hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hPi' with hiEq hrest
+          injection hiEq with hiEq'
+          subst hiEq'
+          subst hrest
+          obtain rfl :=
+            Option.some.inj (hlookup.symm.trans hlookup')
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+          refine Values.WellFormed.set
+            (by simpa only [Value.WellFormed] using hwfRoot) hi ?_
+          have hcompRoot :=
+            Values.WellFormed.get
+              (by simpa only [Value.WellFormed] using hwfRoot) _ hi
+          have hcompOut :=
+            Values.WellFormed.get
+              (by simpa only [Value.WellFormed] using hwfOut) _
+              (by simpa using hi)
+          rw [hget] at hcompRoot
+          rw [List.getElem_set_self (by simpa using hi)] at hcompOut
+          exact ih hreadInner hcompRoot hcompOut
+            (by simpa using hnoBot) (by simpa using hnoVar) rfl
+      | _ => simp_all
+  | fieldAdt hroot hlookup hPi hout hwriteInner ih =>
+      subst hroot
+      subst hout
+      cases hread with
+      | @fieldAdt _ readComponent _ _ _ _ _ _ readValues readIndex _ readPi
+          hroot' hlookup' hPi' hreadInner =>
+          injection hroot'
+          subst_vars
+          injection hPi' with hiEq hrest
+          injection hiEq with hiEq'
+          subst hiEq'
+          subst hrest
+          obtain rfl :=
+            Option.some.inj (hlookup.symm.trans hlookup')
+          obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+          refine ⟨hwfOut.1, Values.WellFormed.set hwfRoot.2.1 hi ?_,
+            hwfOut.2.2⟩
+          have hcompRoot :=
+            Values.WellFormed.get hwfRoot.2.1 _ hi
+          have hcompOut :=
+            Values.WellFormed.get hwfOut.2.1 _ (by simpa using hi)
+          rw [hget] at hcompRoot
+          rw [List.getElem_set_self (by simpa using hi)] at hcompOut
+          exact ih hreadInner hcompRoot hcompOut
+            (by simpa using hnoBot) (by simpa using hnoVar) rfl
+      | _ => simp_all
+
 private theorem Write.not_sharedBorrow_target_nonempty
     {source new : Value} {Pi : PathElems}
     {k : LoanId} {P : Projs} {α₀ : Lifetime}
@@ -917,7 +1294,7 @@ private theorem Write.mutBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
     {ℓ : LoanId} {α : Lifetime}
     (haccess : WriteRead root Pi accessed)
     (hwrite :
-      Write root Pi (.shrLoan ℓ (some α) v_l) out)
+      Write root Pi (.shrLoan true ℓ (some α) v_l) out)
     (hsource : root.MutBorrowLinked D Δ Γ Ω)
     (hvalue : v_l.MutBorrowLinked D Δ Γ Ω) :
     out.MutBorrowLinked D Δ Γ Ω := by
@@ -949,7 +1326,7 @@ private theorem Write.sharedBorrowLinked_freshSharedLoan {Δ : TyVarCtx}
     {ℓ : LoanId} {α : Lifetime}
     (haccess : WriteRead root Pi accessed)
     (hwrite :
-      Write root Pi (.shrLoan ℓ (some α) v_l) out)
+      Write root Pi (.shrLoan true ℓ (some α) v_l) out)
     (hsource : root.SharedBorrowLinked D Δ Γ Ω)
     (hvalue : v_l.SharedBorrowLinked D Δ Γ Ω) :
     out.SharedBorrowLinked D Δ Γ Ω := by
@@ -996,12 +1373,17 @@ private theorem BindingRetargets.reflAt {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     {b : TypedBinder} {v : Value} {π : Path}
-    (hread : EnvRead Ω π v) :
+    (hread : EnvRead Ω π v)
+    /- `BindingRetargets` pins its well-formedness at `Α = ∅`, which
+       `Env.WellFormedAndLive.wellFormed_of_envRead` cannot supply (it is
+       existential in the index), so the binding's own `∅`-well-formedness is
+       taken as a hypothesis. -/
+    (hwfv : v.WellFormed D Δ Γ ∅) :
     BindingRetargets D Δ Γ Ω (b, v) (b, v) := by
-  exact ⟨rfl, fun _ => rfl, Subtype.refl rfl,
+  exact ⟨rfl, fun _ hforget => hforget, Subtype.refl rfl,
     hwf.allLive_of_envRead hread,
-    hwf.wellTyped_of_envRead hread,
-    (hwf.wellTyped_of_envRead hread).mutLoanLinked,
+    hwfv,
+    hwfv.mutLoanLinked,
     hwf.mutBorrowLinked_of_envRead hread,
     hwf.sharedBorrowLinked_of_envRead hread⟩
 
@@ -1031,17 +1413,13 @@ private theorem RetargetedBindings.reflFrom {Δ : TyVarCtx}
           Ω.bindings =
             (pre ++ [(b, v)]) ++ tail := by
         simpa [List.append_assoc] using hbindings
-      cases hb : b.binder with
-      | anon =>
-          exact RetargetedBindings.anon hb
-            (BindingRetargets.reflAt hwf hread)
-            (ih (pre ++ [(b, v)]) htailBindings Λ)
-      | named x =>
-          exact RetargetedBindings.named hb
-            (BindingRetargets.reflAt hwf hread)
-            (Subtype.refl rfl)
-            (ih (pre ++ [(b, v)]) htailBindings
-              (Λ ∪ v.loanSet))
+      have hwfv : v.WellFormed D Δ Γ ∅ :=
+        hwf.bindingsWf (b, v) (List.mem_of_getElem? hget)
+      exact RetargetedBindings.cons
+        (BindingRetargets.reflAt hwf hread hwfv)
+        (Subtype.refl rfl)
+        (ih (pre ++ [(b, v)]) htailBindings
+          (Λ ∪ v.loanSet))
 
 private theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
@@ -1050,9 +1428,9 @@ private theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
     {x : String}
     (hget : Ω.bindings[i]? = some (b, old))
     (hb : b.binder = .named x)
-    (hsub : Subtype D Δ Γ Ω.loanSet old out)
+    (hsub : Subtype D Δ Γ ∅ Ω.loanSet old out)
     (halOut : Value.AllValidLifetimes Γ out)
-    (hwfOut : Value.WellFormed D Δ Γ out)
+    (hwfOut : Value.WellFormed D Δ Γ ∅ out)
     (hmutOut : out.MutBorrowLinked D Δ Γ Ω)
     (hsharedOut : out.SharedBorrowLinked D Δ Γ Ω) :
     RetargetedBindings D Δ Γ Ω Ω.loanSet
@@ -1084,7 +1462,7 @@ private theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
   have hselected :
       RetargetedBindings D Δ Γ Ω Ω.loanSet
         ((b, old) :: tail) ((b, out) :: tail) :=
-    RetargetedBindings.named hb htargetRel hsub htail
+    RetargetedBindings.cons htargetRel hsub htail
   have hprefix :
       ∀ (before front : List (TypedBinder × Value)),
         Ω.bindings =
@@ -1125,16 +1503,12 @@ private theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
         have hctx :
             Ω.loanSet ∪ v₀.loanSet = Ω.loanSet :=
           Finset.union_eq_left.mpr hsubset
-        cases hb₀ : b₀.binder with
-        | anon =>
-            exact RetargetedBindings.anon hb₀
-              (BindingRetargets.reflAt hwf hread₀)
-              hrest
-        | named y =>
-            apply RetargetedBindings.named hb₀
-              (BindingRetargets.reflAt hwf hread₀)
-              (Subtype.refl rfl)
-            simpa [hctx] using hrest
+        have hwfv₀ : v₀.WellFormed D Δ Γ ∅ :=
+          hwf.bindingsWf (b₀, v₀) (List.mem_of_getElem? hget₀)
+        apply RetargetedBindings.cons
+          (BindingRetargets.reflAt hwf hread₀ hwfv₀)
+          (Subtype.refl rfl)
+        simpa [hctx] using hrest
   have hrelation :=
     hprefix [] pre (by simpa [pre, tail] using hsplit)
   have hlt : i < Ω.bindings.length := by
@@ -1163,7 +1537,16 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
     (hpl : Place Γ Ω p .noShrDeref v_a ⟨i, Pi⟩)
-    (hsub : Subtype D Δ Γ Ω.loanSet v_a v_l)
+    (hsub : Subtype D Δ Γ ∅ Ω.loanSet v_a v_l)
+    /- The payload's strict-mode well formedness, supplied as a *transport*
+       from the accessed value. `Rv-SharedBorrow-Fresh` writes the accessed
+       value itself, so the caller discharges this with `id`; a caller holding
+       `v_l.WellFormed D Δ Γ ∅` outright discharges it with
+       `fun _ => hwf_l.mono_alpha (Finset.empty_subset _)`. Stating it at a
+       fixed `∅` is unproducible when the borrowed place lies under a live
+       visible shared loan. -/
+    (hwf_l : ∀ {Α : BC.LftSet},
+      v_a.WellFormed D Δ Γ Α → v_l.WellFormed D Δ Γ Α)
     (hal_l : Value.AllValidLifetimes Γ v_l)
     (hmut_l : v_l.MutBorrowLinked D Δ Γ Ω)
     (hshared_l : v_l.SharedBorrowLinked D Δ Γ Ω)
@@ -1172,7 +1555,7 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
     (hfreshValue : ℓ ∉ v_l.loanSet)
     (hwrite :
       EnvWrite Ω ⟨i, Pi⟩
-        (.shrLoan ℓ (some α) v_l) Ω')
+        (.shrLoan true ℓ (some α) v_l) Ω')
     (hnoBot : PathElem.bot ∉ Pi)
     (hnoVar : PathElem.var ∉ Pi)
     (hpath : Env.UnfoldedPath Ω ⟨i, Pi⟩) :
@@ -1216,16 +1599,19 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
             simpa using hnamed
           have hrootRead : EnvRead Ω ⟨i, []⟩ old :=
             EnvRead.base hlook (Read.base rfl rfl)
-          have hrootSub : Subtype D Δ Γ Ω.loanSet old out :=
+          have hwfRoot : old.WellFormed D Δ Γ ∅ :=
+            hwf.bindingsWf (binding, old) (List.mem_of_getElem? hget)
+          have hrootSub : Subtype D Δ Γ ∅ Ω.loanSet old out :=
             hreadA.write_freshSharedLoan_subtype
               hwriteValue hsub hrootRead.loanSet_subset
               (by
                 unfold Env.FreshLoan at hfreshΩ
                 simpa [Env.loanSet] using hfreshΩ)
-              hfreshValue hnoBot hnoVar (hpath old hlook)
-          have hwfOut : out.WellFormed D Δ Γ :=
-            (hwf.wellTyped_of_envRead hrootRead).subtype hwf.declsWf
-              hrootSub
+              hfreshValue hnoBot hnoVar (hpath old hlook) hwfRoot
+          have hwfOut : out.WellFormed D Δ Γ ∅ :=
+            write_freshSharedLoan_wellFormed hreadA hwriteValue hwfRoot
+              (Value.WellFormed.subtype hwf.declsWf hwfRoot hrootSub)
+              hwf_l hnoBot hnoVar
           have halOut : out.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.write
               (hwf.allLive_of_envRead hrootRead)
@@ -1252,7 +1638,16 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
     (hpl : Place Γ Ω p .noShrDeref v_a ⟨i, Pi⟩)
-    (hsub : Subtype D Δ Γ Ω.loanSet v_a v_l)
+    (hsub : Subtype D Δ Γ ∅ Ω.loanSet v_a v_l)
+    /- The payload's strict-mode well formedness, supplied as a *transport*
+       from the accessed value. `Rv-SharedBorrow-Fresh` writes the accessed
+       value itself, so the caller discharges this with `id`; a caller holding
+       `v_l.WellFormed D Δ Γ ∅` outright discharges it with
+       `fun _ => hwf_l.mono_alpha (Finset.empty_subset _)`. Stating it at a
+       fixed `∅` is unproducible when the borrowed place lies under a live
+       visible shared loan. -/
+    (hwf_l : ∀ {Α : BC.LftSet},
+      v_a.WellFormed D Δ Γ Α → v_l.WellFormed D Δ Γ Α)
     (hal_l : Value.AllValidLifetimes Γ v_l)
     (hmut_l : v_l.MutBorrowLinked D Δ Γ Ω)
     (hshared_l : v_l.SharedBorrowLinked D Δ Γ Ω)
@@ -1261,7 +1656,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
     (hfreshValue : ℓ ∉ v_l.loanSet)
     (hwrite :
       EnvWrite Ω ⟨i, Pi⟩
-        (.shrLoan ℓ (some α) v_l) Ω')
+        (.shrLoan true ℓ (some α) v_l) Ω')
     (hunfolded : Env.UnfoldedPath Ω ⟨i, Pi⟩) :
     PathElem.bot ∉ Pi →
     PathElem.var ∉ Pi →
@@ -1305,15 +1700,19 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
             simpa using hnamed
           have hrootRead : EnvRead Ω ⟨i, []⟩ old :=
             EnvRead.base hlook (Read.base rfl rfl)
-          have hrootSub : Subtype D Δ Γ Ω.loanSet old out :=
+          have hwfRoot : old.WellFormed D Δ Γ ∅ :=
+            hwf.bindingsWf (binding, old) (List.mem_of_getElem? hget)
+          have hrootSub : Subtype D Δ Γ ∅ Ω.loanSet old out :=
             hreadA.write_freshSharedLoan_subtype
               hwriteValue hsub hrootRead.loanSet_subset
               (by
                 unfold Env.FreshLoan at hfreshΩ
                 simpa [Env.loanSet] using hfreshΩ)
-              hfreshValue hnoBot hnoVar (hunfolded old hlook)
-          have hwfOut : out.WellFormed D Δ Γ :=
-            (hwf.wellTyped_of_envRead hrootRead).subtype hwf.declsWf hrootSub
+              hfreshValue hnoBot hnoVar (hunfolded old hlook) hwfRoot
+          have hwfOut : out.WellFormed D Δ Γ ∅ :=
+            write_freshSharedLoan_wellFormed hreadA hwriteValue hwfRoot
+              (Value.WellFormed.subtype hwf.declsWf hwfRoot hrootSub)
+              hwf_l hnoBot hnoVar
           have halOut : out.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.write
               (hwf.allLive_of_envRead hrootRead)
@@ -1332,7 +1731,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
           have hbindings :=
             RetargetedBindings.updateNamed hwf hget hb
               hrootSub halOut hwfOut hmutOut hsharedOut
-          exact hbindings.wellFormedAndLive hwf.declsWf hwf
+          exact hbindings.wellFormedAndLive hwf.declsWf hwf.mono_allowDead
 
 theorem Env.AnonDroppable.write_place_shared {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}

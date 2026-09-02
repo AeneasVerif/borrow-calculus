@@ -155,7 +155,7 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
       ∃ τ, Δ.types name = some τ ∧ BC.Copyable BC.TyVarCtx.empty τ) :
     ∀ {v : Value} {Q : PathElems} {w : Value}, Read v Q w →
       v.toBC.CopyableD Γ Δ.toBC →
-      v.WellFormed D Δ Γ → v.AllValidLifetimes Γ →
+      (∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true) → v.AllValidLifetimes Γ →
       PathElems.derefCount Q = 0 := by
   intro v Q w hread
   induction hread with
@@ -168,6 +168,7 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
          subtype of the concretization, which `tyVarsCopy` makes copyable. -/
       intro hcp hwf hal
       subst hv; subst hQ
+      obtain ⟨Α, hwf⟩ := hwf
       obtain ⟨τ_c, hlookup, hwfInner, htype, _, _, _⟩ := hwf
       obtain ⟨σ_u, htoInner, hsub⟩ := htype
       have htyvar : TyVarCopy Δ name := by
@@ -182,7 +183,7 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
       have hinner : u.toBC.CopyableD Γ Δ.toBC := by
         rw [htoInner.toBC_eq]
         exact hsub.copyableD (fun _ hd => hΓ.kill_eq_self hd) hcopyD
-      simpa [PathElem.derefCount] using ih hinner hwfInner hal
+      simpa [PathElem.derefCount] using ih hinner ⟨Α, hwfInner⟩ hal
   | @derefBox v v' v₀ projs Pi hv hQ _ _ =>
       /- `Read-DerefBox`: `ToBc-Box` gives a `box`, which is not `CopyableD`. -/
       intro hcp _ _
@@ -201,6 +202,7 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
          be `∅`, and `Lft-Empty-Dead` contradicts `¬ LftDead Γ α`. -/
       intro hcp hwf hal
       subst hv
+      obtain ⟨Α, hwf⟩ := hwf
       have hnone := Value.WellFormed.deadShrBorrow_lifetime_eq_none hΓ hwf hal
       subst hnone
       simp only [Value.toBC, BC.Value.CopyableD] at hcp
@@ -227,19 +229,26 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
       intro hcp hwf hal
       subst hv; subst hQ
       simp only [Value.toBC, BC.Value.CopyableD] at hcp
+      obtain ⟨Α, hwf⟩ := hwf
       simp only [Value.WellFormed] at hwf
-      simpa [PathElem.derefCount] using ih hcp.2 hwf hal.2
+      simpa [PathElem.derefCount] using ih hcp.2 ⟨Α, hwf⟩ hal.2
   | @bot v v' u τ projs Pi hv hQ _ _ =>
       intro hcp _ _
       subst hv
       simp [Value.toBC, BC.Value.CopyableD] at hcp
-  | @shrLoan v v' u ℓ α projs Pi hv hQ _ ih =>
+  | @shrLoan v v' u vis ℓ α projs Pi hv hQ _ ih =>
       /- `Read-SharedLoan`: `.loan` is uncounted. -/
       intro hcp hwf hal
       subst hv; subst hQ
-      simp only [Value.toBC, BC.Value.CopyableD] at hcp
+      obtain ⟨Α, hwf⟩ := hwf
       simp only [Value.WellFormed] at hwf
-      simpa [PathElem.derefCount] using ih hcp hwf hal.2
+      cases vis with
+      | false =>
+          simp only [Value.toBC] at hcp
+          simpa [PathElem.derefCount] using ih hcp ⟨Α, hwf.2⟩ hal.2
+      | true =>
+          simp only [Value.toBC, BC.Value.CopyableD] at hcp
+          simpa [PathElem.derefCount] using ih hcp ⟨insert α Α, hwf.2⟩ hal.2
   | @fieldTuple v v' v_i vs i projs Pi hv hlook hQ _ ih =>
       /- `Read-Field-Tuple`: `.field i` is uncounted. -/
       intro hcp hwf hal
@@ -250,8 +259,9 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
         BC.Values.CopyableD_get hcp i (by simpa using hi)
       rw [List.getElem_map] at hcompD
       subst hget
+      obtain ⟨Α, hwf⟩ := hwf
       simpa [PathElem.derefCount] using
-        ih hcompD (Values.WellFormed.get hwf i hi)
+        ih hcompD ⟨Α, Values.WellFormed.get hwf i hi⟩
           (Values.AllValidLifetimes.get hal i hi)
   | @fieldAdt v v' υ_f T n? cons αs τs υs f projs Pi hv hlook hQ _ _ =>
       /- `Read-Field-Adt`: an ADT or a folded constructor application, neither of
@@ -290,7 +300,7 @@ private theorem Env.WellFormedAndLive.cyclicMutLoan_route {Δ : TyVarCtx} {Γ : 
       (Q : PathElems),
       EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧
       Read v_c Q (.cyclicMutLoan vis ℓ α τ_f τs) ∧
-      HasType D Δ Γ v_c τ_f := by
+      HasType D Δ Γ ∅ v_c τ_f := by
   obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hprefix⟩ := hclosed hread
   obtain ⟨π_t, β_t, τ_pt, τ_ct, v_t, hborrow_t, hty⟩ := hwf.cmlToCmb hread
   have hπ : π_t = π_b := hwf.borrowUnique hborrow hborrow_t rfl rfl
@@ -358,12 +368,13 @@ private theorem hiddenView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     hwf.cyclicMutLoan_route hclosed hread
   obtain ⟨σ_vc, htoVc, hsubVc⟩ := hty
   -- transport it down to the retained value's own BC type
+  obtain ⟨Α_l, hwfLoan⟩ := hwfLoan
   simp only [Value.WellFormed] at hwfLoan
-  have hsubτ : BC.Subtype D Δ.toBC Γ τ_f (latestFuture τ_f τs) :=
+  have hsubτ : BC.Subtype D Δ.toBC Γ Α_l τ_f (latestFuture τ_f τs) :=
     subtypeSequence.mem_subtype hwfLoan.2.1 (latestFuture_mem τ_f τs)
   have hcpVc : v_c.toBC.CopyableD Γ Δ.toBC := by
     rw [htoVc.toBC_eq]
-    exact (BC.Subtype.trans hsubVc hsubτ).copyableD
+    exact (BC.Subtype.trans hsubVc.of_empty_alpha hsubτ).copyableD
       (fun _ hd => hwf.lftWf.kill_eq_self hd) hcpD
   -- so the retained value has nothing behind an indirection
   have hreadC : EnvRead Ω (π_b ++ [PathElem.cycle]) v_c :=
@@ -405,13 +416,13 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   obtain ⟨π_b, β_b, τ_p, τ_c, v_c, Q, hborrow, hinside, hty⟩ :=
     hwf.cyclicMutLoan_route hclosed hread
   obtain ⟨σ_vc, htoVc, hsubVc⟩ := hty
-  have hwfLoan := hwf.wellFormed_of_envRead hread
+  obtain ⟨Α_l, hwfLoan⟩ := hwf.wellFormed_of_envRead hread
   simp only [Value.WellFormed] at hwfLoan
-  have hsubτ : BC.Subtype D Δ.toBC Γ τ_f τ_view :=
+  have hsubτ : BC.Subtype D Δ.toBC Γ Α_l τ_f τ_view :=
     subtypeSequence.mem_subtype hwfLoan.2.1 hmem
   have hcpVc : v_c.toBC.CopyableD Γ Δ.toBC := by
     rw [htoVc.toBC_eq]
-    exact (BC.Subtype.trans hsubVc hsubτ).copyableD hkill hviewD
+    exact (BC.Subtype.trans hsubVc.of_empty_alpha hsubτ).copyableD hkill hviewD
   have hreadC : EnvRead Ω (π_b ++ [PathElem.cycle]) v_c :=
     hborrow.append
       (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ β_b τ_p τ_c v_c)
@@ -440,8 +451,8 @@ theorem hiddenLoan_absurd_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hcopyable : BC.Copyable Δ.toBC τ)
     (h : v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ) : False := by
   rcases h with hhid | hcyc
-  · exact hhid.absurd hwf.lftWf (hwf.wellFormed_of_envRead hread)
-      (hwf.allLive_of_envRead hread)
+  · obtain ⟨_, hwfv⟩ := hwf.wellFormed_of_envRead hread
+    exact hhid.absurd hwf.lftWf hwfv (hwf.allLive_of_envRead hread)
   · obtain ⟨ℓ, α, τ_f, τs, rfl, hτ⟩ := hcyc
     exact hiddenView_not_copyable hwf hclosed hacyc hread
       (by rw [hτ]; exact hcopyable)

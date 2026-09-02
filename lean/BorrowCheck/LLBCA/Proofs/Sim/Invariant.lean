@@ -31,14 +31,19 @@ open BorrowCheck.BC (LftCtx LftLive LftLe)
 /-- Cross-value relation between a mutable loan and its matching mutable borrow. -/
 def relatedMutb (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (α_l₀ α_b₀ : Lifetime)
     (τ_f τ_p : BC.Value) : Prop :=
-  α_l₀ = α_b₀ ∧ BC.Subtype D Δ.toBC Γ τ_p τ_f
+  α_l₀ = α_b₀ ∧ BC.Subtype D Δ.toBC Γ ∅ τ_p τ_f
 
-/-- Every concrete mutable loan inside `v` satisfies its regular/shared future contracts. -/
+/-- Every concrete mutable loan inside `v` satisfies its regular/shared future contracts.
+
+    The future sequence is quantified existentially over the enclosing
+    shared-loan set: reading into `v` resets that set at every borrow and grows
+    it at every visible shared loan, so no fixed index describes a loan found at
+    an arbitrary depth. -/
 def Value.MutLoanLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Value) : Prop :=
   ∀ {Q : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value},
     Read v Q (.mutLoan vis ℓ α₀ α τ_f τs) →
-    BC.LftLe Γ (some α₀) (some α) ∧ subtypeSequence D Δ Γ τ_f τs
+    BC.LftLe Γ (some α₀) (some α) ∧ ∃ Α : BC.LftSet, subtypeSequence D Δ Γ Α τ_f τs
 
 def Value.MutBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (v : Value) : Prop :=
@@ -56,8 +61,8 @@ def Value.SharedBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
     {τ : BC.Value},
     Read v Q (.shrBorrow ℓ P α₀ τ₀ α τ) →
-    ∃ (π_l π' : Path) (β : Option Lifetime) (v_l v' : Value),
-      EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧
+    ∃ (π_l π' : Path) (vis : Bool) (β : Option Lifetime) (v_l v' : Value),
+      EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧
       BC.LftLe Γ (some α₀) β ∧
       PlaceEval Γ Ω (π_l ++ [PathElem.loan])
         v_l P (.deref α₀) v' π' ∧
@@ -79,7 +84,7 @@ def projToPathElem : BC.Proj → PathElem
   | .field i => .field i
 
 structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) : Prop where
+    (Ω : Env) (allowDead : Bool := false) : Prop where
   /-- Every type declaration of the declaration context is well formed. -/
   declsWf : D.WellFormed
   /-- Every concretization is a concrete BC type. -/
@@ -102,9 +107,10 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   tyVarsForget : ∀ {name : String} {inside : Bool},
     TyVarForget Δ name inside →
     ∃ τ, Δ.types name = some τ ∧
-      BC.Forgettable D BC.TyVarCtx.empty Γ.frozenOnly inside τ
-  /-- Every binding value is well-formed. -/
-  bindingsWf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ
+      BC.Forgettable D BC.TyVarCtx.empty Γ.frozenOnly ∅ inside τ
+  /-- Every binding value is well-formed. A top-level binding has no enclosing
+      shared loan, so its index is `∅`. -/
+  bindingsWf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ allowDead
   /-- Every mutable loan has a matching mutable borrow (`relatedMutb`).
       The obligation is imposed on visible and hidden loans alike: hiding a loan
       only removes it from the BC view, it does not remove it from the LLBCα
@@ -145,7 +151,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) →
       ∃ (π_b : Path) (β : Option Lifetime) (τ_p τ_c : BC.Value) (v_c : Value),
         EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧
-        HasType D Δ Γ v_c τ_f
+        HasType D Δ Γ ∅ v_c τ_f
   /-- Every cyclic mutable borrow has a matching cyclic mutable loan. -/
   cmbToCml : ∀ {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
       {τ_p τ_c : BC.Value} {v_c : Value},
@@ -153,7 +159,7 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       ∃ (π_l : Path) (vis : Bool) (α : Option Lifetime)
         (τ_f : BC.Value) (τs : List BC.Value),
         EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) ∧
-        HasType D Δ Γ v_c τ_f
+        HasType D Δ Γ ∅ v_c τ_f
   /-- UNICITY (loans): a loan identifier designates at most one loan, of at most
       one kind. Mutable, cyclic mutable and shared loans share one namespace. -/
   loanUnique : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
@@ -175,8 +181,8 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
       EnvRead Ω π_b (.shrBorrow ℓ P α₀ τ₀ α τ) →
-      ∃ (π_l π' : Path) (β : Option Lifetime) (v_l v' : Value),
-        EnvRead Ω π_l (.shrLoan ℓ β v_l) ∧ LftLe Γ (some α₀) β ∧
+      ∃ (π_l π' : Path) (vis : Bool) (β : Option Lifetime) (v_l v' : Value),
+        EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧ LftLe Γ (some α₀) β ∧
         PlaceEval Γ Ω (π_l ++ [PathElem.loan])
           v_l P (.deref α₀) v' π' ∧
         SharedSubtypeVT D Δ Γ v' τ₀
@@ -184,62 +190,98 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 /-- Environment well-formedness together with the lifetime validity assumptions
     required by execution and simulation proofs. -/
 structure Env.WellFormedAndLive (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) : Prop extends Env.WellFormed D Δ Γ Ω where
+    (Ω : Env) (allowDead : Bool := false) : Prop
+    extends Env.WellFormed D Δ Γ Ω allowDead where
   /-- The lifetime context is well-formed. -/
   lftWf : LftCtxWellFormed Γ
   /-- All lifetimes stored in the environment are valid. -/
   allLive : Env.AllValidLifetimes Γ Ω
 
+/-- **The permissive mode is weaker, environment-wide.** `allowDead` reaches
+    `Env.WellFormed` only through `bindingsWf`, so this is
+    `Value.WellFormed.mono_allowDead` applied binding by binding. It is the step
+    taken on entry into `Reorg-EndLifetimes`, where `Env.ReorgInvariant`
+    demands the permissive mode. -/
+theorem Env.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Ω : Env} (h : Env.WellFormed D Δ Γ Ω false) :
+    Env.WellFormed D Δ Γ Ω true where
+  declsWf := h.declsWf
+  tyVarsConcrete := h.tyVarsConcrete
+  tyVarsFrozen := h.tyVarsFrozen
+  tyVarsCopy := h.tyVarsCopy
+  tyVarsMove := h.tyVarsMove
+  tyVarsForget := h.tyVarsForget
+  bindingsWf := fun p hp => (h.bindingsWf p hp).mono_allowDead
+  mlToMb := h.mlToMb
+  mbToMl := h.mbToMl
+  cmlToCmb := h.cmlToCmb
+  cmbToCml := h.cmbToCml
+  loanUnique := h.loanUnique
+  borrowUnique := h.borrowUnique
+  sbToSl := h.sbToSl
+
+/-- The `Env.WellFormedAndLive` counterpart of `Env.WellFormed.mono_allowDead`. -/
+theorem Env.WellFormedAndLive.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} (h : Env.WellFormedAndLive D Δ Γ Ω false) :
+    Env.WellFormedAndLive D Δ Γ Ω true where
+  toWellFormed := h.toWellFormed.mono_allowDead
+  lftWf := h.lftWf
+  allLive := h.allLive
+
 private theorem Env.virtualBottomForgettable_of_bindingsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ)
+    (hwf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅)
     {π : Path} {v : Value} {τ : BC.Value}
     (hread : EnvRead Ω π (.bot (some v) τ)) :
-    Forgettable D Δ Γ false v := by
+    ∃ Α : BC.LftSet, Forgettable D Δ Γ Α false v := by
   cases hread with
   | base hlook hr =>
       obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
       have hroot := hwf p (List.mem_of_getElem? hp)
       rw [hv] at hroot
-      exact (hroot.read hr).1
+      obtain ⟨Α, hbot⟩ := hroot.read hr
+      exact ⟨Α, hbot.1⟩
 
 private theorem Env.WellFormed.virtualBottomForgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (h : Env.WellFormed D Δ Γ Ω)
     {π : Path} {v : Value} {τ : BC.Value}
     (hread : EnvRead Ω π (.bot (some v) τ)) :
-    Forgettable D Δ Γ false v :=
+    ∃ Α : BC.LftSet, Forgettable D Δ Γ Α false v :=
   Env.virtualBottomForgettable_of_bindingsWf h.bindingsWf hread
 
 /-- Persistent anonymous bindings must be droppable. Held tuple intermediates are represented by
     a separate prefix and are intentionally excluded from this predicate. -/
 def Env.AnonDroppable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ {b : TypedBinder} {v : Value}, (b, v) ∈ Ω.bindings → b.binder = .anon →
-    Forgettable D Δ Γ false v
+    Forgettable D Δ Γ ∅ false v
 
 private theorem Value.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {v : Value} (hwf : v.WellFormed D Δ Γ) :
+    {Γ : LftCtx} {Α : BC.LftSet} {v : Value} (hwf : v.WellFormed D Δ Γ Α) :
     ∀ {P : PathElems} {α₀ α : Lifetime} {w : Value}
       {τ_f : BC.Value} {τs : List BC.Value},
       Read v P (.virtualMutLoan α₀ α w τ_f τs) →
-      BC.LftLe Γ (some α₀) (some α) ∧ subtypeSequence D Δ Γ τ_f τs := by
+      BC.LftLe Γ (some α₀) (some α) ∧
+        ∃ Α' : BC.LftSet, subtypeSequence D Δ Γ Α' τ_f τs := by
   intro P α₀ α w τ_f τs hread
-  have htarget := hwf.read hread
-  exact ⟨htarget.2.1, htarget.2.2.2.1⟩
+  obtain ⟨Α', htarget⟩ := hwf.read hread
+  exact ⟨htarget.2.1, Α', htarget.2.2.2.1⟩
 
 private theorem Value.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {v : Value} (hwf : v.WellFormed D Δ Γ)
+    {Γ : LftCtx} {Α : BC.LftSet} {v : Value} (hwf : v.WellFormed D Δ Γ Α)
     {P : PathElems} {α₀ α : Lifetime} {w : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : Read v P (.virtualMutLoan α₀ α w τ_f τs)) :
-    HasType D Δ (Γ.kill (some α₀)) w τ_f := by
-  exact (hwf.read hread).2.2.1
+    ∃ Α' : BC.LftSet, HasType D Δ (Γ.kill (some α₀)) Α' w τ_f := by
+  obtain ⟨Α', htarget⟩ := hwf.read hread
+  exact ⟨Α', htarget.2.2.1⟩
 
 private theorem Env.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (hwf : Ω.WellFormed D Δ Γ)
     {π : Path} {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs)) :
-    BC.LftLe Γ (some α₀) (some α) ∧ subtypeSequence D Δ Γ τ_f τs := by
+    BC.LftLe Γ (some α₀) (some α) ∧
+      ∃ Α : BC.LftSet, subtypeSequence D Δ Γ Α τ_f τs := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨p, hp, hvalue⟩ := Option.map_eq_some_iff.mp hlook
@@ -252,7 +294,7 @@ private theorem Env.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
     {π : Path} {α₀ α : Lifetime} {v : Value}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs)) :
-    HasType D Δ (Γ.kill (some α₀)) v τ_f := by
+    ∃ Α : BC.LftSet, HasType D Δ (Γ.kill (some α₀)) Α v τ_f := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨p, hp, hvalue⟩ := Option.map_eq_some_iff.mp hlook
@@ -269,9 +311,10 @@ at the same path is already a contradiction. -/
 namespace Env.WellFormed
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+  {allowDead : Bool}
 
 /-- Mutable loans are unique per loan id, irrespective of visibility. -/
-theorem mlUnique (h : Env.WellFormed D Δ Γ Ω) {π π' : Path} {vis vis' : Bool}
+theorem mlUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {vis vis' : Bool}
     {ℓ : LoanId} {α₀ α α'₀ α' : Lifetime} {τ_f τ'_f : BC.Value}
     {τs τs' : List BC.Value}
     (h₁ : EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs))
@@ -279,7 +322,7 @@ theorem mlUnique (h : Env.WellFormed D Δ Γ Ω) {π π' : Path} {vis vis' : Boo
   h.loanUnique h₁ h₂ rfl rfl
 
 /-- Cyclic mutable loans are unique per loan id. -/
-theorem cmlUnique (h : Env.WellFormed D Δ Γ Ω) {π π' : Path} {vis vis' : Bool}
+theorem cmlUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {vis vis' : Bool}
     {ℓ : LoanId} {α α' : Option Lifetime} {τ_f τ'_f : BC.Value}
     {τs τs' : List BC.Value}
     (h₁ : EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs))
@@ -287,14 +330,14 @@ theorem cmlUnique (h : Env.WellFormed D Δ Γ Ω) {π π' : Path} {vis vis' : Bo
   h.loanUnique h₁ h₂ rfl rfl
 
 /-- Shared loans are unique per loan id. Shared borrows themselves need not be unique. -/
-theorem slUnique (h : Env.WellFormed D Δ Γ Ω) {π π' : Path} {ℓ : LoanId}
-    {α α' : Option Lifetime} {v v' : Value}
-    (h₁ : EnvRead Ω π (.shrLoan ℓ α v))
-    (h₂ : EnvRead Ω π' (.shrLoan ℓ α' v')) : π' = π :=
+theorem slUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {vis vis' : Bool}
+    {ℓ : LoanId} {α α' : Option Lifetime} {v v' : Value}
+    (h₁ : EnvRead Ω π (.shrLoan vis ℓ α v))
+    (h₂ : EnvRead Ω π' (.shrLoan vis' ℓ α' v')) : π' = π :=
   h.loanUnique h₁ h₂ rfl rfl
 
 /-- Mutable borrows are unique per loan id. -/
-theorem mbUnique (h : Env.WellFormed D Δ Γ Ω) {π π' : Path} {ℓ : LoanId}
+theorem mbUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {ℓ : LoanId}
     {α₀ α'₀ : Lifetime} {α α' : Option Lifetime}
     {τ_p τ_p' : BC.Value} {v v' : Value}
     (h₁ : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v))
@@ -302,7 +345,7 @@ theorem mbUnique (h : Env.WellFormed D Δ Γ Ω) {π π' : Path} {ℓ : LoanId}
   h.borrowUnique h₁ h₂ rfl rfl
 
 /-- Cyclic mutable borrows are unique per loan id. -/
-theorem cmbUnique (h : Env.WellFormed D Δ Γ Ω) {π π' : Path} {ℓ : LoanId}
+theorem cmbUnique (h : Env.WellFormed D Δ Γ Ω allowDead) {π π' : Path} {ℓ : LoanId}
     {β β' : Option Lifetime} {τ_p τ_c τ_p' τ_c' : BC.Value} {v v' : Value}
     (h₁ : EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v))
     (h₂ : EnvRead Ω π' (.cyclicMutBorrow ℓ β' τ_p' τ_c' v')) : π' = π :=
@@ -323,7 +366,7 @@ theorem Value.loanId_eq_some_iff {v : Value} {ℓ : LoanId} :
     v.loanId = some ℓ ↔
       (∃ vis α₀ α τ_f τs, v = .mutLoan vis ℓ α₀ α τ_f τs) ∨
       (∃ vis α τ_f τs, v = .cyclicMutLoan vis ℓ α τ_f τs) ∨
-      (∃ α w, v = .shrLoan ℓ α w) := by
+      (∃ vis α w, v = .shrLoan vis ℓ α w) := by
   cases v <;> simp [Value.loanId, eq_comm]
 
 theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
@@ -358,14 +401,15 @@ def Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : F
   Env.AllValidLifetimes Γ Ω ∧
   (∃ Ω' : BC.Env,
     Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D Alpha Ω' Ω'_r) ∧
-  Env.WellFormed D Δ (Γ.killSet Alpha) Ω ∧
+  Env.WellFormed D Δ (Γ.killSet Alpha) Ω true ∧
   Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
 
 /-- Every value reachable in a well-formed environment is well-formed. -/
 theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} (hwf : Env.WellFormed D Δ Γ Ω)
+    {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {v : Value} (hread : EnvRead Ω π v) :
-    v.WellFormed D Δ Γ := by
+    ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨p, hp, hv⟩ :=
@@ -376,10 +420,10 @@ theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact hroot.read hinner
 
 theorem Env.WellFormedAndLive.wellFormed_of_envRead {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {ρ : Path} {v : Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    {Γ : LftCtx} {Ω : Env} {ρ : Path} {v : Value} {allowDead : Bool}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (hread : EnvRead Ω ρ v) :
-    v.WellFormed D Δ Γ := by
+    ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨binding, hget, hvalue⟩ :=
@@ -390,10 +434,10 @@ theorem Env.WellFormedAndLive.wellFormed_of_envRead {D : BC.DeclCtx} {Δ : TyVar
       exact hroot.read hinner
 
 theorem Env.WellFormed.wellFormed_read {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed D Δ Γ Ω)
+    {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {π : Path} {v : Value} (hread : EnvRead Ω π v) :
-    v.WellFormed D Δ Γ := by
+    ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true := by
   cases hread with
   | base hlook hinner =>
       obtain ⟨p, hp, hv⟩ :=
@@ -417,8 +461,8 @@ theorem Env.AllValidLifetimes.read
       exact hroot.read hinner
 
 theorem Env.WellFormedAndLive.allLive_read {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
-    {π : Path} {v : Value}
-    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hread : EnvRead Ω π v) :
+    {π : Path} {v : Value} {allowDead : Bool}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead) (hread : EnvRead Ω π v) :
     Value.AllValidLifetimes Γ v := by
   cases hread with
   | base hlook hr =>

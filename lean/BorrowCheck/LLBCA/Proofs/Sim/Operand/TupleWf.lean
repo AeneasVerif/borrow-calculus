@@ -266,10 +266,10 @@ theorem consAnonList_bindings (held : List Value) (Ω : Env) :
   | cons v held ih =>
       simp [Env.consAnonList, Env.consAnon, ih]
 
-theorem Values.WellFormed.of_get {Δ : TyVarCtx} {Γ : LftCtx}
+theorem Values.WellFormed.of_get {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {vs : List Value}
-    (h : ∀ i (hi : i < vs.length), vs[i].WellFormed D Δ Γ) :
-    Values.WellFormed D Δ Γ vs := by
+    (h : ∀ i (hi : i < vs.length), vs[i].WellFormed D Δ Γ Α) :
+    Values.WellFormed D Δ Γ Α vs := by
   induction vs with
   | nil => trivial
   | cons v vs ih =>
@@ -300,7 +300,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
     (hwf : Env.WellFormedAndLive D Δ Γ
       (Env.consAnonList vs.reverse Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon (.tuple vs) Ω) := by
-  have hwt : Values.WellFormed D Δ Γ vs :=
+  have hwt : Values.WellFormed D Δ Γ ∅ vs :=
     Values.WellFormed.of_get (fun i hi => by
       apply hwf.bindingsWf
         ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), vs[i])
@@ -392,12 +392,12 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
   · intro π_b ℓ P α₀ τ₀ α τ hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_tuple_to_stack' hread (by simp)
-    obtain ⟨π_l, π', β, v_l, v', hEl, hle, hpe, hsub⟩ :=
+    obtain ⟨π_l, π', vis, β, v_l, v', hEl, hle, hpe, hsub⟩ :=
       hwf.sbToSl hread_s
     obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_tuple hEl
     obtain ⟨π'', hcorr', hpe'⟩ :=
       hpe.stack_to_tuple (hcorr_l.append .loan)
-    exact ⟨π_l', π'', β, v_l, v', hEl',
+    exact ⟨π_l', π'', vis, β, v_l, v', hEl',
       hle, hpe', hsub⟩
   · intro q hq
     simp only [Env.consAnon, List.mem_cons] at hq

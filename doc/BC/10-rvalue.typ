@@ -31,19 +31,6 @@ Ending: it's also possible to end reserved borrows and loans before they get act
 Actually for reserved borrows: better to have reserved loans and reserved borrows linked by a unique loan identifier (we don't really care about lifetimes). Conditions for promotion: no conditions about the value inside the loan, but the loan itself must not be inside a shared loan.
 ]
 
-#todo[
-Shared borrows. What about the following rule:
-
-```
-Omega |- p =>immut tau, pi
-Gamma |- tau_p <= tau_c <= tau <= tau_l
-Gamma |- alpha >= beta
-Omega[pi] <- shared_loan alpha tau_l = Omega'
-===================================================
-Gamma, Omega |- &p down &beta (tau_p|tau_c), Omega'
-```
-]
-
 *Definition (all valid):* $#jallvalid($Gamma$, $tau$)$ means that all the lifetimes used
 in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clauses.
 
@@ -66,11 +53,9 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
       name: [Rv-SharedBorrow-Fresh],
       $#jplaceg($Gamma$, $Omega$, $p$, $#knoshrderef$, $tau$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
-      $cal(D), Delta, Gamma tack.r tau subtype tau_"l"
-        quad cal(D), Delta, Gamma tack.r tau_"l" ssubtype tau_"c"$,
-      $Gamma tack.r tau_"l" quad Gamma tack.r tau_"c"$,
-      $#jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau_"l"$]$, $Omega'$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau_"c"$]$, $Omega'$)$,
+      $cal(D), Delta, Gamma tack.r tau ssubtype tau_c quad Gamma tack.r tau_c$,
+      $#jwrite($Omega$, $pi$, $#tshrl[$alpha$][$tau$]$, $Omega'$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($p$)$, $#tshrb[$beta$][$tau_c$]$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
@@ -79,7 +64,7 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
           $#tshrb($alpha$, $tau_l$)$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($beta$)$, $tau$, $pi'$)$,
-      $cal(D), Delta, Gamma tack.r tau ssubtype tau_"c" quad Gamma tack.r tau_"c"$,
+      $cal(D), Delta, Gamma tack.r tau ssubtype tau_c quad Gamma tack.r tau_c$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat [*] pconcat P)$)$, $#tshrb[$beta$][$tau_c$]$, $Omega$)$,
     ) $),
       grid.cell(colspan: 2,
@@ -89,7 +74,7 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
           $#tshrl($alpha$, $tau_l$)$, $pi$)$,
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($beta$)$, $tau$, $pi'$)$,
-      $cal(D), Delta, Gamma tack.r tau ssubtype tau_"c" quad Gamma tack.r tau_"c"$,
+      $cal(D), Delta, Gamma tack.r tau ssubtype tau_c quad Gamma tack.r tau_c$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#tshrb[$beta$][$tau_c$]$, $Omega$)$,
     ) $),
     $ #nrule(
@@ -146,7 +131,7 @@ subtyping of shared loans required _shortening_ the loans):
         $#tshrl($alpha$, $tau_l$)$, $pi$)$,
     $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
     $#jplacetyg($Gamma$, $tau_l$, $P$, $#kderef($beta$)$, $tau$, $pi'$)$,
-    $cal(D), Delta, Gamma tack.r tau ssubtype tau_"c" quad Gamma tack.r tau_"c"$,
+    $cal(D), Delta, Gamma tack.r tau ssubtype tau_c quad Gamma tack.r tau_c$,
     $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$, $#tshrb[$beta$][$tau_c$]$, $Omega$)$,
   ) $),
 )

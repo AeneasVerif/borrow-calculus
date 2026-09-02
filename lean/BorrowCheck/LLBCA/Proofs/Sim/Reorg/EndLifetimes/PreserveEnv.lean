@@ -11,7 +11,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω)
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
     (hvalid : Env.AllValidLifetimes Γ Ω)
     (hnosb : Ω.NoHardShrBorrow Alpha)
     (htransform : Env.RootEndTransform D Δ
@@ -27,15 +27,17 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
     ∃ out' π',
       PlaceEval (Γ.killSet Alpha) Ω'
         pre' v P capa out' π' ∧
-      (out.WellFormed D Δ (Γ.killSet Alpha) →
-        out'.WellFormed D Δ (Γ.killSet Alpha) ∧
+      (∀ {Α₀ : BC.LftSet},
+        out.WellFormed D Δ (Γ.killSet Alpha) Α₀ true →
+        (∃ Α' : BC.LftSet,
+          out'.WellFormed D Δ (Γ.killSet Alpha) Α' true) ∧
         ∀ {τ : BC.Value},
           SharedSubtypeVT D Δ (Γ.killSet Alpha) out τ →
           SharedSubtypeVT D Δ (Γ.killSet Alpha) out' τ) := by
   induction hpe generalizing ρ pre' with
   | base hP hout =>
       exact ⟨_, pre', .base hP hout,
-        fun hwf => ⟨hwf, fun hview => hview⟩⟩
+        fun hwf => ⟨⟨_, hwf⟩, fun hview => hview⟩⟩
   | derefBox hv hP hinner ih =>
       subst hv
       have hroot' := hroot.append
@@ -61,14 +63,14 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         .derefMutBorrowDerefCapa rfl hP hk hle hpe',
         hview⟩
   | @derefShrBorrow π π_out π_inner v v_l out
-      ℓ P_b α₀ τ₀ α β τ P' P_k capa
+      ℓ P_b α₀ τ₀ α β τ vis_b P' P_k capa
       hv hloan hPk hallow hinner ih =>
       subst hv
-      obtain ⟨π_l, π_a, β₀, v_l₀, v_a,
+      obtain ⟨π_l, π_a, vis_l, β₀, v_l₀, v_a,
           hloan₀, hα₀β₀, hpe₀, hshared⟩ :=
         hwf.sbToSl hroot
       have hloan₀' : EnvRead Ω π_l
-          (.shrLoan ℓ β₀ v_l₀) := hloan₀
+          (.shrLoan vis_l ℓ β₀ v_l₀) := hloan₀
       have hloanPath : π_out = π_l :=
         hwf.slUnique hloan₀ hloan
       subst π_out
@@ -84,7 +86,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       have husable :
           UsableSharedLifetime (Γ.killSet Alpha) β₀ :=
         ⟨α₀, hα₀Live, hα₀β₀⟩
-      obtain ⟨π_l', γ, v_l', hloan',
+      obtain ⟨π_l', vis_l', γ, v_l', hloan',
           hposLoan, hbranchesLoan, hβγ,
           hloanView, hloanPlace⟩ :=
         htransform.sharedLoanTarget hloan₀ husable
@@ -98,7 +100,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       exact ⟨out', π',
         .derefShrBorrow rfl hloan' rfl hallow hout,
         fun hwfOut => by
-          obtain ⟨hwfMid, hviews₀⟩ := hview₀ hwfOut
+          obtain ⟨⟨Α_m, hwfMid⟩, hviews₀⟩ := hview₀ hwfOut
           obtain ⟨hwfOut', hviews₁⟩ := hview₁ hwfMid
           exact ⟨hwfOut', fun hview =>
             hviews₁ (hviews₀ hview)⟩⟩
@@ -163,7 +165,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
         hvalueTransform.placeEval hmid hcap
       exact ⟨out', π', .cyclicMutLoan rfl hborrow' hout,
         fun hwfOut => by
-          obtain ⟨hwfMid, hviews₀⟩ := hview₀ hwfOut
+          obtain ⟨⟨Α_m, hwfMid⟩, hviews₀⟩ := hview₀ hwfOut
           obtain ⟨hwfOut', hviews₁⟩ := hview₁ hwfMid
           exact ⟨hwfOut', fun hview =>
             hviews₁ (hviews₀ hview)⟩⟩
@@ -204,7 +206,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
     (h : Env.RootEndTransform D Δ
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω)
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
     (hvalid : Env.AllValidLifetimes Γ Ω)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
     ∀ {π_b' : Path} {ℓ : LoanId} {P : Projs}
@@ -212,9 +214,9 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
       {α' : Option Lifetime} {τ' : BC.Value},
       EnvRead Ω' π_b'
         (.shrBorrow ℓ P α₀ τ₀ α' τ') →
-      ∃ (π_l' π_a' : Path) (β' : Option Lifetime)
+      ∃ (π_l' π_a' : Path) (vis' : Bool) (β' : Option Lifetime)
         (v_l' v_a' : Value),
-        EnvRead Ω' π_l' (.shrLoan ℓ β' v_l') ∧
+        EnvRead Ω' π_l' (.shrLoan vis' ℓ β' v_l') ∧
         BC.LftLe (Γ.killSet Alpha) (some α₀) β' ∧
         PlaceEval (Γ.killSet Alpha) Ω'
           (π_l' ++ [PathElem.loan])
@@ -224,7 +226,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
   obtain ⟨π_b, α, τ, hborrow, hposBorrow,
       hbranchesBorrow, hα'α, hττ'⟩ :=
     h.sharedBorrowOrigin hborrow'
-  obtain ⟨π_l, π_a, β, v_l, v_a,
+  obtain ⟨π_l, π_a, vis_l, β, v_l, v_a,
       hloan, hα₀β, hpe, hshared⟩ :=
     hwf.sbToSl hborrow
   have hα₀Valid := (hvalid.read hborrow).1
@@ -235,7 +237,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
   have husable :
       UsableSharedLifetime (Γ.killSet Alpha) β :=
     ⟨α₀, hα₀Live, hα₀β⟩
-  obtain ⟨π_l', γ, v_l', hloan', hposLoan,
+  obtain ⟨π_l', vis_l', γ, v_l', hloan', hposLoan,
       hbranchesLoan, hβγ, hloanView, hloanPlace⟩ :=
     h.sharedLoanTarget hloan husable
   have hrootLoan := hloan.append
@@ -248,10 +250,10 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
     hloanPlace hmid (Or.inr ⟨α₀, rfl⟩)
   obtain ⟨ρ_a, hread_a⟩ :=
     hpe.outputEnvRead hrootLoan
-  have hwf_a := hwf.wellFormed_read hread_a
-  obtain ⟨hwf_mid, hshared₀⟩ := hview₀ hwf_a
+  obtain ⟨Α_a, hwf_a⟩ := hwf.wellFormed_read hread_a
+  obtain ⟨⟨Α_m, hwf_mid⟩, hshared₀⟩ := hview₀ hwf_a
   obtain ⟨hwf_a', hshared₁⟩ := hview₁ hwf_mid
-  exact ⟨π_l', π_a', γ, v_l', v_a',
+  exact ⟨π_l', π_a', vis_l', γ, v_l', v_a',
     hloan', .trans hα₀β hβγ,
     hpe', hshared₁ (hshared₀ hshared)⟩
 
@@ -262,10 +264,10 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     (h : Env.RootEndTransform D Δ
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω)
+    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
     (hvalid : Env.AllValidLifetimes Γ Ω)
     (hnosb : Ω.NoHardShrBorrow Alpha) :
-    Env.WellFormed D Δ (Γ.killSet Alpha) Ω' := {
+    Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := {
   declsWf := hwf.declsWf
   tyVarsConcrete := hwf.tyVarsConcrete
   tyVarsFrozen := hwf.tyVarsFrozen
@@ -274,8 +276,9 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
   tyVarsForget := hwf.tyVarsForget
   bindingsWf := by
     rw [h.output]
-    exact update_forall h.get hwf.bindingsWf
-      h.transform.targetWf
+    exact update_forall
+      (P := fun w => w.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
+      h.get hwf.bindingsWf h.transform.targetWf
   mlToMb := h.mlToMb hwf
   mbToMl := h.mbToMl hwf
   cmlToCmb := h.cmlToCmb hwf

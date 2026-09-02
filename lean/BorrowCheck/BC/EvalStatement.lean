@@ -22,7 +22,7 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
       s = .assign p rv →
       EvalRv D Δ Γ Ω rv τ_rv Ω₁ →
       EnvAccess Γ Ω₁ p .mut τ_dest π_dest →
-      Forgettable D Δ Γ false τ_dest →
+      Forgettable D Δ Γ ∅ false τ_dest →
       Compat D τ_rv τ_dest →
       EnvWrite Ω₁ π_dest τ_rv Ω₂ →
       Ω' = Ω₂ →

@@ -51,10 +51,19 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
             change EnvRead (Env.consAnon v_rv Ω₁)
               ⟨i_l + 1, BC.PathElems.toLLBCA Pi⟩ v_dest
             exact EnvRead.base hlookHeld hread_dest.toRead
-          have hwf_dest : v_dest.WellFormed D Δ Γ :=
-            hwf₁.wellFormed_of_envRead hreadHeld
+          -- A `.mut` place never enters a shared loan, so the accessed value is
+          -- well formed at the *ambient* index `∅`, not merely at some index;
+          -- `Forgettable.of_toBC` ties the two indices, and `hdrop` is at `∅`.
+          have hwf_dest : v_dest.WellFormed D Δ Γ ∅ := by
+            obtain ⟨p, hget, hvalue⟩ :=
+              Option.map_eq_some_iff.mp hlook_dest
+            have hrootWf := hwf₁.bindingsWf p (by
+              simp only [Env.consAnonList, Env.consAnon, List.mem_cons]
+              exact Or.inr (List.mem_of_getElem? hget))
+            rw [hvalue] at hrootWf
+            exact hrootWf.mutRead hread_dest
           have hforget_dest :
-              Forgettable D Δ Γ false v_dest :=
+              Forgettable D Δ Γ ∅ false v_dest :=
             Forgettable.of_toBC hD hwf_dest hto_dest hdrop
           have hcompat_l : Compat D v_rv v_dest :=
             ⟨τ_rv, τ_dest, hto_rv, hto_dest, hcompat⟩
@@ -71,7 +80,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                     simp only [Env.consAnonList, Env.consAnon,
                       List.mem_cons]
                     exact Or.inr hq)))
-          have hwf_v : v_rv.WellFormed D Δ Γ :=
+          have hwf_v : v_rv.WellFormed D Δ Γ ∅ :=
             hwf₁.bindingsWf
               (⟨.anon, .bot (.lit .bool)⟩, v_rv)
               (by simp [Env.consAnonList, Env.consAnon])

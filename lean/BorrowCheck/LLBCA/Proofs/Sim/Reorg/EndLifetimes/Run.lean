@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Initialize
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolveStep
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ClosedCyclesSimple
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DropHidden
 
 @[expose] public section
 
@@ -90,12 +91,24 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
       (hhardSteps.trans
         (hsimpleSteps.toReorgEnd.trans
           (hdissolve.trans hsimpleSteps₂.toReorgEnd)))
-  obtain ⟨Ω', hendLift, hinv', hto⟩ :=
+  /- **Phase 4 — the exit is at the permissive mode**
+     (`Env.ReorgInvariant.finish`): `ReorgEnd-SharedLoan` retargets a shared loan
+     of a dead lifetime to `∅` preserving its visibility, so the phase
+     necessarily exits with hidden shared loans at `∅` whose only enclosing
+     justifier is dead — a shape the strict mode rejects, and one no retargeting
+     can repair. One further `Reorg-Subtype` step **drops** every such loan
+     (`Subtype-SharedLoan-Dead-Left` at `Lft-Empty-Dead`); it leaves `Ω.toBC`
+     unchanged because `ToBc-SharedLoan-Hidden` erases a hidden loan outright,
+     so the BC image pinned by `Env.ReorgInvariant` survives. -/
+  obtain ⟨Ω', hendLift, hinv', hdrop', hclosed', hto⟩ :=
     hreorgInvFin.finish hnoneFin hclosedFin
-  exact ⟨Ω',
-    Reorg.single (.endLifetimes hgroup
-      hreorgInv.2.2.1 rfl hendingSteps hnoneFin hclosedFin hendLift),
-    hinv', hto⟩
+  obtain ⟨Ω'', hdropStep, hsim'', hto''⟩ :=
+    Env.dropDeadHidden_sim hinv.1.1.declsWf hinv' hdrop' hclosed'
+  exact ⟨Ω'',
+    (Reorg.single (.endLifetimes hgroup
+      hreorgInv.2.2.1 rfl hendingSteps hnoneFin hclosedFin hendLift)).trans
+      hdropStep,
+    hsim'', by rw [hto'', hto]⟩
 
 end BorrowCheck.LLBCA
 

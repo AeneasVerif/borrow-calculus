@@ -166,23 +166,23 @@ private theorem forgetCase {D : DeclCtx} (hD : D.WellFormed)
       LftSubstOk T_d αs T_d.lftCtx (Γ.killSet Alpha))
     (hvars : AdtLftPending Alpha αs →
       ∀ (a : String) (b : Bool), TyVarForget T_d.tyVarCtx a b →
-        Forgettable D Δ (Γ.killSet Alpha) b ((T_d.tyArg ρs a).getD (.var a)))
+        Forgettable D Δ (Γ.killSet Alpha) ∅ b ((T_d.tyArg ρs a).getD (.var a)))
     (hok : ∀ {w : Value}, w ∈ υs → w.ArityOk D)
     (h : ∀ C, (D.lookup U).forget = some C →
       ∀ j (hj : j < υs.length) (inside_j : Bool),
         C.vars[j]? = some (some inside_j) →
-        Forgettable D T_d.tyVarCtx T_d.lftCtx inside_j υs[j]) :
+        Forgettable D T_d.tyVarCtx T_d.lftCtx ∅ inside_j υs[j]) :
     AdtLftPending Alpha (βs.map (fun β => β.bind (T_d.lftArg αs))) →
       ∀ C, (D.lookup U).forget = some C →
         ∀ j (hj : j < (υs.map (Value.substDecl T_d αs ρs)).length) (inside_j : Bool),
           C.vars[j]? = some (some inside_j) →
-          Forgettable D Δ (Γ.killSet Alpha) inside_j
+          Forgettable D Δ (Γ.killSet Alpha) ∅ inside_j
             (υs.map (Value.substDecl T_d αs ρs))[j] := by
   intro hguard C hC j hj inside_j hvar
   have hj' : j < υs.length := by simpa using hj
   have hpending : AdtLftPending Alpha αs := pending_of_map hlenα hne hb hguard
   rw [List.getElem_map]
-  exact Forgettable.substDecl hD (h C hC j hj' inside_j hvar) _
+  exact Forgettable.substDecl_empty hD (h C hC j hj' inside_j hvar) _
     ⟨hsubst hpending, hvars hpending⟩ (hok (List.getElem_mem hj'))
 
 /-- The selected-arguments half of the ADT case. -/
@@ -230,7 +230,7 @@ private theorem WfEndable.substDecl {D : DeclCtx} (hD : D.WellFormed)
         LftLe Γ (T_d.lftArg αs c.shorter) (T_d.lftArg αs c.longer))
     (hvars : AdtLftPending Alpha αs →
       ∀ (a : String) (b : Bool), TyVarForget T_d.tyVarCtx a b →
-        Forgettable D Δ (Γ.killSet Alpha) b ((T_d.tyArg ρs a).getD (.var a)))
+        Forgettable D Δ (Γ.killSet Alpha) ∅ b ((T_d.tyArg ρs a).getD (.var a)))
     (hsel : ∀ a : String, T_d.tyVarEndable a →
       Value.Endable D Δ Γ Alpha ((T_d.tyArg ρs a).getD (.var a))) :
     ∀ {f : Value}, WfEndable D T_d.tyVarCtx T_d.lftCtx T_d f → f.ArityOk D →
@@ -274,7 +274,7 @@ private theorem WfEndable.substDecl {D : DeclCtx} (hD : D.WellFormed)
         hpending
       have hsubst : LftSubstOk T_d αs T_d.lftCtx Γ :=
         LftSubstOk.of_entailed (hcons hguard)
-      refine Subtype.substDecl (Δ := Δ) hD hwf.1 _
+      refine Subtype.substDecl_empty (Δ := Δ) hD hwf.1 _
         ⟨?_, hvars hguard⟩
         hok.2 hok.1
       have hk := (hsubst.mono (Ctx.Le.killSet_self Γ Alpha)).kill α
@@ -355,7 +355,7 @@ theorem TypeDecl.fieldTypes_endable {D : DeclCtx} (hD : D.WellFormed)
     (hcons : AdtLftOk D Γ Alpha T αs τs)
     (hvars : AdtLftPending Alpha αs →
       ∀ (a : String) (b : Bool), TyVarForget (D.lookup T).tyVarCtx a b →
-        Forgettable D Δ (Γ.killSet Alpha) b
+        Forgettable D Δ (Γ.killSet Alpha) ∅ b
           (((D.lookup T).tyArg τs a).getD (.var a)))
     (hsel : ∀ a : String, (D.lookup T).tyVarEndable a →
       Value.Endable D Δ Γ Alpha (((D.lookup T).tyArg τs a).getD (.var a)))
@@ -376,15 +376,15 @@ theorem TypeDecl.fieldTypes_endable {D : DeclCtx} (hD : D.WellFormed)
 
 /-- The positional forget-clause condition of `Value.Endable`'s ADT case in the
     named form `WfEndable.substDecl`'s `hvars` premise expects. -/
-theorem TyVarForget.tyArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+theorem TyVarForget.tyArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
     {T_d : TypeDecl} {τs : List Value}
     (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup)
     (hlenτ : T_d.typeVars.length = τs.length)
     (h : ∀ C, T_d.forget = some C →
       ∀ j (hj : j < τs.length) (inside_j : Bool),
-        C.vars[j]? = some (some inside_j) → Forgettable D Δ Γ inside_j τs[j])
+        C.vars[j]? = some (some inside_j) → Forgettable D Δ Γ Α inside_j τs[j])
     {a : String} {b : Bool} (hb : TyVarForget T_d.tyVarCtx a b) :
-    Forgettable D Δ Γ b ((T_d.tyArg τs a).getD (.var a)) := by
+    Forgettable D Δ Γ Α b ((T_d.tyArg τs a).getD (.var a)) := by
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hb
   rcases hb with ⟨i, hi, C, _, hmove⟩ | ⟨i, hi, C, inside, hforget, hvar, heq⟩
   · exact absurd hmove.2 (by simp)

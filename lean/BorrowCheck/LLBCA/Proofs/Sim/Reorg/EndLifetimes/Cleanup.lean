@@ -246,12 +246,12 @@ inductive DirectSimpleEnd (Γ : BC.LftCtx)
       BC.LftLive Γ α₀ →
       EnvWrite Ω π (.shrBorrow ℓ P α₀ τ₀ none τ) Ω' →
       DirectSimpleEnd Γ Alpha Ω Ω'
-  | shrLoan : ∀ {π : Path} {ℓ : LoanId}
+  | shrLoan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime} {v : Value},
-      EnvRead Ω π (.shrLoan ℓ α v) →
+      EnvRead Ω π (.shrLoan vis ℓ α v) →
       BC.LftMem α Alpha →
       BC.LftDead Γ α →
-      EnvWrite Ω π (.shrLoan ℓ none v) Ω' →
+      EnvWrite Ω π (.shrLoan vis ℓ none v) Ω' →
       DirectSimpleEnd Γ Alpha Ω Ω'
   | mutBorrowKeep : ∀ {π : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {α : Option Lifetime}
@@ -348,10 +348,10 @@ theorem DirectSimpleEnd.allValid
         ⟨hold.1, hold.2.1, trivial, hold.2.2.2⟩
       exact hwrite.allValid hall hread hnew
   | shrLoan hread hmem hdead hwrite =>
-      rename_i π ℓ α v
+      rename_i π vis ℓ α v
       have hold := hall.read hread
       have hnew :
-          (Value.shrLoan ℓ none v).AllValidLifetimes Γ' :=
+          (Value.shrLoan vis ℓ none v).AllValidLifetimes Γ' :=
         ⟨trivial, hold.2⟩
       exact hwrite.allValid hall hread hnew
   | cyclicMutBorrowKeep hread hmem hwrite =>
@@ -616,15 +616,15 @@ private theorem Env.simpleEndStep
                 hα, ↓reduceIte]
               omega)⟩
   | shrLoan hr hα =>
-      rename_i ℓ α v
+      rename_i vis ℓ α v
       subst hr
       obtain ⟨Ω', hwrite⟩ :=
-        hread.write_exists (new := .shrLoan ℓ none v)
+        hread.write_exists (new := .shrLoan vis ℓ none v)
       have hnewValid :
-          (Value.shrLoan ℓ none v).AllValidLifetimes Γ :=
+          (Value.shrLoan vis ℓ none v).AllValidLifetimes Γ :=
         ⟨trivial, hvalid.2⟩
       have hnewHard :
-          (Value.shrLoan ℓ none v).NoHardPending Alpha :=
+          (Value.shrLoan vis ℓ none v).NoHardPending Alpha :=
         hnoHard
       exact ⟨Ω', .shrLoan hread hα
           (BC.LftDead.of_mem_killSet hα) hwrite,

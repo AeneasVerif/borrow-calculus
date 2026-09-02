@@ -203,12 +203,12 @@ private theorem Value.EndLifetimes.exists
             omega) (v := current) rfl
         exact ⟨.fakeMutLoan α current',
           .fakeMutLoan rfl rfl hcurrent⟩
-    | shrLoan ℓ α current =>
+    | shrLoan vis ℓ α current =>
         obtain ⟨current', hcurrent⟩ :=
           ih (sizeOf current) (by
             simp at hsize ⊢
             omega) (v := current) rfl
-        exact ⟨.shrLoan ℓ α current',
+        exact ⟨.shrLoan vis ℓ α current',
           .shrLoan rfl rfl hcurrent⟩
     | shrBorrow ℓ P α₀ τ₀ α τ =>
         obtain ⟨τ'₀, h₀⟩ :=
@@ -340,11 +340,20 @@ private theorem Value.EndLifetimes.toBCAux
       simp only [Value.noLifetimeFor] at hnone
       simp only [Value.toBC]
       exact .mutLoanLive rfl rfl hnone.1 (ih hnone.2)
-  | shrLoan hsource htarget hcurrent ih =>
+  | @shrLoan _ _ _ _ vis ℓ α hsource htarget hcurrent ih =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
-      simp only [Value.toBC]
-      exact .shrLoanLive rfl rfl hnone.1 (ih hnone.2)
+      cases vis with
+      | true =>
+          /- ToBc-SharedLoan-Visible: both images keep the BC shared-loan
+             wrapper, and its lifetime survives because it is not being ended. -/
+          simp only [Value.toBC]
+          exact .shrLoanLive rfl rfl hnone.1 (ih hnone.2)
+      | false =>
+          /- ToBc-SharedLoan-Hidden: BC does not see the loan on either side,
+             so the images are those of the inner values. -/
+          simp only [Value.toBC]
+          exact ih hnone.2
   | shrBorrow hsource htarget h₀ hτ =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
@@ -667,20 +676,33 @@ private theorem Value.EndLifetimes.existsToBC
             omega) (v := current) rfl σ' hnone.2 hinner
         exact ⟨.fakeMutLoan α w, .fakeMutLoan rfl rfl hw,
           by simp [Value.toBC, hweq]⟩
-    | shrLoan ℓ α current =>
+    | shrLoan vis ℓ α current =>
         simp only [Value.noLifetimeFor] at hnone
-        simp only [Value.toBC] at hend
-        obtain ⟨σ', hout, hinner⟩ :=
-          BC.Value.EndLifetimes.shrLoan_inv hend
-        rw [show BC.endLifetime Alpha α = α by
-          simp [BC.endLifetime, hnone.1]] at hout
-        subst hout
-        obtain ⟨w, hw, hweq⟩ :=
-          ih (sizeOf current) (by
-            simp only [Value.shrLoan.sizeOf_spec] at hsize
-            omega) (v := current) rfl σ' hnone.2 hinner
-        exact ⟨.shrLoan ℓ α w, .shrLoan rfl rfl hw,
-          by simp [Value.toBC, hweq]⟩
+        have hsz : sizeOf current < n := by
+          simp only [Value.shrLoan.sizeOf_spec] at hsize
+          omega
+        cases vis with
+        | true =>
+            /- ToBc-SharedLoan-Visible: BC sees the loan wrapper, so the given BC
+               ending must itself be a shared-loan ending. -/
+            simp only [Value.toBC] at hend
+            obtain ⟨σ', hout, hinner⟩ :=
+              BC.Value.EndLifetimes.shrLoan_inv hend
+            rw [show BC.endLifetime Alpha α = α by
+              simp [BC.endLifetime, hnone.1]] at hout
+            subst hout
+            obtain ⟨w, hw, hweq⟩ :=
+              ih (sizeOf current) hsz (v := current) rfl σ' hnone.2 hinner
+            exact ⟨.shrLoan true ℓ α w, .shrLoan rfl rfl hw,
+              by simp [Value.toBC, hweq]⟩
+        | false =>
+            /- ToBc-SharedLoan-Hidden: BC does not see the loan at all, so the
+               given BC ending is already an ending of the inner value's image. -/
+            simp only [Value.toBC] at hend
+            obtain ⟨w, hw, hweq⟩ :=
+              ih (sizeOf current) hsz (v := current) rfl τ' hnone.2 hend
+            exact ⟨.shrLoan false ℓ α w, .shrLoan rfl rfl hw,
+              by simp [Value.toBC, hweq]⟩
     | shrBorrow ℓ P α₀ τ₀ α τ =>
         simp only [Value.noLifetimeFor] at hnone
         simp only [Value.toBC] at hend

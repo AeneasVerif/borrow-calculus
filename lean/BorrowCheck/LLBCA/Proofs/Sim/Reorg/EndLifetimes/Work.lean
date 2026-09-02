@@ -207,11 +207,18 @@ private theorem ToBC.sizeOf_le_transportWork
       simp only [Value.transportWork,
         BC.Value.mutLoan.sizeOf_spec]
       omega
-  | shrLoan hv hto hτ ih =>
+  | shrLoanVisible hv hto hτ ih =>
       subst hv
       subst hτ
       simp only [Value.transportWork,
         BC.Value.shrLoan.sizeOf_spec]
+      omega
+  | shrLoanHidden hv hto hτ ih =>
+      /- ToBc-SharedLoan-Hidden: the BC image is that of the inner value, so it
+         costs strictly less than the loan itself. -/
+      subst hv
+      subst hτ
+      simp only [Value.transportWork]
       omega
   | shrBorrow hv hτ =>
       subst hv
@@ -273,7 +280,7 @@ private noncomputable def Value.transportWorkAt
           v.transportWorkAt P
       | .fakeMutLoan _ v, .loan => v.transportWorkAt P
       | .bot (some v) _, .bot => v.transportWorkAt P
-      | .shrLoan _ _ v, .loan => v.transportWorkAt P
+      | .shrLoan _ _ _ v, .loan => v.transportWorkAt P
       | .tuple vs, .field i =>
           match vs[i]? with
           | none => none

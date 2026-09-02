@@ -451,15 +451,16 @@ theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {
       have hroot := hwf.bindingsWf p
         (List.mem_of_getElem? hp)
       rw [hvalue] at hroot
-      exact (hroot.read hinner).shared_toBC hwf.declsWf
+      obtain ⟨_, hreadWf⟩ := hroot.read hinner
+      exact hreadWf.shared_toBC hwf.declsWf
 
 /-- Membership in the future-view list of a loan is a BC subtype of the base
     future type. -/
-theorem subtypeSequence.mem_subtype {Δ : TyVarCtx} {Γ : LftCtx}
+theorem subtypeSequence.mem_subtype {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {τ_f : BC.Value} {τs : List BC.Value}
-    (hseq : subtypeSequence D Δ Γ τ_f τs)
+    (hseq : subtypeSequence D Δ Γ Α τ_f τs)
     {τ : BC.Value} (hτ : τ ∈ τ_f :: τs) :
-    BC.Subtype D Δ.toBC Γ τ_f τ := by
+    BC.Subtype D Δ.toBC Γ Α τ_f τ := by
   induction τs generalizing τ_f with
   | nil =>
       simp at hτ
@@ -472,13 +473,14 @@ theorem subtypeSequence.mem_subtype {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- A value typed at a loan's base future type shared-subtypes every stored
     future view of that loan. -/
-theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
+theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSet}
+    {allowDead : Bool} {v : Value}
     {τ_f τ_view : BC.Value} {τ_seq : List BC.Value}
-    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ)
+    (hD : D.WellFormed) (hwf : v.WellFormed D Δ Γ Αwf allowDead)
     (hwfτ : BC.Value.WellFormed D Δ.toBC τ_f)
-    (hseq : subtypeSequence D Δ Γ τ_f τ_seq)
+    (hseq : subtypeSequence D Δ Γ Α τ_f τ_seq)
     (hmem : τ_view ∈ τ_f :: τ_seq)
-    (h : HasType D Δ Γ v τ_f) :
+    (h : HasType D Δ Γ Α' v τ_f) :
     SharedSubtypeVT D Δ Γ v τ_view := by
   obtain ⟨τ', hto, hsub⟩ := h
   have hbase : SharedSubtypeVT D Δ Γ v v.toBC := hwf.shared_toBC hD

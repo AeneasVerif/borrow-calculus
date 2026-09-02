@@ -1,5 +1,6 @@
 module
 
+public import Mathlib.Data.Finset.Image
 public import BorrowCheck.BC.DeclWellFormed
 public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.SubstDecl
@@ -492,8 +493,11 @@ is why they are bundled and given a single `kill` lemma. -/
 structure SubstOk (D : DeclCtx) (Δ Δ_d : TyVarCtx) (T_d : TypeDecl)
     (αs : List (Option Lifetime)) (ρs : List Value) (Γ_d Γ : LftCtx) : Prop where
   lft : LftSubstOk T_d αs Γ_d Γ
+  /- Pinned at `∅`: forgettability is monotone in the index, so this is the
+     strongest form of the field, and `Forgettable.of_empty_alpha` reads it at
+     whatever index `Forgettable-Var` is applied at. -/
   var : ∀ (a : String) (b : Bool), TyVarForget Δ_d a b →
-    Forgettable D Δ Γ b ((T_d.tyArg ρs a).getD (.var a))
+    Forgettable D Δ Γ ∅ b ((T_d.tyArg ρs a).getD (.var a))
 
 /-- Killing a lifetime on both sides preserves the simulation. -/
 private theorem SubstOk.kill {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
@@ -528,8 +532,11 @@ macro_rules
           intros; rename_i hv₀ hv₁ hge _ _ ihp ihc Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
           simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
-          exact .mutBorrow rfl rfl (hΓ.lft.1 hge) (ihp Γ hΓ h₁.1 h₀.1)
-            (ihc Γ hΓ h₀.2 h₁.2)
+          /- Both premises sit at `∅`, and `∅` is fixed by the renaming. -/
+          have hsp := ihp Γ hΓ h₁.1 h₀.1
+          have hsc := ihc Γ hΓ h₀.2 h₁.2
+          rw [Finset.image_empty] at hsp hsc
+          exact .mutBorrow rfl rfl (hΓ.lft.1 hge) hsp hsc
       case shrBorrow =>
           intros; rename_i hv₀ hv₁ hge hss Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
@@ -545,7 +552,17 @@ macro_rules
           intros; rename_i hv₀ hv₁ hle _ ih Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
           simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
-          exact .shrLoan rfl rfl (hΓ.lft.1 hle) (ih Γ hΓ h₀ h₁)
+          /- The premise sits at `insert β Α`, and the renaming distributes over
+             `insert`, which is exactly the index the rebuilt rule needs. -/
+          have hin := ih Γ hΓ h₀ h₁
+          rw [Finset.image_insert] at hin
+          exact .shrLoan rfl rfl (hΓ.lft.1 hle) hin
+      case shrLoanSubsumed =>
+          intros; rename_i hv₀ hv₁ hmem hle _ ih Γ hΓ h₀ h₁
+          subst hv₀; subst hv₁
+          simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
+          exact .shrLoanSubsumed rfl rfl (Finset.mem_image_of_mem _ hmem)
+            (hΓ.lft.1 hle) (ih Γ hΓ h₀ h₁)
       case box =>
           intros; rename_i hv₀ hv₁ _ ih Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
@@ -601,7 +618,9 @@ macro_rules
           intros; rename_i hv₀ hv₁ _ ih Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
           simp only [Value.substDecl, Value.ArityOk] at h₁ ⊢
-          exact .shrLoanRight rfl rfl (ih Γ hΓ h₀ h₁)
+          have hin := ih Γ hΓ h₀ h₁
+          rw [Finset.image_insert] at hin
+          exact .shrLoanRight rfl rfl hin
       case adt =>
           intros; rename_i hv₀ hv₁ hlenα hcomp hlenτ _ ih Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
@@ -663,24 +682,34 @@ macro_rules
             exact ih k hk Γ hΓ (harity.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
       case covariant =>
           intros; rename_i _ ih Γ hΓ h₀ h₁
-          exact .covariant (ih Γ hΓ h₀ h₁)
+          /- `SubtypeV`'s premises sit at `∅`, which the renaming fixes. -/
+          have hs := ih Γ hΓ h₀ h₁
+          rw [Finset.image_empty] at hs
+          exact .covariant hs
       case contravariant =>
           intros; rename_i _ ih Γ hΓ h₀ h₁
-          exact .contravariant (ih Γ hΓ h₁ h₀)
+          have hs := ih Γ hΓ h₁ h₀
+          rw [Finset.image_empty] at hs
+          exact .contravariant hs
       case invariant =>
           intros; rename_i _ _ ih₀ ih₁ Γ hΓ h₀ h₁
-          exact .invariant (ih₀ Γ hΓ h₀ h₁) (ih₁ Γ hΓ h₁ h₀)
+          have hs₀ := ih₀ Γ hΓ h₀ h₁
+          have hs₁ := ih₁ Γ hΓ h₁ h₀
+          rw [Finset.image_empty] at hs₀ hs₁
+          exact .invariant hs₀ hs₁
       case var =>
           intros; rename_i _ ins ins' _ nm hv htv himp Γ hΓ h₀
           subst hv
           simp only [Value.substDecl]
+          /- The simulation supplies the type argument at `∅`; forgettability is
+             monotone in the index, so it reads at the image index too. -/
           have hf := hΓ.var nm ins' htv
           cases ins' with
-          | true => cases himp rfl; exact hf
+          | true => cases himp rfl; exact hf.of_empty_alpha
           | false =>
               cases ins with
-              | false => exact hf
-              | true => exact hf.inside_true
+              | false => exact hf.of_empty_alpha
+              | true => exact hf.inside_true.of_empty_alpha
       case box_1 =>
           intros; rename_i hv _ ih Γ hΓ h₀
           subst hv
@@ -703,7 +732,11 @@ macro_rules
           intros; rename_i hv _ _ ihsub ihf Γ hΓ h₀
           subst hv
           simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
-          exact .mutBorrow rfl (ihsub _ (hΓ.kill _) h₀.2 h₀.1) (ihf Γ hΓ h₀.2)
+          /- Both premises sit at `∅`, which the renaming fixes. -/
+          have hsub := ihsub _ (hΓ.kill _) h₀.2 h₀.1
+          have hfc := ihf Γ hΓ h₀.2
+          rw [Finset.image_empty] at hsub hfc
+          exact .mutBorrow rfl hsub hfc
       case shrBorrow_1 =>
           intros; rename_i hv Γ hΓ h₀
           subst hv
@@ -718,7 +751,11 @@ macro_rules
           intros; rename_i hv _ hcond ih Γ hΓ h₀
           subst hv
           simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
-          exact .shrLoan rfl (ih Γ hΓ h₀) (hcond.imp id (fun hd => hΓ.lft.2 hd))
+          /- The subsuming loan of the third disjunct is renamed along with the
+             index, so `Finset.mem_image_of_mem` names its instantiation. -/
+          exact .shrLoan rfl (ih Γ hΓ h₀) (hcond.imp id (fun hc => hc.imp
+            (fun hd => hΓ.lft.2 hd)
+            (fun ⟨γ, hγ, hle⟩ => ⟨_, Finset.mem_image_of_mem _ hγ, hΓ.lft.1 hle⟩)))
       case adt_1 =>
           intros; rename_i hv hlenα hlenτ hforget hCinside hlftE _ ih Γ hΓ h₀
           subst hv
@@ -737,7 +774,10 @@ macro_rules
                 (f := fun β : Option Lifetime => β.bind (T_d.lftArg αs)) rfl] using hle
           · simp only [List.length_map] at hj
             simp only [List.getElem_map]
-            exact ih j hj inside_j hcj Γ hΓ (h₀.2.get j hj)
+            /- `Forgettable-Adt`'s clause premises sit at `∅`. -/
+            have hfj := ih j hj inside_j hcj Γ hΓ (h₀.2.get j hj)
+            rw [Finset.image_empty] at hfj
+            exact hfj
       case cons_1 =>
           intros; rename_i hv hlenα hlenτ hn hlenυ _ ih Γ hΓ h₀
           subst hv
@@ -774,24 +814,28 @@ end
 theorem Subtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {ρs : List Value}
     (hD : D.WellFormed)
-    {Γ_d : LftCtx} {w₀ w₁ : Value}
-    (h : Subtype D Δ_d Γ_d w₀ w₁) :
+    {Γ_d : LftCtx} {Α_d : LftSet} {w₀ w₁ : Value}
+    (h : Subtype D Δ_d Γ_d Α_d w₀ w₁) :
     ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
       w₀.ArityOk D → w₁.ArityOk D →
-      Subtype D Δ Γ (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs) := by
+      Subtype D Δ Γ (Α_d.image (fun β => β.bind (T_d.lftArg αs)))
+        (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs) := by
   refine Subtype.rec (t := h)
-    (motive_1 := fun Γ_d w₀ w₁ _ =>
+    (motive_1 := fun Γ_d Α_d w₀ w₁ _ =>
       ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
         w₀.ArityOk D → w₁.ArityOk D →
-        Subtype D Δ Γ (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+        Subtype D Δ Γ (Α_d.image (fun β => β.bind (T_d.lftArg αs)))
+          (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
     (motive_2 := fun Γ_d p w₀ w₁ _ =>
       ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
         w₀.ArityOk D → w₁.ArityOk D →
         SubtypeV D Δ Γ p (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
-    (motive_3 := fun Γ_d ins w _ =>
+    (motive_3 := fun Γ_d Α_d ins w _ =>
       ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.ArityOk D →
-        Forgettable D Δ Γ ins (w.substDecl T_d αs ρs))
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+        Forgettable D Δ Γ (Α_d.image (fun β => β.bind (T_d.lftArg αs))) ins
+          (w.substDecl T_d αs ρs))
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
@@ -799,33 +843,79 @@ theorem Subtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
   substDeclCases
 
-/-- **Forgettability is preserved by instantiating a declaration's binders.** -/
+/-- `Subtype.substDecl` read at the empty index: `∅` is a fixed point of the
+    declaration's lifetime renaming, so a derivation with no enclosing
+    target-side shared loan instantiates to one with none either.
+
+    This is the shape every caller pinned at `∅` — `SubtypeV`, `Forgettable`,
+    `EquivType` — wants, and it saves them from rewriting with
+    `Finset.image_empty` at each use. -/
+theorem Subtype.substDecl_empty {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
+    {αs : List (Option Lifetime)} {ρs : List Value}
+    (hD : D.WellFormed)
+    {Γ_d : LftCtx} {w₀ w₁ : Value}
+    (h : Subtype D Δ_d Γ_d ∅ w₀ w₁) :
+    ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
+      w₀.ArityOk D → w₁.ArityOk D →
+      Subtype D Δ Γ ∅ (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs) := by
+  intro Γ hΓ h₀ h₁
+  have hs := Subtype.substDecl (Δ := Δ) (ρs := ρs) hD h Γ hΓ h₀ h₁
+  rwa [Finset.image_empty] at hs
+
+/-- **Forgettability is preserved by instantiating a declaration's binders.**
+
+    This is `motive_3` of the shared case analysis whose `motive_1` is
+    `Subtype.substDecl` above; like it, the index travels along the
+    declaration's lifetime renaming. -/
 theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {ρs : List Value}
     (hD : D.WellFormed)
-    {Γ_d : LftCtx} {inside : Bool} {v : Value}
-    (h : Forgettable D Δ_d Γ_d inside v) :
+    {Γ_d : LftCtx} {Α_d : LftSet} {inside : Bool} {v : Value}
+    (h : Forgettable D Δ_d Γ_d Α_d inside v) :
     ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → v.ArityOk D →
-      Forgettable D Δ Γ inside (v.substDecl T_d αs ρs) := by
+      Forgettable D Δ Γ (Α_d.image (fun β => β.bind (T_d.lftArg αs))) inside
+        (v.substDecl T_d αs ρs) := by
   refine Forgettable.rec (t := h)
-    (motive_1 := fun Γ_d w₀ w₁ _ =>
+    (motive_1 := fun Γ_d Α_d w₀ w₁ _ =>
       ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
         w₀.ArityOk D → w₁.ArityOk D →
-        Subtype D Δ Γ (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
+        Subtype D Δ Γ (Α_d.image (fun β => β.bind (T_d.lftArg αs)))
+          (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
     (motive_2 := fun Γ_d p w₀ w₁ _ =>
       ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ →
         w₀.ArityOk D → w₁.ArityOk D →
         SubtypeV D Δ Γ p (w₀.substDecl T_d αs ρs) (w₁.substDecl T_d αs ρs))
-    (motive_3 := fun Γ_d ins w _ =>
+    (motive_3 := fun Γ_d Α_d ins w _ =>
       ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.ArityOk D →
-        Forgettable D Δ Γ ins (w.substDecl T_d αs ρs))
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+        Forgettable D Δ Γ (Α_d.image (fun β => β.bind (T_d.lftArg αs))) ins
+          (w.substDecl T_d αs ρs))
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?shrBorrow_1
     ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
   substDeclCases
+
+/-- `Forgettable.substDecl` read at the empty index: `∅` is a fixed point of the
+    declaration's lifetime renaming, so a derivation with no enclosing
+    target-side shared loan instantiates to one with none either.
+
+    This is the shape every caller pinned at `∅` wants — the premises of
+    `Forgettable-MutableBorrow` and `Forgettable-Adt`, and
+    `TypeDecl.WfForgettable` — and it saves them from rewriting with
+    `Finset.image_empty` at each use. -/
+theorem Forgettable.substDecl_empty {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
+    {αs : List (Option Lifetime)} {ρs : List Value}
+    (hD : D.WellFormed)
+    {Γ_d : LftCtx} {inside : Bool} {v : Value}
+    (h : Forgettable D Δ_d Γ_d ∅ inside v) :
+    ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → v.ArityOk D →
+      Forgettable D Δ Γ ∅ inside (v.substDecl T_d αs ρs) := by
+  intro Γ hΓ h₀
+  have hf := Forgettable.substDecl (Δ := Δ) (ρs := ρs) hD h Γ hΓ h₀
+  rwa [Finset.image_empty] at hf
 
 /-! ### The forgettability conditions of a declaration, read at a use site -/
 
@@ -846,9 +936,9 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     (hargs : ∀ v ∈ τs, v.WellFormed D Δ)
     (hlft : AdtLftForgettable D Γ T αs)
     (hvars : ∀ j (hj : j < τs.length) (inside_j : Bool),
-      C.vars[j]? = some (some inside_j) → Forgettable D Δ Γ inside_j τs[j])
+      C.vars[j]? = some (some inside_j) → Forgettable D Δ Γ ∅ inside_j τs[j])
     (n : Nat) {τ : Value} (hτ : τ ∈ (D.lookup T).fieldTypes n αs τs) :
-    Forgettable D Δ Γ C.inside τ := by
+    Forgettable D Δ Γ ∅ C.inside τ := by
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ
   -- the constructor at index `n` is either a real one or the empty default
   have hctor : (D.lookup T).ctor n ∈ (D.lookup T).constructors := by
@@ -856,7 +946,7 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     cases hn : (D.lookup T).constructors[n]? with
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
-  have hdecl : Forgettable D (D.lookup T).tyVarCtx (D.lookup T).lftCtx C.inside f :=
+  have hdecl : Forgettable D (D.lookup T).tyVarCtx (D.lookup T).lftCtx ∅ C.inside f :=
     (hD T hmem).2.2.2.2.1.1 C hforget _ hctor f hf
   /- `AdtLftForgettable` only entails the declared constraints at a witness `αs'`
      the arguments may be weakened to, so forgettability is obtained there first
@@ -866,13 +956,13 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     (SubstHdrT.ofLft (τs := τs)
       ⟨hD, hlen.symm, hlen.symm, hargs, hargs, rfl⟩
       (TypeDecl.lftArg_bridge (hD T hmem).1.2.2.2.1 hlenα hcompα))
-    (Γ₀ := Γ) (ins₀ := C.inside) (g₀ := f.substDecl (D.lookup T) αs' τs) ?_
+    (Γ₀ := Γ) (Α₀ := ∅) (ins₀ := C.inside) (g₀ := f.substDecl (D.lookup T) αs' τs) ?_
     (Ctx.Le.refl Γ)
     ⟨(hD T hmem).2.2.1 _ hctor f hf,
       (by
         obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hf
         exact hD.wellFormedCtors T _ hctor i hi)⟩).1 Variance.le_refl rfl
-  refine Forgettable.substDecl (Δ := Δ) hD hdecl Γ ⟨LftSubstOk.of_entailed hcons, ?_⟩
+  refine Forgettable.substDecl_empty (Δ := Δ) hD hdecl Γ ⟨LftSubstOk.of_entailed hcons, ?_⟩
     (hD.ctor_arityOk T n hf)
   intro a b hb
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hb

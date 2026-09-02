@@ -84,14 +84,15 @@ theorem EnvRead.cyclicMutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
     "disjoint", which is the premise
     `ReorgEnd-CyclicMutableBorrow` demands. -/
 theorem Env.brokenCycle_disjoint {Γ : BC.LftCtx} {Ω : Env}
-    (hwf : Env.WellFormed D Δ Γ Ω)
+    {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hbroken : ¬ Ω.ClosedCycles) :
     ∃ (π_l π_b : Path) (vis : Bool) (ℓ : LoanId)
       (α β : Option Lifetime) (τ_f τ_p τ_c : BC.Value)
       (τs : List BC.Value) (v_c : Value),
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) ∧
       EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧
-      HasType D Δ Γ v_c τ_f ∧
+      HasType D Δ Γ ∅ v_c τ_f ∧
       Path.Disjoint π_b π_l := by
   have hwitness :
       ∃ (π_l : Path) (vis : Bool) (ℓ : LoanId) (α : Option Lifetime)

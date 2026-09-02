@@ -46,9 +46,9 @@ private theorem Read.loanFree_ne_mutBorrow {v : Value} {projs : PathElems}
   simp at hmem
 
 private theorem Read.loanFree_ne_shrLoan {v : Value} {projs : PathElems}
-    {ℓ : LoanId} {α : Option Lifetime} {v_inner : Value}
+    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v_inner : Value}
     (hv : v.loans = [])
-    (h : Read v projs (.shrLoan ℓ α v_inner)) : False := by
+    (h : Read v projs (.shrLoan vis ℓ α v_inner)) : False := by
   have hmem := h.loans_subset ℓ (by simp [Value.loans])
   rw [hv] at hmem
   simp at hmem
@@ -108,7 +108,7 @@ private theorem consAnon_loanFree_read_succ {v0 : Value} {Ω : Env}
 
 theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hlf : v0.loans = [])
-    (hwt : Value.WellFormed D Δ Γ v0)
+    (hwt : Value.WellFormed D Δ Γ ∅ v0)
     (hal : Value.AllValidLifetimes Γ v0) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon v0 Ω) := by
   refine
@@ -182,10 +182,10 @@ theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : En
   · rintro ⟨ib, ppb⟩ ℓ P α₀ τ₀ α τ hread
     obtain ⟨i, rfl, hread'⟩ :=
       consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
-    obtain ⟨π_l, π', β, v_l, v', hEl, hle, hplace, hsub⟩ :=
+    obtain ⟨π_l, π', vis, β, v_l, v', hEl, hle, hplace, hsub⟩ :=
       hwf.sbToSl hread'
     obtain ⟨il, ppl⟩ := π_l
-    exact ⟨⟨il + 1, ppl⟩, shiftPath π', β, v_l, v',
+    exact ⟨⟨il + 1, ppl⟩, shiftPath π', vis, β, v_l, v',
       (consAnon_envRead_succ (v := v0)).mpr hEl,
       hle,
       by
@@ -220,7 +220,7 @@ private theorem PlaceEval.tail_consAnon_loanFree {Γ : LftCtx} {v0 : Value}
     (h : PlaceEval Γ (Env.consAnon v0 Ω) π v P k v' π') :
     PlaceEval Γ Ω (tailPath π) v P k v' (tailPath π') :=
   h.mapEnv tailPath tailPath_append
-    (fun {π} {ℓ} {α} {v} hread => by
+    (fun {π} {vis} {ℓ} {α} {v} hread => by
       obtain ⟨pos, projs⟩ := π
       obtain ⟨i, hpos, hread'⟩ :=
         consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
@@ -305,12 +305,12 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
       ((consAnon_envRead_succ (v := v0)).mpr hr') hid hid'
     exact shiftPath_injective heq
   · intro π_b ℓ P α₀ τ₀ α τ hread
-    obtain ⟨π_l, π', β, v_l, v', hEl, hle, hplace, hsub⟩ :=
+    obtain ⟨π_l, π', vis, β, v_l, v', hEl, hle, hplace, hsub⟩ :=
       hwf.sbToSl ((consAnon_envRead_succ (v := v0)).mpr hread)
     obtain ⟨il, ppl⟩ := π_l
     obtain ⟨j, rfl, hEl'⟩ :=
       consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hEl
-    exact ⟨⟨j, ppl⟩, tailPath π', β, v_l, v', hEl',
+    exact ⟨⟨j, ppl⟩, tailPath π', vis, β, v_l, v', hEl',
       hle,
       hplace.tail_consAnon_loanFree hlf, hsub⟩
   · intro p hp
@@ -447,7 +447,7 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     simp only [Env.consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
     · subst hp
-      change Value.WellFormed D Δ Γ v
+      change Value.WellFormed D Δ Γ ∅ v
       exact hwf.bindingsWf _ hhead
     · exact hwf.bindingsWf p (by
         simp only [Env.consAnon, List.mem_cons]
@@ -495,9 +495,9 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
   · intro π_b ℓ P α₀ τ₀ α τ hread
     obtain ⟨π_b', hπb, hread'⟩ :=
       boxShift_read_input hread (by intro w hw; simp at hw)
-    obtain ⟨π_l, π', β, v_l, v', hEl, hle, hplace, hsub⟩ :=
+    obtain ⟨π_l, π', vis, β, v_l, v', hEl, hle, hplace, hsub⟩ :=
       hwf.sbToSl hread'
-    exact ⟨boxShift π_l, boxShift π', β, v_l, v',
+    exact ⟨boxShift π_l, boxShift π', vis, β, v_l, v',
       boxShift_read_output hEl,
       hle,
       by simpa only [boxShift_append] using hplace.boxShift,
@@ -618,7 +618,7 @@ private theorem PlaceEval.varShift {Γ : LftCtx} {name : String}
 
 theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
     {v : Value} {Ω : Env}
-    (hwrapWf : (Value.var name v).WellFormed D Δ Γ)
+    (hwrapWf : (Value.var name v).WellFormed D Δ Γ ∅)
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon (.var name v) Ω) := by
   have hhead : (⟨.anon, .bot (.lit .bool)⟩, v) ∈
@@ -696,9 +696,9 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
   · intro π_b ℓ P α₀ τ₀ α τ hread
     obtain ⟨π_b', hπb, hread'⟩ :=
       varShift_read_input hread (by intro name inner hw; simp at hw)
-    obtain ⟨π_l, π', β, v_l, v', hEl, hle, hplace, hsub⟩ :=
+    obtain ⟨π_l, π', vis, β, v_l, v', hEl, hle, hplace, hsub⟩ :=
       hwf.sbToSl hread'
-    exact ⟨varShift π_l, varShift π', β, v_l, v',
+    exact ⟨varShift π_l, varShift π', vis, β, v_l, v',
       varShift_read_output hEl, hle,
       by simpa only [varShift_append] using hplace.varShift,
       hsub⟩

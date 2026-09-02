@@ -32,8 +32,8 @@ noncomputable def Value.endHardShrBorrows
         (inner.endHardShrBorrows Alpha) τ_f τs
   | .fakeMutLoan α inner =>
       .fakeMutLoan α (inner.endHardShrBorrows Alpha)
-  | .shrLoan ℓ α inner =>
-      .shrLoan ℓ α (inner.endHardShrBorrows Alpha)
+  | .shrLoan vis ℓ α inner =>
+      .shrLoan vis ℓ α (inner.endHardShrBorrows Alpha)
   | .shrBorrow ℓ P α₀ τ₀ α τ =>
       if α₀ ∈ Alpha
       then .deadShrBorrow none τ none
@@ -83,7 +83,7 @@ def Value.NoHardShrBorrow
       inner.NoHardShrBorrow Alpha
   | .fakeMutLoan _ inner =>
       inner.NoHardShrBorrow Alpha
-  | .shrLoan _ _ inner =>
+  | .shrLoan _ _ _ inner =>
       inner.NoHardShrBorrow Alpha
   | .shrBorrow _ _ α₀ _ _ _ => α₀ ∉ Alpha
   | .deadShrBorrow _ _ none => True
@@ -186,7 +186,7 @@ private theorem Values.NoHardShrBorrow.get {Alpha : Finset Lifetime}
               omega) (v := inner) rfl
     | virtualMutLoan α₀ α inner τ_f τs
     | fakeMutLoan α inner
-    | shrLoan _ α inner
+    | shrLoan _ _ α inner
     | box inner =>
         exact ih (sizeOf inner) (by
           simp at hsize ⊢

@@ -7,10 +7,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preserve
 namespace BorrowCheck.LLBCA
 
 private theorem Read.shrLoan_root_or_inner
-    {ℓ : LoanId} {α : Option Lifetime} {inner r : Value}
+    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {inner r : Value}
     {Q : PathElems}
-    (hread : Read (.shrLoan ℓ α inner) Q r) :
-    (Q = [] ∧ r = .shrLoan ℓ α inner) ∨
+    (hread : Read (.shrLoan vis ℓ α inner) Q r) :
+    (Q = [] ∧ r = .shrLoan vis ℓ α inner) ∨
     ∃ R, Q = .loan :: R ∧ Read inner R r := by
   cases Q with
   | nil =>
@@ -29,40 +29,47 @@ private theorem Read.shrLoan_root_or_inner
       | field i => simp [Value.childAt] at hchild
 
 private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.EndTransform D Δ Γ Λ source target)
-    (ℓ : LoanId) (α : Option Lifetime) :
+    (h : Value.EndTransform D Δ Γ Α Λ source target)
+    (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
-      SharedSubtypeVT D Δ Γ' (.shrLoan ℓ α source) τ →
-      SharedSubtypeVT D Δ Γ' (.shrLoan ℓ α target) τ := by
+      SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α source) τ →
+      SharedSubtypeVT D Δ Γ' (.shrLoan vis ℓ α target) τ := by
   intro Γ' τ hΓΓ' hview
   have hcompatTarget : ∀ {σ : BC.Value},
-      CompatType D (Value.shrLoan ℓ α source) σ →
-      CompatType D (Value.shrLoan ℓ α target) σ := by
+      CompatType D (Value.shrLoan vis ℓ α source) σ →
+      CompatType D (Value.shrLoan vis ℓ α target) σ := by
     intro σ hsourceCompat
     obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
     have hc' :
-        BC.Compat D (Value.shrLoan ℓ α source).toBC σ := by
+        BC.Compat D (Value.shrLoan vis ℓ α source).toBC σ := by
       rw [hto.toBC_eq]
       exact hc
     have hsub :
-        BC.Subtype D Δ.toBC Γ'
-          (Value.shrLoan ℓ α target).toBC
-          (Value.shrLoan ℓ α source).toBC :=
-      by
-        simpa only [Value.toBC] using
-          BC.Subtype.shrLoan rfl rfl (.refl rfl)
-            (h.subtypeBack.mono hΓΓ')
+        BC.Subtype D Δ.toBC Γ' Α
+          (Value.shrLoan vis ℓ α target).toBC
+          (Value.shrLoan vis ℓ α source).toBC := by
+      cases vis with
+      | false =>
+          simpa only [Value.toBC] using h.subtypeBack.mono hΓΓ'
+      | true =>
+          simpa only [Value.toBC] using
+            BC.Subtype.shrLoan rfl rfl (.refl rfl)
+              ((h.subtypeBack.mono hΓΓ').mono_alpha
+                (Finset.subset_insert α Α))
     exact ⟨_,
       ToBC.total (v := _)
         (by have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'),
       BC.Compat.trans
         (hsub.toCompat hD (by
-          simpa only [Value.toBC] using
-            BC.Value.WellFormed.shrLoan_iff.mpr h.targetWf.toBC))
+          cases vis with
+          | false => simpa only [Value.toBC] using h.targetWf.toBC
+          | true =>
+              simpa only [Value.toBC] using
+                BC.Value.WellFormed.shrLoan_iff.mpr h.targetWf.toBC))
         hc'⟩
   cases hview with
   | var hv hτ hcontains => cases hv
@@ -78,11 +85,11 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
       exact .bot hτ (hcompatTarget hcompat)
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
-        (h.shrLoan_sharedView hD ℓ α
+        (h.shrLoan_sharedView hD vis ℓ α
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
-        (h.shrLoan_sharedView hD ℓ α hΓΓ' hinner)
+        (h.shrLoan_sharedView hD vis ℓ α hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead (hcompatTarget hcompat)
   | shrBorrowDeadRight hτ hdead hcompat =>
@@ -109,23 +116,31 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
   | botEnter hv hinner => cases hv
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     (hD : D.WellFormed)
-    (h : Value.EndTransform D Δ Γ Λ source target)
-    (ℓ : LoanId) (α : Option Lifetime)
+    (vis : Bool) (ℓ : LoanId) (α : Option Lifetime)
+    (h : Value.EndTransform D Δ Γ (if vis then insert α Α else Α) Λ
+      source target)
     (hℓ : ℓ ∈ Λ)
-    (hsourceWf : (Value.shrLoan ℓ α source).WellFormed D Δ Γ)
-    (htargetWf : (Value.shrLoan ℓ α target).WellFormed D Δ Γ) :
-    Value.EndTransform D Δ Γ Λ
-      (.shrLoan ℓ α source) (.shrLoan ℓ α target) := by
+    (hsourceWf : (Value.shrLoan vis ℓ α source).WellFormed D Δ Γ Α true)
+    (htargetWf : (Value.shrLoan vis ℓ α target).WellFormed D Δ Γ Α true) :
+    Value.EndTransform D Δ Γ Α Λ
+      (.shrLoan vis ℓ α source) (.shrLoan vis ℓ α target) := by
   refine {
     sourceWf := hsourceWf
     targetWf := htargetWf
     subtypeBack := by
-      simpa only [Value.toBC] using
-        BC.Subtype.shrLoan rfl rfl (.refl rfl) h.subtypeBack
-    sharedView := h.shrLoan_sharedView hD ℓ α
+      have hb := h.subtypeBack
+      cases vis with
+      | false =>
+          simp only [Bool.false_eq_true, if_false] at hb
+          simpa only [Value.toBC] using hb
+      | true =>
+          simp only [if_true] at hb
+          simpa only [Value.toBC] using
+            BC.Subtype.shrLoan rfl rfl (.refl rfl) hb
+    sharedView := h.shrLoan_sharedView hD vis ℓ α
     placeEval := ?_
     mutLoanTargets := ?_
     mutLoanOrigins := ?_
@@ -145,9 +160,9 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
     cases hpe with
     | base hP hout =>
         subst out
-        exact ⟨.shrLoan ℓ α target, π, .base hP rfl,
-          fun hwf => ⟨htargetWf,
-            fun hview => h.shrLoan_sharedView hD ℓ α
+        exact ⟨.shrLoan vis ℓ α target, π, .base hP rfl,
+          fun hwf => ⟨⟨Α, htargetWf⟩,
+            fun hview => h.shrLoan_sharedView hD vis ℓ α
               (BC.Ctx.Le.refl Γ) hview⟩⟩
     | enterSharedLoan hv hk hinner =>
         injection hv
@@ -214,30 +229,30 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
       exact ⟨.loan :: R₀, γ₀, γ, σ_p, sourceCurrent,
         .shrLoan rfl rfl hsource, by simpa using htrace⟩
   · constructor
-    intro Q k β inner hread husable
+    intro Q visR k β inner hread husable
     rcases hread.shrLoan_root_or_inner with
       ⟨rfl, hroot⟩ | ⟨R, rfl, hinner⟩
     · injection hroot
       subst_vars
-      exact ⟨[], _, target, .base rfl rfl, rfl,
+      exact ⟨[], _, _, target, .base rfl rfl, rfl,
         .refl rfl, h.sharedView (BC.Ctx.Le.refl Γ),
         h.placeEval⟩
-    · obtain ⟨R', γ, inner', htarget, hbranches,
+    · obtain ⟨R', visT, γ, inner', htarget, hbranches,
           hle, hview, hplace⟩ :=
         h.sharedLoanTargets.read hinner husable
-      exact ⟨.loan :: R', γ, inner',
+      exact ⟨.loan :: R', visT, γ, inner',
         .shrLoan rfl rfl htarget,
         by simpa using hbranches, hle, hview, hplace⟩
   · constructor
-    intro Q k β inner hread
+    intro Q visR k β inner hread
     rcases hread.shrLoan_root_or_inner with
       ⟨rfl, hroot⟩ | ⟨R, rfl, hinner⟩
     · injection hroot
       subst_vars
-      exact Or.inl ⟨[], _, source, .base rfl rfl, rfl⟩
+      exact Or.inl ⟨[], _, _, source, .base rfl rfl, rfl⟩
     · rcases h.sharedLoanOriginsOrFresh.read hinner with
-        ⟨R₀, γ, sourceInner, hsource, hbranches⟩ | hfresh
-      · exact Or.inl ⟨.loan :: R₀, γ, sourceInner,
+        ⟨R₀, vis₀, γ, sourceInner, hsource, hbranches⟩ | hfresh
+      · exact Or.inl ⟨.loan :: R₀, vis₀, γ, sourceInner,
           .shrLoan rfl rfl hsource, by simpa using hbranches⟩
       · exact Or.inr hfresh
   · constructor
@@ -250,9 +265,9 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
         h.sharedBorrowOrigins.read hinner
       exact ⟨.loan :: R₀, γ, σ, .shrLoan rfl rfl hsource,
         by simpa using hbranches, hle, hsub⟩
-  · intro huniq Q Q' k β β' inner inner' hread hread'
+  · intro huniq Q Q' visR visR' k β β' inner inner' hread hread'
     have hsourceUnique : source.SharedLoanUnique := by
-      intro S S' j γ γ' v v' hs hs'
+      intro S S' visS visS' j γ γ' v v' hs hs'
       have hpath := huniq
         (.shrLoan rfl rfl hs) (.shrLoan rfl rfl hs')
       injection hpath
@@ -266,7 +281,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
       · injection hroot
         subst_vars
         rcases h.sharedLoanOriginsOrFresh.read hinner' with
-          ⟨S, γ, w, hsource, hbranches⟩ | hfresh
+          ⟨S, visS, γ, w, hsource, hbranches⟩ | hfresh
         · have hpath := huniq (.base rfl rfl)
             (.shrLoan rfl rfl hsource)
           simp at hpath
@@ -276,7 +291,7 @@ theorem Value.EndTransform.shrLoan {Δ : TyVarCtx}
       · injection hroot'
         subst_vars
         rcases h.sharedLoanOriginsOrFresh.read hinner with
-          ⟨S, γ, w, hsource, hbranches⟩ | hfresh
+          ⟨S, visS, γ, w, hsource, hbranches⟩ | hfresh
         · have hpath := huniq (.shrLoan rfl rfl hsource)
             (.base rfl rfl)
           simp at hpath

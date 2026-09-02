@@ -181,12 +181,12 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           hv hP hPi hallow hacc_inner =>
           injection hv with e₁ e₂
           subst e₁; subst e₂
-          obtain ⟨π_l, π_prefix, γ, v_l, v_prefix,
+          obtain ⟨π_l, π_prefix, vis_l, γ, v_l, v_prefix,
               hloan, hα₀γ, hpePrefix, hprefixRel⟩ :=
             hwf.sbToSl hread
           obtain ⟨ρ_a, hreal⟩ := hpePrefix.envRead_output
             (hloan.append (Read.shrLoan rfl rfl (Read.base rfl rfl)))
-          have hprefixWf := hwf.wellFormed_of_envRead hreal
+          obtain ⟨_, hprefixWf⟩ := hwf.wellFormed_of_envRead hreal
           have hprefixRel' :=
             SharedSubtypeVT.trans hwf.declsWf hprefixWf hprefixRel hshared
           obtain ⟨v_a, π_out, hpe', hrel, hal_a⟩ :=
@@ -223,7 +223,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           clear decr
           subst σ₀
           simp only [reduceCtorEq] at *
-  | @shrLoan _ _ _ ℓ α β v_inner τ' hv hσ hinner _ =>
+  | @shrLoan _ _ _ vis ℓ α β v_inner τ' hv hσ hinner _ =>
       subst hv
       subst hσ
       subst σ₀
@@ -346,7 +346,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | derefMutBorrow hv hP hPi hallow hinner =>
           injection hv with hα hτp hτc
           subst_vars
-          have hsourceWf := hwf.wellFormed_of_envRead hread
+          obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
           have hnone :=
             hsourceWf.deadMutBorrow_lifetime_eq_none
               hwf.lftWf hal
@@ -372,7 +372,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | derefMutBorrow hv hP hPi hallow hinner =>
           injection hv with hα hτp hτc
           subst_vars
-          have hsourceWf := hwf.wellFormed_of_envRead hread
+          obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
           exact (hwf.lftWf.not_live_of_dead
             (BC.LftDead.leDead hsourceWf.2.1 hge) halσ.1).elim
       | _ =>
@@ -391,13 +391,13 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
          inducts on `AccessFuel` rather than on `sizeOf σ`. -/
       subst hv
       subst σ₀
-      have hcmlWf := hwf.wellFormed_of_envRead hread
+      obtain ⟨_, hcmlWf⟩ := hwf.wellFormed_of_envRead hread
       obtain ⟨π_b, β_b, τ_bp, τ_bc, v_c, hborrow, hty⟩ := hwf.cmlToCmb hread
       have hreadC := hborrow.append
         (Read.cyclicMutBorrow (v := Value.cyclicMutBorrow ℓ β_b τ_bp τ_bc v_c)
           rfl rfl (Read.base rfl rfl))
       have halC := hwf.allLive_read hreadC
-      have hwfC := hwf.wellFormed_of_envRead hreadC
+      obtain ⟨_, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
       have hviewC :=
         HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hcmlWf.2.1 hmem hty
       rcases hshared.mutLoan_source_inv with
@@ -539,7 +539,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | derefSharedBorrow hv hP hPi hallow hinner =>
           injection hv with hα hτ
           subst_vars
-          have hsourceWf := hwf.wellFormed_of_envRead hread
+          obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
           have hnone :=
             hsourceWf.deadShrBorrow_lifetime_eq_none
               hwf.lftWf hal
@@ -835,11 +835,10 @@ theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       have hal : Value.AllValidLifetimes Γ v_bind :=
         hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
       have hto : ToBC v_bind _ := ToBC.total (v := v_bind) (by
-        have h' := Value.WellFormed.consIndexed _
-          (hwf.wellFormed_of_envRead
-            (EnvRead.base (π := ⟨i_l, []⟩) hl_l
-              (Read.base rfl rfl)))
-        exact h')
+        obtain ⟨_, hwfb⟩ :=
+          hwf.wellFormed_of_envRead
+            (EnvRead.base (π := ⟨i_l, []⟩) hl_l (Read.base rfl rfl))
+        exact Value.WellFormed.consIndexed _ hwfb)
       rw [hto_eq] at hto
       have hread : EnvRead Ω ⟨i_l, []⟩ v_bind :=
         EnvRead.base hl_l (Read.base rfl rfl)

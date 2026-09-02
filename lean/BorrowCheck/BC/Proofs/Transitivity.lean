@@ -48,8 +48,9 @@ namespace BorrowCheck.BC
 /-- **Subtyping is transitive.**
 
 `Subtype-Trans` is a rule of the judgement, so there is nothing to prove. -/
-theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ v₂ : Value}
-    (h₀ : Subtype D Δ Γ v₀ v₁) (h₁ : Subtype D Δ Γ v₁ v₂) : Subtype D Δ Γ v₀ v₂ :=
+theorem Subtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {v₀ v₁ v₂ : Value}
+    (h₀ : Subtype D Δ Γ Α v₀ v₁) (h₁ : Subtype D Δ Γ Α v₁ v₂) : Subtype D Δ Γ Α v₀ v₂ :=
   .transRule h₀ h₁
 
 /-- The backward-forgettability package carried at a *variance-indexed* premise
@@ -63,11 +64,11 @@ type-argument premises. -/
 def SubtypeV.ForgetComp (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (q : Variance)
     (a b : Value) : Prop :=
   (Variance.covariant ≤ q → a.WellFormed D Δ →
-      ∀ {Γ' : LftCtx} {ins : Bool}, Ctx.Le Γ Γ' →
-        Forgettable D Δ Γ' ins b → Forgettable D Δ Γ' ins a) ∧
+      ∀ {Γ' : LftCtx} {Α : LftSet} {ins : Bool}, Ctx.Le Γ Γ' →
+        Forgettable D Δ Γ' Α ins b → Forgettable D Δ Γ' Α ins a) ∧
   (Variance.contravariant ≤ q → b.WellFormed D Δ →
-      ∀ {Γ' : LftCtx} {ins : Bool}, Ctx.Le Γ Γ' →
-        Forgettable D Δ Γ' ins a → Forgettable D Δ Γ' ins b)
+      ∀ {Γ' : LftCtx} {Α : LftSet} {ins : Bool}, Ctx.Le Γ Γ' →
+        Forgettable D Δ Γ' Α ins a → Forgettable D Δ Γ' Α ins b)
 
 set_option maxHeartbeats 2000000 in
 /-- **Forgettability is preserved backwards along subtyping.**
@@ -77,34 +78,58 @@ set_option maxHeartbeats 2000000 in
 `Forgettable` premise on their *source*, and `Forgettable-MutableBorrow` and
 `-MutableBorrow-Endable` carry a subtyping premise between the borrow's current
 and promise types. `Subtype-Trans` discharges the latter directly, so this
-statement is not mutually recursive with transitivity. -/
+statement is not mutually recursive with transitivity.
+
+The statement is `Α`-general: the subtyping index and the forgettability index
+are the *same* `Α`, which is exactly what the second increment made possible.
+`Subtype-SharedLoan-Subsumed` drops a live source shared loan whose lifetime is
+below one of `Α`'s, and `Forgettable-SharedLoan`'s third disjunct —
+`∃ γ ∈ Α, Γ ⊢ β ≤ γ` — is the justification that puts it back.
+
+The internal motive is more general still: it lets the forgettability index
+`Α'` differ from the subtyping index `Α`, under the side condition
+`∀ β ∈ Α, ins = true ∨ LftDead Γ' β ∨ ∃ γ ∈ Α', LftLe Γ' β γ`, which is exactly
+`Forgettable.change_alpha`'s. It is vacuous at `Α = ∅`, so a `Subtype`
+derivation at `∅` — as the `SubtypeV` premises of `Subtype-Adt` always are —
+transports forgettability at an *arbitrary* index, which is what `SubstHdrT`'s
+`forget` field demands. And it is what the target's own
+`Forgettable-SharedLoan` premise supplies when `Subtype-SharedLoan` and
+`Subtype-SharedLoan-Right` push a new lifetime into the subtyping index. -/
 theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {inside : Bool} {a b : Value}
+    {Α : LftSet} {inside : Bool} {a b : Value}
     (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
-    (h : Subtype D Δ Γ a b)
-    (hb : Forgettable D Δ Γ inside b) :
-    Forgettable D Δ Γ inside a := by
+    (h : Subtype D Δ Γ Α a b)
+    (hb : Forgettable D Δ Γ Α inside b) :
+    Forgettable D Δ Γ Α inside a := by
+  have hempty : ∀ {Γ' : LftCtx} {Α' : LftSet} {ins : Bool} (β : Option Lifetime),
+      β ∈ (∅ : LftSet) →
+        ins = true ∨ LftDead Γ' β ∨ ∃ γ ∈ Α', LftLe Γ' β γ := by simp
+  have hself : ∀ {Γ' : LftCtx} {Α' : LftSet} {ins : Bool} (β : Option Lifetime),
+      β ∈ Α' → ins = true ∨ LftDead Γ' β ∨ ∃ γ ∈ Α', LftLe Γ' β γ :=
+    fun β hβ => Or.inr (Or.inr ⟨β, hβ, LftLe.refl rfl⟩)
   refine Subtype.rec
-    (motive_1 := fun Γ a b _ => a.WellFormed D Δ →
-      ∀ {Γ' : LftCtx} {ins : Bool}, Ctx.Le Γ Γ' →
-        Forgettable D Δ Γ' ins b → Forgettable D Δ Γ' ins a)
+    (motive_1 := fun Γ Α a b _ => a.WellFormed D Δ →
+      ∀ {Γ' : LftCtx} {Α' : LftSet} {ins : Bool}, Ctx.Le Γ Γ' →
+        (∀ β ∈ Α, ins = true ∨ LftDead Γ' β ∨ ∃ γ ∈ Α', LftLe Γ' β γ) →
+        Forgettable D Δ Γ' Α' ins b → Forgettable D Δ Γ' Α' ins a)
     (motive_2 := fun Γ q a b _ => SubtypeV.ForgetComp D Δ Γ q a b)
-    (motive_3 := fun _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    (motive_3 := fun _ _ _ _ _ => True)
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h hwa (Ctx.Le.refl Γ) hb
+    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h hwa (Ctx.Le.refl Γ) hself hb
   case refl =>
-      intro _ _ _ he₀ _ _ _ _ hb
+      intro _ _ _ _ he₀ _ _ _ _ _ _ hb
       subst he₀
       exact hb
   case transRule =>
-      intro _ _ _ _ hs₀ _ ih₀ ih₁ hwa _ _ hΓ hc
-      exact ih₀ hwa hΓ (ih₁ ((hs₀.wellFormed_iff hD).mp hwa) hΓ hc)
+      intro _ _ _ _ _ hs₀ _ ih₀ ih₁ hwa _ _ _ hΓ hΑ hc
+      exact ih₀ hwa hΓ hΑ (ih₁ ((hs₀.wellFormed_iff hD).mp hwa) hΓ hΑ hc)
   case mutBorrow =>
-      intro Γ₀ _ _ α _ τ_p _ τ_c _ ha hb' hle hp hc _ ihc hwa Γ' _ hΓ hb
+      intro Γ₀ _ _ _ α _ τ_p _ τ_c _ ha hb' hle hp hc _ ihc hwa Γ' _ _ hΓ _ hb
       subst ha; subst hb'
       obtain ⟨_, _, hwc⟩ := Value.WellFormed.mutBorrow_iff.mp hwa
       cases hb with
@@ -116,10 +141,10 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               (.transRule ((hc.mono hΓ).mono (Ctx.Le.kill_self Γ' α))
                 (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hle))))
               ((hp.mono hΓ).mono (Ctx.Le.kill_self Γ' α)))
-            (ihc hwc hΓ hcurrent)
+            (ihc hwc hΓ hempty hcurrent)
       | _ => simp only [reduceCtorEq] at *
   case shrBorrow =>
-      intro _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ hb
+      intro _ _ _ _ _ _ _ _ ha hb' _ _ _ _ _ _ _ _ hb
       subst ha; subst hb'
       cases hb with
       | shrBorrow hb' =>
@@ -127,39 +152,61 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           exact .shrBorrow rfl
       | _ => simp only [reduceCtorEq] at *
   case mutLoan =>
-      intro _ _ _ _ _ _ _ ha hb' hle _ ih hwa _ _ hΓ hb
+      intro _ _ _ _ _ _ _ _ ha hb' hle _ ih hwa _ _ _ hΓ hΑ hb
       subst ha; subst hb'
       have hwi := Value.WellFormed.mutLoan_iff.mp hwa
       cases hb with
       | mutLoan hb' hforget hallow =>
           injection hb'
           subst_vars
-          exact .mutLoan rfl (ih hwi hΓ hforget)
+          exact .mutLoan rfl (ih hwi hΓ hΑ hforget)
             (hallow.imp_right fun hdead => LftDead.leDead hdead (hΓ.lftLe hle))
       | _ => simp only [reduceCtorEq] at *
   case shrLoan =>
-      intro _ _ _ _ _ _ _ ha hb' hle _ ih hwa _ _ hΓ hb
+      intro _ _ _ _ _ _ _ _ ha hb' hle _ ih hwa _ _ _ hΓ hΑ hb
       subst ha; subst hb'
       have hwi := Value.WellFormed.shrLoan_iff.mp hwa
       cases hb with
       | shrLoan hb' hforget hallow =>
           injection hb'
           subst_vars
-          exact .shrLoan rfl (ih hwi hΓ hforget)
-            (hallow.imp_right fun hdead => LftDead.leDead hdead (hΓ.lftLe hle))
+          refine .shrLoan rfl (ih hwi hΓ ?_ hforget) ?_
+          · /- The target's own `Forgettable-SharedLoan` premise is exactly the
+               justification the index needs for the lifetime
+               `Subtype-SharedLoan` pushes into it. -/
+            intro γ hγ
+            rcases Finset.mem_insert.mp hγ with rfl | hγ
+            · exact hallow
+            · exact hΑ γ hγ
+          · /- The source loan is shorter than the target's, so the target's
+               justification carries over to it. -/
+            exact hallow.imp_right fun hj =>
+              hj.imp (fun hdead => LftDead.leDead hdead (hΓ.lftLe hle))
+                (fun ⟨γ, hγ, hγle⟩ => ⟨γ, hγ, LftLe.trans (hΓ.lftLe hle) hγle⟩)
       | _ => simp only [reduceCtorEq] at *
+  case shrLoanSubsumed =>
+      intro _ _ _ _ _ β _ _ ha hb' hmem hle _ ih hwa _ _ _ hΓ hΑ hb
+      subst ha; subst hb'
+      have hwi := Value.WellFormed.shrLoan_iff.mp hwa
+      /- The subsuming loan of `Α` justifies the source loan: it is at least as
+         long, so whichever justification the index carries for it — deadness or
+         a further subsuming loan of `Α'` — carries over to the source. -/
+      exact .shrLoan rfl (ih hwi hΓ hΑ hb)
+        ((hΑ β hmem).imp_right fun hj =>
+          hj.imp (fun hdead => LftDead.leDead hdead (hΓ.lftLe hle))
+            (fun ⟨γ, hγ, hγle⟩ => ⟨γ, hγ, LftLe.trans (hΓ.lftLe hle) hγle⟩))
   case box =>
-      intro _ _ _ _ _ ha hb' _ ih hwa _ _ hΓ hb
+      intro _ _ _ _ _ _ ha hb' _ ih hwa _ _ _ hΓ hΑ hb
       subst ha; subst hb'
       have hwi := Value.WellFormed.box_iff.mp hwa
       cases hb with
       | box hb' hforget =>
           injection hb'
           subst_vars
-          exact .box rfl (ih hwi hΓ hforget)
+          exact .box rfl (ih hwi hΓ hΑ hforget)
       | _ => simp only [reduceCtorEq] at *
   case tuple =>
-      intro _ _ _ as _ ha hb' _ _ ih hwa _ _ hΓ hb
+      intro _ _ _ _ as _ ha hb' _ _ ih hwa _ _ _ hΓ hΑ hb
       subst ha; subst hb'
       have hwi := Value.WellFormed.tuple_iff.mp hwa
       cases hb with
@@ -167,67 +214,75 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hb' with hlist
           subst hlist
           exact .tuple rfl (fun i hi =>
-            ih i hi (hwi as[i] (List.getElem_mem hi)) hΓ (hforget i (by grind)))
+            ih i hi (hwi as[i] (List.getElem_mem hi)) hΓ hΑ (hforget i (by grind)))
       | _ => simp only [reduceCtorEq] at *
   case bot =>
-      intro _ _ _ _ _ ha _ hforget _ _ _ _ _ hΓ _
+      intro _ _ _ _ _ _ ha _ hforget _ _ _ _ _ _ hΓ hΑ _
       subst ha
-      exact (hforget.mono hΓ).change_indices
+      exact ((hforget.mono hΓ).change_indices).change_alpha hΑ
   case mutBorrowDeadRight =>
-      intro _ _ _ _ _ _ _ _ hsource _ _ _ _ _ _ hΓ _
-      exact (hsource.mono hΓ).change_indices
+      intro _ _ _ _ _ _ _ _ _ hsource _ _ _ _ _ _ _ hΓ hΑ _
+      exact ((hsource.mono hΓ).change_indices).change_alpha hΑ
   case shrBorrowDeadRight =>
-      intro _ _ _ _ _ _ _ hsource _ _ _ _ _ hΓ _
-      exact (hsource.mono hΓ).change_indices
+      intro _ _ _ _ _ _ _ _ hsource _ _ _ _ _ _ hΓ hΑ _
+      exact ((hsource.mono hΓ).change_indices).change_alpha hΑ
   case mutLoanDeadLeft =>
-      intro _ _ _ _ _ _ ha hb' hdead _ ih hwa _ ins hΓ hb
+      intro _ _ _ _ _ _ _ ha hb' hdead _ ih hwa _ _ ins hΓ hΑ hb
       subst ha; subst hb'
       have hwi := Value.WellFormed.mutLoan_iff.mp hwa
-      exact .mutLoan rfl (ih hwi hΓ hb)
+      exact .mutLoan rfl (ih hwi hΓ hΑ hb)
         (loanAllowed_of_dead ins (hΓ.lftDead hdead))
   case shrLoanDeadLeft =>
-      intro _ _ _ _ _ _ ha hb' hdead _ ih hwa _ ins hΓ hb
+      intro _ _ _ _ _ _ _ ha hb' hdead _ ih hwa _ _ ins hΓ hΑ hb
       subst ha; subst hb'
       have hwi := Value.WellFormed.shrLoan_iff.mp hwa
-      exact .shrLoan rfl (ih hwi hΓ hb)
-        (loanAllowed_of_dead ins (hΓ.lftDead hdead))
+      exact .shrLoan rfl (ih hwi hΓ hΑ hb)
+        ((loanAllowed_of_dead ins (hΓ.lftDead hdead)).imp_right Or.inl)
   case mutLoanRight =>
-      intro Γ₀ _ _ α _ _ ha hb' _ hsource ih _ hwa Γ' _ hΓ hb
+      intro Γ₀ _ _ _ α _ _ ha hb' _ hsource ih _ hwa Γ' _ _ hΓ hΑ hb
       subst ha; subst hb'
       cases hb with
       | mutLoan hb' hforget hallow =>
           injection hb'
           subst_vars
           rcases hallow with rfl | hdead
-          · exact hsource.mono hΓ
+          · /- Inside a mutable borrow the forgettability index is inert. -/
+            exact (hsource.mono hΓ).change_alpha_inside
           · /- `α` is dead in `Γ'`, so the premise's context `Γ₀.kill α` is
                itself a weakening of `Γ'`. -/
-            exact ih hwa ((hΓ.kill _).trans (Ctx.Le.kill_dead hdead)) hforget
+            exact ih hwa ((hΓ.kill _).trans (Ctx.Le.kill_dead hdead)) hΑ hforget
       | _ => simp only [reduceCtorEq] at *
   case mutLoanSame =>
-      intro _ _ _ _ _ _ ha hb' _ ih hwa _ _ hΓ hb
+      intro _ _ _ _ _ _ _ ha hb' _ ih hwa _ _ _ hΓ hΑ hb
       subst ha; subst hb'
       cases hb with
       | mutLoan hb' hforget _ =>
           injection hb'
           subst_vars
-          exact ih hwa hΓ hforget
+          exact ih hwa hΓ hΑ hforget
       | _ => simp only [reduceCtorEq] at *
   case shrLoanRight =>
-      intro _ _ _ _ _ _ ha hb' _ ih hwa _ _ hΓ hb
+      intro _ _ _ _ _ _ _ ha hb' _ ih hwa _ _ _ hΓ hΑ hb
       subst ha; subst hb'
       cases hb with
-      | shrLoan hb' hforget _ =>
+      | shrLoan hb' hforget hallow =>
           injection hb'
           subst_vars
-          exact ih hwa hΓ hforget
+          refine ih hwa hΓ ?_ hforget
+          /- As in `Subtype-SharedLoan`: the target loan the rule introduces is
+             the one whose `Forgettable-SharedLoan` premise justifies the new
+             index element. -/
+          intro γ hγ
+          rcases Finset.mem_insert.mp hγ with rfl | hγ
+          · exact hallow
+          · exact hΑ γ hγ
       | _ => simp only [reduceCtorEq] at *
   case adt =>
-      intro Γ₀ _ _ T αs αs' τs τs' ha hb' hlenα hα hlenτ hτ ihτ hwa Γ' ins hΓ hb
+      intro Γ₀ _ _ _ T αs αs' τs τs' ha hb' hlenα hα hlenτ hτ ihτ hwa Γ' _ ins hΓ _ hb
       subst ha; subst hb'
       have hwb :=
-        ((Subtype.adt (D := D) (Δ := Δ) rfl rfl hlenα hα hlenτ hτ).wellFormed_iff
-          hD).mp hwa
+        ((Subtype.adt (D := D) (Δ := Δ) (Α := ∅) rfl rfl hlenα hα hlenτ
+            hτ).wellFormed_iff hD).mp hwa
       obtain ⟨hndl, hndt⟩ := hD.lookup_nodup T
       obtain ⟨⟨_, hlenαd, hlenτd⟩, hwτs⟩ := Value.WellFormed.adt_iff.mp hwa
       obtain ⟨⟨_, _, hlenτd'⟩, hwτs'⟩ := Value.WellFormed.adt_iff.mp hwb
@@ -265,17 +320,17 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 exact (hτ i h₀).toShape)⟩
           have hdr : SubstHdrT D Δ Γ₀ (D.lookup T) αs αs' τs τs' :=
             SubstHdrT.ofPositional hD hndl hndt hsubwf hlenα hα hlenτ hτ
-              (fun j hj hp _ _ hΓ' hs =>
-                .transRule hs (((hτ j hj).of_le hp).out_cov.mono hΓ'))
-              (fun j hj hp _ _ hΓ' hs =>
-                .transRule hs (((hτ j hj).of_le hp).out_contra.mono hΓ'))
-              (fun j hj hp _ _ hΓ' hs =>
-                .transRule (((hτ j hj).of_le hp).out_cov.mono hΓ') hs)
-              (fun j hj hp _ _ hΓ' hs =>
-                .transRule (((hτ j hj).of_le hp).out_contra.mono hΓ') hs)
-              (fun j hj hp _ _ hΓ' hf =>
+              (fun j hj hp _ _ _ hΓ' hs =>
+                .transRule hs (((hτ j hj).of_le hp).out_cov.mono hΓ').of_empty_alpha)
+              (fun j hj hp _ _ _ hΓ' hs =>
+                .transRule hs (((hτ j hj).of_le hp).out_contra.mono hΓ').of_empty_alpha)
+              (fun j hj hp _ _ _ hΓ' hs =>
+                .transRule (((hτ j hj).of_le hp).out_cov.mono hΓ').of_empty_alpha hs)
+              (fun j hj hp _ _ _ hΓ' hs =>
+                .transRule (((hτ j hj).of_le hp).out_contra.mono hΓ').of_empty_alpha hs)
+              (fun j hj hp _ _ _ hΓ' hf =>
                 (ihτ j hj).1 hp (hwτs _ (List.getElem_mem hj)) hΓ' hf)
-              (fun j hj hp _ _ hΓ' hf =>
+              (fun j hj hp _ _ _ hΓ' hf =>
                 (ihτ j hj).2 hp (hwτs' _ (List.getElem_mem (by omega))) hΓ' hf)
           refine .struct rfl hlenαd hlenτd hone rfl ?_
           intro k hk
@@ -293,7 +348,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           simp only [TypeDecl.fieldTypes, List.getElem_map]
       | _ => simp only [reduceCtorEq] at *
   case cons =>
-      intro _ _ _ _ _ _ _ _ _ _ _ ha hb' hhdr hlenυ _ _ ihfields hwa _ _ hΓ hb
+      intro _ _ _ _ _ _ _ _ _ _ _ _ ha hb' hhdr hlenυ _ _ ihfields hwa _ _ _ hΓ hΑ hb
       subst ha; subst hb'
       obtain ⟨hwadt, _, hwυ⟩ := Value.WellFormed.cons_iff.mp hwa
       obtain ⟨⟨_, hlenα, hlenτ⟩, _⟩ := Value.WellFormed.adt_iff.mp hwadt
@@ -302,11 +357,11 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           injection hb2 with hT hn2 _ _ hυ
           subst hT; subst hn2; subst hυ
           exact .cons rfl hlenα hlenτ hn (by omega) (fun k hk =>
-            ihfields k hk (hwυ _ (List.getElem_mem hk)) hΓ (hfg k (by omega)))
+            ihfields k hk (hwυ _ (List.getElem_mem hk)) hΓ hΑ (hfg k (by omega)))
       | _ => simp only [reduceCtorEq] at *
   case consAdt =>
-      intro _ _ _ T n αs αs' τs τs' υs _ ha hb' hhdr hn hτf hlenυ _ _ ihfields
-        hwa Γ' ins hΓ hb
+      intro _ _ _ _ T n αs αs' τs τs' υs _ ha hb' hhdr hn hτf hlenυ _ _ ihfields
+        hwa Γ' Α' ins hΓ hΑ hb
       subst ha; subst hb'; subst hτf
       obtain ⟨hwadt, ⟨_, hlenf, _⟩, hwυ⟩ := Value.WellFormed.cons_iff.mp hwa
       obtain ⟨⟨_, hlenα, hlenτ⟩, _⟩ := Value.WellFormed.adt_iff.mp hwadt
@@ -316,14 +371,14 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
          instantiated at the target's arguments; the source's fields are below
          those by `Subtype-Cons-Adt`'s premise. -/
       have hff : ∀ τ ∈ (D.lookup T).fieldTypes n αs' τs',
-          Forgettable D Δ Γ' ins τ := by
+          Forgettable D Δ Γ' Α' ins τ := by
         cases hb with
         | adt hb2 _ _ hforget hinside hent hfg =>
             injection hb2 with hT hα hτ
             subst hT; subst hα; subst hτ
             intro τ hτmem
-            exact (TypeDecl.fieldTypes_forgettable hD hmem' hforget hlenτ'.symm
-              hwτs' hent hfg n hτmem).mono_inside hinside
+            exact ((TypeDecl.fieldTypes_forgettable hD hmem' hforget hlenτ'.symm
+              hwτs' hent hfg n hτmem).mono_inside hinside).of_empty_alpha
         | struct hb2 _ _ hone hτf2 hfg =>
             injection hb2 with hT hα hτ
             subst hT; subst hα; subst hτ; subst hτf2
@@ -336,11 +391,11 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       refine .cons rfl hlenα hlenτ hn
         (by simp only [TypeDecl.fieldTypes, List.length_map] at hlenf; omega) ?_
       intro k hk
-      exact ihfields k hk (hwυ _ (List.getElem_mem hk)) hΓ
+      exact ihfields k hk (hwυ _ (List.getElem_mem hk)) hΓ hΑ
         (hff _ (List.getElem_mem (by omega)))
   case adtStruct =>
-      intro _ _ _ T αs αs' τs τs' υs τf he₀ he₁ hone _ hτf hlenυ _ _ ihfields
-        hwa Γ' ins hΓ hb
+      intro _ _ _ _ T αs αs' τs τs' υs τf he₀ he₁ hone _ hτf hlenυ _ _ ihfields
+        hwa Γ' _ ins hΓ hΑ hb
       subst he₀; subst he₁; subst hτf
       obtain ⟨⟨_, hlenα, hlenτ⟩, _⟩ := Value.WellFormed.adt_iff.mp hwa
       /- The target `Cons(T, 0, ᾱ', τ̄', ῡ)` can only be forgettable through
@@ -355,21 +410,21 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst hT; subst hn2; subst hυ
           refine .struct rfl hlenα hlenτ hone rfl ?_
           intro k hk
-          exact ihfields k hk (TypeDecl.fieldTypes_wellFormed hD hwa k hk) hΓ
+          exact ihfields k hk (TypeDecl.fieldTypes_wellFormed hD hwa k hk) hΓ hΑ
             (hfg k (by omega))
       | _ => simp only [reduceCtorEq] at *
   case covariant =>
       intro _ _ _ _ ih
-      exact ⟨fun _ hwa _ _ hΓ hf => ih hwa hΓ hf,
+      exact ⟨fun _ hwa _ _ _ hΓ hf => ih hwa hΓ hempty hf,
         fun hp => absurd hp Variance.contravariant_not_le_covariant⟩
   case contravariant =>
       intro _ _ _ _ ih
       exact ⟨fun hp => absurd hp Variance.covariant_not_le_contravariant,
-        fun _ hwb _ _ hΓ hf => ih hwb hΓ hf⟩
+        fun _ hwb _ _ _ hΓ hf => ih hwb hΓ hempty hf⟩
   case invariant =>
       intro _ _ _ _ _ ih ih'
-      exact ⟨fun _ hwa _ _ hΓ hf => ih hwa hΓ hf,
-        fun _ hwb _ _ hΓ hf => ih' hwb hΓ hf⟩
+      exact ⟨fun _ hwa _ _ _ hΓ hf => ih hwa hΓ hempty hf,
+        fun _ hwb _ _ _ hΓ hf => ih' hwb hΓ hempty hf⟩
   case fVar | fBox | fTuple | fLit | fMutBorrow
     | fShrBorrow | fMutLoan | fShrLoan | fAdt | fCons | fStruct | fBot =>
       intros; trivial
@@ -378,27 +433,28 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 bottom's inner type only appears in the compatibility premise of the bot rules,
 so it can be swapped for any compatible type: the source is forgettable by
 `Forgettable.of_subtype`, which is all `Subtype-Bot` needs. -/
-private theorem Subtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {a b c : Value}
+private theorem Subtype.retarget {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
+    {a b c : Value}
     (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
-    (h : Subtype D Δ Γ a (.bot b)) (hcompat : Compat D a c) :
-    Subtype D Δ Γ a (.bot c) :=
+    (h : Subtype D Δ Γ Α a (.bot b)) (hcompat : Compat D a c) :
+    Subtype D Δ Γ Α a (.bot c) :=
   .bot rfl rfl (Forgettable.of_subtype hD hwa h (.bot rfl)) (Compat.symm hcompat)
 
 /-- A value below its own bottom is forgettable. -/
 private theorem Subtype.canonicalBot_forgettable {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {a : Value} (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
-    (h : Subtype D Δ Γ a (.bot a)) :
-    Forgettable D Δ Γ false a :=
+    {Α : LftSet} {a : Value} (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
+    (h : Subtype D Δ Γ Α a (.bot a)) :
+    Forgettable D Δ Γ Α false a :=
   Forgettable.of_subtype hD hwa h (.bot rfl)
 /-- **Forgettability is preserved backwards along subtyping.**
 
 Directional alias of `Forgettable.of_subtype`. -/
 theorem Subtype.forgettable_left {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {inside : Bool} {a b : Value}
+    {Α : LftSet} {inside : Bool} {a b : Value}
     (hD : D.WellFormed) (hwa : a.WellFormed D Δ)
-    (h : Subtype D Δ Γ a b)
-    (hb : Forgettable D Δ Γ inside b) :
-    Forgettable D Δ Γ inside a :=
+    (h : Subtype D Δ Γ Α a b)
+    (hb : Forgettable D Δ Γ Α inside b) :
+    Forgettable D Δ Γ Α inside a :=
   Forgettable.of_subtype hD hwa h hb
 
 /-

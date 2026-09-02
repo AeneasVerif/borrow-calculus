@@ -42,7 +42,7 @@ noncomputable def Value.pendingCount
   | .fakeMutLoan α v =>
       (if BC.LftMem α Alpha then 1 else 0) +
       v.pendingCount Alpha
-  | .shrLoan _ α v =>
+  | .shrLoan _ _ α v =>
       (if BC.LftMem α Alpha then 1 else 0) +
       v.pendingCount Alpha
   | .shrBorrow _ _ α₀ _ α _ =>
@@ -231,7 +231,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
         · simp [Value.pendingCount, Value.noLifetimeFor, hα]
         · simp [Value.pendingCount, Value.noLifetimeFor,
             hα, hi]
-    | shrLoan ℓ α w =>
+    | shrLoan vis ℓ α w =>
         have hi := ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) rfl
@@ -375,7 +375,7 @@ private theorem Value.noLifetimeFor_noHardPending
         exact ih w.depth (by
           simp [Value.depth] at hdepth ⊢
           omega) hnone.2 rfl
-    | shrLoan ℓ α w =>
+    | shrLoan vis ℓ α w =>
         simp only [Value.noLifetimeFor] at hnone
         change w.NoHardPending Alpha
         exact ih w.depth (by
@@ -447,7 +447,7 @@ inductive Value.PendingHead
       target = .fakeMutLoan α v →
       BC.LftMem α Alpha → PendingHead Alpha target
   | shrLoan :
-      target = .shrLoan ℓ α v →
+      target = .shrLoan vis ℓ α v →
       BC.LftMem α Alpha → PendingHead Alpha target
   | shrBorrowFixed :
       target = .shrBorrow ℓ P α₀ τ₀ α τ →
@@ -636,7 +636,7 @@ private theorem Value.pendingCount_pos_ready_read
           · exact ⟨[], _, .base rfl rfl,
               .fakeMutLoan rfl hα, trivial⟩
           · simp [Value.pendingCount, hα, hw0] at hpos
-    | shrLoan ℓ α w =>
+    | shrLoan vis ℓ α w =>
         by_cases hw : 0 < w.pendingCount Alpha
         · obtain ⟨Q, r, hr, hp, hf⟩ :=
             ih w.depth (by
@@ -750,7 +750,7 @@ private noncomputable def Value.pendingCountAt
           v.pendingCountAt Alpha P
       | .fakeMutLoan _ v, .loan => v.pendingCountAt Alpha P
       | .bot (some v) _, .bot => v.pendingCountAt Alpha P
-      | .shrLoan _ _ v, .loan => v.pendingCountAt Alpha P
+      | .shrLoan _ _ _ v, .loan => v.pendingCountAt Alpha P
       | .tuple vs, .field i =>
           match vs[i]? with
           | none => none
@@ -1017,7 +1017,7 @@ private noncomputable def Value.hardCountAt
           v.hardCountAt Alpha P
       | .fakeMutLoan _ v, .loan => v.hardCountAt Alpha P
       | .bot (some v) _, .bot => v.hardCountAt Alpha P
-      | .shrLoan _ _ v, .loan => v.hardCountAt Alpha P
+      | .shrLoan _ _ _ v, .loan => v.hardCountAt Alpha P
       | .tuple vs, .field i =>
           match vs[i]? with
           | none => none

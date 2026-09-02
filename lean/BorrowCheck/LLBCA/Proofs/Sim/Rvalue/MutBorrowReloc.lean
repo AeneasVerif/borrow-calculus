@@ -925,21 +925,21 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               injection hlookup with hvalue
               subst value
               exact ⟨binding, rfl⟩
-          have hwfOld : old.WellFormed D Δ Γ :=
+          have hwfOld : old.WellFormed D Δ Γ ∅ :=
             hwf.bindingsWf (binding, old)
               (List.mem_of_getElem? hget)
           have halOld : old.AllValidLifetimes Γ :=
             hwf.allLive (binding, old)
               (List.mem_of_getElem? hget)
-          have hwfCurrent : v_c.WellFormed D Δ Γ :=
-            hwfOld.read hreadV.toRead
+          have hwfCurrent : v_c.WellFormed D Δ Γ ∅ :=
+            hwfOld.mutRead hreadV
           have halCurrent : v_c.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.read halOld hreadV.toRead
           have hwfτp : BC.Value.WellFormed D Δ.toBC τ_p :=
             (BC.Compat.wellFormed_iff hwf.declsWf hcompat).mpr
               (hto.toBC_eq ▸ hwfCurrent.toBC)
           have hwfLoan :
-              (Value.mutLoan true ℓ α α τ_p []).WellFormed D Δ Γ := by
+              (Value.mutLoan true ℓ α α τ_p []).WellFormed D Δ Γ ∅ := by
             /- The created loan is visible (`ML true`), so the hidden-loan
                deadness conjunct of `Value.WellFormed` is vacuous. -/
             exact ⟨BC.LftLe.refl rfl, by simp, by trivial, hwfτp, by simp⟩
@@ -954,13 +954,13 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             simpa only [Value.toBC, latestFuture,
               BC.Value.shape] using
               hcompat.toShape
-          have hwfOut : out.WellFormed D Δ Γ :=
+          have hwfOut : out.WellFormed D Δ Γ ∅ :=
             hwfOld.write_pres hwriteValue hreadV
               hwfLoan hshape hnoBot (hpath old hlook)
           have halOut : out.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.write halOld hwriteValue halLoan
           have hwfHead :
-              Value.WellFormed D Δ Γ
+              Value.WellFormed D Δ Γ ∅
                 (.mutBorrow ℓ α (some β) τ_p v_c) := by
             exact ⟨hαβ,
               ⟨τ_c, hto, BC.Compat.symm hcompat⟩,
@@ -978,7 +978,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             intro r k hid
             rcases Value.loanId_eq_some_iff.mp hid with
               ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ |
-                ⟨_, _, rfl⟩ <;>
+                ⟨_, _, _, rfl⟩ <;>
               simp [Value.loanSet, Value.loans]
           have hborrowMem : ∀ {r : Value} {k : LoanId},
               r.mutBorrowId = some k → k ∈ r.loanSet := by
@@ -1002,7 +1002,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             intro ρ r k hread hid
             rcases Value.loanId_eq_some_iff.mp hid with
               ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ |
-                ⟨_, _, rfl⟩
+                ⟨_, _, _, rfl⟩
             · rcases mutBorrowReloc_in_mutLoan
                   hlook hreadV
                   (EnvWrite.base hlook hwriteValue rfl)
@@ -1077,8 +1077,8 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             simp only [Env.consAnon, List.mem_cons] at hmem
             rcases hmem with rfl | hmem
             · exact hwfHead
-            · exact update_forall hget hwf.bindingsWf
-                hwfOut entry hmem
+            · exact update_forall (P := fun w => w.WellFormed D Δ Γ ∅)
+                hget hwf.bindingsWf hwfOut entry hmem
           · intro π_l vis k α_l₀ α_l τ_f τs hloan
             rcases mutBorrowReloc_in_mutLoan
                 hlook hreadV
@@ -1240,7 +1240,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                 (EnvWrite.base hlook hwriteValue rfl)
                 ⟨by simp, by simp, by simp, by simp,
                   by simp⟩ hborrow
-            obtain ⟨source_l, sourceOut, γ, v_l, value,
+            obtain ⟨source_l, sourceOut, vis, γ, v_l, value,
                 hloanSource, hle, hpeSource,
                 hshared⟩ := hwf.sbToSl hborrowSource
             obtain ⟨π_l, hrel_l, hloan⟩ :=
@@ -1254,7 +1254,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
                 hlook hreadV
                 (EnvWrite.base hlook hwriteValue rfl)
                 (hrel_l.append .loan)
-            exact ⟨π_l, π', γ, v_l, value, hloan,
+            exact ⟨π_l, π', vis, γ, v_l, value, hloan,
               hle, hpe, hshared⟩
           · intro entry hmem
             simp only [Env.consAnon, List.mem_cons] at hmem

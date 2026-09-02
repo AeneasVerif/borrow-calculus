@@ -25,17 +25,6 @@ private theorem Values.Endable.of_get {Δ : TyVarCtx}
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
   exact h i hi
 
-private theorem Values.Frozen.get
-    {Γ : BC.LftCtx} {vs : List Value}
-    (h : Values.Frozen Γ vs) (i : Nat) (hi : i < vs.length) :
-    vs[i].Frozen Γ := by
-  induction vs generalizing i with
-  | nil => simp at hi
-  | cons v vs ih =>
-      cases i with
-      | zero => exact h.1
-      | succ i => exact ih h.2 i (by simpa using hi)
-
 private theorem latestFuture_allFrozenDeep
     {Γ : BC.LftCtx} {τ_f : BC.Value} {τs : List BC.Value}
     (hbase : BCValueAllFrozenDeep Γ τ_f)
@@ -113,24 +102,25 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
 /-! ### Endability -/
 
 /-- A well-formed value containing only concrete frozen lifetimes is endable. -/
-theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
-    {Γ Γwf : BC.LftCtx} {Alpha : Finset Lifetime} {v : Value}
+theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
+    {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime} {v : Value}
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
-    (hwf : v.WellFormed D Δ Γwf) (hfrozen : v.Frozen Γwf)
+    (hwf : v.WellFormed D Δ Γwf Α allowDead) (hfrozen : v.Frozen Γwf)
     (hgroup : BC.IsEndableLftGroup Γ Alpha) :
     v.Endable D Δ Γ Alpha := by
   have hfrozenTarget : v.Frozen Γ :=
     hfrozen.mono hFrozenSubset
-  have key : ∀ n, ∀ {v : Value}, sizeOf v < n →
-      v.WellFormed D Δ Γwf → v.Frozen Γ →
+  have key : ∀ n, ∀ {v : Value} {Α : BC.LftSet} {allowDead : Bool},
+      sizeOf v < n →
+      v.WellFormed D Δ Γwf Α allowDead → v.Frozen Γ →
       v.Endable D Δ Γ Alpha := by
     intro n
     induction n with
     | zero =>
-        intro v hsize
+        intro v Α allowDead hsize
         omega
     | succ n ih =>
-        intro v hsize hwf hfrozen
+        intro v Α allowDead hsize hwf hfrozen
         cases v with
         | lit _ =>
             simp only [Value.Endable]
@@ -171,7 +161,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
                 omega)
               (Values.WellFormed.get hwf i hi)
               (Values.Frozen.get hfrozen i hi)
-        | mutLoan _ _ _ τ_f τs =>
+        | mutLoan _ _ _ _ τ_f τs =>
             simp only [Value.Endable]
             exact BCValueAllFrozenDeep.endable hgroup
               (latestFuture_allFrozenDeep hfrozen.2.2.1
@@ -217,20 +207,22 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
                 hfrozen.2.2.2.2)
         | fakeMutLoan α v =>
             simp only [Value.Endable]
-            change v.WellFormed D Δ Γwf at hwf
+            change v.WellFormed D Δ Γwf Α allowDead at hwf
             apply ih ?_ hwf hfrozen.2
             have hvBound :
                 sizeOf v + 1 ≤ sizeOf (Value.fakeMutLoan α v) := by
               simp only [Value.fakeMutLoan.sizeOf_spec]
               omega
             omega
-        | shrLoan ℓ α v =>
+        | shrLoan vis ℓ α v =>
             simp only [Value.Endable]
-            change v.WellFormed D Δ Γwf at hwf
+            change (vis = false → _) ∧
+              v.WellFormed D Δ Γwf (if vis then insert α Α else Α)
+                allowDead at hwf
             change BC.LftFrozenOpt Γ α ∧ v.Frozen Γ at hfrozen
-            apply ih ?_ hwf hfrozen.2
+            apply ih ?_ hwf.2 hfrozen.2
             have hvBound :
-                sizeOf v + 1 ≤ sizeOf (Value.shrLoan ℓ α v) := by
+                sizeOf v + 1 ≤ sizeOf (Value.shrLoan vis ℓ α v) := by
               simp only [Value.shrLoan.sizeOf_spec]
               omega
             omega
@@ -242,7 +234,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
             | some _ => simp only [Value.Endable]
         | box v =>
             simp only [Value.Endable]
-            change v.WellFormed D Δ Γwf at hwf
+            change v.WellFormed D Δ Γwf Α allowDead at hwf
             change v.Frozen Γ at hfrozen
             apply ih ?_ hwf hfrozen
             have hvBound : sizeOf v + 1 ≤ sizeOf (Value.box v) := by
@@ -255,17 +247,17 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx}
             | some _ => simp only [Value.Endable]
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hfrozenTarget
 
-theorem Value.Endable.of_toBC {Δ : TyVarCtx}
-    {Γ Γwf : BC.LftCtx} {Alpha : Finset Lifetime}
+theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
+    {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
     {v : Value} {τ : BC.Value}
     (hto : ToBC v τ)
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
-    (hwf : v.WellFormed D Δ Γwf)
+    (hwf : v.WellFormed D Δ Γwf Α allowDead)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     (hend : τ.Endable D Δ.toBC Γ Alpha) :
     v.Endable D Δ Γ Alpha := by
   revert hwf
-  induction hto with
+  induction hto generalizing Α with
   | lit hv hτ =>
       intro hwf
       subst_vars
@@ -361,12 +353,19 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
       simp only [Value.Endable]
       simp only [BC.Value.Endable] at hend
       exact ih hend hwf
-  | shrLoan hv htoInner hτ ih =>
+  | shrLoanVisible hv htoInner hτ ih =>
       intro hwf
       subst_vars
       simp only [Value.Endable]
       simp only [BC.Value.Endable] at hend
-      exact ih hend hwf
+      exact ih hend hwf.2
+  | shrLoanHidden hv htoInner hτ ih =>
+      /- ToBc-SharedLoan-Hidden: BC does not see the loan at all, so the BC
+         hypothesis is already about the inner value's projection. -/
+      intro hwf
+      subst_vars
+      simp only [Value.Endable]
+      exact ih hend hwf.2
   | shrBorrow hv hτ =>
       intro hwf
       subst_vars
@@ -402,19 +401,19 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx}
     carries a constructor index, which is what decides whether its projection is
     the constructor application or the folded ADT. -/
 theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
-    {Alpha : Finset Lifetime} {v : Value}
-    (hwf : v.WellFormed D Δ Γwf) (hend : v.Endable D Δ Γ Alpha) :
+    {Α : BC.LftSet} {Alpha : Finset Lifetime} {allowDead : Bool} {v : Value}
+    (hwf : v.WellFormed D Δ Γwf Α allowDead) (hend : v.Endable D Δ Γ Alpha) :
     BC.Value.Endable D Δ.toBC Γ Alpha v.toBC := by
-  have key : ∀ n, ∀ {v : Value}, sizeOf v < n →
-      v.WellFormed D Δ Γwf → v.Endable D Δ Γ Alpha →
+  have key : ∀ n, ∀ {v : Value} {Α : BC.LftSet}, sizeOf v < n →
+      v.WellFormed D Δ Γwf Α allowDead → v.Endable D Δ Γ Alpha →
       BC.Value.Endable D Δ.toBC Γ Alpha v.toBC := by
     intro n
     induction n with
     | zero =>
-        intro v hsize
+        intro v Α hsize
         omega
     | succ n ih =>
-        intro v hsize hwf hend
+        intro v Α hsize hwf hend
         cases v with
         | lit lv =>
             cases lv <;> simp [Value.toBC, BC.Literal.Val.toType, BC.Value.Endable]
@@ -461,16 +460,25 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
         | fakeMutLoan α w =>
             simp only [Value.Endable] at hend
             simp only [Value.toBC, BC.Value.Endable]
-            change w.WellFormed D Δ Γwf at hwf
+            change w.WellFormed D Δ Γwf Α allowDead at hwf
             exact ih (by
                 simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
                 omega) hwf hend
-        | shrLoan ℓ α w =>
+        | shrLoan vis ℓ α w =>
             simp only [Value.Endable] at hend
-            simp only [Value.toBC, BC.Value.Endable]
-            exact ih (by
-                simp only [Value.shrLoan.sizeOf_spec] at hsize
-                omega) hwf hend
+            change (vis = false → _) ∧
+              w.WellFormed D Δ Γwf (if vis then insert α Α else Α)
+                allowDead at hwf
+            have hsz : sizeOf w < n := by
+              simp only [Value.shrLoan.sizeOf_spec] at hsize
+              omega
+            cases vis with
+            | false =>
+                simp only [Value.toBC]
+                exact ih hsz hwf.2 hend
+            | true =>
+                simp only [Value.toBC, BC.Value.Endable]
+                exact ih hsz hwf.2 hend
         | shrBorrow ℓ P α₀ τ₀ α τ =>
             simp [Value.toBC, BC.Value.Endable]
         | deadShrBorrow α τ inner =>

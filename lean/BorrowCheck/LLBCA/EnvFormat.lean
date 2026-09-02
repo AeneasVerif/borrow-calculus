@@ -31,7 +31,7 @@ private def isValueAtomExpr (e : Expr) : Bool :=
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadMutBorrow 4 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.virtualMutLoan 5 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.fakeMutLoan 2 ||
-  e.isAppOfArity ``BorrowCheck.LLBCA.Value.shrLoan 3 ||
+  e.isAppOfArity ``BorrowCheck.LLBCA.Value.shrLoan 4 ||
   e.isAppOfArity ``BorrowCheck.LLBCA.Value.deadShrBorrow 3
 
 @[app_delab BorrowCheck.LLBCA.Value.lit]
@@ -81,15 +81,16 @@ def delabValueFakeMutLoan : Delab := do
 
 @[app_delab BorrowCheck.LLBCA.Value.shrLoan]
 def delabValueShrLoan : Delab := do
-  let argExpr ← withNaryArg 2 getExpr
-  let l ← delabArg 0
-  let α ← delabArg 1
-  let v ← delabArg 2
+  let argExpr ← withNaryArg 3 getExpr
+  let vis ← delabArg 0
+  let l ← delabArg 1
+  let α ← delabArg 2
+  let v ← delabArg 3
   let sl := identTerm "SL"
   if isValueAtomExpr argExpr then
-    `($sl $l $α $v)
+    `($sl $vis $l $α $v)
   else
-    `($sl $l $α ($v))
+    `($sl $vis $l $α ($v))
 
 @[app_delab BorrowCheck.LLBCA.Value.shrBorrow]
 def delabValueShrBorrow : Delab := do
@@ -177,9 +178,9 @@ def Value.fmt : Value → String
   | .fakeMutLoan α v => s!"FML {α} {v.fmt}"
   | .cyclicMutLoan vis l α τ_f τs => s!"CML {vis} {l} {α} {τ_f} {τs}"
   | .cyclicMutBorrow l β τp τc vc => s!"CMB {l} {β} ({τp} | {τc}) {vc.fmt}"
-  | .shrLoan l α v =>
+  | .shrLoan vis l α v =>
     let inner := v.fmt
-    s!"SL {l} {α} {if v.isAtom then inner else s!"({inner})"}"
+    s!"SL {vis} {l} {α} {if v.isAtom then inner else s!"({inner})"}"
   | .shrBorrow l p α₀ τ₀ α τ =>
     s!"SB {l} {projsFmt p} {α₀} {τ₀} {α} {τ}"
   | .deadShrBorrow α τ v =>
@@ -255,9 +256,9 @@ info: MB ℓ₀ 'α (some 'α) (u32 | 0u32)
 #guard_msgs in #eval Value.mutBorrow l0 α (some α) (.lit .u32) (.lit (.u32 0))
 
 /--
-info: SL ℓ₀ (some 'α) 0u32
+info: SL true ℓ₀ (some 'α) 0u32
 -/
-#guard_msgs in #eval Value.shrLoan l0 (some α) (.lit (.u32 0))
+#guard_msgs in #eval Value.shrLoan true l0 (some α) (.lit (.u32 0))
 
 /--
 info: SB ℓ₀ [] 'α u32 (some 'α) u32
@@ -289,10 +290,10 @@ info: MB ℓ₀ 'α (some 'α) (u32 | ML true ℓ₁ 'β 'β u32 [])
   (Value.mutLoan true l1 β β (.lit .u32) [])
 
 /--
-info: SL ℓ₀ (some 'α) (MB ℓ₁ 'β (some 'β) (u32 | 0u32))
+info: SL true ℓ₀ (some 'α) (MB ℓ₁ 'β (some 'β) (u32 | 0u32))
 -/
 #guard_msgs in
-#eval Value.shrLoan l0 (some α)
+#eval Value.shrLoan true l0 (some α)
   (Value.mutBorrow l1 β (some β) (.lit .u32) (.lit (.u32 0)))
 
 private def testEnv : Env := ⟨[

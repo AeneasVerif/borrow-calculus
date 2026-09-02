@@ -52,9 +52,10 @@ theorem consAnon_envRead_zero {v : Value} {Ω : Env} {projs : PathElems} {r : Va
 theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
     (happend : ∀ (π : Path) (e : PathElem),
       f (π ++ [e]) = f π ++ [e])
-    (hloan : ∀ {π : Path} {ℓ : LoanId} {α : Option Lifetime} {v : Value},
-      EnvRead Ω π (.shrLoan ℓ α v) →
-      EnvRead Ω' (f π) (.shrLoan ℓ α v))
+    (hloan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+      {v : Value},
+      EnvRead Ω π (.shrLoan vis ℓ α v) →
+      EnvRead Ω' (f π) (.shrLoan vis ℓ α v))
     (hcyclic : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
       {τ_p τ_c : BC.Value} {v : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v) →
@@ -217,14 +218,15 @@ theorem Value.ClosedCycles.mutBorrow {ℓ : LoanId} {α₀ : Lifetime}
         Read.derefMutBorrow rfl rfl hborrow, by simpa using hprefix⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.ClosedCycles.shrLoan {ℓ : LoanId} {α : Option Lifetime}
+theorem Value.ClosedCycles.shrLoan {vis : Bool} {ℓ : LoanId}
+    {α : Option Lifetime}
     {v : Value} (h : Value.ClosedCycles v) :
-    Value.ClosedCycles (.shrLoan ℓ α v) := by
-  intro Q vis ℓ' α' τ_f τs hread
+    Value.ClosedCycles (.shrLoan vis ℓ α v) := by
+  intro Q vis' ℓ' α' τ_f τs hread
   cases hread with
   | base _ hv => simp at hv
   | shrLoan hv hQ hinner =>
-      injection hv with _ _ hv'
+      injection hv with _ _ _ hv'
       subst hv'
       subst hQ
       obtain ⟨Q_b, β, τ_p, τ_c, v_c, hborrow, hprefix⟩ := h hinner
@@ -577,28 +579,28 @@ theorem Env.ClosedCycles.envRead {Ω : Env} {π : Path} {v : Value}
     identifier *and* the retained value, so every cyclic pair inside a value is
     carried across a subtyping step at the same position. -/
 theorem Subtype.closedCycles {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Λ : Finset LoanId} {v v' : Value}
-    (hsub : Subtype D Δ Γ Λ v v') :
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    (hsub : Subtype D Δ Γ Α Λ v v') :
     Value.ClosedCycles v → Value.ClosedCycles v' := by
   apply Subtype.rec (t := hsub)
-    (motive_1 := fun _ source target _ =>
+    (motive_1 := fun _ _ source target _ =>
       Value.ClosedCycles source → Value.ClosedCycles target)
-    (motive_2 := fun _ _ _ => True)
+    (motive_2 := fun _ _ _ _ => True)
   case refl =>
-    intro Λ source target heq hcc
+    intro Α Λ source target heq hcc
     exact heq ▸ hcc
   case transRule =>
-    intro Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hcc
+    intro Α Λ v₀ v₁ v₂ h₀₁ h₁₂ ih₀₁ ih₁₂ hcc
     exact ih₁₂ (ih₀₁ hcc)
   case mutBorrow =>
-    intro Λ source target ℓ α₀ α β τ_p τ'_p v_c v'_c
+    intro Α Λ source target ℓ α₀ α β τ_p τ'_p v_c v'_c
       hsource htarget hle hp hcur ih hcc
     subst source
     subst target
     exact Value.ClosedCycles.mutBorrow
       (ih (Value.ClosedCycles.read hcc (Read.derefMutBorrow rfl rfl (.base rfl rfl)) (by simp)))
   case deadMutBorrow =>
-    intro Λ source target α β τ_p τ'_p τ_c τ'_c inner
+    intro Α Λ source target α β τ_p τ'_p τ_c τ'_c inner
       hsource htarget hle hp hc hcc
     subst source
     subst target
@@ -606,23 +608,23 @@ theorem Subtype.closedCycles {Δ : TyVarCtx}
       subst hw
       exact Value.ClosedCycles.read hcc (Read.deadMutBorrow rfl rfl (.base rfl rfl)) (by simp))
   case shrBorrow =>
-    intro Λ source target ℓ P α₀ τ₀ α β τ τ' hsource htarget hle hshared hcc
+    intro Α Λ source target ℓ P α₀ τ₀ α β τ τ' hsource htarget hle hshared hcc
     subst target
     exact Value.ClosedCycles.shrBorrow
   case deadShrBorrow =>
-    intro Λ source target α β τ τ' inner hsource htarget hle hshared hcc
+    intro Α Λ source target α β τ τ' inner hsource htarget hle hshared hcc
     subst source
     subst target
     exact Value.ClosedCycles.deadShrBorrow (fun w hw => by
       subst hw
       exact Value.ClosedCycles.read hcc (Read.deadShrBorrow rfl rfl (.base rfl rfl)) (by simp))
   case mutLoan =>
-    intro Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
+    intro Α Λ source target vis vis' ℓ α₀ α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead hcc
     subst target
     exact Value.ClosedCycles.mutLoan
   case virtualMutLoan =>
-    intro Λ source target inner inner' α₀ α β τ_f τ_v
+    intro Α Λ source target inner inner' α₀ α β τ_f τ_v
       τs τs' hsource htarget hle hprefix hinner
       hseq hto hbase hforget ih _ hcc
     subst source
@@ -630,14 +632,14 @@ theorem Subtype.closedCycles {Δ : TyVarCtx}
     exact Value.ClosedCycles.virtualMutLoan
       (ih (Value.ClosedCycles.read hcc (Read.virtualMutLoan rfl rfl (.base rfl rfl)) (by simp)))
   case fakeMutLoan =>
-    intro Λ source target inner inner' α β
+    intro Α Λ source target inner inner' α β
       hsource htarget hle hinner ih hcc
     subst source
     subst target
     exact Value.ClosedCycles.fakeMutLoan
       (ih (Value.ClosedCycles.read hcc (Read.fakeMutLoan rfl rfl (.base rfl rfl)) (by simp)))
   case virtualMutLoanDeadLeft =>
-    intro Λ source target inner α₀ α τ_f τs vl
+    intro Α Λ source target inner α₀ α τ_f τs vl
       hsource hdead hlen hfirst hlast hsubs htos ih hcc
     subst source
     have hinner : Value.ClosedCycles inner :=
@@ -660,28 +662,28 @@ theorem Subtype.closedCycles {Δ : TyVarCtx}
     intro Q vis ℓ' β σ_f σs hr
     exact hchain (τ_f :: τs).length (by omega) hr
   case fakeMutLoanDeadLeft =>
-    intro Λ source target inner α hsource hdead hinner ih hcc
+    intro Α Λ source target inner α hsource hdead hinner ih hcc
     subst source
     exact ih (Value.ClosedCycles.read hcc (Read.fakeMutLoan rfl rfl (.base rfl rfl)) (by simp))
   case shrLoan =>
-    intro Λ source target inner inner' ℓ α β
-      hsource htarget hle hinner ih hcc
+    intro Α Λ source target inner inner' vis vis' ℓ α β
+      hsource htarget hle hguard hinner ih hcc
     subst source
     subst target
     exact Value.ClosedCycles.shrLoan
       (ih (Value.ClosedCycles.read hcc (Read.shrLoan rfl rfl (.base rfl rfl)) (by simp)))
   case shrLoanDeadLeft =>
-    intro Λ source target inner ℓ α hsource hdead hinner ih hcc
+    intro Α Λ source target inner vis ℓ α hsource hdead hinner ih hcc
     subst source
     exact ih (Value.ClosedCycles.read hcc (Read.shrLoan rfl rfl (.base rfl rfl)) (by simp))
   case box =>
-    intro Λ source target inner inner' hsource htarget hinner ih hcc
+    intro Α Λ source target inner inner' hsource htarget hinner ih hcc
     subst source
     subst target
     exact Value.ClosedCycles.box
       (ih (Value.ClosedCycles.read hcc (Read.derefBox rfl rfl (.base rfl rfl)) (by simp)))
   case tuple =>
-    intro Λ source target vs vs' hsource htarget hlen hcomponents ih hcc
+    intro Α Λ source target vs vs' hsource htarget hlen hcomponents ih hcc
     subst source
     subst target
     refine Value.ClosedCycles.tuple (fun i hi => ?_)
@@ -691,7 +693,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx}
       (Value.ClosedCycles.read hcc (Read.fieldTuple rfl (List.getElem?_eq_getElem hiS) rfl
         (.base rfl rfl)) (by simp)) hr
   case adt =>
-    intro Λ source target T n? cns cns' βs βs' τs_b τs_c vs vs'
+    intro Α Λ source target T n? cns cns' βs βs' τs_b τs_c vs vs'
       hsource htarget hargs hlen hcomponents hfields hcons ih hcc
     subst source
     subst target
@@ -702,7 +704,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx}
       (Value.ClosedCycles.read hcc (Read.fieldAdt rfl (List.getElem?_eq_getElem hiS) rfl
         (.base rfl rfl)) (by simp)) hr
   case bot =>
-    intro Λ source target inner inner' τ
+    intro Α Λ source target inner inner' τ
       hsource htarget hinner hforget hcompat ih _ hcc
     subst source
     subst target
@@ -711,11 +713,11 @@ theorem Subtype.closedCycles {Δ : TyVarCtx}
       subst hw'
       exact ih hcc)
   case botBotEmpty =>
-    intro Λ source target τ τ' hsource htarget hcompat hcc
+    intro Α Λ source target τ τ' hsource htarget hcompat hcc
     subst target
     exact Value.ClosedCycles.bot (by simp)
   case botBotValue =>
-    intro Λ source target inner inner' τ τ'
+    intro Α Λ source target inner inner' τ τ'
       hsource htarget hcompat hinner hforget htype ih _ hcc
     subst source
     subst target
@@ -724,7 +726,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx}
       subst hw'
       exact ih (Value.ClosedCycles.read hcc (Read.bot rfl rfl (.base rfl rfl)) (by simp)))
   case mutBorrowDeadRight =>
-    intro Λ source target α τ_p τ_c
+    intro Α Λ source target α τ_p τ_c
       htarget hdead hforget hcompat htype _ hcc
     subst target
     exact Value.ClosedCycles.deadMutBorrow (fun w hw => by
@@ -732,7 +734,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx}
       subst hw'
       exact hcc)
   case shrBorrowDeadRight =>
-    intro Λ source target α τ
+    intro Α Λ source target α τ
       htarget hdead hforget htype _ hcc
     subst target
     exact Value.ClosedCycles.deadShrBorrow (fun w hw => by
@@ -740,31 +742,31 @@ theorem Subtype.closedCycles {Δ : TyVarCtx}
       subst hw'
       exact hcc)
   case virtualMutLoanRight =>
-    intro Λ source target inner inner' α τ_f τ_v τs
+    intro Α Λ source target inner inner' α τ_f τ_v τs
       hsource htarget hlive hinner hforget hto hbase hseq ih _ hcc
     subst source
     subst target
     exact Value.ClosedCycles.virtualMutLoan (ih hcc)
   case fakeMutLoanRight =>
-    intro Λ source target inner inner' α
+    intro Α Λ source target inner inner' α
       hsource htarget hinner ih hcc
     subst source
     subst target
     exact Value.ClosedCycles.fakeMutLoan (ih hcc)
   case shrLoanRight =>
-    intro Λ source target inner inner' ℓ α
-      hsource htarget hfresh hfreshSource hinner ih hcc
+    intro Α Λ source target inner inner' vis ℓ α
+      hsource htarget hfresh hfreshSource hguard hinner ih hcc
     subst source
     subst target
     exact Value.ClosedCycles.shrLoan (ih hcc)
   case cyclicMutBorrow =>
-    intro Λ source target ℓ α β τ_p τ_c τ'_p τ'_c v_c
+    intro Α Λ source target ℓ α β τ_p τ_c τ'_p τ'_c v_c
       hsource htarget hle hp hc hcc
     subst source
     subst target
     exact Value.ClosedCycles.cyclicMutBorrow_congr hcc
   case cyclicMutLoan =>
-    intro Λ source target vis vis' ℓ α β τ_f τs τs'
+    intro Α Λ source target vis vis' ℓ α β τ_f τs τs'
       hsource htarget hle hprefix hseq hdead hcc
     subst source
     exact (Value.ClosedCycles.cyclicMutLoan_elim hcc).elim

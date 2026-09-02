@@ -211,7 +211,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     Env.WellFormedAndLive D Δ Γ
       (Env.consAnon
         (.adt T (some n) true αs τargs vs) Ω) := by
-  have hvsWf : Values.WellFormed D Δ Γ vs :=
+  have hvsWf : Values.WellFormed D Δ Γ ∅ vs :=
     Values.WellFormed.of_get (fun i hi => by
       apply hwf.bindingsWf
         ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), vs[i])
@@ -232,7 +232,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       rw [List.mem_reverse]
       exact List.getElem_mem hi)
   have hvalueWf :
-      (Value.adt T (some n) true αs τargs vs).WellFormed D Δ Γ := by
+      (Value.adt T (some n) true αs τargs vs).WellFormed D Δ Γ ∅ := by
     have hadtWf : BC.Value.WellFormed D Δ.toBC (.adt T αs τargs) :=
       BC.Value.WellFormed.adt_iff.mpr
         ⟨⟨hlookup, hlenα, hlenτ⟩, hτargsWf⟩
@@ -320,12 +320,12 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
   · intro π_b ℓ P α₀ τ₀ α τ hread
     obtain ⟨σs, hcorr, hread_s⟩ :=
       envRead_cons_to_stack' hread (by simp)
-    obtain ⟨π_l, π', β, v_l, v', hEl, hle, hpe, hsub⟩ :=
+    obtain ⟨π_l, π', vis, β, v_l, v', hEl, hle, hpe, hsub⟩ :=
       hwf.sbToSl hread_s
     obtain ⟨π_l', hcorr_l, hEl'⟩ := envRead_stack_to_cons hEl
     obtain ⟨π'', hcorr', hpe'⟩ :=
       hpe.stack_to_cons (hcorr_l.append .loan)
-    exact ⟨π_l', π'', β, v_l, v', hEl', hle, hpe', hsub⟩
+    exact ⟨π_l', π'', vis, β, v_l, v', hEl', hle, hpe', hsub⟩
   · intro q hq
     simp only [Env.consAnon, List.mem_cons] at hq
     rcases hq with hq | hq

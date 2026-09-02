@@ -32,7 +32,8 @@ def Value.toBC : Value → BC.Value
   | .cyclicMutBorrow _ β τ_p τ_c _ => .mutBorrow β τ_p τ_c
   | .virtualMutLoan _ α _ τ_f τs => .mutLoan (some α) (latestFuture τ_f τs)
   | .fakeMutLoan α v => .mutLoan α v.toBC
-  | .shrLoan _ α v => .shrLoan α v.toBC
+  | .shrLoan true _ α v => .shrLoan α v.toBC
+  | .shrLoan false _ _ v => v.toBC
   | .shrBorrow _ _ _ _ α τ => .shrBorrow α τ
   | .deadShrBorrow α τ _ => .shrBorrow α τ
   | .box v => .box v.toBC
@@ -147,12 +148,21 @@ inductive ToBC : Value → BC.Value → Prop where
       ToBC v_inner τ_inner →
       τ = .mutLoan α τ_inner →
       ToBC v τ
-  | shrLoan : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
+  /-- ToBc-SharedLoan-Visible -/
+  | shrLoanVisible : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
       {α : Option Lifetime}
       {v_inner : Value} {τ_inner : BC.Value},
-      v = .shrLoan ℓ α v_inner →
+      v = .shrLoan true ℓ α v_inner →
       ToBC v_inner τ_inner →
       τ = .shrLoan α τ_inner →
+      ToBC v τ
+  /-- ToBc-SharedLoan-Hidden: BC does not see a hidden shared loan at all. -/
+  | shrLoanHidden : ∀ {v : Value} {τ : BC.Value} {ℓ : LoanId}
+      {α : Option Lifetime}
+      {v_inner : Value} {τ_inner : BC.Value},
+      v = .shrLoan false ℓ α v_inner →
+      ToBC v_inner τ_inner →
+      τ = τ_inner →
       ToBC v τ
   -- ToBc-SharedBorrow. The reference names the borrow's stored type plain `τ`, but that name
   -- is the judgement's result index here, so the stored type is named `τ_b`.
@@ -189,7 +199,8 @@ attribute [docRule "CyclicMutLoan-Visible"] ToBC.cyclicMutLoanVisible
 attribute [docRule "CyclicMutLoan-Hidden"] ToBC.cyclicMutLoanHidden
 attribute [docRule "CyclicMutBorrow"] ToBC.cyclicMutBorrow
 attribute [docRule "FakeMutableLoan"] ToBC.fakeMutLoan
-attribute [docRule "SharedLoan"] ToBC.shrLoan
+attribute [docRule "SharedLoan-Visible"] ToBC.shrLoanVisible
+attribute [docRule "SharedLoan-Hidden"] ToBC.shrLoanHidden
 attribute [docRule "SharedBorrow"] ToBC.shrBorrow
 attribute [docRule "DeadSharedBorrow"] ToBC.deadShrBorrow
 attribute [docRule "Adt"] ToBC.adt

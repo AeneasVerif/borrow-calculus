@@ -123,10 +123,16 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
       subst hv
       subst hτ
       exact ⟨hal.1, ih hal.2⟩
-  | shrLoan hv _ hτ ih =>
+  | shrLoanVisible hv _ hτ ih =>
       subst hv
       subst hτ
       exact ⟨hal.1, ih hal.2⟩
+  | shrLoanHidden hv _ hτ ih =>
+      /- Like `ToBc-MutLoan-Hidden`: BC does not see the loan at all, so only the
+         payload's lifetimes remain to be checked. -/
+      subst hv
+      subst hτ
+      exact ih hal.2
   | shrBorrow hv hτ =>
       subst hv
       subst hτ

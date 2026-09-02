@@ -15,8 +15,20 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (htransform :
-      Value.EndTransform D Δ (Γ.killSet Alpha)
+      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) true →
+      Value.EndTransform D Δ (Γ.killSet Alpha) (Ω.alphaAt π)
         Ω.loanSet old new)
+    /- The `ForgetSide`-guarded form of the forgettability transport (z15): the
+       caller may assume that the write position's own index `Ω.alphaAt π` and
+       the index `Α` at which forgettability is asked are reconciled, which is
+       what lets it move the replacement's well-formedness across with
+       `Value.WellFormed.change_alpha`. The unguarded form implies it. -/
+    (hnewForget : ∀ {Α : BC.LftSet} {inside : Bool},
+      ForgetSide Γ Alpha (Ω.alphaAt π) Α inside old →
+      Forgettable D Δ (Γ.killSet Alpha) Α inside old →
+      Forgettable D Δ (Γ.killSet Alpha) Α inside new)
+    (hback :
+      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
     (hnewEndable :
       old.Endable D Δ Γ Alpha →
       new.Endable D Δ Γ Alpha)
@@ -27,25 +39,34 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hend' : BC.Env.EndLifetimes D Alpha Ω'.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow Alpha := by
+  have hnewWf : ∀ {mode : Bool}, (true = true → mode = true) →
+      old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) mode →
+      new.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) mode := by
+    intro mode hm
+    have hmt : mode = true := hm rfl
+    subst hmt
+    exact fun hwf => (htransform hwf).targetWf
   have hlocalPres :=
-    hwrite.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
+    hwrite.endWrite_preserves_transport_side hinv.2.2.2.2.2.1.declsWf
       hinv.2.2.2.2.2.1.bindingsWf
       hinv.2.2.1
       hinv.2.2.2.2.2.2
-      hread htransform.targetWf
-      hnewEndable
-      hnewFrozen
-      htransform.subtypeBack
+      hread hnewWf hnewForget hnewEndable hnewFrozen hback
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
       Write root π.projs new target →
-      target.WellFormed D Δ (Γ.killSet Alpha) := by
+      target.WellFormed D Δ (Γ.killSet Alpha) ∅ true := by
     intro root target hlook hwriteValue
+    /- At the root the environment-level descent index is the value-level one. -/
+    simp only [Env.alphaAt, hlook] at hnewWf hnewForget
+    obtain ⟨⟨binder, root₀⟩, hget, hvalue⟩ :=
+      Option.map_eq_some_iff.mp hlook
+    simp only at hvalue
+    subst root₀
     have hrootWf :=
-      hinv.2.2.2.2.2.1.wellFormed_read
-        (EnvRead.base (π := ⟨π.pos, []⟩)
-          hlook (.base rfl rfl))
-    exact (Value.endWrite_preserves (hidden := true)
+      hinv.2.2.2.2.2.1.bindingsWf (binder, root)
+        (List.mem_of_getElem? hget)
+    exact (Value.endWrite_preserves_transport_side (hidden := true)
       hinv.2.2.2.2.2.1.declsWf
       hrootWf (fun hhidden => by simp at hhidden)
       (by
@@ -55,10 +76,8 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
               Option.some.inj (hlook.symm.trans hlook')
             subst root
             exact hreadValue)
-      hwriteValue htransform.targetWf
-      hnewEndable
-      hnewFrozen
-      htransform.subtypeBack).wellFormed
+      hwriteValue (fun {mode} hm => hnewWf (fun _ => hm rfl)) hnewForget hnewEndable hnewFrozen
+      hback).wellFormed
   obtain ⟨hwf', hnosb'⟩ :=
     hwrite.endWrite_rootPreserves
       hinv.2.2.2.2.2.1 hinv.2.2.2.1 hnosb hread

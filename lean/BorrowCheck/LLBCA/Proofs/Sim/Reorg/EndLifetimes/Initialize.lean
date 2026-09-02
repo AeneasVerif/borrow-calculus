@@ -56,18 +56,20 @@ private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
               trivial
 
 private theorem Env.WellFormed.mono {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Ω : Env}
+    {Γ Γ' : BC.LftCtx} {allowDead : Bool} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hFrozenSubset : Γ.frozen ⊆ Γ'.frozen)
+    (hDeadBack : allowDead = false →
+      ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
     (hTyFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ')
     (hTyForget : ∀ {name : String} {inside : Bool},
       TyVarForget Δ name inside →
       ∃ τ, Δ.types name = some τ ∧
         BC.Forgettable D BC.TyVarCtx.empty
-          Γ'.frozenOnly inside τ)
-    (h : Env.WellFormed D Δ Γ Ω) :
-    Env.WellFormed D Δ Γ' Ω := by
+          Γ'.frozenOnly ∅ inside τ)
+    (h : Env.WellFormed D Δ Γ Ω allowDead) :
+    Env.WellFormed D Δ Γ' Ω allowDead := by
   refine
     { declsWf := h.declsWf
       tyVarsConcrete := h.tyVarsConcrete
@@ -84,7 +86,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       borrowUnique := h.borrowUnique
       sbToSl := ?_ }
   · intro p hp
-    exact (h.bindingsWf p hp).mono hΓΓ' hFrozenSubset
+    exact (h.bindingsWf p hp).mono hΓΓ' hFrozenSubset hDeadBack
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur,
       hborrow, hrel⟩ := h.mlToMb hread
@@ -104,9 +106,9 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       h.cmbToCml hread
     exact ⟨π_l, vis, α, τ_f, τs, hloan, hty.mono hΓΓ'⟩
   · intro π_b ℓ P α₀ τ₀ α τ hread
-    obtain ⟨π_l, π', β, v_l, v', hloan,
+    obtain ⟨π_l, π', vis, β, v_l, v', hloan,
       hle, hpe, hsub⟩ := h.sbToSl hread
-    exact ⟨π_l, π', β, v_l, v', hloan,
+    exact ⟨π_l, π', vis, β, v_l, v', hloan,
       hΓΓ'.lftLe hle, hpe.mono hΓΓ', hsub.mono hΓΓ'⟩
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -172,17 +174,27 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     Env.SimInvariant.endable_of_toBC hwf hgroup hall,
     hwf.allLive,
     ⟨Ω.toBC, rfl, hend⟩,
+    /- `Env.ReorgInvariant` asks for the *permissive* mode: `ReorgEnd-SharedLoan`
+       retargets a shared loan of a dead lifetime while preserving its
+       visibility, so hidden dead shared loans exist transiently inside the
+       phase. Entering it is exactly `Env.WellFormed.mono_allowDead`, and it has
+       to be taken **before** the context weakening: `Γ.killSet Alpha` kills
+       lifetimes, so the strict mode's "no dead shared loan" condition — which
+       is anti-monotone in the context — does not survive the weakening, while
+       at the permissive mode it is vacuous. -/
     Env.WellFormed.mono (BC.Ctx.Le.killSet_self Γ Alpha)
       hfrozenSubset
+      (fun hmode => absurd hmode (by simp))
       (fun hlookup => hallFrozen (hwf.tyVarsFrozen hlookup))
       (fun hconstraint => by
         obtain ⟨τ, hlookup, hforget⟩ :=
           hwf.tyVarsForget hconstraint
         exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
-      hwf.toWellFormed,
+      hwf.toWellFormed.mono_allowDead,
     Env.AnonDroppable.mono
       (BC.Ctx.Le.killSet_self Γ Alpha) hinv.1.2⟩
 
 end BorrowCheck.LLBCA
 
 end
+

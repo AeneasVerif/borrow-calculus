@@ -292,6 +292,11 @@ partial def ppTypst (e : Expr) : TypstM String := do
       return (← ppTypst args[1]!)
     if fn == ``Option.none then
       return "emptyset"
+    -- The empty finite set: a typeclass projection with no operands, so it must
+    -- be mapped before the generic structure-projection case below turns it
+    -- into `instance.emptyCollection`.
+    if fn == ``EmptyCollection.emptyCollection then
+      return "emptyset"
     if fn == ``Membership.mem then
       -- `Membership.mem coll elem`  (collection first in current Lean)
       return s!"{← ppArg args[args.size - 1]!} in {← ppArg args[args.size - 2]!}"

@@ -33,140 +33,150 @@ namespace BorrowCheck.BC
 
 mutual
 
-/-- `SubtypeH D Δ n Γ v₀ v₁`: there is a `Subtype D Δ Γ v₀ v₁` derivation whose
-    node count is `n`. Mirrors `Subtype` constructor for constructor. -/
+/-- `SubtypeH D Δ n Γ Α v₀ v₁`: there is a `Subtype D Δ Γ Α v₀ v₁` derivation
+    whose node count is `n`. Mirrors `Subtype` constructor for constructor,
+    including the placement of the enclosing-shared-loan index `Α`. -/
 inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
-    Nat → LftCtx → Value → Value → Prop where
+    Nat → LftCtx → LftSet → Value → Value → Prop where
   /-- Subtype-Literal -/
-  | lit : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {τ_lit : Literal.Ty},
+  | lit : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {τ_lit : Literal.Ty},
       v₀ = .lit τ_lit →
       v₁ = .lit τ_lit →
-      SubtypeH D Δ 1 Γ v₀ v₁
+      SubtypeH D Δ 1 Γ Α v₀ v₁
   /-- Subtype-Var -/
-  | var : ∀ {Γ : LftCtx} {v₀ v₁ : Value} {a : String},
+  | var : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value} {a : String},
       v₀ = .var a →
       v₁ = .var a →
-      SubtypeH D Δ 1 Γ v₀ v₁
+      SubtypeH D Δ 1 Γ Α v₀ v₁
   /-- Subtype-Trans -/
-  | transRule : ∀ {Γ : LftCtx} {v₀ v₁ v₂ : Value}
+  | transRule : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ v₂ : Value}
       {n₀ n₁ : Nat},
-      SubtypeH D Δ n₀ Γ v₀ v₁ →
-      SubtypeH D Δ n₁ Γ v₁ v₂ →
-      SubtypeH D Δ (1 + n₀ + n₁) Γ v₀ v₂
+      SubtypeH D Δ n₀ Γ Α v₀ v₁ →
+      SubtypeH D Δ n₁ Γ Α v₁ v₂ →
+      SubtypeH D Δ (1 + n₀ + n₁) Γ Α v₀ v₂
   /-- Subtype-MutableBorrow -/
-  | mutBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | mutBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value} {n_p n_c : Nat},
       v₀ = .mutBorrow α τ_p τ_c →
       v₁ = .mutBorrow β τ'_p τ'_c →
       LftGe Γ α β →
-      SubtypeH D Δ n_p Γ τ'_p τ_p →
-      SubtypeH D Δ n_c Γ τ_c τ'_c →
-      SubtypeH D Δ (1 + n_p + n_c) Γ v₀ v₁
+      SubtypeH D Δ n_p Γ ∅ τ'_p τ_p →
+      SubtypeH D Δ n_c Γ ∅ τ_c τ'_c →
+      SubtypeH D Δ (1 + n_p + n_c) Γ Α v₀ v₁
   /-- Subtype-SharedBorrow -/
-  | shrBorrow : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | shrBorrow : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ τ' : Value},
       v₀ = .shrBorrow α τ →
       v₁ = .shrBorrow β τ' →
       LftGe Γ α β →
       SharedSubtype D Δ Γ τ τ' →
-      SubtypeH D Δ 1 Γ v₀ v₁
+      SubtypeH D Δ 1 Γ Α v₀ v₁
   /-- Subtype-MutableLoan -/
-  | mutLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | mutLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ τ' : Value} {n : Nat},
       v₀ = .mutLoan α τ →
       v₁ = .mutLoan β τ' →
       LftLe Γ α β →
-      SubtypeH D Δ n Γ τ τ' →
-      SubtypeH D Δ (1 + n) Γ v₀ v₁
+      SubtypeH D Δ n Γ Α τ τ' →
+      SubtypeH D Δ (1 + n) Γ Α v₀ v₁
   /-- Subtype-SharedLoan -/
-  | shrLoan : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | shrLoan : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ τ' : Value} {n : Nat},
       v₀ = .shrLoan α τ →
       v₁ = .shrLoan β τ' →
       LftLe Γ α β →
-      SubtypeH D Δ n Γ τ τ' →
-      SubtypeH D Δ (1 + n) Γ v₀ v₁
+      SubtypeH D Δ n Γ (insert β Α) τ τ' →
+      SubtypeH D Δ (1 + n) Γ Α v₀ v₁
+  /-- Subtype-SharedLoan-Subsumed -/
+  | shrLoanSubsumed : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {α β : Option Lifetime} {τ τ' : Value} {n : Nat},
+      v₀ = .shrLoan α τ →
+      v₁ = τ' →
+      β ∈ Α →
+      LftLe Γ α β →
+      SubtypeH D Δ n Γ Α τ τ' →
+      SubtypeH D Δ (1 + n) Γ Α v₀ v₁
   /-- Subtype-Box -/
-  | box : ∀ {Γ : LftCtx} {v₀ v₁ τ τ' : Value}
+  | box : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ τ' : Value}
       {n : Nat},
       v₀ = .box τ →
       v₁ = .box τ' →
-      SubtypeH D Δ n Γ τ τ' →
-      SubtypeH D Δ (1 + n) Γ v₀ v₁
+      SubtypeH D Δ n Γ Α τ τ' →
+      SubtypeH D Δ (1 + n) Γ Α v₀ v₁
   /-- Subtype-Tuple -/
-  | tuple : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | tuple : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {τs τs' : List Value} {ns : List Nat},
       v₀ = .tuple τs →
       v₁ = .tuple τs' →
       (hlen : τs.length = τs'.length) →
       (hlenn : ns.length = τs.length) →
       (∀ i (hi : i < τs.length),
-        SubtypeH D Δ (ns[i]'(by omega)) Γ τs[i] τs'[i]) →
-      SubtypeH D Δ (1 + ns.sum) Γ v₀ v₁
+        SubtypeH D Δ (ns[i]'(by omega)) Γ Α τs[i] τs'[i]) →
+      SubtypeH D Δ (1 + ns.sum) Γ Α v₀ v₁
   /-- Subtype-Bot -/
-  | bot : ∀ {Γ : LftCtx} {v₀ v₁ τ τ_b : Value},
+  | bot : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ τ τ_b : Value},
       v₀ = τ →
       v₁ = .bot τ_b →
-      Forgettable D Δ Γ false τ →
+      Forgettable D Δ Γ Α false τ →
       Compat D τ_b τ →
-      SubtypeH D Δ 1 Γ v₀ v₁
+      SubtypeH D Δ 1 Γ Α v₀ v₁
   /-- Subtype-MutableBorrow-Dead-Right -/
-  | mutBorrowDeadRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | mutBorrowDeadRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ_p τ_c : Value},
       v₁ = .mutBorrow α τ_p τ_c →
       LftDead Γ α →
-      Forgettable D Δ Γ false v₀ →
+      Forgettable D Δ Γ Α false v₀ →
       Compat D τ_p τ_c →
       Compat D v₀ (.mutBorrow α τ_p τ_c) →
-      SubtypeH D Δ 1 Γ v₀ v₁
+      SubtypeH D Δ 1 Γ Α v₀ v₁
   /-- Subtype-SharedBorrow-Dead-Right -/
-  | shrBorrowDeadRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | shrBorrowDeadRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ : Value},
       v₁ = .shrBorrow α τ →
       LftDead Γ α →
-      Forgettable D Δ Γ false v₀ →
+      Forgettable D Δ Γ Α false v₀ →
       Compat D v₀ (.shrBorrow α τ) →
-      SubtypeH D Δ 1 Γ v₀ v₁
+      SubtypeH D Δ 1 Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Dead-Left -/
-  | mutLoanDeadLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | mutLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value} {n : Nat},
       v₀ = .mutLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
-      SubtypeH D Δ n Γ τ τ' →
-      SubtypeH D Δ (1 + n) Γ v₀ v₁
+      SubtypeH D Δ n Γ Α τ τ' →
+      SubtypeH D Δ (1 + n) Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Dead-Left -/
-  | shrLoanDeadLeft : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | shrLoanDeadLeft : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value} {n : Nat},
       v₀ = .shrLoan α τ →
       v₁ = τ' →
       LftDead Γ α →
-      SubtypeH D Δ n Γ τ τ' →
-      SubtypeH D Δ (1 + n) Γ v₀ v₁
+      SubtypeH D Δ n Γ Α τ τ' →
+      SubtypeH D Δ (1 + n) Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Right -/
-  | mutLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | mutLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value} {n : Nat},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      SubtypeH D Δ n (Γ.kill α) τ τ' →
-      Forgettable D Δ Γ true τ →
-      SubtypeH D Δ (1 + n) Γ v₀ v₁
+      SubtypeH D Δ n (Γ.kill α) Α τ τ' →
+      Forgettable D Δ Γ Α true τ →
+      SubtypeH D Δ (1 + n) Γ Α v₀ v₁
   /-- Subtype-MutableLoan-Same -/
-  | mutLoanSame : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | mutLoanSame : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value} {n : Nat},
       v₀ = τ →
       v₁ = .mutLoan α τ' →
-      SubtypeH D Δ n Γ τ τ' →
-      SubtypeH D Δ (1 + n) Γ v₀ v₁
+      SubtypeH D Δ n Γ Α τ τ' →
+      SubtypeH D Δ (1 + n) Γ Α v₀ v₁
   /-- Subtype-SharedLoan-Right -/
-  | shrLoanRight : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | shrLoanRight : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {α : Option Lifetime} {τ τ' : Value} {n : Nat},
       v₀ = τ →
       v₁ = .shrLoan α τ' →
-      SubtypeH D Δ n Γ τ τ' →
-      SubtypeH D Δ (1 + n) Γ v₀ v₁
+      SubtypeH D Δ n Γ (insert α Α) τ τ' →
+      SubtypeH D Δ (1 + n) Γ Α v₀ v₁
   /-- Subtype-Adt -/
-  | adt : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | adt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String}
       {αs αs' : List (Option Lifetime)} {τs τs' : List Value} {ns : List Nat},
       v₀ = .adt T αs τs →
@@ -178,67 +188,67 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       (hlenn : ns.length = τs.length) →
       (∀ j (hj : j < τs.length),
         SubtypeVH D Δ (ns[j]'(by omega)) Γ ((D.lookup T).tyVarVariance j) τs[j] τs'[j]) →
-      SubtypeH D Δ (1 + ns.sum) Γ v₀ v₁
+      SubtypeH D Δ (1 + ns.sum) Γ Α v₀ v₁
   /-- Subtype-Cons -/
-  | cons : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | cons : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {n : Nat}
       {αs αs' : List (Option Lifetime)} {τs τs' υs υs' : List Value}
       {m : Nat} {ns : List Nat},
       v₀ = .cons T n αs τs υs →
       v₁ = .cons T n αs' τs' υs' →
-      SubtypeH D Δ m Γ (.adt T αs τs) (.adt T αs' τs') →
+      SubtypeH D Δ m Γ Α (.adt T αs τs) (.adt T αs' τs') →
       (hlenυ : υs.length = υs'.length) →
       (hlenn : ns.length = υs.length) →
       (∀ k (hk : k < υs.length),
-        SubtypeH D Δ (ns[k]'(by omega)) Γ υs[k] υs'[k]) →
-      SubtypeH D Δ (1 + m + ns.sum) Γ v₀ v₁
+        SubtypeH D Δ (ns[k]'(by omega)) Γ Α υs[k] υs'[k]) →
+      SubtypeH D Δ (1 + m + ns.sum) Γ Α v₀ v₁
   /-- Subtype-Cons-Adt -/
-  | consAdt : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | consAdt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {n : Nat}
       {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value}
       {m : Nat} {ns : List Nat},
       v₀ = .cons T n αs τs υs →
       v₁ = .adt T αs' τs' →
-      SubtypeH D Δ m Γ (.adt T αs τs) (.adt T αs' τs') →
+      SubtypeH D Δ m Γ Α (.adt T αs τs) (.adt T αs' τs') →
       n < (D.lookup T).constructors.length →
       (D.lookup T).fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
       (hlenn : ns.length = υs.length) →
       (∀ k (hk : k < υs.length),
-        SubtypeH D Δ (ns[k]'(by omega)) Γ υs[k] τf[k]) →
-      SubtypeH D Δ (1 + m + ns.sum) Γ v₀ v₁
+        SubtypeH D Δ (ns[k]'(by omega)) Γ Α υs[k] τf[k]) →
+      SubtypeH D Δ (1 + m + ns.sum) Γ Α v₀ v₁
   /-- Subtype-Adt-Struct -/
-  | adtStruct : ∀ {Γ : LftCtx} {v₀ v₁ : Value}
+  | adtStruct : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String}
       {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value}
       {m : Nat} {ns : List Nat},
       v₀ = .adt T αs τs →
       v₁ = .cons T 0 αs' τs' υs →
       (D.lookup T).constructors.length = 1 →
-      SubtypeH D Δ m Γ (.adt T αs τs) (.adt T αs' τs') →
+      SubtypeH D Δ m Γ Α (.adt T αs τs) (.adt T αs' τs') →
       (D.lookup T).fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
       (hlenn : ns.length = τf.length) →
       (∀ k (hk : k < τf.length),
-        SubtypeH D Δ (ns[k]'(by omega)) Γ τf[k] υs[k]) →
-      SubtypeH D Δ (1 + m + ns.sum) Γ v₀ v₁
+        SubtypeH D Δ (ns[k]'(by omega)) Γ Α τf[k] υs[k]) →
+      SubtypeH D Δ (1 + m + ns.sum) Γ Α v₀ v₁
 
 /-- Size-indexed mirror of `SubtypeV`. -/
 inductive SubtypeVH (D : DeclCtx) (Δ : TyVarCtx) :
     Nat → LftCtx → Variance → Value → Value → Prop where
   /-- SubtypeV-Covariant -/
   | covariant : ∀ {Γ : LftCtx} {τ τ' : Value} {n : Nat},
-      SubtypeH D Δ n Γ τ τ' →
+      SubtypeH D Δ n Γ ∅ τ τ' →
       SubtypeVH D Δ (1 + n) Γ .covariant τ τ'
   /-- SubtypeV-Contravariant -/
   | contravariant : ∀ {Γ : LftCtx} {τ τ' : Value} {n : Nat},
-      SubtypeH D Δ n Γ τ' τ →
+      SubtypeH D Δ n Γ ∅ τ' τ →
       SubtypeVH D Δ (1 + n) Γ .contravariant τ τ'
   /-- SubtypeV-Invariant -/
   | invariant : ∀ {Γ : LftCtx} {τ τ' : Value}
       {n n' : Nat},
-      SubtypeH D Δ n Γ τ τ' →
-      SubtypeH D Δ n' Γ τ' τ →
+      SubtypeH D Δ n Γ ∅ τ τ' →
+      SubtypeH D Δ n' Γ ∅ τ' τ →
       SubtypeVH D Δ (1 + n + n') Γ .invariant τ τ'
 
 end
@@ -263,7 +273,8 @@ mutual
 
 /-- A sized derivation is a derivation. -/
 theorem SubtypeH.toSubtype {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v₀ v₁ : Value} (h : SubtypeH D Δ n Γ v₀ v₁) : Subtype D Δ Γ v₀ v₁ := by
+    {Α : LftSet} {v₀ v₁ : Value} (h : SubtypeH D Δ n Γ Α v₀ v₁) :
+    Subtype D Δ Γ Α v₀ v₁ := by
   cases h with
   | lit he₀ he₁ => exact .refl (he₀.trans he₁.symm)
   | var he₀ he₁ => exact .refl (he₀.trans he₁.symm)
@@ -273,6 +284,8 @@ theorem SubtypeH.toSubtype {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | shrBorrow he₀ he₁ hlft hss => exact .shrBorrow he₀ he₁ hlft hss
   | mutLoan he₀ he₁ hlft h => exact .mutLoan he₀ he₁ hlft h.toSubtype
   | shrLoan he₀ he₁ hlft h => exact .shrLoan he₀ he₁ hlft h.toSubtype
+  | shrLoanSubsumed he₀ he₁ hmem hlft h =>
+      exact .shrLoanSubsumed he₀ he₁ hmem hlft h.toSubtype
   | box he₀ he₁ h => exact .box he₀ he₁ h.toSubtype
   | tuple he₀ he₁ hlen _ hs =>
       exact .tuple he₀ he₁ hlen (fun i hi => (hs i hi).toSubtype)
@@ -331,8 +344,8 @@ mutual
 
 /-- Sized subtyping is preserved by context weakening, at the same size. -/
 theorem SubtypeH.mono {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {v₀ v₁ : Value} (hΓΓ' : Ctx.Le Γ Γ') (h : SubtypeH D Δ n Γ v₀ v₁) :
-    SubtypeH D Δ n Γ' v₀ v₁ := by
+    {Α : LftSet} {v₀ v₁ : Value} (hΓΓ' : Ctx.Le Γ Γ') (h : SubtypeH D Δ n Γ Α v₀ v₁) :
+    SubtypeH D Δ n Γ' Α v₀ v₁ := by
   cases h with
   | lit he₀ he₁ => exact .lit he₀ he₁
   | var he₀ he₁ => exact .var he₀ he₁
@@ -345,6 +358,8 @@ theorem SubtypeH.mono {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       exact .mutLoan he₀ he₁ (hΓΓ'.lftLe hlft) (h.mono hΓΓ')
   | shrLoan he₀ he₁ hlft h =>
       exact .shrLoan he₀ he₁ (hΓΓ'.lftLe hlft) (h.mono hΓΓ')
+  | shrLoanSubsumed he₀ he₁ hmem hlft h =>
+      exact .shrLoanSubsumed he₀ he₁ hmem (hΓΓ'.lftLe hlft) (h.mono hΓΓ')
   | box he₀ he₁ h => exact .box he₀ he₁ (h.mono hΓΓ')
   | tuple he₀ he₁ hlen hlenn hs =>
       exact .tuple he₀ he₁ hlen hlenn (fun i hi => (hs i hi).mono hΓΓ')
@@ -435,7 +450,7 @@ private theorem Values.exists_natList (k : Nat) (P : Nat → Nat → Prop)
 
 /-- A reflexive sized derivation is reflexive at any variance. -/
 private theorem SubtypeVH.of_refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {τ : Value} {n : Nat} (h : SubtypeH D Δ n Γ τ τ) :
+    {p : Variance} {τ : Value} {n : Nat} (h : SubtypeH D Δ n Γ ∅ τ τ) :
     ∃ m, SubtypeVH D Δ m Γ p τ τ := by
   cases p with
   | covariant => exact ⟨1 + n, .covariant h⟩
@@ -456,54 +471,63 @@ differing only in the types stored inside a `⊥` could have wildly different
 sizes — and `SubtypeH.killRel`, which has to swap exactly those, could not
 preserve the index. -/
 private theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
-    ∀ v : Value, ∃ n, SubtypeH D Δ n Γ v v := by
+    ∀ (v : Value) (Α : LftSet), ∃ n, SubtypeH D Δ n Γ Α v v := by
   intro v
   induction v using Value.induct with
-  | lit _ => exact ⟨1, .lit rfl rfl⟩
-  | var _ => exact ⟨1, .var rfl rfl⟩
+  | lit _ => exact fun _ => ⟨1, .lit rfl rfl⟩
+  | var _ => exact fun _ => ⟨1, .var rfl rfl⟩
   | tuple τs ih =>
+      intro Α
       obtain ⟨ns, hlen, hs⟩ := Values.exists_natList τs.length
-        (fun i n => ∀ (hi : i < τs.length), SubtypeH D Δ n Γ τs[i] τs[i])
-        (fun i hi => (ih τs[i] (List.getElem_mem hi)).imp (fun _ h _ => h))
+        (fun i n => ∀ (hi : i < τs.length), SubtypeH D Δ n Γ Α τs[i] τs[i])
+        (fun i hi => (ih τs[i] (List.getElem_mem hi) Α).imp (fun _ h _ => h))
       exact ⟨1 + ns.sum, .tuple rfl rfl rfl hlen (fun i hi => hs i hi hi)⟩
   | mutBorrow _ _ _ ihp ihc =>
-      obtain ⟨np, hp⟩ := ihp
-      obtain ⟨nc, hc⟩ := ihc
+      intro Α
+      /- The two premises of `Subtype-MutableBorrow` are taken at `∅`: crossing a
+         borrow forgets the enclosing target-side shared loans. -/
+      obtain ⟨np, hp⟩ := ihp ∅
+      obtain ⟨nc, hc⟩ := ihc ∅
       exact ⟨1 + np + nc, .mutBorrow rfl rfl (LftLe.refl rfl) hp hc⟩
   | shrBorrow _ _ _ =>
-      exact ⟨1, .shrBorrow rfl rfl (LftLe.refl rfl) (.refl rfl)⟩
+      exact fun _ => ⟨1, .shrBorrow rfl rfl (LftLe.refl rfl) (.refl rfl)⟩
   | mutLoan _ _ ih =>
-      obtain ⟨n, h⟩ := ih
+      intro Α
+      obtain ⟨n, h⟩ := ih Α
       exact ⟨1 + n, .mutLoan rfl rfl (LftLe.refl rfl) h⟩
-  | shrLoan _ _ ih =>
-      obtain ⟨n, h⟩ := ih
+  | shrLoan α _ ih =>
+      intro Α
+      obtain ⟨n, h⟩ := ih (insert α Α)
       exact ⟨1 + n, .shrLoan rfl rfl (LftLe.refl rfl) h⟩
   | box _ ih =>
-      obtain ⟨n, h⟩ := ih
+      intro Α
+      obtain ⟨n, h⟩ := ih Α
       exact ⟨1 + n, .box rfl rfl h⟩
   | adt T αs τs ih =>
+      intro Α
       obtain ⟨ns, hlen, hs⟩ := Values.exists_natList τs.length
         (fun j n => ∀ (hj : j < τs.length),
           SubtypeVH D Δ n Γ ((D.lookup T).tyVarVariance j) τs[j] τs[j])
         (fun j hj => by
-          obtain ⟨n, hn⟩ := ih τs[j] (List.getElem_mem hj)
+          obtain ⟨n, hn⟩ := ih τs[j] (List.getElem_mem hj) ∅
           obtain ⟨m, hm⟩ := SubtypeVH.of_refl (p := (D.lookup T).tyVarVariance j) hn
           exact ⟨m, fun _ => hm⟩)
       exact ⟨1 + ns.sum, .adt rfl rfl rfl
         (fun i _ => LftComp.refl' Γ _ αs[i]) rfl hlen (fun j hj => hs j hj hj)⟩
   | cons T _ αs τs υs ihτ ihυ =>
+      intro Α
       /- The ADT header premise is built inline: `.adt T αs τs` is not a subterm
          of the constructor application. -/
       obtain ⟨ms, hlenm, hms⟩ := Values.exists_natList τs.length
         (fun j n => ∀ (hj : j < τs.length),
           SubtypeVH D Δ n Γ ((D.lookup T).tyVarVariance j) τs[j] τs[j])
         (fun j hj => by
-          obtain ⟨n, hn⟩ := ihτ τs[j] (List.getElem_mem hj)
+          obtain ⟨n, hn⟩ := ihτ τs[j] (List.getElem_mem hj) ∅
           obtain ⟨m, hm⟩ := SubtypeVH.of_refl (p := (D.lookup T).tyVarVariance j) hn
           exact ⟨m, fun _ => hm⟩)
       obtain ⟨ns, hlen, hs⟩ := Values.exists_natList υs.length
-        (fun k n => ∀ (hk : k < υs.length), SubtypeH D Δ n Γ υs[k] υs[k])
-        (fun k hk => (ihυ υs[k] (List.getElem_mem hk)).imp (fun _ h _ => h))
+        (fun k n => ∀ (hk : k < υs.length), SubtypeH D Δ n Γ Α υs[k] υs[k])
+        (fun k hk => (ihυ υs[k] (List.getElem_mem hk) Α).imp (fun _ h _ => h))
       exact ⟨1 + (1 + ms.sum) + ns.sum, .cons rfl rfl
         (.adt rfl rfl rfl (fun i _ => LftComp.refl' Γ _ αs[i]) rfl hlenm
           (fun j hj => hms j hj hj))
@@ -511,95 +535,100 @@ private theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
   | bot _ _ =>
       /- `Subtype-Bot` at a bottom source: the payload is only ever seen through
          `Compat`, so this step is independent of it. -/
-      exact ⟨1, .bot rfl rfl (.bot rfl)
+      exact fun _ => ⟨1, .bot rfl rfl (.bot rfl)
         (Compat.symm (Compat.bot rfl (Compat.refl rfl)))⟩
 
 /-- **Every derivation has a size.**  Together with `SubtypeH.toSubtype` this
     makes `SubtypeH` an exact stand-in for `Subtype` in proofs that need to
     recurse on a measured derivation. -/
 private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {v₀ v₁ : Value} (h : Subtype D Δ Γ v₀ v₁) :
-    ∃ n, SubtypeH D Δ n Γ v₀ v₁ := by
+    {Α : LftSet} {v₀ v₁ : Value} (h : Subtype D Δ Γ Α v₀ v₁) :
+    ∃ n, SubtypeH D Δ n Γ Α v₀ v₁ := by
   refine Subtype.rec
-    (motive_1 := fun Γ v₀ v₁ _ => ∃ n, SubtypeH D Δ n Γ v₀ v₁)
+    (motive_1 := fun Γ Α v₀ v₁ _ => ∃ n, SubtypeH D Δ n Γ Α v₀ v₁)
     (motive_2 := fun Γ q τ τ' _ => ∃ n, SubtypeVH D Δ n Γ q τ τ')
-    (motive_3 := fun _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    (motive_3 := fun _ _ _ _ _ => True)
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
     ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h
   case refl =>
-      intro _ _ _ he₀
+      intro _ _ _ _ he₀
       subst he₀
-      exact SubtypeH.reflH _
+      exact SubtypeH.reflH _ _
   case transRule =>
-      intro _ _ _ _ _ _ ih₀ ih₁
+      intro _ _ _ _ _ _ _ ih₀ ih₁
       obtain ⟨n₀, h₀⟩ := ih₀
       obtain ⟨n₁, h₁⟩ := ih₁
       exact ⟨_, .transRule h₀ h₁⟩
   case mutBorrow =>
-      intro _ _ _ _ _ _ _ _ _ he₀ he₁ hlft _ _ ihp ihc
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ hlft _ _ ihp ihc
       obtain ⟨n_p, hp⟩ := ihp
       obtain ⟨n_c, hc⟩ := ihc
       exact ⟨_, .mutBorrow he₀ he₁ hlft hp hc⟩
   case shrBorrow =>
-      intro _ _ _ _ _ _ _ he₀ he₁ hlft hss
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hlft hss
       exact ⟨1, .shrBorrow he₀ he₁ hlft hss⟩
   case mutLoan =>
-      intro _ _ _ _ _ _ _ he₀ he₁ hlft _ ih
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hlft _ ih
       obtain ⟨n, hn⟩ := ih
       exact ⟨_, .mutLoan he₀ he₁ hlft hn⟩
   case shrLoan =>
-      intro _ _ _ _ _ _ _ he₀ he₁ hlft _ ih
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hlft _ ih
       obtain ⟨n, hn⟩ := ih
       exact ⟨_, .shrLoan he₀ he₁ hlft hn⟩
+  case shrLoanSubsumed =>
+      intro _ _ _ _ _ _ _ _ he₀ he₁ hmem hlft _ ih
+      obtain ⟨n, hn⟩ := ih
+      exact ⟨_, .shrLoanSubsumed he₀ he₁ hmem hlft hn⟩
   case box =>
-      intro _ _ _ _ _ he₀ he₁ _ ih
+      intro _ _ _ _ _ _ he₀ he₁ _ ih
       obtain ⟨n, hn⟩ := ih
       exact ⟨_, .box he₀ he₁ hn⟩
   case tuple =>
-      intro Γ _ _ τs τs' he₀ he₁ hlen _ ih
+      intro Γ Α _ _ τs τs' he₀ he₁ hlen _ ih
       obtain ⟨ns, hlenn, hns⟩ :=
         Values.exists_natList τs.length
           (fun i n => ∀ (hi : i < τs.length),
-            SubtypeH D Δ n Γ τs[i] τs'[i])
+            SubtypeH D Δ n Γ Α τs[i] τs'[i])
           (fun i hi => by
             obtain ⟨n, hn⟩ := ih i hi
             exact ⟨n, fun _ => hn⟩)
       exact ⟨_, .tuple he₀ he₁ hlen hlenn (fun i hi => hns i hi hi)⟩
   case bot =>
-      intro _ _ _ _ _ he₀ he₁ hf hc _
+      intro _ _ _ _ _ _ he₀ he₁ hf hc _
       exact ⟨1, .bot he₀ he₁ hf hc⟩
   case mutBorrowDeadRight =>
-      intro _ _ _ _ _ _ he hdead hf hpc hc _
+      intro _ _ _ _ _ _ _ he hdead hf hpc hc _
       exact ⟨1, .mutBorrowDeadRight he hdead hf hpc hc⟩
   case shrBorrowDeadRight =>
-      intro _ _ _ _ _ he hdead hf hc _
+      intro _ _ _ _ _ _ he hdead hf hc _
       exact ⟨1, .shrBorrowDeadRight he hdead hf hc⟩
   case mutLoanDeadLeft =>
-      intro _ _ _ _ _ _ he₀ he₁ hdead _ ih
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih
       obtain ⟨n, hn⟩ := ih
       exact ⟨_, .mutLoanDeadLeft he₀ he₁ hdead hn⟩
   case shrLoanDeadLeft =>
-      intro _ _ _ _ _ _ he₀ he₁ hdead _ ih
+      intro _ _ _ _ _ _ _ he₀ he₁ hdead _ ih
       obtain ⟨n, hn⟩ := ih
       exact ⟨_, .shrLoanDeadLeft he₀ he₁ hdead hn⟩
   case mutLoanRight =>
-      intro _ _ _ _ _ _ he₀ he₁ _ hf ih _
+      intro _ _ _ _ _ _ _ he₀ he₁ _ hf ih _
       obtain ⟨n, hn⟩ := ih
       exact ⟨_, .mutLoanRight he₀ he₁ hn hf⟩
   case mutLoanSame =>
-      intro _ _ _ _ _ _ he₀ he₁ _ ih
+      intro _ _ _ _ _ _ _ he₀ he₁ _ ih
       obtain ⟨n, hn⟩ := ih
       exact ⟨_, .mutLoanSame he₀ he₁ hn⟩
   case shrLoanRight =>
-      intro _ _ _ _ _ _ he₀ he₁ _ ih
+      intro _ _ _ _ _ _ _ he₀ he₁ _ ih
       obtain ⟨n, hn⟩ := ih
       exact ⟨_, .shrLoanRight he₀ he₁ hn⟩
   case adt =>
-      intro Γ _ _ T αs αs' τs τs' he₀ he₁ hlenα hα hlenτ _ ih
+      intro Γ _ _ _ T αs αs' τs τs' he₀ he₁ hlenα hα hlenτ _ ih
       obtain ⟨ns, hlenn, hns⟩ :=
         Values.exists_natList τs.length
           (fun j n => ∀ (hj : j < τs.length),
@@ -609,35 +638,35 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             exact ⟨n, fun _ => hn⟩)
       exact ⟨_, .adt he₀ he₁ hlenα hα hlenτ hlenn (fun j hj => hns j hj hj)⟩
   case cons =>
-      intro Γ _ _ _ _ _ _ _ _ υs υs' he₀ he₁ _ hlenυ _ ihhdr ih
+      intro Γ Α _ _ _ _ _ _ _ _ υs υs' he₀ he₁ _ hlenυ _ ihhdr ih
       obtain ⟨m, hm⟩ := ihhdr
       obtain ⟨ns, hlenn, hns⟩ :=
         Values.exists_natList υs.length
           (fun k n => ∀ (hk : k < υs.length),
-            SubtypeH D Δ n Γ υs[k] υs'[k])
+            SubtypeH D Δ n Γ Α υs[k] υs'[k])
           (fun k hk => by
             obtain ⟨n, hn⟩ := ih k hk
             exact ⟨n, fun _ => hn⟩)
       exact ⟨_, .cons he₀ he₁ hm hlenυ hlenn (fun k hk => hns k hk hk)⟩
   case consAdt =>
-      intro Γ _ _ _ _ _ _ _ _ υs τf he₀ he₁ _ hn hτf hlenυ _ ihhdr ih
+      intro Γ Α _ _ _ _ _ _ _ _ υs τf he₀ he₁ _ hn hτf hlenυ _ ihhdr ih
       obtain ⟨m, hm⟩ := ihhdr
       obtain ⟨ns, hlenn, hns⟩ :=
         Values.exists_natList υs.length
           (fun k n => ∀ (hk : k < υs.length) (hk' : k < τf.length),
-            SubtypeH D Δ n Γ υs[k] τf[k])
+            SubtypeH D Δ n Γ Α υs[k] τf[k])
           (fun k hk => by
             obtain ⟨n, hn⟩ := ih k hk
             exact ⟨n, fun _ _ => hn⟩)
       exact ⟨_, .consAdt he₀ he₁ hm hn hτf hlenυ hlenn
         (fun k hk => hns k hk hk (by omega))⟩
   case adtStruct =>
-      intro Γ _ _ _ _ _ _ _ υs τf he₀ he₁ hone _ hτf hlenυ _ ihhdr ih
+      intro Γ Α _ _ _ _ _ _ _ υs τf he₀ he₁ hone _ hτf hlenυ _ ihhdr ih
       obtain ⟨m, hm⟩ := ihhdr
       obtain ⟨ns, hlenn, hns⟩ :=
         Values.exists_natList τf.length
           (fun k n => ∀ (hk : k < τf.length),
-            SubtypeH D Δ n Γ τf[k] υs[k])
+            SubtypeH D Δ n Γ Α τf[k] υs[k])
           (fun k hk => by
             obtain ⟨n, hn⟩ := ih k hk
             exact ⟨n, fun _ => hn⟩)

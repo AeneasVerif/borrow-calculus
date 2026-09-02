@@ -35,6 +35,7 @@ def documentSections : List (String × List Lean.Name) :=
   , ("LLBC#super[$alpha$]",
       [ ``LLBCA.Read, ``LLBCA.Write,
         ``LLBCA.PlaceEval,
+        ``LLBCA.OuterSharedLoans,
         ``LLBCA.ToBC,
         ``LLBCA.SharedSubtypeVT,
         ``LLBCA.Subtype,
