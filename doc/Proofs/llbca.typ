@@ -1104,7 +1104,11 @@ no rule looks up a matching loan.
 
 #todo["subtyping" is not the proper word]
 
-#llbca subtyping relation is similar to BC subtyping.
+#llbca subtyping relation is similar to BC subtyping. In addition to the
+lifetime context and the set $Alpha$ of encompassing shared-loan lifetimes
+(introduced with BC subtyping), the value relation is parameterized by a set
+$Lambda$ of loan identifiers, which we use to express the freshness of the
+loan identifiers we introduce (see `Subtype-SharedLoan-Right`).
 
 The value relation and the auxiliary sequence relation are mutually
 inductively defined. The sequence relation records subtyping steps whose
@@ -2505,9 +2509,9 @@ $emptyset$.
           $Omega'$)$,
       $#jread($Omega$, $pi_"src"$, $v_"src"$)
         quad #jouterloans($Omega$, $emptyset$, $pi_"src"$, $v_"src"$, $P_"src"$,
-          $Alpha$, $pi_l$)$,
+          $Alpha_l$, $pi_l$)$,
       $#psubtyped_val_sequence($cal(D)$, $Delta$,
-        $Gamma$, $Alpha$, $#loansOf($Omega$)$, $v_c$,
+        $Gamma$, $Alpha_l$, $#loansOf($Omega$)$, $v_c$,
         $tau_f :: tau_s$, $v_f$)$,
       $v'_f = #kw("if") thin #kw("vis") thin #kw("then")
         thin #avfml($alpha'_l$, $v_f$) thin #kw("else") thin v_f$,
@@ -2523,9 +2527,9 @@ $emptyset$.
           or (Gamma tack.r #ldead($alpha$)) and alpha' = emptyset)$,
       $#jread($Omega$, $pi_"src"$, $v_"src"$)
         quad #jouterloans($Omega$, $emptyset$, $pi_"src"$, $v_"src"$, $P_"src"$,
-          $Alpha$, $pi_l$)$,
+          $Alpha_l$, $pi_l$)$,
       $#psubtyped_val_sequence($cal(D)$, $Delta$,
-        $Gamma$, $Alpha$, $#loansOf($Omega$)$, $v$,
+        $Gamma$, $Alpha_l$, $#loansOf($Omega$)$, $v$,
         $tau_f :: tau_s$, $v_f$)$,
       $#jwrite($Omega$, $pi_l$,
         $#avfml($alpha'$, $v_f$)$, $Omega'$)$,
@@ -2583,9 +2587,9 @@ $emptyset$.
           $Omega'$)$,
       $#jread($Omega$, $pi_"src"$, $v_"src"$)
         quad #jouterloans($Omega$, $emptyset$, $pi_"src"$, $v_"src"$, $P_"src"$,
-          $Alpha$, $pi_l$)$,
+          $Alpha_l$, $pi_l$)$,
       $#psubtyped_val_sequence($cal(D)$, $Delta$,
-        $Gamma$, $Alpha$, $#loansOf($Omega$)$, $v_c$,
+        $Gamma$, $Alpha_l$, $#loansOf($Omega$)$, $v_c$,
         $tau_f :: tau_s$, $v_f$)$,
       $v'_f = #kw("if") thin #kw("vis") thin #kw("then")
         thin #avfml($alpha^?$, $v_f$) thin #kw("else") thin v_f$,
