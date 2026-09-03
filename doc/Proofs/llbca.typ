@@ -2354,12 +2354,20 @@ typed binder, while preserving binders and loan identifiers.
       $#palpha_not_in($alpha$, $Gamma$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma union {alpha}$, $Omega$)$,
     ) $,
-    grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-AddConstraint],
       $Gamma tack.r alpha quad Gamma tack.r beta$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma union {alpha <= beta}$, $Omega$)$,
-    ) $),
+    ) $,
+    $ #nrule(
+      name: [Reorg-CollapseLifetimes],
+      $forall alpha in Alpha, forall beta in Alpha, thin Gamma tack.r alpha = beta$,
+      $#lfrozendisj($Gamma$, $Alpha$) quad alpha_0 in Alpha$,
+      $forall alpha in Alpha, thin #lsubst($sigma$, $alpha$) = alpha_0
+        quad forall alpha in.not Alpha, thin #lsubst($sigma$, $alpha$) = alpha$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$,
+        $#lsubst($sigma$, $Gamma$)$, $#lsubst($sigma$, $Omega$)$)$,
+    ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-SubstLifetimes],

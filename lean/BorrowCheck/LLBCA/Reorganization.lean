@@ -539,6 +539,19 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = Γ.addConstraint ⟨α, β⟩ →
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
+  /- `Reorg-CollapseLifetimes`. See `BC.DirectReorg.collapseLifetimes` for why
+     the two premises `Γ.FrozenDisjoint Alpha` and `α₀ ∈ Alpha` are what makes a
+     non-injective `σ` sound. -/
+  | collapseLifetimes : ∀ {σ : Lifetime → Lifetime} {Alpha : Finset Lifetime}
+      {α₀ : Lifetime},
+      (∀ α ∈ Alpha, ∀ β ∈ Alpha, BC.LftEq Γ (some α) (some β)) →
+      Γ.FrozenDisjoint Alpha →
+      α₀ ∈ Alpha →
+      (∀ α ∈ Alpha, σ α = α₀) →
+      (∀ α ∉ Alpha, σ α = α) →
+      Γ' = BC.LftCtx.substLifetimes σ Γ →
+      Ω' = Env.substLifetimes σ Ω →
+      DirectReorg D Δ Γ Ω Γ' Ω'
   | substLifetimes : ∀ {σ : Lifetime → Lifetime},
       Function.Injective σ →
       (∀ α ∈ Γ.frozen, σ α = α) →
@@ -609,6 +622,7 @@ attribute [docRule "FakeMutableLoan"] DirectReorgEnd.fakeMutLoan
 attribute [docRule "Subtype"] DirectReorg.subtype
 attribute [docRule "FreshLifetime"] DirectReorg.freshLifetime
 attribute [docRule "AddConstraint"] DirectReorg.addConstraint
+attribute [docRule "CollapseLifetimes"] DirectReorg.collapseLifetimes
 attribute [docRule "SubstLifetimes"] DirectReorg.substLifetimes
 attribute [docRule "EndLifetimes"] DirectReorg.endLifetimes
 

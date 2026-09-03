@@ -222,6 +222,14 @@ partial def ppTypst (e : Expr) : TypstM String := do
           if constraintFn == ``Membership.mem then
             let collection := constraintArgs[constraintArgs.size - 2]!
             return some s!"forall {name} in {← ppTypst collection}, {← ppTypst body}"
+          -- `∀ x (hx : x ∉ s), P`: the negated membership binder is spelled the
+          -- same way in the reference, with `∉` under the quantifier.
+          if constraintFn == ``Not && constraintArgs.size == 1 then
+            let (innerFn, innerArgs) := constraintArgs[0]!.getAppFnArgs
+            if innerFn == ``Membership.mem then
+              let collection := innerArgs[innerArgs.size - 2]!
+              return some
+                s!"forall {name} in.not {← ppTypst collection}, {← ppTypst body}"
         return none
       if let some rendered := bounded? then
         return rendered

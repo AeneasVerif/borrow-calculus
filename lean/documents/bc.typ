@@ -1127,6 +1127,11 @@ $
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#laddconstraint($Gamma$, $#lconstr($alpha$, $beta$)$)$, $Omega$)$,
     ) $,
     $ #nrule(
+      name: [Reorg-CollapseLifetimes],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $forall alpha in Alpha, forall beta in Alpha, #jlftEq($Gamma$, $alpha$, $beta$) quad #lfrozendisj($Gamma$, $Alpha$)$, $alpha_(0) in Alpha quad forall alpha in Alpha, sigma \(alpha\) = alpha_(0)$, $forall alpha in.not Alpha, sigma \(alpha\) = alpha$),
+      $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#lsubst($sigma$, $Gamma$)$, $#lsubst($sigma$, $Omega$)$)$,
+    ) $,
+    $ #nrule(
       name: [Reorg-SubstLifetimes],
       grid(columns: 1, align: center, row-gutter: 0.5em, $sigma : #kw("Lifetime") arrow #kw("Lifetime") quad #kw("injective") thin sigma$, $forall alpha in Gamma."frozen", sigma \(alpha\) = alpha quad #lsubst($sigma$, $Gamma$) = Gamma'$, $#lsubst($sigma$, $Omega$) = Omega'$),
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
@@ -2597,6 +2602,11 @@ $
       name: [Reorg-AddConstraint],
       $#jlftlive($Gamma$, $alpha$) quad #jlftlive($Gamma$, $beta$)$,
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#laddconstraint($Gamma$, $#lconstr($alpha$, $beta$)$)$, $Omega$)$,
+    ) $,
+    $ #nrule(
+      name: [Reorg-CollapseLifetimes],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $forall alpha in Alpha, forall beta in Alpha, #jlftEq($Gamma$, $alpha$, $beta$) quad #lfrozendisj($Gamma$, $Alpha$)$, $alpha_(0) in Alpha quad forall alpha in Alpha, sigma \(alpha\) = alpha_(0)$, $forall alpha in.not Alpha, sigma \(alpha\) = alpha$),
+      $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#lsubst($sigma$, $Gamma$)$, $#lsubst($sigma$, $Omega$)$)$,
     ) $,
     $ #nrule(
       name: [Reorg-SubstLifetimes],

@@ -592,6 +592,14 @@ def LftCtx.addConstraint (Γ : LftCtx) (c : LftConstraint) : LftCtx :=
 def LftCtx.removeConstraint (Γ : LftCtx) (c : LftConstraint) : LftCtx :=
   { Γ with constraints := Γ.constraints \ {c} }
 
+/-- `Γ.frozen ∩ Α = ∅`. Like `LftCtx.endLifetimes`, this exists only so that
+    the generated document renders the reference's inline set notation; the
+    reference states it inline in `Reorg-CollapseLifetimes` and gives it no
+    name of its own. -/
+@[typst "lfrozendisj" [true, true]]
+def LftCtx.FrozenDisjoint (Γ : LftCtx) (Alpha : Finset Lifetime) : Prop :=
+  ∀ α ∈ Alpha, α ∉ Γ.frozen
+
 /-- The reorganization judgement without reflexivity and transivity - see `Reorg` below for the full judgement -/
 @[rules "BC reorganization rules (without reflexivity and transitivity)", "Reorg", typst "jreorg" [true, true, true, true, true, true]]
 inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -612,6 +620,30 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = Γ.addConstraint ⟨α, β⟩ →
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
+  /- `Reorg-CollapseLifetimes`. Unlike `substLifetimes`, `σ` is *not* injective:
+     it merges the lifetimes of `Alpha` into the representative `α₀`. Two
+     premises keep that sound. `α₀ ∈ Alpha` keeps the collapse inside `Alpha`,
+     which is what stops a live lifetime from being collapsed onto a dead one
+     and reviving it. `Γ.FrozenDisjoint Alpha` keeps frozen lifetimes out of
+     `Alpha`; together with the last premise on `σ` it gives
+     `∀ α ∈ Γ.frozen, σ α = α`, the guard `substLifetimes` states directly.
+
+     Note for the soundness proof: the dead-revival argument needs
+     `LftCtx.WellFormed Γ` (every stored constraint relates two live
+     lifetimes). Without it, `Γ ⊢ α = α₀` can hold with `α` live and `α₀`
+     dead — take `Γ.live = {α}` and `Γ.constraints = {α ≤ α₀}`, where
+     `LftDead.mem` and `LftLe.deadLe` supply the missing direction — and
+     collapsing then makes `α₀` live again. -/
+  | collapseLifetimes : ∀ {σ : Lifetime → Lifetime} {Alpha : Finset Lifetime}
+      {α₀ : Lifetime},
+      (∀ α ∈ Alpha, ∀ β ∈ Alpha, LftEq Γ (some α) (some β)) →
+      Γ.FrozenDisjoint Alpha →
+      α₀ ∈ Alpha →
+      (∀ α ∈ Alpha, σ α = α₀) →
+      (∀ α ∉ Alpha, σ α = α) →
+      Γ' = LftCtx.substLifetimes σ Γ →
+      Ω' = Env.substLifetimes σ Ω →
+      DirectReorg D Δ Γ Ω Γ' Ω'
   | substLifetimes : ∀ {σ : Lifetime → Lifetime},
       Function.Injective σ →
       (∀ α ∈ Γ.frozen, σ α = α) →
@@ -629,7 +661,7 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
     The reference states `Reorg-Refl` and `Reorg-Trans` as rules of the
     judgement itself. Here the judgement is instead the reflexive-transitive
-    closure of the five *direct* rules above, so those two have no constructor
+    closure of the *direct* rules above, so those two have no constructor
     of their own and do not appear in the generated document. The two
     presentations are equivalent. -/
 def Reorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -674,6 +706,7 @@ attribute [docKeepEqualities] DirectReorg.endLifetimes
 attribute [docRule "Subtype"] DirectReorg.subtype
 attribute [docRule "FreshLifetime"] DirectReorg.freshLifetime
 attribute [docRule "AddConstraint"] DirectReorg.addConstraint
+attribute [docRule "CollapseLifetimes"] DirectReorg.collapseLifetimes
 attribute [docRule "SubstLifetimes"] DirectReorg.substLifetimes
 
 end BorrowCheck.BC

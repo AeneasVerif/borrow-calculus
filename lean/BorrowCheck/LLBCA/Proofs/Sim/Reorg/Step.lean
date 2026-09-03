@@ -66,7 +66,40 @@ theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
         (hinv.1.1.bindingsWf p (by
           simpa [Env.consAnonList] using hp)))⟩
   · exact DirectReorg.substLifetimes hinjective hfixes rfl rfl
-  · exact hinv.substLifetimes σ hinjective hfixes
+  · exact hinv.substLifetimes σ
+      (LftSubstCompat.of_injective hinjective) hfixes
+
+/-- `Reorg-CollapseLifetimes`. The witness is the same as for
+    `Reorg-SubstLifetimes` — substitute the environment — and so is the
+    invariant transport: `LftSubstCompat` is all `Env.SimInvariant.substLifetimes`
+    ever needed of `σ`, and a collapse satisfies it because the lifetimes it
+    merges are `Γ`-equivalent (`LftSubstCompat.of_collapse`). The frozen guard
+    `hfixes` that `Reorg-SubstLifetimes` states directly follows here from
+    `Γ.frozen ∩ Α = ∅`. -/
+theorem reorganization_collapseLifetimes_sim {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {σ : Lifetime → Lifetime}
+    {Alpha : Finset Lifetime} {α₀ : Lifetime}
+    (hEq : ∀ α ∈ Alpha, ∀ β ∈ Alpha, BC.LftEq Γ (some α) (some β))
+    (hFrozen : Γ.FrozenDisjoint Alpha)
+    (hmem : α₀ ∈ Alpha)
+    (hin : ∀ α ∈ Alpha, σ α = α₀)
+    (hout : ∀ α ∉ Alpha, σ α = α)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    ∃ Ω',
+      Reorg D Δ Γ Ω (BC.LftCtx.substLifetimes σ Γ) Ω' ∧
+      Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] Ω' ∧
+      Ω'.toBC = BC.Env.substLifetimes σ Ω.toBC := by
+  have hfixes : ∀ α ∈ Γ.frozen, σ α = α :=
+    BC.LftCtx.FrozenDisjoint.fixes hFrozen hout
+  refine ⟨Ω.substLifetimes σ, Reorg.single ?_, ?_,
+    Env.toBC_substLifetimes σ Ω (fun p hp =>
+      Value.WellFormed.consIndexed _
+        (hinv.1.1.bindingsWf p (by
+          simpa [Env.consAnonList] using hp)))⟩
+  · exact DirectReorg.collapseLifetimes hEq hFrozen hmem hin hout rfl rfl
+  · exact hinv.substLifetimes σ
+      (LftSubstCompat.of_collapse hinv.1.1.lftWf hEq hFrozen hmem hin hout)
+      hfixes
 
 private theorem reorganization_subtype_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {Ω_r' : BC.Env}
@@ -157,6 +190,11 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
       subst hΓ
       subst hΩ
       exact reorganization_addConstraint_sim hinv hα hβ
+  | collapseLifetimes hEq hFrozen hmem hin hout hΓ hΩ =>
+      subst hΓ
+      subst hΩ
+      exact reorganization_collapseLifetimes_sim
+        hEq hFrozen hmem hin hout hinv
   | substLifetimes hinjective hfixes hΓ hΩ =>
       subst hΓ
       subst hΩ
