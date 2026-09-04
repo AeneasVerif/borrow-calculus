@@ -112,7 +112,7 @@ $
 *Declarations:*
 $
   cal(d) ::=& &"      "& "declaration" \
-    & #kw("fn") f chevron.l #ov($rho$), #ov($tau$) chevron.r
+    & #kw("fn") f chevron.l #ov($alpha$), #ov($a$) chevron.r
       (#ov($x$)_(#kw("arg")) : #ov($tau$))
       \{ #kw("let") (x_(#kw("ret")) : tau);
       #kw("let") (#ov($x$)_(#kw("local")) : #ov($tau$));
