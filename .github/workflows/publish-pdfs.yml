@@ -58,5 +58,6 @@ jobs:
           gh release upload "${TAG_NAME}" \
             doc/BC.pdf \
             doc/BC-rules.pdf \
-            doc/Proofs.pdf \
+            doc/LLBC.pdf \
+            doc/LLBCA.pdf \
             --clobber

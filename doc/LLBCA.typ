@@ -1,5 +1,5 @@
 // ══════════════════════════════════════════════════════════════════════════════
-// Proofs
+// LLBCα (Low-Level Borrow Calculus with lifetimes) — Syntax Definitions
 // ══════════════════════════════════════════════════════════════════════════════
 // Extracted from the thesis figure "The Low-Level Borrow Calculus: Syntax"
 // (manuscript: main_text/aeneas-merged.tex, macros: llbc-rules.tex & mydefinitions.tex)
@@ -16,7 +16,8 @@
 
 #import "helpers.typ": *
 
-#align(center, text(size: 24pt, weight: "bold")[The Borrow Calculus - Proofs])
+#align(center, text(size: 24pt, weight: "bold")[
+  The Low-Level Borrow Calculus with Lifetimes ($"LLBC"^alpha$)
+])
 
-#include "Proofs/llbc.typ"
 #include "Proofs/llbca.typ"

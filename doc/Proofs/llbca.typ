@@ -1,7 +1,5 @@
 #import "../helpers.typ": *
 
-= LLBC^α
-
 #let llbca = $"LLBC"^alpha$
 
 $"LLBC"^alpha$ is LLBC with type annotations. The types $tau$ referred to below are BC types.
@@ -120,7 +118,7 @@ been put back where it belongs). Note that cyclic borrows and loans create infin
 `ReorgEnd-CyclicMutableBorrow` eliminates it if the cycle has been broken,
 for instance by ending an unrelated mutable borrow.
 
-== Type-variable context
+= Type-variable context
 
 An #llbca type-variable context $Delta$ contains a partial map from
 type-variable names to concrete BC types and a set of the same
@@ -134,7 +132,7 @@ domain of this map as its declared-name set and preserves the constraint set.
 The empty type-variable context $emptyset$ has an empty map and no constraints.
 
 
-== Path Access
+= Path Access
 
 The $"LLBC"^alpha$ path projections repeat the four BC productions and add three of its own:
 
@@ -513,7 +511,7 @@ variable from $Omega$.
   caption: [#llbca place evaluation rules],
 )
 
-=== Outer shared loans <sec-llbca-outer-shared-loans>
+== Outer shared loans <sec-llbca-outer-shared-loans>
 
 Several rules need to manipulate the set of lifetimes of the shared loans that *enclose* a
 value --- the set the subtyping index $Alpha$ stands for. The judgement
@@ -622,7 +620,7 @@ is morally inlined in the loan and $Alpha$ is threaded, not reset.
   caption: [#llbca outer shared loans],
 )
 
-== Conversion from #llbca to BC
+= Conversion from #llbca to BC
 
 #figure(
   grid(
@@ -768,9 +766,9 @@ is morally inlined in the loan and $Alpha$ is threaded, not reset.
 
 The conversion of an environment is defined as the conversion of its values, ignoring the anonymous variables (that should always be subtype of $bot$).
 
-== Compatibility and typing
+= Compatibility and typing
 
-=== Basic <sec-llbca-basic-defs>
+== Basic <sec-llbca-basic-defs>
 *Definition (compatibility between #llbca values):*\
 $cal(D) tack.r v ~ v' := exists tau thin tau', #jtobc($v$, $tau$) and #jtobc($v'$, $tau'$) and #jcompat($cal(D)$, $tau$, $tau'$)$.
 
@@ -1100,7 +1098,7 @@ no rule looks up a matching loan.
   )
 ]
 
-=== Subtyping of #llbca values <sec-llbca-subtyping>
+== Subtyping of #llbca values <sec-llbca-subtyping>
 
 #todo["subtyping" is not the proper word]
 
@@ -1542,7 +1540,7 @@ $
 $
 ]
 
-== Copy
+= Copy
 
 There is no separate #llbca `Copyable` predicate. It was redundant and mixed
 BC types with #llbca values. A value is copyable exactly when the `Copy`
@@ -1622,7 +1620,7 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
   caption: [#llbca copy rules],
 )
 
-== Moveable
+= Moveable
 
 An #llbca value is *moveable* (i.e., we can evaluate $#move v$) if all
 loans appear behind a pointer indirection (a borrow _or_ a box).
@@ -1748,7 +1746,7 @@ therefore strictly decreases the number of cyclic mutable loans in $Omega$, whic
 is what makes the definition well founded. This is also why $#kw("moveable")$
 takes the environment $Omega$ as an argument.
 
-== Operand evaluation rules
+= Operand evaluation rules
 
 #figure(
   grid(
@@ -1820,7 +1818,7 @@ takes the environment $Omega$ as an argument.
 
 #info[For the tuple and constructor evaluation, we need to temporarily push the intermediate values into anonymous variables as evaluating the operand afterwards may need to access some of their shared loans. Note however that this should leave the values unchanged: we forbid creating new loans through borrow indirections.]
 
-== Rvalues
+= Rvalues
 
 Below, by $ell$ fresh we mean that $ell$ does not occur in $Omega$. Borrow
 creation always uses concrete, non-empty lifetimes; optional empty lifetimes
@@ -1920,7 +1918,7 @@ judgement for both, there is no rule to state here.
   caption: [#llbca rvalue evaluation rules],
 )
 
-== Assignment
+= Assignment
 
 At the difference of BC, we move the value that would be overwritten to an anonymous value. The
 rvalue and destination values must be compatible.
@@ -1943,7 +1941,7 @@ rvalue and destination values must be compatible.
   caption: [Assignment rule],
 )
 
-== Reorganizations
+= Reorganizations
 
 The predicate $#pnolft($Alpha$, $tau$)$ checks recursively that no BC loan or
 borrow in $tau$ carries a lifetime from $Alpha$:

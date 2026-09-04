@@ -154,7 +154,7 @@ other formal definition:
    using the reference," and update that source first.
 2. Check that the reference renders correctly from the repository root:
    - run `make main` to regenerate and retain `doc/BC.pdf`,
-     `doc/BC-rules.pdf`, and `doc/Proofs.pdf`;
+     `doc/BC-rules.pdf`, `doc/LLBC.pdf`, and `doc/LLBCA.pdf`;
    Aggregate rendering is mandatory because some leaf files depend on labels
    defined by their aggregate. Do not rely on direct leaf compilation.
 3. Dispatch the required independent documentation reviewer, fix all findings,
@@ -195,16 +195,17 @@ other formal definition:
    `lean/BorrowCheck/DocGen/`, `lean/documents/`, `lean/lakefile.lean`, and the
    repository `Makefile`.
 7. Run `make main` after changes to any transitive Typst input of
-   `doc/BC.typ`, `doc/BC-rules.typ`, or `doc/Proofs.typ` (authoritative or
-   non-authoritative), to the aggregate files themselves, to
+   `doc/BC.typ`, `doc/BC-rules.typ`, `doc/LLBC.typ`, or `doc/LLBCA.typ`
+   (authoritative or non-authoritative), to the aggregate files themselves, to
    `doc/helpers.typ`, or to the corresponding `Makefile` targets.
 
 Generation must complete without unmapped-constant warnings or `?…?`
 placeholders in generated Typst. Inspect tracked and untracked generated-file
 status. Generated files remain non-canonical; they must mirror the canonical
 source and Lean annotations rather than define new rules. Retain all generated
-PDFs, including `doc/BC.pdf`, `doc/BC-rules.pdf`, `doc/Proofs.pdf`, and
-`lean/documents/bc.pdf`; they are required review artifacts.
+PDFs, including `doc/BC.pdf`, `doc/BC-rules.pdf`, `doc/LLBC.pdf`,
+`doc/LLBCA.pdf`, and `lean/documents/bc.pdf`; they are required review
+artifacts.
 
 Do not introduce a rule or invariant change in Lean before documenting it in
 the reference.

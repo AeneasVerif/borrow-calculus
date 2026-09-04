@@ -1,7 +1,5 @@
 #import "../helpers.typ": *
 
-= LLBC
-
 LLBC talks about values, not types.
 
 #let vml(l) = $#kw("ML") #l$
@@ -33,12 +31,12 @@ $
 
 where $ell$ is a unique loan identifier.
 
-== Access (read/write)
+= Access (read/write)
 
 Similarly to BC, an access is controlled by a capability $k in {#kmut, #kimmut, #knoshrderef}$.
 The rules operate on _values_. Note that mutable loans (`ML ℓ`) cannot be projected into.
 
-#todo[shared borrows/loans: similar to LLBCA^{alpha}]
+#todo[shared borrows/loans: similar to $"LLBC"^alpha$]
 
 #figure(
   grid(
