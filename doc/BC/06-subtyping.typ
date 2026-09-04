@@ -648,6 +648,6 @@ $
 #info[Subtyping is transitive]
 
 #info[The subtyping rules for ADTs and constructor applications rely on the variance
-annotations of the type declaration (see @sec-type-declarations and @sec-adt): a
+annotations of the type declaration (see @sec-type-declarations): a
 covariant binder is compared covariantly, a contravariant binder contravariantly and
 an invariant binder up to equivalence.]
