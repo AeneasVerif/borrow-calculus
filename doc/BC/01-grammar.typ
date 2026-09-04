@@ -82,14 +82,11 @@ $
 
 Notations like $(*x).f$ are syntactic sugar for $(x, * :: .f :: #pempty)$.
 
-*Rvalues:*
+*Literals:*
 $
-  r v ::=& &"               "& "assignable r-values" \
-    & o p && "operand" \
-    & #embrw($p$) | #ebrw($p$) && "mutable, immutable (shared) borrow" \
-    & #tpbrw($p$) && "reserved (two-phase) borrow" \
-    & !o p | o p + o p | o p - o p | ... && "operators" \
-    & #enew($o p$) && "new" \
+  l i t ::=& &"               "& "literal" \
+    & #ktrue | #kfalse && "boolean" \
+    & n_(sans("i32")) | n_(sans("u32")) | ... && "machine integer" \
 $
 
 *Operands:*
@@ -102,11 +99,14 @@ $
     & (#ov($o p$)) && "tuple (len > 0) or unit (len = 0)" \
 $
 
-*Literals:*
+*Rvalues:*
 $
-  l i t ::=& &"               "& "literal" \
-    & #ktrue | #kfalse && "boolean" \
-    & n_(sans("i32")) | n_(sans("u32")) | ... && "machine integer" \
+  r v ::=& &"               "& "assignable r-values" \
+    & o p && "operand" \
+    & #embrw($p$) | #ebrw($p$) && "mutable, immutable (shared) borrow" \
+    & #tpbrw($p$) && "reserved (two-phase) borrow" \
+    & !o p | o p + o p | o p - o p | ... && "operators" \
+    & #enew($o p$) && "new" \
 $
 
 *Declarations:*
