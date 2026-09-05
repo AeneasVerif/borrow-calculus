@@ -343,3 +343,7 @@ to every type in the environment while preserving binding names.
 #todo[
   Something to consider: if $Gamma$ is (semantically) equivalent to $Gamma'$: reorg rule that swaps Gamma for Gamma'?
 ]
+
+#todo[
+  Reorg-CollapseLifetimes: do it one lifetime at a time?
+]
