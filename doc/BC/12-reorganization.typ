@@ -319,7 +319,8 @@ to every type in the environment while preserving binding names.
     $ #nrule(
       name: [Reorg-CollapseLifetimes],
       $forall alpha in Alpha, forall beta in Alpha, thin Gamma tack.r alpha = beta$,
-      $#lfrozendisj($Gamma$, $Alpha$) quad alpha_0 in Alpha$,
+      $forall alpha in Gamma.#kw("frozen"), thin #lsubst($sigma$, $alpha$) = alpha
+        quad alpha_0 in Alpha$,
       $forall alpha in Alpha, thin #lsubst($sigma$, $alpha$) = alpha_0
         quad forall alpha in.not Alpha, thin #lsubst($sigma$, $alpha$) = alpha$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$,

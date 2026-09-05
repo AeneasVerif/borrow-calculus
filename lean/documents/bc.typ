@@ -1128,7 +1128,7 @@ $
     ) $,
     $ #nrule(
       name: [Reorg-CollapseLifetimes],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $forall alpha in Alpha, forall beta in Alpha, #jlftEq($Gamma$, $alpha$, $beta$) quad #lfrozendisj($Gamma$, $Alpha$)$, $alpha_(0) in Alpha quad forall alpha in Alpha, sigma \(alpha\) = alpha_(0)$, $forall alpha in.not Alpha, sigma \(alpha\) = alpha$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $forall alpha in Alpha, forall beta in Alpha, #jlftEq($Gamma$, $alpha$, $beta$)$, $forall alpha in Gamma."frozen", sigma \(alpha\) = alpha quad alpha_(0) in Alpha$, $forall alpha in Alpha, sigma \(alpha\) = alpha_(0)$, $forall alpha in.not Alpha, sigma \(alpha\) = alpha$),
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#lsubst($sigma$, $Gamma$)$, $#lsubst($sigma$, $Omega$)$)$,
     ) $,
     $ #nrule(
@@ -2605,7 +2605,7 @@ $
     ) $,
     $ #nrule(
       name: [Reorg-CollapseLifetimes],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $forall alpha in Alpha, forall beta in Alpha, #jlftEq($Gamma$, $alpha$, $beta$) quad #lfrozendisj($Gamma$, $Alpha$)$, $alpha_(0) in Alpha quad forall alpha in Alpha, sigma \(alpha\) = alpha_(0)$, $forall alpha in.not Alpha, sigma \(alpha\) = alpha$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $forall alpha in Alpha, forall beta in Alpha, #jlftEq($Gamma$, $alpha$, $beta$)$, $forall alpha in Gamma."frozen", sigma \(alpha\) = alpha quad alpha_(0) in Alpha$, $forall alpha in Alpha, sigma \(alpha\) = alpha_(0)$, $forall alpha in.not Alpha, sigma \(alpha\) = alpha$),
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#lsubst($sigma$, $Gamma$)$, $#lsubst($sigma$, $Omega$)$)$,
     ) $,
     $ #nrule(

@@ -540,12 +540,12 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
   /- `Reorg-CollapseLifetimes`. See `BC.DirectReorg.collapseLifetimes` for why
-     the two premises `Γ.FrozenDisjoint Alpha` and `α₀ ∈ Alpha` are what makes a
-     non-injective `σ` sound. -/
+     the two premises `∀ α ∈ Γ.frozen, σ α = α` and `α₀ ∈ Alpha` are what makes
+     a non-injective `σ` sound. -/
   | collapseLifetimes : ∀ {σ : Lifetime → Lifetime} {Alpha : Finset Lifetime}
       {α₀ : Lifetime},
       (∀ α ∈ Alpha, ∀ β ∈ Alpha, BC.LftEq Γ (some α) (some β)) →
-      Γ.FrozenDisjoint Alpha →
+      (∀ α ∈ Γ.frozen, σ α = α) →
       α₀ ∈ Alpha →
       (∀ α ∈ Alpha, σ α = α₀) →
       (∀ α ∉ Alpha, σ α = α) →

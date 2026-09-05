@@ -656,9 +656,6 @@
 #let lkillset(g, a) = $#g without #a$
 #let lend(g, a) = $#lkill(g, a) without {alpha <= beta | alpha in #a or beta in #a}$
 
-/// The frozen lifetimes of Γ are disjoint from the lifetime set Α.
-#let lfrozendisj(g, a) = $#g.#kw("frozen") inter #a = emptyset$
-
 #let pnosurvivingouter(a, o) = $#kw("no_surviving_outer")\(#a, #o\)$
 
 #let pretgtfixed(g, a_s, a, gamma) = $#kw("retarget_fixed_lft")\(#g, #a_s, #a, #gamma\)$

@@ -592,14 +592,6 @@ def LftCtx.addConstraint (Γ : LftCtx) (c : LftConstraint) : LftCtx :=
 def LftCtx.removeConstraint (Γ : LftCtx) (c : LftConstraint) : LftCtx :=
   { Γ with constraints := Γ.constraints \ {c} }
 
-/-- `Γ.frozen ∩ Α = ∅`. Like `LftCtx.endLifetimes`, this exists only so that
-    the generated document renders the reference's inline set notation; the
-    reference states it inline in `Reorg-CollapseLifetimes` and gives it no
-    name of its own. -/
-@[typst "lfrozendisj" [true, true]]
-def LftCtx.FrozenDisjoint (Γ : LftCtx) (Alpha : Finset Lifetime) : Prop :=
-  ∀ α ∈ Alpha, α ∉ Γ.frozen
-
 /-- The reorganization judgement without reflexivity and transivity - see `Reorg` below for the full judgement -/
 @[rules "BC reorganization rules (without reflexivity and transitivity)", "Reorg", typst "jreorg" [true, true, true, true, true, true]]
 inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -623,10 +615,15 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /- `Reorg-CollapseLifetimes`. Unlike `substLifetimes`, `σ` is *not* injective:
      it merges the lifetimes of `Alpha` into the representative `α₀`. Two
      premises keep that sound. `α₀ ∈ Alpha` keeps the collapse inside `Alpha`,
-     which is what stops a live lifetime from being collapsed onto a dead one
-     and reviving it. `Γ.FrozenDisjoint Alpha` keeps frozen lifetimes out of
-     `Alpha`; together with the last premise on `σ` it gives
-     `∀ α ∈ Γ.frozen, σ α = α`, the guard `substLifetimes` states directly.
+     so that, together with the equivalence premise, a live lifetime is never
+     collapsed onto a dead one and revives it. `∀ α ∈ Γ.frozen, σ α = α` is the
+     guard `substLifetimes` states verbatim: frozen lifetimes are identified by
+     name in the function signature, so they may not be renamed.
+
+     The frozen guard does not forbid a frozen lifetime in `Alpha`; it forces
+     any such lifetime to *be* `α₀`, since `σ` maps it both to itself and to
+     `α₀`. So `Alpha` holds at most one frozen lifetime, and an equivalence
+     class containing one collapses onto it.
 
      Note for the soundness proof: the dead-revival argument needs
      `LftCtx.WellFormed Γ` (every stored constraint relates two live
@@ -637,7 +634,7 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | collapseLifetimes : ∀ {σ : Lifetime → Lifetime} {Alpha : Finset Lifetime}
       {α₀ : Lifetime},
       (∀ α ∈ Alpha, ∀ β ∈ Alpha, LftEq Γ (some α) (some β)) →
-      Γ.FrozenDisjoint Alpha →
+      (∀ α ∈ Γ.frozen, σ α = α) →
       α₀ ∈ Alpha →
       (∀ α ∈ Alpha, σ α = α₀) →
       (∀ α ∉ Alpha, σ α = α) →

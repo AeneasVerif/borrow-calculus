@@ -310,8 +310,7 @@ private theorem LftCtxWellFormed.substLifetimesTight
     (h : LftCtxWellFormed Γ) (hcompat : LftSubstCompat σ Γ) :
     LftCtxWellFormed (BC.LftCtx.substLifetimesTight σ Γ) := by
   constructor
-  · rintro _ ⟨⟨α, hα, rfl⟩, _⟩
-    exact BC.LftLive.substLifetimesTight hcompat (h.1 hα)
+  · exact fun _ hx => hx.2
   · intro α β hα hle
     obtain ⟨⟨α₀, hα₀, hσα₀⟩, _⟩ := hα
     subst α
@@ -1540,6 +1539,7 @@ private theorem BC.Value.AllFrozen.substCtx_fixed
     {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {τ : BC.Value}
     (hcompat : LftSubstCompat σ Γ)
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
+    (hfrozenLive : Γ.frozen ⊆ Γ.live)
     (hfrozen : τ.AllFrozen Γ) :
     τ.AllFrozen (BC.LftCtx.substLifetimesTight σ Γ) := by
   have hopt : ∀ {α : Option Lifetime},
@@ -1549,7 +1549,7 @@ private theorem BC.Value.AllFrozen.substCtx_fixed
     cases α with
     | none => exact hfrozen.elim
     | some α =>
-        exact hcompat.mem_frozen hfixes hfrozen
+        exact hcompat.mem_frozen hfixes hfrozenLive hfrozen
   induction τ using BC.Value.induct with
   | lit => simp only [BC.Value.AllFrozen]
   | var => simp only [BC.Value.AllFrozen]
@@ -1856,14 +1856,15 @@ private theorem BC.Value.AllFrozen.substEquiv {Δ : TyVarCtx}
 private theorem BC.Ctx.Le.frozenOnly_subst_fixed
     {Γ : BC.LftCtx} {σ : Lifetime → Lifetime}
     (hcompat : LftSubstCompat σ Γ)
-    (hfixes : ∀ α ∈ Γ.frozen, σ α = α) :
+    (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
+    (hfrozenLive : Γ.frozen ⊆ Γ.live) :
     BC.Ctx.Le Γ.frozenOnly
       (BC.LftCtx.substLifetimesTight σ Γ).frozenOnly := by
   constructor
   · intro c hc
     refine ⟨?_, ?_, ?_⟩
-    · exact hcompat.mem_frozen hfixes hc.1
-    · exact hcompat.mem_frozen hfixes hc.2.1
+    · exact hcompat.mem_frozen hfixes hfrozenLive hc.1
+    · exact hcompat.mem_frozen hfixes hfrozenLive hc.2.1
     · simpa [hfixes c.shorter hc.1,
         hfixes c.longer hc.2.1] using
         BC.LftLe.substLifetimesTight σ hc.2.2
@@ -1876,6 +1877,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
     {Γ : BC.LftCtx}
     (hcompat : LftSubstCompat σ Γ)
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
+    (hfrozenLive : Γ.frozen ⊆ Γ.live)
     (htyFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ)
     {Α : BC.LftSet} {allowDead : Bool}
@@ -1922,7 +1924,8 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
             have hfrozen' :
                 (inner.substLifetimes σ).Frozen
                   (BC.LftCtx.substLifetimesTight σ Γ) :=
-              hfrozenSub.mono (fun _ hα => hcompat.mem_frozen hfixes hα)
+              hfrozenSub.mono (fun _ hα =>
+                hcompat.mem_frozen hfixes hfrozenLive hα)
             refine ⟨τ, hlookup, hwfInner', htype', hfrozen', hwfτ,
               fun inside hinside => ?_⟩
             have hf :=
@@ -3598,7 +3601,7 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
       tyVarsConcrete := h.tyVarsConcrete
       tyVarsFrozen := by
         intro name τ hlookup
-        exact BC.Value.AllFrozen.substCtx_fixed hcompat hfixes
+        exact BC.Value.AllFrozen.substCtx_fixed hcompat hfixes h.lftWf.1
           (h.tyVarsFrozen hlookup)
       tyVarsCopy := h.tyVarsCopy
       tyVarsMove := h.tyVarsMove
@@ -3607,7 +3610,7 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
         obtain ⟨τ, hlookup, hforget⟩ :=
           h.tyVarsForget hconstraint
         exact ⟨τ, hlookup, hforget.mono
-          (BC.Ctx.Le.frozenOnly_subst_fixed hcompat hfixes)⟩
+          (BC.Ctx.Le.frozenOnly_subst_fixed hcompat hfixes h.lftWf.1)⟩
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
@@ -3621,7 +3624,7 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     obtain ⟨b, v⟩ := q
     exact Value.WellFormed.substLifetimes h.declsWf σ hcompat hfixes
-      h.tyVarsFrozen
+      h.lftWf.1 h.tyVarsFrozen
       (h.bindingsWf (b, v) hq)
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨v₀, hread₀, hv₀⟩ := EnvRead.substLifetimes_inv σ hread
@@ -4123,7 +4126,7 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) := by
-  rw [← BC.LftCtx.substLifetimesTight_eq hcompat]
+  rw [← BC.LftCtx.substLifetimesTight_eq hcompat hinv.1.1.lftWf.1]
   exact ⟨⟨Env.WellFormedAndLive.substLifetimes
       σ hcompat hfixes hinv.1.1,
     Env.AnonDroppable.substLifetimes σ hinv.1.2⟩,

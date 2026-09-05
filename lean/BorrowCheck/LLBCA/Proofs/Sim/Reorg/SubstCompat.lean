@@ -18,9 +18,14 @@ open BorrowCheck.BC (LftCtx)
 
 `Reorg-SubstLifetimes` renames lifetimes with an injective `σ`;
 `Reorg-CollapseLifetimes` merges a set of `Γ`-equivalent lifetimes, so its `σ`
-is *not* injective. Both proofs need exactly the same three facts about `σ`,
+is *not* injective. Both proofs need exactly the same two facts about `σ`,
 collected here. The only place injectivity was ever used to conclude `γ = δ`
-was to order or compare `γ` and `δ`, and `Γ ⊢ γ ≤ δ` is enough for that. -/
+was to order or compare `γ` and `δ`, and `Γ ⊢ γ ≤ δ` is enough for that.
+
+Note that nothing about `Γ.frozen` is bundled here. A collapse may merge a
+frozen lifetime `α₀` with non-frozen ones, so `σ` need *not* be injective on
+the σ-preimage of a frozen lifetime; the frozen side is handled instead by the
+guard `∀ α ∈ Γ.frozen, σ α = α`, which both rules state as a premise. -/
 
 /-- What the substitution transport needs of `σ` at `Γ`.
 
@@ -41,8 +46,6 @@ structure LftSubstCompat (σ : Lifetime → Lifetime) (Γ : LftCtx) : Prop where
   /-- Lifetimes identified by `σ` are ordered in `Γ` — hence, by symmetry,
       `Γ`-equivalent. -/
   lftLe : ∀ γ δ : Lifetime, σ γ = σ δ → BC.LftLe Γ (some γ) (some δ)
-  /-- `σ` does not identify a frozen lifetime with a non-frozen one. -/
-  frozenClosed : ∀ γ δ : Lifetime, σ γ = σ δ → δ ∈ Γ.frozen → γ ∈ Γ.frozen
 
 /-! ### The tight image of a lifetime context -/
 
@@ -56,7 +59,7 @@ def BC.LftCtx.substSet (σ : Lifetime → Lifetime) (S : Set Lifetime) :
 
     `BC.LftCtx.substLifetimes` is what the reorganization rules use. The tight
     variant is a proof device: it takes the same constraints, but a lifetime is
-    live (frozen) in it only when *every* `σ`-preimage of it is live (frozen).
+    live in it only when *every* `σ`-preimage of it is live.
 
     Two properties are what make it worth introducing, and neither holds for
     the plain image when `σ` collapses lifetimes:
@@ -68,13 +71,21 @@ def BC.LftCtx.substSet (σ : Lifetime → Lifetime) (S : Set Lifetime) :
       (`substLifetimesTight_kill`), which is what lets the transport descend
       into `Subtype-MutableLoan-Right` and friends.
 
-    Under `LftSubstCompat σ Γ` the tight image agrees with the plain one
-    (`substLifetimesTight_eq`), which is how the top-level statements are
-    recovered. -/
+    The frozen component is the *plain* image intersected with the tight live
+    set. Tightening `frozen` the way `live` is tightened would be wrong: a
+    collapse merges the frozen `α₀` with non-frozen lifetimes of `Α`, so `α₀`
+    has non-frozen `σ`-preimages and the tight frozen image would lose it.
+    Intersecting with the tight live set is exactly what is needed to make the
+    frozen component commute with `LftCtx.kill`, which removes the killed
+    lifetime from `live` and `frozen` alike.
+
+    Under `LftSubstCompat σ Γ` and `Γ.frozen ⊆ Γ.live` the tight image agrees
+    with the plain one (`substLifetimesTight_eq`), which is how the top-level
+    statements are recovered. -/
 def BC.LftCtx.substLifetimesTight
     (σ : Lifetime → Lifetime) (Γ : LftCtx) : LftCtx :=
   { live := BC.LftCtx.substSet σ Γ.live
-    frozen := BC.LftCtx.substSet σ Γ.frozen
+    frozen := σ '' Γ.frozen ∩ BC.LftCtx.substSet σ Γ.live
     constraints := BC.LftConstraint.substLifetimes σ '' Γ.constraints }
 
 private theorem BC.LftCtx.substSet_sdiff (σ : Lifetime → Lifetime)
@@ -93,8 +104,23 @@ private theorem BC.LftCtx.substSet_sdiff (σ : Lifetime → Lifetime)
     intro δ hδ
     exact ⟨hall δ hδ, fun hδα => hne (by rw [← hδ, hδα])⟩
 
+/-- The frozen component of the tight image commutes with removing one
+    lifetime. Purely set-theoretic: the image loses `x` exactly when every
+    witness for `x` was `α`, and `x ∈ T \ {σ α}` already rules that out. -/
+private theorem BC.LftCtx.image_sdiff_inter_sdiff (σ : Lifetime → Lifetime)
+    (S T : Set Lifetime) (α : Lifetime) :
+    σ '' (S \ {α}) ∩ (T \ {σ α}) = (σ '' S ∩ T) \ {σ α} := by
+  ext x
+  simp only [Set.mem_inter_iff, Set.mem_image, Set.mem_sdiff,
+    Set.mem_singleton_iff]
+  constructor
+  · rintro ⟨⟨γ, ⟨hγ, _⟩, rfl⟩, hT, hne⟩
+    exact ⟨⟨⟨γ, hγ, rfl⟩, hT⟩, hne⟩
+  · rintro ⟨⟨⟨γ, hγ, rfl⟩, hT⟩, hne⟩
+    exact ⟨⟨γ, ⟨hγ, fun hγα => hne (by rw [hγα])⟩, rfl⟩, hT, hne⟩
+
 /-- Under compatibility the tight image is the plain image: every `σ`-preimage
-    of a live lifetime is live, and likewise for frozen. -/
+    of a live lifetime is live, and the frozen lifetimes are live. -/
 private theorem BC.LftCtx.substSet_live_eq {σ : Lifetime → Lifetime} {Γ : LftCtx}
     (h : LftSubstCompat σ Γ) :
     BC.LftCtx.substSet σ Γ.live = σ '' Γ.live := by
@@ -105,21 +131,20 @@ private theorem BC.LftCtx.substSet_live_eq {σ : Lifetime → Lifetime} {Γ : Lf
   rintro ⟨γ, hγ, rfl⟩
   exact ⟨⟨γ, hγ, rfl⟩, fun δ hδ => h.live _ _ hδ hγ⟩
 
-private theorem BC.LftCtx.substSet_frozen_eq {σ : Lifetime → Lifetime} {Γ : LftCtx}
-    (h : LftSubstCompat σ Γ) :
-    BC.LftCtx.substSet σ Γ.frozen = σ '' Γ.frozen := by
-  ext x
-  simp only [BC.LftCtx.substSet, Set.mem_inter_iff, Set.mem_image,
-    Set.mem_ofPred_eq]
-  refine ⟨fun hx => hx.1, ?_⟩
-  rintro ⟨γ, hγ, rfl⟩
-  exact ⟨⟨γ, hγ, rfl⟩, fun δ hδ => h.frozenClosed δ γ hδ hγ⟩
+/-- The frozen component of the tight image is the plain frozen image as soon
+    as the frozen lifetimes are live: intersecting with the (then redundant)
+    live image changes nothing. -/
+private theorem BC.LftCtx.image_frozen_inter_live {σ : Lifetime → Lifetime}
+    {Γ : LftCtx} (hfrozenLive : Γ.frozen ⊆ Γ.live) :
+    σ '' Γ.frozen ∩ σ '' Γ.live = σ '' Γ.frozen :=
+  Set.inter_eq_left.mpr (Set.image_mono hfrozenLive)
 
 theorem BC.LftCtx.substLifetimesTight_eq {σ : Lifetime → Lifetime}
-    {Γ : LftCtx} (h : LftSubstCompat σ Γ) :
+    {Γ : LftCtx} (h : LftSubstCompat σ Γ) (hfrozenLive : Γ.frozen ⊆ Γ.live) :
     BC.LftCtx.substLifetimesTight σ Γ = BC.LftCtx.substLifetimes σ Γ := by
   simp only [BC.LftCtx.substLifetimesTight, BC.LftCtx.substLifetimes,
-    BC.LftCtx.substSet_live_eq h, BC.LftCtx.substSet_frozen_eq h]
+    BC.LftCtx.substSet_live_eq h,
+    BC.LftCtx.image_frozen_inter_live hfrozenLive]
 
 theorem BC.LftCtx.substLifetimesTight_kill (σ : Lifetime → Lifetime)
     (Γ : LftCtx) (α : Option Lifetime) :
@@ -129,7 +154,8 @@ theorem BC.LftCtx.substLifetimesTight_kill (σ : Lifetime → Lifetime)
   | none => rfl
   | some α =>
       simp only [BC.LftCtx.substLifetimesTight, BC.LftCtx.kill,
-        Option.map_some, BC.LftCtx.substSet_sdiff]
+        Option.map_some, BC.LftCtx.substSet_sdiff,
+        BC.LftCtx.image_sdiff_inter_sdiff]
 
 /-! ### Transport of the lifetime judgements into the tight image -/
 
@@ -192,14 +218,17 @@ theorem BC.LftComp.substLifetimesTight (σ : Lifetime → Lifetime)
       exact ⟨BC.LftLe.substLifetimesTight σ h.1,
         BC.LftLe.substLifetimesTight σ h.2⟩
 
-/-- A frozen lifetime is frozen in the tight image: `σ` fixes it, and every
-    `σ`-preimage of it is frozen too. -/
+/-- A frozen lifetime is frozen in the tight image: `σ` fixes it, so it is in
+    the plain frozen image, and every `σ`-preimage of it is live because it is
+    itself live. -/
 theorem LftSubstCompat.mem_frozen {σ : Lifetime → Lifetime} {Γ : LftCtx}
     (hc : LftSubstCompat σ Γ) (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
+    (hfrozenLive : Γ.frozen ⊆ Γ.live)
     {α : Lifetime} (hα : α ∈ Γ.frozen) :
     α ∈ (BC.LftCtx.substLifetimesTight σ Γ).frozen :=
   ⟨⟨α, hα, hfixes α hα⟩,
-    fun γ hγ => hc.frozenClosed γ α (by rw [hγ, hfixes α hα]) hα⟩
+    ⟨α, hfrozenLive hα, hfixes α hα⟩,
+    fun γ hγ => hc.live γ α (by rw [hγ, hfixes α hα]) (hfrozenLive hα)⟩
 
 /-- The converse, which needs no compatibility: a lifetime of the tight frozen
     image is the `σ`-image of a frozen lifetime, and `σ` fixes those. -/
@@ -219,17 +248,18 @@ theorem LftSubstCompat.of_injective {σ : Lifetime → Lifetime} {Γ : LftCtx}
     LftSubstCompat σ Γ where
   live := fun _ _ hσ hδ => hinjective hσ ▸ hδ
   lftLe := fun _ _ hσ => .refl (congrArg some (hinjective hσ))
-  frozenClosed := fun _ _ hσ hδ => hinjective hσ ▸ hδ
 
 /-- `Reorg-CollapseLifetimes`: a collapse identifies `γ` and `δ` only when both
     are in `Α`, and all of `Α` is `Γ`-equivalent. The premise `α₀ ∈ Α` is what
     rules out the mixed cases: if exactly one of `γ`, `δ` is in `Α`, then the
-    other one *is* `α₀`, hence in `Α` after all. -/
+    other one *is* `α₀`, hence in `Α` after all.
+
+    The frozen guard of the rule is not needed here: nothing in the bundle
+    speaks about `Γ.frozen`. -/
 theorem LftSubstCompat.of_collapse {σ : Lifetime → Lifetime} {Γ : LftCtx}
     {Alpha : Finset Lifetime} {α₀ : Lifetime}
     (hwf : LftCtxWellFormed Γ)
     (hEq : ∀ α ∈ Alpha, ∀ β ∈ Alpha, BC.LftEq Γ (some α) (some β))
-    (hFrozen : Γ.FrozenDisjoint Alpha)
     (hmem : α₀ ∈ Alpha)
     (hin : ∀ α ∈ Alpha, σ α = α₀)
     (hout : ∀ α ∉ Alpha, σ α = α) :
@@ -254,26 +284,7 @@ theorem LftSubstCompat.of_collapse {σ : Lifetime → Lifetime} {Γ : LftCtx}
     rcases hboth γ δ hσ with ⟨hγ, hδ⟩ | heq
     · exact (hEq γ hγ δ hδ).1
     · exact .refl (congrArg some heq)
-  refine ⟨?_, hle, ?_⟩
-  · exact fun γ δ hσ hδ => hwf.2 δ γ hδ (hle δ γ hσ.symm)
-  · intro γ δ hσ hδ
-    rcases hboth γ δ hσ with ⟨hγ, _⟩ | heq
-    · exact absurd hδ (hFrozen δ (by
-        rcases hboth δ γ hσ.symm with ⟨hδα, _⟩ | heq'
-        · exact hδα
-        · exact heq' ▸ hγ))
-    · exact heq ▸ hδ
-
-/-- A collapse fixes the frozen lifetimes: they are outside `Α`, on which `σ` is
-    the identity. This is the `hfixes` guard `Reorg-SubstLifetimes` states
-    directly. -/
-theorem BC.LftCtx.FrozenDisjoint.fixes {σ : Lifetime → Lifetime} {Γ : LftCtx}
-    {Alpha : Finset Lifetime}
-    (hFrozen : Γ.FrozenDisjoint Alpha)
-    (hout : ∀ α ∉ Alpha, σ α = α) :
-    ∀ α ∈ Γ.frozen, σ α = α := by
-  intro α hα
-  exact hout α (fun hmem => hFrozen α hmem hα)
+  exact ⟨fun γ δ hσ hδ => hwf.2 δ γ hδ (hle δ γ hσ.symm), hle⟩
 
 end BorrowCheck.LLBCA
 
