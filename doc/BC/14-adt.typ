@@ -1,5 +1,5 @@
 #import "../helpers.typ": *
-== Type declarations <sec-type-declarations>
+= Type declarations <sec-type-declarations>
 
 A type declaration binds a list of lifetimes and a list of type variables, each
 annotated with a _variance_, and lists the constructors of the type together with
@@ -118,7 +118,7 @@ the relevant theorems about forgettability, moveability, endability, etc.
 Throughout the rest of this section $T_d$ ranges over type declarations and $Tau$
 over types.
 
-=== Consistency
+== Consistency
 
 A type declaration
 $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$ is
@@ -135,7 +135,7 @@ $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
   length equal to the number of type parameters (recall that we model these clauses
   as lists).
 
-=== Well-formed constructors
+== Well-formed constructors
 
 A type declaration $T_d$ has *well-formed constructors* if every declared field
 of every constructor is well formed at the binders of $T_d$:
@@ -146,7 +146,7 @@ forall #dcons($T_d$, $n$), thin forall i, quad
 $
 where $#dtyvarctx($T_d$)$ is the type-variable context initialized with the variables bound by $T_d$.
 
-=== Well-formed variance conditions
+== Well-formed variance conditions
 
 We first define variance *reversal*:
 $
@@ -269,7 +269,7 @@ $
 (i.e., every constructor uses the lifetimes and type variables consistently with
 the declared variance).
 
-=== Well-formed moveability conditions
+== Well-formed moveability conditions
 
 If the type declaration $T_d$ has a move clause $C$, then, posing
 $Delta := #dfield($T_d$, "typeVars") union C$, we require that for every
@@ -301,7 +301,7 @@ contravariant in a type parameter when that parameter is used in a promised
 type, and we should never need a promised type to be moveable.
 ]
 
-=== Well-formed forgettability conditions
+== Well-formed forgettability conditions
 
 If the type declaration $T_d$ has a forget clause
 $(#kw("inside"), C)$, then, posing
@@ -351,7 +351,7 @@ but we prefer not to, especially as we should never need a contravariant type to
 (a definition is contravariant in a type parameter if this type is used in a promised type).
 ]
 
-=== Well-formed type lifetime constraints
+== Well-formed type lifetime constraints
 
 The predicate $#pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau$)$ checks that the
 lifetime constraints declared by an ADT are strong enough to end all the borrows it
@@ -410,7 +410,7 @@ $
 #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau_k$).
 $
 
-=== Well-formed type declaration
+== Well-formed type declaration
 
 Finally, a type declaration is *well formed*, written
 $#pwfdecl($cal(D)$, $T_d$)$, when it satisfies all the conditions above:
