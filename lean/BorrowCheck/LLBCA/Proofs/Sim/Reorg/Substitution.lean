@@ -1913,7 +1913,7 @@ private theorem BC.Ctx.Le.frozenOnly_subst_fixed
       (BC.LftCtx.substLifetimesTight σ Γ).frozenOnly := by
   constructor
   · intro c hc
-    refine ⟨?_, ?_, ?_⟩
+    refine BC.LftLe.assum ⟨?_, ?_, ?_⟩
     · exact hcompat.mem_frozen hfixes hfrozenLive hc.1
     · exact hcompat.mem_frozen hfixes hfrozenLive hc.2.1
     · simpa [hfixes c.shorter hc.1,
@@ -3883,7 +3883,7 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
 theorem BC.Ctx.Le.addConstraint {Γ : BC.LftCtx}
     (c : BC.LftConstraint) :
     BC.Ctx.Le Γ (Γ.addConstraint c) := by
-  exact ⟨fun _ hd => Set.mem_insert_iff.mpr (Or.inr hd),
+  exact ⟨fun _ hd => BC.LftLe.assum (Set.mem_insert_iff.mpr (Or.inr hd)),
     fun _ hdead => BC.LftDead.mem hdead⟩
 
 theorem LftCtxWellFormed.addConstraint {Γ : BC.LftCtx}

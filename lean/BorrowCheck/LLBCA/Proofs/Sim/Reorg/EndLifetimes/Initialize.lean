@@ -162,7 +162,7 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
       BC.Ctx.Le Γ.frozenOnly (Γ.killSet Alpha).frozenOnly := by
     constructor
     · intro c hc
-      exact ⟨hfrozenSubset hc.1, hfrozenSubset hc.2.1,
+      exact BC.LftLe.assum ⟨hfrozenSubset hc.1, hfrozenSubset hc.2.1,
         (BC.Ctx.Le.killSet_self Γ Alpha).lftLe hc.2.2⟩
     · intro β hβ
       exact BC.LftDead.mem (fun hlive => hβ hlive.1)

@@ -1196,6 +1196,11 @@ $
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
     $ #nrule(
+      name: [Reorg-Equiv],
+      $#jlftctxle($Gamma$, $Gamma'$) quad #jlftctxle($Gamma'$, $Gamma$)$,
+      $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega$)$,
+    ) $,
+    $ #nrule(
       name: [Reorg-FreshLifetime],
       $#pfresh($Gamma$, $alpha$)$,
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#laddlive($Gamma$, $alpha$)$, $Omega$)$,
@@ -1207,7 +1212,7 @@ $
     ) $,
     $ #nrule(
       name: [Reorg-CollapseLifetimes],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $forall alpha in Alpha, forall beta in Alpha, #jlftEq($Gamma$, $alpha$, $beta$)$, $forall alpha in Gamma."frozen", sigma \(alpha\) = alpha quad alpha_(0) in Alpha$, $forall alpha in Alpha, sigma \(alpha\) = alpha_(0)$, $forall alpha in.not Alpha, sigma \(alpha\) = alpha$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $sigma \(alpha\) = beta quad #jlftEq($Gamma$, $alpha$, $beta$) quad alpha in.not Gamma."frozen"$, $forall alpha', alpha' != alpha arrow.r.double sigma \(alpha'\) = alpha'$),
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#lsubst($sigma$, $Gamma$)$, $#lsubst($sigma$, $Omega$)$)$,
     ) $,
     $ #nrule(
@@ -2673,6 +2678,11 @@ $
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
     $ #nrule(
+      name: [Reorg-Equiv],
+      $#jlftctxle($Gamma$, $Gamma'$) quad #jlftctxle($Gamma'$, $Gamma$)$,
+      $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega$)$,
+    ) $,
+    $ #nrule(
       name: [Reorg-FreshLifetime],
       $#pfresh($Gamma$, $alpha$)$,
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#laddlive($Gamma$, $alpha$)$, $Omega$)$,
@@ -2684,7 +2694,7 @@ $
     ) $,
     $ #nrule(
       name: [Reorg-CollapseLifetimes],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $forall alpha in Alpha, forall beta in Alpha, #jlftEq($Gamma$, $alpha$, $beta$)$, $forall alpha in Gamma."frozen", sigma \(alpha\) = alpha quad alpha_(0) in Alpha$, $forall alpha in Alpha, sigma \(alpha\) = alpha_(0)$, $forall alpha in.not Alpha, sigma \(alpha\) = alpha$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $sigma \(alpha\) = beta quad #jlftEq($Gamma$, $alpha$, $beta$) quad alpha in.not Gamma."frozen"$, $forall alpha', alpha' != alpha arrow.r.double sigma \(alpha'\) = alpha'$),
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#lsubst($sigma$, $Gamma$)$, $#lsubst($sigma$, $Omega$)$)$,
     ) $,
     $ #nrule(

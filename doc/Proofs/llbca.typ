@@ -2409,6 +2409,11 @@ identifiers.
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
     $ #nrule(
+      name: [Reorg-Equiv],
+      $#jlftctxle($Gamma$, $Gamma'$) quad #jlftctxle($Gamma'$, $Gamma$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega$)$,
+    ) $,
+    $ #nrule(
       name: [Reorg-FreshLifetime],
       $#palpha_not_in($alpha$, $Gamma$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma union {alpha}$, $Omega$)$,
@@ -2420,15 +2425,12 @@ identifiers.
     ) $,
     $ #nrule(
       name: [Reorg-CollapseLifetimes],
-      $forall alpha in Alpha, forall beta in Alpha, thin Gamma tack.r alpha = beta$,
-      $forall alpha in Gamma.#kw("frozen"), thin #lsubst($sigma$, $alpha$) = alpha
-        quad alpha_0 in Alpha$,
-      $forall alpha in Alpha, thin #lsubst($sigma$, $alpha$) = alpha_0
-        quad forall alpha in.not Alpha, thin #lsubst($sigma$, $alpha$) = alpha$,
+      $#lsubst($sigma$, $alpha$) = beta quad Gamma tack.r alpha = beta$,
+      $alpha in.not Gamma.#kw("frozen")
+        quad forall alpha' != alpha, thin #lsubst($sigma$, $alpha'$) = alpha'$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$,
         $#lsubst($sigma$, $Gamma$)$, $#lsubst($sigma$, $Omega$)$)$,
     ) $,
-    grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-SubstLifetimes],
       $sigma : #kw("Lifetime") arrow #kw("Lifetime")
@@ -2437,7 +2439,7 @@ identifiers.
       $sigma(Gamma) = Gamma'
         quad sigma(Omega) = Omega'$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
-    ) $),
+    ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-EndLifetimes],

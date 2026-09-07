@@ -23,7 +23,7 @@ open BorrowCheck.BC (LftCtx)
 private theorem BC.Ctx.Le.trans {Γ Γ' Γ'' : LftCtx}
     (hΓΓ' : BC.Ctx.Le Γ Γ') (hΓ'Γ'' : BC.Ctx.Le Γ' Γ'') :
     BC.Ctx.Le Γ Γ'' :=
-  ⟨Set.Subset.trans hΓΓ'.1 hΓ'Γ''.1,
+  ⟨fun c hc => hΓ'Γ''.lftLe (hΓΓ'.1 c hc),
     fun x hdead => hΓ'Γ''.lftDead (hΓΓ'.2 x hdead)⟩
 private theorem Values.WellFormed.of_get {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {allowDead : Bool} {vs : List Value}

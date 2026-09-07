@@ -7,39 +7,47 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
 
 namespace BorrowCheck.LLBCA
 
-private theorem BC.Value.AllFrozen.addConstraint
-    {Γ : BC.LftCtx} {c : BC.LftConstraint} {τ : BC.Value}
+private theorem BC.Value.AllFrozen.mono
+    {Γ Γ' : BC.LftCtx} {τ : BC.Value}
+    (hfrozen : Γ.frozen ⊆ Γ'.frozen)
     (h : τ.AllFrozen Γ) :
-    τ.AllFrozen (Γ.addConstraint c) := by
+    τ.AllFrozen Γ' := by
+  have hopt : ∀ α : Option Lifetime,
+      BC.LftFrozenOpt Γ α → BC.LftFrozenOpt Γ' α := by
+    intro α hα
+    cases α with
+    | none => exact hα
+    | some α => exact hfrozen hα
   cases τ with
   | lit | var | bot =>
       simp only [BC.Value.AllFrozen]
   | tuple τs =>
       simp only [BC.Value.AllFrozen] at h ⊢
       intro τ hmem
-      exact BC.Value.AllFrozen.addConstraint (h τ hmem)
+      exact BC.Value.AllFrozen.mono hfrozen (h τ hmem)
   | mutBorrow α τ_p τ_c =>
       simp only [BC.Value.AllFrozen] at h ⊢
-      exact ⟨h.1,
-        BC.Value.AllFrozen.addConstraint h.2.1,
-        BC.Value.AllFrozen.addConstraint h.2.2⟩
+      exact ⟨hopt α h.1,
+        BC.Value.AllFrozen.mono hfrozen h.2.1,
+        BC.Value.AllFrozen.mono hfrozen h.2.2⟩
   | shrBorrow α τ
   | mutLoan α τ
   | shrLoan α τ =>
       simp only [BC.Value.AllFrozen] at h ⊢
-      exact ⟨h.1, BC.Value.AllFrozen.addConstraint h.2⟩
+      exact ⟨hopt α h.1, BC.Value.AllFrozen.mono hfrozen h.2⟩
   | box τ =>
       simp only [BC.Value.AllFrozen] at h ⊢
-      exact BC.Value.AllFrozen.addConstraint h
+      exact BC.Value.AllFrozen.mono hfrozen h
   | adt T αs τs =>
       simp only [BC.Value.AllFrozen] at h ⊢
-      refine ⟨h.1, fun τ hmem => ?_⟩
-      exact BC.Value.AllFrozen.addConstraint (h.2 τ hmem)
+      refine ⟨fun α hmem => hopt α (h.1 α hmem), fun τ hmem => ?_⟩
+      exact BC.Value.AllFrozen.mono hfrozen (h.2 τ hmem)
   | cons T n αs τs υs =>
       simp only [BC.Value.AllFrozen] at h ⊢
-      refine ⟨h.1, fun τ hmem => ?_, fun υ hmem => ?_⟩
-      · exact BC.Value.AllFrozen.addConstraint (h.2.1 τ hmem)
-      · exact BC.Value.AllFrozen.addConstraint (h.2.2 υ hmem)
+      refine ⟨fun α hmem => hopt α (h.1 α hmem),
+        fun τ hmem => ?_, fun υ hmem => ?_⟩
+      · exact BC.Value.AllFrozen.mono hfrozen (h.2.1 τ hmem)
+      · exact BC.Value.AllFrozen.mono hfrozen (h.2.2 υ hmem)
 termination_by sizeOf τ
 decreasing_by
   subst_vars
@@ -72,31 +80,33 @@ theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
 /-- `Reorg-CollapseLifetimes`. The witness is the same as for
     `Reorg-SubstLifetimes` — substitute the environment — and so is the
     invariant transport: `LftSubstCompat` is all `Env.SimInvariant.substLifetimes`
-    ever needed of `σ`, and a collapse satisfies it because the lifetimes it
-    merges are `Γ`-equivalent (`LftSubstCompat.of_collapse`). The frozen guard
-    `hfixes` is a premise of the rule itself, exactly as in
-    `Reorg-SubstLifetimes`. -/
+    ever needed of `σ`, and a collapse satisfies it because the lifetime it
+    merges away is `Γ`-equivalent to its image (`LftSubstCompat.of_collapse`).
+    The frozen guard `∀ α ∈ Γ.frozen, σ α = α` that `Reorg-SubstLifetimes`
+    states as a premise is here a consequence of `α ∉ Γ.frozen`: every frozen
+    lifetime differs from `α`, hence is fixed by `σ`. -/
 theorem reorganization_collapseLifetimes_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {σ : Lifetime → Lifetime}
-    {Alpha : Finset Lifetime} {α₀ : Lifetime}
-    (hEq : ∀ α ∈ Alpha, ∀ β ∈ Alpha, BC.LftEq Γ (some α) (some β))
-    (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
-    (hmem : α₀ ∈ Alpha)
-    (hin : ∀ α ∈ Alpha, σ α = α₀)
-    (hout : ∀ α ∉ Alpha, σ α = α)
+    {α β : Lifetime}
+    (hσ : σ α = β)
+    (heq : BC.LftEq Γ (some α) (some β))
+    (hfrz : α ∉ Γ.frozen)
+    (hfix : ∀ α' ≠ α, σ α' = α')
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ Ω',
       Reorg D Δ Γ Ω (BC.LftCtx.substLifetimes σ Γ) Ω' ∧
       Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] Ω' ∧
       Ω'.toBC = BC.Env.substLifetimes σ Ω.toBC := by
+  have hfixes : ∀ γ ∈ Γ.frozen, σ γ = γ :=
+    fun γ hγ => hfix γ (fun hγα => hfrz (hγα ▸ hγ))
   refine ⟨Ω.substLifetimes σ, Reorg.single ?_, ?_,
     Env.toBC_substLifetimes σ Ω (fun p hp =>
       Value.WellFormed.consIndexed _
         (hinv.core.wellFormedAndLive.bindingsWf p (by
           simpa [Env.consAnonList] using hp)))⟩
-  · exact DirectReorg.collapseLifetimes hEq hfixes hmem hin hout rfl rfl
+  · exact DirectReorg.collapseLifetimes hσ heq hfrz hfix rfl rfl
   · exact hinv.substLifetimes σ
-      (LftSubstCompat.of_collapse hinv.core.wellFormedAndLive.lftWf hEq hmem hin hout)
+      (LftSubstCompat.of_collapse hinv.core.wellFormedAndLive.lftWf hσ heq hfix)
       hfixes
 
 private theorem reorganization_subtype_sim {Δ : TyVarCtx}
@@ -109,6 +119,54 @@ private theorem reorganization_subtype_sim {Δ : TyVarCtx}
       Reorg D Δ Γ Ω Γ Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.toBC = Ω_r' := by
   exact Env.exists_retargeted_sim hinv hsub hall hD
+
+/-- **The simulation invariant transports along a two-way lifetime-context
+    inclusion.** Every component of `Env.SimInvariant` that mentions the
+    lifetime context does so through `Γ ⊢ α`, `Γ ⊢ α ≤ β`, `Γ ⊢ dead(α)`, or
+    `Γ.frozen`, and mutual `LftCtx.Le` equates all four: the live sets and the
+    frozen sets are equal by double inclusion, and the derivable orderings are
+    equal by the third component, hence so are the dead lifetimes. The transport
+    is therefore `Env.SimInvariant.mono` applied in the forward direction, with
+    the backward inclusion supplying the anti-monotone side conditions
+    `hDeadBack` and `LftCtxWellFormed Γ'`. -/
+theorem Env.SimInvariant.equiv {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
+    (hle : BC.LftCtx.Le Γ Γ') (hge : BC.LftCtx.Le Γ' Γ)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    Env.SimInvariant D Δ Γ' [] Ω := by
+  /- `LftCtx.frozenOnly` only reads `Γ.frozen` and the derivable orderings, so
+     it too is preserved; the forgettability of the type-variable
+     concretizations follows by `Forgettable.mono`. -/
+  have hfrozenCtx : BC.Ctx.Le Γ.frozenOnly Γ'.frozenOnly := by
+    constructor
+    · intro c hc
+      exact BC.LftLe.assum
+        ⟨hle.2.1 _ hc.1, hle.2.1 _ hc.2.1, hle.2.2 _ _ hc.2.2⟩
+    · intro x hx
+      exact BC.LftDead.mem (fun hfrozen => hx (hge.2.1 x hfrozen))
+  refine hinv.mono (BC.Ctx.Le.of_lftCtxLe hle hge) hle.2.1
+    (fun _ hdead => (BC.Ctx.Le.of_lftCtxLe hge hle).lftDead hdead)
+    hle.1
+    (hinv.core.wellFormedAndLive.lftWf.of_lftCtxLe hle hge)
+    (fun hlookup =>
+      BC.Value.AllFrozen.mono hle.2.1
+        (hinv.core.wellFormedAndLive.tyVarsFrozen hlookup))
+    (fun hconstraint => ?_)
+  obtain ⟨τ, hlookup, hforget⟩ :=
+    hinv.core.wellFormedAndLive.tyVarsForget hconstraint
+  exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩
+
+/-- `Reorg-Equiv`. The environment is untouched, so the LLBCα witness is `Ω`
+    itself and `Ω.toBC = Ω_r'` holds by reflexivity; the whole content of the
+    case is `Env.SimInvariant.equiv`. -/
+private theorem reorganization_equiv_sim {Δ : TyVarCtx}
+    {Γ Γ' : BC.LftCtx} {Ω : Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hle : BC.LftCtx.Le Γ Γ') (hge : BC.LftCtx.Le Γ' Γ) :
+    ∃ Ω',
+      Reorg D Δ Γ Ω Γ' Ω' ∧ Env.SimInvariant D Δ Γ' [] Ω' ∧
+      Ω'.toBC = Ω.toBC :=
+  ⟨Ω, Reorg.single (DirectReorg.equiv hle hge rfl),
+    Env.SimInvariant.equiv hle hge hinv, rfl⟩
 
 private theorem reorganization_freshLifetime_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {α : Lifetime}
@@ -139,7 +197,7 @@ private theorem reorganization_addConstraint_sim {Δ : TyVarCtx}
   have hfrozenCtx : BC.Ctx.Le Γ.frozenOnly Γ'.frozenOnly := by
     constructor
     · intro c hc
-      exact ⟨hc.1, hc.2.1, hctx.lftLe hc.2.2⟩
+      exact BC.LftLe.assum ⟨hc.1, hc.2.1, hctx.lftLe hc.2.2⟩
     · intro γ hnot
       exact BC.LftDead.mem (fun hlive => hnot (by
         simpa [Γ', BC.LftCtx.frozenOnly, BC.LftCtx.addConstraint,
@@ -160,7 +218,7 @@ private theorem reorganization_addConstraint_sim {Δ : TyVarCtx}
     (DirectReorg.addConstraint hα hβ rfl rfl),
     hinv.mono hctx (fun _ hγ => hγ) hDeadBack hlive hlftWf
       (fun hlookup => by
-        exact BC.Value.AllFrozen.addConstraint
+        exact BC.Value.AllFrozen.mono (Γ := Γ) (Γ' := Γ') (fun _ hγ => hγ)
           (hinv.core.wellFormedAndLive.tyVarsFrozen hlookup))
       (fun hconstraint => by
         obtain ⟨τ, hlookup, hforget⟩ :=
@@ -181,6 +239,9 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
   | subtype hΓ hsub hall =>
       subst hΓ
       exact reorganization_subtype_sim hinv hsub hall hD
+  | equiv hle hge hΩ =>
+      subst hΩ
+      exact reorganization_equiv_sim hinv hle hge
   | freshLifetime hfresh hΓ hΩ =>
       subst hΓ
       subst hΩ
@@ -189,11 +250,11 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
       subst hΓ
       subst hΩ
       exact reorganization_addConstraint_sim hinv hα hβ
-  | collapseLifetimes hEq hfixes hmem hin hout hΓ hΩ =>
+  | collapseLifetimes hσ heq hfrz hfix hΓ hΩ =>
       subst hΓ
       subst hΩ
       exact reorganization_collapseLifetimes_sim
-        hEq hfixes hmem hin hout hinv
+        hσ heq hfrz hfix hinv
   | substLifetimes hinjective hfixes hΓ hΩ =>
       subst hΓ
       subst hΩ

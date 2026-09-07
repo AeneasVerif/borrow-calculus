@@ -17,15 +17,16 @@ open BorrowCheck.BC (LftCtx)
 /-! ### The compatibility bundle
 
 `Reorg-SubstLifetimes` renames lifetimes with an injective `σ`;
-`Reorg-CollapseLifetimes` merges a set of `Γ`-equivalent lifetimes, so its `σ`
-is *not* injective. Both proofs need exactly the same two facts about `σ`,
-collected here. The only place injectivity was ever used to conclude `γ = δ`
-was to order or compare `γ` and `δ`, and `Γ ⊢ γ ≤ δ` is enough for that.
+`Reorg-CollapseLifetimes` merges a lifetime `α` into a `Γ`-equivalent `β`, so
+its `σ` is *not* injective. Both proofs need exactly the same two facts about
+`σ`, collected here. The only place injectivity was ever used to conclude
+`γ = δ` was to order or compare `γ` and `δ`, and `Γ ⊢ γ ≤ δ` is enough for that.
 
-Note that nothing about `Γ.frozen` is bundled here. A collapse may merge a
-frozen lifetime `α₀` with non-frozen ones, so `σ` need *not* be injective on
-the σ-preimage of a frozen lifetime; the frozen side is handled instead by the
-guard `∀ α ∈ Γ.frozen, σ α = α`, which both rules state as a premise. -/
+Note that nothing about `Γ.frozen` is bundled here. A collapse may merge the
+non-frozen `α` into a frozen `β`, so `σ` need *not* be injective on the
+σ-preimage of a frozen lifetime; the frozen side is handled instead by the
+guards `α ∉ Γ.frozen` and `∀ α ∈ Γ.frozen, σ α = α` that the two rules
+state as premises. -/
 
 /-- What the substitution transport needs of `σ` at `Γ`.
 
@@ -33,10 +34,10 @@ guard `∀ α ∈ Γ.frozen, σ α = α`, which both rules state as a premise. -
     lifetimes identified by `σ` need not be equal, but they are ordered — for a
     collapse they are `Γ`-equivalent, and for a renaming they are equal.
 
-    `lftWf` is not decoration: without it `Γ ⊢ α = α₀` can hold with `α` live
-    and `α₀` dead (take `Γ.live = {α}` and `Γ.constraints = {α ≤ α₀}`, where
-    `LftDead.mem` gives `dead(α₀)` and `LftLe.deadLe` supplies the missing
-    direction), and collapsing `α` onto `α₀` would revive `α₀`. -/
+    `lftWf` is not decoration: without it `Γ ⊢ α = β` can hold with `α` live
+    and `β` dead (take `Γ.live = {α}` and `Γ.constraints = {α ≤ β}`, where
+    `LftDead.mem` gives `dead(β)` and `LftLe.deadLe` supplies the missing
+    direction), and collapsing `α` onto `β` would revive `β`. -/
 structure LftSubstCompat (σ : Lifetime → Lifetime) (Γ : LftCtx) : Prop where
   /-- **No revival.** A lifetime whose `σ`-image is that of a live lifetime is
       live itself. This is the fact the whole transport rests on: without it,
@@ -249,42 +250,35 @@ theorem LftSubstCompat.of_injective {σ : Lifetime → Lifetime} {Γ : LftCtx}
   live := fun _ _ hσ hδ => hinjective hσ ▸ hδ
   lftLe := fun _ _ hσ => .refl (congrArg some (hinjective hσ))
 
-/-- `Reorg-CollapseLifetimes`: a collapse identifies `γ` and `δ` only when both
-    are in `Α`, and all of `Α` is `Γ`-equivalent. The premise `α₀ ∈ Α` is what
-    rules out the mixed cases: if exactly one of `γ`, `δ` is in `Α`, then the
-    other one *is* `α₀`, hence in `Α` after all.
+/-- `Reorg-CollapseLifetimes`: the collapse maps `α` to `β` and fixes every
+    other lifetime, so it identifies `γ` and `δ` only when they are equal or one
+    of them is `α` and the other is `β`, and `Γ ⊢ α = β` orders that pair both
+    ways.
 
     The frozen guard of the rule is not needed here: nothing in the bundle
     speaks about `Γ.frozen`. -/
 theorem LftSubstCompat.of_collapse {σ : Lifetime → Lifetime} {Γ : LftCtx}
-    {Alpha : Finset Lifetime} {α₀ : Lifetime}
+    {α β : Lifetime}
     (hwf : LftCtxWellFormed Γ)
-    (hEq : ∀ α ∈ Alpha, ∀ β ∈ Alpha, BC.LftEq Γ (some α) (some β))
-    (hmem : α₀ ∈ Alpha)
-    (hin : ∀ α ∈ Alpha, σ α = α₀)
-    (hout : ∀ α ∉ Alpha, σ α = α) :
+    (hσ : σ α = β)
+    (heq : BC.LftEq Γ (some α) (some β))
+    (hfix : ∀ α' ≠ α, σ α' = α') :
     LftSubstCompat σ Γ := by
-  /- Both lifetimes are in `Α`, or `σ` is the identity on both and they are
-     equal. -/
-  have hboth : ∀ γ δ : Lifetime, σ γ = σ δ →
-      (γ ∈ Alpha ∧ δ ∈ Alpha) ∨ γ = δ := by
-    intro γ δ hσ
-    by_cases hγ : γ ∈ Alpha
-    · by_cases hδ : δ ∈ Alpha
-      · exact Or.inl ⟨hγ, hδ⟩
-      · rw [hin γ hγ, hout δ hδ] at hσ
-        exact Or.inl ⟨hγ, hσ ▸ hmem⟩
-    · by_cases hδ : δ ∈ Alpha
-      · rw [hout γ hγ, hin δ hδ] at hσ
-        exact Or.inl ⟨hσ ▸ hmem, hδ⟩
-      · rw [hout γ hγ, hout δ hδ] at hσ
-        exact Or.inr hσ
   have hle : ∀ γ δ : Lifetime, σ γ = σ δ → BC.LftLe Γ (some γ) (some δ) := by
-    intro γ δ hσ
-    rcases hboth γ δ hσ with ⟨hγ, hδ⟩ | heq
-    · exact (hEq γ hγ δ hδ).1
-    · exact .refl (congrArg some heq)
-  exact ⟨fun γ δ hσ hδ => hwf.2 δ γ hδ (hle δ γ hσ.symm), hle⟩
+    intro γ δ hσγδ
+    by_cases hγ : γ = α
+    · subst hγ
+      by_cases hδ : δ = γ
+      · exact .refl (congrArg some hδ.symm)
+      · rw [hσ, hfix δ hδ] at hσγδ
+        exact hσγδ ▸ heq.1
+    · by_cases hδ : δ = α
+      · subst hδ
+        rw [hfix γ hγ, hσ] at hσγδ
+        exact hσγδ ▸ heq.2
+      · rw [hfix γ hγ, hfix δ hδ] at hσγδ
+        exact .refl (congrArg some hσγδ)
+  exact ⟨fun γ δ hσγδ hδ => hwf.2 δ γ hδ (hle δ γ hσγδ.symm), hle⟩
 
 end BorrowCheck.LLBCA
 

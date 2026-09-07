@@ -15,6 +15,17 @@ def LftCtxWellFormed (Γ : LftCtx) : Prop :=
     ∀ α β : BC.Lifetime, LftLive Γ α →
       LftLe Γ (some α) (some β) → LftLive Γ β
 
+/-- Context well-formedness is stated entirely in terms of `LftLive` and
+    `LftLe`, both of which a two-way lifetime-context inclusion preserves, so it
+    transports along `Reorg-Equiv`. -/
+theorem LftCtxWellFormed.of_lftCtxLe {Γ Γ' : LftCtx}
+    (hle : BC.LftCtx.Le Γ Γ') (hge : BC.LftCtx.Le Γ' Γ)
+    (hwf : LftCtxWellFormed Γ) :
+    LftCtxWellFormed Γ' := by
+  refine ⟨fun α hα => hle.1 α (hwf.1 (hge.2.1 α hα)), ?_⟩
+  intro α β hα hle'
+  exact hle.1 β (hwf.2 α β (hge.1 α hα) (hge.2.2 _ _ hle'))
+
 /-- If `β` is live and `α` outlives `β`, then `α` is live. -/
 theorem LftCtxWellFormed.live_of_ge {Γ : LftCtx}
     (hwf : LftCtxWellFormed Γ) {α β : BC.Lifetime}
@@ -128,7 +139,7 @@ theorem BC.Ctx.Le.kill_dead_reverse {Γ : LftCtx} {α : BC.Lifetime}
     BC.Ctx.Le (Γ.kill (some α)) Γ := by
   constructor
   · intro c hc
-    simpa [BC.LftCtx.kill] using hc
+    exact BC.LftLe.assum (by simpa [BC.LftCtx.kill] using hc)
   · intro β hnot
     by_cases heq : β = α
     · simpa [heq] using hdead

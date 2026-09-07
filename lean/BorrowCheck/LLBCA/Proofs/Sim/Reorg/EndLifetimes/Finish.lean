@@ -2051,7 +2051,7 @@ private theorem Forgettable.endLifetimesTerminal {Δ : TyVarCtx}
 private theorem BC.Ctx.Le.endLifetimes_killSet {Γ : BC.LftCtx}
     {Alpha : Finset Lifetime} :
     BC.Ctx.Le (Γ.endLifetimes Alpha) (Γ.killSet Alpha) :=
-  ⟨fun _ hc => hc.1, fun _ hx => BC.LftDead.mem hx⟩
+  ⟨fun _ hc => BC.LftLe.assum hc.1, fun _ hx => BC.LftDead.mem hx⟩
 
 private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -3164,7 +3164,7 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
           have hlongTarget :
               c.longer ∈ (Γ.endLifetimes Alpha).frozen := by
             simpa [BC.LftCtx.endLifetimes] using hc.2.1
-          refine ⟨hshortTarget, hlongTarget, ?_⟩
+          refine BC.LftLe.assum ⟨hshortTarget, hlongTarget, ?_⟩
           simpa [BC.endLifetime, BC.LftMem, hshort, hlong] using
             hctx.lftLe hc.2.2
         · intro α hnot

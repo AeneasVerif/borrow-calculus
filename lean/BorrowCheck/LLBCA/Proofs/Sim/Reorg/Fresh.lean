@@ -131,8 +131,8 @@ private theorem BC.LftDead.addLive_of_ne {Γ : BC.LftCtx}
     is anti-monotone in the context. -/
 private theorem BC.Ctx.Le.addLive_rev {Γ : BC.LftCtx} (α : Lifetime) :
     BC.Ctx.Le (Γ.addLive α) Γ :=
-  ⟨Set.Subset.rfl,
-    fun _ hlive => BC.LftDead.mem (fun hc => hlive (Set.mem_insert_of_mem _ hc))⟩
+  BC.Ctx.Le.of_subset Set.Subset.rfl
+    (fun _ hlive => BC.LftDead.mem (fun hc => hlive (Set.mem_insert_of_mem _ hc)))
 
 private theorem BC.LftCtx.fresh_kill {Γ : BC.LftCtx}
     {α : Lifetime} {β : Option Lifetime}
@@ -2948,7 +2948,7 @@ private theorem BC.Ctx.Le.frozenOnly_addLive
     BC.Ctx.Le Γ.frozenOnly (Γ.addLive α).frozenOnly := by
   constructor
   · intro c hc
-    refine ⟨hc.1, hc.2.1, ?_⟩
+    refine BC.LftLe.assum ⟨hc.1, hc.2.1, ?_⟩
     apply BC.LftLe.addLive_of_ne hfresh
     · intro heq
       injection heq with heq

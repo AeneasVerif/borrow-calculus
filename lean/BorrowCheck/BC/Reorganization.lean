@@ -620,6 +620,11 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvSubtype D Δ Γ Ω Ω' →
       Env.AllValidLifetimes Γ Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
+  | equiv :
+      LftCtx.Le Γ Γ' →
+      LftCtx.Le Γ' Γ →
+      Ω' = Ω →
+      DirectReorg D Δ Γ Ω Γ' Ω'
   | freshLifetime : ∀ {α : Lifetime},
       Γ.fresh α →
       Γ' = Γ.addLive α →
@@ -631,32 +636,11 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = Γ.addConstraint ⟨α, β⟩ →
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
-  /- `Reorg-CollapseLifetimes`. Unlike `substLifetimes`, `σ` is *not* injective:
-     it merges the lifetimes of `Alpha` into the representative `α₀`. Two
-     premises keep that sound. `α₀ ∈ Alpha` keeps the collapse inside `Alpha`,
-     so that, together with the equivalence premise, a live lifetime is never
-     collapsed onto a dead one and revives it. `∀ α ∈ Γ.frozen, σ α = α` is the
-     guard `substLifetimes` states verbatim: frozen lifetimes are identified by
-     name in the function signature, so they may not be renamed.
-
-     The frozen guard does not forbid a frozen lifetime in `Alpha`; it forces
-     any such lifetime to *be* `α₀`, since `σ` maps it both to itself and to
-     `α₀`. So `Alpha` holds at most one frozen lifetime, and an equivalence
-     class containing one collapses onto it.
-
-     Note for the soundness proof: the dead-revival argument needs
-     `LftCtx.WellFormed Γ` (every stored constraint relates two live
-     lifetimes). Without it, `Γ ⊢ α = α₀` can hold with `α` live and `α₀`
-     dead — take `Γ.live = {α}` and `Γ.constraints = {α ≤ α₀}`, where
-     `LftDead.mem` and `LftLe.deadLe` supply the missing direction — and
-     collapsing then makes `α₀` live again. -/
-  | collapseLifetimes : ∀ {σ : Lifetime → Lifetime} {Alpha : Finset Lifetime}
-      {α₀ : Lifetime},
-      (∀ α ∈ Alpha, ∀ β ∈ Alpha, LftEq Γ (some α) (some β)) →
-      (∀ α ∈ Γ.frozen, σ α = α) →
-      α₀ ∈ Alpha →
-      (∀ α ∈ Alpha, σ α = α₀) →
-      (∀ α ∉ Alpha, σ α = α) →
+  | collapseLifetimes : ∀ {σ : Lifetime → Lifetime} {α β : Lifetime},
+      σ α = β →
+      LftEq Γ (some α) (some β) →
+      α ∉ Γ.frozen →
+      (∀ α' ≠ α, σ α' = α') →
       Γ' = LftCtx.substLifetimes σ Γ →
       Ω' = Env.substLifetimes σ Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
@@ -721,6 +705,7 @@ attribute [docRule "Cons"] Value.StrongEndLifetimes.cons
 attribute [docRule "EndLifetimes"] DirectReorg.endLifetimes
 attribute [docKeepEqualities] DirectReorg.endLifetimes
 attribute [docRule "Subtype"] DirectReorg.subtype
+attribute [docRule "Equiv"] DirectReorg.equiv
 attribute [docRule "FreshLifetime"] DirectReorg.freshLifetime
 attribute [docRule "AddConstraint"] DirectReorg.addConstraint
 attribute [docRule "CollapseLifetimes"] DirectReorg.collapseLifetimes

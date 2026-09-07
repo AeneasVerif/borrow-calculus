@@ -564,6 +564,13 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       EnvSubtype D Δ Γ Ω Ω' →
       Env.AllValidLifetimes Γ Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
+  /- `Reorg-Equiv`: a lifetime context may be replaced by an equivalent one,
+     the environment being left untouched. -/
+  | equiv :
+      BC.LftCtx.Le Γ Γ' →
+      BC.LftCtx.Le Γ' Γ →
+      Ω' = Ω →
+      DirectReorg D Δ Γ Ω Γ' Ω'
   | freshLifetime : ∀ {α : Lifetime},
       Γ.fresh α →
       Γ' = Γ.addLive α →
@@ -575,16 +582,14 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Γ' = Γ.addConstraint ⟨α, β⟩ →
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
-  /- `Reorg-CollapseLifetimes`. See `BC.DirectReorg.collapseLifetimes` for why
-     the two premises `∀ α ∈ Γ.frozen, σ α = α` and `α₀ ∈ Alpha` are what makes
-     a non-injective `σ` sound. -/
-  | collapseLifetimes : ∀ {σ : Lifetime → Lifetime} {Alpha : Finset Lifetime}
-      {α₀ : Lifetime},
-      (∀ α ∈ Alpha, ∀ β ∈ Alpha, BC.LftEq Γ (some α) (some β)) →
-      (∀ α ∈ Γ.frozen, σ α = α) →
-      α₀ ∈ Alpha →
-      (∀ α ∈ Alpha, σ α = α₀) →
-      (∀ α ∉ Alpha, σ α = α) →
+  /- `Reorg-CollapseLifetimes`. See `BC.DirectReorg.collapseLifetimes`: `σ`
+     collapses the single non-frozen lifetime `α` onto `β` and fixes every
+     other lifetime, `Γ ⊢ α = β` keeping the collapse sound. -/
+  | collapseLifetimes : ∀ {σ : Lifetime → Lifetime} {α β : Lifetime},
+      σ α = β →
+      BC.LftEq Γ (some α) (some β) →
+      α ∉ Γ.frozen →
+      (∀ α' ≠ α, σ α' = α') →
       Γ' = BC.LftCtx.substLifetimes σ Γ →
       Ω' = Env.substLifetimes σ Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
@@ -656,6 +661,7 @@ attribute [docRule "VirtualMutLoan"] DirectReorgEnd.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] DirectReorgEnd.fakeMutLoan
 
 attribute [docRule "Subtype"] DirectReorg.subtype
+attribute [docRule "Equiv"] DirectReorg.equiv
 attribute [docRule "FreshLifetime"] DirectReorg.freshLifetime
 attribute [docRule "AddConstraint"] DirectReorg.addConstraint
 attribute [docRule "CollapseLifetimes"] DirectReorg.collapseLifetimes
