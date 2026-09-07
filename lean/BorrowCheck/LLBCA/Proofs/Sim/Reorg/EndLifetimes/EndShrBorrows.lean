@@ -61,8 +61,51 @@ end
 
 noncomputable def Env.endHardShrBorrows
     (Alpha : Finset Lifetime) (Ω : Env) : Env :=
-  ⟨Ω.bindings.map fun p =>
-    (p.1, p.2.endHardShrBorrows Alpha)⟩
+  ⟨Ω.elems.map fun e =>
+    match e with
+    | .binding b v => .binding b (v.endHardShrBorrows Alpha)
+    | .frame => .frame⟩
+
+@[simp] theorem Env.bindings_endHardShrBorrows
+    (Alpha : Finset Lifetime) (Ω : Env) :
+    (Ω.endHardShrBorrows Alpha).bindings =
+      Ω.bindings.map (fun p => (p.1, p.2.endHardShrBorrows Alpha)) := by
+  cases Ω with
+  | mk elems =>
+      induction elems with
+      | nil => rfl
+      | cons e rest ih =>
+          cases e with
+          | frame => simpa [Env.endHardShrBorrows] using ih
+          | binding b v => simpa [Env.endHardShrBorrows] using ih
+
+@[simp] theorem Env.outFrames_bindings_endHardShrBorrows
+    (Alpha : Finset Lifetime) (Ω : Env) :
+    (Ω.endHardShrBorrows Alpha).outFrames.bindings =
+      Ω.outFrames.bindings.map (fun p => (p.1, p.2.endHardShrBorrows Alpha)) := by
+  cases Ω with
+  | mk elems =>
+      induction elems with
+      | nil => rfl
+      | cons e rest ih =>
+          cases e with
+          | frame =>
+              simpa [Env.endHardShrBorrows, Env.outFrames] using
+                Env.bindings_endHardShrBorrows Alpha ⟨rest⟩
+          | binding b v => exact ih
+
+@[simp] theorem Env.curFrame_bindings_endHardShrBorrows
+    (Alpha : Finset Lifetime) (Ω : Env) :
+    (Ω.endHardShrBorrows Alpha).curFrame.bindings =
+      Ω.curFrame.bindings.map (fun p => (p.1, p.2.endHardShrBorrows Alpha)) := by
+  cases Ω with
+  | mk elems =>
+      induction elems with
+      | nil => rfl
+      | cons e rest ih =>
+          cases e with
+          | frame => rfl
+          | binding b v => simpa [Env.endHardShrBorrows] using ih
 
 mutual
 def Value.NoHardShrBorrow
@@ -265,8 +308,8 @@ theorem Env.endHardShrBorrows_noHardShr
   intro π ℓ P α₀ τ₀ α τ hread
   cases hread with
   | @base root hlook hinner =>
-      unfold Env.endHardShrBorrows Env.lookup at hlook
-      rw [List.getElem?_map] at hlook
+      unfold Env.lookup at hlook
+      rw [Env.bindings_endHardShrBorrows, List.getElem?_map] at hlook
       simp only [Option.map_map] at hlook
       obtain ⟨p, hget, hvalue⟩ :=
         Option.map_eq_some_iff.mp hlook

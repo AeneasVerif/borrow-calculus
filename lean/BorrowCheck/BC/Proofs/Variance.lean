@@ -1309,7 +1309,7 @@ theorem DeclCtx.lookup_of_not_mem {D : DeclCtx} {T : String} (h : ¬ D.Mem T) :
 theorem DeclCtx.WellFormed.consistent {D : DeclCtx} (h : D.WellFormed) (T : String) :
     (D.lookup T).Consistent := by
   by_cases hm : D.Mem T
-  · exact (h T hm).1
+  · exact (h.1 T hm).1
   · rw [DeclCtx.lookup_of_not_mem hm]
     refine ⟨by simp [TypeDecl.default], by simp [TypeDecl.default],
       by simp [TypeDecl.default], by simp [TypeDecl.default],
@@ -1319,7 +1319,7 @@ theorem DeclCtx.WellFormed.consistent {D : DeclCtx} (h : D.WellFormed) (T : Stri
 theorem DeclCtx.WellFormed.wfVarianceCond {D : DeclCtx} (h : D.WellFormed)
     (T : String) : (D.lookup T).WfVarianceCond D := by
   by_cases hm : D.Mem T
-  · exact (h T hm).2.2.1
+  · exact (h.1 T hm).2.2.1
   · rw [DeclCtx.lookup_of_not_mem hm]
     intro C hC
     simp [TypeDecl.default] at hC

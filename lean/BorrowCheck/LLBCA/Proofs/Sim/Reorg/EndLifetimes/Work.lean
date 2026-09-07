@@ -513,11 +513,9 @@ private theorem Env.transportWork_update_balance
     (hget : Ω.bindings[i]? = some (b, old)) :
     (Ω.update i new).transportWork + old.transportWork =
       Ω.transportWork + new.transportWork := by
-  cases Ω with
-  | mk bindings =>
-      unfold Env.update Env.transportWork
-      simp only [hget]
-      exact transportWorkSum_set_balance hget
+  unfold Env.transportWork
+  rw [Env.bindings_update _ _ _ hget]
+  exact transportWorkSum_set_balance hget
 
 private theorem Env.transportWork_write_balance
     {Ω Ω' : Env} {π : Path} {old new : Value}

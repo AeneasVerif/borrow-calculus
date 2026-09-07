@@ -89,10 +89,8 @@ theorem Env.AllNoHard.read
     v.NoHardPending Alpha := by
   cases hread with
   | base hlook hinner =>
-      obtain ⟨p, hp, hv⟩ :=
-        Option.map_eq_some_iff.mp hlook
-      have hroot := h p (List.mem_of_getElem? hp)
-      rw [hv] at hroot
+      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+      have hroot := h (b_mem, _) h_mem
       exact hroot.read hinner
 
 private theorem Value.NoHardPending.write
@@ -382,6 +380,57 @@ theorem DirectSimpleEnd.allValid
           (Value.cyclicMutLoan vis ℓ none τ_f τs).AllValidLifetimes Γ' :=
         ⟨trivial, hold.2⟩
       exact hwrite.allValid hall hread hnew
+/-- **The *outer frames are frozen* invariant survives a simple end step.**
+
+    Every `DirectSimpleEnd` rule replaces one optional lifetime by `∅` and
+    rebuilds the value out of its own components, so — exactly as for
+    `DirectSimpleEnd.allValid` — it preserves `all_valid_lifetimes` at *any*
+    context, in particular at the frozen one
+    (`doc/Proofs/llbca.typ`, § Environments). -/
+theorem DirectSimpleEnd.outerFramesFrozen
+    {Γ Γ' : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω' : Env}
+    (h : DirectSimpleEnd Γ Alpha Ω Ω')
+    (hfrozen : Env.OuterFramesFrozen Γ' Ω) :
+    Env.OuterFramesFrozen Γ' Ω' := by
+  cases h with
+  | deadMutBorrow hread hmem hwrite =>
+      rename_i π α τ_p τ_c inner
+      refine hfrozen.envWrite hread hwrite (fun hold => ?_)
+      cases inner with
+      | none => exact ⟨trivial, hold.2.1, hold.2.2⟩
+      | some v => exact ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2⟩
+  | deadShrBorrow hread hmem hwrite =>
+      rename_i π α τ inner
+      refine hfrozen.envWrite hread hwrite (fun hold => ?_)
+      cases inner with
+      | none => exact ⟨trivial, hold.2⟩
+      | some v => exact ⟨trivial, hold.2.1, hold.2.2⟩
+  | shrBorrowKeep hread hmem hdead hlive hwrite =>
+      rename_i π ℓ P α₀ τ₀ α τ
+      exact hfrozen.envWrite hread hwrite
+        (fun hold => ⟨hold.1, hold.2.1, trivial, hold.2.2.2⟩)
+  | shrLoan hread hmem hdead hwrite =>
+      rename_i π vis ℓ α v
+      exact hfrozen.envWrite hread hwrite
+        (fun hold => ⟨trivial, hold.2⟩)
+  | mutBorrowKeep hread hmem hdead hlive hwrite =>
+      rename_i π ℓ α₀ α τ_p v
+      exact hfrozen.envWrite hread hwrite
+        (fun hold => ⟨hold.1, trivial, hold.2.2.1, hold.2.2.2⟩)
+  | cyclicMutBorrowKeep hread hmem hwrite =>
+      rename_i π ℓ β τ_p τ_c v
+      exact hfrozen.envWrite hread hwrite
+        (fun hold => ⟨trivial, hold.2.1, hold.2.2.1, hold.2.2.2⟩)
+  | fakeMutLoan hread hmem hdead hwrite =>
+      rename_i π α v
+      exact hfrozen.envWrite hread hwrite
+        (fun hold => ⟨trivial, hold.2⟩)
+  | cyclicMutLoan hread hmem hdead hwrite =>
+      rename_i π vis ℓ α τ_f τs
+      exact hfrozen.envWrite hread hwrite
+        (fun hold => ⟨trivial, hold.2⟩)
+
 /-- A simple end step drops a lifetime to `∅` and never introduces a new loan or
     borrow, so it cannot create a hard obligation. This is what lets
     `Env.ReorgInvariant.end_virtualMutLoan` follow its hard step by a local

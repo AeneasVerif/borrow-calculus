@@ -51,9 +51,13 @@ def bindingsToBC (bindings : List (TypedBinder × Value)) : List (String × BC.V
     | .named x => some (x, v.toBC)
     | .anon => none
 
-/-- Exact conversion of an LLBC^α environment. Typed-binder annotations are ignored. -/
+/-- Exact conversion of an LLBC^α environment: the bindings of the *current
+    frame* only, so BC never sees anything beyond the first `Frame`.
+    Typed-binder annotations are ignored.
+
+    See `doc/Proofs/llbca.typ` (§ Conversion from LLBC^α to BC). -/
 def Env.toBC (Ω : Env) : BC.Env :=
-  ⟨bindingsToBC Ω.bindings⟩
+  ⟨bindingsToBC Ω.curFrame.bindings⟩
 
 /-- Conversion judgement: `⊢ v ⇝ τ`
     Converts an LLBC^α value to its corresponding BC type. -/

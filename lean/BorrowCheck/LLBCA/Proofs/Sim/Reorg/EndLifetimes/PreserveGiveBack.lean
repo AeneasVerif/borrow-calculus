@@ -131,7 +131,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
       (if vis then Value.fakeMutLoan α'_l restored else restored).toBC
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC := by
   have hborrowWf :=
-    Env.wellFormed_read_at hinv.2.2.2.2.2.1.bindingsWf hborrow
+    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
   obtain ⟨σ, htoσ, hcompatσ⟩ := hborrowWf.2.1
   have hcurrentCompat :
       BC.Compat D current.toBC τ_p := by
@@ -178,10 +178,10 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     exact .mutBorrow rfl rfl (.deadLe hdeadCurrent)
       (.refl rfl) (.refl rfl)
   have hlocal₁ :=
-    hwrite_b.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
-      hinv.2.2.2.2.2.1.bindingsWf
-      hinv.2.2.1
-      hinv.2.2.2.2.2.2
+    hwrite_b.endWrite_preserves hinv.wellFormed.declsWf
+      hinv.wellFormed.bindingsWf
+      hinv.endable
+      hinv.anonDroppable
       hborrow hdeadWf
       hdeadEnd
       (by
@@ -285,13 +285,13 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
       · subst hins
         have h₀ :
             Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true restored :=
-          transportForgettableBackward hinv.2.2.2.2.2.1.declsWf hrestoredWf
+          transportForgettableBackward hinv.wellFormed.declsWf hrestoredWf
             htoRestored hbcInner.change_alpha_inside
         exact h₀.change_alpha (fun _ _ => Or.inl rfl)
       · simp only [Value.Frozen] at hfrozen
         exact (hfrozen.1.2 hα₀).elim
       · rw [halpha] at hretarget
-        exact transportForgettableBackward hinv.2.2.2.2.2.1.declsWf
+        exact transportForgettableBackward hinv.wellFormed.declsWf
           (hrestoredWf.change_alpha
             (fun β hβ => hretarget β hβ))
           htoRestored hbcInner
@@ -302,7 +302,7 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     | false => exact hrestoredForget
   have hlocal₂ :=
     hwrite_l.endWrite_preserves_transport_side
-      hinv.2.2.2.2.2.1.declsWf
+      hinv.wellFormed.declsWf
       hlocal₁.bindingsWf hlocal₁.endable
       hlocal₁.anonDroppable hloan₁
       (fun {mode} hm => by
@@ -361,11 +361,24 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
       hrestoredEndable hα_l hwrite_l
   have hkillWf :=
     BC.IsEndableLftGroup.killSet_wellFormed
-      hinv.2.1 hinv.1
+      hinv.group hinv.lftCtxWf
+  /- Neither write can touch an outer frame: both the borrow and the loan carry
+     the pending `α₀ ∈ Alpha`, and `pisendlftgroup(Γ, Alpha)` makes every
+     lifetime of `Alpha` non-frozen, so a frozen source value is impossible.
+     See `doc/Proofs/llbca.typ`, § Environments. -/
+  have hfrozen₁ : Env.OuterFramesFrozen Γ Ω₁ :=
+    hinv.outerFrozen.envWrite hborrow hwrite_b
+      (fun hold => (hinv.group.2.1 α₀ hα₀ hold.1).elim)
+  have hloanRead₁ : EnvRead Ω₁ π_l
+      (.mutLoan vis ℓ α₀ α_l τ_f τs) :=
+    (EnvWrite.read_disjoint hwrite_b hdisj.symm).mpr hloan
+  have hfrozen₂ : Env.OuterFramesFrozen Γ Ω₂ :=
+    hfrozen₁.envWrite hloanRead₁ hwrite_l
+      (fun hold => (hinv.group.2.1 α₀ hα₀ hold.1).elim)
   have hsourceWf :=
-    Env.wellFormed_read_at hinv.2.2.2.2.2.1.bindingsWf hborrow
+    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
   have hloanWf :=
-    Env.wellFormed_read_at hinv.2.2.2.2.2.1.bindingsWf hloan
+    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
   have hdeadWf : ∀ {Α : BC.LftSet},
       (Value.deadMutBorrow none τ_p τ_c none).WellFormed
         D Δ (Γ.killSet Alpha) Α true := by
@@ -381,12 +394,12 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     exact ⟨hpromiseCompat, .empty, hsourceWf.2.2.2,
       htoCurrent.toBC_eq ▸ hsourceWf.2.2.1.toBC⟩
   have hborrowShared :=
-    Value.SharedTransform.returnMutBorrow hinv.2.2.2.2.2.1.declsWf hkillWf
+    Value.SharedTransform.returnMutBorrow hinv.wellFormed.declsWf hkillWf
       (BC.LftCtx.dead_killSet hα₀)
       htoCurrent hsourceWf hdeadWf
   have hloanShared :=
     Value.SharedTransform.returnMutLoan (β := α'_l) (vis_l := vis)
-      hinv.2.2.2.2.2.1.declsWf hkillWf
+      hinv.wellFormed.declsWf hkillWf
       hloanWf (hsourceWf.2.2.1.mono_alpha (Finset.empty_subset _)) hrestoredWf
       hsequence htoRestored
   have htargetRootWf_b : ∀ {root out : Value},
@@ -429,7 +442,7 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     exact ⟨_, Env.wellFormed_read_at hlocal₂.bindingsWf hreadOut⟩
   have hsharedTransform :=
     Env.SharedTransform.giveBack
-      hinv.2.2.2.2.2.1 hbindings₁
+      hinv.wellFormed hbindings₁
       hborrow hloan hdisj hwrite_b hwrite_l
       hborrowShared hloanShared hlinks
       htargetRootWf_b htargetRootWf_l
@@ -440,12 +453,12 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
       EnvRead Ω₂ π' (.shrBorrow k P γ₀ σ₀ γ' σ') →
       BC.LftLive (Γ.killSet Alpha) γ₀ := by
     intro π π' k P γ₀ σ₀ γ γ' σ σ' hread hread'
-    have hvalid := hinv.2.2.2.1.read hread
+    have hvalid := hinv.allValid.read hread
     exact ⟨hvalid.1, hnosb hread⟩
   have hsourceSharedUnique : current.SharedLoanUnique := by
     intro Q Q' visQ visQ' k γ γ' inner inner' hread hread'
     have hpath :=
-      hinv.2.2.2.2.2.1.slUnique
+      hinv.wellFormed.slUnique
         (hborrow.append (.derefMutBorrow rfl rfl hread))
         (hborrow.append (.derefMutBorrow rfl rfl hread'))
     have hp := congrArg Path.projs hpath
@@ -454,42 +467,52 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
   have htargetSharedUnique : restored.SharedLoanUnique :=
     hsequence.sharedLoanUnique hsourceSharedUnique
   have hwf₂ : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true := {
-    declsWf := hinv.2.2.2.2.2.1.declsWf
-    tyVarsConcrete := hinv.2.2.2.2.2.1.tyVarsConcrete
-    tyVarsFrozen := hinv.2.2.2.2.2.1.tyVarsFrozen
-    tyVarsCopy := hinv.2.2.2.2.2.1.tyVarsCopy
-    tyVarsMove := hinv.2.2.2.2.2.1.tyVarsMove
-    tyVarsForget := hinv.2.2.2.2.2.1.tyVarsForget
+    declsWf := hinv.wellFormed.declsWf
+    tyVarsConcrete := hinv.wellFormed.tyVarsConcrete
+    tyVarsFrozen := hinv.wellFormed.tyVarsFrozen
+    tyVarsCopy := hinv.wellFormed.tyVarsCopy
+    tyVarsMove := hinv.wellFormed.tyVarsMove
+    tyVarsForget := hinv.wellFormed.tyVarsForget
     bindingsWf := hlocal₂.bindingsWf
     mlToMb := Env.giveBack_mlToMb
-      hinv.2.2.2.2.2.1
+      hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
     mbToMl := Env.giveBack_mbToMl
-      hinv.2.2.2.2.2.1
+      hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
     cmlToCmb := Env.giveBack_cmlToCmb
-      hinv.2.2.2.2.2.1.declsWf hinv.2.2.2.2.2.1
+      hinv.wellFormed.declsWf hinv.wellFormed
       hbindings₁ hlocal₂.bindingsWf
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks
     cmbToCml := Env.giveBack_cmbToCml
-      hinv.2.2.2.2.2.1.declsWf hinv.2.2.2.2.2.1
+      hinv.wellFormed.declsWf hinv.wellFormed
       hbindings₁ hlocal₂.bindingsWf
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks
     loanUnique := Env.giveBack_loanUnique
-      hinv.2.2.2.2.2.1 Finset.Subset.rfl hborrow hdisj
+      hinv.wellFormed Finset.Subset.rfl hborrow hdisj
       hwrite_b hwrite_l hlinks htargetSharedUnique
     borrowUnique := Env.giveBack_borrowUnique
-      hinv.2.2.2.2.2.1 hborrow hdisj
+      hinv.wellFormed hborrow hdisj
       hwrite_b hwrite_l hlinks
     sbToSl := hsharedTransform.sbToSl hkillWf
-      hinv.2.2.2.2.2.1 hshrLive
+      hinv.wellFormed hshrLive
   }
   have hnosb₂ : Ω₂.NoHardShrBorrow Alpha :=
     Env.giveBack_noHardShrBorrow (Alpha := Alpha)
       hborrow hwrite_b hwrite_l hlinks hnosb
-  exact ⟨⟨hinv.1, hinv.2.1, hlocal₂.endable,
-    hvalid₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
-    hwf₂, hlocal₂.anonDroppable⟩,
+  /- Both writes land in the current frame: the borrow and the loan share the
+     pending initial lifetime `α₀ ∈ Alpha`, which the frame dichotomy rules out
+     of every outer frame. -/
+  have hpairs₂ : Env.CyclicPairsSameFrame Ω₂ :=
+    Env.CyclicPairsSameFrame.envWrite₂
+      hinv.cyclicPairsSameFrame hinv.wellFormed hwf₂ hwrite_b hwrite_l
+      (Or.inl ⟨Env.lt_curFrame_of_envRead_mutBorrow hinv.group
+          hinv.outerFrozen hborrow hα₀,
+        Env.lt_curFrame_of_envRead_mutLoan hinv.group
+          hinv.outerFrozen hloan hα₀⟩)
+  exact ⟨⟨hinv.lftCtxWf, hinv.group, hlocal₂.endable,
+    hvalid₂, hfrozen₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
+    hwf₂, hlocal₂.anonDroppable, hpairs₂⟩,
     hnosb₂⟩
 
 end BorrowCheck.LLBCA

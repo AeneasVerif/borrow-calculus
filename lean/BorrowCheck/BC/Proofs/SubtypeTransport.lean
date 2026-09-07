@@ -218,7 +218,7 @@ theorem DeclCtx.WellFormed.forget_var_ne_contravariant {D : DeclCtx} (hD : D.Wel
     (hvj : C.vars[j]? = some (some inside_j)) :
     (D.lookup U).tyVarVariance j ≠ Variance.contravariant := by
   by_cases hm : D.Mem U
-  · have h := (hD U hm).2.2.2.2.1.2 C hC j hj inside_j hvj
+  · have h := (hD.1 U hm).2.2.2.2.1.2 C hC j hj inside_j hvj
     simpa only [TypeDecl.tyVarVariance, List.getElem?_eq_getElem hj, Option.map_some,
       Option.getD_some] using h
   · rw [DeclCtx.lookup_of_not_mem hm] at hC
@@ -232,7 +232,7 @@ private theorem DeclCtx.WellFormed.move_var_ne_contravariant {D : DeclCtx} (hD :
     (hvj : C[j]? = some true) :
     (D.lookup U).tyVarVariance j ≠ Variance.contravariant := by
   by_cases hm : D.Mem U
-  · have h := (hD U hm).2.2.2.1.2 C hC j hj hvj
+  · have h := (hD.1 U hm).2.2.2.1.2 C hC j hj hvj
     simpa only [TypeDecl.tyVarVariance, List.getElem?_eq_getElem hj, Option.map_some,
       Option.getD_some] using h
   · rw [DeclCtx.lookup_of_not_mem hm] at hC

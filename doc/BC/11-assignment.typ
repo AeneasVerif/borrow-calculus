@@ -1,5 +1,5 @@
 #import "../helpers.typ": *
-== Assignment
+== Assignment <sec-assignment>
 
 The assignment rule $#eassign($p$, $r v$)$ proceeds in three steps:
 + Evaluate the rvalue $r v$, producing a type $tau_"rv"$ and an updated environment $Omega_1$.
@@ -15,7 +15,8 @@ The assignment rule $#eassign($p$, $r v$)$ proceeds in three steps:
     $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $tau_"dest"$)
       quad #jcompat($cal(D)$, $tau_"rv"$, $tau_"dest"$)$,
     $#jwrite($Omega_1$, $pi_"dest"$, $tau_"rv"$, $Omega_2$)$,
-    $cal(D), Delta, Gamma, Omega tack.r #eassign($p$, $r v$) arrow.b.double Omega_2$,
+    $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$, $#eassign($p$, $r v$)$,
+      ${#ostate($#runit$, $Gamma$, $Omega_2$)}$)$,
   ) $,
   caption: [Assignment rule],
 )

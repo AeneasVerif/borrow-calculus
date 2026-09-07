@@ -69,6 +69,27 @@ end
 def Env.AllValidLifetimes (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, Value.AllValidLifetimes Γ p.2
 
+/-- `frozen_lifetimes(Γ, v)` — every lifetime occurrence of `v` is empty or
+    *frozen* in `Γ`, i.e. `v` has all-valid lifetimes in the context whose live
+    set is `Γ`'s frozen set. As for `Value.AllValidLifetimes` itself, the BC type
+    carried by a bottom is *not* constrained: it is only a memory-layout witness.
+
+    See `doc/Proofs/llbca.typ` (§ Environments). -/
+@[typst "pfrozenlfts" [true, true] false]
+def Value.FrozenLifetimes (Γ : BC.LftCtx) (v : Value) : Prop :=
+  Value.AllValidLifetimes { Γ with live := Γ.frozen } v
+
+/-- **Invariant (outer frames are frozen).** Under the ambient lifetime context
+    `Γ`, every value bound outside the current frame, and every BC type
+    annotating such a binding, has frozen lifetimes.
+
+    A lifetime the caller still relies on must, from the callee's point of view,
+    outlive the callee's body — which is exactly what `Γ.frozen` means. See
+    `doc/Proofs/llbca.typ` (§ Environments). -/
+def Env.OuterFramesFrozen (Γ : BC.LftCtx) (Ω : Env) : Prop :=
+  ∀ p ∈ Ω.outFrames.bindings,
+    Value.FrozenLifetimes Γ p.2 ∧ BC.Value.FrozenLifetimes Γ p.1.ty
+
 /-! ### DocGen annotations -/
 
 end BorrowCheck.LLBCA

@@ -6,6 +6,7 @@
 module
 
 public import BorrowCheck.BC.TypeVariable
+public import BorrowCheck.BC.Statement
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
@@ -138,13 +139,70 @@ structure TypeDecl where
 def TypeDecl.ctor (T_d : TypeDecl) (n : Nat) : Constructor :=
   (T_d.constructors[n]?).getD ⟨[]⟩
 
-/-- A declaration context `𝒟`. Only type declarations are modelled for now;
-    function declarations are ignored. -/
+/-! ### Function declarations
+
+See `doc/BC/15-functions.typ`. -/
+
+/-- The reserved name of the output variable of a function. It is never one of
+    the input or local variables of a well-formed declaration. -/
+@[typst "xout"]
+def outVar : String := "@out"
+
+/-- A function declaration
+    `fn f⟨α⃗, a⃗⟩(x⃗_arg : τ⃗) → τ { let (x⃗_local : τ⃗); b } where …`.
+
+    Two presentational differences from the reference, both without semantic
+    content, and both matching what `TypeDecl` already does. The moveability and
+    forgettability clauses are *lists* with one entry per type parameter,
+    identified by its index, rather than sets of constraints on named parameters
+    (`a : Move`, `a : Forget_inside`, `a : ∅`): a `Bool` for moveability, an
+    `Option Bool` for forgettability, with `none` for `a : ∅`. And the binders
+    carry no variance, since a function is not a type. -/
+structure FunDecl where
+  /-- The lifetimes bound by the declaration. -/
+  lifetimes : List Lifetime
+  /-- The type variables bound by the declaration. -/
+  typeVars : List String
+  /-- The input variables, with their declared types. -/
+  inputs : List (String × Value)
+  /-- The output type. -/
+  output : Value
+  /-- The local variables, with their declared types. This does *not* include the
+      output variable `outVar`. -/
+  locals : List (String × Value)
+  /-- The body of the function. -/
+  body : Block
+  /-- The moveability clauses: one boolean per type parameter. -/
+  move : List Bool
+  /-- The forgettability clauses: one optional `inside` boolean per type
+      parameter, `none` for `a : ∅`. -/
+  forget : List (Option Bool)
+  /-- The lifetime constraints declared by the function. -/
+  lifetimeConstraints : Set LftConstraint
+
+/-- `f_d.move[j]`: whether the `j`-th type parameter must be moveable.
+
+    The lookup is *total*: an index beyond the clause list imposes no condition.
+    `FunDecl.WellFormed` requires `f_d.move.length = f_d.typeVars.length`, so the
+    default is unreachable at every index `Eval-Call` reads. -/
+@[typst "dmoveclause" [true, true] false]
+def FunDecl.moveClause (f_d : FunDecl) (j : Nat) : Bool :=
+  (f_d.move[j]?).getD false
+
+/-- `f_d.forget[j]`: the optional `inside` boolean of the `j`-th type parameter.
+    Total, as `FunDecl.moveClause`. -/
+@[typst "dforgetclause" [true, true] false]
+def FunDecl.forgetClause (f_d : FunDecl) (j : Nat) : Option Bool :=
+  (f_d.forget[j]?).getD none
+
+/-- A declaration context `𝒟`: the type declarations and the function
+    declarations. -/
 structure DeclCtx where
   types : String → Option TypeDecl
+  funs : String → Option FunDecl
 
 /-- The empty declaration context. -/
-def DeclCtx.empty : DeclCtx := ⟨fun _ => none⟩
+def DeclCtx.empty : DeclCtx := ⟨fun _ => none, fun _ => none⟩
 
 /-- The default declaration, used for an undeclared type: no parameters, no
     constructors, no clauses, no constraints. -/
@@ -259,7 +317,7 @@ def Value.substDecl (T_d : TypeDecl) (αs : List (Option Lifetime))
 /-- The instantiated types of the fields of the `n`-th constructor of `T_d`,
     under the arguments `αs`/`τs`: `σ(T_d.C_n.fields)`. Total, as
     `TypeDecl.ctor`. -/
-@[typst "dfieldtypes" [true, true, true, true] false]
+@[typst "dfieldtypes" [true, true, true, true]]
 def TypeDecl.fieldTypes (T_d : TypeDecl) (n : Nat)
     (αs : List (Option Lifetime)) (τs : List Value) : List Value :=
   (T_d.ctor n).fields.map (fun τ => τ.substDecl T_d αs τs)
@@ -275,6 +333,87 @@ def TypeDecl.instLftCtx (T_d : TypeDecl)
       { c' | ∃ c ∈ T_d.lifetimeConstraints,
           T_d.lftArg αs c.shorter = some c'.shorter ∧
           T_d.lftArg αs c.longer = some c'.longer } }
+
+/-! ### Looking function declarations up, and instantiating their binders
+
+See `doc/BC/15-functions.typ`. -/
+
+/-- `𝒟[f] = f_d`: `f` is declared in `𝒟` with the declaration `f_d`.
+
+    Unlike `DeclCtx.lookup`, the lookup of a *function* declaration is **partial**.
+    A default declaration would let `Eval-Call` call an undeclared function —
+    exactly the situation `Op-Cons` rules out with `DeclCtx.Mem`. -/
+@[typst "dlookupfun" [true, true, true] false]
+def DeclCtx.HasFunDecl (D : DeclCtx) (f : String) (f_d : FunDecl) : Prop :=
+  D.funs f = some f_d
+
+/-- The binders of a function declaration, packaged as a type declaration.
+
+    `Value.substDecl` reads only the *names* of the binders it substitutes, so
+    instantiating the binders of a function declaration is exactly instantiating
+    those of this declaration; the variances it has to invent are never
+    observed. -/
+def FunDecl.binders (f_d : FunDecl) : TypeDecl :=
+  { TypeDecl.default with
+    lifetimes := f_d.lifetimes.map (fun α => ⟨α, .invariant⟩)
+    typeVars := f_d.typeVars.map (fun a => ⟨a, .invariant⟩) }
+
+/-- `σ(τ)`: instantiate the binders of `f_d` inside `τ`, at the lifetime arguments
+    `αs` and the type arguments `τs`. -/
+@[typst "tsubstfun" [true, true, true, true] false]
+def Value.substFunDecl (f_d : FunDecl) (αs : List Lifetime) (τs : List Value)
+    (τ : Value) : Value :=
+  τ.substDecl f_d.binders (αs.map some) τs
+
+/-- `σ(α)`: the actual lifetime argument substituted for a lifetime bound by
+    `f_d`. A lifetime that `f_d` does not bind is mapped to `∅`; `FunDecl.WellFormed`
+    rules that case out for the input, output and local types. -/
+@[typst "lsubstfun" [true, true, true] false]
+def FunDecl.lftSubst (f_d : FunDecl) (αs : List Lifetime)
+    (α : Lifetime) : Option Lifetime :=
+  match f_d.lifetimes.findIdx? (fun β => β = α) with
+  | some i => αs[i]?
+  | none => none
+
+/-- `Δ(f_d)`: the type-variable context of a function declaration — its bound
+    type variables, with the `Move` constraints of its move clause and the
+    `Forget` constraints of its forget clause. As for `TypeDecl.tyVarCtx`, one
+    context carries both clauses: moveability only ever reads `Move` constraints
+    and the forgettable judgement only ever reads `Forget` constraints, so neither
+    clause is observable by the other condition. -/
+@[typst "dtyvarctx" [true] false]
+def FunDecl.tyVarCtx (f_d : FunDecl) : TyVarCtx :=
+  { names := { a | a ∈ f_d.typeVars }
+    constraints :=
+      { c |
+        (∃ i, ∃ _ : i < f_d.typeVars.length,
+            f_d.move[i]? = some true ∧ c = ⟨f_d.typeVars[i], .move⟩) ∨
+        (∃ i, ∃ _ : i < f_d.typeVars.length, ∃ inside,
+            f_d.forget[i]? = some (some inside) ∧
+            c = ⟨f_d.typeVars[i], .forget inside⟩) } }
+
+/-- `Γ_(f_d)`: the lifetime context a function body is checked under. All the
+    signature lifetimes are live *and frozen*: they must outlive the body. -/
+@[typst "dlftctx" [true] false]
+def FunDecl.lftCtx (f_d : FunDecl) : LftCtx :=
+  { live := { α | α ∈ f_d.lifetimes }
+    frozen := { α | α ∈ f_d.lifetimes }
+    constraints := f_d.lifetimeConstraints }
+
+/-- `Ω_(f_d)`: the environment a function body starts from — the inputs at their
+    declared types, the locals uninitialized, and the output variable
+    uninitialized.
+
+    The variables are pushed in declaration order — first `outVar`, then the
+    inputs, then the locals — and a binding is pushed at the *head* of
+    `Env.bindings`, so the list runs locals-last-declared first and `outVar`
+    last. -/
+@[typst "denv" [true] false]
+def FunDecl.env (f_d : FunDecl) : Env :=
+  { bindings :=
+      f_d.locals.reverse.map (fun p => (p.1, Value.bot p.2)) ++
+        f_d.inputs.reverse ++
+        [(outVar, Value.bot f_d.output)] }
 
 end BorrowCheck.BC
 

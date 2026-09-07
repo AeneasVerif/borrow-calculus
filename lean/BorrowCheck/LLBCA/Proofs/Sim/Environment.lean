@@ -2,6 +2,7 @@
 module
 
 public import BorrowCheck.LLBCA.ToBC
+public import BorrowCheck.LLBCA.Proofs.Env
 
 @[expose] public section
 
@@ -53,7 +54,9 @@ private theorem bindingsToBC_resolve {bl : List (TypedBinder × Value)}
 theorem Env.toBC_resolve {Ω : Env} {x : String} {j : Nat} {τ : BC.Value}
     (hfind : Ω.toBC.findVarPos x = some j) (hlook : Ω.toBC.lookup j = some τ) :
     ∃ i v, Ω.findVarPos x = some i ∧ Ω.lookup i = some v ∧ v.toBC = τ := by
-  exact bindingsToBC_resolve hfind hlook
+  obtain ⟨i, v, hfi, hli, hto⟩ :=
+    bindingsToBC_resolve (bl := Ω.curFrame.bindings) hfind hlook
+  exact ⟨i, v, hfi, Env.lookup_of_curFrame hli, hto⟩
 
 /-- Updating corresponding named bindings commutes with exact binding-list conversion. -/
 theorem bindingsToBC_update {new_l : Value} {new_r : BC.Value}

@@ -78,9 +78,11 @@ SORRY_ID = re.compile(r"(?<![A-Za-z0-9_])S[1-9](?![A-Za-z0-9_])")
 SCRATCH_PATH = re.compile(r"\breports/|\blean/witness\b|\bwitness/[A-Z]")
 MECHANIZATION = re.compile(r"mechani[sz]ation|mechani[sz]ed", re.IGNORECASE)
 FORBIDDEN = re.compile(
-    r"(?<![A-Za-z0-9_])(?:sorry|native_decide)(?![A-Za-z0-9_])"
+    r"(?<![A-Za-z0-9_])native_decide(?![A-Za-z0-9_])"
     r"|^\s*axiom\s|@\[implemented_by"
 )
+SORRY = re.compile(r"(?<![A-Za-z0-9_])sorry(?![A-Za-z0-9_])")
+COMMENT_LINE = re.compile(r"^[\s·.|)\[\]]*(--|/-|///)")
 
 CHECKS = [
     {
@@ -144,7 +146,7 @@ CHECKS = [
         "suffixes": (".lean",),
         "paths": ("lean/BorrowCheck/",),
         "line": lambda s: (
-            "forbidden construct (sorry / axiom / native_decide / implemented_by)"
+            "forbidden construct (axiom / native_decide / implemented_by)"
             if FORBIDDEN.search(s)
             else None
         ),
@@ -168,6 +170,51 @@ CHECKS = [
         "line": lambda s: f"line is {len(s)} columns" if len(s) > 120 else None,
     },
 ]
+
+
+def sorry_findings(path: str, text: str) -> list[tuple[int, str, str, str]]:
+    """Locate every `sorry` term and classify it as documented or not.
+
+    A `sorry` is *documented* when the run of comment lines directly above it
+    mentions `TODO(`. `.github/copilot-instructions.md` requires a documented
+    `sorry` rather than a silently weakened statement, so a documented one is
+    only a warning; an undocumented one stays an error. Occurrences inside a
+    line comment, a docstring or a block comment are prose and are ignored.
+    """
+    if not path.startswith("lean/BorrowCheck/") or not path.endswith(".lean"):
+        return []
+    lines = text.split("\n")
+
+    # Mark the lines that lie inside a `/- ... -/` (or `/-- ... -/`) block.
+    in_block = [False] * len(lines)
+    depth = 0
+    for i, line in enumerate(lines):
+        opens, closes = line.count("/-"), line.count("-/")
+        in_block[i] = depth > 0 or (opens > 0 and closes < opens) or opens > 0
+        depth += opens - closes
+        depth = max(depth, 0)
+
+    def is_comment(i: int) -> bool:
+        return in_block[i] or COMMENT_LINE.match(lines[i]) is not None
+
+    found = []
+    for i, line in enumerate(lines):
+        if is_comment(i) or not SORRY.search(line):
+            continue
+        j, documented = i - 1, False
+        while j >= 0 and is_comment(j):
+            if "TODO(" in lines[j]:
+                documented = True
+                break
+            j -= 1
+        if documented:
+            found.append((i + 1, "documented-sorry", "warning",
+                          "`sorry` left deliberately, with a TODO explaining it"))
+        else:
+            found.append((i + 1, "undocumented-sorry", "error",
+                          "`sorry` without a preceding TODO(...) comment saying "
+                          "what is missing and what would supply it"))
+    return found
 
 
 def whole_file_checks(path: str, text: str) -> list[tuple[int, str, str]]:
@@ -198,6 +245,8 @@ def main() -> int:
             fixable = " (fixable)" if c.get("fix") else ""
             print(f"  {c['severity']:<5}  {c['name']}{fixable}")
         print(f"  error  final-newline (fixable)")
+        print(f"  error  undocumented-sorry")
+        print(f"  warn   documented-sorry")
         return 0
 
     allow = load_allow()
@@ -236,6 +285,12 @@ def main() -> int:
                         continue
                 entry = f"{path}:{i}: [{name}] {msg}"
                 (errors if check["severity"] == "error" else warnings).append(entry)
+
+        for lineno, name, severity, msg in sorry_findings(path, text):
+            if f"{path}:{name}" in allow:
+                continue
+            entry = f"{path}:{lineno}: [{name}] {msg}"
+            (errors if severity == "error" else warnings).append(entry)
 
         for lineno, name, msg in whole_file_checks(path, text):
             if f"{path}:{name}" in allow:

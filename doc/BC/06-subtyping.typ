@@ -651,3 +651,15 @@ $
 annotations of the type declaration (see @sec-type-declarations): a
 covariant binder is compared covariantly, a contravariant binder contravariantly and
 an invariant binder up to equivalence.]
+
+*Environment subtyping:*
+#metadata(none) <sec-env-subtyping>
+Subtyping is lifted to environments pointwise:
+$
+  #jsubenv($cal(D)$, $Delta$, $Gamma$, $[]$, $[]$) &::= #kw("true") \
+  #jsubenv($cal(D)$, $Delta$, $Gamma$,
+    $(x arrow.r.bar tau :: Omega)$, $(x' arrow.r.bar tau' :: Omega')$) &::=
+    x = x' and #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau$, $tau'$)
+      and #jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$) \
+  #jsubenv($cal(D)$, $Delta$, $Gamma$, $\_$, $\_$) &::= #kw("false")
+$

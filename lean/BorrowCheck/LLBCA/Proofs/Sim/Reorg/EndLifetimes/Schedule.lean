@@ -25,23 +25,21 @@ private theorem Values.hardCount_pos
 @[simp] theorem Env.hardCount_eq_zero
     {Alpha : Finset Lifetime} {Ω : Env} :
     Ω.hardCount Alpha = 0 ↔ Ω.AllNoHard Alpha := by
-  cases Ω with
-  | mk bindings =>
-      induction bindings with
-      | nil =>
-          simp [Env.hardCount, Env.AllNoHard]
-      | cons p ps ih =>
-          simp only [Env.hardCount, List.map_cons,
-            List.sum_cons, Nat.add_eq_zero_iff,
-            Env.AllNoHard, List.mem_cons]
-          rw [Value.hardCount_eq_zero]
-          constructor
-          · rintro ⟨hp, hps⟩ q (rfl | hq)
-            · exact hp
-            · exact (ih.mp hps) q hq
-          · intro hall
-            exact ⟨hall p (Or.inl rfl),
-              ih.mpr (fun q hq => hall q (Or.inr hq))⟩
+  unfold Env.hardCount Env.AllNoHard
+  generalize Ω.bindings = bl
+  induction bl with
+  | nil => simp
+  | cons p ps ih =>
+      simp only [List.map_cons, List.sum_cons,
+        Nat.add_eq_zero_iff, List.mem_cons]
+      rw [Value.hardCount_eq_zero]
+      constructor
+      · rintro ⟨hp, hps⟩ q (rfl | hq)
+        · exact hp
+        · exact (ih.mp hps) q hq
+      · intro hall
+        exact ⟨hall p (Or.inl rfl),
+          ih.mpr (fun q hq => hall q (Or.inr hq))⟩
 
 inductive Value.HardHead
     (Alpha : Finset Lifetime) (target : Value) : Prop where
@@ -245,28 +243,37 @@ private theorem Env.hardCount_pos_ready_read
     ∃ π r, EnvRead Ω π r ∧ r.HardHead Alpha ∧
       Value.HardHead.InnerNoHard Alpha r := by
   cases Ω with
-  | mk bindings =>
+  | mk elems =>
       unfold Env.hardCount at hpos
-      induction bindings with
+      induction elems with
       | nil =>
           simp at hpos
-      | cons p ps ih =>
-          simp only [List.map_cons, List.sum_cons] at hpos
-          by_cases hp : 0 < p.2.hardCount Alpha
-          · obtain ⟨Q, r, hr, hh, hf⟩ :=
-              Value.hardCount_pos_ready_read hp
-            exact ⟨⟨0, Q⟩, r,
-              EnvRead.base (by simp [Env.lookup]) hr, hh, hf⟩
-          · have hp0 : p.2.hardCount Alpha = 0 :=
-              Nat.eq_zero_of_not_pos hp
-            simp [hp0] at hpos
-            obtain ⟨π, r, hr, hh, hf⟩ := ih hpos
-            exact ⟨⟨π.pos + 1, π.projs⟩, r, by
+      | cons e rest ih =>
+          cases e with
+          | frame =>
+              obtain ⟨π, r, hr, hh, hf⟩ := ih (by simpa using hpos)
+              refine ⟨π, r, ?_, hh, hf⟩
               cases hr with
               | base hlook hread =>
-                  exact EnvRead.base (by
-                    simpa [Env.lookup] using hlook) hread,
-              hh, hf⟩
+                  exact EnvRead.base (by simpa using hlook) hread
+          | binding b v =>
+              simp only [Env.bindings_cons_binding, List.map_cons,
+                List.sum_cons] at hpos
+              by_cases hp : 0 < v.hardCount Alpha
+              · obtain ⟨Q, r, hr, hh, hf⟩ :=
+                  Value.hardCount_pos_ready_read hp
+                exact ⟨⟨0, Q⟩, r,
+                  EnvRead.base (by simp [Env.lookup]) hr, hh, hf⟩
+              · have hp0 : v.hardCount Alpha = 0 :=
+                  Nat.eq_zero_of_not_pos hp
+                simp [hp0] at hpos
+                obtain ⟨π, r, hr, hh, hf⟩ := ih hpos
+                exact ⟨⟨π.pos + 1, π.projs⟩, r, by
+                  cases hr with
+                  | base hlook hread =>
+                      exact EnvRead.base (by
+                        simpa [Env.lookup] using hlook) hread,
+                  hh, hf⟩
 
 private theorem Env.ReorgInvariant.pending_mutLoan_borrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -283,7 +290,7 @@ private theorem Env.ReorgInvariant.pending_mutLoan_borrow {Δ : TyVarCtx}
         Path.IsPrefix (π_b ++ [PathElem.deref]) π_l) ∧
       α₀ ∈ Alpha := by
   obtain ⟨π_b, β₀, β, τ_p, v, hborrow, hrelated⟩ :=
-    hinv.2.2.2.2.2.1.mlToMb hloan
+    hinv.wellFormed.mlToMb hloan
   have hfixed : β₀ = α₀ := hrelated.1.symm
   subst β₀
   have hα₀ : α₀ ∈ Alpha := by
@@ -291,14 +298,14 @@ private theorem Env.ReorgInvariant.pending_mutLoan_borrow {Δ : TyVarCtx}
     · exact hα₀
     · by_contra hα₀
       have hvalid :=
-        hinv.2.2.2.1.read hloan
+        hinv.allValid.read hloan
       have hα₀Live : BC.LftLive (Γ.killSet Alpha) α₀ :=
         ⟨hvalid.1, hα₀⟩
       have hle :=
-        (Env.wellFormed_read_at hinv.2.2.2.2.2.1.bindingsWf hloan).1
+        (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan).1
       have hαLive : BC.LftLive (Γ.killSet Alpha) α :=
         (BC.IsEndableLftGroup.killSet_wellFormed
-          hinv.2.1 hinv.1).2 α₀ α hα₀Live hle
+          hinv.group hinv.lftCtxWf).2 α₀ α hα₀Live hle
       exact hαLive.2 hα
   exact ⟨π_b, β, τ_p, v, hborrow,
     EnvRead.mutLoan_disjoint_or_inside hloan hborrow, hα₀⟩
@@ -593,7 +600,7 @@ private theorem endable_live_childSources {Δ : TyVarCtx}
           exact Or.inl ⟨∅, _, .refl rfl,
             BC.TypeDecl.fieldTypes_endable hD hmemT hlenα hend.1
               (fun hg _ _ => BC.TyVarForget.tyArg
-                (hD T hmemT).1.2.2.2.2.1 hlenτ (hend.2.2 hg))
+                (hD.1 T hmemT).1.2.2.2.2.1 hlenτ (hend.2.2 hg))
               (fun _ => BC.Values.EndableSel.tyArg hend.2.1) n
               (List.getElem_mem hk),
             BC.TypeDecl.fieldTypes_allLive hlive.1 hlive.2 n
@@ -954,8 +961,8 @@ private theorem BCValueDeepSources_of_subtype {Δ : TyVarCtx}
       exact BCValueEndableSource_mono hD
         (BC.TypeDecl.fieldTypes_wellFormed hD hwfS k hk)
         (BC.TypeDecl.fieldTypes_subtype (Α := ∅)
-          (hD T hmemT).1 (hD T hmemT).2.2.1
-          (hD T hmemT).2.1 hok hlenα hlft hlenτ hargs k hk)
+          (hD.1 T hmemT).1 (hD.1 T hmemT).2.2.1
+          (hD.1 T hmemT).2.1 hok hlenα hlft hlenτ hargs k hk)
         (hcs n k hk')
   case cons =>
       intro Γ₀ Α₀ source target T n αs αs' τs τs' υs υs' hsource htarget
@@ -1246,15 +1253,15 @@ private theorem Env.ReorgInvariant.mutBorrow_current_pending {Δ : TyVarCtx}
       right
       simp only [BC.LftMem]
       have htargetWf :=
-        Env.wellFormed_read_at hinv.2.2.2.2.2.1.bindingsWf hread
+        Env.wellFormed_read_at hinv.wellFormed.bindingsWf hread
       have htargetValid :=
-        hinv.2.2.2.1.read hread
+        hinv.allValid.read hread
       by_contra hβ
       have hβLive : BC.LftLive (Γ.killSet Alpha) β :=
         ⟨htargetValid.2.1, hβ⟩
       have hα₀Live :=
         (BC.IsEndableLftGroup.killSet_wellFormed
-          hinv.2.1 hinv.1).2 β α₀
+          hinv.group hinv.lftCtxWf).2 β α₀
           hβLive htargetWf.1
       exact hα₀Live.2 hα₀
 
@@ -1389,7 +1396,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 (by simpa [Value.toBC] using hforget.toBC)
             have hsub :=
               BCValueEndableSource_pending_mutBorrow
-                hinv.1 hinv.2.1 hpending
+                hinv.lftCtxWf hinv.group hpending
                 (by simpa only [Value.toBC] using hwf.toBC) hsource
             exact ⟨current.toBC, ToBC.total (v := current)
               (Value.WellFormed.consIndexed _ hwf.2.2.1), hsub⟩
@@ -1401,7 +1408,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
               simpa [Value.toBC] using hsource
             have hsub :=
               BCValueEndableSource_pending_mutBorrow
-                hinv.1 hinv.2.1 hpending
+                hinv.lftCtxWf hinv.group hpending
                 (by simpa only [Value.toBC] using hwf.toBC) hsource'
             exact ⟨current.toBC, ToBC.total (v := current)
               (Value.WellFormed.consIndexed _ hwf.2.2.1), hsub⟩
@@ -1434,7 +1441,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                       (by simpa [Value.toBC] using hforget.toBC)
                   simpa [BCValueChildSources] using
                     BCValueEndableSource_childSources
-                      hinv.2.2.2.2.2.1.declsWf
+                      hinv.wellFormed.declsWf
                       (by simpa only [Value.toBC] using hwf.toBC) hwhole
               | false =>
                   /- `ToBc-MutLoan-Hidden`: BC sees the future view itself. -/
@@ -1451,13 +1458,13 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                     simpa [Value.toBC] using hsource
                   simpa [BCValueChildSources] using
                     BCValueEndableSource_childSources
-                      hinv.2.2.2.2.2.1.declsWf
+                      hinv.wellFormed.declsWf
                       (by simpa only [Value.toBC] using hwf.toBC) hwhole
               | false =>
                   simpa [Value.toBC] using hsource
-        exact BCValueEndableSource_mono hinv.2.2.2.2.2.1.declsWf
+        exact BCValueEndableSource_mono hinv.wellFormed.declsWf
           hwf.2.2.2.1
-          (hwf.2.2.1.baseToLatest hinv.2.2.2.2.2.1.declsWf
+          (hwf.2.2.1.baseToLatest hinv.wellFormed.declsWf
             hwf.2.2.2.1) hlatest
   | var hvalue hP hinner ih =>
       subst_vars
@@ -1470,7 +1477,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
           (fun γ hmem => by
             change γ ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
             exact hmem.1)
-          hwfInner hfrozen hinv.2.1)
+          hwfInner hfrozen hinv.group)
   | derefBox hvalue hP hinner ih =>
       subst_vars
       have henv' := henv.append
@@ -1493,7 +1500,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
             subst_vars
             exact .source rfl (by
               simpa [Value.toBC, BCValueChildSources] using
-                BCValueEndableSource_childSources hinv.2.2.2.2.2.1.declsWf
+                BCValueEndableSource_childSources hinv.wellFormed.declsWf
                    (by simpa only [Value.toBC] using hwf.toBC) hsource)
   | @derefMutBorrow v target k α₀ α τ_p current
       projs Pi hvalue hP hinner ih =>
@@ -1525,7 +1532,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
               simpa [Value.toBC] using hsource
             exact .source rfl
               (BCValueEndableSource_mutBorrow_current
-                hinv.2.2.2.2.2.1.declsWf
+                hinv.wellFormed.declsWf
                 (by simpa only [Value.toBC] using hwf.toBC) hwhole)
   | @cyclicMutBorrow v target v_c k β σ_p σ_c projs Pi
       hvalue hP hinner ih =>
@@ -1558,11 +1565,11 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
         | source heq hsource =>
             subst_vars
             exact BCValueEndableSource_mutBorrow_current
-              hinv.2.2.2.2.2.1.declsWf
+              hinv.wellFormed.declsWf
               (by simpa only [Value.toBC] using hwf.toBC)
               (by simpa [Value.toBC] using hsource)
       exact ih henv' hwf.2.2.2.1 hvalid.2.2.2
-        (Value.EndableEvidence.of_hasType hinv.2.2.2.2.2.1.declsWf
+        (Value.EndableEvidence.of_hasType hinv.wellFormed.declsWf
           hwf.2.2.2.1 hwf.2.2.1 (BC.Subtype.refl rfl) hcurrentSource)
         hshape
   | deadMutBorrow hvalue hP hinner ih =>
@@ -1608,7 +1615,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
             subst_vars
             exact .source rfl (by
               simpa [Value.toBC, BCValueChildSources] using
-                BCValueEndableSource_childSources hinv.2.2.2.2.2.1.declsWf
+                BCValueEndableSource_childSources hinv.wellFormed.declsWf
                    (by simpa only [Value.toBC] using hwf.toBC) hsource)
   | bot hvalue hP hinner ih =>
       subst_vars
@@ -1642,7 +1649,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
             | true =>
                 simpa [Value.toBC, BCValueChildSources] using
                   BCValueEndableSource_childSources
-                    hinv.2.2.2.2.2.1.declsWf
+                    hinv.wellFormed.declsWf
                     (by simpa only [Value.toBC] using hwf.toBC) hsource
             | false =>
                 simpa only [Value.toBC] using hsource
@@ -1684,7 +1691,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
             exact .source rfl
               (by
                 have hs :=
-                  BCValueEndableSource_childSources hinv.2.2.2.2.2.1.declsWf
+                  BCValueEndableSource_childSources hinv.wellFormed.declsWf
                      (by simpa only [Value.toBC] using hwf.toBC) hsourceTuple
                 simp only [Value.toBC, BCValueChildSources] at hs
                 have hcomponentSource :=
@@ -1732,11 +1739,11 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 simp only [BC.Value.Endable] at hendBC
                 have hendField :=
                   BC.TypeDecl.fieldTypes_endable
-                    hinv.2.2.2.2.2.1.declsWf hmemT hlenβ
+                    hinv.wellFormed.declsWf hmemT hlenβ
                     hendBC.1
                     (fun hg _ _ =>
                       BC.TyVarForget.tyArg
-                        (hinv.2.2.2.2.2.1.declsWf T hmemT).1.2.2.2.2.1
+                        (hinv.wellFormed.declsWf.1 T hmemT).1.2.2.2.2.1
                         hlenτ (hendBC.2.2 hg))
                     (fun _ => BC.Values.EndableSel.tyArg hendBC.2.1)
                     n (List.getElem_mem hiField)
@@ -1746,7 +1753,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                     (BC.Values.AllValidLifetimes.of_forall hvalid.2.1) n
                     (List.getElem_mem hiField)
                 exact Value.EndableEvidence.of_hasType
-                  hinv.2.2.2.2.2.1.declsWf hwfComponent htype
+                  hinv.wellFormed.declsWf hwfComponent htype
                   (.refl rfl)
                   (Or.inl ⟨∅, _, .refl rfl, hendField, hliveField⟩)
             | true =>
@@ -1777,7 +1784,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
               subst hcons
               simp only [Value.toBC] at hsourceAdt
               have hs :=
-                BCValueEndableSource_childSources hinv.2.2.2.2.2.1.declsWf
+                BCValueEndableSource_childSources hinv.wellFormed.declsWf
                   (by simpa only [Value.toBC] using hwf.toBC) hsourceAdt
               simp only [BCValueChildSources] at hs
               have hcomponentSource :=
@@ -1793,21 +1800,30 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                     simp only [Value.toBC] at hsourceAdt
                     simpa only [hget] using
                       BCValueEndableSource_foldedAdt_field
-                        hinv.2.2.2.2.2.1.declsWf hwf rfl hi hsourceAdt
+                        hinv.wellFormed.declsWf hwf rfl hi hsourceAdt
                 | true => exact hunfold n rfl rfl
 
-/-- **The endable evidence available at any environment read.**
+/-- **The endable evidence available at a read of the current frame.**
 
     A read starts at a binding: a named one is `Endable` (`Env.ReorgInvariant`'s
-    conjunct 3), an anonymous one is `Forgettable` (conjunct 7). Both are
+    conjunct 3), an anonymous one is `Forgettable` (conjunct 8). Both are
     `Value.EndableEvidence`, which `read_endableTarget` then carries down to the
-    read target. -/
+    read target.
+
+    Conjunct 3 is the reference's `endable(D, Δ, Γ, Α, Ω)`
+    (`doc/Proofs/llbca.typ`, § Reorganizations), which sees the named bindings of
+    the current frame only — hence `hcur`. This costs nothing: every read this
+    phase has to give back mentions a concrete lifetime of `Α`, and by the frame
+    dichotomy (`Env.lt_curFrame_of_envRead_mutBorrow`) such a read is in the
+    current frame. Conjunct 8, `Env.AnonDroppable`, is a whole-environment
+    invariant and needs no such restriction. -/
 private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     {π : Path} {target : Value} {ℓ : LoanId}
     (htarget : EnvRead Ω π target)
+    (hcur : π.pos < Ω.curFrame.bindings.length)
     (hshape : EndableTargetShape ℓ target) :
     EndableTargetFact D Δ Γ Alpha ℓ target := by
   cases htarget with
@@ -1816,12 +1832,15 @@ private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
         Option.map_eq_some_iff.mp hlook
       have hmem : binding ∈ Ω.bindings :=
         List.mem_of_getElem? hget
+      have hmemCur : binding ∈ Ω.curFrame.bindings :=
+        List.mem_of_getElem?
+          (by rw [Env.curFrame_bindings_getElem? hcur]; exact hget)
       have hrootRead : EnvRead Ω ⟨π.pos, []⟩ root :=
         EnvRead.base hlook (Read.base rfl rfl)
       have hrootWf :=
-        Env.wellFormed_read_at hinv.2.2.2.2.2.1.bindingsWf hrootRead
+        Env.wellFormed_read_at hinv.wellFormed.bindingsWf hrootRead
       have hrootValid :=
-        hinv.2.2.2.1.read hrootRead
+        hinv.allValid.read hrootRead
       have hevidence :
           root.EndableEvidence D Δ Γ Alpha := by
         obtain ⟨binder, root'⟩ := binding
@@ -1831,14 +1850,11 @@ private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
         | mk binder ty =>
             cases binder with
             | named x =>
-                exact .endable rfl
-                  (by
-                    simpa [Endable] using
-                      hinv.2.2.1 (⟨.named x, ty⟩, root) hmem)
+                exact .endable rfl (hinv.endable hmemCur)
             | anon =>
                 have hanon :
                     Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω :=
-                  hinv.2.2.2.2.2.2
+                  hinv.anonDroppable
                 exact .forgettable rfl
                   (hanon (b := ⟨.anon, ty⟩) (v := root) hmem rfl)
       exact hinv.read_endableTarget hrootRead hrootWf hrootValid
@@ -1874,6 +1890,8 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
     HasType D Δ (Γ.killSet Alpha) ∅ v τ_f := by
   have htarget :=
     hinv.envRead_endableTargetFact hread
+      (Env.lt_curFrame_of_envRead_mutBorrow hinv.group hinv.outerFrozen
+        hread hα₀)
       (Or.inl ⟨α₀, α, τ_p, v, rfl⟩)
   have hpromise :
       HasType D Δ (Γ.killSet Alpha) ∅ v τ_p := by
@@ -1887,9 +1905,9 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
     · simp at heq
   obtain ⟨π'_b, α'₀, α', τ'_p, current',
       hborrow', hfixed, hrelated⟩ :=
-    hinv.2.2.2.2.2.1.mlToMb hloan
+    hinv.wellFormed.mlToMb hloan
   have hpath :=
-    hinv.2.2.2.2.2.1.mbUnique hread hborrow'
+    hinv.wellFormed.mbUnique hread hborrow'
   subst π'_b
   have hvalue := EnvRead.det hread hborrow'
   injection hvalue
@@ -1980,17 +1998,17 @@ private theorem Env.ReorgInvariant.exists_hardReady {Δ : TyVarCtx}
         exact .virtualMutLoan hread hfixed hinner
     | @virtualMutLoanCurrent α'₀ α' v' τ'_f τs' hr hcurrent =>
         subst hr
-        have hvalid := hinv.2.2.2.1.read hread
+        have hvalid := hinv.allValid.read hread
         have hfixed : α'₀ ∈ Alpha := by
           by_contra hnot
           have hlive : BC.LftLive (Γ.killSet Alpha) α'₀ :=
             ⟨hvalid.1, hnot⟩
           have hle :=
             (Env.wellFormed_read_at
-              hinv.2.2.2.2.2.1.bindingsWf hread).2.1
+              hinv.wellFormed.bindingsWf hread).2.1
           have hlive' :=
             (BC.IsEndableLftGroup.killSet_wellFormed
-              hinv.2.1 hinv.1).2 α'₀ α' hlive hle
+              hinv.group hinv.lftCtxWf).2 α'₀ α' hlive hle
           exact hlive'.2 hcurrent
         exact .virtualMutLoan hread hfixed hinner
     | @shrBorrow ℓ' P' α'₀ τ'₀ α' τ' hr hfixed =>
@@ -2041,7 +2059,7 @@ private theorem Env.HardReady.perform {Δ : TyVarCtx}
       have hstep : DirectSimpleEnd (Γ.killSet Alpha) Alpha Ω Ω' :=
         .cyclicMutLoan hread hmem hdead hwrite
       obtain ⟨hinv', hnosb'⟩ := hinv.preserve_simple hnosb hstep
-      obtain ⟨Ω_r, hto, hend⟩ := hinv.2.2.2.2.1
+      obtain ⟨Ω_r, hto, hend⟩ := hinv.bcEnd
       rw [← hto] at hend
       refine ⟨Ω', ReorgEnd.single hstep.toDirect, hinv', hnosb', ?_,
         hstep.endTarget hend⟩

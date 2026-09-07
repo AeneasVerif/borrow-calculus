@@ -224,8 +224,9 @@
 #let dconsfield(decl, n, k) = $#dcons(decl, n).#kw("fields")#box[$bracket.l #k bracket.r$]$
 
 /// The declared field types of the nth constructor of a type declaration,
-/// instantiated at the given lifetime and type arguments.
-#let dfieldtypes(decl, n, l, t) = $#kw("field_types")\(#decl, #n, #l, #t\)$
+/// instantiated at the given lifetime and type arguments:
+/// T_d.field_types n ⃗α? ⃗τ
+#let dfieldtypes(decl, n, l, t) = $#decl.#kw("field_types") thin #n thin #l thin #t$
 
 // ── Total declaration lookups ───────────────────────────────────────────────
 //
@@ -258,7 +259,7 @@
 
 /// The declared field types of the nth constructor of the declaration of T in
 /// 𝒟, instantiated at the given lifetime and type arguments.
-#let ddfieldtypes(dctx, adt, n, l, t) = $#kw("field_types")\(#dctx, #adt, #n, #l, #t\)$
+#let ddfieldtypes(dctx, adt, n, l, t) = $#adt.#math.attach($#kw("field_types")$, tr: dctx) thin #n thin #l thin #t$
 
 /// Boolean disjunction of two `inside` flags.
 #let borelse(a, b) = $#a or #b$
@@ -280,8 +281,8 @@
 #let ddlftvariance(dctx, adt, i) = $#ddat(dctx, adt, "lifetimes", i).#kw("variance")$
 #let ddtyvariance(dctx, adt, j) = $#ddat(dctx, adt, "typeVars", j).#kw("variance")$
 
-/// Δ_{T_d}: the type-variable context bound by a declaration
-#let dtyvarctx(decl) = $Delta_#decl$
+/// Δ(T_d): the type-variable context bound by a declaration
+#let dtyvarctx(decl) = $Delta(#decl)$
 
 /// wf_variance(𝒟, shared, polarity, T_d, τ)
 #let pwfvariance(dctx, shared, polar, decl, t) = $#box[#raw("wf_variance")$(#dctx, #shared, #polar, #decl, #t)$]$
@@ -292,43 +293,74 @@
 /// wf_decl(𝒟, T_d): T_d is a well-formed type declaration
 #let pwfdecl(dctx, decl) = $#box[#raw("wf_decl")$(#dctx, #decl)$]$
 
-// ── Statements (s) ──────────────────────────────────────────────────────────
-// s ::= ...
+// ── Statements (s) and blocks (block) ───────────────────────────────────────────
+// s ::= ...   block ::= ...
 
-/// Sequence (cons): s₁ ; s₂
-#let eseq(s1, s2) = $#s1 ; #s2$
+#let sblock = $b l o c k$
 
 /// Assignment: p := rv
 #let eassign(p, rv) = $#p := #rv$
 
-/// Conditional: if op then s₁ else s₂
-#let eite(op, s1, s2) = $#kw("if") #op #kw("then") #s1 #kw("else") #s2$
+/// Abort: stop the execution of the program
+#let eabort = kw("abort")
 
-/// Case analysis: match p with C⃗ → s⃗
-#let ematch(p, cases) = $#kw("match") #p #kw("with") #cases$
+/// Free a box: free p
+#let efree(p) = $#kw("free") thin #p$
 
-/// Integer switch: switch p with n⃗ → s⃗
-#let eswitch(p, cases) = $#kw("switch") #p #kw("with") #cases$
-
-/// Drop: drop p
-#let edrop(p) = $#kw("drop") #p$
+/// Function call: p := f⟨α⃗, τ⃗⟩(op⃗)
+#let ecall(p, f, l, t, ops) = $#p := #f chevron.l #l, #t chevron.r (#ops)$
 
 /// Function exit
 #let ereturn = kw("return")
 
-/// Unrecoverable error
-#let epanic = kw("panic")
+/// Break out of the n-th enclosing loop: break n
+#let ebreak(n) = $#kw("break") thin #n$
 
-/// Loop: loop s
-#let eloop(s) = $#kw("loop") #s$
+/// Continue the n-th enclosing loop: continue n
+#let econtinue(n) = $#kw("continue") thin #n$
 
-/// Break to outer loop: break i
-#let ebreak(i) = $#kw("break") #i$
+/// No-op
+#let enop = kw("nop")
 
-/// Continue to outer loop: continue i
-#let econtinue(i) = $#kw("continue") #i$
+/// Integer switch (includes if-then-else): switch op { branches fallback }
+#let eswitch(op, branches, fallback) = $#kw("switch") thin #op thin
+  \{ #branches thin #fallback \}$
 
-// Function call: use $p := f(#ov($#kop$))$ in math mode
+/// Case analysis: match p { branches fallback }
+#let ematch(p, branches, fallback) = $#kw("match") thin #p thin
+  \{ #branches thin #fallback \}$
+
+/// Loop: loop { b }
+#let eloop(b) = $#kw("loop") thin \{ #b \}$
+
+/// Empty block
+#let bnil = $bracket.l bracket.r$
+
+/// Block sequence (cons): s :: b
+#let bcons(s, b) = $#s :: #b$
+
+// ── Statement evaluation results (r) and outcomes ───────────────────────────
+
+/// Successful evaluation
+#let runit = $()$
+
+/// Return result
+#let rreturn = kw("return")
+
+/// Break result: break n
+#let rbreak(n) = $#kw("break") thin #n$
+
+/// Continue result: continue n
+#let rcontinue(n) = $#kw("continue") thin #n$
+
+/// The abort outcome: it carries no state
+#let oabort = kw("abort")
+
+/// An outcome carrying a state: (r, Γ, Ω)
+#let ostate(r, g, o) = $(#r, #g, #o)$
+
+/// lift(o): the outcome o seen from outside one loop level (partial)
+#let olift(o) = $#kw("lift") thin #o$
 
 // ── Rvalues (rv) ────────────────────────────────────────────────────────────
 // rv ::= ...
@@ -537,6 +569,10 @@
 /// Subtyping on environments: 𝒟, Δ, Γ ⊢ Ω ≤ Ω'
 #let jsubenv(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega <= #omega2$
 
+/// Auxiliary environment-subtyping function carrying the ambient loan set:
+/// sub_env(𝒟, Δ, Γ, Λ, Ω, Ω')
+#let psubenvaux(dctx, delta, gamma, lambda, omega, omega2) = $#box[#raw("sub_env")$(#dctx, #delta, #gamma, #lambda, #omega, #omega2)$]$
+
 // ── Lean-generated document compatibility ──────────────────────────────────
 #let nil = $bracket.l bracket.r$
 
@@ -632,12 +668,33 @@
 #let pclosedcycles(x) = $#kw("closed_cycles") (#x)$
 
 #let fsetunion(a, b) = $#a union #b$
+#let fsetsingleton(x) = ${#x}$
 
 #let fsetinsert(x, s) = $#s union {#x}$
 
 #let jplaceval(g, o, pi, ty, projs, k, ty2, path) = $#g, #o, #pi tack.r #ty [#projs] =>^#k #ty2, #path$
 
 #let jouterloans(o, a, pi, v, projs, a2, pi2) = $#o, #a, #pi tack.r #v [#projs] arrow.b.double #a2, #pi2$
+
+// ── LLBCα stack frames ──────────────────────────────────────────────────────
+
+/// The stack-frame delimiter of an LLBCα environment
+#let eframe = kw("Frame")
+
+/// A binding element of an LLBCα environment: b ↦ v
+#let ebinding(b, v) = $#b |-> #v$
+
+/// Push a frame on an LLBCα environment
+#let epushframe(o) = $#kw("Frame"), #o$
+
+/// Ω_cur: the part of an LLBCα environment before its first frame
+#let ecurframe(o) = $#o.#kw("currentFrame")$
+
+/// Ω_out: the part of an LLBCα environment after its first frame
+#let eoutframes(o) = $#math.attach(o, br: kw("out"))$
+
+/// frozen_lifetimes(Γ, x): every lifetime of x is empty or frozen in Γ
+#let pfrozenlfts(g, x) = $#box[#raw("frozen_lifetimes")$(#g, #x)$]$
 
 #let efresh(o, l) = $#l in.not #o$
 
@@ -717,6 +774,9 @@
 
 #let efindpos(o, x) = $#kw("pos")\(#o, #x\)$
 
+/// pos(Ω_cur, x): resolve a variable name in the current frame only
+#let ecurfindpos(o, x) = $#kw("pos")\(#ecurframe($#o$), #x\)$
+
 #let tpath(pos, projs) = $\(#pos, #projs\)$
 
 #let lconstr(a, b) = $#a <= #b$
@@ -786,7 +846,43 @@
 
 #let jevalrv(dctx, delta, g, o, rv, ty, o2) = $#dctx, #delta, #g, #o tack.r #rv arrow.b.double #ty, #o2$
 
-#let jevalstmt(dctx, delta, g, o, s, o2) = $#dctx, #delta, #g, #o tack.r #s arrow.b.double #o2$
+#let jevalstmt(dctx, delta, g, o, s, out) = $#dctx, #delta, #g, #o tack.r #s arrow.b.double #out$
+
+/// Block evaluation: 𝒟, Δ, Γ, Ω ⊢ b ⇓ Out
+#let jevalblock(dctx, delta, g, o, b, out) = $#dctx, #delta, #g, #o tack.r #b arrow.b.double #out$
+
+/// Successful borrow-checking of a function declaration: 𝒟 ⊢ f_d ✓
+#let jborrowchecks(dctx, fd) = $#dctx tack.r #fd thin checkmark$
+
+/// The reserved name of the output variable of a function
+#let xout = kw("@out")
+
+/// Γ_(f_d): the lifetime context a function body is checked under
+#let dlftctx(fd) = $Gamma_(#fd)$
+
+/// Ω_(f_d): the environment a function body starts from
+#let denv(fd) = $Omega_(#fd)$
+
+/// wf_fun_decl(𝒟, f_d): f_d is a well-formed function declaration
+#let pwffundecl(dctx, decl) = $#box[#raw("wf_fun_decl")$(#dctx, #decl)$]$
+
+/// Lifetime context inclusion: Γ ≤ Γ'
+#let jlftctxle(g, g2) = $#g <= #g2$
+
+/// Lookup of a *function* declaration (partial): 𝒟[f] = f_d
+#let dlookupfun(dctx, f, fd) = $#dctx [#f] = #fd$
+
+/// σ(τ): instantiate the binders of a function declaration in a type
+#let tsubstfun(fd, l, t, tau) = $sigma_(#fd) \(#tau\)$
+
+/// σ(α): instantiate a lifetime bound by a function declaration
+#let lsubstfun(fd, l, alpha) = $sigma_(#fd) \(#alpha\)$
+
+/// f_d.move[j]
+#let dmoveclause(fd, j) = dat(fd, "move", j)
+
+/// f_d.forget[j]
+#let dforgetclause(fd, j) = dat(fd, "forget", j)
 
 
 

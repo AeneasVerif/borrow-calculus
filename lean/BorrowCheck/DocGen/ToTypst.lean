@@ -1,5 +1,8 @@
 import BorrowCheck.DocGen.Attr
 import Lean
+-- `Set.ofPred` (the set-builder `{x | p x}`) is matched by name below; the
+-- statement rules build their outcome sets with it.
+import Mathlib.Data.Set.Basic
 
 /-!
 # Rendering annotated judgements to typst
@@ -355,6 +358,18 @@ partial def ppTypst (e : Expr) : TypstM String := do
     if fn == ``Insert.insert then
       let expl ← explicitArgs fn args
       return s!"#fsetinsert(${← ppArg expl[0]!}$, ${← ppArg expl[1]!}$)"
+    -- Singleton sets `{x}`: another typeclass projection, which the generic
+    -- structure-projection case below would otherwise turn into
+    -- `instance.singleton`. The outcome sets of the statement rules are built
+    -- from these.
+    if fn == ``Singleton.singleton then
+      let expl ← explicitArgs fn args
+      return s!"#fsetsingleton(${← ppArg expl[0]!}$)"
+    -- Set-builder `{x | p x}`: open the predicate's binder and render the body.
+    if fn == ``Set.ofPred && args.size ≥ 2 && args[args.size - 1]!.isLambda then
+      return ← lambdaBoundedTelescope args[args.size - 1]! 1 fun xs body => do
+        let name := translateName (← xs[0]!.fvarId!.getDecl).userName
+        return "{" ++ name ++ " | " ++ (← ppTypst body) ++ "}"
     -- Structure projections: `s.field`.
     if let some pinfo := (← getEnv).getProjectionFnInfo? fn then
       if pinfo.numParams < args.size then

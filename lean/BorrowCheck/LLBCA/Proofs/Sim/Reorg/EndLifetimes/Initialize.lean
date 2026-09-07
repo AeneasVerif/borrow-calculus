@@ -31,29 +31,25 @@ private theorem bindingsToBC_mem_named
                 simp only [List.mem_cons]
                 exact Or.inr (ih hmem)
 
+/-- BC's endability of `Ω.toBC` carries back to LLBCα.
+
+    BC sees the current frame only, and so does `endable(D, Δ, Γ, Α, Ω)`
+    (`doc/Proofs/llbca.typ`, § Reorganizations), so the two match binding for
+    binding. -/
 private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hgroup : BC.IsEndableLftGroup Γ Alpha)
     (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC) :
     Endable D Δ Γ Alpha Ω := by
-  intro p hp
-  cases p with
-  | mk b v =>
-      cases b with
-      | mk binder ty =>
-          cases binder with
-          | named x =>
-              have hvalueEnd :
-                  v.toBC.Endable D Δ.toBC Γ Alpha :=
-                hall (x, v.toBC)
-                  (bindingsToBC_mem_named hp)
-              have hvalueWf := hwf.bindingsWf (⟨.named x, ty⟩, v) hp
-              exact Value.Endable.of_toBC
-                (ToBC.total (Value.WellFormed.consIndexed _ hvalueWf))
-                Set.Subset.rfl hvalueWf hgroup hvalueEnd
-          | anon =>
-              trivial
+  intro x ty v hp
+  have hvalueEnd : v.toBC.Endable D Δ.toBC Γ Alpha :=
+    hall (x, v.toBC) (bindingsToBC_mem_named hp)
+  have hvalueWf := hwf.bindingsWf (⟨.named x, ty⟩, v)
+    (Env.mem_bindings_of_mem_curFrame hp)
+  exact Value.Endable.of_toBC
+    (ToBC.total (Value.WellFormed.consIndexed _ hvalueWf))
+    Set.Subset.rfl hvalueWf hgroup hvalueEnd
 
 private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {allowDead : Bool} {Ω : Env}
@@ -119,7 +115,7 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     (hend : BC.Env.EndLifetimes D Alpha Ω.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
-    simpa [Env.consAnonList] using hinv.1.1
+    simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
   have hfrozenSubset :
       Γ.frozen ⊆ (Γ.killSet Alpha).frozen := by
     intro β hβ
@@ -170,9 +166,11 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
         (BC.Ctx.Le.killSet_self Γ Alpha).lftLe hc.2.2⟩
     · intro β hβ
       exact BC.LftDead.mem (fun hlive => hβ hlive.1)
+  have hclosed : Env.ClosedCycles Ω := hinv.closedCycles
   exact ⟨hwf.lftWf, hgroup,
     Env.SimInvariant.endable_of_toBC hwf hgroup hall,
     hwf.allLive,
+    hinv.core.outerFrozen,
     ⟨Ω.toBC, rfl, hend⟩,
     /- `Env.ReorgInvariant` asks for the *permissive* mode: `ReorgEnd-SharedLoan`
        retargets a shared loan of a dead lifetime while preserving its
@@ -192,7 +190,18 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
         exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
       hwf.toWellFormed.mono_allowDead,
     Env.AnonDroppable.mono
-      (BC.Ctx.Le.killSet_self Γ Alpha) hinv.1.2⟩
+      (BC.Ctx.Le.killSet_self Γ Alpha) hinv.core.anonDroppable,
+    /- **Phase entry: `Env.ClosedCycles` puts the pair in the same binding.**
+       `closed_cycles(Ω)` produces a matching cyclic mutable borrow whose path,
+       extended by `cycle`, is a prefix of the loan's; `Path.IsPrefix` requires
+       equal binding positions, and UNICITY of cyclic mutable borrows identifies
+       that borrow with the given one. Same position, a fortiori same frame. -/
+    fun {π_l π_b _ _ _ _ _ _ _ _ _} hloan hborrow => by
+      obtain ⟨π_b₀, _, _, _, _, hborrow₀, hprefix⟩ := hclosed hloan
+      have hpath : π_b₀ = π_b :=
+        hwf.toWellFormed.cmbUnique hborrow hborrow₀
+      have hpos : π_b.pos = π_l.pos := hpath ▸ hprefix.1
+      rw [hpos]⟩
 
 end BorrowCheck.LLBCA
 

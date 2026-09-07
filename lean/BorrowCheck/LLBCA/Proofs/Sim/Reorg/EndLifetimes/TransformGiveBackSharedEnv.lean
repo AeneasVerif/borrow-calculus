@@ -103,10 +103,8 @@ theorem Env.wellFormed_read_of_bindings {Δ : TyVarCtx}
     ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true := by
   cases hread with
   | base hlook hinner =>
-      obtain ⟨p, hp, hv⟩ :=
-        Option.map_eq_some_iff.mp hlook
-      have hroot := hwf p (List.mem_of_getElem? hp)
-      rw [hv] at hroot
+      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+      have hroot := hwf (b_mem, _) h_mem
       exact hroot.read hinner
 
 theorem EnvWrite.sharedLoanTarget_outside {Δ : TyVarCtx}

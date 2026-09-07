@@ -446,11 +446,8 @@ theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {
   rw [← hto.toBC_eq]
   cases hread with
   | base hlook hinner =>
-      obtain ⟨p, hp, hvalue⟩ :=
-        Option.map_eq_some_iff.mp hlook
-      have hroot := hwf.bindingsWf p
-        (List.mem_of_getElem? hp)
-      rw [hvalue] at hroot
+      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+      have hroot := hwf.bindingsWf (b_mem, _) h_mem
       obtain ⟨_, hreadWf⟩ := hroot.read hinner
       exact hreadWf.shared_toBC hwf.declsWf
 

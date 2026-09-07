@@ -746,10 +746,8 @@ theorem envWrite_toBC_noShrDeref
                   subst old_r
                   have htoOld : ToBC root σ := by
                     have hto := ToBC.total (v := root) (by
-                      obtain ⟨q, hq, hqv⟩ :=
-                        Option.map_eq_some_iff.mp hlook
-                      have hqcons := hcons q (List.mem_of_getElem? hq)
-                      rw [hqv] at hqcons
+                      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+                      have hqcons := hcons (b_mem, _) h_mem
                       exact hqcons)
                     rw [htoEq] at hto
                     exact hto
@@ -778,16 +776,20 @@ theorem envWrite_toBC_noShrDeref
                     rw [hget] at hp
                     simpa using hp
                   subst x_r
+                  have hget_lc :
+                      Ω.curFrame.bindings[i_l]? = some b_l := by
+                    rw [Env.curFrame_bindings_getElem?_of_findVarPos hfind_l]
+                    exact hget_l
                   have hupdate :=
                     bindingsToBC_update htoOut.toBC_eq
-                      hfind_l hget_l hfind_r hget_r
-                  change Ω.bindings[i_l]? = some b_l at hget_l
+                      hfind_l hget_lc hfind_r hget_r
                   have hget_r' :
-                      (bindingsToBC Ω.bindings)[i_r]? =
+                      (bindingsToBC Ω.curFrame.bindings)[i_r]? =
                         some (p.var, old_r) := hget_r
-                  unfold Env.toBC Env.update
-                    BC.Env.update
-                  simp only [hget_l, hget_r']
+                  unfold Env.toBC
+                  rw [Env.curFrame_bindings_update Ω i_l out_l hget_lc]
+                  unfold BC.Env.update
+                  simp only [hget_r']
                   exact congrArg BC.Env.mk hupdate
 
 private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
@@ -1518,14 +1520,11 @@ private theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
     simp at hget
   have hpreLength : pre.length = i := by
     simp [pre, List.length_take, Nat.min_eq_left hlt.le]
-  have henv :
-      Ω = ⟨pre ++ (b, old) :: tail⟩ := by
-    cases Ω
-    congr
   have hupdate :
       (Ω.update i out).bindings =
         pre ++ (b, out) :: tail := by
-    rw [henv, ← hpreLength, Env.update_prefix_head]
+    rw [Env.bindings_update Ω i out hget, hsplit, ← hpreLength]
+    simp
   rw [hsplit, hupdate]
   exact hrelation
 
@@ -1588,15 +1587,8 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
               injection hlookup with hvalue
               subst value
               exact ⟨binding, rfl⟩
-          have hb : binding.binder = .named p.var := by
-            rw [Env.findVarPos,
-              List.findIdx?_eq_some_iff_getElem] at hfind
-            obtain ⟨hlt, hnamed, hbefore⟩ := hfind
-            have hentry :=
-              Option.some.inj
-                ((List.getElem?_eq_getElem hlt).symm.trans hget)
-            rw [hentry] at hnamed
-            simpa using hnamed
+          have hb : binding.binder = .named p.var :=
+            Env.binder_of_findVarPos hfind hget
           have hrootRead : EnvRead Ω ⟨i, []⟩ old :=
             EnvRead.base hlook (Read.base rfl rfl)
           have hwfRoot : old.WellFormed D Δ Γ ∅ :=
@@ -1689,15 +1681,8 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
               injection hlookup with hvalue
               subst value
               exact ⟨binding, rfl⟩
-          have hb : binding.binder = .named p.var := by
-            rw [Env.findVarPos,
-              List.findIdx?_eq_some_iff_getElem] at hfind
-            obtain ⟨hlt, hnamed, hbefore⟩ := hfind
-            have hentry :=
-              Option.some.inj
-                ((List.getElem?_eq_getElem hlt).symm.trans hget)
-            rw [hentry] at hnamed
-            simpa using hnamed
+          have hb : binding.binder = .named p.var :=
+            Env.binder_of_findVarPos hfind hget
           have hrootRead : EnvRead Ω ⟨i, []⟩ old :=
             EnvRead.base hlook (Read.base rfl rfl)
           have hwfRoot : old.WellFormed D Δ Γ ∅ :=
@@ -1733,6 +1718,31 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
               hrootSub halOut hwfOut hmutOut hsharedOut
           exact hbindings.wellFormedAndLive hwf.declsWf hwf.mono_allowDead
 
+/-- The `Env.OuterFramesFrozen` counterpart of
+    `Env.AnonDroppable.write_place_shared`: a `.noShrDeref` place resolves its
+    base with `Env.findVarPos`, so it addresses the current frame and the outer
+    frames survive untouched (`doc/Proofs/llbca.typ`, § Environments). -/
+theorem Env.OuterFramesFrozen.write_place_shared
+    {Γ : LftCtx} {Ω Ω' : Env}
+    {p : BC.Place} {v new : Value} {π : Path}
+    (hfrozen : Env.OuterFramesFrozen Γ Ω)
+    (hclosed : Env.ClosedCycles Ω)
+    (hpl : Place Γ Ω p .noShrDeref v π)
+    (hwrite : EnvWrite Ω π new Ω') :
+    Env.OuterFramesFrozen Γ Ω' := by
+  cases hpl with
+  | base hfind hlook hpe =>
+      obtain ⟨Pi, hpath, hread⟩ :=
+        placeEval_shared_read hclosed hpe rfl
+          (EnvRead.base hlook (.base rfl rfl)) (by simp)
+      cases hwrite with
+      | @base old out hlook' hwriteValue hΩ =>
+          subst hΩ
+          simp only [List.nil_append] at hpath
+          obtain ⟨rfl, rfl⟩ := hpath
+          exact hfrozen.update_of_lt
+            (Env.lt_curFrame_length_of_findVarPos hfind)
+
 theorem Env.AnonDroppable.write_place_shared {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {v new : Value} {π : Path}
@@ -1754,19 +1764,11 @@ theorem Env.AnonDroppable.write_place_shared {Δ : TyVarCtx}
           obtain ⟨⟨b, old⟩, hget, hvalue⟩ :=
             Option.map_eq_some_iff.mp hlook
           subst hvalue
-          have hb : b.binder = .named p.var := by
-            rw [Env.findVarPos,
-              List.findIdx?_eq_some_iff_getElem] at hfind
-            obtain ⟨hlt, hnamed, hbefore⟩ := hfind
-            have hentry :=
-              Option.some.inj
-                ((List.getElem?_eq_getElem hlt).symm.trans hget)
-            rw [hentry] at hnamed
-            simpa using hnamed
+          have hb : b.binder = .named p.var :=
+            Env.binder_of_findVarPos hfind hget
           intro b' v' hmem hAnon
           apply hdrop
-          · unfold Env.update at hmem
-            rw [hget] at hmem
+          · rw [Env.bindings_update _ _ _ hget] at hmem
             exact List.mem_of_mem_set_named
               hget hb hmem hAnon
           · exact hAnon

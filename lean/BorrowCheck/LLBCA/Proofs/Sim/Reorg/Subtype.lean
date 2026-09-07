@@ -6,12 +6,6 @@ public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 
 namespace BorrowCheck.LLBCA
 
-theorem Path.disjoint_of_pos_ne {π π' : Path}
-    (h : π.pos ≠ π'.pos) :
-    Path.Disjoint π π' := by
-  exact ⟨fun hprefix => h hprefix.1,
-    fun hprefix => h hprefix.1.symm⟩
-
 private theorem Path.disjoint_of_projs {i : Nat}
     {P Q : PathElems} (h : PathElems.Disjoint P Q) :
     Path.Disjoint ⟨i, P⟩ ⟨i, Q⟩ := by
@@ -437,61 +431,27 @@ private theorem EnvRead.cyclicMutBorrow_contains_of_branches_prefix
             have := Read.det hsuffixRead (Read.base rfl rfl)
             simp at this
 
-private theorem Subtype.forall₂_refl {Δ : TyVarCtx} {Γ : BC.LftCtx} (Λ : Finset LoanId) :
-    ∀ bindings : List (TypedBinder × Value),
-      List.Forall₂
-        (fun p p' => p.1 = p'.1 ∧ Subtype D Δ Γ ∅ Λ p.2 p'.2)
-        bindings bindings
-  | [] => .nil
-  | _ :: bindings =>
-      .cons ⟨rfl, .refl rfl⟩ (Subtype.forall₂_refl Λ bindings)
-
 private theorem EnvSubtype.update {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {i : Nat} {b : TypedBinder} {v out : Value}
     (hget : Ω.bindings[i]? = some (b, v))
     (hsub : Subtype D Δ Γ ∅ Ω.loanSet v out) :
-    EnvSubtype D Δ Γ Ω (Ω.update i out) := by
-  have key : ∀ {bindings : List (TypedBinder × Value)}
-      {i : Nat} {b : TypedBinder} {v out : Value},
-      bindings[i]? = some (b, v) →
-      Subtype D Δ Γ ∅ Ω.loanSet v out →
-      List.Forall₂
-        (fun p p' =>
-          p.1 = p'.1 ∧ Subtype D Δ Γ ∅ Ω.loanSet p.2 p'.2)
-        bindings (bindings.set i (b, out)) := by
-    intro bindings
-    induction bindings with
-    | nil =>
-        intro i
-        simp
-    | cons head tail ih =>
-        intro i b v out hget hsub
-        cases i with
-        | zero =>
-            simp only [List.getElem?_cons_zero,
-              Option.some.injEq] at hget
-            subst head
-            simp only [List.set_cons_zero]
-            exact .cons ⟨rfl, hsub⟩
-              (Subtype.forall₂_refl Ω.loanSet tail)
-        | succ i =>
-            simp only [List.getElem?_cons_succ] at hget
-            simp only [List.set_cons_succ]
-            exact .cons ⟨rfl, .refl rfl⟩ (ih hget hsub)
-  unfold EnvSubtype
-  cases Ω with
-  | mk bindings =>
-      unfold Env.update
-      simp only [hget]
-      exact key hget hsub
+    EnvSubtype D Δ Γ Ω (Ω.update i out) :=
+  EnvSubtypeAux.update Ω.elems Ω.loanSet i b v out hget hsub
+    (fun _ hp => Env.loanSet_subset_of_mem_bindings hp)
 
 theorem Env.update_prefix_head
-    (pre tail : List (TypedBinder × Value))
+    (pre tail : List EnvElem)
     (b : TypedBinder) (v out : Value) :
-    (⟨pre ++ (b, v) :: tail⟩ : Env).update pre.length out =
-      ⟨pre ++ (b, out) :: tail⟩ := by
+    (⟨pre ++ .binding b v :: tail⟩ : Env).update
+        (Env.mk pre).bindings.length out =
+      ⟨pre ++ .binding b out :: tail⟩ := by
   unfold Env.update
-  simp
+  induction pre with
+  | nil => simp [Env.updateElems]
+  | cons e rest ih =>
+      cases e with
+      | frame => simpa [Env.updateElems] using ih
+      | binding b0 w0 => simpa [Env.updateElems] using ih
 
 def BindingRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (source target : TypedBinder × Value) : Prop :=
@@ -823,12 +783,12 @@ private theorem RetargetedBindings.envSharedLoanUnique {Δ : TyVarCtx}
           exact congrArg₂ Path.mk hresult.1 hresult.2
 
 private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (pre suffix : List (TypedBinder × Value))
+    (pre suffix post : List (TypedBinder × Value))
     (targets : List (String × BC.Value))
     (Λ : Finset LoanId)
     (hD : D.WellFormed)
     (hΩΛ : Ω.loanSet ⊆ Λ)
-    (hbindings : Ω.bindings = pre ++ suffix)
+    (hbindings : Ω.bindings = pre ++ suffix ++ post)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hbc : List.Forall₂
       (fun p p' =>
@@ -847,13 +807,13 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       obtain ⟨b, v⟩ := head
       have hget : Ω.bindings[pre.length]? = some (b, v) := by
         rw [hbindings]
-        simp
+        simp [List.append_assoc]
       have hread : EnvRead Ω ⟨pre.length, []⟩ v :=
         EnvRead.base (by
           unfold Env.lookup
           rw [hget]
           rfl) (Read.base rfl rfl)
-      have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.1.1
+      have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
       have hal_v : Value.AllValidLifetimes Γ v :=
         hwf.allLive_of_envRead hread
       have hwt_v : Value.WellFormed D Δ Γ ∅ v :=
@@ -872,7 +832,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
               (bindingsToBC tail) targets := by
             simpa [bindingsToBC, hb] using hbc
           have hbindings_tail :
-              Ω.bindings = (pre ++ [(b, v)]) ++ tail := by
+              Ω.bindings = (pre ++ [(b, v)]) ++ tail ++ post := by
             simpa [List.append_assoc] using hbindings
           obtain ⟨out, hout, hto⟩ :=
             ih (pre ++ [(b, v)]) targets (Λ ∪ v.loanSet)
@@ -908,7 +868,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
               have hsub_base : Subtype D Δ Γ ∅ Ω.loanSet v out :=
                 hsub_out.narrowLoans hΩΛ
               have hbindings_tail :
-                  Ω.bindings = (pre ++ [(b, v)]) ++ tail := by
+                  Ω.bindings = (pre ++ [(b, v)]) ++ tail ++ post := by
                 simpa [List.append_assoc] using hbindings
               have hall_tail : ∀ p ∈ targets,
                   BC.Value.AllValidLifetimes Γ p.2 := by
@@ -931,6 +891,63 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
                     (x, τ') :: targets
                   rw [hto_out.toBC_eq, hto_tail]⟩
 
+/-- The bindings past the first `Frame` are invisible to BC, so a retargeting of
+    the whole environment must carry them through *unchanged*. This is exactly
+    that identity retargeting: every obligation of `BindingRetargets` is
+    discharged reflexively, and the well-formedness obligations come from the
+    simulation invariant, as in the anonymous branch of `retargetBindingsAux`. -/
+private theorem retargetBindingsIdAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (pre suffix : List (TypedBinder × Value))
+    (hbindings : Ω.bindings = pre ++ suffix)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    ∀ Λ : Finset LoanId, RetargetedBindings D Δ Γ Ω Λ suffix suffix := by
+  induction suffix generalizing pre with
+  | nil =>
+      intro _
+      exact .nil
+  | cons head tail ih =>
+      obtain ⟨b, v⟩ := head
+      have hget : Ω.bindings[pre.length]? = some (b, v) := by
+        rw [hbindings]
+        simp
+      have hread : EnvRead Ω ⟨pre.length, []⟩ v :=
+        EnvRead.base (by
+          unfold Env.lookup
+          rw [hget]
+          rfl) (Read.base rfl rfl)
+      have hwf : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
+      have hal_v : Value.AllValidLifetimes Γ v :=
+        hwf.allLive_of_envRead hread
+      have hwt_v : Value.WellFormed D Δ Γ ∅ v :=
+        hwf.bindingsWf (b, v) (List.mem_of_getElem? hget)
+      have hmut_v : v.MutLoanLinked D Δ Γ :=
+        hwt_v.mutLoanLinked
+      have hborrow_v : v.MutBorrowLinked D Δ Γ Ω :=
+        hwf.mutBorrowLinked_of_envRead hread
+      have hshared_v : v.SharedBorrowLinked D Δ Γ Ω :=
+        hwf.sharedBorrowLinked_of_envRead hread
+      have hbindings_tail : Ω.bindings = (pre ++ [(b, v)]) ++ tail := by
+        simpa [List.append_assoc] using hbindings
+      intro Λ
+      exact .cons
+        ⟨rfl, fun _ hforget => hforget, .refl rfl, hal_v, hwt_v,
+          hmut_v, hborrow_v, hshared_v⟩
+        (.refl rfl) (ih (pre ++ [(b, v)]) hbindings_tail _)
+
+/-- Concatenating two retargetings. The loan set threaded through the second one
+    is the set accumulated by the first, which is why it is required at every
+    loan set. -/
+private theorem RetargetedBindings.append {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {Λ : Finset LoanId}
+    {source target source' target' : List (TypedBinder × Value)}
+    (h : RetargetedBindings D Δ Γ Ω Λ source target)
+    (h' : ∀ Λ' : Finset LoanId,
+      RetargetedBindings D Δ Γ Ω Λ' source' target') :
+    RetargetedBindings D Δ Γ Ω Λ (source ++ source') (target ++ target') := by
+  induction h with
+  | nil => exact h' _
+  | cons hhead hsub _ ih => exact .cons hhead hsub ih
+
 private theorem Env.exists_retargeted {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -940,34 +957,89 @@ private theorem Env.exists_retargeted {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ Ω' : Env,
       RetargetedBindings D Δ Γ Ω Ω.loanSet
         Ω.bindings Ω'.bindings ∧
-      Ω'.toBC = Ω_r' := by
+      Ω.frames = Ω'.frames ∧
+      Ω'.toBC = Ω_r' ∧
+      Env.OuterFramesFrozen Γ Ω' := by
   cases Ω_r' with
   | mk targets =>
       change List.Forall₂
         (fun p p' =>
           p.1 = p'.1 ∧ BC.Subtype D Δ.toBC Γ ∅ p.2 p'.2)
-        (bindingsToBC Ω.bindings) targets at hsub
+        (bindingsToBC Ω.curFrame.bindings) targets at hsub
       obtain ⟨out, hout, hto⟩ :=
-        retargetBindingsAux [] Ω.bindings targets Ω.loanSet hD
-          Finset.Subset.rfl (by simp) hinv hsub hall
-      exact ⟨⟨out⟩, hout,
-        congrArg BC.Env.mk hto⟩
+        retargetBindingsAux [] Ω.curFrame.bindings
+          Ω.afterCurFrame.bindings targets Ω.loanSet hD
+          Finset.Subset.rfl
+          (by simpa using Ω.bindings_eq_curFrame_append) hinv hsub hall
+      refine ⟨Ω.withCurFrame out, ?_, ?_, ?_,
+        hinv.core.outerFrozen.withCurFrame out⟩
+      · rw [Env.bindings_withCurFrame, Ω.bindings_eq_curFrame_append]
+        exact hout.append (retargetBindingsIdAux Ω.curFrame.bindings
+          Ω.afterCurFrame.bindings Ω.bindings_eq_curFrame_append hinv)
+      · exact (Env.frames_withCurFrame Ω out
+          hout.forall₂.length_eq.symm).symm
+      · unfold Env.toBC
+        rw [Env.curFrame_bindings_withCurFrame]
+        exact congrArg BC.Env.mk hto
 
-private theorem BindingRetargets.envSubtype {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env}
-    (h : List.Forall₂ (BindingRetargets D Δ Γ Ω)
-      Ω.bindings Ω'.bindings) :
-    EnvSubtype D Δ Γ Ω Ω' := by
-  unfold EnvSubtype
-  exact h.imp (fun _ _ hhead =>
-    ⟨hhead.1, hhead.2.2.1⟩)
+/-- The retargeting relates `Ω` and `Ω'` element by element. `EnvSubtypeAux`
+    threads the loans of the *targets* produced so far, and `RetargetedBindings`
+    accumulates exactly that same set at its `cons`, so the derivation carries
+    precisely what the accumulated form demands; the frame shapes must agree for
+    a binding to face a binding and a `Frame` a `Frame`. -/
+private theorem RetargetedBindings.envSubtypeAux {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} :
+    ∀ (el el' : List EnvElem) (Λ : Finset LoanId),
+      (Env.mk el).frames = (Env.mk el').frames →
+      RetargetedBindings D Δ Γ Ω Λ (Env.mk el).bindings (Env.mk el').bindings →
+      EnvSubtypeAux D Δ Γ Λ el el' := by
+  intro el
+  induction el with
+  | nil =>
+      intro el' Λ hframes _
+      cases el' with
+      | nil => trivial
+      | cons e' rest' =>
+          cases e' with
+          | frame => simp at hframes
+          | binding _ _ => simp at hframes
+  | cons e rest ih =>
+      intro el' Λ hframes h
+      cases e with
+      | frame =>
+          cases el' with
+          | nil => simp at hframes
+          | cons e' rest' =>
+              cases e' with
+              | frame =>
+                  rw [Env.frames_cons_frame, Env.frames_cons_frame,
+                    List.cons_inj_right] at hframes
+                  rw [Env.bindings_cons_frame, Env.bindings_cons_frame] at h
+                  exact ih rest' Λ hframes h
+              | binding _ _ => simp at hframes
+      | binding b v =>
+          cases el' with
+          | nil => simp at hframes
+          | cons e' rest' =>
+              cases e' with
+              | frame => simp at hframes
+              | binding b' v' =>
+                  rw [Env.frames_cons_binding, Env.frames_cons_binding,
+                    List.cons_inj_right] at hframes
+                  rw [Env.bindings_cons_binding,
+                    Env.bindings_cons_binding] at h
+                  cases h with
+                  | cons hhead hsub htail =>
+                      exact ⟨hhead.1, hsub, ih rest' (Λ ∪ v'.loanSet)
+                        hframes htail⟩
 
 /-- A retargeting bundle is an `EnvSubtype`, hence a `Reorg-Subtype` step. -/
 theorem RetargetedBindings.envSubtype {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env}
+    (hframes : Ω.frames = Ω'.frames)
     (h : RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings) :
     EnvSubtype D Δ Γ Ω Ω' :=
-  BindingRetargets.envSubtype h.forall₂
+  RetargetedBindings.envSubtypeAux Ω.elems Ω'.elems Ω.loanSet hframes h
 
 private theorem BindingRetargets.bindingsWf {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {source targets : List (TypedBinder × Value)}
@@ -2171,6 +2243,7 @@ theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
     (hdrop : Env.AnonDroppable D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
+    (hfrozen : Env.OuterFramesFrozen Γ Ω')
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings) :
     Env.SimInvariant D Δ Γ [] Ω' := by
@@ -2179,7 +2252,7 @@ theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
         Ω.bindings Ω'.bindings :=
     hbindings.forall₂
   have hconsΩ' : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
-  refine ⟨⟨?_, BindingRetargets.anonDroppable hpointwise hdrop⟩, ?_⟩
+  refine ⟨⟨?_, BindingRetargets.anonDroppable hpointwise hdrop, hfrozen⟩, ?_⟩
   · rw [hconsΩ']
     exact hbindings.wellFormedAndLive hD hwf
   · rw [hconsΩ']
@@ -2189,6 +2262,7 @@ theorem RetargetedBindings.simInvariant_of_permissive (hD : D.WellFormed)
 private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hfrozen : Env.OuterFramesFrozen Γ Ω')
     (hbindings : RetargetedBindings D Δ Γ Ω Ω.loanSet
       Ω.bindings Ω'.bindings) :
     Env.SimInvariant D Δ Γ [] Ω' := by
@@ -2198,12 +2272,12 @@ private theorem RetargetedBindings.simInvariant (hD : D.WellFormed) {Δ : TyVarC
     hbindings.forall₂
   have hconsΩ₀ : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   refine ⟨⟨hbindings.wellFormedAndLive hD
-      (hconsΩ₀ ▸ hinv.1.1).mono_allowDead,
+      (hconsΩ₀ ▸ hinv.core.wellFormedAndLive).mono_allowDead,
     BindingRetargets.anonDroppable
-      hpointwise hinv.1.2⟩, ?_⟩
+      hpointwise hinv.core.anonDroppable, hfrozen⟩, ?_⟩
   have hconsΩ : Env.consAnonList [] Ω = Ω := by simp [Env.consAnonList]
   have hconsΩ' : Env.consAnonList [] Ω' = Ω' := by simp [Env.consAnonList]
-  have hclosed : Env.ClosedCycles Ω := hconsΩ ▸ hinv.2
+  have hclosed : Env.ClosedCycles Ω := hconsΩ ▸ hinv.closedCycles
   rw [hconsΩ']
   intro π_l vis ℓ α τ_f τs hloan
   exact RetargetedBindings.closedCycles hclosed hpointwise hloan
@@ -2220,20 +2294,20 @@ private theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.AllValidLifetimes Γ Ω' ∧
       Env.AnonDroppable D Δ Γ Ω' ∧
       Ω'.toBC = Ω_r' := by
-  obtain ⟨Ω', hretarget, hto⟩ :=
+  obtain ⟨Ω', hretarget, hframes, hto, _⟩ :=
     Env.exists_retargeted hinv hsub hall hD
   have hpointwise :
       List.Forall₂ (BindingRetargets D Δ Γ Ω)
         Ω.bindings Ω'.bindings :=
     hretarget.forall₂
   have henvSubtype : EnvSubtype D Δ Γ Ω Ω' :=
-    BindingRetargets.envSubtype hpointwise
+    hretarget.envSubtype hframes
   have hall' : Env.AllValidLifetimes Γ Ω' :=
     BindingRetargets.allValidLifetimes hpointwise
   exact ⟨Ω',
     Reorg.single (DirectReorg.subtype rfl henvSubtype hall'),
     BindingRetargets.bindingsWf hpointwise, hall',
-    BindingRetargets.anonDroppable hpointwise hinv.1.2, hto⟩
+    BindingRetargets.anonDroppable hpointwise hinv.core.anonDroppable, hto⟩
 
 theorem Env.exists_retargeted_sim {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
@@ -2245,20 +2319,20 @@ theorem Env.exists_retargeted_sim {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Reorg D Δ Γ Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.toBC = Ω_r' := by
-  obtain ⟨Ω', hbindings, hto⟩ :=
+  obtain ⟨Ω', hbindings, hframes, hto, hfrozen⟩ :=
     Env.exists_retargeted hinv hsub hall hD
   have hpointwise :
       List.Forall₂ (BindingRetargets D Δ Γ Ω)
         Ω.bindings Ω'.bindings :=
     hbindings.forall₂
   have henvSubtype : EnvSubtype D Δ Γ Ω Ω' :=
-    BindingRetargets.envSubtype hpointwise
+    hbindings.envSubtype hframes
   have hall' : Env.AllValidLifetimes Γ Ω' :=
     BindingRetargets.allValidLifetimes hpointwise
   exact ⟨Ω',
     Reorg.single (DirectReorg.subtype
       rfl henvSubtype hall'),
-    hbindings.simInvariant hD hinv, hto⟩
+    hbindings.simInvariant hD hinv hfrozen, hto⟩
 
 end BorrowCheck.LLBCA
 

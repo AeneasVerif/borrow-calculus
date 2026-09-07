@@ -93,7 +93,8 @@ private theorem EnvWrite.singleton_inv
           cases pos with
           | zero =>
               exact ⟨root', hwrite, by
-                simp [singletonEnv, Env.consAnon, Env.update]⟩
+                simp [singletonEnv, Env.consAnon, Env.update,
+                  Env.updateElems]⟩
           | succ pos =>
               simp [singletonEnv, Env.consAnon, Env.lookup] at hlook
 

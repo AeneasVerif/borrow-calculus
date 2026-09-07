@@ -801,7 +801,7 @@ theorem DeclCtx.WellFormed.ctor_wfVariance (hD : D.WellFormed) (U : String) (n :
     {τ : Value} (hτ : τ ∈ ((D.lookup U).ctor n).fields) :
     WfVariance D false .covariant (D.lookup U) τ := by
   by_cases hmem : D.Mem U
-  · refine (hD U hmem).2.2.1 ((D.lookup U).ctor n) ?_ τ hτ
+  · refine (hD.1 U hmem).2.2.1 ((D.lookup U).ctor n) ?_ τ hτ
     simp only [TypeDecl.ctor] at hτ ⊢
     cases hn : (D.lookup U).constructors[n]? with
     | none => rw [hn] at hτ; simp at hτ
@@ -819,7 +819,7 @@ theorem DeclCtx.WellFormed.lookup_nodup (hD : D.WellFormed) (U : String) :
     ((D.lookup U).lifetimes.map LftBinder.name).Nodup ∧
       ((D.lookup U).typeVars.map TyVarBinder.name).Nodup := by
   by_cases hmem : D.Mem U
-  · exact ⟨(hD U hmem).1.2.2.2.1, (hD U hmem).1.2.2.2.2.1⟩
+  · exact ⟨(hD.1 U hmem).1.2.2.2.1, (hD.1 U hmem).1.2.2.2.2.1⟩
   · have hdef : D.lookup U = TypeDecl.default := by
       simp only [DeclCtx.lookup]
       cases hU : D.types U with
@@ -841,7 +841,7 @@ private theorem DeclCtx.WellFormed.ctor_field_bound (hD : D.WellFormed) (U : Str
       cases hn : (D.lookup U).constructors[n]? with
       | none => rw [hn] at hτ; simp at hτ
       | some C => simpa using List.mem_of_getElem? hn
-    exact fun a ha => ((hD U hmem).1.1 _ hC τ hτ).1 ha
+    exact fun a ha => ((hD.1 U hmem).1.1 _ hC τ hτ).1 ha
   · exfalso
     have hdef : D.lookup U = TypeDecl.default := by
       simp only [DeclCtx.lookup]

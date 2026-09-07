@@ -113,6 +113,20 @@ abbrev LftGe (Γ : LftCtx) (α β : Option Lifetime) : Prop := LftLe Γ β α
 
 def Lifetime.isFrozen (Γ : LftCtx) (α : Lifetime) : Prop := α ∈ Γ.frozen
 
+/-- `Γ ≤ Γ'`: `Γ'` contains everything `Γ` does — every live lifetime, every
+    frozen lifetime and every derivable constraint.
+
+    See `doc/BC/04-lifetimes.typ` (§ Lifetime context inclusion). It is used by
+    `Eval-Loop`, which requires the entry context to be included in the loop's
+    fixed-point context, and by the borrow-checking condition of
+    `doc/BC/15-functions.typ`, which requires the context reached at the return of
+    a function to be included back in the context of its signature. -/
+@[typst "jlftctxle" [true, true]]
+def LftCtx.Le (Γ Γ' : LftCtx) : Prop :=
+  (∀ α, LftLive Γ α → LftLive Γ' α) ∧
+  (∀ α, α ∈ Γ.frozen → α ∈ Γ'.frozen) ∧
+  (∀ α β, LftLe Γ α β → LftLe Γ' α β)
+
 /-! ### DocGen annotations -/
 attribute [typst "lconstr"] LftConstraint.mk
 attribute [docRule "Refl"] LftLe.refl

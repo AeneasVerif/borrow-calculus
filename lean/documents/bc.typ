@@ -868,11 +868,89 @@
     $ #nrule(
       name: [Eval-Assign],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $"rv"$, $tau_("rv")$, $Omega_(1)$)$, $#jplaceg($Gamma$, $Omega_(1)$, $p$, $#kmut$, $tau_("dest")$, $π_("dest")$)$, $#jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau_("dest")$) quad #jcompat($D$, $tau_("rv")$, $tau_("dest")$)$, $#jenvwrite($Omega_(1)$, $π_("dest")$, $tau_("rv")$, $Omega_(2)$)$),
-      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#sassign($p$, $"rv"$)$, $Omega_(2)$)$,
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#eassign($p$, $"rv"$)$, $#fsetsingleton($#ostate($#runit$, $Gamma$, $Omega_(2)$)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-Abort],
+      $$,
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#eabort$, $#fsetsingleton($#oabort$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-Nop],
+      $$,
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#enop$, $#fsetsingleton($#ostate($#runit$, $Gamma$, $Omega$)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-Return],
+      $$,
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ereturn$, $#fsetsingleton($#ostate($#rreturn$, $Gamma$, $Omega$)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-Break],
+      $$,
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ebreak($n$)$, $#fsetsingleton($#ostate($#rbreak($n$)$, $Gamma$, $Omega$)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-Continue],
+      $$,
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#econtinue($n$)$, $#fsetsingleton($#ostate($#rcontinue($n$)$, $Gamma$, $Omega$)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-Free],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $#tbox($tau$)$, $π$) quad #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau$)$, $#jcompat($D$, $tau_(b)$, $#tbox($tau$)$) quad #jenvwrite($Omega$, $π$, $#tbot($tau_(b)$)$, $Omega'$)$),
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#efree($p$)$, $#fsetsingleton($#ostate($#runit$, $Gamma$, $Omega'$)$)$)$,
     ) $,
   )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Eval-Switch],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $"op"$, $tau_("lit")$, $Omega'$)$, $"fallback"^? = emptyset arrow.r.double forall "lv", #vtype($"lv"$) = tau_("lit") arrow.r.double exists "br", "br" in "branches" and "br"."fst" = "lv"$, $forall i, forall "br", "branches"_(i) = "br" arrow.r.double #jevalblock($D$, $Delta$, $Gamma$, $Omega'$, $"br"."snd"$, $"outs" \(i\)$)$, $forall i, forall "br", "branches"_(i) = "br" arrow.r.double "outs" \(i\) <= "Out"$, $forall b_("other"), "fallback"^? = #psome($b_("other")$) arrow.r.double #jevalblock($D$, $Delta$, $Gamma$, $Omega'$, $b_("other")$, $"out"_("other")$)$, $forall b_("other"), "fallback"^? = #psome($b_("other")$) arrow.r.double "out"_("other") <= "Out"$),
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#eswitch($"op"$, $"branches"$, $"fallback"^?$)$, $"Out"$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Eval-Match],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $tau_(p)$, $π$) quad #jsubtype($D$, $Delta$, $Gamma$, $emptyset$, $tau_(p)$, $#tadt($T$, $alpha s$, $tau s$)$) quad #dmem($D$, $T$) quad #dlookup($D$, $T$) = T_(d)$, $forall "br" in "branches", "br"."fst" < #kw("len")\(T_(d)."constructors"\)$, $"fallback"^? = emptyset arrow.r.double forall n < #kw("len")\(T_(d)."constructors"\), exists "br", "br" in "branches" and "br"."fst" = n$, $forall k, forall "br", "branches"_(k) = "br" arrow.r.double #jenvwrite($Omega$, $π$, $#tcons($T$, $"br"."fst"$, $alpha s$, $tau s$, $(#dfieldtypes($T_(d)$, $"br"."fst"$, $alpha s$, $tau s$))$)$, $Omega s \(k\)$)$, $forall k, forall "br", "branches"_(k) = "br" arrow.r.double #jevalblock($D$, $Delta$, $Gamma$, $Omega s \(k\)$, $"br"."snd"$, $"outs" \(k\)$)$, $forall k, forall "br", "branches"_(k) = "br" arrow.r.double "outs" \(k\) <= "Out"$, $forall b_("other"), "fallback"^? = #psome($b_("other")$) arrow.r.double #jevalblock($D$, $Delta$, $Gamma$, $Omega$, $b_("other")$, $"out"_("other")$)$, $forall b_("other"), "fallback"^? = #psome($b_("other")$) arrow.r.double "out"_("other") <= "Out"$),
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ematch($p$, $"branches"$, $"fallback"^?$)$, $"Out"$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Eval-Loop],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftctxle($Gamma$, $Gamma_(f)$) quad #jsubenv($D$, $Delta$, $Gamma$, $Omega$, $Omega_(f)$) quad #jevalblock($D$, $Delta$, $Gamma_(f)$, $Omega_(f)$, $b$, $"Out"_(b)$)$, $forall o in "Out"_(b), forall r, forall Gamma', forall Omega', o = #ostate($r$, $Gamma'$, $Omega'$) arrow.r.double r != #runit$, $forall o in "Out"_(b), forall Gamma', forall Omega', o = #ostate($#rcontinue($0$)$, $Gamma'$, $Omega'$) arrow.r.double #jlftctxle($Gamma'$, $Gamma_(f)$) and #jsubenv($D$, $Delta$, $Gamma'$, $Omega'$, $Omega_(f)$)$),
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#eloop($b$)$, ${o' | exists o, o in "Out"_(b) and #olift($o$) = o'}$)$,
+    ) $)
+  #v(1.4em)
+  #align(center, text(size: 8pt, $ #nrule(
+      name: [Eval-Call],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupfun($D$, $f$, $f_(d)$) quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\)$, $#kw("len")\("ops"\) = #kw("len")\(f_(d)."inputs"\) quad forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau in tau s, #jallvalid($Gamma$, $tau$)$, $forall c in f_(d)."lifetimeConstraints", #jlftle($Gamma$, $#lsubstfun($f_(d)$, $alpha s$, $c."shorter"$)$, $#lsubstfun($f_(d)$, $alpha s$, $c."longer"$)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dmoveclause($f_(d)$, $j$) arrow.r.double #vmoveable($D$, $Delta$, $tau_(j)$)$, $forall j, forall tau_(j), forall "inside", tau s_(j) = tau_(j) arrow.r.double #dforgetclause($f_(d)$, $j$) = "inside" arrow.r.double #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $"inside"$, $tau_(j)$)$, $Omega s \(0\) = Omega$, $forall k < #kw("len")\("ops"\), forall "op"_(k), "ops"_(k) = "op"_(k) arrow.r.double #jevalop($D$, $Delta$, $Gamma$, $Omega s \(k\)$, $"op"_(k)$, $upsilon s \(k\)$, $Omega s \((k + 1)\)$)$, $forall k < #kw("len")\("ops"\), forall x, forall tau_(k), f_(d)."inputs"_(k) = (x, tau_(k)) arrow.r.double #jsubtype($D$, $Delta$, $Gamma$, $emptyset$, $upsilon s \(k\)$, $#tsubstfun($f_(d)$, $alpha s$, $tau s$, $tau_(k)$)$)$, $#jplaceg($Gamma$, $Omega s \(#kw("len")\("ops"\)\)$, $p$, $#kmut$, $tau_("dest")$, $π_("dest")$) quad #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau_("dest")$)$, $#jcompat($D$, $#tsubstfun($f_(d)$, $alpha s$, $tau s$, $f_(d)."output"$)$, $tau_("dest")$) quad #jenvwrite($Omega s \(#kw("len")\("ops"\)\)$, $π_("dest")$, $#tsubstfun($f_(d)$, $alpha s$, $tau s$, $f_(d)."output"$)$, $Omega'$)$),
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ecall($p$, $f$, $alpha s$, $tau s$, $"ops"$)$, $#fsetinsert($#oabort$, $#fsetsingleton($#ostate($#runit$, $Gamma$, $Omega'$)$)$)$)$,
+    ) $))
 ],
-  caption: [Assignment rule],
+  caption: [Statement evaluation rules],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Eval-Block-Empty],
+      $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
+      $#jevalblock($D$, $Delta$, $Gamma$, $Omega$, $#nil$, $#fsetsingleton($#ostate($#runit$, $Gamma'$, $Omega'$)$)$)$,
+    ) $,
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
+      name: [Eval-Block-Seq],
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$) quad #jevalstmt($D$, $Delta$, $Gamma'$, $Omega'$, $s$, $"Out"_(s)$)$, $forall o in "Out"_(s), forall Gamma_(o), forall Omega_(o), o = #ostate($#runit$, $Gamma_(o)$, $Omega_(o)$) arrow.r.double #jevalblock($D$, $Delta$, $Gamma_(o)$, $Omega_(o)$, $b_("tail")$, $"cont" \(o\)$)$, $forall o in "Out"_(s), forall Gamma_(o), forall Omega_(o), o != #ostate($#runit$, $Gamma_(o)$, $Omega_(o)$) arrow.r.double "cont" \(o\) = #fsetsingleton($o$)$),
+      $#jevalblock($D$, $Delta$, $Gamma$, $Omega$, $s :: b_("tail")$, ${o' | exists o, o in "Out"_(s) and o' in "cont" \(o\)}$)$,
+    ) $)
+],
+  caption: [Block evaluation rules],
 )
 
 #v(2em)
@@ -1419,7 +1497,7 @@ $
     row-gutter: 1.5em,
     $ #nrule(
       name: [Place-Base],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#efindpos($Omega$, $"place"."var"$) = i quad #elookup($Omega$, $i$) = v$, $#jplaceval($Gamma$, $Omega$, $#tpath($i$, $#nil$)$, $v$, $"place"."elems"$, $k$, $v'$, $π$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#ecurfindpos($Omega$, $"place"."var"$) = i quad #elookup($Omega$, $i$) = v$, $#jplaceval($Gamma$, $Omega$, $#tpath($i$, $#nil$)$, $v$, $"place"."elems"$, $k$, $v'$, $π$)$),
       $#jplaceg($Gamma$, $Omega$, $"place"$, $k$, $v'$, $π$)$,
     ) $,
     $ #nrule(
@@ -2438,7 +2516,7 @@ $
     $ #nrule(
       name: [Eval-Assign],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jevalrv($D$, $Delta$, $Gamma$, $Omega$, $"rv"$, $v_("rv")$, $Omega_(1)$)$, $#jplaceg($Gamma$, $Omega_(1)$, $p$, $#kmut$, $v_("dest")$, $π_("dest")$) quad #jtobc($v_("dest")$, $tau_("dest")$)$, $#jforgetv($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $v_("dest")$)$, $#jforgetbc($D$, $#tyvartobc($Delta$)$, $Gamma$, $emptyset$, $#llfalse$, $tau_("dest")$) quad #jcompat($D$, $v_("rv")$, $v_("dest")$)$, $#jenvwrite($Omega_(1)$, $π_("dest")$, $v_("rv")$, $Omega_(2)$)$),
-      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#sassign($p$, $"rv"$)$, $#epushanon($Omega_(2)$, $tau_("dest")$, $v_("dest")$)$)$,
+      $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#eassign($p$, $"rv"$)$, $#epushanon($Omega_(2)$, $tau_("dest")$, $v_("dest")$)$)$,
     ) $,
   )
 ],

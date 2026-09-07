@@ -1,5 +1,7 @@
 /-
-  BorrowCheck.BC.Statement — Statement definitions (simplified)
+  BorrowCheck.BC.Statement — Statements and blocks
+
+  See `doc/BC/01-grammar.typ` (§ Statements, § Blocks) for the canonical grammar.
 -/
 module
 
@@ -10,13 +12,57 @@ public import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
-/-- Statements (simplified: only assignment for now). -/
+/-- Statements.
+
+    A block is a *list* of statements, so `Block` would have to be defined
+    mutually with `Statement`. Instead the recursive occurrences below are spelled
+    `List Statement` — a nested inductive — and `Block` is introduced as an
+    abbreviation for `List Statement` immediately afterwards. -/
 inductive Statement where
-  | assign : Place → Rvalue → Statement   -- p := rv
+  /-- `p := rv` -/
+  | assign : Place → Rvalue → Statement
+  /-- `abort`: stop the execution of the program. -/
+  | abort : Statement
+  /-- `free p`: free a box. -/
+  | free : Place → Statement
+  /-- `p := f⟨α⃗, τ⃗⟩(op⃗)`: a call to the function `f`. As for `Operand.cons`, the
+      lifetime arguments are *concrete*: a call never passes an empty lifetime. -/
+  | call : Place → String → List Lifetime → List Value → List Operand → Statement
+  /-- `return` -/
+  | «return» : Statement
+  /-- `break n`: break out of the `n`-th enclosing loop. -/
+  | «break» : Nat → Statement
+  /-- `continue n`: continue the `n`-th enclosing loop. -/
+  | «continue» : Nat → Statement
+  /-- `nop` -/
+  | nop : Statement
+  /-- `switch op { |lit⃗ → b⃗ (| _ → b)? }`: an integer switch, which also covers
+      if-then-else. The branches pair a literal value with the block to run. -/
+  | switch : Operand → List (Literal.Val × List Statement) →
+      Option (List Statement) → Statement
+  /-- `match p { |T.C_n⃗ → b⃗ (| _ → b)? }`: a case analysis on a data type. A
+      branch selects a constructor by its *index*. -/
+  | «match» : Place → List (Nat × List Statement) →
+      Option (List Statement) → Statement
+  /-- `loop { b }` -/
+  | loop : List Statement → Statement
   deriving Inhabited
 
+/-- A block: a list of statements. -/
+abbrev Block := List Statement
+
 /-! ### DocGen annotations -/
-attribute [typst "sassign" [false, true] false] Statement.assign
+attribute [typst "eassign" [false, true] false] Statement.assign
+attribute [typst "eabort"] Statement.abort
+attribute [typst "efree" [false] false] Statement.free
+attribute [typst "ecall" [false, true, true, true, true] false] Statement.call
+attribute [typst "ereturn"] Statement.return
+attribute [typst "ebreak" [true] false] Statement.break
+attribute [typst "econtinue" [true] false] Statement.continue
+attribute [typst "enop"] Statement.nop
+attribute [typst "eswitch" [true, true, true] false] Statement.switch
+attribute [typst "ematch" [false, true, true] false] Statement.match
+attribute [typst "eloop" [true] false] Statement.loop
 
 end BorrowCheck.BC
 

@@ -69,9 +69,54 @@ noncomputable def Values.dropDeadHidden : List Value → List Value
   | v :: vs => v.dropDeadHidden :: Values.dropDeadHidden vs
 end
 
-/-- The pointwise environment-level drop. -/
+/-- The pointwise environment-level drop: frames are left where they are. -/
 noncomputable def Env.dropDeadHidden (Ω : Env) : Env :=
-  ⟨Ω.bindings.map fun p => (p.1, p.2.dropDeadHidden)⟩
+  ⟨Ω.elems.map fun e =>
+    match e with
+    | .binding b v => .binding b v.dropDeadHidden
+    | .frame => .frame⟩
+
+@[simp] theorem Env.frames_dropDeadHidden (Ω : Env) :
+    Ω.dropDeadHidden.frames = Ω.frames :=
+  Env.frames_map _ (fun _ _ => ⟨_, _, rfl⟩) rfl Ω
+
+@[simp] theorem Env.bindings_dropDeadHidden (Ω : Env) :
+    Ω.dropDeadHidden.bindings =
+      Ω.bindings.map (fun p => (p.1, p.2.dropDeadHidden)) := by
+  cases Ω with
+  | mk elems =>
+      induction elems with
+      | nil => rfl
+      | cons e rest ih =>
+          cases e with
+          | frame => simpa [Env.dropDeadHidden] using ih
+          | binding b v => simpa [Env.dropDeadHidden] using ih
+
+@[simp] theorem Env.outFrames_bindings_dropDeadHidden (Ω : Env) :
+    Ω.dropDeadHidden.outFrames.bindings =
+      Ω.outFrames.bindings.map (fun p => (p.1, p.2.dropDeadHidden)) := by
+  cases Ω with
+  | mk elems =>
+      induction elems with
+      | nil => rfl
+      | cons e rest ih =>
+          cases e with
+          | frame =>
+              simpa [Env.dropDeadHidden, Env.outFrames] using
+                Env.bindings_dropDeadHidden ⟨rest⟩
+          | binding b v => exact ih
+
+@[simp] theorem Env.curFrame_bindings_dropDeadHidden (Ω : Env) :
+    Ω.dropDeadHidden.curFrame.bindings =
+      Ω.curFrame.bindings.map (fun p => (p.1, p.2.dropDeadHidden)) := by
+  cases Ω with
+  | mk elems =>
+      induction elems with
+      | nil => rfl
+      | cons e rest ih =>
+          cases e with
+          | frame => rfl
+          | binding b v => simpa [Env.dropDeadHidden] using ih
 
 @[simp] theorem Values.dropDeadHidden_length {vs : List Value} :
     (Values.dropDeadHidden vs).length = vs.length := by
@@ -181,7 +226,8 @@ end
 
 theorem Env.toBC_dropDeadHidden (Ω : Env) :
     Ω.dropDeadHidden.toBC = Ω.toBC := by
-  unfold Env.toBC Env.dropDeadHidden bindingsToBC
+  unfold Env.toBC bindingsToBC
+  rw [Env.curFrame_bindings_dropDeadHidden]
   refine congrArg BC.Env.mk ?_
   simp only [List.filterMap_map]
   refine List.filterMap_congr ?_
@@ -307,7 +353,7 @@ theorem Env.AllValidLifetimes.dropDeadHidden {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.AllValidLifetimes Γ Ω) :
     Env.AllValidLifetimes Γ Ω.dropDeadHidden := by
   intro p hp
-  simp only [Env.dropDeadHidden, List.mem_map] at hp
+  simp only [Env.bindings_dropDeadHidden, List.mem_map] at hp
   obtain ⟨q, hq, rfl⟩ := hp
   exact Value.AllValidLifetimes.dropDeadHidden (h q hq)
 
@@ -903,8 +949,9 @@ private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 theorem Env.dropDeadHidden_retargets {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true) :
     RetargetedBindings D Δ Γ Ω Ω.loanSet
-      Ω.bindings Ω.dropDeadHidden.bindings :=
-  dropBindingsAux hwf [] Ω.bindings Ω.loanSet (by simp)
+      Ω.bindings Ω.dropDeadHidden.bindings := by
+  rw [Env.bindings_dropDeadHidden]
+  exact dropBindingsAux hwf [] Ω.bindings Ω.loanSet (by simp)
 
 /-- **The closing step of `Reorg-EndLifetimes`.**
 
@@ -916,7 +963,8 @@ theorem Env.dropDeadHidden_sim (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
     (hdrop : Env.AnonDroppable D Δ Γ Ω)
-    (hclosed : Env.ClosedCycles Ω) :
+    (hclosed : Env.ClosedCycles Ω)
+    (hfrozen : Env.OuterFramesFrozen Γ Ω) :
     ∃ Ω' : Env,
       Reorg D Δ Γ Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧
@@ -924,9 +972,16 @@ theorem Env.dropDeadHidden_sim (hD : D.WellFormed) {Δ : TyVarCtx}
   have hbindings := Env.dropDeadHidden_retargets hwf
   refine ⟨Ω.dropDeadHidden,
     Reorg.single (DirectReorg.subtype rfl
-      hbindings.envSubtype
+      (hbindings.envSubtype (Env.frames_dropDeadHidden Ω).symm)
       (Env.AllValidLifetimes.dropDeadHidden hwf.allLive)),
-    hbindings.simInvariant_of_permissive hD hwf hdrop hclosed,
+    hbindings.simInvariant_of_permissive hD hwf hdrop hclosed
+      (by
+        intro p hp
+        rw [Env.outFrames_bindings_dropDeadHidden] at hp
+        obtain ⟨q, hq, hpq⟩ := List.mem_map.mp hp
+        subst hpq
+        exact ⟨Value.AllValidLifetimes.dropDeadHidden (hfrozen q hq).1,
+          (hfrozen q hq).2⟩),
     Env.toBC_dropDeadHidden Ω⟩
 
 end BorrowCheck.LLBCA

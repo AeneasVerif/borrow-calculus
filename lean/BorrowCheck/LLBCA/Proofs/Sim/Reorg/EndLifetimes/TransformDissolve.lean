@@ -1645,9 +1645,8 @@ private theorem Value.dissolve_retainedWf {allowDead : Bool}
     hread.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
   cases hinnerRead with
   | base hlook hinner =>
-      obtain ⟨x, hx, hv⟩ := Option.map_eq_some_iff.mp hlook
-      have hroot := hbindingsWf x (List.mem_of_getElem? hx)
-      rw [hv] at hroot
+      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+      have hroot := hbindingsWf (b_mem, _) h_mem
       exact hroot.read hinner
 
 theorem Env.dissolve_cmlToCmb {allowDead : Bool}

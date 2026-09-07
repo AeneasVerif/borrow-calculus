@@ -212,7 +212,7 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     allLive := ?_
   }
   · intro entry hmem
-    simp only [Env.consAnon, List.mem_cons] at hmem ⊢
+    simp only [Env.bindings_consAnon, List.mem_cons] at hmem ⊢
     rcases hmem with rfl | rfl | hmem
     · exact hwf.bindingsWf _ (by simp [Env.consAnon])
     · exact hwf.bindingsWf _ (by simp [Env.consAnon])
@@ -284,7 +284,7 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     exact ⟨π_l, π', vis, β, v_l, value, hloan,
       hle, hpe', hshared⟩
   · intro entry hmem
-    simp only [Env.consAnon, List.mem_cons] at hmem ⊢
+    simp only [Env.bindings_consAnon, List.mem_cons] at hmem ⊢
     rcases hmem with rfl | rfl | hmem
     · exact hwf.allLive _ (by simp [Env.consAnon])
     · exact hwf.allLive _ (by simp [Env.consAnon])
@@ -379,7 +379,7 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
     allLive := ?_
   }
   · intro entry hmem
-    simp only [Env.pushAnon, List.mem_cons] at hmem
+    simp only [Env.bindings_pushAnon, List.mem_cons] at hmem
     rcases hmem with rfl | hmem
     · exact hwf.bindingsWf
         (⟨.anon, .bot (.lit .bool)⟩, v)
@@ -425,7 +425,7 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
       hle,
       hpe.consAnon_to_pushAnon, hshared⟩
   · intro entry hmem
-    simp only [Env.pushAnon, List.mem_cons] at hmem
+    simp only [Env.bindings_pushAnon, List.mem_cons] at hmem
     rcases hmem with rfl | hmem
     · exact hwf.allLive
         (⟨.anon, .bot (.lit .bool)⟩, v)
@@ -439,7 +439,7 @@ theorem Env.AnonDroppable.pushAnon {Δ : TyVarCtx}
     (hv : Forgettable D Δ Γ ∅ false v) :
     Env.AnonDroppable D Δ Γ (Ω.pushAnon τ v) := by
   intro b value hmem hAnon
-  simp only [Env.pushAnon, List.mem_cons] at hmem
+  simp only [Env.bindings_pushAnon, List.mem_cons] at hmem
   rcases hmem with hhead | htail
   · injection hhead with hb hvalue
     subst b
@@ -873,52 +873,42 @@ private theorem MutRead.write_self {w old : Value} {P : PathElems}
           congr 1
           exact (List.set_getElem_self _ _ hi).symm) ih
 
+private theorem list_forall_restore {P : Value → Prop}
+    {bl : List (TypedBinder × Value)} {i : Nat} {b : TypedBinder} {w w' : Value}
+    (hget : bl[i]? = some (b, w))
+    (hall : ∀ q ∈ bl.set i (b, w'), P q.2)
+    (hw : P w) :
+    ∀ q ∈ bl, P q.2 := by
+  induction bl generalizing i with
+  | nil => simp at hget
+  | cons head tail ih =>
+      obtain ⟨b₀, v₀⟩ := head
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq,
+            Prod.mk.injEq] at hget
+          obtain ⟨rfl, rfl⟩ := hget
+          simp only [List.set_cons_zero, List.mem_cons] at hall
+          intro q hq
+          rcases List.mem_cons.mp hq with rfl | hq
+          · exact hw
+          · exact hall q (Or.inr hq)
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at hget
+          simp only [List.set_cons_succ, List.mem_cons] at hall
+          intro q hq
+          rcases List.mem_cons.mp hq with rfl | hq
+          · exact hall _ (Or.inl rfl)
+          · exact ih hget (fun r hr => hall r (Or.inr hr)) q hq
+
 private theorem update_forall_restore {P : Value → Prop}
     {Ω : Env} {i : Nat} {b : TypedBinder} {w w' : Value}
     (hget : Ω.bindings[i]? = some (b, w))
     (hall : ∀ q ∈ (Ω.update i w').bindings, P q.2)
     (hw : P w) :
     ∀ q ∈ Ω.bindings, P q.2 := by
-  obtain ⟨bindings⟩ := Ω
-  induction bindings generalizing i b w with
-  | nil =>
-      simp at hget
-  | cons head tail ih =>
-      cases i with
-      | zero =>
-          obtain ⟨b₀, v₀⟩ := head
-          simp only [List.getElem?_cons_zero, Option.some.injEq,
-            Prod.mk.injEq] at hget
-          obtain ⟨rfl, rfl⟩ := hget
-          change ∀ q ∈ (b₀, w') :: tail, P q.2 at hall
-          simp only [List.mem_cons] at hall ⊢
-          intro q hq
-          rcases hq with rfl | hq
-          · exact hw
-          · exact hall q (Or.inr hq)
-      | succ i =>
-          obtain ⟨b₀, v₀⟩ := head
-          simp only [List.getElem?_cons_succ] at hget
-          simp only [Env.update, List.getElem?_cons_succ,
-            List.mem_cons] at hall ⊢
-          cases htail : tail[i]? with
-          | none =>
-              rw [htail] at hget
-              simp at hget
-          | some bt =>
-              rw [htail] at hget
-              have hbt : bt = (b, w) := Option.some.inj hget
-              subst hbt
-              simp [htail] at hall
-              intro q hq
-              rcases hq with rfl | hq
-              · exact hall.1
-              · have hallTail :
-                    ∀ q ∈
-                      (({ bindings := tail } : Env).update i w').bindings,
-                      P q.2 := by
-                    simpa [Env.update, htail] using hall.2
-                exact ih hw htail hallTail q hq
+  rw [Env.bindings_update Ω i w' hget] at hall
+  exact list_forall_restore hget hall hw
 
 private theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
     {v w w' : Value} {i : Nat} {Pi : PathElems}

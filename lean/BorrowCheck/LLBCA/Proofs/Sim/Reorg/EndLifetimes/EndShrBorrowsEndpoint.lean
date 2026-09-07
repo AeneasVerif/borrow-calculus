@@ -281,6 +281,61 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                       hcomponent rfl
                 | _ => simp_all [Value.toBC]
 
+private theorem bindingsToBC_endHardShrBorrows_endLifetimes {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}
+    (hΓ : LftCtxWellFormed (Γ.killSet Alpha))
+    (hdead : ∀ α ∈ Alpha,
+      BC.LftDead (Γ.killSet Alpha) (some α)) :
+    ∀ (bl : List (TypedBinder × Value)),
+      (∀ p ∈ bl, p.2.AllValidLifetimes Γ) →
+      (∀ p ∈ bl, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead) →
+      ∀ targets : List (String × BC.Value),
+        BC.Env.EndLifetimes D Alpha ⟨bindingsToBC bl⟩ ⟨targets⟩ →
+        BC.Env.EndLifetimes D Alpha
+          ⟨bindingsToBC
+            (bl.map (fun p => (p.1, p.2.endHardShrBorrows Alpha)))⟩
+          ⟨targets⟩ := by
+  intro bl
+  induction bl with
+  | nil =>
+      intro _ _ _ hend
+      exact hend
+  | cons p bl ih =>
+      intro hvalid hbindingsWf targets hend
+      obtain ⟨binder, value⟩ := p
+      cases binder with
+      | mk binder ty =>
+        cases binder with
+        | anon =>
+            simp only [List.map_cons, bindingsToBC,
+              List.filterMap_cons] at hend ⊢
+            exact ih
+              (fun p hp => hvalid p (by simp [hp]))
+              (fun p hp => hbindingsWf p (by simp [hp]))
+              targets hend
+        | named x =>
+            simp only [List.map_cons, bindingsToBC,
+              List.filterMap_cons] at hend ⊢
+            cases hend with
+            | cons hhead htail =>
+                exact .cons
+                  ⟨hhead.1,
+                    BC.Value.EndLifetimes.endHardShrBorrows_left
+                      hΓ hdead
+                      (hvalid (⟨.named x, ty⟩, value)
+                        (by simp))
+                      (hbindingsWf
+                        (⟨.named x, ty⟩, value)
+                        (by simp))
+                      hhead.2⟩
+                  (ih
+                    (fun p hp => hvalid p (by simp [hp]))
+                    (fun p hp => hbindingsWf p (by simp [hp]))
+                    _ htail)
+
+/-- BC only ever sees the current frame, so the batch drop of the hard shared
+    borrows acts on `Ω.toBC` binding by binding through
+    `Env.curFrame_bindings_endHardShrBorrows`. -/
 theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}
     {Ω : Env} {target : BC.Env}
@@ -292,51 +347,16 @@ theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     (hend : BC.Env.EndLifetimes D Alpha Ω.toBC target) :
     BC.Env.EndLifetimes D Alpha
       (Ω.endHardShrBorrows Alpha).toBC target := by
-  cases Ω with
-  | mk bindings =>
-    cases target with
-    | mk targets =>
-      have hbindingsWf :
-          ∀ p ∈ bindings,
-            p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead :=
-        hwf.bindingsWf
-      clear hwf
+  cases target with
+  | mk targets =>
       unfold Env.toBC at hend ⊢
-      unfold Env.endHardShrBorrows
-      induction bindings generalizing targets with
-      | nil =>
-          exact hend
-      | cons p bindings ih =>
-          obtain ⟨binder, value⟩ := p
-          cases binder with
-          | mk binder ty =>
-            cases binder with
-            | anon =>
-                simp only [List.map_cons, bindingsToBC,
-                  List.filterMap_cons] at hend ⊢
-                exact ih
-                  (fun p hp => hvalid p (by simp [hp]))
-                  targets hend
-                  (fun p hp => hbindingsWf p (by simp [hp]))
-            | named x =>
-                simp only [List.map_cons, bindingsToBC,
-                  List.filterMap_cons] at hend ⊢
-                cases hend with
-                | cons hhead htail =>
-                    exact .cons
-                      ⟨hhead.1,
-                        BC.Value.EndLifetimes.endHardShrBorrows_left
-                          hΓ hdead
-                          (hvalid (⟨.named x, ty⟩, value)
-                            (by simp))
-                          (hbindingsWf
-                            (⟨.named x, ty⟩, value)
-                            (by simp))
-                          hhead.2⟩
-                      (ih
-                        (fun p hp => hvalid p (by simp [hp]))
-                        _ htail
-                        (fun p hp => hbindingsWf p (by simp [hp])))
+      rw [Env.curFrame_bindings_endHardShrBorrows]
+      exact bindingsToBC_endHardShrBorrows_endLifetimes hΓ hdead
+        Ω.curFrame.bindings
+        (fun p hp => hvalid p (Env.mem_bindings_of_mem_curFrame hp))
+        (fun p hp =>
+          hwf.bindingsWf p (Env.mem_bindings_of_mem_curFrame hp))
+        targets hend
 
 end BorrowCheck.LLBCA
 

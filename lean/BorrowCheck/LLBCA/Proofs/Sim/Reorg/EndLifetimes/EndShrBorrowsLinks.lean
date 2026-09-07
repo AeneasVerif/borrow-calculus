@@ -229,9 +229,8 @@ theorem EnvRead.endHardShrBorrows
       change p.2 = root at hvalue
       subst root
       refine .base ?_ hinner.endHardShrBorrows
-      unfold Env.endHardShrBorrows Env.lookup
-      rw [List.getElem?_map]
-      rw [hp]
+      unfold Env.lookup
+      rw [Env.bindings_endHardShrBorrows, List.getElem?_map, hp]
       rfl
 
 theorem EnvRead.endHardShrBorrows_inv
@@ -242,8 +241,8 @@ theorem EnvRead.endHardShrBorrows_inv
       v' = v.endHardShrBorrows Alpha := by
   cases hread with
   | base hlook hinner =>
-      unfold Env.endHardShrBorrows Env.lookup at hlook
-      rw [List.getElem?_map] at hlook
+      unfold Env.lookup at hlook
+      rw [Env.bindings_endHardShrBorrows, List.getElem?_map] at hlook
       simp only [Option.map_map] at hlook
       obtain ⟨p, hp, hvalue⟩ :=
         Option.map_eq_some_iff.mp hlook

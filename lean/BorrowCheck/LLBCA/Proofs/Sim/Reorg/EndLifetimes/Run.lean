@@ -45,7 +45,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
   have hkillWf :
       LftCtxWellFormed (Γ.killSet Alpha) :=
     BC.IsEndableLftGroup.killSet_wellFormed
-      hgroup hreorgInv.1
+      hgroup hreorgInv.lftCtxWf
   have hdead : ∀ α ∈ Alpha,
       BC.LftDead (Γ.killSet Alpha) (some α) :=
     fun α hα => BC.LftCtx.dead_killSet hα
@@ -54,7 +54,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
         (Ω.endHardShrBorrows Alpha).toBC Ω'_r :=
     BC.Env.EndLifetimes.endHardShrBorrows_left
       hkillWf hdead
-      hreorgInv.2.2.2.1 hreorgInv.2.2.2.2.2.1
+      hreorgInv.allValid hreorgInv.wellFormed
       hend
   have hreorgInvBatch :=
     hreorgInv.endHardShrTarget hendBatch
@@ -70,7 +70,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
     hreorgInvBatch.runHard hbatchNoShr
   obtain ⟨Ω_e, hsimpleSteps, _hvalidEnd,
       hnoHardEnd, _hnoneEnd⟩ :=
-    Env.simpleEndRun hreorgInvHard.2.2.2.1 hnoHard
+    Env.simpleEndRun hreorgInvHard.allValid hnoHard
   obtain ⟨hreorgInvEnd, hsimpleNoShr⟩ :=
     hsimpleSteps.preserve hreorgInvHard hhardNoShr
   /- **Phase 3a** — dissolve every broken cycle. -/
@@ -80,7 +80,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
   /- **Phase 3b** — one more simple-end run. -/
   obtain ⟨Ω_f, hsimpleSteps₂, _hvalidFin,
       _hnoHardFin, hnoneFin⟩ :=
-    Env.simpleEndRun hreorgInvCyc.2.2.2.1 hnoHardCyc
+    Env.simpleEndRun hreorgInvCyc.allValid hnoHardCyc
   obtain ⟨hreorgInvFin, _⟩ :=
     hsimpleSteps₂.preserve hreorgInvCyc hnoShrCyc
   have hclosedFin : Ω_f.ClosedCycles :=
@@ -103,10 +103,12 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
   obtain ⟨Ω', hendLift, hinv', hdrop', hclosed', hto⟩ :=
     hreorgInvFin.finish hnoneFin hclosedFin
   obtain ⟨Ω'', hdropStep, hsim'', hto''⟩ :=
-    Env.dropDeadHidden_sim hinv.1.1.declsWf hinv' hdrop' hclosed'
+    Env.dropDeadHidden_sim hinv.core.wellFormedAndLive.declsWf hinv' hdrop' hclosed'
+      (hreorgInvFin.outerFrozen.endLifetimes hnoneFin hendLift)
   exact ⟨Ω'',
     (Reorg.single (.endLifetimes hgroup
-      hreorgInv.2.2.1 rfl hendingSteps hnoneFin hclosedFin hendLift)).trans
+      hreorgInv.endable rfl hendingSteps hnoneFin hclosedFin
+      hendLift)).trans
       hdropStep,
     hsim'', by rw [hto'', hto]⟩
 

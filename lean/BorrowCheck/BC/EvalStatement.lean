@@ -1,35 +1,275 @@
 /-
-  BorrowCheck.BC.EvalStatement — Statement evaluation judgements
+  BorrowCheck.BC.EvalStatement — Statement and block evaluation judgements
+
+  See `doc/BC/16-statements.typ` for the canonical rules, and
+  `doc/BC/11-assignment.typ` for `Eval-Assign`.
 -/
 module
 
 public import BorrowCheck.BC.Statement
 public import BorrowCheck.BC.EvalRvalue
 public import BorrowCheck.BC.Subtyping
+public import BorrowCheck.BC.Reorganization
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
 
 namespace BorrowCheck.BC
 
-/-- Statement evaluation judgement: `Γ, Ω ⊢ s ⇓ Ω'` -/
-@[rules "Assignment rule", "Eval", typst "jevalstmt" [true, true, true, true, true, true]]
-inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
-    (s : Statement) (Ω' : Env) : Prop where
+/-! ### Results and outcomes -/
+
+/-- `r`: how a statement gave control back. -/
+inductive Result where
+  /-- `()`: successful evaluation. -/
+  | unit : Result
+  /-- `return`: return from the function. -/
+  | «return» : Result
+  /-- `break n`: break out of the `n`-th enclosing loop. -/
+  | «break» : Nat → Result
+  /-- `continue n`: continue the `n`-th enclosing loop. -/
+  | «continue» : Nat → Result
+  deriving DecidableEq, Inhabited
+
+/-- An *outcome* of evaluating a statement: either `abort` — the program stopped,
+    so there is no state left to speak of — or a result paired with the lifetime
+    context and the environment that were reached.
+
+    The reference presents an outcome as a pair `(r, (Γ, Ω)?)` whose state is
+    present exactly when the result is not `abort`; here that pairing is
+    structural, so no side condition is needed to enforce it. -/
+inductive Outcome where
+  /-- `abort` -/
+  | abort : Outcome
+  /-- `(r, Γ, Ω)` -/
+  | state : Result → LftCtx → Env → Outcome
+  deriving Inhabited
+
+/-- `lift o`: the outcome `o` seen from one loop level further out.
+
+    Partial on purpose: it is undefined on `()`, which `Eval-Loop` rules out, and
+    on `continue 0`, which loops back instead of leaving the loop. -/
+@[typst "olift" [true] false]
+def Outcome.lift : Outcome → Option Outcome
+  | .abort => some .abort
+  | .state .unit _ _ => none
+  | .state .«return» Γ Ω => some (.state .«return» Γ Ω)
+  | .state (.break 0) Γ Ω => some (.state .unit Γ Ω)
+  | .state (.break (n + 1)) Γ Ω => some (.state (.break n) Γ Ω)
+  | .state (.continue 0) _ _ => none
+  | .state (.continue (n + 1)) Γ Ω => some (.state (.continue n) Γ Ω)
+
+/-! ### Statement and block evaluation
+
+`EvalStmt` and `EvalBlock` are mutually defined: a `loop`, a `switch` and a
+`match` all evaluate blocks, and a block evaluates statements. Lean requires the
+two inductives of a `mutual` block to share the *same* parameters, so the
+statement (resp. the block) and the outcome set are *indices* rather than
+parameters. The project convention of stating a judgement with parameters and
+equality premises is still followed: every constructor binds the index it
+concludes on and relates it by an explicit equality premise. -/
+
+mutual
+
+/-- Statement evaluation judgement: `𝒟, Δ, Γ, Ω ⊢ s ⇓ Out`. -/
+@[rules "Statement evaluation rules", "Eval",
+  typst "jevalstmt" [true, true, true, true, true, true]]
+inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
+    LftCtx → Env → Statement → Set Outcome → Prop where
   /-- Eval-Assign -/
-  | assign :
-      ∀ {p rv τ_rv Ω₁ τ_dest π_dest Ω₂},
+  | assign : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
+      {p rv τ_rv Ω₁ τ_dest π_dest Ω₂},
       s = .assign p rv →
       EvalRv D Δ Γ Ω rv τ_rv Ω₁ →
       EnvAccess Γ Ω₁ p .mut τ_dest π_dest →
       Forgettable D Δ Γ ∅ false τ_dest →
       Compat D τ_rv τ_dest →
       EnvWrite Ω₁ π_dest τ_rv Ω₂ →
-      Ω' = Ω₂ →
-      EvalStmt D Δ Γ Ω s Ω'
+      Out = {.state .unit Γ Ω₂} →
+      EvalStmt D Δ Γ Ω s Out
+  /-- Eval-Abort -/
+  | abort : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome},
+      s = .abort →
+      Out = {.abort} →
+      EvalStmt D Δ Γ Ω s Out
+  /-- Eval-Nop -/
+  | nop : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome},
+      s = .nop →
+      Out = {.state .unit Γ Ω} →
+      EvalStmt D Δ Γ Ω s Out
+  /-- Eval-Return -/
+  | «return» : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome},
+      s = .return →
+      Out = {.state .«return» Γ Ω} →
+      EvalStmt D Δ Γ Ω s Out
+  /-- Eval-Break -/
+  | «break» : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome} {n : Nat},
+      s = .break n →
+      Out = {.state (.break n) Γ Ω} →
+      EvalStmt D Δ Γ Ω s Out
+  /-- Eval-Continue -/
+  | «continue» : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome} {n : Nat},
+      s = .continue n →
+      Out = {.state (.continue n) Γ Ω} →
+      EvalStmt D Δ Γ Ω s Out
+  /-- Eval-Free -/
+  | free : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome} {p τ π τ_b Ω'},
+      s = .free p →
+      EnvAccess Γ Ω p .mut (.box τ) π →
+      Forgettable D Δ Γ ∅ false τ →
+      Compat D τ_b (.box τ) →
+      EnvWrite Ω π (.bot τ_b) Ω' →
+      Out = {.state .unit Γ Ω'} →
+      EvalStmt D Δ Γ Ω s Out
+  /-- Eval-Switch -/
+  | switch : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
+      {op τ_lit Ω' branches fallback}
+      {outs : Nat → Set Outcome} {out_other : Set Outcome},
+      s = .switch op branches fallback →
+      EvalOp D Δ Γ Ω op τ_lit Ω' →
+      (fallback = none →
+        ∀ lv : Literal.Val, lv.toType = τ_lit →
+          ∃ br ∈ branches, br.1 = lv) →
+      (∀ i br, branches[i]? = some br → EvalBlock D Δ Γ Ω' br.2 (outs i)) →
+      (∀ i br, branches[i]? = some br → outs i ⊆ Out) →
+      (∀ b_other, fallback = some b_other →
+        EvalBlock D Δ Γ Ω' b_other out_other) →
+      (∀ b_other, fallback = some b_other → out_other ⊆ Out) →
+      EvalStmt D Δ Γ Ω s Out
+  /-- Eval-Match -/
+  | «match» : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
+      {p τ_p π T αs τs T_d branches fallback}
+      {Ωs : Nat → Env} {outs : Nat → Set Outcome} {out_other : Set Outcome},
+      s = .match p branches fallback →
+      EnvAccess Γ Ω p .immut τ_p π →
+      Subtype D Δ Γ ∅ τ_p (.adt T αs τs) →
+      D.Mem T →
+      D.lookup T = T_d →
+      (∀ br ∈ branches, br.1 < T_d.constructors.length) →
+      (fallback = none →
+        ∀ n < T_d.constructors.length, ∃ br ∈ branches, br.1 = n) →
+      (∀ k br, branches[k]? = some br →
+        EnvWrite Ω π (.cons T br.1 αs τs (T_d.fieldTypes br.1 αs τs)) (Ωs k)) →
+      (∀ k br, branches[k]? = some br →
+        EvalBlock D Δ Γ (Ωs k) br.2 (outs k)) →
+      (∀ k br, branches[k]? = some br → outs k ⊆ Out) →
+      (∀ b_other, fallback = some b_other →
+        EvalBlock D Δ Γ Ω b_other out_other) →
+      (∀ b_other, fallback = some b_other → out_other ⊆ Out) →
+      EvalStmt D Δ Γ Ω s Out
+  /-- Eval-Loop -/
+  | loop : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome} {b Γ_f Ω_f Out_b},
+      s = .loop b →
+      Γ.Le Γ_f →
+      EnvSubtype D Δ Γ Ω Ω_f →
+      EvalBlock D Δ Γ_f Ω_f b Out_b →
+      (∀ o ∈ Out_b, ∀ r Γ' Ω', o = .state r Γ' Ω' → r ≠ .unit) →
+      (∀ o ∈ Out_b, ∀ Γ' Ω', o = .state (.continue 0) Γ' Ω' →
+        Γ'.Le Γ_f ∧ EnvSubtype D Δ Γ' Ω' Ω_f) →
+      Out = {o' | ∃ o ∈ Out_b, o.lift = some o'} →
+      EvalStmt D Δ Γ Ω s Out
+  /-- Eval-Call -/
+  | call : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
+      {p f αs τs ops f_d m τ_out τ_dest π_dest Ω'}
+      {Ωs : Nat → Env} {υs : Nat → Value},
+      s = .call p f αs τs ops →
+      D.HasFunDecl f f_d →
+      αs.length = f_d.lifetimes.length →
+      τs.length = f_d.typeVars.length →
+      m = ops.length →
+      m = f_d.inputs.length →
+      (∀ α ∈ αs, LftLive Γ α) →
+      (∀ τ ∈ τs, Value.AllValidLifetimes Γ τ) →
+      (∀ c ∈ f_d.lifetimeConstraints,
+        LftLe Γ (f_d.lftSubst αs c.shorter) (f_d.lftSubst αs c.longer)) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
+        τ_j.isMoveable D Δ) →
+      (∀ j τ_j inside, τs[j]? = some τ_j → f_d.forgetClause j = some inside →
+        Forgettable D Δ Γ ∅ inside τ_j) →
+      Ωs 0 = Ω →
+      (∀ k < m, ∀ op_k, ops[k]? = some op_k →
+        EvalOp D Δ Γ (Ωs k) op_k (υs k) (Ωs (k + 1))) →
+      (∀ k < m, ∀ x τ_k, f_d.inputs[k]? = some (x, τ_k) →
+        Subtype D Δ Γ ∅ (υs k) (Value.substFunDecl f_d αs τs τ_k)) →
+      τ_out = Value.substFunDecl f_d αs τs f_d.output →
+      EnvAccess Γ (Ωs m) p .mut τ_dest π_dest →
+      Forgettable D Δ Γ ∅ false τ_dest →
+      Compat D τ_out τ_dest →
+      EnvWrite (Ωs m) π_dest τ_out Ω' →
+      Out = {.abort, .state .unit Γ Ω'} →
+      EvalStmt D Δ Γ Ω s Out
+
+/-- Block evaluation judgement: `𝒟, Δ, Γ, Ω ⊢ b ⇓ Out`. -/
+@[rules "Block evaluation rules", "Eval",
+  typst "jevalblock" [true, true, true, true, true, true]]
+inductive EvalBlock (D : DeclCtx) (Δ : TyVarCtx) :
+    LftCtx → Env → Block → Set Outcome → Prop where
+  /-- Eval-Block-Empty -/
+  | empty : ∀ {Γ : LftCtx} {Ω : Env} {b : Block} {Out : Set Outcome} {Γ' Ω'},
+      b = [] →
+      Reorg D Δ Γ Ω Γ' Ω' →
+      Out = {.state .unit Γ' Ω'} →
+      EvalBlock D Δ Γ Ω b Out
+  /-- Eval-Block-Seq -/
+  | seq : ∀ {Γ : LftCtx} {Ω : Env} {b : Block} {Out : Set Outcome}
+      {s b_tail Γ' Ω' Out_s} {cont : Outcome → Set Outcome},
+      b = s :: b_tail →
+      Reorg D Δ Γ Ω Γ' Ω' →
+      EvalStmt D Δ Γ' Ω' s Out_s →
+      (∀ o ∈ Out_s, ∀ Γ_o Ω_o, o = .state .unit Γ_o Ω_o →
+        EvalBlock D Δ Γ_o Ω_o b_tail (cont o)) →
+      (∀ o ∈ Out_s, (∀ Γ_o Ω_o, o ≠ .state .unit Γ_o Ω_o) →
+        cont o = {o}) →
+      Out = {o' | ∃ o ∈ Out_s, o' ∈ cont o} →
+      EvalBlock D Δ Γ Ω b Out
+
+end
+
+/-! ### Borrow-checking a function
+
+See `doc/BC/15-functions.typ` (§ Borrow-checking a function). -/
+
+/-- `𝒟 ⊢ f_d ✓`: the function declaration `f_d` *borrow-checks* under `𝒟`.
+
+    Its body is evaluated in the contexts induced by its signature, and every
+    outcome must either abort or return properly: every input and every local has
+    been given back, the output variable holds a value of the declared output
+    type, and the final lifetime context is included back in the signature
+    context. -/
+@[typst "jborrowchecks" [true, true] false]
+def FunDecl.BorrowChecks (D : DeclCtx) (f_d : FunDecl) : Prop :=
+  ∃ Out : Set Outcome,
+    EvalBlock D f_d.tyVarCtx f_d.lftCtx f_d.env f_d.body Out ∧
+    ∀ o ∈ Out,
+      o = .abort ∨
+      ∃ Γ' Ω',
+        o = .state .«return» Γ' Ω' ∧
+        (∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals →
+          ∃ τ', Ω'.lookupVar x = some (.bot τ')) ∧
+        (∃ τ_out, Ω'.lookupVar outVar = some τ_out ∧
+          Subtype D f_d.tyVarCtx Γ' ∅ τ_out f_d.output) ∧
+        Γ'.Le f_d.lftCtx
 
 /-! ### DocGen annotations -/
 attribute [docRule "Assign"] EvalStmt.assign
+attribute [docRule "Abort"] EvalStmt.abort
+attribute [docRule "Nop"] EvalStmt.nop
+attribute [docRule "Return"] EvalStmt.return
+attribute [docRule "Break"] EvalStmt.break
+attribute [docRule "Continue"] EvalStmt.continue
+attribute [docRule "Free"] EvalStmt.free
+attribute [docRule "Switch"] EvalStmt.switch
+attribute [docRule "Match"] EvalStmt.match
+attribute [docRule "Loop"] EvalStmt.loop
+attribute [docRule "Call"] EvalStmt.call
+attribute [docRule "Block-Empty"] EvalBlock.empty
+attribute [docRule "Block-Seq"] EvalBlock.seq
+
+attribute [typst "runit"] Result.unit
+attribute [typst "rreturn"] Result.return
+attribute [typst "rbreak" [true] false] Result.break
+attribute [typst "rcontinue" [true] false] Result.continue
+attribute [typst "oabort"] Outcome.abort
+attribute [typst "ostate" [true, true, true] false] Outcome.state
 
 end BorrowCheck.BC
 

@@ -11,24 +11,51 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+/-- `Eval-Assign` is the only BC statement rule LLBC^α mirrors so far, so the
+    hypothesis `hs` pins `s` down to an assignment and the remaining BC rules are
+    discharged by contradiction. `hmem` picks the (unique) successful outcome out
+    of the BC outcome set: BC statement evaluation now produces a *set* of
+    outcomes (`doc/BC/16-statements.typ`), and an assignment always succeeds with
+    the singleton `{((), Γ, Ω₂)}`. -/
 theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
-    {Ω_r' : BC.Env}
+    {p₀ : BC.Place} {rv₀ : BC.Rvalue} {Out : Set BC.Outcome} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
-    (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC s Ω_r')
+    (hs : s = .assign p₀ rv₀)
+    (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out)
+    (hmem : BC.Outcome.state .unit Γ Ω_r' ∈ Out)
     (hD : D.WellFormed) :
     StmtSim D Δ Γ Ω s Ω_r' := by
   cases hbc with
-  | @assign p rv τ_rv Ω_r₁ τ_dest π_dest Ω_r₂
-      hs hrv hacc hdrop hcompat hwr hΩ =>
-      subst hs
+  | @abort _ _ _ _ hs' _ => exact absurd (hs.symm.trans hs') (by simp)
+  | @nop _ _ _ _ hs' _ => exact absurd (hs.symm.trans hs') (by simp)
+  | @«return» _ _ _ _ hs' _ => exact absurd (hs.symm.trans hs') (by simp)
+  | @«break» _ _ _ _ _ hs' _ => exact absurd (hs.symm.trans hs') (by simp)
+  | @«continue» _ _ _ _ _ hs' _ => exact absurd (hs.symm.trans hs') (by simp)
+  | @free _ _ _ _ _ _ _ _ _ hs' _ _ _ _ _ =>
+      exact absurd (hs.symm.trans hs') (by simp)
+  | @switch _ _ _ _ _ _ _ _ _ _ _ hs' _ _ _ _ _ _ =>
+      exact absurd (hs.symm.trans hs') (by simp)
+  | @«match» _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs' _ _ _ _ _ _ _ _ _ _ _ =>
+      exact absurd (hs.symm.trans hs') (by simp)
+  | @loop _ _ _ _ _ _ _ _ hs' _ _ _ _ _ _ =>
+      exact absurd (hs.symm.trans hs') (by simp)
+  | @call _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs' _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+      exact absurd (hs.symm.trans hs') (by simp)
+  | @assign _ _ _ _ p rv τ_rv Ω_r₁ τ_dest π_dest Ω_r₂
+      hs' hrv hacc hdrop hcompat hwr hOut =>
+      subst hs'
+      subst hOut
+      have hΩ : Ω_r' = Ω_r₂ := by
+        simp only [Set.mem_singleton_iff] at hmem
+        injection hmem
       subst hΩ
       obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hΩ₁, hto_rv⟩ :=
         rvalue_sim hrv hinv hacyc hD
       rw [← hΩ₁] at hacc hwr
-      have hcore₁ := hinv₁.1
+      have hcore₁ := hinv₁.core
       have hclosed₁ :
-          Env.ClosedCycles (Env.consAnonList [v_rv] Ω₁) := hinv₁.2
-      obtain ⟨hwf₁, hanon₁⟩ := hcore₁
+          Env.ClosedCycles (Env.consAnonList [v_rv] Ω₁) := hinv₁.closedCycles
+      obtain ⟨hwf₁, hanon₁, hfrozen₁⟩ := hcore₁
       obtain ⟨i, Pi⟩ := π_dest
       obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest, hup⟩ :=
         access_toBC_mut_held (held := [v_rv]) hwf₁
@@ -58,7 +85,8 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
             obtain ⟨p, hget, hvalue⟩ :=
               Option.map_eq_some_iff.mp hlook_dest
             have hrootWf := hwf₁.bindingsWf p (by
-              simp only [Env.consAnonList, Env.consAnon, List.mem_cons]
+              simp only [Env.consAnonList, Env.consAnon,
+                Env.bindings_cons_binding, List.mem_cons]
               exact Or.inr (List.mem_of_getElem? hget))
             rw [hvalue] at hrootWf
             exact hrootWf.mutRead hread_dest
@@ -78,7 +106,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                 Value.WellFormed.consIndexed _
                   (hwf₁.bindingsWf q (by
                     simp only [Env.consAnonList, Env.consAnon,
-                      List.mem_cons]
+                      Env.bindings_cons_binding, List.mem_cons]
                     exact Or.inr hq)))
           have hwf_v : v_rv.WellFormed D Δ Γ ∅ :=
             hwf₁.bindingsWf
@@ -154,8 +182,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                           Env.consAnon v_dest
                             ((Ω₁.update i_l out_new).update
                               i_l out_bot) := by
-                                rw [Env.update_override
-                                  hlook_dest]
+                                rw [Env.update_override]
                         _ =
                           (Env.consAnon v_dest
                             (Ω₁.update i_l out_new)).update
@@ -215,7 +242,13 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
                         (BC.PathElems.cycle_not_mem_toLLBCA Pi)
                         (EnvWrite.base hlook_new
                           hwrite_new rfl))
-                      hforget_dest⟩,
+                      hforget_dest,
+                    Env.OuterFramesFrozen.pushAnon
+                      (hfrozen₁.write_place
+                        (.base hfind hlook_dest hpe)
+                        (BC.PathElems.cycle_not_mem_toLLBCA Pi)
+                        (EnvWrite.base hlook_new
+                          hwrite_new rfl)) _ _⟩,
                     hclosedOut⟩
 
 end BorrowCheck.LLBCA

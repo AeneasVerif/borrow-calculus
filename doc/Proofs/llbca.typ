@@ -118,6 +118,33 @@ been put back where it belongs). Note that cyclic borrows and loans create infin
 `ReorgEnd-CyclicMutableBorrow` eliminates it if the cycle has been broken,
 for instance by ending an unrelated mutable borrow.
 
+= Environments <sec-llbca-environments>
+
+An #llbca environment is a list of elements, which are either a binding from typed
+variable to value or an #eframe, a delimiter that we use to mark the
+limit between two different function stacks:
+$
+  Omega ::=& &"               "& "environment" \
+    & [] && "empty" \
+    & x : tau |-> v :: Omega && "named binding" \
+    & \_ : tau |-> v :: Omega && "anonymous binding" \
+    & #eframe :: Omega && "stack frame" \
+$
+We write $b.#kw("type")$ for the type annotation of a binder $b$.
+We write $Omega.#kw("bindings")$ for the list of bindings of $(b, v)$ pairs of $Omega$
+after we removed the frame elements.
+
+Anonymous bindings hold values overwritten by assignments that we preserve because
+they may contain borrows or loans that we haven't ended yet (the assignment rule moves the
+value it is about to overwrite into an anonymous binding (@sec-llbca-assignment)).
+
+We push an #eframe whenever we enter a function body.
+When relating an #llbca environment to a BC environment, the BC environment only
+talks about the current frame (there is thus no notion of frame in BC).
+What makes this work is that we require all the lifetimes used outside of the
+current frame to be frozen: this way we make sure that reorganization leaves
+the frame untouched (this is our "framing rule").
+
 = Type-variable context
 
 An #llbca type-variable context $Delta$ contains a partial map from
@@ -132,7 +159,7 @@ domain of this map as its declared-name set and preserves the constraint set.
 The empty type-variable context $emptyset$ has an empty map and no constraints.
 
 
-= Path Access
+= Path Access <sec-llbca-path-access>
 
 The $"LLBC"^alpha$ path projections repeat the four BC productions and add three of its own:
 
@@ -148,7 +175,7 @@ $
     & #pcycle :: Pi^alpha && "dive into a cyclic mutable borrow" \
 $
 $
-  pi ::= (x, Pi^alpha)
+  pi ::= (i, Pi^alpha)
 $
 Similarly to BC, an access is controlled by a capability
 $k in {#kmut, #kimmut, #knoshrderef, #kderef($alpha$)}$.
@@ -170,8 +197,8 @@ wrappers represent operationally ended borrows.
     row-gutter: 1.5em,
     $ #nrule(
       name: [Read-Base],
-      $Omega[x] = v quad #jreadty($v$, $Pi$, $v'$)$,
-      $#jread($Omega$, $(x, Pi)$, $v'$)$,
+      $#elookup($Omega$, $i$) = v quad #jreadty($v$, $Pi$, $v'$)$,
+      $#jread($Omega$, $#tpath($i$, $Pi$)$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Read-Empty],
@@ -263,9 +290,10 @@ wrappers represent operationally ended borrows.
     row-gutter: 1em,
     $ #nrule(
       name: [Write-Base],
-      $Omega[x] = v$,
+      $#elookup($Omega$, $i$) = v$,
       $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
-      $#jwrite($Omega$, $(x, Pi)$, $v_n$, $Omega[x := v']$)$,
+      $#jwrite($Omega$, $#tpath($i$, $Pi$)$, $v_n$,
+        $#eupdate($Omega$, $i$, $v'$)$)$,
     ) $,
     $ #nrule(
       name: [Write-Empty],
@@ -366,7 +394,7 @@ wrappers represent operationally ended borrows.
   caption: [#llbca path write rules],
 )
 
-= Place Evaluation
+= Place Evaluation <sec-llbca-place-evaluation>
 
 In #llbca, similarly to LLBC, when dereferencing shared borrows we might have
 to jump to a shared loan elsewhere in the environment. For this reason, the
@@ -374,8 +402,9 @@ judgement that evaluates projections over a value is additionally
 parameterized by an environment and a path prefix:
 $#jplaceval($Gamma$, $Omega$, $pi$, $v$, $P$, $k$, $w$, $pi'$)$. Place
 evaluation through values remains value-valued: it never produces a
-read-only BC-type view. The top-level `Place-Base` rule reads the starting
-variable from $Omega$.
+read-only BC-type view. The top-level `Place-Base` rule reads lookups the
+variable from the current frame $#ecurframe($Omega$)$ (@sec-llbca-environments):
+we forbid looking up variables from outer frames.
 
 #figure(
   grid(
@@ -384,8 +413,8 @@ variable from $Omega$.
     row-gutter: 1.5em,
     $ #nrule(
       name: [Place-Base],
-      $Omega[x] = v
-        quad #jplaceval($Gamma$, $Omega$, $(x, [])$, $v$, $P$, $k$, $w$, $pi$)$,
+      $#ecurfindpos($Omega$, $x$) = i quad #elookup($Omega$, $i$) = v$,
+      $#jplaceval($Gamma$, $Omega$, $#tpath($i$, $#pempty$)$, $v$, $P$, $k$, $w$, $pi$)$,
       $#jplaceg($Gamma$, $Omega$, $(x, P)$, $k$, $w$, $pi$)$,
     ) $,
     $ #nrule(
@@ -620,7 +649,7 @@ is morally inlined in the loan and $Alpha$ is threaded, not reset.
   caption: [#llbca outer shared loans],
 )
 
-= Conversion from #llbca to BC
+= Conversion from #llbca to BC <sec-llbca-to-bc>
 
 #figure(
   grid(
@@ -764,7 +793,9 @@ is morally inlined in the loan and $Alpha$ is threaded, not reset.
   caption: [Conversion from $"LLBC"^alpha$ to BC],
 )
 
-The conversion of an environment is defined as the conversion of its values, ignoring the anonymous variables (that should always be subtype of $bot$).
+The conversion of an environment is defined as the conversion of its values, ignoring the
+anonymous variables (that should always be subtype of $bot$), and up to the
+first $#eframe$ element (the BC environment only sees the current stack frame).
 
 = Compatibility and typing
 
@@ -1109,23 +1140,19 @@ $Lambda$ of loan identifiers, which we use to express the freshness of the
 loan identifiers we introduce (see `Subtype-SharedLoan-Right`).
 
 The value relation and the auxiliary sequence relation are mutually
-inductively defined. The sequence relation records subtyping steps whose
-targets convert to the corresponding BC future views:
-#block(width: 100%)[
-  #set text(size: 8pt)
+inductive. The sequence relation records subtyping steps
+that have to go through a sequence of future views:
 $
-  #psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $[]$, $v_f$)
-    &::= v = v_f \
-  #psubtyped_val_sequence($cal(D)$, $Delta$,
-    $Gamma$, $Alpha$, $Lambda$, $v$, $tau :: tau_s$, $v_f$)
-    &::= exists v',
+  & #psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$,
+      $[]$, $v_f$) ::= v = v_f \
+  & #psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$,
+      $tau :: tau_s$, $v_f$) ::= \
+  & quad exists v', thin
       #jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)
-      and #jtobc($v'$, $tau$)
-      and #psubtyped_val_sequence($cal(D)$, $Delta$,
-        $Gamma$, $Alpha$, $Lambda union loansOf(v)$,
-        $v'$, $tau_s$, $v_f$).
+      and #jtobc($v'$, $tau$) \
+  & quad quad and #psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+      $Lambda union loansOf(v)$, $v'$, $tau_s$, $v_f$).
 $
-]
 
 #[
   #show figure: set block(breakable: true)
@@ -1531,14 +1558,41 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
 #info[
 The relation satisfies the following generalized transitivity property:
 $
-  #jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)
-  and #jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda'$, $v'$, $v''$)
-  and #loansOf($v$) subset.eq Lambda
-  and Lambda subset.eq Lambda'
-  and #loansOf($v'$) subset.eq Lambda'
-  ==> #jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v''$).
+  & #jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)
+      and #jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda'$, $v'$, $v''$) \
+  & quad and #loansOf($v$) subset.eq Lambda
+      and Lambda subset.eq Lambda'
+      and #loansOf($v'$) subset.eq Lambda' \
+  & quad ==> #jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v''$).
 $
 ]
+
+== Environment subtyping <sec-llbca-env-subtyping>
+
+As in BC, subtyping is lifted to environments
+pointwise. The only element we have to be careful about is the manipulation of the
+set of loan identifiers $Lambda$, to prevent newly introduced shared loans from using
+the same id.
+$
+  #jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$) ::=
+    #psubenvaux($cal(D)$, $Delta$, $Gamma$, $#loansOf($Omega$)$, $Omega$, $Omega'$)
+$
+where
+$
+  & #psubenvaux($cal(D)$, $Delta$, $Gamma$, $Lambda$, $[]$, $[]$)
+      ::= #kw("true") \
+  & #psubenvaux($cal(D)$, $Delta$, $Gamma$, $Lambda$,
+      $#ebinding($b$, $v$) :: Omega$, $#ebinding($b'$, $v'$) :: Omega'$) ::= \
+  & quad b = b'
+      and #jsubv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $Lambda$, $v$, $v'$) \
+  & quad quad and #psubenvaux($cal(D)$, $Delta$, $Gamma$,
+      $Lambda union #loansOf($v'$)$, $Omega$, $Omega'$) \
+  & #psubenvaux($cal(D)$, $Delta$, $Gamma$, $Lambda$,
+      $#eframe :: Omega$, $#eframe :: Omega'$) ::= \
+  & quad #psubenvaux($cal(D)$, $Delta$, $Gamma$, $Lambda$, $Omega$, $Omega'$) \
+  & #psubenvaux($cal(D)$, $Delta$, $Gamma$, $Lambda$, $\_$, $\_$)
+      ::= #kw("false")
+$
 
 = Copy
 
@@ -1782,9 +1836,9 @@ takes the environment $Omega$ as an argument.
       name: [Op-Tuple],
       $Omega = Omega_0$,
       $forall i. quad #jeval($cal(D)$, $Delta$, $Gamma$,
-        $(\_ -> v_(i-1), ..., \_ -> v_1, Omega_(i-1))$,
+        $(\_ |-> v_(i-1), ..., \_ |-> v_1, Omega_(i-1))$,
         $o p_i$, $v_i$,
-        $(\_ -> v_(i-1), ..., \_ -> v_1, Omega_i)$)$,
+        $(\_ |-> v_(i-1), ..., \_ |-> v_1, Omega_i)$)$,
       $Omega_n = Omega'$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $(o p_1, ..., o p_n)$, $(v_1, ..., v_n)$, $Omega'$)$,
     ) $),
@@ -1803,9 +1857,9 @@ takes the environment $Omega$ as an argument.
       $forall k. quad cal(D) tack.r upsilon_k ~
         #tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $n$, $k$))$,
       $forall k. quad #jeval($cal(D)$, $Delta$, $Gamma$,
-        $(\_ -> upsilon_(k-1), ..., \_ -> upsilon_1, Omega_(k-1))$,
+        $(\_ |-> upsilon_(k-1), ..., \_ |-> upsilon_1, Omega_(k-1))$,
         $o p_k$, $upsilon_k$,
-        $(\_ -> upsilon_(k-1), ..., \_ -> upsilon_1, Omega_k)$)$,
+        $(\_ |-> upsilon_(k-1), ..., \_ |-> upsilon_1, Omega_k)$)$,
       $Omega_m = Omega'$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$,
         $#dcons($Tau$, $n$) chevron.l #ov($alpha$), #ov($tau$) chevron.r (o p_1, ..., o p_m)$,
@@ -1918,7 +1972,7 @@ judgement for both, there is no rule to state here.
   caption: [#llbca rvalue evaluation rules],
 )
 
-= Assignment
+= Assignment <sec-llbca-assignment>
 
 At the difference of BC, we move the value that would be overwritten to an anonymous value. The
 rvalue and destination values must be compatible.
@@ -1935,17 +1989,19 @@ rvalue and destination values must be compatible.
         $Gamma$, $emptyset$, $#kw("false")$, $tau_"dest"$)
       quad cal(D) tack.r v_"rv" ~ v_"dest"$,
     $#jwrite($Omega_1$, $pi_"dest"$, $v_"rv"$, $Omega_2$)$,
-    $Omega' = \_ -> v_"dest", Omega_2$,
+    $Omega' = \_ |-> v_"dest", Omega_2$,
     $cal(D), Delta, Gamma, Omega tack.r #eassign($p$, $r v$) arrow.b.double Omega'$,
   ) $,
   caption: [Assignment rule],
 )
 
-= Reorganizations
+= Reorganizations <sec-llbca-reorganizations>
 
 The predicate $#pnolft($Alpha$, $tau$)$ checks recursively that no BC loan or
 borrow in $tau$ carries a lifetime from $Alpha$:
 
+#[
+  #show math.equation: set block(breakable: true)
 $
   #pnolft($Alpha$, $tau_"lit"$) &::= top \
   #pnolft($Alpha$, $a$) &::= top \
@@ -1973,12 +2029,15 @@ $
       forall k. #pnolft($Alpha$, $upsilon_k$) \
   #pnolft($Alpha$, $#tbot($tau$)$) &::= top.
 $
+]
 
 The value predicate is analogous. It checks every lifetime field carried by
 an #llbca loan or borrow and recurses through nested #llbca values. BC-type
 fields are intentionally ignored here: they are cleaned by the subsequent
 lifetime-ending judgement.
 
+#[
+  #show math.equation: set block(breakable: true)
 $
   #pnolft($Alpha$, $v_"lit"$) &::= top \
   #pnolft($Alpha$, $x$) &::= top \
@@ -2027,6 +2086,7 @@ $
   #pnolft($Alpha$, $#avbot($#psome($v$)$, $tau$)$)
     &::= #pnolft($Alpha$, $v$).
 $
+]
 
 #info[
 The lifetime parameters of an #llbca ADT are deliberately ignored by
@@ -2234,81 +2294,78 @@ constructor. We lift it pointwise to environments using the same notation.
 
 *Definition (#llbca $#box[#raw("endable")]$):*
 We mirror BC by traversing the values visible from BC while not entering
-the sub-values that are hidden. Write
-$E(tau) = #pendable($cal(D)$, $Delta_"BC"$, $Gamma$, $Alpha$, $tau$)$ and
-$E(v) = #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$)$.
-
-#grid(
-  columns: (auto, auto, 1fr),
-  column-gutter: 0.5em,
-  row-gutter: 0.5em,
-  [$E(v_"lit")$], [$::=$], [$#kw("true")$],
-  [$E(x)$], [$::=$], [$#kw("true")$],
-  [$E(#avvar($a$, $v$))$], [$::=$], [$E(v)$],
-  [$E(#ov($v$))$], [$::=$],
-    [$forall v_i in (#ov($v$)), E(v_i)$],
-  [$E(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$))$],
-    [$::=$],
-    [
-      $((alpha^? = emptyset or alpha^? in Alpha)
-        arrow.r.double$
-      #box[
-        #phas_type($cal(D)$, $Delta$,
-          $#lkill($Gamma$, $Alpha$)$, $emptyset$, $v_c$, $tau_p$,
-        )
-      ]
-      $) and E(v_c)$
-    ],
-  [$E(#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$))$],
-    [$::=$],
-    [$E(#tmutb($alpha^?$, $tau_p$, $tau_c$))$],
-  [$E(#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$))$],
-    [$::=$],
-    [$E(#platest($tau_f$, $tau_s$))$],
-  [$E(#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$))$],
-    [$::=$],
-    [$E(#platest($tau_f$, $tau_s$))$],
-  [$E(#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$))$],
-    [$::=$],
-    [$E(#platest($tau_f$, $tau_s$))$],
-  [$E(#avfml($alpha^?$, $v$))$], [$::=$], [$E(v)$],
-  [$E(#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$))$], [$::=$], [$E(v)$],
-  [$E(#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$))$],
-    [$::=$], [$#kw("true")$],
-  [$E(#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$))$],
-    [$::=$], [$E(#tmutb($alpha^?$, $tau_p$, $tau_c$))$],
-  [$E(#avdsb($alpha^?$, $tau$, $#pnone$))$],
-    [$::=$], [$#kw("true")$],
-  [$E(#avdsb($alpha^?$, $tau$, $(#psome($v$))$))$],
-    [$::=$], [$#kw("true")$],
-  [$E(#avbox($v$))$], [$::=$], [$E(v)$],
-  [$E(#avbot($#pnone$, $tau$))$], [$::=$], [$#kw("true")$],
-  [$E(#avbot($#psome($v$)$, $tau$))$],
-    [$::=$], [$#kw("true")$],
-  [$E(#avrl($ell$, $v$))$], [$::=$], [$E(v)$],
-  [$E(#avrb($ell$))$], [$::=$], [$#kw("true")$],
-  [$E(#avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$))$], [$::=$],
-    [
-      $#kw("if") thin #kw("cons") thin #kw("then")
-        thin (forall upsilon_k in (#ov($upsilon$)), E(upsilon_k))
-        thin #kw("else")
-        thin E(#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$])$
-    ],
-)
+the sub-values that are hidden.
+#[
+  #show math.equation: set block(breakable: true)
+$  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v_"lit"$)
+    &::= #kw("true") \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $x$)
+    &::= #kw("true") \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avvar($a$, $v$)$)
+    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#ov($v$)$)
+    &::= forall v_i in (#ov($v$)), #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v_i$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
+    &::= ((alpha^? = emptyset or alpha^? in Alpha) arrow.r.double
+        #box[#phas_type($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$,
+          $emptyset$, $v_c$, $tau_p$)]) \
+    & quad and #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v_c$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)
+    &::= #pendable($cal(D)$, $Delta_"BC"$, $Gamma$, $Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)
+    &::= #pendable($cal(D)$, $Delta_"BC"$, $Gamma$, $Alpha$, $#platest($tau_f$, $tau_s$)$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
+    &::= #pendable($cal(D)$, $Delta_"BC"$, $Gamma$, $Alpha$, $#platest($tau_f$, $tau_s$)$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
+    &::= #pendable($cal(D)$, $Delta_"BC"$, $Gamma$, $Alpha$, $#platest($tau_f$, $tau_s$)$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avfml($alpha^?$, $v$)$)
+    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$)
+    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)
+    &::= #kw("true") \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$)
+    &::= #pendable($cal(D)$, $Delta_"BC"$, $Gamma$, $Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avdsb($alpha^?$, $tau$, $#pnone$)$)
+    &::= #kw("true") \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avdsb($alpha^?$, $tau$, $(#psome($v$))$)$)
+    &::= #kw("true") \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avbox($v$)$)
+    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avbot($#pnone$, $tau$)$)
+    &::= #kw("true") \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avbot($#psome($v$)$, $tau$)$)
+    &::= #kw("true") \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avrl($ell$, $v$)$)
+    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avrb($ell$)$)
+    &::= #kw("true") \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$)
+    &::= #kw("if") thin #kw("cons") thin #kw("then") thin
+        forall upsilon_k in (#ov($upsilon$)), thin
+        #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $upsilon_k$) \
+    & #hide($::=$) #kw("else") thin
+        #pendable($cal(D)$, $Delta_"BC"$, $Gamma$, $Alpha$,
+          $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)
+$
+]
 
 When an ADT is folded ($#kw("cons") = #kw("false")$), its fields are absent
 from the corresponding BC type and are not traversed. Instead, that folded BC
 type must remain endable so endability can be transferred to its declared
 field types.
 
-For an #llbca environment, only named bindings are checked:
+For an #llbca environment, only the named bindings of the *current frame* are
+checked (@sec-llbca-environments): endability is how the information BC's
+endability gives about the BC environment is carried back to the #llbca one, so it
+can only speak about what BC can see.
 
 #grid(
   columns: (auto, auto, 1fr),
   column-gutter: 0.5em,
   [#pendableenv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$)], [$::=$],
-  [$forall (b, v) in Omega.#kw("bindings"),
-    b #kw("is named") arrow.r.double E(v)$],
+  [$forall #ebinding($x$, $v$) in #ecurframe($Omega$).#kw("bindings"),
+    thin #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$)$],
 )
 
 The main reorganization rules are:
@@ -2321,7 +2378,8 @@ $sigma(Gamma)$ maps $sigma$ over the live and frozen lifetime sets and over
 both endpoints of every constraint. The notation $sigma(v)$ recursively maps
 every lifetime stored directly in an #llbca value and in its embedded BC
 types. The notation $sigma(Omega)$ also maps the BC type annotation of each
-typed binder, while preserving binders and loan identifiers.
+typed binder (@sec-llbca-environments), while preserving binders, frames and loan
+identifiers.
 
 #[
   #show figure: set block(breakable: true)

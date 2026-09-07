@@ -118,9 +118,9 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
       (if vis then Value.fakeMutLoan α_l restored else restored).toBC
       (Value.cyclicMutLoan vis ℓ α_l τ_f τs).toBC := by
   have hkillWf :=
-    BC.IsEndableLftGroup.killSet_wellFormed hinv.2.1 hinv.1
+    BC.IsEndableLftGroup.killSet_wellFormed hinv.group hinv.lftCtxWf
   have hborrowWf :=
-    Env.wellFormed_read_at hinv.2.2.2.2.2.1.bindingsWf hborrow
+    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
   have hdeadWf : ∀ {Α : BC.LftSet},
       (Value.deadMutBorrow none τ_p τ_c none).WellFormed
         D Δ (Γ.killSet Alpha) Α true :=
@@ -144,10 +144,10 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
     simp only [Value.Frozen] at hfrozen
     exact (dissolveFrozenOpt_not_dead hkillWf hfrozen.1 hborrowWf.2.1).elim
   have hlocal₁ :=
-    hwrite_b.endWrite_preserves hinv.2.2.2.2.2.1.declsWf
-      hinv.2.2.2.2.2.1.bindingsWf
-      hinv.2.2.1
-      hinv.2.2.2.2.2.2
+    hwrite_b.endWrite_preserves hinv.wellFormed.declsWf
+      hinv.wellFormed.bindingsWf
+      hinv.endable
+      hinv.anonDroppable
       hborrow hdeadWf hdeadEnd hborrowFrozen hborrowBack
   have hloan₁ : EnvRead Ω₁ π_l
       (.cyclicMutLoan vis ℓ α_l τ_f τs) :=
@@ -188,12 +188,12 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
       · subst hins
         have h₀ :
             Forgettable D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true restored :=
-          transportForgettableBackward hinv.2.2.2.2.2.1.declsWf hrestoredWf
+          transportForgettableBackward hinv.wellFormed.declsWf hrestoredWf
             htoRestored hbcInner.change_alpha_inside
         exact h₀.change_alpha (fun _ _ => Or.inl rfl)
       · exact hfrozen.elim
       · rw [halpha] at hretarget
-        exact transportForgettableBackward hinv.2.2.2.2.2.1.declsWf
+        exact transportForgettableBackward hinv.wellFormed.declsWf
           (hrestoredWf.change_alpha (fun β hβ => hretarget β hβ))
           htoRestored hbcInner
     cases vis with
@@ -234,7 +234,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
     simp only [Value.Frozen] at hfrozen
   have hlocal₂ :=
     hwrite_l.endWrite_preserves_transport_side
-      hinv.2.2.2.2.2.1.declsWf
+      hinv.wellFormed.declsWf
       hlocal₁.bindingsWf hlocal₁.endable
       hlocal₁.anonDroppable hloan₁
       (fun {mode} hm => by
@@ -276,20 +276,35 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α_l restored else restored) Ω₂)
     (hvalid₂ : Env.AllValidLifetimes Γ Ω₂)
+    /- **The one lifetime-ending step whose preservation of the *outer frames
+       are frozen* invariant is not available locally.** Unlike
+       `ReorgEnd-MutableBorrow-Kill`, which carries the pending `α₀ ∈ Alpha` on
+       *both* the borrow and the loan and can therefore never fire on a frozen
+       value, `ReorgEnd-CyclicMutableBorrow` is guarded only on the borrow side
+       (`β = ∅ ∨ β ∈ Alpha`, and `β = ∅` is compatible with frozenness), while
+       the value it writes back into the cyclic *loan* is derived from the
+       borrow's retained value. The caller supplies the conclusion;
+       `Env.ReorgInvariant.dissolve` discharges it by splitting on the loan's
+       frame: inside the current frame the write is invisible to the invariant
+       (`Env.OuterFramesFrozen.envWrite_of_lt`), and outside it
+       `Env.CyclicPairsSameFrame` puts the partner borrow outside too, so
+       `Env.ReorgInvariant.restore_cyclicMutBorrow_at` hands back a *frozen*
+       restored value. See `doc/Proofs/llbca.typ`, § Environments. -/
+    (hfrozen₂ : Env.OuterFramesFrozen Γ Ω₂)
     (hend₂ : BC.Env.EndLifetimes D Alpha Ω₂.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω₂ ∧
       Ω₂.NoHardShrBorrow Alpha := by
   have hkillWf :=
-    BC.IsEndableLftGroup.killSet_wellFormed hinv.2.1 hinv.1
+    BC.IsEndableLftGroup.killSet_wellFormed hinv.group hinv.lftCtxWf
   have hborrowWf :=
-    Env.wellFormed_read_at hinv.2.2.2.2.2.1.bindingsWf hborrow
+    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
   have hβPending : β = none ∨ BC.LftMem β Alpha := by
     cases β with
     | none => exact Or.inl rfl
     | some b =>
         by_cases hb : b ∈ Alpha
         · exact Or.inr hb
-        · have hvalid := hinv.2.2.2.1.read hborrow
+        · have hvalid := hinv.allValid.read hborrow
           have hbLive : BC.LftLive (Γ.killSet Alpha) b :=
             ⟨hvalid.1, hb⟩
           exact (hkillWf.not_live_of_dead hborrowWf.2.1 hbLive).elim
@@ -297,7 +312,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     hinv.preserve_dissolve_local hborrow hloan hdisj hβPending
       hwrite_b htoRestored hrestoredWf hrestoredEndable hwrite_l
   have hcorr :=
-    Env.DissolveCorrEnv.dissolve hinv.2.2.2.2.2.1
+    Env.DissolveCorrEnv.dissolve hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
   have hdata : Value.DissolveData D Δ (Γ.killSet Alpha) Ω.loanSet ℓ τ_f τs
       v_c restored (Ω.alphaAt π_l) true :=
@@ -315,12 +330,12 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
       EnvRead Ω₂ π' (.shrBorrow k P γ₀ σ₀ γ' σ') →
       BC.LftLive (Γ.killSet Alpha) γ₀ := by
     intro π π' k P γ₀ σ₀ γ γ' σ σ' hread hread'
-    have hvalid := hinv.2.2.2.1.read hread
+    have hvalid := hinv.allValid.read hread
     exact ⟨hvalid.1, hnosb hread⟩
   have hsourceSharedUnique : v_c.SharedLoanUnique := by
     intro Q Q' visQ visQ' k γ γ' inner inner' hread hread'
     have hpath :=
-      hinv.2.2.2.2.2.1.slUnique
+      hinv.wellFormed.slUnique
         (hborrow.append (.cyclicMutBorrow rfl rfl hread))
         (hborrow.append (.cyclicMutBorrow rfl rfl hread'))
     have hp := congrArg Path.projs hpath
@@ -329,37 +344,46 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
   have htargetSharedUnique : restored.SharedLoanUnique :=
     hsequence.sharedLoanUnique hsourceSharedUnique
   have hwf₂ : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true := {
-    declsWf := hinv.2.2.2.2.2.1.declsWf
-    tyVarsConcrete := hinv.2.2.2.2.2.1.tyVarsConcrete
-    tyVarsFrozen := hinv.2.2.2.2.2.1.tyVarsFrozen
-    tyVarsCopy := hinv.2.2.2.2.2.1.tyVarsCopy
-    tyVarsMove := hinv.2.2.2.2.2.1.tyVarsMove
-    tyVarsForget := hinv.2.2.2.2.2.1.tyVarsForget
+    declsWf := hinv.wellFormed.declsWf
+    tyVarsConcrete := hinv.wellFormed.tyVarsConcrete
+    tyVarsFrozen := hinv.wellFormed.tyVarsFrozen
+    tyVarsCopy := hinv.wellFormed.tyVarsCopy
+    tyVarsMove := hinv.wellFormed.tyVarsMove
+    tyVarsForget := hinv.wellFormed.tyVarsForget
     bindingsWf := hlocal₂.bindingsWf
-    mlToMb := Env.dissolve_mlToMb hinv.2.2.2.2.2.1
+    mlToMb := Env.dissolve_mlToMb hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
-    mbToMl := Env.dissolve_mbToMl hinv.2.2.2.2.2.1
+    mbToMl := Env.dissolve_mbToMl hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
-    cmlToCmb := Env.dissolve_cmlToCmb hinv.2.2.2.2.2.1.declsWf
-      hinv.2.2.2.2.2.1 hbindings₁ hlocal₂.bindingsWf
+    cmlToCmb := Env.dissolve_cmlToCmb hinv.wellFormed.declsWf
+      hinv.wellFormed hbindings₁ hlocal₂.bindingsWf
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks
-    cmbToCml := Env.dissolve_cmbToCml hinv.2.2.2.2.2.1.declsWf
-      hinv.2.2.2.2.2.1 hbindings₁ hlocal₂.bindingsWf
+    cmbToCml := Env.dissolve_cmbToCml hinv.wellFormed.declsWf
+      hinv.wellFormed hbindings₁ hlocal₂.bindingsWf
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks
-    loanUnique := Env.dissolve_loanUnique hinv.2.2.2.2.2.1
+    loanUnique := Env.dissolve_loanUnique hinv.wellFormed
       Finset.Subset.rfl hborrow hdisj hwrite_b hwrite_l hlinks
       htargetSharedUnique
-    borrowUnique := Env.dissolve_borrowUnique hinv.2.2.2.2.2.1
+    borrowUnique := Env.dissolve_borrowUnique hinv.wellFormed
       hborrow hdisj hwrite_b hwrite_l hlinks
-    sbToSl := Env.dissolve_sbToSl hkillWf hinv.2.2.2.2.2.1 hcorr
+    sbToSl := Env.dissolve_sbToSl hkillWf hinv.wellFormed hcorr
       hborrow hloan hdisj hdata hsequence.subtypeSteps hshrLive
   }
   have hnosb₂ : Ω₂.NoHardShrBorrow Alpha :=
     Env.dissolve_noHardShrBorrow (Alpha := Alpha)
       hborrow hwrite_b hwrite_l hlinks hnosb
-  exact ⟨⟨hinv.1, hinv.2.1, hlocal₂.endable,
-    hvalid₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
-    hwf₂, hlocal₂.anonDroppable⟩,
+  /- The dissolved pair is itself the witness that the two written places lie on
+     the same side of the frame boundary. -/
+  have hpairs₂ : Env.CyclicPairsSameFrame Ω₂ := by
+    have hsame := hinv.cyclicPairsSameFrame hloan hborrow
+    refine Env.CyclicPairsSameFrame.envWrite₂
+      hinv.cyclicPairsSameFrame hinv.wellFormed hwf₂ hwrite_b hwrite_l ?_
+    by_cases hπ : π_l.pos < Ω.curFrame.bindings.length
+    case pos => exact Or.inl ⟨hsame.mp hπ, hπ⟩
+    case neg => exact Or.inr ⟨fun hb => hπ (hsame.mpr hb), hπ⟩
+  exact ⟨⟨hinv.lftCtxWf, hinv.group, hlocal₂.endable,
+    hvalid₂, hfrozen₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
+    hwf₂, hlocal₂.anonDroppable, hpairs₂⟩,
     hnosb₂⟩
 
 end BorrowCheck.LLBCA

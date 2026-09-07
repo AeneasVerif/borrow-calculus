@@ -266,7 +266,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       sbToSl := ?_
       allLive := ?_ }
   · intro q hq
-    simp only [Env.consAnon, List.mem_cons] at hq
+    simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq
     · subst hq
       exact hvalueWf
@@ -327,7 +327,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       hpe.stack_to_cons (hcorr_l.append .loan)
     exact ⟨π_l', π'', vis, β, v_l, v', hEl', hle, hpe', hsub⟩
   · intro q hq
-    simp only [Env.consAnon, List.mem_cons] at hq
+    simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq
     · subst hq
       exact hvalueLive

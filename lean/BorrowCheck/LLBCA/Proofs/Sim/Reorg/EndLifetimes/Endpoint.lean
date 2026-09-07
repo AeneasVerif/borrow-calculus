@@ -324,16 +324,20 @@ theorem BC.Env.EndLifetimes.write_left_llbca
           obtain ⟨b, hget, hvalue⟩ :=
             Option.map_eq_some_iff.mp hlook
           subst hvalue
-          cases Ω with
-          | mk bindings =>
-              cases Ω_r with
-              | mk targets =>
-                  unfold Env.update
-                  simp only [hget]
-                  exact bindingsToBC_endLifetimes_set_left
-                    hend hget (fun hrootEnd =>
-                      BC.Value.EndLifetimes.write_left_llbca
-                        hrootEnd hread hwrite hsame)
+          simp only [BC.Env.EndLifetimes, Env.toBC] at hend ⊢
+          by_cases hlt : π.pos < Ω.curFrame.bindings.length
+          · have hget_c : Ω.curFrame.bindings[π.pos]? = some (b.1, b.2) := by
+              rw [Env.curFrame_bindings_getElem? hlt]
+              exact hget
+            rw [Env.curFrame_bindings_update Ω π.pos root' hget_c]
+            exact bindingsToBC_endLifetimes_set_left
+              hend hget_c (fun hrootEnd =>
+                BC.Value.EndLifetimes.write_left_llbca
+                  hrootEnd hread hwrite hsame)
+          · have hnone : Ω.curFrame.bindings[π.pos]? = none :=
+              List.getElem?_eq_none (Nat.le_of_not_lt hlt)
+            rw [Env.curFrame_bindings_update_of_none Ω π.pos root' hnone]
+            exact hend
 
 theorem DirectSimpleEnd.endTarget
     {Alpha : Finset Lifetime} {Γ : BC.LftCtx}

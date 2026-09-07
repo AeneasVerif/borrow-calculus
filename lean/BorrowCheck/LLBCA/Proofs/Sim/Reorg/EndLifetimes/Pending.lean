@@ -280,22 +280,26 @@ private theorem Values.noLifetimeFor_noHardPending_of
     {Alpha : Finset Lifetime} {Ω : Env} :
     Ω.pendingCount Alpha = 0 ↔ Ω.noLifetimeFor Alpha := by
   cases Ω with
-  | mk bindings =>
-      induction bindings with
+  | mk elems =>
+      induction elems with
       | nil =>
           simp [Env.pendingCount, Env.noLifetimeFor]
-      | cons p ps ih =>
-          simp only [Env.pendingCount, List.map_cons,
-            List.sum_cons, Nat.add_eq_zero_iff,
-            Env.noLifetimeFor, List.mem_cons]
-          rw [Value.pendingCount_eq_zero]
-          constructor
-          · rintro ⟨hp, hps⟩ q (rfl | hq)
-            · exact hp
-            · exact (ih.mp hps) q hq
-          · intro hall
-            exact ⟨hall p (Or.inl rfl),
-              ih.mpr (fun q hq => hall q (Or.inr hq))⟩
+      | cons e es ih =>
+          cases e with
+          | frame =>
+              simpa [Env.pendingCount, Env.noLifetimeFor] using ih
+          | binding b v =>
+              simp only [Env.pendingCount, Env.bindings_cons_binding,
+                List.map_cons, List.sum_cons, Nat.add_eq_zero_iff,
+                Env.noLifetimeFor, List.mem_cons]
+              rw [Value.pendingCount_eq_zero]
+              constructor
+              · rintro ⟨hp, hps⟩ q (rfl | hq)
+                · exact hp
+                · exact (ih.mp hps) q hq
+              · intro hall
+                exact ⟨hall (b, v) (Or.inl rfl),
+                  ih.mpr (fun q hq => hall q (Or.inr hq))⟩
 
 private theorem Value.noLifetimeFor_noHardPending
     {Alpha : Finset Lifetime} :
@@ -706,28 +710,39 @@ theorem Env.pendingCount_pos_ready_read
     ∃ π r, EnvRead Ω π r ∧ r.PendingHead Alpha ∧
       Value.PendingHead.InnerFree Alpha r := by
   cases Ω with
-  | mk bindings =>
+  | mk elems =>
       unfold Env.pendingCount at hpos
-      induction bindings with
+      induction elems with
       | nil =>
           simp at hpos
-      | cons p ps ih =>
-          simp only [List.map_cons, List.sum_cons] at hpos
-          by_cases hp : 0 < p.2.pendingCount Alpha
-          · obtain ⟨Q, r, hr, hs, hf⟩ :=
-              Value.pendingCount_pos_ready_read hp
-            exact ⟨⟨0, Q⟩, r,
-              EnvRead.base (by simp [Env.lookup]) hr, hs, hf⟩
-          · have hp0 : p.2.pendingCount Alpha = 0 :=
-              Nat.eq_zero_of_not_pos hp
-            simp [hp0] at hpos
-            obtain ⟨π, r, hr, hs, hf⟩ := ih hpos
-            exact ⟨⟨π.pos + 1, π.projs⟩, r, by
+      | cons e es ih =>
+          cases e with
+          | frame =>
+              simp only [Env.bindings_cons_frame] at hpos
+              obtain ⟨π, r, hr, hs, hf⟩ := ih hpos
+              refine ⟨π, r, ?_, hs, hf⟩
               cases hr with
               | base hlook hread =>
                   exact EnvRead.base (by
-                    simpa [Env.lookup] using hlook) hread,
-              hs, hf⟩
+                    simpa [Env.lookup] using hlook) hread
+          | binding b v =>
+              simp only [Env.bindings_cons_binding, List.map_cons,
+                List.sum_cons] at hpos
+              by_cases hp : 0 < v.pendingCount Alpha
+              · obtain ⟨Q, r, hr, hs, hf⟩ :=
+                  Value.pendingCount_pos_ready_read hp
+                exact ⟨⟨0, Q⟩, r,
+                  EnvRead.base (by simp [Env.lookup]) hr, hs, hf⟩
+              · have hp0 : v.pendingCount Alpha = 0 :=
+                  Nat.eq_zero_of_not_pos hp
+                simp [hp0] at hpos
+                obtain ⟨π, r, hr, hs, hf⟩ := ih hpos
+                exact ⟨⟨π.pos + 1, π.projs⟩, r, by
+                  cases hr with
+                  | base hlook hread =>
+                      exact EnvRead.base (by
+                        simpa [Env.lookup] using hlook) hread,
+                  hs, hf⟩
 
 private noncomputable def Value.pendingCountAt
     (Alpha : Finset Lifetime)
@@ -940,29 +955,19 @@ theorem Env.pendingCount_write_balance
           obtain ⟨b, hget, hvalue⟩ :=
             Option.map_eq_some_iff.mp hlook
           subst hvalue
-          cases Ω with
-          | mk bindings =>
-              unfold Env.update Env.pendingCount
-              simp only [hget]
-              have henv :=
-                pendingCountSum_set_balance
-                  (Alpha := Alpha) (new := root') hget
-              have hvalue :=
-                hwrite.pendingCount_balance (Alpha := Alpha)
-              have hAt :=
-                hread.pendingCountAt (Alpha := Alpha)
-              rw [hAt] at hvalue
-              simp only [Option.getD_some] at hvalue
-              have henv' :
-                  (List.map (fun p =>
-                    p.2.pendingCount Alpha)
-                    (bindings.set π.pos (b.1, root'))).sum +
-                      b.2.pendingCount Alpha =
-                    (List.map (fun p =>
-                      p.2.pendingCount Alpha) bindings).sum +
-                      root'.pendingCount Alpha := by
-                simpa using henv
-              omega
+          have hbind : Ω.bindings[π.pos]? = some (b.1, b.2) := hget
+          have henv :=
+            pendingCountSum_set_balance
+              (Alpha := Alpha) (new := root') hbind
+          have hvalue :=
+            hwrite.pendingCount_balance (Alpha := Alpha)
+          have hAt :=
+            hread.pendingCountAt (Alpha := Alpha)
+          rw [hAt] at hvalue
+          simp only [Option.getD_some] at hvalue
+          unfold Env.pendingCount
+          rw [Env.bindings_update Ω π.pos root' hbind]
+          omega
 
 theorem Env.pendingCount_write_lt
     {Alpha : Finset Lifetime}
@@ -1207,29 +1212,19 @@ theorem Env.hardCount_write_balance
           obtain ⟨b, hget, hvalue⟩ :=
             Option.map_eq_some_iff.mp hlook
           subst hvalue
-          cases Ω with
-          | mk bindings =>
-              unfold Env.update Env.hardCount
-              simp only [hget]
-              have henv :=
-                hardCountSum_set_balance
-                  (Alpha := Alpha) (new := root') hget
-              have hvalue :=
-                hwrite.hardCount_balance (Alpha := Alpha)
-              have hAt :=
-                hread.hardCountAt (Alpha := Alpha)
-              rw [hAt] at hvalue
-              simp only [Option.getD_some] at hvalue
-              have henv' :
-                  (List.map (fun p =>
-                    p.2.hardCount Alpha)
-                    (bindings.set π.pos (b.1, root'))).sum +
-                      b.2.hardCount Alpha =
-                    (List.map (fun p =>
-                      p.2.hardCount Alpha) bindings).sum +
-                      root'.hardCount Alpha := by
-                simpa using henv
-              omega
+          have hbind : Ω.bindings[π.pos]? = some (b.1, b.2) := hget
+          have henv :=
+            hardCountSum_set_balance
+              (Alpha := Alpha) (new := root') hbind
+          have hvalue :=
+            hwrite.hardCount_balance (Alpha := Alpha)
+          have hAt :=
+            hread.hardCountAt (Alpha := Alpha)
+          rw [hAt] at hvalue
+          simp only [Option.getD_some] at hvalue
+          unfold Env.hardCount
+          rw [Env.bindings_update Ω π.pos root' hbind]
+          omega
 
 theorem Env.hardCount_write_lt
     {Alpha : Finset Lifetime}

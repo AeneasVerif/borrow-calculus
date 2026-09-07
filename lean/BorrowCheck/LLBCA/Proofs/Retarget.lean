@@ -82,9 +82,8 @@ theorem Env.WellFormedAndLive.wellTyped_of_envRead {Δ : TyVarCtx}
     (hread : EnvRead Ω π v) : ∃ Α : BC.LftSet, Value.WellFormed D Δ Γ Α v true := by
   cases hread with
   | base hlook hinner =>
-      obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
-      have hroot := h.bindingsWf p (List.mem_of_getElem? hp)
-      rw [hv] at hroot
+      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+      have hroot := h.bindingsWf (b_mem, _) h_mem
       exact hroot.read hinner
 
 theorem Env.WellFormedAndLive.allLive_of_envRead {Δ : TyVarCtx}
@@ -100,13 +99,10 @@ theorem EnvRead.loanSet_subset {Ω : Env} {ρ : Path} {v : Value}
     simpa [Value.loanSet] using hmem
   cases h with
   | base hlook hread =>
-      obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
-      have hroot : ℓ ∈ p.2.loans := by
-        rw [hv]
-        exact hread.loans_subset ℓ hmem'
+      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
       have henv : ℓ ∈ Ω.loans :=
         List.mem_flatMap.mpr
-          ⟨p, List.mem_of_getElem? hp, hroot⟩
+          ⟨(b_mem, _), h_mem, hread.loans_subset ℓ hmem'⟩
       simpa [Env.loanSet] using henv
 
 theorem Value.WellFormed.mutLoanLinked {Δ : TyVarCtx}

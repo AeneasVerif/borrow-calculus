@@ -138,14 +138,14 @@ Eval-Switch
   D, Delta, Gamma, Omega |- op downarrow tau_lit, Omega'
   -- Check exhaustiveness of branches
   block_other^? = emptyset => forall v_lit : tau_lit, exists i, v_lit = lit_i
-  forall i, D, Delta, Gamma, Omega |- block_i downarrow Out_i /\ Out_i included in Out
+  forall i, D, Delta, Gamma, Omega' |- block_i downarrow Out_i /\ Out_i included in Out
   forall block_other, block_other^? = block_other =>
-    forall i, D, Delta, Gamma, Omega |- block_other downarrow Out_other /\ Out_other included in Out
+    forall i, D, Delta, Gamma, Omega' |- block_other downarrow Out_other /\ Out_other included in Out
   ---
   D, Delta, Gamma, Omega |- switch op { | lit_i -> block_i (| _ -> block_other)^? } downarrow Out
 
 Eval-Match
-  Gamma, Omega |- p =>^read tau_p, pi
+  Gamma, Omega |- p =>^immut tau_p, pi
   D, Delta, Gamma |- tau_p <= T<vec(alpha_i), vec(tau_i)>
   D[T] = T_d
   -- Check exhaustiveness of branches
@@ -167,14 +167,14 @@ Eval-Loop
   Gamma <= Gamma_f
   D, Delta, Gamma |- Omega <= Omega_f
   -- Exit condition
-  D, Delta, Gamma, Omega_f |- body downarrow Out
+  D, Delta, Gamma_f, Omega_f |- body downarrow Out
   forall (r', Gamma', Omega') in Out,
     r' <> () /\
     (r' = continue 0 =>
      Gamma' <= Gamma_f /\
      D, Delta, Gamma' |- Omega' <= Omega_f)
   -- Filter the environments and lift the results
-  Out' = { (r', Omega^?) | (r, Omega^?) in Out /\ lift r = r' } U { ((), Gamma_f, Omega_f) }
+  Out' = { (r', Omega^?) | (r, Omega^?) in Out /\ lift r = r' }
   -------
   D, Delta, Gamma, Omega |- loop body downarrow Out'
 
@@ -256,12 +256,12 @@ context successfully borrow-check.
 We define successful borrow-checking as follows:
 ```
 Delta = { f_d.typeVars, 
-Gamma = { live = f_d.lifetimes; frozen = f_d.frozen; constraints = f_d.lifetimeConstraints}
+Gamma = { live = f_d.lifetimes; frozen = f_d.lifetimes; constraints = f_d.lifetimeConstraints}
 // We assume the input values are in the environment and the locals are non-initialized
 // Note that we should put the variables in reverse order: the beginning of the
 // environment is the bindings on the right, while the end is the bindings on the left.
 // That is we want to have something like this: Omega = x_n -> ..., x_(n-1) -> ...
-Omega = vec(f_d.locals.name) -> vec(bot(f_d.locals.type)), vec(f_d.inputs.name) -> f_d.inputs.type, @out -> f_d.output
+Omega = vec(f_d.locals.name) -> vec(bot(f_d.locals.type)), vec(f_d.inputs.name) -> f_d.inputs.type, @out -> bot(f_d.output)
 
 D, Delta, Gamma, Omega |- f_d.body downarrow Out
 
@@ -281,10 +281,223 @@ forall (r, state^?) in Out,
    Gamma' <= Gamma
 ```
 
+## TODO
+
+Function declarations:
+- all types in inputs/locals/output are well-formed
+- no empty lifetime in the inputs/output types
 
 ## LLBCA
 
-TODO: proof strategy
+**TODO**: `Env.bindings` + indexing
 
-TODO:
-- `out_of_fuel` for LLBCA (function calls, loops)
+**Env**: in LLBCA environments, we will add a `Frame` (a stack frame: we will push
+one such element whenever we dive into a function body): when looking up variables,
+we stop at the frame. Also, when converting an LLBCA environment to a BC environment,
+we will stop at the frame (so BC only sees the current stack frame).
+In order to make this work, we will update the reorganization/simulation invariants to
+state that: the LLBCA values that appear outside the current frame only use
+frozen lifetimes (that is: all lifetimes that appear and are not emptyset are frozen).
+
+**TODO: emptyset lifetimes!!** (don't respect framing)
+
+When converting from LLBCA environment to BC environment, we also stop at the first
+frame we encounter.
+
+The statement/block evaluation will be parameterized by a fuel index: we need this because
+functions might diverge (either because of infinite or because of infinite recursion).
+Statement evaluation will have the same outcomes as in BC, but additionally:
+`out_of_fuel` (when the fuel index is exhausted).
+
+It will evaluate to a (single) pair `(result, (Gamma, environment)^?)`.
+The lifetime context and the environment are optional: they must always be present, but
+when the result is `abort` or `out_of_fuel`.
+
+Statement/block evaluation looks like this (note the fuel index):
+```
+D, Delta, Gamma, Omega |-_n s downarrow r, state^?
+D, Delta, Gamma, Omega |-_n block downarrow r, state^?
+```
+
+We define forward simulation for statement evaluation as follows (this one
+is for statements, and forward simulation for blocks is similar):
+```
+forall D Delta Gamma Omega_l Omega_r n,
+SimInvariant D Delta Gamma Omega_l ->
+Omega_l.toBC Omega_r ->
+D, Delta, Gamma, Omega_r |- s downarrow Out ->
+exists r state^?,
+D, Delta, Gamma, Omega_l |-_n s downarrow r state^? ->
+match r with
+| out_of_fuel -> True
+| abort -> (abort, emptyset) in Out
+| (r, Gamma', Omega'_l) ->
+  SimInvariant D Delta Gamma' Omega'_l /\
+  exists Omega'_r,
+  Omega'_l.toBC Omega'_r /\
+  (r, Gamma', Omega'_r) in Out
+```
+
+You will prove a fuel monotonicity theorem:
+```
+n <= m ->
+r <> out_of_fuel ->
+D, Delta, Gamma, Omega_l |-_n s downarrow r state^? ->
+D, Delta, Gamma, Omega_l |-_m s downarrow r state^?
+```
+
+TODO: framing theorems
+
+`Eval-Assign`: already defined, but will need to be lifted to proper statement evaluation:
+the output result is always unit.
+
+```
+Eval-Abort
+  D, Delta, Gamma, Omega |-_n abort downarrow abort, emptyset
+
+Eval-Return
+  D, Delta, Gamma, Omega |-_n return downarrow return, Gamma, Omega
+
+Eval-Break
+  D, Delta, Gamma, Omega |-_n break n downarrow break n, Gamma, Omega
+
+Eval-Continue
+  D, Delta, Gamma, Omega |-_n continue n downarrow continue n, Gamma, Omega
+
+Eval-Nop
+  D, Delta, Gamma, Omega |-_n nop downarrow (), Gamma, Omega
+  
+Eval-Free
+  D, Delta, Gamma, Omega |- p =>^mut box tau, pi
+  D, Delta, Gamma, emptyset |-_false tau <= bot
+  D |- tau_b ~ box tau
+  |- Omega_1[pi] <- bot(tau_b) = Omega_2
+  ----
+  D, Delta, Gamma, Omega |-_n free p downarrow (), Gamma, Omega_2
+
+Eval-Switch
+  TODO
+
+  D, Delta, Gamma, Omega |- op downarrow tau_lit, Omega'
+  -- Check exhaustiveness of branches
+  block_other^? = emptyset => forall v_lit : tau_lit, exists i, v_lit = lit_i
+  forall i, D, Delta, Gamma, Omega' |- block_i downarrow Out_i /\ Out_i included in Out
+  forall block_other, block_other^? = block_other =>
+    forall i, D, Delta, Gamma, Omega' |- block_other downarrow Out_other /\ Out_other included in Out
+  ---
+  D, Delta, Gamma, Omega |- switch op { | lit_i -> block_i (| _ -> block_other)^? } downarrow Out
+
+Eval-Match
+  TODO
+
+  Gamma, Omega |- p =>^immut tau_p, pi
+  D, Delta, Gamma |- tau_p <= T<vec(alpha_i), vec(tau_i)>
+  D[T] = T_d
+  -- Check exhaustiveness of branches
+  block_other^? = emptyset => forall Cons in T_d.constructor, exists i, Cons_i = Cons
+  -- Branch evaluation (we start from an environment in which we substitute the
+  -- value at p with the proper constructor)
+  sigma = { T_d.lifetimes[i] -> alpha_i, T_d.typeVars[i] -> tau_i }
+  forall i,
+    Omega[pi] <- T.Cons_i<vec(alpha), vec(tau)> (sigma(T_d.fields[Cons_i])) = Omega_i /\
+    D, Delta, Gamma, Omega_i |- block_i downarrow Out_i /\ Out_i included in Out
+  forall block_other, block_other^? = block_other =>
+    forall i, D, Delta, Gamma, Omega |- block_other downarrow Out_other /\ Out_other included in Out
+  ---
+  D, Delta, Gamma, Omega |- match p { | Cons_i -> block_i (| _ -> block)^?  } downarrow Out
+
+Eval-Loop
+  TODO
+
+  -- (Gamma_f, Omega_f) is a fixed-point
+  -- Condition on entry
+  Gamma <= Gamma_f
+  D, Delta, Gamma |- Omega <= Omega_f
+  -- Exit condition
+  D, Delta, Gamma_f, Omega_f |- body downarrow Out
+  forall (r', Gamma', Omega') in Out,
+    r' <> () /\
+    (r' = continue 0 =>
+     Gamma' <= Gamma_f /\
+     D, Delta, Gamma' |- Omega' <= Omega_f)
+  -- Filter the environments and lift the results
+  Out' = { (r', Omega^?) | (r, Omega^?) in Out /\ lift r = r' }
+  -------
+  D, Delta, Gamma, Omega |- loop body downarrow Out'
+
+where:
+  lift (break 0) = unit
+  lift (continue (n + 1)) = continue n
+  lift (break (n + 1)) = break n
+  lift abort = abort
+  lift return = return
+
+where:
+  Gamma <= Gamma' ::= // define this in the lifetimes section
+    (forall alpha, Gamma |- alpha => Gamma' |- alpha) /\
+    (forall alpha, Gamma |- frozen(alpha) => Gamma' |- frozen(alpha)) /\
+    (forall alpha beta, Gamma |- alpha <= beta => Gamma' |- alpha <= beta)
+
+We leave `lift (continue 0)` and `lift ()` undefined on purpose.
+
+Eval-Call
+  TODO
+
+    D[f] = f_d // lookup the function declaration
+    length(alpha_i) = f_d.lifetimes.length
+    length(tau_j) = f_d.typeVars.length
+    length(op_k) = f_d.inputs.length
+        
+    // We satisfy the declared constraints
+    sigma = { f_d.lifetimes[i] -> alpha_i, f_d.typeVars[j] -> tau_j }
+    forall i < length(alpha_i), Gamma |- alpha_i
+    forall j < length(tau_j), Gamma |- tau_j
+    forall C in sigma(f_d.lifetimeConstraints), Gamma |- C
+    forall (a : Move) in f_d.move, Delta |- moveable sigma(a)
+    forall (a : Forget_inside) in f_d.move, D, Delta, Gamma |-_inside sigma(a) <= bot
+    
+    // Evaluate the inputs
+    forall 0 < k <= length(op_k), D, Delta, Gamma, Omega_(k-1) |- op_k downarrow v_k, Omega_k
+    forall 0 < k <= length(op_k), D, Delta, Gamma |- v_k <= f_d.inputs[k]
+    
+    // Write to the destination
+    tau_out = sigma(f_d.output)
+    n = length(op_k)
+    Gamma, Omega_n |- p =>^mut tau_dest, pi_dest
+    D, Delta, Gamma, emptyset |-_false tau_dest <= bot
+    D |- tau_out ~ tau_dest
+    |- Omega_n[pi_dest] <- tau_out = Omega'
+    
+    // The output set contains the output environment with () but also
+    // abort (the function is allowed to abort).
+    Out = { (abort, emptyset), ((), Omega') }
+    ---------
+    D, Delta, Gamma, Omega_0 |- p = f<alpha_i, tau_j>(op_k) downarrow Out
+
+Eval-Block-Empty
+  TODO
+
+  // We are always allowed to reorganize
+  D, Delta |- Gamma, Omega ⇛ Gamma', Omega'
+  ------
+  D, Delta, Gamma, Omega |- [] downarrow (), Gamma', Omega'
+
+Eval-Block-Seq
+  TODO
+
+  // We are always allowed to reorganize
+  D, Delta |- Gamma, Omega ⇛ Gamma', Omega'
+  // Evaluate the first statement
+  D, Delta, Gamma', Omega' |- s downarrow Out
+  // Continue evaluation of the block
+  forall (r_i, state^?) in Out,
+    (r_i = () =>
+     exists Gamma_i Omega_i, state^? = (Gamma_i, Omega_i) /\
+     D, Delta, Gamma_i, Omega_i |- block downarrow Out_i) /\
+    (r_i <> () -> Out_i = {(r_i, state^?)})
+  Out' = U_i Out_i
+  -----
+  D, Delta, Gamma, Omega |- s; block downarrow Out'
+```
+
+TODO: proof strategy (with framing)

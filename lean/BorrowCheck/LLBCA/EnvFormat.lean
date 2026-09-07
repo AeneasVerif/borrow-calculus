@@ -120,10 +120,12 @@ def delabValueBot : Delab := do
   `(⊥($v, $τ))
 
 private def delabEnvEntry (e : Expr) : DelabM Term := do
-  guard <| e.isAppOfArity ``Prod.mk 4
+  if e.isAppOfArity ``BorrowCheck.LLBCA.EnvElem.frame 0 then
+    return identTerm "Frame"
+  guard <| e.isAppOfArity ``BorrowCheck.LLBCA.EnvElem.binding 2
   let args := e.getAppArgs
-  let binder ← delabExpr args[2]!
-  let value ← delabExpr args[3]!
+  let binder ← delabExpr args[0]!
+  let value ← delabExpr args[1]!
   `($binder ↦ $value)
 
 private partial def delabEnvEntries (e : Expr) : DelabM (Array Term) := do
@@ -205,9 +207,12 @@ instance : ToString Value where
 
 /-- Pretty-print an LLBC^α environment with vertical binder listing. -/
 def Env.fmt (env : Env) : String :=
-  if env.bindings.isEmpty then "[]"
+  if env.elems.isEmpty then "[]"
   else
-    let lines := env.bindings.map fun (tb, v) => s!"  {tb} ↦ {v}"
+    let lines := env.elems.map fun e =>
+      match e with
+      | .binding tb v => s!"  {tb} ↦ {v}"
+      | .frame => "  Frame"
     String.intercalate "\n" lines
 
 instance : Repr Env where
@@ -297,16 +302,18 @@ info: SL true ℓ₀ (some 'α) (MB ℓ₁ 'β (some 'β) (u32 | 0u32))
   (Value.mutBorrow l1 β (some β) (.lit .u32) (.lit (.u32 0)))
 
 private def testEnv : Env := ⟨[
-  (⟨.named "x", .lit .u32⟩, Value.lit (.u32 0)),
-  (⟨.named "p", .mutBorrow (some α) (.lit .u32) (.lit .u32)⟩,
-    Value.mutBorrow l0 α (some α) (.lit .u32)
+  .binding ⟨.named "x", .lit .u32⟩ (Value.lit (.u32 0)),
+  .binding ⟨.named "p", .mutBorrow (some α) (.lit .u32) (.lit .u32)⟩
+    (Value.mutBorrow l0 α (some α) (.lit .u32)
       (Value.mutLoan true l1 β β (.lit .u32) [])),
-  (⟨.anon, .lit .bool⟩, Value.bot none (.lit .bool))
+  .frame,
+  .binding ⟨.anon, .lit .bool⟩ (Value.bot none (.lit .bool))
 ]⟩
 
 /--
 info:   x : u32 ↦ 0u32
   p : &'α mut (u32 | u32) ↦ MB ℓ₀ 'α (some 'α) (u32 | ML true ℓ₁ 'β 'β u32 [])
+  Frame
   _ : bool ↦ ⊥(∅, bool)
 -/
 #guard_msgs in #eval testEnv

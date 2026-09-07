@@ -14,7 +14,7 @@ $
     & #ploan :: Pi && "dive into a loan" \
 $
 $
-  pi ::= (x, Pi)
+  pi ::= (i, Pi)
 $
 
 In the Borrow Calculus, $P$ (place projections) and $Pi$ (path projections) differ only by the $#ploan$ projection.
@@ -42,8 +42,8 @@ These are defined via auxiliary projection judgements on types.
     row-gutter: 1.5em,
     $ #nrule(
       name: [Read-Base],
-      $Omega[x] = tau quad #jreadty($tau$, $Pi$, $tau'$)$,
-      $#jread($Omega$, $(x, Pi)$, $tau'$)$,
+      $#elookup($Omega$, $i$) = tau quad #jreadty($tau$, $Pi$, $tau'$)$,
+      $#jread($Omega$, $#tpath($i$, $Pi$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [Read-Empty],
@@ -98,9 +98,10 @@ These are defined via auxiliary projection judgements on types.
     row-gutter: 1.5em,
     $ #nrule(
       name: [Write-Base],
-      $Omega[x] = tau$,
+      $#elookup($Omega$, $i$) = tau$,
       $#jwritety($tau$, $Pi$, $tau_n$, $tau'$)$,
-      $#jwrite($Omega$, $(x, Pi)$, $tau_n$, $Omega[x := tau']$)$,
+      $#jwrite($Omega$, $#tpath($i$, $Pi$)$, $tau_n$,
+        $#eupdate($Omega$, $i$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [Write-Empty],

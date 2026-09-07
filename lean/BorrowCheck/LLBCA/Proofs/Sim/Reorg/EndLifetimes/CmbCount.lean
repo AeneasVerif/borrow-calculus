@@ -460,24 +460,15 @@ theorem Env.cmbCount_write_balance
           subst Ω'
           obtain ⟨b, hget, hvalue⟩ := Option.map_eq_some_iff.mp hlook
           subst hvalue
-          cases Ω with
-          | mk bindings =>
-              unfold Env.update Env.cmbCount
-              simp only [hget]
-              have henv :=
-                cmbCountSum_set_balance (new := root') hget
-              have hvalue := hwrite.cmbCount_balance
-              have hAt := hread.cmbCountAt
-              rw [hAt] at hvalue
-              simp only [Option.getD_some] at hvalue
-              have henv' :
-                  (List.map (fun p => p.2.cmbCount)
-                    (bindings.set π.pos (b.1, root'))).sum +
-                      b.2.cmbCount =
-                    (List.map (fun p => p.2.cmbCount) bindings).sum +
-                      root'.cmbCount := by
-                simpa using henv
-              omega
+          have hbind : Ω.bindings[π.pos]? = some (b.1, b.2) := hget
+          have henv := cmbCountSum_set_balance (new := root') hbind
+          have hvalue := hwrite.cmbCount_balance
+          have hAt := hread.cmbCountAt
+          rw [hAt] at hvalue
+          simp only [Option.getD_some] at hvalue
+          unfold Env.cmbCount
+          rw [Env.bindings_update Ω π.pos root' hbind]
+          omega
 
 end BorrowCheck.LLBCA
 

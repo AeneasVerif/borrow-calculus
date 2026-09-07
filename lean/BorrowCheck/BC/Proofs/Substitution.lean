@@ -947,7 +947,7 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
   have hdecl : Forgettable D (D.lookup T).tyVarCtx (D.lookup T).lftCtx ∅ C.inside f :=
-    (hD T hmem).2.2.2.2.1.1 C hforget _ hctor f hf
+    (hD.1 T hmem).2.2.2.2.1.1 C hforget _ hctor f hf
   /- `AdtLftForgettable` only entails the declared constraints at a witness `αs'`
      the arguments may be weakened to, so forgettability is obtained there first
      and pulled back along the resulting subtyping. -/
@@ -955,10 +955,10 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
   refine (Forgettable.substDeclTrans (Δ := Δ) hD
     (SubstHdrT.ofLft (τs := τs)
       ⟨hD, hlen.symm, hlen.symm, hargs, hargs, rfl⟩
-      (TypeDecl.lftArg_bridge (hD T hmem).1.2.2.2.1 hlenα hcompα))
+      (TypeDecl.lftArg_bridge (hD.1 T hmem).1.2.2.2.1 hlenα hcompα))
     (Γ₀ := Γ) (Α₀ := ∅) (ins₀ := C.inside) (g₀ := f.substDecl (D.lookup T) αs' τs) ?_
     (Ctx.Le.refl Γ)
-    ⟨(hD T hmem).2.2.1 _ hctor f hf,
+    ⟨(hD.1 T hmem).2.2.1 _ hctor f hf,
       (by
         obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hf
         exact hD.wellFormedCtors T _ hctor i hi)⟩).1 Variance.le_refl rfl
@@ -975,7 +975,7 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     injection hforget' with hCC
     subst hCC
     have hiρ : i < τs.length := by omega
-    rw [TypeDecl.tyArg_getElem (hD T hmem).1.2.2.2.2.1 hi,
+    rw [TypeDecl.tyArg_getElem (hD.1 T hmem).1.2.2.2.2.1 hi,
       List.getElem?_eq_getElem hiρ, Option.getD_some]
     exact hvars i hiρ b hvi
 

@@ -104,18 +104,18 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       Ω'.NoHardShrBorrow Alpha := by
   have hkillWf :=
     BC.IsEndableLftGroup.killSet_wellFormed
-      hinv.2.1 hinv.1
+      hinv.group hinv.lftCtxWf
   have hlocalTransform : ∀ {Α : BC.LftSet},
       old.WellFormed D Δ (Γ.killSet Alpha) Α true →
       Value.EndTransform D Δ (Γ.killSet Alpha) Α Ω.loanSet old new :=
     fun hwf =>
-      (hsub hwf).toEndTransform hinv.2.2.2.2.2.1.declsWf hkillWf hwf
+      (hsub hwf).toEndTransform hinv.wellFormed.declsWf hkillWf hwf
         hback.of_empty_alpha
   have hlocalPres :=
-    hwrite.endWrite_preserves_transport hinv.2.2.2.2.2.1.declsWf
-      hinv.2.2.2.2.2.1.bindingsWf
-      hinv.2.2.1
-      hinv.2.2.2.2.2.2
+    hwrite.endWrite_preserves_transport hinv.wellFormed.declsWf
+      hinv.wellFormed.bindingsWf
+      hinv.endable
+      hinv.anonDroppable
       hread (fun {mode} hm => by
         have hmt : mode = true := hm rfl
         subst hmt
@@ -130,10 +130,10 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     simp only at hvalue
     subst root₀
     have hrootWf :=
-      hinv.2.2.2.2.2.1.bindingsWf (binder, root)
+      hinv.wellFormed.bindingsWf (binder, root)
         (List.mem_of_getElem? hget)
     exact (Value.endWrite_preserves_transport (hidden := true)
-      hinv.2.2.2.2.2.1.declsWf
+      hinv.wellFormed.declsWf
       hrootWf (fun hhidden => by simp at hhidden)
       (by
         cases hread with
@@ -148,16 +148,19 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
         exact hnewWf) hnewForget hnewEndable hnewFrozen hback).wellFormed
   obtain ⟨hwf', hnosb'⟩ :=
     hwrite.endWrite_rootPreserves
-      hinv.2.2.2.2.2.1 hinv.2.2.2.1 hnosb hread
+      hinv.wellFormed hinv.allValid hnosb hread
       hlocalTransform htargetRootWf
   obtain ⟨Ω_r, hto, hend⟩ :=
-    hinv.2.2.2.2.1
+    hinv.bcEnd
   rw [← hto] at hend
   have hend' := hstep.endTarget hend
-  have hvalid' := hstep.allValid hinv.2.2.2.1
-  exact ⟨⟨hinv.1, hinv.2.1, hlocalPres.endable,
-    hvalid', ⟨Ω'.toBC, rfl, hend'⟩,
-    hwf', hlocalPres.anonDroppable⟩,
+  have hvalid' := hstep.allValid hinv.allValid
+  exact ⟨⟨hinv.lftCtxWf, hinv.group, hlocalPres.endable,
+    hvalid', hstep.outerFramesFrozen hinv.outerFrozen,
+    ⟨Ω'.toBC, rfl, hend'⟩,
+    hwf', hlocalPres.anonDroppable,
+    Env.CyclicPairsSameFrame.envWrite hinv.cyclicPairsSameFrame
+      hinv.wellFormed hwf' hwrite⟩,
     hnosb'⟩
 
 theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
@@ -171,7 +174,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
       Ω'.NoHardShrBorrow Alpha := by
   have hkillWf :=
     BC.IsEndableLftGroup.killSet_wellFormed
-      hinv.2.1 hinv.1
+      hinv.group hinv.lftCtxWf
   cases hstep with
   | deadMutBorrow hread hmem hwrite =>
       rename_i π α τ_p τ_c inner

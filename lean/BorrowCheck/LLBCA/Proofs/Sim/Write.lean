@@ -1148,10 +1148,8 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
                   subst old_r
                   have hto_old : ToBC w σ := by
                     have ht := ToBC.total (v := w) (by
-                      obtain ⟨q, hq, hqv⟩ :=
-                        Option.map_eq_some_iff.mp hlook
-                      have hqcons := hcons q (List.mem_of_getElem? hq)
-                      rw [hqv] at hqcons
+                      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+                      have hqcons := hcons (b_mem, _) h_mem
                       exact hqcons)
                     rw [hto_eq] at ht
                     exact ht
@@ -1177,14 +1175,22 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
                     rw [hget] at hp
                     simpa using hp
                   subst x_r
+                  have hlt_l : i_l < Ω.curFrame.bindings.length := by
+                    have hf := hfind_l
+                    rw [Env.findVarPos,
+                      List.findIdx?_eq_some_iff_getElem] at hf
+                    exact hf.1
+                  have hget_lc : Ω.curFrame.bindings[i_l]? = some b_l := by
+                    rw [Env.curFrame_bindings_getElem? hlt_l]
+                    exact hget_l
                   have hupd := bindingsToBC_update hto_out.toBC_eq
-                    hfind_l hget_l hfind_r hget_r
-                  change Ω.bindings[i_l]? = some b_l at hget_l
+                    hfind_l hget_lc hfind_r hget_r
                   have hget_r' :
-                      (bindingsToBC Ω.bindings)[i_r]? =
+                      (bindingsToBC Ω.curFrame.bindings)[i_r]? =
                         some (p.var, old_r) := hget_r
-                  unfold Env.toBC Env.update BC.Env.update
-                  simp only [hget_l, hget_r']
+                  unfold Env.toBC BC.Env.update
+                  rw [Env.curFrame_bindings_update Ω i_l out_l hget_lc]
+                  simp only [hget_r']
                   exact congrArg BC.Env.mk hupd
 
 end BorrowCheck.LLBCA

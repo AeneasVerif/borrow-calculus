@@ -478,22 +478,33 @@ private theorem List.set_eq_self_of_getElem?
           simp only [List.set_cons_succ]
           rw [ih hget]
 
+private theorem Env.updateElems_self :
+    ∀ (elems : List EnvElem) (i : Nat) (v : Value),
+      (Env.mk elems).lookup i = some v →
+      Env.updateElems elems i v = elems
+  | [], _, _, _ => rfl
+  | .frame :: t, i, v, h => by
+      simp only [Env.updateElems]
+      exact congrArg (List.cons .frame)
+        (Env.updateElems_self t i v (by simpa using h))
+  | .binding b w :: t, 0, v, h => by
+      simp only [Env.lookup, Env.bindings_cons_binding,
+        List.getElem?_cons_zero, Option.map_some,
+        Option.some.injEq] at h
+      subst h
+      rfl
+  | .binding b w :: t, i + 1, v, h => by
+      simp only [Env.updateElems]
+      exact congrArg (List.cons (.binding b w))
+        (Env.updateElems_self t i v (by simpa using h))
+
 private theorem Env.update_self
     {Ω : Env} {i : Nat} {v : Value}
     (hlook : Ω.lookup i = some v) :
     Ω.update i v = Ω := by
-  unfold Env.lookup at hlook
-  rcases h : Ω.bindings[i]? with _ | ⟨binder, value⟩
-  · rw [h] at hlook
-    simp at hlook
-  · rw [h] at hlook
-    simp only [Option.map_some, Option.some.injEq] at hlook
-    subst value
-    unfold Env.update
-    rw [h]
-    cases Ω
-    exact congrArg Env.mk
-      (List.set_eq_self_of_getElem? h)
+  cases Ω with
+  | mk elems =>
+      exact congrArg Env.mk (Env.updateElems_self elems i v hlook)
 
 private theorem DirectShrValueEnd.liftHead
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -526,12 +537,12 @@ private theorem ShrValueEnd.liftHead
           (Ω.update i b).lookup i = some b :=
         Env.lookup_update_self (t' := b) hlook
       have hlastStep := hlast.liftHead hlookMid
-      rw [Env.update_override hlook] at hlastStep
+      rw [Env.update_override] at hlastStep
       exact .tail hprefixSteps hlastStep
 
 def Env.consBinding
     (p : TypedBinder × Value) (Ω : Env) : Env :=
-  ⟨p :: Ω.bindings⟩
+  ⟨.binding p.1 p.2 :: Ω.elems⟩
 
 private theorem EnvRead.consBinding
     {p : TypedBinder × Value} {Ω : Env}
@@ -556,14 +567,7 @@ private theorem EnvWrite.consBinding
       subst Ω'
       exact .base (by
         simpa [Env.consBinding, Env.lookup] using hlook)
-        hwrite (by
-          unfold Env.consBinding Env.update
-          unfold Env.lookup at hlook
-          rcases hget : Ω.bindings[π.pos]? with
-            _ | ⟨binder, value⟩
-          · rw [hget] at hlook
-            simp at hlook
-          · simp [hget])
+        hwrite rfl
 
 private theorem DirectShrEnvEnd.consBinding
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -586,6 +590,43 @@ private theorem ShrEnvEnd.consBinding
   | tail hprefix hlast ih =>
       exact .tail ih hlast.consBinding
 
+/-! Pushing a `Frame` shifts no position, so the reorganization steps transport
+    unchanged. -/
+
+private theorem EnvRead.pushFrame {Ω : Env} {π : Path} {v : Value}
+    (hread : EnvRead Ω π v) :
+    EnvRead Ω.pushFrame π v := by
+  cases hread with
+  | base hlook hinner =>
+      exact .base (by
+        simpa [Env.pushFrame, Env.lookup] using hlook) hinner
+
+private theorem EnvWrite.pushFrame {Ω Ω' : Env} {π : Path} {new : Value}
+    (hwrite : EnvWrite Ω π new Ω') :
+    EnvWrite Ω.pushFrame π new Ω'.pushFrame := by
+  cases hwrite with
+  | @base source target hlook hwrite hΩ =>
+      subst Ω'
+      exact .base (by
+        simpa [Env.pushFrame, Env.lookup] using hlook) hwrite rfl
+
+private theorem DirectShrEnvEnd.pushFrame
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
+    (hstep : DirectShrEnvEnd Γ Alpha Ω Ω') :
+    DirectShrEnvEnd Γ Alpha Ω.pushFrame Ω'.pushFrame := by
+  cases hstep with
+  | kill hread hdead hwrite =>
+      exact .kill hread.pushFrame hdead hwrite.pushFrame
+
+private theorem ShrEnvEnd.pushFrame
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
+    (hsteps : ShrEnvEnd Γ Alpha Ω Ω') :
+    ShrEnvEnd Γ Alpha Ω.pushFrame Ω'.pushFrame := by
+  induction hsteps with
+  | refl => exact .refl
+  | tail hprefix hlast ih =>
+      exact .tail ih hlast.pushFrame
+
 private theorem Env.endHardShrBorrows_shr
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     (hdead : ∀ α ∈ Alpha, BC.LftDead Γ (some α)) :
@@ -593,33 +634,40 @@ private theorem Env.endHardShrBorrows_shr
       ShrEnvEnd Γ Alpha Ω (Ω.endHardShrBorrows Alpha) := by
   intro Ω
   cases Ω with
-  | mk bindings =>
-    induction bindings with
+  | mk elems =>
+    induction elems with
     | nil =>
         exact .refl
-    | cons p tail ih =>
-        obtain ⟨binder, value⟩ := p
+    | cons e tail ih =>
         let tailEnv : Env := ⟨tail⟩
-        have hhead :=
-          Value.endHardShrBorrows_steps hdead value
-        have hlook :
-            (Env.consBinding (binder, value) tailEnv).lookup 0 =
-              some value := by
-          simp [Env.consBinding, Env.lookup, tailEnv]
-        have hheadSteps :=
-          hhead.liftHead hlook
-        have htailSteps :=
-          (ih : ShrEnvEnd Γ Alpha tailEnv
-            (tailEnv.endHardShrBorrows Alpha)).consBinding
-            (p := (binder, value.endHardShrBorrows Alpha))
-        have hbatch : ShrEnvEnd Γ Alpha
-            (Env.consBinding (binder, value) tailEnv)
-            (Env.consBinding
-              (binder, value.endHardShrBorrows Alpha)
-              (tailEnv.endHardShrBorrows Alpha)) :=
-          hheadSteps.trans htailSteps
-        simpa [Env.consBinding, Env.endHardShrBorrows, tailEnv]
-          using hbatch
+        cases e with
+        | frame =>
+            have : ShrEnvEnd Γ Alpha tailEnv.pushFrame
+                (tailEnv.endHardShrBorrows Alpha).pushFrame :=
+              (ih : ShrEnvEnd Γ Alpha tailEnv
+                (tailEnv.endHardShrBorrows Alpha)).pushFrame
+            simpa [Env.pushFrame, Env.endHardShrBorrows, tailEnv] using this
+        | binding binder value =>
+            have hhead :=
+              Value.endHardShrBorrows_steps hdead value
+            have hlook :
+                (Env.consBinding (binder, value) tailEnv).lookup 0 =
+                  some value := by
+              simp [Env.consBinding, Env.lookup, tailEnv]
+            have hheadSteps :=
+              hhead.liftHead hlook
+            have htailSteps :=
+              (ih : ShrEnvEnd Γ Alpha tailEnv
+                (tailEnv.endHardShrBorrows Alpha)).consBinding
+                (p := (binder, value.endHardShrBorrows Alpha))
+            have hbatch : ShrEnvEnd Γ Alpha
+                (Env.consBinding (binder, value) tailEnv)
+                (Env.consBinding
+                  (binder, value.endHardShrBorrows Alpha)
+                  (tailEnv.endHardShrBorrows Alpha)) :=
+              hheadSteps.trans htailSteps
+            simpa [Env.consBinding, Env.endHardShrBorrows, tailEnv]
+              using hbatch
 
 theorem Env.endHardShrBorrows_reorg {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

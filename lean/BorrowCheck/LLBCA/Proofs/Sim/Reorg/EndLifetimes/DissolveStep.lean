@@ -43,14 +43,15 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
       Ω'.NoHardShrBorrow Alpha ∧
       Ω'.AllNoHard Alpha ∧
       Ω'.cmbCount < Ω.cmbCount := by
-  have hwf := hinv.2.2.2.2.2.1
+  have hwf := hinv.wellFormed
   have hkillWf :=
-    BC.IsEndableLftGroup.killSet_wellFormed hinv.2.1 hinv.1
+    BC.IsEndableLftGroup.killSet_wellFormed hinv.group hinv.lftCtxWf
   obtain ⟨π_l, π_b, vis₀, ℓ, α₀, β, σ_f, τ_p, τ_c, σs, v_c,
       hloan₀, hborrow, _htype, hdisjRule⟩ :=
     Env.brokenCycle_disjoint hwf hbroken
   obtain ⟨π_l', vis, α_l, τ_f, τs, hloan, _hdichotomy,
-      v_f, hsequence, hto_r, hwf_r, hvalid_r, hclean_r, hlinks_r⟩ :=
+      v_f, hsequence, hto_r, hwf_r, hvalid_r, hclean_r, hlinks_r,
+      hfrozen_r⟩ :=
     hinv.restore_cyclicMutBorrow_at hborrow
   /- The partner loan `restore_cyclicMutBorrow` finds is the very loan whose
      cycle is broken: cyclic mutable loans are unique per identifier. -/
@@ -64,9 +65,9 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
   subst σs
   have hdisj : Path.Disjoint π_l π_b := ⟨hdisjRule.2, hdisjRule.1⟩
   have hborrowWf := Env.wellFormed_read_at hwf.bindingsWf hborrow
-  have hborrowValid := hinv.2.2.2.1.read hborrow
-  have hloanValid := hinv.2.2.2.1.read hloan
-  obtain ⟨Ω_r, hto, hend⟩ := hinv.2.2.2.2.1
+  have hborrowValid := hinv.allValid.read hborrow
+  have hloanValid := hinv.allValid.read hloan
+  obtain ⟨Ω_r, hto, hend⟩ := hinv.bcEnd
   rw [← hto] at hend
   have hβPending : β = none ∨ BC.LftMem β Alpha := by
     cases β with
@@ -110,13 +111,13 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
     exact Value.Endable.of_toBC hto_r
       (fun γ hmem => by
         change γ ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
-        exact hmem.1) hwf_r hinv.2.1 hold
+        exact hmem.1) hwf_r hinv.group hold
   /- Lifetime validity. -/
   have hdeadValid :
       (Value.deadMutBorrow none τ_p τ_c none).AllValidLifetimes Γ :=
     ⟨trivial, hborrowValid.2.1, hborrowValid.2.2.1⟩
   have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ :=
-    hwrite_b.allValid hinv.2.2.2.1 hborrow hdeadValid
+    hwrite_b.allValid hinv.allValid hborrow hdeadValid
   have hvalid₂ : Env.AllValidLifetimes Γ Ω₂ := by
     refine hwrite_l.allValid hvalid₁ hloan₁ ?_
     cases vis with
@@ -154,10 +155,35 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
             show BC.Value.EndLifetimes D Alpha v_f.toBC target
             rw [hto_r.toBC_eq]
             simpa only [Value.toBC] using hold)
+  have hfrozen₁ : Env.OuterFramesFrozen Γ Ω₁ :=
+    /- The `π_b` write is settled by the frame dichotomy: an outer-frame
+       `CMB ℓ β τ_p τ_c v_c` has frozen `τ_p` and `τ_c`, and the replacement
+       `DMB ∅ τ_p τ_c ∅` mentions nothing else. -/
+    hinv.outerFrozen.envWrite hborrow hwrite_b
+      (fun hold => ⟨trivial, hold.2.1, hold.2.2.1⟩)
+  have hfrozen₂ : Env.OuterFramesFrozen Γ Ω₂ := by
+    by_cases hcur : π_l.pos < Ω.curFrame.bindings.length
+    case pos =>
+      /- Inside the current frame the write is invisible to the invariant. -/
+      exact hfrozen₁.envWrite_of_lt hwrite_l
+        (by rw [hwrite_b.curFrame_bindings_length]; exact hcur)
+    case neg =>
+      /- Outside it, `restore_cyclicMutBorrow_at` already reports the restored
+         value as frozen: `Env.CyclicPairsSameFrame` puts the partner borrow
+         outside the current frame too, so its retained value is frozen, and so
+         are the loan's future views. -/
+      refine hfrozen₁.envWrite hloan₁ hwrite_l (fun hold => ?_)
+      cases vis with
+      | true =>
+          show Value.FrozenLifetimes Γ (Value.fakeMutLoan α_l v_f)
+          exact ⟨hold.1, hfrozen_r hcur⟩
+      | false =>
+          show Value.FrozenLifetimes Γ v_f
+          exact hfrozen_r hcur
   obtain ⟨hinv₂, hnosb₂⟩ :=
     hinv.preserve_dissolve hnosb hborrow hloan hdisj hwrite_b
       hsequence hto_r hwf_r hendable_r hlinks_r hwrite_l
-      hvalid₂ htarget₂
+      hvalid₂ hfrozen₂ htarget₂
   /- No hard obligation is reintroduced: the value written back carries no more
      of them than the retained value did, which carried none. -/
   have hborrowNoHard := hhard.read hborrow

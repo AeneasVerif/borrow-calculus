@@ -367,9 +367,9 @@ theorem TypeDecl.fieldTypes_endable {D : DeclCtx} (hD : D.WellFormed)
     cases hn : (D.lookup T).constructors[n]? with
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
-  have hcon := (hD T hmem).1
+  have hcon := (hD.1 T hmem).1
   exact WfEndable.substDecl hD hlenα hcons hvars hsel
-    ((hD T hmem).2.2.2.2.2 _ hctor f hf)
+    ((hD.1 T hmem).2.2.2.2.2 _ hctor f hf)
     (hD.ctor_arityOk T n hf)
     (fun a ha => (hcon.1 _ hctor f hf).1 ha)
     (hcon.2.1 _ hctor f hf)

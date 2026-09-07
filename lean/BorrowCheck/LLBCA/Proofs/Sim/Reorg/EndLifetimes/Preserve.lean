@@ -1380,26 +1380,39 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
             Option.map_eq_some_iff.mp hlook
           simp only at hvalue
           subst root₀
-          let hidden :=
-            match b.binder with
-            | .anon => true
-            | .named _ => false
           have hsourceWf :=
             hbindingsWf (b, root)
               (List.mem_of_getElem? hget)
-          have hsourceEndable :
-              hidden = false → root.Endable D Δ Γ Alpha := by
-            cases hb : b.binder with
-            | anon =>
-                intro hhidden
-                simp [hidden, hb] at hhidden
-            | named x =>
-                intro _
-                have hend := hall (b, root) (List.mem_of_getElem? hget)
-                simpa [hb] using hend
           /- The environment-level descent index is the value-level one taken
              from the binding the path names. -/
           simp only [Env.alphaAt, hlook] at hnewWf hnewForget
+          /- A position outside the current frame counts as *hidden*: the
+             reference's `endable` says nothing there, and nothing has to be
+             said, because the write leaves the current frame — the only part
+             `Endable` constrains — untouched. -/
+          have hsourceEndable :
+              ((match b.binder with
+                | .anon => true
+                | .named _ => false) ||
+                !decide (π.pos < Ω.curFrame.bindings.length)) = false →
+                root.Endable D Δ Γ Alpha := by
+            intro hvisible
+            have hlt : π.pos < Ω.curFrame.bindings.length := by
+              by_contra hout
+              simp [hout] at hvisible
+            have hgetC : Ω.curFrame.bindings[π.pos]? = some (b, root) := by
+              rw [Env.curFrame_bindings_getElem? hlt]
+              exact hget
+            cases hb : b.binder with
+            | anon =>
+                rw [hb] at hvisible
+                simp at hvisible
+            | named x =>
+                refine hall (x := x) (τ := b.ty) (v := root) ?_
+                have : b = ⟨.named x, b.ty⟩ := by
+                  cases b with | mk binder ty => simpa using hb
+                rw [← this]
+                exact List.mem_of_getElem? hgetC
           have hpres :=
             Value.endWrite_preserves_transport_side hD
               hsourceWf hsourceEndable hreadValue
@@ -1413,18 +1426,23 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
             endable := ?_
             anonDroppable := ?_
           }
-          · intro p hp
-            unfold Env.update at hp
-            rw [hget] at hp
-            rcases List.mem_or_eq_of_mem_set hp with hp | rfl
-            · exact hall p hp
-            · cases hb : b.binder with
-              | anon => trivial
-              | named x =>
-                  exact hpres.endable (by simp [hidden, hb])
+          · intro x' τ' v' hp
+            by_cases hlt : π.pos < Ω.curFrame.bindings.length
+            · have hgetC : Ω.curFrame.bindings[π.pos]? = some (b, root) := by
+                rw [Env.curFrame_bindings_getElem? hlt]
+                exact hget
+              rw [Env.curFrame_bindings_update Ω π.pos out hgetC] at hp
+              rcases List.mem_or_eq_of_mem_set hp with hp | heq
+              · exact hall hp
+              · injection heq with hbinder hvalue
+                subst hvalue
+                have hb : b.binder = .named x' := by rw [← hbinder]
+                exact hpres.endable (by simp [hb, hlt])
+            · rw [Env.curFrame_bindings_update_of_none Ω π.pos out
+                (List.getElem?_eq_none (by omega))] at hp
+              exact hall hp
           · intro b' v' hp hb'
-            unfold Env.update at hp
-            rw [hget] at hp
+            rw [Env.bindings_update Ω π.pos out hget] at hp
             rcases List.mem_or_eq_of_mem_set hp with hp | heq
             · exact hdrop hp hb'
             · injection heq with hbinder hvalue

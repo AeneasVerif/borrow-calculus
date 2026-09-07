@@ -61,43 +61,73 @@ theorem Env.AnonDroppable.write_place {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : En
     (hwr : EnvWrite Ω π nv Ω') :
     Env.AnonDroppable D Δ Γ Ω' := by
   cases hpl with
-  | base hfind hlook hpe =>
+  | @base pos v_root hfind hlook hpe =>
       rcases place_mut_read hpe rfl with ⟨Pi, hpath, hread⟩ | hcyc
       case inr => exact absurd hcyc hnc
       cases hwr with
       | @base old out hlook_w hwrite hΩ =>
           subst hΩ
-          simp only [List.nil_append] at hpath
-          obtain ⟨rfl, rfl⟩ := hpath
+          have hpos : π.pos = pos := by rw [hpath]
+          rw [hpos]
           obtain ⟨⟨b, old⟩, hget, hvalue⟩ :=
             Option.map_eq_some_iff.mp hlook
           subst hvalue
           have hb : b.binder = .named p.var := by
+            have hf := hfind
             rw [Env.findVarPos,
-              List.findIdx?_eq_some_iff_getElem] at hfind
-            obtain ⟨hlt, hp, _⟩ := hfind
+              List.findIdx?_eq_some_iff_getElem] at hf
+            obtain ⟨hlt, hp, _⟩ := hf
+            have hget_c : Ω.curFrame.bindings[pos]? = some (b, old) := by
+              rw [Env.curFrame_bindings_getElem? hlt]
+              exact hget
             have hentry := Option.some.inj
-              ((List.getElem?_eq_getElem hlt).symm.trans hget)
+              ((List.getElem?_eq_getElem hlt).symm.trans hget_c)
             rw [hentry] at hp
             simpa using hp
           intro b' v' hmem hanon
           apply hdrop
-          · unfold Env.update at hmem
-            rw [hget] at hmem
+          · rw [Env.bindings_update Ω pos out hget] at hmem
             exact List.mem_of_mem_set_named
               hget hb hmem hanon
           · exact hanon
+
+/-- **The *outer frames are frozen* invariant survives a write through a place.**
+
+    A place evaluated from a source-level variable resolves its base with
+    `Env.findVarPos`, which stops at the first `Frame` (`Place-Base`,
+    `doc/Proofs/llbca.typ`, § Environments), so the written position addresses a
+    binding of the current frame and the outer frames are left untouched. The
+    `cycle` projection is the one way a place could escape the current frame, and
+    it is excluded by `hnc`. -/
+theorem Env.OuterFramesFrozen.write_place {Γ : LftCtx} {Ω Ω' : Env}
+    {p : BC.Place} {v nv : Value} {π : Path}
+    (hfrozen : Env.OuterFramesFrozen Γ Ω)
+    (hpl : Place Γ Ω p .mut v π)
+    (hnc : PathElem.cycle ∉ π.projs)
+    (hwr : EnvWrite Ω π nv Ω') :
+    Env.OuterFramesFrozen Γ Ω' := by
+  cases hpl with
+  | @base pos v_root hfind hlook hpe =>
+      rcases place_mut_read hpe rfl with ⟨Pi, hpath, hread⟩ | hcyc
+      case inr => exact absurd hcyc hnc
+      cases hwr with
+      | @base old out hlook_w hwrite hΩ =>
+          subst hΩ
+          have hpos : π.pos = pos := by rw [hpath]
+          rw [hpos]
+          exact hfrozen.update_of_lt
+            (Env.lt_curFrame_length_of_findVarPos hfind)
 
 theorem opLit_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {lv : Literal}
     (hinv : Env.SimInvariant D Δ Γ held Ω)
     (hacyc : Env.BorrowDepAcyclic (Env.consAnonList held Ω)) :
     OpSimHeld D Δ Γ held Ω (.lit lv) lv.toType Ω.toBC := by
-  obtain ⟨⟨hwf, hanon⟩, hclosed⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed⟩ := hinv
   refine ⟨Ω, .lit lv, EvalOp.lit rfl rfl rfl, ?_,
     hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit, rfl,
     ToBC.lit rfl rfl⟩
-  refine ⟨⟨?_, hanon⟩, ?_⟩
+  refine ⟨⟨?_, hanon, hfrozen⟩, ?_⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_loanFree hwf rfl (by trivial) (by trivial)
   · intro π_l vis ℓ α τ_f τs hread
@@ -113,7 +143,7 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     (hmv : τ.isMoveable D Δ.toBC)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
     OpSimHeld D Δ Γ held Ω (.move p) τ Ω_r' := by
-  obtain ⟨⟨hwf, hanon⟩, hclosed⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed⟩ := hinv
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v, i_l, hpl_base, hto, hal, hup⟩ :=
     access_toBC_mut_held hwf hclosed.tail_consAnonList hacc
@@ -144,7 +174,8 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   · refine ⟨⟨wf_move_relocate hwf hpl hto hwl
       (Env.UnfoldedPath.consAnonList (held := held) hup)
       (BC.PathElems.bot_not_mem_toLLBCA Pi) hnc,
-      hanon.write_place hpl_base hnc hwl_base⟩, ?_⟩
+      hanon.write_place hpl_base hnc hwl_base,
+      hfrozen.write_place hpl_base hnc hwl_base⟩, ?_⟩
     intro π_l vis ℓ α τ_f τs hread
     exact Env.ClosedCycles.movePlace hclosed hpl hnc hwl
       (Value.ClosedCycles.bot (by simp)) hread
@@ -229,7 +260,7 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     allLive := ?_
   }
   · intro binding hmem
-    simp only [Env.consAnon, List.mem_cons] at hmem
+    simp only [Env.bindings_consAnon, List.mem_cons] at hmem
     rcases hmem with rfl | hmem
     · exact hwt
     · exact hwf.bindingsWf binding hmem
@@ -356,7 +387,7 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
             hpe.consAnon (v₀ := head),
         hshared⟩
   · intro binding hmem
-    simp only [Env.consAnon, List.mem_cons] at hmem
+    simp only [Env.bindings_consAnon, List.mem_cons] at hmem
     rcases hmem with rfl | hmem
     · exact hal
     · exact hwf.allLive binding hmem
@@ -1847,7 +1878,7 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcp : BC.Copy Δ.toBC τ τ') :
     OpSimHeld D Δ Γ held Ω (.copy p) τ' Ω.toBC := by
-  obtain ⟨⟨hwf, hanon⟩, hclosed⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed⟩ := hinv
   have haccFull :
       BC.EnvAccess Γ (Env.consAnonList held Ω).toBC
         p .immut τ π := by
@@ -1863,7 +1894,7 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     EvalOp.copy rfl hpl hcopy (.refl rfl) rfl,
     ?_, hacyc.consAnon_noMutOrCyclicBorrow hcopy.noMutOrCyclicBorrow,
     rfl, htoTarget⟩
-  refine ⟨⟨by simpa [Env.consAnonList] using hwfTarget, hanon⟩, ?_⟩
+  refine ⟨⟨by simpa [Env.consAnonList] using hwfTarget, hanon, hfrozen⟩, ?_⟩
   intro π_l vis ℓ α τ_f τs hread
   exact Env.ClosedCycles.consAnon (w := target) hclosed
     hcopy.closedCycles hread
@@ -2050,7 +2081,7 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
       obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
           henvFirst, henvLast, hevals, hinvFinal, hacycFinal,
           hcurBC, htos⟩ := build ops.length (by omega)
-      obtain ⟨⟨hwfStack, hanon⟩, hclosedStack⟩ := hinvFinal
+      obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack⟩ := hinvFinal
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
           (Env.consAnonList vals.reverse
             (Env.consAnonList held cur)) := by
@@ -2074,7 +2105,7 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
       refine ⟨cur, .tuple vals, ?_, ?_, ?_, ?_, ?_⟩
       · exact EvalOp.tuple rfl rfl hlenEnvs henvFirst
           (by simp [henvLast]) hlenVals hevals
-      · refine ⟨⟨?_, hanon⟩, ?_⟩
+      · refine ⟨⟨?_, hanon, hfrozen⟩, ?_⟩
         · simpa [Env.consAnonList] using hwfTuple
         · intro π_l vis ℓ α τ_f τs hread
           exact hclosedTuple hread
@@ -2243,7 +2274,7 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
       obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
           henvFirst, henvLast, hevals, hinvFinal, hacycFinal,
           hcurBC, htos⟩ := build ops.length (by omega)
-      obtain ⟨⟨hwfStack, hanon⟩, hclosedStack⟩ := hinvFinal
+      obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack⟩ := hinvFinal
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
           (Env.consAnonList vals.reverse
             (Env.consAnonList held cur)) := by
@@ -2291,7 +2322,7 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
           hτargsWf hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals
           hfieldTypes (by omega)
           (fun k hk => hcompat k hk (by omega))
-      · refine ⟨⟨?_, hanon⟩, ?_⟩
+      · refine ⟨⟨?_, hanon, hfrozen⟩, ?_⟩
         · simpa [Env.consAnonList] using hwfCons hτargsWf
         · intro π_l vis ℓ α τ_f τs hread
           exact hclosedAdt hread

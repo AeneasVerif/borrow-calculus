@@ -338,7 +338,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
       sbToSl := ?_
       allLive := ?_ }
   · intro q hq
-    simp only [Env.consAnon, List.mem_cons] at hq
+    simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq
     · subst hq
       exact hwt
@@ -400,7 +400,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
     exact ⟨π_l', π'', vis, β, v_l, v', hEl',
       hle, hpe', hsub⟩
   · intro q hq
-    simp only [Env.consAnon, List.mem_cons] at hq
+    simp only [Env.bindings_consAnon, List.mem_cons] at hq
     rcases hq with hq | hq
     · subst hq
       exact hal

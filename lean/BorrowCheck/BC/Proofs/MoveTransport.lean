@@ -87,7 +87,7 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
     σ.isMoveable D Δ := by
   obtain ⟨C, hmove, hsel⟩ := hmv
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hσ
-  have hwfT := hD T hmem
+  have hwfT := hD.1 T hmem
   have hctor : (D.lookup T).ctor n ∈ (D.lookup T).constructors := by
     simp only [TypeDecl.ctor] at hf ⊢
     cases hn : (D.lookup T).constructors[n]? with

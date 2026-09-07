@@ -129,7 +129,7 @@ theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : En
       sbToSl := ?_
       allLive := ?_ }
   · intro p hp
-    simp only [Env.consAnon, List.mem_cons] at hp
+    simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
     · subst hp
       exact hwt
@@ -196,7 +196,7 @@ theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : En
           hplace.consAnon (v₀ := v0),
       hsub⟩
   · intro p hp
-    simp only [Env.consAnon, List.mem_cons] at hp
+    simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
     · subst hp
       exact hal
@@ -264,7 +264,7 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
       allLive := ?_ }
   · intro p hp
     exact hwf.bindingsWf p (by
-      simp only [Env.consAnon, List.mem_cons]
+      simp only [Env.bindings_consAnon, List.mem_cons]
       exact Or.inr hp)
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur, hEb, hrel⟩ :=
@@ -315,7 +315,7 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
       hplace.tail_consAnon_loanFree hlf, hsub⟩
   · intro p hp
     exact hwf.allLive p (by
-      simp only [Env.consAnon, List.mem_cons]
+      simp only [Env.bindings_consAnon, List.mem_cons]
       exact Or.inr hp)
 
 def boxShift : Path → Path
@@ -444,13 +444,13 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       sbToSl := ?_
       allLive := ?_ }
   · intro p hp
-    simp only [Env.consAnon, List.mem_cons] at hp
+    simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
     · subst hp
       change Value.WellFormed D Δ Γ ∅ v
       exact hwf.bindingsWf _ hhead
     · exact hwf.bindingsWf p (by
-        simp only [Env.consAnon, List.mem_cons]
+        simp only [Env.bindings_consAnon, List.mem_cons]
         exact Or.inr hp)
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_l', hπl, hread'⟩ :=
@@ -503,13 +503,13 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       by simpa only [boxShift_append] using hplace.boxShift,
       hsub⟩
   · intro p hp
-    simp only [Env.consAnon, List.mem_cons] at hp
+    simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
     · subst hp
       change Value.AllValidLifetimes Γ v
       exact hwf.allLive _ hhead
     · exact hwf.allLive p (by
-        simp only [Env.consAnon, List.mem_cons]
+        simp only [Env.bindings_consAnon, List.mem_cons]
         exact Or.inr hp)
 
 def varShift : Path → Path
@@ -642,12 +642,12 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
       sbToSl := ?_
       allLive := ?_ }
   · intro p hp
-    simp only [Env.consAnon, List.mem_cons] at hp
+    simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
     · subst hp
       exact hwrapWf
     · exact hwf.bindingsWf p (by
-        simp only [Env.consAnon, List.mem_cons]
+        simp only [Env.bindings_consAnon, List.mem_cons]
         exact Or.inr hp)
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨π_l', hπl, hread'⟩ :=
@@ -703,13 +703,13 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
       by simpa only [varShift_append] using hplace.varShift,
       hsub⟩
   · intro p hp
-    simp only [Env.consAnon, List.mem_cons] at hp
+    simp only [Env.bindings_consAnon, List.mem_cons] at hp
     rcases hp with hp | hp
     · subst hp
       change Value.AllValidLifetimes Γ v
       exact hwf.allLive _ hhead
     · exact hwf.allLive p (by
-        simp only [Env.consAnon, List.mem_cons]
+        simp only [Env.bindings_consAnon, List.mem_cons]
         exact Or.inr hp)
 
 theorem lftDead_not_live {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)

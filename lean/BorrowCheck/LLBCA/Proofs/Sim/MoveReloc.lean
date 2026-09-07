@@ -155,6 +155,31 @@ inductive MutRead : Value → PathElems → Value → Prop where
       P = .field i :: Q →
       MutRead v_i Q v' → MutRead v P v'
 
+
+/-- **The *outer frames are frozen* invariant transports across an environment
+    write.** The written binding is the root of the path; if it lies outside the
+    current frame it was frozen, hence so was the value read at the path, and
+    the rule-specific hypothesis `hnew` turns that into frozenness of the value
+    written back. See `doc/Proofs/llbca.typ`, § Environments. -/
+theorem Env.OuterFramesFrozen.envWrite {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {π : Path} {old new : Value}
+    (h : Env.OuterFramesFrozen Γ Ω)
+    (hread : EnvRead Ω π old)
+    (hwrite : EnvWrite Ω π new Ω')
+    (hnew : Value.FrozenLifetimes Γ old → Value.FrozenLifetimes Γ new) :
+    Env.OuterFramesFrozen Γ Ω' := by
+  cases hread with
+  | @base root hlook hreadValue =>
+      cases hwrite with
+      | @base root' out hlook' hwriteValue hΩ =>
+          have hroot : root' = root :=
+            Option.some.inj (hlook'.symm.trans hlook)
+          subst hroot
+          subst hΩ
+          refine h.update hlook (fun hfrozenRoot => ?_)
+          exact Value.AllValidLifetimes.write hfrozenRoot hwriteValue
+            (hnew (Value.AllValidLifetimes.read hfrozenRoot hreadValue))
+
 theorem MutRead.toRead {v v' : Value} {P : PathElems}
     (h : MutRead v P v') :
     Read v P v' := by
@@ -559,9 +584,7 @@ theorem update_forall {P : Value → Prop} {Ω : Env} {i : Nat}
     (hw' : P w') :
     ∀ q ∈ (Ω.update i w').bindings, P q.2 := by
   intro q hq
-  unfold Env.update at hq
-  rw [hget] at hq
-  simp only at hq
+  rw [Env.bindings_update _ _ _ hget] at hq
   rcases List.mem_or_eq_of_mem_set hq with hq | rfl
   · exact hall q hq
   · exact hw'
@@ -1479,7 +1502,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pl
             allLive := ?_
           }
           · intro entry hmem
-            simp only [Env.consAnon, List.mem_cons] at hmem
+            simp only [Env.bindings_consAnon, List.mem_cons] at hmem
             rcases hmem with rfl | hmem
             · exact hwfMoved
             · -- `Value.WellFormed`'s trailing mode argument makes the motive
@@ -1573,7 +1596,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pl
             exact ⟨π_l, π', vis, β, v_l, value, hloan,
               hle, hpe', hsub⟩
           · intro entry hmem
-            simp only [Env.consAnon, List.mem_cons] at hmem
+            simp only [Env.bindings_consAnon, List.mem_cons] at hmem
             rcases hmem with rfl | hmem
             · exact halMoved
             · exact update_forall hget hwf.allLive

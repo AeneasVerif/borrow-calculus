@@ -215,9 +215,23 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Alpha : Finset Lifetime) :
 def Env.noLifetimeFor (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, p.2.noLifetimeFor Alpha
 
+/-- The frame shape of an environment: `true` at a `Frame`, `false` at a binding.
+
+    Two environments with the same shape and pointwise-related bindings are
+    related element by element, which is how the reference lifts a value relation
+    to environments (`doc/Proofs/llbca.typ`, § Lifetime ending). Stating the
+    lifting this way, rather than as a `Forall₂` over `Env.elems`, keeps every
+    consumer phrased in terms of `Env.bindings`. -/
+def Env.frames (Ω : Env) : List Bool :=
+  Ω.elems.map fun e =>
+    match e with
+    | .frame => true
+    | .binding _ _ => false
+
 @[typst "jend" [true, true, true, true]]
 def Env.EndLifetimes (D : BC.DeclCtx) (Alpha : Finset Lifetime)
     (Ω Ω' : Env) : Prop :=
+  Ω.frames = Ω'.frames ∧
   List.Forall₂
     (fun p p' =>
       p.1.binder = p'.1.binder ∧
@@ -283,17 +297,38 @@ def substTypedBinderLifetimes
 
 @[typst "lsubst" [true, true] false]
 def Env.substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) : Env :=
-  { bindings := Ω.bindings.map (fun (b, v) =>
-      (substTypedBinderLifetimes σ b, v.substLifetimes σ)) }
+  { elems := Ω.elems.map (fun e =>
+      match e with
+      | .binding b v => .binding (substTypedBinderLifetimes σ b) (v.substLifetimes σ)
+      | .frame => .frame) }
 
 def RetargetFixedLft (Γ : LftCtx) (α_s α γ : Lifetime) : Prop :=
   (LftLive Γ α_s ∧ γ = α_s) ∨ (LftDead Γ α_s ∧ γ = α)
 
+/-- `sub_env(𝒟, Δ, Γ, Λ, Ω, Ω')` — the auxiliary of environment subtyping,
+    carrying the loan set.
+
+    The two element lists must have the same *shape*: a binding faces a binding
+    and a `Frame` faces a `Frame`. `Λ` is seeded with the loans of the source
+    environment and grown, at each binding, with the loans of the target just
+    produced, exactly as `Subtype-Tuple` threads its own loan set across sibling
+    fields; without that accumulation two bindings could invent the same fresh
+    loan identifier.
+
+    See `doc/Proofs/llbca.typ` (§ Environment subtyping). -/
+@[typst "psubenvaux" [true, true, true, true, true, true] false]
+def EnvSubtypeAux (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
+    Finset LoanId → List EnvElem → List EnvElem → Prop
+  | _, [], [] => True
+  | Λ, .binding b v :: el, .binding b' v' :: el' =>
+      b = b' ∧ Subtype D Δ Γ ∅ Λ v v' ∧
+        EnvSubtypeAux D Δ Γ (Λ ∪ v'.loanSet) el el'
+  | Λ, .frame :: el, .frame :: el' => EnvSubtypeAux D Δ Γ Λ el el'
+  | _, _, _ => False
+
 @[typst "jsubenv" [true, true, true, true, true]]
 def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
-  List.Forall₂
-    (fun p p' => p.1 = p'.1 ∧ Subtype D Δ Γ ∅ Ω.loanSet p.2 p'.2)
-    Ω.bindings Ω'.bindings
+  EnvSubtypeAux D Δ Γ Ω.loanSet Ω.elems Ω'.elems
 
 def EndingHasType (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
     (v : Value) (τ : BC.Value) : Prop :=
@@ -360,16 +395,17 @@ abbrev Values.Endable
     (vs : List Value) : Prop :=
   ∀ v ∈ vs, v.Endable D Δ Γ Alpha
 
-/-- Recursive endability of an LLBCα environment. Only named bindings are
-    represented in BC and therefore checked. -/
+/-- Recursive endability of an LLBCα environment. Only the named bindings of
+    the current frame are represented in BC and therefore checked; the anonymous
+    ones are skipped by quantifying over named bindings directly, exactly as the
+    reference writes `∀ x ↦ v ∈ Ω.currentFrame.bindings, endable(𝒟, Δ, Γ, Α, v)`
+    (`doc/Proofs/llbca.typ`, § Reorganizations). -/
 @[typst "pendable" [true, true, true, true, true] false]
 def Endable
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.bindings,
-    match p.1.binder with
-    | .anon => True
-    | .named _ => p.2.Endable D Δ Γ Alpha
+  ∀ {x : String} {τ : BC.Value} {v : Value},
+    (⟨.named x, τ⟩, v) ∈ Ω.curFrame.bindings → v.Endable D Δ Γ Alpha
 
 @[rules "LLBCα rules for ending individual loans and borrows (without reflexivity and transitivity)", "ReorgEnd",
   typst "jreorgend" [true, true, true, true, true, true]]

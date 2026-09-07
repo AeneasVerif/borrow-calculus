@@ -21,7 +21,8 @@ open BorrowCheck.BC (LftCtx)
 
 private theorem findVarPos_consAnon (v : Value) (Ω : Env) (x : String) :
     (Env.consAnon v Ω).findVarPos x = (Ω.findVarPos x).map (· + 1) := by
-  simp only [Env.findVarPos, Env.consAnon, List.findIdx?_cons]
+  simp only [Env.findVarPos, Env.curFrame_consAnon, Env.bindings_consAnon,
+    List.findIdx?_cons]
   have : ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder).binder == BC.Binder.named x) = false := by simp
   rw [this]; simp
 
@@ -57,7 +58,9 @@ theorem mem_consAnonList_of_mem {held : List Value} {Ω : Env} {p : TypedBinder 
     (h : p ∈ Ω.bindings) : p ∈ (Env.consAnonList held Ω).bindings := by
   induction held with
   | nil => simpa using h
-  | cons v vs ih => simp only [Env.consAnonList_cons, Env.consAnon, List.mem_cons]; exact Or.inr ih
+  | cons v vs ih =>
+      simp only [Env.consAnonList_cons, Env.bindings_consAnon, List.mem_cons]
+      exact Or.inr ih
 
 /-- Reading the held-prefixed environment at a shifted position is reading the base. -/
 private theorem consAnonList_envRead_add {held : List Value} {Ω : Env} {i : Nat} {projs : PathElems}
@@ -115,10 +118,7 @@ theorem Env.UnfoldedPath.consAnonList {Ω : Env} {held : List Value}
 theorem update_consAnon (w : Value) (Ω : Env) (i : Nat) (v : Value) :
     (Env.consAnon w Ω).update (i + 1) v = Env.consAnon w (Ω.update i v) := by
   unfold Env.consAnon Env.update
-  simp only [List.getElem?_cons_succ]
-  cases Ω.bindings[i]? with
-  | none => rfl
-  | some bt => simp
+  simp [Env.updateElems]
 
 /-- Updating the held-prefixed environment at a shifted position updates only the base. -/
 theorem update_consAnonList (held : List Value) (Ω : Env) (i : Nat) (v : Value) :

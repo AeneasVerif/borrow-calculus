@@ -334,7 +334,7 @@ private theorem Env.EndLifetimes.read
             Option.map_eq_some_iff.mp hlook
           subst hroot
           obtain ⟨p', hp', hrel⟩ :=
-            List.Forall₂.getElem?_right hend hp
+            List.Forall₂.getElem?_right hend.2 hp
           obtain ⟨root', hread', hv⟩ :=
             hrel.2.2.read hvalue
           refine ⟨root', .base ?_ hread', hv⟩
@@ -601,7 +601,7 @@ private theorem Env.EndLifetimes.read_right
             Option.map_eq_some_iff.mp hlook
           subst hroot
           obtain ⟨p, hp, hrel⟩ :=
-            List.Forall₂.getElem?_left hend hp'
+            List.Forall₂.getElem?_left hend.2 hp'
           obtain ⟨root, hread, hv⟩ :=
             hrel.2.2.read_right hvalue
           refine ⟨root, .base ?_ hread, hv⟩
@@ -1238,34 +1238,26 @@ private theorem Env.AllValidLifetimes.endLifetimes
     (hnone : Ω.noLifetimeFor Alpha)
     (hend : Env.EndLifetimes D Alpha Ω Ω') :
     Env.AllValidLifetimes (Γ.endLifetimes Alpha) Ω' := by
-  cases Ω with
-  | mk bindings =>
-    cases Ω' with
-    | mk bindings' =>
-      change ∀ p ∈ bindings,
-        p.2.AllValidLifetimes Γ at hall
-      change ∀ p ∈ bindings,
-        p.2.noLifetimeFor Alpha at hnone
-      change List.Forall₂
-        (fun p p' =>
-          p.1.binder = p'.1.binder ∧
-          p.1.ty.EndLifetimes D Alpha p'.1.ty ∧
-          p.2.EndLifetimes D Alpha p'.2)
-        bindings bindings' at hend
-      intro p' hp'
-      induction hend with
-      | nil =>
-          simp at hp'
-      | @cons p p' ps ps' hhead htail ih =>
-          simp only [List.mem_cons] at hp'
-          rcases hp' with rfl | hp'
-          · exact Value.AllValidLifetimes.endLifetimes
-              (hall p (by simp))
-              (hnone p (by simp)) hhead.2.2
-          · exact ih
-              (fun q hq => hall q (by simp [hq]))
-              (fun q hq => hnone q (by simp [hq]))
-              hp'
+  unfold Env.AllValidLifetimes at hall ⊢
+  unfold Env.noLifetimeFor at hnone
+  unfold Env.EndLifetimes at hend
+  obtain ⟨-, hend⟩ := hend
+  generalize Ω.bindings = bindings at hall hnone hend
+  generalize Ω'.bindings = bindings' at hend ⊢
+  intro p' hp'
+  induction hend with
+  | nil =>
+      simp at hp'
+  | @cons p p' ps ps' hhead htail ih =>
+      simp only [List.mem_cons] at hp'
+      rcases hp' with rfl | hp'
+      · exact Value.AllValidLifetimes.endLifetimes
+          (hall p (by simp))
+          (hnone p (by simp)) hhead.2.2
+      · exact ih
+          (fun q hq => hall q (by simp [hq]))
+          (fun q hq => hnone q (by simp [hq]))
+          hp'
 
 private theorem LftCtxWellFormed.endLifetimes
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -2800,41 +2792,31 @@ private theorem Env.EndLifetimes.bindingsWf {Δ : TyVarCtx}
       Δ.types name = some τ →
       τ.AllFrozen (Γ.killSet Alpha) :=
     hwf.tyVarsFrozen
-  cases Ω with
-  | mk bindings =>
-    cases Ω' with
-    | mk bindings' =>
-      change ∀ p ∈ bindings,
-        p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead at hwfb
-      change ∀ p ∈ bindings,
-        p.2.AllValidLifetimes Γ at hvalid
-      change ∀ p ∈ bindings,
-        p.2.noLifetimeFor Alpha at hnone
-      change List.Forall₂
-        (fun p p' =>
-          p.1.binder = p'.1.binder ∧
-          p.1.ty.EndLifetimes D Alpha p'.1.ty ∧
-          p.2.EndLifetimes D Alpha p'.2)
-        bindings bindings' at hend
-      clear hwf
-      intro p' hp'
-      induction hend with
-      | nil =>
-          simp at hp'
-      | @cons p p' ps ps' hhead htail ih =>
-          simp only [List.mem_cons] at hp'
-          rcases hp' with rfl | hp'
-          · exact Value.WellFormed.endLifetimes hDwf
-              hΓ hgroup htyFrozen
-              (fun _ hβ => absurd hβ (by simp))
-              (hwfb p (by simp))
-              (hvalid p (by simp))
-              (hnone p (by simp)) hhead.2.2
-          · exact ih
-              (fun q hq => hwfb q (by simp [hq]))
-              (fun q hq => hvalid q (by simp [hq]))
-              (fun q hq => hnone q (by simp [hq]))
-              hp'
+  clear hwf
+  unfold Env.AllValidLifetimes at hvalid
+  unfold Env.noLifetimeFor at hnone
+  unfold Env.EndLifetimes at hend
+  obtain ⟨-, hend⟩ := hend
+  generalize Ω.bindings = bindings at hwfb hvalid hnone hend
+  generalize Ω'.bindings = bindings' at hend ⊢
+  intro p' hp'
+  induction hend with
+  | nil =>
+      simp at hp'
+  | @cons p p' ps ps' hhead htail ih =>
+      simp only [List.mem_cons] at hp'
+      rcases hp' with rfl | hp'
+      · exact Value.WellFormed.endLifetimes hDwf
+          hΓ hgroup htyFrozen
+          (fun _ hβ => absurd hβ (by simp))
+          (hwfb p (by simp))
+          (hvalid p (by simp))
+          (hnone p (by simp)) hhead.2.2
+      · exact ih
+          (fun q hq => hwfb q (by simp [hq]))
+          (fun q hq => hvalid q (by simp [hq]))
+          (fun q hq => hnone q (by simp [hq]))
+          hp'
 
 def Capa.NoLifetimeFor
     (Alpha : Finset Lifetime) : Capa → Prop
@@ -3360,67 +3342,52 @@ private theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}
   have hwfb : ∀ p ∈ Ω.bindings, p.2.BCWellFormed D Δ :=
     fun p hp => (hwf.bindingsWf p hp).bcWellFormed
   clear hwf
+  clear hwf'
+  unfold Env.AnonDroppable at hdrop
+  unfold Env.AllValidLifetimes at hvalid
+  unfold Env.noLifetimeFor at hnone
+  unfold Env.EndLifetimes at hend
+  obtain ⟨-, hend⟩ := hend
   intro b' v' hmem hb'
-  cases Ω with
-  | mk bindings =>
-    cases Ω' with
-    | mk bindings' =>
-      change List.Forall₂
-        (fun p p' =>
-          p.1.binder = p'.1.binder ∧
-          p.1.ty.EndLifetimes D Alpha p'.1.ty ∧
-          p.2.EndLifetimes D Alpha p'.2)
-        bindings bindings' at hend
-      change (b', v') ∈ bindings' at hmem
-      change ∀ {b : TypedBinder} {v : Value},
-        (b, v) ∈ bindings → b.binder = .anon →
-          Forgettable D Δ (Γ.killSet Alpha) ∅ false v at hdrop
-      change ∀ p ∈ bindings,
-        p.2.AllValidLifetimes Γ at hvalid
-      change ∀ p ∈ bindings,
-        p.2.noLifetimeFor Alpha at hnone
-      change ∀ p ∈ bindings,
-        p.2.BCWellFormed D Δ at hwfb
-      change ∀ p ∈ bindings',
-        p.2.WellFormed D Δ
-          (Γ.endLifetimes Alpha) ∅ allowDead at hwfb'
-      clear hwf'
-      induction hend with
-      | nil =>
-          simp at hmem
-      | @cons p p' ps ps' hhead htail ih =>
-          obtain ⟨b, v⟩ := p
-          obtain ⟨b_t, v_t⟩ := p'
-          simp only [List.mem_cons] at hmem
-          rcases hmem with hEq | hmem
-          · cases hEq
-            have hpAnon : b.binder = .anon := by
-              rw [hhead.1]
-              exact hb'
-            have hsourceForget :=
-              hdrop (b := b) (v := v) (by simp) hpAnon
-            have hsourceValid :=
-              hvalid (b, v) (by simp)
-            have hsourceNone :=
-              hnone (b, v) (by simp)
-            have htargetWf :=
-              hwfb' (b', v') (by simp)
-            have hsourceBCWf :=
-              hwfb (b, v) (by simp)
-            exact Forgettable.endLifetimesTerminal hDwf
-              hΓ hgroup hsourceValid
-              (fun _ hβ => absurd hβ (by simp)) htargetWf
-              hsourceBCWf
-              hsourceNone
-              hsourceForget hhead.2.2
-          · exact ih hmem
-              (fun {b} {v} hmem hb =>
-                hdrop (b := b) (v := v)
-                  (by simp [hmem]) hb)
-              (fun q hq => hvalid q (by simp [hq]))
-              (fun q hq => hnone q (by simp [hq]))
-              (fun q hq => hwfb q (by simp [hq]))
-              (fun q hq => hwfb' q (by simp [hq]))
+  generalize Ω.bindings = bindings at hdrop hvalid hnone hwfb hend
+  generalize Ω'.bindings = bindings' at hend hwfb' hmem
+  induction hend with
+  | nil =>
+      simp at hmem
+  | @cons p p' ps ps' hhead htail ih =>
+      obtain ⟨b, v⟩ := p
+      obtain ⟨b_t, v_t⟩ := p'
+      simp only [List.mem_cons] at hmem
+      rcases hmem with hEq | hmem
+      · cases hEq
+        have hpAnon : b.binder = .anon := by
+          rw [hhead.1]
+          exact hb'
+        have hsourceForget :=
+          hdrop (b := b) (v := v) (by simp) hpAnon
+        have hsourceValid :=
+          hvalid (b, v) (by simp)
+        have hsourceNone :=
+          hnone (b, v) (by simp)
+        have htargetWf :=
+          hwfb' (b', v') (by simp)
+        have hsourceBCWf :=
+          hwfb (b, v) (by simp)
+        exact Forgettable.endLifetimesTerminal hDwf
+          hΓ hgroup hsourceValid
+          (fun _ hβ => absurd hβ (by simp)) htargetWf
+          hsourceBCWf
+          hsourceNone
+          hsourceForget hhead.2.2
+      · exact ih
+          (fun {b} {v} hmem hb =>
+            hdrop (b := b) (v := v)
+              (by simp [hmem]) hb)
+          (fun q hq => hvalid q (by simp [hq]))
+          (fun q hq => hnone q (by simp [hq]))
+          (fun q hq => hwfb q (by simp [hq]))
+          (fun q hq => hwfb' q (by simp [hq]))
+          hmem
 
 /-- WF-CYCLE transports across a lifetime-ending step: `Value.EndLifetimes`
     preserves every value's head constructor, so reads of cyclic loans and
@@ -3472,36 +3439,78 @@ theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
       Ω'.ClosedCycles ∧
       Ω'.toBC = Ω'_r := by
   obtain ⟨Ω_r, hto, hendBC⟩ :=
-    hinv.2.2.2.2.1
+    hinv.bcEnd
   rw [← hto] at hendBC
   obtain ⟨Ω', hend, hto'⟩ :=
     Env.endLifetimes_lift hnone
       (fun p hp =>
         Value.WellFormed.consIndexed _
-          (hinv.2.2.2.2.2.1.bindingsWf p hp))
+          (hinv.wellFormed.bindingsWf p hp))
       hendBC
   have hvalid' :=
-    hinv.2.2.2.1.endLifetimes hnone hend
+    hinv.allValid.endLifetimes hnone hend
   have hwf' :=
-    hinv.2.2.2.2.2.1.endLifetimes
-      hinv.1 hinv.2.1 hinv.2.2.2.1 hnone hend
+    hinv.wellFormed.endLifetimes
+      hinv.lftCtxWf hinv.group hinv.allValid hnone hend
   have hdrop' :
       Env.AnonDroppable D Δ
         (Γ.endLifetimes Alpha) Ω' :=
     Env.AnonDroppable.endLifetimes
       (Ω := Ω) (Ω' := Ω')
-      hinv.1 hinv.2.1
-      hinv.2.2.2.2.2.2 hinv.2.2.2.1
-      hnone hend hinv.2.2.2.2.2.1 hwf'
+      hinv.lftCtxWf hinv.group
+      hinv.anonDroppable hinv.allValid
+      hnone hend hinv.wellFormed hwf'
   have hclosed' : Ω'.ClosedCycles := hclosed.endLifetimes hend
   have hwellFormedAndLive :
       Env.WellFormedAndLive D Δ
         (Γ.endLifetimes Alpha) Ω' true := {
     toWellFormed := hwf'
-    lftWf := hinv.1.endLifetimes
+    lftWf := hinv.lftCtxWf.endLifetimes
     allLive := hvalid'
   }
   exact ⟨Ω', hend, hwellFormedAndLive, hdrop', hclosed', hto'⟩
+
+/-- **The *outer frames are frozen* invariant survives the lifetime-ending
+    lift.** `frozen_lifetimes(Γ, v)` is `all_valid_lifetimes` in the context
+    whose live set is `Γ.frozen`, and ending a lifetime group only ever replaces
+    a lifetime occurrence by `∅`, so the value-level transport
+    (`Value.AllValidLifetimes.endLifetimes`) applies verbatim at that context —
+    the two resulting contexts are literally the same one, since
+    `Γ.endLifetimes Α` kills `Α` from both the live and the frozen set.
+    `Env.EndLifetimes` carries the frame shape, so the outer frames of the two
+    environments stay in correspondence. -/
+theorem Env.OuterFramesFrozen.endLifetimes {Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω Ω' : Env}
+    (hfrozen : Env.OuterFramesFrozen Γ Ω)
+    (hnone : Ω.noLifetimeFor Alpha)
+    (hend : Env.EndLifetimes D Alpha Ω Ω') :
+    Env.OuterFramesFrozen (Γ.endLifetimes Alpha) Ω' := by
+  obtain ⟨hframes, hpointwise⟩ := hend
+  have houter :
+      List.Forall₂
+        (fun p p' =>
+          p.1.binder = p'.1.binder ∧
+          BC.Value.EndLifetimes D Alpha p.1.ty p'.1.ty ∧
+          Value.EndLifetimes D Alpha p.2 p'.2)
+        Ω.outFrames.bindings Ω'.outFrames.bindings :=
+    Env.forall₂_outFrames_bindings Ω.elems Ω'.elems hframes hpointwise
+  unfold Env.OuterFramesFrozen at hfrozen ⊢
+  have hnoneOuter : ∀ p ∈ Ω.outFrames.bindings,
+      p.2.noLifetimeFor Alpha :=
+    fun p hp => hnone p (Env.mem_bindings_of_mem_outFrames hp)
+  generalize Ω.outFrames.bindings = sources at hfrozen hnoneOuter houter
+  generalize Ω'.outFrames.bindings = targets at houter ⊢
+  intro p' hp'
+  induction houter with
+  | nil => simp at hp'
+  | @cons q q' qs qs' hhead htail ih =>
+      rcases List.mem_cons.mp hp' with rfl | hp'
+      · exact ⟨Value.AllValidLifetimes.endLifetimes
+            (hfrozen q (by simp)).1 (hnoneOuter q (by simp)) hhead.2.2,
+          BC.Value.AllValidLifetimes.endLifetimes
+            (hfrozen q (by simp)).2 hhead.2.1⟩
+      · exact ih (fun r hr => hfrozen r (by simp [hr]))
+          (fun r hr => hnoneOuter r (by simp [hr])) hp'
 
 end BorrowCheck.LLBCA
 

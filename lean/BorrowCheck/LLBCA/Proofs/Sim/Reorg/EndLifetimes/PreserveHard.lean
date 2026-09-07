@@ -36,6 +36,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
     (hvalid' : Env.AllValidLifetimes Γ Ω')
+    (hfrozen' : Env.OuterFramesFrozen Γ Ω')
     (hend' : BC.Env.EndLifetimes D Alpha Ω'.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow Alpha := by
@@ -47,10 +48,10 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     subst hmt
     exact fun hwf => (htransform hwf).targetWf
   have hlocalPres :=
-    hwrite.endWrite_preserves_transport_side hinv.2.2.2.2.2.1.declsWf
-      hinv.2.2.2.2.2.1.bindingsWf
-      hinv.2.2.1
-      hinv.2.2.2.2.2.2
+    hwrite.endWrite_preserves_transport_side hinv.wellFormed.declsWf
+      hinv.wellFormed.bindingsWf
+      hinv.endable
+      hinv.anonDroppable
       hread hnewWf hnewForget hnewEndable hnewFrozen hback
   have htargetRootWf : ∀ {root target : Value},
       Ω.lookup π.pos = some root →
@@ -64,10 +65,10 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     simp only at hvalue
     subst root₀
     have hrootWf :=
-      hinv.2.2.2.2.2.1.bindingsWf (binder, root)
+      hinv.wellFormed.bindingsWf (binder, root)
         (List.mem_of_getElem? hget)
     exact (Value.endWrite_preserves_transport_side (hidden := true)
-      hinv.2.2.2.2.2.1.declsWf
+      hinv.wellFormed.declsWf
       hrootWf (fun hhidden => by simp at hhidden)
       (by
         cases hread with
@@ -80,11 +81,13 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hback).wellFormed
   obtain ⟨hwf', hnosb'⟩ :=
     hwrite.endWrite_rootPreserves
-      hinv.2.2.2.2.2.1 hinv.2.2.2.1 hnosb hread
+      hinv.wellFormed hinv.allValid hnosb hread
       htransform htargetRootWf
-  exact ⟨⟨hinv.1, hinv.2.1, hlocalPres.endable,
-    hvalid', ⟨Ω'.toBC, rfl, hend'⟩,
-    hwf', hlocalPres.anonDroppable⟩,
+  exact ⟨⟨hinv.lftCtxWf, hinv.group, hlocalPres.endable,
+    hvalid', hfrozen', ⟨Ω'.toBC, rfl, hend'⟩,
+    hwf', hlocalPres.anonDroppable,
+    Env.CyclicPairsSameFrame.envWrite hinv.cyclicPairsSameFrame
+      hinv.wellFormed hwf' hwrite⟩,
     hnosb'⟩
 
 end BorrowCheck.LLBCA

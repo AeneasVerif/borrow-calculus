@@ -15,6 +15,7 @@ public import BorrowCheck.LLBCA.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Typing
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Proofs.WellFormed
+public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.Lifetime
 public import BorrowCheck.LLBCA.Proofs.HasNoVariable
 public import BorrowCheck.BC.Subtyping
@@ -145,7 +146,9 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 
       Under `Env.ClosedCycles` the loan additionally lies inside that borrow;
       during lifetime-ending reorganization that containment is deliberately
-      dropped, because breaking the cycle is exactly what moves the loan out. -/
+      dropped, because breaking the cycle is exactly what moves the loan out.
+      What survives the whole phase is the weaker
+      `Env.CyclicPairsSameFrame`: the pair stays in one frame. -/
   cmlToCmb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
       {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) →
@@ -236,9 +239,8 @@ private theorem Env.virtualBottomForgettable_of_bindingsWf {D : BC.DeclCtx} {Δ 
     ∃ Α : BC.LftSet, Forgettable D Δ Γ Α false v := by
   cases hread with
   | base hlook hr =>
-      obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
-      have hroot := hwf p (List.mem_of_getElem? hp)
-      rw [hv] at hroot
+      obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
+      have hroot := hwf (b, _) hmem
       obtain ⟨Α, hbot⟩ := hroot.read hr
       exact ⟨Α, hbot.1⟩
 
@@ -284,9 +286,8 @@ private theorem Env.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}
       ∃ Α : BC.LftSet, subtypeSequence D Δ Γ Α τ_f τs := by
   cases hread with
   | base hlook hinner =>
-      obtain ⟨p, hp, hvalue⟩ := Option.map_eq_some_iff.mp hlook
-      have hroot := hwf.bindingsWf p (List.mem_of_getElem? hp)
-      rw [hvalue] at hroot
+      obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
+      have hroot := hwf.bindingsWf (b, _) hmem
       exact hroot.vmlLinked hinner
 
 private theorem Env.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -297,9 +298,8 @@ private theorem Env.WellFormed.vmlTyped {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Α : BC.LftSet, HasType D Δ (Γ.kill (some α₀)) Α v τ_f := by
   cases hread with
   | base hlook hinner =>
-      obtain ⟨p, hp, hvalue⟩ := Option.map_eq_some_iff.mp hlook
-      have hroot := hwf.bindingsWf p (List.mem_of_getElem? hp)
-      rw [hvalue] at hroot
+      obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
+      have hroot := hwf.bindingsWf (b, _) hmem
       exact hroot.vmlTyped hinner
 
 /-! ### UNICITY, derived per-kind forms
@@ -376,33 +376,252 @@ theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
   cases v <;> simp [Value.mutBorrowId, eq_comm]
 
 /-- The structural simulation invariant, excluding the cycle-containment
-    obligation. `held` is a distinguished prefix of intermediate operand
-    results; only anonymous bindings in the persistent base `Ω` must be
-    droppable. -/
-def Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (held : List Value) (Ω : Env) : Prop :=
-  Env.WellFormedAndLive D Δ Γ (Env.consAnonList held Ω) ∧
-  Env.AnonDroppable D Δ Γ Ω
+    obligation, carried as **named fields**. `held` is a distinguished prefix of
+    intermediate operand results; only anonymous bindings in the persistent base
+    `Ω` must be droppable. The last field is the *outer frames are frozen*
+    invariant (`doc/Proofs/llbca.typ`, § Environments). -/
+structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (held : List Value) (Ω : Env) : Prop where
+  /-- The environment, with the held prefix, is well-formed and live. -/
+  wellFormedAndLive : Env.WellFormedAndLive D Δ Γ (Env.consAnonList held Ω)
+  /-- Persistent anonymous bindings are droppable. -/
+  anonDroppable : Env.AnonDroppable D Δ Γ Ω
+  /-- The *outer frames are frozen* invariant. -/
+  outerFrozen : Env.OuterFramesFrozen Γ Ω
 
-/-- Full simulation invariant: the core invariant plus WF-CYCLE
-    (`Env.ClosedCycles`, defined in `LLBCA/Reorganization.lean`). -/
-def Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (held : List Value) (Ω : Env) : Prop :=
-  Env.CoreSimInvariant D Δ Γ held Ω ∧
-  Env.ClosedCycles (Env.consAnonList held Ω)
+/-- Full simulation invariant, carried as **named fields**: the core invariant
+    plus WF-CYCLE (`Env.ClosedCycles`, defined in
+    `LLBCA/Reorganization.lean`). -/
+structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (held : List Value) (Ω : Env) : Prop where
+  /-- The structural part of the invariant. -/
+  core : Env.CoreSimInvariant D Δ Γ held Ω
+  /-- WF-CYCLE: every cyclic mutable loan lies inside its partner borrow. -/
+  closedCycles : Env.ClosedCycles (Env.consAnonList held Ω)
+
+/-- **A cyclic mutable borrow and its matching cyclic mutable loan always live
+    in the same frame.**
+
+    `Env.ClosedCycles` puts the loan *inside* its borrow, hence in the same
+    *binding*, so this holds at the entry of `Reorg-EndLifetimes`
+    (`Env.SimInvariant.toReorgInvariant`). The phase deliberately drops
+    `Env.ClosedCycles` — breaking a cycle is what moves the loan out of its
+    borrow — but every step that moves a value is an environment write, and
+    `Env.CyclicPairsSameFrame.envWrite` shows that a write can never separate a
+    pair: loan and borrow identifiers are unique, so the partner found on the
+    untouched side of the written binding is *the* partner.
+
+    Only the current-frame/outer-frames dichotomy is recorded, which is what
+    the *outer frames are frozen* invariant needs
+    (`doc/Proofs/llbca.typ`, § Environments): it is what lets
+    `ReorgEnd-CyclicMutableBorrow` conclude that when the loan's place lies
+    outside the current frame the borrow's retained value is frozen. -/
+def Env.CyclicPairsSameFrame (Ω : Env) : Prop :=
+  ∀ ⦃π_l π_b : Path⦄ {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
+    {τ_f τ_p τ_c : BC.Value} {τs : List BC.Value} {v_c : Value},
+    EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) →
+    EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) →
+    (π_l.pos < Ω.curFrame.bindings.length ↔
+      π_b.pos < Ω.curFrame.bindings.length)
+
+/-- **A step that leaves one side of the frame boundary untouched cannot
+    separate a cyclic pair.**
+
+    “Untouched side” is a predicate `S` on binding positions that respects the
+    boundary and along which reads transfer both ways. Take the member of the
+    pair that lies on that side: its read transfers back to the source
+    environment, its partner *there* is on the same side by the incoming
+    invariant, so that partner's read transfers forward — and UNICITY of cyclic
+    mutable loans and borrows in the target environment identifies it with the
+    partner we were given. -/
+private theorem Env.cyclicPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool} {S : Nat → Prop}
+    (h : Env.CyclicPairsSameFrame Ω)
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf' : Env.WellFormed D Δ Γ Ω' allowDead)
+    (hresp : ∀ {i j : Nat},
+      (i < Ω.curFrame.bindings.length ↔
+        j < Ω.curFrame.bindings.length) → (S i ↔ S j))
+    (htransfer : ∀ {π : Path} {v : Value},
+      S π.pos → (EnvRead Ω' π v ↔ EnvRead Ω π v))
+    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
+    {τ_f τ_p τ_c : BC.Value} {τs : List BC.Value} {v_c : Value}
+    (hloan' : EnvRead Ω' π_l (.cyclicMutLoan vis ℓ α τ_f τs))
+    (hborrow' : EnvRead Ω' π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c)) :
+    (S π_l.pos → S π_b.pos) ∧ (S π_b.pos → S π_l.pos) := by
+  constructor
+  · intro hπ_l
+    obtain ⟨π_b₀, β₀, τ_p₀, τ_c₀, v_c₀, hborrow₀, _⟩ :=
+      hwf.cmlToCmb ((htransfer hπ_l).mp hloan')
+    have hπ_b₀ : S π_b₀.pos :=
+      (hresp (h ((htransfer hπ_l).mp hloan') hborrow₀)).mp hπ_l
+    have hpath : π_b₀ = π_b :=
+      hwf'.cmbUnique hborrow' ((htransfer hπ_b₀).mpr hborrow₀)
+    exact hpath ▸ hπ_b₀
+  · intro hπ_b
+    obtain ⟨π_l₀, vis₀, α₀, τ_f₀, τs₀, hloan₀, _⟩ :=
+      hwf.cmbToCml ((htransfer hπ_b).mp hborrow')
+    have hπ_l₀ : S π_l₀.pos :=
+      (hresp (h hloan₀ ((htransfer hπ_b).mp hborrow'))).mpr hπ_b
+    have hpath : π_l₀ = π_l :=
+      hwf'.cmlUnique hloan' ((htransfer hπ_l₀).mpr hloan₀)
+    exact hpath ▸ hπ_l₀
+
+/-- **A step that rewrites only one side of the frame boundary preserves
+    `Env.CyclicPairsSameFrame`.**
+
+    Every step of `Reorg-EndLifetimes` rewrites one or two bindings, and by the
+    frame dichotomy (`Env.lt_curFrame_of_envRead_mutBorrow`) or by this very
+    invariant those bindings all lie on the same side of the boundary; reads on
+    the other side are then untouched, which is all
+    `Env.cyclicPairsSameFrame_side` needs. -/
+theorem Env.CyclicPairsSameFrame.of_untouchedSide {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool}
+    (h : Env.CyclicPairsSameFrame Ω)
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf' : Env.WellFormed D Δ Γ Ω' allowDead)
+    (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
+    (huntouched :
+      (∀ {π : Path} {v : Value},
+        ¬ π.pos < Ω.curFrame.bindings.length →
+        (EnvRead Ω' π v ↔ EnvRead Ω π v)) ∨
+      (∀ {π : Path} {v : Value},
+        π.pos < Ω.curFrame.bindings.length →
+        (EnvRead Ω' π v ↔ EnvRead Ω π v))) :
+    Env.CyclicPairsSameFrame Ω' := by
+  intro π_l π_b vis ℓ α β τ_f τ_p τ_c τs v_c hloan' hborrow'
+  rw [hlen]
+  rcases huntouched with htransfer | htransfer
+  case inl =>
+    obtain ⟨hfwd, hbwd⟩ :=
+      Env.cyclicPairsSameFrame_side
+        (S := fun i => ¬ i < Ω.curFrame.bindings.length)
+        h hwf hwf' (fun hiff => not_congr hiff) htransfer hloan' hborrow'
+    exact not_iff_not.mp ⟨hfwd, hbwd⟩
+  case inr =>
+    obtain ⟨hfwd, hbwd⟩ :=
+      Env.cyclicPairsSameFrame_side
+        (S := fun i => i < Ω.curFrame.bindings.length)
+        h hwf hwf' (fun hiff => hiff) htransfer hloan' hborrow'
+    exact ⟨hfwd, hbwd⟩
+
+/-- **No environment write can separate a cyclic pair.** The written binding
+    lies on one side of the frame boundary; reads on the other side survive the
+    write in both directions. -/
+theorem Env.CyclicPairsSameFrame.envWrite {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool} {π : Path} {new : Value}
+    (h : Env.CyclicPairsSameFrame Ω)
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf' : Env.WellFormed D Δ Γ Ω' allowDead)
+    (hwrite : EnvWrite Ω π new Ω') :
+    Env.CyclicPairsSameFrame Ω' := by
+  have hlen := hwrite.curFrame_bindings_length
+  have huntouched :
+      (∀ {ρ : Path} {w : Value},
+        ¬ ρ.pos < Ω.curFrame.bindings.length →
+        (EnvRead Ω' ρ w ↔ EnvRead Ω ρ w)) ∨
+      (∀ {ρ : Path} {w : Value},
+        ρ.pos < Ω.curFrame.bindings.length →
+        (EnvRead Ω' ρ w ↔ EnvRead Ω ρ w)) := by
+    by_cases hπ : π.pos < Ω.curFrame.bindings.length
+    case pos =>
+      exact Or.inl (fun {ρ _} hρ =>
+        hwrite.read_disjoint
+          (Path.disjoint_of_pos_ne (fun heq => hρ (heq ▸ hπ))))
+    case neg =>
+      exact Or.inr (fun {ρ _} hρ =>
+        hwrite.read_disjoint
+          (Path.disjoint_of_pos_ne (fun heq => hπ (heq ▸ hρ))))
+  exact Env.CyclicPairsSameFrame.of_untouchedSide h hwf hwf' hlen huntouched
+
+/-- **The two-write form.** `ReorgEnd-MutableBorrow-Kill` and
+    `ReorgEnd-CyclicMutableBorrow` rewrite a borrow and its loan; the hypothesis
+    records that the two places lie on the same side of the frame boundary —
+    for the give-back because both carry a pending lifetime of `Α` and the frame
+    dichotomy applies, for the dissolve because that is exactly what
+    `Env.CyclicPairsSameFrame` says of the pair being dissolved. -/
+theorem Env.CyclicPairsSameFrame.envWrite₂ {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω₁ Ω₂ : Env} {allowDead : Bool}
+    {π₀ π₁ : Path} {new₀ new₁ : Value}
+    (h : Env.CyclicPairsSameFrame Ω)
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf₂ : Env.WellFormed D Δ Γ Ω₂ allowDead)
+    (hwrite₀ : EnvWrite Ω π₀ new₀ Ω₁)
+    (hwrite₁ : EnvWrite Ω₁ π₁ new₁ Ω₂)
+    (hside :
+      (π₀.pos < Ω.curFrame.bindings.length ∧
+        π₁.pos < Ω.curFrame.bindings.length) ∨
+      (¬ π₀.pos < Ω.curFrame.bindings.length ∧
+        ¬ π₁.pos < Ω.curFrame.bindings.length)) :
+    Env.CyclicPairsSameFrame Ω₂ := by
+  have hlen₁ := hwrite₀.curFrame_bindings_length
+  have hlen₂ := hwrite₁.curFrame_bindings_length
+  have huntouched :
+      (∀ {ρ : Path} {w : Value},
+        ¬ ρ.pos < Ω.curFrame.bindings.length →
+        (EnvRead Ω₂ ρ w ↔ EnvRead Ω ρ w)) ∨
+      (∀ {ρ : Path} {w : Value},
+        ρ.pos < Ω.curFrame.bindings.length →
+        (EnvRead Ω₂ ρ w ↔ EnvRead Ω ρ w)) := by
+    rcases hside with ⟨hπ₀, hπ₁⟩ | ⟨hπ₀, hπ₁⟩
+    case inl =>
+      exact Or.inl (fun {ρ _} hρ =>
+        Iff.trans
+          (hwrite₁.read_disjoint
+            (Path.disjoint_of_pos_ne
+              (fun heq => hρ (heq ▸ hπ₁))))
+          (hwrite₀.read_disjoint
+            (Path.disjoint_of_pos_ne (fun heq => hρ (heq ▸ hπ₀)))))
+    case inr =>
+      exact Or.inr (fun {ρ _} hρ =>
+        Iff.trans
+          (hwrite₁.read_disjoint
+            (Path.disjoint_of_pos_ne
+              (fun heq => hπ₁ (heq ▸ hρ))))
+          (hwrite₀.read_disjoint
+            (Path.disjoint_of_pos_ne (fun heq => hπ₀ (heq ▸ hρ)))))
+  exact Env.CyclicPairsSameFrame.of_untouchedSide h hwf hwf₂
+    (hlen₂.trans hlen₁) huntouched
 
 /-- Invariant maintained while simulating `Reorg-EndLifetimes`.
-    `Ω'_r` is the final BC environment fixed by the source derivation. -/
-def Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
-    (Ω'_r : BC.Env) (Ω : Env) : Prop :=
-  LftCtxWellFormed Γ ∧
-  BC.IsEndableLftGroup Γ Alpha ∧
-  Endable D Δ Γ Alpha Ω ∧
-  Env.AllValidLifetimes Γ Ω ∧
-  (∃ Ω' : BC.Env,
-    Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D Alpha Ω' Ω'_r) ∧
-  Env.WellFormed D Δ (Γ.killSet Alpha) Ω true ∧
-  Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
+    `Ω'_r` is the final BC environment fixed by the source derivation.
+
+    The nine conditions are carried as **named fields**, in the order below.
+
+    `endable` is the reference's own `endable(D, Δ, Γ, Α, Ω)`
+    (`doc/Proofs/llbca.typ`, § Reorganizations), which looks at the named
+    bindings of the *current frame* only. Nothing more is needed: by
+    `outerFrozen` a value outside the current frame has only `∅` or frozen
+    lifetimes, while `group` keeps `Α` disjoint from `Γ.frozen`, so every borrow
+    or loan whose initial lifetime is a concrete member of `Α` — the only ones
+    this phase has to give back — lives in the current frame
+    (`Env.lt_curFrame_of_envRead_mutBorrow`).
+
+    `cyclicPairsSameFrame` is *derived*, not assumed: at phase entry it follows
+    from `Env.ClosedCycles`, which the phase then drops, and it is what
+    `outerFrozen` needs to survive `ReorgEnd-CyclicMutableBorrow` — see
+    `Env.ReorgInvariant.restore_cyclicMutBorrow_at`. -/
+structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (Alpha : Finset Lifetime) (Ω'_r : BC.Env) (Ω : Env) : Prop where
+  /-- The lifetime context is well-formed. -/
+  lftCtxWf : LftCtxWellFormed Γ
+  /-- `Α` is an endable group of lifetimes of `Γ`. -/
+  group : BC.IsEndableLftGroup Γ Alpha
+  /-- The reference's `endable(D, Δ, Γ, Α, Ω)`. -/
+  endable : Endable D Δ Γ Alpha Ω
+  /-- Every lifetime stored in the environment is valid. -/
+  allValid : Env.AllValidLifetimes Γ Ω
+  /-- The *outer frames are frozen* invariant. -/
+  outerFrozen : Env.OuterFramesFrozen Γ Ω
+  /-- The BC image of `Ω` still ends `Α` into the pinned `Ω'_r`. -/
+  bcEnd : ∃ Ω' : BC.Env,
+    Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D Alpha Ω' Ω'_r
+  /-- Environment well-formedness, at the permissive mode, under `Γ.killSet Α`. -/
+  wellFormed : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true
+  /-- Persistent anonymous bindings are droppable. -/
+  anonDroppable : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
+  /-- A cyclic loan and its borrow stay in the same frame. -/
+  cyclicPairsSameFrame : Env.CyclicPairsSameFrame Ω
 
 /-- Every value reachable in a well-formed environment is well-formed. -/
 theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -412,11 +631,8 @@ theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true := by
   cases hread with
   | base hlook hinner =>
-      obtain ⟨p, hp, hv⟩ :=
-        Option.map_eq_some_iff.mp hlook
-      have hroot := hwf.bindingsWf p
-        (List.mem_of_getElem? hp)
-      rw [hv] at hroot
+      obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
+      have hroot := hwf.bindingsWf (b, _) hmem
       exact hroot.read hinner
 
 theorem Env.WellFormedAndLive.wellFormed_of_envRead {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -426,11 +642,8 @@ theorem Env.WellFormedAndLive.wellFormed_of_envRead {D : BC.DeclCtx} {Δ : TyVar
     ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true := by
   cases hread with
   | base hlook hinner =>
-      obtain ⟨binding, hget, hvalue⟩ :=
-        Option.map_eq_some_iff.mp hlook
-      have hroot := hwf.bindingsWf binding
-        (List.mem_of_getElem? hget)
-      rw [hvalue] at hroot
+      obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
+      have hroot := hwf.bindingsWf (b, _) hmem
       exact hroot.read hinner
 
 theorem Env.WellFormed.wellFormed_read {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -440,11 +653,8 @@ theorem Env.WellFormed.wellFormed_read {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α true := by
   cases hread with
   | base hlook hinner =>
-      obtain ⟨p, hp, hv⟩ :=
-        Option.map_eq_some_iff.mp hlook
-      have hroot := hwf.bindingsWf p
-        (List.mem_of_getElem? hp)
-      rw [hv] at hroot
+      obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
+      have hroot := hwf.bindingsWf (b, _) hmem
       exact hroot.read hinner
 
 theorem Env.AllValidLifetimes.read
@@ -454,10 +664,8 @@ theorem Env.AllValidLifetimes.read
     v.AllValidLifetimes Γ := by
   cases hread with
   | base hlook hinner =>
-      obtain ⟨p, hp, hv⟩ :=
-        Option.map_eq_some_iff.mp hlook
-      have hroot := h p (List.mem_of_getElem? hp)
-      rw [hv] at hroot
+      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+      have hroot := h (b_mem, _) h_mem
       exact hroot.read hinner
 
 theorem Env.WellFormedAndLive.allLive_read {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -466,9 +674,8 @@ theorem Env.WellFormedAndLive.allLive_read {Δ : TyVarCtx} {Γ : LftCtx} {Ω : E
     Value.AllValidLifetimes Γ v := by
   cases hread with
   | base hlook hr =>
-      obtain ⟨q, hq, hval⟩ := Option.map_eq_some_iff.mp hlook
-      have hal := hwf.allLive q (List.mem_of_getElem? hq)
-      rw [hval] at hal
+      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+      have hal := hwf.allLive (b_mem, _) h_mem
       exact hal.read hr
 
 /-! ### Well-formedness of a value paired with an environment

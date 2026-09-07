@@ -736,9 +736,8 @@ theorem Env.wellFormed_read_at {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     v.WellFormed D Δ Γ (Ω.alphaAt π) true := by
   cases hread with
   | base hlook hinner =>
-      obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp hlook
-      have hroot := hwf p (List.mem_of_getElem? hp)
-      rw [hv] at hroot
+      obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
+      have hroot := hwf (b, _) hmem
       simpa only [Env.alphaAt, hlook] using hroot.read_at hinner
 
 /-- `Env.alphaAt` composes with a further descent, exactly as `Value.alphaAt`

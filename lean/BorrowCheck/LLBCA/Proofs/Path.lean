@@ -1194,35 +1194,33 @@ theorem Write.readback {v nt out : Value} {π : PathElems} (h : Write v π nt ou
 /-- Looking up a position right after updating it returns the new value. -/
 theorem Env.lookup_update_self {env : Env} {pos : Nat} {told t' : Value}
     (h : env.lookup pos = some told) : (env.update pos t').lookup pos = some t' := by
-  unfold Env.update Env.lookup at *
+  unfold Env.lookup at *
   cases hb : env.bindings[pos]? with
   | none => rw [hb] at h; simp at h
   | some bt =>
       obtain ⟨b, tv⟩ := bt
       have hlt : pos < env.bindings.length := (List.getElem?_eq_some_iff.mp hb).1
+      rw [Env.bindings_update _ _ _ hb]
       simp [hlt]
 
-theorem Env.update_override {Ω : Env} {i : Nat}
-    {old a b : Value}
-    (hlook : Ω.lookup i = some old) :
+/-- Updating the same position twice keeps only the second value.
+
+    Unconditional: `Env.updateElems` leaves an out-of-range position alone, so no
+    lookup hypothesis is needed. -/
+theorem Env.update_override {Ω : Env} {i : Nat} {a b : Value} :
     (Ω.update i a).update i b = Ω.update i b := by
-  unfold Env.lookup at hlook
-  rcases h : Ω.bindings[i]? with _ | ⟨binder, value⟩
-  · rw [h] at hlook
-    simp at hlook
-  · have hlt : i < Ω.bindings.length :=
-      (List.getElem?_eq_some_iff.mp h).1
-    unfold Env.update
-    rw [h]
-    simp [hlt]
+  simp only [Env.update, Env.updateElems_override]
 
 /-- Updating one position does not change the lookup at a different position. -/
 theorem Env.lookup_update_ne {env : Env} {pos pos' : Nat} {t' : Value} (hne : pos ≠ pos') :
     (env.update pos t').lookup pos' = env.lookup pos' := by
-  unfold Env.update Env.lookup
+  unfold Env.lookup
   cases hb : env.bindings[pos]? with
-  | none => rfl
-  | some bt => simp [hne]
+  | none => rw [Env.bindings_update_of_none _ _ _ hb]
+  | some bt =>
+      obtain ⟨b, tv⟩ := bt
+      rw [Env.bindings_update _ _ _ hb]
+      simp [hne]
 
 /-- Reading through a just-written location returns (a subread of) the written value. -/
 theorem EnvWrite.read_append {nt r : Value} {π π' : PathElems} {pos : Nat} {env env' : Env} (hw : EnvWrite env ⟨pos, π⟩ nt env') :
@@ -2276,6 +2274,22 @@ theorem Write.read_disjoint_value {v nt r out : Value} {π π' : PathElems} (hw 
                 rw [hget]
                 exact ih hd2
               · simp [Value.childAt, hij]
+
+/-- **A write never moves the frame boundary.** `Env.update` replaces one
+    binding in place, whichever side of the boundary it falls on. -/
+theorem EnvWrite.curFrame_bindings_length {Ω Ω' : Env} {π : Path} {new : Value}
+    (hwrite : EnvWrite Ω π new Ω') :
+    Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length := by
+  cases hwrite with
+  | base _ _ hΩ =>
+      subst hΩ
+      exact Env.curFrame_bindings_length_update _ _ _
+
+/-- Two environment paths rooted at different binding positions are disjoint:
+    `Path.IsPrefix` demands equal positions. -/
+theorem Path.disjoint_of_pos_ne {p p' : Path} (h : p.pos ≠ p'.pos) :
+    Path.Disjoint p p' :=
+  ⟨fun hp => h hp.1, fun hp => h hp.1.symm⟩
 
 /-- Writing at `p` does not affect a read at a disjoint path `p'`. -/
 theorem EnvWrite.read_disjoint {nt r : Value} {env env' : Env} {p p' : Path} (hw : EnvWrite env p nt env')

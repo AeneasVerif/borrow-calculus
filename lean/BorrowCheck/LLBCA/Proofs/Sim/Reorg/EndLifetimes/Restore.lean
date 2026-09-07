@@ -374,7 +374,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
       RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω
         (Ω.alphaAt π_l) v_c τ_f τs := by
   obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs,
-      hloan, hrel⟩ := hinv.2.2.2.2.2.1.mbToMl hborrow
+      hloan, hrel⟩ := hinv.wellFormed.mbToMl hborrow
   have hdisj :
       Path.Disjoint π_l π_b ∨
         Path.IsPrefix (π_b ++ [PathElem.deref]) π_l :=
@@ -383,34 +383,33 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
   subst α_l₀
   obtain ⟨τ_c, hto_c, hcurrent⟩ := hfuture hloan
   have hwfLoan :=
-    Env.wellFormed_read_at hinv.2.2.2.2.2.1.bindingsWf hloan
+    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
   have hseq :
       subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l)
         τ_c (τ_f :: τs) :=
     ⟨hcurrent.of_empty_alpha, hwfLoan.2.2.1⟩
   obtain ⟨Α_b, hwfBorrow⟩ :=
-    hinv.2.2.2.2.2.1.wellFormed_read hborrow
+    hinv.wellFormed.wellFormed_read hborrow
   have hvalueWf :
       v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true :=
     hwfBorrow.2.2.1.mono_alpha (Finset.empty_subset _)
   have hvalueValid :=
-    (hinv.2.2.2.1.read hborrow).2.2.2
+    (hinv.allValid.read hborrow).2.2.2
   have hroot :=
     hborrow.append
       (Read.derefMutBorrow rfl rfl (Read.base rfl rfl))
   have hloanValid :=
-    hinv.2.2.2.1.read hloan
+    hinv.allValid.read hloan
   obtain ⟨v_f, hsequence, hto_f, hwf_f,
       hvalidOut, hclean_f⟩ :=
     transportSubtypeSequenceBackward
-      hinv.2.2.2.2.2.1.declsWf
+      hinv.wellFormed.declsWf
       (BC.IsEndableLftGroup.killSet_wellFormed
-        hinv.2.1 hinv.1)
+        hinv.group hinv.lftCtxWf)
       (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
       Finset.Subset.rfl hroot.loanSet_subset
       hvalueWf hto_c
-      (BC.LftCtx.UpClosed.killSet Alpha hinv.1.2)
-      (fun _ hx => hx.1) hvalueValid
+      hvalueValid
       (by
         intro t ht
         rcases List.mem_cons.mp ht with rfl | ht
@@ -419,12 +418,12 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
       hseq
   have hkillWf :=
     BC.IsEndableLftGroup.killSet_wellFormed
-      hinv.2.1 hinv.1
+      hinv.group hinv.lftCtxWf
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj,
     ⟨v_f, hsequence, by
         simpa [latestFuture] using hto_f,
       hwf_f, hvalidOut, hclean_f,
-      hsequence.links hinv.2.2.2.2.2.1.declsWf hkillWf hvalueWf⟩⟩
+      hsequence.links hinv.wellFormed.declsWf hkillWf hvalueWf⟩⟩
 
 /-- The index-existential form of `Env.ReorgInvariant.restore_mutBorrow_at`. -/
 theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
@@ -461,7 +460,7 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at {Δ : TyVarCtx}
     RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω
       (Ω.alphaAt π) v τ_f τs := by
   have hwf :=
-    Env.wellFormed_read_at hinv.2.2.2.2.2.1.bindingsWf hread
+    Env.wellFormed_read_at hinv.wellFormed.bindingsWf hread
   obtain ⟨τ_v, hto_v, hsub_v⟩ := hwf.2.2.1
   have hkill :
       (Γ.killSet Alpha).kill (some α₀) =
@@ -473,21 +472,20 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at {Δ : TyVarCtx}
         τ_v (τ_f :: τs) :=
     ⟨hsub_v, hwf.2.2.2.1⟩
   have hvalid :=
-    hinv.2.2.2.1.read hread
+    hinv.allValid.read hread
   have hroot :=
     hread.append
       (Read.virtualMutLoan rfl rfl (Read.base rfl rfl))
   obtain ⟨v_f, hsequence, hto_f, hwf_f,
       hvalidOut, hclean_f⟩ :=
     transportSubtypeSequenceBackward
-      hinv.2.2.2.2.2.1.declsWf
+      hinv.wellFormed.declsWf
       (BC.IsEndableLftGroup.killSet_wellFormed
-        hinv.2.1 hinv.1)
+        hinv.group hinv.lftCtxWf)
       (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
       Finset.Subset.rfl hroot.loanSet_subset
       hwf.1 hto_v
-      (BC.LftCtx.UpClosed.killSet Alpha hinv.1.2)
-      (fun _ hx => hx.1) hvalid.2.2.1
+      hvalid.2.2.1
       (by
         intro t ht
         rcases List.mem_cons.mp ht with rfl | ht
@@ -496,11 +494,11 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at {Δ : TyVarCtx}
       hseq
   have hkillWf :=
     BC.IsEndableLftGroup.killSet_wellFormed
-      hinv.2.1 hinv.1
+      hinv.group hinv.lftCtxWf
   exact ⟨v_f, hsequence, by
       simpa [latestFuture] using hto_f,
     hwf_f, hvalidOut, hclean_f,
-    hsequence.links hinv.2.2.2.2.2.1.declsWf hkillWf hwf.1⟩
+    hsequence.links hinv.wellFormed.declsWf hkillWf hwf.1⟩
 
 /-- The index-existential form of
     `Env.ReorgInvariant.restore_virtualMutLoan_at`. -/

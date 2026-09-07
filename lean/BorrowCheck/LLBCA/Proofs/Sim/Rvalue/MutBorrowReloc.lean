@@ -1074,7 +1074,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             allLive := ?_
           }
           · intro entry hmem
-            simp only [Env.consAnon, List.mem_cons] at hmem
+            simp only [Env.bindings_consAnon, List.mem_cons] at hmem
             rcases hmem with rfl | hmem
             · exact hwfHead
             · exact update_forall (P := fun w => w.WellFormed D Δ Γ ∅)
@@ -1257,7 +1257,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             exact ⟨π_l, π', vis, γ, v_l, value, hloan,
               hle, hpe, hshared⟩
           · intro entry hmem
-            simp only [Env.consAnon, List.mem_cons] at hmem
+            simp only [Env.bindings_consAnon, List.mem_cons] at hmem
             rcases hmem with rfl | hmem
             · exact halHead
             · exact update_forall hget hwf.allLive

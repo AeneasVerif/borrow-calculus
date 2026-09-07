@@ -186,6 +186,97 @@ theorem LftCtxWellFormed.endLifetimesCtx
         BC.LftDead.leDead ihdead ihle)
       hdead
   exact ⟨hmapLe, hmapDead⟩
+/-! ### The frame dichotomy
+
+A binding that is not in the current frame is constrained by the *outer frames
+are frozen* invariant (`doc/Proofs/llbca.typ`, § Environments): every lifetime it
+mentions is `∅` or in `Γ.frozen`. `IsEndableLftGroup Γ Α` keeps `Α` disjoint from
+`Γ.frozen`, so a value mentioning a *concrete* lifetime of `Α` can only sit in
+the current frame — which is exactly where the reference's own `endable(D, Δ, Γ,
+Α, Ω)` looks (§ Reorganizations). Nothing outside the current frame ever has to
+be given back or modified while `Α` is ended. -/
+
+/-- A binding position that is *not* in the current frame holds a value all of
+    whose lifetimes are `∅` or frozen. -/
+theorem Env.frozenLifetimes_of_not_curFrame {Γ : BC.LftCtx} {Ω : Env}
+    {i : Nat} {b : TypedBinder} {v : Value}
+    (hfrozen : Env.OuterFramesFrozen Γ Ω)
+    (hget : Ω.bindings[i]? = some (b, v))
+    (hout : ¬ i < Ω.curFrame.bindings.length) :
+    Value.FrozenLifetimes Γ v := by
+  rw [Ω.bindings_eq_curFrame_append,
+    List.getElem?_append_right (by omega)] at hget
+  refine (hfrozen (b, v) ?_).1
+  rw [Ω.outFrames_bindings]
+  exact List.mem_of_getElem? hget
+
+/-- The read form of `Env.frozenLifetimes_of_not_curFrame`: frozen-ness travels
+    down a read, because `Value.AllValidLifetimes.read` is generic in the
+    lifetime context and therefore applies at `{ Γ with live := Γ.frozen }`. -/
+theorem Env.frozenLifetimes_of_envRead_not_curFrame {Γ : BC.LftCtx} {Ω : Env}
+    {π : Path} {v : Value}
+    (hfrozen : Env.OuterFramesFrozen Γ Ω)
+    (hread : EnvRead Ω π v)
+    (hout : ¬ π.pos < Ω.curFrame.bindings.length) :
+    Value.FrozenLifetimes Γ v := by
+  cases hread with
+  | @base root hlook hinner =>
+      obtain ⟨⟨b, root'⟩, hget, hroot⟩ := Option.map_eq_some_iff.mp hlook
+      change root' = root at hroot
+      subst root'
+      exact Value.AllValidLifetimes.read
+        (Env.frozenLifetimes_of_not_curFrame hfrozen hget hout) hinner
+
+/-- **A read of a mutable borrow whose initial lifetime is a concrete member of
+    `Α` lands in the current frame.** The borrow mentions `α₀ ∈ Α`, and
+    `IsEndableLftGroup` gives `α₀ ∉ Γ.frozen`, so the *outer frames are frozen*
+    invariant rules the outer frames out. -/
+theorem Env.lt_curFrame_of_envRead_mutBorrow {Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω : Env} {π : Path} {ℓ : LoanId}
+    {α₀ : Lifetime} {α : Option Lifetime} {τ_p : BC.Value} {v : Value}
+    (hgroup : BC.IsEndableLftGroup Γ Alpha)
+    (hfrozen : Env.OuterFramesFrozen Γ Ω)
+    (hread : EnvRead Ω π (.mutBorrow ℓ α₀ α τ_p v))
+    (hα₀ : α₀ ∈ Alpha) :
+    π.pos < Ω.curFrame.bindings.length := by
+  by_contra hout
+  have h :=
+    Env.frozenLifetimes_of_envRead_not_curFrame hfrozen hread hout
+  simp only [Value.FrozenLifetimes, Value.AllValidLifetimes,
+    BC.LftLive] at h
+  exact hgroup.2.1 α₀ hα₀ h.1
+
+/-- The mutable-loan counterpart of `Env.lt_curFrame_of_envRead_mutBorrow`. -/
+theorem Env.lt_curFrame_of_envRead_mutLoan {Γ : BC.LftCtx}
+    {Alpha : Finset Lifetime} {Ω : Env} {π : Path} {vis : Bool} {ℓ : LoanId}
+    {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
+    (hgroup : BC.IsEndableLftGroup Γ Alpha)
+    (hfrozen : Env.OuterFramesFrozen Γ Ω)
+    (hread : EnvRead Ω π (.mutLoan vis ℓ α₀ α τ_f τs))
+    (hα₀ : α₀ ∈ Alpha) :
+    π.pos < Ω.curFrame.bindings.length := by
+  by_contra hout
+  have h :=
+    Env.frozenLifetimes_of_envRead_not_curFrame hfrozen hread hout
+  simp only [Value.FrozenLifetimes, Value.AllValidLifetimes,
+    BC.LftLive] at h
+  exact hgroup.2.1 α₀ hα₀ h.1
+
+/-- **A reorganization write inside the current frame cannot disturb the outer
+    frames.** The frame dichotomy sends every give-back to the current frame, so
+    this is the cheap half of the *outer frames are frozen* obligation: nothing
+    has to be proved about the value written back. -/
+theorem Env.OuterFramesFrozen.envWrite_of_lt {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {π : Path} {new : Value}
+    (h : Env.OuterFramesFrozen Γ Ω)
+    (hwrite : EnvWrite Ω π new Ω')
+    (hlt : π.pos < Ω.curFrame.bindings.length) :
+    Env.OuterFramesFrozen Γ Ω' := by
+  cases hwrite with
+  | base _ _ hΩ =>
+      subst hΩ
+      exact h.update_of_lt hlt
+
 theorem EnvRead.write_exists
     {Ω : Env} {π : Path} {old new : Value}
     (hread : EnvRead Ω π old) :

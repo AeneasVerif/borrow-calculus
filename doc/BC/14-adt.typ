@@ -86,14 +86,28 @@ write:
   $#dat($T_d$, "end", $i$)$ notation.
 - $#dfield($T_d$, "lifetimeConstraints")$: the lifetime constraints of $T_d$.
 
+We also write, for a declaration $T_d$ instantiated at the arguments
+$#ov($alpha^?$)$ and $#ov($tau$)$,
+$
+  #dfieldtypes($T_d$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$) &::=
+    #tsubst($sigma$, $#dfield(dcons($T_d$, $n$), "fields")$) \
+  #text(style: "italic")[where] quad sigma &=
+    {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
+      #dat($T_d$, "typeVars", $j$) |-> tau_j}
+$
+for the *instantiated* types of the fields of the $n$-th constructor of $T_d$.
+
 #info[
+TODO: this is actually obsolete.
+
 In order to avoid adding well-formedness premises to a large set of rules, the
 lookup $#dlookup($cal(D)$, $Tau$)$ is *total*: it is the declaration of $Tau$
 when $Tau$ is declared in $cal(D)$, and a default, empty declaration otherwise
 (empty constructors, lifetimes, type variables, lifetime constraints, and no
 moveability or forgettability clauses). We write $#dmem($cal(D)$, $Tau$)$ to
 state that $Tau$ is actually declared in $cal(D)$. We use this in particular
-in Op-Cons to make sure one can not introduce a non-existing constructor.
+in Op-Cons and in #link(<sec-statements>)[_Eval-Match_] to make sure one can not
+introduce, nor match on, a non-existing constructor.
 This technical trick allows us to avoid adding well-formedness premises to
 many rules; adding such premises would of course not be an issue, but would
 add rather uninteresting premises to already quite heavy rules. Of course,

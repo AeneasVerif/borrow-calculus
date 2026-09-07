@@ -2,8 +2,6 @@
 
 == Place evaluation
 
-#todo[Shared re-borrows are now handled differently from the rest: to properly handle reborrows and avoid introducing useless shared loans, we keep track of the shared loan for which we want to introduce a reborrow, if there is.]
-
 The evaluation of a place is controlled by a capability
 $k in {#kmut, #kimmut, #knoshrderef, #kderef($alpha$)}$.
 We use $kmut$ for mutable accesses (write, move, or mutable borrow): it doesn't allow going below a shared loan or dereferencing a shared borrow.
@@ -11,6 +9,7 @@ Immutable accesses come in two flavours: #kimmut allows going below shared loans
 $#kderef($alpha$)$ permits dereferencing only borrows whose lifetime outlives
 $alpha$.
 The place evaluation judgement $#jplaceg($Gamma$, $Omega$, $p$, $k$, $tau$, $pi$)$ states that place $p$ is accessible with capability $k$, the access resolves to environment path $pi$, and the type at that path is $tau$.
+In `Place-Base`, $#efindpos($Omega$, $x$)$ is the position of (the first occurrence of) variable $x$ in $Omega$.
 It is defined in terms of an auxiliary _projection evaluation_ judgement $#jplacetyg($Gamma$, $tau$, $P$, $k$, $tau'$, $Pi$)$ that takes a type $tau$ and place projections $P$, and produces the
 accessed type $tau'$ and path projections $Pi$.
 Shared loans are transparent whenever the capability is not #kmut: we can
@@ -25,8 +24,9 @@ We can only project fields of constructors (not of a non-expanded ADT).
     row-gutter: 1.5em,
     $ #nrule(
       name: [Place-Base],
-      $Omega[x] = tau quad #jplacetyg($Gamma$, $tau$, $P$, $k$, $tau'$, $Pi$)$,
-      $#jplaceg($Gamma$, $Omega$, $(x, P)$, $k$, $tau'$, $(x, Pi)$)$,
+      $#efindpos($Omega$, $x$) = i quad #elookup($Omega$, $i$) = tau$,
+      $#jplacetyg($Gamma$, $tau$, $P$, $k$, $tau'$, $Pi$)$,
+      $#jplaceg($Gamma$, $Omega$, $(x, P)$, $k$, $tau'$, $#tpath($i$, $Pi$)$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Base],

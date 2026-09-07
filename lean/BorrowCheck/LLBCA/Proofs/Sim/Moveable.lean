@@ -891,22 +891,15 @@ private theorem Env.cyclicMutLoanCount_write_balance {Ω Ω' : Env} {π : Path} 
           subst Ω'
           obtain ⟨b, hget, hvalue⟩ := Option.map_eq_some_iff.mp hlook
           subst hvalue
-          cases Ω with
-          | mk bindings =>
-              unfold Env.update Env.cyclicMutLoanCount
-              simp only [hget]
-              have henv := cyclicMutLoanCountSum_set_balance (new := root') hget
-              have hvalue := hwrite.cyclicMutLoanCount_balance
-              have hAt := hread.cyclicMutLoanCountAt
-              rw [hAt] at hvalue
-              simp only [Option.getD_some] at hvalue
-              have henv' :
-                  (List.map (fun p => p.2.cyclicMutLoanCount)
-                    (bindings.set π.pos (b.1, root'))).sum + b.2.cyclicMutLoanCount =
-                    (List.map (fun p => p.2.cyclicMutLoanCount) bindings).sum +
-                      root'.cyclicMutLoanCount := by
-                simpa using henv
-              omega
+          have hbind : Ω.bindings[π.pos]? = some (b.1, b.2) := hget
+          have henv := cyclicMutLoanCountSum_set_balance (new := root') hbind
+          have hvalue := hwrite.cyclicMutLoanCount_balance
+          have hAt := hread.cyclicMutLoanCountAt
+          rw [hAt] at hvalue
+          simp only [Option.getD_some] at hvalue
+          unfold Env.cyclicMutLoanCount
+          rw [Env.bindings_update Ω π.pos root' hbind]
+          omega
 
 private theorem Env.cyclicMutLoanCount_write_lt {Ω Ω' : Env} {π : Path} {old new : Value}
     (hread : EnvRead Ω π old) (hwrite : EnvWrite Ω π new Ω')
@@ -1124,9 +1117,8 @@ private theorem Env.WellFormedAndLive.cmlCertified {Δ : TyVarCtx} {Γ : LftCtx}
   have hwfc : v_c.WellFormed D Δ Γ ∅ true := by
     cases hEb with
     | base hlook hr =>
-        obtain ⟨q, hq, hv⟩ := Option.map_eq_some_iff.mp hlook
-        have hroot := hwf.bindingsWf q (List.mem_of_getElem? hq)
-        rw [hv] at hroot
+        obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+        have hroot := hwf.bindingsWf (b_mem, _) h_mem
         obtain ⟨_, hcmb⟩ := hroot.read hr
         exact hcmb.2.2.2.1
   have halc : Value.AllValidLifetimes Γ v_c := by
@@ -1403,9 +1395,8 @@ private theorem placeEval_mut_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
       refine ih hk ?_
       cases hborrow with
       | base hlook hread =>
-          obtain ⟨q, hq, hv⟩ := Option.map_eq_some_iff.mp hlook
-          have hroot := hwfΩ q (List.mem_of_getElem? hq)
-          rw [hv] at hroot
+          obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+          have hroot := hwfΩ (b_mem, _) h_mem
           obtain ⟨_, hcmb⟩ := hroot.read hread
           exact hcmb.2.2.2.1
   | enterVirtualBottom hv _ ih =>
@@ -1434,9 +1425,8 @@ theorem place_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     v.WellFormed D Δ Γ ∅ true := by
   cases h with
   | @base i₀ v₀ hfind hlook hpe =>
-      obtain ⟨q, hq, hv⟩ := Option.map_eq_some_iff.mp hlook
-      have hroot := hwf q (List.mem_of_getElem? hq)
-      rw [hv] at hroot
+      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+      have hroot := hwf (b_mem, _) h_mem
       exact placeEval_mut_wellFormed hwf hpe rfl hroot.to_allowDead
 
 /-- **In LLBC^α, forgettability implies moveability.** -/

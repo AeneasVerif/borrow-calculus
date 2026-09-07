@@ -1968,9 +1968,8 @@ theorem EnvWrite.cyclicMutBorrowTarget_subtype {Δ : TyVarCtx} {allowDead : Bool
     have hvcWf : v_c.WellFormed D Δ (Γ.killSet Alpha) ∅ true := by
       cases hborrow with
       | base hlook hinner =>
-          obtain ⟨x, hx, hv⟩ := Option.map_eq_some_iff.mp hlook
-          have hroot := hbindingsWf x (List.mem_of_getElem? hx)
-          rw [hv] at hroot
+          obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+          have hroot := hbindingsWf (b_mem, _) h_mem
           obtain ⟨Α_b, hborrowWf⟩ := hroot.read hinner
           exact hborrowWf.2.2.2.1
     cases hwrite with
@@ -2793,9 +2792,8 @@ theorem Env.giveBack_cmlToCmb {Δ : TyVarCtx} {allowDead : Bool}
       hborrow'.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
     cases hinnerRead with
     | base hlook hinner =>
-        obtain ⟨x, hx, hv⟩ := Option.map_eq_some_iff.mp hlook
-        have hroot := hbindingsWf₂ x (List.mem_of_getElem? hx)
-        rw [hv] at hroot
+        obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
+        have hroot := hbindingsWf₂ (b_mem, _) h_mem
         exact hroot.read hinner
   exact ⟨π', δ', θ'_p, θ'_c, v_c, hborrow',
     Value.hasType_of_subtype_toBC hvcWf hsub htype₀⟩

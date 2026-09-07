@@ -49,23 +49,6 @@ For clarity when writing examples, the simplest will likely be to write snippets
 
 #todo[We need two versions of the type system. A general version where *both* mutable borrows and shared borrows have a promised/current value. We will need this to properly support extensions like self-referential types. A restricted version where we do not have promised/current values (because the promised value can be deduced from the current value - we simply remove loans for instance) and that corresponds to the current version of Rust's type system.]
 
-*Statements:*
-$
-  s ::=& &"               "& "statement" \
-    & emptyset && "empty statement (nil)" \
-    & #eseq($s$, $s$) && "sequence (cons)" \
-    & #eassign($p$, $r v$) && "assignment" \
-    & #eite($o p$, $s$, $s$) && "conditional" \
-    & #ematch($p$, $#ov($C arrow.r s$)$) && "data type case analysis" \
-    & #eswitch($p$, $#ov($n arrow.r s$)$) && "integer switch" \
-    & #edrop($p$) && "drop" \
-    & #ereturn && "function exit" \
-    & #epanic && "unrecoverable error" \
-    & #eloop($s$) && "loop" \
-    & #ebreak($i$) | #econtinue($i$) && "break, continue to an outer loop" \
-    & p := f chevron.l #ov($rho$), #ov($tau$) chevron.r (#ov($o p$)) && "function call" \
-$
-
 Variables and places:
 $
   x &&& "variable" \
@@ -109,27 +92,55 @@ $
     & #enew($o p$) && "new" \
 $
 
+*Statements:*
+$
+  s ::=& &"               "& "statement" \
+    & #eassign($p$, $r v$) && "assignment" \
+    & #eabort && "stop the execution of the program" \
+    & #efree($p$) && "free a box" \
+    & #ecall($p$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$) && "function call" \
+    & #ereturn && "return" \
+    & #ebreak($n$) && "break out of the " n "-th enclosing loop" \
+    & #econtinue($n$) && "continue the " n "-th enclosing loop" \
+    & #enop && "no-op" \
+    & #eswitch($o p$, $| #ov($l i t arrow.r #sblock$)$, $(| \_ arrow.r #sblock)^?$)
+      && "switch (includes if-then-else)" \
+    & #ematch($p$, $| #ov($#dcons($Tau$, $n$) arrow.r #sblock$)$, $(| \_ arrow.r #sblock)^?$)
+      && "match over an ADT" \
+    & #eloop($#sblock$) && "loop" \
+$
+
+*Blocks:* a block is a list of statements.
+$
+  #sblock ::=& &"               "& "block" \
+    & #bnil && "empty" \
+    & #bcons($s$, $#sblock$) && "sequence (cons)" \
+$
+
+Both the #kw("switch") and the #kw("match") statements carry an optional default
+branch. Statement and block evaluation are defined in @sec-statements.
+
 *Declarations:*
 $
   cal(d) ::=& &"      "& "declaration" \
     & #kw("fn") f chevron.l #ov($alpha$), #ov($a$) chevron.r
-      (#ov($x$)_(#kw("arg")) : #ov($tau$))
-      \{ #kw("let") (x_(#kw("ret")) : tau);
-      #kw("let") (#ov($x$)_(#kw("local")) : #ov($tau$));
-      s \}
+      (#ov($x$)_(#kw("arg")) : #ov($tau$)) arrow.r tau
+      \{ #kw("let") (#ov($x$)_(#kw("local")) : #ov($tau$)); b \}
+      thin #kw("where") thin ...
     && "function declaration" \
     & #kw("type") Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r
       = C_0 (#ov($tau$)) | ... | C_m (#ov($tau$)) thin #kw("where") thin ...
     && "type declaration" \
 $
 
-#todo[Functions are missing lifetime constraints. Also: higher-ranked lifetimes.]
+#todo[Higher-ranked lifetimes.]
 #todo[Function pointers, higher-order functions. This will require thinking about subtyping, etc.]
 
-Type declarations are described in @sec-type-declarations: the meaning of the
-variance annotations and of the #kw("where") clauses, the accessors used to
-look the components of a declaration up, and the conditions under which a
-declaration is well formed.
+Type declarations are described in @sec-type-declarations and function
+declarations in @sec-function-declarations: the meaning of the variance
+annotations and of the #kw("where") clauses, the accessors used to look up the
+components of a declaration, and the conditions under which a declaration is
+well formed.
 
 *Declaration Context:*
 $

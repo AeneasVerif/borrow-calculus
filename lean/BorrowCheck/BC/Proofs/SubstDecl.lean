@@ -487,7 +487,7 @@ private theorem DeclCtx.WellFormed.ctor_typeVars {D : DeclCtx} (hD : D.WellForme
     (U : String) (n : Nat) {τ : Value} (hτ : τ ∈ ((D.lookup U).ctor n).fields) :
     τ.typeVars ⊆ (D.lookup U).boundTypeVars := by
   by_cases hmem : D.Mem U
-  · refine ((hD U hmem).1.1 ((D.lookup U).ctor n) ?_ τ hτ).2
+  · refine ((hD.1 U hmem).1.1 ((D.lookup U).ctor n) ?_ τ hτ).2
     -- the constructor at index `n` is either a real one or the empty default
     simp only [TypeDecl.ctor] at hτ ⊢
     cases hn : (D.lookup U).constructors[n]? with
@@ -672,7 +672,7 @@ theorem DeclCtx.WellFormed.ctor_arityOk {D : DeclCtx} (hD : D.WellFormed)
       | none => rw [hn] at hτ; simp at hτ
       | some C => simpa using List.mem_of_getElem? hn
     obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hτ
-    exact Value.WellFormed.arityOk ((hD U hmem).2.1 ((D.lookup U).ctor n) hmemC k hk)
+    exact Value.WellFormed.arityOk ((hD.1 U hmem).2.1 ((D.lookup U).ctor n) hmemC k hk)
   · exfalso
     have hdef : D.lookup U = TypeDecl.default := by
       simp only [DeclCtx.lookup]
@@ -695,7 +695,7 @@ theorem DeclCtx.WellFormed.ctor_wellFormed {D : DeclCtx} (hD : D.WellFormed)
       | none => rw [hn] at hτ; simp at hτ
       | some C => simpa using List.mem_of_getElem? hn
     obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hτ
-    exact (hD U hmem).2.1 ((D.lookup U).ctor n) hmemC k hk
+    exact (hD.1 U hmem).2.1 ((D.lookup U).ctor n) hmemC k hk
   · exfalso
     have hdef : D.lookup U = TypeDecl.default := by
       simp only [DeclCtx.lookup]
@@ -708,7 +708,7 @@ theorem DeclCtx.WellFormed.ctor_wellFormed {D : DeclCtx} (hD : D.WellFormed)
 theorem DeclCtx.WellFormed.wellFormedCtors {D : DeclCtx} (h : D.WellFormed)
     (T : String) : (D.lookup T).WellFormedCtors D := by
   by_cases hm : D.Mem T
-  · exact (h T hm).2.1
+  · exact (h.1 T hm).2.1
   · have hdef : D.lookup T = TypeDecl.default := by
       simp only [DeclCtx.lookup]
       cases hU : D.types T with
@@ -1001,7 +1001,7 @@ theorem TypeDecl.fieldTypes_wellFormed {D : DeclCtx} (hD : D.WellFormed)
     | none => rw [hn] at hk'; simp at hk'
     | some C => simpa using List.mem_of_getElem? hn
   -- the declared field is well formed at the declaration's own binders …
-  have hfield := (hD T hmem).2.1 ((D.lookup T).ctor n) hmemC k hk'
+  have hfield := (hD.1 T hmem).2.1 ((D.lookup T).ctor n) hmemC k hk'
   -- … and instantiation transports it to the ambient context
   simp only [TypeDecl.fieldTypes, List.getElem_map]
   exact Value.WellFormed.substDecl hD hlenτ hargs hfield
@@ -1064,7 +1064,7 @@ theorem TypeDecl.fieldTypes_compat {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVar
     cases hn : (D.lookup T).constructors[n]? with
     | none => rw [hn] at hk₀; simp at hk₀
     | some C => simpa using List.mem_of_getElem? hn
-  have hfield := (hD T hmem).2.1 ((D.lookup T).ctor n) hmemC k hk₀
+  have hfield := (hD.1 T hmem).2.1 ((D.lookup T).ctor n) hmemC k hk₀
   simp only [TypeDecl.fieldTypes, List.getElem_map]
   exact Value.compat_substDecl
     ⟨hD, hlenτ, hlenτ', hargs, hargs', hshape⟩ hfield

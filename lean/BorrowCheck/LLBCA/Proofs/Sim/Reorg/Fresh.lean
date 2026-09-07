@@ -3071,8 +3071,15 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {α : Lifetime} (hfresh : Γ.fresh α)
     (h : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ (Γ.addLive α) [] Ω :=
-  ⟨⟨Env.WellFormedAndLive.addLive hfresh h.1.1,
-    Env.AnonDroppable.addLive hfresh h.1.1 h.1.2⟩, h.2⟩
+  ⟨⟨Env.WellFormedAndLive.addLive hfresh h.core.wellFormedAndLive,
+    Env.AnonDroppable.addLive hfresh h.core.wellFormedAndLive
+      h.core.anonDroppable,
+    /- `Γ.addLive α` grows the live set only, so `Γ.frozen` — the whole content
+       of the *outer frames are frozen* invariant — is untouched
+       (`doc/Proofs/llbca.typ`, § Environments: `Reorg-FreshLifetime` leaves `Ω`
+       alone and only grows `Γ`). -/
+    Env.OuterFramesFrozen.mono (fun _ hα => hα) h.core.outerFrozen⟩,
+    h.closedCycles⟩
 
 end BorrowCheck.LLBCA
 

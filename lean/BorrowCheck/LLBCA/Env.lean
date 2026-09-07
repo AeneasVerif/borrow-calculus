@@ -198,11 +198,46 @@ def latestFuture : BC.Value → List BC.Value → BC.Value
   | _, τ :: τs => latestFuture τ τs
 
 
-/-- An LLBC^α environment: a list of (typed binder, value) pairs.
+/-- An element of an LLBC^α environment: either a binding of a value to a typed
+    binder, or a `Frame` — a stack-frame delimiter carrying no data at all.
+
+    See `doc/Proofs/llbca.typ` (§ Environments). A `Frame` is pushed whenever we
+    enter the body of a function, so an environment that has descended into
+    several nested calls holds several frames. -/
+inductive EnvElem where
+  /-- `b ↦ v` -/
+  | binding : TypedBinder → Value → EnvElem
+  /-- `Frame` -/
+  | frame : EnvElem
+  deriving Inhabited
+
+/-- An LLBC^α environment: a list of elements.
     Reuses the LLBC typed binder (binder + BC type). -/
 structure Env where
-  bindings : List (TypedBinder × Value)
+  elems : List EnvElem
   deriving Inhabited
+
+/-- `Ω.bindings`: the list of `(b, v)` pairs of `Ω`, frames dropped.
+
+    This is the view every predicate that quantifies over the whole environment
+    uses; frames carry no value, so they are simply skipped. It is also the list
+    that positions address (`Env.lookup`), so a path can never point at a frame. -/
+def Env.bindings (Ω : Env) : List (TypedBinder × Value) :=
+  Ω.elems.filterMap fun e =>
+    match e with
+    | .binding b v => some (b, v)
+    | .frame => none
+
+/-- `Ω_cur`: the prefix of `Ω` up to, and not including, its first `Frame` — the
+    *current frame*. -/
+@[typst "ecurframe" [true] false]
+def Env.curFrame (Ω : Env) : Env :=
+  ⟨Ω.elems.takeWhile (fun e => match e with | .frame => false | _ => true)⟩
+
+/-- `Ω_out`: the elements of `Ω` that follow its first `Frame`. -/
+@[typst "eoutframes" [true] false]
+def Env.outFrames (Ω : Env) : Env :=
+  ⟨(Ω.elems.dropWhile (fun e => match e with | .frame => false | _ => true)).drop 1⟩
 
 def Env.loans (Ω : Env) : List LoanId :=
   Ω.bindings.flatMap (fun (_, v) => v.loans)
@@ -214,38 +249,58 @@ def Env.loanSet (Ω : Env) : Finset LoanId :=
 def Env.lifetimeSet (Ω : Env) : Finset Lifetime :=
   Ω.bindings.foldl (fun acc (_, v) => acc ∪ v.lifetimes) ∅
 
+/-- The value at binding position `i`.
+
+    Positions address `Env.bindings`, so frames occupy no position: a path can
+    never point *at* a frame. Positional access is deliberately *not* restricted
+    to the current frame — a path may legitimately reach a binding of an outer
+    frame, which is exactly what happens to the shared loan matching a shared
+    borrow passed as an argument. -/
 @[typst "elookup" [true, true] false]
 def Env.lookup (env : Env) (i : Nat) : Option Value :=
   (env.bindings[i]?).map Prod.snd
 
-def Env.lookupVar (env : Env) (x : String) : Option Value :=
-  (env.bindings.find? (fun (b, _) =>
-    match (b : TypedBinder).binder with
-    | .named y => x = y
-    | .anon => false)).map Prod.snd
-
-@[typst "efindpos" [true, true] false]
+/-- Resolve a *variable name*, stopping at the first `Frame`: a function body
+    cannot name a variable of its caller. The result is a binding position, valid
+    in the whole environment because `Env.curFrame` is a prefix of it. -/
+@[typst "ecurfindpos" [true, true] false]
 def Env.findVarPos (env : Env) (x : String) : Option Nat :=
-  env.bindings.findIdx? (fun (b, _) => b.binder == .named x)
+  env.curFrame.bindings.findIdx? (fun p => p.1.binder == .named x)
+
+/-- `Ω_cur[x]`: the value bound to the *variable name* `x`, resolved through
+    `Env.findVarPos` and therefore stopping at the first `Frame`. -/
+def Env.lookupVar (env : Env) (x : String) : Option Value :=
+  (env.findVarPos x).bind env.lookup
+
+/-- Replace the value at binding position `i`, counting bindings only and leaving
+    the frames where they are. -/
+def Env.updateElems : List EnvElem → Nat → Value → List EnvElem
+  | [], _, _ => []
+  | .frame :: t, i, v => .frame :: Env.updateElems t i v
+  | .binding b _ :: t, 0, v => .binding b v :: t
+  | .binding b w :: t, i + 1, v => .binding b w :: Env.updateElems t i v
 
 @[typst "eupdate" [true, true, true] false]
 def Env.update (env : Env) (i : Nat) (τ : Value) : Env :=
-  match env.bindings[i]? with
-  | some (b, _) => { bindings := env.bindings.set i (b, τ) }
-  | none => env
+  ⟨Env.updateElems env.elems i τ⟩
 
 /-- Prepend an anonymous binding `_ : τ ↦ v` to the front of the environment. Used by the
     assignment rule, which moves the value being overwritten to a fresh anonymous binding. -/
 @[typst "epushanon" [true, true, true] false]
 def Env.pushAnon (env : Env) (τ : BC.Value) (v : Value) : Env :=
-  ⟨(⟨.anon, τ⟩, v) :: env.bindings⟩
+  ⟨.binding ⟨.anon, τ⟩ v :: env.elems⟩
 
 /-- Prepend an anonymous binding `_ ↦ v` (with a placeholder type annotation) to the front of the
     environment. Used to *hold* intermediate operand results (e.g. tuple components) and by
     `WellFormedVal`. -/
 @[typst "econsanon" [true, true] false]
 def Env.consAnon (v : Value) (env : Env) : Env :=
-  ⟨(⟨.anon, .bot (.lit .bool)⟩, v) :: env.bindings⟩
+  ⟨.binding ⟨.anon, .bot (.lit .bool)⟩ v :: env.elems⟩
+
+/-- Push a `Frame` on the environment: done when entering the body of a function. -/
+@[typst "epushframe" [true] false]
+def Env.pushFrame (env : Env) : Env :=
+  ⟨.frame :: env.elems⟩
 
 /-- Prepend a list of anonymous *held* bindings to the front of the environment (the head of the
     list ends up at position `0`). Used to thread the stack of intermediate operand results
@@ -255,6 +310,8 @@ def Env.consAnonList : List Value → Env → Env
   | v :: vs, env => Env.consAnon v (Env.consAnonList vs env)
 
 /-! ### DocGen annotations -/
+attribute [typst "eframe"] EnvElem.frame
+attribute [typst "ebinding" [true, true] false] EnvElem.binding
 attribute [typst "avlit" [true] false] Value.lit
 attribute [typst "avvar" [true, true]] Value.var
 attribute [typst "ttuple" [true] false] Value.tuple

@@ -225,15 +225,60 @@ private theorem bindingsToBC_substLifetimes
             congrArg (List.cons (x,
               BC.Value.substLifetimes σ v.toBC)) ihTail
 
+private theorem Env.bindings_substLifetimes
+    (σ : Lifetime → Lifetime) (Ω : Env) :
+    (Ω.substLifetimes σ).bindings =
+      Ω.bindings.map (fun (b, v) =>
+        (substTypedBinderLifetimes σ b, v.substLifetimes σ)) := by
+  cases Ω with
+  | mk elems =>
+      induction elems with
+      | nil => rfl
+      | cons e rest ih =>
+          cases e with
+          | frame => simpa [Env.substLifetimes] using ih
+          | binding b v => simpa [Env.substLifetimes] using ih
+
+private theorem Env.outFrames_bindings_substLifetimes
+    (σ : Lifetime → Lifetime) (Ω : Env) :
+    (Ω.substLifetimes σ).outFrames.bindings =
+      Ω.outFrames.bindings.map (fun (b, v) =>
+        (substTypedBinderLifetimes σ b, v.substLifetimes σ)) := by
+  cases Ω with
+  | mk elems =>
+      induction elems with
+      | nil => rfl
+      | cons e rest ih =>
+          cases e with
+          | frame =>
+              simpa [Env.substLifetimes, Env.outFrames] using
+                Env.bindings_substLifetimes σ ⟨rest⟩
+          | binding b v => exact ih
+
+private theorem Env.curFrame_bindings_substLifetimes
+    (σ : Lifetime → Lifetime) (Ω : Env) :
+    (Ω.substLifetimes σ).curFrame.bindings =
+      Ω.curFrame.bindings.map (fun (b, v) =>
+        (substTypedBinderLifetimes σ b, v.substLifetimes σ)) := by
+  cases Ω with
+  | mk elems =>
+      induction elems with
+      | nil => rfl
+      | cons e rest ih =>
+          cases e with
+          | frame => rfl
+          | binding b v => simpa [Env.substLifetimes] using ih
+
 theorem Env.toBC_substLifetimes
     (σ : Lifetime → Lifetime) (Ω : Env)
     (hΩ : ∀ p ∈ Ω.bindings, p.2.ConsIndexed) :
     (Ω.substLifetimes σ).toBC =
       Ω.toBC.substLifetimes σ := by
-  cases Ω with
-  | mk bindings =>
-      apply congrArg BC.Env.mk
-      exact bindingsToBC_substLifetimes σ bindings hΩ
+  unfold Env.toBC
+  rw [Env.curFrame_bindings_substLifetimes]
+  apply congrArg BC.Env.mk
+  exact bindingsToBC_substLifetimes σ Ω.curFrame.bindings
+    (fun p hp => hΩ p (Env.mem_bindings_of_mem_curFrame hp))
 
 /-- **The reverse direction, for a lifetime in the image of `σ`.** A lifetime
     `σ` produces is dead in the substituted context only if its preimages were
@@ -2386,9 +2431,9 @@ private theorem Env.lookup_substLifetimes
     (σ : Lifetime → Lifetime) (Ω : Env) (i : Nat) :
     (Ω.substLifetimes σ).lookup i =
       (Ω.lookup i).map (Value.substLifetimes σ) := by
-  cases Ω with
-  | mk bindings =>
-      simp [Env.substLifetimes, Env.lookup, Function.comp_def]
+  unfold Env.lookup
+  rw [Env.bindings_substLifetimes]
+  simp [List.getElem?_map, Function.comp_def]
 
 private theorem EnvRead.substLifetimes
     (σ : Lifetime → Lifetime) {Ω : Env}
@@ -3016,16 +3061,22 @@ private theorem Value.substLifetimes_eq_shrBorrow {σ : Lifetime → Lifetime}
       subst hP
       exact ⟨α₀', τ₀', α', τ', rfl, hα₀, hτ₀, hα, hτ⟩
 
-private theorem BC.Value.AllValidLifetimes.substLifetimes
-    {σ : Lifetime → Lifetime} {Γ : BC.LftCtx}
-    (hcompat : LftSubstCompat σ Γ) :
+/-- **Transporting `all_valid_lifetimes` along a lifetime substitution.**
+    The only thing the transport needs of `σ` and of the target context is that
+    the image of a valid lifetime is valid; the tight image
+    (`BC.LftCtx.substLifetimesTight`) is the instance the reorganization rules
+    use, and the *frozen* context is the instance the *outer frames are frozen*
+    invariant uses. -/
+private theorem BC.Value.AllValidLifetimes.substLive
+    {σ : Lifetime → Lifetime} {Γ Γ' : BC.LftCtx}
+    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' (σ α)) :
     ∀ {τ : BC.Value}, BC.Value.AllValidLifetimes Γ τ →
-      BC.Value.AllValidLifetimes (BC.LftCtx.substLifetimesTight σ Γ)
+      BC.Value.AllValidLifetimes (Γ')
         (τ.substLifetimes σ) := by
   intro τ h
   have key : ∀ n (τ : BC.Value), sizeOf τ < n →
       BC.Value.AllValidLifetimes Γ τ →
-      BC.Value.AllValidLifetimes (BC.LftCtx.substLifetimesTight σ Γ)
+      BC.Value.AllValidLifetimes (Γ')
         (τ.substLifetimes σ) := by
     intro n
     induction n with
@@ -3044,7 +3095,7 @@ private theorem BC.Value.AllValidLifetimes.substLifetimes
             have listKey : ∀ τs : List BC.Value,
                 BC.Values.AllValidLifetimes Γ τs →
                 sizeOf (BC.Value.tuple τs) < n + 1 →
-                BC.Values.AllValidLifetimes (BC.LftCtx.substLifetimesTight σ Γ)
+                BC.Values.AllValidLifetimes (Γ')
                   (τs.map (BC.Value.substLifetimes σ)) := by
               intro τs
               induction τs with
@@ -3062,25 +3113,25 @@ private theorem BC.Value.AllValidLifetimes.substLifetimes
               ih τ_c (by simp_all; omega) h.2.2⟩
             cases α with
             | none => trivial
-            | some α => exact BC.LftLive.substLifetimesTight hcompat h.1
+            | some α => exact hlive _ h.1
         | shrBorrow α τ =>
             simp only [BC.Value.substLifetimes, BC.Value.AllValidLifetimes] at h ⊢
             refine ⟨?_, ih τ (by simp_all; omega) h.2⟩
             cases α with
             | none => trivial
-            | some α => exact BC.LftLive.substLifetimesTight hcompat h.1
+            | some α => exact hlive _ h.1
         | mutLoan α τ =>
             simp only [BC.Value.substLifetimes, BC.Value.AllValidLifetimes] at h ⊢
             refine ⟨?_, ih τ (by simp_all; omega) h.2⟩
             cases α with
             | none => trivial
-            | some α => exact BC.LftLive.substLifetimesTight hcompat h.1
+            | some α => exact hlive _ h.1
         | shrLoan α τ =>
             simp only [BC.Value.substLifetimes, BC.Value.AllValidLifetimes] at h ⊢
             refine ⟨?_, ih τ (by simp_all; omega) h.2⟩
             cases α with
             | none => trivial
-            | some α => exact BC.LftLive.substLifetimesTight hcompat h.1
+            | some α => exact hlive _ h.1
         | box τ =>
             simp only [BC.Value.substLifetimes, BC.Value.AllValidLifetimes] at h ⊢
             exact ih τ (by simp_all; omega) h
@@ -3091,7 +3142,7 @@ private theorem BC.Value.AllValidLifetimes.substLifetimes
             have listKey : ∀ τs : List BC.Value,
                 BC.Values.AllValidLifetimes Γ τs →
                 sizeOf τs < n →
-                BC.Values.AllValidLifetimes (BC.LftCtx.substLifetimesTight σ Γ)
+                BC.Values.AllValidLifetimes (Γ')
                   (τs.map (BC.Value.substLifetimes σ)) := by
               intro τs
               induction τs with
@@ -3107,13 +3158,13 @@ private theorem BC.Value.AllValidLifetimes.substLifetimes
             obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
             cases β with
             | none => trivial
-            | some β => exact BC.LftLive.substLifetimesTight hcompat (h.1 (some β) hβ)
+            | some β => exact hlive _ (h.1 (some β) hβ)
         | cons T m αs τs υs =>
             simp only [BC.Value.substLifetimes, BC.Value.AllValidLifetimes] at h ⊢
             have listKey : ∀ τs : List BC.Value,
                 BC.Values.AllValidLifetimes Γ τs →
                 sizeOf τs < n →
-                BC.Values.AllValidLifetimes (BC.LftCtx.substLifetimesTight σ Γ)
+                BC.Values.AllValidLifetimes (Γ')
                   (τs.map (BC.Value.substLifetimes σ)) := by
               intro τs
               induction τs with
@@ -3130,18 +3181,19 @@ private theorem BC.Value.AllValidLifetimes.substLifetimes
             obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
             cases β with
             | none => trivial
-            | some β => exact BC.LftLive.substLifetimesTight hcompat (h.1 (some β) hβ)
+            | some β => exact hlive _ (h.1 (some β) hβ)
   exact key (sizeOf τ + 1) τ (Nat.lt_succ_self _) h
 
-private theorem Value.AllValidLifetimes.substLifetimes
-    {σ : Lifetime → Lifetime} {Γ : BC.LftCtx} {v : Value}
-    (hcompat : LftSubstCompat σ Γ)
+/-- The LLBCα counterpart of `BC.Value.AllValidLifetimes.substLive`. -/
+private theorem Value.AllValidLifetimes.substLive
+    {σ : Lifetime → Lifetime} {Γ Γ' : BC.LftCtx} {v : Value}
+    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' (σ α))
     (h : Value.AllValidLifetimes Γ v) :
-    Value.AllValidLifetimes (BC.LftCtx.substLifetimesTight σ Γ)
+    Value.AllValidLifetimes (Γ')
       (v.substLifetimes σ) := by
   have key : ∀ n (v : Value), sizeOf v < n →
       Value.AllValidLifetimes Γ v →
-      Value.AllValidLifetimes (BC.LftCtx.substLifetimesTight σ Γ)
+      Value.AllValidLifetimes (Γ')
         (v.substLifetimes σ) := by
     intro n
     induction n with
@@ -3164,7 +3216,7 @@ private theorem Value.AllValidLifetimes.substLifetimes
                 Values.AllValidLifetimes Γ vs →
                 sizeOf (Value.tuple vs) < n + 1 →
                 Values.AllValidLifetimes
-                  (BC.LftCtx.substLifetimesTight σ Γ)
+                  (Γ')
                   (vs.map (Value.substLifetimes σ)) := by
               intro vs
               induction vs with
@@ -3178,115 +3230,115 @@ private theorem Value.AllValidLifetimes.substLifetimes
             exact listKey vs h hsize
         | mutLoan ℓ α₀ α τ_f τs =>
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
-            exact ⟨BC.LftLive.substLifetimesTight hcompat h.1,
-              BC.LftLive.substLifetimesTight hcompat h.2.1,
-              BC.Value.AllValidLifetimes.substLifetimes hcompat h.2.2.1,
+            exact ⟨hlive _ h.1,
+              hlive _ h.2.1,
+              BC.Value.AllValidLifetimes.substLive hlive h.2.2.1,
               fun τ hτ => by
                 obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
-                exact BC.Value.AllValidLifetimes.substLifetimes hcompat
+                exact BC.Value.AllValidLifetimes.substLive hlive
                   (h.2.2.2 τ₀ hτ₀)⟩
         | mutBorrow ℓ α₀ α τ_p v =>
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
-            refine ⟨            BC.LftLive.substLifetimesTight hcompat h.1, ?_,
-            BC.Value.AllValidLifetimes.substLifetimes hcompat h.2.2.1,
+            refine ⟨            hlive _ h.1, ?_,
+            BC.Value.AllValidLifetimes.substLive hlive h.2.2.1,
               ih v (by simp_all; omega) h.2.2.2⟩
             cases α with
             | none => trivial
-            | some α => exact BC.LftLive.substLifetimesTight hcompat h.2.1
+            | some α => exact hlive _ h.2.1
         | deadMutBorrow α τ_p τ_c inner =>
             cases inner with
             | none =>
                 simp only [Value.substLifetimes,
                   Value.AllValidLifetimes] at h ⊢
                 refine ⟨?_,
-                  BC.Value.AllValidLifetimes.substLifetimes hcompat h.2.1,
-                  BC.Value.AllValidLifetimes.substLifetimes hcompat h.2.2⟩
+                  BC.Value.AllValidLifetimes.substLive hlive h.2.1,
+                  BC.Value.AllValidLifetimes.substLive hlive h.2.2⟩
                 cases α with
                 | none => trivial
                 | some α =>
-                    exact BC.LftLive.substLifetimesTight hcompat h.1
+                    exact hlive _ h.1
             | some v =>
                 simp only [Value.substLifetimes,
                   Value.AllValidLifetimes] at h ⊢
                 refine ⟨?_,
-                  BC.Value.AllValidLifetimes.substLifetimes hcompat h.2.1,
-                  BC.Value.AllValidLifetimes.substLifetimes hcompat h.2.2.1,
+                  BC.Value.AllValidLifetimes.substLive hlive h.2.1,
+                  BC.Value.AllValidLifetimes.substLive hlive h.2.2.1,
                   ih v (by simp_all; omega) h.2.2.2⟩
                 cases α with
                 | none => trivial
                 | some α =>
-                    exact BC.LftLive.substLifetimesTight hcompat h.1
+                    exact hlive _ h.1
         | cyclicMutLoan vis ℓ α τ_f τs =>
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
             refine ⟨?_,
-              BC.Value.AllValidLifetimes.substLifetimes hcompat h.2.1,
+              BC.Value.AllValidLifetimes.substLive hlive h.2.1,
               fun τ hτ => by
                 obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
-                exact BC.Value.AllValidLifetimes.substLifetimes hcompat (h.2.2 τ₀ hτ₀)⟩
+                exact BC.Value.AllValidLifetimes.substLive hlive (h.2.2 τ₀ hτ₀)⟩
             cases α with
             | none => trivial
-            | some α => exact BC.LftLive.substLifetimesTight hcompat h.1
+            | some α => exact hlive _ h.1
         | cyclicMutBorrow ℓ β τ_p τ_c v =>
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
             refine ⟨?_,
-              BC.Value.AllValidLifetimes.substLifetimes hcompat h.2.1,
-              BC.Value.AllValidLifetimes.substLifetimes hcompat h.2.2.1,
+              BC.Value.AllValidLifetimes.substLive hlive h.2.1,
+              BC.Value.AllValidLifetimes.substLive hlive h.2.2.1,
               ih v (by simp_all; omega) h.2.2.2⟩
             cases β with
             | none => trivial
-            | some β => exact BC.LftLive.substLifetimesTight hcompat h.1
+            | some β => exact hlive _ h.1
         | virtualMutLoan α₀ α v τ_f τs =>
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
-            exact ⟨BC.LftLive.substLifetimesTight hcompat h.1,
-              BC.LftLive.substLifetimesTight hcompat h.2.1,
+            exact ⟨hlive _ h.1,
+              hlive _ h.2.1,
               ih v (by simp_all; omega) h.2.2.1,
-              BC.Value.AllValidLifetimes.substLifetimes hcompat h.2.2.2.1,
+              BC.Value.AllValidLifetimes.substLive hlive h.2.2.2.1,
               fun τ hτ => by
                 obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
-                exact BC.Value.AllValidLifetimes.substLifetimes hcompat
+                exact BC.Value.AllValidLifetimes.substLive hlive
                   (h.2.2.2.2 τ₀ hτ₀)⟩
         | fakeMutLoan α v =>
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
             refine ⟨?_, ih v (by simp_all; omega) h.2⟩
             cases α with
             | none => trivial
-            | some α => exact BC.LftLive.substLifetimesTight hcompat h.1
+            | some α => exact hlive _ h.1
         | shrLoan vis ℓ α v =>
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
             refine ⟨?_, ih v (by simp_all; omega) h.2⟩
             cases α with
             | none => trivial
-            | some α => exact BC.LftLive.substLifetimesTight hcompat h.1
+            | some α => exact hlive _ h.1
         | shrBorrow ℓ P α₀ τ₀ α τ =>
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
-            refine ⟨BC.LftLive.substLifetimesTight hcompat h.1,
-              BC.Value.AllValidLifetimes.substLifetimes hcompat h.2.1,
-              ?_, BC.Value.AllValidLifetimes.substLifetimes hcompat h.2.2.2⟩
+            refine ⟨hlive _ h.1,
+              BC.Value.AllValidLifetimes.substLive hlive h.2.1,
+              ?_, BC.Value.AllValidLifetimes.substLive hlive h.2.2.2⟩
             cases α with
             | none => trivial
             | some α =>
-                exact BC.LftLive.substLifetimesTight hcompat h.2.2.1
+                exact hlive _ h.2.2.1
         | deadShrBorrow α τ inner =>
             cases inner with
             | none =>
                 simp only [Value.substLifetimes,
                   Value.AllValidLifetimes] at h ⊢
                 refine ⟨?_,
-                  BC.Value.AllValidLifetimes.substLifetimes hcompat h.2⟩
+                  BC.Value.AllValidLifetimes.substLive hlive h.2⟩
                 cases α with
                 | none => trivial
                 | some α =>
-                    exact BC.LftLive.substLifetimesTight hcompat h.1
+                    exact hlive _ h.1
             | some v =>
                 simp only [Value.substLifetimes,
                   Value.AllValidLifetimes] at h ⊢
                 refine ⟨?_,
-                  BC.Value.AllValidLifetimes.substLifetimes hcompat h.2.1,
+                  BC.Value.AllValidLifetimes.substLive hlive h.2.1,
                   ih v (by simp_all; omega) h.2.2⟩
                 cases α with
                 | none => trivial
                 | some α =>
-                    exact BC.LftLive.substLifetimesTight hcompat h.1
+                    exact hlive _ h.1
         | box v =>
             simp only [Value.substLifetimes]
             exact ih v (by simp_all; omega) h
@@ -3305,16 +3357,16 @@ private theorem Value.AllValidLifetimes.substLifetimes
             have hlft : ∀ γs : List (Option Lifetime),
                 (∀ α ∈ γs, BC.LftLiveOpt Γ α) →
                 ∀ α ∈ γs.map (fun α => α.map σ),
-                  BC.LftLiveOpt (BC.LftCtx.substLifetimesTight σ Γ) α := by
+                  BC.LftLiveOpt (Γ') α := by
               intro γs hall α hα
               obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
               cases β with
               | none => trivial
-              | some β => exact BC.LftLive.substLifetimesTight hcompat (hall (some β) hβ)
+              | some β => exact hlive _ (hall (some β) hβ)
             have hvals : ∀ vs : List Value,
                 Values.AllValidLifetimes Γ vs →
                 sizeOf vs < n →
-                Values.AllValidLifetimes (BC.LftCtx.substLifetimesTight σ Γ)
+                Values.AllValidLifetimes (Γ')
                   (vs.map (Value.substLifetimes σ)) := by
               intro vs
               induction vs with
@@ -3327,9 +3379,27 @@ private theorem Value.AllValidLifetimes.substLifetimes
               hvals vs h.2.2 (by simp at hsize ⊢; omega)⟩
             intro τ hτ
             obtain ⟨τ₀, hτ₀, rfl⟩ := List.mem_map.mp hτ
-            exact BC.Value.AllValidLifetimes.substLifetimes hcompat (h.2.1 τ₀ hτ₀)
+            exact BC.Value.AllValidLifetimes.substLive hlive (h.2.1 τ₀ hτ₀)
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
 
+
+private theorem BC.Value.AllValidLifetimes.substLifetimes
+    {σ : Lifetime → Lifetime} {Γ : BC.LftCtx}
+    (hcompat : LftSubstCompat σ Γ) :
+    ∀ {τ : BC.Value}, BC.Value.AllValidLifetimes Γ τ →
+      BC.Value.AllValidLifetimes (BC.LftCtx.substLifetimesTight σ Γ)
+        (τ.substLifetimes σ) :=
+  BC.Value.AllValidLifetimes.substLive
+    (fun _ hα => BC.LftLive.substLifetimesTight hcompat hα)
+
+private theorem Value.AllValidLifetimes.substLifetimes
+    {σ : Lifetime → Lifetime} {Γ : BC.LftCtx} {v : Value}
+    (hcompat : LftSubstCompat σ Γ)
+    (h : Value.AllValidLifetimes Γ v) :
+    Value.AllValidLifetimes (BC.LftCtx.substLifetimesTight σ Γ)
+      (v.substLifetimes σ) :=
+  Value.AllValidLifetimes.substLive
+    (fun _ hα => BC.LftLive.substLifetimesTight hcompat hα) h
 private theorem Value.loans_substLifetimes
     (σ : Lifetime → Lifetime) :
     ∀ v : Value, (v.substLifetimes σ).loans = v.loans := by
@@ -3432,15 +3502,15 @@ private theorem Value.loans_substLifetimes
 private theorem Env.loanSet_substLifetimes
     (σ : Lifetime → Lifetime) (Ω : Env) :
     (Ω.substLifetimes σ).loanSet = Ω.loanSet := by
-  cases Ω with
-  | mk bindings =>
-      unfold Env.loanSet Env.loans Env.substLifetimes
-      congr 1
-      induction bindings with
-      | nil => rfl
-      | cons p bindings ih =>
-          obtain ⟨b, v⟩ := p
-          simp [Value.loans_substLifetimes, ih]
+  unfold Env.loanSet Env.loans
+  rw [Env.bindings_substLifetimes]
+  congr 1
+  generalize Ω.bindings = bl
+  induction bl with
+  | nil => rfl
+  | cons p bindings ih =>
+      obtain ⟨b, v⟩ := p
+      simp [Value.loans_substLifetimes, ih]
 
 private theorem Value.loanId_substLifetimes (σ : Lifetime → Lifetime) (v : Value) :
     (v.substLifetimes σ).loanId = v.loanId := by
@@ -3621,6 +3691,7 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
       sbToSl := ?_
       allLive := ?_ }
   · intro p hp
+    rw [Env.bindings_substLifetimes] at hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     obtain ⟨b, v⟩ := q
     exact Value.WellFormed.substLifetimes h.declsWf σ hcompat hfixes
@@ -3705,6 +3776,7 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
     · simpa only [hτ₀] using
         SharedSubtypeVT.substLifetimes σ hsub
   · intro p hp
+    rw [Env.bindings_substLifetimes] at hp
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     obtain ⟨b, v⟩ := q
     exact Value.AllValidLifetimes.substLifetimes hcompat
@@ -3716,6 +3788,7 @@ private theorem Env.AnonDroppable.substLifetimes {Δ : TyVarCtx}
     Env.AnonDroppable D Δ (BC.LftCtx.substLifetimesTight σ Γ)
       (Ω.substLifetimes σ) := by
   intro b v hmem hb
+  rw [Env.bindings_substLifetimes] at hmem
   obtain ⟨q, hq, heq⟩ := List.mem_map.mp hmem
   obtain ⟨b₀, v₀⟩ := q
   simp only [Prod.mk.injEq] at heq
@@ -3726,268 +3799,6 @@ private theorem Env.AnonDroppable.substLifetimes {Δ : TyVarCtx}
     (inside := false) (h hq (by
       simpa [substTypedBinderLifetimes] using hb)))
 
-private theorem BC.Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
-    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α) :
-    ∀ {τ : BC.Value}, BC.Value.AllValidLifetimes Γ τ →
-      BC.Value.AllValidLifetimes Γ' τ := by
-  intro τ h
-  have key : ∀ n (τ : BC.Value), sizeOf τ < n →
-      BC.Value.AllValidLifetimes Γ τ → BC.Value.AllValidLifetimes Γ' τ := by
-    intro n
-    induction n with
-    | zero =>
-        intro τ hsize
-        omega
-    | succ n ih =>
-        intro τ hsize h
-        cases τ with
-        | lit => trivial
-        | var => trivial
-        | tuple τs =>
-            have listKey : ∀ τs : List BC.Value,
-                BC.Values.AllValidLifetimes Γ τs →
-                sizeOf (BC.Value.tuple τs) < n + 1 →
-                BC.Values.AllValidLifetimes Γ' τs := by
-              intro τs
-              induction τs with
-              | nil =>
-                  intro hall hsize
-                  trivial
-              | cons τ τs ihTail =>
-                  intro hall hsize
-                  exact ⟨ih τ (by simp at hsize; omega) hall.1,
-                    ihTail hall.2 (by simp at hsize ⊢; omega)⟩
-            exact listKey τs h hsize
-        | mutBorrow α τ_p τ_c =>
-            cases α with
-            | none =>
-                exact ⟨trivial,
-                  ih τ_p (by simp_all; omega) h.2.1,
-                  ih τ_c (by simp_all; omega) h.2.2⟩
-            | some α =>
-                exact ⟨hlive α h.1,
-                  ih τ_p (by simp_all; omega) h.2.1,
-                  ih τ_c (by simp_all; omega) h.2.2⟩
-        | shrBorrow α τ =>
-            cases α with
-            | none =>
-                exact ⟨trivial, ih τ (by simp_all; omega) h.2⟩
-            | some α =>
-                exact ⟨hlive α h.1,
-                  ih τ (by simp_all; omega) h.2⟩
-        | mutLoan α τ =>
-            cases α with
-            | none =>
-                exact ⟨trivial, ih τ (by simp_all; omega) h.2⟩
-            | some α =>
-                exact ⟨hlive α h.1,
-                  ih τ (by simp_all; omega) h.2⟩
-        | shrLoan α τ =>
-            cases α with
-            | none =>
-                exact ⟨trivial, ih τ (by simp_all; omega) h.2⟩
-            | some α =>
-                exact ⟨hlive α h.1,
-                  ih τ (by simp_all; omega) h.2⟩
-        | box τ =>
-            exact ih τ (by simp_all; omega) h
-        | bot => trivial
-        | adt T αs τs =>
-            have hvals : ∀ τs : List BC.Value,
-                BC.Values.AllValidLifetimes Γ τs → sizeOf τs < n →
-                BC.Values.AllValidLifetimes Γ' τs := by
-              intro τs
-              induction τs with
-              | nil => intro _ _; trivial
-              | cons τ τs ihTail =>
-                  intro hall hsizeList
-                  exact ⟨ih τ (by simp at hsizeList; omega) hall.1,
-                    ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
-            refine ⟨fun α hα => ?_, hvals τs h.2 (by simp at hsize ⊢; omega)⟩
-            cases α with
-            | none => trivial
-            | some α => exact hlive α (h.1 (some α) hα)
-        | cons T m αs τs υs =>
-            have hvals : ∀ τs : List BC.Value,
-                BC.Values.AllValidLifetimes Γ τs → sizeOf τs < n →
-                BC.Values.AllValidLifetimes Γ' τs := by
-              intro τs
-              induction τs with
-              | nil => intro _ _; trivial
-              | cons τ τs ihTail =>
-                  intro hall hsizeList
-                  exact ⟨ih τ (by simp at hsizeList; omega) hall.1,
-                    ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
-            refine ⟨fun α hα => ?_,
-              hvals τs h.2.1 (by simp at hsize ⊢; omega),
-              hvals υs h.2.2 (by simp at hsize ⊢; omega)⟩
-            cases α with
-            | none => trivial
-            | some α => exact hlive α (h.1 (some α) hα)
-  exact key (sizeOf τ + 1) τ (Nat.lt_succ_self _) h
-private theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
-    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
-    {v : Value} (h : Value.AllValidLifetimes Γ v) :
-    Value.AllValidLifetimes Γ' v := by
-  have key : ∀ n v, sizeOf v < n →
-      Value.AllValidLifetimes Γ v →
-      Value.AllValidLifetimes Γ' v := by
-    intro n
-    induction n with
-    | zero =>
-        intro v hsize
-        omega
-    | succ n ih =>
-        intro v hsize h
-        cases v with
-        | lit => trivial
-        | var name v =>
-            exact ih v (by
-              simp only [Value.var.sizeOf_spec] at hsize
-              omega) h
-        | tuple vs =>
-            have listKey : ∀ vs : List Value,
-                Values.AllValidLifetimes Γ vs →
-                sizeOf (Value.tuple vs) < n + 1 →
-                Values.AllValidLifetimes Γ' vs := by
-              intro vs
-              induction vs with
-              | nil =>
-                  intro hall hsize
-                  trivial
-              | cons v vs ihTail =>
-                  intro hall hsize
-                  exact ⟨ih v (by simp at hsize; omega) hall.1,
-                    ihTail hall.2 (by simp at hsize ⊢; omega)⟩
-            exact listKey vs h hsize
-        | mutLoan vis ℓ α₀ α τ_f τs =>
-            exact ⟨hlive α₀ h.1, hlive α h.2.1,
-              BC.Value.AllValidLifetimes.monoLive hlive h.2.2.1,
-              fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive
-                (h.2.2.2 τ hτ)⟩
-        | mutBorrow ℓ α₀ α τ_p v =>
-            refine ⟨hlive α₀ h.1, ?_,
-              BC.Value.AllValidLifetimes.monoLive hlive h.2.2.1,
-              ih v (by
-                simp [Value.mutBorrow.sizeOf_spec] at hsize ⊢
-                omega) h.2.2.2⟩
-            cases α with
-            | none => trivial
-            | some α => exact hlive α h.2.1
-        | deadMutBorrow α τ_p τ_c inner =>
-            cases inner with
-            | none =>
-                refine ⟨?_,
-                  BC.Value.AllValidLifetimes.monoLive hlive h.2.1,
-                  BC.Value.AllValidLifetimes.monoLive hlive h.2.2⟩
-                cases α with
-                | none => trivial
-                | some α => exact hlive α h.1
-            | some v =>
-                refine ⟨?_,
-                  BC.Value.AllValidLifetimes.monoLive hlive h.2.1,
-                  BC.Value.AllValidLifetimes.monoLive hlive h.2.2.1,
-                  ih v (by
-                    simp [Value.deadMutBorrow.sizeOf_spec] at hsize ⊢
-                    omega) h.2.2.2⟩
-                cases α with
-                | none => trivial
-                | some α => exact hlive α h.1
-        | cyclicMutLoan vis ℓ α τ_f τs =>
-            refine ⟨?_,
-              BC.Value.AllValidLifetimes.monoLive hlive h.2.1,
-              fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive
-                (h.2.2 τ hτ)⟩
-            cases α with
-            | none => trivial
-            | some α => exact hlive α h.1
-        | cyclicMutBorrow ℓ β τ_p τ_c v =>
-            refine ⟨?_,
-              BC.Value.AllValidLifetimes.monoLive hlive h.2.1,
-              BC.Value.AllValidLifetimes.monoLive hlive h.2.2.1,
-              ih v (by
-                simp [Value.cyclicMutBorrow.sizeOf_spec] at hsize ⊢
-                omega) h.2.2.2⟩
-            cases β with
-            | none => trivial
-            | some β => exact hlive β h.1
-        | virtualMutLoan α₀ α v τ_f τs =>
-            exact ⟨hlive α₀ h.1, hlive α h.2.1,
-              ih v (by
-                simp [Value.virtualMutLoan.sizeOf_spec] at hsize ⊢
-                omega) h.2.2.1,
-              BC.Value.AllValidLifetimes.monoLive hlive h.2.2.2.1,
-              fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive
-                (h.2.2.2.2 τ hτ)⟩
-        | fakeMutLoan α v =>
-            refine ⟨?_, ih v (by
-              simp [Value.fakeMutLoan.sizeOf_spec] at hsize ⊢
-              omega) h.2⟩
-            cases α with
-            | none => trivial
-            | some α => exact hlive α h.1
-        | shrLoan vis ℓ α v =>
-            refine ⟨?_, ih v (by
-              simp [Value.shrLoan.sizeOf_spec] at hsize ⊢
-              omega) h.2⟩
-            cases α with
-            | none => trivial
-            | some α => exact hlive α h.1
-        | shrBorrow ℓ P α₀ τ₀ α τ =>
-            refine ⟨hlive α₀ h.1,
-              BC.Value.AllValidLifetimes.monoLive hlive h.2.1, ?_,
-              BC.Value.AllValidLifetimes.monoLive hlive h.2.2.2⟩
-            cases α with
-            | none => trivial
-            | some α => exact hlive α h.2.2.1
-        | deadShrBorrow α τ inner =>
-            cases inner with
-            | none =>
-                refine ⟨?_, BC.Value.AllValidLifetimes.monoLive hlive h.2⟩
-                cases α with
-                | none => trivial
-                | some α => exact hlive α h.1
-            | some v =>
-                refine ⟨?_, BC.Value.AllValidLifetimes.monoLive hlive h.2.1,
-                  ih v (by
-                    simp [Value.deadShrBorrow.sizeOf_spec] at hsize ⊢
-                    omega) h.2.2⟩
-                cases α with
-                | none => trivial
-                | some α => exact hlive α h.1
-        | box v =>
-            exact ih v (by
-              simp [Value.box.sizeOf_spec] at hsize ⊢
-              omega) h
-        | bot inner τ =>
-            cases inner with
-            | none => trivial
-            | some v =>
-                exact ih v (by
-                  simp [Value.bot.sizeOf_spec] at hsize ⊢
-                  omega) h
-        | adt T n? cns αs τs vs =>
-            have hlft : ∀ γs : List (Option Lifetime),
-                (∀ α ∈ γs, BC.LftLiveOpt Γ α) →
-                ∀ α ∈ γs, BC.LftLiveOpt Γ' α := by
-              intro γs hall α hα
-              cases α with
-              | none => trivial
-              | some α => exact hlive α (hall (some α) hα)
-            have hvals : ∀ vs : List Value,
-                Values.AllValidLifetimes Γ vs → sizeOf vs < n →
-                Values.AllValidLifetimes Γ' vs := by
-              intro vs
-              induction vs with
-              | nil => intro _ _; trivial
-              | cons w ws ihTail =>
-                  intro hall hsizeList
-                  exact ⟨ih w (by simp at hsizeList; omega) hall.1,
-                    ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
-            exact ⟨hlft αs h.1,
-              fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (h.2.1 τ hτ),
-              hvals vs h.2.2 (by simp at hsize ⊢; omega)⟩
-  exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
 private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hfrozen : Γ.frozen ⊆ Γ'.frozen)
@@ -4059,9 +3870,10 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
         BC.Forgettable D BC.TyVarCtx.empty Γ'.frozenOnly ∅ inside τ)
     (h : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ' [] Ω := by
-  exact ⟨⟨h.1.1.mono hΓΓ' hfrozen hDeadBack hlive hlftWf
+  exact ⟨⟨h.core.wellFormedAndLive.mono hΓΓ' hfrozen hDeadBack hlive hlftWf
       htyVarsFrozen htyVarsForget,
-    Env.AnonDroppable.mono hΓΓ' h.1.2⟩, h.2⟩
+    Env.AnonDroppable.mono hΓΓ' h.core.anonDroppable,
+    Env.OuterFramesFrozen.mono hfrozen h.core.outerFrozen⟩, h.closedCycles⟩
 theorem BC.Ctx.Le.addConstraint {Γ : BC.LftCtx}
     (c : BC.LftConstraint) :
     BC.Ctx.Le Γ (Γ.addConstraint c) := by
@@ -4126,11 +3938,39 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) []
       (Ω.substLifetimes σ) := by
-  rw [← BC.LftCtx.substLifetimesTight_eq hcompat hinv.1.1.lftWf.1]
+  /- **The frozen lifetimes are carried through.** The tight image keeps the
+     `σ`-image of a frozen lifetime frozen: it is in `σ '' Γ.frozen` by
+     construction, and every one of its `σ`-preimages is live by
+     `LftSubstCompat.live`, which is what `BC.LftCtx.substSet` asks. This is the
+     reference's argument for `Reorg-CollapseLifetimes` and
+     `Reorg-SubstLifetimes` (`doc/Proofs/llbca.typ`, § Environments), and it
+     does not even need their `∀ α ∈ Γ.frozen, σ(α) = α` premise: the invariant
+     follows the renaming. -/
+  have hfrozenLive : Γ.frozen ⊆ Γ.live := hinv.core.wellFormedAndLive.lftWf.1
+  have hlive : ∀ α : Lifetime,
+      BC.LftLive { Γ with live := Γ.frozen } α →
+      BC.LftLive
+        { BC.LftCtx.substLifetimesTight σ Γ with
+          live := (BC.LftCtx.substLifetimesTight σ Γ).frozen } (σ α) := by
+    intro α hα
+    refine ⟨⟨α, hα, rfl⟩, ⟨α, hfrozenLive hα, rfl⟩, ?_⟩
+    intro γ hγ
+    exact hcompat.live γ α hγ (hfrozenLive hα)
+  have hfrozen :
+      Env.OuterFramesFrozen (BC.LftCtx.substLifetimesTight σ Γ)
+        (Ω.substLifetimes σ) := by
+    intro p hp
+    rw [Env.outFrames_bindings_substLifetimes] at hp
+    obtain ⟨q, hq, hpq⟩ := List.mem_map.mp hp
+    subst hpq
+    exact ⟨Value.AllValidLifetimes.substLive hlive (hinv.core.outerFrozen q hq).1,
+      BC.Value.AllValidLifetimes.substLive hlive (hinv.core.outerFrozen q hq).2⟩
+  rw [← BC.LftCtx.substLifetimesTight_eq hcompat hfrozenLive]
   exact ⟨⟨Env.WellFormedAndLive.substLifetimes
-      σ hcompat hfixes hinv.1.1,
-    Env.AnonDroppable.substLifetimes σ hinv.1.2⟩,
-    Env.ClosedCycles.substLifetimes σ hinv.2⟩
+      σ hcompat hfixes hinv.core.wellFormedAndLive,
+    Env.AnonDroppable.substLifetimes σ hinv.core.anonDroppable,
+    hfrozen⟩,
+    Env.ClosedCycles.substLifetimes σ hinv.closedCycles⟩
 
 
 end BorrowCheck.LLBCA

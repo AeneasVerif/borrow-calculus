@@ -139,7 +139,23 @@ $
 It is lifted to lists of types pointwise, and to environments by
 $
   #jallvalid($Gamma$, $Omega$)
-  &::= forall (b, tau) in Omega."bindings", #jallvalid($Gamma$, $tau$).
+  &::= forall (x arrow.r.bar tau) in Omega, #jallvalid($Gamma$, $tau$).
 $
 The environment lifting is what #link(<sec-reorganization>)[_Reorg-Subtype_]
 requires of the environment it produces.
+
+=== Lifetime context inclusion <sec-lft-ctx-le>
+
+*Definition (inclusion):* $#jlftctxle($Gamma$, $Gamma'$)$ states that $Gamma'$
+subsumes $Gamma$ --- it contains every live lifetime of $Gamma$, every frozen
+lifetime, and every derivable constraint:
+$
+  #jlftctxle($Gamma$, $Gamma'$) ::=
+    & (forall alpha, #jlftlive($Gamma$, $alpha$)
+        arrow.r.double #jlftlive($Gamma'$, $alpha$)) and \
+    & (forall alpha, alpha in #dfield($Gamma$, "frozen")
+        arrow.r.double alpha in #dfield($Gamma'$, "frozen")) and \
+    & (forall alpha thin beta, #jlftle($Gamma$, $alpha$, $beta$)
+        arrow.r.double #jlftle($Gamma'$, $alpha$, $beta$)).
+$
+The relation is trivially reflexive and transitive.

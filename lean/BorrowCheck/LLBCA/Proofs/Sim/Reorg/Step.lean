@@ -63,7 +63,7 @@ theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
   refine ⟨Ω.substLifetimes σ, Reorg.single ?_, ?_,
     Env.toBC_substLifetimes σ Ω (fun p hp =>
       Value.WellFormed.consIndexed _
-        (hinv.1.1.bindingsWf p (by
+        (hinv.core.wellFormedAndLive.bindingsWf p (by
           simpa [Env.consAnonList] using hp)))⟩
   · exact DirectReorg.substLifetimes hinjective hfixes rfl rfl
   · exact hinv.substLifetimes σ
@@ -92,11 +92,11 @@ theorem reorganization_collapseLifetimes_sim {Δ : TyVarCtx}
   refine ⟨Ω.substLifetimes σ, Reorg.single ?_, ?_,
     Env.toBC_substLifetimes σ Ω (fun p hp =>
       Value.WellFormed.consIndexed _
-        (hinv.1.1.bindingsWf p (by
+        (hinv.core.wellFormedAndLive.bindingsWf p (by
           simpa [Env.consAnonList] using hp)))⟩
   · exact DirectReorg.collapseLifetimes hEq hfixes hmem hin hout rfl rfl
   · exact hinv.substLifetimes σ
-      (LftSubstCompat.of_collapse hinv.1.1.lftWf hEq hmem hin hout)
+      (LftSubstCompat.of_collapse hinv.core.wellFormedAndLive.lftWf hEq hmem hin hout)
       hfixes
 
 private theorem reorganization_subtype_sim {Δ : TyVarCtx}
@@ -135,7 +135,7 @@ private theorem reorganization_addConstraint_sim {Δ : TyVarCtx}
   have hlive : ∀ γ, BC.LftLive Γ γ → BC.LftLive Γ' γ :=
     fun _ hγ => hγ
   have hlftWf : LftCtxWellFormed Γ' :=
-    hinv.1.1.lftWf.addConstraint hβ
+    hinv.core.wellFormedAndLive.lftWf.addConstraint hβ
   have hfrozenCtx : BC.Ctx.Le Γ.frozenOnly Γ'.frozenOnly := by
     constructor
     · intro c hc
@@ -161,12 +161,13 @@ private theorem reorganization_addConstraint_sim {Δ : TyVarCtx}
     hinv.mono hctx (fun _ hγ => hγ) hDeadBack hlive hlftWf
       (fun hlookup => by
         exact BC.Value.AllFrozen.addConstraint
-          (hinv.1.1.tyVarsFrozen hlookup))
+          (hinv.core.wellFormedAndLive.tyVarsFrozen hlookup))
       (fun hconstraint => by
         obtain ⟨τ, hlookup, hforget⟩ :=
-          hinv.1.1.tyVarsForget hconstraint
+          hinv.core.wellFormedAndLive.tyVarsForget hconstraint
         exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩),
     rfl⟩
+/-- One BC reorganization step, simulated in LLBCα. -/
 theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -199,8 +200,7 @@ theorem reorganization_step_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
       exact reorganization_substLifetimes_sim _ hinjective hfixes hinv
   | endLifetimes hgroup hall hend hΓ =>
       subst hΓ
-      exact reorganization_endLifetimes_sim
-        hinv hgroup hall hend
+      exact reorganization_endLifetimes_sim hinv hgroup hall hend
 
 theorem reorganization_steps_sim {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {Ω : Env} {Ω_r Ω_r' : BC.Env}

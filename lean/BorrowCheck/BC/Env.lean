@@ -124,7 +124,7 @@ attribute [typst "tmutl" [true, true]] Value.mutLoan
 attribute [typst "tshrl" [true, true] false] Value.shrLoan
 attribute [typst "tbox" [true]] Value.box
 attribute [typst "tadt" [true, true, true]] Value.adt
-attribute [typst "tcons" [true, true, true, true, true]] Value.cons
+attribute [typst "tcons" [true, true, true, true, false]] Value.cons
 attribute [typst "tbot" [true] false] Value.bot
 attribute [typst "tbool"] Literal.Ty.bool
 attribute [typst "tu32"] Literal.Ty.u32

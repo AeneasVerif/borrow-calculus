@@ -564,6 +564,14 @@ def Endable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, p.2.Endable D Δ Γ Alpha
 
+/-- Environment subtyping, lifted pointwise at `Α = ∅`.
+
+    `List.Forall₂` on `Env.bindings` is exactly the reference's element-by-element
+    recursion: BC environments are plain binding lists, so equal length plus a
+    pointwise relation is the same statement. BC subtyping carries no loan set, so
+    there is nothing to accumulate — unlike the LLBCα counterpart.
+
+    See `doc/BC/06-subtyping.typ` (§ Environment subtyping). -/
 @[typst "jsubenv" [true, true, true, true, true]]
 def EnvSubtype (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
   List.Forall₂
@@ -661,6 +669,7 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     closure of the *direct* rules above, so those two have no constructor
     of their own and do not appear in the generated document. The two
     presentations are equivalent. -/
+@[typst "jreorg" [true, true, true, true, true, true]]
 def Reorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop :=
   Relation.ReflTransGen

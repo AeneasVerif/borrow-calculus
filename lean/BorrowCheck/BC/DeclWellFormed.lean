@@ -416,9 +416,54 @@ def TypeDecl.WellFormed (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   T_d.WfForgettable D ∧
   T_d.WfLftConstraints D
 
-/-- Every type declaration of a declaration context is well formed. -/
+/-! ### Well-formed function declarations
+
+See `doc/BC/15-functions.typ` (§ Well-formed function declarations). -/
+
+/-- A function declaration is *well formed* when its binders are pairwise
+    distinct, its variables are pairwise distinct and distinct from `outVar`,
+    everything its signature and locals refer to is bound, every input, local and
+    output type is well formed, and no empty lifetime occurs in the signature.
+
+    The last condition is stated on the inputs and the output only: together they
+    form the signature of the function. The declared type of a local is only ever
+    used to build the `⊥` the local starts at (`FunDecl.env`), and no
+    lifetime-sensitive judgement descends under a `⊥`. -/
+@[typst "pwffundecl" [true, true] false]
+def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
+  -- the binders are pairwise distinct
+  f_d.lifetimes.Nodup ∧
+  f_d.typeVars.Nodup ∧
+  -- the variables are pairwise distinct, and none of them is the output variable
+  ((f_d.inputs ++ f_d.locals).map Prod.fst).Nodup ∧
+  (∀ p ∈ f_d.inputs ++ f_d.locals, p.1 ≠ outVar) ∧
+  -- everything the *signature* refers to is bound
+  (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output],
+      τ.allLifetimes ⊆ f_d.lifetimes.toFinset ∧
+      τ.typeVars ⊆ f_d.typeVars.toFinset) ∧
+  -- a local type is layout information only, so its *lifetimes* are left
+  -- unconstrained; its type variables must still be bound
+  (∀ τ ∈ f_d.locals.map Prod.snd, τ.typeVars ⊆ f_d.typeVars.toFinset) ∧
+  -- the clauses have one entry per bound type variable
+  f_d.move.length = f_d.typeVars.length ∧
+  f_d.forget.length = f_d.typeVars.length ∧
+  -- the declared lifetime constraints only relate bound lifetimes. The clauses
+  -- themselves need no boundedness condition: they are positional, so they name
+  -- no lifetime, and the type variable a clause constrains is `typeVars[j]`,
+  -- bound by the length conditions above.
+  (∀ c ∈ f_d.lifetimeConstraints,
+      c.shorter ∈ f_d.lifetimes.toFinset ∧ c.longer ∈ f_d.lifetimes.toFinset) ∧
+  -- every input, local and output type is well formed
+  (∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
+      τ.WellFormed D f_d.tyVarCtx) ∧
+  -- no empty lifetime occurs in the signature
+  (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.noEmptyLifetime)
+
+/-- Every type declaration *and* every function declaration of a declaration
+    context is well formed. -/
 def DeclCtx.WellFormed (D : DeclCtx) : Prop :=
-  ∀ T, D.Mem T → (D.lookup T).WellFormed D
+  (∀ T, D.Mem T → (D.lookup T).WellFormed D) ∧
+  (∀ f f_d, D.HasFunDecl f f_d → f_d.WellFormed D)
 
 /-! ### DocGen annotations -/
 attribute [docRule "Literal"] WfVariance.lit

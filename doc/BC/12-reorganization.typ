@@ -164,17 +164,17 @@ A value is endable for a set of lifetimes $Alpha$ if for all mutable borrows
 in $Alpha$ the current type is a subtype of the promised type.
 Note that we only explore current types: we do not recurse into promised types
 (these describe contracts that must hold, they do not really describe the values we manipulate).
-Write $E(tau) = #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$.
 
 #grid(
   columns: (auto, auto, 1fr),
   column-gutter: 0.5em,
-  row-gutter: 0.5em,
-  [$E(tau_"lit")$], [$::=$], [$#kw("true")$],
-  [$E(a)$], [$::=$], [$#kw("true")$],
-  [$E((#ov($tau$)))$], [$::=$],
-    [$forall tau_i in (#ov($tau$)), E(tau_i)$],
-  [$E(#tmutb($alpha^?$, $tau_p$, $tau_c$))$], [$::=$],
+  row-gutter: 0.9em,
+  align: top,
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_"lit"$)$], [$::=$], [$#kw("true")$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $a$)$], [$::=$], [$#kw("true")$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $(#ov($tau$))$)$], [$::=$],
+    [$forall tau_i in (#ov($tau$)), #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_i$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$], [$::=$],
     [
       $((alpha^? = emptyset or alpha^? in Alpha)
         arrow.r.double$
@@ -183,19 +183,21 @@ Write $E(tau) = #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$.
           $#lkill($Gamma$, $Alpha$)$, $emptyset$, $tau_c$, $tau_p$,
         )
       ]
-      $) and E(tau_c)$
+      $)$
+      #linebreak()
+      $quad and #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_c$)$
     ],
-  [$E(#tshrb($alpha^?$, $tau$))$], [$::=$], [$#kw("true")$],
-  [$E(#tmutl($alpha^?$, $tau$))$], [$::=$], [$E(tau)$],
-  [$E(#tshrl($alpha^?$, $tau$))$], [$::=$], [$E(tau)$],
-  [$E(#tresb($ell$, $tau$))$], [$::=$], [$#kw("true")$],
-  [$E(#tshrresl($alpha$, $tau$))$], [$::=$], [$E(tau)$],
-  [$E(#tbox($tau$))$], [$::=$], [$E(tau)$],
-  [$E(#tbot($tau$))$], [$::=$], [$#kw("true")$],
-  [$E(#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$])$], [$::=$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tshrb($alpha^?$, $tau$)$)$], [$::=$], [$#kw("true")$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tmutl($alpha^?$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tshrl($alpha^?$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tresb($ell$, $tau$)$)$], [$::=$], [$#kw("true")$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tshrresl($alpha$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tbox($tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tbot($tau$)$)$], [$::=$], [$#kw("true")$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$], [$::=$],
     [$#padtlftok($cal(D)$, $Gamma$, $Alpha$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)
       and (#kw("let") thin C = #dfield(dlookup($cal(D)$, $Tau$), "end") thin #kw("in") thin
-      forall j, C[j] arrow.r.double E(tau_j))$
+      forall j, C[j] arrow.r.double #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_j$))$
       #linebreak()
       $and thin (#padtlftpending($Alpha$, $#ov($alpha^?$)$) arrow.r.double$
       #linebreak()
@@ -214,8 +216,8 @@ Write $E(tau) = #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$.
         $quad quad quad #jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $emptyset$,
           $#kw("inside")_j$, $tau_j$))$
       ]],
-  [$E(#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau_k$)$, $#ov($upsilon$)$))$], [$::=$],
-    [$forall k, E(upsilon_k)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau_k$)$, $#ov($upsilon$)$)$)$], [$::=$],
+    [$forall k, #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $upsilon_k$)$],
 )
 
 The ADT case requires that:
@@ -253,7 +255,7 @@ $
 We lift endability pointwise to environments:
 $
 #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$) ::=
-forall (x, tau) in Omega, thin E(tau).
+forall (x, tau) in Omega, thin #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$).
 $
 
 #info[
@@ -303,7 +305,7 @@ to every type in the environment while preserving binding names.
     $ #nrule(
       name: [Reorg-Subtype],
       $#jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
-      $forall (x, tau) in Omega', thin Gamma tack.r tau$,
+      $forall (x arrow.r.bar tau) in Omega', thin Gamma tack.r tau$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
     $ #nrule(
