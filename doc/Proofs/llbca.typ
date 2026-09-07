@@ -2106,7 +2106,7 @@ $
     #pnolft($Alpha$, $v$).
 $
 
-The BC lifetime-ending judgement from `doc/BC/12-reorganization.typ` is
+The BC lifetime-ending judgement from `doc/BC/11-reorganization.typ` is
 lifted structurally to #llbca values. We overload the notation
 $#jend($cal(D)$, $Alpha$, $v$, $v'$)$ for this value judgement. The purpose of this
 judgement is, after we ended all borrows and loans for a given lifetime group,

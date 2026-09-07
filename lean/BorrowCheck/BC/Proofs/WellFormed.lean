@@ -1,7 +1,7 @@
 /-
   BorrowCheck.BC.Proofs.WellFormed — Lemmas about well-formedness of BC values
 
-  See `doc/BC/13-well-formed.typ` for the canonical definition; the predicate
+  See `doc/BC/12-well-formed.typ` for the canonical definition; the predicate
   itself lives in `BorrowCheck.BC.WellFormed`.
 -/
 module

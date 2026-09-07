@@ -1,7 +1,7 @@
 /-
   BorrowCheck.BC.WellFormed — Well-formedness of BC values
 
-  See `doc/BC/13-well-formed.typ` for the canonical definition.
+  See `doc/BC/12-well-formed.typ` for the canonical definition.
 -/
 module
 

@@ -11,7 +11,7 @@
 # `Reorg` (BC and LLBCa) and `ReorgEnd` (LLBCa) are mechanized as
 # `Relation.ReflTransGen` of the corresponding `DirectReorg*` inductive, so the
 # reflexivity and transitivity rules have no constructor to generate from. The
-# reference records the split (doc/BC/12-reorganization.typ, doc/Proofs/llbca.typ).
+# reference records the split (doc/BC/11-reorganization.typ, doc/Proofs/llbca.typ).
 Reorg-Refl
 Reorg-Trans
 ReorgEnd-Refl

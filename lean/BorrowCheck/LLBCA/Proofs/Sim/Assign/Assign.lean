@@ -15,7 +15,7 @@ open BorrowCheck.BC (LftCtx)
     hypothesis `hs` pins `s` down to an assignment and the remaining BC rules are
     discharged by contradiction. `hmem` picks the (unique) successful outcome out
     of the BC outcome set: BC statement evaluation now produces a *set* of
-    outcomes (`doc/BC/16-statements.typ`), and an assignment always succeeds with
+    outcomes (`doc/BC/13-statements.typ`), and an assignment always succeeds with
     the singleton `{((), Γ, Ω₂)}`. -/
 theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
     {p₀ : BC.Place} {rv₀ : BC.Rvalue} {Out : Set BC.Outcome} {Ω_r' : BC.Env}

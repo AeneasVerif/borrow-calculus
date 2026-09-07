@@ -1,8 +1,7 @@
 /-
   BorrowCheck.BC.EvalStatement — Statement and block evaluation judgements
 
-  See `doc/BC/16-statements.typ` for the canonical rules, and
-  `doc/BC/11-assignment.typ` for `Eval-Assign`.
+  See `doc/BC/13-statements.typ` for the canonical rules, including `Eval-Assign`.
 -/
 module
 
