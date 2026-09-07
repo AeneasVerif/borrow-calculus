@@ -289,54 +289,40 @@ Function declarations:
 
 ## LLBCA
 
-**TODO**: `Env.bindings` + indexing
-
-**Env**: in LLBCA environments, we will add a `Frame` (a stack frame: we will push
-one such element whenever we dive into a function body): when looking up variables,
-we stop at the frame. Also, when converting an LLBCA environment to a BC environment,
-we will stop at the frame (so BC only sees the current stack frame).
-In order to make this work, we will update the reorganization/simulation invariants to
-state that: the LLBCA values that appear outside the current frame only use
-frozen lifetimes (that is: all lifetimes that appear and are not emptyset are frozen).
-
-**TODO: emptyset lifetimes!!** (don't respect framing)
-
-When converting from LLBCA environment to BC environment, we also stop at the first
-frame we encounter.
-
 The statement/block evaluation will be parameterized by a fuel index: we need this because
 functions might diverge (either because of infinite or because of infinite recursion).
-Statement evaluation will have the same outcomes as in BC, but additionally:
+Statement evaluation will have the same outcomes as in BC *and additionally*
 `out_of_fuel` (when the fuel index is exhausted).
 
-It will evaluate to a (single) pair `(result, (Gamma, environment)^?)`.
-The lifetime context and the environment are optional: they must always be present, but
-when the result is `abort` or `out_of_fuel`.
+As LLBCA evaluation is concrete, statement/block evaluation will evaluate to a single
+outcome rather than a set of outcomes.
 
 Statement/block evaluation looks like this (note the fuel index):
 ```
-D, Delta, Gamma, Omega |-_n s downarrow r, state^?
-D, Delta, Gamma, Omega |-_n block downarrow r, state^?
+D, Delta, Gamma, Omega |-_n s downarrow o
+D, Delta, Gamma, Omega |-_n block downarrow o
 ```
 
 We define forward simulation for statement evaluation as follows (this one
 is for statements, and forward simulation for blocks is similar):
 ```
-forall D Delta Gamma Omega_l Omega_r n,
-SimInvariant D Delta Gamma Omega_l ->
-Omega_l.toBC Omega_r ->
-D, Delta, Gamma, Omega_r |- s downarrow Out ->
-exists r state^?,
-D, Delta, Gamma, Omega_l |-_n s downarrow r state^? ->
-match r with
-| out_of_fuel -> True
-| abort -> (abort, emptyset) in Out
-| (r, Gamma', Omega'_l) ->
-  SimInvariant D Delta Gamma' Omega'_l /\
-  exists Omega'_r,
-  Omega'_l.toBC Omega'_r /\
-  (r, Gamma', Omega'_r) in Out
+Simulation D Delta Gamma n Omega_l s Omega_r :=
+  SimInvariant D Delta Gamma Omega_l ->
+  Omega_l.toBC Omega_r ->
+  D, Delta, Gamma, Omega_r |- s downarrow Out ->
+  exists out,
+  D, Delta, Gamma, Omega_l |-_n s downarrow out ->
+  match out with
+  | out_of_fuel -> True
+  | abort -> abort in Out
+  | (r, Gamma', Omega'_l) ->
+    SimInvariant D Delta Gamma' Omega'_l /\
+    exists Omega'_r,
+    Omega'_l.toBC Omega'_r /\
+    (r, Gamma', Omega'_r) in Out
 ```
+
+You can rename 
 
 You will prove a fuel monotonicity theorem:
 ```
@@ -346,14 +332,15 @@ D, Delta, Gamma, Omega_l |-_n s downarrow r state^? ->
 D, Delta, Gamma, Omega_l |-_m s downarrow r state^?
 ```
 
-TODO: framing theorems
-
 `Eval-Assign`: already defined, but will need to be lifted to proper statement evaluation:
-the output result is always unit.
+like in BC the output result is always unit.
 
 ```
+Eval-Assign
+  ...
+
 Eval-Abort
-  D, Delta, Gamma, Omega |-_n abort downarrow abort, emptyset
+  D, Delta, Gamma, Omega |-_n abort downarrow abort
 
 Eval-Return
   D, Delta, Gamma, Omega |-_n return downarrow return, Gamma, Omega
@@ -375,129 +362,168 @@ Eval-Free
   ----
   D, Delta, Gamma, Omega |-_n free p downarrow (), Gamma, Omega_2
 
-Eval-Switch
-  TODO
-
-  D, Delta, Gamma, Omega |- op downarrow tau_lit, Omega'
-  -- Check exhaustiveness of branches
-  block_other^? = emptyset => forall v_lit : tau_lit, exists i, v_lit = lit_i
-  forall i, D, Delta, Gamma, Omega' |- block_i downarrow Out_i /\ Out_i included in Out
-  forall block_other, block_other^? = block_other =>
-    forall i, D, Delta, Gamma, Omega' |- block_other downarrow Out_other /\ Out_other included in Out
+Eval-Switch-Branch
+  D, Delta, Gamma, Omega |- op downarrow lit_i, Omega'
+  D, Delta, Gamma, Omega' |-_n block_i downarrow out
   ---
-  D, Delta, Gamma, Omega |- switch op { | lit_i -> block_i (| _ -> block_other)^? } downarrow Out
+  D, Delta, Gamma, Omega |-_n switch op { | lit_i -> block_i (| _ -> block_other)^? } downarrow out
 
-Eval-Match
-  TODO
-
-  Gamma, Omega |- p =>^immut tau_p, pi
-  D, Delta, Gamma |- tau_p <= T<vec(alpha_i), vec(tau_i)>
-  D[T] = T_d
-  -- Check exhaustiveness of branches
-  block_other^? = emptyset => forall Cons in T_d.constructor, exists i, Cons_i = Cons
-  -- Branch evaluation (we start from an environment in which we substitute the
-  -- value at p with the proper constructor)
-  sigma = { T_d.lifetimes[i] -> alpha_i, T_d.typeVars[i] -> tau_i }
-  forall i,
-    Omega[pi] <- T.Cons_i<vec(alpha), vec(tau)> (sigma(T_d.fields[Cons_i])) = Omega_i /\
-    D, Delta, Gamma, Omega_i |- block_i downarrow Out_i /\ Out_i included in Out
-  forall block_other, block_other^? = block_other =>
-    forall i, D, Delta, Gamma, Omega |- block_other downarrow Out_other /\ Out_other included in Out
+Eval-Switch-Fallback
+  D, Delta, Gamma, Omega |- op downarrow lit, Omega'
+  forall i, lit_i <> lit
+  D, Delta, Gamma, Omega' |-_n block_other downarrow out
   ---
-  D, Delta, Gamma, Omega |- match p { | Cons_i -> block_i (| _ -> block)^?  } downarrow Out
+  D, Delta, Gamma, Omega |-_n switch op { | lit_i -> block_i | _ -> block_other } downarrow out
 
-Eval-Loop
-  TODO
+// For the simulation theorem, we will have to prove that the LLBCA environment
+// is in relation with the BC environment after we updated the view we have over
+// the ADT (should be straightforward).
+Eval-Match-Branch
+  Gamma, Omega |- p =>^immut Adt T n_l cons alpha^?_i tau_j v_k
+  D, Delta, Gamma, Omega_i |- block_i downarrow out
+  ---
+  D, Delta, Gamma, Omega |-_n match p { | Cons_n_l -> block_l (| _ -> block_other)^?  } downarrow out
 
-  -- (Gamma_f, Omega_f) is a fixed-point
-  -- Condition on entry
-  Gamma <= Gamma_f
-  D, Delta, Gamma |- Omega <= Omega_f
-  -- Exit condition
-  D, Delta, Gamma_f, Omega_f |- body downarrow Out
-  forall (r', Gamma', Omega') in Out,
-    r' <> () /\
-    (r' = continue 0 =>
-     Gamma' <= Gamma_f /\
-     D, Delta, Gamma' |- Omega' <= Omega_f)
-  -- Filter the environments and lift the results
-  Out' = { (r', Omega^?) | (r, Omega^?) in Out /\ lift r = r' }
-  -------
-  D, Delta, Gamma, Omega |- loop body downarrow Out'
+Eval-Match-Fallback
+  Gamma, Omega |- p =>^immut Adt T n cons alpha^?_i tau_j v_k
+  forall l, n <> n_l
+  D, Delta, Gamma, Omega_i |- block_other downarrow out
+  ---
+  D, Delta, Gamma, Omega |-_n match p { | Cons_n_l -> block_l | _ -> block_other  } downarrow out
 
+// Loop evaluation decreases fuel
+Eval-Loop-OutOfFuel
+  ---
+  D, Delta, Gamma, Omega |-_0 loop body downarrow out_of_fuel
+
+Eval-Loop-Continue
+  D, Delta, Gamma, Omega |-_n body downarrow continue 0, Gamma', Omega'
+  D, Delta, Gamma', Omega' |-_n loop body downarrow out
+  ---
+  D, Delta, Gamma, Omega |-_(n+1) loop body downarrow out
+
+Eval-Loop-Exit
+  D, Delta, Gamma, Omega |-_n body downarrow out
+  lift out = out'
+  ---
+  D, Delta, Gamma, Omega |-_0 loop body downarrow out'
+  
 where:
-  lift (break 0) = unit
-  lift (continue (n + 1)) = continue n
-  lift (break (n + 1)) = break n
-  lift abort = abort
-  lift return = return
-
-where:
-  Gamma <= Gamma' ::= // define this in the lifetimes section
-    (forall alpha, Gamma |- alpha => Gamma' |- alpha) /\
-    (forall alpha, Gamma |- frozen(alpha) => Gamma' |- frozen(alpha)) /\
-    (forall alpha beta, Gamma |- alpha <= beta => Gamma' |- alpha <= beta)
+  lift out_of_fuel ::= out_of_fuel
+  lift abort ::= abort
+  lift (continue n+1, Gamma, Omega) ::= continue n, Gamma, Omega
+  lift (break 0, Gamma, Omega) ::= (), Gamma, Omega
+  lift (break n+1, Gamma, Omega) ::= break n, Gamma, Omega
+  lift (return, Gamma, Omega) ::= return, Gamma, Omega
 
 We leave `lift (continue 0)` and `lift ()` undefined on purpose.
 
-Eval-Call
-  TODO
+// Function call evaluation decreases the fuel.
+// Note that we do not fully define sigma: it should just be injective, and satisfy
+// some constraints. This is important, because this allows us to substitute the
+// lifetime variables that appear inside the function body (the lifetime parameters
+// of the inner function calls) - we will likely need to pick sigma so that these
+// lifetimes do not collide with the lifetimes already in the environment.
+Eval-Call-OutOfFuel
+  D, Delta, Gamma, Omega |-_0 p = f<alpha_i, tau_j>(op_k) downarrow out_of_fuel
 
-    D[f] = f_d // lookup the function declaration
-    length(alpha_i) = f_d.lifetimes.length
-    length(tau_j) = f_d.typeVars.length
-    length(op_k) = f_d.inputs.length
-        
-    // We satisfy the declared constraints
-    sigma = { f_d.lifetimes[i] -> alpha_i, f_d.typeVars[j] -> tau_j }
-    forall i < length(alpha_i), Gamma |- alpha_i
-    forall j < length(tau_j), Gamma |- tau_j
-    forall C in sigma(f_d.lifetimeConstraints), Gamma |- C
-    forall (a : Move) in f_d.move, Delta |- moveable sigma(a)
-    forall (a : Forget_inside) in f_d.move, D, Delta, Gamma |-_inside sigma(a) <= bot
-    
-    // Evaluate the inputs
-    forall 0 < k <= length(op_k), D, Delta, Gamma, Omega_(k-1) |- op_k downarrow v_k, Omega_k
-    forall 0 < k <= length(op_k), D, Delta, Gamma |- v_k <= f_d.inputs[k]
-    
-    // Write to the destination
-    tau_out = sigma(f_d.output)
-    n = length(op_k)
-    Gamma, Omega_n |- p =>^mut tau_dest, pi_dest
-    D, Delta, Gamma, emptyset |-_false tau_dest <= bot
-    D |- tau_out ~ tau_dest
-    |- Omega_n[pi_dest] <- tau_out = Omega'
-    
-    // The output set contains the output environment with () but also
-    // abort (the function is allowed to abort).
-    Out = { (abort, emptyset), ((), Omega') }
-    ---------
-    D, Delta, Gamma, Omega_0 |- p = f<alpha_i, tau_j>(op_k) downarrow Out
+Eval-Call-Body-Return
+  D[f] = f_d // lookup the function declaration
+  length(alpha_i) = f_d.lifetimes.length
+  length(tau_j) = f_d.typeVars.length
+  length(op_k) = f_d.inputs.length
+
+  // The substitution
+  sigma injective
+  forall i < f_d.lifetimes.length, sigma(f_d.lifetimes[i]) = alpha_i
+  forall j < f_d.typeVars.length, sigma(f_d.typeVars[j]) = tau_j
+
+  // Evaluate the inputs
+  forall 0 < k <= length(op_k), D, Delta, Gamma, Omega_(k-1) |- op_k downarrow v_k, Omega_k
+  forall 0 < k <= length(op_k), D, Delta, Gamma |- v_k <= f_d.inputs[k]
+
+  // Evaluate the body
+  D, Delta, Gamma, Omega_n |- sigma(body) downarrow return, Gamma', Omega'
+  forall x -> v in Omega'.currentFrame, D, Delta, Gamma |-_false v <= bot
+  
+  // Pop the frame
+  Omega'' = Omega.popFrame
+  
+  // Write to the destination
+  n = length(op_k)
+  Gamma, Omega'' |- p =>^mut tau_dest, pi_dest
+  D, Delta, Gamma', emptyset |-_false tau_dest <= bot
+  D |- tau_out ~ tau_dest
+  |- Omega''[pi_dest] <- tau_out = Omega'''
+  ---------
+  D, Delta, Gamma, Omega_0 |-(n+1) p = f<alpha_i, tau_j>(op_k) downarrow (), Gamma', Omega''
+
+where:
+  Omega.popFrame recurses into Omega, turning every binding into an anonymous
+  binding, until we reach the first Frame element, that we pop (stopping there)
+
+Eval-Call-Body-Stop
+  D[f] = f_d // lookup the function declaration
+  length(alpha_i) = f_d.lifetimes.length
+  length(tau_j) = f_d.typeVars.length
+  length(op_k) = f_d.inputs.length
+
+  // The substitution
+  sigma injective
+  forall i < f_d.lifetimes.length, sigma(f_d.lifetimes[i]) = alpha_i
+  forall j < f_d.typeVars.length, sigma(f_d.typeVars[j]) = tau_j
+
+  // Evaluate the inputs
+  forall 0 < k <= length(op_k), D, Delta, Gamma, Omega_(k-1) |- op_k downarrow v_k, Omega_k
+  forall 0 < k <= length(op_k), D, Delta, Gamma |- v_k <= f_d.inputs[k]
+
+  // Evaluate the body
+  D, Delta, Gamma, Omega_n |- sigma(body) downarrow out
+  out.isAbort \/ out.isOutOfFuel
+  ---------
+  D, Delta, Gamma, Omega_0 |-(n+1) p = f<alpha_i, tau_j>(op_k) downarrow out
 
 Eval-Block-Empty
-  TODO
-
   // We are always allowed to reorganize
   D, Delta |- Gamma, Omega ⇛ Gamma', Omega'
   ------
   D, Delta, Gamma, Omega |- [] downarrow (), Gamma', Omega'
 
-Eval-Block-Seq
-  TODO
-
+Eval-Block-Seq-Continue
   // We are always allowed to reorganize
   D, Delta |- Gamma, Omega ⇛ Gamma', Omega'
   // Evaluate the first statement
-  D, Delta, Gamma', Omega' |- s downarrow Out
-  // Continue evaluation of the block
-  forall (r_i, state^?) in Out,
-    (r_i = () =>
-     exists Gamma_i Omega_i, state^? = (Gamma_i, Omega_i) /\
-     D, Delta, Gamma_i, Omega_i |- block downarrow Out_i) /\
-    (r_i <> () -> Out_i = {(r_i, state^?)})
-  Out' = U_i Out_i
+  D, Delta, Gamma', Omega' |-_n s downarrow (), Gamma'', Omega''
+  // Continue evaluating the block
+  D, Delta, Gamma'', Omega'' |-_n s downarrow out
   -----
-  D, Delta, Gamma, Omega |- s; block downarrow Out'
+  D, Delta, Gamma, Omega |- s; block downarrow out
+
+Eval-Block-Seq-Exit
+  // We are always allowed to reorganize
+  D, Delta |- Gamma, Omega ⇛ Gamma', Omega'
+  // Evaluate the first statement
+  D, Delta, Gamma', Omega' |- s downarrow out
+  not out.isUnit
+  -----
+  D, Delta, Gamma, Omega |- s; block downarrow out
 ```
 
-TODO: proof strategy (with framing)
+You will update the reference then the Lean rules, then dispatch a reviewer
+to make sure they are aligned. Ask me about any ambiguity/anything that is unclear.
+
+Once you've done all this you will ask for my validation.
+Then we will update the proofs.
+The goal is to prove simulation theorems (see definition of `Simulation` above)
+for statements and blocks (the proof will be mutually recursive).
+
+The hard proof should be about function calls: you will plan this carefully,
+but the `Eval-Call` rule should match the property given by borrow-checking,
+while the way we freeze lifetimes before entering a function should give us
+the framing rules we need. Note that you will have to pick the substitution
+carefully when substituting the lifetimes inside the function body (we will
+likely want them not to collide with any of the existing lifetimes).
+
+As before: after you start updating the proofs, you are not allowed to modify
+the rules, invariants, or top-level theorem statements. Report any blocker.
+You will do the proofs by dispatching agents (Opus 5 1M as before).
