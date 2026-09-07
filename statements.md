@@ -281,13 +281,16 @@ forall (r, state^?) in Out,
    Gamma' <= Gamma
 ```
 
-## TODO
+**DONE**:
 
 Function declarations:
 - all types in inputs/locals/output are well-formed
 - no empty lifetime in the inputs/output types
 
 ## LLBCA
+
+I now want to add the statement/block evaluation rules to LLBCA and extend the
+simulation proofs accordingly.
 
 The statement/block evaluation will be parameterized by a fuel index: we need this because
 functions might diverge (either because of infinite or because of infinite recursion).
@@ -527,3 +530,6 @@ likely want them not to collide with any of the existing lifetimes).
 As before: after you start updating the proofs, you are not allowed to modify
 the rules, invariants, or top-level theorem statements. Report any blocker.
 You will do the proofs by dispatching agents (Opus 5 1M as before).
+During the proofs: if you encounter a blocker (something that you can genuinely
+not prove - typically a theorem that admits a counter-example), leave a documented
+sorry then move on.
