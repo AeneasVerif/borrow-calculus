@@ -278,47 +278,53 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           · exact hΑ γ hγ
       | _ => simp only [reduceCtorEq] at *
   case adt =>
-      intro Γ₀ _ _ _ T αs αs' τs τs' ha hb' hlenα hα hlenτ hτ ihτ hwa Γ' _ ins hΓ _ hb
+      intro Γ₀ _ _ _ T T_d αs αs' τs τs' ha hb' hd hlenα hα hlenτ hτ ihτ hwa
+        Γ' _ ins hΓ _ hb
       subst ha; subst hb'
       have hwb :=
-        ((Subtype.adt (D := D) (Δ := Δ) (Α := ∅) rfl rfl hlenα hα hlenτ
+        ((Subtype.adt (D := D) (Δ := Δ) (Α := ∅) rfl rfl hd hlenα hα hlenτ
             hτ).wellFormed_iff hD).mp hwa
-      obtain ⟨hndl, hndt⟩ := hD.lookup_nodup T
-      obtain ⟨⟨_, hlenαd, hlenτd⟩, hwτs⟩ := Value.WellFormed.adt_iff.mp hwa
-      obtain ⟨⟨_, _, hlenτd'⟩, hwτs'⟩ := Value.WellFormed.adt_iff.mp hwb
+      obtain ⟨hndl, hndt⟩ := hD.lookup_nodup hd
+      obtain ⟨⟨T_dw, hdw, hlenαd, hlenτd⟩, hwτs⟩ := Value.WellFormed.adt_iff.mp hwa
+      rw [hdw.unique hd] at hlenαd hlenτd
+      obtain ⟨⟨T_dw', hdw', _, hlenτd'⟩, hwτs'⟩ := Value.WellFormed.adt_iff.mp hwb
+      rw [hdw'.unique hd] at hlenτd'
       cases hb with
-      | adt hb2 _ _ hforget hinside hent hfg =>
+      | adt hb2 hdb _ _ hforget hinside hent hfg =>
           injection hb2 with hT hα2 hτ2
           subst hT; subst hα2; subst hτ2
-          refine .adt rfl hlenαd hlenτd hforget hinside
-            (AdtLftForgettable.ofComp hlenα (fun i hi => LftComp.mono hΓ (hα i hi))
-              hent) ?_
+          rw [hdb.unique hd] at hforget
+          refine .adt rfl hd hlenαd hlenτd hforget hinside
+            (AdtLftForgettable.ofComp hd hlenα
+              (fun i hi => LftComp.mono hΓ (hα i hi)) hent) ?_
           intro j hj insj hvj
           /- `TypeDecl.WfForgettable` forbids contravariant forget-selected
              parameters, so the header premise at `j` can be read covariantly. -/
-          have hcov : Variance.covariant ≤ (D.lookup T).tyVarVariance j := by
-            have hne := hD.forget_var_ne_contravariant hforget (by omega) hvj
-            cases hv : (D.lookup T).tyVarVariance j with
+          have hcov : Variance.covariant ≤ T_d.tyVarVariance j := by
+            have hne := hD.forget_var_ne_contravariant hd hforget (by omega) hvj
+            cases hv : T_d.tyVarVariance j with
             | covariant => exact Variance.le_refl
             | contravariant => exact absurd hv hne
             | invariant => exact Variance.le_invariant
           exact (ihτ j hj).1 hcov (hwτs _ (List.getElem_mem hj)) hΓ
             (hfg j (by omega) insj hvj)
-      | struct hb2 _ _ hone hτf2 hfg =>
+      | struct hb2 hdb _ _ hone hτf2 hfg =>
           injection hb2 with hT hα2 hτ2
-          subst hT; subst hα2; subst hτ2; subst hτf2
+          subst hT; subst hα2; subst hτ2
+          rw [hdb.unique hd] at hone hτf2
+          subst hτf2
           /- The target is forgettable through its *unfolded* fields, so the
              source's own unfolding has to be compared against it. Both come
              from the same declared field types, at the two instantiations the
              `Subtype-Adt` header relates: `Forgettable.substDeclTrans` moves
              forgettability across that header. -/
-          have hsubwf : SubstWfOk D (D.lookup T) Δ τs τs' :=
+          have hsubwf : SubstWfOk D T_d Δ τs τs' :=
             ⟨hD, hlenτd, hlenτd', hwτs, hwτs',
               List.ext_getElem (by simp [hlenτ]) (fun i h₀ h₁ => by
                 simp only [List.length_map] at h₀ h₁
                 simp only [List.getElem_map]
                 exact (hτ i h₀).toShape)⟩
-          have hdr : SubstHdrT D Δ Γ₀ (D.lookup T) αs αs' τs τs' :=
+          have hdr : SubstHdrT D Δ Γ₀ T_d αs αs' τs τs' :=
             SubstHdrT.ofPositional hD hndl hndt hsubwf hlenα hα hlenτ hτ
               (fun j hj hp _ _ _ hΓ' hs =>
                 .transRule hs (((hτ j hj).of_le hp).out_cov.mono hΓ').of_empty_alpha)
@@ -332,14 +338,13 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 (ihτ j hj).1 hp (hwτs _ (List.getElem_mem hj)) hΓ' hf)
               (fun j hj hp _ _ _ hΓ' hf =>
                 (ihτ j hj).2 hp (hwτs' _ (List.getElem_mem (by omega))) hΓ' hf)
-          refine .struct rfl hlenαd hlenτd hone rfl ?_
+          refine .struct rfl hd hlenαd hlenτd hone rfl ?_
           intro k hk
-          have hk' : k < ((D.lookup T).ctor 0).fields.length := by
+          have hk' : k < (T_d.ctor 0).fields.length := by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-          have hf : WfDeclTy D false .covariant (D.lookup T)
-              ((D.lookup T).ctor 0).fields[k] :=
-            ⟨hD.ctor_wfVariance T 0 (List.getElem_mem hk'),
-              hD.ctor_wellFormed T 0 (List.getElem_mem hk')⟩
+          have hf : WfDeclTy D false .covariant T_d (T_d.ctor 0).fields[k] :=
+            ⟨hD.ctor_wfVariance hd 0 (List.getElem_mem hk'),
+              hD.ctor_wellFormed hd 0 (List.getElem_mem hk')⟩
           have hd := hfg k (by
             simpa only [TypeDecl.fieldTypes, List.length_map] using hk')
           simp only [TypeDecl.fieldTypes, List.getElem_map]
@@ -351,53 +356,61 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intro _ _ _ _ _ _ _ _ _ _ _ _ ha hb' hhdr hlenυ _ _ ihfields hwa _ _ _ hΓ hΑ hb
       subst ha; subst hb'
       obtain ⟨hwadt, _, hwυ⟩ := Value.WellFormed.cons_iff.mp hwa
-      obtain ⟨⟨_, hlenα, hlenτ⟩, _⟩ := Value.WellFormed.adt_iff.mp hwadt
+      obtain ⟨T_d, hd, hlenα, hlenτ⟩ := (Value.WellFormed.adt_iff.mp hwadt).1
       cases hb with
-      | cons hb2 _ _ hn hlenυ' hfg =>
+      | cons hb2 hdb _ _ hn hlenυ' hfg =>
           injection hb2 with hT hn2 _ _ hυ
           subst hT; subst hn2; subst hυ
-          exact .cons rfl hlenα hlenτ hn (by omega) (fun k hk =>
+          rw [hdb.unique hd] at hn hlenυ'
+          exact .cons rfl hd hlenα hlenτ hn (by omega) (fun k hk =>
             ihfields k hk (hwυ _ (List.getElem_mem hk)) hΓ hΑ (hfg k (by omega)))
       | _ => simp only [reduceCtorEq] at *
   case consAdt =>
-      intro _ _ _ _ T n αs αs' τs τs' υs _ ha hb' hhdr hn hτf hlenυ _ _ ihfields
-        hwa Γ' Α' ins hΓ hΑ hb
+      intro _ _ _ _ T T_d n αs αs' τs τs' υs _ ha hb' hd hhdr hn hτf hlenυ _ _
+        ihfields hwa Γ' Α' ins hΓ hΑ hb
       subst ha; subst hb'; subst hτf
-      obtain ⟨hwadt, ⟨_, hlenf, _⟩, hwυ⟩ := Value.WellFormed.cons_iff.mp hwa
-      obtain ⟨⟨_, hlenα, hlenτ⟩, _⟩ := Value.WellFormed.adt_iff.mp hwadt
+      obtain ⟨hwadt, ⟨T_dc, hdc, _, hlenf, _⟩, hwυ⟩ := Value.WellFormed.cons_iff.mp hwa
+      rw [hdc.unique hd] at hlenf
+      obtain ⟨T_dw, hdw, hlenα, hlenτ⟩ := (Value.WellFormed.adt_iff.mp hwadt).1
+      rw [hdw.unique hd] at hlenα hlenτ
       have hwb := ((hhdr.wellFormed_iff hD).mp hwadt)
-      obtain ⟨⟨hmem', _, hlenτ'⟩, hwτs'⟩ := Value.WellFormed.adt_iff.mp hwb
+      obtain ⟨⟨T_dw', hdw', _, hlenτ'⟩, hwτs'⟩ := Value.WellFormed.adt_iff.mp hwb
+      rw [hdw'.unique hd] at hlenτ'
       /- The target's forgettability hands down to the *declared* field types
          instantiated at the target's arguments; the source's fields are below
          those by `Subtype-Cons-Adt`'s premise. -/
-      have hff : ∀ τ ∈ (D.lookup T).fieldTypes n αs' τs',
+      have hff : ∀ τ ∈ T_d.fieldTypes n αs' τs',
           Forgettable D Δ Γ' Α' ins τ := by
         cases hb with
-        | adt hb2 _ _ hforget hinside hent hfg =>
+        | adt hb2 hdb _ _ hforget hinside hent hfg =>
             injection hb2 with hT hα hτ
             subst hT; subst hα; subst hτ
+            rw [hdb.unique hd] at hforget
             intro τ hτmem
-            exact ((TypeDecl.fieldTypes_forgettable hD hmem' hforget hlenτ'.symm
+            exact ((TypeDecl.fieldTypes_forgettable hD hd hforget hlenτ'.symm
               hwτs' hent hfg n hτmem).mono_inside hinside).of_empty_alpha
-        | struct hb2 _ _ hone hτf2 hfg =>
+        | struct hb2 hdb _ _ hone hτf2 hfg =>
             injection hb2 with hT hα hτ
-            subst hT; subst hα; subst hτ; subst hτf2
+            subst hT; subst hα; subst hτ
+            rw [hdb.unique hd] at hone hτf2
+            subst hτf2
             have hn0 : n = 0 := by omega
             subst hn0
             intro τ hτmem
             obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτmem
             exact hfg k hk
         | _ => simp only [reduceCtorEq] at *
-      refine .cons rfl hlenα hlenτ hn
+      refine .cons rfl hd hlenα hlenτ hn
         (by simp only [TypeDecl.fieldTypes, List.length_map] at hlenf; omega) ?_
       intro k hk
       exact ihfields k hk (hwυ _ (List.getElem_mem hk)) hΓ hΑ
         (hff _ (List.getElem_mem (by omega)))
   case adtStruct =>
-      intro _ _ _ _ T αs αs' τs τs' υs τf he₀ he₁ hone _ hτf hlenυ _ _ ihfields
-        hwa Γ' _ ins hΓ hΑ hb
+      intro _ _ _ _ T T_d αs αs' τs τs' υs τf he₀ he₁ hd hone _ hτf hlenυ _ _
+        ihfields hwa Γ' _ ins hΓ hΑ hb
       subst he₀; subst he₁; subst hτf
-      obtain ⟨⟨_, hlenα, hlenτ⟩, _⟩ := Value.WellFormed.adt_iff.mp hwa
+      obtain ⟨T_dw, hdw, hlenα, hlenτ⟩ := (Value.WellFormed.adt_iff.mp hwa).1
+      rw [hdw.unique hd] at hlenα hlenτ
       /- The target `Cons(T, 0, ᾱ', τ̄', ῡ)` can only be forgettable through
          `Forgettable-Cons`, giving forgettability of every field slot `ῡ_k`.
          `Subtype-Adt-Struct` unfolds the source at its *own* arguments, so the
@@ -405,12 +418,12 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
          `(𝒟[T].fieldTypes 0 ᾱ τ̄)[k]`, and `Forgettable-Struct` reassembles
          `T⟨ᾱ⟩⟨τ̄⟩` from those same field types — no header transport needed. -/
       cases hb with
-      | cons hb2 _ _ _ _ hfg =>
+      | cons hb2 _ _ _ _ _ hfg =>
           injection hb2 with hT hn2 _ _ hυ
           subst hT; subst hn2; subst hυ
-          refine .struct rfl hlenα hlenτ hone rfl ?_
+          refine .struct rfl hd hlenα hlenτ hone rfl ?_
           intro k hk
-          exact ihfields k hk (TypeDecl.fieldTypes_wellFormed hD hwa k hk) hΓ hΑ
+          exact ihfields k hk (TypeDecl.fieldTypes_wellFormed hD hd hwa k hk) hΓ hΑ
             (hfg k (by omega))
       | _ => simp only [reduceCtorEq] at *
   case covariant =>

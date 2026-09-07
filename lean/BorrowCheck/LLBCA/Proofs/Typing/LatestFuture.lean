@@ -20,18 +20,16 @@ theorem BC.Value.AllValidLifetimes.latestFuture
       exact ih (hs τ (by simp))
         (fun τ' hτ' => hs τ' (by simp [hτ']))
 
-private theorem latestFuture_allLive {Γ : LftCtx} {τ_f : BC.Value}
-    {τs : List BC.Value}
-    (hbase : BC.Value.AllValidLifetimes Γ τ_f)
-    (hseq : ∀ τ ∈ τs, BC.Value.AllValidLifetimes Γ τ) :
-    BC.Value.AllValidLifetimes Γ (latestFuture τ_f τs) := by
+/-- `latestFuture` of well-formed types is well formed. -/
+theorem BC.Value.WellFormed.latestFuture {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {τ_f : BC.Value} {τs : List BC.Value}
+    (hf : τ_f.WellFormed D Δ.toBC)
+    (hs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC) :
+    (latestFuture τ_f τs).WellFormed D Δ.toBC := by
   induction τs generalizing τ_f with
-  | nil =>
-      exact hbase
+  | nil => exact hf
   | cons τ τs ih =>
-      apply ih (hseq τ (by simp))
-      intro τ' hτ'
-      exact hseq τ' (by simp [hτ'])
+      exact ih (hs τ (by simp)) (fun τ' hτ' => hs τ' (by simp [hτ']))
 
 private theorem BC.Values.AllValidLifetimes.of_get {Γ : LftCtx}
     {τs : List BC.Value}
@@ -81,13 +79,13 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
   | mutLoanVisible hv hτ =>
       subst hv
       subst hτ
-      exact ⟨hal.2.1, latestFuture_allLive hal.2.2.1 hal.2.2.2⟩
+      exact ⟨hal.2.1, BC.Value.AllValidLifetimes.latestFuture hal.2.2.1 hal.2.2.2⟩
   | mutLoanHidden hv hτ =>
       /- ToBc-MutLoan-Hidden exposes the latest future view directly, with no BC
          mutable-loan wrapper, so there is no lifetime left to check. -/
       subst hv
       subst hτ
-      exact latestFuture_allLive hal.2.2.1 hal.2.2.2
+      exact BC.Value.AllValidLifetimes.latestFuture hal.2.2.1 hal.2.2.2
   | mutBorrow hv _ hτ ih =>
       subst hv
       subst hτ
@@ -95,12 +93,12 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
   | cyclicMutLoanVisible hv hτ =>
       subst hv
       subst hτ
-      exact ⟨hal.1, latestFuture_allLive hal.2.1 hal.2.2⟩
+      exact ⟨hal.1, BC.Value.AllValidLifetimes.latestFuture hal.2.1 hal.2.2⟩
   | cyclicMutLoanHidden hv hτ =>
       /- Like `ToBc-MutLoan-Hidden`: the latest future view is exposed directly. -/
       subst hv
       subst hτ
-      exact latestFuture_allLive hal.2.1 hal.2.2
+      exact BC.Value.AllValidLifetimes.latestFuture hal.2.1 hal.2.2
   | cyclicMutBorrow hv hτ =>
       /- A cyclic mutable borrow converts to a dead BC mutable borrow over its
          stored lifetime and its two stored types only. -/
@@ -118,7 +116,7 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
       subst hv
       subst hτ
       exact ⟨hal.2.1,
-        latestFuture_allLive hal.2.2.2.1 hal.2.2.2.2⟩
+        BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2⟩
   | fakeMutLoan hv _ hτ ih =>
       subst hv
       subst hτ

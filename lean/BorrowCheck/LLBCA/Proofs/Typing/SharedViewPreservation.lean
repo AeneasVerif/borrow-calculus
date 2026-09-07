@@ -1565,7 +1565,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         .adt rfl rfl hbcsub hlen hfieldsub hfieldTypes hconsSome
       cases hshared with
       | var hv hτ hcontains => cases hv
-      | adt hsource hτ hcompat hidx hm hftEq hlenf hfields =>
+      | adt hsource hτ hd hcompat hidx hm hftEq hlenf hfields =>
           injection hsource with _ hn?eq hconseq hαseq hτseq hvseq
           subst_vars
           /- `Subtype-Adt` moves the value's ADT arguments from `ᾱ τ̄` to
@@ -1576,7 +1576,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
              inverse with the stored header gives the header at `ᾱ' τ̄'`. -/
           have hcompat' :=
             (BC.Subtype.toCompat hD hbcsub hwf.2.2).symm.trans hcompat
-          refine .adt rfl rfl hcompat' rfl hm rfl (by omega) (fun k hk hk' => ?_)
+          refine .adt rfl rfl hd hcompat' rfl hm rfl (by omega) (fun k hk hk' => ?_)
           /- The field premise is transported by the `Subtype-Adt` field
              sub-derivation `ih k`, at the *computed* field type
              `(fieldTypes m ᾱ'✝ τ̄'✝)[k]`. This is the recursion that forces the

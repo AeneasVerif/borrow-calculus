@@ -22,6 +22,24 @@
   something these proofs recurse into (backward transport of forgettability is
   the standalone `Forgettable.of_subtype`), so plain `Forgettable` is used and
   the mirror needs no mutual block with it.
+
+  Two rules deliberately depart from `Subtype`.
+
+  * `SubtypeH.adtRefl` mirrors `Subtype-Refl` *at an ADT node*. The mirror has
+    no general reflexivity axiom — see `SubtypeH.reflH` for why — so
+    reflexivity at an ADT would otherwise have to go through `SubtypeH.adt`,
+    whose lookup premise `𝒟[T] = T_d` an arbitrary value cannot supply: the
+    value may mention an undeclared ADT. `adtRefl` mirrors `Subtype-Refl`
+    instead, so it needs no lookup, and it keeps the argument derivations and
+    the cost `1 + Σ ns` of `SubtypeH.adt`, so reflexivity is still not a
+    one-node axiom.
+  * `SubtypeVH-Invariant` leaves its variance index free, where `SubtypeV-Invariant`
+    fixes it to `inv`. This is what makes `SubtypeVH.of_invariant` index-preserving,
+    and hence what lets a consumer of `adtRefl` that *does* have the declaration
+    in hand — `SubtypeH.killRel`, from the well-formedness of the two endpoints
+    — re-emit the node as a genuine `SubtypeH.adt` at the declared variances
+    without changing its size. It is sound because `SubtypeV.of_both` derives
+    the comparison at every variance from an invariant pair.
 -/
 module
 
@@ -177,17 +195,38 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ (1 + n) Γ Α v₀ v₁
   /-- Subtype-Adt -/
   | adt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {T : String}
+      {T : String} {T_d : TypeDecl}
       {αs αs' : List (Option Lifetime)} {τs τs' : List Value} {ns : List Nat},
       v₀ = .adt T αs τs →
       v₁ = .adt T αs' τs' →
+      D.HasTypeDecl T T_d →
       (hlenα : αs.length = αs'.length) →
       (∀ i (hi : i < αs.length),
-        LftComp Γ ((D.lookup T).lftVariance i) αs[i] αs'[i]) →
+        LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
       (hlenτ : τs.length = τs'.length) →
       (hlenn : ns.length = τs.length) →
       (∀ j (hj : j < τs.length),
-        SubtypeVH D Δ (ns[j]'(by omega)) Γ ((D.lookup T).tyVarVariance j) τs[j] τs'[j]) →
+        SubtypeVH D Δ (ns[j]'(by omega)) Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
+      SubtypeH D Δ (1 + ns.sum) Γ Α v₀ v₁
+  /-- Subtype-Refl, at an ADT node.
+
+      This mirrors `Subtype-Refl`, not `Subtype-Adt`, so it carries no
+      declaration-lookup premise: both sides are literally the same value, and
+      `SubtypeH.toSubtype` discharges it with `Subtype.refl`. The argument
+      derivations are nevertheless retained, at the same cost `1 + Σ ns` as
+      `SubtypeH.adt`, so reflexivity at an ADT is still *not* a one-node axiom.
+      They are taken at `.invariant`, the strongest variance, so that a consumer
+      that has to re-emit the node as a genuine `SubtypeH.adt` — which it can,
+      once a well-formedness hypothesis supplies the declaration — can recover
+      the declared variance at the *same* index through
+      `SubtypeVH.of_invariant`. -/
+  | adtRefl : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
+      {T : String} {αs : List (Option Lifetime)} {τs : List Value} {ns : List Nat},
+      v₀ = .adt T αs τs →
+      v₁ = .adt T αs τs →
+      (hlenn : ns.length = τs.length) →
+      (∀ j (hj : j < τs.length),
+        SubtypeVH D Δ (ns[j]'(by omega)) Γ .invariant τs[j] τs[j]) →
       SubtypeH D Δ (1 + ns.sum) Γ Α v₀ v₁
   /-- Subtype-Cons -/
   | cons : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -204,14 +243,15 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ (1 + m + ns.sum) Γ Α v₀ v₁
   /-- Subtype-Cons-Adt -/
   | consAdt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {T : String} {n : Nat}
+      {T : String} {T_d : TypeDecl} {n : Nat}
       {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value}
       {m : Nat} {ns : List Nat},
       v₀ = .cons T n αs τs υs →
       v₁ = .adt T αs' τs' →
+      D.HasTypeDecl T T_d →
       SubtypeH D Δ m Γ Α (.adt T αs τs) (.adt T αs' τs') →
-      n < (D.lookup T).constructors.length →
-      (D.lookup T).fieldTypes n αs' τs' = τf →
+      n < T_d.constructors.length →
+      T_d.fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
       (hlenn : ns.length = υs.length) →
       (∀ k (hk : k < υs.length),
@@ -219,14 +259,15 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
       SubtypeH D Δ (1 + m + ns.sum) Γ Α v₀ v₁
   /-- Subtype-Adt-Struct -/
   | adtStruct : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {T : String}
+      {T : String} {T_d : TypeDecl}
       {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value}
       {m : Nat} {ns : List Nat},
       v₀ = .adt T αs τs →
       v₁ = .cons T 0 αs' τs' υs →
-      (D.lookup T).constructors.length = 1 →
+      D.HasTypeDecl T T_d →
+      T_d.constructors.length = 1 →
       SubtypeH D Δ m Γ Α (.adt T αs τs) (.adt T αs' τs') →
-      (D.lookup T).fieldTypes 0 αs τs = τf →
+      T_d.fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
       (hlenn : ns.length = τf.length) →
       (∀ k (hk : k < τf.length),
@@ -244,12 +285,19 @@ inductive SubtypeVH (D : DeclCtx) (Δ : TyVarCtx) :
   | contravariant : ∀ {Γ : LftCtx} {τ τ' : Value} {n : Nat},
       SubtypeH D Δ n Γ ∅ τ' τ →
       SubtypeVH D Δ (1 + n) Γ .contravariant τ τ'
-  /-- SubtypeV-Invariant -/
-  | invariant : ∀ {Γ : LftCtx} {τ τ' : Value}
+  /-- SubtypeV-Invariant.
+
+      The variance index is left free: an invariant pair of derivations
+      justifies the comparison at *any* variance (`SubtypeV.of_both`), and
+      keeping that flexibility inside the constructor is what lets
+      `SubtypeVH.of_invariant` re-target a premise without changing its index.
+      `SubtypeH.adtRefl`, whose argument premises are invariant, is what makes
+      that necessary. -/
+  | invariant : ∀ {Γ : LftCtx} {q : Variance} {τ τ' : Value}
       {n n' : Nat},
       SubtypeH D Δ n Γ ∅ τ τ' →
       SubtypeH D Δ n' Γ ∅ τ' τ →
-      SubtypeVH D Δ (1 + n + n') Γ .invariant τ τ'
+      SubtypeVH D Δ (1 + n + n') Γ q τ τ'
 
 end
 
@@ -300,15 +348,16 @@ theorem SubtypeH.toSubtype {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | mutLoanRight he₀ he₁ h hf => exact .mutLoanRight he₀ he₁ h.toSubtype hf
   | mutLoanSame he₀ he₁ h => exact .mutLoanSame he₀ he₁ h.toSubtype
   | shrLoanRight he₀ he₁ h => exact .shrLoanRight he₀ he₁ h.toSubtype
-  | adt he₀ he₁ hlenα hα hlenτ _ hτ =>
-      exact .adt he₀ he₁ hlenα hα hlenτ (fun j hj => (hτ j hj).toSubtypeV)
+  | adt he₀ he₁ hd hlenα hα hlenτ _ hτ =>
+      exact .adt he₀ he₁ hd hlenα hα hlenτ (fun j hj => (hτ j hj).toSubtypeV)
+  | adtRefl he₀ he₁ _ _ => exact .refl (he₀.trans he₁.symm)
   | cons he₀ he₁ hhdr hlenυ _ hs =>
       exact .cons he₀ he₁ hhdr.toSubtype hlenυ (fun k hk => (hs k hk).toSubtype)
-  | consAdt he₀ he₁ hhdr hn hτf hlenυ _ hs =>
-      exact .consAdt he₀ he₁ hhdr.toSubtype hn hτf hlenυ
+  | consAdt he₀ he₁ hd hhdr hn hτf hlenυ _ hs =>
+      exact .consAdt he₀ he₁ hd hhdr.toSubtype hn hτf hlenυ
         (fun k hk => (hs k hk).toSubtype)
-  | adtStruct he₀ he₁ hone hhdr hτf hlenυ _ hs =>
-      exact .adtStruct he₀ he₁ hone hhdr.toSubtype hτf hlenυ
+  | adtStruct he₀ he₁ hd hone hhdr hτf hlenυ _ hs =>
+      exact .adtStruct he₀ he₁ hd hone hhdr.toSubtype hτf hlenυ
         (fun k hk => (hs k hk).toSubtype)
 
 termination_by n
@@ -328,7 +377,7 @@ private theorem SubtypeVH.toSubtypeV {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ
   cases h with
   | covariant h => exact .covariant h.toSubtype
   | contravariant h => exact .contravariant h.toSubtype
-  | invariant h h' => exact .invariant h.toSubtype h'.toSubtype
+  | invariant h h' => exact SubtypeV.of_both h.toSubtype h'.toSubtype
 
 termination_by n
 
@@ -376,17 +425,19 @@ theorem SubtypeH.mono {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
       exact .mutLoanRight he₀ he₁ (h.mono (hΓΓ'.kill _)) (hf.mono hΓΓ')
   | mutLoanSame he₀ he₁ h => exact .mutLoanSame he₀ he₁ (h.mono hΓΓ')
   | shrLoanRight he₀ he₁ h => exact .shrLoanRight he₀ he₁ (h.mono hΓΓ')
-  | adt he₀ he₁ hlenα hα hlenτ hlenn hτ =>
-      exact .adt he₀ he₁ hlenα (fun i hi => LftComp.mono hΓΓ' (hα i hi))
+  | adt he₀ he₁ hd hlenα hα hlenτ hlenn hτ =>
+      exact .adt he₀ he₁ hd hlenα (fun i hi => LftComp.mono hΓΓ' (hα i hi))
         hlenτ hlenn (fun j hj => (hτ j hj).mono hΓΓ')
+  | adtRefl he₀ he₁ hlenn hτ =>
+      exact .adtRefl he₀ he₁ hlenn (fun j hj => (hτ j hj).mono hΓΓ')
   | cons he₀ he₁ hhdr hlenυ hlenn hs =>
       exact .cons he₀ he₁ (hhdr.mono hΓΓ') hlenυ hlenn
         (fun k hk => (hs k hk).mono hΓΓ')
-  | consAdt he₀ he₁ hhdr hn hτf hlenυ hlenn hs =>
-      exact .consAdt he₀ he₁ (hhdr.mono hΓΓ') hn hτf hlenυ hlenn
+  | consAdt he₀ he₁ hd hhdr hn hτf hlenυ hlenn hs =>
+      exact .consAdt he₀ he₁ hd (hhdr.mono hΓΓ') hn hτf hlenυ hlenn
         (fun k hk => (hs k hk).mono hΓΓ')
-  | adtStruct he₀ he₁ hone hhdr hτf hlenυ hlenn hs =>
-      exact .adtStruct he₀ he₁ hone (hhdr.mono hΓΓ') hτf hlenυ hlenn
+  | adtStruct he₀ he₁ hd hone hhdr hτf hlenυ hlenn hs =>
+      exact .adtStruct he₀ he₁ hd hone (hhdr.mono hΓΓ') hτf hlenυ hlenn
         (fun k hk => (hs k hk).mono hΓΓ')
 
 termination_by n
@@ -448,14 +499,15 @@ private theorem Values.exists_natList (k : Nat) (P : Nat → Nat → Prop)
         rw [hget]
         exact hn
 
-/-- A reflexive sized derivation is reflexive at any variance. -/
-private theorem SubtypeVH.of_refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {p : Variance} {τ : Value} {n : Nat} (h : SubtypeH D Δ n Γ ∅ τ τ) :
-    ∃ m, SubtypeVH D Δ m Γ p τ τ := by
-  cases p with
-  | covariant => exact ⟨1 + n, .covariant h⟩
-  | contravariant => exact ⟨1 + n, .contravariant h⟩
-  | invariant => exact ⟨1 + n + n, .invariant h h⟩
+/-- An invariant sized derivation is a derivation at any variance, *at the same
+    index*. This is the whole reason `SubtypeVH-Invariant` leaves its variance
+    free: re-deriving the fact from `SubtypeV.of_both` would rebuild the node
+    and change its size. -/
+theorem SubtypeVH.of_invariant {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {q : Variance} {τ τ' : Value} {n : Nat}
+    (h : SubtypeVH D Δ n Γ .invariant τ τ') : SubtypeVH D Δ n Γ q τ τ' := by
+  cases h with
+  | invariant h h' => exact .invariant h h'
 
 /-- **Reflexivity, expanded to the leaves.**
 
@@ -469,7 +521,9 @@ Confining reflexivity to the leaves is what makes the index meaningful: as an
 axiom, `τ ≤ τ` would cost one node however large `τ` is, so two derivations
 differing only in the types stored inside a `⊥` could have wildly different
 sizes — and `SubtypeH.killRel`, which has to swap exactly those, could not
-preserve the index. -/
+preserve the index. `SubtypeH.adtRefl` respects that: it is reflexivity at an
+ADT node, but it still pays `1 + Σ ns` for the arguments, exactly like
+`SubtypeH.adt`. -/
 private theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     ∀ (v : Value) (Α : LftSet), ∃ n, SubtypeH D Δ n Γ Α v v := by
   intro v
@@ -503,34 +557,31 @@ private theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
       intro Α
       obtain ⟨n, h⟩ := ih Α
       exact ⟨1 + n, .box rfl rfl h⟩
-  | adt T αs τs ih =>
+  | adt _ _ τs ih =>
       intro Α
       obtain ⟨ns, hlen, hs⟩ := Values.exists_natList τs.length
         (fun j n => ∀ (hj : j < τs.length),
-          SubtypeVH D Δ n Γ ((D.lookup T).tyVarVariance j) τs[j] τs[j])
+          SubtypeVH D Δ n Γ .invariant τs[j] τs[j])
         (fun j hj => by
           obtain ⟨n, hn⟩ := ih τs[j] (List.getElem_mem hj) ∅
-          obtain ⟨m, hm⟩ := SubtypeVH.of_refl (p := (D.lookup T).tyVarVariance j) hn
-          exact ⟨m, fun _ => hm⟩)
-      exact ⟨1 + ns.sum, .adt rfl rfl rfl
-        (fun i _ => LftComp.refl' Γ _ αs[i]) rfl hlen (fun j hj => hs j hj hj)⟩
-  | cons T _ αs τs υs ihτ ihυ =>
+          exact ⟨1 + n + n, fun _ => .invariant hn hn⟩)
+      exact ⟨1 + ns.sum, .adtRefl rfl rfl hlen (fun j hj => hs j hj hj)⟩
+  | cons _ _ _ τs υs ihτ ihυ =>
       intro Α
       /- The ADT header premise is built inline: `.adt T αs τs` is not a subterm
-         of the constructor application. -/
+         of the constructor application. Reflexivity at that header is exactly
+         `SubtypeH.adtRefl`, which is why it needs no declaration. -/
       obtain ⟨ms, hlenm, hms⟩ := Values.exists_natList τs.length
         (fun j n => ∀ (hj : j < τs.length),
-          SubtypeVH D Δ n Γ ((D.lookup T).tyVarVariance j) τs[j] τs[j])
+          SubtypeVH D Δ n Γ .invariant τs[j] τs[j])
         (fun j hj => by
           obtain ⟨n, hn⟩ := ihτ τs[j] (List.getElem_mem hj) ∅
-          obtain ⟨m, hm⟩ := SubtypeVH.of_refl (p := (D.lookup T).tyVarVariance j) hn
-          exact ⟨m, fun _ => hm⟩)
+          exact ⟨1 + n + n, fun _ => .invariant hn hn⟩)
       obtain ⟨ns, hlen, hs⟩ := Values.exists_natList υs.length
         (fun k n => ∀ (hk : k < υs.length), SubtypeH D Δ n Γ Α υs[k] υs[k])
         (fun k hk => (ihυ υs[k] (List.getElem_mem hk) Α).imp (fun _ h _ => h))
       exact ⟨1 + (1 + ms.sum) + ns.sum, .cons rfl rfl
-        (.adt rfl rfl rfl (fun i _ => LftComp.refl' Γ _ αs[i]) rfl hlenm
-          (fun j hj => hms j hj hj))
+        (.adtRefl rfl rfl hlenm (fun j hj => hms j hj hj))
         rfl hlen (fun k hk => hs k hk hk)⟩
   | bot _ _ =>
       /- `Subtype-Bot` at a bottom source: the payload is only ever seen through
@@ -628,15 +679,15 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨n, hn⟩ := ih
       exact ⟨_, .shrLoanRight he₀ he₁ hn⟩
   case adt =>
-      intro Γ _ _ _ T αs αs' τs τs' he₀ he₁ hlenα hα hlenτ _ ih
+      intro Γ _ _ _ T T_d αs αs' τs τs' he₀ he₁ hd hlenα hα hlenτ _ ih
       obtain ⟨ns, hlenn, hns⟩ :=
         Values.exists_natList τs.length
           (fun j n => ∀ (hj : j < τs.length),
-            SubtypeVH D Δ n Γ ((D.lookup T).tyVarVariance j) τs[j] τs'[j])
+            SubtypeVH D Δ n Γ (T_d.tyVarVariance j) τs[j] τs'[j])
           (fun j hj => by
             obtain ⟨n, hn⟩ := ih j hj
             exact ⟨n, fun _ => hn⟩)
-      exact ⟨_, .adt he₀ he₁ hlenα hα hlenτ hlenn (fun j hj => hns j hj hj)⟩
+      exact ⟨_, .adt he₀ he₁ hd hlenα hα hlenτ hlenn (fun j hj => hns j hj hj)⟩
   case cons =>
       intro Γ Α _ _ _ _ _ _ _ _ υs υs' he₀ he₁ _ hlenυ _ ihhdr ih
       obtain ⟨m, hm⟩ := ihhdr
@@ -649,7 +700,7 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             exact ⟨n, fun _ => hn⟩)
       exact ⟨_, .cons he₀ he₁ hm hlenυ hlenn (fun k hk => hns k hk hk)⟩
   case consAdt =>
-      intro Γ Α _ _ _ _ _ _ _ _ υs τf he₀ he₁ _ hn hτf hlenυ _ ihhdr ih
+      intro Γ Α _ _ _ _ _ _ _ _ _ υs τf he₀ he₁ hd _ hn hτf hlenυ _ ihhdr ih
       obtain ⟨m, hm⟩ := ihhdr
       obtain ⟨ns, hlenn, hns⟩ :=
         Values.exists_natList υs.length
@@ -658,10 +709,10 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           (fun k hk => by
             obtain ⟨n, hn⟩ := ih k hk
             exact ⟨n, fun _ _ => hn⟩)
-      exact ⟨_, .consAdt he₀ he₁ hm hn hτf hlenυ hlenn
+      exact ⟨_, .consAdt he₀ he₁ hd hm hn hτf hlenυ hlenn
         (fun k hk => hns k hk hk (by omega))⟩
   case adtStruct =>
-      intro Γ Α _ _ _ _ _ _ _ υs τf he₀ he₁ hone _ hτf hlenυ _ ihhdr ih
+      intro Γ Α _ _ _ _ _ _ _ _ υs τf he₀ he₁ hd hone _ hτf hlenυ _ ihhdr ih
       obtain ⟨m, hm⟩ := ihhdr
       obtain ⟨ns, hlenn, hns⟩ :=
         Values.exists_natList τf.length
@@ -670,7 +721,7 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           (fun k hk => by
             obtain ⟨n, hn⟩ := ih k hk
             exact ⟨n, fun _ => hn⟩)
-      exact ⟨_, .adtStruct he₀ he₁ hone hm hτf hlenυ hlenn
+      exact ⟨_, .adtStruct he₀ he₁ hd hone hm hτf hlenυ hlenn
         (fun k hk => hns k hk hk)⟩
   case covariant =>
       intro _ _ _ _ ih

@@ -439,10 +439,10 @@ private theorem BC.Compat.substLifetimes
       exact .adt rfl rfl (by simpa) (by simpa) (fun j hj => by
         have harg := ih j (by simpa using hj)
         simpa only [List.getElem_map] using harg)
-  | consAdt h₀ h₁ hadt hn hτf hlenυ hfields ihadt ihfields =>
+  | consAdt h₀ h₁ hd hadt hn hτf hlenυ hfields ihadt ihfields =>
       subst_vars
       simp only [BC.Value.substLifetimes] at ihadt ⊢
-      exact .consAdt rfl rfl ihadt hn
+      exact .consAdt rfl rfl hd ihadt hn
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) rfl)
         (by simpa) (fun k hk => by
           have hfield := ihfields k (by simpa using hk)
@@ -515,36 +515,37 @@ private theorem BC.Value.WellFormed.substLifetimes {Δ : BC.TyVarCtx}
             exact ih h (by
               simp only [BC.Value.bot.sizeOf_spec] at hsize; omega)
         | adt T αs τs =>
-            obtain ⟨⟨hmem, hlenα, hlenτ⟩, hargs⟩ :=
+            obtain ⟨⟨T_d, hd, hlenα, hlenτ⟩, hargs⟩ :=
               BC.Value.WellFormed.adt_iff.mp h
             simp only [BC.Value.substLifetimes]
             refine BC.Value.WellFormed.adt_iff.mpr
-              ⟨⟨hmem, by simpa using hlenα, by simpa using hlenτ⟩, ?_⟩
+              ⟨⟨T_d, hd, by simpa using hlenα, by simpa using hlenτ⟩, ?_⟩
             exact listKey τs hargs (by
               simp only [BC.Value.adt.sizeOf_spec] at hsize; omega)
         | cons T m αs τs υs =>
-            obtain ⟨hadt, ⟨hm, hlenf, hcompat⟩, hυs⟩ :=
+            obtain ⟨hadt, ⟨T_d, hd, hm, hlenf, hcompat⟩, hυs⟩ :=
               BC.Value.WellFormed.cons_iff.mp h
-            obtain ⟨⟨hmem, hlenα, hlenτ⟩, hargs⟩ :=
+            obtain ⟨⟨T_d', hd', hlenα, hlenτ⟩, hargs⟩ :=
               BC.Value.WellFormed.adt_iff.mp hadt
+            obtain rfl := hd.unique hd'
             have hfields :
-                (D.lookup T).fieldTypes m
+                T_d.fieldTypes m
                     (αs.map (fun α => α.map σ))
                     (τs.map (BC.Value.substLifetimes σ)) =
-                  ((D.lookup T).fieldTypes m αs τs).map
+                  (T_d.fieldTypes m αs τs).map
                     (BC.Value.substLifetimes σ) :=
               BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) rfl
             simp only [BC.Value.substLifetimes]
             refine BC.Value.WellFormed.cons_iff.mpr
               ⟨BC.Value.WellFormed.adt_iff.mpr
-                  ⟨⟨hmem, by simpa using hlenα, by simpa using hlenτ⟩,
+                  ⟨⟨T_d, hd, by simpa using hlenα, by simpa using hlenτ⟩,
                     listKey τs hargs (by
                       simp only [BC.Value.cons.sizeOf_spec] at hsize
                       omega)⟩,
-                ⟨hm, ?_, ?_⟩, ?_⟩
+                ⟨T_d, hd, hm, ?_, ?_⟩, ?_⟩
             · rw [hfields]; simpa using hlenf
             · intro k hk hk'
-              have hkk : k < ((D.lookup T).fieldTypes m αs τs).length := by
+              have hkk : k < (T_d.fieldTypes m αs τs).length := by
                 have := hfields ▸ hk
                 simpa using this
               have hkυ : k < υs.length := by simpa using hk'
@@ -636,10 +637,10 @@ private theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
       subst_vars
       simp only [BC.Value.substLifetimes]
       exact .shrLoanRight rfl rfl ih
-  | adt h₀ h₁ hlenα hlfts hlenτ _ ih =>
+  | adt h₀ h₁ hd hlenα hlfts hlenτ _ ih =>
       subst_vars
       simp only [BC.Value.substLifetimes]
-      refine .adt rfl rfl (by simpa)
+      refine .adt rfl rfl hd (by simpa)
         (fun i hi => ?_) (by simpa) (fun j hj => ?_)
       · have hlft := hlfts i (by simpa using hi)
         simpa only [List.getElem_map] using
@@ -653,19 +654,19 @@ private theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
       · simpa only [BC.Value.substLifetimes] using ihadt
       · have hfield := ihυ k (by simpa using hk)
         simpa only [List.getElem_map] using hfield
-  | consAdt h₀ h₁ _ hn hfields hlenυ hsubs ihadt ihυ =>
+  | consAdt h₀ h₁ hd _ hn hfields hlenυ hsubs ihadt ihυ =>
       subst h₀; subst h₁
       simp only [BC.Value.substLifetimes]
-      refine .consAdt rfl rfl ?_ hn
+      refine .consAdt rfl rfl hd ?_ hn
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · simpa only [BC.Value.substLifetimes] using ihadt
       · have hfield := ihυ k (by simpa using hk)
         simpa only [List.getElem_map] using hfield
-  | adtStruct h₀ h₁ hone _ hfields hlenυ hsubs ihadt ihυ =>
+  | adtStruct h₀ h₁ hd hone _ hfields hlenυ hsubs ihadt ihυ =>
       subst h₀; subst h₁
       simp only [BC.Value.substLifetimes]
-      refine .adtStruct rfl rfl hone ?_
+      refine .adtStruct rfl rfl hd hone ?_
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · simpa only [BC.Value.substLifetimes] using ihadt
@@ -690,8 +691,8 @@ private theorem BC.AdtLftForgettable.substLifetimes
     (h : BC.AdtLftForgettable D Γ T αs) :
     BC.AdtLftForgettable D (BC.LftCtx.substLifetimesTight σ Γ) T
       (αs.map (fun α => α.map σ)) := by
-  obtain ⟨αs', hlen, hcomp, hcons⟩ := h
-  refine ⟨αs'.map (fun α => α.map σ), by simpa only [List.length_map],
+  obtain ⟨T_d, hd, αs', hlen, hcomp, hcons⟩ := h
+  refine ⟨T_d, hd, αs'.map (fun α => α.map σ), by simpa only [List.length_map],
     fun i hi => ?_, fun c hc => ?_⟩
   · simp only [List.length_map] at hi
     simpa only [List.getElem_map] using
@@ -862,11 +863,11 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
       exact .shrLoanRight rfl rfl ih
   case adt =>
       intros
-      rename_i h₀ h₁ hlenα hlfts hlenτ _ ih
+      rename_i h₀ h₁ hd hlenα hlfts hlenτ _ ih
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes]
-      refine .adt rfl rfl (by simpa)
+      refine .adt rfl rfl hd (by simpa)
         (fun i hi => ?_) (by simpa) (fun j hj => ?_)
       · have hlft := hlfts i (by simpa using hi)
         simpa only [List.getElem_map] using
@@ -885,11 +886,11 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
         simpa only [List.getElem_map] using hfield
   case consAdt =>
       intros
-      rename_i h₀ h₁ _ hn hfields hlenυ _ ihadt ihυ
+      rename_i h₀ h₁ hd _ hn hfields hlenυ _ ihadt ihυ
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes]
-      refine .consAdt rfl rfl ?_ hn
+      refine .consAdt rfl rfl hd ?_ hn
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · simpa only [BC.Value.substLifetimes] using ihadt
@@ -897,11 +898,11 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
         simpa only [List.getElem_map] using hfield
   case adtStruct =>
       intros
-      rename_i h₀ h₁ hone _ hfields hlenυ _ ihadt ihυ
+      rename_i h₀ h₁ hd hone _ hfields hlenυ _ ihadt ihυ
       subst h₀
       subst h₁
       simp only [BC.Value.substLifetimes]
-      refine .adtStruct rfl rfl hone ?_
+      refine .adtStruct rfl rfl hd hone ?_
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hfields)
         (by simpa) (fun k hk => ?_)
       · simpa only [BC.Value.substLifetimes] using ihadt
@@ -982,10 +983,10 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
             BC.LftLe.substLifetimesTight σ hle⟩)
   case fadt =>
       intros
-      rename_i hτ hlenα hlenτ hforget hCinside hlft _ ih
+      rename_i hτ hd hlenα hlenτ hforget hCinside hlft _ ih
       subst hτ
       simp only [BC.Value.substLifetimes]
-      refine .adt rfl (by simpa only [List.length_map] using hlenα)
+      refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
         (by simpa only [List.length_map] using hlenτ) hforget hCinside
         (BC.AdtLftForgettable.substLifetimes σ hlft)
         (fun j hj inside_j hC => ?_)
@@ -994,20 +995,20 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
       simpa only [List.getElem_map] using harg
   case fstruct =>
       intros
-      rename_i hτ hlenα hlenτ hone hτf _ ih
+      rename_i hτ hd hlenα hlenτ hone hτf _ ih
       subst hτ
       simp only [BC.Value.substLifetimes]
-      refine .struct rfl (by simpa only [List.length_map] using hlenα)
+      refine .struct rfl hd (by simpa only [List.length_map] using hlenα)
         (by simpa only [List.length_map] using hlenτ) hone
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hτf) (fun k hk => ?_)
       have hfield := ih k (by simpa using hk)
       simpa only [List.getElem_map] using hfield
   case fcons =>
       intros
-      rename_i hτ hlenα hlenτ hn hlenυ _ ih
+      rename_i hτ hd hlenα hlenτ hn hlenυ _ ih
       subst hτ
       simp only [BC.Value.substLifetimes]
-      refine .cons rfl (by simpa only [List.length_map] using hlenα)
+      refine .cons rfl hd (by simpa only [List.length_map] using hlenα)
         (by simpa only [List.length_map] using hlenτ) hn
         (by simpa only [List.length_map] using hlenυ) (fun k hk => ?_)
       have hfield := ih k (by simpa using hk)
@@ -1118,10 +1119,10 @@ private theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
             BC.LftLe.substLifetimesTight σ hle⟩)
   case fadt =>
       intros
-      rename_i hτ hlenα hlenτ hforget hCinside hlft _ ih
+      rename_i hτ hd hlenα hlenτ hforget hCinside hlft _ ih
       subst hτ
       simp only [BC.Value.substLifetimes]
-      refine .adt rfl (by simpa only [List.length_map] using hlenα)
+      refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
         (by simpa only [List.length_map] using hlenτ) hforget hCinside
         (BC.AdtLftForgettable.substLifetimes σ hlft)
         (fun j hj inside_j hC => ?_)
@@ -1130,20 +1131,20 @@ private theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
       simpa only [List.getElem_map] using harg
   case fstruct =>
       intros
-      rename_i hτ hlenα hlenτ hone hτf _ ih
+      rename_i hτ hd hlenα hlenτ hone hτf _ ih
       subst hτ
       simp only [BC.Value.substLifetimes]
-      refine .struct rfl (by simpa only [List.length_map] using hlenα)
+      refine .struct rfl hd (by simpa only [List.length_map] using hlenα)
         (by simpa only [List.length_map] using hlenτ) hone
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) hτf) (fun k hk => ?_)
       have hfield := ih k (by simpa using hk)
       simpa only [List.getElem_map] using hfield
   case fcons =>
       intros
-      rename_i hτ hlenα hlenτ hn hlenυ _ ih
+      rename_i hτ hd hlenα hlenτ hn hlenυ _ ih
       subst hτ
       simp only [BC.Value.substLifetimes]
-      refine .cons rfl (by simpa only [List.length_map] using hlenα)
+      refine .cons rfl hd (by simpa only [List.length_map] using hlenα)
         (by simpa only [List.length_map] using hlenτ) hn
         (by simpa only [List.length_map] using hlenυ) (fun k hk => ?_)
       have hfield := ih k (by simpa using hk)
@@ -1338,11 +1339,11 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     simp only [Value.substLifetimes]
     exact .box rfl ih
   case adt =>
-    intro Α inside v T n? m cns αs τs vs
-      hv hlenα hlenτ hidx hm hlenvs hclause hfields ih
+    intro Α inside v T T_d n? m cns αs τs vs
+      hv hd hlenα hlenτ hidx hm hlenvs hclause hfields ih
     subst hv
     simp only [Value.substLifetimes]
-    refine .adt rfl (by simpa using hlenα) (by simpa using hlenτ) hidx hm
+    refine .adt rfl hd (by simpa using hlenα) (by simpa using hlenτ) hidx hm
       (by simpa using hlenvs)
       (fun hc => ?_) (fun k hk => by
       have hs := ih k (by simpa using hk)
@@ -1788,11 +1789,13 @@ private theorem BC.Value.AllFrozen.substEquiv {Δ : TyVarCtx}
         .bot rfl rfl (.bot rfl hc),
         .bot rfl rfl (.bot rfl hc.symm)⟩
   | adt T αs τs ihs =>
-      -- `Subtype-Adt` does not carry the declared arities (`𝒟[T]` is a
-      -- total lookup), so the frozen lifetime arguments — which `σ` fixes —
-      -- and the induction hypotheses on the type arguments are enough.
+      -- `Subtype-Adt` does not carry the declared arities, so beyond the
+      -- declaration lookup — which the value's own well-formedness supplies —
+      -- the frozen lifetime arguments (which `σ` fixes) and the induction
+      -- hypotheses on the type arguments are enough.
       simp only [BC.Value.AllFrozen] at hfrozen
       simp only [BC.Value.substLifetimes]
+      obtain ⟨T_d, hd, -, -⟩ := (BC.Value.WellFormed.adt_iff.mp hwf).1
       have hαs : αs.map (fun α => α.map σ) = αs := by
         apply List.ext_getElem
         · simp
@@ -1816,13 +1819,13 @@ private theorem BC.Value.AllFrozen.substEquiv {Δ : TyVarCtx}
             (hfrozen.2 τs[j] (List.getElem_mem hj))
             ((BC.Value.WellFormed.adt_iff.mp hwf).2 τs[j]
               (List.getElem_mem hj))
-      refine ⟨.adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self)
+      refine ⟨.adt rfl rfl hd rfl (fun i _ => BC.LftComp.refl_self)
           hlen (fun j hj => ?_),
-        .adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self)
+        .adt rfl rfl hd rfl (fun i _ => BC.LftComp.refl_self)
           hlen.symm (fun j hj => ?_),
-        .adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self)
+        .adt rfl rfl hd rfl (fun i _ => BC.LftComp.refl_self)
           hlen (fun j hj => ?_),
-        .adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self)
+        .adt rfl rfl hd rfl (fun i _ => BC.LftComp.refl_self)
           hlen.symm (fun j hj => ?_)⟩
       · have hj' : j < τs.length := by simpa using hj
         simpa only [List.getElem_map] using
@@ -1839,6 +1842,9 @@ private theorem BC.Value.AllFrozen.substEquiv {Δ : TyVarCtx}
       -- compares the fields pointwise; the induction hypotheses supply both.
       simp only [BC.Value.AllFrozen] at hfrozen
       simp only [BC.Value.substLifetimes]
+      obtain ⟨T_d, hd, -, -⟩ :=
+        (BC.Value.WellFormed.adt_iff.mp
+          (BC.Value.WellFormed.cons_iff.mp hwf).1).1
       have hαs : αs.map (fun α => α.map σ) = αs := by
         apply List.ext_getElem
         · simp
@@ -1863,27 +1869,27 @@ private theorem BC.Value.AllFrozen.substEquiv {Δ : TyVarCtx}
             (List.getElem_mem hk))
       have hadtFwd : BC.Subtype D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ) ∅
           (.adt T αs (τs.map (BC.Value.substLifetimes σ))) (.adt T αs τs) :=
-        .adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self) hlenτ
+        .adt rfl rfl hd rfl (fun i _ => BC.LftComp.refl_self) hlenτ
           (fun j hj => by
             have hj' : j < τs.length := by simpa using hj
             simpa only [List.getElem_map] using
               BC.SubtypeV.of_both (hargτ j hj').1 (hargτ j hj').2.1)
       have hadtBwd : BC.Subtype D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ) ∅
           (.adt T αs τs) (.adt T αs (τs.map (BC.Value.substLifetimes σ))) :=
-        .adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self) hlenτ.symm
+        .adt rfl rfl hd rfl (fun i _ => BC.LftComp.refl_self) hlenτ.symm
           (fun j hj => by
             simpa only [List.getElem_map] using
               BC.SubtypeV.of_both (hargτ j hj).2.1 (hargτ j hj).1)
       have hsadtFwd : BC.SharedSubtype D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ)
           (.adt T αs (τs.map (BC.Value.substLifetimes σ))) (.adt T αs τs) :=
-        .adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self) hlenτ
+        .adt rfl rfl hd rfl (fun i _ => BC.LftComp.refl_self) hlenτ
           (fun j hj => by
             have hj' : j < τs.length := by simpa using hj
             simpa only [List.getElem_map] using
               BC.SharedSubtypeV.of_both (hargτ j hj').2.2.1 (hargτ j hj').2.2.2)
       have hsadtBwd : BC.SharedSubtype D Δ.toBC (BC.LftCtx.substLifetimesTight σ Γ)
           (.adt T αs τs) (.adt T αs (τs.map (BC.Value.substLifetimes σ))) :=
-        .adt rfl rfl rfl (fun i _ => BC.LftComp.refl_self) hlenτ.symm
+        .adt rfl rfl hd rfl (fun i _ => BC.LftComp.refl_self) hlenτ.symm
           (fun j hj => by
             simpa only [List.getElem_map] using
               BC.SharedSubtypeV.of_both (hargτ j hj).2.2.2 (hargτ j hj).2.2.1)
@@ -2129,7 +2135,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
                   BC.Value.WellFormed.substLifetimes σ h.2.2.2⟩
         | adt T n? cns αs τs vs =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
-            obtain ⟨⟨hlookup, hlenα, hlenτ, nn, hnn, hnlt, hf⟩,
+            obtain ⟨⟨T_d, hd, hlenα, hlenτ, nn, hnn, hnlt, hf⟩,
               hvals⟩ := h
             have hvalues : ∀ vs : List Value,
                 Values.WellFormed D Δ Γ Α vs allowDead → sizeOf vs < n →
@@ -2143,7 +2149,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
                   intro hall hsizeList
                   exact ⟨ih w Α _ (by simp at hsizeList; omega) hall.1,
                     ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
-            refine ⟨⟨hlookup, by simpa using hlenα,
+            refine ⟨⟨T_d, hd, by simpa using hlenα,
               by simpa using hlenτ, nn, hnn, hnlt, ?_⟩,
               hvalues vs hvals.1 (by simp at hsize ⊢; omega),
               by
@@ -2151,10 +2157,10 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
                   BC.Value.WellFormed.substLifetimes σ hvals.2⟩
             · intro τf₂ hτf₂
               have hcomm := BC.TypeDecl.fieldTypes_substLifetimes
-                (T_d := D.lookup T) (n := nn) (αs := αs) (τs := τs)
+                (T_d := T_d) (n := nn) (αs := αs) (τs := τs)
                 (σ := σ) rfl
               obtain ⟨hlenvs, hcompat, htyped⟩ :=
-                hf ((D.lookup T).fieldTypes nn αs τs) rfl
+                hf (T_d.fieldTypes nn αs τs) rfl
               subst hτf₂
               rw [hcomm]
               refine ⟨by simpa using hlenvs, ?_, ?_⟩
@@ -2344,7 +2350,7 @@ private theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
       exact .shrBorrowDeadRight rfl
         (BC.LftDead.substLifetimesTight σ hdead)
         hc'
-  | adt hv hτ hcompat hidx hm hfield hlen _ ih =>
+  | adt hv hτ hd hcompat hidx hm hfield hlen _ ih =>
       subst hv
       subst hτ
       subst hfield
@@ -2354,7 +2360,7 @@ private theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
       /- `SharedSubtype-Adt`'s header premise is a context-free `BC.Compat`,
          and substituting the lifetimes of the target arguments substitutes them
          in the declared field types (`fieldTypes_substLifetimes`). -/
-      refine .adt rfl rfl hcompat' hidx hm
+      refine .adt rfl rfl hd hcompat' hidx hm
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) rfl)
         (by simpa using hlen) (fun k hk hk' => ?_)
       have hf := ih k (by simpa using hk) (by simpa using hk')

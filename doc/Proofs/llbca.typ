@@ -1094,17 +1094,18 @@ no rule looks up a matching loan.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-Adt],
+      $#dlookup($cal(D)$, $Tau$) = T_d$,
       $#jcompat($cal(D)$,
         $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$,
         $#tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$)$,
       $n^? = #psome($m$) quad
-        m < #dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length")$,
-      $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha'^?_i,
-        #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau'_j}$,
+        m < #dfield($T_d$, "constructors").#kw("length")$,
+      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
+        #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
       $#ov($upsilon$).#kw("length") =
-        #dcons(dlookup($cal(D)$, $Tau$), $m$).#kw("fields").#kw("length")$,
+        #dcons($T_d$, $m$).#kw("fields").#kw("length")$,
       $forall k. quad #jshared_type($cal(D)$, $Delta$, $Gamma$, $upsilon_k$,
-        tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $m$, $k$)))$,
+        tsubst($sigma$, dconsfield($T_d$, $m$, $k$)))$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
         avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
         $#tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$)$,
@@ -1397,15 +1398,16 @@ $
         $Lambda union loansOf({upsilon_j | j != k})
           union loansOf({upsilon'_j | j < k})$,
         $upsilon_k$, $upsilon'_k$)$,
-      $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha'^?_i,
-        #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau'_j}$,
       $#kw("cons")' arrow.r.double exists m. quad n^? = #kw("some") m$,
       $forall m. quad not #kw("cons")' arrow.r.double
        n^? = #kw("some") m arrow.r.double
-       (m < #dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length")
-       and forall k. quad
-        #phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $upsilon'_k$,
-          tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $m$, $k$))))$,
+       (exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d
+       and m < #dfield($T_d$, "constructors").#kw("length") and \
+       quad #kw("let") thin sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
+         #dat($T_d$, "typeVars", $j$) |-> tau'_j} thin #kw("in") \
+       quad forall k. quad
+         #phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $upsilon'_k$,
+           tsubst($sigma$, dconsfield($T_d$, $m$, $k$))))$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
         avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
         avadt($Tau$, $n^?$, $#kw("cons")'$, $#ov($alpha'^?$)$, $#ov($tau'$)$,
@@ -1539,12 +1541,13 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Forgettable-Adt],
-      $#dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length")
-        quad #dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
+      $#dlookup($cal(D)$, $Tau$) = T_d$,
+      $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length")
+        quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
       $n^? = #psome($m$) quad
-        m < #dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length") quad
+        m < #dfield($T_d$, "constructors").#kw("length") quad
         #ov($upsilon$).#kw("length") =
-          #dcons(dlookup($cal(D)$, $Tau$), $m$).#kw("fields").#kw("length")$,
+          #dcons($T_d$, $m$).#kw("fields").#kw("length")$,
       $not #kw("cons") arrow.r.double
         #jforgetbc($cal(D)$, $Delta_"BC"$, $Gamma$, $Alpha$, $#kw("inside")$,
           $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
@@ -1845,17 +1848,17 @@ takes the environment $Omega$ as an argument.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Op-Cons],
-      $Omega = Omega_0 quad #dmem($cal(D)$, $Tau$)
-        quad n < #dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length")$,
-      $#dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha$).#kw("length")
-        quad #dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
+      $Omega = Omega_0 quad #dlookup($cal(D)$, $Tau$) = T_d
+        quad n < #dfield($T_d$, "constructors").#kw("length")$,
+      $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha$).#kw("length")
+        quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
       $forall i. quad #jlftlive($Gamma$, $alpha_i$)$,
       $forall j. quad #jallvalid($Gamma$, $tau_j$)$,
       $forall j. #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
-      $sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha_i,
-        #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau_j}$,
+      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha_i,
+        #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
       $forall k. quad cal(D) tack.r upsilon_k ~
-        #tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $n$, $k$))$,
+        #tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$,
       $forall k. quad #jeval($cal(D)$, $Delta$, $Gamma$,
         $(\_ |-> upsilon_(k-1), ..., \_ |-> upsilon_1, Omega_(k-1))$,
         $o p_k$, $upsilon_k$,

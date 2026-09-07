@@ -79,21 +79,22 @@ private theorem Values.isMoveable_get {D : DeclCtx} {Δ : TyVarCtx} :
 /-- **Every declared field type of a moveable folded ADT is moveable** (non-relaxed
     analogue of the deleted `TypeDecl.fieldTypes_isMoveableD`). -/
 private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
-    {Δ : TyVarCtx} {T : String} {αs : List (Option Lifetime)}
-    {τs : List Value} (hmem : D.Mem T)
-    (hlen : τs.length = (D.lookup T).typeVars.length)
+    {Δ : TyVarCtx} {T : String} {T_d : TypeDecl} {αs : List (Option Lifetime)}
+    {τs : List Value} (hd : D.HasTypeDecl T T_d)
+    (hlen : τs.length = T_d.typeVars.length)
     (hmv : Value.isMoveable D Δ (.adt T αs τs))
-    (n : Nat) {σ : Value} (hσ : σ ∈ (D.lookup T).fieldTypes n αs τs) :
+    (n : Nat) {σ : Value} (hσ : σ ∈ T_d.fieldTypes n αs τs) :
     σ.isMoveable D Δ := by
-  obtain ⟨C, hmove, hsel⟩ := hmv
+  obtain ⟨T_dm, C, hdm, hmove, hsel⟩ := hmv
+  rw [hdm.unique hd] at hmove
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hσ
-  have hwfT := hD.1 T hmem
-  have hctor : (D.lookup T).ctor n ∈ (D.lookup T).constructors := by
+  have hwfT := hD.1 T T_d hd
+  have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hf ⊢
-    cases hn : (D.lookup T).constructors[n]? with
+    cases hn : T_d.constructors[n]? with
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
-  have hdecl : f.isMoveable D (D.lookup T).tyVarCtx :=
+  have hdecl : f.isMoveable D T_d.tyVarCtx :=
     hwfT.2.2.2.1.1 C hmove _ hctor f hf
   refine Value.isMoveable_substDecl hlen ?_ f hdecl
   intro j hj hjmove hj'
@@ -117,7 +118,7 @@ private theorem Forgettable.cons_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     (h : Forgettable D Δ Γ Α ins (.cons T n αs τs υs)) :
     ∀ k (hk : k < υs.length), Forgettable D Δ Γ Α ins υs[k] := by
   cases h with
-  | cons hv _ _ _ _ hfields =>
+  | cons hv _ _ _ _ _ hfields =>
       injection hv with hT hn hαs hτs hυ
       subst hT; subst hn; subst hαs; subst hτs; subst hυ
       exact hfields
@@ -406,7 +407,7 @@ private theorem SubtypeTF.adt_lenτ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | refl he =>
       injection he with _ _ hτ
       rw [hτ]
-  | adt he₀ he₁ _ _ hlenτ _ =>
+  | adt he₀ he₁ _ _ _ hlenτ _ =>
       injection he₀ with _ _ hτ₀
       injection he₁ with _ _ hτ₁
       subst hτ₀; subst hτ₁
@@ -428,8 +429,8 @@ private theorem SubtypeTF.adt_lenτ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {T : String} {n : Nat}
     {βs : List (Option Lifetime)} {τs' : List Value} {μs : List Value}
-    {τ₀ : Value} (hmem : D.Mem T)
-    (hlenτ : τs'.length = (D.lookup T).typeVars.length)
+    {τ₀ : Value} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d)
+    (hlenτ : τs'.length = T_d.typeVars.length)
     (h : SubtypeTF D Δ Γ Α (.cons T n βs τs' μs) τ₀) (hmv : τ₀.isMoveable D Δ) :
     ∀ k (hk : k < μs.length),
       (∃ ρ, Subtype D Δ Γ Α μs[k] ρ ∧ ρ.isMoveable D Δ) ∨
@@ -464,12 +465,14 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
             exact fun k hk =>
               Or.inl ⟨_, (hfields k hk).toSubtype,
                 Values.isMoveable_get hmv k (by omega)⟩
-        | consAdt he₀ he₁ hheader hn hfeq hlenυ hfields =>
+        | consAdt he₀ he₁ hdg hheader hn hfeq hlenυ hfields =>
             injection he₀ with hT hn' hβ hτ heμ
-            subst hT; subst hn'; subst hβ; subst hτ; subst heμ; subst he₁; subst hfeq
+            subst hT; subst hn'; subst hβ; subst hτ; subst heμ; subst he₁
+            obtain rfl := hd.unique hdg
+            subst hfeq
             have hlenτ' := hheader.adt_lenτ
             refine fun k hk => Or.inl ⟨_, (hfields k hk).toSubtype, ?_⟩
-            exact TypeDecl.fieldTypes_isMoveable hD hmem
+            exact TypeDecl.fieldTypes_isMoveable hD hd
               (hlenτ'.symm.trans hlenτ) hmv n (List.getElem_mem (by omega))
         | mutLoanRight he heτ hsub _ =>
             subst he; subst heτ

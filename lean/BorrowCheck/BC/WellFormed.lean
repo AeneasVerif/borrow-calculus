@@ -33,16 +33,17 @@ def Value.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
   | .shrLoan _ τ => τ.WellFormed D Δ
   | .box τ => τ.WellFormed D Δ
   | .adt T αs τs =>
-      (D.Mem T ∧
-        (D.lookup T).lifetimes.length = αs.length ∧
-        (D.lookup T).typeVars.length = τs.length) ∧
+      (∃ T_d, D.HasTypeDecl T T_d ∧
+        T_d.lifetimes.length = αs.length ∧
+        T_d.typeVars.length = τs.length) ∧
       ∀ τ ∈ τs, τ.WellFormed D Δ
   | .cons T n αs τs υs =>
       (Value.adt T αs τs).WellFormed D Δ ∧
-      (n < (D.lookup T).constructors.length ∧
-        ((D.lookup T).fieldTypes n αs τs).length = υs.length ∧
-        ∀ k (hk : k < ((D.lookup T).fieldTypes n αs τs).length) (hk' : k < υs.length),
-          Compat D ((D.lookup T).fieldTypes n αs τs)[k] υs[k]) ∧
+      (∃ T_d, D.HasTypeDecl T T_d ∧
+        n < T_d.constructors.length ∧
+        (T_d.fieldTypes n αs τs).length = υs.length ∧
+        ∀ k (hk : k < (T_d.fieldTypes n αs τs).length) (hk' : k < υs.length),
+          Compat D (T_d.fieldTypes n αs τs)[k] υs[k]) ∧
       (∀ υ ∈ υs, υ.WellFormed D Δ)
   | .bot τ => τ.WellFormed D Δ
   termination_by τ => sizeOf τ

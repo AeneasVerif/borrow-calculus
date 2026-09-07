@@ -386,7 +386,7 @@ private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       simp only [Value.adtArity] at hx
       exact ih x hx
   case adt =>
-      intro _ _ _ _ _ _ _ _ _ he₀ he₁ hlenα _ hlenτ _ _ x hx
+      intro _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ hlenα _ hlenτ _ _ x hx
       subst he₀; subst he₁
       simp only [Value.adtArity] at hx ⊢
       rw [hlenα, hlenτ]
@@ -396,11 +396,11 @@ private theorem Subtype.adtArity_target {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       subst he₀; subst he₁
       exact ihhdr x hx
   case consAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ ihhdr _ x hx
+      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ ihhdr _ x hx
       subst he₀; subst he₁
       exact ihhdr x hx
   case adtStruct =>
-      intro _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ ihhdr _ x hx
+      intro _ _ _ _ _ _ _ _ _ _ _ _ he₀ he₁ _ _ _ _ _ _ ihhdr _ x hx
       subst he₀; subst he₁
       exact ihhdr x hx
   case covariant | contravariant | invariant => intros; trivial
@@ -435,7 +435,7 @@ private theorem SharedSubtype.adt_arity {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       injection heq with hT hα hτ
       subst hT; subst hα; subst hτ
       exact ⟨rfl, rfl, rfl⟩
-  | adt hv hv' hlenα hlft hlenτ hargs =>
+  | adt hv hv' _ hlenα hlft hlenτ hargs =>
       injection hv with hT hα hτ
       injection hv' with hT' hα' hτ'
       subst_vars
@@ -472,7 +472,7 @@ theorem Compat.toShape {D : DeclCtx} {v₀ v₁ : Value} (h : Compat D v₀ v₁
       · simpa using hlen
       · intro j hj hj'
         simpa only [List.getElem_map] using ih j (by simpa using hj)
-  | consAdt he0 he1 _ _ _ _ _ ihAdt _ =>
+  | consAdt he0 he1 _ _ _ _ _ _ ihAdt _ =>
       subst he0
       subst he1
       -- `Value.shape` sends a constructor application to the shape of the ADT it
@@ -485,8 +485,8 @@ private theorem Compat.consFold {D : DeclCtx} {Δ : TyVarCtx} {T : String} {n : 
     (h : (Value.cons T n αs τs υs).WellFormed D Δ) :
     Compat D (.cons T n αs τs υs) (.adt T αs τs) := by
   rw [Value.WellFormed.cons_iff] at h
-  obtain ⟨-, ⟨hn, hlen, hfields⟩, -⟩ := h
-  refine Compat.consAdt rfl rfl (Compat.refl rfl) hn rfl hlen.symm ?_
+  obtain ⟨-, ⟨T_d, hd, hn, hlen, hfields⟩, -⟩ := h
+  refine Compat.consAdt rfl rfl hd (Compat.refl rfl) hn rfl hlen.symm ?_
   intro k hk
   exact Compat.symm (hfields k (by omega) hk)
 
@@ -578,13 +578,17 @@ theorem Compat.ofShape {D : DeclCtx} {Δ : TyVarCtx} : ∀ {v₀ v₁ : Value},
       subst hT
       have hlen : τs.length = τs'.length := by simpa using congrArg List.length hτs
       rw [Value.WellFormed.adt_iff] at h₀ h₁
+      obtain ⟨⟨T_d, hd, hlenα, hlenτ⟩, hwf⟩ := h₀
+      obtain ⟨⟨T_d', hd', hlenα', hlenτ'⟩, hwf'⟩ := h₁
+      have heq : T_d = T_d' := hd.unique hd'
+      subst T_d'
       refine Compat.adt rfl rfl ?_ hlen (fun j hj => ?_)
-      · rw [← h₀.1.2.1, ← h₁.1.2.1]
+      · rw [← hlenα, ← hlenα']
       · have hget := List.getElem_of_eq hτs (by simpa using hj)
         have hsz₀ := Values.getElem_sizeOf_lt τs j hj
         have hsz₁ := Values.getElem_sizeOf_lt τs' j (by omega)
-        exact Compat.ofShape (h₀.2 τs[j] (List.getElem_mem hj))
-          (h₁.2 τs'[j] (List.getElem_mem (by omega)))
+        exact Compat.ofShape (hwf τs[j] (List.getElem_mem hj))
+          (hwf' τs'[j] (List.getElem_mem (by omega)))
           (by simpa only [List.getElem_map] using hget)
   -- Mismatched head constructors are ruled out by the shape equality.
   | .lit _, .var _, _, _, h => by simp [Value.shape] at h
@@ -730,7 +734,7 @@ theorem SharedSubtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ 
       intro _ _ _ _ _ _ he0 he1 _ ih
       subst he0; subst he1; simpa only [Value.shape] using ih
   case adt =>
-      intros; rename_i he0 he1 _ _ hlenτ _ ih
+      intros; rename_i he0 he1 _ _ _ hlenτ _ ih
       subst he0; subst he1
       simp only [Value.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
@@ -743,11 +747,11 @@ theorem SharedSubtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ 
       -- both sides have the shape of the ADT they belong to
       simpa only [Value.shape] using ihadt
   case consAdt =>
-      intros; rename_i he0 he1 _ _ hfields hlenυ _ ihadt ihυ
+      intros; rename_i he0 he1 _ _ _ hfields hlenυ _ ihadt ihυ
       subst he0; subst he1
       simpa only [Value.shape] using ihadt
   case adtStruct =>
-      intros; rename_i he0 he1 _ _ hfields hlenυ _ ihadt ihυ
+      intros; rename_i he0 he1 _ _ _ hfields hlenυ _ ihadt ihυ
       subst he0; subst he1
       simpa only [Value.shape] using ihadt
   case covariant => intro _ _ _ _ ih; exact ih
@@ -838,7 +842,7 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet
       subst he0; subst he1
       simpa only [Value.shape] using ih
   case adt =>
-      intros; rename_i he0 he1 _ _ hlenτ _ ih
+      intros; rename_i he0 he1 _ _ _ hlenτ _ ih
       subst he0; subst he1
       simp only [Value.shape, Shape.adt.injEq, true_and]
       apply List.ext_getElem
@@ -850,11 +854,11 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet
       subst he0; subst he1
       simpa only [Value.shape] using ihadt
   case consAdt =>
-      intros; rename_i he0 he1 _ _ hfields hlenυ _ ihadt ihυ
+      intros; rename_i he0 he1 _ _ _ hfields hlenυ _ ihadt ihυ
       subst he0; subst he1
       simpa only [Value.shape] using ihadt
   case adtStruct =>
-      intros; rename_i he0 he1 _ _ hfields hlenυ _ ihadt ihυ
+      intros; rename_i he0 he1 _ _ _ hfields hlenυ _ ihadt ihυ
       subst he0; subst he1
       simpa only [Value.shape] using ihadt
   case covariant => intros; rename_i ih; exact ih
@@ -990,18 +994,20 @@ private theorem AdtLftForgettable.mono {D : DeclCtx} {Γ Γ' : LftCtx} {T : Stri
     {αs : List (Option Lifetime)}
     (h : AdtLftForgettable D Γ T αs) (hΓ : Ctx.Le Γ Γ') :
     AdtLftForgettable D Γ' T αs := by
-  obtain ⟨αs', hlen, hcomp, hcons⟩ := h
-  exact ⟨αs', hlen, fun i hi => (hcomp i hi).mono hΓ, fun c hc => hΓ.lftLe (hcons c hc)⟩
+  obtain ⟨T_d, hd, αs', hlen, hcomp, hcons⟩ := h
+  exact ⟨T_d, hd, αs', hlen, fun i hi => (hcomp i hi).mono hΓ,
+    fun c hc => hΓ.lftLe (hcons c hc)⟩
 
 /-- The direct reading — the constraints hold at the instantiated arguments
     themselves — is the special case where the witness is the argument list. -/
 private theorem AdtLftForgettable.of_direct {D : DeclCtx} {Γ : LftCtx} {T : String}
-    {αs : List (Option Lifetime)}
-    (h : ∀ c ∈ (D.lookup T).lifetimeConstraints,
-      LftLe Γ ((D.lookup T).lftArg αs c.shorter)
-        ((D.lookup T).lftArg αs c.longer)) :
+    {T_d : TypeDecl} {αs : List (Option Lifetime)}
+    (hd : D.HasTypeDecl T T_d)
+    (h : ∀ c ∈ T_d.lifetimeConstraints,
+      LftLe Γ (T_d.lftArg αs c.shorter)
+        (T_d.lftArg αs c.longer)) :
     AdtLftForgettable D Γ T αs :=
-  ⟨αs, rfl, fun _ _ => LftComp.refl_self, h⟩
+  ⟨T_d, hd, αs, rfl, fun _ _ => LftComp.refl_self, h⟩
 
 /-- **`AdtLftForgettable` is stable under subtyping of the ADT header.** Since
     `LftComp` is transitive at each variance, an entailment at the target
@@ -1009,14 +1015,19 @@ private theorem AdtLftForgettable.of_direct {D : DeclCtx} {Γ : LftCtx} {T : Str
     comparisons — the witness is reused unchanged. This is what makes
     `Forgettable-Adt` closed under left-subtyping. -/
 theorem AdtLftForgettable.ofComp {D : DeclCtx} {Γ : LftCtx} {T : String}
+    {T_d : TypeDecl}
     {αs αs' : List (Option Lifetime)}
+    (hd : D.HasTypeDecl T T_d)
     (hlenα : αs.length = αs'.length)
     (hα : ∀ i (hi : i < αs.length),
-      LftComp Γ ((D.lookup T).lftVariance i) αs[i] (αs'[i]'(by omega)))
+      LftComp Γ (T_d.lftVariance i) αs[i] (αs'[i]'(by omega)))
     (h : AdtLftForgettable D Γ T αs') :
     AdtLftForgettable D Γ T αs := by
-  obtain ⟨αs'', hlen, hcomp, hcons⟩ := h
-  exact ⟨αs'', by omega, fun i hi => (hα i hi).trans (hcomp i (by omega)), hcons⟩
+  obtain ⟨T_d', hd', αs'', hlen, hcomp, hcons⟩ := h
+  have heq : T_d = T_d' := hd.unique hd'
+  subst T_d'
+  exact ⟨T_d, hd, αs'', by omega,
+    fun i hi => (hα i hi).trans (hcomp i (by omega)), hcons⟩
 
 theorem Ctx.Le.trans {Γ Γ' Γ'' : LftCtx}
     (hΓΓ' : Ctx.Le Γ Γ') (hΓ'Γ'' : Ctx.Le Γ' Γ'') :
@@ -1114,21 +1125,21 @@ theorem SharedSubtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀
       exact SharedSubtype.shrLoanRight he0 he1 (ih _ hΓ)
   case adt =>
       intros
-      rename_i he0 he1 hlenα hlft hlenτ _ ih _ hΓ
-      exact SharedSubtype.adt he0 he1 hlenα
+      rename_i he0 he1 hd hlenα hlft hlenτ _ ih _ hΓ
+      exact SharedSubtype.adt he0 he1 hd hlenα
         (fun i hi => LftComp.mono hΓ (hlft i hi))
         hlenτ (fun j hj => ih j hj _ hΓ)
   case cons =>
       intros; rename_i he0 he1 _ hlenυ _ ihadt ihυ _ hΓ
       exact SharedSubtype.cons he0 he1 (ihadt _ hΓ) hlenυ (fun k hk => ihυ k hk _ hΓ)
   case consAdt =>
-      intros; rename_i he0 he1 _ hn hfields hlenυ _ ihadt ihυ _ hΓ
-      exact SharedSubtype.consAdt he0 he1 (ihadt _ hΓ) hn hfields hlenυ
+      intros; rename_i he0 he1 hd _ hn hfields hlenυ _ ihadt ihυ _ hΓ
+      exact SharedSubtype.consAdt he0 he1 hd (ihadt _ hΓ) hn hfields hlenυ
         (fun k hk => ihυ k hk _ hΓ)
   case adtStruct =>
       intros
-      rename_i he0 he1 hone _ hfields hlenυ _ ihadt ihυ _ hΓ
-      exact SharedSubtype.adtStruct he0 he1 hone (ihadt _ hΓ) hfields hlenυ
+      rename_i he0 he1 hd hone _ hfields hlenυ _ ihadt ihυ _ hΓ
+      exact SharedSubtype.adtStruct he0 he1 hd hone (ihadt _ hΓ) hfields hlenυ
         (fun k hk => ihυ k hk _ hΓ)
   case covariant => intros; rename_i _ ih _ hΓ; exact .covariant (ih _ hΓ)
   case contravariant => intros; rename_i _ ih _ hΓ; exact .contravariant (ih _ hΓ)
@@ -1214,21 +1225,21 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSe
       exact .shrLoanRight he0 he1 (ih _ hΓ)
   case adt =>
       intros
-      rename_i he0 he1 hlenα hlft hlenτ _ ih _ hΓ
-      exact .adt he0 he1 hlenα
+      rename_i he0 he1 hd hlenα hlft hlenτ _ ih _ hΓ
+      exact .adt he0 he1 hd hlenα
         (fun i hi => LftComp.mono hΓ (hlft i hi))
         hlenτ (fun j hj => ih j hj _ hΓ)
   case cons =>
       intros; rename_i he0 he1 _ hlenυ _ ihadt ihυ _ hΓ
       exact .cons he0 he1 (ihadt _ hΓ) hlenυ (fun k hk => ihυ k hk _ hΓ)
   case consAdt =>
-      intros; rename_i he0 he1 _ hn hfields hlenυ _ ihadt ihυ _ hΓ
-      exact .consAdt he0 he1 (ihadt _ hΓ) hn hfields hlenυ
+      intros; rename_i he0 he1 hd _ hn hfields hlenυ _ ihadt ihυ _ hΓ
+      exact .consAdt he0 he1 hd (ihadt _ hΓ) hn hfields hlenυ
         (fun k hk => ihυ k hk _ hΓ)
   case adtStruct =>
       intros
-      rename_i he0 he1 hone _ hfields hlenυ _ ihadt ihυ _ hΓ
-      exact .adtStruct he0 he1 hone (ihadt _ hΓ) hfields hlenυ
+      rename_i he0 he1 hd hone _ hfields hlenυ _ ihadt ihυ _ hΓ
+      exact .adtStruct he0 he1 hd hone (ihadt _ hΓ) hfields hlenυ
         (fun k hk => ihυ k hk _ hΓ)
   case covariant => intros; rename_i _ ih _ hΓ; exact .covariant (ih _ hΓ)
   case contravariant => intros; rename_i _ ih _ hΓ; exact .contravariant (ih _ hΓ)
@@ -1255,15 +1266,15 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSe
       · exact Or.inl (hΓ.lftDead hdead)
       · exact Or.inr ⟨γ, hγ, hΓ.lftLe hle⟩
   case fAdt =>
-      intros; rename_i hv hlenα hlenτ hforget hCinside hlft _ ih _ hΓ
-      exact .adt hv hlenα hlenτ hforget hCinside (hlft.mono hΓ)
+      intros; rename_i hv hd hlenα hlenτ hforget hCinside hlft _ ih _ hΓ
+      exact .adt hv hd hlenα hlenτ hforget hCinside (hlft.mono hΓ)
         (fun j hj inside_j hvar => ih j hj inside_j hvar _ hΓ)
   case fCons =>
-      intros; rename_i hv hlenα hlenτ hn hlenυ _ ih _ hΓ
-      exact .cons hv hlenα hlenτ hn hlenυ (fun k hk => ih k hk _ hΓ)
+      intros; rename_i hv hd hlenα hlenτ hn hlenυ _ ih _ hΓ
+      exact .cons hv hd hlenα hlenτ hn hlenυ (fun k hk => ih k hk _ hΓ)
   case fStruct =>
-      intros; rename_i hv hlenα hlenτ hone hτf _ ih _ hΓ
-      exact .struct hv hlenα hlenτ hone hτf (fun k hk => ih k hk _ hΓ)
+      intros; rename_i hv hd hlenα hlenτ hone hτf _ ih _ hΓ
+      exact .struct hv hd hlenα hlenτ hone hτf (fun k hk => ih k hk _ hΓ)
   case fBot => intros; rename_i hv _ _; exact .bot hv
 
 
@@ -1328,15 +1339,15 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : L
       · exact Or.inl (hΓ.lftDead hdead)
       · exact Or.inr ⟨γ, hγ, hΓ.lftLe hle⟩
   case fAdt =>
-      intros; rename_i hv hlenα hlenτ hforget hCinside hlft _ ih _ hΓ
-      exact .adt hv hlenα hlenτ hforget hCinside (hlft.mono hΓ)
+      intros; rename_i hv hd hlenα hlenτ hforget hCinside hlft _ ih _ hΓ
+      exact .adt hv hd hlenα hlenτ hforget hCinside (hlft.mono hΓ)
         (fun j hj inside_j hvar => ih j hj inside_j hvar _ hΓ)
   case fCons =>
-      intros; rename_i hv hlenα hlenτ hn hlenυ _ ih _ hΓ
-      exact .cons hv hlenα hlenτ hn hlenυ (fun k hk => ih k hk _ hΓ)
+      intros; rename_i hv hd hlenα hlenτ hn hlenυ _ ih _ hΓ
+      exact .cons hv hd hlenα hlenτ hn hlenυ (fun k hk => ih k hk _ hΓ)
   case fStruct =>
-      intros; rename_i hv hlenα hlenτ hone hτf _ ih _ hΓ
-      exact .struct hv hlenα hlenτ hone hτf (fun k hk => ih k hk _ hΓ)
+      intros; rename_i hv hd hlenα hlenτ hone hτf _ ih _ hΓ
+      exact .struct hv hd hlenα hlenτ hone hτf (fun k hk => ih k hk _ hΓ)
   case fBot => intros; rename_i hv _ _; exact .bot hv
 
 theorem Subtype.kill_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
@@ -1445,14 +1456,14 @@ theorem Forgettable.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         · exact Or.inr (Or.inr ⟨δ, hδ, LftLe.trans hle hle'⟩)
   case fAdt =>
       -- the clause premises are at `∅`, so they too are reused unchanged
-      intros; rename_i hv hlenα hlenτ hforget hCinside hlft hfields _ _ _
-      exact .adt hv hlenα hlenτ hforget hCinside hlft hfields
+      intros; rename_i hv hd hlenα hlenτ hforget hCinside hlft hfields _ _ _
+      exact .adt hv hd hlenα hlenτ hforget hCinside hlft hfields
   case fCons =>
-      intros; rename_i hv hlenα hlenτ hn hlenυ _ ih Α'' hΑ''
-      exact .cons hv hlenα hlenτ hn hlenυ (fun k hk => ih k hk Α'' hΑ'')
+      intros; rename_i hv hd hlenα hlenτ hn hlenυ _ ih Α'' hΑ''
+      exact .cons hv hd hlenα hlenτ hn hlenυ (fun k hk => ih k hk Α'' hΑ'')
   case fStruct =>
-      intros; rename_i hv hlenα hlenτ hone hτf _ ih Α'' hΑ''
-      exact .struct hv hlenα hlenτ hone hτf (fun k hk => ih k hk Α'' hΑ'')
+      intros; rename_i hv hd hlenα hlenτ hone hτf _ ih Α'' hΑ''
+      exact .struct hv hd hlenα hlenτ hone hτf (fun k hk => ih k hk Α'' hΑ'')
   case fBot => intros; rename_i hv _ _; exact .bot hv
 
 /-- **Weakening in `Α`** for forgettability: enlarging the set of enclosing
@@ -1589,18 +1600,18 @@ theorem Subtype.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         · exact Or.inl (Finset.mem_insert_of_mem hmem)
         · exact Or.inr hdead
   case adt =>
-      intros; rename_i he₀ he₁ hlenα hlft hlenτ hargs _ _ _
-      exact .adt he₀ he₁ hlenα hlft hlenτ hargs
+      intros; rename_i he₀ he₁ hd hlenα hlft hlenτ hargs _ _ _
+      exact .adt he₀ he₁ hd hlenα hlft hlenτ hargs
   case cons =>
       intros; rename_i he₀ he₁ _ hlenυ _ ihadt ihυ Α'' hΑ''
       exact .cons he₀ he₁ (ihadt Α'' hΑ'') hlenυ (fun k hk => ihυ k hk Α'' hΑ'')
   case consAdt =>
-      intros; rename_i he₀ he₁ _ hn hfields hlenυ _ ihadt ihυ Α'' hΑ''
-      exact .consAdt he₀ he₁ (ihadt Α'' hΑ'') hn hfields hlenυ
+      intros; rename_i he₀ he₁ hd _ hn hfields hlenυ _ ihadt ihυ Α'' hΑ''
+      exact .consAdt he₀ he₁ hd (ihadt Α'' hΑ'') hn hfields hlenυ
         (fun k hk => ihυ k hk Α'' hΑ'')
   case adtStruct =>
-      intros; rename_i he₀ he₁ hone _ hfields hlenυ _ ihadt ihυ Α'' hΑ''
-      exact .adtStruct he₀ he₁ hone (ihadt Α'' hΑ'') hfields hlenυ
+      intros; rename_i he₀ he₁ hd hone _ hfields hlenυ _ ihadt ihυ Α'' hΑ''
+      exact .adtStruct he₀ he₁ hd hone (ihadt Α'' hΑ'') hfields hlenυ
         (fun k hk => ihυ k hk Α'' hΑ'')
   case covariant => intros; trivial
   case contravariant => intros; trivial
@@ -1736,18 +1747,18 @@ theorem Subtype.relax_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       · obtain ⟨γ', hmem, hle'⟩ := hΑ'' γ hγ
         exact ⟨γ', Finset.mem_insert_of_mem hmem, hle'⟩
   case adt =>
-      intros; rename_i he₀ he₁ hlenα hlft hlenτ hargs _ _ _
-      exact .adt he₀ he₁ hlenα hlft hlenτ hargs
+      intros; rename_i he₀ he₁ hd hlenα hlft hlenτ hargs _ _ _
+      exact .adt he₀ he₁ hd hlenα hlft hlenτ hargs
   case cons =>
       intros; rename_i he₀ he₁ _ hlenυ _ ihadt ihυ Α'' hΑ''
       exact .cons he₀ he₁ (ihadt Α'' hΑ'') hlenυ (fun k hk => ihυ k hk Α'' hΑ'')
   case consAdt =>
-      intros; rename_i he₀ he₁ _ hn hfields hlenυ _ ihadt ihυ Α'' hΑ''
-      exact .consAdt he₀ he₁ (ihadt Α'' hΑ'') hn hfields hlenυ
+      intros; rename_i he₀ he₁ hd _ hn hfields hlenυ _ ihadt ihυ Α'' hΑ''
+      exact .consAdt he₀ he₁ hd (ihadt Α'' hΑ'') hn hfields hlenυ
         (fun k hk => ihυ k hk Α'' hΑ'')
   case adtStruct =>
-      intros; rename_i he₀ he₁ hone _ hfields hlenυ _ ihadt ihυ Α'' hΑ''
-      exact .adtStruct he₀ he₁ hone (ihadt Α'' hΑ'') hfields hlenυ
+      intros; rename_i he₀ he₁ hd hone _ hfields hlenυ _ ihadt ihυ Α'' hΑ''
+      exact .adtStruct he₀ he₁ hd hone (ihadt Α'' hΑ'') hfields hlenυ
         (fun k hk => ihυ k hk Α'' hΑ'')
   case covariant => intros; trivial
   case contravariant => intros; trivial
@@ -1861,14 +1872,14 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case fAdt =>
       -- the clause premises are at the absolute `inside_j`, so they too are
       -- reused unchanged
-      intros; rename_i hv hlenα hlenτ hforget _ hlft hfields _ _
-      exact .adt hv hlenα hlenτ hforget (fun _ => rfl) hlft hfields
+      intros; rename_i hv hd hlenα hlenτ hforget _ hlft hfields _ _
+      exact .adt hv hd hlenα hlenτ hforget (fun _ => rfl) hlft hfields
   case fCons =>
-      intros; rename_i hv hlenα hlenτ hn hlenυ _ ih hins
-      exact .cons hv hlenα hlenτ hn hlenυ (fun k hk => ih k hk hins)
+      intros; rename_i hv hd hlenα hlenτ hn hlenυ _ ih hins
+      exact .cons hv hd hlenα hlenτ hn hlenυ (fun k hk => ih k hk hins)
   case fStruct =>
-      intros; rename_i hv hlenα hlenτ hone hτf _ ih hins
-      exact .struct hv hlenα hlenτ hone hτf (fun k hk => ih k hk hins)
+      intros; rename_i hv hd hlenα hlenτ hone hτf _ ih hins
+      exact .struct hv hd hlenα hlenτ hone hτf (fun k hk => ih k hk hins)
   case fBot => intros; rename_i hv _; exact .bot hv
 
 theorem Forgettable.change_indices {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -2459,20 +2470,23 @@ private theorem Subtype.box_right_peel {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             · exact hdeadΑ γ hγ
           exact ih hΓ hdeadα hrest
   case adt =>
-      intro _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ hpeel
+      intros
+      rename_i _ he₁ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp)) (by simp)
   case cons =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ hpeel
+      intros
+      rename_i _ he₁ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp)) (by simp)
   case consAdt =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ _ hpeel
+      intros
+      rename_i _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp)) (by simp)
   case adtStruct =>
       intros
-      rename_i he₁ _ _ _ _ _ _ _ _ _ _ _ hpeel
+      rename_i _ he₁ _ _ _ _ _ _ _ _ _ _ _ _ hpeel
       subst he₁
       exact absurd (hpeel.eq_of_not_loan (by simp) (by simp)) (by simp)
   case covariant | contravariant | invariant => intros; trivial

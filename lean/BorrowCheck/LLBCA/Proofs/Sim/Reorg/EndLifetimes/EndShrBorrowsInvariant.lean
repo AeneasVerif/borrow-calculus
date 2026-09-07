@@ -502,10 +502,10 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             (Value.adt T n? cons αs τs
               (vs.map (Value.endHardShrBorrows Alpha))).WellFormed
               D Δ Γ Α allowDead := by
-          obtain ⟨⟨hmemT, hlenα, hlenτ,
+          obtain ⟨⟨T_d, hd, hlenα, hlenτ,
             nn, hnn, hnnlt, hctor⟩, _, hwfa⟩ := hwf
           simp only [Value.WellFormed]
-          refine ⟨⟨hmemT, hlenα, hlenτ, nn, hnn, hnnlt, ?_⟩,
+          refine ⟨⟨T_d, hd, hlenα, hlenτ, nn, hnn, hnnlt, ?_⟩,
             hfieldsWf, hwfa⟩
           · intro τf hτf
             obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf

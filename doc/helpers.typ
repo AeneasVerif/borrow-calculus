@@ -186,12 +186,10 @@
 
 // ── Declarations and variance ───────────────────────────────────────────────
 
-/// Declaration-context lookup: 𝒟[T]. Total: it yields the default (empty)
-/// declaration when T is not declared in 𝒟.
+/// Declaration-context lookup: 𝒟[T]. *Partial*: 𝒟[T] = T_d states that T is
+/// declared in 𝒟 with declaration T_d, so a rule that reads a declaration
+/// carries a lookup premise and needs no separate declaredness premise.
 #let dlookup(dctx, adt) = $#dctx [#adt]$
-
-/// T is declared in 𝒟: T ∈ 𝒟
-#let dmem(dctx, adt) = $#adt in #dctx$
 
 /// Variance annotations: covariant, contravariant, invariant
 #let vcovar = $+$
@@ -228,39 +226,6 @@
 /// T_d.field_types n ⃗α? ⃗τ
 #let dfieldtypes(decl, n, l, t) = $#decl.#kw("field_types") thin #n thin #l thin #t$
 
-// ── Total declaration lookups ───────────────────────────────────────────────
-//
-// The helpers above take a type *declaration* $T_d$, so using them in a rule
-// requires an explicit $#dlookup($cal(D)$, $Tau$) = T_d$ premise. The helpers
-// below take the declaration *context* and the type name instead, and are
-// *total*: when $Tau$ is not declared in $cal(D)$ they take the default value
-// of the corresponding field of a declaration, namely the empty list for
-// `lifetimes`, `typeVars`, `constructors` and `fields`, and `invariant` for a
-// variance. Well-formed types are always declared, so the defaults are never
-// observed; making the lookups total lets the rules below drop the lookup
-// premise altogether.
-
-/// Field of the declaration of T in 𝒟: T.field^𝒟
-#let ddfield(dctx, adt, name) = $#adt.#kw(name)^#dctx$
-
-/// Indexed field of the declaration of T in 𝒟: T.field^𝒟[i]
-#let ddat(dctx, adt, name, i) = $#ddfield(dctx, adt, name)#box[$bracket.l #i bracket.r$]$
-
-/// The nth constructor of the declaration of T in 𝒟: T.C^𝒟_n
-#let ddcons(dctx, adt, n) = $#adt.#math.attach($C$, br: n, tr: dctx)$
-
-/// Field k of the nth constructor of the declaration of T in 𝒟:
-/// T.C^𝒟_n.fields[k]
-#let ddconsfield(dctx, adt, n, k) = $#ddcons(dctx, adt, n).#kw("fields")#box[$bracket.l #k bracket.r$]$
-
-/// Variance of an indexed binder of the declaration of T in 𝒟:
-/// T.field^𝒟[i].variance
-#let ddvariance(dctx, adt, name, i) = $#ddat(dctx, adt, name, i).#kw("variance")$
-
-/// The declared field types of the nth constructor of the declaration of T in
-/// 𝒟, instantiated at the given lifetime and type arguments.
-#let ddfieldtypes(dctx, adt, n, l, t) = $#adt.#math.attach($#kw("field_types")$, tr: dctx) thin #n thin #l thin #t$
-
 /// Boolean disjunction of two `inside` flags.
 #let borelse(a, b) = $#a or #b$
 #let bandalso(a, b) = $#a and #b$
@@ -276,10 +241,6 @@
 /// well-formedness makes unobservable.
 #let dlftvariance(decl, i) = $#dat(decl, "lifetimes", i).#kw("variance")$
 #let dtyvariance(decl, j) = $#dat(decl, "typeVars", j).#kw("variance")$
-
-/// The same, looked up through the declaration context: T.lifetimes^𝒟[i].variance
-#let ddlftvariance(dctx, adt, i) = $#ddat(dctx, adt, "lifetimes", i).#kw("variance")$
-#let ddtyvariance(dctx, adt, j) = $#ddat(dctx, adt, "typeVars", j).#kw("variance")$
 
 /// Δ(T_d): the type-variable context bound by a declaration
 #let dtyvarctx(decl) = $Delta(#decl)$
@@ -869,8 +830,12 @@
 /// Lifetime context inclusion: Γ ≤ Γ'
 #let jlftctxle(g, g2) = $#g <= #g2$
 
-/// Lookup of a *function* declaration (partial): 𝒟[f] = f_d
-#let dlookupfun(dctx, f, fd) = $#dctx [#f] = #fd$
+/// Declaration lookup as a premise: 𝒟[T] = T_d (also 𝒟[f] = f_d).
+/// Used by the *generated* document (it is the `@[typst]` target of
+/// `DeclCtx.HasTypeDecl` and `DeclCtx.HasFunDecl`); the hand-written reference
+/// writes `#dlookup(...) = T_d` inline so that the premise composes with the
+/// surrounding math.
+#let dlookupeq(dctx, name, decl) = $#dctx [#name] = #decl$
 
 /// σ(τ): instantiate the binders of a function declaration in a type
 #let tsubstfun(fd, l, t, tau) = $sigma_(#fd) \(#tau\)$

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.BC.Proofs.EvalRvalue
 public import BorrowCheck.BC.Proofs.Lifetime
+public import BorrowCheck.BC.Proofs.Declarations
 public import BorrowCheck.BC.Proofs.Subtyping
 public import BorrowCheck.BC.Proofs.WellFormed
 public import BorrowCheck.BC.Proofs.Path

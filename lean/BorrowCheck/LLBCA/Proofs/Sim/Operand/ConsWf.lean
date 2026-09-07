@@ -192,16 +192,16 @@ theorem envRead_cons_to_stack' {T : String} {n : Nat} {αs : List (Option Lifeti
     declaration's arity, the instantiated field types and the liveness of the
     arguments have to be supplied; `Op-Cons` provides all of them. -/
 theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
-    {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {T : String} {T_d : BC.TypeDecl} {n : Nat} {αs : List (Option Lifetime)}
     {τargs : List BC.Value} {τf : List BC.Value}
     {vs : List Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ
       (Env.consAnonList vs.reverse Ω))
-    (hlookup : D.Mem T)
-    (hn : n < (D.lookup T).constructors.length)
-    (hlenα : (D.lookup T).lifetimes.length = αs.length)
-    (hlenτ : (D.lookup T).typeVars.length = τargs.length)
-    (hfieldTypes : (D.lookup T).fieldTypes n αs τargs = τf)
+    (hd : D.HasTypeDecl T T_d)
+    (hn : n < T_d.constructors.length)
+    (hlenα : T_d.lifetimes.length = αs.length)
+    (hlenτ : T_d.typeVars.length = τargs.length)
+    (hfieldTypes : T_d.fieldTypes n αs τargs = τf)
     (hlenf : vs.length = τf.length)
     (hcompat : ∀ k (hk : k < vs.length) (hk' : k < τf.length),
       CompatType D vs[k] τf[k])
@@ -235,9 +235,9 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       (Value.adt T (some n) true αs τargs vs).WellFormed D Δ Γ ∅ := by
     have hadtWf : BC.Value.WellFormed D Δ.toBC (.adt T αs τargs) :=
       BC.Value.WellFormed.adt_iff.mpr
-        ⟨⟨hlookup, hlenα, hlenτ⟩, hτargsWf⟩
+        ⟨⟨T_d, hd, hlenα, hlenτ⟩, hτargsWf⟩
     simp only [Value.WellFormed]
-    refine ⟨⟨hlookup, hlenα.symm, hlenτ.symm,
+    refine ⟨⟨T_d, hd, hlenα.symm, hlenτ.symm,
       ⟨n, rfl, hn, fun τf' hτf' => ?_⟩⟩, hvsWf, hadtWf⟩
     have hτfEq : τf' = τf := by
       rw [hfieldTypes] at hτf'

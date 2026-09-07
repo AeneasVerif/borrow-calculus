@@ -434,9 +434,9 @@ theorem Forgettable.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       | _ => simp only [reduceCtorEq] at *
   | .adt _ _ _ _ _ vs, Α, inside, h => by
       cases h with
-      | adt hv hlenα hlenτ hidx hm hlenvs hcons hall =>
+      | adt hv hd hlenα hlenτ hidx hm hlenvs hcons hall =>
           cases hv
-          exact .adt (vs := Values.dropDeadHidden vs) rfl hlenα hlenτ hidx hm
+          exact .adt (vs := Values.dropDeadHidden vs) rfl hd hlenα hlenτ hidx hm
             (by simpa using hlenvs) hcons
             (Forgettables.dropDeadHidden vs hall)
       | _ => simp only [reduceCtorEq] at *
@@ -516,9 +516,10 @@ theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | .shrLoan true _ _ w, Α, hall, h =>
       ⟨by simp, Value.WellFormed.dropDeadHidden hΓ w hall.2 h.2⟩
   | .adt _ _ _ _ _ vs, _Α, hall, h => by
-      refine ⟨⟨h.1.1, h.1.2.1, h.1.2.2.1, ?_⟩,
+      obtain ⟨T_d, hd, hlenα, hlenτ, hmatch⟩ := h.1
+      refine ⟨⟨T_d, hd, hlenα, hlenτ, ?_⟩,
         Values.WellFormed.dropDeadHidden hΓ vs hall.2.2 h.2.1, h.2.2⟩
-      obtain ⟨n, hn, hlt, hfields⟩ := h.1.2.2.2
+      obtain ⟨n, hn, hlt, hfields⟩ := hmatch
       refine ⟨n, hn, hlt, fun τf hτf => ?_⟩
       obtain ⟨hlen, hcompat, htyped⟩ := hfields τf hτf
       refine ⟨by simpa using hlen, fun k hk hk' => ?_, fun hcons k hk hk' => ?_⟩
@@ -600,7 +601,7 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       rw [Values.dropDeadHidden_getElem hi]
       exact Subtypes.dropDeadHidden vs h i hi _
   | .adt T n? cons αs τs vs, Α, Λ, h => by
-      obtain ⟨n, hn, hlt, hfields⟩ := h.1.2.2.2
+      obtain ⟨T_d, hd, _, _, n, hn, hlt, hfields⟩ := h.1
       refine .adt (vs' := Values.dropDeadHidden vs) rfl rfl (.refl rfl)
         (by simp) (fun k hk => ?_) (fun m hcons hm => ?_) (fun _ => by simp [hn])
       · rw [Values.dropDeadHidden_getElem hk]
@@ -609,7 +610,7 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
           rw [hn] at hm
           exact (Option.some.injEq _ _ ▸ hm).symm
         subst hmn
-        refine ⟨hlt, fun τf hτf k hk hk' => ?_⟩
+        refine ⟨T_d, hd, hlt, fun τf hτf k hk hk' => ?_⟩
         obtain ⟨_, _, htyped⟩ := hfields τf hτf
         have hk₀ : k < vs.length := by simpa using hk
         rw [Values.dropDeadHidden_getElem hk₀]

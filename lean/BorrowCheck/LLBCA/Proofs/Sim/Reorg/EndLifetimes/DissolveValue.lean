@@ -870,11 +870,11 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
         (fun hread => hunique (.derefBox rfl rfl hread))
         (hside.step (fun _ _ hread => ⟨_, .derefBox rfl rfl hread⟩))
         rfl hinner
-  | @adt _ _ _ T n? m cons αs σs vs hv hlenα hlenτ hidx hm
+  | @adt _ _ _ T T_d n? m cons αs σs vs hv hd hlenα hlenτ hidx hm
       hlenvs hclause hfields =>
       subst hv
       simp only [Value.dissolveAt, Values.dissolveAt_eq_map]
-      refine .adt rfl hlenα hlenτ hidx hm (by simpa using hlenvs)
+      refine .adt rfl hd hlenα hlenτ hidx hm (by simpa using hlenvs)
         hclause (fun k hk => ?_)
       have hkSource : k < vs.length := by simpa using hk
       have hstep := ihf (sizeOf vs[k])
@@ -1242,10 +1242,10 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           have htargetWf :
               (Value.adt T n? cons αs τ's
                 (vs.map (Value.dissolveAt ℓ₀ v_f))).WellFormed D Δ Γ Α mode := by
-            obtain ⟨⟨hmemT, hlenα, hlenτ, nn, hnn, hnnlt, hctor⟩,
+            obtain ⟨⟨T_d, hd, hlenα, hlenτ, nn, hnn, hnnlt, hctor⟩,
               hvsWf, hwfa⟩ := hwf
             simp only [Value.WellFormed]
-            refine ⟨⟨hmemT, hlenα, hlenτ, nn, hnn, hnnlt, ?_⟩,
+            refine ⟨⟨T_d, hd, hlenα, hlenτ, nn, hnn, hnnlt, ?_⟩,
               hfieldsWf, hwfa⟩
             intro τf hτf
             obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
@@ -1532,11 +1532,11 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       exact .botEnter rfl
         (ih hΓΓ' ⟨_, hwf.2.2.1,
             fun hread => hunique (.bot rfl rfl hread)⟩)
-  | adt hv hτ hcompat hidx hm hfields hlen hcomponents ih =>
+  | adt hv hτ hd hcompat hidx hm hfields hlen hcomponents ih =>
       rename_i vs
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
       subst hv
-      refine .adt rfl hτ hcompat hidx hm hfields
+      refine .adt rfl hτ hd hcompat hidx hm hfields
         (by simpa [Values.dissolveAt_eq_map] using hlen)
         (fun k hk hk' => ?_)
       have hkSource : k < vs.length := by

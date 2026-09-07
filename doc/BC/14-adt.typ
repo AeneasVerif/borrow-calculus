@@ -64,9 +64,9 @@ The lifetimes and type parameters are annotated with a variance, which indicates
 how they may evolve when subtyping elements of $Tau$.
 
 We sometimes use $Tau$ to refer to a *type*, and sometimes to a *type
-declaration*. We write $#dlookup($cal(D)$, $Tau$)$ for the lookup operation
-returning the declaration corresponding to $Tau$ in $cal(D)$. Given a type declaration $T_d$ we
-write:
+declaration*. We write $#dlookup($cal(D)$, $Tau$) = T_d$ to state that
+looking up $Tau$ in $cal(D)$ gives type declaration $T_d$.
+Given a type declaration $T_d$ we write:
 - $#dfield($T_d$, "constructors")$: the constructors of $T_d$;
   $#dat($T_d$, "constructors", $n$)$ is its $n$-th constructor, for which we use
   the shorthand $#dcons($T_d$, $n$)$. Given a constructor $#dcons($T_d$, $n$)$ we
@@ -96,29 +96,6 @@ $
       #dat($T_d$, "typeVars", $j$) |-> tau_j}
 $
 for the *instantiated* types of the fields of the $n$-th constructor of $T_d$.
-
-#info[
-TODO: this is actually obsolete.
-
-In order to avoid adding well-formedness premises to a large set of rules, the
-lookup $#dlookup($cal(D)$, $Tau$)$ is *total*: it is the declaration of $Tau$
-when $Tau$ is declared in $cal(D)$, and a default, empty declaration otherwise
-(empty constructors, lifetimes, type variables, lifetime constraints, and no
-moveability or forgettability clauses). We write $#dmem($cal(D)$, $Tau$)$ to
-state that $Tau$ is actually declared in $cal(D)$. We use this in particular
-in Op-Cons and in #link(<sec-statements>)[_Eval-Match_] to make sure one can not
-introduce, nor match on, a non-existing constructor.
-This technical trick allows us to avoid adding well-formedness premises to
-many rules; adding such premises would of course not be an issue, but would
-add rather uninteresting premises to already quite heavy rules. Of course,
-the rules are also designed in such a way that it is not possible to introduce
-ill-formed types (see Op-Cons in particular).
-
-Two indexed lookups are made total in the same spirit, for any declaration:
-an out-of-range binder has variance $vinv$ (invariance, the most restrictive
-variance), and an out-of-range constructor $#dcons($T_d$, $n$)$ is the
-constructor with no field.
-]
 
 #todo[In the future we may want more fine-grained forgettability conditions, for
 instance of the shape #ldeadset($Alpha$) $tack.r tau <= tau'$ (some type must be a
@@ -246,12 +223,13 @@ a shared borrow, and the variance $p$ is the current *polarity*.
     ) $,
     $ #nrule(
       name: [WfVariance-Adt],
-      $#dfield(dlookup($cal(D)$, $Upsilon$), "lifetimes").#kw("length") = #ov($alpha$).#kw("length")
-        quad #dfield(dlookup($cal(D)$, $Upsilon$), "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
+      $#dlookup($cal(D)$, $Upsilon$) = U_d$,
+      $#dfield($U_d$, "lifetimes").#kw("length") = #ov($alpha$).#kw("length")
+        quad #dfield($U_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
       $forall i. quad exists l. quad #dat($T_d$, "lifetimes", $l$) = alpha_i^#kw("variance")
-        and #vcompose($p$, $#dvariance(dlookup($cal(D)$, $Upsilon$), "lifetimes", $i$)$) <= #kw("variance")$,
+        and #vcompose($p$, $#dvariance($U_d$, "lifetimes", $i$)$) <= #kw("variance")$,
       $forall j. quad #pwfvariance($cal(D)$, $#kw("shared")$,
-        $#vcompose($p$, $#dvariance(dlookup($cal(D)$, $Upsilon$), "typeVars", $j$)$)$, $T_d$, $tau_j$)$,
+        $#vcompose($p$, $#dvariance($U_d$, "typeVars", $j$)$)$, $T_d$, $tau_j$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
         $#tadt[$Upsilon$][$#ov($alpha$)$][$#ov($tau$)$]$)$,
     ) $,
@@ -389,17 +367,17 @@ $
 #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $#tbot($tau$)$) &::= #kw("true") \
 #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$,
   $#tadt[$Upsilon$][$#ov($alpha^?$)$][$#ov($tau$)$]$) &::=
-  #dmem($cal(D)$, $Upsilon$) and \
-  & quad #kw("let") thin sigma = {#dat(dlookup($cal(D)$, $Upsilon$), "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
-  & quad (forall (beta <= gamma) in #dfield(dlookup($cal(D)$, $Upsilon$), "lifetimeConstraints"),
+  exists U_d. thin #dlookup($cal(D)$, $Upsilon$) = U_d and \
+  & quad #kw("let") thin sigma = {#dat($U_d$, "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
+  & quad (forall (beta <= gamma) in #dfield($U_d$, "lifetimeConstraints"),
     thin Gamma tack.r sigma(beta) <= sigma(gamma)) and \
   & quad (forall (#kw("inside")_Upsilon, C_f).
-    #dfield(dlookup($cal(D)$, $Upsilon$), "forget") = #psome($(#kw("inside")_Upsilon, C_f)$)
+    #dfield($U_d$, "forget") = #psome($(#kw("inside")_Upsilon, C_f)$)
     arrow.r.double \
   & quad quad forall j < #ov($tau$).#kw("length"). thin forall #kw("inside")_j. thin
     C_f [j] = #psome($#kw("inside")_j$) arrow.r.double \
   & quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("inside")_j$, $tau_j$)) and \
-  & quad #kw("let") thin C = #dfield(dlookup($cal(D)$, $Upsilon$), "end") thin #kw("in") \
+  & quad #kw("let") thin C = #dfield($U_d$, "end") thin #kw("in") \
   & quad forall j. thin C[j] arrow.r.double
     #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau_j$) \
 #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$,

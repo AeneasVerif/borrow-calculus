@@ -939,22 +939,28 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
         · intro _ Γ' w hΓ _ g
           exact .shrLoanRight rfl rfl (ih.2 _ hΓ (Nat.lt_succ_self _) g)
     case adt =>
-        intro Γ₁ _ _ T αs αs' τs τs' he₀ he₁ hlenα hα hlenτ hτ ih hwf
+        intro Γ₁ _ _ T T_d αs αs' τs τs' he₀ he₁ hd hlenα hα hlenτ hτ ih hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ (.adt T αs τs) (.adt T αs' τs') :=
-          .adt rfl rfl hlenα hα hlenτ hτ
-        obtain ⟨hndl, hndt⟩ := hD.lookup_nodup T
+          .adt rfl rfl hd hlenα hα hlenτ hτ
+        obtain ⟨hndl, hndt⟩ := hD.lookup_nodup hd
         have hwfa := Value.WellFormed.adt_iff.mp hwf
         have hwfa' := Value.WellFormed.adt_iff.mp ((hbase.wellFormed_iff hD).mp hwf)
+        obtain ⟨⟨T_d₀, hd₀, _, hlenτ₀⟩, hwfArgs⟩ := hwfa
+        obtain ⟨⟨T_d₁, hd₁, _, hlenτ₁⟩, hwfArgs'⟩ := hwfa'
+        have heq₀ := hd.unique hd₀
+        have heq₁ := hd.unique hd₁
+        subst T_d₀
+        subst T_d₁
         have ih := fun j (hj : j < τs.length) =>
-          ih j hj (hwfa.2 τs[j] (List.getElem_mem hj))
-        have hsubwf : SubstWfOk D (D.lookup T) Δ τs τs' :=
-          ⟨hD, hwfa.1.2.2, hwfa'.1.2.2, hwfa.2, hwfa'.2,
+          ih j hj (hwfArgs τs[j] (List.getElem_mem hj))
+        have hsubwf : SubstWfOk D T_d Δ τs τs' :=
+          ⟨hD, hlenτ₀, hlenτ₁, hwfArgs, hwfArgs',
             SharedSubtypeV.map_shape hlenτ hτ⟩
         /- the header package the two ADT-unfolding compositions need: it is the
            *only* place where a transport must be manufactured on the side the
            recursion is not descending on -/
-        have hdr : SubstHdr D Δ Γ₁ (D.lookup T) αs αs' τs τs' :=
+        have hdr : SubstHdr D Δ Γ₁ T_d αs αs' τs τs' :=
           SubstHdr.ofPositional hndl hndt hsubwf hlenα hα hlenτ
             (fun j hj hp _ _ hΓ' h => (ih j hj).2.1 hp hΓ' h)
             (fun j hj hp _ _ hΓ' h => (ih j hj).2.2.2 hp hΓ' h)
@@ -968,23 +974,25 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               intro Γ' z hΓ hsz g
               cases g with
               | refl he => subst he; exact hbase.mono hΓ
-              | adt he he' hlenα' hα' hlenτ' hτ' =>
+              | adt he he' hd' hlenα' hα' hlenτ' hτ' =>
                   injection he with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he'
-                  exact .adt rfl rfl (by omega)
+                  cases hd.unique hd'
+                  exact .adt rfl rfl hd (by omega)
                     (fun i hi => (LftComp.mono hΓ (hα i hi)).trans (hα' i (by omega)))
                     (by omega)
                     (fun j hj => (ih j hj).compL hΓ (hτ' j (by omega)))
-              | adtStruct he he' hone hadt' hfields' hlenυ' hυ' =>
+              | adtStruct he he' hd' hone hadt' hfields' hlenυ' hυ' =>
                   injection he with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he'; subst hfields'
-                  refine .adtStruct rfl rfl hone
+                  cases hd.unique hd'
+                  refine .adtStruct rfl rfl hd hone
                     (ihn hΓ (sizeOf_adt_lt_cons hsz) hadt') rfl ?_ ?_
                   · simpa only [TypeDecl.fieldTypes, List.length_map] using hlenυ'
                   · intro k hk
-                    have hk' : k < ((D.lookup T).ctor 0).fields.length := by
+                    have hk' : k < (T_d.ctor 0).fields.length := by
                       simpa only [TypeDecl.fieldTypes, List.length_map] using hk
-                    have hf := hD.ctor_wfDeclTy T 0 (List.getElem_mem hk')
+                    have hf := hD.ctor_wfDeclTy hd 0 (List.getElem_mem hk')
                     have hd := hυ' k (by
                       simpa only [TypeDecl.fieldTypes, List.length_map] using hk')
                     simp only [TypeDecl.fieldTypes, List.getElem_map]
@@ -1021,23 +1029,26 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               intro Γ' w hΓ hsz g
               cases g with
               | refl he => subst he; exact hbase.mono hΓ
-              | adt he he' hlenα' hα' hlenτ' hτ' =>
+              | adt he he' hd' hlenα' hα' hlenτ' hτ' =>
                   injection he' with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he
-                  exact .adt rfl rfl (by omega)
+                  cases hd.unique hd'
+                  exact .adt rfl rfl hd (by omega)
                     (fun i hi => (hα' i hi).trans (LftComp.mono hΓ (hα i (by omega))))
                     (by omega)
                     (fun j hj => (ih j (by omega)).compR hΓ (hτ' j hj))
-              | consAdt he he' hadt' hm hfields' hlenυ' hυ' =>
+              | consAdt he he' hd' hadt' hm hfields' hlenυ' hυ' =>
                   injection he' with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he; subst hfields'
-                  refine .consAdt rfl rfl (ihn hΓ (sizeOf_adt_lt_cons hsz) hadt') hm rfl ?_ ?_
+                  cases hd.unique hd'
+                  refine .consAdt rfl rfl hd
+                    (ihn hΓ (sizeOf_adt_lt_cons hsz) hadt') hm rfl ?_ ?_
                   · simpa only [TypeDecl.fieldTypes, List.length_map] using hlenυ'
                   · intro k hk
                     have hl := hlenυ'
                     simp only [TypeDecl.fieldTypes, List.length_map] at hl
                     have hk' := hl ▸ hk
-                    have hf := hD.ctor_wfDeclTy T _ (List.getElem_mem hk')
+                    have hf := hD.ctor_wfDeclTy hd _ (List.getElem_mem hk')
                     have hd := hυ' k hk
                     simp only [TypeDecl.fieldTypes, List.getElem_map]
                     refine (SharedSubtype.substDeclTrans hD hdr hd hΓ hf).1
@@ -1084,10 +1095,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he'
                   exact .cons rfl rfl (ihadt.1 _ hΓ (Nat.lt_succ_self _) hadt') (by omega)
                     (fun k hk => (ihυ k hk).1 _ hΓ (Nat.lt_succ_self _) (hυ' k (by omega)))
-              | consAdt he he' hadt' hm hfields hlenυ' hυ' =>
+              | consAdt he he' hd' hadt' hm hfields hlenυ' hυ' =>
                   injection he with eT em eαs eτs eυs
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he'
-                  exact .consAdt rfl rfl (ihadt.1 _ hΓ (Nat.lt_succ_self _) hadt') hm hfields
+                  exact .consAdt rfl rfl hd'
+                    (ihadt.1 _ hΓ (Nat.lt_succ_self _) hadt') hm hfields
                     (by omega)
                     (fun k hk => (ihυ k hk).1 _ hΓ (Nat.lt_succ_self _) (hυ' k (by omega)))
               | bot he he' hc =>
@@ -1127,10 +1139,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he
                   exact .cons rfl rfl (ihadt.2 _ hΓ (Nat.lt_succ_self _) hadt') (by omega)
                     (fun k hk => (ihυ k (by omega)).2 _ hΓ (Nat.lt_succ_self _) (hυ' k hk))
-              | adtStruct he he' hone hadt' hfields hlenυ' hυ' =>
+              | adtStruct he he' hd' hone hadt' hfields hlenυ' hυ' =>
                   injection he' with eT em eαs eτs eυs
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he
-                  exact .adtStruct rfl rfl hone (ihadt.2 _ hΓ (Nat.lt_succ_self _) hadt')
+                  exact .adtStruct rfl rfl hd' hone
+                    (ihadt.2 _ hΓ (Nat.lt_succ_self _) hadt')
                     hfields (by omega)
                     (fun k hk => (ihυ k (by omega)).2 _ hΓ (Nat.lt_succ_self _) (hυ' k hk))
               | mutLoanDeadLeft he he' hdead hs' =>
@@ -1155,10 +1168,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | consAdt _ he _ _ _ _ _ =>
                   exact nomatch he
     case consAdt =>
-        intro Γ₁ _ _ T m αs αs' τs τs' υs τf he₀ he₁ hadt hm hfields hlenυ hυ ihadt ihυ hwf
+        intro Γ₁ _ _ T T_d m αs αs' τs τs' υs τf
+          he₀ he₁ hd hadt hm hfields hlenυ hυ ihadt ihυ hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ (.cons T m αs τs υs) (.adt T αs' τs') :=
-          .consAdt rfl rfl hadt hm hfields hlenυ hυ
+          .consAdt rfl rfl hd hadt hm hfields hlenυ hυ
         have hwfc := Value.WellFormed.cons_iff.mp hwf
         have ihadt := ihadt hwfc.1
         have ihυ := fun k (hk : k < υs.length) =>
@@ -1171,29 +1185,36 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               intro Γ' z hΓ hsz g
               cases g with
               | refl he => subst he; exact hbase.mono hΓ
-              | adt he he' hlenα' hα' hlenτ' hτ' =>
+              | adt he he' hd' hlenα' hα' hlenτ' hτ' =>
                   injection he with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he'; subst hfields
-                  refine .consAdt rfl rfl
-                    (ihadt.1 _ hΓ (Nat.lt_succ_self _) (.adt rfl rfl hlenα' hα' hlenτ' hτ'))
+                  cases hd.unique hd'
+                  refine .consAdt rfl rfl hd
+                    (ihadt.1 _ hΓ (Nat.lt_succ_self _)
+                      (.adt rfl rfl hd hlenα' hα' hlenτ' hτ'))
                     hm rfl ?_ ?_
                   · simpa only [TypeDecl.fieldTypes, List.length_map] using hlenυ
                   · intro k hk
                     have hgadt : SharedSubtype D Δ Γ' _ _ :=
-                      SharedSubtype.adt rfl rfl hlenα' hα' hlenτ' hτ'
+                      SharedSubtype.adt rfl rfl hd hlenα' hα' hlenτ' hτ'
                     have hwfm := (hadt.wellFormed_iff hD).mp hwfc.1
                     have hwf1 := Value.WellFormed.adt_iff.mp hwfm
                     have hwf2 := Value.WellFormed.adt_iff.mp
                       ((hgadt.wellFormed_iff hD).mp hwfm)
+                    obtain ⟨⟨T_d₁, hd₁, _, hlenτ₁⟩, hargs₁⟩ := hwf1
+                    obtain ⟨⟨T_d₂, hd₂, _, hlenτ₂⟩, hargs₂⟩ := hwf2
+                    cases hd.unique hd₁
+                    cases hd.unique hd₂
                     exact (ihυ k hk).1 _ hΓ (Nat.lt_succ_self _)
-                      (TypeDecl.fieldTypes_sharedSubtype (hD.consistent T)
-                        (hD.wfVarianceCond T) (hD.wellFormedCtors T)
-                        ⟨hD, hwf1.1.2.2, hwf2.1.2.2, hwf1.2, hwf2.2,
+                      (TypeDecl.fieldTypes_sharedSubtype (hD.consistent hd)
+                        (hD.wfVarianceCond hd) (hD.wellFormedCtors hd)
+                        ⟨hD, hlenτ₁, hlenτ₂, hargs₁, hargs₂,
                           SharedSubtypeV.map_shape hlenτ' hτ'⟩
                         hlenα' hα' hlenτ' hτ' k (hlenυ ▸ hk))
-              | adtStruct he he' hone hadt' hfields' hlenυ' hυ' =>
+              | adtStruct he he' hd' hone hadt' hfields' hlenυ' hυ' =>
                   injection he with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he'
+                  cases hd.unique hd'
                   have hm0 : m = 0 := by omega
                   subst hm0
                   rw [hfields'] at hfields
@@ -1233,10 +1254,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | cons he he' hadt' hlenυ' hυ' =>
                   injection he' with eT em eαs eτs eυs
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he
-                  exact .consAdt rfl rfl (ihadt.2 _ hΓ (Nat.lt_succ_self _) hadt') hm hfields
+                  exact .consAdt rfl rfl hd
+                    (ihadt.2 _ hΓ (Nat.lt_succ_self _) hadt') hm hfields
                     (by omega)
                     (fun k hk => (ihυ k (by omega)).2 _ hΓ (Nat.lt_succ_self _) (hυ' k hk))
-              | adtStruct he he' hone hadt' hfields' hlenυ' hυ' =>
+              | adtStruct he he' hd' hone hadt' hfields' hlenυ' hυ' =>
                   injection he' with eT em eαs eτs eυs
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he
                   exact ihadt.2 _ hΓ (Nat.lt_succ_self _) hadt'
@@ -1262,14 +1284,15 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | consAdt _ he _ _ _ _ _ =>
                   exact nomatch he
     case adtStruct =>
-        intro Γ₁ _ _ T αs αs' τs τs' υs τf he₀ he₁ hone hadt hfields hlenυ hυ ihadt ihυ hwf
+        intro Γ₁ _ _ T T_d αs αs' τs τs' υs τf
+          he₀ he₁ hd hone hadt hfields hlenυ hυ ihadt ihυ hwf
         subst he₀; subst he₁
         have hbase : SharedSubtype D Δ Γ₁ (.adt T αs τs) (.cons T 0 αs' τs' υs) :=
-          .adtStruct rfl rfl hone hadt hfields hlenυ hυ
+          .adtStruct rfl rfl hd hone hadt hfields hlenυ hυ
         have ihadt := ihadt hwf
         have hτfwf : ∀ k (hk : k < τf.length), τf[k].WellFormed D Δ := by
           subst hfields
-          exact TypeDecl.fieldTypes_wellFormed hD hwf
+          exact TypeDecl.fieldTypes_wellFormed hD hd hwf
         have ihυ := fun k (hk : k < τf.length) => ihυ k hk (hτfwf k hk)
         refine ⟨?_, ?_⟩
         · intro n
@@ -1282,10 +1305,11 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               | cons he he' hadt' hlenυ' hυ' =>
                   injection he with eT em eαs eτs eυs
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he'
-                  exact .adtStruct rfl rfl hone (ihadt.1 _ hΓ (Nat.lt_succ_self _) hadt')
+                  exact .adtStruct rfl rfl hd hone
+                    (ihadt.1 _ hΓ (Nat.lt_succ_self _) hadt')
                     hfields (by omega)
                     (fun k hk => (ihυ k hk).1 _ hΓ (Nat.lt_succ_self _) (hυ' k (by omega)))
-              | consAdt he he' hadt' _ _ _ _ =>
+              | consAdt he he' hd' hadt' _ _ _ _ =>
                   injection he with eT em eαs eτs eυs
                   subst eT; subst em; subst eαs; subst eτs; subst eυs; subst he'
                   exact ihadt.1 _ hΓ (Nat.lt_succ_self _) hadt'
@@ -1321,11 +1345,13 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
               intro Γ' w hΓ hsz g
               cases g with
               | refl he => subst he; exact hbase.mono hΓ
-              | adt he he' hlenα' hα' hlenτ' hτ' =>
+              | adt he he' hd' hlenα' hα' hlenτ' hτ' =>
                   injection he' with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he; subst hfields
-                  refine .adtStruct rfl rfl hone
-                    (ihadt.2 _ hΓ (Nat.lt_succ_self _) (.adt rfl rfl hlenα' hα' hlenτ' hτ'))
+                  cases hd.unique hd'
+                  refine .adtStruct rfl rfl hd hone
+                    (ihadt.2 _ hΓ (Nat.lt_succ_self _)
+                      (.adt rfl rfl hd hlenα' hα' hlenτ' hτ'))
                     rfl ?_ ?_
                   · simpa only [TypeDecl.fieldTypes, List.length_map] using hlenυ
                   · intro k hk
@@ -1333,18 +1359,23 @@ theorem SharedSubtype.trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v�
                         simpa only [TypeDecl.fieldTypes, List.length_map] using hk)).2 _ hΓ
                       (Nat.lt_succ_self _) ?_
                     have hgadt : SharedSubtype D Δ Γ' _ _ :=
-                      SharedSubtype.adt rfl rfl hlenα' hα' hlenτ' hτ'
+                      SharedSubtype.adt rfl rfl hd hlenα' hα' hlenτ' hτ'
                     have hwf1 := Value.WellFormed.adt_iff.mp hwf
                     have hwf2 := Value.WellFormed.adt_iff.mp
                       ((hgadt.wellFormed_iff hD).mpr hwf)
-                    exact TypeDecl.fieldTypes_sharedSubtype (hD.consistent T)
-                      (hD.wfVarianceCond T) (hD.wellFormedCtors T)
-                      ⟨hD, hwf2.1.2.2, hwf1.1.2.2, hwf2.2, hwf1.2,
+                    obtain ⟨⟨T_d₁, hd₁, _, hlenτ₁⟩, hargs₁⟩ := hwf1
+                    obtain ⟨⟨T_d₂, hd₂, _, hlenτ₂⟩, hargs₂⟩ := hwf2
+                    cases hd.unique hd₁
+                    cases hd.unique hd₂
+                    exact TypeDecl.fieldTypes_sharedSubtype (hD.consistent hd)
+                      (hD.wfVarianceCond hd) (hD.wellFormedCtors hd)
+                      ⟨hD, hlenτ₂, hlenτ₁, hargs₂, hargs₁,
                         SharedSubtypeV.map_shape hlenτ' hτ'⟩
                       hlenα' hα' hlenτ' hτ' k hk
-              | consAdt he he' hadt' hm hfields' hlenυ' hυ' =>
+              | consAdt he he' hd' hadt' hm hfields' hlenυ' hυ' =>
                   injection he' with eT eαs eτs
                   subst eT; subst eαs; subst eτs; subst he
+                  cases hd.unique hd'
                   rw [hone] at hm
                   have hm0 := Nat.lt_one_iff.mp hm
                   subst hm0

@@ -31,8 +31,9 @@ theorem AdtLftForgettable.endLifetimes {D : DeclCtx} {Γ Γ' : LftCtx}
     {Alpha : Finset Lifetime} {T : String} {αs : List (Option Lifetime)}
     (h : AdtLftForgettable D Γ T αs) (hctx : EndCtx Γ Γ' Alpha) :
     AdtLftForgettable D Γ' T (endLftArgs Alpha αs) := by
-  obtain ⟨αs', hlen, hcomp, hcons⟩ := h
-  refine ⟨endLftArgs Alpha αs', by simpa only [endLftArgs_eq_map, List.length_map],
+  obtain ⟨T_d, hd, αs', _, hcomp, hcons⟩ := h
+  refine ⟨T_d, hd, endLftArgs Alpha αs',
+    by simpa only [endLftArgs_eq_map, List.length_map],
     fun i hi => ?_, fun c hc => ?_⟩
   · simp only [endLftArgs_eq_map, List.getElem_map]
     simp only [endLftArgs_eq_map, List.length_map] at hi

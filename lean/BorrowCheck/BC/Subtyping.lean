@@ -62,13 +62,14 @@ def LftComp (Γ : LftCtx) : Variance → Option Lifetime → Option Lifetime →
 @[typst "padtlftforgettable" [true, true, true, true] false]
 def AdtLftForgettable (D : DeclCtx) (Γ : LftCtx) (T : String)
     (αs : List (Option Lifetime)) : Prop :=
+  ∃ T_d : TypeDecl, D.HasTypeDecl T T_d ∧
   ∃ αs' : List (Option Lifetime),
     ∃ _ : αs.length = αs'.length,
     (∀ i (hi : i < αs.length),
-      LftComp Γ ((D.lookup T).lftVariance i) αs[i] (αs'[i]'(by omega))) ∧
-    ∀ c ∈ (D.lookup T).lifetimeConstraints,
-      LftLe Γ ((D.lookup T).lftArg αs' c.shorter)
-        ((D.lookup T).lftArg αs' c.longer)
+      LftComp Γ (T_d.lftVariance i) αs[i] (αs'[i]'(by omega))) ∧
+    ∀ c ∈ T_d.lifetimeConstraints,
+      LftLe Γ (T_d.lftArg αs' c.shorter)
+        (T_d.lftArg αs' c.longer)
 
 /-! Shared subtyping `Γ ⊢ τ ≤ˢ τ'`. Used to weaken shared borrows (and mutable borrows
 seen through a shared borrow). It only depends on `Compat`, not on `Subtype`. Note that
@@ -181,18 +182,19 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-Adt -/
   | adt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {T : String}
+      {T : String} {T_d : TypeDecl}
       {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
       v₀ = .adt T αs τs →
       v₁ = .adt T αs' τs' →
+      D.HasTypeDecl T T_d →
       -- the argument lists keep their lengths; that they match the arity
       -- declared for `T` is given by the well-formedness of the value
       (hlenα : αs.length = αs'.length) →
       (∀ i (hi : i < αs.length),
-        LftComp Γ ((D.lookup T).lftVariance i) αs[i] αs'[i]) →
+        LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
-        SharedSubtypeV D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] τs'[j]) →
+        SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-Cons -/
   | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
@@ -208,26 +210,28 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-Cons-Adt -/
   | consAdt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {T : String} {n : Nat}
+      {T : String} {T_d : TypeDecl} {n : Nat}
       {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
       v₀ = .cons T n αs τs υs →
       v₁ = .adt T αs' τs' →
+      D.HasTypeDecl T T_d →
       SharedSubtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
-      n < (D.lookup T).constructors.length →
-      (D.lookup T).fieldTypes n αs' τs' = τf →
+      n < T_d.constructors.length →
+      T_d.fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), SharedSubtype D Δ Γ υs[k] τf[k]) →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-Adt-Struct -/
   | adtStruct : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
-      {T : String}
+      {T : String} {T_d : TypeDecl}
       {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
       v₀ = .adt T αs τs →
       v₁ = .cons T 0 αs' τs' υs →
-      (D.lookup T).constructors.length = 1 →
+      D.HasTypeDecl T T_d →
+      T_d.constructors.length = 1 →
       SharedSubtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
       -- the source is unfolded at its *own* arguments
-      (D.lookup T).fieldTypes 0 αs τs = τf →
+      T_d.fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), SharedSubtype D Δ Γ τf[k] υs[k]) →
       SharedSubtype D Δ Γ v₀ v₁
@@ -390,18 +394,19 @@ inductive Subtype :
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-Adt -/
   | adt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {T : String}
+      {T : String} {T_d : TypeDecl}
       {αs αs' : List (Option Lifetime)} {τs τs' : List Value},
       v₀ = .adt T αs τs →
       v₁ = .adt T αs' τs' →
+      D.HasTypeDecl T T_d →
       -- the argument lists keep their lengths; that they match the arity
       -- declared for `T` is given by the well-formedness of the value
       (hlenα : αs.length = αs'.length) →
       (∀ i (hi : i < αs.length),
-        LftComp Γ ((D.lookup T).lftVariance i) αs[i] αs'[i]) →
+        LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) →
       (hlenτ : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length),
-        SubtypeV D Δ Γ ((D.lookup T).tyVarVariance j) τs[j] τs'[j]) →
+        SubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) →
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-Cons -/
   | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
@@ -417,26 +422,28 @@ inductive Subtype :
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-Cons-Adt -/
   | consAdt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {T : String} {n : Nat}
+      {T : String} {T_d : TypeDecl} {n : Nat}
       {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
       v₀ = .cons T n αs τs υs →
       v₁ = .adt T αs' τs' →
+      D.HasTypeDecl T T_d →
       Subtype D Δ Γ Α (.adt T αs τs) (.adt T αs' τs') →
-      n < (D.lookup T).constructors.length →
-      (D.lookup T).fieldTypes n αs' τs' = τf →
+      n < T_d.constructors.length →
+      T_d.fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
       (∀ k (hk : k < υs.length), Subtype D Δ Γ Α υs[k] τf[k]) →
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-Adt-Struct -/
   | adtStruct : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
-      {T : String}
+      {T : String} {T_d : TypeDecl}
       {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
       v₀ = .adt T αs τs →
       v₁ = .cons T 0 αs' τs' υs →
-      (D.lookup T).constructors.length = 1 →
+      D.HasTypeDecl T T_d →
+      T_d.constructors.length = 1 →
       Subtype D Δ Γ Α (.adt T αs τs) (.adt T αs' τs') →
       -- the source is unfolded at its *own* arguments
-      (D.lookup T).fieldTypes 0 αs τs = τf →
+      T_d.fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
       (∀ k (hk : k < τf.length), Subtype D Δ Γ Α τf[k] υs[k]) →
       Subtype D Δ Γ Α v₀ v₁
@@ -526,16 +533,17 @@ inductive Forgettable :
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Adt -/
   | adt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool}
-      {v : Value} {T : String} {C : ForgetClause}
+      {v : Value} {T : String} {T_d : TypeDecl} {C : ForgetClause}
       {αs : List (Option Lifetime)} {τs : List Value},
       v = .adt T αs τs →
+      D.HasTypeDecl T T_d →
       /- The value is applied at the declared arity. Substitution into a
          declared field type is positional, so without this the clause premise
          below would say nothing about the type variables left unsubstituted,
          and `Subtype.forgettable_left` would fail. -/
-      (hlenα : (D.lookup T).lifetimes.length = αs.length) →
-      (hlenτ : (D.lookup T).typeVars.length = τs.length) →
-      (D.lookup T).forget = some C →
+      (hlenα : T_d.lifetimes.length = αs.length) →
+      (hlenτ : T_d.typeVars.length = τs.length) →
+      T_d.forget = some C →
       (C.inside = true → inside = true) →
       AdtLftForgettable D Γ T αs →
       (∀ j (hj : j < τs.length) (inside_j : Bool),
@@ -544,24 +552,26 @@ inductive Forgettable :
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Cons -/
   | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool}
-      {v : Value} {T : String} {n : Nat}
+      {v : Value} {T : String} {T_d : TypeDecl} {n : Nat}
       {αs : List (Option Lifetime)} {τs υs : List Value},
       v = .cons T n αs τs υs →
-      (hlenα : (D.lookup T).lifetimes.length = αs.length) →
-      (hlenτ : (D.lookup T).typeVars.length = τs.length) →
-      (hn : n < (D.lookup T).constructors.length) →
-      (hlenυ : υs.length = ((D.lookup T).ctor n).fields.length) →
+      D.HasTypeDecl T T_d →
+      (hlenα : T_d.lifetimes.length = αs.length) →
+      (hlenτ : T_d.typeVars.length = τs.length) →
+      (hn : n < T_d.constructors.length) →
+      (hlenυ : υs.length = (T_d.ctor n).fields.length) →
       (∀ k (hk : k < υs.length), Forgettable D Δ Γ Α inside υs[k]) →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Struct -/
   | struct : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool}
-      {v : Value} {T : String}
+      {v : Value} {T : String} {T_d : TypeDecl}
       {αs : List (Option Lifetime)} {τs τf : List Value},
       v = .adt T αs τs →
-      (hlenα : (D.lookup T).lifetimes.length = αs.length) →
-      (hlenτ : (D.lookup T).typeVars.length = τs.length) →
-      (D.lookup T).constructors.length = 1 →
-      (D.lookup T).fieldTypes 0 αs τs = τf →
+      D.HasTypeDecl T T_d →
+      (hlenα : T_d.lifetimes.length = αs.length) →
+      (hlenτ : T_d.typeVars.length = τs.length) →
+      T_d.constructors.length = 1 →
+      T_d.fieldTypes 0 αs τs = τf →
       (∀ k (hk : k < τf.length), Forgettable D Δ Γ Α inside τf[k]) →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Bot -/

@@ -204,8 +204,9 @@ structure DeclCtx where
 /-- The empty declaration context. -/
 def DeclCtx.empty : DeclCtx := ⟨fun _ => none, fun _ => none⟩
 
-/-- The default declaration, used for an undeclared type: no parameters, no
-    constructors, no clauses, no constraints. -/
+/-- The empty declaration: no parameters, no constructors, no clauses, no
+    constraints. Used to package the binders of a function declaration
+    (`FunDecl.binders`). -/
 def TypeDecl.default : TypeDecl where
   lifetimes := []
   typeVars := []
@@ -217,23 +218,17 @@ def TypeDecl.default : TypeDecl where
 
 instance : Inhabited TypeDecl := ⟨TypeDecl.default⟩
 
-/-- `𝒟[T]`: the declaration of `T` in `𝒟`.
+/-- `𝒟[T] = T_d`: `T` is declared in `𝒟` with the declaration `T_d`.
 
-    The lookup is *total*: an undeclared type yields `TypeDecl.default`. This is
-    what lets the rules that merely *read* a declaration avoid carrying a lookup
-    premise — and hence lets the theorems about them avoid assuming, and their
-    proofs avoid re-establishing, the well-formedness of every type they
-    manipulate. The rules that are responsible for *establishing* declaredness
-    (`Op-Cons` and the well-formedness predicates) instead require
-    `DeclCtx.Mem`. See `doc/BC/01-grammar.typ`. -/
-@[typst "dlookup" [true, true] false]
-def DeclCtx.lookup (D : DeclCtx) (T : String) : TypeDecl :=
-  (D.types T).getD .default
-
-/-- `T ∈ 𝒟`: `T` is declared in `𝒟`. -/
-@[typst "dmem" [true, true] false]
-def DeclCtx.Mem (D : DeclCtx) (T : String) : Prop :=
-  (D.types T).isSome
+    The lookup is *partial*, exactly like `DeclCtx.HasFunDecl`: a default
+    declaration for an undeclared type would let the rules read arities,
+    constructors and clauses off a type that does not exist. Every rule that
+    reads a type declaration therefore carries a lookup premise, which is also
+    what makes a separate declaredness premise unnecessary.
+    See `doc/BC/14-adt.typ`. -/
+@[typst "dlookupeq" [true, true, true] false]
+def DeclCtx.HasTypeDecl (D : DeclCtx) (T : String) (T_d : TypeDecl) : Prop :=
+  D.types T = some T_d
 
 /-! ### Instantiating the binders of a declaration
 
@@ -340,10 +335,10 @@ See `doc/BC/15-functions.typ`. -/
 
 /-- `𝒟[f] = f_d`: `f` is declared in `𝒟` with the declaration `f_d`.
 
-    Unlike `DeclCtx.lookup`, the lookup of a *function* declaration is **partial**.
-    A default declaration would let `Eval-Call` call an undeclared function —
-    exactly the situation `Op-Cons` rules out with `DeclCtx.Mem`. -/
-@[typst "dlookupfun" [true, true, true] false]
+    As for a type declaration (`DeclCtx.HasTypeDecl`), the lookup is
+    **partial**: a default declaration would let `Eval-Call` call an undeclared
+    function. -/
+@[typst "dlookupeq" [true, true, true] false]
 def DeclCtx.HasFunDecl (D : DeclCtx) (f : String) (f_d : FunDecl) : Prop :=
   D.funs f = some f_d
 

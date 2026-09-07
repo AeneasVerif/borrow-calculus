@@ -200,16 +200,18 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       not. Without it the rule is vacuous at a nullary constructor, where
       `fieldTypes` is empty for *every* instantiation. -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
-      {τ : BC.Value} {T : String} {n? : Option Nat} {m : Nat} {cons : Bool}
+      {τ : BC.Value} {T : String} {T_d : BC.TypeDecl} {n? : Option Nat} {m : Nat}
+      {cons : Bool}
       {αs : List (Option Lifetime)} {τs : List BC.Value}
       {αs' : List (Option Lifetime)} {τs' τf : List BC.Value}
       {vs : List Value},
       v = .adt T n? cons αs τs vs →
       τ = .adt T αs' τs' →
+      D.HasTypeDecl T T_d →
       BC.Compat D (.adt T αs τs) (.adt T αs' τs') →
       (hidx : n? = some m) →
-      (hm : m < (D.lookup T).constructors.length) →
-      (D.lookup T).fieldTypes m αs' τs' = τf →
+      (hm : m < T_d.constructors.length) →
+      T_d.fieldTypes m αs' τs' = τf →
       (hlen : vs.length = τf.length) →
       (∀ k (hk : k < vs.length) (hk' : k < τf.length),
         SharedSubtypeVT D Δ Γ vs[k] τf[k]) →
@@ -476,8 +478,9 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
           vs[k]
           vs'[k]) →
       (∀ (n : Nat), cons' = false → n? = some n →
-        n < (D.lookup T).constructors.length ∧
-        ∀ (τf : List BC.Value), (D.lookup T).fieldTypes n αs' τs' = τf →
+        ∃ T_d, D.HasTypeDecl T T_d ∧
+        n < T_d.constructors.length ∧
+        ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' = τf →
           ∀ k (hk : k < vs'.length) (hk' : k < τf.length),
             -- `HasType D Δ Γ vs'[k] τf[k]`, inlined: it is defined after this
             -- mutual block.
@@ -683,20 +686,22 @@ inductive Forgettable :
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Adt -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
-      {v : Value} {T : String} {n? : Option Nat} {m : Nat} {cons : Bool}
+      {v : Value} {T : String} {T_d : BC.TypeDecl} {n? : Option Nat} {m : Nat}
+      {cons : Bool}
       {αs : List (Option Lifetime)} {τs : List BC.Value}
       {vs : List Value},
       v = .adt T n? cons αs τs vs →
+      D.HasTypeDecl T T_d →
       /- The type arguments carry the declared arity, the value names its
          constructor, and the fields have the declared layout -- the same facts
          `Value.WellFormed` records for an ADT value. Whichever of
          `BC.Forgettable-Adt` and `BC.Forgettable-Cons` the converted value
          meets, these are the premises it needs. -/
-      (hlenα : (D.lookup T).lifetimes.length = αs.length) →
-      (hlenτ : (D.lookup T).typeVars.length = τs.length) →
+      (hlenα : T_d.lifetimes.length = αs.length) →
+      (hlenτ : T_d.typeVars.length = τs.length) →
       (hidx : n? = some m) →
-      (hm : m < (D.lookup T).constructors.length) →
-      (hlenvs : vs.length = ((D.lookup T).ctor m).fields.length) →
+      (hm : m < T_d.constructors.length) →
+      (hlenvs : vs.length = (T_d.ctor m).fields.length) →
       -- guarded to match `Value.toBC` exactly: since the value names its
       -- constructor it converts to `BC.Value.cons` precisely when it is seen as
       -- a constructor application, in which case `BC.Forgettable-Cons` applies

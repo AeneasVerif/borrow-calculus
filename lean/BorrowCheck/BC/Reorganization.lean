@@ -361,11 +361,17 @@ def AdtLftPending (Alpha : Finset Lifetime)
     reasoning at `Γ` — it is literally the hypothesis `LftSubstOk.of_entailed`
     consumes, hence what lets a declaration's field types be instantiated.
 
-    Two things are deliberate.
+    Three things are deliberate.
+
+    *The lookup.*  The `𝒟[T] = T_d` premise is **unguarded**: an undeclared `T`
+    is never `adt_lft_ok`, even when no lifetime argument is pending. Ending an
+    ADT has to read the constraints its declaration imposes, so declaredness is
+    required outright; only the *entailment* is guarded.
 
     *The guard.*  Without it a frozen ADT would stop being endable: frozen
     lifetimes need not be related in `Γ`, yet none of them is pending, so
-    nothing has to be replayed. See `BCValueAllFrozenDeep.endable`.
+    nothing has to be replayed. See `BCValueAllFrozenDeep.endable` — which
+    accordingly needs the ADT to be declared as well.
 
     *The direct reading.*  The entailment is required at `α?⃗` itself, not at
     some variance-compatible witness as in `AdtLftForgettable`. The witness form
@@ -383,10 +389,11 @@ def AdtLftPending (Alpha : Finset Lifetime)
 @[typst "padtlftok" [true, true, true, true, true, true] false]
 def AdtLftOk (D : DeclCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
     (T : String) (αs : List (Option Lifetime)) (_τs : List Value) : Prop :=
-  AdtLftPending Alpha αs →
-    ∀ c ∈ (D.lookup T).lifetimeConstraints,
-      LftLe Γ ((D.lookup T).lftArg αs c.shorter)
-        ((D.lookup T).lftArg αs c.longer)
+  ∃ T_d, D.HasTypeDecl T T_d ∧
+    (AdtLftPending Alpha αs →
+      ∀ c ∈ T_d.lifetimeConstraints,
+        LftLe Γ (T_d.lftArg αs c.shorter)
+          (T_d.lftArg αs c.longer))
 
 /-- `polarity_ok(variance, p, q)`: the polarities `q` at which a `variance`
     position sitting inside a `p`-position has to be checked. A covariant
@@ -431,9 +438,10 @@ def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | .box τ => τ.StrongEndable D Δ Γ Alpha p
   | .adt T αs τs =>
       AdtLftOk D Γ Alpha T αs τs ∧
-        (∀ j (hj : j < τs.length) (q : Polarity),
-          ((D.lookup T).tyVarVariance j).PolarityOk p q →
-          τs[j].StrongEndable D Δ Γ Alpha q)
+        ∃ T_d, D.HasTypeDecl T T_d ∧
+          (∀ j (hj : j < τs.length) (q : Polarity),
+            (T_d.tyVarVariance j).PolarityOk p q →
+            τs[j].StrongEndable D Δ Γ Alpha q)
   -- as for `Subtype-Cons`, the lifetime and type arguments of a constructor
   -- application are checked by delegating to the folded ADT
   | .cons T _ αs τs υs =>
@@ -515,18 +523,21 @@ def Value.Endable
   -- has to explore (see `WfEndable`'s `.var` case).
   | .adt T αs τs =>
       AdtLftOk D Γ Alpha T αs τs ∧
-        Values.EndableSel D Δ Γ Alpha τs (D.lookup T).«end» ∧
+        ∃ T_d, D.HasTypeDecl T T_d ∧
+        Values.EndableSel D Δ Γ Alpha τs T_d.«end» ∧
         -- The type arguments that `T`'s forget clause constrains must be
         -- forgettable, exactly as `Forgettable-Adt` requires them to be.
         -- Instantiating a declared field type of `T` goes through `SubstOk`,
         -- whose type-variable component is precisely this; without it the field
         -- types of an endable ADT are not endable
         -- (`TypeDecl.fieldTypes_endable`). It is stated in the *killed*
-        -- context, which is where ending has to reason, and it is guarded like
-        -- `AdtLftOk` so that a frozen ADT stays endable
-        -- (`BCValueAllFrozenDeep.endable`).
+        -- context, which is where ending has to reason, and its *body* is
+        -- guarded exactly as `AdtLftOk`'s is, so that a declared frozen ADT
+        -- stays endable (`BCValueAllFrozenDeep.endable`). The `𝒟[T] = T_d`
+        -- premise itself is not guarded: reading `T`'s endability and forget
+        -- clauses requires `T` to be declared outright.
         (AdtLftPending Alpha αs →
-          ∀ C, (D.lookup T).forget = some C →
+          ∀ C, T_d.forget = some C →
             ∀ j (hj : j < τs.length) (inside_j : Bool),
               C.vars[j]? = some (some inside_j) →
               Forgettable D Δ (Γ.killSet Alpha) ∅ inside_j τs[j])

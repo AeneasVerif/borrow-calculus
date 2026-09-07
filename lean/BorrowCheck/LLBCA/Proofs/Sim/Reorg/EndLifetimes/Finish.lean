@@ -1992,9 +1992,9 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
       simp only [Value.noLifetimeFor] at hnone
       simp only [Value.BCWellFormed] at hwf
       cases hforget with
-      | adt hv hlenα hlenτ hidx hm hlenvs hcons hfields =>
+      | adt hv hd hlenα hlenτ hidx hm hlenvs hcons hfields =>
           cases hv
-          refine .adt rfl ?_ (hlenτ.trans hlenτ') hidx hm ?_ ?_ ?_
+          refine .adt rfl hd ?_ (hlenτ.trans hlenτ') hidx hm ?_ ?_ ?_
           · simpa only [BC.endLftArgs, List.length_map] using hlenα
           · rw [← hlenυ]; exact hlenvs
           · intro hcns
@@ -2413,7 +2413,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
         -- `TypeDecl.fieldTypes_endLifetimes`, i.e. instantiating the declared
         -- field types commutes with ending.
         subst_vars
-        obtain ⟨⟨hmem, hlenβ, hlenτs', nn, hnn, hnnlt, hmatch⟩,
+        obtain ⟨⟨T_d, hd, hlenβ, hlenτs', nn, hnn, hnnlt, hmatch⟩,
           hwfυs, hwfAdtβ⟩ := hwf
         simp only [Value.AllValidLifetimes] at hvalid
         simp only [Value.noLifetimeFor] at hnone
@@ -2428,17 +2428,18 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             exact ih k hk' hΑ (Values.WellFormed.get hwfυs k hk')
               (Values.AllValidLifetimes.get hvalid.2.2 k hk')
               (hnone υs[k] (List.getElem_mem hk'))
-        refine ⟨⟨hmem, by simpa only [BC.endLftArgs, List.length_map] using hlenβ,
+        refine ⟨⟨T_d, hd, by simpa only [BC.endLftArgs, List.length_map] using hlenβ,
           by omega,
           nn, hnn, hnnlt, ?_⟩, hfieldsWf,
           (hendAdtβ.wellFormed_iff hD).mp hwfAdtβ⟩
         · rintro τf' rfl
           have hendβs := List.Forall₂.of_get hlenτ' hends'
-          obtain ⟨⟨-, -, hlenDecl⟩, hargsβ⟩ :=
+          obtain ⟨⟨T_dw, hdw, -, hlenDecl⟩, hargsβ⟩ :=
             BC.Value.WellFormed.adt_iff.mp hwfAdtβ
+          obtain rfl := hd.unique hdw
           have hargsρ : ∀ σ ∈ ρs', BC.Value.WellFormed D Δ.toBC σ :=
             BCValues.wellFormed_endLifetimes hD hendβs hargsβ
-          have hok : BC.SubstWfOk D (D.lookup T) Δ.toBC τs' ρs' :=
+          have hok : BC.SubstWfOk D T_d Δ.toBC τs' ρs' :=
             { decls := hD
               len := hlenDecl
               len' := by omega
@@ -2449,8 +2450,8 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
                 intro j hj hj'
                 simpa using (hends' j (by simpa using hj)).shape.symm }
           obtain ⟨hlenf, hendf⟩ :=
-            BC.TypeDecl.fieldTypes_endLifetimes (D := D) (T_d := D.lookup T)
-              (n := nn) (αs := βs) (hD.wellFormedCtors T) hok hlenτ' hends' rfl
+            BC.TypeDecl.fieldTypes_endLifetimes (D := D) (T_d := T_d)
+              (n := nn) (αs := βs) (hD.wellFormedCtors hd) hok hlenτ' hends' rfl
           obtain ⟨hlenυf, hcompat, hhas⟩ := hmatch _ rfl
           refine ⟨by omega, fun k hk hk' => ?_, fun hcons k hk hk' => ?_⟩
           · exact CompatType.endLifetimes hD

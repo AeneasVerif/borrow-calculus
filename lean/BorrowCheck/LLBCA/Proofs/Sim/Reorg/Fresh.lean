@@ -373,12 +373,12 @@ private theorem BC.AdtLftForgettable.addLive {Γ : BC.LftCtx} {α : Lifetime}
     (hfresh : Γ.fresh α) (hα : ∀ β ∈ αs, β ≠ some α)
     (h : BC.AdtLftForgettable D Γ T αs) :
     BC.AdtLftForgettable D (Γ.addLive α) T αs := by
-  obtain ⟨αs', hlen, hcomp, hcons⟩ := h
-  have hmap : ∀ x, (D.lookup T).lftArg (αs'.map (BC.eraseLft α)) x =
-      BC.eraseLft α ((D.lookup T).lftArg αs' x) :=
+  obtain ⟨T_d, hd, αs', hlen, hcomp, hcons⟩ := h
+  have hmap : ∀ x, T_d.lftArg (αs'.map (BC.eraseLft α)) x =
+      BC.eraseLft α (T_d.lftArg αs' x) :=
     fun _ => (BC.TypeDecl.lftArg_map (f := BC.eraseLft α) BC.eraseLft_none).symm
-  refine ⟨αs'.map (BC.eraseLft α), by simpa only [List.length_map], fun i hi => ?_,
-    fun c hc => ?_⟩
+  refine ⟨T_d, hd, αs'.map (BC.eraseLft α), by simpa only [List.length_map],
+    fun i hi => ?_, fun c hc => ?_⟩
   · rw [← BC.eraseLft_eq_self (hα _ (List.getElem_mem hi))]
     simpa only [List.getElem_map] using BC.LftComp.addLive_erase hfresh (hcomp i hi)
   · simpa only [hmap] using BC.LftLe.addLive_erase hfresh (hcons c hc)
@@ -835,11 +835,11 @@ private theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         not_or] at h₁
       exact .shrLoanRight rfl rfl
         (ih hfresh h₀ h₁.2)
-  | adt he₀ he₁ hlenα hlft hlenτ _ ih =>
+  | adt he₀ he₁ hd hlenα hlft hlenτ _ ih =>
       subst_vars
       obtain ⟨hα₀, hτ₀⟩ := BC.Value.not_mem_adt_lifetimes_get h₀
       obtain ⟨hα₁, hτ₁⟩ := BC.Value.not_mem_adt_lifetimes_get h₁
-      exact .adt rfl rfl hlenα
+      exact .adt rfl rfl hd hlenα
         (fun i hi =>
           BC.LftComp.addLive_of_ne hfresh
             (hα₀ _ (List.getElem_mem hi))
@@ -857,25 +857,25 @@ private theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (BC.Value.not_mem_adt_lifetimes_of_get hα₁ hτ₁))
         hlenυ
         (fun k hk => ihυ k hk hfresh (hυ₀ k hk) (hυ₁ k (by omega)))
-  | consAdt he₀ he₁ hadt hn hfields hlenυ hsubs ihadt ihυ =>
+  | consAdt he₀ he₁ hd hadt hn hfields hlenυ hsubs ihadt ihυ =>
       subst he₀; subst he₁
       obtain ⟨hα₀, hτ₀, hυ₀⟩ := BC.Value.not_mem_cons_lifetimes_get h₀
       obtain ⟨hα₁, hτ₁⟩ := BC.Value.not_mem_adt_lifetimes_get h₁
       have hτf := BC.Value.not_mem_fieldTypes_lifetimes hfields h₁
-      exact .consAdt rfl rfl
+      exact .consAdt rfl rfl hd
         (ihadt hfresh
           (BC.Value.not_mem_adt_lifetimes_of_get hα₀ hτ₀) h₁) hn
         hfields hlenυ
         (fun k hk => ihυ k hk hfresh (hυ₀ k hk) (hτf k (by omega)))
-  | adtStruct he₀ he₁ hone hadt hfields hlenυ hsubs ihadt ihυ =>
-      rename_i T αs αs' τs τs' υs τf
+  | adtStruct he₀ he₁ hd hone hadt hfields hlenυ hsubs ihadt ihυ =>
+      rename_i T _ αs αs' τs τs' υs τf
       subst he₀; subst he₁
       obtain ⟨hα₀, hτ₀⟩ := BC.Value.not_mem_adt_lifetimes_get h₀
       obtain ⟨hα₁, hτ₁, hυ₁⟩ := BC.Value.not_mem_cons_lifetimes_get h₁
       have hadtTarget : α ∉ (BC.Value.adt T αs' τs').lifetimes :=
         BC.Value.not_mem_adt_lifetimes_of_get hα₁ hτ₁
       have hτf := BC.Value.not_mem_fieldTypes_lifetimes hfields h₀
-      exact .adtStruct rfl rfl hone
+      exact .adtStruct rfl rfl hd hone
         (ihadt hfresh h₀ hadtTarget)
         hfields hlenυ
         (fun k hk => ihυ k hk hfresh (hτf k hk) (hυ₁ k (by omega)))
@@ -1167,7 +1167,7 @@ macro_rules
               rw [Finset.image_insert] at hin
               exact .shrLoanRight rfl rfl hin
       case adt =>
-          intro _ _ _ _ _ αs αs' τs τs' he₀ he₁ hlenα hα _ _ ih hfresh a' b'
+          intro _ _ _ _ _ _ αs αs' τs τs' he₀ he₁ hd hlenα hα _ _ ih hfresh a' b'
             hwa hwb hwa' hwb' hra hrb
           subst he₀; subst he₁
           match a', b' with
@@ -1179,7 +1179,7 @@ macro_rules
               rw [BC.Value.WellFormed.adt_iff] at hwa hwb hwa' hwb'
               have hl₁ := hs₁.length
               have hl₂ := hs₂.length
-              refine .adt rfl rfl (by simp only [List.length_map]; exact hlenα) ?_
+              refine .adt rfl rfl hd (by simp only [List.length_map]; exact hlenα) ?_
                 (by omega) ?_
               · intro i hi
                 simp only [List.length_map] at hi
@@ -1219,7 +1219,7 @@ macro_rules
                 (hwa'.2.2 _ (List.getElem_mem hk)) (hwb'.2.2 _ (List.getElem_mem hk'))
                 (hu₁.get k hk₀ hk) (hu₂.get k hk₁ hk')
       case consAdt =>
-          intro _ _ _ _ T n _ αs' _ τs' υs _ he₀ he₁ _ hn hf _ _ ihadt ihυ
+          intro _ _ _ _ T T_d n _ αs' _ τs' υs _ he₀ he₁ hd _ hn hf _ _ ihadt ihυ
             hfresh a' b' hwa hwb hwa' hwb' hra hrb
           subst he₀; subst he₁; subst hf
           match a', b' with
@@ -1229,28 +1229,28 @@ macro_rules
               obtain ⟨hT₂, hα₂, hs₂⟩ := hrb
               subst hT₁; subst hT₂; subst hn₁; subst hα₁; subst hα₂
               rw [BC.Value.WellFormed.cons_iff] at hwa hwa'
-              have hfr : BC.KillRels (BC.LftCtx.without α) ((D.lookup T).fieldTypes n αs' τs')
-                  ((D.lookup T).fieldTypes n (αs'.map (BC.LftCtx.without α).killOpt) σs') :=
+              have hfr : BC.KillRels (BC.LftCtx.without α) (T_d.fieldTypes n αs' τs')
+                  (T_d.fieldTypes n (αs'.map (BC.LftCtx.without α).killOpt) σs') :=
                 BC.KillRels.fieldTypes hs₂
               have hm₁ := hu₁.length
               have hmf := hfr.length
-              refine .consAdt rfl rfl
+              refine .consAdt rfl rfl hd
                 (ihadt hfresh hwa.1 hwb hwa'.1 hwb'
                   (BC.KillRel.adtHeader hs₁) (BC.KillRel.adtHeader hs₂))
                 hn rfl (by omega) ?_
               intro k hk
               have hk₀ : k < υs.length := by omega
-              have hkf : k < ((D.lookup T).fieldTypes n αs' τs').length := by omega
-              have hkf' : k < ((D.lookup T).fieldTypes n
+              have hkf : k < (T_d.fieldTypes n αs' τs').length := by omega
+              have hkf' : k < (T_d.fieldTypes n
                   (αs'.map (BC.LftCtx.without α).killOpt) σs').length := by omega
               exact ihυ k hk₀ hfresh
                 (hwa.2.2 _ (List.getElem_mem hk₀))
-                (BC.TypeDecl.fieldTypes_wellFormed hD hwb k hkf)
+                (BC.TypeDecl.fieldTypes_wellFormed hD hd hwb k hkf)
                 (hwa'.2.2 _ (List.getElem_mem hk))
-                (BC.TypeDecl.fieldTypes_wellFormed hD hwb' k hkf')
+                (BC.TypeDecl.fieldTypes_wellFormed hD hd hwb' k hkf')
                 (hu₁.get k hk₀ hk) (hfr.get k hkf hkf')
       case adtStruct =>
-          intro _ _ _ _ T αs _ τs _ υs _ he₀ he₁ hone _ hf _ _ ihadt ihυ
+          intro _ _ _ _ T T_d αs _ τs _ υs _ he₀ he₁ hd hone _ hf _ _ ihadt ihυ
             hfresh a' b' hwa hwb hwa' hwb' hra hrb
           subst he₀; subst he₁; subst hf
           match a', b' with
@@ -1260,23 +1260,23 @@ macro_rules
               obtain ⟨hT₂, hn₂, hα₂, hs₂, hu₂⟩ := hrb
               subst hT₁; subst hT₂; subst hn₂; subst hα₁; subst hα₂
               rw [BC.Value.WellFormed.cons_iff] at hwb hwb'
-              have hfr : BC.KillRels (BC.LftCtx.without α) ((D.lookup T).fieldTypes 0 αs τs)
-                  ((D.lookup T).fieldTypes 0 (αs.map (BC.LftCtx.without α).killOpt) σs) :=
+              have hfr : BC.KillRels (BC.LftCtx.without α) (T_d.fieldTypes 0 αs τs)
+                  (T_d.fieldTypes 0 (αs.map (BC.LftCtx.without α).killOpt) σs) :=
                 BC.KillRels.fieldTypes hs₁
               have hm₂ := hu₂.length
               have hmf := hfr.length
-              refine .adtStruct rfl rfl hone
+              refine .adtStruct rfl rfl hd hone
                 (ihadt hfresh hwa hwb.1 hwa' hwb'.1
                   (BC.KillRel.adtHeader hs₁) (BC.KillRel.adtHeader hs₂))
                 rfl (by omega) ?_
               intro k hk
-              have hkf : k < ((D.lookup T).fieldTypes 0 αs τs).length := by omega
+              have hkf : k < (T_d.fieldTypes 0 αs τs).length := by omega
               have hk₀ : k < υs.length := by omega
               have hk' : k < ωs.length := by omega
               exact ihυ k hkf hfresh
-                (BC.TypeDecl.fieldTypes_wellFormed hD hwa k hkf)
+                (BC.TypeDecl.fieldTypes_wellFormed hD hd hwa k hkf)
                 (hwb.2.2 _ (List.getElem_mem hk₀))
-                (BC.TypeDecl.fieldTypes_wellFormed hD hwa' k hk)
+                (BC.TypeDecl.fieldTypes_wellFormed hD hd hwa' k hk)
                 (hwb'.2.2 _ (List.getElem_mem hk'))
                 (hfr.get k hkf hk) (hu₂.get k hk₀ hk')
       case covariant =>
@@ -1377,7 +1377,7 @@ macro_rules
                     Finset.mem_image_of_mem _ hγ,
                     BC.LftLe.addLive_killOpt hfresh hle⟩)
       case fAdt =>
-          intro _ _ _ _ _ _ _ τs he hlenα hlenτ hforget himp hlft _ ih
+          intro _ _ _ _ _ _ _ _ τs he hd hlenα hlenτ hforget himp hlft _ ih
             hfresh σ hw hw' hr
           subst he
           match σ with
@@ -1387,7 +1387,7 @@ macro_rules
               subst hT; subst hα
               rw [BC.Value.WellFormed.adt_iff] at hw hw'
               have hl := hs.length
-              refine .adt rfl (by simp only [List.length_map]; exact hlenα)
+              refine .adt rfl hd (by simp only [List.length_map]; exact hlenα)
                 (by omega) hforget himp
                 (BC.AdtLftForgettable.addLive_killOpt hfresh hlft) ?_
               intro j hj inside_j hcv
@@ -1397,7 +1397,7 @@ macro_rules
                 (hs.get j hj₀ hj)
               rwa [Finset.image_empty] at hfj
       case fCons =>
-          intro _ _ _ _ _ _ _ _ υs he hlenα hlenτ hn _ _ ih hfresh σ hw hw' hr
+          intro _ _ _ _ _ _ _ _ _ υs he hd hlenα hlenτ hn _ _ ih hfresh σ hw hw' hr
           subst he
           match σ with
           | .cons _ _ _ σs ωs =>
@@ -1407,7 +1407,7 @@ macro_rules
               rw [BC.Value.WellFormed.cons_iff] at hw hw'
               have hl := hs.length
               have hm := hu.length
-              refine .cons rfl (by simp only [List.length_map]; exact hlenα)
+              refine .cons rfl hd (by simp only [List.length_map]; exact hlenα)
                 (by omega) hn (by omega) ?_
               intro k hk
               have hk₀ : k < υs.length := by omega
@@ -1415,25 +1415,25 @@ macro_rules
                 (hw.2.2 _ (List.getElem_mem hk₀)) (hw'.2.2 _ (List.getElem_mem hk))
                 (hu.get k hk₀ hk)
       case fStruct =>
-          intro _ _ _ _ T αs τs _ he hlenα hlenτ hone hf _ ih hfresh σ hw hw' hr
+          intro _ _ _ _ T T_d αs τs _ he hd hlenα hlenτ hone hf _ ih hfresh σ hw hw' hr
           subst he; subst hf
           match σ with
           | .adt _ _ σs =>
               simp only [BC.KillRel] at hr
               obtain ⟨hT, hα, hs⟩ := hr
               subst hT; subst hα
-              have hfr : BC.KillRels (BC.LftCtx.without α) ((D.lookup T).fieldTypes 0 αs τs)
-                  ((D.lookup T).fieldTypes 0 (αs.map (BC.LftCtx.without α).killOpt) σs) :=
+              have hfr : BC.KillRels (BC.LftCtx.without α) (T_d.fieldTypes 0 αs τs)
+                  (T_d.fieldTypes 0 (αs.map (BC.LftCtx.without α).killOpt) σs) :=
                 BC.KillRels.fieldTypes hs
               have hl := hs.length
               have hmf := hfr.length
-              refine .struct rfl (by simp only [List.length_map]; exact hlenα)
+              refine .struct rfl hd (by simp only [List.length_map]; exact hlenα)
                 (by omega) hone rfl ?_
               intro k hk
-              have hkf : k < ((D.lookup T).fieldTypes 0 αs τs).length := by omega
+              have hkf : k < (T_d.fieldTypes 0 αs τs).length := by omega
               exact ih k hkf hfresh
-                (BC.TypeDecl.fieldTypes_wellFormed hD hw k hkf)
-                (BC.TypeDecl.fieldTypes_wellFormed hD hw' k hk)
+                (BC.TypeDecl.fieldTypes_wellFormed hD hd hw k hkf)
+                (BC.TypeDecl.fieldTypes_wellFormed hD hd hw' k hk)
                 (hfr.get k hkf hk)
       case fBot =>
           intro _ _ _ _ _ he _ σ _ _ hr
@@ -2142,18 +2142,6 @@ private theorem subtypeSequence.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         ih ((BC.Subtype.wellFormed_iff hD h.1).mp hwf) (hs τ (by simp))
           (fun τ' hτ' => hs τ' (by simp [hτ'])) h.2⟩
 
-/-- The last future type of a mutable loan is well-formed when the base and the
-    sequence are. -/
-private theorem BC.Value.WellFormed.latestFuture {Δ : TyVarCtx}
-    {τ_f : BC.Value} {τs : List BC.Value}
-    (hf : τ_f.WellFormed D Δ.toBC)
-    (hs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC) :
-    (latestFuture τ_f τs).WellFormed D Δ.toBC := by
-  induction τs generalizing τ_f with
-  | nil => exact hf
-  | cons τ τs ih =>
-      exact ih (hs τ (by simp)) (fun τ' hτ' => hs τ' (by simp [hτ']))
-
 private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Lifetime} {Α Α_w : BC.LftSet} {inside : Bool} {allowDead : Bool}
     {v : Value}
@@ -2214,15 +2202,15 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ih i hi hΑ (Values.AllValidLifetimes.get hal i hi)
         ⟨Α_w, Values.WellFormed.get hwf i hi⟩)
   case adt =>
-    intro _ inside v T n? m cns αs τs vs
-      hv hlenα hlenτ hidx hm hlenvs hclause hfields ih hΑ hal hwf
+    intro _ inside v T T_d n? m cns αs τs vs
+      hv hd hlenα hlenτ hidx hm hlenvs hclause hfields ih hΑ hal hwf
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
     simp only [Value.AllValidLifetimes] at hal
     simp only [Value.WellFormed] at hwf
     have hall : BC.Value.AllValidLifetimes Γ (.adt T αs τs) :=
       ⟨hal.1, BC.Values.AllValidLifetimes.of_forall hal.2.1⟩
-    exact .adt rfl hlenα hlenτ hidx hm hlenvs
+    exact .adt rfl hd hlenα hlenτ hidx hm hlenvs
       (fun hc => BC.Forgettable.addLive hD hfresh hΑ hwf.2.2
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hall) (hclause hc))
       (fun k hk =>
@@ -2467,8 +2455,8 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         | adt T n? cns αs τs vs =>
             simp only [Value.WellFormed] at h ⊢
             simp only [Value.AllValidLifetimes] at hal
-            obtain ⟨⟨hlookup, hα, hτ, hmatch⟩, hvs, hwfA⟩ := h
-            refine ⟨⟨hlookup, hα, hτ, ?_⟩,
+            obtain ⟨⟨T_d, hd, hα, hτ, hmatch⟩, hvs, hwfA⟩ := h
+            refine ⟨⟨T_d, hd, hα, hτ, ?_⟩,
               Values.WellFormed.of_get (fun i hi => ?_), hwfA⟩
             · obtain ⟨m, hmeq, hmlt, hrest⟩ := hmatch
               refine ⟨m, hmeq, hmlt, fun τf hτf => ?_⟩
@@ -2719,14 +2707,14 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
         (BC.LftLe.addLive_of_ne hfreshΓ
           (BC.LftLiveOpt.ne_fresh hfreshΓ' hτ.1) hle)
         hc (ih hfreshΓ hfreshΓ' hv.2.2.2 hτ.2.2)
-  | adt heq hty hcompat hidx hm hfield hlen hfields ih =>
+  | adt heq hty hd hcompat hidx hm hfield hlen hfields ih =>
       subst heq
       subst hty
       simp only [Value.AllValidLifetimes] at hv
       /- `SharedSubtype-Adt`'s header premise is a context-free `BC.Compat`,
          so it needs no transport to the extended context. Each declared
          field type is live because the target's own arguments are. -/
-      refine .adt rfl rfl hcompat hidx hm hfield hlen (fun k hk hk' => ?_)
+      refine .adt rfl rfl hd hcompat hidx hm hfield hlen (fun k hk hk' => ?_)
       exact ih k hk hk' hfreshΓ hfreshΓ'
         (Values.AllValidLifetimes.get hv.2.2 k hk)
         (BC.TypeDecl.fieldTypes_allLive hτ.1 hτ.2 _

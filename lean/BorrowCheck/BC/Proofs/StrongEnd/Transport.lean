@@ -174,18 +174,18 @@ theorem Value.EndLifetimes.related {D : DeclCtx} (hD : D.WellFormed)
       intro hw τ₁ h₁
       obtain ⟨τe, ho, hlen₁, hends₁⟩ := Value.EndLifetimes.adt_inv h₁
       subst ho
+      obtain ⟨⟨T_d, hd, _, _⟩, hargs⟩ := Value.WellFormed.adt_iff.mp hw
       have key : ∀ j (hj : j < _), _ := fun j hj =>
-        ih j hj ((Value.WellFormed.adt_iff.mp hw).2 _ (List.getElem_mem hj))
-          (hends₁ j hj)
-      exact ⟨.adt rfl rfl (by omega) (fun i _ => LftComp.refl_self)
+        ih j hj (hargs _ (List.getElem_mem hj)) (hends₁ j hj)
+      exact ⟨.adt rfl rfl hd (by omega) (fun i _ => LftComp.refl_self)
           (by omega) (fun j hj => SubtypeV.of_both (key j (by omega)).1 (key j (by omega)).2.1),
-        .adt rfl rfl (by omega) (fun i _ => LftComp.refl_self)
+        .adt rfl rfl hd (by omega) (fun i _ => LftComp.refl_self)
           (by omega) (fun j hj =>
             SubtypeV.of_both (key j (by omega)).2.1 (key j (by omega)).1),
-        .adt rfl rfl (by omega) (fun i _ => LftComp.refl_self)
+        .adt rfl rfl hd (by omega) (fun i _ => LftComp.refl_self)
           (by omega) (fun j hj =>
             SharedSubtypeV.of_both (key j (by omega)).2.2.1 (key j (by omega)).2.2.2),
-        .adt rfl rfl (by omega) (fun i _ => LftComp.refl_self)
+        .adt rfl rfl hd (by omega) (fun i _ => LftComp.refl_self)
           (by omega) (fun j hj =>
             SharedSubtypeV.of_both (key j (by omega)).2.2.2
               (key j (by omega)).2.2.1)⟩
@@ -196,24 +196,24 @@ theorem Value.EndLifetimes.related {D : DeclCtx} (hD : D.WellFormed)
         Value.EndLifetimes.cons_inv h₁
       subst ho
       have hwc := Value.WellFormed.cons_iff.mp hw
+      obtain ⟨⟨T_d, hd, _, _⟩, hargs⟩ := Value.WellFormed.adt_iff.mp hwc.1
       have keyτ : ∀ j (hj : j < _), _ := fun j hj =>
-        ihτ j hj ((Value.WellFormed.adt_iff.mp hwc.1).2 _ (List.getElem_mem hj))
-          (hendsτ₁ j hj)
+        ihτ j hj (hargs _ (List.getElem_mem hj)) (hendsτ₁ j hj)
       have keyυ : ∀ k (hk : k < _), _ := fun k hk =>
         ihυ k hk (hwc.2.2 _ (List.getElem_mem hk)) (hendsυ₁ k hk)
       refine ⟨.cons rfl rfl ?_ (by omega) (fun k hk => (keyυ k (by omega)).1),
         .cons rfl rfl ?_ (by omega) (fun k hk => (keyυ k (by omega)).2.1),
         .cons rfl rfl ?_ (by omega) (fun k hk => (keyυ k (by omega)).2.2.1),
         .cons rfl rfl ?_ (by omega) (fun k hk => (keyυ k (by omega)).2.2.2)⟩
-      · exact .adt rfl rfl (by omega) (fun i _ => LftComp.refl_self)
+      · exact .adt rfl rfl hd (by omega) (fun i _ => LftComp.refl_self)
           (by omega) (fun j hj => SubtypeV.of_both (keyτ j (by omega)).1 (keyτ j (by omega)).2.1)
-      · exact .adt rfl rfl (by omega) (fun i _ => LftComp.refl_self)
+      · exact .adt rfl rfl hd (by omega) (fun i _ => LftComp.refl_self)
           (by omega) (fun j hj =>
             SubtypeV.of_both (keyτ j (by omega)).2.1 (keyτ j (by omega)).1)
-      · exact .adt rfl rfl (by omega) (fun i _ => LftComp.refl_self)
+      · exact .adt rfl rfl hd (by omega) (fun i _ => LftComp.refl_self)
           (by omega) (fun j hj =>
             SharedSubtypeV.of_both (keyτ j (by omega)).2.2.1 (keyτ j (by omega)).2.2.2)
-      · exact .adt rfl rfl (by omega) (fun i _ => LftComp.refl_self)
+      · exact .adt rfl rfl hd (by omega) (fun i _ => LftComp.refl_self)
           (by omega) (fun j hj =>
             SharedSubtypeV.of_both (keyτ j (by omega)).2.2.2
               (keyτ j (by omega)).2.2.1)
@@ -399,7 +399,7 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
         Value.EndLifetimes.shrLoan_inv (out := τ'₁) h₁
       rw [hout₁]
       exact .shrLoanRight rfl rfl (ih hctx hw h₀ hb)
-  | adt he₀ he₁ hlenα hlfts hlenτ hargs ih =>
+  | adt he₀ he₁ hd hlenα hlfts hlenτ hargs ih =>
       subst he₀
       subst he₁
       obtain ⟨τe₀, hout₀, hlen₀, hend₀⟩ :=
@@ -408,7 +408,7 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
         Value.EndLifetimes.adt_inv (out := τ'₁) h₁
       subst hout₀
       subst hout₁
-      refine .adt rfl rfl (by simpa [endLftArgs] using hlenα)
+      refine .adt rfl rfl hd (by simpa [endLftArgs] using hlenα)
         (fun i hi => ?_) (by omega) (fun j hj => ?_)
       · have hlft := hlfts i (by simpa [endLftArgs] using hi)
         simpa only [endLftArgs_eq_map, List.getElem_map] using
@@ -431,7 +431,7 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
           (.adt rfl rfl hlenτ₁ hendτ₁)
       · exact ihυ k (by omega) hctx (hwc.2.2 _ (List.getElem_mem (by omega)))
           (hendυ₀ k (by omega)) (hendυ₁ k (by omega))
-  | consAdt he₀ he₁ hadt hn hf hlenυ hfields ihadt ihυ =>
+  | consAdt he₀ he₁ hd hadt hn hf hlenυ hfields ihadt ihυ =>
       -- The declared field types are instantiated at the *current* arguments,
       -- and `TypeDecl.fieldTypes_endLifetimes` says instantiation commutes
       -- with ending. No bottom-freedom condition is needed: `End-Bottom` may
@@ -447,8 +447,10 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
       subst hout₁
       have hwc := Value.WellFormed.cons_iff.mp hw
       have hwa := Value.WellFormed.adt_iff.mp ((hadt.wellFormed_iff hD).mp hwc.1)
-      have hokf : SubstWfOk D (D.lookup _) Δ _ _ :=
-        ⟨hD, hwa.1.2.2, hwa.1.2.2.trans hlen₁, hwa.2,
+      obtain ⟨T_da, hda, _, hlena⟩ := hwa.1
+      obtain rfl := hda.unique hd
+      have hokf : SubstWfOk D T_da Δ _ _ :=
+        ⟨hD, hlena, hlena.trans hlen₁, hwa.2,
           (fun v hv => by
             obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hv
             exact ((hend₁ j (by omega)).wellFormed_iff hD).mp
@@ -458,13 +460,13 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
             exact ((hend₁ j (by simpa using hj)).shape).symm)⟩
       obtain ⟨hlenf, hendf⟩ :=
         TypeDecl.fieldTypes_endLifetimes (Δ := Δ)
-          (DeclCtx.WellFormed.wellFormedCtors hD _) hokf hlen₁ hend₁ hf
-      refine .consAdt rfl rfl ?_ hn rfl (by omega) (fun k hk => ?_)
+          (hD.wellFormedCtors hd) hokf hlen₁ hend₁ hf
+      refine .consAdt rfl rfl hd ?_ hn rfl (by omega) (fun k hk => ?_)
       · exact ihadt hctx hwc.1 (.adt rfl rfl hlenτ₀ hendτ₀)
           (.adt rfl rfl hlen₁ hend₁)
       · exact ihυ k (by omega) hctx (hwc.2.2 _ (List.getElem_mem (by omega)))
           (hendυ₀ k (by omega)) (hendf k (by omega))
-  | adtStruct he₀ he₁ hone hadt hf hlenυ hfields ihadt ihυ =>
+  | adtStruct he₀ he₁ hd hone hadt hf hlenυ hfields ihadt ihυ =>
       subst he₀
       subst he₁
       obtain ⟨τe₀, hout₀, hlen₀, hend₀⟩ :=
@@ -474,9 +476,11 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
       subst hout₀
       subst hout₁
       have hwa := Value.WellFormed.adt_iff.mp hw
-      have hτfwf := hf ▸ TypeDecl.fieldTypes_wellFormed hD hw
-      have hokf : SubstWfOk D (D.lookup _) Δ _ _ :=
-        ⟨hD, hwa.1.2.2, hwa.1.2.2.trans hlen₀, hwa.2,
+      obtain ⟨T_da, hda, _, hlena⟩ := hwa.1
+      obtain rfl := hda.unique hd
+      have hτfwf := hf ▸ TypeDecl.fieldTypes_wellFormed hD hd hw
+      have hokf : SubstWfOk D T_da Δ _ _ :=
+        ⟨hD, hlena, hlena.trans hlen₀, hwa.2,
           (fun v hv => by
             obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hv
             exact ((hend₀ j (by omega)).wellFormed_iff hD).mp
@@ -486,8 +490,8 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
             exact ((hend₀ j (by simpa using hj)).shape).symm)⟩
       obtain ⟨hlenf, hendf⟩ :=
         TypeDecl.fieldTypes_endLifetimes (Δ := Δ)
-          (DeclCtx.WellFormed.wellFormedCtors hD _) hokf hlen₀ hend₀ hf
-      refine .adtStruct rfl rfl hone ?_ rfl (by omega) (fun k hk => ?_)
+          (hD.wellFormedCtors hd) hokf hlen₀ hend₀ hf
+      refine .adtStruct rfl rfl hd hone ?_ rfl (by omega) (fun k hk => ?_)
       · exact ihadt hctx hw (.adt rfl rfl hlen₀ hend₀)
           (.adt rfl rfl hlenτ₁ hendτ₁)
       · exact ihυ k (by omega) hctx (hτfwf k (by omega))
@@ -809,7 +813,7 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
       exact .shrLoanRight rfl rfl hin
   case adt =>
       intros
-      rename_i he₀ he₁ hlenα hlfts hlenτ hargs ih _ _ _ hctx hw h₀ h₁
+      rename_i he₀ he₁ hd hlenα hlfts hlenτ hargs ih _ _ _ hctx hw h₀ h₁
       subst he₀
       subst he₁
       obtain ⟨τe₀, hout₀, hlen₀, hend₀⟩ :=
@@ -818,7 +822,7 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
         Value.EndLifetimes.adt_inv h₁
       subst hout₀
       subst hout₁
-      refine .adt rfl rfl (by simpa [endLftArgs] using hlenα)
+      refine .adt rfl rfl hd (by simpa [endLftArgs] using hlenα)
         (fun i hi => ?_) (by omega) (fun j hj => ?_)
       · have hlft := hlfts i (by simpa [endLftArgs] using hi)
         simpa only [endLftArgs_eq_map, List.getElem_map] using
@@ -845,7 +849,7 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
           (hendυ₀ k (by omega)) (hendυ₁ k (by omega))
   case consAdt =>
       intros
-      rename_i he₀ he₁ hadt hn hf hlenυ hfields ihadt ihυ _ _ _ hctx hw h₀ h₁
+      rename_i he₀ he₁ hd hadt hn hf hlenυ hfields ihadt ihυ _ _ _ hctx hw h₀ h₁
       -- `TypeDecl.fieldTypes_endLifetimes` says that instantiating the
       -- declared field types commutes with ending; the field induction
       -- hypothesis then applies at the ended field types.
@@ -859,8 +863,10 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
       subst hout₁
       have hwc := Value.WellFormed.cons_iff.mp hw
       have hwa := Value.WellFormed.adt_iff.mp ((hadt.wellFormed_iff hD).mp hwc.1)
-      have hokf : SubstWfOk D (D.lookup _) Δ _ _ :=
-        ⟨hD, hwa.1.2.2, hwa.1.2.2.trans hlen₁, hwa.2,
+      obtain ⟨T_da, hda, _, hlena⟩ := hwa.1
+      obtain rfl := hda.unique hd
+      have hokf : SubstWfOk D T_da Δ _ _ :=
+        ⟨hD, hlena, hlena.trans hlen₁, hwa.2,
           (fun v hv => by
             obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hv
             exact ((hend₁ j (by omega)).wellFormed_iff hD).mp
@@ -870,15 +876,15 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
             exact ((hend₁ j (by simpa using hj)).shape).symm)⟩
       obtain ⟨hlenf, hendf⟩ :=
         TypeDecl.fieldTypes_endLifetimes (Δ := Δ)
-          (DeclCtx.WellFormed.wellFormedCtors hD _) hokf hlen₁ hend₁ hf
-      refine .consAdt rfl rfl ?_ hn rfl (by omega) (fun k hk => ?_)
+          (hD.wellFormedCtors hd) hokf hlen₁ hend₁ hf
+      refine .consAdt rfl rfl hd ?_ hn rfl (by omega) (fun k hk => ?_)
       · exact ihadt hctx hwc.1 (.adt rfl rfl hlenτ₀ hendτ₀)
           (.adt rfl rfl hlen₁ hend₁)
       · exact ihυ k (by omega) hctx (hwc.2.2 _ (List.getElem_mem (by omega)))
           (hendυ₀ k (by omega)) (hendf k (by omega))
   case adtStruct =>
       intros
-      rename_i he₀ he₁ hone hadt hf hlenυ hfields ihadt ihυ _ _ _ hctx hw h₀ h₁
+      rename_i he₀ he₁ hd hone hadt hf hlenυ hfields ihadt ihυ _ _ _ hctx hw h₀ h₁
       /- Mirror of `Subtype-Cons-Adt` with source and target swapped: the
          source ADT is unfolded at its own arguments, so its declared field
          types are the ones ended (via `TypeDecl.fieldTypes_endLifetimes`),
@@ -893,9 +899,11 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
       subst hout₀
       subst hout₁
       have hwa := Value.WellFormed.adt_iff.mp hw
-      have hτfwf := hf ▸ TypeDecl.fieldTypes_wellFormed hD hw
-      have hokf : SubstWfOk D (D.lookup _) Δ _ _ :=
-        ⟨hD, hwa.1.2.2, hwa.1.2.2.trans hlen₀, hwa.2,
+      obtain ⟨T_da, hda, _, hlena⟩ := hwa.1
+      obtain rfl := hda.unique hd
+      have hτfwf := hf ▸ TypeDecl.fieldTypes_wellFormed hD hd hw
+      have hokf : SubstWfOk D T_da Δ _ _ :=
+        ⟨hD, hlena, hlena.trans hlen₀, hwa.2,
           (fun v hv => by
             obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hv
             exact ((hend₀ j (by omega)).wellFormed_iff hD).mp
@@ -905,8 +913,8 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
             exact ((hend₀ j (by simpa using hj)).shape).symm)⟩
       obtain ⟨hlenf, hendf⟩ :=
         TypeDecl.fieldTypes_endLifetimes (Δ := Δ)
-          (DeclCtx.WellFormed.wellFormedCtors hD _) hokf hlen₀ hend₀ hf
-      refine .adtStruct rfl rfl hone ?_ rfl (by omega) (fun k hk => ?_)
+          (hD.wellFormedCtors hd) hokf hlen₀ hend₀ hf
+      refine .adtStruct rfl rfl hd hone ?_ rfl (by omega) (fun k hk => ?_)
       · exact ihadt hctx hw (.adt rfl rfl hlen₀ hend₀)
           (.adt rfl rfl hlenτ₁ hendτ₁)
       · exact ihυ k (by omega) hctx (hτfwf k (by omega))
@@ -1005,13 +1013,13 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
           Finset.mem_image_of_mem _ hγ, hctx.lftLe hle⟩)
   case adt_1 =>
       intros
-      rename_i hv hlenα hlenτ hforget hCinside hlft hvars ih _ _ _ hctx hw hend heq
+      rename_i hv hd hlenα hlenτ hforget hCinside hlft hvars ih _ _ _ hctx hw hend heq
       subst heq
       subst hv
       obtain ⟨τe, hout, hlen, hends⟩ :=
         Value.EndLifetimes.adt_inv hend
       subst hout
-      exact .adt rfl (by simpa only [endLftArgs, List.length_map] using hlenα)
+      exact .adt rfl hd (by simpa only [endLftArgs, List.length_map] using hlenα)
         (hlenτ.trans hlen)
         hforget hCinside (AdtLftForgettable.endLifetimes hlft hctx)
         (fun j hj i_j hC =>
@@ -1020,13 +1028,13 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
             (hends j (by omega)) rfl)
   case cons_1 =>
       intros
-      rename_i hv hlenα hlenτd hn hlenυd hfields ih _ _ _ hctx hw hend heq
+      rename_i hv hd hlenα hlenτd hn hlenυd hfields ih _ _ _ hctx hw hend heq
       subst heq
       subst hv
       obtain ⟨τe, υe, hout, hlenτ, hlenυ, hendτ, hendυ⟩ :=
         Value.EndLifetimes.cons_inv hend
       subst hout
-      exact .cons rfl (by simpa only [endLftArgs, List.length_map] using hlenα)
+      exact .cons rfl hd (by simpa only [endLftArgs, List.length_map] using hlenα)
         (hlenτd.trans hlenτ) hn
         (by rw [← hlenυ]; exact hlenυd) (fun k hk =>
         ih k (by omega) hctx
@@ -1034,16 +1042,18 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
           (hendυ k (by omega)) rfl)
   case struct_1 =>
       intros
-      rename_i τf hv hlenα hlenτ hone hτf _ ih _ _ _ hctx hw hend heq
+      rename_i τf hv hd hlenα hlenτ hone hτf _ ih _ _ _ hctx hw hend heq
       subst heq
       subst hv
       obtain ⟨τe, hout, hlen, hends⟩ :=
         Value.EndLifetimes.adt_inv hend
       subst hout
       have hwa := Value.WellFormed.adt_iff.mp hw
-      have hτfwf := hτf ▸ TypeDecl.fieldTypes_wellFormed hD hw
-      have hokf : SubstWfOk D (D.lookup _) Δ _ _ :=
-        ⟨hD, hwa.1.2.2, hwa.1.2.2.trans hlen, hwa.2,
+      obtain ⟨T_da, hda, _, hlena⟩ := hwa.1
+      obtain rfl := hda.unique hd
+      have hτfwf := hτf ▸ TypeDecl.fieldTypes_wellFormed hD hd hw
+      have hokf : SubstWfOk D T_da Δ _ _ :=
+        ⟨hD, hlena, hlena.trans hlen, hwa.2,
           (fun v hv => by
             obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hv
             exact ((hends j (by omega)).wellFormed_iff hD).mp
@@ -1053,8 +1063,8 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
             exact ((hends j (by simpa using hj)).shape).symm)⟩
       obtain ⟨hlenf, hendf⟩ :=
         TypeDecl.fieldTypes_endLifetimes (D := D) (Δ := Δ)
-          (DeclCtx.WellFormed.wellFormedCtors hD _) hokf hlen hends hτf
-      exact .struct rfl (by simpa only [endLftArgs, List.length_map] using hlenα)
+          (hD.wellFormedCtors hd) hokf hlen hends hτf
+      exact .struct rfl hd (by simpa only [endLftArgs, List.length_map] using hlenα)
         (hlenτ.trans hlen) hone rfl (fun k hk =>
         ih k (by omega) hctx (hτfwf k (by omega)) (hendf k (by omega)) rfl)
   case bot_1 =>
@@ -1195,11 +1205,11 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       · exact Or.inr (Or.inr ⟨endLifetime Alpha γ,
           Finset.mem_image_of_mem _ hγ, hctx.lftLe hle⟩)
   case fAdt =>
-      intros; rename_i hv hlenα hlenτ hforget hCinside hlft _ ih _ _ hctx hw hend
+      intros; rename_i hv hd hlenα hlenτ hforget hCinside hlft _ ih _ _ hctx hw hend
       subst hv
       obtain ⟨τe, hout, hlen, hends⟩ := Value.EndLifetimes.adt_inv hend
       subst hout
-      exact .adt rfl (by simpa only [endLftArgs, List.length_map] using hlenα)
+      exact .adt rfl hd (by simpa only [endLftArgs, List.length_map] using hlenα)
         (hlenτ.trans hlen)
         hforget hCinside (AdtLftForgettable.endLifetimes hlft hctx)
         (fun j hj i_j hC => by
@@ -1208,26 +1218,28 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
             (hends j (by omega))
           rwa [Finset.image_empty] at hfj)
   case fCons =>
-      intros; rename_i hv hlenα hlenτd hn hlenυd _ ih _ _ hctx hw hend
+      intros; rename_i hv hd hlenα hlenτd hn hlenυd _ ih _ _ hctx hw hend
       subst hv
       obtain ⟨τe, υe, hout, hlenτ, hlenυ, hendτ, hendυ⟩ :=
         Value.EndLifetimes.cons_inv hend
       subst hout
-      exact .cons rfl (by simpa only [endLftArgs, List.length_map] using hlenα)
+      exact .cons rfl hd (by simpa only [endLftArgs, List.length_map] using hlenα)
         (hlenτd.trans hlenτ) hn
         (by rw [← hlenυ]; exact hlenυd)
         (fun k hk => ih k (by omega) hctx
           ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem (by omega)))
           (hendυ k (by omega)))
   case fStruct =>
-      intros; rename_i τf hv hlenα hlenτ hone hτf _ ih _ _ hctx hw hend
+      intros; rename_i τf hv hd hlenα hlenτ hone hτf _ ih _ _ hctx hw hend
       subst hv
       obtain ⟨τe, hout, hlen, hends⟩ := Value.EndLifetimes.adt_inv hend
       subst hout
       have hwa := Value.WellFormed.adt_iff.mp hw
-      have hτfwf := hτf ▸ TypeDecl.fieldTypes_wellFormed hD hw
-      have hokf : SubstWfOk D (D.lookup _) Δ _ _ :=
-        ⟨hD, hwa.1.2.2, hwa.1.2.2.trans hlen, hwa.2,
+      obtain ⟨T_da, hda, _, hlena⟩ := hwa.1
+      obtain rfl := hda.unique hd
+      have hτfwf := hτf ▸ TypeDecl.fieldTypes_wellFormed hD hd hw
+      have hokf : SubstWfOk D T_da Δ _ _ :=
+        ⟨hD, hlena, hlena.trans hlen, hwa.2,
           (fun v hv => by
             obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hv
             exact ((hends j (by omega)).wellFormed_iff hD).mp
@@ -1237,8 +1249,8 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
             exact ((hends j (by simpa using hj)).shape).symm)⟩
       obtain ⟨hlenf, hendf⟩ :=
         TypeDecl.fieldTypes_endLifetimes (D := D) (Δ := Δ)
-          (DeclCtx.WellFormed.wellFormedCtors hD _) hokf hlen hends hτf
-      exact .struct rfl (by simpa only [endLftArgs, List.length_map] using hlenα)
+          (hD.wellFormedCtors hd) hokf hlen hends hτf
+      exact .struct rfl hd (by simpa only [endLftArgs, List.length_map] using hlenα)
         (hlenτ.trans hlen) hone rfl
         (fun k hk => ih k (by omega) hctx (hτfwf k (by omega))
           (hendf k (by omega)))
@@ -1618,7 +1630,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       subst hτ
       subst hτs
       simp only [Value.WellFormed.adt_iff] at hvalueWf
-      obtain ⟨⟨hlookup, hlenαd, hlenτd⟩, hargsWf⟩ := hvalueWf
+      obtain ⟨⟨T_d, hd, hlenαd, hlenτd⟩, hargsWf⟩ := hvalueWf
       obtain ⟨τe, hout, hlenEnd, hends⟩ :=
         Value.EndLifetimes.adt_inv (out := τ_e) hend
       subst hout
@@ -1635,10 +1647,10 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       have hargWf : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ :=
         fun j hj => hargsWf _ (List.getElem_mem hj)
       cases polarity
-      · refine .adt rfl rfl (by omega) (fun i hi => hlft _ i hi)
+      · refine .adt rfl rfl hd (by omega) (fun i hi => hlft _ i hi)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
-        generalize (D.lookup T).tyVarVariance j = p
+        generalize T_d.tyVarVariance j = p
         cases p with
         | covariant =>
             exact .covariant (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀))
@@ -1648,10 +1660,10 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
         | invariant =>
             exact .invariant (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀))
               (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀))
-      · refine .adt rfl rfl (by omega) (fun i hi => hlft _ i hi)
+      · refine .adt rfl rfl hd (by omega) (fun i hi => hlft _ i hi)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
-        generalize (D.lookup T).tyVarVariance j = p
+        generalize T_d.tyVarVariance j = p
         cases p with
         | covariant =>
             exact .covariant (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀))
@@ -1666,7 +1678,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       subst hτ
       subst hτs
       simp only [Value.WellFormed.cons_iff, Value.WellFormed.adt_iff] at hvalueWf
-      obtain ⟨⟨hlookup, hlenαd, hlenτd⟩, hargsWf⟩ := hvalueWf.1
+      obtain ⟨⟨T_d, hd, hlenαd, hlenτd⟩, hargsWf⟩ := hvalueWf.1
       have hfieldsWf := hvalueWf.2.2
       obtain ⟨τe, υe, hout, hlenτEnd, hlenυEnd, hendsτ, hendsυ⟩ :=
         Value.EndLifetimes.cons_inv (out := τ_e) hend
@@ -1688,10 +1700,10 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       · refine .cons rfl rfl ?_ (by omega) (fun k hk =>
           ihυ k (by omega) (hendsυ k (by omega)) .positive
             (hfieldsWf _ (List.getElem_mem (by omega))))
-        refine .adt rfl rfl (by omega) (fun i hi => hlft _ i hi)
+        refine .adt rfl rfl hd (by omega) (fun i hi => hlft _ i hi)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
-        generalize (D.lookup T).tyVarVariance j = p
+        generalize T_d.tyVarVariance j = p
         cases p with
         | covariant =>
             exact .covariant (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀))
@@ -1704,10 +1716,10 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       · refine .cons rfl rfl ?_ (by omega) (fun k hk =>
           ihυ k (by omega) (hendsυ k (by omega)) .negative
             (hfieldsWf _ (List.getElem_mem (by omega))))
-        refine .adt rfl rfl (by omega) (fun i hi => hlft _ i hi)
+        refine .adt rfl rfl hd (by omega) (fun i hi => hlft _ i hi)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
-        generalize (D.lookup T).tyVarVariance j = p
+        generalize T_d.tyVarVariance j = p
         cases p with
         | covariant =>
             exact .covariant (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀))
@@ -1985,8 +1997,9 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       subst hτ
       subst hτs
       simp only [Value.WellFormed.adt_iff, Value.StrongEndable] at hvalueWf hendable
-      obtain ⟨⟨hlookup, hlenαd, hlenτd⟩, hargsWf⟩ := hvalueWf
-      obtain ⟨_, hpol⟩ := hendable
+      obtain ⟨⟨T_d, hd, hlenαd, hlenτd⟩, hargsWf⟩ := hvalueWf
+      obtain ⟨_, T_de, hde, hpol⟩ := hendable
+      rw [hde.unique hd] at hpol
       obtain ⟨τe, hout, hlenEnd, hends⟩ :=
         Value.EndLifetimes.adt_inv (out := τ_e) hend
       subst hout
@@ -2003,11 +2016,11 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       have hargWf : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ :=
         fun j hj => hargsWf _ (List.getElem_mem hj)
       cases polarity
-      · refine .adt rfl rfl (by omega) (fun i hi => hlft _ i hi)
+      · refine .adt rfl rfl hd (by omega) (fun i hi => hlft _ i hi)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
         have hp := hpol j hj₀
-        generalize hv : (D.lookup T).tyVarVariance j = p at hp ⊢
+        generalize hv : T_d.tyVarVariance j = p at hp ⊢
         cases p with
         | covariant =>
             exact .covariant (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
@@ -2023,11 +2036,11 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
                 (hp .positive (by simp [Variance.PolarityOk])))
               (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
                 (hp .negative (by simp [Variance.PolarityOk])))
-      · refine .adt rfl rfl (by omega) (fun i hi => hlft _ i hi)
+      · refine .adt rfl rfl hd (by omega) (fun i hi => hlft _ i hi)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
         have hp := hpol j hj₀
-        generalize hv : (D.lookup T).tyVarVariance j = p at hp ⊢
+        generalize hv : T_d.tyVarVariance j = p at hp ⊢
         cases p with
         | covariant =>
             exact .covariant (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
@@ -2049,10 +2062,11 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       subst hτs
       simp only [Value.WellFormed.cons_iff, Value.WellFormed.adt_iff,
         Value.StrongEndable] at hvalueWf hendable
-      obtain ⟨⟨hlookup, hlenαd, hlenτd⟩, hargsWf⟩ := hvalueWf.1
+      obtain ⟨⟨T_d, hd, hlenαd, hlenτd⟩, hargsWf⟩ := hvalueWf.1
       have hfieldsWf := hvalueWf.2.2
       obtain ⟨hadtEndable, hfieldsEndable⟩ := hendable
-      obtain ⟨_, hpol⟩ := hadtEndable
+      obtain ⟨_, T_de, hde, hpol⟩ := hadtEndable
+      rw [hde.unique hd] at hpol
       obtain ⟨τe, υe, hout, hlenτEnd, hlenυEnd, hendsτ, hendsυ⟩ :=
         Value.EndLifetimes.cons_inv (out := τ_e) hend
       subst hout
@@ -2073,11 +2087,11 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
           ihυ k (by omega) (hendsυ k (by omega)) .positive
             (hfieldsWf _ (List.getElem_mem (by omega)))
             (hfieldsEndable _ (List.getElem_mem (by omega))))
-        refine .adt rfl rfl (by omega) (fun i hi => hlft _ i hi)
+        refine .adt rfl rfl hd (by omega) (fun i hi => hlft _ i hi)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
         have hp := hpol j hj₀
-        generalize hv : (D.lookup T).tyVarVariance j = p at hp ⊢
+        generalize hv : T_d.tyVarVariance j = p at hp ⊢
         cases p with
         | covariant =>
             exact .covariant (ihτ j hj₀ (hendsτ j hj₀) .positive (hargWf j hj₀)
@@ -2097,11 +2111,11 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
           ihυ k (by omega) (hendsυ k (by omega)) .negative
             (hfieldsWf _ (List.getElem_mem (by omega)))
             (hfieldsEndable _ (List.getElem_mem (by omega))))
-        refine .adt rfl rfl (by omega) (fun i hi => hlft _ i hi)
+        refine .adt rfl rfl hd (by omega) (fun i hi => hlft _ i hi)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
         have hp := hpol j hj₀
-        generalize hv : (D.lookup T).tyVarVariance j = p at hp ⊢
+        generalize hv : T_d.tyVarVariance j = p at hp ⊢
         cases p with
         | covariant =>
             exact .covariant (ihτ j hj₀ (hendsτ j hj₀) .negative (hargWf j hj₀)

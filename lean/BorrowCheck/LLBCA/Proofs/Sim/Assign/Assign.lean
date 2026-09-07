@@ -35,7 +35,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {s : BC.Statement}
       exact absurd (hs.symm.trans hs') (by simp)
   | @switch _ _ _ _ _ _ _ _ _ _ _ hs' _ _ _ _ _ _ =>
       exact absurd (hs.symm.trans hs') (by simp)
-  | @«match» _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs' _ _ _ _ _ _ _ _ _ _ _ =>
+  | @«match» _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs' _ _ _ _ _ _ _ _ _ _ =>
       exact absurd (hs.symm.trans hs') (by simp)
   | @loop _ _ _ _ _ _ _ _ hs' _ _ _ _ _ _ =>
       exact absurd (hs.symm.trans hs') (by simp)

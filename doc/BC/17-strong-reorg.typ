@@ -58,8 +58,9 @@ $
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
   $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) &::=
   #padtlftok($cal(D)$, $Gamma$, $Alpha$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) and \
+  & quad exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
   & quad (forall j, q. thin
-      #ppolarityok($#dtyvariance(dlookup($cal(D)$, $Tau$), $j$)$, $p$, $q$) arrow.r.double \
+      #ppolarityok($#dtyvariance($T_d$, $j$)$, $p$, $q$) arrow.r.double \
   & quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $q$, $tau_j$)) \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
   $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$) &::=

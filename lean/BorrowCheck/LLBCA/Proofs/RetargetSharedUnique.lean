@@ -160,9 +160,10 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
     refine .adt hsource htarget (hargs.mono_alpha hΑ) hlen
       (fun k hk => ih k hk Α' hΑ) ?_ hcons
     intro n hcons' hn
-    refine ⟨(hfields n hcons' hn).1, ?_⟩
+    obtain ⟨T_d, hd, hnlt, hhas⟩ := hfields n hcons' hn
+    refine ⟨T_d, hd, hnlt, ?_⟩
     intro τf hτf k hk hk'
-    obtain ⟨μ, hto, hμ⟩ := (hfields n hcons' hn).2 τf hτf k hk hk'
+    obtain ⟨μ, hto, hμ⟩ := hhas τf hτf k hk hk'
     exact ⟨μ, hto, hμ.mono_alpha hΑ⟩
   case bot =>
     intro Α Λ source target inner inner' τ

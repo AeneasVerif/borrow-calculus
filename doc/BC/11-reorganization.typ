@@ -195,15 +195,17 @@ Note that we only explore current types: we do not recurse into promised types
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tbox($tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tbot($tau$)$)$], [$::=$], [$#kw("true")$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$], [$::=$],
-    [$#padtlftok($cal(D)$, $Gamma$, $Alpha$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)
-      and (#kw("let") thin C = #dfield(dlookup($cal(D)$, $Tau$), "end") thin #kw("in") thin
+    [$exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and$
+      #linebreak()
+      $quad #padtlftok($cal(D)$, $Gamma$, $Alpha$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)
+      and (#kw("let") thin C = #dfield($T_d$, "end") thin #kw("in") thin
       forall j, C[j] arrow.r.double #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_j$))$
       #linebreak()
       $and thin (#padtlftpending($Alpha$, $#ov($alpha^?$)$) arrow.r.double$
       #linebreak()
       #box[
         $quad forall (#kw("inside")_Tau, C).
-          #dfield(dlookup($cal(D)$, $Tau$), "forget") = #psome($(#kw("inside")_Tau, C)$)
+          #dfield($T_d$, "forget") = #psome($(#kw("inside")_Tau, C)$)
           arrow.r.double$
       ]
       #linebreak()
@@ -246,9 +248,10 @@ $
 
 $
 &#padtlftok($cal(D)$, $Gamma$, $Alpha$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) ::= \
-&quad #kw("let") thin sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
-&quad #padtlftpending($Alpha$, $#ov($alpha^?$)$) arrow.r.double \
-&quad quad forall (beta <= gamma) in #dfield(dlookup($cal(D)$, $Tau$), "lifetimeConstraints"),
+&quad exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
+&quad quad #kw("let") thin sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
+&quad quad #padtlftpending($Alpha$, $#ov($alpha^?$)$) arrow.r.double \
+&quad quad quad forall (beta <= gamma) in #dfield($T_d$, "lifetimeConstraints"),
   thin Gamma tack.r sigma(beta) <= sigma(gamma)
 $
 

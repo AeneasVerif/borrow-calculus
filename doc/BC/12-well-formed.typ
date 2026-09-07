@@ -15,17 +15,18 @@ $
 #pwellformed($cal(D)$, $Delta$, $(#ov($tau_i$)$)) &::=
   forall i, #pwellformed($cal(D)$, $Delta$, $tau_i$) \
 #pwellformed($cal(D)$, $Delta$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) &::=
-  #dmem($cal(D)$, $Tau$) and
-    #dfield(dlookup($cal(D)$, $Tau$), "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length") and \
-  & quad #dfield(dlookup($cal(D)$, $Tau$), "typeVars").#kw("length") = #ov($tau$).#kw("length") and \
+  exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
+  & quad #dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length") and \
+  & quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length") and \
   & quad forall j. thin #pwellformed($cal(D)$, $Delta$, $tau_j$) \
 #pwellformed($cal(D)$, $Delta$, $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$) &::=
   #pwellformed($cal(D)$, $Delta$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) and \
-  & quad n < #dfield(dlookup($cal(D)$, $Tau$), "constructors").#kw("length") and \
-  & quad #dfield(dcons(dlookup($cal(D)$, $Tau$), $n$), "fields").#kw("length") = #ov($upsilon$).#kw("length") and \
-  & quad #kw("let") sigma = {#dat(dlookup($cal(D)$, $Tau$), "lifetimes", $i$) |-> alpha^?_i,
-    #dat(dlookup($cal(D)$, $Tau$), "typeVars", $j$) |-> tau_j} #kw("in") \
-  & quad quad forall k. thin jcompat(cal(D), #tsubst($sigma$, dconsfield(dlookup($cal(D)$, $Tau$), $n$, $k$)), upsilon_k) and \
+  & quad exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
+  & quad quad n < #dfield($T_d$, "constructors").#kw("length") and \
+  & quad quad #dfield(dcons($T_d$, $n$), "fields").#kw("length") = #ov($upsilon$).#kw("length") and \
+  & quad quad #kw("let") sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i,
+    #dat($T_d$, "typeVars", $j$) |-> tau_j} #kw("in") \
+  & quad quad quad forall k. thin jcompat(cal(D), #tsubst($sigma$, dconsfield($T_d$, $n$, $k$)), upsilon_k) and \
   & quad forall k. thin #pwellformed($cal(D)$, $Delta$, $upsilon_k$) \
 #pwellformed($cal(D)$, $Delta$, $#tbox($tau$)$) &::= #pwellformed($cal(D)$, $Delta$, $tau$) \
 #pwellformed($cal(D)$, $Delta$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::=

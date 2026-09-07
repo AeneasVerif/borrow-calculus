@@ -810,7 +810,7 @@ private theorem BC.SubtypeTF.alpha_free_of_copyShape
     exact .shrLoanRight rfl rfl
       (ih hΓ hshape (BC.Copyable.shrLoan_inv hcopy) hfrozen.2 (insert α Α'))
   case adt =>
-    intro _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ hcopy _ _
+    intro _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ hcopy _ _
     subst he₁
     have hbad := BC.Copyable.shapeOk hcopy
     simp [BCCopyableShape] at hbad
@@ -820,12 +820,12 @@ private theorem BC.SubtypeTF.alpha_free_of_copyShape
     have hbad := BC.Copyable.shapeOk hcopy
     simp [BCCopyableShape] at hbad
   case consAdt =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ hcopy _ _
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ hcopy _ _
     subst he₁
     have hbad := BC.Copyable.shapeOk hcopy
     simp [BCCopyableShape] at hbad
   case adtStruct =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ hcopy _ _
+    intro _ _ _ _ _ _ _ _ _ _ _ _ _ he₁ _ _ _ _ _ _ _ _ _ _ hcopy _ _
     subst he₁
     have hbad := BC.Copyable.shapeOk hcopy
     simp [BCCopyableShape] at hbad
@@ -2116,11 +2116,11 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
       · subst hτ
         exact ToBC.tuple rfl rfl (by omega)
           (fun i hi => htos i (by omega))
-  | cons hop hτ hmem hn hlenα hlenτ hαsLive hτargsLive hτargsWf henvs
+  | cons hop hτ hd hn hlenα hlenτ hαsLive hτargsLive hτargsWf henvs
       hfirst hlast htypes hsteps hfieldTypes hlenf hcompatBC ih =>
       intro held Ω hinv hacyc hΩ
       subst hop
-      rename_i T n αs τargs ops υs τf Ωs
+      rename_i T n αs τargs ops υs τf Ωs _
       classical
       have build : ∀ i, (hi : i ≤ ops.length) →
           ∃ (vals : List Value) (envs : List Env) (cur : Env),
@@ -2308,7 +2308,7 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
       have hwfCons :=
         wf_cons_of_stack (T := T) (n := n) (αs := αs.map Option.some)
           (τargs := τargs)
-          hwfPrefix hmem hn (by simpa using hlenα) hlenτ hfieldTypes
+          hwfPrefix hd hn (by simpa using hlenα) hlenτ hfieldTypes
           (by omega) hcompat
           (by
             intro α hα
@@ -2318,7 +2318,7 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
       refine ⟨cur,
         .adt T (some n) true (αs.map Option.some) τargs vals,
         ?_, ?_, ?_, ?_, ?_⟩
-      · exact EvalOp.cons rfl rfl hmem hn hlenα hlenτ hαsLive hτargsLive
+      · exact EvalOp.cons rfl rfl hd hn hlenα hlenτ hαsLive hτargsLive
           hτargsWf hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals
           hfieldTypes (by omega)
           (fun k hk => hcompat k hk (by omega))

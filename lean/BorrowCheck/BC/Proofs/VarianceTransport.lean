@@ -59,8 +59,8 @@ private theorem WfVariance.of_le {shared : Bool} {T_d : TypeDecl} {q : Variance}
         (Variance.le_trans (Variance.reverse_le_reverse hpq) hle) (ih hpq)
   | shrLoanShared heq _ ih => exact fun hpq => .shrLoanShared heq (ih hpq)
   | box heq _ ih => exact fun hpq => .box heq (ih hpq)
-  | adt heq hlenα hl hlenτ _ ih =>
-      refine fun hpq => .adt heq hlenα (fun i hi => ?_) hlenτ
+  | adt heq hd hlenα hl hlenτ _ ih =>
+      refine fun hpq => .adt heq hd hlenα (fun i hi => ?_) hlenτ
         (fun j hj => ih j hj (Variance.compose_le_compose hpq _))
       obtain ⟨l, hl', hname, hle⟩ := hl i hi
       exact ⟨l, hl', hname,
@@ -88,7 +88,7 @@ private theorem WfVariance.shared_mono {T_d : TypeDecl} {p : Variance} {sh : Boo
   | shrLoanRegular _ heq _ _ _ ih => exact .shrLoanShared heq ih
   | shrLoanShared heq _ ih => exact .shrLoanShared heq ih
   | box heq _ ih => exact .box heq ih
-  | adt heq hlenα hl hlenτ _ ih => exact .adt heq hlenα hl hlenτ ih
+  | adt heq hd hlenα hl hlenτ _ ih => exact .adt heq hd hlenα hl hlenτ ih
   | cons heq _ _ iha ihw => exact .cons heq iha ihw
   | bot heq => exact .bot heq
 
@@ -323,19 +323,23 @@ private theorem WfVariance.shrLoanRegular_inv {p} {T_d : TypeDecl}
   | _ => simp only [reduceCtorEq] at *
 
 private theorem WfVariance.adt_inv {shared p} {T_d : TypeDecl} {U : String}
+    {U_d : TypeDecl}
     {cs : List (Option Lifetime)} {gs : List Value}
+    (hd : D.HasTypeDecl U U_d)
     (h : WfVariance D shared p T_d (.adt U cs gs)) :
-    cs.length = (D.lookup U).lifetimes.length ∧
+    cs.length = U_d.lifetimes.length ∧
       (∀ i (hi : i < cs.length), ∃ l, ∃ hl : l < T_d.lifetimes.length,
         cs[i] = some (T_d.lifetimes[l]).name ∧
-          p.compose ((D.lookup U).lftVariance i) ≤ (T_d.lifetimes[l]).variance) ∧
-      gs.length = (D.lookup U).typeVars.length ∧
+          p.compose (U_d.lftVariance i) ≤ (T_d.lifetimes[l]).variance) ∧
+      gs.length = U_d.typeVars.length ∧
       ∀ j (hj : j < gs.length),
-        WfVariance D shared (p.compose ((D.lookup U).tyVarVariance j)) T_d gs[j] := by
+        WfVariance D shared (p.compose (U_d.tyVarVariance j)) T_d gs[j] := by
   cases h with
-  | adt heq hlα hl hlτ hg =>
+  | adt heq hd' hlα hl hlτ hg =>
       injection heq with hU hcs hgs
       subst hU; subst hcs; subst hgs
+      have heq := hd.unique hd'
+      subst U_d
       exact ⟨hlα, hl, hlτ, hg⟩
   | _ => simp only [reduceCtorEq] at *
 
@@ -421,16 +425,18 @@ theorem WfDeclTy.mutBorrow_inv_promise {p} {T_d : TypeDecl}
   ⟨h.variance.mutBorrow_inv_promise, h.promise_wf⟩
 
 theorem WfDeclTy.adt_inv {shared p} {T_d : TypeDecl} {U : String}
+    {U_d : TypeDecl}
     {cs : List (Option Lifetime)} {gs : List Value}
+    (hd : D.HasTypeDecl U U_d)
     (h : WfDeclTy D shared p T_d (.adt U cs gs)) :
-    cs.length = (D.lookup U).lifetimes.length ∧
+    cs.length = U_d.lifetimes.length ∧
       (∀ i (hi : i < cs.length), ∃ l, ∃ hl : l < T_d.lifetimes.length,
         cs[i] = some (T_d.lifetimes[l]).name ∧
-          p.compose ((D.lookup U).lftVariance i) ≤ (T_d.lifetimes[l]).variance) ∧
-      gs.length = (D.lookup U).typeVars.length ∧
+          p.compose (U_d.lftVariance i) ≤ (T_d.lifetimes[l]).variance) ∧
+      gs.length = U_d.typeVars.length ∧
       ∀ j (hj : j < gs.length),
-        WfDeclTy D shared (p.compose ((D.lookup U).tyVarVariance j)) T_d gs[j] := by
-  obtain ⟨hlα, hcl, hlτ, hgl⟩ := h.variance.adt_inv
+        WfDeclTy D shared (p.compose (U_d.tyVarVariance j)) T_d gs[j] := by
+  obtain ⟨hlα, hcl, hlτ, hgl⟩ := h.variance.adt_inv hd
   exact ⟨hlα, hcl, hlτ, fun j hj =>
     ⟨hgl j hj, (Value.WellFormed.adt_iff.mp h.wf).2 gs[j] (List.getElem_mem hj)⟩⟩
 
@@ -470,15 +476,14 @@ private theorem TypeDecl.exists_binder_of_mem_boundLifetimes {U_d : TypeDecl} {�
     because a shared loan needs no lifetime condition at `true`. -/
 private theorem WfVariance.substDecl_wf {T_d U_d : TypeDecl} {p : Variance} {U : String}
     {βs : List (Option Lifetime)} {υs : List Value}
-    (hU : D.lookup U = U_d)
+    (hU : D.HasTypeDecl U U_d)
     (hnd : (U_d.lifetimes.map LftBinder.name).Nodup)
     (hndt : (U_d.typeVars.map TyVarBinder.name).Nodup)
     (hadt : WfVariance D true p T_d (.adt U βs υs)) :
     ∀ {sh : Bool} {q : Variance} {g : Value}, WfVariance D sh q U_d g →
       (∀ a ∈ g.allLifetimes, a ∈ U_d.boundLifetimes) →
       WfVariance D true (p.compose q) T_d (g.substDecl U_d βs υs) := by
-  obtain ⟨hlα, hcl, hlτ, hgl⟩ := hadt.adt_inv
-  rw [hU] at hlα hcl hlτ hgl
+  obtain ⟨hlα, hcl, hlτ, hgl⟩ := hadt.adt_inv hU
   clear hU hadt
   intro sh q g h
   induction h with
@@ -578,11 +583,11 @@ private theorem WfVariance.substDecl_wf {T_d U_d : TypeDecl} {p : Variance} {U :
       simp only [Value.substDecl]
       exact .box rfl (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
         simpa only [Value.allLifetimes] using ha)))
-  | @adt _ _ _ _ U' cs gs heq hlenα hl hlenτ _ ih =>
+  | @adt _ _ _ _ U' U'_d cs gs heq hd' hlenα hl hlenτ _ ih =>
       subst heq
       intro hb
       simp only [Value.substDecl]
-      refine .adt rfl (by simpa only [List.length_map] using hlenα) ?_
+      refine .adt rfl hd' (by simpa only [List.length_map] using hlenα) ?_
         (by simpa only [List.length_map] using hlenτ) ?_
       · intro i hi
         simp only [List.length_map] at hi
@@ -628,15 +633,14 @@ private theorem WfVariance.substDecl_wf {T_d U_d : TypeDecl} {p : Variance} {U :
 
 private theorem WfVariance.substDecl_wf_gen {T_d U_d : TypeDecl} {p : Variance} {U : String}
     {βs : List (Option Lifetime)} {υs : List Value}
-    (hU : D.lookup U = U_d)
+    (hU : D.HasTypeDecl U U_d)
     (hnd : (U_d.lifetimes.map LftBinder.name).Nodup)
     (hndt : (U_d.typeVars.map TyVarBinder.name).Nodup)
     (hadt : WfVariance D false p T_d (.adt U βs υs)) :
     ∀ {sh : Bool} {q : Variance} {g : Value}, WfVariance D sh q U_d g →
       (∀ a ∈ g.allLifetimes, a ∈ U_d.boundLifetimes) →
       WfVariance D sh (p.compose q) T_d (g.substDecl U_d βs υs) := by
-  obtain ⟨hlα, hcl, hlτ, hgl⟩ := hadt.adt_inv
-  rw [hU] at hlα hcl hlτ hgl
+  obtain ⟨hlα, hcl, hlτ, hgl⟩ := hadt.adt_inv hU
   clear hU hadt
   intro sh q g h
   induction h with
@@ -747,11 +751,11 @@ private theorem WfVariance.substDecl_wf_gen {T_d U_d : TypeDecl} {p : Variance} 
       simp only [Value.substDecl]
       exact .box rfl (ih hnd hndt hlα hcl hlτ hgl (fun a ha => hb a (by
         simpa only [Value.allLifetimes] using ha)))
-  | @adt _ _ _ _ U' cs gs heq hlenα hl hlenτ _ ih =>
+  | @adt _ _ _ _ U' U'_d cs gs heq hd' hlenα hl hlenτ _ ih =>
       subst heq
       intro hb
       simp only [Value.substDecl]
-      refine .adt rfl (by simpa only [List.length_map] using hlenα) ?_
+      refine .adt rfl hd' (by simpa only [List.length_map] using hlenα) ?_
         (by simpa only [List.length_map] using hlenτ) ?_
       · intro i hi
         simp only [List.length_map] at hi
@@ -794,120 +798,102 @@ private theorem WfVariance.substDecl_wf_gen {T_d U_d : TypeDecl} {p : Variance} 
       simp only [Value.substDecl]
       exact .bot rfl
 
-/-- The declared field types of any constructor index are well-varianced.
-    Undeclared types are covered too: the default declaration has no
-    constructors, so the membership hypothesis is vacuous. -/
-theorem DeclCtx.WellFormed.ctor_wfVariance (hD : D.WellFormed) (U : String) (n : Nat)
-    {τ : Value} (hτ : τ ∈ ((D.lookup U).ctor n).fields) :
-    WfVariance D false .covariant (D.lookup U) τ := by
-  by_cases hmem : D.Mem U
-  · refine (hD.1 U hmem).2.2.1 ((D.lookup U).ctor n) ?_ τ hτ
-    simp only [TypeDecl.ctor] at hτ ⊢
-    cases hn : (D.lookup U).constructors[n]? with
-    | none => rw [hn] at hτ; simp at hτ
-    | some C => simpa using List.mem_of_getElem? hn
-  · exfalso
-    have hdef : D.lookup U = TypeDecl.default := by
-      simp only [DeclCtx.lookup]
-      cases hU : D.types U with
-      | none => rfl
-      | some _ => exact absurd (by simp [DeclCtx.Mem, hU]) hmem
-    rw [hdef] at hτ
-    simp [TypeDecl.ctor, TypeDecl.default] at hτ
+/-- The declared field types of any constructor index are well-varianced. -/
+theorem DeclCtx.WellFormed.ctor_wfVariance (hD : D.WellFormed)
+    {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
+    {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
+    WfVariance D false .covariant U_d τ := by
+  refine (hD.1 U U_d hd).2.2.1 (U_d.ctor n) ?_ τ hτ
+  simp only [TypeDecl.ctor] at hτ ⊢
+  cases hn : U_d.constructors[n]? with
+  | none => rw [hn] at hτ; simp at hτ
+  | some C => simpa using List.mem_of_getElem? hn
 
-theorem DeclCtx.WellFormed.lookup_nodup (hD : D.WellFormed) (U : String) :
-    ((D.lookup U).lifetimes.map LftBinder.name).Nodup ∧
-      ((D.lookup U).typeVars.map TyVarBinder.name).Nodup := by
-  by_cases hmem : D.Mem U
-  · exact ⟨(hD.1 U hmem).1.2.2.2.1, (hD.1 U hmem).1.2.2.2.2.1⟩
-  · have hdef : D.lookup U = TypeDecl.default := by
-      simp only [DeclCtx.lookup]
-      cases hU : D.types U with
-      | none => rfl
-      | some _ => exact absurd (by simp [DeclCtx.Mem, hU]) hmem
-    rw [hdef]
-    exact ⟨by simp [TypeDecl.default], by simp [TypeDecl.default]⟩
+theorem DeclCtx.WellFormed.lookup_nodup (hD : D.WellFormed)
+    {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) :
+    (U_d.lifetimes.map LftBinder.name).Nodup ∧
+      (U_d.typeVars.map TyVarBinder.name).Nodup :=
+  ⟨(hD.1 U U_d hd).1.2.2.2.1, (hD.1 U U_d hd).1.2.2.2.2.1⟩
 
 /-- Every lifetime of a declared field type is bound by the declaration: this is
     the first conjunct of `TypeDecl.Consistent`, and it is what
     `WfVariance.substDecl_wf` needs, since `WfVariance-SharedLoan-Shared` imposes
     no condition of its own on a shared loan's lifetime. -/
-private theorem DeclCtx.WellFormed.ctor_field_bound (hD : D.WellFormed) (U : String) (n : Nat)
-    {τ : Value} (hτ : τ ∈ ((D.lookup U).ctor n).fields) :
-    ∀ a ∈ τ.allLifetimes, a ∈ (D.lookup U).boundLifetimes := by
-  by_cases hmem : D.Mem U
-  · have hC : ((D.lookup U).ctor n) ∈ (D.lookup U).constructors := by
-      simp only [TypeDecl.ctor] at hτ ⊢
-      cases hn : (D.lookup U).constructors[n]? with
-      | none => rw [hn] at hτ; simp at hτ
-      | some C => simpa using List.mem_of_getElem? hn
-    exact fun a ha => ((hD.1 U hmem).1.1 _ hC τ hτ).1 ha
-  · exfalso
-    have hdef : D.lookup U = TypeDecl.default := by
-      simp only [DeclCtx.lookup]
-      cases hU : D.types U with
-      | none => rfl
-      | some _ => exact absurd (by simp [DeclCtx.Mem, hU]) hmem
-    rw [hdef] at hτ
-    simp [TypeDecl.ctor, TypeDecl.default] at hτ
+private theorem DeclCtx.WellFormed.ctor_field_bound (hD : D.WellFormed)
+    {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
+    {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
+    ∀ a ∈ τ.allLifetimes, a ∈ U_d.boundLifetimes := by
+  have hC : U_d.ctor n ∈ U_d.constructors := by
+    simp only [TypeDecl.ctor] at hτ ⊢
+    cases hn : U_d.constructors[n]? with
+    | none => rw [hn] at hτ; simp at hτ
+    | some C => simpa using List.mem_of_getElem? hn
+  exact fun a ha => ((hD.1 U U_d hd).1.1 _ hC τ hτ).1 ha
 
 /-- **An instantiated field type inherits the variance of the ADT it comes from.**
     This is `WfVariance.substDecl_wf` at the declared field types, and it is what
     `substDeclTrans` needs in its `Cons-Adt` and `Adt-Struct` cases. -/
 private theorem WfVariance.fieldType_wf (hD : D.WellFormed) {T_d : TypeDecl} {p : Variance}
-    {U : String} {βs : List (Option Lifetime)} {υs : List Value}
+    {U : String} {U_d : TypeDecl} {βs : List (Option Lifetime)} {υs : List Value}
+    (hd : D.HasTypeDecl U U_d)
     (hadt : WfVariance D true p T_d (.adt U βs υs)) {n k : Nat}
-    (hk : k < ((D.lookup U).fieldTypes n βs υs).length) :
-    WfVariance D true p T_d (((D.lookup U).fieldTypes n βs υs)[k]) := by
-  obtain ⟨hnd, hndt⟩ := hD.lookup_nodup U
+    (hk : k < (U_d.fieldTypes n βs υs).length) :
+    WfVariance D true p T_d ((U_d.fieldTypes n βs υs)[k]) := by
+  obtain ⟨hnd, hndt⟩ := hD.lookup_nodup hd
   simp only [TypeDecl.fieldTypes, List.length_map] at hk
   simp only [TypeDecl.fieldTypes, List.getElem_map]
-  have hg := (hD.ctor_wfVariance U n (List.getElem_mem hk)).shared_mono
-  have hres := WfVariance.substDecl_wf rfl hnd hndt hadt hg
-    (hD.ctor_field_bound U n (List.getElem_mem hk))
+  have hg := (hD.ctor_wfVariance hd n (List.getElem_mem hk)).shared_mono
+  have hres := WfVariance.substDecl_wf hd hnd hndt hadt hg
+    (hD.ctor_field_bound hd n (List.getElem_mem hk))
   rwa [Variance.compose_covariant] at hres
 
 /-- The `shared = false` companion of `fieldType_wf`, for the full subtyping
     transport. No `shared_mono` is needed: `ctor_wfVariance` already delivers a
     `false` derivation. -/
 private theorem WfVariance.fieldType_wf_false (hD : D.WellFormed) {T_d : TypeDecl} {p : Variance}
-    {U : String} {βs : List (Option Lifetime)} {υs : List Value}
+    {U : String} {U_d : TypeDecl} {βs : List (Option Lifetime)} {υs : List Value}
+    (hd : D.HasTypeDecl U U_d)
     (hadt : WfVariance D false p T_d (.adt U βs υs)) {n k : Nat}
-    (hk : k < ((D.lookup U).fieldTypes n βs υs).length) :
-    WfVariance D false p T_d (((D.lookup U).fieldTypes n βs υs)[k]) := by
-  obtain ⟨hnd, hndt⟩ := hD.lookup_nodup U
+    (hk : k < (U_d.fieldTypes n βs υs).length) :
+    WfVariance D false p T_d ((U_d.fieldTypes n βs υs)[k]) := by
+  obtain ⟨hnd, hndt⟩ := hD.lookup_nodup hd
   simp only [TypeDecl.fieldTypes, List.length_map] at hk
   simp only [TypeDecl.fieldTypes, List.getElem_map]
-  have hg := hD.ctor_wfVariance U n (List.getElem_mem hk)
-  have hres := WfVariance.substDecl_wf_gen rfl hnd hndt hadt hg
-    (hD.ctor_field_bound U n (List.getElem_mem hk))
+  have hg := hD.ctor_wfVariance hd n (List.getElem_mem hk)
+  have hres := WfVariance.substDecl_wf_gen hd hnd hndt hadt hg
+    (hD.ctor_field_bound hd n (List.getElem_mem hk))
   rwa [Variance.compose_covariant] at hres
 
 /-- The bundled companion of `WfVariance.fieldType_wf`: an instantiated field
     type is well formed at `T_d`'s binders because the ADT it comes from is. -/
 private theorem WfDeclTy.fieldType (hD : D.WellFormed) {shared : Bool} {T_d : TypeDecl}
-    {p : Variance} {U : String} {βs : List (Option Lifetime)} {υs : List Value}
+    {p : Variance} {U : String} {U_d : TypeDecl}
+    {βs : List (Option Lifetime)} {υs : List Value}
+    (hd : D.HasTypeDecl U U_d)
     (hadt : WfDeclTy D shared p T_d (.adt U βs υs)) {n k : Nat}
-    (hk : k < ((D.lookup U).fieldTypes n βs υs).length) :
-    WfDeclTy D true p T_d (((D.lookup U).fieldTypes n βs υs)[k]) :=
-  ⟨WfVariance.fieldType_wf hD hadt.variance.shared_mono hk,
-    TypeDecl.fieldTypes_wellFormed hD hadt.wf k hk⟩
+    (hk : k < (U_d.fieldTypes n βs υs).length) :
+    WfDeclTy D true p T_d ((U_d.fieldTypes n βs υs)[k]) :=
+  ⟨WfVariance.fieldType_wf hD hd hadt.variance.shared_mono hk,
+    TypeDecl.fieldTypes_wellFormed hD hd hadt.wf k hk⟩
 
 /-- Every declared field type of every constructor is a `WfDeclTy` of its own
     declaration, at covariant polarity and `shared = true`. -/
-theorem DeclCtx.WellFormed.ctor_wfDeclTy (hD : D.WellFormed) (U : String) (n : Nat)
-    {τ : Value} (hτ : τ ∈ ((D.lookup U).ctor n).fields) :
-    WfDeclTy D true .covariant (D.lookup U) τ :=
-  ⟨(hD.ctor_wfVariance U n hτ).shared_mono, hD.ctor_wellFormed U n hτ⟩
+theorem DeclCtx.WellFormed.ctor_wfDeclTy (hD : D.WellFormed)
+    {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d) (n : Nat)
+    {τ : Value} (hτ : τ ∈ (U_d.ctor n).fields) :
+    WfDeclTy D true .covariant U_d τ :=
+  ⟨(hD.ctor_wfVariance hd n hτ).shared_mono, hD.ctor_wellFormed hd n hτ⟩
 
 /-- The `shared = false` companion of `WfDeclTy.fieldType`. -/
 theorem WfDeclTy.fieldType_false (hD : D.WellFormed) {T_d : TypeDecl}
-    {p : Variance} {U : String} {βs : List (Option Lifetime)} {υs : List Value}
+    {p : Variance} {U : String} {U_d : TypeDecl}
+    {βs : List (Option Lifetime)} {υs : List Value}
+    (hd : D.HasTypeDecl U U_d)
     (hadt : WfDeclTy D false p T_d (.adt U βs υs)) {n k : Nat}
-    (hk : k < ((D.lookup U).fieldTypes n βs υs).length) :
-    WfDeclTy D false p T_d (((D.lookup U).fieldTypes n βs υs)[k]) :=
-  ⟨WfVariance.fieldType_wf_false hD hadt.variance hk,
-    TypeDecl.fieldTypes_wellFormed hD hadt.wf k hk⟩
+    (hk : k < (U_d.fieldTypes n βs υs).length) :
+    WfDeclTy D false p T_d ((U_d.fieldTypes n βs υs)[k]) :=
+  ⟨WfVariance.fieldType_wf_false hD hd hadt.variance hk,
+    TypeDecl.fieldTypes_wellFormed hD hd hadt.wf k hk⟩
 
 /-- The header comparison for a lifetime binder, read at the polarity the
     position demands. -/
@@ -1507,23 +1493,24 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he
         | _ => simp [Value.substDecl] at he
   case adt =>
-      intro Γ' v w U bs bs' σs σs' he0 he1 hlenb hlft hlenσ hsv ihv hΓ p f hf
-      have d : SharedSubtype D Δ Γ' v w := .adt he0 he1 hlenb hlft hlenσ hsv
+      intro Γ' v w U U_d bs bs' σs σs' he0 he1 hd hlenb hlft hlenσ hsv ihv hΓ p f hf
+      have d : SharedSubtype D Δ Γ' v w := .adt he0 he1 hd hlenb hlft hlenσ hsv
       subst he0; subst he1
       cases f with
       | adt U' cs gs =>
-          obtain ⟨_, hcl, _, hgl⟩ := hf.adt_inv
+          obtain ⟨⟨U'_d, hd', _, _⟩, _⟩ := Value.WellFormed.adt_iff.mp hf.wf
+          obtain ⟨_, hcl, _, hgl⟩ := hf.adt_inv hd'
           /- the header comparison for the `i`-th lifetime argument of `U'`, read
              at the variance `U'` declares for that position -/
           have hlfwd : Variance.covariant ≤ p → ∀ i (hi : i < cs.length),
-              LftComp Γ' ((D.lookup U').lftVariance i)
+              LftComp Γ' (U'_d.lftVariance i)
                 (cs[i].bind (T_d.lftArg αs)) (cs[i].bind (T_d.lftArg αs')) := by
             intro hp i hi
             obtain ⟨l, hl, hcli, hle⟩ := hcl i hi
             rw [hcli]
             exact hdr.lftAt hΓ hl (Variance.le_trans (Variance.le_compose hp) hle)
           have hlbwd : Variance.contravariant ≤ p → ∀ i (hi : i < cs.length),
-              LftComp Γ' ((D.lookup U').lftVariance i)
+              LftComp Γ' (U'_d.lftVariance i)
                 (cs[i].bind (T_d.lftArg αs')) (cs[i].bind (T_d.lftArg αs)) := by
             intro hp i hi
             obtain ⟨l, hl, hcli, hle⟩ := hcl i hi
@@ -1534,9 +1521,11 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
+            have heq := hd.unique hd'
+            subst U'_d
             have hbc : bs.length = cs.length := by simpa only [List.length_map] using hlenb
             have hgc : σs.length = gs.length := by simpa only [List.length_map] using hlenσ
-            refine .adt rfl rfl (by simp only [List.length_map]; omega) ?_
+            refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
               (by simp only [List.length_map]; omega) ?_
             · intro i hi
               have hprev := hlft i hi
@@ -1549,9 +1538,11 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
+            have heq := hd.unique hd'
+            subst U'_d
             have hbc : bs.length = cs.length := by simpa only [List.length_map] using hlenb
             have hgc : σs.length = gs.length := by simpa only [List.length_map] using hlenσ
-            refine .adt rfl rfl (by simp only [List.length_map]; omega) ?_
+            refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
               (by simp only [List.length_map]; omega) ?_
             · intro i hi
               have hprev := hlft i hi
@@ -1564,9 +1555,11 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
+            have heq := hd.unique hd'
+            subst U'_d
             have hbc : cs.length = bs'.length := by simpa only [List.length_map] using hlenb
             have hgc : gs.length = σs'.length := by simpa only [List.length_map] using hlenσ
-            refine .adt rfl rfl (by simp only [List.length_map]; omega) ?_
+            refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
               (by simp only [List.length_map]; omega) ?_
             · intro i hi
               simp only [List.length_map] at hi
@@ -1581,9 +1574,11 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
+            have heq := hd.unique hd'
+            subst U'_d
             have hbc : cs.length = bs'.length := by simpa only [List.length_map] using hlenb
             have hgc : gs.length = σs'.length := by simpa only [List.length_map] using hlenσ
-            refine .adt rfl rfl (by simp only [List.length_map]; omega) ?_
+            refine .adt rfl rfl hd (by simp only [List.length_map]; omega) ?_
               (by simp only [List.length_map]; omega) ?_
             · intro i hi
               simp only [List.length_map] at hi
@@ -1664,8 +1659,9 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
             fun _ he => by simp [Value.substDecl] at he,
             fun _ he => by simp [Value.substDecl] at he⟩
   case consAdt =>
-      intro Γ' v w U n bs bs' σs σs' us tf he0 he1 hadtp hn htf hlenu hus ihadt ihus hΓ p f hf
-      have d : SharedSubtype D Δ Γ' v w := .consAdt he0 he1 hadtp hn htf hlenu hus
+      intro Γ' v w U U_d n bs bs' σs σs' us tf
+        he0 he1 hd hadtp hn htf hlenu hus ihadt ihus hΓ p f hf
+      have d : SharedSubtype D Δ Γ' v w := .consAdt he0 he1 hd hadtp hn htf hlenu hus
       subst he0; subst he1
       refine ⟨fun hp he => ?_, fun hp he => ?_, fun hp he => ?_, fun hp he => ?_⟩
       · cases f with
@@ -1673,19 +1669,19 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
             simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
-            have hgl : ((D.lookup U).typeVars.length ≤ gs.length) :=
-              Nat.le_of_eq hf.adt_inv.2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl hD (n := n) hgl).symm] at htf
+            have hgl : U_d.typeVars.length ≤ gs.length :=
+              Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
+            rw [(TypeDecl.fieldTypes_substDecl hD (n := n) hd hgl).symm] at htf
             have hadt' := (ihadt hΓ hf).1 hp (by simp only [Value.substDecl])
             simp only [Value.substDecl] at hadt'
-            have hlenf : us.length = ((D.lookup U).fieldTypes n cs gs).length := by
+            have hlenf : us.length = (U_d.fieldTypes n cs gs).length := by
               rw [hlenu, ← htf, List.length_map]
-            refine .consAdt rfl rfl hadt' hn
-              (TypeDecl.fieldTypes_substDecl hD (n := n) hgl).symm
+            refine .consAdt rfl rfl hd hadt' hn
+              (TypeDecl.fieldTypes_substDecl hD (n := n) hd hgl).symm
               (by simp only [List.length_map]; omega) ?_
             intro k hk
             simp only [List.getElem_map]
-            refine (ihus k hk hΓ (WfDeclTy.fieldType hD hf (by omega))).1 hp ?_
+            refine (ihus k hk hΓ (WfDeclTy.fieldType hD hd hf (by omega))).1 hp ?_
             simp only [← htf, List.getElem_map]
         | var a => exact (hdr.varTrans hΓ hf d).1 hp he
         | _ => simp [Value.substDecl] at he
@@ -1694,19 +1690,19 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
             simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
-            have hgl : ((D.lookup U).typeVars.length ≤ gs.length) :=
-              Nat.le_of_eq hf.adt_inv.2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl hD (n := n) hgl).symm] at htf
+            have hgl : U_d.typeVars.length ≤ gs.length :=
+              Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
+            rw [(TypeDecl.fieldTypes_substDecl hD (n := n) hd hgl).symm] at htf
             have hadt' := (ihadt hΓ hf).2.1 hp (by simp only [Value.substDecl])
             simp only [Value.substDecl] at hadt'
-            have hlenf : us.length = ((D.lookup U).fieldTypes n cs gs).length := by
+            have hlenf : us.length = (U_d.fieldTypes n cs gs).length := by
               rw [hlenu, ← htf, List.length_map]
-            refine .consAdt rfl rfl hadt' hn
-              (TypeDecl.fieldTypes_substDecl hD (n := n) hgl).symm
+            refine .consAdt rfl rfl hd hadt' hn
+              (TypeDecl.fieldTypes_substDecl hD (n := n) hd hgl).symm
               (by simp only [List.length_map]; omega) ?_
             intro k hk
             simp only [List.getElem_map]
-            refine (ihus k hk hΓ (WfDeclTy.fieldType hD hf (by omega))).2.1 hp ?_
+            refine (ihus k hk hΓ (WfDeclTy.fieldType hD hd hf (by omega))).2.1 hp ?_
             simp only [← htf, List.getElem_map]
         | var a => exact (hdr.varTrans hΓ hf d).2.1 hp he
         | _ => simp [Value.substDecl] at he
@@ -1718,7 +1714,7 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
             subst hU; subst hn'; subst hb; subst hg; subst hw
             have hadt' := (ihadt hΓ hfa).2.2.1 hp (by simp only [Value.substDecl])
             simp only [Value.substDecl] at hadt'
-            refine .consAdt rfl rfl hadt' hn htf
+            refine .consAdt rfl rfl hd hadt' hn htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
             intro k hk
             simp only [List.length_map] at hk
@@ -1735,7 +1731,7 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
             subst hU; subst hn'; subst hb; subst hg; subst hw
             have hadt' := (ihadt hΓ hfa).2.2.2 hp (by simp only [Value.substDecl])
             simp only [Value.substDecl] at hadt'
-            refine .consAdt rfl rfl hadt' hn htf
+            refine .consAdt rfl rfl hd hadt' hn htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
             intro k hk
             simp only [List.length_map] at hk
@@ -1745,8 +1741,9 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he
         | _ => simp [Value.substDecl] at he
   case adtStruct =>
-      intro Γ' v w U bs bs' σs σs' us tf he0 he1 hone hadtp htf hlenu hus ihadt ihus hΓ p f hf
-      have d : SharedSubtype D Δ Γ' v w := .adtStruct he0 he1 hone hadtp htf hlenu hus
+      intro Γ' v w U U_d bs bs' σs σs' us tf
+        he0 he1 hd hone hadtp htf hlenu hus ihadt ihus hΓ p f hf
+      have d : SharedSubtype D Δ Γ' v w := .adtStruct he0 he1 hd hone hadtp htf hlenu hus
       subst he0; subst he1
       refine ⟨fun hp he => ?_, fun hp he => ?_, fun hp he => ?_, fun hp he => ?_⟩
       · cases f with
@@ -1757,7 +1754,7 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
             subst hU; subst hn'; subst hb; subst hg; subst hw
             have hadt' := (ihadt hΓ hfa).1 hp (by simp only [Value.substDecl])
             simp only [Value.substDecl] at hadt'
-            refine .adtStruct rfl rfl hone hadt' htf
+            refine .adtStruct rfl rfl hd hone hadt' htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
             intro k hk
             simp only [List.getElem_map]
@@ -1774,7 +1771,7 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
             subst hU; subst hn'; subst hb; subst hg; subst hw
             have hadt' := (ihadt hΓ hfa).2.1 hp (by simp only [Value.substDecl])
             simp only [Value.substDecl] at hadt'
-            refine .adtStruct rfl rfl hone hadt' htf
+            refine .adtStruct rfl rfl hd hone hadt' htf
               (by simp only [List.length_map] at hlenu ⊢; omega) ?_
             intro k hk
             simp only [List.getElem_map]
@@ -1788,21 +1785,21 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
             simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
-            have hgl : ((D.lookup U).typeVars.length ≤ gs.length) :=
-              Nat.le_of_eq hf.adt_inv.2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
+            have hgl : U_d.typeVars.length ≤ gs.length :=
+              Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
+            rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hd hgl).symm] at htf
             have hadt' := (ihadt hΓ hf).2.2.1 hp (by simp only [Value.substDecl])
             simp only [Value.substDecl] at hadt'
-            have hlenf : ((D.lookup U).fieldTypes 0 cs gs).length = us.length := by
+            have hlenf : (U_d.fieldTypes 0 cs gs).length = us.length := by
               rw [← hlenu, ← htf, List.length_map]
-            refine .adtStruct rfl rfl hone hadt'
-              (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm
+            refine .adtStruct rfl rfl hd hone hadt'
+              (TypeDecl.fieldTypes_substDecl hD (n := 0) hd hgl).symm
               (by simp only [List.length_map]; omega) ?_
             intro k hk
             simp only [List.length_map] at hk
             simp only [List.getElem_map]
             refine (ihus k (by rw [← htf]; simpa only [List.length_map] using hk) hΓ
-              (WfDeclTy.fieldType hD hf hk)).2.2.1 hp ?_
+              (WfDeclTy.fieldType hD hd hf hk)).2.2.1 hp ?_
             simp only [← htf, List.getElem_map]
         | var a => exact (hdr.varTrans hΓ hf d).2.2.1 hp he
         | _ => simp [Value.substDecl] at he
@@ -1811,21 +1808,21 @@ theorem SharedSubtype.substDeclTrans (hD : D.WellFormed)
             simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
-            have hgl : ((D.lookup U).typeVars.length ≤ gs.length) :=
-              Nat.le_of_eq hf.adt_inv.2.2.1.symm
-            rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm] at htf
+            have hgl : U_d.typeVars.length ≤ gs.length :=
+              Nat.le_of_eq (hf.adt_inv hd).2.2.1.symm
+            rw [(TypeDecl.fieldTypes_substDecl hD (n := 0) hd hgl).symm] at htf
             have hadt' := (ihadt hΓ hf).2.2.2 hp (by simp only [Value.substDecl])
             simp only [Value.substDecl] at hadt'
-            have hlenf : ((D.lookup U).fieldTypes 0 cs gs).length = us.length := by
+            have hlenf : (U_d.fieldTypes 0 cs gs).length = us.length := by
               rw [← hlenu, ← htf, List.length_map]
-            refine .adtStruct rfl rfl hone hadt'
-              (TypeDecl.fieldTypes_substDecl hD (n := 0) hgl).symm
+            refine .adtStruct rfl rfl hd hone hadt'
+              (TypeDecl.fieldTypes_substDecl hD (n := 0) hd hgl).symm
               (by simp only [List.length_map]; omega) ?_
             intro k hk
             simp only [List.length_map] at hk
             simp only [List.getElem_map]
             refine (ihus k (by rw [← htf]; simpa only [List.length_map] using hk) hΓ
-              (WfDeclTy.fieldType hD hf hk)).2.2.2 hp ?_
+              (WfDeclTy.fieldType hD hd hf hk)).2.2.2 hp ?_
             simp only [← htf, List.getElem_map]
         | var a => exact (hdr.varTrans hΓ hf d).2.2.2 hp he
         | _ => simp [Value.substDecl] at he

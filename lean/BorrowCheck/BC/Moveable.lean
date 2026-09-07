@@ -34,7 +34,7 @@ def Value.isMoveable (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
   -- An ADT is moveable only if it declares a move clause, and then only the
   -- type parameters that the clause selects have to be moveable.
   | .adt T _ τs =>
-      ∃ C, (D.lookup T).move = some C ∧
+      ∃ T_d C, D.HasTypeDecl T T_d ∧ T_d.move = some C ∧
         Values.isMoveableSel D Δ τs C
   -- A constructor application is moveable when all its fields are.
   | .cons _ _ _ _ υs => Values.isMoveable D Δ υs

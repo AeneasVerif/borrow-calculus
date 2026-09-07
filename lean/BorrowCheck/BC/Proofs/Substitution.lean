@@ -257,9 +257,9 @@ theorem Value.isMoveable_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl
       exact ⟨trivial, Value.isMoveable_substDecl hlen hargs τ hτ⟩
   | .adt U βs υs, h => by
       simp only [Value.isMoveable] at h
-      obtain ⟨C, hmove, hsel⟩ := h
+      obtain ⟨U_d, C, hd, hmove, hsel⟩ := h
       simp only [Value.substDecl, Value.isMoveable]
-      exact ⟨C, hmove, Values.isMoveableSel_substDecl hlen hargs υs C hsel⟩
+      exact ⟨U_d, C, hd, hmove, Values.isMoveableSel_substDecl hlen hargs υs C hsel⟩
   | .cons U n βs υs ws, h => by
       simp only [Value.isMoveable] at h
       simp only [Value.substDecl, Value.isMoveable]
@@ -413,64 +413,76 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
       simp only [Value.substDecl, Value.ArityOk] at h₁ ⊢
       exact .shrLoanRight rfl rfl (ih Δ' Γ hΓ h₀ h₁)
   case adt =>
-      intros; rename_i hv₀ hv₁ hlenα hcomp hlenτ _ ih Δ' Γ hΓ h₀ h₁
+      intros; rename_i hv₀ hv₁ hd hlenα hcomp hlenτ _ ih Δ' Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
       simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
-      refine .adt rfl rfl (by simpa using hlenα) (fun i hi => ?_)
+      obtain ⟨_, _, _, h₀⟩ := h₀
+      obtain ⟨_, _, _, h₁⟩ := h₁
+      refine .adt rfl rfl hd (by simpa using hlenα) (fun i hi => ?_)
         (by simpa using hlenτ) (fun j hj => ?_)
       · simp only [List.length_map] at hi
         simp only [List.getElem_map]
         exact LftComp.substDecl hΓ (hcomp i hi)
       · simp only [List.length_map] at hj
         simp only [List.getElem_map]
-        exact ih j hj Δ' Γ hΓ (h₀.2.get j hj) (h₁.2.get j (hlenτ ▸ hj))
+        exact ih j hj Δ' Γ hΓ (h₀.get j hj) (h₁.get j (hlenτ ▸ hj))
   case cons =>
       intros; rename_i hv₀ hv₁ _ hlenυ _ ihadt ih Δ' Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
       simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      obtain ⟨T_d₀, hd₀, hlen₀, hτ₀, hυ₀⟩ := h₀
+      obtain ⟨T_d₁, hd₁, hlen₁, hτ₁, hυ₁⟩ := h₁
       have hadt := ihadt Δ' Γ hΓ
-        (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2.1⟩)
-        (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2.1⟩)
+        (by simp only [Value.ArityOk]; exact ⟨T_d₀, hd₀, hlen₀, hτ₀⟩)
+        (by simp only [Value.ArityOk]; exact ⟨T_d₁, hd₁, hlen₁, hτ₁⟩)
       simp only [Value.substDecl] at hadt
       refine .cons rfl rfl hadt (by simpa using hlenυ) (fun k hk => ?_)
       simp only [List.length_map] at hk
       simp only [List.getElem_map]
-      exact ih k hk Δ' Γ hΓ (h₀.2.2.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
+      exact ih k hk Δ' Γ hΓ (hυ₀.get k hk) (hυ₁.get k (hlenυ ▸ hk))
   case consAdt =>
-      intros; rename_i τf hv₀ hv₁ _ hn hτf hlenυ _ ihadt ih Δ' Γ hΓ h₀ h₁
+      intros; rename_i τf hv₀ hv₁ hd _ hn hτf hlenυ _ ihadt ih Δ' Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
       simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      obtain ⟨T_d₀, hd₀, hlen₀, hτ₀, hυ₀⟩ := h₀
+      obtain ⟨T_d₁, hd₁, hlen₁, hτ₁⟩ := h₁
+      obtain rfl := hd₁.unique hd
       have harity : Values.ArityOk D τf := by
-        rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD h₁.2
+        rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD hd hτ₁
       have hadt := ihadt Δ' Γ hΓ
-        (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2.1⟩)
-        (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2⟩)
+        (by simp only [Value.ArityOk]; exact ⟨T_d₀, hd₀, hlen₀, hτ₀⟩)
+        (by simp only [Value.ArityOk]; exact ⟨_, hd, hlen₁, hτ₁⟩)
       simp only [Value.substDecl] at hadt
-      refine .consAdt rfl rfl hadt hn rfl ?_ ?_
-      · rw [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₁.1), hτf]
+      have hsub := le_of_eq hlen₁
+      refine .consAdt rfl rfl hd hadt hn rfl ?_ ?_
+      · rw [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf]
         simpa using hlenυ
       · intro k hk
         simp only [List.length_map] at hk
-        simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₁.1), hτf, List.getElem_map]
-        exact ih k hk Δ' Γ hΓ (h₀.2.2.get k hk) (harity.get k (hlenυ ▸ hk))
+        simp only [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf, List.getElem_map]
+        exact ih k hk Δ' Γ hΓ (hυ₀.get k hk) (harity.get k (hlenυ ▸ hk))
   case adtStruct =>
-      intros; rename_i τf hv₀ hv₁ hone _ hτf hlenυ _ ihadt ih Δ' Γ hΓ h₀ h₁
+      intros; rename_i τf hv₀ hv₁ hd hone _ hτf hlenυ _ ihadt ih Δ' Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
       simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      obtain ⟨T_d₀, hd₀, hlen₀, hτ₀⟩ := h₀
+      obtain ⟨T_d₁, hd₁, hlen₁, hτ₁, hυ₁⟩ := h₁
+      obtain rfl := hd₀.unique hd
       have harity : Values.ArityOk D τf := by
-        rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD h₀.2
+        rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD hd hτ₀
       have hadt := ihadt Δ' Γ hΓ
-        (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2⟩)
-        (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2.1⟩)
+        (by simp only [Value.ArityOk]; exact ⟨_, hd, hlen₀, hτ₀⟩)
+        (by simp only [Value.ArityOk]; exact ⟨T_d₁, hd₁, hlen₁, hτ₁⟩)
       simp only [Value.substDecl] at hadt
-      refine .adtStruct rfl rfl hone hadt rfl ?_ ?_
-      · rw [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf]
+      have hsub := le_of_eq hlen₀
+      refine .adtStruct rfl rfl hd hone hadt rfl ?_ ?_
+      · rw [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf]
         simpa using hlenυ
       · intro k hk
-        simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf,
+        simp only [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf,
           List.length_map] at hk
-        simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf, List.getElem_map]
-        exact ih k hk Δ' Γ hΓ (harity.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
+        simp only [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf, List.getElem_map]
+        exact ih k hk Δ' Γ hΓ (harity.get k hk) (hυ₁.get k (hlenυ ▸ hk))
   case covariant =>
       intros; rename_i _ ih Δ' Γ hΓ h₀ h₁
       exact .covariant (ih Δ' Γ hΓ h₀ h₁)
@@ -622,64 +634,76 @@ macro_rules
           rw [Finset.image_insert] at hin
           exact .shrLoanRight rfl rfl hin
       case adt =>
-          intros; rename_i hv₀ hv₁ hlenα hcomp hlenτ _ ih Γ hΓ h₀ h₁
+          intros; rename_i hv₀ hv₁ hd hlenα hcomp hlenτ _ ih Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
           simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
-          refine .adt rfl rfl (by simpa using hlenα) (fun i hi => ?_)
+          obtain ⟨_, _, _, h₀⟩ := h₀
+          obtain ⟨_, _, _, h₁⟩ := h₁
+          refine .adt rfl rfl hd (by simpa using hlenα) (fun i hi => ?_)
             (by simpa using hlenτ) (fun j hj => ?_)
           · simp only [List.length_map] at hi
             simp only [List.getElem_map]
             exact LftComp.substDecl hΓ.lft (hcomp i hi)
           · simp only [List.length_map] at hj
             simp only [List.getElem_map]
-            exact ih j hj Γ hΓ (h₀.2.get j hj) (h₁.2.get j (hlenτ ▸ hj))
+            exact ih j hj Γ hΓ (h₀.get j hj) (h₁.get j (hlenτ ▸ hj))
       case cons =>
           intros; rename_i hv₀ hv₁ _ hlenυ _ ihadt ih Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
           simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+          obtain ⟨T_d₀, hd₀, hlen₀, hτ₀, hυ₀⟩ := h₀
+          obtain ⟨T_d₁, hd₁, hlen₁, hτ₁, hυ₁⟩ := h₁
           have hadt := ihadt Γ hΓ
-            (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2.1⟩)
-            (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2.1⟩)
+            (by simp only [Value.ArityOk]; exact ⟨T_d₀, hd₀, hlen₀, hτ₀⟩)
+            (by simp only [Value.ArityOk]; exact ⟨T_d₁, hd₁, hlen₁, hτ₁⟩)
           simp only [Value.substDecl] at hadt
           refine .cons rfl rfl hadt (by simpa using hlenυ) (fun k hk => ?_)
           simp only [List.length_map] at hk
           simp only [List.getElem_map]
-          exact ih k hk Γ hΓ (h₀.2.2.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
+          exact ih k hk Γ hΓ (hυ₀.get k hk) (hυ₁.get k (hlenυ ▸ hk))
       case consAdt =>
-          intros; rename_i τf hv₀ hv₁ _ hn hτf hlenυ _ ihadt ih Γ hΓ h₀ h₁
+          intros; rename_i τf hv₀ hv₁ hd _ hn hτf hlenυ _ ihadt ih Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
           simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+          obtain ⟨T_d₀, hd₀, hlen₀, hτ₀, hυ₀⟩ := h₀
+          obtain ⟨T_d₁, hd₁, hlen₁, hτ₁⟩ := h₁
+          obtain rfl := hd₁.unique hd
           have harity : Values.ArityOk D τf := by
-            rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD h₁.2
+            rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD hd hτ₁
           have hadt := ihadt Γ hΓ
-            (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2.1⟩)
-            (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2⟩)
+            (by simp only [Value.ArityOk]; exact ⟨T_d₀, hd₀, hlen₀, hτ₀⟩)
+            (by simp only [Value.ArityOk]; exact ⟨_, hd, hlen₁, hτ₁⟩)
           simp only [Value.substDecl] at hadt
-          refine .consAdt rfl rfl hadt hn rfl ?_ ?_
-          · rw [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₁.1), hτf]
+          have hsub := le_of_eq hlen₁
+          refine .consAdt rfl rfl hd hadt hn rfl ?_ ?_
+          · rw [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf]
             simpa using hlenυ
           · intro k hk
             simp only [List.length_map] at hk
-            simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₁.1), hτf, List.getElem_map]
-            exact ih k hk Γ hΓ (h₀.2.2.get k hk) (harity.get k (hlenυ ▸ hk))
+            simp only [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf, List.getElem_map]
+            exact ih k hk Γ hΓ (hυ₀.get k hk) (harity.get k (hlenυ ▸ hk))
       case adtStruct =>
-          intros; rename_i τf hv₀ hv₁ hone _ hτf hlenυ _ ihadt ih Γ hΓ h₀ h₁
+          intros; rename_i τf hv₀ hv₁ hd hone _ hτf hlenυ _ ihadt ih Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
           simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+          obtain ⟨T_d₀, hd₀, hlen₀, hτ₀⟩ := h₀
+          obtain ⟨T_d₁, hd₁, hlen₁, hτ₁, hυ₁⟩ := h₁
+          obtain rfl := hd₀.unique hd
           have harity : Values.ArityOk D τf := by
-            rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD h₀.2
+            rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD hd hτ₀
           have hadt := ihadt Γ hΓ
-            (by simp only [Value.ArityOk]; exact ⟨h₀.1, h₀.2⟩)
-            (by simp only [Value.ArityOk]; exact ⟨h₁.1, h₁.2.1⟩)
+            (by simp only [Value.ArityOk]; exact ⟨_, hd, hlen₀, hτ₀⟩)
+            (by simp only [Value.ArityOk]; exact ⟨T_d₁, hd₁, hlen₁, hτ₁⟩)
           simp only [Value.substDecl] at hadt
-          refine .adtStruct rfl rfl hone hadt rfl ?_ ?_
-          · rw [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf]
+          have hsub := le_of_eq hlen₀
+          refine .adtStruct rfl rfl hd hone hadt rfl ?_ ?_
+          · rw [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf]
             simpa using hlenυ
           · intro k hk
-            simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf,
+            simp only [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf,
               List.length_map] at hk
-            simp only [← TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1), hτf, List.getElem_map]
-            exact ih k hk Γ hΓ (harity.get k hk) (h₁.2.2.get k (hlenυ ▸ hk))
+            simp only [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf, List.getElem_map]
+            exact ih k hk Γ hΓ (harity.get k hk) (hυ₁.get k (hlenυ ▸ hk))
       case covariant =>
           intros; rename_i _ ih Γ hΓ h₀ h₁
           /- `SubtypeV`'s premises sit at `∅`, which the renaming fixes. -/
@@ -757,14 +781,16 @@ macro_rules
             (fun hd => hΓ.lft.2 hd)
             (fun ⟨γ, hγ, hle⟩ => ⟨_, Finset.mem_image_of_mem _ hγ, hΓ.lft.1 hle⟩)))
       case adt_1 =>
-          intros; rename_i hv hlenα hlenτ hforget hCinside hlftE _ ih Γ hΓ h₀
+          intros; rename_i hv hd hlenα hlenτ hforget hCinside hlftE _ ih Γ hΓ h₀
           subst hv
           simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
-          refine .adt rfl (by simpa only [List.length_map] using hlenα)
+          obtain ⟨_, _, _, h₀⟩ := h₀
+          refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
             (by simpa only [List.length_map] using hlenτ) hforget hCinside ?_
             (fun j hj inside_j hcj => ?_)
-          · obtain ⟨βs', hlenβ, hcompβ, hconsβ⟩ := hlftE
-            refine ⟨βs'.map (fun β : Option Lifetime => β.bind (T_d.lftArg αs)),
+          · obtain ⟨T_dβ, hdβ, βs', hlenβ, hcompβ, hconsβ⟩ := hlftE
+            refine ⟨T_dβ, hdβ,
+              βs'.map (fun β : Option Lifetime => β.bind (T_d.lftArg αs)),
               by simpa only [List.length_map], fun i hi => ?_, fun c hc => ?_⟩
             · simp only [List.length_map] at hi
               simpa only [List.getElem_map] using
@@ -775,30 +801,33 @@ macro_rules
           · simp only [List.length_map] at hj
             simp only [List.getElem_map]
             /- `Forgettable-Adt`'s clause premises sit at `∅`. -/
-            have hfj := ih j hj inside_j hcj Γ hΓ (h₀.2.get j hj)
+            have hfj := ih j hj inside_j hcj Γ hΓ (h₀.get j hj)
             rw [Finset.image_empty] at hfj
             exact hfj
       case cons_1 =>
-          intros; rename_i hv hlenα hlenτ hn hlenυ _ ih Γ hΓ h₀
+          intros; rename_i hv hd hlenα hlenτ hn hlenυ _ ih Γ hΓ h₀
           subst hv
           simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
-          refine .cons rfl (by simpa only [List.length_map] using hlenα)
+          obtain ⟨_, _, _, _, h₀⟩ := h₀
+          refine .cons rfl hd (by simpa only [List.length_map] using hlenα)
             (by simpa only [List.length_map] using hlenτ) hn
             (by simpa only [List.length_map] using hlenυ) (fun k hk => ?_)
           simp only [List.length_map] at hk
           simp only [List.getElem_map]
-          exact ih k hk Γ hΓ (h₀.2.2.get k hk)
+          exact ih k hk Γ hΓ (h₀.get k hk)
       case struct_1 =>
-          intros; rename_i τf hv hlenα hlenτ hone hτf _ ih Γ hΓ h₀
+          intros; rename_i τf hv hd hlenα hlenτ hone hτf _ ih Γ hΓ h₀
           subst hv; subst hτf
           simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
-          refine .struct rfl (by simpa only [List.length_map] using hlenα)
+          obtain ⟨T_d₀, hd₀, hlen₀, hτ₀⟩ := h₀
+          obtain rfl := hd₀.unique hd
+          refine .struct rfl hd (by simpa only [List.length_map] using hlenα)
             (by simpa only [List.length_map] using hlenτ) hone
-            (TypeDecl.fieldTypes_substDecl hD (le_of_eq h₀.1)).symm
+            (TypeDecl.fieldTypes_substDecl hD hd (le_of_eq hlen₀)).symm
             (fun k hk => ?_)
           simp only [List.length_map] at hk
           simp only [List.getElem_map]
-          exact ih k hk Γ hΓ ((TypeDecl.fieldTypes_arityOk hD h₀.2).get k hk)
+          exact ih k hk Γ hΓ ((TypeDecl.fieldTypes_arityOk hD hd hτ₀).get k hk)
       case bot_1 =>
           intros; rename_i hv Γ hΓ h₀
           subst hv
@@ -928,42 +957,43 @@ These are exactly the premises of `Forgettable-Adt`, so a folded ADT that is
 forgettable hands down forgettability to each of its instantiated field
 types. -/
 theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
-    {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {C : ForgetClause}
+    {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl} {C : ForgetClause}
     {αs : List (Option Lifetime)} {τs : List Value}
-    (hmem : D.Mem T)
-    (hforget : (D.lookup T).forget = some C)
-    (hlen : τs.length = (D.lookup T).typeVars.length)
+    (hd : D.HasTypeDecl T T_d)
+    (hforget : T_d.forget = some C)
+    (hlen : τs.length = T_d.typeVars.length)
     (hargs : ∀ v ∈ τs, v.WellFormed D Δ)
     (hlft : AdtLftForgettable D Γ T αs)
     (hvars : ∀ j (hj : j < τs.length) (inside_j : Bool),
       C.vars[j]? = some (some inside_j) → Forgettable D Δ Γ ∅ inside_j τs[j])
-    (n : Nat) {τ : Value} (hτ : τ ∈ (D.lookup T).fieldTypes n αs τs) :
+    (n : Nat) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs) :
     Forgettable D Δ Γ ∅ C.inside τ := by
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ
   -- the constructor at index `n` is either a real one or the empty default
-  have hctor : (D.lookup T).ctor n ∈ (D.lookup T).constructors := by
+  have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hf ⊢
-    cases hn : (D.lookup T).constructors[n]? with
+    cases hn : T_d.constructors[n]? with
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
-  have hdecl : Forgettable D (D.lookup T).tyVarCtx (D.lookup T).lftCtx ∅ C.inside f :=
-    (hD.1 T hmem).2.2.2.2.1.1 C hforget _ hctor f hf
+  have hdecl : Forgettable D T_d.tyVarCtx T_d.lftCtx ∅ C.inside f :=
+    (hD.1 T T_d hd).2.2.2.2.1.1 C hforget _ hctor f hf
   /- `AdtLftForgettable` only entails the declared constraints at a witness `αs'`
      the arguments may be weakened to, so forgettability is obtained there first
      and pulled back along the resulting subtyping. -/
-  obtain ⟨αs', hlenα, hcompα, hcons⟩ := hlft
+  obtain ⟨T_dl, hdl, αs', hlenα, hcompα, hcons⟩ := hlft
+  rw [hdl.unique hd] at hcompα hcons
   refine (Forgettable.substDeclTrans (Δ := Δ) hD
     (SubstHdrT.ofLft (τs := τs)
       ⟨hD, hlen.symm, hlen.symm, hargs, hargs, rfl⟩
-      (TypeDecl.lftArg_bridge (hD.1 T hmem).1.2.2.2.1 hlenα hcompα))
-    (Γ₀ := Γ) (Α₀ := ∅) (ins₀ := C.inside) (g₀ := f.substDecl (D.lookup T) αs' τs) ?_
+      (TypeDecl.lftArg_bridge (hD.1 T T_d hd).1.2.2.2.1 hlenα hcompα))
+    (Γ₀ := Γ) (Α₀ := ∅) (ins₀ := C.inside) (g₀ := f.substDecl T_d αs' τs) ?_
     (Ctx.Le.refl Γ)
-    ⟨(hD.1 T hmem).2.2.1 _ hctor f hf,
+    ⟨(hD.1 T T_d hd).2.2.1 _ hctor f hf,
       (by
         obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hf
-        exact hD.wellFormedCtors T _ hctor i hi)⟩).1 Variance.le_refl rfl
+        exact hD.wellFormedCtors hd _ hctor i hi)⟩).1 Variance.le_refl rfl
   refine Forgettable.substDecl_empty (Δ := Δ) hD hdecl Γ ⟨LftSubstOk.of_entailed hcons, ?_⟩
-    (hD.ctor_arityOk T n hf)
+    (hD.ctor_arityOk hd n hf)
   intro a b hb
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hb
   rcases hb with ⟨i, hi, _, _, _, heq⟩ | ⟨i, hi, C', inside, hforget', hvi, heq⟩
@@ -975,7 +1005,7 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     injection hforget' with hCC
     subst hCC
     have hiρ : i < τs.length := by omega
-    rw [TypeDecl.tyArg_getElem (hD.1 T hmem).1.2.2.2.2.1 hi,
+    rw [TypeDecl.tyArg_getElem (hD.1 T T_d hd).1.2.2.2.2.1 hi,
       List.getElem?_eq_getElem hiρ, Option.getD_some]
     exact hvars i hiρ b hvi
 

@@ -123,7 +123,7 @@ We give the rules for statement evaluation below.
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $tau_p$, $pi$)
         quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_p$,
           $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
-      $#dmem($cal(D)$, $Tau$) quad #dlookup($cal(D)$, $Tau$) = T_d
+      $#dlookup($cal(D)$, $Tau$) = T_d
         quad forall k, thin n_k < #dfield($T_d$, "constructors").#kw("length")$,
       $b^?_"other" = emptyset arrow.r.double
         forall n < #dfield($T_d$, "constructors").#kw("length"),

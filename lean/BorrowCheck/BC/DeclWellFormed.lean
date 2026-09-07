@@ -111,7 +111,7 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
     *position* the lifetime occupies, i.e. the variance at which `LftComp`
     compares it in the subtyping rules: `.covariant` for the lifetime of a borrow,
     `.contravariant` for the lifetime of a loan (the two are dual), and
-    `(D.lookup U).lftVariance i` for the `i`-th lifetime argument of an ADT `U`.
+    `U_d.lftVariance i` for the `i`-th lifetime argument of an ADT `U`.
     The inequality points that way because a binder declared with `variance` only
     ever yields `LftComp Γ variance`, which entails `LftComp Γ q'` exactly when
     `q' ≤ variance`. `WfVariance-Var` reads the same way, at position variance
@@ -178,21 +178,22 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       WfVariance D shared p T_d τ₀ →
       WfVariance D shared p T_d τ
   /-- WfVariance-Adt -/
-  | adt : ∀ {D shared p T_d} {τ : Value} {U : String}
+  | adt : ∀ {D shared p T_d} {τ : Value} {U : String} {U_d : TypeDecl}
       {αs : List (Option Lifetime)} {τs : List Value},
       τ = .adt U αs τs →
-      (hlenα : αs.length = (D.lookup U).lifetimes.length) →
+      D.HasTypeDecl U U_d →
+      (hlenα : αs.length = U_d.lifetimes.length) →
       -- every lifetime argument is a binder of `T_d` whose declared variance
       -- subsumes the composition of the current polarity with the variance
       -- declared for the corresponding binder of `U`
       (∀ i (hi : i < αs.length),
         ∃ l, ∃ hl : l < T_d.lifetimes.length,
           αs[i] = some (T_d.lifetimes[l]).name ∧
-          p.compose ((D.lookup U).lftVariance i) ≤
+          p.compose (U_d.lftVariance i) ≤
             (T_d.lifetimes[l]).variance) →
-      (hlenτ : τs.length = (D.lookup U).typeVars.length) →
+      (hlenτ : τs.length = U_d.typeVars.length) →
       (∀ j (hj : j < τs.length),
-        WfVariance D shared (p.compose ((D.lookup U).tyVarVariance j)) T_d τs[j]) →
+        WfVariance D shared (p.compose (U_d.tyVarVariance j)) T_d τs[j]) →
       WfVariance D shared p T_d τ
   /-- WfVariance-Cons -/
   | cons : ∀ {D shared p T_d} {τ : Value} {U : String} {n : Nat}
@@ -309,7 +310,7 @@ def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
   -- entailed by the enclosing declaration's own lifetime context, and we then
   -- only explore the type parameters selected by *its* endability clause.
   --
-  -- Two clauses are in play and must not be confused: `(D.lookup U).end`
+  -- Two clauses are in play and must not be confused: `U_d.end`
   -- selects which of the nested ADT's arguments to explore, while `T_d.end`
   -- (consulted at the `.var` leaf above) says whether a parameter we land on is
   -- endable.
@@ -327,10 +328,11 @@ def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
   -- subtyping rules, which may pick any variance-compatible `αs'`, a
   -- declaration must promise exactly what its own fields need.
   | .adt U αs τs =>
-      (D.Mem U ∧ WfEndablesSel D Δ Γ T_d τs (D.lookup U).«end») ∧
-      (∀ c ∈ (D.lookup U).lifetimeConstraints,
-        LftLe Γ ((D.lookup U).lftArg αs c.shorter)
-          ((D.lookup U).lftArg αs c.longer)) ∧
+      ∃ U_d, D.HasTypeDecl U U_d ∧
+      WfEndablesSel D Δ Γ T_d τs U_d.«end» ∧
+      (∀ c ∈ U_d.lifetimeConstraints,
+        LftLe Γ (U_d.lftArg αs c.shorter)
+          (U_d.lftArg αs c.longer)) ∧
       /- The declaration-level image of `Value.Endable`'s own forgettability
          conjunct. `Forgettable-Adt` requires the forget-constrained type
          arguments of an ADT to be forgettable; endability of a *use* of `U`
@@ -338,17 +340,18 @@ def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
          reproduce it (`WfEndable.substDecl`). Like the entailment above it is
          unguarded here — the guard belongs at the use site, while a declaration
          must promise exactly what its own fields need. -/
-      ∀ C, (D.lookup U).forget = some C →
+      ∀ C, U_d.forget = some C →
         ∀ j (hj : j < τs.length) (inside_j : Bool),
           C.vars[j]? = some (some inside_j) →
           Forgettable D Δ Γ ∅ inside_j τs[j]
   -- as in the reference, the constructor case delegates the declaration checks
   -- to the ADT case (inlined here, so that the recursion stays structural)
   | .cons U _ αs τs υs =>
-      ((D.Mem U ∧ WfEndablesSel D Δ Γ T_d τs (D.lookup U).«end») ∧
-      (∀ c ∈ (D.lookup U).lifetimeConstraints,
-        LftLe Γ ((D.lookup U).lftArg αs c.shorter)
-          ((D.lookup U).lftArg αs c.longer)) ∧
+      (∃ U_d, D.HasTypeDecl U U_d ∧
+      WfEndablesSel D Δ Γ T_d τs U_d.«end» ∧
+      (∀ c ∈ U_d.lifetimeConstraints,
+        LftLe Γ (U_d.lftArg αs c.shorter)
+          (U_d.lftArg αs c.longer)) ∧
       /- The declaration-level image of `Value.Endable`'s own forgettability
          conjunct. `Forgettable-Adt` requires the forget-constrained type
          arguments of an ADT to be forgettable; endability of a *use* of `U`
@@ -356,7 +359,7 @@ def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
          reproduce it (`WfEndable.substDecl`). Like the entailment above it is
          unguarded here — the guard belongs at the use site, while a declaration
          must promise exactly what its own fields need. -/
-      ∀ C, (D.lookup U).forget = some C →
+      ∀ C, U_d.forget = some C →
         ∀ j (hj : j < τs.length) (inside_j : Bool),
           C.vars[j]? = some (some inside_j) →
           Forgettable D Δ Γ ∅ inside_j τs[j]) ∧
@@ -462,7 +465,7 @@ def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
 /-- Every type declaration *and* every function declaration of a declaration
     context is well formed. -/
 def DeclCtx.WellFormed (D : DeclCtx) : Prop :=
-  (∀ T, D.Mem T → (D.lookup T).WellFormed D) ∧
+  (∀ T T_d, D.HasTypeDecl T T_d → T_d.WellFormed D) ∧
   (∀ f f_d, D.HasFunDecl f f_d → f_d.WellFormed D)
 
 /-! ### DocGen annotations -/

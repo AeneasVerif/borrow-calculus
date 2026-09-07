@@ -358,7 +358,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
       hv hv' hbcsub hlen hfieldsub hfieldTypes hconsSome ih hwf
     subst v
     subst v'
-    obtain ⟨⟨hlookup', hlenα, hlenτ, n, hn, hnlt, hctor⟩, hvsWf, hwfBCadt⟩ := hwf
+    obtain ⟨⟨T_d, hd, hlenα, hlenτ, n, hn, hnlt, hctor⟩, hvsWf, hwfBCadt⟩ := hwf
     -- the target arity is recovered from `hbcsub`: transitivity is a derived
     -- theorem, not a constructor, so only `Subtype-Refl` and `Subtype-Adt` can
     -- conclude an ADT-to-ADT step and both preserve the argument lengths
@@ -375,15 +375,15 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
       Values.WellFormed.of_get (fun k hk =>
         ih k (by omega) (Values.WellFormed.get hvsWf k (by omega)))
     simp only [Value.WellFormed]
-    refine ⟨⟨hlookup', hlenαα'.symm.trans hlenα,
+    refine ⟨⟨T_d, hd, hlenαα'.symm.trans hlenα,
       hlenτττ'.symm.trans hlenτ, ?_⟩,
       hvs'Wf, hwfAdt'⟩
     refine ⟨n, hn, hnlt, fun τf' hτf' => ?_⟩
     -- the declared field types at the source arguments have the same shapes
     -- as those at the target arguments
-    set τf := (D.lookup T).fieldTypes n αs τs with hτfDef
+    set τf := T_d.fieldTypes n αs τs with hτfDef
     have hshapesf :=
-      BC.TypeDecl.fieldTypes_shape (T_d := D.lookup T) (n := n)
+      BC.TypeDecl.fieldTypes_shape (T_d := T_d) (n := n)
         (αs := αs) hshapes hτf'
     obtain ⟨hlenvs, hcompat, _⟩ := hctor τf hτfDef.symm
     have hlenf : τf.length = τf'.length :=
@@ -402,14 +402,15 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
       have hwfτf' : ∀ k (hk : k < τf'.length),
           BC.Value.WellFormed D Δ.toBC τf'[k] := by
         subst hτf'
-        exact BC.TypeDecl.fieldTypes_wellFormed hD hwfAdt' (n := n)
+        exact BC.TypeDecl.fieldTypes_wellFormed hD hd hwfAdt' (n := n)
       exact hcompatTarget.compat
         (BC.Compat.ofShape
           (CompatType.wellFormed_target hD hwfSource hcompatSource)
           (hwfτf' k hk')
           (BC.Values.shape_map_getElem hshapesf k hkf hk'))
-    · obtain ⟨μ, hto, hsub⟩ :=
-        (hfieldTypes n hconsFalse hn).2 τf' hτf' k hk hk'
+    · obtain ⟨T_d', hd', _, hhas⟩ := hfieldTypes n hconsFalse hn
+      obtain rfl := hd.unique hd'
+      obtain ⟨μ, hto, hsub⟩ := hhas τf' hτf' k hk hk'
       exact ⟨μ, hto, hsub.mono hΓΓ'⟩
   case lit => intros; trivial
   case var => intros; trivial

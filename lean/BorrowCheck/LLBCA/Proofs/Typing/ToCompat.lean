@@ -518,7 +518,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       subst_vars
       obtain ⟨τ_v, hto, hcompat⟩ := hcompat
       simpa [hto.toBC_eq] using hcompat.toShape
-  | adt hv hτ hcompat hidx hm hfieldTypes hlen hfields ih =>
+  | adt hv hτ hd hcompat hidx hm hfieldTypes hlen hfields ih =>
       intro hwf
       subst_vars
       /- The value converts to a BC value shaped `BC.Shape.adt` over its own type
@@ -664,7 +664,7 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
       intro hwf
       subst_vars
       exact ih hwf.2.2.1
-  | adt hv hτ hcompat hidx hm hfieldTypes hlen hfields ih =>
+  | adt hv hτ hd hcompat hidx hm hfieldTypes hlen hfields ih =>
       intro hwf
       subst_vars
       /- The value's own well-formedness gives
@@ -675,24 +675,24 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
   | cons hv hτ hcompat hlen hfields ih =>
       intro hwf
       subst_vars
-      obtain ⟨⟨_, _, _, m, hidx, hmlt, hrest⟩, hvs, hwfadt⟩ := hwf
+      obtain ⟨⟨T_d, hd, _, _, m, hidx, hmlt, hrest⟩, hvs, hwfadt⟩ := hwf
       injection hidx with hidx
       subst hidx
       obtain ⟨hlenf, hcompatf, _⟩ := hrest _ rfl
       have hwft := (BC.Compat.wellFormed_iff hD hcompat).mp hwfadt
       have hshape := BC.Compat.toShape hcompat
       simp only [BC.Value.shape, BC.Shape.adt.injEq] at hshape
-      refine BC.Value.WellFormed.cons_iff.mpr ⟨hwft, ⟨hmlt, ?_, ?_⟩, ?_⟩
+      refine BC.Value.WellFormed.cons_iff.mpr ⟨hwft, ⟨T_d, hd, hmlt, ?_, ?_⟩, ?_⟩
       · simp only [BC.TypeDecl.fieldTypes, List.length_map] at hlenf ⊢
         omega
       · intro k hk hk'
         have hkvs := lt_of_lt_of_eq hk' hlen.symm
         have hkf := lt_of_lt_of_eq hkvs hlenf
         refine BC.Compat.ofShape
-          (BC.TypeDecl.fieldTypes_wellFormed hD hwft k hk)
+          (BC.TypeDecl.fieldTypes_wellFormed hD hd hwft k hk)
           (ih k hkvs (Values.WellFormed.get hvs _ hkvs)) ?_
         obtain ⟨τ_v, hto, hc⟩ := hcompatf k hkvs hkf
-        refine ((BC.TypeDecl.fieldTypes_compat hD hwft hwfadt hshape.2.symm
+        refine ((BC.TypeDecl.fieldTypes_compat hD hd hwft hwfadt hshape.2.symm
           k hk hkf).toShape).trans (hc.toShape.symm.trans ?_)
         rw [← hto.toBC_eq]
         exact (hfields k hkvs).toBC_shape (Values.WellFormed.get hvs _ hkvs)

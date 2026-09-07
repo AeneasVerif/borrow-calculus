@@ -133,21 +133,23 @@ private theorem pending_of_map {T_d : TypeDecl} {αs βs : List (Option Lifetime
 /-- The `adt_lft_ok` half of the ADT case: the declaration's own entailment of a
     nested ADT's constraints transports to the use site. -/
 private theorem adtCase {D : DeclCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
-    {T_d : TypeDecl} {αs : List (Option Lifetime)} {U : String}
+    {T_d : TypeDecl} {αs : List (Option Lifetime)} {U : String} {U_d : TypeDecl}
     {βs : List (Option Lifetime)} {υs : List Value}
     (hlenα : T_d.lifetimes.length = αs.length)
     (hne : ∀ β ∈ βs, β ≠ none)
     (hb : ∀ a : Lifetime, some a ∈ βs → a ∈ T_d.boundLifetimes)
     (hsubst : AdtLftPending Alpha αs → LftSubstOk T_d αs T_d.lftCtx Γ)
-    (h : ∀ c ∈ (D.lookup U).lifetimeConstraints,
-      LftLe T_d.lftCtx ((D.lookup U).lftArg βs c.shorter)
-        ((D.lookup U).lftArg βs c.longer)) :
+    (hd : D.HasTypeDecl U U_d)
+    (h : ∀ c ∈ U_d.lifetimeConstraints,
+      LftLe T_d.lftCtx (U_d.lftArg βs c.shorter)
+        (U_d.lftArg βs c.longer)) :
     AdtLftOk D Γ Alpha U (βs.map (fun β => β.bind (T_d.lftArg αs))) υs := by
+  refine ⟨U_d, hd, ?_⟩
   intro hguard c hc
   replace hsubst := hsubst (pending_of_map hlenα hne hb hguard)
   have hbind : ∀ a : Lifetime,
-      ((D.lookup U).lftArg βs a).bind (T_d.lftArg αs) =
-        (D.lookup U).lftArg (βs.map (fun β => β.bind (T_d.lftArg αs))) a :=
+      (U_d.lftArg βs a).bind (T_d.lftArg αs) =
+        U_d.lftArg (βs.map (fun β => β.bind (T_d.lftArg αs))) a :=
     fun a => TypeDecl.lftArg_map (f := fun β => β.bind (T_d.lftArg αs)) rfl
   rw [← hbind, ← hbind]
   exact hsubst.1 (h c hc)
@@ -158,7 +160,8 @@ private theorem adtCase {D : DeclCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
 private theorem forgetCase {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
     {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Value}
-    {U : String} {βs : List (Option Lifetime)} {υs : List Value}
+    {U_d : TypeDecl}
+    {βs : List (Option Lifetime)} {υs : List Value}
     (hlenα : T_d.lifetimes.length = αs.length)
     (hne : ∀ β ∈ βs, β ≠ none)
     (hb : ∀ a : Lifetime, some a ∈ βs → a ∈ T_d.boundLifetimes)
@@ -168,12 +171,12 @@ private theorem forgetCase {D : DeclCtx} (hD : D.WellFormed)
       ∀ (a : String) (b : Bool), TyVarForget T_d.tyVarCtx a b →
         Forgettable D Δ (Γ.killSet Alpha) ∅ b ((T_d.tyArg ρs a).getD (.var a)))
     (hok : ∀ {w : Value}, w ∈ υs → w.ArityOk D)
-    (h : ∀ C, (D.lookup U).forget = some C →
+    (h : ∀ C, U_d.forget = some C →
       ∀ j (hj : j < υs.length) (inside_j : Bool),
         C.vars[j]? = some (some inside_j) →
         Forgettable D T_d.tyVarCtx T_d.lftCtx ∅ inside_j υs[j]) :
     AdtLftPending Alpha (βs.map (fun β => β.bind (T_d.lftArg αs))) →
-      ∀ C, (D.lookup U).forget = some C →
+      ∀ C, U_d.forget = some C →
         ∀ j (hj : j < (υs.map (Value.substDecl T_d αs ρs)).length) (inside_j : Bool),
           C.vars[j]? = some (some inside_j) →
           Forgettable D Δ (Γ.killSet Alpha) ∅ inside_j
@@ -310,25 +313,29 @@ private theorem WfEndable.substDecl {D : DeclCtx} (hD : D.WellFormed)
           exact Finset.mem_union_left _ (by
             simp only [List.mem_toFinset, List.mem_flatMap]
             exact ⟨some a, ha, by simp⟩))
+      obtain ⟨U_d, hdU, hselW, hconsW, hforgetW⟩ := hwf
+      obtain ⟨_, _, _, hokυ⟩ := hok
       refine ⟨adtCase hlenα hne.1 hbβ
-          (fun hg => LftSubstOk.of_entailed (hcons hg)) hwf.2.1,
+          (fun hg => LftSubstOk.of_entailed (hcons hg)) hdU hconsW,
+        U_d, hdU,
         selCase (fun w hw hwfw hokw =>
           ih w hw hwfw hokw (fun a ha => hb a (by
             simp only [Value.allLifetimes]
             exact Finset.mem_union_right _ (Values.mem_foldl_allLifetimes hw ha)))
             (hne.2 w hw))
-          hwf.1.2 (Values.ArityOk.mem hok.2),
+          hselW (Values.ArityOk.mem hokυ),
         forgetCase hD hlenα hne.1 hbβ
           (fun hg => (LftSubstOk.of_entailed (hcons hg)).mono
             (Ctx.Le.killSet_self Γ Alpha))
-          hvars (Values.ArityOk.mem hok.2) hwf.2.2⟩
+          hvars (Values.ArityOk.mem hokυ) hforgetW⟩
   | cons U n βs υs ws ihυ ihw =>
       intro hwf hok hb hne
       simp only [Value.noEmptyLifetime] at hne
       simp only [Value.substDecl, Value.Endable]
+      obtain ⟨_, _, _, _, hokws⟩ := hok
       refine Values.EndableAll.of_mem (fun σ hmem => ?_)
       obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hmem
-      refine ihw w hw (WfEndables.mem hwf.2 hw) (Values.ArityOk.mem hok.2.2 hw) ?_
+      refine ihw w hw (WfEndables.mem hwf.2 hw) (Values.ArityOk.mem hokws hw) ?_
         (hne.2.2 w hw)
       exact fun a ha => hb a (by
         simp only [Value.allLifetimes]
@@ -349,28 +356,30 @@ private theorem WfEndable.substDecl {D : DeclCtx} (hD : D.WellFormed)
     which is discharged inside the induction. -/
 theorem TypeDecl.fieldTypes_endable {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime} {T : String}
-    {αs : List (Option Lifetime)} {τs : List Value}
-    (hmem : D.Mem T)
-    (hlenα : (D.lookup T).lifetimes.length = αs.length)
+    {T_d : TypeDecl} {αs : List (Option Lifetime)} {τs : List Value}
+    (hd : D.HasTypeDecl T T_d)
+    (hlenα : T_d.lifetimes.length = αs.length)
     (hcons : AdtLftOk D Γ Alpha T αs τs)
     (hvars : AdtLftPending Alpha αs →
-      ∀ (a : String) (b : Bool), TyVarForget (D.lookup T).tyVarCtx a b →
+      ∀ (a : String) (b : Bool), TyVarForget T_d.tyVarCtx a b →
         Forgettable D Δ (Γ.killSet Alpha) ∅ b
-          (((D.lookup T).tyArg τs a).getD (.var a)))
-    (hsel : ∀ a : String, (D.lookup T).tyVarEndable a →
-      Value.Endable D Δ Γ Alpha (((D.lookup T).tyArg τs a).getD (.var a)))
-    (n : Nat) {τ : Value} (hτ : τ ∈ (D.lookup T).fieldTypes n αs τs) :
+          ((T_d.tyArg τs a).getD (.var a)))
+    (hsel : ∀ a : String, T_d.tyVarEndable a →
+      Value.Endable D Δ Γ Alpha ((T_d.tyArg τs a).getD (.var a)))
+    (n : Nat) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs) :
     Value.Endable D Δ Γ Alpha τ := by
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ
-  have hctor : (D.lookup T).ctor n ∈ (D.lookup T).constructors := by
+  have hctor : T_d.ctor n ∈ T_d.constructors := by
     simp only [TypeDecl.ctor] at hf ⊢
-    cases hn : (D.lookup T).constructors[n]? with
+    cases hn : T_d.constructors[n]? with
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
-  have hcon := (hD.1 T hmem).1
-  exact WfEndable.substDecl hD hlenα hcons hvars hsel
-    ((hD.1 T hmem).2.2.2.2.2 _ hctor f hf)
-    (hD.ctor_arityOk T n hf)
+  have hcon := (hD.1 T T_d hd).1
+  obtain ⟨T_dc, hdc, hcons'⟩ := hcons
+  rw [hdc.unique hd] at hcons'
+  exact WfEndable.substDecl hD hlenα hcons' hvars hsel
+    ((hD.1 T T_d hd).2.2.2.2.2 _ hctor f hf)
+    (hD.ctor_arityOk hd n hf)
     (fun a ha => (hcon.1 _ hctor f hf).1 ha)
     (hcon.2.1 _ hctor f hf)
 
@@ -563,10 +572,10 @@ private theorem Value.allLive_of_lifetimes {Γ : LftCtx} :
     A declared field type mentions only the declaration's own binders, so after
     substitution it can only mention lifetimes coming from the ADT's lifetime
     arguments or from its type arguments -- all of which are live. -/
-theorem TypeDecl.fieldTypes_allLive {D : DeclCtx} {Γ : LftCtx} {T : String}
+theorem TypeDecl.fieldTypes_allLive {Γ : LftCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs : List Value}
     (hαs : ∀ α ∈ αs, LftLiveOpt Γ α) (hτs : Values.AllValidLifetimes Γ τs)
-    (n : Nat) {τ : Value} (hτ : τ ∈ (D.lookup T).fieldTypes n αs τs) :
+    (n : Nat) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs) :
     Value.AllValidLifetimes Γ τ := by
   obtain ⟨f, _, rfl⟩ := List.mem_map.mp hτ
   refine Value.allLive_of_lifetimes _ (fun α hα => ?_)

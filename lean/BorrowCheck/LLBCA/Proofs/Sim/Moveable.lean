@@ -310,7 +310,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               | false => simp at hγ
             exact ⟨lft_eq_none_of_dead hΓ hdead hal.1,
               ih (by omega) hwfInner hal.2 hinner⟩
-        | adt hv _ _ _ _ _ _ hfields =>
+        | adt hv _ _ _ _ _ _ _ hfields =>
             subst hv
             simp only [Value.StructMoveable]
             intro w hw
@@ -372,15 +372,15 @@ private theorem foldedAdt_fields {Δ : TyVarCtx} {Γ : LftCtx}
     {τs : List BC.Value} {vs : List Value}
     {Α : BC.LftSet} {allowDead : Bool}
     (hwf : Value.WellFormed D Δ Γ Α (.adt T n? false αs τs vs) allowDead) :
-    ∃ n, D.Mem T ∧ τs.length = (D.lookup T).typeVars.length ∧
-      n < (D.lookup T).constructors.length ∧
-      vs.length = ((D.lookup T).fieldTypes n αs τs).length ∧
+    ∃ n T_d, D.HasTypeDecl T T_d ∧ τs.length = T_d.typeVars.length ∧
+      n < T_d.constructors.length ∧
+      vs.length = (T_d.fieldTypes n αs τs).length ∧
       ∀ k (hk : k < vs.length)
-        (hk' : k < ((D.lookup T).fieldTypes n αs τs).length),
-        HasType D Δ Γ Α vs[k] ((D.lookup T).fieldTypes n αs τs)[k] := by
-  obtain ⟨⟨hmem, _, hlenτ, n, _, hn, hfields⟩, _⟩ := hwf
+        (hk' : k < (T_d.fieldTypes n αs τs).length),
+        HasType D Δ Γ Α vs[k] (T_d.fieldTypes n αs τs)[k] := by
+  obtain ⟨⟨T_d, hd, _, hlenτ, n, _, hn, hfields⟩, _⟩ := hwf
   obtain ⟨hlen, _, hty⟩ := hfields _ rfl
-  exact ⟨n, hmem, hlenτ, hn, hlen, fun k hk hk' => hty rfl k hk hk'⟩
+  exact ⟨n, T_d, hd, hlenτ, hn, hlen, fun k hk hk' => hty rfl k hk hk'⟩
 
 /-- BC moveability only ever *uses* a `Move` constraint, so it is monotone in the
     type variable context. -/
@@ -435,8 +435,8 @@ private theorem bcIsMoveable_mono {Δ Δ' : BC.TyVarCtx}
             exact ⟨h.1, ih (by simp only [BC.Value.shrLoan.sizeOf_spec] at hs; omega) h.2⟩
         | adt T αs τs =>
             simp only [BC.Value.isMoveable] at h ⊢
-            obtain ⟨C, hmove, hsel⟩ := h
-            exact ⟨C, hmove,
+            obtain ⟨T_d, C, hd, hmove, hsel⟩ := h
+            exact ⟨T_d, C, hd, hmove,
               selKey τs C (by simp only [BC.Value.adt.sizeOf_spec] at hs; omega) hsel⟩
         | cons T n αs τs υs =>
             simp only [BC.Value.isMoveable] at h ⊢
@@ -631,7 +631,8 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
             have hmemsz := List.sizeOf_lt_of_mem hw
             simp only [Value.adt.sizeOf_spec] at hsv
-            rcases BC.Subtype.isMoveable_inv_cons hD hwf.1.1 hwf.1.2.2.1 hstf hmv
+            obtain ⟨T_d, hd, _, hlenτ, _⟩ := hwf.1
+            rcases BC.Subtype.isMoveable_inv_cons hD hd hlenτ hstf hmv
               k (by omega) with ⟨ρ, hsubρ, hmvρ⟩ | hforg
             · exact ihv (by omega) (Values.WellFormed.get hwf.2.1 k hk)
                 (Values.AllValidLifetimes.get hal.2.2 k hk) (htos k hk) hsubρ hmvρ
@@ -641,10 +642,11 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                   (htos k hk) hforg)
         | @adt _ _ T n? αs τs vs hv hτ =>
             subst hv; subst hτ
-            obtain ⟨n, hmem, hlenτ, hn, hlenvs, hty⟩ := foldedAdt_fields hwf
+            obtain ⟨n, T_d, hd, hlenτ, hn, hlenvs, hty⟩ := foldedAdt_fields hwf
             have hfold : BC.Subtype D Δ.toBC Γ ∅
                 (.cons T n αs τs (vs.map Value.toBC)) (.adt T αs τs) := by
-              refine .consAdt rfl rfl (.refl rfl) hn rfl (by simp only [List.length_map, hlenvs]) ?_
+              refine .consAdt rfl rfl hd (.refl rfl) hn rfl
+                (by simp only [List.length_map, hlenvs]) ?_
               intro k hk
               rw [List.length_map] at hk
               obtain ⟨μk, htok, hsubk⟩ := hty k hk (by omega)
@@ -663,7 +665,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             have hkmap : k < (vs.map Value.toBC).length := by
               rw [List.length_map]; exact hk
             obtain ⟨μk, htok, hsubk⟩ := hty k hk (by omega)
-            rcases BC.Subtype.isMoveable_inv_cons hD hmem hlenτ hstfcons hmv k hkmap with
+            rcases BC.Subtype.isMoveable_inv_cons hD hd hlenτ hstfcons hmv k hkmap with
               ⟨ρ, hsubρ, hmvρ⟩ | hforg
             · rw [List.getElem_map, htok.toBC_eq] at hsubρ
               exact ihv (by omega) (Values.WellFormed.get hwf.2.1 k hk)

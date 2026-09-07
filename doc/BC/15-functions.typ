@@ -42,8 +42,8 @@ They must be discharged upon calling a function (#link(<sec-statements>)[_Eval-C
 The output variable of a function is a distinguished variable named #xout: this variable
 must be assigned before reaching a $#ereturn$. It is not part of $#dfield($f_d$, "locals")$.
 
-We write $#dlookup($cal(D)$, $f$)$ for the lookup of the declaration of $f$ in
-$cal(D)$. Given a function declaration $f_d$ we write:
+We write $#dlookup($cal(D)$, $f$) = f_d$ to state that looking up $f$ in $cal(D)$
+gives the function declaration $f_d$. Given a function declaration $f_d$ we write:
 - $#dfield($f_d$, "lifetimes")$: the lifetimes bound by $f_d$;
 - $#dfield($f_d$, "typeVars")$: the type variables bound by $f_d$;
 - $#dfield($f_d$, "inputs")$: its input variables, a list of pairs of an input
@@ -62,15 +62,6 @@ $cal(D)$. Given a function declaration $f_d$ we write:
   imposes no condition. Unlike a type declaration, a function declaration carries
   no declaration-level $#kw("inside")$ boolean, so each clause carries its own;
 - $#dfield($f_d$, "lifetimeConstraints")$: its lifetime constraints.
-
-#info[
-Unlike the lookup of a *type* declaration, which is total (@sec-type-declarations),
-the lookup of a function declaration is *partial*: $#dlookup($cal(D)$, $f$) = f_d$
-states that $f$ is declared in $cal(D)$ with declaration $f_d$. A default
-declaration would let #link(<sec-statements>)[_Eval-Call_] call an undeclared
-function, exactly the situation #link(<fig-operand-eval>)[_Op-Cons_] rules out
-with $#dmem($cal(D)$, $Tau$)$; making the lookup partial rules it out here.
-]
 
 We write $#dtyvarctx($f_d$)$ for the *type-variable context of* $f_d$: it binds
 the type variables of $f_d$, carrying the #kw("Move") constraints of its move

@@ -141,8 +141,7 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       s = .match p branches fallback →
       EnvAccess Γ Ω p .immut τ_p π →
       Subtype D Δ Γ ∅ τ_p (.adt T αs τs) →
-      D.Mem T →
-      D.lookup T = T_d →
+      D.HasTypeDecl T T_d →
       (∀ br ∈ branches, br.1 < T_d.constructors.length) →
       (fallback = none →
         ∀ n < T_d.constructors.length, ∃ br ∈ branches, br.1 = n) →
