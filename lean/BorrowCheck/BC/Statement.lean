@@ -40,10 +40,11 @@ inductive Statement where
       if-then-else. The branches pair a literal value with the block to run. -/
   | switch : Operand → List (Literal.Val × List Statement) →
       Option (List Statement) → Statement
-  /-- `match p { |T.C_n⃗ → b⃗ (| _ → b)? }`: a case analysis on a data type. A
-      branch selects a constructor by its *index*. -/
-  | «match» : Place → List (Nat × List Statement) →
-      Option (List Statement) → Statement
+  /-- `match p { |T.C_n⃗ → b⃗ }`: a case analysis on a data type. A branch selects
+      a constructor by its *index*. Unlike a `switch`, a `match` has **no**
+      fallback branch: it must cover every constructor of the type it analyses,
+      which `Eval-Match` enforces. -/
+  | «match» : Place → List (Nat × List Statement) → Statement
   /-- `loop { b }` -/
   | loop : List Statement → Statement
   deriving Inhabited
@@ -61,7 +62,7 @@ attribute [typst "ebreak" [true] false] Statement.break
 attribute [typst "econtinue" [true] false] Statement.continue
 attribute [typst "enop"] Statement.nop
 attribute [typst "eswitch" [true, true, true] false] Statement.switch
-attribute [typst "ematch" [false, true, true] false] Statement.match
+attribute [typst "ematch" [false, true] false] Statement.match
 attribute [typst "eloop" [true] false] Statement.loop
 
 end BorrowCheck.BC

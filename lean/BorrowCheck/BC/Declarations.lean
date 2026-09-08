@@ -148,6 +148,11 @@ See `doc/BC/15-functions.typ`. -/
 @[typst "xout"]
 def outVar : String := "@out"
 
+/-- The place designating the output variable of a function: the variable
+    `outVar` with no projection. -/
+@[typst "xout"]
+def outPlace : Place := ⟨outVar, []⟩
+
 /-- A function declaration
     `fn f⟨α⃗, a⃗⟩(x⃗_arg : τ⃗) → τ { let (x⃗_local : τ⃗); b } where …`.
 

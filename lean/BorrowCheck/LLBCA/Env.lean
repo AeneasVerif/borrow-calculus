@@ -189,6 +189,48 @@ def Value.lifetimes : Value → Finset Lifetime
   | .bot none _ => ∅
   | .bot (some v) _ => v.lifetimes
 
+/-- `lifetimes(v)`: every lifetime occurring in an LLBC^α value, *including* the
+    ones of a bottom annotation and of every embedded BC type; see
+    `BC.Value.allLifetimes`. -/
+@[typst "plfts" [true] false]
+def Value.allLifetimes : Value → Finset Lifetime
+  | .lit _ => ∅
+  | .var _ v => v.allLifetimes
+  | .tuple vs => vs.foldl (fun acc v => acc ∪ v.allLifetimes) ∅
+  | .mutLoan _ _ α₀ α τ_f τs =>
+      {α₀, α} ∪ τ_f.allLifetimes ∪
+        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
+  | .mutBorrow _ α₀ α τ_p v =>
+      {α₀} ∪ optionalLifetimeSet α ∪ τ_p.allLifetimes ∪ v.allLifetimes
+  | .deadMutBorrow α τ_p τ_c none =>
+      optionalLifetimeSet α ∪ τ_p.allLifetimes ∪ τ_c.allLifetimes
+  | .deadMutBorrow α τ_p τ_c (some v) =>
+      optionalLifetimeSet α ∪ τ_p.allLifetimes ∪ τ_c.allLifetimes ∪
+        v.allLifetimes
+  | .cyclicMutLoan _ _ α τ_f τs =>
+      optionalLifetimeSet α ∪ τ_f.allLifetimes ∪
+        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
+  | .cyclicMutBorrow _ β τ_p τ_c v =>
+      optionalLifetimeSet β ∪ τ_p.allLifetimes ∪ τ_c.allLifetimes ∪
+        v.allLifetimes
+  | .virtualMutLoan α₀ α v τ_f τs =>
+      {α₀, α} ∪ v.allLifetimes ∪ τ_f.allLifetimes ∪
+        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
+  | .fakeMutLoan α v => optionalLifetimeSet α ∪ v.allLifetimes
+  | .shrLoan _ _ α v => optionalLifetimeSet α ∪ v.allLifetimes
+  | .shrBorrow _ _ α₀ τ₀ α τ =>
+      {α₀} ∪ τ₀.allLifetimes ∪ optionalLifetimeSet α ∪ τ.allLifetimes
+  | .adt _ _ _ αs τs vs =>
+      (αs.flatMap Option.toList).toFinset ∪
+        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪
+        vs.foldl (fun acc v => acc ∪ v.allLifetimes) ∅
+  | .deadShrBorrow α τ none => optionalLifetimeSet α ∪ τ.allLifetimes
+  | .deadShrBorrow α τ (some v) =>
+      optionalLifetimeSet α ∪ τ.allLifetimes ∪ v.allLifetimes
+  | .box v => v.allLifetimes
+  | .bot none τ => τ.allLifetimes
+  | .bot (some v) τ => τ.allLifetimes ∪ v.allLifetimes
+
 abbrev TypedBinder := LLBC.TypedBinder
 
 /-- The latest future-type view stored by a mutable or virtual mutable loan. -/
@@ -222,6 +264,7 @@ structure Env where
     This is the view every predicate that quantifies over the whole environment
     uses; frames carry no value, so they are simply skipped. It is also the list
     that positions address (`Env.lookup`), so a path can never point at a frame. -/
+@[typst "ebindings" [true] false]
 def Env.bindings (Ω : Env) : List (TypedBinder × Value) :=
   Ω.elems.filterMap fun e =>
     match e with
@@ -246,8 +289,12 @@ def Env.loans (Ω : Env) : List LoanId :=
 def Env.loanSet (Ω : Env) : Finset LoanId :=
   Ω.loans.toFinset
 
+/-- `lifetimes(Ω)`: every lifetime occurring in `Ω` — in the values *and* in the
+    type annotation of every binder. -/
+@[typst "plfts" [true] false]
 def Env.lifetimeSet (Ω : Env) : Finset Lifetime :=
-  Ω.bindings.foldl (fun acc (_, v) => acc ∪ v.lifetimes) ∅
+  Ω.bindings.foldl
+    (fun acc bv => acc ∪ bv.1.ty.allLifetimes ∪ bv.2.allLifetimes) ∅
 
 /-- The value at binding position `i`.
 
@@ -301,6 +348,30 @@ def Env.consAnon (v : Value) (env : Env) : Env :=
 @[typst "epushframe" [true] false]
 def Env.pushFrame (env : Env) : Env :=
   ⟨.frame :: env.elems⟩
+
+/-- `Ω.popFrame`, on the element list: anonymize every binding of the current
+    frame, then drop the `Frame` that closes it. -/
+def Env.popFrameElems : List EnvElem → List EnvElem
+  | [] => []
+  | .frame :: el => el
+  | .binding b v :: el => .binding ⟨.anon, b.ty⟩ v :: Env.popFrameElems el
+
+/-- `Ω_c, Frame, Ω`: push the callee frame `Ω_c` on `Ω`, entering the body of a
+    function. -/
+@[typst "epushcallframe" [true, true] false]
+def Env.pushCallFrame (Ω_c Ω : Env) : Env :=
+  ⟨Ω_c.elems ++ .frame :: Ω.elems⟩
+
+/-- `Ω.popFrame`: leave the body of a function.
+
+    The bindings of the current frame are *kept*, as anonymous bindings, because
+    they may still hold loans backing borrows that the caller received; only the
+    `Frame` marker itself disappears, which is what gives the callee's locals
+    back to the caller's frame. See `doc/Proofs/llbca.typ` (§ Statement
+    evaluation). -/
+@[typst "epopframe" [true] false]
+def Env.popFrame (Ω : Env) : Env :=
+  ⟨Env.popFrameElems Ω.elems⟩
 
 /-- Prepend a list of anonymous *held* bindings to the front of the environment (the head of the
     list ends up at position `0`). Used to thread the stack of intermediate operand results

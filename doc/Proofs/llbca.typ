@@ -136,7 +136,7 @@ after we removed the frame elements.
 
 Anonymous bindings hold values overwritten by assignments that we preserve because
 they may contain borrows or loans that we haven't ended yet (the assignment rule moves the
-value it is about to overwrite into an anonymous binding (@sec-llbca-assignment)).
+value it is about to overwrite into an anonymous binding (@sec-llbca-statements)).
 
 We push an #eframe whenever we enter a function body.
 When relating an #llbca environment to a BC environment, the BC environment only
@@ -1975,29 +1975,6 @@ judgement for both, there is no rule to state here.
   caption: [#llbca rvalue evaluation rules],
 )
 
-= Assignment <sec-llbca-assignment>
-
-At the difference of BC, we move the value that would be overwritten to an anonymous value. The
-rvalue and destination values must be compatible.
-
-#figure(
-  $ #nrule(
-    name: [Eval-Assign],
-    $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v_"rv"$, $Omega_1$)
-      quad #jplaceg($Gamma$, $Omega_1$, $p$, $#kmut$,
-        $v_"dest"$, $pi_"dest"$)$,
-    $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $v_"dest"$)
-      quad #jtobc($v_"dest"$, $tau_"dest"$)
-      quad #jforgetbc($cal(D)$, $Delta_"BC"$,
-        $Gamma$, $emptyset$, $#kw("false")$, $tau_"dest"$)
-      quad cal(D) tack.r v_"rv" ~ v_"dest"$,
-    $#jwrite($Omega_1$, $pi_"dest"$, $v_"rv"$, $Omega_2$)$,
-    $Omega' = \_ |-> v_"dest", Omega_2$,
-    $cal(D), Delta, Gamma, Omega tack.r #eassign($p$, $r v$) arrow.b.double Omega'$,
-  ) $,
-  caption: [Assignment rule],
-)
-
 = Reorganizations <sec-llbca-reorganizations>
 
 The predicate $#pnolft($Alpha$, $tau$)$ checks recursively that no BC loan or
@@ -2714,3 +2691,314 @@ borrow/cyclic ended mutable loan. It can happen that the cycle gets broken later
 for instance, ending a mutable borrow can move the ended cyclic mutable loan outside of
 its borrow. When that happens, we use `ReorgEnd-CyclicMutableBorrow` to move the
 value where it belongs, discarding the cycle altogether.
+
+= Statement evaluation <sec-llbca-statements>
+
+Results $r$ are those of BC. Statement and block evaluation are
+indexed by a fuel $n$, and produce a single outcome:
+
+$
+  o ::=& &"               "& "outcome" \
+    & #oabort && "the program aborted" \
+    & #ooutoffuel && "the fuel index was exhausted" \
+    & #ostate($r$, $Gamma$, $Omega$) && "control given back with " r \
+$
+
+$
+  #oisunit($o$) &::= exists Gamma Omega, thin o = #ostate($#runit$, $Gamma$, $Omega$) \
+  #oisabort($o$) &::= o = #oabort \
+  #oisoutoffuel($o$) &::= o = #ooutoffuel
+$
+
+$
+  #olift($#oabort$) &::= #oabort \
+  #olift($#ooutoffuel$) &::= #ooutoffuel \
+  #olift($#ostate($#rreturn$, $Gamma$, $Omega$)$)
+    &::= #ostate($#rreturn$, $Gamma$, $Omega$) \
+  #olift($#ostate($#rbreak($0$)$, $Gamma$, $Omega$)$)
+    &::= #ostate($#runit$, $Gamma$, $Omega$) \
+  #olift($#ostate($#rbreak($(n + 1)$)$, $Gamma$, $Omega$)$)
+    &::= #ostate($#rbreak($n$)$, $Gamma$, $Omega$) \
+  #olift($#ostate($#rcontinue($(n + 1)$)$, $Gamma$, $Omega$)$)
+    &::= #ostate($#rcontinue($n$)$, $Gamma$, $Omega$)
+$
+
+$
+  #lfreezeall($Gamma$) ::= {#kw("live") = Gamma.#kw("live"), thin
+    #kw("frozen") = Gamma.#kw("live") union Gamma.#kw("frozen"), thin
+    #kw("constraints") = Gamma.#kw("constraints")}
+$
+
+$
+  #epopframe($#bnil$) &::= #bnil \
+  #epopframe($(#eframe, Omega)$) &::= Omega \
+  #epopframe($(#ebinding($b$, $v$), Omega)$)
+    &::= #ebinding($\_ : b.#kw("type")$, $v$), #epopframe($Omega$)
+$
+
+$
+  #denvcall($f_d$, $sigma$, $#ov($v$)$) ::=
+    & #ov($x_#kw("local") : #tsubst($sigma$, $tau_#kw("local")$)
+        |-> #avbot($#pnone$, $#tsubst($sigma$, $tau_#kw("local")$)$)$), \
+    & #ov($x_#kw("arg") : #tsubst($sigma$, $tau_#kw("arg")$) |-> v$), \
+    & #xout : #tsubst($sigma$, $#dfield($f_d$, "output")$)
+        |-> #avbot($#pnone$,
+          $#tsubst($sigma$, $#dfield($f_d$, "output")$)$)
+$
+
+Writing $#plfts($x$)$ for the set of lifetimes occurring in the type, the value
+or the environment $x$:
+
+$
+  #psubstfresh($sigma$, $f_d$, $Gamma$, $#ov($alpha$)$, $#ov($tau$)$, $Omega$) ::=
+    & (forall beta beta' in.not #dfield($f_d$, "lifetimes"), thin
+      sigma(beta) = sigma(beta') arrow.r.double beta = beta') and \
+    & (forall beta in.not #dfield($f_d$, "lifetimes"), thin
+      not (#jlftlive($Gamma$, $sigma(beta)$))
+      and sigma(beta) in.not #ov($alpha$) \
+    & quad and (forall j, thin sigma(beta) in.not #plfts($tau_j$))
+      and sigma(beta) in.not #plfts($Omega$))
+$
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Eval-Abort],
+      $$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$, $#eabort$,
+        $#oabort$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-Nop],
+      $$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$, $#enop$,
+        $#ostate($#runit$, $Gamma$, $Omega$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-Return],
+      $$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$, $#ereturn$,
+        $#ostate($#rreturn$, $Gamma$, $Omega$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-Break],
+      $$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$, $#ebreak($m$)$,
+        $#ostate($#rbreak($m$)$, $Gamma$, $Omega$)$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Continue],
+      $$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
+        $#econtinue($m$)$,
+        $#ostate($#rcontinue($m$)$, $Gamma$, $Omega$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Assign],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $r v$, $v_"rv"$, $Omega_1$)
+        quad #jplaceg($Gamma$, $Omega_1$, $p$, $#kmut$,
+          $v_"dest"$, $pi_"dest"$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $v_"dest"$)
+        quad #jtobc($v_"dest"$, $tau_"dest"$)
+        quad #jcompat($cal(D)$, $v_"rv"$, $v_"dest"$)$,
+      $#jwrite($Omega_1$, $pi_"dest"$, $v_"rv"$, $Omega_2$)
+        quad Omega' = #epushanon($Omega_2$, $tau_"dest"$, $v_"dest"$)$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
+        $#eassign($p$, $r v$)$, $#ostate($#runit$, $Gamma$, $Omega'$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Free],
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $#avbox($v$)$, $pi$)
+        quad #jtobc($v$, $tau$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $v$)
+        quad #jcompat($cal(D)$, $tau_b$, $#tbox($tau$)$)$,
+      $#jwrite($Omega$, $pi$, $#avbot($#pnone$, $tau_b$)$, $Omega_1$)
+        quad Omega' = #epushanon($Omega_1$, $tau$, $v$)$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$, $#efree($p$)$,
+        $#ostate($#runit$, $Gamma$, $Omega'$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Switch-Branch],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$,
+        $#avlit($l i t_i$)$, $Omega'$)
+        quad #jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega'$, $n$,
+          $b_i$, $o$)$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
+        $#eswitch($o p$, $| #ov($l i t_i arrow.r b$)$,
+          $(| \_ arrow.r b_"other")^?$)$, $o$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Switch-Fallback],
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$,
+        $#avlit($l i t$)$, $Omega'$)
+        quad forall i, thin l i t_i != l i t$,
+      $#jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega'$, $n$,
+        $b_"other"$, $o$)$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
+        $#eswitch($o p$, $| #ov($l i t_i arrow.r b$)$,
+          $| \_ arrow.r b_"other"$)$, $o$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Match],
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+        avadt($Tau$, $(#psome($c$))$, $#kw("cons")$, $#ov($alpha^?$)$,
+          $#ov($tau$)$, $#ov($v$)$), $pi$)
+        quad #dlookup($cal(D)$, $Tau$) = T_d
+        quad n_l = c$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#loansOf($Omega$)$,
+        avadt($Tau$, $(#psome($c$))$, $#kw("cons")$, $#ov($alpha^?$)$,
+          $#ov($tau$)$, $#ov($v$)$), $v'$)$,
+      $#jtobc($v'$,
+        tcons($Tau$, $c$, $#ov($alpha'^?$)$, $#ov($tau'$)$,
+          $(#dfieldtypes($T_d$, $c$, $#ov($alpha'^?$)$, $#ov($tau'$)$))$))$,
+      $#jwrite($Omega$, $pi$, $v'$, $Omega_l$)$,
+      $#jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega_l$, $n$, $b_l$, $o$)$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
+        $#ematch($p$, $| #ov($#dcons($Tau$, $n_k$) arrow.r b_k$)$)$, $o$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Loop-OutOfFuel],
+      $$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $0$, $#eloop($b$)$,
+        $#ooutoffuel$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Loop-Continue],
+      $#jlftctxle($Gamma$, $Gamma_1$)
+        quad #jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega_1$)$,
+      $#jevalblockfuel($cal(D)$, $Delta$, $Gamma_1$, $Omega_1$, $n$, $b$,
+        $#ostate($#rcontinue($0$)$, $Gamma'$, $Omega'$)$)$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma'$, $Omega'$, $n$, $#eloop($b$)$,
+        $o$)$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n + 1$,
+        $#eloop($b$)$, $o$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Loop-Exit],
+      $#jlftctxle($Gamma$, $Gamma_1$)
+        quad #jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega_1$)$,
+      $#jevalblockfuel($cal(D)$, $Delta$, $Gamma_1$, $Omega_1$, $n$, $b$, $o$)
+        quad #olift($o$) = o'$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n + 1$,
+        $#eloop($b$)$, $o'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Call-OutOfFuel],
+      $$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $0$,
+        $#ecall($p$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$)$,
+        $#ooutoffuel$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Call-Body-Return],
+      $#dlookup($cal(D)$, $f$) = f_d
+        quad #ov($alpha$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
+        quad #ov($tau$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
+      $m = #ov($o p$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")
+        quad forall i, thin sigma(#dat($f_d$, "lifetimes", $i$)) = alpha_i
+        quad forall j, thin sigma(#dat($f_d$, "typeVars", $j$)) = tau_j$,
+      $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
+          $o p_k$, $v_k$, $Omega_(k+1)$)
+        quad #psubstfresh($sigma$, $f_d$, $Gamma$, $#ov($alpha$)$, $#ov($tau$)$,
+          $Omega_m$)$,
+      $Gamma_1 = #lfreezeall($Gamma$)
+        quad #jsubenv($cal(D)$, $Delta$, $Gamma_1$,
+          $(#denvcall($f_d$, $sigma$, $#ov($v$)$), #eframe, Omega_m)$, $Omega_e$)
+        quad Omega_e = Omega_c, #eframe, Omega_m$,
+      $#jevalblockfuel($cal(D)$, $Delta$, $Gamma_1$, $Omega_e$, $n$,
+        $#tsubst($sigma$, $#dfield($f_d$, "body")$)$,
+        $#ostate($#rreturn$, $Gamma'$, $Omega'_1$)$)
+        quad #jlftctxle($Gamma'$, $Gamma_1$)$,
+      $#jplaceg($Gamma'$, $Omega'_1$, $#xout$, $#kmut$, $v_o$, $pi_o$)
+        quad #jsubv($cal(D)$, $Delta$, $Gamma'$, $emptyset$,
+          $#loansOf($Omega'_1$)$, $v_o$, $v_"out"$)
+        quad #jwrite($Omega'_1$, $pi_o$, $v_"out"$, $Omega'_2$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma'$, $Omega'_2$, $#emove($#xout$)$,
+        $v_"out"$, $Omega'_3$)$,
+      $forall (#ebinding($b$, $v$)) in #ebindings($#ecurframe($Omega'_3$)$),
+        thin #jforgetv($cal(D)$, $Delta$, $Gamma'$, $emptyset$,
+          $#kw("false")$, $v$)$,
+      $Omega'_4 = #epopframe($Omega'_3$)
+        quad #jplaceg($Gamma$, $Omega'_4$, $p$, $#kmut$,
+          $v_"dest"$, $pi_"dest"$)
+        quad #jtobc($v_"dest"$, $tau_"dest"$)
+        quad #jcompat($cal(D)$, $v_"out"$, $v_"dest"$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$,
+          $v_"dest"$)$,
+      $#jwrite($Omega'_4$, $pi_"dest"$, $v_"out"$, $Omega'_5$)
+        quad Omega'' = #epushanon($Omega'_5$, $tau_"dest"$, $v_"dest"$)$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega_0$, $n + 1$,
+        $#ecall($p$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$)$,
+        $#ostate($#runit$, $Gamma$, $Omega''$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Call-Body-Stop],
+      $#dlookup($cal(D)$, $f$) = f_d
+        quad #ov($alpha$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
+        quad #ov($tau$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
+      $m = #ov($o p$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")
+        quad forall i, thin sigma(#dat($f_d$, "lifetimes", $i$)) = alpha_i
+        quad forall j, thin sigma(#dat($f_d$, "typeVars", $j$)) = tau_j$,
+      $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
+          $o p_k$, $v_k$, $Omega_(k+1)$)
+        quad #psubstfresh($sigma$, $f_d$, $Gamma$, $#ov($alpha$)$, $#ov($tau$)$,
+          $Omega_m$)$,
+      $Gamma_1 = #lfreezeall($Gamma$)
+        quad #jsubenv($cal(D)$, $Delta$, $Gamma_1$,
+          $(#denvcall($f_d$, $sigma$, $#ov($v$)$), #eframe, Omega_m)$, $Omega_e$)
+        quad Omega_e = Omega_c, #eframe, Omega_m$,
+      $#jevalblockfuel($cal(D)$, $Delta$, $Gamma_1$, $Omega_e$, $n$,
+        $#tsubst($sigma$, $#dfield($f_d$, "body")$)$, $o$)
+        quad #oisabort($o$) or #oisoutoffuel($o$)$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega_0$, $n + 1$,
+        $#ecall($p$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$)$, $o$)$,
+    ) $),
+  ),
+  caption: [#llbca statement evaluation rules],
+) <fig-llbca-statement-eval>
+
+#figure(
+  grid(
+    columns: 1,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Eval-Block-Empty],
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
+      $#jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$, $#bnil$,
+        $#ostate($#runit$, $Gamma'$, $Omega'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-Block-Seq-Continue],
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma'$, $Omega'$, $n$, $s$,
+        $#ostate($#runit$, $Gamma''$, $Omega''$)$)$,
+      $#jevalblockfuel($cal(D)$, $Delta$, $Gamma''$, $Omega''$, $n$, $b$, $o$)$,
+      $#jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
+        $#bcons($s$, $b$)$, $o$)$,
+    ) $,
+    $ #nrule(
+      name: [Eval-Block-Seq-Exit],
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma'$, $Omega'$, $n$, $s$, $o$)
+        quad not #oisunit($o$)$,
+      $#jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
+        $#bcons($s$, $b$)$, $o$)$,
+    ) $,
+  ),
+  caption: [#llbca block evaluation rules],
+) <fig-llbca-block-eval>

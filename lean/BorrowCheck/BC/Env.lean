@@ -77,6 +77,36 @@ def Value.lifetimes : Value → Finset Lifetime
         υs.foldl (fun acc υ => acc ∪ υ.lifetimes) ∅
   | .bot _ => ∅
 
+/-- `lifetimes(τ)`: every lifetime occurring in a BC type, *including* the ones of
+    a bottom annotation.
+
+    `Value.lifetimes` deliberately ignores a bottom's annotation, which is only
+    layout information. Two conditions have to see it: declaration consistency
+    (`doc/BC/14-adt.typ`), which must constrain every occurrence, and the
+    freshness of the substitution of `Eval-Call-Body-Return`
+    (`doc/Proofs/llbca.typ`, § Statement evaluation) — the callee frame is built
+    out of bottoms carrying σ-instantiated annotations, and those annotations
+    survive `popFrame`. -/
+@[typst "plfts" [true] false]
+def Value.allLifetimes : Value → Finset Lifetime
+  | .lit _ => ∅
+  | .var _ => ∅
+  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
+  | .mutBorrow α τ_p τ_c =>
+      α.toList.toFinset ∪ τ_p.allLifetimes ∪ τ_c.allLifetimes
+  | .shrBorrow α τ => α.toList.toFinset ∪ τ.allLifetimes
+  | .mutLoan α τ => α.toList.toFinset ∪ τ.allLifetimes
+  | .shrLoan α τ => α.toList.toFinset ∪ τ.allLifetimes
+  | .box τ => τ.allLifetimes
+  | .adt _ αs τs =>
+      (αs.flatMap Option.toList).toFinset ∪
+        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
+  | .cons _ _ αs τs υs =>
+      (αs.flatMap Option.toList).toFinset ∪
+        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪
+        υs.foldl (fun acc υ => acc ∪ υ.allLifetimes) ∅
+  | .bot τ => τ.allLifetimes
+
 /-- A variable binder for the pointer languages (LLBC / LLBCA): either a named variable
     or an anonymous temporary. The Borrow Calculus itself only uses named bindings — its
     environments map variable names (`String`) directly — so `BC.Env` does not use this

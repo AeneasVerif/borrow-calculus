@@ -91,7 +91,11 @@ $#pwffundecl($cal(D)$, $f_d$)$ --- when:
       #pwellformed($cal(D)$, $#dtyvarctx($f_d$)$, $tau$) \
     & #pwellformed($cal(D)$, $#dtyvarctx($f_d$)$, $#dfield($f_d$, "output")$)
   $
-- no empty lifetime occurs in an input type or in the output type.
+- no empty lifetime occurs in an input type or in the output type;
+- the output type is *moveable* (we need to move the value to the destination place):
+  $
+    #pmoveable($cal(D)$, $#dtyvarctx($f_d$)$, $#dfield($f_d$, "output")$)
+  $
 
 The conditions on the lifetimes of a local type are deliberately weaker than on
 those of the signature: the declared type of a local is only ever used as layout
@@ -132,8 +136,8 @@ $
   The variables are pushed in declaration order, so the environment lists them in
   reverse: the *last* declared local is the first binding.
 
-$#jborrowchecks($cal(D)$, $f_d$)$ then holds when there exists an outcome set
-$#kw("Out")$ such that
+$#jborrowchecks($cal(D)$, $f_d$)$ then holds when
+there exists an outcome set $#kw("Out")$ such that
 $
   #jevalblock($cal(D)$, $#dtyvarctx($f_d$)$, $Gamma_(f_d)$, $Omega_(f_d)$,
     $#dfield($f_d$, "body")$, $#kw("Out")$)

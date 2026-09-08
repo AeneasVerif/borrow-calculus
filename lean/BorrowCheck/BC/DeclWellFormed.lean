@@ -16,27 +16,6 @@ namespace BorrowCheck.BC
 
 /-! ### Consistency -/
 
-/-- The lifetimes that occur in a type. Unlike `Value.lifetimes` this also looks
-    under bottom annotations, since consistency must constrain every occurrence. -/
-def Value.allLifetimes : Value → Finset Lifetime
-  | .lit _ => ∅
-  | .var _ => ∅
-  | .tuple τs => τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
-  | .mutBorrow α τ_p τ_c =>
-      α.toList.toFinset ∪ τ_p.allLifetimes ∪ τ_c.allLifetimes
-  | .shrBorrow α τ => α.toList.toFinset ∪ τ.allLifetimes
-  | .mutLoan α τ => α.toList.toFinset ∪ τ.allLifetimes
-  | .shrLoan α τ => α.toList.toFinset ∪ τ.allLifetimes
-  | .box τ => τ.allLifetimes
-  | .adt _ αs τs =>
-      (αs.flatMap Option.toList).toFinset ∪
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
-  | .cons _ _ αs τs υs =>
-      (αs.flatMap Option.toList).toFinset ∪
-        τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪
-        υs.foldl (fun acc υ => acc ∪ υ.allLifetimes) ∅
-  | .bot τ => τ.allLifetimes
-
 /-- The type variables that occur in a type. -/
 def Value.typeVars : Value → Finset String
   | .lit _ => ∅
@@ -426,12 +405,13 @@ See `doc/BC/15-functions.typ` (§ Well-formed function declarations). -/
 /-- A function declaration is *well formed* when its binders are pairwise
     distinct, its variables are pairwise distinct and distinct from `outVar`,
     everything its signature and locals refer to is bound, every input, local and
-    output type is well formed, and no empty lifetime occurs in the signature.
+    output type is well formed, no empty lifetime occurs in the signature, and
+    the declared output type is moveable.
 
-    The last condition is stated on the inputs and the output only: together they
-    form the signature of the function. The declared type of a local is only ever
-    used to build the `⊥` the local starts at (`FunDecl.env`), and no
-    lifetime-sensitive judgement descends under a `⊥`. -/
+    The empty-lifetime condition is stated on the inputs and the output only:
+    together they form the signature of the function. The declared type of a
+    local is only ever used to build the `⊥` the local starts at
+    (`FunDecl.env`), and no lifetime-sensitive judgement descends under a `⊥`. -/
 @[typst "pwffundecl" [true, true] false]
 def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
   -- the binders are pairwise distinct
@@ -460,7 +440,11 @@ def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
   (∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       τ.WellFormed D f_d.tyVarCtx) ∧
   -- no empty lifetime occurs in the signature
-  (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.noEmptyLifetime)
+  (∀ τ ∈ f_d.inputs.map Prod.snd ++ [f_d.output], τ.noEmptyLifetime) ∧
+  -- the output type is moveable: the caller *moves* the value held by `outVar`
+  -- out of the callee frame (`doc/Proofs/llbca.typ`, `Eval-Call-Body-Return`),
+  -- so the output type must be one a value can be moved at
+  f_d.output.isMoveable D f_d.tyVarCtx
 
 /-- Every type declaration *and* every function declaration of a declaration
     context is well formed. -/

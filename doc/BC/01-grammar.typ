@@ -105,7 +105,7 @@ $
     & #enop && "no-op" \
     & #eswitch($o p$, $| #ov($l i t arrow.r #sblock$)$, $(| \_ arrow.r #sblock)^?$)
       && "switch (includes if-then-else)" \
-    & #ematch($p$, $| #ov($#dcons($Tau$, $n$) arrow.r #sblock$)$, $(| \_ arrow.r #sblock)^?$)
+    & #ematch($p$, $| #ov($#dcons($Tau$, $n$) arrow.r #sblock$)$)
       && "match over an ADT" \
     & #eloop($#sblock$) && "loop" \
 $

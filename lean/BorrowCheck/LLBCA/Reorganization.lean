@@ -1,7 +1,8 @@
 module
 
 public import BorrowCheck.BC.Reorganization
-public import BorrowCheck.LLBCA.EvalStatement
+public import BorrowCheck.LLBCA.EvalRvalue
+public import BorrowCheck.LLBCA.Compatibility
 
 @[expose] public section
 

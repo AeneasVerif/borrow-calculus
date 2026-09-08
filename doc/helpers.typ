@@ -287,9 +287,9 @@
 #let eswitch(op, branches, fallback) = $#kw("switch") thin #op thin
   \{ #branches thin #fallback \}$
 
-/// Case analysis: match p { branches fallback }
-#let ematch(p, branches, fallback) = $#kw("match") thin #p thin
-  \{ #branches thin #fallback \}$
+/// Case analysis: match p { branches }. A match has no fallback branch: it must
+/// cover every constructor of the type it analyses.
+#let ematch(p, branches) = $#kw("match") thin #p thin \{ #branches \}$
 
 /// Loop: loop { b }
 #let eloop(b) = $#kw("loop") thin \{ #b \}$
@@ -317,11 +317,23 @@
 /// The abort outcome: it carries no state
 #let oabort = kw("abort")
 
+/// The out-of-fuel outcome: it carries no state
+#let ooutoffuel = kw("out_of_fuel")
+
 /// An outcome carrying a state: (r, Γ, Ω)
 #let ostate(r, g, o) = $(#r, #g, #o)$
 
 /// lift(o): the outcome o seen from outside one loop level (partial)
 #let olift(o) = $#kw("lift") thin #o$
+
+/// o is a successful (unit) outcome
+#let oisunit(o) = $#o.#kw("isUnit")$
+
+/// o is the abort outcome
+#let oisabort(o) = $#o.#kw("isAbort")$
+
+/// o is the out-of-fuel outcome
+#let oisoutoffuel(o) = $#o.#kw("isOutOfFuel")$
 
 // ── Rvalues (rv) ────────────────────────────────────────────────────────────
 // rv ::= ...
@@ -648,6 +660,15 @@
 /// Push a frame on an LLBCα environment
 #let epushframe(o) = $#kw("Frame"), #o$
 
+/// Ω.popFrame: anonymize the bindings of the current frame, then pop it
+#let epopframe(o) = $#o.#kw("popFrame")$
+
+/// Ω_c, Frame, Ω: push the callee frame Ω_c on Ω
+#let epushcallframe(oc, o) = $#oc, #kw("Frame"), #o$
+
+/// Ω.bindings: the bindings of an LLBCα environment, frames dropped
+#let ebindings(o) = $#o.#kw("bindings")$
+
 /// Ω_cur: the part of an LLBCα environment before its first frame
 #let ecurframe(o) = $#o.#kw("currentFrame")$
 
@@ -659,7 +680,7 @@
 
 #let efresh(o, l) = $#l in.not #o$
 
-#let epushanon(o, t, v) = $#kw("_") ↦ #v, #o$
+#let epushanon(o, t, v) = $#kw("_") : #t ↦ #v, #o$
 
 #let econsanon(v, o) = $#kw("_") ↦ #v, #o$
 
@@ -809,8 +830,14 @@
 
 #let jevalstmt(dctx, delta, g, o, s, out) = $#dctx, #delta, #g, #o tack.r #s arrow.b.double #out$
 
+/// Fuel-indexed statement evaluation: 𝒟, Δ, Γ, Ω ⊢_n s ⇓ o
+#let jevalstmtfuel(dctx, delta, g, o, n, s, out) = $#dctx, #delta, #g, #o tack.r_#n #s arrow.b.double #out$
+
 /// Block evaluation: 𝒟, Δ, Γ, Ω ⊢ b ⇓ Out
 #let jevalblock(dctx, delta, g, o, b, out) = $#dctx, #delta, #g, #o tack.r #b arrow.b.double #out$
+
+/// Fuel-indexed block evaluation: 𝒟, Δ, Γ, Ω ⊢_n b ⇓ o
+#let jevalblockfuel(dctx, delta, g, o, n, b, out) = $#dctx, #delta, #g, #o tack.r_#n #b arrow.b.double #out$
 
 /// Successful borrow-checking of a function declaration: 𝒟 ⊢ f_d ✓
 #let jborrowchecks(dctx, fd) = $#dctx tack.r #fd thin checkmark$
@@ -823,6 +850,21 @@
 
 /// Ω_(f_d): the environment a function body starts from
 #let denv(fd) = $Omega_(#fd)$
+
+/// Ω_(f_d)(σ, v⃗): the callee frame a function body starts from — the locals and
+/// the output variable at ⊥, the inputs at the argument values
+#let denvcall(fd, sigma, vs) = $Omega(#fd, #sigma, #vs)$
+
+/// freeze(Γ): Γ with all its lifetimes frozen
+#let lfreezeall(g) = $#kw("freeze") (#g)$
+
+/// fresh_subst(σ, f_d, Γ, ᾱ, τ⃗, Ω): σ renames the lifetimes that f_d does not
+/// bind injectively, away from Γ, from the lifetime arguments ᾱ, from the type
+/// arguments τ⃗ and from Ω
+#let psubstfresh(sigma, fd, gamma, alphas, taus, omega) = $#box[#raw("fresh_subst")$(#sigma, #fd, #gamma, #alphas, #taus, #omega)$]$
+
+/// lifetimes(x): the lifetimes occurring in a type, a value or an environment
+#let plfts(x) = $#box[#raw("lifetimes")$(#x)$]$
 
 /// wf_fun_decl(𝒟, f_d): f_d is a well-formed function declaration
 #let pwffundecl(dctx, decl) = $#box[#raw("wf_fun_decl")$(#dctx, #decl)$]$

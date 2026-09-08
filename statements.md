@@ -325,8 +325,6 @@ Simulation D Delta Gamma n Omega_l s Omega_r :=
     (r, Gamma', Omega'_r) in Out
 ```
 
-You can rename 
-
 You will prove a fuel monotonicity theorem:
 ```
 n <= m ->
@@ -533,3 +531,33 @@ You will do the proofs by dispatching agents (Opus 5 1M as before).
 During the proofs: if you encounter a blocker (something that you can genuinely
 not prove - typically a theorem that admits a counter-example), leave a documented
 sorry then move on.
+
+**Update**:
+c: `Gamma_body` should be `Gamma` with all lifetimes frozen.
+Then, after we pop the frame: we unfreeze the lifetimes (we set the frozen
+lifetimes to `Gamma.frozen`).
+d: yes, we should move the value contained by `@out`. Also, we should update BC's
+borrow-checking to require that the output type is moveable (otherwise we can't move the
+value!).
+e:
+
+**Update**:
+For borrow-checking:
+- remove the moveability condition about `f_d.output`, that you will put in the
+  well-formedness conditions
+- in particular don't require `tau_out` moveable (we can always apply the subtyping
+  step to `tau_out` to get exactly `f_d.output` so it's fine).
+
+In LLBCA:
+- update Eval-Free to push an anonymous value containing the value *inside* the box
+  (as if we did `*p := bot`): the box disappears, but we may still need to track
+  the borrows inside the box.
+
+Remove the fallback branch from `match` (and the corresponding evaluation cases),
+both for BC and LLBCA. Only keep it in `switch`.
+
+Eval-Call-Body-Return: I think you should swap the premises
+`Omega_e = Omega_c, Frame, Omega_m` and `... <= Omega_e` (would be easier to understand).
+
+**Update**:
+- For LLBCA Eval-Free: remove the premise tau <= bot (this is redundant with v <= bot).

@@ -44,6 +44,19 @@ structure LftCtx where
 /-- The empty lifetime context. -/
 def LftCtx.empty : LftCtx := ⟨∅, ∅, ∅⟩
 
+/-- `freeze(Γ)`: `Γ` with all its lifetimes frozen.
+
+    The context a function body is evaluated in by `Eval-Call-Body-Return` and
+    `Eval-Call-Body-Stop` (`doc/Proofs/llbca.typ`, § Statement evaluation): the
+    caller's lifetimes must outlive the call, so the callee may not end any of
+    them. The already-frozen lifetimes are kept frozen, which is what makes
+    `Γ ≤ freeze(Γ)` hold without assuming `Γ.frozen ⊆ Γ.live`. -/
+@[typst "lfreezeall" [true] false]
+def LftCtx.freeze (Γ : LftCtx) : LftCtx :=
+  { live := Γ.live
+    frozen := Γ.live ∪ Γ.frozen
+    constraints := Γ.constraints }
+
 /-- `Γ ⊢ α` — live lifetime. -/
 @[typst "jlftlive"]
 def LftLive (Γ : LftCtx) (α : Lifetime) : Prop := α ∈ Γ.live

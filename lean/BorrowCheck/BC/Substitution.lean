@@ -1,0 +1,134 @@
+/-
+  BorrowCheck.BC.Substitution — Renaming substitutions on BC syntax
+
+  See `doc/Proofs/llbca.typ` (§ Statement evaluation), which uses `σ(τ)` and
+  `σ(f_d.body)` in `Eval-Call-Body-Return` and `Eval-Call-Body-Stop`: entering a
+  function body instantiates the binders of its signature *and* renames the
+  lifetimes the signature does not bind, so that they do not collide with the
+  lifetimes already in use at the call site.
+
+  Unlike `Value.substFunDecl`, which is driven by a declaration and maps every
+  unbound lifetime to `∅`, a `Subst` is a total renaming: it is defined on every
+  lifetime, which is what lets `Eval-Call-*` rename the *inner* lifetimes of the
+  callee's body.
+-/
+module
+
+public import BorrowCheck.BC.Declarations
+public import BorrowCheck.DocGen.Attr
+
+@[expose] public section
+
+namespace BorrowCheck.BC
+
+/-- A substitution `σ`: a total renaming of lifetimes together with an
+    instantiation of type variables. -/
+structure Subst where
+  /-- `σ(α)`: the lifetime `α` is renamed to `σ(α)`. -/
+  lft : Lifetime → Lifetime
+  /-- `σ(a)`: the type variable `a` is instantiated by `σ(a)`. -/
+  ty : String → Value
+
+/-- `σ(α)`: the renaming of a lifetime. A wrapper around the projection, so that
+    document generation renders the application rather than the field. -/
+@[typst "tsubst" [true, true] false]
+def Subst.applyLft (σ : Subst) (α : Lifetime) : Lifetime := σ.lft α
+
+/-- `σ(a)`: the instantiation of a type variable; see `Subst.applyLft`. -/
+@[typst "tsubst" [true, true] false]
+def Subst.applyTy (σ : Subst) (a : String) : Value := σ.ty a
+
+/-- `σ(τ)`: apply `σ` inside a BC type. -/
+@[typst "tsubst" [true, true] false]
+def Value.subst (σ : Subst) : Value → Value
+  | .lit l => .lit l
+  | .var a => σ.ty a
+  | .tuple τs => .tuple (τs.map (Value.subst σ))
+  | .mutBorrow α τ_p τ_c =>
+      .mutBorrow (α.map σ.lft) (τ_p.subst σ) (τ_c.subst σ)
+  | .shrBorrow α τ => .shrBorrow (α.map σ.lft) (τ.subst σ)
+  | .mutLoan α τ => .mutLoan (α.map σ.lft) (τ.subst σ)
+  | .shrLoan α τ => .shrLoan (α.map σ.lft) (τ.subst σ)
+  | .box τ => .box (τ.subst σ)
+  | .adt T αs τs =>
+      .adt T (αs.map (fun α => α.map σ.lft)) (τs.map (Value.subst σ))
+  | .cons T n αs τs υs =>
+      .cons T n (αs.map (fun α => α.map σ.lft)) (τs.map (Value.subst σ))
+        (υs.map (Value.subst σ))
+  | .bot τ => .bot (τ.subst σ)
+
+/-- `σ(op)`: apply `σ` inside an operand. Places carry neither lifetimes nor
+    types, so they are left untouched. -/
+@[typst "tsubst" [true, true] false]
+def Operand.subst (σ : Subst) : Operand → Operand
+  | .move p => .move p
+  | .copy p => .copy p
+  | .lit lv => .lit lv
+  | .tuple ops => .tuple (ops.map (Operand.subst σ))
+  | .cons T n αs τs ops =>
+      .cons T n (αs.map σ.lft) (τs.map (Value.subst σ))
+        (ops.map (Operand.subst σ))
+
+/-- `σ(rv)`: apply `σ` inside an rvalue. -/
+@[typst "tsubst" [true, true] false]
+def Rvalue.subst (σ : Subst) : Rvalue → Rvalue
+  | .op op₀ => .op (op₀.subst σ)
+  | .mutBorrow p => .mutBorrow p
+  | .shrBorrow p => .shrBorrow p
+  | .binOp b op₀ op₁ => .binOp b (op₀.subst σ) (op₁.subst σ)
+  | .unOp u op₀ => .unOp u (op₀.subst σ)
+  | .new op₀ => .new (op₀.subst σ)
+
+mutual
+
+/-- `σ(s)`: apply `σ` inside a statement. -/
+@[typst "tsubst" [true, true] false]
+def Statement.subst (σ : Subst) : Statement → Statement
+  | .assign p rv => .assign p (rv.subst σ)
+  | .abort => .abort
+  | .free p => .free p
+  | .call p f αs τs ops =>
+      .call p f (αs.map σ.lft) (τs.map (Value.subst σ))
+        (ops.map (Operand.subst σ))
+  | .return => .return
+  | .break n => .break n
+  | .continue n => .continue n
+  | .nop => .nop
+  | .switch op₀ branches fallback =>
+      .switch (op₀.subst σ) (Statement.substLitBranches σ branches)
+        (Statement.substFallback σ fallback)
+  | .match p branches =>
+      .match p (Statement.substCtorBranches σ branches)
+  | .loop b => .loop (Block.subst σ b)
+
+/-- `σ(b⃗)`: apply `σ` inside the branches of a `switch`. -/
+def Statement.substLitBranches (σ : Subst) :
+    List (Literal.Val × List Statement) → List (Literal.Val × List Statement)
+  | [] => []
+  | (lv, b) :: branches =>
+      (lv, Block.subst σ b) :: Statement.substLitBranches σ branches
+
+/-- `σ(b⃗)`: apply `σ` inside the branches of a `match`. -/
+def Statement.substCtorBranches (σ : Subst) :
+    List (Nat × List Statement) → List (Nat × List Statement)
+  | [] => []
+  | (n, b) :: branches =>
+      (n, Block.subst σ b) :: Statement.substCtorBranches σ branches
+
+/-- `σ(b?)`: apply `σ` inside an optional fallback block. -/
+def Statement.substFallback (σ : Subst) :
+    Option (List Statement) → Option (List Statement)
+  | none => none
+  | some b => some (Block.subst σ b)
+
+/-- `σ(block)`: apply `σ` inside a block. -/
+@[typst "tsubst" [true, true] false]
+def Block.subst (σ : Subst) : List Statement → List Statement
+  | [] => []
+  | s :: b => Statement.subst σ s :: Block.subst σ b
+
+end
+
+end BorrowCheck.BC
+
+end

@@ -136,23 +136,19 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Match -/
   | «match» : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
-      {p τ_p π T αs τs T_d branches fallback}
-      {Ωs : Nat → Env} {outs : Nat → Set Outcome} {out_other : Set Outcome},
-      s = .match p branches fallback →
+      {p τ_p π T αs τs T_d branches}
+      {Ωs : Nat → Env} {outs : Nat → Set Outcome},
+      s = .match p branches →
       EnvAccess Γ Ω p .immut τ_p π →
       Subtype D Δ Γ ∅ τ_p (.adt T αs τs) →
       D.HasTypeDecl T T_d →
       (∀ br ∈ branches, br.1 < T_d.constructors.length) →
-      (fallback = none →
-        ∀ n < T_d.constructors.length, ∃ br ∈ branches, br.1 = n) →
+      (∀ n < T_d.constructors.length, ∃ br ∈ branches, br.1 = n) →
       (∀ k br, branches[k]? = some br →
         EnvWrite Ω π (.cons T br.1 αs τs (T_d.fieldTypes br.1 αs τs)) (Ωs k)) →
       (∀ k br, branches[k]? = some br →
         EvalBlock D Δ Γ (Ωs k) br.2 (outs k)) →
       (∀ k br, branches[k]? = some br → outs k ⊆ Out) →
-      (∀ b_other, fallback = some b_other →
-        EvalBlock D Δ Γ Ω b_other out_other) →
-      (∀ b_other, fallback = some b_other → out_other ⊆ Out) →
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Loop -/
   | loop : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome} {b Γ_f Ω_f Out_b},

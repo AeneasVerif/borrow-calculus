@@ -125,8 +125,7 @@ We give the rules for statement evaluation below.
           $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
       $#dlookup($cal(D)$, $Tau$) = T_d
         quad forall k, thin n_k < #dfield($T_d$, "constructors").#kw("length")$,
-      $b^?_"other" = emptyset arrow.r.double
-        forall n < #dfield($T_d$, "constructors").#kw("length"),
+      $forall n < #dfield($T_d$, "constructors").#kw("length"),
         thin exists k, thin n_k = n$,
       $forall k, thin #jwrite($Omega$, $pi$,
         tcons($Tau$, $n_k$, $#ov($alpha^?$)$, $#ov($tau$)$,
@@ -134,13 +133,9 @@ We give the rules for statement evaluation below.
         $Omega_k$)
         and #jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
           $b_k$, $#kw("Out")_k$) and #kw("Out")_k subset.eq #kw("Out")$,
-      $forall b_"other", thin b^?_"other" = b_"other" arrow.r.double
-        #jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega$,
-          $b_"other"$, $#kw("Out")_"other"$)
-        and #kw("Out")_"other" subset.eq #kw("Out")$,
       $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$,
-        $#ematch($p$, $| #ov($#dcons($Tau$, $n_k$) arrow.r b_k$)$,
-          $(| \_ arrow.r b_"other")^?$)$, $#kw("Out")$)$,
+        $#ematch($p$, $| #ov($#dcons($Tau$, $n_k$) arrow.r b_k$)$)$,
+        $#kw("Out")$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
