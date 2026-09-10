@@ -1,23 +1,38 @@
 #import "../helpers.typ": *
 == Lifetimes <sec-lifetimes>
 
-*Lifetime context* $Gamma$: a structure containing a set of live lifetimes
-(e.g., $alpha$), a set of frozen lifetimes (frozen lifetimes are lifetimes
-that must outlive the function body), and lifetime constraints between
-non-empty lifetimes (e.g., $alpha <= beta$). All three sets are finite.
+*Lifetime context* $Gamma$: we define a lifetime context as a structure
+containing:
+- a set of live lifetimes (e.g., $alpha$)
+- a set of frozen lifetimes (frozen lifetimes are lifetimes that must outlive the function body)
+- lifetime constraints (e.g., $alpha <= beta$).
+All three sets are finite.
 
 We use $alpha = beta$ as syntactic sugar for $alpha <= beta, beta <= alpha$ (for instance, $Gamma union {alpha = beta}$ is syntactic sugar for $Gamma union {alpha <= beta, beta <= alpha}$), and $alpha >= beta$ as syntactic sugar for $beta <= alpha$.
-When borrow-checking a function, we freeze the #lstatic lifetime as well as all the signature lifetimes as they should outlive the function body.
+When borrow-checking a function, we freeze all the lifetimes appearing in the signature,as they should outlive the function body.
+We also model the `'static` lifetime as a frozen lifetime.
 Note that the lifetime context is not a multiset; this means that if $gamma in Gamma$ then $Gamma union {gamma} = Gamma$.
 
-*Lifetime constraint judgement:* $Gamma tack.r alpha^? <= beta^?$, $Gamma tack.r alpha^? >= beta^?$, and $Gamma tack.r alpha^? = beta^?$.
-These judgements are defined about optional lifetimes (we mark $emptyset$ for
-an empty lifetime, which means a dead lifetime), even though the constraints
-stored in $Gamma$ themselves contain only non-empty lifetimes.
-We define $Gamma tack.r alpha^? >= beta^?$ as $Gamma tack.r beta^? <= alpha^?$ (and use $alpha^? >= beta^?$ as syntactic sugar for the constraint $beta^? <= alpha^?$).
-The relation $<=$ is a partial order and $=$ is an equivalence relation defined as $Gamma tack.r alpha^? = beta^? ::= alpha^? <= beta^? and beta^? <= alpha^?$.
+*Well-formed lifetime context*:
+In the rest of the formalism we will only manipulate _well-formed_ lifetime contexts.
+A lifetime context is well-formed if its frozen lifetimes are all live (i.e., included in the set of live lifetimes),
+and its constraints only refer to live lifetimes.
+Formally, $Gamma$ is well-formed if:
+$
+  &Gamma.#kw("frozen") subset.eq Gamma.#kw("live") and\
+  &forall (alpha <= beta) in Gamma.#kw("constraints"), thin
+      alpha in Gamma.#kw("live") and beta in Gamma.#kw("live").
+$
 
-The rules are:
+*Lifetime constraint judgement:* $Gamma tack.r alpha^? <= beta^?$, $Gamma tack.r alpha^? >= beta^?$, and $Gamma tack.r alpha^? = beta^?$.
+These judgements are defined about _optional_ lifetimes: we note $emptyset$ the
+empty lifetime (which is a dead lifetime), $alpha$ for a non-empty lifetime, and $alpha^?$ for
+an optional lifetime, that is a lifetime that may be empty.
+We define $Gamma tack.r alpha^? >= beta^?$ as $Gamma tack.r beta^? <= alpha^?$, and $Gamma tack.r alpha^? = beta^?$
+as $Gamma tack.r alpha^? >= beta^? and Gamma tack.r beta^? <= alpha^?$.
+The relation $<=$ trivially defines a partial order, while $=$ is an equivalence relation.
+
+The lifetime constraint judgement is defined as follows:
 
 #figure(
   grid(
@@ -49,7 +64,16 @@ The rules are:
 
 #v(1em)
 
-The following judgement assesses whether a lifetime is dead or not, as well as comparison in the presence of dead lifetimes. A lifetime is considered dead if it is absent from the live set or outlives a dead lifetime. Note that we are not allowed to transform $Gamma$ into $#lkill($Gamma$, $alpha$)$ if $alpha$ is outlived by a lifetime that is not dead (see the #link(<sec-reorganization>)[_Reorganization_] rules), so one might think that a rule like #smallcaps[Lft-Le-Dead] (@fig-dead-lifetime) is useless; we actually need it when checking that a type is a subtype of $bot$ (i.e., forgettable).
+*Definition (deadness):* we define $Gamma tack.r #ldead($alpha^?$)$, that states
+that $alpha^?$ is dead in $Gamma$, as follows:
+$
+  Gamma tack.r #ldead($emptyset$) &::= top \
+  Gamma tack.r #ldead($alpha$) &::= alpha in.not Gamma.#kw("live")
+    quad #text(style: "italic")[($alpha$ concrete)].
+$
+The empty lifetime is always dead; a concrete lifetime is dead if not present
+in the set of live lifetimes. We extend the lifetime constraints to account for dead
+lifetimes as follows (a dead lifetime is shorter than any other lifetime).
 
 #figure(
   grid(
@@ -58,7 +82,7 @@ The following judgement assesses whether a lifetime is dead or not, as well as c
     row-gutter: 1.5em,
     $ #nrule(
       name: [Lft-Dead],
-      $alpha in.not Gamma$,
+      $alpha in.not Gamma.#kw("live")$,
       $Gamma tack.r #ldead($alpha$)$,
     ) $,
     $ #nrule(
@@ -66,17 +90,12 @@ The following judgement assesses whether a lifetime is dead or not, as well as c
       $Gamma tack.r #ldead($emptyset$)$,
     ) $,
     $ #nrule(
-      name: [Lft-Le-Dead],
-      $Gamma tack.r #ldead($alpha^?$) quad Gamma tack.r beta^? <= alpha^?$,
-      $Gamma tack.r #ldead($beta^?$)$,
-    ) $,
-    $ #nrule(
       name: [Lft-Dead-Le],
       $Gamma tack.r #ldead($alpha^?$)$,
       $Gamma tack.r alpha^? <= beta^?$,
     ) $,
   ),
-  caption: [Dead lifetime rules],
+  caption: [Direct deadness cases and lifetime comparison],
 ) <fig-dead-lifetime>
 
 #v(1em)
@@ -84,32 +103,24 @@ The following judgement assesses whether a lifetime is dead or not, as well as c
 === Liveness, validity, and types with all-valid lifetimes <sec-all-live>
 
 *Definition (liveness):* $#jlftlive($Gamma$, $alpha^?$)$ states that the
-lifetime $alpha^?$ is *live* under $Gamma$. It is defined on *optional*
-lifetimes, so both $#jlftlive($Gamma$, $alpha$)$ and
-$#jlftlive($Gamma$, $alpha^?$)$ are meaningful:
+lifetime $alpha^?$ is _live_ under $Gamma$:
 $
   #jlftlive($Gamma$, $emptyset$) &::= bot \
   #jlftlive($Gamma$, $alpha$) &::= alpha in Gamma."live"
     quad #text(style: "italic")[($alpha$ concrete)]
 $
-Liveness therefore asserts in particular that $alpha^? != emptyset$.
 
-*Definition ($#box[#raw("lft_valid")]$):* an optional lifetime is *valid* when
+*Definition ($#box[#raw("lft_valid")]$):* an optional lifetime is _valid_ when
 it is empty or live:
 $
 #plftvalid($Gamma$, $alpha^?$) ::= (alpha^? = emptyset) or #jlftlive($Gamma$, $alpha^?$).
 $
-Validity and liveness differ exactly at $emptyset$, which is valid but never
-live. The two must not be confused: a borrow or loan whose lifetime has been
-emptied is still well formed, but it is no longer usable.
 
 *Definition (all valid lifetimes):* $#jallvalid($Gamma$, $tau$)$ means that every lifetime
-occurring in the type $tau$ is *valid* under $Gamma$ --- not that it is live,
-since the lifetimes of ended borrows and loans are $emptyset$. It is used as a
-well-formedness premise on the types of freshly created loans, borrows and
-constructor applications (see #link(<fig-operand-eval>)[_Op-Cons_] and
-@fig-rvalue-eval). As everywhere else, the type carried by a $bot$ is only a
-memory-layout witness and is *not* inspected.
+occurring in the type $tau$ is _valid_ under $Gamma$ (be careful: it doesn't mean the lifetimes
+are _live_: the type may use $emptyset$).
+This predicate ignores the type carried by a $bot$, as this type is only used for layout
+information.
 $
   #jallvalid($Gamma$, $tau_"lit"$) &::= top \
   #jallvalid($Gamma$, $a$) &::= top \
@@ -136,25 +147,33 @@ $
   #jallvalid($Gamma$, $#tbot($tau$)$) &::= top.
 $
 
-It is lifted to lists of types pointwise, and to environments by
+We lift this predicate to lists of types pointwise, and to environments by:
 $
   #jallvalid($Gamma$, $Omega$)
   &::= forall (x arrow.r.bar tau) in Omega, #jallvalid($Gamma$, $tau$).
 $
-The environment lifting is what #link(<sec-reorganization>)[_Reorg-Subtype_]
-requires of the environment it produces.
 
-=== Valid lifetime contexts <sec-lft-ctx-valid>
+=== Killing lifetimes <sec-lft-ctx-kill>
 
-We only manipulate valid lifetime contexts:
-$#plftctxvalid($Gamma$)$ makes this convention explicit when a rule chooses
-a context, in particular the loop entry $Gamma_f$:
+Killing a set of lifetimes $Alpha$ removes all the (non-strictly) shorter
+lifetimes from the lifetime context:
 $
-  #plftctxvalid($Gamma$) ::= &Gamma.#kw("frozen") subset.eq Gamma.#kw("live") \
-    &and forall alpha beta, thin
-      (#jlftlive($Gamma$, $alpha$) and #jlftle($Gamma$, $alpha$, $beta$))
-      ==> #jlftlive($Gamma$, $beta$).
+  #lkill($Gamma$, $Alpha$) ::= {
+    & #kw("live") =
+      {beta in Gamma.#kw("live") |
+        exists.not alpha in Alpha, thin #jlftle($Gamma$, $beta$, $alpha$)}, \
+    & #kw("frozen") =
+      {beta in Gamma.#kw("frozen") |
+        exists.not alpha in Alpha, thin #jlftle($Gamma$, $beta$, $alpha$)}, \
+    & #kw("constraints") =
+      {alpha <= beta in Gamma.#kw("constraints") |
+        exists.not gamma in Alpha, thin
+          (#jlftle($Gamma$, $alpha$, $gamma$) or
+            #jlftle($Gamma$, $beta$, $gamma$))} }.
 $
+
+We define $#lkill($Gamma$, $emptyset$) = Gamma$ and
+$#lkill($Gamma$, $alpha$) = #lkill($Gamma$, ${alpha}$)$.
 
 === Lifetime context inclusion <sec-lft-ctx-le>
 

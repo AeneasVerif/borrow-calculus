@@ -112,8 +112,7 @@ theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : En
     (hal : Value.AllValidLifetimes Γ v0) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon v0 Ω) := by
   refine
-    { lftWf := hwf.lftWf
-      declsWf := hwf.declsWf
+    { declsWf := hwf.declsWf
       tyVarsWf := hwf.tyVarsWf
       bindingsWf := ?_
       mlToMb := ?_
@@ -242,8 +241,7 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
     (hlf : v0.loans = []) :
     Env.WellFormedAndLive D Δ Γ Ω := by
   refine
-    { lftWf := hwf.lftWf
-      declsWf := hwf.declsWf
+    { declsWf := hwf.declsWf
       tyVarsWf := hwf.tyVarsWf
       bindingsWf := ?_
       mlToMb := ?_
@@ -419,8 +417,7 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       (Env.consAnon v Ω).bindings := by
     simp [Env.consAnon]
   refine
-    { lftWf := hwf.lftWf
-      declsWf := hwf.declsWf
+    { declsWf := hwf.declsWf
       tyVarsWf := hwf.tyVarsWf
       bindingsWf := ?_
       mlToMb := ?_
@@ -607,8 +604,7 @@ theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       (Env.consAnon (.box v) Ω).bindings := by
     simp [Env.consAnon]
   refine
-    { lftWf := hwf.lftWf
-      declsWf := hwf.declsWf
+    { declsWf := hwf.declsWf
       tyVarsWf := hwf.tyVarsWf
       bindingsWf := ?_
       mlToMb := ?_
@@ -793,8 +789,7 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
       (Env.consAnon v Ω).bindings := by
     simp [Env.consAnon]
   refine
-    { lftWf := hwf.lftWf
-      declsWf := hwf.declsWf
+    { declsWf := hwf.declsWf
       tyVarsWf := hwf.tyVarsWf
       bindingsWf := ?_
       mlToMb := ?_
@@ -876,9 +871,9 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
         simp only [Env.bindings_consAnon, List.mem_cons]
         exact Or.inr hp)
 
-theorem lftDead_not_live {Γ : LftCtx} (hwf : LftCtxWellFormed Γ)
+theorem lftDead_not_live {Γ : LftCtx}
     {α : Lifetime} (hdead : LftDead Γ α) : ¬ LftLive Γ α := by
-  exact hwf.not_live_of_dead hdead
+  exact hdead.not_live
 
 end BorrowCheck.LLBCA
 

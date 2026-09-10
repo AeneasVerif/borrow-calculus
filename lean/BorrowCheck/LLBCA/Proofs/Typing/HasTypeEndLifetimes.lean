@@ -13,42 +13,25 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 private theorem BC.LftLe.toEnded
-    {Γ : LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx}
     (α : Option Lifetime) :
-    BC.LftLe (Γ.killSet Alpha) α (BC.endLifetime Alpha α) := by
-  cases α with
-  | none => exact .refl rfl
-  | some α =>
-      by_cases hα : α ∈ Alpha
-      · exact .deadLe (.mem (by
-          simp [BC.LftLive, BC.LftCtx.killSet, hα]))
-      · simpa [BC.endLifetime, BC.LftMem, hα] using
-          (BC.LftLe.refl rfl :
-            BC.LftLe (Γ.killSet Alpha) (some α) (some α))
+    BC.LftLe Γ α (BC.endLifetime Γ α) :=
+  (BorrowCheck.BC.LftEq.endLifetime Γ α).1
 
 private theorem BC.LftLe.fromEnded
-    {Γ : LftCtx} {Alpha : Finset Lifetime}
+    {Γ : LftCtx}
     (α : Option Lifetime) :
-    BC.LftLe (Γ.killSet Alpha) (BC.endLifetime Alpha α) α := by
-  cases α with
-  | none => exact .refl rfl
-  | some α =>
-      by_cases hα : α ∈ Alpha
-      · simpa [BC.endLifetime, BC.LftMem, hα] using
-          (BC.LftLe.deadLe BC.LftDead.empty :
-            BC.LftLe (Γ.killSet Alpha) none (some α))
-      · simpa [BC.endLifetime, BC.LftMem, hα] using
-          (BC.LftLe.refl rfl :
-            BC.LftLe (Γ.killSet Alpha) (some α) (some α))
+    BC.LftLe Γ (BC.endLifetime Γ α) α :=
+  (BorrowCheck.BC.LftEq.endLifetime Γ α).2
 
 theorem latestFuture.endLifetimes
-    {Alpha : Finset Lifetime} {τ_f τ'_f : BC.Value}
+    {Ξ : LftCtx} {τ_f τ'_f : BC.Value}
     {τs τs' : List BC.Value}
-    (hf : τ_f.EndLifetimes D Alpha τ'_f)
+    (hf : τ_f.EndLifetimes D Ξ τ'_f)
     (hlen : τs.length = τs'.length)
     (hs : ∀ i (hi : i < τs.length),
-      BC.Value.EndLifetimes D Alpha τs[i] τs'[i]) :
-    (latestFuture τ_f τs).EndLifetimes D Alpha
+      BC.Value.EndLifetimes D Ξ τs[i] τs'[i]) :
+    (latestFuture τ_f τs).EndLifetimes D Ξ
       (latestFuture τ'_f τs') := by
   induction τs generalizing τs' τ_f τ'_f with
   | nil =>
@@ -63,23 +46,23 @@ theorem latestFuture.endLifetimes
           apply ih (hs 0 (by simp)) hlen
           intro i hi
           have h := hs (Nat.succ i) (by simp; omega)
-          change BC.Value.EndLifetimes D Alpha τs[i] τs'[i] at h
+          change BC.Value.EndLifetimes D Ξ τs[i] τs'[i] at h
           exact h
 
 private theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : LftCtx} {Alpha : Finset Lifetime} (hD : D.WellFormed) :
+    {Ξ : LftCtx} (hD : D.WellFormed) :
     ∀ {v v' : Value} {τ' : BC.Value},
-      v.EndLifetimes D Alpha v' →
+      v.EndLifetimes D Ξ v' →
       BC.Value.WellFormed D Δ.toBC v.toBC →
-      v.toBC.EndLifetimes D Alpha τ' →
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v'.toBC τ' := by
+      v.toBC.EndLifetimes D Ξ τ' →
+      BC.Subtype D Δ.toBC Ξ ∅ v'.toBC τ' := by
   intro v v' τ' hend hwf hbc
   induction hend generalizing τ' with
   | lit hsource hout =>
       rename_i l
       subst_vars
       have hexpected :
-          BC.Value.EndLifetimes D Alpha
+          BC.Value.EndLifetimes D Ξ
             (Value.lit l).toBC (.lit l.ty) :=
         .lit (by
           simp only [Value.toBC, BC.Literal.Val.toType])
@@ -313,10 +296,10 @@ private theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
                 exact BC.Value.WellFormed.ofCons
                   (by simpa only [Value.toBC] using hwf)
       have hlist : ∀ (σs : List BC.Value) (hlenσ : τs.length = σs.length),
-          (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Alpha τs[j] σs[j]) →
-          BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
-            (.adt T (BC.endLftArgs Alpha αs) ρs)
-            (.adt T (BC.endLftArgs Alpha αs) σs) := fun σs hlenσ hendsσ =>
+          (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Ξ τs[j] σs[j]) →
+          BC.Subtype D Δ.toBC Ξ ∅
+            (.adt T (BC.endLftArgs Ξ αs) ρs)
+            (.adt T (BC.endLftArgs Ξ αs) σs) := fun σs hlenσ hendsσ =>
         ((BC.Value.EndLifetimes.adt rfl rfl hlenτ hendsτ).related hD hwfAdt
           (BC.Value.EndLifetimes.adt rfl rfl hlenσ hendsσ)).1
       match hn : n?, hc : cons with
@@ -376,11 +359,11 @@ private theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           (by simpa only [Value.toBC] using hwf) hbc).1
 
 private theorem BC.Values.existsEndLifetimes
-    (Alpha : Finset Lifetime) :
+    (Ξ : LftCtx) :
     ∀ (τs : List BC.Value),
-      (∀ τ ∈ τs, ∃ τ', BC.Value.EndLifetimes D Alpha τ τ') →
+      (∀ τ ∈ τs, ∃ τ', BC.Value.EndLifetimes D Ξ τ τ') →
       ∃ τs' : List BC.Value, ∃ _hlen : τs.length = τs'.length,
-        ∀ i (hi : i < τs.length), BC.Value.EndLifetimes D Alpha τs[i] τs'[i] := by
+        ∀ i (hi : i < τs.length), BC.Value.EndLifetimes D Ξ τs[i] τs'[i] := by
   intro τs
   induction τs with
   | nil =>
@@ -401,8 +384,8 @@ private theorem BC.Values.existsEndLifetimes
             hends i (by simpa using hi)
 
 theorem BC.Value.existsEndLifetimes
-    (Alpha : Finset Lifetime) :
-    ∀ τ : BC.Value, ∃ τ', τ.EndLifetimes D Alpha τ' := by
+    (Ξ : LftCtx) :
+    ∀ τ : BC.Value, ∃ τ', τ.EndLifetimes D Ξ τ' := by
   intro τ
   induction τ using BC.Value.induct with
   | lit l => exact ⟨.lit l, .lit rfl rfl⟩
@@ -412,7 +395,7 @@ theorem BC.Value.existsEndLifetimes
           ∃ τs' : List BC.Value,
             ∃ hlen : τs.length = τs'.length,
             ∀ i (hi : i < τs.length),
-              BC.Value.EndLifetimes D Alpha τs[i] τs'[i] := by
+              BC.Value.EndLifetimes D Ξ τs[i] τs'[i] := by
         induction τs with
         | nil =>
             refine ⟨[], rfl, ?_⟩
@@ -434,40 +417,40 @@ theorem BC.Value.existsEndLifetimes
   | mutBorrow α τ_p τ_c ihp ihc =>
       obtain ⟨τ'_p, hp⟩ := ihp
       obtain ⟨τ'_c, hc⟩ := ihc
-      by_cases hα : BC.LftMem α Alpha
+      by_cases hα : BC.LftDead Ξ α
       · exact ⟨.mutBorrow none τ'_p τ'_c,
           .mutBorrowDead rfl rfl hα hp hc⟩
       · exact ⟨.mutBorrow α τ'_p τ'_c,
-          .mutBorrowLive rfl rfl hα hp hc⟩
+          .mutBorrowLive rfl rfl (BC.LftLiveNonempty.of_not_dead hα) hp hc⟩
   | shrBorrow α τ ih =>
       obtain ⟨τ', hτ⟩ := ih
-      by_cases hα : BC.LftMem α Alpha
+      by_cases hα : BC.LftDead Ξ α
       · exact ⟨.shrBorrow none τ', .shrBorrowDead rfl rfl hα hτ⟩
-      · exact ⟨.shrBorrow α τ', .shrBorrowLive rfl rfl hα hτ⟩
+      · exact ⟨.shrBorrow α τ', .shrBorrowLive rfl rfl (BC.LftLiveNonempty.of_not_dead hα) hτ⟩
   | mutLoan α τ ih =>
       obtain ⟨τ', hτ⟩ := ih
-      by_cases hα : BC.LftMem α Alpha
+      by_cases hα : BC.LftDead Ξ α
       · exact ⟨.mutLoan none τ', .mutLoanDead rfl rfl hα hτ⟩
-      · exact ⟨.mutLoan α τ', .mutLoanLive rfl rfl hα hτ⟩
+      · exact ⟨.mutLoan α τ', .mutLoanLive rfl rfl (BC.LftLiveNonempty.of_not_dead hα) hτ⟩
   | shrLoan α τ ih =>
       obtain ⟨τ', hτ⟩ := ih
-      by_cases hα : BC.LftMem α Alpha
+      by_cases hα : BC.LftDead Ξ α
       · exact ⟨.shrLoan none τ', .shrLoanDead rfl rfl hα hτ⟩
-      · exact ⟨.shrLoan α τ', .shrLoanLive rfl rfl hα hτ⟩
+      · exact ⟨.shrLoan α τ', .shrLoanLive rfl rfl (BC.LftLiveNonempty.of_not_dead hα) hτ⟩
   | box τ ih =>
       obtain ⟨τ', hτ⟩ := ih
       exact ⟨.box τ', .box rfl rfl hτ⟩
   | bot τ ih => exact ⟨.bot τ, .bot rfl rfl (BC.Compat.refl rfl)⟩
   | adt T αs τs ihs =>
-      obtain ⟨τs', hlen, hends⟩ := BC.Values.existsEndLifetimes Alpha τs ihs
-      exact ⟨.adt T (BC.endLftArgs Alpha αs) τs', .adt rfl rfl hlen hends⟩
+      obtain ⟨τs', hlen, hends⟩ := BC.Values.existsEndLifetimes Ξ τs ihs
+      exact ⟨.adt T (BC.endLftArgs Ξ αs) τs', .adt rfl rfl hlen hends⟩
   | cons T n αs τs υs ihτ ihυ =>
-      obtain ⟨τs', hlenτ, hendsτ⟩ := BC.Values.existsEndLifetimes Alpha τs ihτ
-      obtain ⟨υs', hlenυ, hendsυ⟩ := BC.Values.existsEndLifetimes Alpha υs ihυ
-      exact ⟨.cons T n (BC.endLftArgs Alpha αs) τs' υs',
+      obtain ⟨τs', hlenτ, hendsτ⟩ := BC.Values.existsEndLifetimes Ξ τs ihτ
+      obtain ⟨υs', hlenυ, hendsυ⟩ := BC.Values.existsEndLifetimes Ξ υs ihυ
+      exact ⟨.cons T n (BC.endLftArgs Ξ αs) τs' υs',
         .cons rfl rfl hlenτ hendsτ hlenυ hendsυ⟩
 
-/-- LLBCα typing is preserved when an endable lifetime group is ended in the
+/-- LLBCα typing is preserved when a lifetime group is ended in the
     observed BC type.
 
     The typing is stated at `Α = ∅`: `BC.Subtype.endLifetimes`, which transports
@@ -475,17 +458,16 @@ theorem BC.Value.existsEndLifetimes
     relates an enclosing shared loan of `Γ` to one of `Γ.killSet Alpha`. -/
 private theorem HasType.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hD : D.WellFormed)
-    (hgroup : BC.IsEndableLftGroup Γ Alpha)
     {v v' : Value} {τ τ' : BC.Value}
     (hty : HasType D Δ Γ ∅ v τ)
     (hwf : BC.Value.WellFormed D Δ.toBC v.toBC)
-    (hendv : v.EndLifetimes D Alpha v')
-    (hend : τ.EndLifetimes D Alpha τ') :
+    (hendv : v.EndLifetimes D (Γ.killSet Alpha) v')
+    (hend : τ.EndLifetimes D (Γ.killSet Alpha) τ') :
     HasType D Δ (Γ.killSet Alpha) ∅ v' τ' := by
   obtain ⟨τ_v, hto, hsub⟩ := hty
   obtain ⟨τ'_v, hendτ_v⟩ :=
-    BC.Value.existsEndLifetimes Alpha τ_v
-  have hendSource : v.toBC.EndLifetimes D Alpha τ'_v := by
+    BC.Value.existsEndLifetimes (Γ.killSet Alpha) τ_v
+  have hendSource : v.toBC.EndLifetimes D (Γ.killSet Alpha) τ'_v := by
     rw [hto.toBC_eq]
     exact hendτ_v
   have hsubv : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v'.toBC τ'_v :=
@@ -497,7 +479,7 @@ private theorem HasType.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
       ((BC.Value.EndLifetimes.wellFormed_compat hD hendSource).1.mp hwf)
   exact ⟨v'.toBC, ToBC.total (hendv.consIndexed hto.consIndexed),
     BC.Subtype.trans hsubv
-      (hsub.endLifetimes hD hgroup (hto.toBC_eq ▸ hwf) hendτ_v hend)⟩
+      (hsub.endLifetimes hD (hto.toBC_eq ▸ hwf) hendτ_v hend)⟩
 
 end BorrowCheck.LLBCA
 

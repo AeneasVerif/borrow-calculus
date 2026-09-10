@@ -154,7 +154,7 @@ We give the rules for statement evaluation below.
       name: [Eval-Loop],
       $#jlftctxle($Gamma$, $Gamma_f$)
         quad #jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega_f$)$,
-      $#plftctxvalid($Gamma_f$) quad #jallvalid($Gamma_f$, $Omega_f$)$,
+      $#jallvalid($Gamma_f$, $Omega_f$)$,
       $#jevalblock($cal(D)$, $Delta$, $Gamma_f$, $Omega_f$, $b$, $#kw("Out")$)$,
       $forall #ostate($r'$, $Gamma'$, $Omega'$) in #kw("Out"), thin
         r' != #runit and (r' = #rcontinue($0$) arrow.r.double

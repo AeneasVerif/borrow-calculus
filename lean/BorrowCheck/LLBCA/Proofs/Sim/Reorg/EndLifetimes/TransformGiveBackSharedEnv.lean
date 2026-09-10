@@ -498,7 +498,6 @@ def Env.AllShrBorrowFixedLive
 
 private theorem PlaceEval.retargetSharedEnv {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool}
-    (hΓ : LftCtxWellFormed Γ)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (htransform : Env.SharedTransform D Δ Γ Ω Ω')
     {π π_out ρ : Path} {v out : Value}
@@ -564,7 +563,7 @@ private theorem PlaceEval.retargetSharedEnv {Δ : TyVarCtx}
         · cases himmut
         · injection hk
           subst_vars
-          exact hΓ.2 _ _ hδ hle
+          exact hle.live hδ
       have husable :
           UsableSharedLifetime Γ β₀ :=
         ⟨α₀, hα₀Live, hα₀β₀⟩
@@ -679,7 +678,6 @@ private theorem PlaceEval.retargetSharedEnv {Δ : TyVarCtx}
 theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {allowDead : Bool}
     (htransform : Env.SharedTransform D Δ Γ Ω Ω')
-    (hΓ : LftCtxWellFormed Γ)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hlive : ∀ {π π' : Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -712,7 +710,7 @@ theorem Env.SharedTransform.sbToSl {Δ : TyVarCtx}
   have hrootLoan := hloan.append
     (.shrLoan rfl rfl (.base rfl rfl))
   obtain ⟨mid, π_mid, hmid, hpres₀⟩ :=
-    hpe.retargetSharedEnv hΓ hwf htransform
+    hpe.retargetSharedEnv hwf htransform
         hrootLoan (hlive hborrow hborrow')
         (π_l' ++ [PathElem.loan])
   obtain ⟨v_a', π_a', hpe', hpres₁⟩ :=

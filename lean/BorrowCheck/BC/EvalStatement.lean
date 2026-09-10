@@ -9,6 +9,7 @@ public import BorrowCheck.BC.Statement
 public import BorrowCheck.BC.EvalRvalue
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.Reorganization
+public import BorrowCheck.BC.DeclWellFormed
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
@@ -164,7 +165,6 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       s = .loop b →
       Γ.Le Γ_f →
       EnvSubtype D Δ Γ Ω Ω_f →
-      Γ_f.Valid →
       Env.AllValidLifetimes Γ_f Ω_f →
       EvalBlock D Δ Γ_f Ω_f b Out_b →
       (∀ o ∈ Out_b, ∀ r Γ' Ω', o = .state r Γ' Ω' → r ≠ .unit) →
@@ -233,17 +233,20 @@ end
 
 See `doc/BC/15-functions.typ` (§ Borrow-checking a function). -/
 
-/-- `𝒟 ⊢ f_d ✓`: the function declaration `f_d` *borrow-checks* under `𝒟`.
+/-- `𝒟 ⊢ f_d ✓`: the well-formed function declaration `f_d` *borrow-checks*
+    under `𝒟`. Its well-formedness supplies the signature context's validity.
 
     Its body is evaluated in the contexts induced by its signature, and every
     outcome must either abort or return properly: every input and every local has
     been given back, the output variable holds a value of the declared output
     type, and the final lifetime context is included back in the signature
     context. -/
-@[typst "jborrowchecks" [true, true] false]
-def FunDecl.BorrowChecks (D : DeclCtx) (f_d : FunDecl) : Prop :=
+@[typst "jborrowchecks" [true, true, false] false]
+def FunDecl.BorrowChecks (D : DeclCtx) (f_d : FunDecl)
+    (hwf : f_d.WellFormed D) : Prop :=
   ∃ Out : Set Outcome,
-    EvalBlock D f_d.tyVarCtx f_d.lftCtx f_d.env f_d.body Out ∧
+    EvalBlock D f_d.tyVarCtx (f_d.lftCtx hwf.validLftCtx)
+      f_d.env f_d.body Out ∧
     ∀ o ∈ Out,
       o = .abort ∨
       ∃ Γ' Ω',
@@ -252,7 +255,7 @@ def FunDecl.BorrowChecks (D : DeclCtx) (f_d : FunDecl) : Prop :=
           ∃ τ', Ω'.lookupVar x = some (.bot τ')) ∧
         (∃ τ_out, Ω'.lookupVar outVar = some τ_out ∧
           Subtype D f_d.tyVarCtx Γ' ∅ τ_out f_d.output) ∧
-        Γ'.Le f_d.lftCtx
+        Γ'.Le (f_d.lftCtx hwf.validLftCtx)
 
 /-! ### DocGen annotations -/
 attribute [docRule "Assign"] EvalStmt.assign

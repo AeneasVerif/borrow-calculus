@@ -762,12 +762,12 @@ private theorem Env.cyclicPair_borrowUnique
   exact Env.CycledPath.target_eq hwrite hread hread' hrel hrel'
 
 /-- The write creates no shared borrow, so `Env.NoHardShrBorrow` transports. -/
-private theorem Env.cyclicPair_noHardShrBorrow
+private theorem Env.cyclicPair_noHardShrBorrow {Ξ : BC.LftCtx}
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
-    (hnosb : Ω.NoHardShrBorrow Alpha) :
-    Ω₁.NoHardShrBorrow Alpha := by
+    (hnosb : Ω.NoHardShrBorrow Ξ) :
+    Ω₁.NoHardShrBorrow Ξ := by
   intro π ℓ' P β₀ σ₀ β σ hread
   obtain ⟨π₀, hsource, _⟩ :=
     Env.cyclicPair_shrBorrowOrigin hborrow hwriteInner hwrite hread
@@ -1033,7 +1033,6 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
 private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet}
     (hD : D.WellFormed)
-    (hΓ : LftCtxWellFormed Γ)
     (hfixed : BC.LftDead Γ (some α₀))
     (hsourceWf : (Value.mutBorrow ℓ α₀ α τ_p v).WellFormed D Δ Γ Α true)
     (htargetWf :
@@ -1072,7 +1071,7 @@ private theorem Value.SharedTransform.cyclicPairBorrow {Δ : TyVarCtx}
           injection hsource
           injection hk
           subst_vars
-          exact (hΓ.not_live_of_dead (.leDead hfixed hle) hlive).elim
+          exact ((BC.LftDead.leDead hfixed hle).not_live hlive).elim
       | derefBox hsource _ _ => cases hsource
       | derefShrBorrow hsource _ _ _ _ => cases hsource
       | enterDeadMutBorrow hsource _ _ => cases hsource
@@ -1367,10 +1366,8 @@ private theorem Env.cyclicPair_cmbToCml
       becomes `SharedSubtype-MutableBorrow-Dead-Right`.
     * `NoHardShrBorrow`: no shared borrow is created. -/
 theorem Env.cyclicPairCreated
-    (hΓ : LftCtxWellFormed (Γ.killSet Alpha))
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
-    (hvalid : Env.AllValidLifetimes Γ Ω)
-    (hnosb : Ω.NoHardShrBorrow Alpha)
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hbindings :
       ∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
@@ -1387,10 +1384,10 @@ theorem Env.cyclicPairCreated
       (.mutBorrow ℓ α₀ α τ_p v)
       (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) allowDead) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω₁ allowDead ∧
-      Ω₁.NoHardShrBorrow Alpha := by
+      Ω₁.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hreadInner : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs) :=
     hborrow.mutBorrow_inner_read hloan
-  have hnosb₁ : Ω₁.NoHardShrBorrow Alpha :=
+  have hnosb₁ : Ω₁.NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.cyclicPair_noHardShrBorrow hborrow hwriteInner hwrite hnosb
   obtain ⟨Α_l, hloanWf⟩ := hwf.wellFormed_read hloan
   obtain ⟨Α_b, hborrowWf⟩ := hwf.wellFormed_read hborrow
@@ -1399,7 +1396,7 @@ theorem Env.cyclicPairCreated
       hloanWf.to_allowDead (hdataInner.newWf (fun _ => rfl) hloanWf.to_allowDead).to_allowDead
       hdataInner.newSubtype
   have hlocalBorrow :=
-    Value.SharedTransform.cyclicPairBorrow hwf.declsWf hΓ hfixed
+    Value.SharedTransform.cyclicPairBorrow hwf.declsWf hfixed
       hborrowWf.to_allowDead (hdataOuter.newWf (fun _ => rfl) hborrowWf.to_allowDead).to_allowDead
       hdataOuter.newSubtype
   have htransform :=
@@ -1412,7 +1409,7 @@ theorem Env.cyclicPairCreated
       EnvRead Ω₁ π' (.shrBorrow k P γ₀ σ₀ γ' σ') →
       BC.LftLive (Γ.killSet Alpha) γ₀ := by
     intro π π' k P γ₀ σ₀ γ γ' σ σ' hread _
-    exact ⟨(hvalid.read hread).1, hnosb hread⟩
+    exact hnosb hread
   refine ⟨{
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
@@ -1431,7 +1428,7 @@ theorem Env.cyclicPairCreated
       Env.cyclicPair_loanUnique hwf hborrow hloan hwriteInner hwrite
     borrowUnique :=
       Env.cyclicPair_borrowUnique hwf hborrow hwriteInner hwrite
-    sbToSl := htransform.sbToSl hΓ hwf hlive
+    sbToSl := htransform.sbToSl hwf hlive
   }, hnosb₁⟩
 
 end CyclicPair

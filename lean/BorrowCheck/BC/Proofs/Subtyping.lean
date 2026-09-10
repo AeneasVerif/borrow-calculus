@@ -3,6 +3,7 @@ module
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.DeclWellFormed
 public import BorrowCheck.BC.Proofs.WellFormed
+public import BorrowCheck.BC.Proofs.Lifetime
 
 @[expose] public section
 
@@ -880,22 +881,30 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet
 
 /-! ### Lifetime context lemmas (infrastructure for transitivity) -/
 
-@[simp] theorem LftCtx.kill_constraints (Γ : LftCtx)
+@[simp] theorem LftCtx.kill_constraints_filtered (Γ : LftCtx)
     (γ : Option Lifetime) :
-    (Γ.kill γ).constraints = Γ.constraints := by
-  cases γ
-  · rfl
-  · rfl
-
-/-- Killing a lifetime never makes a live lifetime live: `LftLive` is anti-monotone. -/
-private theorem not_lftLive_kill {Γ : LftCtx} {γ : Option Lifetime}
-    {a : Lifetime} (h : ¬ LftLive Γ a) :
-    ¬ LftLive (Γ.kill γ) a := by
+    (Γ.kill γ).constraints =
+      match γ with
+      | none => Γ.constraints
+      | some γ => Γ.constraints \ {c |
+          LftLe Γ (some c.shorter) (some γ) ∨
+          LftLe Γ (some c.longer) (some γ)} := by
   cases γ with
-  | none => exact h
-  | some γ =>
-      intro hc
-      exact h hc.1
+  | none => rfl
+  | some γ => ext c; simp [LftCtx.kill, LftCtx.killSet]
+
+theorem LftCtx.kill_constraints_subset (Γ : LftCtx) (γ : Option Lifetime) :
+    (Γ.kill γ).constraints ⊆ Γ.constraints := by
+  cases γ with
+  | none => exact Set.Subset.rfl
+  | some γ => exact fun c hc => hc.1
+
+theorem LftCtx.kill_constraints_ne_of_mem {Γ : LftCtx} {c : LftConstraint}
+    (hc : c ∈ Γ.constraints) :
+    (Γ.kill (some c.longer)).constraints ≠ Γ.constraints := by
+  intro heq
+  have hk : c ∈ (Γ.kill (some c.longer)).constraints := heq.symm ▸ hc
+  exact hk.2 ⟨c.longer, Finset.mem_singleton_self c.longer, Or.inr (.refl rfl)⟩
 
 /-- A dead lifetime is smaller than every lifetime. -/
 private theorem LftDead.le {Γ : LftCtx} {a : Option Lifetime}
@@ -906,36 +915,18 @@ private theorem LftDead.le {Γ : LftCtx} {a : Option Lifetime}
 /-- `LftLe` is preserved by killing an optional lifetime. -/
 theorem LftLe.kill_mono {Γ : LftCtx}
     {a b : Option Lifetime} (γ : Option Lifetime)
-    (h : LftLe Γ a b) : LftLe (Γ.kill γ) a b :=
-  LftLe.rec
-    (motive_1 := fun a b _ => LftLe (Γ.kill γ) a b)
-    (motive_2 := fun a _ => LftDead (Γ.kill γ) a)
-    (fun heq => LftLe.refl heq)
-    (fun hmem => LftLe.assum (by
-      simpa only [LftCtx.kill_constraints] using hmem))
-    (fun _ _ ih₀ ih₁ => LftLe.trans ih₀ ih₁)
-    (fun _ ih => LftLe.deadLe ih)
-    (fun hlive => LftDead.mem (not_lftLive_kill hlive))
-    LftDead.empty
-    (fun _ _ ihdead ihle => LftDead.leDead ihdead ihle)
-    h
+    (h : LftLe Γ a b) : LftLe (Γ.kill γ) a b := by
+  cases γ with
+  | none => exact h
+  | some γ => exact h.killSet_mono {γ}
 
 /-- `LftDead` is preserved by killing an optional lifetime. -/
 theorem LftDead.kill_mono {Γ : LftCtx}
     {a : Option Lifetime} (γ : Option Lifetime)
-    (h : LftDead Γ a) : LftDead (Γ.kill γ) a :=
-  LftDead.rec
-    (motive_1 := fun a b _ => LftLe (Γ.kill γ) a b)
-    (motive_2 := fun a _ => LftDead (Γ.kill γ) a)
-    (fun heq => LftLe.refl heq)
-    (fun hmem => LftLe.assum (by
-      simpa only [LftCtx.kill_constraints] using hmem))
-    (fun _ _ ih₀ ih₁ => LftLe.trans ih₀ ih₁)
-    (fun _ ih => LftLe.deadLe ih)
-    (fun hlive => LftDead.mem (not_lftLive_kill hlive))
-    LftDead.empty
-    (fun _ _ ihdead ihle => LftDead.leDead ihdead ihle)
-    h
+    (h : LftDead Γ a) : LftDead (Γ.kill γ) a := by
+  cases γ with
+  | none => exact h
+  | some γ => exact h.killSet_mono {γ}
 
 /-! ### Context weakening
 
@@ -975,34 +966,23 @@ theorem Ctx.Le.of_lftCtxLe {Γ Γ' : LftCtx}
 /-- Weakening preserves lifetime orderings. -/
 theorem Ctx.Le.lftLe {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
     {a b : Option Lifetime} (hle : LftLe Γ a b) :
-    LftLe Γ' a b :=
-  LftLe.rec
-    (motive_1 := fun a b _ => LftLe Γ' a b)
-    (motive_2 := fun a _ => LftDead Γ' a)
-    (fun heq => LftLe.refl heq)
-    (fun hmem => h.1 _ hmem)
-    (fun _ _ ih₀ ih₁ => LftLe.trans ih₀ ih₁)
-    (fun _ ih => LftLe.deadLe ih)
-    (fun hlive => h.2 _ hlive)
-    LftDead.empty
-    (fun _ _ ihdead ihle => LftDead.leDead ihdead ihle)
-    hle
+    LftLe Γ' a b := by
+  induction hle with
+  | refl heq => exact .refl heq
+  | assum hc => exact h.1 _ hc
+  | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂
+  | deadLe hd =>
+      cases hd with
+      | mem hnot => exact .deadLe (h.2 _ hnot)
+      | empty => exact .deadLe .empty
 
 /-- Weakening preserves dead lifetimes. -/
 theorem Ctx.Le.lftDead {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
     {a : Option Lifetime} (hd : LftDead Γ a) :
-    LftDead Γ' a :=
-  LftDead.rec
-    (motive_1 := fun a b _ => LftLe Γ' a b)
-    (motive_2 := fun a _ => LftDead Γ' a)
-    (fun heq => LftLe.refl heq)
-    (fun hmem => h.1 _ hmem)
-    (fun _ _ ih₀ ih₁ => LftLe.trans ih₀ ih₁)
-    (fun _ ih => LftLe.deadLe ih)
-    (fun hlive => h.2 _ hlive)
-    LftDead.empty
-    (fun _ _ ihdead ihle => LftDead.leDead ihdead ihle)
-    hd
+    LftDead Γ' a := by
+  cases hd with
+  | mem hnot => exact h.2 _ hnot
+  | empty => exact .empty
 
 /-- Variance-indexed lifetime comparison is preserved by context weakening. -/
 theorem LftComp.mono {Γ Γ' : LftCtx} {p : Variance} {α β : Option Lifetime}
@@ -1065,13 +1045,9 @@ theorem Ctx.Le.refl (Γ : LftCtx) : Ctx.Le Γ Γ := by
 
 /-- Killing a lifetime is a weakening. -/
 theorem Ctx.Le.kill_self (Γ : LftCtx) (γ : Option Lifetime) :
-    Ctx.Le Γ (Γ.kill γ) := by
-  cases γ with
-  | none =>
-      exact Ctx.Le.of_subset subset_rfl (fun _ hlive => LftDead.mem hlive)
-  | some γ =>
-      exact Ctx.Le.of_subset subset_rfl (fun _ hlive =>
-        (LftDead.mem hlive).kill_mono (some γ))
+    Ctx.Le Γ (Γ.kill γ) :=
+  ⟨fun c hc => (LftLe.assum (α := c.shorter) hc).kill_mono γ,
+    fun x hnot => (LftDead.mem (α := x) hnot).kill_mono γ⟩
 
 /-- Weakening is preserved by killing the same lifetime on both sides. -/
 theorem Ctx.Le.kill {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
@@ -1081,22 +1057,21 @@ theorem Ctx.Le.kill {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
   | none => exact h
   | some γ =>
       refine ⟨fun c hc => (Ctx.Le.kill_self Γ' (some γ)).lftLe
-        (h.1 c (by simpa only [LftCtx.kill_constraints] using hc)), ?_⟩
+        (h.1 c hc.1), ?_⟩
       intro x hlive
-      by_cases hx : x = γ
-      · subst hx
-        exact LftDead.mem (fun hc => hc.2 rfl)
+      by_cases hx : LftLe Γ (some x) (some γ)
+      · exact .leDead (LftDead.killed Γ' (some γ))
+          ((h.lftLe hx).kill_mono (some γ))
       · have hdead : ¬ LftLive Γ x :=
-          fun hlv => hlive ⟨hlv, hx⟩
+          fun hlv => hlive (LftLive.kill_some_iff.mpr ⟨hlv, hx⟩)
         exact (h.2 x hdead).kill_mono (some γ)
 
 /-- Killing a set of lifetimes is a context weakening. -/
 theorem Ctx.Le.killSet_self (Γ : LftCtx)
     (Alpha : Finset Lifetime) :
-    Ctx.Le Γ (Γ.killSet Alpha) := by
-  refine Ctx.Le.of_subset subset_rfl (fun x hdead => LftDead.mem ?_)
-  intro hlive
-  exact hdead hlive.1
+    Ctx.Le Γ (Γ.killSet Alpha) :=
+  ⟨fun c hc => (LftLe.assum (α := c.shorter) hc).killSet_mono Alpha,
+    fun x hnot => (LftDead.mem (α := x) hnot).killSet_mono Alpha⟩
 
 /-- Shared subtyping is preserved by context weakening. -/
 theorem SharedSubtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v₀ v₁ : Value}
@@ -1941,17 +1916,8 @@ context is below the original (they have the same dead lifetimes). -/
 theorem Ctx.Le.kill_dead {Γ : LftCtx} {β : Option Lifetime}
     (h : LftDead Γ β) :
     Ctx.Le (Γ.kill β) Γ := by
-  cases β with
-  | none =>
-      exact Ctx.Le.of_subset (le_refl _) (fun _ hlive => LftDead.mem hlive)
-  | some β =>
-      refine Ctx.Le.of_subset (le_refl _) (fun x hlive => ?_)
-      by_cases hx : x = β
-      · subst hx
-        exact h
-      · have hdead : ¬ LftLive Γ x :=
-          fun hlv => hlive ⟨hlv, hx⟩
-        exact LftDead.mem hdead
+  rw [LftCtx.kill_eq_of_dead h]
+  exact Ctx.Le.refl Γ
 
 /-- Killing a longer optional lifetime is a weakening of killing a shorter one
     that outlives it. -/
@@ -1966,14 +1932,13 @@ theorem Ctx.Le.kill_le {Γ : LftCtx}
           exact Ctx.Le.kill_dead
             (LftDead.leDead LftDead.empty h)
       | some α =>
-          refine Ctx.Le.of_subset (le_refl _) (fun x hlive => ?_)
-          by_cases hx : x = β
-          · subst hx
-            exact LftDead.leDead
-              (LftDead.mem (fun hc => hc.2 rfl))
-              (h.kill_mono (some α))
+          refine ⟨fun c hc => (LftLe.assum (α := c.shorter) hc.1).kill_mono (some α),
+            fun x hlive => ?_⟩
+          by_cases hx : LftLe Γ (some x) (some β)
+          · exact LftDead.leDead (LftDead.killed Γ (some α))
+              ((LftLe.trans hx h).kill_mono (some α))
           · have hdead : ¬ LftLive Γ x :=
-              fun hlv => hlive ⟨hlv, hx⟩
+              fun hlv => hlive (LftLive.kill_some_iff.mpr ⟨hlv, hx⟩)
             exact (LftDead.mem hdead).kill_mono (some α)
 
 /-- Retarget the ghost type of a bottom on the right of shared subtyping. -/

@@ -11,7 +11,8 @@ public import Mathlib.Data.Set.Finite.Basic
 
 namespace BorrowCheck.LLBCA.CyclicSharedField
 
-private def Γ : BC.LftCtx := ⟨{⟨"a"⟩}, ∅, ∅⟩
+private def Γ : BC.LftCtx :=
+  ⟨{⟨"a"⟩}, ∅, ∅, Set.empty_subset _, fun _ h => h.elim⟩
 private def δ : BC.Value := .adt "T" [some ⟨"a"⟩] []
 private def T_d : BC.TypeDecl :=
   { BC.TypeDecl.default with
@@ -103,31 +104,9 @@ private theorem decls_wf : D.WellFormed := by
 
 private theorem context_order {α β : Option Lifetime} (h : BC.LftLe Γ α β) :
     α = some ⟨"a"⟩ → β = some ⟨"a"⟩ := by
-  apply BC.LftLe.rec (t := h)
-    (motive_1 := fun α β _ => α = some ⟨"a"⟩ → β = some ⟨"a"⟩)
-    (motive_2 := fun α _ => α ≠ some ⟨"a"⟩)
-  case refl =>
-    intro α β heq hα
-    exact heq.symm.trans hα
-  case assum =>
-    intro α β hmem
-    cases hmem
-  case trans =>
-    intro α β γ hab hbc ihab ihbc hα
-    exact ihbc (ihab hα)
-  case deadLe =>
-    intro α β hd ih hα
-    exact (ih hα).elim
-  case mem =>
-    intro α hnot heq
-    cases heq
-    exact hnot (by simp [BC.LftLive, Γ])
-  case empty =>
-    intro heq
-    cases heq
-  case leDead =>
-    intro α β hd hle ihd ihle hβ
-    exact ihd (ihle hβ)
+  intro hα
+  exact BC.LftLe.eq_of_no_outgoing (Γ := Γ)
+    (by simp [BC.LftLive, Γ]) (fun c hc => hc.elim) h hα
 
 private theorem a_not_dead : ¬ BC.LftDead Γ (some ⟨"a"⟩) := by
   intro hd
@@ -237,12 +216,6 @@ private theorem retained_shared_field_obstruction {θ η : BC.Value}
     | bot | shrLoanLeft | mutLoanRight | shrLoanRight
     | mutBorrowDeadRight | shrBorrowDeadRight =>
       simp_all only [loan, targetField, reduceCtorEq]
-
-private theorem context_wf : LftCtxWellFormed Γ := by
-  refine ⟨Set.empty_subset _, ?_⟩
-  intro α β hα hle
-  have hα' : α = ⟨"a"⟩ := hα
-  exact Option.some.inj (context_order hle (congrArg some hα'))
 
 private theorem constructor_folds (Α : BC.LftSet) :
     BC.Subtype D TyVarCtx.empty.toBC Γ Α σ δ :=
@@ -579,7 +552,6 @@ private theorem invariant : Env.SimInvariant D TyVarCtx.empty Γ [] Ω := by
         loanUnique := ?_
         borrowUnique := ?_
         sbToSl := ?_
-        lftWf := context_wf
         allLive := ?_ }
     · intro b hb
       simp [Ω, Env.bindings] at hb
@@ -1089,7 +1061,8 @@ theorem finite_checked_shared_field_case :
     ∃ (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) (Ω_c : BC.Env)
       (p : BC.Place) (T_d : BC.TypeDecl) (π : BC.Path) (π_v : Path),
       D.WellFormed ∧
-      (∀ f f_d, D.HasFunDecl f f_d → f_d.BorrowChecks D) ∧
+      (∀ f f_d, D.HasFunDecl f f_d →
+        ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
       D.HasTypeDecl "T" T_d ∧ T_d.constructors.length = 2 ∧
       (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
@@ -1130,7 +1103,8 @@ theorem checked_refinement_counterexample :
     ∃ (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) (Ω_c : BC.Env)
       (p : BC.Place) (T_d : BC.TypeDecl) (π : BC.Path) (π_v : Path),
       D.WellFormed ∧
-      (∀ f f_d, D.HasFunDecl f f_d → f_d.BorrowChecks D) ∧
+      (∀ f f_d, D.HasFunDecl f f_d →
+        ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
       D.HasTypeDecl "T" T_d ∧ T_d.constructors.length = 2 ∧
       (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
@@ -1418,7 +1392,8 @@ theorem statement_counterexample :
     ∃ (D : BC.DeclCtx) (Γ : BC.LftCtx) (Ω : Env) (p : BC.Place)
       (T_d : BC.TypeDecl) (Out : Set BC.Outcome),
       D.WellFormed ∧
-      (∀ f f_d, D.HasFunDecl f f_d → f_d.BorrowChecks D) ∧
+      (∀ f f_d, D.HasFunDecl f f_d →
+        ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
       D.HasTypeDecl "T" T_d ∧ T_d.constructors.length = 2 ∧
       (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
@@ -1893,7 +1868,6 @@ private theorem repair_invariant {q t ri rc : Bool}
         loanUnique := ?_
         borrowUnique := ?_
         sbToSl := ?_
-        lftWf := context_wf
         allLive := ?_ }
     · intro b hb
       simp [repairEnv, Env.bindings] at hb
@@ -2301,7 +2275,8 @@ theorem supported_retained_current_match_repair :
       (p : BC.Place) (T_d : BC.TypeDecl) (π : BC.Path) (π_v : Path)
       (Out : Set BC.Outcome),
       D.WellFormed ∧
-      (∀ f f_d, D.HasFunDecl f f_d → f_d.BorrowChecks D) ∧
+      (∀ f f_d, D.HasFunDecl f f_d →
+        ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
       D.HasTypeDecl "T" T_d ∧ T_d.constructors.length = 2 ∧
       (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧

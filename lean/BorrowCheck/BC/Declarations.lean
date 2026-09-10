@@ -269,6 +269,22 @@ def TypeDecl.lftArg (T_d : TypeDecl) (αs : List (Option Lifetime))
   | some i => (αs[i]?).getD none
   | none => none
 
+/-- A nonempty instantiated endpoint is the image of a declared binder. -/
+@[grind →]
+theorem TypeDecl.lftArg_some_bound {T_d : TypeDecl}
+    {αs : List (Option Lifetime)} {α β : Lifetime}
+    (h : T_d.lftArg αs α = some β) :
+    ∃ b ∈ T_d.lifetimes, T_d.lftArg αs b.name = some β := by
+  cases hi : T_d.lifetimes.findIdx? (fun b => b.name = α) with
+  | none => simp [TypeDecl.lftArg, hi] at h
+  | some i =>
+      have hsome : (T_d.lifetimes.findIdx? (fun b => b.name = α)).isSome = true :=
+        by simp [hi]
+      rw [List.findIdx?_isSome, List.any_eq_true] at hsome
+      obtain ⟨b, hb, hname⟩ := hsome
+      have heq : b.name = α := by simpa using hname
+      exact ⟨b, hb, heq ▸ h⟩
+
 /-- The actual type argument substituted for a bound type variable of `T_d`.
     `none` means the variable is not bound by the declaration. -/
 def TypeDecl.tyArg (T_d : TypeDecl) (τs : List Value)
@@ -332,7 +348,9 @@ def TypeDecl.instLftCtx (T_d : TypeDecl)
     constraints :=
       { c' | ∃ c ∈ T_d.lifetimeConstraints,
           T_d.lftArg αs c.shorter = some c'.shorter ∧
-          T_d.lftArg αs c.longer = some c'.longer } }
+          T_d.lftArg αs c.longer = some c'.longer }
+    frozenLive := Set.empty_subset _
+    liveValid := by grind }
 
 /-! ### Looking function declarations up, and instantiating their binders
 
@@ -393,12 +411,17 @@ def FunDecl.tyVarCtx (f_d : FunDecl) : TyVarCtx :=
             c = ⟨f_d.typeVars[i], .forget inside⟩) } }
 
 /-- `Γ_(f_d)`: the lifetime context a function body is checked under. All the
-    signature lifetimes are live *and frozen*: they must outlive the body. -/
-@[typst "dlftctx" [true] false]
-def FunDecl.lftCtx (f_d : FunDecl) : LftCtx :=
+    signature lifetimes are live *and frozen*: they must outlive the body.
+    Both endpoints of every exact declared constraint must be bound. -/
+@[typst "dlftctx" [true, false] false]
+def FunDecl.lftCtx (f_d : FunDecl)
+    (hliveValid : ∀ c ∈ f_d.lifetimeConstraints,
+      c.shorter ∈ f_d.lifetimes ∧ c.longer ∈ f_d.lifetimes := by grind) : LftCtx :=
   { live := { α | α ∈ f_d.lifetimes }
     frozen := { α | α ∈ f_d.lifetimes }
-    constraints := f_d.lifetimeConstraints }
+    constraints := f_d.lifetimeConstraints
+    frozenLive := by grind
+    liveValid := hliveValid }
 
 /-- `Ω_(f_d)`: the environment a function body starts from — the inputs at their
     declared types, the locals uninitialized, and the output variable

@@ -7,45 +7,43 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsReorg
 namespace BorrowCheck.LLBCA
 
 private theorem Values.endHardShrBorrows_eq_map
-    (Alpha : Finset Lifetime) (vs : List Value) :
-    Values.endHardShrBorrows Alpha vs =
-      vs.map (Value.endHardShrBorrows Alpha) := by
+    (Ξ : BC.LftCtx) (vs : List Value) :
+    Values.endHardShrBorrows Ξ vs =
+      vs.map (Value.endHardShrBorrows Ξ) := by
   induction vs with
   | nil => rfl
   | cons head tail ih =>
       simp only [Values.endHardShrBorrows, List.map_cons, ih]
 
 private theorem BC.Value.EndLifetimes.shrBorrow_none_left
-    {Alpha : Finset Lifetime} {α : Option Lifetime}
+    {Ξ : BC.LftCtx} {α : Option Lifetime}
     {τ target : BC.Value}
-    (hmem : BC.LftMem α Alpha)
-    (h : BC.Value.EndLifetimes D Alpha
+    (hdead : BC.LftDead Ξ α)
+    (h : BC.Value.EndLifetimes D Ξ
       (.shrBorrow α τ) target) :
-    BC.Value.EndLifetimes D Alpha
+    BC.Value.EndLifetimes D Ξ
       (.shrBorrow none τ) target := by
   cases h with
   | shrBorrowDead hsource htarget hmem' hinner =>
       injection hsource
       subst_vars
-      exact .shrBorrowLive rfl rfl
-        (by simp [BC.LftMem]) hinner
+      exact .shrBorrowDead rfl rfl .empty hinner
   | shrBorrowLive hsource htarget hnot hinner =>
       injection hsource
       subst_vars
-      exact (hnot hmem).elim
+      exact (hnot.not_dead hdead).elim
   | _ => simp only [reduceCtorEq] at *
 
 private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Α : BC.LftSet}
     {allowDead : Bool}
     {v : Value} {target : BC.Value}
-    (hΓ : LftCtxWellFormed (Γ.killSet Alpha))
-    (hdead : ∀ α ∈ Alpha,
+    (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hvalid : v.AllValidLifetimes Γ)
     (hwf : v.WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
-    (hend : v.toBC.EndLifetimes D Alpha target) :
-    (v.endHardShrBorrows Alpha).toBC.EndLifetimes D Alpha target := by
+    (hend : v.toBC.EndLifetimes D (Γ.killSet Alpha) target) :
+    (v.endHardShrBorrows (Γ.killSet Alpha)).toBC.EndLifetimes D (Γ.killSet Alpha) target := by
   induction hsize : sizeOf v using Nat.strong_induction_on
       generalizing v target Α with
   | h n ih =>
@@ -79,7 +77,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                   simpa using hiSource
                 omega
               have hcomponent :
-                  BC.Value.EndLifetimes D Alpha
+                  BC.Value.EndLifetimes D (Γ.killSet Alpha)
                     vs[i].toBC
                     (targetTypes.get ⟨i, hiTarget⟩) := by
                 convert hcomponents i (by simpa using hiSource) using 1
@@ -100,7 +98,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         exact hend
     | mutBorrow ℓ α₀ α τ_p current =>
         have hend' :
-            BC.Value.EndLifetimes D Alpha
+            BC.Value.EndLifetimes D (Γ.killSet Alpha)
               (.mutBorrow α τ_p current.toBC) target := by
           simpa only [Value.toBC] using hend
         obtain ⟨targetPromise, targetCurrent, rfl,
@@ -109,7 +107,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
           ih (sizeOf current) (by
             simp at hsize ⊢
             omega) hvalid.2.2.2 hwf.2.2.1 hendCurrent rfl
-        by_cases hα : BC.LftMem α Alpha
+        by_cases hα : BC.LftDead (Γ.killSet Alpha) α
         · simpa [Value.endHardShrBorrows, Value.toBC,
             BC.endLifetime, hα] using
             BC.Value.EndLifetimes.mutBorrowDead
@@ -117,7 +115,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         · simpa [Value.endHardShrBorrows, Value.toBC,
             BC.endLifetime, hα] using
             BC.Value.EndLifetimes.mutBorrowLive
-              rfl rfl hα hendPromise hendCurrent'
+              rfl rfl (BC.LftLiveNonempty.of_not_dead hα) hendPromise hendCurrent'
     | deadMutBorrow α τ_p τ_c inner =>
         cases inner with
         | none => exact hend
@@ -127,7 +125,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         simpa [Value.endHardShrBorrows, Value.toBC] using hend
     | fakeMutLoan α current =>
         have hend' :
-            BC.Value.EndLifetimes D Alpha
+            BC.Value.EndLifetimes D (Γ.killSet Alpha)
               (.mutLoan α current.toBC) target := by
           simpa only [Value.toBC] using hend
         obtain ⟨targetCurrent, rfl, hendCurrent⟩ :=
@@ -136,7 +134,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
           ih (sizeOf current) (by
             simp at hsize ⊢
             omega) hvalid.2 hwf hendCurrent rfl
-        by_cases hα : BC.LftMem α Alpha
+        by_cases hα : BC.LftDead (Γ.killSet Alpha) α
         · simpa [Value.endHardShrBorrows, Value.toBC,
             BC.endLifetime, hα] using
             BC.Value.EndLifetimes.mutLoanDead
@@ -144,7 +142,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         · simpa [Value.endHardShrBorrows, Value.toBC,
             BC.endLifetime, hα] using
             BC.Value.EndLifetimes.mutLoanLive
-              rfl rfl hα hendCurrent'
+              rfl rfl (BC.LftLiveNonempty.of_not_dead hα) hendCurrent'
     | shrLoan vis ℓ α current =>
         cases vis with
         | false =>
@@ -152,7 +150,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                BC derivation is the payload's verbatim and the index is
                unchanged. -/
             have hend' :
-                BC.Value.EndLifetimes D Alpha current.toBC target := by
+                BC.Value.EndLifetimes D (Γ.killSet Alpha) current.toBC target := by
               simpa only [Value.toBC] using hend
             have hendCurrent' :=
               ih (sizeOf current) (by
@@ -162,7 +160,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
               hendCurrent'
         | true =>
             have hend' :
-                BC.Value.EndLifetimes D Alpha
+                BC.Value.EndLifetimes D (Γ.killSet Alpha)
                   (.shrLoan α current.toBC) target := by
               simpa only [Value.toBC] using hend
             obtain ⟨targetCurrent, rfl, hendCurrent⟩ :=
@@ -171,7 +169,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
               ih (sizeOf current) (by
                 simp at hsize ⊢
                 omega) hvalid.2 (by simpa using hwf.2) hendCurrent rfl
-            by_cases hα : BC.LftMem α Alpha
+            by_cases hα : BC.LftDead (Γ.killSet Alpha) α
             · simpa [Value.endHardShrBorrows, Value.toBC,
                 BC.endLifetime, hα] using
                 BC.Value.EndLifetimes.shrLoanDead
@@ -179,36 +177,17 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
             · simpa [Value.endHardShrBorrows, Value.toBC,
                 BC.endLifetime, hα] using
                 BC.Value.EndLifetimes.shrLoanLive
-                  rfl rfl hα hendCurrent'
+                  rfl rfl (BC.LftLiveNonempty.of_not_dead hα) hendCurrent'
     | shrBorrow ℓ P α₀ τ₀ α τ =>
-        by_cases hα₀ : α₀ ∈ Alpha
-        · have hαPending : α = none ∨ BC.LftMem α Alpha := by
-            cases α with
-            | none =>
-                exact Or.inl rfl
-            | some β =>
-                by_cases hβ : β ∈ Alpha
-                · exact Or.inr hβ
-                · have hβLive :
-                      BC.LftLive (Γ.killSet Alpha) β :=
-                    ⟨hvalid.2.2.1, hβ⟩
-                  have hβDead :
-                      BC.LftDead (Γ.killSet Alpha) (some β) :=
-                    .leDead (hdead α₀ hα₀) hwf.1
-                  exact (hΓ.not_live_of_dead
-                    hβDead hβLive).elim
-          rcases hαPending with hnone | hmem
-          · subst α
-            simpa [Value.endHardShrBorrows, hα₀,
-              Value.toBC] using hend
-          · have hend' :
-                BC.Value.EndLifetimes D Alpha
-                  (.shrBorrow α τ) target := by
-              simpa only [Value.toBC] using hend
-            simpa [Value.endHardShrBorrows, hα₀,
-              Value.toBC] using
-                BC.Value.EndLifetimes.shrBorrow_none_left
-                  hmem hend'
+        by_cases! hα₀ : ¬ BC.LftLive (Γ.killSet Alpha) α₀
+        · have hαDead : BC.LftDead (Γ.killSet Alpha) α :=
+            .leDead (hdead α₀ hα₀) hwf.1
+          have hend' :
+              BC.Value.EndLifetimes D (Γ.killSet Alpha)
+                (.shrBorrow α τ) target := by
+            simpa only [Value.toBC] using hend
+          simpa [Value.endHardShrBorrows, hα₀, Value.toBC] using
+            BC.Value.EndLifetimes.shrBorrow_none_left hαDead hend'
         · simpa [Value.endHardShrBorrows, hα₀] using hend
     | deadShrBorrow α τ inner =>
         cases inner with
@@ -244,8 +223,8 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
           omega
         cases hn : n? with
         | none =>
-            -- `ToBc-Adt`: the conversion ignores the fields, so ending hard
-            -- shared borrows inside them does not change the BC value.
+            /- `ToBc-Adt` ignores the fields, so ending hard shared borrows
+               inside them does not change the BC value. -/
             subst hn
             simpa [Value.endHardShrBorrows, Value.toBC] using hend
         | some n =>
@@ -283,17 +262,16 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
 
 private theorem bindingsToBC_endHardShrBorrows_endLifetimes {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}
-    (hΓ : LftCtxWellFormed (Γ.killSet Alpha))
-    (hdead : ∀ α ∈ Alpha,
+    (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
       BC.LftDead (Γ.killSet Alpha) (some α)) :
     ∀ (bl : List (TypedBinder × Value)),
       (∀ p ∈ bl, p.2.AllValidLifetimes Γ) →
       (∀ p ∈ bl, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead) →
       ∀ targets : List (String × BC.Value),
-        BC.Env.EndLifetimes D Alpha ⟨bindingsToBC bl⟩ ⟨targets⟩ →
-        BC.Env.EndLifetimes D Alpha
+        BC.Env.EndLifetimes D (Γ.killSet Alpha) ⟨bindingsToBC bl⟩ ⟨targets⟩ →
+        BC.Env.EndLifetimes D (Γ.killSet Alpha)
           ⟨bindingsToBC
-            (bl.map (fun p => (p.1, p.2.endHardShrBorrows Alpha)))⟩
+            (bl.map (fun p => (p.1, p.2.endHardShrBorrows (Γ.killSet Alpha))))⟩
           ⟨targets⟩ := by
   intro bl
   induction bl with
@@ -321,7 +299,7 @@ private theorem bindingsToBC_endHardShrBorrows_endLifetimes {Δ : TyVarCtx}
                 exact .cons
                   ⟨hhead.1,
                     BC.Value.EndLifetimes.endHardShrBorrows_left
-                      hΓ hdead
+                      hdead
                       (hvalid (⟨.named x, ty⟩, value)
                         (by simp))
                       (hbindingsWf
@@ -339,19 +317,19 @@ private theorem bindingsToBC_endHardShrBorrows_endLifetimes {Δ : TyVarCtx}
 theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}
     {Ω : Env} {target : BC.Env}
-    (hΓ : LftCtxWellFormed (Γ.killSet Alpha))
-    (hdead : ∀ α ∈ Alpha,
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
+    (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hvalid : Ω.AllValidLifetimes Γ)
     (hwf : Ω.WellFormed D Δ (Γ.killSet Alpha) allowDead)
-    (hend : BC.Env.EndLifetimes D Alpha Ω.toBC target) :
-    BC.Env.EndLifetimes D Alpha
-      (Ω.endHardShrBorrows Alpha).toBC target := by
+    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC target) :
+    BC.Env.EndLifetimes D (Γ.killSet Alpha)
+      (Ω.endHardShrBorrows (Γ.killSet Alpha)).toBC target := by
   cases target with
   | mk targets =>
       unfold Env.toBC at hend ⊢
       rw [Env.curFrame_bindings_endHardShrBorrows]
-      exact bindingsToBC_endHardShrBorrows_endLifetimes hΓ hdead
+      exact bindingsToBC_endHardShrBorrows_endLifetimes hdead
         Ω.curFrame.bindings
         (fun p hp => hvalid p (Env.mem_bindings_of_mem_curFrame hp))
         (fun p hp =>

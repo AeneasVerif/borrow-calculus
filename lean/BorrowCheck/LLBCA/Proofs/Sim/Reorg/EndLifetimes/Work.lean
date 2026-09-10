@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TargetSupport
 
 @[expose] public section
 

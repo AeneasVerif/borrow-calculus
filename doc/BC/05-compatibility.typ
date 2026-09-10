@@ -9,7 +9,7 @@ My expectation is that the compatibility premise in the assignment rule will onl
 necessary in the proof that models the heap (as long as we don't talk about the heap and
 value sizes, there is no need for the compatibility predicate).]
 
-Compatibility ($jcompat(cal(D), tau_1, tau_2)$) checks that two types have the same memory layout, ignoring lifetimes.
+The compatibility judgement $jcompat(cal(D), tau_1, tau_2)$ states that two types have the same memory layout, ignoring lifetimes.
 This is an equivalence relation: it is reflexive (`Compat-Refl`), symmetric (`Compat-Symm`) and
 transitive (`Compat-Trans`). We need this to assess, for instance, whether we're allowing to write
 a value to a place (we must not be able to change a place from, e.g., a bool into a u32).
@@ -36,8 +36,6 @@ drop(*x);
 end(x);
 // x : bot
 ```
-
-#todo[No need for recursion in compatibility when comparing pointers (i.e., box, borrows)?]
 
 #figure(
   grid(

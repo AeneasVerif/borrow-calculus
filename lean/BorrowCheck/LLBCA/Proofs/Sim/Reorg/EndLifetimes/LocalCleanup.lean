@@ -7,19 +7,19 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup
 namespace BorrowCheck.LLBCA
 
 inductive DirectSimpleValue (Γ : BC.LftCtx)
-    (Alpha : Finset Lifetime) (v v' : Value) : Prop where
+    (v v' : Value) : Prop where
   | step : ∀ {P : PathElems} {old new : Value},
       Read v P old →
       Write v P new v' →
       (∀ {Ω Ω' : Env} {π : Path},
         EnvRead Ω π old →
         EnvWrite Ω π new Ω' →
-        DirectSimpleEnd Γ Alpha Ω Ω') →
-      DirectSimpleValue Γ Alpha v v'
+        DirectSimpleEnd Γ Ω Ω') →
+      DirectSimpleValue Γ v v'
 
 def SimpleValueEnd (Γ : BC.LftCtx)
-    (Alpha : Finset Lifetime) (v v' : Value) : Prop :=
-  Relation.ReflTransGen (DirectSimpleValue Γ Alpha) v v'
+    (v v' : Value) : Prop :=
+  Relation.ReflTransGen (DirectSimpleValue Γ) v v'
 
 private def singletonEnv (v : Value) : Env :=
   Env.consAnon v ⟨[]⟩
@@ -38,18 +38,18 @@ private theorem singletonEnv.allValid
   exact h
 
 private theorem singletonEnv.allNoHard
-    {Alpha : Finset Lifetime} {v : Value}
-    (h : v.NoHardPending Alpha) :
-    (singletonEnv v).AllNoHard Alpha := by
+    {Γ : BC.LftCtx} {v : Value}
+    (h : v.NoHardPendingIn Γ) :
+    (singletonEnv v).AllNoHard Γ := by
   intro p hp
   simp [singletonEnv, Env.consAnon] at hp
   subst p
   exact h
 
 private theorem singletonEnv.pendingCount
-    {Alpha : Finset Lifetime} {v : Value} :
-    (singletonEnv v).pendingCount Alpha =
-      v.pendingCount Alpha := by
+    {Γ : BC.LftCtx} {v : Value} :
+    (singletonEnv v).pendingCount Γ =
+      v.pendingCount Γ := by
   simp [singletonEnv, Env.consAnon, Env.pendingCount]
 
 private theorem EnvRead.singleton_inv
@@ -99,10 +99,10 @@ private theorem EnvWrite.singleton_inv
               simp [singletonEnv, Env.consAnon, Env.lookup] at hlook
 
 private theorem DirectSimpleEnd.singleton_inv
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx}
     {v : Value} {Ω' : Env}
-    (h : DirectSimpleEnd Γ Alpha (singletonEnv v) Ω') :
-    ∃ v', DirectSimpleValue Γ Alpha v v' ∧
+    (h : DirectSimpleEnd Γ (singletonEnv v) Ω') :
+    ∃ v', DirectSimpleValue Γ v v' ∧
       Ω' = singletonEnv v' := by
   cases h with
   | deadMutBorrow hread hmem hwrite =>
@@ -148,22 +148,23 @@ private theorem DirectSimpleEnd.singleton_inv
 
 theorem Value.simpleEndRun
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {v : Value}
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hvalid : v.AllValidLifetimes Γ)
-    (hhard : v.NoHardPending Alpha) :
+    (hhard : v.NoHardPendingIn (Γ.killSet Alpha)) :
     ∃ v',
-      SimpleValueEnd (Γ.killSet Alpha) Alpha v v' ∧
+      SimpleValueEnd (Γ.killSet Alpha) v v' ∧
       v'.AllValidLifetimes Γ ∧
-      v'.NoHardPending Alpha ∧
-      v'.noLifetimeFor Alpha := by
+      v'.NoHardPendingIn (Γ.killSet Alpha) ∧
+      v'.noLifetimeFor (Γ.killSet Alpha) := by
   obtain ⟨Ω', hsteps, hvalid', hhard', hnone⟩ :=
-    Env.simpleEndRun
+    Env.simpleEndRun hgroup
       (singletonEnv.allValid hvalid)
       (singletonEnv.allNoHard hhard)
   have key : ∀ {Ω'},
-      SimpleReorgEnd (Γ.killSet Alpha) Alpha
+      SimpleReorgEnd (Γ.killSet Alpha)
         (singletonEnv v) Ω' →
       ∃ v',
-        SimpleValueEnd (Γ.killSet Alpha) Alpha v v' ∧
+        SimpleValueEnd (Γ.killSet Alpha) v v' ∧
         Ω' = singletonEnv v' := by
     intro Ω' hsteps
     induction hsteps with
@@ -180,21 +181,21 @@ theorem Value.simpleEndRun
     exact hvalid'
       (⟨.anon, .bot (.lit .bool)⟩, v')
       (by simp [singletonEnv, Env.consAnon])
-  have hvHard : v'.NoHardPending Alpha := by
+  have hvHard : v'.NoHardPendingIn (Γ.killSet Alpha) := by
     exact hhard'
       (⟨.anon, .bot (.lit .bool)⟩, v')
       (by simp [singletonEnv, Env.consAnon])
-  have hvNone : v'.noLifetimeFor Alpha := by
+  have hvNone : v'.noLifetimeFor (Γ.killSet Alpha) := by
     exact hnone
       (⟨.anon, .bot (.lit .bool)⟩, v')
       (by simp [singletonEnv, Env.consAnon])
   exact ⟨v', hvalueSteps, hvValid, hvHard, hvNone⟩
 
 theorem SimpleValueEnd.fakeMutLoan
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx}
     {α : Option Lifetime} {v v' : Value}
-    (h : SimpleValueEnd Γ Alpha v v') :
-    SimpleValueEnd Γ Alpha (.fakeMutLoan α v)
+    (h : SimpleValueEnd Γ v v') :
+    SimpleValueEnd Γ (.fakeMutLoan α v)
       (.fakeMutLoan α v') := by
   induction h with
   | refl => exact Relation.ReflTransGen.refl
@@ -202,7 +203,7 @@ theorem SimpleValueEnd.fakeMutLoan
       cases hlast with
       | @step P old new hread hwrite hdirect =>
           have hstep :
-              DirectSimpleValue Γ Alpha
+              DirectSimpleValue Γ
                 (.fakeMutLoan α _) (.fakeMutLoan α _) :=
             .step
               (.fakeMutLoan rfl rfl hread)
@@ -211,16 +212,16 @@ theorem SimpleValueEnd.fakeMutLoan
           exact Relation.ReflTransGen.tail ih hstep
 
 private theorem DirectSimpleValue.lift
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx}
     {Ω : Env} {π : Path} {v v' : Value}
     (hroot : EnvRead Ω π v)
-    (hstep : DirectSimpleValue Γ Alpha v v') :
+    (hstep : DirectSimpleValue Γ v v') :
     ∃ Ω',
-      DirectSimpleEnd Γ Alpha Ω Ω' ∧
+      DirectSimpleEnd Γ Ω Ω' ∧
       EnvRead Ω' π v' ∧
       EnvWrite Ω π v' Ω' ∧
-      Ω'.pendingCount Alpha + v.pendingCount Alpha =
-        Ω.pendingCount Alpha + v'.pendingCount Alpha := by
+      Ω'.pendingCount Γ + v.pendingCount Γ =
+        Ω.pendingCount Γ + v'.pendingCount Γ := by
   cases hstep with
   | @step P old new hread hwrite hdirect =>
       obtain ⟨Ω', hrootWrite⟩ := hroot.write_exists (new := v')
@@ -230,18 +231,18 @@ private theorem DirectSimpleValue.lift
         hrootWrite.read_written,
         hrootWrite,
         Env.pendingCount_write_balance
-          (Alpha := Alpha) hroot hrootWrite⟩
+          (Γ := Γ) hroot hrootWrite⟩
 
 theorem SimpleValueEnd.lift
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx}
     {Ω : Env} {π : Path} {v v' : Value}
     (hroot : EnvRead Ω π v)
-    (hsteps : SimpleValueEnd Γ Alpha v v') :
+    (hsteps : SimpleValueEnd Γ v v') :
     ∃ Ω',
-      SimpleReorgEnd Γ Alpha Ω Ω' ∧
+      SimpleReorgEnd Γ Ω Ω' ∧
       EnvRead Ω' π v' ∧
-      Ω'.pendingCount Alpha + v.pendingCount Alpha =
-        Ω.pendingCount Alpha + v'.pendingCount Alpha := by
+      Ω'.pendingCount Γ + v.pendingCount Γ =
+        Ω.pendingCount Γ + v'.pendingCount Γ := by
   induction hsteps generalizing Ω with
   | refl =>
       exact ⟨Ω, Relation.ReflTransGen.refl, hroot, by omega⟩
@@ -253,18 +254,18 @@ theorem SimpleValueEnd.lift
         hroot', by omega⟩
 
 private theorem SimpleValueEnd.lift_disjoint
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx}
     {Ω : Env} {π π' : Path} {v v' other : Value}
     (hroot : EnvRead Ω π v)
     (hother : EnvRead Ω π' other)
     (hdisj : Path.Disjoint π π')
-    (hsteps : SimpleValueEnd Γ Alpha v v') :
+    (hsteps : SimpleValueEnd Γ v v') :
     ∃ Ω',
-      SimpleReorgEnd Γ Alpha Ω Ω' ∧
+      SimpleReorgEnd Γ Ω Ω' ∧
       EnvRead Ω' π v' ∧
       EnvRead Ω' π' other ∧
-      Ω'.pendingCount Alpha + v.pendingCount Alpha =
-        Ω.pendingCount Alpha + v'.pendingCount Alpha := by
+      Ω'.pendingCount Γ + v.pendingCount Γ =
+        Ω.pendingCount Γ + v'.pendingCount Γ := by
   induction hsteps generalizing Ω with
   | refl =>
       exact ⟨Ω, Relation.ReflTransGen.refl,

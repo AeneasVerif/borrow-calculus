@@ -37,7 +37,6 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
     {β : Option Lifetime} {τ_f : BC.Value}
     {τs : List BC.Value}
     (hD : D.WellFormed)
-    (hΓ : LftCtxWellFormed Γ)
     (hsourceWf :
       (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed D Δ Γ Α true)
     (htargetWf :
@@ -116,12 +115,12 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
   | mutLoanRight hτ hinner =>
       exact .mutLoanRight hτ
         (Value.virtualMutLoan_fakeMutLoan_sharedView
-          hD hΓ hsourceWf htargetWf hseq hto
+          hD hsourceWf htargetWf hseq hto
           (hΓΓ'.trans (BC.Ctx.Le.kill_self Γ' _)) hinner)
   | shrLoanRight hτ hinner =>
       exact .shrLoanRight hτ
         (Value.virtualMutLoan_fakeMutLoan_sharedView
-          hD hΓ hsourceWf htargetWf hseq hto hΓΓ' hinner)
+          hD hsourceWf htargetWf hseq hto hΓΓ' hinner)
   | mutBorrowDeadRight hτ hdead hcompat =>
       exact .mutBorrowDeadRight hτ hdead
         (hcompatTarget hcompat)
@@ -155,7 +154,6 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
     {β : Option Lifetime} {τ_f : BC.Value}
     {τs : List BC.Value}
     (hD : D.WellFormed)
-    (hΓ : LftCtxWellFormed Γ)
     (hsourceWf :
       (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed D Δ Γ Α true)
     (htargetWf :
@@ -180,7 +178,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
       exact .mutLoan rfl rfl hβ (.refl rfl)
     sharedView :=
       Value.virtualMutLoan_fakeMutLoan_sharedView
-        hD hΓ hsourceWf htargetWf hseq hto
+        hD hsourceWf htargetWf hseq hto
     placeEval := ?_
     mutLoanTargets := hwholeLinks.mutLoanTargets
     mutLoanOrigins := hwholeLinks.mutLoanOrigins
@@ -205,7 +203,7 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
           fun hwf => ⟨⟨Α, htargetWf⟩,
             fun hview =>
               Value.virtualMutLoan_fakeMutLoan_sharedView
-                hD hΓ hsourceWf htargetWf hseq hto
+                hD hsourceWf htargetWf hseq hto
                 (BC.Ctx.Le.refl Γ) hview⟩⟩
     | enterVirtualMutLoan hv hallow hinner =>
         injection hv

@@ -116,7 +116,7 @@ theorem MatchPreparation.finish_cyclic_observation
     cases hwread with
     | base hlook hread =>
         exact (hwf₁.toWellFormed.snapshot_bounds htable₁ hlook).subread hread
-  have hreflect := Value.cyclicSnapshot_constructor_reflection hwf₁.declsWf hwf₁.lftWf
+  have hreflect := Value.cyclicSnapshot_constructor_reflection hwf₁.declsWf
     (Env.wellFormed_read_at hwf₁.bindingsWf hwread)
     (hwf₁.allLive_of_envRead hwread) hl hbounds himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b

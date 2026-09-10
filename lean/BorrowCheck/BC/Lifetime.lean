@@ -34,38 +34,61 @@ def Lifetime.le (α β : Lifetime) : LftConstraint :=
 def Lifetime.ge (α β : Lifetime) : LftConstraint :=
   { shorter := β, longer := α }
 
-/-- A lifetime context Γ: live lifetimes, frozen lifetimes, and optional-lifetime constraints. -/
+/-- A lifetime context Γ: frozen lifetimes and both endpoints of every stored
+    constraint are live. -/
 structure LftCtx where
   live : Set Lifetime
-  /-- The frozen lifetimes are a subset of the live lifetimes -/
   frozen : Set Lifetime
   constraints : Set LftConstraint
+  frozenLive : frozen ⊆ live
+  liveValid : ∀ c ∈ constraints, c.shorter ∈ live ∧ c.longer ∈ live
+
+attribute [grind =] Set.subset_def
+attribute [grind →] LftCtx.liveValid
+
+@[grind →]
+theorem LftCtx.frozen_mem_live (Γ : LftCtx) {α : Lifetime}
+    (hα : α ∈ Γ.frozen) : α ∈ Γ.live :=
+  Γ.frozenLive hα
 
 /-- The empty lifetime context. -/
-def LftCtx.empty : LftCtx := ⟨∅, ∅, ∅⟩
+def LftCtx.empty : LftCtx :=
+  { live := ∅
+    frozen := ∅
+    constraints := ∅
+    frozenLive := by grind
+    liveValid := by grind }
 
 /-- `freeze(Γ)`: `Γ` with all its lifetimes frozen.
 
     The context a function body is evaluated in by `Eval-Call-Body-Return` and
     `Eval-Call-Body-Stop` (`doc/Proofs/llbca.typ`, § Statement evaluation): the
     caller's lifetimes must outlive the call, so the callee may not end any of
-    them. The already-frozen lifetimes are kept frozen, which is what makes
-    `Γ ≤ freeze(Γ)` hold without assuming `Γ.frozen ⊆ Γ.live`. -/
+    them. The already-frozen lifetimes are kept frozen, as in the reference. -/
 @[typst "lfreezeall" [true] false]
 def LftCtx.freeze (Γ : LftCtx) : LftCtx :=
   { live := Γ.live
     frozen := Γ.live ∪ Γ.frozen
-    constraints := Γ.constraints }
+    constraints := Γ.constraints
+    frozenLive := by grind
+    liveValid := Γ.liveValid }
 
 /-- `Γ ⊢ α` — live lifetime. -/
-@[typst "jlftlive"]
+@[typst "jlftlive", grind =]
 def LftLive (Γ : LftCtx) (α : Lifetime) : Prop := α ∈ Γ.live
+
+/-- Genuine optional liveness: unlike `LftLiveOpt`, the empty lifetime is not
+    live. This is the positive premise of the surviving ending branches. -/
+@[typst "jlftlive", grind =]
+def LftLiveNonempty (Γ : LftCtx) : Option Lifetime → Prop
+  | none => False
+  | some α => LftLive Γ α
 
 /-- An optional lifetime is *valid* when it is empty or contains a live
     lifetime. Rendered `lft_valid(Γ, α?)`, **not** `Γ ⊢ α?`: the turnstile is
     liveness, which is false at `∅`, whereas `lft_valid(Γ, ∅)` holds. The two
     coincide on concrete lifetimes and differ exactly at `∅`. -/
-@[typst "plftvalid"]
+@[typst "plftvalid", grind =]
 def LftLiveOpt (Γ : LftCtx) : Option Lifetime → Prop
   | none => True
   | some α => LftLive Γ α
@@ -80,66 +103,84 @@ def LftFrozenOpt (Γ : LftCtx) : Option Lifetime → Prop
 -- Lifetime constraint judgement: Γ ⊢ α ≤ β
 -- ═══════════════════════════════════════════════════════════════════════════
 
-mutual
+/-- `Γ ⊢ dead(α?)`: a concrete lifetime is absent from `live`, or it is empty.
+    These two cases are independent of the lifetime order. -/
+@[rules "Dead lifetime rules", "Lft", typst "jlftdead"]
+inductive LftDead : LftCtx → Option Lifetime → Prop where
+  /-- Lft-Dead -/
+  | mem : ∀ {Γ : LftCtx} {α : Lifetime},
+      α ∉ Γ.live →
+      LftDead Γ (some α)
+  /-- Lft-Empty-Dead -/
+  | empty : ∀ {Γ : LftCtx},
+      LftDead Γ none
 
-  /-- `Γ ⊢ α? ≤ β?` — optional-lifetime constraint judgement. -/
-  @[rules "Lifetime constraint rules", "Lft", typst "jlftle"]
-  inductive LftLe : LftCtx → Option Lifetime → Option Lifetime → Prop where
-    /-- Lft-Refl -/
-    | refl : ∀ {Γ : LftCtx} {α β : Option Lifetime},
-        α = β →
-        LftLe Γ α β
-    /-- Lft-Assum -/
-    | assum : ∀ {Γ : LftCtx} {α β : Lifetime},
-        ⟨α, β⟩ ∈ Γ.constraints →
-        LftLe Γ (some α) (some β)
-    /-- Lft-Trans -/
-    | trans : ∀ {Γ : LftCtx} {α β γ : Option Lifetime},
-        LftLe Γ α β →
-        LftLe Γ β γ →
-        LftLe Γ α γ
-    /-- Lft-Dead-Le -/
-    | deadLe : ∀ {Γ : LftCtx} {α β : Option Lifetime},
-        LftDead Γ α →
-        LftLe Γ α β
+noncomputable instance (Γ : LftCtx) (α : Option Lifetime) :
+    Decidable (LftDead Γ α) := Classical.propDecidable _
 
-  /-- `Γ ⊢ dead(α?)` — the optional lifetime α? is dead. -/
-  @[rules "Dead lifetime rules", "Lft", typst "jlftdead"]
-  inductive LftDead : LftCtx → Option Lifetime → Prop where
-    /-- Lft-Dead -/
-    | mem : ∀ {Γ : LftCtx} {α : Lifetime},
-        ¬ LftLive Γ α →
-        LftDead Γ (some α)
-    /-- Lft-Empty-Dead -/
-    | empty : ∀ {Γ : LftCtx},
-        LftDead Γ none
-    /-- Lft-Le-Dead -/
-    | leDead : ∀ {Γ : LftCtx} {α β : Option Lifetime},
-        LftDead Γ α →
-        LftLe Γ β α →
-        LftDead Γ β
+/-- `Γ ⊢ α? ≤ β?` — optional-lifetime constraint judgement. -/
+@[rules "Lifetime constraint rules", "Lft", typst "jlftle"]
+inductive LftLe : LftCtx → Option Lifetime → Option Lifetime → Prop where
+  /-- Lft-Refl -/
+  | refl : ∀ {Γ : LftCtx} {α β : Option Lifetime},
+      α = β →
+      LftLe Γ α β
+  /-- Lft-Assum -/
+  | assum : ∀ {Γ : LftCtx} {α β : Lifetime},
+      ⟨α, β⟩ ∈ Γ.constraints →
+      LftLe Γ (some α) (some β)
+  /-- Lft-Trans -/
+  | trans : ∀ {Γ : LftCtx} {α β γ : Option Lifetime},
+      LftLe Γ α β →
+      LftLe Γ β γ →
+      LftLe Γ α γ
+  /-- Lft-Dead-Le -/
+  | deadLe : ∀ {Γ : LftCtx} {α β : Option Lifetime},
+      LftDead Γ α →
+      LftLe Γ α β
 
-end
+/-- Derived Lft-Le-Dead, not a primitive deadness rule. -/
+@[grind →]
+theorem LftDead.leDead {Γ : LftCtx} {α β : Option Lifetime}
+    (hdead : LftDead Γ α) (hle : LftLe Γ β α) : LftDead Γ β := by
+  induction hle with
+  | refl heq => exact heq ▸ hdead
+  | assum hc =>
+      cases hdead with
+      | mem hn => exact False.elim (hn (Γ.liveValid _ hc).2)
+  | trans h₁ h₂ ih₁ ih₂ => exact ih₁ (ih₂ hdead)
+  | deadLe hd => exact hd
+
+/-- The frozen context `Γ_fr`: retain every derivable ordering between frozen
+    lifetimes. See `doc/Proofs/llbca.typ`, § Well-formed type-variable contexts. -/
+def LftCtx.frozenOnly (Γ : LftCtx) : LftCtx :=
+  { live := Γ.frozen
+    frozen := Γ.frozen
+    constraints := { c |
+      c.shorter ∈ Γ.frozen ∧
+      c.longer ∈ Γ.frozen ∧
+      LftLe Γ (some c.shorter) (some c.longer) }
+    frozenLive := by grind
+    liveValid := by grind }
 
 /-- `Γ ⊢ α? = β?` — lifetime equality. -/
 @[typst "jlftEq" [true, true, true]]
 def LftEq (Γ : LftCtx) (α β : Option Lifetime) : Prop :=
   LftLe Γ α β ∧ LftLe Γ β α
 
+@[rules_ext LftLe "Lft" 3, docRule "Eq"]
+theorem lftEqRule
+    {Γ : LftCtx} {α β : Option Lifetime}
+    (hleft : LftLe Γ α β)
+    (hright : LftLe Γ β α) :
+    LftEq Γ α β :=
+  ⟨hleft, hright⟩
+
 /-- `Γ ⊢ α? ≥ β?` is syntactic sugar for `Γ ⊢ β? ≤ α?`. -/
 @[typst "jlftge"]
 abbrev LftGe (Γ : LftCtx) (α β : Option Lifetime) : Prop := LftLe Γ β α
 
 def Lifetime.isFrozen (Γ : LftCtx) (α : Lifetime) : Prop := α ∈ Γ.frozen
-
-/-- Full lifetime-context validity: frozen lifetimes are live, and liveness
-    is upward-closed under the derivable lifetime order.
-    See `doc/BC/04-lifetimes.typ`, § Valid lifetime contexts. -/
-@[typst "plftctxvalid" [true] false]
-def LftCtx.Valid (Γ : LftCtx) : Prop :=
-  Γ.frozen ⊆ Γ.live ∧
-    ∀ α β : Lifetime, LftLive Γ α →
-      LftLe Γ (some α) (some β) → LftLive Γ β
 
 /-- `Γ ≤ Γ'`: `Γ'` contains everything `Γ` does — every live lifetime, every
     frozen lifetime and every derivable constraint.
@@ -163,7 +204,6 @@ attribute [docRule "Trans"] LftLe.trans
 attribute [docRule "Dead-Le"] LftLe.deadLe
 attribute [docRule "Dead"] LftDead.mem
 attribute [docRule "Empty-Dead"] LftDead.empty
-attribute [docRule "Le-Dead"] LftDead.leDead
 
 end BorrowCheck.BC
 

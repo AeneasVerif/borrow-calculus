@@ -1,8 +1,8 @@
 /-
-  Loop-entry validity and historical missing-guard regressions. The reviewed
-  rules now require both the chosen context and environment to be valid.
-  UnguardedLoop below records the superseded entry rule, not current BC
-  statement evaluation; its finite examples justify the added premises.
+  Loop-entry validity and historical missing-guard regressions. Contexts are
+  intrinsically valid; the chosen environment must still satisfy its explicit
+  lifetime-validity premise. UnguardedLoop below omits only that environment
+  premise and is not current BC statement evaluation.
 -/
 module
 
@@ -19,12 +19,12 @@ namespace BorrowCheck.LLBCA
 /-- A well-formed larger context cannot revive a source-dead lifetime:
     context inclusion preserves its constraint to the empty lifetime. -/
 theorem LftCtxWellFormed.live_eq_of_le {Γ Γ' : BC.LftCtx}
-    (hwf : LftCtxWellFormed Γ') (hle : Γ.Le Γ') :
+    (hle : Γ.Le Γ') :
     Γ'.live = Γ.live := by
   apply Set.Subset.antisymm
   · intro α hα
     by_contra hdead
-    exact hwf.not_le_none hα (hle.2.2 _ _ (.deadLe (.mem hdead)))
+    exact BC.LftLe.not_le_none hα (hle.2.2 _ _ (.deadLe (.mem hdead)))
   · exact hle.1
 
 /-- The guarded BC entry has an actual checked LLBCα subtype realization at
@@ -36,14 +36,13 @@ theorem Env.exists_loop_entry_source
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacyc : Ω.BorrowDepAcyclic)
     (hle : Γ.Le Γ_f)
-    (hvalid : Γ_f.Valid)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_f)
     (hall : BC.Env.AllValidLifetimes Γ_f Ω_f) :
     ∃ Ω₁,
       EnvSubtype D Δ Γ Ω Ω₁ ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧
       Ω₁.BorrowDepAcyclic ∧ Ω₁.toBC = Ω_f := by
-  have hlive := LftCtxWellFormed.live_eq_of_le hvalid hle
+  have hlive := LftCtxWellFormed.live_eq_of_le hle
   have hallSource : BC.Env.AllValidLifetimes Γ Ω_f := by
     intro p hp
     exact BC.Value.AllValidLifetimes.monoLive
@@ -99,7 +98,7 @@ theorem Outcome.Sim.lift
 
 namespace LoopCounterexample
 
-/-- Historical loop-entry fragment, with the two validity premises omitted.
+/-- Historical loop-entry fragment with environment validity omitted.
     Its examples use only the unchanged break/block rules for the body. -/
 inductive UnguardedLoop (D : BC.DeclCtx) (Δ : BC.TyVarCtx)
     (Γ : BC.LftCtx) (Ω : BC.Env) (s : BC.Statement) (Out : Set BC.Outcome) : Prop where
@@ -123,41 +122,19 @@ def UnguardedLoopSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   ∀ Out, UnguardedLoop D Δ.toBC Γ Ω.toBC s Out →
     ∃ out, EvalStmt D Δ Γ Ω n s out ∧ Outcome.Sim D Δ Out out
 
-def frozenDeadContext : BC.LftCtx := ⟨∅, {⟨"a"⟩}, ∅⟩
-
+/-- The historical malformed raw fields are finite, but cannot form a context. -/
 theorem contexts_finite :
-    BC.LftCtx.empty.live.Finite ∧ BC.LftCtx.empty.frozen.Finite ∧
-    BC.LftCtx.empty.constraints.Finite ∧ frozenDeadContext.live.Finite ∧
-    frozenDeadContext.frozen.Finite ∧ frozenDeadContext.constraints.Finite :=
-  ⟨Set.finite_empty, Set.finite_empty, Set.finite_empty,
-    Set.finite_empty, Set.finite_singleton _, Set.finite_empty⟩
+    (∅ : Set Lifetime).Finite ∧ ({⟨"a"⟩} : Set Lifetime).Finite ∧
+      (∅ : Set BC.LftConstraint).Finite :=
+  ⟨Set.finite_empty, Set.finite_singleton _, Set.finite_empty⟩
 
-theorem context_inclusion : BC.LftCtx.empty.Le frozenDeadContext := by
-  refine ⟨?_, ?_, ?_⟩
-  · intro α hα
-    exact hα.elim
-  · intro α hα
-    exact hα.elim
-  · intro α β
-    have hd : BC.LftDead frozenDeadContext α := by
-      cases α with
-      | none => exact .empty
-      | some α => exact .mem (by simp [BC.LftLive, frozenDeadContext])
-    exact fun _ => .deadLe hd
-
-/-- The BC constraint-endpoint predicate does not exclude this context. -/
-theorem target_bc_wellFormed : frozenDeadContext.WellFormed := by
-  intro c hc
-  exact hc.elim
-
-theorem target_not_wellFormed : ¬ LftCtxWellFormed frozenDeadContext := by
-  intro h
-  have hbad := h.1 (show (⟨"a"⟩ : Lifetime) ∈ frozenDeadContext.frozen from rfl)
-  exact hbad.elim
-
-theorem empty_target_valid : BC.Env.AllValidLifetimes frozenDeadContext ⟨[]⟩ := by
-  intro p hp
-  cases hp
+theorem frozenDeadContext_impossible :
+    ¬ ∃ Γ : BC.LftCtx, Γ.live = ∅ ∧ Γ.frozen = {⟨"a"⟩} ∧
+      Γ.constraints = ∅ := by
+  rintro ⟨Γ, hlive, hfrozen, _⟩
+  have hα : (⟨"a"⟩ : Lifetime) ∈ Γ.frozen := by simp [hfrozen]
+  have hl := Γ.frozenLive hα
+  simp [hlive] at hl
 
 private theorem empty_decls_wellFormed : BC.DeclCtx.empty.WellFormed := by
   constructor
@@ -168,7 +145,8 @@ private theorem empty_decls_wellFormed : BC.DeclCtx.empty.WellFormed := by
 
 private theorem empty_borrowChecks :
     ∀ f f_d, BC.DeclCtx.empty.HasFunDecl f f_d →
-      f_d.BorrowChecks BC.DeclCtx.empty := by
+      ∀ hwf : f_d.WellFormed BC.DeclCtx.empty,
+        f_d.BorrowChecks BC.DeclCtx.empty hwf := by
   intro f f_d h
   cases h
 
@@ -192,11 +170,9 @@ theorem source_invariant :
         loanUnique := fun hr _ _ _ => (empty_read_false hr).elim
         borrowUnique := fun hr _ _ _ => (empty_read_false hr).elim
         sbToSl := fun hr => (empty_read_false hr).elim
-        lftWf := ?_
         allLive := ?_ }
     · intro p hp
       cases hp
-    · simp [LftCtxWellFormed, BC.LftCtx.Valid, BC.LftCtx.empty, BC.LftLive]
     · intro p hp
       cases hp
   · intro b v hb
@@ -250,13 +226,6 @@ private theorem break_loop {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   · ext o
     simp [BC.Outcome.lift]
 
-theorem bc_evaluation :
-    UnguardedLoop BC.DeclCtx.empty TyVarCtx.empty.toBC BC.LftCtx.empty ⟨[]⟩
-      (.loop [.break 0]) {.state .unit frozenDeadContext ⟨[]⟩} :=
-  break_loop context_inclusion
-    (show BC.EnvSubtype BC.DeclCtx.empty TyVarCtx.empty.toBC BC.LftCtx.empty
-      ⟨[]⟩ ⟨[]⟩ from .nil)
-
 private theorem break_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {n : Nat} {out : Outcome}
     (h : EvalStmt D Δ Γ Ω n (.break 0) out) :
@@ -288,11 +257,11 @@ private theorem loop_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ Γ' Ω', out = .state .unit Γ' Ω' := by
   cases h with
   | loopOutOfFuel hs hn ho => omega
-  | loopContinue hs hn hΓ hΩ hvalid hlive hb hl =>
+  | loopContinue hs hn hΓ hΩ hlive hb hl =>
       cases hs
       obtain ⟨Γ', Ω', heq⟩ := break_block_result hb
       cases heq
-  | loopExit hs hn hΓ hΩ hvalid hlive hb hl =>
+  | loopExit hs hn hΓ hΩ hlive hb hl =>
       cases hs
       obtain ⟨Γ', Ω', heq⟩ := break_block_result hb
       rw [heq] at hl
@@ -300,40 +269,6 @@ private theorem loop_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | abort | nop | «return» | «break» | «continue» | assign | free | switchBranch
   | switchFallback | matchCons | matchAdt | callOutOfFuel | callBodyReturn
   | callBodyStop => simp_all only [reduceCtorEq]
-
-theorem no_simulating_evaluation (n : Nat) :
-    ¬ ∃ out, EvalStmt BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty
-      ⟨[]⟩ (n + 1) (.loop [.break 0]) out ∧
-      Outcome.Sim BC.DeclCtx.empty TyVarCtx.empty
-        {.state .unit frozenDeadContext ⟨[]⟩} out := by
-  rintro ⟨out, heval, hsim⟩
-  obtain ⟨Γ', Ω', rfl⟩ := loop_result heval
-  obtain ⟨hinv, hacyc, hmem⟩ := hsim
-  have heq : BC.Outcome.state .unit Γ' Ω'.toBC =
-      .state .unit frozenDeadContext ⟨[]⟩ := hmem
-  have hΓ := (BC.Outcome.state.inj heq).2.1
-  subst Γ'
-  exact target_not_wellFormed hinv.core.wellFormedAndLive.lftWf
-
-/-- The historical finite, empty-source missing-guard regression, including
-    both global declaration assumptions. It does not refute current StmtSim. -/
-theorem statement_counterexample (n : Nat) :
-    BC.DeclCtx.empty.WellFormed ∧
-    (∀ f f_d, BC.DeclCtx.empty.HasFunDecl f f_d →
-      f_d.BorrowChecks BC.DeclCtx.empty) ∧
-    Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty [] ⟨[]⟩ ∧
-    (Env.mk []).BorrowDepAcyclic ∧
-    frozenDeadContext.WellFormed ∧
-    BC.Env.AllValidLifetimes frozenDeadContext ⟨[]⟩ ∧
-    UnguardedLoop BC.DeclCtx.empty TyVarCtx.empty.toBC BC.LftCtx.empty ⟨[]⟩
-      (.loop [.break 0]) {.state .unit frozenDeadContext ⟨[]⟩} ∧
-    ¬ UnguardedLoopSim BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty (n + 1)
-      ⟨[]⟩ (.loop [.break 0]) := by
-  refine ⟨empty_decls_wellFormed, empty_borrowChecks, source_invariant,
-    source_acyclic, target_bc_wellFormed, empty_target_valid, bc_evaluation, ?_⟩
-  intro h
-  exact no_simulating_evaluation n
-    (h source_invariant source_acyclic _ bc_evaluation)
 
 /-! The environment-validity omission is independent: here both contexts are
 fully well formed, but ordinary subtyping introduces a named dead lifetime. -/
@@ -376,7 +311,6 @@ theorem literal_source_invariant :
         loanUnique := ?_
         borrowUnique := ?_
         sbToSl := ?_
-        lftWf := hwf.lftWf
         allLive := ?_ }
     · intro p hp
       have heq : p = (⟨.named "x", .lit .bool⟩, .lit (.bool false)) := by
@@ -482,8 +416,8 @@ theorem invalid_future_no_simulating_evaluation (n : Nat) :
 theorem invalid_future_statement_counterexample (n : Nat) :
     BC.DeclCtx.empty.WellFormed ∧
     (∀ f f_d, BC.DeclCtx.empty.HasFunDecl f f_d →
-      f_d.BorrowChecks BC.DeclCtx.empty) ∧
-    LftCtxWellFormed BC.LftCtx.empty ∧
+      ∀ hwf : f_d.WellFormed BC.DeclCtx.empty,
+        f_d.BorrowChecks BC.DeclCtx.empty hwf) ∧
     Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty [] literalSource ∧
     literalSource.BorrowDepAcyclic ∧
     UnguardedLoop BC.DeclCtx.empty TyVarCtx.empty.toBC BC.LftCtx.empty literalSource.toBC
@@ -491,7 +425,7 @@ theorem invalid_future_statement_counterexample (n : Nat) :
     ¬ UnguardedLoopSim BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty (n + 1)
       literalSource (.loop [.break 0]) := by
   refine ⟨empty_decls_wellFormed, empty_borrowChecks,
-    source_invariant.core.wellFormedAndLive.lftWf, literal_source_invariant,
+    literal_source_invariant,
     literal_source_acyclic, invalid_future_evaluation, ?_⟩
   intro h
   exact invalid_future_no_simulating_evaluation n

@@ -1786,7 +1786,7 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
 
 /-- A dissolve creates no shared borrow, so it cannot create a *hard* one. -/
 theorem Env.dissolve_noHardShrBorrow
-    {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
+    {Γ' : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
     {ℓ₀ : LoanId} {β_b α_l : Option Lifetime}
     {τ_p τ_c : BC.Value} {v_c v_f : Value}
     (hborrow : EnvRead Ω π_b
@@ -1797,8 +1797,8 @@ theorem Env.dissolve_noHardShrBorrow
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis_l then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ v_c v_f)
-    (hnosb : Ω.NoHardShrBorrow Alpha) :
-    Ω₂.NoHardShrBorrow Alpha := by
+    (hnosb : Ω.NoHardShrBorrow Γ') :
+    Ω₂.NoHardShrBorrow Γ' := by
   intro π ℓ P γ₀ σ₀ γ σ hread
   obtain ⟨π₀, δ, θ, hsource, _, _, _⟩ :=
     Env.dissolve_shrBorrowOrigin hborrow hwrite_b hwrite_l hlinks hread

@@ -161,7 +161,7 @@
 
 #let tyvartobc(delta) = $#delta _"BC"$
 
-/// Dead lifetime: α†
+/// Optional-lifetime deadness notation: dead(α?)
 #let ldead(lifetime) = $#kw("dead") (#lifetime)$
 
 /// Kill an optional lifetime or a set of lifetimes in a lifetime context.
@@ -491,15 +491,15 @@
 /// no_constraint_for(α, Γ): no constraint about α in Γ
 #let pno_constraint(l, gamma) = $#box[#raw("no_constraint")$(#l, #gamma)$]$
 
-/// is_borrow_for(A, τ): τ is a borrow whose lifetime is in the set A
-#let pisborrowfor(a, t) = $#box[#raw("is_borrow_for")$(#a, #t)$]$
+/// is_borrow_for(Γ, τ): τ is a borrow whose lifetime is dead in Γ
+#let pisborrowfor(gamma, t) = $#box[#raw("is_borrow_for")$(#gamma, #t)$]$
 
-/// adt_lft_pending(A, α⃗?): at least one of the lifetime arguments an ADT is applied
+/// adt_lft_pending(Γ, α⃗?): at least one of the lifetime arguments an ADT is applied
 /// to has to end. Shared guard of adt_lft_ok and of the forgettability conjunct of
 /// the endable predicate.
-#let padtlftpending(a, l) = $#box[#raw("adt_lft_pending")$(#a, #l)$]$
+#let padtlftpending(gamma, l) = $#box[#raw("adt_lft_pending")$(#gamma, #l)$]$
 
-/// adt_lft_ok(𝒟, Γ, A, T⟨α⃗?, τ⃗⟩): ending the ADT lifetime arguments that belong to A
+/// adt_lft_ok(𝒟, Γ, A, T⟨α⃗?, τ⃗⟩): ending the ADT arguments dead after killing A
 /// is compatible with the lifetime constraints declared by the ADT.
 #let padtlftok(dctx, gamma, a, adt, l, t) = $#box[#raw("adt_lft_ok")$(#dctx, #gamma, #a, #tadt(adt, l, t))$]$
 
@@ -507,18 +507,15 @@
 /// lifetime constraint declared by T, read at the instantiated arguments.
 #let padtlftforgettable(dctx, gamma, adt, l) = $#box[#raw("adt_lft_forgettable")$(#dctx, #gamma, #adt, #l)$]$
 
-/// is_endable_lft_group(Γ, A): A is a self-contained group of lifetimes to end
-#let pisendlftgroup(gamma, a) = $#box[#raw("is_endable_lft_group")$(#gamma, #a)$]$
-
-/// well_formed_lft_ctx(Γ): every stored constraint relates live lifetimes
-#let pwellformedlftctx(gamma) = $#box[#raw("well_formed_lft_ctx")$(#gamma)$]$
+/// endable_lifetime_ctx(Γ, A): killing the seeds A leaves every frozen lifetime live
+#let pendablelifetimectx(gamma, a) = $#box[#raw("endable_lifetime_ctx")$(#gamma, #a)$]$
 
 /// well_formed(𝒟, Δ, τ): mutable-borrow promises and currents are recursively
 /// compatible, ADTs and constructors have their declared layout, and every type
 /// variable is bound by Δ
 #let pwellformed(dctx, dvarctx, x) = $#box[#raw("well_formed")$(#dctx, #dvarctx, #x)$]$
 
-/// endable(𝒟, Δ, Γ, A, Ω): every borrow for a lifetime of A can be ended
+/// endable(𝒟, Δ, Γ, A, Ω): every borrow dead after killing A can be ended
 #let pendable(dctx, delta, gamma, a, omega) = $#box[#raw("endable")$(#dctx, #delta, #gamma, #a, #omega)$]$
 
 /// strong_endable(𝒟, Δ, Γ, A, p, τ): polarity-sensitive strong endability
@@ -536,14 +533,14 @@
 #let polneg = $-$
 #let polflip(p) = $overline(#p)$
 
-/// dead(A): the set {α† | α ∈ A}
+/// dead(A): lifetime-ending marker for the concrete seed set A
 #let ldeadset(a) = $#ldead($#a$)$
 
-/// 𝒟, A† ⊢ x ≃ x': end the lifetimes of A in a type, value, or environment.
+/// 𝒟, Γ ⊢ x ≃ x': end lifetimes dead in the supplied target context Γ.
 /// The declaration context is needed by the compatibility premise of the
 /// Bottom rules, which may replace a bottom annotation by any compatible type.
-#let jend(dctx, a, x, x2) = $#dctx, #ldeadset(a) tack.r #x tilde.eq #x2$
-#let jstrongend(dctx, a, x, x2) = $#dctx, #ldeadset(a) tack.r #x tilde.eq_"s" #x2$
+#let jend(dctx, gamma, x, x2) = $#dctx, #gamma tack.r #x tilde.eq #x2$
+#let jstrongend(dctx, gamma, x, x2) = $#dctx, #gamma tack.r #x tilde.eq_"s" #x2$
 
 /// Subtyping on environments: 𝒟, Δ, Γ ⊢ Ω ≤ Ω'
 #let jsubenv(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega <= #omega2$
@@ -673,7 +670,8 @@
 
 #let loansOf(v) = $#kw("loans_of") \(#v\)$
 
-#let pnolft(a, x) = $#kw("no_lifetime_for") (#a, #x)$
+/// No non-empty runtime lifetime is dead in the supplied target context Γ.
+#let pnolft(gamma, x) = $#kw("no_lifetime_for") (#gamma, #x)$
 
 /// every cyclic borrow/loan pair has been dissolved
 #let pclosedcycles(x) = $#kw("closed_cycles") (#x)$
@@ -730,8 +728,8 @@
 
 #let lremoveconstraint(g, c) = $#g without {#c}$
 
-#let lkillset(g, a) = $#g without #a$
-#let lend(g, a) = $#lkill(g, a) without {alpha <= beta | alpha in #a or beta in #a}$
+#let lkillset(g, a) = lkill(g, a)
+#let lend(g, a) = lkill(g, a)
 
 #let pnosurvivingouter(a, o) = $#kw("no_surviving_outer")\(#a, #o\)$
 
@@ -786,7 +784,7 @@
 
 #let sassign(p, rv) = $#p := #rv$
 
-#let lkillopt(g, a) = $#g without #a$
+#let lkillopt(g, a) = lkill(g, a)
 
 #let elookup(o, i) = $#o\[#i\]$
 
@@ -811,8 +809,6 @@
 
 #let jsubtype(dctx, delta, g, alpha, a, b) = $#dctx, #delta, #g, #alpha tack.r #a <= #b$
 #let jequiv(dctx, delta, g, a, b) = $#dctx, #delta, #g tack.r #a tequiv #b$
-
-#let jlftmem(a, alpha) = $#a in #alpha$
 
 #let lltrue = kw("true")
 
@@ -848,7 +844,8 @@
 
 #let pending_has_type(dctx, delta, gamma, alpha, v, tau) = $#kw("EndingHasType")\(#dctx, #delta, #gamma, #alpha, #v, #tau\)$
 
-#let jreorgend(dctx, delta, gamma, a, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.triple^(#ldeadset(a)) #omega2$
+/// Runtime cleanup checks all premises in the supplied target context Γ.
+#let jreorgend(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.triple_#kw("end") #omega2$
 
 #let pendablev(dctx, delta, gamma, a, v) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #a, #v)$
 
@@ -945,9 +942,6 @@
 /// Written as a predicate rather than a turnstile precisely because it is
 /// *not* liveness: the empty lifetime is valid but not live.
 #let plftvalid(g, a) = $#kw("lft_valid") (#g, #a)$
-
-/// Valid lifetime context: frozen lifetimes are live and liveness is upward closed.
-#let plftctxvalid(g) = $#kw("valid_ctx") (#g)$
 
 /// Every lifetime occurring in a type (or an LLBCα value, or an environment)
 /// is *valid* under Γ — i.e. empty or live: Γ ⊢ τ. Note this is validity, not

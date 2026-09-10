@@ -116,7 +116,6 @@ theorem Value.WellFormed.deadMutBorrow_lifetime_eq_none {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool}
     {α : Option Lifetime} {τ_p τ_c : BC.Value}
     {v : Option Value}
-    (hΓ : LftCtxWellFormed Γ)
     (hwf : (Value.deadMutBorrow α τ_p τ_c v).WellFormed D Δ Γ Α allowDead)
     (hal : Value.AllValidLifetimes Γ
       (.deadMutBorrow α τ_p τ_c v)) :
@@ -126,15 +125,14 @@ theorem Value.WellFormed.deadMutBorrow_lifetime_eq_none {Δ : TyVarCtx}
   | some α =>
       cases v with
       | none =>
-          exact (hΓ.not_live_of_dead hwf.2.1 hal.1).elim
+          exact (hwf.2.1.not_live hal.1).elim
       | some v =>
-          exact (hΓ.not_live_of_dead hwf.2.1 hal.1).elim
+          exact (hwf.2.1.not_live hal.1).elim
 
 theorem Value.WellFormed.deadShrBorrow_lifetime_eq_none {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool}
     {α : Option Lifetime} {τ : BC.Value}
     {v : Option Value}
-    (hΓ : LftCtxWellFormed Γ)
     (hwf : (Value.deadShrBorrow α τ v).WellFormed D Δ Γ Α allowDead)
     (hal : Value.AllValidLifetimes Γ (.deadShrBorrow α τ v)) :
     α = none := by
@@ -143,9 +141,9 @@ theorem Value.WellFormed.deadShrBorrow_lifetime_eq_none {Δ : TyVarCtx}
   | some α =>
       cases v with
       | none =>
-          exact (hΓ.not_live_of_dead hwf.1 hal.1).elim
+          exact (hwf.1.not_live hal.1).elim
       | some v =>
-          exact (hΓ.not_live_of_dead hwf.1 hal.1).elim
+          exact (hwf.1.not_live hal.1).elim
 
 /-- The enclosing-shared-loan index the well-formedness descent reaches at the
     end of the path `P`, started from the ambient index `Α` at `v`.
@@ -1830,7 +1828,7 @@ private theorem Values.MutLoansLive.pointwise {Γ : LftCtx} :
 
 /-- LLBCα subtyping preserves liveness of every concrete mutable loan. -/
 private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
-    (hΓ : LftCtxWellFormed Γ) {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (h : v.MutLoansLive Γ) (hsub : Subtype D Δ Γ Α Λ v v') :
     v'.MutLoansLive Γ := by
   revert h
@@ -1881,7 +1879,7 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
       hv hv' hα hprefix hseq hdead h
     subst v
     subst v'
-    exact hΓ.2 α β h hα
+    exact hα.live h
   case cyclicMutLoan =>
     intros
     subst_vars

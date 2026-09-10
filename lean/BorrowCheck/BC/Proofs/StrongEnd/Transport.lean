@@ -18,10 +18,12 @@ public import BorrowCheck.BC.Proofs.StrongEnd.SubstDecl
 
 namespace BorrowCheck.BC
 
+attribute [local simp] LftLiveNonempty.not_dead
+
 private theorem Value.EndLifetimes.compat (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Alpha : Finset Lifetime} {τ τ₀ τ₁ : Value} (hw : τ.WellFormed D Δ)
-    (h₀ : τ.EndLifetimes D Alpha τ₀)
-    (h₁ : τ.EndLifetimes D Alpha τ₁) :
+    {Ξ : LftCtx} {τ τ₀ τ₁ : Value} (hw : τ.WellFormed D Δ)
+    (h₀ : τ.EndLifetimes D Ξ τ₀)
+    (h₁ : τ.EndLifetimes D Ξ τ₁) :
     Compat D τ₀ τ₁ :=
   Compat.trans ((h₀.wellFormed_compat hD (Δ := Δ)).2 hw).symm
     ((h₁.wellFormed_compat hD (Δ := Δ)).2 hw)
@@ -57,9 +59,9 @@ private theorem tupleComponent_size_lt {as : List Value}
     constructor application whose fields match its declaration. -/
 theorem Value.EndLifetimes.related {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx}
-    {Alpha : Finset Lifetime} {τ τ₀ : Value}
-    (h₀ : τ.EndLifetimes D Alpha τ₀) :
-    τ.WellFormed D Δ → ∀ {τ₁ : Value}, τ.EndLifetimes D Alpha τ₁ →
+    {Ξ : LftCtx} {τ τ₀ : Value}
+    (h₀ : τ.EndLifetimes D Ξ τ₀) :
+    τ.WellFormed D Δ → ∀ {τ₁ : Value}, τ.EndLifetimes D Ξ τ₁ →
       Subtype D Δ Γ ∅ τ₀ τ₁ ∧ Subtype D Δ Γ ∅ τ₁ τ₀ ∧
       SharedSubtype D Δ Γ τ₀ τ₁ ∧ SharedSubtype D Δ Γ τ₁ τ₀ := by
   induction h₀ with
@@ -233,16 +235,16 @@ application whose fields match its declaration. **Do not use
 
 theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ Γ' : LftCtx}
-    {Alpha : Finset Lifetime} (hctx : EndCtx Γ Γ' Alpha)
+    {Ξ : LftCtx} (hctx : EndCtx Γ Γ' Ξ)
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : SharedSubtype D Δ Γ τ₀ τ₁)
     (hw : τ₀.WellFormed D Δ)
-    (h₀ : τ₀.EndLifetimes D Alpha τ'₀)
-    (h₁ : τ₁.EndLifetimes D Alpha τ'₁) :
+    (h₀ : τ₀.EndLifetimes D Ξ τ'₀)
+    (h₁ : τ₁.EndLifetimes D Ξ τ'₁) :
     SharedSubtype D Δ Γ' τ'₀ τ'₁ := by
   induction h using SharedSubtype.rec
     (motive_2 := fun Γ p τ τ' _ =>
-      ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Alpha → τ.WellFormed D Δ →
-        τ.EndLifetimes D Alpha σ₀ → τ'.EndLifetimes D Alpha σ₁ →
+      ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Ξ → τ.WellFormed D Δ →
+        τ.EndLifetimes D Ξ σ₀ → τ'.EndLifetimes D Ξ σ₁ →
         SharedSubtypeV D Δ Γ' p σ₀ σ₁)
     generalizing Γ' τ'₀ τ'₁ with
   | refl heq =>
@@ -385,7 +387,7 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
       apply SharedSubtype.mutLoanRight
       · rfl
       · rfl
-      · by_cases hm : LftMem α Alpha
+      · by_cases hm : LftDead Ξ α
         · have hkill := hctx.kill α
           simp [endLifetime, hm] at hkill
           simpa [endLifetime, hm] using ih hkill hw h₀ hb
@@ -509,10 +511,10 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
 /-- Every value has *some* ending: `Value.EndLifetimes` is total. This is what
     lets `Subtype-Forgettable` pick an ending for the intermediate type it
     quantifies over. -/
-private theorem Values.exists_endLifetimes {D : DeclCtx} (Alpha : Finset Lifetime) :
-    ∀ (τs : List Value), (∀ τ ∈ τs, ∃ τ', Value.EndLifetimes D Alpha τ τ') →
+private theorem Values.exists_endLifetimes {D : DeclCtx} (Ξ : LftCtx) :
+    ∀ (τs : List Value), (∀ τ ∈ τs, ∃ τ', Value.EndLifetimes D Ξ τ τ') →
       ∃ τs' : List Value, ∃ _hlen : τs.length = τs'.length,
-        ∀ i (hi : i < τs.length), Value.EndLifetimes D Alpha τs[i] τs'[i] := by
+        ∀ i (hi : i < τs.length), Value.EndLifetimes D Ξ τs[i] τs'[i] := by
   intro τs
   induction τs with
   | nil => intro _; exact ⟨[], rfl, fun i hi => absurd hi (by simp)⟩
@@ -527,44 +529,44 @@ private theorem Values.exists_endLifetimes {D : DeclCtx} (Alpha : Finset Lifetim
       | succ i =>
           simpa only [List.getElem_cons_succ] using hends i (by simpa using hi)
 
-private theorem Value.exists_endLifetimes {D : DeclCtx} (Alpha : Finset Lifetime) :
-    ∀ τ : Value, ∃ τ', Value.EndLifetimes D Alpha τ τ' := by
+private theorem Value.exists_endLifetimes {D : DeclCtx} (Ξ : LftCtx) :
+    ∀ τ : Value, ∃ τ', Value.EndLifetimes D Ξ τ τ' := by
   intro τ
   induction τ using Value.induct with
   | lit l => exact ⟨.lit l, .lit rfl rfl⟩
   | var name => exact ⟨.var name, .var rfl rfl⟩
   | tuple τs ihs =>
-      obtain ⟨τs', hlen, hends⟩ := Values.exists_endLifetimes Alpha τs ihs
+      obtain ⟨τs', hlen, hends⟩ := Values.exists_endLifetimes Ξ τs ihs
       exact ⟨.tuple τs', .tuple rfl rfl hlen hends⟩
   | mutBorrow α τ_p τ_c ihp ihc =>
       obtain ⟨p', hp⟩ := ihp
       obtain ⟨c', hc⟩ := ihc
-      by_cases hm : LftMem α Alpha
+      by_cases hm : LftDead Ξ α
       · exact ⟨.mutBorrow none p' c', .mutBorrowDead rfl rfl hm hp hc⟩
-      · exact ⟨.mutBorrow α p' c', .mutBorrowLive rfl rfl hm hp hc⟩
+      · exact ⟨.mutBorrow α p' c', .mutBorrowLive rfl rfl (LftLiveNonempty.of_not_dead hm) hp hc⟩
   | shrBorrow α τ₀ ih =>
       obtain ⟨τ', h⟩ := ih
-      by_cases hm : LftMem α Alpha
+      by_cases hm : LftDead Ξ α
       · exact ⟨.shrBorrow none τ', .shrBorrowDead rfl rfl hm h⟩
-      · exact ⟨.shrBorrow α τ', .shrBorrowLive rfl rfl hm h⟩
+      · exact ⟨.shrBorrow α τ', .shrBorrowLive rfl rfl (LftLiveNonempty.of_not_dead hm) h⟩
   | mutLoan α τ₀ ih =>
       obtain ⟨τ', h⟩ := ih
-      by_cases hm : LftMem α Alpha
+      by_cases hm : LftDead Ξ α
       · exact ⟨.mutLoan none τ', .mutLoanDead rfl rfl hm h⟩
-      · exact ⟨.mutLoan α τ', .mutLoanLive rfl rfl hm h⟩
+      · exact ⟨.mutLoan α τ', .mutLoanLive rfl rfl (LftLiveNonempty.of_not_dead hm) h⟩
   | shrLoan α τ₀ ih =>
       obtain ⟨τ', h⟩ := ih
-      by_cases hm : LftMem α Alpha
+      by_cases hm : LftDead Ξ α
       · exact ⟨.shrLoan none τ', .shrLoanDead rfl rfl hm h⟩
-      · exact ⟨.shrLoan α τ', .shrLoanLive rfl rfl hm h⟩
+      · exact ⟨.shrLoan α τ', .shrLoanLive rfl rfl (LftLiveNonempty.of_not_dead hm) h⟩
   | box τ₀ ih => obtain ⟨τ', h⟩ := ih; exact ⟨.box τ', .box rfl rfl h⟩
   | adt T αs τs ihs =>
-      obtain ⟨τs', hlen, hends⟩ := Values.exists_endLifetimes Alpha τs ihs
-      exact ⟨.adt T (endLftArgs Alpha αs) τs', .adt rfl rfl hlen hends⟩
+      obtain ⟨τs', hlen, hends⟩ := Values.exists_endLifetimes Ξ τs ihs
+      exact ⟨.adt T (endLftArgs Ξ αs) τs', .adt rfl rfl hlen hends⟩
   | cons T n αs τs υs ihτ ihυ =>
-      obtain ⟨τs', hlenτ, hendsτ⟩ := Values.exists_endLifetimes Alpha τs ihτ
-      obtain ⟨υs', hlenυ, hendsυ⟩ := Values.exists_endLifetimes Alpha υs ihυ
-      exact ⟨.cons T n (endLftArgs Alpha αs) τs' υs',
+      obtain ⟨τs', hlenτ, hendsτ⟩ := Values.exists_endLifetimes Ξ τs ihτ
+      obtain ⟨υs', hlenυ, hendsυ⟩ := Values.exists_endLifetimes Ξ υs ihυ
+      exact ⟨.cons T n (endLftArgs Ξ αs) τs' υs',
         .cons rfl rfl hlenτ hendsτ hlenυ hendsυ⟩
   | bot τ₀ _ => exact ⟨.bot τ₀, .bot rfl rfl (.refl rfl)⟩
 
@@ -594,28 +596,28 @@ private theorem Value.exists_endLifetimes {D : DeclCtx} (Alpha : Finset Lifetime
       number of binders `induction` introduces varies by alternative. -/
 private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx}
-    {Alpha : Finset Lifetime} {Γ : LftCtx} {Α : LftSet} {τ₀ τ₁ : Value}
+    {Ξ : LftCtx} {Γ : LftCtx} {Α : LftSet} {τ₀ τ₁ : Value}
     (h : Subtype D Δ Γ Α τ₀ τ₁) :
-    ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Alpha →
+    ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Ξ →
       τ₀.WellFormed D Δ →
-      τ₀.EndLifetimes D Alpha σ₀ → τ₁.EndLifetimes D Alpha σ₁ →
-      Subtype D Δ Γ' (Α.image (endLifetime Alpha)) σ₀ σ₁ := by
+      τ₀.EndLifetimes D Ξ σ₀ → τ₁.EndLifetimes D Ξ σ₁ →
+      Subtype D Δ Γ' (Α.image (endLifetime Ξ)) σ₀ σ₁ := by
   refine Subtype.rec (t := h)
     (motive_1 := fun Γ Α τ₀ τ₁ _ =>
-      ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Alpha →
+      ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Ξ →
         τ₀.WellFormed D Δ →
-        τ₀.EndLifetimes D Alpha σ₀ → τ₁.EndLifetimes D Alpha σ₁ →
-        Subtype D Δ Γ' (Α.image (endLifetime Alpha)) σ₀ σ₁)
+        τ₀.EndLifetimes D Ξ σ₀ → τ₁.EndLifetimes D Ξ σ₁ →
+        Subtype D Δ Γ' (Α.image (endLifetime Ξ)) σ₀ σ₁)
     (motive_2 := fun Γ p τ τ' _ =>
-      ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Alpha →
+      ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Ξ →
         τ.WellFormed D Δ →
-        τ.EndLifetimes D Alpha σ₀ → τ'.EndLifetimes D Alpha σ₁ →
+        τ.EndLifetimes D Ξ σ₀ → τ'.EndLifetimes D Ξ σ₁ →
         SubtypeV D Δ Γ' p σ₀ σ₁)
     (motive_3 := fun Γ Α inside τ _ =>
-      ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Alpha →
+      ∀ {Γ' : LftCtx} {σ₀ σ₁ : Value}, EndCtx Γ Γ' Ξ →
         τ.WellFormed D Δ →
-        τ.EndLifetimes D Alpha σ₀ → σ₀ = σ₁ →
-        Forgettable D Δ Γ' (Α.image (endLifetime Alpha)) inside σ₁)
+        τ.EndLifetimes D Ξ σ₀ → σ₀ = σ₁ →
+        Forgettable D Δ Γ' (Α.image (endLifetime Ξ)) inside σ₁)
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight
     ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
@@ -625,7 +627,7 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
       /- The middle value of a `Subtype-Trans` step needs an ending of its own:
          `Value.EndLifetimes` is total, so one can simply be picked. -/
       intro _ _ _ _ _ hs₀ _ ih₀ ih₁ _ _ _ hctx hw h₀ h₂
-      obtain ⟨σ₁, h₁⟩ := Value.exists_endLifetimes (D := D) Alpha _
+      obtain ⟨σ₁, h₁⟩ := Value.exists_endLifetimes (D := D) Ξ _
       exact .transRule (ih₀ hctx hw h₀ h₁)
         (ih₁ hctx ((hs₀.wellFormed_iff hD).mp hw) h₁ h₂)
   case refl =>
@@ -1009,7 +1011,7 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
       rcases hallow with hins | hdead | ⟨γ, hγ, hle⟩
       · exact Or.inl hins
       · exact Or.inr (Or.inl (hctx.lftDead hdead))
-      · exact Or.inr (Or.inr ⟨endLifetime Alpha γ,
+      · exact Or.inr (Or.inr ⟨endLifetime Ξ γ,
           Finset.mem_image_of_mem _ hγ, hctx.lftLe hle⟩)
   case adt_1 =>
       intros
@@ -1080,28 +1082,28 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
 /-- The transport of subtyping across `Value.EndLifetimes`, at an arbitrary
     enclosing shared-loan index.
 
-    `Subtype.endTransport` lands at `Α.image (endLifetime Alpha)`; the premise
+    `Subtype.endTransport` lands at `Α.image (endLifetime Ξ)`; the premise
     `hΑ` says the ending map is the identity on `Α`, which is exactly the case
     when no lifetime of `Α` is being ended — the situation of the terminal phase
     of `Reorg-EndLifetimes`, where the values involved satisfy
-    `Value.noLifetimeFor Alpha`. -/
+    `Value.noLifetimeFor Ξ`. -/
 theorem Subtype.endLifetimesCtx_alpha {D : DeclCtx} (hD : D.WellFormed)
-    {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Alpha : Finset Lifetime} {Α : LftSet}
-    (hctx : EndCtx Γ Γ' Alpha)
-    (hΑ : ∀ β ∈ Α, endLifetime Alpha β = β)
+    {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ξ : LftCtx} {Α : LftSet}
+    (hctx : EndCtx Γ Γ' Ξ)
+    (hΑ : ∀ β ∈ Α, endLifetime Ξ β = β)
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Subtype D Δ Γ Α τ₀ τ₁) (hw : τ₀.WellFormed D Δ)
-    (h₀ : τ₀.EndLifetimes D Alpha τ'₀)
-    (h₁ : τ₁.EndLifetimes D Alpha τ'₁) :
+    (h₀ : τ₀.EndLifetimes D Ξ τ'₀)
+    (h₁ : τ₁.EndLifetimes D Ξ τ'₁) :
     Subtype D Δ Γ' Α τ'₀ τ'₁ := by
   have h' : _ := h.endTransport hD hctx hw h₀ h₁
   rwa [Finset.image_congr (g := id) (fun x hx => hΑ x hx), Finset.image_id] at h'
 
 theorem Subtype.endLifetimesCtx {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ Γ' : LftCtx} {Alpha : Finset Lifetime}
-    (hctx : EndCtx Γ Γ' Alpha)
+    {Γ Γ' : LftCtx} {Ξ : LftCtx}
+    (hctx : EndCtx Γ Γ' Ξ)
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Subtype D Δ Γ ∅ τ₀ τ₁) (hw : τ₀.WellFormed D Δ)
-    (h₀ : τ₀.EndLifetimes D Alpha τ'₀)
-    (h₁ : τ₁.EndLifetimes D Alpha τ'₁) :
+    (h₀ : τ₀.EndLifetimes D Ξ τ'₀)
+    (h₁ : τ₁.EndLifetimes D Ξ τ'₁) :
     Subtype D Δ Γ' ∅ τ'₀ τ'₁ :=
   Subtype.endLifetimesCtx_alpha hD hctx (fun _ hx => absurd hx (by simp)) h hw
     h₀ h₁
@@ -1117,19 +1119,19 @@ theorem Subtype.endLifetimesCtx {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx
     `-MutableBorrow-Endable` are discharged by `Subtype.endTransport`, so the
     two `Subtype` motives stay trivial. -/
 private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {Alpha : Finset Lifetime} {Α : LftSet}
+    {Γ : LftCtx} {Ξ : LftCtx} {Α : LftSet}
     {inside : Bool} {τ : Value}
     (hforget : Forgettable D Δ Γ Α inside τ) :
-    ∀ {Γ' : LftCtx} {τ' : Value}, EndCtx Γ Γ' Alpha → τ.WellFormed D Δ →
-      τ.EndLifetimes D Alpha τ' →
-      Forgettable D Δ Γ' (Α.image (endLifetime Alpha)) inside τ' := by
+    ∀ {Γ' : LftCtx} {τ' : Value}, EndCtx Γ Γ' Ξ → τ.WellFormed D Δ →
+      τ.EndLifetimes D Ξ τ' →
+      Forgettable D Δ Γ' (Α.image (endLifetime Ξ)) inside τ' := by
   refine Forgettable.rec (t := hforget)
     (motive_1 := fun _ _ _ _ _ => True)
     (motive_2 := fun _ _ _ _ _ => True)
     (motive_3 := fun Γ Α inside τ _ =>
-      ∀ {Γ' : LftCtx} {τ' : Value}, EndCtx Γ Γ' Alpha → τ.WellFormed D Δ →
-        τ.EndLifetimes D Alpha τ' →
-        Forgettable D Δ Γ' (Α.image (endLifetime Alpha)) inside τ')
+      ∀ {Γ' : LftCtx} {τ' : Value}, EndCtx Γ Γ' Ξ → τ.WellFormed D Δ →
+        τ.EndLifetimes D Ξ τ' →
+        Forgettable D Δ Γ' (Α.image (endLifetime Ξ)) inside τ')
     ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
@@ -1202,7 +1204,7 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       rcases hallow with hins | hdead | ⟨γ, hγ, hle⟩
       · exact Or.inl hins
       · exact Or.inr (Or.inl (hctx.lftDead hdead))
-      · exact Or.inr (Or.inr ⟨endLifetime Alpha γ,
+      · exact Or.inr (Or.inr ⟨endLifetime Ξ γ,
           Finset.mem_image_of_mem _ hγ, hctx.lftLe hle⟩)
   case fAdt =>
       intros; rename_i hv hd hlenα hlenτ hforget hCinside hlft _ ih _ _ hctx hw hend
@@ -1263,63 +1265,59 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
 
 /-- The forgettable half of `Subtype.endLifetimesCtx_alpha`. -/
 theorem Forgettable.endLifetimesCtx_alpha {D : DeclCtx} (hD : D.WellFormed)
-    {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Alpha : Finset Lifetime} {Α : LftSet}
-    (hctx : EndCtx Γ Γ' Alpha)
-    (hΑ : ∀ β ∈ Α, endLifetime Alpha β = β)
+    {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ξ : LftCtx} {Α : LftSet}
+    (hctx : EndCtx Γ Γ' Ξ)
+    (hΑ : ∀ β ∈ Α, endLifetime Ξ β = β)
     {inside : Bool} {τ τ' : Value}
     (h : Forgettable D Δ Γ Α inside τ) (hw : τ.WellFormed D Δ)
-    (hend : τ.EndLifetimes D Alpha τ') :
+    (hend : τ.EndLifetimes D Ξ τ') :
     Forgettable D Δ Γ' Α inside τ' := by
   have h' : _ := endForget hD h hctx hw hend
   rwa [Finset.image_congr (g := id) (fun x hx => hΑ x hx), Finset.image_id] at h'
 
 theorem Forgettable.endLifetimesCtx {D : DeclCtx} (hD : D.WellFormed)
-    {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Alpha : Finset Lifetime}
-    (hctx : EndCtx Γ Γ' Alpha)
+    {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ξ : LftCtx}
+    (hctx : EndCtx Γ Γ' Ξ)
     {inside : Bool} {τ τ' : Value}
     (h : Forgettable D Δ Γ ∅ inside τ) (hw : τ.WellFormed D Δ)
-    (hend : τ.EndLifetimes D Alpha τ') :
+    (hend : τ.EndLifetimes D Ξ τ') :
     Forgettable D Δ Γ' ∅ inside τ' :=
   Forgettable.endLifetimesCtx_alpha hD hctx (fun _ hx => absurd hx (by simp)) h
     hw hend
 
 theorem Subtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
-    (hgroup : IsEndableLftGroup Γ Alpha)
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : Subtype D Δ Γ ∅ τ₀ τ₁) (hw : τ₀.WellFormed D Δ)
-    (h₀ : τ₀.EndLifetimes D Alpha τ'₀)
-    (h₁ : τ₁.EndLifetimes D Alpha τ'₁) :
+    (h₀ : τ₀.EndLifetimes D (Γ.killSet Alpha) τ'₀)
+    (h₁ : τ₁.EndLifetimes D (Γ.killSet Alpha) τ'₁) :
     Subtype D Δ (Γ.killSet Alpha) ∅ τ'₀ τ'₁ :=
-  h.endLifetimesCtx hD (EndCtx.of_group hgroup) hw h₀ h₁
+  h.endLifetimesCtx hD (EndCtx.of_killSet Γ Alpha) hw h₀ h₁
 
 private theorem SharedSubtype.endLifetimes_killSet {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
-    (hgroup : IsEndableLftGroup Γ Alpha)
     {τ₀ τ₁ τ'₀ τ'₁ : Value} (h : SharedSubtype D Δ Γ τ₀ τ₁)
     (hw : τ₀.WellFormed D Δ)
-    (h₀ : τ₀.EndLifetimes D Alpha τ'₀)
-    (h₁ : τ₁.EndLifetimes D Alpha τ'₁) :
+    (h₀ : τ₀.EndLifetimes D (Γ.killSet Alpha) τ'₀)
+    (h₁ : τ₁.EndLifetimes D (Γ.killSet Alpha) τ'₁) :
     SharedSubtype D Δ (Γ.killSet Alpha) τ'₀ τ'₁ :=
-  h.endLifetimes hD (EndCtx.of_group hgroup) hw h₀ h₁
+  h.endLifetimes hD (EndCtx.of_killSet Γ Alpha) hw h₀ h₁
 
 private theorem Forgettable.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime}
-    (hgroup : IsEndableLftGroup Γ Alpha)
     {inside : Bool} {τ τ' : Value}
     (h : Forgettable D Δ Γ ∅ inside τ) (hw : τ.WellFormed D Δ)
-    (hend : τ.EndLifetimes D Alpha τ') :
+    (hend : τ.EndLifetimes D (Γ.killSet Alpha) τ') :
     Forgettable D Δ (Γ.killSet Alpha) ∅ inside τ' :=
-  h.endLifetimesCtx hD (EndCtx.of_group hgroup) hw hend
+  h.endLifetimesCtx hD (EndCtx.of_killSet Γ Alpha) hw hend
 
 private theorem Forgettable.endLifetimes_top {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx}
     {Alpha : Finset Lifetime}
-    (hgroup : IsEndableLftGroup Γ Alpha)
     {τ τ' : Value} (h : Forgettable D Δ Γ ∅ false τ) (hw : τ.WellFormed D Δ)
-    (hend : τ.EndLifetimes D Alpha τ') :
+    (hend : τ.EndLifetimes D (Γ.killSet Alpha) τ') :
     Forgettable D Δ (Γ.killSet Alpha) ∅ false τ' :=
-  h.endLifetimes hD hgroup hw hend
+  h.endLifetimes hD hw hend
 
 private def EndingSubtype (D : DeclCtx) (Δ : TyVarCtx) (polarity : Polarity)
     (Γ : LftCtx) (regular strong : Value) : Prop :=
@@ -1334,8 +1332,8 @@ private def EndingSharedSubtype (D : DeclCtx) (Δ : TyVarCtx) (polarity : Polari
   | .negative => SharedSubtype D Δ Γ strong regular
 
 private theorem Value.StrongEndLifetimes.shape
-    {Alpha : Finset Lifetime} {τ τ' : Value}
-    (h : τ.StrongEndLifetimes D Alpha τ') :
+    {Ξ : LftCtx} {τ τ' : Value}
+    (h : τ.StrongEndLifetimes D Ξ τ') :
     τ'.shape = τ.shape := by
   induction h with
   | lit hτ hτ' =>
@@ -1358,25 +1356,25 @@ private theorem Value.StrongEndLifetimes.shape
   | mutBorrowDead hτ hτ' _ hcompat =>
       subst_vars
       simpa only [Value.shape] using hcompat.toShape
-  | mutBorrowLive hτ hτ' _ _ _ _ ihp ihc =>
+  | mutBorrowLive hτ hτ' _ _ _ ihp ihc =>
       subst_vars
       simp only [Value.shape, ihp, ihc]
   | shrBorrowDead hτ hτ' _ hcompat =>
       subst_vars
       simpa only [Value.shape] using hcompat.toShape
-  | shrBorrowLive hτ hτ' _ _ _ ih =>
+  | shrBorrowLive hτ hτ' _ _ ih =>
       subst_vars
       simp only [Value.shape, ih]
   | mutLoanDead hτ hτ' _ _ ih =>
       subst_vars
       simpa only [Value.shape] using ih
-  | mutLoanLive hτ hτ' _ _ _ ih =>
+  | mutLoanLive hτ hτ' _ _ ih =>
       subst_vars
       simp only [Value.shape, ih]
   | shrLoanDead hτ hτ' _ _ ih =>
       subst_vars
       simpa only [Value.shape] using ih
-  | shrLoanLive hτ hτ' _ _ _ ih =>
+  | shrLoanLive hτ hτ' _ _ ih =>
       subst_vars
       simp only [Value.shape, ih]
   | bot hτ hτ' hcb =>
@@ -1399,13 +1397,13 @@ private theorem Value.StrongEndLifetimes.shape
         simpa only [List.getElem_map] using ihτ j (by simpa using hj')
 private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
     (hD : D.WellFormed) {Δ : TyVarCtx}
-    {Γ : LftCtx} {Alpha : Finset Lifetime}
+    {Ξ : LftCtx}
     {τ τ_e τ_s : Value}
-    (hend : τ.EndLifetimes D Alpha τ_e)
-    (hstrong : τ.StrongEndLifetimes D Alpha τ_s)
+    (hend : τ.EndLifetimes D Ξ τ_e)
+    (hstrong : τ.StrongEndLifetimes D Ξ τ_s)
     (polarity : Polarity)
     (hvalueWf : τ.WellFormed D Δ) :
-    EndingSharedSubtype D Δ polarity (Γ.endLifetimes Alpha) τ_e τ_s := by
+    EndingSharedSubtype D Δ polarity Ξ τ_e τ_s := by
   induction hstrong generalizing τ_e polarity with
   | lit hτ hτs =>
       subst hτ
@@ -1469,13 +1467,10 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       obtain ⟨τ_ep, τ_ec, hout, hp, hc⟩ :=
         Value.EndLifetimes.mutBorrow_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = none := by
-        rcases hdead with hnone | hmem
-        · subst_vars
-          simp [endLifetime, LftMem]
-        · simp [endLifetime, hmem]
+      have hα : endLifetime Ξ α = none := by
+        simp [endLifetime, hdead]
       have hend' :
-          Value.EndLifetimes D Alpha (.mutBorrow α τ_p τ_c)
+          Value.EndLifetimes D Ξ (.mutBorrow α τ_p τ_c)
             (.mutBorrow none τ_ep τ_ec) := by
         simpa [hout, hα] using hend
       rw [hα]
@@ -1486,7 +1481,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       · exact .bot rfl rfl hcompat'.symm
       · exact .mutBorrowDeadRight rfl LftDead.empty
           (Compat.bot rfl hcompat')
-  | mutBorrowLive hτ hτs hnone hmem hstrongp hstrongc ihp ihc =>
+  | mutBorrowLive hτ hτs hlive hstrongp hstrongc ihp ihc =>
       rename_i τ_p τ_c τ'_p τ'_c α
       subst hτ
       subst hτs
@@ -1494,8 +1489,8 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       obtain ⟨τ_ep, τ_ec, hout, hp, hc⟩ :=
         Value.EndLifetimes.mutBorrow_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = α := by
-        simp [endLifetime, hmem]
+      have hα : endLifetime Ξ α = α := by
+        simp [endLifetime, hlive.not_dead]
       rw [hα]
       have hpcompat : Compat D τ_ep τ'_p :=
         Compat.trans ((hp.wellFormed_compat hD (Δ := Δ)).2 hvalueWf.2.1).symm
@@ -1512,13 +1507,10 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrBorrow_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = none := by
-        rcases hdead with hnone | hmem
-        · subst_vars
-          simp [endLifetime, LftMem]
-        · simp [endLifetime, hmem]
+      have hα : endLifetime Ξ α = none := by
+        simp [endLifetime, hdead]
       have hend' :
-          Value.EndLifetimes D Alpha (.shrBorrow α τ)
+          Value.EndLifetimes D Ξ (.shrBorrow α τ)
             (.shrBorrow none τ_ei) := by
         simpa [hout, hα] using hend
       rw [hα]
@@ -1528,7 +1520,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       · exact .bot rfl rfl hcompat'.symm
       · exact .shrBorrowDeadRight rfl LftDead.empty
           (Compat.bot rfl hcompat')
-  | shrBorrowLive hτ hτs hnone hmem hstrong ih =>
+  | shrBorrowLive hτ hτs hlive hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
@@ -1536,8 +1528,8 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrBorrow_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = α := by
-        simp [endLifetime, hmem]
+      have hα : endLifetime Ξ α = α := by
+        simp [endLifetime, hlive.not_dead]
       rw [hα]
       cases polarity
       · exact .shrBorrow rfl rfl (LftLe.refl rfl)
@@ -1552,11 +1544,8 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.mutLoan_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = none := by
-        rcases hdead with hnone | hmem
-        · subst_vars
-          simp [endLifetime, LftMem]
-        · simp [endLifetime, hmem]
+      have hα : endLifetime Ξ α = none := by
+        simp [endLifetime, hdead]
       rw [hα]
       cases polarity
       · exact .mutLoanDeadLeft rfl rfl LftDead.empty
@@ -1564,7 +1553,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       · exact .mutLoanRight rfl rfl
           (by simpa [EndingSharedSubtype, LftCtx.kill] using
             ih hi .negative hvalueWf)
-  | mutLoanLive hτ hτs hnone hmem hstrong ih =>
+  | mutLoanLive hτ hτs hlive hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
@@ -1572,8 +1561,8 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.mutLoan_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = α := by
-        simp [endLifetime, hmem]
+      have hα : endLifetime Ξ α = α := by
+        simp [endLifetime, hlive.not_dead]
       rw [hα]
       cases polarity
       · exact .mutLoan rfl rfl (LftLe.refl rfl)
@@ -1588,16 +1577,13 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrLoan_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = none := by
-        rcases hdead with hnone | hmem
-        · subst_vars
-          simp [endLifetime, LftMem]
-        · simp [endLifetime, hmem]
+      have hα : endLifetime Ξ α = none := by
+        simp [endLifetime, hdead]
       rw [hα]
       cases polarity
       · exact .shrLoanLeft rfl rfl (ih hi .positive hvalueWf)
       · exact .shrLoanRight rfl rfl (ih hi .negative hvalueWf)
-  | shrLoanLive hτ hτs hnone hmem hstrong ih =>
+  | shrLoanLive hτ hτs hlive hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
@@ -1605,8 +1591,8 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrLoan_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = α := by
-        simp [endLifetime, hmem]
+      have hα : endLifetime Ξ α = α := by
+        simp [endLifetime, hlive.not_dead]
       rw [hα]
       cases polarity
       · exact .shrLoan rfl rfl (ih hi .positive hvalueWf)
@@ -1636,9 +1622,9 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       subst hout
       -- both sides carry the same (ended) lifetime arguments, so every
       -- `LftComp` premise holds by reflexivity
-      have hlft : ∀ (p : Variance) (i : Nat) (hi : i < (endLftArgs Alpha αs).length),
-          LftComp (Γ.endLifetimes Alpha) p
-            (endLftArgs Alpha αs)[i] (endLftArgs Alpha αs)[i] := by
+      have hlft : ∀ (p : Variance) (i : Nat) (hi : i < (endLftArgs Ξ αs).length),
+          LftComp Ξ p
+            (endLftArgs Ξ αs)[i] (endLftArgs Ξ αs)[i] := by
         intro p i hi
         cases p with
         | covariant => exact LftLe.refl rfl
@@ -1686,9 +1672,9 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       -- as in `(Shared)Subtype-Cons`, the arguments are handled by the ADT
       -- premise; we build it here from the per-argument hypotheses
       have hlft : ∀ (p : Variance) (i : Nat)
-          (hi : i < (endLftArgs Alpha αs).length),
-          LftComp (Γ.endLifetimes Alpha) p
-            (endLftArgs Alpha αs)[i] (endLftArgs Alpha αs)[i] := by
+          (hi : i < (endLftArgs Ξ αs).length),
+          LftComp Ξ p
+            (endLftArgs Ξ αs)[i] (endLftArgs Ξ αs)[i] := by
         intro p i hi
         cases p with
         | covariant => exact LftLe.refl rfl
@@ -1732,11 +1718,9 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
 private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
     (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime}
-    (hwf : Γ.WellFormed)
-    (hgroup : IsEndableLftGroup Γ Alpha)
     {τ τ_e τ_s : Value}
-    (hend : τ.EndLifetimes D Alpha τ_e)
-    (hstrong : τ.StrongEndLifetimes D Alpha τ_s)
+    (hend : τ.EndLifetimes D (Γ.killSet Alpha) τ_e)
+    (hstrong : τ.StrongEndLifetimes D (Γ.killSet Alpha) τ_s)
     (polarity : Polarity)
     (hvalueWf : τ.WellFormed D Δ)
     (hendable : τ.StrongEndable D Δ Γ Alpha polarity) :
@@ -1809,13 +1793,10 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       obtain ⟨τ_ep, τ_ec, hout, hp, hc⟩ :=
         Value.EndLifetimes.mutBorrow_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = none := by
-        rcases hdead with hnone | hmem
-        · subst_vars
-          simp [endLifetime, LftMem]
-        · simp [endLifetime, hmem]
+      have hα : endLifetime (Γ.killSet Alpha) α = none := by
+        simp [endLifetime, hdead]
       have hend' :
-          Value.EndLifetimes D Alpha (.mutBorrow α τ_p τ_c)
+          Value.EndLifetimes D (Γ.killSet Alpha) (.mutBorrow α τ_p τ_c)
             (.mutBorrow none τ_ep τ_ec) := by
         simpa [hout, hα] using hend
       rw [hα]
@@ -1837,7 +1818,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
             Forgettable D Δ (Γ.endLifetimes Alpha) ∅ false
               (.mutBorrow none τ_ep τ_ec) :=
           hforgetKilled.endLifetimesCtx hD
-            (EndCtx.of_group_endLifetimes hwf hgroup)
+            (EndCtx.refl (Γ.killSet Alpha))
             (Value.WellFormed.mutBorrow_iff.mpr hvalueWf) hend'
         apply Subtype.bot rfl rfl
         · exact hforget'
@@ -1846,21 +1827,21 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
           hvalueWf.1.endLifetimes hD hvalueWf.2.1 hp hc
         exact .mutBorrowDeadRight rfl LftDead.empty
           (.bot rfl) hpc (Compat.bot rfl hcompat')
-  | mutBorrowLive hτ hτs hnone hmem hstrongp hstrongc ihp ihc =>
+  | mutBorrowLive hτ hτs hlive hstrongp hstrongc ihp ihc =>
       rename_i τ_p τ_c τ'_p τ'_c α
       subst hτ
       subst hτs
       simp only [Value.WellFormed.mutBorrow_iff] at hvalueWf
       have hnotPending :
-          ¬ (α = none ∨ LftMem α Alpha) :=
-        fun h => h.elim hnone hmem
+          ¬ LftDead (Γ.killSet Alpha) α :=
+        hlive.not_dead
       simp only [Value.StrongEndable,
         if_neg hnotPending] at hendable
       obtain ⟨τ_ep, τ_ec, hout, hp, hc⟩ :=
         Value.EndLifetimes.mutBorrow_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = α := by
-        simp [endLifetime, hmem]
+      have hα : endLifetime (Γ.killSet Alpha) α = α := by
+        simp [endLifetime, hlive.not_dead]
       rw [hα]
       cases polarity
       · exact .mutBorrow rfl rfl (LftLe.refl rfl)
@@ -1876,13 +1857,10 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrBorrow_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = none := by
-        rcases hdead with hnone | hmem
-        · subst_vars
-          simp [endLifetime, LftMem]
-        · simp [endLifetime, hmem]
+      have hα : endLifetime (Γ.killSet Alpha) α = none := by
+        simp [endLifetime, hdead]
       have hend' :
-          Value.EndLifetimes D Alpha (.shrBorrow α τ)
+          Value.EndLifetimes D (Γ.killSet Alpha) (.shrBorrow α τ)
             (.shrBorrow none τ_ei) := by
         simpa [hout, hα] using hend
       rw [hα]
@@ -1892,7 +1870,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       · exact .bot rfl rfl (.shrBorrow rfl) hcompat'
       · exact .shrBorrowDeadRight rfl LftDead.empty
           (.bot rfl) (Compat.bot rfl hcompat')
-  | shrBorrowLive hτ hτs hnone hmem hstrong ih =>
+  | shrBorrowLive hτ hτs hlive hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
@@ -1900,8 +1878,8 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrBorrow_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = α := by
-        simp [endLifetime, hmem]
+      have hα : endLifetime (Γ.killSet Alpha) α = α := by
+        simp [endLifetime, hlive.not_dead]
       rw [hα]
       cases polarity
       · exact .shrBorrow rfl rfl (LftLe.refl rfl)
@@ -1916,18 +1894,15 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.mutLoan_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = none := by
-        rcases hdead with hnone | hmem
-        · subst_vars
-          simp [endLifetime, LftMem]
-        · simp [endLifetime, hmem]
+      have hα : endLifetime (Γ.killSet Alpha) α = none := by
+        simp [endLifetime, hdead]
       rw [hα]
       cases polarity
       · exact .mutLoanDeadLeft rfl rfl LftDead.empty
           (ih hi .positive hvalueWf hendable)
       · exact .mutLoanSame rfl rfl
           (ih hi .negative hvalueWf hendable)
-  | mutLoanLive hτ hτs hnone hmem hstrong ih =>
+  | mutLoanLive hτ hτs hlive hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
@@ -1935,8 +1910,8 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.mutLoan_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = α := by
-        simp [endLifetime, hmem]
+      have hα : endLifetime (Γ.killSet Alpha) α = α := by
+        simp [endLifetime, hlive.not_dead]
       rw [hα]
       cases polarity
       · exact .mutLoan rfl rfl (LftLe.refl rfl)
@@ -1951,18 +1926,15 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrLoan_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = none := by
-        rcases hdead with hnone | hmem
-        · subst_vars
-          simp [endLifetime, LftMem]
-        · simp [endLifetime, hmem]
+      have hα : endLifetime (Γ.killSet Alpha) α = none := by
+        simp [endLifetime, hdead]
       rw [hα]
       cases polarity
       · exact .shrLoanDeadLeft rfl rfl LftDead.empty
           (ih hi .positive hvalueWf hendable)
       · exact .shrLoanRight rfl rfl
           (Subtype.of_empty_alpha (ih hi .negative hvalueWf hendable))
-  | shrLoanLive hτ hτs hnone hmem hstrong ih =>
+  | shrLoanLive hτ hτs hlive hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
@@ -1970,8 +1942,8 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrLoan_inv (out := τ_e) hend
       rw [hout]
-      have hα : endLifetime Alpha α = α := by
-        simp [endLifetime, hmem]
+      have hα : endLifetime (Γ.killSet Alpha) α = α := by
+        simp [endLifetime, hlive.not_dead]
       rw [hα]
       cases polarity
       · exact .shrLoan rfl rfl (LftLe.refl rfl)
@@ -2005,9 +1977,9 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       subst hout
       -- both sides carry the same (ended) lifetime arguments
       have hlft : ∀ (p : Variance) (i : Nat)
-          (hi : i < (endLftArgs Alpha αs).length),
+          (hi : i < (endLftArgs (Γ.killSet Alpha) αs).length),
           LftComp (Γ.endLifetimes Alpha) p
-            (endLftArgs Alpha αs)[i] (endLftArgs Alpha αs)[i] := by
+            (endLftArgs (Γ.killSet Alpha) αs)[i] (endLftArgs (Γ.killSet Alpha) αs)[i] := by
         intro p i hi
         cases p with
         | covariant => exact LftLe.refl rfl
@@ -2072,9 +2044,9 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       subst hout
       -- as in `Subtype-Cons`, the arguments are handled by the ADT premise
       have hlft : ∀ (p : Variance) (i : Nat)
-          (hi : i < (endLftArgs Alpha αs).length),
+          (hi : i < (endLftArgs (Γ.killSet Alpha) αs).length),
           LftComp (Γ.endLifetimes Alpha) p
-            (endLftArgs Alpha αs)[i] (endLftArgs Alpha αs)[i] := by
+            (endLftArgs (Γ.killSet Alpha) αs)[i] (endLftArgs (Γ.killSet Alpha) αs)[i] := by
         intro p i hi
         cases p with
         | covariant => exact LftLe.refl rfl
@@ -2134,23 +2106,22 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
 theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' Ω'' : Env}
-    (hwf : Γ.WellFormed)
-    (hgroup : IsEndableLftGroup Γ Alpha)
+    (hgroup : EndableLifetimeCtx Γ Alpha)
     (hΩwf : Ω.WellFormed D Δ)
     (hendable : Ω.StrongEndable D Δ Γ Alpha)
-    (hend : Ω.EndLifetimes D Alpha Ω')
-    (hstrong : Ω.StrongEndLifetimes D Alpha Ω'') :
+    (hend : Ω.EndLifetimes D (Γ.killSet Alpha) Ω')
+    (hstrong : Ω.StrongEndLifetimes D (Γ.killSet Alpha) Ω'') :
     EnvSubtype D Δ (Γ.endLifetimes Alpha) Ω' Ω'' := by
   rcases Ω with ⟨bindings⟩
   rcases Ω' with ⟨bindings'⟩
   rcases Ω'' with ⟨bindings''⟩
   change List.Forall₂
     (fun p p' => p.1 = p'.1 ∧
-      Value.EndLifetimes D Alpha p.2 p'.2)
+      Value.EndLifetimes D (Γ.killSet Alpha) p.2 p'.2)
     bindings bindings' at hend
   change List.Forall₂
     (fun p p' => p.1 = p'.1 ∧
-      Value.StrongEndLifetimes D Alpha p.2 p'.2)
+      Value.StrongEndLifetimes D (Γ.killSet Alpha) p.2 p'.2)
     bindings bindings'' at hstrong
   change bindings.Forall
     (fun p => p.2.StrongEndable D Δ Γ Alpha .positive) at hendable
@@ -2170,7 +2141,7 @@ theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} (hD : D.WellFormed)
           simp only [List.forall_cons] at hΩwf hendable
           exact .cons
             ⟨hhead.1.symm.trans hstrongHead.1,
-              Value.endLifetimes_strongEnd hD hwf hgroup
+              Value.endLifetimes_strongEnd hD
                 hhead.2 hstrongHead.2 .positive
                 hΩwf.1 hendable.1⟩
             (ih _ hstrongTail hendable.2 hΩwf.2)

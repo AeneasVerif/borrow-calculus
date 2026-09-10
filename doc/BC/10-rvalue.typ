@@ -27,10 +27,6 @@ Activation: this is a global reorganization rule, at the lifetime level.
 Ending: it's also possible to end reserved borrows and loans before they get activated, without conditions.
 ]
 
-#todo[
-Actually for reserved borrows: better to have reserved loans and reserved borrows linked by a unique loan identifier (we don't really care about lifetimes). Conditions for promotion: no conditions about the value inside the loan, but the loan itself must not be inside a shared loan.
-]
-
 *Definition (all valid):* $#jallvalid($Gamma$, $tau$)$ means that all the lifetimes used
 in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clauses.
 

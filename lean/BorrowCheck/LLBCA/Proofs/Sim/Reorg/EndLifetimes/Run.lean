@@ -16,11 +16,11 @@ namespace BorrowCheck.LLBCA
 1. **`endHardShrBorrows`** — kill every *hard* shared borrow in one batch;
 2. **`runHard`** — kill every remaining hard obligation, one
    `ReorgEnd-MutableBorrow-Kill` / `-Cyclic` at a time;
-3. **`simpleEndRun`** — clear the remaining pending lifetimes of `Alpha`;
+3. **`simpleEndRun`** — clear the remaining target-dead runtime lifetimes;
 4. **`dissolveRun`** — dissolve every *broken* cycle with
    `ReorgEnd-CyclicMutableBorrow`, so that `Env.ClosedCycles` holds again;
 5. **`simpleEndRun`** once more — a dissolve writes back a value that may carry
-   dead lifetimes of `Alpha`, so `noLifetimeFor` has to be re-established;
+   target-dead lifetimes, so `noLifetimeFor` has to be re-established;
    `SimpleReorgEnd` moves no cyclic loan or borrow, so closedness survives
    (`SimpleReorgEnd.closedCycles`).
 
@@ -33,44 +33,40 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.IsEndableLftGroup Γ Alpha)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC)
-    (hend : BC.Env.EndLifetimes D Alpha Ω.toBC Ω'_r) :
+    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     ∃ Ω',
       Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧
       Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' ∧
       Ω'.toBC = Ω'_r := by
   have hreorgInv :=
     hinv.toReorgInvariant hgroup hall hend
-  have hkillWf :
-      LftCtxWellFormed (Γ.killSet Alpha) :=
-    BC.IsEndableLftGroup.killSet_wellFormed
-      hgroup hreorgInv.lftCtxWf
-  have hdead : ∀ α ∈ Alpha,
+  have hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
       BC.LftDead (Γ.killSet Alpha) (some α) :=
-    fun α hα => BC.LftCtx.dead_killSet hα
+    fun _ hα => BC.LftDead.mem hα
   have hendBatch :
-      BC.Env.EndLifetimes D Alpha
-        (Ω.endHardShrBorrows Alpha).toBC Ω'_r :=
+      BC.Env.EndLifetimes D (Γ.killSet Alpha)
+        (Ω.endHardShrBorrows (Γ.killSet Alpha)).toBC Ω'_r :=
     BC.Env.EndLifetimes.endHardShrBorrows_left
-      hkillWf hdead
+      hreorgInv.group hdead
       hreorgInv.allValid hreorgInv.wellFormed
       hend
   have hreorgInvBatch :=
     hreorgInv.endHardShrTarget hendBatch
   have hbatchSteps :
-      ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω
-        (Ω.endHardShrBorrows Alpha) :=
+      ReorgEnd D Δ (Γ.killSet Alpha) Ω
+        (Ω.endHardShrBorrows (Γ.killSet Alpha)) :=
     Env.endHardShrBorrows_reorg hdead Ω
   have hbatchNoShr :
-      (Ω.endHardShrBorrows Alpha).NoHardShrBorrow Alpha :=
+      (Ω.endHardShrBorrows (Γ.killSet Alpha)).NoHardShrBorrow (Γ.killSet Alpha) :=
     Env.endHardShrBorrows_noHardShr
   obtain ⟨Ω_h, hhardSteps, hreorgInvHard,
       hhardNoShr, hnoHard⟩ :=
     hreorgInvBatch.runHard hbatchNoShr
-  obtain ⟨Ω_e, hsimpleSteps, _hvalidEnd,
-      hnoHardEnd, _hnoneEnd⟩ :=
-    Env.simpleEndRun hreorgInvHard.allValid hnoHard
+  obtain ⟨Ω_e, hsimpleSteps, -,
+      hnoHardEnd, -⟩ :=
+    Env.simpleEndRun hreorgInvHard.group hreorgInvHard.allValid hnoHard
   obtain ⟨hreorgInvEnd, hsimpleNoShr⟩ :=
     hsimpleSteps.preserve hreorgInvHard hhardNoShr
   /- **Phase 3a** — dissolve every broken cycle. -/
@@ -78,15 +74,15 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
       hnoShrCyc, hnoHardCyc, hclosedCyc⟩ :=
     Env.dissolveRun hreorgInvEnd hsimpleNoShr hnoHardEnd
   /- **Phase 3b** — one more simple-end run. -/
-  obtain ⟨Ω_f, hsimpleSteps₂, _hvalidFin,
-      _hnoHardFin, hnoneFin⟩ :=
-    Env.simpleEndRun hreorgInvCyc.allValid hnoHardCyc
+  obtain ⟨Ω_f, hsimpleSteps₂, -,
+      -, hnoneFin⟩ :=
+    Env.simpleEndRun hreorgInvCyc.group hreorgInvCyc.allValid hnoHardCyc
   obtain ⟨hreorgInvFin, _⟩ :=
     hsimpleSteps₂.preserve hreorgInvCyc hnoShrCyc
   have hclosedFin : Ω_f.ClosedCycles :=
     SimpleReorgEnd.closedCycles hclosedCyc hsimpleSteps₂
   have hendingSteps :
-      ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ω_f :=
+      ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω_f :=
     hbatchSteps.trans
       (hhardSteps.trans
         (hsimpleSteps.toReorgEnd.trans
@@ -104,7 +100,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
     hreorgInvFin.finish hnoneFin hclosedFin
   obtain ⟨Ω'', hdropStep, hsim'', hto''⟩ :=
     Env.dropDeadHidden_sim hinv.core.wellFormedAndLive.declsWf hinv' hdrop' hclosed'
-      (hreorgInvFin.outerFrozen.endLifetimes hnoneFin hendLift)
+      (hreorgInvFin.outerFrozen.endLifetimes hreorgInvFin.group hnoneFin hendLift)
   exact ⟨Ω'',
     (Reorg.single (.endLifetimes hgroup
       hreorgInv.endable rfl hendingSteps hnoneFin hclosedFin

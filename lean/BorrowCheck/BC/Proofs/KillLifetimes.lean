@@ -226,65 +226,38 @@ end
 def LftCtx.UpClosed (Γ Γ' : LftCtx) : Prop :=
   ∀ α β : Lifetime, LftLive Γ' α → ⟨α, β⟩ ∈ Γ.constraints → LftLive Γ' β
 
-/-- The intended instance: a well-formed context is constraint-upward-closed
-    over any context it kills lifetimes from, since killing preserves
-    constraints. -/
+/-- Every surviving constraint was stored in the source context. -/
 theorem LftCtx.UpClosed.killSet {Γ : LftCtx} (Alpha : Finset Lifetime)
     (hwf : ∀ α β : Lifetime, LftLive Γ α → LftLe Γ (some α) (some β) →
       LftLive Γ β) :
     LftCtx.UpClosed (Γ.killSet Alpha) Γ :=
-  fun α β hα hmem => hwf α β hα (.assum hmem)
+  fun α β hα hmem => hwf α β hα (.assum hmem.1)
 
 private theorem LftLe.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
     {a b : Option Lifetime} (h : LftLe Γ a b) :
     LftLe Γ (Γ'.killOpt a) (Γ'.killOpt b) := by
-  refine LftLe.rec
-    (motive_1 := fun a b _ => LftLe Γ (Γ'.killOpt a) (Γ'.killOpt b))
-    (motive_2 := fun a _ => LftDead Γ (Γ'.killOpt a))
-    ?refl ?assum ?trans ?deadLe ?mem ?empty ?leDead h
-  case refl => intro _ _ he; exact .refl (he ▸ rfl)
-  case assum =>
-      intro α β hmem
+  induction h with
+  | refl he => exact .refl (he ▸ rfl)
+  | @assum α β hmem =>
       by_cases hα : LftLive Γ' α
       · have hβ : LftLive Γ' β := hclosed α β hα hmem
         rw [LftCtx.killOpt_some_of_live hα, LftCtx.killOpt_some_of_live hβ]
         exact .assum hmem
       · rw [LftCtx.killOpt_some_of_not_live hα]
         exact .deadLe .empty
-  case trans => intro _ _ _ _ _ ih₀ ih₁; exact .trans ih₀ ih₁
-  case deadLe => intro _ _ _ ih; exact .deadLe ih
-  case mem =>
-      intro α hnot
-      by_cases hα : LftLive Γ' α
-      · rw [LftCtx.killOpt_some_of_live hα]; exact .mem hnot
-      · rw [LftCtx.killOpt_some_of_not_live hα]; exact .empty
-  case empty => exact .empty
-  case leDead => intro _ _ _ _ ih ihle; exact .leDead ih ihle
+  | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂
+  | deadLe hd =>
+      apply LftLe.deadLe
+      cases hd with
+      | @mem α hnot =>
+          by_cases hα : LftLive Γ' α
+          · rw [LftCtx.killOpt_some_of_live hα]; exact .mem hnot
+          · rw [LftCtx.killOpt_some_of_not_live hα]; exact .empty
+      | empty => exact .empty
 
 private theorem LftDead.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
-    {a : Option Lifetime} (h : LftDead Γ a) : LftDead Γ (Γ'.killOpt a) := by
-  refine LftDead.rec
-    (motive_1 := fun a b _ => LftLe Γ (Γ'.killOpt a) (Γ'.killOpt b))
-    (motive_2 := fun a _ => LftDead Γ (Γ'.killOpt a))
-    ?refl ?assum ?trans ?deadLe ?mem ?empty ?leDead h
-  case refl => intro _ _ he; exact .refl (he ▸ rfl)
-  case assum =>
-      intro α β hmem
-      by_cases hα : LftLive Γ' α
-      · have hβ : LftLive Γ' β := hclosed α β hα hmem
-        rw [LftCtx.killOpt_some_of_live hα, LftCtx.killOpt_some_of_live hβ]
-        exact .assum hmem
-      · rw [LftCtx.killOpt_some_of_not_live hα]
-        exact .deadLe .empty
-  case trans => intro _ _ _ _ _ ih₀ ih₁; exact .trans ih₀ ih₁
-  case deadLe => intro _ _ _ ih; exact .deadLe ih
-  case mem =>
-      intro α hnot
-      by_cases hα : LftLive Γ' α
-      · rw [LftCtx.killOpt_some_of_live hα]; exact .mem hnot
-      · rw [LftCtx.killOpt_some_of_not_live hα]; exact .empty
-  case empty => exact .empty
-  case leDead => intro _ _ _ _ ih ihle; exact .leDead ih ihle
+    {a : Option Lifetime} (h : LftDead Γ a) : LftDead Γ (Γ'.killOpt a) :=
+  .leDead .empty (LftLe.killOutside hclosed (.deadLe h : LftLe Γ a none))
 
 private theorem LftComp.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
     {q : Variance} {a b : Option Lifetime} (h : LftComp Γ q a b) :
@@ -919,12 +892,12 @@ private theorem LftLive.of_kill {Γ : LftCtx} {α : Option Lifetime} {x : Lifeti
   | none => exact h
   | some _ => exact h.1
 
-/-- Upward closure only mentions the constraints, which killing leaves alone. -/
+/-- Upward closure is inherited by the surviving subset of constraints. -/
 private theorem LftCtx.UpClosed.kill {Γ Γ' : LftCtx} (h : LftCtx.UpClosed Γ Γ')
     (α : Option Lifetime) : LftCtx.UpClosed (Γ.kill α) Γ' := by
   cases α with
   | none => exact h
-  | some _ => exact h
+  | some _ => exact fun x y hx hc => h x y hx hc.1
 
 /-- Reflexivity of the variance-indexed lifetime comparison. -/
 private theorem LftComp.rfl' {Γ : LftCtx} {q : Variance} {α : Option Lifetime} :

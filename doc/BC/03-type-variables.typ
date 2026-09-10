@@ -1,23 +1,23 @@
 #import "../helpers.typ": *
 == Type variables <sec-type-variables>
 
-A *type-variable context* $Delta$ contains a set of declared type-variable
+A type-variable context $Delta$ contains a set of type variable
 names and a set of constraints:
 $
   Delta = { #kw("names") ; #kw("constraints") } \
   delta ::= a : #kw("Copy") | a : #kw("Move") | a : #kw("Forget")_#kw("inside").
 $
 
-The forgettability constraint is indexed by a boolean $#kw("inside")$: a type
-variable may be forgettable only when it appears behind an indirection (see the
-forgettable judgement in @sec-subtyping). The constraint
+The forgettability constraint is indexed by a boolean $#kw("inside")$: indicating
+whether the type variable should be forgettable in all situations or only behind
+an indirection (see the forgettable judgement in @sec-subtyping). The constraint
 $a : #kw("Forget")_#kw("false")$ is therefore stronger than
 $a : #kw("Forget")_#kw("true")$.
 
 The empty type-variable context, written $emptyset$, has no names and no
 constraints.
 
-The constraint judgements are defined by membership:
+We define the copyable, moveable, and forgettable judgements for type variables as follows:
 
 #figure(
   grid(

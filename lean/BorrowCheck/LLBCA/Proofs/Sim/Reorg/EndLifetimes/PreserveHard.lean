@@ -10,7 +10,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    (hnosb : Ω.NoHardShrBorrow Alpha)
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
@@ -37,9 +37,9 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       new.Frozen (Γ.killSet Alpha))
     (hvalid' : Env.AllValidLifetimes Γ Ω')
     (hfrozen' : Env.OuterFramesFrozen Γ Ω')
-    (hend' : BC.Env.EndLifetimes D Alpha Ω'.toBC Ω'_r) :
+    (hend' : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
-      Ω'.NoHardShrBorrow Alpha := by
+      Ω'.NoHardShrBorrow (Γ.killSet Alpha) := by
   have hnewWf : ∀ {mode : Bool}, (true = true → mode = true) →
       old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) mode →
       new.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) mode := by
@@ -81,9 +81,9 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hback).wellFormed
   obtain ⟨hwf', hnosb'⟩ :=
     hwrite.endWrite_rootPreserves
-      hinv.wellFormed hinv.allValid hnosb hread
+      hinv.group hinv.wellFormed hinv.allValid hnosb hread
       htransform htargetRootWf
-  exact ⟨⟨hinv.lftCtxWf, hinv.group, hlocalPres.endable,
+  exact ⟨⟨hinv.group, hlocalPres.endable,
     hvalid', hfrozen', ⟨Ω'.toBC, rfl, hend'⟩,
     hwf', hlocalPres.anonDroppable,
     Env.CyclicPairsSameFrame.envWrite hinv.cyclicPairsSameFrame

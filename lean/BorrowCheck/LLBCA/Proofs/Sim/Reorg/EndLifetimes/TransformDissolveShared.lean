@@ -662,7 +662,6 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
     {π_b π_l : Path} {vis₀ : Bool} {ℓ₀ : LoanId}
     {β_b α_l : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
     {τs : List BC.Value} {v_c v_f : Value}
-    (hΓ : LftCtxWellFormed Γ)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hcorr : Env.DissolveCorrEnv D Δ Γ ℓ₀ v_f Ω Ω₂)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
@@ -693,7 +692,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
       subst hout
       obtain ⟨Α_out, hwfOut, hoccOut⟩ := hwfOut
       have hresult :=
-        Value.dissolveAt_result hwf.declsWf hΓ hdata (fun _ => rfl) hwfOut hoccOut
+        Value.dissolveAt_result hwf.declsWf hdata (fun _ => rfl) hwfOut hoccOut
       exact ⟨⟨_, hresult.wellFormed.to_allowDead⟩,
         fun hview => hresult.sharedView (BC.Ctx.Le.refl Γ) hview⟩
   | derefBox hsource hP hinner ih =>
@@ -747,7 +746,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
         · have heq : Capa.deref δ = Capa.deref γ₀ := hcapa.trans hk
           injection heq with hγ
           subst hγ
-          exact hΓ.2 _ _ hδ hle
+          exact hle.live hδ
       have husable : UsableSharedLifetime Γ β₀c := ⟨α₀c, hα₀Live, hα₀β₀⟩
       obtain ⟨π_l', vis_l', γ, v_l', hloan', hβγ, hvcorr⟩ :=
         hcorr.sharedLoanTarget hloan₀ husable
@@ -898,7 +897,6 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
     {π_b π_l : Path} {vis₀ : Bool} {ℓ₀ : LoanId}
     {β_b α_l : Option Lifetime} {τ_p τ_c τ_f : BC.Value}
     {τs : List BC.Value} {v_c v_f : Value}
-    (hΓ : LftCtxWellFormed Γ)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     (hcorr : Env.DissolveCorrEnv D Δ Γ ℓ₀ v_f Ω Ω₂)
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
@@ -934,7 +932,7 @@ theorem Env.dissolve_sbToSl {Ω Ω₂ : Env} {allowDead : Bool}
     hcorr.sharedLoanTarget hloans husable
   have hrootLoan := hloans.append (.shrLoan rfl rfl (.base rfl rfl))
   obtain ⟨v_a', π_a', hpe', hpres⟩ :=
-    hpe.dissolveReplay hΓ hwf hcorr hborrow hloan hdisj hdata hsteps
+    hpe.dissolveReplay hwf hcorr hborrow hloan hdisj hdata hsteps
       hrootLoan hα₀Live hvcorr (π_l' ++ [PathElem.loan])
   obtain ⟨ρ_a, hread_a⟩ := hpe.outputEnvRead hrootLoan
   obtain ⟨hwf_a', hviews⟩ :=

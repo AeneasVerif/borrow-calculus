@@ -11,14 +11,6 @@ This section states the rules for literals, tuples, ADTs, constructor
 applications, mutable and shared borrows, mutable and shared loans, boxes, and
 bottom.
 
-*Definition ($#box[#raw("well_formed_lft_ctx")]$):*
-A lifetime context is well formed when its set of constraints only constraints live lifetimes:
-$
-#pwellformedlftctx($Gamma$) ::= forall alpha thin beta,
-  (alpha <= beta) in Gamma."constraints" arrow.r.double
-  (Gamma tack.r alpha) and (Gamma tack.r beta).
-$
-
 *Definition ($#box[#raw("polarity_ok")]$):*
 $#ppolarityok($#kw("variance")$, $p$, $q$)$ gives the polarities $q$ at which a
 $#kw("variance")$ position sitting inside a $p$ position has to be checked. A
@@ -71,7 +63,7 @@ $
   #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$) \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
   $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::= \
-  & #kw("if") thin (alpha^? = emptyset or alpha^? in Alpha) thin #kw("then") \
+  & #kw("if") thin (#lkill($Gamma$, $Alpha$) tack.r #ldead($alpha^?$)) thin #kw("then") \
   & quad (p = + arrow.r.double
       #jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$,
         $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)) \
@@ -95,8 +87,10 @@ forall (x, tau) in Omega,
 $
 
 *Definition ($#box[#raw("strong_end")]$ judgement):*
-The strong-ending judgement $#jstrongend($cal(D)$, $Alpha$, $tau$, $tau'$)$
-directly removes loans and replaces borrows with $bot$.
+Unlike regular ending, the strong-ending judgement
+$#jstrongend($cal(D)$, $Gamma$, $tau$, $tau'$)$ additionally removes loans and
+replaces borrows with $bot$ when their lifetimes
+are dead in $Gamma$.
 
 #figure(
   grid(
@@ -106,67 +100,67 @@ directly removes loans and replaces borrows with $bot$.
     $ #nrule(
       name: [StrongEnd-Literal],
       $$,
-      $#jstrongend($cal(D)$, $Alpha$, $tau_"lit"$, $tau_"lit"$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $tau_"lit"$, $tau_"lit"$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-Var],
       $$,
-      $#jstrongend($cal(D)$, $Alpha$, $a$, $a$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $a$, $a$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-Box],
-      $#jstrongend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
-      $#jstrongend($cal(D)$, $Alpha$, $#tbox($tau$)$, $#tbox($tau'$)$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $tau$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tbox($tau$)$, $#tbox($tau'$)$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-SharedBorrow-Dead],
-      $(alpha^? = emptyset or alpha^? in Alpha)
-        quad #jcompat($cal(D)$, $tau_b$, $#tshrb($alpha^?$, $tau$)$)$,
-      $#jstrongend($cal(D)$, $Alpha$, $#tshrb($alpha^?$, $tau$)$,
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jcompat($cal(D)$, $tau_b$, $#tshrb($alpha^?$, $tau$)$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tshrb($alpha^?$, $tau$)$,
         $#tbot($tau_b$)$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-SharedBorrow-Live],
-      $alpha^? != emptyset quad alpha^? in.not Alpha
-        quad #jstrongend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
-      $#jstrongend($cal(D)$, $Alpha$, $#tshrb($alpha^?$, $tau$)$,
+      $#jlftlive($Gamma$, $alpha^?$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $tau$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tshrb($alpha^?$, $tau$)$,
         $#tshrb($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-MutLoan-Dead],
-      $(alpha^? = emptyset or alpha^? in Alpha)
-        quad #jstrongend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
-      $#jstrongend($cal(D)$, $Alpha$, $#tmutl($alpha^?$, $tau$)$, $tau'$)$,
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $tau$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tmutl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-MutLoan-Live],
-      $alpha^? != emptyset quad alpha^? in.not Alpha
-        quad #jstrongend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
-      $#jstrongend($cal(D)$, $Alpha$, $#tmutl($alpha^?$, $tau$)$,
+      $#jlftlive($Gamma$, $alpha^?$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $tau$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tmutl($alpha^?$, $tau$)$,
         $#tmutl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-SharedLoan-Dead],
-      $(alpha^? = emptyset or alpha^? in Alpha)
-        quad #jstrongend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
-      $#jstrongend($cal(D)$, $Alpha$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $tau$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-SharedLoan-Live],
-      $alpha^? != emptyset quad alpha^? in.not Alpha
-        quad #jstrongend($cal(D)$, $Alpha$, $tau$, $tau'$)$,
-      $#jstrongend($cal(D)$, $Alpha$, $#tshrl($alpha^?$, $tau$)$,
+      $#jlftlive($Gamma$, $alpha^?$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $tau$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tshrl($alpha^?$, $tau$)$,
         $#tshrl($alpha^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-Bottom],
       $#jcompat($cal(D)$, $tau$, $tau'$)$,
-      $#jstrongend($cal(D)$, $Alpha$, $#tbot($tau$)$, $#tbot($tau'$)$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tbot($tau$)$, $#tbot($tau'$)$)$,
     ) $,
     $ #nrule(
       name: [StrongEnd-Tuple],
-      $forall i. quad #jstrongend($cal(D)$, $Alpha$, $tau_i$, $tau'_i$)$,
-      $#jstrongend($cal(D)$, $Alpha$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
+      $forall i. quad #jstrongend($cal(D)$, $Gamma$, $tau_i$, $tau'_i$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
     ) $,    [],
 
 
@@ -174,39 +168,41 @@ directly removes loans and replaces borrows with $bot$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-MutBorrow-Dead],
-      $(alpha^? = emptyset or alpha^? in Alpha)
+      $Gamma tack.r #ldead($alpha^?$)
         quad #jcompat($cal(D)$, $tau_b$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
-      $#jstrongend($cal(D)$, $Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
         $#tbot($tau_b$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-MutBorrow-Live],
-      $alpha^? != emptyset quad alpha^? in.not Alpha
-        quad #jstrongend($cal(D)$, $Alpha$, $tau_p$, $tau'_p$)
-        quad #jstrongend($cal(D)$, $Alpha$, $tau_c$, $tau'_c$)$,
-      $#jstrongend($cal(D)$, $Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
+      $#jlftlive($Gamma$, $alpha^?$)
+        quad #jstrongend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
+        quad #jstrongend($cal(D)$, $Gamma$, $tau_c$, $tau'_c$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
         $#tmutb($alpha^?$, $tau'_p$, $tau'_c$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-Adt],
       $forall i. quad alpha'^?_i =
-        #kw("if") thin alpha^?_i in Alpha thin #kw("then") thin emptyset
+        #kw("if") thin (Gamma tack.r #ldead($alpha^?_i$))
+        thin #kw("then") thin emptyset
         thin #kw("else") thin alpha^?_i
-        quad forall j. quad #jstrongend($cal(D)$, $Alpha$, $tau_j$, $tau'_j$)$,
-      $#jstrongend($cal(D)$, $Alpha$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$,
+        quad forall j. quad #jstrongend($cal(D)$, $Gamma$, $tau_j$, $tau'_j$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$,
         $#tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$]$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-Cons],
       $forall i. quad alpha'^?_i =
-        #kw("if") thin alpha^?_i in Alpha thin #kw("then") thin emptyset
+        #kw("if") thin (Gamma tack.r #ldead($alpha^?_i$))
+        thin #kw("then") thin emptyset
         thin #kw("else") thin alpha^?_i$,
-      $forall j. quad #jstrongend($cal(D)$, $Alpha$, $tau_j$, $tau'_j$)
-        quad forall k. quad #jstrongend($cal(D)$, $Alpha$, $upsilon_k$, $upsilon'_k$)$,
-      $#jstrongend($cal(D)$, $Alpha$, tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
+      $forall j. quad #jstrongend($cal(D)$, $Gamma$, $tau_j$, $tau'_j$)
+        quad forall k. quad #jstrongend($cal(D)$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
+      $#jstrongend($cal(D)$, $Gamma$, tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
         tcons($Tau$, $n$, $#ov($alpha'^?$)$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
     ) $),),
   caption: [BC types: strong lifetime-ending rules],
@@ -216,10 +212,10 @@ We lift strong ending pointwise to environments, preserving binding names and
 the environment domain. Concretely, if
 $Omega = [(x_i, tau_i)]_i$, then
 $
-#jstrongend($cal(D)$, $Alpha$, $Omega$, $Omega'$) ::=
+#jstrongend($cal(D)$, $Gamma$, $Omega$, $Omega'$) ::=
 exists (#ov($tau'$)). thin
   Omega' = [(x_i, tau'_i)]_i and
-  forall i. thin #jstrongend($cal(D)$, $Alpha$, $tau_i$, $tau'_i$).
+  forall i. thin #jstrongend($cal(D)$, $Gamma$, $tau_i$, $tau'_i$).
 $
 
 == Compatibility of regular and strong ending
@@ -230,17 +226,15 @@ The theorem below essentially tells us that we can derive a type-system from BC 
 *Theorem (Regular ending below strong ending):*
 If
 $
-#pwellformedlftctx($Gamma$) quad
-#pisendlftgroup($Gamma$, $Alpha$) quad
+#pendablelifetimectx($Gamma$, $Alpha$) quad
 #pwellformed($cal(D)$, $Delta$, $Omega$) quad
 #pstrongendableenv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$) \
-#jend($cal(D)$, $Alpha$, $Omega$, $Omega'$) quad
-#jstrongend($cal(D)$, $Alpha$, $Omega$, $Omega''$),
+#jend($cal(D)$, $#lkill($Gamma$, $Alpha$)$, $Omega$, $Omega'$) quad
+#jstrongend($cal(D)$, $#lkill($Gamma$, $Alpha$)$, $Omega$, $Omega''$),
 $
 then
 $
 #jsubenv($cal(D)$, $Delta$,
-  $#lkill($Gamma$, $Alpha$)
-    without {alpha <= beta | alpha in Alpha or beta in Alpha}$,
+  $#lkill($Gamma$, $Alpha$)$,
   $Omega'$, $Omega''$).
 $

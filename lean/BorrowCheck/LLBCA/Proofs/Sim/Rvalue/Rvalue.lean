@@ -34,10 +34,10 @@ theorem Env.SimInvariant.head_hiddenMutLoan_elim {Δ : TyVarCtx}
       (by simp [Env.consAnonList, Env.consAnon])
   rcases hhidden with hmut | hcyc | hshr
   · exact hiddenLoan_absurd (Ω := Env.consAnonList [v] Ω) (π := ⟨0, []⟩)
-      hinv.core.wellFormedAndLive.lftWf hinv.closedCycles (by simp)
+      hinv.closedCycles (by simp)
       (EnvRead.base rfl (.base rfl rfl)) hwf hal (Or.inl hmut)
   · exact hiddenLoan_absurd (Ω := Env.consAnonList [v] Ω) (π := ⟨0, []⟩)
-      hinv.core.wellFormedAndLive.lftWf hinv.closedCycles (by simp)
+      hinv.closedCycles (by simp)
       (EnvRead.base rfl (.base rfl rfl)) hwf hal (Or.inr hcyc)
   · obtain ⟨ℓ, α, w, rfl, -⟩ := hshr
     simp only [Value.WellFormed] at hwf
@@ -210,7 +210,7 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨v_c, i_l, hpl, hto, hal, hup⟩ :=
     access_toBC_mut hwf hclosed hacc
   have hα : LftLive Γ α :=
-    hwf.lftWf.live_of_ge hβ hαβ
+    hαβ.live hβ
   obtain ⟨ℓ, hfreshSet⟩ :=
     exists_freshLoanSet Ω.loanSet
   have hfresh : Ω.FreshLoan ℓ := by
@@ -303,7 +303,7 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
     writeExists_of_place_shared hclosed hpl
       (.shrLoan true ℓ (some α) v_a)
   have hα : LftLive Γ α :=
-    hwf.lftWf.live_of_ge hβ hαβ
+    hαβ.live hβ
   have hsub_a : Subtype D Δ Γ ∅ Ω.loanSet v_a v_a := Subtype.refl rfl
   have hwf' : Env.WellFormedAndLive D Δ Γ Ω' :=
     sharedLoan_write_preserves
@@ -468,9 +468,9 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     (toBC_shrLoan_inv hto).resolve_right
       (fun hhidden => by
         rcases hhidden with hmut | hcyc | ⟨ℓ_h, α_h, w_h, hv_h, -⟩
-        · exact hiddenLoan_absurd hwf.lftWf hclosed hncl hEl
+        · exact hiddenLoan_absurd hclosed hncl hEl
             hwf_v (hwf.allLive_of_envRead hEl) (Or.inl hmut)
-        · exact hiddenLoan_absurd hwf.lftWf hclosed hncl hEl
+        · exact hiddenLoan_absurd hclosed hncl hEl
             hwf_v (hwf.allLive_of_envRead hEl) (Or.inr hcyc)
         · exact hnh ℓ_h α_h w_h hv_h)
   have halAccess : BC.Value.AllValidLifetimes Γ (.shrLoan (some α) τ_l) :=

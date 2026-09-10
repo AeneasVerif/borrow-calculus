@@ -48,45 +48,8 @@ $
     &::= Gamma tack.r alpha^? = beta^?
 $
 
-#warning[Shared borrows are invariant??
-We need something that allows us to weaken borrows. But we have to be careful because shared loans accessible from borrows have non-trivial implications. For instance, one might be tempted to provide the following rule:
-
-```
-'a >= 'b
-tau <= tau'
-================================
-&'a (tau|tau) <= &'b (tau'|tau')
-```
-
-But then the following becomes possible:
-```rust
-let x = 0;
-let p0 = &x;
-// x  -> shared_loan 'a u32
-// p0 -> &'a (u32|u32) <= &'a (shared_loan 'b u32|shared_loan 'b u32)
-let p1 = &*p0;
-// x  -> shared_loan 'a u32
-// p0 -> &'a (shared_loan 'b u32|shared_loan 'b u32)
-// p1 -> &'b (u32|u32)
-//
-// End 'a:
-// x  -> u32
-// p0 -> bottom
-// p1 -> &'b (u32|u32)
-assert!(x == 0);
-assert!(*p1 == 0); // !
-```
-]
-
-#todo[We need to think more about shared subtyping of mutable borrows: we can actually relax the rules (we can ignore the promised type).]
-#todo[Convert mutable borrows to shared borrows, and vice-versa (in the latter case: if we're behind a shared borrow).
-A mutable borrow behind a shared borrow essentially behaves like a shared borrow. In particular, the presence of the shared borrow allows us to completely forget about the promised type - this is fine, because the corresponding mutable borrow should exist somewhere and enforce the lifetime constraints we need.
-]
-
-#info[No need for primitive rules to convert shared loans to mutable loans: they are derivable from the rules below.]
-
 #info[
-We used to enforcing that outer borrows end before inner borrows.
+We used to enforce that outer borrows end before inner borrows.
 The purpose was to make rules like Subtype-MutableBorrow-Bot work nicely (we can assume that the outer lifetimes are dead when subtyping the inner values), which is useful when typechecking functions that perform reborrows. In particular, I do not see a way of making self-referential types work without it:
 ```rust
 struct S {
@@ -277,7 +240,7 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
     ) $),),
   caption: [Shared subtyping rules (definition)],
 )
-#todo[Mutable borrow: could we assume that the shorter lifetime is dead when comparing the promised types?]
+
 #info[I considered adding subtyping rules that would allow:
 1. converting a mutable borrow to a shared borrow
 2. seeing mutable borrows and shared borrows as equivalent when they are behind a shared borrow indirection
@@ -654,13 +617,6 @@ $
 &quad quad forall (beta <= gamma) in #dfield($T_d$, "lifetimeConstraints"),
   thin Gamma tack.r sigma(beta) <= sigma(gamma)
 $
-
-#info[Subtyping is transitive]
-
-#info[The subtyping rules for ADTs and constructor applications rely on the variance
-annotations of the type declaration (see @sec-type-declarations): a
-covariant binder is compared covariantly, a contravariant binder contravariantly and
-an invariant binder up to equivalence.]
 
 *Environment subtyping:*
 #metadata(none) <sec-env-subtyping>

@@ -75,7 +75,8 @@ structure TypstEntry where
   decl : Name
   /-- The Typst macro name. -/
   name : String
-  /-- For each explicit argument, whether the receiving macro already groups it. -/
+  /-- For each explicit argument, whether the receiving macro already groups it.
+      Proof arguments are omitted from output but retain their metadata indices. -/
   argGrouped : Array Bool := #[]
   /-- Whether this application needs grouping when nested in an ungrouped argument. -/
   parenthesize : Bool := true

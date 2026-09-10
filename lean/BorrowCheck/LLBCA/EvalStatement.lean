@@ -263,7 +263,6 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       n = n' + 1 →
       Γ.Le Γ₁ →
       EnvSubtype D Δ Γ Ω Ω₁ →
-      Γ₁.Valid →
       Env.AllValidLifetimes Γ₁ Ω₁ →
       EvalBlock D Δ Γ₁ Ω₁ n' b (.state (.continue 0) Γ' Ω') →
       EvalStmt D Δ Γ' Ω' n' s o →
@@ -278,7 +277,6 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       n = n' + 1 →
       Γ.Le Γ₁ →
       EnvSubtype D Δ Γ Ω Ω₁ →
-      Γ₁.Valid →
       Env.AllValidLifetimes Γ₁ Ω₁ →
       EvalBlock D Δ Γ₁ Ω₁ n' b o →
       o.lift = some o' →

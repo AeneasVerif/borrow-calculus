@@ -16,7 +16,7 @@ def Value.ObservationHead : Value → Prop
     bottom. A mutable loan can occur only with a dead lifetime. -/
 theorem SharedSubtype.observation_source
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
-    (hΓ : LLBCA.LftCtxWellFormed Γ) (ho : target.ObservationHead)
+    (ho : target.ObservationHead)
     (hl : target.AllValidLifetimes Γ) (h : SharedSubtype D Δ Γ source target) :
     match source with
     | .mutLoan α σ => LftDead Γ α ∧ SharedSubtype D Δ Γ σ target
@@ -32,11 +32,11 @@ theorem SharedSubtype.observation_source
       | mutBorrow α p t =>
           cases α with
           | none => cases ho
-          | some α => intro hd; exact hΓ.not_live_of_dead hd hl.1
+          | some α => intro hd; exact hd.not_live hl.1
       | shrBorrow α t =>
           cases α with
           | none => cases ho
-          | some α => intro hd; exact hΓ.not_live_of_dead hd hl.1
+          | some α => intro hd; exact hd.not_live hl.1
   | @mutBorrow _ _ _ α β p p' σ τ hv ht hge hc hs =>
       subst source
       subst target
@@ -44,7 +44,7 @@ theorem SharedSubtype.observation_source
       | none => cases ho
       | some β =>
           intro hd
-          exact hΓ.not_live_of_dead (.leDead hd hge) hl.1
+          exact (LftDead.leDead hd hge).not_live hl.1
   | @shrBorrow _ _ _ α β σ τ hv ht hge hs =>
       subst source
       subst target
@@ -52,7 +52,7 @@ theorem SharedSubtype.observation_source
       | none => cases ho
       | some β =>
           intro hd
-          exact hΓ.not_live_of_dead (.leDead hd hge) hl.1
+          exact (LftDead.leDead hd hge).not_live hl.1
   | mutLoan hv ht hle hs | shrLoan hv ht hs
   | mutLoanRight hv ht hs | shrLoanRight hv ht hs | bot hv ht hc =>
       subst target
@@ -70,18 +70,18 @@ theorem SharedSubtype.observation_source
       subst target
       cases α with
       | none => cases ho
-      | some α => exact (hΓ.not_live_of_dead hd hl.1).elim
+      | some α => exact (hd.not_live hl.1).elim
   | @shrBorrowDeadRight _ _ _ α t ht hd hc =>
       subst target
       cases α with
       | none => cases ho
-      | some α => exact (hΓ.not_live_of_dead hd hl.1).elim
+      | some α => exact (hd.not_live hl.1).elim
 
 /-- Recover structural image components at matching heads. Live target
     lifetimes exclude the dead-right rules for nonempty borrow views. -/
 theorem SharedSubtype.structural_components
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
-    (hΓ : LLBCA.LftCtxWellFormed Γ) (hl : target.AllValidLifetimes Γ)
+    (hl : target.AllValidLifetimes Γ)
     (h : SharedSubtype D Δ Γ source target) :
     match source, target with
     | .box σ, .box τ => SharedSubtype D Δ Γ σ τ
@@ -153,7 +153,7 @@ theorem SharedSubtype.structural_components
           cases source with
           | lit l | var x | tuple ts | box t | adt T αs ts | cons T n αs ts fields
           | mutLoan α t | shrLoan α t | bot t | mutBorrow α p t | shrBorrow α t => trivial
-      | some α => exact (hΓ.not_live_of_dead hd hl.1).elim
+      | some α => exact (hd.not_live hl.1).elim
   | @shrBorrowDeadRight _ _ _ α t ht hd hc =>
       subst target
       cases α with
@@ -161,7 +161,7 @@ theorem SharedSubtype.structural_components
           cases source with
           | lit l | var x | tuple ts | box t | adt T αs ts | cons T n αs ts fields
           | mutLoan α t | shrLoan α t | bot t | mutBorrow α p t | shrBorrow α t => trivial
-      | some α => exact (hΓ.not_live_of_dead hd hl.1).elim
+      | some α => exact (hd.not_live hl.1).elim
 
 end BorrowCheck.BC
 
@@ -172,7 +172,6 @@ namespace BorrowCheck.LLBCA
 theorem Value.no_opaque_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v : Value} {τ : BC.Value}
-    (hΓ : LftCtxWellFormed Γ)
     (hw : v.WellFormed D Δ Γ Α allow) (hv : v.AllValidLifetimes Γ)
     (ho : τ.ObservationHead) (hl : τ.AllValidLifetimes Γ)
     (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC τ) :
@@ -186,35 +185,35 @@ theorem Value.no_opaque_observation
   | fakeMutLoan α c | shrLoan vis ℓ α c | adt T n cons αs τs cs => trivial
   | mutLoan vis ℓ α₀ α τ_f τs =>
       cases vis with
-      | false => exact hΓ.not_live_of_dead (hw.2.1 rfl) hv.2.1
+      | false => exact (hw.2.1 rfl).not_live hv.2.1
       | true =>
           simp only [Value.toBC] at hs
-          exact hΓ.not_live_of_dead (hs.observation_source hΓ ho hl).1 hv.2.1
+          exact (hs.observation_source ho hl).1.not_live hv.2.1
   | virtualMutLoan α₀ α c τ_f τs =>
       simp only [Value.toBC] at hs
-      exact hΓ.not_live_of_dead (hs.observation_source hΓ ho hl).1 hv.2.1
+      exact (hs.observation_source ho hl).1.not_live hv.2.1
   | cyclicMutBorrow ℓ α p c inner =>
       simp only [Value.toBC] at hs
-      exact (hs.observation_source hΓ ho hl) hw.2.1
+      exact (hs.observation_source ho hl) hw.2.1
   | deadMutBorrow α p c inner =>
       cases inner with
       | none =>
           simp only [Value.toBC] at hs
-          exact (hs.observation_source hΓ ho hl) hw.2.1
+          exact (hs.observation_source ho hl) hw.2.1
       | some child =>
           simp only [Value.toBC] at hs
-          exact (hs.observation_source hΓ ho hl) hw.2.1
+          exact (hs.observation_source ho hl) hw.2.1
   | deadShrBorrow α τ inner =>
       cases inner with
       | none =>
           simp only [Value.toBC] at hs
-          exact (hs.observation_source hΓ ho hl) hw.1
+          exact (hs.observation_source ho hl) hw.1
       | some child =>
           simp only [Value.toBC] at hs
-          exact (hs.observation_source hΓ ho hl) hw.1
+          exact (hs.observation_source ho hl) hw.1
   | bot inner τ =>
       simp only [Value.toBC] at hs
-      exact hs.observation_source hΓ ho hl
+      exact hs.observation_source ho hl
 
 /-- Under an OLD observable image bound, only shared loans and dead fake
     mutable loans are physical transparent cases. Their snapshot parents can
@@ -223,7 +222,7 @@ theorem Value.preparationChild_image
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value}
     {v child : Value} {e : PathElem} {τ : BC.Value}
-    (hD : D.WellFormed) (hΓ : LftCtxWellFormed Γ)
+    (hD : D.WellFormed)
     (hw : v.WellFormed D Δ Γ Α allow) (hv : v.AllValidLifetimes Γ)
     (ho : τ.ObservationHead) (hl : τ.AllValidLifetimes Γ)
     (hr : v.preparationChild = some (e, child))
@@ -255,7 +254,7 @@ theorem Value.preparationChild_image
   case h_2 =>
       cases hr
       simp only [Value.toBC] at hs
-      obtain ⟨hd, hc⟩ := hs.observation_source hΓ ho hl
+      obtain ⟨hd, hc⟩ := hs.observation_source ho hl
       refine ⟨hc, ?_⟩
       intro η hη
       simp only [Value.cyclicSnapshot, Value.toBC]
@@ -263,20 +262,20 @@ theorem Value.preparationChild_image
   case h_3 =>
       cases hr
       simp only [Value.toBC] at hs
-      obtain ⟨hd, hc⟩ := hs.observation_source hΓ ho hl
-      exact (hΓ.not_live_of_dead hd hv.2.1).elim
+      obtain ⟨hd, hc⟩ := hs.observation_source ho hl
+      exact (hd.not_live hv.2.1).elim
   case h_4 =>
       cases hr
       simp only [Value.toBC] at hs
-      exact ((hs.observation_source hΓ ho hl) hw.2.1).elim
+      exact ((hs.observation_source ho hl) hw.2.1).elim
   case h_5 =>
       cases hr
       simp only [Value.toBC] at hs
-      exact ((hs.observation_source hΓ ho hl) hw.1).elim
+      exact ((hs.observation_source ho hl) hw.1).elim
   case h_6 =>
       cases hr
       simp only [Value.toBC] at hs
-      exact (hs.observation_source hΓ ho hl).elim
+      exact (hs.observation_source ho hl).elim
   case h_7 => cases hr
 
 end BorrowCheck.LLBCA

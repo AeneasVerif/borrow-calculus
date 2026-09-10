@@ -159,13 +159,17 @@ partial def needsParens (e : Expr) : MetaM Bool := do
       return entry.parenthesize && !(← explicitArgs fn args).isEmpty
   | none   => return false
 
-/-- Render the explicit arguments of a mapped declaration according to its
-    per-argument grouping metadata. -/
+/-- Render the explicit data arguments of a mapped declaration. Proof arguments
+    are omitted; grouping metadata retains the original explicit-argument indices. -/
 partial def mappedArgs
     (entry : TypstEntry) (fn : Name) (args : Array Expr) :
     TypstM (Array String) := do
   let expl ← explicitArgs fn args
-  expl.mapIdxM fun i arg => do
+  let mut renderedArgs := #[]
+  for i in [:expl.size] do
+    let arg := expl[i]!
+    if ← isProof arg then
+      continue
     let (argFn, argArgs) := arg.getAppFnArgs
     let explicitOptionalValue :=
       (entry.name == "avdmb" && i == 3) ||
@@ -179,7 +183,8 @@ partial def mappedArgs
       ppTypst arg
     else
       ppArg arg
-    return s!"${rendered}$"
+    renderedArgs := renderedArgs.push s!"${rendered}$"
+  return renderedArgs
 
 /-- Render `e` as typst math content (without surrounding `$`). -/
 partial def ppTypst (e : Expr) : TypstM String := do
@@ -526,13 +531,51 @@ private partial def estWidthGo : List Char → Nat
 def estWidth (s : String) : Nat :=
   let textMacros := [
     ("#pissharedloan(", "is_shared_loan"),
-    ("#pisfakemutloan(", "is_fake_mutable_loan")]
+    ("#pisfakemutloan(", "is_fake_mutable_loan"),
+    ("#pstrongendable(", "strong_endable"),
+    ("#ppolarityok(", "polarity_ok"),
+    ("#pwfvariance(", "wf_variance"),
+    ("#vreverse(", "reverse"),
+    ("#vcompose(", "compose")]
   textMacros.foldl (fun width (macroName, label) =>
     width + (s.splitOn macroName).length.pred * (label.length - 2))
     (estWidthGo s.toList)
 
+/-- Break only at top-level logical separators, preserving their order and scope. -/
+private def splitRhs (s : String) : Array String := Id.run do
+  let markers :=
+    [(" thin #kw(\"then\") thin ", "#kw(\"then\") "),
+     (" thin #kw(\"else\") thin ", "#kw(\"else\") "),
+     (" and ", "and "),
+     (" arrow.r.double ", "arrow.r.double ")]
+  let cs := s.toList
+  let mut segments : Array String := #[]
+  let mut current : List Char := []
+  let mut depth : Nat := 0
+  let mut i := 0
+  while i < cs.length do
+    let c := cs[i]!
+    if c == '(' || c == '[' then
+      depth := depth + 1
+    else if c == ')' || c == ']' then
+      depth := depth - 1
+    let mut cut := false
+    if depth == 0 then
+      for (sep, opener) in markers do
+        if !cut && (s.drop i).startsWith sep then
+          segments := segments.push (String.ofList current.reverse)
+          current := opener.toList.reverse
+          i := i + sep.length
+          cut := true
+    if !cut then
+      current := c :: current
+      i := i + 1
+  segments := segments.push (String.ofList current.reverse)
+  return segments.filter (fun seg => seg.any (· != ' '))
+
 /-- Greedily pack rendered premises into lines within `budget`, joining premises on a
-    line with `quad`. Returns one entry per output line. -/
+    line with `quad`. A long structured premise stays one aligned cell, rather
+    than being presented as independent premises. -/
 def wrapPremises (prems : Array String) (budget : Nat) : Array String := Id.run do
   if prems.isEmpty then return #[]
   let mut lines : Array String := #[]
@@ -540,6 +583,16 @@ def wrapPremises (prems : Array String) (budget : Nat) : Array String := Id.run 
   let mut curW := 0
   for p in prems do
     let w := estWidth p
+    let segments := splitRhs p
+    if w > budget && segments.size > 1 then
+      if !cur.isEmpty then
+        lines := lines.push cur
+        cur := ""
+        curW := 0
+      let continued := segments.toList.tail.map (fun seg => s!"  & quad {seg}")
+      lines := lines.push
+        (s!"& {segments[0]!} \\\n" ++ String.intercalate " \\\n" continued)
+      continue
     if cur.isEmpty then
       cur := p; curW := w
     else if p.contains "#lend" then
@@ -550,7 +603,8 @@ def wrapPremises (prems : Array String) (budget : Nat) : Array String := Id.run 
       lines := lines.push cur; cur := p; curW := w
     else
       cur := cur ++ " quad " ++ p; curW := curW + w + 2
-  lines := lines.push cur
+  if !cur.isEmpty then
+    lines := lines.push cur
   return lines
 
 structure RuleBody where
@@ -829,41 +883,14 @@ def renderJudgement (entry : RulesEntry) : TypstM String := do
   let content := String.intercalate "\n  #v(1.4em)\n" segments.toList
   return s!"#figure(\n[\n{content}\n],\n  caption: [{entry.title}],\n)"
 
-/-- Split a rendered right-hand side at the top-level structure the reference
-    also breaks on: the arms of a conditional, and the conjuncts of an `and`.
-    Each separator opens the continuation line it introduces.
-
-    Only separators at bracket depth zero are cut, so a conditional or
-    conjunction nested inside an argument stays on one line. -/
-private def splitRhs (s : String) : Array String := Id.run do
-  let markers :=
-    [(" thin #kw(\"then\") thin ", "#kw(\"then\") "),
-     (" thin #kw(\"else\") thin ", "#kw(\"else\") "),
-     (" and ", "and ")]
-  let cs := s.toList
-  let mut segments : Array String := #[]
-  let mut current : List Char := []
-  let mut depth : Nat := 0
-  let mut i := 0
-  while i < cs.length do
-    let c := cs[i]!
-    if c == '(' || c == '[' then
-      depth := depth + 1
-    else if c == ')' || c == ']' then
-      depth := depth - 1
-    let mut cut := false
-    if depth == 0 then
-      for (sep, opener) in markers do
-        if !cut && (s.drop i).startsWith sep then
-          segments := segments.push (String.ofList current.reverse)
-          current := opener.toList.reverse
-          i := i + sep.length
-          cut := true
-    if !cut then
-      current := c :: current
-      i := i + 1
-  segments := segments.push (String.ofList current.reverse)
-  return segments.filter (fun seg => seg.any (· != ' '))
+/-- Wide equations put continuations below the whole left-hand side, not in a
+    right-hand column whose offset itself consumes most of the page. -/
+def formatEquationRow (lhs rhs : String) (budget : Nat) : String :=
+  if estWidth lhs + estWidth rhs ≤ budget then
+    s!"{lhs} &::= {rhs}"
+  else
+    let continued := (splitRhs rhs).toList.map (fun seg => s!"  & quad {seg}")
+    s!"& {lhs} ::= \\\n" ++ String.intercalate " \\\n" continued
 
 /-- Render one equation of a definition as an aligned `lhs &::= rhs` row.
 
@@ -890,26 +917,20 @@ def renderEquationRow (decl eqn : Name) (budget : Nat) : TypstM String := do
       withLCtx lctx (← getLocalInstances) do
         let l ← ppTypst lhs
         let r ← ppTypst rhs
-        if estWidth l + estWidth r ≤ budget then
-          return s!"{l} &::= {r}"
-        let segments := splitRhs r
-        if segments.size ≤ 1 then
-          return s!"{l} &::= {r}"
-        let continued := segments.toList.map (fun seg => s!"  & quad {seg}")
-        return s!"{l} &::= \\\n" ++ String.intercalate " \\\n" continued
+        return formatEquationRow l r budget
     | none =>
       throwError s!"equation theorem '{eqn}' does not conclude with equality"
 
-/-- Render an `@[equations ...]` definition as a `#figure` holding one aligned
-    `::=` row per defining branch. -/
+/-- Each defining branch has its own alignment scope, so a long left-hand side
+    cannot displace every other equation's right-hand side. -/
 def renderEquationBlock (entry : EquationsEntry) : TypstM String := do
   let some eqns ← getEqnsFor? entry.decl
     | throwError s!"'{entry.decl}' has no equations to render"
   let mut rows : Array String := #[]
   for eqn in eqns do
     rows := rows.push (← renderEquationRow entry.decl eqn 60)
-  let body := String.intercalate " \\\n" rows.toList
-  return s!"#figure(\n[\n$\n{body}\n$\n],\n  caption: [{entry.title}],\n)"
+  let body := String.intercalate ",\n" (rows.toList.map (fun row => s!"    $ {row} $"))
+  return s!"#figure(\n[\n  #grid(columns: 1, align: left, row-gutter: 0.6em,\n{body},\n  )\n],\n  caption: [{entry.title}],\n)"
 
 /-- Render the ordered, sectioned body. `sections` lists, per typst section, the ordered
     judgement names to emit; each name must carry a `@[rules ...]` annotation. -/

@@ -26,12 +26,6 @@ $
   #lstatic "static lifetime"
 $
 
-#todo[I updated the shared borrows: there is no promised type anymore]
-
-#todo[add bottom and reserved (for reserved: we will have reserved borrows and reserved loans, that are guarded by a lifetime). Also: update the evaluation of operands (no reserved borrow/loan is allowed in the rhs). Also: not allowed to overwrite a reserved loan.]
-
-#todo[assign mutable borrow to mutable borrow, and assign inside mutable borrow: lifetime constraints]
-
 The first types are the obvious Rust types: literal types, variables, tuples, borrows, box and ADTs.
 We write $#pislit($tau$)$ when $tau$ is one of the literal types:
 $
@@ -139,11 +133,9 @@ $
 #todo[Higher-ranked lifetimes.]
 #todo[Function pointers, higher-order functions. This will require thinking about subtyping, etc.]
 
-Type declarations are described in @sec-type-declarations and function
-declarations in @sec-function-declarations: the meaning of the variance
-annotations and of the #kw("where") clauses, the accessors used to look up the
-components of a declaration, and the conditions under which a declaration is
-well formed.
+We defer the complete definition of type and function declarations (type variable
+and lifetime constraints, well-formedness conditions, etc.)
+to @sec-type-declarations and @sec-function-declarations, respectively.
 
 *Declaration Context:*
 $

@@ -155,13 +155,13 @@ theorem ConstructorRefines.cons_set
 
 theorem ConstructorRefines.mutLoan
     {D : DeclCtx} {Γ : LftCtx} {α : Option Lifetime} {old new : Value}
-    (hΓ : LLBCA.LftCtxWellFormed Γ) (hd : LftDead Γ α)
+    (hd : LftDead Γ α)
     (hl : (Value.mutLoan α old).AllValidLifetimes Γ)
     (h : ConstructorRefines D old new) :
     ConstructorRefines D (.mutLoan α old) (.mutLoan α new) := by
   cases α with
   | none => rw [ConstructorRefines]; exact h
-  | some α => exact (hΓ.not_live_of_dead hd hl.1).elim
+  | some α => exact (hd.not_live hl.1).elim
 
 set_option maxRecDepth 4096 in
 theorem ConstructorRefines.trans

@@ -67,7 +67,7 @@
   `statement_sim` as stated is **false** for a `call` statement at fuel
   `n' + 1`. `SubstFresh` (`LLBCA/EvalStatement.lean`) requires the renaming `σ`
   to send every lifetime outside `f_d.lifetimes` off `Γ.live`, and `Γ.live` is
-  an arbitrary `Set Lifetime`: `LftCtxWellFormed` only asks
+  an arbitrary `Set Lifetime`: intrinsic `LftCtx` validity only enforces
   `Γ.frozen ⊆ Γ.live` plus closure of liveness under `≤`. Take
   `Γ.live = Set.univ`; since `Lifetime` is infinite and `f_d.lifetimes` finite,
   no `σ` exists, so neither `Eval-Call-Body-Return` nor `Eval-Call-Body-Stop`
@@ -120,7 +120,8 @@ mutual
 theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     {s : Statement}
     (hD : D.WellFormed)
-    (hbchk : ∀ f f_d, D.HasFunDecl f f_d → f_d.BorrowChecks D) :
+    (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
+      ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
     StmtSim D Δ Γ n Ω s := by
   intro hinv hacyc Out hbc
   cases hbc with
@@ -188,7 +189,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
          justification. -/
       obtain ⟨v, rfl, hto_v⟩ :=
         (toBC_box_inv hto_box).resolve_right
-          (hidden_absurd_empty hwf.lftWf hclosed hnc (place_envRead hpl)
+          (hidden_absurd_empty hclosed hnc (place_envRead hpl)
             hwf_box hal_box)
       have hwf_v : v.WellFormed D Δ Γ ∅ := hwf_box
       have hforget_v : Forgettable D Δ Γ ∅ false v :=
@@ -303,14 +304,14 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
         (hwrite l (n_l, b_l) hget) huv hΩ_l heval,
         hsim.mono (hsubset l (n_l, b_l) hget)⟩
   | @loop _ _ _ _ b Γ_f Ω_f Out_b
-      hs' hle hsub hvalid hall hbody hnonunit hback hOut =>
+      hs' hle hsub hall hbody hnonunit hback hOut =>
       subst hOut
       cases n with
       | zero =>
           exact ⟨.outOfFuel, .loopOutOfFuel hs' rfl rfl, trivial⟩
       | succ n' =>
           obtain ⟨Ω₁, hstep, hinv₁, hacyc₁, hto⟩ :=
-            Env.exists_loop_entry_source hinv hacyc hle hvalid hsub hall
+            Env.exists_loop_entry_source hinv hacyc hle hsub hall
           have hctx : BC.Ctx.Le Γ Γ_f := by
             constructor
             · intro c hc
@@ -323,9 +324,9 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             | none => exact .empty
             | some α =>
                 exact .mem (fun hαlive =>
-                  LftCtxWellFormed.not_live_of_dead hvalid hα (hle.1 α hαlive))
+                  hα.not_live (hle.1 α hαlive))
           have hinv_f : Env.SimInvariant D Δ Γ_f [] Ω₁ := by
-            apply hinv₁.mono hctx hle.2.1 hdeadBack hle.1 hvalid
+            apply hinv₁.mono hctx hle.2.1 hdeadBack hle.1
             · intro name τ hlookup
               exact BC.Value.AllFrozen.mono hle.2.1
                 (hinv₁.core.wellFormedAndLive.tyVarsWf.frozen hlookup)
@@ -348,7 +349,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
               ∃ out, EvalStmt D Δ Γ Ω (n' + 1) s out ∧
                 out.Sim D Δ {r | ∃ q ∈ Out_b, q.lift = some r} := by
             intro o o' hb hs hlift
-            exact ⟨o', .loopExit hs' rfl hle hstep hvalid
+            exact ⟨o', .loopExit hs' rfl hle hstep
               hinv_f.core.wellFormedAndLive.allLive hb hlift, hs.lift hlift⟩
           cases o with
           | outOfFuel => exact hexit _ _ heval hsim rfl
@@ -369,10 +370,10 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                       obtain ⟨hle', hsub'⟩ := hback _ hmem _ _ rfl
                       have hbc' : BC.EvalStmt D Δ.toBC Γ' Ω'.toBC s
                           {r | ∃ q ∈ Out_b, q.lift = some r} :=
-                        .loop hs' hle' hsub' hvalid hall hbody hnonunit hback rfl
+                        .loop hs' hle' hsub' hall hbody hnonunit hback rfl
                       obtain ⟨out, hloop, hout⟩ :=
                         statement_sim (n := n') hD hbchk hinv' hacyc' _ hbc'
-                      exact ⟨out, .loopContinue hs' rfl hle hstep hvalid
+                      exact ⟨out, .loopContinue hs' rfl hle hstep
                         hinv_f.core.wellFormedAndLive.allLive heval hloop, hout⟩
                   | succ m => exact hexit _ _ heval ⟨hinv', hacyc', hmem⟩ rfl
   | call =>
@@ -393,7 +394,8 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
            `(FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m)`, together with the
            environment subtyping premise that widens it;
          * the body's BC derivation — from `hbchk` applied to `f_d`, i.e. from
-           `f_d.BorrowChecks D`, *not* from a sub-derivation — transported along
+           `f_d.BorrowChecks D hwf`, with `hwf` supplied by `hD`, *not* from
+           a sub-derivation — transported along
            `σ` and along the frame subtyping;
          * the body's simulation, by `block_sim` at fuel `n'`
            (`Prod.Lex.left`), which is precisely the call for which the second
@@ -413,8 +415,8 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
          `β ∉ f_d.lifetimes`, that `σ.applyLft β` avoid `Γ.live`, the lifetime
          arguments `ᾱ`, the lifetimes of the type arguments `τ⃗` and
          `lifetimes(Ω_m)`. The last three are finite, but `Γ.live` is a
-         `Set Lifetime` with nothing bounding it — `LftCtxWellFormed Γ` only
-         asks `Γ.frozen ⊆ Γ.live` and closure of liveness under `≤`.
+         `Set Lifetime` with nothing bounding it — intrinsic context validity
+         only enforces `Γ.frozen ⊆ Γ.live` and closure of liveness under `≤`.
 
          Counterexample: take `Γ.live = Set.univ` (with `Γ.frozen = ∅` and
          `Γ.constraints = ∅`, which is well formed), any `f_d` and any call at
@@ -465,7 +467,8 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
 theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     {b : Block}
     (hD : D.WellFormed)
-    (hbchk : ∀ f f_d, D.HasFunDecl f f_d → f_d.BorrowChecks D) :
+    (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
+      ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
     BlockSim D Δ Γ n Ω b := by
   intro hinv hacyc Out hbc
   cases hbc with

@@ -194,7 +194,6 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     Env.WellFormedAndLive D Δ Γ
       (Env.consAnon b (Env.consAnon a Ω)) := by
   refine {
-    lftWf := hwf.lftWf
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
     bindingsWf := ?_
@@ -357,7 +356,6 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
       Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
     Env.WellFormedAndLive D Δ Γ (Ω.pushAnon τ v) := by
   refine {
-    lftWf := hwf.lftWf
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
     bindingsWf := ?_
@@ -1140,7 +1138,6 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
           (List.mem_cons_of_mem _ hq))
       hal_w
   refine {
-    lftWf := hwf.lftWf
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
     bindingsWf := hbindingsWf

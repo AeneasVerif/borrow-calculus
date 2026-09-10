@@ -289,7 +289,7 @@ theorem writeExists_of_place_shared
     `Value.RealizesPath` accounts for. -/
 private theorem hidden_absurd_peeled {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {Ω : Env} {π : Path} {v : Value} {τ : BC.Value}
-    (hΓ : LftCtxWellFormed Γ) (hclosed : Env.ClosedCycles Ω)
+    (hclosed : Env.ClosedCycles Ω)
     (hnc : PathElem.cycle ∉ π.projs) (hread : EnvRead Ω π v)
     (hwf : v.WellFormed D Δ Γ Α) (hal : Value.AllValidLifetimes Γ v)
     (hguard : ∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
@@ -297,8 +297,8 @@ private theorem hidden_absurd_peeled {Δ : TyVarCtx} {Γ : LftCtx}
     (h : v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ ∨ v.HiddenShrLoan τ) :
     False := by
   rcases h with hhid | hcyc | ⟨ℓ_h, α_h, w_h, hv_h, -⟩
-  · exact hiddenLoan_absurd hΓ hclosed hnc hread hwf hal (Or.inl hhid)
-  · exact hiddenLoan_absurd hΓ hclosed hnc hread hwf hal (Or.inr hcyc)
+  · exact hiddenLoan_absurd hclosed hnc hread hwf hal (Or.inl hhid)
+  · exact hiddenLoan_absurd hclosed hnc hread hwf hal (Or.inr hcyc)
   · exact hguard ℓ_h α_h w_h hv_h
 
 /-- The peel only crosses `loan` projections, so it cannot introduce a
@@ -325,7 +325,7 @@ private theorem peel_cycle_not_mem {pre : Path} {Pi_h : PathElems}
     the index. -/
 private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
-    (hΓ : LftCtxWellFormed Γ) (hclosed : Env.ClosedCycles Ω)
+    (hclosed : Env.ClosedCycles Ω)
     {σ : BC.Value} {P : BC.Projs}
     {capa : BC.Capa} {τ : BC.Value}
     {Pi : BC.PathElems}
@@ -375,7 +375,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       obtain ⟨inner, rfl, htoInner⟩ :=
         (toBC_box_inv htoW).resolve_right
           (fun hhidden =>
-            hidden_absurd_peeled hΓ hclosed hncW hrdW hwfW halW
+            hidden_absurd_peeled hclosed hncW hrdW hwfW halW
               hpeel.notHidden hhidden)
       obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
         ih hcapa inner ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.deref])
@@ -428,13 +428,13 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
             (Ω := Ω) (π := (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path)) rfl rfl
             (Or.inr (Or.inr rfl)) hpe
       · have hnone :=
-          hwfW.deadMutBorrow_lifetime_eq_none hΓ halW
+          hwfW.deadMutBorrow_lifetime_eq_none halW
         simp at hnone
       · /- A cyclic mutable borrow is a dead borrow: its lifetime is dead by
            well-formedness and live by `Value.AllValidLifetimes`. -/
-        exact (hΓ.not_live_of_dead hwfW.2.1 halW.1).elim
+        exact (hwfW.2.1.not_live halW.1).elim
       · exact
-          (hidden_absurd_peeled hΓ hclosed hncW hrdW hwfW halW
+          (hidden_absurd_peeled hclosed hncW hrdW hwfW halW
             hpeel.notHidden hhidden).elim
   | derefSharedBorrow hv hP hPi hallow hinner ih =>
       intro hcapa
@@ -462,11 +462,11 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
         ⟨ℓ, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨v_inner, rfl, htoInner⟩ | hhidden
-      · exact (hΓ.not_live_of_dead hdead halW.2.1).elim
+      · exact (hdead.not_live halW.2.1).elim
       · /- A *visible* cyclic mutable loan has an optional lifetime, so the
            dead/live clash is unavailable; WF-CYCLE refutes it instead. -/
         exact (hclosed.cyclicMutLoan_absurd hncW hrdW).elim
-      · exact (hΓ.not_live_of_dead hdead halW.2.1).elim
+      · exact (hdead.not_live halW.2.1).elim
       · obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
           ih rfl v_inner ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.loan])
             (hrdW.append (Read.fakeMutLoan rfl rfl (.base rfl rfl)))
@@ -484,7 +484,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
           PlaceEval.enterFakeMutLoan
             (Ω := Ω) (π := (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path)) rfl hpe
       · exact
-          (hidden_absurd_peeled hΓ hclosed hncW hrdW hwfW halW
+          (hidden_absurd_peeled hclosed hncW hrdW hwfW halW
             hpeel.notHidden hhidden).elim
   | enterSharedLoan hv hk hP hPi hinner ih =>
       /- §2.4: the hidden-shared-loan alternative of `toBC_shrLoan_inv` is **not**
@@ -507,7 +507,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       obtain ⟨k, inner, rfl, htoInner⟩ :=
         (toBC_shrLoan_inv htoW).resolve_right
           (fun hhidden =>
-            hidden_absurd_peeled hΓ hclosed hncW hrdW hwfW halW
+            hidden_absurd_peeled hclosed hncW hrdW hwfW halW
               hpeel.notHidden hhidden)
       simp only [Value.WellFormed, if_true] at hwfW
       obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
@@ -546,7 +546,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       obtain ⟨vs, rfl, hlen, htos⟩ :=
         (toBC_tuple_inv htoW).resolve_right
           (fun hhidden =>
-            hidden_absurd_peeled hΓ hclosed hncW hrdW hwfW halW
+            hidden_absurd_peeled hclosed hncW hrdW hwfW halW
               hpeel.notHidden hhidden)
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       have hiVs : fieldIndex < vs.length := by omega
@@ -594,7 +594,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       obtain ⟨ws, rfl, hlen, htos⟩ :=
         (toBC_cons_inv htoW).resolve_right
           (fun hhidden =>
-            hidden_absurd_peeled hΓ hclosed hncW hrdW hwfW halW
+            hidden_absurd_peeled hclosed hncW hrdW hwfW halW
               hpeel.notHidden hhidden)
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       have hiWs : f < ws.length := by omega
@@ -667,7 +667,7 @@ theorem access_toBC_noShrDeref {Δ : TyVarCtx}
       rw [htoEq] at htoRoot
       obtain ⟨v, Pi_l, hpe, htoV, hup, hreal, hnh⟩ :=
         placeEval_toBC_noShrDeref
-          hwf.lftWf hclosed hacc rfl root ⟨i_l, []⟩
+          hclosed hacc rfl root ⟨i_l, []⟩
           (EnvRead.base hlook_l (.base rfl rfl)) (by simp)
           ⟨∅, hwfRoot⟩ halRoot htoRoot
       obtain ⟨Pi', hpath', hread⟩ :=

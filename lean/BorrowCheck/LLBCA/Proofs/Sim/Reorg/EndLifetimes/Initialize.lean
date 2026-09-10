@@ -39,7 +39,7 @@ private theorem bindingsToBC_mem_named
 private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hgroup : BC.IsEndableLftGroup Γ Alpha)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC) :
     Endable D Δ Γ Alpha Ω := by
   intro x ty v hp
@@ -106,16 +106,15 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hgroup : BC.IsEndableLftGroup Γ Alpha)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC)
-    (hend : BC.Env.EndLifetimes D Alpha Ω.toBC Ω'_r) :
+    (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using hinv.core.wellFormedAndLive
   have hfrozenSubset :
       Γ.frozen ⊆ (Γ.killSet Alpha).frozen := by
-    intro β hβ
-    exact ⟨hβ, fun hβAlpha => hgroup.2.1 β hβAlpha hβ⟩
+    rw [hgroup.killSet_frozen]
   have hallFrozen : ∀ {τ : BC.Value},
       τ.AllFrozen Γ → τ.AllFrozen (Γ.killSet Alpha) := by
     intro τ hτ
@@ -163,7 +162,7 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     · intro β hβ
       exact BC.LftDead.mem (fun hlive => hβ hlive.1)
   have hclosed : Env.ClosedCycles Ω := hinv.closedCycles
-  exact ⟨hwf.lftWf, hgroup,
+  exact ⟨hgroup,
     Env.SimInvariant.endable_of_toBC hwf hgroup hall,
     hwf.allLive,
     hinv.core.outerFrozen,

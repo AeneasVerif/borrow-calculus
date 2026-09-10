@@ -75,7 +75,7 @@ private theorem Value.cyclicSnapshot_cml_observed
     {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value}
     {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {τ_f τ_view τ₀ η : BC.Value} {τs : List BC.Value}
-    (hD : D.WellFormed) (hΓ : LftCtxWellFormed Γ)
+    (hD : D.WellFormed)
     (hw : (Value.cyclicMutLoan vis ℓ α τ_f τs).WellFormed D Δ Γ Α allow)
     (hb : (Value.cyclicMutLoan vis ℓ α τ_f τs).SnapshotBounds D Δ Γ bases)
     (ho : τ₀.ObservationHead) (hl : τ₀.AllValidLifetimes Γ)
@@ -90,7 +90,7 @@ private theorem Value.cyclicSnapshot_cml_observed
     | false => exact hw.1 rfl
     | true =>
         simp only [Value.toBC] at himage
-        exact (himage.observation_source hΓ ho hl).1
+        exact (himage.observation_source ho hl).1
   exact Value.cyclicSnapshot_cml_shared hD hw hb hd hm hs
 
 set_option maxRecDepth 4096 in
@@ -102,7 +102,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value}
     {v : Value} {τ₀ η : BC.Value}
-    (hD : D.WellFormed) (hΓ : LftCtxWellFormed Γ)
+    (hD : D.WellFormed)
     (hw : v.WellFormed D Δ Γ Α allow) (hv : v.AllValidLifetimes Γ)
     (hl : τ₀.AllValidLifetimes Γ) (hb : v.SnapshotBounds D Δ Γ bases)
     (himage : BC.SharedSubtype D Δ.toBC Γ v.toBC τ₀)
@@ -123,9 +123,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
       have hsize := Value.preparationChild_size hr
       have hcw := hw.read_at hread
       obtain ⟨hci, hparent⟩ :=
-        Value.preparationChild_image hD hΓ hw hv ho hl hr himage
+        Value.preparationChild_image hD hw hv ho hl hr himage
       exact hparent η
-        (Value.cyclicSnapshot_constructor_reflection hD hΓ hcw (hv.read hread) hl
+        (Value.cyclicSnapshot_constructor_reflection hD hcw (hv.read hread) hl
           (hb.subread hread) hci hc hcf)
     have reflect_cons {T : String} {n : Nat} {αs : List (Option Lifetime)}
         {τs olds news : List BC.Value}
@@ -167,7 +167,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
             | mutBorrow α p t | shrBorrow α t | bot t =>
                 simp only [BC.ConstructorRefines, reduceCtorEq] at hcf
           obtain ⟨hname, hindex, hhead, hlenOld, holdfields⟩ :=
-            hold.structural_components hΓ holdlive
+            hold.structural_components holdlive
           simp only [Value.cyclicSnapshot, Bool.or_true, Value.toBC]
           refine .cons rfl rfl hhead (by simp [Values.cyclicSnapshot_length, hlenV]) ?_
           intro i hi
@@ -182,7 +182,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
             rw [List.getElem_map] at hfield
             exact hfield
           have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hiNew)
-          have hresult := Value.cyclicSnapshot_constructor_reflection hD hΓ
+          have hresult := Value.cyclicSnapshot_constructor_reflection hD
             (hw.read_at hread) (hv.read hread)
             (BC.Values.AllValidLifetimes.getElem hlold i hiOld)
             (hb.subread hread) himg (hcomponents i hiValue) (hfields i hiNew hiOld)
@@ -194,10 +194,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
           exact transparent ho rfl hc
       | cyclicMutLoan he hm hc =>
           subst v
-          exact Value.cyclicSnapshot_cml_observed hD hΓ hw hb ho hl himage hm hc
+          exact Value.cyclicSnapshot_cml_observed hD hw hb ho hl himage hm hc
       | mutLoan he hle hm hc | virtualMutLoan he hle hm hc =>
           subst v
-          exact (Value.no_opaque_observation hΓ hw hv ho hl himage).elim
+          exact (Value.no_opaque_observation hw hv ho hl himage).elim
       | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
       | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot
@@ -216,11 +216,11 @@ theorem Value.cyclicSnapshot_constructor_reflection
           have hread : Read (.box child) [.deref] child :=
             .derefBox rfl rfl (.base rfl rfl)
           simp only [Value.toBC] at himage
-          have hchild := himage.structural_components hΓ hl
+          have hchild := himage.structural_components hl
           simp only [Value.cyclicSnapshot, Value.toBC]
           exact .box rfl rfl
             (Value.cyclicSnapshot_constructor_reflection (v := child) (τ₀ := old) (η := new)
-              hD hΓ hw hv hl
+              hD hw hv hl
               (hb.subread hread) hchild hc hcf)
       | deadMutBorrowSkip he hc | deadShrBorrowSkip he hc | virtualMutLoanSkip he hc
       | fakeMutLoanSkip he hc | botEnter he hc | shrLoanLeft he hc =>
@@ -228,10 +228,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
           exact transparent ho rfl hc
       | cyclicMutLoan he hm hc =>
           subst v
-          exact Value.cyclicSnapshot_cml_observed hD hΓ hw hb ho hl himage hm hc
+          exact Value.cyclicSnapshot_cml_observed hD hw hb ho hl himage hm hc
       | mutLoan he hle hm hc | virtualMutLoan he hle hm hc =>
           subst v
-          exact (Value.no_opaque_observation hΓ hw hv ho hl himage).elim
+          exact (Value.no_opaque_observation hw hv ho hl himage).elim
       | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
       | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | cons | bot
@@ -249,10 +249,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
           have hread : Read (.mutBorrow ℓ α₀ current promiseValue child) [.deref] child :=
             .derefMutBorrow rfl rfl (.base rfl rfl)
           simp only [Value.toBC] at himage
-          obtain ⟨hcurrent, hpromise, hchild⟩ := himage.structural_components hΓ hl
+          obtain ⟨hcurrent, hpromise, hchild⟩ := himage.structural_components hl
           simp only [Value.cyclicSnapshot, Value.toBC]
           exact .mutBorrow rfl rfl hcurrent hpromise
-            (Value.cyclicSnapshot_constructor_reflection hD hΓ hw.2.2.1 hv.2.2.2
+            (Value.cyclicSnapshot_constructor_reflection hD hw.2.2.1 hv.2.2.2
               hl.2.2 (hb.subread hread) hchild hc hcf)
       | deadMutBorrowSkip he hc | deadShrBorrowSkip he hc | virtualMutLoanSkip he hc
       | fakeMutLoanSkip he hc | botEnter he hc | shrLoanLeft he hc =>
@@ -260,14 +260,14 @@ theorem Value.cyclicSnapshot_constructor_reflection
           exact transparent ho rfl hc
       | cyclicMutLoan he hm hc =>
           subst v
-          exact Value.cyclicSnapshot_cml_observed hD hΓ hw hb ho hl himage hm hc
+          exact Value.cyclicSnapshot_cml_observed hD hw hb ho hl himage hm hc
       | mutLoan he hle hm hc | virtualMutLoan he hle hm hc
       | cyclicMutBorrow he ht hge hp hc | deadMutBorrow he ht hge hp hc =>
           subst v
-          exact (Value.no_opaque_observation hΓ hw hv ho hl himage).elim
+          exact (Value.no_opaque_observation hw hv ho hl himage).elim
       | mutBorrowDeadRight ht hd hc =>
           cases ht
-          exact (hΓ.not_live_of_dead hd hl.1).elim
+          exact (hd.not_live hl.1).elim
       | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
       | var | tuple | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box
       | botBot | adt | cons | bot | mutLoanRight | shrLoanRight | shrBorrowDeadRight =>
@@ -281,7 +281,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst v
           cases ht
           simp only [Value.toBC] at himage
-          obtain ⟨hcurrent, hchild⟩ := himage.structural_components hΓ hl
+          obtain ⟨hcurrent, hchild⟩ := himage.structural_components hl
           simp only [Value.cyclicSnapshot, Value.toBC]
           exact .shrBorrow rfl rfl hcurrent hc
       | deadMutBorrowSkip he hc | deadShrBorrowSkip he hc | virtualMutLoanSkip he hc
@@ -290,13 +290,13 @@ theorem Value.cyclicSnapshot_constructor_reflection
           exact transparent ho rfl hc
       | cyclicMutLoan he hm hc =>
           subst v
-          exact Value.cyclicSnapshot_cml_observed hD hΓ hw hb ho hl himage hm hc
+          exact Value.cyclicSnapshot_cml_observed hD hw hb ho hl himage hm hc
       | mutLoan he hle hm hc | virtualMutLoan he hle hm hc | deadShrBorrow he ht hge hc =>
           subst v
-          exact (Value.no_opaque_observation hΓ hw hv ho hl himage).elim
+          exact (Value.no_opaque_observation hw hv ho hl himage).elim
       | shrBorrowDeadRight ht hd hc =>
           cases ht
-          exact (hΓ.not_live_of_dead hd hl.1).elim
+          exact (hd.not_live hl.1).elim
       | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
       | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | fakeMutLoan | shrLoan
       | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight | mutBorrowDeadRight =>
@@ -307,7 +307,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
         (BC.SharedSubtype.mutLoanDeadLeft rfl rfl (.empty) (.refl rfl))
       have hv' := SharedSubtypeVT.trans hD hw hs
         (BC.SharedSubtype.mutLoanDeadLeft rfl rfl (.empty) (.refl rfl))
-      have hr := Value.cyclicSnapshot_constructor_reflection hD hΓ hw hv hl.2 hb hi hv' hcf
+      have hr := Value.cyclicSnapshot_constructor_reflection hD hw hv hl.2 hb hi hv' hcf
       exact .mutLoanRight rfl rfl (hr.mono (BC.Ctx.Le.kill_self Γ none))
     case h_5 =>
       obtain ⟨rfl, hcf⟩ := hcf
@@ -316,7 +316,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
         (BC.SharedSubtype.shrLoanLeft rfl rfl (.refl rfl))
       have hv' := SharedSubtypeVT.trans hD hw hs
         (BC.SharedSubtype.shrLoanLeft rfl rfl (.refl rfl))
-      have hr := Value.cyclicSnapshot_constructor_reflection hD hΓ hw hv hl.2 hb hi hv' hcf
+      have hr := Value.cyclicSnapshot_constructor_reflection hD hw hv hl.2 hb hi hv' hcf
       exact .shrLoanRight rfl rfl hr
     case h_6 =>
       obtain ⟨hlen, hcf⟩ := hcf
@@ -328,7 +328,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           cases ht
           rename_i values
           simp only [Value.toBC] at himage
-          obtain ⟨hlenOld, holdfields⟩ := himage.structural_components hΓ hl
+          obtain ⟨hlenOld, holdfields⟩ := himage.structural_components hl
           simp only [Value.cyclicSnapshot, Value.toBC]
           refine .tuple rfl rfl (by simp [Values.cyclicSnapshot_length, hlenV]) ?_
           intro i hi
@@ -343,7 +343,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
             rw [List.getElem_map] at hfield
             exact hfield
           have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hiNew)
-          have hresult := Value.cyclicSnapshot_constructor_reflection hD hΓ
+          have hresult := Value.cyclicSnapshot_constructor_reflection hD
             (hw.read_at hread) (hv.read hread)
             (BC.Values.AllValidLifetimes.getElem hl i hiOld)
             (hb.subread hread) himg (hcomponents i hiValue) (hcf i hiNew hiOld)
@@ -355,10 +355,10 @@ theorem Value.cyclicSnapshot_constructor_reflection
           exact transparent ho rfl hc
       | cyclicMutLoan he hm hc =>
           subst v
-          exact Value.cyclicSnapshot_cml_observed hD hΓ hw hb ho hl himage hm hc
+          exact Value.cyclicSnapshot_cml_observed hD hw hb ho hl himage hm hc
       | mutLoan he hle hm hc | virtualMutLoan he hle hm hc =>
           subst v
-          exact (Value.no_opaque_observation hΓ hw hv ho hl himage).elim
+          exact (Value.no_opaque_observation hw hv ho hl himage).elim
       | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
       | var | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
       | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons | bot

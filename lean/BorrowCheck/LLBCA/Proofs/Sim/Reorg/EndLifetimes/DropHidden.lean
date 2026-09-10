@@ -472,7 +472,7 @@ mutual
     The four BC-invisible payloads are checked at the permissive mode in either
     mode, so leaving them untouched is exactly right. -/
 theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    (hΓ : LftCtxWellFormed Γ) :
+    :
     ∀ (v : Value) {Α : BC.LftSet},
       v.AllValidLifetimes Γ →
       v.WellFormed D Δ Γ Α true →
@@ -489,36 +489,36 @@ theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | .deadShrBorrow _ _ (some _), _, _, h => h
   | .bot none _, _, _, h => h
   | .tuple vs, Α, hall, h =>
-      Values.WellFormed.dropDeadHidden hΓ vs hall h
+      Values.WellFormed.dropDeadHidden vs hall h
   | .mutBorrow _ _ _ _ c, Α, hall, h =>
       ⟨h.1, CompatType.dropDeadHidden h.2.1,
-        Value.WellFormed.dropDeadHidden hΓ c hall.2.2.2 h.2.2.1,
+        Value.WellFormed.dropDeadHidden c hall.2.2.2 h.2.2.1,
         h.2.2.2⟩
   | .virtualMutLoan _ _ w _ _, Α, hall, h =>
-      ⟨Value.WellFormed.dropDeadHidden hΓ w hall.2.2.1 h.1,
+      ⟨Value.WellFormed.dropDeadHidden w hall.2.2.1 h.1,
         h.2.1, HasType.dropDeadHidden h.2.2.1, h.2.2.2.1,
         Forgettable.dropDeadHidden w h.2.2.2.2.1, h.2.2.2.2.2⟩
   | .fakeMutLoan _ w, Α, hall, h =>
-      Value.WellFormed.dropDeadHidden hΓ w hall.2 h
+      Value.WellFormed.dropDeadHidden w hall.2 h
   | .box w, Α, hall, h =>
-      Value.WellFormed.dropDeadHidden hΓ w hall h
+      Value.WellFormed.dropDeadHidden w hall h
   | .bot (some w) _, Α, hall, h =>
       ⟨Forgettable.dropDeadHidden w h.1, CompatType.dropDeadHidden h.2.1,
-        Value.WellFormed.dropDeadHidden hΓ w hall h.2.2.1, h.2.2.2⟩
+        Value.WellFormed.dropDeadHidden w hall h.2.2.1, h.2.2.2⟩
   | .shrLoan false _ none w, Α, hall, h =>
-      Value.WellFormed.dropDeadHidden hΓ w hall.2 h.2
+      Value.WellFormed.dropDeadHidden w hall.2 h.2
   | .shrLoan false _ (some a) w, Α, hall, h => by
       refine ⟨fun _ => ?_,
-        Value.WellFormed.dropDeadHidden hΓ w hall.2 h.2⟩
+        Value.WellFormed.dropDeadHidden w hall.2 h.2⟩
       rcases h.1 rfl with ⟨_, hdead⟩ | hjust
-      · exact absurd hall.1 (hΓ.not_live_of_dead hdead)
+      · exact absurd hall.1 hdead.not_live
       · exact Or.inr hjust
   | .shrLoan true _ _ w, Α, hall, h =>
-      ⟨by simp, Value.WellFormed.dropDeadHidden hΓ w hall.2 h.2⟩
+      ⟨by simp, Value.WellFormed.dropDeadHidden w hall.2 h.2⟩
   | .adt _ _ _ _ _ vs, _Α, hall, h => by
       obtain ⟨T_d, hd, hlenα, hlenτ, hmatch⟩ := h.1
       refine ⟨⟨T_d, hd, hlenα, hlenτ, ?_⟩,
-        Values.WellFormed.dropDeadHidden hΓ vs hall.2.2 h.2.1, h.2.2⟩
+        Values.WellFormed.dropDeadHidden vs hall.2.2 h.2.1, h.2.2⟩
       obtain ⟨n, hn, hlt, hfields⟩ := hmatch
       refine ⟨n, hn, hlt, fun τf hτf => ?_⟩
       obtain ⟨hlen, hcompat, htyped⟩ := hfields τf hτf
@@ -532,15 +532,15 @@ theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 /-- The list companion of `Value.WellFormed.dropDeadHidden`. -/
 theorem Values.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    (hΓ : LftCtxWellFormed Γ) :
+    :
     ∀ (vs : List Value) {Α : BC.LftSet},
       Values.AllValidLifetimes Γ vs →
       Values.WellFormed D Δ Γ Α vs true →
       Values.WellFormed D Δ Γ Α (Values.dropDeadHidden vs) false
   | [], _, _, _ => trivial
   | v :: vs, _, hall, h =>
-      ⟨Value.WellFormed.dropDeadHidden hΓ v hall.1 h.1,
-        Values.WellFormed.dropDeadHidden hΓ vs hall.2 h.2⟩
+      ⟨Value.WellFormed.dropDeadHidden v hall.1 h.1,
+        Values.WellFormed.dropDeadHidden vs hall.2 h.2⟩
 end
 
 /-! ### The subtyping derivation -/
@@ -926,7 +926,7 @@ private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       have hwt_v : Value.WellFormed D Δ Γ ∅ v true :=
         hwf.bindingsWf (b, v) (List.mem_of_getElem? hget)
       have hwt_out : Value.WellFormed D Δ Γ ∅ v.dropDeadHidden :=
-        Value.WellFormed.dropDeadHidden hwf.lftWf v hal_v hwt_v
+        Value.WellFormed.dropDeadHidden v hal_v hwt_v
       have hborrow_v : v.MutBorrowLinked D Δ Γ Ω := by
         intro Q ℓ α_b₀ α_b τ_p v_c hr
         exact hwf.mbToMl (hread.append hr)

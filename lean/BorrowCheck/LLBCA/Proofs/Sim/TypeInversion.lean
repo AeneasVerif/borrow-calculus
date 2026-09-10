@@ -26,12 +26,11 @@ def Value.HiddenMutLoan (v : Value) (τ : BC.Value) : Prop :=
 theorem Value.HiddenMutLoan.absurd {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
     (h : v.HiddenMutLoan τ)
-    (hΓ : LftCtxWellFormed Γ)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
     (hal : v.AllValidLifetimes Γ) :
     False := by
   obtain ⟨ℓ, α₀, α, τ_f, τs, rfl, -⟩ := h
-  exact hΓ.not_live_of_dead (hwf.2.1 rfl) hal.2.1
+  exact (hwf.2.1 rfl).not_live hal.2.1
 
 /-- `v` is a *cyclic* mutable loan hidden from the BC view, whose BC image is
     `τ`. `ToBc-CyclicMutLoan-Hidden` erases the loan wrapper exactly as
@@ -49,7 +48,6 @@ def Value.HiddenCyclicMutLoan (v : Value) (τ : BC.Value) : Prop :=
 private theorem Value.HiddenCyclicMutLoan.empty_lifetime {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {v : Value} {τ : BC.Value}
     (h : v.HiddenCyclicMutLoan τ)
-    (hΓ : LftCtxWellFormed Γ)
     (hwf : v.WellFormed D Δ Γ Α)
     (hal : v.AllValidLifetimes Γ) :
     ∃ (ℓ : LoanId) (τ_f : BC.Value) (τs : List BC.Value),
@@ -57,7 +55,7 @@ private theorem Value.HiddenCyclicMutLoan.empty_lifetime {D : BC.DeclCtx} {Δ : 
   obtain ⟨ℓ, α, τ_f, τs, rfl, hlatest⟩ := h
   cases α with
   | none => exact ⟨ℓ, τ_f, τs, rfl, hlatest⟩
-  | some a => exact absurd hal.1 (hΓ.not_live_of_dead (hwf.1 rfl))
+  | some a => exact absurd hal.1 (hwf.1 rfl).not_live
 
 /-- `v` is a shared loan hidden from the BC view, whose payload converts to `τ`.
 

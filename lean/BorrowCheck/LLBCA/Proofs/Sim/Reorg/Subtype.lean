@@ -861,7 +861,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
               obtain ⟨out, hsub_out, hto_out, hal_out,
                   hwt_out, hmut_out, hborrow_out, hshared_out⟩ :=
                 BorrowCheck.LLBCA.BC.Subtype.retargetValue
-                  hwf.lftWf hsub hwf
+                  hsub hwf
                   (ToBC.total (v := v) (by
         consindexed)) hal_v hwt_v hborrow_v hshared_v
                   (Finset.Subset.trans hread.loanSet_subset hΩΛ)
@@ -1390,7 +1390,6 @@ private theorem BindingRetargets.envRead_sharedBorrow_origin (hD : D.WellFormed)
 
 private theorem RetargetedBindings.envRead_sharedLoan_target {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId}
-    (hΓ : LftCtxWellFormed Γ)
     (h : RetargetedBindings D Δ Γ Ω Λ
       Ω.bindings Ω'.bindings)
     {π : Path} {vis : Bool} {ℓ : LoanId}
@@ -1420,7 +1419,7 @@ private theorem RetargetedBindings.envRead_sharedLoan_target {Δ : TyVarCtx}
       rw [hsourceValue] at hsub
       obtain ⟨Q', vis', β, v'_inner, htarget,
           hbranches, hle, hsteps⟩ :=
-        (hsub.sharedLoanTargets hΓ).read hinner husable
+        hsub.sharedLoanTargets.read hinner husable
       exact ⟨⟨π.pos, Q'⟩, vis', β, v'_inner,
         EnvRead.base htargetLook htarget, rfl,
         hbranches, hle, hsteps⟩
@@ -1556,7 +1555,6 @@ private theorem BindingRetargets.envRead_cyclicMutBorrow_origin {Δ : TyVarCtx}
 
 private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ : Finset LoanId}
-    (hΓ : LftCtxWellFormed Γ)
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (hbindings : RetargetedBindings D Δ Γ Ω Λ
       Ω.bindings Ω'.bindings)
@@ -1623,7 +1621,7 @@ private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
       obtain ⟨π_l', visL', γ, v_l', hloan', hpos,
           hbranches, hβγ, hloanSteps⟩ :=
         hbindings.envRead_sharedLoan_target
-          hΓ hloan₀ husable
+          hloan₀ husable
       have hrootLoan := hloan₀'.append
         (Read.shrLoan rfl rfl (Read.base rfl rfl))
       obtain ⟨mid, π_mid, hmid, hsteps₀⟩ :=
@@ -1719,7 +1717,6 @@ private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
 
 private theorem PlaceEval.retarget_shared {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Λ₀ Λ : Finset LoanId}
-    (hΓ : LftCtxWellFormed Γ)
     {allowDead : Bool} (hwf : Env.WellFormedAndLive D Δ Γ Ω allowDead)
     (hbindings : RetargetedBindings D Δ Γ Ω Λ₀
       Ω.bindings Ω'.bindings)
@@ -1734,7 +1731,7 @@ private theorem PlaceEval.retarget_shared {Δ : TyVarCtx}
       PlaceEval Γ Ω' pre' v' P capa out' π' ∧
       SubtypeSteps D Δ Γ out out' := by
   obtain ⟨mid, π_mid, hmid, hsteps₀⟩ :=
-    hpe.retargetEnv hΓ hwf hbindings hroot hcap pre'
+    hpe.retargetEnv hwf hbindings hroot hcap pre'
   obtain ⟨out', π', hout, hsteps₁⟩ :=
     hsub.placeEval_sameEnv hmid hcap pre'
   exact ⟨out', π', hout,
@@ -1775,11 +1772,11 @@ private theorem RetargetedBindings.sbToSl (hD : D.WellFormed) {Δ : TyVarCtx}
   obtain ⟨π_l', visL', γ, v_l', hloan', hposLoan,
       hbranchesLoan, hβγ, hloanSteps⟩ :=
     hbindings.envRead_sharedLoan_target
-      hwf.lftWf hloan husable
+      hloan husable
   have hrootLoan := hloan.append
     (Read.shrLoan rfl rfl (Read.base rfl rfl))
   obtain ⟨mid, π_mid, hmid, hsteps₀⟩ :=
-    hpe.retargetEnv hwf.lftWf hwf hbindings
+    hpe.retargetEnv hwf hbindings
       hrootLoan (Or.inr ⟨α₀, rfl⟩)
       (π_l' ++ [PathElem.loan])
   obtain ⟨v_a', π_a', hpe', hsteps₁⟩ :=
@@ -2218,7 +2215,6 @@ theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
       (hbindings.envSharedLoanUnique hwf) hpointwise
     borrowUnique := BindingRetargets.borrowUnique hwf hpointwise
     sbToSl := hbindings.sbToSl hD hwf
-    lftWf := hwf.lftWf
     allLive := BindingRetargets.allValidLifetimes hpointwise
   }
 

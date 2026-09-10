@@ -272,7 +272,7 @@ structure Value.DissolveData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   restoredToBC : ToBC v_f (latestFuture τ_f τs)
   /-- The `hnewFrozen` obligation of the write at the loan. Unlike the
       give-back's, it is *not* vacuous: an ordinary mutable loan carries a fixed
-      lifetime `α₀ ∈ Alpha`, which is dead and therefore never frozen, whereas a
+      lifetime `α₀` that is dead in the target and therefore never frozen, whereas a
       cyclic mutable loan has no fixed lifetime and a *visible* one may have a
       live, frozen current lifetime. -/
   restoredFrozen : ∀ {vis : Bool} {α : Option Lifetime},
@@ -432,7 +432,6 @@ anything to prove, and that is exactly `Value.DissolveData.restoredFrozen`. -/
 
 private theorem Value.Frozen.dissolveAt {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.LftSet} {allowDead : Bool}
     {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
-    (hΓ : LftCtxWellFormed Γ)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead) :
     ∀ {v : Value} {Α : BC.LftSet}, v.WellFormed D Δ Γ Α allowDead →
       Value.DissolveUnique ℓ₀ τ_f τs v →
@@ -518,7 +517,7 @@ private theorem Value.Frozen.dissolveAt {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             cases β with
             | none => exact hfrozen.1
             | some b =>
-                exact hΓ.not_live_of_dead hwf.2.1 (hΓ.1 hfrozen.1)
+                exact hwf.2.1.not_live (Γ.frozenLive hfrozen.1)
         | virtualMutLoan α₀ α inner τ'_f τ's =>
             have hinnerWf : inner.WellFormed D Δ Γ Α mode := by
               simp only [Value.WellFormed] at hwf
@@ -900,7 +899,6 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
 private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.LftSet} {allowDead : Bool}
     {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
     (hD : D.WellFormed)
-    (hΓ : LftCtxWellFormed Γ)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead) :
     ∀ {v : Value},
       (∀ {Α : BC.LftSet} {mode : Bool}, (allowDead = true → mode = true) →
@@ -985,7 +983,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             hinnerWf huniqueInner rfl
           refine ⟨⟨τ, hlookup, hinner.1,
               HasType.ofSubtypeBack_alpha hinner.1 hinner.2 htype,
-              Value.Frozen.dissolveAt hΓ (hdata.mono_mode (fun _ => rfl))
+              Value.Frozen.dissolveAt (hdata.mono_mode (fun _ => rfl))
                 hinnerWf huniqueInner.toUnique hfrozen,
               hwfτ.1, ?_⟩,
             .refl (by simp only [Value.dissolveAt, Value.toBC])⟩
@@ -1326,7 +1324,6 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
 private theorem Value.dissolveAt_wellFormed {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.LftSet} {allowDead : Bool}
     {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
     (hD : D.WellFormed)
-    (hΓ : LftCtxWellFormed Γ)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead)
     {v : Value} {Α : BC.LftSet} {mode : Bool}
     (hmode : allowDead = true → mode = true)
@@ -1335,13 +1332,12 @@ private theorem Value.dissolveAt_wellFormed {Γ : LftCtx} {Λ : Finset LoanId} {
     (Value.dissolveAt ℓ₀ v_f v).WellFormed D Δ Γ Α mode ∧
       BC.Subtype D Δ.toBC Γ Α
         (Value.dissolveAt ℓ₀ v_f v).toBC v.toBC :=
-  (Value.dissolveAt_bundle hD hΓ hdata).1 hmode hwf hunique
+  (Value.dissolveAt_bundle hD hdata).1 hmode hwf hunique
 
 /-- The structural forgettability transport of `Value.dissolveAt`. -/
 private theorem Value.forgettable_dissolveAt {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.LftSet} {allowDead : Bool}
     {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
     (hD : D.WellFormed)
-    (hΓ : LftCtxWellFormed Γ)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead)
     {v : Value} {Α_w Α : BC.LftSet} {inside : Bool}
     (hwf : v.WellFormed D Δ Γ Α_w allowDead)
@@ -1349,7 +1345,7 @@ private theorem Value.forgettable_dissolveAt {Γ : LftCtx} {Λ : Finset LoanId} 
     (hside : Value.DissolveSide Γ ℓ₀ Α_l Α inside v)
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside (Value.dissolveAt ℓ₀ v_f v) :=
-  (Value.dissolveAt_bundle hD hΓ hdata).2 (fun h => h) hwf hunique hside hf
+  (Value.dissolveAt_bundle hD hdata).2 (fun h => h) hwf hunique hside hf
 
 /-! ## 6 — the shared views survive the rewriting
 
@@ -1368,7 +1364,6 @@ the restored value. -/
 private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.LftSet} {allowDead : Bool}
     {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
     (hD : D.WellFormed)
-    (hΓ : LftCtxWellFormed Γ)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead) :
     ∀ {Γ' : LftCtx} {v : Value} {τ : BC.Value},
       SharedSubtypeVT D Δ Γ' v τ →
@@ -1560,7 +1555,7 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       simpa only [Values.dissolveAt_eq_map, List.getElem_map] using hstep
   | bot hτ hcompat =>
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
-      have hback := Value.dissolveAt_wellFormed hD hΓ hdata (fun _ => rfl) hwf hunique
+      have hback := Value.dissolveAt_wellFormed hD hdata (fun _ => rfl) hwf hunique
       exact .bot hτ
         (CompatType.ofSubtypeBack hD hwf hback.1 hback.2 hcompat)
   | mutLoanRight hτ hinner ih =>
@@ -1572,12 +1567,12 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       exact .shrLoanRight hτ (ih hΓΓ' ⟨_, hwf, hunique⟩)
   | mutBorrowDeadRight hτ hdead hcompat =>
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
-      have hback := Value.dissolveAt_wellFormed hD hΓ hdata (fun _ => rfl) hwf hunique
+      have hback := Value.dissolveAt_wellFormed hD hdata (fun _ => rfl) hwf hunique
       exact .mutBorrowDeadRight hτ hdead
         (CompatType.ofSubtypeBack hD hwf hback.1 hback.2 hcompat)
   | shrBorrowDeadRight hτ hdead hcompat =>
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
-      have hback := Value.dissolveAt_wellFormed hD hΓ hdata (fun _ => rfl) hwf hunique
+      have hback := Value.dissolveAt_wellFormed hD hdata (fun _ => rfl) hwf hunique
       exact .shrBorrowDeadRight hτ hdead
         (CompatType.ofSubtypeBack hD hwf hback.1 hback.2 hcompat)
 
@@ -1593,19 +1588,18 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
 theorem Value.dissolveAt_result {Γ : LftCtx} {Λ : Finset LoanId} {Α_l : BC.LftSet} {allowDead : Bool}
     {ℓ₀ : LoanId} {τ_f : BC.Value} {τs : List BC.Value} {v_c v_f : Value}
     (hD : D.WellFormed)
-    (hΓ : LftCtxWellFormed Γ)
     (hdata : Value.DissolveData D Δ Γ Λ ℓ₀ τ_f τs v_c v_f Α_l allowDead)
     {v : Value} {Α : BC.LftSet} {mode : Bool}
     (hmode : allowDead = true → mode = true)
     (hwf : v.WellFormed D Δ Γ Α mode)
     (hunique : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α v) :
     Value.DissolveResult D Δ Γ Α ℓ₀ v_f v mode :=
-  let hback := Value.dissolveAt_wellFormed hD hΓ hdata hmode hwf hunique
+  let hback := Value.dissolveAt_wellFormed hD hdata hmode hwf hunique
   { wellFormed := hback.1
     subtypeBack := hback.2
     shape := (hback.2.toCompat hD hback.1.toBC).toShape
     sharedView := fun hΓΓ' hview =>
-      Value.dissolveAt_sharedView hD hΓ hdata hview hΓΓ'
+      Value.dissolveAt_sharedView hD hdata hview hΓΓ'
         ⟨Α, hwf.to_allowDead, hunique⟩ }
 
 end BorrowCheck.LLBCA

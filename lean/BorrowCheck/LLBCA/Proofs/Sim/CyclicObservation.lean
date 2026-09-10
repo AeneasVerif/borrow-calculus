@@ -183,7 +183,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       subst hv
       simp only [Value.toBC] at hs
       have hd := hs.mutLoan_adt_inv.1
-      exact (hΩ.lftWf.not_live_of_dead hd (hΩ.allLive_of_envRead hr).2.1).elim
+      exact (hd.not_live (hΩ.allLive_of_envRead hr).2.1).elim
   | @enterSharedLoan pre endPath source child out vis ℓ α P k hv hk hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
       subst source

@@ -104,7 +104,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
             (BC.Values.AllValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
         obtain ⟨target, hsubTarget, htoTarget, halTarget,
             hwfTarget, -, hmutTarget, hsharedTarget⟩ :=
-          BC.Subtype.retargetValue hΩ.lftWf hsub_i hΩ hto_i
+          BC.Subtype.retargetValue hsub_i hΩ hto_i
             (Values.AllValidLifetimes.get hal.2.2 i hiSource)
             (Values.WellFormed.get hwfs i hiSource)
             (hΩ.mutBorrowLinked_of_envRead hr_i)

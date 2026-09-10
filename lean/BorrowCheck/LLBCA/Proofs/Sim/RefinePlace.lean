@@ -85,7 +85,7 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       simpa only [Env.consAnonList_nil] using hinv₁.core.wellFormedAndLive
     have hwhole := hvw.trans hwf₁.declsWf
       (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
-    have hready := (hwhole.shrBorrow_components hwf₁.lftWf hal.1).2
+    have hready := (hwhole.shrBorrow_components hal.1).2
     apply hprep.finish_constructor hinv hacyc hfind hread hspine hnonempty
       hacc_b hT hc hwr_b ⟨τ₁, hr₁, hready⟩
     intro initial hbelow hready

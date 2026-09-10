@@ -400,21 +400,21 @@ theorem EnvSubtype.frames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 namespace ReorgEnd
 
-theorem refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω : Env} :
-    ReorgEnd D Δ Γ Alpha Ω Ω :=
+theorem refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} :
+    ReorgEnd D Δ Γ Ω Ω :=
   Relation.ReflTransGen.refl
 
-theorem trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
+theorem trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω₁ Ω' : Env}
-    (h₀ : ReorgEnd D Δ Γ Alpha Ω Ω₁)
-    (h₁ : ReorgEnd D Δ Γ Alpha Ω₁ Ω') :
-    ReorgEnd D Δ Γ Alpha Ω Ω' :=
+    (h₀ : ReorgEnd D Δ Γ Ω Ω₁)
+    (h₁ : ReorgEnd D Δ Γ Ω₁ Ω') :
+    ReorgEnd D Δ Γ Ω Ω' :=
   Relation.ReflTransGen.trans h₀ h₁
 
-theorem single {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
+theorem single {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env}
-    (h : DirectReorgEnd D Δ Γ Alpha Ω Ω') :
-    ReorgEnd D Δ Γ Alpha Ω Ω' :=
+    (h : DirectReorgEnd D Δ Γ Ω Ω') :
+    ReorgEnd D Δ Γ Ω Ω' :=
   Relation.ReflTransGen.single h
 
 end ReorgEnd
@@ -435,10 +435,10 @@ theorem single {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env}
 
 end Reorg
 
-/-- Ending a lifetime group preserves convertibility to BC: the rules keep the
+/-- Normalization in the target context preserves convertibility to BC: the rules keep the
     constructor index and the `cons` flag of every ADT sub-value. -/
-theorem Value.EndLifetimes.consIndexed {D : BC.DeclCtx} {Alpha : Finset Lifetime} :
-    ∀ {v v' : Value}, v.EndLifetimes D Alpha v' → v.ConsIndexed → v'.ConsIndexed := by
+theorem Value.EndLifetimes.consIndexed {D : BC.DeclCtx} {Γ : LftCtx} :
+    ∀ {v v' : Value}, v.EndLifetimes D Γ v' → v.ConsIndexed → v'.ConsIndexed := by
   intro v v' hend
   induction hend with
   | lit hs ho => intro _; subst_vars; trivial

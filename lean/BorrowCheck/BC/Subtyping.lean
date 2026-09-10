@@ -8,19 +8,22 @@ public import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
+/-- Kill all derivable predecessors of `Alpha` in the live and frozen sets,
+    removing every constraint with a killed endpoint. All tests use `Γ`. -/
+@[typst "lkillset" [true, true] false]
+def LftCtx.killSet (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
+  { live := Γ.live \ { β | ∃ α ∈ Alpha, LftLe Γ (some β) (some α) }
+    frozen := Γ.frozen \ { β | ∃ α ∈ Alpha, LftLe Γ (some β) (some α) }
+    constraints := Γ.constraints \ { c | ∃ γ ∈ Alpha,
+      LftLe Γ (some c.shorter) (some γ) ∨
+      LftLe Γ (some c.longer) (some γ) }
+    frozenLive := by grind
+    liveValid := by grind }
+
 @[typst "lkill" [true, true] false]
 def LftCtx.kill (Γ : LftCtx) : Option Lifetime → LftCtx
   | none => Γ
-  | some α =>
-      { live := Γ.live \ {α}
-        frozen := Γ.frozen \ {α}
-        constraints := Γ.constraints }
-
-@[typst "lkillset" [true, true] false]
-def LftCtx.killSet (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
-  { live := Γ.live \ (Alpha : Set Lifetime)
-    frozen := Γ.frozen \ (Alpha : Set Lifetime)
-    constraints := Γ.constraints }
+  | some α => Γ.killSet {α}
 
 /-- A set of (optional) lifetimes.
 
@@ -619,7 +622,7 @@ end
     See `doc/Proofs/llbca.typ` (§ Environments). -/
 @[typst "pfrozenlfts" [true, true] false]
 def Value.FrozenLifetimes (Γ : LftCtx) (τ : Value) : Prop :=
-  Value.AllValidLifetimes { Γ with live := Γ.frozen } τ
+  Value.AllValidLifetimes Γ.frozenOnly τ
 
 /-! ### DocGen annotations -/
 attribute [typst "borelse" [true, true] false] Bool.or

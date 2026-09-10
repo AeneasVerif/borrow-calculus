@@ -349,9 +349,9 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
           have hnone :=
             hsourceWf.deadMutBorrow_lifetime_eq_none
-              hwf.lftWf hal
+              hal
           subst hnone
-          exact (hwf.lftWf.not_le_none halσ.1 hge).elim
+          exact (hge.not_le_none halσ.1).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -373,7 +373,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           injection hv with hα hτp hτc
           subst_vars
           obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
-          exact (hwf.lftWf.not_live_of_dead
+          exact (LftCtxWellFormed.not_live_of_dead
             (BC.LftDead.leDead hsourceWf.2.1 hge) halσ.1).elim
       | _ =>
           clear decr
@@ -477,7 +477,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
         | derefMutBorrow hvσ hP hPi hallow hinner =>
             injection hvσ with hα' hτp hτc
             subst_vars
-            exact (hwf.lftWf.not_live_of_dead hdeadb halσ.1).elim
+            exact (hdeadb.not_live halσ.1).elim
         | _ =>
             clear decr
             simp only [reduceCtorEq] at *
@@ -492,7 +492,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
         | derefSharedBorrow hvσ hP hPi hallow hinner =>
             injection hvσ with hα' hτ'
             subst_vars
-            exact (hwf.lftWf.not_live_of_dead hdeadb halσ.1).elim
+            exact (hdeadb.not_live halσ.1).elim
         | _ =>
             clear decr
             simp only [reduceCtorEq] at *
@@ -542,31 +542,31 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread
           have hnone :=
             hsourceWf.deadShrBorrow_lifetime_eq_none
-              hwf.lftWf hal
+              hal
           subst hnone
-          exact (hwf.lftWf.not_le_none halσ.1 hge).elim
+          exact (hge.not_le_none halσ.1).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
   | mutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
-        (UsableSharedLifetime.not_dead hwf.lftWf
+        (UsableSharedLifetime.not_dead
           ⟨_, hal.1, hle⟩)
       obtain ⟨hP, hfinal⟩ :=
         hshared.access_usableMutLoan_base
-          hwf.lftWf hnotDead halσ hacc.toAccess
+          hnotDead halσ hacc.toAccess
       subst P₀
       exact ⟨_, pre, .base rfl rfl,
         .mutLoan rfl hle hmem hfinal, hal⟩
   | virtualMutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
-        (UsableSharedLifetime.not_dead hwf.lftWf
+        (UsableSharedLifetime.not_dead
           ⟨_, hal.1, hle⟩)
       obtain ⟨hP, hfinal⟩ :=
         hshared.access_usableMutLoan_base
-          hwf.lftWf hnotDead halσ hacc.toAccess
+          hnotDead halσ hacc.toAccess
       subst P₀
       exact ⟨_, pre, .base rfl rfl,
         .virtualMutLoan rfl hle hmem hfinal, hal⟩
@@ -670,7 +670,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | derefMutBorrow hv hP hPi hallow hinner =>
           injection hv with hα hτp hτc
           subst_vars
-          exact (hwf.lftWf.not_live_of_dead hd halσ.1).elim
+          exact (hd.not_live halσ.1).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
@@ -686,7 +686,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | derefSharedBorrow hv hP hPi hallow hinner =>
           injection hv with hα hτ
           subst_vars
-          exact (hwf.lftWf.not_live_of_dead hd halσ.1).elim
+          exact (hd.not_live halσ.1).elim
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *

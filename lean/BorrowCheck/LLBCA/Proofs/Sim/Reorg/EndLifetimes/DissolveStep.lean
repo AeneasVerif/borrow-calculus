@@ -34,18 +34,16 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    (hnosb : Ω.NoHardShrBorrow Alpha)
-    (hhard : Ω.AllNoHard Alpha)
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hhard : Ω.AllNoHard (Γ.killSet Alpha))
     (hbroken : ¬ Ω.ClosedCycles) :
     ∃ Ω',
-      ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ω' ∧
+      ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
-      Ω'.NoHardShrBorrow Alpha ∧
-      Ω'.AllNoHard Alpha ∧
+      Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
+      Ω'.AllNoHard (Γ.killSet Alpha) ∧
       Ω'.cmbCount < Ω.cmbCount := by
   have hwf := hinv.wellFormed
-  have hkillWf :=
-    BC.IsEndableLftGroup.killSet_wellFormed hinv.group hinv.lftCtxWf
   obtain ⟨π_l, π_b, vis₀, ℓ, α₀, β, σ_f, τ_p, τ_c, σs, v_c,
       hloan₀, hborrow, _htype, hdisjRule⟩ :=
     Env.brokenCycle_disjoint hwf hbroken
@@ -69,14 +67,7 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
   have hloanValid := hinv.allValid.read hloan
   obtain ⟨Ω_r, hto, hend⟩ := hinv.bcEnd
   rw [← hto] at hend
-  have hβPending : β = none ∨ BC.LftMem β Alpha := by
-    cases β with
-    | none => exact Or.inl rfl
-    | some b =>
-        by_cases hb : b ∈ Alpha
-        · exact Or.inr hb
-        · exact (hkillWf.not_live_of_dead hborrowWf.2.1
-            ⟨hborrowValid.1, hb⟩).elim
+  have hβPending : BC.LftDead (Γ.killSet Alpha) β := hborrowWf.2.1
   /- The two writes of `ReorgEnd-CyclicMutableBorrow`. -/
   obtain ⟨Ω₁, hwrite_b⟩ :=
     hborrow.write_exists (new := .deadMutBorrow none τ_p τ_c none)
@@ -99,7 +90,7 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
         hwf.bindingsWf hloan with hwalk | hfroz
     · exact hwalk
     · exact hfroz.elim
-  have hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ω₂ :=
+  have hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω₂ :=
     .cyclicMutBorrow hborrow hloan hdisjRule hwrite_b hsrc houter
       hsequence hwrite_l
   /- Endability of the value written back. -/
@@ -110,7 +101,7 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
     simp only [Value.Endable] at hold
     exact Value.Endable.of_toBC hto_r
       (fun γ hmem => by
-        change γ ∈ Γ.frozen \ (Alpha : Set Lifetime) at hmem
+        change γ ∈ (Γ.killSet Alpha).frozen at hmem
         exact hmem.1) hwf_r hinv.group hold
   /- Lifetime validity. -/
   have hdeadValid :
@@ -130,29 +121,26 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
   /- The BC end point does not move: at `π_b` this is the same `End-MutableBorrow`
      step the give-back takes, and at `π_l` the BC image is literally unchanged
      because the restored value realizes the loan's latest future view. -/
-  have htarget₁ : BC.Env.EndLifetimes D Alpha Ω₁.toBC Ω'_r :=
+  have htarget₁ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₁.toBC Ω'_r :=
     BC.Env.EndLifetimes.write_left_llbca
       hend hborrow hwrite_b (by
         intro target hold
-        rcases hβPending with hnone | hmem
-        · subst β
-          simpa only [Value.toBC] using hold
-        · simpa only [Value.toBC] using
-            BC.Value.EndLifetimes.mutBorrow_none_left hmem
-              (by simpa only [Value.toBC] using hold))
-  have htarget₂ : BC.Env.EndLifetimes D Alpha Ω₂.toBC Ω'_r :=
+        simpa only [Value.toBC] using
+          BC.Value.EndLifetimes.mutBorrow_none_left hβPending
+            (by simpa only [Value.toBC] using hold))
+  have htarget₂ : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω₂.toBC Ω'_r :=
     BC.Env.EndLifetimes.write_left_llbca
       htarget₁ hloan₁ hwrite_l (by
         intro target hold
         cases vis with
         | true =>
-            show BC.Value.EndLifetimes D Alpha
+            show BC.Value.EndLifetimes D (Γ.killSet Alpha)
               (Value.fakeMutLoan α_l v_f).toBC target
             simp only [Value.toBC]
             rw [hto_r.toBC_eq]
             simpa only [Value.toBC] using hold
         | false =>
-            show BC.Value.EndLifetimes D Alpha v_f.toBC target
+            show BC.Value.EndLifetimes D (Γ.killSet Alpha) v_f.toBC target
             rw [hto_r.toBC_eq]
             simpa only [Value.toBC] using hold)
   have hfrozen₁ : Env.OuterFramesFrozen Γ Ω₁ :=
@@ -187,25 +175,25 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
   /- No hard obligation is reintroduced: the value written back carries no more
      of them than the retained value did, which carried none. -/
   have hborrowNoHard := hhard.read hborrow
-  have hretainedNoHard : v_c.NoHardPending Alpha := hborrowNoHard
-  have hrestoredNoHard : v_f.NoHardPending Alpha := by
-    rw [← Value.hardCount_eq_zero]
-    have hle := hclean_r Alpha (fun δ hδ => BC.LftCtx.dead_killSet hδ)
-    have hzero : v_c.hardCount Alpha = 0 :=
-      Value.hardCount_eq_zero.mpr hretainedNoHard
+  have hretainedNoHard : v_c.NoHardPendingIn (Γ.killSet Alpha) := hborrowNoHard
+  have hrestoredNoHard : v_f.NoHardPendingIn (Γ.killSet Alpha) := by
+    rw [← Value.hardCountIn_eq_zero_iff_noHard]
+    have hle := Value.hardCountIn_le_of_forall hclean_r
+    have hzero : v_c.hardCountIn (Γ.killSet Alpha) = 0 :=
+      Value.hardCountIn_eq_zero_iff_noHard.mpr hretainedNoHard
     omega
   have hdeadNoHard :
-      (Value.deadMutBorrow none τ_p τ_c none).NoHardPending Alpha := trivial
-  have hhard₁ : Ω₁.AllNoHard Alpha :=
+      (Value.deadMutBorrow none τ_p τ_c none).NoHardPendingIn (Γ.killSet Alpha) := trivial
+  have hhard₁ : Ω₁.AllNoHard (Γ.killSet Alpha) :=
     EnvWrite.allNoHard hhard hborrow hdeadNoHard hwrite_b
-  have hhard₂ : Ω₂.AllNoHard Alpha := by
+  have hhard₂ : Ω₂.AllNoHard (Γ.killSet Alpha) := by
     refine EnvWrite.allNoHard hhard₁ hloan₁ ?_ hwrite_l
     cases vis with
     | true =>
-        show (Value.fakeMutLoan α_l v_f).NoHardPending Alpha
+        show (Value.fakeMutLoan α_l v_f).NoHardPendingIn (Γ.killSet Alpha)
         exact hrestoredNoHard
     | false =>
-        show v_f.NoHardPending Alpha
+        show v_f.NoHardPendingIn (Γ.killSet Alpha)
         exact hrestoredNoHard
   /- The measure: two writes at disjoint paths, and `Env.cmbCount_write_balance`
      is an equality, so the bookkeeping closes by `omega`. -/
@@ -239,13 +227,13 @@ theorem Env.dissolveRun {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    (hnosb : Ω.NoHardShrBorrow Alpha)
-    (hhard : Ω.AllNoHard Alpha) :
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hhard : Ω.AllNoHard (Γ.killSet Alpha)) :
     ∃ Ω',
-      ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ω' ∧
+      ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
-      Ω'.NoHardShrBorrow Alpha ∧
-      Ω'.AllNoHard Alpha ∧
+      Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
+      Ω'.AllNoHard (Γ.killSet Alpha) ∧
       Ω'.ClosedCycles := by
   induction hmeasure : Ω.cmbCount using
       Nat.strong_induction_on generalizing Ω with

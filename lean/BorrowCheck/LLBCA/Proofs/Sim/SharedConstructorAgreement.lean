@@ -101,7 +101,7 @@ private theorem SharedSubtypeVT.cons_transparent
     {v child : Value} {T : String} {c : Nat}
     {αs : List (Option Lifetime)} {τs fields : List BC.Value}
     (h : SharedSubtypeVT D Δ Γ v (.cons T c αs τs fields))
-    (hΓ : LftCtxWellFormed Γ) (hal : v.AllValidLifetimes Γ)
+    (hal : v.AllValidLifetimes Γ)
     (hc : v.consTransparentChild = some child) :
     SharedSubtypeVT D Δ Γ child (.cons T c αs τs fields) := by
   cases h with
@@ -113,7 +113,7 @@ private theorem SharedSubtypeVT.cons_transparent
       exact hs
   | virtualMutLoan hv hle hmem hs =>
       subst hv
-      have hn : ¬ BC.LftDead Γ _ := UsableSharedLifetime.not_dead hΓ ⟨_, hal.1, hle⟩
+      have hn : ¬ BC.LftDead Γ _ := UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩
       exact (hn hs.mutLoan_cons_inv.1).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | fakeMutLoan
@@ -165,36 +165,36 @@ theorem SharedSubtypeVT.cons_index_eq
       subst v
       exact hs.cons_index_eq hΩ
         (hr.append (Read.deadMutBorrow rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent hΩ.lftWf (hΩ.allLive_of_envRead hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
   | deadShrBorrowSkip hv hs =>
       subst v
       exact hs.cons_index_eq hΩ
         (hr.append (Read.deadShrBorrow rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent hΩ.lftWf (hΩ.allLive_of_envRead hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
   | virtualMutLoanSkip hv hs =>
       subst v
       exact hs.cons_index_eq hΩ
         (hr.append (Read.virtualMutLoan rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent hΩ.lftWf (hΩ.allLive_of_envRead hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
   | fakeMutLoanSkip hv hs =>
       subst v
       exact hs.cons_index_eq hΩ
         (hr.append (Read.fakeMutLoan rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent hΩ.lftWf (hΩ.allLive_of_envRead hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
   | botEnter hv hs =>
       subst v
       exact hs.cons_index_eq hΩ
         (hr.append (Read.bot rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent hΩ.lftWf (hΩ.allLive_of_envRead hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
   | shrLoanLeft hv hs =>
       subst v
       exact hs.cons_index_eq hΩ
         (hr.append (Read.shrLoan rfl rfl (.base rfl rfl)))
-        (h'.cons_transparent hΩ.lftWf (hΩ.allLive_of_envRead hr) rfl)
+        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs =>
       subst v
       have hn : ¬ BC.LftDead Γ _ :=
-        UsableSharedLifetime.not_dead hΩ.lftWf ⟨_, (hΩ.allLive_of_envRead hr).1, hle⟩
+        UsableSharedLifetime.not_dead ⟨_, (hΩ.allLive_of_envRead hr).1, hle⟩
       exact (hn hs.mutLoan_cons_inv.1).elim
   | cyclicMutLoan hv hm hs =>
       subst v

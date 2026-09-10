@@ -360,7 +360,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
          other shape `mutLoan_source_inv` leaves is not an ADT. -/
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
-        UsableSharedLifetime.not_dead hwf.lftWf ⟨_, hal.1, hle⟩
+        UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩
       rw [← htarget] at hshared
       rcases hshared.mutLoan_source_inv with
         ⟨_, _, hσ, _⟩ | ⟨_, _, hσ, _⟩ | ⟨_, hσ⟩ |
@@ -374,7 +374,7 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   | virtualMutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
-        UsableSharedLifetime.not_dead hwf.lftWf ⟨_, hal.1, hle⟩
+        UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩
       rw [← htarget] at hshared
       rcases hshared.mutLoan_source_inv with
         ⟨_, _, hσ, _⟩ | ⟨_, _, hσ, _⟩ | ⟨_, hσ⟩ |
@@ -743,7 +743,6 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
       {τ τ' τ_n : BC.Value} {P : Projs} {Pi : BC.PathElems},
     sizeOf v ≤ n →
     D.WellFormed →
-    LftCtxWellFormed Γ →
     v.WellFormed D Δ Γ Α →
     v.AllValidLifetimes Γ →
     v.NoBareCyclicMutLoan →
@@ -754,9 +753,9 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
   intro n
   induction n using Nat.strong_induction_on with
   | h n ih =>
-  intro Α Λ v τ τ' τ_n P Pi hsize hD hΓ hwf hal hcyc hto hacc hwr
+  intro Α Λ v τ τ' τ_n P Pi hsize hD hwf hal hcyc hto hacc hwr
   have hnotHM : ∀ {σ : BC.Value}, ¬ v.HiddenMutLoan σ :=
-    fun h => (h.absurd hΓ hwf hal).elim
+    fun h => (h.absurd hwf hal).elim
   have hnotHC : ∀ {σ : BC.Value}, ¬ v.HiddenCyclicMutLoan σ := by
     rintro σ ⟨ℓ, α, τ_f, τ_seq, rfl, -⟩
     exact hcyc.ne_cyclicMutLoan
@@ -772,7 +771,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
         .shrLoanHidden rfl htow rfl, fun hwr => .shrLoan rfl rfl rfl hwr⟩) ?_
     exact ih (sizeOf w)
       (by simp only [Value.shrLoan.sizeOf_spec] at hsize; omega)
-      le_rfl hD hΓ hwf.2 hal.2
+      le_rfl hD hwf.2 hal.2
       (hcyc.child (e := .loan) (by simp) fun hr => Read.shrLoan rfl rfl hr)
       htw hacc hwr
   cases hacc with
@@ -808,7 +807,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
               fun hwr => .derefBox rfl rfl rfl hwr⟩) ?_
         exact ih (sizeOf w)
           (by simp only [Value.box.sizeOf_spec] at hsize; omega)
-          le_rfl hD hΓ hwf hal
+          le_rfl hD hwf hal
           (hcyc.child (e := .deref) (by simp) fun hr =>
             Read.derefBox rfl rfl hr)
           htw hinner hwr'
@@ -831,13 +830,13 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
             fun hwr => .derefMutBorrow rfl rfl rfl hwr⟩) ?_
         exact ih (sizeOf v_cur)
           (by simp only [Value.mutBorrow.sizeOf_spec] at hsize; omega)
-          le_rfl hD hΓ hwf.2.2.1 hal.2.2.2
+          le_rfl hD hwf.2.2.1 hal.2.2.2
           (hcyc.child (e := .deref) (by simp) fun hr =>
             Read.derefMutBorrow rfl rfl hr)
           htw hinner hwr'
-      · exact absurd (Value.WellFormed.deadMutBorrow_lifetime_eq_none hΓ hwf hal)
+      · exact absurd (Value.WellFormed.deadMutBorrow_lifetime_eq_none hwf hal)
           (by simp)
-      · exact absurd hal.1 (hΓ.not_live_of_dead hwf.2.1)
+      · exact absurd hal.1 hwf.2.1.not_live
       · exact absurd hhm hnotHM
       · exact absurd hhc hnotHC
       · exact peel rfl htw
@@ -863,7 +862,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           fun τ'₀ hss₀ hss' => ⟨.shrBorrow ℓ P_b α₀ τ'₀ _ σ',
             .derefShrBorrow rfl rfl (by simp) hinner hwr' hss₀ hss' rfl,
             .shrBorrow rfl rfl, .base rfl rfl⟩⟩
-      · exact absurd (Value.WellFormed.deadShrBorrow_lifetime_eq_none hΓ hwf hal)
+      · exact absurd (Value.WellFormed.deadShrBorrow_lifetime_eq_none hwf hal)
           (by simp)
       · exact absurd hhm hnotHM
       · exact absurd hhc hnotHC
@@ -876,9 +875,9 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
         ⟨ℓ, α', τ_f, τ_seq, rfl, rfl, hlatest⟩ |
         ⟨α₀, α', v_inner, τ_f, τ_seq, rfl, rfl, hlatest⟩ |
         ⟨w, rfl, htw⟩ | hhm | hhc | ⟨ℓ, α, w, rfl, htw⟩
-      · exact absurd hal.2.1 (hΓ.not_live_of_dead hdead)
+      · exact absurd hal.2.1 hdead.not_live
       · exact hcyc.ne_cyclicMutLoan.elim
-      · exact absurd hal.2.1 (hΓ.not_live_of_dead hdead)
+      · exact absurd hal.2.1 hdead.not_live
       · refine UpdateViewOutcome.map .loan
           (fun hr => WriteRead.fakeMutLoan rfl rfl hr)
           (fun hs => ⟨hdead, hs⟩)
@@ -889,7 +888,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
             fun hwr => .fakeMutLoan rfl rfl rfl hwr⟩) ?_
         exact ih (sizeOf w)
           (by simp only [Value.fakeMutLoan.sizeOf_spec] at hsize; omega)
-          le_rfl hD hΓ hwf hal.2
+          le_rfl hD hwf hal.2
           (hcyc.child (e := .loan) (by simp) fun hr =>
             Read.fakeMutLoan rfl rfl hr)
           htw hinner hwr'
@@ -911,7 +910,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
             fun hwr => .shrLoan rfl rfl rfl hwr⟩) ?_
         exact ih (sizeOf w)
           (by simp only [Value.shrLoan.sizeOf_spec] at hsize; omega)
-          le_rfl hD hΓ hwf.2 hal.2
+          le_rfl hD hwf.2 hal.2
           (hcyc.child (e := .loan) (by simp) fun hr =>
             Read.shrLoan rfl rfl hr)
           htw hinner hwr'
@@ -935,7 +934,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
             simp only [Value.tuple.sizeOf_spec] at hsize
             have := sizeOf_getElem_lt hi
             omega)
-          le_rfl hD hΓ (Values.WellFormed.get hwf i hi)
+          le_rfl hD (Values.WellFormed.get hwf i hi)
           (Values.AllValidLifetimes.get hal i hi)
           (hcyc.child (e := .field i) (by simp) fun hr =>
             Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl hr)
@@ -976,7 +975,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
             simp only [Value.adt.sizeOf_spec] at hsize
             have := sizeOf_getElem_lt hf
             omega)
-          le_rfl hD hΓ (Values.WellFormed.get hwf.2.1 f hf)
+          le_rfl hD (Values.WellFormed.get hwf.2.1 f hf)
           (Values.AllValidLifetimes.get hal.2.2 f hf)
           (hcyc.child (e := .field f) (by simp) fun hr =>
             Read.fieldAdt rfl (List.getElem?_eq_getElem hf) rfl hr)
@@ -1091,7 +1090,7 @@ theorem updateViewPlace_of_access {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             hto_eq ▸ ToBC.total (Value.WellFormed.consIndexed _ hwf_b)
           have hout := (show UpdateViewOutcome D Δ Γ ∅ Ω.loanSet
               (.adt T αs τs) τ_n v_b p.elems out_r from
-            updateView_of_access (sizeOf v_b) le_rfl hD hwfE.lftWf hwf_b hal_b
+            updateView_of_access (sizeOf v_b) le_rfl hD hwf_b hal_b
               (noBareCyclicMutLoan_of_closedCycles hccE hlook_l)
               hto_b hacc_inner hwrite_r)
           have finish : ∀ {R w}, (∃ v_new,
@@ -1221,7 +1220,7 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
           hsub, hto, hal', hwf', hml, hmb, hsb, hupd, hwrite, hbc⟩
     | mutLoanHidden hv hτ =>
         have hh : w.HiddenMutLoan (.adt T αs τs) := ⟨_, _, _, _, _, hv, hτ.symm⟩
-        exact (hh.absurd hΩ.lftWf hwf hal).elim
+        exact (hh.absurd hwf hal).elim
     | cyclicMutLoanHidden hv hτ =>
         subst w
         exact hcyc.ne_cyclicMutLoan.elim

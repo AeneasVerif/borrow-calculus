@@ -214,12 +214,14 @@ def TypeDecl.tyVarCtx (T_d : TypeDecl) : TyVarCtx :=
             C.vars[i]? = some (some inside) ∧
             c = ⟨(T_d.typeVars[i]).name, .forget inside⟩) } }
 
-/-- The lifetime context of a declaration: its bound lifetimes, live, together
-    with its declared lifetime constraints. -/
-def TypeDecl.lftCtx (T_d : TypeDecl) : LftCtx :=
+/-- The lifetime context of a consistent declaration: its bound lifetimes,
+    live, together with its declared lifetime constraints. -/
+def TypeDecl.lftCtx (T_d : TypeDecl) (hconsistent : T_d.Consistent) : LftCtx :=
   { live := { α | α ∈ T_d.boundLifetimes }
     frozen := ∅
-    constraints := T_d.lifetimeConstraints }
+    constraints := T_d.lifetimeConstraints
+    frozenLive := Set.empty_subset _
+    liveValid := hconsistent.2.2.1 }
 
 /-! ### Well-formed moveability, forgettability and endability conditions -/
 
@@ -249,10 +251,12 @@ def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
     supertype may be forgotten then so may the type itself. At a contravariant
     selected parameter the clause premise of `Forgettable-Adt` would have to
     travel the *wrong* way along `Subtype-Adt`. -/
-def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
+def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl)
+    (hconsistent : T_d.Consistent) : Prop :=
   (∀ C, T_d.forget = some C →
     ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.fields,
-      Forgettable D T_d.tyVarCtx T_d.lftCtx ∅ C.inside τ) ∧
+      Forgettable D T_d.tyVarCtx (T_d.lftCtx hconsistent)
+        ∅ C.inside τ) ∧
   (∀ C, T_d.forget = some C →
     ∀ j (hj : j < T_d.typeVars.length) (inside_j : Bool),
       C.vars[j]? = some (some inside_j) →
@@ -365,9 +369,10 @@ end
 
 /-- All the declared field types satisfy `wf_endable` under the declaration's own
     contexts. -/
-def TypeDecl.WfLftConstraints (D : DeclCtx) (T_d : TypeDecl) : Prop :=
+def TypeDecl.WfLftConstraints (D : DeclCtx) (T_d : TypeDecl)
+    (hconsistent : T_d.Consistent) : Prop :=
   ∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields,
-    WfEndable D T_d.tyVarCtx T_d.lftCtx T_d τ
+    WfEndable D T_d.tyVarCtx (T_d.lftCtx hconsistent) T_d τ
 
 /-! ### Well-formed constructors -/
 
@@ -391,12 +396,12 @@ def TypeDecl.WellFormedCtors (D : DeclCtx) (T_d : TypeDecl) : Prop :=
     above. -/
 @[typst "pwfdecl" [true, true] false]
 def TypeDecl.WellFormed (D : DeclCtx) (T_d : TypeDecl) : Prop :=
-  T_d.Consistent ∧
+  ∃ hconsistent : T_d.Consistent,
   T_d.WellFormedCtors D ∧
   T_d.WfVarianceCond D ∧
   T_d.WfMoveable D ∧
-  T_d.WfForgettable D ∧
-  T_d.WfLftConstraints D
+  T_d.WfForgettable D hconsistent ∧
+  T_d.WfLftConstraints D hconsistent
 
 /-! ### Well-formed function declarations
 
@@ -445,6 +450,17 @@ def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
   -- out of the callee frame (`doc/Proofs/llbca.typ`, `Eval-Call-Body-Return`),
   -- so the output type must be one a value can be moved at
   f_d.output.isMoveable D f_d.tyVarCtx
+
+/-- Both endpoints of every constraint of a well-formed function are bound. -/
+@[grind →]
+theorem FunDecl.WellFormed.validLftCtx {D : DeclCtx} {f_d : FunDecl}
+    (hwf : f_d.WellFormed D) :
+    ∀ c ∈ f_d.lifetimeConstraints,
+      c.shorter ∈ f_d.lifetimes ∧ c.longer ∈ f_d.lifetimes := by
+  intro c hc
+  simp only [FunDecl.WellFormed] at hwf
+  rcases hwf with ⟨_, _, _, _, _, _, _, _, hbound, _⟩
+  simpa using hbound c hc
 
 /-- Every type declaration *and* every function declaration of a declaration
     context is well formed. -/

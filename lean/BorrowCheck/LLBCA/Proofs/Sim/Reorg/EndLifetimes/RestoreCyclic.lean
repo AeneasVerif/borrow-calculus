@@ -40,8 +40,9 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx}
     frame the restored value is frozen.** That is what the *outer frames are
     frozen* invariant needs of the value the rule writes at `π_l`
     (`doc/Proofs/llbca.typ`, § Environments), and it is obtained by running the
-    very same transport in the frozen context `Γ` with `live := Γ.frozen`
-    instead of `Γ` itself: `transportSubtypeSequenceBackward` relates its
+    very same transport with validity context `Γ.frozenOnly`: both lifetime
+    sets are `Γ.frozen`, and its constraints retain derivable orderings
+    between frozen endpoints. `transportSubtypeSequenceBackward` relates its
     validity context to nothing, because every lifetime of the value it builds
     is either retained from the source or read off a target type. Both are
     frozen here — the source `v_c` because `Env.CyclicPairsSameFrame` puts the
@@ -102,15 +103,12 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
       (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
   have hloanValid :=
     hinv.allValid.read hloan
-  have hkillWf :=
-    BC.IsEndableLftGroup.killSet_wellFormed
-      hinv.group hinv.lftCtxWf
   by_cases hcur : π_l.pos < Ω.curFrame.bindings.length
   case pos =>
     obtain ⟨v_f, hsequence, hto_f, hwf_f,
         hvalidOut, hclean_f⟩ :=
       transportSubtypeSequenceBackward
-        hinv.wellFormed.declsWf hkillWf
+        hinv.wellFormed.declsWf
         (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
         Finset.Subset.rfl hroot.loanSet_subset
         hvalueWf hto_c
@@ -125,7 +123,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
       v_f, hsequence, by simpa [latestFuture] using hto_f,
       hwf_f, hvalidOut, hclean_f,
       subtypedValSequence.links
-        hinv.wellFormed.declsWf hkillWf hvalueWf hsequence,
+        hinv.wellFormed.declsWf hvalueWf hsequence,
       fun hout => absurd hcur hout⟩
   case neg =>
     /- Outside the current frame. The partner borrow is outside it too
@@ -145,12 +143,12 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
       Env.frozenLifetimes_of_envRead_not_curFrame
         hinv.outerFrozen hloan hcur
     have hvalueFrozen :
-        v_c.AllValidLifetimes { Γ with live := Γ.frozen } :=
+        v_c.AllValidLifetimes Γ.frozenOnly :=
       hborrowFrozen.2.2.2
     obtain ⟨v_f, hsequence, hto_f, hwf_f,
         hfrozenOut, hclean_f⟩ :=
       transportSubtypeSequenceBackward
-        hinv.wellFormed.declsWf hkillWf
+        hinv.wellFormed.declsWf
         (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
         Finset.Subset.rfl hroot.loanSet_subset
         hvalueWf hto_c
@@ -165,11 +163,11 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
       v_f, hsequence, by simpa [latestFuture] using hto_f,
       hwf_f,
       Value.AllValidLifetimes.monoLive
-        (Γ := { Γ with live := Γ.frozen })
-        (fun _ hα => hinv.lftCtxWf.1 hα) hfrozenOut,
+        (Γ := Γ.frozenOnly)
+        (fun _ hα => Γ.frozenLive hα) hfrozenOut,
       hclean_f,
       subtypedValSequence.links
-        hinv.wellFormed.declsWf hkillWf hvalueWf hsequence,
+        hinv.wellFormed.declsWf hvalueWf hsequence,
       fun _ => hfrozenOut⟩
 
 /-- The index-existential form of

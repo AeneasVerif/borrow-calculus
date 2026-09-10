@@ -144,7 +144,6 @@ theorem PlaceEval.then {Ω : Env}
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
-    (hΓ : LftCtxWellFormed Γ)
     (hnotDead : ¬ BC.LftDead Γ β)
     (hall : BC.Value.AllValidLifetimes Γ σ)
     (hshared : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) σ)
@@ -192,7 +191,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       | mutBorrowDeadRight htarget hdead hcompat =>
           injection (htarget.symm.trans hv) with hα hτp hτc
           subst_vars
-          exact (hΓ.not_live_of_dead hdead hall.1).elim
+          exact (hdead.not_live hall.1).elim
       | refl heq => simp_all
       | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
       | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
@@ -218,7 +217,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       | shrBorrowDeadRight htarget hdead hcompat =>
           injection (htarget.symm.trans hv) with hα hτ
           subst_vars
-          exact (hΓ.not_live_of_dead hdead hall.1).elim
+          exact (hdead.not_live hall.1).elim
       | refl heq => simp_all
       | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
       | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
@@ -348,13 +347,12 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
-    (hΓ : LftCtxWellFormed Γ)
     (hnotDead : ¬ BC.LftDead Γ β)
     (hall : BC.Value.AllValidLifetimes Γ σ)
     (hshared : BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) σ)
     (hacc : BC.Access Γ σ P k τ Pi) :
     P = [] ∧ BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) τ := by
-  rcases hshared.access_usableMutLoan hΓ hnotDead hall hacc with
+  rcases hshared.access_usableMutLoan hnotDead hall hacc with
     ⟨hP, hτ, hPi⟩ |
       ⟨δ, σ_inner, Pi_inner, hσ, hPi,
         haccInner, hinner⟩
@@ -367,7 +365,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base {Δ : TyVa
       · rw [hσ] at hall
         exact hall.2
     exact hinner.access_usableMutLoan_base
-      hΓ hnotDead hallInner haccInner
+      hnotDead hallInner haccInner
 termination_by sizeOf σ
 decreasing_by
   rcases hσ with hσ | hσ
@@ -414,7 +412,6 @@ theorem _root_.BorrowCheck.BC.Access.wellFormed {Δ : BC.TyVarCtx} {Γ : LftCtx}
 theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ : TyVarCtx}
     {Γ : LftCtx} {α : Option Lifetime} {β : Lifetime}
     {τ σ : BC.Value}
-    (hΓ : LftCtxWellFormed Γ)
     (hnotDead : ¬ BC.LftDead Γ α)
     (hβlive : BC.LftLive Γ β)
     (h : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α τ) (.shrBorrow β σ)) :
@@ -427,7 +424,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ 
   | shrBorrowDeadRight htarget hdead hcompat =>
       injection htarget
       subst_vars
-      exact (hΓ.not_live_of_dead hdead hβlive).elim
+      exact (hdead.not_live hβlive).elim
   | refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | tuple | bot |
       mutBorrowDeadRight | shrLoanLeft | mutLoanRight |
       shrLoanRight =>

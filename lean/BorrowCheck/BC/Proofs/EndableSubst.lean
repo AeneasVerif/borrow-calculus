@@ -54,31 +54,11 @@ public import BorrowCheck.BC.Proofs.Substitution
 
 namespace BorrowCheck.BC
 
-/-- Killing a lifetime that is already pending for `Alpha` does nothing: both
-    `kill` and `killSet` only shrink `live` and `frozen`. -/
+/-- Killing a lifetime already made dead by the pending cascade does nothing. -/
 private theorem LftCtx.killSet_kill_of_pending (Γ : LftCtx) {Alpha : Finset Lifetime}
-    {α : Option Lifetime} (hα : α = none ∨ LftMem α Alpha) :
-    (Γ.killSet Alpha).kill α = Γ.killSet Alpha := by
-  cases α with
-  | none => rfl
-  | some a =>
-      have ha : a ∈ Alpha := by
-        rcases hα with h | h
-        · exact absurd h (by simp)
-        · exact h
-      simp only [LftCtx.kill, LftCtx.killSet, LftCtx.mk.injEq, and_true]
-      have key : ∀ S : Set Lifetime,
-          { b | (b ∈ S ∧ b ∉ Alpha) ∧ ¬ b = a } = { b | b ∈ S ∧ b ∉ Alpha } := by
-        intro S
-        ext b
-        constructor
-        · rintro ⟨⟨hb, hbA⟩, -⟩
-          exact ⟨hb, hbA⟩
-        · rintro ⟨hb, hbA⟩
-          refine ⟨⟨hb, hbA⟩, ?_⟩
-          rintro rfl
-          exact hbA ha
-      exact ⟨key Γ.live, key Γ.frozen⟩
+    {α : Option Lifetime} (hα : LftDead (Γ.killSet Alpha) α) :
+    (Γ.killSet Alpha).kill α = Γ.killSet Alpha :=
+  LftCtx.kill_eq_of_dead hα
 
 /-- `LftSubstOk` transports along a weakening of the target context. -/
 private theorem LftSubstOk.mono {T_d : TypeDecl} {αs : List (Option Lifetime)}
@@ -102,11 +82,11 @@ private theorem WfEndables.mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     then so is one of the lifetime arguments actually supplied to `T_d` --
     provided the pre-substitution lifetime is a non-empty bound lifetime. -/
 private theorem guard_of_bind {T_d : TypeDecl} {αs : List (Option Lifetime)}
-    {Alpha : Finset Lifetime} {β : Option Lifetime}
+    {Ξ : LftCtx} {β : Option Lifetime}
     (hlenα : T_d.lifetimes.length = αs.length)
     (hne : β ≠ none) (hb : ∀ a, β = some a → a ∈ T_d.boundLifetimes)
-    (h : β.bind (T_d.lftArg αs) = none ∨ LftMem (β.bind (T_d.lftArg αs)) Alpha) :
-    AdtLftPending Alpha αs := by
+    (h : LftDead Ξ (β.bind (T_d.lftArg αs))) :
+    AdtLftPending Ξ αs := by
   cases hβ : β with
   | none => exact absurd hβ hne
   | some a =>
@@ -119,12 +99,12 @@ private theorem guard_of_bind {T_d : TypeDecl} {αs : List (Option Lifetime)}
     argument list has something to end, so does the argument list supplied to
     `T_d`. -/
 private theorem pending_of_map {T_d : TypeDecl} {αs βs : List (Option Lifetime)}
-    {Alpha : Finset Lifetime}
+    {Ξ : LftCtx}
     (hlenα : T_d.lifetimes.length = αs.length)
     (hne : ∀ β ∈ βs, β ≠ none)
     (hb : ∀ a : Lifetime, some a ∈ βs → a ∈ T_d.boundLifetimes)
-    (h : AdtLftPending Alpha (βs.map (fun β => β.bind (T_d.lftArg αs)))) :
-    AdtLftPending Alpha αs := by
+    (h : AdtLftPending Ξ (βs.map (fun β => β.bind (T_d.lftArg αs)))) :
+    AdtLftPending Ξ αs := by
   obtain ⟨i, hi, hpend⟩ := h
   rw [List.getElem_map] at hpend
   have hmem : βs[i]'(by simpa using hi) ∈ βs := List.getElem_mem _
@@ -134,14 +114,16 @@ private theorem pending_of_map {T_d : TypeDecl} {αs βs : List (Option Lifetime
     nested ADT's constraints transports to the use site. -/
 private theorem adtCase {D : DeclCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
     {T_d : TypeDecl} {αs : List (Option Lifetime)} {U : String} {U_d : TypeDecl}
+    {hconsistent : T_d.Consistent}
     {βs : List (Option Lifetime)} {υs : List Value}
     (hlenα : T_d.lifetimes.length = αs.length)
     (hne : ∀ β ∈ βs, β ≠ none)
     (hb : ∀ a : Lifetime, some a ∈ βs → a ∈ T_d.boundLifetimes)
-    (hsubst : AdtLftPending Alpha αs → LftSubstOk T_d αs T_d.lftCtx Γ)
+    (hsubst : AdtLftPending (Γ.killSet Alpha) αs →
+      LftSubstOk T_d αs (T_d.lftCtx (hconsistent := hconsistent)) Γ)
     (hd : D.HasTypeDecl U U_d)
     (h : ∀ c ∈ U_d.lifetimeConstraints,
-      LftLe T_d.lftCtx (U_d.lftArg βs c.shorter)
+      LftLe (T_d.lftCtx (hconsistent := hconsistent)) (U_d.lftArg βs c.shorter)
         (U_d.lftArg βs c.longer)) :
     AdtLftOk D Γ Alpha U (βs.map (fun β => β.bind (T_d.lftArg αs))) υs := by
   refine ⟨U_d, hd, ?_⟩
@@ -160,22 +142,24 @@ private theorem adtCase {D : DeclCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
 private theorem forgetCase {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime}
     {T_d : TypeDecl} {αs : List (Option Lifetime)} {ρs : List Value}
+    {hconsistent : T_d.Consistent}
     {U_d : TypeDecl}
     {βs : List (Option Lifetime)} {υs : List Value}
     (hlenα : T_d.lifetimes.length = αs.length)
     (hne : ∀ β ∈ βs, β ≠ none)
     (hb : ∀ a : Lifetime, some a ∈ βs → a ∈ T_d.boundLifetimes)
-    (hsubst : AdtLftPending Alpha αs →
-      LftSubstOk T_d αs T_d.lftCtx (Γ.killSet Alpha))
-    (hvars : AdtLftPending Alpha αs →
+    (hsubst : AdtLftPending (Γ.killSet Alpha) αs →
+      LftSubstOk T_d αs (T_d.lftCtx (hconsistent := hconsistent)) (Γ.killSet Alpha))
+    (hvars : AdtLftPending (Γ.killSet Alpha) αs →
       ∀ (a : String) (b : Bool), TyVarForget T_d.tyVarCtx a b →
         Forgettable D Δ (Γ.killSet Alpha) ∅ b ((T_d.tyArg ρs a).getD (.var a)))
     (hok : ∀ {w : Value}, w ∈ υs → w.ArityOk D)
     (h : ∀ C, U_d.forget = some C →
       ∀ j (hj : j < υs.length) (inside_j : Bool),
         C.vars[j]? = some (some inside_j) →
-        Forgettable D T_d.tyVarCtx T_d.lftCtx ∅ inside_j υs[j]) :
-    AdtLftPending Alpha (βs.map (fun β => β.bind (T_d.lftArg αs))) →
+        Forgettable D T_d.tyVarCtx (T_d.lftCtx (hconsistent := hconsistent))
+          ∅ inside_j υs[j]) :
+    AdtLftPending (Γ.killSet Alpha) (βs.map (fun β => β.bind (T_d.lftArg αs))) →
       ∀ C, U_d.forget = some C →
         ∀ j (hj : j < (υs.map (Value.substDecl T_d αs ρs)).length) (inside_j : Bool),
           C.vars[j]? = some (some inside_j) →
@@ -183,7 +167,7 @@ private theorem forgetCase {D : DeclCtx} (hD : D.WellFormed)
             (υs.map (Value.substDecl T_d αs ρs))[j] := by
   intro hguard C hC j hj inside_j hvar
   have hj' : j < υs.length := by simpa using hj
-  have hpending : AdtLftPending Alpha αs := pending_of_map hlenα hne hb hguard
+  have hpending : AdtLftPending (Γ.killSet Alpha) αs := pending_of_map hlenα hne hb hguard
   rw [List.getElem_map]
   exact Forgettable.substDecl_empty hD (h C hC j hj' inside_j hvar) _
     ⟨hsubst hpending, hvars hpending⟩ (hok (List.getElem_mem hj'))
@@ -226,17 +210,20 @@ private theorem selCase {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     transports back across the substitution (`pending_of_map`). -/
 private theorem WfEndable.substDecl {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Alpha : Finset Lifetime} {T_d : TypeDecl}
+    {hconsistent : T_d.Consistent}
     {αs : List (Option Lifetime)} {ρs : List Value}
     (hlenα : T_d.lifetimes.length = αs.length)
-    (hcons : AdtLftPending Alpha αs →
+    (hcons : AdtLftPending (Γ.killSet Alpha) αs →
       ∀ c ∈ T_d.lifetimeConstraints,
         LftLe Γ (T_d.lftArg αs c.shorter) (T_d.lftArg αs c.longer))
-    (hvars : AdtLftPending Alpha αs →
+    (hvars : AdtLftPending (Γ.killSet Alpha) αs →
       ∀ (a : String) (b : Bool), TyVarForget T_d.tyVarCtx a b →
         Forgettable D Δ (Γ.killSet Alpha) ∅ b ((T_d.tyArg ρs a).getD (.var a)))
     (hsel : ∀ a : String, T_d.tyVarEndable a →
       Value.Endable D Δ Γ Alpha ((T_d.tyArg ρs a).getD (.var a))) :
-    ∀ {f : Value}, WfEndable D T_d.tyVarCtx T_d.lftCtx T_d f → f.ArityOk D →
+    ∀ {f : Value},
+      WfEndable D T_d.tyVarCtx (T_d.lftCtx (hconsistent := hconsistent)) T_d f →
+      f.ArityOk D →
       (∀ a ∈ f.allLifetimes, a ∈ T_d.boundLifetimes) → f.noEmptyLifetime →
       Value.Endable D Δ Γ Alpha (f.substDecl T_d αs ρs) := by
   intro f
@@ -270,13 +257,13 @@ private theorem WfEndable.substDecl {D : DeclCtx} (hD : D.WellFormed)
       refine ⟨fun hpending => ?_, ihc hwf.2 hok.2 hbc hne.2.2⟩
       -- the borrow is pending: replay the declared `τ_c ≤ τ_p`
       -- the borrow's own lifetime is one of the arguments, so the guard fires
-      have hguard := guard_of_bind (Alpha := Alpha) hlenα hne.1
+      have hguard := guard_of_bind (Ξ := Γ.killSet Alpha) hlenα hne.1
         (fun a ha => hb a (by
           simp only [Value.allLifetimes, ha]
           exact Finset.mem_union_left _ (Finset.mem_union_left _ (by simp))))
         hpending
-      have hsubst : LftSubstOk T_d αs T_d.lftCtx Γ :=
-        LftSubstOk.of_entailed (hcons hguard)
+      have hsubst : LftSubstOk T_d αs (T_d.lftCtx (hconsistent := hconsistent)) Γ :=
+        LftSubstOk.of_entailed (hconsistent := hconsistent) (hcons hguard)
       refine Subtype.substDecl_empty (Δ := Δ) hD hwf.1 _
         ⟨?_, hvars hguard⟩
         hok.2 hok.1
@@ -360,7 +347,7 @@ theorem TypeDecl.fieldTypes_endable {D : DeclCtx} (hD : D.WellFormed)
     (hd : D.HasTypeDecl T T_d)
     (hlenα : T_d.lifetimes.length = αs.length)
     (hcons : AdtLftOk D Γ Alpha T αs τs)
-    (hvars : AdtLftPending Alpha αs →
+    (hvars : AdtLftPending (Γ.killSet Alpha) αs →
       ∀ (a : String) (b : Bool), TyVarForget T_d.tyVarCtx a b →
         Forgettable D Δ (Γ.killSet Alpha) ∅ b
           ((T_d.tyArg τs a).getD (.var a)))

@@ -42,10 +42,10 @@ private theorem Values.MutLoansLive.of_get {Γ : BC.LftCtx}
         simp only [List.getElem_cons_succ])⟩
 
 private theorem Values.noLifetimeFor_get
-    {Alpha : Finset Lifetime} {vs : List Value}
-    (h : Values.noLifetimeFor Alpha vs)
+    {Γ : BC.LftCtx} {vs : List Value}
+    (h : Values.noLifetimeFor Γ vs)
     (i : Nat) (hi : i < vs.length) :
-    vs[i].noLifetimeFor Alpha := by
+    vs[i].noLifetimeFor Γ := by
   simp only [Values.noLifetimeFor] at h
   exact h vs[i] (List.getElem_mem hi)
 
@@ -67,7 +67,6 @@ private theorem subset_accumulatedLoanSet
 theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {allowDead : Bool}
     {source target : Value} {τs : List BC.Value}
-    (hΓ : LftCtxWellFormed Γ)
     (hwf : source.WellFormed D Δ Γ Α allowDead)
     (hseq : subtypedValSequence D Δ Γ Α Λ source τs target) :
     SequenceLinks D Δ Γ Λ source target := by
@@ -107,7 +106,7 @@ theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
       hfirst' hlast' (fun i hi => (hsubs' i hi).mutBorrowOrigins)
     sharedLoanTargets := Value.SharedLoanTargets.chain
       hfirst' hlast'
-        (fun i hi => (hsubs' i hi).sharedLoanTargets hΓ)
+        (fun i hi => (hsubs' i hi).sharedLoanTargets)
     sharedLoanOriginsOrFresh :=
       Value.SharedLoanOriginsOrFresh.chain
         hfirst' hlast'
@@ -122,7 +121,7 @@ theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
 private theorem Value.AllValidLifetimes.mutLoansLive_killSet
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
     ∀ {v : Value}, v.AllValidLifetimes Γ →
-      v.noLifetimeFor Alpha →
+      v.noLifetimeFor (Γ.killSet Alpha) →
       v.MutLoansLive (Γ.killSet Alpha) := by
   intro v hall hnone
   induction hdepth : v.depth using Nat.strong_induction_on
@@ -148,7 +147,7 @@ private theorem Value.AllValidLifetimes.mutLoansLive_killSet
             (Values.noLifetimeFor_get hnone i hi) rfl)
     | mutLoan vis ℓ α₀ α τ_f τs =>
         simp only [Value.noLifetimeFor] at hnone
-        exact ⟨hall.2.1, hnone.2⟩
+        exact hnone.2
     | mutBorrow ℓ α₀ α τ_p w =>
         simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
@@ -229,7 +228,7 @@ private theorem Value.AllValidLifetimes.mutLoansLive_killSet
 private theorem BC.LftCtx.killSet_kill_pending
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {α : Option Lifetime}
-    (hα : α = none ∨ BC.LftMem α Alpha) :
+    (hα : α = none ∨ α ∈ Alpha.image some) :
     (Γ.killSet Alpha).kill α = Γ.killSet Alpha := by
   cases α with
   | none => rfl
@@ -237,9 +236,8 @@ private theorem BC.LftCtx.killSet_kill_pending
       have hmem : α ∈ Alpha := by
         rcases hα with hnone | hmem
         · simp at hnone
-        · exact hmem
-      cases Γ
-      simp [BC.LftCtx.killSet, BC.LftCtx.kill, hmem]
+        · simpa using hmem
+      exact BC.LftCtx.kill_eq_of_dead (BC.LftCtx.dead_killSet hmem)
 
 /-- What the backward transport gives back to `ReorgEnd-MutableBorrow-Kill` and
     `ReorgEnd-VirtualMutableLoan`.
@@ -404,8 +402,6 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
       hvalidOut, hclean_f⟩ :=
     transportSubtypeSequenceBackward
       hinv.wellFormed.declsWf
-      (BC.IsEndableLftGroup.killSet_wellFormed
-        hinv.group hinv.lftCtxWf)
       (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
       Finset.Subset.rfl hroot.loanSet_subset
       hvalueWf hto_c
@@ -416,14 +412,11 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
         · exact hloanValid.2.2.1
         · exact hloanValid.2.2.2 t ht)
       hseq
-  have hkillWf :=
-    BC.IsEndableLftGroup.killSet_wellFormed
-      hinv.group hinv.lftCtxWf
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj,
     ⟨v_f, hsequence, by
         simpa [latestFuture] using hto_f,
       hwf_f, hvalidOut, hclean_f,
-      hsequence.links hinv.wellFormed.declsWf hkillWf hvalueWf⟩⟩
+      hsequence.links hinv.wellFormed.declsWf hvalueWf⟩⟩
 
 /-- The index-existential form of `Env.ReorgInvariant.restore_mutBorrow_at`. -/
 theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
@@ -447,8 +440,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow {Δ : TyVarCtx}
     hinv.restore_mutBorrow_at hborrow hfuture
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, _, hrestored⟩
 
-/-- The deterministic form of `Env.ReorgInvariant.restore_virtualMutLoan`. -/
-theorem Env.ReorgInvariant.restore_virtualMutLoan_at {Δ : TyVarCtx}
+private theorem Env.ReorgInvariant.restore_virtualMutLoan_at_of_kill_eq {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
@@ -456,16 +448,12 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at {Δ : TyVarCtx}
     {v : Value} {τ_f : BC.Value} {τs : List BC.Value}
     (hread : EnvRead Ω π
       (.virtualMutLoan α₀ α v τ_f τs))
-    (hα₀ : α₀ ∈ Alpha) :
+    (hkill : (Γ.killSet Alpha).kill (some α₀) = Γ.killSet Alpha) :
     RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω
       (Ω.alphaAt π) v τ_f τs := by
   have hwf :=
     Env.wellFormed_read_at hinv.wellFormed.bindingsWf hread
   obtain ⟨τ_v, hto_v, hsub_v⟩ := hwf.2.2.1
-  have hkill :
-      (Γ.killSet Alpha).kill (some α₀) =
-        Γ.killSet Alpha :=
-    BC.LftCtx.killSet_kill_pending (Or.inr hα₀)
   rw [hkill] at hsub_v
   have hseq :
       subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt π)
@@ -480,8 +468,6 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at {Δ : TyVarCtx}
       hvalidOut, hclean_f⟩ :=
     transportSubtypeSequenceBackward
       hinv.wellFormed.declsWf
-      (BC.IsEndableLftGroup.killSet_wellFormed
-        hinv.group hinv.lftCtxWf)
       (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
       Finset.Subset.rfl hroot.loanSet_subset
       hwf.1 hto_v
@@ -492,13 +478,37 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_at {Δ : TyVarCtx}
         · exact hvalid.2.2.2.1
         · exact hvalid.2.2.2.2 t ht)
       hseq
-  have hkillWf :=
-    BC.IsEndableLftGroup.killSet_wellFormed
-      hinv.group hinv.lftCtxWf
   exact ⟨v_f, hsequence, by
       simpa [latestFuture] using hto_f,
     hwf_f, hvalidOut, hclean_f,
-    hsequence.links hinv.wellFormed.declsWf hkillWf hwf.1⟩
+    hsequence.links hinv.wellFormed.declsWf hwf.1⟩
+
+/-- The deterministic form of `Env.ReorgInvariant.restore_virtualMutLoan`. -/
+theorem Env.ReorgInvariant.restore_virtualMutLoan_at {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π : Path} {α₀ α : Lifetime}
+    {v : Value} {τ_f : BC.Value} {τs : List BC.Value}
+    (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs))
+    (hα₀ : α₀ ∈ Alpha) :
+    RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω
+      (Ω.alphaAt π) v τ_f τs := by
+  apply hinv.restore_virtualMutLoan_at_of_kill_eq hread
+  exact BC.LftCtx.killSet_kill_pending (Or.inr (by simpa using hα₀))
+
+/-- Target-death form, also covering predecessors outside the original seeds. -/
+theorem Env.ReorgInvariant.restore_virtualMutLoan_at_dead {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π : Path} {α₀ α : Lifetime}
+    {v : Value} {τ_f : BC.Value} {τs : List BC.Value}
+    (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs))
+    (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀)) :
+    RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω
+      (Ω.alphaAt π) v τ_f τs :=
+  hinv.restore_virtualMutLoan_at_of_kill_eq hread (BC.LftCtx.kill_eq_of_dead hdead)
 
 /-- The index-existential form of
     `Env.ReorgInvariant.restore_virtualMutLoan_at`. -/
@@ -513,6 +523,17 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan {Δ : TyVarCtx}
     (hα₀ : α₀ ∈ Alpha) :
     RestoredSequence D Δ (Γ.killSet Alpha) Γ Ω v τ_f τs :=
   ⟨_, hinv.restore_virtualMutLoan_at hread hα₀⟩
+
+theorem Env.ReorgInvariant.restore_virtualMutLoan_dead {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π : Path} {α₀ α : Lifetime}
+    {v : Value} {τ_f : BC.Value} {τs : List BC.Value}
+    (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs))
+    (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀)) :
+    RestoredSequence D Δ (Γ.killSet Alpha) Γ Ω v τ_f τs :=
+  ⟨_, hinv.restore_virtualMutLoan_at_dead hread hdead⟩
 
 end BorrowCheck.LLBCA
 

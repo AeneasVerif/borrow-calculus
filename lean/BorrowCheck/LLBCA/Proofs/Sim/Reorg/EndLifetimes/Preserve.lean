@@ -1886,7 +1886,6 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {allowDead : Bool} {source target : Value}
     (hD : D.WellFormed)
-    (hΓ : LftCtxWellFormed Γ)
     (hsourceWf : source.WellFormed D Δ Γ Α allowDead)
     (hsub : Subtype D Δ Γ Α Λ source target)
     (hback : BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC) :
@@ -1928,7 +1927,7 @@ theorem Subtype.toEndTransform {Δ : TyVarCtx}
     intro Q vis ℓ α v_inner hread husable
     obtain ⟨Q', vis', β, v'_inner, htarget,
         hbranches, hle, hsteps⟩ :=
-      (hsub.sharedLoanTargets hΓ).read hread husable
+      hsub.sharedLoanTargets.read hread husable
     exact ⟨Q', vis', β, v'_inner, htarget,
       hbranches, hle,
       fun hview => hsteps.sharedSubtype hD
@@ -2035,7 +2034,6 @@ private theorem Value.EndTransform.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
     {α₀ α : Lifetime} {β : Option Lifetime}
     {τ_f : BC.Value} {τs : List BC.Value}
     (hD : D.WellFormed)
-    (hΓ : LftCtxWellFormed Γ)
     (hsourceWf :
       (Value.virtualMutLoan α₀ α source τ_f τs).WellFormed D Δ Γ Α allowDead)
     (hsourceLoans : source.loanSet ⊆ Λ)
@@ -2070,7 +2068,7 @@ private theorem Value.EndTransform.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
     simp only [Value.toBC]
     rw [hto.toBC_eq]
     exact .mutLoan rfl rfl hβ (.refl rfl)
-  exact hsub.toEndTransform hD hΓ hsourceWf hback
+  exact hsub.toEndTransform hD hsourceWf hback
 
 private theorem Read.deadMutBorrow_inner
     {α : Option Lifetime} {τ_p τ_c : BC.Value}

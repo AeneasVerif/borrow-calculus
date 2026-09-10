@@ -66,31 +66,27 @@ private theorem TypeDecl.lftArg_eq_none_of_not_bound {T_d : TypeDecl}
 /-- Lifetime orderings declared by a type declaration transfer to any ambient
 context that entails the declaration's lifetime constraints. -/
 private theorem LftLe.substDecl {T_d : TypeDecl} {Γ : LftCtx}
+    {hconsistent : T_d.Consistent}
     {αs : List (Option Lifetime)}
     (hlft : ∀ c ∈ T_d.lifetimeConstraints,
       LftLe Γ (T_d.lftArg αs c.shorter) (T_d.lftArg αs c.longer))
-    {α β : Option Lifetime} (h : LftLe T_d.lftCtx α β) :
+    {α β : Option Lifetime}
+    (h : LftLe (T_d.lftCtx (hconsistent := hconsistent)) α β) :
     LftLe Γ (α.bind (T_d.lftArg αs)) (β.bind (T_d.lftArg αs)) := by
-  refine LftLe.rec
-    (motive_1 := fun α β _ =>
-      LftLe Γ (α.bind (T_d.lftArg αs)) (β.bind (T_d.lftArg αs)))
-    (motive_2 := fun α _ => LftDead Γ (α.bind (T_d.lftArg αs)))
-    ?refl ?assum ?trans ?deadLe ?mem ?empty ?leDead h
-  case refl => intros; rename_i heq; exact LftLe.refl (by rw [heq])
-  case assum =>
-      intros; rename_i a b hmem
-      simpa only [Option.bind_some] using hlft ⟨a, b⟩ hmem
-  case trans => intros; rename_i ih₀ ih₁; exact LftLe.trans ih₀ ih₁
-  case deadLe => intros; rename_i ih; exact LftLe.deadLe ih
-  case mem =>
-      intros; rename_i x hlive
-      have hx : x ∉ T_d.boundLifetimes := by
-        simpa only [LftLive, TypeDecl.lftCtx, Set.mem_ofPred_eq] using hlive
-      simp only [Option.bind_some,
-        TypeDecl.lftArg_eq_none_of_not_bound (αs := αs) hx]
-      exact LftDead.empty
-  case empty => exact LftDead.empty
-  case leDead => intros; rename_i ihdead ihle; exact LftDead.leDead ihdead ihle
+  induction h with
+  | refl heq => exact .refl (congrArg (Option.bind · (T_d.lftArg αs)) heq)
+  | @assum a b hmem => exact hlft ⟨a, b⟩ hmem
+  | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂
+  | deadLe hd =>
+      apply LftLe.deadLe
+      cases hd with
+      | @mem x hnot =>
+          have hx : x ∉ T_d.boundLifetimes := by
+            simpa only [LftLive, TypeDecl.lftCtx, Set.mem_ofPred_eq] using hnot
+          simp only [Option.bind_some,
+            TypeDecl.lftArg_eq_none_of_not_bound (αs := αs) hx]
+          exact .empty
+      | empty => exact .empty
 
 /-- The lifetime side of an instantiation: the ambient context `Γ` simulates the
 declaration-level context `Γ_d` along the substitution of `T_d`'s binders.
@@ -108,112 +104,46 @@ def LftSubstOk (T_d : TypeDecl) (αs : List (Option Lifetime))
 /-- At the declaration's own lifetime context, `LftSubstOk` is exactly the
 entailment of the declared lifetime constraints. -/
 theorem LftSubstOk.of_entailed {T_d : TypeDecl} {Γ : LftCtx}
+    {hconsistent : T_d.Consistent}
     {αs : List (Option Lifetime)}
     (hlft : ∀ c ∈ T_d.lifetimeConstraints,
       LftLe Γ (T_d.lftArg αs c.shorter) (T_d.lftArg αs c.longer)) :
-    LftSubstOk T_d αs T_d.lftCtx Γ := by
-  refine ⟨fun h => LftLe.substDecl hlft h, fun h => ?_⟩
-  refine LftDead.rec
-    (motive_1 := fun α β _ =>
-      LftLe Γ (α.bind (T_d.lftArg αs)) (β.bind (T_d.lftArg αs)))
-    (motive_2 := fun α _ => LftDead Γ (α.bind (T_d.lftArg αs)))
-    ?refl ?assum ?trans ?deadLe ?mem ?empty ?leDead h
-  case refl => intros; rename_i heq; exact LftLe.refl (by rw [heq])
-  case assum =>
-      intros; rename_i a b hmem
-      simpa only [Option.bind_some] using hlft ⟨a, b⟩ hmem
-  case trans => intros; rename_i ih₀ ih₁; exact LftLe.trans ih₀ ih₁
-  case deadLe => intros; rename_i ih; exact LftLe.deadLe ih
-  case mem =>
-      intros; rename_i x hlive
+    LftSubstOk T_d αs (T_d.lftCtx (hconsistent := hconsistent)) Γ := by
+  refine ⟨fun h => LftLe.substDecl (hconsistent := hconsistent) hlft h, fun h => ?_⟩
+  cases h with
+  | @mem x hlive =>
       have hx : x ∉ T_d.boundLifetimes := by
         simpa only [LftLive, TypeDecl.lftCtx, Set.mem_ofPred_eq] using hlive
       simp only [Option.bind_some,
         TypeDecl.lftArg_eq_none_of_not_bound (αs := αs) hx]
       exact LftDead.empty
-  case empty => exact LftDead.empty
-  case leDead => intros; rename_i ihdead ihle; exact LftDead.leDead ihdead ihle
+  | empty => exact LftDead.empty
 
 /-- Killing a lifetime on both sides preserves the simulation. -/
 theorem LftSubstOk.kill {T_d : TypeDecl} {αs : List (Option Lifetime)}
     {Γ_d Γ : LftCtx} (h : LftSubstOk T_d αs Γ_d Γ) (β : Option Lifetime) :
     LftSubstOk T_d αs (Γ_d.kill β) (Γ.kill (β.bind (T_d.lftArg αs))) := by
   have hkilled : LftDead (Γ.kill (β.bind (T_d.lftArg αs)))
-      (β.bind (T_d.lftArg αs)) := by
-    cases hb : β.bind (T_d.lftArg αs) with
-    | none => exact LftDead.empty
-    | some x =>
-        refine LftDead.mem ?_
-        simp [LftLive, LftCtx.kill]
-  constructor
-  · intro α γ hle
-    refine LftLe.rec
-      (motive_1 := fun α γ _ =>
-        LftLe (Γ.kill (β.bind (T_d.lftArg αs)))
-          (α.bind (T_d.lftArg αs)) (γ.bind (T_d.lftArg αs)))
-      (motive_2 := fun α _ =>
-        LftDead (Γ.kill (β.bind (T_d.lftArg αs))) (α.bind (T_d.lftArg αs)))
-      ?refl ?assum ?trans ?deadLe ?mem ?empty ?leDead hle
-    case refl => intros; rename_i heq; exact LftLe.refl (by rw [heq])
-    case assum =>
-        intros; rename_i a b hmem
-        exact (h.1 (LftLe.assum
-          (by simpa only [LftCtx.kill_constraints] using hmem))).kill_mono _
-    case trans => intros; rename_i ih₀ ih₁; exact LftLe.trans ih₀ ih₁
-    case deadLe => intros; rename_i ih; exact LftLe.deadLe ih
-    case mem =>
-        intros; rename_i x hlive
+      (β.bind (T_d.lftArg αs)) :=
+    LftDead.killed _ _
+  have hdead : ∀ {α}, LftDead (Γ_d.kill β) α →
+      LftDead (Γ.kill (β.bind (T_d.lftArg αs))) (α.bind (T_d.lftArg αs)) := by
+    intro α hd
+    cases hd with
+    | @mem x hlive =>
         by_cases hx : LftLive Γ_d x
-        · have hbx : β = some x := by
-            cases β with
-            | none => exact absurd hx (by simpa [LftCtx.kill] using hlive)
-            | some b =>
-                have hxb : x = b := by
-                  by_contra hne
-                  exact hlive (by
-                    simp only [LftLive, LftCtx.kill, Set.mem_sdiff,
-                      Set.mem_singleton_iff]
-                    exact ⟨hx, hne⟩)
-                rw [hxb]
-          subst hbx
-          exact hkilled
+        · exact .leDead hkilled
+            ((h.1 (LftLive.le_of_not_live_kill hx hlive)).kill_mono _)
         · exact (h.2 (LftDead.mem hx)).kill_mono _
-    case empty => exact LftDead.empty
-    case leDead => intros; rename_i ihdead ihle; exact LftDead.leDead ihdead ihle
-  · intro α hdead
-    refine LftDead.rec
-      (motive_1 := fun α γ _ =>
-        LftLe (Γ.kill (β.bind (T_d.lftArg αs)))
-          (α.bind (T_d.lftArg αs)) (γ.bind (T_d.lftArg αs)))
-      (motive_2 := fun α _ =>
-        LftDead (Γ.kill (β.bind (T_d.lftArg αs))) (α.bind (T_d.lftArg αs)))
-      ?refl ?assum ?trans ?deadLe ?mem ?empty ?leDead hdead
-    case refl => intros; rename_i heq; exact LftLe.refl (by rw [heq])
-    case assum =>
-        intros; rename_i a b hmem
-        exact (h.1 (LftLe.assum
-          (by simpa only [LftCtx.kill_constraints] using hmem))).kill_mono _
-    case trans => intros; rename_i ih₀ ih₁; exact LftLe.trans ih₀ ih₁
-    case deadLe => intros; rename_i ih; exact LftLe.deadLe ih
-    case mem =>
-        intros; rename_i x hlive
-        by_cases hx : LftLive Γ_d x
-        · have hbx : β = some x := by
-            cases β with
-            | none => exact absurd hx (by simpa [LftCtx.kill] using hlive)
-            | some b =>
-                have hxb : x = b := by
-                  by_contra hne
-                  exact hlive (by
-                    simp only [LftLive, LftCtx.kill, Set.mem_sdiff,
-                      Set.mem_singleton_iff]
-                    exact ⟨hx, hne⟩)
-                rw [hxb]
-          subst hbx
-          exact hkilled
-        · exact (h.2 (LftDead.mem hx)).kill_mono _
-    case empty => exact LftDead.empty
-    case leDead => intros; rename_i ihdead ihle; exact LftDead.leDead ihdead ihle
+    | empty => exact .empty
+  refine ⟨?_, hdead⟩
+  intro α γ hle
+  induction hle with
+  | refl heq => exact .refl (congrArg (Option.bind · (T_d.lftArg αs)) heq)
+  | assum hmem =>
+      exact (h.1 (.assum (Γ_d.kill_constraints_subset β hmem))).kill_mono _
+  | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂
+  | deadLe hd => exact .deadLe (hdead hd)
 
 mutual
 /-- Moveability transfers from a declared field type to its instantiation, provided every
@@ -975,7 +905,8 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     cases hn : T_d.constructors[n]? with
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
-  have hdecl : Forgettable D T_d.tyVarCtx T_d.lftCtx ∅ C.inside f :=
+  have hdecl : Forgettable D T_d.tyVarCtx
+      (T_d.lftCtx (hD.1 T T_d hd).1) ∅ C.inside f :=
     (hD.1 T T_d hd).2.2.2.2.1.1 C hforget _ hctor f hf
   /- `AdtLftForgettable` only entails the declared constraints at a witness `αs'`
      the arguments may be weakened to, so forgettability is obtained there first

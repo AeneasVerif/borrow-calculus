@@ -1056,7 +1056,6 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               (.mutBorrow ℓ α (some β) τ_p v_c)
               (Ω.update i out)
           refine {
-            lftWf := hwf.lftWf
             declsWf := hwf.declsWf
             tyVarsWf := hwf.tyVarsWf
             bindingsWf := ?_

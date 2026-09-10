@@ -34,14 +34,6 @@ def Value.AllFrozen (Γ : LftCtx) : Value → Prop
         (∀ υ ∈ υs, υ.AllFrozen Γ)
   | .bot _ => True
 
-def LftCtx.frozenOnly (Γ : LftCtx) : LftCtx :=
-  { live := Γ.frozen
-    frozen := Γ.frozen
-    constraints := { c |
-      c.shorter ∈ Γ.frozen ∧
-      c.longer ∈ Γ.frozen ∧
-      LftLe Γ (some c.shorter) (some c.longer) } }
-
 end BorrowCheck.BC
 
 end

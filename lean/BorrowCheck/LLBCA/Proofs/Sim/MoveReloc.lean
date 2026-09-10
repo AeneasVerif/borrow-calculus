@@ -1486,7 +1486,6 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pl
           have halOut : out.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.write halOld hwrite (by trivial)
           refine {
-            lftWf := hwf.lftWf
             declsWf := hwf.declsWf
             tyVarsWf := hwf.tyVarsWf
             bindingsWf := ?_

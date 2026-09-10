@@ -249,8 +249,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     simp only [Value.AllValidLifetimes]
     exact ⟨hαs, hτargs, hvsLive⟩
   refine
-    { lftWf := hwf.lftWf
-      declsWf := hwf.declsWf
+    { declsWf := hwf.declsWf
       tyVarsWf := hwf.tyVarsWf
       bindingsWf := ?_
       mlToMb := ?_

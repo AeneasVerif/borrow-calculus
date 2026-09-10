@@ -321,8 +321,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
       rw [List.mem_reverse]
       exact List.getElem_mem hi)
   refine
-    { lftWf := hwf.lftWf
-      declsWf := hwf.declsWf
+    { declsWf := hwf.declsWf
       tyVarsWf := hwf.tyVarsWf
       bindingsWf := ?_
       mlToMb := ?_

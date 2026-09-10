@@ -7,18 +7,18 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrows
 namespace BorrowCheck.LLBCA
 
 private theorem Values.endHardShrBorrows_eq_map
-    (Alpha : Finset Lifetime) (vs : List Value) :
-    Values.endHardShrBorrows Alpha vs =
-      vs.map (Value.endHardShrBorrows Alpha) := by
+    (Γ : BC.LftCtx) (vs : List Value) :
+    Values.endHardShrBorrows Γ vs =
+      vs.map (Value.endHardShrBorrows Γ) := by
   induction vs with
   | nil => rfl
   | cons v vs ih =>
       simp [Values.endHardShrBorrows, ih]
 
 @[simp] theorem Value.childAt_endHardShrBorrows
-    (Alpha : Finset Lifetime) (v : Value) (e : PathElem) :
-    (v.endHardShrBorrows Alpha).childAt e =
-      Option.map (Value.endHardShrBorrows Alpha) (v.childAt e) := by
+    (Γ : BC.LftCtx) (v : Value) (e : PathElem) :
+    (v.endHardShrBorrows Γ).childAt e =
+      Option.map (Value.endHardShrBorrows Γ) (v.childAt e) := by
   cases v with
   | lit => rfl
   | var =>
@@ -103,7 +103,7 @@ private theorem Values.endHardShrBorrows_eq_map
       | cycle => rfl
       | field i => rfl
   | shrBorrow ℓ P α₀ τ₀ α τ =>
-      by_cases hmem : α₀ ∈ Alpha
+      by_cases! hmem : ¬ BC.LftLive Γ α₀
       · simp [Value.endHardShrBorrows, Value.childAt, hmem]
       · simp [Value.endHardShrBorrows, Value.childAt, hmem]
   | deadShrBorrow α τ inner =>
@@ -138,11 +138,11 @@ private theorem Values.endHardShrBorrows_eq_map
           | field i => rfl
 
 private theorem Read.endHardShrBorrows
-    {Alpha : Finset Lifetime} {v r : Value}
+    {Γ : BC.LftCtx} {v r : Value}
     {Q : PathElems}
     (hread : Read v Q r) :
-    Read (v.endHardShrBorrows Alpha) Q
-      (r.endHardShrBorrows Alpha) := by
+    Read (v.endHardShrBorrows Γ) Q
+      (r.endHardShrBorrows Γ) := by
   induction hread with
   | base hQ hr =>
       subst hr
@@ -196,10 +196,10 @@ private theorem Read.endHardShrBorrows
       · exact ih
 
 private theorem Read.endHardShrBorrows_inv
-    (Alpha : Finset Lifetime) :
+    (Γ : BC.LftCtx) :
     ∀ {v r' : Value} {Q : PathElems},
-      Read (v.endHardShrBorrows Alpha) Q r' →
-      ∃ r, Read v Q r ∧ r' = r.endHardShrBorrows Alpha := by
+      Read (v.endHardShrBorrows Γ) Q r' →
+      ∃ r, Read v Q r ∧ r' = r.endHardShrBorrows Γ := by
   intro v r' Q hread
   induction Q generalizing v r' with
   | nil =>
@@ -216,11 +216,11 @@ private theorem Read.endHardShrBorrows_inv
       exact ⟨r, Read.cons_iff.mpr ⟨child, hchild, hinner⟩, hr⟩
 
 theorem EnvRead.endHardShrBorrows
-    {Alpha : Finset Lifetime} {Ω : Env}
+    {Γ : BC.LftCtx} {Ω : Env}
     {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
-    EnvRead (Ω.endHardShrBorrows Alpha) π
-      (v.endHardShrBorrows Alpha) := by
+    EnvRead (Ω.endHardShrBorrows Γ) π
+      (v.endHardShrBorrows Γ) := by
   cases hread with
   | @base root hlook hinner =>
       unfold Env.lookup at hlook
@@ -234,11 +234,11 @@ theorem EnvRead.endHardShrBorrows
       rfl
 
 theorem EnvRead.endHardShrBorrows_inv
-    {Alpha : Finset Lifetime} {Ω : Env}
+    {Γ : BC.LftCtx} {Ω : Env}
     {π : Path} {v' : Value}
-    (hread : EnvRead (Ω.endHardShrBorrows Alpha) π v') :
+    (hread : EnvRead (Ω.endHardShrBorrows Γ) π v') :
     ∃ v, EnvRead Ω π v ∧
-      v' = v.endHardShrBorrows Alpha := by
+      v' = v.endHardShrBorrows Γ := by
   cases hread with
   | base hlook hinner =>
       unfold Env.lookup at hlook
@@ -249,7 +249,7 @@ theorem EnvRead.endHardShrBorrows_inv
       simp only [Function.comp_apply] at hvalue
       rw [← hvalue] at hinner
       obtain ⟨r, hsource, hr⟩ :=
-        Read.endHardShrBorrows_inv Alpha hinner
+        Read.endHardShrBorrows_inv Γ hinner
       exact ⟨r, EnvRead.base (by
         unfold Env.lookup
         rw [hp]

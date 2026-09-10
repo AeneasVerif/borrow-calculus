@@ -159,7 +159,7 @@ theorem DirectRefine.initial_preserves
     (fun p hp => (hguards p hp).2.2.1)
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
-    ⟨hwf', hwf.lftWf, fun p hp => (hguards p hp).2.1⟩
+    ⟨hwf', fun p hp => (hguards p hp).2.1⟩
   refine ⟨⟨⟨?_, ?_, hf⟩, ?_⟩, henv.borrowDepAcyclic hacyc⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
@@ -214,7 +214,7 @@ theorem DirectRefine.current_preserves
     (fun p hp => (hguards p hp).2.2.1)
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
-    ⟨hwf', hwf.lftWf, fun p hp => (hguards p hp).2.1⟩
+    ⟨hwf', fun p hp => (hguards p hp).2.1⟩
   refine ⟨⟨⟨?_, ?_, hf⟩, ?_⟩, henv.borrowDepAcyclic hacyc⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
@@ -262,7 +262,7 @@ theorem DirectRefine.cyclic_preserves
   have hwf' := henv.wellFormed hwf.toWellFormed
     (fun p hp => (hguards p hp).1) hpairs'
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
-    ⟨hwf', hwf.lftWf, fun p hp => (hguards p hp).2.1⟩
+    ⟨hwf', fun p hp => (hguards p hp).2.1⟩
   refine ⟨⟨⟨?_, ?_, hf⟩, ?_⟩, henv.borrowDepAcyclic hacyc⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon

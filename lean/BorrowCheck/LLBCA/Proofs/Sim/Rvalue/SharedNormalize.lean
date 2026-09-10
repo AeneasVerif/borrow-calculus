@@ -232,29 +232,29 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       obtain ⟨ρ_b, hread_b⟩ := hpl.envRead
       obtain ⟨_, hsourceWf⟩ := hwf.wellFormed_of_envRead hread_b
       have hnone :=
-        hsourceWf.deadShrBorrow_lifetime_eq_none hwf.lftWf hal
+        hsourceWf.deadShrBorrow_lifetime_eq_none hal
       subst hnone
-      exact (hwf.lftWf.not_le_none hβlive hge).elim
+      exact (hge.not_le_none hβlive).elim
   | mutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
-        UsableSharedLifetime.not_dead hwf.lftWf
+        UsableSharedLifetime.not_dead
           ⟨_, hal.1, hle⟩
       rw [← htarget] at hshared
       exact (hshared.usableMutLoan_not_liveShrBorrow
-        hwf.lftWf hnotDead hβlive).elim
+        hnotDead hβlive).elim
   | virtualMutLoan hv hle hmem hshared =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
-        UsableSharedLifetime.not_dead hwf.lftWf
+        UsableSharedLifetime.not_dead
           ⟨_, hal.1, hle⟩
       rw [← htarget] at hshared
       exact (hshared.usableMutLoan_not_liveShrBorrow
-        hwf.lftWf hnotDead hβlive).elim
+        hnotDead hβlive).elim
   | shrBorrowDeadRight hτ hd hcompat =>
       injection (htarget.trans hτ)
       subst_vars
-      exact absurd hβlive (lftDead_not_live hwf.lftWf hd)
+      exact absurd hβlive hd.not_live
   | @cyclicMutLoan _ _ _ vis ℓ α β_v τ_f τ_view τ_seq hv hmem hshared =>
       /- Five of the six `BC.SharedSubtype` shapes that can present a cyclic
          mutable loan as `shrBorrow (some β) τ` are impossible; the sixth,
@@ -271,7 +271,7 @@ private theorem Place.normalize_sharedBorrow_aux {Δ : TyVarCtx} :
       · exact absurd (htarget.trans hσ) (by simp)
       · injection (htarget.trans hσ) with hα hτ
         subst hα
-        exact absurd hβlive (lftDead_not_live hwf.lftWf hdeadb)
+        exact absurd hβlive hdeadb.not_live
       · /- `SharedSubtype-MutableLoan-Dead-Left`: the loan is transparent at the
            BC level, so the `PlaceProj-CyclicMutableLoan` jump is forced with
            nothing consumed on the BC side. `Env.ZeroReach` plus

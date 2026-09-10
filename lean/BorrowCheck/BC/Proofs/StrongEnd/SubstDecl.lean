@@ -16,23 +16,22 @@ namespace BorrowCheck.BC
 
 `endLftArgs` is the pointwise `endLifetime`, and `TypeDecl.lftArg` is a total
 lookup whose default is the empty lifetime, which `endLifetime` fixes. So
-instantiating a declared type and *then* ending `Alpha` gives exactly the same
+instantiating a declared type and *then* normalizing in `Γ` gives exactly the same
 result as ending the arguments first — which is what `End-Adt`/`End-Cons` do. -/
 
-private theorem TypeDecl.lftArg_endLftArgs {T_d : TypeDecl} {Alpha : Finset Lifetime}
+private theorem TypeDecl.lftArg_endLftArgs {T_d : TypeDecl} {Γ : LftCtx}
     {αs : List (Option Lifetime)} {α : Lifetime} :
-    endLifetime Alpha (T_d.lftArg αs α) =
-      T_d.lftArg (endLftArgs Alpha αs) α :=
-  TypeDecl.lftArg_map (f := endLifetime Alpha) (by simp [endLifetime, LftMem])
+    endLifetime Γ (T_d.lftArg αs α) =
+      T_d.lftArg (endLftArgs Γ αs) α :=
+  TypeDecl.lftArg_map (f := endLifetime Γ) (endLifetime_none Γ)
 
-/-- Entailment of an ADT's declared lifetime constraints survives ending a
-    group of lifetimes. -/
+/-- Entailment of an ADT's declared lifetime constraints survives normalization. -/
 theorem AdtLftForgettable.endLifetimes {D : DeclCtx} {Γ Γ' : LftCtx}
-    {Alpha : Finset Lifetime} {T : String} {αs : List (Option Lifetime)}
-    (h : AdtLftForgettable D Γ T αs) (hctx : EndCtx Γ Γ' Alpha) :
-    AdtLftForgettable D Γ' T (endLftArgs Alpha αs) := by
+    {Ξ : LftCtx} {T : String} {αs : List (Option Lifetime)}
+    (h : AdtLftForgettable D Γ T αs) (hctx : EndCtx Γ Γ' Ξ) :
+    AdtLftForgettable D Γ' T (endLftArgs Ξ αs) := by
   obtain ⟨T_d, hd, αs', _, hcomp, hcons⟩ := h
-  refine ⟨T_d, hd, endLftArgs Alpha αs',
+  refine ⟨T_d, hd, endLftArgs Ξ αs',
     by simpa only [endLftArgs_eq_map, List.length_map],
     fun i hi => ?_, fun c hc => ?_⟩
   · simp only [endLftArgs_eq_map, List.getElem_map]
@@ -40,34 +39,34 @@ theorem AdtLftForgettable.endLifetimes {D : DeclCtx} {Γ Γ' : LftCtx}
     exact hctx.lftComp (hcomp i hi)
   · simpa only [← TypeDecl.lftArg_endLftArgs] using hctx.lftLe (hcons c hc)
 
-/-- Instantiating a *declared* type commutes with ending `Alpha`: the lifetime
+/-- Instantiating a *declared* type commutes with normalization in `Γ`: the lifetime
     arguments are ended pointwise and the type arguments are ended by the
     hypothesis. -/
 private theorem Value.substDecl_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
-    {Alpha : Finset Lifetime}
+    {Γ : LftCtx}
     {αs : List (Option Lifetime)} {τs τs' : List Value}
     (hok : SubstWfOk D T_d Δ τs τs')
     (hlen : τs.length = τs'.length)
     (hends : ∀ j (hj : j < τs.length),
-      Value.EndLifetimes D Alpha τs[j] (τs'[j]'(by omega))) :
+      Value.EndLifetimes D Γ τs[j] (τs'[j]'(by omega))) :
     ∀ τ : Value, τ.WellFormed D T_d.boundTyVarCtx →
-      Value.EndLifetimes D Alpha (τ.substDecl T_d αs τs)
-        (τ.substDecl T_d (endLftArgs Alpha αs) τs') := by
+      Value.EndLifetimes D Γ (τ.substDecl T_d αs τs)
+        (τ.substDecl T_d (endLftArgs Γ αs) τs') := by
   have hopt : ∀ {a : Option Lifetime},
-      a.bind (T_d.lftArg (endLftArgs Alpha αs)) =
-        endLifetime Alpha (a.bind (T_d.lftArg αs)) := by
+      a.bind (T_d.lftArg (endLftArgs Γ αs)) =
+        endLifetime Γ (a.bind (T_d.lftArg αs)) := by
     intro a
     cases a with
-    | none => simp [endLifetime, LftMem]
+    | none => simp
     | some β => exact TypeDecl.lftArg_endLftArgs.symm
   have hlist : ∀ vs : List Value,
       (∀ v ∈ vs, v.WellFormed D T_d.boundTyVarCtx →
-        Value.EndLifetimes D Alpha (v.substDecl T_d αs τs)
-        (v.substDecl T_d (endLftArgs Alpha αs) τs')) →
+        Value.EndLifetimes D Γ (v.substDecl T_d αs τs)
+        (v.substDecl T_d (endLftArgs Γ αs) τs')) →
       (∀ v ∈ vs, v.WellFormed D T_d.boundTyVarCtx) →
       (∀ i (hi : i < (vs.map (Value.substDecl T_d αs τs)).length),
-        Value.EndLifetimes D Alpha (vs.map (Value.substDecl T_d αs τs))[i]
-          ((vs.map (Value.substDecl T_d (endLftArgs Alpha αs) τs'))[i]'(by
+        Value.EndLifetimes D Γ (vs.map (Value.substDecl T_d αs τs))[i]
+          ((vs.map (Value.substDecl T_d (endLftArgs Γ αs) τs'))[i]'(by
             simpa using hi))) := by
     intro vs ih hwf i hi
     simp only [List.getElem_map]
@@ -116,35 +115,39 @@ private theorem Value.substDecl_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
       have hw := Value.WellFormed.mutBorrow_iff.mp hwf
       simp only [Value.substDecl]
       rw [hopt]
-      by_cases hmem : LftMem (a.bind (T_d.lftArg αs)) Alpha
+      by_cases hmem : LftDead Γ (a.bind (T_d.lftArg αs))
       · exact .mutBorrowDead rfl (by rw [endLifetime, if_pos hmem]) hmem
           (ihp hw.2.1) (ihc hw.2.2)
-      · exact .mutBorrowLive rfl (by rw [endLifetime, if_neg hmem]) hmem
+      · exact .mutBorrowLive rfl (by rw [endLifetime, if_neg hmem])
+          (LftLiveNonempty.of_not_dead hmem)
           (ihp hw.2.1) (ihc hw.2.2)
   case cShrBorrow =>
       intro a τ ih hwf
       have hw := Value.WellFormed.shrBorrow_iff.mp hwf
       simp only [Value.substDecl]
       rw [hopt]
-      by_cases hmem : LftMem (a.bind (T_d.lftArg αs)) Alpha
+      by_cases hmem : LftDead Γ (a.bind (T_d.lftArg αs))
       · exact .shrBorrowDead rfl (by rw [endLifetime, if_pos hmem]) hmem (ih hw)
-      · exact .shrBorrowLive rfl (by rw [endLifetime, if_neg hmem]) hmem (ih hw)
+      · exact .shrBorrowLive rfl (by rw [endLifetime, if_neg hmem])
+          (LftLiveNonempty.of_not_dead hmem) (ih hw)
   case cMutLoan =>
       intro a τ ih hwf
       have hw := Value.WellFormed.mutLoan_iff.mp hwf
       simp only [Value.substDecl]
       rw [hopt]
-      by_cases hmem : LftMem (a.bind (T_d.lftArg αs)) Alpha
+      by_cases hmem : LftDead Γ (a.bind (T_d.lftArg αs))
       · exact .mutLoanDead rfl (by rw [endLifetime, if_pos hmem]) hmem (ih hw)
-      · exact .mutLoanLive rfl (by rw [endLifetime, if_neg hmem]) hmem (ih hw)
+      · exact .mutLoanLive rfl (by rw [endLifetime, if_neg hmem])
+          (LftLiveNonempty.of_not_dead hmem) (ih hw)
   case cShrLoan =>
       intro a τ ih hwf
       have hw := Value.WellFormed.shrLoan_iff.mp hwf
       simp only [Value.substDecl]
       rw [hopt]
-      by_cases hmem : LftMem (a.bind (T_d.lftArg αs)) Alpha
+      by_cases hmem : LftDead Γ (a.bind (T_d.lftArg αs))
       · exact .shrLoanDead rfl (by rw [endLifetime, if_pos hmem]) hmem (ih hw)
-      · exact .shrLoanLive rfl (by rw [endLifetime, if_neg hmem]) hmem (ih hw)
+      · exact .shrLoanLive rfl (by rw [endLifetime, if_neg hmem])
+          (LftLiveNonempty.of_not_dead hmem) (ih hw)
   case cBox =>
       intro τ ih hwf
       simp only [Value.substDecl]
@@ -175,17 +178,17 @@ private theorem Value.substDecl_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
 /-- The instantiated field types of a constructor commute with lifetime
     ending. -/
 theorem TypeDecl.fieldTypes_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
-    {Alpha : Finset Lifetime} {n : Nat}
+    {Γ : LftCtx} {n : Nat}
     {αs : List (Option Lifetime)} {τs τs' τf : List Value}
     (hctors : T_d.WellFormedCtors D) (hok : SubstWfOk D T_d Δ τs τs')
     (hlen : τs.length = τs'.length)
     (hends : ∀ j (hj : j < τs.length),
-      Value.EndLifetimes D Alpha τs[j] (τs'[j]'(by omega)))
+      Value.EndLifetimes D Γ τs[j] (τs'[j]'(by omega)))
     (h : T_d.fieldTypes n αs τs = τf) :
-    ∃ _hlenf : τf.length = (T_d.fieldTypes n (endLftArgs Alpha αs) τs').length,
+    ∃ _hlenf : τf.length = (T_d.fieldTypes n (endLftArgs Γ αs) τs').length,
       ∀ k (hk : k < τf.length),
-        Value.EndLifetimes D Alpha τf[k]
-          ((T_d.fieldTypes n (endLftArgs Alpha αs) τs')[k]'(by omega)) := by
+        Value.EndLifetimes D Γ τf[k]
+          ((T_d.fieldTypes n (endLftArgs Γ αs) τs')[k]'(by omega)) := by
   subst h
   simp only [TypeDecl.fieldTypes]
   refine ⟨by simp, fun k hk => ?_⟩

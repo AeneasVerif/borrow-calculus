@@ -77,7 +77,7 @@ def Env.AllValidLifetimes (Γ : BC.LftCtx) (Ω : Env) : Prop :=
     See `doc/Proofs/llbca.typ` (§ Environments). -/
 @[typst "pfrozenlfts" [true, true] false]
 def Value.FrozenLifetimes (Γ : BC.LftCtx) (v : Value) : Prop :=
-  Value.AllValidLifetimes { Γ with live := Γ.frozen } v
+  Value.AllValidLifetimes Γ.frozenOnly v
 
 /-- **Invariant (outer frames are frozen).** Under the ambient lifetime context
     `Γ`, every value bound outside the current frame, and every BC type

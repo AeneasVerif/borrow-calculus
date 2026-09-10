@@ -19,22 +19,16 @@ private theorem BC.LftLe.addLive_aux {Γ : BC.LftCtx}
     (γ = some α → β ≠ some α →
       ∃ δ, δ ≠ some α ∧ BC.LftDead (Γ.addLive α) δ ∧
         BC.LftLe (Γ.addLive α) β δ) := by
-  let PLe := fun a b (_ : BC.LftLe Γ a b) =>
-    (a ≠ some α → BC.LftLe (Γ.addLive α) a b) ∧
-    (b = some α → a ≠ some α →
-      ∃ δ, δ ≠ some α ∧ BC.LftDead (Γ.addLive α) δ ∧
-        BC.LftLe (Γ.addLive α) a δ)
-  let PDead := fun a (_ : BC.LftDead Γ a) =>
-    a ≠ some α → BC.LftDead (Γ.addLive α) a
-  have hmain : PLe β γ h :=
-    @BC.LftLe.rec Γ PLe PDead
-      (fun heq => ⟨fun _ => .refl heq,
-        fun hb ha => (ha (heq.trans hb)).elim⟩)
-      (fun hmem => ⟨fun _ => .assum hmem,
-        fun hb _ => by
-          injection hb with hb
-          exact ((hfresh.2.2 _ hmem).2 hb).elim⟩)
-      (fun {a b c} _ _ ih₀ ih₁ => ⟨fun ha => by
+  induction h with
+  | refl heq =>
+      exact ⟨fun _ => .refl heq, fun hb ha => (ha (heq.trans hb)).elim⟩
+  | assum hmem =>
+      refine ⟨fun _ => .assum hmem, ?_⟩
+      intro hb _
+      injection hb with hb
+      exact ((hfresh.2.2 _ hmem).2 hb).elim
+  | @trans a b c h₀ h₁ ih₀ ih₁ =>
+      exact ⟨fun ha => by
           by_cases hb : b = some α
           · obtain ⟨δ, hδ, hdead, hle⟩ := ih₀.2 hb ha
             exact .trans hle (.deadLe hdead)
@@ -43,25 +37,20 @@ private theorem BC.LftLe.addLive_aux {Γ : BC.LftCtx}
           by_cases hb : b = some α
           · exact ih₀.2 hb ha
           · obtain ⟨δ, hδ, hdead, hle⟩ := ih₁.2 hc hb
-            exact ⟨δ, hδ, hdead, .trans (ih₀.1 ha) hle⟩⟩)
-      (fun {a b} _ ihdead => ⟨fun ha => .deadLe (ihdead ha),
-        fun _ ha => ⟨_, ha, ihdead ha, .refl rfl⟩⟩)
-      (fun hnot ha => .mem (by
-        intro hlive
-        simp only [BC.LftLive, BC.LftCtx.addLive,
-          Set.mem_insert_iff] at hlive
-        rcases hlive with heq | hlive
-        · exact ha (congrArg some heq)
-        · exact hnot hlive))
-      (fun _ => .empty)
-      (fun {a b} _ _ ihdead ihle ha => by
-        by_cases htarget : a = some α
-        · obtain ⟨δ, hδ, hdead, hle⟩ :=
-            ihle.2 htarget ha
-          exact .leDead hdead hle
-        · exact .leDead (ihdead htarget) (ihle.1 ha))
-      β γ h
-  exact hmain
+            exact ⟨δ, hδ, hdead, .trans (ih₀.1 ha) hle⟩⟩
+  | @deadLe a b hd =>
+      have hdead : a ≠ some α → BC.LftDead (Γ.addLive α) a := by
+        intro ha
+        cases hd with
+        | mem hnot =>
+            apply BorrowCheck.BC.LftDead.mem
+            intro hlive
+            rcases hlive with heq | hlive
+            · exact ha (congrArg some heq)
+            · exact hnot hlive
+        | empty => exact .empty
+      exact ⟨fun ha => .deadLe (hdead ha),
+        fun _ ha => ⟨_, ha, hdead ha, .refl rfl⟩⟩
 
 private theorem BC.LftLe.addLive_of_ne {Γ : BC.LftCtx}
     {α : Lifetime} {β γ : Option Lifetime} (hfresh : Γ.fresh α)
@@ -81,49 +70,7 @@ private theorem BC.LftDead.addLive_of_ne {Γ : BC.LftCtx}
     (hfresh : Γ.fresh α) (hβ : β ≠ some α)
     (h : BC.LftDead Γ β) :
     BC.LftDead (Γ.addLive α) β := by
-  let PLe := fun a b (_ : BC.LftLe Γ a b) =>
-    (a ≠ some α → BC.LftLe (Γ.addLive α) a b) ∧
-    (b = some α → a ≠ some α →
-      ∃ δ, δ ≠ some α ∧ BC.LftDead (Γ.addLive α) δ ∧
-        BC.LftLe (Γ.addLive α) a δ)
-  let PDead := fun a (_ : BC.LftDead Γ a) =>
-    a ≠ some α → BC.LftDead (Γ.addLive α) a
-  have hmain : PDead β h :=
-    @BC.LftDead.rec Γ PLe PDead
-      (fun heq => ⟨fun _ => .refl heq,
-        fun hb ha => (ha (heq.trans hb)).elim⟩)
-      (fun hmem => ⟨fun _ => .assum hmem,
-        fun hb _ => by
-          injection hb with hb
-          exact ((hfresh.2.2 _ hmem).2 hb).elim⟩)
-      (fun {a b c} _ _ ih₀ ih₁ => ⟨fun ha => by
-          by_cases hb : b = some α
-          · obtain ⟨δ, hδ, hdead, hle⟩ := ih₀.2 hb ha
-            exact .trans hle (.deadLe hdead)
-          · exact .trans (ih₀.1 ha) (ih₁.1 hb),
-        fun hc ha => by
-          by_cases hb : b = some α
-          · exact ih₀.2 hb ha
-          · obtain ⟨δ, hδ, hdead, hle⟩ := ih₁.2 hc hb
-            exact ⟨δ, hδ, hdead, .trans (ih₀.1 ha) hle⟩⟩)
-      (fun {a b} _ ihdead => ⟨fun ha => .deadLe (ihdead ha),
-        fun _ ha => ⟨_, ha, ihdead ha, .refl rfl⟩⟩)
-      (fun hnot ha => .mem (by
-        intro hlive
-        simp only [BC.LftLive, BC.LftCtx.addLive,
-          Set.mem_insert_iff] at hlive
-        rcases hlive with heq | hlive
-        · exact ha (congrArg some heq)
-        · exact hnot hlive))
-      (fun _ => .empty)
-      (fun {a b} _ _ ihdead ihle ha => by
-        by_cases htarget : a = some α
-        · obtain ⟨δ, hδ, hdead, hle⟩ :=
-            ihle.2 htarget ha
-          exact .leDead hdead hle
-        · exact .leDead (ihdead htarget) (ihle.1 ha))
-      β h
-  exact hmain hβ
+  exact .leDead .empty (BC.LftLe.addLive_of_ne hfresh hβ (.deadLe h))
 
 /-- Adding a *live* lifetime is a weakening in the **reverse** direction: it
     only ever makes fewer lifetimes dead, and leaves the constraints alone. This
@@ -144,23 +91,69 @@ private theorem BC.LftCtx.fresh_kill {Γ : BC.LftCtx}
       refine ⟨?_, ?_, ?_⟩
       · exact fun h => hfresh.1 h.1
       · exact fun h => hfresh.2.1 h.1
-      · exact hfresh.2.2
+      · intro c hc
+        exact hfresh.2.2 c hc.1
 
 private theorem BC.LftCtx.addLive_kill {Γ : BC.LftCtx}
     {α : Lifetime} {β : Option Lifetime}
-    (hne : β ≠ some α) :
+    (hfresh : Γ.fresh α) (hne : β ≠ some α) :
     (Γ.addLive α).kill β = (Γ.kill β).addLive α := by
   cases β with
   | none => rfl
   | some β =>
-      cases Γ with
-      | mk live frozen constraints =>
-          simp only [BC.LftCtx.addLive, BC.LftCtx.kill]
-          congr 1
-          ext x
-          simp only [Set.mem_sdiff, Set.mem_insert_iff,
-            Set.mem_singleton_iff]
-          aesop
+      have horder : ∀ x, x ≠ α →
+          (BC.LftLe (Γ.addLive α) (some x) (some β) ↔
+            BC.LftLe Γ (some x) (some β)) := by
+        intro x hxa
+        exact ⟨fun h => (BC.Ctx.Le.addLive_rev α).lftLe h,
+          BC.LftLe.addLive_of_ne hfresh (fun h => hxa (Option.some.inj h))⟩
+      have hnot : ¬ BC.LftLe (Γ.addLive α) (some α) (some β) := by
+        intro hle
+        have heq := BC.LftLe.eq_of_no_outgoing
+          (Γ := Γ.addLive α) (Set.mem_insert α Γ.live)
+          (fun c hc => (hfresh.2.2 c hc).1) hle rfl
+        exact hne heq
+      apply BorrowCheck.BC.LftCtx.ext
+      · ext x
+        change BC.LftLive ((Γ.addLive α).kill (some β)) x ↔
+          x ∈ insert α (Γ.kill (some β)).live
+        rw [BorrowCheck.BC.LftLive.kill_some_iff]
+        change (x ∈ insert α Γ.live ∧
+          ¬ BC.LftLe (Γ.addLive α) (some x) (some β)) ↔
+          x ∈ insert α (Γ.kill (some β)).live
+        by_cases hxa : x = α
+        · subst x
+          simp only [Set.mem_insert_iff, true_or, true_and, hnot, iff_true]
+          trivial
+        · simp only [Set.mem_insert_iff, hxa, false_or]
+          change (BC.LftLive Γ x ∧
+            ¬ BC.LftLe (Γ.addLive α) (some x) (some β)) ↔
+            BC.LftLive (Γ.kill (some β)) x
+          rw [BorrowCheck.BC.LftLive.kill_some_iff, horder x hxa]
+      · ext x
+        change x ∈ ((Γ.addLive α).kill (some β)).frozen ↔
+          x ∈ (Γ.kill (some β)).frozen
+        rw [BorrowCheck.BC.LftCtx.mem_frozen_kill_some,
+          BorrowCheck.BC.LftCtx.mem_frozen_kill_some]
+        change (x ∈ Γ.frozen ∧
+          ¬ BC.LftLe (Γ.addLive α) (some x) (some β)) ↔
+          (x ∈ Γ.frozen ∧ ¬ BC.LftLe Γ (some x) (some β))
+        by_cases hx : x ∈ Γ.frozen
+        · rw [horder x (fun heq => hfresh.2.1 (heq ▸ hx))]
+        · simp [hx]
+      · ext c
+        change
+          (c ∈ Γ.constraints ∧ ¬ ∃ γ ∈ ({β} : Finset Lifetime),
+            BC.LftLe (Γ.addLive α) (some c.shorter) (some γ) ∨
+              BC.LftLe (Γ.addLive α) (some c.longer) (some γ)) ↔
+          (c ∈ Γ.constraints ∧ ¬ ∃ γ ∈ ({β} : Finset Lifetime),
+            BC.LftLe Γ (some c.shorter) (some γ) ∨
+              BC.LftLe Γ (some c.longer) (some γ))
+        by_cases hc : c ∈ Γ.constraints
+        · simp only [hc, true_and, Finset.mem_singleton, exists_eq_left,
+            horder c.shorter (hfresh.2.2 c hc).1,
+            horder c.longer (hfresh.2.2 c hc).2]
+        · simp only [hc, false_and]
 
 private theorem optionalLifetimeSet_not_mem
     {α : Lifetime} {β : Option Lifetime}
@@ -584,7 +577,13 @@ so its `killOpt` is exactly `BC.eraseLft α` and `BC.KillRel` at that context is
 
 /-- The lifetime context in which every lifetime except `α` is live. -/
 private def BC.LftCtx.without (α : Lifetime) : BC.LftCtx :=
-  { live := {β | β ≠ α}, frozen := ∅, constraints := ∅ }
+  { live := {β | β ≠ α}
+    frozen := ∅
+    constraints := ∅
+    frozenLive := Set.empty_subset _
+    liveValid := by
+      intro c hc
+      exact hc.elim }
 
 private theorem BC.LftCtx.live_without {α β : Lifetime} :
     BC.LftLive (BC.LftCtx.without α) β ↔ β ≠ α := Iff.rfl
@@ -716,12 +715,7 @@ private theorem BC.LftComp.addLive_killOpt {Γ : BC.LftCtx} {α : Lifetime}
 /-- Killing a lifetime that is already fresh is a no-op. -/
 private theorem BC.LftCtx.kill_fresh {Γ : BC.LftCtx} {α : Lifetime}
     (hfresh : Γ.fresh α) : Γ.kill (some α) = Γ := by
-  obtain ⟨hlive, hfrozen, _⟩ := hfresh
-  cases Γ with
-  | mk live frozen constraints =>
-      simp only [BC.LftCtx.kill, BC.LftCtx.mk.injEq]
-      exact ⟨Set.sdiff_singleton_eq_self hlive,
-        Set.sdiff_singleton_eq_self hfrozen, trivial⟩
+  exact BC.LftCtx.kill_eq_of_dead (.mem hfresh.1)
 
 /-- Reviving `α` commutes with killing an erased lifetime: the erased lifetime
     is never `α`, so the two operations are independent, and when the killed
@@ -734,9 +728,9 @@ private theorem BC.LftCtx.addLive_kill_killOpt {Γ : BC.LftCtx} {α : Lifetime}
   by_cases hβ : β = some α
   · subst hβ
     rw [BC.eraseLft_self, BC.LftCtx.kill_fresh hfresh]
-    simp only [BC.LftCtx.kill]
+    rfl
   · rw [BC.eraseLft_eq_self hβ]
-    exact BC.LftCtx.addLive_kill hβ
+    exact BC.LftCtx.addLive_kill hfresh hβ
 
 private theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Lifetime} {τ₀ τ₁ : BC.Value}
@@ -746,7 +740,8 @@ private theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     BC.SharedSubtype D Δ.toBC (Γ.addLive α) τ₀ τ₁ := by
   induction h using BC.SharedSubtype.rec
     (motive_2 := fun Γ p τ τ' _ =>
-      ∀ α : Lifetime, Γ.fresh α → α ∉ τ.lifetimes → α ∉ τ'.lifetimes →
+      ∀ (α : Lifetime) (hfresh : Γ.fresh α),
+        α ∉ τ.lifetimes → α ∉ τ'.lifetimes →
         BC.SharedSubtypeV D Δ.toBC (Γ.addLive α) p τ τ')
     generalizing α with
   | refl heq => exact .refl heq
@@ -825,7 +820,7 @@ private theorem BC.SharedSubtype.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [BC.Value.lifetimes, Finset.mem_union,
         not_or] at h₁
       have hinner := ih (BC.LftCtx.fresh_kill hfresh) h₀ h₁.2
-      rw [← BC.LftCtx.addLive_kill
+      rw [← BC.LftCtx.addLive_kill hfresh
         (optionalLifetimeSet_not_mem h₁.1)] at hinner
       exact .mutLoanRight rfl rfl
         hinner
@@ -1453,7 +1448,7 @@ set_option maxHeartbeats 1000000 in
 private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx} {α : Lifetime}
     {Α : BC.LftSet} {a b : BC.Value}
     (hD : D.WellFormed) (h : BC.Subtype D Δ.toBC Γ Α a b) :
-    Γ.fresh α → ∀ {a' b' : BC.Value},
+    (hfresh : Γ.fresh α) → ∀ {a' b' : BC.Value},
       a.WellFormed D Δ.toBC → b.WellFormed D Δ.toBC →
       a'.WellFormed D Δ.toBC → b'.WellFormed D Δ.toBC →
       BC.KillRel (BC.LftCtx.without α) a a' →
@@ -1462,7 +1457,7 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx} {α : Lifetime}
         (Α.image (BC.LftCtx.without α).killOpt) a' b' := by
   refine BC.Subtype.rec (t := h)
     (motive_1 := fun Γ Α a b _ =>
-      Γ.fresh α → ∀ {a' b' : BC.Value},
+      (hfresh : Γ.fresh α) → ∀ {a' b' : BC.Value},
         a.WellFormed D Δ.toBC → b.WellFormed D Δ.toBC →
         a'.WellFormed D Δ.toBC → b'.WellFormed D Δ.toBC →
         BC.KillRel (BC.LftCtx.without α) a a' →
@@ -1470,14 +1465,14 @@ private theorem BC.addLiveBoth {Δ : TyVarCtx} {Γ : BC.LftCtx} {α : Lifetime}
         BC.Subtype D Δ.toBC (Γ.addLive α)
           (Α.image (BC.LftCtx.without α).killOpt) a' b')
     (motive_2 := fun Γ q τ τ' _ =>
-      Γ.fresh α → ∀ {σ σ' : BC.Value},
+      (hfresh : Γ.fresh α) → ∀ {σ σ' : BC.Value},
         τ.WellFormed D Δ.toBC → τ'.WellFormed D Δ.toBC →
         σ.WellFormed D Δ.toBC → σ'.WellFormed D Δ.toBC →
         BC.KillRel (BC.LftCtx.without α) τ σ →
         BC.KillRel (BC.LftCtx.without α) τ' σ' →
         BC.SubtypeV D Δ.toBC (Γ.addLive α) q σ σ')
     (motive_3 := fun Γ Α inside τ _ =>
-      Γ.fresh α → ∀ {σ : BC.Value},
+      (hfresh : Γ.fresh α) → ∀ {σ : BC.Value},
         τ.WellFormed D Δ.toBC → σ.WellFormed D Δ.toBC →
         BC.KillRel (BC.LftCtx.without α) τ σ →
         BC.Forgettable D Δ.toBC (Γ.addLive α)
@@ -1497,14 +1492,14 @@ set_option maxHeartbeats 1000000 in
 private theorem BC.forgettableAddLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {α : Lifetime} {Α : BC.LftSet} {inside : Bool} {τ : BC.Value}
     (hD : D.WellFormed) (h : BC.Forgettable D Δ.toBC Γ Α inside τ) :
-    Γ.fresh α → ∀ {σ : BC.Value},
+    (hfresh : Γ.fresh α) → ∀ {σ : BC.Value},
       τ.WellFormed D Δ.toBC → σ.WellFormed D Δ.toBC →
       BC.KillRel (BC.LftCtx.without α) τ σ →
       BC.Forgettable D Δ.toBC (Γ.addLive α)
         (Α.image (BC.LftCtx.without α).killOpt) inside σ := by
   refine BC.Forgettable.rec (t := h)
     (motive_1 := fun Γ Α a b _ =>
-      Γ.fresh α → ∀ {a' b' : BC.Value},
+      (hfresh : Γ.fresh α) → ∀ {a' b' : BC.Value},
         a.WellFormed D Δ.toBC → b.WellFormed D Δ.toBC →
         a'.WellFormed D Δ.toBC → b'.WellFormed D Δ.toBC →
         BC.KillRel (BC.LftCtx.without α) a a' →
@@ -1512,14 +1507,14 @@ private theorem BC.forgettableAddLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         BC.Subtype D Δ.toBC (Γ.addLive α)
           (Α.image (BC.LftCtx.without α).killOpt) a' b')
     (motive_2 := fun Γ q τ τ' _ =>
-      Γ.fresh α → ∀ {σ σ' : BC.Value},
+      (hfresh : Γ.fresh α) → ∀ {σ σ' : BC.Value},
         τ.WellFormed D Δ.toBC → τ'.WellFormed D Δ.toBC →
         σ.WellFormed D Δ.toBC → σ'.WellFormed D Δ.toBC →
         BC.KillRel (BC.LftCtx.without α) τ σ →
         BC.KillRel (BC.LftCtx.without α) τ' σ' →
         BC.SubtypeV D Δ.toBC (Γ.addLive α) q σ σ')
     (motive_3 := fun Γ Α inside τ _ =>
-      Γ.fresh α → ∀ {σ : BC.Value},
+      (hfresh : Γ.fresh α) → ∀ {σ : BC.Value},
         τ.WellFormed D Δ.toBC → σ.WellFormed D Δ.toBC →
         BC.KillRel (BC.LftCtx.without α) τ σ →
         BC.Forgettable D Δ.toBC (Γ.addLive α)
@@ -1775,74 +1770,12 @@ private theorem BC.LftLe.addLive_fresh_left {Γ : BC.LftCtx}
     {α β : Lifetime} (hfresh : Γ.fresh α)
     (h : BC.LftLe (Γ.addLive α) α β) :
     β = α := by
-  have key : ∀ {δ ε : Lifetime},
-      BC.LftLe (Γ.addLive α) δ ε → δ = α → ε = α := by
-    intro δ ε hδε hδα
-    let PLe := fun a b
-        (_ : BC.LftLe (Γ.addLive α) a b) =>
-      ∀ δ, a = some δ → δ = α → b = some α
-    let PDead := fun a
-        (_ : BC.LftDead (Γ.addLive α) a) =>
-      ∀ δ, a = some δ → δ = α → False
-    have hmain : PLe (some δ) (some ε) hδε :=
-      @BC.LftLe.rec (Γ.addLive α) PLe PDead
-      (fun heq δ ha hδα => by simp [← heq, ha, hδα])
-      (fun {x y} hmem δ ha hδα => by
-        injection ha with ha
-        subst δ
-        subst x
-        exact ((hfresh.2.2 _ hmem).1 rfl).elim)
-      (fun {a b c} _ _ ih₀ ih₁ δ ha hδα => by
-        have hb := ih₀ δ ha hδα
-        exact ih₁ α hb rfl)
-      (fun {a b} _ ihdead δ ha hδα =>
-        (ihdead δ ha hδα).elim)
-      (fun {x} hnot δ ha hδα => by
-        injection ha with ha
-        subst δ
-        subst x
-        exact hnot (Set.mem_insert_iff.mpr (Or.inl rfl)))
-      (fun δ ha => by simp at ha)
-      (fun {a b} _ _ ihdead ihle δ ha hδα =>
-        (ihdead α (ihle δ ha hδα) rfl).elim)
-      (some δ) (some ε) hδε
-    exact Option.some.inj (hmain δ rfl hδα)
-  exact key h rfl
-
-private theorem LftCtxWellFormed.addLive {Γ : BC.LftCtx}
-    {α : Lifetime} (hfresh : Γ.fresh α)
-    (h : LftCtxWellFormed Γ) :
-    LftCtxWellFormed (Γ.addLive α) := by
-  constructor
-  · intro β hβ
-    exact Set.mem_insert_of_mem α (h.1 hβ)
-  · intro β γ hβ hle
-    rcases Set.mem_insert_iff.mp hβ with rfl | hβ
-    · have heq := BC.LftLe.addLive_fresh_left hfresh hle
-      subst γ
-      exact Set.mem_insert_iff.mpr (Or.inl rfl)
-    · let Alive : Option Lifetime → Prop
-        | none => False
-        | some δ => BC.LftLive Γ δ
-      let PLe := fun a b (_ : BC.LftLe (Γ.addLive α) a b) =>
-        Alive a → Alive b
-      let PDead := fun a (_ : BC.LftDead (Γ.addLive α) a) =>
-        Alive a → False
-      have hmain : PLe (some β) (some γ) hle :=
-        @BC.LftLe.rec (Γ.addLive α) PLe PDead
-        (fun heq ha => by simpa [← heq] using ha)
-        (fun hmem ha => h.2 _ _ ha (.assum hmem))
-        (fun _ _ ih₀ ih₁ ha => ih₁ (ih₀ ha))
-        (fun _ ihdead ha => (ihdead ha).elim)
-        (fun hnot ha => hnot
-          (Set.mem_insert_of_mem α ha))
-        (fun ha => ha)
-        (fun _ _ ihdead ihle ha => ihdead (ihle ha))
-        (some β) (some γ) hle
-      exact Set.mem_insert_of_mem α (hmain hβ)
+  exact Option.some.inj (BorrowCheck.BC.LftLe.eq_of_no_outgoing (Γ := Γ.addLive α)
+    (Set.mem_insert α Γ.live) (fun c hc => (hfresh.2.2 c hc).1) h rfl)
 
 private theorem BC.LftLive.addLive {Γ : BC.LftCtx}
-    {α β : Lifetime} (h : BC.LftLive Γ β) :
+    {α β : Lifetime}
+    (h : BC.LftLive Γ β) :
     BC.LftLive (Γ.addLive α) β :=
   Set.mem_insert_of_mem α h
 
@@ -2232,7 +2165,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
         hfresh hτ_c)
       (BC.Value.AllValidLifetimes.not_mem_lifetimes
         hfresh hal.2.2.1) hsub
-    rw [← BC.LftCtx.addLive_kill
+    rw [← BC.LftCtx.addLive_kill hfresh
       (BC.LftLiveOpt.ne_fresh hfresh hal.2.1)] at hsub'
     exact .mutBorrow rfl hto hsub'
       (ih BC.LftSet.empty_ne hal.2.2.2 ⟨∅, hwf.2.2.1⟩)
@@ -2545,7 +2478,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
                 hfresh hτ_v)
               (BC.Value.AllValidLifetimes.not_mem_lifetimes
                 hfresh hal.2.2.2.1) hsub
-            rw [← BC.LftCtx.addLive_kill
+            rw [← BC.LftCtx.addLive_kill hfresh
               (BC.LftLiveOpt.ne_fresh hfresh hal.1)] at hsub'
             exact ⟨ih v Α _ (by simp_all; omega) hΑ hal.2.2.1 h.1,
               BC.LftLe.addLive_of_ne hfresh
@@ -2896,7 +2829,7 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
       subst hty
       have hinner := ih (BC.LftCtx.fresh_kill hfreshΓ)
         hfreshΓ' hv hτ.2
-      rw [← BC.LftCtx.addLive_kill
+      rw [← BC.LftCtx.addLive_kill hfreshΓ
         (BC.LftLiveOpt.ne_fresh hfreshΓ' hτ.1)] at hinner
       exact .mutLoanRight rfl hinner
   | shrLoanRight hty _ ih =>
@@ -2963,8 +2896,7 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     (h : Env.WellFormedAndLive D Δ Γ Ω) :
     Env.WellFormedAndLive D Δ (Γ.addLive α) Ω := by
   refine
-    { lftWf := h.lftWf.addLive hfresh
-      declsWf := h.declsWf
+    { declsWf := h.declsWf
       tyVarsWf := h.tyVarsWf.withLifetimes
         (fun hlookup => BC.Value.AllFrozen.addLive (h.tyVarsWf.frozen hlookup)) (by
         intro name inside hconstraint
@@ -3062,7 +2994,7 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
        of the *outer frames are frozen* invariant — is untouched
        (`doc/Proofs/llbca.typ`, § Environments: `Reorg-FreshLifetime` leaves `Ω`
        alone and only grows `Γ`). -/
-    Env.OuterFramesFrozen.mono (fun _ hα => hα) h.core.outerFrozen⟩,
+    Env.OuterFramesFrozen.mono (Γ := Γ) (fun _ hα => hα) h.core.outerFrozen⟩,
     h.closedCycles⟩
 
 end BorrowCheck.LLBCA

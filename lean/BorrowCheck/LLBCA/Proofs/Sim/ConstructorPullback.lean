@@ -80,7 +80,6 @@ private theorem SharedSubtype.common_cons_fields
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source : Value}
     {T : String} {c : Nat} {αs βs : List (Option Lifetime)}
     {τs υs initialFields targetFields : List Value}
-    (hΓ : LLBCA.LftCtxWellFormed Γ)
     (hl : (Value.cons T c βs υs targetFields).AllValidLifetimes Γ)
     (hmut : ∀ α v, source ≠ .mutLoan α v)
     (hshared : ∀ α v, source ≠ .shrLoan α v)
@@ -100,14 +99,14 @@ private theorem SharedSubtype.common_cons_fields
   cases hold with
   | refl he =>
       subst source
-      obtain ⟨hT, hc, hh, hlen, hs⟩ := hnew.structural_components hΓ hl
+      obtain ⟨hT, hc, hh, hlen, hs⟩ := hnew.structural_components hl
       refine ⟨initialFields, ⟨rfl, fun i hi => .refl rfl⟩, ⟨hlen, hs⟩, ?_⟩
       intro newFields hlen' hfields
       exact .cons rfl rfl (.refl rfl) hlen' hfields
   | cons hv ht hh hlen hs =>
       subst source
       cases ht
-      obtain ⟨hT, hc, hh', hlen', hs'⟩ := hnew.structural_components hΓ hl
+      obtain ⟨hT, hc, hh', hlen', hs'⟩ := hnew.structural_components hl
       refine ⟨_, ⟨hlen, hs⟩, ⟨hlen', hs'⟩, ?_⟩
       intro newFields hlenNew hfields
       exact .cons rfl rfl hh hlenNew hfields
@@ -116,7 +115,7 @@ private theorem SharedSubtype.common_cons_fields
       cases ht
       subst hf
       obtain ⟨hT, hc, hh', hlen', hs'⟩ :=
-        (hnew.exposed_fields hd).structural_components hΓ hl
+        (hnew.exposed_fields hd).structural_components hl
       refine ⟨_, ⟨hlen, hs⟩, ⟨hlen', hs'⟩, ?_⟩
       intro newFields hlenNew hfields
       exact .adtStruct rfl rfl hd hn hh rfl hlenNew hfields
@@ -130,7 +129,6 @@ private theorem SharedSubtype.lift_cons_pullback
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source : Value}
     {T : String} {c : Nat} {αs βs : List (Option Lifetime)}
     {τs υs initialFields targetFields : List Value}
-    (hΓ : LLBCA.LftCtxWellFormed Γ)
     (hl : (Value.cons T c βs υs targetFields).AllValidLifetimes Γ)
     (hmut : ∀ α v, source ≠ .mutLoan α v)
     (hshared : ∀ α v, source ≠ .shrLoan α v)
@@ -146,7 +144,7 @@ private theorem SharedSubtype.lift_cons_pullback
       SharedSubtype D Δ Γ source ζ ∧
       SharedSubtype D Δ Γ ζ (.cons T c βs υs targetFields) := by
   obtain ⟨sourceFields, ⟨hlen₀, hs₀⟩, ⟨hlen₁, hs₁⟩, hrebuild⟩ :=
-    hold.common_cons_fields hΓ hl hmut hshared hnew
+    hold.common_cons_fields hl hmut hshared hnew
   have hresult (i : Fin sourceFields.length) :
       ∃ ζ, ConstructorRefines D initialFields[i.val] ζ ∧
         SharedSubtype D Δ Γ sourceFields[i.val] ζ ∧
@@ -259,7 +257,7 @@ private theorem SharedSubtype.box_source
 
 private theorem SharedSubtype.mutBorrow_source
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source promise target : Value} {β : Lifetime}
-    (hΓ : LLBCA.LftCtxWellFormed Γ) (hl : LftLive Γ β)
+    (hl : LftLive Γ β)
     (hmut : ∀ α v, source ≠ .mutLoan α v) (hshared : ∀ α v, source ≠ .shrLoan α v)
     (h : SharedSubtype D Δ Γ source (.mutBorrow (some β) promise target)) :
     ∃ α p inner, source = .mutBorrow (some α) p inner ∧
@@ -270,11 +268,11 @@ private theorem SharedSubtype.mutBorrow_source
       cases ht
       rename_i α p inner
       cases α with
-      | none => exact (hΓ.not_le_none hl hge).elim
+      | none => exact (hge.not_le_none hl).elim
       | some α => exact ⟨α, p, inner, hv, hge, hc, hs⟩
   | mutBorrowDeadRight ht hd hc =>
       cases ht
-      exact (hΓ.not_live_of_dead hd hl).elim
+      exact (hd.not_live hl).elim
   | mutLoanDeadLeft hv ht hd hs => exact (hmut _ _ hv).elim
   | shrLoanLeft hv ht hs => exact (hshared _ _ hv).elim
   | shrBorrow | mutLoan | shrLoan | box | tuple | bot | shrBorrowDeadRight
@@ -283,7 +281,7 @@ private theorem SharedSubtype.mutBorrow_source
 
 private theorem SharedSubtype.shrBorrow_source
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value} {β : Lifetime}
-    (hΓ : LLBCA.LftCtxWellFormed Γ) (hl : LftLive Γ β)
+    (hl : LftLive Γ β)
     (hmut : ∀ α v, source ≠ .mutLoan α v) (hshared : ∀ α v, source ≠ .shrLoan α v)
     (h : SharedSubtype D Δ Γ source (.shrBorrow (some β) target)) :
     ∃ α inner, source = .shrBorrow (some α) inner ∧
@@ -294,11 +292,11 @@ private theorem SharedSubtype.shrBorrow_source
       cases ht
       rename_i α inner
       cases α with
-      | none => exact (hΓ.not_le_none hl hge).elim
+      | none => exact (hge.not_le_none hl).elim
       | some α => exact ⟨α, inner, hv, hge, hs⟩
   | shrBorrowDeadRight ht hd hc =>
       cases ht
-      exact (hΓ.not_live_of_dead hd hl).elim
+      exact (hd.not_live hl).elim
   | mutLoanDeadLeft hv ht hd hs => exact (hmut _ _ hv).elim
   | shrLoanLeft hv ht hs => exact (hshared _ _ hv).elim
   | mutBorrow | mutLoan | shrLoan | box | tuple | bot | mutBorrowDeadRight
@@ -325,7 +323,7 @@ private theorem SharedSubtype.tuple_source
     constructor choices. -/
 theorem SharedSubtype.constructor_pullback
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source initial base target : Value}
-    (hD : D.WellFormed) (hΓ : LLBCA.LftCtxWellFormed Γ)
+    (hD : D.WellFormed)
     (hw : initial.WellFormed D Δ) (hli : initial.AllValidLifetimes Γ)
     (hlb : base.AllValidLifetimes Γ)
     (hbase : SharedSubtype D Δ Γ initial base) (hctor : ConstructorRefines D base target)
@@ -339,7 +337,7 @@ theorem SharedSubtype.constructor_pullback
     intro he
     subst target
     exact hready hbase
-  have hhead := hbase.constructor_head hΓ hli hlb (hctor.head_of_ne hchanged)
+  have hhead := hbase.constructor_head hli hlb (hctor.head_of_ne hchanged)
   have hws := (hold.wellFormed_iff hD).mpr hw
   have hwb := (hbase.wellFormed_iff hD).mp hw
   have hlt := (hctor.initial_support hD hwb).1 Γ hlb
@@ -354,7 +352,7 @@ theorem SharedSubtype.constructor_pullback
         have hs := SharedSubtype.trans hD hws hold
           (SharedSubtype.mutLoanDeadLeft rfl rfl (.empty) (.refl rfl))
         obtain ⟨ζ, hc, hs, ht⟩ :=
-          constructor_pullback hD hΓ hwi hli.2 hlb hb hctor hs hnew
+          constructor_pullback hD hwi hli.2 hlb hb hctor hs hnew
         have hc' : ConstructorRefines D (.mutLoan none inner) (.mutLoan none ζ) := by
           rw [ConstructorRefines]
           exact hc
@@ -368,21 +366,21 @@ theorem SharedSubtype.constructor_pullback
     have hs := SharedSubtype.trans hD hws hold
       (SharedSubtype.shrLoanLeft rfl rfl (.refl rfl))
     obtain ⟨ζ, hc, hs, ht⟩ :=
-      constructor_pullback hD hΓ hwi hli.2 hlb hb hctor hs hnew
+      constructor_pullback hD hwi hli.2 hlb hb hctor hs hnew
     have hc' : ConstructorRefines D (.shrLoan α inner) (.shrLoan α ζ) := by
       rw [ConstructorRefines]
       exact ⟨rfl, hc⟩
     exact ⟨_, hc', .shrLoanRight rfl rfl hs, .shrLoanLeft rfl rfl ht⟩
   by_cases hmutS : ∃ α v, source = .mutLoan α v
   · obtain ⟨α, inner, rfl⟩ := hmutS
-    have hd := hold.constructor_mutLoan_dead rfl hΓ hli hhead
+    have hd := hold.constructor_mutLoan_dead rfl hli hhead
     have hwi := Value.WellFormed.mutLoan_iff.mp hws
     have hs := SharedSubtype.trans hD hwi
       (SharedSubtype.mutLoanRight rfl rfl (.refl rfl)) hold
     have ht := SharedSubtype.trans hD hwi
       (SharedSubtype.mutLoanRight rfl rfl (.refl rfl)) hnew
     obtain ⟨ζ, hc, hs, ht⟩ :=
-      constructor_pullback hD hΓ hw hli hlb hbase hctor hs ht
+      constructor_pullback hD hw hli hlb hbase hctor hs ht
     exact ⟨ζ, hc, .mutLoanDeadLeft rfl rfl hd hs, ht⟩
   by_cases hshrS : ∃ α v, source = .shrLoan α v
   · obtain ⟨α, inner, rfl⟩ := hshrS
@@ -392,7 +390,7 @@ theorem SharedSubtype.constructor_pullback
     have ht := SharedSubtype.trans hD hwi
       (SharedSubtype.shrLoanRight rfl rfl (.refl rfl)) hnew
     obtain ⟨ζ, hc, hs, ht⟩ :=
-      constructor_pullback hD hΓ hw hli hlb hbase hctor hs ht
+      constructor_pullback hD hw hli hlb hbase hctor hs ht
     exact ⟨ζ, hc, .shrLoanLeft rfl rfl hs, ht⟩
   have hmi : ∀ α v, initial ≠ .mutLoan α v := fun α v he => hmutI ⟨α, v, he⟩
   have hsi : ∀ α v, initial ≠ .shrLoan α v := fun α v he => hshrI ⟨α, v, he⟩
@@ -404,10 +402,10 @@ theorem SharedSubtype.constructor_pullback
       rename_i oldChild newChild
       obtain ⟨i, rfl, hbi⟩ := hbase.box_source hmi hsi
       obtain ⟨s, rfl, hsi⟩ := hold.box_source hms hss
-      have hst := hnew.structural_components hΓ hlt
+      have hst := hnew.structural_components hlt
       obtain ⟨ζ, hc, hs, ht⟩ :=
         constructor_pullback (source := s) (initial := i) (base := oldChild) (target := newChild)
-          hD hΓ (Value.WellFormed.box_iff.mp hw)
+          hD (Value.WellFormed.box_iff.mp hw)
           hli hlb hbi hctor hsi hst
       have hc' : ConstructorRefines D (.box i) (.box ζ) := by
         rw [ConstructorRefines]
@@ -415,11 +413,11 @@ theorem SharedSubtype.constructor_pullback
       exact ⟨_, hc', .box rfl rfl hs, .box rfl rfl ht⟩
   case h_2 =>
       obtain ⟨rfl, rfl, hctor⟩ := hctor
-      obtain ⟨a, p, i, rfl, hgeI, hpI, hbi⟩ := hbase.mutBorrow_source hΓ hlb.1 hmi hsi
-      obtain ⟨b, q, s, rfl, hgeS, hpS, hsi⟩ := hold.mutBorrow_source hΓ hli.1 hms hss
-      obtain ⟨hgeT, hpT, hst⟩ := hnew.structural_components hΓ hlt
+      obtain ⟨a, p, i, rfl, hgeI, hpI, hbi⟩ := hbase.mutBorrow_source hlb.1 hmi hsi
+      obtain ⟨b, q, s, rfl, hgeS, hpS, hsi⟩ := hold.mutBorrow_source hli.1 hms hss
+      obtain ⟨hgeT, hpT, hst⟩ := hnew.structural_components hlt
       obtain ⟨ζ, hc, hs, ht⟩ :=
-        constructor_pullback hD hΓ (Value.WellFormed.mutBorrow_iff.mp hw).2.2
+        constructor_pullback hD (Value.WellFormed.mutBorrow_iff.mp hw).2.2
           hli.2.2 hlb.2.2 hbi hctor hsi hst
       have hc' : ConstructorRefines D (.mutBorrow (some a) p i) (.mutBorrow (some a) p ζ) := by
         rw [ConstructorRefines]
@@ -427,11 +425,11 @@ theorem SharedSubtype.constructor_pullback
       exact ⟨_, hc', .mutBorrow rfl rfl hgeS hpS hs, .mutBorrow rfl rfl hgeI hpI ht⟩
   case h_3 =>
       obtain ⟨rfl, hctor⟩ := hctor
-      obtain ⟨a, i, rfl, hgeI, hbi⟩ := hbase.shrBorrow_source hΓ hlb.1 hmi hsi
-      obtain ⟨b, s, rfl, hgeS, hsi⟩ := hold.shrBorrow_source hΓ hli.1 hms hss
-      obtain ⟨hgeT, hst⟩ := hnew.structural_components hΓ hlt
+      obtain ⟨a, i, rfl, hgeI, hbi⟩ := hbase.shrBorrow_source hlb.1 hmi hsi
+      obtain ⟨b, s, rfl, hgeS, hsi⟩ := hold.shrBorrow_source hli.1 hms hss
+      obtain ⟨hgeT, hst⟩ := hnew.structural_components hlt
       obtain ⟨ζ, hc, hs, ht⟩ :=
-        constructor_pullback hD hΓ (Value.WellFormed.shrBorrow_iff.mp hw)
+        constructor_pullback hD (Value.WellFormed.shrBorrow_iff.mp hw)
           hli.2 hlb.2 hbi hctor hsi hst
       have hc' : ConstructorRefines D (.shrBorrow (some a) i) (.shrBorrow (some a) ζ) := by
         rw [ConstructorRefines]
@@ -443,7 +441,7 @@ theorem SharedSubtype.constructor_pullback
       have ht := SharedSubtype.trans hD hws hnew
         (SharedSubtype.mutLoanDeadLeft rfl rfl (.empty) (.refl rfl))
       obtain ⟨ζ, hc, hs, ht⟩ :=
-        constructor_pullback hD hΓ hw hli hlb.2 hb hctor hold ht
+        constructor_pullback hD hw hli hlb.2 hb hctor hold ht
       exact ⟨ζ, hc, hs, .mutLoanRight rfl rfl (ht.mono (Ctx.Le.kill_self Γ none))⟩
   case h_5 =>
       obtain ⟨rfl, hctor⟩ := hctor
@@ -452,14 +450,14 @@ theorem SharedSubtype.constructor_pullback
       have ht := SharedSubtype.trans hD hws hnew
         (SharedSubtype.shrLoanLeft rfl rfl (.refl rfl))
       obtain ⟨ζ, hc, hs, ht⟩ :=
-        constructor_pullback hD hΓ hw hli hlb.2 hb hctor hold ht
+        constructor_pullback hD hw hli hlb.2 hb hctor hold ht
       exact ⟨ζ, hc, hs, .shrLoanRight rfl rfl ht⟩
   case h_6 =>
       obtain ⟨hlenBT, hcf⟩ := hctor
       rename_i baseFields targetFields
       obtain ⟨initialFields, rfl, hlenIB, hbi⟩ := hbase.tuple_source hmi hsi
       obtain ⟨sourceFields, rfl, hlenSI, hsi⟩ := hold.tuple_source hms hss
-      obtain ⟨hlenST, hst⟩ := hnew.structural_components hΓ hlt
+      obtain ⟨hlenST, hst⟩ := hnew.structural_components hlt
       have hresult (i : Fin targetFields.length) :
           ∃ ζ, ConstructorRefines D initialFields[i.val] ζ ∧
             SharedSubtype D Δ Γ sourceFields[i.val] ζ ∧
@@ -468,7 +466,7 @@ theorem SharedSubtype.constructor_pullback
         have hiInitial : i.val < initialFields.length := by omega
         have hiBase : i.val < baseFields.length := by omega
         have hiSource : i.val < sourceFields.length := by omega
-        exact constructor_pullback hD hΓ
+        exact constructor_pullback hD
           ((Value.WellFormed.tuple_iff.mp hw) _ (List.getElem_mem hiInitial))
           (Values.AllValidLifetimes.getElem hli i.val hiInitial)
           (Values.AllValidLifetimes.getElem hlb i.val hiBase)
@@ -497,12 +495,12 @@ theorem SharedSubtype.constructor_pullback
         hbase.cons_pullback_form hD hw hmi hsi hold hnew
       have hw' := (hform.sharedSubtype (Δ := Δ) (Γ := Γ) |>.wellFormed_iff hD).mpr hw
       have hli' := (hform.initial_support hD hw).1 Γ hli
-      obtain ⟨hT, hc, hheader, hlenIB, hbi⟩ := hbase'.structural_components hΓ hlb
+      obtain ⟨hT, hc, hheader, hlenIB, hbi⟩ := hbase'.structural_components hlb
       obtain ⟨ζ, hc, hs, ht⟩ :=
-        hold'.lift_cons_pullback hΓ hlt hms hss hnew hheader (by
+        hold'.lift_cons_pullback hlt hms hss hnew hheader (by
           intro i hiInitial hiNew field hs ht
           have hiBase : i < baseFields.length := by omega
-          exact constructor_pullback hD hΓ
+          exact constructor_pullback hD
             ((Value.WellFormed.cons_iff.mp hw').2.2 _ (List.getElem_mem hiInitial))
             (Values.AllValidLifetimes.getElem hli'.2.2 i hiInitial)
             (Values.AllValidLifetimes.getElem hlb.2.2 i hiBase)
@@ -516,12 +514,12 @@ theorem SharedSubtype.constructor_pullback
       have hw' := (hform.sharedSubtype (Δ := Δ) (Γ := Γ) |>.wellFormed_iff hD).mpr hw
       have hli' := (hform.initial_support hD hw).1 Γ hli
       have hlb' := ((ConstructorRefines.fold hT hc).initial_support hD hwb).1 Γ hlb
-      obtain ⟨hT', hc', hheader, hlenIB, hbi⟩ := hbase'.structural_components hΓ hlb'
+      obtain ⟨hT', hc', hheader, hlenIB, hbi⟩ := hbase'.structural_components hlb'
       obtain ⟨ζ, hc, hs, ht⟩ :=
-        hold'.lift_cons_pullback hΓ hlt hms hss hnew hheader (by
+        hold'.lift_cons_pullback hlt hms hss hnew hheader (by
           intro i hiInitial hiNew field hs ht
           have hiBase : i < (T_d.fieldTypes n βs υs).length := by omega
-          exact constructor_pullback hD hΓ
+          exact constructor_pullback hD
             ((Value.WellFormed.cons_iff.mp hw').2.2 _ (List.getElem_mem hiInitial))
             (Values.AllValidLifetimes.getElem hli'.2.2 i hiInitial)
             (Values.AllValidLifetimes.getElem hlb'.2.2 i hiBase)
@@ -552,7 +550,7 @@ namespace BorrowCheck.LLBCA
 private theorem SharedSubtypeVT.constructor_source
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {v : Value} {τ : BC.Value}
-    (hΓ : LftCtxWellFormed Γ) (hw : v.WellFormed D Δ Γ Α allow)
+    (hw : v.WellFormed D Δ Γ Α allow)
     (hvl : v.AllValidLifetimes Γ) (htl : τ.AllValidLifetimes Γ) (hh : τ.ConstructorHead)
     (hchild : ∀ e child, v.preparationChild ≠ some (e, child))
     (hcyclic : ∀ vis ℓ α future suffix, v ≠ .cyclicMutLoan vis ℓ α future suffix)
@@ -606,7 +604,7 @@ private theorem SharedSubtypeVT.constructor_source
             cases child with
             | none => exact hw.2.1
             | some child => exact hw.2.1
-          exact (hΓ.not_live_of_dead (.leDead hd hge) htl.1).elim
+          exact ((BC.LftDead.leDead hd hge).not_live htl.1).elim
   | deadShrBorrow hv ht hge hs =>
       subst v
       cases ht
@@ -618,27 +616,27 @@ private theorem SharedSubtypeVT.constructor_source
             cases child with
             | none => exact hw.1
             | some child => exact hw.1
-          exact (hΓ.not_live_of_dead (.leDead hd hge) htl.1).elim
+          exact ((BC.LftDead.leDead hd hge).not_live htl.1).elim
   | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs | virtualMutLoanSkip hv hs
   | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs =>
       exact (hchild _ _ (by rw [hv]; rfl)).elim
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs =>
       subst v
-      exact (UsableSharedLifetime.not_dead hΓ ⟨_, hvl.1, hle⟩
-        (hs.constructor_mutLoan_dead rfl hΓ htl hh)).elim
+      exact (UsableSharedLifetime.not_dead ⟨_, hvl.1, hle⟩
+        (hs.constructor_mutLoan_dead rfl htl hh)).elim
   | cyclicMutLoan hv hm hs => exact (hcyclic _ _ _ _ _ hv).elim
   | mutBorrowDeadRight ht hd hc =>
       cases ht
       rename_i α promise current
       cases α with
       | none => trivial
-      | some α => exact (hΓ.not_live_of_dead hd htl.1).elim
+      | some α => exact (hd.not_live htl.1).elim
   | shrBorrowDeadRight ht hd hc =>
       cases ht
       rename_i α current
       cases α with
       | none => trivial
-      | some α => exact (hΓ.not_live_of_dead hd htl.1).elim
+      | some α => exact (hd.not_live htl.1).elim
 
 private theorem SharedSubtypeVT.box_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
@@ -655,12 +653,12 @@ private theorem SharedSubtypeVT.box_components
 private theorem SharedSubtypeVT.mutBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
     {α : Option Lifetime} {promise p τ : BC.Value} {child : Value}
-    (hΓ : LftCtxWellFormed Γ) (hl : BC.LftLive Γ β)
+    (hl : BC.LftLive Γ β)
     (h : SharedSubtypeVT D Δ Γ (.mutBorrow ℓ α₀ α promise child) (.mutBorrow (some β) p τ)) :
     BC.LftGe Γ (some α₀) (some β) ∧ BC.Compat D promise p ∧ SharedSubtypeVT D Δ Γ child τ := by
   cases h with
   | mutBorrow hv ht hge hc hs => cases hv; cases ht; exact ⟨hge, hc, hs⟩
-  | mutBorrowDeadRight ht hd hc => cases ht; exact (hΓ.not_live_of_dead hd hl).elim
+  | mutBorrowDeadRight ht hd hc => cases ht; exact (hd.not_live hl).elim
   | lit | var | tuple | cyclicMutBorrow | deadMutBorrow | deadMutBorrowSkip
   | shrBorrow | deadShrBorrow | deadShrBorrowSkip | mutLoan | virtualMutLoan | cyclicMutLoan
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
@@ -670,12 +668,12 @@ private theorem SharedSubtypeVT.mutBorrow_components
 private theorem SharedSubtypeVT.cmb_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {β : Lifetime}
     {α : Option Lifetime} {promise current p τ : BC.Value} {child : Value}
-    (hΓ : LftCtxWellFormed Γ) (hl : BC.LftLive Γ β)
+    (hl : BC.LftLive Γ β)
     (h : SharedSubtypeVT D Δ Γ (.cyclicMutBorrow ℓ α promise current child) (.mutBorrow (some β) p τ)) :
     BC.LftGe Γ α (some β) ∧ BC.Compat D promise p ∧ BC.SharedSubtype D Δ.toBC Γ current τ := by
   cases h with
   | cyclicMutBorrow hv ht hge hc hs => cases hv; cases ht; exact ⟨hge, hc, hs⟩
-  | mutBorrowDeadRight ht hd hc => cases ht; exact (hΓ.not_live_of_dead hd hl).elim
+  | mutBorrowDeadRight ht hd hc => cases ht; exact (hd.not_live hl).elim
   | lit | var | tuple | mutBorrow | deadMutBorrow | deadMutBorrowSkip
   | shrBorrow | deadShrBorrow | deadShrBorrowSkip | mutLoan | virtualMutLoan | cyclicMutLoan
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
@@ -685,12 +683,12 @@ private theorem SharedSubtypeVT.cmb_components
 theorem SharedSubtypeVT.shrBorrow_components
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ β : Lifetime}
     {P : Projs} {α : Option Lifetime} {initial current τ : BC.Value}
-    (hΓ : LftCtxWellFormed Γ) (hl : BC.LftLive Γ β)
+    (hl : BC.LftLive Γ β)
     (h : SharedSubtypeVT D Δ Γ (.shrBorrow ℓ P α₀ initial α current) (.shrBorrow (some β) τ)) :
     BC.LftGe Γ (some α₀) (some β) ∧ BC.SharedSubtype D Δ.toBC Γ initial τ := by
   cases h with
   | shrBorrow hv ht hge hs => cases hv; cases ht; exact ⟨hge, hs⟩
-  | shrBorrowDeadRight ht hd hc => cases ht; exact (hΓ.not_live_of_dead hd hl).elim
+  | shrBorrowDeadRight ht hd hc => cases ht; exact (hd.not_live hl).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | deadMutBorrowSkip
   | deadShrBorrow | deadShrBorrowSkip | mutLoan | virtualMutLoan | cyclicMutLoan
   | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan | box | botBot | botEnter
@@ -799,7 +797,6 @@ theorem SharedSubtypeVT.constructor_pullback
   by_cases hready : BC.SharedSubtype D Δ.toBC Γ initial target
   · exact ⟨initial, .refl D initial, hold, hready⟩
   have hD := hwf.declsWf
-  have hΓ := hwf.lftWf
   have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
   have hvl := hwf.allLive_of_envRead hr
   have hchanged : target ≠ base := by
@@ -807,11 +804,11 @@ theorem SharedSubtypeVT.constructor_pullback
     subst target
     exact hready hbase
   have hheadB := hctor.head_of_ne hchanged
-  have hheadI := hbase.constructor_head hΓ hli hlb hheadB
+  have hheadI := hbase.constructor_head hli hlb hheadB
   have hwb := (hbase.wellFormed_iff hD).mp hw
   have hlt := (hctor.initial_support hD hwb).1 Γ hlb
   have hheadT :=
-    (hctor.sharedSubtype (Δ := Δ.toBC)).constructor_head hΓ hlt hlb hheadB
+    (hctor.sharedSubtype (Δ := Δ.toBC)).constructor_head hlt hlb hheadB
   by_cases hmutI : ∃ α inner, initial = .mutLoan α inner
   · obtain ⟨α, inner, rfl⟩ := hmutI
     cases α with
@@ -844,8 +841,8 @@ theorem SharedSubtypeVT.constructor_pullback
     exact ⟨_, hc', .shrLoanRight rfl hs, .shrLoanLeft rfl rfl ht⟩
   by_cases hchild : ∃ e child, v.preparationChild = some (e, child)
   · obtain ⟨e, child, hdesc⟩ := hchild
-    have hs := hold.constructor_child hdesc hvw hvl hΓ hli hheadI
-    have ht := hnew.constructor_child hdesc hvw hvl hΓ hlt hheadT
+    have hs := hold.constructor_child hdesc hvw hvl hli hheadI
+    have ht := hnew.constructor_child hdesc hvw hvl hlt hheadT
     have hsize := Value.preparationChild_size hdesc
     obtain ⟨ζ, hc, hs, ht⟩ :=
       constructor_pullback hwf (hr.append (Value.preparationChild_read hdesc))
@@ -853,10 +850,10 @@ theorem SharedSubtypeVT.constructor_pullback
     exact ⟨ζ, hc, hs.preparation_parent hdesc, ht⟩
   by_cases hcyclic : ∃ vis ℓ α future suffix, v = .cyclicMutLoan vis ℓ α future suffix
   · obtain ⟨vis, ℓ, α, future, suffix, rfl⟩ := hcyclic
-    have hs := hold.cml_constructor_base rfl hvw hD hΓ hli hheadI
-    have ht := hnew.cml_constructor_base rfl hvw hD hΓ hlt hheadT
+    have hs := hold.cml_constructor_base rfl hvw hD hli hheadI
+    have ht := hnew.cml_constructor_base rfl hvw hD hlt hheadT
     obtain ⟨ζ, hc, hs, ht⟩ :=
-      BC.SharedSubtype.constructor_pullback hD hΓ hw hli hlb hbase hctor hs ht
+      BC.SharedSubtype.constructor_pullback hD hw hli hlb hbase hctor hs ht
     exact ⟨ζ, hc, .cyclicMutLoan (β := none) rfl (List.mem_cons_self)
       (.mutLoanDeadLeft rfl rfl (.empty) hs), ht⟩
   have hmi : ∀ α v, initial ≠ .mutLoan α v := fun α v he => hmutI ⟨α, v, he⟩
@@ -870,7 +867,7 @@ theorem SharedSubtypeVT.constructor_pullback
   case h_1 =>
       rename_i oldChild newChild
       obtain ⟨i, rfl, hbi⟩ := hbase.box_source hmi hsi
-      obtain ⟨child, rfl⟩ := hold.constructor_source hΓ hvw hvl hli hheadI hnc hncy
+      obtain ⟨child, rfl⟩ := hold.constructor_source hvw hvl hli hheadI hnc hncy
       obtain ⟨ζ, hc, hs, ht⟩ :=
         constructor_pullback (initial := i) (base := oldChild) (target := newChild)
           hwf (hr.append (Read.derefBox rfl rfl (.base rfl rfl)))
@@ -882,11 +879,11 @@ theorem SharedSubtypeVT.constructor_pullback
       exact ⟨_, hc', .box rfl rfl hs, .box rfl rfl ht⟩
   case h_2 =>
       obtain ⟨rfl, rfl, hctor⟩ := hctor
-      obtain ⟨a, p, i, rfl, hgeI, hpI, hbi⟩ := hbase.mutBorrow_source hΓ hlb.1 hmi hsi
-      rcases hold.constructor_source hΓ hvw hvl hli hheadI hnc hncy with
+      obtain ⟨a, p, i, rfl, hgeI, hpI, hbi⟩ := hbase.mutBorrow_source hlb.1 hmi hsi
+      rcases hold.constructor_source hvw hvl hli hheadI hnc hncy with
         ⟨ℓ, α₀, α, promise, child, rfl⟩ | ⟨ℓ, α, promise, current, child, rfl⟩
-      · obtain ⟨hgeS, hpS, hsI⟩ := hold.mutBorrow_components hΓ hli.1
-        obtain ⟨hgeT, hpT, hsT⟩ := hnew.mutBorrow_components hΓ hlt.1
+      · obtain ⟨hgeS, hpS, hsI⟩ := hold.mutBorrow_components hli.1
+        obtain ⟨hgeT, hpT, hsT⟩ := hnew.mutBorrow_components hlt.1
         obtain ⟨ζ, hc, hs, ht⟩ :=
           constructor_pullback hwf (hr.append (Read.derefMutBorrow rfl rfl (.base rfl rfl)))
             (BC.Value.WellFormed.mutBorrow_iff.mp hw).2.2
@@ -896,10 +893,10 @@ theorem SharedSubtypeVT.constructor_pullback
           rw [BC.ConstructorRefines]
           exact ⟨rfl, rfl, hc⟩
         exact ⟨_, hc', .mutBorrow rfl rfl hgeS hpS hs, .mutBorrow rfl rfl hgeI hpI ht⟩
-      · obtain ⟨hgeS, hpS, hsI⟩ := hold.cmb_components hΓ hli.1
-        obtain ⟨hgeT, hpT, hsT⟩ := hnew.cmb_components hΓ hlt.1
+      · obtain ⟨hgeS, hpS, hsI⟩ := hold.cmb_components hli.1
+        obtain ⟨hgeT, hpT, hsT⟩ := hnew.cmb_components hlt.1
         obtain ⟨ζ, hc, hs, ht⟩ :=
-          BC.SharedSubtype.constructor_pullback hD hΓ
+          BC.SharedSubtype.constructor_pullback hD
             (BC.Value.WellFormed.mutBorrow_iff.mp hw).2.2
             hli.2.2 hlb.2.2 hbi hctor hsI hsT
         have hc' :
@@ -909,13 +906,13 @@ theorem SharedSubtypeVT.constructor_pullback
         exact ⟨_, hc', .cyclicMutBorrow rfl rfl hgeS hpS hs, .mutBorrow rfl rfl hgeI hpI ht⟩
   case h_3 =>
       obtain ⟨rfl, hctor⟩ := hctor
-      obtain ⟨a, i, rfl, hgeI, hbi⟩ := hbase.shrBorrow_source hΓ hlb.1 hmi hsi
+      obtain ⟨a, i, rfl, hgeI, hbi⟩ := hbase.shrBorrow_source hlb.1 hmi hsi
       obtain ⟨ℓ, P, α₀, stored, α, current, rfl⟩ :=
-        hold.constructor_source hΓ hvw hvl hli hheadI hnc hncy
-      obtain ⟨hgeS, hsI⟩ := hold.shrBorrow_components hΓ hli.1
-      obtain ⟨hgeT, hsT⟩ := hnew.shrBorrow_components hΓ hlt.1
+        hold.constructor_source hvw hvl hli hheadI hnc hncy
+      obtain ⟨hgeS, hsI⟩ := hold.shrBorrow_components hli.1
+      obtain ⟨hgeT, hsT⟩ := hnew.shrBorrow_components hlt.1
       obtain ⟨ζ, hc, hs, ht⟩ :=
-        BC.SharedSubtype.constructor_pullback hD hΓ
+        BC.SharedSubtype.constructor_pullback hD
           (BC.Value.WellFormed.shrBorrow_iff.mp hw) hli.2 hlb.2 hbi hctor hsI hsT
       have hc' : BC.ConstructorRefines D (.shrBorrow (some a) i) (.shrBorrow (some a) ζ) := by
         rw [BC.ConstructorRefines]
@@ -942,7 +939,7 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨hlenBT, hcf⟩ := hctor
       rename_i baseFields targetFields
       obtain ⟨initialFields, rfl, hlenIB, hbi⟩ := hbase.tuple_source hmi hsi
-      obtain ⟨values, rfl⟩ := hold.constructor_source hΓ hvw hvl hli hheadI hnc hncy
+      obtain ⟨values, rfl⟩ := hold.constructor_source hvw hvl hli hheadI hnc hncy
       obtain ⟨hlenVI, hsI⟩ := hold.tuple_fields
       obtain ⟨hlenVT, hsT⟩ := hnew.tuple_fields
       have hresult (i : Fin values.length) :
@@ -979,11 +976,11 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨αs, τs, initialFields, hform, hbase', hnorm⟩ :=
         hbase.cons_pullback_form hD hw hmi hsi (BC.SharedSubtype.refl rfl) hbase
       obtain ⟨cons, αv, τv, values, rfl⟩ :=
-        hnew.constructor_source hΓ hvw hvl hlt hheadT hnc hncy
+        hnew.constructor_source hvw hvl hlt hheadT hnc hncy
       have hold' := SharedSubtypeVT.trans hD hvw hold hnorm
       have hw' := (hform.sharedSubtype (Δ := Δ.toBC) (Γ := Γ) |>.wellFormed_iff hD).mpr hw
       have hli' := (hform.initial_support hD hw).1 Γ hli
-      obtain ⟨hT, hc, hheader, hlenIB, hbi⟩ := hbase'.structural_components hΓ hlb
+      obtain ⟨hT, hc, hheader, hlenIB, hbi⟩ := hbase'.structural_components hlb
       obtain ⟨hcompI, hlenVI, hsI⟩ := hold'.cons_fields
       obtain ⟨hcompT, hlenVT, hsT⟩ := hnew.cons_fields
       obtain ⟨ζ, hc, hs, ht⟩ :=
@@ -1001,13 +998,13 @@ theorem SharedSubtypeVT.constructor_pullback
       obtain ⟨rfl, rfl, rfl, T_d, hT, hc, hlenBT, hcf⟩ := hctor
       rename_i U n βs υs targetFields
       obtain ⟨cons, αv, τv, values, rfl⟩ :=
-        hnew.constructor_source hΓ hvw hvl hlt hheadT hnc hncy
+        hnew.constructor_source hvw hvl hlt hheadT hnc hncy
       obtain ⟨αs, τs, initialFields, hform, hbase', hold'⟩ :=
         hold.adt_pullback_form hwf hr hw hmi hsi hT hc hbase hnew
       have hw' := (hform.sharedSubtype (Δ := Δ.toBC) (Γ := Γ) |>.wellFormed_iff hD).mpr hw
       have hli' := (hform.initial_support hD hw).1 Γ hli
       have hlb' := ((BC.ConstructorRefines.fold hT hc).initial_support hD hwb).1 Γ hlb
-      obtain ⟨hT', hc', hheader, hlenIB, hbi⟩ := hbase'.structural_components hΓ hlb'
+      obtain ⟨hT', hc', hheader, hlenIB, hbi⟩ := hbase'.structural_components hlb'
       obtain ⟨hcompI, hlenVI, hsI⟩ := hold'.cons_fields
       obtain ⟨hcompT, hlenVT, hsT⟩ := hnew.cons_fields
       obtain ⟨ζ, hc, hs, ht⟩ :=

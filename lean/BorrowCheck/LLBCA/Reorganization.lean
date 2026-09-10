@@ -11,37 +11,36 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx LftLive LftDead)
 
 @[typst "pnolft" [true, true] false]
-def Value.noLifetimeFor (Alpha : Finset Lifetime) : Value → Prop
+def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
   | .lit _ => True
-  | .var _ v => v.noLifetimeFor Alpha
-  | .tuple vs => ∀ v ∈ vs, v.noLifetimeFor Alpha
-  | .mutLoan _ _ α_s α _ _ => α_s ∉ Alpha ∧ α ∉ Alpha
+  | .var _ v => v.noLifetimeFor Γ
+  | .tuple vs => ∀ v ∈ vs, v.noLifetimeFor Γ
+  | .mutLoan _ _ α_s α _ _ => LftLive Γ α_s ∧ LftLive Γ α
   | .mutBorrow _ α₀ α _ v =>
-      α₀ ∉ Alpha ∧ ¬ BC.LftMem α Alpha ∧ v.noLifetimeFor Alpha
-  | .deadMutBorrow α _ _ none => ¬ BC.LftMem α Alpha
+      LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧ v.noLifetimeFor Γ
+  | .deadMutBorrow α _ _ none => BC.LftLiveOpt Γ α
   | .deadMutBorrow α _ _ (some v) =>
-      ¬ BC.LftMem α Alpha ∧ v.noLifetimeFor Alpha
-  | .cyclicMutLoan _ _ α _ _ => ¬ BC.LftMem α Alpha
+      BC.LftLiveOpt Γ α ∧ v.noLifetimeFor Γ
+  | .cyclicMutLoan _ _ α _ _ => BC.LftLiveOpt Γ α
   | .cyclicMutBorrow _ β _ _ v =>
-      ¬ BC.LftMem β Alpha ∧ v.noLifetimeFor Alpha
+      BC.LftLiveOpt Γ β ∧ v.noLifetimeFor Γ
   | .virtualMutLoan α_s α v _ _ =>
-      ¬ BC.LftMem α_s Alpha ∧ ¬ BC.LftMem α Alpha ∧
-        v.noLifetimeFor Alpha
+      LftLive Γ α_s ∧ LftLive Γ α ∧ v.noLifetimeFor Γ
   | .fakeMutLoan α v =>
-      ¬ BC.LftMem α Alpha ∧ v.noLifetimeFor Alpha
-  | .shrLoan _ _ α v => ¬ BC.LftMem α Alpha ∧ v.noLifetimeFor Alpha
+      BC.LftLiveOpt Γ α ∧ v.noLifetimeFor Γ
+  | .shrLoan _ _ α v => BC.LftLiveOpt Γ α ∧ v.noLifetimeFor Γ
   | .shrBorrow _ _ α₀ _ α _ =>
-      α₀ ∉ Alpha ∧ ¬ BC.LftMem α Alpha
-  | .deadShrBorrow α _ none => ¬ BC.LftMem α Alpha
+      LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α
+  | .deadShrBorrow α _ none => BC.LftLiveOpt Γ α
   | .deadShrBorrow α _ (some v) =>
-      ¬ BC.LftMem α Alpha ∧ v.noLifetimeFor Alpha
-  | .box v => v.noLifetimeFor Alpha
+      BC.LftLiveOpt Γ α ∧ v.noLifetimeFor Γ
+  | .box v => v.noLifetimeFor Γ
   -- The lifetime parameters of an ADT designate no loan or borrow, so the
   -- reorganization rules cannot eliminate them: they are ignored here and
   -- eliminated by the lifetime-ending judgement instead.
-  | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.noLifetimeFor Alpha
+  | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.noLifetimeFor Γ
   | .bot none _ => True
-  | .bot (some v) _ => v.noLifetimeFor Alpha
+  | .bot (some v) _ => v.noLifetimeFor Γ
 
 /-- `closed_cycles(Ω)`: every cyclic mutable loan lies *inside* its matching
     cyclic mutable borrow.
@@ -65,156 +64,156 @@ def Env.ClosedCycles (Ω : Env) : Prop :=
       Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l
 
 abbrev Values.noLifetimeFor
-    (Alpha : Finset Lifetime) (vs : List Value) : Prop :=
-  ∀ v ∈ vs, v.noLifetimeFor Alpha
+    (Γ : LftCtx) (vs : List Value) : Prop :=
+  ∀ v ∈ vs, v.noLifetimeFor Γ
 
 @[rules "LLBCα lifetime-ending rules", "EndValue", typst "jend" [true, true, true, true]]
-inductive Value.EndLifetimes (D : BC.DeclCtx) (Alpha : Finset Lifetime) :
+inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
     Value → Value → Prop where
   | lit : ∀ {v v' : Value} {l : Literal},
       v = .lit l →
       v' = .lit l →
-      EndLifetimes D Alpha v v'
+      EndLifetimes D Γ v v'
   | var : ∀ {v v' v_inner v'_inner : Value} {name : String},
       v = .var name v_inner →
       v' = .var name v'_inner →
-      EndLifetimes D Alpha v_inner v'_inner →
-      EndLifetimes D Alpha v v'
+      EndLifetimes D Γ v_inner v'_inner →
+      EndLifetimes D Γ v v'
   | tuple : ∀ {v v' : Value} {vs vs' : List Value},
       v = .tuple vs →
       v' = .tuple vs' →
       (hlen : vs.length = vs'.length) →
       (∀ i (hi : i < vs.length),
-        EndLifetimes D Alpha vs[i] vs'[i]) →
-      EndLifetimes D Alpha v v'
+        EndLifetimes D Γ vs[i] vs'[i]) →
+      EndLifetimes D Γ v v'
   | mutLoan : ∀ {v v' : Value} {vis : Bool} {ℓ : LoanId}
       {α₀ α : Lifetime} {τ_f τ'_f : BC.Value}
       {τs τs' : List BC.Value},
       v = .mutLoan vis ℓ α₀ α τ_f τs →
       v' = .mutLoan vis ℓ α₀ α τ'_f τs' →
-      τ_f.EndLifetimes D Alpha τ'_f →
+      τ_f.EndLifetimes D Γ τ'_f →
       (hlen : τs.length = τs'.length) →
       (∀ i (hi : i < τs.length),
-        BC.Value.EndLifetimes D Alpha τs[i] τs'[i]) →
-      EndLifetimes D Alpha v v'
+        BC.Value.EndLifetimes D Γ τs[i] τs'[i]) →
+      EndLifetimes D Γ v v'
   | mutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId}
       {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p τ'_p : BC.Value},
       v = .mutBorrow ℓ α₀ α τ_p v_c →
       v' = .mutBorrow ℓ α₀ α τ'_p v'_c →
-      τ_p.EndLifetimes D Alpha τ'_p →
-      EndLifetimes D Alpha v_c v'_c →
-      EndLifetimes D Alpha v v'
+      τ_p.EndLifetimes D Γ τ'_p →
+      EndLifetimes D Γ v_c v'_c →
+      EndLifetimes D Γ v v'
   | deadMutBorrowNone : ∀ {v v' : Value} {α : Option Lifetime}
       {τ_p τ'_p τ_c τ'_c : BC.Value},
       v = .deadMutBorrow α τ_p τ_c none →
       v' = .deadMutBorrow α τ'_p τ'_c none →
-      τ_p.EndLifetimes D Alpha τ'_p →
-      τ_c.EndLifetimes D Alpha τ'_c →
-      EndLifetimes D Alpha v v'
+      τ_p.EndLifetimes D Γ τ'_p →
+      τ_c.EndLifetimes D Γ τ'_c →
+      EndLifetimes D Γ v v'
   | deadMutBorrowSome : ∀ {v v' v₀ v'₀ : Value}
       {α : Option Lifetime} {τ_p τ'_p τ_c τ'_c : BC.Value},
       v = .deadMutBorrow α τ_p τ_c (some v₀) →
       v' = .deadMutBorrow α τ'_p τ'_c (some v'₀) →
-      τ_p.EndLifetimes D Alpha τ'_p →
-      τ_c.EndLifetimes D Alpha τ'_c →
-      EndLifetimes D Alpha v₀ v'₀ →
-      EndLifetimes D Alpha v v'
+      τ_p.EndLifetimes D Γ τ'_p →
+      τ_c.EndLifetimes D Γ τ'_c →
+      EndLifetimes D Γ v₀ v'₀ →
+      EndLifetimes D Γ v v'
   | cyclicMutLoan : ∀ {v v' : Value} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime} {τ_f τ'_f : BC.Value}
       {τs τs' : List BC.Value},
       v = .cyclicMutLoan vis ℓ α τ_f τs →
       v' = .cyclicMutLoan vis ℓ α τ'_f τs' →
-      τ_f.EndLifetimes D Alpha τ'_f →
+      τ_f.EndLifetimes D Γ τ'_f →
       (hlen : τs.length = τs'.length) →
       (∀ i (hi : i < τs.length),
-        BC.Value.EndLifetimes D Alpha τs[i] τs'[i]) →
-      EndLifetimes D Alpha v v'
+        BC.Value.EndLifetimes D Γ τs[i] τs'[i]) →
+      EndLifetimes D Γ v v'
   | cyclicMutBorrow : ∀ {v v' v_c v'_c : Value} {ℓ : LoanId}
       {β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : BC.Value},
       v = .cyclicMutBorrow ℓ β τ_p τ_c v_c →
       v' = .cyclicMutBorrow ℓ β τ'_p τ'_c v'_c →
-      τ_p.EndLifetimes D Alpha τ'_p →
-      τ_c.EndLifetimes D Alpha τ'_c →
-      EndLifetimes D Alpha v_c v'_c →
-      EndLifetimes D Alpha v v'
+      τ_p.EndLifetimes D Γ τ'_p →
+      τ_c.EndLifetimes D Γ τ'_c →
+      EndLifetimes D Γ v_c v'_c →
+      EndLifetimes D Γ v v'
   | virtualMutLoan : ∀ {v v' v₀ v'₀ : Value}
       {α₀ α : Lifetime} {τ_f τ'_f : BC.Value}
       {τs τs' : List BC.Value},
       v = .virtualMutLoan α₀ α v₀ τ_f τs →
       v' = .virtualMutLoan α₀ α v'₀ τ'_f τs' →
-      EndLifetimes D Alpha v₀ v'₀ →
-      τ_f.EndLifetimes D Alpha τ'_f →
+      EndLifetimes D Γ v₀ v'₀ →
+      τ_f.EndLifetimes D Γ τ'_f →
       (hlen : τs.length = τs'.length) →
       (∀ i (hi : i < τs.length),
-        BC.Value.EndLifetimes D Alpha τs[i] τs'[i]) →
-      EndLifetimes D Alpha v v'
+        BC.Value.EndLifetimes D Γ τs[i] τs'[i]) →
+      EndLifetimes D Γ v v'
   | fakeMutLoan : ∀ {v v' v₀ v'₀ : Value}
       {α : Option Lifetime},
       v = .fakeMutLoan α v₀ →
       v' = .fakeMutLoan α v'₀ →
-      EndLifetimes D Alpha v₀ v'₀ →
-      EndLifetimes D Alpha v v'
+      EndLifetimes D Γ v₀ v'₀ →
+      EndLifetimes D Γ v v'
   | shrLoan : ∀ {v v' v₀ v'₀ : Value} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime},
       v = .shrLoan vis ℓ α v₀ →
       v' = .shrLoan vis ℓ α v'₀ →
-      EndLifetimes D Alpha v₀ v'₀ →
-      EndLifetimes D Alpha v v'
+      EndLifetimes D Γ v₀ v'₀ →
+      EndLifetimes D Γ v v'
   | shrBorrow : ∀ {v v' : Value} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {α : Option Lifetime}
       {τ₀ τ'₀ τ τ' : BC.Value},
       v = .shrBorrow ℓ P α₀ τ₀ α τ →
       v' = .shrBorrow ℓ P α₀ τ'₀ α τ' →
-      τ₀.EndLifetimes D Alpha τ'₀ →
-      τ.EndLifetimes D Alpha τ' →
-      EndLifetimes D Alpha v v'
+      τ₀.EndLifetimes D Γ τ'₀ →
+      τ.EndLifetimes D Γ τ' →
+      EndLifetimes D Γ v v'
   | deadShrBorrowNone : ∀ {v v' : Value} {α : Option Lifetime}
       {τ τ' : BC.Value},
       v = .deadShrBorrow α τ none →
       v' = .deadShrBorrow α τ' none →
-      τ.EndLifetimes D Alpha τ' →
-      EndLifetimes D Alpha v v'
+      τ.EndLifetimes D Γ τ' →
+      EndLifetimes D Γ v v'
   | deadShrBorrowSome : ∀ {v v' v₀ v'₀ : Value}
       {α : Option Lifetime} {τ τ' : BC.Value},
       v = .deadShrBorrow α τ (some v₀) →
       v' = .deadShrBorrow α τ' (some v'₀) →
-      τ.EndLifetimes D Alpha τ' →
-      EndLifetimes D Alpha v₀ v'₀ →
-      EndLifetimes D Alpha v v'
+      τ.EndLifetimes D Γ τ' →
+      EndLifetimes D Γ v₀ v'₀ →
+      EndLifetimes D Γ v v'
   | box : ∀ {v v' v₀ v'₀ : Value},
       v = .box v₀ →
       v' = .box v'₀ →
-      EndLifetimes D Alpha v₀ v'₀ →
-      EndLifetimes D Alpha v v'
+      EndLifetimes D Γ v₀ v'₀ →
+      EndLifetimes D Γ v v'
   | adt : ∀ {v v' : Value} {T : String} {n? : Option Nat} {cons : Bool}
       {αs : List (Option Lifetime)} {τs ρs : List BC.Value}
       {υs υs' : List Value},
       v = .adt T n? cons αs τs υs →
-      v' = .adt T n? cons (BC.endLftArgs Alpha αs) ρs υs' →
+      v' = .adt T n? cons (BC.endLftArgs Γ αs) ρs υs' →
       (hlenτ : τs.length = ρs.length) →
-      (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Alpha τs[j] ρs[j]) →
+      (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Γ τs[j] ρs[j]) →
       (hlenυ : υs.length = υs'.length) →
-      (∀ k (hk : k < υs.length), EndLifetimes D Alpha υs[k] υs'[k]) →
-      EndLifetimes D Alpha v v'
+      (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
+      EndLifetimes D Γ v v'
   /-- EndValue-Bottom-None: as in BC, the stored BC type is only a
       memory-layout witness, so it may be replaced by any compatible type. -/
   | botNone : ∀ {v v' : Value} {τ τ' : BC.Value},
       v = .bot none τ →
       v' = .bot none τ' →
       BC.Compat D τ τ' →
-      EndLifetimes D Alpha v v'
+      EndLifetimes D Γ v v'
   /-- EndValue-Bottom-Some -/
   | botSome : ∀ {v v' v₀ v'₀ : Value} {τ τ' : BC.Value},
       v = .bot (some v₀) τ →
       v' = .bot (some v'₀) τ' →
-      EndLifetimes D Alpha v₀ v'₀ →
+      EndLifetimes D Γ v₀ v'₀ →
       BC.Compat D τ τ' →
-      EndLifetimes D Alpha v v'
+      EndLifetimes D Γ v v'
 
 @[typst "pnolft" [true, true] false]
-def Env.noLifetimeFor (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.bindings, p.2.noLifetimeFor Alpha
+def Env.noLifetimeFor (Γ : LftCtx) (Ω : Env) : Prop :=
+  ∀ p ∈ Ω.bindings, p.2.noLifetimeFor Γ
 
 /-- The frame shape of an environment: `true` at a `Frame`, `false` at a binding.
 
@@ -230,14 +229,14 @@ def Env.frames (Ω : Env) : List Bool :=
     | .binding _ _ => false
 
 @[typst "jend" [true, true, true, true]]
-def Env.EndLifetimes (D : BC.DeclCtx) (Alpha : Finset Lifetime)
+def Env.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx)
     (Ω Ω' : Env) : Prop :=
   Ω.frames = Ω'.frames ∧
   List.Forall₂
     (fun p p' =>
       p.1.binder = p'.1.binder ∧
-      BC.Value.EndLifetimes D Alpha p.1.ty p'.1.ty ∧
-      Value.EndLifetimes D Alpha p.2 p'.2)
+      BC.Value.EndLifetimes D Γ p.1.ty p'.1.ty ∧
+      Value.EndLifetimes D Γ p.2 p'.2)
     Ω.bindings Ω'.bindings
 
 @[typst "lsubst" [true, true] false]
@@ -331,12 +330,14 @@ def EnvSubtypeAux (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
 def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
   EnvSubtypeAux D Δ Γ Ω.loanSet Ω.elems Ω'.elems
 
-def EndingHasType (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
+/-- Compare the normalized BC projections in one supplied target context.
+    Like metadata ending, this auxiliary does not select or kill a seed set. -/
+def EndingHasType (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (v : Value) (τ : BC.Value) : Prop :=
   ∃ τ_v τ'_v τ',
     ToBC v τ_v ∧
-    BC.Value.EndLifetimes D Alpha τ_v τ'_v ∧
-    BC.Value.EndLifetimes D Alpha τ τ' ∧
+    BC.Value.EndLifetimes D Γ τ_v τ'_v ∧
+    BC.Value.EndLifetimes D Γ τ τ' ∧
     BC.Subtype D Δ.toBC Γ ∅ τ'_v τ'
 
 /-- Recursive endability for LLBCα values. Subvalues omitted from BC are not
@@ -352,7 +353,7 @@ def Value.Endable
   /- Mirrors BC's clause: the recursion into the current value is
      unconditional, and only the give-back check is guarded. -/
   | .mutBorrow _ _ α τ_p v_c =>
-      ((α = none ∨ BC.LftMem α Alpha) → HasType D Δ (Γ.killSet Alpha) ∅ v_c τ_p) ∧
+      (LftDead (Γ.killSet Alpha) α → HasType D Δ (Γ.killSet Alpha) ∅ v_c τ_p) ∧
       v_c.Endable D Δ Γ Alpha
   /- Like the cyclic case below, a dead mutable borrow records that its *BC
      projection* is endable. Answering `True` would make LLBCα's `Endable`
@@ -367,7 +368,7 @@ def Value.Endable
          endable, and BC sees a cyclic mutable borrow as `mut_borrow β τ_p τ_c`
          — the retained value is erased. So the obligation is exactly BC's own,
          on the projection; unfolded it reads
-           `((β = ∅ ∨ β ∈ Α) → Γ∖Α ⊢ τ_c ≤ τ_p) ∧ τ_c.Endable`,
+           `(Γ.kill Α ⊢ dead(β) → Γ.kill Α ⊢ τ_c ≤ τ_p) ∧ τ_c.Endable`,
          i.e. the recursion into `τ_c` is unconditional and only the give-back
          check is guarded. -/
       (BC.Value.mutBorrow β τ_p τ_c).Endable D Δ.toBC Γ Alpha
@@ -409,20 +410,19 @@ def Endable
     (⟨.named x, τ⟩, v) ∈ Ω.curFrame.bindings → v.Endable D Δ Γ Alpha
 
 @[rules "LLBCα rules for ending individual loans and borrows (without reflexivity and transitivity)", "ReorgEnd",
-  typst "jreorgend" [true, true, true, true, true, true]]
+  typst "jreorgend" [true, true, true, true, true]]
 inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Alpha : Finset Lifetime)
     (Ω Ω' : Env) : Prop where
   | deadMutBorrow : ∀ {π : Path} {α : Option Lifetime}
       {τ_p τ_c : BC.Value} {v_inner : Option Value},
       EnvRead Ω π (.deadMutBorrow α τ_p τ_c v_inner) →
       EnvWrite Ω π (.deadMutBorrow none τ_p τ_c v_inner) Ω' →
-      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+      DirectReorgEnd D Δ Γ Ω Ω'
   | deadShrBorrow : ∀ {π : Path} {α : Option Lifetime}
       {τ : BC.Value} {v_inner : Option Value},
       EnvRead Ω π (.deadShrBorrow α τ v_inner) →
       EnvWrite Ω π (.deadShrBorrow none τ v_inner) Ω' →
-      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+      DirectReorgEnd D Δ Γ Ω Ω'
   | shrBorrowKeep : ∀ {π : Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
       {τ : BC.Value},
@@ -430,20 +430,20 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       LftDead Γ α →
       LftLive Γ α₀ →
       EnvWrite Ω π (.shrBorrow ℓ P α₀ τ₀ none τ) Ω' →
-      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+      DirectReorgEnd D Δ Γ Ω Ω'
   | shrBorrowKill : ∀ {π : Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
       {τ : BC.Value},
       EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ) →
       LftDead Γ (some α₀) →
       EnvWrite Ω π (.deadShrBorrow none τ none) Ω' →
-      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+      DirectReorgEnd D Δ Γ Ω Ω'
   | shrLoan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.shrLoan vis ℓ α v) →
       LftDead Γ α →
       EnvWrite Ω π (.shrLoan vis ℓ none v) Ω' →
-      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+      DirectReorgEnd D Δ Γ Ω Ω'
   | mutBorrowKeep : ∀ {π : Path} {ℓ : LoanId}
       {α₀ : Lifetime} {α : Option Lifetime}
       {τ_p : BC.Value} {v_c : Value},
@@ -451,7 +451,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       LftDead Γ α →
       LftLive Γ α₀ →
       EnvWrite Ω π (.mutBorrow ℓ α₀ none τ_p v_c) Ω' →
-      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+      DirectReorgEnd D Δ Γ Ω Ω'
   | mutBorrowKill : ∀ {π_b π_l π_src : Path} {vis_l : Bool} {ℓ : LoanId}
       {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
       {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
@@ -473,7 +473,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
          that case the bare value is written instead, leaving the BC view
          unchanged: `v_f` converts to exactly the hidden loan's own BC image. -/
       EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α'_l v_f else v_f) Ω' →
-      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+      DirectReorgEnd D Δ Γ Ω Ω'
   /-- ReorgEnd-MutableBorrow-Cyclic: the loan sits *inside* its own borrow, so
       the borrowed value cannot be given back. The pair becomes cyclic instead;
       the future snapshots are consumed later, by `cyclicMutBorrow`. -/
@@ -493,7 +493,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
          ended; from here on BC sees `τ_c` and never `v'_c` itself. -/
       ToBC v'_c τ_c →
       EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω' →
-      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+      DirectReorgEnd D Δ Γ Ω Ω'
   /-- ReorgEnd-CyclicMutableBorrow: `mutBorrowKill` transposed to a cyclic pair,
       applicable once the cycle has been broken. -/
   | cyclicMutBorrow : ∀ {π_b π_l π_src : Path} {vis_l : Bool} {ℓ : LoanId}
@@ -511,7 +511,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       OuterSharedLoans Ω ∅ π_src v_src P_src Α_l π_l →
       subtypedValSequence D Δ Γ Α_l Ω.loanSet v_c (τ_f :: τs) v_f →
       EnvWrite Ω₁ π_l (if vis_l then .fakeMutLoan α_l v_f else v_f) Ω' →
-      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+      DirectReorgEnd D Δ Γ Ω Ω'
   /-- ReorgEnd-CyclicMutableBorrow-Keep: a cyclic mutable borrow is a dead
       borrow, so — exactly like `ReorgEnd-DeadMutableBorrow` — its retained
       lifetime may be dropped to `∅`. -/
@@ -519,14 +519,14 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       {β : Option Lifetime} {τ_p τ_c : BC.Value} {v_c : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v_c) →
       EnvWrite Ω π (.cyclicMutBorrow ℓ none τ_p τ_c v_c) Ω' →
-      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+      DirectReorgEnd D Δ Γ Ω Ω'
   /-- ReorgEnd-CyclicMutableLoan -/
   | cyclicMutLoan : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
       {α : Option Lifetime} {τ_f : BC.Value} {τs : List BC.Value},
       EnvRead Ω π (.cyclicMutLoan vis ℓ α τ_f τs) →
       LftDead Γ α →
       EnvWrite Ω π (.cyclicMutLoan vis ℓ none τ_f τs) Ω' →
-      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+      DirectReorgEnd D Δ Γ Ω Ω'
   | virtualMutLoan : ∀ {π_l π_src : Path} {α₀ α : Lifetime}
       {α' : Option Lifetime} {v v_f v_src : Value}
       {τ_f : BC.Value} {τs : List BC.Value}
@@ -539,22 +539,22 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       OuterSharedLoans Ω ∅ π_src v_src P_src Α_l π_l →
       subtypedValSequence D Δ Γ Α_l Ω.loanSet v (τ_f :: τs) v_f →
       EnvWrite Ω π_l (.fakeMutLoan α' v_f) Ω' →
-      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+      DirectReorgEnd D Δ Γ Ω Ω'
   | fakeMutLoan : ∀ {π : Path} {α : Option Lifetime} {v : Value},
       EnvRead Ω π (.fakeMutLoan α v) →
       LftDead Γ α →
       EnvWrite Ω π (.fakeMutLoan none v) Ω' →
-      DirectReorgEnd D Δ Γ Alpha Ω Ω'
+      DirectReorgEnd D Δ Γ Ω Ω'
 
-/-- Reorganization restricted to ending the lifetimes of `Alpha`.
+/-- Runtime lifetime cleanup in the supplied target context `Γ`.
 
     As for `Reorg` below, the reference states reflexivity and transitivity as
     rules of the judgement; here the judgement is the reflexive-transitive
     closure of the direct rules above. -/
-@[typst "jreorgend" [true, true, true, true, true, true]]
+@[typst "jreorgend" [true, true, true, true, true]]
 def ReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Alpha : Finset Lifetime) (Ω Ω' : Env) : Prop :=
-  Relation.ReflTransGen (DirectReorgEnd D Δ Γ Alpha) Ω Ω'
+    (Ω Ω' : Env) : Prop :=
+  Relation.ReflTransGen (DirectReorgEnd D Δ Γ) Ω Ω'
 
 @[rules "LLBCα reorganization rules (without reflexivity and transitivity)", "Reorg",
   typst "jreorg" [true, true, true, true, true, true]]
@@ -573,13 +573,13 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | freshLifetime : ∀ {α : Lifetime},
-      Γ.fresh α →
+      (hfresh : Γ.fresh α) →
       Γ' = Γ.addLive α →
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | addConstraint : ∀ {α β : Lifetime},
-      LftLive Γ α →
-      LftLive Γ β →
+      (hα : LftLive Γ α) →
+      (hβ : LftLive Γ β) →
       Γ' = Γ.addConstraint ⟨α, β⟩ →
       Ω' = Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
@@ -587,29 +587,29 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
      collapses the single non-frozen lifetime `α` onto `β` and fixes every
      other lifetime, `Γ ⊢ α = β` keeping the collapse sound. -/
   | collapseLifetimes : ∀ {σ : Lifetime → Lifetime} {α β : Lifetime},
-      σ α = β →
-      BC.LftEq Γ (some α) (some β) →
+      (hmap : σ α = β) →
+      (heq : BC.LftEq Γ (some α) (some β)) →
       α ∉ Γ.frozen →
-      (∀ α' ≠ α, σ α' = α') →
+      (hfixed : ∀ α' ≠ α, σ α' = α') →
       Γ' = BC.LftCtx.substLifetimes σ Γ →
       Ω' = Env.substLifetimes σ Ω →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | substLifetimes : ∀ {σ : Lifetime → Lifetime},
-      Function.Injective σ →
-      (∀ α ∈ Γ.frozen, σ α = α) →
+      (hinj : Function.Injective σ) →
+      (hfixed : ∀ α ∈ Γ.frozen, σ α = α) →
       BC.LftCtx.substLifetimes σ Γ = Γ' →
       Env.substLifetimes σ Ω = Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
   | endLifetimes : ∀ {Alpha : Finset Lifetime} {Ωe : Env},
-      BC.IsEndableLftGroup Γ Alpha →
+      BC.EndableLifetimeCtx Γ Alpha →
       Endable D Δ Γ Alpha Ω →
-      Γ' = Γ.endLifetimes Alpha →
-      ReorgEnd D Δ (Γ.killSet Alpha) Alpha Ω Ωe →
-      Ωe.noLifetimeFor Alpha →
+      Γ' = Γ.killSet Alpha →
+      ReorgEnd D Δ (Γ.killSet Alpha) Ω Ωe →
+      Ωe.noLifetimeFor (Γ.killSet Alpha) →
       /- Phase-exit condition: no cycle may be left broken when the phase ends,
          which is exactly the simulation invariant's own requirement. -/
       Ωe.ClosedCycles →
-      Env.EndLifetimes D Alpha Ωe Ω' →
+      Env.EndLifetimes D (Γ.killSet Alpha) Ωe Ω' →
       DirectReorg D Δ Γ Ω Γ' Ω'
 
 /-- The full reorganization judgement.

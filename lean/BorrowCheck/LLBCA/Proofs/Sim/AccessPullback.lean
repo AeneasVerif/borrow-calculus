@@ -9,7 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.ConstructorRefinement
 
 namespace BorrowCheck.BC
 
-open LLBCA (BCValueAllFrozenDeep LftCtxWellFormed)
+open LLBCA (BCValueAllFrozenDeep)
 
 /-- An access through an equivalent expansion of the initial type. Its path
     belongs to that expansion, not to the current type's access. -/
@@ -102,13 +102,13 @@ private theorem InitialAccess.shrBorrow
 private theorem InitialAccess.mutLoan
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {σ current target : Value} {α : Option Lifetime} {Q : Projs} {Pi_current : PathElems}
-    (hΓ : LftCtxWellFormed Γ) (hd : LftDead Γ α)
+    (hd : LftDead Γ α)
     (h : InitialAccess D Δ Γ σ current Q Pi_current target) :
     InitialAccess D Δ Γ (.mutLoan α σ) current Q Pi_current target := by
   obtain ⟨e, leaf, Pi, hb, hr, ha, hs, hl, hf, hw, hctor⟩ := h
   have hctor' (hal : (Value.mutLoan α σ).AllValidLifetimes Γ) :
       ConstructorRefines D (.mutLoan α σ) (.mutLoan α e) :=
-    (hctor hal.2).mutLoan hΓ hd hal
+    (hctor hal.2).mutLoan hd hal
   refine ⟨.mutLoan α e, leaf, .loan :: Pi,
     .mutLoan rfl rfl (.refl rfl) hb, .mutLoan rfl rfl (.refl rfl) hr,
     .enterMutableLoan rfl hd rfl rfl ha, hs,
@@ -332,7 +332,7 @@ theorem SharedSubtype.initial_access
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current : Value} {Q : Projs} {Pi : PathElems}
     {T : String} {αs : List (Option Lifetime)} {τs : List Value}
-    (hD : D.WellFormed) (hΓ : LftCtxWellFormed Γ)
+    (hD : D.WellFormed)
     (hw : source.WellFormed D Δ) (hl : current.AllValidLifetimes Γ)
     (hs : SharedSubtype D Δ Γ source current)
     (ha : Access Γ current Q .immut (.adt T αs τs) Pi) :
@@ -349,7 +349,7 @@ theorem SharedSubtype.initial_access
           subst Q
           subst Pi
           simp only [Value.AllValidLifetimes] at hl
-          exact (hs.initial_access hD hΓ (Value.WellFormed.box_iff.mp hw) hl ha).box
+          exact (hs.initial_access hD (Value.WellFormed.box_iff.mp hw) hl ha).box
       | base hQ ht hPi => cases ht
       | derefMutBorrow hv hQ hPi hk ha | derefSharedBorrow hv hQ hPi hk ha
       | enterMutableLoan hv hd hQ hPi ha | enterSharedLoan hv hk hQ hPi ha
@@ -363,9 +363,9 @@ theorem SharedSubtype.initial_access
           subst Q
           subst Pi
           cases α with
-          | none => exact (hΓ.not_le_none hl.1 hge).elim
+          | none => exact (hge.not_le_none hl.1).elim
           | some a =>
-              exact (hs.initial_access hD hΓ
+              exact (hs.initial_access hD
                 (Value.WellFormed.mutBorrow_iff.mp hw).2.2 hl.2.2 ha).mutBorrow hge hc
       | base hQ ht hPi => cases ht
       | derefBox hv hQ hPi ha | derefSharedBorrow hv hQ hPi hk ha
@@ -380,9 +380,9 @@ theorem SharedSubtype.initial_access
           subst Q
           subst Pi
           cases α with
-          | none => exact (hΓ.not_le_none hl.1 hge).elim
+          | none => exact (hge.not_le_none hl.1).elim
           | some a =>
-              exact (hs.initial_access hD hΓ
+              exact (hs.initial_access hD
                 (Value.WellFormed.shrBorrow_iff.mp hw) hl.2 ha).shrBorrow hge
       | base hQ ht hPi => cases ht
       | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
@@ -396,9 +396,9 @@ theorem SharedSubtype.initial_access
           cases hv
           subst Q
           subst Pi
-          exact ((hs.initial_access hD hΓ
+          exact ((hs.initial_access hD
             (Value.WellFormed.mutLoan_iff.mp hw) hl.2 ha).mutLoan
-              hΓ (.leDead hd hle)).target_mutLoan
+              (.leDead hd hle)).target_mutLoan
       | base hQ ht hPi => cases ht
       | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
       | derefSharedBorrow hv hQ hPi hk ha | enterSharedLoan hv hk hQ hPi ha
@@ -411,7 +411,7 @@ theorem SharedSubtype.initial_access
           cases hv
           subst Q
           subst Pi
-          exact ((hs.initial_access hD hΓ
+          exact ((hs.initial_access hD
             (Value.WellFormed.shrLoan_iff.mp hw) hl.2 ha).shrLoan).target_shrLoan
       | base hQ ht hPi => cases ht
       | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
@@ -420,12 +420,12 @@ theorem SharedSubtype.initial_access
   | mutLoanDeadLeft hv ht hd hs =>
       subst source
       subst current
-      exact (hs.initial_access hD hΓ
-        (Value.WellFormed.mutLoan_iff.mp hw) hl ha).mutLoan hΓ hd
+      exact (hs.initial_access hD
+        (Value.WellFormed.mutLoan_iff.mp hw) hl ha).mutLoan hd
   | shrLoanLeft hv ht hs =>
       subst source
       subst current
-      exact (hs.initial_access hD hΓ (Value.WellFormed.shrLoan_iff.mp hw) hl ha).shrLoan
+      exact (hs.initial_access hD (Value.WellFormed.shrLoan_iff.mp hw) hl ha).shrLoan
   | mutLoanRight hv ht hs =>
       subst source
       subst current
@@ -434,7 +434,7 @@ theorem SharedSubtype.initial_access
           cases hv
           subst Q
           subst Pi
-          exact ((hs.mono (Ctx.Le.kill_dead hd)).initial_access hD hΓ hw hl.2 ha).target_mutLoan
+          exact ((hs.mono (Ctx.Le.kill_dead hd)).initial_access hD hw hl.2 ha).target_mutLoan
       | base hQ ht hPi => cases ht
       | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
       | derefSharedBorrow hv hQ hPi hk ha | enterSharedLoan hv hk hQ hPi ha
@@ -447,7 +447,7 @@ theorem SharedSubtype.initial_access
           cases hv
           subst Q
           subst Pi
-          exact (hs.initial_access hD hΓ hw hl.2 ha).target_shrLoan
+          exact (hs.initial_access hD hw hl.2 ha).target_shrLoan
       | base hQ ht hPi => cases ht
       | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
       | derefSharedBorrow hv hQ hPi hk ha | enterMutableLoan hv hd hQ hPi ha
@@ -470,7 +470,7 @@ theorem SharedSubtype.initial_access
           rw [← heq] at ha
           have hsub := hfields _ hi
           have hfw := (Value.WellFormed.tuple_iff.mp hw) _ (List.getElem_mem hi)
-          exact (hsub.initial_access hD hΓ hfw (live_get hl _ hi') ha).tuple hlen hi hfields
+          exact (hsub.initial_access hD hfw (live_get hl _ hi') ha).tuple hlen hi hfields
       | base hQ ht hPi => cases ht
       | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
       | derefSharedBorrow hv hQ hPi hk ha | enterMutableLoan hv hd hQ hPi ha
@@ -489,7 +489,7 @@ theorem SharedSubtype.initial_access
           rw [← heq] at ha
           have hsub := hfields _ hi
           have hfw := (Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hi)
-          exact (hsub.initial_access hD hΓ hfw (live_get hl.2.2 _ hi') ha).cons hh hlen hi hfields
+          exact (hsub.initial_access hD hfw (live_get hl.2.2 _ hi') ha).cons hh hlen hi hfields
       | base hQ ht hPi => cases ht
       | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
       | derefSharedBorrow hv hQ hPi hk ha | enterMutableLoan hv hd hQ hPi ha
@@ -511,7 +511,7 @@ theorem SharedSubtype.initial_access
           have hwe := (hr.wellFormed_iff hD).mp hw
           have hfw := (Value.WellFormed.cons_iff.mp hwe).2.2 _ (List.getElem_mem hi)
           have hsub := hfields _ hi
-          exact (hsub.initial_access hD hΓ hfw (live_get hl.2.2 _ hi') ha).struct
+          exact (hsub.initial_access hD hfw (live_get hl.2.2 _ hi') ha).struct
             hD hd hn hw hh hlen hi hfields
       | base hQ ht hPi => cases ht
       | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
@@ -530,7 +530,7 @@ theorem SharedSubtype.initial_access
       cases ha with
       | derefMutBorrow hv hQ hPi hk ha =>
           cases hv
-          exact (hΓ.not_live_of_dead hd hl.1).elim
+          exact (hd.not_live hl.1).elim
       | base hQ ht hPi => cases ht
       | derefBox hv hQ hPi ha | derefSharedBorrow hv hQ hPi hk ha
       | enterMutableLoan hv hd hQ hPi ha | enterSharedLoan hv hk hQ hPi ha
@@ -540,7 +540,7 @@ theorem SharedSubtype.initial_access
       cases ha with
       | derefSharedBorrow hv hQ hPi hk ha =>
           cases hv
-          exact (hΓ.not_live_of_dead hd hl.1).elim
+          exact (hd.not_live hl.1).elim
       | base hQ ht hPi => cases ht
       | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
       | enterMutableLoan hv hd hQ hPi ha | enterSharedLoan hv hk hQ hPi ha

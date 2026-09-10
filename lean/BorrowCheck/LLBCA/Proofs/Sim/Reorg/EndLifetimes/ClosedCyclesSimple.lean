@@ -10,7 +10,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformGiveBack
 
 Phase 4 of the extended `Reorg-EndLifetimes` schedule re-runs `Env.simpleEndRun`
 after the cycle-dissolution phase, because a dissolve may write back a value
-carrying a dead lifetime of `Alpha`. That trailing run must not undo phase 3's
+carrying a target-dead lifetime. That trailing run must not undo phase 3's
 achievement, `Env.ClosedCycles`.
 
 It does not: every `DirectSimpleEnd` rule reads a value at `π`, drops one
@@ -150,10 +150,10 @@ private theorem Env.closedCycles_header_write
   exact ⟨π_b, β', τ'_p, τ'_c, v'_c, hborrow', hprefix⟩
 
 /-- **W9a** — one simple-end step preserves `Env.ClosedCycles`. -/
-private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx}
     {Ω Ω' : Env}
     (hclosed : Ω.ClosedCycles)
-    (hstep : DirectSimpleEnd Γ Alpha Ω Ω') :
+    (hstep : DirectSimpleEnd Γ Ω Ω') :
     Ω'.ClosedCycles := by
   cases hstep with
   | deadMutBorrow hread hmem hwrite =>
@@ -296,10 +296,10 @@ private theorem DirectSimpleEnd.closedCycles {Γ : BC.LftCtx} {Alpha : Finset Li
         simp at h
 
 /-- **W9b** — hence the whole simple-end run preserves `Env.ClosedCycles`. -/
-theorem SimpleReorgEnd.closedCycles {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+theorem SimpleReorgEnd.closedCycles {Γ : BC.LftCtx}
     {Ω Ω' : Env}
     (hclosed : Ω.ClosedCycles)
-    (hsteps : SimpleReorgEnd Γ Alpha Ω Ω') :
+    (hsteps : SimpleReorgEnd Γ Ω Ω') :
     Ω'.ClosedCycles := by
   induction hsteps with
   | refl => exact hclosed

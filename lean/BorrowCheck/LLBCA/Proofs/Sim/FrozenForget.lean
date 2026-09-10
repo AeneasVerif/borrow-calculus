@@ -24,57 +24,33 @@ theorem LftMorphism.kill
     {σ : Option Lifetime → Option Lifetime} {Γ Γ' : BC.LftCtx}
     (h : LftMorphism σ Γ Γ') (α : Option Lifetime) :
     LftMorphism σ (Γ.kill α) (Γ'.kill (σ α)) := by
-  have hkilled : BC.LftDead (Γ'.kill (σ α)) (σ α) := by
-    cases hα : σ α with
-    | none => exact .empty
-    | some a =>
-        apply BC.LftDead.mem
-        simp [BC.LftLive, BC.LftCtx.kill]
+  have hkilled : BC.LftDead (Γ'.kill (σ α)) (σ α) :=
+    BC.LftDead.killed _ _
+  have hdead : ∀ {β}, BC.LftDead (Γ.kill α) β →
+      BC.LftDead (Γ'.kill (σ α)) (σ β) := by
+    intro β hd
+    cases hd with
+    | @mem a ha =>
+        by_cases halive : BC.LftLive Γ a
+        · exact .leDead hkilled
+            ((h.le (BC.LftLive.le_of_not_live_kill halive ha)).kill_mono _)
+        · exact (h.dead (.mem halive)).kill_mono _
+    | empty =>
+        rw [h.empty]
+        exact .empty
   have hle : ∀ {β γ}, BC.LftLe (Γ.kill α) β γ →
       BC.LftLe (Γ'.kill (σ α)) (σ β) (σ γ) := by
     intro β γ hβγ
-    refine BC.LftLe.rec
-      (motive_1 := fun β γ _ => BC.LftLe (Γ'.kill (σ α)) (σ β) (σ γ))
-      (motive_2 := fun β _ => BC.LftDead (Γ'.kill (σ α)) (σ β))
-      ?refl ?assum ?trans ?deadLe ?mem ?empty ?leDead hβγ
-    case refl =>
-        intro β γ heq
+    induction hβγ with
+    | refl heq =>
         exact .refl (congrArg σ heq)
-    case assum =>
-        intro a b hc
-        rw [BC.LftCtx.kill_constraints] at hc
-        exact (h.le (.assum hc)).kill_mono _
-    case trans =>
-        intro a b c _ _ ihab ihbc
+    | assum hc =>
+        exact (h.le (.assum (Γ.kill_constraints_subset α hc))).kill_mono _
+    | trans h₁ h₂ ihab ihbc =>
         exact .trans ihab ihbc
-    case deadLe =>
-        intro a b _ ih
-        exact .deadLe ih
-    case mem =>
-        intro a ha
-        by_cases halive : BC.LftLive Γ a
-        · have heq : α = some a := by
-            cases α with
-            | none => exact (ha halive).elim
-            | some b =>
-                have hab : a = b := by
-                  by_contra hne
-                  exact ha ⟨halive, hne⟩
-                subst b
-                rfl
-          simpa only [heq] using hkilled
-        · exact (h.dead (.mem halive)).kill_mono _
-    case empty =>
-        rw [h.empty]
-        exact .empty
-    case leDead =>
-        intro a b _ _ ihd ihab
-        exact .leDead ihd ihab
-  refine ⟨h.empty, hle, ?_⟩
-  intro β hβ
-  have hβnone := hle (BC.LftLe.deadLe (β := none) hβ)
-  rw [h.empty] at hβnone
-  exact .leDead .empty hβnone
+    | deadLe hd =>
+        exact .deadLe (hdead hd)
+  exact ⟨h.empty, hle, hdead⟩
 
 open scoped Classical
 
@@ -95,41 +71,30 @@ theorem keepFrozen_fixed {Γ : BC.LftCtx} {α : Option Lifetime}
     images are target frozen-only assumptions, not merely raw Γ_f records. -/
 theorem keepFrozen_morphism {Γ Γ_f : BC.LftCtx} (hle : Γ.Le Γ_f) :
     LftMorphism (keepFrozen Γ) Γ.frozenOnly Γ_f.frozenOnly := by
+  have hdead : ∀ {α}, BC.LftDead Γ.frozenOnly α →
+      BC.LftDead Γ_f.frozenOnly (keepFrozen Γ α) := by
+    intro α hd
+    cases hd with
+    | mem ha =>
+        change _ ∉ Γ.frozen at ha
+        rw [keepFrozen, if_neg ha]
+        exact .empty
+    | empty => exact .empty
   have horder : ∀ {α β}, BC.LftLe Γ.frozenOnly α β →
       BC.LftLe Γ_f.frozenOnly (keepFrozen Γ α) (keepFrozen Γ β) := by
     intro α β hαβ
-    refine BC.LftLe.rec
-      (motive_1 := fun α β _ =>
-        BC.LftLe Γ_f.frozenOnly (keepFrozen Γ α) (keepFrozen Γ β))
-      (motive_2 := fun α _ =>
-        BC.LftDead Γ_f.frozenOnly (keepFrozen Γ α))
-      ?refl ?assum ?trans ?deadLe ?mem ?empty ?leDead hαβ
-    case refl =>
-        intro α β heq
+    induction hαβ with
+    | refl heq =>
         exact .refl (congrArg (keepFrozen Γ) heq)
-    case assum =>
-        intro a b hc
+    | @assum a b hc =>
         simp only [keepFrozen, if_pos hc.1, if_pos hc.2.1]
         exact .assum ⟨hle.2.1 a hc.1, hle.2.1 b hc.2.1,
           hle.2.2 _ _ hc.2.2⟩
-    case trans =>
-        intro a b c _ _ ihab ihbc
+    | trans h₁ h₂ ihab ihbc =>
         exact .trans ihab ihbc
-    case deadLe =>
-        intro a b _ ih
-        exact .deadLe ih
-    case mem =>
-        intro a ha
-        change a ∉ Γ.frozen at ha
-        rw [keepFrozen, if_neg ha]
-        exact .empty
-    case empty => exact .empty
-    case leDead =>
-        intro a b _ _ ihd ihab
-        exact .leDead ihd ihab
-  refine ⟨rfl, horder, ?_⟩
-  intro α hα
-  exact .leDead .empty (horder (BC.LftLe.deadLe (β := none) hα))
+    | deadLe hd =>
+        exact .deadLe (hdead hd)
+  exact ⟨rfl, horder, hdead⟩
 
 theorem LftMorphism.comp
     {σ : Option Lifetime → Option Lifetime} {Γ Γ' : BC.LftCtx}

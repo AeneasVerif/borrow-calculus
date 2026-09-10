@@ -54,7 +54,7 @@ end
 
 `Value.AllValidLifetimes` only ever inspects `Γ.live`, so growing the live set
 preserves it. This is what makes `Value.FrozenLifetimes` — which is
-`Value.AllValidLifetimes` at `Γ[live := Γ.frozen]`
+`Value.AllValidLifetimes` at `Γ.frozenOnly`
 (`doc/Proofs/llbca.typ`, § Environments) — monotone in `Γ.frozen`, and hence
 preserved by every reorganization step that only grows the lifetime context. -/
 

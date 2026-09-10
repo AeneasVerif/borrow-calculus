@@ -1347,7 +1347,7 @@ private theorem Read.sharedLoan_mem_loanSet
   simpa [Value.loanSet] using hmem
 
 theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
-    {Γ : LftCtx} (hΓ : LftCtxWellFormed Γ)
+    {Γ : LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
     (hsub : Subtype D Δ Γ Α Λ v v') :
     v.SharedLoanTargets D Δ Γ v' := by
@@ -1652,7 +1652,7 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
         have heq := Read.det hread (Read.base rfl rfl)
         injection heq with hvis hk hγ hvalue
         subst_vars
-        exact (husable.not_dead hΓ hdead).elim
+        exact (husable.not_dead hdead).elim
     | cons e Q =>
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, hread⟩ := hread

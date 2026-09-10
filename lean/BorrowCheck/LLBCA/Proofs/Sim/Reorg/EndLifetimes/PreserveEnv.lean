@@ -12,8 +12,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
     {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
-    (hvalid : Env.AllValidLifetimes Γ Ω)
-    (hnosb : Ω.NoHardShrBorrow Alpha)
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (htransform : Env.RootEndTransform D Δ
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
@@ -77,12 +76,9 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
       have hloanValue := EnvRead.det hloan₀' hloan
       injection hloanValue
       subst_vars
-      have hα₀Valid :=
-        (hvalid.read hroot).1
-      have hα₀Not := hnosb hroot
       have hα₀Live :
           BC.LftLive (Γ.killSet Alpha) α₀ :=
-        ⟨hα₀Valid, hα₀Not⟩
+        hnosb hroot
       have husable :
           UsableSharedLifetime (Γ.killSet Alpha) β₀ :=
         ⟨α₀, hα₀Live, hα₀β₀⟩
@@ -207,8 +203,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
-    (hvalid : Env.AllValidLifetimes Γ Ω)
-    (hnosb : Ω.NoHardShrBorrow Alpha) :
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     ∀ {π_b' : Path} {ℓ : LoanId} {P : Projs}
       {α₀ : Lifetime} {τ₀ : BC.Value}
       {α' : Option Lifetime} {τ' : BC.Value},
@@ -229,11 +224,9 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
   obtain ⟨π_l, π_a, vis_l, β, v_l, v_a,
       hloan, hα₀β, hpe, hshared⟩ :=
     hwf.sbToSl hborrow
-  have hα₀Valid := (hvalid.read hborrow).1
-  have hα₀Not := hnosb hborrow
   have hα₀Live :
       BC.LftLive (Γ.killSet Alpha) α₀ :=
-    ⟨hα₀Valid, hα₀Not⟩
+    hnosb hborrow
   have husable :
       UsableSharedLifetime (Γ.killSet Alpha) β :=
     ⟨α₀, hα₀Live, hα₀β⟩
@@ -243,7 +236,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
   have hrootLoan := hloan.append
     (Read.shrLoan rfl rfl (Read.base rfl rfl))
   obtain ⟨mid, π_mid, hmid, hview₀⟩ :=
-    hpe.retargetEndEnv hwf hvalid hnosb h
+    hpe.retargetEndEnv hwf hnosb h
       hrootLoan (Or.inr ⟨α₀, rfl⟩)
       (π_l' ++ [PathElem.loan])
   obtain ⟨v_a', π_a', hpe', hview₁⟩ :=
@@ -264,9 +257,10 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     (h : Env.RootEndTransform D Δ
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
     (hvalid : Env.AllValidLifetimes Γ Ω)
-    (hnosb : Ω.NoHardShrBorrow Alpha) :
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := {
   declsWf := hwf.declsWf
   tyVarsWf := hwf.tyVarsWf
@@ -281,7 +275,7 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
   cmbToCml := h.cmbToCml hwf
   loanUnique := h.loanUnique hwf
   borrowUnique := h.borrowUnique hwf
-  sbToSl := h.sbToSl hwf hvalid hnosb
+  sbToSl := h.sbToSl hwf hnosb
 }
 
 private theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
@@ -304,13 +298,13 @@ private theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
   injection hpath
 
 theorem Env.RootEndTransform.noHardShrBorrow {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ Γ' : BC.LftCtx}
     {Ω Ω' : Env} {changed : Nat}
     {binder : TypedBinder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
-    (hnosb : Ω.NoHardShrBorrow Alpha) :
-    Ω'.NoHardShrBorrow Alpha := by
+    (hnosb : Ω.NoHardShrBorrow Γ') :
+    Ω'.NoHardShrBorrow Γ' := by
   intro π ℓ P α₀ τ₀ α τ hread
   obtain ⟨π₀, β, σ, hsource, hpos,
       hbranches, hle, hsub⟩ :=

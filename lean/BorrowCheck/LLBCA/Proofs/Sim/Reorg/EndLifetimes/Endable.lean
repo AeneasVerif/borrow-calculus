@@ -42,20 +42,17 @@ private theorem latestFuture_allFrozenDeep
     throughout: that is what `hwf` supplies. -/
 private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
-    (hgroup : BC.IsEndableLftGroup Γ Alpha)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hwf : τ.WellFormed D Δ.toBC)
     (hfrozen : BCValueAllFrozenDeep Γ τ) :
     τ.Endable D Δ.toBC Γ Alpha := by
   have hnotPending : ∀ {α : Option Lifetime},
       BC.LftFrozenOpt Γ α →
-      ¬ (α = none ∨ BC.LftMem α Alpha) := by
+      ¬ BC.LftDead (Γ.killSet Alpha) α := by
     intro α hα hpending
     cases α with
     | none => exact hα
-    | some α =>
-        rcases hpending with hnone | hmem
-        · simp at hnone
-        · exact hgroup.2.1 α hmem hα
+    | some α => exact hpending.not_live (hgroup.frozen_live hα)
   induction τ using BC.Value.induct with
   | lit => simp only [BC.Value.Endable]
   | var => simp only [BC.Value.Endable]
@@ -91,14 +88,13 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
   | bot =>
       simp only [BC.Value.Endable]
   | adt T αs τs ihs =>
-      -- `AdtLftOk` only constrains a declared constraint whose *longer*
-      -- lifetime is pending. Every lifetime argument of a frozen ADT is
-      -- frozen, hence never pending, so the condition holds vacuously.
+      /- Every lifetime argument of a frozen ADT survives in the target,
+         so its pending-argument obligations hold vacuously. -/
       simp only [BCValueAllFrozenDeep] at hfrozen
       obtain ⟨⟨T_d, hd, _, _⟩, hwfτs⟩ := BC.Value.WellFormed.adt_iff.mp hwf
       simp only [BC.Value.Endable, BC.AdtLftOk]
       -- no lifetime argument of a frozen ADT is pending
-      have hnoPending : ¬ BC.AdtLftPending Alpha αs := by
+      have hnoPending : ¬ BC.AdtLftPending (Γ.killSet Alpha) αs := by
         rintro ⟨i, hi, hpending⟩
         exact hnotPending (hfrozen.1 αs[i] (List.getElem_mem hi)) hpending
       exact ⟨⟨T_d, hd, fun hpending => absurd hpending hnoPending⟩,
@@ -120,7 +116,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
     {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime} {v : Value}
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
     (hwf : v.WellFormed D Δ Γwf Α allowDead) (hfrozen : v.Frozen Γwf)
-    (hgroup : BC.IsEndableLftGroup Γ Alpha) :
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha) :
     v.Endable D Δ Γ Alpha := by
   have hfrozenTarget : v.Frozen Γ :=
     hfrozen.mono hFrozenSubset
@@ -183,14 +179,11 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
                 hfrozen.2.2.2)
         | mutBorrow _ _ α _ v =>
             have hpending :
-                ¬ (α = none ∨ BC.LftMem α Alpha) := by
+                ¬ BC.LftDead (Γ.killSet Alpha) α := by
               intro hpending
               cases α with
               | none => exact hfrozen.2.1
-              | some α =>
-                  rcases hpending with hnone | hmem
-                  · simp at hnone
-                  · exact hgroup.2.1 α hmem hfrozen.2.1
+              | some α => exact hpending.not_live (hgroup.frozen_live hfrozen.2.1)
             simp only [Value.Endable]
             exact ⟨fun hp => absurd hp hpending,
               ih (by simp_all; omega) hwf.2.2.1 hfrozen.2.2.2⟩
@@ -273,7 +266,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
     (hto : ToBC v τ)
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
     (hwf : v.WellFormed D Δ Γwf Α allowDead)
-    (hgroup : BC.IsEndableLftGroup Γ Alpha)
+    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hend : τ.Endable D Δ.toBC Γ Alpha) :
     v.Endable D Δ Γ Alpha := by
   revert hwf

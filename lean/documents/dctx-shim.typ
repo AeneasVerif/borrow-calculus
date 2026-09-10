@@ -17,11 +17,14 @@
 #let vmoveable(..args) = if args.pos().len() >= 3 { helpers.vmoveable(..args) } else { helpers.vmoveable($cal(D)$, ..args) }
 
 
-// `BC.endLftArgs A αs` replaces by ∅ every lifetime argument of an ADT/constructor
-// value that is in the ending set A. The reference has no helper for it: `End-Adt`
-// and `End-Cons` spell the operation out inline as
-// `∀ i. α'?_i = if α?_i ∈ A then ∅ else α?_i`. Render it as a named operation.
-#let endlftargs(a, l) = $#box[#raw("end_lfts")$(#a, #l)$]$
+// `BC.endLftArgs Γ αs` normalizes dead arguments in the supplied target context.
+// Render the ordered list comprehension explicitly, matching the reference's
+// pointwise equations in End-Adt, End-Cons, StrongEnd, and EndValue-Adt.
+#let endlftargs(gamma, l) = $[
+  #helpers.kw("if") thin (#helpers.jlftdead(gamma, $alpha^?$))
+    thin #helpers.kw("then") thin emptyset thin #helpers.kw("else") thin alpha^?
+  thin #helpers.kw("for") thin alpha^? thin #helpers.kw("in") thin #l
+]$
 
 // Type-variable constraints. The reference writes them inline in `TyVar-Copy` /
 // `TyVar-Move` / `TyVar-Forget` as `(a : Copy) ∈ Δ.constraints` and has no helper,

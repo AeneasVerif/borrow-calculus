@@ -21,7 +21,7 @@ private theorem SharedSubtypeVT.adt_transparent
     {v child : Value} {T : String}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (h : SharedSubtypeVT D Δ Γ v (.adt T αs τs))
-    (hΓ : LftCtxWellFormed Γ) (hal : v.AllValidLifetimes Γ)
+    (hal : v.AllValidLifetimes Γ)
     (hc : v.placeTransparentChild = some child) :
     SharedSubtypeVT D Δ Γ child (.adt T αs τs) := by
   cases h with
@@ -33,7 +33,7 @@ private theorem SharedSubtypeVT.adt_transparent
       exact hs
   | virtualMutLoan hv hle hmem hs =>
       subst hv
-      have hn : ¬ BC.LftDead Γ _ := UsableSharedLifetime.not_dead hΓ ⟨_, hal.1, hle⟩
+      have hn : ¬ BC.LftDead Γ _ := UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩
       exact (hn hs.mutLoan_adt_inv.1).elim
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | shrBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | fakeMutLoan
@@ -96,7 +96,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterDeadMutBorrow hv hk hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs
       subst hv
-      have hs' := hs.adt_transparent hΩ.lftWf (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
       obtain ⟨tables, ht, hobs⟩ := ih ho hn
         (hr.append (Read.deadMutBorrow rfl rfl (.base rfl rfl))) hT hs'
       simp only [Path.cycle_mem_append (show PathElem.bot ≠ .cycle by decide)] at hobs
@@ -106,7 +106,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterDeadShrBorrow hv hk hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs
       subst hv
-      have hs' := hs.adt_transparent hΩ.lftWf (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
       obtain ⟨tables, ht, hobs⟩ := ih ho hn
         (hr.append (Read.deadShrBorrow rfl rfl (.base rfl rfl))) hT hs'
       simp only [Path.cycle_mem_append (show PathElem.bot ≠ .cycle by decide)] at hobs
@@ -116,7 +116,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterVirtualBottom hv hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs
       subst hv
-      have hs' := hs.adt_transparent hΩ.lftWf (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
       obtain ⟨tables, ht, hobs⟩ := ih ho hn
         (hr.append (Read.bot rfl rfl (.base rfl rfl))) hT hs'
       simp only [Path.cycle_mem_append (show PathElem.bot ≠ .cycle by decide)] at hobs
@@ -126,7 +126,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterVirtualMutLoan hv hk hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs
       subst hv
-      have hs' := hs.adt_transparent hΩ.lftWf (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
       obtain ⟨tables, ht, hobs⟩ := ih ho hn
         (hr.append (Read.virtualMutLoan rfl rfl (.base rfl rfl))) hT hs'
       simp only [Path.cycle_mem_append (show PathElem.loan ≠ .cycle by decide)] at hobs
@@ -136,7 +136,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterSharedLoan hv hk hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs
       subst hv
-      have hs' := hs.adt_transparent hΩ.lftWf (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
       obtain ⟨tables, ht, hobs⟩ := ih ho hn
         (hr.append (Read.shrLoan rfl rfl (.base rfl rfl))) hT hs'
       simp only [Path.cycle_mem_append (show PathElem.loan ≠ .cycle by decide)] at hobs
@@ -146,7 +146,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   | enterFakeMutLoan hv hp ih =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hT hs
       subst hv
-      have hs' := hs.adt_transparent hΩ.lftWf (hΩ.allLive_of_envRead hr) rfl
+      have hs' := hs.adt_transparent (hΩ.allLive_of_envRead hr) rfl
       obtain ⟨tables, ht, hobs⟩ := ih ho hn
         (hr.append (Read.fakeMutLoan rfl rfl (.base rfl rfl))) hT hs'
       simp only [Path.cycle_mem_append (show PathElem.loan ≠ .cycle by decide)] at hobs

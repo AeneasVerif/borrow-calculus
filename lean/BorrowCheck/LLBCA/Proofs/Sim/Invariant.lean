@@ -46,8 +46,9 @@ def Value.MutLoanLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Valu
 /-! ### Environment well-formedness (the simulation invariant)
 
 `Env.WellFormed D Δ Γ Ω` contains structural cross-value obligations;
-`Env.WellFormedAndLive D Δ Γ Ω` additionally carries lifetime-context
-well-formedness and validity. Loans/borrows are located by reading the
+`Env.WellFormedAndLive D Δ Γ Ω` additionally requires every lifetime stored
+in the environment to be valid. Lifetime-context well-formedness is intrinsic
+to `Γ`. Loans/borrows are located by reading the
 environment at a path (`EnvRead Ω π (…)`); two such paths being *disjoint*
 (`Path.Disjoint`) means the loan and borrow occupy distinct, non-nested
 locations. -/
@@ -150,8 +151,6 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
 structure Env.WellFormedAndLive (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (allowDead : Bool := false) : Prop
     extends Env.WellFormed D Δ Γ Ω allowDead where
-  /-- The lifetime context is well-formed. -/
-  lftWf : LftCtxWellFormed Γ
   /-- All lifetimes stored in the environment are valid. -/
   allLive : Env.AllValidLifetimes Γ Ω
 
@@ -179,7 +178,6 @@ theorem Env.WellFormedAndLive.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} (h : Env.WellFormedAndLive D Δ Γ Ω false) :
     Env.WellFormedAndLive D Δ Γ Ω true where
   toWellFormed := h.toWellFormed.mono_allowDead
-  lftWf := h.lftWf
   allLive := h.allLive
 
 private theorem Env.virtualBottomForgettable_of_bindingsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -537,15 +535,15 @@ theorem Env.CyclicPairsSameFrame.envWrite₂ {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Invariant maintained while simulating `Reorg-EndLifetimes`.
     `Ω'_r` is the final BC environment fixed by the source derivation.
 
-    The nine conditions are carried as **named fields**, in the order below.
+    The eight conditions are carried as **named fields**, in the order below.
 
     `endable` is the reference's own `endable(D, Δ, Γ, Α, Ω)`
     (`doc/Proofs/llbca.typ`, § Reorganizations), which looks at the named
     bindings of the *current frame* only. Nothing more is needed: by
     `outerFrozen` a value outside the current frame has only `∅` or frozen
-    lifetimes, while `group` keeps `Α` disjoint from `Γ.frozen`, so every borrow
-    or loan whose initial lifetime is a concrete member of `Α` — the only ones
-    this phase has to give back — lives in the current frame
+    lifetimes, while `group` keeps every frozen lifetime live after killing
+    the predecessors of `Α`. Thus every borrow or loan whose concrete initial
+    lifetime is dead in that target context lives in the current frame
     (`Env.lt_curFrame_of_envRead_mutBorrow`).
 
     `cyclicPairsSameFrame` is *derived*, not assumed: at phase entry it follows
@@ -554,10 +552,8 @@ theorem Env.CyclicPairsSameFrame.envWrite₂ {D : BC.DeclCtx} {Δ : TyVarCtx}
     `Env.ReorgInvariant.restore_cyclicMutBorrow_at`. -/
 structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime) (Ω'_r : BC.Env) (Ω : Env) : Prop where
-  /-- The lifetime context is well-formed. -/
-  lftCtxWf : LftCtxWellFormed Γ
-  /-- `Α` is an endable group of lifetimes of `Γ`. -/
-  group : BC.IsEndableLftGroup Γ Alpha
+  /-- Killing the predecessors of `Α` preserves every frozen lifetime of `Γ`. -/
+  group : BC.EndableLifetimeCtx Γ Alpha
   /-- The reference's `endable(D, Δ, Γ, Α, Ω)`. -/
   endable : Endable D Δ Γ Alpha Ω
   /-- Every lifetime stored in the environment is valid. -/
@@ -566,7 +562,7 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   outerFrozen : Env.OuterFramesFrozen Γ Ω
   /-- The BC image of `Ω` still ends `Α` into the pinned `Ω'_r`. -/
   bcEnd : ∃ Ω' : BC.Env,
-    Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D Alpha Ω' Ω'_r
+    Ω.toBC = Ω' ∧ BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω' Ω'_r
   /-- Environment well-formedness, at the permissive mode, under `Γ.killSet Α`. -/
   wellFormed : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true
   /-- Persistent anonymous bindings are droppable. -/

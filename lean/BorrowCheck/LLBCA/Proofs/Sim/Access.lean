@@ -54,12 +54,12 @@ theorem Env.ClosedCycles.cyclicMutLoan_absurd {Ω : Env} {π : Path}
 theorem hiddenLoan_absurd {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Ω : Env}
     {allowDead : Bool}
     {π : Path} {v : Value} {τ : BC.Value}
-    (hΓ : LftCtxWellFormed Γ) (hclosed : Env.ClosedCycles Ω)
+    (hclosed : Env.ClosedCycles Ω)
     (hnc : PathElem.cycle ∉ π.projs) (hread : EnvRead Ω π v)
     (hwf : v.WellFormed D Δ Γ Α allowDead) (hal : Value.AllValidLifetimes Γ v)
     (h : v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ) : False := by
   rcases h with hhid | hcyc
-  · exact hhid.absurd hΓ hwf hal
+  · exact hhid.absurd hwf hal
   · obtain ⟨ℓ, α, τ_f, τs, rfl, -⟩ := hcyc
     exact hclosed.cyclicMutLoan_absurd hnc hread
 
@@ -73,14 +73,14 @@ theorem hiddenLoan_absurd {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Ω : E
     never reachable at an `Α = ∅` position. -/
 theorem hidden_absurd_empty {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {π : Path} {v : Value} {τ : BC.Value}
-    (hΓ : LftCtxWellFormed Γ) (hclosed : Env.ClosedCycles Ω)
+    (hclosed : Env.ClosedCycles Ω)
     (hnc : PathElem.cycle ∉ π.projs) (hread : EnvRead Ω π v)
     (hwf : v.WellFormed D Δ Γ ∅) (hal : Value.AllValidLifetimes Γ v)
     (h : v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ ∨ v.HiddenShrLoan τ) :
     False := by
   rcases h with hhid | hcyc | hshr
-  · exact hiddenLoan_absurd hΓ hclosed hnc hread hwf hal (Or.inl hhid)
-  · exact hiddenLoan_absurd hΓ hclosed hnc hread hwf hal (Or.inr hcyc)
+  · exact hiddenLoan_absurd hclosed hnc hread hwf hal (Or.inl hhid)
+  · exact hiddenLoan_absurd hclosed hnc hread hwf hal (Or.inr hcyc)
   · obtain ⟨ℓ, α, w, rfl, -⟩ := hshr
     simp only [Value.WellFormed] at hwf
     rcases hwf.1 trivial with ⟨hmode, -⟩ | ⟨γ, hγ, -⟩
@@ -100,7 +100,7 @@ theorem hidden_absurd_empty {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa}
     {τ : BC.Value} {Pi : BC.PathElems}
-    (hΓ : LftCtxWellFormed Γ) (hclosed : Env.ClosedCycles Ω)
+    (hclosed : Env.ClosedCycles Ω)
     (hacc : BC.Access Γ σ P k τ Pi) :
     k = .mut → ∀ (v : Value) (pre : Path),
       EnvRead Ω pre v → PathElem.cycle ∉ pre.projs →
@@ -133,7 +133,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         exact ⟨v', by simpa [List.append_assoc] using
           PlaceEval.derefBox (Ω := Ω) (π := pre) rfl rfl hpe, hto',
           .step rfl rfl (by simp) hup, .derefBox rfl rfl hrd⟩
-      · exact (hidden_absurd_empty hΓ hclosed hnc hread hwf hal hhidden).elim
+      · exact (hidden_absurd_empty hclosed hnc hread hwf hal hhidden).elim
   | derefMutBorrow hv hP hPi _ _ ih =>
       intro hk v pre hread hnc hwf hal hto
       subst hv
@@ -156,14 +156,14 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
             rfl rfl (Or.inl rfl) hpe
       · cases v_inner with
         | none =>
-            exact (hΓ.not_live_of_dead hwf.2.1 hal.1).elim
+            exact (hwf.2.1.not_live hal.1).elim
         | some v_inner =>
-            exact (hΓ.not_live_of_dead hwf.2.1 hal.1).elim
+            exact (hwf.2.1.not_live hal.1).elim
       · /- A cyclic mutable borrow is a *dead* borrow, so it is refuted exactly
            like a dead mutable borrow: its lifetime is dead by well-formedness
            and live by `Value.AllValidLifetimes`. -/
-        exact (hΓ.not_live_of_dead hwf.2.1 hal.1).elim
-      · exact (hidden_absurd_empty hΓ hclosed hnc hread hwf hal hhidden).elim
+        exact (hwf.2.1.not_live hal.1).elim
+      · exact (hidden_absurd_empty hclosed hnc hread hwf hal hhidden).elim
   | derefSharedBorrow _ _ _ hallow _ _ =>
       intro hk
       subst hk
@@ -180,12 +180,12 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         ⟨ℓ, α, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨α₀, α, v_inner, τ_f, τs, rfl, rfl, hlatest⟩ |
         ⟨v_inner, rfl, hto_inner⟩ | hhidden
-      · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
+      · exact (hdead.not_live hal.2.1).elim
       · /- A *visible* cyclic mutable loan cannot be refuted by the dead/live
            clash — its lifetime is optional — but `Env.ClosedCycles` puts it
            inside its own cyclic mutable borrow, which BC cannot enter. -/
         exact (hclosed.cyclicMutLoan_absurd hnc hread).elim
-      · exact (hΓ.not_live_of_dead hdead hal.2.1).elim
+      · exact (hdead.not_live hal.2.1).elim
       · obtain ⟨v', hpe, hto', hup, hrd⟩ :=
           ih hk v_inner (pre ++ [PathElem.loan])
             (by
@@ -196,7 +196,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         exact ⟨v', by simpa [List.append_assoc] using
           PlaceEval.enterFakeMutLoan (Ω := Ω) (π := pre) rfl hpe,
           hto', .step rfl rfl (by simp) hup, .fakeMutLoan rfl rfl hrd⟩
-      · exact (hidden_absurd_empty hΓ hclosed hnc hread hwf hal hhidden).elim
+      · exact (hidden_absurd_empty hclosed hnc hread hwf hal hhidden).elim
   | enterSharedLoan _ hkne _ _ _ _ =>
       intro hk
       exact absurd hk hkne
@@ -227,7 +227,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         simpa [List.append_assoc] using
           PlaceEval.fieldTuple (Ω := Ω) (π := pre) rfl
             (List.getElem?_eq_getElem hiVs) rfl hpe
-      · exact (hidden_absurd_empty hΓ hclosed hnc hread hwf hal hhidden).elim
+      · exact (hidden_absurd_empty hclosed hnc hread hwf hal hhidden).elim
 
   | @fieldCons _ target _ _ _ _ _ _ component _ _ _ _ _
       hv hlookup hP hPi _ ih =>
@@ -262,7 +262,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         simpa [List.append_assoc] using
           PlaceEval.fieldAdt (Ω := Ω) (π := pre) rfl
             (List.getElem?_eq_getElem hiVs) rfl hpe
-      · exact (hidden_absurd_empty hΓ hclosed hnc hread hwf hal hhidden).elim
+      · exact (hidden_absurd_empty hclosed hnc hread hwf hal hhidden).elim
 
 /-- **A BC `mut` environment access is matched by an LLBCα place evaluation.** -/
 theorem access_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
@@ -288,7 +288,7 @@ theorem access_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
         ToBC.total (Value.WellFormed.consIndexed _ hwell)
       rw [hto_eq] at hto
       obtain ⟨v, hpe, hto_v, hup, hread⟩ :=
-        placeEval_toBC_mut hwf.lftWf hclosed hacc rfl v_bind
+        placeEval_toBC_mut hclosed hacc rfl v_bind
           ⟨i_l, []⟩ (EnvRead.base hl_l (.base rfl rfl)) (by simp)
           hwell hal hto
       refine ⟨v, i_l, .base hf_l hl_l (by simpa using hpe),
@@ -327,7 +327,7 @@ theorem access_toBC_mut_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         ToBC.total (Value.WellFormed.consIndexed _ hwell)
       rw [hto_eq] at hto
       obtain ⟨v, hpe, hto_v, hup, hread⟩ :=
-        placeEval_toBC_mut hwf.lftWf hclosed hacc rfl v_bind
+        placeEval_toBC_mut hclosed hacc rfl v_bind
           ⟨i_l, []⟩ (EnvRead.base hl_l (.base rfl rfl)) (by simp)
           hwell hal hto
       refine ⟨v, i_l, .base hf_l hl_l (by simpa using hpe),

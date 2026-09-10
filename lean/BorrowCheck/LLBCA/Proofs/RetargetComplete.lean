@@ -174,7 +174,6 @@ private theorem retargets_of_cyclicMutLoan {Δ : TyVarCtx} {Γ : LftCtx}
 private theorem retargets_of_hidden {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {allowDead : Bool}
     {Ω : Env} {Λ : Finset LoanId} {v : Value} {τ targetTy : BC.Value}
-    (hΓ : LftCtxWellFormed Γ)
     (hwt : Value.WellFormed D Δ Γ Α v allowDead)
     (hal : Value.AllValidLifetimes Γ v)
     (hwfT : BC.Value.WellFormed D Δ.toBC targetTy)
@@ -183,7 +182,7 @@ private theorem retargets_of_hidden {Δ : TyVarCtx} {Γ : LftCtx}
     (h : v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ) :
     Value.Retargets D Δ Γ Α Ω Λ v targetTy allowDead := by
   rcases h with hhid | hcyc
-  · exact (hhid.absurd hΓ hwt hal).elim
+  · exact (hhid.absurd hwt hal).elim
   · obtain ⟨ℓ, α, τ_f, τs, rfl, rfl⟩ := hcyc
     exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT halT hsub
 
@@ -240,7 +239,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hrank : sizeOf targetTy < rank)
     (hsourceRank : sizeOf v < sourceRank)
-    (hΓ : LftCtxWellFormed Γ) (hsub : BC.SubtypeTF D Δ.toBC Γ Α τ targetTy)
+    (hsub : BC.SubtypeTF D Δ.toBC Γ Α τ targetTy)
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hto : ToBC v τ)
     (hal : Value.AllValidLifetimes Γ v)
@@ -270,15 +269,15 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       (v.HiddenMutLoan τ ∨ v.HiddenCyclicMutLoan τ ∨ v.HiddenShrLoan τ) →
       Value.Retargets D Δ Γ Α Ω Λ v targetTy allowDead := by
     rintro (hhid | hcyc | hshr)
-    · exact (hhid.absurd hΓ hwt hal).elim
-    · exact retargets_of_hidden hΓ hwt hal hwfT hal' hsubOrig (Or.inr hcyc)
+    · exact (hhid.absurd hwt hal).elim
+    · exact retargets_of_hidden hwt hal hwfT hal' hsubOrig (Or.inr hcyc)
     · obtain ⟨ℓ, β, w, rfl, htoInner⟩ := hshr
       have hwtInner : w.WellFormed D Δ Γ Α allowDead := hwt.2
       obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
         hmutl_t, hmutb_t, hshared_t⟩ :=
         BC.Subtype.retargetValueAux rank (sourceRank - 1) hD (by simp_all)
           (by simp_all; omega)
-          hΓ hsub
+          hsub
           (Λ := insert ℓ Λ)
           hwf htoInner hal.2 hwtInner
           (by
@@ -328,7 +327,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
         hmutl_t, hmutb_t, hshared_t⟩ :=
         BC.Subtype.retargetValueAux (rank - 1) sourceRank hD (by simp_all; omega) (by simp_all; omega)
-        hΓ hinner
+        hinner
         hwf hto_inner hal hwt
         (by
           intro Q ℓ α₀ α τ_p v_c hr
@@ -421,7 +420,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 (by
                   have hlt := Value.getElem_size_lt vs i hiSource
                   omega)
-                hΓ (hcomponents i (by omega))
+                (hcomponents i (by omega))
                 hwf
                 (htos i hiSource (by omega))
                 (Values.AllValidLifetimes.get hal i hiSource)
@@ -541,7 +540,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
         hmutl_t, hmutb_t, hshared_t⟩ :=
         BC.Subtype.retargetValueAux (rank - 1) sourceRank hD (by simp_all; omega) (by simp_all; omega)
-        hΓ hinner
+        hinner
         (Λ := insert ℓ Λ)
           hwf
           hto_inner hal.2 hwt_inner
@@ -597,7 +596,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
         hmutl_t, hmutb_t, hshared_t⟩ :=
         BC.Subtype.retargetValueAux rank (sourceRank - 1) hD (by simp_all)
           (by simp_all; omega)
-          hΓ hinner
+          hinner
           (Λ := insert ℓ Λ)
           hwf hto_inner hal.2 hwt_inner
           (by
@@ -734,7 +733,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
         obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
           hmutl_t, hmutb_t, hshared_t⟩ :=
           BC.Subtype.retargetValueAux (rank - 1) sourceRank hD (by simp_all; omega) (by simp_all; omega)
-            hΓ hcurrent
+            hcurrent
             (Λ := insert ℓ Λ)
             hwf
             hto_cur hal.2.2.2 hwt.2.2.1
@@ -897,7 +896,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
             hmutl_t, hmutb_t, hshared_t⟩ :=
             BC.Subtype.retargetValueAux (rank - 1) sourceRank hD (by simp_all; omega) (by simp_all)
-              hΓ hinner
+              hinner
               hwf hto hal hwt hmutb hshared hvalid hal'.2
           have hsub_out : Subtype D Δ Γ Α Λ v (.fakeMutLoan none target) :=
             .fakeMutLoanRight rfl rfl hsub_t
@@ -958,7 +957,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
         hmutl_t, hmutb_t, hshared_t⟩ :=
         BC.Subtype.retargetValueAux (rank - 1) sourceRank hD (by simp_all; omega) (by simp_all)
-          hΓ hinner
+          hinner
           hwf hto hal hwt hmutb hshared
           hvalid hal'.2
       have hsub_out : Subtype D Δ Γ Α Λ v (.fakeMutLoan α target) :=
@@ -994,7 +993,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
         hmutl_t, hmutb_t, hshared_t⟩ :=
         BC.Subtype.retargetValueAux (rank - 1) sourceRank hD (by simp_all; omega) (by simp_all)
-          hΓ hinner
+          hinner
           (Λ := insert ℓ Λ)
           hwf hto hal (hwt.mono_alpha (Finset.subset_insert _ _)) hmutb hshared
           (Finset.Subset.trans hvalid
@@ -1033,7 +1032,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       · subst hα
         cases β with
         | none =>
-            exact (hΓ.not_le_none hal.2.1 hle).elim
+            exact (hle.not_le_none hal.2.1).elim
         | some β =>
             have hseq := subtypeSequence.append_one hwt.2.2.1
               (hlatest ▸ hinner.toSubtype)
@@ -1090,7 +1089,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       · subst hα
         cases β with
         | none =>
-            exact (hΓ.not_le_none hal.2.1 hle).elim
+            exact (hle.not_le_none hal.2.1).elim
         | some β =>
             have hseq := subtypeSequence.append_one hwt.2.2.2.1
               (hlatest ▸ hinner.toSubtype)
@@ -1136,7 +1135,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       · obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
           hmutl_t, hmutb_t, hshared_t⟩ :=
           BC.Subtype.retargetValueAux (rank - 1) sourceRank hD (by simp_all; omega) (by simp_all; omega)
-            hΓ hinner
+            hinner
             hwf
             hto_inner hal.2 hwt
             (by
@@ -1179,7 +1178,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
         ⟨α₀, α', v_inner, τ_f, τs, rfl, hα, hlatest⟩ |
         ⟨v_inner, rfl, hto_inner⟩ | hhidden
       · subst hα
-        exact (hΓ.not_live_of_dead hdead hal.2.1).elim
+        exact (hdead.not_live hal.2.1).elim
       · /- A *cyclic* mutable loan cannot be refuted here: its lifetime is
            optional, so it may be dead and valid at once (namely `∅`). The BC
            step is absorbed into the loan's own future chain instead. -/
@@ -1187,11 +1186,11 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
         exact retargets_of_cyclicMutLoan hdead hwt hal hwfT hal'
           (hlatest ▸ hinner.toSubtype)
       · subst hα
-        exact (hΓ.not_live_of_dead hdead hal.2.1).elim
+        exact (hdead.not_live hal.2.1).elim
       · obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
           hmutl_t, hmutb_t, hshared_t⟩ :=
           BC.Subtype.retargetValueAux rank (sourceRank - 1) hD (by simp_all) (by simp_all; omega)
-            hΓ hinner
+            hinner
             hwf
             hto_inner hal.2 hwt
             (by
@@ -1214,12 +1213,12 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
       obtain ⟨ℓ, v_inner, rfl, hto_inner⟩ := hgood
       cases α with
       | some α =>
-          exact (hΓ.not_live_of_dead hdead hal.1).elim
+          exact (hdead.not_live hal.1).elim
       | none =>
           obtain ⟨target, hsub_t, hto_t, hal_t, hwt_t,
             hmutl_t, hmutb_t, hshared_t⟩ :=
             BC.Subtype.retargetValueAux rank (sourceRank - 1) hD (by simp_all) (by simp_all; omega)
-              hΓ hinner
+              hinner
               (Λ := insert ℓ Λ)
               hwf
               hto_inner hal.2
@@ -1446,7 +1445,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
              `Value.AllValidLifetimes`, both in `Γ`, so this source cannot occur
              here. -/
           subst hvv
-          exact (hΓ.not_live_of_dead (hwt.2.1 rfl) hal.2.1).elim
+          exact ((hwt.2.1 rfl).not_live hal.2.1).elim
       | cyclicMutLoanHidden hvv hττ =>
           /- ToBc-CyclicMutLoan-Hidden is a second source of every BC shape and,
              unlike the concrete case, cannot be refuted: a cyclic loan's
@@ -1557,7 +1556,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                       simp only [Value.tuple.sizeOf_spec] at hlt
                       simp only [Value.adt.sizeOf_spec] at hsourceRank
                       omega)
-                    hΓ (hfields i (by omega))
+                    (hfields i (by omega))
                     hwf
                     (htos i hiSource)
                     (Values.AllValidLifetimes.get hal.2.2 i hiSource)
@@ -1684,7 +1683,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
              `Value.AllValidLifetimes`, both in `Γ`, so this source cannot occur
              here. -/
           subst hvv
-          exact (hΓ.not_live_of_dead (hwt.2.1 rfl) hal.2.1).elim
+          exact ((hwt.2.1 rfl).not_live hal.2.1).elim
       | cyclicMutLoanHidden hvv hττ =>
           /- ToBc-CyclicMutLoan-Hidden is a second source of every BC shape and,
              unlike the concrete case, cannot be refuted: a cyclic loan's
@@ -1781,7 +1780,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
              `Value.AllValidLifetimes`, both in `Γ`, so this source cannot occur
              here. -/
           subst hvv
-          exact (hΓ.not_live_of_dead (hwt.2.1 rfl) hal.2.1).elim
+          exact ((hwt.2.1 rfl).not_live hal.2.1).elim
       | cyclicMutLoanHidden hvv hττ =>
           /- ToBc-CyclicMutLoan-Hidden is a second source of every BC shape and,
              unlike the concrete case, cannot be refuted: a cyclic loan's
@@ -1913,7 +1912,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                       simp only [Value.tuple.sizeOf_spec] at hlt
                       simp only [Value.adt.sizeOf_spec] at hsourceRank
                       omega)
-                    hΓ (hσsub.toTransFree hD hσwf)
+                    (hσsub.toTransFree hD hσwf)
                     hwf
                     hσ
                     (Values.AllValidLifetimes.get hal.2.2 i hiSource)
@@ -2039,7 +2038,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
              `Value.AllValidLifetimes`, both in `Γ`, so this source cannot occur
              here. -/
           subst hvv
-          exact (hΓ.not_live_of_dead (hwt.2.1 rfl) hal.2.1).elim
+          exact ((hwt.2.1 rfl).not_live hal.2.1).elim
       | cyclicMutLoanHidden hvv hττ =>
           /- ToBc-CyclicMutLoan-Hidden is a second source of every BC shape and,
              unlike the concrete case, cannot be refuted: a cyclic loan's
@@ -2063,7 +2062,7 @@ decreasing_by
 
 theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {τ τ' : BC.Value}
-    (hΓ : LftCtxWellFormed Γ) (hsub : BC.Subtype D Δ.toBC Γ Α τ τ') :
+    (hsub : BC.Subtype D Δ.toBC Γ Α τ τ') :
     ∀ {Ω : Env} {Λ : Finset LoanId} {v : Value},
       Env.WellFormedAndLive D Δ Γ Ω →
       ToBC v τ →
@@ -2078,7 +2077,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
   intro Ω Λ v hwf hto hal hwt hmutb hshared hvalid hal' hD
   have hwfτ : BC.Value.WellFormed D Δ.toBC τ := hto.toBC_eq ▸ hwt.toBC
   exact BC.Subtype.retargetValueAux (sizeOf τ' + 1) (sizeOf v + 1) hD
-    (Nat.lt_succ_self _) (Nat.lt_succ_self _) hΓ (hsub.toTransFree hD hwfτ)
+    (Nat.lt_succ_self _) (Nat.lt_succ_self _) (hsub.toTransFree hD hwfτ)
     hwf hto hal hwt hmutb hshared
     hvalid hal'
 

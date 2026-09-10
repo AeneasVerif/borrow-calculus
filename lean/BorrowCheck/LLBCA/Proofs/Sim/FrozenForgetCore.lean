@@ -422,10 +422,8 @@ termination_by sizeOf a
 def wrapperShape : Shape := .adt "T" [.adt "U" []]
 
 theorem killed (Γ : BC.LftCtx) (α : Option Lifetime) :
-    LftDead (Γ.kill α) α := by
-  cases α with
-  | none => exact .empty
-  | some α => exact .mem (by simp [LftLive, LftCtx.kill])
+    LftDead (Γ.kill α) α :=
+  LftDead.killed Γ α
 
 theorem Safe.subtype {Γ : BC.LftCtx} {Α : LftSet} {a b : BC.Value}
     (h : Subtype declarations BC.TyVarCtx.empty Γ Α a b) :
@@ -615,10 +613,12 @@ theorem declarations_wf : declarations.WellFormed := by
     simp [DeclCtx.HasFunDecl, declarations] at hd
 
 def sourceCtx : BC.LftCtx :=
-  ⟨{⟨"a"⟩, ⟨"b"⟩}, {⟨"a"⟩}, ∅⟩
+  ⟨{⟨"a"⟩, ⟨"b"⟩}, {⟨"a"⟩}, ∅,
+    by simp, fun _ h => h.elim⟩
 
 def targetCtx : BC.LftCtx :=
-  ⟨{⟨"a"⟩, ⟨"b"⟩}, {⟨"a"⟩, ⟨"b"⟩}, ∅⟩
+  ⟨{⟨"a"⟩, ⟨"b"⟩}, {⟨"a"⟩, ⟨"b"⟩}, ∅,
+    Set.Subset.rfl, fun _ h => h.elim⟩
 
 def Alive (Γ : BC.LftCtx) (α : Option Lifetime) : Prop :=
   ∃ a, α = some a ∧ a ∈ Γ.live
@@ -627,42 +627,16 @@ theorem diagonal_order {Γ : BC.LftCtx}
     (hdiag : ∀ c ∈ Γ.constraints, c.shorter = c.longer)
     {α β : Option Lifetime} (h : LftLe Γ α β) :
     Alive Γ α → α = β := by
-  refine LftLe.rec
-    (motive_1 := fun α β _ => Alive Γ α → α = β)
-    (motive_2 := fun α _ => ¬ Alive Γ α)
-    ?refl ?assum ?trans ?deadLe ?mem ?empty ?leDead h
-  case refl => intro α β he ha; exact he
-  case assum => intro a b hc ha; exact congrArg some (hdiag _ hc)
-  case trans =>
-      intro α β γ hαβ hβγ ihαβ ihβγ ha
+  induction h with
+  | refl he => intro _; exact he
+  | assum hc => intro _; exact congrArg some (hdiag _ hc)
+  | trans hαβ hβγ ihαβ ihβγ =>
+      intro ha
       have he := ihαβ ha
       exact he.trans (ihβγ (he ▸ ha))
-  case deadLe => intro α β hd ih ha; exact (ih ha).elim
-  case mem =>
-      intro a hn ha
-      obtain ⟨b, he, hb⟩ := ha
-      cases Option.some.inj he
-      exact hn hb
-  case empty =>
-      rintro ⟨a, he, ha⟩
-      contradiction
-  case leDead =>
-      intro α β hd hl ihd ihl ha
-      exact ihd ((ihl ha) ▸ ha)
-
-theorem diagonal_valid {Γ : BC.LftCtx}
-    (hfrozen : Γ.frozen ⊆ Γ.live)
-    (hdiag : ∀ c ∈ Γ.constraints, c.shorter = c.longer) : Γ.Valid := by
-  refine ⟨hfrozen, ?_⟩
-  intro α β hα hle
-  have he := Option.some.inj (diagonal_order hdiag hle ⟨α, rfl, hα⟩)
-  exact he ▸ hα
-
-theorem source_valid : sourceCtx.Valid :=
-  diagonal_valid (by simp [sourceCtx]) (by simp [sourceCtx])
-
-theorem target_valid : targetCtx.Valid :=
-  diagonal_valid Set.Subset.rfl (by simp [targetCtx])
+  | deadLe hd =>
+      rintro ⟨a, rfl, ha⟩
+      exact (hd.not_live ha).elim
 
 theorem context_le : sourceCtx.Le targetCtx := by
   refine ⟨fun _ h => h, ?_, ?_⟩
@@ -706,7 +680,7 @@ theorem current_promise_subtype :
   have ha : LftDead (sourceCtx.frozenOnly.kill (some ⟨"a"⟩)) (some ⟨"a"⟩) :=
     killed _ _
   have hb : LftDead (sourceCtx.frozenOnly.kill (some ⟨"a"⟩)) (some ⟨"b"⟩) :=
-    .mem (by simp [sourceCtx, LftCtx.frozenOnly, LftCtx.kill, LftLive])
+    .mem (by simp [sourceCtx, LftCtx.frozenOnly, LftCtx.kill, LftCtx.killSet])
   have hheader {α β : Option Lifetime}
       (hβα : LftLe (sourceCtx.frozenOnly.kill (some ⟨"a"⟩)) β α) :
       Subtype declarations BC.TyVarCtx.empty
@@ -778,15 +752,19 @@ theorem target_not_forget (inside : Bool) :
   subst f
   have heα := Raw.unique (a := atom (some ⟨"b"⟩)) hα ⟨rfl, rfl, rfl, rfl, rfl⟩
   subst α
-  have hdiag : ∀ c ∈ (targetCtx.frozenOnly.kill (some ⟨"a"⟩)).constraints,
+  have hdiag : ∀ c ∈ targetCtx.frozenOnly.constraints,
       c.shorter = c.longer := by
     intro c hc
     exact Option.some.inj
       (diagonal_order (Γ := targetCtx) (by simp [targetCtx]) hc.2.2
         ⟨c.shorter, rfl, hc.1⟩)
-  have himpossible := diagonal_order hdiag (LftLe.deadLe (β := none) hd)
-    ⟨⟨"b"⟩, rfl, by simp [targetCtx, LftCtx.frozenOnly, LftCtx.kill]⟩
-  contradiction
+  have hblive : LftLive (targetCtx.frozenOnly.kill (some ⟨"a"⟩)) ⟨"b"⟩ := by
+    refine LftLive.kill_some_iff.mpr ⟨by simp [LftLive, targetCtx, LftCtx.frozenOnly], ?_⟩
+    intro hle
+    have he := diagonal_order (Γ := targetCtx.frozenOnly) hdiag hle
+      ⟨⟨"b"⟩, rfl, by simp [targetCtx, LftCtx.frozenOnly]⟩
+    exact (by decide : (some ⟨"b"⟩ : Option Lifetime) ≠ some ⟨"a"⟩) he
+  exact hd.not_live hblive
 
 end BorrowCheck.BC.FrozenForgetCountermodel
 
@@ -863,7 +841,6 @@ theorem runtime_invariant :
         loanUnique := fun hr _ _ _ => (empty_read_false hr).elim
         borrowUnique := fun hr _ _ _ => (empty_read_false hr).elim
         sbToSl := fun hr => (empty_read_false hr).elim
-        lftWf := source_valid
         allLive := ?_ }
     · intro p hp
       cases hp
@@ -889,7 +866,8 @@ theorem source_acyclic : (Env.mk []).BorrowDepAcyclic := by
   exact (hdep h).elim
 
 theorem declarations_borrowCheck :
-    ∀ f f_d, declarations.HasFunDecl f f_d → f_d.BorrowChecks declarations := by
+    ∀ f f_d, declarations.HasFunDecl f f_d →
+      ∀ hwf : f_d.WellFormed declarations, f_d.BorrowChecks declarations hwf := by
   intro f f_d h
   simp [BC.DeclCtx.HasFunDecl, declarations] at h
 
@@ -923,7 +901,7 @@ theorem loop_evaluation :
     BC.EvalStmt declarations typeVars.toBC sourceCtx ⟨[]⟩
       (.loop [.break 0]) {.state .unit targetCtx ⟨[]⟩} := by
   apply BC.EvalStmt.loop rfl context_le empty_environment_subtype
-    target_valid target_environment_live break_body
+    target_environment_live break_body
   · intro o ho r Γ' Ω' heq
     have ho' : o = .state (.break 0) targetCtx ⟨[]⟩ := ho
     rw [ho'] at heq
@@ -952,12 +930,13 @@ theorem target_invariant_impossible (held : List Value) (Ω : Env) :
     unused, malformed concretization through its `typesWf` clause. -/
 theorem legacy_frozen_forget_transport_counterexample :
     declarations.WellFormed ∧
-    (∀ f f_d, declarations.HasFunDecl f f_d → f_d.BorrowChecks declarations) ∧
+    (∀ f f_d, declarations.HasFunDecl f f_d →
+      ∀ hwf : f_d.WellFormed declarations, f_d.BorrowChecks declarations hwf) ∧
     Env.SimInvariant declarations TyVarCtx.empty sourceCtx [] ⟨[]⟩ ∧
     LegacyTyVarCtxWellFormed sourceCtx ∧
     (¬ TyVarCtx.WellFormed declarations typeVars sourceCtx) ∧
     (Env.mk []).BorrowDepAcyclic ∧
-    sourceCtx.Valid ∧ targetCtx.Valid ∧ sourceCtx.Le targetCtx ∧
+    sourceCtx.Le targetCtx ∧
     sourceCtx.live.Finite ∧ sourceCtx.frozen.Finite ∧ sourceCtx.constraints.Finite ∧
     targetCtx.live.Finite ∧ targetCtx.frozen.Finite ∧ targetCtx.constraints.Finite ∧
     BC.EvalStmt declarations typeVars.toBC sourceCtx ⟨[]⟩
@@ -973,7 +952,7 @@ theorem legacy_frozen_forget_transport_counterexample :
   obtain ⟨hsl, hsf, hsc, htl, htf, htc⟩ := contexts_finite
   exact ⟨declarations_wf, declarations_borrowCheck, runtime_invariant,
     legacy_typeVars_wellFormed, typeVars_not_wellFormed _, source_acyclic,
-    source_valid, target_valid, context_le, hsl, hsf, hsc, htl, htf, htc,
+    context_le, hsl, hsf, hsc, htl, htf, htc,
     loop_evaluation, by simp [TyVarForget, BC.TyVarForget, TyVarCtx.toBC, typeVars],
     by simp [typeVars], concretization_concrete, concretization_frozen,
     source_forget false, target_not_forget false, target_invariant_impossible⟩
