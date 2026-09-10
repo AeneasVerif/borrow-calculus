@@ -1555,6 +1555,15 @@ def PathElem.branch? : PathElem → Option Nat
 def PathElems.branches (P : PathElems) : List Nat :=
   P.filterMap PathElem.branch?
 
+/-- Continue a read through a known immediate child. -/
+theorem Read.after_child {source child out : Value} {e : PathElem} {P : PathElems}
+    (h : Read source (e :: P) out) (hc : source.childAt e = some child) :
+    Read child P out := by
+  obtain ⟨w, hw, hr⟩ := Read.cons_iff.mp h
+  rw [hc] at hw
+  cases hw
+  exact hr
+
 /-- Entering a cyclic mutable borrow through `cycle` crosses a borrow exactly
     like `deref` does, so it contributes the same anonymous step. -/
 def PathElem.borrowTrace? : PathElem → Option (Option Nat)

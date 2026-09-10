@@ -71,7 +71,7 @@ theorem hiddenLoan_absurd {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Ω : E
     property it was introduced for — outside `Reorg-EndLifetimes` a hidden
     shared loan is only ever reachable *underneath* a visible one, so it is
     never reachable at an `Α = ∅` position. -/
-private theorem hidden_absurd_empty {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+theorem hidden_absurd_empty {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {π : Path} {v : Value} {τ : BC.Value}
     (hΓ : LftCtxWellFormed Γ) (hclosed : Env.ClosedCycles Ω)
     (hnc : PathElem.cycle ∉ π.projs) (hread : EnvRead Ω π v)

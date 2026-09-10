@@ -1423,13 +1423,14 @@ private theorem RetargetedBindings.reflFrom {Δ : TyVarCtx}
         (ih (pre ++ [(b, v)]) htailBindings
           (Λ ∪ v.loanSet))
 
-private theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
+/-- Assemble a root retargeting from its chosen subtype and preserved local
+    invariants, including anonymous droppability. Other bindings are unchanged. -/
+theorem RetargetedBindings.updateAt {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     {i : Nat} {b : TypedBinder} {old out : Value}
-    {x : String}
     (hget : Ω.bindings[i]? = some (b, old))
-    (hb : b.binder = .named x)
+    (hforget : b.binder = .anon → Forgettable D Δ Γ ∅ false out)
     (hsub : Subtype D Δ Γ ∅ Ω.loanSet old out)
     (halOut : Value.AllValidLifetimes Γ out)
     (hwfOut : Value.WellFormed D Δ Γ ∅ out)
@@ -1450,11 +1451,8 @@ private theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
     EnvRead.base hlook (Read.base rfl rfl)
   have htargetRel :
       BindingRetargets D Δ Γ Ω (b, old) (b, out) := by
-    refine ⟨rfl, ?_, hsub, halOut, hwfOut,
+    exact ⟨rfl, fun hAnon _ => hforget hAnon, hsub, halOut, hwfOut,
       hwfOut.mutLoanLinked, hmutOut, hsharedOut⟩
-    intro hAnon
-    rw [hb] at hAnon
-    cases hAnon
   have htail :
       RetargetedBindings D Δ Γ Ω
         (Ω.loanSet ∪ out.loanSet) tail tail := by
@@ -1527,6 +1525,25 @@ private theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
     simp
   rw [hsplit, hupdate]
   exact hrelation
+
+/-- Named-root specialization of checked binding retargeting. -/
+theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω)
+    {i : Nat} {b : TypedBinder} {old out : Value} {x : String}
+    (hget : Ω.bindings[i]? = some (b, old))
+    (hb : b.binder = .named x)
+    (hsub : Subtype D Δ Γ ∅ Ω.loanSet old out)
+    (halOut : Value.AllValidLifetimes Γ out)
+    (hwfOut : Value.WellFormed D Δ Γ ∅ out)
+    (hmutOut : out.MutBorrowLinked D Δ Γ Ω)
+    (hsharedOut : out.SharedBorrowLinked D Δ Γ Ω) :
+    RetargetedBindings D Δ Γ Ω Ω.loanSet
+      Ω.bindings (Ω.update i out).bindings := by
+  apply updateAt hwf hget _ hsub halOut hwfOut hmutOut hsharedOut
+  intro hAnon
+  rw [hb] at hAnon
+  cases hAnon
 
 private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω Ω' : Env}

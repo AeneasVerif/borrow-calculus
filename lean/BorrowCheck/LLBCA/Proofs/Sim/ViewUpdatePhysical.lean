@@ -1,0 +1,178 @@
+/- Physical constructor unfolding at the enclosing-loan index. -/
+module
+
+public import BorrowCheck.LLBCA.Proofs.RetargetComplete
+public import BorrowCheck.BC.Proofs.EndableSubst
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+open BorrowCheck.BC (LftCtx)
+
+private theorem Values.AllValidLifetimes.of_get {Γ : LftCtx}
+    {vs : List Value}
+    (h : ∀ i (hi : i < vs.length), Value.AllValidLifetimes Γ vs[i]) :
+    Values.AllValidLifetimes Γ vs := by
+  induction vs with
+  | nil => trivial
+  | cons v vs ih =>
+      exact ⟨h 0 (by simp), ih (fun i hi => by
+        convert h (Nat.succ i) (by simpa using Nat.succ_lt_succ hi) using 1
+        simp only [List.getElem_cons_succ])⟩
+
+private theorem Values.WellFormed.of_get {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : BC.LftSet} {vs : List Value}
+    (h : ∀ i (hi : i < vs.length), Value.WellFormed D Δ Γ Α vs[i]) :
+    Values.WellFormed D Δ Γ Α vs := by
+  induction vs with
+  | nil => trivial
+  | cons v vs ih =>
+      exact ⟨h 0 (by simp), ih (fun i hi => by
+        convert h (Nat.succ i) (by simpa using Nat.succ_lt_succ hi) using 1
+        simp only [List.getElem_cons_succ])⟩
+
+private theorem BC.Values.AllValidLifetimes.of_mem {Γ : LftCtx}
+    {τs : List BC.Value} (h : ∀ τ ∈ τs, BC.Value.AllValidLifetimes Γ τ) :
+    BC.Values.AllValidLifetimes Γ τs := by
+  induction τs with
+  | nil => trivial
+  | cons τ τs ih =>
+      exact ⟨h τ (by simp), ih (fun σ hσ => h σ (by simp [hσ]))⟩
+
+/-- A physically reached folded ADT can be unfolded to its declared constructor
+    at exactly the index supplied by its local well-formedness proof.
+
+    Each field is retargeted from its ordinary `HasType` witness. Freshness
+    includes the whole source environment and all previously produced fields.
+    The result retains local well-formedness, lifetime validity, and linkage
+    to the original environment; no shared-typing-to-ordinary-subtyping
+    implication is assumed. -/
+theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω : Env} {Α : BC.LftSet} {π : Path}
+    {T : String} {T_d : BC.TypeDecl} {c : Nat}
+    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
+    (hD : D.WellFormed) (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
+    (hT : D.HasTypeDecl T T_d)
+    (hr : EnvRead Ω π (.adt T (some c) false αs τs vs))
+    (hwf : Value.WellFormed D Δ Γ Α (.adt T (some c) false αs τs vs)) :
+    Value.Retargets D Δ Γ Α Ω Ω.loanSet (.adt T (some c) false αs τs vs)
+      (.cons T c αs τs (T_d.fieldTypes c αs τs)) := by
+  have hal := hΩ.allLive_of_envRead hr
+  obtain ⟨⟨T_d', hT', hαs, hτs, c', hc', hclt, hfields⟩, hwfs, hhead⟩ := hwf
+  have hdecl : T_d' = T_d := Option.some.inj (hT'.symm.trans hT)
+  subst T_d'
+  have hindex : c = c' := Option.some.inj hc'
+  subst c'
+  obtain ⟨hlen, hcompat, htyped⟩ := hfields (T_d.fieldTypes c αs τs) rfl
+  let targetTypes := T_d.fieldTypes c αs τs
+  let Good := fun (outs : List Value) (i : Nat)
+      (hi : i < vs.length) (hiTarget : i < targetTypes.length)
+      (hiOut : i < outs.length) =>
+    Subtype D Δ Γ Α
+        ((Ω.loanSet ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
+          (Value.tuple (outs.take i)).loanSet) vs[i] outs[i] ∧
+      ToBC outs[i] targetTypes[i] ∧
+      Value.AllValidLifetimes Γ outs[i] ∧
+      Value.WellFormed D Δ Γ Α outs[i] ∧
+      outs[i].MutBorrowLinked D Δ Γ Ω ∧
+      outs[i].SharedBorrowLinked D Δ Γ Ω
+  have build : ∀ i (hi : i ≤ vs.length),
+      ∃ outs : List Value, outs.length = i ∧
+        ∀ j (hj : j < i) (hjSource : j < vs.length)
+          (hjTarget : j < targetTypes.length) (hjOut : j < outs.length),
+          Good outs j hjSource hjTarget hjOut := by
+    intro i hi
+    induction i with
+    | zero => exact ⟨[], rfl, fun _ hj => by omega⟩
+    | succ i ih =>
+        have hiSource : i < vs.length := by omega
+        have hiTarget : i < targetTypes.length := by dsimp [targetTypes]; omega
+        obtain ⟨outs, hlenOut, hgood⟩ := ih (by omega)
+        have hr_i := hr.append
+          (Read.fieldAdt rfl (List.getElem?_eq_getElem hiSource) rfl
+            (Read.base rfl rfl))
+        obtain ⟨σ, hto_i, hsub_i⟩ := htyped rfl i hiSource hiTarget
+        have hvalid_i : vs[i].loanSet ⊆
+            (Ω.loanSet ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
+              (Value.tuple (outs.take i)).loanSet := by
+          intro ℓ hℓ
+          exact Finset.mem_union.mpr (Or.inl (Finset.mem_union.mpr
+            (Or.inl (hr_i.loanSet_subset hℓ))))
+        have hal_i : BC.Value.AllValidLifetimes Γ targetTypes[i] :=
+          BC.TypeDecl.fieldTypes_allLive hal.1
+            (BC.Values.AllValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
+        obtain ⟨target, hsubTarget, htoTarget, halTarget,
+            hwfTarget, -, hmutTarget, hsharedTarget⟩ :=
+          BC.Subtype.retargetValue hΩ.lftWf hsub_i hΩ hto_i
+            (Values.AllValidLifetimes.get hal.2.2 i hiSource)
+            (Values.WellFormed.get hwfs i hiSource)
+            (hΩ.mutBorrowLinked_of_envRead hr_i)
+            (hΩ.sharedBorrowLinked_of_envRead hr_i) hvalid_i hal_i hD
+        refine ⟨outs ++ [target], by simp [hlenOut], ?_⟩
+        intro j hj hjSource hjTarget hjOut
+        by_cases hji : j < i
+        · have hold := hgood j hji hjSource hjTarget (by omega)
+          simpa [Good,
+            List.take_append_of_le_length (show j ≤ outs.length by omega),
+            List.getElem_append_left (show j < outs.length by omega)] using hold
+        · have hjiEq : j = i := by omega
+          subst j
+          have htakeOut : outs.take i = outs :=
+            (List.take_eq_self_iff outs).mpr (by omega)
+          simpa [Good, hlenOut, htakeOut,
+            List.take_append_of_le_length (show i ≤ outs.length by omega)] using
+            (show Subtype D Δ Γ Α
+                ((Ω.loanSet ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
+                  (Value.tuple (outs.take i)).loanSet) vs[i] target ∧
+              ToBC target targetTypes[i] ∧
+              Value.AllValidLifetimes Γ target ∧
+              Value.WellFormed D Δ Γ Α target ∧
+              target.MutBorrowLinked D Δ Γ Ω ∧
+              target.SharedBorrowLinked D Δ Γ Ω from
+              ⟨hsubTarget, htoTarget, halTarget, hwfTarget, hmutTarget, hsharedTarget⟩)
+  obtain ⟨outs, hlenOut, hgood⟩ := build vs.length le_rfl
+  have hlenTarget : outs.length = targetTypes.length := by dsimp [targetTypes]; omega
+  have hto_out : ToBC (.adt T (some c) true αs τs outs)
+      (.cons T c αs τs targetTypes) :=
+    .cons rfl hlenTarget (fun i hi =>
+      (hgood i (by omega) (by omega) (by omega) hi).2.1) rfl
+  have hwf_out : Value.WellFormed D Δ Γ Α (.adt T (some c) true αs τs outs) := by
+    refine ⟨⟨T_d, hT, hαs, hτs, c, rfl, hclt, ?_⟩,
+      Values.WellFormed.of_get (fun i hi =>
+        (hgood i (by omega) (by omega) (by omega) hi).2.2.2.1), hhead⟩
+    intro τf hτf
+    subst τf
+    refine ⟨hlenTarget, ?_, by simp⟩
+    intro k hk hk'
+    exact ⟨targetTypes[k], (hgood k (by omega) (by omega) hk' hk).2.1,
+      .refl rfl⟩
+  refine ⟨.adt T (some c) true αs τs outs,
+    .adt rfl rfl (.refl rfl) hlenOut.symm
+      (fun i hi => (hgood i hi hi (by omega) (by omega)).1)
+      (by intro n hn; cases hn) (by simp), hto_out,
+    ⟨hal.1, hal.2.1, Values.AllValidLifetimes.of_get (fun i hi =>
+      (hgood i (by omega) (by omega) (by omega) hi).2.2.1)⟩,
+    hwf_out, hwf_out.mutLoanLinked, ?_, ?_⟩
+  · intro Q ℓ α₀ α τ_p v_c hread
+    cases hread with
+    | fieldAdt hv hlookup hQ hread =>
+        injection hv
+        subst_vars
+        obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+        rw [← hget] at hread
+        exact (hgood _ (by omega) (by omega) (by omega) hi).2.2.2.2.1 hread
+    | _ => simp only [reduceCtorEq] at *
+  · intro Q ℓ P α₀ τ₀ α τ hread
+    cases hread with
+    | fieldAdt hv hlookup hQ hread =>
+        injection hv
+        subst_vars
+        obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+        rw [← hget] at hread
+        exact (hgood _ (by omega) (by omega) (by omega) hi).2.2.2.2.2 hread
+    | _ => simp only [reduceCtorEq] at *
+
+end BorrowCheck.LLBCA
+
+end

@@ -1415,11 +1415,7 @@ theorem Env.cyclicPairCreated
     exact ⟨(hvalid.read hread).1, hnosb hread⟩
   refine ⟨{
     declsWf := hwf.declsWf
-    tyVarsConcrete := hwf.tyVarsConcrete
-    tyVarsFrozen := hwf.tyVarsFrozen
-    tyVarsCopy := hwf.tyVarsCopy
-    tyVarsMove := hwf.tyVarsMove
-    tyVarsForget := hwf.tyVarsForget
+    tyVarsWf := hwf.tyVarsWf
     bindingsWf := hbindings
     mlToMb :=
       Env.cyclicPair_mlToMb hwf hborrow hloan hreadInner hwriteInner hwrite

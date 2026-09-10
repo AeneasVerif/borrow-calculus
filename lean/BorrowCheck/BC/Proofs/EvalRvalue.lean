@@ -6,6 +6,22 @@ public import BorrowCheck.BC.EvalRvalue
 
 namespace BorrowCheck.BC
 
+/-- A type satisfying `is_literal_type` *is* a literal type. -/
+theorem Value.IsLitType.exists_lit {τ : Value} (h : τ.IsLitType) :
+    ∃ ty, τ = .lit ty := by
+  cases τ with
+  | lit ty => exact ⟨ty, rfl⟩
+  | var _ => exact h.elim
+  | tuple _ => exact h.elim
+  | mutBorrow _ _ _ => exact h.elim
+  | shrBorrow _ _ => exact h.elim
+  | mutLoan _ _ => exact h.elim
+  | shrLoan _ _ => exact h.elim
+  | box _ => exact h.elim
+  | adt _ _ _ => exact h.elim
+  | cons _ _ _ _ _ => exact h.elim
+  | bot _ => exact h.elim
+
 /-- Moveability of a tuple is pointwise moveability of its components. -/
 theorem Value.isMoveable_tuple {D : DeclCtx} {Δ : TyVarCtx} {vs : List Value} :
     Value.isMoveable D Δ (.tuple vs) ↔ ∀ v ∈ vs, v.isMoveable D Δ := by

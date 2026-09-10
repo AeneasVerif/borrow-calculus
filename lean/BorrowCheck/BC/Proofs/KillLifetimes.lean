@@ -972,7 +972,7 @@ independently on each side. `SharedSubtype-Bot` puts the two back in relation.
 -/
 
 /-- Two `KillRel Γ'`-images of the *same* type are shared subtypes. -/
-private theorem KillRel.sharedSubtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
+theorem KillRel.sharedSubtypeDiag {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} :
     ∀ a : Value, ∀ {a' b' : Value},
       a'.WellFormed D Δ → b'.WellFormed D Δ →
       KillRel Γ' a a' → KillRel Γ' a b' → SharedSubtype D Δ Γ a' b' := by

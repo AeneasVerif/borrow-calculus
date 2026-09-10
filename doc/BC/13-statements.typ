@@ -104,7 +104,8 @@ We give the rules for statement evaluation below.
     $ #nrule(
       name: [Eval-Switch],
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$,
-        $tau_(l i t)$, $Omega'$)$,
+        $tau_(l i t)$, $Omega'$)
+        quad #pislit($tau_(l i t)$)$,
       $b^?_"other" = emptyset arrow.r.double
         forall v_(l i t) : tau_(l i t), thin exists i, thin v_(l i t) = l i t_i$,
       $forall i, thin #jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega'$,
@@ -119,10 +120,21 @@ We give the rules for statement evaluation below.
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Eval-Match],
-      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $tau_p$, $pi$)
-        quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_p$,
-          $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
+      name: [Eval-Match-Cons],
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+        tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$), $pi$)
+        quad n_l = n$,
+      $#jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega$, $b_l$, $#kw("Out")_l$)
+        quad #kw("Out")_l subset.eq #kw("Out")$,
+      $#jevalstmt($cal(D)$, $Delta$, $Gamma$, $Omega$,
+        $#ematch($p$, $| #ov($#dcons($Tau$, $n_k$) arrow.r b_k$)$)$,
+        $#kw("Out")$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Match-Adt],
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+        $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$, $pi$)$,
       $#dlookup($cal(D)$, $Tau$) = T_d
         quad forall k, thin n_k < #dfield($T_d$, "constructors").#kw("length")$,
       $forall n < #dfield($T_d$, "constructors").#kw("length"),
@@ -141,9 +153,9 @@ We give the rules for statement evaluation below.
     $ #nrule(
       name: [Eval-Loop],
       $#jlftctxle($Gamma$, $Gamma_f$)
-        quad #jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega_f$)
-        quad #jevalblock($cal(D)$, $Delta$, $Gamma_f$, $Omega_f$, $b$,
-          $#kw("Out")$)$,
+        quad #jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega_f$)$,
+      $#plftctxvalid($Gamma_f$) quad #jallvalid($Gamma_f$, $Omega_f$)$,
+      $#jevalblock($cal(D)$, $Delta$, $Gamma_f$, $Omega_f$, $b$, $#kw("Out")$)$,
       $forall #ostate($r'$, $Gamma'$, $Omega'$) in #kw("Out"), thin
         r' != #runit and (r' = #rcontinue($0$) arrow.r.double
         #jlftctxle($Gamma'$, $Gamma_f$)
@@ -191,9 +203,14 @@ We give the rules for statement evaluation below.
   caption: [Statement evaluation rules],
 ) <fig-statement-eval>
 
-#info[#link(<fig-statement-eval>)[_Eval-Match_]
-*writes* the expanded constructor application back at $pi$ using capability #kimmut:
-we are refining our view of the type.]
+#info[#link(<fig-statement-eval>)[_Eval-Match-Adt_]
+updates the expanded constructor application at $pi$:
+in the branches we are refining the knowledge we have of the ADT.
+When the constructor is known, we can use _Eval-Match-Cons_ to directly select
+the proper branch. Note that it is perfectly fine to forbid using _Eval-Match-Cons_
+to force borrow-checking all branches, as rustc does: we can always fold a constructor
+with a subtyping step before the match, in which case _Eval-Match-Adt_ applies
+(a previous version of this rule allow subptyping the type at $p$).]
 
 #link(<fig-statement-eval>)[_Eval-Assign_] proceeds in three steps:
 + Evaluate the rvalue $r v$, producing a type $tau_"rv"$ and an updated environment $Omega_1$.

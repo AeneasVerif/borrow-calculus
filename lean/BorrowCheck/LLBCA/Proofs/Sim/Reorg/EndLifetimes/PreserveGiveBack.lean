@@ -468,11 +468,7 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     hsequence.sharedLoanUnique hsourceSharedUnique
   have hwf₂ : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true := {
     declsWf := hinv.wellFormed.declsWf
-    tyVarsConcrete := hinv.wellFormed.tyVarsConcrete
-    tyVarsFrozen := hinv.wellFormed.tyVarsFrozen
-    tyVarsCopy := hinv.wellFormed.tyVarsCopy
-    tyVarsMove := hinv.wellFormed.tyVarsMove
-    tyVarsForget := hinv.wellFormed.tyVarsForget
+    tyVarsWf := hinv.wellFormed.tyVarsWf
     bindingsWf := hlocal₂.bindingsWf
     mlToMb := Env.giveBack_mlToMb
       hinv.wellFormed

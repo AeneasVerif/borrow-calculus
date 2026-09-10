@@ -114,11 +114,7 @@ theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : En
   refine
     { lftWf := hwf.lftWf
       declsWf := hwf.declsWf
-      tyVarsConcrete := hwf.tyVarsConcrete
-      tyVarsFrozen := hwf.tyVarsFrozen
-      tyVarsCopy := hwf.tyVarsCopy
-      tyVarsMove := hwf.tyVarsMove
-      tyVarsForget := hwf.tyVarsForget
+      tyVarsWf := hwf.tyVarsWf
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
@@ -248,11 +244,7 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
   refine
     { lftWf := hwf.lftWf
       declsWf := hwf.declsWf
-      tyVarsConcrete := hwf.tyVarsConcrete
-      tyVarsFrozen := hwf.tyVarsFrozen
-      tyVarsCopy := hwf.tyVarsCopy
-      tyVarsMove := hwf.tyVarsMove
-      tyVarsForget := hwf.tyVarsForget
+      tyVarsWf := hwf.tyVarsWf
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
@@ -429,11 +421,7 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
   refine
     { lftWf := hwf.lftWf
       declsWf := hwf.declsWf
-      tyVarsConcrete := hwf.tyVarsConcrete
-      tyVarsFrozen := hwf.tyVarsFrozen
-      tyVarsCopy := hwf.tyVarsCopy
-      tyVarsMove := hwf.tyVarsMove
-      tyVarsForget := hwf.tyVarsForget
+      tyVarsWf := hwf.tyVarsWf
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
@@ -507,6 +495,186 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     rcases hp with hp | hp
     · subst hp
       change Value.AllValidLifetimes Γ v
+      exact hwf.allLive _ hhead
+    · exact hwf.allLive p (by
+        simp only [Env.bindings_consAnon, List.mem_cons]
+        exact Or.inr hp)
+
+/-- **Place evaluation pulls back along `boxShift`.**
+
+    The two environments differ only in the `□` wrapper of the binding at
+    position `0`, so their reads correspond along `boxShift`. The only
+    environment lookups place evaluation performs read a shared *loan*
+    (`PlaceProj-Deref-SharedBorrow`) and a cyclic mutable *borrow*
+    (`PlaceProj-CyclicMutableLoan`), and neither is a box, so
+    `boxShift_read_input` pulls both of them back. -/
+private theorem placeEval_unboxShift {Γ : LftCtx} {v : Value} {Ω : Env}
+    {π π' : Path} {w w' : Value} {P : Projs} {k : Capa}
+    (h : PlaceEval Γ (Env.consAnon (.box v) Ω) π w P k w' π') :
+    ∀ ρ : Path, π = boxShift ρ →
+      ∃ ρ' : Path, π' = boxShift ρ' ∧
+        PlaceEval Γ (Env.consAnon v Ω) ρ w P k w' ρ' := by
+  induction h with
+  | base hP hv =>
+      intro ρ hρ
+      exact ⟨ρ, hρ, PlaceEval.base hP hv⟩
+  | derefBox hv hP _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.deref]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.derefBox hv hP hpe⟩
+  | derefMutBorrow hv hP hk _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.deref]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.derefMutBorrow hv hP hk hpe⟩
+  | derefMutBorrowDerefCapa hv hP hk hle _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.deref]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.derefMutBorrowDerefCapa hv hP hk hle hpe⟩
+  | derefShrBorrow hv hread hPk hk _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ_l, hρ_l, hread'⟩ :=
+        boxShift_read_input hread (by intro w hw; simp at hw)
+      subst hρ_l
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ_l ++ [PathElem.loan]) (by rw [boxShift_append])
+      exact ⟨ρ', hρ', PlaceEval.derefShrBorrow hv hread' hPk hk hpe⟩
+  | cyclicMutLoan hv hread _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ_b, hρ_b, hread'⟩ :=
+        boxShift_read_input hread (by intro w hw; simp at hw)
+      subst hρ_b
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ_b ++ [PathElem.cycle]) (by rw [boxShift_append])
+      exact ⟨ρ', hρ', PlaceEval.cyclicMutLoan hv hread' hpe⟩
+  | enterDeadMutBorrow hv hk _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.bot]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.enterDeadMutBorrow hv hk hpe⟩
+  | enterDeadShrBorrow hv hk _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.bot]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.enterDeadShrBorrow hv hk hpe⟩
+  | enterSharedLoan hv hk _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.loan]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.enterSharedLoan hv hk hpe⟩
+  | enterVirtualMutLoan hv hk _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.loan]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.enterVirtualMutLoan hv hk hpe⟩
+  | enterFakeMutLoan hv _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.loan]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.enterFakeMutLoan hv hpe⟩
+  | enterVirtualBottom hv _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.bot]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.enterVirtualBottom hv hpe⟩
+  | fieldTuple hv hlookup hP _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.field _]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.fieldTuple hv hlookup hP hpe⟩
+  | fieldAdt hv hlookup hP _ ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.field _]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', PlaceEval.fieldAdt hv hlookup hP hpe⟩
+
+/-- **The converse of `wf_consAnon_box`: unboxing the pushed anonymous binding
+    preserves environment well-formedness.**
+
+    `Eval-Free` keeps the *content* of the freed box in the pushed anonymous
+    binding, so this is the direction it needs. A box carries no lifetime and no
+    loan or borrow of its own, and `Value.WellFormed` and
+    `Value.AllValidLifetimes` are both transparent through `□`; every
+    cross-value obligation transports by `boxShift`, whose read pullback is
+    `boxShift_read_input` and whose place-evaluation pullback is
+    `placeEval_unboxShift`. -/
+theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
+    (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω)) :
+    Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω) := by
+  have hhead : (⟨.anon, .bot (.lit .bool)⟩, Value.box v) ∈
+      (Env.consAnon (.box v) Ω).bindings := by
+    simp [Env.consAnon]
+  refine
+    { lftWf := hwf.lftWf
+      declsWf := hwf.declsWf
+      tyVarsWf := hwf.tyVarsWf
+      bindingsWf := ?_
+      mlToMb := ?_
+      mbToMl := ?_
+      cmlToCmb := ?_
+      cmbToCml := ?_
+      loanUnique := ?_
+      borrowUnique := ?_
+      sbToSl := ?_
+      allLive := ?_ }
+  · intro p hp
+    simp only [Env.bindings_consAnon, List.mem_cons] at hp
+    rcases hp with hp | hp
+    · subst hp
+      change Value.WellFormed D Δ Γ ∅ (.box v)
+      exact hwf.bindingsWf _ hhead
+    · exact hwf.bindingsWf p (by
+        simp only [Env.bindings_consAnon, List.mem_cons]
+        exact Or.inr hp)
+  · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
+    obtain ⟨π_b, α_b₀, α_b, τ_p, v_cur, hEb, hrel⟩ :=
+      hwf.mlToMb (boxShift_read_output hread)
+    obtain ⟨π_b', hπb, hEb'⟩ :=
+      boxShift_read_input hEb (by intro w hw; simp at hw)
+    exact ⟨π_b', α_b₀, α_b, τ_p, v_cur, hEb', hrel⟩
+  · intro π_b ℓ α_b₀ α_b τ_p v_cur hread
+    obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hEl, hrel⟩ :=
+      hwf.mbToMl (boxShift_read_output hread)
+    obtain ⟨π_l', hπl, hEl'⟩ :=
+      boxShift_read_input hEl (by intro w hw; simp at hw)
+    exact ⟨π_l', vis, α_l₀, α_l, τ_f, τs, hEl', hrel⟩
+  · intro π_l vis ℓ α τ_f τs hread
+    obtain ⟨π_b, β, τ_p, τ_c, v_c, hEb, htype⟩ :=
+      hwf.cmlToCmb (boxShift_read_output hread)
+    obtain ⟨π_b', hπb, hEb'⟩ :=
+      boxShift_read_input hEb (by intro w hw; simp at hw)
+    exact ⟨π_b', β, τ_p, τ_c, v_c, hEb', htype⟩
+  · intro π_b ℓ β τ_p τ_c v_c hread
+    obtain ⟨π_l, vis, α, τ_f, τs, hEl, htype⟩ :=
+      hwf.cmbToCml (boxShift_read_output hread)
+    obtain ⟨π_l', hπl, hEl'⟩ :=
+      boxShift_read_input hEl (by intro w hw; simp at hw)
+    exact ⟨π_l', vis, α, τ_f, τs, hEl', htype⟩
+  · intro π π' ℓ w w' hr hr' hid hid'
+    exact boxShift_injective
+      (hwf.loanUnique (boxShift_read_output hr)
+        (boxShift_read_output hr') hid hid')
+  · intro π π' ℓ w w' hr hr' hid hid'
+    exact boxShift_injective
+      (hwf.borrowUnique (boxShift_read_output hr)
+        (boxShift_read_output hr') hid hid')
+  · intro π_b ℓ P α₀ τ₀ α τ hread
+    obtain ⟨π_l, π', vis, β, v_l, v', hEl, hle, hplace, hsub⟩ :=
+      hwf.sbToSl (boxShift_read_output hread)
+    obtain ⟨π_l', hπl, hEl'⟩ :=
+      boxShift_read_input hEl (by intro w hw; simp at hw)
+    subst hπl
+    obtain ⟨π'', -, hplace'⟩ :=
+      placeEval_unboxShift hplace (π_l' ++ [PathElem.loan])
+        (by rw [boxShift_append])
+    exact ⟨π_l', π'', vis, β, v_l, v', hEl', hle, hplace', hsub⟩
+  · intro p hp
+    simp only [Env.bindings_consAnon, List.mem_cons] at hp
+    rcases hp with hp | hp
+    · subst hp
+      change Value.AllValidLifetimes Γ (.box v)
       exact hwf.allLive _ hhead
     · exact hwf.allLive p (by
         simp only [Env.bindings_consAnon, List.mem_cons]
@@ -627,11 +795,7 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
   refine
     { lftWf := hwf.lftWf
       declsWf := hwf.declsWf
-      tyVarsConcrete := hwf.tyVarsConcrete
-      tyVarsFrozen := hwf.tyVarsFrozen
-      tyVarsCopy := hwf.tyVarsCopy
-      tyVarsMove := hwf.tyVarsMove
-      tyVarsForget := hwf.tyVarsForget
+      tyVarsWf := hwf.tyVarsWf
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_

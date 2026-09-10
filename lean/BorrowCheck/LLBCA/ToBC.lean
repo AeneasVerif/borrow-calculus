@@ -56,6 +56,7 @@ def bindingsToBC (bindings : List (TypedBinder × Value)) : List (String × BC.V
     Typed-binder annotations are ignored.
 
     See `doc/Proofs/llbca.typ` (§ Conversion from LLBC^α to BC). -/
+@[typst "envtobc" [false]]
 def Env.toBC (Ω : Env) : BC.Env :=
   ⟨bindingsToBC Ω.curFrame.bindings⟩
 

@@ -33,6 +33,14 @@ $
 #todo[assign mutable borrow to mutable borrow, and assign inside mutable borrow: lifetime constraints]
 
 The first types are the obvious Rust types: literal types, variables, tuples, borrows, box and ADTs.
+We write $#pislit($tau$)$ when $tau$ is one of the literal types:
+$
+  #pislit($#tbool$) &::= top \
+  #pislit($#tu32$) &::= top \
+  #pislit($#ti32$) &::= top \
+  &... \
+  #pislit($tau$) &::= bot quad "otherwise."
+$
 The types specific to our system:
 - #tmutb($alpha^?$, $tau_"promised"$, $tau_"current"$): mutable borrow. It differs from Rust's borrows in that it takes two types: $ tau_"current"$ is the type of the value currently hold by the mutable borrow while $tau_"promised"$ is the type that must hold upon ending the borrow. The Rust type #stmutb($alpha$, $tau$) is syntactic sugar for #tmutb($alpha$, $tau$, $tau$): the currently held value has the same type as the promised value.
   The lifetime is optional; ending the borrow sets it to $emptyset$.
@@ -43,11 +51,6 @@ The types specific to our system:
 - #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$): constructor application. We need this in addition to #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$] to properly handle projections. The lifetimes $#ov($alpha^?$)$ and the types $#ov($tau$)$ inside the $chevron.l ... chevron.r$ are the arguments of the ADT (exactly as in #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]), while the trailing $#ov($upsilon$)$ are the *current* types of the fields. We write #dcons($Tau$, $n$) for #dat($Tau$, "constructors", $n$), the $n$-th constructor of $Tau$.
 
 *Static lifetime*: we model the #lstatic lifetime by selecting a lifetime identifierthat we mark as #lfrozen(lstatic) in the lifetime context for the duration of the program execution, meaning we can never end it.
-
-#todo[update the statements: we have a CFG, not an AST! In particular, we need to take the unwind paths into account. Or should we simply list all the cases that can go wrong (function call, panic, etc.) and borrow-check the equivalent of a function return when we reach them, to check that the context is well-formed?
-For clarity when writing examples, the simplest will likely be to write snippets that use an AST, but containing unwind paths that refer to blocks (i.e., a CFG). As the unwind paths are quite simple, it should be quite easy to read.]
-
-#todo[We need two versions of the type system. A general version where *both* mutable borrows and shared borrows have a promised/current value. We will need this to properly support extensions like self-referential types. A restricted version where we do not have promised/current values (because the promised value can be deduced from the current value - we simply remove loans for instance) and that corresponds to the current version of Rust's type system.]
 
 Variables and places:
 $

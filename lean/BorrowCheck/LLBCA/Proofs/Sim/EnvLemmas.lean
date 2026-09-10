@@ -202,6 +202,29 @@ theorem Value.ClosedCycles.box {v : Value} (h : Value.ClosedCycles v) :
         Read.derefBox rfl rfl hborrow, by simpa using hprefix⟩
   | _ => simp only [reduceCtorEq] at *
 
+/-- The converse of `Value.ClosedCycles.box`: a box is transparent, so its
+    content closes its own cycles as soon as the box does. `Eval-Free` needs this
+    direction — it keeps `v`, not `□ v`. -/
+theorem Value.ClosedCycles.unbox {v : Value}
+    (h : Value.ClosedCycles (.box v)) : Value.ClosedCycles v := by
+  intro Q vis ℓ α τ_f τs hread
+  obtain ⟨Q_b, β, τ_p, τ_c, v_c, hborrow, hprefix⟩ :=
+    h (Read.derefBox rfl rfl hread)
+  cases Q_b with
+  | nil => simp [List.cons_prefix_cons] at hprefix
+  | cons e Q_b =>
+      simp only [List.cons_append, List.cons_prefix_cons] at hprefix
+      obtain ⟨rfl, hprefix⟩ := hprefix
+      cases hborrow with
+      | base _ hv => simp at hv
+      | derefBox hv hQ hinner =>
+          injection hv with hv'
+          subst hv'
+          simp only [List.cons.injEq] at hQ
+          obtain ⟨-, rfl⟩ := hQ
+          exact ⟨Q_b, β, τ_p, τ_c, v_c, hinner, hprefix⟩
+      | _ => simp only [reduceCtorEq] at *
+
 theorem Value.ClosedCycles.mutBorrow {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p : BC.Value} {v : Value}
     (h : Value.ClosedCycles v) :

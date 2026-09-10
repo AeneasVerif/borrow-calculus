@@ -70,6 +70,12 @@ def LftLiveOpt (Γ : LftCtx) : Option Lifetime → Prop
   | none => True
   | some α => LftLive Γ α
 
+/-- `K_Γ(α?)`: the lifetime is nonempty and frozen.
+    See `doc/Proofs/llbca.typ`, § Local consistency of a binding. -/
+def LftFrozenOpt (Γ : LftCtx) : Option Lifetime → Prop
+  | none => False
+  | some α => α ∈ Γ.frozen
+
 -- ═══════════════════════════════════════════════════════════════════════════
 -- Lifetime constraint judgement: Γ ⊢ α ≤ β
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -125,6 +131,15 @@ def LftEq (Γ : LftCtx) (α β : Option Lifetime) : Prop :=
 abbrev LftGe (Γ : LftCtx) (α β : Option Lifetime) : Prop := LftLe Γ β α
 
 def Lifetime.isFrozen (Γ : LftCtx) (α : Lifetime) : Prop := α ∈ Γ.frozen
+
+/-- Full lifetime-context validity: frozen lifetimes are live, and liveness
+    is upward-closed under the derivable lifetime order.
+    See `doc/BC/04-lifetimes.typ`, § Valid lifetime contexts. -/
+@[typst "plftctxvalid" [true] false]
+def LftCtx.Valid (Γ : LftCtx) : Prop :=
+  Γ.frozen ⊆ Γ.live ∧
+    ∀ α β : Lifetime, LftLive Γ α →
+      LftLe Γ (some α) (some β) → LftLive Γ β
 
 /-- `Γ ≤ Γ'`: `Γ'` contains everything `Γ` does — every live lifetime, every
     frozen lifetime and every derivable constraint.

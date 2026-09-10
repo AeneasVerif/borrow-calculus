@@ -7,7 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
 
 namespace BorrowCheck.LLBCA
 
-private theorem BC.Value.AllFrozen.mono
+theorem BC.Value.AllFrozen.mono
     {Γ Γ' : BC.LftCtx} {τ : BC.Value}
     (hfrozen : Γ.frozen ⊆ Γ'.frozen)
     (h : τ.AllFrozen Γ) :
@@ -149,10 +149,10 @@ theorem Env.SimInvariant.equiv {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     (hinv.core.wellFormedAndLive.lftWf.of_lftCtxLe hle hge)
     (fun hlookup =>
       BC.Value.AllFrozen.mono hle.2.1
-        (hinv.core.wellFormedAndLive.tyVarsFrozen hlookup))
+        (hinv.core.wellFormedAndLive.tyVarsWf.frozen hlookup))
     (fun hconstraint => ?_)
   obtain ⟨τ, hlookup, hforget⟩ :=
-    hinv.core.wellFormedAndLive.tyVarsForget hconstraint
+    hinv.core.wellFormedAndLive.tyVarsWf.forget hconstraint
   exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩
 
 /-- `Reorg-Equiv`. The environment is untouched, so the LLBCα witness is `Ω`
@@ -219,10 +219,10 @@ private theorem reorganization_addConstraint_sim {Δ : TyVarCtx}
     hinv.mono hctx (fun _ hγ => hγ) hDeadBack hlive hlftWf
       (fun hlookup => by
         exact BC.Value.AllFrozen.mono (Γ := Γ) (Γ' := Γ') (fun _ hγ => hγ)
-          (hinv.core.wellFormedAndLive.tyVarsFrozen hlookup))
+          (hinv.core.wellFormedAndLive.tyVarsWf.frozen hlookup))
       (fun hconstraint => by
         obtain ⟨τ, hlookup, hforget⟩ :=
-          hinv.core.wellFormedAndLive.tyVarsForget hconstraint
+          hinv.core.wellFormedAndLive.tyVarsWf.forget hconstraint
         exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩),
     rfl⟩
 /-- One BC reorganization step, simulated in LLBCα. -/

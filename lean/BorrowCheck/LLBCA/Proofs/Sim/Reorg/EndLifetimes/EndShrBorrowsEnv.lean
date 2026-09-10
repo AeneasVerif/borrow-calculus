@@ -718,11 +718,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
   have hwfTarget : Env.WellFormed D Δ Γ'
       (Ω.endHardShrBorrows Alpha) true := {
     declsWf := hinv.wellFormed.declsWf
-    tyVarsConcrete := hinv.wellFormed.tyVarsConcrete
-    tyVarsFrozen := hinv.wellFormed.tyVarsFrozen
-    tyVarsCopy := hinv.wellFormed.tyVarsCopy
-    tyVarsMove := hinv.wellFormed.tyVarsMove
-    tyVarsForget := hinv.wellFormed.tyVarsForget
+    tyVarsWf := hinv.wellFormed.tyVarsWf
     bindingsWf := hbindingsWf
     mlToMb := by
       intro π_l vis ℓ α_l₀ α_l τ_f τs hloan

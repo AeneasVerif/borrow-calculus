@@ -287,8 +287,8 @@
 #let eswitch(op, branches, fallback) = $#kw("switch") thin #op thin
   \{ #branches thin #fallback \}$
 
-/// Case analysis: match p { branches }. A match has no fallback branch: it must
-/// cover every constructor of the type it analyses.
+/// Case analysis: match p { branches }, without a fallback. Eval-Match-Adt
+/// requires every constructor; Eval-Match-Cons requires the selected branch.
 #let ematch(p, branches) = $#kw("match") thin #p thin \{ #branches \}$
 
 /// Loop: loop { b }
@@ -401,6 +401,12 @@
 
 /// is_box predicate
 #let pisbox(t) = $#box[#raw("is_box")$(#t)$]$
+
+/// is_shared_loan(v): v is a shared loan
+#let pissharedloan(v) = $#box[#raw("is_shared_loan")$(#v)$]$
+
+/// is_fake_mutable_loan(v): v is a fake mutable loan
+#let pisfakemutloan(v) = $#box[#raw("is_fake_mutable_loan")$(#v)$]$
 
 // ── Auxiliary functions ─────────────────────────────────────────────────────
 /// Strip shared loans from a type
@@ -550,6 +556,38 @@
 #let nil = $bracket.l bracket.r$
 
 #let tlit(l) = $#l$
+
+/// Current-frame conversion from LLBCα to BC.
+#let envtobc(omega) = $#omega.#kw("toBC")$
+
+/// Indexed view update: 𝒟, Δ, Γ, Α, Λ ⊢ v ⟨P⟩ ← τ_n ⇒ v'
+#let jupdateview(dctx, delta, gamma, alpha, lambda, v, projs, tn, v2) = $#dctx, #delta, #gamma, #alpha, #lambda tack.r #v chevron.l #projs chevron.r arrow.l #tn arrow.r.double #v2$
+
+/// View update at a place: 𝒟, Δ, Γ, Ω ⊢ p ← τ_n ⇒ Ω'
+#let jupdateviewp(dctx, delta, gamma, omega, p, tn, omega2) = $#dctx, #delta, #gamma, #omega tack.r #p arrow.l #tn arrow.r.double #omega2$
+
+/// Checked LLBCα environment refinement and its reflexive-transitive closure.
+#let jrefine(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine" #omega2$
+#let jrefinestar(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine"^* #omega2$
+
+/// Common complete-binding check; all borrow contracts refer to source omega.
+#let pcheckbinding(dctx, delta, gamma, omega, i, v) = $#kw("check_binding") (#dctx, #delta, #gamma, #omega, #i, #v)$
+
+/// W, M and Q use the contexts fixed in their canonical definitions.
+#let plocalwf(dctx, delta, gamma, alpha, value, allow-dead) = $W_(#gamma, #alpha, #allow-dead)(#value)$
+#let pmutborrowlinked(dctx, delta, gamma, omega, value) = $M_(#omega)(#value)$
+#let psharedborrowlinked(dctx, delta, gamma, omega, value) = $Q_(#omega)(#value)$
+#let pcurrentviewspine(gamma, value, pi, target) = $R_(#gamma)(#value, #pi, #target)$
+
+/// Structural cyclic representation and its shape-preserving list/option lifts.
+#let pcyclicrepr(dctx, delta, gamma, value, target) = $#kw("cyclic_repr") (#dctx, #delta, #gamma, #value, #target)$
+#let pcyclicreprlist(dctx, delta, gamma, values, targets) = $C_("list", #dctx, #delta, #gamma)(#values, #targets)$
+#let pcyclicrepropt(dctx, delta, gamma, value, target) = $C_("opt", #dctx, #delta, #gamma)(#value, #target)$
+/// Cyclic-pair typing inside one complete target binding, with no source lookup.
+#let pcyclicpairs(dctx, delta, gamma, value) = $#kw("cyclic_pairs") (#dctx, #delta, #gamma, #value)$
+
+/// is_literal_type(τ): τ is one of the literal types
+#let pislit(t) = $#box[#raw("is_literal_type")] thin (#t)$
 
 #let vtype(v) = $#kw("type")\(#v\)$
 
@@ -907,6 +945,9 @@
 /// Written as a predicate rather than a turnstile precisely because it is
 /// *not* liveness: the empty lifetime is valid but not live.
 #let plftvalid(g, a) = $#kw("lft_valid") (#g, #a)$
+
+/// Valid lifetime context: frozen lifetimes are live and liveness is upward closed.
+#let plftctxvalid(g) = $#kw("valid_ctx") (#g)$
 
 /// Every lifetime occurring in a type (or an LLBCα value, or an environment)
 /// is *valid* under Γ — i.e. empty or live: Γ ⊢ τ. Note this is validity, not

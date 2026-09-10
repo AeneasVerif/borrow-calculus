@@ -57,6 +57,17 @@ inductive Value where
 def Literal.Val.toType (lv : Literal.Val) : Value :=
   .lit lv.ty
 
+/-- `is_literal_type(τ)`: `τ` is one of the literal types.
+
+    `Eval-Switch` (`doc/BC/13-statements.typ`) needs it: its coverage premise
+    quantifies over the literal *values* of `τ_lit`, and is therefore vacuous
+    when `τ_lit` has none — which would let BC switch on, say, a box with an
+    unconstrained outcome set, and LLBC^α could not follow. -/
+@[typst "pislit" [true] false]
+def Value.IsLitType : Value → Prop
+  | .lit _ => True
+  | _ => False
+
 /-- Lifetimes occurring in a BC type. Bottom annotations are intentionally ignored. -/
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅

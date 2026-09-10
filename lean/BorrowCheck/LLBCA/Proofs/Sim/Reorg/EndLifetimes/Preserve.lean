@@ -463,7 +463,7 @@ private theorem Values.Frozen.set
       | succ i =>
           exact ⟨h.1, ih h.2 (by simpa using hi)⟩
 
-private theorem Value.Frozen.write
+theorem Value.Frozen.write
     {Γ : BC.LftCtx} {source old new target : Value}
     {P : PathElems}
     (hsource : source.Frozen Γ)

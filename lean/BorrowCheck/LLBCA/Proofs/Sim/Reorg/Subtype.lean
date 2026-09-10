@@ -490,7 +490,8 @@ inductive RetargetedBindings (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (
       RetargetedBindings D Δ Γ Ω Λ
         (source :: sourceTail) (target :: targetTail)
 
-private theorem RetargetedBindings.forall₂ {Δ : TyVarCtx}
+/-- Recover the checked per-binding retargets from the freshness-threaded chain. -/
+theorem RetargetedBindings.forall₂ {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {Λ : Finset LoanId}
     {source target : List (TypedBinder × Value)}
     (h : RetargetedBindings D Δ Γ Ω Λ source target) :
@@ -2207,11 +2208,7 @@ theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
     hbindings.forall₂
   exact {
     declsWf := hwf.declsWf
-    tyVarsConcrete := hwf.tyVarsConcrete
-    tyVarsFrozen := hwf.tyVarsFrozen
-    tyVarsCopy := hwf.tyVarsCopy
-    tyVarsMove := hwf.tyVarsMove
-    tyVarsForget := hwf.tyVarsForget
+    tyVarsWf := hwf.tyVarsWf
     bindingsWf := BindingRetargets.bindingsWf hpointwise
     mlToMb := BindingRetargets.mlToMbData hD hwf hpointwise
     mbToMl := BindingRetargets.mbToMlData hD hwf hpointwise
@@ -2309,6 +2306,24 @@ private theorem Env.exists_retargeted_step {Δ : TyVarCtx} {Γ : BC.LftCtx}
     BindingRetargets.bindingsWf hpointwise, hall',
     BindingRetargets.anonDroppable hpointwise hinv.core.anonDroppable, hto⟩
 
+/-- Checked retargeting, retaining the actual subtype step and its binding
+    witness for clients that also transport counted dependencies. -/
+theorem Env.exists_retargeted_subtype {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {Ω_r' : BC.Env}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_r')
+    (hall : BC.Env.AllValidLifetimes Γ Ω_r')
+    (hD : D.WellFormed) :
+    ∃ Ω' : Env,
+      RetargetedBindings D Δ Γ Ω Ω.loanSet Ω.bindings Ω'.bindings ∧
+      EnvSubtype D Δ Γ Ω Ω' ∧
+      Env.SimInvariant D Δ Γ [] Ω' ∧
+      Ω'.toBC = Ω_r' := by
+  obtain ⟨Ω', hbindings, hframes, hto, hfrozen⟩ :=
+    Env.exists_retargeted hinv hsub hall hD
+  exact ⟨Ω', hbindings, hbindings.envSubtype hframes,
+    hbindings.simInvariant hD hinv hfrozen, hto⟩
+
 theorem Env.exists_retargeted_sim {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -2319,22 +2334,13 @@ theorem Env.exists_retargeted_sim {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Reorg D Δ Γ Ω Γ Ω' ∧
       Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.toBC = Ω_r' := by
-  obtain ⟨Ω', hbindings, hframes, hto, hfrozen⟩ :=
-    Env.exists_retargeted hinv hsub hall hD
-  have hpointwise :
-      List.Forall₂ (BindingRetargets D Δ Γ Ω)
-        Ω.bindings Ω'.bindings :=
-    hbindings.forall₂
-  have henvSubtype : EnvSubtype D Δ Γ Ω Ω' :=
-    hbindings.envSubtype hframes
-  have hall' : Env.AllValidLifetimes Γ Ω' :=
-    BindingRetargets.allValidLifetimes hpointwise
+  obtain ⟨Ω', _, hsubtype, hinv', hto⟩ :=
+    Env.exists_retargeted_subtype hinv hsub hall hD
   exact ⟨Ω',
     Reorg.single (DirectReorg.subtype
-      rfl henvSubtype hall'),
-    hbindings.simInvariant hD hinv hfrozen, hto⟩
+      rfl hsubtype hinv'.core.wellFormedAndLive.allLive),
+    hinv', hto⟩
 
 end BorrowCheck.LLBCA
 
 end
-

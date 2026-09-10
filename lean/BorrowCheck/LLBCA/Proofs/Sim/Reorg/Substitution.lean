@@ -3674,19 +3674,15 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
   refine
     { lftWf := LftCtxWellFormed.substLifetimesTight h.lftWf hcompat
       declsWf := h.declsWf
-      tyVarsConcrete := h.tyVarsConcrete
-      tyVarsFrozen := by
+      tyVarsWf := h.tyVarsWf.withLifetimes (by
         intro name τ hlookup
         exact BC.Value.AllFrozen.substCtx_fixed hcompat hfixes h.lftWf.1
-          (h.tyVarsFrozen hlookup)
-      tyVarsCopy := h.tyVarsCopy
-      tyVarsMove := h.tyVarsMove
-      tyVarsForget := by
+          (h.tyVarsWf.frozen hlookup)) (by
         intro name inside hconstraint
         obtain ⟨τ, hlookup, hforget⟩ :=
-          h.tyVarsForget hconstraint
+          h.tyVarsWf.forget hconstraint
         exact ⟨τ, hlookup, hforget.mono
-          (BC.Ctx.Le.frozenOnly_subst_fixed hcompat hfixes h.lftWf.1)⟩
+          (BC.Ctx.Le.frozenOnly_subst_fixed hcompat hfixes h.lftWf.1)⟩)
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
@@ -3701,7 +3697,7 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
     obtain ⟨b, v⟩ := q
     exact Value.WellFormed.substLifetimes h.declsWf σ hcompat hfixes
-      h.lftWf.1 h.tyVarsFrozen
+      h.lftWf.1 h.tyVarsWf.frozen
       (h.bindingsWf (b, v) hq)
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hread
     obtain ⟨v₀, hread₀, hv₀⟩ := EnvRead.substLifetimes_inv σ hread
@@ -3822,11 +3818,7 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} 
   refine
     { lftWf := hlftWf
       declsWf := h.declsWf
-      tyVarsConcrete := h.tyVarsConcrete
-      tyVarsFrozen := htyVarsFrozen
-      tyVarsCopy := h.tyVarsCopy
-      tyVarsMove := h.tyVarsMove
-      tyVarsForget := htyVarsForget
+      tyVarsWf := h.tyVarsWf.withLifetimes htyVarsFrozen htyVarsForget
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_

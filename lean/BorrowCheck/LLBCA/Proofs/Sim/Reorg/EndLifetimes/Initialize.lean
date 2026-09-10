@@ -68,11 +68,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     Env.WellFormed D Δ Γ' Ω allowDead := by
   refine
     { declsWf := h.declsWf
-      tyVarsConcrete := h.tyVarsConcrete
-      tyVarsFrozen := hTyFrozen
-      tyVarsCopy := h.tyVarsCopy
-      tyVarsMove := h.tyVarsMove
-      tyVarsForget := hTyForget
+      tyVarsWf := h.tyVarsWf.withLifetimes hTyFrozen hTyForget
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
@@ -183,10 +179,10 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     Env.WellFormed.mono (BC.Ctx.Le.killSet_self Γ Alpha)
       hfrozenSubset
       (fun hmode => absurd hmode (by simp))
-      (fun hlookup => hallFrozen (hwf.tyVarsFrozen hlookup))
+      (fun hlookup => hallFrozen (hwf.tyVarsWf.frozen hlookup))
       (fun hconstraint => by
         obtain ⟨τ, hlookup, hforget⟩ :=
-          hwf.tyVarsForget hconstraint
+          hwf.tyVarsWf.forget hconstraint
         exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
       hwf.toWellFormed.mono_allowDead,
     Env.AnonDroppable.mono
@@ -206,4 +202,3 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
 end BorrowCheck.LLBCA
 
 end
-

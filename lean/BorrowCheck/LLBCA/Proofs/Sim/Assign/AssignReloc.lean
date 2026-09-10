@@ -196,11 +196,7 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
   refine {
     lftWf := hwf.lftWf
     declsWf := hwf.declsWf
-    tyVarsConcrete := hwf.tyVarsConcrete
-    tyVarsFrozen := hwf.tyVarsFrozen
-    tyVarsCopy := hwf.tyVarsCopy
-    tyVarsMove := hwf.tyVarsMove
-    tyVarsForget := hwf.tyVarsForget
+    tyVarsWf := hwf.tyVarsWf
     bindingsWf := ?_
     mlToMb := ?_
     mbToMl := ?_
@@ -363,11 +359,7 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
   refine {
     lftWf := hwf.lftWf
     declsWf := hwf.declsWf
-    tyVarsConcrete := hwf.tyVarsConcrete
-    tyVarsFrozen := hwf.tyVarsFrozen
-    tyVarsCopy := hwf.tyVarsCopy
-    tyVarsMove := hwf.tyVarsMove
-    tyVarsForget := hwf.tyVarsForget
+    tyVarsWf := hwf.tyVarsWf
     bindingsWf := ?_
     mlToMb := ?_
     mbToMl := ?_
@@ -1150,11 +1142,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
   refine {
     lftWf := hwf.lftWf
     declsWf := hwf.declsWf
-    tyVarsConcrete := hwf.tyVarsConcrete
-    tyVarsFrozen := hwf.tyVarsFrozen
-    tyVarsCopy := hwf.tyVarsCopy
-    tyVarsMove := hwf.tyVarsMove
-    tyVarsForget := hwf.tyVarsForget
+    tyVarsWf := hwf.tyVarsWf
     bindingsWf := hbindingsWf
     mlToMb := ?_
     mbToMl := ?_

@@ -125,6 +125,7 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       {outs : Nat → Set Outcome} {out_other : Set Outcome},
       s = .switch op branches fallback →
       EvalOp D Δ Γ Ω op τ_lit Ω' →
+      τ_lit.IsLitType →
       (fallback = none →
         ∀ lv : Literal.Val, lv.toType = τ_lit →
           ∃ br ∈ branches, br.1 = lv) →
@@ -134,13 +135,21 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
         EvalBlock D Δ Γ Ω' b_other out_other) →
       (∀ b_other, fallback = some b_other → out_other ⊆ Out) →
       EvalStmt D Δ Γ Ω s Out
-  /-- Eval-Match -/
-  | «match» : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
-      {p τ_p π T αs τs T_d branches}
+  /-- Eval-Match-Cons: select the known constructor's branch without a write. -/
+  | matchCons : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
+      {p π T n αs τs υs branches b_l} {l : Nat} {Out_l : Set Outcome},
+      s = .match p branches →
+      EnvAccess Γ Ω p .immut (.cons T n αs τs υs) π →
+      branches[l]? = some (n, b_l) →
+      EvalBlock D Δ Γ Ω b_l Out_l →
+      Out_l ⊆ Out →
+      EvalStmt D Δ Γ Ω s Out
+  /-- Eval-Match-Adt: refine an exact folded ADT view in every branch. -/
+  | matchAdt : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
+      {p π T αs τs T_d branches}
       {Ωs : Nat → Env} {outs : Nat → Set Outcome},
       s = .match p branches →
-      EnvAccess Γ Ω p .immut τ_p π →
-      Subtype D Δ Γ ∅ τ_p (.adt T αs τs) →
+      EnvAccess Γ Ω p .immut (.adt T αs τs) π →
       D.HasTypeDecl T T_d →
       (∀ br ∈ branches, br.1 < T_d.constructors.length) →
       (∀ n < T_d.constructors.length, ∃ br ∈ branches, br.1 = n) →
@@ -155,6 +164,8 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       s = .loop b →
       Γ.Le Γ_f →
       EnvSubtype D Δ Γ Ω Ω_f →
+      Γ_f.Valid →
+      Env.AllValidLifetimes Γ_f Ω_f →
       EvalBlock D Δ Γ_f Ω_f b Out_b →
       (∀ o ∈ Out_b, ∀ r Γ' Ω', o = .state r Γ' Ω' → r ≠ .unit) →
       (∀ o ∈ Out_b, ∀ Γ' Ω', o = .state (.continue 0) Γ' Ω' →
@@ -252,7 +263,8 @@ attribute [docRule "Break"] EvalStmt.break
 attribute [docRule "Continue"] EvalStmt.continue
 attribute [docRule "Free"] EvalStmt.free
 attribute [docRule "Switch"] EvalStmt.switch
-attribute [docRule "Match"] EvalStmt.match
+attribute [docRule "Match-Cons"] EvalStmt.matchCons
+attribute [docRule "Match-Adt"] EvalStmt.matchAdt
 attribute [docRule "Loop"] EvalStmt.loop
 attribute [docRule "Call"] EvalStmt.call
 attribute [docRule "Block-Empty"] EvalBlock.empty

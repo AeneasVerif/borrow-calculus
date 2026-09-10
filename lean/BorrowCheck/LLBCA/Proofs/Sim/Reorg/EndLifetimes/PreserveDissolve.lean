@@ -345,11 +345,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     hsequence.sharedLoanUnique hsourceSharedUnique
   have hwf₂ : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true := {
     declsWf := hinv.wellFormed.declsWf
-    tyVarsConcrete := hinv.wellFormed.tyVarsConcrete
-    tyVarsFrozen := hinv.wellFormed.tyVarsFrozen
-    tyVarsCopy := hinv.wellFormed.tyVarsCopy
-    tyVarsMove := hinv.wellFormed.tyVarsMove
-    tyVarsForget := hinv.wellFormed.tyVarsForget
+    tyVarsWf := hinv.wellFormed.tyVarsWf
     bindingsWf := hlocal₂.bindingsWf
     mlToMb := Env.dissolve_mlToMb hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
@@ -389,4 +385,3 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
 end BorrowCheck.LLBCA
 
 end
-

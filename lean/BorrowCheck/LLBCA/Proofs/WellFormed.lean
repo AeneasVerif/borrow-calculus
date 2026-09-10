@@ -5,150 +5,13 @@ public import BorrowCheck.LLBCA.Path
 public import BorrowCheck.LLBCA.Proofs.Lifetime
 public import BorrowCheck.BC.Proofs.Transitivity
 public import BorrowCheck.LLBCA.Proofs.Frozen
+public import BorrowCheck.LLBCA.WellFormed
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
-
-mutual
-/-- Recursive local consistency obligations for LLBCα values.
-
-    Besides the LLBCα-specific obligations, every BC type an LLBCα value carries
-    (loan and borrow annotations, the type arguments of an ADT, the
-    type recorded by a bottom, and the type a type variable stands for) is
-    required to be well formed in BC (`BC.Value.WellFormed`). -/
-def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
-    (v : Value) (allowDead : Bool := false) : Prop :=
-  match v with
-  | .lit _ => True
-  | .var name v =>
-      ∃ τ, Δ.types name = some τ ∧
-        v.WellFormed D Δ Γ Α true ∧ HasType D Δ Γ Α v τ ∧ v.Frozen Γ ∧
-        BC.Value.WellFormed D Δ.toBC τ ∧
-        -- BC only ever sees the opaque `a`, so the forget constraints declared for
-        -- the type variable are the sole link to the concrete value it stands for:
-        -- record here that the concrete value satisfies them.
-        (∀ inside, TyVarForget Δ name inside → Forgettable D Δ Γ ∅ inside v)
-  | .tuple vs => Values.WellFormed D Δ Γ Α vs allowDead
-  | .mutLoan vis _ α₀ α τ_f τs =>
-      BC.LftLe Γ (some α₀) (some α) ∧
-      /- A hidden loan is invisible to BC, so it may only exist while its current
-         lifetime is dead; outside reorganization every lifetime a value mentions
-         is live, hence every loan is visible. -/
-      (vis = false → BC.LftDead Γ (some α)) ∧
-      subtypeSequence D Δ Γ Α τ_f τs ∧
-      BC.Value.WellFormed D Δ.toBC τ_f ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
-  | .mutBorrow _ α₀ α τ_p v =>
-      BC.LftLe Γ α (some α₀) ∧
-      CompatType D v τ_p ∧
-      /- The borrowed value sits behind a borrow indirection, so `Α` resets,
-         exactly as in `Subtype-MutableBorrow`. -/
-      v.WellFormed D Δ Γ ∅ allowDead ∧
-      BC.Value.WellFormed D Δ.toBC τ_p
-  | .deadMutBorrow α τ_p τ_c none =>
-      BC.Compat D τ_p τ_c ∧ BC.LftDead Γ α ∧
-      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
-  | .deadMutBorrow α τ_p τ_c (some v) =>
-      BC.Compat D τ_p τ_c ∧
-      BC.LftDead Γ α ∧
-      /- Subtyping, not mere compatibility: `Subtype-DeadMutableBorrow` moves
-         `τ_p` contravariantly and `τ_c` covariantly, so the whole borrow type
-         only ever goes *up* and `v.toBC ≤ …` survives the step. -/
-      HasType D Δ Γ Α v (.mutBorrow α τ_p τ_c) ∧
-      Forgettable D Δ Γ Α false v ∧
-      v.WellFormed D Δ Γ Α true ∧
-      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
-  | .cyclicMutLoan vis _ α τ_f τs =>
-      /- The cyclic loan has no initial lifetime: the borrow it belongs to has
-         already ended. As for an ordinary mutable loan, hiding it from BC is
-         only allowed while its current lifetime is dead. -/
-      (vis = false → BC.LftDead Γ α) ∧
-      subtypeSequence D Δ Γ Α τ_f τs ∧
-      BC.Value.WellFormed D Δ.toBC τ_f ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
-  | .cyclicMutBorrow _ β τ_p τ_c v =>
-      /- Only compatibility: `Subtype-CyclicMutableBorrow` moves `τ_p` and `τ_c`
-         to arbitrary *compatible* types, so no subtyping relation between them
-         is preserved. The typing link is cross-value and lives in
-         `Env.WellFormed.cmbToCml`: `v` is typed at the matching cyclic mutable
-         loan's base future type. -/
-      BC.Compat D τ_p τ_c ∧
-      BC.LftDead Γ β ∧
-      /- Subtyping, not mere compatibility: `Subtype-CyclicMutableBorrow` moves
-         `τ_c` covariantly and leaves `v` alone, so `v.toBC ≤ τ_c ≤ τ'_c`
-         survives the step. Note this subsumes the `CompatType` conjunct that
-         the mutable-borrow clause above carries. -/
-      HasType D Δ Γ ∅ v τ_c ∧
-      /- `v` is the *borrowed* value the cyclic pair retains in place, like a
-         mutable borrow's content — not a wrapped source value as in
-         `DMB`/`DSB` — so `Α` resets. -/
-      v.WellFormed D Δ Γ ∅ true ∧
-      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
-  | .virtualMutLoan α₀ α v τ_f τs =>
-      v.WellFormed D Δ Γ Α allowDead ∧
-      BC.LftLe Γ (some α₀) (some α) ∧
-      HasType D Δ (Γ.kill (some α₀)) Α v τ_f ∧
-      subtypeSequence D Δ Γ Α τ_f τs ∧
-      Forgettable D Δ Γ ∅ true v ∧
-      BC.Value.WellFormed D Δ.toBC τ_f ∧
-      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
-  | .fakeMutLoan _ v => v.WellFormed D Δ Γ Α allowDead
-  | .shrLoan vis _ α v =>
-      -- If the loan is hidden, then either: it is dead (and `allowDead` is true),
-      -- or it is subsumed.
-      (vis = false →
-        (allowDead ∧ BC.LftDead Γ α) ∨
-        ∃ γ ∈ Α, BC.LftLe Γ α γ ∧ ¬ BC.LftDead Γ γ) ∧
-      v.WellFormed D Δ Γ (if vis then insert α Α else Α) allowDead
-  | .shrBorrow _ _ α₀ τ₀ α τ =>
-      BC.LftLe Γ α (some α₀) ∧ BC.SharedSubtype D Δ.toBC Γ τ₀ τ ∧
-      BC.Value.WellFormed D Δ.toBC τ₀ ∧ BC.Value.WellFormed D Δ.toBC τ
-  | .deadShrBorrow α τ none =>
-      BC.LftDead Γ α ∧ BC.Value.WellFormed D Δ.toBC τ
-  | .deadShrBorrow α τ (some v) =>
-      BC.LftDead Γ α ∧
-      CompatType D v (.shrBorrow α τ) ∧
-      Forgettable D Δ Γ Α false v ∧
-      v.WellFormed D Δ Γ Α true ∧
-      BC.Value.WellFormed D Δ.toBC τ
-  | .box v => v.WellFormed D Δ Γ Α allowDead
-  | .adt T n? cons αs τs vs =>
-      (∃ T_d, D.HasTypeDecl T T_d ∧
-        -- the arguments have the arity declared for `T`
-        αs.length = T_d.lifetimes.length ∧
-        τs.length = T_d.typeVars.length ∧
-        -- an ADT value always have a constructor (an ADT with no constructor
-        -- can't be constructed in the first place)
-        (∃ n, n? = some n ∧
-           n < T_d.constructors.length ∧
-           ∀ τf, T_d.fieldTypes n αs τs = τf →
-             vs.length = τf.length ∧
-             -- the field values always have the declared layout
-             (∀ k (hk : k < vs.length) (hk' : k < τf.length),
-               CompatType D vs[k] τf[k]) ∧
-             -- and, unless the value is seen as a constructor application in
-             -- BC, they also have the declared type
-             (cons = false →
-               ∀ k (hk : k < vs.length) (hk' : k < τf.length),
-                 HasType D Δ Γ Α vs[k] τf[k]))) ∧
-      Values.WellFormed D Δ Γ Α vs allowDead ∧
-      BC.Value.WellFormed D Δ.toBC (.adt T αs τs)
-  | .bot none τ => BC.Value.WellFormed D Δ.toBC τ
-  | .bot (some v) τ =>
-      Forgettable D Δ Γ Α false v ∧
-      CompatType D v τ ∧
-      v.WellFormed D Δ Γ Α allowDead ∧
-      BC.Value.WellFormed D Δ.toBC τ
-
-def Values.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
-    (vs : List Value) (allowDead : Bool := false) : Prop :=
-  match vs with
-  | [] => True
-  | v :: tl => v.WellFormed D Δ Γ Α allowDead ∧ Values.WellFormed D Δ Γ Α tl allowDead
-end
 
 theorem Values.WellFormed.get {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     {allowDead : Bool} {vs : List Value}
@@ -2778,4 +2641,3 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
 end BorrowCheck.LLBCA
 
 end
-

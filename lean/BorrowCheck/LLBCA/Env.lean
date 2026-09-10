@@ -231,6 +231,22 @@ def Value.allLifetimes : Value → Finset Lifetime
   | .bot none τ => τ.allLifetimes
   | .bot (some v) τ => τ.allLifetimes ∪ v.allLifetimes
 
+/-- `is_shared_loan(v)`: `v` is a shared loan.
+
+    Used by `UpdateView-Base` (`doc/Proofs/llbca.typ`, § View update), whose side
+    condition is what makes the view-update judgement syntax-directed. -/
+@[typst "pissharedloan" [true] false]
+def Value.IsSharedLoan : Value → Prop
+  | .shrLoan _ _ _ _ => True
+  | _ => False
+
+/-- `is_fake_mutable_loan(v)`: `v` is a fake mutable loan; see
+    `Value.IsSharedLoan`. -/
+@[typst "pisfakemutloan" [true] false]
+def Value.IsFakeMutLoan : Value → Prop
+  | .fakeMutLoan _ _ => True
+  | _ => False
+
 abbrev TypedBinder := LLBC.TypedBinder
 
 /-- The latest future-type view stored by a mutable or virtual mutable loan. -/
@@ -397,7 +413,7 @@ attribute [typst "avsl" [true, true, true, true]] Value.shrLoan
 attribute [typst "avsb" [true, false, true, true, true, true]] Value.shrBorrow
 attribute [typst "avdsb" [true, true, true]] Value.deadShrBorrow
 attribute [typst "tbox" [true]] Value.box
-attribute [typst "avadt" [true, true, true, true, true, true] false] Value.adt
+attribute [typst "avadt" [true, true, true, true, true, true]] Value.adt
 attribute [typst "avbot" [true, true] false] Value.bot
 attribute [typst "lvbool" [true] false] BorrowCheck.BC.Literal.Val.bool
 attribute [typst "lvu32" [true] false] BorrowCheck.BC.Literal.Val.u32

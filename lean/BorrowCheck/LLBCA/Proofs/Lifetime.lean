@@ -9,11 +9,9 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLive LftLe)
 
-/-- The frozen lifetimes are live, and liveness is closed under outliving. -/
+/-- The shared lifetime-context validity predicate, retaining its proof API name. -/
 def LftCtxWellFormed (Γ : LftCtx) : Prop :=
-  Γ.frozen ⊆ Γ.live ∧
-    ∀ α β : BC.Lifetime, LftLive Γ α →
-      LftLe Γ (some α) (some β) → LftLive Γ β
+  BC.LftCtx.Valid Γ
 
 /-- Context well-formedness is stated entirely in terms of `LftLive` and
     `LftLe`, both of which a two-way lifetime-context inclusion preserves, so it

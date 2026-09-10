@@ -561,22 +561,6 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
             exact hcompat k (by simpa using hk) hk'
       | _ => simp_all
 
-private theorem Value.WellFormed.write_bot {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-    {w w' old : Value} {P : PathElems} {τ_v : BC.Value}
-    (hwf : w.WellFormed D Δ Γ Α)
-    (hwrite : Write w P (.bot none τ_v) w')
-    (hread : MutRead w P old)
-    (hto : ToBC old τ_v)
-    (hnoBot : PathElem.bot ∉ P)
-    (hpath : w.UnfoldedPath P) :
-    w'.WellFormed D Δ Γ Α :=
-  hwf.write_pres hwrite hread (by
-    rw [← hto.toBC_eq]
-    obtain ⟨_, hold⟩ := hwf.read hread.toRead
-    exact hold.toBC) (by
-    rw [hto.toBC_eq]
-    simp [Value.toBC, BC.Value.shape]) hnoBot hpath
-
 theorem update_forall {P : Value → Prop} {Ω : Env} {i : Nat}
     {b : TypedBinder} {w0 w' : Value}
     (hget : Ω.bindings[i]? = some (b, w0))
@@ -1433,12 +1417,23 @@ private theorem reloc_in_borrow {Ω : Env} {v w0 w' r : Value}
         ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hread
     exact ⟨source, _, hrel, hsrc, rfl⟩
 
+/-- **Moving a value out of a place and relocating it to a fresh anonymous
+    binding preserves environment well-formedness.**
+
+    The place is overwritten with `⊥(∅, τ_h)`, where `τ_h` need only be
+    *compatible* with the BC image of the moved value, not equal to it:
+    `Eval-Free` writes `⊥(∅, τ_b)` with `𝒟 ⊢ τ_b ~ □ τ`, while `Op-Move` and
+    `Eval-Assign` write the image itself (`BC.Compat.refl rfl`). Only the two
+    consequences of compatibility are used — equal shapes, so the enclosing
+    value's layout obligations survive the write, and preservation of BC
+    well-formedness. -/
 theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Place}
-    {v : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
+    {v : Value} {i : Nat} {Pi : PathElems} {τ_v τ_h : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hpl : Place Γ Ω p .mut v ⟨i, Pi⟩)
     (hto : ToBC v τ_v)
-    (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω')
+    (hcompat : BC.Compat D τ_h τ_v)
+    (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) Ω')
     (hpath : Env.UnfoldedPath Ω ⟨i, Pi⟩) :
     PathElem.bot ∉ Pi → PathElem.cycle ∉ Pi → WellFormedVal D Δ Γ v Ω' := by
   intro hnoBot hnoCycle
@@ -1451,7 +1446,7 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pl
       cases hwr with
       | @base old out hlook' hwrite hΩ =>
           change Ω.lookup i = some old at hlook'
-          change Write old Pi (.bot none τ_v) out at hwrite
+          change Write old Pi (.bot none τ_h) out at hwrite
           obtain rfl : old = _ :=
             Option.some.inj (hlook'.symm.trans hlook)
           subst hΩ
@@ -1478,19 +1473,22 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env} {p : BC.Pl
             hwfOld.mutRead hreadV
           have halMoved : v.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.read halOld hreadV.toRead
+          have hwfτ_h : BC.Value.WellFormed D Δ.toBC τ_h :=
+            (BC.Compat.wellFormed_iff hwf.declsWf hcompat).mpr
+              (hto.toBC_eq ▸ hwfMoved.toBC)
           have hwfOut : out.WellFormed D Δ Γ ∅ :=
-            hwfOld.write_bot hwrite hreadV hto hnoBot
-              (hpath old hlook)
+            hwfOld.write_pres hwrite hreadV hwfτ_h
+              (by
+                rw [← hto.toBC_eq] at hcompat
+                simpa only [Value.toBC, BC.Value.shape] using
+                  hcompat.toShape)
+              hnoBot (hpath old hlook)
           have halOut : out.AllValidLifetimes Γ :=
             Value.AllValidLifetimes.write halOld hwrite (by trivial)
           refine {
             lftWf := hwf.lftWf
             declsWf := hwf.declsWf
-            tyVarsConcrete := hwf.tyVarsConcrete
-            tyVarsFrozen := hwf.tyVarsFrozen
-            tyVarsCopy := hwf.tyVarsCopy
-            tyVarsMove := hwf.tyVarsMove
-            tyVarsForget := hwf.tyVarsForget
+            tyVarsWf := hwf.tyVarsWf
             bindingsWf := ?_
             mlToMb := ?_
             mbToMl := ?_

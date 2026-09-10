@@ -14,10 +14,12 @@ public import BorrowCheck.LLBCA.EvalRvalue
 public import BorrowCheck.LLBCA.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Typing
 public import BorrowCheck.LLBCA.Compatibility
+public import BorrowCheck.LLBCA.Linkage
 public import BorrowCheck.LLBCA.Proofs.WellFormed
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.Lifetime
 public import BorrowCheck.LLBCA.Proofs.HasNoVariable
+public import BorrowCheck.LLBCA.Proofs.TyVarCtx
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.DeclWellFormed
 
@@ -28,11 +30,6 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx LftLive LftLe)
 
 /-! ### Relation between a mutable loan and its mutable borrow -/
-
-/-- Cross-value relation between a mutable loan and its matching mutable borrow. -/
-def relatedMutb (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (α_l₀ α_b₀ : Lifetime)
-    (τ_f τ_p : BC.Value) : Prop :=
-  α_l₀ = α_b₀ ∧ BC.Subtype D Δ.toBC Γ ∅ τ_p τ_f
 
 /-- Every concrete mutable loan inside `v` satisfies its regular/shared future contracts.
 
@@ -45,29 +42,6 @@ def Value.MutLoanLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v : Valu
     {τ_f : BC.Value} {τs : List BC.Value},
     Read v Q (.mutLoan vis ℓ α₀ α τ_f τs) →
     BC.LftLe Γ (some α₀) (some α) ∧ ∃ Α : BC.LftSet, subtypeSequence D Δ Γ Α τ_f τs
-
-def Value.MutBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) (v : Value) : Prop :=
-  ∀ {Q : PathElems} {ℓ : LoanId} {α_b₀ : Lifetime}
-    {α_b : Option Lifetime} {τ_p : BC.Value} {v_c : Value},
-    Read v Q (.mutBorrow ℓ α_b₀ α_b τ_p v_c) →
-    ∃ (π_l : Path) (vis : Bool) (α_l₀ α_l : Lifetime)
-      (τ_f : BC.Value) (τs : List BC.Value),
-      EnvRead Ω π_l (.mutLoan vis ℓ α_l₀ α_l τ_f τs) ∧
-      relatedMutb D Δ Γ α_l₀ α_b₀ τ_f τ_p
-
-def Value.SharedBorrowLinked (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) (v : Value) : Prop :=
-  ∀ {Q : PathElems} {ℓ : LoanId} {P : Projs}
-    {α₀ : Lifetime} {τ₀ : BC.Value} {α : Option Lifetime}
-    {τ : BC.Value},
-    Read v Q (.shrBorrow ℓ P α₀ τ₀ α τ) →
-    ∃ (π_l π' : Path) (vis : Bool) (β : Option Lifetime) (v_l v' : Value),
-      EnvRead Ω π_l (.shrLoan vis ℓ β v_l) ∧
-      BC.LftLe Γ (some α₀) β ∧
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan])
-        v_l P (.deref α₀) v' π' ∧
-      SharedSubtypeVT D Δ Γ v' τ₀
 
 /-! ### Environment well-formedness (the simulation invariant)
 
@@ -88,27 +62,8 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (allowDead : Bool := false) : Prop where
   /-- Every type declaration of the declaration context is well formed. -/
   declsWf : D.WellFormed
-  /-- Every concretization is a concrete BC type. -/
-  tyVarsConcrete : ∀ {name : String} {τ : BC.Value},
-    Δ.types name = some τ → τ.hasNoVariable
-  /-- Every lifetime visible in a concretization is nonempty and frozen. -/
-  tyVarsFrozen : ∀ {name : String} {τ : BC.Value},
-    Δ.types name = some τ → τ.AllFrozen Γ
-  /-- Copy constraints agree with their concretizations. -/
-  tyVarsCopy : ∀ {name : String},
-    TyVarCopy Δ name →
-    ∃ τ, Δ.types name = some τ ∧ BC.Copyable BC.TyVarCtx.empty τ
-  /-- Move constraints agree with their concretizations. -/
-  tyVarsMove : ∀ {name : String},
-    TyVarMove Δ name →
-    ∃ τ, Δ.types name = some τ ∧ τ.isMoveable D BC.TyVarCtx.empty
-  /-- Forget constraints agree under the frozen lifetime context: a constraint
-      `a : Forget_inside` requires the concretization to be forgettable at the
-      indirection level `inside`. -/
-  tyVarsForget : ∀ {name : String} {inside : Bool},
-    TyVarForget Δ name inside →
-    ∃ τ, Δ.types name = some τ ∧
-      BC.Forgettable D BC.TyVarCtx.empty Γ.frozenOnly ∅ inside τ
+  /-- Concretizations and all type-variable constraints are well formed. -/
+  tyVarsWf : TyVarCtx.WellFormed D Δ Γ
   /-- Every binding value is well-formed. A top-level binding has no enclosing
       shared loan, so its index is `∅`. -/
   bindingsWf : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅ allowDead
@@ -209,11 +164,7 @@ theorem Env.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     {Ω : Env} (h : Env.WellFormed D Δ Γ Ω false) :
     Env.WellFormed D Δ Γ Ω true where
   declsWf := h.declsWf
-  tyVarsConcrete := h.tyVarsConcrete
-  tyVarsFrozen := h.tyVarsFrozen
-  tyVarsCopy := h.tyVarsCopy
-  tyVarsMove := h.tyVarsMove
-  tyVarsForget := h.tyVarsForget
+  tyVarsWf := h.tyVarsWf
   bindingsWf := fun p hp => (h.bindingsWf p hp).mono_allowDead
   mlToMb := h.mlToMb
   mbToMl := h.mbToMl

@@ -8,7 +8,7 @@ public import BorrowCheck.BC.Env
 /-!
 # Frozen lifetimes and frozen BC types
 
-These three predicates have **no counterpart in `doc/BC/*.typ`** (BC audit F19):
+The remaining predicates have **no counterpart in `doc/BC/*.typ`** (BC audit F19):
 they are mechanization aids used exclusively to state and prove the LLBCα
 simulation lemmas, so — per
 `.github/skills/mechanizing-in-lean/SKILL.md`, "Separate definitions from proofs"
@@ -16,10 +16,6 @@ simulation lemmas, so — per
 -/
 
 namespace BorrowCheck.BC
-
-def LftFrozenOpt (Γ : LftCtx) : Option Lifetime → Prop
-  | none => False
-  | some α => α ∈ Γ.frozen
 
 def Value.AllFrozen (Γ : LftCtx) : Value → Prop
   | .lit _ => True

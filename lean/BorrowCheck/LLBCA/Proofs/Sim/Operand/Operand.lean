@@ -152,7 +152,7 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     BC.PathElems.cycle_not_mem_toLLBCA Pi
   have hwf_v : v.WellFormed D Δ Γ ∅ true := place_wellFormed hwf.bindingsWf hpl
   have hmv_v : Moveable D Δ (Env.consAnonList held Ω) v :=
-    toBC_moveable hwf hwf.tyVarsMove (place_envRead hpl) hwf_v hal hto hmv
+    toBC_moveable hwf hwf.tyVarsWf.move (place_envRead hpl) hwf_v hal hto hmv
   obtain ⟨Ω_full', hwl⟩ :=
     writeExists_of_place hpl (.bot none τ)
   obtain ⟨Ω', hΩ', hwl_base⟩ := envWrite_consAnonList_inv hwl
@@ -171,7 +171,7 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   refine ⟨Ω', v,
     EvalOp.move rfl hpl hmv_v hto (.refl rfl) hwl, ?_,
     hacyc.move_relocate hpl hnc hwl, ?_, hto⟩
-  · refine ⟨⟨wf_move_relocate hwf hpl hto hwl
+  · refine ⟨⟨wf_move_relocate hwf hpl hto (BC.Compat.refl rfl) hwl
       (Env.UnfoldedPath.consAnonList (held := held) hup)
       (BC.PathElems.bot_not_mem_toLLBCA Pi) hnc,
       hanon.write_place hpl_base hnc hwl_base,
@@ -244,11 +244,7 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
   refine {
     lftWf := hwf.lftWf
     declsWf := hwf.declsWf
-    tyVarsConcrete := hwf.tyVarsConcrete
-    tyVarsFrozen := hwf.tyVarsFrozen
-    tyVarsCopy := hwf.tyVarsCopy
-    tyVarsMove := hwf.tyVarsMove
-    tyVarsForget := hwf.tyVarsForget
+    tyVarsWf := hwf.tyVarsWf
     bindingsWf := ?_
     mlToMb := ?_
     mbToMl := ?_
@@ -1063,7 +1059,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
               hfrozen, hwfτc⟩ := hwrapWf
           obtain ⟨τ_v, htoInner, hsub⟩ := htype
           obtain ⟨τ_c', hlookup', hcopyable⟩ :=
-            hwf.tyVarsCopy hconstraint
+            hwf.tyVarsWf.copy hconstraint
           have hτc : τ_c' = τ_c :=
             Option.some.inj (hlookup'.symm.trans hlookup)
           subst τ_c'
@@ -1071,7 +1067,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
             ToBC.frozenDeep htoInner hfrozen
           have hcopyableSource :=
             BC.Copyable.of_subtype hwf.lftWf hsourceFrozen
-              (hwf.tyVarsFrozen hlookup) hsub hcopyable
+              (hwf.tyVarsWf.frozen hlookup) hsub hcopyable
           obtain ⟨τ_v', hcopyBC, hback⟩ :=
             BC.Copyable.copyResult (Γ := Γ) hcopyableSource
           have hreadInner := hread.append
@@ -1109,7 +1105,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
                 (BC.Subtype.trans hback.of_empty_alpha hsub)
                 (htoTarget.toBC_eq ▸ htargetInnerWf.toBC)
                 (BC.Copy.copyShape hcopyBC) hcopyable
-                (hwf.tyVarsFrozen hlookup)⟩
+                (hwf.tyVarsWf.frozen hlookup)⟩
           have htargetForget : ∀ inside : Bool, TyVarForget Δ name inside →
               Forgettable D Δ Γ ∅ inside targetInner := by
             intro inside hinside

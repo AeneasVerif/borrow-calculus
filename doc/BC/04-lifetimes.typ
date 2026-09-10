@@ -4,7 +4,7 @@
 *Lifetime context* $Gamma$: a structure containing a set of live lifetimes
 (e.g., $alpha$), a set of frozen lifetimes (frozen lifetimes are lifetimes
 that must outlive the function body), and lifetime constraints between
-non-empty lifetimes (e.g., $alpha <= beta$).
+non-empty lifetimes (e.g., $alpha <= beta$). All three sets are finite.
 
 We use $alpha = beta$ as syntactic sugar for $alpha <= beta, beta <= alpha$ (for instance, $Gamma union {alpha = beta}$ is syntactic sugar for $Gamma union {alpha <= beta, beta <= alpha}$), and $alpha >= beta$ as syntactic sugar for $beta <= alpha$.
 When borrow-checking a function, we freeze the #lstatic lifetime as well as all the signature lifetimes as they should outlive the function body.
@@ -143,6 +143,18 @@ $
 $
 The environment lifting is what #link(<sec-reorganization>)[_Reorg-Subtype_]
 requires of the environment it produces.
+
+=== Valid lifetime contexts <sec-lft-ctx-valid>
+
+We only manipulate valid lifetime contexts:
+$#plftctxvalid($Gamma$)$ makes this convention explicit when a rule chooses
+a context, in particular the loop entry $Gamma_f$:
+$
+  #plftctxvalid($Gamma$) ::= &Gamma.#kw("frozen") subset.eq Gamma.#kw("live") \
+    &and forall alpha beta, thin
+      (#jlftlive($Gamma$, $alpha$) and #jlftle($Gamma$, $alpha$, $beta$))
+      ==> #jlftlive($Gamma$, $beta$).
+$
 
 === Lifetime context inclusion <sec-lft-ctx-le>
 

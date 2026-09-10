@@ -446,7 +446,7 @@ private theorem bcIsMoveable_mono {Δ Δ' : BC.TyVarCtx}
   exact key (sizeOf τ + 1) (Nat.lt_succ_self _) h
 
 /-- The `Move` constraints of `Δ` agree with the concretizations: this is the
-    `tyVarsMove` field of `Env.WellFormed`, which is where the moveability lemmas
+    `tyVarsWf.move` field of `Env.WellFormed`, which is where the moveability lemmas
     below read the concrete meaning of `Δ ⊢ a : Move`. -/
 abbrev TyVarsMoveAgree (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
   ∀ {name : String}, TyVarMove Δ name →

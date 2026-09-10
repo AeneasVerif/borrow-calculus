@@ -538,7 +538,7 @@ we forbid looking up variables from outer frames.
     ) $,
   ),
   caption: [#llbca place evaluation rules],
-)
+) <fig-llbca-place-eval>
 
 == Outer shared loans <sec-llbca-outer-shared-loans>
 
@@ -650,6 +650,10 @@ is morally inlined in the loan and $Alpha$ is threaded, not reset.
 )
 
 = Conversion from #llbca to BC <sec-llbca-to-bc>
+
+We write $#envtobc($Omega$)$ for the BC environment obtained by converting
+the named bindings of the current frame. Anonymous bindings, binder type
+annotations and outer frames do not appear in this view.
 
 #figure(
   grid(
@@ -2692,7 +2696,1011 @@ for instance, ending a mutable borrow can move the ended cyclic mutable loan out
 its borrow. When that happens, we use `ReorgEnd-CyclicMutableBorrow` to move the
 value where it belongs, discarding the cycle altogether.
 
+= Environment refinement <sec-llbca-refinement>
+
+The judgement $#jrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$
+changes the representation of one binding or refines one shared-borrow view.
+Its reflexive-transitive closure is
+$#jrefinestar($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$.
+Neither judgement changes the lifetime context, binders, their type annotations,
+or frame markers. _Eval-Match-Adt_ uses this closure, then requires its final
+conversion to be exactly the environment obtained by BC's constructor write
+on the *original* conversion.
+
+Refinement is *checked*: every generator checks the complete rebuilt binding.
+Ordinary subtyping and valid lifetimes alone are insufficient. For example,
+$#avsl($#lltrue$, $ell$, $emptyset$, $()$)$ may be subtyped to
+$#avsl($#llfalse$, $ell$, $emptyset$, $()$)$ at enclosing index $emptyset$.
+The target has valid lifetimes, but a hidden shared loan there has neither a
+live subsuming loan nor a permissive enclosing context. The checks below
+exclude that choice, without changing ordinary subtyping.
+
+== Local consistency of a binding <sec-llbca-local-consistency>
+
+Fix $cal(D)$ and $Delta$ throughout the definitions in this section. The following
+are abbreviations for already defined judgements, not additional relations:
+$
+  B(tau) &::= #pwellformed($cal(D)$, $Delta_"BC"$, $tau$) \
+  H_(Gamma, Alpha)(v, tau)
+    &::= #phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$, $tau$) \
+  F_(Gamma, Alpha, i)(v)
+    &::= #jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $i$, $v$) \
+  S_(Gamma, Alpha)(tau_f, tau_s)
+    &::= #psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau_s$).
+$
+$B$ is BC's recursive type well-formedness predicate, including the annotations
+of bottoms. All sequence quantifiers below range over their valid indices;
+the parameter $i$ of $F$ and of a #kw("Forget") constraint is instead a boolean
+indirection flag.
+
+We first define the stronger frozen predicates needed by a named-value
+payload. For an optional lifetime,
+$
+  K_(Gamma)(alpha^?) ::= exists alpha, thin alpha^? = #psome($alpha$)
+    and alpha in Gamma.#kw("frozen").
+$
+Thus $K_(Gamma)(emptyset)$ is false. The predicate $K^(B)_(Gamma)(tau)$ is defined
+by structural recursion on a BC type: it requires $K_Gamma$ of every lifetime
+slot of a mutable/shared borrow, mutable/shared loan or ADT header (folded
+or constructor), and
+recurses into every component type (both mutable-borrow views, box contents,
+tuple components, ADT type arguments and constructor fields). Literal types
+and type variables satisfy it unconditionally. A bottom $#tbot($tau$)$
+satisfies it unconditionally: its layout annotation is not traversed.
+This specifies all BC type forms.
+
+The value predicate $#pvaluefrozen($Gamma$, $v$)$ is written $K^(V)_(Gamma)(v)$
+in the following equations. It recurses through retained values as well as
+BC-visible ones; as for $K^B$, a bottom's layout annotation is ignored.
+$
+  K^(V)_(Gamma)(v_"lit") &::= top \
+  K^(V)_(Gamma)(#avvar($a$, $v$)) &::= K^(V)_(Gamma)(v) \
+  K^(V)_(Gamma)((#ov($v$))) &::= forall i, thin K^(V)_(Gamma)(v_i) \
+  K^(V)_(Gamma)(#avbox($v$)) &::= K^(V)_(Gamma)(v) \
+  K^(V)_(Gamma)(#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$))
+    &::= alpha_0 in Gamma.#kw("frozen") and alpha in Gamma.#kw("frozen") \
+    &quad and K^(B)_(Gamma)(tau_f) and forall tau in tau_s, thin K^(B)_(Gamma)(tau) \
+  K^(V)_(Gamma)(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$))
+    &::= alpha_0 in Gamma.#kw("frozen") and K_(Gamma)(alpha^?)
+      and K^(B)_(Gamma)(tau_p) and K^(V)_(Gamma)(v).
+$
+$
+  K^(V)_(Gamma)(#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$))
+    &::= K_(Gamma)(alpha^?) and K^(B)_(Gamma)(tau_p) and K^(B)_(Gamma)(tau_c) \
+    &quad and (forall v, thin v^? = #psome($v$) ==> K^(V)_(Gamma)(v)) \
+  K^(V)_(Gamma)(#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$))
+    &::= bot \
+  K^(V)_(Gamma)(#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v$))
+    &::= K_(Gamma)(alpha^?) and K^(B)_(Gamma)(tau_p) and K^(B)_(Gamma)(tau_c)
+      and K^(V)_(Gamma)(v) \
+  K^(V)_(Gamma)(#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$))
+    &::= alpha_0 in Gamma.#kw("frozen") and alpha in Gamma.#kw("frozen")
+      and K^(V)_(Gamma)(v) \
+    &quad and K^(B)_(Gamma)(tau_f) and forall tau in tau_s, thin K^(B)_(Gamma)(tau).
+$
+$
+  K^(V)_(Gamma)(#avfml($alpha^?$, $v$))
+    &::= K_(Gamma)(alpha^?) and K^(V)_(Gamma)(v) \
+  K^(V)_(Gamma)(#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$))
+    &::= K_(Gamma)(alpha^?) and K^(V)_(Gamma)(v) \
+  K^(V)_(Gamma)(#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$))
+    &::= alpha_0 in Gamma.#kw("frozen") and K^(B)_(Gamma)(tau_0)
+      and K_(Gamma)(alpha^?) and K^(B)_(Gamma)(tau) \
+  K^(V)_(Gamma)(#avdsb($alpha^?$, $tau$, $v^?$))
+    &::= K_(Gamma)(alpha^?) and K^(B)_(Gamma)(tau)
+      and (forall v, thin v^? = #psome($v$) ==> K^(V)_(Gamma)(v)) \
+  K^(V)_(Gamma)(#avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$,
+      $#ov($tau$)$, $#ov($v$)$))
+    &::= (forall i, thin K_(Gamma)(alpha^?_i))
+      and (forall j, thin K^(B)_(Gamma)(tau_j))
+      and (forall k, thin K^(V)_(Gamma)(v_k)) \
+  K^(V)_(Gamma)(#avbot($v^?$, $tau$))
+    &::= forall v, thin v^? = #psome($v$) ==> K^(V)_(Gamma)(v).
+$
+
+In contrast, the *outer-frame* predicate permits empty optional lifetimes:
+$
+  #pfrozenlfts($Gamma$, $v$) ::=
+    #jallvalid(${Gamma #kw("with") #kw("live") = Gamma.#kw("frozen")}$, $v$).
+$
+Here only the live set is replaced; all other components of $Gamma$ are
+unchanged. This is the validity predicate of @sec-llbca-basic-defs, so it
+also ignores bottom layout annotations. It is not the stronger $K^V_Gamma$.
+
+The local-consistency predicate $W_(Gamma, Alpha, d)(v)$ has parameters
+$cal(D), Delta, Gamma, Alpha, d, v$, with $cal(D), Delta$ suppressed as above
+and $d$ a boolean. At a binding root the mode is *strict*, $d = #llfalse$.
+The mode only permits an otherwise-unjustified hidden dead shared loan; it
+does not waive the other local checks. A named payload, a retained dead-borrow
+payload or a retained cyclic-borrow payload explicitly switches to permissive
+mode in the equations below.
+
+$
+  W_(Gamma, Alpha, d)(v_"lit") &::= top \
+  W_(Gamma, Alpha, d)((#ov($v$)))
+    &::= forall i, thin W_(Gamma, Alpha, d)(v_i) \
+  W_(Gamma, Alpha, d)(#avbox($v$)) &::= W_(Gamma, Alpha, d)(v) \
+  W_(Gamma, Alpha, d)(#avvar($a$, $v$))
+    &::= exists tau, thin Delta[a] = tau and W_(Gamma, Alpha, #lltrue)(v) \
+    &quad and H_(Gamma, Alpha)(v, tau) and K^(V)_(Gamma)(v) and B(tau) \
+    &quad and (forall i, thin #jtyforget($Delta$, $a$, $i$)
+      ==> F_(Gamma, emptyset, i)(v)).
+$
+$
+  W_(Gamma, Alpha, d)(#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$))
+    &::= (Gamma tack.r alpha_0 <= alpha)
+      and (not #kw("vis") ==> Gamma tack.r #ldead($alpha$)) \
+    &quad and S_(Gamma, Alpha)(tau_f, tau_s)
+      and B(tau_f) and forall tau in tau_s, thin B(tau) \
+  W_(Gamma, Alpha, d)(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$))
+    &::= (Gamma tack.r alpha^? <= alpha_0)
+      and (cal(D) tack.r v ~ tau_p) \
+    &quad and W_(Gamma, emptyset, d)(v) and B(tau_p).
+$
+$
+  W_(Gamma, Alpha, d)(#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$))
+    &::= (cal(D) tack.r tau_p ~ tau_c) and (Gamma tack.r #ldead($alpha^?$))
+      and B(tau_p) and B(tau_c) \
+  W_(Gamma, Alpha, d)(#avdmb($alpha^?$, $tau_p$, $tau_c$, $#psome($v$)$))
+    &::= (cal(D) tack.r tau_p ~ tau_c) and (Gamma tack.r #ldead($alpha^?$)) \
+    &quad and H_(Gamma, Alpha)(v, #tmutb($alpha^?$, $tau_p$, $tau_c$))
+      and F_(Gamma, Alpha, #llfalse)(v) \
+    &quad and W_(Gamma, Alpha, #lltrue)(v) and B(tau_p) and B(tau_c).
+$
+$
+  W_(Gamma, Alpha, d)(#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$))
+    &::= (not #kw("vis") ==> Gamma tack.r #ldead($alpha^?$))
+      and S_(Gamma, Alpha)(tau_f, tau_s) \
+    &quad and B(tau_f) and forall tau in tau_s, thin B(tau) \
+  W_(Gamma, Alpha, d)(#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v$))
+    &::= (cal(D) tack.r tau_p ~ tau_c) and (Gamma tack.r #ldead($alpha^?$)) \
+    &quad and H_(Gamma, emptyset)(v, tau_c)
+      and W_(Gamma, emptyset, #lltrue)(v) and B(tau_p) and B(tau_c).
+$
+$
+  W_(Gamma, Alpha, d)(#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$))
+    &::= W_(Gamma, Alpha, d)(v) and (Gamma tack.r alpha_0 <= alpha) \
+    &quad and H_(Gamma."kill"(alpha_0), Alpha)(v, tau_f)
+      and S_(Gamma, Alpha)(tau_f, tau_s) \
+    &quad and F_(Gamma, emptyset, #lltrue)(v)
+      and B(tau_f) and forall tau in tau_s, thin B(tau) \
+  W_(Gamma, Alpha, d)(#avfml($alpha^?$, $v$)) &::= W_(Gamma, Alpha, d)(v).
+$
+$
+  W_(Gamma, Alpha, d)(#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$))
+    &::= (not #kw("vis") ==> \
+    &quad ((d = #lltrue and (Gamma tack.r #ldead($alpha^?$))) \
+    &quad or exists gamma^? in Alpha, thin
+        (Gamma tack.r alpha^? <= gamma^?) and not (Gamma tack.r #ldead($gamma^?$)))) \
+    &quad and W_(Gamma,
+      (#kw("if") #kw("vis") #kw("then") Alpha union {alpha^?} #kw("else") Alpha), d)(v) \
+  W_(Gamma, Alpha, d)(#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$))
+    &::= (Gamma tack.r alpha^? <= alpha_0)
+      and #jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau_0$, $tau$) \
+    &quad and B(tau_0) and B(tau).
+$
+$
+  W_(Gamma, Alpha, d)(#avdsb($alpha^?$, $tau$, $#pnone$))
+    &::= (Gamma tack.r #ldead($alpha^?$)) and B(tau) \
+  W_(Gamma, Alpha, d)(#avdsb($alpha^?$, $tau$, $#psome($v$)$))
+    &::= (Gamma tack.r #ldead($alpha^?$))
+      and (cal(D) tack.r v ~ #tshrb($alpha^?$, $tau$)) \
+    &quad and F_(Gamma, Alpha, #llfalse)(v)
+      and W_(Gamma, Alpha, #lltrue)(v) and B(tau) \
+  W_(Gamma, Alpha, d)(#avbot($#pnone$, $tau$)) &::= B(tau) \
+  W_(Gamma, Alpha, d)(#avbot($#psome($v$)$, $tau$))
+    &::= F_(Gamma, Alpha, #llfalse)(v) and (cal(D) tack.r v ~ tau) \
+    &quad and W_(Gamma, Alpha, d)(v) and B(tau).
+$
+$
+  W_(Gamma, Alpha, d)(#avadt($Tau$, $n^?$, $#kw("cons")$,
+      $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($v$)$))
+    &::= B(#tadt($Tau$, $#ov($alpha^?$)$, $#ov($tau$)$))
+      and (forall k, thin W_(Gamma, Alpha, d)(v_k)) \
+    &quad and exists T_d c, thin #dlookup($cal(D)$, $Tau$) = T_d
+      and n^? = #psome($c$) \
+    &quad and #ov($alpha^?$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length") \
+    &quad and #ov($tau$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length") \
+    &quad and c < #dfield($T_d$, "constructors").#kw("length") \
+    &quad and #kw("let") thin tau_f = #dfieldtypes($T_d$, $c$, $#ov($alpha^?$)$, $#ov($tau$)$)
+        thin #kw("in") \
+    &quad #ov($v$).#kw("length") = tau_f.#kw("length")
+      and (forall k, thin cal(D) tack.r v_k ~ tau_(f)[k]) \
+    &quad and (not #kw("cons") ==> forall k, thin H_(Gamma, Alpha)(v_k, tau_(f)[k])).
+$
+These equations define $W$ and $K^V$ on the BC-supported value forms.
+The remaining grammar forms (reserved loans, reserved borrows and symbolic
+values) do not satisfy these predicates. They have no additional refinement
+generators. Neither predicate contains an environment lookup: in particular,
+the consistency of a retained CMB with its matching CML is an environment
+obligation, not a hidden conjunct of $W$.
+
+== Source contracts and the replacement check <sec-llbca-refinement-check>
+
+The following predicates have parameters $cal(D), Delta, Gamma, Omega, v$.
+The environment $Omega$ is the *source* environment, even though $v$ will be
+the rebuilt target binding. Physical reads enumerate all borrows nested in $v$,
+including borrows hidden by retained-value wrappers.
+$
+  M_(Omega)(v) ::= forall Pi ell alpha_(b 0) alpha_b^? tau_p v_c, thin \
+    #jreadty($v$, $Pi$, $#avmb($ell$, $alpha_(b 0)$, $alpha_b^?$, $tau_p$, $v_c$)$)
+      ==> \
+    exists pi_l #kw("vis") alpha_(l 0) alpha_l tau_f tau_s, thin \
+    #jread($Omega$, $pi_l$,
+      $#avml($#kw("vis")$, $ell$, $alpha_(l 0)$, $alpha_l$, $tau_f$, $tau_s$)$)
+      and alpha_(l 0) = alpha_(b 0) \
+    and #jsubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $emptyset$, $tau_p$, $tau_f$).
+$
+$
+  Q_(Omega)(v) ::= forall Pi ell P_b alpha_0 tau_0 alpha^? tau, thin \
+    #jreadty($v$, $Pi$, $#avsb($ell$, $P_b$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)
+      ==> \
+    exists pi_l pi_a #kw("vis") beta^? v_l v_a, thin \
+    #jread($Omega$, $pi_l$, $#avsl($#kw("vis")$, $ell$, $beta^?$, $v_l$)$)
+      and (Gamma tack.r alpha_0 <= beta^?) \
+    and #jplaceval($Gamma$, $Omega$, $pi_l pconcat [ploan]$, $v_l$, $P_b$,
+      $#kderef($alpha_0$)$, $v_a$, $pi_a$) \
+    and #jshared_type($cal(D)$, $Delta$, $Gamma$, $v_a$, $tau_0$).
+$
+In particular, $Q_Omega$ requires a *finite* projection-evaluation derivation
+at the borrow's initial capability; merely choosing a smaller initial type
+does not establish this premise. The matching shared loan may be visible or
+hidden. $M_Omega$ and $Q_Omega$ do not assert that the target environment is
+well formed.
+
+The binding index $i$ counts bindings, ignoring frame markers. Its source binder
+and value are obtained from $Omega."bindings"[i]$. The complete replacement
+check is:
+$
+  #pcheckbinding($cal(D)$, $Delta$, $Gamma$, $Omega$, $i$, $v'$) ::= \
+    exists b v, thin Omega."bindings"[i] = (b, v) \
+    and W_(Gamma, emptyset, #llfalse)(v')
+      and #jallvalid($Gamma$, $v'$)
+      and M_(Omega)(v') and Q_(Omega)(v') \
+    and (b.#kw("binder") = #kw("anon") ==> F_(Gamma, emptyset, #llfalse)(v')) \
+    and (i >= #ecurframe($Omega$).#kw("bindings").#kw("length")
+      ==> #pfrozenlfts($Gamma$, $v'$)).
+$
+Here $b.#kw("binder") = #kw("anon")$ means that $b$ is an anonymous typed
+binder $\_ : tau_b$, rather than a named binder $x : tau_b$.
+An out-of-range source index fails this check. The write in each rule below
+replaces just that binding's value, retaining its binder and annotation.
+Consequently the frozen binder annotation of an outer-frame binding is
+unchanged. The check uses $W$ at strict root mode, but preserves its explicit
+permissive subcontexts. In particular, replacing an initial view beneath a
+named-value wrapper must still satisfy that wrapper's $K^V$ obligation.
+There is no guessed positional frozen guard.
+
+== Cyclic representation and target pairs <sec-llbca-cyclic-refinement>
+
+A cyclic preparation can jointly expose retained constructors, refine the
+stored future views of cyclic mutable loans, and lower supported shared-borrow
+current views. It is not ordinary subtyping of a retained value.
+Define the pure structural relation
+$#pcyclicrepr($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$ as follows.
+Fix $cal(D), Delta, Gamma$ and abbreviate this relation by $C(v, v')$.
+Its list and optional-value lifts, with the same fixed contexts, are
+$#pcyclicreprlist($cal(D)$, $Delta$, $Gamma$, $#ov($v$)$, $#ov($v'$)$)$
+and $#pcyclicrepropt($cal(D)$, $Delta$, $Gamma$, $v^?$, $v'^?$)$;
+write them $C_("list")$ and $C_("opt")$ below:
+$
+  C_("list")([], []) &::= top \
+  C_("list")(v :: #ov($w$), v' :: #ov($w'$))
+    &::= C(v, v') and C_("list")(#ov($w$), #ov($w'$)) \
+  C_("list")(#ov($v$), #ov($v'$)) &::= bot quad "otherwise" \
+  C_("opt")(#pnone, #pnone) &::= top \
+  C_("opt")(#psome($v$), #psome($v'$)) &::= C(v, v') \
+  C_("opt")(v^?, v'^?) &::= bot quad "otherwise".
+$
+The following table gives the metadata-preserving cases of $C$. A row means
+that $C$ of its source and target is exactly its condition. Repeated
+metavariables in the two columns must be equal, including complete stored BC
+types and future lists; they are not related by subtyping. The literals
+$v_"lit"$ in the first row are the same literal, including its literal type.
+
+#[
+  #show figure: set block(breakable: true)
+  #figure(
+    table(
+      columns: (auto, auto, auto),
+      align: center,
+      inset: 4pt,
+      table.header([Source], [Target], [Condition]),
+      $v_"lit"$, $v_"lit"$, $top$,
+      $#avvar($a$, $v$)$, $#avvar($a$, $v'$)$, $C(v, v')$,
+      $(#ov($v$))$, $(#ov($v'$))$, $C_("list")(#ov($v$), #ov($v'$))$,
+      $#avbox($v$)$, $#avbox($v'$)$, $C(v, v')$,
+      $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$,
+      $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$, $top$,
+      $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$)$,
+      $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v'$)$, $C(v, v')$,
+      $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$,
+      $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v'^?$)$, $C_("opt")(v^?, v'^?)$,
+      $#avcmb($ell$, $beta^?$, $tau_p$, $tau_c$, $v$)$,
+      $#avcmb($ell$, $beta^?$, $tau_p$, $tau_c$, $v'$)$, $C(v, v')$,
+      $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$,
+      $#avvml($alpha_0$, $alpha$, $v'$, $tau_f$, $tau_s$)$, $C(v, v')$,
+      $#avfml($alpha^?$, $v$)$,
+      $#avfml($alpha^?$, $v'$)$, $C(v, v')$,
+      $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$,
+      $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v'$)$, $C(v, v')$,
+      $#avdsb($alpha^?$, $tau$, $v^?$)$,
+      $#avdsb($alpha^?$, $tau$, $v'^?$)$, $C_("opt")(v^?, v'^?)$,
+      $#avbot($v^?$, $tau$)$,
+      $#avbot($v'^?$, $tau$)$, $C_("opt")(v^?, v'^?)$,
+    ),
+    caption: [Metadata-preserving cyclic representation cases],
+  ) <fig-llbca-cyclic-representation>
+]
+
+There are exactly three metadata exceptions. For boolean flags $q, q'$:
+$
+  C(&#avadt($Tau$, $n^?$, $q$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($v$)$), \
+    &#avadt($Tau$, $n^?$, $q'$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($v'$)$))
+    ::= \
+    & (q' = q or (q = #llfalse and q' = #lltrue))
+      and C_("list")(#ov($v$), #ov($v'$)).
+$
+$
+  C(&#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$), \
+    &#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau'_f$, $tau'_s$))
+    ::= \
+    & #jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau'_f$, $tau_f$)
+      and tau'_s.#kw("length") = tau_s.#kw("length") \
+    & and forall i < tau_s.#kw("length"), thin
+      #jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau'_s[i]$, $tau_s[i]$).
+$
+$
+  C(&#avsb($ell$, $P_b$, $alpha_0$, $tau_0$, $alpha^?$, $tau$), \
+    &#avsb($ell$, $P_b$, $alpha_0$, $tau_0$, $alpha^?$, $tau'$))
+    ::= #jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau'$, $tau$).
+$
+The shared borrow's initial view and both lifetime fields remain unchanged.
+The complete target binding check below additionally requires
+$#jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau_0$, $tau'$)$ through $W$,
+including when the borrow lies in a retained payload. Thus current lowering
+must be supported by the initial view; an initial preparation step may be
+needed first. An empty current lifetime stays empty: changing the stored type
+does not revive a borrow.
+
+For every other source/target pair, $C(v, v') ::= bot$. In particular, this
+includes different value constructors, unequal fixed metadata, a changed
+literal, a mismatched list/option shape, and either value being symbolic or
+a reserved loan/borrow. These last grammar forms already fail $W$ and gain no
+operational support here.
+
+Thus all runtime constructor indices, pointer identifiers, runtime lifetime
+slots, ADT lifetime/type arguments, and ordinary mutable/virtual-loan future
+annotations are unchanged. CMB promise/current types and SB initial views are
+unchanged. Only CML future views and SB current BC types may shared-refine.
+The CML suffix is refined pointwise, preserving its length and order; entries
+are neither inserted, deleted nor reordered. The old base is not inserted into
+the suffix. Ordinary mutable and virtual mutable loan histories remain
+identical, as specified by the metadata-preserving table.
+Recursion visits box contents, tuple/ADT fields
+(including folded fields), mutable-borrow contents, named/VML/FML/SL payloads,
+retained CMB/DMB/DSB payloads, and retained bottoms. It follows no pointers,
+allocates or deletes nothing, and never ends a lifetime. The complete-binding
+check still constrains every such context; structural recursion alone does not
+license an unchecked change under a named or retained wrapper.
+
+The additional cyclic check has parameters $cal(D), Delta, Gamma, v'$ and
+*no environment parameter*. All its reads and its retained payload are in the
+same complete *target* binding:
+$
+  #pcyclicpairs($cal(D)$, $Delta$, $Gamma$, $v'$) ::= \
+    forall Pi_l #kw("vis") ell alpha^? tau_f tau_s, thin \
+    #jreadty($v'$, $Pi_l$,
+      $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)
+      ==> \
+    exists Pi_b beta^? tau_p tau_c v_c, thin \
+    #jreadty($v'$, $Pi_b$, $#avcmb($ell$, $beta^?$, $tau_p$, $tau_c$, $v_c$)$)
+      and #phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v_c$, $tau_f$).
+$
+This checks *every* target CML, including ones in nested retained structures,
+against its target base and target retained payload at index $emptyset$.
+It is precisely the cyclic base/retained-value typing obligation, not a
+well-formedness assertion about an output environment. Unlike the mutable
+and shared contracts in #kw("check_binding"), it does not consult source
+$Omega$.
+
+A separate reverse CMB-to-CML guard is redundant under the source simulation
+invariant. Its reverse cyclic contract supplies each source CMB's partner;
+#kw("closed_cycles") and uniqueness of mutable/cyclic borrows put that partner
+inside this CMB in the same binding. Structural preservation keeps both
+physical paths and identifiers. Applying the target check at the preserved
+CML finds the very same target CMB by preserved uniqueness, yielding the
+reverse typing obligation too. These source facts are existing invariant
+fields, not new premises or a strengthened invariant.
+
+The strict target $W$ in #kw("check_binding") separately checks the *new
+ordinary future chain*
+$#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau'_f$, $tau'_s$)$
+at every target CML's actual enclosing index $Alpha$. That index is computed
+by $W$'s recursion from the complete binding: visible shared loans insert
+their lifetime, hidden ones do not, and mutable-borrow and retained-CMB
+contents reset it to $emptyset$. The existing permissive subcontexts remain
+as defined in @sec-llbca-local-consistency. No index is guessed or enlarged.
+The same check enforces retained CMB typing at its *unchanged current type*,
+in addition to the new-base typing above. It also enforces all other local
+field/payload contracts, type well-formedness, lifetime validity, source
+mutable/shared links, named-payload freezing, anonymous droppability and
+outer-frame freezing. Neither the shared base bound nor the pointwise shared
+suffix bounds imply validity of the new ordinary chain; that check is
+independent and mandatory. No ordinary $tau'_f <= tau_f$ premise is imposed.
+
+== Refinement generators <sec-llbca-refinement-generators>
+
+There are four atomic generators: complete-binding ordinary retargeting,
+initial-view refinement, current-view refinement, and joint cyclic
+representation refinement. The same reflexive-transitive closure admits all
+four; the two statement-level match rules are unchanged.
+
+The dedicated _Refine-Current_ rule uses a restricted physical spine. The predicate
+$R_(Gamma)(v, Pi, w)$ is defined by the following disjoint cases and a fallback:
+$
+  R_(Gamma)(v, [], w) &::= v = w \
+  R_(Gamma)(#avbox($v$), * :: Pi, w) &::= R_(Gamma)(v, Pi, w) \
+  R_(Gamma)(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$), * :: Pi, w)
+    &::= R_(Gamma)(v, Pi, w) \
+  R_(Gamma)(#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$), #ploan :: Pi, w)
+    &::= R_(Gamma)(v, Pi, w) \
+  R_(Gamma)(#avfml($alpha^?$, $v$), #ploan :: Pi, w)
+    &::= (Gamma tack.r #ldead($alpha^?$)) and R_(Gamma)(v, Pi, w) \
+  R_(Gamma)((#ov($v$)), .f :: Pi, w)
+    &::= f < #ov($v$).#kw("length") and R_(Gamma)(v_f, Pi, w) \
+  R_(Gamma)(#avadt($Tau$, $n^?$, $#lltrue$, $#ov($alpha^?$)$,
+      $#ov($tau$)$, $#ov($v$)$), .f :: Pi, w)
+    &::= f < #ov($v$).#kw("length") and R_(Gamma)(v_f, Pi, w) \
+  R_(Gamma)(v, Pi, w) &::= bot quad "otherwise".
+$
+There is no spine step into a shared borrow: the update stops at its stored
+type. Nor is there a step into an opaque variable, a folded ADT field, a VML
+payload or a retained CMB/DMB/DSB payload. Initial-only refinement instead uses
+the existing physical read/write rules, including their retained-value paths;
+it changes no BC conversion there.
+_Refine-Cyclic_ can instead lower supported SB current views inside retained
+payloads through $C$, subject to the complete target binding and cyclic-pair
+checks. It does not use this restricted spine.
+
+#[
+  #show figure: set block(breakable: true)
+  #figure(
+    grid(
+      columns: 1,
+      row-gutter: 1.5em,
+      $ #nrule(
+        name: [Refine-Physical],
+        $#elookup($Omega$, $i$) = v
+          quad #jsubv($cal(D)$, $Delta$, $Gamma$, $emptyset$,
+            $#loansOf($Omega$)$, $v$, $v'$)$,
+        $#pcheckbinding($cal(D)$, $Delta$, $Gamma$, $Omega$, $i$, $v'$)
+          quad #jwrite($Omega$, $#tpath($i$, $#pempty$)$, $v'$, $Omega'$)$,
+        $#jrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
+      ) $,
+      $ #nrule(
+        name: [Refine-Initial],
+        $#elookup($Omega$, $i$) = v
+          quad #jreadty($v$, $Pi$,
+            $#avsb($ell$, $P_b$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)$,
+        $#jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau'_0$, $tau_0$)
+          quad #jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau'_0$, $tau$)$,
+        $#jwritety($v$, $Pi$,
+            $#avsb($ell$, $P_b$, $alpha_0$, $tau'_0$, $alpha^?$, $tau$)$, $v'$)
+          quad #pcheckbinding($cal(D)$, $Delta$, $Gamma$, $Omega$, $i$, $v'$)$,
+        $#jwrite($Omega$, $#tpath($i$, $#pempty$)$, $v'$, $Omega'$)$,
+        $#jrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
+      ) $,
+      $ #nrule(
+        name: [Refine-Current],
+        $#elookup($Omega$, $i$) = v
+          quad R_(Gamma)(v, Pi,
+            #avsb($ell$, $P_b$, $alpha_0$, $tau_0$, $alpha^?$, $tau$))
+          quad alpha^? != emptyset$,
+        $#jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau_0$, $tau'$)
+          quad #jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau'$, $tau$)$,
+        $#jwritety($v$, $Pi$,
+            $#avsb($ell$, $P_b$, $alpha_0$, $tau_0$, $alpha^?$, $tau'$)$, $v'$)
+          quad #pcheckbinding($cal(D)$, $Delta$, $Gamma$, $Omega$, $i$, $v'$)$,
+        $#jwrite($Omega$, $#tpath($i$, $#pempty$)$, $v'$, $Omega'$)$,
+        $#jrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
+      ) $,
+      $ #nrule(
+        name: [Refine-Cyclic],
+        $#elookup($Omega$, $i$) = v
+          quad #pcyclicrepr($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$,
+        $#pcheckbinding($cal(D)$, $Delta$, $Gamma$, $Omega$, $i$, $v'$)
+          quad #pcyclicpairs($cal(D)$, $Delta$, $Gamma$, $v'$)$,
+        $#jwrite($Omega$, $#tpath($i$, $#pempty$)$, $v'$, $Omega'$)$,
+        $#jrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
+      ) $,
+      $ #nrule(
+        name: [Refine-Refl],
+        $$,
+        $#jrefinestar($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega$)$,
+      ) $,
+      $ #nrule(
+        name: [Refine-Step],
+        $#jrefine($cal(D)$, $Delta$, $Gamma$, $Omega_0$, $Omega_1$)
+          quad #jrefinestar($cal(D)$, $Delta$, $Gamma$, $Omega_1$, $Omega_2$)$,
+        $#jrefinestar($cal(D)$, $Delta$, $Gamma$, $Omega_0$, $Omega_2$)$,
+      ) $,
+    ),
+    caption: [Checked #llbca environment refinement],
+  ) <fig-llbca-refinement>
+]
+
+In _Refine-Initial_, the $Q_(Omega)(v')$ conjunct of the replacement check,
+instantiated at the written borrow, is the actual matching-loan obligation:
+the *source* loan and source projection evaluation must support $tau'_0$.
+It is not replaced by either shared-subtyping bound. Factoring this obligation
+into the whole-binding check also checks every other borrow in the rebuilt
+binding. The $W$ and validity conjuncts check the new initial/current BC types,
+and the whole-binding frozen checks cover both outer frames and named
+payloads. These type-validity and frozen premises need not be duplicated
+at the leaf.
+
+_Refine-Physical_ uses ordinary subtyping of a *complete binding*, starting at
+$Alpha = emptyset$ and $Lambda = #loansOf($Omega$)$.
+Its recursive subtyping derivation computes the enclosing *target*-side
+shared-loan index and the sibling freshness sets. It can expose an actual ADT
+constructor, adjust its fields and admissible header arguments, remove dead
+SL/FML wrappers, or hide a subsumed live shared loan. Hiding retains the live
+loan's identifier and payload. Fresh wrappers are only those already allowed
+by ordinary subtyping. No refinement rule deletes an arbitrary live loan or
+invents a new constructor index. Ordinary subtyping still has no congruence
+under an opaque variable or a retained cyclic-borrow payload; the separate
+_Refine-Cyclic_ relation can rebuild these payloads under its explicit checks.
+
+_Refine-Initial_ preserves the current view, both lifetime fields, identifier
+and stored projections. _Refine-Current_ preserves the initial view and these
+other fields. Neither follows the borrow's pointer to replace its referent:
+only the selected SB's annotations change. If that SB is physically nested
+inside a loan, the enclosing payload is rebuilt as part of the binding.
+Their separate steps allow preparing a nested borrow before refining a view
+that depends on it. The current-view backward bound expresses genuine shared
+refinement, rather than arbitrary replacement of a type.
+
+_Refine-Cyclic_ jointly changes a complete binding, avoiding a required
+intermediate state whose new CML base is unsupported by its still-folded
+retained payload or unrefined shared-borrow current views. The target cyclic
+check must hold after all such changes; local consistency alone does not
+establish the new-base contract.
+Old shared observations remain available: for each selected old base or
+suffix member, choose its corresponding new member. BC's
+_SharedSubtype-MutableLoan_ and shared transitivity recover the old observation
+from that member's shared lower bound. This argument uses well-formed target
+types and declarations and is distinct from the checked ordinary new chain.
+_SharedSubtype-SharedBorrow_ continues to read the unchanged initial view
+when a shared borrow's current type is lowered.
+
+The latest future is the last new suffix entry, or $tau'_f$ if the suffix is
+empty. Thus the CML's *own* BC conversion may change in either case.
+When all changes are inside a CMB's conversion-invisible retained payload
+and its promise/current types are unchanged, the complete BC image can
+nevertheless stay identical. _Refine-Cyclic_ also allows constructor exposure
+and supported shared-current refinement outside hidden payloads, so it is
+*not* universally BC-invisible.
+_Eval-Match-Adt_'s final environment-conversion equality still determines
+the exact permitted observed effect of the whole refinement sequence.
+
+== Coverage examples and proof obligations <sec-llbca-refinement-obligations>
+
+The following traces illustrate the checks; they do not establish the general
+existence theorem. Take $Delta$ empty and distinct identifiers $ell_0, ell_1$
+where both are used. All displayed bindings are named, so the anonymous-binding
+check is vacuous; no trace changes an outer frame or introduces a fresh loan.
+
+- *Phantom header.* Let $T$ have one nullary constructor and a covariant
+  lifetime parameter, and take these two current-frame bindings:
+  $
+    #kw("loan") &|-> #avsl($#lltrue$, $ell$, $a$,
+      $(#avadt($T$, $#psome($0$)$, $#llfalse$, $[emptyset]$, $[]$, $[]$))$) \
+    #kw("borrow") &|-> #avsb($ell$, $[]$, $a$,
+      $#tadt($T$, $[a]$, $[]$)$, $a$, $#tadt($T$, $[a]$, $[]$)$).
+  $
+  With $a$ live, matching $#kw("*borrow")$ first refines the
+  borrow's initial view to $#tcons($T$, $0$, $[a]$, $[]$, $[]$)$, then its
+  current view to the same type. Shared typing validates the compatible
+  header against the actual loan. The physical lifetime $emptyset$ is never
+  changed to $a$.
+- *Subsumed field loan.* Let $T$ have one constructor with a unit field,
+  and let $a$ be live. In a named current-frame binding, the complete value
+  $
+    #avsl($#lltrue$, $ell_0$, $a$,
+      $(#avadt($T$, $#psome($0$)$, $#llfalse$, $[]$, $[]$,
+        $[#avsl($#lltrue$, $ell_1$, $a$, $()$)]$))$)
+  $
+  is physically refined to the same outer loan containing
+  $
+    #avadt($T$, $#psome($0$)$, $#lltrue$, $[]$, $[]$,
+      $[#avsl($#llfalse$, $ell_1$, $a$, $()$)]$).
+  $
+  The derived index is ${a}$, not $emptyset$. Local consistency justifies the
+  hidden field loan by the live outer loan; both identifiers remain. The
+  constructor's BC field is exactly unit.
+- *Nested shared borrows.* Let $T$ have two nullary constructors, $a$ be live,
+  and all three bindings below be named and in the current frame:
+  $
+    #kw("data") &|-> #avsl($#lltrue$, $ell_0$, $a$,
+      $(#avadt($T$, $#psome($0$)$, $#llfalse$, $[]$, $[]$, $[]$))$) \
+    #kw("inner") &|-> #avsl($#lltrue$, $ell_1$, $a$,
+      $(#avsb($ell_0$, $[]$, $a$, $#tadt($T$, $[]$, $[]$)$,
+        $a$, $#tadt($T$, $[]$, $[]$)$))$) \
+    #kw("outer") &|-> #avsb($ell_1$, $[]$, $a$,
+      $#tshrb($a$, $#tadt($T$, $[]$, $[]$)$)$,
+      $a$, $#tshrb($a$, $#tadt($T$, $[]$, $[]$)$)$).
+  $
+  For a match on $#kw("**outer")$, refine the inner borrow's initial view
+  from $#tadt($T$, $[]$, $[]$)$ to $#tcons($T$, $0$, $[]$, $[]$, $[]$)$,
+  leaving its current view unchanged. Then refine the outer initial view
+  from $#tshrb($a$, $#tadt($T$, $[]$, $[]$)$)$ to
+  $#tshrb($a$, $#tcons($T$, $0$, $[]$, $[]$, $[]$)$)$, supported by
+  the inner borrow's new initial view. Finally refine the outer current view
+  to that same shared constructor type. Only this last step changes BC's
+  environment. The physical data and the inner current view remain unchanged.
+- *A constructor field through a closed cyclic pair.* Let $T$ have no
+  parameters and constructors $C_0(#tbox($#tadt($T$, $[]$, $[]$)$))$ and
+  $C_1()$, and let $a$ be live. The two base types used below are
+  $
+    tau_f &:= #tshrl($a$, $#tadt($T$, $[]$, $[]$)$) \
+    tau'_f &:= #tshrl($a$,
+      $#tcons($T$, $0$, $[]$, $[]$, $[#tbox($#tadt($T$, $[]$, $[]$)$)]$)$).
+  $
+  Start with these named current-frame bindings:
+  $
+    #kw("cycle") &|-> #avcmb($ell_0$, $emptyset$, $tau_f$, $tau_f$,
+      $(#avsl($#lltrue$, $ell_1$, $a$,
+        $(#avadt($T$, $#psome($0$)$, $#llfalse$, $[]$, $[]$,
+          $[#avbox($(#avcml($#lltrue$, $ell_0$, $emptyset$, $tau_f$, $[]$))$)]$))$))$) \
+    #kw("borrow") &|-> #avsb($ell_1$, $[]$, $a$,
+      $#tcons($T$, $0$, $[]$, $[]$, $[#tbox($#tadt($T$, $[]$, $[]$)$)]$)$,
+      $a$, $#tcons($T$, $0$, $[]$, $[]$, $[#tbox($#tadt($T$, $[]$, $[]$)$)]$)$).
+  $
+  Matching $#kw("*((*borrow).0)")$ reaches the folded constructor $0$:
+  the field's CML leads back to its matching CMB's retained payload.
+  The first three refinement generators cannot prepare the deeper stored
+  constructor view: ordinary subtyping fixes that CMB payload, it contains
+  no SB whose initial view could change, and the current-view spine does
+  not enter it. This obstruction holds even with the full invariant and
+  counted acyclicity and yields a statement-level counterexample for the
+  three-generator system. Ending the cycle at the same lifetime context
+  does not help: the cyclic loan and borrow are not disjoint.
+
+  One _Refine-Cyclic_ step leaves #kw("borrow") unchanged and replaces only
+  the complete #kw("cycle") binding by
+  $
+    #avcmb($ell_0$, $emptyset$, $tau_f$, $tau_f$,
+      $(#avsl($#lltrue$, $ell_1$, $a$,
+        $(#avadt($T$, $#psome($0$)$, $#lltrue$, $[]$, $[]$,
+          $[#avbox($(#avcml($#lltrue$, $ell_0$, $emptyset$, $tau'_f$, $[]$))$)]$))$))$).
+  $
+  The CML base is replaced and the retained ADT flag is exposed *jointly*;
+  its suffix stays empty. The actual constructor remains $0$ and every
+  identifier, lifetime slot, header argument and CMB view is unchanged.
+  The new base shared-subtypes the old base. The empty new ordinary chain
+  is valid. At the field's enclosing index ${a}$, the dead mutable-loan
+  wrapper and subsumed shared-loan wrapper can be removed and the
+  constructor folded, giving the boxed field its declared type
+  $#tbox($#tadt($T$, $[]$, $[]$)$)$.
+  The displayed target retained SL payload $v'_c$ satisfies *both*
+  $#phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v'_c$, $tau'_f$)$
+  and $#phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v'_c$, $tau_f$)$.
+  The former discharges #kw("cyclic_pairs"). The latter is the unchanged
+  CMB-current obligation in #kw("check_binding"). Changing the CML annotation
+  alone while leaving the retained constructor folded would not supply
+  this new-base typing.
+
+  This replacement-only poststate has a fully proved concrete witness with
+  the full invariant, the complete binding check, the same loan identifiers
+  and every counted dependency edge unchanged. Its CML-local BC image
+  *changes*, but its *whole-environment* BC image is identical because the
+  enclosing CMB hides the retained payload. This is concrete feasibility,
+  not a general preservation theorem for _Refine-Cyclic_.
+  The prepared payload now supports the deeper shared view
+  $#tcons($T$, $0$, $[]$, $[]$,
+    $[#tbox($#tcons($T$, $0$, $[]$, $[]$,
+      $[#tbox($#tadt($T$, $[]$, $[]$)$)]$)$)]$)$.
+  Refine #kw("borrow")'s initial view to that type, then its current view
+  to the same type. These two steps use the existing source-loan and
+  shared-bound checks. Only the last step changes the environment's BC
+  image, exactly as BC's original deeper constructor write requires.
+
+- *Nonempty future chains.* In the same boxed cycle, take base
+  $#tshrl($a$, $#tcons($T$, $0$, $[]$, $[]$,
+    $[#tbox($#tadt($T$, $[]$, $[]$)$)]$)$)$
+  and singleton suffix $[#tshrl($a$, $#tadt($T$, $[]$, $[]$)$)]$.
+  This suffix would keep the CML's latest
+  ordinary view folded even if its base were refined further. The complete
+  retained payload must still type at the new base, so base-only changes
+  cannot support arbitrarily deep observations in that state.
+  The pointwise rule may instead refine both the base and the singleton
+  suffix entry to
+  $
+    #tshrl($a$, $#tcons($T$, $0$, $[]$, $[]$,
+      $[#tbox($#tcons($T$, $0$, $[]$, $[]$,
+        $[#tbox($#tadt($T$, $[]$, $[]$)$)]$)$)]$)$).
+  $
+  The two equal new entries form an ordinary chain by reflexivity.
+  Each still needs its shared lower bound against the corresponding old
+  entry, and the retained-payload and complete-binding checks remain
+  mandatory. Pointwise shared lowering alone does not prove ordinary-chain
+  validity. The guarded boxed self-cycle has a concrete construction at
+  every finite observation depth; this is not a completeness claim for
+  arbitrary retained graphs.
+
+*Proof obligations.* For the enlarged relation, every permitted refinement, not just a selected good
+witness, must preserve the full simulation invariant and counted
+borrow-dependency acyclicity. This includes transporting the source contracts
+to the target environment, preserving cyclic containment and frozen payload
+contracts, and establishing closure preservation. Separately, an exact BC
+ADT-match write must admit a finite refinement sequence with the prescribed
+final conversion. General finite preparation through nested shared borrows
+and cyclic constructor fields is still an existence obligation. In particular,
+the new structural relation must transport physical reads, shared observations
+and source place evaluations, and the target cyclic check must recover both
+cyclic typing directions. None of these general claims is asserted
+as a proved theorem here, and neither the invariant nor the public
+statement/block simulation postconditions is weakened.
+
+= Indexed view-update helper <sec-llbca-view-update>
+
+_Eval-Match-Adt_ (@fig-llbca-statement-eval) refines the *view* we have of an ADT,
+and is the only rule of either system that writes through a place taken at
+capability #kimmut. Place evaluation is the wrong tool for that write: on
+dereferencing a shared borrow it jumps to the matching shared loan
+(@fig-llbca-place-eval, _PlaceProj-Deref-SharedBorrow_), whereas BC's own
+_PlaceProj-Deref-SharedBorrow_ stays *inside* the borrow and BC's
+_Write-SharedBorrow_ rewrites the type it stores.
+
+The following indexed judgements are retained as *internal shape and
+conversion helpers*. _Eval-Match-Adt_ no longer uses their environment-level
+conclusion as a premise: it uses checked environment refinement
+(@sec-llbca-refinement). A helper derivation alone does not justify a refinement
+step or establish preservation of the invariant. In particular, its shared
+leaf does not supply the source-loan support and complete-binding checks
+required by _Refine-Initial_ and _Refine-Current_. Those steps may require
+earlier refinements of other borrows.
+
+The value judgement $#jupdateview($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+  $v$, $P$, $tau_n$, $v'$)$
+mirrors $#jplaceval($Gamma$, $Omega$, $pi$, $v$, $P$, $k$, $w$, $pi'$)$ at
+$k = #kimmut$ and *rebuilds* the value instead of returning the one it reaches:
+while it has not dereferenced a shared borrow it updates the #llbca value, and
+on dereferencing one it updates the BC *type* the borrow stores --- which is
+exactly what BC sees. Its input is the constructor view $tau_n$; a concrete
+replacement is chosen only at the physical leaf.
+_UpdateView-Base_ requires ordinary value subtyping
+$#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)$
+and exact conversion $#jtobc($v'$, $tau_n$)$.
+_UpdateView-Deref-SharedBorrow_ instead writes $tau_n$ into the stored view,
+without changing the loan's value. The statement rule still relates its
+original accessed concrete value to $tau_n$ by shared typing, not by exact
+conversion.
+
+The enclosing shared-loan index $Alpha$ is derived by the descent, not chosen
+arbitrarily. _UpdateView-Place_ starts at $emptyset$ for the binding.
+_UpdateView-Enter-SharedLoan_ adds the lifetime of a visible shared loan and
+leaves $Alpha$ unchanged for a hidden one.
+_UpdateView-Deref-MutableBorrow_ resets it to $emptyset$, as
+_Subtype-MutableBorrow_ does; boxes, tuple and constructor fields, and fake
+mutable loans preserve it. A shared-borrow dereference finishes the update
+at the stored view, so it has no recursive physical descent.
+The freshness index $Lambda$ starts at $#loansOf($Omega$)$ and is preserved
+throughout the descent.
+
+Using the enclosing index is essential when refining a folded ADT inside a
+shared loan: a live loan in a field may be hidden by _Subtype-SharedLoan_
+because it is subsumed by the enclosing loan. Widening the isolated ADT at
+$emptyset$ would lose precisely that justification.
+
+This distinction matters even for an ADT with no fields: a shared view may use
+a different phantom lifetime argument from the concrete value, because
+_SharedSubtype-Adt_ and _SharedSubtype-Cons_ require compatible rather than
+subtyped headers. A physical replacement must still have exactly the BC type
+being written.
+
+The descent rebuilds every enclosing node. Since BC's _Eval-Match-Adt_ reads
+exactly a folded ADT, any visible loan on the route has already been entered
+by place evaluation and must be preserved by this helper's write. No
+loan-dropping rule is needed *in this descent*. _Refine-Physical_ separately
+admits ordinary normalization within a complete binding.
+_UpdateView-Place_ performs the helper's single environment write at the
+binding itself.
+
+The two premises $#jplacetyg($Gamma$, $tau$, $P$, $#kimmut$, $\_$, $Pi$)$ and
+$#jwritety($tau$, $Pi$, $tau_n$, $tau'$)$ of _UpdateView-Deref-SharedBorrow_ are
+*BC's* projection-evaluation and path-write judgements, on types.
+
+The shared leaf of this helper refines both stored views at once: the
+*current* view $tau$, which is what
+$#jtobc($#avsb($ell$, $P_b$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$,
+  $#tshrb($alpha^?$, $tau$)$)$ shows BC, and the *initial* view $tau_0$, which
+BC never sees but which @sec-llbca-env-wf ties to the shared loan and
+requires to satisfy $#jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau_0$, $tau$)$.
+The refined initial view must moreover be a *shared subtype* of the one it
+replaces, $#jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau'_0$, $tau_0$)$ ---
+shared subtyping, since that is the relation everything around a shared borrow
+is stated with --- so that the update may only *refine* the view, never rewrite
+it arbitrarily. It also keeps that obligation alive: shared subtyping is
+transitive (@sec-llbca-env-wf), so a value that shared-subtypes $tau'_0$ still
+shared-subtypes $tau_0$. What it does *not* do is re-establish the environment
+obligation, namely that the value the borrow's projection $P_b$ reaches in the
+matching loan shared-subtypes the *stored* view: transitivity composes only
+upwards, so $tau'_0$ must be *chosen* to satisfy it. And the
+refined pair must itself satisfy the relation
+well-formedness asks of a shared borrow,
+$#jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau'_0$, $tau'$)$: it does *not*
+follow from the first, which relates $tau'_0$ to $tau_0$ and says nothing about
+$tau'$.
+
+In this helper, only the *current* view is computed: $tau'$ is $tau$ with $tau_n$ written at the
+position $P$ reaches, because that is what BC does and the conversion must
+match it exactly. The *initial* view $tau'_0$ is left free, constrained only by
+those two conditions --- writing $tau_n$ into $tau_0$ as well would be both
+arbitrary and too strong, since $tau_0$ may be folded where $tau$ is not, and
+then $P$ would not even reach a position in it.
+Refining only $tau$ may break that: unfolding on the right is granted by
+_SharedSubtype-Adt-Struct_ alone, which applies only to a type with a single
+constructor --- so for every type a #kw("match") is worth writing, a
+$tau_0$ still folded at that position could not be related to the refined
+$tau$. The initial view is not required to admit the same projection evaluation
+as the current view.
+
+Only a shared borrow needs that stored-view treatment. The omitted helper
+clauses below describe the *BC-visible spine*, before the helper stops at
+a shared borrow's stored type. They are not a completeness argument for
+environment refinement: concrete place evaluation can follow a shared
+borrow into a retained cyclic structure that BC does not physically see.
+_Refine-Cyclic_ supplies joint representation changes there without adding
+new clauses to this indexed helper.
+
+- a *mutable loan* and a *virtual mutable loan* store their current lifetime as
+  a plain $alpha$ rather than an $alpha^?$, and every lifetime an #llbca value
+  stores is valid, so that lifetime is live. A *visible* one converts to
+  $#tmutl($alpha$, $tau$)$, which is not a folded ADT and which BC traverses
+  only by _PlaceProj-Enter-MutableLoan_, requiring it dead. A *hidden* one
+  would show BC its future view directly, an arbitrary type BC could project
+  into --- but well-formedness lets a mutable loan be hidden only while that
+  same lifetime is dead, so a hidden one cannot exist here at all;
+- a *dead mutable borrow*, a *dead shared borrow* and a *cyclic mutable borrow*
+  have, by well-formedness, a dead lifetime, and, by validity, a valid one ---
+  hence $emptyset$ in a well-formed lifetime context.
+  BC's $#tmutb($alpha^?$, $tau_p$, $tau_c$)$ and
+  $#tshrb($alpha^?$, $tau$)$ are traversed by consuming a $*$, and both
+  _PlaceProj-Deref-MutableBorrow_ and _PlaceProj-Deref-SharedBorrow_ demand a
+  non-empty lifetime, so BC cannot dereference any of them;
+- a *folded* ADT $#avadt($Tau$, $n^?$, $#llfalse$, $#ov($alpha^?$)$,
+  $#ov($tau$)$, $#ov($upsilon$)$)$ does hold field values, but converts to
+  $#tadt($Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)$, and BC's only field rule,
+  _PlaceProj-Field-Cons_, demands a constructor application --- which is why
+  _UpdateView-Field-Adt_ is restricted to $#lltrue$;
+- a *virtual bottom* $#avbot($v$, $tau$)$ converts to $#tbot($tau$)$, and a real
+  bottom to $#tbot($tau$)$ likewise, which BC cannot project into and which is
+  not a folded ADT. A named value $a : v$ converts to the opaque type variable
+  $a$, which BC likewise cannot project into or use as the exact ADT view;
+- a *cyclic mutable loan* never appears in the whole-environment BC view:
+  $#pclosedcycles($Omega$)$ (@sec-llbca-reorganizations) puts every $#kw("CML")$
+  strictly inside its matching $#kw("CMB")$, and _ToBc-CyclicMutBorrow_ discards
+  that borrow's retained value. Nevertheless, concrete
+  _PlaceProj-Deref-SharedBorrow_ and _PlaceProj-CyclicMutableLoan_ can reach
+  such retained values without a physical CMB-entry step. The cyclic-field
+  example in @sec-llbca-refinement-obligations needs precisely this
+  distinction; invisibility does not make the retained typing obligations
+  or their preparation unnecessary.
+
+$
+  #pissharedloan($#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$) &::= top \
+  #pissharedloan($v$) &::= bot quad "otherwise" \
+  #pisfakemutloan($#avfml($alpha^?$, $v$)$) &::= top \
+  #pisfakemutloan($v$) &::= bot quad "otherwise."
+$
+
+_UpdateView-Base_ carries the side condition that $v$ is neither a shared loan
+nor a fake mutable loan: those two are the only forms the $#kw("Enter")$ rules
+traverse without consuming a projection, so without it the update could stop
+*on top of* a loan that place evaluation enters, and replace it by a value that
+is not one.
+
+#[
+  #show figure: set block(breakable: true)
+#figure(
+  grid(
+    columns: 1,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [UpdateView-Place],
+      $#ecurfindpos($Omega$, $x$) = i quad #elookup($Omega$, $i$) = v$,
+      $#jupdateview($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#loansOf($Omega$)$,
+        $v$, $P$, $tau_n$, $v'$)
+        quad #jwrite($Omega$, $#tpath($i$, $#pempty$)$, $v'$, $Omega'$)$,
+      $#jupdateviewp($cal(D)$, $Delta$, $Gamma$, $Omega$, $(x, P)$, $tau_n$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [UpdateView-Base],
+      $not #pissharedloan($v$) and not #pisfakemutloan($v$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)
+        quad #jtobc($v'$, $tau_n$)$,
+      $#jupdateview($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $v$, $#pempty$, $tau_n$, $v'$)$,
+    ) $,
+    $ #nrule(
+      name: [UpdateView-Deref-SharedBorrow],
+      $alpha^? != emptyset$,
+      $#jplacetyg($Gamma$, $tau$, $P$, $#kimmut$, $\_$, $Pi$)
+        quad #jwritety($tau$, $Pi$, $tau_n$, $tau'$)$,
+      $#jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau'_0$, $tau_0$)
+        quad #jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau'_0$, $tau'$)$,
+      $#jupdateview($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $(#avsb($ell$, $P_b$, $alpha_0$, $tau_0$, $alpha^?$, $tau$))$,
+        $* :: P$, $tau_n$,
+        $(#avsb($ell$, $P_b$, $alpha_0$, $tau'_0$, $alpha^?$, $tau'$))$)$,
+    ) $,
+    $ #nrule(
+      name: [UpdateView-Deref-Box],
+      $#jupdateview($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $P$, $tau_n$, $v'$)$,
+      $#jupdateview($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $(#avbox($v$))$, $* :: P$, $tau_n$,
+        $(#avbox($v'$))$)$,
+    ) $,
+    $ #nrule(
+      name: [UpdateView-Deref-MutableBorrow],
+      $#jupdateview($cal(D)$, $Delta$, $Gamma$, $emptyset$, $Lambda$,
+        $v_c$, $P$, $tau_n$, $v'_c$)$,
+      $#jupdateview($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$))$,
+        $* :: P$, $tau_n$,
+        $(#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v'_c$))$)$,
+    ) $,
+    $ #nrule(
+      name: [UpdateView-Enter-SharedLoan],
+      $#jupdateview($cal(D)$, $Delta$, $Gamma$,
+        $(#kw("if") #kw("vis") #kw("then") Alpha union {alpha^?} #kw("else") Alpha)$,
+        $Lambda$, $v$, $P$, $tau_n$, $v'$)$,
+      $#jupdateview($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $(#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$))$, $P$, $tau_n$,
+        $(#avsl($#kw("vis")$, $ell$, $alpha^?$, $v'$))$)$,
+    ) $,
+    $ #nrule(
+      name: [UpdateView-Enter-FakeMutableLoan],
+      $Gamma tack.r #ldead($alpha^?$)
+        quad #jupdateview($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $P$, $tau_n$, $v'$)$,
+      $#jupdateview($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $(#avfml($alpha^?$, $v$))$,
+        $P$, $tau_n$, $(#avfml($alpha^?$, $v'$))$)$,
+    ) $,
+    $ #nrule(
+      name: [UpdateView-Field-Tuple],
+      $#jupdateview($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v_i$, $P$, $tau_n$, $v'$)$,
+      $#jupdateview($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $(#ov($v$))$, $.i :: P$, $tau_n$,
+        $(v_0, ..., v', ..., v_m)$)$,
+    ) $,
+    $ #nrule(
+      name: [UpdateView-Field-Adt],
+      $#jupdateview($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $upsilon_f$, $P$, $tau_n$, $upsilon'$)$,
+      $#jupdateview($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $(#avadt($Tau$, $n^?$, $#lltrue$, $#ov($alpha^?$)$, $#ov($tau$)$,
+          $#ov($upsilon$)$))$,
+        $.f :: P$, $tau_n$,
+        $(#avadt($Tau$, $n^?$, $#lltrue$, $#ov($alpha^?$)$, $#ov($tau$)$,
+          $(upsilon_0, ..., upsilon', ..., upsilon_m)$))$)$,
+    ) $,
+  ),
+  caption: [#llbca view update rules],
+) <fig-llbca-view-update>
+]
+
 = Statement evaluation <sec-llbca-statements>
+
+The loop-entry context $Gamma_1$ is required to satisfy the usual lifetime
+context validity condition:
+$
+  #plftctxvalid($Gamma$) ::= Gamma.#kw("frozen") subset.eq Gamma.#kw("live") \
+    and forall alpha beta, thin
+      (#jlftlive($Gamma$, $alpha$) and #jlftle($Gamma$, $alpha$, $beta$))
+      ==> #jlftlive($Gamma$, $beta$).
+$
 
 Results $r$ are those of BC. Statement and block evaluation are
 indexed by a fuel $n$, and produce a single outcome:
@@ -2848,19 +3856,34 @@ $
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Eval-Match],
+      name: [Eval-Match-Cons],
+      $#jplaceg($Gamma$, $#envtobc($Omega$)$, $p$, $#kimmut$,
+        tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$), $pi$)
+        quad n_l = n$,
+      $#jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $m$, $b_l$, $o$)$,
+      $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $m$,
+        $#ematch($p$, $| #ov($#dcons($Tau$, $n_k$) arrow.r b_k$)$)$, $o$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Eval-Match-Adt],
+      $#jplaceg($Gamma$, $#envtobc($Omega$)$, $p$, $#kimmut$,
+        $#tadt($Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)$, $pi_"BC"$)$,
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
-        avadt($Tau$, $(#psome($c$))$, $#kw("cons")$, $#ov($alpha^?$)$,
-          $#ov($tau$)$, $#ov($v$)$), $pi$)
+        avadt($Tau$, $(#psome($c$))$, $#kw("cons")$, $#ov($alpha_0^?$)$,
+          $#ov($tau_0$)$, $#ov($v$)$), $pi$)
         quad #dlookup($cal(D)$, $Tau$) = T_d
         quad n_l = c$,
-      $#jsubv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#loansOf($Omega$)$,
-        avadt($Tau$, $(#psome($c$))$, $#kw("cons")$, $#ov($alpha^?$)$,
-          $#ov($tau$)$, $#ov($v$)$), $v'$)$,
-      $#jtobc($v'$,
-        tcons($Tau$, $c$, $#ov($alpha'^?$)$, $#ov($tau'$)$,
-          $(#dfieldtypes($T_d$, $c$, $#ov($alpha'^?$)$, $#ov($tau'$)$))$))$,
-      $#jwrite($Omega$, $pi$, $v'$, $Omega_l$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
+        avadt($Tau$, $(#psome($c$))$, $#kw("cons")$, $#ov($alpha_0^?$)$,
+          $#ov($tau_0$)$, $#ov($v$)$),
+        tcons($Tau$, $c$, $#ov($alpha^?$)$, $#ov($tau$)$,
+          $(#dfieldtypes($T_d$, $c$, $#ov($alpha^?$)$, $#ov($tau$)$))$))$,
+      $#jwrite($#envtobc($Omega$)$, $pi_"BC"$,
+        tcons($Tau$, $c$, $#ov($alpha^?$)$, $#ov($tau$)$,
+          $(#dfieldtypes($T_d$, $c$, $#ov($alpha^?$)$, $#ov($tau$)$))$), $Omega_("BC", l)$)$,
+      $#jrefinestar($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega_l$)
+        quad #envtobc($Omega_l$) = Omega_("BC", l)$,
       $#jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega_l$, $n$, $b_l$, $o$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
         $#ematch($p$, $| #ov($#dcons($Tau$, $n_k$) arrow.r b_k$)$)$, $o$)$,
@@ -2877,6 +3900,7 @@ $
       name: [Eval-Loop-Continue],
       $#jlftctxle($Gamma$, $Gamma_1$)
         quad #jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega_1$)$,
+      $#plftctxvalid($Gamma_1$) quad #jallvalid($Gamma_1$, $Omega_1$)$,
       $#jevalblockfuel($cal(D)$, $Delta$, $Gamma_1$, $Omega_1$, $n$, $b$,
         $#ostate($#rcontinue($0$)$, $Gamma'$, $Omega'$)$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma'$, $Omega'$, $n$, $#eloop($b$)$,
@@ -2889,6 +3913,7 @@ $
       name: [Eval-Loop-Exit],
       $#jlftctxle($Gamma$, $Gamma_1$)
         quad #jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega_1$)$,
+      $#plftctxvalid($Gamma_1$) quad #jallvalid($Gamma_1$, $Omega_1$)$,
       $#jevalblockfuel($cal(D)$, $Delta$, $Gamma_1$, $Omega_1$, $n$, $b$, $o$)
         quad #olift($o$) = o'$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n + 1$,

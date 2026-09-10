@@ -12,7 +12,7 @@ public import BorrowCheck.LLBCA.EvalStatement
 
 namespace BorrowCheck.LLBCA
 
-open BorrowCheck.BC (LftCtx Operand Rvalue Statement)
+open BorrowCheck.BC (LftCtx Operand Rvalue Statement Block)
 
 /-- Core operand simulation with exact value and environment conversion. -/
 def CoreOpSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -39,12 +39,6 @@ def CoreRvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     EvalRv D Δ Γ Ω rv v Ω' ∧ Env.CoreSimInvariant D Δ Γ [v] Ω' ∧
     Ω'.toBC = Ω_r' ∧ ToBC v τ
 
-/-- Core statement simulation with exact final environment conversion. -/
-def CoreStmtSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) (s : Statement)
-    (Ω_r' : BC.Env) : Prop :=
-  ∃ Ω' : Env,
-    EvalStmt D Δ Γ Ω s Ω' ∧
-    Env.CoreSimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω_r'
 
 /-- Operand simulation including WF-CYCLE (`Env.CyclesInside`) and the counted
     borrow-dependency invariant.
@@ -81,13 +75,50 @@ def RvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
     Ω'.toBC = Ω_r' ∧ ToBC v τ
 
-/-- Statement simulation including WF-CYCLE (`Env.CyclesInside`). -/
-def StmtSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Ω : Env) (s : Statement)
-    (Ω_r' : BC.Env) : Prop :=
-  ∃ Ω' : Env,
-    EvalStmt D Δ Γ Ω s Ω' ∧
-    Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω_r'
+/-! ### Statement and block simulation
+
+The obligation an LLBC^α *outcome* discharges against the BC outcome set, and
+the two forward-simulation statements built on it. See `doc/Proofs/llbca.typ`
+(§ Statement evaluation) for the rules.
+
+Running out of fuel discharges nothing: the LLBC^α run simply stopped, and the
+fuel-monotonicity theorem (`Sim/Fuel.lean`) is what lets a caller re-run it with
+more. Aborting must be one of the ways BC allows the statement to abort. Giving
+control back must land on a BC outcome with the *same* result and lifetime
+context, at the converted environment, and must re-establish the invariant.
+
+The counted borrow-dependency invariant is re-established too, exactly as
+`OpSim` does: it is a hypothesis of `StmtSim` and `BlockSim`, so the mutual
+recursion — a block evaluating its first statement and then its tail — could
+not proceed without it. -/
+
+/-- What an LLBC^α outcome must satisfy to simulate a BC outcome set. -/
+def Outcome.Sim (D : BC.DeclCtx) (Δ : TyVarCtx) (Out : Set BC.Outcome) :
+    Outcome → Prop
+  | .outOfFuel => True
+  | .abort => BC.Outcome.abort ∈ Out
+  | .state r Γ' Ω' =>
+      Env.SimInvariant D Δ Γ' [] Ω' ∧
+      Ω'.BorrowDepAcyclic ∧
+      BC.Outcome.state r Γ' Ω'.toBC ∈ Out
+
+/-- **Statement simulation** at fuel `n`. -/
+def StmtSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
+    (Ω : Env) (s : Statement) : Prop :=
+  Env.SimInvariant D Δ Γ [] Ω →
+  Ω.BorrowDepAcyclic →
+  ∀ Out : Set BC.Outcome,
+    BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out →
+    ∃ out : Outcome, EvalStmt D Δ Γ Ω n s out ∧ Outcome.Sim D Δ Out out
+
+/-- **Block simulation** at fuel `n`. -/
+def BlockSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
+    (Ω : Env) (b : Block) : Prop :=
+  Env.SimInvariant D Δ Γ [] Ω →
+  Ω.BorrowDepAcyclic →
+  ∀ Out : Set BC.Outcome,
+    BC.EvalBlock D Δ.toBC Γ Ω.toBC b Out →
+    ∃ out : Outcome, EvalBlock D Δ Γ Ω n b out ∧ Outcome.Sim D Δ Out out
 
 end BorrowCheck.LLBCA
 

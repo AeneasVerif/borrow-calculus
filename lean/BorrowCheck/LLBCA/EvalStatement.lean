@@ -19,6 +19,8 @@ public import BorrowCheck.BC.EvalStatement
 public import BorrowCheck.LLBCA.EvalRvalue
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Reorganization
+public import BorrowCheck.LLBCA.ViewUpdate
+public import BorrowCheck.LLBCA.Refinement
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
@@ -214,21 +216,35 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ br ∈ branches, br.1 ≠ lv) →
       EvalBlock D Δ Γ Ω' n b_other o →
       EvalStmt D Δ Γ Ω n s o
-  /-- Eval-Match: the accessed value already carries its constructor index `c`,
-      so the only work is to *widen* it, with a single subtyping step, to a value
-      BC sees as the constructor application it writes back. A `match` has no
-      fallback branch, so the branch of index `c` always exists. -/
-  | «match» : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome}
-      {p T c cons αs τs vs π T_d v' αs' τs' Ω_l b_l} {l : Nat}
+  /-- Eval-Match-Cons: a constructor view selects its branch without updating
+      either the concrete value or the stored view. -/
+  | matchCons : ∀ {Γ : LftCtx} {Ω : Env} {m : Nat} {s : Statement}
+      {o : Outcome} {p T n αs τs υs π b_l} {l : Nat}
       {branches : List (Nat × Block)},
       s = .match p branches →
-      Place Γ Ω p .immut (.adt T (some c) cons αs τs vs) π →
+      BC.EnvAccess Γ Ω.toBC p .immut (.cons T n αs τs υs) π →
+      branches[l]? = some (n, b_l) →
+      EvalBlock D Δ Γ Ω m b_l o →
+      EvalStmt D Δ Γ Ω m s o
+  /-- Eval-Match-Adt: the exact folded BC view and the concrete constructor
+      may have different arguments. Shared typing relates the accessed value
+      to the constructor view. Checked refinement must convert exactly to BC's
+      constructor write on the original environment. -/
+  | matchAdt : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
+      {o : Outcome}
+      {p T c cons αs τs αs₀ τs₀ vs π π_BC T_d Ω_l «Ω_BC,l» b_l} {l : Nat}
+      {branches : List (Nat × Block)},
+      s = .match p branches →
+      BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π_BC →
+      Place Γ Ω p .immut (.adt T (some c) cons αs₀ τs₀ vs) π →
       D.HasTypeDecl T T_d →
       branches[l]? = some (c, b_l) →
-      Subtype D Δ Γ ∅ Ω.loanSet (.adt T (some c) cons αs τs vs) v' →
-      ToBC v' (.cons T c αs' τs' (T_d.fieldTypes c αs' τs')) →
-      EnvWrite Ω π v' Ω_l →
+      SharedSubtypeVT D Δ Γ (.adt T (some c) cons αs₀ τs₀ vs)
+        (.cons T c αs τs (T_d.fieldTypes c αs τs)) →
+      BC.EnvWrite Ω.toBC π_BC
+        (.cons T c αs τs (T_d.fieldTypes c αs τs)) «Ω_BC,l» →
+      Refine D Δ Γ Ω Ω_l →
+      Ω_l.toBC = «Ω_BC,l» →
       EvalBlock D Δ Γ Ω_l n b_l o →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Loop-OutOfFuel -/
@@ -247,6 +263,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       n = n' + 1 →
       Γ.Le Γ₁ →
       EnvSubtype D Δ Γ Ω Ω₁ →
+      Γ₁.Valid →
+      Env.AllValidLifetimes Γ₁ Ω₁ →
       EvalBlock D Δ Γ₁ Ω₁ n' b (.state (.continue 0) Γ' Ω') →
       EvalStmt D Δ Γ' Ω' n' s o →
       EvalStmt D Δ Γ Ω n s o
@@ -260,6 +278,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       n = n' + 1 →
       Γ.Le Γ₁ →
       EnvSubtype D Δ Γ Ω Ω₁ →
+      Γ₁.Valid →
+      Env.AllValidLifetimes Γ₁ Ω₁ →
       EvalBlock D Δ Γ₁ Ω₁ n' b o →
       o.lift = some o' →
       EvalStmt D Δ Γ Ω n s o'
@@ -391,7 +411,8 @@ attribute [docRule "Assign"] EvalStmt.assign
 attribute [docRule "Free"] EvalStmt.free
 attribute [docRule "Switch-Branch"] EvalStmt.switchBranch
 attribute [docRule "Switch-Fallback"] EvalStmt.switchFallback
-attribute [docRule "Match"] EvalStmt.match
+attribute [docRule "Match-Cons"] EvalStmt.matchCons
+attribute [docRule "Match-Adt"] EvalStmt.matchAdt
 attribute [docRule "Loop-OutOfFuel"] EvalStmt.loopOutOfFuel
 attribute [docRule "Loop-Continue"] EvalStmt.loopContinue
 attribute [docRule "Loop-Exit"] EvalStmt.loopExit

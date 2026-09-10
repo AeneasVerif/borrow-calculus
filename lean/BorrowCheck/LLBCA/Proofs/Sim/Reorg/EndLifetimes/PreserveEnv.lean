@@ -269,11 +269,7 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     (hnosb : Ω.NoHardShrBorrow Alpha) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := {
   declsWf := hwf.declsWf
-  tyVarsConcrete := hwf.tyVarsConcrete
-  tyVarsFrozen := hwf.tyVarsFrozen
-  tyVarsCopy := hwf.tyVarsCopy
-  tyVarsMove := hwf.tyVarsMove
-  tyVarsForget := hwf.tyVarsForget
+  tyVarsWf := hwf.tyVarsWf
   bindingsWf := by
     rw [h.output]
     exact update_forall

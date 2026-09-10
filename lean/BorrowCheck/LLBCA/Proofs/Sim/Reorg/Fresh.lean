@@ -2965,17 +2965,13 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {
   refine
     { lftWf := h.lftWf.addLive hfresh
       declsWf := h.declsWf
-      tyVarsConcrete := h.tyVarsConcrete
-      tyVarsFrozen := fun hlookup =>
-        BC.Value.AllFrozen.addLive (h.tyVarsFrozen hlookup)
-      tyVarsCopy := h.tyVarsCopy
-      tyVarsMove := h.tyVarsMove
-      tyVarsForget := by
+      tyVarsWf := h.tyVarsWf.withLifetimes
+        (fun hlookup => BC.Value.AllFrozen.addLive (h.tyVarsWf.frozen hlookup)) (by
         intro name inside hconstraint
         obtain ⟨τ, hlookup, hforget⟩ :=
-          h.tyVarsForget hconstraint
+          h.tyVarsWf.forget hconstraint
         exact ⟨τ, hlookup,
-          hforget.mono (BC.Ctx.Le.frozenOnly_addLive hfresh)⟩
+          hforget.mono (BC.Ctx.Le.frozenOnly_addLive hfresh)⟩)
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_
@@ -2986,7 +2982,7 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       sbToSl := ?_
       allLive := ?_ }
   · intro p hp
-    exact Value.WellFormed.addLive h.declsWf hfresh h.tyVarsFrozen
+    exact Value.WellFormed.addLive h.declsWf hfresh h.tyVarsWf.frozen
       BC.LftSet.empty_ne (h.allLive p hp)
       (h.bindingsWf p hp)
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hloan

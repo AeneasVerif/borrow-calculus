@@ -1,0 +1,119 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.CyclicSnapshot
+public import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+/-- A single source table works for every occurrence of a cyclic borrow.
+    Its entries at unused identifiers are immaterial. -/
+theorem Env.WellFormed.snapshot_table
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    (hΩ : Env.WellFormed D Δ Γ Ω allow) :
+    ∃ bases : LoanId → BC.Value,
+      ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+        {τ_p τ_c : BC.Value} {v : Value},
+        EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v) → bases ℓ = v.toBC := by
+  classical
+  have chooseEntry : ∀ ℓ : LoanId, ∃ σ : BC.Value,
+      ∀ {π : Path} {β : Option Lifetime} {τ_p τ_c : BC.Value} {v : Value},
+        EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v) → σ = v.toBC := by
+    intro ℓ
+    by_cases hex : ∃ π β τ_p τ_c v, EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v)
+    · obtain ⟨π, β, τ_p, τ_c, v, hr⟩ := hex
+      refine ⟨v.toBC, ?_⟩
+      intro π' β' τ_p' τ_c' v' hr'
+      have hπ := hΩ.cmbUnique hr hr'
+      subst π'
+      have heq := hr.det hr'
+      cases heq
+      rfl
+    · refine ⟨.tuple [], ?_⟩
+      intro π β τ_p τ_c v hr
+      exact (hex ⟨π, β, τ_p, τ_c, v, hr⟩).elim
+  choose bases hbase using chooseEntry
+  exact ⟨bases, fun hr => hbase _ hr⟩
+
+theorem Env.WellFormed.snapshot_bounds
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
+    {bases : LoanId → BC.Value} {i : Nat} {v : Value}
+    (hΩ : Env.WellFormed D Δ Γ Ω allow)
+    (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+      {τ_p τ_c : BC.Value} {c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC)
+    (hlook : Ω.lookup i = some v) :
+    v.SnapshotBounds D Δ Γ bases := by
+  intro P vis ℓ α τ_f τs hr
+  obtain ⟨π_b, β, τ_p, τ_c, c, hc, ht⟩ :=
+    hΩ.cmlToCmb (EnvRead.base (π := ⟨i, P⟩) hlook hr)
+  rw [htable hc]
+  obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read hc
+  obtain ⟨σ, hto, hs⟩ := ht
+  rw [← hto.toBC_eq] at hs
+  exact ⟨hcw.2.2.2.1.toBC, hs⟩
+
+/-- Every source loan's selected payload lies in its own source binding.
+    Containment comes from ClosedCycles, not a new guard on refinement. -/
+theorem Env.ClosedCycles.snapshot_partners
+    {Ω : Env} {bases : LoanId → BC.Value} {i : Nat} {v : Value}
+    (hclosed : Ω.ClosedCycles)
+    (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+      {τ_p τ_c : BC.Value} {c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC)
+    (hlook : Ω.lookup i = some v) :
+    ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
+      ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ β τ_p τ_c c) ∧
+        bases ℓ = c.toBC := by
+  intro P vis ℓ α τ_f τs hr
+  obtain ⟨π_b, β, τ_p, τ_c, c, hc, hprefix⟩ :=
+    hclosed (EnvRead.base (π := ⟨i, P⟩) hlook hr)
+  have hpos : π_b.pos = i := hprefix.1
+  have heq := htable hc
+  cases hc with
+  | base hlook' hread =>
+      rw [hpos, hlook] at hlook'
+      cases hlook'
+      exact ⟨π_b.projs, β, τ_p, τ_c, c, hread, heq⟩
+
+/-- The new retained contract uses the SOURCE payload image, not a circular
+    equation with the target image. Local target W is still a separate check. -/
+theorem Value.cyclicSnapshot_pairs
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {allow : Bool} {v : Value}
+    {bases : LoanId → BC.Value} (hidden : Bool)
+    (hD : D.WellFormed) (hv : v.WellFormed D Δ Γ Α allow)
+    (hb : v.SnapshotBounds D Δ Γ bases)
+    (hp : ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
+      ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ β τ_p τ_c c) ∧
+        bases ℓ = c.toBC)
+    (hw : (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow) :
+    CyclicPairs D Δ Γ (v.cyclicSnapshot bases hidden) := by
+  intro P vis ℓ α τ_f τs hr
+  have hrel := v.cyclicSnapshot_repr hidden hD hv hb
+  obtain ⟨old, hold, hsub⟩ := hrel.read_back hr
+  obtain ⟨oldBase, oldSuffix, heq, hbase, hsuffix⟩ := hsub.invert_back
+  subst old
+  obtain ⟨mode, hout⟩ := hold.cyclicSnapshot bases hidden
+  rw [Value.cyclicSnapshot] at hout
+  have heq := hr.det hout
+  cases heq
+  obtain ⟨Q, β, τ_p, τ_c, c, hc, htable⟩ := hp _ _ _ _ _ _ hold
+  obtain ⟨mode, hcout⟩ := hc.cyclicSnapshot bases hidden
+  rw [Value.cyclicSnapshot] at hcout
+  have hcw := (hv.read_at hc).2.2.2.1
+  have hcw' := (hw.read_at hcout).2.2.2.1
+  have hcb := hb.subread hc
+  have hpayloadBounds := hcb.subread (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
+  have hpayloadRepr := c.cyclicSnapshot_repr true hD hcw hpayloadBounds
+  have hdec := hpayloadRepr.toBC_subtype
+    (c.cyclicSnapshot_ordinaryBases true hpayloadBounds) hcw hcw'
+  refine ⟨Q, β, τ_p, τ_c, c.cyclicSnapshot bases true, hcout, ?_⟩
+  rw [htable]
+  exact ⟨(c.cyclicSnapshot bases true).toBC,
+    ToBC.total (Value.WellFormed.consIndexed _ hcw'), hdec⟩
+
+end BorrowCheck.LLBCA
+
+end

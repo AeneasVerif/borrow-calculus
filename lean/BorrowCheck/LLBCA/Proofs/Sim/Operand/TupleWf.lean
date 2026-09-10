@@ -323,11 +323,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
   refine
     { lftWf := hwf.lftWf
       declsWf := hwf.declsWf
-      tyVarsConcrete := hwf.tyVarsConcrete
-      tyVarsFrozen := hwf.tyVarsFrozen
-      tyVarsCopy := hwf.tyVarsCopy
-      tyVarsMove := hwf.tyVarsMove
-      tyVarsForget := hwf.tyVarsForget
+      tyVarsWf := hwf.tyVarsWf
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_

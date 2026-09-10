@@ -143,7 +143,7 @@ private theorem copyableD_of_copyable_live {Γ : LftCtx} {Δ₀ : BC.TyVarCtx}
 `BC.Value.CopyableD` is `False` on `box`, `mut_borrow`, `adt`, `cons` and `⊥` —
 exactly the `Value.toBC` images a *counted* `Read` step can cross, plus the
 bottom. The `.var` case is a recursion step, not a hole: `Env.WellFormed`'s
-`tyVarsCopy` makes the concretization copyable, `tyVarsFrozen` makes it frozen,
+`tyVarsWf.copy` makes the concretization copyable, `tyVarsWf.frozen` makes it frozen,
 and `Value.WellFormed`'s type-variable clause types the wrapped value at that
 concretization, so `BC.Subtype.copyableD` transports copyability inwards. -/
 
@@ -165,7 +165,7 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
       rfl
   | @var v v' u name projs Pi hv hQ _ ih =>
       /- `Read-Var`: `.var` is uncounted, and the wrapped value's BC type is a
-         subtype of the concretization, which `tyVarsCopy` makes copyable. -/
+         subtype of the concretization, which `tyVarsWf.copy` makes copyable. -/
       intro hcp hwf hal
       subst hv; subst hQ
       obtain ⟨Α, hwf⟩ := hwf
@@ -383,7 +383,7 @@ private theorem hiddenView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         rfl rfl (Read.base rfl rfl))
   have hzero : PathElems.derefCount Q = 0 :=
     noIndirection_of_copyableD hwf.lftWf
-      (fun h => hwf.tyVarsFrozen h) (fun h => hwf.tyVarsCopy h)
+      (fun h => hwf.tyVarsWf.frozen h) (fun h => hwf.tyVarsWf.copy h)
       hinside hcpVc
       (hwf.wellFormed_of_envRead hreadC) (hwf.allLive_of_envRead hreadC)
   -- but the counted invariant forces at least one
@@ -429,7 +429,7 @@ theorem sharedView_not_copyable {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         rfl rfl (Read.base rfl rfl))
   have hzero : PathElems.derefCount Q = 0 :=
     noIndirection_of_copyableD hwf.lftWf
-      (fun h => hwf.tyVarsFrozen h) (fun h => hwf.tyVarsCopy h)
+      (fun h => hwf.tyVarsWf.frozen h) (fun h => hwf.tyVarsWf.copy h)
       hinside hcpVc
       (hwf.wellFormed_of_envRead hreadC) (hwf.allLive_of_envRead hreadC)
   exact absurd (hacyc (BorrowDep.loan hborrow rfl hinside rfl)) (by simp [hzero])

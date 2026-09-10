@@ -251,11 +251,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
   refine
     { lftWf := hwf.lftWf
       declsWf := hwf.declsWf
-      tyVarsConcrete := hwf.tyVarsConcrete
-      tyVarsFrozen := hwf.tyVarsFrozen
-      tyVarsCopy := hwf.tyVarsCopy
-      tyVarsMove := hwf.tyVarsMove
-      tyVarsForget := hwf.tyVarsForget
+      tyVarsWf := hwf.tyVarsWf
       bindingsWf := ?_
       mlToMb := ?_
       mbToMl := ?_

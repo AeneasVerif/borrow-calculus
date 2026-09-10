@@ -82,7 +82,7 @@ partial def renderRun (cs : List Char) : String :=
 
 /-- Translate a Lean binder name to typst-math source (Greek, `_`/unicode subscripts). -/
 def translateName (n : Name) : String := Id.run do
-  let cs := n.eraseMacroScopes.toString.toList
+  let cs := (n.eraseMacroScopes.toString (escape := false)).toList
   if let some i := cs.idxOf? '_' then
     let base := cs.take i
     let sub := cs.drop (i + 1)
@@ -520,8 +520,16 @@ private partial def estWidthGo : List Char → Nat
 
 /-- Rough estimate of the rendered width (in glyph units) of a typst-math string. Counts
     letter runs (macro/symbol names) as ~2, sub/superscript groups as ~1, and visible
-    operators as 1; ignores markup punctuation, parentheses, and dots. -/
-def estWidth (s : String) : Nat := estWidthGo s.toList
+    operators as 1; ignores markup punctuation, parentheses, and dots.
+    Text-labelled predicate macros need their full label width rather than the
+    two glyphs charged for a mathematical symbol. -/
+def estWidth (s : String) : Nat :=
+  let textMacros := [
+    ("#pissharedloan(", "is_shared_loan"),
+    ("#pisfakemutloan(", "is_fake_mutable_loan")]
+  textMacros.foldl (fun width (macroName, label) =>
+    width + (s.splitOn macroName).length.pred * (label.length - 2))
+    (estWidthGo s.toList)
 
 /-- Greedily pack rendered premises into lines within `budget`, joining premises on a
     line with `quad`. Returns one entry per output line. -/

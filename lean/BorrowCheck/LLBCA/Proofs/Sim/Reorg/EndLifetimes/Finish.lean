@@ -2792,7 +2792,7 @@ private theorem Env.EndLifetimes.bindingsWf {Δ : TyVarCtx}
   have htyFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ →
       τ.AllFrozen (Γ.killSet Alpha) :=
-    hwf.tyVarsFrozen
+    hwf.tyVarsWf.frozen
   clear hwf
   unfold Env.AllValidLifetimes at hvalid
   unfold Env.noLifetimeFor at hnone
@@ -3140,17 +3140,13 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
   have hshared := SharedEndCtx.terminal hctx
   refine {
     declsWf := hwf.declsWf
-    tyVarsConcrete := hwf.tyVarsConcrete
-    tyVarsFrozen := by
+    tyVarsWf := hwf.tyVarsWf.withLifetimes (by
       intro name τ hlookup
       exact BC.Value.AllFrozen.endLifetimesCtx
-        (hwf.tyVarsFrozen hlookup)
-    tyVarsCopy := hwf.tyVarsCopy
-    tyVarsMove := hwf.tyVarsMove
-    tyVarsForget := by
+        (hwf.tyVarsWf.frozen hlookup)) (by
       intro name inside hconstraint
       obtain ⟨τ, hlookup, hforget⟩ :=
-        hwf.tyVarsForget hconstraint
+        hwf.tyVarsWf.forget hconstraint
       have hfrozenCtx :
           BC.Ctx.Le (Γ.killSet Alpha).frozenOnly
             (Γ.endLifetimes Alpha).frozenOnly := by
@@ -3171,7 +3167,7 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
           exact BC.LftDead.mem (fun hlive => hnot ⟨by
             simpa [BC.LftCtx.endLifetimes] using hlive.1,
             hlive.2⟩)
-      exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩
+      exact ⟨τ, hlookup, hforget.mono hfrozenCtx⟩)
     bindingsWf := hend.bindingsWf hΓ hgroup
       hwf hvalid hnone
     mlToMb := ?_
