@@ -757,7 +757,6 @@ private theorem Env.simpleEndStep
 theorem Env.simpleEndRun
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env}
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hall : Env.AllValidLifetimes Γ Ω)
     (hhard : Ω.AllNoHard (Γ.killSet Alpha)) :
     ∃ Ω',

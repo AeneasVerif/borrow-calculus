@@ -2106,7 +2106,6 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
 theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' Ω'' : Env}
-    (hgroup : EndableLifetimeCtx Γ Alpha)
     (hΩwf : Ω.WellFormed D Δ)
     (hendable : Ω.StrongEndable D Δ Γ Alpha)
     (hend : Ω.EndLifetimes D (Γ.killSet Alpha) Ω')

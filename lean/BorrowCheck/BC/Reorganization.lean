@@ -588,7 +588,8 @@ def LftCtx.removeConstraint (Γ : LftCtx) (c : LftConstraint) : LftCtx :=
     liveValid := by grind }
 
 /-- The reorganization judgement without reflexivity and transivity - see `Reorg` below for the full judgement -/
-@[rules "BC reorganization rules (without reflexivity and transitivity)", "Reorg", typst "jreorg" [true, true, true, true, true, true]]
+@[rules "BC reorganization rules (without reflexivity and transitivity)", "Reorg",
+  typst "jreorg" [true, true, true, true, true, true]]
 inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (Γ' : LftCtx) (Ω' : Env) : Prop where
   | subtype :

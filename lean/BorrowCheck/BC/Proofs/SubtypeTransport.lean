@@ -1938,8 +1938,10 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
                   obtain ⟨l, hl, hcli, hle⟩ := hcl i hi
                   obtain ⟨l₂, hl₂, hcli₂, hle₂⟩ := hcl₂ i (by omega)
                   rw [hcli, hcli₂] at hprev ⊢
-                  exact LftComp.trans (hdr.lftAt hΓ hl (Variance.le_trans (Variance.le_compose hp₁) hle)) (LftComp.trans hprev (LftComp.of_reverse
-                    (hdr.lftAt hΓ hl₂ (Variance.le_trans (Variance.reverse_le_compose hp₂) hle₂))))
+                  exact LftComp.trans
+                    (hdr.lftAt hΓ hl (Variance.le_trans (Variance.le_compose hp₁) hle))
+                    (LftComp.trans hprev (LftComp.of_reverse
+                      (hdr.lftAt hΓ hl₂ (Variance.le_trans (Variance.reverse_le_compose hp₂) hle₂))))
                 · intro j hj
                   simp only [List.length_map] at hj
                   simp only [List.getElem_map]
@@ -1976,7 +1978,9 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
                   obtain ⟨l₂, hl₂, hcli₂, hle₂⟩ := hcl₂ i (by omega)
                   rw [hcli, hcli₂] at hprev ⊢
                   exact LftComp.trans (LftComp.of_reverse
-                    (hdr.lftAt hΓ hl (Variance.le_trans (Variance.reverse_le_compose hp₁) hle))) (LftComp.trans hprev (hdr.lftAt hΓ hl₂ (Variance.le_trans (Variance.le_compose hp₂) hle₂)))
+                    (hdr.lftAt hΓ hl (Variance.le_trans (Variance.reverse_le_compose hp₁) hle)))
+                    (LftComp.trans hprev
+                      (hdr.lftAt hΓ hl₂ (Variance.le_trans (Variance.le_compose hp₂) hle₂)))
                 · intro j hj
                   simp only [List.length_map] at hj
                   simp only [List.getElem_map]

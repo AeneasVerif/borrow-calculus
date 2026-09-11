@@ -171,7 +171,8 @@ theorem Env.curFrame_bindings_update_of_none :
                   simpa [Env.update, Env.updateElems, Env.curFrame]
                     using ih i v h
 
-theorem Env.lookup_of_curFrame {Ω : Env} {i : Nat} {v : Value}    (h : Ω.curFrame.lookup i = some v) : Ω.lookup i = some v := by
+theorem Env.lookup_of_curFrame {Ω : Env} {i : Nat} {v : Value}
+    (h : Ω.curFrame.lookup i = some v) : Ω.lookup i = some v := by
   unfold Env.lookup at h ⊢
   obtain ⟨p, hp, hv⟩ := Option.map_eq_some_iff.mp h
   rw [← Env.curFrame_bindings_getElem? (List.getElem?_eq_some_iff.mp hp).1, hp]

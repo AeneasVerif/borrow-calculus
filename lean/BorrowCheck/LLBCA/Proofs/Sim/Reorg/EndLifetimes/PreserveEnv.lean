@@ -257,9 +257,7 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     (h : Env.RootEndTransform D Δ
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
-    (hvalid : Env.AllValidLifetimes Γ Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     Env.WellFormed D Δ (Γ.killSet Alpha) Ω' true := {
   declsWf := hwf.declsWf

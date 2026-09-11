@@ -49,7 +49,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
       BC.Env.EndLifetimes D (Γ.killSet Alpha)
         (Ω.endHardShrBorrows (Γ.killSet Alpha)).toBC Ω'_r :=
     BC.Env.EndLifetimes.endHardShrBorrows_left
-      hreorgInv.group hdead
+      hdead
       hreorgInv.allValid hreorgInv.wellFormed
       hend
   have hreorgInvBatch :=
@@ -66,7 +66,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
     hreorgInvBatch.runHard hbatchNoShr
   obtain ⟨Ω_e, hsimpleSteps, -,
       hnoHardEnd, -⟩ :=
-    Env.simpleEndRun hreorgInvHard.group hreorgInvHard.allValid hnoHard
+    Env.simpleEndRun hreorgInvHard.allValid hnoHard
   obtain ⟨hreorgInvEnd, hsimpleNoShr⟩ :=
     hsimpleSteps.preserve hreorgInvHard hhardNoShr
   /- **Phase 3a** — dissolve every broken cycle. -/
@@ -76,7 +76,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
   /- **Phase 3b** — one more simple-end run. -/
   obtain ⟨Ω_f, hsimpleSteps₂, -,
       -, hnoneFin⟩ :=
-    Env.simpleEndRun hreorgInvCyc.group hreorgInvCyc.allValid hnoHardCyc
+    Env.simpleEndRun hreorgInvCyc.allValid hnoHardCyc
   obtain ⟨hreorgInvFin, _⟩ :=
     hsimpleSteps₂.preserve hreorgInvCyc hnoShrCyc
   have hclosedFin : Ω_f.ClosedCycles :=

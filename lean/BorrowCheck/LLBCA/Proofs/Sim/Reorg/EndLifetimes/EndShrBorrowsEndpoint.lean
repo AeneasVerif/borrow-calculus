@@ -317,7 +317,6 @@ private theorem bindingsToBC_endHardShrBorrows_endLifetimes {Δ : TyVarCtx}
 theorem BC.Env.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {allowDead : Bool}
     {Ω : Env} {target : BC.Env}
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hvalid : Ω.AllValidLifetimes Γ)

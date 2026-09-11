@@ -965,7 +965,9 @@ theorem Subtype.forgettable_left {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         intro Γ a b hab hb hbm hsz
         cases hab with
         | refl heq => subst heq; exact hb
-        | botBot he0 he1 hcompat => subst he0; exact Subtype.botBot rfl rfl (Compat_iff_shape.mpr (by simp [Value.shape]))
+        | botBot he0 he1 hcompat =>
+            subst he0
+            exact Subtype.botBot rfl rfl (Compat_iff_shape.mpr (by simp [Value.shape]))
         | @mutLoanDeadLeft _ _ _ δ σ _ he0 he1 hd hs =>
             subst he0; subst he1
             have hself := ihf hs hb (by simp at *; omega)

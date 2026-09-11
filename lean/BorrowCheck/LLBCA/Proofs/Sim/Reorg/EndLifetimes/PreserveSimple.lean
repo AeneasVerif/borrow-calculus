@@ -144,7 +144,7 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
         exact hnewWf) hnewForget hnewEndable hnewFrozen hback).wellFormed
   obtain ⟨hwf', hnosb'⟩ :=
     hwrite.endWrite_rootPreserves
-      hinv.group hinv.wellFormed hinv.allValid hnosb hread
+      hinv.wellFormed hnosb hread
       hlocalTransform htargetRootWf
   obtain ⟨Ω_r, hto, hend⟩ :=
     hinv.bcEnd

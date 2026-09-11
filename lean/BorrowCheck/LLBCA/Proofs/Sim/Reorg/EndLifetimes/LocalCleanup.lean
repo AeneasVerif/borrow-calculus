@@ -148,7 +148,6 @@ private theorem DirectSimpleEnd.singleton_inv
 
 theorem Value.simpleEndRun
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {v : Value}
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hvalid : v.AllValidLifetimes Γ)
     (hhard : v.NoHardPendingIn (Γ.killSet Alpha)) :
     ∃ v',
@@ -157,7 +156,7 @@ theorem Value.simpleEndRun
       v'.NoHardPendingIn (Γ.killSet Alpha) ∧
       v'.noLifetimeFor (Γ.killSet Alpha) := by
   obtain ⟨Ω', hsteps, hvalid', hhard', hnone⟩ :=
-    Env.simpleEndRun hgroup
+    Env.simpleEndRun
       (singletonEnv.allValid hvalid)
       (singletonEnv.allNoHard hhard)
   have key : ∀ {Ω'},

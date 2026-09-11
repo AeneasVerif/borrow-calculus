@@ -81,7 +81,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
       hback).wellFormed
   obtain ⟨hwf', hnosb'⟩ :=
     hwrite.endWrite_rootPreserves
-      hinv.group hinv.wellFormed hinv.allValid hnosb hread
+      hinv.wellFormed hnosb hread
       htransform htargetRootWf
   exact ⟨⟨hinv.group, hlocalPres.endable,
     hvalid', hfrozen', ⟨Ω'.toBC, rfl, hend'⟩,

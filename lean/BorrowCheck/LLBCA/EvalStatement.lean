@@ -292,8 +292,9 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
   /-- Eval-Call-Body-Return: the callee returned. The output value is *moved* out
       of `@out`. It is widened *in place first*, to the declared output type —
       which is what BC's `Eval-Call` writes, and which
-      function-declaration well-formedness (`wf_fun_decl`) declares moveable — so that the move is possible at all. Every remaining
-      binding of the callee frame must then be forgettable, the frame is popped,
+      function-declaration well-formedness (`wf_fun_decl`) declares moveable —
+      so that the move is possible at all. Every remaining binding of the
+      callee frame must then be forgettable, the frame is popped,
       and the output value is written at the destination, the overwritten value
       going to an anonymous binding.
 

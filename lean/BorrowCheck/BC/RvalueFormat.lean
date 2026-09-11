@@ -116,7 +116,8 @@ private def u32LitTerm (n : UInt32) : Term :=
 private def i32LitTerm (n : Int32) : Term :=
   let s := toString n
   if s.startsWith "-" then
-    ⟨Syntax.node .none `BorrowCheck.BC.bcLitValI32Neg #[.atom .none "-", Syntax.mkNumLit (s.drop 1 |>.toString), .atom .none "i32"]⟩
+    ⟨Syntax.node .none `BorrowCheck.BC.bcLitValI32Neg
+      #[.atom .none "-", Syntax.mkNumLit (s.drop 1 |>.toString), .atom .none "i32"]⟩
   else
     ⟨Syntax.node .none `BorrowCheck.BC.bcLitValI32Pos #[Syntax.mkNumLit s, .atom .none "i32"]⟩
 
@@ -307,7 +308,8 @@ def delabRvalueUnOp : Delab := do
 @[app_delab BorrowCheck.BC.Rvalue.new]
 def delabRvalueNew : Delab := do
   let o ← delabArg 0
-  pure <| ⟨Syntax.node .none `BorrowCheck.BC.bcBoxNew #[.atom .none "Box::new", .atom .none "(", o.raw, .atom .none ")"]⟩
+  pure <| ⟨Syntax.node .none `BorrowCheck.BC.bcBoxNew
+    #[.atom .none "Box::new", .atom .none "(", o.raw, .atom .none ")"]⟩
 
 /--
 info: 0 : Path

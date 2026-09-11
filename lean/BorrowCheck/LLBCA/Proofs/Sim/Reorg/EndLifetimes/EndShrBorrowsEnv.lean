@@ -706,7 +706,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     have hresult :=
       Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hsourceWf
     exact transportForgettableBackward hinv.wellFormed.declsWf
-      hresult.wellFormed (ToBC.total (v := _) (by have h' := Value.WellFormed.consIndexed _ hresult.wellFormed; exact h'))
+      hresult.wellFormed (ToBC.total (v := _) (Value.WellFormed.consIndexed _ hresult.wellFormed))
       (hresult.subtypeBack.forgettable_left hinv.wellFormed.declsWf
         hresult.wellFormed.toBC hsourceDrop.toBC)
   have hshared :=

@@ -930,7 +930,8 @@ def renderEquationBlock (entry : EquationsEntry) : TypstM String := do
   for eqn in eqns do
     rows := rows.push (← renderEquationRow entry.decl eqn 60)
   let body := String.intercalate ",\n" (rows.toList.map (fun row => s!"    $ {row} $"))
-  return s!"#figure(\n[\n  #grid(columns: 1, align: left, row-gutter: 0.6em,\n{body},\n  )\n],\n  caption: [{entry.title}],\n)"
+  return "#figure(\n[\n  #grid(columns: 1, align: left, row-gutter: 0.6em,\n" ++
+    s!"{body},\n  )\n],\n  caption: [{entry.title}],\n)"
 
 /-- Render the ordered, sectioned body. `sections` lists, per typst section, the ordered
     judgement names to emit; each name must carry a `@[rules ...]` annotation. -/

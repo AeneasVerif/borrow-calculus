@@ -18,14 +18,16 @@ one that differs — it is `Env.dissolve_sbToSl` instead of
 ## The frozenness obligation at the loan's path
 
 `EnvWrite.endWrite_preserves` demands, of every reorganization write,
-`hnewFrozen : old.Frozen (Γ∖Α) → new.Frozen (Γ∖Α)`. For
-`ReorgEnd-MutableBorrow-Kill` this is *vacuous*: the source is
-`ML vis ℓ α₀ α_l τ_f τs` with `α₀ ∈ Α`, `Value.Frozen` demands
-`α₀ ∈ (Γ∖Α).frozen`, and a killed lifetime is not frozen.
+`hnewFrozen : old.Frozen (Γ.killSet Α) → new.Frozen (Γ.killSet Α)`. For
+`ReorgEnd-MutableBorrow-Kill` (`doc/Proofs/llbca.typ`) this is *vacuous*: the
+source is `ML vis ℓ α₀ α_l τ_f τs` with a target-dead initial anchor, that is,
+`¬ LftLive (Γ.killSet Α) α₀`, possibly a killed predecessor outside `Α`.
+`Value.Frozen` would demand `α₀ ∈ (Γ.killSet Α).frozen`, contradicting the
+target context's intrinsic `frozen ⊆ live`.
 
 A cyclic mutable loan has **no** fixed lifetime, so that route does not exist,
-and for a *visible* one the obligation reduces to `restored.Frozen (Γ∖Α)`, which
-is not derivable: `Value.Frozen` is not preserved by `Subtype` (a mutable borrow
+and for a *visible* one the obligation reduces to `restored.Frozen (Γ.killSet Α)`,
+which is not derivable: `Value.Frozen` is not preserved by `Subtype` (a mutable borrow
 may become a dead one with `α = ∅`, and `LftFrozenOpt Γ none = False`), the
 partner cyclic mutable borrow is never `Frozen` so nothing constrains `v_c`, and
 `ToBC` erases the lifetimes of hidden loans so a frozen-deep BC image says

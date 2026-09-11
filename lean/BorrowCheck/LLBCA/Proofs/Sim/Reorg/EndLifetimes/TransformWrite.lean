@@ -2179,9 +2179,7 @@ restriction on the write path is needed. -/
 theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {π : Path} {old new : Value}
-    (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
-    (hvalid : Env.AllValidLifetimes Γ Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
@@ -2199,7 +2197,7 @@ theorem EnvWrite.endWrite_rootPreserves {Δ : TyVarCtx}
   obtain ⟨binder, source, target, hroot⟩ :=
     hwrite.rootEndTransform hwf.declsWf hwf hread
       htransform htargetRootWf
-  exact ⟨hroot.wellFormed hgroup hwf hvalid hnosb,
+  exact ⟨hroot.wellFormed hwf hnosb,
     Env.RootEndTransform.noHardShrBorrow (Γ' := Γ.killSet Alpha) hroot hnosb⟩
 
 end BorrowCheck.LLBCA

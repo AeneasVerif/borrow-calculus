@@ -1768,17 +1768,17 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
 
 /-- **The endable evidence available at a read of the current frame.**
 
-    A read starts at a binding: a named one is `Endable` (`Env.ReorgInvariant`'s
-    conjunct 3), an anonymous one is `Forgettable` (conjunct 8). Both are
-    `Value.EndableEvidence`, which `read_endableTarget` then carries down to the
-    read target.
+    A read starts at a binding: a named one is `Endable` by
+    `Env.ReorgInvariant.endable`, an anonymous one is `Forgettable` by
+    `Env.ReorgInvariant.anonDroppable`. Both are `Value.EndableEvidence`, which
+    `read_endableTarget` then carries down to the read target.
 
-    Conjunct 3 is the reference's `endable(D, Δ, Γ, Α, Ω)`
+    The `endable` field is the reference's `endable(D, Δ, Γ, Α, Ω)`
     (`doc/Proofs/llbca.typ`, § Reorganizations), which sees the named bindings of
-    the current frame only — hence `hcur`. This costs nothing: every read this
-    phase has to give back mentions a concrete lifetime of `Α`, and by the frame
-    dichotomy (`Env.lt_curFrame_of_envRead_mutBorrow`) such a read is in the
-    current frame. Conjunct 8, `Env.AnonDroppable`, is a whole-environment
+    the current frame only — hence `hcur`. Scheduled give-backs have a concrete
+    initial lifetime dead in `Γ.kill Α`, possibly a predecessor outside `Α`.
+    The `outerFrozen` field and frozen survival from `group` force such reads
+    into the current frame. The `anonDroppable` field is a whole-environment
     invariant and needs no such restriction. -/
 private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -1825,17 +1825,19 @@ private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
 
 /-- **A pending mutable borrow's retained value has its loan's future type.**
 
-    Two halves, both already at `Γ∖Α` so no context transport is needed:
+    Two halves, both already at `Γ.kill Α` so no context transport is needed:
 
-    * `Value.Endable`'s mutable-borrow clause reads
-      `if α = ∅ ∨ α ∈ Α then Γ∖Α ⊢ v : τ_p else …`, and a borrow whose fixed
-      lifetime is being ended is pending (`mutBorrow_current_pending`), so the
-      `then` branch applies;
+    * The reference's `endable` mutable-borrow clause
+      (`doc/Proofs/llbca.typ`, Definition `endable`), mechanized by `Value.Endable`,
+      includes `Γ.kill Α ⊢ α† → Γ.kill Α ⊢ v : τ_p`, alongside unconditional
+      endability of `v`. A target-dead initial lifetime makes the current
+      lifetime target-dead (`mutBorrow_current_pending`), so the give-back
+      implication applies;
     * `Env.WellFormed.mlToMb` relates the loan to *that* borrow (unicity of
       mutable borrows) with `relatedMutb`, whose second component is
-      `Γ∖Α ⊢ τ_p ≤ τ_f`.
+      `Γ.kill Α ⊢ τ_p ≤ τ_f`.
 
-    Composing the two inside `HasType` gives `Γ∖Α ⊢ v : τ_f`. No induction over
+    Composing the two inside `HasType` gives `Γ.kill Α ⊢ v : τ_f`. No induction over
     the borrow graph is involved — that graph is cyclic. -/
 private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

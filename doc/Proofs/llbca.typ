@@ -1981,8 +1981,9 @@ judgement for both, there is no rule to state here.
 
 = Reorganizations <sec-llbca-reorganizations>
 
-The predicate $#pnolft($Alpha$, $tau$)$ checks recursively that no BC loan or
-borrow in $tau$ carries a lifetime from $Alpha$:
+The predicate $#pnolft($Gamma$, $tau$)$ checks that every inspected lifetime
+in $tau$ is empty or live in the supplied target context $Gamma$. It recurses
+through BC types except bottom layout annotations:
 
 #[
   #show math.equation: set block(breakable: true)
@@ -3525,14 +3526,16 @@ The shared leaf of this helper refines both stored views at once: the
 *current* view $tau$, which is what
 $#jtobc($#avsb($ell$, $P_b$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$,
   $#tshrb($alpha^?$, $tau$)$)$ shows BC, and the *initial* view $tau_0$, which
-BC never sees but which @sec-llbca-env-wf ties to the shared loan and
-requires to satisfy $#jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau_0$, $tau$)$.
+BC never sees. The local-consistency and source-link requirements
+(@sec-llbca-local-consistency and @sec-llbca-refinement-check) tie it to the
+shared loan and require
+$#jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau_0$, $tau$)$.
 The refined initial view must moreover be a *shared subtype* of the one it
 replaces, $#jssubtype($cal(D)$, $Delta_"BC"$, $Gamma$, $tau'_0$, $tau_0$)$ ---
 shared subtyping, since that is the relation everything around a shared borrow
 is stated with --- so that the update may only *refine* the view, never rewrite
 it arbitrarily. It also keeps that obligation alive: shared subtyping is
-transitive (@sec-llbca-env-wf), so a value that shared-subtypes $tau'_0$ still
+transitive, so a value that shared-subtypes $tau'_0$ still
 shared-subtypes $tau_0$. What it does *not* do is re-establish the environment
 obligation, namely that the value the borrow's projection $P_b$ reaches in the
 matching loan shared-subtypes the *stored* view: transitivity composes only
