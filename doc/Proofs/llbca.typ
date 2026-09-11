@@ -2814,8 +2814,16 @@ $
   #pfrozenlfts($Gamma$, $v$) ::=
     #jallvalid($Gamma_"fr"$, $v$).
 $
-Here $Gamma_"fr"$ is the well-formed frozen context defined in
-@sec-llbca-tyvar-well-formed.
+Here $Gamma_"fr"$ is the well-formed frozen context:
+$
+  Gamma_"fr".#kw("live") &::= Gamma.#kw("frozen") \
+  Gamma_"fr".#kw("frozen") &::= Gamma.#kw("frozen") \
+  Gamma_"fr".#kw("constraints") &::=
+    {alpha <= beta | alpha in Gamma.#kw("frozen")
+      and beta in Gamma.#kw("frozen") and #jlftle($Gamma$, $alpha$, $beta$)}.
+$
+It retains every derivable ordering between concrete frozen endpoints,
+not only stored constraints.
 
 The local-consistency predicate $W_(Gamma, Alpha, d)(v)$ has parameters
 $cal(D), Delta, Gamma, Alpha, d, v$, with $cal(D), Delta$ suppressed as above

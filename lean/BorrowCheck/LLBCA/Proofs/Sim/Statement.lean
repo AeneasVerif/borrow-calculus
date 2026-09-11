@@ -51,37 +51,26 @@
   source-context subtype witness, counted acyclicity, smaller-fuel recursion
   and outcome lifting are implemented.
 
-  ### Rule migration and remaining call obstruction
+  ### Match simulation and remaining call proof
 
   * **`Eval-Match-Adt`** uses checked physical refinement or finite mixed
     initial/cyclic preparation followed by the selected current-view write.
     Both preserve the original constructor, exact selected BC environment,
     full simulation invariant and counted acyclicity.
-  * **`Eval-Call-*`** is blocked by a *rule* defect rather than by missing
-    proof work. `SubstFresh` needs a lifetime outside `Γ.live`, and
-    `Γ.live` is still an arbitrary `Set Lifetime` in Lean, though the reference
-    now requires it finite.
+  * **`Eval-Call-*`** remains an open proof obligation: construct the fresh
+    renaming and carry the instantiated callee and frame invariants through
+    argument evaluation, body simulation and return cleanup.
 
   ### `Eval-Call-*` in detail
 
-  `statement_sim` as stated is **false** for a `call` statement at fuel
-  `n' + 1`. `SubstFresh` (`LLBCA/EvalStatement.lean`) requires the renaming `σ`
-  to send every lifetime outside `f_d.lifetimes` off `Γ.live`, and `Γ.live` is
-  an arbitrary `Set Lifetime`: intrinsic `LftCtx` validity only enforces
-  `Γ.frozen ⊆ Γ.live` plus closure of liveness under `≤`. Take
-  `Γ.live = Set.univ`; since `Lifetime` is infinite and `f_d.lifetimes` finite,
-  no `σ` exists, so neither `Eval-Call-Body-Return` nor `Eval-Call-Body-Stop`
-  can fire — and `Eval-Call-OutOfFuel` needs `n = 0` — while BC's `Eval-Call`
-  derivation is unaffected. `block_sim` calls `statement_sim`, so it inherits
-  the refuted statement.
-
-  This is a **rule/contract defect**, not an open proof obligation, and the
-  reference has since fixed it: `doc/BC/04-lifetimes.typ` now declares all three
-  sets of a lifetime context *finite*, which supplies the freshness `SubstFresh`
-  needs. `BC.LftCtx` (`BC/Lifetime.lean`) has not caught up — its fields are
-  still `Set Lifetime` — so the case stays refuted in Lean until that refactor
-  lands. Its blocker is `BC.LftCtx.without` (`Sim/Reorg/Fresh.lean`), which is
-  cofinite by construction.
+  `SubstFresh` (`LLBCA/EvalStatement.lean`) requires the renaming `σ` to send
+  lifetimes outside `f_d.lifetimes` away from the caller's live names and the
+  argument/environment syntax support. All three lifetime-context fields are
+  finite sets, matching `doc/BC/04-lifetimes.typ`; therefore an all-live
+  lifetime context is not a counterexample. `Sim/Reorg/Fresh.lean` likewise
+  uses finite normalization support. The remaining call proof must construct
+  the required renaming and transports without an extra public freshness
+  hypothesis; `block_sim` inherits this open call obligation.
 -/
 module
 
@@ -407,32 +396,14 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
            transmitted unchanged, which `Outcome.Sim` discharges against
            `abort ∈ Out` (resp. trivially).
 
-         **Confirmed obstacle: `σ` need not exist.** At `n = 0` the case is
-         trivial — `Eval-Call-OutOfFuel` applies and `Outcome.Sim` discharges
-         `out_of_fuel` for free. At `n = n' + 1` the only two applicable LLBC^α
-         rules are `Eval-Call-Body-Return` and `Eval-Call-Body-Stop`, and both
-         demand `SubstFresh σ f_d Γ ᾱ τ⃗ Ω_m`, which requires, for every
-         `β ∉ f_d.lifetimes`, that `σ.applyLft β` avoid `Γ.live`, the lifetime
-         arguments `ᾱ`, the lifetimes of the type arguments `τ⃗` and
-         `lifetimes(Ω_m)`. The last three are finite, but `Γ.live` is a
-         `Set Lifetime` with nothing bounding it — intrinsic context validity
-         only enforces `Γ.frozen ⊆ Γ.live` and closure of liveness under `≤`.
-
-         Counterexample: take `Γ.live = Set.univ` (with `Γ.frozen = ∅` and
-         `Γ.constraints = ∅`, which is well formed), any `f_d` and any call at
-         fuel `n' + 1`. `f_d.lifetimes` is a finite list and `Lifetime` is
-         infinite, so some `β ∉ f_d.lifetimes` exists, and
-         `¬ BC.LftLive Γ (σ.applyLft β)` is false for every `σ`. No LLBC^α
-         derivation exists, while BC's `Eval-Call` derivation does — so
-         `statement_sim` as stated is **not provable** for the `call` case.
-
-         The theorem needs an extra hypothesis — a freshness supply for `Γ`,
-         either `Γ.live` finite or, weaker and enough here, that for every
-         finite `F : Finset Lifetime` some lifetime outside `F` is not live in
-         `Γ`. Per the task instructions this hypothesis is **not** added here;
-         it is reported instead. -/
-      -- TODO(eval-call-sim): blocked on constructing `σ`; needs a freshness
-      -- hypothesis, `Γ.live` being unbounded. See the comment above.
+         At zero fuel, `Eval-Call-OutOfFuel` supplies the outcome. At positive
+         fuel, the return/stop rules need `SubstFresh σ f_d Γ ᾱ τ⃗ Ω_m`.
+         Its forbidden names are finite: Γ.live, the lifetime/type arguments,
+         and the moved caller environment's syntax support. The former
+         infinite-context obstruction no longer applies. What remains is
+         constructing σ with the required substitution behavior and proving
+         the callee/frame transports and cleanup obligations listed above. -/
+      -- TODO(eval-call-sim): construct the fresh substitution and callee/frame transports.
       sorry
   termination_by (n, sizeOf s)
   decreasing_by

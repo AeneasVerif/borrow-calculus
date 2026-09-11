@@ -7,6 +7,8 @@ public import BorrowCheck.BC.Proofs.Lifetime
 
 @[expose] public section
 
+open scoped Classical
+
 /-!
 # Properties of BC subtyping
 
@@ -886,9 +888,9 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet
     (Γ.kill γ).constraints =
       match γ with
       | none => Γ.constraints
-      | some γ => Γ.constraints \ {c |
+      | some γ => Γ.constraints.filter (fun c => ¬ (
           LftLe Γ (some c.shorter) (some γ) ∨
-          LftLe Γ (some c.longer) (some γ)} := by
+          LftLe Γ (some c.longer) (some γ))) := by
   cases γ with
   | none => rfl
   | some γ => ext c; simp [LftCtx.kill, LftCtx.killSet]
@@ -896,15 +898,16 @@ theorem Subtype.toShape {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet
 theorem LftCtx.kill_constraints_subset (Γ : LftCtx) (γ : Option Lifetime) :
     (Γ.kill γ).constraints ⊆ Γ.constraints := by
   cases γ with
-  | none => exact Set.Subset.rfl
-  | some γ => exact fun c hc => hc.1
+  | none => exact Finset.Subset.rfl
+  | some γ => exact fun c hc => (Finset.mem_filter.mp hc).1
 
 theorem LftCtx.kill_constraints_ne_of_mem {Γ : LftCtx} {c : LftConstraint}
     (hc : c ∈ Γ.constraints) :
     (Γ.kill (some c.longer)).constraints ≠ Γ.constraints := by
   intro heq
   have hk : c ∈ (Γ.kill (some c.longer)).constraints := heq.symm ▸ hc
-  exact hk.2 ⟨c.longer, Finset.mem_singleton_self c.longer, Or.inr (.refl rfl)⟩
+  exact (Finset.mem_filter.mp hk).2
+    ⟨c.longer, Finset.mem_singleton_self c.longer, Or.inr (.refl rfl)⟩
 
 /-- A dead lifetime is smaller than every lifetime. -/
 private theorem LftDead.le {Γ : LftCtx} {a : Option Lifetime}
@@ -1039,7 +1042,7 @@ theorem Ctx.Le.trans {Γ Γ' Γ'' : LftCtx}
   intro α hdead
   exact hΓ'Γ''.lftDead (hΓΓ'.2 α hdead)
 theorem Ctx.Le.refl (Γ : LftCtx) : Ctx.Le Γ Γ := by
-  refine Ctx.Le.of_subset Set.Subset.rfl ?_
+  refine Ctx.Le.of_subset Finset.Subset.rfl ?_
   intro α hdead
   exact .mem hdead
 
@@ -1057,7 +1060,7 @@ theorem Ctx.Le.kill {Γ Γ' : LftCtx} (h : Ctx.Le Γ Γ')
   | none => exact h
   | some γ =>
       refine ⟨fun c hc => (Ctx.Le.kill_self Γ' (some γ)).lftLe
-        (h.1 c hc.1), ?_⟩
+        (h.1 c (Finset.mem_filter.mp hc).1), ?_⟩
       intro x hlive
       by_cases hx : LftLe Γ (some x) (some γ)
       · exact .leDead (LftDead.killed Γ' (some γ))
@@ -1932,7 +1935,8 @@ theorem Ctx.Le.kill_le {Γ : LftCtx}
           exact Ctx.Le.kill_dead
             (LftDead.leDead LftDead.empty h)
       | some α =>
-          refine ⟨fun c hc => (LftLe.assum (α := c.shorter) hc.1).kill_mono (some α),
+          refine ⟨fun c hc => (LftLe.assum (α := c.shorter)
+              (Finset.mem_filter.mp hc).1).kill_mono (some α),
             fun x hlive => ?_⟩
           by_cases hx : LftLe Γ (some x) (some β)
           · exact LftDead.leDead (LftDead.killed Γ (some α))

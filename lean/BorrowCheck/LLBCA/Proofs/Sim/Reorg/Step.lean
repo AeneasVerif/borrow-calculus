@@ -139,8 +139,10 @@ theorem Env.SimInvariant.equiv {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
   have hfrozenCtx : BC.Ctx.Le Γ.frozenOnly Γ'.frozenOnly := by
     constructor
     · intro c hc
+      have hc := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
       exact BC.LftLe.assum
-        ⟨hle.2.1 _ hc.1, hle.2.1 _ hc.2.1, hle.2.2 _ _ hc.2.2⟩
+        (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr
+          ⟨hle.2.1 _ hc.1, hle.2.1 _ hc.2.1, hle.2.2 _ _ hc.2.2⟩)
     · intro x hx
       exact BC.LftDead.mem (fun hfrozen => hx (hge.2.1 x hfrozen))
   refine hinv.mono (BC.Ctx.Le.of_lftCtxLe hle hge) hle.2.1
@@ -194,7 +196,10 @@ private theorem reorganization_addConstraint_sim {Δ : TyVarCtx}
   have hfrozenCtx : BC.Ctx.Le Γ.frozenOnly Γ'.frozenOnly := by
     constructor
     · intro c hc
-      exact BC.LftLe.assum ⟨hc.1, hc.2.1, hctx.lftLe hc.2.2⟩
+      have hc := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
+      exact BC.LftLe.assum
+        (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr
+          ⟨hc.1, hc.2.1, hctx.lftLe hc.2.2⟩)
     · intro γ hnot
       exact BC.LftDead.mem (fun hlive => hnot (by
         simpa [Γ', BC.LftCtx.frozenOnly, BC.LftCtx.addConstraint,

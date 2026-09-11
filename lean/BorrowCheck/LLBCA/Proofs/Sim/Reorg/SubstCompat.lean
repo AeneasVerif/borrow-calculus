@@ -8,6 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Lifetime
 namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
+open scoped Classical
 
 /-- A renaming or collapse identifies only semantically equivalent lifetimes.
     The live component records the no-revival consequence used by transport. -/
@@ -43,19 +44,26 @@ instance LftSubstCompat.kill {σ : Lifetime → Lifetime} {Γ : LftCtx}
           ⟨hc.live γ δ hσ hδ, fun hle => hnot (.trans (hc.lftLe δ γ hσ.symm) hle)⟩
   lftLe := fun γ δ hσ => (hc.lftLe γ δ hσ).kill_mono α
 
-def BC.LftCtx.substSet (σ : Lifetime → Lifetime) (S : Set Lifetime) :
-    Set Lifetime :=
-  σ '' S ∩ {x | ∀ γ, σ γ = x → γ ∈ S}
+noncomputable def BC.LftCtx.substSet (σ : Lifetime → Lifetime) (S : Finset Lifetime) :
+    Finset Lifetime :=
+  (S.image σ).filter (fun x => ∀ γ, σ γ = x → γ ∈ S)
+
+@[simp] theorem BC.LftCtx.mem_substSet (σ : Lifetime → Lifetime)
+    (S : Finset Lifetime) (x : Lifetime) :
+    x ∈ BC.LftCtx.substSet σ S ↔
+      (∃ γ ∈ S, σ γ = x) ∧ ∀ γ, σ γ = x → γ ∈ S := by
+  simp only [BC.LftCtx.substSet, Finset.mem_filter, Finset.mem_image]
 
 /-- Compatibility makes every preimage of an imaged live endpoint live.
     Under this condition the tight image equals the unconditional ordinary image. -/
-def BC.LftCtx.substLifetimesTight
+noncomputable def BC.LftCtx.substLifetimesTight
     (σ : Lifetime → Lifetime) (Γ : LftCtx) [hc : LftSubstCompat σ Γ] : LftCtx :=
   { live := BC.LftCtx.substSet σ Γ.live
-    frozen := σ '' Γ.frozen ∩ BC.LftCtx.substSet σ Γ.live
-    constraints := BC.LftConstraint.substLifetimes σ '' Γ.constraints
-    frozenLive := fun _ h => h.2
+    frozen := Γ.frozen.image σ ∩ BC.LftCtx.substSet σ Γ.live
+    constraints := Γ.constraints.image (BC.LftConstraint.substLifetimes σ)
+    frozenLive := fun _ h => (Finset.mem_inter.mp h).2
     liveValid := by
+      simp only [Finset.mem_image, BC.LftCtx.mem_substSet]
       rintro c' ⟨c, hcst, rfl⟩
       obtain ⟨hshort, hlong⟩ := Γ.liveValid c hcst
       exact ⟨⟨⟨c.shorter, hshort, rfl⟩,
@@ -67,13 +75,14 @@ theorem BC.LftLive.substLifetimesTight {σ : Lifetime → Lifetime}
     {Γ : LftCtx} {α : Lifetime} (hc : LftSubstCompat σ Γ)
     (h : BC.LftLive Γ α) :
     BC.LftLive (BC.LftCtx.substLifetimesTight σ Γ (hc := hc)) (σ α) :=
-  ⟨⟨α, h, rfl⟩, fun _ hγ => hc.live _ _ hγ h⟩
+  (BC.LftCtx.mem_substSet _ _ _).mpr
+    ⟨⟨α, h, rfl⟩, fun _ hγ => hc.live _ _ hγ h⟩
 
 theorem BC.LftLive.substLifetimesTight_inv {σ : Lifetime → Lifetime}
     {Γ : LftCtx} [hc : LftSubstCompat σ Γ] {α : Lifetime}
     (h : BC.LftLive (BC.LftCtx.substLifetimesTight σ Γ (hc := hc)) (σ α)) :
     BC.LftLive Γ α :=
-  h.2 α rfl
+  ((BC.LftCtx.mem_substSet _ _ _).mp h).2 α rfl
 
 theorem BC.LftLe.substLifetimesTight (σ : Lifetime → Lifetime)
     {Γ : LftCtx} [hc : LftSubstCompat σ Γ]
@@ -81,7 +90,7 @@ theorem BC.LftLe.substLifetimesTight (σ : Lifetime → Lifetime)
     BC.LftLe (BC.LftCtx.substLifetimesTight σ Γ) (α.map σ) (β.map σ) := by
   induction h with
   | refl heq => exact .refl (congrArg (Option.map σ) heq)
-  | assum hmem => exact .assum ⟨_, hmem, rfl⟩
+  | assum hmem => exact .assum (Finset.mem_image.mpr ⟨_, hmem, rfl⟩)
   | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd =>
       apply BorrowCheck.BC.LftLe.deadLe
@@ -125,7 +134,7 @@ private theorem BC.LftLe.substLifetimesTight_live_inv
       exact ⟨γ, heq ▸ hγ, .refl rfl, hlive⟩
   | assum hmem =>
       intro γ hγ hlive
-      obtain ⟨c, hcst, heq⟩ := hmem
+      obtain ⟨c, hcst, heq⟩ := Finset.mem_image.mp hmem
       have hshort := congrArg BC.LftConstraint.shorter heq
       have hlong := congrArg BC.LftConstraint.longer heq
       have hle := hc.lftLe γ c.shorter
@@ -158,9 +167,13 @@ theorem BC.LftCtx.substLifetimesTight_eq {σ : Lifetime → Lifetime}
       BC.LftCtx.substLifetimes σ Γ := by
   apply BorrowCheck.BC.LftCtx.ext
   · ext x
+    simp only [BC.LftCtx.substLifetimesTight, BorrowCheck.BC.LftCtx.substLifetimes,
+      BC.LftCtx.mem_substSet, Finset.mem_image]
     exact ⟨And.left, fun ⟨γ, hγ, hσγ⟩ =>
       ⟨⟨γ, hγ, hσγ⟩, fun δ hδ => h.live δ γ (hδ.trans hσγ.symm) hγ⟩⟩
   · ext x
+    simp only [BC.LftCtx.substLifetimesTight, BorrowCheck.BC.LftCtx.substLifetimes,
+      Finset.mem_inter, BC.LftCtx.mem_substSet, Finset.mem_image]
     exact ⟨And.left, fun ⟨γ, hγ, hσγ⟩ =>
       ⟨⟨γ, hγ, hσγ⟩, ⟨γ, hfrozenLive hγ, hσγ⟩,
         fun δ hδ => h.live δ γ (hδ.trans hσγ.symm) (hfrozenLive hγ)⟩⟩
@@ -178,18 +191,23 @@ theorem BC.LftCtx.substLifetimesTight_kill (σ : Lifetime → Lifetime)
         change BC.LftLive (BC.LftCtx.substLifetimesTight σ (Γ.kill (some α))) x ↔
           BC.LftLive ((BC.LftCtx.substLifetimesTight σ Γ).kill (some (σ α))) x
         rw [BorrowCheck.BC.LftLive.kill_some_iff]
+        simp only [BorrowCheck.BC.LftLive, BC.LftCtx.substLifetimesTight,
+          BC.LftCtx.mem_substSet]
         constructor
         · rintro ⟨⟨γ, hγ, rfl⟩, _⟩
           obtain ⟨hγlive, hnot⟩ := BorrowCheck.BC.LftLive.kill_some_iff.mp hγ
-          exact ⟨BC.LftLive.substLifetimesTight hc hγlive,
+          exact ⟨(BC.LftCtx.mem_substSet _ _ _).mp
+              (BC.LftLive.substLifetimesTight hc hγlive),
             fun hle => hnot (BC.LftLe.substLifetimesTight_inv hle)⟩
         · rintro ⟨⟨⟨γ, hγ, rfl⟩, _⟩, hnot⟩
-          exact BC.LftLive.substLifetimesTight (inferInstance : LftSubstCompat σ _)
-            (BorrowCheck.BC.LftLive.kill_some_iff.mpr
-              ⟨hγ, fun hle => hnot (BC.LftLe.substLifetimesTight σ hle)⟩)
+          exact (BC.LftCtx.mem_substSet _ _ _).mp
+            (BC.LftLive.substLifetimesTight (inferInstance : LftSubstCompat σ _)
+              (BorrowCheck.BC.LftLive.kill_some_iff.mpr
+                ⟨hγ, fun hle => hnot (BC.LftLe.substLifetimesTight σ hle)⟩))
       · ext x
         simp only [Option.map_some]
         rw [BorrowCheck.BC.LftCtx.mem_frozen_kill_some]
+        simp only [BC.LftCtx.substLifetimesTight, Finset.mem_inter, Finset.mem_image]
         constructor
         · rintro ⟨⟨γ, hγ, rfl⟩, _⟩
           obtain ⟨hγfrozen, hnot⟩ := BorrowCheck.BC.LftCtx.mem_frozen_kill_some.mp hγ
@@ -205,8 +223,10 @@ theorem BC.LftCtx.substLifetimesTight_kill (σ : Lifetime → Lifetime)
               ((Γ.kill (some α)).frozenLive hfrozen)⟩
       · ext c'
         constructor
-        · rintro ⟨c, hcst, rfl⟩
-          refine ⟨⟨c, hcst.1, rfl⟩, ?_⟩
+        · intro h
+          obtain ⟨c, hcst, rfl⟩ := Finset.mem_image.mp h
+          have hcst := Finset.mem_filter.mp hcst
+          refine Finset.mem_filter.mpr ⟨Finset.mem_image.mpr ⟨c, hcst.1, rfl⟩, ?_⟩
           rintro ⟨γ, hγ, hpre⟩
           have heq : γ = σ α := Finset.mem_singleton.mp hγ
           subst γ
@@ -215,8 +235,10 @@ theorem BC.LftCtx.substLifetimesTight_kill (σ : Lifetime → Lifetime)
           rcases hpre with hshort | hlong
           · exact Or.inl (BC.LftLe.substLifetimesTight_inv hshort)
           · exact Or.inr (BC.LftLe.substLifetimesTight_inv hlong)
-        · rintro ⟨⟨c, hcst, rfl⟩, hnot⟩
-          refine ⟨c, ⟨hcst, ?_⟩, rfl⟩
+        · intro h
+          obtain ⟨himage, hnot⟩ := Finset.mem_filter.mp h
+          obtain ⟨c, hcst, rfl⟩ := Finset.mem_image.mp himage
+          refine Finset.mem_image.mpr ⟨c, Finset.mem_filter.mpr ⟨hcst, ?_⟩, rfl⟩
           rintro ⟨γ, hγ, hpre⟩
           have heq : γ = α := Finset.mem_singleton.mp hγ
           subst γ
@@ -230,17 +252,20 @@ theorem LftSubstCompat.mem_frozen {σ : Lifetime → Lifetime} {Γ : LftCtx}
     (hc : LftSubstCompat σ Γ) (hfixes : ∀ α ∈ Γ.frozen, σ α = α)
     (hfrozenLive : Γ.frozen ⊆ Γ.live)
     {α : Lifetime} (hα : α ∈ Γ.frozen) :
-    α ∈ (BC.LftCtx.substLifetimesTight σ Γ (hc := hc)).frozen :=
-  ⟨⟨α, hα, hfixes α hα⟩,
+    α ∈ (BC.LftCtx.substLifetimesTight σ Γ (hc := hc)).frozen := by
+  simp only [BC.LftCtx.substLifetimesTight, Finset.mem_inter,
+    Finset.mem_image, BC.LftCtx.mem_substSet]
+  exact ⟨⟨α, hα, hfixes α hα⟩,
     ⟨α, hfrozenLive hα, hfixes α hα⟩,
     fun γ hγ => hc.live γ α (by rw [hγ, hfixes α hα]) (hfrozenLive hα)⟩
 
 theorem BC.LftCtx.mem_frozen_of_substLifetimesTight {σ : Lifetime → Lifetime}
     {Γ : LftCtx} [hc : LftSubstCompat σ Γ]
     (hfixes : ∀ α ∈ Γ.frozen, σ α = α) {α : Lifetime}
-    (h : α ∈ (BC.LftCtx.substLifetimesTight σ Γ).frozen) :
+    (h : α ∈ (BC.LftCtx.substLifetimesTight σ Γ (hc := hc)).frozen) :
     α ∈ Γ.frozen := by
-  obtain ⟨⟨β, hβ, hσβ⟩, _⟩ := h
+  obtain ⟨himage, _⟩ := Finset.mem_inter.mp h
+  obtain ⟨β, hβ, hσβ⟩ := Finset.mem_image.mp himage
   rw [← hσβ, hfixes β hβ]
   exact hβ
 

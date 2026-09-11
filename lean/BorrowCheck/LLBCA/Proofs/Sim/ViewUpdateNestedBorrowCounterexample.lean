@@ -13,7 +13,7 @@ public import Mathlib.Data.Set.Finite.Basic
 namespace BorrowCheck.LLBCA.ViewUpdateNestedBorrowCounterexample
 
 private def Γ : BC.LftCtx :=
-  ⟨{⟨"a"⟩}, ∅, ∅, Set.empty_subset _, fun _ h => h.elim⟩
+  ⟨{⟨"a"⟩}, ∅, ∅, by simp, by simp⟩
 private def T_d : BC.TypeDecl :=
   { BC.TypeDecl.default with constructors := [⟨[]⟩, ⟨[]⟩] }
 private def D : BC.DeclCtx :=
@@ -35,11 +35,12 @@ private theorem context_order {α β : Option Lifetime} (h : BC.LftLe Γ α β) 
     α = some ⟨"a"⟩ → β = some ⟨"a"⟩ := by
   intro hα
   exact BC.LftLe.eq_of_no_outgoing (Γ := Γ)
-    (by simp [BC.LftLive, Γ]) (fun c hc => hc.elim) h hα
+    (by simp [BC.LftLive, Γ]) (by simp [Γ]) h hα
 
 private theorem context_finite :
-    Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite :=
-  ⟨Set.finite_singleton _, Set.finite_empty, Set.finite_empty⟩
+    (Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+      (Γ.constraints : Set BC.LftConstraint).Finite :=
+  ⟨Γ.live.finite_toSet, Γ.frozen.finite_toSet, Γ.constraints.finite_toSet⟩
 
 private theorem decls_wf : D.WellFormed := by
   constructor
@@ -572,7 +573,8 @@ private theorem checked_evaluation (n : Nat) :
 theorem checked_refinement_regression :
     ∃ (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       (Ω Ω₁ Ω₂ Ω₃ : Env) (Ω_c : BC.Env) (s : BC.Statement),
-      D.WellFormed ∧ Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite ∧
+      D.WellFormed ∧ (Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+      (Γ.constraints : Set BC.LftConstraint).Finite ∧
       Env.SimInvariant D Δ Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       DirectRefine D Δ Γ Ω Ω₁ ∧ DirectRefine D Δ Γ Ω₁ Ω₂ ∧
       DirectRefine D Δ Γ Ω₂ Ω₃ ∧
@@ -598,7 +600,8 @@ theorem counterexample :
     ∃ (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) (Ω_c : BC.Env)
       (p : BC.Place) (π : BC.Path) (π_v : Path) (T_d : BC.TypeDecl),
       D.WellFormed ∧
-      Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite ∧
+      (Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+      (Γ.constraints : Set BC.LftConstraint).Finite ∧
       Env.SimInvariant D Δ Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       BC.EnvAccess Γ Ω.toBC p .immut (.adt "T" [] []) π ∧
       D.HasTypeDecl "T" T_d ∧

@@ -853,14 +853,24 @@ private theorem killRels_self {Ξ : BC.LftCtx} {τs : List BC.Value}
     exact ⟨h τ (by simp), ih (fun υ hυ => h υ (by simp [hυ]))⟩
 
 theorem frozenOnly_killOpt (Γ : BC.LftCtx) :
-    Γ.frozenOnly.killOpt = keepFrozen Γ := rfl
+    Γ.frozenOnly.killOpt = keepFrozen Γ := by
+  funext α
+  cases α with
+  | none => rfl
+  | some α =>
+      by_cases h : α ∈ Γ.frozen
+      · have h' : BC.LftLive Γ.frozenOnly α := h
+        rw [BC.LftCtx.killOpt, if_pos h', keepFrozen, if_pos h]
+      · have h' : ¬ BC.LftLive Γ.frozenOnly α := h
+        rw [BC.LftCtx.killOpt, if_neg h', keepFrozen, if_neg h]
 
 /-- Frozen support fixes observable lifetime positions. The bottom case is
     reflexive shape equality, so no claim is made about its hidden lifetimes. -/
 theorem allFrozen_killRel {Γ : BC.LftCtx} {τ : BC.Value}
     (h : τ.AllFrozen Γ) : BC.KillRel Γ.frozenOnly τ τ := by
-  have hopt : ∀ {α}, BC.LftFrozenOpt Γ α → α = Γ.frozenOnly.killOpt α :=
-    fun hα => (keepFrozen_fixed hα).symm
+  have hopt : ∀ {α}, BC.LftFrozenOpt Γ α → α = Γ.frozenOnly.killOpt α := by
+    rw [frozenOnly_killOpt]
+    exact fun hα => (keepFrozen_fixed hα).symm
   have hmap : ∀ {αs : List (Option Lifetime)},
       (∀ α ∈ αs, BC.LftFrozenOpt Γ α) → αs = αs.map Γ.frozenOnly.killOpt := by
     intro αs hf
@@ -901,8 +911,9 @@ theorem forget_frozenOnly_mono {D : BC.DeclCtx} {Γ Γ_f : BC.LftCtx}
     (hw : τ.WellFormed D BC.TyVarCtx.empty) (hfrozen : τ.AllFrozen Γ)
     (h : BC.Forgettable D BC.TyVarCtx.empty Γ.frozenOnly ∅ inside τ) :
     BC.Forgettable D BC.TyVarCtx.empty Γ_f.frozenOnly ∅ inside τ := by
-  have hm : LftMorphism Γ.frozenOnly.killOpt Γ.frozenOnly Γ_f.frozenOnly :=
-    keepFrozen_morphism hle
+  have hm : LftMorphism Γ.frozenOnly.killOpt Γ.frozenOnly Γ_f.frozenOnly := by
+    rw [frozenOnly_killOpt]
+    exact keepFrozen_morphism hle
   simpa only [Finset.image_empty] using
     forgettable_morphism hD h _ hm hw hw (allFrozen_killRel hfrozen)
 

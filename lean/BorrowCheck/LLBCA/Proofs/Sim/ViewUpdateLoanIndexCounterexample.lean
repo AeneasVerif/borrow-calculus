@@ -267,7 +267,7 @@ private theorem conversion_barrier {Γ : BC.LftCtx} {w : Value} {τ : BC.Value}
   | bot hv hτ => subst_vars; intro; trivial
 
 private def Γ : BC.LftCtx :=
-  ⟨{⟨"a"⟩}, ∅, ∅, Set.empty_subset _, fun _ h => h.elim⟩
+  ⟨{⟨"a"⟩}, ∅, ∅, by simp, by simp⟩
 
 private def T_d : BC.TypeDecl :=
   { BC.TypeDecl.default with constructors := [⟨[.tuple []]⟩] }
@@ -284,7 +284,7 @@ private theorem context_order {α β : Option Lifetime} (h : BC.LftLe Γ α β) 
     α = some ⟨"a"⟩ → β = some ⟨"a"⟩ := by
   intro hα
   exact BC.LftLe.eq_of_no_outgoing (Γ := Γ)
-    (by simp [BC.LftLive, Γ]) (fun c hc => hc.elim) h hα
+    (by simp [BC.LftLive, Γ]) (by simp [Γ]) h hα
 
 private theorem no_widening {w : Value}
     (hsub : Subtype D TyVarCtx.empty Γ ∅ Ω.loanSet v w)
@@ -589,7 +589,8 @@ theorem counterexample :
       (T : String) (T_d : BC.TypeDecl) (c : Nat) (cons : Bool)
       (αs αs₀ : List (Option Lifetime)) (τs τs₀ : List BC.Value)
       (vs : List Value) (π_v : Path),
-      Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite ∧
+      (Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+      (Γ.constraints : Set BC.LftConstraint).Finite ∧
       D.WellFormed ∧ Env.SimInvariant D Δ Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π ∧
       D.HasTypeDecl T T_d ∧
@@ -600,7 +601,7 @@ theorem counterexample :
         ToBC v' (.cons T c αs τs (T_d.fieldTypes c αs τs)) := by
   refine ⟨D, TyVarCtx.empty, Γ, Ω, Ω_c, ⟨"x", []⟩, ⟨0, [.loan]⟩, "T", T_d,
     0, false, [], [], [], [], [.shrLoan true ⟨1⟩ (some ⟨"a"⟩) (.tuple [])],
-    ⟨0, [.loan]⟩, Set.finite_singleton _, Set.finite_empty, Set.finite_empty,
+    ⟨0, [.loan]⟩, Γ.live.finite_toSet, Γ.frozen.finite_toSet, Γ.constraints.finite_toSet,
     decls_wf, invariant, acyclic, access, rfl, place, ?_, ?_⟩
   · simpa [T_d, BC.TypeDecl.default, BC.TypeDecl.fieldTypes, BC.TypeDecl.ctor,
       BC.Value.substDecl] using write
@@ -816,7 +817,8 @@ private theorem indexed_evaluation (n : Nat) :
 theorem statement_regression :
     ∃ (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
       (s : BC.Statement) (Ω_c : BC.Env),
-      Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite ∧ D.WellFormed ∧
+      (Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+      (Γ.constraints : Set BC.LftConstraint).Finite ∧ D.WellFormed ∧
       (∀ f f_d, D.HasFunDecl f f_d →
         ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
       Env.SimInvariant D Δ Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
@@ -824,7 +826,7 @@ theorem statement_regression :
       ∀ n, ∃ Ω_l, EvalStmt D Δ Γ Ω n s (.state .unit Γ Ω_l) ∧
         Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.BorrowDepAcyclic ∧ Ω_l.toBC = Ω_c := by
   refine ⟨D, TyVarCtx.empty, Γ, Ω, .match ⟨"x", []⟩ [(0, [])], Ω_c,
-    Set.finite_singleton _, Set.finite_empty, Set.finite_empty, decls_wf,
+    Γ.live.finite_toSet, Γ.frozen.finite_toSet, Γ.constraints.finite_toSet, decls_wf,
     ?_, invariant, acyclic, bc_evaluation, indexed_evaluation⟩
   intro f fd hf
   cases hf
@@ -835,12 +837,13 @@ theorem statement_regression :
 theorem enclosing_index_is_essential :
     ∃ (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
       (α : Lifetime) (v : Value) (τ : BC.Value),
-      Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite ∧
+      (Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+      (Γ.constraints : Set BC.LftConstraint).Finite ∧
       D.WellFormed ∧ Env.SimInvariant D Δ Γ [] Ω ∧ BC.LftLive Γ α ∧
       (¬ ∃ w, Subtype D Δ Γ ∅ Ω.loanSet v w ∧ ToBC w τ) ∧
       ∃ w, Subtype D Δ Γ {some α} Ω.loanSet v w ∧ ToBC w τ := by
   refine ⟨D, TyVarCtx.empty, Γ, Ω, ⟨"a"⟩, v, .cons "T" 0 [] [] [.tuple []],
-    Set.finite_singleton _, Set.finite_empty, Set.finite_empty, decls_wf,
+    Γ.live.finite_toSet, Γ.frozen.finite_toSet, Γ.constraints.finite_toSet, decls_wf,
     invariant, by simp [BC.LftLive, Γ], ?_, ⟨v_out, indexed_widening⟩⟩
   rintro ⟨w, hsub, hto⟩
   exact no_widening hsub hto

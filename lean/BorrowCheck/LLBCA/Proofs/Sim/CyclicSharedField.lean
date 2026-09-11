@@ -12,7 +12,7 @@ public import Mathlib.Data.Set.Finite.Basic
 namespace BorrowCheck.LLBCA.CyclicSharedField
 
 private def Γ : BC.LftCtx :=
-  ⟨{⟨"a"⟩}, ∅, ∅, Set.empty_subset _, fun _ h => h.elim⟩
+  ⟨{⟨"a"⟩}, ∅, ∅, by simp, by simp⟩
 private def δ : BC.Value := .adt "T" [some ⟨"a"⟩] []
 private def T_d : BC.TypeDecl :=
   { BC.TypeDecl.default with
@@ -106,7 +106,7 @@ private theorem context_order {α β : Option Lifetime} (h : BC.LftLe Γ α β) 
     α = some ⟨"a"⟩ → β = some ⟨"a"⟩ := by
   intro hα
   exact BC.LftLe.eq_of_no_outgoing (Γ := Γ)
-    (by simp [BC.LftLive, Γ]) (fun c hc => hc.elim) h hα
+    (by simp [BC.LftLive, Γ]) (by simp [Γ]) h hα
 
 private theorem a_not_dead : ¬ BC.LftDead Γ (some ⟨"a"⟩) := by
   intro hd
@@ -1064,7 +1064,8 @@ theorem finite_checked_shared_field_case :
       (∀ f f_d, D.HasFunDecl f f_d →
         ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
       D.HasTypeDecl "T" T_d ∧ T_d.constructors.length = 2 ∧
-      (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
+      ((Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+        (Γ.constraints : Set BC.LftConstraint).Finite) ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       BC.EnvAccess Γ Ω.toBC p .immut (.adt "T" [some ⟨"a"⟩] []) π ∧
       Place Γ Ω p .immut (.adt "T" (some 1) false [some ⟨"a"⟩] [] []) π_v ∧
@@ -1084,7 +1085,7 @@ theorem finite_checked_shared_field_case :
   refine ⟨D, Γ, Ω, Ω.toBC.update 1 (.shrBorrow (some ⟨"a"⟩) targetType),
     p, T_d, ⟨1, [.deref, .field 0, .deref, .field 1, .deref]⟩, ⟨2, [.loan]⟩,
     decls_wf, ?_, has_decl, rfl,
-    ⟨Set.finite_singleton _, Set.finite_empty, Set.finite_empty⟩,
+    ⟨Γ.live.finite_toSet, Γ.frozen.finite_toSet, Γ.constraints.finite_toSet⟩,
     invariant, acyclic, access, selected, ?_, ?_⟩
   · intro f f_d hf
     cases hf
@@ -1106,7 +1107,8 @@ theorem checked_refinement_counterexample :
       (∀ f f_d, D.HasFunDecl f f_d →
         ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
       D.HasTypeDecl "T" T_d ∧ T_d.constructors.length = 2 ∧
-      (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
+      ((Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+        (Γ.constraints : Set BC.LftConstraint).Finite) ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       DirectBorrowDep Ω ⟨0⟩ ⟨0⟩ 1 ∧
       BC.EnvAccess Γ Ω.toBC p .immut (.adt "T" [some ⟨"a"⟩] []) π ∧
@@ -1117,7 +1119,7 @@ theorem checked_refinement_counterexample :
   refine ⟨D, Γ, Ω, Ω.toBC.update 1 (.shrBorrow (some ⟨"a"⟩) targetType),
     p, T_d, ⟨1, [.deref, .field 0, .deref, .field 1, .deref]⟩, ⟨2, [.loan]⟩,
     decls_wf, ?_, has_decl, rfl,
-    ⟨Set.finite_singleton _, Set.finite_empty, Set.finite_empty⟩,
+    ⟨Γ.live.finite_toSet, Γ.frozen.finite_toSet, Γ.constraints.finite_toSet⟩,
     invariant, acyclic, ?_, access, selected, ?_, ?_⟩
   · intro f f_d hf
     cases hf
@@ -1395,7 +1397,8 @@ theorem statement_counterexample :
       (∀ f f_d, D.HasFunDecl f f_d →
         ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
       D.HasTypeDecl "T" T_d ∧ T_d.constructors.length = 2 ∧
-      (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
+      ((Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+        (Γ.constraints : Set BC.LftConstraint).Finite) ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       BC.EvalStmt D TyVarCtx.empty.toBC Γ Ω.toBC
         (.match p [(0, []), (1, [])]) Out ∧
@@ -1403,7 +1406,7 @@ theorem statement_counterexample :
         (.match p [(0, []), (1, [])]) out) ∧
       ∀ n, ¬ FixedCurrentStmtSim D TyVarCtx.empty Γ n Ω (.match p [(0, []), (1, [])]) := by
   refine ⟨D, Γ, Ω, p, T_d, branch_outcomes, decls_wf, ?_, has_decl, rfl,
-    ⟨Set.finite_singleton _, Set.finite_empty, Set.finite_empty⟩,
+    ⟨Γ.live.finite_toSet, Γ.frozen.finite_toSet, Γ.constraints.finite_toSet⟩,
     invariant, acyclic, bc_statement, ?_, ?_⟩
   · intro f f_d hf
     cases hf
@@ -2278,7 +2281,8 @@ theorem supported_retained_current_match_repair :
       (∀ f f_d, D.HasFunDecl f f_d →
         ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
       D.HasTypeDecl "T" T_d ∧ T_d.constructors.length = 2 ∧
-      (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
+      ((Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+        (Γ.constraints : Set BC.LftConstraint).Finite) ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       BC.EnvAccess Γ Ω.toBC p .immut (.adt "T" [some ⟨"a"⟩] []) π ∧
       Place Γ Ω p .immut (.adt "T" (some 1) false [some ⟨"a"⟩] [] []) π_v ∧
@@ -2336,7 +2340,7 @@ theorem supported_retained_current_match_repair :
     repairEnv true true true true, Ω.toBC.update 1 (.shrBorrow (some ⟨"a"⟩) targetType),
     p, T_d, ⟨1, [.deref, .field 0, .deref, .field 1, .deref]⟩, ⟨2, [.loan]⟩,
     branch_outcomes, decls_wf, ?_, has_decl, rfl,
-    ⟨Set.finite_singleton _, Set.finite_empty, Set.finite_empty⟩,
+    ⟨Γ.live.finite_toSet, Γ.frozen.finite_toSet, Γ.constraints.finite_toSet⟩,
     invariant, acyclic, access, selected, ?_, repair_initial_prefix,
     repair_checked_candidate false false ρ_shared ρ_shared (.refl rfl),
     repair_checked_candidate false false (.refl rfl) ρ_shared ρ_shared,

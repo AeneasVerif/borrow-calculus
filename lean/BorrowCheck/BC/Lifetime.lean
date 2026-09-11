@@ -4,6 +4,8 @@
 module
 
 public import Mathlib.Data.Set.Basic
+public import Mathlib.Data.Set.Finite.Basic
+public import Mathlib.Data.Finset.Prod
 public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
@@ -34,12 +36,47 @@ def Lifetime.le (α β : Lifetime) : LftConstraint :=
 def Lifetime.ge (α β : Lifetime) : LftConstraint :=
   { shorter := β, longer := α }
 
+@[simp, grind =]
+theorem LftConstraint.mem_endpointPairs (shorter longer : Finset Lifetime)
+    (c : LftConstraint) :
+    c ∈ (shorter.product longer).image (fun (α, β) => (⟨α, β⟩ : LftConstraint)) ↔
+      c.shorter ∈ shorter ∧ c.longer ∈ longer := by
+  cases c
+  simp
+
+/-- Constraints with endpoints in a finite support form a finite set. -/
+theorem LftConstraint.finite_of_endpoints (lifetimes : Finset Lifetime)
+    (constraints : Set LftConstraint)
+    (hvalid : ∀ c ∈ constraints,
+      c.shorter ∈ lifetimes ∧ c.longer ∈ lifetimes) : constraints.Finite := by
+  apply ((lifetimes.product lifetimes).image
+    (fun (α, β) => (⟨α, β⟩ : LftConstraint))).finite_toSet.subset
+  intro c hc
+  exact (LftConstraint.mem_endpointPairs lifetimes lifetimes c).mpr (hvalid c hc)
+
+/-- Convert supported declaration constraints exactly, without filtering away
+    any stored constraint. The endpoint certificate supplies finiteness. -/
+noncomputable def LftConstraint.toFinset (lifetimes : Finset Lifetime)
+    (constraints : Set LftConstraint)
+    (hvalid : ∀ c ∈ constraints,
+      c.shorter ∈ lifetimes ∧ c.longer ∈ lifetimes := by grind) :
+    Finset LftConstraint :=
+  (LftConstraint.finite_of_endpoints lifetimes constraints hvalid).toFinset
+
+@[grind =]
+theorem LftConstraint.mem_toFinset (lifetimes : Finset Lifetime)
+    (constraints : Set LftConstraint)
+    (hvalid : ∀ c ∈ constraints,
+      c.shorter ∈ lifetimes ∧ c.longer ∈ lifetimes) (c : LftConstraint) :
+    c ∈ LftConstraint.toFinset lifetimes constraints hvalid ↔ c ∈ constraints :=
+  Set.Finite.mem_toFinset _
+
 /-- A lifetime context Γ: frozen lifetimes and both endpoints of every stored
     constraint are live. -/
 structure LftCtx where
-  live : Set Lifetime
-  frozen : Set Lifetime
-  constraints : Set LftConstraint
+  live : Finset Lifetime
+  frozen : Finset Lifetime
+  constraints : Finset LftConstraint
   frozenLive : frozen ⊆ live
   liveValid : ∀ c ∈ constraints, c.shorter ∈ live ∧ c.longer ∈ live
 
@@ -151,17 +188,17 @@ theorem LftDead.leDead {Γ : LftCtx} {α β : Option Lifetime}
   | trans h₁ h₂ ih₁ ih₂ => exact ih₁ (ih₂ hdead)
   | deadLe hd => exact hd
 
+open Classical in
 /-- The frozen context `Γ_fr`: retain every derivable ordering between frozen
-    lifetimes. See `doc/Proofs/llbca.typ`, § Well-formed type-variable contexts. -/
-def LftCtx.frozenOnly (Γ : LftCtx) : LftCtx :=
+    lifetimes. See `doc/Proofs/llbca.typ`, § Local consistency of a binding. -/
+noncomputable def LftCtx.frozenOnly (Γ : LftCtx) : LftCtx :=
   { live := Γ.frozen
     frozen := Γ.frozen
-    constraints := { c |
-      c.shorter ∈ Γ.frozen ∧
-      c.longer ∈ Γ.frozen ∧
-      LftLe Γ (some c.shorter) (some c.longer) }
+    constraints :=
+      ((Γ.frozen.product Γ.frozen).image (fun (α, β) => (⟨α, β⟩ : LftConstraint))).filter
+        (fun c => LftLe Γ (some c.shorter) (some c.longer))
     frozenLive := by grind
-    liveValid := by grind }
+    liveValid := by grind only [Finset.mem_filter, LftConstraint.mem_endpointPairs] }
 
 /-- `Γ ⊢ α? = β?` — lifetime equality. -/
 @[typst "jlftEq" [true, true, true]]

@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Place
 
 @[expose] public section
 
+open scoped Classical
+
 namespace BorrowCheck
 
 namespace BC
@@ -48,7 +50,8 @@ theorem BC.EndableLifetimeCtx.predecessor_not_seed
   · rintro ⟨α, hα, hd⟩
     simp [hfrozen] at hα
   · exact .mem (fun hlive =>
-      hlive.2 ⟨c.longer, Finset.mem_singleton_self c.longer, .assum hc⟩)
+      (Finset.mem_filter.mp hlive).2
+        ⟨c.longer, Finset.mem_singleton_self c.longer, .assum hc⟩)
   · simpa only [Finset.mem_singleton] using hne
 
 theorem LftCtxWellFormed.endLifetimesCtx

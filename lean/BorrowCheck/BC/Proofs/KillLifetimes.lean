@@ -231,7 +231,7 @@ theorem LftCtx.UpClosed.killSet {Γ : LftCtx} (Alpha : Finset Lifetime)
     (hwf : ∀ α β : Lifetime, LftLive Γ α → LftLe Γ (some α) (some β) →
       LftLive Γ β) :
     LftCtx.UpClosed (Γ.killSet Alpha) Γ :=
-  fun α β hα hmem => hwf α β hα (.assum hmem.1)
+  fun α β hα hmem => hwf α β hα (.assum (Finset.mem_filter.mp hmem).1)
 
 private theorem LftLe.killOutside {Γ Γ' : LftCtx} (hclosed : LftCtx.UpClosed Γ Γ')
     {a b : Option Lifetime} (h : LftLe Γ a b) :
@@ -890,14 +890,14 @@ private theorem LftLive.of_kill {Γ : LftCtx} {α : Option Lifetime} {x : Lifeti
     (h : LftLive (Γ.kill α) x) : LftLive Γ x := by
   cases α with
   | none => exact h
-  | some _ => exact h.1
+  | some _ => exact (Finset.mem_filter.mp h).1
 
 /-- Upward closure is inherited by the surviving subset of constraints. -/
 private theorem LftCtx.UpClosed.kill {Γ Γ' : LftCtx} (h : LftCtx.UpClosed Γ Γ')
     (α : Option Lifetime) : LftCtx.UpClosed (Γ.kill α) Γ' := by
   cases α with
   | none => exact h
-  | some _ => exact fun x y hx hc => h x y hx hc.1
+  | some _ => exact fun x y hx hc => h x y hx (Finset.mem_filter.mp hc).1
 
 /-- Reflexivity of the variance-indexed lifetime comparison. -/
 private theorem LftComp.rfl' {Γ : LftCtx} {q : Variance} {α : Option Lifetime} :

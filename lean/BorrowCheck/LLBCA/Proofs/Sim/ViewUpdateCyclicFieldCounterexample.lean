@@ -20,7 +20,7 @@ namespace BorrowCheck.LLBCA.ViewUpdateCyclicFieldCounterexample
    boxed CML itself. Legacy three-generator refinement cannot change its enclosing
    retained payload; checked cyclic refinement repairs that historical gap. -/
 private def Γ : BC.LftCtx :=
-  ⟨{⟨"a"⟩}, ∅, ∅, Set.empty_subset _, fun _ h => h.elim⟩
+  ⟨{⟨"a"⟩}, ∅, ∅, by simp, by simp⟩
 private def T_d : BC.TypeDecl :=
   { BC.TypeDecl.default with constructors := [⟨[.box (.adt "T" [] [])]⟩, ⟨[]⟩] }
 private def D : BC.DeclCtx :=
@@ -67,11 +67,12 @@ private theorem context_order {α β : Option Lifetime} (h : BC.LftLe Γ α β) 
     α = some ⟨"a"⟩ → β = some ⟨"a"⟩ := by
   intro hα
   exact BC.LftLe.eq_of_no_outgoing (Γ := Γ)
-    (by simp [BC.LftLive, Γ]) (fun c hc => hc.elim) h hα
+    (by simp [BC.LftLive, Γ]) (by simp [Γ]) h hα
 
 private theorem context_finite :
-    Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite :=
-  ⟨Set.finite_singleton _, Set.finite_empty, Set.finite_empty⟩
+    (Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+      (Γ.constraints : Set BC.LftConstraint).Finite :=
+  ⟨Γ.live.finite_toSet, Γ.frozen.finite_toSet, Γ.constraints.finite_toSet⟩
 
 private theorem δ_wf (Δ : BC.TyVarCtx) : δ.WellFormed D Δ := by
   simp [δ, BC.Value.WellFormed, BC.DeclCtx.HasTypeDecl, D, T_d, BC.TypeDecl.default]
@@ -798,7 +799,8 @@ theorem checked_refinement_counterexample :
       (π : BC.Path) (T_d : BC.TypeDecl) (vs : List Value) (π_v : Path) (Ω_c : BC.Env),
       D.WellFormed ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
-      (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
+      ((Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+        (Γ.constraints : Set BC.LftConstraint).Finite) ∧
       D.HasTypeDecl "T" T_d ∧
       BC.EnvAccess Γ Ω.toBC p .immut (.adt "T" [] []) π ∧
       Place Γ Ω p .immut (.adt "T" (some 0) false [] [] vs) π_v ∧
@@ -1026,7 +1028,8 @@ theorem statement_counterexample :
       (∀ f f_d, D.HasFunDecl f f_d →
         ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
       D.HasTypeDecl "T" T_d ∧ T_d.constructors.length = 2 ∧
-      (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
+      ((Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+        (Γ.constraints : Set BC.LftConstraint).Finite) ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       BC.EvalStmt D TyVarCtx.empty.toBC Γ Ω.toBC
         (.match p [(0, []), (1, [])]) Out ∧
@@ -1138,7 +1141,8 @@ theorem cycle_ending_obstruction :
       (π_b π_l : Path) (τ_f τ_constructor : BC.Value) (v_c : Value),
       D.WellFormed ∧ Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧
       Ω.BorrowDepAcyclic ∧
-      (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
+      ((Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+        (Γ.constraints : Set BC.LftConstraint).Finite) ∧
       EnvRead Ω π_b (.cyclicMutBorrow ⟨0⟩ none τ_f τ_f v_c) ∧
       EnvRead Ω π_l (.cyclicMutLoan true ⟨0⟩ none τ_f []) ∧
       ¬ Path.Disjoint π_b π_l ∧
@@ -1736,7 +1740,8 @@ theorem prepended_cyclic_view_witness :
       D.WellFormed ∧
       (∀ f f_d, D.HasFunDecl f f_d →
         ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
-      (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
+      ((Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+        (Γ.constraints : Set BC.LftConstraint).Finite) ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω_p ∧ Ω_p.BorrowDepAcyclic ∧
       Ω_p.toBC = Ω.toBC ∧ Ω_p.loanSet = Ω.loanSet ∧
@@ -1899,7 +1904,8 @@ theorem replacement_only_cyclic_view_witness :
       D.WellFormed ∧
       (∀ f f_d, D.HasFunDecl f f_d →
         ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
-      (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
+      ((Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+        (Γ.constraints : Set BC.LftConstraint).Finite) ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω_p ∧ Ω_p.BorrowDepAcyclic ∧
       Ω_p.toBC = Ω.toBC ∧ Ω_p.loanSet = Ω.loanSet ∧
@@ -2069,7 +2075,8 @@ theorem replacement_only_match_recovery :
       (∀ f f_d, D.HasFunDecl f f_d →
         ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
       D.HasTypeDecl "T" T_d ∧ T_d.constructors.length = 2 ∧
-      (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
+      ((Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+        (Γ.constraints : Set BC.LftConstraint).Finite) ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       BC.EnvAccess Γ Ω.toBC p .immut (.adt "T" [] []) π_BC ∧
       Place Γ Ω p .immut (.adt "T" (some 0) false [] [] vs) π_v ∧
@@ -2556,7 +2563,8 @@ theorem fixed_suffix_checked_refinement_counterexample :
       (∀ f f_d, D.HasFunDecl f f_d →
         ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
       D.HasTypeDecl "T" T_d ∧ T_d.constructors.length = 2 ∧
-      (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
+      ((Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+        (Γ.constraints : Set BC.LftConstraint).Finite) ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       DirectBorrowDep Ω ⟨0⟩ ⟨0⟩ 1 ∧
       BC.EnvAccess Γ Ω.toBC p .immut (.adt "T" [] []) π ∧
@@ -2763,7 +2771,8 @@ theorem fixed_suffix_statement_counterexample :
       (∀ f f_d, D.HasFunDecl f f_d →
         ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
       D.HasTypeDecl "T" T_d ∧ T_d.constructors.length = 2 ∧
-      (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
+      ((Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+        (Γ.constraints : Set BC.LftConstraint).Finite) ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       BC.EvalStmt D TyVarCtx.empty.toBC Γ Ω.toBC
         (.match p [(0, []), (1, [])]) Out ∧
@@ -3487,7 +3496,8 @@ theorem whole_future_chain_match_repair :
       (∀ f f_d, D.HasFunDecl f f_d →
         ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
       D.HasTypeDecl "T" T_d ∧ T_d.constructors.length = 2 ∧
-      (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
+      ((Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+        (Γ.constraints : Set BC.LftConstraint).Finite) ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω_p ∧ Ω_p.BorrowDepAcyclic ∧
       Env.SimInvariant D TyVarCtx.empty Γ [] Ω_f ∧ Ω_f.BorrowDepAcyclic ∧
@@ -3605,7 +3615,8 @@ theorem whole_future_chain_depth_family :
       (∀ f f_d, D.HasFunDecl f f_d →
         ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) ∧
       D.HasTypeDecl "T" T_d ∧ T_d.constructors.length = 2 ∧
-      (Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite) ∧
+      ((Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+        (Γ.constraints : Set BC.LftConstraint).Finite) ∧
       types 0 = .adt "T" [] [] ∧
       (∀ n, types (n + 1) = .cons "T" 0 [] [] [.box (types n)]) ∧
       ∀ n, ∃ (Ω Ω_p Ω_f : Env) (p : BC.Place) (π : BC.Path),

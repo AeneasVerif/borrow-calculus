@@ -7,10 +7,14 @@ public import BorrowCheck.BC.Proofs.Subtyping
 
 namespace BorrowCheck.BC
 
+open scoped Classical
+
 theorem EndableLifetimeCtx.killSet_frozen {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hctx : EndableLifetimeCtx Γ Alpha) :
     (Γ.killSet Alpha).frozen = Γ.frozen := by
   ext α
+  change α ∈ Γ.frozen.filter _ ↔ α ∈ Γ.frozen
+  rw [Finset.mem_filter]
   constructor
   · exact And.left
   · intro hα
@@ -18,7 +22,7 @@ theorem EndableLifetimeCtx.killSet_frozen {Γ : LftCtx} {Alpha : Finset Lifetime
     intro hpre
     apply hctx
     refine ⟨α, hα, .mem ?_⟩
-    exact fun hlive => hlive.2 hpre
+    exact fun hlive => (Finset.mem_filter.mp hlive).2 hpre
 
 theorem EndableLifetimeCtx.frozen_live {Γ : LftCtx} {Alpha : Finset Lifetime}
     (hctx : EndableLifetimeCtx Γ Alpha) {α : Lifetime} (hα : α ∈ Γ.frozen) :

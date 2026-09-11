@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Monotonicity
 
 @[expose] public section
 
+open scoped Classical
+
 namespace BorrowCheck.LLBCA
 
 private theorem bindingsToBC_mem_named
@@ -157,10 +159,12 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
       BC.Ctx.Le Γ.frozenOnly (Γ.killSet Alpha).frozenOnly := by
     constructor
     · intro c hc
-      exact BC.LftLe.assum ⟨hfrozenSubset hc.1, hfrozenSubset hc.2.1,
-        (BC.Ctx.Le.killSet_self Γ Alpha).lftLe hc.2.2⟩
+      have hc := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
+      exact BC.LftLe.assum (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr
+        ⟨hfrozenSubset hc.1, hfrozenSubset hc.2.1,
+          (BC.Ctx.Le.killSet_self Γ Alpha).lftLe hc.2.2⟩)
     · intro β hβ
-      exact BC.LftDead.mem (fun hlive => hβ hlive.1)
+      exact BC.LftDead.mem (fun hlive => hβ (Finset.mem_filter.mp hlive).1)
   have hclosed : Env.ClosedCycles Ω := hinv.closedCycles
   exact ⟨hgroup,
     Env.SimInvariant.endable_of_toBC hwf hgroup hall,

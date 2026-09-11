@@ -75,14 +75,15 @@ private theorem LftLe.substDecl {T_d : TypeDecl} {Γ : LftCtx}
     LftLe Γ (α.bind (T_d.lftArg αs)) (β.bind (T_d.lftArg αs)) := by
   induction h with
   | refl heq => exact .refl (congrArg (Option.bind · (T_d.lftArg αs)) heq)
-  | @assum a b hmem => exact hlft ⟨a, b⟩ hmem
+  | @assum a b hmem =>
+      exact hlft ⟨a, b⟩ ((LftConstraint.mem_toFinset T_d.boundLifetimes
+        T_d.lifetimeConstraints hconsistent.2.2.1 ⟨a, b⟩).mp hmem)
   | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂
   | deadLe hd =>
       apply LftLe.deadLe
       cases hd with
       | @mem x hnot =>
-          have hx : x ∉ T_d.boundLifetimes := by
-            simpa only [LftLive, TypeDecl.lftCtx, Set.mem_ofPred_eq] using hnot
+          have hx : x ∉ T_d.boundLifetimes := hnot
           simp only [Option.bind_some,
             TypeDecl.lftArg_eq_none_of_not_bound (αs := αs) hx]
           exact .empty
@@ -112,8 +113,7 @@ theorem LftSubstOk.of_entailed {T_d : TypeDecl} {Γ : LftCtx}
   refine ⟨fun h => LftLe.substDecl (hconsistent := hconsistent) hlft h, fun h => ?_⟩
   cases h with
   | @mem x hlive =>
-      have hx : x ∉ T_d.boundLifetimes := by
-        simpa only [LftLive, TypeDecl.lftCtx, Set.mem_ofPred_eq] using hlive
+      have hx : x ∉ T_d.boundLifetimes := hlive
       simp only [Option.bind_some,
         TypeDecl.lftArg_eq_none_of_not_bound (αs := αs) hx]
       exact LftDead.empty

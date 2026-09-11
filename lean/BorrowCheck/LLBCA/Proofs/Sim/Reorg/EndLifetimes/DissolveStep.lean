@@ -21,6 +21,8 @@ transport mints fresh shared-loan identifiers. -/
 
 namespace BorrowCheck.LLBCA
 
+open scoped Classical
+
 variable {D : BC.DeclCtx}
 
 /-- **W7** — one dissolution step.
@@ -102,7 +104,7 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
     exact Value.Endable.of_toBC hto_r
       (fun γ hmem => by
         change γ ∈ (Γ.killSet Alpha).frozen at hmem
-        exact hmem.1) hwf_r hinv.group hold
+        exact (Finset.mem_filter.mp hmem).1) hwf_r hinv.group hold
   /- Lifetime validity. -/
   have hdeadValid :
       (Value.deadMutBorrow none τ_p τ_c none).AllValidLifetimes Γ :=

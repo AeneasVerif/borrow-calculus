@@ -13,6 +13,8 @@ public import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
+attribute [grind =] List.mem_toFinset
+
 /-- The variance of a binder of a type declaration: covariant (`+`), contravariant
     (`-`) or invariant (`=`). -/
 inductive Variance where
@@ -338,18 +340,31 @@ def TypeDecl.fieldTypes (T_d : TypeDecl) (n : Nat)
     (αs : List (Option Lifetime)) (τs : List Value) : List Value :=
   (T_d.ctor n).fields.map (fun τ => τ.substDecl T_d αs τs)
 
+/-- The finite support of successful lifetime-binder instantiations. -/
+def TypeDecl.instLifetimes (T_d : TypeDecl)
+    (αs : List (Option Lifetime)) : Finset Lifetime :=
+  (T_d.lifetimes.filterMap (fun b => T_d.lftArg αs b.name)).toFinset
+
+@[grind =]
+theorem TypeDecl.mem_instLifetimes (T_d : TypeDecl)
+    (αs : List (Option Lifetime)) (α : Lifetime) :
+    α ∈ T_d.instLifetimes αs ↔
+      ∃ b ∈ T_d.lifetimes, T_d.lftArg αs b.name = some α := by
+  simp [TypeDecl.instLifetimes]
+
 /-- The lifetime context induced by a type declaration instantiated at the
     lifetime arguments `αs`: the (non-empty) instantiated bound lifetimes,
     together with the instantiated declared lifetime constraints. -/
-def TypeDecl.instLftCtx (T_d : TypeDecl)
+noncomputable def TypeDecl.instLftCtx (T_d : TypeDecl)
     (αs : List (Option Lifetime)) : LftCtx :=
-  { live := { α | ∃ b ∈ T_d.lifetimes, T_d.lftArg αs b.name = some α }
+  { live := T_d.instLifetimes αs
     frozen := ∅
     constraints :=
-      { c' | ∃ c ∈ T_d.lifetimeConstraints,
+      LftConstraint.toFinset (T_d.instLifetimes αs)
+        { c' | ∃ c ∈ T_d.lifetimeConstraints,
           T_d.lftArg αs c.shorter = some c'.shorter ∧
           T_d.lftArg αs c.longer = some c'.longer }
-    frozenLive := Set.empty_subset _
+    frozenLive := by grind
     liveValid := by grind }
 
 /-! ### Looking function declarations up, and instantiating their binders
@@ -414,14 +429,14 @@ def FunDecl.tyVarCtx (f_d : FunDecl) : TyVarCtx :=
     signature lifetimes are live *and frozen*: they must outlive the body.
     Both endpoints of every exact declared constraint must be bound. -/
 @[typst "dlftctx" [true, false] false]
-def FunDecl.lftCtx (f_d : FunDecl)
+noncomputable def FunDecl.lftCtx (f_d : FunDecl)
     (hliveValid : ∀ c ∈ f_d.lifetimeConstraints,
       c.shorter ∈ f_d.lifetimes ∧ c.longer ∈ f_d.lifetimes := by grind) : LftCtx :=
-  { live := { α | α ∈ f_d.lifetimes }
-    frozen := { α | α ∈ f_d.lifetimes }
-    constraints := f_d.lifetimeConstraints
+  { live := f_d.lifetimes.toFinset
+    frozen := f_d.lifetimes.toFinset
+    constraints := LftConstraint.toFinset f_d.lifetimes.toFinset f_d.lifetimeConstraints
     frozenLive := by grind
-    liveValid := hliveValid }
+    liveValid := by grind }
 
 /-- `Ω_(f_d)`: the environment a function body starts from — the inputs at their
     declared types, the locals uninitialized, and the output variable

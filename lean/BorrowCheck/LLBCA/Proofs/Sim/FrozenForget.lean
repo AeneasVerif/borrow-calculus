@@ -87,9 +87,10 @@ theorem keepFrozen_morphism {Γ Γ_f : BC.LftCtx} (hle : Γ.Le Γ_f) :
     | refl heq =>
         exact .refl (congrArg (keepFrozen Γ) heq)
     | @assum a b hc =>
+        have hc := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
         simp only [keepFrozen, if_pos hc.1, if_pos hc.2.1]
-        exact .assum ⟨hle.2.1 a hc.1, hle.2.1 b hc.2.1,
-          hle.2.2 _ _ hc.2.2⟩
+        exact .assum (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr
+          ⟨hle.2.1 a hc.1, hle.2.1 b hc.2.1, hle.2.2 _ _ hc.2.2⟩)
     | trans h₁ h₂ ihab ihbc =>
         exact .trans ihab ihbc
     | deadLe hd =>

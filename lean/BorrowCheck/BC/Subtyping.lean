@@ -8,20 +8,21 @@ public import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.BC
 
+open Classical in
 /-- Kill all derivable predecessors of `Alpha` in the live and frozen sets,
     removing every constraint with a killed endpoint. All tests use `Γ`. -/
 @[typst "lkillset" [true, true] false]
-def LftCtx.killSet (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
-  { live := Γ.live \ { β | ∃ α ∈ Alpha, LftLe Γ (some β) (some α) }
-    frozen := Γ.frozen \ { β | ∃ α ∈ Alpha, LftLe Γ (some β) (some α) }
-    constraints := Γ.constraints \ { c | ∃ γ ∈ Alpha,
+noncomputable def LftCtx.killSet (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
+  { live := Γ.live.filter (fun β => ¬ ∃ α ∈ Alpha, LftLe Γ (some β) (some α))
+    frozen := Γ.frozen.filter (fun β => ¬ ∃ α ∈ Alpha, LftLe Γ (some β) (some α))
+    constraints := Γ.constraints.filter (fun c => ¬ ∃ γ ∈ Alpha,
       LftLe Γ (some c.shorter) (some γ) ∨
-      LftLe Γ (some c.longer) (some γ) }
+      LftLe Γ (some c.longer) (some γ))
     frozenLive := by grind
     liveValid := by grind }
 
 @[typst "lkill" [true, true] false]
-def LftCtx.kill (Γ : LftCtx) : Option Lifetime → LftCtx
+noncomputable def LftCtx.kill (Γ : LftCtx) : Option Lifetime → LftCtx
   | none => Γ
   | some α => Γ.killSet {α}
 

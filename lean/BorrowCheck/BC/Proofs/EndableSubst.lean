@@ -554,6 +554,10 @@ private theorem Value.allLive_of_lifetimes {Γ : LftCtx} :
         simp only [Value.lifetimes]
         exact Finset.mem_union_right _ (Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨_, hw, ha⟩))
 
+theorem Value.AllValidLifetimes.of_lifetimes_subset {Γ : LftCtx} {τ : Value}
+    (h : τ.lifetimes ⊆ Γ.live) : Value.AllValidLifetimes Γ τ :=
+  Value.allLive_of_lifetimes τ (fun _ ha => h ha)
+
 /-- **Every instantiated field type of a live folded ADT is live.**
 
     A declared field type mentions only the declaration's own binders, so after

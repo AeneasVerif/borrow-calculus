@@ -614,11 +614,11 @@ theorem declarations_wf : declarations.WellFormed := by
 
 def sourceCtx : BC.LftCtx :=
   ⟨{⟨"a"⟩, ⟨"b"⟩}, {⟨"a"⟩}, ∅,
-    by simp, fun _ h => h.elim⟩
+    by simp, by simp⟩
 
 def targetCtx : BC.LftCtx :=
   ⟨{⟨"a"⟩, ⟨"b"⟩}, {⟨"a"⟩, ⟨"b"⟩}, ∅,
-    Set.Subset.rfl, fun _ h => h.elim⟩
+    Finset.Subset.rfl, by simp⟩
 
 def Alive (Γ : BC.LftCtx) (α : Option Lifetime) : Prop :=
   ∃ a, α = some a ∧ a ∈ Γ.live
@@ -680,7 +680,10 @@ theorem current_promise_subtype :
   have ha : LftDead (sourceCtx.frozenOnly.kill (some ⟨"a"⟩)) (some ⟨"a"⟩) :=
     killed _ _
   have hb : LftDead (sourceCtx.frozenOnly.kill (some ⟨"a"⟩)) (some ⟨"b"⟩) :=
-    .mem (by simp [sourceCtx, LftCtx.frozenOnly, LftCtx.kill, LftCtx.killSet])
+    .mem (by
+      intro h
+      have hb : LftLive sourceCtx.frozenOnly ⟨"b"⟩ := (LftLive.kill_some_iff.mp h).1
+      simp [LftLive, sourceCtx, LftCtx.frozenOnly] at hb)
   have hheader {α β : Option Lifetime}
       (hβα : LftLe (sourceCtx.frozenOnly.kill (some ⟨"a"⟩)) β α) :
       Subtype declarations BC.TyVarCtx.empty
@@ -755,6 +758,7 @@ theorem target_not_forget (inside : Bool) :
   have hdiag : ∀ c ∈ targetCtx.frozenOnly.constraints,
       c.shorter = c.longer := by
     intro c hc
+    have hc := LftCtx.mem_constraints_frozenOnly.mp hc
     exact Option.some.inj
       (diagonal_order (Γ := targetCtx) (by simp [targetCtx]) hc.2.2
         ⟨c.shorter, rfl, hc.1⟩)
@@ -872,9 +876,13 @@ theorem declarations_borrowCheck :
   simp [BC.DeclCtx.HasFunDecl, declarations] at h
 
 theorem contexts_finite :
-    sourceCtx.live.Finite ∧ sourceCtx.frozen.Finite ∧ sourceCtx.constraints.Finite ∧
-    targetCtx.live.Finite ∧ targetCtx.frozen.Finite ∧ targetCtx.constraints.Finite := by
-  simp [sourceCtx, targetCtx]
+    (sourceCtx.live : Set Lifetime).Finite ∧ (sourceCtx.frozen : Set Lifetime).Finite ∧
+    (sourceCtx.constraints : Set BC.LftConstraint).Finite ∧
+    (targetCtx.live : Set Lifetime).Finite ∧ (targetCtx.frozen : Set Lifetime).Finite ∧
+    (targetCtx.constraints : Set BC.LftConstraint).Finite :=
+  ⟨sourceCtx.live.finite_toSet, sourceCtx.frozen.finite_toSet,
+    sourceCtx.constraints.finite_toSet, targetCtx.live.finite_toSet,
+    targetCtx.frozen.finite_toSet, targetCtx.constraints.finite_toSet⟩
 
 theorem empty_environment_subtype :
     BC.EnvSubtype declarations typeVars.toBC sourceCtx ⟨[]⟩ ⟨[]⟩ := .nil
@@ -937,8 +945,10 @@ theorem legacy_frozen_forget_transport_counterexample :
     (¬ TyVarCtx.WellFormed declarations typeVars sourceCtx) ∧
     (Env.mk []).BorrowDepAcyclic ∧
     sourceCtx.Le targetCtx ∧
-    sourceCtx.live.Finite ∧ sourceCtx.frozen.Finite ∧ sourceCtx.constraints.Finite ∧
-    targetCtx.live.Finite ∧ targetCtx.frozen.Finite ∧ targetCtx.constraints.Finite ∧
+    (sourceCtx.live : Set Lifetime).Finite ∧ (sourceCtx.frozen : Set Lifetime).Finite ∧
+    (sourceCtx.constraints : Set BC.LftConstraint).Finite ∧
+    (targetCtx.live : Set Lifetime).Finite ∧ (targetCtx.frozen : Set Lifetime).Finite ∧
+    (targetCtx.constraints : Set BC.LftConstraint).Finite ∧
     BC.EvalStmt declarations typeVars.toBC sourceCtx ⟨[]⟩
       (.loop [.break 0]) {.state .unit targetCtx ⟨[]⟩} ∧
     TyVarForget typeVars "unused" false ∧

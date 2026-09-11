@@ -10,6 +10,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CyclicPair
 
 namespace BorrowCheck.LLBCA
 
+open scoped Classical
+
 private theorem BC.Value.EndLifetimes.shrBorrow_none_left
     {Ξ : BC.LftCtx} {α : Option Lifetime}
     {τ target : BC.Value}
@@ -624,7 +626,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead {Δ : TyVarCtx}
       Value.Endable.of_toBC hto_r
         (fun γ hmem => by
           change γ ∈ (Γ.killSet Alpha).frozen at hmem
-          exact hmem.1) hwf_r hinv.group (by
+          exact (Finset.mem_filter.mp hmem).1) hwf_r hinv.group (by
         simpa only [Value.Endable] using hold)
     simpa only [Value.Endable] using hv
   obtain ⟨v_c, hclean, hvalid_c, hhard_c, hnone_c⟩ :=
@@ -959,7 +961,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead {Δ : TyVarCtx}
     exact Value.Endable.of_toBC hto_r
       (fun γ hmem => by
         change γ ∈ (Γ.killSet Alpha).frozen at hmem
-        exact hmem.1) hwf_r hinv.group hold
+        exact (Finset.mem_filter.mp hmem).1) hwf_r hinv.group hold
   /- The hard-obligation bound the backward transport reports: the value given
      back to the loan carries no more hard obligations than the value the borrow
      retained. This is what makes `Env.hardCountIn` decrease. -/

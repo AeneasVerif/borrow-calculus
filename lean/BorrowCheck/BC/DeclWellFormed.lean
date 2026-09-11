@@ -216,12 +216,13 @@ def TypeDecl.tyVarCtx (T_d : TypeDecl) : TyVarCtx :=
 
 /-- The lifetime context of a consistent declaration: its bound lifetimes,
     live, together with its declared lifetime constraints. -/
-def TypeDecl.lftCtx (T_d : TypeDecl) (hconsistent : T_d.Consistent) : LftCtx :=
-  { live := { α | α ∈ T_d.boundLifetimes }
+noncomputable def TypeDecl.lftCtx (T_d : TypeDecl) (hconsistent : T_d.Consistent) : LftCtx :=
+  { live := T_d.boundLifetimes
     frozen := ∅
-    constraints := T_d.lifetimeConstraints
-    frozenLive := Set.empty_subset _
-    liveValid := hconsistent.2.2.1 }
+    constraints := LftConstraint.toFinset T_d.boundLifetimes T_d.lifetimeConstraints
+      hconsistent.2.2.1
+    frozenLive := by grind
+    liveValid := by grind }
 
 /-! ### Well-formed moveability, forgettability and endability conditions -/
 

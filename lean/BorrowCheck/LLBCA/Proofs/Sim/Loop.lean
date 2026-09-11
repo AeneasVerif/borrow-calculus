@@ -21,7 +21,7 @@ namespace BorrowCheck.LLBCA
 theorem LftCtxWellFormed.live_eq_of_le {Γ Γ' : BC.LftCtx}
     (hle : Γ.Le Γ') :
     Γ'.live = Γ.live := by
-  apply Set.Subset.antisymm
+  apply Finset.Subset.antisymm
   · intro α hα
     by_contra hdead
     exact BC.LftLe.not_le_none hα (hle.2.2 _ _ (.deadLe (.mem hdead)))
@@ -382,7 +382,7 @@ theorem invalid_future_not_valid :
     ¬ BC.Env.AllValidLifetimes BC.LftCtx.empty invalidFutureEnv := by
   intro h
   have hvalid := h ("x", .mutLoan (some ⟨"a"⟩) (.lit .bool)) (by simp [invalidFutureEnv])
-  exact hvalid.1.elim
+  exact Finset.notMem_empty _ hvalid.1
 
 theorem invalid_future_evaluation :
     UnguardedLoop BC.DeclCtx.empty TyVarCtx.empty.toBC BC.LftCtx.empty literalSource.toBC
@@ -409,7 +409,7 @@ theorem invalid_future_no_simulating_evaluation (n : Nat) :
     rw [hΩ]
     exact .base rfl rfl (.base rfl rfl rfl) rfl
   have hvalid := access_toBC_allLive hwf hacc
-  exact hvalid.1.elim
+  exact Finset.notMem_empty _ hvalid.1
 
 /-- Historical omission of target environment validity, independently of
     context validity. This is not a counterexample to the guarded rule. -/

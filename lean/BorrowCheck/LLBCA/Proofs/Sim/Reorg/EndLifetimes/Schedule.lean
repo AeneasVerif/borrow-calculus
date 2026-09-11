@@ -7,6 +7,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HardStep
 
 namespace BorrowCheck.LLBCA
 
+open scoped Classical
+
 private theorem Values.hardCount_pos
     {Ξ : BC.LftCtx} {vs : List Value}
     (hpos : 0 < Values.hardCountIn Ξ vs) :
@@ -1435,7 +1437,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
         (Value.Endable.of_wellFormed_frozen
           (fun γ hmem => by
             change γ ∈ (Γ.killSet Alpha).frozen at hmem
-            exact hmem.1)
+            exact (Finset.mem_filter.mp hmem).1)
           hwfInner hfrozen hinv.group)
   | derefBox hvalue hP hinner ih =>
       subst_vars

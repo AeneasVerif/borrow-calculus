@@ -13,7 +13,7 @@ public import Mathlib.Data.Set.Finite.Basic
 namespace BorrowCheck.LLBCA.ViewUpdateCounterexample
 
 private def Γ : BC.LftCtx :=
-  ⟨{⟨"a"⟩}, ∅, ∅, Set.empty_subset _, fun _ h => h.elim⟩
+  ⟨{⟨"a"⟩}, ∅, ∅, by simp, by simp⟩
 
 private def T_d : BC.TypeDecl :=
   { BC.TypeDecl.default with
@@ -48,14 +48,15 @@ private theorem decls_wf : D.WellFormed := by
     cases hf
 
 private theorem context_finite :
-    Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite :=
-  ⟨Set.finite_singleton _, Set.finite_empty, Set.finite_empty⟩
+    (Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+      (Γ.constraints : Set BC.LftConstraint).Finite :=
+  ⟨Γ.live.finite_toSet, Γ.frozen.finite_toSet, Γ.constraints.finite_toSet⟩
 
 private theorem context_order {α β : Option Lifetime} (h : BC.LftLe Γ α β) :
     α = some ⟨"a"⟩ → β = some ⟨"a"⟩ := by
   intro hα
   exact BC.LftLe.eq_of_no_outgoing (Γ := Γ)
-    (by simp [BC.LftLive, Γ]) (fun c hc => hc.elim) h hα
+    (by simp [BC.LftLive, Γ]) (by simp [Γ]) h hα
 
 private theorem adt_wf (α : Option Lifetime) :
     BC.Value.WellFormed D TyVarCtx.empty.toBC (.adt "T" [α] []) := by
@@ -355,7 +356,7 @@ private theorem subtype_safe {Α : BC.LftSet} {Λ : Finset LoanId} {w w' : Value
     intros
     subst_vars
     exact (by assumption : BC.LftLe Γ (some _) (some _)).live
-      (by simp [BC.LftLive, Γ])
+      (by assumption)
   case fakeMutLoan =>
     intros
     subst_vars
@@ -366,7 +367,7 @@ private theorem subtype_safe {Α : BC.LftSet} {Λ : Finset LoanId} {w w' : Value
     subst_vars
     have hdead := (by assumption : BC.LftDead Γ (some _))
     exact (hdead.not_live
-      (by simp [BC.LftLive, Γ])).elim
+      (by assumption)).elim
   case fakeMutLoanDeadLeft =>
     intros
     subst_vars
@@ -401,7 +402,8 @@ private theorem subtype_safe {Α : BC.LftSet} {Λ : Finset LoanId} {w w' : Value
   case virtualMutLoanRight =>
     intros
     subst_vars
-    simp [SafeHeader, BC.LftLive, Γ]
+    change BC.LftLive Γ _
+    assumption
   case fakeMutLoanRight =>
     intros
     subst_vars
@@ -680,7 +682,8 @@ private theorem general_separated_update :
 theorem checked_separation_regression :
     ∃ (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       (Ω Ω_l : Env) (Ω_c : BC.Env) (π : BC.Path) (v : Value) (τ_n : BC.Value),
-      Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite ∧
+      (Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+      (Γ.constraints : Set BC.LftConstraint).Finite ∧
       D.WellFormed ∧ Env.SimInvariant D Δ Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       (¬ ∃ w, Subtype D Δ Γ ∅ Ω.loanSet v w ∧ ToBC w τ_n) ∧
       SharedSubtypeVT D Δ Γ v τ_n ∧ BC.EnvWrite Ω.toBC π τ_n Ω_c ∧
@@ -703,7 +706,8 @@ theorem checked_separation_regression :
 theorem separation_regression :
     ∃ (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       (Ω : Env) (Ω_c : BC.Env) (p : BC.Place) (v : Value) (τ_n : BC.Value),
-      Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite ∧
+      (Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+      (Γ.constraints : Set BC.LftConstraint).Finite ∧
       D.WellFormed ∧ Env.SimInvariant D Δ Γ [] Ω ∧ Ω.BorrowDepAcyclic ∧
       (¬ ∃ w, Subtype D Δ Γ ∅ Ω.loanSet v w ∧ ToBC w τ_n) ∧
       ∃ Ω_l : Env,
@@ -738,7 +742,8 @@ theorem counterexample :
       (T : String) (T_d : BC.TypeDecl) (c : Nat) (cons : Bool)
       (αs αs₀ : List (Option Lifetime)) (τs τs₀ : List BC.Value)
       (vs : List Value) (π_v : Path),
-      Γ.live.Finite ∧ Γ.frozen.Finite ∧ Γ.constraints.Finite ∧
+      (Γ.live : Set Lifetime).Finite ∧ (Γ.frozen : Set Lifetime).Finite ∧
+      (Γ.constraints : Set BC.LftConstraint).Finite ∧
       D.WellFormed ∧
       Env.SimInvariant D Δ Γ [] Ω ∧
       Ω.BorrowDepAcyclic ∧

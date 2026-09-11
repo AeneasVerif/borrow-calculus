@@ -15,6 +15,8 @@ open Lean Lean.Meta
 
 namespace BorrowCheck.DocGen.Tests
 
+open scoped Classical
+
 #guard formatEquationRow "l" "r" 1000 == "l &::= r"
 
 #guard formatEquationRow "l" "r" 0 == "& l ::= \\\n  & quad r"
@@ -35,6 +37,12 @@ section LifetimeContexts
 
 open BC
 
+example : LftCtx → Finset Lifetime := LftCtx.live
+example : LftCtx → Finset Lifetime := LftCtx.frozen
+example : LftCtx → Finset LftConstraint := LftCtx.constraints
+example : FunDecl → Set LftConstraint := FunDecl.lifetimeConstraints
+example : TypeDecl → Set LftConstraint := TypeDecl.lifetimeConstraints
+
 example (Γ : LftCtx) (α : Lifetime) :
     (Γ.addLive α).live = insert α Γ.live := rfl
 
@@ -43,10 +51,57 @@ example (Γ : LftCtx) (α β : Lifetime)
     (Γ.addConstraint ⟨α, β⟩).constraints = insert ⟨α, β⟩ Γ.constraints := rfl
 
 example (D : DeclCtx) (f_d : FunDecl) (hwf : f_d.WellFormed D) :
-    f_d.lftCtx.live = {α | α ∈ f_d.lifetimes} := rfl
+    f_d.lftCtx.live = f_d.lifetimes.toFinset := rfl
 
 example (σ : Lifetime → Lifetime) (Γ : LftCtx) :
-    (LftCtx.substLifetimes σ Γ).live = σ '' Γ.live := rfl
+    (LftCtx.substLifetimes σ Γ).live = Γ.live.image σ := rfl
+
+example (α β γ : Lifetime) :
+    (LftCtx.substLifetimes (fun _ => γ) ((LftCtx.empty.addLive α).addLive β)).live =
+      {γ} := by
+  simp [LftCtx.substLifetimes, LftCtx.empty, LftCtx.addLive]
+
+example (Γ : LftCtx) (α : Lifetime) :
+    ((Γ.addLive α).addLive α).live = (Γ.addLive α).live := by
+  simp [LftCtx.addLive]
+
+example (Γ : LftCtx) (α β γ : Lifetime)
+    (hα : α ∈ Γ.frozen) (hγ : γ ∈ Γ.frozen)
+    (hαβ : LftLe Γ (some α) (some β))
+    (hβγ : LftLe Γ (some β) (some γ)) :
+    (⟨α, γ⟩ : LftConstraint) ∈ Γ.frozenOnly.constraints :=
+  LftCtx.mem_constraints_frozenOnly.mpr ⟨hα, hγ, .trans hαβ hβγ⟩
+
+example (f_d : FunDecl)
+    (hvalid : ∀ c ∈ f_d.lifetimeConstraints,
+      c.shorter ∈ f_d.lifetimes ∧ c.longer ∈ f_d.lifetimes)
+    (c : LftConstraint) :
+    c ∈ f_d.lftCtx.constraints ↔ c ∈ f_d.lifetimeConstraints :=
+  LftConstraint.mem_toFinset f_d.lifetimes.toFinset _ (by grind) c
+
+private theorem inst_constraints_exact (T_d : TypeDecl)
+    (αs : List (Option Lifetime)) (c' : LftConstraint) :
+    c' ∈ (T_d.instLftCtx αs).constraints ↔
+      ∃ c ∈ T_d.lifetimeConstraints,
+        T_d.lftArg αs c.shorter = some c'.shorter ∧
+        T_d.lftArg αs c.longer = some c'.longer :=
+  LftConstraint.mem_toFinset (T_d.instLifetimes αs) _ (by grind) c'
+
+private def malformedDecl : TypeDecl :=
+  { TypeDecl.default with
+    lifetimes := [⟨⟨"a"⟩, .covariant⟩, ⟨⟨"b"⟩, .covariant⟩]
+    lifetimeConstraints := {⟨⟨"a"⟩, ⟨"b"⟩⟩, ⟨⟨"unbound"⟩, ⟨"a"⟩⟩} }
+
+example (x y : Lifetime) (c : LftConstraint) :
+    c ∈ (malformedDecl.instLftCtx [some x, some y]).constraints ↔ c = ⟨x, y⟩ := by
+  rw [inst_constraints_exact]
+  have ha : malformedDecl.lftArg [some x, some y] ⟨"a"⟩ = some x := rfl
+  have hb : malformedDecl.lftArg [some x, some y] ⟨"b"⟩ = some y := rfl
+  have hu : malformedDecl.lftArg [some x, some y] ⟨"unbound"⟩ = none := rfl
+  have hc : malformedDecl.lifetimeConstraints =
+      {⟨⟨"a"⟩, ⟨"b"⟩⟩, ⟨⟨"unbound"⟩, ⟨"a"⟩⟩} := rfl
+  cases c
+  simp [hc, ha, hb, hu, eq_comm]
 
 example (Γ : LftCtx) (c : LftConstraint) (hc : c ∈ Γ.constraints) :
     LftLive Γ c.shorter ∧ LftLive Γ c.longer := Γ.liveValid c hc
@@ -60,7 +115,7 @@ example (Γ : LftCtx) (Alpha : Finset Lifetime) (c : LftConstraint)
     (hpre : LftLe Γ (some c.shorter) (some γ)) :
     c ∉ (Γ.killSet Alpha).constraints := by
   intro hc
-  exact hc.2 ⟨γ, hγ, Or.inl hpre⟩
+  exact (Finset.mem_filter.mp hc).2 ⟨γ, hγ, Or.inl hpre⟩
 
 example (Γ : LftCtx) (α β γ : Lifetime)
     (hαβ : LftLe Γ (some α) (some β))
@@ -68,7 +123,8 @@ example (Γ : LftCtx) (α β γ : Lifetime)
     LftDead (Γ.killSet {γ}) (some α) := by
   apply LftDead.mem
   intro hlive
-  exact hlive.2 ⟨γ, Finset.mem_singleton_self γ, .trans hαβ hβγ⟩
+  exact (Finset.mem_filter.mp hlive).2
+    ⟨γ, Finset.mem_singleton_self γ, .trans hαβ hβγ⟩
 
 example (Γ : LftCtx) (α β γ : Lifetime)
     (hαβ : ⟨α, β⟩ ∈ Γ.constraints)
@@ -80,11 +136,12 @@ example (Γ : LftCtx) (α β γ : Lifetime)
     .trans (.assum hαβ) (.assum hβγ)
   refine ⟨?_, ?_, .mem ?_⟩
   · intro hc
-    exact hc.2 ⟨γ, Finset.mem_singleton_self γ, Or.inl hαγ⟩
+    exact (Finset.mem_filter.mp hc).2 ⟨γ, Finset.mem_singleton_self γ, Or.inl hαγ⟩
   · intro hc
-    exact hc.2 ⟨γ, Finset.mem_singleton_self γ, Or.inl (.assum hβγ)⟩
+    exact (Finset.mem_filter.mp hc).2
+      ⟨γ, Finset.mem_singleton_self γ, Or.inl (.assum hβγ)⟩
   · intro hlive
-    exact hlive.2 ⟨γ, Finset.mem_singleton_self γ, hαγ⟩
+    exact (Finset.mem_filter.mp hlive).2 ⟨γ, Finset.mem_singleton_self γ, hαγ⟩
 
 example (Γ : LftCtx) : endLftArgs Γ [none] = [none] := by
   simp [endLftArgs, LftDead.empty]
@@ -159,7 +216,8 @@ example (Γ : LftCtx) (c : LftConstraint) (hc : c ∈ Γ.constraints)
   have hdead : LftDead (Γ.killSet {c.longer}) (some c.shorter) := by
     apply LftDead.mem
     intro hlive
-    exact hlive.2 ⟨c.longer, Finset.mem_singleton_self c.longer, .assum hc⟩
+    exact (Finset.mem_filter.mp hlive).2
+      ⟨c.longer, Finset.mem_singleton_self c.longer, .assum hc⟩
   constructor
   · simp [LLBCA.Value.hardCount, hne]
   · simp [LftLiveOpt, hdead.not_live]

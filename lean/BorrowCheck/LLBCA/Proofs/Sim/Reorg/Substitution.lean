@@ -1833,7 +1833,9 @@ private theorem BC.Ctx.Le.frozenOnly_subst_fixed
       (BC.LftCtx.substLifetimesTight σ Γ).frozenOnly := by
   constructor
   · intro c hc
-    refine BC.LftLe.assum ⟨?_, ?_, ?_⟩
+    have hc := BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mp hc
+    refine BC.LftLe.assum
+      (BorrowCheck.BC.LftCtx.mem_constraints_frozenOnly.mpr ⟨?_, ?_, ?_⟩)
     · exact hcompat.mem_frozen hfixes hfrozenLive hc.1
     · exact hcompat.mem_frozen hfixes hfrozenLive hc.2.1
     · simpa [hfixes c.shorter hc.1,
@@ -3798,7 +3800,7 @@ theorem BC.Ctx.Le.addConstraint {Γ : BC.LftCtx}
     (hα : c.shorter ∈ Γ.live := by grind)
     (hβ : c.longer ∈ Γ.live := by grind) :
     BC.Ctx.Le Γ (Γ.addConstraint c hα hβ) := by
-  exact ⟨fun _ hd => BC.LftLe.assum (Set.mem_insert_iff.mpr (Or.inr hd)),
+  exact ⟨fun _ hd => BC.LftLe.assum (Finset.mem_insert_of_mem hd),
     fun _ hdead => BC.LftDead.mem hdead⟩
 
 private theorem Env.ClosedCycles.substLifetimes
@@ -3840,7 +3842,8 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
       BC.LftLive
         (BC.LftCtx.substLifetimesTight σ Γ).frozenOnly (σ α) := by
     intro α hα
-    refine ⟨⟨α, hα, rfl⟩, ⟨α, hfrozenLive hα, rfl⟩, ?_⟩
+    refine Finset.mem_inter.mpr ⟨Finset.mem_image.mpr ⟨α, hα, rfl⟩,
+      (BC.LftCtx.mem_substSet _ _ _).mpr ⟨⟨α, hfrozenLive hα, rfl⟩, ?_⟩⟩
     intro γ hγ
     exact hcompat.live γ α hγ (hfrozenLive hα)
   have hfrozen :

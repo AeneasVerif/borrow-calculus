@@ -20,9 +20,9 @@ def LftConstraint.substLifetimes
 @[typst "lsubst" [true, true] false]
 def LftCtx.substLifetimes
     (σ : Lifetime → Lifetime) (Γ : LftCtx) : LftCtx :=
-  { live := σ '' Γ.live
-    frozen := σ '' Γ.frozen
-    constraints := LftConstraint.substLifetimes σ '' Γ.constraints
+  { live := Γ.live.image σ
+    frozen := Γ.frozen.image σ
+    constraints := Γ.constraints.image (LftConstraint.substLifetimes σ)
     frozenLive := by grind
     liveValid := by grind }
 
@@ -55,7 +55,7 @@ def Env.substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) : Env :=
 
 /-- Lifetime ending selects exactly the killed target context. -/
 @[typst "lend" [true, true] false]
-def LftCtx.endLifetimes (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
+noncomputable def LftCtx.endLifetimes (Γ : LftCtx) (Alpha : Finset Lifetime) : LftCtx :=
   Γ.killSet Alpha
 
 @[typst "pnolft" [true, true] false]

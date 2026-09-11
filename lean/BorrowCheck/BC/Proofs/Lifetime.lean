@@ -6,6 +6,8 @@ public import BorrowCheck.BC.Subtyping
 
 namespace BorrowCheck.BC
 
+open scoped Classical
+
 @[ext] theorem LftCtx.ext {Γ Γ' : LftCtx}
     (hlive : Γ.live = Γ'.live) (hfrozen : Γ.frozen = Γ'.frozen)
     (hconstraints : Γ.constraints = Γ'.constraints) : Γ = Γ' := by
@@ -15,6 +17,13 @@ namespace BorrowCheck.BC
   cases hfrozen
   cases hconstraints
   rfl
+
+@[simp] theorem LftCtx.mem_constraints_frozenOnly {Γ : LftCtx} {c : LftConstraint} :
+    c ∈ Γ.frozenOnly.constraints ↔
+      c.shorter ∈ Γ.frozen ∧ c.longer ∈ Γ.frozen ∧
+        LftLe Γ (some c.shorter) (some c.longer) := by
+  simp only [LftCtx.frozenOnly, Finset.mem_filter,
+    LftConstraint.mem_endpointPairs, and_assoc]
 
 theorem LftDead.not_live {Γ : LftCtx} {α : Lifetime}
     (hdead : LftDead Γ (some α)) : ¬ LftLive Γ α := by
@@ -119,6 +128,8 @@ theorem LftCtx.kill_eq_of_dead {Γ : LftCtx} {α : Option Lifetime}
         exact ⟨And.left, fun hβ =>
           ⟨hβ, fun hle => (LftDead.leDead hdead hle).not_live (Γ.frozenLive hβ)⟩⟩
       · ext c
+        change c ∈ Γ.constraints.filter _ ↔ c ∈ Γ.constraints
+        rw [Finset.mem_filter]
         constructor
         · exact And.left
         · intro hc
@@ -132,13 +143,13 @@ theorem LftCtx.kill_eq_of_dead {Γ : LftCtx} {α : Option Lifetime}
 
 theorem LftDead.killSet_mem (Γ : LftCtx) {Alpha : Finset Lifetime}
     {α : Lifetime} (hα : α ∈ Alpha) : LftDead (Γ.killSet Alpha) (some α) :=
-  .mem (fun hlive => hlive.2 ⟨α, hα, .refl rfl⟩)
+  .mem (fun hlive => (Finset.mem_filter.mp hlive).2 ⟨α, hα, .refl rfl⟩)
 
 theorem LftDead.killSet_mono {Γ : LftCtx} {a : Option Lifetime}
     (Alpha : Finset Lifetime) (h : LftDead Γ a) :
     LftDead (Γ.killSet Alpha) a := by
   cases h with
-  | mem hnot => exact .mem (fun hlive => hnot hlive.1)
+  | mem hnot => exact .mem (fun hlive => hnot (Finset.mem_filter.mp hlive).1)
   | empty => exact .empty
 
 /-- A removed edge has a killed source; otherwise it remains stored. -/
@@ -150,12 +161,12 @@ theorem LftLe.killSet_mono {Γ : LftCtx} {a b : Option Lifetime}
   | @assum α β hc =>
       by_cases hd : LftDead (Γ.killSet Alpha) (some α)
       · exact .deadLe hd
-      · refine .assum ⟨hc, ?_⟩
+      · refine .assum (Finset.mem_filter.mpr ⟨hc, ?_⟩)
         rintro ⟨γ, hγ, hpre⟩
         apply hd
         apply LftDead.mem
         intro hlive
-        apply hlive.2
+        apply (Finset.mem_filter.mp hlive).2
         refine ⟨γ, hγ, ?_⟩
         rcases hpre with hshort | hlong
         · exact hshort
@@ -174,7 +185,7 @@ theorem LftLe.killSet_live_inv {Γ : LftCtx} {Alpha : Finset Lifetime}
       exact .refl heq
   | assum hc =>
       intro hlive
-      exact .assum hc.1
+      exact .assum (Finset.mem_filter.mp hc).1
   | @trans a b c h₁ h₂ ih₁ ih₂ =>
       intro hlive
       have hlive' : LftLiveNonempty (Γ.killSet Alpha) b := by
