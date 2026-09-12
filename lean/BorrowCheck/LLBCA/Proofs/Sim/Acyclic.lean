@@ -52,22 +52,20 @@ theorem Env.BorrowDepAcyclic.of_envRead_origin {Ω Ω' : Env}
 
 /-! ### `Env.consAnon` versus `Env.pushAnon`
 
-The two differ only in the *type annotation* of the pushed binder, which no
-read looks at. -/
+The two now construct the same bare anonymous binding. -/
 
-/-- Turning the held anonymous binding into a typed one preserves the
-    invariant. -/
-theorem Env.BorrowDepAcyclic.pushAnon_of_consAnon {Ω : Env} {τ : BC.Value}
+/-- Holding and pushing the same value preserve the same invariant. -/
+theorem Env.BorrowDepAcyclic.pushAnon_of_consAnon {Ω : Env}
     {v : Value} (hacyc : (Env.consAnon v Ω).BorrowDepAcyclic) :
-    (Ω.pushAnon τ v).BorrowDepAcyclic :=
+    (Ω.pushAnon v).BorrowDepAcyclic :=
   hacyc.of_envRead_origin (fun hread => ⟨_, hread.pushAnon_to_consAnon⟩)
 
 /-- The converse direction. -/
-theorem Env.BorrowDepAcyclic.consAnon_of_pushAnon {Ω : Env} {τ : BC.Value}
-    {v : Value} (hacyc : (Ω.pushAnon τ v).BorrowDepAcyclic) :
+theorem Env.BorrowDepAcyclic.consAnon_of_pushAnon {Ω : Env}
+    {v : Value} (hacyc : (Ω.pushAnon v).BorrowDepAcyclic) :
     (Env.consAnon v Ω).BorrowDepAcyclic :=
   hacyc.of_envRead_origin
-    (fun hread => ⟨_, EnvRead.consAnon_to_pushAnon (τ := τ) hread⟩)
+    (fun hread => ⟨_, EnvRead.consAnon_to_pushAnon hread⟩)
 
 /-- Pushing the *content* of a box instead of the box itself preserves the
     invariant: a read reaching `v` is the same read reaching `.box v` with one
@@ -98,23 +96,22 @@ box — is pushed as an anonymous binding. -/
 /-- **`Eval-Free` preserves the counted invariant.** -/
 theorem Env.BorrowDepAcyclic.free_relocate {Γ : LftCtx} {Ω Ω₁ : Env}
     {p : BC.Place} {v : Value} {i : Nat} {Pi : PathElems}
-    {τ τ_b : BC.Value}
+    {τ_b : BC.Value}
     (hacyc : Ω.BorrowDepAcyclic)
     (hpl : Place Γ Ω p .mut (.box v) ⟨i, Pi⟩)
     (hnc : PathElem.cycle ∉ Pi)
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_b) Ω₁) :
-    (Ω₁.pushAnon τ v).BorrowDepAcyclic :=
+    (Ω₁.pushAnon v).BorrowDepAcyclic :=
   Env.BorrowDepAcyclic.pushAnon_of_consAnon
     (Env.BorrowDepAcyclic.consAnon_unbox
       (Env.BorrowDepAcyclic.move_relocate hacyc hpl hnc hwrite))
 
 /-! ### The two remaining preservation obligations
 
-Both are stated here, and both are **open**. They are the `sorry`s the
-*completed* cases of the statement-evaluation simulation rest on — `Eval-Assign`
-on the first, the three block rules on the second. `statement_sim` itself
-carries one further `sorry` of its own (`Eval-Call-*`); see
-the module header of `Sim/Statement.lean`. -/
+Both are stated here, and both are **open**. Statement/block simulation,
+including function calls, depends on these two preservation results:
+`Eval-Assign` on the first, and reorganization steps on the second.
+There is no remaining CALL-specific admission. -/
 
 /-- **`Eval-Assign` preserves the counted invariant.**
 
@@ -155,15 +152,14 @@ the module header of `Sim/Statement.lean`. -/
     borrows of one identifier `ℓ` together with a loan of `ℓ`, vacuously acyclic
     before the write and self-dependent at distance zero after it. `hnb` and
     `hnc` are the two path side conditions every relocation lemma in
-    `Sim/MoveReloc.lean` asks for. All of `hD`, `hinv`, `hacyc`, `hrv`,
-    `hinv₁`, `hpl`, `hnb`, `hnc`, `hwrite` are in scope at the single call site,
-    in `assign_sim`.
+    `Sim/MoveReloc.lean` asks for. The assignment realization and
+    `Call.held_moveable_write_acyclic` supply the full hypothesis set.
 
     Both obligations are units of work of their own; until then this is
     assumed. -/
 theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω₁ Ω₂ : Env} {p : BC.Place} {rv : BC.Rvalue}
-    {v_rv v_dest : Value} {π_dest : Path} {τ_dest : BC.Value}
+    {v_rv v_dest : Value} {π_dest : Path}
     (hD : D.WellFormed)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacyc : Ω.BorrowDepAcyclic)
@@ -173,7 +169,7 @@ theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
     (hnb : PathElem.bot ∉ π_dest.projs)
     (hnc : PathElem.cycle ∉ π_dest.projs)
     (hwrite : EnvWrite Ω₁ π_dest v_rv Ω₂) :
-    (Ω₂.pushAnon τ_dest v_dest).BorrowDepAcyclic := by
+    (Ω₂.pushAnon v_dest).BorrowDepAcyclic := by
   -- TODO(assign-restore-acyclic): the rank argument for the edges an assignment
   -- *creates*; see the docstring above for the three edge origins.
   sorry

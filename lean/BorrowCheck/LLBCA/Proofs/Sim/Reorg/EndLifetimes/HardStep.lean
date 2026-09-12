@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformVirtualTo
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Restore
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.LocalCleanup
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CyclicPair
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CheckedTrace
 
 @[expose] public section
 
@@ -558,7 +559,21 @@ def VmlEndResult
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r env ∧
     env.NoHardShrBorrow (Γ.killSet Alpha)
 
-theorem Env.ReorgInvariant.end_virtualMutLoan_dead {Δ : TyVarCtx}
+/-- The same constructed virtual-loan endpoint, retaining intermediate WF. -/
+def CheckedVmlEndResult
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (Ω : Env) (Ω'_r : BC.Env) (π : Path) : Prop :=
+  ∃ env value lifetime,
+    ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω env ∧
+    EnvRead env π (Value.fakeMutLoan lifetime value) ∧
+    Env.AllValidLifetimes Γ env ∧
+    (Value.fakeMutLoan lifetime value).noLifetimeFor (Γ.killSet Alpha) ∧
+    env.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
+    BC.Env.EndLifetimes D (Γ.killSet Alpha) env.toBC Ω'_r ∧
+    Env.ReorgInvariant D Δ Γ Alpha Ω'_r env ∧
+    env.NoHardShrBorrow (Γ.killSet Alpha)
+
+theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
@@ -569,7 +584,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead {Δ : TyVarCtx}
     (hα₀ : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hhard : v.NoHardPendingIn (Γ.killSet Alpha))
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
-    VmlEndResult D Δ Γ Alpha Ω Ω'_r π := by
+    CheckedVmlEndResult D Δ Γ Alpha Ω Ω'_r π := by
   obtain ⟨v_r, hsequence, hto_r, hwf_r,
       hvalid_r, hclean_r, hlinks_r⟩ :=
     hinv.restore_virtualMutLoan_at_dead hread hα₀
@@ -725,7 +740,8 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead {Δ : TyVarCtx}
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hnosb₁
     exact ⟨Ω₂, v_c, α',
-      (ReorgEnd.single hstep).trans hcleanEnv.toReorgEnd,
+      (ReorgEnd.Checked.single hinv.wellFormed hstep).trans
+        (hcleanEnv.checked hinv₁ hnosb₁),
       hroot₂, hvalid₂, by
         simp only [Value.noLifetimeFor]
         exact ⟨trivial, hnone_c⟩, by
@@ -818,13 +834,30 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead {Δ : TyVarCtx}
     obtain ⟨hinv₂, hnosb₂⟩ :=
       hcleanEnv.preserve hinv₁ hnosb₁
     exact ⟨Ω₂, v_c, α',
-      (ReorgEnd.single hstep).trans hcleanEnv.toReorgEnd,
+      (ReorgEnd.Checked.single hinv.wellFormed hstep).trans
+        (hcleanEnv.checked hinv₁ hnosb₁),
       hroot₂, hvalid₂, by
         simp only [Value.noLifetimeFor]
         exact ⟨hα'valid, hnone_c⟩, by
         omega,
       htarget₂, hinv₂, hnosb₂
     ⟩
+
+theorem Env.ReorgInvariant.end_virtualMutLoan_dead {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π : Path} {α₀ α : Lifetime}
+    {v : Value} {τ_f : BC.Value} {τs : List BC.Value}
+    (hread : EnvRead Ω π
+      (.virtualMutLoan α₀ α v τ_f τs))
+    (hα₀ : BC.LftDead (Γ.killSet Alpha) (some α₀))
+    (hhard : v.NoHardPendingIn (Γ.killSet Alpha))
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
+    VmlEndResult D Δ Γ Alpha Ω Ω'_r π := by
+  obtain ⟨Ω', v', α', hs, hr, hv, hn, hm, ht, hi, hno⟩ :=
+    hinv.end_virtualMutLoan_dead_checked hread hα₀ hhard hnosb
+  exact ⟨Ω', v', α', hs.toReorgEnd, hr, hv, hn, hm, ht, hi, hno⟩
 
 /-- Seed-specialized entry point; scheduling can use the target-death form
     for an initial anchor killed transitively rather than named in Alpha. -/
@@ -882,6 +915,34 @@ def MutBorrowCyclicResult
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r env ∧
     env.NoHardShrBorrow (Γ.killSet Alpha)
 
+/-- The constructed give-back endpoint with its actual checked trace. -/
+def CheckedMutBorrowEndResult
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (Ω : Env) (Ω'_r : BC.Env) (π_b π_l : Path) : Prop :=
+  ∃ env value lifetime τ_p τ_c,
+    ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω env ∧
+    EnvRead env π_b (.deadMutBorrow none τ_p τ_c none) ∧
+    (EnvRead env π_l (.fakeMutLoan lifetime value) ∨
+      (lifetime = none ∧ EnvRead env π_l value)) ∧
+    Env.AllValidLifetimes Γ env ∧
+    env.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
+    BC.Env.EndLifetimes D (Γ.killSet Alpha) env.toBC Ω'_r ∧
+    Env.ReorgInvariant D Δ Γ Alpha Ω'_r env ∧
+    env.NoHardShrBorrow (Γ.killSet Alpha)
+
+/-- The constructed cyclic endpoint with its actual checked trace. -/
+def CheckedMutBorrowCyclicResult
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime)
+    (Ω : Env) (Ω'_r : BC.Env) (π_b : Path) : Prop :=
+  ∃ env ℓ τ_p τ_c v_c,
+    ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω env ∧
+    EnvRead env π_b (.cyclicMutBorrow ℓ none τ_p τ_c v_c) ∧
+    Env.AllValidLifetimes Γ env ∧
+    env.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
+    BC.Env.EndLifetimes D (Γ.killSet Alpha) env.toBC Ω'_r ∧
+    Env.ReorgInvariant D Δ Γ Alpha Ω'_r env ∧
+    env.NoHardShrBorrow (Γ.killSet Alpha)
+
 /-- The cross-value obligations of `Env.WellFormed`, plus `NoHardShrBorrow`, for
     the one environment write that *creates* a cyclic pair
     (`ReorgEnd-MutableBorrow-Cyclic`).
@@ -917,7 +978,7 @@ private theorem Env.cyclicPairCreated_wellFormed {Δ : TyVarCtx}
   Env.cyclicPairCreated hwf hnosb hbindings hborrow hloan
     hfixed hfuture hwriteInner hwrite hdataInner hdataOuter
 
-theorem Env.ReorgInvariant.end_mutBorrow_dead {Δ : TyVarCtx}
+theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
@@ -932,8 +993,8 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead {Δ : TyVarCtx}
       HasType D Δ (Γ.killSet Alpha) ∅ v τ_f)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     (∃ π_l,
-      MutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∨
-    MutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b := by
+      CheckedMutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∨
+    CheckedMutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b := by
   obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hdichotomy,
       v_r, hsequence, hto_r, hwf_r,
       hvalid_r, hclean_r, hlinks_r⟩ :=
@@ -1258,7 +1319,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead {Δ : TyVarCtx}
             exact hcmbWfAt),
           hcmbForget, hcmbEnd, hcmbFrozen, hcmbSub⟩
     exact ⟨Ω₁, ℓ, τ_p, v'_c.toBC, v'_c,
-      ReorgEnd.single hstep, hwrite_b.read_written,
+      ReorgEnd.Checked.single hinv.wellFormed hstep, hwrite_b.read_written,
       hvalid₁, hlt, htarget₁,
       ⟨hinv.group, hlocal.endable, hvalid₁,
         hinv.outerFrozen.envWrite hborrow hwrite_b
@@ -1396,7 +1457,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead {Δ : TyVarCtx}
         (BC.LftLe.deadLe .empty) hwrite_l
         hvalid₂ htarget₂
     exact ⟨π_l, Ω₂, v_r, α'_l, τ_p, τ_c,
-      ReorgEnd.single hstep,
+      ReorgEnd.Checked.single hinv.wellFormed hstep,
       hborrow₂, by
         cases vis with
         | true =>
@@ -1510,11 +1571,34 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead {Δ : TyVarCtx}
         (BC.LftLe.refl rfl) hwrite_l
         hvalid₂ htarget₂
     exact ⟨π_l, Ω₂, v_r, α'_l, τ_p, τ_c,
-      ReorgEnd.single hstep,
+      ReorgEnd.Checked.single hinv.wellFormed hstep,
       hborrow₂, Or.inl hroot₂, hvalid₂, by omega,
       htarget₂, hinv₂, hnosb₂⟩
 
-/-- The original seed-specialized mutable-borrow entry point. -/
+theorem Env.ReorgInvariant.end_mutBorrow_dead {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p : BC.Value} {v : Value}
+    (hborrow : EnvRead Ω π_b
+      (.mutBorrow ℓ α₀ α τ_p v))
+    (hα₀ : BC.LftDead (Γ.killSet Alpha) (some α₀))
+    (hfuture : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
+      HasType D Δ (Γ.killSet Alpha) ∅ v τ_f)
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
+    (∃ π_l,
+      MutBorrowEndResult D Δ Γ Alpha Ω Ω'_r π_b π_l) ∨
+    MutBorrowCyclicResult D Δ Γ Alpha Ω Ω'_r π_b := by
+  rcases hinv.end_mutBorrow_dead_checked hborrow hα₀ hfuture hnosb with
+    ⟨π_l, Ω', v', α', τp, τc, hs, hb, hl, hv, hm, ht, hi, hn⟩ |
+    ⟨Ω', ℓ', τp, τc, v', hs, hb, hv, hm, ht, hi, hn⟩
+  · exact Or.inl ⟨π_l, Ω', v', α', τp, τc, hs.toReorgEnd, hb, hl, hv, hm, ht, hi, hn⟩
+  · exact Or.inr ⟨Ω', ℓ', τp, τc, v', hs.toReorgEnd, hb, hv, hm, ht, hi, hn⟩
+
+/-- Seed-specialized mutable-borrow entry point. -/
 theorem Env.ReorgInvariant.end_mutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}

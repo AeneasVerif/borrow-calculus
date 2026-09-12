@@ -26,7 +26,7 @@ outer frames. -/
 
 @[simp] theorem Env.frames_nil : (Env.mk []).frames = [] := rfl
 
-@[simp] theorem Env.frames_cons_binding (b : TypedBinder) (v : Value)
+@[simp] theorem Env.frames_cons_binding (b : Binder) (v : Value)
     (rest : List EnvElem) :
     (Env.mk (.binding b v :: rest)).frames = false :: (Env.mk rest).frames := rfl
 
@@ -39,8 +39,8 @@ outer frames. -/
 @[simp] theorem Env.frames_consAnon (v : Value) (Ω : Env) :
     (Env.consAnon v Ω).frames = false :: Ω.frames := rfl
 
-@[simp] theorem Env.frames_pushAnon (Ω : Env) (τ : BC.Value) (v : Value) :
-    (Env.pushAnon Ω τ v).frames = false :: Ω.frames := rfl
+@[simp] theorem Env.frames_pushAnon (Ω : Env) (v : Value) :
+    (Env.pushAnon Ω v).frames = false :: Ω.frames := rfl
 
 /-- `Env.update` rewrites the value stored at one binding position and moves no
     element, so it leaves the frame shape alone. -/
@@ -58,7 +58,7 @@ outer frames. -/
     transformation of an environment (`Env.substLifetimes`,
     `Env.endHardShrBorrows`, `Env.dropDeadHidden`) is of that shape. -/
 theorem Env.frames_map (f : EnvElem → EnvElem)
-    (hbinding : ∀ (b : TypedBinder) (v : Value),
+    (hbinding : ∀ (b : Binder) (v : Value),
       ∃ b' v', f (.binding b v) = .binding b' v')
     (hframe : f .frame = .frame) (Ω : Env) :
     (Env.mk (Ω.elems.map f)).frames = Ω.frames := by
@@ -116,7 +116,7 @@ theorem Env.frames_curFrame_append (Ω : Env) :
     shape: `Env.withCurFrame` writes bindings only and keeps every outer frame
     verbatim. This is what lets `Reorg-Subtype`'s retargeting, which rewrites the
     current frame, produce an `EnvSubtype`. -/
-theorem Env.frames_withCurFrame (Ω : Env) (bl : List (TypedBinder × Value))
+theorem Env.frames_withCurFrame (Ω : Env) (bl : List (Binder × Value))
     (h : bl.length = Ω.curFrame.bindings.length) :
     (Ω.withCurFrame bl).frames = Ω.frames := by
   have hcur : (Ω.withCurFrame bl).curFrame.frames =
@@ -126,7 +126,7 @@ theorem Env.frames_withCurFrame (Ω : Env) (bl : List (TypedBinder × Value))
     hcur, Env.afterCurFrame_withCurFrame, Env.frames_curFrame, h]
 
 /-- Every binding of an outer frame is a binding of the environment. -/
-theorem Env.mem_bindings_of_mem_outFrames {Ω : Env} {p : TypedBinder × Value}
+theorem Env.mem_bindings_of_mem_outFrames {Ω : Env} {p : Binder × Value}
     (hp : p ∈ Ω.outFrames.bindings) : p ∈ Ω.bindings := by
   rw [Ω.bindings_eq_curFrame_append]
   rw [Ω.outFrames_bindings] at hp
@@ -135,7 +135,7 @@ theorem Env.mem_bindings_of_mem_outFrames {Ω : Env} {p : TypedBinder × Value}
 @[simp] theorem Env.outFrames_cons_frame (rest : List EnvElem) :
     (Env.mk (.frame :: rest)).outFrames = Env.mk rest := rfl
 
-@[simp] theorem Env.outFrames_cons_binding (b : TypedBinder) (v : Value)
+@[simp] theorem Env.outFrames_cons_binding (b : Binder) (v : Value)
     (rest : List EnvElem) :
     (Env.mk (.binding b v :: rest)).outFrames = (Env.mk rest).outFrames := rfl
 
@@ -144,7 +144,7 @@ theorem Env.mem_bindings_of_mem_outFrames {Ω : Env} {p : TypedBinder × Value}
     frames. This is what lets an element-by-element lifting — `EnvSubtype`,
     `Env.EndLifetimes` — transport the *outer frames are frozen* invariant. -/
 theorem Env.forall₂_outFrames_bindings
-    {P : TypedBinder × Value → TypedBinder × Value → Prop} :
+    {P : Binder × Value → Binder × Value → Prop} :
     ∀ (el el' : List EnvElem),
       (Env.mk el).frames = (Env.mk el').frames →
       List.Forall₂ P (Env.mk el).bindings (Env.mk el').bindings →
@@ -202,7 +202,7 @@ the seed can always recover it — that is `EnvSubtype.forall₂` below. Produce
 on the other hand, must supply the accumulated form. -/
 
 /-- The loans of one binding are loans of the environment. -/
-theorem Env.loanSet_subset_of_mem_bindings {Ω : Env} {p : TypedBinder × Value}
+theorem Env.loanSet_subset_of_mem_bindings {Ω : Env} {p : Binder × Value}
     (hp : p ∈ Ω.bindings) : p.2.loanSet ⊆ Ω.loanSet := by
   intro ℓ hℓ
   simp only [Value.loanSet, List.mem_toFinset] at hℓ
@@ -339,7 +339,7 @@ theorem EnvSubtypeAux.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
     reaching position `i` keeps its source value, whose loans are already in the
     seed, so the accumulated loan set collapses back to the seed. -/
 theorem EnvSubtypeAux.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
-    ∀ (el : List EnvElem) (Λ : Finset LoanId) (i : Nat) (b : TypedBinder)
+    ∀ (el : List EnvElem) (Λ : Finset LoanId) (i : Nat) (b : Binder)
       (v out : Value),
       (Env.mk el).bindings[i]? = some (b, v) →
       Subtype D Δ Γ ∅ Λ v out →

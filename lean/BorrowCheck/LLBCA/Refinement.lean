@@ -25,7 +25,7 @@ def CheckBinding (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     v'.AllValidLifetimes Γ ∧
     v'.MutBorrowLinked D Δ Γ Ω ∧
     v'.SharedBorrowLinked D Δ Γ Ω ∧
-    (b.binder = .anon → Forgettable D Δ Γ ∅ false v') ∧
+    (b = .anon → Forgettable D Δ Γ ∅ false v') ∧
     (Ω.curFrame.bindings.length ≤ i → v'.FrozenLifetimes Γ)
 
 /-- The exact physical spine `R_Γ(v, Pi, w)` used only by current-view refinement.

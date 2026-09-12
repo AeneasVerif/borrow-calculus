@@ -27,10 +27,10 @@ theorem Env.SimInvariant.head_hiddenMutLoan_elim {Δ : TyVarCtx}
       v.HiddenShrLoan τ) :
     False := by
   have hwf : v.WellFormed D Δ Γ ∅ :=
-    hinv.core.wellFormedAndLive.bindingsWf (⟨.anon, .bot (.lit .bool)⟩, v)
+    hinv.core.wellFormedAndLive.bindingsWf (.anon, v)
       (by simp [Env.consAnonList, Env.consAnon])
   have hal : Value.AllValidLifetimes Γ v :=
-    hinv.core.wellFormedAndLive.allLive (⟨.anon, .bot (.lit .bool)⟩, v)
+    hinv.core.wellFormedAndLive.allLive (.anon, v)
       (by simp [Env.consAnonList, Env.consAnon])
   rcases hhidden with hmut | hcyc | hshr
   · exact hiddenLoan_absurd (Ω := Env.consAnonList [v] Ω) (π := ⟨0, []⟩)

@@ -14,14 +14,14 @@ quantifying over the whole environment uses; these are the equations that let
 
 @[simp] theorem Env.bindings_nil : (Env.mk []).bindings = [] := rfl
 
-@[simp] theorem Env.bindings_cons_binding (b : TypedBinder) (v : Value)
+@[simp] theorem Env.bindings_cons_binding (b : Binder) (v : Value)
     (rest : List EnvElem) :
     (Env.mk (.binding b v :: rest)).bindings = (b, v) :: (Env.mk rest).bindings := rfl
 
 @[simp] theorem Env.bindings_cons_frame (rest : List EnvElem) :
     (Env.mk (.frame :: rest)).bindings = (Env.mk rest).bindings := rfl
 
-@[simp] theorem Env.lookup_cons_succ (b : TypedBinder) (v : Value)
+@[simp] theorem Env.lookup_cons_succ (b : Binder) (v : Value)
     (rest : List EnvElem) (i : Nat) :
     (Env.mk (.binding b v :: rest)).lookup (i + 1) = (Env.mk rest).lookup i := rfl
 
@@ -30,10 +30,10 @@ quantifying over the whole environment uses; these are the equations that let
 
 @[simp] theorem Env.bindings_consAnon (v : Value) (Ω : Env) :
     (Env.consAnon v Ω).bindings =
-      (⟨.anon, .bot (.lit .bool)⟩, v) :: Ω.bindings := rfl
+      (.anon, v) :: Ω.bindings := rfl
 
-@[simp] theorem Env.bindings_pushAnon (Ω : Env) (τ : BC.Value) (v : Value) :
-    (Env.pushAnon Ω τ v).bindings = (⟨.anon, τ⟩, v) :: Ω.bindings := rfl
+@[simp] theorem Env.bindings_pushAnon (Ω : Env) (v : Value) :
+    (Env.pushAnon Ω v).bindings = (.anon, v) :: Ω.bindings := rfl
 
 @[simp] theorem Env.bindings_pushFrame (Ω : Env) :
     (Env.pushFrame Ω).bindings = Ω.bindings := rfl
@@ -41,10 +41,10 @@ quantifying over the whole environment uses; these are the equations that let
 @[simp] theorem Env.curFrame_consAnon (v : Value) (Ω : Env) :
     (Env.consAnon v Ω).curFrame = Env.consAnon v Ω.curFrame := rfl
 
-@[simp] theorem Env.curFrame_pushAnon (Ω : Env) (τ : BC.Value) (v : Value) :
-    (Env.pushAnon Ω τ v).curFrame = Env.pushAnon Ω.curFrame τ v := rfl
+@[simp] theorem Env.curFrame_pushAnon (Ω : Env) (v : Value) :
+    (Env.pushAnon Ω v).curFrame = Env.pushAnon Ω.curFrame v := rfl
 
-@[simp] theorem Env.curFrame_cons_binding (b : TypedBinder) (v : Value)
+@[simp] theorem Env.curFrame_cons_binding (b : Binder) (v : Value)
     (rest : List EnvElem) :
     (Env.mk (.binding b v :: rest)).curFrame =
       Env.mk (.binding b v :: (Env.mk rest).curFrame.elems) := rfl
@@ -54,7 +54,7 @@ quantifying over the whole environment uses; these are the equations that let
 
 @[simp] theorem Env.bindings_consAnonList (vs : List Value) (Ω : Env) :
     (Env.consAnonList vs Ω).bindings =
-      vs.map (fun v => (⟨.anon, .bot (.lit .bool)⟩, v)) ++ Ω.bindings := by
+      vs.map (fun v => (.anon, v)) ++ Ω.bindings := by
   induction vs with
   | nil => rfl
   | cons v vs ih =>
@@ -94,7 +94,7 @@ theorem Env.bindings_update_of_none : ∀ (Ω : Env) (i : Nat) (v : Value),
                   simpa [Env.update, Env.updateElems] using ih i v h
 
 /-- `Env.update` acts on `Env.bindings` exactly as `List.set` does. -/
-theorem Env.bindings_update (Ω : Env) (i : Nat) (v : Value) {b : TypedBinder}
+theorem Env.bindings_update (Ω : Env) (i : Nat) (v : Value) {b : Binder}
     {w : Value} (h : Ω.bindings[i]? = some (b, w)) :
     (Ω.update i v).bindings = Ω.bindings.set i (b, v) := by
   unfold Env.update
@@ -143,7 +143,7 @@ theorem Env.mem_bindings_of_lookup {Ω : Env} {i : Nat} {v : Value}
   exact ⟨p.1, by simpa using List.mem_of_getElem? hp⟩
 
 /-- A binding of the current frame is a binding of the whole environment. -/
-theorem Env.mem_bindings_of_mem_curFrame {Ω : Env} {p : TypedBinder × Value}
+theorem Env.mem_bindings_of_mem_curFrame {Ω : Env} {p : Binder × Value}
     (h : p ∈ Ω.curFrame.bindings) : p ∈ Ω.bindings :=
   Ω.curFrame_bindings_prefix.subset h
 
@@ -181,7 +181,7 @@ theorem Env.lookup_of_curFrame {Ω : Env} {i : Nat} {v : Value}
 /-- `Env.update` acts on the bindings of the *current frame* as `List.set` does,
     provided the position lies inside that frame. -/
 theorem Env.curFrame_bindings_update (Ω : Env) (i : Nat) (v : Value)
-    {b : TypedBinder} {w : Value} (h : Ω.curFrame.bindings[i]? = some (b, w)) :
+    {b : Binder} {w : Value} (h : Ω.curFrame.bindings[i]? = some (b, w)) :
     (Ω.update i v).curFrame.bindings = Ω.curFrame.bindings.set i (b, v) := by
   unfold Env.update
   cases Ω with
@@ -234,10 +234,10 @@ theorem Env.curFrame_bindings_getElem?_of_findVarPos {Ω : Env} {x : String}
     resolved from. The search runs in the current frame only, so a whole-environment
     `getElem?` at that position has to be brought back to the frame first. -/
 theorem Env.binder_of_findVarPos {Ω : Env} {x : String} {i : Nat}
-    {b : TypedBinder} {v : Value}
+    {b : Binder} {v : Value}
     (hfind : Ω.findVarPos x = some i)
     (hget : Ω.bindings[i]? = some (b, v)) :
-    b.binder = .named x := by
+    b = .named x := by
   have hget_c : Ω.curFrame.bindings[i]? = some (b, v) := by
     rw [Env.curFrame_bindings_getElem?_of_findVarPos hfind]
     exact hget
@@ -329,17 +329,17 @@ theorem Env.bindings_eq_curFrame_append (Ω : Env) :
 @[simp] theorem Env.outFrames_bindings_consAnon (v : Value) (Ω : Env) :
     (Env.consAnon v Ω).outFrames.bindings = Ω.outFrames.bindings := rfl
 
-@[simp] theorem Env.outFrames_bindings_pushAnon (Ω : Env) (τ : BC.Value)
+@[simp] theorem Env.outFrames_bindings_pushAnon (Ω : Env)
     (v : Value) :
-    (Env.pushAnon Ω τ v).outFrames.bindings = Ω.outFrames.bindings := rfl
+    (Env.pushAnon Ω v).outFrames.bindings = Ω.outFrames.bindings := rfl
 
 /-- Replace the *current frame* of `Ω` by the bindings `bl`, leaving every outer
     frame exactly where it is. -/
-def Env.withCurFrame (Ω : Env) (bl : List (TypedBinder × Value)) : Env :=
+def Env.withCurFrame (Ω : Env) (bl : List (Binder × Value)) : Env :=
   ⟨bl.map (fun p => EnvElem.binding p.1 p.2) ++ Ω.afterCurFrame.elems⟩
 
 @[simp] theorem Env.bindings_withCurFrame (Ω : Env)
-    (bl : List (TypedBinder × Value)) :
+    (bl : List (Binder × Value)) :
     (Ω.withCurFrame bl).bindings = bl ++ Ω.afterCurFrame.bindings := by
   show (List.filterMap _ (bl.map (fun p => EnvElem.binding p.1 p.2) ++
     Ω.afterCurFrame.elems)) = _
@@ -352,7 +352,7 @@ def Env.withCurFrame (Ω : Env) (bl : List (TypedBinder × Value)) : Env :=
       rw [ih]
 
 @[simp] theorem Env.curFrame_bindings_withCurFrame (Ω : Env)
-    (bl : List (TypedBinder × Value)) :
+    (bl : List (Binder × Value)) :
     (Ω.withCurFrame bl).curFrame.bindings = bl := by
   induction bl with
   | nil =>
@@ -367,7 +367,7 @@ def Env.withCurFrame (Ω : Env) (bl : List (TypedBinder × Value)) : Env :=
     `Env.withCurFrame` keeps `Ω.afterCurFrame.elems` verbatim, and the new
     current frame contributes no `Frame` of its own. -/
 theorem Env.afterCurFrame_withCurFrame (Ω : Env)
-    (bl : List (TypedBinder × Value)) :
+    (bl : List (Binder × Value)) :
     (Ω.withCurFrame bl).afterCurFrame = Ω.afterCurFrame := by
   induction bl with
   | nil =>
@@ -380,7 +380,7 @@ theorem Env.afterCurFrame_withCurFrame (Ω : Env)
     (`doc/Proofs/llbca.typ`, § Environments) across `Reorg-Subtype`, whose
     retargeting rewrites the current frame only. -/
 @[simp] theorem Env.outFrames_bindings_withCurFrame (Ω : Env)
-    (bl : List (TypedBinder × Value)) :
+    (bl : List (Binder × Value)) :
     (Ω.withCurFrame bl).outFrames.bindings = Ω.outFrames.bindings := by
   rw [Env.outFrames_bindings, Env.outFrames_bindings,
     Env.afterCurFrame_withCurFrame]
@@ -411,7 +411,7 @@ theorem Env.outFrames_bindings_update_of_lt (Ω : Env) (i : Nat) (v : Value)
 /-- A binding of the updated environment is either a binding of the original, or
     the freshly written value sitting at the updated position. -/
 theorem Env.mem_bindings_update :
-    ∀ (Ω : Env) (i : Nat) (v : Value) (p : TypedBinder × Value),
+    ∀ (Ω : Env) (i : Nat) (v : Value) (p : Binder × Value),
       p ∈ (Ω.update i v).bindings →
       p ∈ Ω.bindings ∨
         (p.2 = v ∧ ∃ w, (p.1, w) ∈ Ω.bindings ∧ Ω.lookup i = some w)
@@ -431,7 +431,7 @@ theorem Env.mem_bindings_update :
 
 /-- The outer-frame counterpart of `Env.mem_bindings_update`. -/
 theorem Env.mem_outFrames_bindings_update :
-    ∀ (Ω : Env) (i : Nat) (v : Value) (p : TypedBinder × Value),
+    ∀ (Ω : Env) (i : Nat) (v : Value) (p : Binder × Value),
       p ∈ (Ω.update i v).outFrames.bindings →
       p ∈ Ω.outFrames.bindings ∨
         (p.2 = v ∧ ∃ w, (p.1, w) ∈ Ω.outFrames.bindings ∧ Ω.lookup i = some w)

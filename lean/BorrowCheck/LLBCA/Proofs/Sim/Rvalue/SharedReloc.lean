@@ -1374,7 +1374,7 @@ private theorem list_split_at_shared
 private theorem BindingRetargets.reflAt {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    {b : TypedBinder} {v : Value} {π : Path}
+    {b : Binder} {v : Value} {π : Path}
     (hread : EnvRead Ω π v)
     /- `BindingRetargets` pins its well-formedness at `Α = ∅`, which
        `Env.WellFormedAndLive.wellFormed_of_envRead` cannot supply (it is
@@ -1392,7 +1392,7 @@ private theorem BindingRetargets.reflAt {Δ : TyVarCtx}
 private theorem RetargetedBindings.reflFrom {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (pre suffix : List (TypedBinder × Value))
+    (pre suffix : List (Binder × Value))
     (hbindings : Ω.bindings = pre ++ suffix)
     (Λ : Finset LoanId) :
     RetargetedBindings D Δ Γ Ω Λ suffix suffix := by
@@ -1428,9 +1428,9 @@ private theorem RetargetedBindings.reflFrom {Δ : TyVarCtx}
 theorem RetargetedBindings.updateAt {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    {i : Nat} {b : TypedBinder} {old out : Value}
+    {i : Nat} {b : Binder} {old out : Value}
     (hget : Ω.bindings[i]? = some (b, old))
-    (hforget : b.binder = .anon → Forgettable D Δ Γ ∅ false out)
+    (hforget : b = .anon → Forgettable D Δ Γ ∅ false out)
     (hsub : Subtype D Δ Γ ∅ Ω.loanSet old out)
     (halOut : Value.AllValidLifetimes Γ out)
     (hwfOut : Value.WellFormed D Δ Γ ∅ out)
@@ -1464,7 +1464,7 @@ theorem RetargetedBindings.updateAt {Δ : TyVarCtx}
         ((b, old) :: tail) ((b, out) :: tail) :=
     RetargetedBindings.cons htargetRel hsub htail
   have hprefix :
-      ∀ (before front : List (TypedBinder × Value)),
+      ∀ (before front : List (Binder × Value)),
         Ω.bindings =
           before ++ front ++ (b, old) :: tail →
         RetargetedBindings D Δ Γ Ω Ω.loanSet
@@ -1530,9 +1530,9 @@ theorem RetargetedBindings.updateAt {Δ : TyVarCtx}
 theorem RetargetedBindings.updateNamed {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    {i : Nat} {b : TypedBinder} {old out : Value} {x : String}
+    {i : Nat} {b : Binder} {old out : Value} {x : String}
     (hget : Ω.bindings[i]? = some (b, old))
-    (hb : b.binder = .named x)
+    (hb : b = .named x)
     (hsub : Subtype D Δ Γ ∅ Ω.loanSet old out)
     (halOut : Value.AllValidLifetimes Γ out)
     (hwfOut : Value.WellFormed D Δ Γ ∅ out)
@@ -1604,7 +1604,7 @@ private theorem sharedLoan_write_retargetedBindings {Δ : TyVarCtx}
               injection hlookup with hvalue
               subst value
               exact ⟨binding, rfl⟩
-          have hb : binding.binder = .named p.var :=
+          have hb : binding = .named p.var :=
             Env.binder_of_findVarPos hfind hget
           have hrootRead : EnvRead Ω ⟨i, []⟩ old :=
             EnvRead.base hlook (Read.base rfl rfl)
@@ -1698,7 +1698,7 @@ theorem sharedLoan_write_preserves {Δ : TyVarCtx}
               injection hlookup with hvalue
               subst value
               exact ⟨binding, rfl⟩
-          have hb : binding.binder = .named p.var :=
+          have hb : binding = .named p.var :=
             Env.binder_of_findVarPos hfind hget
           have hrootRead : EnvRead Ω ⟨i, []⟩ old :=
             EnvRead.base hlook (Read.base rfl rfl)
@@ -1781,7 +1781,7 @@ theorem Env.AnonDroppable.write_place_shared {Δ : TyVarCtx}
           obtain ⟨⟨b, old⟩, hget, hvalue⟩ :=
             Option.map_eq_some_iff.mp hlook
           subst hvalue
-          have hb : b.binder = .named p.var :=
+          have hb : b = .named p.var :=
             Env.binder_of_findVarPos hfind hget
           intro b' v' hmem hAnon
           apply hdrop

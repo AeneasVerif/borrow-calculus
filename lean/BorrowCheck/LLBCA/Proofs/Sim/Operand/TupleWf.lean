@@ -259,7 +259,7 @@ theorem envRead_tuple_to_stack' {vs : List Value} {r : Value}
 theorem consAnonList_bindings (held : List Value) (Ω : Env) :
     (Env.consAnonList held Ω).bindings =
       held.map (fun v =>
-        ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), v)) ++
+        ((.anon : Binder), v)) ++
         Ω.bindings := by
   induction held with
   | nil => rfl
@@ -303,7 +303,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
   have hwt : Values.WellFormed D Δ Γ ∅ vs :=
     Values.WellFormed.of_get (fun i hi => by
       apply hwf.bindingsWf
-        ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), vs[i])
+        ((.anon : Binder), vs[i])
       rw [consAnonList_bindings]
       apply List.mem_append_left
       simp only [List.mem_map]
@@ -313,7 +313,7 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
   have hal : Values.AllValidLifetimes Γ vs :=
     Values.AllValidLifetimes.of_get (fun i hi => by
       apply hwf.allLive
-        ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), vs[i])
+        ((.anon : Binder), vs[i])
       rw [consAnonList_bindings]
       apply List.mem_append_left
       simp only [List.mem_map]

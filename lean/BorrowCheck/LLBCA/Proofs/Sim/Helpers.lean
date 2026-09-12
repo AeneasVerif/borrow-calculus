@@ -413,7 +413,7 @@ private theorem PlaceEval.boxShift {Γ : LftCtx} {v : Value} {Ω : Env}
 theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω) := by
-  have hhead : (⟨.anon, .bot (.lit .bool)⟩, v) ∈
+  have hhead : (.anon, v) ∈
       (Env.consAnon v Ω).bindings := by
     simp [Env.consAnon]
   refine
@@ -600,7 +600,7 @@ private theorem placeEval_unboxShift {Γ : LftCtx} {v : Value} {Ω : Env}
 theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω) := by
-  have hhead : (⟨.anon, .bot (.lit .bool)⟩, Value.box v) ∈
+  have hhead : (.anon, Value.box v) ∈
       (Env.consAnon (.box v) Ω).bindings := by
     simp [Env.consAnon]
   refine
@@ -785,7 +785,7 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
     (hwrapWf : (Value.var name v).WellFormed D Δ Γ ∅)
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon (.var name v) Ω) := by
-  have hhead : (⟨.anon, .bot (.lit .bool)⟩, v) ∈
+  have hhead : (.anon, v) ∈
       (Env.consAnon v Ω).bindings := by
     simp [Env.consAnon]
   refine

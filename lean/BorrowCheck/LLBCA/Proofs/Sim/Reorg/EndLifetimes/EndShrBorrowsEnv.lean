@@ -664,19 +664,18 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     exact (hinv.allValid source hsource).endHardShrBorrows
   /- Ending the hard shared borrows is a pointwise transformation of the
      values that preserves `all_valid_lifetimes` at *any* context, in
-     particular at the frozen one; binder types are untouched. -/
+     particular at the frozen one; bare binder tags are untouched. -/
   have hfrozenOut :
       Env.OuterFramesFrozen Γ (Ω.endHardShrBorrows (Γ.killSet Alpha)) := by
     intro p hp
     rw [Env.outFrames_bindings_endHardShrBorrows] at hp
     obtain ⟨q, hq, hpq⟩ := List.mem_map.mp hp
     subst hpq
-    exact ⟨Value.AllValidLifetimes.endHardShrBorrows
-      (hinv.outerFrozen q hq).1, (hinv.outerFrozen q hq).2⟩
+    exact Value.AllValidLifetimes.endHardShrBorrows (hinv.outerFrozen q hq)
   have hendable :
       Endable D Δ Γ Alpha
         (Ω.endHardShrBorrows (Γ.killSet Alpha)) := by
-    intro x τ v hp
+    intro x v hp
     rw [Env.curFrame_bindings_endHardShrBorrows] at hp
     obtain ⟨⟨b₀, v₀⟩, hsource, hpq⟩ := List.mem_map.mp hp
     injection hpq with hbinder hvalue
@@ -699,7 +698,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     subst v
     have hsourceDrop :=
       hinv.anonDroppable hsource
-        hb
+        hbinder.symm
     have hsourceWf :=
       hinv.wellFormed.bindingsWf
         (sourceBinder, sourceValue) hsource

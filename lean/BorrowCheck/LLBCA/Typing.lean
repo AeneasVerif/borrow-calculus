@@ -80,15 +80,15 @@ def Value.FrozenLifetimes (Γ : BC.LftCtx) (v : Value) : Prop :=
   Value.AllValidLifetimes Γ.frozenOnly v
 
 /-- **Invariant (outer frames are frozen).** Under the ambient lifetime context
-    `Γ`, every value bound outside the current frame, and every BC type
-    annotating such a binding, has frozen lifetimes.
+    `Γ`, every value bound outside the current frame has frozen lifetimes.
+    Bottom layout annotations retain the exemption of `Value.FrozenLifetimes`.
 
     A lifetime the caller still relies on must, from the callee's point of view,
     outlive the callee's body — which is exactly what `Γ.frozen` means. See
     `doc/Proofs/llbca.typ` (§ Environments). -/
 def Env.OuterFramesFrozen (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.outFrames.bindings,
-    Value.FrozenLifetimes Γ p.2 ∧ BC.Value.FrozenLifetimes Γ p.1.ty
+    Value.FrozenLifetimes Γ p.2
 
 /-! ### DocGen annotations -/
 

@@ -9,6 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Monotonicity
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.BC.Proofs.Path
 public import BorrowCheck.BC.Proofs.SubstDecl
+public import BorrowCheck.LLBCA.Proofs.Sim.FrozenForgetTransport
 
 @[expose] public section
 
@@ -199,11 +200,11 @@ private theorem Value.toBC_substLifetimes
   (ToBC.total (v := v) hv |>.substLifetimes σ).toBC_eq
 
 private theorem bindingsToBC_substLifetimes
-    (σ : Lifetime → Lifetime) (bindings : List (TypedBinder × Value))
+    (σ : Lifetime → Lifetime) (bindings : List (Binder × Value))
     (hbindings : ∀ p ∈ bindings, p.2.ConsIndexed) :
     bindingsToBC
         (bindings.map (fun (b, v) =>
-          (substTypedBinderLifetimes σ b, v.substLifetimes σ))) =
+          (b, v.substLifetimes σ))) =
       (bindingsToBC bindings).map
         (fun (x, τ) => (x, τ.substLifetimes σ)) := by
   induction bindings with
@@ -214,13 +215,12 @@ private theorem bindingsToBC_substLifetimes
       have htail : ∀ q ∈ bindings, q.2.ConsIndexed :=
         fun q hq => hbindings q (List.mem_cons_of_mem _ hq)
       have ihTail := ih htail
-      obtain ⟨binder, ty⟩ := b
-      cases binder with
+      cases b with
       | anon =>
-          simpa [bindingsToBC, substTypedBinderLifetimes,
+          simpa [bindingsToBC,
             Value.toBC_substLifetimes σ v hhead] using ihTail
       | named x =>
-          simpa [bindingsToBC, substTypedBinderLifetimes,
+          simpa [bindingsToBC,
             Value.toBC_substLifetimes σ v hhead] using
             congrArg (List.cons (x,
               BC.Value.substLifetimes σ v.toBC)) ihTail
@@ -229,7 +229,7 @@ private theorem Env.bindings_substLifetimes
     (σ : Lifetime → Lifetime) (Ω : Env) :
     (Ω.substLifetimes σ).bindings =
       Ω.bindings.map (fun (b, v) =>
-        (substTypedBinderLifetimes σ b, v.substLifetimes σ)) := by
+        (b, v.substLifetimes σ)) := by
   cases Ω with
   | mk elems =>
       induction elems with
@@ -243,7 +243,7 @@ private theorem Env.outFrames_bindings_substLifetimes
     (σ : Lifetime → Lifetime) (Ω : Env) :
     (Ω.substLifetimes σ).outFrames.bindings =
       Ω.outFrames.bindings.map (fun (b, v) =>
-        (substTypedBinderLifetimes σ b, v.substLifetimes σ)) := by
+        (b, v.substLifetimes σ)) := by
   cases Ω with
   | mk elems =>
       induction elems with
@@ -259,7 +259,7 @@ private theorem Env.curFrame_bindings_substLifetimes
     (σ : Lifetime → Lifetime) (Ω : Env) :
     (Ω.substLifetimes σ).curFrame.bindings =
       Ω.curFrame.bindings.map (fun (b, v) =>
-        (substTypedBinderLifetimes σ b, v.substLifetimes σ)) := by
+        (b, v.substLifetimes σ)) := by
   cases Ω with
   | mk elems =>
       induction elems with
@@ -457,6 +457,11 @@ private theorem BC.Value.WellFormed.substLifetimes {Δ : BC.TyVarCtx}
             · exact listKey υs hυs (by
                 simp only [BC.Value.cons.sizeOf_spec] at hsize; omega)
   exact key (sizeOf τ + 1) h (Nat.lt_succ_self _)
+
+theorem BC.Value.WellFormed.renameLifetimes {Δ : BC.TyVarCtx}
+    (σ : Lifetime → Lifetime) {τ : BC.Value} (h : BC.Value.WellFormed D Δ τ) :
+    BC.Value.WellFormed D Δ (τ.substLifetimes σ) :=
+  BC.Value.WellFormed.substLifetimes σ h
 
 private theorem BC.SharedSubtype.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime)
@@ -3724,8 +3729,7 @@ private theorem Env.AnonDroppable.substLifetimes {Δ : TyVarCtx}
   subst b
   subst v
   simpa using (Forgettable.substLifetimes σ
-    (inside := false) (h hq (by
-      simpa [substTypedBinderLifetimes] using hb)))
+    (inside := false) (h hq hbinder))
 
 private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
@@ -3778,6 +3782,70 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} 
   · intro p hp
     exact Value.AllValidLifetimes.monoLive hlive
       (h.allLive p hp)
+private theorem allFrozen_freeze {Γ : BC.LftCtx} {τ : BC.Value}
+    (h : τ.AllFrozen Γ) : τ.AllFrozen Γ.freeze := by
+  have hop : ∀ α, BC.LftFrozenOpt Γ α → BC.LftFrozenOpt Γ.freeze α := by
+    intro α ha
+    cases α with
+    | none => exact ha
+    | some α => exact Finset.mem_union_right _ ha
+  induction τ using BC.Value.induct with
+  | lit l => simp only [BC.Value.AllFrozen]
+  | var a => simp only [BC.Value.AllFrozen]
+  | bot τ ih => simp only [BC.Value.AllFrozen]
+  | tuple τs ih =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact fun τ ht => ih τ ht (h τ ht)
+  | mutBorrow α τ_p τ_c ihp ihc =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨hop α h.1, ihp h.2.1, ihc h.2.2⟩
+  | shrBorrow α τ ih =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨hop α h.1, ih h.2⟩
+  | mutLoan α τ ih =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨hop α h.1, ih h.2⟩
+  | shrLoan α τ ih =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨hop α h.1, ih h.2⟩
+  | box τ ih =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ih h
+  | adt T αs τs ih =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨fun α ha => hop α (h.1 α ha), fun τ ht => ih τ ht (h.2 τ ht)⟩
+  | cons T n αs τs υs iht ihv =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨fun α ha => hop α (h.1 α ha),
+        fun τ ht => iht τ ht (h.2.1 τ ht), fun v hv => ihv v hv (h.2.2 v hv)⟩
+
+/-- Freezing transports the complete strict environment invariant, including
+    the concretization's frozen-context forget constraints. It imposes no
+    droppability requirement on held argument values. -/
+theorem Env.WellFormedAndLive.freeze {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) :
+    Env.WellFormedAndLive D Δ Γ.freeze Ω := by
+  have hΓ : BC.Ctx.Le Γ Γ.freeze :=
+    ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+  have hfr : Γ.frozen ⊆ Γ.freeze.frozen :=
+    fun _ ha => Finset.mem_union_right _ ha
+  have hle : Γ.Le Γ.freeze := ⟨fun _ ha => ha, hfr, fun _ _ ha => hΓ.lftLe ha⟩
+  have hdead : ∀ α, BC.LftDead Γ.freeze α → BC.LftDead Γ α := by
+    intro α hd
+    cases hd with
+    | mem hn => exact .mem hn
+    | empty => exact .empty
+  have hforget : ∀ {name : String} {inside : Bool},
+      TyVarForget Δ name inside →
+      ∃ τ, Δ.types name = some τ ∧
+        BC.Forgettable D BC.TyVarCtx.empty Γ.freeze.frozenOnly ∅ inside τ := by
+    intro name inside hf
+    obtain ⟨τ, ht, hforget⟩ := h.tyVarsWf.forget hf
+    exact ⟨τ, ht, FrozenForget.forget_frozenOnly_mono h.declsWf hle
+      (h.tyVarsWf.typesWf ht) (h.tyVarsWf.frozen ht) hforget⟩
+  exact h.mono hΓ hfr hdead (fun _ ha => ha)
+    (fun ht => allFrozen_freeze (h.tyVarsWf.frozen ht)) hforget
+
 theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
     (hfrozen : Γ.frozen ⊆ Γ'.frozen)
@@ -3853,8 +3921,7 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     rw [Env.outFrames_bindings_substLifetimes] at hp
     obtain ⟨q, hq, hpq⟩ := List.mem_map.mp hp
     subst hpq
-    exact ⟨Value.AllValidLifetimes.substLive hlive (hinv.core.outerFrozen q hq).1,
-      BC.Value.AllValidLifetimes.substLive hlive (hinv.core.outerFrozen q hq).2⟩
+    exact Value.AllValidLifetimes.substLive hlive (hinv.core.outerFrozen q hq)
   rw [← BC.LftCtx.substLifetimesTight_eq hcompat hfrozenLive]
   exact ⟨⟨Env.WellFormedAndLive.substLifetimes
       σ hcompat hfixes hinv.core.wellFormedAndLive,
@@ -3862,6 +3929,63 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     hfrozen⟩,
     Env.ClosedCycles.substLifetimes σ hinv.closedCycles⟩
 
+
+theorem Value.toBC_renameLifetimes (σ : Lifetime → Lifetime) (v : Value)
+    (hv : v.ConsIndexed) :
+    (v.substLifetimes σ).toBC = v.toBC.substLifetimes σ :=
+  Value.toBC_substLifetimes σ v hv
+
+theorem Value.AllValidLifetimes.renameLive
+    {σ : Lifetime → Lifetime} {Γ Γ' : BC.LftCtx} {v : Value}
+    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' (σ α))
+    (h : Value.AllValidLifetimes Γ v) :
+    Value.AllValidLifetimes Γ' (v.substLifetimes σ) :=
+  Value.AllValidLifetimes.substLive hlive h
+
+theorem Value.Frozen.renameFixed
+    {Γ : BC.LftCtx} {σ : Lifetime → Lifetime} {v : Value}
+    (hfixed : ∀ α ∈ Γ.frozen, σ α = α) (hfrozen : v.Frozen Γ) :
+    (v.substLifetimes σ).Frozen Γ :=
+  Value.Frozen.substLifetimes hfixed hfrozen
+
+/-- Original-context provenance follows the actual inverse read and the
+functional image of its payload; it does not rely on ambient WF after rename. -/
+theorem Value.renameLifetimes_var_frozen
+    {Γ₀ : BC.LftCtx} {σ : Lifetime → Lifetime} {v : Value}
+    (hfixed : ∀ α ∈ Γ₀.frozen, σ α = α)
+    (hvars : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ₀) :
+    ∀ {P name w}, Read (v.substLifetimes σ) P (.var name w) → w.Frozen Γ₀ := by
+  intro P name w hr
+  obtain ⟨root, hroot, he⟩ := Read.substLifetimes_inv σ P hr
+  cases root with
+  | var name' payload =>
+      simp only [Value.substLifetimes, Value.var.injEq] at he
+      obtain ⟨rfl, rfl⟩ := he
+      exact Value.Frozen.substLifetimes hfixed (hvars hroot)
+  | lit l => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | tuple vs => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | mutLoan vis ℓ α₀ α τf τs => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | mutBorrow ℓ α₀ α τp v => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | deadMutBorrow α τp τc v =>
+      cases v with
+      | none => simp only [Value.substLifetimes, reduceCtorEq] at he
+      | some v => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | cyclicMutLoan vis ℓ α τf τs => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | cyclicMutBorrow ℓ β τp τc v => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | virtualMutLoan α₀ α v τf τs => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | fakeMutLoan α v => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | shrLoan vis ℓ α v => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | shrBorrow ℓ Q α₀ τ₀ α τ => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | deadShrBorrow α τ v =>
+      cases v with
+      | none => simp only [Value.substLifetimes, reduceCtorEq] at he
+      | some v => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | box v => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | adt T n cons αs τs vs => simp only [Value.substLifetimes, reduceCtorEq] at he
+  | bot v τ =>
+      cases v with
+      | none => simp only [Value.substLifetimes, reduceCtorEq] at he
+      | some v => simp only [Value.substLifetimes, reduceCtorEq] at he
 
 end BorrowCheck.LLBCA
 

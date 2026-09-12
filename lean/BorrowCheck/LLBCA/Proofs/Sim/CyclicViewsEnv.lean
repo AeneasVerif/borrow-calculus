@@ -8,14 +8,14 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
 
 namespace BorrowCheck.LLBCA
 
-/-- Structural cyclic changes at fixed binding positions and typed binders. -/
+/-- Structural cyclic changes at fixed binding positions and bare binders. -/
 def Env.CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ_s : BC.LftCtx)
     (Ω Ω' : Env) : Prop :=
-  ∀ i : Nat, Option.Rel (fun x y : TypedBinder × Value =>
+  ∀ i : Nat, Option.Rel (fun x y : Binder × Value =>
     x.1 = y.1 ∧ LLBCA.CyclicRepr D Δ Γ_s x.2 y.2) Ω.bindings[i]? Ω'.bindings[i]?
 
 theorem Env.CyclicRepr.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
-    {Ω : Env} {i : Nat} {b : TypedBinder} {v w : Value}
+    {Ω : Env} {i : Nat} {b : Binder} {v w : Value}
     (hget : Ω.bindings[i]? = some (b, v)) (h : LLBCA.CyclicRepr D Δ Γ_s v w) :
     Env.CyclicRepr D Δ Γ_s Ω (Ω.update i w) := by
   intro j

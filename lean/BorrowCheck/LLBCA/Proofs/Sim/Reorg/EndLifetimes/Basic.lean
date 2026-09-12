@@ -73,14 +73,14 @@ be given back or modified while `Α` is ended. -/
 /-- A binding position that is *not* in the current frame holds a value all of
     whose lifetimes are `∅` or frozen. -/
 theorem Env.frozenLifetimes_of_not_curFrame {Γ : BC.LftCtx} {Ω : Env}
-    {i : Nat} {b : TypedBinder} {v : Value}
+    {i : Nat} {b : Binder} {v : Value}
     (hfrozen : Env.OuterFramesFrozen Γ Ω)
     (hget : Ω.bindings[i]? = some (b, v))
     (hout : ¬ i < Ω.curFrame.bindings.length) :
     Value.FrozenLifetimes Γ v := by
   rw [Ω.bindings_eq_curFrame_append,
     List.getElem?_append_right (by omega)] at hget
-  refine (hfrozen (b, v) ?_).1
+  refine hfrozen (b, v) ?_
   rw [Ω.outFrames_bindings]
   exact List.mem_of_getElem? hget
 

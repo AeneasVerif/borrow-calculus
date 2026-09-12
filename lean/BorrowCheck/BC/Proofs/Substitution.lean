@@ -441,6 +441,15 @@ structure SubstOk (D : DeclCtx) (Δ Δ_d : TyVarCtx) (T_d : TypeDecl)
   var : ∀ (a : String) (b : Bool), TyVarForget Δ_d a b →
     Forgettable D Δ Γ ∅ b ((T_d.tyArg ρs a).getD (.var a))
 
+/-- Public access to the declaration-substitution induction, retaining the
+original private theorem and its callers. -/
+theorem SharedSubtype.substituteDecl {D : DeclCtx} {Δ_d Δ : TyVarCtx} {T_d : TypeDecl}
+    {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}
+    {v₀ v₁ : Value} (hD : D.WellFormed) (h : SharedSubtype D Δ_d Γ_d v₀ v₁)
+    (hΓ : LftSubstOk T_d αs Γ_d Γ) (h₀ : v₀.ArityOk D) (h₁ : v₁.ArityOk D) :
+    SharedSubtype D Δ Γ (v₀.substDecl T_d αs ρs) (v₁.substDecl T_d αs ρs) :=
+  SharedSubtype.substDecl hD h Δ Γ hΓ h₀ h₁
+
 /-- Killing a lifetime on both sides preserves the simulation. -/
 private theorem SubstOk.kill {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}

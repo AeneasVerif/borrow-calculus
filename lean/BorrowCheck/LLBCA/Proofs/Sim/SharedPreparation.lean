@@ -96,7 +96,7 @@ theorem Env.InitialViews.trans
 
 theorem Env.InitialViews.update_both
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {i : Nat} {b b' : TypedBinder} {old old' v w : Value}
+    {i : Nat} {b b' : Binder} {old old' v w : Value}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hget : Ω.bindings[i]? = some (b, old))
     (hget' : Ω'.bindings[i]? = some (b', old'))

@@ -234,8 +234,7 @@ def Env.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx)
   Ω.frames = Ω'.frames ∧
   List.Forall₂
     (fun p p' =>
-      p.1.binder = p'.1.binder ∧
-      BC.Value.EndLifetimes D Γ p.1.ty p'.1.ty ∧
+      p.1 = p'.1 ∧
       Value.EndLifetimes D Γ p.2 p'.2)
     Ω.bindings Ω'.bindings
 
@@ -290,16 +289,11 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
   | .bot (some v) τ =>
       .bot (some (v.substLifetimes σ)) (τ.substLifetimes σ)
 
-def substTypedBinderLifetimes
-    (σ : Lifetime → Lifetime) (b : TypedBinder) : TypedBinder :=
-  { binder := b.binder
-    ty := b.ty.substLifetimes σ }
-
 @[typst "lsubst" [true, true] false]
 def Env.substLifetimes (σ : Lifetime → Lifetime) (Ω : Env) : Env :=
   { elems := Ω.elems.map (fun e =>
       match e with
-      | .binding b v => .binding (substTypedBinderLifetimes σ b) (v.substLifetimes σ)
+      | .binding b v => .binding b (v.substLifetimes σ)
       | .frame => .frame) }
 
 def RetargetFixedLft (Γ : LftCtx) (α_s α γ : Lifetime) : Prop :=
@@ -406,8 +400,8 @@ abbrev Values.Endable
 def Endable
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
-  ∀ {x : String} {τ : BC.Value} {v : Value},
-    (⟨.named x, τ⟩, v) ∈ Ω.curFrame.bindings → v.Endable D Δ Γ Alpha
+  ∀ {x : String} {v : Value},
+    (.named x, v) ∈ Ω.curFrame.bindings → v.Endable D Δ Γ Alpha
 
 @[rules "LLBCα rules for ending individual loans and borrows (without reflexivity and transitivity)", "ReorgEnd",
   typst "jreorgend" [true, true, true, true, true]]

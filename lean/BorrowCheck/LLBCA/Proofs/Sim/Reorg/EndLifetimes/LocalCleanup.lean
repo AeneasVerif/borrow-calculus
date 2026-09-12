@@ -178,15 +178,15 @@ theorem Value.simpleEndRun
   subst Ω'
   have hvValid : v'.AllValidLifetimes Γ := by
     exact hvalid'
-      (⟨.anon, .bot (.lit .bool)⟩, v')
+      (.anon, v')
       (by simp [singletonEnv, Env.consAnon])
   have hvHard : v'.NoHardPendingIn (Γ.killSet Alpha) := by
     exact hhard'
-      (⟨.anon, .bot (.lit .bool)⟩, v')
+      (.anon, v')
       (by simp [singletonEnv, Env.consAnon])
   have hvNone : v'.noLifetimeFor (Γ.killSet Alpha) := by
     exact hnone
-      (⟨.anon, .bot (.lit .bool)⟩, v')
+      (.anon, v')
       (by simp [singletonEnv, Env.consAnon])
   exact ⟨v', hvalueSteps, hvValid, hvHard, hvNone⟩
 

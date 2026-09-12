@@ -182,7 +182,7 @@ theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
       have houtget : Ω.outFrames.bindings[i - Ω.curFrame.bindings.length]? = some (b, v) := by
         rw [Env.outFrames_bindings]
         rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
-      have hf := (hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)).1
+      have hf := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
       exact v.cyclicSnapshot_allValid hidden hf (Value.snapshot_lives_of_partners hv hf hp)
   exact .cyclic hlook hr hcheck (v.cyclicSnapshot_pairs hidden hΩ.declsWf hv hb hp hw)
     (.base hlook (.base rfl rfl) rfl)

@@ -8,14 +8,14 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
 
 namespace BorrowCheck.LLBCA
 
-/-- Binding positions and typed binders are fixed while initial views decrease. -/
+/-- Binding positions and bare binders are fixed while initial views decrease. -/
 def Env.InitialViews (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop :=
-  ∀ i : Nat, Option.Rel (fun x y : TypedBinder × Value =>
+  ∀ i : Nat, Option.Rel (fun x y : Binder × Value =>
     x.1 = y.1 ∧ LLBCA.InitialViews D Δ Γ x.2 y.2) Ω.bindings[i]? Ω'.bindings[i]?
 
 theorem Env.InitialViews.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {i : Nat} {b : TypedBinder} {v w : Value}
+    {Ω : Env} {i : Nat} {b : Binder} {v w : Value}
     (hget : Ω.bindings[i]? = some (b, v)) (h : LLBCA.InitialViews D Δ Γ v w) :
     Env.InitialViews D Δ Γ Ω (Ω.update i w) := by
   intro j

@@ -417,8 +417,8 @@ private theorem Write.cmbCount_balance
       omega
 
 private theorem cmbCountSum_set_balance :
-    ∀ {bindings : List (TypedBinder × Value)}
-      {i : Nat} {b : TypedBinder} {old new : Value},
+    ∀ {bindings : List (Binder × Value)}
+      {i : Nat} {b : Binder} {old new : Value},
       bindings[i]? = some (b, old) →
       ((bindings.set i (b, new)).map fun p => p.2.cmbCount).sum +
           old.cmbCount =

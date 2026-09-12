@@ -39,9 +39,9 @@ private def outer : Value :=
   .shrBorrow ⟨1⟩ [] ⟨"a"⟩ outerType (some ⟨"a"⟩) outerType
 private def leaf : Value := .adt "T" (some 1) false [some ⟨"a"⟩] [] []
 private def Ω : Env :=
-  ⟨[.binding ⟨.named "cycle", .tuple []⟩ cycle,
-    .binding ⟨.named "borrow", .tuple []⟩ outer,
-    .binding ⟨.named "leaf", .tuple []⟩ (.shrLoan true ⟨2⟩ (some ⟨"a"⟩) leaf)]⟩
+  ⟨[.binding (.named "cycle") cycle,
+    .binding (.named "borrow") outer,
+    .binding (.named "leaf") (.shrLoan true ⟨2⟩ (some ⟨"a"⟩) leaf)]⟩
 private def targetField : BC.Value :=
   .cons "T" 0 [some ⟨"a"⟩] [] [.box δ, .shrBorrow (some ⟨"a"⟩) ρ]
 private def targetType : BC.Value :=
@@ -859,9 +859,9 @@ private theorem RootChange.borrow {Λ : Finset LoanId} {v w : Value}
 
 private def StableEnv (Ω' : Env) : Prop :=
   ∃ v₀ v₁ v₂,
-    Ω' = ⟨[.binding ⟨.named "cycle", .tuple []⟩ v₀,
-      .binding ⟨.named "borrow", .tuple []⟩ v₁,
-      .binding ⟨.named "leaf", .tuple []⟩ v₂]⟩ ∧
+    Ω' = ⟨[.binding (.named "cycle") v₀,
+      .binding (.named "borrow") v₁,
+      .binding (.named "leaf") v₂]⟩ ∧
     StableCycle v₀ ∧ StableBorrow v₁
 
 private theorem stable_initial : StableEnv Ω := by
@@ -1015,7 +1015,7 @@ private theorem no_refinement {Ω' : Env}
   have hwf := hinv'.core.wellFormedAndLive.toWellFormed
   rw [Env.consAnonList_nil] at hwf
   obtain ⟨v₀, v₁, v₂, henv, hcycle, hborrow⟩ := hs
-  have hv₁wf := hwf.bindingsWf (⟨.named "borrow", .tuple []⟩, v₁)
+  have hv₁wf := hwf.bindingsWf (.named "borrow", v₁)
     (by rw [henv]; simp [Env.bindings])
   have heq : v₁.toBC = .shrBorrow (some ⟨"a"⟩) targetType := by
     have heq := congrArg (fun env : BC.Env => env.lookup 1) hto
@@ -1435,9 +1435,9 @@ private def repairCycle (q t : Bool) : Value :=
 private def repairOuter (ri rc : Bool) : Value :=
   .shrBorrow ⟨1⟩ [] ⟨"a"⟩ (repairOuterType ri) (some ⟨"a"⟩) (repairOuterType rc)
 private def repairEnv (q t ri rc : Bool) : Env :=
-  ⟨[.binding ⟨.named "cycle", .tuple []⟩ (repairCycle q t),
-    .binding ⟨.named "borrow", .tuple []⟩ (repairOuter ri rc),
-    .binding ⟨.named "leaf", .tuple []⟩ (.shrLoan true ⟨2⟩ (some ⟨"a"⟩) leaf)]⟩
+  ⟨[.binding (.named "cycle") (repairCycle q t),
+    .binding (.named "borrow") (repairOuter ri rc),
+    .binding (.named "leaf") (.shrLoan true ⟨2⟩ (some ⟨"a"⟩) leaf)]⟩
 
 private theorem ρ_folds (Α : BC.LftSet) :
     BC.Subtype D TyVarCtx.empty.toBC Γ Α ρ δ :=
@@ -1804,7 +1804,7 @@ private theorem repair_outer_live (ri rc : Bool) : (repairOuter ri rc).AllValidL
   exact ⟨repair_level_live ri, repair_level_live rc⟩
 
 private theorem repair_cycle_check {Ω_s : Env} {v_s : Value} (q t : Bool)
-    (hget : Ω_s.bindings[0]? = some (⟨.named "cycle", .tuple []⟩, v_s))
+    (hget : Ω_s.bindings[0]? = some (.named "cycle", v_s))
     (hleaf : EnvRead Ω_s ⟨2, []⟩ (.shrLoan true ⟨2⟩ (some ⟨"a"⟩) leaf))
     (hframe : 0 < Ω_s.curFrame.bindings.length) :
     CheckBinding D TyVarCtx.empty Γ Ω_s 0 (repairCycle q t) := by
@@ -2075,7 +2075,7 @@ private theorem repair_outer_check {q t ri_old rc_old ri rc : Bool}
     (hr : BC.SharedSubtype D TyVarCtx.empty.toBC Γ (repairLevel ri) (repairLevel rc)) :
     CheckBinding D TyVarCtx.empty Γ (repairEnv q t ri_old rc_old) 1
       (repairOuter ri rc) := by
-  refine ⟨⟨.named "borrow", .tuple []⟩, repairOuter ri_old rc_old, rfl,
+  refine ⟨.named "borrow", repairOuter ri_old rc_old, rfl,
     repair_outer_local hr, repair_outer_live ri rc, ?_, ?_, by simp,
     by simp [repairEnv, Env.curFrame, Env.bindings]⟩
   · intro P ℓ α₀ α τp w hread

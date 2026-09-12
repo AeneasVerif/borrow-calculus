@@ -1,0 +1,185 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.BodyReorgTransport
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA.Call
+
+theorem substEnv_lookup (σ : BC.Subst) (Ω : BC.Env) (i : Nat) :
+    (substEnv σ Ω).lookup i = (Ω.lookup i).map (BC.Value.subst σ) := by
+  simp only [substEnv, BC.Env.lookup, List.getElem?_map, Option.map_map, Function.comp_def]
+
+theorem substEnv_findVarPos (σ : BC.Subst) (Ω : BC.Env) (x : String) :
+    (substEnv σ Ω).findVarPos x = Ω.findVarPos x := by
+  simp only [substEnv, BC.Env.findVarPos, List.findIdx?_map, Function.comp_def]
+
+theorem substEnv_update (σ : BC.Subst) (Ω : BC.Env) (i : Nat) (τ : BC.Value) :
+    substEnv σ (Ω.update i τ) = (substEnv σ Ω).update i (τ.subst σ) := by
+  cases h : Ω.bindings[i]? with
+  | none => simp [substEnv, BC.Env.update, List.getElem?_map, h]
+  | some p =>
+      obtain ⟨x, υ⟩ := p
+      simp [substEnv, BC.Env.update, List.getElem?_map, h, List.map_set]
+
+theorem read_subst {σ : BC.Subst} {τ τ' : BC.Value} {Pi : BC.PathElems}
+    (h : BC.Read τ Pi τ') : BC.Read (τ.subst σ) Pi (τ'.subst σ) := by
+  induction h with
+  | base hp he => subst hp; subst he; exact .base rfl rfl
+  | derefBox hv hp hs ih =>
+      subst hv; subst hp
+      simp only [BC.Value.subst]
+      exact .derefBox rfl rfl ih
+  | derefMutBorrow hv hp hs ih =>
+      subst hv; subst hp
+      simp only [BC.Value.subst]
+      exact .derefMutBorrow rfl rfl ih
+  | derefShrBorrow hv hp hs ih =>
+      subst hv; subst hp
+      simp only [BC.Value.subst]
+      exact .derefShrBorrow rfl rfl ih
+  | mutLoan hv hp hs ih =>
+      subst hv; subst hp
+      simp only [BC.Value.subst]
+      exact .mutLoan rfl rfl ih
+  | shrLoan hv hp hs ih =>
+      subst hv; subst hp
+      simp only [BC.Value.subst]
+      exact .shrLoan rfl rfl ih
+  | fieldTuple hv hg hp hs ih =>
+      subst hv; subst hp
+      simp only [BC.Value.subst]
+      exact .fieldTuple rfl (by simp only [List.getElem?_map, hg, Option.map_some]) rfl ih
+  | fieldCons hv hg hp hs ih =>
+      subst hv; subst hp
+      simp only [BC.Value.subst]
+      exact .fieldCons rfl (by simp only [List.getElem?_map, hg, Option.map_some]) rfl ih
+
+theorem write_subst {σ : BC.Subst} {τ τ_n τ' : BC.Value} {Pi : BC.PathElems}
+    (h : BC.Write τ Pi τ_n τ') :
+    BC.Write (τ.subst σ) Pi (τ_n.subst σ) (τ'.subst σ) := by
+  induction h with
+  | base hp he => subst hp; subst he; exact .base rfl rfl
+  | derefBox hv hp ho hs ih =>
+      subst hv; subst hp; subst ho
+      simp only [BC.Value.subst]
+      exact .derefBox rfl rfl rfl ih
+  | derefMutBorrow hv hp ho hs ih =>
+      subst hv; subst hp; subst ho
+      simp only [BC.Value.subst]
+      exact .derefMutBorrow rfl rfl rfl ih
+  | derefShrBorrow hv hp ho hs ih =>
+      subst hv; subst hp; subst ho
+      simp only [BC.Value.subst]
+      exact .derefShrBorrow rfl rfl rfl ih
+  | mutLoan hv hp ho hs ih =>
+      subst hv; subst hp; subst ho
+      simp only [BC.Value.subst]
+      exact .mutLoan rfl rfl rfl ih
+  | shrLoan hv hp ho hs ih =>
+      subst hv; subst hp; subst ho
+      simp only [BC.Value.subst]
+      exact .shrLoan rfl rfl rfl ih
+  | fieldTuple hv hg hp ho hs ih =>
+      subst hv; subst hp; subst ho
+      simp only [BC.Value.subst, List.map_set]
+      exact .fieldTuple rfl (by simp only [List.getElem?_map, hg, Option.map_some]) rfl rfl ih
+  | fieldCons hv hg hp ho hs ih =>
+      subst hv; subst hp; subst ho
+      simp only [BC.Value.subst, List.map_set]
+      exact .fieldCons rfl (by simp only [List.getElem?_map, hg, Option.map_some]) rfl rfl ih
+
+theorem envRead_subst {σ : BC.Subst} {Ω : BC.Env} {π : BC.Path} {τ : BC.Value}
+    (h : BC.EnvRead Ω π τ) : BC.EnvRead (substEnv σ Ω) π (τ.subst σ) := by
+  cases h with
+  | base hl hr =>
+      refine .base ?_ (read_subst hr)
+      rw [substEnv_lookup, hl]
+      rfl
+
+theorem envWrite_subst {σ : BC.Subst} {Ω Ω' : BC.Env} {π : BC.Path} {τ : BC.Value}
+    (h : BC.EnvWrite Ω π τ Ω') :
+    BC.EnvWrite (substEnv σ Ω) π (τ.subst σ) (substEnv σ Ω') := by
+  cases h with
+  | base hl hw he =>
+      refine .base ?_ (write_subst hw) ?_
+      · rw [substEnv_lookup, hl]
+        rfl
+      · rw [he, substEnv_update]
+
+def substCapa (σ : BC.Subst) : BC.Capa → BC.Capa
+  | .mut => .mut
+  | .immut => .immut
+  | .noShrDeref => .noShrDeref
+  | .deref α => .deref (σ.applyLft α)
+
+private theorem substCapa_ne_mut {σ : BC.Subst} {k : BC.Capa} (hk : k ≠ .mut) :
+    substCapa σ k ≠ .mut := by
+  cases k with
+  | «mut» => exact (hk rfl).elim
+  | immut => simp [substCapa]
+  | noShrDeref => simp [substCapa]
+  | deref α => simp [substCapa]
+
+theorem access_subst {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
+    {τ τ' : BC.Value} {P : List BC.Proj} {k : BC.Capa} {Pi : BC.PathElems}
+    (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
+    (h : BC.Access Ξ τ P k τ' Pi) :
+    BC.Access Γ (τ.subst σ) P (substCapa σ k) (τ'.subst σ) Pi := by
+  have hL : σ.lft = σ.applyLft := by rfl
+  induction h with
+  | base hp he hPi =>
+      subst hp; subst he; subst hPi
+      exact .base rfl rfl rfl
+  | derefBox hv hp hPi hs ih =>
+      subst hv; subst hp; subst hPi
+      simp only [BC.Value.subst]
+      exact .derefBox rfl rfl rfl ih
+  | derefMutBorrow hv hp hPi hk hs ih =>
+      subst hv; subst hp; subst hPi
+      simp only [BC.Value.subst, Option.map_some, hL]
+      refine .derefMutBorrow rfl rfl rfl ?_ ih
+      rcases hk with rfl | rfl | rfl | ⟨β, rfl, hβ⟩
+      · exact Or.inl rfl
+      · exact Or.inr (Or.inl rfl)
+      · exact Or.inr (Or.inr (Or.inl rfl))
+      · exact Or.inr (Or.inr (Or.inr ⟨σ.applyLft β, rfl, hm.le hβ⟩))
+  | derefSharedBorrow hv hp hPi hk hs ih =>
+      subst hv; subst hp; subst hPi
+      simp only [BC.Value.subst, Option.map_some, hL]
+      refine .derefSharedBorrow rfl rfl rfl ?_ ih
+      rcases hk with rfl | ⟨β, rfl, hβ⟩
+      · exact Or.inl rfl
+      · exact Or.inr ⟨σ.applyLft β, rfl, hm.le hβ⟩
+  | enterMutableLoan hv hd hp hPi hs ih =>
+      subst hv; subst hp; subst hPi
+      simp only [BC.Value.subst, hL]
+      exact .enterMutableLoan rfl (hm.dead hd) rfl rfl ih
+  | enterSharedLoan hv hk hp hPi hs ih =>
+      subst hv; subst hp; subst hPi
+      simp only [BC.Value.subst]
+      exact .enterSharedLoan rfl (substCapa_ne_mut hk) rfl rfl ih
+  | fieldTuple hv hg hp hPi hs ih =>
+      subst hv; subst hp; subst hPi
+      simp only [BC.Value.subst]
+      exact .fieldTuple rfl (by simp only [List.getElem?_map, hg, Option.map_some]) rfl rfl ih
+  | fieldCons hv hg hp hPi hs ih =>
+      subst hv; subst hp; subst hPi
+      simp only [BC.Value.subst]
+      exact .fieldCons rfl (by simp only [List.getElem?_map, hg, Option.map_some]) rfl rfl ih
+
+theorem envAccess_subst {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
+    {Ω : BC.Env} {p : BC.Place} {k : BC.Capa} {τ : BC.Value} {π : BC.Path}
+    (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
+    (h : BC.EnvAccess Ξ Ω p k τ π) :
+    BC.EnvAccess Γ (substEnv σ Ω) p (substCapa σ k) (τ.subst σ) π := by
+  cases h with
+  | base hf hl ha hπ =>
+      refine .base ?_ ?_ (access_subst hm ha) hπ
+      · rwa [substEnv_findVarPos]
+      · rw [substEnv_lookup, hl]
+        rfl
+
+end BorrowCheck.LLBCA.Call
+
+end

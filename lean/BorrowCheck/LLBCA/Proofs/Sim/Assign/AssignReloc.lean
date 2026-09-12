@@ -287,9 +287,9 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
         (by simp [Env.consAnon, hmem])
 
 theorem EnvRead.consAnon_to_pushAnon
-    {Ω : Env} {τ : BC.Value} {v r : Value} {π : Path}
+    {Ω : Env} {v r : Value} {π : Path}
     (hread : EnvRead (Env.consAnon v Ω) π r) :
-    EnvRead (Ω.pushAnon τ v) π r := by
+    EnvRead (Ω.pushAnon v) π r := by
   cases hread with
   | base hlook hinner =>
       exact EnvRead.base (by
@@ -299,8 +299,8 @@ theorem EnvRead.consAnon_to_pushAnon
         | succ i => exact hlook) hinner
 
 theorem EnvRead.pushAnon_to_consAnon
-    {Ω : Env} {τ : BC.Value} {v r : Value} {π : Path}
-    (hread : EnvRead (Ω.pushAnon τ v) π r) :
+    {Ω : Env} {v r : Value} {π : Path}
+    (hread : EnvRead (Ω.pushAnon v) π r) :
     EnvRead (Env.consAnon v Ω) π r := by
   cases hread with
   | base hlook hinner =>
@@ -311,13 +311,13 @@ theorem EnvRead.pushAnon_to_consAnon
         | succ i => exact hlook) hinner
 
 private theorem PlaceEval.consAnon_to_pushAnon
-    {Γ : LftCtx} {Ω : Env} {τ : BC.Value}
+    {Γ : LftCtx} {Ω : Env}
     {head v out : Value} {π π' : Path}
     {P : Projs} {capa : Capa}
     (hpe :
       PlaceEval Γ (Env.consAnon head Ω)
         π v P capa out π') :
-    PlaceEval Γ (Ω.pushAnon τ head)
+    PlaceEval Γ (Ω.pushAnon head)
       π v P capa out π' := by
   induction hpe with
   | base hP hv => exact .base hP hv
@@ -351,10 +351,10 @@ private theorem PlaceEval.consAnon_to_pushAnon
       exact .fieldAdt hv hlookup hP ih
 
 theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {τ : BC.Value} {v : Value}
+    {Γ : LftCtx} {Ω : Env} {v : Value}
     (hwf :
       Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
-    Env.WellFormedAndLive D Δ Γ (Ω.pushAnon τ v) := by
+    Env.WellFormedAndLive D Δ Γ (Ω.pushAnon v) := by
   refine {
     declsWf := hwf.declsWf
     tyVarsWf := hwf.tyVarsWf
@@ -372,7 +372,7 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
     simp only [Env.bindings_pushAnon, List.mem_cons] at hmem
     rcases hmem with rfl | hmem
     · exact hwf.bindingsWf
-        (⟨.anon, .bot (.lit .bool)⟩, v)
+        (.anon, v)
         (by simp [Env.consAnon])
     · exact hwf.bindingsWf entry
         (by simp [Env.consAnon, hmem])
@@ -418,16 +418,16 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
     simp only [Env.bindings_pushAnon, List.mem_cons] at hmem
     rcases hmem with rfl | hmem
     · exact hwf.allLive
-        (⟨.anon, .bot (.lit .bool)⟩, v)
+        (.anon, v)
         (by simp [Env.consAnon])
     · exact hwf.allLive entry
         (by simp [Env.consAnon, hmem])
 
 theorem Env.AnonDroppable.pushAnon {Δ : TyVarCtx}
-    {Γ : LftCtx} {Ω : Env} {τ : BC.Value} {v : Value}
+    {Γ : LftCtx} {Ω : Env} {v : Value}
     (hdrop : Env.AnonDroppable D Δ Γ Ω)
     (hv : Forgettable D Δ Γ ∅ false v) :
-    Env.AnonDroppable D Δ Γ (Ω.pushAnon τ v) := by
+    Env.AnonDroppable D Δ Γ (Ω.pushAnon v) := by
   intro b value hmem hAnon
   simp only [Env.bindings_pushAnon, List.mem_cons] at hmem
   rcases hmem with hhead | htail
@@ -864,7 +864,7 @@ private theorem MutRead.write_self {w old : Value} {P : PathElems}
           exact (List.set_getElem_self _ _ hi).symm) ih
 
 private theorem list_forall_restore {P : Value → Prop}
-    {bl : List (TypedBinder × Value)} {i : Nat} {b : TypedBinder} {w w' : Value}
+    {bl : List (Binder × Value)} {i : Nat} {b : Binder} {w w' : Value}
     (hget : bl[i]? = some (b, w))
     (hall : ∀ q ∈ bl.set i (b, w'), P q.2)
     (hw : P w) :
@@ -892,7 +892,7 @@ private theorem list_forall_restore {P : Value → Prop}
           · exact ih hget (fun r hr => hall r (Or.inr hr)) q hq
 
 private theorem update_forall_restore {P : Value → Prop}
-    {Ω : Env} {i : Nat} {b : TypedBinder} {w w' : Value}
+    {Ω : Env} {i : Nat} {b : Binder} {w w' : Value}
     (hget : Ω.bindings[i]? = some (b, w))
     (hall : ∀ q ∈ (Ω.update i w').bindings, P q.2)
     (hw : P w) :
@@ -1096,11 +1096,11 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     List.mem_of_getElem? hbmem'
   have hwf_v : v.WellFormed D Δ Γ ∅ :=
     hwf.bindingsWf
-      (⟨.anon, .bot (.lit .bool)⟩, v)
+      (.anon, v)
       (by simp [Env.consAnon])
   have hal_v : v.AllValidLifetimes Γ :=
     hwf.allLive
-      (⟨.anon, .bot (.lit .bool)⟩, v)
+      (.anon, v)
       (by simp [Env.consAnon])
   have hwf_w' : w'.WellFormed D Δ Γ ∅ :=
     hwf.bindingsWf (b', w')
@@ -1227,8 +1227,8 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       hloan, hle, hpe, hshared⟩
 
 @[simp] theorem Env.toBC_pushAnon
-    (Ω : Env) (τ : BC.Value) (v : Value) :
-    (Ω.pushAnon τ v).toBC = Ω.toBC := by
+    (Ω : Env) (v : Value) :
+    (Ω.pushAnon v).toBC = Ω.toBC := by
   rfl
 
 theorem EnvWrite.consAnonList {Ω Ω' : Env}

@@ -908,8 +908,8 @@ private theorem Value.pendingCount_write_lt
 
 private theorem pendingCountSum_set_balance
     {Γ : BC.LftCtx} :
-    ∀ {bindings : List (TypedBinder × Value)}
-      {i : Nat} {b : TypedBinder} {old new : Value},
+    ∀ {bindings : List (Binder × Value)}
+      {i : Nat} {b : Binder} {old new : Value},
       bindings[i]? = some (b, old) →
       ((bindings.set i (b, new)).map
           fun p => p.2.pendingCount Γ).sum +
@@ -1165,8 +1165,8 @@ theorem Value.hardCount_write_lt
 
 private theorem hardCountSum_set_balance
     {Γ : BC.LftCtx} :
-    ∀ {bindings : List (TypedBinder × Value)}
-      {i : Nat} {b : TypedBinder} {old new : Value},
+    ∀ {bindings : List (Binder × Value)}
+      {i : Nat} {b : Binder} {old new : Value},
       bindings[i]? = some (b, old) →
       ((bindings.set i (b, new)).map
           fun p => p.2.hardCountIn Γ).sum +

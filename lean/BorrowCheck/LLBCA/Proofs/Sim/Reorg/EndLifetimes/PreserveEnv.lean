@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω true)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (htransform : Env.RootEndTransform D Δ
@@ -198,7 +198,7 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
 private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
@@ -253,7 +253,7 @@ private theorem Env.RootEndTransform.sbToSl {Δ : TyVarCtx}
 theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ
       (Γ.killSet Alpha) Ω Ω'
       changed binder source target)
@@ -278,7 +278,7 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
 
 private theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω) :
@@ -298,7 +298,7 @@ private theorem Env.RootEndTransform.sourceRootMutBorrowUnique {Δ : TyVarCtx}
 theorem Env.RootEndTransform.noHardShrBorrow {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx}
     {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hnosb : Ω.NoHardShrBorrow Γ') :

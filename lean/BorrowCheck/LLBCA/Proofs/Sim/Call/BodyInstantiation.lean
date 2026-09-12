@@ -1,0 +1,39 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.BodyValidity
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA.Call
+
+theorem substFunDecl_subst {σ : BC.Subst} {f_d : BC.FunDecl}
+    {αs : List Lifetime} {τs : List BC.Value} {τ : BC.Value}
+    (hlen : f_d.typeVars.length ≤ τs.length)
+    (hscope : τ.typeVars ⊆ f_d.typeVars.toFinset) :
+    (τ.substFunDecl f_d αs τs).subst σ =
+      τ.substFunDecl f_d (αs.map σ.applyLft) (τs.map (BC.Value.subst σ)) := by
+  have hlen' : f_d.binders.typeVars.length ≤ τs.length := by
+    simpa only [BC.FunDecl.binders, List.length_map] using hlen
+  have hs : τ.typeVars ⊆ f_d.binders.boundTypeVars := by
+    simpa [BC.TypeDecl.boundTypeVars, BC.FunDecl.binders, Function.comp_def] using hscope
+  simpa only [BC.Value.substFunDecl, List.map_map, Function.comp_def, Option.map_some] using
+    substDecl_subst (σ := σ) (αs := αs.map some) hlen' hs
+
+theorem substFunDecl_subst_of_wellFormed {D : BC.DeclCtx} {σ : BC.Subst}
+    {f_d : BC.FunDecl} {αs : List Lifetime} {τs : List BC.Value} {τ : BC.Value}
+    (hlen : f_d.typeVars.length ≤ τs.length) (hw : τ.WellFormed D f_d.tyVarCtx) :
+    (τ.substFunDecl f_d αs τs).subst σ =
+      τ.substFunDecl f_d (αs.map σ.applyLft) (τs.map (BC.Value.subst σ)) :=
+  substFunDecl_subst hlen (fun a ha =>
+    List.mem_toFinset.mpr (wellFormed_typeVars hw a ha))
+
+theorem lftSubst_map (σ : BC.Subst) (f_d : BC.FunDecl) (αs : List Lifetime) (α : Lifetime) :
+    f_d.lftSubst (αs.map σ.applyLft) α = (f_d.lftSubst αs α).map σ.applyLft := by
+  simp only [BC.FunDecl.lftSubst]
+  cases hf : f_d.lifetimes.findIdx? (fun β => β = α) with
+  | none => rfl
+  | some i => exact List.getElem?_map
+
+end BorrowCheck.LLBCA.Call
+
+end

@@ -26,9 +26,9 @@ private def inner : Value := .shrBorrow ⟨0⟩ [] ⟨"a"⟩ δ (some ⟨"a"⟩)
 private def outer (τ₀ τ : BC.Value) : Value :=
   .shrBorrow ⟨1⟩ [] ⟨"a"⟩ τ₀ (some ⟨"a"⟩) τ
 private def env (τ₀ τ : BC.Value) : Env :=
-  ⟨[.binding ⟨.named "data", .tuple []⟩ (.shrLoan true ⟨0⟩ (some ⟨"a"⟩) v),
-    .binding ⟨.named "inner", .tuple []⟩ (.shrLoan true ⟨1⟩ (some ⟨"a"⟩) inner),
-    .binding ⟨.named "outer", .tuple []⟩ (outer τ₀ τ)]⟩
+  ⟨[.binding (.named "data") (.shrLoan true ⟨0⟩ (some ⟨"a"⟩) v),
+    .binding (.named "inner") (.shrLoan true ⟨1⟩ (some ⟨"a"⟩) inner),
+    .binding (.named "outer") (outer τ₀ τ)]⟩
 private def Ω : Env := env σ σ
 
 private theorem context_order {α β : Option Lifetime} (h : BC.LftLe Γ α β) :
@@ -345,7 +345,7 @@ private theorem no_refined_invariant (τ₀ : BC.Value)
       | enterVirtualBottom | fieldTuple | fieldAdt => grind [inner]
     subst v_a
     have hwfOuter := hwf.bindingsWf
-      (⟨.named "outer", .tuple []⟩, outer τ₀ (.shrBorrow (some ⟨"a"⟩) ρ))
+      (.named "outer", outer τ₀ (.shrBorrow (some ⟨"a"⟩) ρ))
       (by simp [env, Env.bindings])
     have hview : BC.SharedSubtype D TyVarCtx.empty.toBC Γ
         τ₀ (.shrBorrow (some ⟨"a"⟩) ρ) := hwfOuter.2.1
@@ -453,9 +453,9 @@ private def refinedInner : Value :=
   .shrBorrow ⟨0⟩ [] ⟨"a"⟩ ρ (some ⟨"a"⟩) δ
 
 private def prepared (τ₀ τ : BC.Value) : Env :=
-  ⟨[.binding ⟨.named "data", .tuple []⟩ (.shrLoan true ⟨0⟩ (some ⟨"a"⟩) v),
-    .binding ⟨.named "inner", .tuple []⟩ (.shrLoan true ⟨1⟩ (some ⟨"a"⟩) refinedInner),
-    .binding ⟨.named "outer", .tuple []⟩ (outer τ₀ τ)]⟩
+  ⟨[.binding (.named "data") (.shrLoan true ⟨0⟩ (some ⟨"a"⟩) v),
+    .binding (.named "inner") (.shrLoan true ⟨1⟩ (some ⟨"a"⟩) refinedInner),
+    .binding (.named "outer") (outer τ₀ τ)]⟩
 
 private def σ_c : BC.Value := .shrBorrow (some ⟨"a"⟩) ρ
 
@@ -465,7 +465,7 @@ private theorem prepared_invisible (τ₀ : BC.Value) :
     Env.toBC, Env.curFrame, Env.bindings, bindingsToBC, Value.toBC]
 
 private theorem checked_outer {Ω_s : Env} {old : Value} {τ₀ τ : BC.Value}
-    (hget : Ω_s.bindings[2]? = some (⟨.named "outer", .tuple []⟩, old))
+    (hget : Ω_s.bindings[2]? = some (.named "outer", old))
     (hlt : 2 < Ω_s.curFrame.bindings.length)
     (hloan : EnvRead Ω_s ⟨1, []⟩
       (.shrLoan true ⟨1⟩ (some ⟨"a"⟩) refinedInner))
@@ -473,7 +473,7 @@ private theorem checked_outer {Ω_s : Env} {old : Value} {τ₀ τ : BC.Value}
     (hlive : (outer τ₀ τ).AllValidLifetimes Γ)
     (hshared : SharedSubtypeVT D TyVarCtx.empty Γ refinedInner τ₀) :
     CheckBinding D TyVarCtx.empty Γ Ω_s 2 (outer τ₀ τ) := by
-  refine ⟨⟨.named "outer", .tuple []⟩, old, hget, hwf, hlive, ?_, ?_, ?_, ?_⟩
+  refine ⟨.named "outer", old, hget, hwf, hlive, ?_, ?_, ?_, ?_⟩
   · intro Q ℓ α₀ α τ_p c hr
     obtain ⟨hp, heq⟩ := read_borrow hr
     cases heq
@@ -504,7 +504,7 @@ private theorem checked_steps :
     ⟨.refl rfl, hρ, hwρ, adt_wf⟩
   have hcheck₁ : CheckBinding D TyVarCtx.empty Γ Ω 1
       (.shrLoan true ⟨1⟩ (some ⟨"a"⟩) refinedInner) := by
-    refine ⟨⟨.named "inner", .tuple []⟩,
+    refine ⟨.named "inner",
       .shrLoan true ⟨1⟩ (some ⟨"a"⟩) inner, rfl,
       ⟨by simp, hwinner _⟩, ?_, ?_, ?_, ?_, ?_⟩
     · simp [refinedInner, ρ, δ, Value.AllValidLifetimes, BC.Value.AllValidLifetimes,

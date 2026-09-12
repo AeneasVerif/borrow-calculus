@@ -1,0 +1,150 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Substitution
+import BorrowCheck.Tactics.Termination
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA.Call
+
+/-- A proof-local context used only for the structural validity predicate. -/
+def liveIntersection (Γ Ξ : BC.LftCtx) : BC.LftCtx where
+  live := Γ.live ∩ Ξ.live
+  frozen := ∅
+  constraints := ∅
+  frozenLive := by simp
+  liveValid := by simp
+
+private theorem live_intersection {Γ Ξ : BC.LftCtx} {α : Lifetime}
+    (hΓ : BC.LftLive Γ α) (hΞ : BC.LftLive Ξ α) :
+    BC.LftLive (liveIntersection Γ Ξ) α := Finset.mem_inter.mpr ⟨hΓ, hΞ⟩
+
+private theorem opt_live_intersection {Γ Ξ : BC.LftCtx} {α : Option Lifetime}
+    (hΓ : BC.LftLiveOpt Γ α) (hΞ : BC.LftLiveOpt Ξ α) :
+    BC.LftLiveOpt (liveIntersection Γ Ξ) α := by
+  cases α with
+  | none => trivial
+  | some α => exact live_intersection hΓ hΞ
+
+private theorem bc_values_valid_iff {Γ : BC.LftCtx} {τs : List BC.Value} :
+    BC.Values.AllValidLifetimes Γ τs ↔ ∀ τ ∈ τs, τ.AllValidLifetimes Γ := by
+  induction τs with
+  | nil => simp [BC.Values.AllValidLifetimes]
+  | cons τ τs ih => simp [BC.Values.AllValidLifetimes, ih]
+
+theorem bc_valid_intersection {Γ Ξ : BC.LftCtx} {τ : BC.Value}
+    (hΓ : τ.AllValidLifetimes Γ) (hΞ : τ.AllValidLifetimes Ξ) :
+    τ.AllValidLifetimes (liveIntersection Γ Ξ) := by
+  induction τ using BC.Value.induct with
+  | lit l => trivial
+  | var name => trivial
+  | tuple τs ih =>
+      exact bc_values_valid_iff.mpr (fun τ ht =>
+        ih τ ht (bc_values_valid_iff.mp hΓ τ ht) (bc_values_valid_iff.mp hΞ τ ht))
+  | mutBorrow α τp τc ihp ihc =>
+      exact ⟨opt_live_intersection hΓ.1 hΞ.1,
+        ihp hΓ.2.1 hΞ.2.1, ihc hΓ.2.2 hΞ.2.2⟩
+  | shrBorrow α τ ih =>
+      exact ⟨opt_live_intersection hΓ.1 hΞ.1, ih hΓ.2 hΞ.2⟩
+  | mutLoan α τ ih =>
+      exact ⟨opt_live_intersection hΓ.1 hΞ.1, ih hΓ.2 hΞ.2⟩
+  | shrLoan α τ ih =>
+      exact ⟨opt_live_intersection hΓ.1 hΞ.1, ih hΓ.2 hΞ.2⟩
+  | box τ ih => exact ih hΓ hΞ
+  | adt T αs τs ih =>
+      exact ⟨fun α ha => opt_live_intersection (hΓ.1 α ha) (hΞ.1 α ha),
+        bc_values_valid_iff.mpr (fun τ ht =>
+          ih τ ht (bc_values_valid_iff.mp hΓ.2 τ ht) (bc_values_valid_iff.mp hΞ.2 τ ht))⟩
+  | cons T n αs τs vs iht ihv =>
+      exact ⟨fun α ha => opt_live_intersection (hΓ.1 α ha) (hΞ.1 α ha),
+        bc_values_valid_iff.mpr (fun τ ht =>
+          iht τ ht (bc_values_valid_iff.mp hΓ.2.1 τ ht) (bc_values_valid_iff.mp hΞ.2.1 τ ht)),
+        bc_values_valid_iff.mpr (fun v hv =>
+          ihv v hv (bc_values_valid_iff.mp hΓ.2.2 v hv) (bc_values_valid_iff.mp hΞ.2.2 v hv))⟩
+  | bot τ ih => trivial
+
+private theorem values_valid_iff {Γ : BC.LftCtx} {vs : List Value} :
+    Values.AllValidLifetimes Γ vs ↔ ∀ v ∈ vs, v.AllValidLifetimes Γ := by
+  induction vs with
+  | nil => simp [Values.AllValidLifetimes]
+  | cons v vs ih => simp [Values.AllValidLifetimes, ih]
+
+theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
+    (hΓ : v.AllValidLifetimes Γ) (hΞ : v.AllValidLifetimes Ξ) :
+    v.AllValidLifetimes (liveIntersection Γ Ξ) := by
+  cases v with
+  | lit l => trivial
+  | var name v => exact runtime_valid_intersection v hΓ hΞ
+  | tuple vs =>
+      exact values_valid_iff.mpr (fun v hv => runtime_valid_intersection v
+        (values_valid_iff.mp hΓ v hv) (values_valid_iff.mp hΞ v hv))
+  | mutLoan vis ℓ α₀ α τf τs =>
+      exact ⟨live_intersection hΓ.1 hΞ.1, live_intersection hΓ.2.1 hΞ.2.1,
+        bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+        fun τ ht => bc_valid_intersection (hΓ.2.2.2 τ ht) (hΞ.2.2.2 τ ht)⟩
+  | mutBorrow ℓ α₀ α τp v =>
+      exact ⟨live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
+        bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+        runtime_valid_intersection v hΓ.2.2.2 hΞ.2.2.2⟩
+  | deadMutBorrow α τp τc v =>
+      cases v with
+      | none => exact ⟨opt_live_intersection hΓ.1 hΞ.1,
+          bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2 hΞ.2.2⟩
+      | some v => exact ⟨opt_live_intersection hΓ.1 hΞ.1,
+          bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+          runtime_valid_intersection v hΓ.2.2.2 hΞ.2.2.2⟩
+  | cyclicMutLoan vis ℓ α τf τs =>
+      exact ⟨opt_live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1,
+        fun τ ht => bc_valid_intersection (hΓ.2.2 τ ht) (hΞ.2.2 τ ht)⟩
+  | cyclicMutBorrow ℓ β τp τc v =>
+      exact ⟨opt_live_intersection hΓ.1 hΞ.1,
+        bc_valid_intersection hΓ.2.1 hΞ.2.1, bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+        runtime_valid_intersection v hΓ.2.2.2 hΞ.2.2.2⟩
+  | virtualMutLoan α₀ α v τf τs =>
+      exact ⟨opt_live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
+        runtime_valid_intersection v hΓ.2.2.1 hΞ.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        fun τ ht => bc_valid_intersection (hΓ.2.2.2.2 τ ht) (hΞ.2.2.2.2 τ ht)⟩
+  | fakeMutLoan α v =>
+      exact ⟨opt_live_intersection hΓ.1 hΞ.1, runtime_valid_intersection v hΓ.2 hΞ.2⟩
+  | shrLoan vis ℓ α v =>
+      exact ⟨opt_live_intersection hΓ.1 hΞ.1, runtime_valid_intersection v hΓ.2 hΞ.2⟩
+  | shrBorrow ℓ Q α₀ τ₀ α τ =>
+      exact ⟨live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1,
+        opt_live_intersection hΓ.2.2.1 hΞ.2.2.1, bc_valid_intersection hΓ.2.2.2 hΞ.2.2.2⟩
+  | deadShrBorrow α τ v =>
+      cases v with
+      | none => exact ⟨opt_live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2 hΞ.2⟩
+      | some v => exact ⟨opt_live_intersection hΓ.1 hΞ.1, bc_valid_intersection hΓ.2.1 hΞ.2.1,
+          runtime_valid_intersection v hΓ.2.2 hΞ.2.2⟩
+  | box v => exact runtime_valid_intersection v hΓ hΞ
+  | adt T n cons αs τs vs =>
+      exact ⟨fun α ha => opt_live_intersection (hΓ.1 α ha) (hΞ.1 α ha),
+        fun τ ht => bc_valid_intersection (hΓ.2.1 τ ht) (hΞ.2.1 τ ht),
+        values_valid_iff.mpr (fun v hv => runtime_valid_intersection v
+          (values_valid_iff.mp hΓ.2.2 v hv) (values_valid_iff.mp hΞ.2.2 v hv))⟩
+  | bot v τ =>
+      cases v with
+      | none => trivial
+      | some v => exact runtime_valid_intersection v hΓ hΞ
+termination_by sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    decreasing_tactic
+
+/-- Frozen caller runtime names are fixed, while unconstrained bottom layout
+names may still change. Validity in any original context is preserved. -/
+theorem rename_preserves_original_validity {Γ Ξ : BC.LftCtx}
+    {σ : Lifetime → Lifetime} {v : Value}
+    (hfixed : ∀ α ∈ Γ.frozen, σ α = α)
+    (hf : v.AllValidLifetimes Γ.frozenOnly) (hv : v.AllValidLifetimes Ξ) :
+    (v.substLifetimes σ).AllValidLifetimes Ξ := by
+  apply Value.AllValidLifetimes.renameLive (Γ := liveIntersection Γ.frozenOnly Ξ) ?_
+    (runtime_valid_intersection v hf hv)
+  intro α hα
+  obtain ⟨hΓ, hΞ⟩ := Finset.mem_inter.mp hα
+  rw [hfixed α hΓ]
+  exact hΞ
+
+end BorrowCheck.LLBCA.Call

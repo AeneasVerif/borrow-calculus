@@ -32,7 +32,7 @@ variable {D : BC.DeclCtx}
     `Env.ReorgInvariant.restore_cyclicMutBorrow` supplies the value to write
     back, and `Env.ReorgInvariant.preserve_dissolve` carries the invariant
     across the two writes. -/
-private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
+private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
@@ -40,7 +40,7 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
     (hhard : Ω.AllNoHard (Γ.killSet Alpha))
     (hbroken : ¬ Ω.ClosedCycles) :
     ∃ Ω',
-      ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
+      ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
       Ω'.AllNoHard (Γ.killSet Alpha) ∧
@@ -217,7 +217,24 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
   have hle : v_f.cmbCount ≤ v_c.cmbCount := hsequence.cmbCount_le
   rw [hborrowCount, hdeadCount] at hbalance_b
   rw [hloanCount, hgivenCount] at hbalance_l
-  exact ⟨Ω₂, ReorgEnd.single hstep, hinv₂, hnosb₂, hhard₂, by omega⟩
+  exact ⟨Ω₂, ReorgEnd.Checked.single hinv.wellFormed hstep,
+    hinv₂, hnosb₂, hhard₂, by omega⟩
+
+private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hhard : Ω.AllNoHard (Γ.killSet Alpha))
+    (hbroken : ¬ Ω.ClosedCycles) :
+    ∃ Ω',
+      ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
+      Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
+      Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
+      Ω'.AllNoHard (Γ.killSet Alpha) ∧
+      Ω'.cmbCount < Ω.cmbCount := by
+  obtain ⟨Ω', hs, hi, hn, hh, hm⟩ := hinv.dissolve_checked hnosb hhard hbroken
+  exact ⟨Ω', hs.toReorgEnd, hi, hn, hh, hm⟩
 
 /-- **W8** — the phase-3 loop: dissolve broken cycles until there are none.
 
@@ -225,6 +242,30 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
     `Env.ClosedCycles`. No ordering discipline is needed: it does not matter
     whether a dissolve breaks further cycles, because the measure falls
     regardless. -/
+theorem Env.dissolveRun_checked {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    (hhard : Ω.AllNoHard (Γ.killSet Alpha)) :
+    ∃ Ω',
+      ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
+      Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
+      Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
+      Ω'.AllNoHard (Γ.killSet Alpha) ∧
+      Ω'.ClosedCycles := by
+  induction hmeasure : Ω.cmbCount using
+      Nat.strong_induction_on generalizing Ω with
+  | h n ih =>
+    by_cases hclosed : Ω.ClosedCycles
+    · exact ⟨Ω, Relation.ReflTransGen.refl, hinv, hnosb, hhard, hclosed⟩
+    · obtain ⟨Ω₁, hstep, hinv₁, hnosb₁, hhard₁, hlt⟩ :=
+        hinv.dissolve_checked hnosb hhard hclosed
+      obtain ⟨Ω', hrest, hinv', hnosb', hhard', hclosed'⟩ :=
+        ih (Ω₁.cmbCount) (by omega) hinv₁ hnosb₁ hhard₁ rfl
+      exact ⟨Ω', Relation.ReflTransGen.trans hstep hrest,
+        hinv', hnosb', hhard', hclosed'⟩
+
 theorem Env.dissolveRun {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
@@ -237,17 +278,8 @@ theorem Env.dissolveRun {Δ : TyVarCtx}
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
       Ω'.AllNoHard (Γ.killSet Alpha) ∧
       Ω'.ClosedCycles := by
-  induction hmeasure : Ω.cmbCount using
-      Nat.strong_induction_on generalizing Ω with
-  | h n ih =>
-    by_cases hclosed : Ω.ClosedCycles
-    · exact ⟨Ω, Relation.ReflTransGen.refl, hinv, hnosb, hhard, hclosed⟩
-    · obtain ⟨Ω₁, hstep, hinv₁, hnosb₁, hhard₁, hlt⟩ :=
-        hinv.dissolve hnosb hhard hclosed
-      obtain ⟨Ω', hrest, hinv', hnosb', hhard', hclosed'⟩ :=
-        ih (Ω₁.cmbCount) (by omega) hinv₁ hnosb₁ hhard₁ rfl
-      exact ⟨Ω', Relation.ReflTransGen.trans hstep hrest,
-        hinv', hnosb', hhard', hclosed'⟩
+  obtain ⟨Ω', hs, hi, hn, hh, hc⟩ := Env.dissolveRun_checked hinv hnosb hhard
+  exact ⟨Ω', hs.toReorgEnd, hi, hn, hh, hc⟩
 
 end BorrowCheck.LLBCA
 

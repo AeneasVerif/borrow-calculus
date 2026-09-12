@@ -1812,16 +1812,13 @@ private theorem Env.ReorgInvariant.envRead_endableTargetFact {Δ : TyVarCtx}
         change root' = root at hroot
         subst root'
         cases binder with
-        | mk binder ty =>
-            cases binder with
-            | named x =>
-                exact .endable rfl (hinv.endable hmemCur)
-            | anon =>
-                have hanon :
-                    Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω :=
-                  hinv.anonDroppable
-                exact .forgettable rfl
-                  (hanon (b := ⟨.anon, ty⟩) (v := root) hmem rfl)
+        | named x =>
+            exact .endable rfl (hinv.endable hmemCur)
+        | anon =>
+            have hanon : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω :=
+              hinv.anonDroppable
+            exact .forgettable rfl
+              (hanon (b := .anon) (v := root) hmem rfl)
       exact hinv.read_endableTarget hrootRead hrootWf hrootValid
         hevidence hinner hshape
 
@@ -1984,14 +1981,14 @@ private theorem Env.ReorgInvariant.exists_hardReady {Δ : TyVarCtx}
         subst hr
         exact .cyclicMutLoan hread hmem
 
-private theorem Env.HardReady.perform {Δ : TyVarCtx}
+private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hready : Env.HardReady D Δ Γ Alpha Ω)
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     ∃ Ω',
-      ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
+      ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
       Ω'.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
@@ -2002,10 +1999,10 @@ private theorem Env.HardReady.perform {Δ : TyVarCtx}
   | virtualMutLoan hread hα₀ hhard =>
       obtain ⟨Ω', v, α, hsteps, hread',
           hvalid, hnone, hlt, htarget, hinv', hnosb'⟩ :=
-        hinv.end_virtualMutLoan_dead hread (.mem hα₀) hhard hnosb
+        hinv.end_virtualMutLoan_dead_checked hread (.mem hα₀) hhard hnosb
       exact ⟨Ω', hsteps, hinv', hnosb', hlt, htarget⟩
   | mutBorrow hread hα₀ hfuture =>
-      rcases hinv.end_mutBorrow_dead hread (.mem hα₀) hfuture hnosb with
+      rcases hinv.end_mutBorrow_dead_checked hread (.mem hα₀) hfuture hnosb with
         ⟨π_l, Ω', v, α, τ_p, τ_c,
           hsteps, hborrow, hloan, hvalid, hlt,
           htarget, hinv', hnosb'⟩ |
@@ -2027,19 +2024,34 @@ private theorem Env.HardReady.perform {Δ : TyVarCtx}
       obtain ⟨hinv', hnosb'⟩ := hinv.preserve_simple hnosb hstep
       obtain ⟨Ω_r, hto, hend⟩ := hinv.bcEnd
       rw [← hto] at hend
-      refine ⟨Ω', ReorgEnd.single hstep.toDirect, hinv', hnosb', ?_,
+      refine ⟨Ω', ReorgEnd.Checked.single hinv.wellFormed hstep.toDirect, hinv', hnosb', ?_,
         hstep.endTarget hend⟩
       refine Env.hardCount_write_lt hread hwrite ?_
       simp [hmem]
       trivial
 
-theorem Env.ReorgInvariant.runHard {Δ : TyVarCtx}
+private theorem Env.HardReady.perform {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hready : Env.HardReady D Δ Γ Alpha Ω)
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
+    ∃ Ω',
+      ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
+      Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
+      Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
+      Ω'.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
+      BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r := by
+  obtain ⟨Ω', hs, hi, hn, hm, ht⟩ := hready.perform_checked hinv hnosb
+  exact ⟨Ω', hs.toReorgEnd, hi, hn, hm, ht⟩
+
+theorem Env.ReorgInvariant.runHard_checked {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
     ∃ Ω',
-      ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
+      ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
       Ω'.AllNoHard (Γ.killSet Alpha) := by
@@ -2054,12 +2066,25 @@ theorem Env.ReorgInvariant.runHard {Δ : TyVarCtx}
       have hready := hinv.exists_hardReady hpos
       obtain ⟨Ω₁, hsteps, hinv₁, hnosb₁,
           hlt, htarget⟩ :=
-        hready.perform hinv hnosb
+        hready.perform_checked hinv hnosb
       obtain ⟨Ω', hrest, hinv', hnosb', hhard'⟩ :=
         ih (Ω₁.hardCountIn (Γ.killSet Alpha)) (by omega)
           hinv₁ hnosb₁ rfl
       exact ⟨Ω', hsteps.trans hrest,
         hinv', hnosb', hhard'⟩
+
+theorem Env.ReorgInvariant.runHard {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha)) :
+    ∃ Ω',
+      ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
+      Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
+      Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
+      Ω'.AllNoHard (Γ.killSet Alpha) := by
+  obtain ⟨Ω', hs, hi, hn, hh⟩ := hinv.runHard_checked hnosb
+  exact ⟨Ω', hs.toReorgEnd, hi, hn, hh⟩
 
 end BorrowCheck.LLBCA
 

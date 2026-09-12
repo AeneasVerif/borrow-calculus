@@ -184,6 +184,8 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       m = f_d.inputs.length →
       (∀ α ∈ αs, LftLive Γ α) →
       (∀ τ ∈ τs, Value.AllValidLifetimes Γ τ) →
+      (∀ τ ∈ τs, Value.WellFormed D Δ τ) →
+      (∀ τ ∈ τs, τ.Endable D Δ Γ ∅) →
       (∀ c ∈ f_d.lifetimeConstraints,
         LftLe Γ (f_d.lftSubst αs c.shorter) (f_d.lftSubst αs c.longer)) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →

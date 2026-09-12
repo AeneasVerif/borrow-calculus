@@ -343,8 +343,7 @@ theorem Env.OuterFramesFrozen.mono {Γ Γ' : BC.LftCtx} {Ω : Env}
     (hfrozen : Γ.frozen ⊆ Γ'.frozen) (h : Env.OuterFramesFrozen Γ Ω) :
     Env.OuterFramesFrozen Γ' Ω :=
   fun p hp =>
-    ⟨Value.FrozenLifetimes.mono hfrozen (h p hp).1,
-      BC.Value.FrozenLifetimes.mono hfrozen (h p hp).2⟩
+    Value.FrozenLifetimes.mono hfrozen (h p hp)
 
 /-- **The invariant transports across a replacement of the current frame.**
     `Reorg-Subtype`'s retargeting rewrites the current frame only
@@ -352,7 +351,7 @@ theorem Env.OuterFramesFrozen.mono {Γ Γ' : BC.LftCtx} {Ω : Env}
     unchanged, so the invariant holds of the rebuilt environment as soon as it
     held of the original. -/
 theorem Env.OuterFramesFrozen.withCurFrame {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.OuterFramesFrozen Γ Ω) (bl : List (TypedBinder × Value)) :
+    (h : Env.OuterFramesFrozen Γ Ω) (bl : List (Binder × Value)) :
     Env.OuterFramesFrozen Γ (Ω.withCurFrame bl) := by
   intro p hp
   exact h p (by rwa [Env.outFrames_bindings_withCurFrame] at hp)
@@ -386,14 +385,13 @@ theorem Env.OuterFramesFrozen.update {Γ : BC.LftCtx} {Ω : Env}
   · exact h p hp
   · have hw : w = root := Option.some.inj (hlook'.symm.trans hlook)
     subst hw
-    refine ⟨?_, (h (p.1, w) hmem).2⟩
     rw [hv]
-    exact hnew (h (p.1, w) hmem).1
+    exact hnew (h (p.1, w) hmem)
 
 /-- Pushing an anonymous binding is a current-frame operation. -/
 theorem Env.OuterFramesFrozen.pushAnon {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.OuterFramesFrozen Γ Ω) (τ : BC.Value) (v : Value) :
-    Env.OuterFramesFrozen Γ (Ω.pushAnon τ v) := h
+    (h : Env.OuterFramesFrozen Γ Ω) (v : Value) :
+    Env.OuterFramesFrozen Γ (Ω.pushAnon v) := h
 
 
 end BorrowCheck.LLBCA

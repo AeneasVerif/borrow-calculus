@@ -211,7 +211,7 @@ def Env.fmt (env : Env) : String :=
   else
     let lines := env.elems.map fun e =>
       match e with
-      | .binding tb v => s!"  {tb} ↦ {v}"
+      | .binding b v => s!"  {b} ↦ {v}"
       | .frame => "  Frame"
     String.intercalate "\n" lines
 
@@ -302,19 +302,19 @@ info: SL true ℓ₀ (some 'α) (MB ℓ₁ 'β (some 'β) (u32 | 0u32))
   (Value.mutBorrow l1 β (some β) (.lit .u32) (.lit (.u32 0)))
 
 private def testEnv : Env := ⟨[
-  .binding ⟨.named "x", .lit .u32⟩ (Value.lit (.u32 0)),
-  .binding ⟨.named "p", .mutBorrow (some α) (.lit .u32) (.lit .u32)⟩
+  .binding (.named "x") (Value.lit (.u32 0)),
+  .binding (.named "p")
     (Value.mutBorrow l0 α (some α) (.lit .u32)
       (Value.mutLoan true l1 β β (.lit .u32) [])),
   .frame,
-  .binding ⟨.anon, .lit .bool⟩ (Value.bot none (.lit .bool))
+  .binding .anon (Value.bot none (.lit .bool))
 ]⟩
 
 /--
-info:   x : u32 ↦ 0u32
-  p : &'α mut (u32 | u32) ↦ MB ℓ₀ 'α (some 'α) (u32 | ML true ℓ₁ 'β 'β u32 [])
+info:   x ↦ 0u32
+  p ↦ MB ℓ₀ 'α (some 'α) (u32 | ML true ℓ₁ 'β 'β u32 [])
   Frame
-  _ : bool ↦ ⊥(∅, bool)
+  _ ↦ ⊥(∅, bool)
 -/
 #guard_msgs in #eval testEnv
 

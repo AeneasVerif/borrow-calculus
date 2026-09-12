@@ -243,9 +243,9 @@ theorem BC.Value.EndLifetimes.write_left_llbca
 
 private theorem bindingsToBC_endLifetimes_set_left
     {Γ : BC.LftCtx} :
-    ∀ {bindings : List (TypedBinder × Value)}
+    ∀ {bindings : List (Binder × Value)}
       {targets : List (String × BC.Value)}
-      {i : Nat} {b : TypedBinder} {root root' : Value},
+      {i : Nat} {b : Binder} {root root' : Value},
       List.Forall₂
         (fun p p' =>
           p.1 = p'.1 ∧
@@ -275,33 +275,24 @@ private theorem bindingsToBC_endLifetimes_set_left
           cases hget
           simp only [List.set_cons_zero]
           cases b with
-          | mk binder ty =>
-              cases binder with
-              | anon =>
-                  simpa [bindingsToBC] using hend
-              | named x =>
-                  simp only [bindingsToBC,
-                    List.filterMap_cons] at hend ⊢
-                  cases hend with
-                  | cons hhead htail =>
-                      exact .cons
-                        ⟨hhead.1, hsame hhead.2⟩ htail
+          | anon =>
+              simpa [bindingsToBC] using hend
+          | named x =>
+              simp only [bindingsToBC, List.filterMap_cons] at hend ⊢
+              cases hend with
+              | cons hhead htail =>
+                  exact .cons ⟨hhead.1, hsame hhead.2⟩ htail
       | succ i =>
           simp only [List.getElem?_cons_succ] at hget
           simp only [List.set_cons_succ]
           cases b₀ with
-          | mk binder ty =>
-              cases binder with
-              | anon =>
-                  simpa [bindingsToBC] using
-                    ih hend hget hsame
-              | named x =>
-                  simp only [bindingsToBC,
-                    List.filterMap_cons] at hend ⊢
-                  cases hend with
-                  | cons hhead htail =>
-                      exact .cons hhead
-                        (ih htail hget hsame)
+          | anon =>
+              simpa [bindingsToBC] using ih hend hget hsame
+          | named x =>
+              simp only [bindingsToBC, List.filterMap_cons] at hend ⊢
+              cases hend with
+              | cons hhead htail =>
+                  exact .cons hhead (ih htail hget hsame)
 
 theorem BC.Env.EndLifetimes.write_left_llbca
     {Γ : BC.LftCtx}

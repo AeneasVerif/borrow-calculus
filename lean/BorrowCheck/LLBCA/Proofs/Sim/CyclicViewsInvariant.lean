@@ -112,7 +112,7 @@ theorem Env.CyclicRepr.wellFormed
     binding; source closed-cycle containment supplies them for every other one. -/
 theorem CyclicPairs.update_bindings
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {i : Nat} {b : TypedBinder} {v w : Value}
+    {i : Nat} {b : Binder} {v w : Value}
     (hwf : Env.WellFormed D Δ Γ Ω) (hc : Env.ClosedCycles Ω)
     (hget : Ω.bindings[i]? = some (b, v)) (hp : CyclicPairs D Δ Γ w) :
     ∀ p ∈ (Ω.update i w).bindings, CyclicPairs D Δ Γ p.2 := by

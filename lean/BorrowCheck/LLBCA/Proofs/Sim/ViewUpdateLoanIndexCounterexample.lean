@@ -278,7 +278,7 @@ private def v : Value :=
   .adt "T" (some 0) false [] [] [.shrLoan true ⟨1⟩ (some ⟨"a"⟩) (.tuple [])]
 
 private def Ω : Env :=
-  ⟨[.binding ⟨.named "x", .tuple []⟩ (.shrLoan true ⟨0⟩ (some ⟨"a"⟩) v)]⟩
+  ⟨[.binding (.named "x") (.shrLoan true ⟨0⟩ (some ⟨"a"⟩) v)]⟩
 
 private theorem context_order {α β : Option Lifetime} (h : BC.LftLe Γ α β) :
     α = some ⟨"a"⟩ → β = some ⟨"a"⟩ := by
@@ -668,7 +668,7 @@ private def v_out : Value :=
     [.shrLoan false ⟨1⟩ (some ⟨"a"⟩) (.tuple [])]
 
 private def Ω_out : Env :=
-  ⟨[.binding ⟨.named "x", .tuple []⟩ (.shrLoan true ⟨0⟩ (some ⟨"a"⟩) v_out)]⟩
+  ⟨[.binding (.named "x") (.shrLoan true ⟨0⟩ (some ⟨"a"⟩) v_out)]⟩
 
 private theorem indexed_widening :
     Subtype D TyVarCtx.empty Γ {some ⟨"a"⟩} Ω.loanSet v v_out ∧
@@ -725,8 +725,8 @@ private theorem output_refinement :
     refine .shrLoan rfl rfl (.refl rfl) (by intro h; cases h) ?_
     simpa [Finset.insert_eq_of_mem hmem] using indexed_widening.1
   have hret : BindingRetargets D TyVarCtx.empty Γ Ω
-      (⟨.named "x", .tuple []⟩, .shrLoan true ⟨0⟩ (some ⟨"a"⟩) v)
-      (⟨.named "x", .tuple []⟩, .shrLoan true ⟨0⟩ (some ⟨"a"⟩) v_out) := by
+      (.named "x", .shrLoan true ⟨0⟩ (some ⟨"a"⟩) v)
+      (.named "x", .shrLoan true ⟨0⟩ (some ⟨"a"⟩) v_out) := by
     refine ⟨rfl, (by intro h; cases h), hsub, ?_, root_out_wf,
       root_out_wf.mutLoanLinked, ?_, ?_⟩
     · simp [Value.AllValidLifetimes, Values.AllValidLifetimes,
@@ -753,7 +753,7 @@ private theorem output_refinement :
   refine .step (.physical (i := 0) rfl hs ?_
     (.base rfl (.base rfl rfl) (by simp [Ω, Ω_out, Env.update, Env.updateElems])))
     (.refl rfl)
-  refine ⟨⟨.named "x", .tuple []⟩,
+  refine ⟨.named "x",
     .shrLoan true ⟨0⟩ (some ⟨"a"⟩) v, rfl, hwf, hal, hmb, hsb, ?_, ?_⟩
   · intro h
     cases h

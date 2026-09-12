@@ -492,6 +492,16 @@ private theorem DeclCtx.WellFormed.ctor_typeVars {D : DeclCtx} (hD : D.WellForme
   | none => rw [hn] at hτ; simp at hτ
   | some C => simpa using List.mem_of_getElem? hn
 
+/-- Public composition API, retaining the original private proof. -/
+theorem Value.substituteDecl_comp {U_d T_d : TypeDecl}
+    {βs : List (Option Lifetime)} {υs : List Value}
+    {αs : List (Option Lifetime)} {τs : List Value} {τ : Value}
+    (hυ : U_d.typeVars.length ≤ υs.length) (hscope : τ.typeVars ⊆ U_d.boundTypeVars) :
+    (τ.substDecl U_d βs υs).substDecl T_d αs τs =
+      τ.substDecl U_d (βs.map (fun β => β.bind (T_d.lftArg αs)))
+        (υs.map (Value.substDecl T_d αs τs)) :=
+  Value.substDecl_substDecl hυ τ hscope
+
 /-- **The instantiated field types of a constructor compose.** -/
 theorem TypeDecl.fieldTypes_substDecl {D : DeclCtx} (hD : D.WellFormed)
     {T_d : TypeDecl} {U : String} {U_d : TypeDecl} {n : Nat}

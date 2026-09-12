@@ -530,13 +530,13 @@ private theorem ToBC.sizeOf_le {v : Value} {τ : BC.Value}
   | nil => rfl
   | cons v vs ih => simp only [Env.consAnonList_cons, Env.toBC_consAnon, ih]
 
-@[simp] theorem bindingsToBC_consAnon (b : TypedBinder) (v : Value)
-    (rest : List (TypedBinder × Value)) (hb : b.binder = .anon) :
+@[simp] theorem bindingsToBC_consAnon (b : Binder) (v : Value)
+    (rest : List (Binder × Value)) (hb : b = .anon) :
     bindingsToBC ((b, v) :: rest) = bindingsToBC rest := by
   simp [bindingsToBC, hb]
 
-@[simp] theorem bindingsToBC_consNamed (b : TypedBinder) (x : String) (v : Value)
-    (rest : List (TypedBinder × Value)) (hb : b.binder = .named x) :
+@[simp] theorem bindingsToBC_consNamed (b : Binder) (x : String) (v : Value)
+    (rest : List (Binder × Value)) (hb : b = .named x) :
     bindingsToBC ((b, v) :: rest) = (x, v.toBC) :: bindingsToBC rest := by
   simp [bindingsToBC, hb]
 

@@ -1392,7 +1392,7 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
              said, because the write leaves the current frame — the only part
              `Endable` constrains — untouched. -/
           have hsourceEndable :
-              ((match b.binder with
+              ((match b with
                 | .anon => true
                 | .named _ => false) ||
                 !decide (π.pos < Ω.curFrame.bindings.length)) = false →
@@ -1404,16 +1404,11 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
             have hgetC : Ω.curFrame.bindings[π.pos]? = some (b, root) := by
               rw [Env.curFrame_bindings_getElem? hlt]
               exact hget
-            cases hb : b.binder with
+            cases b with
             | anon =>
-                rw [hb] at hvisible
                 simp at hvisible
             | named x =>
-                refine hall (x := x) (τ := b.ty) (v := root) ?_
-                have : b = ⟨.named x, b.ty⟩ := by
-                  cases b with | mk binder ty => simpa using hb
-                rw [← this]
-                exact List.mem_of_getElem? hgetC
+                exact hall (List.mem_of_getElem? hgetC)
           have hpres :=
             Value.endWrite_preserves_transport_side hD
               hsourceWf hsourceEndable hreadValue
@@ -1427,7 +1422,7 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
             endable := ?_
             anonDroppable := ?_
           }
-          · intro x' τ' v' hp
+          · intro x' v' hp
             by_cases hlt : π.pos < Ω.curFrame.bindings.length
             · have hgetC : Ω.curFrame.bindings[π.pos]? = some (b, root) := by
                 rw [Env.curFrame_bindings_getElem? hlt]
@@ -1437,8 +1432,8 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
               · exact hall hp
               · injection heq with hbinder hvalue
                 subst hvalue
-                have hb : b.binder = .named x' := by rw [← hbinder]
-                exact hpres.endable (by simp [hb, hlt])
+                subst b
+                exact hpres.endable (by simp [hlt])
             · rw [Env.curFrame_bindings_update_of_none Ω π.pos out
                 (List.getElem?_eq_none (by omega))] at hp
               exact hall hp
@@ -1449,7 +1444,7 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
             · injection heq with hbinder hvalue
               subst b'
               subst v'
-              have hb : b.binder = .anon := hb'
+              have hb : b = .anon := hbinder.symm
               have hsourceForget :
                   Forgettable D Δ (Γ.killSet Alpha) ∅
                     false root :=
@@ -2388,7 +2383,7 @@ theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
 
 structure Env.RootEndTransform
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω Ω' : Env)
-    (pos : Nat) (binder : TypedBinder)
+    (pos : Nat) (binder : Binder)
     (source target : Value) : Prop where
   get : Ω.bindings[pos]? = some (binder, source)
   output : Ω' = Ω.update pos target
@@ -2399,7 +2394,7 @@ structure Env.RootEndTransform
 
 theorem Env.RootEndTransform.sourceLookup {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {pos : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       pos binder source target) :
     Ω.lookup pos = some source := by
@@ -2409,7 +2404,7 @@ theorem Env.RootEndTransform.sourceLookup {Δ : TyVarCtx}
 
 private theorem Env.RootEndTransform.targetLookup {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {pos : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       pos binder source target) :
     Ω'.lookup pos = some target := by
@@ -2418,7 +2413,7 @@ private theorem Env.RootEndTransform.targetLookup {Δ : TyVarCtx}
 
 private theorem Env.RootEndTransform.lookup_ne {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed pos : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hne : pos ≠ changed) :
@@ -2428,7 +2423,7 @@ private theorem Env.RootEndTransform.lookup_ne {Δ : TyVarCtx}
 
 private theorem Env.RootEndTransform.mutLoanTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime}
@@ -2466,7 +2461,7 @@ private theorem Env.RootEndTransform.mutLoanTarget {Δ : TyVarCtx}
 
 private theorem Env.RootEndTransform.mutLoanOrigin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     {π : Path} {vis' : Bool} {ℓ : LoanId} {α₀ β : Lifetime}
@@ -2504,7 +2499,7 @@ private theorem Env.RootEndTransform.mutLoanOrigin {Δ : TyVarCtx}
 
 private theorem Env.RootEndTransform.mutBorrowTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
@@ -2544,7 +2539,7 @@ private theorem Env.RootEndTransform.mutBorrowTarget {Δ : TyVarCtx}
 
 private theorem Env.RootEndTransform.mutBorrowOrigin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     {π : Path} {ℓ : LoanId} {α₀ : Lifetime}
@@ -2582,7 +2577,7 @@ private theorem Env.RootEndTransform.mutBorrowOrigin {Δ : TyVarCtx}
 
 theorem Env.RootEndTransform.sharedLoanTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
@@ -2635,7 +2630,7 @@ theorem Env.RootEndTransform.sharedLoanTarget {Δ : TyVarCtx}
 
 theorem Env.RootEndTransform.sharedBorrowOrigin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     {π : Path} {ℓ : LoanId} {P : Projs}
@@ -2673,7 +2668,7 @@ theorem Env.RootEndTransform.sharedBorrowOrigin {Δ : TyVarCtx}
 
 private theorem Env.RootEndTransform.sharedLoanOriginOrFresh {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
@@ -2708,7 +2703,7 @@ private theorem Env.RootEndTransform.sharedLoanOriginOrFresh {Δ : TyVarCtx}
 
 private theorem Env.RootEndTransform.sourceRootSharedLoanUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
@@ -2726,7 +2721,7 @@ private theorem Env.RootEndTransform.sourceRootSharedLoanUnique {Δ : TyVarCtx}
 
 private theorem Env.RootEndTransform.targetRootSharedLoanUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
@@ -2736,7 +2731,7 @@ private theorem Env.RootEndTransform.targetRootSharedLoanUnique {Δ : TyVarCtx}
 
 private theorem Env.RootEndTransform.slUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
@@ -2841,7 +2836,7 @@ private theorem Env.RootEndTransform.slUnique {Δ : TyVarCtx}
 
 private theorem Env.RootEndTransform.mlUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
@@ -2876,7 +2871,7 @@ private theorem Env.RootEndTransform.mlUnique {Δ : TyVarCtx}
 
 private theorem Env.RootEndTransform.mbUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
@@ -2915,7 +2910,7 @@ private theorem Env.RootEndTransform.mbUnique {Δ : TyVarCtx}
 
 theorem Env.RootEndTransform.mlToMb {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
@@ -2948,7 +2943,7 @@ theorem Env.RootEndTransform.mlToMb {Δ : TyVarCtx}
 
 theorem Env.RootEndTransform.mbToMl {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
@@ -3002,7 +2997,7 @@ the two retained values are additionally related by
 
 private theorem Env.RootEndTransform.cyclicMutLoanTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
@@ -3030,7 +3025,7 @@ private theorem Env.RootEndTransform.cyclicMutLoanTarget {Δ : TyVarCtx}
 
 private theorem Env.RootEndTransform.cyclicMutLoanOrigin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     {π : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
@@ -3058,7 +3053,7 @@ private theorem Env.RootEndTransform.cyclicMutLoanOrigin {Δ : TyVarCtx}
 
 theorem Env.RootEndTransform.cyclicMutBorrowTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     {π : Path} {ℓ : LoanId} {α : Option Lifetime}
@@ -3088,7 +3083,7 @@ theorem Env.RootEndTransform.cyclicMutBorrowTarget {Δ : TyVarCtx}
 
 private theorem Env.RootEndTransform.cyclicMutBorrowOrigin {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     {π : Path} {ℓ : LoanId} {α : Option Lifetime}
@@ -3118,7 +3113,7 @@ private theorem Env.RootEndTransform.cyclicMutBorrowOrigin {Δ : TyVarCtx}
 
 theorem Env.RootEndTransform.cmlToCmb {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
@@ -3138,7 +3133,7 @@ theorem Env.RootEndTransform.cmlToCmb {Δ : TyVarCtx}
 
 theorem Env.RootEndTransform.cmbToCml {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
@@ -3182,7 +3177,7 @@ private theorem endTransform_loanId_mem {Ω : Env} {π : Path} {v : Value}
 
 theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) :
@@ -3254,7 +3249,7 @@ theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
 
 theorem Env.RootEndTransform.borrowUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
-    {binder : TypedBinder} {source target : Value}
+    {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω'
       changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead) :

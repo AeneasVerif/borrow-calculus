@@ -404,6 +404,16 @@ private theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h'
         subst_vars
         exact ih hread'
 
+theorem Read.eq_of_nil {v r : Value} (h : Read v [] r) : r = v :=
+  h.det (.base rfl rfl)
+
+theorem Read.tail_of_prefix {v c r : Value} {P Q : PathElems}
+    (hp : Read v P c) (h : Read v (P ++ Q) r) : Read c Q r := by
+  obtain ⟨c', hp', hq⟩ := h.split
+  have he := hp'.det hp
+  subst c'
+  exact hq
+
 private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π nt o) (h' : Write v π nt o') : o = o' := by
   induction h generalizing o' with
   | base hp ho =>

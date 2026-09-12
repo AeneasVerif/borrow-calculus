@@ -849,7 +849,7 @@ private theorem Write.cyclicMutLoanCount_balance {v new out : Value} {P : PathEl
       omega
 
 private theorem cyclicMutLoanCountSum_set_balance :
-    ∀ {bindings : List (TypedBinder × Value)} {i : Nat} {b : TypedBinder}
+    ∀ {bindings : List (Binder × Value)} {i : Nat} {b : Binder}
       {old new : Value},
       bindings[i]? = some (b, old) →
       ((bindings.set i (b, new)).map fun p => p.2.cyclicMutLoanCount).sum +

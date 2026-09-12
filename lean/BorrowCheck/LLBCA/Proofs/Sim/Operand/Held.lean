@@ -23,7 +23,7 @@ private theorem findVarPos_consAnon (v : Value) (Ω : Env) (x : String) :
     (Env.consAnon v Ω).findVarPos x = (Ω.findVarPos x).map (· + 1) := by
   simp only [Env.findVarPos, Env.curFrame_consAnon, Env.bindings_consAnon,
     List.findIdx?_cons]
-  have : ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder).binder == BC.Binder.named x) = false := by simp
+  have : ((.anon : Binder) == BC.Binder.named x) = false := by simp
   rw [this]; simp
 
 private theorem findVarPos_consAnonList (held : List Value) (Ω : Env) (x : String) {i : Nat}
@@ -54,7 +54,7 @@ theorem consAnonList_append (xs ys : List Value) (Ω : Env) :
       simp only [List.cons_append, Env.consAnonList_cons, ih]
 
 /-- A base binding is a binding of the held-prefixed environment. -/
-theorem mem_consAnonList_of_mem {held : List Value} {Ω : Env} {p : TypedBinder × Value}
+theorem mem_consAnonList_of_mem {held : List Value} {Ω : Env} {p : Binder × Value}
     (h : p ∈ Ω.bindings) : p ∈ (Env.consAnonList held Ω).bindings := by
   induction held with
   | nil => simpa using h

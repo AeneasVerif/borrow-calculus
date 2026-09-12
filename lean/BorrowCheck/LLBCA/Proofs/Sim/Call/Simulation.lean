@@ -1,0 +1,62 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.ExecutionStep
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.SourceExecution
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA.Call
+
+/-- Arbitrary source-body realization with the actual CALL handler discharged.
+The source transport certificate is constructed from the CALL clauses by
+callee_sourceTransport; no framed body witness is a premise. -/
+theorem callee_body_simulation
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
+    (hD : D.WellFormed)
+    (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
+      ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf)
+    (n : Nat) : SourceBlockAt D Δ Γ₀ n :=
+  source_block_with_frozen_calls hD (call_frozen_induction_step hD hbchk) n
+
+/-- General CALL realization. The actual CALL induction handler and the
+proved source strong induction discharge each other's interfaces without
+any use of the old statement/block simulation theorem. -/
+theorem call_simulation_framed
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx} {Ω : Env} {n : Nat}
+    {s : BC.Statement} {p : BC.Place} {f : String}
+    {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+    {Out : Set BC.Outcome}
+    (hD : D.WellFormed)
+    (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
+      ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf)
+    (hs : s = .call p f αs τs ops)
+    (hty : TyVarCtx.WellFormed D Δ Γ₀)
+    (hf : Γ₀.frozen ⊆ Γ.frozen) (hc : Γ₀.constraints ⊆ Γ.constraints)
+    (hi : Env.SimInvariant D Δ Γ [] Ω) (ha : Ω.BorrowDepAcyclic)
+    (hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
+    (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out) :
+    ∃ out, EvalStmt D Δ Γ Ω n s out ∧
+      Outcome.Sim D Δ Out out ∧ OutcomeFrame Γ₀ Ω out :=
+  call_realization_step hD hbchk
+    (fun m _ => callee_body_simulation hD hbchk m)
+    hs hty hf hc hi ha hv hbc
+
+theorem call_simulation
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {n : Nat}
+    {s : BC.Statement} {p : BC.Place} {f : String}
+    {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
+    (hs : s = .call p f αs τs ops)
+    (hD : D.WellFormed)
+    (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
+      ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
+    StmtSim D Δ Γ n Ω s := by
+  intro hi ha Out hbc
+  have hv : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ := by
+    intro q hq P name w hr
+    exact var_payload_frozen_of_wf (hi.core.wellFormedAndLive.bindingsWf q hq) hr
+  obtain ⟨out, he, ho, hf⟩ :=
+    call_simulation_framed hD hbchk hs hi.core.wellFormedAndLive.tyVarsWf
+      (fun _ h => h) (fun _ h => h) hi ha hv hbc
+  exact ⟨out, he, ho⟩
+
+end BorrowCheck.LLBCA.Call

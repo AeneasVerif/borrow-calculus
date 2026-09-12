@@ -716,7 +716,7 @@
 
 #let efresh(o, l) = $#l in.not #o$
 
-#let epushanon(o, t, v) = $#kw("_") : #t ↦ #v, #o$
+#let epushanon(o, v) = $#kw("_") ↦ #v, #o$
 
 #let econsanon(v, o) = $#kw("_") ↦ #v, #o$
 

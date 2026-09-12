@@ -203,7 +203,7 @@ private theorem Env.WellFormed.virtualBottomForgettable {D : BC.DeclCtx} {Δ : T
 /-- Persistent anonymous bindings must be droppable. Held tuple intermediates are represented by
     a separate prefix and are intentionally excluded from this predicate. -/
 def Env.AnonDroppable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env) : Prop :=
-  ∀ {b : TypedBinder} {v : Value}, (b, v) ∈ Ω.bindings → b.binder = .anon →
+  ∀ {b : Binder} {v : Value}, (b, v) ∈ Ω.bindings → b = .anon →
     Forgettable D Δ Γ ∅ false v
 
 private theorem Value.WellFormed.vmlLinked {D : BC.DeclCtx} {Δ : TyVarCtx}

@@ -1,0 +1,160 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.PreparationFrame
+public import BorrowCheck.LLBCA.Proofs.Sim.RefinePlace
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA.Call
+
+theorem update_outFrames_current (Ω : Env) (i : Nat) (v : Value)
+    (hi : i < Ω.curFrame.bindings.length) :
+    (Ω.update i v).outFrames = Ω.outFrames := by
+  cases Ω with
+  | mk es =>
+      induction es generalizing i with
+      | nil => simp [Env.curFrame, Env.bindings] at hi
+      | cons e es ih =>
+          cases e with
+          | frame => simp [Env.curFrame, Env.bindings] at hi
+          | binding b w =>
+              cases i with
+              | zero => rfl
+              | succ i =>
+                  exact ih i (by simpa [Env.curFrame, Env.bindings] using hi)
+
+theorem write_outFrames_current {Ω Ω' : Env} {π : Path} {v : Value}
+    (hi : π.pos < Ω.curFrame.bindings.length) (hw : EnvWrite Ω π v Ω') :
+    Ω'.outFrames = Ω.outFrames := by
+  cases hw with
+  | base hl hv he =>
+      subst Ω'
+      exact update_outFrames_current _ _ _ hi
+
+theorem updateViewPlace_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} {p : BC.Place} {τ : BC.Value}
+    (h : UpdateViewPlace D Δ Γ Ω p τ Ω') :
+    Ω'.outFrames = Ω.outFrames := by
+  cases h with
+  | place hf hl hv hw =>
+      exact write_outFrames_current (Env.lt_curFrame_length_of_findVarPos hf) hw
+
+theorem finish_constructor_caller_image
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env} {Ω_c : BC.Env}
+    {π : Path} {x : String} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
+    {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
+    {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
+    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    (h : MatchPreparation D Δ Γ Ω Ω₁)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hfind : Ω.findVarPos x = some π.pos)
+    (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hs : ∀ root, Ω.lookup π.pos = some root →
+      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
+    (hnonempty : α ≠ none)
+    (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
+    (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
+    (hwr : BC.Write τ Pi (.cons T c αs τs (T_d.fieldTypes c αs τs)) τ')
+    (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ P α₀ η α τ) ∧
+      BC.SharedSubtype D Δ.toBC Γ η τ')
+    (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
+      BC.SharedSubtype D Δ.toBC Γ η τ' →
+      ∃ selected, EnvWrite Ω π (.shrBorrow ℓ P α₀ η α τ') selected ∧
+        selected.toBC = Ω_c) :
+    ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
+      Ω_l.BorrowDepAcyclic ∧ Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC := by
+  obtain ⟨η, hr₁, hs₁, hbelow⟩ := h.shared_spine hinv hacyc hr hs
+  obtain ⟨η', hr', hready⟩ := hready
+  have heq := hr'.det hr₁
+  cases heq
+  obtain ⟨selected, hwselected, hbc⟩ := hchosen η hbelow hready
+  obtain ⟨Ω_l, hwfinal, houtputs⟩ :=
+    h.write_current_image hinv hacyc hr hs hwselected
+  obtain ⟨hinv₁, hacyc₁⟩ := h.refinement.preserves hinv hacyc
+  have hfind₁ := (h.findVarPos_eq x).trans hfind
+  obtain ⟨href, hinv_l, hacyc_l⟩ :=
+    hwfinal.current_constructor_refines hinv₁ hacyc₁ hfind₁ hr₁ hs₁ hnonempty
+      hready hacc hT hc hwr
+  have hout := write_outFrames_current (Env.lt_curFrame_length_of_findVarPos hfind₁) hwfinal
+  exact ⟨Ω_l, h.refinement.trans href, hinv_l, hacyc_l, houtputs.trans hbc,
+    (congrArg Env.toBC hout).trans (preparation_caller_image h)⟩
+
+/-- The actual selected Match refinement has the original caller BC image.
+Shared access may alter caller representation during preparation; its final
+current-view write is nevertheless at the original current-frame variable. -/
+theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {Ω_c : BC.Env} {p : BC.Place} {π : BC.Path}
+    {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
+    {αs αs₀ : List (Option Lifetime)} {τs τs₀ : List BC.Value}
+    {vs : List Value} {π_v : Path}
+    (hD : D.WellFormed)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hacyc : Ω.BorrowDepAcyclic)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
+    (hT : D.HasTypeDecl T T_d)
+    (hpl : Place Γ Ω p .immut (.adt T (some c) cons αs₀ τs₀ vs) π_v)
+    (hwr : BC.EnvWrite Ω.toBC π
+      (.cons T c αs τs (T_d.fieldTypes c αs τs)) Ω_c) :
+    ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
+      Ω_l.BorrowDepAcyclic ∧ Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC := by
+  rcases updateViewPlace_construction hD hinv hacc hT hpl hwr with hphysical | hshared
+  · obtain ⟨Ω_l, hu, hr, hi, ha, he⟩ := hphysical.refines hT hinv hacyc
+    exact ⟨Ω_l, hr, hi, ha, he, congrArg Env.toBC (updateViewPlace_outFrames hu)⟩
+  · obtain ⟨π_b, ℓ, P_b, α₀, τ₀, α, σ, σ', Q, Pi_b,
+      hread, hfind, hphysical, hspine, hnonempty, hacc_b, hwr_b, hlift, hcont⟩ := hshared
+    have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+      simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+    have hlocal := Env.wellFormed_read_at hwf.bindingsWf hread
+    have hal := hwf.allLive_of_envRead hread
+    have hacc_w : BC.Access Γ (.shrBorrow (some α₀) σ) (.deref :: Q) .immut
+        (.adt T αs τs) (.deref :: Pi_b) :=
+      .derefSharedBorrow rfl rfl rfl (Or.inl rfl) hacc_b
+    have hview_w : SharedSubtypeVT D Δ Γ
+        (.shrBorrow ℓ P_b α₀ τ₀ α σ) (.shrBorrow (some α₀) σ) :=
+      .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
+    have hal_w : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) σ) :=
+      ⟨hal.1, hal.2.2.2⟩
+    obtain ⟨v, π', hpe, hview, hlv⟩ :=
+      placeEval_shared_subtype hwf hacyc hacc_w (.immut rfl rfl) _
+        hview_w (.deref :: Q) rfl (.shrBorrow (some α₀) σ) rfl
+        π_b π_b hal hal_w hread
+    obtain ⟨c', cons', αs', τs', vs', π'', hc, hpe', hrel⟩ :=
+      hpe.normalize_adt_aux Ω.loanSet.card hwf hacyc
+        (Finset.empty_subset _) (by simp) hT (Or.inl rfl)
+        hread hview hlv Env.ZeroReach.empty
+    obtain ⟨heq, hrest⟩ := (hlift _ _ hpe').adt_agree hwf.toWellFormed hpl
+    cases heq
+    have hview_i : SharedSubtypeVT D Δ Γ
+        (.shrBorrow ℓ P_b α₀ τ₀ α σ) (.shrBorrow (some α₀) τ₀) :=
+      .shrBorrow rfl rfl (.refl rfl) (.refl rfl)
+    have hw_i : BC.Value.WellFormed D Δ.toBC (.shrBorrow (some α₀) τ₀) :=
+      BC.Value.WellFormed.shrBorrow_iff.mpr hlocal.2.2.1
+    have hal_i : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) τ₀) :=
+      ⟨hal.1, hal.2.1⟩
+    have hbelow : BC.SharedSubtype D Δ.toBC Γ
+        (.shrBorrow (some α₀) τ₀) (.shrBorrow (some α₀) σ) :=
+      .shrBorrow rfl rfl (.refl rfl) hlocal.2.1
+    have hwrite_w : BC.Write (.shrBorrow (some α₀) σ) (.deref :: Pi_b)
+        (.cons T c αs τs (T_d.fieldTypes c αs τs)) (.shrBorrow (some α₀) σ') :=
+      .derefShrBorrow rfl rfl rfl hwr_b
+    obtain ⟨Ω₁, w, η, hprep, hrw, hvw, hη₀, hη, hvalid, hfrozen, hctor⟩ :=
+      shared_access_preparation hinv hacyc hread hview_i hw_i hal_i hal_w
+        hbelow hacc_w hT hc hpe' hwrite_w
+    obtain ⟨τ₁, hr₁, hs₁, hbelow₁⟩ := hprep.shared_spine hinv hacyc hread hspine
+    have heq := hrw.det hr₁
+    cases heq
+    obtain ⟨hinv₁, ha₁⟩ := hprep.refinement.preserves hinv hacyc
+    have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
+      simpa only [Env.consAnonList_nil] using hinv₁.core.wellFormedAndLive
+    have hwhole := hvw.trans hwf₁.declsWf
+      (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
+    have hready := (hwhole.shrBorrow_components hal.1).2
+    apply finish_constructor_caller_image hprep hinv hacyc hfind hread hspine hnonempty
+      hacc_b hT hc hwr_b ⟨τ₁, hr₁, hready⟩
+    intro initial hbelow hready
+    obtain ⟨selected, hu, hbc, hw⟩ := hcont initial hbelow hready
+    exact ⟨selected, hw, hbc⟩
+
+end BorrowCheck.LLBCA.Call
+
+end

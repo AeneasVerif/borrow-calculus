@@ -33,11 +33,11 @@ theorem Env.InitialViews.toBC_eq
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) :
     Ω'.toBC = Ω.toBC := by
-  let f := fun p : TypedBinder × BC.Value =>
-    match p.1.binder with
+  let f := fun p : Binder × BC.Value =>
+    match p.1 with
     | .named x => some (x, p.2)
     | .anon => none
-  have hmap (xs : List (TypedBinder × Value)) :
+  have hmap (xs : List (Binder × Value)) :
       (xs.map (fun p => (p.1, p.2.toBC))).filterMap f = bindingsToBC xs := by
     rw [List.filterMap_map]
     unfold bindingsToBC
@@ -53,7 +53,7 @@ theorem Env.InitialViews.findVarPos_eq
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) (x : String) :
     Ω'.findVarPos x = Ω.findVarPos x := by
   have heq := congrArg
-    (List.findIdx? fun p : TypedBinder × BC.Value => p.1.binder == .named x)
+    (List.findIdx? fun p : Binder × BC.Value => p.1 == .named x)
     (h.curFrame_map hlen)
   simpa only [List.findIdx?_map, Function.comp_def, Env.findVarPos] using heq
 

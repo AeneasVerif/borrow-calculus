@@ -201,7 +201,7 @@ theorem EnvWrite.initialRefine
             some (b, root) := by
           rw [Env.outFrames_bindings]
           rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
-        have hf := (hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)).1
+        have hf := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
         exact hf.write hw (hnewlive _ (hf.read hr))
 
 end BorrowCheck.LLBCA

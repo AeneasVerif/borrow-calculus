@@ -247,8 +247,6 @@ def Value.IsFakeMutLoan : Value → Prop
   | .fakeMutLoan _ _ => True
   | _ => False
 
-abbrev TypedBinder := LLBC.TypedBinder
-
 /-- The latest future-type view stored by a mutable or virtual mutable loan. -/
 @[typst "platest" [true, true] false]
 def latestFuture : BC.Value → List BC.Value → BC.Value
@@ -256,21 +254,20 @@ def latestFuture : BC.Value → List BC.Value → BC.Value
   | _, τ :: τs => latestFuture τ τs
 
 
-/-- An element of an LLBC^α environment: either a binding of a value to a typed
-    binder, or a `Frame` — a stack-frame delimiter carrying no data at all.
+/-- An element of an LLBC^α environment: either a binding of a value to a named
+    or anonymous binder, or a `Frame` — a stack-frame delimiter carrying no data.
 
     See `doc/Proofs/llbca.typ` (§ Environments). A `Frame` is pushed whenever we
     enter the body of a function, so an environment that has descended into
     several nested calls holds several frames. -/
 inductive EnvElem where
   /-- `b ↦ v` -/
-  | binding : TypedBinder → Value → EnvElem
+  | binding : Binder → Value → EnvElem
   /-- `Frame` -/
   | frame : EnvElem
   deriving Inhabited
 
-/-- An LLBC^α environment: a list of elements.
-    Reuses the LLBC typed binder (binder + BC type). -/
+/-- An LLBC^α environment: a list of bindings and frame delimiters. -/
 structure Env where
   elems : List EnvElem
   deriving Inhabited
@@ -281,7 +278,7 @@ structure Env where
     uses; frames carry no value, so they are simply skipped. It is also the list
     that positions address (`Env.lookup`), so a path can never point at a frame. -/
 @[typst "ebindings" [true] false]
-def Env.bindings (Ω : Env) : List (TypedBinder × Value) :=
+def Env.bindings (Ω : Env) : List (Binder × Value) :=
   Ω.elems.filterMap fun e =>
     match e with
     | .binding b v => some (b, v)
@@ -305,12 +302,12 @@ def Env.loans (Ω : Env) : List LoanId :=
 def Env.loanSet (Ω : Env) : Finset LoanId :=
   Ω.loans.toFinset
 
-/-- `lifetimes(Ω)`: every lifetime occurring in `Ω` — in the values *and* in the
-    type annotation of every binder. -/
+/-- `lifetimes(Ω)`: every lifetime occurring in the bound values, including
+    their embedded BC types and bottom layout annotations. -/
 @[typst "plfts" [true] false]
 def Env.lifetimeSet (Ω : Env) : Finset Lifetime :=
   Ω.bindings.foldl
-    (fun acc bv => acc ∪ bv.1.ty.allLifetimes ∪ bv.2.allLifetimes) ∅
+    (fun acc bv => acc ∪ bv.2.allLifetimes) ∅
 
 /-- The value at binding position `i`.
 
@@ -328,7 +325,7 @@ def Env.lookup (env : Env) (i : Nat) : Option Value :=
     in the whole environment because `Env.curFrame` is a prefix of it. -/
 @[typst "ecurfindpos" [true, true] false]
 def Env.findVarPos (env : Env) (x : String) : Option Nat :=
-  env.curFrame.bindings.findIdx? (fun p => p.1.binder == .named x)
+  env.curFrame.bindings.findIdx? (fun p => p.1 == .named x)
 
 /-- `Ω_cur[x]`: the value bound to the *variable name* `x`, resolved through
     `Env.findVarPos` and therefore stopping at the first `Frame`. -/
@@ -347,18 +344,18 @@ def Env.updateElems : List EnvElem → Nat → Value → List EnvElem
 def Env.update (env : Env) (i : Nat) (τ : Value) : Env :=
   ⟨Env.updateElems env.elems i τ⟩
 
-/-- Prepend an anonymous binding `_ : τ ↦ v` to the front of the environment. Used by the
+/-- Prepend an anonymous binding `_ ↦ v` to the front of the environment. Used by the
     assignment rule, which moves the value being overwritten to a fresh anonymous binding. -/
-@[typst "epushanon" [true, true, true] false]
-def Env.pushAnon (env : Env) (τ : BC.Value) (v : Value) : Env :=
-  ⟨.binding ⟨.anon, τ⟩ v :: env.elems⟩
+@[typst "epushanon" [true, true] false]
+def Env.pushAnon (env : Env) (v : Value) : Env :=
+  ⟨.binding .anon v :: env.elems⟩
 
-/-- Prepend an anonymous binding `_ ↦ v` (with a placeholder type annotation) to the front of the
-    environment. Used to *hold* intermediate operand results (e.g. tuple components) and by
+/-- Prepend an anonymous binding `_ ↦ v` to the front of the environment.
+    Used to *hold* intermediate operand results (e.g. tuple components) and by
     `WellFormedVal`. -/
 @[typst "econsanon" [true, true] false]
 def Env.consAnon (v : Value) (env : Env) : Env :=
-  ⟨.binding ⟨.anon, .bot (.lit .bool)⟩ v :: env.elems⟩
+  ⟨.binding .anon v :: env.elems⟩
 
 /-- Push a `Frame` on the environment: done when entering the body of a function. -/
 @[typst "epushframe" [true] false]
@@ -370,7 +367,7 @@ def Env.pushFrame (env : Env) : Env :=
 def Env.popFrameElems : List EnvElem → List EnvElem
   | [] => []
   | .frame :: el => el
-  | .binding b v :: el => .binding ⟨.anon, b.ty⟩ v :: Env.popFrameElems el
+  | .binding _ v :: el => .binding .anon v :: Env.popFrameElems el
 
 /-- `Ω_c, Frame, Ω`: push the callee frame `Ω_c` on `Ω`, entering the body of a
     function. -/

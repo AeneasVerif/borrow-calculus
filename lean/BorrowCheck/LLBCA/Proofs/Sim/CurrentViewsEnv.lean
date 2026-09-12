@@ -8,7 +8,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
 namespace BorrowCheck.LLBCA
 
 def Env.CurrentViews (D : BC.DeclCtx) (Γ_s : BC.LftCtx) (Ω Ω' : Env) : Prop :=
-  ∀ i : Nat, Option.Rel (fun x y : TypedBinder × Value =>
+  ∀ i : Nat, Option.Rel (fun x y : Binder × Value =>
     x.1 = y.1 ∧ LLBCA.CurrentViews D Γ_s x.2 y.2) Ω.bindings[i]? Ω'.bindings[i]?
 
 theorem Env.CurrentViews.symm {D : BC.DeclCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
@@ -35,7 +35,7 @@ theorem Env.CurrentViews.symm {D : BC.DeclCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
           | some hr => exact .some ⟨hr.1.symm, hr.2.symm⟩
 
 theorem Env.CurrentViews.update {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
-    {Ω : Env} {i : Nat} {b : TypedBinder} {v w : Value}
+    {Ω : Env} {i : Nat} {b : Binder} {v w : Value}
     (hget : Ω.bindings[i]? = some (b, v)) (h : LLBCA.CurrentViews D Γ_s v w) :
     Env.CurrentViews D Γ_s Ω (Ω.update i w) := by
   intro j

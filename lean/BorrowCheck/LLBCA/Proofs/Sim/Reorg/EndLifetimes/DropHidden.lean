@@ -232,7 +232,7 @@ theorem Env.toBC_dropDeadHidden (Ω : Env) :
   simp only [List.filterMap_map]
   refine List.filterMap_congr ?_
   intro p _
-  cases hb : p.1.binder with
+  cases hb : p.1 with
   | anon => simp [hb]
   | named x => simp [hb, Value.toBC_dropDeadHidden p.2]
 
@@ -903,7 +903,7 @@ Only `bindingsWf`, `allLive`, the three `Linked` obligations and the per-binding
 
 private theorem dropBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true) :
-    ∀ (pre suffix : List (TypedBinder × Value)) (Λ : Finset LoanId),
+    ∀ (pre suffix : List (Binder × Value)) (Λ : Finset LoanId),
       Ω.bindings = pre ++ suffix →
       RetargetedBindings D Δ Γ Ω Λ suffix
         (suffix.map fun p => (p.1, p.2.dropDeadHidden)) := by
@@ -981,8 +981,7 @@ theorem Env.dropDeadHidden_sim (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [Env.outFrames_bindings_dropDeadHidden] at hp
         obtain ⟨q, hq, hpq⟩ := List.mem_map.mp hp
         subst hpq
-        exact ⟨Value.AllValidLifetimes.dropDeadHidden (hfrozen q hq).1,
-          (hfrozen q hq).2⟩),
+        exact Value.AllValidLifetimes.dropDeadHidden (hfrozen q hq)),
     Env.toBC_dropDeadHidden Ω⟩
 
 end BorrowCheck.LLBCA

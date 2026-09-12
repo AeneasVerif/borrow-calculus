@@ -829,7 +829,7 @@ private theorem Value.endLifetimes_lift
   exact ⟨v', hendv, hto⟩
 
 /-- Every environment has *some* lifetime-ending image: frames are preserved and
-    each binding is sent to an arbitrary image of its type and value. Used for the
+    each binding is sent to an arbitrary image of its value. Used for the
     bindings outside the current frame, which BC does not see. -/
 private theorem Env.endLifetimes_exists (Ξ : BC.LftCtx) :
     ∀ el : List EnvElem,
@@ -844,11 +844,10 @@ private theorem Env.endLifetimes_exists (Ξ : BC.LftCtx) :
           exact ⟨.frame :: rest',
             congrArg (fun l => true :: l) hrest.1, hrest.2⟩
       | binding b v =>
-          obtain ⟨ty', hty⟩ := BC.Value.existsEndLifetimes Ξ b.ty
           obtain ⟨v', hv'⟩ := Value.EndLifetimes.exists Ξ v
-          exact ⟨.binding ⟨b.binder, ty'⟩ v' :: rest',
+          exact ⟨.binding b v' :: rest',
             congrArg (fun l => false :: l) hrest.1,
-            .cons ⟨rfl, hty, hv'⟩ hrest.2⟩
+            .cons ⟨rfl, hv'⟩ hrest.2⟩
 
 theorem Env.endLifetimes_lift
     {Ξ : BC.LftCtx}
@@ -893,52 +892,41 @@ theorem Env.endLifetimes_lift
                     intro p hp
                     exact hcons p (by simp [hp])
                   cases b with
-                  | mk binder ty =>
-                      cases binder with
-                      | anon =>
-                          have hend' : BC.Env.EndLifetimes D Ξ
-                              (Env.mk rest).toBC ⟨bindings_r⟩ := by
-                            simpa [Env.toBC, bindingsToBC] using hend
+                  | anon =>
+                      have hend' : BC.Env.EndLifetimes D Ξ
+                          (Env.mk rest).toBC ⟨bindings_r⟩ := by
+                        simpa [Env.toBC, bindingsToBC] using hend
+                      obtain ⟨rest', hrest, hto⟩ :=
+                        ih hps hpsCons bindings_r hend'
+                      obtain ⟨v', hv'⟩ := Value.EndLifetimes.exists Ξ v
+                      refine ⟨.binding .anon v' :: rest', ?_, ?_⟩
+                      · exact ⟨congrArg (fun l => false :: l) hrest.1,
+                          .cons ⟨rfl, hv'⟩ hrest.2⟩
+                      · simpa [bindingsToBC] using hto
+                  | named x =>
+                      change List.Forall₂ _
+                        ((x, v.toBC) ::
+                          bindingsToBC (Env.mk rest).curFrame.bindings)
+                        bindings_r at hend
+                      cases hend with
+                      | cons hhead htail =>
+                          rename_i p_r bindings_r'
+                          obtain ⟨x', τ'⟩ := p_r
+                          obtain ⟨hx, hvalue⟩ := hhead
+                          have hx' : x = x' := by simpa using hx
+                          subst x'
+                          obtain ⟨v', hv', hto_v'⟩ :=
+                            Value.endLifetimes_lift Ξ v τ' hvCons hv hvalue
                           obtain ⟨rest', hrest, hto⟩ :=
-                            ih hps hpsCons bindings_r hend'
-                          obtain ⟨ty', hty⟩ :=
-                            BC.Value.existsEndLifetimes Ξ ty
-                          obtain ⟨v', hv'⟩ :=
-                            Value.EndLifetimes.exists Ξ v
-                          refine ⟨.binding ⟨.anon, ty'⟩ v' :: rest',
-                            ?_, ?_⟩
+                            ih hps hpsCons bindings_r' htail
+                          refine ⟨.binding (.named x) v' :: rest', ?_, ?_⟩
                           · exact ⟨congrArg (fun l => false :: l) hrest.1,
-                              .cons ⟨rfl, hty, hv'⟩ hrest.2⟩
-                          · simpa [bindingsToBC] using hto
-                      | named x =>
-                          change List.Forall₂ _
-                            ((x, v.toBC) ::
-                              bindingsToBC (Env.mk rest).curFrame.bindings)
-                            bindings_r at hend
-                          cases hend with
-                          | cons hhead htail =>
-                              rename_i p_r bindings_r'
-                              obtain ⟨x', τ'⟩ := p_r
-                              obtain ⟨hx, hvalue⟩ := hhead
-                              have hx' : x = x' := by simpa using hx
-                              subst x'
-                              obtain ⟨v', hv', hto_v'⟩ :=
-                                Value.endLifetimes_lift
-                                  Ξ v τ' hvCons hv hvalue
-                              obtain ⟨ty', hty⟩ :=
-                                BC.Value.existsEndLifetimes Ξ ty
-                              obtain ⟨rest', hrest, hto⟩ :=
-                                ih hps hpsCons bindings_r' htail
-                              refine ⟨.binding ⟨.named x, ty'⟩ v' :: rest',
-                                ?_, ?_⟩
-                              · exact ⟨congrArg (fun l => false :: l) hrest.1,
-                                  .cons ⟨rfl, hty, hv'⟩ hrest.2⟩
-                              · simp only [Env.curFrame_cons_binding,
-                                  Env.bindings_cons_binding, bindingsToBC,
-                                  List.filterMap_cons]
-                                rw [hto_v'.toBC_eq]
-                                exact congrArg
-                                  (fun tail => (x, τ') :: tail) hto
+                              .cons ⟨rfl, hv'⟩ hrest.2⟩
+                          · simp only [Env.curFrame_cons_binding,
+                              Env.bindings_cons_binding, bindingsToBC,
+                              List.filterMap_cons]
+                            rw [hto_v'.toBC_eq]
+                            exact congrArg (fun tail => (x, τ') :: tail) hto
         obtain ⟨elems', hbindings, hto⟩ := key
         exact ⟨⟨elems'⟩, hbindings,
           congrArg BC.Env.mk hto⟩

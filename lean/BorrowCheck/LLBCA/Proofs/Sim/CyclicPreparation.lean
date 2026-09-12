@@ -30,7 +30,7 @@ theorem Env.CyclicRepr.findVarPos_eq
     (h : Env.CyclicRepr D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) (x : String) :
     Ω'.findVarPos x = Ω.findVarPos x := by
-  have heq := congrArg (List.findIdx? fun b : TypedBinder => b.binder == .named x)
+  have heq := congrArg (List.findIdx? fun b : Binder => b == .named x)
     (h.curFrame_binders hlen)
   simpa only [List.findIdx?_map, Function.comp_def, Env.findVarPos] using heq
 
@@ -348,7 +348,7 @@ theorem Env.BindingImages.lookups {Ω Ω' : Env} {i : Nat} {v w : Value}
   | some hp => exact hp.2
 
 theorem Env.BindingImages.update_both
-    {Ω Ω' : Env} {i : Nat} {b b' : TypedBinder} {old old' v w : Value}
+    {Ω Ω' : Env} {i : Nat} {b b' : Binder} {old old' v w : Value}
     (h : Env.BindingImages Ω Ω')
     (hget : Ω.bindings[i]? = some (b, old))
     (hget' : Ω'.bindings[i]? = some (b', old'))

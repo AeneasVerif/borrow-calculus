@@ -12,21 +12,25 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-/-- **`Eval-Assign` simulates.**
-
-    BC statement evaluation produces a *set* of outcomes
-    (`doc/BC/13-statements.typ`), and an assignment always succeeds with the
-    singleton `{((), Γ, Ω₂)}`; the LLBC^α rule produces the single outcome
-    `((), Γ, Ω')`, so the obligation is to land on that one BC outcome.
-
-    The hypothesis `hs` pins `s` down to an assignment, and the remaining BC
-    statement rules are discharged by contradiction. The fuel index `n` is
-    irrelevant here: an assignment neither loops nor calls. -/
-theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
+/-- Realize assignment using supplied primitive choices and retain their
+proof-local endpoint property through the actual destination write. -/
+theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     {s : BC.Statement} {p₀ : BC.Place} {rv₀ : BC.Rvalue}
+    {P : Env → Prop}
+    (hchoose : ∀ {Ω rv τ Ω_r'},
+      BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r' →
+      Env.SimInvariant D Δ Γ [] Ω → Ω.BorrowDepAcyclic → P Ω →
+      ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+        Ω'.toBC = Ω_r' ∧ ToBC v τ ∧ P (Env.consAnon v Ω'))
+    (hfinish : ∀ {Ω Ω' p v old π},
+      Env.SimInvariant D Δ Γ [v] Ω → P (Env.consAnon v Ω) →
+      Place Γ Ω p .mut old π → EnvWrite Ω π v Ω' → P (Ω'.pushAnon old))
     (hs : s = .assign p₀ rv₀) (hD : D.WellFormed) :
-    StmtSim D Δ Γ n Ω s := by
-  intro hinv hacyc Out hbc
+    Env.SimInvariant D Δ Γ [] Ω → Ω.BorrowDepAcyclic →
+    ∀ Out, BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out → P Ω →
+      ∃ Ω', EvalStmt D Δ Γ Ω n s (.state .unit Γ Ω') ∧
+        Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧ P Ω' := by
+  intro hinv hacyc Out hbc hP
   cases hbc with
   | @abort _ _ _ _ hs' _ => exact absurd (hs.symm.trans hs') (by simp)
   | @nop _ _ _ _ hs' _ => exact absurd (hs.symm.trans hs') (by simp)
@@ -43,14 +47,15 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       exact absurd (hs.symm.trans hs') (by simp)
   | @loop _ _ _ _ _ _ _ _ hs' _ _ _ _ _ _ =>
       exact absurd (hs.symm.trans hs') (by simp)
-  | @call _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs' _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
+  | @call _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hs'
+      _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ =>
       exact absurd (hs.symm.trans hs') (by simp)
   | @assign _ _ _ _ p rv τ_rv Ω_r₁ τ_dest π_dest Ω_r₂
       hs' hrv hacc hdrop hcompat hwr hOut =>
       subst hs'
       subst hOut
-      obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hΩ₁, hto_rv⟩ :=
-        rvalue_sim hrv hinv hacyc hD
+      obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hΩ₁, hto_rv, hP₁⟩ :=
+        hchoose hrv hinv hacyc hP
       rw [← hΩ₁] at hacc hwr
       have hcore₁ := hinv₁.core
       have hclosed₁ :
@@ -110,11 +115,11 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                     exact Or.inr hq)))
           have hwf_v : v_rv.WellFormed D Δ Γ ∅ :=
             hwf₁.bindingsWf
-              (⟨.anon, .bot (.lit .bool)⟩, v_rv)
+              (.anon, v_rv)
               (by simp [Env.consAnonList, Env.consAnon])
           have hal_v : v_rv.AllValidLifetimes Γ :=
             hwf₁.allLive
-              (⟨.anon, .bot (.lit .bool)⟩, v_rv)
+              (.anon, v_rv)
               (by simp [Env.consAnonList, Env.consAnon])
           obtain ⟨Ω_b, hbot⟩ :=
             writeExists_of_place
@@ -197,16 +202,17 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                       hrestore (BC.PathElems.bot_not_mem_toLLBCA Pi)
                       (Value.UnfoldedPath.write hwrite_new
                         (hup _ hlook_dest))
+                  have hPOut := hfinish hinv₁ hP₁
+                    (.base hfind hlook_dest hpe)
+                    (EnvWrite.base hlook_new hwrite_new rfl)
                   refine ⟨
-                    .state .unit Γ
-                      ((Ω₁.update i_l out_new).pushAnon
-                        τ_dest v_dest),
+                    (Ω₁.update i_l out_new).pushAnon v_dest,
                     EvalStmt.assign rfl hrv_l
                       (.base hfind hlook_dest hpe)
                       hforget_dest hto_dest hcompat_l
                       (EnvWrite.base hlook_new hwrite_new rfl)
                       rfl rfl,
-                    ?_,
+                    ⟨?_,
                     Env.BorrowDepAcyclic.assign_restore hD hinv hacyc hrv_l
                       hinv₁ (.base hfind hlook_dest hpe)
                       (BC.PathElems.bot_not_mem_toLLBCA Pi)
@@ -215,7 +221,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                     by
                       simp only [Set.mem_singleton_iff,
                         BC.Outcome.state.injEq, true_and]
-                      simpa using hΩ₂⟩
+                      simpa using hΩ₂⟩, hPOut⟩
                   have hclosedDest : Value.ClosedCycles v_dest :=
                     Env.ClosedCycles.envRead hclosed₁ hreadHeld
                       (BC.PathElems.cycle_not_mem_toLLBCA Pi)
@@ -230,7 +236,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                   have hclosedOut :
                       Env.ClosedCycles
                         ((Ω₁.update i_l out_new).pushAnon
-                          τ_dest v_dest) := by
+                          v_dest) := by
                     have hcons :
                         Env.ClosedCycles
                           (Env.consAnon v_dest
@@ -257,8 +263,36 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                         (.base hfind hlook_dest hpe)
                         (BC.PathElems.cycle_not_mem_toLLBCA Pi)
                         (EnvWrite.base hlook_new
-                          hwrite_new rfl)) _ _⟩,
+                          hwrite_new rfl)) _⟩,
                     hclosedOut⟩
+
+/-- **`Eval-Assign` simulates.**
+
+    BC statement evaluation produces a *set* of outcomes
+    (`doc/BC/13-statements.typ`), and an assignment always succeeds with the
+    singleton `{((), Γ, Ω₂)}`; the LLBC^α rule produces the single outcome
+    `((), Γ, Ω')`, so the obligation is to land on that one BC outcome.
+
+    The hypothesis `hs` pins `s` down to an assignment, and the remaining BC
+    statement rules are discharged by contradiction. The fuel index `n` is
+    irrelevant here: an assignment neither loops nor calls. -/
+theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
+    {s : BC.Statement} {p₀ : BC.Place} {rv₀ : BC.Rvalue}
+    (hs : s = .assign p₀ rv₀) (hD : D.WellFormed) :
+    StmtSim D Δ Γ n Ω s := by
+  have hchoose : ∀ {Ω rv τ Ω_r'},
+      BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r' →
+      Env.SimInvariant D Δ Γ [] Ω → Ω.BorrowDepAcyclic → True →
+      ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
+        Ω'.toBC = Ω_r' ∧ ToBC v τ ∧ True := by
+    intro Ω rv τ Ω_r' hbc hinv ha hP
+    obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvalue_sim hbc hinv ha hD
+    exact ⟨Ω', v, he, hi, hb, ht, hP⟩
+  intro hinv ha Out hbc
+  obtain ⟨Ω', he, hi, hP⟩ :=
+    assign_sim_realization (P := fun _ => True) hchoose
+      (fun _ hP _ _ => hP) hs hD hinv ha Out hbc trivial
+  exact ⟨.state .unit Γ Ω', he, hi⟩
 
 end BorrowCheck.LLBCA
 

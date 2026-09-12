@@ -175,6 +175,8 @@ We give the rules for statement evaluation below.
         #dat($f_d$, "typeVars", $j$) |-> tau_j}$,
       $forall i, thin #jlftlive($Gamma$, $alpha_i$)
         quad forall j, thin #jallvalid($Gamma$, $tau_j$)$,
+      $forall j, thin #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
+      $forall j, thin #pendable($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_j$)$,
       $forall (alpha <= beta) in #dfield($f_d$, "lifetimeConstraints"), thin
         #jlftle($Gamma$, tsubst($sigma$, $alpha$), tsubst($sigma$, $beta$))$,
       $forall j, thin #dat($f_d$, "move", $j$) arrow.r.double
@@ -219,7 +221,10 @@ with a subtyping step before the match, in which case _Eval-Match-Adt_ applies
 
 Calling a function requires satisfying the moveability, forgettability and lifetime constraints
 declared by the function declaration.
+Every supplied type argument must also be well formed.
 A call has two outcomes: the callee either aborts, or returns an output of the expected type.
+
+#todo[Remove the constraint that every type argument must be endable after we update the type system.]
 
 #link(<fig-statement-eval>)[_Eval-Loop_] is checked against a *fixed point*
 $(Gamma_f, Omega_f)$: the entry state must be included in it

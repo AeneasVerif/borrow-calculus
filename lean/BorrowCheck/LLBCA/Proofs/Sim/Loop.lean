@@ -274,7 +274,7 @@ private theorem loop_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 fully well formed, but ordinary subtyping introduces a named dead lifetime. -/
 
 def literalSource : Env :=
-  ⟨[.binding ⟨.named "x", .lit .bool⟩ (.lit (.bool false))]⟩
+  ⟨[.binding (.named "x") (.lit (.bool false))]⟩
 
 def invalidFutureEnv : BC.Env :=
   ⟨[("x", .mutLoan (some ⟨"a"⟩) (.lit .bool))]⟩
@@ -313,7 +313,7 @@ theorem literal_source_invariant :
         sbToSl := ?_
         allLive := ?_ }
     · intro p hp
-      have heq : p = (⟨.named "x", .lit .bool⟩, .lit (.bool false)) := by
+      have heq : p = (.named "x", .lit (.bool false)) := by
         simpa [literalSource, Env.bindings] using hp
       cases heq
       trivial
@@ -339,12 +339,12 @@ theorem literal_source_invariant :
       have h := literal_read hr
       cases h
     · intro p hp
-      have heq : p = (⟨.named "x", .lit .bool⟩, .lit (.bool false)) := by
+      have heq : p = (.named "x", .lit (.bool false)) := by
         simpa [literalSource, Env.bindings] using hp
       cases heq
       trivial
   · intro b v hb ha
-    have heq : (b, v) = (⟨.named "x", .lit .bool⟩, .lit (.bool false)) := by
+    have heq : (b, v) = (.named "x", .lit (.bool false)) := by
       simpa [literalSource, Env.bindings] using hb
     cases heq
     cases ha

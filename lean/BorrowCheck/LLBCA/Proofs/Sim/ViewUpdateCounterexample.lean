@@ -25,14 +25,14 @@ private def D : BC.DeclCtx := ⟨fun _ => some T_d, fun _ => none⟩
 private def v : Value := .adt "T" (some 0) false [none] [] []
 
 private def Ω : Env :=
-  ⟨[.binding ⟨.named "loan", .tuple []⟩ (.shrLoan true ⟨0⟩ (some ⟨"a"⟩) v),
-    .binding ⟨.named "borrow", .tuple []⟩
+  ⟨[.binding (.named "loan") (.shrLoan true ⟨0⟩ (some ⟨"a"⟩) v),
+    .binding (.named "borrow")
       (.shrBorrow ⟨0⟩ [] ⟨"a"⟩ (.adt "T" [some ⟨"a"⟩] [])
         (some ⟨"a"⟩) (.adt "T" [some ⟨"a"⟩] []))]⟩
 
 private def viewEnv (τ : BC.Value) : Env :=
-  ⟨[.binding ⟨.named "loan", .tuple []⟩ (.shrLoan true ⟨0⟩ (some ⟨"a"⟩) v),
-    .binding ⟨.named "borrow", .tuple []⟩
+  ⟨[.binding (.named "loan") (.shrLoan true ⟨0⟩ (some ⟨"a"⟩) v),
+    .binding (.named "borrow")
       (.shrBorrow ⟨0⟩ [] ⟨"a"⟩ τ (some ⟨"a"⟩) τ)]⟩
 
 private theorem decls_wf : D.WellFormed := by
@@ -574,13 +574,13 @@ private theorem separated_update :
         BC.LftLiveOpt, BC.LftLive, Γ]
 
 private def preparedEnv : Env :=
-  ⟨[.binding ⟨.named "loan", .tuple []⟩ (.shrLoan true ⟨0⟩ (some ⟨"a"⟩) v),
-    .binding ⟨.named "borrow", .tuple []⟩
+  ⟨[.binding (.named "loan") (.shrLoan true ⟨0⟩ (some ⟨"a"⟩) v),
+    .binding (.named "borrow")
       (.shrBorrow ⟨0⟩ [] ⟨"a"⟩ (.cons "T" 0 [some ⟨"a"⟩] [] [])
         (some ⟨"a"⟩) (.adt "T" [some ⟨"a"⟩] []))]⟩
 
 private theorem checked_borrow {Ω_s : Env} {old : Value} {τ₀ τ : BC.Value}
-    (hget : Ω_s.bindings[1]? = some (⟨.named "borrow", .tuple []⟩, old))
+    (hget : Ω_s.bindings[1]? = some (.named "borrow", old))
     (hbelow : 1 < Ω_s.curFrame.bindings.length)
     (hloan : EnvRead Ω_s ⟨0, []⟩ (.shrLoan true ⟨0⟩ (some ⟨"a"⟩) v))
     (hwf₀ : τ₀.WellFormed D TyVarCtx.empty.toBC)
@@ -590,7 +590,7 @@ private theorem checked_borrow {Ω_s : Env} {old : Value} {τ₀ τ : BC.Value}
     (hshared : SharedSubtypeVT D TyVarCtx.empty Γ v τ₀) :
     CheckBinding D TyVarCtx.empty Γ Ω_s 1
       (.shrBorrow ⟨0⟩ [] ⟨"a"⟩ τ₀ (some ⟨"a"⟩) τ) := by
-  refine ⟨⟨.named "borrow", .tuple []⟩, old, hget,
+  refine ⟨.named "borrow", old, hget,
     ⟨.refl rfl, hsub, hwf₀, hwf⟩, ?_, ?_, ?_, ?_, ?_⟩
   · exact ⟨by simp [BC.LftLive, Γ], hlive₀,
       by simp [BC.LftLiveOpt, BC.LftLive, Γ], hlive⟩

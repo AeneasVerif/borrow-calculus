@@ -129,7 +129,7 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_views
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := closedCycles_of_invariant hinv
-  have each (i : Nat) {b : TypedBinder} {v : Value}
+  have each (i : Nat) {b : Binder} {v : Value}
       (hget : Ω.bindings[i]? = some (b, v)) :
       LLBCA.CyclicRepr D Δ Γ v (v.cyclicSnapshot bases false) ∧
         (v.cyclicSnapshot bases false).toBC = v.toBC := by

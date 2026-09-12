@@ -335,18 +335,15 @@ theorem sharedSubtype_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
     exact .invariant (ih₀ _ hm hwa hwb hwa' hwb' hra hrb)
       (ih₁ _ hm hwb hwa hwb' hwa' hrb hra)
 
-set_option maxHeartbeats 1000000 in
-/-- Transport the entire mutual subtyping/forgettability derivation, including
-    arbitrary intermediate types. Those intermediates use their canonical
-    `killOutside` images; the given endpoints may retain opaque bottom syntax. -/
-theorem forgettable_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
-    {Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx} {Α : BC.LftSet}
-    {inside : Bool} {τ : BC.Value} (h : BC.Forgettable D Δ Γ Α inside τ) :
-    ∀ Γ_f, LftMorphism Ξ.killOpt Γ Γ_f →
-    ∀ {σ : BC.Value}, τ.WellFormed D Δ → σ.WellFormed D Δ →
-      BC.KillRel Ξ τ σ →
-      BC.Forgettable D Δ Γ_f (Α.image Ξ.killOpt) inside σ := by
-  refine BC.Forgettable.rec (t := h)
+/- Share the explicit joint induction, as in BC's killRelCases, so both
+   subtype and forgettability transport expose the same checked cases. -/
+local syntax "lftMorphismProof " ident : tactic
+
+set_option hygiene false in
+public meta section
+macro_rules
+  | `(tactic| lftMorphismProof $rec:ident) => `(tactic| (
+  refine $rec (t := h)
     (motive_1 := fun Γ Α a b _ =>
       ∀ Γ_f, LftMorphism Ξ.killOpt Γ Γ_f →
       ∀ {a' b' : BC.Value}, a.WellFormed D Δ → b.WellFormed D Δ →
@@ -844,6 +841,34 @@ theorem forgettable_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
     subst he
     match σ with
     | .bot _ => exact .bot rfl
+
+  ))
+end
+
+set_option maxHeartbeats 1000000 in
+/-- Transport the entire mutual subtyping/forgettability derivation, including
+    arbitrary intermediate types. Those intermediates use their canonical
+    `killOutside` images; the given endpoints may retain opaque bottom syntax. -/
+theorem subtype_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
+    {Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx} {Α : BC.LftSet} {a b : BC.Value}
+    (h : BC.Subtype D Δ Γ Α a b) :
+    ∀ Γ_f, LftMorphism Ξ.killOpt Γ Γ_f →
+    ∀ {a' b' : BC.Value}, a.WellFormed D Δ → b.WellFormed D Δ →
+      a'.WellFormed D Δ → b'.WellFormed D Δ →
+      BC.KillRel Ξ a a' → BC.KillRel Ξ b b' →
+      BC.Subtype D Δ Γ_f (Α.image Ξ.killOpt) a' b' := by
+  lftMorphismProof BC.Subtype.rec
+
+set_option maxHeartbeats 1000000 in
+/-- Forgettability projection of the same explicit mutual transport proof. -/
+theorem forgettable_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
+    {Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx} {Α : BC.LftSet}
+    {inside : Bool} {τ : BC.Value} (h : BC.Forgettable D Δ Γ Α inside τ) :
+    ∀ Γ_f, LftMorphism Ξ.killOpt Γ Γ_f →
+    ∀ {σ : BC.Value}, τ.WellFormed D Δ → σ.WellFormed D Δ →
+      BC.KillRel Ξ τ σ →
+      BC.Forgettable D Δ Γ_f (Α.image Ξ.killOpt) inside σ := by
+  lftMorphismProof BC.Forgettable.rec
 
 private theorem killRels_self {Ξ : BC.LftCtx} {τs : List BC.Value}
     (h : ∀ τ ∈ τs, BC.KillRel Ξ τ τ) : BC.KillRels Ξ τs τs := by

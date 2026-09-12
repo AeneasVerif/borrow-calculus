@@ -214,7 +214,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
   have hvsWf : Values.WellFormed D Δ Γ ∅ vs :=
     Values.WellFormed.of_get (fun i hi => by
       apply hwf.bindingsWf
-        ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), vs[i])
+        ((.anon : Binder), vs[i])
       rw [consAnonList_bindings]
       apply List.mem_append_left
       simp only [List.mem_map]
@@ -224,7 +224,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
   have hvsLive : Values.AllValidLifetimes Γ vs :=
     Values.AllValidLifetimes.of_get (fun i hi => by
       apply hwf.allLive
-        ((⟨.anon, .bot (.lit .bool)⟩ : TypedBinder), vs[i])
+        ((.anon : Binder), vs[i])
       rw [consAnonList_bindings]
       apply List.mem_append_left
       simp only [List.mem_map]

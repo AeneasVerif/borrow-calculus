@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
     anonymous and outer-frame bindings. Hidden retained updates satisfy this
     stronger condition even when a nested CML's own image changes. -/
 def Env.BindingImages (Ω Ω' : Env) : Prop :=
-  ∀ i : Nat, Option.Rel (fun p q : TypedBinder × Value =>
+  ∀ i : Nat, Option.Rel (fun p q : Binder × Value =>
     p.1 = q.1 ∧ q.2.toBC = p.2.toBC) Ω.bindings[i]? Ω'.bindings[i]?
 
 theorem Env.BindingImages.curFrame_map {Ω Ω' : Env}
@@ -35,11 +35,11 @@ theorem Env.BindingImages.toBC_eq {Ω Ω' : Env}
     (h : Env.BindingImages Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length) :
     Ω'.toBC = Ω.toBC := by
-  let f := fun p : TypedBinder × BC.Value =>
-    match p.1.binder with
+  let f := fun p : Binder × BC.Value =>
+    match p.1 with
     | .named x => some (x, p.2)
     | .anon => none
-  have hmap (xs : List (TypedBinder × Value)) :
+  have hmap (xs : List (Binder × Value)) :
       (xs.map (fun p => (p.1, p.2.toBC))).filterMap f = bindingsToBC xs := by
     rw [List.filterMap_map]
     unfold bindingsToBC
@@ -49,7 +49,7 @@ theorem Env.BindingImages.toBC_eq {Ω Ω' : Env}
   exact congrArg BC.Env.mk heq
 
 theorem Env.BindingImages.update
-    {Ω : Env} {i : Nat} {b : TypedBinder} {old v : Value}
+    {Ω : Env} {i : Nat} {b : Binder} {old v : Value}
     (hget : Ω.bindings[i]? = some (b, old)) (hnew : v.toBC = old.toBC) :
     Env.BindingImages Ω (Ω.update i v) := by
   intro j

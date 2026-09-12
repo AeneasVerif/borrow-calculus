@@ -337,9 +337,9 @@ theorem Env.BorrowDepAcyclic.of_zero_direct_origin {Ω Ω' : Env}
 
 private theorem RetargetedBindings.binding_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {Λ : Finset LoanId}
-    {source target : List (TypedBinder × Value)}
+    {source target : List (Binder × Value)}
     (h : RetargetedBindings D Δ Γ Ω Λ source target)
-    {i : Nat} {b' : TypedBinder × Value} (hget : target[i]? = some b') :
+    {i : Nat} {b' : Binder × Value} (hget : target[i]? = some b') :
     ∃ b, source[i]? = some b ∧ BindingRetargets D Δ Γ Ω b b' := by
   induction h generalizing i b' with
   | nil => simp at hget

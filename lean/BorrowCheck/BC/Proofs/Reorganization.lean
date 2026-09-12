@@ -215,6 +215,71 @@ private theorem Value.EndLifetimes.noLifetimeFor_right
       subst_vars
       simp only [Value.noLifetimeFor]
 
+private theorem allValid_list_of_forall {Γ : LftCtx} {τs : List Value}
+    (h : ∀ τ ∈ τs, Value.AllValidLifetimes Γ τ) :
+    Values.AllValidLifetimes Γ τs := by
+  induction τs with
+  | nil => trivial
+  | cons τ τs ih =>
+      exact ⟨h τ (by simp), ih (fun υ hυ => h υ (by simp [hυ]))⟩
+
+private theorem liveOpt_mono {Γ Γ' : LftCtx}
+    (hmap : ∀ α, LftLive Γ α → LftLive Γ' α)
+    {α : Option Lifetime} (h : LftLiveOpt Γ α) : LftLiveOpt Γ' α := by
+  cases α with
+  | none => trivial
+  | some α => exact hmap α h
+
+private theorem allValid_of_noLifetime_mono {Γ Γ' : LftCtx}
+    (hmap : ∀ α, LftLive Γ α → LftLive Γ' α) {τ : Value}
+    (h : τ.noLifetimeFor Γ) : τ.AllValidLifetimes Γ' := by
+  induction τ using Value.induct with
+  | lit l => trivial
+  | var a => trivial
+  | tuple τs ih =>
+      simp only [Value.noLifetimeFor, Value.AllValidLifetimes] at h ⊢
+      exact allValid_list_of_forall (fun τ hτ => ih τ hτ (h τ hτ))
+  | mutBorrow α τ_p τ_c ihp ihc =>
+      simp only [Value.noLifetimeFor, Value.AllValidLifetimes] at h ⊢
+      exact ⟨liveOpt_mono hmap h.1, ihp h.2.1, ihc h.2.2⟩
+  | shrBorrow α τ ih =>
+      simp only [Value.noLifetimeFor, Value.AllValidLifetimes] at h ⊢
+      exact ⟨liveOpt_mono hmap h.1, ih h.2⟩
+  | mutLoan α τ ih =>
+      simp only [Value.noLifetimeFor, Value.AllValidLifetimes] at h ⊢
+      exact ⟨liveOpt_mono hmap h.1, ih h.2⟩
+  | shrLoan α τ ih =>
+      simp only [Value.noLifetimeFor, Value.AllValidLifetimes] at h ⊢
+      exact ⟨liveOpt_mono hmap h.1, ih h.2⟩
+  | box τ ih =>
+      simp only [Value.noLifetimeFor, Value.AllValidLifetimes] at h ⊢
+      exact ih h
+  | bot τ ih => trivial
+  | adt T αs τs ih =>
+      simp only [Value.noLifetimeFor, Value.AllValidLifetimes] at h ⊢
+      exact ⟨fun α hα => liveOpt_mono hmap (h.1 α hα),
+        allValid_list_of_forall (fun τ hτ => ih τ hτ (h.2 τ hτ))⟩
+  | cons T n αs τs υs iht ihυ =>
+      simp only [Value.noLifetimeFor, Value.AllValidLifetimes] at h ⊢
+      exact ⟨fun α hα => liveOpt_mono hmap (h.1 α hα),
+        allValid_list_of_forall (fun τ hτ => iht τ hτ (h.2.1 τ hτ)),
+        allValid_list_of_forall (fun υ hυ => ihυ υ hυ (h.2.2 υ hυ))⟩
+
+theorem Value.noLifetimeFor.allValid {Γ : LftCtx} {τ : Value}
+    (h : τ.noLifetimeFor Γ) : τ.AllValidLifetimes Γ :=
+  allValid_of_noLifetime_mono (fun _ ha => ha) h
+
+/-- Ending normalizes every non-layout lifetime, even in an arbitrary
+    previously nonlive binder annotation. No source validity is required. -/
+theorem Value.EndLifetimes.allValid_right {Γ : LftCtx} {τ τ' : Value}
+    (h : τ.EndLifetimes D Γ τ') : τ'.AllValidLifetimes Γ :=
+  h.noLifetimeFor_right.allValid
+
+theorem Value.EndLifetimes.allValid_mono {Γ Γ' : LftCtx} {τ τ' : Value}
+    (hmap : ∀ α, LftLive Γ α → LftLive Γ' α)
+    (h : τ.EndLifetimes D Γ τ') : τ'.AllValidLifetimes Γ' :=
+  allValid_of_noLifetime_mono hmap h.noLifetimeFor_right
+
 theorem Value.EndLifetimes.shape {Γ : LftCtx}
     {τ τ' : Value} (h : τ.EndLifetimes D Γ τ') :
     τ'.shape = τ.shape := by

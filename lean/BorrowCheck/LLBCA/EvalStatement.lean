@@ -79,7 +79,8 @@ def Outcome.lift : Outcome → Option Outcome
 
 /-- `Ω_(f_d)(σ, v⃗)`: the *callee frame* a function body starts from — the local
     variables and the output variable at `⊥`, the input variables at the argument
-    values `υs`, all at their `σ`-instantiated declared types.
+    values `υs`. The bottom values retain their `σ`-instantiated declared
+    types as layout annotations; binders carry no types.
 
     The LLBC^α counterpart of BC's `FunDecl.env`, with the variables pushed in
     the same order — first the output variable, then the inputs, then the
@@ -90,11 +91,11 @@ def Outcome.lift : Outcome → Option Outcome
 @[typst "denvcall" [true, true, true] false]
 def FunDecl.envCall (f_d : BC.FunDecl) (σ : BC.Subst) (υs : Nat → Value) : Env :=
   ⟨ (f_d.locals.map
-        (fun p => EnvElem.binding ⟨.named p.1, p.2.subst σ⟩
+        (fun p => EnvElem.binding (.named p.1)
           (.bot none (p.2.subst σ)))).reverse ++
     (f_d.inputs.zipIdx.map
-        (fun q => EnvElem.binding ⟨.named q.1.1, q.1.2.subst σ⟩ (υs q.2))).reverse ++
-    [EnvElem.binding ⟨.named BC.outVar, f_d.output.subst σ⟩
+        (fun q => EnvElem.binding (.named q.1.1) (υs q.2))).reverse ++
+    [EnvElem.binding (.named BC.outVar)
       (.bot none (f_d.output.subst σ))] ⟩
 
 /-- `fresh_subst(σ, f_d, Γ, ᾱ, τ⃗, Ω)`: `σ` renames the lifetimes that `f_d` does
@@ -177,7 +178,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       ToBC v_dest τ_dest →
       Compat D v_rv v_dest →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
-      Ω' = Ω₂.pushAnon τ_dest v_dest →
+      Ω' = Ω₂.pushAnon v_dest →
       o = .state .unit Γ Ω' →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Free: the box disappears, but the value it held is kept, in a fresh
@@ -195,7 +196,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Forgettable D Δ Γ ∅ false v →
       BC.Compat D τ_b (.box τ) →
       EnvWrite Ω π (.bot none τ_b) Ω₁ →
-      Ω' = Ω₁.pushAnon τ v →
+      Ω' = Ω₁.pushAnon v →
       o = .state .unit Γ Ω' →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Switch-Branch -/
@@ -318,7 +319,10 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a)) →
       Ωs 0 = Ω →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
-        EvalOp D Δ Γ (Ωs k) op_k (υs k) (Ωs (k + 1))) →
+        EvalOp D Δ Γ
+          (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
+          op_k (υs k)
+          (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) →
       SubstFresh σ f_d Γ αs τs (Ωs m) →
       Γ₁ = Γ.freeze →
       EnvSubtype D Δ Γ₁
@@ -339,7 +343,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Compat D v_out v_dest →
       Forgettable D Δ Γ ∅ false v_dest →
       EnvWrite Ω'₄ π_dest v_out Ω'₅ →
-      Ω'' = Ω'₅.pushAnon τ_dest v_dest →
+      Ω'' = Ω'₅.pushAnon v_dest →
       o = .state .unit Γ Ω'' →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Call-Body-Stop: the callee aborted, or ran out of fuel; the outcome is
@@ -359,7 +363,10 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a)) →
       Ωs 0 = Ω →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
-        EvalOp D Δ Γ (Ωs k) op_k (υs k) (Ωs (k + 1))) →
+        EvalOp D Δ Γ
+          (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
+          op_k (υs k)
+          (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) →
       SubstFresh σ f_d Γ αs τs (Ωs m) →
       Γ₁ = Γ.freeze →
       EnvSubtype D Δ Γ₁

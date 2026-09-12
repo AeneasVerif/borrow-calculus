@@ -541,11 +541,11 @@ private theorem ShrValueEnd.liftHead
       exact .tail hprefixSteps hlastStep
 
 def Env.consBinding
-    (p : TypedBinder × Value) (Ω : Env) : Env :=
+    (p : Binder × Value) (Ω : Env) : Env :=
   ⟨.binding p.1 p.2 :: Ω.elems⟩
 
 private theorem EnvRead.consBinding
-    {p : TypedBinder × Value} {Ω : Env}
+    {p : Binder × Value} {Ω : Env}
     {π : Path} {v : Value}
     (hread : EnvRead Ω π v) :
     EnvRead (Env.consBinding p Ω)
@@ -556,7 +556,7 @@ private theorem EnvRead.consBinding
         simpa [Env.consBinding, Env.lookup] using hlook) hinner
 
 private theorem EnvWrite.consBinding
-    {p : TypedBinder × Value} {Ω Ω' : Env}
+    {p : Binder × Value} {Ω Ω' : Env}
     {π : Path} {new : Value}
     (hwrite : EnvWrite Ω π new Ω') :
     EnvWrite (Env.consBinding p Ω)
@@ -571,7 +571,7 @@ private theorem EnvWrite.consBinding
 
 private theorem DirectShrEnvEnd.consBinding
     {Γ : BC.LftCtx}
-    {p : TypedBinder × Value} {Ω Ω' : Env}
+    {p : Binder × Value} {Ω Ω' : Env}
     (hstep : DirectShrEnvEnd Γ Ω Ω') :
     DirectShrEnvEnd Γ
       (Env.consBinding p Ω) (Env.consBinding p Ω') := by
@@ -581,7 +581,7 @@ private theorem DirectShrEnvEnd.consBinding
 
 private theorem ShrEnvEnd.consBinding
     {Γ : BC.LftCtx}
-    {p : TypedBinder × Value} {Ω Ω' : Env}
+    {p : Binder × Value} {Ω Ω' : Env}
     (hsteps : ShrEnvEnd Γ Ω Ω') :
     ShrEnvEnd Γ
       (Env.consBinding p Ω) (Env.consBinding p Ω') := by

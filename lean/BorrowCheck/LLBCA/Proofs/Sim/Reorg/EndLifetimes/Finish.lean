@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes
 public import BorrowCheck.LLBCA.Proofs.Typing.Shape
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
 
 @[expose] public section
 
@@ -336,7 +337,7 @@ private theorem Env.EndLifetimes.read
           obtain ⟨p', hp', hrel⟩ :=
             List.Forall₂.getElem?_right hend.2 hp
           obtain ⟨root', hread', hv⟩ :=
-            hrel.2.2.read hvalue
+            hrel.2.read hvalue
           refine ⟨root', .base ?_ hread', hv⟩
           apply Option.map_eq_some_iff.mpr
           exact ⟨p', hp', rfl⟩
@@ -603,7 +604,7 @@ private theorem Env.EndLifetimes.read_right
           obtain ⟨p, hp, hrel⟩ :=
             List.Forall₂.getElem?_left hend.2 hp'
           obtain ⟨root, hread, hv⟩ :=
-            hrel.2.2.read_right hvalue
+            hrel.2.read_right hvalue
           refine ⟨root, .base ?_ hread, hv⟩
           apply Option.map_eq_some_iff.mpr
           exact ⟨p, hp, rfl⟩
@@ -1224,7 +1225,7 @@ private theorem Env.AllValidLifetimes.endLifetimes
       rcases hp' with rfl | hp'
       · exact Value.AllValidLifetimes.endLifetimes hmap
           (hall p (by simp))
-          (hnone p (by simp)) hhead.2.2
+          (hnone p (by simp)) hhead.2
       · exact ih
           (fun q hq => hall q (by simp [hq]))
           (fun q hq => hnone q (by simp [hq]))
@@ -2704,7 +2705,7 @@ private theorem Env.EndLifetimes.bindingsWf {Δ : TyVarCtx}
           htyFrozen
           (fun _ hβ => absurd hβ (by simp))
           (hwfb p (by simp))
-          (hnone p (by simp)) hhead.2.2
+          (hnone p (by simp)) hhead.2
       · exact ih
           (fun q hq => hwfb q (by simp [hq]))
           (fun q hq => hnone q (by simp [hq]))
@@ -3164,9 +3165,7 @@ private theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}
       simp only [List.mem_cons] at hmem
       rcases hmem with hEq | hmem
       · cases hEq
-        have hpAnon : b.binder = .anon := by
-          rw [hhead.1]
-          exact hb'
+        have hpAnon : b = .anon := hhead.1.trans hb'
         have hsourceForget :=
           hdrop (b := b) (v := v) (by simp) hpAnon
         have hsourceNone :=
@@ -3179,7 +3178,7 @@ private theorem Env.AnonDroppable.endLifetimes {Δ : TyVarCtx}
           (fun _ hβ => absurd hβ (by simp)) htargetWf
           hsourceBCWf
           hsourceNone
-          hsourceForget hhead.2.2
+          hsourceForget hhead.2
       · exact ih
           (fun {b} {v} hmem hb =>
             hdrop (b := b) (v := v)
@@ -3269,6 +3268,26 @@ theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
   }
   exact ⟨Ω', hend, hwellFormedAndLive, hdrop', hclosed', hto'⟩
 
+/-- Retain the same endpoint invariants for a supplied legal metadata-ending
+choice, allowing the caller frame to select identity metadata. -/
+theorem Env.ReorgInvariant.finish_chosen {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω Ω' : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
+    (hclosed : Ω.ClosedCycles)
+    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω') :
+    Env.WellFormedAndLive D Δ (Γ.endLifetimes Alpha) Ω' true ∧
+      Env.AnonDroppable D Δ (Γ.endLifetimes Alpha) Ω' ∧ Ω'.ClosedCycles := by
+  have hvalid' :=
+    hinv.allValid.endLifetimes (Γ' := Γ.endLifetimes Alpha)
+      (fun _ _ hlive => hlive) hnone hend
+  have hwf' := hinv.wellFormed.endLifetimes hnone hend
+  have hdrop' : Env.AnonDroppable D Δ (Γ.endLifetimes Alpha) Ω' :=
+    Env.AnonDroppable.endLifetimes hinv.anonDroppable hnone hend hinv.wellFormed hwf'
+  have hclosed' : Ω'.ClosedCycles := hclosed.endLifetimes hend
+  exact ⟨{ toWellFormed := hwf', allLive := hvalid' }, hdrop', hclosed'⟩
+
 /-- Outer-frame frozen lifetimes survive ending an endable group. Its cascade
     preserves the frozen set, so validity transports between the two intrinsic
     frozen-only contexts. Frame shape is preserved by environment ending. -/
@@ -3290,8 +3309,7 @@ theorem Env.OuterFramesFrozen.endLifetimes {Γ : BC.LftCtx}
   have houter :
       List.Forall₂
         (fun p p' =>
-          p.1.binder = p'.1.binder ∧
-          BC.Value.EndLifetimes D (Γ.killSet Alpha) p.1.ty p'.1.ty ∧
+          p.1 = p'.1 ∧
           Value.EndLifetimes D (Γ.killSet Alpha) p.2 p'.2)
         Ω.outFrames.bindings Ω'.outFrames.bindings :=
     Env.forall₂_outFrames_bindings Ω.elems Ω'.elems hframes hpointwise
@@ -3306,12 +3324,111 @@ theorem Env.OuterFramesFrozen.endLifetimes {Γ : BC.LftCtx}
   | nil => simp at hp'
   | @cons q q' qs qs' hhead htail ih =>
       rcases List.mem_cons.mp hp' with rfl | hp'
-      · exact ⟨Value.AllValidLifetimes.endLifetimes hmap
-            (hfrozen q (by simp)).1 (hnoneOuter q (by simp)) hhead.2.2,
-          BC.Value.AllValidLifetimes.endLifetimes hmap
-            (hfrozen q (by simp)).2 hhead.2.1⟩
+      · exact Value.AllValidLifetimes.endLifetimes hmap
+          (hfrozen q (by simp)) (hnoneOuter q (by simp)) hhead.2
       · exact ih (fun r hr => hfrozen r (by simp [hr]))
           (fun r hr => hnoneOuter r (by simp [hr])) hp'
+
+private theorem Value.EndLifetimes.toMutOrCyclicBorrow_right
+    {Ξ : BC.LftCtx} {v v' current' : Value} {ℓ : LoanId}
+    (hend : v.EndLifetimes D Ξ v')
+    (hborrow : v'.toMutOrCyclicBorrow = some (ℓ, current')) :
+    ∃ current, v.toMutOrCyclicBorrow = some (ℓ, current) ∧
+      current.EndLifetimes D Ξ current' := by
+  cases v' with
+  | mutBorrow ℓ₀ α₀ α τ current =>
+      simp only [Value.toMutOrCyclicBorrow, Option.some.injEq, Prod.mk.injEq] at hborrow
+      rcases hborrow with ⟨rfl, rfl⟩
+      obtain ⟨σ, source, rfl, hp, hc⟩ := hend.mutBorrow_right_inv
+      exact ⟨source, rfl, hc⟩
+  | cyclicMutBorrow ℓ₀ α τ_p τ_c current =>
+      simp only [Value.toMutOrCyclicBorrow, Option.some.injEq, Prod.mk.injEq] at hborrow
+      rcases hborrow with ⟨rfl, rfl⟩
+      obtain ⟨σ_p, σ_c, source, rfl, hp, hc, hv⟩ := hend.cyclicMutBorrow_right_inv
+      exact ⟨source, rfl, hv⟩
+  | _ => simp [Value.toMutOrCyclicBorrow] at hborrow
+
+private theorem Value.EndLifetimes.toMutOrCyclicLoan_right
+    {Ξ : BC.LftCtx} {v v' : Value} {ℓ : LoanId}
+    (hend : v.EndLifetimes D Ξ v')
+    (hloan : v'.toMutOrCyclicLoan = some ℓ) :
+    v.toMutOrCyclicLoan = some ℓ := by
+  cases v' with
+  | mutLoan vis ℓ₀ α₀ α τ τs =>
+      simp only [Value.toMutOrCyclicLoan, Option.some.injEq] at hloan
+      subst ℓ
+      obtain ⟨σ, σs, rfl, hf, hs⟩ := hend.mutLoan_right_inv
+      rfl
+  | cyclicMutLoan vis ℓ₀ α τ τs =>
+      simp only [Value.toMutOrCyclicLoan, Option.some.injEq] at hloan
+      subst ℓ
+      obtain ⟨σ, σs, rfl, hf, hs⟩ := hend.cyclicMutLoan_right_inv
+      rfl
+  | _ => simp [Value.toMutOrCyclicLoan] at hloan
+
+/-- Metadata ending preserves every dependency path at the same count.
+    This does not use the admitted general reorganization preservation proof. -/
+theorem Env.BorrowDepAcyclic.metadataEnding {Ξ : BC.LftCtx} {Ω Ω' : Env}
+    (hacyc : Ω.BorrowDepAcyclic) (hend : Env.EndLifetimes D Ξ Ω Ω') :
+    Ω'.BorrowDepAcyclic := by
+  apply hacyc.of_direct_origin
+  intro ℓ ℓ' n hdep
+  cases hdep with
+  | borrow hr hb hi ht hn =>
+      obtain ⟨v_b, hr₀, hm⟩ := hend.read_right hr
+      obtain ⟨v, hb₀, hv⟩ := hm.toMutOrCyclicBorrow_right hb
+      obtain ⟨v_t, hi₀, htmeta⟩ := hv.read_right hi
+      obtain ⟨v_c, ht₀, hvc⟩ := htmeta.toMutOrCyclicBorrow_right ht
+      exact .single (.borrow hr₀ hb₀ hi₀ ht₀ hn)
+  | loan hr hb hi ht hn =>
+      obtain ⟨v_b, hr₀, hm⟩ := hend.read_right hr
+      obtain ⟨v, hb₀, hv⟩ := hm.toMutOrCyclicBorrow_right hb
+      obtain ⟨v_t, hi₀, htmeta⟩ := hv.read_right hi
+      exact .single (.loan hr₀ hb₀ hi₀ (htmeta.toMutOrCyclicLoan_right ht) hn)
+
+/-- Metadata ending establishes the outer-frame invariant when all target
+    live lifetimes are frozen. Source outer values may be arbitrary.
+    Value well-formedness, droppability and closed cycles are transported by
+    the existing ending proofs, at the same strict mode. -/
+theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω' : Env}
+    (hwf : Env.WellFormedAndLive D Δ (Γ.killSet Alpha) Ω)
+    (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
+    (hclosed : Ω.ClosedCycles)
+    (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
+    (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω')
+    (hfrozen : ∀ α, BC.LftLive (Γ.killSet Alpha) α →
+      α ∈ (Γ.killSet Alpha).frozen) :
+    Env.SimInvariant D Δ (Γ.endLifetimes Alpha) [] Ω' := by
+  have hwf' := hwf.toWellFormed.endLifetimes hnone hend
+  have hall' : Env.AllValidLifetimes (Γ.endLifetimes Alpha) Ω' :=
+    hwf.allLive.endLifetimes (fun _ ha _ => ha) hnone hend
+  have hvalidFrozen : Env.AllValidLifetimes (Γ.endLifetimes Alpha).frozenOnly Ω' :=
+    hwf.allLive.endLifetimes (Γ' := (Γ.endLifetimes Alpha).frozenOnly)
+      (fun α ha _ => hfrozen α ha) hnone hend
+  refine ⟨⟨?_, hdrop.endLifetimes hnone hend hwf.toWellFormed hwf', ?_⟩, ?_⟩
+  · rw [Env.consAnonList_nil]
+    exact { toWellFormed := hwf', allLive := hall' }
+  · intro p hp
+    have hmem := Env.mem_bindings_of_mem_outFrames hp
+    exact hvalidFrozen p hmem
+  · rw [Env.consAnonList_nil]
+    exact hclosed.endLifetimes hend
+
+/-- Ending preserves a payload's original frozen context whenever those
+frozen lifetimes stay live in the actual ending context. -/
+theorem Call.ending_preserves_frozen {Γ Ξ : BC.LftCtx} {v v' : Value}
+    (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α)
+    (hend : Value.EndLifetimes D Ξ v v') (hf : v.Frozen Γ) :
+    v'.Frozen Γ :=
+  Value.Frozen.endLifetimes havoid hend hf
+
+/-- Metadata ending also preserves the weaker original outer-frame check,
+which admits empty lifetimes and exempts bottom layouts. -/
+theorem Call.ending_preserves_frozenLifetimes {Γ Ξ : BC.LftCtx} {v v' : Value}
+    (hnone : v.noLifetimeFor Ξ) (hend : Value.EndLifetimes D Ξ v v')
+    (hf : v.FrozenLifetimes Γ) : v'.FrozenLifetimes Γ :=
+  Value.AllValidLifetimes.endLifetimes (fun _ ha _ => ha) hf hnone hend
 
 end BorrowCheck.LLBCA
 

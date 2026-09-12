@@ -562,7 +562,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
       | _ => simp_all
 
 theorem update_forall {P : Value → Prop} {Ω : Env} {i : Nat}
-    {b : TypedBinder} {w0 w' : Value}
+    {b : Binder} {w0 w' : Value}
     (hget : Ω.bindings[i]? = some (b, w0))
     (hall : ∀ q ∈ Ω.bindings, P q.2)
     (hw' : P w') :

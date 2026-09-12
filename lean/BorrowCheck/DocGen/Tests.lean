@@ -1,4 +1,5 @@
 import BorrowCheck.BC.EvalStatement
+import BorrowCheck.LLBCA.EvalStatement
 import BorrowCheck.BC.Proofs.Lifetime
 import BorrowCheck.LLBCA.Reorganization
 import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Pending
@@ -224,6 +225,49 @@ example (Γ : LftCtx) (c : LftConstraint) (hc : c ∈ Γ.constraints)
 
 end RuntimeContexts
 
+section BinderFreeEnvironments
+
+open LLBCA
+
+example : Binder → Value → EnvElem := EnvElem.binding
+example : Env → List (Binder × Value) := Env.bindings
+example : LLBC.Env → List (LLBC.TypedBinder × LLBC.Value) := LLBC.Env.bindings
+example : LLBC.TypedBinder → BC.Value := LLBC.TypedBinder.ty
+
+example (Ω : Env) (v : Value) : Ω.pushAnon v = Env.consAnon v Ω := rfl
+
+example (Ω : Env) (v w : Value) :
+    ((Env.mk [.binding (.named "callee") v, .binding .anon w]).pushCallFrame Ω).popFrame =
+      Env.mk (.binding .anon v :: .binding .anon w :: Ω.elems) := rfl
+
+example (v w : Value) :
+    (Env.mk [.binding (.named "current") v, .frame,
+      .binding (.named "outer") w]).findVarPos "outer" = none := rfl
+
+example (v w : Value) :
+    (Env.mk [.binding (.named "current") v, .frame,
+      .binding (.named "outer") w]).lookup 1 = some w := rfl
+
+example (σ : Lifetime → Lifetime) (v w : Value) :
+    (Env.mk [.binding (.named "x") v, .frame, .binding .anon w]).substLifetimes σ =
+      Env.mk [.binding (.named "x") (v.substLifetimes σ), .frame,
+        .binding .anon (w.substLifetimes σ)] := rfl
+
+example (α : Lifetime) :
+    (Env.mk [.binding (.named "x")
+      (.bot none (.shrBorrow (some α) (.lit .bool)))]).lifetimeSet = {α} := by
+  simp [Env.lifetimeSet, Env.bindings, Value.allLifetimes, BC.Value.allLifetimes]
+
+example (τ : BC.Value) (σ : BC.Subst) (v : Value) :
+    (FunDecl.envCall
+      ⟨[], [], [("input", τ)], τ, [("local", τ)], [], [], [], ∅⟩
+      σ (fun _ => v)).elems =
+      [.binding (.named "local") (.bot none (τ.subst σ)),
+        .binding (.named "input") v,
+        .binding (.named BC.outVar) (.bot none (τ.subst σ))] := rfl
+
+end BinderFreeEnvironments
+
 @[typst "testCompound" [true] true]
 def compound (n : Nat) : Nat := n
 
@@ -322,11 +366,40 @@ private def checkEndingRules : MetaM Unit := do
         rendered.2.contains "LftMem" then
       throwError "Lifetime-ending rule leaked proof certificates or obsolete membership"
 
+private def checkCallRules : MetaM Unit := do
+  for ctor in [``LLBCA.EvalStmt.callBodyReturn, ``LLBCA.EvalStmt.callBodyStop] do
+    let (rendered, warnings) ← (renderCtor "Eval-Call" ctor).run #[]
+    unless warnings.isEmpty do
+      throwError "Call rule has unmapped constants {warnings}"
+    let heldPrefix := "#kw(\"consAnonList\")\\(#kw(\"reverse\")\\(#kw(\"map\")\\(" ++
+      "upsilon s, #kw(\"range\")\\(k\\)\\)\\), "
+    unless (rendered.2.splitOn heldPrefix).length == 3 do
+      throwError "Call rule must retain the exact reversed range/map prefix on both sides"
+
+private def checkBinderFree : MetaM (Array String) :=
+  withLocalDeclD `b (mkConst ``LLBCA.Binder) fun b =>
+    withLocalDeclD `v (mkConst ``LLBCA.Value) fun v =>
+      withLocalDeclD `E (mkConst ``LLBCA.Env) fun E =>
+        withLocalDeclD `τ (mkConst ``BC.Value) fun τ => do
+          let binding ← checkOutput "Bare LLBCα binding"
+            (ppTypst (mkApp2 (mkConst ``LLBCA.EnvElem.binding) b v))
+            "#ebinding($b$, $v$)"
+          let push ← checkOutput "Value-only anonymous push"
+            (ppTypst (mkApp2 (mkConst ``LLBCA.Env.pushAnon) E v))
+            "#epushanon($E$, $v$)"
+          let (bottom, warnings) ← (ppTypst (mkApp2 (mkConst ``LLBCA.Value.bot)
+            (mkApp (mkConst ``Option.none [.zero]) (mkConst ``LLBCA.Value)) τ)).run #[]
+          unless warnings.isEmpty && bottom.contains "#avbot(" && bottom.contains "tau" do
+            throwError "Bottom layout type must remain visible: {bottom}; {warnings}"
+          return #[binding, push, bottom]
+
 /-- Checked snippets for an optional standalone Typst rendering artifact. -/
 def renderSamples : MetaM String := do
   checkEquationLayout
   checkEndingRules
-  let expressions := #[← checkBorrowChecks] ++ (← checkProofPositions) ++ #[← checkPropData]
+  checkCallRules
+  let expressions := #[← checkBorrowChecks] ++ (← checkProofPositions) ++
+    #[← checkPropData] ++ (← checkBinderFree)
   let snippets := expressions.map (fun e => s!"$ {e} $") |>.push (← checkRulePremise)
   return String.intercalate "\n\n" snippets.toList
 

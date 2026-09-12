@@ -10,9 +10,9 @@ open scoped Classical
 namespace BorrowCheck.LLBCA
 
 private theorem bindingsToBC_mem_named
-    {bindings : List (TypedBinder × Value)}
-    {x : String} {ty : BC.Value} {v : Value}
-    (hmem : (⟨.named x, ty⟩, v) ∈ bindings) :
+    {bindings : List (Binder × Value)}
+    {x : String} {v : Value}
+    (hmem : (.named x, v) ∈ bindings) :
     (x, v.toBC) ∈ bindingsToBC bindings := by
   induction bindings with
   | nil =>
@@ -23,15 +23,13 @@ private theorem bindingsToBC_mem_named
       · simp [bindingsToBC]
       · obtain ⟨b, w⟩ := p
         cases b with
-        | mk binder τ =>
-            cases binder with
-            | anon =>
-                simpa [bindingsToBC] using ih hmem
-            | named y =>
-                change (x, v.toBC) ∈
-                  (y, w.toBC) :: bindingsToBC bindings
-                simp only [List.mem_cons]
-                exact Or.inr (ih hmem)
+        | anon =>
+            simpa [bindingsToBC] using ih hmem
+        | named y =>
+            change (x, v.toBC) ∈
+              (y, w.toBC) :: bindingsToBC bindings
+            simp only [List.mem_cons]
+            exact Or.inr (ih hmem)
 
 /-- BC's endability of `Ω.toBC` carries back to LLBCα.
 
@@ -44,10 +42,10 @@ private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC) :
     Endable D Δ Γ Alpha Ω := by
-  intro x ty v hp
+  intro x v hp
   have hvalueEnd : v.toBC.Endable D Δ.toBC Γ Alpha :=
     hall (x, v.toBC) (bindingsToBC_mem_named hp)
-  have hvalueWf := hwf.bindingsWf (⟨.named x, ty⟩, v)
+  have hvalueWf := hwf.bindingsWf (.named x, v)
     (Env.mem_bindings_of_mem_curFrame hp)
   exact Value.Endable.of_toBC
     (ToBC.total (Value.WellFormed.consIndexed _ hvalueWf))

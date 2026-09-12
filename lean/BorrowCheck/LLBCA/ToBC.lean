@@ -45,15 +45,15 @@ def Value.toBC : Value → BC.Value
   | .bot _ τ => .bot τ
 
 /-- Convert a binding list: anonymous bindings are discarded and named values are converted. -/
-def bindingsToBC (bindings : List (TypedBinder × Value)) : List (String × BC.Value) :=
+def bindingsToBC (bindings : List (Binder × Value)) : List (String × BC.Value) :=
   bindings.filterMap fun (b, v) =>
-    match b.binder with
+    match b with
     | .named x => some (x, v.toBC)
     | .anon => none
 
 /-- Exact conversion of an LLBC^α environment: the bindings of the *current
     frame* only, so BC never sees anything beyond the first `Frame`.
-    Typed-binder annotations are ignored.
+    Only named bindings are represented.
 
     See `doc/Proofs/llbca.typ` (§ Conversion from LLBC^α to BC). -/
 @[typst "envtobc" [false]]

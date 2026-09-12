@@ -479,8 +479,8 @@ private theorem Value.transportWork_write_balance
   exact hbalance
 
 private theorem transportWorkSum_set_balance :
-    ∀ {bindings : List (TypedBinder × Value)}
-      {i : Nat} {b : TypedBinder} {old new : Value},
+    ∀ {bindings : List (Binder × Value)}
+      {i : Nat} {b : Binder} {old new : Value},
       bindings[i]? = some (b, old) →
       ((bindings.set i (b, new)).map
           fun p => p.2.transportWork).sum +
@@ -509,7 +509,7 @@ private theorem transportWorkSum_set_balance :
           omega
 
 private theorem Env.transportWork_update_balance
-    {Ω : Env} {i : Nat} {b : TypedBinder} {old new : Value}
+    {Ω : Env} {i : Nat} {b : Binder} {old new : Value}
     (hget : Ω.bindings[i]? = some (b, old)) :
     (Ω.update i new).transportWork + old.transportWork =
       Ω.transportWork + new.transportWork := by

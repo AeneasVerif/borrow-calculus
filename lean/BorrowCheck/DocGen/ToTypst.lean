@@ -340,6 +340,8 @@ partial def ppTypst (e : Expr) : TypstM String := do
         {← ppArg args[args.size - 2]!}\\)"
     if fn == ``List.reverse then
       return s!"#kw(\"reverse\")\\({← ppArg args[args.size - 1]!}\\)"
+    if fn == ``List.range then
+      return s!"#kw(\"range\")\\({← ppArg args[args.size - 1]!}\\)"
     if fn == ``List.map then
       -- `map some ᾱ` injects concrete lifetimes into optional ones; as for
       -- `Option.some` above, that coercion is invisible in the judgements.

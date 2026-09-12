@@ -34,8 +34,8 @@ private def payload : Value := .shrLoan true ⟨1⟩ (some ⟨"a"⟩) node
 private def cycle : Value := .cyclicMutBorrow ⟨0⟩ none τ_f τ_f payload
 private def borrow : Value := .shrBorrow ⟨1⟩ [] ⟨"a"⟩ σ (some ⟨"a"⟩) σ
 private def Ω : Env :=
-  ⟨[.binding ⟨.named "cycle", .tuple []⟩ cycle,
-    .binding ⟨.named "borrow", .tuple []⟩ borrow]⟩
+  ⟨[.binding (.named "cycle") cycle,
+    .binding (.named "borrow") borrow]⟩
 private def p : BC.Place := ⟨"borrow", [.deref, .field 0, .deref]⟩
 private def σ' : BC.Value := .cons "T" 0 [] [] [.box σ]
 
@@ -653,8 +653,8 @@ private theorem RootChange.borrow {Λ : Finset LoanId} {v w : Value}
 
 private def StableEnv (Ω' : Env) : Prop :=
   ∃ v₀ v₁,
-    Ω' = ⟨[.binding ⟨.named "cycle", .tuple []⟩ v₀,
-      .binding ⟨.named "borrow", .tuple []⟩ v₁]⟩ ∧
+    Ω' = ⟨[.binding (.named "cycle") v₀,
+      .binding (.named "borrow") v₁]⟩ ∧
     StableCycle v₀ ∧ StableBorrow v₁
 
 private theorem stable_initial : StableEnv Ω := by
@@ -766,7 +766,7 @@ private theorem no_refinement {Ω' : Env}
   have hwf := hinv'.core.wellFormedAndLive.toWellFormed
   rw [Env.consAnonList_nil] at hwf
   obtain ⟨v₀, v₁, rfl, hcycle, hborrow⟩ := hs
-  have hv₁wf := hwf.bindingsWf (⟨.named "borrow", .tuple []⟩, v₁)
+  have hv₁wf := hwf.bindingsWf (.named "borrow", v₁)
     (by simp [Env.bindings])
   have heq : v₁.toBC = .shrBorrow (some ⟨"a"⟩) σ' := by
     have heq := congrArg (fun env : BC.Env => env.lookup 1) hto
@@ -775,8 +775,8 @@ private theorem no_refinement {Ω' : Env}
   obtain ⟨η, rfl⟩ := target_root hv₁wf hborrow heq
   obtain ⟨P, β, τ_p, τ_c, hcycle⟩ := hcycle
   have hloan : EnvRead
-      ⟨[.binding ⟨.named "cycle", .tuple []⟩ v₀,
-        .binding ⟨.named "borrow", .tuple []⟩
+      ⟨[.binding (.named "cycle") v₀,
+        .binding (.named "borrow")
           (.shrBorrow ⟨1⟩ [] ⟨"a"⟩ η (some ⟨"a"⟩) σ')]⟩
       ⟨0, P ++ [.cycle]⟩ payload :=
     .base rfl (hcycle.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
@@ -1167,8 +1167,8 @@ private def post_payload (history : List BC.Value) : Value :=
 private def post_cycle (history : List BC.Value) : Value :=
   .cyclicMutBorrow ⟨0⟩ none τ_f τ_f (post_payload history)
 private def post_env (history : List BC.Value) : Env :=
-  ⟨[.binding ⟨.named "cycle", .tuple []⟩ (post_cycle history),
-    .binding ⟨.named "borrow", .tuple []⟩ borrow]⟩
+  ⟨[.binding (.named "cycle") (post_cycle history),
+    .binding (.named "borrow") borrow]⟩
 
 private abbrev prepared_loan := post_loan [τ_f]
 private abbrev prepared_node := post_node [τ_f]
@@ -1682,7 +1682,7 @@ private theorem post_check_binding
     (hwf : (post_cycle history).WellFormed D TyVarCtx.empty Γ ∅ false)
     (hlive : (post_cycle history).AllValidLifetimes Γ) :
     CheckBinding D TyVarCtx.empty Γ Ω 0 (post_cycle history) := by
-  refine ⟨⟨.named "cycle", .tuple []⟩, cycle, rfl, hwf, hlive, ?_, ?_,
+  refine ⟨.named "cycle", cycle, rfl, hwf, hlive, ?_, ?_,
     by simp, by simp [Ω, Env.curFrame, Env.bindings]⟩
   · intro Q ℓ α_b₀ α_b τ_p v_c hr
     have hread : EnvRead (post_env history) ⟨0, Q⟩
@@ -1978,8 +1978,8 @@ private def recovery_borrow (τ₀ τ : BC.Value) : Value :=
   .shrBorrow ⟨1⟩ [] ⟨"a"⟩ τ₀ (some ⟨"a"⟩) τ
 
 private def recovery_env (τ₀ τ : BC.Value) : Env :=
-  ⟨[.binding ⟨.named "cycle", .tuple []⟩ (post_cycle []),
-    .binding ⟨.named "borrow", .tuple []⟩ (recovery_borrow τ₀ τ)]⟩
+  ⟨[.binding (.named "cycle") (post_cycle []),
+    .binding (.named "borrow") (recovery_borrow τ₀ τ)]⟩
 
 private theorem deep_subtype (Α : BC.LftSet) :
     BC.Subtype D TyVarCtx.empty.toBC Γ Α σ' σ := by
@@ -2011,7 +2011,7 @@ private theorem recovery_check {τ₀ τ_old τ : BC.Value}
     (hw : τ.WellFormed D TyVarCtx.empty.toBC) (hlive : τ.AllValidLifetimes Γ) :
     CheckBinding D TyVarCtx.empty Γ (recovery_env τ₀ τ_old) 1
       (recovery_borrow σ' τ) := by
-  refine ⟨⟨.named "borrow", .tuple []⟩, recovery_borrow τ₀ τ_old, rfl,
+  refine ⟨.named "borrow", recovery_borrow τ₀ τ_old, rfl,
     ⟨.refl rfl, hs, deep_wf, hw⟩, ?_, ?_, ?_, by simp,
     by simp [recovery_env, Env.curFrame, Env.bindings]⟩
   · exact ⟨by simp [BC.LftLive, Γ], deep_live, by simp [BC.LftLiveOpt, BC.LftLive, Γ],
@@ -2115,8 +2115,8 @@ theorem replacement_only_match_recovery :
 /- A nonempty fixed suffix is a separate recursive-preparation case. Unlike
    the earlier empty-suffix example, its local latest future cannot change. -/
 private def suffix_env (τ₀ τ : BC.Value) : Env :=
-  ⟨[.binding ⟨.named "cycle", .tuple []⟩ prepared_cycle,
-    .binding ⟨.named "borrow", .tuple []⟩ (recovery_borrow τ₀ τ)]⟩
+  ⟨[.binding (.named "cycle") prepared_cycle,
+    .binding (.named "borrow") (recovery_borrow τ₀ τ)]⟩
 private def suffix_source : Env := suffix_env σ' σ'
 private def suffix_place : BC.Place := ⟨"borrow", [.deref, .field 0, .deref, .field 0, .deref]⟩
 private def suffix_target : BC.Value := .cons "T" 0 [] [] [.box σ']
@@ -2131,7 +2131,7 @@ private theorem suffix_check {τ₀ τ_old τ : BC.Value}
     (hs : BC.SharedSubtype D TyVarCtx.empty.toBC Γ σ' τ)
     (hw : τ.WellFormed D TyVarCtx.empty.toBC) (hl : τ.AllValidLifetimes Γ) :
     CheckBinding D TyVarCtx.empty Γ (suffix_env τ₀ τ_old) 1 (recovery_borrow σ' τ) := by
-  refine ⟨⟨.named "borrow", .tuple []⟩, recovery_borrow τ₀ τ_old, rfl,
+  refine ⟨.named "borrow", recovery_borrow τ₀ τ_old, rfl,
     ⟨.refl rfl, hs, deep_wf, hw⟩, ?_, ?_, ?_, by simp,
     by simp [suffix_env, Env.curFrame, Env.bindings]⟩
   · exact ⟨by simp [BC.LftLive, Γ], deep_live, by simp [BC.LftLiveOpt, BC.LftLive, Γ], hl⟩
@@ -2370,8 +2370,8 @@ private theorem SuffixRootChange.borrow {Λ : Finset LoanId} {v w : Value}
       exact hrel.loanRecognizer.trans (hs.noLoans hr₀)
 
 private def SuffixStableEnv (Ω' : Env) : Prop :=
-  ∃ v₀ v₁, Ω' = ⟨[.binding ⟨.named "cycle", .tuple []⟩ v₀,
-    .binding ⟨.named "borrow", .tuple []⟩ v₁]⟩ ∧
+  ∃ v₀ v₁, Ω' = ⟨[.binding (.named "cycle") v₀,
+    .binding (.named "borrow") v₁]⟩ ∧
     SuffixStableCycle v₀ ∧ StableBorrow v₁
 
 private theorem suffix_stable_initial : SuffixStableEnv suffix_source := by
@@ -2514,7 +2514,7 @@ private theorem suffix_no_refinement {Ω' : Env}
   have hwf := hinv'.core.wellFormedAndLive.toWellFormed
   rw [Env.consAnonList_nil] at hwf
   obtain ⟨v₀, v₁, henv, hcycle, hborrow⟩ := hs
-  have hv₁wf := hwf.bindingsWf (⟨.named "borrow", .tuple []⟩, v₁)
+  have hv₁wf := hwf.bindingsWf (.named "borrow", v₁)
     (by rw [henv]; simp [Env.bindings])
   have heq : v₁.toBC = .shrBorrow (some ⟨"a"⟩) suffix_target := by
     have heq := congrArg (fun env : BC.Env => env.lookup 1) hto
@@ -2803,8 +2803,8 @@ private def future_payload (θ : BC.Value) (history : List BC.Value) : Value :=
 private def future_cycle (θ : BC.Value) (history : List BC.Value) : Value :=
   .cyclicMutBorrow ⟨0⟩ none τ_f τ_f (future_payload θ history)
 private def future_env (θ : BC.Value) (history : List BC.Value) (τ₀ τ : BC.Value) : Env :=
-  ⟨[.binding ⟨.named "cycle", .tuple []⟩ (future_cycle θ history),
-    .binding ⟨.named "borrow", .tuple []⟩ (recovery_borrow τ₀ τ)]⟩
+  ⟨[.binding (.named "cycle") (future_cycle θ history),
+    .binding (.named "borrow") (recovery_borrow τ₀ τ)]⟩
 private def chain_loan (n : Nat) : Value := future_loan (chain_future n) [chain_future n]
 private def chain_node (n : Nat) : Value := future_node (chain_future n) [chain_future n]
 private def chain_payload (n : Nat) : Value := future_payload (chain_future n) [chain_future n]
@@ -3227,7 +3227,7 @@ private theorem future_acyclic {θ τ₀ τ : BC.Value} {history : List BC.Value
 
 private theorem chain_check (n : Nat) (θ τ₀ τ : BC.Value) (history : List BC.Value) :
     CheckBinding D TyVarCtx.empty Γ (future_env θ history τ₀ τ) 0 (chain_cycle n) := by
-  refine ⟨⟨.named "cycle", .tuple []⟩, future_cycle θ history, rfl,
+  refine ⟨.named "cycle", future_cycle θ history, rfl,
     chain_cycle_wf n, chain_cycle_live n, ?_, ?_, by simp,
     by simp [future_env, Env.curFrame, Env.bindings]⟩
   · intro Q ℓ α₀ α τ_p c hr
@@ -3298,7 +3298,7 @@ private theorem chain_borrow_check {n : Nat} {τ₀ τ_old τ : BC.Value}
     (hw : τ.WellFormed D TyVarCtx.empty.toBC) (hl : τ.AllValidLifetimes Γ) :
     CheckBinding D TyVarCtx.empty Γ (chain_env n τ₀ τ_old) 1
       (recovery_borrow (chain_type (n + 1)) τ) := by
-  refine ⟨⟨.named "borrow", .tuple []⟩, recovery_borrow τ₀ τ_old, rfl,
+  refine ⟨.named "borrow", recovery_borrow τ₀ τ_old, rfl,
     ⟨.refl rfl, hs, chain_type_wf (n + 1), hw⟩, ?_, ?_, ?_, by simp,
     by simp [chain_env, future_env, Env.curFrame, Env.bindings]⟩
   · exact ⟨by simp [BC.LftLive, Γ], chain_type_live (n + 1),

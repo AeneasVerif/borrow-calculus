@@ -1,0 +1,106 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Signature
+public import BorrowCheck.LLBCA.Proofs.Sim.FrozenForget
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA.Call
+
+theorem lftSubst_eq_lftArg (f_d : BC.FunDecl) (αs : List Lifetime) (α : Lifetime) :
+    f_d.lftSubst αs α = f_d.binders.lftArg (αs.map some) α := by
+  simp only [BC.FunDecl.lftSubst, BC.FunDecl.binders, BC.TypeDecl.lftArg,
+    List.findIdx?_map, Function.comp_def]
+  cases h : f_d.lifetimes.findIdx? (fun β => β = α) with
+  | none => rfl
+  | some i =>
+      simp only [List.getElem?_map]
+      cases αs[i]? with
+      | none => rfl
+      | some β => rfl
+
+/-- The actual fresh substitution transports all semantic lifetime ordering
+    and deadness, including unbound body names, into the frozen caller context. -/
+theorem callee_context_morphism {D : BC.DeclCtx} {f_d : BC.FunDecl}
+    {Γ : BC.LftCtx} {αs : List Lifetime} {τs : List BC.Value} {Ω : Env}
+    {σ : BC.Subst} (hwf : f_d.WellFormed D)
+    (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α →
+      αs[i]? = some (σ.applyLft α))
+    (hconstraints : ∀ c ∈ f_d.lifetimeConstraints,
+      BC.LftLe Γ (f_d.lftSubst αs c.shorter) (f_d.lftSubst αs c.longer))
+    (hfresh : SubstFresh σ f_d Γ αs τs Ω) :
+    FrozenForget.LftMorphism (Option.map σ.applyLft)
+      (f_d.lftCtx hwf.validLftCtx) Γ.freeze := by
+  have hΓ : BC.Ctx.Le Γ Γ.freeze :=
+    ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+  have hdead : ∀ {β}, BC.LftDead (f_d.lftCtx hwf.validLftCtx) β →
+      BC.LftDead Γ.freeze (β.map σ.applyLft) := by
+    intro β hd
+    cases hd with
+    | @mem b hb =>
+        have hbound : b ∉ f_d.lifetimes := by
+          simpa [BC.LftLive, BC.FunDecl.lftCtx] using hb
+        exact .mem (hfresh.2 b hbound).1
+    | empty => exact .empty
+  refine ⟨rfl, ?_, hdead⟩
+  intro α β hle
+  induction hle with
+  | refl heq => exact .refl (congrArg (Option.map σ.applyLft) heq)
+  | @assum a b hc =>
+      have hstored : (⟨a, b⟩ : BC.LftConstraint) ∈ f_d.lifetimeConstraints :=
+        (BC.LftConstraint.mem_toFinset f_d.lifetimes.toFinset _
+          (by grind) ⟨a, b⟩).mp hc
+      have hab := hwf.validLftCtx ⟨a, b⟩ hstored
+      have ha := lftArg_of_signature hwf.1 hσ hab.1
+      have hb := lftArg_of_signature hwf.1 hσ hab.2
+      have horder := hconstraints ⟨a, b⟩ hstored
+      rw [lftSubst_eq_lftArg, lftSubst_eq_lftArg, ha, hb] at horder
+      exact hΓ.lftLe horder
+  | trans h₁ h₂ ih₁ ih₂ => exact .trans ih₁ ih₂
+  | deadLe hd => exact .deadLe (hdead hd)
+
+/-- Every signature lifetime becomes frozen; duplicate actual arguments are
+    allowed and no injectivity of the signature substitution is required. -/
+theorem callee_frozen_lifetimes {D : BC.DeclCtx} {f_d : BC.FunDecl}
+    {Γ : BC.LftCtx} {αs : List Lifetime} {σ : BC.Subst}
+    (hwf : f_d.WellFormed D)
+    (hσ : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α →
+      αs[i]? = some (σ.applyLft α))
+    (hαs : ∀ α ∈ αs, BC.LftLive Γ α) :
+    ∀ α ∈ (f_d.lftCtx hwf.validLftCtx).frozen,
+      σ.applyLft α ∈ Γ.freeze.frozen := by
+  intro α hα
+  have hbound : α ∈ f_d.lifetimes := List.mem_toFinset.mp hα
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hbound
+  have hactual := hσ i f_d.lifetimes[i] (List.getElem?_eq_getElem hi)
+  have hlive := hαs _ (List.mem_of_getElem? hactual)
+  exact Finset.mem_union_left _ hlive
+
+/-- The evaluated arguments have the actual total-substituted input types in
+    the frozen caller context, not merely the declaration-substitution types. -/
+theorem arguments_have_instantiated_types {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {f_d : BC.FunDecl} {σ : BC.Subst}
+    {αs : List Lifetime} {τs : List BC.Value} {m : Nat}
+    {υs : Nat → Value} {υr : Nat → BC.Value}
+    (hwf : f_d.WellFormed D)
+    (hσlft : ∀ (i : Nat) α, f_d.lifetimes[i]? = some α →
+      αs[i]? = some (σ.applyLft α))
+    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
+      τs[j]? = some (σ.applyTy a))
+    (htypes : ∀ k < m, ToBC (υs k) (υr k))
+    (hargs : ∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
+      BC.Subtype D Δ.toBC Γ ∅ (υr k) (τ.substFunDecl f_d αs τs)) :
+    ∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
+      HasType D Δ Γ.freeze ∅ (υs k) (τ.subst σ) := by
+  have hΓ : BC.Ctx.Le Γ Γ.freeze :=
+    ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
+  intro k hk x τ hget
+  refine ⟨υr k, htypes k hk, ?_⟩
+  rw [subst_eq_substFunDecl_of_signature hwf hσlft hσty
+    (List.mem_append_left _ (List.mem_map.mpr
+      ⟨(x, τ), List.mem_of_getElem? hget, rfl⟩))]
+  exact (hargs k hk x τ hget).mono hΓ
+
+end BorrowCheck.LLBCA.Call
+
+end

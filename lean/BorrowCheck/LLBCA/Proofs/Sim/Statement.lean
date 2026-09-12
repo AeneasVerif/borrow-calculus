@@ -16,13 +16,14 @@
     exists; the body's BC derivation comes from the borrow-checking assumption
     `hbchk`, which is not smaller than anything.
 
-  The recursion is therefore well-founded on the lexicographic pair
+  Statement/block recursion is well-founded on the lexicographic pair
   `(n, sizeOf s)` (resp. `(n, sizeOf b)`):
 
   * `Eval-Loop-Continue`, `Eval-Loop-Exit`, `Eval-Call-Body-Return` and
     `Eval-Call-Body-Stop` all conclude at fuel `n' + 1` and recurse at `n'`, so
     the first component strictly decreases and the second is unconstrained —
-    which is exactly what lets `Eval-Call-*` recurse into `σ(f_d.body)`, a term
+    the separate CALL realization uses strong induction on fuel around
+    source-syntax recursion, so it can execute an arbitrary checked callee body
     with no structural relation to the `call` statement;
   * every other rule keeps the fuel and recurses into a structurally smaller
     statement or block: `Eval-Switch-*` and `Eval-Match-*` into a branch block of
@@ -33,15 +34,16 @@
   `Prod.Lex.right` applies (its first components are definitionally equal), and
   the first group is `Prod.Lex.left`.
 
-  ### Open obligations
+  ### Remaining admissions
 
   `Eval-Abort`, `-Nop`, `-Return`, `-Break`, `-Continue`, `-Assign`, `-Free`,
   `-Switch-Branch`, `-Switch-Fallback`, `-Match-Cons`, `-Match-Adt`, `-Block-Empty`,
-  `-Block-Seq-Continue`, `-Block-Seq-Exit` and `Eval-Loop-*` are proved.
-  `Eval-Call-*` remains a documented `sorry`. Two further `sorry`s live in
-  `Sim/Acyclic.lean` (`Env.BorrowDepAcyclic.assign_restore`, used by
-  `assign_sim`, and `Reorg.borrowDepAcyclic`, used by the three block rules),
-  while `Eval-Match-Adt` uses the fully proved `refinePlace_sim`
+  `-Block-Seq-Continue`, `-Block-Seq-Exit`, `Eval-Loop-*` and general
+  `Eval-Call-*` are proved. The only direct admissions remain in
+  `Sim/Acyclic.lean`: `Env.BorrowDepAcyclic.assign_restore` and
+  `Reorg.borrowDepAcyclic`. Assignment, block reorganization and the framed
+  CALL realization depend transitively on those counted-graph lemmas.
+  `Eval-Match-Adt` uses the fully proved `refinePlace_sim`
   (`Sim/RefinePlace.lean`).
 
   The reviewed loop-entry validity guards exclude the two historical
@@ -51,26 +53,63 @@
   source-context subtype witness, counted acyclicity, smaller-fuel recursion
   and outcome lifting are implemented.
 
-  ### Match simulation and remaining call proof
+  ### Match and CALL simulation
 
   * **`Eval-Match-Adt`** uses checked physical refinement or finite mixed
     initial/cyclic preparation followed by the selected current-view write.
     Both preserve the original constructor, exact selected BC environment,
     full simulation invariant and counted acyclicity.
-  * **`Eval-Call-*`** remains an open proof obligation: construct the fresh
-    renaming and carry the instantiated callee and frame invariants through
-    argument evaluation, body simulation and return cleanup.
+  * **`Eval-Call-*`** constructively selects arbitrary held arguments, declared
+    entry and an actual lower-fuel source-body execution with complete caller
+    frame and opaque-payload provenance. Proper returns retain the exact moved
+    output through pop, restore the original caller context and BC image, then
+    perform the actual destination write. No post-pop reorganization is added.
 
   ### `Eval-Call-*` in detail
 
-  `SubstFresh` (`LLBCA/EvalStatement.lean`) requires the renaming `σ` to send
-  lifetimes outside `f_d.lifetimes` away from the caller's live names and the
-  argument/environment syntax support. All three lifetime-context fields are
-  finite sets, matching `doc/BC/04-lifetimes.typ`; therefore an all-live
-  lifetime context is not a counterexample. `Sim/Reorg/Fresh.lean` likewise
-  uses finite normalization support. The remaining call proof must construct
-  the required renaming and transports without an extra public freshness
-  hypothesis; `block_sim` inherits this open call obligation.
+  `Call/Fresh.lean` constructs the exact fresh substitution, permitting
+  repeated actual lifetime arguments. `Call/Signature.lean` proves scoped
+  agreement with declaration substitution; `Call/Frame.lean` proves exact
+  frame images. `Call/Instantiation.lean` transports caller well-formedness to
+  every substituted input/local/output annotation without erasing unbound
+  local layout lifetimes. `Call/Return.lean` proves actual borrow checking and complete
+  execution for boolean-returning callees, retaining the caller's outer frames.
+  It does not assert generic returning-call simulation.
+
+  The reviewed BC `Eval-Call` now requires every actual type argument to be
+  well formed in caller D/Δ and endable at caller Γ with empty seeds.
+  `Call/TypeArgumentCounterexample.lean` retains the
+  historical generic Phantom<T> witness as a rejection regression: its unbound
+  actual type variable is rejected by BC, even though the generic callee
+  borrow-checks. It is no longer a counterexample to the current simulation.
+
+  `Call/Arguments.lean` retains every earlier argument in the reviewed reversed
+  prefix, preserving the full invariant, acyclicity and exact BC image at each
+  stage. `Call/HeldCounterexample.lean` now proves positive corrected execution
+  and simulation of the historical move-then-dereference witness. The separate
+  no-bare-chain theorem describes only the original flaw. The public theorem
+  statements, simulation contracts, rules and core invariants remain unchanged.
+
+  `Call/Context.lean` transports exact semantic lifetime order/deadness and
+  input typing into the frozen caller context. `Call/FrameLayout.lean` proves
+  positive binder-free entry and return invariants while retaining the caller's
+  nonlive runtime bottom layout. No annotation-only normalization is needed.
+  `Call/FrameNormalize.lean` retains generic literal/bottom invariant helpers;
+  `Call/Normalize.lean` retains operational/value-level prefix composition.
+  `Call/BodyEvaluation.lean` transports the actual checked BC body, including
+  aliasing substitutions and source-witnessed control flow. `Call/Output.lean`
+  constructs the exact declared-output widening/move; `Call/Cleanup.lean`
+  retains the moved output in the held invariant through pop. Original caller
+  context and residual caller BC-image restoration are established by
+  `Call/ReturnFraming.lean`. `Call/SourceExecution.lean` constructs framed
+  source-body executions by strong fuel induction and smaller source syntax;
+  `Call/ExecutionStep.lean` proves its actual CALL handler;
+  `Call/Simulation.lean` discharges the interfaces and proves general CALL
+  simulation without using this statement/block theorem.
+  `Call/ReturnFrameChoice.lean` proves that the arbitrary body witness's
+  invariant and current BC image do not by themselves determine its caller
+  image. It also proves a good execution; it does not refute existential CALL
+  simulation. The general proof selects a suitably framed body witness.
 -/
 module
 
@@ -82,6 +121,16 @@ public import BorrowCheck.LLBCA.Proofs.Sim.RefinePlace
 public import BorrowCheck.LLBCA.Proofs.Sim.Loop
 public import BorrowCheck.LLBCA.Proofs.Sim.FrozenForgetTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Contracts
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.OutOfFuel
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Arguments
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Context
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.DeclaredEntry
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.BodyReorgTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.BodyEvaluation
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Output
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Simulation
 import BorrowCheck.Tactics.Termination
 
 @[expose] public section
@@ -140,7 +189,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
 
          BC accesses `p` at `□ τ`, writes `⊥(τ_b)` with `τ_b ~ □ τ` and drops
          the value; LLBC^α writes `⊥(∅, τ_b)` and keeps the *content* of the box
-         in a fresh anonymous binding, `Ω' = Ω₁.pushAnon τ v`. Anonymous
+         in a fresh anonymous binding, `Ω' = Ω₁.pushAnon v`. Anonymous
          bindings are invisible to `Env.toBC`, so the two environments still
          convert to the same BC environment — which is what `assign_sim`
          (`Sim/Assign/Assign.lean`) already relies on. -/
@@ -193,7 +242,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       have hclosedMoved : Env.ClosedCycles (Env.consAnon (.box v) Ω₁) :=
         Env.ClosedCycles.movePlace hclosed hpl hnc hwl
           (Value.ClosedCycles.bot (by simp))
-      have hclosedOut : Env.ClosedCycles (Ω₁.pushAnon τ v) := by
+      have hclosedOut : Env.ClosedCycles (Ω₁.pushAnon v) := by
         have hcons : Env.ClosedCycles (Env.consAnon v Ω₁) :=
           Env.ClosedCycles.consAnon hclosedMoved.tail_consAnon
             (Value.ClosedCycles.unbox
@@ -202,14 +251,14 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
         obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hpre⟩ :=
           hcons hreadLoan.pushAnon_to_consAnon
         exact ⟨π_b, β, τ_p, τ_c, v_c, hborrow.consAnon_to_pushAnon, hpre⟩
-      refine ⟨.state .unit Γ (Ω₁.pushAnon τ v),
+      refine ⟨.state .unit Γ (Ω₁.pushAnon v),
         EvalStmt.free hs' hpl hto_v hforget_v hcompat hwl rfl rfl,
         ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon
             (wf_consAnon_unbox hwfMoved),
           Env.AnonDroppable.pushAnon (hanon.write_place hpl hnc hwl)
             hforget_v,
           Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hnc hwl)
-            _ _⟩,
+            _⟩,
           hclosedOut⟩,
         Env.BorrowDepAcyclic.free_relocate hacyc hpl hnc hwl, ?_⟩
       simp only [Set.mem_singleton_iff, BC.Outcome.state.injEq, true_and]
@@ -365,46 +414,12 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
                       exact ⟨out, .loopContinue hs' rfl hle hstep
                         hinv_f.core.wellFormedAndLive.allLive heval hloop, hout⟩
                   | succ m => exact hexit _ _ heval ⟨hinv', hacyc', hmem⟩ rfl
-  | call =>
-      /- **`Eval-Call-OutOfFuel`, `Eval-Call-Body-Return` and
-         `Eval-Call-Body-Stop` simulate BC's `Eval-Call`.**
-
-         BC's `Eval-Call` does *not* evaluate the callee's body: it checks the
-         signature, evaluates the argument operands, subtypes them to the
-         instantiated input types and writes the instantiated output type at the
-         destination, producing `Out = {abort, ((), Γ, Ω')}`. LLBC^α actually
-         runs the body, which is why `abort` is in BC's outcome set at all.
-
-         What the proof will have to establish:
-
-         * the argument operands, by iterating `operand_sim_held`, giving the
-           chain `Ωs` and the values `υs`;
-         * a substitution `σ` and the callee frame
-           `(FunDecl.envCall f_d σ υs).pushCallFrame (Ωs m)`, together with the
-           environment subtyping premise that widens it;
-         * the body's BC derivation — from `hbchk` applied to `f_d`, i.e. from
-           `f_d.BorrowChecks D hwf`, with `hwf` supplied by `hD`, *not* from
-           a sub-derivation — transported along
-           `σ` and along the frame subtyping;
-         * the body's simulation, by `block_sim` at fuel `n'`
-           (`Prod.Lex.left`), which is precisely the call for which the second
-           component of the measure must be unconstrained: `σ(f_d.body)` has no
-           structural relation to the `call` statement;
-         * on `return`, the move of `@out`, the forgettability of every
-           remaining callee binding, `Ω'₃.popFrame`, and the write at the
-           destination; on `abort`/`out_of_fuel`, that the outcome is
-           transmitted unchanged, which `Outcome.Sim` discharges against
-           `abort ∈ Out` (resp. trivially).
-
-         At zero fuel, `Eval-Call-OutOfFuel` supplies the outcome. At positive
-         fuel, the return/stop rules need `SubstFresh σ f_d Γ ᾱ τ⃗ Ω_m`.
-         Its forbidden names are finite: Γ.live, the lifetime/type arguments,
-         and the moved caller environment's syntax support. The former
-         infinite-context obstruction no longer applies. What remains is
-         constructing σ with the required substitution behavior and proving
-         the callee/frame transports and cleanup obligations listed above. -/
-      -- TODO(eval-call-sim): construct the fresh substitution and callee/frame transports.
-      sorry
+  | @call _ _ _ _ p f αs τs ops f_d m τ_out τ_dest π_dest Ω' Ωs υs
+      hs' hdecl hlenα hlenτ hmops hminputs hαs hτs hargsWF hargsEndable hconstraints
+      hmove hforget hstart hops hargs hout hacc hdrop hcompat hwrite hOut =>
+      exact Call.call_simulation hs' hD hbchk hinv hacyc Out
+        (.call hs' hdecl hlenα hlenτ hmops hminputs hαs hτs hargsWF hargsEndable hconstraints
+          hmove hforget hstart hops hargs hout hacc hdrop hcompat hwrite hOut)
   termination_by (n, sizeOf s)
   decreasing_by
     /- Loops decrease fuel. Switch and match branches retain fuel and are

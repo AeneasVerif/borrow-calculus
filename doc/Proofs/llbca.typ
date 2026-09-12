@@ -120,17 +120,18 @@ for instance by ending an unrelated mutable borrow.
 
 = Environments <sec-llbca-environments>
 
-An #llbca environment is a list of elements, which are either a binding from typed
-variable to value or an #eframe, a delimiter that we use to mark the
+An #llbca environment is a list of elements, which are either a binding from a
+named or anonymous binder to a value or an #eframe, a delimiter marking the
 limit between two different function stacks:
 $
   Omega ::=& &"               "& "environment" \
     & [] && "empty" \
-    & x : tau |-> v :: Omega && "named binding" \
-    & \_ : tau |-> v :: Omega && "anonymous binding" \
+    & x |-> v :: Omega && "named binding" \
+    & \_ |-> v :: Omega && "anonymous binding" \
     & #eframe :: Omega && "stack frame" \
 $
-We write $b.#kw("type")$ for the type annotation of a binder $b$.
+Binders $b$ are either names $x$ or the anonymous binder $\_$; they carry no
+type annotation (values store their type).
 We write $Omega.#kw("bindings")$ for the list of bindings of $(b, v)$ pairs of $Omega$
 after we removed the frame elements.
 
@@ -652,8 +653,8 @@ is morally inlined in the loan and $Alpha$ is threaded, not reset.
 = Conversion from #llbca to BC <sec-llbca-to-bc>
 
 We write $#envtobc($Omega$)$ for the BC environment obtained by converting
-the named bindings of the current frame. Anonymous bindings, binder type
-annotations and outer frames do not appear in this view.
+the named bindings of the current frame.
+Anonymous bindings and outer frames do not appear in this view.
 
 #figure(
   grid(
@@ -2377,9 +2378,8 @@ For a function $sigma : #kw("Lifetime") arrow #kw("Lifetime")$, the notation
 $sigma(Gamma)$ maps $sigma$ over the live and frozen lifetime sets and over
 both endpoints of every constraint. The notation $sigma(v)$ recursively maps
 every lifetime stored directly in an #llbca value and in its embedded BC
-types. The notation $sigma(Omega)$ also maps the BC type annotation of each
-typed binder (@sec-llbca-environments), while preserving binders, frames and loan
-identifiers.
+types. The notation $sigma(Omega)$ applies this operation to every bound value,
+while preserving binders, frames and loan identifiers.
 
 #[
   #show figure: set block(breakable: true)
@@ -2713,8 +2713,8 @@ The judgement $#jrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$
 changes the representation of one binding or refines one shared-borrow view.
 Its reflexive-transitive closure is
 $#jrefinestar($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$.
-Neither judgement changes the lifetime context, binders, their type annotations,
-or frame markers. _Eval-Match-Adt_ uses this closure, then requires its final
+Neither judgement changes the lifetime context, binders, or frame markers.
+_Eval-Match-Adt_ uses this closure, then requires its final
 conversion to be exactly the environment obtained by BC's constructor write
 on the *original* conversion.
 
@@ -2975,16 +2975,14 @@ $
     and W_(Gamma, emptyset, #llfalse)(v')
       and #jallvalid($Gamma$, $v'$)
       and M_(Omega)(v') and Q_(Omega)(v') \
-    and (b.#kw("binder") = #kw("anon") ==> F_(Gamma, emptyset, #llfalse)(v')) \
+    and (b = \_ ==> F_(Gamma, emptyset, #llfalse)(v')) \
     and (i >= #ecurframe($Omega$).#kw("bindings").#kw("length")
       ==> #pfrozenlfts($Gamma$, $v'$)).
 $
-Here $b.#kw("binder") = #kw("anon")$ means that $b$ is an anonymous typed
-binder $\_ : tau_b$, rather than a named binder $x : tau_b$.
+Here $b = \_$ means that $b$ is anonymous rather than a name $x$.
 An out-of-range source index fails this check. The write in each rule below
-replaces just that binding's value, retaining its binder and annotation.
-Consequently the frozen binder annotation of an outer-frame binding is
-unchanged. The check uses $W$ at strict root mode, but preserves its explicit
+replaces just that binding's value, retaining its binder.
+The check uses $W$ at strict root mode, but preserves its explicit
 permissive subcontexts. In particular, replacing an initial view beneath a
 named-value wrapper must still satisfy that wrapper's $K^V$ obligation.
 There is no guessed positional frozen guard.
@@ -3760,21 +3758,20 @@ $
   #epopframe($#bnil$) &::= #bnil \
   #epopframe($(#eframe, Omega)$) &::= Omega \
   #epopframe($(#ebinding($b$, $v$), Omega)$)
-    &::= #ebinding($\_ : b.#kw("type")$, $v$), #epopframe($Omega$)
+    &::= #ebinding($\_$, $v$), #epopframe($Omega$)
 $
 
 $
   #denvcall($f_d$, $sigma$, $#ov($v$)$) ::=
-    & #ov($x_#kw("local") : #tsubst($sigma$, $tau_#kw("local")$)
-        |-> #avbot($#pnone$, $#tsubst($sigma$, $tau_#kw("local")$)$)$), \
-    & #ov($x_#kw("arg") : #tsubst($sigma$, $tau_#kw("arg")$) |-> v$), \
-    & #xout : #tsubst($sigma$, $#dfield($f_d$, "output")$)
-        |-> #avbot($#pnone$,
+    & #ov($x_#kw("local") |-> #avbot($#pnone$, $#tsubst($sigma$, $tau_#kw("local")$)$)$), \
+    & #ov($x_#kw("arg") |-> v$), \
+    & #xout |-> #avbot($#pnone$,
           $#tsubst($sigma$, $#dfield($f_d$, "output")$)$)
 $
 
-Writing $#plfts($x$)$ for the set of lifetimes occurring in the type, the value
-or the environment $x$:
+We write $#plfts($x$)$ for the set of lifetimes occurring in the type, value
+or environment $x$. For an environment, this collects lifetimes from its values, including their
+embedded BC types.
 
 $
   #psubstfresh($sigma$, $f_d$, $Gamma$, $#ov($alpha$)$, $#ov($tau$)$, $Omega$) ::=
@@ -3834,7 +3831,7 @@ $
         quad #jtobc($v_"dest"$, $tau_"dest"$)
         quad #jcompat($cal(D)$, $v_"rv"$, $v_"dest"$)$,
       $#jwrite($Omega_1$, $pi_"dest"$, $v_"rv"$, $Omega_2$)
-        quad Omega' = #epushanon($Omega_2$, $tau_"dest"$, $v_"dest"$)$,
+        quad Omega' = #epushanon($Omega_2$, $v_"dest"$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
         $#eassign($p$, $r v$)$, $#ostate($#runit$, $Gamma$, $Omega'$)$)$,
     ) $),
@@ -3846,7 +3843,7 @@ $
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $v$)
         quad #jcompat($cal(D)$, $tau_b$, $#tbox($tau$)$)$,
       $#jwrite($Omega$, $pi$, $#avbot($#pnone$, $tau_b$)$, $Omega_1$)
-        quad Omega' = #epushanon($Omega_1$, $tau$, $v$)$,
+        quad Omega' = #epushanon($Omega_1$, $v$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$, $#efree($p$)$,
         $#ostate($#runit$, $Gamma$, $Omega'$)$)$,
     ) $),
@@ -3955,9 +3952,11 @@ $
       $m = #ov($o p$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")
         quad forall i, thin sigma(#dat($f_d$, "lifetimes", $i$)) = alpha_i
         quad forall j, thin sigma(#dat($f_d$, "typeVars", $j$)) = tau_j$,
-      $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
-          $o p_k$, $v_k$, $Omega_(k+1)$)
-        quad #psubstfresh($sigma$, $f_d$, $Gamma$, $#ov($alpha$)$, $#ov($tau$)$,
+      $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma$,
+          $(\_ |-> v_(k-1), ..., \_ |-> v_0, Omega_k)$,
+          $o p_k$, $v_k$,
+          $(\_ |-> v_(k-1), ..., \_ |-> v_0, Omega_(k+1))$)$,
+      $#psubstfresh($sigma$, $f_d$, $Gamma$, $#ov($alpha$)$, $#ov($tau$)$,
           $Omega_m$)$,
       $Gamma_1 = #lfreezeall($Gamma$)
         quad #jsubenv($cal(D)$, $Delta$, $Gamma_1$,
@@ -3984,7 +3983,7 @@ $
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$,
           $v_"dest"$)$,
       $#jwrite($Omega'_4$, $pi_"dest"$, $v_"out"$, $Omega'_5$)
-        quad Omega'' = #epushanon($Omega'_5$, $tau_"dest"$, $v_"dest"$)$,
+        quad Omega'' = #epushanon($Omega'_5$, $v_"dest"$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega_0$, $n + 1$,
         $#ecall($p$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$)$,
         $#ostate($#runit$, $Gamma$, $Omega''$)$)$,
@@ -3998,9 +3997,11 @@ $
       $m = #ov($o p$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")
         quad forall i, thin sigma(#dat($f_d$, "lifetimes", $i$)) = alpha_i
         quad forall j, thin sigma(#dat($f_d$, "typeVars", $j$)) = tau_j$,
-      $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
-          $o p_k$, $v_k$, $Omega_(k+1)$)
-        quad #psubstfresh($sigma$, $f_d$, $Gamma$, $#ov($alpha$)$, $#ov($tau$)$,
+      $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma$,
+          $(\_ |-> v_(k-1), ..., \_ |-> v_0, Omega_k)$,
+          $o p_k$, $v_k$,
+          $(\_ |-> v_(k-1), ..., \_ |-> v_0, Omega_(k+1))$)$,
+      $#psubstfresh($sigma$, $f_d$, $Gamma$, $#ov($alpha$)$, $#ov($tau$)$,
           $Omega_m$)$,
       $Gamma_1 = #lfreezeall($Gamma$)
         quad #jsubenv($cal(D)$, $Delta$, $Gamma_1$,
