@@ -887,6 +887,12 @@ theorem PlaceEval.consAnon {Γ : BC.LftCtx} {Ω : Env} {v₀ v v' : Value}
     (fun hread => (consAnon_envRead_succ (v := v₀)).mpr hread)
     (fun hread => (consAnon_envRead_succ (v := v₀)).mpr hread)
 
+/-- Reading without entering a cyclic borrow keeps each cyclic pair together. -/
+theorem Value.ClosedCycles.read_without_cycle {v w : Value} {P : PathElems}
+    (h : v.ClosedCycles) (hr : Read v P w) (hnc : PathElem.cycle ∉ P) :
+    w.ClosedCycles :=
+  h.read hr hnc
+
 end BorrowCheck.LLBCA
 
 end

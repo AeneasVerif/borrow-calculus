@@ -444,6 +444,15 @@ abbrev TyVarsMoveAgree (D : BC.DeclCtx) (Δ : TyVarCtx) : Prop :=
   ∀ {name : String}, TyVarMove Δ name →
     ∃ τ, Δ.types name = some τ ∧ τ.isMoveable D BC.TyVarCtx.empty
 
+/-- Forgettable values have the structural moveability certificate, independently
+    of where their cyclic partners are stored. -/
+theorem Forgettable.structMoveable_of_wellFormed {Δ : TyVarCtx} {Γ : LftCtx}
+    {allowDead : Bool} {v : Value} (hD : D.WellFormed)
+    (hwf : v.WellFormed D Δ Γ ∅ allowDead)
+    (hal : Value.AllValidLifetimes Γ v)
+    (h : Forgettable D Δ Γ ∅ false v) : v.StructMoveable D Δ Γ :=
+  h.structMoveable hD hwf hal
+
 /-- **Subtyping reflects moveability in LLBC^α.**
 
     If an LLBC^α value converts to a BC type below a moveable type, then the value

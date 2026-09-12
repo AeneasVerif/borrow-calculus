@@ -16,6 +16,9 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.BorrowDepOp
 public import BorrowCheck.LLBCA.Proofs.Sim.Assign.AssignReloc
+public import BorrowCheck.LLBCA.Proofs.Sim.AssignmentZeroLoans
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraphCut
+public import BorrowCheck.LLBCA.Proofs.Sim.ReorgBorrowGraph
 public import BorrowCheck.LLBCA.EvalRvalue
 public import BorrowCheck.LLBCA.Reorganization
 
@@ -106,57 +109,24 @@ theorem Env.BorrowDepAcyclic.free_relocate {Γ : LftCtx} {Ω Ω₁ : Env}
     (Env.BorrowDepAcyclic.consAnon_unbox
       (Env.BorrowDepAcyclic.move_relocate hacyc hpl hnc hwrite))
 
-/-! ### The two remaining preservation obligations
+/-! ### The statement-level preservation obligations
 
-Both are stated here, and both are **open**. Statement/block simulation,
-including function calls, depends on these two preservation results:
+Statement/block simulation, including function calls, depends on these results:
 `Eval-Assign` on the first, and reorganization steps on the second.
 There is no remaining CALL-specific admission. -/
 
 /-- **`Eval-Assign` preserves the counted invariant.**
 
-    Unlike `Op-Move`, an assignment does not merely remove a subtree: it
-    *replaces* the destination subtree by `v_rv` and relocates the overwritten
-    value `v_dest` to a fresh anonymous binding. Every direct edge of the result
-    therefore has one of three origins —
+    Actual rvalue evaluation first preserves counted acyclicity while holding
+    its result. Fresh mutable borrowing inserts a cut into the old zero-edge
+    relation; endpoint uniqueness excludes a second source at the fresh id.
 
-    * an edge entirely outside the destination, which relocates unchanged;
-    * an edge whose source borrow is (or lies inside) `v_dest`, which was an edge
-      of `Ω₁` before the move and keeps its inner path;
-    * an edge whose source borrow lies *above* the destination and whose inner
-      path now runs into `v_rv`. This is the only genuinely new one: in `Ω₁` that
-      borrow's pointee held the old subtree, so the edge did not exist there and
-      must be rebuilt from the fact that `v_rv` was produced by `EvalRv` from
-      `Ω` — that is, by a *rank* argument on mutable borrows, as the
-      pre-`4c4a1d5` `Sim/Assign/Acyclic.lean` did for the uncounted invariant
-      (`Env.BorrowAcyclic.move_restore`).
-
-    **Two obligations, not one.** The enumeration above is relative to `Ω₁`, so
-    the proof has to reach `Ω₁` first:
-
-    1. *`EvalRv` preserves the counted invariant*: from `Ω.BorrowDepAcyclic`,
-       `Env.BorrowDepAcyclic (Env.consAnonList [v_rv] Ω₁)`. This is exactly the
-       missing strengthening of `RvSim` (`Sim/Contracts.lean`) — its operand
-       counterpart `OpSim` already carries the invariant, and `rvalue_sim`
-       would have to re-establish it in every rvalue rule, `Rv-MutBorrow` and
-       `Rv-SharedBorrow-*` included, which *create* borrows.
-    2. the rank argument on mutable borrows carrying that across the write and
-       the relocation, as the pre-`4c4a1d5` `Sim/Assign/Acyclic.lean` did for
-       the uncounted invariant (`Env.BorrowAcyclic.move_restore`).
-
-    Unlike `Env.BorrowDepAcyclic.move_relocate`, which only ever *deletes*
-    edges and therefore needs no well-formedness at all, this one *creates*
-    them, so the well-formedness hypotheses are not optional: the rank argument
-    runs on UNICITY of mutable borrows, which only `Env.WellFormed` supplies.
-    Dropping `hinv`/`hinv₁` would leave an environment free to hold two mutable
-    borrows of one identifier `ℓ` together with a loan of `ℓ`, vacuously acyclic
-    before the write and self-dependent at distance zero after it. `hnb` and
-    `hnc` are the two path side conditions every relocation lemma in
-    `Sim/MoveReloc.lean` asks for. The assignment realization and
-    `Call.held_moveable_write_acyclic` supply the full hypothesis set.
-
-    Both obligations are units of work of their own; until then this is
-    assumed. -/
+    The held result has no zero-distance mutable-loan target: moveability
+    excludes live loans and closed cycles keep every cyclic loan behind its
+    partner's indirection. Consequently writing the result creates no zero
+    edge above the destination. Its internal edges, and those of the displaced
+    value kept anonymously, already obey the held environment's relation.
+    No strengthening of `RvSim` or selected-realization assumption is needed. -/
 theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω₁ Ω₂ : Env} {p : BC.Place} {rv : BC.Rvalue}
     {v_rv v_dest : Value} {π_dest : Path}
@@ -170,51 +140,50 @@ theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
     (hnc : PathElem.cycle ∉ π_dest.projs)
     (hwrite : EnvWrite Ω₁ π_dest v_rv Ω₂) :
     (Ω₂.pushAnon v_dest).BorrowDepAcyclic := by
-  -- TODO(assign-restore-acyclic): the rank argument for the edges an assignment
-  -- *creates*; see the docstring above for the three edge origins.
-  sorry
+  have hwf := hinv₁.core.wellFormedAndLive
+  have hmem : (BC.Binder.anon, v_rv) ∈ (Env.consAnonList [v_rv] Ω₁).bindings := by
+    simp [Env.consAnonList, Env.bindings_consAnon]
+  have hzero := hrv.zeroLoans hD (hwf.bindingsWf _ hmem).to_allowDead
+    (hwf.allLive _ hmem) (Env.ClosedCycles.head_consAnon hinv₁.closedCycles)
+  have ha : (Env.consAnon v_rv Ω₁).BorrowDepAcyclic :=
+    hrv.borrowDepAcyclic hacyc hwf.toWellFormed
+  have hb : (Env.consAnon v_rv Ω₁).BorrowBound
+      (fun a b => BorrowDep (Env.consAnon v_rv Ω₁) a b 0) :=
+    (Env.consAnon v_rv Ω₁).borrowBound_self
+  obtain ⟨hvalue, henv⟩ := Env.borrowBound_consAnon_iff.mp hb
+  have hdest := hpl.read_at_output
+  have hout : (Env.consAnon v_dest Ω₂).BorrowBound
+      (fun a b => BorrowDep (Env.consAnon v_rv Ω₁) a b 0) := by
+    apply Env.borrowBound_consAnon_iff.mpr
+    refine ⟨henv.read hdest, ?_⟩
+    exact henv.write hwrite hdest
+      (fun _ _ => by simp [Value.ZeroBound, hzero]) hvalue
+  intro ℓ n hd
+  exact (Env.BorrowDepAcyclic.pushAnon_of_consAnon
+    (hout.acyclic_of_origin ha)) hd
 
 /-- **Reorganization preserves the counted invariant.**
 
-    Every block step begins with a reorganization (`Eval-Block-Empty`,
-    `Eval-Block-Seq-Continue`, `Eval-Block-Seq-Exit`), so the counted invariant
-    has to survive `Reorg`. The rules split into three groups:
+    Bound every zero-distance edge by the source's transitive zero-distance
+    dependency relation. Ordinary subtyping preserves that bound. Giveback
+    contracts a pair of edges through the returned borrow, so transitivity
+    suffices; cyclic conversion preserves the relevant indirection count.
+    Lifetime substitution and metadata ending change no graph identifier.
 
-    * `Reorg-Equiv`, `Reorg-FreshLifetime`, `Reorg-AddConstraint` leave `Ω`
-      untouched — immediate;
-    * `Reorg-CollapseLifetimes` and `Reorg-SubstLifetimes` rewrite lifetimes
-      only, and `Value.substLifetimes` commutes with `Read`, so every edge maps
-      across at the same count — mechanical, but needs the commutation lemmas;
-    * `Reorg-Subtype` and `Reorg-EndLifetimes` are the real content.
-      `EnvSubtype` may *introduce* borrows (subtyping unfolds `⊥` and splits
-      loans), and `ReorgEnd-MutableBorrow-Kill` /
-      `ReorgEnd-MutableBorrow-Cyclic` move a whole retained value into the slot
-      of its loan — precisely the step that could create a zero-distance cycle
-      if the borrow graph allowed it. The deleted
-      `Sim/Reorg/EndLifetimes/TransformGiveBackAcyclic.lean` proved the
-      corresponding statement for the *uncounted* invariant; it has to be redone
-      for the counted one.
-
-    As there — and for the same reason as
-    `Env.BorrowDepAcyclic.assign_restore` — the simulation invariant is a
-    hypothesis: the give-back steps create edges, and UNICITY of loans and
-    borrows is what bounds them. It is taken at *both* ends of the chain,
-    because `Reorg` is a `Relation.ReflTransGen` and no LLBC^α-driven
-    "`DirectReorg` preserves `Env.SimInvariant`" lemma exists — every
-    invariant transport in `Sim/Reorg/Step.lean` is driven by a *BC* step. A
-    proof will therefore either have to establish that missing per-step
-    transport, or be restructured to run alongside `reorganization_steps_sim`,
-    which does have the invariant at every intermediate state. Both call sites
-    in `Sim/Statement.lean` have `hinv` and `hinv'` in scope. -/
+    This bound follows the actual runtime chain, without requiring simulation
+    invariants at its intermediate states or selecting particular BC-driven
+    realization witnesses. The public endpoint contract is retained. -/
 theorem Reorg.borrowDepAcyclic {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env}
     (hD : D.WellFormed)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hinv' : Env.SimInvariant D Δ Γ' [] Ω')
     (hacyc : Ω.BorrowDepAcyclic) (hreorg : Reorg D Δ Γ Ω Γ' Ω') :
     Ω'.BorrowDepAcyclic := by
-  -- TODO(reorg-acyclic): redo `TransformGiveBackAcyclic` for the *counted*
-  -- invariant; see the docstring above for the three rule groups.
-  sorry
+  have hbase : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Ω.borrowBound_self
+  have hout : Ω'.BorrowBound (fun a b => BorrowDep Ω a b 0) :=
+    hreorg.borrowBound @hbase (fun h₀ h₁ => .trans rfl h₀ h₁)
+  intro ℓ n hd
+  exact hout.acyclic_of_origin hacyc hd
 
 end BorrowCheck.LLBCA
 
