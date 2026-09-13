@@ -563,9 +563,17 @@
 /// View update at a place: 𝒟, Δ, Γ, Ω ⊢ p ← τ_n ⇒ Ω'
 #let jupdateviewp(dctx, delta, gamma, omega, p, tn, omega2) = $#dctx, #delta, #gamma, #omega tack.r #p arrow.l #tn arrow.r.double #omega2$
 
-/// Checked LLBCα environment refinement and its reflexive-transitive closure.
+/// LLBCα environment refinement and its reflexive-transitive closure.
 #let jrefine(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine" #omega2$
 #let jrefinestar(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine"^* #omega2$
+
+#let prawcyclicrepr(v, v2) = $#v arrow.r.double_"repr" #v2$
+
+/// Internal checked judgements are not the reference's permissive rules.
+#let jcheckedrefine(dctx, delta, gamma, omega, omega2) = $#kw("checked") thin #jrefine(dctx, delta, gamma, omega, omega2)$
+#let jcheckedrefinestar(dctx, delta, gamma, omega, omega2) = $#kw("checked") thin #jrefinestar(dctx, delta, gamma, omega, omega2)$
+#let jcheckedupdateview(dctx, delta, gamma, alpha, lambda, v, projs, tn, v2) = $#kw("checked") thin #jupdateview(dctx, delta, gamma, alpha, lambda, v, projs, tn, v2)$
+#let jcheckedupdateviewp(dctx, delta, gamma, omega, p, tn, omega2) = $#kw("checked") thin #jupdateviewp(dctx, delta, gamma, omega, p, tn, omega2)$
 
 /// Common complete-binding check; all borrow contracts refer to source omega.
 #let pcheckbinding(dctx, delta, gamma, omega, i, v) = $#kw("check_binding") (#dctx, #delta, #gamma, #omega, #i, #v)$

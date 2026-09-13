@@ -339,7 +339,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
         block_sim (Δ := Δ) (Γ := Γ) (n := n) (Ω := Ω_l) (b := b_l)
           hD hbchk hinv_l hacyc_l _ hblk
       exact ⟨out, .matchAdt hs' hacc hpl hT hget hshared
-        (hwrite l (n_l, b_l) hget) huv hΩ_l heval,
+        (hwrite l (n_l, b_l) hget) huv.toRaw hΩ_l heval,
         hsim.mono (hsubset l (n_l, b_l) hget)⟩
   | @loop _ _ _ _ b Γ_f Ω_f Out_b
       hs' hle hsub hall hbody hnonunit hback hOut =>

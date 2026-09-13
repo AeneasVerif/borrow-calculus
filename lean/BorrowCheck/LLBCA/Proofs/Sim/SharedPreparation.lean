@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.ViewUpdate
 public import BorrowCheck.LLBCA.Proofs.Sim.InitialViewConstruction
 public import BorrowCheck.LLBCA.Proofs.Sim.ConstructorViewFrozen
+public import BorrowCheck.LLBCA.Refinement
 
 @[expose] public section
 
@@ -53,6 +54,24 @@ theorem CurrentViewSpine.read {Γ : BC.LftCtx} {v w : Value} {Pi : PathElems}
       | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ v | bot v τ =>
           cases e with
           | var | deref | loan | cycle | bot | field => cases h
+
+/-- Checked refinement supplies an actual lightweight refinement at identical endpoints. -/
+theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') :
+    RawDirectRefine D Δ Γ Ω Ω' := by
+  cases h with
+  | physical hlook hsub _ hwrite => exact .physical hlook hsub hwrite
+  | initial hlook hread _ _ hwrite _ henv =>
+      exact .initial hlook hread hwrite henv
+  | current hlook hspine _ _ _ hwrite _ henv =>
+      exact .current hlook hspine.read hwrite henv
+  | cyclic hlook hrepr _ _ hwrite => exact .cyclic hlook hrepr.toRaw hwrite
+
+theorem Refine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') : RawRefine D Δ Γ Ω Ω' := by
+  induction h with
+  | refl he => exact .refl he
+  | step hd _ ih => exact .step hd.toRaw ih
 
 theorem Env.InitialViews.trans
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}

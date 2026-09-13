@@ -244,7 +244,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
         (.cons T c αs τs (T_d.fieldTypes c αs τs)) →
       BC.EnvWrite Ω.toBC π_BC
         (.cons T c αs τs (T_d.fieldTypes c αs τs)) «Ω_BC,l» →
-      Refine D Δ Γ Ω Ω_l →
+      RawRefine D Δ Γ Ω Ω_l →
       Ω_l.toBC = «Ω_BC,l» →
       EvalBlock D Δ Γ Ω_l n b_l o →
       EvalStmt D Δ Γ Ω n s o

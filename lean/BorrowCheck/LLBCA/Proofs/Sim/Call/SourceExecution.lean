@@ -189,7 +189,7 @@ private theorem source_statement_step
       obtain ⟨out, heval, hresult⟩ :=
         source_block_step hD hcall hLower ht hty hf₀ hcs₀ hsig hw_l
           hi_l ha_l hb_l hv_l (hsaved.trans hf_l) (hbranches l (c, b_l) hget)
-      refine ⟨out, .matchAdt (l := l) rfl hacc' hpl hT ?_ hshared hwrite href hb_l heval,
+      refine ⟨out, .matchAdt (l := l) rfl hacc' hpl hT ?_ hshared hwrite href.toRaw hb_l heval,
         (hresult.mono (hsubsets l (c, b_l) hget)).prepend hf_l⟩
       rw [substCtorBranches_eq_map, List.getElem?_map, hget]
       rfl

@@ -2444,22 +2444,22 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Refine-Physical],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#elookup($Omega$, $i$) = v quad #jsubv($D$, $Delta$, $Gamma$, $emptyset$, $#loansOf($Omega$)$, $v$, $v'$)$, $#pcheckbinding($D$, $Delta$, $Gamma$, $Omega$, $i$, $v'$) quad #jenvwrite($Omega$, $#tpath($i$, $#nil$)$, $v'$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#elookup($Omega$, $i$) = v quad #jsubv($D$, $Delta$, $Gamma$, $emptyset$, $#loansOf($Omega$)$, $v$, $v'$)$, $#jenvwrite($Omega$, $#tpath($i$, $#nil$)$, $v'$, $Omega'$)$),
       $#jrefine($D$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Refine-Initial],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#elookup($Omega$, $i$) = v$, $#jreadty($v$, $Pi$, $#avsb($ell$, $P_(b)$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$)$)$, $#jssubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $tau'_(0)$, $tau_(0)$)$, $#jssubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $tau'_(0)$, $tau$)$, $#jwritety($v$, $Pi$, $#avsb($ell$, $P_(b)$, $alpha_(0)$, $tau'_(0)$, $alpha^?$, $tau$)$, $v'$)$, $#pcheckbinding($D$, $Delta$, $Gamma$, $Omega$, $i$, $v'$) quad #jenvwrite($Omega$, $#tpath($i$, $#nil$)$, $v'$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#elookup($Omega$, $i$) = v$, $#jreadty($v$, $Pi$, $#avsb($ell$, $P_(b)$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$)$)$, $#jwritety($v$, $Pi$, $#avsb($ell$, $P_(b)$, $alpha_(0)$, $tau'_(0)$, $alpha^?$, $tau$)$, $v'$)$, $#jenvwrite($Omega$, $#tpath($i$, $#nil$)$, $v'$, $Omega'$)$),
       $#jrefine($D$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Refine-Current],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#elookup($Omega$, $i$) = v$, $#pcurrentviewspine($Gamma$, $v$, $Pi$, $#avsb($ell$, $P_(b)$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$)$)$, $alpha^? != emptyset quad #jssubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $tau_(0)$, $tau'$)$, $#jssubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $tau'$, $tau$)$, $#jwritety($v$, $Pi$, $#avsb($ell$, $P_(b)$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau'$)$, $v'$)$, $#pcheckbinding($D$, $Delta$, $Gamma$, $Omega$, $i$, $v'$) quad #jenvwrite($Omega$, $#tpath($i$, $#nil$)$, $v'$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#elookup($Omega$, $i$) = v$, $#jreadty($v$, $Pi$, $#avsb($ell$, $P_(b)$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$)$)$, $#jwritety($v$, $Pi$, $#avsb($ell$, $P_(b)$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau'$)$, $v'$)$, $#jenvwrite($Omega$, $#tpath($i$, $#nil$)$, $v'$, $Omega'$)$),
       $#jrefine($D$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Refine-Cyclic],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#elookup($Omega$, $i$) = v quad #pcyclicrepr($D$, $Delta$, $Gamma$, $v$, $v'$)$, $#pcheckbinding($D$, $Delta$, $Gamma$, $Omega$, $i$, $v'$) quad #pcyclicpairs($D$, $Delta$, $Gamma$, $v'$)$, $#jenvwrite($Omega$, $#tpath($i$, $#nil$)$, $v'$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#elookup($Omega$, $i$) = v quad #prawcyclicrepr($v$, $v'$)$, $#jenvwrite($Omega$, $#tpath($i$, $#nil$)$, $v'$, $Omega'$)$),
       $#jrefine($D$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -2474,7 +2474,7 @@
     ) $,
   )
 ],
-  caption: [Checked LLBCα environment refinement],
+  caption: [LLBCα environment refinement],
 )
 
 #v(2em)
@@ -2492,14 +2492,14 @@
     ) $,
     $ #nrule(
       name: [UpdateView-Base],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $not (#pissharedloan($v$))$, $not (#pisfakemutloan($v$))$, $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v$, $v'$) quad #jtobc($v'$, $tau_(n)$)$),
+      $#jsubv($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v$, $v'$) quad #jtobc($v'$, $tau_(n)$)$,
       $#jupdateview($D$, $Delta$, $Gamma$, $Α$, $Λ$, $v$, $#nil$, $tau_(n)$, $v'$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [UpdateView-Deref-SharedBorrow],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $alpha^? != emptyset quad #jplacetyg($Gamma$, $tau$, $Q$, $#kimmut$, $tau_(p)$, $Pi$) quad #jwritety($tau$, $Pi$, $tau_(n)$, $tau'$) quad #jssubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $tau'_(0)$, $tau_(0)$)$, $#jssubtype($D$, $#tyvartobc($Delta$)$, $Gamma$, $tau'_(0)$, $tau'$)$),
+      $alpha^? != emptyset quad #jplacetyg($Gamma$, $tau$, $Q$, $#kimmut$, $tau_(p)$, $Pi$) quad #jwritety($tau$, $Pi$, $tau_(n)$, $tau'$)$,
       $#jupdateview($D$, $Delta$, $Gamma$, $Α$, $Λ$, $(#avsb($ell$, $P_(b)$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$))$, $#pderef :: Q$, $tau_(n)$, $(#avsb($ell$, $P_(b)$, $alpha_(0)$, $tau'_(0)$, $alpha^?$, $tau'$))$)$,
     ) $)
   #v(1.4em)

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame
 public import BorrowCheck.LLBCA.Refinement
+public import BorrowCheck.LLBCA.Proofs.CheckedRefinement
 public import BorrowCheck.Tactics.Termination
 
 @[expose] public section
@@ -197,6 +198,21 @@ theorem scope_refine (h : Refine D Δ Γ Ω Ω') :
   | refl he => exact congrArg envScope he
   | step hd hr ih => exact ih.trans (scope_directRefine hd)
 
+/-- Lightweight refinement still consists solely of value writes. -/
+theorem scope_rawDirectRefine (h : RawDirectRefine D Δ Γ Ω Ω') :
+    envScope Ω' = envScope Ω := by
+  cases h with
+  | physical _ _ hw => exact scope_write hw
+  | initial _ _ _ hw => exact scope_write hw
+  | current _ _ _ hw => exact scope_write hw
+  | cyclic _ _ hw => exact scope_write hw
+
+theorem scope_rawRefine (h : RawRefine D Δ Γ Ω Ω') :
+    envScope Ω' = envScope Ω := by
+  induction h with
+  | refl he => exact congrArg envScope he
+  | step hd _ ih => exact ih.trans (scope_rawDirectRefine hd)
+
 def scopeTail : List (Option String) → List (Option String)
   | [] => []
   | none :: xs => xs
@@ -357,7 +373,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_block heval hout).trans (scope_op hop)
   | matchCons hs ha hb heval => exact scope_block heval hout
   | matchAdt hs ha hp hd hb ht hw hr hi heval =>
-      exact (scope_block heval hout).trans (scope_refine hr)
+      exact (scope_block heval hout).trans (scope_rawRefine hr)
   | loopOutOfFuel hs hn ho => simp [ho] at hout
   | loopContinue hs hn hg ht hv hb heval =>
       exact (scope_stmt heval hout).trans

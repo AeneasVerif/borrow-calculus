@@ -4,7 +4,7 @@
 -/
 module
 
-public import BorrowCheck.LLBCA.Refinement
+public import BorrowCheck.LLBCA.Proofs.CheckedRefinement
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.RetargetAcyclic
 public import BorrowCheck.LLBCA.Proofs.Sim.InitialViewsInvariant

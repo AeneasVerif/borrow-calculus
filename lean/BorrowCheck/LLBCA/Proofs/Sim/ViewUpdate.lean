@@ -29,7 +29,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue
-public import BorrowCheck.LLBCA.ViewUpdate
+public import BorrowCheck.LLBCA.Proofs.CheckedViewUpdate
 public import BorrowCheck.LLBCA.Proofs.Sim.Acyclic
 public import BorrowCheck.LLBCA.Proofs.Sim.PlaceAgreement
 public import BorrowCheck.LLBCA.Proofs.Sim.ViewUpdatePhysical

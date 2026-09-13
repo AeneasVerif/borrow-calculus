@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Refinement
+public import BorrowCheck.LLBCA.Proofs.CheckedRefinement
 public import BorrowCheck.LLBCA.Proofs.Sim.InitialViews
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 

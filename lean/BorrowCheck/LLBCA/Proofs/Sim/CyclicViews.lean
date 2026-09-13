@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.CheckedCyclicRefinement
 public import BorrowCheck.LLBCA.CyclicRefinement
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.BC.Proofs.Subtyping
@@ -170,6 +171,90 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨rfl, rfl, rfl, hb, hs⟩ := h
       exact ⟨_, _, rfl, hb, hs⟩
   case h_17 => cases h
+
+mutual
+/-- Forget the checked view bounds, retaining the same runtime endpoints. -/
+theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : CyclicRepr D Δ Γ v w) : RawCyclicRepr v w := by
+  cases v with
+  | lit l =>
+      rw [show w = .lit l from h.invert]
+      rfl
+  | var x v =>
+      obtain ⟨w, rfl, hc⟩ := h.invert
+      exact ⟨rfl, hc.toRaw⟩
+  | tuple vs =>
+      obtain ⟨ws, rfl, hc⟩ := h.invert
+      exact hc.toRaw
+  | box v =>
+      obtain ⟨w, rfl, hc⟩ := h.invert
+      exact hc.toRaw
+  | mutLoan vis ℓ α₀ α τ_f τs =>
+      rw [show w = .mutLoan vis ℓ α₀ α τ_f τs from h.invert]
+      exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  | mutBorrow ℓ α₀ α τ v =>
+      obtain ⟨w, rfl, hc⟩ := h.invert
+      exact ⟨rfl, rfl, rfl, rfl, hc.toRaw⟩
+  | deadMutBorrow α τ_p τ_c v =>
+      obtain ⟨w, rfl, hc⟩ := h.invert
+      exact ⟨rfl, rfl, rfl, hc.toRaw⟩
+  | cyclicMutBorrow ℓ α τ_p τ_c v =>
+      obtain ⟨w, rfl, hc⟩ := h.invert
+      exact ⟨rfl, rfl, rfl, rfl, hc.toRaw⟩
+  | virtualMutLoan α₀ α v τ_f τs =>
+      obtain ⟨w, rfl, hc⟩ := h.invert
+      exact ⟨rfl, rfl, rfl, rfl, hc.toRaw⟩
+  | fakeMutLoan α v =>
+      obtain ⟨w, rfl, hc⟩ := h.invert
+      exact ⟨rfl, hc.toRaw⟩
+  | shrLoan vis ℓ α v =>
+      obtain ⟨w, rfl, hc⟩ := h.invert
+      exact ⟨rfl, rfl, rfl, hc.toRaw⟩
+  | shrBorrow ℓ P α₀ τ₀ α τ =>
+      obtain ⟨τ', rfl, _⟩ := h.invert
+      exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  | deadShrBorrow α τ v =>
+      obtain ⟨w, rfl, hc⟩ := h.invert
+      exact ⟨rfl, rfl, hc.toRaw⟩
+  | bot v τ =>
+      obtain ⟨w, rfl, hc⟩ := h.invert
+      exact ⟨rfl, hc.toRaw⟩
+  | adt T n q αs τs vs =>
+      obtain ⟨q', ws, rfl, hq, hc⟩ := h.invert
+      exact ⟨rfl, rfl, rfl, rfl, hq, hc.toRaw⟩
+  | cyclicMutLoan vis ℓ α τ_f τs =>
+      obtain ⟨σ_f, σs, rfl, _, _⟩ := h.invert
+      exact ⟨rfl, rfl, rfl⟩
+termination_by sizeOf v
+
+theorem CyclicReprList.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {vs ws : List Value} (h : CyclicReprList D Δ Γ vs ws) :
+    RawCyclicReprList vs ws := by
+  cases vs with
+  | nil =>
+      cases ws with
+      | nil => trivial
+      | cons w ws => cases h
+  | cons v vs =>
+      cases ws with
+      | nil => cases h
+      | cons w ws => exact ⟨h.1.toRaw, h.2.toRaw⟩
+termination_by sizeOf vs
+
+theorem CyclicReprOpt.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v w : Option Value} (h : CyclicReprOpt D Δ Γ v w) :
+    RawCyclicReprOpt v w := by
+  cases v with
+  | none =>
+      cases w with
+      | none => trivial
+      | some w => cases h
+  | some v =>
+      cases w with
+      | none => cases h
+      | some w => exact CyclicRepr.toRaw h
+termination_by sizeOf v
+end
 
 theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : CyclicRepr D Δ Γ v w) :
