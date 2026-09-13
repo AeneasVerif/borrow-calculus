@@ -300,14 +300,14 @@ private theorem source_block_step
       subst b; subst Out
       obtain ⟨⟨E', hr, hi', hb', hv', hf'⟩, hs', hw'⟩ :=
         ht.reorg _ _ _ _ E hsig hw hinv hb hv hsaved hreorg
-      have ha' : E'.BorrowDepAcyclic := Reorg.borrowDepAcyclic hD hinv hi' ha hr
+      have ha' : E'.BorrowDepAcyclic := Reorg.borrowDepAcyclic ha hr
       exact ⟨_, .empty rfl hr rfl,
         (source_state_result hi' ha' hb' hv' (Set.mem_singleton _) hs' hw').prepend hf'⟩
   | @seq Ξ Ω_s b Out s b_tail Ξ₁ Ω₁ Out_s cont he hreorg hstmt hcont hstop hOut =>
       subst b; subst Out
       obtain ⟨⟨E₁, hr, hi₁, hb₁, hv₁, hf₁⟩, hs₁, hw₁⟩ :=
         ht.reorg _ _ _ _ E hsig hw hinv hb hv hsaved hreorg
-      have ha₁ : E₁.BorrowDepAcyclic := Reorg.borrowDepAcyclic hD hinv hi₁ ha hr
+      have ha₁ : E₁.BorrowDepAcyclic := Reorg.borrowDepAcyclic ha hr
       obtain ⟨out_s, he_s, hs_s⟩ :=
         source_statement_step hD hcall hLower ht hty hf₀ hcs₀ hs₁ hw₁
           hi₁ ha₁ hb₁ hv₁ (hsaved.trans hf₁) hstmt

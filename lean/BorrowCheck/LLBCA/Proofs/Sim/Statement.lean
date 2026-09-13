@@ -462,13 +462,13 @@ theorem block_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       obtain ⟨Ω', hreorg_l, hinv', hΩ'⟩ := reorganization_sim hinv hreorg hD
       subst hOut
       refine ⟨.state .unit Γ' Ω', .empty hb hreorg_l rfl,
-        hinv', Reorg.borrowDepAcyclic hD hinv hinv' hacyc hreorg_l, ?_⟩
+        hinv', Reorg.borrowDepAcyclic hacyc hreorg_l, ?_⟩
       simp [hΩ']
   | @seq _ _ _ _ s b_tail Γ₁ Ω_r₁ Out_s cont hb hreorg hstmt hcont hstop hOut =>
       subst hb
       obtain ⟨Ω₁, hreorg_l, hinv₁, hΩ₁⟩ := reorganization_sim hinv hreorg hD
       have hacyc₁ : Ω₁.BorrowDepAcyclic :=
-        Reorg.borrowDepAcyclic hD hinv hinv₁ hacyc hreorg_l
+        Reorg.borrowDepAcyclic hacyc hreorg_l
       have hstmt₁ : BC.EvalStmt D Δ.toBC Γ₁ Ω₁.toBC s Out_s := by
         rw [hΩ₁]; exact hstmt
       obtain ⟨out_s, heval_s, hsim_s⟩ :=

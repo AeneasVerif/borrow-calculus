@@ -213,10 +213,8 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
                       (EnvWrite.base hlook_new hwrite_new rfl)
                       rfl rfl,
                     ⟨?_,
-                    Env.BorrowDepAcyclic.assign_restore hD hinv hacyc hrv_l
+                    Env.BorrowDepAcyclic.assign_restore hD hacyc hrv_l
                       hinv₁ (.base hfind hlook_dest hpe)
-                      (BC.PathElems.bot_not_mem_toLLBCA Pi)
-                      (BC.PathElems.cycle_not_mem_toLLBCA Pi)
                       (EnvWrite.base hlook_new hwrite_new rfl),
                     by
                       simp only [Set.mem_singleton_iff,

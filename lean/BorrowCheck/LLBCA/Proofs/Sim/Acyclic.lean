@@ -131,13 +131,10 @@ theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω₁ Ω₂ : Env} {p : BC.Place} {rv : BC.Rvalue}
     {v_rv v_dest : Value} {π_dest : Path}
     (hD : D.WellFormed)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacyc : Ω.BorrowDepAcyclic)
     (hrv : EvalRv D Δ Γ Ω rv v_rv Ω₁)
     (hinv₁ : Env.SimInvariant D Δ Γ [v_rv] Ω₁)
     (hpl : Place Γ Ω₁ p .mut v_dest π_dest)
-    (hnb : PathElem.bot ∉ π_dest.projs)
-    (hnc : PathElem.cycle ∉ π_dest.projs)
     (hwrite : EnvWrite Ω₁ π_dest v_rv Ω₂) :
     (Ω₂.pushAnon v_dest).BorrowDepAcyclic := by
   have hwf := hinv₁.core.wellFormedAndLive
@@ -170,13 +167,10 @@ theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
     suffices; cyclic conversion preserves the relevant indirection count.
     Lifetime substitution and metadata ending change no graph identifier.
 
-    This bound follows the actual runtime chain, without requiring simulation
-    invariants at its intermediate states or selecting particular BC-driven
-    realization witnesses. The public endpoint contract is retained. -/
+    This bound follows the actual runtime chain, without requiring declaration
+    well-formedness, simulation invariants at its endpoints or intermediate
+    states, or particular BC-driven realization witnesses. -/
 theorem Reorg.borrowDepAcyclic {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env}
-    (hD : D.WellFormed)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hinv' : Env.SimInvariant D Δ Γ' [] Ω')
     (hacyc : Ω.BorrowDepAcyclic) (hreorg : Reorg D Δ Γ Ω Γ' Ω') :
     Ω'.BorrowDepAcyclic := by
   have hbase : Ω.BorrowBound (fun a b => BorrowDep Ω a b 0) := Ω.borrowBound_self

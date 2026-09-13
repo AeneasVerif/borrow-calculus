@@ -117,7 +117,7 @@ private theorem drop_middle_acyclic {Ω : Env} {b : Binder} {v old : Value}
       | succ i => exact ⟨⟨i + 2, P⟩, .base hl hw⟩
 
 /-- Reduce counted restoration of an already-held moveable result to the
-original assignment-restoration admission. The auxiliary named-root move is
+assignment-restoration theorem. The auxiliary named-root move is
 only a proof instance; the actual CALL trace still writes directly after pop.
 Every auxiliary binding is removed by proved graph read-origin transport. -/
 theorem held_moveable_write_acyclic
@@ -127,7 +127,6 @@ theorem held_moveable_write_acyclic
     (ha : (Env.consAnonList [v] Ω).BorrowDepAcyclic)
     (ht : ToBC v τ) (hm : τ.isMoveable D Δ.toBC)
     (hp : Place Γ Ω p .mut old π)
-    (hnb : PathElem.bot ∉ π.projs) (hnc : PathElem.cycle ∉ π.projs)
     (hw : EnvWrite Ω π v Ω') :
     (Ω'.pushAnon old).BorrowDepAcyclic := by
   let x := p.var ++ "!"
@@ -156,7 +155,7 @@ theorem held_moveable_write_acyclic
   have ha₂ : (Env.mk (.binding .anon old ::
       .binding (.named x) (.bot none τ) :: Ω'.elems)).BorrowDepAcyclic :=
     Env.BorrowDepAcyclic.assign_restore hi.core.wellFormedAndLive.declsWf
-      hi₀ ha₀ hr hi₁ hp₁ hnb hnc hw₁
+      ha₀ hr hi₁ hp₁ hw₁
   exact fun {_} {_} hd => drop_middle_acyclic ha₂ hd
 
 end BorrowCheck.LLBCA.Call

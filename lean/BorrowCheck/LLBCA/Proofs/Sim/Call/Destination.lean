@@ -102,7 +102,7 @@ theorem store_held_result
               have hwrite : EnvWrite Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ v (Ω.update i_l new) :=
                 .base hlook_new hwrite_new rfl
               have hacyc : ((Ω.update i_l new).pushAnon old).BorrowDepAcyclic :=
-                held_moveable_write_acyclic hinv ha hto hm hp hnb hnc hwrite
+                held_moveable_write_acyclic hinv ha hto hm hp hwrite
               have hclosedOld : Value.ClosedCycles old :=
                 Env.ClosedCycles.envRead hclosed hreadHeld hnc
               have hclosedValue : Value.ClosedCycles v := Env.ClosedCycles.head_consAnon hclosed
