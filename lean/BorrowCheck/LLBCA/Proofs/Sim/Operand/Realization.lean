@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Contracts
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.Contracts
 
 @[expose] public section
 

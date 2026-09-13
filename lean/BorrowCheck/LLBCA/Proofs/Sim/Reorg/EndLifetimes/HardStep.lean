@@ -1,11 +1,11 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PreserveGiveBack
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.TransformVirtualToFake
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Restore
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.LocalCleanup
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CyclicPair
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.CheckedTrace
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveGiveBack
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformVirtualToFake
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.Restore
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.LocalCleanup
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.CyclicPair
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.CheckedTrace
 
 @[expose] public section
 
@@ -949,7 +949,7 @@ def CheckedMutBorrowCyclicResult
 
     The whole transport family that discharges them — the path relation
     `Env.CycledPath` and its origin/target transports — lives in
-    `Sim/Reorg/EndLifetimes/CyclicPair.lean`; this is the packaging
+    `Sim/Reorg/EndLifetimes/Cyclic/CyclicPair.lean`; this is the packaging
     `Env.ReorgInvariant.end_mutBorrow` consumes. -/
 private theorem Env.cyclicPairCreated_wellFormed {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}

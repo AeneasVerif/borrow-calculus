@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.WellFormed
-public import BorrowCheck.LLBCA.Proofs.Sim.Invariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 

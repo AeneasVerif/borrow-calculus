@@ -29,7 +29,7 @@ set_option maxHeartbeats 3000000 in
 /-- The lexicographic measure is `(n, |Ω.loanSet| - |V|)`: `n` is the BC access
     fuel, and `V` is the set of cyclic mutable loans already jumped through by
     `PlaceProj-CyclicMutableLoan`. `Env.ZeroReach Ω V v` (see
-    `Proofs/Sim/BorrowDep.lean`) says every mutable or cyclic mutable loan still
+    `Proofs/Sim/BorrowGraph/BorrowDep.lean`) says every mutable or cyclic mutable loan still
     reachable from `v` without crossing an indirection is at borrow-distance `0`
     from every identifier of `V`; `Env.BorrowDepAcyclic` then forbids revisiting
     one, so `V` strictly grows at every jump.

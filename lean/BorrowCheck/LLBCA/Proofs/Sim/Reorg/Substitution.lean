@@ -4,12 +4,12 @@ public import BorrowCheck.LLBCA.Reorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubstCompat
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
-public import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-public import BorrowCheck.LLBCA.Proofs.Sim.Monotonicity
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.Monotonicity
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.BC.Proofs.Path
 public import BorrowCheck.BC.Proofs.SubstDecl
-public import BorrowCheck.LLBCA.Proofs.Sim.FrozenForgetTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForgetTransport
 
 @[expose] public section
 

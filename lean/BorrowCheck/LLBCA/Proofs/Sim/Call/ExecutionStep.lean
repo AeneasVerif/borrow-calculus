@@ -1,13 +1,13 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.SourceCalls
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.ArgumentsFraming
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.EntryFraming
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.OutputFraming
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.ReturnFraming
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Destination
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Normalize
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceCalls
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.ArgumentsFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.EntryFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.OutputFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.ReturnFraming
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Destination
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.Normalize
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Instantiation
 
 @[expose] public section
 

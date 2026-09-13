@@ -24,8 +24,8 @@
 -/
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
-public import BorrowCheck.LLBCA.Proofs.Sim.Moveable
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
+public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.BorrowDepOp
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.BC.Proofs.CopyTransport

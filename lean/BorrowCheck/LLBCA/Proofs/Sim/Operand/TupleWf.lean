@@ -1,7 +1,7 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-public import BorrowCheck.LLBCA.Proofs.Sim.EnvLemmas
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.Path
 
 @[expose] public section

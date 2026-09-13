@@ -3,7 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeEndLifetimes
 public import BorrowCheck.LLBCA.Proofs.Typing.Shape
-public import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
 
 @[expose] public section
 

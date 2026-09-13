@@ -4,7 +4,7 @@
 
   See `doc/Proofs/llbca.typ` (§ Statement evaluation) for the LLBC^α rules and
   `doc/BC/13-statements.typ` for the BC rules they simulate. The two contracts
-  `StmtSim` and `BlockSim` are stated in `Sim/Contracts.lean`.
+  `StmtSim` and `BlockSim` are stated in `Sim/Core/Contracts.lean`.
 
   ### The recursion measure
 
@@ -40,16 +40,16 @@
   `-Switch-Branch`, `-Switch-Fallback`, `-Match-Cons`, `-Match-Adt`, `-Block-Empty`,
   `-Block-Seq-Continue`, `-Block-Seq-Exit`, `Eval-Loop-*` and general
   `Eval-Call-*` are proved. The only direct admissions remain in
-  `Sim/Acyclic.lean`: `Env.BorrowDepAcyclic.assign_restore` and
+  `Sim/BorrowGraph/Acyclic.lean`: `Env.BorrowDepAcyclic.assign_restore` and
   `Reorg.borrowDepAcyclic`. Assignment, block reorganization and the framed
   CALL realization depend transitively on those counted-graph lemmas.
   `Eval-Match-Adt` uses the fully proved `refinePlace_sim`
-  (`Sim/RefinePlace.lean`).
+  (`Sim/Refinement/RefinePlace.lean`).
 
   The reviewed loop-entry validity guards exclude the two historical
   counterexamples in `Sim/Loop.lean`. Well-formed concretizations support
   transport of forget constraints when the frozen set grows, through the
-  relational lifetime morphism in `Sim/FrozenForgetTransport.lean`. The
+  relational lifetime morphism in `Sim/Environment/FrozenForgetTransport.lean`. The
   source-context subtype witness, counted acyclicity, smaller-fuel recursion
   and outcome lifting are implemented.
 
@@ -67,10 +67,10 @@
 
   ### `Eval-Call-*` in detail
 
-  `Call/Fresh.lean` constructs the exact fresh substitution, permitting
-  repeated actual lifetime arguments. `Call/Signature.lean` proves scoped
-  agreement with declaration substitution; `Call/Frame.lean` proves exact
-  frame images. `Call/Instantiation.lean` transports caller well-formedness to
+  `Call/Entry/Fresh.lean` constructs the exact fresh substitution, permitting
+  repeated actual lifetime arguments. `Call/Instantiation/Signature.lean` proves scoped
+  agreement with declaration substitution; `Call/Frame/Frame.lean` proves exact
+  frame images. `Call/Instantiation/Instantiation.lean` transports caller well-formedness to
   every substituted input/local/output annotation without erasing unbound
   local layout lifetimes. `Call/Return.lean` proves actual borrow checking and complete
   execution for boolean-returning callees, retaining the caller's outer frames.
@@ -83,25 +83,25 @@
   actual type variable is rejected by BC, even though the generic callee
   borrow-checks. It is no longer a counterexample to the current simulation.
 
-  `Call/Arguments.lean` retains every earlier argument in the reviewed reversed
+  `Call/Entry/Arguments.lean` retains every earlier argument in the reviewed reversed
   prefix, preserving the full invariant, acyclicity and exact BC image at each
   stage. `Call/HeldCounterexample.lean` now proves positive corrected execution
   and simulation of the historical move-then-dereference witness. The separate
   no-bare-chain theorem describes only the original flaw. The public theorem
   statements, simulation contracts, rules and core invariants remain unchanged.
 
-  `Call/Context.lean` transports exact semantic lifetime order/deadness and
+  `Call/Entry/Context.lean` transports exact semantic lifetime order/deadness and
   input typing into the frozen caller context. `Call/FrameLayout.lean` proves
   positive binder-free entry and return invariants while retaining the caller's
   nonlive runtime bottom layout. No annotation-only normalization is needed.
   `Call/FrameNormalize.lean` retains generic literal/bottom invariant helpers;
-  `Call/Normalize.lean` retains operational/value-level prefix composition.
-  `Call/BodyEvaluation.lean` transports the actual checked BC body, including
-  aliasing substitutions and source-witnessed control flow. `Call/Output.lean`
-  constructs the exact declared-output widening/move; `Call/Cleanup.lean`
+  `Call/Entry/Normalize.lean` retains operational/value-level prefix composition.
+  `Call/Body/Statements/BodyEvaluation.lean` transports the actual checked BC body, including
+  aliasing substitutions and source-witnessed control flow. `Call/Return/Output.lean`
+  constructs the exact declared-output widening/move; `Call/Return/Cleanup.lean`
   retains the moved output in the held invariant through pop. Original caller
   context and residual caller BC-image restoration are established by
-  `Call/ReturnFraming.lean`. `Call/SourceExecution.lean` constructs framed
+  `Call/Return/ReturnFraming.lean`. `Call/Source/SourceExecution.lean` constructs framed
   source-body executions by strong fuel induction and smaller source syntax;
   `Call/ExecutionStep.lean` proves its actual CALL handler;
   `Call/Simulation.lean` discharges the interfaces and proves general CALL
@@ -116,20 +116,20 @@ module
 public import BorrowCheck.BC.Proofs.EvalRvalue
 public import BorrowCheck.LLBCA.Proofs.Sim.Assign
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg
-public import BorrowCheck.LLBCA.Proofs.Sim.Acyclic
-public import BorrowCheck.LLBCA.Proofs.Sim.RefinePlace
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Acyclic
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.RefinePlace
 public import BorrowCheck.LLBCA.Proofs.Sim.Loop
-public import BorrowCheck.LLBCA.Proofs.Sim.FrozenForgetTransport
-public import BorrowCheck.LLBCA.Proofs.Sim.Contracts
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.OutOfFuel
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Arguments
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Context
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.DeclaredEntry
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.BodyReorgTransport
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.BodyEvaluation
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Output
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForgetTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.Contracts
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Outcomes.OutOfFuel
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.Arguments
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.Context
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Instantiation
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.Entry
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.DeclaredEntry
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Reorganization.BodyReorgTransport
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Body.Statements.BodyEvaluation
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Output
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Simulation
 import BorrowCheck.Tactics.Termination
 
@@ -217,7 +217,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             rw [hvalue] at hrootWf
             exact hrootWf.mutRead hread
       /- `toBC_box_inv` leaves three hidden-loan alternatives, and
-         `hidden_absurd_empty` (`Sim/Access.lean`) refutes all three at once at
+         `hidden_absurd_empty` (`Sim/Paths/Access.lean`) refutes all three at once at
          a `.mut` access: `ToBc-MutLoan-Hidden` by the dead/live clash on its
          current lifetime, `ToBc-CyclicMutLoan-Hidden` by WF-CYCLE — the loan
          would need a matching cyclic mutable borrow whose path plus a `cycle`

@@ -1,0 +1,119 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Signature
+public import BorrowCheck.BC.Proofs.SubstDecl
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA.Call
+
+private theorem wellFormed_names {D : BC.DeclCtx} {Δ₀ Δ₁ : BC.TyVarCtx}
+    (hnames : Δ₀.names = Δ₁.names) (τ : BC.Value) :
+    τ.WellFormed D Δ₀ → τ.WellFormed D Δ₁ := by
+  induction τ using BC.Value.induct with
+  | lit l => simp
+  | var a => simp [hnames]
+  | tuple vs ih =>
+      intro h
+      simp only [BC.Value.WellFormed.tuple_iff] at h ⊢
+      exact fun v hv => ih v hv (h v hv)
+  | mutBorrow α τ_p τ_c ihp ihc =>
+      intro h
+      simp only [BC.Value.WellFormed.mutBorrow_iff] at h ⊢
+      exact ⟨h.1, ihp h.2.1, ihc h.2.2⟩
+  | shrBorrow α τ ih => simpa only [BC.Value.WellFormed.shrBorrow_iff] using ih
+  | mutLoan α τ ih => simpa only [BC.Value.WellFormed.mutLoan_iff] using ih
+  | shrLoan α τ ih => simpa only [BC.Value.WellFormed.shrLoan_iff] using ih
+  | box τ ih => simpa only [BC.Value.WellFormed.box_iff] using ih
+  | bot τ ih => simpa only [BC.Value.WellFormed.bot_iff] using ih
+  | adt T αs τs ih =>
+      intro h
+      simp only [BC.Value.WellFormed.adt_iff] at h ⊢
+      exact ⟨h.1, fun v hv => ih v hv (h.2 v hv)⟩
+  | cons T n αs τs υs iht ihv =>
+      intro h
+      simp only [BC.Value.WellFormed.cons_iff, BC.Value.WellFormed.adt_iff] at h ⊢
+      exact ⟨⟨h.1.1, fun v hv => iht v hv (h.1.2 v hv)⟩, h.2.1,
+        fun v hv => ihv v hv (h.2.2 v hv)⟩
+
+private theorem adapter_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {f_d : BC.FunDecl} {T_d : BC.TypeDecl} {αs : List (Option Lifetime)}
+    {τs : List BC.Value} {τ : BC.Value}
+    (hD : D.WellFormed) (hbinders : T_d.typeVars = f_d.binders.typeVars)
+    (hlenτ : τs.length = f_d.typeVars.length)
+    (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ)
+    (hτ : τ.WellFormed D f_d.tyVarCtx) :
+    (τ.substDecl T_d αs τs).WellFormed D Δ := by
+  have hnames : f_d.tyVarCtx.names = T_d.boundTyVarCtx.names := by
+    ext a
+    simp [BC.FunDecl.tyVarCtx, BC.TypeDecl.boundTyVarCtx,
+      BC.TypeDecl.boundTypeVars, hbinders, BC.FunDecl.binders]
+  have hsource := wellFormed_names hnames τ hτ
+  apply BC.Value.WellFormed.substDecl hD ?_ hargsWF hsource hτ.arityOk
+  simpa [hbinders, BC.FunDecl.binders] using hlenτ.symm
+
+/-- The new Eval-Call type-WF premise transports all declared types. This
+    declaration substitution intentionally erases unbound layout lifetimes. -/
+theorem substFunDecl_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {f_d : BC.FunDecl} {αs : List Lifetime} {τs : List BC.Value} {τ : BC.Value}
+    (hD : D.WellFormed) (hlenτ : τs.length = f_d.typeVars.length)
+    (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ)
+    (hτ : τ.WellFormed D f_d.tyVarCtx) :
+    (τ.substFunDecl f_d αs τs).WellFormed D Δ :=
+  adapter_wellFormed hD rfl hlenτ hargsWF hτ
+
+/-- Actual total substitution also preserves WF, including local layout
+    lifetimes outside the signature. Enumerating their complete finite support
+    lets the existing declaration-substitution theorem apply without erasure. -/
+theorem subst_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value} {τ : BC.Value}
+    (hD : D.WellFormed) (hnd : f_d.typeVars.Nodup)
+    (hlenτ : τs.length = f_d.typeVars.length)
+    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
+      τs[j]? = some (σ.applyTy a))
+    (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ)
+    (hτ : τ.WellFormed D f_d.tyVarCtx)
+    (hscope : τ.typeVars ⊆ f_d.typeVars.toFinset) :
+    (τ.subst σ).WellFormed D Δ := by
+  classical
+  let T_d : BC.TypeDecl :=
+    { f_d.binders with
+      lifetimes := τ.allLifetimes.toList.map (fun α => ⟨α, .invariant⟩) }
+  let αs := τ.allLifetimes.toList.map (fun α => some (σ.applyLft α))
+  have hnames : (T_d.lifetimes.map BC.LftBinder.name).Nodup := by
+    simpa [T_d, Function.comp_def] using Finset.nodup_toList τ.allLifetimes
+  have heq : τ.subst σ = τ.substDecl T_d αs τs := by
+    apply subst_eq_substDecl_of_support
+    · intro α hα
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp (Finset.mem_toList.mpr hα)
+      have hi' : i < T_d.lifetimes.length := by simpa [T_d] using hi
+      have hlookup := BC.TypeDecl.lftArg_getElem (αs := αs) hnames hi'
+      simpa [T_d, αs, List.getElem?_eq_getElem hi] using hlookup
+    · intro a ha
+      exact tyArg_of_signature hnd hσty (List.mem_toFinset.mp (hscope ha))
+  rw [heq]
+  exact adapter_wellFormed hD rfl hlenτ hargsWF hτ
+
+/-- Every input, local and output annotation used by envCall is well formed
+    under caller type variables after the actual positional substitution. -/
+theorem declared_types_subst_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {f_d : BC.FunDecl} {σ : BC.Subst} {τs : List BC.Value}
+    (hD : D.WellFormed) (hwf : f_d.WellFormed D)
+    (hlenτ : τs.length = f_d.typeVars.length)
+    (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
+      τs[j]? = some (σ.applyTy a))
+    (hargsWF : ∀ τ ∈ τs, τ.WellFormed D Δ) :
+    ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
+      (τ.subst σ).WellFormed D Δ := by
+  rcases hwf with ⟨hl, ht, hn, ho, hsig, hlocals, hm, hf, hc, hall, hne, hmov⟩
+  intro τ hτ
+  apply subst_wellFormed hD ht hlenτ hσty hargsWF (hall τ hτ)
+  simp only [List.map_append, List.mem_append, List.mem_singleton] at hτ
+  rcases hτ with (hin | hlocal) | rfl
+  · exact (hsig τ (List.mem_append_left _ hin)).2
+  · exact hlocals τ hlocal
+  · exact (hsig f_d.output (List.mem_append_right _ (List.mem_singleton_self _))).2
+
+end BorrowCheck.LLBCA.Call
+
+end

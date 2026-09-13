@@ -25,7 +25,7 @@ public import BorrowCheck.BC.Proofs.Variance
 public import BorrowCheck.BC.Proofs.KillLifetimes
 public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.LLBCA.Proofs.Retarget
-public import BorrowCheck.LLBCA.Proofs.Sim.TypeInversion
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.TypeInversion
 public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
 
 @[expose] public section

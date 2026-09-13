@@ -1,8 +1,8 @@
 module
 
 public import BorrowCheck.LLBCA.Reorganization
-public import BorrowCheck.LLBCA.Proofs.Sim.Invariant
-public import BorrowCheck.LLBCA.Proofs.Sim.Place
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
 public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 public import BorrowCheck.BC.Proofs.SubstDecl
 public import BorrowCheck.BC.Proofs.KillLifetimes

@@ -4,7 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Assign.AssignReloc
 public import BorrowCheck.BC.EvalStatement
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
-public import BorrowCheck.LLBCA.Proofs.Sim.Acyclic
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Acyclic
 
 @[expose] public section
 

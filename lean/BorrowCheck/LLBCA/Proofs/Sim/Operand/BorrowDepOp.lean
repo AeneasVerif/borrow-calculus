@@ -20,8 +20,8 @@
 -/
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
-public import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
+public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.TupleWf
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
 

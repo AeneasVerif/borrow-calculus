@@ -1,7 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.ExecutionStep
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.SourceExecution
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Source.SourceExecution
 
 @[expose] public section
 

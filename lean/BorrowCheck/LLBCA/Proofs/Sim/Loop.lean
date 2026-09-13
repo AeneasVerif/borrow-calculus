@@ -6,10 +6,10 @@
 -/
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Contracts
-public import BorrowCheck.LLBCA.Proofs.Sim.Access
-public import BorrowCheck.LLBCA.Proofs.Sim.RetargetAcyclic
-public import BorrowCheck.LLBCA.Proofs.Sim.FrozenForget
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.Contracts
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Access
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RetargetAcyclic
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForget
 public import Mathlib.Data.Set.Finite.Basic
 
 @[expose] public section

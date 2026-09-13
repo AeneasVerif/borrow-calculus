@@ -1,7 +1,7 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Access
-public import BorrowCheck.LLBCA.Proofs.Sim.BorrowDep
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Access
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 public import BorrowCheck.LLBCA.Proofs.Lifetime

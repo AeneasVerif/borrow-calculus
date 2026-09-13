@@ -1,11 +1,11 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.EndShrBorrowsEndpoint
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsEndpoint
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Initialize
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DissolveStep
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ClosedCyclesSimple
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.DropHidden
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.DissolveStep
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.ClosedCyclesSimple
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.DropHidden
 
 @[expose] public section
 

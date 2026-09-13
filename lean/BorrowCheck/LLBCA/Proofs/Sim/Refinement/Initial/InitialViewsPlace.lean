@@ -1,0 +1,164 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewsEnv
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+/-- Initial-view changes preserve each runtime constructor and all of its
+    metadata except the initial shared type. Physical children remain related. -/
+theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : InitialViews D Δ Γ v w) :
+    match v with
+    | .var x c => ∃ d, w = .var x d ∧ InitialViews D Δ Γ c d
+    | .tuple cs => ∃ ds, w = .tuple ds ∧ InitialViewsList D Δ Γ cs ds
+    | .box c => ∃ d, w = .box d ∧ InitialViews D Δ Γ c d
+    | .mutBorrow ℓ α₀ α τ c =>
+        ∃ d, w = .mutBorrow ℓ α₀ α τ d ∧ InitialViews D Δ Γ c d
+    | .deadMutBorrow α τ_p τ_c (some c) =>
+        ∃ d, w = .deadMutBorrow α τ_p τ_c (some d) ∧ InitialViews D Δ Γ c d
+    | .cyclicMutBorrow ℓ α τ_p τ_c c =>
+        ∃ d, w = .cyclicMutBorrow ℓ α τ_p τ_c d ∧ InitialViews D Δ Γ c d
+    | .virtualMutLoan α₀ α c τ_f τs =>
+        ∃ d, w = .virtualMutLoan α₀ α d τ_f τs ∧ InitialViews D Δ Γ c d
+    | .fakeMutLoan α c =>
+        ∃ d, w = .fakeMutLoan α d ∧ InitialViews D Δ Γ c d
+    | .shrLoan vis ℓ α c =>
+        ∃ d, w = .shrLoan vis ℓ α d ∧ InitialViews D Δ Γ c d
+    | .shrBorrow ℓ P α₀ τ₀ α τ =>
+        ∃ σ₀, w = .shrBorrow ℓ P α₀ σ₀ α τ ∧
+          BC.SharedSubtype D Δ.toBC Γ σ₀ τ₀
+    | .deadShrBorrow α τ (some c) =>
+        ∃ d, w = .deadShrBorrow α τ (some d) ∧ InitialViews D Δ Γ c d
+    | .adt T n cons αs τs cs =>
+        ∃ ds, w = .adt T n cons αs τs ds ∧ InitialViewsList D Δ Γ cs ds
+    | .bot (some c) τ =>
+        ∃ d, w = .bot (some d) τ ∧ InitialViews D Δ Γ c d
+    | _ => w = v := by
+  unfold InitialViews at h
+  split at h
+  case h_1 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 | h_13 =>
+      obtain ⟨heq, hc⟩ := h
+      cases heq
+      exact ⟨_, rfl, hc⟩
+  case h_2 | h_3 =>
+      exact ⟨_, rfl, h⟩
+  case h_14 =>
+      cases h
+      cases v with
+      | lit l | mutLoan vis ℓ α₀ α τ_f τs | cyclicMutLoan vis ℓ α τ_f τs => rfl
+      | var x c | box c | mutBorrow ℓ α₀ α τ c | cyclicMutBorrow ℓ α τ_p τ_c c
+      | virtualMutLoan α₀ α c τ_f τs | fakeMutLoan α c | shrLoan vis ℓ α c =>
+          exact ⟨_, rfl, InitialViews.refl _⟩
+      | tuple cs | adt T n cons αs τs cs =>
+          exact ⟨_, rfl, InitialViewsList.refl _⟩
+      | shrBorrow ℓ P α₀ τ₀ α τ => exact ⟨_, rfl, .refl rfl⟩
+      | deadMutBorrow α τ_p τ_c c | deadShrBorrow α τ c | bot c τ =>
+          cases c with
+          | none => rfl
+          | some c => exact ⟨_, rfl, InitialViews.refl _⟩
+
+theorem InitialViewsList.lookup {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {vs ws : List Value} {i : Nat} {v : Value}
+    (h : InitialViewsList D Δ Γ vs ws) (hv : vs[i]? = some v) :
+    ∃ w, ws[i]? = some w ∧ InitialViews D Δ Γ v w := by
+  have hp := h.getElem? i
+  rw [hv] at hp
+  cases hw : ws[i]? with
+  | none =>
+      rw [hw] at hp
+      cases hp
+  | some w =>
+      rw [hw] at hp
+      cases hp with
+      | some hr => exact ⟨w, rfl, hr⟩
+
+/-- Transport a finite place derivation through initial-view changes, including
+    shared and cyclic jumps, without any acyclicity or uniqueness assumption. -/
+theorem Env.InitialViews.placeEval
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {π π' : Path} {v w out : Value} {P : Projs} {k : Capa}
+    (hΩ : Env.InitialViews D Δ Γ Ω Ω')
+    (hrel : LLBCA.InitialViews D Δ Γ v w)
+    (h : PlaceEval Γ Ω π v P k out π') :
+    ∃ out', PlaceEval Γ Ω' π w P k out' π' ∧
+      LLBCA.InitialViews D Δ Γ out out' := by
+  induction h generalizing w with
+  | base hp hv =>
+      subst_vars
+      exact ⟨w, .base rfl rfl, hrel⟩
+  | derefBox hv hp hr ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .derefBox rfl rfl he, ho⟩
+  | derefMutBorrow hv hp hk hr ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .derefMutBorrow rfl rfl hk he, ho⟩
+  | derefMutBorrowDerefCapa hv hp hk hle hr ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .derefMutBorrowDerefCapa rfl rfl rfl hle he, ho⟩
+  | derefShrBorrow hv hl hp hk hr ih =>
+      subst_vars
+      obtain ⟨σ₀, rfl, hs⟩ := hrel.invert
+      obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
+      obtain ⟨c, rfl, hc⟩ := hloan.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .derefShrBorrow rfl hl' rfl hk he, ho⟩
+  | enterDeadMutBorrow hv hk hr ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .enterDeadMutBorrow rfl hk he, ho⟩
+  | enterDeadShrBorrow hv hk hr ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .enterDeadShrBorrow rfl hk he, ho⟩
+  | enterSharedLoan hv hk hr ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .enterSharedLoan rfl hk he, ho⟩
+  | enterVirtualMutLoan hv hk hr ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .enterVirtualMutLoan rfl hk he, ho⟩
+  | enterFakeMutLoan hv hr ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .enterFakeMutLoan rfl he, ho⟩
+  | cyclicMutLoan hv hb hr ih =>
+      subst_vars
+      obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
+      obtain ⟨c, rfl, hc⟩ := hborrow.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .cyclicMutLoan rfl hb' he, ho⟩
+  | enterVirtualBottom hv hr ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .enterVirtualBottom rfl he, ho⟩
+  | fieldTuple hv hget hp hr ih =>
+      subst_vars
+      obtain ⟨cs, rfl, hcs⟩ := hrel.invert
+      obtain ⟨c, hget', hc⟩ := hcs.lookup hget
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .fieldTuple rfl hget' rfl he, ho⟩
+  | fieldAdt hv hget hp hr ih =>
+      subst_vars
+      obtain ⟨cs, rfl, hcs⟩ := hrel.invert
+      obtain ⟨c, hget', hc⟩ := hcs.lookup hget
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .fieldAdt rfl hget' rfl he, ho⟩
+
+end BorrowCheck.LLBCA
+
+end

@@ -1,7 +1,7 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Endable
-public import BorrowCheck.LLBCA.Proofs.Sim.Monotonicity
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endable
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.Monotonicity
 
 @[expose] public section
 

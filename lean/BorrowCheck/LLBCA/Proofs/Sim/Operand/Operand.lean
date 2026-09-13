@@ -1,10 +1,10 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Contracts
-public import BorrowCheck.LLBCA.Proofs.Sim.Access
-public import BorrowCheck.LLBCA.Proofs.Sim.Write
-public import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
-public import BorrowCheck.LLBCA.Proofs.Sim.Moveable
+public import BorrowCheck.LLBCA.Proofs.Sim.Core.Contracts
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Access
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Write
+public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
+public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
 public import BorrowCheck.BC.Proofs.CopyTransport
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Realization

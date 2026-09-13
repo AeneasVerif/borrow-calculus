@@ -5,7 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedPlace
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.MutBorrowReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
-public import BorrowCheck.LLBCA.Proofs.Sim.Write
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Write
 
 @[expose] public section
 
@@ -280,7 +280,7 @@ theorem writeExists_of_place_shared
 /-- The three hidden-loan alternatives of the `ToBC` inversions, refuted once
     the leading hidden shared loans have been peeled off (§2.4).
 
-    Unlike `Sim/Access.lean`'s `∅`-indexed refutation, the shared-loan
+    Unlike `Sim/Paths/Access.lean`'s `∅`-indexed refutation, the shared-loan
     alternative is **not** refutable from well-formedness here: the
     `noShrDeref` descent enters shared loans, so the index is not `∅` and a
     hidden shared loan below a visible one is legal at `allowDead = false`. It

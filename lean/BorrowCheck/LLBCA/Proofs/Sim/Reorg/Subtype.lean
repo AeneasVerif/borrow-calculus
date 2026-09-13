@@ -459,7 +459,7 @@ def BindingRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env
   /- An anonymous binding must stay droppable. The obligation is stated as a
      *transport* rather than as an equation because a retargeting step may
      legitimately change an anonymous binding: the drop of the hidden shared
-     loans at `∅` (`Sim/Reorg/EndLifetimes/DropHidden.lean`) reaches every
+     loans at `∅` (`Sim/Reorg/EndLifetimes/Cleanup/DropHidden.lean`) reaches every
      binding, anonymous ones included. -/
   (source.1 = .anon →
     Forgettable D Δ Γ ∅ false source.2 →

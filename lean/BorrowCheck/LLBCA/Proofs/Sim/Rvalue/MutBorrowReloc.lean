@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.MoveReloc
+public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 
 @[expose] public section
 
