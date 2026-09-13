@@ -12,7 +12,6 @@ wrapped value.
 $
   v ::=& &"               "& "values" \
     & #kw("true") | #kw("false") | #kw("0u32") | #kw("1u32") | ... && "literal values" \
-    & x, y, ... && "symbolic values" \
     & #avvar($a$, $v$) && "opaque type variable" \
     & (#ov($v$)) && "tuple" \
     & #avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $(#ov($tau_f^i$))$) && "mutable loan" \
