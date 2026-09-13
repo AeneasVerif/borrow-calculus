@@ -32,5 +32,4 @@
 #include "BC/13-statements.typ"
 #include "BC/14-adt.typ"
 #include "BC/15-functions.typ"
-#include "BC/16-questions.typ"
 #include "BC/17-strong-reorg.typ"
