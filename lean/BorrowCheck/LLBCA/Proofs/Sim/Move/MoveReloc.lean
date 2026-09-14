@@ -147,11 +147,11 @@ inductive MutRead : Value → PathElems → Value → Prop where
       P = .field i :: Q →
       MutRead v_i Q v' → MutRead v P v'
 
-  | fieldAdt : ∀ {v v_i v' : Value} {T : String} {n? : Option Nat}
+  | fieldAdt : ∀ {v v_i v' : Value} {T : String} {n : Nat}
       {cons : Bool} {αs : List (Option Lifetime)}
       {τs : List BC.Value} {vs : List Value}
       {i : Nat} {P Q : PathElems},
-      v = .adt T n? cons αs τs vs → vs[i]? = some v_i →
+      v = .adt T n cons αs τs vs → vs[i]? = some v_i →
       P = .field i :: Q →
       MutRead v_i Q v' → MutRead v P v'
 
@@ -229,18 +229,17 @@ theorem Value.WellFormed.mutRead {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       exact ih (hget ▸ Values.WellFormed.get hwf.2.1 _ hi)
 
-private theorem adt_toBC_shape_set {T : String} {n? : Option Nat}
+private theorem adt_toBC_shape_set {T : String} {n : Nat}
     {cons : Bool} {αs : List (Option Lifetime)}
     {τs : List BC.Value} {vs : List Value} {i : Nat}
     {tgt : Value} :
-    (Value.adt T n? cons αs τs (vs.set i tgt)).toBC.shape
-      = (Value.adt T n? cons αs τs vs).toBC.shape := by
+    (Value.adt T n cons αs τs (vs.set i tgt)).toBC.shape
+      = (Value.adt T n cons αs τs vs).toBC.shape := by
   -- `BC.Value.shape` of a constructor application ignores the fields, so setting a
   -- field cannot change it
-  match n?, cons with
-  | some n, true => simp only [Value.toBC, BC.Value.shape]
-  | some n, false => simp only [Value.toBC, BC.Value.shape]
-  | none, _ => simp only [Value.toBC_adt_none, BC.Value.shape]
+  cases cons with
+  | true => simp only [Value.toBC, BC.Value.shape]
+  | false => simp only [Value.toBC, BC.Value.shape]
 
 private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
     (hwrite : Write w P nt w')
@@ -503,7 +502,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
       subst hout
       have hcons : consFlag = true := by
         subst hP
-        exact hpath.adt_cons.1
+        exact hpath.adt_cons
       subst hcons
       cases hread with
       | fieldAdt hv' hlookup' hP' hreadInner =>
@@ -534,8 +533,8 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
             Write.toBC_shape hinner hreadInner.toRead hshape
           refine ⟨⟨T_d, hd, hlenα, hlenτs, ?_⟩,
             Values.WellFormed.set hwfυs hf hwf', hwfa⟩
-          obtain ⟨n, hn, hnlt, hrest⟩ := hmatch
-          refine ⟨n, hn, hnlt, fun τf hτf => ?_⟩
+          obtain ⟨hnlt, hrest⟩ := hmatch
+          refine ⟨hnlt, fun τf hτf => ?_⟩
           obtain ⟨hlenυ, hcompat, _⟩ := hrest τf hτf
           refine ⟨by simpa using hlenυ, ?_, by simp⟩
           intro k hk hk'

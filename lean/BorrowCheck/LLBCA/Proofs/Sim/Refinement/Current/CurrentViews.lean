@@ -328,7 +328,7 @@ theorem CurrentViews.invert {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
       | deadShrBorrow α τ v | bot v τ => rfl
 
 theorem CurrentViews.adt {D : BC.DeclCtx} {Γ_s : BC.LftCtx}
-    {T : String} {n : Option Nat} {cons : Bool} {αs : List (Option Lifetime)}
+    {T : String} {n : Nat} {cons : Bool} {αs : List (Option Lifetime)}
     {τs : List BC.Value} {vs : List Value} {w : Value}
     (h : CurrentViews D Γ_s (.adt T n cons αs τs vs) w) :
     ∃ ws, w = .adt T n cons αs τs ws ∧ CurrentViewsList D Γ_s vs ws := by
@@ -345,14 +345,12 @@ private theorem shrLoan_toBC_shape (vis : Bool) (ℓ : LoanId)
   cases vis with
   | false | true => simp only [Value.toBC, BC.Value.shape]
 
-private theorem adt_toBC_shape (T : String) (n : Option Nat) (cons : Bool)
+private theorem adt_toBC_shape (T : String) (n : Nat) (cons : Bool)
     (αs : List (Option Lifetime)) (τs : List BC.Value) (vs : List Value) :
     (Value.adt T n cons αs τs vs).toBC.shape = .adt T (τs.map BC.Value.shape) := by
   cases cons with
   | false => simp only [Value.toBC, BC.Value.shape]
-  | true =>
-      cases n with
-      | none | some => simp only [Value.toBC, BC.Value.shape]
+  | true => simp only [Value.toBC, BC.Value.shape]
 
 mutual
 theorem CurrentViews.toBC_shape {D : BC.DeclCtx} {Γ_s : BC.LftCtx}

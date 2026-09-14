@@ -605,8 +605,8 @@ theorem Subtype.mutLoanTargets {Δ : TyVarCtx} (hD : D.WellFormed)
                 (List.getElem?_eq_getElem hi') rfl hread',
               by simp [hbranches], hαβ, hsub'⟩
   case adt =>
-    intro Α Λ source target T n? cns cns' βs βs' τs_b τs_c vs vs'
-      hsource htarget hargs hlen hcomponents hfields hcons ih hwfS
+    intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs'
+      hsource htarget hargs hlen hcomponents hfields ih hwfS
     subst source
     have ih := fun i hi =>
       ih i hi (Values.WellFormed.get hwfS.2.1 i (by omega))
@@ -1274,8 +1274,8 @@ theorem Subtype.mutLoanOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
                 (List.getElem?_eq_getElem hiSource) rfl hread₀,
               by simp [hbranches], hαβ, hsub₀⟩
   case adt =>
-    intro Α Λ source target T n? cns cns' βs βs' τs_b τs_c vs vs'
-      hsource htarget hargs hlen hcomponents hfields hcons ih hwfS
+    intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs'
+      hsource htarget hargs hlen hcomponents hfields ih hwfS
     subst source
     subst target
     have ih := fun i hi => ih i hi (Values.WellFormed.get hwfS.2.1 i (by omega))
@@ -2077,8 +2077,8 @@ theorem Subtype.mutBorrowTargets (hD : D.WellFormed) {Δ : TyVarCtx}
                 (List.getElem?_eq_getElem hi') rfl hread',
               by simp [hbranches], hαβ, hsub'⟩
   case adt =>
-    intro Α Λ source target T n? cns cns' βs βs' τs_b τs_c vs vs'
-      hsource htarget hargs hlen hcomponents hfields hcons ih hwfS
+    intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs'
+      hsource htarget hargs hlen hcomponents hfields ih hwfS
     subst source
     subst target
     have ih := fun i hi => ih i hi (Values.WellFormed.get hwfS.2.1 i (by omega))
@@ -2695,8 +2695,8 @@ theorem Subtype.mutBorrowOrigins {Δ : TyVarCtx}
                 (List.getElem?_eq_getElem hiSource) rfl hread₀,
               by simp [hbranches]⟩
   case adt =>
-    intro Α Λ source target T n? cns cns' βs βs' τs_b τs_c vs vs'
-      hsource htarget hargs hlen hcomponents hfields hcons ih
+    intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs'
+      hsource htarget hargs hlen hcomponents hfields ih
     subst source
     subst target
     constructor
@@ -3429,8 +3429,8 @@ theorem Subtype.sharedLoanOriginsOrFresh {Δ : TyVarCtx}
                 hfresh (Finset.mem_union_left _
                   (Finset.mem_union_left _ hmem)))
   case adt =>
-    intro Α Λ source target T n? cns cns' βs βs' τs_b τs_c vs vs'
-      hsource htarget hargs hlen hcomponents hfields hcons ih
+    intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs'
+      hsource htarget hargs hlen hcomponents hfields ih
     subst source
     subst target
     constructor
@@ -4507,8 +4507,8 @@ theorem Subtype.cyclicLinks {Δ : TyVarCtx}
         | cycle => simp [Value.childAt] at hc)
       (fun i _ => rfl) (fun i _ => rfl) trivial trivial hlen ih
   case adt =>
-    intro Α Λ source target T n? cns cns' βs βs' τs_b τs_c vs vs'
-      hsource htarget hargs hlen hcomponents hfields hcons ih
+    intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs'
+      hsource htarget hargs hlen hcomponents hfields ih
     subst source
     subst target
     exact cyclicLinks_fields

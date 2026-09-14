@@ -54,16 +54,14 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
     (hD : D.WellFormed) (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
     (hT : D.HasTypeDecl T T_d)
-    (hr : EnvRead Ω π (.adt T (some c) false αs τs vs))
-    (hwf : Value.WellFormed D Δ Γ Α (.adt T (some c) false αs τs vs)) :
-    Value.Retargets D Δ Γ Α Ω Ω.loanSet (.adt T (some c) false αs τs vs)
+    (hr : EnvRead Ω π (.adt T c false αs τs vs))
+    (hwf : Value.WellFormed D Δ Γ Α (.adt T c false αs τs vs)) :
+    Value.Retargets D Δ Γ Α Ω Ω.loanSet (.adt T c false αs τs vs)
       (.cons T c αs τs (T_d.fieldTypes c αs τs)) := by
   have hal := hΩ.allLive_of_envRead hr
-  obtain ⟨⟨T_d', hT', hαs, hτs, c', hc', hclt, hfields⟩, hwfs, hhead⟩ := hwf
+  obtain ⟨⟨T_d', hT', hαs, hτs, hclt, hfields⟩, hwfs, hhead⟩ := hwf
   have hdecl : T_d' = T_d := Option.some.inj (hT'.symm.trans hT)
   subst T_d'
-  have hindex : c = c' := Option.some.inj hc'
-  subst c'
   obtain ⟨hlen, hcompat, htyped⟩ := hfields (T_d.fieldTypes c αs τs) rfl
   let targetTypes := T_d.fieldTypes c αs τs
   let Good := fun (outs : List Value) (i : Nat)
@@ -132,14 +130,14 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
               ⟨hsubTarget, htoTarget, halTarget, hwfTarget, hmutTarget, hsharedTarget⟩)
   obtain ⟨outs, hlenOut, hgood⟩ := build vs.length le_rfl
   have hlenTarget : outs.length = targetTypes.length := by dsimp [targetTypes]; omega
-  have hto_out : (Value.adt T (some c) true αs τs outs).toBC =
+  have hto_out : (Value.adt T c true αs τs outs).toBC =
       .cons T c αs τs targetTypes := by
     simp only [Value.toBC]
     exact congrArg (BC.Value.cons T c αs τs)
       (Values.toBC_map_eq hlenTarget (fun i hi =>
         (hgood i (by omega) (by omega) (by omega) hi).2.1))
-  have hwf_out : Value.WellFormed D Δ Γ Α (.adt T (some c) true αs τs outs) := by
-    refine ⟨⟨T_d, hT, hαs, hτs, c, rfl, hclt, ?_⟩,
+  have hwf_out : Value.WellFormed D Δ Γ Α (.adt T c true αs τs outs) := by
+    refine ⟨⟨T_d, hT, hαs, hτs, hclt, ?_⟩,
       Values.WellFormed.of_get (fun i hi =>
         (hgood i (by omega) (by omega) (by omega) hi).2.2.2.1), hhead⟩
     intro τf hτf
@@ -149,10 +147,10 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     show BC.Compat D outs[k].toBC targetTypes[k]
     rw [(hgood k (by omega) (by omega) hk' hk).2.1]
     exact .refl rfl
-  refine ⟨.adt T (some c) true αs τs outs,
+  refine ⟨.adt T c true αs τs outs,
     .adt rfl rfl (.refl rfl) hlenOut.symm
       (fun i hi => (hgood i hi hi (by omega) (by omega)).1)
-      (by intro n hn; cases hn) (by simp), hto_out,
+      (by simp), hto_out,
     ⟨hal.1, hal.2.1, Values.AllValidLifetimes.of_get (fun i hi =>
       (hgood i (by omega) (by omega) (by omega) hi).2.2.1)⟩,
     hwf_out, hwf_out.mutLoanLinked, ?_, ?_⟩

@@ -260,17 +260,14 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
       simpa [PathElem.derefCount] using
         ih hcompD ⟨Α, Values.WellFormed.get hwf i hi⟩
           (Values.AllValidLifetimes.get hal i hi)
-  | @fieldAdt v v' υ_f T n? cons αs τs υs f projs Pi hv hlook hQ _ _ =>
+  | @fieldAdt v v' υ_f T n cons αs τs υs f projs Pi hv hlook hQ _ _ =>
       /- `Read-Field-Adt`: an ADT or a folded constructor application, neither of
          which is `CopyableD`. -/
       intro hcp _ _
       subst hv
       cases cons with
       | false => simp [Value.toBC, BC.Value.CopyableD] at hcp
-      | true =>
-          cases n? with
-          | none => simp [BC.Value.CopyableD] at hcp
-          | some n => simp [Value.toBC, BC.Value.CopyableD] at hcp
+      | true => simp [Value.toBC, BC.Value.CopyableD] at hcp
 
 /-! ## Extracting the cyclic route from `Env.ClosedCycles`
 

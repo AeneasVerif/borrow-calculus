@@ -33,15 +33,14 @@ theorem SharedSubtypeVT.adt_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value}
-    (h : SharedSubtypeVT D Δ Γ (.adt T (some c) cons αs τs vs) (.adt T αs' τs'))
+    (h : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) (.adt T αs' τs'))
     (hT : D.HasTypeDecl T T_d) :
-    SharedSubtypeVT D Δ Γ (.adt T (some c) cons αs τs vs)
+    SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs)
       (.cons T c αs' τs' (T_d.fieldTypes c αs' τs')) := by
   cases h with
-  | adt hv ht hd hh hidx hc hf hlen hs =>
+  | adt hv ht hd hh hc hf hlen hs =>
       cases hv
       cases ht
-      cases hidx
       have heq := hd.unique hT
       cases heq
       subst hf
@@ -57,7 +56,7 @@ private theorem SharedSubtypeVT.adt_cons_index
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {T U : String} {c n : Nat} {cons : Bool}
     {αs αs' : List (Option Lifetime)} {τs τs' μs : List BC.Value} {vs : List Value}
-    (h : SharedSubtypeVT D Δ Γ (.adt T (some c) cons αs τs vs)
+    (h : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs)
       (.cons U n αs' τs' μs)) : n = c := by
   cases h with
   | cons hv ht hh hlen hs =>
@@ -75,8 +74,8 @@ private theorem SharedSubtypeVT.adt_mutLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {T : String} {c : Nat} {cons : Bool} {α : Option Lifetime} {σ : BC.Value}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
-    (h : SharedSubtypeVT D Δ Γ (.adt T (some c) cons αs τs vs) (.mutLoan α σ)) :
-    SharedSubtypeVT D Δ (Γ.kill α) (.adt T (some c) cons αs τs vs) σ := by
+    (h : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) (.mutLoan α σ)) :
+    SharedSubtypeVT D Δ (Γ.kill α) (.adt T c cons αs τs vs) σ := by
   cases h with
   | mutLoanRight ht hs => cases ht; exact hs
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
@@ -90,8 +89,8 @@ private theorem SharedSubtypeVT.adt_shrLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {T : String} {c : Nat} {cons : Bool} {α : Option Lifetime} {σ : BC.Value}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
-    (h : SharedSubtypeVT D Δ Γ (.adt T (some c) cons αs τs vs) (.shrLoan α σ)) :
-    SharedSubtypeVT D Δ Γ (.adt T (some c) cons αs τs vs) σ := by
+    (h : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) (.shrLoan α σ)) :
+    SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) σ := by
   cases h with
   | shrLoanRight ht hs => cases ht; exact hs
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
@@ -113,10 +112,10 @@ theorem SharedSubtypeVT.constructor_initial
     {vs : List Value} {σ : BC.Value}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
     (hc : c < T_d.constructors.length) (hw : σ.WellFormed D Δ.toBC)
-    (hv : SharedSubtypeVT D Δ Γ (.adt T (some c) cons αs τs vs) σ)
+    (hv : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) σ)
     (hs : BC.SharedSubtype D Δ.toBC Γ σ (.adt T αs' τs')) :
     ∃ η : BC.Value,
-      SharedSubtypeVT D Δ Γ (.adt T (some c) cons αs τs vs) η ∧
+      SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) η ∧
       BC.SharedSubtype D Δ.toBC Γ η σ ∧
       BC.SharedSubtype D Δ.toBC Γ η
         (.cons T c αs' τs' (T_d.fieldTypes c αs' τs')) ∧

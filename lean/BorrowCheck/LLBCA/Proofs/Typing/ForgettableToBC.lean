@@ -186,10 +186,9 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       exact .bot rfl
   case adt =>
       intros
-      rename_i inside v T T_d n? m cons αs τs vs
-        hv hd hlenα hlenτ hidx hm hlenvs hclause hfields ih
+      rename_i inside v T T_d n cons αs τs vs
+        hv hd hlenα hlenτ hm hlenvs hclause hfields ih
       subst hv
-      subst hidx
       -- the value names its constructor, so it converts to `BC.Value.cons`
       -- exactly when it is seen as a constructor application
       cases hc : cons with

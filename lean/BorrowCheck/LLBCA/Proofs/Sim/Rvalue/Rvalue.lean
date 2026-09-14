@@ -73,7 +73,7 @@ theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
       exact Or.inr (Or.inr (Or.inr ⟨_, _, _, hv, hto⟩))
   case var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
       | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
-      | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot | unindexed =>
+      | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
       intros
       simp only [reduceCtorEq] at *
 

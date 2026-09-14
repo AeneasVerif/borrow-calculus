@@ -2109,15 +2109,15 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
       ih i hi hΑ (Values.AllValidLifetimes.get hal i hi)
         ⟨Α_w, Values.WellFormed.get hwf i hi⟩)
   case adt =>
-    intro _ inside v T T_d n? m cns αs τs vs
-      hv hd hlenα hlenτ hidx hm hlenvs hclause hfields ih hΑ hal hwf
+    intro _ inside v T T_d n cns αs τs vs
+      hv hd hlenα hlenτ hm hlenvs hclause hfields ih hΑ hal hwf
     subst hv
     obtain ⟨Α_w, hwf⟩ := hwf
     simp only [Value.AllValidLifetimes] at hal
     simp only [Value.WellFormed] at hwf
     have hall : BC.Value.AllValidLifetimes Γ (.adt T αs τs) :=
       ⟨hal.1, BC.Values.AllValidLifetimes.of_forall hal.2.1⟩
-    exact .adt rfl hd hlenα hlenτ hidx hm hlenvs
+    exact .adt rfl hd hlenα hlenτ hm hlenvs
       (fun hc => BC.Forgettable.addLive hD hfresh hΑ hwf.2.2
         (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hall) (hclause hc))
       (fun k hk =>
@@ -2363,8 +2363,8 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
             obtain ⟨⟨T_d, hd, hα, hτ, hmatch⟩, hvs, hwfA⟩ := h
             refine ⟨⟨T_d, hd, hα, hτ, ?_⟩,
               Values.WellFormed.of_get (fun i hi => ?_), hwfA⟩
-            · obtain ⟨m, hmeq, hmlt, hrest⟩ := hmatch
-              refine ⟨m, hmeq, hmlt, fun τf hτf => ?_⟩
+            · obtain ⟨hmlt, hrest⟩ := hmatch
+              refine ⟨hmlt, fun τf hτf => ?_⟩
               obtain ⟨hlen, hcompat, htype⟩ := hrest τf hτf
               refine ⟨hlen, hcompat, fun hc k hk hk' => ?_⟩
               have hsubk := htype hc k hk hk'
@@ -2609,14 +2609,14 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
         (BC.LftLe.addLive_of_ne hfreshΓ
           (BC.LftLiveOpt.ne_fresh hfreshΓ' hτ.1) hle)
         hc (ih hfreshΓ hfreshΓ' hv.2.2.2 hτ.2.2)
-  | adt heq hty hd hcompat hidx hm hfield hlen hfields ih =>
+  | adt heq hty hd hcompat hm hfield hlen hfields ih =>
       subst heq
       subst hty
       simp only [Value.AllValidLifetimes] at hv
       /- `SharedSubtype-Adt`'s header premise is a context-free `BC.Compat`,
          so it needs no transport to the extended context. Each declared
          field type is live because the target's own arguments are. -/
-      refine .adt rfl rfl hd hcompat hidx hm hfield hlen (fun k hk hk' => ?_)
+      refine .adt rfl rfl hd hcompat hm hfield hlen (fun k hk hk' => ?_)
       exact ih k hk hk' hfreshΓ hfreshΓ'
         (Values.AllValidLifetimes.get hv.2.2 k hk)
         (BC.TypeDecl.fieldTypes_allLive hτ.1 hτ.2 _

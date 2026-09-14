@@ -157,7 +157,7 @@ theorem refinePlace_frameTransport
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d)
-    (hpl : Place Γ Ω p .immut (.adt T (some c) cons αs₀ τs₀ vs) π_v)
+    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v)
     (hwr : BC.EnvWrite Ω.toBC π
       (.cons T c αs τs (T_d.fieldTypes c αs τs)) Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
@@ -238,7 +238,7 @@ theorem refinePlace_framed
     (houter : Env.OuterFramesFrozen Γ₀ Ω.outFrames)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d)
-    (hpl : Place Γ Ω p .immut (.adt T (some c) cons αs₀ τs₀ vs) π_v)
+    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v)
     (hwr : BC.EnvWrite Ω.toBC π
       (.cons T c αs τs (T_d.fieldTypes c αs τs)) Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧

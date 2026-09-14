@@ -186,11 +186,11 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       v' = .box v'₀ →
       EndLifetimes D Γ v₀ v'₀ →
       EndLifetimes D Γ v v'
-  | adt : ∀ {v v' : Value} {T : String} {n? : Option Nat} {cons : Bool}
+  | adt : ∀ {v v' : Value} {T : String} {n : Nat} {cons : Bool}
       {αs : List (Option Lifetime)} {τs ρs : List BC.Value}
       {υs υs' : List Value},
-      v = .adt T n? cons αs τs υs →
-      v' = .adt T n? cons (BC.endLftArgs Γ αs) ρs υs' →
+      v = .adt T n cons αs τs υs →
+      v' = .adt T n cons (BC.endLftArgs Γ αs) ρs υs' →
       (hlenτ : τs.length = ρs.length) →
       (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Γ τs[j] ρs[j]) →
       (hlenυ : υs.length = υs'.length) →
@@ -280,8 +280,8 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
       .deadShrBorrow (α.map σ) (τ.substLifetimes σ)
         (some (v.substLifetimes σ))
   | .box v => .box (v.substLifetimes σ)
-  | .adt T n? cons αs τs vs =>
-      .adt T n? cons (αs.map (fun α => α.map σ))
+  | .adt T n cons αs τs vs =>
+      .adt T n cons (αs.map (fun α => α.map σ))
         (τs.map (BC.Value.substLifetimes σ))
         (vs.map (Value.substLifetimes σ))
   | .bot none τ =>

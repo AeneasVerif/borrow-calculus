@@ -211,8 +211,8 @@ theorem InitialPreparation.place_adt
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
     (h : InitialPreparation D Δ Γ Ω Ω')
-    (hp : Place Γ Ω p k (.adt T (some c) cons αs τs vs) π) :
-    ∃ ws, Place Γ Ω' p k (.adt T (some c) cons αs τs ws) π ∧
+    (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
+    ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws) π ∧
       InitialViewsList D Δ Γ vs ws :=
   h.views.place_adt h.frameLength hp
 
@@ -299,7 +299,7 @@ theorem EnvRead.prepare_constructor_initial
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hread : EnvRead Ω π_b (.shrBorrow ℓ P_b α₀ (.adt T αs τs) α σ))
     (hselected : PlaceEval Γ Ω pre (.shrBorrow ℓ P_b α₀ (.adt T αs τs) α σ)
-      [.deref] .immut (.adt T (some c) cons αs_a τs_a vs) π) :
+      [.deref] .immut (.adt T c cons αs_a τs_a vs) π) :
     ∃ Ω', InitialPreparation D Δ Γ Ω Ω' ∧
       EnvRead Ω' π_b (.shrBorrow ℓ P_b α₀
         (.cons T c αs τs (T_d.fieldTypes c αs τs)) α σ) ∧

@@ -42,7 +42,7 @@ private theorem Forgettable.var_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hd hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 private theorem Forgettable.tuple_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -67,7 +67,7 @@ private theorem Forgettable.tuple_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 theorem Forgettable.mutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -96,7 +96,7 @@ theorem Forgettable.mutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 theorem Forgettable.deadMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -124,7 +124,7 @@ theorem Forgettable.deadMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 theorem Forgettable.cyclicMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -153,7 +153,7 @@ theorem Forgettable.cyclicMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -184,7 +184,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 theorem Forgettable.fakeMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -210,7 +210,7 @@ theorem Forgettable.fakeMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -240,7 +240,7 @@ theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
   | box htarget hinner => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 private theorem Forgettable.box_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -265,24 +265,24 @@ private theorem Forgettable.box_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | shrLoan htarget hallow hinner => simp at htarget
   | shrBorrow htarget => simp at htarget
   | deadShrBorrow htarget => simp at htarget
-  | adt htarget hlenα hlenτ hidx hm hlenvs hclause hfields => simp at htarget
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields => simp at htarget
   | bot htarget => simp at htarget
 
 private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Α : BC.LftSet} {inside : Bool} {T : String} {n? : Option Nat}
+    {Α : BC.LftSet} {inside : Bool} {T : String} {n : Nat}
     {cons : Bool} {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value}
-    (h : Forgettable D Δ Γ Α inside (.adt T n? cons αs τs vs)) :
-    ∃ m T_d, D.HasTypeDecl T T_d ∧
+    (h : Forgettable D Δ Γ Α inside (.adt T n cons αs τs vs)) :
+    ∃ T_d, D.HasTypeDecl T T_d ∧
       T_d.lifetimes.length = αs.length ∧
       T_d.typeVars.length = τs.length ∧
-      n? = some m ∧ m < T_d.constructors.length ∧
-      vs.length = (T_d.ctor m).fields.length ∧
+      n < T_d.constructors.length ∧
+      vs.length = (T_d.ctor n).fields.length ∧
       (cons = false →
         BC.Forgettable D Δ.toBC Γ Α inside (.adt T αs τs)) ∧
       (∀ k (hk : k < vs.length), Forgettable D Δ Γ Α inside vs[k]) := by
   cases h with
-  | adt htarget hd hlenα hlenτ hidx hm hlenvs hclause hfields =>
+  | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields =>
       injection htarget with hT hn hc hαs hτs hvs
       subst hT
       subst hn
@@ -290,7 +290,7 @@ private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hαs
       subst hτs
       subst hvs
-      exact ⟨_, _, hd, hlenα, hlenτ, hidx, hm, hlenvs, hclause, hfields⟩
+      exact ⟨_, hd, hlenα, hlenτ, hm, hlenvs, hclause, hfields⟩
   | var htarget hconstraint hmono => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
@@ -1075,7 +1075,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       · have hjs : j < vs.length := by simpa using hj
         simpa [List.getElem_set_ne (fun h => hji h.symm)] using hcomp j hjs
 
-  | @fieldAdt source new target component out T n? cons αs τs vs index
+  | @fieldAdt source new target component out T nn cons αs τs vs index
       P Q hsource hlookup hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget
         hnewEndable hnewFrozen hnewSubtype
@@ -1091,7 +1091,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       obtain ⟨hi, hget⟩ :=
         List.getElem?_eq_some_iff.mp hlookup
       obtain ⟨⟨T_d, hd, hlenα, hlenτ,
-        nn, hnn, hnnlt, hctor⟩, hfieldsWf⟩ := hsourceWf
+        hnnlt, hctor⟩, hfieldsWf⟩ := hsourceWf
       simp only [Value.Endable] at hsourceEndable
       have hwf_i := Values.WellFormed.get hfieldsWf.1 index hi
       let childHidden := if cons then hidden else true
@@ -1110,7 +1110,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       /- As in the tuple case: the descent index steps through an ADT field by
          the field lookup. -/
       have halpha :
-          Value.alphaAt Α (Value.adt T n? cons αs τs vs)
+          Value.alphaAt Α (Value.adt T nn cons αs τs vs)
               (PathElem.field index :: Q) =
             Value.alphaAt Α component Q := by
         simp only [Value.alphaAt, hlookup]
@@ -1124,11 +1124,11 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       have hsetIndex : (vs.set index out)[index]'(by simpa using hi) = out := by
         simp
       have hwfTarget :
-          (Value.adt T n? cons αs τs
+          (Value.adt T nn cons αs τs
             (vs.set index out)).WellFormed D Δ (Γ.killSet Alpha) Α
             allowDead := by
         simp only [Value.WellFormed]
-        refine ⟨⟨T_d, hd, hlenα, hlenτ, nn, hnn, hnnlt, ?_⟩,
+        refine ⟨⟨T_d, hd, hlenα, hlenτ, hnnlt, ?_⟩,
           hfieldsWf', hfieldsWf.2⟩
         · intro τf hτf
           obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
@@ -1177,9 +1177,9 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       -- conversion has anything to check.
       case hforget =>
           intro Α' inside hside hf
-          obtain ⟨m_cf, T_d_cf, hd_cf, hlenα_cf, hlenτ_cf, hidx_cf, hm_cf,
+          obtain ⟨T_d_cf, hd_cf, hlenα_cf, hlenτ_cf, hm_cf,
             hlenvs_cf, hclause_cf, hfields_cf⟩ := Forgettable.adtValue_inv hf
-          refine .adt rfl hd_cf hlenα_cf hlenτ_cf hidx_cf hm_cf
+          refine .adt rfl hd_cf hlenα_cf hlenτ_cf hm_cf
             (by simpa using hlenvs_cf) hclause_cf (fun k hk => ?_)
           by_cases hki : k = index
           · subst k
@@ -1191,22 +1191,19 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
           · have hks : k < vs.length := by simpa using hk
             simpa [List.getElem_set_ne (fun h => hki h.symm)] using
               hfields_cf k hks
-      cases n? with
-      | none => exact .refl (by simp only [Value.toBC_adt_none])
-      | some n =>
-          cases cons with
-          | false => exact .refl (by simp [Value.toBC])
-          | true =>
-              simp only [Value.toBC]
-              refine BC.Subtype.cons rfl rfl (.refl rfl) (by simp)
-                (fun k hk => ?_)
-              by_cases hki : k = index
-              · subst k
-                simpa [List.getElem_map, List.getElem_set, hi, hget] using
-                  hpres.subtype
-              · exact .refl (by
-                  simp [List.getElem_map,
-                    List.getElem_set_ne (fun h => hki h.symm)])
+      cases cons with
+      | false => exact .refl (by simp [Value.toBC])
+      | true =>
+          simp only [Value.toBC]
+          refine BC.Subtype.cons rfl rfl (.refl rfl) (by simp)
+            (fun k hk => ?_)
+          by_cases hki : k = index
+          · subst k
+            simpa [List.getElem_map, List.getElem_set, hi, hget] using
+              hpres.subtype
+          · exact .refl (by
+              simp [List.getElem_map,
+                List.getElem_set_ne (fun h => hki h.symm)])
 
 /-- The old, `ForgetSide`-free form of `Value.endWrite_preserves_transport_side`:
     a caller that can transport forgettability at *every* index needs no side
@@ -3364,22 +3361,19 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hcomponent := Option.some.inj (hlookup.symm.trans hchild)
       subst child
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
-      cases n? with
-      | none => exact .refl (by simp only [Value.toBC_adt_none])
-      | some n =>
-          cases cons with
-          | false => exact .refl (by simp [Value.toBC])
-          | true =>
-              simp only [Value.toBC]
-              refine BC.Subtype.cons rfl rfl (.refl rfl) (by simp)
-                (fun k hk => ?_)
-              by_cases hki : k = index
-              · subst k
-                simpa [List.getElem_map, List.getElem_set, hi, hget] using
-                  ih hback hreadInner
-              · exact .refl (by
-                  simp [List.getElem_map,
-                    List.getElem_set_ne (fun h => hki h.symm)])
+      cases cons with
+      | false => exact .refl (by simp [Value.toBC])
+      | true =>
+          simp only [Value.toBC]
+          refine BC.Subtype.cons rfl rfl (.refl rfl) (by simp)
+            (fun k hk => ?_)
+          by_cases hki : k = index
+          · subst k
+            simpa [List.getElem_map, List.getElem_set, hi, hget] using
+              ih hback hreadInner
+          · exact .refl (by
+              simp [List.getElem_map,
+                List.getElem_set_ne (fun h => hki h.symm)])
 
 
 /-- A write whose path is **not a prefix** of `R` leaves the descent index along

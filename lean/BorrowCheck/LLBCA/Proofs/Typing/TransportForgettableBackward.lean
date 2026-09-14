@@ -193,9 +193,8 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                 omega) hwf rfl hinner rfl
           case lit | var | tuple | mutBorrow | shrBorrow | mutLoan
               | shrLoan | bot | adt | struct | cons => contradiction
-      | adt T index cons αs τs vs =>
-          obtain ⟨T_d, hd, hlenα, hlenτ, m, hindex, hm, hrest⟩ := hwf.1
-          subst index
+      | adt T m cons αs τs vs =>
+          obtain ⟨T_d, hd, hlenα, hlenτ, hm, hrest⟩ := hwf.1
           have hlenvs : vs.length = (T_d.ctor m).fields.length := by
             simpa only [BC.TypeDecl.fieldTypes, List.length_map] using (hrest _ rfl).1
           cases cons with
@@ -204,7 +203,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               cases hforget
               case cons hdB hlenαB hlenτB hmB hlenB hfields he =>
                   obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := BC.Value.cons.inj he
-                  refine .adt rfl hd hlenα.symm hlenτ.symm rfl hm hlenvs
+                  refine .adt rfl hd hlenα.symm hlenτ.symm hm hlenvs
                     (by simp) (fun k hk => ?_)
                   apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk) rfl ?_ rfl
                   · have hlt := Values.getElem_sizeOf_lt vs k hk
@@ -222,7 +221,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               case adt hdB hlenαB hlenτB hdeclForget hlft hvars hinside he =>
                   obtain ⟨rfl, rfl, rfl⟩ := BC.Value.adt.inj he
                   obtain rfl := hdB.unique hd
-                  refine .adt rfl hd hlenα.symm hlenτ.symm rfl hm hlenvs
+                  refine .adt rfl hd hlenα.symm hlenτ.symm hm hlenvs
                     (fun _ => hwhole) (fun k hk => ?_)
                   have hlift : ∀ {b : Bool} {w : BC.Value}, (b = true → inside = true) →
                       BC.Forgettable D Δ.toBC Γ Α b w →
@@ -252,7 +251,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   obtain rfl := hdB.unique hd
                   have hm0 : m = 0 := by omega
                   subst m
-                  refine .adt rfl hd hlenα.symm hlenτ.symm rfl hm hlenvs
+                  refine .adt rfl hd hlenα.symm hlenτ.symm hm hlenvs
                     (fun _ => hwhole) (fun k hk => ?_)
                   obtain ⟨hlenf, _, htype⟩ := hrest _ rfl
                   have hsub := htype rfl k hk (hlenf ▸ hk)

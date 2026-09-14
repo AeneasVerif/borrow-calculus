@@ -294,7 +294,7 @@ private theorem shared_access_preparation_fuel_supported
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ₀ σ)
     (hacc : BC.Access Γ σ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hp : PlaceEval Γ Ω pre v Q .immut (.adt T (some c) cons αs_v τs_v vs) π)
+    (hp : PlaceEval Γ Ω pre v Q .immut (.adt T c cons αs_v τs_v vs) π)
     (hwrite : BC.Write σ Pi (.cons T c αs τs (T_d.fieldTypes c αs τs)) σ') :
     ∃ Ω₁ w η,
       Call.SupportedMatchPreparation D Δ Γ Ω Ω₁ ∧
@@ -1334,7 +1334,7 @@ private theorem shared_access_preparation_fuel
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ₀ σ)
     (hacc : BC.Access Γ σ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hp : PlaceEval Γ Ω pre v Q .immut (.adt T (some c) cons αs_v τs_v vs) π)
+    (hp : PlaceEval Γ Ω pre v Q .immut (.adt T c cons αs_v τs_v vs) π)
     (hwrite : BC.Write σ Pi (.cons T c αs τs (T_d.fieldTypes c αs τs)) σ') :
     ∃ Ω₁ w η,
       MatchPreparation D Δ Γ Ω Ω₁ ∧
@@ -1362,7 +1362,7 @@ theorem shared_access_preparation_supported
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ₀ σ)
     (hacc : BC.Access Γ σ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hp : PlaceEval Γ Ω pre v Q .immut (.adt T (some c) cons αs_v τs_v vs) π)
+    (hp : PlaceEval Γ Ω pre v Q .immut (.adt T c cons αs_v τs_v vs) π)
     (hwrite : BC.Write σ Pi (.cons T c αs τs (T_d.fieldTypes c αs τs)) σ') :
     ∃ Ω₁ w η, Call.SupportedMatchPreparation D Δ Γ Ω Ω₁ ∧
       EnvRead Ω₁ pre w ∧ SharedSubtypeVT D Δ Γ w η ∧
@@ -1389,7 +1389,7 @@ theorem shared_access_preparation
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ₀ σ)
     (hacc : BC.Access Γ σ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hp : PlaceEval Γ Ω pre v Q .immut (.adt T (some c) cons αs_v τs_v vs) π)
+    (hp : PlaceEval Γ Ω pre v Q .immut (.adt T c cons αs_v τs_v vs) π)
     (hwrite : BC.Write σ Pi (.cons T c αs τs (T_d.fieldTypes c αs τs)) σ') :
     ∃ Ω₁ w η, MatchPreparation D Δ Γ Ω Ω₁ ∧
       EnvRead Ω₁ pre w ∧ SharedSubtypeVT D Δ Γ w η ∧

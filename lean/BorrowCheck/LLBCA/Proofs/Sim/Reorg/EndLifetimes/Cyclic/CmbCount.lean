@@ -242,7 +242,7 @@ private theorem Subtype.cmbCount_le {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset 
     simp only [Value.cmbCount]
     assumption
   case adt =>
-    intro _ _ _ _ _ _ _ _ _ _ _ _ vs vs' hv hv' _ hlen _ _ _ ih
+    intro _ _ _ _ _ _ _ _ _ _ _ _ vs vs' hv hv' _ hlen _ _ ih
     subst_vars
     simp only [Value.cmbCount]
     exact Values.cmbCount_le_of_getElem hlen (fun i hi _ => ih i hi)

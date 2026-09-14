@@ -302,7 +302,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               | false => simp at hγ
             exact ⟨lft_eq_none_of_dead hdead hal.1,
               ih (by omega) hwfInner hal.2 hinner⟩
-        | adt hv _ _ _ _ _ _ _ hfields =>
+        | adt hv _ _ _ _ _ _ hfields =>
             subst hv
             simp only [Value.StructMoveable]
             intro w hw
@@ -316,19 +316,19 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
 /-- The declared field types and the field typing recorded by `Value.WellFormed` for a
     folded ADT value. -/
 private theorem foldedAdt_fields {Δ : TyVarCtx} {Γ : LftCtx}
-    {T : String} {n? : Option Nat} {αs : List (Option Lifetime)}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {τs : List BC.Value} {vs : List Value}
     {Α : BC.LftSet} {allowDead : Bool}
-    (hwf : Value.WellFormed D Δ Γ Α (.adt T n? false αs τs vs) allowDead) :
-    ∃ n T_d, D.HasTypeDecl T T_d ∧ τs.length = T_d.typeVars.length ∧
+    (hwf : Value.WellFormed D Δ Γ Α (.adt T n false αs τs vs) allowDead) :
+    ∃ T_d, D.HasTypeDecl T T_d ∧ τs.length = T_d.typeVars.length ∧
       n < T_d.constructors.length ∧
       vs.length = (T_d.fieldTypes n αs τs).length ∧
       ∀ k (hk : k < vs.length)
         (hk' : k < (T_d.fieldTypes n αs τs).length),
         HasType D Δ Γ Α vs[k] (T_d.fieldTypes n αs τs)[k] := by
-  obtain ⟨⟨T_d, hd, _, hlenτ, n, _, hn, hfields⟩, _⟩ := hwf
+  obtain ⟨⟨T_d, hd, _, hlenτ, hn, hfields⟩, _⟩ := hwf
   obtain ⟨hlen, _, hty⟩ := hfields _ rfl
-  exact ⟨n, T_d, hd, hlenτ, hn, hlen, fun k hk hk' => hty rfl k hk hk'⟩
+  exact ⟨T_d, hd, hlenτ, hn, hlen, fun k hk hk' => hty rfl k hk hk'⟩
 
 /-- BC moveability only ever *uses* a `Move` constraint, so it is monotone in the
     type variable context. -/
@@ -643,9 +643,9 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
                   (htos k hk) hforg)
         case adt =>
             intros
-            rename_i T n? αs τs vs hv hτ
+            rename_i T n αs τs vs hv hτ
             subst hv; subst hτ
-            obtain ⟨n, T_d, hd, hlenτ, hn, hlenvs, hty⟩ := foldedAdt_fields hwf
+            obtain ⟨T_d, hd, hlenτ, hn, hlenvs, hty⟩ := foldedAdt_fields hwf
             have hfold : BC.Subtype D Δ.toBC Γ ∅
                 (.cons T n αs τs (vs.map Value.toBC)) (.adt T αs τs) := by
               refine .consAdt rfl rfl hd (.refl rfl) hn rfl
@@ -675,11 +675,6 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
               exact Forgettable.structMoveable hD (Values.WellFormed.get hwf.2.1 k hk)
                 (Values.AllValidLifetimes.get hal.2.2 k hk)
                 (Forgettable.of_toBC hD (Values.WellFormed.get hwf.2.1 k hk) rfl hforg)
-        case unindexed =>
-            intro T αs τs vs hv htype
-            subst v
-            obtain ⟨_, _, _, _, _, hindex, _⟩ := hwf.1
-            cases hindex
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hwf hal hto hsub hmv
 
 /-- A BC-moveable type has a structurally moveable LLBC^α value behind it.

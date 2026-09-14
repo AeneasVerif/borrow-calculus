@@ -29,7 +29,7 @@ abbrev Projs := BC.Projs
     Borrow Calculus target (`BC.Value`, the result of `Value.toBC`) cannot represent
     them: reserved loans `RL(ℓ,v)`, reserved borrows `RB(ℓ)`, and symbolic values `x, y, …`.
     They are intentionally omitted. Constructor applications are *not* omitted: LLBC^α writes
-    them `Adt T n? cons (α?⃗) (τ⃗) (υ⃗)` with `cons = true` (`Value.adt` below), and they are
+    them `Adt T n cons (α?⃗) (τ⃗) (υ⃗)` with `cons = true` (`Value.adt` below), and they are
     mechanized by the constructor case of `Value.toBC`. -/
 inductive Value where
   | lit : Literal → Value
@@ -81,11 +81,11 @@ inductive Value where
   /-- Dead shared borrow `DSB α? τ v?`. -/
   | deadShrBorrow : Option Lifetime → BC.Value → Option Value → Value
   | box : Value → Value
-  /-- ADT `Adt T n? cons α?⃗ τ⃗ υ⃗`: the constructor index `n?` (`none` when
-      the ADT has no constructor), the `cons` boolean recording whether BC should
+  /-- ADT `Adt T n cons α?⃗ τ⃗ υ⃗`: the constructor index `n`, retained even
+      when folded, the `cons` boolean recording whether BC should
       see this as a constructor application rather than a folded ADT, the
       lifetime and type arguments, and the field values. -/
-  | adt : String → Option Nat → Bool →
+  | adt : String → Nat → Bool →
       List (Option Lifetime) → List BC.Value →
       List Value → Value
   /-- Bottom `⊥(v?, τ)`: `none` is a real bottom; `some v` is a value viewed at bottom type. -/

@@ -1352,23 +1352,20 @@ private theorem Value.SharedTransform.tuple {Δ : TyVarCtx}
   | enterVirtualBottom hsource hinner => cases hsource
 
 private theorem Value.SharedTransform.adt_shape {target : Value}
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n? : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat} :
     (Value.adt T n? cons αs τs (vs.set i target)).toBC.shape =
       (Value.adt T n? cons αs τs vs).toBC.shape := by
   -- both `toBC`'s folded-ADT case and `toBC`'s constructor case produce a BC value whose shape only records
   -- the type arguments `τs`, never the field values
-  cases n? with
-  | none => simp [BC.Value.shape]
-  | some n =>
-      cases cons with
-      | false => simp [Value.toBC, BC.Value.shape]
-      | true => simp [Value.toBC, BC.Value.shape]
+  cases cons with
+  | false => simp [Value.toBC, BC.Value.shape]
+  | true => simp [Value.toBC, BC.Value.shape]
 
 private theorem Value.SharedTransform.adt_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n? : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (h : Value.SharedTransform D Δ Γ source target)
@@ -1406,12 +1403,12 @@ private theorem Value.SharedTransform.adt_sharedView {Δ : TyVarCtx}
       (hadtShape.trans hsourceShape)
   cases hview with
   | var hv hτ hcontains => cases hv
-  | adt hsource hτv hd hcompat hidx hm hfield hlen hcomponents =>
+  | adt hsource hτv hd hcompat hm hfield hlen hcomponents =>
       injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
       /- `SharedSubtype-Adt` constrains the field values, so the replaced
          field has to be transported like the `SharedSubtype-Cons` case below. -/
-      refine .adt rfl hτv hd hcompat hidx hm hfield (by simpa using hlen)
+      refine .adt rfl hτv hd hcompat hm hfield (by simpa using hlen)
         (fun j hj hj' => ?_)
       have hjSource : j < vs.length := by simpa using hj
       by_cases hji : j = i
@@ -1471,7 +1468,7 @@ termination_by Γ' τ _ _ => sizeOf τ
 
 private theorem Value.SharedTransform.adt {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n? : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
@@ -1697,23 +1694,20 @@ theorem Value.SharedTransform.tuples {Δ : TyVarCtx}
 }
 
 private theorem Value.SharedTransform.adts_shape
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n? : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs vs' : List Value} :
     (Value.adt T n? cons αs τs vs').toBC.shape =
       (Value.adt T n? cons αs τs vs).toBC.shape := by
   -- both `toBC`'s folded-ADT case and `toBC`'s constructor case produce a BC value whose shape only
   -- records the type arguments `τs`, never the field values
-  cases n? with
-  | none => simp [BC.Value.shape]
-  | some n =>
-      cases cons with
-      | false => simp [Value.toBC, BC.Value.shape]
-      | true => simp [Value.toBC, BC.Value.shape]
+  cases cons with
+  | false => simp [Value.toBC, BC.Value.shape]
+  | true => simp [Value.toBC, BC.Value.shape]
 
 private theorem Value.SharedTransform.adts_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n? : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs vs' : List Value}
     (hlen : vs.length = vs'.length)
@@ -1746,12 +1740,12 @@ private theorem Value.SharedTransform.adts_sharedView {Δ : TyVarCtx}
       (htupleShape.trans hsourceShape)
   cases hview with
   | var hv hτ hcontains => cases hv
-  | adt hsource hτv hd hcompat hidx hm hfield hτlen hviews =>
+  | adt hsource hτv hd hcompat hm hfield hτlen hviews =>
       injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
       /- `SharedSubtype-Adt` constrains the field values, so each field is
          transported exactly as in the `SharedSubtype-Cons` case below. -/
-      exact .adt rfl hτv hd hcompat hidx hm hfield (by omega)
+      exact .adt rfl hτv hd hcompat hm hfield (by omega)
         (fun i hiTarget hiField => by
           have hiSource : i < vs.length := by omega
           exact (hcomponents i hiSource).sharedView hΓΓ'
@@ -1799,7 +1793,7 @@ private theorem Value.SharedTransform.adts_sharedView {Δ : TyVarCtx}
 termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.SharedTransform.adts {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n? : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs vs' : List Value}
     (hD : D.WellFormed)

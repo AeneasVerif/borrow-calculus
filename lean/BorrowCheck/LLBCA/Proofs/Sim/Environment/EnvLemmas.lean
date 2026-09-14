@@ -369,10 +369,10 @@ theorem Value.ClosedCycles.tuple {vs : List Value}
         Read.fieldTuple rfl hlookup rfl hb, by simpa using hpre⟩
   | _ => simp only [reduceCtorEq] at *
 
-theorem Value.ClosedCycles.adt {T : String} {n? : Option Nat} {cons : Bool}
+theorem Value.ClosedCycles.adt {T : String} {n : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
     (h : ∀ i (hi : i < vs.length), Value.ClosedCycles vs[i]) :
-    Value.ClosedCycles (.adt T n? cons αs τs vs) := by
+    Value.ClosedCycles (.adt T n cons αs τs vs) := by
   intro Q vis ℓ α τ_f τ_s hread
   cases hread with
   | base _ hv => simp at hv
@@ -716,8 +716,8 @@ theorem Subtype.closedCycles {Δ : TyVarCtx}
       (Value.ClosedCycles.read hcc (Read.fieldTuple rfl (List.getElem?_eq_getElem hiS) rfl
         (.base rfl rfl)) (by simp)) hr
   case adt =>
-    intro Α Λ source target T n? cns cns' βs βs' τs_b τs_c vs vs'
-      hsource htarget hargs hlen hcomponents hfields hcons ih hcc
+    intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs'
+      hsource htarget hargs hlen hcomponents hfields ih hcc
     subst source
     subst target
     refine Value.ClosedCycles.adt (fun i hi => ?_)

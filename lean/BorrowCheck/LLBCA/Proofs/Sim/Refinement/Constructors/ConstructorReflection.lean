@@ -16,15 +16,14 @@ theorem Value.adt_constructor_image_shared
     {Α : BC.LftSet} {allow : Bool} {T : String} {n : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {values : List Value}
     (hD : D.WellFormed)
-    (hw : (Value.adt T (some n) cons αs τs values).WellFormed D Δ Γ Α allow) :
+    (hw : (Value.adt T n cons αs τs values).WellFormed D Δ Γ Α allow) :
     BC.SharedSubtype D Δ.toBC Γ
       (.cons T n αs τs (values.map Value.toBC))
-      (Value.adt T (some n) cons αs τs values).toBC := by
+      (Value.adt T n cons αs τs values).toBC := by
   cases cons with
   | true => simp only [Value.toBC]; exact .refl rfl
   | false =>
-      obtain ⟨⟨T_d, hT, hαs, hτs, c, hn, hc, hfields⟩, hvalues, hhead⟩ := hw
-      cases hn
+      obtain ⟨⟨T_d, hT, hαs, hτs, hc, hfields⟩, hvalues, hhead⟩ := hw
       obtain ⟨hlen, hcompat, htyped⟩ := hfields (T_d.fieldTypes n αs τs) rfl
       simp only [Value.toBC]
       refine .consAdt rfl rfl hT (.refl rfl) hc rfl (by simpa using hlen) ?_
@@ -136,7 +135,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
           BC.ConstructorRefines D olds[i] news[i])
         (hbound : ∀ {αv : List (Option Lifetime)} {τv : List BC.Value}
           {values : List Value} {cons : Bool},
-          v = .adt T (some n) cons αv τv values →
+          v = .adt T n cons αv τv values →
           BC.SharedSubtype D Δ.toBC Γ (.cons T n αv τv (values.map Value.toBC))
             (.cons T n αs τs olds)) :
         BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true).toBC η := by
@@ -174,7 +173,7 @@ theorem Value.cyclicSnapshot_constructor_reflection
             [List.length_map, Values.cyclicSnapshot_length] using hi
           have hiNew : i < news.length := by omega
           have hiOld : i < olds.length := by omega
-          have hread : Read (.adt T (some n) flag αv τv values) [.field i] values[i] :=
+          have hread : Read (.adt T n flag αv τv values) [.field i] values[i] :=
             .fieldAdt rfl (List.getElem?_eq_getElem hiValue) rfl (.base rfl rfl)
           have himg : BC.SharedSubtype D Δ.toBC Γ values[i].toBC olds[i] := by
             have hfield := holdfields i (by simpa using hiValue)

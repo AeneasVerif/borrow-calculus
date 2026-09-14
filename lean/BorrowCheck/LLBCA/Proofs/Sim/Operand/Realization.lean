@@ -53,6 +53,6 @@ structure OperandRealization (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   tuple : ∀ {Ω vals}, P (Env.consAnonList vals.reverse Ω) →
     P (Env.consAnon (.tuple vals) Ω)
   cons : ∀ {Ω vals T n αs τargs}, P (Env.consAnonList vals.reverse Ω) →
-    P (Env.consAnon (.adt T (some n) true αs τargs vals) Ω)
+    P (Env.consAnon (.adt T n true αs τargs vals) Ω)
 
 end BorrowCheck.LLBCA

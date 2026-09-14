@@ -36,8 +36,8 @@ def RawCyclicRepr : Value → Value → Prop
       α' = α ∧ τ' = τ ∧ RawCyclicReprOpt v v'
   | .bot v τ, .bot v' τ' =>
       τ' = τ ∧ RawCyclicReprOpt v v'
-  | .adt Τ n? q αs τs vs, .adt Τ' n'? q' αs' τs' vs' =>
-      Τ' = Τ ∧ n'? = n? ∧ αs' = αs ∧ τs' = τs ∧
+  | .adt Τ n q αs τs vs, .adt Τ' n' q' αs' τs' vs' =>
+      Τ' = Τ ∧ n' = n ∧ αs' = αs ∧ τs' = τs ∧
       (q' = q ∨ (q = false ∧ q' = true)) ∧ RawCyclicReprList vs vs'
   | .cyclicMutLoan vis ℓ α _ _, .cyclicMutLoan vis' ℓ' α' _ _ =>
       vis' = vis ∧ ℓ' = ℓ ∧ α' = α

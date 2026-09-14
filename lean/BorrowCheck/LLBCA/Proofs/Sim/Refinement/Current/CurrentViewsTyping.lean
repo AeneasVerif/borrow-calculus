@@ -114,11 +114,11 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [hv] at hrel
       rw [hrel.invert]
       exact .botEnter rfl hs
-  | adt hv hσ hT hc hn hm hf hlen hs ih =>
+  | adt hv hσ hT hc hm hf hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨ws, rfl, hr⟩ := hrel.adt
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hσ hT hc hn hm hf (hlen'.symm.trans hlen) ?_
+      refine .adt rfl hσ hT hc hm hf (hlen'.symm.trans hlen) ?_
       intro i hi hi'
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hi' hri

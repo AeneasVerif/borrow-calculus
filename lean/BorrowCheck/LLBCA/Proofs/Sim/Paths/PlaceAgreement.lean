@@ -14,10 +14,10 @@ private theorem placeEval_adt_agree_aux
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {pre : Path} {v : Value} {P : BC.Projs} {k₁ : Capa} {w₁ : Value} {π₁ : Path}
     (h₁ : PlaceEval Γ Ω pre v P k₁ w₁ π₁) :
-    ∀ {T₁ : String} {n₁ : Option Nat} {cons₁ : Bool}
+    ∀ {T₁ : String} {n₁ : Nat} {cons₁ : Bool}
       {αs₁ : List (Option Lifetime)} {τs₁ : List BC.Value} {vs₁ : List Value},
       w₁ = .adt T₁ n₁ cons₁ αs₁ τs₁ vs₁ →
-      ∀ {k₂ : Capa} {T₂ : String} {n₂ : Option Nat} {cons₂ : Bool}
+      ∀ {k₂ : Capa} {T₂ : String} {n₂ : Nat} {cons₂ : Bool}
         {αs₂ : List (Option Lifetime)} {τs₂ : List BC.Value} {vs₂ : List Value}
         {π₂ : Path},
         PlaceEval Γ Ω pre v P k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂) π₂ →
@@ -326,7 +326,7 @@ theorem PlaceEval.adt_agree
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {pre : Path} {v : Value} {P : BC.Projs} {k₁ k₂ : Capa} {π₁ π₂ : Path}
-    {T₁ T₂ : String} {n₁ n₂ : Option Nat} {cons₁ cons₂ : Bool}
+    {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
     {αs₁ αs₂ : List (Option Lifetime)} {τs₁ τs₂ : List BC.Value}
     {vs₁ vs₂ : List Value}
     (h₁ : PlaceEval Γ Ω pre v P k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁) π₁)
@@ -335,13 +335,12 @@ theorem PlaceEval.adt_agree
       π₁ = π₂ :=
   placeEval_adt_agree_aux hwf h₁ rfl h₂
 
-/-- ADT endpoint agreement preserves the optional constructor index, including
-    whether an index is known. -/
+/-- ADT endpoint agreement preserves the stored constructor index. -/
 theorem PlaceEval.adt_index_eq
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {pre : Path} {v : Value} {P : BC.Projs} {k₁ k₂ : Capa} {π₁ π₂ : Path}
-    {T₁ T₂ : String} {n₁ n₂ : Option Nat} {cons₁ cons₂ : Bool}
+    {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
     {αs₁ αs₂ : List (Option Lifetime)} {τs₁ τs₂ : List BC.Value}
     {vs₁ vs₂ : List Value}
     (h₁ : PlaceEval Γ Ω pre v P k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁) π₁)
@@ -359,10 +358,10 @@ theorem PlaceEval.adt_constructor_eq
     {T₁ T₂ : String} {c₁ c₂ : Nat} {cons₁ cons₂ : Bool}
     {αs₁ αs₂ : List (Option Lifetime)} {τs₁ τs₂ : List BC.Value}
     {vs₁ vs₂ : List Value}
-    (h₁ : PlaceEval Γ Ω pre v P k₁ (.adt T₁ (some c₁) cons₁ αs₁ τs₁ vs₁) π₁)
-    (h₂ : PlaceEval Γ Ω pre v P k₂ (.adt T₂ (some c₂) cons₂ αs₂ τs₂ vs₂) π₂) :
+    (h₁ : PlaceEval Γ Ω pre v P k₁ (.adt T₁ c₁ cons₁ αs₁ τs₁ vs₁) π₁)
+    (h₂ : PlaceEval Γ Ω pre v P k₂ (.adt T₂ c₂ cons₂ αs₂ τs₂ vs₂) π₂) :
     c₁ = c₂ :=
-  Option.some.inj (h₁.adt_index_eq hwf h₂)
+  h₁.adt_index_eq hwf h₂
 
 /-- ADT results and endpoint paths of the same place agree. Root lookup is
     functional, and `PlaceEval.adt_agree` handles the remaining projections. -/
@@ -370,7 +369,7 @@ theorem Place.adt_agree
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {p : BC.Place} {k₁ k₂ : Capa} {π₁ π₂ : Path}
-    {T₁ T₂ : String} {n₁ n₂ : Option Nat} {cons₁ cons₂ : Bool}
+    {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
     {αs₁ αs₂ : List (Option Lifetime)} {τs₁ τs₂ : List BC.Value}
     {vs₁ vs₂ : List Value}
     (h₁ : Place Γ Ω p k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁) π₁)
@@ -385,13 +384,13 @@ theorem Place.adt_agree
           cases Option.some.inj (hlookup₁.symm.trans hlookup₂)
           exact heval₁.adt_agree hwf heval₂
 
-/-- The optional constructor index is independent of the derivation used to
+/-- The constructor index is independent of the derivation used to
     evaluate an ADT-valued place. -/
 theorem Place.adt_index_eq
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {p : BC.Place} {k₁ k₂ : Capa} {π₁ π₂ : Path}
-    {T₁ T₂ : String} {n₁ n₂ : Option Nat} {cons₁ cons₂ : Bool}
+    {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
     {αs₁ αs₂ : List (Option Lifetime)} {τs₁ τs₂ : List BC.Value}
     {vs₁ vs₂ : List Value}
     (h₁ : Place Γ Ω p k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁) π₁)
@@ -411,9 +410,9 @@ theorem Place.adt_constructor_eq
     {T₁ T₂ : String} {c₁ c₂ : Nat} {cons₁ cons₂ : Bool}
     {αs₁ αs₂ : List (Option Lifetime)} {τs₁ τs₂ : List BC.Value}
     {vs₁ vs₂ : List Value}
-    (h₁ : Place Γ Ω p k₁ (.adt T₁ (some c₁) cons₁ αs₁ τs₁ vs₁) π₁)
-    (h₂ : Place Γ Ω p k₂ (.adt T₂ (some c₂) cons₂ αs₂ τs₂ vs₂) π₂) :
+    (h₁ : Place Γ Ω p k₁ (.adt T₁ c₁ cons₁ αs₁ τs₁ vs₁) π₁)
+    (h₂ : Place Γ Ω p k₂ (.adt T₂ c₂ cons₂ αs₂ τs₂ vs₂) π₂) :
     c₁ = c₂ :=
-  Option.some.inj (h₁.adt_index_eq hwf h₂)
+  h₁.adt_index_eq hwf h₂
 
 end BorrowCheck.LLBCA

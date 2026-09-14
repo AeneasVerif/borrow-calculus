@@ -527,7 +527,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
               hinner
 
 private theorem Read.adt_root_or_field
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n? : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {r : Value} {Q : PathElems}
     (hread : Read (.adt T n? cons αs τs vs) Q r) :
@@ -552,7 +552,7 @@ private theorem Read.adt_root_or_field
 private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n? : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
@@ -567,26 +567,23 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
     (List.getElem?_eq_some_iff.mp hlookup).2
   /- `toBC`'s folded-ADT case discards the fields, so the two conversions are equal;
      only its constructor case has anything to compare. -/
-  cases n? with
-  | none => exact .refl (by simp only [Value.toBC_adt_none])
-  | some n =>
-      cases cons with
-      | false => exact .refl (by simp [Value.toBC])
-      | true =>
-          simp only [Value.toBC]
-          refine .cons rfl rfl (.refl rfl) (by simp) (fun k hk => ?_)
-          by_cases hki : k = i
-          · subst k
-            simpa [List.getElem_map, List.getElem_set, hi, hget] using
-              h.subtypeBack.mono hΓΓ'
-          · exact .refl (by
-              simp [List.getElem_map,
-                List.getElem_set_ne (fun heq => hki heq.symm)])
+  cases cons with
+  | false => exact .refl (by simp [Value.toBC])
+  | true =>
+      simp only [Value.toBC]
+      refine .cons rfl rfl (.refl rfl) (by simp) (fun k hk => ?_)
+      by_cases hki : k = i
+      · subst k
+        simpa [List.getElem_map, List.getElem_set, hi, hget] using
+          h.subtypeBack.mono hΓΓ'
+      · exact .refl (by
+          simp [List.getElem_map,
+            List.getElem_set_ne (fun heq => hki heq.symm)])
 
 private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n? : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
@@ -616,12 +613,12 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     exact BC.Compat.trans (hback.toCompat hD htargetWf.toBC) hcompat
   cases hview with
   | var hv hτ hcontains => cases hv
-  | adt hsource hτv hd hcompat hidx hm hfield hlen hcomponents =>
+  | adt hsource hτv hd hcompat hm hfield hlen hcomponents =>
       injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
       /- `SharedSubtype-Adt` constrains the field values, so the replaced
          field has to be transported like the `SharedSubtype-Cons` case below. -/
-      refine .adt rfl hτv hd hcompat hidx hm hfield (by simpa using hlen)
+      refine .adt rfl hτv hd hcompat hm hfield (by simpa using hlen)
         (fun j hj hj' => ?_)
       have hjSource : j < vs.length := by simpa using hj
       by_cases hji : j = i
@@ -682,7 +679,7 @@ termination_by Γ' τ _ _ => sizeOf τ
 theorem Value.EndTransform.adt {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n? : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)

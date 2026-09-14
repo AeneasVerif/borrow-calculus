@@ -1187,11 +1187,6 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv _ _ htype
                   simp at htype
-              case unindexed =>
-                  intro T αs τs vs hv htype
-                  subst v
-                  obtain ⟨_, _, _, _, _, hindex, _⟩ := hwf.1
-                  cases hindex
           | shrBorrow hsource htarget hα hshared =>
               subst hsource
               subst htarget
@@ -1299,11 +1294,6 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case unindexed =>
-                  intro T αs τs vs hv htype
-                  subst v
-                  obtain ⟨_, _, _, _, _, hindex, _⟩ := hwf.1
-                  cases hindex
           | mutLoan hsource htarget hα hinner =>
               subst hsource
               subst htarget
@@ -1717,11 +1707,6 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case unindexed =>
-                  intro T αs τs vs hv htype
-                  subst v
-                  obtain ⟨_, _, _, _, _, hindex, _⟩ := hwf.1
-                  cases hindex
           | shrLoan hsource htarget hα hinner =>
               subst hsource
               subst htarget
@@ -1812,11 +1797,6 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case unindexed =>
-                  intro T αs τs vs hv htype
-                  subst v
-                  obtain ⟨_, _, _, _, _, hindex, _⟩ := hwf.1
-                  cases hindex
           | box hsource htarget hinner =>
               subst hsource
               subst htarget
@@ -1892,11 +1872,6 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case unindexed =>
-                  intro T αs τs vs hv htype
-                  subst v
-                  obtain ⟨_, _, _, _, _, hindex, _⟩ := hwf.1
-                  cases hindex
           | tuple hsource htarget hlen hcomponents =>
               subst hsource
               subst htarget
@@ -2105,11 +2080,6 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case unindexed =>
-                  intro T αs τs vs hv htype
-                  subst v
-                  obtain ⟨_, _, _, _, _, hindex, _⟩ := hwf.1
-                  cases hindex
           | mutLoanDeadLeft hsource htarget hdead hinner =>
               subst hsource
               subst htarget
@@ -2276,11 +2246,6 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case unindexed =>
-                  intro T αs τs vs hv htype
-                  subst v
-                  obtain ⟨_, _, _, _, _, hindex, _⟩ := hwf.1
-                  cases hindex
           | shrLoanDeadLeft hsource htarget hdead hinner =>
               subst hsource
               subst htarget
@@ -2367,11 +2332,6 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case unindexed =>
-                  intro T αs τs vs hv htype
-                  subst v
-                  obtain ⟨_, _, _, _, _, hindex, _⟩ := hwf.1
-                  cases hindex
           | shrLoanSubsumed hsource htarget hmem hle hinner =>
               /- `Subtype-SharedLoan-Subsumed` leaves the *target* alone and
                  peels a shared loan off the *source*, so the answer is
@@ -2453,11 +2413,6 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case unindexed =>
-                  intro T αs τs vs hv htype
-                  subst v
-                  obtain ⟨_, _, _, _, _, hindex, _⟩ := hwf.1
-                  cases hindex
           | adt hsource htarget hdB hlenα hlft hlenτ hargs =>
               rename_i T _ βs βs' τs' τs''
               subst hsource
@@ -2502,7 +2457,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   simp at htype
               case adt =>
                   intros
-                  rename_i _ n? αs τs vs hv hτ
+                  rename_i _ nn αs τs vs hv hτ
                   injection hτ with hT hβ hτs
                   subst hT; subst hβ; subst hτs
                   subst hv
@@ -2512,7 +2467,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     .adt rfl rfl hdB hlenα hlft hlenτ
                       (fun j hj => (hargs j hj).toSubtypeV)
                   obtain ⟨⟨T_d, hd, hlenβ, hlenτs,
-                      nn, hnn, hnnlt, hmatch⟩, hwfvs⟩ := hwf
+                      hnnlt, hmatch⟩, hwfvs⟩ := hwf
                   obtain rfl := hd.unique hdB
                   have hokf : BC.SubstWfOk D T_d Δ.toBC τs' τs'' :=
                     ⟨hD, hlenτs.symm, hlenτs.symm.trans hlenτ,
@@ -2536,56 +2491,43 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                       (T_d.fieldTypes m βs τs').length =
                         (T_d.fieldTypes m βs' τs'').length := by
                     intro m; simp [BC.TypeDecl.fieldTypes]
-                  have hhasType : ∀ (n : Nat), n? = some n →
-                      n < T_d.constructors.length →
-                      ∀ k (hk : k < vs.length)
-                        (hk' : k < (T_d.fieldTypes n βs' τs'').length),
+                  have hhasType : ∀ k (hk : k < vs.length)
+                        (hk' : k < (T_d.fieldTypes nn βs' τs'').length),
                         HasType D Δ Γ Α vs[k]
-                          (T_d.fieldTypes n βs' τs'')[k] := by
-                    intro n hn _ k hk hk'
-                    obtain rfl : n = nn := by
-                      rw [hnn] at hn; exact (Option.some.inj hn).symm
+                          (T_d.fieldTypes nn βs' τs'')[k] := by
+                    intro k hk hk'
                     obtain ⟨hlenvf, _, hhas⟩ := hmatch _ rfl
                     have hsubμ := hhas rfl k hk (by
-                      rw [hlenf n]; exact hk')
+                      rw [hlenf nn]; exact hk')
                     exact BC.Subtype.trans
-                      hsubμ (hfsub n k (by rw [hlenf n]; exact hk'))
-                  have hcompatType : ∀ (n : Nat), n? = some n →
-                      ∀ k (hk : k < vs.length)
-                        (hk' : k < (T_d.fieldTypes n βs' τs'').length),
+                      hsubμ (hfsub nn k (by rw [hlenf nn]; exact hk'))
+                  have hcompatType : ∀ k (hk : k < vs.length)
+                        (hk' : k < (T_d.fieldTypes nn βs' τs'').length),
                         CompatType D vs[k]
-                          (T_d.fieldTypes n βs' τs'')[k] := by
-                    intro n hn k hk hk'
-                    have hsubμ := hhasType n hn (by
-                      obtain rfl : n = nn := by
-                        rw [hnn] at hn; exact (Option.some.inj hn).symm
-                      exact hnnlt) k hk hk'
+                          (T_d.fieldTypes nn βs' τs'')[k] := by
+                    intro k hk hk'
+                    have hsubμ := hhasType k hk hk'
                     exact BC.Subtype.toCompat hD hsubμ
                       (Values.WellFormed.get hwfvs.1 k hk).toBC
-                  refine ⟨.adt T n? false βs' τs'' vs,
+                  refine ⟨.adt T nn false βs' τs'' vs,
                     .adt rfl rfl hbcsub rfl (fun k _ => .refl rfl)
-                      (fun n _ hn => by
-                        have hlt : n < T_d.constructors.length := by
-                          obtain rfl : n = nn := by
-                            rw [hnn] at hn; exact (Option.some.inj hn).symm
-                          exact hnnlt
-                        exact ⟨T_d, hd, hlt, fun τf hτf k hk hk' => by
+                      (fun _ => by
+                        exact ⟨T_d, hd, hnnlt, fun τf hτf k hk hk' => by
                           subst hτf
-                          exact hhasType n hn hlt k (by simpa using hk) hk'⟩)
-                      (by simp),
+                          exact hhasType k (by simpa using hk) hk'⟩),
                     (by simp only [Value.toBC]), ?_, ?_, ?_, ?_⟩
                   · refine ⟨⟨T_d, hd, by omega, by omega,
-                      nn, hnn, hnnlt, fun τf hτf => ?_⟩,
+                      hnnlt, fun τf hτf => ?_⟩,
                     hwfvs.1, hwfτ'⟩
                     subst hτf
                     obtain ⟨hlenvf, _, _⟩ := hmatch _ rfl
                     refine ⟨by rw [hlenvf, hlenf nn], ?_, ?_⟩
                     · intro k hk hk'
-                      exact hcompatType nn hnn k hk hk'
+                      exact hcompatType k hk hk'
                     · intro _ k hk hk'
-                      exact hhasType nn hnn hnnlt k hk hk'
+                      exact hhasType k hk hk'
                   · /- **`Subtype-Adt` output, target-type measure.**  The folded
-                       output `v' = Adt(T, n?, false, β̄', τ̄'', v̄)`
+                       output `v' = Adt(T, nn, false, β̄', τ̄'', v̄)`
                        (`cons = false`, via `toBC`'s folded-ADT case) keeps the *same* field
                        values `v̄`, so `transportWork v'` differs from
                        `transportWork v` only in the type-argument lists
@@ -2617,11 +2559,6 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case unindexed =>
-                  intro T αs τs vs hv htype
-                  subst v
-                  obtain ⟨_, _, _, _, _, hindex, _⟩ := hwf.1
-                  cases hindex
           | consAdt hsource htarget hdB hargs hnidx hfieldTypes hlenυ hfields =>
               rename_i T _ n βs βs' τs' τs'' μs τf
               subst hsource
@@ -2674,9 +2611,8 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   have hargsS := hargs.toSubtype
                   obtain ⟨_, hlenα, hlenτ⟩ := hargsS.adt_arity
                   obtain ⟨⟨T_d, hd, hlenβ, hlenτs,
-                      nn, hnn, hnnlt, hmatch⟩, hwfvs⟩ := hwf
+                      hnnlt, hmatch⟩, hwfvs⟩ := hwf
                   obtain rfl := hd.unique hdB
-                  obtain rfl : n = nn := Option.some.inj hnn
                   have hhasType : ∀ k (hk : k < vs.length)
                       (hk' : k < (T_d.fieldTypes n βs' τs'').length),
                       HasType D Δ Γ Α vs[k]
@@ -2684,18 +2620,15 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                     fun k hk hk' => by
                       simpa only [HasType, htos k hk] using
                         (hfields k (by omega)).toSubtype
-                  refine ⟨.adt T (some n) false βs' τs'' vs,
+                  refine ⟨.adt T n false βs' τs'' vs,
                     .adt rfl rfl hargsS rfl (fun k _ => .refl rfl)
-                      (fun m _ hm => by
-                        injection hm with hm
-                        subst hm
+                      (fun _ => by
                         exact ⟨T_d, hd, hnnlt, fun τf hτf k hk hk' => by
                           subst hτf
-                          exact hhasType k (by simpa using hk) hk'⟩)
-                      (by simp),
+                          exact hhasType k (by simpa using hk) hk'⟩),
                     (by simp only [Value.toBC]), ?_, ?_, ?_, ?_⟩
                   · refine ⟨⟨T_d, hd, by omega, by omega,
-                      _, rfl, hnnlt, ?_⟩,
+                      hnnlt, ?_⟩,
                     hwfvs.1, hwfτ'⟩
                     · intro τf hτf
                       subst hτf
@@ -2726,11 +2659,6 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case unindexed =>
-                  intro T αs τs vs hv htype
-                  subst v
-                  obtain ⟨_, _, _, _, _, hindex, _⟩ := hwf.1
-                  cases hindex
           | cons hsource htarget hargs hlenυ hfields =>
               rename_i T n βs βs' τs' τs'' μs μs'
               subst hsource
@@ -2782,8 +2710,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   have hargsS := hargs.toSubtype
                   obtain ⟨_, hlenα, hlenτ⟩ := hargsS.adt_arity
                   obtain ⟨⟨T_d, hd, hlenβ, hlenτs,
-                      nn, hnn, hnnlt, hmatch⟩, hwfvs⟩ := hwf
-                  obtain rfl : n = nn := Option.some.inj hnn
+                      hnnlt, hmatch⟩, hwfvs⟩ := hwf
                   have hshapeArgs :
                       τs'.map BC.Value.shape = τs''.map BC.Value.shape := by
                     have h := (hargsS.toCompat hD
@@ -2990,9 +2917,9 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                         (BC.Compat.ofShape
                           (hwfFieldSrc k (by rw [hlenf n]; exact hk'))
                           (hwfFieldTgt k hk') hshapeField))
-                  refine ⟨.adt T (some n) true βs' τs'' outs,
+                  refine ⟨.adt T n true βs' τs'' outs,
                     .adt rfl rfl hargsS (by omega) (fun k hk => hsubs k hk)
-                      (by simp) (by simp),
+                      (by simp),
                     (by
                       simp only [Value.toBC]
                       exact congrArg (BC.Value.cons T n βs' τs'')
@@ -3000,7 +2927,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                           (fun k hk => htosOut k (by omega) (by omega)))),
                     ?_, ?_, ?_, ?_⟩
                   · refine ⟨⟨T_d, hd, by omega, by omega,
-                      _, rfl, hnnlt, ?_⟩,
+                      hnnlt, ?_⟩,
                     hwfOut,
                     (BC.Value.WellFormed.cons_iff.mp hwfτ').1⟩
                     intro τf hτf
@@ -3030,15 +2957,10 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case unindexed =>
-                  intro T αs τs vs hv htype
-                  subst v
-                  obtain ⟨_, _, _, _, _, hindex, _⟩ := hwf.1
-                  cases hindex
           | adtStruct hsource htarget hdB hlen1 hhdr hftypes hlenυ hfields =>
               /- `Subtype-Adt-Struct` unfolds the source ADT `T⟨ᾱ⟩⟨τ̄⟩` into the
                  constructor `Cons(T, 0, ᾱ', τ̄', ῡ)`. The source LLBCα value is
-                 a folded `.adt T (some 0) false … ᾱ τ̄ vs` (via `toBC`'s folded-ADT case, whose
+                 a folded `.adt T 0 false … ᾱ τ̄ vs` (via `toBC`'s folded-ADT case, whose
                  well-formedness and `𝒟[T].constructors.length = 1` pin the index
                  to `0`). Retargeting field `i` from its conversion `μ_i` to
                  `ῡ_i` runs along the composite `μ_i ≤ 𝒟[T].fieldTypes 0 ᾱ τ̄ [i]
@@ -3094,16 +3016,15 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   simp at htype
               case adt =>
                   intros
-                  rename_i _ n? αs τs vs hv hτ
+                  rename_i _ nn αs τs vs hv hτ
                   injection hτ with hT hβ hτs'
                   subst hT; subst hβ; subst hτs'
                   subst hv
                   classical
                   obtain ⟨⟨T_d, hd, hlenβ, hlenτs,
-                      nn, hnn, hnnlt, hmatch⟩, hwfvs, _⟩ := hwf
+                      hnnlt, hmatch⟩, hwfvs, _⟩ := hwf
                   obtain rfl := hd.unique hdB
                   obtain rfl : nn = 0 := by rw [hlen1] at hnnlt; omega
-                  subst hnn
                   have hhdrS := hhdr.toSubtype
                   obtain ⟨_, hlenββ', hlenτsτs''⟩ := hhdrS.adt_arity
                   obtain ⟨hlenvf, _, hhasvs⟩ := hmatch _ rfl
@@ -3276,9 +3197,9 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                         υs[k]'(by rw [← hlenυ, ← hlenvf]; omega) :=
                       htosOut k (by omega) (by omega)
                     simpa only [CompatType, hto'] using (hcμ k hk' (by omega)).symm
-                  refine ⟨.adt T (some 0) true βs' τs'' outs,
+                  refine ⟨.adt T 0 true βs' τs'' outs,
                     .adt rfl rfl hhdrS (by omega) (fun k hk => hsubs k hk)
-                      (by simp) (by simp),
+                      (by simp),
                     (by
                       simp only [Value.toBC]
                       exact congrArg (BC.Value.cons T 0 βs' τs'')
@@ -3286,7 +3207,7 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                           (fun k hk => htosOut k (by omega) (by omega)))),
                     ?_, ?_, ?_, ?_⟩
                   · refine ⟨⟨T_d, hd, by omega, by omega,
-                      0, rfl, by omega, ?_⟩,
+                      by omega, ?_⟩,
                     hwfOut,
                     (BC.Value.WellFormed.cons_iff.mp hwfτ').1⟩
                     intro τf hτf
@@ -3315,11 +3236,6 @@ private theorem transportSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case unindexed =>
-                  intro T αs τs vs hv htype
-                  subst v
-                  obtain ⟨_, _, _, _, _, hindex, _⟩ := hwf.1
-                  cases hindex
         · intro Γ Γ' Α Λ₀ Λ v τ τs hΛ₀ hΛ hto hwf
             hvalid hallτs hseq hsize
           cases τs with

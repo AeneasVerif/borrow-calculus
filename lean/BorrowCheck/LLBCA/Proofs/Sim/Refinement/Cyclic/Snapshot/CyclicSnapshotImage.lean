@@ -85,9 +85,7 @@ theorem Value.cyclicSnapshot_toBC
       cases cons with
       | false => simp only [Value.cyclicSnapshot, Bool.or_false, Value.toBC]
       | true =>
-          cases n with
-          | none | some =>
-              simp only [Value.cyclicSnapshot, Bool.or_false, Value.toBC, hm]
+          simp only [Value.cyclicSnapshot, Bool.or_false, Value.toBC, hm]
 termination_by sizeOf v
 decreasing_by
   all_goals

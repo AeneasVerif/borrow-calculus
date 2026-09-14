@@ -338,8 +338,6 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
             simp only [Value.box.sizeOf_spec] at hsize
             omega) hwf hend rfl
       | adt T index flag αs τs vs =>
-          obtain ⟨T_d, hd, hα, hτ, m, hindex, hm, hrest⟩ := hwf.1
-          subst index
           cases flag with
           | false => simpa [Value.Endable, Value.toBC] using hend
           | true =>
@@ -457,9 +455,8 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
             exact ih (by
                 simp only [Value.box.sizeOf_spec] at hsize
                 omega) hwf hend
-        | adt T n? cons αs τs vs =>
-            obtain ⟨⟨_, _, _, _, n, hn, _⟩, hvs, _⟩ := hwf
-            subst hn
+        | adt T index cons αs τs vs =>
+            obtain ⟨_, hvs, _⟩ := hwf
             cases cons with
             | false =>
                 simpa [Value.Endable, Value.toBC] using hend

@@ -191,9 +191,9 @@ private theorem Value.EndLifetimes.toBCShape
       simp only [Value.toBC, BC.Value.shape]
       exact hc.toShape
   | adt hsource hout hlenτ hendsτ hlenυ hendsυ ih =>
-      rename_i T n? cons αs τs ρs υs υs'
+      rename_i T n cons αs τs ρs υs υs'
       subst_vars
-      /- `End-Adt` preserves both `n?` and `cons`, so both conversions take the
+      /- `End-Adt` preserves both `n` and `cons`, so both conversions take the
          same branch of `Value.toBC`; type arguments and fields keep their shapes. -/
       have hτ' : τs.map BC.Value.shape = ρs.map BC.Value.shape := by
         refine List.ext_getElem (by simpa using hlenτ) ?_
@@ -202,18 +202,12 @@ private theorem Value.EndLifetimes.toBCShape
         simpa only [List.getElem_map] using (hendsτ j hj).shape.symm
       /- Both branches produce `BC.Shape.adt` over the type arguments,
          so the fields play no role. -/
-      match hn : n?, hc : cons with
-      | some n, true =>
-          subst hn; subst hc
+      cases cons with
+      | true =>
           simp only [Value.toBC, BC.Value.shape]
           rw [hτ']
-      | some n, false =>
-          subst hn; subst hc
+      | false =>
           simp only [Value.toBC, BC.Value.shape]
-          rw [hτ']
-      | none, _ =>
-          subst hn
-          simp only [Value.toBC_adt_none, BC.Value.shape]
           rw [hτ']
 
 /-- The BC-level companion of `latestFuture_shape_end`: the selected future of
@@ -387,7 +381,7 @@ private theorem Value.EndLifetimes.toBC_wellFormed (hD : D.WellFormed) {Δ : TyV
       simp only [Value.toBC, BC.Value.WellFormed.bot_iff] at hwf ⊢
       exact (BC.Compat.wellFormed_iff hD hc).mp hwf
   | adt hsource hout hlenτ hendsτ hlenυ hendsυ ih =>
-      rename_i T n? cons αs τs ρs υs υs'
+      rename_i T n cons αs τs ρs υs υs'
       subst_vars
       intro hwf
       /- The folded ADT at the arguments is what both branches of
@@ -395,9 +389,8 @@ private theorem Value.EndLifetimes.toBC_wellFormed (hD : D.WellFormed) {Δ : TyV
       have hadtEnd : (BC.Value.adt T αs τs).EndLifetimes D Ξ
           (.adt T (BC.endLftArgs Ξ αs) ρs) :=
         .adt rfl rfl hlenτ hendsτ
-      match hn : n?, hc : cons with
-      | some n, true =>
-          subst hn; subst hc
+      cases cons with
+      | true =>
           simp only [Value.toBC, BC.Value.WellFormed.cons_iff] at hwf ⊢
           obtain ⟨hwfAdt, ⟨T_d, hd, hn', hlenf, hcompatf⟩, hwfυs⟩ := hwf
           have hwfAdt' := (hadtEnd.wellFormed_compat hD (Δ := Δ.toBC)).1.mp hwfAdt
@@ -451,13 +444,8 @@ private theorem Value.EndLifetimes.toBC_wellFormed (hD : D.WellFormed) {Δ : TyV
             obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
             exact ih k (by omega) (hwfυs _ (List.mem_map.mpr
               ⟨υs[k], List.getElem_mem (by omega), rfl⟩))
-      | some n, false =>
-          subst hn; subst hc
+      | false =>
           simp only [Value.toBC] at hwf ⊢
-          exact (hadtEnd.wellFormed_compat hD (Δ := Δ.toBC)).1.mp hwf
-      | none, _ =>
-          subst hn
-          simp only [Value.toBC_adt_none] at hwf ⊢
           exact (hadtEnd.wellFormed_compat hD (Δ := Δ.toBC)).1.mp hwf
 
 theorem CompatType.endLifetimes {Δ : TyVarCtx}
@@ -1095,7 +1083,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       exact .shrBorrowDeadRight rfl
         (hctx.endCtx.lftDead hdead)
         (hcompat.endLifetimes hD hwfv hendv hend)
-  | adt hv hτ hd hcompat hidx hm hfieldTypes hlen hfields ih =>
+  | adt hv hτ hd hcompat hm hfieldTypes hlen hfields ih =>
       intro v' τ' hendv hend hwfτ
       subst hv
       subst hτ
@@ -1127,7 +1115,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
               (BC.Value.EndLifetimes.adt rfl rfl hlenτ hendsτ)
               (BC.Value.EndLifetimes.adt rfl rfl hlenBC hendsBC)
           refine .adt rfl rfl hd hcompat'
-            rfl hm rfl ?_ ?_
+            hm rfl ?_ ?_
           · simp only [BC.TypeDecl.fieldTypes, List.length_map] at hlen ⊢
             omega
           · intro k hk hk'

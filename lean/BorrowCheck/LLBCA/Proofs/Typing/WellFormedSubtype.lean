@@ -352,11 +352,11 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
       hchain (τ_f :: τ_seq).length (Nat.le_refl _)
     simpa only [List.get_eq_getElem, hlast] using hlastWf
   case adt =>
-    intro Α Λ v v' T n? cons cons' αs αs' τs τs' vs vs'
-      hv hv' hbcsub hlen hfieldsub hfieldTypes hconsSome ih hwf
+    intro Α Λ v v' T n cons cons' αs αs' τs τs' vs vs'
+      hv hv' hbcsub hlen hfieldsub hfieldTypes ih hwf
     subst v
     subst v'
-    obtain ⟨⟨T_d, hd, hlenα, hlenτ, n, hn, hnlt, hctor⟩, hvsWf, hwfBCadt⟩ := hwf
+    obtain ⟨⟨T_d, hd, hlenα, hlenτ, hnlt, hctor⟩, hvsWf, hwfBCadt⟩ := hwf
     -- the target arity is recovered from `hbcsub`: transitivity is a derived
     -- theorem, not a constructor, so only `Subtype-Refl` and `Subtype-Adt` can
     -- conclude an ADT-to-ADT step and both preserve the argument lengths
@@ -376,7 +376,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
     refine ⟨⟨T_d, hd, hlenαα'.symm.trans hlenα,
       hlenτττ'.symm.trans hlenτ, ?_⟩,
       hvs'Wf, hwfAdt'⟩
-    refine ⟨n, hn, hnlt, fun τf' hτf' => ?_⟩
+    refine ⟨hnlt, fun τf' hτf' => ?_⟩
     -- the declared field types at the source arguments have the same shapes
     -- as those at the target arguments
     set τf := T_d.fieldTypes n αs τs with hτfDef
@@ -405,7 +405,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
           (CompatType.wellFormed_target hD hwfSource hcompatSource)
           (hwfτf' k hk')
           (BC.Values.shape_map_getElem hshapesf k hkf hk'))
-    · obtain ⟨T_d', hd', _, hhas⟩ := hfieldTypes n hconsFalse hn
+    · obtain ⟨T_d', hd', _, hhas⟩ := hfieldTypes hconsFalse
       obtain rfl := hd.unique hd'
       exact BC.Subtype.mono hΓΓ' (hhas τf' hτf' k hk hk')
   case lit => intros; trivial

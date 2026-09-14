@@ -67,7 +67,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
     (hp : PlaceEval Γ Ω pre v P k out π) :
     ∀ {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
       {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value},
-      out = .adt T (some c) cons αs τs vs →
+      out = .adt T c cons αs τs vs →
       P = [] → EnvRead Ω pre v → D.HasTypeDecl T T_d →
       SharedSubtypeVT D Δ Γ v (.adt T αs' τs') →
       ∃ tables : List (LoanId → BC.Value),
@@ -190,7 +190,7 @@ theorem PlaceEval.snapshot_shared_constructor
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
-    (hp : PlaceEval Γ Ω pre v [] k (.adt T (some c) cons αs τs vs) π)
+    (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)
     (hs : SharedSubtypeVT D Δ Γ v (.adt T αs' τs')) :
     ∃ tables : List (LoanId → BC.Value),

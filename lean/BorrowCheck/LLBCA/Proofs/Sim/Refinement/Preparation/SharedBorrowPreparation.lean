@@ -49,17 +49,17 @@ theorem PlaceEval.shared_link_suffix
     (hwf : Env.WellFormed D Δ Γ Ω allow)
     (hr : EnvRead Ω pre (.shrBorrow ℓ P α₀ initial α current))
     (hp : PlaceEval Γ Ω pre (.shrBorrow ℓ P α₀ initial α current)
-      (.deref :: Q) .immut (.adt T (some c) cons αs τs values) π) :
+      (.deref :: Q) .immut (.adt T c cons αs τs values) π) :
     ∃ π_l π_p vis β loan child,
       EnvRead Ω π_l (.shrLoan vis ℓ β loan) ∧ BC.LftLe Γ (some α₀) β ∧
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan P (.deref α₀) child π_p ∧
       EnvRead Ω π_p child ∧ SharedSubtypeVT D Δ Γ child initial ∧
-      PlaceEval Γ Ω π_p child Q .immut (.adt T (some c) cons αs τs values) π := by
+      PlaceEval Γ Ω π_p child Q .immut (.adt T c cons αs τs values) π := by
   obtain ⟨π_l, π_p, vis, β, loan, child, hloan, hle, hpref, hs⟩ := hwf.sbToSl hr
   have hchild := hpref.read_endpoint (hloan.append (Read.shrLoan rfl rfl (.base rfl rfl)))
   have hfull :
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan (P ++ Q) .immut
-        (.adt T (some c) cons αs τs values) π := by
+        (.adt T c cons αs τs values) π := by
     cases hp with
     | derefShrBorrow hv hl hP hk hp =>
         cases hv

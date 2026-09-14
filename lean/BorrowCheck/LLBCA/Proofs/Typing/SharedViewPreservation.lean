@@ -1545,8 +1545,8 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       exact .shrLoanLeft rfl
         (ih fuel Γ' τ hsize hΓΓ' hWfΓ' hwfInner hshared)
     case adt =>
-      intro Α Λ v v' T n? cons cons' αs αs' τs τs' vs vs'
-        hv hv' hbcsub hlen hfieldsub hfieldTypes hconsSome ih
+      intro Α Λ v v' T n cons cons' αs αs' τs τs' vs vs'
+        hv hv' hbcsub hlen hfieldsub hfieldTypes ih
         fuel
       induction fuel
       case zero =>
@@ -1558,13 +1558,13 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       subst v'
       have hsubAdt :
           Subtype D Δ Γ Α Λ
-            (.adt T n? cons αs τs vs)
-            (.adt T n? cons' αs' τs' vs') :=
-        .adt rfl rfl hbcsub hlen hfieldsub hfieldTypes hconsSome
+            (.adt T n cons αs τs vs)
+            (.adt T n cons' αs' τs' vs') :=
+        .adt rfl rfl hbcsub hlen hfieldsub hfieldTypes
       cases hshared with
       | var hv hτ hcontains => cases hv
-      | adt hsource hτ hd hcompat hidx hm hftEq hlenf hfields =>
-          injection hsource with _ hn?eq hconseq hαseq hτseq hvseq
+      | adt hsource hτ hd hcompat hm hftEq hlenf hfields =>
+          injection hsource with _ hneq hconseq hαseq hτseq hvseq
           subst_vars
           /- `Subtype-Adt` moves the value's ADT arguments from `ᾱ τ̄` to
              `ᾱ' τ̄'`, and `SharedSubtype-Adt`'s header is stated at the value's
@@ -1574,7 +1574,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
              inverse with the stored header gives the header at `ᾱ' τ̄'`. -/
           have hcompat' :=
             (BC.Subtype.toCompat hD hbcsub hwf.2.2).symm.trans hcompat
-          refine .adt rfl rfl hd hcompat' rfl hm rfl (by omega) (fun k hk hk' => ?_)
+          refine .adt rfl rfl hd hcompat' hm rfl (by omega) (fun k hk hk' => ?_)
           /- The field premise is transported by the `Subtype-Adt` field
              sub-derivation `ih k`, at the *computed* field type
              `(fieldTypes m ᾱ'✝ τ̄'✝)[k]`. This is the recursion that forces the

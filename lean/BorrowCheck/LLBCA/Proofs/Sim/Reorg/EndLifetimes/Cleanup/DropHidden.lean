@@ -200,17 +200,14 @@ theorem Value.toBC_dropDeadHidden :
   | .box v => by
       simp only [Value.dropDeadHidden, Value.toBC,
         Value.toBC_dropDeadHidden v]
-  | .adt T n? cons αs τs vs => by
-      cases n? with
-      | none => simp only [Value.dropDeadHidden, Value.toBC_adt_none]
-      | some n =>
-          cases cons with
-          | false => simp only [Value.dropDeadHidden, Value.toBC]
-          | true =>
-              simp only [Value.dropDeadHidden, Value.toBC,
-                Values.dropDeadHidden_eq_map, List.map_map]
-              exact congrArg (BC.Value.cons T n αs τs)
-                (Values.toBC_dropDeadHidden vs)
+  | .adt T n cons αs τs vs => by
+      cases cons with
+      | false => simp only [Value.dropDeadHidden, Value.toBC]
+      | true =>
+          simp only [Value.dropDeadHidden, Value.toBC,
+            Values.dropDeadHidden_eq_map, List.map_map]
+          exact congrArg (BC.Value.cons T n αs τs)
+            (Values.toBC_dropDeadHidden vs)
   | .bot none _ => rfl
   | .bot (some _) _ => by
       simp only [Value.dropDeadHidden, Value.toBC]
@@ -387,9 +384,9 @@ theorem Forgettable.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       | _ => simp only [reduceCtorEq] at *
   | .adt _ _ _ _ _ vs, Α, inside, h => by
       cases h with
-      | adt hv hd hlenα hlenτ hidx hm hlenvs hcons hall =>
+      | adt hv hd hlenα hlenτ hm hlenvs hcons hall =>
           cases hv
-          exact .adt (vs := Values.dropDeadHidden vs) rfl hd hlenα hlenτ hidx hm
+          exact .adt (vs := Values.dropDeadHidden vs) rfl hd hlenα hlenτ hm
             (by simpa using hlenvs) hcons
             (Forgettables.dropDeadHidden vs hall)
       | _ => simp only [reduceCtorEq] at *
@@ -472,8 +469,8 @@ theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨T_d, hd, hlenα, hlenτ, hmatch⟩ := h.1
       refine ⟨⟨T_d, hd, hlenα, hlenτ, ?_⟩,
         Values.WellFormed.dropDeadHidden vs hall.2.2 h.2.1, h.2.2⟩
-      obtain ⟨n, hn, hlt, hfields⟩ := hmatch
-      refine ⟨n, hn, hlt, fun τf hτf => ?_⟩
+      obtain ⟨hlt, hfields⟩ := hmatch
+      refine ⟨hlt, fun τf hτf => ?_⟩
       obtain ⟨hlen, hcompat, htyped⟩ := hfields τf hτf
       refine ⟨by simpa using hlen, fun k hk hk' => ?_, fun hcons k hk hk' => ?_⟩
       · have hk₀ : k < vs.length := by simpa using hk
@@ -552,17 +549,13 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
         (by simp) (fun i hi => ?_)
       rw [Values.dropDeadHidden_getElem hi]
       exact Subtypes.dropDeadHidden vs h i hi _
-  | .adt T n? cons αs τs vs, Α, Λ, h => by
-      obtain ⟨T_d, hd, _, _, n, hn, hlt, hfields⟩ := h.1
+  | .adt T n cons αs τs vs, Α, Λ, h => by
+      obtain ⟨T_d, hd, _, _, hlt, hfields⟩ := h.1
       refine .adt (vs' := Values.dropDeadHidden vs) rfl rfl (.refl rfl)
-        (by simp) (fun k hk => ?_) (fun m hcons hm => ?_) (fun _ => by simp [hn])
+        (by simp) (fun k hk => ?_) (fun hcons => ?_)
       · rw [Values.dropDeadHidden_getElem hk]
         exact Subtypes.dropDeadHidden vs h.2.1 k hk _
-      · have hmn : m = n := by
-          rw [hn] at hm
-          exact (Option.some.injEq _ _ ▸ hm).symm
-        subst hmn
-        refine ⟨T_d, hd, hlt, fun τf hτf k hk hk' => ?_⟩
+      · refine ⟨T_d, hd, hlt, fun τf hτf k hk hk' => ?_⟩
         obtain ⟨_, _, htyped⟩ := hfields τf hτf
         have hk₀ : k < vs.length := by simpa using hk
         rw [Values.dropDeadHidden_getElem hk₀]

@@ -102,17 +102,14 @@ private theorem ToBC.substLifetimes
           cases flag with
           | false => simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
           | true =>
-              cases index with
-              | none => simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
-              | some index =>
-                  simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
-                    BC.Value.cons.injEq, true_and, List.map_map]
-                  apply List.map_congr_left
-                  intro inner hmem
-                  exact ih (sizeOf inner) (by
-                    have hlt := List.sizeOf_lt_of_mem hmem
-                    simp only [Value.adt.sizeOf_spec] at hsize
-                    omega) rfl
+              simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
+                BC.Value.cons.injEq, true_and, List.map_map]
+              apply List.map_congr_left
+              intro inner hmem
+              exact ih (sizeOf inner) (by
+                have hlt := List.sizeOf_lt_of_mem hmem
+                simp only [Value.adt.sizeOf_spec] at hsize
+                omega) rfl
       | bot inner τ =>
           cases inner with
           | none => simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
@@ -1179,11 +1176,11 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     simp only [Value.substLifetimes]
     exact .box rfl ih
   case adt =>
-    intro Α inside v T T_d n? m cns αs τs vs
-      hv hd hlenα hlenτ hidx hm hlenvs hclause hfields ih
+    intro Α inside v T T_d n cns αs τs vs
+      hv hd hlenα hlenτ hm hlenvs hclause hfields ih
     subst hv
     simp only [Value.substLifetimes]
-    refine .adt rfl hd (by simpa using hlenα) (by simpa using hlenτ) hidx hm
+    refine .adt rfl hd (by simpa using hlenα) (by simpa using hlenτ) hm
       (by simpa using hlenvs)
       (fun hc => ?_) (fun k hk => by
       have hs := ih k (by simpa using hk)
@@ -1414,7 +1411,7 @@ private theorem Value.Frozen.substLifetimes
                   simp only [Value.Frozen] at hfrozen
                   simp only [Value.substLifetimes, Value.Frozen]
                   exact ih (by simp_all; omega) hfrozen
-          | adt T n? cns αs τs vs =>
+          | adt T nn cns αs τs vs =>
               simp only [Value.Frozen] at hfrozen
               simp only [Value.substLifetimes, Value.Frozen]
               exact ⟨hlft hfrozen.1, hbc hfrozen.2.1,
@@ -1975,9 +1972,9 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
                   CompatType.substLifetimes σ h.2.1,
                   ih v Α _ (by simp_all; omega) h.2.2.1,
                   BC.Value.WellFormed.substLifetimes σ h.2.2.2⟩
-        | adt T n? cns αs τs vs =>
+        | adt T nn cns αs τs vs =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
-            obtain ⟨⟨T_d, hd, hlenα, hlenτ, nn, hnn, hnlt, hf⟩,
+            obtain ⟨⟨T_d, hd, hlenα, hlenτ, hnlt, hf⟩,
               hvals⟩ := h
             have hvalues : ∀ vs : List Value,
                 Values.WellFormed D Δ Γ Α vs allowDead → sizeOf vs < n →
@@ -1992,7 +1989,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
                   exact ⟨ih w Α _ (by simp at hsizeList; omega) hall.1,
                     ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
             refine ⟨⟨T_d, hd, by simpa using hlenα,
-              by simpa using hlenτ, nn, hnn, hnlt, ?_⟩,
+              by simpa using hlenτ, hnlt, ?_⟩,
               hvalues vs hvals.1 (by simp at hsize ⊢; omega),
               by
                 simpa only [BC.Value.substLifetimes] using
@@ -2194,7 +2191,7 @@ private theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
       exact .shrBorrowDeadRight rfl
         (BC.LftDead.substLifetimesTight σ hdead)
         hc'
-  | adt hv hτ hd hshape hidx hm hfield hlen _ ih =>
+  | adt hv hτ hd hshape hm hfield hlen _ ih =>
       subst hv
       subst hτ
       subst hfield
@@ -2204,7 +2201,7 @@ private theorem SharedSubtypeVT.substLifetimes {Δ : TyVarCtx}
       /- `SharedSubtype-Adt`'s header premise is a context-free `BC.Compat`,
          and substituting the lifetimes of the target arguments substitutes them
          in the declared field types (`fieldTypes_substLifetimes`). -/
-      refine .adt rfl rfl hd hcompat' hidx hm
+      refine .adt rfl rfl hd hcompat' hm
         (BC.TypeDecl.fieldTypes_substLifetimes (σ := σ) rfl)
         (by simpa using hlen) (fun k hk hk' => ?_)
       have hf := ih k (by simpa using hk) (by simpa using hk')

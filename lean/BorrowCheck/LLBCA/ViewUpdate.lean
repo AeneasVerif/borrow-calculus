@@ -75,13 +75,13 @@ inductive RawUpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       RawUpdateView D Δ Γ Α Λ v P τ_n v'
   | fieldAdt : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' υ_f υ'_f : Value} {P Q : Projs}
-      {T : String} {n? : Option Nat} {αs : List (Option Lifetime)}
+      {T : String} {n : Nat} {αs : List (Option Lifetime)}
       {τs : List BC.Value} {υs : List Value} {f : Nat} {τ_n : BC.Value},
-      v = .adt T n? true αs τs υs →
+      v = .adt T n true αs τs υs →
       P = BC.Proj.field f :: Q →
       υs[f]? = some υ_f →
       RawUpdateView D Δ Γ Α Λ υ_f Q τ_n υ'_f →
-      v' = .adt T n? true αs τs (υs.set f υ'_f) →
+      v' = .adt T n true αs τs (υs.set f υ'_f) →
       RawUpdateView D Δ Γ Α Λ v P τ_n v'
 
 /-- The indexed helper's single environment write, at the named binding. -/

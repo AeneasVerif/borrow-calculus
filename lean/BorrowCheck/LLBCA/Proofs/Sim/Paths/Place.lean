@@ -105,11 +105,11 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       v = .tuple vs → vs[i]? = some v_i →
       Pi = .field i :: Q →
       WriteRead v_i Q out → WriteRead v Pi out
-  | fieldAdt : ∀ {v v_i out : Value} {T : String} {n? : Option Nat}
+  | fieldAdt : ∀ {v v_i out : Value} {T : String} {n : Nat}
       {cons : Bool} {αs : List (Option Lifetime)}
       {τs : List BC.Value} {vs : List Value}
       {i : Nat} {Pi Q : PathElems},
-      v = .adt T n? cons αs τs vs → vs[i]? = some v_i →
+      v = .adt T n cons αs τs vs → vs[i]? = some v_i →
       Pi = .field i :: Q →
       WriteRead v_i Q out → WriteRead v Pi out
 

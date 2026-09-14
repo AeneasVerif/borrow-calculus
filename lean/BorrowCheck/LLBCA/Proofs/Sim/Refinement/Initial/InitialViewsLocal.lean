@@ -8,55 +8,6 @@ public import BorrowCheck.Tactics.Termination
 
 namespace BorrowCheck.LLBCA
 
-mutual
-theorem InitialViews.consIndexed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {v w : Value} (h : InitialViews D Δ Γ v w) (hv : v.ConsIndexed) :
-    w.ConsIndexed := by
-  cases v with
-  | lit l | mutLoan vis ℓ α₀ α τ_f τs | cyclicMutLoan vis ℓ α τ_f τs =>
-      rw [h.invert]
-      trivial
-  | var x c | cyclicMutBorrow ℓ α τ_p τ_c c | virtualMutLoan α₀ α c τ_f τs =>
-      obtain ⟨d, rfl, hr⟩ := h.invert
-      trivial
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
-      obtain ⟨σ₀, rfl, hs⟩ := h.invert
-      trivial
-  | box c | mutBorrow ℓ α₀ α τ c | fakeMutLoan α c | shrLoan vis ℓ α c =>
-      obtain ⟨d, rfl, hr⟩ := h.invert
-      exact hr.consIndexed hv
-  | tuple cs =>
-      obtain ⟨ds, rfl, hr⟩ := h.invert
-      exact hr.consIndexed hv
-  | adt T n cons αs τs cs =>
-      obtain ⟨ds, rfl, hr⟩ := h.invert
-      intro hc
-      exact ⟨(hv hc).1, hr.consIndexed (hv hc).2⟩
-  | deadMutBorrow α τ_p τ_c c | deadShrBorrow α τ c | bot c τ =>
-      cases c with
-      | none =>
-          rw [h.invert]
-          trivial
-      | some c =>
-          obtain ⟨d, rfl, hr⟩ := h.invert
-          trivial
-termination_by sizeOf v
-
-theorem InitialViewsList.consIndexed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {vs ws : List Value} (h : InitialViewsList D Δ Γ vs ws) (hv : Values.ConsIndexed vs) :
-    Values.ConsIndexed ws := by
-  cases vs with
-  | nil =>
-      cases ws with
-      | nil => trivial
-      | cons w ws => cases h
-  | cons v vs =>
-      cases ws with
-      | nil => cases h
-      | cons w ws => exact ⟨h.1.consIndexed hv.1, h.2.consIndexed hv.2⟩
-termination_by sizeOf vs
-end
-
 theorem InitialViews.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} {τ : BC.Value}
     (h : InitialViews D Δ Γ v w) (ht : v.toBC = τ) : w.toBC = τ :=
@@ -151,11 +102,11 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
       exact .box rfl (hr.forgettable hf)
-  | @adt Α inside v T T_d n m cons αs τs vs hv hT hα hτ hn hc hlen hfold hf =>
+  | @adt Α inside v T T_d n cons αs τs vs hv hT hα hτ hc hlen hfold hf =>
       subst v
       obtain ⟨ds, rfl, hr⟩ := h.invert
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hT hα hτ hn hc (hlen'.symm.trans hlen) hfold ?_
+      refine .adt rfl hT hα hτ hc (hlen'.symm.trans hlen) hfold ?_
       intro i hi
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
       exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega))

@@ -84,11 +84,11 @@ private theorem WriteRead.fieldTuple_inv
   | fieldAdt hv hlookup' hPi hinner => simp only [reduceCtorEq] at *
 
 private theorem WriteRead.fieldAdt_inv
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat} {v_i out : Value} {Pi : PathElems}
     (hlookup : vs[i]? = some v_i)
-    (h : WriteRead (.adt T n? cons αs τs vs) (.field i :: Pi) out) :
+    (h : WriteRead (.adt T n cons αs τs vs) (.field i :: Pi) out) :
     WriteRead v_i Pi out := by
   cases h with
   | base hPi hout => simp only [reduceCtorEq] at *
@@ -115,7 +115,7 @@ private theorem ToBC.cons_set {T : String} {n : Nat}
     (hlen : vs.length = μs.length)
     (htos : ∀ j (hj : j < vs.length), vs[j].toBC = μs[j])
     (hto : v.toBC = μ) :
-    (Value.adt T (some n) true αs τs (vs.set i v)).toBC =
+    (Value.adt T n true αs τs (vs.set i v)).toBC =
       .cons T n αs τs (μs.set i μ) := by
   simp only [Value.toBC, List.map_set, Values.toBC_map_eq hlen htos, hto]
 

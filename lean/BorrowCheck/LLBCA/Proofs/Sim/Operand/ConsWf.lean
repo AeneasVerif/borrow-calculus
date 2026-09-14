@@ -22,8 +22,8 @@ talks only about paths, so it is reused verbatim.
 private theorem envRead_cons_to_stack {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {τargs : List BC.Value} {vs : List Value} {r : Value}
     {Ω : Env} {σt : Path}
-    (h : EnvRead (Env.consAnon (Value.adt T (some n) true αs τargs vs) Ω) σt r) :
-    (σt = ⟨0, []⟩ ∧ r = Value.adt T (some n) true αs τargs vs) ∨
+    (h : EnvRead (Env.consAnon (Value.adt T n true αs τargs vs) Ω) σt r) :
+    (σt = ⟨0, []⟩ ∧ r = Value.adt T n true αs τargs vs) ∨
     ∃ σs, TupleStackCorr vs.length σt σs ∧
       EnvRead (Env.consAnonList vs.reverse Ω) σs r := by
   obtain ⟨pos, projs⟩ := σt
@@ -78,7 +78,7 @@ private theorem envRead_stack_to_cons {T : String} {n : Nat} {αs : List (Option
     {Ω : Env} {σs : Path}
     (h : EnvRead (Env.consAnonList vs.reverse Ω) σs r) :
     ∃ σt, TupleStackCorr vs.length σt σs ∧
-      EnvRead (Env.consAnon (Value.adt T (some n) true αs τargs vs) Ω) σt r := by
+      EnvRead (Env.consAnon (Value.adt T n true αs τargs vs) Ω) σt r := by
   obtain ⟨pos, projs⟩ := σs
   by_cases hpos : pos < vs.length
   · have hreadRev :
@@ -124,7 +124,7 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {α
     (h : PlaceEval Γ (Env.consAnonList vs.reverse Ω)
       σs w P k w' σs') :
     ∃ σt', TupleStackCorr vs.length σt' σs' ∧
-      PlaceEval Γ (Env.consAnon (Value.adt T (some n) true αs τargs vs) Ω)
+      PlaceEval Γ (Env.consAnon (Value.adt T n true αs τargs vs) Ω)
         σt w P k w' σt' := by
   induction h generalizing σt with
   | base hP hv =>
@@ -177,8 +177,8 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {α
 theorem envRead_cons_to_stack' {T : String} {n : Nat} {αs : List (Option Lifetime)}
     {τargs : List BC.Value} {vs : List Value} {r : Value}
     {Ω : Env} {σt : Path}
-    (h : EnvRead (Env.consAnon (Value.adt T (some n) true αs τargs vs) Ω) σt r)
-    (hr : r ≠ Value.adt T (some n) true αs τargs vs) :
+    (h : EnvRead (Env.consAnon (Value.adt T n true αs τargs vs) Ω) σt r)
+    (hr : r ≠ Value.adt T n true αs τargs vs) :
     ∃ σs, TupleStackCorr vs.length σt σs ∧
       EnvRead (Env.consAnonList vs.reverse Ω) σs r := by
   rcases envRead_cons_to_stack h with hwhole | hstack
@@ -210,7 +210,7 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
     (hτargsWf : ∀ τ ∈ τargs, BC.Value.WellFormed D Δ.toBC τ) :
     Env.WellFormedAndLive D Δ Γ
       (Env.consAnon
-        (.adt T (some n) true αs τargs vs) Ω) := by
+        (.adt T n true αs τargs vs) Ω) := by
   have hvsWf : Values.WellFormed D Δ Γ ∅ vs :=
     Values.WellFormed.of_get (fun i hi => by
       apply hwf.bindingsWf
@@ -232,20 +232,20 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       rw [List.mem_reverse]
       exact List.getElem_mem hi)
   have hvalueWf :
-      (Value.adt T (some n) true αs τargs vs).WellFormed D Δ Γ ∅ := by
+      (Value.adt T n true αs τargs vs).WellFormed D Δ Γ ∅ := by
     have hadtWf : BC.Value.WellFormed D Δ.toBC (.adt T αs τargs) :=
       BC.Value.WellFormed.adt_iff.mpr
         ⟨⟨T_d, hd, hlenα, hlenτ⟩, hτargsWf⟩
     simp only [Value.WellFormed]
     refine ⟨⟨T_d, hd, hlenα.symm, hlenτ.symm,
-      ⟨n, rfl, hn, fun τf' hτf' => ?_⟩⟩, hvsWf, hadtWf⟩
+      ⟨hn, fun τf' hτf' => ?_⟩⟩, hvsWf, hadtWf⟩
     have hτfEq : τf' = τf := by
       rw [hfieldTypes] at hτf'
       exact hτf'.symm
     subst hτfEq
     exact ⟨hlenf, hcompat, by simp⟩
   have hvalueLive :
-      (Value.adt T (some n) true αs τargs vs).AllValidLifetimes Γ := by
+      (Value.adt T n true αs τargs vs).AllValidLifetimes Γ := by
     simp only [Value.AllValidLifetimes]
     exact ⟨hαs, hτargs, hvsLive⟩
   refine

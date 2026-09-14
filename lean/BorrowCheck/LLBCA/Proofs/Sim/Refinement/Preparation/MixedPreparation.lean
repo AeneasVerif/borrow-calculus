@@ -180,7 +180,7 @@ theorem PlaceEval.prepare_shared_constructor
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
-    (hp : PlaceEval Γ Ω pre v [] k (.adt T (some c) cons αs τs vs) π)
+    (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)
     (hs : SharedSubtypeVT D Δ Γ v (.adt T αs' τs')) :
     ∃ Ω₁ w,
@@ -215,8 +215,8 @@ theorem MatchPreparation.place_adt
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
-    (hp : Place Γ Ω p k (.adt T (some c) cons αs τs vs) π) :
-    ∃ cons' ws, Place Γ Ω' p k (.adt T (some c) cons' αs τs ws) π := by
+    (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
+    ∃ cons' ws, Place Γ Ω' p k (.adt T c cons' αs τs ws) π := by
   induction h generalizing cons vs with
   | initial h =>
       obtain ⟨ws, hp', hr⟩ := h.place_adt hp
@@ -247,9 +247,7 @@ theorem MatchPreparation.shared_spine
   induction h generalizing τ₀ with
   | initial h => exact h.shared_spine hr hs
   | @cyclic source target h =>
-      have hwf : Env.WellFormed D Δ Γ source := by
-        simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive.toWellFormed
-      obtain ⟨hr', hs'⟩ := h.shared_spine hwf hr hs
+      obtain ⟨hr', hs'⟩ := h.shared_spine hr hs
       exact ⟨τ₀, hr', hs', .refl rfl⟩
   | @trans source target middle h₁ h₂ ih₁ ih₂ =>
       obtain ⟨hinv₁, hacyc₁⟩ := h₁.refinement.preserves hinv hacyc

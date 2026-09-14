@@ -357,7 +357,7 @@ theorem Value.DissolveOcc.fieldTuple {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.
 
 /-- Descent into an ADT field. -/
 theorem Value.DissolveOcc.fieldAdt {Γ : LftCtx} {ℓ₀ : LoanId} {τ_f : BC.Value}
-    {τs : List BC.Value} {Α_l Α : BC.LftSet} {T : String} {n? : Option Nat}
+    {τs : List BC.Value} {Α_l Α : BC.LftSet} {T : String} {n? : Nat}
     {cons : Bool} {αs : List (Option Lifetime)} {σs : List BC.Value}
     {vs : List Value} {i : Nat}
     (h : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l Α (.adt T n? cons αs σs vs))
@@ -857,11 +857,11 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
         (fun hread => hunique (.derefBox rfl rfl hread))
         (hside.step (fun _ _ hread => ⟨_, .derefBox rfl rfl hread⟩))
         rfl hinner
-  | @adt _ _ _ T T_d n? m cons αs σs vs hv hd hlenα hlenτ hidx hm
+  | @adt _ _ _ T T_d n cons αs σs vs hv hd hlenα hlenτ hm
       hlenvs hclause hfields =>
       subst hv
       simp only [Value.dissolveAt, Values.dissolveAt_eq_map]
-      refine .adt rfl hd hlenα hlenτ hidx hm (by simpa using hlenvs)
+      refine .adt rfl hd hlenα hlenτ hm (by simpa using hlenvs)
         hclause (fun k hk => ?_)
       have hkSource : k < vs.length := by simpa using hk
       have hstep := ihf (sizeOf vs[k])
@@ -1221,10 +1221,10 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
           have htargetWf :
               (Value.adt T n? cons αs τ's
                 (vs.map (Value.dissolveAt ℓ₀ v_f))).WellFormed D Δ Γ Α mode := by
-            obtain ⟨⟨T_d, hd, hlenα, hlenτ, nn, hnn, hnnlt, hctor⟩,
+            obtain ⟨⟨T_d, hd, hlenα, hlenτ, hnnlt, hctor⟩,
               hvsWf, hwfa⟩ := hwf
             simp only [Value.WellFormed]
-            refine ⟨⟨T_d, hd, hlenα, hlenτ, nn, hnn, hnnlt, ?_⟩,
+            refine ⟨⟨T_d, hd, hlenα, hlenτ, hnnlt, ?_⟩,
               hfieldsWf, hwfa⟩
             intro τf hτf
             obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
@@ -1255,24 +1255,18 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                 using htargetWf, ?_⟩
           -- `toBC`'s folded-ADT case ignores the fields, so only the constructor-application
           -- conversion has anything to compare.
-          cases n? with
-          | none =>
+          cases cons with
+          | false =>
               exact .refl (by
-                simp [Value.dissolveAt, Values.dissolveAt_eq_map])
-          | some nn =>
-              cases cons with
-              | false =>
-                  exact .refl (by
-                    simp [Value.dissolveAt, Values.dissolveAt_eq_map,
-                      Value.toBC])
-              | true =>
-                  simp only [Value.dissolveAt, Values.dissolveAt_eq_map,
-                    Value.toBC]
-                  exact .cons rfl rfl (.refl rfl) (by simp)
-                    (fun k hk => by
-                      have hkSource : k < vs.length := by simpa using hk
-                      simpa only [List.getElem_map] using
-                        (hresults k hkSource).2)
+                simp [Value.dissolveAt, Values.dissolveAt_eq_map, Value.toBC])
+          | true =>
+              simp only [Value.dissolveAt, Values.dissolveAt_eq_map,
+                Value.toBC]
+              exact .cons rfl rfl (.refl rfl) (by simp)
+                (fun k hk => by
+                  have hkSource : k < vs.length := by simpa using hk
+                  simpa only [List.getElem_map] using
+                    (hresults k hkSource).2)
     · intro Α_w Α' inside mode hmode hwf hunique hside hf
       have ihw : ∀ m, m < n → ∀ {w : Value} {Α₀ : BC.LftSet},
           w.WellFormed D Δ Γ Α₀ mode →
@@ -1503,11 +1497,11 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
       exact .botEnter rfl
         (ih hΓΓ' ⟨_, hwf.2.2.1,
             fun hread => hunique (.bot rfl rfl hread)⟩)
-  | adt hv hτ hd hcompat hidx hm hfields hlen hcomponents ih =>
+  | adt hv hτ hd hcompat hm hfields hlen hcomponents ih =>
       rename_i vs
       rintro hΓΓ' ⟨Α_v, hwf, hunique⟩
       subst hv
-      refine .adt rfl hτ hd hcompat hidx hm hfields
+      refine .adt rfl hτ hd hcompat hm hfields
         (by simpa [Values.dissolveAt_eq_map] using hlen)
         (fun k hk hk' => ?_)
       have hkSource : k < vs.length := by

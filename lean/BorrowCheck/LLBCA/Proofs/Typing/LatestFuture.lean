@@ -132,20 +132,15 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
               simp only [Value.toBC]
               exact ⟨hal.1, htypes⟩
           | true =>
-              cases index with
-              | none =>
-                  simp only [Value.toBC]
-                  exact ⟨hal.1, htypes⟩
-              | some index =>
-                  simp only [Value.toBC, BC.Value.AllValidLifetimes]
-                  refine ⟨hal.1, htypes, BC.Values.AllValidLifetimes.of_get ?_⟩
-                  intro i hi
-                  have hi' : i < vs.length := by simpa only [List.length_map] using hi
-                  have hv := ih (sizeOf vs[i]) (by
-                    have hlt := Values.getElem_sizeOf_lt vs i hi'
-                    simp only [Value.adt.sizeOf_spec] at hsize
-                    omega) (Values.AllValidLifetimes.get hal.2.2 i hi') rfl
-                  exact (List.getElem_map Value.toBC (h := hi)).symm ▸ hv
+              simp only [Value.toBC, BC.Value.AllValidLifetimes]
+              refine ⟨hal.1, htypes, BC.Values.AllValidLifetimes.of_get ?_⟩
+              intro i hi
+              have hi' : i < vs.length := by simpa only [List.length_map] using hi
+              have hv := ih (sizeOf vs[i]) (by
+                have hlt := Values.getElem_sizeOf_lt vs i hi'
+                simp only [Value.adt.sizeOf_spec] at hsize
+                omega) (Values.AllValidLifetimes.get hal.2.2 i hi') rfl
+              exact (List.getElem_map Value.toBC (h := hi)).symm ▸ hv
       | bot inner τ => simp only [Value.toBC, BC.Value.AllValidLifetimes]
 
 end BorrowCheck.LLBCA

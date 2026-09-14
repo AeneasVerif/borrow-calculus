@@ -1281,15 +1281,15 @@ inductive Value.UnfoldedPath : Value → PathElems → Prop where
   /-- The empty path imposes nothing. -/
   | nil : ∀ {v : Value} {Pi : PathElems}, Pi = [] → Value.UnfoldedPath v Pi
   /-- A step may descend into any child; selecting a field of an ADT requires
-      that ADT to be a constructor application carrying its index. -/
+      that ADT to be a constructor application. -/
   | step : ∀ {v c : Value} {e : PathElem} {Pi Q : PathElems},
       Pi = e :: Q →
       v.childAt e = some c →
-      (∀ {T : String} {n? : Option Nat} {cons : Bool}
+      (∀ {T : String} {n : Nat} {cons : Bool}
         {αs : List (Option BC.Lifetime)}
         {τs : List BC.Value} {υs : List Value} {f : Nat},
-        v = .adt T n? cons αs τs υs → e = .field f →
-        cons = true ∧ n?.isSome) →
+        v = .adt T n cons αs τs υs → e = .field f →
+        cons = true) →
       Value.UnfoldedPath c Q →
       Value.UnfoldedPath v Pi
 
@@ -1311,12 +1311,12 @@ theorem Value.UnfoldedPath.tail {v c : Value} {e : PathElem} {Q : PathElems}
 
 /-- Inversion: a nonempty unfolded path out of an ADT that selects a field
     forces the ADT to be a constructor application. -/
-theorem Value.UnfoldedPath.adt_cons {T : String} {n? : Option Nat}
+theorem Value.UnfoldedPath.adt_cons {T : String} {n : Nat}
     {cons : Bool} {αs : List (Option BC.Lifetime)}
     {τs : List BC.Value} {υs : List Value} {f : Nat} {Q : PathElems}
-    (h : Value.UnfoldedPath (.adt T n? cons αs τs υs)
+    (h : Value.UnfoldedPath (.adt T n cons αs τs υs)
       (.field f :: Q)) :
-    cons = true ∧ n?.isSome := by
+    cons = true := by
   cases h with
   | nil hPi => simp at hPi
   | step hPi _ hadt _ =>
@@ -1360,13 +1360,13 @@ theorem Value.UnfoldedPath.write {w w' nt : Value} {P : PathElems}
       subst hout
       subst hP
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
-      obtain ⟨hcons, hn?⟩ := h.adt_cons
+      have hcons := h.adt_cons
       subst hcons
       refine .step rfl ?_ (fun hv _ => by
           injection hv with _ hn hc _ _ _
           subst hn
           subst hc
-          exact ⟨rfl, hn?⟩)
+          exact rfl)
         (ih (h.tail (by simpa [Value.childAt] using hlookup)))
       simpa [Value.childAt] using
         List.getElem?_set_self (by simpa using hi)

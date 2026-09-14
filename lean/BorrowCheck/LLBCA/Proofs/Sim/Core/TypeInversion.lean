@@ -68,7 +68,7 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
     exact Or.inr (Or.inr (Or.inr ⟨ℓ, α, inner, hv, hinner⟩))
   case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
       | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
-      | shrLoanVisible | shrBorrow | deadShrBorrow | bot | unindexed =>
+      | shrLoanVisible | shrBorrow | deadShrBorrow | bot =>
     intros
     simp only [BC.Literal.Val.toType, reduceCtorEq] at *
 
@@ -76,7 +76,7 @@ theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {τs μs : List BC.Value}
     (h : v.toBC = .cons T n αs τs μs) :
     (∃ (vs : List Value),
-      v = .adt T (some n) true αs τs vs ∧
+      v = .adt T n true αs τs vs ∧
       vs.length = μs.length ∧
       ∀ k (hk : k < vs.length) (hk' : k < μs.length),
         vs[k].toBC = μs[k]) ∨
@@ -100,7 +100,7 @@ theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
     exact Or.inr (Or.inr (Or.inr ⟨ℓ, α, inner, hv, hinner⟩))
   case lit | var | tuple | mutLoanVisible | mutBorrow | adt | deadMutBorrow
       | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
-      | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot | unindexed =>
+      | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
     intros
     simp only [BC.Literal.Val.toType, reduceCtorEq] at *
 
@@ -130,7 +130,7 @@ theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
     exact Or.inr (Or.inr (Or.inr ⟨ℓ, α, inner, hv, hinner⟩))
   case lit | var | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
       | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
-      | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot | unindexed =>
+      | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
     intros
     simp only [BC.Literal.Val.toType, reduceCtorEq] at *
 
@@ -168,7 +168,7 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨ℓ, α, inner, hv, hinner⟩))))
   case lit | var | tuple | mutLoanVisible | adt | cons | virtualMutLoan
       | cyclicMutLoanVisible | fakeMutLoan | shrLoanVisible | shrBorrow
-      | deadShrBorrow | box | bot | unindexed =>
+      | deadShrBorrow | box | bot =>
     intros
     simp only [BC.Literal.Val.toType, reduceCtorEq] at *
 
@@ -216,7 +216,7 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option Lifetime}
     subst hτ
     exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨ℓ, α', inner, hv, hinner⟩)))))
   case lit | var | tuple | mutBorrow | adt | cons | deadMutBorrow
-      | cyclicMutBorrow | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot | unindexed =>
+      | cyclicMutBorrow | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
     intros
     simp only [BC.Literal.Val.toType, reduceCtorEq] at *
 
@@ -243,7 +243,7 @@ theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
     exact Or.inr (Or.inr (Or.inr ⟨ℓ, α', inner, hv, hinner⟩))
   case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
       | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
-      | shrBorrow | deadShrBorrow | box | bot | unindexed =>
+      | shrBorrow | deadShrBorrow | box | bot =>
     intros
     simp only [BC.Literal.Val.toType, reduceCtorEq] at *
 
@@ -275,7 +275,7 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
     exact Or.inr (Or.inr (Or.inr (Or.inr ⟨ℓ, α', inner, hv, hinner⟩)))
   case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
       | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
-      | shrLoanVisible | box | bot | unindexed =>
+      | shrLoanVisible | box | bot =>
     intros
     simp only [BC.Literal.Val.toType, reduceCtorEq] at *
 

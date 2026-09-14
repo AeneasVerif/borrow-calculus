@@ -182,8 +182,8 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       hhidden
       (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ))
   case adt =>
-    intro Α Λ' v v' T n? cons cons' αs αs' τs τs' vs vs'
-      hv hv' hsub hlen hsubs htyped hcons ih Λ hΛ
+    intro Α Λ' v v' T n cons cons' αs αs' τs τs' vs vs'
+      hv hv' hsub hlen hsubs htyped ih Λ hΛ
     subst v
     subst v'
     exact .adt rfl rfl hsub hlen
@@ -193,7 +193,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
             (Value.tuple (vs'.take k)).loanSet)
           (Finset.union_subset_union
             (Finset.union_subset_union hΛ subset_rfl) subset_rfl))
-      htyped hcons
+      htyped
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial

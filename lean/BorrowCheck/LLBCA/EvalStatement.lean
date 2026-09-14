@@ -232,10 +232,10 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       {branches : List (Nat × Block)},
       s = .match p branches →
       BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π_BC →
-      Place Γ Ω p .immut (.adt T (some c) cons αs₀ τs₀ vs) π →
+      Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π →
       D.HasTypeDecl T T_d →
       branches[l]? = some (c, b_l) →
-      SharedSubtypeVT D Δ Γ (.adt T (some c) cons αs₀ τs₀ vs)
+      SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs)
         (.cons T c αs τs (T_d.fieldTypes c αs τs)) →
       BC.EnvWrite Ω.toBC π_BC
         (.cons T c αs τs (T_d.fieldTypes c αs τs)) «Ω_BC,l» →

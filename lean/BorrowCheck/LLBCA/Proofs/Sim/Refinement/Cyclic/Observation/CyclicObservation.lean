@@ -77,12 +77,12 @@ theorem Value.cyclicSnapshot_constructor
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
-    (hw : (Value.adt T (some c) cons αs τs vs).WellFormed D Δ Γ Α allow)
-    (hb : (Value.adt T (some c) cons αs τs vs).SnapshotBounds D Δ Γ bases)
+    (hw : (Value.adt T c cons αs τs vs).WellFormed D Δ Γ Α allow)
+    (hb : (Value.adt T c cons αs τs vs).SnapshotBounds D Δ Γ bases)
     (hs : BC.SharedSubtype D Δ.toBC Γ
-      (Value.adt T (some c) cons αs τs vs).toBC (.adt T αs' τs')) :
+      (Value.adt T c cons αs τs vs).toBC (.adt T αs' τs')) :
     BC.SharedSubtype D Δ.toBC Γ
-      ((Value.adt T (some c) cons αs τs vs).cyclicSnapshot bases true).toBC
+      ((Value.adt T c cons αs τs vs).cyclicSnapshot bases true).toBC
       (.cons T c αs' τs' (T_d.fieldTypes c αs' τs')) := by
   have hw' := Value.cyclicSnapshot_wellFormed _ true hD hw hb
   have hr := Value.cyclicSnapshot_repr _ true hD hw hb
@@ -127,7 +127,7 @@ private theorem PlaceEval.snapshot_constructor_aux
     (hp : PlaceEval Γ Ω pre v P k out π) :
     ∀ {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
       {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value},
-      out = .adt T (some c) cons αs τs vs →
+      out = .adt T c cons αs τs vs →
       P = [] →
       EnvRead Ω pre v → PathElem.cycle ∈ pre.projs →
       D.HasTypeDecl T T_d →
@@ -144,7 +144,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       subst_vars
       obtain ⟨bases, htable⟩ := hΩ.toWellFormed.snapshot_table
       have hw := Env.wellFormed_read_at hΩ.bindingsWf hr
-      have hb : (Value.adt T (some c) cons αs τs vs).SnapshotBounds D Δ Γ bases := by
+      have hb : (Value.adt T c cons αs τs vs).SnapshotBounds D Δ Γ bases := by
         cases hr with
         | base hlook hread =>
             exact (hΩ.toWellFormed.snapshot_bounds htable hlook).subread hread
@@ -258,7 +258,7 @@ theorem PlaceEval.snapshot_constructor
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
-    (hp : PlaceEval Γ Ω pre v [] k (.adt T (some c) cons αs τs vs) π)
+    (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
     (hr : EnvRead Ω pre v) (hh : PathElem.cycle ∈ pre.projs)
     (hT : D.HasTypeDecl T T_d)
     (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC (.adt T αs' τs')) :

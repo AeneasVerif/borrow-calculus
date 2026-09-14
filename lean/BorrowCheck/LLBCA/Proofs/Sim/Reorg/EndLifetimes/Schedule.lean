@@ -392,7 +392,7 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
 
 private theorem Forgettable.adt_get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n? : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {values : List Value}
     (h : Forgettable D Δ Γ Α inside
@@ -400,7 +400,7 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
     (i : Nat) (hi : i < values.length) :
     Forgettable D Δ Γ Α inside values[i] := by
   cases h with
-  | adt htarget _ _ _ _ _ _ _ hfields =>
+  | adt htarget _ _ _ _ _ _ hfields =>
       injection htarget
       subst_vars
       exact hfields i hi
@@ -1288,16 +1288,16 @@ private def EndableTargetFact
     evidence of the folded ADT down to those same field types. -/
 private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat} {Α : BC.LftSet} {allowDead : Bool}
     (hD : D.WellFormed)
     (hwf : Value.WellFormed D Δ (Γ.killSet Alpha) Α
-      (.adt T n? cons αs τs vs) allowDead)
+      (.adt T n cons αs τs vs) allowDead)
     (hcons : cons = false) (hi : i < vs.length)
     (hsource : BCValueEndableSource D Δ Γ Alpha (.adt T αs τs)) :
     BCValueEndableSource D Δ Γ Alpha vs[i].toBC := by
-  obtain ⟨⟨T_d, hd, _, _, n, _, _, hfields⟩, hwfvs, hwfAdt⟩ := hwf
+  obtain ⟨⟨T_d, hd, _, _, _, hfields⟩, hwfvs, hwfAdt⟩ := hwf
   obtain ⟨hlenf, _, hhas⟩ := hfields _ rfl
   have hiField : i < (T_d.fieldTypes n αs τs).length := by
     rw [← hlenf]; exact hi
@@ -1654,7 +1654,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                   hs index (by simpa using hi)
                 simpa only [List.getElem_map, hget] using
                   hcomponentSource)
-  | @fieldAdt _ _ component T n? consFlag αs τs values index _ Q
+  | @fieldAdt _ _ component T n consFlag αs τs values index _ Q
       hvalue hlookup hP hinner ih =>
       subst hvalue
       have henv' := henv.append
@@ -1669,13 +1669,13 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
       · cases hevidence with
         | endable heq hend =>
             have hendAdt :
-                (Value.adt T n? consFlag αs τs values).Endable
+                (Value.adt T n consFlag αs τs values).Endable
                   D Δ Γ Alpha :=
               heq.symm ▸ hend
             cases consFlag with
             | false =>
                 simp only [Value.Endable] at hendAdt
-                obtain ⟨⟨T_d, hd, _, _, n, hn, _, hfields⟩,
+                obtain ⟨⟨T_d, hd, _, _, _, hfields⟩,
                     _, hwfAdt⟩ := hwf
                 have hfieldData := hfields
                   (T_d.fieldTypes n αs τs) rfl
@@ -1731,15 +1731,13 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
         | source heq hsource =>
             have hsourceAdt :
                 BCValueEndableSource D Δ Γ Alpha
-                  (Value.adt T n? consFlag αs τs values).toBC :=
+                  (Value.adt T n consFlag αs τs values).toBC :=
               heq.symm ▸ hsource
             refine .source rfl ?_
             have hunfold :
-                ∀ (n : Nat),
-                  n? = some n → consFlag = true →
+                consFlag = true →
                   BCValueEndableSource D Δ Γ Alpha component.toBC := by
-              intro n hn hcons
-              subst hn
+              intro hcons
               subst hcons
               simp only [Value.toBC] at hsourceAdt
               have hs :=
@@ -1750,18 +1748,13 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 hs index (by simpa using hi)
               simpa only [List.getElem_map, hget] using
                 hcomponentSource
-            cases n? with
-            | none =>
-                obtain ⟨_, _, _, _, _, hn, _⟩ := hwf.1
-                exact absurd hn (by simp)
-            | some n =>
-                cases consFlag with
-                | false =>
-                    simp only [Value.toBC] at hsourceAdt
-                    simpa only [hget] using
-                      BCValueEndableSource_foldedAdt_field
-                        hinv.wellFormed.declsWf hwf rfl hi hsourceAdt
-                | true => exact hunfold n rfl rfl
+            cases consFlag with
+            | false =>
+                simp only [Value.toBC] at hsourceAdt
+                simpa only [hget] using
+                  BCValueEndableSource_foldedAdt_field
+                    hinv.wellFormed.declsWf hwf rfl hi hsourceAdt
+            | true => exact hunfold rfl
 
 /-- **The endable evidence available at a read of the current frame.**
 

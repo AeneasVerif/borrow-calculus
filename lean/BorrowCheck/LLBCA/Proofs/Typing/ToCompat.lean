@@ -12,15 +12,13 @@ open BorrowCheck.BC (LftCtx)
     `BC.Shape.adt` over the type arguments: `BC.Value.shape` gives a
     constructor application the shape of its ADT, so neither the constructor index
     nor the fields play any role. -/
-private theorem Value.adt_toBC_shape {T : String} {n? : Option Nat} {cons : Bool}
+private theorem Value.adt_toBC_shape {T : String} {n : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value} :
-    (Value.adt T n? cons αs τs vs).toBC.shape
+    (Value.adt T n cons αs τs vs).toBC.shape
       = BC.Shape.adt T (τs.map BC.Value.shape) := by
-  match n?, cons with
-  | some n, true => simp only [Value.toBC, BC.Value.shape]
-  | some n, false => simp only [Value.toBC, BC.Value.shape]
-  | none, false => simp only [Value.toBC, BC.Value.shape]
-  | none, true => simp only [Value.toBC, BC.Value.shape]
+  cases cons with
+  | true => simp only [Value.toBC, BC.Value.shape]
+  | false => simp only [Value.toBC, BC.Value.shape]
 
 /-- Both branches of `Value.toBC` on a mutable loan produce a BC value with the
     shape of the loan's latest future view: `toBC`'s visible-ML case wraps that view
@@ -232,8 +230,8 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : 
     simp only [Value.shrLoan_toBC_shape]
     assumption
   case adt =>
-    intro Α Λ v v' T n? cons cons' αs αs' τs τs' vs vs'
-      hv hv' hsub hlen hsubs ih hcons hcons'
+    intro Α Λ v v' T n cons cons' αs αs' τs τs' vs vs'
+      hv hv' hsub hlen hsubs htyped ih
     subst v
     subst v'
     -- both sides convert to a BC value whose shape is `BC.Shape.adt` over the
@@ -256,34 +254,6 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : 
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
-
-public meta section
-/-- Derives `Value.ConsIndexedDeep` from a well-formedness hypothesis in the context. -/
-macro "consdeep" : tactic => `(tactic| first
-  | assumption
-  | (apply Value.ConsIndexedDeep.toConsIndexed; assumption)
-  | (apply Value.WellFormed.consIndexedDeep; assumption)
-  | (apply Value.WellFormed.consIndexedDeep; simp_all only []; assumption)
-  | (apply Value.WellFormed.consIndexedDeep; tauto))
-
-end
-
-public meta section
-/-- Discharges constructor-index shape facts from well-formedness. -/
-macro "consindexed" : tactic => `(tactic| first
-  | assumption
-  | (apply Value.WellFormed.consIndexed; assumption)
-  | (apply Value.ConsIndexedDeep.toConsIndexed; assumption)
-  | (apply Value.WellFormed.consIndexed
-     first
-       | assumption
-       | (simp_all only []; assumption)
-       | tauto)
-  | (apply Value.ConsIndexedDeep.toConsIndexed
-     apply Value.WellFormed.consIndexedDeep
-     first | assumption | tauto))
-
-end
 
 /-- Ordinary LLBCα subtyping preserves compatibility with BC types. -/
 theorem CompatType.subtype {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Α Αwf : BC.LftSet}
@@ -501,7 +471,7 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       intro hwf
       subst_vars
       exact hcompat.toShape
-  | adt hv hτ hd hcompat hidx hm hfieldTypes hlen hfields ih =>
+  | adt hv hτ hd hcompat hm hfieldTypes hlen hfields ih =>
       intro hwf
       subst_vars
       /- The value converts to a BC value shaped `BC.Shape.adt` over its own type
@@ -645,7 +615,7 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
       intro hwf
       subst_vars
       exact ih hwf.2.2.1
-  | adt hv hτ hd hcompat hidx hm hfieldTypes hlen hfields ih =>
+  | adt hv hτ hd hcompat hm hfieldTypes hlen hfields ih =>
       intro hwf
       subst_vars
       /- The value's own well-formedness gives
@@ -656,9 +626,7 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
   | cons hv hτ hcompat hlen hfields ih =>
       intro hwf
       subst_vars
-      obtain ⟨⟨T_d, hd, _, _, m, hidx, hmlt, hrest⟩, hvs, hwfadt⟩ := hwf
-      injection hidx with hidx
-      subst hidx
+      obtain ⟨⟨T_d, hd, _, _, hmlt, hrest⟩, hvs, hwfadt⟩ := hwf
       obtain ⟨hlenf, hcompatf, _⟩ := hrest _ rfl
       have hwft := (BC.Compat.wellFormed_iff hD hcompat).mp hwfadt
       have hshape := BC.Compat.toShape hcompat

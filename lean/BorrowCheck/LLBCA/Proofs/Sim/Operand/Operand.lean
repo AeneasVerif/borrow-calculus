@@ -898,20 +898,15 @@ private theorem ToBC.frozenDeep
               simp only [Value.toBC, BCValueAllFrozenDeep]
               exact ⟨hfrozen.1, hfrozen.2.1⟩
           | true =>
-              cases index with
-              | none =>
-                  simp only [Value.toBC, BCValueAllFrozenDeep]
-                  exact ⟨hfrozen.1, hfrozen.2.1⟩
-              | some index =>
-                  simp only [Value.toBC, BCValueAllFrozenDeep]
-                  refine ⟨hfrozen.1, hfrozen.2.1, ?_⟩
-                  intro image hmem
-                  obtain ⟨inner, hinnerMem, rfl⟩ := List.mem_map.mp hmem
-                  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hinnerMem
-                  exact ih (sizeOf vs[i]) (by
-                    have hlt := Values.getElem_sizeOf_lt vs i hi
-                    simp only [Value.adt.sizeOf_spec] at hsize
-                    omega) (Values.Frozen.get hfrozen.2.2 i hi) rfl
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              refine ⟨hfrozen.1, hfrozen.2.1, ?_⟩
+              intro image hmem
+              obtain ⟨inner, hinnerMem, rfl⟩ := List.mem_map.mp hmem
+              obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hinnerMem
+              exact ih (sizeOf vs[i]) (by
+                have hlt := Values.getElem_sizeOf_lt vs i hi
+                simp only [Value.adt.sizeOf_spec] at hsize
+                omega) (Values.Frozen.get hfrozen.2.2 i hi) rfl
       | bot inner τ => simp only [Value.toBC, BCValueAllFrozenDeep]
 
 /-- Copying an LLBCα value at its *own* BC type.
@@ -1039,7 +1034,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           intros
           rename_i _ htype
           simp at htype
-      case adt | cons | unindexed =>
+      case adt | cons =>
           intros
           simp only [reduceCtorEq] at *
   | var hτ hτ' hconstraint =>
@@ -1211,7 +1206,7 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           intros
           rename_i hv hresult
           cases hresult
-      case adt | cons | unindexed =>
+      case adt | cons =>
           intros
           simp only [reduceCtorEq] at *
   | @shrBorrow source target α τ hsource htarget =>
@@ -2343,11 +2338,11 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
       have hclosedAdt :
           Env.ClosedCycles
             (Env.consAnon
-              (Value.adt T (some n) true (αs.map Option.some) τargs vals)
+              (Value.adt T n true (αs.map Option.some) τargs vals)
               (Env.consAnonList held cur)) := by
         intro π_l vis ℓ α τ_f τs hread
         exact Env.ClosedCycles.consAnon
-          (w := Value.adt T (some n) true (αs.map Option.some) τargs vals)
+          (w := Value.adt T n true (αs.map Option.some) τargs vals)
           hclosedPrefix.tail_consAnonList
           (Value.ClosedCycles.adt (fun i hi =>
             hclosedPrefix.mem_consAnonList
@@ -2371,7 +2366,7 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
             exact hαsLive a ha)
           hτargsLive
       refine ⟨cur,
-        .adt T (some n) true (αs.map Option.some) τargs vals,
+        .adt T n true (αs.map Option.some) τargs vals,
         ?_, ?_, ?_, ?_, ?_, ?_⟩
       · exact EvalOp.cons rfl rfl hd hn hlenα hlenτ hαsLive hτargsLive
           hτargsWf hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals

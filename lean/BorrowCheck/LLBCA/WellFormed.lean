@@ -113,25 +113,22 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       v.WellFormed D Δ Γ Α true ∧
       BC.Value.WellFormed D Δ.toBC τ
   | .box v => v.WellFormed D Δ Γ Α allowDead
-  | .adt T n? cons αs τs vs =>
+  | .adt T n cons αs τs vs =>
       (∃ T_d, D.HasTypeDecl T T_d ∧
         -- the arguments have the arity declared for `T`
         αs.length = T_d.lifetimes.length ∧
         τs.length = T_d.typeVars.length ∧
-        /- An ADT value always has a constructor (an ADT with no constructor
-           cannot be constructed in the first place). -/
-        (∃ n, n? = some n ∧
-           n < T_d.constructors.length ∧
-           ∀ τf, T_d.fieldTypes n αs τs = τf →
-             vs.length = τf.length ∧
-             -- the field values always have the declared layout
-             (∀ k (hk : k < vs.length) (hk' : k < τf.length),
-               CompatType D vs[k] τf[k]) ∧
-             /- Unless the value is seen as a constructor application in
-                BC, the fields also have the declared type. -/
-             (cons = false →
-               ∀ k (hk : k < vs.length) (hk' : k < τf.length),
-                 HasType D Δ Γ Α vs[k] τf[k]))) ∧
+        n < T_d.constructors.length ∧
+        ∀ τf, T_d.fieldTypes n αs τs = τf →
+          vs.length = τf.length ∧
+          -- the field values always have the declared layout
+          (∀ k (hk : k < vs.length) (hk' : k < τf.length),
+            CompatType D vs[k] τf[k]) ∧
+          /- Unless the value is seen as a constructor application in
+             BC, the fields also have the declared type. -/
+          (cons = false →
+            ∀ k (hk : k < vs.length) (hk' : k < τf.length),
+              HasType D Δ Γ Α vs[k] τf[k])) ∧
       Values.WellFormed D Δ Γ Α vs allowDead ∧
       BC.Value.WellFormed D Δ.toBC (.adt T αs τs)
   | .bot none τ => BC.Value.WellFormed D Δ.toBC τ

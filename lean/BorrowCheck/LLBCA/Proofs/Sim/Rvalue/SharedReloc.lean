@@ -616,7 +616,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
               injection hv with _ hn hc _ _ _
               subst hn
               subst hc
-              exact ⟨rfl, rfl⟩) hup),
+              exact rfl) hup),
         hpeel.realizesPath
           (Value.RealizesPath.step (by simp) rfl
             (by simp [Value.childAt, BC.PathElem.toLLBCA,
@@ -1004,16 +1004,13 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
                 simp [List.getElem_set_ne (fun h => hji h.symm)]))
       | _ => simp_all
 
-  | @fieldAdt _ _ _ component target T n? consFlag αs τs vs
+  | @fieldAdt _ _ _ component target T n consFlag αs τs vs
       index _ _ hroot hlookup hPi hout hwriteInner ih =>
       subst hroot
       subst hout
-      -- The side condition rules out a *folded* ADT here, so the `HasType`
-      -- clause of `Subtype-Adt` (which would demand that the freshly inserted
-      -- shared loan still have the declared field type, and is false) is
-      -- vacuous, and the `cons' = true` clause is supplied by the constructor
-      -- index the side condition also records.
-      obtain ⟨hcons, hn?⟩ : consFlag = true ∧ n?.isSome := by
+      /- The side condition rules out a folded ADT, making Subtype-Adt's
+         folded-field HasType clause vacuous for the inserted shared loan. -/
+      have hcons : consFlag = true := by
         subst hPi
         exact hpath.adt_cons
       subst hcons
@@ -1050,7 +1047,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
                 rwa [hget] at hcomp)
               rfl
           refine Subtype.adt rfl rfl (.refl rfl) (by simp)
-            (fun j hj => ?_) (by simp) (fun _ => hn?)
+            (fun j hj => ?_) (by simp)
           by_cases hji : j = index
           · subst j
             have hother :

@@ -80,8 +80,8 @@ theorem CurrentViewSpine.write_wellFormed
           rw [heq] at hs hfield
           have hchild := ih hs hfield rfl
           have hrel := CurrentViews.of_write hs hc hw
-          obtain ⟨⟨T_d, hT, hαs, hτs, c, hn, hbound, hfields⟩, hvals, hhead⟩ := hsrc
-          refine ⟨⟨T_d, hT, hαs, hτs, c, hn, hbound, ?_⟩,
+          obtain ⟨⟨T_d, hT, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
+          refine ⟨⟨T_d, hT, hαs, hτs, hbound, ?_⟩,
             Values.WellFormed.set hvals hi hchild, hhead⟩
           intro τf hf
           obtain ⟨hlen, hcomp, htyped⟩ := hfields τf hf

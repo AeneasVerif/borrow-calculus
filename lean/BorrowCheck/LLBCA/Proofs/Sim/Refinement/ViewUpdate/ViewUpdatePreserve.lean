@@ -235,14 +235,11 @@ theorem Write.subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases cons with
       | false => exact .refl (by simp only [Value.toBC])
       | true =>
-          cases n with
-          | none => exact .refl (by simp only [Value.toBC])
-          | some c =>
-              simp only [Value.toBC]
-              refine .cons rfl rfl (.refl rfl) (by simp) ?_
-              intro j hj
-              simpa only [List.getElem_map] using
-                toBC_set_subtypes hget hb j (by simpa using hj)
+          simp only [Value.toBC]
+          refine .cons rfl rfl (.refl rfl) (by simp) ?_
+          intro j hj
+          simpa only [List.getElem_map] using
+            toBC_set_subtypes hget hb j (by simpa using hj)
 
 private theorem Read.loanSet_subset {v w : Value} {P : PathElems} (h : Read v P w) :
     w.loanSet ⊆ v.loanSet := by
@@ -451,12 +448,10 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hb := hw.subtype_back hr.toRead hback Γ Α
           have hvalid' : (Value.tuple vs).loanSet ⊆ Λ := by
             simpa only [Value.loanSet, Value.loans] using hvalid
-          obtain ⟨T_d, hT, hαs, hτs, c, hc, hcBound, hfields⟩ := hwf.1
+          obtain ⟨T_d, hT, hαs, hτs, hcBound, hfields⟩ := hwf.1
           refine .adt rfl rfl (.refl rfl) (by simp)
-            (subtype_set_fields hget hvalid' hs) ?_ ?_
-          · intro c' hcons hc'
-            have hcc : c = c' := Option.some.inj (hc.symm.trans hc')
-            subst c'
+            (subtype_set_fields hget hvalid' hs) ?_
+          · intro hcons
             refine ⟨T_d, hT, hcBound, ?_⟩
             intro τf hτf j hj hj'
             obtain ⟨hlen, hcompat, htypes⟩ := hfields τf hτf
@@ -467,8 +462,6 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               rw [hvalue] at htype
               exact BC.Subtype.trans hb htype
             · simpa only [HasType, List.getElem_set, if_neg (Ne.symm hji)] using htype
-          · intro hcons
-            simp only [hc, Option.isSome_some]
       | base | var | derefBox | derefMutBorrow | deadMutBorrow | deadShrBorrow
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | bot | shrLoan
       | fieldTuple => grind

@@ -217,7 +217,7 @@ private theorem Value.EndLifetimes.childAt
       | loan => simp [Value.childAt] at hchild
       | field i => simp [Value.childAt] at hchild
   | adt hsource htarget hlenτ' hτ' hlenυ hυ =>
-      rename_i T n? cns βs τs' ρs' υs υs'
+      rename_i T n cns βs τs' ρs' υs υs'
       subst_vars
       cases e with
       | cycle => simp [Value.childAt] at hchild
@@ -1180,8 +1180,8 @@ private theorem Value.EndLifetimes.toBC
       rename_i T n? cns βs τs' ρs' υs υs'
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
-      match n?, cns with
-      | some n, true =>
+      cases cns with
+      | true =>
           simp only [Value.toBC]
           refine BC.Value.EndLifetimes.cons rfl rfl (by simpa) ?_
             (by simpa) (fun k hk => ?_)
@@ -1190,17 +1190,9 @@ private theorem Value.EndLifetimes.toBC
           · have hkSource : k < υs.length := by simpa using hk
             simpa only [List.getElem_map] using
               ihυ k hkSource (hnone _ (List.getElem_mem hkSource))
-      | some n, false =>
+      | false =>
           simp only [Value.toBC]
           exact BC.Value.EndLifetimes.adt rfl rfl hlenτ' hτ'
-      | none, cns =>
-          cases cns with
-          | false =>
-              simpa only [Value.toBC] using
-                BC.Value.EndLifetimes.adt rfl rfl hlenτ' hτ'
-          | true =>
-              simpa only [Value.toBC] using
-                BC.Value.EndLifetimes.adt rfl rfl hlenτ' hτ'
 
 private theorem Env.AllValidLifetimes.endLifetimes
     {Γ Γ' Ξ : BC.LftCtx}
@@ -1911,9 +1903,9 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
       simp only [Value.noLifetimeFor] at hnone
       simp only [Value.BCWellFormed] at hwf
       cases hforget with
-      | adt hv hd hlenα hlenτ hidx hm hlenvs hcons hfields =>
+      | adt hv hd hlenα hlenτ hm hlenvs hcons hfields =>
           cases hv
-          refine .adt rfl hd ?_ (hlenτ.trans hlenτ') hidx hm ?_ ?_ ?_
+          refine .adt rfl hd ?_ (hlenτ.trans hlenτ') hm ?_ ?_ ?_
           · simpa only [BC.endLftArgs, List.length_map] using hlenα
           · rw [← hlenυ]; exact hlenvs
           · intro hcns
@@ -2296,12 +2288,12 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           BC.Compat.ofShape hcurrentWf.toBC hwfτ' hshape
         exact ⟨hforget, hcompat, hcurrentWf, hwfτ'⟩
 
-    | @adt v v' T n? cons βs τs' ρs' υs υs'
+    | @adt v v' T nn cons βs τs' ρs' υs υs'
         hsource htarget hlenτ' hends' hlenυ hendυ ih =>
         /- `End-Adt` preserves arities and transports declared field types:
            instantiating the declared fields commutes with normalization. -/
         subst_vars
-        obtain ⟨⟨T_d, hd, hlenβ, hlenτs', nn, hnn, hnnlt, hmatch⟩,
+        obtain ⟨⟨T_d, hd, hlenβ, hlenτs', hnnlt, hmatch⟩,
           hwfυs, hwfAdtβ⟩ := hwf
         simp only [Value.noLifetimeFor] at hnone
         have hendAdtβ :
@@ -2316,7 +2308,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
               (hnone υs[k] (List.getElem_mem hk'))
         refine ⟨⟨T_d, hd, by simpa only [BC.endLftArgs, List.length_map] using hlenβ,
           by omega,
-          nn, hnn, hnnlt, ?_⟩, hfieldsWf,
+          hnnlt, ?_⟩, hfieldsWf,
           (hendAdtβ.wellFormed_iff hD).mp hwfAdtβ⟩
         · rintro τf' rfl
           have hendβs := List.Forall₂.of_get hlenτ' hends'

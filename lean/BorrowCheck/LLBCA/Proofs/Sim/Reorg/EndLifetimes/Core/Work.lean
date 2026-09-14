@@ -162,24 +162,18 @@ private theorem ToBC.sizeOf_le_transportWork
               simp only [Value.toBC, Value.transportWork, BC.Value.adt.sizeOf_spec]
               omega
           | true =>
-              cases index with
-              | none =>
-                  simp only [Value.toBC, Value.transportWork, BC.Value.adt.sizeOf_spec]
-                  omega
-              | some index =>
-                  have hfields : sizeOf (BC.Value.tuple (vs.map Value.toBC)) ≤
-                      (Value.tuple vs).transportWork := by
-                    apply tuple_size_le_transportWork (by simp)
-                    intro i hi
-                    rw [List.getElem_map]
-                    exact ih (sizeOf vs[i]) (by
-                      have hlt := Values.getElem_sizeOf_lt vs i hi
-                      simp only [Value.adt.sizeOf_spec] at hsize
-                      omega) rfl
-                  simp only [Value.transportWork, BC.Value.tuple.sizeOf_spec] at hfields
-                  simp only [Value.toBC, Value.transportWork, BC.Value.cons.sizeOf_spec,
-                    Option.some.sizeOf_spec]
-                  omega
+              have hfields : sizeOf (BC.Value.tuple (vs.map Value.toBC)) ≤
+                  (Value.tuple vs).transportWork := by
+                apply tuple_size_le_transportWork (by simp)
+                intro i hi
+                rw [List.getElem_map]
+                exact ih (sizeOf vs[i]) (by
+                  have hlt := Values.getElem_sizeOf_lt vs i hi
+                  simp only [Value.adt.sizeOf_spec] at hsize
+                  omega) rfl
+              simp only [Value.transportWork, BC.Value.tuple.sizeOf_spec] at hfields
+              simp only [Value.toBC, Value.transportWork, BC.Value.cons.sizeOf_spec]
+              omega
       | bot inner τ =>
           cases inner with
           | none => simp [Value.toBC, Value.transportWork, BC.Value.bot.sizeOf_spec]

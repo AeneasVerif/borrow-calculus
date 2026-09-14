@@ -257,7 +257,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
               injection hv with _ hn hc _ _ _
               subst hn
               subst hc
-              exact ⟨rfl, rfl⟩) hup,
+              exact rfl) hup,
           .fieldAdt rfl (List.getElem?_eq_getElem hiVs) rfl hrd⟩
         simpa [List.append_assoc] using
           PlaceEval.fieldAdt (Ω := Ω) (π := pre) rfl

@@ -383,12 +383,11 @@ private theorem Value.EndLifetimes.toBCAux
       simp only [Value.toBC]
       exact .bot rfl rfl hc
   | adt hsource htarget hlenτ hendsτ hlenυ hendsυ ih =>
-      rename_i T n? cons αs τs ρs υs υs'
+      rename_i T n cons αs τs ρs υs υs'
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
-      match hn : n?, hc : cons with
-      | some n, true =>
-          subst hn; subst hc
+      cases cons with
+      | true =>
           simp only [Value.toBC]
           exact .cons rfl rfl hlenτ hendsτ (by simpa using hlenυ)
             (fun k hk => by
@@ -396,13 +395,8 @@ private theorem Value.EndLifetimes.toBCAux
               have hcomp := ih k hk
                 (Values.noLifetimeFor_get hnone k hk)
               simpa only [List.getElem_map] using hcomp)
-      | some n, false =>
-          subst hn; subst hc
+      | false =>
           simp only [Value.toBC]
-          exact .adt rfl rfl hlenτ hendsτ
-      | none, _ =>
-          subst hn
-          simp only [Value.toBC_adt_none]
           exact .adt rfl rfl hlenτ hendsτ
 
 private theorem List.EndLifetimes.liftLatest
@@ -759,7 +753,7 @@ private theorem Value.EndLifetimes.existsToBC
             exact ⟨.bot (some w) τ'₀,
               .botSome rfl rfl hw hcompat,
               by simp [Value.toBC]⟩
-    | adt T n? cons αs τs vs =>
+    | adt T m cons αs τs vs =>
         simp only [Value.noLifetimeFor] at hnone
         have hsmall : ∀ w ∈ vs, sizeOf w < n := by
           intro w hw
@@ -767,10 +761,8 @@ private theorem Value.EndLifetimes.existsToBC
           have hlt := Values.getElem_sizeOf_lt vs i hi
           simp only [Value.adt.sizeOf_spec] at hsize
           omega
-        cases n? with
-        | some m =>
-          cases cons with
-          | true =>
+        cases cons with
+        | true =>
             simp only [Value.toBC] at hend
             obtain ⟨τe, υe, hout, hlenτ, hlenυ, hendsτ, hendsυ⟩ :=
               BC.Value.EndLifetimes.cons_inv hend
@@ -780,39 +772,25 @@ private theorem Value.EndLifetimes.existsToBC
                 (fun i hi hi' => by
                   have := hendsυ i (by simpa using hi)
                   simpa only [List.getElem_map] using this)
-            exact ⟨.adt T (some m) true
+            exact ⟨.adt T m true
               (BC.endLftArgs Ξ αs) τe zs,
               .adt rfl rfl hlenτ hendsτ hzslen
                 (fun k hk => hzs k hk (by omega)),
               by simp [Value.toBC, hzseq]⟩
-          | false =>
+        | false =>
             simp only [Value.toBC] at hend
             obtain ⟨τe, hout, hlenτ, hendsτ⟩ :=
               BC.Value.EndLifetimes.adt_inv hend
             subst hout
             obtain ⟨zs, hzs⟩ :=
               Values.EndLifetimes.existsList Ξ vs
-            exact ⟨.adt T (some m) false
+            exact ⟨.adt T m false
               (BC.endLftArgs Ξ αs) τe zs,
               .adt rfl rfl hlenτ hendsτ hzs.length_eq (fun k hk => by
                   have hk' : k < zs.length := by
                     rw [← hzs.length_eq]; exact hk
                   simpa only [List.get_eq_getElem] using hzs.get hk hk'),
               by simp [Value.toBC]⟩
-        | none =>
-            simp only [Value.toBC_adt_none] at hend
-            obtain ⟨τe, hout, hlenτ, hendsτ⟩ :=
-              BC.Value.EndLifetimes.adt_inv hend
-            subst hout
-            obtain ⟨zs, hzs⟩ :=
-              Values.EndLifetimes.existsList Ξ vs
-            exact ⟨.adt T none cons
-              (BC.endLftArgs Ξ αs) τe zs,
-              .adt rfl rfl hlenτ hendsτ hzs.length_eq (fun k hk => by
-                  have hk' : k < zs.length := by
-                    rw [← hzs.length_eq]; exact hk
-                  simpa only [List.get_eq_getElem] using hzs.get hk hk'),
-              by simp only [Value.toBC_adt_none]⟩
 
 private theorem Value.endLifetimes_lift
     (Ξ : BC.LftCtx) :

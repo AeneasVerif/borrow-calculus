@@ -173,10 +173,10 @@ theorem Value.cyclicSnapshot_frozen_forgettable
       rw [Value.cyclicSnapshot] at hw ⊢
       exact .box rfl (Value.cyclicSnapshot_frozen_forgettable hidden hD hv hw
         (hb.subread (Read.derefBox rfl rfl (.base rfl rfl))) hfr hf)
-  | @adt Α_f inside v T T_d n m cons αs τs vs heq hT hα hτ hn hc hlen hfold hf =>
+  | @adt Α_f inside v T T_d n cons αs τs vs heq hT hα hτ hc hlen hfold hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
-      refine .adt rfl hT hα hτ hn hc
+      refine .adt rfl hT hα hτ hc
         (by simpa only [Values.cyclicSnapshot_length] using hlen) ?_ ?_
       · intro hfalse
         exact hfold (Bool.or_eq_false_iff.mp hfalse).1
@@ -331,8 +331,8 @@ theorem Value.cyclicSnapshot_wellFormed
         exact cs[i].cyclicSnapshot_wellFormed hidden hD (Values.WellFormed.get hcs i hi)
           (hb.subread
             (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-      obtain ⟨T_d, hT, hα, hτ, c, hn, hc, hfields⟩ := hdecl
-      refine ⟨⟨T_d, hT, hα, hτ, c, hn, hc, ?_⟩,
+      obtain ⟨T_d, hT, hα, hτ, hc, hfields⟩ := hdecl
+      refine ⟨⟨T_d, hT, hα, hτ, hc, ?_⟩,
         Values.snapshot_wellFormed cs hnew, hhead⟩
       intro τf heq
       obtain ⟨hlen, hcomp, htyped⟩ := hfields τf heq

@@ -284,8 +284,8 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
     ∃ (c : Nat) (cons : Bool) (αs₀ : List (Option Lifetime))
       (τs₀ : List BC.Value) (vs : List Value) (π_v : Path),
       c < T_d.constructors.length ∧
-      PlaceEval Γ Ω pre root P k (.adt T (some c) cons αs₀ τs₀ vs) π_v ∧
-      SharedSubtypeVT D Δ Γ (.adt T (some c) cons αs₀ τs₀ vs)
+      PlaceEval Γ Ω pre root P k (.adt T c cons αs₀ τs₀ vs) π_v ∧
+      SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs)
         (.cons T c αs τs (T_d.fieldTypes c αs τs)) := by
   intro m
   induction m using Nat.strong_induction_on with
@@ -293,14 +293,14 @@ theorem PlaceEval.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
   intro Γ Ω V pre ρ root P k v π T T_d αs τs hwf hacyc hVsub hVcard hT hcap hroot hpl hrel hal hzr
   generalize htarget : BC.Value.adt T αs τs = target at hrel
   induction hrel generalizing pre ρ root P k π with
-  | adt hv hτ hT' hcompat hidx hm' hfields hlen htyping ih =>
+  | adt hv hτ hT' hcompat hm' hfields hlen htyping ih =>
       subst hv
       injection (htarget.trans hτ) with hTT hα hτs
       subst hTT
       cases hα
       cases hτs
       obtain rfl := BC.DeclCtx.HasTypeDecl.unique hT' hT
-      refine ⟨_, _, _, _, _, π, hm', hidx ▸ hpl,
+      refine ⟨_, _, _, _, _, π, hm', hpl,
         .cons rfl rfl hcompat ?_ ?_⟩
       · simpa [hfields] using hlen
       · intro k hk
@@ -431,8 +431,8 @@ private theorem Place.normalize_adt_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ (c : Nat) (cons : Bool) (αs₀ : List (Option Lifetime))
       (τs₀ : List BC.Value) (vs : List Value) (π_v : Path),
       c < T_d.constructors.length ∧
-      Place Γ Ω p .immut (.adt T (some c) cons αs₀ τs₀ vs) π_v ∧
-      SharedSubtypeVT D Δ Γ (.adt T (some c) cons αs₀ τs₀ vs)
+      Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v ∧
+      SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs)
         (.cons T c αs τs (T_d.fieldTypes c αs τs)) := by
   cases hpl with
   | @base i root hfind hlook hpe =>
@@ -455,7 +455,7 @@ theorem Env.WellFormedAndLive.shared_borrow_constructor_link
     (hT : D.HasTypeDecl T T_d)
     (hread : EnvRead Ω π_b (.shrBorrow ℓ P_b α₀ (.adt T αs τs) α σ))
     (hselected : PlaceEval Γ Ω pre (.shrBorrow ℓ P_b α₀ (.adt T αs τs) α σ)
-      [.deref] .immut (.adt T (some c) cons αs_a τs_a vs) π) :
+      [.deref] .immut (.adt T c cons αs_a τs_a vs) π) :
     (Value.shrBorrow ℓ P_b α₀
       (.cons T c αs τs (T_d.fieldTypes c αs τs)) α σ).SharedBorrowLinked D Δ Γ Ω := by
   obtain ⟨π_l, π₀, vis, β, v_l, v₀, hloan, hle, hpe, hview⟩ := hwf.sbToSl hread
@@ -467,7 +467,7 @@ theorem Env.WellFormedAndLive.shared_borrow_constructor_link
       hroot hview (hwf.allLive_of_envRead hr₀) Env.ZeroReach.empty
   have houter : PlaceEval Γ Ω pre
       (.shrBorrow ℓ P_b α₀ (.adt T αs τs) α σ) [.deref] .immut
-      (.adt T (some c') cons' αs' τs' vs') π' :=
+      (.adt T c' cons' αs' τs' vs') π' :=
     .derefShrBorrow rfl hloan (by simp) (Or.inl rfl) hpe'.deref_to_immut
   obtain ⟨heq, -⟩ := houter.adt_agree hwf.toWellFormed hselected
   cases heq
@@ -495,7 +495,7 @@ theorem shared_root_constructor_refines
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hselected : PlaceEval Γ Ω pre
       (.shrBorrow ℓ P_b α₀ (.adt T αs₀ τs₀) α (.adt T αs τs))
-      [.deref] .immut (.adt T (some c) cons αs_a τs_a vs) π) :
+      [.deref] .immut (.adt T c cons αs_a τs_a vs) π) :
     let out := Ω.update i (.shrBorrow ℓ P_b α₀
       (.cons T c αs₀ τs₀ (T_d.fieldTypes c αs₀ τs₀)) α
       (.cons T c αs τs (T_d.fieldTypes c αs τs)))
@@ -570,7 +570,7 @@ theorem matchPlace_adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     ∃ (c : Nat) (cons : Bool) (αs₀ : List (Option Lifetime))
       (τs₀ : List BC.Value) (vs : List Value) (π_v : Path),
       c < T_d.constructors.length ∧
-      Place Γ Ω p .immut (.adt T (some c) cons αs₀ τs₀ vs) π_v := by
+      Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v := by
   obtain ⟨⟨hwf, -, -⟩, -⟩ := hinv
   rw [Env.consAnonList_nil] at hwf
   obtain ⟨v, π_v, ρ', hpl, hrel, hread, hal⟩ := access_shared hwf hacyc hacc
@@ -592,8 +592,8 @@ theorem matchPlace_constructor_view {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (hacyc : Ω.BorrowDepAcyclic)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d)
-    (hpl : Place Γ Ω p .immut (.adt T (some c) cons αs₀ τs₀ vs) π_v) :
-    SharedSubtypeVT D Δ Γ (.adt T (some c) cons αs₀ τs₀ vs)
+    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v) :
+    SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs)
       (.cons T c αs τs (T_d.fieldTypes c αs τs)) := by
   obtain ⟨⟨hwf, -, -⟩, -⟩ := hinv
   rw [Env.consAnonList_nil] at hwf
@@ -975,7 +975,7 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           (fun hp => .fieldAdt rfl (List.getElem?_eq_getElem hf) rfl hp)
           (fun R => by simp only [Value.alphaAt, List.getElem?_eq_getElem hf])
           (fun w' huv htow =>
-            ⟨.adt T_c (some n_c) true αs_c τs_c (vs.set f w'),
+            ⟨.adt T_c n_c true αs_c τs_c (vs.set f w'),
               .fieldAdt rfl rfl (List.getElem?_eq_getElem hf) huv rfl,
               (by
                 simp only [Value.toBC]
@@ -1182,11 +1182,11 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hD : D.WellFormed) (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d)
-    (hpl : Place Γ Ω p .immut (.adt T (some c) cons αs₀ τs₀ vs) π_v)
+    (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v)
     (hwr : BC.EnvWrite Ω.toBC π
       (.cons T c αs τs (T_d.fieldTypes c αs τs)) Ω_c) :
     PhysicalViewUpdatePlaceResult D Δ Γ Ω p
-      (.adt T (some c) cons αs₀ τs₀ vs) (.adt T αs τs)
+      (.adt T c cons αs₀ τs₀ vs) (.adt T αs τs)
       (.cons T c αs τs (T_d.fieldTypes c αs τs)) Ω_c ∨
     SharedViewUpdatePlaceOutcome D Δ Γ Ω p (.adt T αs τs)
       (.cons T c αs τs (T_d.fieldTypes c αs τs)) Ω_c := by
@@ -1239,11 +1239,6 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         intros
         rename_i hτ
         cases hτ
-    case unindexed =>
-        intro T' αs' τs' vs' hv hτ
-        subst w
-        obtain ⟨_, _, _, _, _, hindex, _⟩ := hwf.1
-        cases hindex
   · exact Or.inr hshared
 
 /-- A completed physical branch is a checked refinement preserving the full

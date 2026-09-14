@@ -193,7 +193,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
                 hendj)
       | _ => simp only [reduceCtorEq] at *
 
-  | @fieldAdt _ _ _ component target T n? consFlag αs τs vs index _ Pi
+  | @fieldAdt _ _ _ component target T n consFlag αs τs vs index _ Pi
       hv hlookup hP hout hinner ih =>
       subst_vars
       obtain ⟨old₀, hread₀⟩ := hinner.read_source
@@ -201,11 +201,10 @@ theorem BC.Value.EndLifetimes.write_left_llbca
         hread.det (.fieldAdt rfl hlookup rfl hread₀)
       subst old
       have hunfolded :
-          ∀ (n : Nat), n? = some n → consFlag = true →
-            (Value.adt T n? consFlag αs τs
+          consFlag = true →
+            (Value.adt T n consFlag αs τs
               (vs.set index target)).toBC.EndLifetimes D Γ τ' := by
-        intro n hn hcons
-        subst hn
+        intro hcons
         subst hcons
         simp only [Value.toBC] at hend ⊢
         cases hend with
@@ -232,14 +231,9 @@ theorem BC.Value.EndLifetimes.write_left_llbca
                     List.getElem_set_ne (fun h => hji h.symm)] using
                     hendj)
         | _ => simp only [reduceCtorEq] at *
-      cases n? with
-      | none =>
-          -- a folded ADT converts to `T⟨βs, τs'⟩`, which the write leaves alone
-          simpa only [Value.toBC_adt_none] using hend
-      | some n =>
-          cases consFlag with
-          | false => simpa only [Value.toBC] using hend
-          | true => exact hunfolded n rfl rfl
+      cases consFlag with
+      | false => simpa only [Value.toBC] using hend
+      | true => exact hunfolded rfl
 
 private theorem bindingsToBC_endLifetimes_set_left
     {Γ : BC.LftCtx} :

@@ -279,22 +279,18 @@ private theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       | cons hsource _ _ _ _ _ => cases hsource
       | bot hsource _ => cases hsource
   | adt hsource hout hlenτ hendsτ hlenυ hendsυ ih =>
-      rename_i T n? cons αs τs ρs υs υs'
+      rename_i T n cons αs τs ρs υs υs'
       subst_vars
-      -- `Value.toBC` splits on `n?` and `cons`; both branches keep the
-      -- lifetime/type arguments, which `EndLifetimes` rewrites identically on
-      -- the source and on the ended value.
-      -- `End-Bottom` may change a bottom's annotation, so the two endings of
-      -- the type arguments need not be equal; they are related by subtyping
+      /- `Value.toBC` splits on `cons`; both branches keep the lifetime/type
+         arguments, which ending rewrites identically on the source and result.
+         End-Bottom may change an annotation, so the two type-argument endings
+         need not be equal; they are related by subtyping. -/
       have hwfAdt : BC.Value.WellFormed D Δ.toBC (BC.Value.adt T αs τs) := by
-        cases n? with
-        | none => simpa only [Value.toBC_adt_none] using hwf
-        | some n =>
-            cases cons with
-            | false => simpa only [Value.toBC] using hwf
-            | true =>
-                exact BC.Value.WellFormed.ofCons
-                  (by simpa only [Value.toBC] using hwf)
+        cases cons with
+        | false => simpa only [Value.toBC] using hwf
+        | true =>
+            exact BC.Value.WellFormed.ofCons
+              (by simpa only [Value.toBC] using hwf)
       have hlist : ∀ (σs : List BC.Value) (hlenσ : τs.length = σs.length),
           (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Ξ τs[j] σs[j]) →
           BC.Subtype D Δ.toBC Ξ ∅
@@ -302,9 +298,8 @@ private theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
             (.adt T (BC.endLftArgs Ξ αs) σs) := fun σs hlenσ hendsσ =>
         ((BC.Value.EndLifetimes.adt rfl rfl hlenτ hendsτ).related hD hwfAdt
           (BC.Value.EndLifetimes.adt rfl rfl hlenσ hendsσ)).1
-      match hn : n?, hc : cons with
-      | some n, true =>
-          subst hn; subst hc
+      cases cons with
+      | true =>
           simp only [Value.toBC] at hbc
           cases hbc with
           | cons hsourceBC houtBC hlenBC hendsBC hlenυBC hendsυBC =>
@@ -327,23 +322,13 @@ private theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
                     (List.mem_map.mpr
                       ⟨υs[k], List.getElem_mem hkυ, rfl⟩)) hb
           | _ => simp only [reduceCtorEq] at *
-      | some n, false =>
-          subst hn; subst hc
+      | false =>
           simp only [Value.toBC] at hbc
           cases hbc with
           | adt hsourceBC houtBC hlenBC hendsBC =>
               injection hsourceBC with hT hα hτ
               subst_vars
               simpa only [Value.toBC] using hlist _ hlenBC hendsBC
-          | _ => simp only [reduceCtorEq] at *
-      | none, _ =>
-          subst hn
-          simp only [Value.toBC_adt_none] at hbc
-          cases hbc with
-          | adt hsourceBC houtBC hlenBC hendsBC =>
-              injection hsourceBC with hT hα hτ
-              subst_vars
-              simpa only [Value.toBC_adt_none] using hlist _ hlenBC hendsBC
           | _ => simp only [reduceCtorEq] at *
   | botNone hsource hout hc =>
       subst_vars

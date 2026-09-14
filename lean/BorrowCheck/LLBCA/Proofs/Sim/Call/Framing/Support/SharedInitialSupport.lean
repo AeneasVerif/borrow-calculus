@@ -17,7 +17,7 @@ theorem prepare_constructor_initial_supported
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hread : EnvRead Ω π_b (.shrBorrow ℓ P_b α₀ (.adt T αs τs) α σ))
     (hselected : PlaceEval Γ Ω pre (.shrBorrow ℓ P_b α₀ (.adt T αs τs) α σ)
-      [.deref] .immut (.adt T (some c) cons αs_a τs_a vs) π) :
+      [.deref] .immut (.adt T c cons αs_a τs_a vs) π) :
     ∃ Ω', SupportedInitialPreparation D Δ Γ Ω Ω' ∧
       EnvRead Ω' π_b (.shrBorrow ℓ P_b α₀
         (.cons T c αs τs (T_d.fieldTypes c αs τs)) α σ) ∧

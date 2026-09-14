@@ -10,9 +10,7 @@ public import BorrowCheck.DocGen.Attr
 
 namespace BorrowCheck.LLBCA
 
-/-- Total conversion of an LLBC^α value to its BC type.
-    A constructor flag without an index yields the folded ADT. This case is
-    excluded by value well-formedness, not by the conversion function. -/
+/-- Total conversion of an LLBC^α value to its BC type. -/
 @[equations "Conversion from LLBCα values to BC types",
   typst "tobc" [false] false]
 def Value.toBC : Value → BC.Value
@@ -33,10 +31,9 @@ def Value.toBC : Value → BC.Value
   | .shrBorrow _ _ _ _ α τ => .shrBorrow α τ
   | .deadShrBorrow α τ _ => .shrBorrow α τ
   | .box v => .box v.toBC
-  | .adt Τ (some n) true αs τs vs =>
+  | .adt Τ n true αs τs vs =>
       .cons Τ n αs τs (vs.map Value.toBC)
   | .adt Τ _ false αs τs _ => .adt Τ αs τs
-  | .adt Τ none true αs τs _ => .adt Τ αs τs
   | .bot _ τ => .bot τ
 
 /-- Convert a binding list: anonymous bindings are discarded and named values are converted. -/

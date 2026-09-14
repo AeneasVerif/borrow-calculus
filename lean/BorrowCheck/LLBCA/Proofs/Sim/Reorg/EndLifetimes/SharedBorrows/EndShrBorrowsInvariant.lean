@@ -490,9 +490,9 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
               (vs.map (Value.endHardShrBorrows Ξ))).WellFormed
               D Δ Γ Α allowDead := by
           obtain ⟨⟨T_d, hd, hlenα, hlenτ,
-            nn, hnn, hnnlt, hctor⟩, _, hwfa⟩ := hwf
+            hnnlt, hctor⟩, _, hwfa⟩ := hwf
           simp only [Value.WellFormed]
-          refine ⟨⟨T_d, hd, hlenα, hlenτ, nn, hnn, hnnlt, ?_⟩,
+          refine ⟨⟨T_d, hd, hlenα, hlenτ, hnnlt, ?_⟩,
             hfieldsWf, hwfa⟩
           · intro τf hτf
             obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
@@ -535,23 +535,18 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
         }
         -- `toBC`'s folded-ADT case ignores the fields, so only the constructor-application
         -- conversion has anything to compare.
-        cases n? with
-        | none =>
+        cases cons with
+        | false =>
             exact .refl (by
-              simp [Value.endHardShrBorrows])
-        | some n =>
-            cases cons with
-            | false =>
-                exact .refl (by
-                  simp [Value.endHardShrBorrows, Value.toBC])
-            | true =>
-                simp only [Value.endHardShrBorrows,
-                  Values.endHardShrBorrows_eq_map, Value.toBC]
-                exact .cons rfl rfl (.refl rfl) (by simp)
-                  (fun k hk => by
-                    have hkSource : k < vs.length := by simpa using hk
-                    simpa only [List.getElem_map] using
-                      (hresults k hkSource).subtypeBack)
+              simp [Value.endHardShrBorrows, Value.toBC])
+        | true =>
+            simp only [Value.endHardShrBorrows,
+              Values.endHardShrBorrows_eq_map, Value.toBC]
+            exact .cons rfl rfl (.refl rfl) (by simp)
+              (fun k hk => by
+                have hkSource : k < vs.length := by simpa using hk
+                simpa only [List.getElem_map] using
+                  (hresults k hkSource).subtypeBack)
 
 end BorrowCheck.LLBCA
 

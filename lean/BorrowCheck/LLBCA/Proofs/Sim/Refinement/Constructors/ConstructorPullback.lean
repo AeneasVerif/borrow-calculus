@@ -563,11 +563,11 @@ private theorem SharedSubtypeVT.constructor_source
         (∃ ℓ α promise current child, v = .cyclicMutBorrow ℓ α promise current child)
     | .shrBorrow (some _) _ =>
         ∃ ℓ P α₀ initial α current, v = .shrBorrow ℓ P α₀ initial α current
-    | .cons T c _ _ _ => ∃ cons αs τs fields, v = .adt T (some c) cons αs τs fields
+    | .cons T c _ _ _ => ∃ cons αs τs fields, v = .adt T c cons αs τs fields
     | _ => True := by
   cases h with
   | lit hv ht => simp only [BC.Literal.Val.toType] at ht; cases ht; trivial
-  | var hv ht hx | adt hv ht hd hc hn hi hf hlen hs
+  | var hv ht hx | adt hv ht hd hc hi hf hlen hs
   | fakeMutLoan hv ht hle hs | shrLoan hv ht hs | botBot hv ht hc
   | bot ht hc | mutLoanRight ht hs | shrLoanRight ht hs =>
       cases ht
@@ -699,9 +699,9 @@ private theorem SharedSubtypeVT.lift_cons_pullback
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {T : String} {c : Nat} {cons : Bool} {αv αs βs : List (Option Lifetime)}
     {τv τs υs initialFields targetFields : List BC.Value} {values : List Value}
-    (hold : SharedSubtypeVT D Δ Γ (.adt T (some c) cons αv τv values)
+    (hold : SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values)
       (.cons T c αs τs initialFields))
-    (hnew : SharedSubtypeVT D Δ Γ (.adt T (some c) cons αv τv values)
+    (hnew : SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values)
       (.cons T c βs υs targetFields))
     (hheader : BC.SharedSubtype D Δ.toBC Γ (.adt T αs τs) (.adt T βs υs))
     (hfields : ∀ i (hi : i < values.length) (hiI : i < initialFields.length)
@@ -709,7 +709,7 @@ private theorem SharedSubtypeVT.lift_cons_pullback
       ∃ ζ, BC.ConstructorRefines D initialFields[i] ζ ∧
         SharedSubtypeVT D Δ Γ values[i] ζ ∧ BC.SharedSubtype D Δ.toBC Γ ζ targetFields[i]) :
     ∃ ζ, BC.ConstructorRefines D (.cons T c αs τs initialFields) ζ ∧
-      SharedSubtypeVT D Δ Γ (.adt T (some c) cons αv τv values) ζ ∧
+      SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values) ζ ∧
       BC.SharedSubtype D Δ.toBC Γ ζ (.cons T c βs υs targetFields) := by
   obtain ⟨hc, hlenI, hsI⟩ := hold.cons_fields
   obtain ⟨hc', hlenNew, hsNew⟩ := hnew.cons_fields
@@ -742,20 +742,20 @@ private theorem SharedSubtypeVT.adt_pullback_form
     {αv βs : List (Option Lifetime)} {τv υs targetFields : List BC.Value}
     {values : List Value} {initial : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hr : EnvRead Ω pre (.adt T (some c) cons αv τv values))
+    (hr : EnvRead Ω pre (.adt T c cons αv τv values))
     (hw : initial.WellFormed D Δ.toBC)
     (hmut : ∀ α v, initial ≠ .mutLoan α v)
     (hshared : ∀ α v, initial ≠ .shrLoan α v)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hbase : BC.SharedSubtype D Δ.toBC Γ initial (.adt T βs υs))
-    (hold : SharedSubtypeVT D Δ Γ (.adt T (some c) cons αv τv values) initial)
-    (hnew : SharedSubtypeVT D Δ Γ (.adt T (some c) cons αv τv values)
+    (hold : SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values) initial)
+    (hnew : SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values)
       (.cons T c βs υs targetFields)) :
     ∃ αs τs initialFields,
       BC.ConstructorRefines D initial (.cons T c αs τs initialFields) ∧
       BC.SharedSubtype D Δ.toBC Γ (.cons T c αs τs initialFields)
         (.cons T c βs υs (T_d.fieldTypes c βs υs)) ∧
-      SharedSubtypeVT D Δ Γ (.adt T (some c) cons αv τv values)
+      SharedSubtypeVT D Δ Γ (.adt T c cons αv τv values)
         (.cons T c αs τs initialFields) := by
   have hwhole := hbase
   cases hbase with

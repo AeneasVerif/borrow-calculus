@@ -17,16 +17,8 @@ theorem Values.toBC_map_eq {vs : List Value} {τs : List BC.Value}
   rw [List.getElem_map]
   exact h i (by simpa only [List.length_map] using hi)
 
-/-- Both flags yield a folded type when no constructor index is stored. -/
-@[simp] theorem Value.toBC_adt_none (T : String) (flag : Bool)
-    (αs : List (Option Lifetime)) (τs : List BC.Value) (vs : List Value) :
-    (Value.adt T none flag αs τs vs).toBC = .adt T αs τs := by
-  cases flag with
-  | false => simp only [Value.toBC]
-  | true => simp only [Value.toBC]
-
 /-- Case analysis of a total functional equality. Every function equation is
-    covered, including constructor flags with no index. Recursive images are
+    covered. Recursive images are
     equalities, not derivations of a separate conversion relation. -/
 theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop}
     (lit : ∀ {lv}, v = .lit lv → τ = lv.toType → P)
@@ -45,7 +37,7 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
     (adt : ∀ {T index αs τs vs},
       v = .adt T index false αs τs vs → τ = .adt T αs τs → P)
     (cons : ∀ {T index αs τs vs} {fields : List BC.Value},
-      v = .adt T (some index) true αs τs vs → (hlen : vs.length = fields.length) →
+      v = .adt T index true αs τs vs → (hlen : vs.length = fields.length) →
       (∀ i (hi : i < vs.length), vs[i].toBC = fields[i]) →
       τ = .cons T index αs τs fields → P)
     (deadMutBorrow : ∀ {α τ_p τ_c inner},
@@ -73,9 +65,7 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
     (box : ∀ {inner τ_inner},
       v = .box inner → inner.toBC = τ_inner → τ = .box τ_inner → P)
     (bot : ∀ {inner τ_inner},
-      v = .bot inner τ_inner → τ = .bot τ_inner → P)
-    (unindexed : ∀ {T αs τs vs},
-      v = .adt T none true αs τs vs → τ = .adt T αs τs → P) :
+      v = .bot inner τ_inner → τ = .bot τ_inner → P) :
     P := by
   cases v with
   | lit lv => exact lit rfl (by simpa only [Value.toBC] using h.symm)
@@ -117,12 +107,9 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       cases flag with
       | false => exact adt rfl (by simpa only [Value.toBC] using h.symm)
       | true =>
-          cases index with
-          | none => exact unindexed rfl (by simpa only [Value.toBC] using h.symm)
-          | some index =>
-              apply cons (fields := vs.map Value.toBC) rfl (by simp)
-                (fun i hi => (List.getElem_map Value.toBC).symm)
-              simpa only [Value.toBC] using h.symm
+          apply cons (fields := vs.map Value.toBC) rfl (by simp)
+            (fun i hi => (List.getElem_map Value.toBC).symm)
+          simpa only [Value.toBC] using h.symm
   | bot inner τ_inner =>
       exact bot rfl (by simpa only [Value.toBC] using h.symm)
 
@@ -148,137 +135,6 @@ theorem Value.getElem_size_lt (vs : List Value) (i : Nat)
     (hi : i < vs.length) :
     sizeOf vs[i] < sizeOf (Value.tuple vs) := by
   simpa only [Value.tuple.sizeOf_spec] using Values.getElem_sizeOf_lt vs i hi
-
-mutual
-/-- Constructor-index shape information implied by well-formedness.
-    This constrains only children inspected by conversion; the total function
-    itself does not require this predicate or imply it from an equality. -/
-def Value.ConsIndexed : Value → Prop
-  | .lit _ => True
-  | .var _ _ => True
-  | .tuple vs => Values.ConsIndexed vs
-  | .mutLoan .. => True
-  | .mutBorrow _ _ _ _ v => v.ConsIndexed
-  | .deadMutBorrow .. => True
-  | .cyclicMutLoan .. => True
-  | .cyclicMutBorrow .. => True
-  | .virtualMutLoan .. => True
-  | .fakeMutLoan _ v => v.ConsIndexed
-  | .shrLoan _ _ _ v => v.ConsIndexed
-  | .shrBorrow .. => True
-  | .deadShrBorrow .. => True
-  | .box v => v.ConsIndexed
-  | .adt _ n? cons _ _ vs =>
-      cons = true → n?.isSome ∧ Values.ConsIndexed vs
-  | .bot .. => True
-
-def Values.ConsIndexed : List Value → Prop
-  | [] => True
-  | v :: vs => v.ConsIndexed ∧ Values.ConsIndexed vs
-end
-
-mutual
-/-- A transitive strengthening of `Value.ConsIndexed`: it descends into the fields of
-    an ADT whatever the `cons` flag, whereas `Value.ConsIndexed` only constrains them
-    when the value is seen as a constructor application.
-
-    `Value.ConsIndexed` alone is not preserved by ordinary subtyping: `Subtype-Adt`
-    may fold a constructor application (`cons = true`, `cons' = false`) and a later
-    step may unfold it again, and the intermediate value carries no information about
-    its fields. This predicate closes that gap and, unlike `Value.WellFormed`, is
-    strong enough to be pushed through `Subtype-Trans`. -/
-def Value.ConsIndexedDeep : Value → Prop
-  | .lit _ => True
-  | .var _ _ => True
-  | .tuple vs => Values.ConsIndexedDeep vs
-  | .mutLoan .. => True
-  | .mutBorrow _ _ _ _ v => v.ConsIndexedDeep
-  | .deadMutBorrow .. => True
-  | .cyclicMutLoan .. => True
-  | .cyclicMutBorrow _ _ _ _ v => v.ConsIndexedDeep
-  /- Unlike `Value.ConsIndexed`, this descends into the payload of a virtual
-     mutable loan: its dead-left subtype chain may expose the payload. -/
-  | .virtualMutLoan _ _ v _ _ => v.ConsIndexedDeep
-  | .fakeMutLoan _ v => v.ConsIndexedDeep
-  | .shrLoan _ _ _ v => v.ConsIndexedDeep
-  | .shrBorrow .. => True
-  | .deadShrBorrow .. => True
-  | .box v => v.ConsIndexedDeep
-  | .adt _ n? cons _ _ vs =>
-      (cons = true → n?.isSome) ∧ Values.ConsIndexedDeep vs
-  | .bot .. => True
-
-def Values.ConsIndexedDeep : List Value → Prop
-  | [] => True
-  | v :: vs => v.ConsIndexedDeep ∧ Values.ConsIndexedDeep vs
-end
-
-mutual
-theorem Value.ConsIndexedDeep.toConsIndexed :
-    ∀ (v : Value), v.ConsIndexedDeep → v.ConsIndexed
-  | .lit _, _ => trivial
-  | .var _ _, _ => trivial
-  | .tuple vs, h => Values.ConsIndexedDeep.toConsIndexed vs h
-  | .mutLoan .., _ => trivial
-  | .mutBorrow _ _ _ _ v, h => Value.ConsIndexedDeep.toConsIndexed v h
-  | .deadMutBorrow .., _ => trivial
-  | .cyclicMutLoan .., _ => trivial
-  | .cyclicMutBorrow .., _ => trivial
-  | .virtualMutLoan .., _ => trivial
-  | .fakeMutLoan _ v, h => Value.ConsIndexedDeep.toConsIndexed v h
-  | .shrLoan _ _ _ v, h => Value.ConsIndexedDeep.toConsIndexed v h
-  | .shrBorrow .., _ => trivial
-  | .deadShrBorrow .., _ => trivial
-  | .box v, h => Value.ConsIndexedDeep.toConsIndexed v h
-  | .adt _ _ _ _ _ vs, h =>
-      fun hc => ⟨h.1 hc, Values.ConsIndexedDeep.toConsIndexed vs h.2⟩
-  | .bot .., _ => trivial
-
-private theorem Values.ConsIndexedDeep.toConsIndexed :
-    ∀ (vs : List Value), Values.ConsIndexedDeep vs → Values.ConsIndexed vs
-  | [], _ => trivial
-  | v :: vs, h =>
-      ⟨Value.ConsIndexedDeep.toConsIndexed v h.1,
-        Values.ConsIndexedDeep.toConsIndexed vs h.2⟩
-end
-
-theorem Values.ConsIndexedDeep.get {vs : List Value}
-    (h : Values.ConsIndexedDeep vs) (i : Nat) (hi : i < vs.length) :
-    vs[i].ConsIndexedDeep := by
-  induction vs generalizing i with
-  | nil => simp at hi
-  | cons v vs ih =>
-      cases i with
-      | zero => exact h.1
-      | succ i => exact ih h.2 i (by simpa using hi)
-
-theorem Values.ConsIndexedDeep.of_get : ∀ (vs : List Value),
-    (∀ i (hi : i < vs.length), vs[i].ConsIndexedDeep) → Values.ConsIndexedDeep vs
-  | [], _ => trivial
-  | v :: vs, h =>
-      ⟨h 0 (by simp),
-        Values.ConsIndexedDeep.of_get vs
-          (fun i hi => h (i + 1) (by simpa using hi))⟩
-
-theorem Values.ConsIndexed.get {vs : List Value}
-    (h : Values.ConsIndexed vs) (i : Nat) (hi : i < vs.length) :
-    vs[i].ConsIndexed := by
-  induction vs generalizing i with
-  | nil => simp at hi
-  | cons v vs ih =>
-      cases i with
-      | zero => exact h.1
-      | succ i => exact ih h.2 i (by simpa using hi)
-
-theorem Values.ConsIndexed.of_get : ∀ (vs : List Value),
-    (∀ i (hi : i < vs.length), vs[i].ConsIndexed) → Values.ConsIndexed vs := by
-  intro vs
-  induction vs with
-  | nil => intro _; trivial
-  | cons v vs ihTail =>
-      intro hpoint
-      exact ⟨hpoint 0 (by simp),
-        ihTail (fun i hi => hpoint (i + 1) (by simp; omega))⟩
 
 private theorem latestFuture_sizeOf_le (τ_f : BC.Value)
     (τs : List BC.Value) :
@@ -318,7 +174,7 @@ private theorem sizeOf_le_list : ∀ (vs : List Value) (τs : List BC.Value),
           omega
 
 mutual
-/-- Structural size bound for total conversion, including unindexed constructors. -/
+/-- Structural size bound for total conversion. -/
 theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
   cases v with
   | lit lv =>
@@ -404,15 +260,9 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
           simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Value.adt.sizeOf_spec]
           omega
       | true =>
-          cases n with
-          | none =>
-              simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Value.adt.sizeOf_spec]
-              omega
-          | some n =>
-              have h := Values.toBC_sizeOf_le vs
-              simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Value.cons.sizeOf_spec,
-                Option.some.sizeOf_spec]
-              omega
+          have h := Values.toBC_sizeOf_le vs
+          simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Value.cons.sizeOf_spec]
+          omega
   | bot inner τ =>
       simp only [Value.toBC, Value.bot.sizeOf_spec, BC.Value.bot.sizeOf_spec]
       omega
