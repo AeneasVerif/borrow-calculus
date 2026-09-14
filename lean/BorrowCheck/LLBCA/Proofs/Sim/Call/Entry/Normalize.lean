@@ -39,11 +39,10 @@ theorem reorg_empty_ending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem normalize_with_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω'_r : BC.Env} (hendable : Endable D Δ Γ ∅ Ω)
     (hnone : Ω.noLifetimeFor Γ) (hclosed : Ω.ClosedCycles)
-    (hcons : ∀ p ∈ Ω.bindings, p.2.ConsIndexed)
     (hend : BC.Env.EndLifetimes D Γ Ω.toBC Ω'_r) :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧
       Env.EndLifetimes D Γ Ω Ω' ∧ Ω'.toBC = Ω'_r := by
-  obtain ⟨Ω', hmeta, himage⟩ := Env.endLifetimes_lift hnone hcons hend
+  obtain ⟨Ω', hmeta, himage⟩ := Env.endLifetimes_lift hnone hend
   exact ⟨Ω', reorg_empty_ending hendable hnone hclosed hmeta, hmeta, himage⟩
 
 /-- Normalize raw call-entry annotations into the unchanged full invariant.
@@ -59,10 +58,8 @@ theorem normalize_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ Ω', Reorg D Δ Γ.freeze Ω Γ.freeze Ω' ∧
       Env.SimInvariant D Δ Γ.freeze [] Ω' ∧
       Env.EndLifetimes D Γ.freeze Ω Ω' ∧ Ω'.toBC = Ω'_r := by
-  have hcons : ∀ p ∈ Ω.bindings, p.2.ConsIndexed :=
-    fun p hp => (hwf.bindingsWf p hp).consIndexed
   obtain ⟨Ω', hreorg, hmeta, himage⟩ :=
-    normalize_with_image hendable hnone hclosed hcons hend
+    normalize_with_image hendable hnone hclosed hend
   have hwf₀ : Env.WellFormedAndLive D Δ (Γ.freeze.killSet ∅) Ω := by
     simpa only [killSet_empty] using hwf
   have hdrop₀ : Env.AnonDroppable D Δ (Γ.freeze.killSet ∅) Ω := by

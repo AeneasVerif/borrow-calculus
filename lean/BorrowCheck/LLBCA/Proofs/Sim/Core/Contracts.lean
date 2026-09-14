@@ -20,7 +20,7 @@ def CoreOpSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
     EvalOp D Δ Γ Ω op v Ω' ∧ Env.CoreSimInvariant D Δ Γ [v] Ω' ∧
-    Ω'.toBC = Ω_r' ∧ ToBC v τ
+    Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 /-- Core operand simulation under a prefix of held intermediate values. -/
 def CoreOpSimHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -29,7 +29,7 @@ def CoreOpSimHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   ∃ (Ω' : Env) (v : Value),
     EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
     Env.CoreSimInvariant D Δ Γ (v :: held) Ω' ∧
-    Ω'.toBC = Ω_r' ∧ ToBC v τ
+    Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 /-- Core rvalue simulation with exact value and environment conversion. -/
 def CoreRvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -37,7 +37,7 @@ def CoreRvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
     EvalRv D Δ Γ Ω rv v Ω' ∧ Env.CoreSimInvariant D Δ Γ [v] Ω' ∧
-    Ω'.toBC = Ω_r' ∧ ToBC v τ
+    Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 
 /-- Operand simulation including WF-CYCLE (`Env.CyclesInside`) and the counted
@@ -54,7 +54,7 @@ def OpSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   ∃ (Ω' : Env) (v : Value),
     EvalOp D Δ Γ Ω op v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
     Env.BorrowDepAcyclic (Env.consAnonList [v] Ω') ∧
-    Ω'.toBC = Ω_r' ∧ ToBC v τ
+    Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 /-- Operand simulation under held intermediate values, including WF-CYCLE and
     the counted borrow-dependency invariant. -/
@@ -65,7 +65,7 @@ def OpSimHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
     Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
     Env.BorrowDepAcyclic (Env.consAnonList (v :: held) Ω') ∧
-    Ω'.toBC = Ω_r' ∧ ToBC v τ
+    Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 /-- Rvalue simulation including WF-CYCLE (`Env.CyclesInside`). -/
 def RvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -73,7 +73,7 @@ def RvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
     EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-    Ω'.toBC = Ω_r' ∧ ToBC v τ
+    Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 /-! ### Statement and block simulation
 

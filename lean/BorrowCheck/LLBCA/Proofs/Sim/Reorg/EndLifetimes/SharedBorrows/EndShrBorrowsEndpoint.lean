@@ -146,7 +146,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     | shrLoan vis ℓ α current =>
         cases vis with
         | false =>
-            /- `ToBc-SharedLoan-Hidden` erases the wrapper on both sides, so the
+            /- `toBC`'s hidden-SL case erases the wrapper on both sides, so the
                BC derivation is the payload's verbatim and the index is
                unchanged. -/
             have hend' :
@@ -223,7 +223,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
           omega
         cases hn : n? with
         | none =>
-            /- `ToBc-Adt` ignores the fields, so ending hard shared borrows
+            /- `toBC`'s folded-ADT case ignores the fields, so ending hard shared borrows
                inside them does not change the BC value. -/
             subst hn
             simpa [Value.endHardShrBorrows, Value.toBC] using hend

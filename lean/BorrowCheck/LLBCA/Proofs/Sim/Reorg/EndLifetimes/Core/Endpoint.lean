@@ -235,7 +235,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       cases n? with
       | none =>
           -- a folded ADT converts to `T⟨βs, τs'⟩`, which the write leaves alone
-          simpa only [Value.toBC] using hend
+          simpa only [Value.toBC_adt_none] using hend
       | some n =>
           cases consFlag with
           | false => simpa only [Value.toBC] using hend

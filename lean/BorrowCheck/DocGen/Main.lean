@@ -4,7 +4,8 @@ import BorrowCheck.DocGen.ToTypst
 /-!
 # `bcdoc` executable
 
-Loads all judgements marked with `@[rules ...]`, renders the ones listed in
+Loads judgements marked with `@[rules ...]` and definitions marked with
+`@[equations ...]`, renders the ones listed in
 `documentSections` (in that order, grouped into typst sections) to a typst document, and
 writes it to `documents/bc.typ` (relative to the current working directory,
 which the Makefile sets to `lean/`). Registrations live beside their

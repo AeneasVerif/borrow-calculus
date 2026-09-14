@@ -48,7 +48,7 @@ private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
   have hvalueWf := hwf.bindingsWf (.named x, v)
     (Env.mem_bindings_of_mem_curFrame hp)
   exact Value.Endable.of_toBC
-    (ToBC.total (Value.WellFormed.consIndexed _ hvalueWf))
+    rfl
     Set.Subset.rfl hvalueWf hgroup hvalueEnd
 
 private theorem Env.WellFormed.mono {Δ : TyVarCtx}

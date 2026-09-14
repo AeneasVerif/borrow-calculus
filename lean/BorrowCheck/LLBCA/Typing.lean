@@ -2,7 +2,7 @@
   BorrowCheck.LLBCA.Typing — Typing of an LLBC^α value as a BC type
 
   `HasType` is defined in `LLBCA.Subtyping`:
-    D, Δ, Γ, Α ⊢ v ⊑ τ := ∃ τ_v, ToBC v τ_v ∧ BC.Subtype D Δ.toBC Γ Α τ_v τ
+    D, Δ, Γ, Α ⊢ v ⊑ τ := BC.Subtype D Δ.toBC Γ Α v.toBC τ
 -/
 module
 

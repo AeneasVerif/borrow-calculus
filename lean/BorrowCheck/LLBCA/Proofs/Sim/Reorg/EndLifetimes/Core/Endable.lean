@@ -263,146 +263,102 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
 theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
     {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}
     {v : Value} {τ : BC.Value}
-    (hto : ToBC v τ)
+    (hto : v.toBC = τ)
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
     (hwf : v.WellFormed D Δ Γwf Α allowDead)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hend : τ.Endable D Δ.toBC Γ Alpha) :
     v.Endable D Δ Γ Alpha := by
-  revert hwf
-  induction hto generalizing Α with
-  | lit hv hτ =>
-      intro hwf
-      subst_vars
-      simp [Value.Endable]
-  | var hv hτ =>
-      intro hwf
-      rename_i name inner
-      subst_vars
-      obtain ⟨_, _, hwfInner, _, hfrozen, _⟩ := hwf
-      simp only [Value.Endable]
-      exact Value.Endable.of_wellFormed_frozen
-        hFrozenSubset hwfInner hfrozen hgroup
-  | tuple hv hτ hlen htos ih =>
-      intro hwf
-      subst_vars
-      simp only [Value.Endable]
-      simp only [BC.Value.Endable] at hend
-      exact Values.Endable.of_get (fun i hi =>
-        ih i hi (BC.Values.EndableAll.get hend i (by grind))
-          (Values.WellFormed.get hwf i hi))
-  | adt hv hτ =>
-      intro hwf
-      subst_vars
-      simp only [Value.Endable]
-      exact hend
-  | cons hv hlen htos hτ ih =>
-      intro hwf
-      subst_vars
-      simp only [Value.Endable]
-      simp only [BC.Value.Endable] at hend
-      simp only [Value.WellFormed] at hwf
-      refine Values.Endable.of_get (fun i hi => ?_)
-      refine ih i hi ?_ (Values.WellFormed.get hwf.2.1 i hi)
-      exact BC.Values.EndableAll.get hend i (by omega)
-  | mutLoanVisible hv hτ =>
-      /- ToBc-MutLoan-Visible: BC sees the loan wrapper, whose endability is
-         exactly that of the latest future view. -/
-      intro hwf
-      subst_vars
-      simp only [Value.Endable]
-      simp only [BC.Value.Endable] at hend
-      exact hend
-  | mutLoanHidden hv hτ =>
-      /- ToBc-MutLoan-Hidden: the loan vanishes from the BC view, so the BC image
-         is already the latest future view. -/
-      intro hwf
-      subst_vars
-      simp only [Value.Endable]
-      exact hend
-  | cyclicMutLoanVisible hv hτ =>
-      intro hwf
-      subst_vars
-      simp only [Value.Endable]
-      simp only [BC.Value.Endable] at hend
-      exact hend
-  | cyclicMutLoanHidden hv hτ =>
-      intro hwf
-      subst_vars
-      simp only [Value.Endable]
-      exact hend
-  | cyclicMutBorrow hv hτ =>
-      /- ToBc-CyclicMutBorrow hides the retained value, and `Value.Endable` of a
-         cyclic mutable borrow is *defined* as the BC endability of its
-         projection, so the BC hypothesis is the goal. -/
-      intro hwf
-      subst_vars
-      simp only [Value.Endable]
-      exact hend
-  | mutBorrow hv htoInner hτ ih =>
-      intro hwf
-      subst_vars
-      rename_i α τ_p v_c τ_c
-      simp only [BC.Value.Endable] at hend
-      simp only [Value.Endable]
-      exact ⟨fun hpending => ⟨τ_c, htoInner, hend.1 hpending⟩,
-        ih hend.2 hwf.2.2.1⟩
-  | deadMutBorrow hv hτ =>
-      intro hwf
-      subst_vars
-      /- `ToBc-DeadMutBorrow` erases the hidden value, so the projection is
-         exactly the type `Value.Endable` now asks about. -/
-      simp only [Value.Endable]
-      exact hend
-  | virtualMutLoan hv hτ =>
-      intro hwf
-      subst_vars
-      simp only [Value.Endable]
-      simp only [BC.Value.Endable] at hend
-      exact hend
-  | fakeMutLoan hv htoInner hτ ih =>
-      intro hwf
-      subst_vars
-      simp only [Value.Endable]
-      simp only [BC.Value.Endable] at hend
-      exact ih hend hwf
-  | shrLoanVisible hv htoInner hτ ih =>
-      intro hwf
-      subst_vars
-      simp only [Value.Endable]
-      simp only [BC.Value.Endable] at hend
-      exact ih hend hwf.2
-  | shrLoanHidden hv htoInner hτ ih =>
-      /- ToBc-SharedLoan-Hidden: BC does not see the loan at all, so the BC
-         hypothesis is already about the inner value's projection. -/
-      intro hwf
-      subst_vars
-      simp only [Value.Endable]
-      exact ih hend hwf.2
-  | shrBorrow hv hτ =>
-      intro hwf
-      subst_vars
-      simp [Value.Endable]
-  | deadShrBorrow hv hτ =>
-      intro hwf
-      subst_vars
-      rename_i inner
-      cases inner with
-      | none => simp [Value.Endable]
-      | some _ => simp only [Value.Endable]
-  | box hv htoInner hτ ih =>
-      intro hwf
-      subst_vars
-      simp only [Value.Endable]
-      simp only [BC.Value.Endable] at hend
-      exact ih hend hwf
-  | bot hv hτ =>
-      intro hwf
-      subst_vars
-      rename_i inner τ_inner
-      cases inner with
-      | none => simp [Value.Endable]
-      | some _ => simp only [Value.Endable]
+  subst τ
+  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v Α with
+  | h n ih =>
+      cases v with
+      | lit lv => simp only [Value.Endable]
+      | var name inner =>
+          obtain ⟨_, _, hwfInner, _, hfrozen, _⟩ := hwf
+          simp only [Value.Endable]
+          exact Value.Endable.of_wellFormed_frozen hFrozenSubset hwfInner hfrozen hgroup
+      | tuple vs =>
+          simp only [Value.Endable]
+          simp only [Value.toBC, BC.Value.Endable] at hend
+          apply Values.Endable.of_get
+          intro i hi
+          have hi' : i < (vs.map Value.toBC).length := by
+            simpa only [List.length_map] using hi
+          apply ih (sizeOf vs[i]) ?_ (Values.WellFormed.get hwf i hi) ?_ rfl
+          · have hlt := Value.getElem_size_lt vs i hi
+            omega
+          · exact (List.getElem_map Value.toBC (h := hi')) ▸
+              BC.Values.EndableAll.get hend i hi'
+      | mutLoan vis ℓ α₀ α τ_f τs =>
+          cases vis with
+          | false => simpa only [Value.Endable, Value.toBC] using hend
+          | true => simpa only [Value.Endable, Value.toBC, BC.Value.Endable] using hend
+      | mutBorrow ℓ α₀ α τ_p inner =>
+          simp only [Value.toBC, BC.Value.Endable] at hend
+          simp only [Value.Endable]
+          refine ⟨hend.1, ?_⟩
+          exact ih (sizeOf inner) (by
+            simp only [Value.mutBorrow.sizeOf_spec] at hsize
+            omega) hwf.2.2.1 hend.2 rfl
+      | deadMutBorrow α τ_p τ_c inner =>
+          simpa only [Value.Endable, Value.toBC] using hend
+      | cyclicMutLoan vis ℓ α τ_f τs =>
+          cases vis with
+          | false => simpa only [Value.Endable, Value.toBC] using hend
+          | true => simpa only [Value.Endable, Value.toBC, BC.Value.Endable] using hend
+      | cyclicMutBorrow ℓ α τ_p τ_c inner =>
+          simpa only [Value.Endable, Value.toBC] using hend
+      | virtualMutLoan α₀ α inner τ_f τs =>
+          simpa only [Value.Endable, Value.toBC, BC.Value.Endable] using hend
+      | fakeMutLoan α inner =>
+          simp only [Value.Endable]
+          simp only [Value.toBC, BC.Value.Endable] at hend
+          exact ih (sizeOf inner) (by
+            simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
+            omega) hwf hend rfl
+      | shrLoan vis ℓ α inner =>
+          have hinner : inner.toBC.Endable D Δ.toBC Γ Alpha := by
+            cases vis with
+            | false => simpa only [Value.toBC] using hend
+            | true => simpa only [Value.toBC, BC.Value.Endable] using hend
+          simp only [Value.Endable]
+          exact ih (sizeOf inner) (by
+            simp only [Value.shrLoan.sizeOf_spec] at hsize
+            omega) hwf.2 hinner rfl
+      | shrBorrow ℓ P α₀ τ₀ α τ => simp only [Value.Endable]
+      | deadShrBorrow α τ inner =>
+          cases inner with
+          | none => simp only [Value.Endable]
+          | some inner => simp only [Value.Endable]
+      | box inner =>
+          simp only [Value.Endable]
+          simp only [Value.toBC, BC.Value.Endable] at hend
+          exact ih (sizeOf inner) (by
+            simp only [Value.box.sizeOf_spec] at hsize
+            omega) hwf hend rfl
+      | adt T index flag αs τs vs =>
+          obtain ⟨T_d, hd, hα, hτ, m, hindex, hm, hrest⟩ := hwf.1
+          subst index
+          cases flag with
+          | false => simpa [Value.Endable, Value.toBC] using hend
+          | true =>
+              simp only [Value.Endable]
+              simp only [Value.toBC, BC.Value.Endable] at hend
+              apply Values.Endable.of_get
+              intro i hi
+              have hi' : i < (vs.map Value.toBC).length := by
+                simpa only [List.length_map] using hi
+              apply ih (sizeOf vs[i]) ?_ (Values.WellFormed.get hwf.2.1 i hi) ?_ rfl
+              · have hlt := Values.getElem_sizeOf_lt vs i hi
+                simp only [Value.adt.sizeOf_spec] at hsize
+                omega
+              · exact (List.getElem_map Value.toBC (h := hi')) ▸
+                  BC.Values.EndableAll.get hend i hi'
+      | bot inner τ =>
+          cases inner with
+          | none => simp only [Value.Endable]
+          | some inner => simp only [Value.Endable]
 
 /-- **The BC projection of an endable LLBCα value is endable**, the converse of
     `Value.Endable.of_toBC`.
@@ -457,8 +413,7 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
                   omega)
                 hwf.2.2.1 hend.2
             refine ⟨fun hp => ?_, hinner⟩
-            obtain ⟨σ, hto, hsub⟩ := hend.1 hp
-            rwa [hto.toBC_eq]
+            exact hend.1 hp
         | deadMutBorrow α τ_p τ_c inner =>
             simpa only [Value.toBC, Value.Endable] using hend
         | cyclicMutLoan vis ℓ α τ_f τs =>

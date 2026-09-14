@@ -1412,8 +1412,8 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                       have hcomponent := Value.getElem_size_lt vs i hi
                       omega))
         | mutLoan vis ℓ α₀ α τ_f τs =>
-            /- ToBc-MutLoan-Visible keeps the BC mutable-loan wrapper, so the shared
-               view is reflexive; ToBc-MutLoan-Hidden drops it, and
+            /- `toBC`'s visible-ML case keeps the BC mutable-loan wrapper, so the shared
+               view is reflexive; `toBC`'s hidden-ML case drops it, and
                SharedSubtype-MutableLoan-Dead-Left bridges the gap using the
                deadness that well-formedness forces on a hidden loan. -/
             cases vis with
@@ -1465,8 +1465,8 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                 simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
                 omega))
         | shrLoan vis ℓ α v =>
-            /- ToBc-SharedLoan-Visible keeps the BC shared-loan wrapper, so the
-               shared view is `SharedSubtype-SharedLoan`; ToBc-SharedLoan-Hidden
+            /- `toBC`'s visible-SL case keeps the BC shared-loan wrapper, so the
+               shared view is `SharedSubtype-SharedLoan`; `toBC`'s hidden-SL case
                drops it, and `SharedSubtype-SharedLoan-Left`, which carries no
                side condition, bridges the gap. -/
             cases vis with
@@ -1523,10 +1523,9 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                    `vs[k].toBC ≤ (fieldTypes m ᾱ τ̄)[k]` (`BC.Subtype`), which
                    `BC.Subtype.toShared` turns into a `BC.SharedSubtype` step. -/
                 have hwfk := Values.WellFormed.get hvs k hk
-                obtain ⟨μ, hto, hsub⟩ := hhas rfl k hk hk'
                 have hsub' : BC.Subtype D Δ.toBC Γ Α vs[k].toBC
-                    (T_d.fieldTypes m αs τs)[k] := by
-                  rw [hto.toBC_eq]; exact hsub
+                    (T_d.fieldTypes m αs τs)[k] :=
+                  hhas rfl k hk hk'
                 exact SharedSubtypeVT.trans hD hwfk (hfields k hk)
                   (hsub'.toShared hD hwfk.toBC)
             | none, _ =>

@@ -112,13 +112,9 @@ theorem CyclicRepr.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hv : v.WellFormed D Δ Γwf Α₀ allow₀)
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
     (hc : CompatType D v τ) : CompatType D w τ := by
-  obtain ⟨σ, hto, hc⟩ := hc
-  have hold : BC.Compat D v.toBC τ := by
-    rw [hto.toBC_eq]
-    exact hc
+  have hold : BC.Compat D v.toBC τ := hc
   have hτ := (BC.Compat.wellFormed_iff hD hold).mp hv.toBC
-  exact ⟨w.toBC, ToBC.total (Value.WellFormed.consIndexed _ hw),
-    BC.Compat.ofShape hw.toBC hτ (h.toBC_shape.trans hold.toShape)⟩
+  exact BC.Compat.ofShape hw.toBC hτ (h.toBC_shape.trans hold.toShape)
 
 /-- Old shared observations survive structural cyclic changes. The base bound
     is transported explicitly to the typing context, including killed contexts.

@@ -87,7 +87,7 @@ theorem arguments_have_instantiated_types {D : BC.DeclCtx} {Δ : TyVarCtx}
       αs[i]? = some (σ.applyLft α))
     (hσty : ∀ (j : Nat) a, f_d.typeVars[j]? = some a →
       τs[j]? = some (σ.applyTy a))
-    (htypes : ∀ k < m, ToBC (υs k) (υr k))
+    (htypes : ∀ k < m, (υs k).toBC = υr k)
     (hargs : ∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       BC.Subtype D Δ.toBC Γ ∅ (υr k) (τ.substFunDecl f_d αs τs)) :
     ∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
@@ -95,7 +95,8 @@ theorem arguments_have_instantiated_types {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
   intro k hk x τ hget
-  refine ⟨υr k, htypes k hk, ?_⟩
+  show BC.Subtype D Δ.toBC Γ.freeze ∅ (υs k).toBC (τ.subst σ)
+  rw [htypes k hk]
   rw [subst_eq_substFunDecl_of_signature hwf hσlft hσty
     (List.mem_append_left _ (List.mem_map.mpr
       ⟨(x, τ), List.mem_of_getElem? hget, rfl⟩))]

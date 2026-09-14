@@ -214,12 +214,12 @@ theorem directReorgEnd_outer {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine ⟨cleanup_write_outer hvalid hr hw ?_, hpairs.envWrite hwf hwf' hw⟩
       intro hv
       rw [dead_valid_none hd hv.2.1]
-  | mutBorrowKill hb hl hdisj hd hstatus ht hwb hs hos hseq hwl =>
+  | mutBorrowKill hb hl hdisj hd hstatus hwb hs hos hseq hwl =>
       have hbc := current_of_invalid hvalid hb (fun hv => hd.not_live hv.1)
       have hlc := current_of_invalid hvalid hl (fun hv => hd.not_live hv.1)
       exact ⟨two_current_writes_outer hbc hlc hwb hwl,
         hpairs.envWrite₂ hwf hwf' hwb hwl (.inl ⟨hbc, hlc⟩)⟩
-  | mutBorrowCyclic hb hl hd hstatus hw ht hwb =>
+  | mutBorrowCyclic hb hl hd hstatus hw hwb =>
       refine ⟨cleanup_write_outer hvalid hb hwb ?_, hpairs.envWrite hwf hwf' hwb⟩
       intro hv
       exact (hd.not_live hv.1).elim

@@ -1,7 +1,7 @@
 /-
   BorrowCheck.LLBCA.Compatibility — Compatibility between LLBC^α values
 
-  Definition: Γ ⊢ v ~ v' := ∃ τ τ', ToBC v τ ∧ ToBC v' τ' ∧ BC.Compat τ τ'
+  Compatibility is BC compatibility of the total conversion results.
 -/
 module
 
@@ -17,12 +17,12 @@ namespace BorrowCheck.LLBCA
     two values are compatible if their BC conversions are compatible. -/
 @[typst "jcompat" [true, true, true]]
 def Compat (D : BC.DeclCtx) (v v' : Value) : Prop :=
-  ∃ τ τ' : BC.Value, ToBC v τ ∧ ToBC v' τ' ∧ BC.Compat D τ τ'
+  BC.Compat D v.toBC v'.toBC
 
 /-- Compatibility between an LLBC^α value and a BC type, `v ~ τ`. -/
 @[typst "jcompat" [true, true, true]]
 def CompatType (D : BC.DeclCtx) (v : Value) (τ : BC.Value) : Prop :=
-  ∃ τ' : BC.Value, ToBC v τ' ∧ BC.Compat D τ' τ
+  BC.Compat D v.toBC τ
 
 /-! ### DocGen annotations -/
 

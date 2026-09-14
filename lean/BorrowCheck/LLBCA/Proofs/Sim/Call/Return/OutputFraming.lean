@@ -20,7 +20,7 @@ theorem widen_move_named_root_framed
     ∃ (i j : Nat) (old out : Value) (Ω_w Ω_r : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
-      Subtype D Δ Γ ∅ Ω.loanSet old out ∧ ToBC out τ' ∧
+      Subtype D Δ Γ ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω_w ∧
       EvalOp D Δ Γ Ω_w (.move ⟨x, []⟩) out Ω_r ∧
       Env.SimInvariant D Δ Γ [out] Ω_r ∧
@@ -37,7 +37,7 @@ theorem widen_move_named_root_framed
   have hf := (findVarPos_update Ω i out x).trans hfind
   have hl := Env.lookup_update_self (t' := out) hlook
   have hlookup' : (Ω.update i out).toBC.lookupVar x = some τ' := by
-    rw [lookupVar_toBC, Env.lookupVar, hf, Option.bind_some, hl, Option.map_some, ht.toBC_eq]
+    rw [lookupVar_toBC, Env.lookupVar, hf, Option.bind_some, hl, Option.map_some, ht]
   obtain ⟨k, hfBC, hgBC⟩ := bc_lookupVar_resolve hlookup'
   have hlBC : (Ω.update i out).toBC.lookup k = some τ' := by
     simp [BC.Env.lookup, hgBC]
@@ -51,8 +51,7 @@ theorem widen_move_named_root_framed
   have hfinalBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ (.bot τ') (Ω.toBC.update j (.bot τ')) :=
     .base hlookBC (.base rfl rfl) rfl
   have hw : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
-  have hfinalImage := envWrite_toBC hplace hacc hfinal hfinalBC (ToBC.bot rfl rfl)
-    (fun p hp => Value.WellFormed.consIndexed _ (hw.bindingsWf p hp))
+  have hfinalImage := envWrite_toBC hplace hacc hfinal hfinalBC (by simp only [Value.toBC])
   have hout := write_outFrames_current (mutable_place_current hw.toWellFormed hinv.closedCycles hplace)
     hfinal
   have hvout : ∀ {P name w}, Read out P (.var name w) → w.Frozen Γ₀ :=

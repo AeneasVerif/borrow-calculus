@@ -438,9 +438,9 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ 
 theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ρ : Path} {v : Value} {τ : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
-    (hread : EnvRead Ω ρ v) (hto : ToBC v τ) :
+    (hread : EnvRead Ω ρ v) (hto : v.toBC = τ) :
     SharedSubtypeVT D Δ Γ v τ := by
-  rw [← hto.toBC_eq]
+  rw [← hto]
   cases hread with
   | base hlook hinner =>
       obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
@@ -476,10 +476,9 @@ theorem HasType.sharedView {Δ : TyVarCtx} {Γ : LftCtx} {Αwf Α Α' : BC.LftSe
     (hmem : τ_view ∈ τ_f :: τ_seq)
     (h : HasType D Δ Γ Α' v τ_f) :
     SharedSubtypeVT D Δ Γ v τ_view := by
-  obtain ⟨τ', hto, hsub⟩ := h
+  have hsub : BC.Subtype D Δ.toBC Γ Α' v.toBC τ_f := h
   have hbase : SharedSubtypeVT D Δ Γ v v.toBC := hwf.shared_toBC hD
   have hwfBC : BC.Value.WellFormed D Δ.toBC v.toBC := hwf.toBC
-  rw [hto.toBC_eq] at hbase hwfBC
   have hf : SharedSubtypeVT D Δ Γ v τ_f :=
     SharedSubtypeVT.trans hD hwf hbase (hsub.toShared hD hwfBC)
   exact SharedSubtypeVT.trans hD hwf hf

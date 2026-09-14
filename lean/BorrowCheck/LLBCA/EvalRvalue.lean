@@ -3,10 +3,8 @@
 
   Unlike BC (whose evaluation produces *types*), LLBC^α evaluation produces *values*: the
   environment `Ω` holds LLBC^α values, and operand/rvalue evaluation yields an LLBC^α value.
-  Where the hand-written reference relates a promise *type* `τ_p` (or a target type `τ_c`) to
-  an evaluated *value* `v` — e.g. `compat(τ_p, τ_c)` or `Γ ⊢ v ≤ˢ τ_c` — we mechanize it by
-  converting the value with `ToBC` and using the corresponding BC relation on the resulting
-  type.
+  Explicit BC comparisons use the total conversion `v.toBC`. Shared subtyping
+  remains its own judgement and need not coincide with conversion-based typing.
 
   Out of scope (see `Env.lean`): reserved borrows/loans.
 -/
@@ -203,12 +201,11 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
 @[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true, true]]
 inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value → Env → Prop where
   /-- Op-Move -/
-  | move : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω' p π τ_v τ_bot},
+  | move : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω' p π τ_bot},
       op = .move p →
       Place Γ Ω p .mut v π →
       Moveable D Δ Ω v →
-      ToBC v τ_v →
-      BC.Compat D τ_v τ_bot →
+      BC.Compat D v.toBC τ_bot →
       EnvWrite Ω π (.bot none τ_bot) Ω' →
       EvalOp D Δ Γ Ω op v Ω'
   /-- Op-Copy (read capability) -/
@@ -304,11 +301,10 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-MutableBorrow. The accessed value `v_c` becomes the current value of the new mutable
       borrow; the promise type `τ_p` must be compatible with `v_c`'s type. -/
-  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' p v_c τ_p τ_c π ℓ} {α β : Lifetime},
+  | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' p v_c τ_p π ℓ} {α β : Lifetime},
       rv = .mutBorrow p →
       Place Γ Ω p .mut v_c π →
-      ToBC v_c τ_c →
-      BC.Compat D τ_p τ_c →
+      BC.Compat D τ_p v_c.toBC →
       BC.Value.AllValidLifetimes Γ τ_p →
       LftLive Γ β →
       LftGe Γ α β →

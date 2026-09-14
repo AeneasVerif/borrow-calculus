@@ -224,7 +224,7 @@ theorem EvalRv.borrowDepAcyclic {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   | op hrv hop =>
       refine @Env.BorrowBound.acyclic_of_origin Ω _ ?_ @ha
       exact hop.borrowBound @hbase
-  | mutBorrow hrv hp ht hcompat hvalid hlive hge hfresh hw hv =>
+  | mutBorrow hrv hp hcompat hvalid hlive hge hfresh hw hv =>
       subst hv
       intro id n hd
       exact ha.borrow_mutable hp.read_at_output hfresh hw hu hd

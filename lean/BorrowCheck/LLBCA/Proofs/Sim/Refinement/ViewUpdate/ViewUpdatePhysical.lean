@@ -72,7 +72,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     Subtype D Δ Γ Α
         ((Ω.loanSet ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
           (Value.tuple (outs.take i)).loanSet) vs[i] outs[i] ∧
-      ToBC outs[i] targetTypes[i] ∧
+      outs[i].toBC = targetTypes[i] ∧
       Value.AllValidLifetimes Γ outs[i] ∧
       Value.WellFormed D Δ Γ Α outs[i] ∧
       outs[i].MutBorrowLinked D Δ Γ Ω ∧
@@ -92,7 +92,6 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
         have hr_i := hr.append
           (Read.fieldAdt rfl (List.getElem?_eq_getElem hiSource) rfl
             (Read.base rfl rfl))
-        obtain ⟨σ, hto_i, hsub_i⟩ := htyped rfl i hiSource hiTarget
         have hvalid_i : vs[i].loanSet ⊆
             (Ω.loanSet ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
               (Value.tuple (outs.take i)).loanSet := by
@@ -104,7 +103,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
             (BC.Values.AllValidLifetimes.of_mem hal.2.1) c (List.getElem_mem hiTarget)
         obtain ⟨target, hsubTarget, htoTarget, halTarget,
             hwfTarget, -, hmutTarget, hsharedTarget⟩ :=
-          BC.Subtype.retargetValue hsub_i hΩ hto_i
+          BC.Subtype.retargetValue (htyped rfl i hiSource hiTarget) hΩ rfl
             (Values.AllValidLifetimes.get hal.2.2 i hiSource)
             (Values.WellFormed.get hwfs i hiSource)
             (hΩ.mutBorrowLinked_of_envRead hr_i)
@@ -125,7 +124,7 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
             (show Subtype D Δ Γ Α
                 ((Ω.loanSet ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
                   (Value.tuple (outs.take i)).loanSet) vs[i] target ∧
-              ToBC target targetTypes[i] ∧
+              target.toBC = targetTypes[i] ∧
               Value.AllValidLifetimes Γ target ∧
               Value.WellFormed D Δ Γ Α target ∧
               target.MutBorrowLinked D Δ Γ Ω ∧
@@ -133,10 +132,12 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
               ⟨hsubTarget, htoTarget, halTarget, hwfTarget, hmutTarget, hsharedTarget⟩)
   obtain ⟨outs, hlenOut, hgood⟩ := build vs.length le_rfl
   have hlenTarget : outs.length = targetTypes.length := by dsimp [targetTypes]; omega
-  have hto_out : ToBC (.adt T (some c) true αs τs outs)
-      (.cons T c αs τs targetTypes) :=
-    .cons rfl hlenTarget (fun i hi =>
-      (hgood i (by omega) (by omega) (by omega) hi).2.1) rfl
+  have hto_out : (Value.adt T (some c) true αs τs outs).toBC =
+      .cons T c αs τs targetTypes := by
+    simp only [Value.toBC]
+    exact congrArg (BC.Value.cons T c αs τs)
+      (Values.toBC_map_eq hlenTarget (fun i hi =>
+        (hgood i (by omega) (by omega) (by omega) hi).2.1))
   have hwf_out : Value.WellFormed D Δ Γ Α (.adt T (some c) true αs τs outs) := by
     refine ⟨⟨T_d, hT, hαs, hτs, c, rfl, hclt, ?_⟩,
       Values.WellFormed.of_get (fun i hi =>
@@ -145,8 +146,9 @@ theorem Value.retargetFoldedAdt {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst τf
     refine ⟨hlenTarget, ?_, by simp⟩
     intro k hk hk'
-    exact ⟨targetTypes[k], (hgood k (by omega) (by omega) hk' hk).2.1,
-      .refl rfl⟩
+    show BC.Compat D outs[k].toBC targetTypes[k]
+    rw [(hgood k (by omega) (by omega) hk' hk).2.1]
+    exact .refl rfl
   refine ⟨.adt T (some c) true αs τs outs,
     .adt rfl rfl (.refl rfl) hlenOut.symm
       (fun i hi => (hgood i hi hi (by omega) (by omega)).1)

@@ -97,13 +97,9 @@ theorem call_realization_step
               hinputDeclared hsignatureLive
           have hentryImage : Ω_e.toBC = substEnv σ f_d.env :=
             hb_e.trans (declaredEnv_eq_substEnv f_d σ)
-          have hci : ∀ q ∈ (Ωls ops.length).bindings, q.2.ConsIndexed := by
-            intro q hq
-            exact Value.WellFormed.consIndexed _
-              (hargInv.core.wellFormedAndLive.bindingsWf q (mem_consAnonList_of_mem hq))
           have hΓ₀ : Γ₀.frozen ⊆ Γ.live := fun α hα => Γ.frozenLive (hf₀ hα)
           have htransport := callee_sourceTransport hD hwf hlenτ.symm hσlft hσty hfallback
-            hfresh hwargs hτs heargs hmove hforget hΓ₀ hci
+            hfresh hwargs hτs heargs hmove hforget hΓ₀
           have hsig : ∀ α ∈ f_d.lifetimes,
               α ∈ (f_d.lftCtx hwf.validLftCtx).frozen :=
             fun α hα => List.mem_toFinset.mpr hα
@@ -213,7 +209,7 @@ theorem call_realization_step
                     (Ω_c := Ω_c) (Ω_e := Ω_e)
                     hs rfl hdecl hlenα hlenτ rfl hleninputs hσlft hσty hlstart hchain hfresh rfl
                     hentrySubtype hentryFrame hbodyExec hreturnLe hplace_o hsub_out hwrite_out
-                    hmove_out hdrop_r rfl hplace_dest hto_dest hcompat_dest hforget_dest
+                    hmove_out hdrop_r rfl hplace_dest hcompat_dest hforget_dest
                     hwrite_dest rfl rfl
                 · rw [hOut, hb_f]
                   exact Set.mem_insert_of_mem _ (Set.mem_singleton _)

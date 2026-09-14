@@ -882,7 +882,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
     {τ_p τ_c : BC.Value}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hpl : Place Γ Ω p .mut v_c ⟨i, Pi⟩)
-    (hto : ToBC v_c τ_c)
+    (hto : v_c.toBC = τ_c)
     (hwfτ : BC.Value.AllValidLifetimes Γ τ_p)
     (hcompat : BC.Compat D τ_p τ_c)
     (hα : LftLive Γ α)
@@ -937,7 +937,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             Value.AllValidLifetimes.read halOld hreadV.toRead
           have hwfτp : BC.Value.WellFormed D Δ.toBC τ_p :=
             (BC.Compat.wellFormed_iff hwf.declsWf hcompat).mpr
-              (hto.toBC_eq ▸ hwfCurrent.toBC)
+              (hto ▸ hwfCurrent.toBC)
           have hwfLoan :
               (Value.mutLoan true ℓ α α τ_p []).WellFormed D Δ Γ ∅ := by
             /- The created loan is visible (`ML true`), so the hidden-loan
@@ -950,7 +950,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
           have hshape :
               (Value.mutLoan true ℓ α α τ_p []).toBC.shape =
                 v_c.toBC.shape := by
-            rw [hto.toBC_eq]
+            rw [hto]
             simpa only [Value.toBC, latestFuture,
               BC.Value.shape] using
               hcompat.toShape
@@ -963,7 +963,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
               Value.WellFormed D Δ Γ ∅
                 (.mutBorrow ℓ α (some β) τ_p v_c) := by
             exact ⟨hαβ,
-              ⟨τ_c, hto, BC.Compat.symm hcompat⟩,
+              (by simpa only [CompatType, hto] using BC.Compat.symm hcompat),
               hwfCurrent, hwfτp⟩
           have halHead :
               Value.AllValidLifetimes Γ

@@ -21,7 +21,7 @@ theorem move_operand_outFrames {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : EvalOp D Δ Γ Ω (.move p) v Ω') :
     Ω'.outFrames = Ω.outFrames := by
   cases h with
-  | move hop hp hm ht hcompat he =>
+  | move hop hp hm hcompat he =>
       exact write_outFrames_current (mutable_place_current hw hc hp) he
   | copy hop hp hc hs he => cases hop
   | lit hop hv he => cases hop
@@ -119,7 +119,7 @@ theorem operand_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
       Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
       (Env.consAnonList (v :: held) Ω').BorrowDepAcyclic ∧
-      Ω'.toBC = Ω_r' ∧ ToBC v τ ∧ Ω'.outFrames = Ω.outFrames ∧
+      Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnonList (v :: held) Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   obtain ⟨Ω', v, he, hi, ha', hb, ht, hout, hv⟩ :=

@@ -45,41 +45,36 @@ theorem Env.SimInvariant.head_hiddenMutLoan_elim {Δ : TyVarCtx}
     · exact Bool.false_ne_true hmode
     · simp at hγ
 
-/-- §2.4: the hidden-shared-loan disjunct is forced — `ToBc-SharedLoan-Hidden`
+/-- §2.4: the hidden-shared-loan disjunct is forced — `toBC`'s hidden-SL case
     erases the wrapper, so a literal's LLBCα witness may be a stack of hidden
     shared loans around it. -/
 theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
-    (h : ToBC v (.lit τ_lit)) :
+    (h : v.toBC = .lit τ_lit) :
     (∃ lv : Literal, v = .lit lv ∧ lv.toType = .lit τ_lit) ∨
     v.HiddenMutLoan (.lit τ_lit) ∨
     v.HiddenCyclicMutLoan (.lit τ_lit) ∨
     v.HiddenShrLoan (.lit τ_lit) := by
-  cases h with
-  | lit hv hτ => exact Or.inl ⟨_, hv, hτ.symm⟩
-  | mutLoanHidden hv hτ =>
+  apply Value.toBC_cases h
+  case lit =>
+      intro lv hv hτ
+      exact Or.inl ⟨lv, hv, hτ.symm⟩
+  case mutLoanHidden =>
+      intros
+      rename_i hv hτ
       exact Or.inr (Or.inl ⟨_, _, _, _, _, hv, hτ.symm⟩)
-  | cyclicMutLoanHidden hv hτ =>
+  case cyclicMutLoanHidden =>
+      intros
+      rename_i hv hτ
       exact Or.inr (Or.inr (Or.inl ⟨_, _, _, _, hv, hτ.symm⟩))
-  | shrLoanHidden hv hto hτ =>
+  case shrLoanHidden =>
+      intros
+      rename_i hv hto hτ
       subst hτ
       exact Or.inr (Or.inr (Or.inr ⟨_, _, _, hv, hto⟩))
-  | shrLoanVisible _ _ hτ => simp at hτ
-  | cyclicMutLoanVisible _ hτ => simp at hτ
-  | cyclicMutBorrow _ hτ => simp at hτ
-  | var _ hτ => simp at hτ
-  | tuple _ hτ _ _ => simp at hτ
-  | mutLoanVisible _ hτ => simp at hτ
-  | mutBorrow _ _ hτ => simp at hτ
-  | deadMutBorrow _ hτ => simp at hτ
-  | virtualMutLoan _ hτ => simp at hτ
-  | fakeMutLoan _ _ hτ => simp at hτ
-  | shrBorrow _ hτ => simp at hτ
-  | deadShrBorrow _ hτ => simp at hτ
-  | box _ _ hτ => simp at hτ
-  | bot _ hτ => simp at hτ
-  | adt =>
-      simp only [reduceCtorEq] at *
-  | cons =>
+  case var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+      | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
+      | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot | unindexed =>
+      intros
       simp only [reduceCtorEq] at *
 
 theorem simInvariant_tail_lit {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
@@ -122,7 +117,7 @@ theorem rvBoolNeg_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
     simpa [Env.consAnonList] using
       wf_tail_loanFree hwf (by simp [Value.loans])
   refine ⟨Ω', .lit (.bool (!b)), EvalRv.boolNeg rfl he rfl,
-    ?_, hΩ, ToBC.lit rfl rfl⟩
+    ?_, hΩ, (by simp only [Value.toBC, BC.Literal.Val.toType, BC.Literal.Val.ty])⟩
   refine ⟨⟨?_, hanon, hfrozen⟩, ?_⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_loanFree hwfΩ rfl (by trivial) (by trivial)
@@ -168,7 +163,8 @@ theorem rvU32Add_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     simpa [Env.consAnonList] using
       wf_tail_loanFree hwf₂ (by simp [Value.loans])
   refine ⟨Ω₂, .lit (.u32 (n + m)),
-    EvalRv.u32Add rfl he₁ he₂ rfl, ?_, hΩ₂, ToBC.lit rfl rfl⟩
+    EvalRv.u32Add rfl he₁ he₂ rfl, ?_, hΩ₂,
+    (by simp only [Value.toBC, BC.Literal.Val.toType, BC.Literal.Val.ty])⟩
   refine ⟨⟨?_, hanon₂, hfrozen₂⟩, ?_⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_loanFree hwfΩ₂ rfl (by trivial) (by trivial)
@@ -186,7 +182,7 @@ theorem rvNew_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {o : BC.Operand}
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed'⟩ := hinv'
   refine ⟨Ω', .box v, EvalRv.new rfl he rfl,
     ⟨⟨by simpa [Env.consAnonList] using wf_consAnon_box hwf, hanon, hfrozen⟩, ?_⟩,
-    hΩ, ToBC.box rfl hto rfl⟩
+    hΩ, (by simp only [Value.toBC, hto])⟩
   intro π_l vis ℓ α τ_f τs hread
   exact Env.ClosedCycles.consAnon (w := Value.box v)
     hclosed'.tail_consAnonList
@@ -222,13 +218,12 @@ theorem rvMutBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   let target :=
     Value.mutBorrow ℓ α (some β) τ_p v_c
   refine ⟨Ω', target,
-    EvalRv.mutBorrow rfl hpl hto hcompat hwfτ
+    EvalRv.mutBorrow rfl hpl (by simpa only [hto] using hcompat) hwfτ
       hβ hαβ hfresh hwrite rfl,
     ?_,
     envWrite_toBC hpl hacc hwrite hwr
-      (ToBC.mutLoanVisible rfl rfl)
-      (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq)),
-    ToBC.mutBorrow rfl hto rfl⟩
+      (by simp only [Value.toBC, latestFuture]),
+    (by simp only [target, Value.toBC, hto])⟩
   have hnc : PathElem.cycle ∉ BC.PathElems.toLLBCA Pi :=
     BC.PathElems.cycle_not_mem_toLLBCA Pi
   refine ⟨⟨?_, hanon.write_place hpl hnc hwrite,
@@ -284,12 +279,12 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
      at the default mode. -/
   have hrel_a : SharedSubtypeVT D Δ Γ v_a τ_c := by
     have hrefl : SharedSubtypeVT D Δ Γ v_a τ_a := by
-      rw [← hto_a.toBC_eq]
+      rw [← hto_a]
       exact hwf_a.shared_toBC hD
     exact SharedSubtypeVT.trans hD hwf_a hrefl hss
   have hwfτc : BC.Value.WellFormed D Δ.toBC τ_c :=
     (BC.SharedSubtype.wellFormed_compat hD hss).1.mp
-      (hto_a.toBC_eq ▸ hwf_a.toBC)
+      (hto_a ▸ hwf_a.toBC)
   obtain ⟨ℓ, hfresh⟩ :=
     exists_freshLoanSet (Ω.loanSet ∪ v_a.loanSet)
   have hfreshΩ : Ω.FreshLoan ℓ := by
@@ -333,9 +328,8 @@ theorem rvShrBorrowFresh_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pl
     ?_,
     envWrite_toBC_noShrDeref
       hclosed hreal hpl hacc hwrite hwr
-      (ToBC.shrLoanVisible rfl hto_a rfl)
-      (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq)),
-    ToBC.shrBorrow rfl rfl⟩
+      (by simp only [Value.toBC, hto_a]),
+    (by simp only [target, Value.toBC])⟩
   refine ⟨⟨by
     simpa [Env.consAnonList, target] using hwfResult,
     hanon.write_place_shared hclosed hpl hwrite,
@@ -431,7 +425,7 @@ theorem rvShrBorrowBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.P
   refine ⟨Ω, target,
     EvalRv.shrBorrowBorrow rfl hpl hloan hβ hα₀β
       hpeFull hrel_c hal_c rfl,
-    ?_, rfl, ToBC.shrBorrow rfl rfl⟩
+    ?_, rfl, (by simp only [target, Value.toBC])⟩
   refine ⟨⟨by
     simpa [Env.consAnonList, target] using hwfResult,
     hanon, hfrozen⟩, ?_⟩
@@ -480,7 +474,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
     hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))
   obtain ⟨Α_l, hwf_vl⟩ := hwf.wellFormed_of_envRead hread_l
   have hrel_l : SharedSubtypeVT D Δ Γ v_l τ_l := by
-    rw [← hto_l.toBC_eq]
+    rw [← hto_l]
     exact hwf_vl.shared_toBC hwf.declsWf
   obtain ⟨v_out, π', hpe, hrel_out, hal_out⟩ :=
     placeEval_shared_subtype hwf hacyc hproj
@@ -513,7 +507,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
   refine ⟨Ω, target,
     EvalRv.shrBorrowLoan rfl hpl hβ hαβ hpe_eval
       hrel_c hal_c rfl,
-    ?_, rfl, ToBC.shrBorrow rfl rfl⟩
+    ?_, rfl, (by simp only [target, Value.toBC])⟩
   refine ⟨⟨by
     simpa [target, Env.consAnonList] using hwfTarget, hanon, hfrozen⟩, ?_⟩
   intro π_l vis ℓ' α' τ_f' τs' hread

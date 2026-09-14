@@ -375,7 +375,7 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
       subst_vars
       exact hcomponents i hi
   | lit htarget => cases htarget
-  | mutBorrow htarget hto hsub hinner => cases htarget
+  | mutBorrow htarget hsub hinner => cases htarget
   | deadMutBorrow htarget hinner => cases htarget
   | mutLoan htarget hinner => cases htarget
   | cyclicMutLoan htarget hinner => cases htarget
@@ -407,7 +407,7 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
   | var htarget hconstraint => cases htarget
   | tuple htarget hcomponents => cases htarget
   | lit htarget => cases htarget
-  | mutBorrow htarget hto hsub hinner => cases htarget
+  | mutBorrow htarget hsub hinner => cases htarget
   | deadMutBorrow htarget hinner => cases htarget
   | mutLoan htarget hinner => cases htarget
   | cyclicMutLoan htarget hinner => cases htarget
@@ -1254,11 +1254,9 @@ private theorem Value.EndableEvidence.of_hasType (hD : D.WellFormed) {Δ : TyVar
     (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α τ_p τ_f)
     (hsource : BCValueEndableSource D Δ Γ Alpha τ_f) :
     v.EndableEvidence D Δ Γ Alpha := by
-  obtain ⟨τ_v, hto, hsub⟩ := htype
   have hsub' :
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α v.toBC τ_f := by
-    rw [hto.toBC_eq]
-    exact BC.Subtype.trans hsub hfuture
+      BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α v.toBC τ_f :=
+    BC.Subtype.trans htype hfuture
   exact .source rfl
     (BCValueEndableSource_mono hD hwfv.toBC hsub' hsource)
 
@@ -1303,9 +1301,8 @@ private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
   obtain ⟨hlenf, _, hhas⟩ := hfields _ rfl
   have hiField : i < (T_d.fieldTypes n αs τs).length := by
     rw [← hlenf]; exact hi
-  obtain ⟨τ₀, hto, hsub⟩ := hhas hcons i hi hiField
   refine BCValueEndableSource_mono hD
-    (Values.WellFormed.get hwfvs i hi).toBC (hto.toBC_eq ▸ hsub) ?_
+    (Values.WellFormed.get hwfvs i hi).toBC (hhas hcons i hi hiField) ?_
   exact BCValueEndableSource_childSources hD hwfAdt hsource T_d hd n i hiField
 
 /-! ### Carrying the endable evidence down a read
@@ -1360,8 +1357,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
             have hsub :=
               BCValueEndableSource_pending_mutBorrow
                 hpending hsource
-            exact ⟨current.toBC, ToBC.total (v := current)
-              (Value.WellFormed.consIndexed _ hwf.2.2.1), hsub⟩
+            exact hsub
         | source heq hsource =>
             subst_vars
             have hsource' :
@@ -1371,8 +1367,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
             have hsub :=
               BCValueEndableSource_pending_mutBorrow
                 hpending hsource'
-            exact ⟨current.toBC, ToBC.total (v := current)
-              (Value.WellFormed.consIndexed _ hwf.2.2.1), hsub⟩
+            exact hsub
       · subst_vars
         right
         refine ⟨vis, α₀, α, τ_f, τs, rfl, ?_⟩
@@ -1392,7 +1387,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
               subst_vars
               cases vis with
               | true =>
-                  /- `ToBc-MutLoan-Visible`: BC sees the loan wrapper, so the
+                  /- `toBC`'s visible-ML case: BC sees the loan wrapper, so the
                      future view's evidence is the wrapper's child evidence. -/
                   have hwhole :
                       BCValueEndableSource D Δ Γ Alpha
@@ -1405,7 +1400,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                       hinv.wellFormed.declsWf
                       (by simpa only [Value.toBC] using hwf.toBC) hwhole
               | false =>
-                  /- `ToBc-MutLoan-Hidden`: BC sees the future view itself. -/
+                  /- `toBC`'s hidden-ML case: BC sees the future view itself. -/
                   exact BCValueEndableSource_of_forgettable
                     (by simpa [Value.toBC] using hforget.toBC)
           | source heq hsource =>
@@ -1480,7 +1475,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
-            | mutBorrow htarget hto hsub hforgetInner =>
+            | mutBorrow htarget hsub hforgetInner =>
                 injection htarget
                 subst_vars
                 exact .forgettable rfl hforgetInner
@@ -1879,8 +1874,7 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
   have hvalue := EnvRead.det hread hborrow'
   injection hvalue
   subst_vars
-  obtain ⟨τ_v, hto, hsub⟩ := hpromise
-  exact ⟨τ_v, hto, BC.Subtype.trans hsub hrelated⟩
+  exact BC.Subtype.trans hpromise hrelated
 
 inductive Env.HardReady
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop where

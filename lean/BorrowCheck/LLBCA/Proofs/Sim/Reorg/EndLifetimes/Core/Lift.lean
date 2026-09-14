@@ -287,12 +287,12 @@ private theorem Value.EndLifetimes.toBCAux
       have hlatest := latestFuture.endLifetimes hf hlen hs
       cases vis with
       | true =>
-          /- ToBc-MutLoan-Visible: both images keep the BC mutable-loan wrapper,
+          /- `toBC`'s visible-ML case: both images keep the BC mutable-loan wrapper,
              and its current lifetime survives because it is not being ended. -/
           simp only [Value.toBC]
           exact .mutLoan_valid hnone.2 hlatest
       | false =>
-          /- ToBc-MutLoan-Hidden: both images are the latest future view itself,
+          /- `toBC`'s hidden-ML case: both images are the latest future view itself,
              so the wrapper never appears. -/
           simp only [Value.toBC]
           exact hlatest
@@ -344,12 +344,12 @@ private theorem Value.EndLifetimes.toBCAux
       simp only [Value.noLifetimeFor] at hnone
       cases vis with
       | true =>
-          /- ToBc-SharedLoan-Visible: both images keep the BC shared-loan
+          /- `toBC`'s visible-SL case: both images keep the BC shared-loan
              wrapper, and its lifetime survives because it is not being ended. -/
           simp only [Value.toBC]
           exact .shrLoan_valid hnone.1 (ih hnone.2)
       | false =>
-          /- ToBc-SharedLoan-Hidden: BC does not see the loan on either side,
+          /- `toBC`'s hidden-SL case: BC does not see the loan on either side,
              so the images are those of the inner values. -/
           simp only [Value.toBC]
           exact ih hnone.2
@@ -402,7 +402,7 @@ private theorem Value.EndLifetimes.toBCAux
           exact .adt rfl rfl hlenτ hendsτ
       | none, _ =>
           subst hn
-          simp only [Value.toBC]
+          simp only [Value.toBC_adt_none]
           exact .adt rfl rfl hlenτ hendsτ
 
 private theorem List.EndLifetimes.liftLatest
@@ -535,7 +535,7 @@ private theorem Value.EndLifetimes.existsToBC
         simp only [Value.noLifetimeFor] at hnone
         cases vis with
         | true =>
-            /- ToBc-MutLoan-Visible: the BC image is the loan wrapper, so the BC
+            /- `toBC`'s visible-ML case: the BC image is the loan wrapper, so the BC
                ending is inverted through the BC mutable-loan rule first. -/
             simp only [Value.toBC] at hend
             obtain ⟨σ', hout, hinner⟩ :=
@@ -551,7 +551,7 @@ private theorem Value.EndLifetimes.existsToBC
               rw [← hs2.length_eq]; exact hi
             simpa only [List.get_eq_getElem] using hs2.get hi hi'
         | false =>
-            /- ToBc-MutLoan-Hidden: the BC image is the latest future view itself,
+            /- `toBC`'s hidden-ML case: the BC image is the latest future view itself,
                so the given BC ending already is an ending of that view. -/
             simp only [Value.toBC] at hend
             obtain ⟨τ'_f, τs', hf, hs2, hlatest⟩ :=
@@ -676,7 +676,7 @@ private theorem Value.EndLifetimes.existsToBC
           omega
         cases vis with
         | true =>
-            /- ToBc-SharedLoan-Visible: BC sees the loan wrapper, so the given BC
+            /- `toBC`'s visible-SL case: BC sees the loan wrapper, so the given BC
                ending must itself be a shared-loan ending. -/
             simp only [Value.toBC] at hend
             obtain ⟨σ', hout, hinner⟩ :=
@@ -688,7 +688,7 @@ private theorem Value.EndLifetimes.existsToBC
             exact ⟨.shrLoan true ℓ α w, .shrLoan rfl rfl hw,
               by simp [Value.toBC, hweq]⟩
         | false =>
-            /- ToBc-SharedLoan-Hidden: BC does not see the loan at all, so the
+            /- `toBC`'s hidden-SL case: BC does not see the loan at all, so the
                given BC ending is already an ending of the inner value's image. -/
             simp only [Value.toBC] at hend
             obtain ⟨w, hw, hweq⟩ :=
@@ -800,7 +800,7 @@ private theorem Value.EndLifetimes.existsToBC
                   simpa only [List.get_eq_getElem] using hzs.get hk hk'),
               by simp [Value.toBC]⟩
         | none =>
-            simp only [Value.toBC] at hend
+            simp only [Value.toBC_adt_none] at hend
             obtain ⟨τe, hout, hlenτ, hendsτ⟩ :=
               BC.Value.EndLifetimes.adt_inv hend
             subst hout
@@ -812,21 +812,18 @@ private theorem Value.EndLifetimes.existsToBC
                   have hk' : k < zs.length := by
                     rw [← hzs.length_eq]; exact hk
                   simpa only [List.get_eq_getElem] using hzs.get hk hk'),
-              by simp [Value.toBC]⟩
+              by simp only [Value.toBC_adt_none]⟩
 
 private theorem Value.endLifetimes_lift
     (Ξ : BC.LftCtx) :
     ∀ (v : Value) (τ' : BC.Value),
-      v.ConsIndexed →
       v.noLifetimeFor Ξ →
       v.toBC.EndLifetimes D Ξ τ' →
-      ∃ v', v.EndLifetimes D Ξ v' ∧ ToBC v' τ' := by
-  intro v τ' hcons hnone hend
+      ∃ v', v.EndLifetimes D Ξ v' ∧ v'.toBC = τ' := by
+  intro v τ' hnone hend
   obtain ⟨v', hendv, heq⟩ :=
     Value.EndLifetimes.existsToBC Ξ v τ' hnone hend
-  have hto := ToBC.total (hendv.consIndexed hcons)
-  rw [heq] at hto
-  exact ⟨v', hendv, hto⟩
+  exact ⟨v', hendv, heq⟩
 
 /-- Every environment has *some* lifetime-ending image: frames are preserved and
     each binding is sent to an arbitrary image of its value. Used for the
@@ -853,7 +850,6 @@ theorem Env.endLifetimes_lift
     {Ξ : BC.LftCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hnone : Ω.noLifetimeFor Ξ)
-    (hcons : ∀ p ∈ Ω.bindings, p.2.ConsIndexed)
     (hend : BC.Env.EndLifetimes D Ξ Ω.toBC Ω'_r) :
     ∃ Ω', Env.EndLifetimes D Ξ Ω Ω' ∧
       Ω'.toBC = Ω'_r := by
@@ -886,18 +882,13 @@ theorem Env.endLifetimes_lift
                       p.2.noLifetimeFor Ξ := by
                     intro p hp
                     exact hnone p (by simp [hp])
-                  have hvCons : v.ConsIndexed := hcons (b, v) (by simp)
-                  have hpsCons : ∀ p ∈ (Env.mk rest).bindings,
-                      p.2.ConsIndexed := by
-                    intro p hp
-                    exact hcons p (by simp [hp])
                   cases b with
                   | anon =>
                       have hend' : BC.Env.EndLifetimes D Ξ
                           (Env.mk rest).toBC ⟨bindings_r⟩ := by
                         simpa [Env.toBC, bindingsToBC] using hend
                       obtain ⟨rest', hrest, hto⟩ :=
-                        ih hps hpsCons bindings_r hend'
+                        ih hps bindings_r hend'
                       obtain ⟨v', hv'⟩ := Value.EndLifetimes.exists Ξ v
                       refine ⟨.binding .anon v' :: rest', ?_, ?_⟩
                       · exact ⟨congrArg (fun l => false :: l) hrest.1,
@@ -916,16 +907,16 @@ theorem Env.endLifetimes_lift
                           have hx' : x = x' := by simpa using hx
                           subst x'
                           obtain ⟨v', hv', hto_v'⟩ :=
-                            Value.endLifetimes_lift Ξ v τ' hvCons hv hvalue
+                            Value.endLifetimes_lift Ξ v τ' hv hvalue
                           obtain ⟨rest', hrest, hto⟩ :=
-                            ih hps hpsCons bindings_r' htail
+                            ih hps bindings_r' htail
                           refine ⟨.binding (.named x) v' :: rest', ?_, ?_⟩
                           · exact ⟨congrArg (fun l => false :: l) hrest.1,
                               .cons ⟨rfl, hv'⟩ hrest.2⟩
                           · simp only [Env.curFrame_cons_binding,
                               Env.bindings_cons_binding, bindingsToBC,
                               List.filterMap_cons]
-                            rw [hto_v'.toBC_eq]
+                            rw [hto_v']
                             exact congrArg (fun tail => (x, τ') :: tail) hto
         obtain ⟨elems', hbindings, hto⟩ := key
         exact ⟨⟨elems'⟩, hbindings,

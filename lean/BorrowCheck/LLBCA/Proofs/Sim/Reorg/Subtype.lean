@@ -862,8 +862,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
                   hwt_out, hmut_out, hborrow_out, hshared_out⟩ :=
                 BorrowCheck.LLBCA.BC.Subtype.retargetValue
                   hsub hwf
-                  (ToBC.total (v := v) (by
-        consindexed)) hal_v hwt_v hborrow_v hshared_v
+                  rfl hal_v hwt_v hborrow_v hshared_v
                   (Finset.Subset.trans hread.loanSet_subset hΩΛ)
                   hal_target hD
               have hsub_base : Subtype D Δ Γ ∅ Ω.loanSet v out :=
@@ -890,7 +889,7 @@ private theorem retargetBindingsAux {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
                   simp only [bindingsToBC, List.filterMap_cons, hb]
                   change (x, out.toBC) :: bindingsToBC out_tail =
                     (x, τ') :: targets
-                  rw [hto_out.toBC_eq, hto_tail]⟩
+                  rw [hto_out, hto_tail]⟩
 
 /-- The bindings past the first `Frame` are invisible to BC, so a retargeting of
     the whole environment must carry them through *unchanged*. This is exactly

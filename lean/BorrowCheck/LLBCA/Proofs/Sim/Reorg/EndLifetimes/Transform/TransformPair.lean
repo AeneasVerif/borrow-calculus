@@ -47,7 +47,6 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
       CompatType D (.tuple vs) σ →
       CompatType D (.tuple (vs.set i target)) σ := by
     intro σ hcompat
-    obtain ⟨σ_v, hto, hc⟩ := hcompat
     have hback :
         BC.Subtype D Δ.toBC Γ' Α
           (Value.tuple (vs.set i target)).toBC
@@ -61,14 +60,7 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
         · exact .refl (by
             simp [List.getElem_map,
               List.getElem_set_ne (fun heq => hji heq.symm)]))
-    exact ⟨_,
-      ToBC.total (v := _)
-        (by
-          have h' := Value.WellFormed.consIndexed _ htargetWf
-          exact h'),
-      BC.Compat.trans (hback.toCompat hD htargetWf.toBC) (by
-        rw [hto.toBC_eq]
-        exact hc)⟩
+    exact BC.Compat.trans (hback.toCompat hD htargetWf.toBC) hcompat
   cases hview with
   | var hv hτ hcontains => cases hv
   | tuple hsource hτ hlen hcomponents =>
@@ -573,10 +565,10 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
     (List.getElem?_eq_some_iff.mp hlookup).1
   have hget : vs[i] = source :=
     (List.getElem?_eq_some_iff.mp hlookup).2
-  -- `ToBc-Adt` discards the fields, so the two conversions are equal; only
-  -- `ToBc-Cons` has anything to compare.
+  /- `toBC`'s folded-ADT case discards the fields, so the two conversions are equal;
+     only its constructor case has anything to compare. -/
   cases n? with
-  | none => exact .refl (by simp [Value.toBC])
+  | none => exact .refl (by simp only [Value.toBC_adt_none])
   | some n =>
       cases cons with
       | false => exact .refl (by simp [Value.toBC])
@@ -616,20 +608,12 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
       CompatType D (.adt T n? cons αs τs vs) σ →
       CompatType D (.adt T n? cons αs τs (vs.set i target)) σ := by
     intro σ hcompat
-    obtain ⟨σ_v, hto, hc⟩ := hcompat
     have hback :
         BC.Subtype D Δ.toBC Γ' Α
           (Value.adt T n? cons αs τs (vs.set i target)).toBC
           (Value.adt T n? cons αs τs vs).toBC :=
       Value.EndTransform.adt_subtypeBack h hlookup hΓΓ'
-    exact ⟨_,
-      ToBC.total (v := _)
-        (by
-          have h' := Value.WellFormed.consIndexed _ htargetWf
-          exact h'),
-      BC.Compat.trans (hback.toCompat hD htargetWf.toBC) (by
-        rw [hto.toBC_eq]
-        exact hc)⟩
+    exact BC.Compat.trans (hback.toCompat hD htargetWf.toBC) hcompat
   cases hview with
   | var hv hτ hcontains => cases hv
   | adt hsource hτv hd hcompat hidx hm hfield hlen hcomponents =>

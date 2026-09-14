@@ -647,9 +647,9 @@ theorem Subtype.closedCycles {Δ : TyVarCtx}
     subst target
     exact Value.ClosedCycles.mutLoan
   case virtualMutLoan =>
-    intro Α Λ source target inner inner' α₀ α β τ_f τ_v
+    intro Α Λ source target inner inner' α₀ α β τ_f
       τs τs' hsource htarget hle hprefix hinner
-      hseq hto hbase hforget ih _ hcc
+      hseq hbase hforget ih _ hcc
     subst source
     subst target
     exact Value.ClosedCycles.virtualMutLoan
@@ -765,8 +765,8 @@ theorem Subtype.closedCycles {Δ : TyVarCtx}
       subst hw'
       exact hcc)
   case virtualMutLoanRight =>
-    intro Α Λ source target inner inner' α τ_f τ_v τs
-      hsource htarget hlive hinner hforget hto hbase hseq ih _ hcc
+    intro Α Λ source target inner inner' α τ_f τs
+      hsource htarget hlive hinner hforget hbase hseq ih _ hcc
     subst source
     subst target
     exact Value.ClosedCycles.virtualMutLoan (ih hcc)

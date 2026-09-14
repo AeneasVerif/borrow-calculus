@@ -401,12 +401,10 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             .bot rfl rfl (.base rfl rfl)
           have hs := ih hw hwf.2.2.1 (hinnerRead.loanSet_subset.trans hvalid) hsub hback
           have hwf' := hwf.2.2.1.subtype hD hs
-          have hto := ToBC.total (Value.WellFormed.consIndexed _ hwf')
           have hb := hw.subtype_back hr.toRead hback Γ Α
-          have hf := transportForgettableBackward hD hwf' hto
+          have hf := transportForgettableBackward hD hwf' rfl
             (BC.Subtype.forgettable_left hD hwf'.toBC hb hwf.1.toBC)
           have hc := CompatType.subtype hD hwf.2.1 hs hwf.2.2.1.to_allowDead hwf'
-            (Value.WellFormed.consIndexedDeep _ hwf.2.2.1)
           exact .botBotValue rfl rfl (.refl rfl) hs hf hc
       | base | var | derefBox | derefMutBorrow | deadMutBorrow | deadShrBorrow
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan
@@ -450,7 +448,6 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hs := ih hw hwf_i (hinnerRead.loanSet_subset.trans hvalid)
             (by simpa only [Value.alphaAt, hget] using hsub) hback
           have hwf_i' := hwf_i.subtype hD hs
-          have hto := ToBC.total (Value.WellFormed.consIndexed _ hwf_i')
           have hb := hw.subtype_back hr.toRead hback Γ Α
           have hvalid' : (Value.tuple vs).loanSet ⊆ Λ := by
             simpa only [Value.loanSet, Value.loans] using hvalid
@@ -468,8 +465,7 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             · subst j
               rw [List.getElem_set_self]
               rw [hvalue] at htype
-              obtain ⟨σ, htoOld, hσ⟩ := htype
-              exact ⟨_, hto, BC.Subtype.trans hb (htoOld.toBC_eq ▸ hσ)⟩
+              exact BC.Subtype.trans hb htype
             · simpa only [HasType, List.getElem_set, if_neg (Ne.symm hji)] using htype
           · intro hcons
             simp only [hc, Option.isSome_some]

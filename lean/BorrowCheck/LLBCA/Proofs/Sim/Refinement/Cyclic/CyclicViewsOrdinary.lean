@@ -159,10 +159,8 @@ theorem CyclicRepr.toBC_subtype
               intro i hi
               have hi' : i < ds.length := by simpa using hi
               have hi₀ : i < cs.length := by omega
-              obtain ⟨σ, hto, hs⟩ := htyped rfl i hi₀ (by omega)
-              rw [← hto.toBC_eq] at hs
               simpa only [List.getElem_map] using
-                BC.Subtype.trans (hsubfields i hi' hi₀) hs
+                BC.Subtype.trans (hsubfields i hi' hi₀) (htyped rfl i hi₀ (by omega))
 termination_by sizeOf v
 decreasing_by
   all_goals

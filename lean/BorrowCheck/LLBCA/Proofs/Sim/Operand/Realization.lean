@@ -15,7 +15,7 @@ def OpSimHeldWith (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
     Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
     (Env.consAnonList (v :: held) Ω').BorrowDepAcyclic ∧
-    Ω'.toBC = Ω_r' ∧ ToBC v τ ∧ P (Env.consAnonList (v :: held) Ω')
+    Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ P (Env.consAnonList (v :: held) Ω')
 
 theorem OpSimHeldWith.sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {P : Env → Prop} {held : List Value} {Ω : Env} {op : BC.Operand}

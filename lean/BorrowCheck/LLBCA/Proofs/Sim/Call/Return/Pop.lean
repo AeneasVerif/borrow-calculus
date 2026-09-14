@@ -163,7 +163,7 @@ theorem current_droppable_of_binding_bottoms
     (hD : D.WellFormed)
     (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅)
     (hd : Env.AnonDroppable D Δ Γ Ω)
-    (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, ToBC v (.bot τ)) :
+    (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
     ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2 := by
   rintro ⟨b, v⟩ hp
   have hm := Env.mem_bindings_of_mem_curFrame hp
@@ -178,7 +178,7 @@ theorem current_droppable_of_binding_bottoms
 theorem current_droppable_of_named_bottoms
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hw : Env.WellFormed D Δ Γ Ω) (hd : Env.AnonDroppable D Δ Γ Ω)
-    (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, ToBC v (.bot τ)) :
+    (hb : ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ) :
     ∀ p ∈ Ω.curFrame.bindings, Forgettable D Δ Γ ∅ false p.2 := by
   exact current_droppable_of_binding_bottoms hw.declsWf hw.bindingsWf hd hb
 

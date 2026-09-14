@@ -54,7 +54,7 @@ theorem assign_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       BC.EvalRv D Δ.toBC Γ Ω_i.toBC rv τ Ω_r' →
       Env.SimInvariant D Δ Γ [] Ω_i → Ω_i.BorrowDepAcyclic → P Ω_i →
       ∃ Ω' v, EvalRv D Δ Γ Ω_i rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-        Ω'.toBC = Ω_r' ∧ ToBC v τ ∧ P (Env.consAnon v Ω') := by
+        Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ P (Env.consAnon v Ω') := by
     intro Ω_i rv τ Ω_r' hbc hi ha hP
     obtain ⟨Ω', v, he, hi', hb, ht, hout, hv⟩ :=
       rvalue_sim_framed hf hcs hty hbc hi ha hP.2

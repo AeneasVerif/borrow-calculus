@@ -63,7 +63,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
       ∃ v_f : Value,
         subtypedValSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l)
           Ω.loanSet v_c (τ_f :: τs) v_f ∧
-        ToBC v_f (latestFuture τ_f τs) ∧
+        v_f.toBC = latestFuture τ_f τs ∧
         v_f.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true ∧
         v_f.AllValidLifetimes Γ ∧
         (∀ Α : Finset Lifetime,
@@ -78,7 +78,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
       Path.Disjoint π_l π_b ∨
         Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l :=
     EnvRead.cyclicMutLoan_disjoint_or_inside hloan hborrow
-  obtain ⟨τ_cur, hto_c, hsub_c⟩ := hcurrent
+  have hsub_c : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v_c.toBC τ_f := hcurrent
   /- The loan's future sequence and the borrow's retained value are read at two
      *independent* existential indices (`Value.WellFormed.read` cannot pin
      either). They are reconciled here without a join: the cyclic-mutable-borrow
@@ -91,7 +91,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
     hinv.wellFormed.wellFormed_read hborrow
   have hseq :
       subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l)
-        τ_cur (τ_f :: τs) :=
+        v_c.toBC (τ_f :: τs) :=
     ⟨hsub_c.of_empty_alpha, hwfLoan.2.1⟩
   have hvalueWf :
       v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true :=
@@ -111,7 +111,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
         hinv.wellFormed.declsWf
         (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
         Finset.Subset.rfl hroot.loanSet_subset
-        hvalueWf hto_c
+        hvalueWf rfl
         hvalueValid
         (by
           intro t ht
@@ -151,7 +151,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
         hinv.wellFormed.declsWf
         (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
         Finset.Subset.rfl hroot.loanSet_subset
-        hvalueWf hto_c
+        hvalueWf rfl
         hvalueFrozen
         (by
           intro t ht

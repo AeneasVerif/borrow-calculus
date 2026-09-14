@@ -549,7 +549,7 @@ private theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     (hD : D.WellFormed) (hwf : BC.Value.WellFormed D Δ.toBC τ_v)
     (hsub : BC.Subtype D Δ.toBC Γ Α τ_v τ) :
     HasType D Δ Γ Α (.bot none τ_v) (.bot τ) := by
-  refine ⟨.bot τ_v, ToBC.bot rfl rfl, ?_⟩
+  simp only [HasType, Value.toBC]
   exact BC.Subtype.bot rfl rfl (.bot rfl)
     (BC.Compat.symm (BC.Compat.bot rfl (hsub.toCompat hD hwf)))
 

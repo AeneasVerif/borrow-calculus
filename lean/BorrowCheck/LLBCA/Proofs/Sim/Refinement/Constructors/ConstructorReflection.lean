@@ -30,10 +30,9 @@ theorem Value.adt_constructor_image_shared
       refine .consAdt rfl rfl hT (.refl rfl) hc rfl (by simpa using hlen) ?_
       intro i hi
       have hiv : i < values.length := by simpa using hi
-      obtain ⟨σ, hto, hs⟩ := htyped rfl i hiv (by omega)
-      rw [← hto.toBC_eq] at hs
       simpa only [List.getElem_map] using
-        hs.toShared hD (Values.WellFormed.get hvalues i hiv).toBC
+        BC.Subtype.toShared hD (htyped rfl i hiv (by omega))
+          (Values.WellFormed.get hvalues i hiv).toBC
 
 private theorem latestFuture_replicate (τ : BC.Value) (n : Nat) :
     latestFuture τ (List.replicate n τ) = τ := by

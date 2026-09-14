@@ -127,29 +127,24 @@ theorem lookupVar_update_self {env : BC.Env}
               simpa [BC.Env.update, BC.Env.lookupVar, hi, hxy] using ih hn hi
 
 theorem named_bottoms_of_binding_lookups {Ω : Env}
-    (hw : ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ Γ ∅)
     (hn : (Ω.toBC.bindings.map Prod.fst).Nodup)
     (hl : ∀ x ∈ Ω.toBC.bindings.map Prod.fst,
       ∃ τ, Ω.toBC.lookupVar x = some (.bot τ)) :
-    ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, ToBC v (.bot τ) := by
+    ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ := by
   intro x v hm
   have hi : (x, v.toBC) ∈ Ω.toBC.bindings :=
     List.mem_filterMap.mpr ⟨(.named x, v), hm, rfl⟩
   have hx : x ∈ Ω.toBC.bindings.map Prod.fst := List.mem_map.mpr ⟨_, hi, rfl⟩
   obtain ⟨τ, ht⟩ := hl x hx
   have hv := Option.some.inj ((lookupVar_of_mem hn hi).symm.trans ht)
-  refine ⟨τ, ?_⟩
-  rw [← hv]
-  exact ToBC.total
-    (Value.WellFormed.consIndexed _ (hw _ (Env.mem_bindings_of_mem_curFrame hm)))
+  exact ⟨τ, hv⟩
 
-theorem named_bottoms_of_lookups
-    (hw : Env.WellFormed D Δ Γ Ω)
+theorem named_bottoms_of_lookups {Ω : Env}
     (hn : (Ω.toBC.bindings.map Prod.fst).Nodup)
     (hl : ∀ x ∈ Ω.toBC.bindings.map Prod.fst,
       ∃ τ, Ω.toBC.lookupVar x = some (.bot τ)) :
-    ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, ToBC v (.bot τ) :=
-  named_bottoms_of_binding_lookups hw.bindingsWf hn hl
+    ∀ x v, (.named x, v) ∈ Ω.curFrame.bindings → ∃ τ, v.toBC = .bot τ :=
+  named_bottoms_of_binding_lookups hn hl
 
 /-- Actual body evaluation fixes the named domain. Its input/local bottom
 lookups survive the output-only write/move image, so every exiting value is
@@ -200,7 +195,7 @@ theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
       rw [hxout]
       exact ⟨τ_bot, himage ▸ lookupVar_update_self hnd hindex⟩
   have hd := current_droppable_of_binding_bottoms hinv.core.wellFormedAndLive.declsWf hw
-    hinv.core.anonDroppable (named_bottoms_of_binding_lookups hw hnd' hl)
+    hinv.core.anonDroppable (named_bottoms_of_binding_lookups hnd' hl)
   obtain ⟨hinv', ha'⟩ := popFrame_invariant_held hinv ha hd
   refine ⟨hd, hinv', ha', popFrame_image Ω_r, popFrame_values Ω_r, ?_⟩
   apply scope_pop_of_entry

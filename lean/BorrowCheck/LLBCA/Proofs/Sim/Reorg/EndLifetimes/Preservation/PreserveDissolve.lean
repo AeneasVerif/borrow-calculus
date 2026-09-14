@@ -30,7 +30,7 @@ and for a *visible* one the obligation reduces to `restored.Frozen (Γ.killSet �
 which is not derivable: `Value.Frozen` is not preserved by `Subtype` (a mutable borrow
 may become a dead one with `α = ∅`, and `LftFrozenOpt Γ none = False`), the
 partner cyclic mutable borrow is never `Frozen` so nothing constrains `v_c`, and
-`ToBC` erases the lifetimes of hidden loans so a frozen-deep BC image says
+`Value.toBC` erases the lifetimes of hidden loans so a frozen-deep BC image says
 nothing either.
 
 This is why `Value.Frozen` of a cyclic mutable loan is `False`
@@ -101,7 +101,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
     (hβPending : BC.LftDead (Γ.killSet Alpha) β)
     (hwrite_b : EnvWrite Ω π_b
       (.deadMutBorrow none τ_p τ_c none) Ω₁)
-    (htoRestored : ToBC restored (latestFuture τ_f τs))
+    (htoRestored : restored.toBC = latestFuture τ_f τs)
     (hrestoredWf :
       restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true)
     (hrestoredEndable :
@@ -218,12 +218,12 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local_dead {Δ : TyVarCtx}
         show BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
           (Value.fakeMutLoan α_l restored).toBC _
         simp only [Value.toBC]
-        rw [htoRestored.toBC_eq]
+        rw [htoRestored]
         exact .refl rfl
     | false =>
         show BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ restored.toBC _
         simp only [Value.toBC]
-        rw [htoRestored.toBC_eq]
+        rw [htoRestored]
         exact .refl rfl
   have hloanFrozen :
       (Value.cyclicMutLoan vis ℓ α_l τ_f τs).Frozen (Γ.killSet Alpha) →
@@ -257,7 +257,7 @@ private theorem Env.ReorgInvariant.preserve_dissolve_local {Δ : TyVarCtx}
     (hdisj : Path.Disjoint π_l π_b)
     (hβPending : β = none ∨ ∃ b ∈ Alpha, β = some b)
     (hwrite_b : EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁)
-    (htoRestored : ToBC restored (latestFuture τ_f τs))
+    (htoRestored : restored.toBC = latestFuture τ_f τs)
     (hrestoredWf :
       restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true)
     (hrestoredEndable :
@@ -301,7 +301,7 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     (hsequence : subtypedValSequence D Δ
       (Γ.killSet Alpha) (Ω.alphaAt π_l) Ω.loanSet v_c
       (τ_f :: τs) restored)
-    (htoRestored : ToBC restored (latestFuture τ_f τs))
+    (htoRestored : restored.toBC = latestFuture τ_f τs)
     (hrestoredWf :
       restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true)
     (hrestoredEndable :
@@ -375,10 +375,10 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     mbToMl := Env.dissolve_mbToMl hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
     cmlToCmb := Env.dissolve_cmlToCmb hinv.wellFormed.declsWf
-      hinv.wellFormed hbindings₁ hlocal₂.bindingsWf
+      hinv.wellFormed hbindings₁
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks
     cmbToCml := Env.dissolve_cmbToCml hinv.wellFormed.declsWf
-      hinv.wellFormed hbindings₁ hlocal₂.bindingsWf
+      hinv.wellFormed hbindings₁
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks
     loanUnique := Env.dissolve_loanUnique hinv.wellFormed
       Finset.Subset.rfl hborrow hdisj hwrite_b hwrite_l hlinks

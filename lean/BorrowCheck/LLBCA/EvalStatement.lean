@@ -166,16 +166,13 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       anonymous binding at the front of the resulting environment.
 
       Only the LLBC^α forgettability of `v_dest` is required: the BC
-      forgettability of `τ_dest` that BC's `Eval-Assign` states follows from it,
-      by `Forgettable.toBC` composed with `ToBC.toBC_eq`, neither of which has a
-      side hypothesis. -/
+      forgettability of `v_dest.toBC` follows from `Forgettable.toBC`. -/
   | assign : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
-      {p rv v_rv Ω₁ v_dest τ_dest π_dest Ω₂ Ω'},
+      {p rv v_rv Ω₁ v_dest π_dest Ω₂ Ω'},
       s = .assign p rv →
       EvalRv D Δ Γ Ω rv v_rv Ω₁ →
       Place Γ Ω₁ p .mut v_dest π_dest →
       Forgettable D Δ Γ ∅ false v_dest →
-      ToBC v_dest τ_dest →
       Compat D v_rv v_dest →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
       Ω' = Ω₂.pushAnon v_dest →
@@ -186,15 +183,13 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       inside it may still need tracking.
 
       Only the LLBC^α forgettability of `v` is required: the BC forgettability of
-      `τ` that BC's `Eval-Free` states follows from it, by `Forgettable.toBC`
-      composed with `ToBC.toBC_eq`. -/
+      `v.toBC` follows from `Forgettable.toBC`. -/
   | free : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
-      {p v τ π τ_b Ω₁ Ω'},
+      {p v π τ_b Ω₁ Ω'},
       s = .free p →
       Place Γ Ω p .mut (.box v) π →
-      ToBC v τ →
       Forgettable D Δ Γ ∅ false v →
-      BC.Compat D τ_b (.box τ) →
+      BC.Compat D τ_b (.box v.toBC) →
       EnvWrite Ω π (.bot none τ_b) Ω₁ →
       Ω' = Ω₁.pushAnon v →
       o = .state .unit Γ Ω' →
@@ -300,12 +295,12 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       going to an anonymous binding.
 
       As in `Eval-Assign`, only the LLBC^α forgettability of `v_dest` is
-      required: the BC forgettability of `τ_dest` follows from it, by
-      `Forgettable.toBC` composed with `ToBC.toBC_eq`. -/
+      required: the BC forgettability of `v_dest.toBC` follows from
+      `Forgettable.toBC`. -/
   | callBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
       {p f f_d n' σ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
-       v_dest τ_dest π_dest Ω'₅ Ω''} {m : Nat} {Ω_c Ω_e : Env}
+       v_dest π_dest Ω'₅ Ω''} {m : Nat} {Ω_c Ω_e : Env}
       {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
       {Ωs : Nat → Env} {υs : Nat → Value},
       s = .call p f αs τs ops →
@@ -339,7 +334,6 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ bv ∈ Ω'₃.curFrame.bindings, Forgettable D Δ Γ' ∅ false bv.2) →
       Ω'₄ = Ω'₃.popFrame →
       Place Γ Ω'₄ p .mut v_dest π_dest →
-      ToBC v_dest τ_dest →
       Compat D v_out v_dest →
       Forgettable D Δ Γ ∅ false v_dest →
       EnvWrite Ω'₄ π_dest v_out Ω'₅ →

@@ -69,10 +69,7 @@ theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
       Env.SimInvariant D Δ (BC.LftCtx.substLifetimes σ Γ) [] Ω' ∧
       Ω'.toBC = BC.Env.substLifetimes σ Ω.toBC := by
   refine ⟨Ω.substLifetimes σ, Reorg.single ?_, ?_,
-    Env.toBC_substLifetimes σ Ω (fun p hp =>
-      Value.WellFormed.consIndexed _
-        (hinv.core.wellFormedAndLive.bindingsWf p (by
-          simpa [Env.consAnonList] using hp)))⟩
+    Env.toBC_substLifetimes σ Ω⟩
   · exact DirectReorg.substLifetimes hinjective hfixes rfl rfl
   · exact hinv.substLifetimes σ
       (LftSubstCompat.of_injective hinjective) hfixes
@@ -100,10 +97,7 @@ theorem reorganization_collapseLifetimes_sim {Δ : TyVarCtx}
   have hfixes : ∀ γ ∈ Γ.frozen, σ γ = γ :=
     fun γ hγ => hfix γ (fun hγα => hfrz (hγα ▸ hγ))
   refine ⟨Ω.substLifetimes σ, Reorg.single ?_, ?_,
-    Env.toBC_substLifetimes σ Ω (fun p hp =>
-      Value.WellFormed.consIndexed _
-        (hinv.core.wellFormedAndLive.bindingsWf p (by
-          simpa [Env.consAnonList] using hp)))⟩
+    Env.toBC_substLifetimes σ Ω⟩
   · exact DirectReorg.collapseLifetimes hσ heq hfrz hfix rfl rfl
   · exact hinv.substLifetimes σ
       (LftSubstCompat.of_collapse hσ heq hfix)

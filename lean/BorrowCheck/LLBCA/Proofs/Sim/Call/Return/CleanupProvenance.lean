@@ -99,7 +99,7 @@ theorem directReorgEnd_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact cleanup_write_payloads hvars hr hw
         (by simpa only [varPayloads] using envRead_payload_frozen hvars hr)
         (fun hf => dead_not_original_frozen hkeep hd hf.2.1)
-  | mutBorrowKill hb hl hdisj hd hstatus ht hwb hs hos hseq hwl =>
+  | mutBorrowKill hb hl hdisj hd hstatus hwb hs hos hseq hwl =>
       have hvars₁ := cleanup_write_payloads hvars hb hwb
         (by simp [varPayloads])
         (fun hf => dead_not_original_frozen hkeep hd hf.1)
@@ -117,7 +117,7 @@ theorem directReorgEnd_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
           rw [sequence_varPayloads hseq] at hw
           exact hp w hw
       · exact fun hf => dead_not_original_frozen hkeep hd hf.1
-  | @mutBorrowCyclic π P vis ℓ α₀ α_l α α'_l τp τc τf τs vc vc' hb hl hd hstatus hw ht hwb =>
+  | @mutBorrowCyclic π P vis ℓ α₀ α_l α α'_l τp τf τs vc vc' hb hl hd hstatus hw hwb =>
       have hp : ∀ w ∈ varPayloads vc, w.Frozen Γ₀ :=
         by simpa only [varPayloads] using envRead_payload_frozen hvars hb
       have hlocalVars : ∀ b ∈ (Env.consAnon vc ⟨[]⟩).bindings, ∀ {P name w},

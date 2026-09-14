@@ -35,10 +35,8 @@ theorem declaredEnv_subtype {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     simp only [List.length_map, List.length_zipIdx] at hi
     simp only [List.get_eq_getElem, List.getElem_map, List.getElem_zipIdx, Nat.zero_add]
     refine ⟨trivial, ?_⟩
-    obtain ⟨τ, ht, hs⟩ := hargs i hi f_d.inputs[i].1 f_d.inputs[i].2
+    exact hargs i hi f_d.inputs[i].1 f_d.inputs[i].2
       (List.getElem?_eq_getElem hi)
-    rw [ht.toBC_eq]
-    exact hs
   rw [FunDecl.envCall_pushCallFrame_toBC, FunDecl.envCall_toBC, declaredEnv_eq]
   apply List.rel_append
   · apply List.rel_append

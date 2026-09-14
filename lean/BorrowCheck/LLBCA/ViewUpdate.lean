@@ -21,7 +21,7 @@ inductive RawUpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       {v v' : Value} {P : Projs} {τ_n : BC.Value},
       P = [] →
       Subtype D Δ Γ Α Λ v v' →
-      ToBC v' τ_n →
+      v'.toBC = τ_n →
       RawUpdateView D Δ Γ Α Λ v P τ_n v'
   | derefShrBorrow : ∀ {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' : Value} {P Q : Projs}

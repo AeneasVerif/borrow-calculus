@@ -100,7 +100,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst_vars
     exact .virtualMutLoan rfl rfl (by assumption) (by assumption)
       (by aesop) (by assumption) (by assumption)
-      (by assumption) (by assumption)
+      (by assumption)
   case fakeMutLoan =>
     intros
     subst_vars
@@ -166,7 +166,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     intros
     subst_vars
     exact .virtualMutLoanRight rfl rfl (by assumption) (by aesop)
-      (by assumption) (by assumption) (by assumption) (by assumption)
+      (by assumption) (by assumption) (by assumption)
   case fakeMutLoanRight =>
     intros
     subst_vars
@@ -223,7 +223,7 @@ theorem subtypedValSequence.exists_chain {D : BC.DeclCtx} {Δ : TyVarCtx}
           Subtype D Δ Γ Α (accumulatedLoanSet Λ vl i)
             vl[i] vl[i + 1]) ∧
         (∀ i (hi : i < τ_seq.length),
-          ToBC vl[i + 1] τ_seq[i]) := by
+          vl[i + 1].toBC = τ_seq[i]) := by
   induction τ_seq generalizing Λ v with
   | nil =>
       simp [subtypedValSequence] at h

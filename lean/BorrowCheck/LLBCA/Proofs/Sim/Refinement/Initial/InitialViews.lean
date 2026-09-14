@@ -452,13 +452,12 @@ termination_by sizeOf vs
 end
 
 theorem InitialViews.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ Γwf : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool}
+    {Γ : BC.LftCtx}
     {v w : Value} {τ : BC.Value}
-    (h : InitialViews D Δ Γ v w) (hw : w.WellFormed D Δ Γwf Α allowDead)
+    (h : InitialViews D Δ Γ v w)
     (hc : CompatType D v τ) : CompatType D w τ := by
-  obtain ⟨σ, htov, hc⟩ := hc
-  refine ⟨w.toBC, ToBC.total (Value.WellFormed.consIndexed _ hw), ?_⟩
-  rw [h.toBC_eq, htov.toBC_eq]
+  show BC.Compat D w.toBC τ
+  rw [h.toBC_eq]
   exact hc
 
 /-- Shared typing survives simultaneous initial-view decreases throughout a
@@ -797,7 +796,7 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_13 =>
           rename_i heq
           cases heq
-  | bot hσ hc => exact .bot hσ (hrel.compatType hw hc)
+  | bot hσ hc => exact .bot hσ (hrel.compatType hc)
   | shrLoanLeft hv hs ih =>
       rw [hv] at hrel
       unfold InitialViews at hrel
@@ -817,8 +816,8 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
   | @mutLoanRight Γ v σ α τ hσ hs ih =>
       exact .mutLoanRight hσ (ih (hrel.mono (BC.Ctx.Le.kill_self Γ α)) hw)
   | shrLoanRight hσ hs ih => exact .shrLoanRight hσ (ih hrel hw)
-  | mutBorrowDeadRight hσ hd hc => exact .mutBorrowDeadRight hσ hd (hrel.compatType hw hc)
-  | shrBorrowDeadRight hσ hd hc => exact .shrBorrowDeadRight hσ hd (hrel.compatType hw hc)
+  | mutBorrowDeadRight hσ hd hc => exact .mutBorrowDeadRight hσ hd (hrel.compatType hc)
+  | shrBorrowDeadRight hσ hd hc => exact .shrBorrowDeadRight hσ hd (hrel.compatType hc)
 
 end BorrowCheck.LLBCA
 

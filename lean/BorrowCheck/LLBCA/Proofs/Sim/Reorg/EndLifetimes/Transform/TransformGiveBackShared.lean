@@ -87,14 +87,10 @@ theorem Value.SharedTransform.compatType {Δ : TyVarCtx}
   obtain ⟨Α_t, htargetWf⟩ := h.targetWf
   have hwfτ : BC.Value.WellFormed D Δ.toBC τ :=
     CompatType.wellFormed_target hD hsourceWf hcompat
-  obtain ⟨σ, hto, hc⟩ := hcompat
   have hsourceShape : source.toBC.shape = τ.shape :=
-    (congrArg BC.Value.shape hto.toBC_eq).trans hc.toShape
-  exact ⟨target.toBC,
-    ToBC.total (v := target)
-      (by have h' := Value.WellFormed.consIndexed _ htargetWf; exact h'),
-    BC.Compat.ofShape htargetWf.toBC hwfτ
-      (h.shape.trans hsourceShape)⟩
+    hcompat.toShape
+  exact BC.Compat.ofShape htargetWf.toBC hwfτ
+    (h.shape.trans hsourceShape)
 
 theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {source target : Value}
@@ -132,7 +128,7 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
     {current : Value}
     (hD : D.WellFormed)
     (hfixed : BC.LftDead Γ (some α₀))
-    (hto : ToBC current τ_c)
+    (hto : current.toBC = τ_c)
     (hsourceWf :
       (Value.mutBorrow ℓ α₀ α τ_p current).WellFormed D Δ Γ Α true)
     (htargetWf :
@@ -148,7 +144,7 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
       (Value.deadMutBorrow none τ_p τ_c none).toBC.shape =
         (Value.mutBorrow ℓ α₀ α τ_p current).toBC.shape := by
     simp only [Value.toBC]
-    rw [hto.toBC_eq]
+    rw [hto]
     simp [BC.Value.shape]
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D
@@ -158,15 +154,12 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
     intro σ hcompat
     have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
       CompatType.wellFormed_target hD hsourceWf hcompat
-    obtain ⟨σ_v, htoSource, hc⟩ := hcompat
     have hsourceShape :
         (Value.mutBorrow ℓ α₀ α τ_p current).toBC.shape =
           σ.shape :=
-      (congrArg BC.Value.shape htoSource.toBC_eq).trans hc.toShape
-    exact ⟨_, ToBC.total (v := _) (by
-        consindexed),
-      BC.Compat.ofShape htargetWf.toBC hwfσ
-        (hshape.trans hsourceShape)⟩
+      hcompat.toShape
+    exact BC.Compat.ofShape htargetWf.toBC hwfσ
+      (hshape.trans hsourceShape)
   cases hview with
   | var hv hτ hcontains => cases hv
   | mutBorrow hsource hτ hle hpromise hinner =>
@@ -225,7 +218,7 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
     {current : Value}
     (hD : D.WellFormed)
     (hfixed : BC.LftDead Γ (some α₀))
-    (hto : ToBC current τ_c)
+    (hto : current.toBC = τ_c)
     (hsourceWf :
       (Value.mutBorrow ℓ α₀ α τ_p current).WellFormed D Δ Γ Α true)
     (htargetWf :
@@ -237,7 +230,7 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
   targetWf := ⟨Α, htargetWf⟩
   shape := by
     simp only [Value.toBC]
-    rw [hto.toBC_eq]
+    rw [hto]
     simp [BC.Value.shape]
   sharedView :=
     Value.returnMutBorrow_sharedView
@@ -289,7 +282,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
     (htargetWf : target.WellFormed D Δ Γ Α true)
     (hseq :
       subtypedValSequence D Δ Γ Α Λ source (τ_f :: τs) target)
-    (hto : ToBC target (latestFuture τ_f τs)) :
+    (hto : target.toBC = latestFuture τ_f τs) :
     ∀ {Γ' : BC.LftCtx} {τ : BC.Value},
       BC.Ctx.Le Γ Γ' →
       SharedSubtypeVT D Δ Γ' (.mutLoan vis ℓ α₀ α τ_f τs) τ →
@@ -299,7 +292,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
   /- BC's shape function erases a mutable-loan wrapper, so the value given back
      and the source loan have the same shape whether the source is visible (BC
      image `mut_loan α (latestFuture τ_f τ_s)`) or hidden (BC image
-     `latestFuture τ_f τ_s`, by `ToBc-MutLoan-Hidden`), and whether
+     `latestFuture τ_f τ_s`, by `toBC`'s hidden-ML case), and whether
      `ReorgEnd-MutableBorrow-Kill` gives back a fake mutable loan or the bare
      restored value. -/
   have hshapeTarget :
@@ -308,11 +301,11 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
     cases vis with
     | true =>
         simp only [Value.toBC]
-        rw [hto.toBC_eq]
+        rw [hto]
         simp [BC.Value.shape]
     | false =>
         simp only [Value.toBC]
-        rw [hto.toBC_eq]
+        rw [hto]
   have hshapeGiven :
       (if vis_l then Value.fakeMutLoan β target else target).toBC.shape =
         target.toBC.shape := by
@@ -327,37 +320,31 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
     | true =>
         simp only [Value.toBC]
         exact BC.Value.WellFormed.mutLoan_iff.mpr
-          (hto.toBC_eq ▸ htargetWf.toBC)
+          (hto ▸ htargetWf.toBC)
     | false =>
         simp only [Value.toBC]
-        exact hto.toBC_eq ▸ htargetWf.toBC
+        exact hto ▸ htargetWf.toBC
   have hcompatTarget : ∀ {σ : BC.Value},
       CompatType D (Value.mutLoan vis ℓ α₀ α τ_f τs) σ →
       CompatType D
         (if vis_l then Value.fakeMutLoan β target else target) σ := by
     intro σ hcompat
-    obtain ⟨σ_v, htoSource, hc⟩ := hcompat
     have hwfσ : BC.Value.WellFormed D Δ.toBC σ := by
-      refine (BC.Compat.wellFormed_iff hD hc).mp ?_
-      rw [← htoSource.toBC_eq]
-      exact hwfSourceBC
+      exact (BC.Compat.wellFormed_iff hD hcompat).mp hwfSourceBC
     have hsourceShape :
         (Value.mutLoan vis ℓ α₀ α τ_f τs).toBC.shape =
           σ.shape :=
-      (congrArg BC.Value.shape htoSource.toBC_eq).trans hc.toShape
+      hcompat.toShape
     cases vis_l with
     | true =>
-        exact ⟨_, ToBC.total (v := Value.fakeMutLoan β target) (by
-            consindexed),
-          BC.Compat.ofShape
+        exact BC.Compat.ofShape
             (by
-              simp only [Value.toBC]
+              simp only [ite_true, Value.toBC]
               exact BC.Value.WellFormed.mutLoan_iff.mpr htargetWf.toBC)
-            hwfσ (hshape.trans hsourceShape)⟩
+            hwfσ (hshape.trans hsourceShape)
     | false =>
-        exact ⟨_, ToBC.total (v := target) (by consindexed),
-          BC.Compat.ofShape htargetWf.toBC hwfσ
-            (hshape.trans hsourceShape)⟩
+        exact BC.Compat.ofShape htargetWf.toBC hwfσ
+          (hshape.trans hsourceShape)
   cases hview with
   | var hv hτ hcontains => cases hv
   | mutLoan hsource hle hmem hshared =>
@@ -374,7 +361,7 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
           (BC.Ctx.Le.refl Γ) hcurrentWf hmem
           (fun hwf htoView => by
             have hexact := hwf.shared_toBC hD
-            rw [htoView.toBC_eq] at hexact
+            rw [htoView] at hexact
             exact SharedSubtypeVT.trans hD hwf
               (.mutLoanRight rfl
                 (hexact.mono (BC.Ctx.Le.trans hΓΓ'
@@ -436,7 +423,7 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
     (htargetWf : target.WellFormed D Δ Γ Α true)
     (hseq :
       subtypedValSequence D Δ Γ Α Λ source (τ_f :: τs) target)
-    (hto : ToBC target (latestFuture τ_f τs)) :
+    (hto : target.toBC = latestFuture τ_f τs) :
     Value.SharedTransform D Δ Γ
       (.mutLoan vis ℓ α₀ α τ_f τs)
       (if vis_l then Value.fakeMutLoan β target else target) := {
@@ -456,11 +443,11 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
       cases vis with
       | true =>
           simp only [Value.toBC]
-          rw [hto.toBC_eq]
+          rw [hto]
           simp [BC.Value.shape]
       | false =>
           simp only [Value.toBC]
-          rw [hto.toBC_eq]
+          rw [hto]
     cases vis_l with
     | true =>
         show (Value.fakeMutLoan β target).toBC.shape = _
@@ -530,15 +517,12 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
     intro σ hcompat
     have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
       CompatType.wellFormed_target hD hsourceWf hcompat
-    obtain ⟨σ_v, hto, hc⟩ := hcompat
     have hsourceShape :
         (Value.shrBorrow ℓ P α₀ τ₀ α τ_b).toBC.shape =
           σ.shape :=
-      (congrArg BC.Value.shape hto.toBC_eq).trans hc.toShape
-    exact ⟨_, ToBC.total (v := _) (by
-        consindexed),
-      BC.Compat.ofShape htargetWf.toBC hwfσ
-        (hshape.trans hsourceShape)⟩
+      hcompat.toShape
+    exact BC.Compat.ofShape htargetWf.toBC hwfσ
+      (hshape.trans hsourceShape)
   cases hview with
   | var hv hτ hcontains => cases hv
   | shrBorrow hsource hτ hle hshared =>

@@ -192,8 +192,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
                 BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α
                   (.mutBorrow α τ_p τ_c) (.mutBorrow none τ_p τ_c) :=
               .mutBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl)
-            obtain ⟨τ_v, hto, hsubv⟩ := holdWf.2.2.1
-            exact ⟨holdWf.1, .empty, ⟨τ_v, hto, hsubv.trans hstepSub⟩,
+            exact ⟨holdWf.1, .empty, BC.Subtype.trans holdWf.2.2.1 hstepSub,
               holdWf.2.2.2.1, holdWf.2.2.2.2.1,
               holdWf.2.2.2.2.2.1, holdWf.2.2.2.2.2.2⟩
       have hnewForget : ∀ {Α : BC.LftSet} {inside : Bool},
@@ -449,9 +448,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             Forgettable D Δ (Γ.killSet Alpha) Α inside
               (.mutBorrow ℓ α₀ none τ_p current) := by
         intro Α inside hf
-        obtain ⟨τ_cf, hto_cf, hsub_cf, hinner_cf⟩ :=
+        obtain ⟨hsub_cf, hinner_cf⟩ :=
           Forgettable.mutBorrow_inv hf
-        exact .mutBorrow rfl hto_cf
+        exact .mutBorrow rfl
           (hsub_cf.mono (BC.Ctx.Le.kill_dead hdead)) hinner_cf
       have hnewEnd :
           (Value.mutBorrow ℓ α₀ α τ_p current).Endable

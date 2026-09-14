@@ -70,12 +70,8 @@ private theorem CompatType.borrow_views {D : BC.DeclCtx}
     (hcurrent : BC.Compat D τ' τ)
     (h : CompatType D (.shrBorrow ℓ P α₀ τ₀ α τ) σ) :
     CompatType D (.shrBorrow ℓ P α₀ τ'₀ α τ') σ := by
-  obtain ⟨τ_b, hto, hc⟩ := h
-  have heq := hto.toBC_eq
-  simp only [Value.toBC] at heq
-  subst τ_b
-  exact ⟨_, .shrBorrow rfl rfl,
-    .trans (.shrBorrow rfl rfl hcurrent) hc⟩
+  simp only [CompatType, Value.toBC] at h ⊢
+  exact BC.Compat.trans (.shrBorrow rfl rfl hcurrent) h
 
 private theorem SharedSubtypeVT.borrow_views_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {σ : BC.Value}

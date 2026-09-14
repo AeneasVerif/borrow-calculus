@@ -51,8 +51,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     Forgettable.of_toBC hD hwf_v hto_v hdrop
   obtain ⟨Ω₁, hwl⟩ := writeExists_of_place hpl (.bot none τ_b)
   have hΩ₁ : Ω₁.toBC = Ω_r' :=
-    envWrite_toBC hpl hacc hwl hwr (ToBC.bot rfl rfl)
-      (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq))
+    envWrite_toBC hpl hacc hwl hwr (by simp only [Value.toBC])
   have hwfMoved : Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω₁) :=
     wf_move_relocate hwf hpl hto_box hcompat hwl hup hnb hnc
   have hclosedMoved : Env.ClosedCycles (Env.consAnon (.box v) Ω₁) :=
@@ -75,8 +74,10 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
       (read_payloads_var_frozen hvars (place_envRead hpl) (by simp [varPayloads]))
       (write_var_frozen_no_var hvars hwl hnvar
         (empty_payloads_var_frozen (by simp [varPayloads])))
+  have hcompat_v : BC.Compat D τ_b (.box v.toBC) := by
+    simpa only [hto_v] using hcompat
   refine ⟨Ω₁.pushAnon v,
-    .free rfl hpl hto_v hforget_v hcompat hwl rfl rfl,
+    .free rfl hpl hforget_v hcompat_v hwl rfl rfl,
     ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon (wf_consAnon_unbox hwfMoved),
       Env.AnonDroppable.pushAnon (hanon.write_place hpl hnc hwl) hforget_v,
       Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hnc hwl) _⟩,

@@ -901,7 +901,7 @@ theorem Env.dissolve_no_outer_cyclicMutLoan {allowDead : Bool}
       subst π₀
       cases vis_l with
       | true =>
-          /- `ToBc-MutLoan-Visible`: the value restored is a fake mutable loan,
+          /- `toBC`'s visible-ML case: the value restored is a fake mutable loan,
              which is not a cyclic mutable loan. -/
           have hinside :
               Read (Value.fakeMutLoan α_l v_f) []
@@ -1621,18 +1621,12 @@ theorem Env.dissolve_mbToMl {allowDead : Bool}
     hrelated.1.trans hfixedBorrow,
     BC.Subtype.trans hpromise hrelated.2⟩
 
-private theorem Value.dissolve_hasType_of_subtype_toBC {allowDead : Bool}
+private theorem Value.dissolve_hasType_of_subtype_toBC
     {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
-    (hwf : ∃ Α' : BC.LftSet, v.WellFormed D Δ Γ Α' allowDead)
     (hsub : BC.Subtype D Δ.toBC Γ Α v.toBC w.toBC)
     (htype : HasType D Δ Γ Α w τ) :
     HasType D Δ Γ Α v τ := by
-  obtain ⟨Α', hwf⟩ := hwf
-  obtain ⟨σ, hto, hsubσ⟩ := htype
-  rw [hto.toBC_eq] at hsub
-  exact ⟨v.toBC,
-    ToBC.total (v := v) (Value.WellFormed.consIndexed _ hwf),
-    BC.Subtype.trans hsub hsubσ⟩
+  exact BC.Subtype.trans hsub htype
 
 private theorem Value.dissolve_retainedWf {allowDead : Bool}
     {Ω : Env} {π : Path}
@@ -1658,8 +1652,6 @@ theorem Env.dissolve_cmlToCmb {allowDead : Bool}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
     (hbindingsWf₁ :
       ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hbindingsWf₂ :
-      ∀ x ∈ Ω₂.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l
@@ -1704,8 +1696,7 @@ theorem Env.dissolve_cmlToCmb {allowDead : Bool}
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks
       hborrow₀ hnotOuter
   exact ⟨π', δ', θ'_p, θ'_c, w_c, hborrow',
-    Value.dissolve_hasType_of_subtype_toBC
-      (Value.dissolve_retainedWf hbindingsWf₂ hborrow') hsub htype₀⟩
+    Value.dissolve_hasType_of_subtype_toBC hsub htype₀⟩
 
 theorem Env.dissolve_cmbToCml {allowDead : Bool}
     {Ω Ω₁ Ω₂ : Env} {π_b π_l : Path}
@@ -1716,8 +1707,6 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
     (hbindingsWf₁ :
       ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hbindingsWf₂ :
-      ∀ x ∈ Ω₂.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hborrow : EnvRead Ω π_b
       (.cyclicMutBorrow ℓ₀ β_b τ_p τ_c v_c))
     (hloan : EnvRead Ω π_l
@@ -1781,8 +1770,7 @@ theorem Env.dissolve_cmbToCml {allowDead : Bool}
   injection hvalue with _ _ _ _ hv
   subst hv
   exact ⟨π_l', vis', γ', τ_f, τs', hloan',
-    Value.dissolve_hasType_of_subtype_toBC
-      (Value.dissolve_retainedWf hbindingsWf₂ hborrow') hsub htype₀⟩
+    Value.dissolve_hasType_of_subtype_toBC hsub htype₀⟩
 
 /-- A dissolve creates no shared borrow, so it cannot create a *hard* one. -/
 theorem Env.dissolve_noHardShrBorrow

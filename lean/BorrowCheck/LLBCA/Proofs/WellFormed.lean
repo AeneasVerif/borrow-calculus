@@ -730,8 +730,7 @@ theorem HasType.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet} {v : Val
     {τ : BC.Value}
     (hΓΓ' : BC.Ctx.Le Γ Γ') (h : HasType D Δ Γ Α v τ) :
     HasType D Δ Γ' Α v τ := by
-  obtain ⟨τ_v, hto, hsub⟩ := h
-  exact ⟨τ_v, hto, hsub.mono hΓΓ'⟩
+  exact BC.Subtype.mono hΓΓ' h
 
 /-- **Retargeting the enclosing shared-loan set of a typing.** `HasType` is a
     single BC subtyping derivation at `Α`, so it retargets with it. -/
@@ -740,8 +739,7 @@ theorem HasType.retarget_alpha {Δ : TyVarCtx} {Γ : LftCtx} {Α Α' : BC.LftSet
     (h : HasType D Δ Γ Α v τ)
     (hΑ : ∀ β ∈ Α, BC.LftDead Γ β ∨ ∃ γ ∈ Α', BC.LftLe Γ β γ) :
     HasType D Δ Γ Α' v τ := by
-  obtain ⟨τ_v, hto, hsub⟩ := h
-  exact ⟨τ_v, hto, BC.Subtype.retarget_alpha hsub hΑ⟩
+  exact BC.Subtype.retarget_alpha h hΑ
 
 /-- **Relaxing the enclosing shared-loan set of a typing upwards.** The special
     case of `HasType.retarget_alpha` in which no lifetime is dropped. -/
@@ -757,17 +755,12 @@ theorem HasType.relax_alpha {Δ : TyVarCtx} {Γ : LftCtx} {Α Α' : BC.LftSet}
     `target`. This is the shape every end-transform takes — the rewritten value
     is a BC subtype of the value it replaces — so it is what carries
     `Value.WellFormed`'s `HasType` conjuncts through a write. -/
-theorem HasType.ofSubtypeBack {Δ : TyVarCtx} {Γ : LftCtx} {Α Α₀ : BC.LftSet}
-    {allowDead : Bool} {source target : Value} {τ : BC.Value}
-    (hwfTarget : target.WellFormed D Δ Γ Α₀ allowDead)
+theorem HasType.ofSubtypeBack {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
+    {source target : Value} {τ : BC.Value}
     (hback : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC)
     (h : HasType D Δ Γ Α source τ) :
-    HasType D Δ Γ Α target τ := by
-  obtain ⟨τ_v, hto, hsub⟩ := h
-  exact ⟨target.toBC,
-    ToBC.total (v := target)
-      (Value.WellFormed.consIndexed _ hwfTarget),
-    BC.Subtype.trans (by simpa [hto.toBC_eq] using hback.of_empty_alpha) hsub⟩
+    HasType D Δ Γ Α target τ :=
+  BC.Subtype.trans hback.of_empty_alpha h
 
 /-- **Retargeting the enclosing shared-loan set** for LLBCα forgettability: the
     exact counterpart of `BC.Forgettable.change_alpha`, and the primitive from
@@ -832,8 +825,8 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case mutBorrow =>
     -- `Forgettable-MutableBorrow` resets the index, so its premises are reused
     intros
-    rename_i hv hto hsub hinner _ _ _
-    exact .mutBorrow hv hto hsub hinner
+    rename_i hv hsub hinner _ _ _
+    exact .mutBorrow hv hsub hinner
   case deadMutBorrow =>
     intros
     rename_i hv hbc _ hΑ''
@@ -1194,7 +1187,7 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     exact .tuple (by assumption) (by aesop)
   case mutBorrow =>
     intros
-    exact .mutBorrow (by assumption) (by assumption)
+    exact .mutBorrow (by assumption)
       ((by assumption : BC.Subtype _ _ _ _ _ _).mono (hΓΓ'.kill _))
       (by assumption)
   case deadMutBorrow =>
@@ -1885,8 +1878,8 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     subst_vars
     trivial
   case virtualMutLoan =>
-    intro _ Λ v v' v_inner v'_inner α₀ α β τ_f τ_v
-      τs τs' hv hv' hα hprefix hinner hseq hto hbase
+    intro _ Λ v v' v_inner v'_inner α₀ α β τ_f
+      τs τs' hv hv' hα hprefix hinner hseq hbase
       hforget ih _ h
     subst v
     subst v'
@@ -1972,8 +1965,8 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     subst v'
     exact h
   case virtualMutLoanRight =>
-    intro _ Λ v v' v_inner v'_inner α τ_f τ_v τs
-      hv hv' hlive hinner hforget hto hbase hseq ih _ h
+    intro _ Λ v v' v_inner v'_inner α τ_f τs
+      hv hv' hlive hinner hforget hbase hseq ih _ h
     subst v
     subst v'
     exact ih h
@@ -2060,8 +2053,8 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               simp only [Value.tuple.sizeOf_spec] at hsize
               omega) w hw
         | mutLoan vis ℓ α₀ α τ_f τs =>
-            /- ToBc-MutLoan-Visible wraps the loan's latest future view in a BC
-               mutable loan; ToBc-MutLoan-Hidden exposes that view directly. Both
+            /- `toBC`'s visible-ML case wraps the loan's latest future view in a BC
+               mutable loan; `toBC`'s hidden-ML case exposes that view directly. Both
                images are well formed for the same reason. -/
             have hlatest : BC.Value.WellFormed D Δ.toBC (latestFuture τ_f τs) := by
               rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
@@ -2075,10 +2068,9 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff]
                 exact hlatest
         | mutBorrow ℓ α₀ α τ_p v =>
-            obtain ⟨τ_v, hto, hcompat⟩ := hwf.2.1
+            have hcompat := hwf.2.1
             simp only [Value.toBC, BC.Value.WellFormed.mutBorrow_iff]
             refine ⟨?_, hwf.2.2.2, ih hwf.2.2.1 (by simp_all; omega)⟩
-            rw [hto.toBC_eq]
             exact hcompat.symm
         | deadMutBorrow α τ_p τ_c v_inner =>
             cases v_inner with
@@ -2120,8 +2112,8 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
               omega)
         | shrLoan vis ℓ α v =>
-            /- ToBc-SharedLoan-Visible wraps the converted content in a BC shared
-               loan; ToBc-SharedLoan-Hidden exposes that content directly. Both
+            /- `toBC`'s visible-SL case wraps the converted content in a BC shared
+               loan; `toBC`'s hidden-SL case exposes that content directly. Both
                images are well formed for the same reason. -/
             have hinner : BC.Value.WellFormed D Δ.toBC v.toBC :=
               ih hwf.2 (by
@@ -2181,8 +2173,8 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 · simpa using hlenf.symm
                 · intro k hk hk'
                   simp only [List.length_map] at hk'
-                  obtain ⟨τ_v, hto, hc⟩ := hcompat k hk' (by omega)
-                  simpa only [List.getElem_map, hto.toBC_eq] using hc.symm
+                  have hc := hcompat k hk' (by omega)
+                  simpa only [List.getElem_map] using hc.symm
                 · intro υ hυ
                   obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
                   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
@@ -2190,8 +2182,11 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             | some m, false =>
                 subst hn; subst hc
                 simpa only [Value.toBC] using hwfa
-            | none, _ =>
-                subst hn
+            | none, false =>
+                subst hn; subst hc
+                simpa only [Value.toBC] using hwfa
+            | none, true =>
+                subst hn; subst hc
                 simpa only [Value.toBC] using hwfa
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
@@ -2203,8 +2198,7 @@ theorem CompatType.wellFormed_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead) (hcompat : CompatType D v τ) :
     BC.Value.WellFormed D Δ.toBC τ := by
-  obtain ⟨τ_v, hto, hc⟩ := hcompat
-  exact (BC.Compat.wellFormed_iff hD hc).mp (hto.toBC_eq ▸ hwf.toBC)
+  exact (BC.Compat.wellFormed_iff hD hcompat).mp hwf.toBC
 
 /-! ### Inversion of `Value.WellFormed` at the value shapes carrying an optional
 hidden value, where the predicate branches on that option. -/
@@ -2508,7 +2502,7 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [Value.tuple.sizeOf_spec] at hsize
               omega) w hw
         | mutLoan vis ℓ α₀ α τ_f τs =>
-            /- ToBc-MutLoan-Visible and ToBc-MutLoan-Hidden differ only by the
+            /- `toBC`'s visible-ML case and `toBC`'s hidden-ML case differ only by the
                BC mutable-loan wrapper, which carries no BC type of its own. -/
             have hlatest : BC.Value.WellFormed D Δ.toBC (latestFuture τ_f τs) := by
               rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
@@ -2522,11 +2516,10 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
                 simp only [Value.toBC, BC.Value.WellFormed.mutLoan_iff]
                 exact hlatest
         | mutBorrow ℓ α₀ α τ_p w =>
-            obtain ⟨τ_v, hto, hcompat⟩ := hwf.1
+            have hcompat := hwf.1
             simp only [Value.toBC, BC.Value.WellFormed.mutBorrow_iff]
             refine ⟨?_, hwf.2.1, ih hwf.2.2 (by
               simp only [Value.mutBorrow.sizeOf_spec] at hsize; omega)⟩
-            rw [hto.toBC_eq]
             exact hcompat.symm
         | deadMutBorrow α τ_p τ_c inner =>
             cases inner with
@@ -2622,8 +2615,8 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
                 · simpa using hlenf.symm
                 · intro k hk hk'
                   simp only [List.length_map] at hk'
-                  obtain ⟨τ_v, hto, hc⟩ := hcompat k hk' (by omega)
-                  simpa only [List.getElem_map, hto.toBC_eq] using hc.symm
+                  have hc := hcompat k hk' (by omega)
+                  simpa only [List.getElem_map] using hc.symm
                 · intro υ hυ
                   obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hυ
                   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
@@ -2631,8 +2624,11 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
             | some m, false =>
                 subst hn; subst hc
                 simpa only [Value.toBC] using hwfa
-            | none, _ =>
-                subst hn
+            | none, false =>
+                subst hn; subst hc
+                simpa only [Value.toBC] using hwfa
+            | none, true =>
+                subst hn; subst hc
                 simpa only [Value.toBC] using hwfa
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 

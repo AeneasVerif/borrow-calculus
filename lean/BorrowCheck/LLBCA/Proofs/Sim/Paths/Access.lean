@@ -90,7 +90,7 @@ theorem hidden_absurd_empty {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
 /-- **BC `mut` access is matched by LLBCα place evaluation.**
 
     The only shape BC cannot see and LLBCα cannot cross with a `mut` capability
-    is a *hidden* shared loan: `ToBc-SharedLoan-Hidden` erases the wrapper, so
+    is a *hidden* shared loan: `toBC`'s hidden-SL case erases the wrapper, so
     BC walks straight through, while `PlaceProj-Enter-SharedLoan` refuses `mut`
     whatever the loan's visibility. `Value.WellFormed` at the default mode
     excludes that shape at an `Α = ∅` position — a hidden shared loan then
@@ -104,9 +104,9 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hacc : BC.Access Γ σ P k τ Pi) :
     k = .mut → ∀ (v : Value) (pre : Path),
       EnvRead Ω pre v → PathElem.cycle ∉ pre.projs →
-      v.WellFormed D Δ Γ ∅ → Value.AllValidLifetimes Γ v → ToBC v σ →
+      v.WellFormed D Δ Γ ∅ → Value.AllValidLifetimes Γ v → (v.toBC = σ) →
       ∃ v', PlaceEval Γ Ω pre v P .mut v'
-        ⟨pre.pos, pre.projs ++ BC.PathElems.toLLBCA Pi⟩ ∧ ToBC v' τ ∧
+        ⟨pre.pos, pre.projs ++ BC.PathElems.toLLBCA Pi⟩ ∧ (v'.toBC = τ) ∧
         v.UnfoldedPath (BC.PathElems.toLLBCA Pi) ∧
         Read v (BC.PathElems.toLLBCA Pi) v' := by
   induction hacc with
@@ -270,7 +270,7 @@ theorem access_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hclosed : Env.ClosedCycles Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
-      ToBC v τ ∧ Value.AllValidLifetimes Γ v ∧
+      (v.toBC = τ) ∧ Value.AllValidLifetimes Γ v ∧
       Env.UnfoldedPath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ := by
   cases hbc with
   | base hfind hlook hacc hpath =>
@@ -284,9 +284,7 @@ theorem access_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
         hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
       have hwell : v_bind.WellFormed D Δ Γ ∅ :=
         hpr2 ▸ hwf.bindingsWf pr (List.mem_of_getElem? hpr)
-      have hto : ToBC v_bind _ :=
-        ToBC.total (Value.WellFormed.consIndexed _ hwell)
-      rw [hto_eq] at hto
+      have hto := hto_eq
       obtain ⟨v, hpe, hto_v, hup, hread⟩ :=
         placeEval_toBC_mut hclosed hacc rfl v_bind
           ⟨i_l, []⟩ (EnvRead.base hl_l (.base rfl rfl)) (by simp)
@@ -307,7 +305,7 @@ theorem access_toBC_mut_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hclosed : Env.ClosedCycles Ω)
     (hbc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩) :
     ∃ v i_l, Place Γ Ω p .mut v ⟨i_l, BC.PathElems.toLLBCA Pi⟩ ∧
-      ToBC v τ ∧ Value.AllValidLifetimes Γ v ∧
+      (v.toBC = τ) ∧ Value.AllValidLifetimes Γ v ∧
       Env.UnfoldedPath Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ := by
   cases hbc with
   | base hfind hlook hacc hpath =>
@@ -323,9 +321,7 @@ theorem access_toBC_mut_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       have hwell : v_bind.WellFormed D Δ Γ ∅ :=
         hpr2 ▸ hwf.bindingsWf pr
           (mem_consAnonList_of_mem (List.mem_of_getElem? hpr))
-      have hto : ToBC v_bind _ :=
-        ToBC.total (Value.WellFormed.consIndexed _ hwell)
-      rw [hto_eq] at hto
+      have hto := hto_eq
       obtain ⟨v, hpe, hto_v, hup, hread⟩ :=
         placeEval_toBC_mut hclosed hacc rfl v_bind
           ⟨i_l, []⟩ (EnvRead.base hl_l (.base rfl rfl)) (by simp)
@@ -387,9 +383,7 @@ theorem access_toBC_allLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
         hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
       have hwell : v_bind.WellFormed D Δ Γ ∅ :=
         hpr2 ▸ hwf.bindingsWf pr (List.mem_of_getElem? hpr)
-      have hto : ToBC v_bind _ :=
-        ToBC.total (Value.WellFormed.consIndexed _ hwell)
-      rw [hto_eq] at hto
+      have hto := hto_eq
       exact bcAccess_allLive hacc (toBC_allLive hal hto)
 
 end BorrowCheck.LLBCA

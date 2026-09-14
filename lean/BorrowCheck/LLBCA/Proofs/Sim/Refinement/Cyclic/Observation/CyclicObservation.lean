@@ -116,10 +116,8 @@ theorem Env.WellFormed.cml_payload_view
   cases heq
   obtain ⟨Α_c, hcw⟩ := hΩ.wellFormed_read
     (hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))
-  obtain ⟨σ, hto, hs⟩ := ht
-  rw [← hto.toBC_eq] at hs
   exact BC.SharedSubtype.trans hD hcw.toBC
-    (hs.toShared hD hcw.toBC)
+    (BC.Subtype.toShared hD ht hcw.toBC)
     ((hlw.2.1.mem_subtype hm).toShared hD hlw.2.2.1)
 
 private theorem PlaceEval.snapshot_constructor_aux

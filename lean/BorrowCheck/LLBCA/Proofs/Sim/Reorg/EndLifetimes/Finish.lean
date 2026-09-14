@@ -1082,12 +1082,12 @@ private theorem Value.EndLifetimes.toBC
       have hlatest := latestFuture.endLifetimes hf hlen hs
       cases vis with
       | true =>
-          /- `ToBc-MutLoan-Visible`: BC sees the loan wrapper, whose current
+          /- `toBC`'s visible-ML case: BC sees the loan wrapper, whose current
              lifetime is not being ended here. -/
           simpa only [Value.toBC] using
             BC.Value.EndLifetimes.mutLoan_valid (α := some α) hnone.2 hlatest
       | false =>
-          /- `ToBc-MutLoan-Hidden`: BC sees only the future view. -/
+          /- `toBC`'s hidden-ML case: BC sees only the future view. -/
           simpa only [Value.toBC] using hlatest
   | mutBorrow hsource htarget hp hcurrent ih =>
       rename_i current current' ℓ α₀ α τ_p τ'_p
@@ -1112,11 +1112,11 @@ private theorem Value.EndLifetimes.toBC
       have hlatest := latestFuture.endLifetimes hf hlen hs
       cases vis with
       | true =>
-          /- `ToBc-CyclicMutLoan-Visible`. -/
+          /- `toBC`'s visible-CML case. -/
           simpa only [Value.toBC] using
             BC.Value.EndLifetimes.mutLoan_valid hnone hlatest
       | false =>
-          /- `ToBc-CyclicMutLoan-Hidden`: BC sees only the future view. -/
+          /- `toBC`'s hidden-CML case: BC sees only the future view. -/
           simpa only [Value.toBC] using hlatest
   | cyclicMutBorrow hsource htarget hp hc hcurrent ih =>
       subst_vars
@@ -1243,17 +1243,10 @@ private theorem HasType.endLifetimesCtx {Δ : TyVarCtx}
     (hendv : v.EndLifetimes D Ξ v')
     (hend : τ.EndLifetimes D Ξ τ') :
     HasType D Δ Γ' Α v' τ' := by
-  obtain ⟨τ_v, hto, hsub⟩ := hty
-  have hwfτ_v : BC.Value.WellFormed D Δ.toBC τ_v := hto.toBC_eq ▸ hwfv.toBC
-  /- `End-Bottom` is not deterministic, so use the ending of τ_v already
+  /- `End-Bottom` is not deterministic, so use the ending of v.toBC already
      produced by the LLBCα derivation, namely v'.toBC. -/
-  have hendτ_v : τ_v.EndLifetimes D Ξ v'.toBC := by
-    rw [← hto.toBC_eq]
-    exact hendv.toBC hnone
-  have hto' : ToBC v' v'.toBC :=
-    ToBC.total (v := v') (hendv.consIndexed hto.consIndexed)
-  exact ⟨v'.toBC, hto',
-    hsub.endLifetimesCtx_alpha hD hctx hΑ hwfτ_v hendτ_v hend⟩
+  exact BC.Subtype.endLifetimesCtx_alpha hD hctx hΑ hty
+    hwfv.toBC (hendv.toBC hnone) hend
 private theorem BCValueAllFrozenDeep.noLifetimeFor
     {Γ Ξ : BC.LftCtx} {τ : BC.Value}
     (havoid : ∀ α ∈ Γ.frozen, BC.LftLive Ξ α)
@@ -1748,20 +1741,18 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
       simp only [Value.noLifetimeFor] at hnone
       simp only [Value.BCWellFormed] at hwf
       cases hforget with
-      | mutBorrow hv hto hsub hinner =>
+      | mutBorrow hv hsub hinner =>
           cases hv
           have hαSelf : BC.endLifetime Ξ α = α :=
             BC.endLifetime_eq_self hnone.2.1
           have hkill := hctx.kill α
           rw [hαSelf] at hkill
-          have hcons := hcurrent.consIndexed hto.consIndexed
           have hwfτc : BC.Value.WellFormed D Δ.toBC current.toBC :=
             hwf.2.2.toBC
           have hendc :
               BC.Value.EndLifetimes D Ξ current.toBC current'.toBC :=
             hcurrent.toBC hnone.2.2
-          rw [hto.toBC_eq] at hwfτc hendc
-          exact .mutBorrow rfl (ToBC.total (v := current') hcons)
+          exact .mutBorrow rfl
             (BC.Subtype.endLifetimesCtx_alpha hD hkill hΑempty hsub
               hwfτc hendc hp)
             (ih hinner hnone.2.2 hwf.2.2 hΑempty)
@@ -1964,8 +1955,7 @@ private theorem Forgettable.endLifetimesTerminal {Δ : TyVarCtx}
   have hbcForget :=
     hforget.toBC.endLifetimesCtx_alpha hD hctx hΑ hwfv.toBC hbcEnd
   have hresult :=
-    Forgettable.of_toBC hD hwf' (ToBC.total (v := v') (by
-        consindexed)) hbcForget
+    Forgettable.of_toBC hD hwf' rfl hbcForget
   exact hresult
 
 /-- Final metadata normalization keeps the already killed context exactly. -/
@@ -2303,9 +2293,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
         have hwfτ' : BC.Value.WellFormed D Δ.toBC τ' :=
           (BC.Compat.wellFormed_iff hD hcompatτ).mp hwf.2.2.2
         have hcompat : CompatType D current' τ' :=
-          ⟨current'.toBC, ToBC.total (v := current')
-              (Value.WellFormed.consIndexed _ hcurrentWf),
-            BC.Compat.ofShape hcurrentWf.toBC hwfτ' hshape⟩
+          BC.Compat.ofShape hcurrentWf.toBC hwfτ' hshape
         exact ⟨hforget, hcompat, hcurrentWf, hwfτ'⟩
 
     | @adt v v' T n? cons βs τs' ρs' υs υs'
@@ -3223,7 +3211,7 @@ private theorem Env.ClosedCycles.endLifetimes
     therefore discharged in two steps: this theorem produces the permissive
     invariant, and `reorganization_endLifetimes_sim` appends one further
     `Reorg-Subtype` step that **drops** every hidden shared loan of the dead
-    lifetime `∅` (`Env.dropDeadHidden_sim`). `ToBc-SharedLoan-Hidden` erases a
+    lifetime `∅` (`Env.dropDeadHidden_sim`). `toBC`'s hidden-SL case erases a
     hidden loan outright, so that step leaves `Ω.toBC` unchanged. -/
 theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -3241,11 +3229,7 @@ theorem Env.ReorgInvariant.finish {Δ : TyVarCtx}
     hinv.bcEnd
   rw [← hto] at hendBC
   obtain ⟨Ω', hend, hto'⟩ :=
-    Env.endLifetimes_lift hnone
-      (fun p hp =>
-        Value.WellFormed.consIndexed _
-          (hinv.wellFormed.bindingsWf p hp))
-      hendBC
+    Env.endLifetimes_lift hnone hendBC
   have hvalid' :=
     hinv.allValid.endLifetimes (Γ' := Γ.endLifetimes Alpha)
       (fun _ _ hlive => hlive) hnone hend

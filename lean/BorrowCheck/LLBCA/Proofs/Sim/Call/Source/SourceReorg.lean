@@ -44,7 +44,6 @@ theorem callee_directReorg_realization
     (himage : Ω.toBC = substEnv σ Ω_s)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved Ω.outFrames)
-    (hciSaved : ∀ p ∈ saved.bindings, p.2.ConsIndexed)
     (h : BC.DirectReorg D f_d.tyVarCtx Ξ Ω_s Ξ' Ω_s') :
     ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) Ω
       (liftContext Γ Ξ' σ.applyLft) (substEnv σ Ω_s') := by
@@ -108,12 +107,12 @@ theorem callee_directReorg_realization
       subst Ξ'
       subst Ω_s'
       exact callee_collapse_realization hσlft hσty hfallback hfresh hsig hΓ₀ hinv
-        himage hvars hsaved hciSaved hmap heq hnot hfixed
+        himage hvars hsaved hmap heq hnot hfixed
   | substLifetimes hinj hfixed hΓ hΩ =>
       subst Ξ'
       subst Ω_s'
       exact callee_rename_realization hσlft hσty hfallback hfresh hsig hΓ₀ hinv
-        himage hvars hsaved hciSaved hinj hfixed
+        himage hvars hsaved hinj hfixed
   | endLifetimes hgroup he hfinish hΓ =>
       subst Ξ'
       rename_i Alpha
@@ -164,7 +163,6 @@ theorem callee_reorg_realization
     (himage : Ω.toBC = substEnv σ Ω_s)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved Ω.outFrames)
-    (hciSaved : ∀ p ∈ saved.bindings, p.2.ConsIndexed)
     (h : BC.Reorg D f_d.tyVarCtx Ξ Ω_s Ξ' Ω_s') :
     ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) Ω
       (liftContext Γ Ξ' σ.applyLft) (substEnv σ Ω_s') ∧
@@ -196,7 +194,7 @@ theorem callee_reorg_realization
         obtain ⟨E'', hstep', hi'', hb'', hv'', hframe''⟩ :=
           callee_directReorg_realization hD hσlft hσty hfallback hfresh hs'
             hw hl heargs hf (fun p hp => (hw' p hp).arityOk) hΓ₀ hi' hb' hv'
-            (hframe.trans hframe') hciSaved hstep
+            (hframe.trans hframe') hstep
         refine ⟨⟨E'', hpre'.trans hstep', hi'', hb'', hv'', hframe'.trans hframe''⟩,
           ?_, directReorg_wellFormed hD hstep hw'⟩
         intro α ha

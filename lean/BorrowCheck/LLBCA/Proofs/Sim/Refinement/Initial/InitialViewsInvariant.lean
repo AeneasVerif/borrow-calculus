@@ -37,14 +37,11 @@ theorem InitialViews.cyclicBorrow_back
       cases heq
 
 theorem InitialViews.hasType
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
-    {Α Αwf : BC.LftSet} {allowDead : Bool} {v w : Value} {τ : BC.Value}
-    (h : InitialViews D Δ Γ v w) (hw : w.WellFormed D Δ Γwf Αwf allowDead)
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
+    (h : InitialViews D Δ Γ v w)
     (ht : HasType D Δ Γ Α v τ) : HasType D Δ Γ Α w τ := by
-  obtain ⟨σ, hto, hs⟩ := ht
-  refine ⟨w.toBC, ToBC.total (Value.WellFormed.consIndexed _ hw), ?_⟩
-  rw [h.toBC_eq, hto.toBC_eq]
-  exact hs
+  simpa only [HasType, h.toBC_eq] using ht
 
 /-- Source-environment checks for each target binding suffice for global
     linkage after initial refinements. Only local target WF is assumed. -/
@@ -90,8 +87,7 @@ theorem Env.InitialViews.wellFormed
     obtain ⟨π_b, β, τ_p, τ_c, c, hb, ht⟩ := hwf.cmlToCmb hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     obtain ⟨d, rfl, hd⟩ := hborrow.invert
-    have hwb := Env.wellFormed_read_at hbindings hb'
-    exact ⟨π_b, β, τ_p, τ_c, d, hb', hd.hasType hwb.2.2.2.1 ht⟩
+    exact ⟨π_b, β, τ_p, τ_c, d, hb', hd.hasType ht⟩
   · intro π ℓ β τ_p τ_c c hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨d, rfl, hd⟩ := hrel.cyclicBorrow_back
@@ -99,8 +95,7 @@ theorem Env.InitialViews.wellFormed
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     have heq := hloan.invert
     subst loan
-    have hwb := Env.wellFormed_read_at hbindings hb
-    exact ⟨π_l, vis, α, τ_f, τs, hl', hd.hasType hwb.2.2.2.1 ht⟩
+    exact ⟨π_l, vis, α, τ_f, τs, hl', hd.hasType ht⟩
   · intro π ℓ P α₀ τ₀ α τ hb
     cases hb with
     | base hlook hr =>

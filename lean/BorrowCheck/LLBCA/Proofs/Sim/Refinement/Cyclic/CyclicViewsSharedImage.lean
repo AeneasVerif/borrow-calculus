@@ -119,11 +119,11 @@ theorem CyclicRepr.toBC_shared
               intro i hi
               have hi' : i < ds.length := by simpa using hi
               have hi₀ : i < cs.length := by omega
-              obtain ⟨σ, hto, hs⟩ := htyped rfl i hi₀ (by omega)
-              rw [← hto.toBC_eq] at hs
               simpa only [List.getElem_map] using
                 BC.SharedSubtype.trans hD (Values.WellFormed.get hw.2.1 i hi').toBC
-                  (hsubfields i hi' hi₀) (hs.toShared hD (Values.WellFormed.get hcs i hi₀).toBC)
+                  (hsubfields i hi' hi₀)
+                  (BC.Subtype.toShared hD (htyped rfl i hi₀ (by omega))
+                    (Values.WellFormed.get hcs i hi₀).toBC)
 termination_by sizeOf v
 decreasing_by
   all_goals

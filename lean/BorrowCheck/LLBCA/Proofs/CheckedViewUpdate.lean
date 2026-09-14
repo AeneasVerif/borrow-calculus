@@ -59,7 +59,7 @@ inductive UpdateView (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       ¬ v.IsSharedLoan →
       ¬ v.IsFakeMutLoan →
       Subtype D Δ Γ Α Λ v v' →
-      ToBC v' τ_n →
+      v'.toBC = τ_n →
       UpdateView D Δ Γ Α Λ v P τ_n v'
   /-- UpdateView-Deref-SharedBorrow: write the supplied constructor view into
       the current stored type, without replacing the loan's value. The initial

@@ -1045,7 +1045,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω'))
     (hlook : Ω.lookup i = some w)
     (hread_v : MutRead w Pi v)
-    (hto : ToBC v τ_v)
+    (hto : v.toBC = τ_v)
     (hshape : τ_h.shape = τ_v.shape)
     (hwr : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_h) Ω')
     (hnoBot : PathElem.bot ∉ Pi)
@@ -1114,7 +1114,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
       MutRead w' Pi (.bot none τ_h) :=
     hread_v.write_new hwrite
   have hvShape : v.toBC.shape = τ_h.shape :=
-    (congrArg BC.Value.shape hto.toBC_eq).trans
+    (congrArg BC.Value.shape hto).trans
       hshape.symm
   have hwf_w : w.WellFormed D Δ Γ ∅ :=
     Value.WellFormed.write_pres hwf_w' hreverse

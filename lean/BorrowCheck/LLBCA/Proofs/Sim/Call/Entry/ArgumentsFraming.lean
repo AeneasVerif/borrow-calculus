@@ -42,7 +42,7 @@ theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lft
         (Ωs k).outFrames = Ω.outFrames ∧
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      (∀ k < ops.length, ToBC (υs k) (υr k)) := by
+      (∀ k < ops.length, (υs k).toBC = υr k) := by
   have build : ∀ i ≤ ops.length, ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < i, ∀ op, ops[k]? = some op →
@@ -55,7 +55,7 @@ theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lft
         (Ωs k).outFrames = Ω.outFrames ∧
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
-      (∀ k < i, ToBC (υs k) (υr k)) := by
+      (∀ k < i, (υs k).toBC = υr k) := by
     intro i hi
     induction i with
     | zero =>

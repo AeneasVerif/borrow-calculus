@@ -218,11 +218,11 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             exact hrootWf.mutRead hread
       /- `toBC_box_inv` leaves three hidden-loan alternatives, and
          `hidden_absurd_empty` (`Sim/Paths/Access.lean`) refutes all three at once at
-         a `.mut` access: `ToBc-MutLoan-Hidden` by the dead/live clash on its
-         current lifetime, `ToBc-CyclicMutLoan-Hidden` by WF-CYCLE — the loan
+         a `.mut` access: `toBC`'s hidden-ML case by the dead/live clash on its
+         current lifetime, `toBC`'s hidden-CML case by WF-CYCLE — the loan
          would need a matching cyclic mutable borrow whose path plus a `cycle`
          step is a prefix of the accessed path, and BC paths carry no `cycle`
-         step — and `ToBc-SharedLoan-Hidden` because the accessed value is well
+         step — and `toBC`'s hidden-SL case because the accessed value is well
          formed at the index `∅`, where a hidden shared loan has no
          justification. -/
       obtain ⟨v, rfl, hto_v⟩ :=
@@ -234,8 +234,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
         Forgettable.of_toBC hD hwf_v hto_v hdrop
       obtain ⟨Ω₁, hwl⟩ := writeExists_of_place hpl (.bot none τ_b)
       have hΩ₁ : Ω₁.toBC = Ω_r' :=
-        envWrite_toBC hpl hacc hwl hwr (ToBC.bot rfl rfl)
-          (fun q hq => Value.WellFormed.consIndexed _ (hwf.bindingsWf q hq))
+        envWrite_toBC hpl hacc hwl hwr (by simp only [Value.toBC])
       have hwfMoved : Env.WellFormedAndLive D Δ Γ
           (Env.consAnon (.box v) Ω₁) :=
         wf_move_relocate hwf hpl hto_box hcompat hwl hup hnb hnc
@@ -251,8 +250,10 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
         obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hpre⟩ :=
           hcons hreadLoan.pushAnon_to_consAnon
         exact ⟨π_b, β, τ_p, τ_c, v_c, hborrow.consAnon_to_pushAnon, hpre⟩
+      have hcompat_v : BC.Compat D τ_b (.box v.toBC) := by
+        simpa only [hto_v] using hcompat
       refine ⟨.state .unit Γ (Ω₁.pushAnon v),
-        EvalStmt.free hs' hpl hto_v hforget_v hcompat hwl rfl rfl,
+        EvalStmt.free hs' hpl hforget_v hcompat_v hwl rfl rfl,
         ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon
             (wf_consAnon_unbox hwfMoved),
           Env.AnonDroppable.pushAnon (hanon.write_place hpl hnc hwl)

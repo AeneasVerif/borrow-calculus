@@ -94,7 +94,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
      justifier is dead — a shape the strict mode rejects, and one no retargeting
      can repair. One further `Reorg-Subtype` step **drops** every such loan
      (`Subtype-SharedLoan-Dead-Left` at `Lft-Empty-Dead`); it leaves `Ω.toBC`
-     unchanged because `ToBc-SharedLoan-Hidden` erases a hidden loan outright,
+     unchanged because `toBC`'s hidden-SL case erases a hidden loan outright,
      so the BC image pinned by `Env.ReorgInvariant` survives. -/
   obtain ⟨Ω', hendLift, hinv', hdrop', hclosed', hto⟩ :=
     hreorgInvFin.finish hnoneFin hclosedFin

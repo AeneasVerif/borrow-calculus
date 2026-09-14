@@ -849,13 +849,10 @@ private theorem Value.cycleMutLoan_sharedView {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro σ hcompat
     have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
       CompatType.wellFormed_target hD hsourceWf hcompat
-    obtain ⟨σ_v, htoSource, hc⟩ := hcompat
     have hsourceShape :
         (Value.mutLoan vis ℓ α₀ α_l τ_f τs).toBC.shape = σ.shape :=
-      (congrArg BC.Value.shape htoSource.toBC_eq).trans hc.toShape
-    exact ⟨_,
-      ToBC.total (v := _) (Value.WellFormed.consIndexed _ htargetWf),
-      BC.Compat.ofShape htargetWf.toBC hwfσ (hshape.trans hsourceShape)⟩
+      hcompat.toShape
+    exact BC.Compat.ofShape htargetWf.toBC hwfσ (hshape.trans hsourceShape)
   cases hview with
   | mutLoan hsource _ hmem hshared =>
       injection hsource with _ _ _ _ hτf hτs
@@ -971,13 +968,10 @@ private theorem Value.cyclicPairBorrow_sharedView {Δ : TyVarCtx} {Γ : BC.LftCt
     intro σ hcompat
     have hwfσ : BC.Value.WellFormed D Δ.toBC σ :=
       CompatType.wellFormed_target hD hsourceWf hcompat
-    obtain ⟨σ_v, htoSource, hc⟩ := hcompat
     have hsourceShape :
         (Value.mutBorrow ℓ α₀ α τ_p v).toBC.shape = σ.shape :=
-      (congrArg BC.Value.shape htoSource.toBC_eq).trans hc.toShape
-    exact ⟨_,
-      ToBC.total (v := _) (Value.WellFormed.consIndexed _ htargetWf),
-      BC.Compat.ofShape htargetWf.toBC hwfσ (hshape.trans hsourceShape)⟩
+      hcompat.toShape
+    exact BC.Compat.ofShape htargetWf.toBC hwfσ (hshape.trans hsourceShape)
   cases hview with
   | mutBorrow hsource hτ hle hpromise hinner =>
       injection hsource
@@ -1217,17 +1211,12 @@ private theorem Env.cyclicPair_sharedTransform
 /-! ### The cyclic cross-links -/
 
 private theorem Value.hasType_of_subtype_toBC_cyc {Δ : TyVarCtx}
-    {Γ' : BC.LftCtx} {Α Α₀ : BC.LftSet} {allowDead : Bool}
+    {Γ' : BC.LftCtx} {Α : BC.LftSet}
     {w w' : Value} {τ : BC.Value}
-    (hwf : w.WellFormed D Δ Γ' Α₀ allowDead)
     (hsub : BC.Subtype D Δ.toBC Γ' Α w.toBC w'.toBC)
     (htype : HasType D Δ Γ' Α w' τ) :
     HasType D Δ Γ' Α w τ := by
-  obtain ⟨σ, hto, hsubσ⟩ := htype
-  rw [hto.toBC_eq] at hsub
-  exact ⟨w.toBC,
-    ToBC.total (v := w) (Value.WellFormed.consIndexed _ hwf),
-    BC.Subtype.trans hsub hsubσ⟩
+  exact BC.Subtype.trans hsub htype
 
 /-- `Env.WellFormed.cmlToCmb` for `Ω₁`. The freshly created cyclic mutable loan
     is matched by the freshly created cyclic mutable borrow at `π_b`, whose
@@ -1237,8 +1226,6 @@ private theorem Value.hasType_of_subtype_toBC_cyc {Δ : TyVarCtx}
 private theorem Env.cyclicPair_cmlToCmb
     (hD : D.WellFormed)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
-    (hbindings :
-      ∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hreadInner : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
@@ -1272,18 +1259,13 @@ private theorem Env.cyclicPair_cmlToCmb
     obtain ⟨π', w, hcmb', hsub, _⟩ :=
       Env.cyclicPair_cyclicMutBorrowTarget hD hwf.bindingsWf hborrow
         hreadInner hwriteInner hwrite hdataInner hdataOuter hcmb hne_b
-    obtain ⟨Α_w, hwWf⟩ :=
-      Env.wellFormed_read_of_bindings hbindings
-        (hcmb'.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
     exact ⟨π', δ, θ_p, θ_c, w, hcmb',
-      Value.hasType_of_subtype_toBC_cyc hwWf hsub htype⟩
+      Value.hasType_of_subtype_toBC_cyc hsub htype⟩
 
 /-- `Env.WellFormed.cmbToCml` for `Ω₁`. -/
 private theorem Env.cyclicPair_cmbToCml
     (hD : D.WellFormed)
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
-    (hbindings :
-      ∀ p ∈ Ω₁.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hreadInner : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
@@ -1331,11 +1313,8 @@ private theorem Env.cyclicPair_cmbToCml
     have hvalue := EnvRead.det hread hcmb'
     injection hvalue with _ _ _ _ hv
     subst hv
-    obtain ⟨Α_w, hwWf⟩ :=
-      Env.wellFormed_read_of_bindings hbindings
-        (hread.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
     exact ⟨π_l', vis₀, γ₀, σ_f, σs, hcml',
-      Value.hasType_of_subtype_toBC_cyc hwWf hsub htype⟩
+      Value.hasType_of_subtype_toBC_cyc hsub htype⟩
 
 /-! ### `ReorgEnd-MutableBorrow-Cyclic` preserves `Env.WellFormed` -/
 
@@ -1419,10 +1398,10 @@ theorem Env.cyclicPairCreated
     mbToMl :=
       Env.cyclicPair_mbToMl hwf hborrow hloan hreadInner hwriteInner hwrite
     cmlToCmb :=
-      Env.cyclicPair_cmlToCmb hwf.declsWf hwf hbindings hborrow hreadInner
+      Env.cyclicPair_cmlToCmb hwf.declsWf hwf hborrow hreadInner
         hwriteInner hwrite hfuture hdataInner hdataOuter
     cmbToCml :=
-      Env.cyclicPair_cmbToCml hwf.declsWf hwf hbindings hborrow
+      Env.cyclicPair_cmbToCml hwf.declsWf hwf hborrow
         hreadInner hwriteInner hwrite hfuture hdataInner hdataOuter
     loanUnique :=
       Env.cyclicPair_loanUnique hwf hborrow hloan hwriteInner hwrite

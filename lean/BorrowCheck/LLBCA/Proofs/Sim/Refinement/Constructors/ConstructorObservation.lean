@@ -420,7 +420,7 @@ theorem PlaceEval.constructor_observation_forward
       have himage := hwf.toWellFormed.cml_payload_view hwf.declsWf hr hb (List.mem_cons_self)
       have hbound := BC.SharedSubtype.trans hwf.declsWf hcw.toBC himage hbase
       exact ih hP hrchild (SharedSubtypeVT.trans hwf.declsWf hcw
-        (hwf.sharedSubtype_refl hrchild (ToBC.total (Value.WellFormed.consIndexed _ hcw)))
+        (hwf.sharedSubtype_refl hrchild rfl)
         hbound)
 
 end BorrowCheck.LLBCA

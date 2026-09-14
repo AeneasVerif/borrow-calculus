@@ -377,17 +377,16 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
   /-- Subtype-VirtualMutableLoan -/
   | virtualMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {α₀ α β : Lifetime}
-      {τ_f τ_v : BC.Value} {τ_seq τ'_seq : List BC.Value},
+      {τ_f : BC.Value} {τ_seq τ'_seq : List BC.Value},
       v = .virtualMutLoan α₀ α v_inner τ_f τ_seq →
       v' = .virtualMutLoan α₀ β v'_inner τ_f τ'_seq →
       LftLe Γ (some α) (some β) →
       List.IsPrefix τ_seq τ'_seq →
       Subtype D Δ Γ Α Λ v_inner v'_inner →
       subtypeSequence D Δ Γ Α τ_f τ'_seq →
-      ToBC v'_inner τ_v →
       /- BC's counterpart `Subtype-MutableLoan-Right` keeps `Α`: only
          dereferencing a borrow resets it, never entering a loan. -/
-      BC.Subtype D Δ.toBC (Γ.kill (some α₀)) Α τ_v τ_f →
+      BC.Subtype D Δ.toBC (Γ.kill (some α₀)) Α v'_inner.toBC τ_f →
       Forgettable D Δ Γ Α true v'_inner →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-FakeMutableLoan -/
@@ -410,7 +409,7 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       (∀ i (hi : i < (τ_f :: τ_seq).length),
         Subtype D Δ Γ Α (accumulatedLoanSet Λ vl i) vl[i] vl[i + 1]) →
       (∀ i (hi : i < (τ_f :: τ_seq).length),
-        ToBC vl[i + 1] (τ_f :: τ_seq)[i]) →
+        vl[i + 1].toBC = (τ_f :: τ_seq)[i]) →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-FakeMutableLoan-Dead-Left -/
   | fakeMutLoanDeadLeft : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
@@ -483,12 +482,10 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
         n < T_d.constructors.length ∧
         ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' = τf →
           ∀ k (hk : k < vs'.length) (hk' : k < τf.length),
-            -- `HasType D Δ Γ vs'[k] τf[k]`, inlined: it is defined after this
+            -- `HasType D Δ Γ Α vs'[k] τf[k]`, inlined: it is defined after this
             -- mutual block.
-            ∃ μ, ToBC vs'[k] μ ∧ BC.Subtype D Δ.toBC Γ Α μ τf[k]) →
-      -- a target seen as a constructor application in BC has a constructor, so
-      -- that it stays convertible to BC (`ToBc-Cons` needs the index and
-      -- `ToBc-Adt` needs `cons' = false`)
+            BC.Subtype D Δ.toBC Γ Α vs'[k].toBC τf[k]) →
+      -- Constructor-tagged targets retain an actual constructor index.
       (cons' = true → n?.isSome) →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-Bot -/
@@ -538,14 +535,13 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
   /-- Subtype-VirtualMutableLoan-Right -/
   | virtualMutLoanRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' v_inner v'_inner : Value} {α : Lifetime}
-      {τ_f τ_v : BC.Value} {τ_seq : List BC.Value},
+      {τ_f : BC.Value} {τ_seq : List BC.Value},
       v = v_inner →
       v' = .virtualMutLoan α α v'_inner τ_f τ_seq →
       BC.LftLive Γ α →
       Subtype D Δ Γ Α Λ v_inner v'_inner →
       Forgettable D Δ Γ Α true v'_inner →
-      ToBC v'_inner τ_v →
-      BC.Subtype D Δ.toBC (Γ.kill (some α)) Α τ_v τ_f →
+      BC.Subtype D Δ.toBC (Γ.kill (some α)) Α v'_inner.toBC τ_f →
       subtypeSequence D Δ Γ Α τ_f τ_seq →
       Subtype D Δ Γ Α Λ v v'
   /-- Subtype-FakeMutableLoan-Right -/
@@ -601,10 +597,9 @@ inductive Forgettable :
   /-- Forgettable-MutableBorrow: the structural counterpart of the canonical BC rule. -/
   | mutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
       {v v_c : Value} {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
-      {τ_p τ_c : BC.Value},
+      {τ_p : BC.Value},
       v = .mutBorrow ℓ β₀ β τ_p v_c →
-      ToBC v_c τ_c →
-      BC.Subtype D Δ.toBC (Γ.kill β) ∅ τ_c τ_p →
+      BC.Subtype D Δ.toBC (Γ.kill β) ∅ v_c.toBC τ_p →
       Forgettable D Δ Γ ∅ true v_c →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-DeadMutableBorrow -/
@@ -632,8 +627,8 @@ inductive Forgettable :
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-CyclicMutableBorrow: a cyclic mutable borrow is a dead borrow,
       so this matches BC's `Forgettable-MutableBorrow-Endable` at the empty
-      lifetime. Because the borrow stores its current type `τ_c`, no `ToBC`
-      premise is needed: the obligation is directly on the stored types. -/
+      lifetime. The obligation uses the stored current type `τ_c`, not a new
+      conversion of the retained value. -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
       {v v_c : Value} {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value},
       v = .cyclicMutBorrow ℓ β τ_p τ_c v_c →
@@ -727,7 +722,7 @@ def subtypedValSequence (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.
     (Λ : Finset LoanId) (v : Value) : List BC.Value → Value → Prop
   | [], v_f => v = v_f
   | τ :: τ_seq, v_f =>
-      ∃ v', Subtype D Δ Γ Α Λ v v' ∧ ToBC v' τ ∧
+      ∃ v', Subtype D Δ Γ Α Λ v v' ∧ v'.toBC = τ ∧
         subtypedValSequence D Δ Γ Α (Λ ∪ v.loanSet) v' τ_seq v_f
 
 /-- Typing of an LLBC^α value as a BC type: exact conversion followed by
@@ -735,7 +730,7 @@ def subtypedValSequence (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.
 @[typst "phas_type" [true, true, true, true, true, true]]
 def HasType (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
     (v : Value) (τ : BC.Value) : Prop :=
-  ∃ τ', ToBC v τ' ∧ BC.Subtype D Δ.toBC Γ Α τ' τ
+  BC.Subtype D Δ.toBC Γ Α v.toBC τ
 
 /-! ### DocGen annotations -/
 attribute [docRule "Refl"] Subtype.refl

@@ -159,8 +159,6 @@
 
 #let tyvarcontains(delta, name) = $#name in #delta$
 
-#let tyvartobc(delta) = $#delta _"BC"$
-
 /// Optional-lifetime deadness notation: dead(α?)
 #let ldead(lifetime) = $#kw("dead") (#lifetime)$
 
@@ -555,7 +553,7 @@
 #let tlit(l) = $#l$
 
 /// Current-frame conversion from LLBCα to BC.
-#let envtobc(omega) = $#omega.#kw("toBC")$
+#let tobc(value) = $#value.#kw("toBC")$
 
 /// Indexed view update: 𝒟, Δ, Γ, Α, Λ ⊢ v ⟨P⟩ ← τ_n ⇒ v'
 #let jupdateview(dctx, delta, gamma, alpha, lambda, v, projs, tn, v2) = $#dctx, #delta, #gamma, #alpha, #lambda tack.r #v chevron.l #projs chevron.r arrow.l #tn arrow.r.double #v2$
@@ -663,7 +661,6 @@
 
 #let avvar(a, v) = $#kw("Var") thin #a thin #v$
 
-#let jtobc(v, t) = $tack.r #v arrow.squiggly #t$
 
 #let javsubtype(dctx, g, loans, ..args) = {
   let values = args.pos()

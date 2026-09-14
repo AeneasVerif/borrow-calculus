@@ -328,9 +328,8 @@ def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : P
     Like metadata ending, this auxiliary does not select or kill a seed set. -/
 def EndingHasType (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (v : Value) (τ : BC.Value) : Prop :=
-  ∃ τ_v τ'_v τ',
-    ToBC v τ_v ∧
-    BC.Value.EndLifetimes D Γ τ_v τ'_v ∧
+  ∃ τ'_v τ',
+    BC.Value.EndLifetimes D Γ v.toBC τ'_v ∧
     BC.Value.EndLifetimes D Γ τ τ' ∧
     BC.Subtype D Δ.toBC Γ ∅ τ'_v τ'
 
@@ -448,7 +447,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       DirectReorgEnd D Δ Γ Ω Ω'
   | mutBorrowKill : ∀ {π_b π_l π_src : Path} {vis_l : Bool} {ℓ : LoanId}
       {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
-      {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
+      {τ_p τ_f : BC.Value} {τs : List BC.Value}
       {v_c v_f v_src : Value} {Ω₁ : Env}
       {Α_l : BC.LftSet} {P_src : Projs},
       EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v_c) →
@@ -457,8 +456,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       LftDead Γ (some α₀) →
       ((LftLive Γ α_l ∧ α'_l = some α_l) ∨
         (LftDead Γ (some α_l) ∧ α'_l = none)) →
-      ToBC v_c τ_c →
-      EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁ →
+      EnvWrite Ω π_b (.deadMutBorrow none τ_p v_c.toBC none) Ω₁ →
       EnvRead Ω π_src v_src →
       OuterSharedLoans Ω ∅ π_src v_src P_src Α_l π_l →
       subtypedValSequence D Δ Γ Α_l Ω.loanSet v_c (τ_f :: τs) v_f →
@@ -474,7 +472,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | mutBorrowCyclic : ∀ {π_b : Path} {π_l : PathElems}
       {vis_l : Bool} {ℓ : LoanId}
       {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
-      {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
+      {τ_p τ_f : BC.Value} {τs : List BC.Value}
       {v_c v'_c : Value},
       EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v_c) →
       EnvRead Ω (π_b ++ (PathElem.deref :: π_l))
@@ -483,10 +481,9 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       ((LftLive Γ α_l ∧ α'_l = some α_l) ∨
         (LftDead Γ (some α_l) ∧ α'_l = none)) →
       Write v_c π_l (.cyclicMutLoan vis_l ℓ α'_l τ_f τs) v'_c →
-      /- `τ_c` is the BC type of the retained value at the moment the borrow is
-         ended; from here on BC sees `τ_c` and never `v'_c` itself. -/
-      ToBC v'_c τ_c →
-      EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω' →
+      /- Store the rebuilt value's conversion; later conversion of the cyclic
+         borrow observes this stored type, not the retained value itself. -/
+      EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
   /-- ReorgEnd-CyclicMutableBorrow: `mutBorrowKill` transposed to a cyclic pair,
       applicable once the cycle has been broken. -/

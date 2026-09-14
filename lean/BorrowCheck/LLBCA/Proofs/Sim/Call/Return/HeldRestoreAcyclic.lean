@@ -125,7 +125,7 @@ theorem held_moveable_write_acyclic
     {Ω Ω' : Env} {v old : Value} {τ : BC.Value} {p : BC.Place} {π : Path}
     (hi : Env.SimInvariant D Δ Γ [v] Ω)
     (ha : (Env.consAnonList [v] Ω).BorrowDepAcyclic)
-    (ht : ToBC v τ) (hm : τ.isMoveable D Δ.toBC)
+    (ht : v.toBC = τ) (hm : τ.isMoveable D Δ.toBC)
     (hp : Place Γ Ω p .mut old π)
     (hw : EnvWrite Ω π v Ω') :
     (Ω'.pushAnon old).BorrowDepAcyclic := by
@@ -145,7 +145,7 @@ theorem held_moveable_write_acyclic
       List.findIdx?_cons]
   have hlBC : E.toBC.lookup 0 = some τ := by
     simpa [E, Env.toBC, Env.curFrame, Env.bindings, bindingsToBC, BC.Env.lookup] using
-      congrArg some ht.toBC_eq
+      congrArg some ht
   obtain ⟨he, hi₁, ha₁, hb₁⟩ := move_named_root hi₀ ha₀ hf hl hfBC hlBC ht hm
   have hr : EvalRv D Δ Γ E (.op (.move ⟨x, []⟩)) v
       ⟨.binding (.named x) (.bot none τ) :: Ω.elems⟩ :=

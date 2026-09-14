@@ -26,8 +26,6 @@ ReorgEnd-Trans
 EndValue-Symbolic
 EndValue-ReservedLoan
 EndValue-ReservedBorrow
-ToBc-ReservedLoan
-ToBc-ReservedBorrow
 Write-ReservedLoan
 #
 # --- Judgement splits with no reference counterpart --------------------------

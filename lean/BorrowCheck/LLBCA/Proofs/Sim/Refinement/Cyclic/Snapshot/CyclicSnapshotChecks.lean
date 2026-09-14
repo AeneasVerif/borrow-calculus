@@ -135,18 +135,15 @@ decreasing_by
 /-- Same-binding partners make the pass preserve lifetime validity in ANY
     source lifetime set, including the frozen-only context of outer frames. -/
 theorem Value.snapshot_lives_of_partners
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
-    {Α : BC.LftSet} {allow : Bool} {bases : LoanId → BC.Value} {v : Value}
-    (hv : v.WellFormed D Δ Γ Α allow) (hal : v.AllValidLifetimes Γ')
+    {Γ' : BC.LftCtx} {bases : LoanId → BC.Value} {v : Value}
+    (hal : v.AllValidLifetimes Γ')
     (hp : ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
       ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ β τ_p τ_c c) ∧ bases ℓ = c.toBC) :
     v.SnapshotLives Γ' bases := by
   intro P vis ℓ α τ_f τs hr
   obtain ⟨Q, β, τ_p, τ_c, c, hc, heq⟩ := hp _ _ _ _ _ _ hr
   rw [heq]
-  have hcw := (hv.read_at hc).2.2.2.1
-  exact toBC_allLive (hal.read hc).2.2.2
-    (ToBC.total (Value.WellFormed.consIndexed _ hcw))
+  exact toBC_allLive (hal.read hc).2.2.2 rfl
 
 /-- Local source bounds and same-binding partners suffice for a checked pass.
     This form permits a fixed source table while other bindings are prepared. -/
@@ -172,7 +169,7 @@ theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
   have hal := hΩ.allLive_of_envRead hroot
   have hcheck : CheckBinding D Δ Γ Ω i (v.cyclicSnapshot bases hidden) := by
     refine ⟨b, v, hget, hw,
-      v.cyclicSnapshot_allValid hidden hal (Value.snapshot_lives_of_partners hv hal hp),
+      v.cyclicSnapshot_allValid hidden hal (Value.snapshot_lives_of_partners hal hp),
       hr.mutBorrowLinked_source (hΩ.mutBorrowLinked_of_envRead hroot),
       hr.sharedBorrowLinked_source (hΩ.sharedBorrowLinked_of_envRead hroot), ?_, ?_⟩
     · intro hAnon
@@ -183,7 +180,7 @@ theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
         rw [Env.outFrames_bindings]
         rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
       have hf := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
-      exact v.cyclicSnapshot_allValid hidden hf (Value.snapshot_lives_of_partners hv hf hp)
+      exact v.cyclicSnapshot_allValid hidden hf (Value.snapshot_lives_of_partners hf hp)
   exact .cyclic hlook hr hcheck (v.cyclicSnapshot_pairs hidden hΩ.declsWf hv hb hp hw)
     (.base hlook (.base rfl rfl) rfl)
 

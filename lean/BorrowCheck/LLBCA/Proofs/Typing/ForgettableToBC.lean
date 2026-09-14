@@ -8,7 +8,7 @@ namespace BorrowCheck.LLBCA
 
 /-- Inverting BC's `Forgettable-MutableLoan`: no other BC forgettability rule
     concludes about a BC mutable loan, so the wrapped view is itself forgettable.
-    Needed because `ToBc-MutLoan-Hidden` erases the loan wrapper, leaving only
+    Needed because `toBC`'s hidden-ML case erases the loan wrapper, leaving only
     that view in the BC image. -/
 private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool} {β : Option Lifetime}
@@ -84,14 +84,9 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
   case mutBorrow =>
       intros
       subst_vars
-      rename_i inside current ℓ β₀ β τ_p τ_c
-        hto hsub hinner ih
-      have ih' : BC.Forgettable D Δ.toBC Γ ∅ true τ_c := by
-        rw [← hto.toBC_eq]
-        exact ih
+      rename_i inside current ℓ β₀ β τ_p hsub hinner ih
       simp only [Value.toBC]
-      rw [hto.toBC_eq]
-      exact .mutBorrow rfl hsub ih'
+      exact .mutBorrow rfl hsub ih
   case deadMutBorrow =>
       intros
       subst_vars
@@ -103,13 +98,13 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       rename_i inside vis ℓ β₀ β τ_f τ_seq hbc
       cases vis with
       | true =>
-          /- ToBc-MutLoan-Visible: the BC image is the latest future view wrapped
+          /- `toBC`'s visible-ML case: the BC image is the latest future view wrapped
              in a BC mutable loan, which is exactly what Forgettable-MutableLoan
              already provides. -/
           simp only [Value.toBC]
           exact hbc
       | false =>
-          /- ToBc-MutLoan-Hidden: the loan vanishes from the BC view, so the image
+          /- `toBC`'s hidden-ML case: the loan vanishes from the BC view, so the image
              is the latest future view alone; strip the wrapper by inverting BC's
              Forgettable-MutableLoan. -/
           simp only [Value.toBC]
@@ -120,13 +115,13 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       rename_i inside vis ℓ β τ_f τ_seq hbc
       cases vis with
       | true =>
-          /- ToBc-CyclicMutLoan-Visible: the BC image is the latest future view
+          /- `toBC`'s visible-CML case: the BC image is the latest future view
              wrapped in a BC mutable loan, which is exactly what
              Forgettable-CyclicMutableLoan already provides. -/
           simp only [Value.toBC]
           exact hbc
       | false =>
-          /- ToBc-CyclicMutLoan-Hidden: the loan vanishes from the BC view, so
+          /- `toBC`'s hidden-CML case: the loan vanishes from the BC view, so
              the image is the latest future view alone; strip the wrapper by
              inverting BC's Forgettable-MutableLoan. -/
           simp only [Value.toBC]
@@ -135,7 +130,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       intros
       subst_vars
       rename_i hsub hforget
-      /- ToBc-CyclicMutBorrow: BC sees a mutable borrow at the borrow's own
+      /- `toBC`'s CMB case: BC sees a mutable borrow at the borrow's own
          (dead) lifetime over the stored types, so `Forgettable-MutableBorrow`
          applies directly: its give-back premise is checked in `Γ.kill β`, which
          is weaker than the `τ_c ≤ τ_p` that `Forgettable-CyclicMutableBorrow`
@@ -159,13 +154,13 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       rename_i vis ℓ β hguard hinner ih
       cases vis with
       | true =>
-          /- ToBc-SharedLoan-Visible: BC sees the loan, so `Forgettable-SharedLoan`
+          /- `toBC`'s visible-SL case: BC sees the loan, so `Forgettable-SharedLoan`
              applies and its side condition is exactly the one the LLBCα rule
              supplies at `vis = true`. -/
           simp only [Value.toBC]
           exact .shrLoan rfl ih (hguard rfl)
       | false =>
-          /- ToBc-SharedLoan-Hidden: the loan vanishes from the BC view, so
+          /- `toBC`'s hidden-SL case: the loan vanishes from the BC view, so
              forgetting the value is forgetting its payload. -/
           simp only [Value.toBC]
           exact ih
@@ -215,7 +210,7 @@ theorem Forgettable.of_toBC {Δ : TyVarCtx}
     {v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hwf : v.WellFormed D Δ Γ Α allowDead)
-    (hto : ToBC v τ)
+    (hto : v.toBC = τ)
     (hforget : BC.Forgettable D Δ.toBC Γ Α inside τ) :
     Forgettable D Δ Γ Α inside v := by
   exact transportForgettableBackward hD hwf hto hforget

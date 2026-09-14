@@ -7,7 +7,8 @@ import BorrowCheck.LLBCA.Proofs.Subtyping
 # Document structure: ordered sections
 
 `documentSections` fixes the typst output structure: an ordered list of sections, each a
-title paired with the ordered list of `@[rules ...]`-annotated judgements to emit under it.
+title paired with the ordered list of `@[rules ...]` judgements or `@[equations ...]`
+definitions to emit under it.
 
 The order within each section follows the hand-written Typst reference:
 * the Borrow Calculus section follows `doc/BC/*.typ`;
@@ -36,7 +37,7 @@ def documentSections : List (String × List Lean.Name) :=
       [ ``LLBCA.Read, ``LLBCA.Write,
         ``LLBCA.PlaceEval,
         ``LLBCA.OuterSharedLoans,
-        ``LLBCA.ToBC,
+        ``LLBCA.Value.toBC,
         ``LLBCA.SharedSubtypeVT,
         ``LLBCA.Subtype,
         ``LLBCA.Forgettable, ``LLBCA.Copy,

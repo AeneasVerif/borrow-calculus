@@ -24,14 +24,14 @@ theorem physical_view_frameTransport
   obtain ⟨π, w, Ω_l, hr, hfind, hphysical, hwf, hto, hsub, htow,
     halw, hwfw, hml, hmb, hsb, huv, hwrite, hbc⟩ := h
   have hwfBC := hwfw.toBC
-  rw [htow.toBC_eq] at hwfBC
+  rw [htow] at hwfBC
   obtain ⟨T_d', hT', hc, hlen, hfields⟩ := (BC.Value.WellFormed.cons_iff.mp hwfBC).2.1
   have hdecl := hT'.unique hT
   subst T_d'
   have hback : ∀ (Ξ : BC.LftCtx) (Α : BC.LftSet),
       BC.Subtype D Δ.toBC Ξ Α w.toBC v.toBC := by
     intro Ξ Α
-    rw [htow.toBC_eq, hto.toBC_eq]
+    rw [htow, hto]
     exact .consAdt rfl rfl hT (.refl rfl) hc rfl rfl (fun i hi => .refl rfl)
   obtain ⟨hi, ha⟩ :=
     hwrite.retarget_preserves hinv hacyc hfind hphysical hsub hback hwfw halw hmb hsb

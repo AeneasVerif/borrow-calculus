@@ -27,181 +27,104 @@ private theorem latestFuture_substLifetimes
 
 private theorem ToBC.substLifetimes
     {v : Value} {τ : BC.Value} (σ : Lifetime → Lifetime)
-    (h : ToBC v τ) :
-    ToBC (v.substLifetimes σ) (τ.substLifetimes σ) := by
-  induction h with
-  | lit hv hτ =>
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes, BC.Value.substLifetimes,
-        BC.Literal.Val.toType]
-      exact .lit rfl rfl
-  | var hv hτ =>
-      subst_vars
-      simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .var rfl rfl
-  | tuple hv hτ hlen hcomponents ih =>
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .tuple rfl rfl (by simpa) (fun i hi => by
-        have hcomponent := ih i (by simpa using hi)
-        simpa only [List.getElem_map] using hcomponent)
-  | mutLoanVisible hv hτ =>
-      rename_i ℓ α₀ α τ_f τ_seq
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .mutLoanVisible rfl (by
-        simp only [Option.map_some]
-        exact congrArg (BC.Value.mutLoan (some (σ α)))
-          (latestFuture_substLifetimes σ _ _).symm)
-  | mutLoanHidden hv hτ =>
-      /- ToBc-MutLoan-Hidden: the loan vanishes, so substitution acts on its
-         latest future view alone. -/
-      rename_i ℓ α₀ α τ_f τ_seq
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes]
-      exact .mutLoanHidden rfl
-        (latestFuture_substLifetimes σ _ _).symm
-  | mutBorrow hv hinner hτ ih =>
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .mutBorrow rfl ih rfl
-  | deadMutBorrow hv hτ =>
-      rename_i α τ_p τ_c v_inner
-      subst hv
-      subst hτ
-      cases v_inner with
-      | none =>
-          exact .deadMutBorrow
-            (α := α.map σ)
-            (τ_p := τ_p.substLifetimes σ)
-            (τ_c := τ_c.substLifetimes σ)
-            (v_inner := none)
-            (by simp [Value.substLifetimes])
-            (by simp [BC.Value.substLifetimes])
-      | some v =>
-          exact .deadMutBorrow
-            (α := α.map σ)
-            (τ_p := τ_p.substLifetimes σ)
-            (τ_c := τ_c.substLifetimes σ)
-            (v_inner := some (v.substLifetimes σ))
-            (by simp [Value.substLifetimes])
-            (by simp [BC.Value.substLifetimes])
-  | cyclicMutLoanVisible hv hτ =>
-      rename_i ℓ α τ_f τ_seq
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .cyclicMutLoanVisible rfl
-        (congrArg (BC.Value.mutLoan (α.map σ))
-          (latestFuture_substLifetimes σ _ _).symm)
-  | cyclicMutLoanHidden hv hτ =>
-      rename_i ℓ α τ_f τ_seq
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes]
-      exact .cyclicMutLoanHidden rfl
-        (latestFuture_substLifetimes σ _ _).symm
-  | cyclicMutBorrow hv hτ =>
-      rename_i ℓ β τ_p τ_c v_c
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .cyclicMutBorrow rfl rfl
-  | virtualMutLoan hv hτ =>
-      rename_i α₀ α inner τ_f τ_seq
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .virtualMutLoan rfl
-        (by
-          simp only [Option.map_some]
-          exact congrArg (BC.Value.mutLoan (some (σ α)))
-            (latestFuture_substLifetimes σ _ _).symm)
-  | fakeMutLoan hv hinner hτ ih =>
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .fakeMutLoan rfl ih rfl
-  | shrLoanVisible hv hinner hτ ih =>
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .shrLoanVisible rfl ih rfl
-  | shrLoanHidden hv hinner hτ ih =>
-      /- ToBc-SharedLoan-Hidden: BC sees no wrapper, so substitution acts on the
-         inner value alone. -/
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes]
-      exact .shrLoanHidden rfl ih rfl
-  | shrBorrow hv hτ =>
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .shrBorrow rfl rfl
-  | deadShrBorrow hv hτ =>
-      rename_i α τ_b v_inner
-      subst hv
-      subst hτ
-      cases v_inner with
-      | none =>
-          exact .deadShrBorrow
-            (α := α.map σ) (τ_b := τ_b.substLifetimes σ)
-            (v_inner := none)
-            (by simp [Value.substLifetimes])
-            (by simp [BC.Value.substLifetimes])
-      | some v =>
-          exact .deadShrBorrow
-            (α := α.map σ) (τ_b := τ_b.substLifetimes σ)
-            (v_inner := some (v.substLifetimes σ))
-            (by simp [Value.substLifetimes])
-            (by simp [BC.Value.substLifetimes])
-  | box hv hinner hτ ih =>
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .box rfl ih rfl
-  | bot hv hτ =>
-      rename_i v_inner τ_inner
-      subst hv
-      subst hτ
-      cases v_inner with
-      | none =>
-          exact .bot (v_inner := none)
-            (τ_inner := τ_inner.substLifetimes σ)
-            (by simp [Value.substLifetimes])
-            (by simp [BC.Value.substLifetimes])
-      | some v =>
-          exact .bot (v_inner := some (v.substLifetimes σ))
-            (τ_inner := τ_inner.substLifetimes σ)
-            (by simp [Value.substLifetimes])
-            (by simp [BC.Value.substLifetimes])
-  | adt hv hτ =>
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .adt rfl rfl
-  | cons hv hlen htos hτ ih =>
-      subst hv
-      subst hτ
-      simp only [Value.substLifetimes, BC.Value.substLifetimes]
-      exact .cons rfl (by simpa) (fun k hk => by
-        have hto := ih k (by simpa using hk)
-        simpa only [List.getElem_map] using hto) rfl
+    (h : v.toBC = τ) :
+    (v.substLifetimes σ).toBC = τ.substLifetimes σ := by
+  subst τ
+  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
+  | h n ih =>
+      cases v with
+      | lit lv =>
+          simp only [Value.substLifetimes, Value.toBC, BC.Literal.Val.toType,
+            BC.Value.substLifetimes]
+      | var name inner =>
+          simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
+      | tuple vs =>
+          simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
+            BC.Value.tuple.injEq, List.map_map]
+          apply List.map_congr_left
+          intro inner hmem
+          exact ih (sizeOf inner) (by
+            have hlt := List.sizeOf_lt_of_mem hmem
+            simp only [Value.tuple.sizeOf_spec] at hsize
+            omega) rfl
+      | mutLoan vis ℓ α₀ α τ_f τs =>
+          cases vis with
+          | false =>
+              simp only [Value.substLifetimes, Value.toBC, latestFuture_substLifetimes]
+          | true =>
+              simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
+                Option.map_some, latestFuture_substLifetimes]
+      | mutBorrow ℓ α₀ α τ_p inner =>
+          have hi := ih (sizeOf inner) (by
+            simp only [Value.mutBorrow.sizeOf_spec] at hsize
+            omega) rfl
+          simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes, hi]
+      | deadMutBorrow α τ_p τ_c inner =>
+          cases inner with
+          | none => simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
+          | some inner => simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
+      | cyclicMutLoan vis ℓ α τ_f τs =>
+          cases vis with
+          | false =>
+              simp only [Value.substLifetimes, Value.toBC, latestFuture_substLifetimes]
+          | true =>
+              simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
+                latestFuture_substLifetimes]
+      | cyclicMutBorrow ℓ α τ_p τ_c inner =>
+          simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
+      | virtualMutLoan α₀ α inner τ_f τs =>
+          simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
+            Option.map_some, latestFuture_substLifetimes]
+      | fakeMutLoan α inner =>
+          have hi := ih (sizeOf inner) (by
+            simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
+            omega) rfl
+          simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes, hi]
+      | shrLoan vis ℓ α inner =>
+          have hi := ih (sizeOf inner) (by
+            simp only [Value.shrLoan.sizeOf_spec] at hsize
+            omega) rfl
+          cases vis with
+          | false => simp only [Value.substLifetimes, Value.toBC, hi]
+          | true => simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes, hi]
+      | shrBorrow ℓ P α₀ τ₀ α τ =>
+          simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
+      | deadShrBorrow α τ inner =>
+          cases inner with
+          | none => simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
+          | some inner => simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
+      | box inner =>
+          have hi := ih (sizeOf inner) (by
+            simp only [Value.box.sizeOf_spec] at hsize
+            omega) rfl
+          simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes, hi]
+      | adt T index flag αs τs vs =>
+          cases flag with
+          | false => simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
+          | true =>
+              cases index with
+              | none => simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
+              | some index =>
+                  simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
+                    BC.Value.cons.injEq, true_and, List.map_map]
+                  apply List.map_congr_left
+                  intro inner hmem
+                  exact ih (sizeOf inner) (by
+                    have hlt := List.sizeOf_lt_of_mem hmem
+                    simp only [Value.adt.sizeOf_spec] at hsize
+                    omega) rfl
+      | bot inner τ =>
+          cases inner with
+          | none => simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
+          | some inner => simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
 
 private theorem Value.toBC_substLifetimes
-    (σ : Lifetime → Lifetime) (v : Value) (hv : v.ConsIndexed) :
+    (σ : Lifetime → Lifetime) (v : Value) :
     (v.substLifetimes σ).toBC = v.toBC.substLifetimes σ :=
-  (ToBC.total (v := v) hv |>.substLifetimes σ).toBC_eq
+  ToBC.substLifetimes σ rfl
 
 private theorem bindingsToBC_substLifetimes
-    (σ : Lifetime → Lifetime) (bindings : List (Binder × Value))
-    (hbindings : ∀ p ∈ bindings, p.2.ConsIndexed) :
+    (σ : Lifetime → Lifetime) (bindings : List (Binder × Value)) :
     bindingsToBC
         (bindings.map (fun (b, v) =>
           (b, v.substLifetimes σ))) =
@@ -211,19 +134,15 @@ private theorem bindingsToBC_substLifetimes
   | nil => rfl
   | cons p bindings ih =>
       obtain ⟨b, v⟩ := p
-      have hhead : v.ConsIndexed := hbindings _ (List.mem_cons_self ..)
-      have htail : ∀ q ∈ bindings, q.2.ConsIndexed :=
-        fun q hq => hbindings q (List.mem_cons_of_mem _ hq)
-      have ihTail := ih htail
       cases b with
       | anon =>
           simpa [bindingsToBC,
-            Value.toBC_substLifetimes σ v hhead] using ihTail
+            Value.toBC_substLifetimes σ v] using ih
       | named x =>
           simpa [bindingsToBC,
-            Value.toBC_substLifetimes σ v hhead] using
+            Value.toBC_substLifetimes σ v] using
             congrArg (List.cons (x,
-              BC.Value.substLifetimes σ v.toBC)) ihTail
+              BC.Value.substLifetimes σ v.toBC)) ih
 
 private theorem Env.bindings_substLifetimes
     (σ : Lifetime → Lifetime) (Ω : Env) :
@@ -270,15 +189,13 @@ private theorem Env.curFrame_bindings_substLifetimes
           | binding b v => simpa [Env.substLifetimes] using ih
 
 theorem Env.toBC_substLifetimes
-    (σ : Lifetime → Lifetime) (Ω : Env)
-    (hΩ : ∀ p ∈ Ω.bindings, p.2.ConsIndexed) :
+    (σ : Lifetime → Lifetime) (Ω : Env) :
     (Ω.substLifetimes σ).toBC =
       Ω.toBC.substLifetimes σ := by
   unfold Env.toBC
   rw [Env.curFrame_bindings_substLifetimes]
   apply congrArg BC.Env.mk
   exact bindingsToBC_substLifetimes σ Ω.curFrame.bindings
-    (fun p hp => hΩ p (Env.mem_bindings_of_mem_curFrame hp))
 
 /-- **The reverse direction, for a lifetime in the image of `σ`.** A lifetime
     `σ` produces is dead in the substituted context only if its preimages were
@@ -1097,9 +1014,8 @@ private theorem CompatType.substLifetimes
     (σ : Lifetime → Lifetime) {v : Value} {τ : BC.Value}
     (h : CompatType D v τ) :
     CompatType D (v.substLifetimes σ) (τ.substLifetimes σ) := by
-  obtain ⟨τ_v, hto, hc⟩ := h
-  exact ⟨τ_v.substLifetimes σ, hto.substLifetimes σ,
-    BC.Compat.substLifetimes σ hc⟩
+  have he := ToBC.substLifetimes σ (v := v) rfl
+  simpa only [CompatType, he] using BC.Compat.substLifetimes σ h
 
 private theorem HasType.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime)
@@ -1108,9 +1024,8 @@ private theorem HasType.substLifetimes {Δ : TyVarCtx}
     (h : HasType D Δ Γ Α v τ) :
     HasType D Δ (BC.LftCtx.substLifetimesTight σ Γ) (Α.image (Option.map σ))
       (v.substLifetimes σ) (τ.substLifetimes σ) := by
-  obtain ⟨τ_v, hto, hsub⟩ := h
-  exact ⟨τ_v.substLifetimes σ, hto.substLifetimes σ,
-    BC.Subtype.substLifetimes σ hsub⟩
+  have he := ToBC.substLifetimes σ (v := v) rfl
+  simpa only [HasType, he] using BC.Subtype.substLifetimes σ h
 
 private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     (σ : Lifetime → Lifetime)
@@ -1168,14 +1083,15 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
       have hcomponent := ih i (by simpa using hi)
       simpa only [List.getElem_map] using hcomponent)
   case mutBorrow =>
-    intro Α inside v v_c ℓ β₀ β τ_p τ_c hv hto hsub
+    intro Α inside v v_c ℓ β₀ β τ_p hv hsub
       _ ih
     subst hv
     have hsub' := BC.Subtype.substLifetimes σ hsub
     rw [BC.LftCtx.substLifetimesTight_kill σ] at hsub'
+    rw [← ToBC.substLifetimes σ (v := v_c) rfl] at hsub'
     simp only [Finset.image_empty] at hsub' ih
     simp only [Value.substLifetimes]
-    exact .mutBorrow rfl (hto.substLifetimes σ) hsub' ih
+    exact .mutBorrow rfl hsub' ih
   case deadMutBorrow =>
     intro Α inside v β τ_p τ_c v_inner hv hforget
     subst hv
@@ -1892,13 +1808,12 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
                 omega) hwfInner
             have htypeSub :=
               HasType.substLifetimes σ htype
-            obtain ⟨τ_v, hto_v, hsub_v⟩ := htypeSub
             have htype' :
                 HasType D Δ (BC.LftCtx.substLifetimesTight σ Γ)
                   (Α.image (Option.map σ)) (inner.substLifetimes σ) τ :=
-              ⟨τ_v, hto_v, BC.Subtype.trans hsub_v
+              BC.Subtype.trans htypeSub
                 (BC.Value.AllFrozen.substEquiv hD hfixes
-                  (htyFrozen hlookup) hwfτ).1.of_empty_alpha⟩
+                  (htyFrozen hlookup) hwfτ).1.of_empty_alpha
             have hfrozen' :
                 (inner.substLifetimes σ).Frozen
                   (BC.LftCtx.substLifetimesTight σ Γ) :=
@@ -3930,10 +3845,9 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     Env.ClosedCycles.substLifetimes σ hinv.closedCycles⟩
 
 
-theorem Value.toBC_renameLifetimes (σ : Lifetime → Lifetime) (v : Value)
-    (hv : v.ConsIndexed) :
+theorem Value.toBC_renameLifetimes (σ : Lifetime → Lifetime) (v : Value) :
     (v.substLifetimes σ).toBC = v.toBC.substLifetimes σ :=
-  Value.toBC_substLifetimes σ v hv
+  Value.toBC_substLifetimes σ v
 
 theorem Value.AllValidLifetimes.renameLive
     {σ : Lifetime → Lifetime} {Γ Γ' : BC.LftCtx} {v : Value}

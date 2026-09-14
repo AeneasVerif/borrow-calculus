@@ -59,23 +59,20 @@ end
 
 theorem InitialViews.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} {τ : BC.Value}
-    (h : InitialViews D Δ Γ v w) (ht : ToBC v τ) : ToBC w τ := by
-  have hw := ToBC.total (h.consIndexed ht.consIndexed)
-  rwa [h.toBC_eq, ht.toBC_eq] at hw
+    (h : InitialViews D Δ Γ v w) (ht : v.toBC = τ) : w.toBC = τ :=
+  h.toBC_eq.trans ht
 
 theorem InitialViews.compatType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} {τ : BC.Value}
     (h : InitialViews D Δ Γ v w) (ht : CompatType D v τ) : CompatType D w τ := by
-  obtain ⟨σ, hto, hc⟩ := ht
-  exact ⟨σ, h.toBC hto, hc⟩
+  simpa only [CompatType, h.toBC_eq] using ht
 
 /-- Initial-view changes preserve ordinary typing even in killed contexts:
     the exact converted type is unchanged. -/
 theorem InitialViews.hasType_exact {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     {Α : BC.LftSet} {v w : Value} {τ : BC.Value}
     (h : InitialViews D Δ Γ v w) (ht : HasType D Δ Γ' Α v τ) : HasType D Δ Γ' Α w τ := by
-  obtain ⟨σ, hto, hs⟩ := ht
-  exact ⟨σ, h.toBC hto, hs⟩
+  simpa only [HasType, h.toBC_eq] using ht
 
 /-- Structural forgettability is unchanged by initial-only preparation,
     including retained values and named-variable forget constraints. -/
@@ -100,10 +97,10 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro i hi
       have hsize := List.sizeOf_lt_of_mem (List.getElem_mem (show i < vs.length by omega))
       exact (hr.forall₂.get (by omega) hi).forgettable (hf i (by omega))
-  | mutBorrow hv ht hs hf =>
+  | mutBorrow hv hs hf =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .mutBorrow rfl (hr.toBC ht) hs (hr.forgettable hf)
+      exact .mutBorrow rfl (by simpa only [hr.toBC_eq] using hs) (hr.forgettable hf)
   | @deadMutBorrow Α inside v β τ_p τ_c c hv hf =>
       subst v
       cases c with

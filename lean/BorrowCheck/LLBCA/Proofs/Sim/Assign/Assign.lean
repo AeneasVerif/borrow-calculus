@@ -21,7 +21,7 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
       BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r' →
       Env.SimInvariant D Δ Γ [] Ω → Ω.BorrowDepAcyclic → P Ω →
       ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-        Ω'.toBC = Ω_r' ∧ ToBC v τ ∧ P (Env.consAnon v Ω'))
+        Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ P (Env.consAnon v Ω'))
     (hfinish : ∀ {Ω Ω' p v old π},
       Env.SimInvariant D Δ Γ [v] Ω → P (Env.consAnon v Ω) →
       Place Γ Ω p .mut old π → EnvWrite Ω π v Ω' → P (Ω'.pushAnon old))
@@ -98,8 +98,8 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
           have hforget_dest :
               Forgettable D Δ Γ ∅ false v_dest :=
             Forgettable.of_toBC hD hwf_dest hto_dest hdrop
-          have hcompat_l : Compat D v_rv v_dest :=
-            ⟨τ_rv, τ_dest, hto_rv, hto_dest, hcompat⟩
+          have hcompat_l : Compat D v_rv v_dest := by
+            simpa only [Compat, hto_rv, hto_dest] using hcompat
           obtain ⟨Ω₂, hwl⟩ :=
             writeExists_of_place
               (.base hfind hlook_dest hpe) v_rv
@@ -107,12 +107,6 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
             envWrite_toBC
               (.base hfind hlook_dest hpe)
               hacc hwl hwr hto_rv
-              (fun q hq =>
-                Value.WellFormed.consIndexed _
-                  (hwf₁.bindingsWf q (by
-                    simp only [Env.consAnonList, Env.consAnon,
-                      Env.bindings_cons_binding, List.mem_cons]
-                    exact Or.inr hq)))
           have hwf_v : v_rv.WellFormed D Δ Γ ∅ :=
             hwf₁.bindingsWf
               (.anon, v_rv)
@@ -209,7 +203,7 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
                     (Ω₁.update i_l out_new).pushAnon v_dest,
                     EvalStmt.assign rfl hrv_l
                       (.base hfind hlook_dest hpe)
-                      hforget_dest hto_dest hcompat_l
+                      hforget_dest hcompat_l
                       (EnvWrite.base hlook_new hwrite_new rfl)
                       rfl rfl,
                     ⟨?_,
@@ -282,7 +276,7 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r' →
       Env.SimInvariant D Δ Γ [] Ω → Ω.BorrowDepAcyclic → True →
       ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-        Ω'.toBC = Ω_r' ∧ ToBC v τ ∧ True := by
+        Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ True := by
     intro Ω rv τ Ω_r' hbc hinv ha hP
     obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvalue_sim hbc hinv ha hD
     exact ⟨Ω', v, he, hi, hb, ht, hP⟩

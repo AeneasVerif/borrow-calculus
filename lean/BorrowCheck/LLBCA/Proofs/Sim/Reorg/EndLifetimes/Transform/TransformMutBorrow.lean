@@ -50,12 +50,6 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
       CompatType D
         (Value.mutBorrow ℓ α₀ α τ_p target) σ := by
     intro σ hsourceCompat
-    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
-    have hc' :
-        BC.Compat D
-          (Value.mutBorrow ℓ α₀ α τ_p source).toBC σ := by
-      rw [hto.toBC_eq]
-      exact hc
     have hsubCompat :
         BC.Compat D
           (Value.mutBorrow ℓ α₀ α τ_p target).toBC
@@ -63,10 +57,7 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
       simpa only [Value.toBC] using
         BC.Compat.mutBorrow (D := D) rfl rfl (BC.Compat.refl rfl)
           (h.subtypeBack.toCompat hD h.targetWf.toBC)
-    exact ⟨_,
-      ToBC.total (v := _)
-        (by have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'),
-      BC.Compat.trans hsubCompat hc'⟩
+    exact BC.Compat.trans hsubCompat hsourceCompat
   cases hview with
   | var hv hτ hcontains => cases hv
   | mutBorrow hv hτ hle hpromise hinner =>

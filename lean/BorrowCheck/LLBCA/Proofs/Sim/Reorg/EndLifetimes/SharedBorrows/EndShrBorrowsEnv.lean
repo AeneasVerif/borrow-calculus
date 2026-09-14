@@ -488,13 +488,7 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
             simp at hsize ⊢
             omega) hwf.2.2.1 hend.2 rfl
         refine ⟨fun hpending => ?_, hinner⟩
-        obtain ⟨τ_c, hto_c, hcurrent⟩ := hend.1 hpending
-        have hback :
-            BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
-              (current.endHardShrBorrows (Γ.killSet Alpha)).toBC τ_c := by
-          simpa [hto_c.toBC_eq] using hresult.subtypeBack
-        exact ⟨_, ToBC.total (v := _) (by have h' := Value.WellFormed.consIndexed _ hresult.wellFormed; exact h'),
-          BC.Subtype.trans hback hcurrent⟩
+        exact BC.Subtype.trans hresult.subtypeBack (hend.1 hpending)
     | deadMutBorrow α τ_p τ_c inner =>
         /- Ending the hard shared borrows does not touch `α`, `τ_p` or `τ_c`,
            which is all `Value.Endable` reads here. -/
@@ -615,14 +609,7 @@ private theorem endHardShrBorrows_hasType {Δ : TyVarCtx}
   have hresult :=
     Value.endHardShrBorrows_result (Ξ := Γ.killSet Alpha)
       hinv.wellFormed.declsWf hdead hwf_vc
-  obtain ⟨σ, hto, hsub⟩ := htype
-  have hback :
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
-        (v_c.endHardShrBorrows (Γ.killSet Alpha)).toBC σ := by
-    simpa [hto.toBC_eq] using hresult.subtypeBack
-  exact ⟨_, ToBC.total (v := _)
-      (Value.WellFormed.consIndexed _ hresult.wellFormed),
-    BC.Subtype.trans hback hsub⟩
+  exact BC.Subtype.trans hresult.subtypeBack htype
 
 theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
@@ -705,7 +692,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     have hresult :=
       Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hsourceWf
     exact transportForgettableBackward hinv.wellFormed.declsWf
-      hresult.wellFormed (ToBC.total (v := _) (Value.WellFormed.consIndexed _ hresult.wellFormed))
+      hresult.wellFormed rfl
       (hresult.subtypeBack.forgettable_left hinv.wellFormed.declsWf
         hresult.wellFormed.toBC hsourceDrop.toBC)
   have hshared :=

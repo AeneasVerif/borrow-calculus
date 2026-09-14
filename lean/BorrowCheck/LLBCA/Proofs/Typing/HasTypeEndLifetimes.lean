@@ -104,7 +104,7 @@ private theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       rename_i vis ℓ α₀ α τ_f τ'_f τs τs'
       have hlatest := latestFuture.endLifetimes hf hlen hs
       /- EndValue-MutLoan preserves the visibility flag, so the source and the ended
-         value take the same ToBc-MutLoan rule; the two rules give different BC
+         value take the same `toBC` ML equation; the two equations give different BC
          images, so the flag has to be split on. -/
       cases vis with
       | false =>
@@ -288,7 +288,7 @@ private theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       -- the type arguments need not be equal; they are related by subtyping
       have hwfAdt : BC.Value.WellFormed D Δ.toBC (BC.Value.adt T αs τs) := by
         cases n? with
-        | none => simpa only [Value.toBC] using hwf
+        | none => simpa only [Value.toBC_adt_none] using hwf
         | some n =>
             cases cons with
             | false => simpa only [Value.toBC] using hwf
@@ -338,12 +338,12 @@ private theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           | _ => simp only [reduceCtorEq] at *
       | none, _ =>
           subst hn
-          simp only [Value.toBC] at hbc
+          simp only [Value.toBC_adt_none] at hbc
           cases hbc with
           | adt hsourceBC houtBC hlenBC hendsBC =>
               injection hsourceBC with hT hα hτ
               subst_vars
-              simpa only [Value.toBC] using hlist _ hlenBC hendsBC
+              simpa only [Value.toBC_adt_none] using hlist _ hlenBC hendsBC
           | _ => simp only [reduceCtorEq] at *
   | botNone hsource hout hc =>
       subst_vars
@@ -464,22 +464,12 @@ private theorem HasType.endLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     (hendv : v.EndLifetimes D (Γ.killSet Alpha) v')
     (hend : τ.EndLifetimes D (Γ.killSet Alpha) τ') :
     HasType D Δ (Γ.killSet Alpha) ∅ v' τ' := by
-  obtain ⟨τ_v, hto, hsub⟩ := hty
-  obtain ⟨τ'_v, hendτ_v⟩ :=
-    BC.Value.existsEndLifetimes (Γ.killSet Alpha) τ_v
-  have hendSource : v.toBC.EndLifetimes D (Γ.killSet Alpha) τ'_v := by
-    rw [hto.toBC_eq]
-    exact hendτ_v
+  obtain ⟨τ'_v, hendSource⟩ :=
+    BC.Value.existsEndLifetimes (Γ.killSet Alpha) v.toBC
   have hsubv : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v'.toBC τ'_v :=
     hendv.toBCSubtype hD hwf hendSource
-  /- `v'.toBC` is well formed because `τ'_v` is an ending of the well-formed
-     `v.toBC`, and `hsubv` relates the two. -/
-  have hwf' : BC.Value.WellFormed D Δ.toBC v'.toBC :=
-    (hsubv.wellFormed_iff hD).mpr
-      ((BC.Value.EndLifetimes.wellFormed_compat hD hendSource).1.mp hwf)
-  exact ⟨v'.toBC, ToBC.total (hendv.consIndexed hto.consIndexed),
-    BC.Subtype.trans hsubv
-      (hsub.endLifetimes hD (hto.toBC_eq ▸ hwf) hendτ_v hend)⟩
+  exact BC.Subtype.trans hsubv
+    (BC.Subtype.endLifetimes hD hty hwf hendSource hend)
 
 end BorrowCheck.LLBCA
 

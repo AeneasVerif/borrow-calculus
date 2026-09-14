@@ -38,7 +38,7 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-      Ω'.toBC = Ω_r' ∧ ToBC v τ ∧ Ω'.outFrames = Ω.outFrames ∧
+      Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ (Env.consAnon v Ω').bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   have hw : Env.WellFormed D Δ Γ Ω :=
@@ -96,7 +96,8 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         | u32 n => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at htype
         | i32 n => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at htype
       exact ⟨Ω', .lit (.bool (!b)), .boolNeg rfl he rfl,
-        replace_literal_invariant hi, hb, .lit rfl rfl, hout,
+        replace_literal_invariant hi, hb,
+        by simp only [Value.toBC, BC.Literal.Val.toType, BC.Literal.Val.ty], hout,
         consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
           (tail_var_frozen hv)⟩
   | u32Add hrv ho₁ ho₂ hτ =>
@@ -128,7 +129,8 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         | bool b => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at htype₂
         | i32 m => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at htype₂
       exact ⟨Ω₂, .lit (.u32 (n + m)), .u32Add rfl he₁ he₂ rfl,
-        replace_literal_invariant hi₂, hb₂, .lit rfl rfl, hout₂.trans hout₁,
+        replace_literal_invariant hi₂, hb₂,
+        by simp only [Value.toBC, BC.Literal.Val.toType, BC.Literal.Val.ty], hout₂.trans hout₁,
         consAnon_var_frozen (empty_payloads_var_frozen (by simp [varPayloads]))
           (tail_var_frozen hv₂)⟩
   | new hrv ho hτ =>
@@ -138,7 +140,7 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         operand_sim_held_framed hf hcs hty ho hinv hacyc hvars
       obtain ⟨⟨hw, hanon, houter⟩, hc⟩ := hi
       refine ⟨Ω', .box v, .new rfl he rfl,
-        ⟨⟨?_, hanon, houter⟩, ?_⟩, hb, .box rfl ht rfl, hout, ?_⟩
+        ⟨⟨?_, hanon, houter⟩, ?_⟩, hb, by simp only [Value.toBC, ht], hout, ?_⟩
       · simpa [Env.consAnonList] using wf_consAnon_box hw
       · exact Env.ClosedCycles.consAnon hc.tail_consAnonList
           (Value.ClosedCycles.box hc.head_consAnon)

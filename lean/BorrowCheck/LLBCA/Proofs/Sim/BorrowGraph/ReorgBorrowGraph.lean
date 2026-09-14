@@ -56,7 +56,7 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       · simpa only [Value.BorrowBound] using hb.read hr
   | shrBorrowKill hr hdead hw =>
       exact hb.write hw hr (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
-  | mutBorrowKill hborrow hloan hdisj hdead hchoice htype hw₁ hsrc houter hseq hw₂
+  | mutBorrowKill hborrow hloan hdisj hdead hchoice hw₁ hsrc houter hseq hw₂
   | cyclicMutBorrow hborrow hloan hdisj hw₁ hsrc houter hseq hw₂ =>
       obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hseq
       have hborrowBound := hb.read hborrow
@@ -74,7 +74,7 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       · split
         · exact hbound hborrowBound.2
         · exact hbound hborrowBound.2
-  | mutBorrowCyclic hborrow hloan hdead hchoice hwInner htype hw =>
+  | mutBorrowCyclic hborrow hloan hdead hchoice hwInner hw =>
       obtain ⟨mid, hprefix, hrest⟩ := EnvRead.split
         (π₀ := _) (π₁ := PathElem.deref :: _) hloan
       have heq := EnvRead.det hprefix hborrow
