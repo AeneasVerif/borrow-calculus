@@ -2567,8 +2567,8 @@
     ) $,
     $ #nrule(
       name: [Op-Copy],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $v$, $π$) quad #jacopy($D$, $Delta$, $Gamma$, $v$, $v'$)$, $#jsubv($D$, $Delta$, $Gamma$, $emptyset$, $#loansOf($Omega$)$, $v'$, $v_(c)$)$),
-      $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $#ocopy($p$)$, $v_(c)$, $Omega$)$,
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $v$, $π$) quad #jacopy($D$, $Delta$, $Gamma$, $v$, $v'$)$,
+      $#jevalop($D$, $Delta$, $Gamma$, $Omega$, $#ocopy($p$)$, $v'$, $Omega$)$,
     ) $,
     $ #nrule(
       name: [Op-Literal],

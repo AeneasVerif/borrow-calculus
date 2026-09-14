@@ -108,9 +108,9 @@ theorem EvalOp.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨hb.read hp.read_at_output,
         hb.write hw hp.read_at_output
           (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial⟩
-  | copy hop hp hc hs hout =>
+  | copy hop hp hc hout =>
       subst hout
-      exact Env.borrowBound_consAnon_iff.mpr ⟨hs.borrowBound hc.borrowBound, hb⟩
+      exact Env.borrowBound_consAnon_iff.mpr ⟨hc.borrowBound, hb⟩
   | lit hop hv hout =>
       subst hv
       subst hout

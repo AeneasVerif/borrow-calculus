@@ -111,7 +111,7 @@ theorem move_operand_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
       · intro P name w hv
         exact binding_var_frozen_iff.mp hvars (hr.append hv)
       · exact hΩ
-  | copy hop hp hc hs he => cases hop
+  | copy hop hp hc he => cases hop
   | lit hop hv he => cases hop
   | tuple hop hv hl hs ht hlen hsteps => cases hop
   | cons hop => cases hop

@@ -219,7 +219,7 @@ theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hc : v.ClosedCycles) : v.zeroLoans = [] := by
   induction he with
   | move hop hp hm ht hcompat hw => exact hm.zeroLoans hD hwf hal hc
-  | copy hop hp hcopy hsub hout => exact hsub.zeroLoans.trans hcopy.zeroLoans
+  | copy hop hp hcopy hout => exact hcopy.zeroLoans
   | lit hop hv hout => subst hv; rfl
   | tuple hop hv henvs hfirst hlast hvalues hsteps ih =>
       subst hv

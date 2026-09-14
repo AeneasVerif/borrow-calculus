@@ -159,7 +159,7 @@ theorem opCopy_sim_held_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Env.ClosedCycles.consAnon hc hcopied.closedCycles⟩
   have houtAcyc : (Env.consAnonList (out :: held) Ω).BorrowDepAcyclic :=
     ha.consAnon_noMutOrCyclicBorrow hcopied.noMutOrCyclicBorrow
-  exact ⟨out, .copy rfl hp hcopied (.refl rfl) rfl,
+  exact ⟨out, .copy rfl hp hcopied rfl,
     houtInv, houtAcyc, hto, houtVars⟩
 
 /-- The actual body-context constructor supplies both contextual inputs to

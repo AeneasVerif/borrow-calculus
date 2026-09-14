@@ -1829,8 +1829,7 @@ takes the environment $Omega$ as an argument.
       name: [Op-Copy],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $v$, $pi$)
         quad #jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$,
-      $#jsubv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#loansOf($Omega$)$, $v'$, $v_c$)$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ecopy($p$)$, $v_"c"$, $Omega$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ecopy($p$)$, $v'$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(

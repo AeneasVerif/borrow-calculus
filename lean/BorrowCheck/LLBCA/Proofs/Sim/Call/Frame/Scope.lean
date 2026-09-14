@@ -274,7 +274,7 @@ private theorem scope_chain_list {n : Nat} {Ωs : List Env}
 theorem scope_op (h : EvalOp D Δ Γ Ω op v Ω') : envScope Ω' = envScope Ω := by
   induction h with
   | move hop hp hm ht hc hw => exact scope_write hw
-  | copy hop hp hc hs he => exact congrArg envScope he
+  | copy hop hp hc he => exact congrArg envScope he
   | lit hop hv he => exact congrArg envScope he
   | tuple hop hv hlen hstart hend hvs hsteps ih =>
       have hs := scope_chain_list hlen (fun i hi => by simpa using ih i hi)

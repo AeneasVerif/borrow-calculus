@@ -212,13 +212,12 @@ inductive EvalOp : BC.DeclCtx → TyVarCtx → LftCtx → Env → Operand → Va
       EnvWrite Ω π (.bot none τ_bot) Ω' →
       EvalOp D Δ Γ Ω op v Ω'
   /-- Op-Copy (read capability) -/
-  | copy : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v v' v_c Ω' p π},
+  | copy : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v v' Ω' p π},
       op = .copy p →
       Place Γ Ω p .immut v π →
       Copy D Δ Γ v v' →
-      Subtype D Δ Γ ∅ Ω.loanSet v' v_c →
       Ω' = Ω →
-      EvalOp D Δ Γ Ω op v_c Ω'
+      EvalOp D Δ Γ Ω op v' Ω'
   /-- Op-Literal -/
   | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω op v Ω' lv},
       op = .lit lv →

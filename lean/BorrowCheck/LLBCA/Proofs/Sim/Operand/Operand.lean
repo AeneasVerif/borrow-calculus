@@ -1887,7 +1887,7 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   obtain ⟨target, hcopy, htoTarget, hwfTarget⟩ :=
     Value.sharedCopy hwf.declsWf hwf hclosed hacyc hread hal hrel halτ hcp
   refine ⟨Ω, target,
-    EvalOp.copy rfl hpl hcopy (.refl rfl) rfl,
+    EvalOp.copy rfl hpl hcopy rfl,
     ?_, hacyc.consAnon_noMutOrCyclicBorrow hcopy.noMutOrCyclicBorrow,
     rfl, htoTarget⟩
   refine ⟨⟨by simpa [Env.consAnonList] using hwfTarget, hanon, hfrozen⟩, ?_⟩
