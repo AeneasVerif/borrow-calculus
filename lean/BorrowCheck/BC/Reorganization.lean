@@ -556,6 +556,7 @@ def EnvSubtype (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop
     (fun p p' => p.1 = p'.1 ∧ Subtype D Δ Γ ∅ p.2 p'.2)
     Ω.bindings Ω'.bindings
 
+/-- `Γ ⊢ valid(Ω)` — every binding type has only valid lifetime occurrences. -/
 @[typst "jallvalid" [true, true]]
 def Env.AllValidLifetimes (Γ : LftCtx) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, Value.AllValidLifetimes Γ p.2

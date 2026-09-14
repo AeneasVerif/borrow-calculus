@@ -949,6 +949,6 @@
 #let plftvalid(g, a) = $#kw("lft_valid") (#g, #a)$
 
 /// Every lifetime occurring in a type (or an LLBCα value, or an environment)
-/// is *valid* under Γ — i.e. empty or live: Γ ⊢ τ. Note this is validity, not
+/// is *valid* under Γ — i.e. empty or live: Γ ⊢ valid(τ). Note this is validity, not
 /// liveness: the lifetimes of ended borrows and loans are ∅.
-#let jallvalid(g, t) = $#g tack.r #t$
+#let jallvalid(g, t) = $#g tack.r #kw("valid") (#t)$

@@ -723,7 +723,7 @@ $
 $
 
 *Definition (an #llbca value has valid lifetimes):*\
-We overload BC's all-live notation $#jallvalid($Gamma$, $tau$)$ ("every lifetime
+We overload BC's validity notation $#jallvalid($Gamma$, $tau$)$ ("every lifetime
 used in $tau$ is valid in $Gamma$", that is: is live in $Gamma$ or is $emptyset$)
 to #llbca values: $#jallvalid($Gamma$, $v$)$
 states that every optional lifetime stored in $v$ is empty or live in $Gamma$,
@@ -1795,7 +1795,7 @@ judgement for both, there is no rule to state here.
       name: [Rv-MutableBorrow],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $v_c$, $pi$)$,
       $#jcompat($cal(D)$, $tau_p$, $#tobc($v_c$)$)
-        quad Gamma tack.r tau_p$,
+        quad #jallvalid($Gamma$, $tau_p$)$,
       $Gamma tack.r beta
         quad Gamma tack.r alpha >= beta
         quad ell in.not Omega$,
@@ -1828,7 +1828,7 @@ judgement for both, there is no rule to state here.
       $#jplaceval($Gamma$, $Omega$, $pi_l pconcat [ploan]$, $v_l$,
         $P_b pconcat P$, $#kderef($beta$)$, $v$, $pi'$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$, $tau_c$)
-        quad Gamma tack.r tau_c$,
+        quad #jallvalid($Gamma$, $tau_c$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat (* :: P))$)$,
         $#avsb($ell$, $(P_b pconcat P)$,
           $beta$, $tau_c$, $beta$, $tau_c$)$,
@@ -1843,7 +1843,7 @@ judgement for both, there is no rule to state here.
       $#jplaceval($Gamma$, $Omega$, $pi pconcat [ploan]$, $v_l$, $P$,
         $#kderef($beta$)$, $v$, $pi'$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$, $tau_c$)
-        quad Gamma tack.r tau_c$,
+        quad #jallvalid($Gamma$, $tau_c$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#ebrw($(p pconcat P)$)$,
         $#avsb($ell$, $P$, $beta$, $tau_c$, $beta$, $tau_c$)$,
         $Omega$)$,

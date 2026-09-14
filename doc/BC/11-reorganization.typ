@@ -310,7 +310,7 @@ to every type in the environment.
     $ #nrule(
       name: [Reorg-Subtype],
       $#jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
-      $forall (x arrow.r.bar tau) in Omega', thin Gamma tack.r tau$,
+      $forall (x arrow.r.bar tau) in Omega', thin #jallvalid($Gamma$, $tau$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
     $ #nrule(
