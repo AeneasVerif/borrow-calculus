@@ -14,8 +14,10 @@
   `UpdateView` construction below still identifies sound physical retargets;
   no universal invariant-preserving `UpdateViewPlace` contract is assumed.
 
-  Three lemmas are needed by `Sim/Statement.lean`:
+  Four lemmas are needed by `Sim/Statement.lean`:
 
+  * `matchPlace_cons` — an existing BC constructor view yields an actual
+    concrete place with exactly the same constructor index;
   * `matchPlace_adt` — the place a `match` accesses evaluates, in LLBC^α, to a
     concrete constructor application `Τ.C_c⟨…⟩(v̄)`, whose index `c` is a
     constructor of `Τ`;
@@ -573,6 +575,154 @@ theorem shared_root_constructor_refines
   have href : Refine D Δ Γ Ω ((Ω.update i mid).update i final) := .step hstep hsecond
   rw [Env.update_overwrite] at href hinv₂ hacyc₂
   exact ⟨href, hinv₂, hacyc₂⟩
+
+private theorem bcSharedSubtype_mutLoan_cons
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {α : Option Lifetime} {σ : BC.Value} {T : String} {c : Nat}
+    {αs : List (Option Lifetime)} {τs fields : List BC.Value}
+    (h : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α σ) (.cons T c αs τs fields)) :
+    BC.LftDead Γ α ∧ BC.SharedSubtype D Δ.toBC Γ σ (.cons T c αs τs fields) := by
+  rcases h.mutLoan_source_inv with
+    ⟨_, _, he, _⟩ | ⟨_, _, he, _⟩ | ⟨_, he⟩ |
+    ⟨_, _, _, he, _⟩ | ⟨_, _, he, _⟩ | h
+  · cases he
+  · cases he
+  · cases he
+  · cases he
+  · cases he
+  · exact h
+
+/-- Normalize a shared constructor view without changing its constructor index.
+    Cyclic redirection uses the existing zero-reach budget and acyclicity. -/
+theorem PlaceEval.normalize_cons_aux {D : BC.DeclCtx} {Δ : TyVarCtx} :
+    ∀ (m : Nat) {Γ : LftCtx} {Ω : Env} {V : Finset LoanId}
+      {pre ρ : Path} {root : Value} {P : Projs} {k : Capa}
+      {v : Value} {π : Path} {T : String} {c : Nat}
+      {αs : List (Option Lifetime)} {τs fields : List BC.Value},
+    Env.WellFormedAndLive D Δ Γ Ω →
+    Ω.BorrowDepAcyclic → V ⊆ Ω.loanSet → Ω.loanSet.card - V.card ≤ m →
+    (k = .immut ∨ ∃ γ, k = .deref γ) →
+    EnvRead Ω ρ root →
+    PlaceEval Γ Ω pre root P k v π →
+    SharedSubtypeVT D Δ Γ v (.cons T c αs τs fields) →
+    Value.AllValidLifetimes Γ v →
+    Env.ZeroReach Ω V v →
+    ∃ (cons : Bool) (αs₀ : List (Option Lifetime))
+      (τs₀ : List BC.Value) (vs : List Value) (π_v : Path),
+      PlaceEval Γ Ω pre root P k (.adt T (some c) cons αs₀ τs₀ vs) π_v := by
+  intro m
+  induction m using Nat.strong_induction_on with
+  | h m decrV =>
+    intro Γ Ω V pre ρ root P k v π T c αs τs fields
+      hwf hacyc hVsub hVcard hcap hroot hpl hrel hal hzr
+    generalize htarget : BC.Value.cons T c αs τs fields = target at hrel
+    induction hrel generalizing pre ρ root P k π with
+    | cons hv ht hc hlen hfields ih =>
+        subst hv
+        cases htarget.trans ht
+        exact ⟨_, _, _, _, π, hpl⟩
+    | botEnter hv h ih =>
+        subst hv
+        exact ih hwf hcap hroot
+          (hpl.then_empty (.enterVirtualBottom rfl (.base rfl rfl))) hal
+          (hzr.elem (Read.bot rfl rfl (.base rfl rfl)) rfl) htarget
+    | shrLoanLeft hv h ih =>
+        subst hv
+        have hnotMut : k ≠ .mut := by
+          rcases hcap with rfl | ⟨γ, rfl⟩
+          · decide
+          · simp
+        exact ih hwf hcap hroot
+          (hpl.then_empty (.enterSharedLoan rfl hnotMut (.base rfl rfl))) hal.2
+          (hzr.elem (Read.shrLoan rfl rfl (.base rfl rfl)) rfl) htarget
+    | deadMutBorrowSkip hv h ih =>
+        subst hv
+        exact ih hwf hcap hroot
+          (hpl.then_empty (.enterDeadMutBorrow rfl hcap (.base rfl rfl))) hal.2.2.2
+          (hzr.elem (Read.deadMutBorrow rfl rfl (.base rfl rfl)) rfl) htarget
+    | deadShrBorrowSkip hv h ih =>
+        subst hv
+        exact ih hwf hcap hroot
+          (hpl.then_empty (.enterDeadShrBorrow rfl hcap (.base rfl rfl))) hal.2.2
+          (hzr.elem (Read.deadShrBorrow rfl rfl (.base rfl rfl)) rfl) htarget
+    | virtualMutLoanSkip hv h ih =>
+        subst hv
+        exact ih hwf hcap hroot
+          (hpl.then_empty (.enterVirtualMutLoan rfl hcap (.base rfl rfl))) hal.2.2.1
+          (hzr.elem (Read.virtualMutLoan rfl rfl (.base rfl rfl)) rfl) htarget
+    | fakeMutLoanSkip hv h ih =>
+        subst hv
+        exact ih hwf hcap hroot
+          (hpl.then_empty (.enterFakeMutLoan rfl (.base rfl rfl))) hal.2
+          (hzr.elem (Read.fakeMutLoan rfl rfl (.base rfl rfl)) rfl) htarget
+    | mutLoan hv hle hmem hs =>
+        subst hv
+        have hn : ¬ BC.LftDead _ _ :=
+          UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩
+        rw [← htarget] at hs
+        exact (hn (bcSharedSubtype_mutLoan_cons hs).1).elim
+    | virtualMutLoan hv hle hmem hs =>
+        subst hv
+        have hn : ¬ BC.LftDead _ _ :=
+          UsableSharedLifetime.not_dead ⟨_, hal.1, hle⟩
+        rw [← htarget] at hs
+        exact (hn (bcSharedSubtype_mutLoan_cons hs).1).elim
+    | @cyclicMutLoan Γ v target vis ℓ α β_v τ_f τ_view τ_seq hv hmem hs =>
+        subst v
+        rw [← htarget] at hs
+        have hsub := (bcSharedSubtype_mutLoan_cons hs).2
+        have hloanId :
+            (Value.cyclicMutLoan vis ℓ α τ_f τ_seq).toMutOrCyclicLoan = some ℓ := rfl
+        obtain ⟨ρ_l, hread_l⟩ := hpl.outputEnvRead hroot
+        obtain ⟨Α, hcmlWf⟩ := hwf.wellFormed_of_envRead hread_l
+        obtain ⟨π_b, β_b, τ_bp, τ_bc, v_c, hborrow, hty⟩ :=
+          hwf.cmlToCmb hread_l
+        have hreadC := hborrow.append
+          (Read.cyclicMutBorrow
+            (v := Value.cyclicMutBorrow ℓ β_b τ_bp τ_bc v_c) rfl rfl (.base rfl rfl))
+        have halC := hwf.allLive_read hreadC
+        obtain ⟨Α_c, hwfC⟩ := hwf.wellFormed_of_envRead hreadC
+        have hviewC :=
+          HasType.sharedView hwf.declsWf hwfC hcmlWf.2.2.1 hcmlWf.2.1 hmem hty
+        have hrelC := SharedSubtypeVT.trans hwf.declsWf hwfC hviewC hsub
+        have hnotMem : ℓ ∉ V := Env.ZeroReach.not_mem hacyc hzr hloanId
+        have hmemΩ : ℓ ∈ Ω.loanSet :=
+          hread_l.loanSet_subset
+            (by simpa [Value.loanSet] using Value.toMutOrCyclicLoan_mem_loans hloanId)
+        exact decrV _ (lt_of_lt_of_le
+            (Env.ZeroReach.card_lt hVsub hmemΩ hnotMem) hVcard)
+          hwf hacyc (Env.ZeroReach.insert_subset hVsub hread_l hloanId)
+          (le_refl _) hcap hroot
+          (hpl.then_empty (.cyclicMutLoan rfl hborrow (.base rfl rfl)))
+          hrelC halC (Env.ZeroReach.jump hzr hborrow rfl hloanId)
+    | lit =>
+        clear decrV
+        grind [BC.Literal.Val.toType]
+    | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
+    | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt
+    | bot | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
+        simp_all only [reduceCtorEq]
+
+/-- Existing BC constructor access realizes the same concrete constructor
+    under the source simulation's existing well-formedness and acyclicity. -/
+theorem matchPlace_cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
+    {p : BC.Place} {π : BC.Path} {T : String} {c : Nat}
+    {αs : List (Option Lifetime)} {τs fields : List BC.Value}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.cons T c αs τs fields) π) :
+    ∃ (cons : Bool) (αs₀ : List (Option Lifetime))
+      (τs₀ : List BC.Value) (vs : List Value) (π_v : Path),
+      Place Γ Ω p .immut (.adt T (some c) cons αs₀ τs₀ vs) π_v := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  obtain ⟨v, π_v, ρ', hpl, hrel, hread, hal⟩ := access_shared hwf hacyc hacc
+  cases hpl with
+  | @base i root hfind hlook hp =>
+      have hroot : EnvRead Ω ⟨i, []⟩ root := .base hlook (.base rfl rfl)
+      obtain ⟨cons, αs₀, τs₀, vs, π_v, hp⟩ :=
+        hp.normalize_cons_aux Ω.loanSet.card hwf hacyc
+          (Finset.empty_subset _) (by simp) (Or.inl rfl) hroot hrel hal Env.ZeroReach.empty
+      exact ⟨cons, αs₀, τs₀, vs, π_v, .base hfind hlook hp⟩
 
 theorem matchPlace_adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {π : BC.Path} {T : String}

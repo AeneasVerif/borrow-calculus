@@ -314,22 +314,23 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           hsim.mono (hfbsub b_other rfl)⟩
   | @matchCons _ _ _ _ p π T c αs τs υs branches b_l l Out_l
       hs' hacc hget hblock hsubset =>
+      obtain ⟨cons, αs₀, τs₀, vs, π_v, hpl⟩ :=
+        matchPlace_cons hinv hacyc hacc
       obtain ⟨out, heval, hsim⟩ :=
         block_sim (Δ := Δ) (Γ := Γ) (n := n) (Ω := Ω) (b := b_l)
           hD hbchk hinv hacyc Out_l hblock
-      exact ⟨out, .matchCons hs' hacc hget heval, hsim.mono hsubset⟩
+      exact ⟨out, .matchCons hs' hpl hget heval, hsim.mono hsubset⟩
   | @matchAdt _ _ _ _ p π T αs τs T_d branches Ωs outs
       hs' hacc hT hbound hcover hwrite hblocks hsubset =>
       /- Exact folded access selects the concrete constructor; coverage gives
-         its branch. Shared constructor typing concerns the original endpoint,
-         while checked refinement prepares the branch environment. -/
+         its branch. Checked refinement supplies the branch environment and
+         the BC image needed by the branch induction hypothesis. -/
       obtain ⟨c, cons, αs₀, τs₀, vs, π_v, hclt, hpl⟩ :=
         matchPlace_adt hinv hacyc hacc hT
       obtain ⟨br, hmem, hbr1⟩ := hcover c hclt
       obtain ⟨l, hget⟩ := List.getElem?_of_mem hmem
       obtain ⟨n_l, b_l⟩ := br
       subst hbr1
-      have hshared := matchPlace_constructor_view hinv hacyc hacc hT hpl
       obtain ⟨Ω_l, huv, hinv_l, hacyc_l, hΩ_l⟩ :=
         refinePlace_sim hD hinv hacyc hacc hT hpl
           (hwrite l (n_l, b_l) hget)
@@ -338,8 +339,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       obtain ⟨out, heval, hsim⟩ :=
         block_sim (Δ := Δ) (Γ := Γ) (n := n) (Ω := Ω_l) (b := b_l)
           hD hbchk hinv_l hacyc_l _ hblk
-      exact ⟨out, .matchAdt hs' hacc hpl hT hget hshared
-        (hwrite l (n_l, b_l) hget) huv.toRaw hΩ_l heval,
+      exact ⟨out, .matchAdt hs' hpl hget (huv.toRaw hD) heval,
         hsim.mono (hsubset l (n_l, b_l) hget)⟩
   | @loop _ _ _ _ b Γ_f Ω_f Out_b
       hs' hle hsub hall hbody hnonunit hback hOut =>

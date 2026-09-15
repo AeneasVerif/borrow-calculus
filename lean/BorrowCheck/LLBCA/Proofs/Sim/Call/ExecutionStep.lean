@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.OutputFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.ReturnFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Return.Destination
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.Normalize
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.InputTyping
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.Instantiation
 
 @[expose] public section
@@ -65,6 +66,12 @@ theorem call_realization_step
           have hdeclared := declared_types_subst_wellFormed hD hwf hlenτ hσty hwargs
           have hinputTypes := arguments_have_instantiated_types hwf hσlft hσty htypes
             (by simpa only [hmops] using hargs)
+          have hinputTypesCaller : ∀ k < ops.length, ∀ x τ,
+              f_d.inputs[k]? = some (x, τ) →
+                HasType D Δ Γ ∅ (values k) (τ.subst σ) := by
+            intro k hk x τ hget
+            exact input_hasType_subst hwf hσlft hσty hget
+              ⟨υs k, htypes k hk, hargs k (by simpa only [hmops] using hk) x τ hget⟩
           have hleninputs : ops.length = f_d.inputs.length := hmops.symm.trans hminputs
           obtain ⟨hresidual, hargInv, hargAcyc, hargFrame, hargVars⟩ :=
             hstages ops.length (Nat.le_refl _)
@@ -125,14 +132,14 @@ theorem call_realization_step
                 .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                   (Ω_c := Ω_c) (Ω_e := Ω_e)
                   hs rfl hdecl hlenα hlenτ rfl hleninputs hσlft hσty hlstart hchain
-                  hfresh rfl hentrySubtype hentryFrame hbodyExec
+                  hinputTypesCaller hfresh rfl hentrySubtype hentryFrame hbodyExec
                   (Or.inr (by simp only [Outcome.isOutOfFuel])), trivial, trivial⟩
           | abort =>
               refine ⟨.abort,
                 .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                   (Ω_c := Ω_c) (Ω_e := Ω_e)
                   hs rfl hdecl hlenα hlenτ rfl hleninputs hσlft hσty hlstart hchain
-                  hfresh rfl hentrySubtype hentryFrame hbodyExec
+                  hinputTypesCaller hfresh rfl hentrySubtype hentryFrame hbodyExec
                   (Or.inl (by simp only [Outcome.isAbort])), ?_, trivial⟩
               rw [hOut]
               exact Set.mem_insert _ _
@@ -211,7 +218,8 @@ theorem call_realization_step
                 refine ⟨.state .unit Γ (Ω_f.pushAnon v_dest), ?_, ⟨hi_f, ha_f, ?_⟩, ?_, hv_f⟩
                 · exact .callBodyReturn (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                     (Ω_c := Ω_c) (Ω_e := Ω_e)
-                    hs rfl hdecl hlenα hlenτ rfl hleninputs hσlft hσty hlstart hchain hfresh rfl
+                    hs rfl hdecl hlenα hlenτ rfl hleninputs hσlft hσty hlstart hchain
+                    hinputTypesCaller hfresh rfl
                     hentrySubtype hentryFrame hbodyExec hreturnLe hplace_o hsub_out hwrite_out
                     hmove_out hdrop_r rfl hplace_dest hto_dest hcompat_dest hforget_dest
                     hwrite_dest rfl rfl

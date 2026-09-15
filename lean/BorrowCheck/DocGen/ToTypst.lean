@@ -80,14 +80,14 @@ partial def renderRun (cs : List Char) : String :=
         else go rest "" (flush ++ c.toString)
   (go cs "" "").trimAsciiEnd.toString
 
-/-- Translate a Lean binder name to typst-math source (Greek, `_`/unicode subscripts). -/
-def translateName (n : Name) : String := Id.run do
+private def translateNameAux (n : Name) (sharedSubscript : Bool) : String := Id.run do
   let cs := (n.eraseMacroScopes.toString (escape := false)).toList
   if let some i := cs.idxOf? '_' then
     let base := cs.take i
     let sub := cs.drop (i + 1)
     let unprimedBase := base.filter (· != '\'')
-    if sub == ['s'] && (unprimedBase == ['α'] || unprimedBase == ['τ']) then
+    if sharedSubscript && sub == ['s'] &&
+        (unprimedBase == ['α'] || unprimedBase == ['τ']) then
       return s!"{renderRun base}_(\"&\")"
     return s!"{renderRun base}_({renderRun sub})"
   let subChars := (cs.reverse.takeWhile (fun c => (subDigit? c).isSome)).reverse
@@ -96,6 +96,14 @@ def translateName (n : Name) : String := Id.run do
     let subAscii := String.ofList (subChars.map (fun c => (subDigit? c).get!))
     return s!"{renderRun base}_({subAscii})"
   return renderRun cs
+
+/-- Translate a Lean binder name, preserving the established shared-view shorthand. -/
+def translateName (n : Name) : String :=
+  translateNameAux n true
+
+#guard translateNameAux (.mkSimple "τ_s") false = "tau_(s)"
+#guard translateName (.mkSimple "τ_s") = "tau_(\"&\")"
+#guard translateNameAux (.mkSimple "τ'_s") false = "tau'_(s)"
 
 /-- The explicit-argument subset of `args`, according to the binder info of `fn`. -/
 def explicitArgs (fn : Name) (args : Array Expr) : MetaM (Array Expr) := do
@@ -171,13 +179,14 @@ partial def mappedArgs
     if ← isProof arg then
       continue
     let (argFn, argArgs) := arg.getAppFnArgs
-    let explicitOptionalValue :=
+    let explicitOptionalArgument :=
       (entry.name == "avdmb" && i == 3) ||
       (entry.name == "avdsb" && i == 2) ||
-      (entry.name == "avbot" && i == 0)
-    let rendered ← if explicitOptionalValue && argFn == ``Option.some then
+      (entry.name == "avbot" && i == 0) ||
+      (entry.name == "vadt" && i == 1)
+    let rendered ← if explicitOptionalArgument && argFn == ``Option.some then
       pure s!"#psome(${← ppArg argArgs[1]!}$)"
-    else if explicitOptionalValue && argFn == ``Option.none then
+    else if explicitOptionalArgument && argFn == ``Option.none then
       pure "#pnone"
     else if entry.argGrouped[i]?.getD false then
       ppTypst arg
@@ -200,7 +209,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
       let uname := decl.userName.eraseMacroScopes.toString
       let base := if uname.endsWith "?" then (uname.dropEnd 1).toString else uname
       return s!"{translateName (Name.mkSimple base)}^?"
-    return translateName decl.userName
+    return translateNameAux decl.userName (!ty.isAppOf ``List)
   | .lit (.natVal n) => return toString n
   | .lit (.strVal s) => return s
   | _ =>
@@ -377,8 +386,11 @@ partial def ppTypst (e : Expr) : TypstM String := do
       return ← lambdaBoundedTelescope args[args.size - 1]! 1 fun xs body => do
         let name := translateName (← xs[0]!.fvarId!.getDecl).userName
         return "{" ++ name ++ " | " ++ (← ppTypst body) ++ "}"
-    -- Structure projections: `s.field`.
+    -- Explicit notation takes precedence over the generic `s.field` display.
     if let some pinfo := (← getEnv).getProjectionFnInfo? fn then
+      if let some entry := typstEntry? (← getEnv) fn then
+        let parts ← mappedArgs entry fn args
+        return s!"#{entry.name}({String.intercalate ", " parts.toList})"
       if pinfo.numParams < args.size then
         let structArg := args[pinfo.numParams]!
         return s!"{← ppArg structArg}.{renderRun fn.getString!.toList}"
@@ -538,10 +550,28 @@ def estWidth (s : String) : Nat :=
     ("#ppolarityok(", "polarity_ok"),
     ("#pwfvariance(", "wf_variance"),
     ("#vreverse(", "reverse"),
-    ("#vcompose(", "compose")]
+    ("#vcompose(", "compose"),
+    ("#epopframe(", "popFrame"),
+    ("#llbcLayout(", "layout"),
+    ("#llbcHasLayout(", "layout"),
+    ("#llbcCompatible(", "layout"),
+    ("#llbcValuesCompatible(", "layoutlayout"),
+    ("#llbcCopy(", "copy"),
+    ("#llbcMoveable(", "moveable"),
+    ("#llbcNoSharedBorrow(", "no_shared_borrow_for"),
+    ("#llbcConsAnonList(", "consAnonList"),
+    ("#jtollbc(", "toLLBC"),
+    ("#llbcCallInit(", "init"),
+    ("#llbcDisjoint(", "disjoint")]
   textMacros.foldl (fun width (macroName, label) =>
     width + (s.splitOn macroName).length.pred * (label.length - 2))
     (estWidthGo s.toList)
+
+#guard estWidth "#llbcMoveable($Omega$, $v$)" =
+  estWidth "#opaque($Omega$, $v$)" + 6
+#guard estWidth "#llbcValuesCompatible($D$, $v$, $w$)" =
+  estWidth "#opaque($D$, $v$, $w$)" + 10
+#guard estWidth "#epopframe($Omega$)" = estWidth "#opaque($Omega$)" + 6
 
 /-- Break only at top-level logical separators, preserving their order and scope. -/
 private def splitRhs (s : String) : Array String := Id.run do

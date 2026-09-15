@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViews
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdate
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewConstruction
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorViewFrozen
@@ -57,21 +58,30 @@ theorem CurrentViewSpine.read {Γ : BC.LftCtx} {v w : Value} {Pi : PathElems}
 
 /-- Checked refinement supplies an actual lightweight refinement at identical endpoints. -/
 theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') :
+    {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') (hD : D.WellFormed) :
     RawDirectRefine D Δ Γ Ω Ω' := by
   cases h with
   | physical hlook hsub _ hwrite => exact .physical hlook hsub hwrite
-  | initial hlook hread _ _ hwrite _ henv =>
-      exact .initial hlook hread hwrite henv
-  | current hlook hspine _ _ _ hwrite _ henv =>
-      exact .current hlook hspine.read hwrite henv
-  | cyclic hlook hrepr _ _ hwrite => exact .cyclic hlook hrepr.toRaw hwrite
+  | initial hlook hread hs hsupport hwrite hcheck henv =>
+      obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
+      have hsb := hnew.read_at hwrite.readback
+      simp only [Value.WellFormed] at hsb
+      exact .initial hlook hread (hs.toCompat hD hsb.2.2.1).symm hwrite henv
+  | current hlook hspine hlive hsupport hs hwrite hcheck henv =>
+      obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
+      have hsb := hnew.read_at hwrite.readback
+      simp only [Value.WellFormed] at hsb
+      exact .current hlook hspine.read (hs.toCompat hD hsb.2.2.2).symm hwrite henv
+  | cyclic hlook hrepr hcheck hpairs hwrite =>
+      obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
+      exact .cyclic hlook (hrepr.toRaw hD hnew) hwrite
 
 theorem Refine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') : RawRefine D Δ Γ Ω Ω' := by
+    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') (hD : D.WellFormed) :
+    RawRefine D Δ Γ Ω Ω' := by
   induction h with
   | refl he => exact .refl he
-  | step hd _ ih => exact .step hd.toRaw ih
+  | step hd _ ih => exact .step (hd.toRaw hD) ih
 
 theorem Env.InitialViews.trans
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}

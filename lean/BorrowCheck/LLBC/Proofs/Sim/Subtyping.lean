@@ -1,0 +1,1310 @@
+module
+
+public import BorrowCheck.LLBC.Proofs.Sim.Operands
+public import BorrowCheck.LLBC.Proofs.Sim.ReorgPreservation
+public import BorrowCheck.LLBC.Proofs.Sim.Erasure
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA.SubtypingSimulation
+
+inductive ValueContext where
+  | hole
+  | box (inner : ValueContext)
+  | mutBorrow (ℓ : LoanId) (inner : ValueContext)
+  | shrLoan (ℓ : LoanId) (inner : ValueContext)
+  | cyclicMutBorrow (ℓ : LoanId) (τ : BC.Value) (inner : ValueContext)
+  | tuple (left : List LLBC.Value) (inner : ValueContext) (right : List LLBC.Value)
+  | adt (T : String) (tag : Option Nat) (ts : List BC.Value)
+      (left : List LLBC.Value) (inner : ValueContext) (right : List LLBC.Value)
+
+def ValueContext.plug (C : ValueContext) (v : LLBC.Value) : LLBC.Value :=
+  match C with
+  | .hole => v
+  | .box C => .box (C.plug v)
+  | .mutBorrow ℓ C => .mutBorrow ℓ (C.plug v)
+  | .shrLoan ℓ C => .shrLoan ℓ (C.plug v)
+  | .cyclicMutBorrow ℓ τ C => .cyclicMutBorrow ℓ τ (C.plug v)
+  | .tuple left C right => .tuple (left ++ C.plug v :: right)
+  | .adt T tag ts left C right => .adt T tag ts (left ++ C.plug v :: right)
+
+def ValueContext.path : ValueContext → LLBC.PathElems
+  | .hole => []
+  | .box C | .mutBorrow _ C => .deref :: C.path
+  | .shrLoan _ C => .loan :: C.path
+  | .cyclicMutBorrow _ _ C => .cycle :: C.path
+  | .tuple left C _ | .adt _ _ _ left C _ => .field left.length :: C.path
+
+def ValueContext.loans : ValueContext → List LoanId
+  | .hole => []
+  | .box C => C.loans
+  | .mutBorrow ℓ C | .shrLoan ℓ C | .cyclicMutBorrow ℓ _ C => ℓ :: C.loans
+  | .tuple left C right | .adt _ _ _ left C right =>
+      LLBC.Values.loans left ++ C.loans ++ LLBC.Values.loans right
+
+theorem ValueContext.read (C : ValueContext) (v : LLBC.Value) :
+    LLBC.Read (C.plug v) C.path v := by
+  induction C with
+  | hole => exact .base rfl rfl
+  | box C ih => exact .derefBox rfl rfl ih
+  | mutBorrow ℓ C ih => exact .mutBorrow rfl rfl ih
+  | shrLoan ℓ C ih => exact .shrLoan rfl rfl ih
+  | cyclicMutBorrow ℓ τ C ih => exact .cyclicMutBorrow rfl rfl ih
+  | tuple left C right ih => exact .fieldTuple rfl (by simp) rfl ih
+  | adt T tag ts left C right ih => exact .fieldAdt rfl (by simp) rfl ih
+
+theorem ValueContext.write (C : ValueContext) (v v' : LLBC.Value) :
+    LLBC.Write (C.plug v) C.path v' (C.plug v') := by
+  induction C with
+  | hole => exact .base rfl rfl
+  | box C ih => exact .derefBox rfl rfl rfl ih
+  | mutBorrow ℓ C ih => exact .mutBorrow rfl rfl rfl ih
+  | shrLoan ℓ C ih => exact .shrLoan rfl rfl rfl ih
+  | cyclicMutBorrow ℓ τ C ih => exact .cyclicMutBorrow rfl rfl rfl ih
+  | tuple left C right ih =>
+      exact .fieldTuple rfl (by simp) rfl (by simp [ValueContext.plug]) ih
+  | adt T tag ts left C right ih =>
+      exact .fieldAdt rfl (by simp) rfl (by simp [ValueContext.plug]) ih
+
+private theorem values_loans_append (xs ys : List LLBC.Value) :
+    LLBC.Values.loans (xs ++ ys) = LLBC.Values.loans xs ++ LLBC.Values.loans ys := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [LLBC.Values.loans, ih]
+
+theorem ValueContext.mem_loans (C : ValueContext) (v : LLBC.Value) (ℓ : LoanId) :
+    ℓ ∈ (C.plug v).loans ↔ ℓ ∈ C.loans ∨ ℓ ∈ v.loans := by
+  induction C with
+  | hole => simp [ValueContext.plug, ValueContext.loans]
+  | box C ih => simpa only [ValueContext.plug, ValueContext.loans, LLBC.Value.loans] using ih
+  | mutBorrow k C ih =>
+      simp [ValueContext.plug, ValueContext.loans, LLBC.Value.loans, ih, or_assoc]
+  | shrLoan k C ih =>
+      simp [ValueContext.plug, ValueContext.loans, LLBC.Value.loans, ih, or_assoc]
+  | cyclicMutBorrow k τ C ih =>
+      simp [ValueContext.plug, ValueContext.loans, LLBC.Value.loans, ih, or_assoc]
+  | tuple left C right ih =>
+      simp [ValueContext.plug, ValueContext.loans, LLBC.Value.loans, values_loans_append,
+        LLBC.Values.loans, ih, or_left_comm, or_comm]
+  | adt T tag ts left C right ih =>
+      simp [ValueContext.plug, ValueContext.loans, LLBC.Value.loans, values_loans_append,
+        LLBC.Values.loans, ih, or_left_comm, or_comm]
+
+structure EnvContext where
+  before : List LLBC.EnvElem
+  binder : LLBC.Binder
+  value : ValueContext
+  after : List LLBC.EnvElem
+
+def EnvContext.plug (C : EnvContext) (v : LLBC.Value) : LLBC.Env :=
+  ⟨C.before ++ .binding C.binder (C.value.plug v) :: C.after⟩
+
+def EnvContext.path (C : EnvContext) : LLBC.Path :=
+  ⟨C.before.length, C.value.path⟩
+
+def EnvContext.loans (C : EnvContext) : List LoanId :=
+  (LLBC.Env.mk C.before).loans ++ C.value.loans ++ (LLBC.Env.mk C.after).loans
+
+theorem EnvContext.read (C : EnvContext) (v : LLBC.Value) :
+    LLBC.EnvRead (C.plug v) C.path v := by
+  refine .base ?_ (C.value.read v)
+  simp [EnvContext.plug, EnvContext.path, LLBC.Env.lookup]
+
+theorem EnvContext.write (C : EnvContext) (v v' : LLBC.Value) :
+    LLBC.EnvWrite (C.plug v) C.path v' (C.plug v') := by
+  refine .base ?_ (C.value.write v v') ?_
+  · simp [EnvContext.plug, EnvContext.path, LLBC.Env.lookup]
+  · simp [EnvContext.plug, EnvContext.path, LLBC.Env.update]
+
+private theorem env_loans_append (xs ys : List LLBC.EnvElem) :
+    (LLBC.Env.mk (xs ++ ys)).loans = (LLBC.Env.mk xs).loans ++ (LLBC.Env.mk ys).loans := by
+  simp [LLBC.Env.loans, LLBC.Env.bindings, List.filterMap_append, List.flatMap_append]
+
+private theorem env_loans_cons (b : LLBC.Binder) (v : LLBC.Value) (es : List LLBC.EnvElem) :
+    (LLBC.Env.mk (.binding b v :: es)).loans = v.loans ++ (LLBC.Env.mk es).loans := rfl
+
+theorem EnvContext.mem_loans (C : EnvContext) (v : LLBC.Value) (ℓ : LoanId) :
+    ℓ ∈ (C.plug v).loans ↔ ℓ ∈ C.loans ∨ ℓ ∈ v.loans := by
+  simp only [EnvContext.plug, EnvContext.loans, env_loans_append, env_loans_cons,
+    List.mem_append, C.value.mem_loans]
+  tauto
+
+def EnvContext.Allowed (C : EnvContext) (Λ : Finset LoanId) : Prop :=
+  ∀ ℓ ∈ C.loans, ℓ ∈ Λ
+
+structure ValueChange (D : BC.DeclCtx) (Λ : Finset LoanId) (v v' : LLBC.Value) : Prop where
+  layout : v.layout D = v'.layout D
+  contextual : ∀ C : EnvContext, C.Allowed Λ → LLBC.Reorg D (C.plug v) (C.plug v')
+
+theorem ValueChange.refl (D : BC.DeclCtx) (Λ : Finset LoanId) (v : LLBC.Value) :
+    ValueChange D Λ v v :=
+  ⟨rfl, fun _ _ => .refl rfl⟩
+
+theorem ValueChange.trans {D : BC.DeclCtx} {Λ Λ' : Finset LoanId} {v v' v'' : LLBC.Value}
+    (h : ValueChange D Λ v v') (h' : ValueChange D Λ' v' v'') (hle : Λ ⊆ Λ') :
+    ValueChange D Λ v v'' := by
+  refine ⟨h.layout.trans h'.layout, ?_⟩
+  intro C hc
+  exact (h.contextual C hc).trans (h'.contextual C (fun ℓ hℓ => hle (hc ℓ hℓ)))
+
+theorem ValueChange.shrLoan_remove (D : BC.DeclCtx) (Λ : Finset LoanId)
+    (ℓ : LoanId) (v : LLBC.Value) : ValueChange D Λ (.shrLoan ℓ v) v := by
+  refine ⟨by simp [LLBC.Value.layout], ?_⟩
+  intro C hc
+  exact .shrLoan (C.read _) (C.write _ _)
+
+theorem ValueChange.shrLoan_insert {D : BC.DeclCtx} {Λ : Finset LoanId}
+    {ℓ : LoanId} {v : LLBC.Value} (hΛ : ℓ ∉ Λ) (hv : ℓ ∉ v.loans) :
+    ValueChange D Λ v (.shrLoan ℓ v) := by
+  refine ⟨by simp [LLBC.Value.layout], ?_⟩
+  intro C hc
+  have hf : (C.plug v).FreshLoan ℓ := by
+    intro hmem
+    rcases (C.mem_loans v ℓ).mp hmem with hC | hvalue
+    · exact hΛ (hc ℓ hC)
+    · exact hv hvalue
+  exact .shrLoanFresh (C.read _) hf (C.write _ _)
+
+def ValueContext.comp (C C' : ValueContext) : ValueContext :=
+  match C with
+  | .hole => C'
+  | .box C => .box (C.comp C')
+  | .mutBorrow ℓ C => .mutBorrow ℓ (C.comp C')
+  | .shrLoan ℓ C => .shrLoan ℓ (C.comp C')
+  | .cyclicMutBorrow ℓ τ C => .cyclicMutBorrow ℓ τ (C.comp C')
+  | .tuple left C right => .tuple left (C.comp C') right
+  | .adt T tag ts left C right => .adt T tag ts left (C.comp C') right
+
+theorem ValueContext.plug_comp (C C' : ValueContext) (v : LLBC.Value) :
+    (C.comp C').plug v = C.plug (C'.plug v) := by
+  induction C with
+  | hole => rfl
+  | box C ih => simp [ValueContext.comp, ValueContext.plug, ih]
+  | mutBorrow ℓ C ih => simp [ValueContext.comp, ValueContext.plug, ih]
+  | shrLoan ℓ C ih => simp [ValueContext.comp, ValueContext.plug, ih]
+  | cyclicMutBorrow ℓ τ C ih => simp [ValueContext.comp, ValueContext.plug, ih]
+  | tuple left C right ih => simp [ValueContext.comp, ValueContext.plug, ih]
+  | adt T tag ts left C right ih => simp [ValueContext.comp, ValueContext.plug, ih]
+
+theorem ValueContext.mem_comp_loans (C C' : ValueContext) (ℓ : LoanId) :
+    ℓ ∈ (C.comp C').loans ↔ ℓ ∈ C.loans ∨ ℓ ∈ C'.loans := by
+  induction C with
+  | hole => simp [ValueContext.comp, ValueContext.loans]
+  | box C ih => simpa only [ValueContext.comp, ValueContext.loans] using ih
+  | mutBorrow k C ih => simp [ValueContext.comp, ValueContext.loans, ih, or_assoc]
+  | shrLoan k C ih => simp [ValueContext.comp, ValueContext.loans, ih, or_assoc]
+  | cyclicMutBorrow k τ C ih => simp [ValueContext.comp, ValueContext.loans, ih, or_assoc]
+  | tuple left C right ih =>
+      simp only [ValueContext.comp, ValueContext.loans, List.mem_append, ih]
+      tauto
+  | adt T tag ts left C right ih =>
+      simp only [ValueContext.comp, ValueContext.loans, List.mem_append, ih]
+      tauto
+
+theorem ValueContext.layout_congr {D : BC.DeclCtx} {v v' : LLBC.Value}
+    (h : v.layout D = v'.layout D) (C : ValueContext) :
+    (C.plug v).layout D = (C.plug v').layout D := by
+  induction C with
+  | hole => exact h
+  | box C ih => simp [ValueContext.plug, LLBC.Value.layout, ih]
+  | mutBorrow ℓ C ih => simp [ValueContext.plug, LLBC.Value.layout, ih]
+  | shrLoan ℓ C ih => simpa only [ValueContext.plug, LLBC.Value.layout] using ih
+  | cyclicMutBorrow ℓ τ C ih => simp [ValueContext.plug, LLBC.Value.layout]
+  | tuple left C right ih => simp [ValueContext.plug, LLBC.Value.layout, List.mapM_append, ih]
+  | adt T tag ts left C right ih => simp [ValueContext.plug, LLBC.Value.layout]
+
+def EnvContext.descend (C : EnvContext) (V : ValueContext) : EnvContext :=
+  { C with value := C.value.comp V }
+
+theorem EnvContext.plug_descend (C : EnvContext) (V : ValueContext) (v : LLBC.Value) :
+    (C.descend V).plug v = C.plug (V.plug v) := by
+  simp [EnvContext.descend, EnvContext.plug, ValueContext.plug_comp]
+
+theorem EnvContext.mem_descend_loans (C : EnvContext) (V : ValueContext) (ℓ : LoanId) :
+    ℓ ∈ (C.descend V).loans ↔ ℓ ∈ C.loans ∨ ℓ ∈ V.loans := by
+  simp only [EnvContext.descend, EnvContext.loans, List.mem_append, ValueContext.mem_comp_loans]
+  tauto
+
+theorem ValueChange.under {D : BC.DeclCtx} {Λ Λ' : Finset LoanId} {v v' : LLBC.Value}
+    (h : ValueChange D Λ' v v') (C : ValueContext)
+    (hΛ : Λ ∪ C.loans.toFinset ⊆ Λ') : ValueChange D Λ (C.plug v) (C.plug v') := by
+  refine ⟨C.layout_congr h.layout, ?_⟩
+  intro E he
+  have hallowed : (E.descend C).Allowed Λ' := by
+    intro ℓ hℓ
+    rcases (E.mem_descend_loans C ℓ).mp hℓ with hE | hC
+    · exact hΛ (Finset.mem_union_left _ (he ℓ hE))
+    · exact hΛ (Finset.mem_union_right _ (List.mem_toFinset.mpr hC))
+  simpa only [EnvContext.plug_descend] using h.contextual (E.descend C) hallowed
+
+theorem ValueChange.restrict {D : BC.DeclCtx} {Λ Λ' : Finset LoanId} {v v' : LLBC.Value}
+    (h : ValueChange D Λ' v v') (hle : Λ ⊆ Λ') : ValueChange D Λ v v' :=
+  ⟨h.layout, fun C hc => h.contextual C (fun ℓ hℓ => hle (hc ℓ hℓ))⟩
+
+theorem ValueChange.box {D : BC.DeclCtx} {Λ : Finset LoanId} {v v' : LLBC.Value}
+    (h : ValueChange D Λ v v') : ValueChange D Λ (.box v) (.box v') :=
+  h.under (.box .hole) (by simp [ValueContext.loans])
+
+theorem ValueChange.mutBorrow {D : BC.DeclCtx} {Λ : Finset LoanId} {ℓ : LoanId}
+    {v v' : LLBC.Value} (h : ValueChange D (insert ℓ Λ) v v') :
+    ValueChange D Λ (.mutBorrow ℓ v) (.mutBorrow ℓ v') :=
+  h.under (.mutBorrow ℓ .hole) (by simp [ValueContext.loans])
+
+theorem ValueChange.shrLoan {D : BC.DeclCtx} {Λ : Finset LoanId} {ℓ : LoanId}
+    {v v' : LLBC.Value} (h : ValueChange D (insert ℓ Λ) v v') :
+    ValueChange D Λ (.shrLoan ℓ v) (.shrLoan ℓ v') :=
+  h.under (.shrLoan ℓ .hole) (by simp [ValueContext.loans])
+
+private theorem list_split_get {α : Type} {xs : List α} {i : Nat} {x : α}
+    (h : xs[i]? = some x) : xs = xs.take i ++ x :: xs.drop (i + 1) := by
+  induction xs generalizing i with
+  | nil => simp at h
+  | cons y ys ih =>
+      cases i with
+      | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+          subst x
+          rfl
+      | succ i =>
+          simp only [List.getElem?_cons_succ] at h
+          simpa using congrArg (List.cons y) (ih h)
+
+theorem ValueContext.of_read {v w : LLBC.Value} {P : LLBC.PathElems}
+    (h : LLBC.Read v P w) : ∃ C : ValueContext, C.plug w = v ∧ C.path = P := by
+  induction h with
+  | base hp hv => subst hp; subst hv; exact ⟨.hole, rfl, rfl⟩
+  | derefBox hv hp h ih =>
+      subst hv; subst hp
+      obtain ⟨C, hc, hpath⟩ := ih
+      refine ⟨.box C, congrArg LLBC.Value.box hc, ?_⟩
+      simpa only [ValueContext.path] using congrArg (List.cons LLBC.PathElem.deref) hpath
+  | mutBorrow hv hp h ih =>
+      subst hv; subst hp
+      obtain ⟨C, hc, hpath⟩ := ih
+      refine ⟨.mutBorrow _ C, congrArg (LLBC.Value.mutBorrow _) hc, ?_⟩
+      simpa only [ValueContext.path] using congrArg (List.cons LLBC.PathElem.deref) hpath
+  | shrLoan hv hp h ih =>
+      subst hv; subst hp
+      obtain ⟨C, hc, hpath⟩ := ih
+      refine ⟨.shrLoan _ C, congrArg (LLBC.Value.shrLoan _) hc, ?_⟩
+      simpa only [ValueContext.path] using congrArg (List.cons LLBC.PathElem.loan) hpath
+  | cyclicMutBorrow hv hp h ih =>
+      subst hv; subst hp
+      obtain ⟨C, hc, hpath⟩ := ih
+      refine ⟨.cyclicMutBorrow _ _ C, congrArg (LLBC.Value.cyclicMutBorrow _ _) hc, ?_⟩
+      simpa only [ValueContext.path] using congrArg (List.cons LLBC.PathElem.cycle) hpath
+  | @fieldTuple v w vi vs i P Q hv hg hp hr ih =>
+      subst hv; subst hp
+      obtain ⟨C, hc, hpath⟩ := ih
+      have hi := (List.getElem?_eq_some_iff.mp hg).1
+      refine ⟨.tuple (vs.take i) C (vs.drop (i + 1)), ?_, ?_⟩
+      · simpa only [ValueContext.plug, hc] using congrArg LLBC.Value.tuple (list_split_get hg).symm
+      · simp [ValueContext.path, hpath, List.length_take, Nat.min_eq_left (Nat.le_of_lt hi)]
+  | @fieldAdt v w vi T tag ts vs i P Q hv hg hp hr ih =>
+      subst hv; subst hp
+      obtain ⟨C, hc, hpath⟩ := ih
+      have hi := (List.getElem?_eq_some_iff.mp hg).1
+      refine ⟨.adt T tag ts (vs.take i) C (vs.drop (i + 1)), ?_, ?_⟩
+      · simpa only [ValueContext.plug, hc] using congrArg (LLBC.Value.adt T tag ts) (list_split_get hg).symm
+      · simp [ValueContext.path, hpath, List.length_take, Nat.min_eq_left (Nat.le_of_lt hi)]
+
+theorem EnvContext.of_read {Ω : LLBC.Env} {π : LLBC.Path} {v : LLBC.Value}
+    (h : LLBC.EnvRead Ω π v) : ∃ C : EnvContext, C.plug v = Ω ∧ C.path = π := by
+  cases h with
+  | @base root hl hr =>
+      obtain ⟨V, hv, hpath⟩ := ValueContext.of_read hr
+      cases hg : Ω.elems[π.pos]? with
+      | none => simp [LLBC.Env.lookup, hg] at hl
+      | some e =>
+          cases e with
+          | frame => simp [LLBC.Env.lookup, hg] at hl
+          | binding b w =>
+              simp only [LLBC.Env.lookup, hg, Option.bind_some, Option.some.injEq] at hl
+              subst w
+              have hi := (List.getElem?_eq_some_iff.mp hg).1
+              refine ⟨⟨Ω.elems.take π.pos, b, V, Ω.elems.drop (π.pos + 1)⟩, ?_, ?_⟩
+              · apply congrArg LLBC.Env.mk
+                simpa only [EnvContext.plug, hv] using (list_split_get hg).symm
+              · simp [EnvContext.path, hpath, List.length_take, Nat.min_eq_left (Nat.le_of_lt hi)]
+
+def targetUpdate (v : LLBC.Value) (P : LLBC.PathElems) (new : LLBC.Value) : Option LLBC.Value :=
+  match P with
+  | [] => some new
+  | e :: Q =>
+      match v, e with
+      | .box u, .deref => (targetUpdate u Q new).map LLBC.Value.box
+      | .mutBorrow ℓ u, .deref => (targetUpdate u Q new).map (LLBC.Value.mutBorrow ℓ)
+      | .shrLoan ℓ u, .loan => (targetUpdate u Q new).map (LLBC.Value.shrLoan ℓ)
+      | .cyclicMutBorrow ℓ τ u, .cycle => (targetUpdate u Q new).map (LLBC.Value.cyclicMutBorrow ℓ τ)
+      | .tuple vs, .field i => do
+          let u ← vs[i]?
+          let u' ← targetUpdate u Q new
+          return .tuple (vs.set i u')
+      | .adt T tag ts vs, .field i => do
+          let u ← vs[i]?
+          let u' ← targetUpdate u Q new
+          return .adt T tag ts (vs.set i u')
+      | _, _ => none
+termination_by P.length
+
+theorem target_write_computed {v new out : LLBC.Value} {P : LLBC.PathElems}
+    (h : LLBC.Write v P new out) : targetUpdate v P new = some out := by
+  induction h with
+  | base hp hout => subst hp; subst hout; simp [targetUpdate]
+  | derefBox hv hp hout h ih => subst hv; subst hp; subst hout; simp [targetUpdate, ih]
+  | mutBorrow hv hp hout h ih => subst hv; subst hp; subst hout; simp [targetUpdate, ih]
+  | shrLoan hv hp hout h ih => subst hv; subst hp; subst hout; simp [targetUpdate, ih]
+  | cyclicMutBorrow hv hp hout h ih => subst hv; subst hp; subst hout; simp [targetUpdate, ih]
+  | fieldTuple hv hg hp hout h ih => subst hv; subst hp; subst hout; simp [targetUpdate, hg, ih]
+  | fieldAdt hv hg hp hout h ih => subst hv; subst hp; subst hout; simp [targetUpdate, hg, ih]
+
+theorem target_write_det {v new out out' : LLBC.Value} {P : LLBC.PathElems}
+    (h : LLBC.Write v P new out) (h' : LLBC.Write v P new out') : out = out' :=
+  Option.some.inj ((target_write_computed h).symm.trans (target_write_computed h'))
+
+theorem target_env_write_det {Ω Ω' Ω'' : LLBC.Env} {π : LLBC.Path} {new : LLBC.Value}
+    (h : LLBC.EnvWrite Ω π new Ω') (h' : LLBC.EnvWrite Ω π new Ω'') : Ω' = Ω'' := by
+  cases h with
+  | @base v out hl hw he =>
+      cases h' with
+      | @base v' out' hl' hw' he' =>
+          have hv := Option.some.inj (hl'.symm.trans hl)
+          subst v'
+          have ho := target_write_det hw hw'
+          subst out'
+          exact he.trans he'.symm
+
+inductive Container where
+  | tuple
+  | adt (T : String) (tag : Option Nat) (ts : List BC.Value)
+
+def Container.build (K : Container) (vs : List LLBC.Value) : LLBC.Value :=
+  match K with
+  | .tuple => .tuple vs
+  | .adt T tag ts => .adt T tag ts vs
+
+def Container.field (K : Container) (left right : List LLBC.Value) : ValueContext :=
+  match K with
+  | .tuple => .tuple left .hole right
+  | .adt T tag ts => .adt T tag ts left .hole right
+
+theorem Container.field_plug (K : Container) (left right : List LLBC.Value) (v : LLBC.Value) :
+    (K.field left right).plug v = K.build (left ++ v :: right) := by
+  cases K with
+  | tuple => rfl
+  | adt T tag ts => rfl
+
+theorem Container.field_loans (K : Container) (left right : List LLBC.Value) :
+    (K.field left right).loans = LLBC.Values.loans left ++ LLBC.Values.loans right := by
+  cases K with
+  | tuple => simp [Container.field, ValueContext.loans]
+  | adt T tag ts => simp [Container.field, ValueContext.loans]
+
+def fieldBudget (Λ : Finset LoanId) (vs vs' : List Value) (i : Nat) : Finset LoanId :=
+  (Λ ∪ (Value.tuple (vs.take i ++ vs.drop (i + 1))).loanSet) ∪
+    (Value.tuple (vs'.take i)).loanSet
+
+private theorem source_values_loans_append (xs ys : List Value) :
+    Values.loans (xs ++ ys) = Values.loans xs ++ Values.loans ys := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [Values.loans, ih]
+
+theorem field_allowed {D : BC.DeclCtx} {Δ : TyVarCtx} {Λ : Finset LoanId}
+    {vs vs' : List Value} {ws ws' : List LLBC.Value}
+    (K : Container) (hr : List.Forall₂ (ToLLBC D Δ) vs ws)
+    (hr' : List.Forall₂ (ToLLBC D Δ) vs' ws') (i : Nat) :
+    Λ ∪ (K.field (ws'.take i) (ws.drop (i + 1))).loans.toFinset ⊆ fieldBudget Λ vs vs' i := by
+  have hleft := ToLLBC.list_loans_eq (List.forall₂_take i hr')
+  have hright := ToLLBC.list_loans_eq (List.forall₂_drop (i + 1) hr)
+  intro ℓ hℓ
+  rcases Finset.mem_union.mp hℓ with hΛ | hC
+  · exact Finset.mem_union_left _ (Finset.mem_union_left _ hΛ)
+  · have hmem := List.mem_toFinset.mp hC
+    rw [Container.field_loans, List.mem_append] at hmem
+    rcases hmem with hl | hr
+    · apply Finset.mem_union_right
+      simpa only [Value.loanSet, Value.loans, List.mem_toFinset, hleft] using hl
+    · apply Finset.mem_union_left
+      apply Finset.mem_union_right
+      simp only [Value.loanSet, Value.loans, List.mem_toFinset, source_values_loans_append, List.mem_append]
+      exact Or.inr (hright ▸ hr)
+
+theorem fields_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Λ : Finset LoanId}
+    {vs vs' : List Value} {ws : List LLBC.Value} (K : Container)
+    (hlen : vs.length = vs'.length) (hr : List.Forall₂ (ToLLBC D Δ) vs ws)
+    (hm : ∀ v ∈ vs, v.MemoryWf D Δ)
+    (hf : ∀ i (hi : i < vs.length) {w : LLBC.Value},
+      vs[i].MemoryWf D Δ → ToLLBC D Δ vs[i] w →
+      ∃ w', ToLLBC D Δ vs'[i] w' ∧ ValueChange D (fieldBudget Λ vs vs' i) w w' ∧ vs'[i].MemoryWf D Δ) :
+    ∃ ws', List.Forall₂ (ToLLBC D Δ) vs' ws' ∧
+      ValueChange D Λ (K.build ws) (K.build ws') ∧ ∀ v ∈ vs', v.MemoryWf D Δ := by
+  classical
+  have hws := hr.length_eq
+  have hall : ∀ i : Fin vs.length, ∃ w',
+      ToLLBC D Δ vs'[i.val] w' ∧
+      ValueChange D (fieldBudget Λ vs vs' i.val) ws[i.val] w' ∧ vs'[i.val].MemoryWf D Δ := by
+    intro i
+    simpa only [List.get_eq_getElem] using
+      hf i.val i.isLt (hm _ (List.getElem_mem i.isLt)) (hr.get i.isLt (by omega))
+  choose next hnext using hall
+  let ws' := List.ofFn next
+  have hwlen : ws'.length = vs.length := by simp [ws']
+  have hproperties : ∀ i (hi : i < vs.length),
+      ToLLBC D Δ vs'[i] ws'[i] ∧
+      ValueChange D (fieldBudget Λ vs vs' i) ws[i] ws'[i] ∧ vs'[i].MemoryWf D Δ := by
+    intro i hi
+    simpa only [ws', List.getElem_ofFn] using hnext ⟨i, hi⟩
+  have hrel : List.Forall₂ (ToLLBC D Δ) vs' ws' := by
+    apply List.forall₂_of_length_eq_of_get (hlen.symm.trans hwlen.symm)
+    intro i hi hi'
+    simpa only [List.get_eq_getElem] using (hproperties i (by omega)).1
+  have hrun : ∀ i (hi : i ≤ vs.length),
+      ValueChange D Λ (K.build ws) (K.build (ws'.take i ++ ws.drop i)) := by
+    intro i
+    induction i with
+    | zero =>
+        intro hi
+        simpa only [List.take_zero, List.drop_zero, List.nil_append] using ValueChange.refl D Λ (K.build ws)
+    | succ i ih =>
+        intro hi
+        have hiv : i < vs.length := by omega
+        have hprev := ih (by omega)
+        have hone := (hproperties i hiv).2.1.under
+          (K.field (ws'.take i) (ws.drop (i + 1))) (field_allowed K hr hrel i)
+        have hdrop : ws.drop i = ws[i] :: ws.drop (i + 1) :=
+          List.drop_eq_getElem_cons (by omega)
+        have htake : ws'.take (i + 1) = ws'.take i ++ [ws'[i]] := by
+          rw [List.take_add_one, List.getElem?_eq_getElem (by omega)]
+          rfl
+        rw [hdrop] at hprev
+        rw [Container.field_plug, Container.field_plug] at hone
+        have htotal := hprev.trans hone (by intro ℓ hℓ; exact hℓ)
+        simpa only [htake, List.append_assoc, List.cons_append, List.nil_append] using htotal
+  have hlast := hrun vs.length le_rfl
+  have ht : ws'.take vs.length = ws' := by rw [← hwlen, List.take_length]
+  have hd : ws.drop vs.length = [] := by rw [hws, List.drop_length]
+  refine ⟨ws', hrel, ?_, ?_⟩
+  · simpa only [ht, hd, List.append_nil] using hlast
+  · intro v hv
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+    exact (hproperties i (by omega)).2.2
+
+private theorem header_args {D : BC.DeclCtx} {δ : BC.TyVarCtx}
+    {T : String} {αs αs' : List (Option Lifetime)} {ts ts' : List BC.Value}
+    (h₀ : (BC.Value.adt T αs ts).WellFormed D δ)
+    (h₁ : (BC.Value.adt T αs' ts').WellFormed D δ)
+    (hc : BC.Compat D (.adt T αs ts) (.adt T αs' ts')) :
+    List.Forall₂ (BC.Compat D) ts ts' := by
+  have hshape : ts.map BC.Value.shape = ts'.map BC.Value.shape := by
+    simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using hc.toShape
+  have hlen : ts.length = ts'.length := by simpa only [List.length_map] using congrArg List.length hshape
+  apply List.forall₂_of_length_eq_of_get hlen
+  intro i hi hi'
+  have he : ts[i].shape = ts'[i].shape := by
+    have hget := congrArg (fun xs : List BC.Shape => xs[i]?) hshape
+    simpa [List.getElem?_eq_getElem, hi, hi'] using hget
+  exact BC.Compat.ofShape ((BC.Value.WellFormed.adt_iff.mp h₀).2 _ (List.getElem_mem hi))
+    ((BC.Value.WellFormed.adt_iff.mp h₁).2 _ (List.getElem_mem hi')) he
+
+private theorem header_annotations {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {T : String} {αs αs' : List (Option Lifetime)} {ts ts' ts_l : List BC.Value}
+    (hD : D.WellFormed) (hw : (BC.Value.adt T αs ts).WellFormed D Δ.toBC)
+    (hc : BC.Compat D (.adt T αs ts) (.adt T αs' ts'))
+    (hr : List.Forall₂ (fun τ τ_l => BC.Compat D (τ.subst Δ.layoutSubst) τ_l) ts ts_l) :
+    List.Forall₂ (fun τ τ_l => BC.Compat D (τ.subst Δ.layoutSubst) τ_l) ts' ts_l := by
+  have hw' := (BC.Compat.wellFormed_iff hD hc).mp hw
+  have hargs := header_args hw hw' hc
+  apply List.forall₂_of_length_eq_of_get (hargs.length_eq.symm.trans hr.length_eq)
+  intro i hi' hil
+  have hi : i < ts.length := by simpa only [hargs.length_eq] using hi'
+  have hwarg := (BC.Value.WellFormed.adt_iff.mp hw).2 _ (List.getElem_mem hi)
+  exact (Call.compat_subst (σ := Δ.layoutSubst) hD hwarg.arityOk (hargs.get hi hi')).symm.trans
+    (hr.get hi hil)
+
+private theorem fold_loans_contains (vs : List Value) (Λ : Finset LoanId) :
+    Λ ⊆ vs.foldl (fun loans v => loans ∪ v.loanSet) Λ := by
+  induction vs generalizing Λ with
+  | nil => exact fun _ h => h
+  | cons v vs ih =>
+      exact Finset.Subset.trans Finset.subset_union_left (ih (Λ ∪ v.loanSet))
+
+theorem chain_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Λ : Finset LoanId}
+    {n : Nat} {vs : List Value} {w : LLBC.Value} {budgets : Nat → Finset LoanId}
+    (hlen : vs.length = n + 1) (hb : ∀ i, i < n → Λ ⊆ budgets i)
+    (hs : ∀ i (hi : i < n) {wi : LLBC.Value},
+      vs[i].MemoryWf D Δ → ToLLBC D Δ vs[i] wi →
+      ∃ wi', ToLLBC D Δ vs[i + 1] wi' ∧ ValueChange D (budgets i) wi wi' ∧ vs[i + 1].MemoryWf D Δ)
+    (hm : vs[0].MemoryWf D Δ) (hr : ToLLBC D Δ vs[0] w) :
+    ∃ w', ToLLBC D Δ vs[n] w' ∧ ValueChange D Λ w w' ∧ vs[n].MemoryWf D Δ := by
+  have loop : ∀ i (hi : i ≤ n),
+      ∃ wi, ToLLBC D Δ vs[i] wi ∧ ValueChange D Λ w wi ∧ vs[i].MemoryWf D Δ := by
+    intro i
+    induction i with
+    | zero => intro hi; exact ⟨w, hr, ValueChange.refl D Λ w, hm⟩
+    | succ i ih =>
+        intro hi
+        have hin : i < n := by omega
+        obtain ⟨wi, hr, hc, hm⟩ := ih (by omega)
+        obtain ⟨wi', hr', hc', hm'⟩ := hs i hin hm hr
+        exact ⟨wi', hr', hc.trans hc' (hb i hin), hm'⟩
+  exact loop n le_rfl
+
+private theorem compatType_bc {D : BC.DeclCtx} {v : Value} {τ : BC.Value}
+    (h : CompatType D v τ) : BC.Compat D v.toBC τ := by
+  obtain ⟨μ, ht, hc⟩ := h
+  simpa only [← ht.toBC_eq] using hc
+
+def SubtypeResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Λ : Finset LoanId)
+    (v' : Value) (w : LLBC.Value) : Prop :=
+  ∃ w', ToLLBC D Δ v' w' ∧ ValueChange D Λ w w' ∧ v'.MemoryWf D Δ
+
+theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
+    (hs : Subtype D Δ Γ Α Λ v v') (hD : D.WellFormed) :
+    v.MemoryWf D Δ → ∀ {w : LLBC.Value}, ToLLBC D Δ v w → SubtypeResult D Δ Λ v' w := by
+  apply Subtype.rec (t := hs)
+    (motive_1 := fun Α Λ v v' _ =>
+      v.MemoryWf D Δ → ∀ {w : LLBC.Value}, ToLLBC D Δ v w → SubtypeResult D Δ Λ v' w)
+    (motive_2 := fun _ _ _ _ => True)
+  case refl =>
+    intro Α Λ v v' he hm w hr
+    subst v'
+    exact ⟨w, hr, ValueChange.refl D Λ w, hm⟩
+  case transRule =>
+    intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hm w hr
+    obtain ⟨w₁, hr₁, hc₁, hm₁⟩ := ih₀ hm hr
+    obtain ⟨w₂, hr₂, hc₂, hm₂⟩ := ih₁ hm₁ hr₁
+    exact ⟨w₂, hr₂, hc₁.trans hc₂ Finset.subset_union_left, hm₂⟩
+  case mutLoan =>
+    intro Α Λ v v' vis vis' ℓ α₀ α β τ_f ts ts'
+      hv hv' hα hprefix hseq hdead hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.mutLoan vis ℓ α₀ α τ_f ts)
+        (.mutLoan vis' ℓ α₀ β τ_f ts') := .mutLoan rfl rfl hα hprefix hseq hdead
+    have ha := hm.root.annotations
+    simp only [Value.AnnotationsWf] at ha
+    have hts := subtypeSequence.wellFormed hD hseq ha.1
+    have hlast := BC.Value.WellFormed.latestFuture ha.1 hts
+    have hw : (Value.mutLoan vis' ℓ α₀ β τ_f ts').toBC.WellFormed D Δ.toBC := by
+      cases vis' with
+      | false => simpa only [Value.toBC] using hlast
+      | true => simpa only [Value.toBC, BC.Value.WellFormed] using hlast
+    have hann : (Value.mutLoan vis' ℓ α₀ β τ_f ts').AnnotationsWf D Δ.toBC := by
+      simpa only [Value.AnnotationsWf] using And.intro ha.1 hts
+    have hr' : ToLLBC D Δ (.mutLoan vis' ℓ α₀ β τ_f ts') w := by
+      rw [ToLLBC.cases_iff] at hr
+      obtain ⟨τ_w, rfl, hAnn⟩ := hr
+      exact .mutLoan rfl hAnn rfl
+    refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm hr hr' rfl hw hann
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u he
+      simp [Value.childAt] at he
+  case cyclicMutLoan =>
+    intro Α Λ v v' vis vis' ℓ α β τ_f ts ts'
+      hv hv' hα hprefix hseq hdead hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.cyclicMutLoan vis ℓ α τ_f ts)
+        (.cyclicMutLoan vis' ℓ β τ_f ts') := .cyclicMutLoan rfl rfl hα hprefix hseq hdead
+    have ha := hm.root.annotations
+    simp only [Value.AnnotationsWf] at ha
+    have hts := subtypeSequence.wellFormed hD hseq ha.1
+    have hlast := BC.Value.WellFormed.latestFuture ha.1 hts
+    have hw : (Value.cyclicMutLoan vis' ℓ β τ_f ts').toBC.WellFormed D Δ.toBC := by
+      cases vis' with
+      | false => simpa only [Value.toBC] using hlast
+      | true => simpa only [Value.toBC, BC.Value.WellFormed] using hlast
+    have hann : (Value.cyclicMutLoan vis' ℓ β τ_f ts').AnnotationsWf D Δ.toBC := by
+      simpa only [Value.AnnotationsWf] using And.intro ha.1 hts
+    have hr' : ToLLBC D Δ (.cyclicMutLoan vis' ℓ β τ_f ts') w := by
+      rw [ToLLBC.cases_iff] at hr
+      obtain ⟨τ_w, rfl, hAnn⟩ := hr
+      exact .cyclicMutLoan rfl hAnn rfl
+    refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm hr hr' rfl hw hann
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u he
+      simp [Value.childAt] at he
+  case shrBorrow =>
+    intro Α Λ v v' ℓ P α₀ τ₀ α β τ τ' hv hv' hα hshared hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.shrBorrow ℓ P α₀ τ₀ α τ)
+        (.shrBorrow ℓ P α₀ τ₀ β τ') := .shrBorrow rfl rfl hα hshared
+    have ha := hm.root.annotations
+    simp only [Value.AnnotationsWf] at ha
+    have hc := hshared.toCompat hD ha.2
+    have hτ' := (BC.Compat.wellFormed_iff hD hc).mp ha.2
+    have hσ := Call.compat_subst (σ := Δ.layoutSubst) hD ha.2.arityOk hc
+    have hr' : ToLLBC D Δ (.shrBorrow ℓ P α₀ τ₀ β τ') w := by
+      rw [ToLLBC.cases_iff] at hr
+      obtain ⟨τ_w, rfl, hAnn⟩ := hr
+      exact .shrBorrow rfl (hσ.symm.trans hAnn) rfl
+    refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm hr hr' rfl
+    · simpa only [Value.toBC, BC.Value.WellFormed] using hτ'
+    · simpa only [Value.AnnotationsWf] using And.intro ha.1 hτ'
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k Q γ₀ υ₀ γ υ he
+      cases he
+      exact ⟨ha.1, (hm.root.layout.copyView rfl).2.trans hc⟩
+    · intro e u he
+      simp [Value.childAt] at he
+  case box =>
+    intro Α Λ v v' vi vi' hv hv' hsub ih hm w hr
+    subst v; subst v'
+    have hi := hm.read (.derefBox rfl rfl (.base rfl rfl))
+    have hparent : Subtype D Δ Γ Α Λ (.box vi) (.box vi') := .box rfl rfl hsub
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨wi, rfl, hri⟩ := hr
+    obtain ⟨wi', hr', hc, hm'⟩ := ih hi hri
+    have hrel : ToLLBC D Δ (.box vi') (.box wi') := .box rfl hr' rfl
+    refine ⟨.box wi', hrel, hc.box, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm (.box rfl hri rfl) hrel hc.box.layout
+    · simpa only [Value.toBC, BC.Value.WellFormed] using hm'.root.layout.bcWf
+    · simpa only [Value.AnnotationsWf] using hm'.root.annotations
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have he : u = vi' := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm'
+  case fakeMutLoan =>
+    intro Α Λ v v' vi vi' α β hv hv' hα hsub ih hm w hr
+    subst v; subst v'
+    have hi := hm.read (.fakeMutLoan rfl rfl (.base rfl rfl))
+    have hparent : Subtype D Δ Γ Α Λ (.fakeMutLoan α vi) (.fakeMutLoan β vi') :=
+      .fakeMutLoan rfl rfl hα hsub
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨w', hr', hc, hm'⟩ := ih hi hr
+    have hrel : ToLLBC D Δ (.fakeMutLoan β vi') w' := .fakeMutLoan rfl hr'
+    refine ⟨w', hrel, hc, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm (.fakeMutLoan rfl hr) hrel hc.layout
+    · simpa only [Value.toBC, BC.Value.WellFormed] using hm'.root.layout.bcWf
+    · simpa only [Value.AnnotationsWf] using hm'.root.annotations
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have he : u = vi' := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm'
+  case fakeMutLoanRight =>
+    intro Α Λ v v' vi vi' α hv hv' hsub ih hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ vi (.fakeMutLoan α vi') := .fakeMutLoanRight rfl rfl hsub
+    obtain ⟨w', hr', hc, hm'⟩ := ih hm hr
+    have hrel : ToLLBC D Δ (.fakeMutLoan α vi') w' := .fakeMutLoan rfl hr'
+    refine ⟨w', hrel, hc, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm hr hrel hc.layout
+    · simpa only [Value.toBC, BC.Value.WellFormed] using hm'.root.layout.bcWf
+    · simpa only [Value.AnnotationsWf] using hm'.root.annotations
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have he : u = vi' := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm'
+  case fakeMutLoanDeadLeft =>
+    intro Α Λ v v' vi α hv hdead hsub ih hm w hr
+    subst v
+    have hi := hm.read (.fakeMutLoan rfl rfl (.base rfl rfl))
+    rw [ToLLBC.cases_iff] at hr
+    exact ih hi hr
+  case shrLoan =>
+    intro Α Λ v v' vi vi' vis vis' ℓ α β hv hv' hα hhidden hsub ih hm w hr
+    subst v; subst v'
+    have hi := hm.read (.shrLoan rfl rfl (.base rfl rfl))
+    have hparent : Subtype D Δ Γ Α Λ (.shrLoan vis ℓ α vi) (.shrLoan vis' ℓ β vi') :=
+      .shrLoan rfl rfl hα hhidden hsub
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨wi, rfl, hri⟩ := hr
+    obtain ⟨wi', hr', hc, hm'⟩ := ih hi hri
+    have hrel : ToLLBC D Δ (.shrLoan vis' ℓ β vi') (.shrLoan ℓ wi') := .shrLoan rfl hr' rfl
+    refine ⟨.shrLoan ℓ wi', hrel, hc.shrLoan, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm (.shrLoan rfl hri rfl) hrel hc.shrLoan.layout
+    · cases vis' with
+      | false => simpa only [Value.toBC] using hm'.root.layout.bcWf
+      | true => simpa only [Value.toBC, BC.Value.WellFormed] using hm'.root.layout.bcWf
+    · simpa only [Value.AnnotationsWf] using hm'.root.annotations
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have he : u = vi' := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm'
+  case shrLoanDeadLeft =>
+    intro Α Λ v v' vi vis ℓ α hv hdead hsub ih hm w hr
+    subst v
+    have hi := hm.read (.shrLoan rfl rfl (.base rfl rfl))
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨wi, rfl, hri⟩ := hr
+    obtain ⟨w', hr', hc, hm'⟩ := ih hi hri
+    exact ⟨w', hr', hc.shrLoan.trans (ValueChange.shrLoan_remove D Λ ℓ w') (by intro k hk; exact hk), hm'⟩
+  case shrLoanRight =>
+    intro Α Λ v v' vi vi' vis ℓ α hv hv' hΛ hvfresh hhidden hsub ih hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ vi (.shrLoan vis ℓ α vi') :=
+      .shrLoanRight rfl rfl hΛ hvfresh hhidden hsub
+    have hwfresh : ℓ ∉ w.loans := by
+      simpa only [Value.loanSet, List.mem_toFinset, hr.loans_eq] using hvfresh
+    obtain ⟨wi', hr', hc, hm'⟩ := ih hm hr
+    have hrel : ToLLBC D Δ (.shrLoan vis ℓ α vi') (.shrLoan ℓ wi') := .shrLoan rfl hr' rfl
+    have hchange := (ValueChange.shrLoan_insert hΛ hwfresh).trans hc.shrLoan (by intro k hk; exact hk)
+    refine ⟨.shrLoan ℓ wi', hrel, hchange, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm hr hrel hchange.layout
+    · cases vis with
+      | false => simpa only [Value.toBC] using hm'.root.layout.bcWf
+      | true => simpa only [Value.toBC, BC.Value.WellFormed] using hm'.root.layout.bcWf
+    · simpa only [Value.AnnotationsWf] using hm'.root.annotations
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have he : u = vi' := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm'
+  case virtualMutLoanDeadLeft =>
+    intro Α Λ v v' vi α₀ α τ_f ts vl hv hdead hlen hfirst hlast hsubs htos ih hm w hr
+    subst v
+    have hi := hm.read (.virtualMutLoan rfl rfl (.base rfl rfl))
+    rw [ToLLBC.cases_iff] at hr
+    have hi₀ : vl[0].MemoryWf D Δ := hfirst ▸ hi
+    have hr₀ : ToLLBC D Δ vl[0] w := hfirst ▸ hr
+    obtain ⟨w', hr', hc, hm'⟩ :=
+      chain_transfer (D := D) (Δ := Δ) (Λ := Λ) hlen
+        (fun i h => fold_loans_contains (vl.take i) Λ)
+        (fun i hi {wi} hmi hri => ih i hi hmi hri) hi₀ hr₀
+    rw [hlast] at hr' hm'
+    exact ⟨w', hr', hc, hm'⟩
+  case mutBorrow =>
+    intro Α Λ v v' ℓ α₀ α β τ_p τ'_p vi vi' hv hv' hα hp hsub ih hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.mutBorrow ℓ α₀ α τ_p vi) (.mutBorrow ℓ α₀ β τ'_p vi') :=
+      .mutBorrow rfl rfl hα hp hsub
+    have hi := hm.read (.derefMutBorrow rfl rfl (.base rfl rfl))
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨wi, rfl, hri⟩ := hr
+    obtain ⟨wi', hr', hc, hm'⟩ := ih hi hri
+    have hbc := hm.root.layout.bcWf
+    simp only [Value.toBC, BC.Value.WellFormed] at hbc
+    have hpwf := (hp.wellFormed_compat hD).1.mpr hbc.2.1
+    have hpc := hp.toCompat hD hpwf
+    have hcurrent := BC.Compat.ofShape hi.root.layout.bcWf hm'.root.layout.bcWf hsub.toBC_shape
+    have hrel : ToLLBC D Δ (.mutBorrow ℓ α₀ β τ'_p vi') (.mutBorrow ℓ wi') := .mutBorrow rfl hr' rfl
+    refine ⟨.mutBorrow ℓ wi', hrel, hc.mutBorrow, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm (.mutBorrow rfl hri rfl) hrel hc.mutBorrow.layout
+    · simp only [Value.toBC, BC.Value.WellFormed]
+      exact ⟨hpc.trans (hbc.1.trans hcurrent), hpwf, hm'.root.layout.bcWf⟩
+    · simp only [Value.AnnotationsWf]
+      exact ⟨hpwf, hm'.root.annotations⟩
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have he : u = vi' := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm'
+  case cyclicMutBorrow =>
+    intro Α Λ v v' ℓ α β τ_p τ_c τ'_p τ'_c vi hv hv' hα hp hc hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.cyclicMutBorrow ℓ α τ_p τ_c vi)
+        (.cyclicMutBorrow ℓ β τ'_p τ'_c vi) := .cyclicMutBorrow rfl rfl hα hp hc
+    have hb : BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) :=
+      .mutBorrow rfl rfl hα hp hc
+    have hw₀ : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
+      simpa only [Value.toBC] using hm.root.layout.bcWf
+    have hw₁ := (hb.wellFormed_compat hD).1.mp hw₀
+    have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw₁
+    have hσ := Call.compat_subst (σ := Δ.layoutSubst) hD hw₀.arityOk (hb.toCompat hD hw₀)
+    have hr' : ToLLBC D Δ (.cyclicMutBorrow ℓ β τ'_p τ'_c vi) w := by
+      rw [ToLLBC.cases_iff] at hr
+      obtain ⟨τ_w, wi, rfl, hAnn, hri⟩ := hr
+      exact .cyclicMutBorrow rfl (hσ.symm.trans hAnn) hri rfl
+    have ha := hm.root.annotations
+    simp only [Value.AnnotationsWf] at ha
+    refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm hr hr' rfl
+    · simpa only [Value.toBC] using hw₁
+    · simp only [Value.AnnotationsWf]
+      exact ⟨hparts.2.1, hparts.2.2, ha.2.2⟩
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have he : u = vi := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm.read (.cyclicMutBorrow rfl rfl (.base rfl rfl))
+  case deadMutBorrow =>
+    intro Α Λ v v' α β τ_p τ'_p τ_c τ'_c ov hv hv' hα hp hc hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.deadMutBorrow α τ_p τ_c ov)
+        (.deadMutBorrow β τ'_p τ'_c ov) := .deadMutBorrow rfl rfl hα hp hc
+    have hb : BC.Subtype D Δ.toBC Γ ∅ (.mutBorrow α τ_p τ_c) (.mutBorrow β τ'_p τ'_c) :=
+      .mutBorrow rfl rfl hα hp hc
+    have hw₀ : (BC.Value.mutBorrow α τ_p τ_c).WellFormed D Δ.toBC := by
+      simpa only [Value.toBC] using hm.root.layout.bcWf
+    have hw₁ := (hb.wellFormed_compat hD).1.mp hw₀
+    have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw₁
+    have hσ := Call.compat_subst (σ := Δ.layoutSubst) hD hw₀.arityOk (hb.toCompat hD hw₀)
+    have hr' : ToLLBC D Δ (.deadMutBorrow β τ'_p τ'_c ov) w := by
+      cases ov with
+      | none =>
+          rw [ToLLBC.cases_iff] at hr
+          obtain ⟨τ_w, rfl, hAnn⟩ := hr
+          exact .deadMutBorrowNone rfl (hσ.symm.trans hAnn) rfl
+      | some vi =>
+          rw [ToLLBC.cases_iff] at hr
+          exact .deadMutBorrowSome rfl hr
+    have ha := hm.root.annotations
+    simp only [Value.AnnotationsWf] at ha
+    refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm hr hr' rfl
+    · simpa only [Value.toBC] using hw₁
+    · simp only [Value.AnnotationsWf]
+      exact ⟨hparts.2.1, hparts.2.2, ha.2.2⟩
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      cases ov with
+      | none => simp [Value.childAt] at hg
+      | some vi =>
+          have he : u = vi := by unfold Value.childAt at hg; grind
+          subst u
+          exact hm.read (.deadMutBorrow rfl rfl (.base rfl rfl))
+  case deadShrBorrow =>
+    intro Α Λ v v' α β τ τ' ov hv hv' hα hs hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.deadShrBorrow α τ ov) (.deadShrBorrow β τ' ov) :=
+      .deadShrBorrow rfl rfl hα hs
+    have ha := hm.root.annotations
+    simp only [Value.AnnotationsWf] at ha
+    have hc := hs.toCompat hD ha.1
+    have hw' := (BC.Compat.wellFormed_iff hD hc).mp ha.1
+    have hσ := Call.compat_subst (σ := Δ.layoutSubst) hD ha.1.arityOk hc
+    have hfull : BC.Compat D ((BC.Value.shrBorrow α τ).subst Δ.layoutSubst)
+        ((BC.Value.shrBorrow β τ').subst Δ.layoutSubst) := by
+      simp only [BC.Value.subst]
+      exact .shrBorrow rfl rfl hσ
+    have hr' : ToLLBC D Δ (.deadShrBorrow β τ' ov) w := by
+      cases ov with
+      | none =>
+          rw [ToLLBC.cases_iff] at hr
+          obtain ⟨τ_w, rfl, hAnn⟩ := hr
+          exact .deadShrBorrowNone rfl (hfull.symm.trans hAnn) rfl
+      | some vi =>
+          rw [ToLLBC.cases_iff] at hr
+          exact .deadShrBorrowSome rfl hr
+    refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm hr hr' rfl
+    · simpa only [Value.toBC, BC.Value.WellFormed] using hw'
+    · simp only [Value.AnnotationsWf]
+      exact ⟨hw', ha.2⟩
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      cases ov with
+      | none => simp [Value.childAt] at hg
+      | some vi =>
+          have he : u = vi := by unfold Value.childAt at hg; grind
+          subst u
+          exact hm.read (.deadShrBorrow rfl rfl (.base rfl rfl))
+  case botBotEmpty =>
+    intro Α Λ v v' τ τ' hv hv' hc hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.bot none τ) (.bot none τ') := .botBotEmpty rfl rfl hc
+    have ha := hm.root.annotations
+    simp only [Value.AnnotationsWf] at ha
+    have hw' := (BC.Compat.wellFormed_iff hD hc).mp ha.1
+    have hσ := Call.compat_subst (σ := Δ.layoutSubst) hD ha.1.arityOk hc
+    have hr' : ToLLBC D Δ (.bot none τ') w := by
+      rw [ToLLBC.cases_iff] at hr
+      obtain ⟨τ_w, rfl, hAnn⟩ := hr
+      exact .botNone rfl (hσ.symm.trans hAnn) rfl
+    refine ⟨w, hr', ValueChange.refl D Λ w, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm hr hr' rfl
+    · simpa only [Value.toBC, BC.Value.WellFormed] using hw'
+    · simp only [Value.AnnotationsWf]
+      exact ⟨hw', fun u he => by cases he⟩
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      simp [Value.childAt] at hg
+  case bot =>
+    intro Α Λ v v' vi vi' τ hv hv' hsub hforget htype ih hforgetIh hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ vi (.bot (some vi') τ) := .bot rfl rfl hsub hforget htype
+    obtain ⟨w', hr', hc, hm'⟩ := ih hm hr
+    have hτ := (BC.Compat.wellFormed_iff hD (compatType_bc htype)).mp hm'.root.layout.bcWf
+    have hrel : ToLLBC D Δ (.bot (some vi') τ) w' := .botSome rfl hr'
+    refine ⟨w', hrel, hc, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm hr hrel hc.layout
+    · simpa only [Value.toBC, BC.Value.WellFormed] using hτ
+    · simp only [Value.AnnotationsWf]
+      exact ⟨hτ, fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have he : u = vi' := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm'
+  case botBotValue =>
+    intro Α Λ v v' vi vi' τ τ' hv hv' hcomp hsub hforget htype ih hforgetIh hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.bot (some vi) τ) (.bot (some vi') τ') :=
+      .botBotValue rfl rfl hcomp hsub hforget htype
+    have hi := hm.read (.bot rfl rfl (.base rfl rfl))
+    have ha := hm.root.annotations
+    simp only [Value.AnnotationsWf] at ha
+    have hτ := (BC.Compat.wellFormed_iff hD hcomp).mp ha.1
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨w', hr', hc, hm'⟩ := ih hi hr
+    have hrel : ToLLBC D Δ (.bot (some vi') τ') w' := .botSome rfl hr'
+    refine ⟨w', hrel, hc, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm (.botSome rfl hr) hrel hc.layout
+    · simpa only [Value.toBC, BC.Value.WellFormed] using hτ
+    · simp only [Value.AnnotationsWf]
+      exact ⟨hτ, fun u he => Option.some.inj he ▸ hm'.root.annotations⟩
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have he : u = vi' := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm'
+  case mutBorrowDeadRight =>
+    intro Α Λ v v' α τ_p τ_c hv' hdead hforget hpc htype hforgetIh hm w hr
+    subst v'
+    have hparent : Subtype D Δ Γ Α Λ v (.deadMutBorrow α τ_p τ_c (some v)) :=
+      .mutBorrowDeadRight rfl hdead hforget hpc htype
+    have hfull := (BC.Compat.wellFormed_iff hD (compatType_bc htype)).mp hm.root.layout.bcWf
+    have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hfull
+    have hrel : ToLLBC D Δ (.deadMutBorrow α τ_p τ_c (some v)) w := .deadMutBorrowSome rfl hr
+    refine ⟨w, hrel, ValueChange.refl D Λ w, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm hr hrel rfl
+    · simpa only [Value.toBC] using hfull
+    · simp only [Value.AnnotationsWf]
+      exact ⟨hparts.2.1, hparts.2.2, fun u he => Option.some.inj he ▸ hm.root.annotations⟩
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have he : u = v := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm
+  case shrBorrowDeadRight =>
+    intro Α Λ v v' α τ hv' hdead hforget htype hforgetIh hm w hr
+    subst v'
+    have hparent : Subtype D Δ Γ Α Λ v (.deadShrBorrow α τ (some v)) :=
+      .shrBorrowDeadRight rfl hdead hforget htype
+    have hfull := (BC.Compat.wellFormed_iff hD (compatType_bc htype)).mp hm.root.layout.bcWf
+    have hτ : τ.WellFormed D Δ.toBC := by simpa only [BC.Value.WellFormed] using hfull
+    have hrel : ToLLBC D Δ (.deadShrBorrow α τ (some v)) w := .deadShrBorrowSome rfl hr
+    refine ⟨w, hrel, ValueChange.refl D Λ w, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm hr hrel rfl
+    · simpa only [Value.toBC] using hfull
+    · simp only [Value.AnnotationsWf]
+      exact ⟨hτ, fun u he => Option.some.inj he ▸ hm.root.annotations⟩
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have he : u = v := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm
+  case virtualMutLoan =>
+    intro Α Λ v v' vi vi' α₀ α β τ_f τ_v ts ts' hv hv' hα hprefix
+      hsub hseq hto hbase hforget ih hforgetIh hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.virtualMutLoan α₀ α vi τ_f ts)
+        (.virtualMutLoan α₀ β vi' τ_f ts') :=
+      .virtualMutLoan rfl rfl hα hprefix hsub hseq hto hbase hforget
+    have hi := hm.read (.virtualMutLoan rfl rfl (.base rfl rfl))
+    have ha := hm.root.annotations
+    simp only [Value.AnnotationsWf] at ha
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨w', hr', hc, hm'⟩ := ih hi hr
+    have hts := subtypeSequence.wellFormed hD hseq ha.2.1
+    have hlast := BC.Value.WellFormed.latestFuture ha.2.1 hts
+    have hrel : ToLLBC D Δ (.virtualMutLoan α₀ β vi' τ_f ts') w' := .virtualMutLoan rfl hr'
+    refine ⟨w', hrel, hc, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm (.virtualMutLoan rfl hr) hrel hc.layout
+    · simpa only [Value.toBC, BC.Value.WellFormed] using hlast
+    · simp only [Value.AnnotationsWf]
+      exact ⟨hm'.root.annotations, ha.2.1, hts⟩
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have he : u = vi' := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm'
+  case virtualMutLoanRight =>
+    intro Α Λ v v' vi vi' α τ_f τ_v ts hv hv' hlive hsub hforget hto hbase hseq
+      ih hforgetIh hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ vi (.virtualMutLoan α α vi' τ_f ts) :=
+      .virtualMutLoanRight rfl rfl hlive hsub hforget hto hbase hseq
+    obtain ⟨w', hr', hc, hm'⟩ := ih hm hr
+    have hwv : τ_v.WellFormed D Δ.toBC := by
+      simpa only [← hto.toBC_eq] using hm'.root.layout.bcWf
+    have hbaseWf := (hbase.wellFormed_compat hD).1.mp hwv
+    have hts := subtypeSequence.wellFormed hD hseq hbaseWf
+    have hlast := BC.Value.WellFormed.latestFuture hbaseWf hts
+    have hrel : ToLLBC D Δ (.virtualMutLoan α α vi' τ_f ts) w' := .virtualMutLoan rfl hr'
+    refine ⟨w', hrel, hc, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm hr hrel hc.layout
+    · simpa only [Value.toBC, BC.Value.WellFormed] using hlast
+    · simp only [Value.AnnotationsWf]
+      exact ⟨hm'.root.annotations, hbaseWf, hts⟩
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have he : u = vi' := by unfold Value.childAt at hg; grind
+      subst u
+      exact hm'
+  case tuple =>
+    intro Α Λ v v' vs vs' hv hv' hlen hsubs ih hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.tuple vs) (.tuple vs') := .tuple rfl rfl hlen hsubs
+    have hmems : ∀ u ∈ vs, u.MemoryWf D Δ := by
+      intro u hu
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+      exact hm.read (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
+    have hOld := hr
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨ws, rfl, hr⟩ := hr
+    obtain ⟨ws', hr', hc, hmems'⟩ :=
+      fields_transfer (Λ := Λ) .tuple hlen hr hmems (fun i hi {wi} hmi hri => ih i hi hmi hri)
+    have hrel : ToLLBC D Δ (.tuple vs') (.tuple ws') := by
+      rw [ToLLBC.cases_iff]
+      exact ⟨ws', rfl, hr'⟩
+    have hchange : ValueChange D Λ (.tuple ws) (.tuple ws') := by simpa only [Container.build] using hc
+    refine ⟨.tuple ws', hrel, hchange, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm hOld hrel hchange.layout
+    · simp only [Value.toBC, BC.Value.WellFormed, List.mem_map]
+      intro τ hτ
+      obtain ⟨u, hu, rfl⟩ := hτ
+      exact (hmems' u hu).root.layout.bcWf
+    · simp only [Value.AnnotationsWf]
+      exact fun u hu => (hmems' u hu).root.annotations
+    · intro T tag cons αs ts vs he
+      cases he
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have hu : u ∈ vs' := by unfold Value.childAt at hg; grind
+      exact hmems' u hu
+  case adt =>
+    intro Α Λ v v' T tag cons cons' αs αs' ts ts' vs vs'
+      hv hv' hheader hlen hsubs hfieldTypes hconsSome ih hm w hr
+    subst v; subst v'
+    have hparent : Subtype D Δ Γ Α Λ (.adt T tag cons αs ts vs) (.adt T tag cons' αs' ts' vs') :=
+      .adt rfl rfl hheader hlen hsubs hfieldTypes hconsSome
+    obtain ⟨n, htag, hctor₀⟩ := hm.root.ctor rfl
+    have hhead₀ := (BC.Value.WellFormed.cons_iff.mp hctor₀).1
+    have hhead₁ := (hheader.wellFormed_compat hD).1.mp hhead₀
+    have hheadComp := hheader.toCompat hD hhead₀
+    have hmems : ∀ u ∈ vs, u.MemoryWf D Δ := by
+      intro u hu
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+      exact hm.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
+    have hOld := hr
+    rw [ToLLBC.cases_iff] at hr
+    obtain ⟨ts_l, ws, rfl, hAnn, hvals⟩ := hr
+    have hAnn' := header_annotations hD hhead₀ hheadComp hAnn
+    obtain ⟨ws', hr', hc, hmems'⟩ :=
+      fields_transfer (Λ := Λ) (.adt T tag ts_l) hlen hvals hmems
+        (fun i hi {wi} hmi hri => ih i hi hmi hri)
+    have hfields : List.Forall₂ (BC.Compat D) (vs.map Value.toBC) (vs'.map Value.toBC) := by
+      apply List.forall₂_of_length_eq_of_get (by simpa only [List.length_map] using hlen)
+      intro i hi hi'
+      have hiv : i < vs.length := by simpa only [List.length_map] using hi
+      have hiv' : i < vs'.length := by simpa only [List.length_map] using hi'
+      have hcomp := BC.Compat.ofShape (hmems _ (List.getElem_mem hiv)).root.layout.bcWf
+        (hmems' _ (List.getElem_mem hiv')).root.layout.bcWf (hsubs i hiv).toBC_shape
+      simpa only [List.get_eq_getElem, List.getElem_map] using hcomp
+    have hctor₁ := cons_wf_transport hD hctor₀ hheadComp hfields
+    have hrel : ToLLBC D Δ (.adt T tag cons' αs' ts' vs') (.adt T tag ts_l ws') := by
+      rw [ToLLBC.cases_iff]
+      exact ⟨ts_l, ws', rfl, hAnn', hr'⟩
+    have hchange : ValueChange D Λ (.adt T tag ts_l ws) (.adt T tag ts_l ws') := by
+      simpa only [Container.build] using hc
+    refine ⟨.adt T tag ts_l ws', hrel, hchange, ?_⟩
+    apply Value.MemoryWf.of_subtype_layout hD hparent hm hOld hrel hchange.layout
+    · cases cons' with
+      | false => simpa only [Value.toBC] using hhead₁
+      | true => simpa only [htag, Value.toBC] using hctor₁
+    · simp only [Value.AnnotationsWf]
+      exact ⟨(BC.Value.WellFormed.adt_iff.mp hhead₁).2, fun u hu => (hmems' u hu).root.annotations⟩
+    · intro T' tag' cons'' αs'' ts'' vs'' he
+      cases he
+      exact ⟨n, htag, hctor₁⟩
+    · intro k P α₀ τ₀ α τ he
+      cases he
+    · intro e u hg
+      have hu : u ∈ vs' := by unfold Value.childAt at hg; grind
+      exact hmems' u hu
+  case lit => intros; trivial
+  case var => intros; trivial
+  case tuple => intros; trivial
+  case mutBorrow => intros; trivial
+  case deadMutBorrow => intros; trivial
+  case mutLoan => intros; trivial
+  case cyclicMutLoan => intros; trivial
+  case cyclicMutBorrow => intros; trivial
+  case virtualMutLoan => intros; trivial
+  case fakeMutLoan => intros; trivial
+  case shrLoan => intros; trivial
+  case shrBorrow => intros; trivial
+  case deadShrBorrow => intros; trivial
+  case box => intros; trivial
+  case bot => intros; trivial
+  case adt => intros; trivial
+
+theorem subtyped_sequence_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} {ts : List BC.Value}
+    (hD : D.WellFormed) (hs : subtypedValSequence D Δ Γ Α Λ v ts v')
+    (hm : v.MemoryWf D Δ) {w : LLBC.Value} (hr : ToLLBC D Δ v w) :
+    SubtypeResult D Δ Λ v' w := by
+  induction ts generalizing Λ v w with
+  | nil =>
+      change v = v' at hs
+      subst v'
+      exact ⟨w, hr, ValueChange.refl D Λ w, hm⟩
+  | cons τ ts ih =>
+      obtain ⟨vi, hsub, hto, hrest⟩ := hs
+      obtain ⟨wi, hri, hci, hmi⟩ := subtype_value hsub hD hm hr
+      obtain ⟨w', hr', hc', hm'⟩ := ih hrest hmi hri
+      exact ⟨w', hr', hci.trans hc' Finset.subset_union_left, hm'⟩
+
+def Covers (Λ : Finset LoanId) (Ω : LLBC.Env) : Prop :=
+  ∀ ℓ ∈ Ω.loans, ℓ ∈ Λ
+
+theorem EnvContext.allowed_of_cover {C : EnvContext} {Λ : Finset LoanId} {w : LLBC.Value}
+    (h : Covers Λ (C.plug w)) : C.Allowed Λ :=
+  fun ℓ hℓ => h ℓ ((C.mem_loans w ℓ).mpr (Or.inl hℓ))
+
+theorem EnvContext.cover_after {D : BC.DeclCtx} {Δ : TyVarCtx} {C : EnvContext}
+    {Λ : Finset LoanId} {v : Value} {w : LLBC.Value}
+    (h : C.Allowed Λ) (hr : ToLLBC D Δ v w) : Covers (Λ ∪ v.loanSet) (C.plug w) := by
+  intro ℓ hℓ
+  rcases (C.mem_loans w ℓ).mp hℓ with hC | hv
+  · exact Finset.mem_union_left _ (h ℓ hC)
+  · apply Finset.mem_union_right
+    simpa only [Value.loanSet, List.mem_toFinset, hr.loans_eq] using hv
+
+theorem envSubtypeAux_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω_r : Env} {Ω_l : LLBC.Env} (hr : EnvToLLBC D Δ Ω_r Ω_l) :
+    ∀ {Λ : Finset LoanId} {Ω'_r : Env}, ReorgMemory D Δ Ω_r →
+      EnvSubtypeAux D Δ Γ Λ Ω_r.elems Ω'_r.elems →
+      ∀ before : List LLBC.EnvElem, Covers Λ ⟨before ++ Ω_l.elems⟩ →
+      ∃ Ω'_l, EnvToLLBC D Δ Ω'_r Ω'_l ∧
+        LLBC.Reorg D ⟨before ++ Ω_l.elems⟩ ⟨before ++ Ω'_l.elems⟩ ∧ ReorgMemory D Δ Ω'_r := by
+  induction hr with
+  | empty hΩ hΛ =>
+      intro Λ Ω'_r hm hs before hc
+      subst hΩ; subst hΛ
+      obtain ⟨es⟩ := Ω'_r
+      cases es with
+      | nil => exact ⟨LLBC.Env.empty, .empty rfl rfl, .refl rfl, hm⟩
+      | cons e es => simp [EnvSubtypeAux] at hs
+  | @frame Ω_r Ω_tail Ω_l Ω_tail_l hΩ hΛ hr ih =>
+      intro Λ Ω'_r hm hs before hc
+      subst hΩ; subst hΛ
+      obtain ⟨es⟩ := Ω'_r
+      cases es with
+      | nil => simp [EnvSubtypeAux, Env.pushFrame] at hs
+      | cons e es =>
+          cases e with
+          | binding b v => simp [EnvSubtypeAux, Env.pushFrame] at hs
+          | frame =>
+              simp only [Env.pushFrame, EnvSubtypeAux] at hs
+              have hm₀ := hm.of_pushFrame
+              have hc₀ : Covers Λ ⟨(before ++ [LLBC.EnvElem.frame]) ++ Ω_tail_l.elems⟩ := by
+                simpa only [LLBC.Env.pushFrame, List.append_assoc, List.cons_append, List.nil_append] using hc
+              obtain ⟨Ω'_tail_l, hrel, heval, hmem⟩ :=
+                ih (Ω'_r := ⟨es⟩) hm₀ hs (before ++ [.frame]) hc₀
+              refine ⟨Ω'_tail_l.pushFrame, .frame rfl rfl hrel, ?_, hmem.pushFrame⟩
+              simpa only [LLBC.Env.pushFrame, List.append_assoc, List.cons_append, List.nil_append] using heval
+  | @binding Ω_r Ω_tail Ω_l Ω_tail_l b v w hΩ hΛ hv hr ih =>
+      intro Λ Ω'_r hm hs before hc
+      subst hΩ; subst hΛ
+      obtain ⟨es⟩ := Ω'_r
+      cases es with
+      | nil => simp [EnvSubtypeAux] at hs
+      | cons e es =>
+          cases e with
+          | frame => simp [EnvSubtypeAux] at hs
+          | binding b' v' =>
+              simp only [EnvSubtypeAux] at hs
+              obtain ⟨hb, hsub, hrest⟩ := hs
+              subst b'
+              have hmv := hm.binding (b := b) (v := v) (by simp [Env.bindings])
+              obtain ⟨w', hrel, hchange, hmem⟩ := subtype_value hsub hm.declsWf hmv hv
+              let C : EnvContext := ⟨before, b, .hole, Ω_tail_l.elems⟩
+              have hallowed : C.Allowed Λ := by
+                apply EnvContext.allowed_of_cover (w := w)
+                simpa only [C, EnvContext.plug, ValueContext.plug, LLBC.Env.cons] using hc
+              have hfirst := hchange.contextual C hallowed
+              have hcover : Covers (Λ ∪ v'.loanSet)
+                  ⟨(before ++ [LLBC.EnvElem.binding b w']) ++ Ω_tail_l.elems⟩ := by
+                simpa only [C, EnvContext.plug, ValueContext.plug, List.append_assoc,
+                  List.cons_append, List.nil_append] using C.cover_after hallowed hrel
+              obtain ⟨Ω'_tail_l, hrestRel, hrestEval, hrestMem⟩ :=
+                ih (Ω'_r := ⟨es⟩) hm.tail hrest (before ++ [.binding b w']) hcover
+              refine ⟨Ω'_tail_l.cons b w', .binding rfl rfl hrel hrestRel, ?_, hrestMem.cons b hmem⟩
+              have hfirst' : LLBC.Reorg D ⟨before ++ (Ω_tail_l.cons b w).elems⟩
+                  ⟨(before ++ [LLBC.EnvElem.binding b w']) ++ Ω_tail_l.elems⟩ := by
+                simpa only [C, EnvContext.plug, ValueContext.plug, LLBC.Env.cons,
+                  List.append_assoc, List.cons_append, List.nil_append] using hfirst
+              have hrest' : LLBC.Reorg D ⟨(before ++ [LLBC.EnvElem.binding b w']) ++ Ω_tail_l.elems⟩
+                  ⟨before ++ (Ω'_tail_l.cons b w').elems⟩ := by
+                simpa only [LLBC.Env.cons, List.append_assoc, List.cons_append, List.nil_append] using hrestEval
+              exact hfirst'.trans hrest'
+
+theorem envSubtype_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env}
+    (hm : ReorgMemory D Δ Ω_r) (hs : EnvSubtype D Δ Γ Ω_r Ω'_r)
+    (hr : EnvToLLBC D Δ Ω_r Ω_l) :
+    ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω'_r Ω'_l ∧ ReorgMemory D Δ Ω'_r := by
+  have hc : Covers Ω_r.loanSet Ω_l := by
+    intro ℓ hℓ
+    simpa only [Env.loanSet, List.mem_toFinset, hr.loans_eq] using hℓ
+  obtain ⟨Ω'_l, hrel, heval, hmem⟩ := envSubtypeAux_transfer hr hm hs [] hc
+  exact ⟨Ω'_l, heval, hrel, hmem⟩
+
+end BorrowCheck.LLBCA.SubtypingSimulation
+
+end

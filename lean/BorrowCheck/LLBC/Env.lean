@@ -1,84 +1,176 @@
 /-
-  BorrowCheck.LLBC.Defs — LLBC grammar definitions
-
-  Simplifications:
-  - No shared loans/borrows
-  - No ADTs / constructors
-  - No reserved borrows
-  - No symbolic values
+  LLBC values and environments.
+  See doc/Proofs/llbc.typ, Values and environments.
 -/
 module
 
-public import BorrowCheck.BC.Env
+public import BorrowCheck.BC.Rvalue
+public import BorrowCheck.DocGen.Attr
 
 @[expose] public section
 
 namespace BorrowCheck.LLBC
 
-/-- A unique loan identifier. -/
 structure LoanId where
   id : Nat
   deriving DecidableEq, Inhabited
 
-/-- Convert a digit character to its Unicode subscript equivalent. -/
 def digitToSubscript (c : Char) : Char :=
   match c with
   | '0' => '₀' | '1' => '₁' | '2' => '₂' | '3' => '₃' | '4' => '₄'
   | '5' => '₅' | '6' => '₆' | '7' => '₇' | '8' => '₈' | '9' => '₉'
   | c => c
 
-/-- Convert a natural number to Unicode subscript digits. -/
 def toSubscript (n : Nat) : String :=
   (toString n).map digitToSubscript
 
 instance : Repr LoanId where
-  reprPrec l _ := s!"ℓ{toSubscript l.id}"
+  reprPrec ℓ _ := s!"ℓ{toSubscript ℓ.id}"
 
 instance : ToString LoanId where
-  toString l := s!"ℓ{toSubscript l.id}"
+  toString ℓ := s!"ℓ{toSubscript ℓ.id}"
 
 abbrev Binder := BC.Binder
+abbrev Literal := BC.Literal.Val
+abbrev Projs := BC.Projs
 
-/-- LLBC values (concrete values, no lifetimes, loan ids instead).
-
-  Simplified grammar:
-  - `lit lv` — literal value
-  - `tuple vs` — (v₀, ..., vₙ)
-  - `mutLoan ℓ` — ML ℓ
-  - `mutBorrow ℓ v` — MB ℓ v
-  - `box v` — Box v
-  - `bot` — ⊥
--/
+/-- Stored BC types describe layout only. Shared borrows store the borrowed
+    value's layout; cyclic mutable borrows store the full borrow's layout. -/
 inductive Value where
-  | lit : BC.Literal.Val → Value
+  | lit : Literal → Value
   | tuple : List Value → Value
-  | mutLoan : LoanId → Value
+  | mutLoan : LoanId → BC.Value → Value
   | mutBorrow : LoanId → Value → Value
+  | cyclicMutLoan : LoanId → BC.Value → Value
+  | cyclicMutBorrow : LoanId → BC.Value → Value → Value
+  | shrLoan : LoanId → Value → Value
+  | shrBorrow : LoanId → Projs → BC.Value → Value
   | box : Value → Value
-  | bot : Value
+  | adt : String → Option Nat → List BC.Value → List Value → Value
+  | bot : BC.Value → Value
   deriving Inhabited
 
-/-- An LLBC binder: a binder with a BC type annotation. -/
-structure TypedBinder where
-  binder : Binder
-  ty : BC.Value
+mutual
+/-- All loan and borrow identifiers, including identifiers in nested values. -/
+def Value.loans : Value → List LoanId
+  | .lit _ | .bot _ => []
+  | .tuple vs | .adt _ _ _ vs => Values.loans vs
+  | .mutLoan ℓ _ | .cyclicMutLoan ℓ _ | .shrBorrow ℓ _ _ => [ℓ]
+  | .mutBorrow ℓ v | .cyclicMutBorrow ℓ _ v | .shrLoan ℓ v => ℓ :: v.loans
+  | .box v => v.loans
+
+def Values.loans : List Value → List LoanId
+  | [] => []
+  | v :: vs => v.loans ++ Values.loans vs
+end
+
+inductive EnvElem where
+  | binding : Binder → Value → EnvElem
+  | frame : EnvElem
   deriving Inhabited
 
-/-- An LLBC environment: a list of (typed binder, value) pairs. -/
 structure Env where
-  bindings : List (TypedBinder × Value)
+  elems : List EnvElem
   deriving Inhabited
 
-def Env.lookup (env : Env) (i : Nat) : Option Value :=
-  (env.bindings[i]?).map Prod.snd
+@[typst "bnil"]
+def Env.empty : Env := ⟨[]⟩
 
-def Env.update (env : Env) (i : Nat) (v : Value) : Env :=
-  match env.bindings[i]? with
-  | some (tb, _) => { bindings := env.bindings.set i (tb, v) }
-  | none => env
+@[typst "llbcCons" [true, true, true] false]
+def Env.cons (b : Binder) (v : Value) (Ω : Env) : Env :=
+  ⟨.binding b v :: Ω.elems⟩
 
-def Env.findIndex (env : Env) (x : String) : Option Nat :=
-  env.bindings.findIdx? (fun (tb, _) => tb.binder == .named x)
+@[typst "ebindings" [true] false]
+def Env.bindings (Ω : Env) : List (Binder × Value) :=
+  Ω.elems.filterMap fun e =>
+    match e with
+    | .binding b v => some (b, v)
+    | .frame => none
+
+@[typst "ecurframe" [true] false]
+def Env.curFrame (Ω : Env) : Env :=
+  ⟨Ω.elems.takeWhile (fun e => match e with | .frame => false | _ => true)⟩
+
+@[typst "eoutframes" [true] false]
+def Env.outFrames (Ω : Env) : Env :=
+  ⟨(Ω.elems.dropWhile (fun e => match e with | .frame => false | _ => true)).drop 1⟩
+
+/-- Positions count all elements, including frames. A frame has no value. -/
+@[typst "elookup" [true, true] false]
+def Env.lookup (Ω : Env) (i : Nat) : Option Value :=
+  (Ω.elems[i]?).bind fun e =>
+    match e with
+    | .binding _ v => some v
+    | .frame => none
+
+/-- Only a binding at the specified element position is updated. -/
+@[typst "eupdate" [true, true, true] false]
+def Env.update (Ω : Env) (i : Nat) (v : Value) : Env :=
+  match Ω.elems[i]? with
+  | some (.binding b _) => ⟨Ω.elems.set i (.binding b v)⟩
+  | _ => Ω
+
+@[typst "ecurfindpos" [true, true] false]
+def Env.findVarPos (Ω : Env) (x : String) : Option Nat :=
+  Ω.curFrame.elems.findIdx? fun e =>
+    match e with
+    | .binding b _ => b == .named x
+    | .frame => false
+
+def Env.lookupVar (Ω : Env) (x : String) : Option Value :=
+  (Ω.findVarPos x).bind Ω.lookup
+
+def Env.loans (Ω : Env) : List LoanId :=
+  Ω.bindings.flatMap fun (_, v) => v.loans
+
+@[typst "efresh" [true, true] false]
+def Env.FreshLoan (Ω : Env) (ℓ : LoanId) : Prop :=
+  ℓ ∉ Ω.loans
+
+@[typst "epushanon" [true, true] false]
+def Env.pushAnon (Ω : Env) (v : Value) : Env :=
+  Ω.cons .anon v
+
+@[typst "econsanon" [true, true] false]
+def Env.consAnon (v : Value) (Ω : Env) : Env :=
+  Ω.cons .anon v
+
+@[typst "llbcConsAnonList" [true, true] false]
+def Env.consAnonList : List Value → Env → Env
+  | [], Ω => Ω
+  | v :: vs, Ω => Env.consAnon v (Env.consAnonList vs Ω)
+
+@[typst "epushframe" [true] false]
+def Env.pushFrame (Ω : Env) : Env :=
+  ⟨.frame :: Ω.elems⟩
+
+@[typst "epushcallframe" [true, true] false]
+def Env.pushCallFrame (Ω_c Ω : Env) : Env :=
+  ⟨Ω_c.elems ++ .frame :: Ω.elems⟩
+
+def Env.popFrameElems : List EnvElem → List EnvElem
+  | [] => []
+  | .frame :: es => es
+  | .binding _ v :: es => .binding .anon v :: Env.popFrameElems es
+
+@[typst "epopframe" [true] false]
+def Env.popFrame (Ω : Env) : Env :=
+  ⟨Env.popFrameElems Ω.elems⟩
+
+attribute [typst "avlit" [true] false] Value.lit
+attribute [typst "ttuple" [true] false] Value.tuple
+attribute [typst "vml" [true, true]] Value.mutLoan
+attribute [typst "vmb" [true, false]] Value.mutBorrow
+attribute [typst "vcml" [true, true]] Value.cyclicMutLoan
+attribute [typst "vcmb" [true, true, false]] Value.cyclicMutBorrow
+attribute [typst "vsl" [true, false]] Value.shrLoan
+attribute [typst "vsb" [true, false, true]] Value.shrBorrow
+attribute [typst "vbox" [false]] Value.box
+attribute [typst "vadt" [true, true, true, true]] Value.adt
+attribute [typst "vbot" [true] false] Value.bot
+attribute [typst "ebinding" [true, true]] EnvElem.binding
+attribute [typst "eframe"] EnvElem.frame
+attribute [typst "llbcEnv" [true] false] Env.mk
 
 end BorrowCheck.LLBC
 

@@ -210,7 +210,14 @@
 #let vlftcomp(gamma, v, a, b) = $#box[#raw("lifetime_comp")$(#gamma, #v, #a, #b)$]$
 
 /// Type substitution: σ(τ)
-#let tsubst(sigma, t) = $#sigma \(#t\)$
+#let tsubst(sigma, ..args) = {
+  assert(args.pos().len() <= 1, message: "expected at most one substitution argument")
+  if args.pos().len() == 0 {
+    sigma
+  } else {
+    $#sigma \(#(args.pos().at(0))\)$
+  }
+}
 
 /// Field of a type declaration: T_d.field
 #let dfield(decl, name) = $#decl.#kw(name)$
@@ -567,7 +574,7 @@
 #let jrefine(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine" #omega2$
 #let jrefinestar(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine"^* #omega2$
 
-#let prawcyclicrepr(v, v2) = $#v arrow.r.double_"repr" #v2$
+#let prawcyclicrepr(dctx, v, v2) = $#dctx tack.r #v arrow.r.double_"repr" #v2$
 
 /// Internal checked judgements are not the reference's permissive rules.
 #let jcheckedrefine(dctx, delta, gamma, omega, omega2) = $#kw("checked") thin #jrefine(dctx, delta, gamma, omega, omega2)$
@@ -955,3 +962,38 @@
 /// is *valid* under Γ — i.e. empty or live: Γ ⊢ τ. Note this is validity, not
 /// liveness: the lifetimes of ended borrows and loans are ∅.
 #let jallvalid(g, t) = $#g tack.r #t$
+
+// LLBC notation, shared by the reference and generated rules.
+#let vml(l, t) = $#kw("ML") thin #l thin (#t)$
+#let vmb(l, v) = $#kw("MB") thin #l thin #v$
+#let vcml(l, t) = $#kw("CML") thin #l thin (#t)$
+#let vcmb(l, t, v) = $#kw("CMB") thin #l thin (#t) thin #v$
+#let vsl(l, v) = $#kw("SL") thin #l thin #v$
+#let vsb(l, p, t) = $#kw("SB") thin #l thin #p thin (#t)$
+#let vbox(v) = $#kw("Box") thin #v$
+#let vadt(t, n, ts, vs) = $#kw("Adt") thin #t thin #n thin #ts thin #vs$
+#let vbot(t) = $bot(#t)$
+
+#let llbcLayout(d, v) = $#kw("layout")_#d (#v)$
+#let llbcHasLayout(d, v, t) = $#llbcLayout(d, v) = #t$
+#let llbcCompatible(d, v, t) = jcompat(d, llbcLayout(d, v), t)
+#let llbcValuesCompatible(d, v, w) = jcompat(d, llbcLayout(d, v), llbcLayout(d, w))
+#let llbcTyVarSubst(delta) = $sigma_#delta$
+#let jtollbc(d, delta, v, w) = $#d, #delta tack.r #v ↝_"toLLBC" #w$
+#let llbcEnv(es) = $#es$
+#let llbcCons(b, v, o) = $(#b |-> #v) :: #o$
+#let llbcConsAnonList(vs, o) = $#kw("consAnonList") (#vs, #o)$
+#let llbcPathPrefix(p, q) = $#p prec.eq #q$
+#let llbcDisjoint(p, q) = $#kw("disjoint") (#p, #q)$
+#let llbcPlaceVal(o, pi, v, p, k, w, pi2) = $#o, #pi tack.r #v [#p] =>^#k #w, #pi2$
+#let llbcNoSharedBorrow(o, l) = $#kw("no_shared_borrow_for") (#o, #l)$
+#let llbcCopy(d, v, w) = $#d tack.r #kw("copy") (#v) = #w$
+#let llbcMoveable(o, v) = $#o tack.r #kw("moveable") (#v)$
+#let llbcReorg(d, o, o2) = $#d tack.r #o arrow.r.triple #o2$
+#let llbcEval(d, o, e, v, o2) = $#d, #o tack.r #e arrow.b.double #v, #o2$
+#let llbcEvalOps(d, o, ops, vs, o2) = $#d, #o tack.r #ops arrow.b.double_"ops" #vs, #o2$
+#let llbcState(r, o) = $(#r, #o)$
+#let llbcEvalStmt(d, o, n, s, out) = $#d, #o tack.r_(#n) #s arrow.b.double #out$
+#let llbcCallSubst(fd, ls, ts) = $sigma_(#fd, #ls, #ts)$
+#let llbcCallInit(d, o, f, ls, ts, ops, body, oe) = $#d, #o tack.r #kw("init") (#f chevron.l #ls, #ts chevron.r (#ops)) = #body, #oe$
+#let llbcSimInv(d, delta, g, o) = $#kw("SimInv") (#d, #delta, #g, #o)$

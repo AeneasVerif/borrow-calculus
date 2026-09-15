@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.Fresh
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Entry.InputTyping
 public import BorrowCheck.LLBCA.Proofs.Reorganization
 
 @[expose] public section
@@ -25,7 +25,7 @@ theorem borrowChecks_abort {D : BC.DeclCtx} {f_d : BC.FunDecl} {b : BC.Block}
   · ext o
     simp
 
-/-- Execute any actual held operand chain before an immediately aborting body.
+/-- Execute a typed actual held operand chain before an immediately aborting body.
     Freshness is against the bare residual caller; arguments enter envCall once. -/
 theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
@@ -39,6 +39,8 @@ theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
         op (υs k)
         (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1))))
+    (htypes : ∀ k < ops.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
+      HasType D Δ Γ ∅ (υs k) (τ.substFunDecl f_d αs τs))
     (hbody : f_d.body = .abort :: b) :
     EvalStmt D Δ Γ Ω (n + 1) (.call p f αs τs ops) .abort := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
@@ -48,15 +50,17 @@ theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c)
     (Ω_e := Ω_c.pushCallFrame (Ωs ops.length))
     rfl rfl hdecl hlenα hlenτ rfl hlenops hσlft hσty hstart hsteps
-    hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
-  refine .seqExit (b_tail := BC.Block.subst σ b) ?_
-    Relation.ReflTransGen.refl (.abort rfl rfl) ?_
-  · rw [hbody]
-    rfl
-  · simp [Outcome.isUnit]
+    ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
+  · intro k hk x τ hget
+    exact input_hasType_subst hwf hσlft hσty hget (htypes k hk x τ hget)
+  · refine .seqExit (b_tail := BC.Block.subst σ b) ?_
+      Relation.ReflTransGen.refl (.abort rfl rfl) ?_
+    · rw [hbody]
+      rfl
+    · simp [Outcome.isUnit]
 
-/-- Literal operands form a real bare evaluation chain: evaluating one neither
-    removes a loan nor needs a previously held argument. -/
+/-- Typed literal operands form a real bare evaluation chain: evaluating one
+    neither removes a loan nor needs a previously held argument. -/
 theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
@@ -66,6 +70,9 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hlenτ : τs.length = f_d.typeVars.length)
     (hlenops : ops.length = f_d.inputs.length)
     (hliterals : ∀ op ∈ ops, ∃ lv, op = .lit lv)
+    (htypes : ∀ k < ops.length, ∀ lv x τ, ops[k]? = some (.lit lv) →
+      f_d.inputs[k]? = some (x, τ) →
+      HasType D Δ Γ ∅ (.lit lv) (τ.substFunDecl f_d αs τs))
     (hbody : f_d.body = .abort :: b) :
     EvalStmt D Δ Γ Ω (n + 1) (.call p f αs τs ops) .abort := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
@@ -78,10 +85,17 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   refine .callBodyStop (m := ops.length) (Ωs := fun _ => Ω) (υs := υs)
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c) (Ω_e := Ω_c.pushCallFrame Ω)
     rfl rfl hdecl hlenα hlenτ rfl hlenops hσlft hσty rfl ?_
-    hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
+    ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
   · intro k hk op hget
     obtain ⟨lv, rfl⟩ := hliterals op (List.mem_of_getElem? hget)
     exact .lit rfl (by simp [υs, hget]) rfl
+  · intro k hk x τ hget
+    obtain ⟨lv, hlv⟩ := hliterals ops[k]
+      (List.mem_of_getElem? (List.getElem?_eq_getElem hk))
+    have hop : ops[k]? = some (.lit lv) := by
+      rw [List.getElem?_eq_getElem hk, hlv]
+    simpa [υs, hop] using
+      input_hasType_subst hwf hσlft hσty hget (htypes k hk lv x τ hop hget)
   · refine .seqExit (b_tail := BC.Block.subst σ b) ?_
       Relation.ReflTransGen.refl (.abort rfl rfl) ?_
     · rw [hbody]
@@ -100,9 +114,9 @@ theorem abort_no_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hinputs : f_d.inputs = []) (hbody : f_d.body = .abort :: b) :
     EvalStmt D Δ Γ Ω (n + 1) (.call p f αs τs []) .abort := by
   exact abort_literal_arguments n hdecl hwf hlenα hlenτ (by simp [hinputs])
-    (by simp) hbody
+    (by simp) (by simp) hbody
 
-/-- One arbitrary operand needs no held-prefix erasure. The fresh substitution
+/-- One typed operand needs no held-prefix erasure. The fresh substitution
     is chosen against its actual post-operand caller environment. -/
 theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω_m : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
@@ -112,7 +126,9 @@ theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
     (hinputs : 1 = f_d.inputs.length) (hbody : f_d.body = .abort :: b)
-    (heval : EvalOp D Δ Γ Ω op v Ω_m) :
+    (heval : EvalOp D Δ Γ Ω op v Ω_m)
+    (htypes : ∀ x τ, f_d.inputs[0]? = some (x, τ) →
+      HasType D Δ Γ ∅ v (τ.substFunDecl f_d αs τs)) :
     EvalStmt D Δ Γ Ω (n + 1) (.call p f αs τs [op]) .abort := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
     exists_freshSubst f_d Γ αs τs Ω_m hwf.1 hwf.2.1 hlenα hlenτ
@@ -121,12 +137,16 @@ theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (υs := fun _ => v) (σ := σ) (Γ₁ := Γ.freeze)
     (Ω_c := Ω_c) (Ω_e := Ω_c.pushCallFrame Ω_m)
     rfl rfl hdecl hlenα hlenτ rfl hinputs hσlft hσty rfl ?_
-    hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
+    ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
   · intro k hk op_k hget
     have hk0 : k = 0 := by omega
     subst k
     cases hget
     exact heval
+  · intro k hk x τ hget
+    have hk0 : k = 0 := by omega
+    subst k
+    exact input_hasType_subst hwf hσlft hσty hget (htypes x τ hget)
   · refine .seqExit (b_tail := BC.Block.subst σ b) ?_
       Relation.ReflTransGen.refl (.abort rfl rfl) ?_
     · rw [hbody]

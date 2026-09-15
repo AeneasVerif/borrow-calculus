@@ -145,13 +145,11 @@ def delabEnv : Delab := do
   `(⟪$[$entries],*⟫)
 
 /-- Format a place projection. -/
-def projFmt : BC.Proj → String
-  | .deref => "*"
-  | .field i => s!".{i}"
+def projFmt : BC.Proj → String := LLBC.projFmt
 
 /-- Format a list of place projections. -/
 def projsFmt (P : Projs) : String :=
-  "[" ++ String.intercalate ", " (P.map projFmt) ++ "]"
+  LLBC.projsFmt P
 
 /-- Is this value an atom (no parens needed when used as argument)? -/
 def Value.isAtom : Value → Bool

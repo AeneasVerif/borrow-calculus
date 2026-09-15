@@ -2,29 +2,21 @@
 
 #let llbca = $"LLBC"^alpha$
 
-#let vml(l, t) = $#kw("ML") thin #l thin (#t)$
-#let vmb(l, v) = $#kw("MB") thin #l thin #v$
-#let vcml(l, t) = $#kw("CML") thin #l thin (#t)$
-#let vcmb(l, t, v) = $#kw("CMB") thin #l thin (#t) thin #v$
-#let vsl(l, v) = $#kw("SL") thin #l thin #v$
-#let vsb(l, p, t) = $#kw("SB") thin #l thin #p thin (#t)$
-#let vbox(v) = $#kw("Box") thin #v$
-#let vadt(t, n, ts, vs) = $#kw("Adt") thin #t thin #n thin #ts thin #vs$
-#let vbot(t) = $bot(#t)$
-#let layout(v) = $#kw("layout")_cal(D)(#v)$
-#let toLLBC(v) = $#kw("toLLBC")_Delta (#v)$
+#let layout(v) = llbcLayout($cal(D)$, v)
+#let toLLBC(v, w) = jtollbc($cal(D)$, $Delta$, v, w)
 #let inst(t) = $sigma_Delta (#t)$
 #let erased-args(t) = $(#ov($#lerased$))_(#dfield(t, "lifetimes").#kw("length"))$
-#let jvplace(o, pi, v, p, k, w, pi2) = $#o, #pi tack.r #v [#p] =>^#k #w, #pi2$
-#let jvcopy(v, w) = $tack.r #kw("copy") (#v) = #w$
-#let jvmove(o, v) = $#o tack.r #kw("moveable") (#v)$
-#let jvreorg(o, o2) = $cal(D) tack.r #o arrow.r.triple #o2$
-#let jveval(o, e, v, o2) = $cal(D), #o tack.r #e arrow.b.double #v, #o2$
-#let jvops(o, ops, vs, o2) = $cal(D), #o tack.r #ops arrow.b.double_"ops" #vs, #o2$
-#let jvstmt(o, n, s, out) = $cal(D), #o tack.r_#n #s arrow.b.double #out$
-#let jvblock(o, n, b, out) = $cal(D), #o tack.r_#n #b arrow.b.double #out$
-#let vstate(r, o) = $(#r, #o)$
-#let jcallinit(o, f, ls, ts, ops, body, oe) = $cal(D), #o tack.r #kw("init") (#f chevron.l #ls, #ts chevron.r (#ops)) = #body, #oe$
+#let jvplace = llbcPlaceVal
+#let jvcopy(v, w) = llbcCopy($cal(D)$, v, w)
+#let pnosharedborrow = llbcNoSharedBorrow
+#let jvmove = llbcMoveable
+#let jvreorg(o, o2) = llbcReorg($cal(D)$, o, o2)
+#let jveval(o, e, v, o2) = llbcEval($cal(D)$, o, e, v, o2)
+#let jvops(o, ops, vs, o2) = llbcEvalOps($cal(D)$, o, ops, vs, o2)
+#let jvstmt(o, n, s, out) = llbcEvalStmt($cal(D)$, o, n, s, out)
+#let jvblock = jvstmt
+#let vstate = llbcState
+#let jcallinit(o, f, ls, ts, ops, body, oe) = llbcCallInit($cal(D)$, o, f, ls, ts, ops, body, oe)
 
 = Values and environments
 
@@ -102,55 +94,158 @@ Layout comparisons use BC's `Compatibility` judgement $cal(D) tack.r tau ~ tau'$
 
 = Conversion from #llbca to LLBC
 
-We define the function $#toLLBC($v$)$.
+The relation $#toLLBC($v$, $w$)$ preserves concrete data while allowing any
+compatible layout annotations in $w$.
+It is defined on the reservation-free fragment; RL and RB are excluded.
 The function $sigma_Delta$ substitutes $Delta[a]$ for each type variable $a$
 in the type annotation while leaving lifetimes unchanged.
+Type variables outside the domain of $Delta$ are left unchanged.
+For simulation, $sigma_Delta$ instantiates free type variables in the shared
+statement or block before LLBC evaluation; this is ordinary substitution, not
+a conversion of program syntax by `toLLBC`.
 
-$
-  #toLLBC($v_"lit"$) &:= v_"lit" \
-  #toLLBC($#avvar($a$, $v$)$) &:= #toLLBC($v$) \
-  #toLLBC($(#ov($v$))$) &:= (#ov($#toLLBC($v$)$)) \
-  #toLLBC($#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
-    &:= #vml($ell$, $#inst($tau_f$)$) \
-  #toLLBC($#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
-    &:= #vmb($ell$, $(#toLLBC($v_c$))$) \
-  #toLLBC($#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)
-    &:= #vcml($ell$, $#inst($tau_f$)$) \
-  #toLLBC($#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)
-    &:= #vcmb($ell$, $#inst($#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
-      $(#toLLBC($v_c$))$) \
-  #toLLBC($#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$)
-    &:= #vsl($ell$, $(#toLLBC($v$))$) \
-  #toLLBC($#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)
-    &:= #vsb($ell$, $P$, $#inst($tau$)$) \
-  #toLLBC($#avbox($v$)$) &:= #vbox($(#toLLBC($v$))$) \
-  #toLLBC($#avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$,
-      $#ov($tau$)$, $#ov($v$)$)$)
-    &:= #vadt($Tau$, $n^?$, $(#ov($#inst($tau$)$))$, $(#ov($#toLLBC($v$)$))$) \
-  #toLLBC($#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
-    &:= #toLLBC($v$) \
-  #toLLBC($#avfml($alpha^?$, $v$)$) &:= #toLLBC($v$) \
-  #toLLBC($#avdmb($alpha^?$, $tau_p$, $tau_c$, $#psome($v$)$)$)
-    &:= #toLLBC($v$) \
-  #toLLBC($#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$)$)
-    &:= #vbot($#inst($#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$) \
-  #toLLBC($#avdsb($alpha^?$, $tau$, $#psome($v$)$)$)
-    &:= #toLLBC($v$) \
-  #toLLBC($#avdsb($alpha^?$, $tau$, $#pnone$)$)
-    &:= #vbot($#inst($#tshrb($alpha^?$, $tau$)$)$) \
-  #toLLBC($#avbot($#psome($v$)$, $tau$)$) &:= #toLLBC($v$) \
-  #toLLBC($#avbot($#pnone$, $tau$)$) &:= #vbot($#inst($tau$)$)
-$
+#figure(
+  grid(
+    columns: 1,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [ToLLBC-Literal],
+      $$,
+      $#toLLBC($v_"lit"$, $v_"lit"$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-Var],
+      $#toLLBC($v$, $w$)$,
+      $#toLLBC($#avvar($a$, $v$)$, $w$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-Tuple],
+      $#ov($v$).#kw("length") = #ov($w$).#kw("length")$,
+      $forall i. quad #toLLBC($v_i$, $w_i$)$,
+      $#toLLBC($(#ov($v$))$, $(#ov($w$))$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-MutableLoan],
+      $#jcompat($cal(D)$, $#inst($tau_f$)$, $tau$)$,
+      $#toLLBC($#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$,
+        $#vml($ell$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-MutableBorrow],
+      $#toLLBC($v_c$, $w_c$)$,
+      $#toLLBC($#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$,
+        $#vmb($ell$, $w_c$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-DeadMutableBorrow-None],
+      $#jcompat($cal(D)$, $#inst($#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$, $tau$)$,
+      $#toLLBC($#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$)$, $#vbot($tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-DeadMutableBorrow-Some],
+      $#toLLBC($v$, $w$)$,
+      $#toLLBC($#avdmb($alpha^?$, $tau_p$, $tau_c$, $#psome($v$)$)$, $w$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-CyclicMutableLoan],
+      $#jcompat($cal(D)$, $#inst($tau_f$)$, $tau$)$,
+      $#toLLBC($#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$,
+        $#vcml($ell$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-CyclicMutableBorrow],
+      $#jcompat($cal(D)$, $#inst($#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$, $tau$)
+        quad #toLLBC($v_c$, $w_c$)$,
+      $#toLLBC($#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$,
+        $#vcmb($ell$, $tau$, $w_c$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-VirtualMutableLoan],
+      $#toLLBC($v$, $w$)$,
+      $#toLLBC($#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$, $w$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-FakeMutableLoan],
+      $#toLLBC($v$, $w$)$,
+      $#toLLBC($#avfml($alpha^?$, $v$)$, $w$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-SharedLoan],
+      $#toLLBC($v$, $w$)$,
+      $#toLLBC($#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$, $#vsl($ell$, $w$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-SharedBorrow],
+      $#jcompat($cal(D)$, $#inst($tau$)$, $tau'$)$,
+      $#toLLBC($#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$,
+        $#vsb($ell$, $P$, $tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-DeadSharedBorrow-None],
+      $#jcompat($cal(D)$, $#inst($#tshrb($alpha^?$, $tau$)$)$, $tau'$)$,
+      $#toLLBC($#avdsb($alpha^?$, $tau$, $#pnone$)$, $#vbot($tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-DeadSharedBorrow-Some],
+      $#toLLBC($v$, $w$)$,
+      $#toLLBC($#avdsb($alpha^?$, $tau$, $#psome($v$)$)$, $w$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-Box],
+      $#toLLBC($v$, $w$)$,
+      $#toLLBC($#avbox($v$)$, $#vbox($w$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-Adt],
+      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")
+        quad #ov($v$).#kw("length") = #ov($w$).#kw("length")$,
+      $forall j. quad #jcompat($cal(D)$, $#inst($tau_j$)$, $tau'_j$)
+        quad forall k. quad #toLLBC($v_k$, $w_k$)$,
+      $#toLLBC($#avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$,
+        $#ov($tau$)$, $#ov($v$)$)$,
+        $#vadt($Tau$, $n^?$, $#ov($tau'$)$, $#ov($w$)$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-Bottom-None],
+      $#jcompat($cal(D)$, $#inst($tau$)$, $tau'$)$,
+      $#toLLBC($#avbot($#pnone$, $tau$)$, $#vbot($tau'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-Bottom-Some],
+      $#toLLBC($v$, $w$)$,
+      $#toLLBC($#avbot($#psome($v$)$, $tau$)$, $w$)$,
+    ) $,
+  ),
+  caption: [Conversion from #llbca values to LLBC],
+)
 
 #v(1em)
-We lift $#toLLBC$ to environments pointwise:
+We lift the relation to environments pointwise:
 
-$
-  #toLLBC($[]$) &:= [] \
-  #toLLBC($((b |-> v) :: Omega)$)
-    &:= (b |-> #toLLBC($v$)) :: #toLLBC($Omega$) \
-  #toLLBC($(#eframe :: Omega)$) &:= #eframe :: #toLLBC($Omega$)
-$
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [ToLLBC-Env-Empty],
+      $$,
+      $#toLLBC($[]$, $[]$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-Env-Frame],
+      $#toLLBC($Omega_r$, $Omega_l$)$,
+      $#toLLBC($(#eframe :: Omega_r)$, $(#eframe :: Omega_l)$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [ToLLBC-Env-Binding],
+      $#toLLBC($v$, $w$) quad #toLLBC($Omega_r$, $Omega_l$)$,
+      $#toLLBC($((b |-> v) :: Omega_r)$, $((b |-> w) :: Omega_l)$)$,
+    ) $),
+  ),
+  caption: [Conversion from #llbca environments to LLBC],
+)
 
 = Path access (read/write)
 
@@ -354,8 +449,8 @@ matching CMB; a CMB itself is an ended borrow and cannot be dereferenced.
     ) $,
     $ #nrule(
       name: [Copy-SharedBorrow],
-      $$,
-      $#jvcopy($#vsb($ell$, $P$, $tau$)$, $#vsb($ell$, $P$, $tau$)$)$,
+      $#jcompat($cal(D)$, $tau$, $tau'$)$,
+      $#jvcopy($#vsb($ell$, $P$, $tau$)$, $#vsb($ell$, $P$, $tau'$)$)$,
     ) $,
     $ #nrule(
       name: [Copy-Tuple],
@@ -371,7 +466,13 @@ matching CMB; a CMB itself is an ended borrow and cannot be dereferenced.
   caption: [LLBC copy rules],
 )
 
-Loans can not be moved unless they are behind a box or a borrow.
+Mutable loans can not be moved unless they are behind a box or a borrow.
+A shared loan can also be moved when it has no corresponding shared borrows:
+$
+  #pnosharedborrow($Omega$, $ell$) :=
+    forall pi thin P thin tau, thin
+      not (#jread($Omega$, $pi$, $#vsb($ell$, $P$, $tau$)$))
+$
 For CML we check whether the value in the corresponding CMB is moveable (note that
 we replace the current CML with $bot$ before checking the CMB to avoid cycles).
 
@@ -422,6 +523,12 @@ we replace the current CML with $bot$ before checking the CMB to avoid cycles).
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
+      name: [Moveable-SharedLoan],
+      $#pnosharedborrow($Omega$, $ell$) quad #jvmove($Omega$, $v$)$,
+      $#jvmove($Omega$, $#vsl($ell$, $v$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
       name: [Moveable-CyclicMutableLoan],
       $#jread($Omega$, $pi_l$, $#vcml($ell$, $tau$)$)
         quad #jwrite($Omega$, $pi_l$, $#vbot($tau$)$, $Omega'$)$,
@@ -457,7 +564,8 @@ results in anonymous bindings.
       name: [Op-Move],
       $#jplace($Omega$, $p$, $#kmut$, $v$, $pi$)
         quad #jvmove($Omega$, $v$)$,
-      $#jwrite($Omega$, $pi$, $#vbot($#layout($v$)$)$, $Omega'$)$,
+      $#jcompat($cal(D)$, $#layout($v$)$, $tau_"bot"$)
+        quad #jwrite($Omega$, $pi$, $#vbot($tau_"bot"$)$, $Omega'$)$,
       $#jveval($Omega$, $#emove($p$)$, $v$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -503,15 +611,17 @@ Operands are also rvalues.
     $ #nrule(
       name: [Rv-MutableBorrow],
       $#jplace($Omega$, $p$, $#kmut$, $v$, $pi$) quad ell in.not Omega$,
-      $#jwrite($Omega$, $pi$, $#vml($ell$, $#layout($v$)$)$, $Omega'$)$,
+      $#jcompat($cal(D)$, $#layout($v$)$, $tau$)
+        quad #jwrite($Omega$, $pi$, $#vml($ell$, $tau$)$, $Omega'$)$,
       $#jveval($Omega$, $#embrw($p$)$, $#vmb($ell$, $v$)$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
       $#jplace($Omega$, $p$, $#knoshrderef$, $v$, $pi$) quad ell in.not Omega$,
+      $#jcompat($cal(D)$, $#layout($v$)$, $tau$)$,
       $#jwrite($Omega$, $pi$, $#vsl($ell$, $v$)$, $Omega'$)$,
       $#jveval($Omega$, $#ebrw($p$)$,
-        $#vsb($ell$, $#pempty$, $#layout($v$)$)$, $Omega'$)$,
+        $#vsb($ell$, $#pempty$, $tau$)$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Rv-SharedBorrow-Borrow],
@@ -519,16 +629,18 @@ Operands are also rvalues.
         quad #jread($Omega$, $pi_l$, $#vsl($ell$, $v_l$)$)$,
       $#jvplace($Omega$, $pi_l pconcat [ploan]$, $v_l$,
         $P_b pconcat P$, $#kimmut$, $v$, $pi$)$,
+      $#jcompat($cal(D)$, $#layout($v$)$, $tau$)$,
       $#jveval($Omega$, $#ebrw($(p pconcat (* :: P))$)$,
-        $#vsb($ell$, $(P_b pconcat P)$, $#layout($v$)$)$,
+        $#vsb($ell$, $(P_b pconcat P)$, $tau$)$,
         $Omega$)$,
     ) $,
     $ #nrule(
       name: [Rv-SharedBorrow-Loan],
       $#jplace($Omega$, $p$, $#knoshrderef$, $#vsl($ell$, $v_l$)$, $pi_l$)$,
       $#jvplace($Omega$, $pi_l pconcat [ploan]$, $v_l$, $P$, $#kimmut$, $v$, $pi$)$,
+      $#jcompat($cal(D)$, $#layout($v$)$, $tau$)$,
       $#jveval($Omega$, $#ebrw($(p pconcat P)$)$,
-        $#vsb($ell$, $P$, $#layout($v$)$)$, $Omega$)$,
+        $#vsb($ell$, $P$, $tau$)$, $Omega$)$,
     ) $,
     $ #nrule(
       name: [Rv-BoolNeg],
@@ -560,7 +672,8 @@ prefix of $Pi'$. Paths are disjoint when neither is a prefix of the other.
 
 #figure(
   grid(
-    columns: 1,
+    columns: 2,
+    column-gutter: 1em,
     row-gutter: 1.5em,
     $ #nrule(
       name: [Reorg-Refl],
@@ -569,21 +682,30 @@ prefix of $Pi'$. Paths are disjoint when neither is a prefix of the other.
     ) $,
     $ #nrule(
       name: [Reorg-Trans],
-      $#jvreorg($Omega$, $Omega_1$) quad #jvreorg($Omega_1$, $Omega'$)$,
+      $#jvreorg($Omega$, $Omega_1$)$,
+      $#jvreorg($Omega_1$, $Omega'$)$,
       $#jvreorg($Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Reorg-SharedBorrow],
-      $#jread($Omega$, $pi$, $#vsb($ell$, $P$, $tau$)$)
-        quad #jwrite($Omega$, $pi$, $#vbot($#tshrb($#lerased$, $tau$)$)$, $Omega'$)$,
+      $#jread($Omega$, $pi$, $#vsb($ell$, $P$, $tau$)$)$,
+      $#jwrite($Omega$, $pi$, $#vbot($#tshrb($#lerased$, $tau$)$)$, $Omega'$)$,
       $#jvreorg($Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Reorg-SharedLoan],
-      $#jread($Omega$, $pi$, $#vsl($ell$, $v$)$)
-        quad #jwrite($Omega$, $pi$, $v$, $Omega'$)$,
+      $#jread($Omega$, $pi$, $#vsl($ell$, $v$)$)$,
+      $#jwrite($Omega$, $pi$, $v$, $Omega'$)$,
       $#jvreorg($Omega$, $Omega'$)$,
     ) $,
+    $ #nrule(
+      name: [Reorg-SharedLoan-Fresh],
+      $#jread($Omega$, $pi$, $v$) quad ell in.not Omega$,
+      $#jwrite($Omega$, $pi$, $#vsl($ell$, $v$)$, $Omega'$)$,
+      $#jvreorg($Omega$, $Omega'$)$,
+    ) $,
+    [],
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-MutableBorrow],
       $#jread($Omega$, $pi_b$, $#vmb($ell$, $v$)$)
@@ -592,7 +714,8 @@ prefix of $Pi'$. Paths are disjoint when neither is a prefix of the other.
       $#jwrite($Omega$, $pi_b$, $#vbot($#layout($#vmb($ell$, $v$)$)$)$, $Omega_1$)
         quad #jwrite($Omega_1$, $pi_l$, $v$, $Omega'$)$,
       $#jvreorg($Omega$, $Omega'$)$,
-    ) $,
+    ) $),
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-MutableBorrow-Cyclic],
       $#jread($Omega$, $pi_b$, $#vmb($ell$, $v$)$)
@@ -601,7 +724,8 @@ prefix of $Pi'$. Paths are disjoint when neither is a prefix of the other.
       $#jwrite($Omega$, $pi_b$,
         $#vcmb($ell$, $#layout($#vmb($ell$, $v$)$)$, $v'$)$, $Omega'$)$,
       $#jvreorg($Omega$, $Omega'$)$,
-    ) $,
+    ) $),
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [Reorg-CyclicMutableBorrow],
       $#jread($Omega$, $pi_b$, $#vcmb($ell$, $tau_b$, $v$)$)
@@ -610,7 +734,7 @@ prefix of $Pi'$. Paths are disjoint when neither is a prefix of the other.
       $#jwrite($Omega$, $pi_b$, $#vbot($tau_b$)$, $Omega_1$)
         quad #jwrite($Omega_1$, $pi_l$, $v$, $Omega'$)$,
       $#jvreorg($Omega$, $Omega'$)$,
-    ) $,
+    ) $),
   ),
   caption: [LLBC reorganization rules],
 )
@@ -624,6 +748,32 @@ $
   r ::= #runit | #rreturn | #rbreak($m$) | #rcontinue($m$) \
   o ::= #oabort | #ooutoffuel | #vstate($r$, $Omega$)
 $
+
+Conversion of #llbca outcomes forgets the lifetime context:
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [ToLLBC-Outcome-Abort],
+      $$,
+      $#toLLBC($#oabort$, $#oabort$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-Outcome-OutOfFuel],
+      $$,
+      $#toLLBC($#ooutoffuel$, $#ooutoffuel$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [ToLLBC-Outcome-State],
+      $#toLLBC($Omega_r$, $Omega_l$)$,
+      $#toLLBC($#ostate($r$, $Gamma$, $Omega_r$)$, $#vstate($r$, $Omega_l$)$)$,
+    ) $),
+  ),
+  caption: [Conversion from #llbca outcomes to LLBC],
+)
 
 As evaluations can diverge, we parameterize the statement and block evaluation
 judgements with a fuel $n$, that must decrease whenever entering a loop
@@ -674,7 +824,7 @@ $
       name: [Eval-Assign],
       $#jveval($Omega$, $r v$, $v_"rv"$, $Omega_1$)
         quad #jplace($Omega_1$, $p$, $#kmut$, $v_"dest"$, $pi$)$,
-      $#jvmove($Omega_1$, $v_"dest"$)
+      $#jvmove($(\_ |-> v_"rv", Omega_1)$, $v_"dest"$)
         quad cal(D) tack.r #layout($v_"rv"$) ~ #layout($v_"dest"$)$,
       $#jwrite($Omega_1$, $pi$, $v_"rv"$, $Omega_2$)
         quad Omega' = #epushanon($Omega_2$, $v_"dest"$)$,
@@ -686,7 +836,8 @@ $
       name: [Eval-Free],
       $#jplace($Omega$, $p$, $#kmut$, $#vbox($v$)$, $pi$)
         quad #jvmove($Omega$, $v$)$,
-      $#jwrite($Omega$, $pi$, $#vbot($#tbox($(#layout($v$))$)$)$, $Omega_1$)
+      $#jcompat($cal(D)$, $#tbox($(#layout($v$))$)$, $tau_"bot"$)$,
+      $#jwrite($Omega$, $pi$, $#vbot($tau_"bot"$)$, $Omega_1$)
         quad Omega' = #epushanon($Omega_1$, $v$)$,
       $#jvstmt($Omega$, $n$, $#efree($p$)$, $#vstate($#runit$, $Omega'$)$)$,
     ) $),
@@ -846,7 +997,7 @@ $
         quad #jveval($Omega_1$, $#emove($#xout$)$, $v_"out"$, $Omega_2$)$,
       $Omega_3 = #epopframe($Omega_2$)
         quad #jplace($Omega_3$, $p$, $#kmut$, $v_"dest"$, $pi$)$,
-      $#jvmove($Omega_3$, $v_"dest"$)
+      $#jvmove($(\_ |-> v_"out", Omega_3)$, $v_"dest"$)
         quad cal(D) tack.r #layout($v_"out"$) ~ #layout($v_"dest"$)$,
       $#jwrite($Omega_3$, $pi$, $v_"out"$, $Omega_4$)
         quad Omega' = #epushanon($Omega_4$, $v_"dest"$)$,

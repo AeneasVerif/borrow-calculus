@@ -6,9 +6,10 @@ differ in layout and prose, so whole-file text comparison is useless. What must 
 is the *set of named rules*: every `#nrule(name: [Foo-Bar], ...)` in one document should
 have a counterpart in the other.
 
-Two sections are compared independently:
+Three sections are compared independently:
 
   * the generated `= Borrow Calculus (BC)` section against `doc/BC/*.typ`;
+  * the generated `= Low-Level Borrow Calculus (LLBC)` section against `doc/Proofs/llbc.typ`;
   * the generated `= LLBC^alpha` section against `doc/Proofs/llbca.typ`.
 
 Names listed in `scripts/check-doc-allow.txt` are exempt; that file records, with a
@@ -30,6 +31,7 @@ GENERATED = os.path.join(ROOT, "lean", "documents", "bc.typ")
 ALLOW = os.path.join(ROOT, "scripts", "check-doc-allow.txt")
 
 BC_HEADING = "\n= Borrow Calculus (BC)"
+LLBC_HEADING = "\n= Low-Level Borrow Calculus (LLBC)"
 LLBCA_HEADING = "\n= LLBC#super"
 
 
@@ -105,11 +107,12 @@ def allow_list() -> set[str]:
     return names
 
 
-def generated_sections() -> tuple[str, str]:
+def generated_sections() -> tuple[str, str, str]:
     src = read(GENERATED)
     bc_at = src.index(BC_HEADING)
+    llbc_at = src.index(LLBC_HEADING)
     llbca_at = src.index(LLBCA_HEADING)
-    return src[bc_at:llbca_at], src[llbca_at:]
+    return src[bc_at:llbc_at], src[llbc_at:llbca_at], src[llbca_at:]
 
 
 def reference_bc() -> str:
@@ -140,10 +143,14 @@ def report(section: str, generated: set[str], reference: set[str],
 
 def main() -> int:
     allowed = allow_list()
-    bc_generated, llbca_generated = generated_sections()
+    bc_generated, llbc_generated, llbca_generated = generated_sections()
     print("check-doc: rule-name diff, lean/documents/bc.typ vs doc/")
     status = report("BC", rule_names(bc_generated), rule_names(reference_bc()),
                     allowed)
+    status |= report(
+        "LLBC", rule_names(llbc_generated),
+        rule_names(read(os.path.join(ROOT, "doc", "Proofs", "llbc.typ"))),
+        allowed)
     status |= report(
         "LLBCa", rule_names(llbca_generated),
         rule_names(read(os.path.join(ROOT, "doc", "Proofs", "llbca.typ"))),

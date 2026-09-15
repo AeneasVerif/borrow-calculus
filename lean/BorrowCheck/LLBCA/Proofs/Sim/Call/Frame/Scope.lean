@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.EvalStatement
 public import BorrowCheck.LLBCA.Proofs.Reorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Frame.Frame
 public import BorrowCheck.LLBCA.Refinement
@@ -203,8 +204,8 @@ theorem scope_rawDirectRefine (h : RawDirectRefine D Δ Γ Ω Ω') :
     envScope Ω' = envScope Ω := by
   cases h with
   | physical _ _ hw => exact scope_write hw
-  | initial _ _ _ hw => exact scope_write hw
-  | current _ _ _ hw => exact scope_write hw
+  | initial _ _ _ _ hw => exact scope_write hw
+  | current _ _ _ _ hw => exact scope_write hw
   | cyclic _ _ hw => exact scope_write hw
 
 theorem scope_rawRefine (h : RawRefine D Δ Γ Ω Ω') :
@@ -372,7 +373,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
   | switchFallback hs hop hb heval =>
       exact (scope_block heval hout).trans (scope_op hop)
   | matchCons hs ha hb heval => exact scope_block heval hout
-  | matchAdt hs ha hp hd hb ht hw hr hi heval =>
+  | matchAdt hs hp hb hr heval =>
       exact (scope_block heval hout).trans (scope_rawRefine hr)
   | loopOutOfFuel hs hn ho => simp [ho] at hout
   | loopContinue hs hn hg ht hv hb heval =>
@@ -382,7 +383,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       obtain ⟨r', he⟩ := state_of_lift (hl.trans (congrArg some hout))
       exact (scope_block hb he).trans (scope_subtype ht)
   | callOutOfFuel hs hn ho => simp [ho] at hout
-  | callBodyReturn hs hn hd hal htl hm hi hsl hst hzero hops hf hg ht he
+  | callBodyReturn hs hn hd hal htl hm hi hsl hst hzero hops hinputs hf hg ht he
       hb hle hp hoSub hwout hmove hdrop hpop hpDest htDest hcDest hfDest hwDest hfinal ho =>
       rw [ho] at hout
       cases hout
@@ -394,7 +395,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_write hwDest).trans
         ((congrArg envScope hpop).trans
           (hpopScope.trans (hargsScope.trans (congrArg envScope hzero))))
-  | callBodyStop hs hn hd hal htl hm hi hsl hst hz hops hf hg ht he hb hstop =>
+  | callBodyStop hs hn hd hal htl hm hi hsl hst hz hops hinputs hf hg ht he hb hstop =>
       rcases hstop with ha | hf
       · simp [hout, Outcome.isAbort] at ha
       · simp [hout, Outcome.isOutOfFuel] at hf

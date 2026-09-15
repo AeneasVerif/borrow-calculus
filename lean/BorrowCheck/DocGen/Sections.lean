@@ -1,5 +1,6 @@
 import BorrowCheck.BC.Defs
 import BorrowCheck.BC.Proofs.Lifetime
+import BorrowCheck.LLBC.Defs
 import BorrowCheck.LLBCA.Defs
 import BorrowCheck.LLBCA.Proofs.Subtyping
 
@@ -11,6 +12,7 @@ title paired with the ordered list of `@[rules ...]`-annotated judgements to emi
 
 The order within each section follows the hand-written Typst reference:
 * the Borrow Calculus section follows `doc/BC/*.typ`;
+* the LLBC section follows `doc/Proofs/llbc.typ`;
 * the LLBC^α section follows `doc/Proofs/llbca.typ`.
 -/
 
@@ -32,6 +34,12 @@ def documentSections : List (String × List Lean.Name) :=
         ``BC.Variance.PolarityOk, ``BC.Value.StrongEndable,
         ``BC.DirectReorg,
         ``BC.WfVariance ])
+  , ("Low-Level Borrow Calculus (LLBC)",
+      [ ``LLBCA.ToLLBC, ``LLBCA.EnvToLLBC, ``LLBCA.OutcomeToLLBC,
+        ``LLBC.Read, ``LLBC.Write, ``LLBC.PlaceEval,
+        ``LLBC.Copy, ``LLBC.Moveable,
+        ``LLBC.EvalOp, ``LLBC.EvalRv, ``LLBC.Reorg,
+        ``LLBC.CallInit, ``LLBC.EvalStmt, ``LLBC.EvalBlock ])
   , ("LLBC#super[$alpha$]",
       [ ``LLBCA.Read, ``LLBCA.Write,
         ``LLBCA.PlaceEval,

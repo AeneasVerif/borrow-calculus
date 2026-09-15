@@ -23,6 +23,7 @@ unsafe def main : IO Unit := do
   let env ← importModules
     #[{ module := `BorrowCheck.BC.Defs },
       { module := `BorrowCheck.BC.Proofs.Lifetime },
+      { module := `BorrowCheck.LLBC.Defs },
       { module := `BorrowCheck.LLBCA.Defs },
       { module := `BorrowCheck.LLBCA.Proofs.Subtyping },
       { module := `BorrowCheck.DocGen.Sections },

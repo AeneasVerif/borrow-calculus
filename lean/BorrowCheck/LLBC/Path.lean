@@ -7,106 +7,198 @@ public import BorrowCheck.BC.Path
 
 namespace BorrowCheck.LLBC
 
-open BorrowCheck.BC (Capa PathElem PathElems Path)
+inductive PathElem where
+  | deref : PathElem
+  | field : Nat → PathElem
+  | loan : PathElem
+  | cycle : PathElem
+  deriving DecidableEq, Inhabited
 
-/- DONE: merged AccessTy into curried value-level Access; env-level lookup stays in EnvAccess. -/
-inductive Access : Value → PathElems → Capa → Value → PathElems → Prop where
-  | base : ∀ {v v' : Value} {P P' : PathElems} {k : Capa},
-      P = [] →
-      v' = v →
-      P' = [] →
-      Access v P k v' P'
-  | derefBox : ∀ {v v' v₀ : Value} {P P' Q Q' : PathElems} {k : Capa},
-      v = .box v₀ →
-      P = .deref :: Q →
-      P' = .deref :: Q' →
-      Access v₀ Q k v' Q' →
-      Access v P k v' P'
-  | derefMutBorrow : ∀ {v v' : Value} {l : LoanId} {v_a : Value} {P P' Q Q' : PathElems} {k : Capa},
-      v = .mutBorrow l v_a →
-      P = .deref :: Q →
-      P' = .deref :: Q' →
-      Access v_a Q k v' Q' →
-      Access v P k v' P'
-  | fieldTuple : ∀ {v v' v_i : Value} {vs : List Value} {i : Nat}
-      {P P' Q Q' : PathElems} {k : Capa},
-      v = .tuple vs →
-      vs[i]? = some v_i →
-      P = .field i :: Q →
-      P' = .field i :: Q' →
-      Access v_i Q k v' Q' →
-      Access v P k v' P'
+abbrev PathElems := List PathElem
 
-inductive EnvAccess (env : Env) (path : Path) (k : Capa) (v : Value) (path' : Path) : Prop where
-  | base : ∀ {v₀ : Value} {P' : PathElems},
-      env.lookup path.pos = some v₀ →
-      Access v₀ path.projs k v P' →
-      path' = ⟨path.pos, P'⟩ →
-      EnvAccess env path k v path'
+structure Path where
+  pos : Nat
+  projs : PathElems
+  deriving DecidableEq, Inhabited
 
-/- DONE: merged ReadTy into curried value-level Read; env-level lookup stays in EnvRead. -/
+instance : HAppend Path PathElems Path where
+  hAppend π Pi := ⟨π.pos, π.projs ++ Pi⟩
+
+@[typst "llbcPathPrefix" [true, true] false]
+def Path.IsPrefix (π π' : Path) : Prop :=
+  π.pos = π'.pos ∧ π.projs.IsPrefix π'.projs
+
+@[typst "llbcDisjoint" [true, true] false]
+def Path.Disjoint (π π' : Path) : Prop :=
+  ¬ π.IsPrefix π' ∧ ¬ π'.IsPrefix π
+
+inductive Capa where
+  | mut : Capa
+  | immut : Capa
+  | noShrDeref : Capa
+  deriving DecidableEq, Inhabited
+
+/-- Physical reading never follows a shared-borrow or cyclic-loan link. -/
+@[rules "LLBC read rules", "Read", typst "jreadty" [false, true, true]]
 inductive Read : Value → PathElems → Value → Prop where
-  | base : ∀ {v v' : Value} {P : PathElems},
-      P = [] →
-      v' = v →
-      Read v P v'
-  | derefBox : ∀ {v v' v₀ : Value} {P Q : PathElems},
-      v = .box v₀ →
-      P = .deref :: Q →
-      Read v₀ Q v' →
-      Read v P v'
-  | derefMutBorrow : ∀ {v v' : Value} {l : LoanId} {v_a : Value} {P Q : PathElems},
-      v = .mutBorrow l v_a →
-      P = .deref :: Q →
-      Read v_a Q v' →
-      Read v P v'
-  | fieldTuple : ∀ {v v' v_i : Value} {vs : List Value} {i : Nat}
-      {P Q : PathElems},
-      v = .tuple vs →
-      vs[i]? = some v_i →
-      P = .field i :: Q →
-      Read v_i Q v' →
-      Read v P v'
+  | base : ∀ {v w : Value} {Pi : PathElems},
+      Pi = [] → w = v → Read v Pi w
+  | derefBox : ∀ {v w v₀ : Value} {Pi Q : PathElems},
+      v = .box v₀ → Pi = .deref :: Q →
+      Read v₀ Q w → Read v Pi w
+  | mutBorrow : ∀ {v w v₀ : Value} {ℓ : LoanId} {Pi Q : PathElems},
+      v = .mutBorrow ℓ v₀ → Pi = .deref :: Q →
+      Read v₀ Q w → Read v Pi w
+  | shrLoan : ∀ {v w v₀ : Value} {ℓ : LoanId} {Pi Q : PathElems},
+      v = .shrLoan ℓ v₀ → Pi = .loan :: Q →
+      Read v₀ Q w → Read v Pi w
+  | cyclicMutBorrow : ∀ {v w v₀ : Value} {ℓ : LoanId} {τ : BC.Value}
+      {Pi Q : PathElems},
+      v = .cyclicMutBorrow ℓ τ v₀ → Pi = .cycle :: Q →
+      Read v₀ Q w → Read v Pi w
+  | fieldTuple : ∀ {v w v_f : Value} {vs : List Value} {f : Nat}
+      {Pi Q : PathElems},
+      v = .tuple vs → vs[f]? = some v_f → Pi = .field f :: Q →
+      Read v_f Q w → Read v Pi w
+  | fieldAdt : ∀ {v w v_f : Value} {T : String} {n : Option Nat}
+      {τs : List BC.Value} {vs : List Value} {f : Nat} {Pi Q : PathElems},
+      v = .adt T n τs vs → vs[f]? = some v_f → Pi = .field f :: Q →
+      Read v_f Q w → Read v Pi w
 
-inductive EnvRead (env : Env) (path : Path) (v : Value) : Prop where
+@[rules_ext Read "Read", typst "jenvread" [true, true, true]]
+inductive EnvRead (Ω : Env) (π : Path) (v : Value) : Prop where
   | base : ∀ {v₀ : Value},
-      env.lookup path.pos = some v₀ →
-      Read v₀ path.projs v →
-      EnvRead env path v
+      Ω.lookup π.pos = some v₀ → Read v₀ π.projs v → EnvRead Ω π v
 
-/- DONE: merged WriteTy into curried value-level Write; env-level lookup stays in EnvWrite. -/
+@[rules "LLBC write rules", "Write", typst "jwritety" [false, true, true, true]]
 inductive Write : Value → PathElems → Value → Value → Prop where
-  | base : ∀ {v v_new out : Value} {P : PathElems},
-      P = [] →
-      out = v_new →
-      Write v P v_new out
-  | derefBox : ∀ {v v_new out v₀ out' : Value} {P Q : PathElems},
-      v = .box v₀ →
-      P = .deref :: Q →
-      out = .box out' →
-      Write v₀ Q v_new out' →
-      Write v P v_new out
-  | derefMutBorrow : ∀ {v v_new out : Value} {l : LoanId} {v_a v'_a : Value} {P Q : PathElems},
-      v = .mutBorrow l v_a →
-      P = .deref :: Q →
-      out = .mutBorrow l v'_a →
-      Write v_a Q v_new v'_a →
-      Write v P v_new out
-  | fieldTuple : ∀ {v v_new out v_i v_i' : Value}
-      {vs : List Value} {i : Nat} {P Q : PathElems},
-      v = .tuple vs →
-      vs[i]? = some v_i →
-      P = .field i :: Q →
-      out = .tuple (vs.set i v_i') →
-      Write v_i Q v_new v_i' →
-      Write v P v_new out
+  | base : ∀ {v w v' : Value} {Pi : PathElems},
+      Pi = [] → v' = w → Write v Pi w v'
+  | derefBox : ∀ {v w v' v₀ v'₀ : Value} {Pi Q : PathElems},
+      v = .box v₀ → Pi = .deref :: Q → v' = .box v'₀ →
+      Write v₀ Q w v'₀ → Write v Pi w v'
+  | mutBorrow : ∀ {v w v' v₀ v'₀ : Value} {ℓ : LoanId} {Pi Q : PathElems},
+      v = .mutBorrow ℓ v₀ → Pi = .deref :: Q → v' = .mutBorrow ℓ v'₀ →
+      Write v₀ Q w v'₀ → Write v Pi w v'
+  | shrLoan : ∀ {v w v' v₀ v'₀ : Value} {ℓ : LoanId} {Pi Q : PathElems},
+      v = .shrLoan ℓ v₀ → Pi = .loan :: Q → v' = .shrLoan ℓ v'₀ →
+      Write v₀ Q w v'₀ → Write v Pi w v'
+  | cyclicMutBorrow : ∀ {v w v' v₀ v'₀ : Value} {ℓ : LoanId} {τ : BC.Value}
+      {Pi Q : PathElems},
+      v = .cyclicMutBorrow ℓ τ v₀ → Pi = .cycle :: Q →
+      v' = .cyclicMutBorrow ℓ τ v'₀ →
+      Write v₀ Q w v'₀ → Write v Pi w v'
+  | fieldTuple : ∀ {v w v' v_f v'_f : Value} {vs : List Value} {f : Nat}
+      {Pi Q : PathElems},
+      v = .tuple vs → vs[f]? = some v_f → Pi = .field f :: Q →
+      v' = .tuple (vs.set f v'_f) →
+      Write v_f Q w v'_f → Write v Pi w v'
+  | fieldAdt : ∀ {v w v' v_f v'_f : Value} {T : String} {n : Option Nat}
+      {τs : List BC.Value} {vs : List Value} {f : Nat} {Pi Q : PathElems},
+      v = .adt T n τs vs → vs[f]? = some v_f → Pi = .field f :: Q →
+      v' = .adt T n τs (vs.set f v'_f) →
+      Write v_f Q w v'_f → Write v Pi w v'
 
-inductive EnvWrite (env : Env) (path : Path) (v_new : Value) (env' : Env) : Prop where
+@[rules_ext Write "Write", typst "jenvwrite" [true, true, true, true]]
+inductive EnvWrite (Ω : Env) (π : Path) (w : Value) (Ω' : Env) : Prop where
   | base : ∀ {v v' : Value},
-      env.lookup path.pos = some v →
-      Write v path.projs v_new v' →
-      env' = env.update path.pos v' →
-      EnvWrite env path v_new env'
+      Ω.lookup π.pos = some v →
+      Write v π.projs w v' →
+      Ω' = Ω.update π.pos v' →
+      EnvWrite Ω π w Ω'
+
+/-- Place projections may redirect through SB and CML, unlike physical paths. -/
+@[rules "LLBC place evaluation rules", "PlaceProj",
+  typst "llbcPlaceVal" [true, true, false, true, true, true, true]]
+inductive PlaceEval (Ω : Env) :
+    Path → Value → Projs → Capa → Value → Path → Prop where
+  | base : ∀ {π π' : Path} {v w : Value} {P : Projs} {k : Capa},
+      P = [] → w = v → π' = π →
+      PlaceEval Ω π v P k w π'
+  | derefBox : ∀ {π π' : Path} {v w v₀ : Value} {P Q : Projs} {k : Capa},
+      v = .box v₀ → P = BC.Proj.deref :: Q →
+      PlaceEval Ω (π ++ [PathElem.deref]) v₀ Q k w π' →
+      PlaceEval Ω π v P k w π'
+  | derefMutBorrow : ∀ {π π' : Path} {v w v₀ : Value} {ℓ : LoanId}
+      {P Q : Projs} {k : Capa},
+      v = .mutBorrow ℓ v₀ → P = BC.Proj.deref :: Q →
+      PlaceEval Ω (π ++ [PathElem.deref]) v₀ Q k w π' →
+      PlaceEval Ω π v P k w π'
+  | derefShrBorrow : ∀ {π π_l π' : Path} {v v_l w : Value}
+      {ℓ : LoanId} {τ : BC.Value} {P P_b Q : Projs} {k : Capa},
+      v = .shrBorrow ℓ P_b τ → P = BC.Proj.deref :: Q → k = .immut →
+      EnvRead Ω π_l (.shrLoan ℓ v_l) →
+      PlaceEval Ω (π_l ++ [PathElem.loan]) v_l (P_b ++ Q) k w π' →
+      PlaceEval Ω π v P k w π'
+  | enterSharedLoan : ∀ {π π' : Path} {v v₀ w : Value} {ℓ : LoanId}
+      {P : Projs} {k : Capa},
+      v = .shrLoan ℓ v₀ → k ≠ .mut →
+      PlaceEval Ω (π ++ [PathElem.loan]) v₀ P k w π' →
+      PlaceEval Ω π v P k w π'
+  | cyclicMutLoan : ∀ {π π_b π' : Path} {v v_c w : Value} {ℓ : LoanId}
+      {τ_l τ_b : BC.Value} {P : Projs} {k : Capa},
+      v = .cyclicMutLoan ℓ τ_l →
+      EnvRead Ω π_b (.cyclicMutBorrow ℓ τ_b v_c) →
+      PlaceEval Ω (π_b ++ [PathElem.cycle]) v_c P k w π' →
+      PlaceEval Ω π v P k w π'
+  | fieldTuple : ∀ {π π' : Path} {v w v_f : Value} {vs : List Value}
+      {f : Nat} {P Q : Projs} {k : Capa},
+      v = .tuple vs → vs[f]? = some v_f → P = BC.Proj.field f :: Q →
+      PlaceEval Ω (π ++ [PathElem.field f]) v_f Q k w π' →
+      PlaceEval Ω π v P k w π'
+  | fieldAdt : ∀ {π π' : Path} {v w v_f : Value} {T : String}
+      {n : Option Nat} {τs : List BC.Value} {vs : List Value} {f : Nat}
+      {P Q : Projs} {k : Capa},
+      v = .adt T n τs vs → vs[f]? = some v_f → P = BC.Proj.field f :: Q →
+      PlaceEval Ω (π ++ [PathElem.field f]) v_f Q k w π' →
+      PlaceEval Ω π v P k w π'
+
+@[rules_ext PlaceEval "Place", typst "jplace" [true, true, true, true, true]]
+inductive Place (Ω : Env) (p : BC.Place) (k : Capa) (v : Value) (π : Path) : Prop where
+  | base : ∀ {i : Nat} {v₀ : Value},
+      Ω.findVarPos p.var = some i →
+      Ω.lookup i = some v₀ →
+      PlaceEval Ω ⟨i, []⟩ v₀ p.elems k v π →
+      Place Ω p k v π
+
+@[typst "llbcNoSharedBorrow" [true, true] false]
+def Env.NoSharedBorrowFor (Ω : Env) (ℓ : LoanId) : Prop :=
+  ∀ π P τ, ¬ EnvRead Ω π (.shrBorrow ℓ P τ)
+
+attribute [typst "pderef"] PathElem.deref
+attribute [typst "pfield" [true] false] PathElem.field
+attribute [typst "ploan"] PathElem.loan
+attribute [typst "pcycle"] PathElem.cycle
+attribute [typst "tpath" [true, true] false] Path.mk
+attribute [typst "kmut"] Capa.mut
+attribute [typst "kimmut"] Capa.immut
+attribute [typst "knoshrderef"] Capa.noShrDeref
+
+attribute [docRule "Base"] EnvRead.base
+attribute [docRule "Empty"] Read.base
+attribute [docRule "DerefBox"] Read.derefBox
+attribute [docRule "MutableBorrow"] Read.mutBorrow
+attribute [docRule "SharedLoan"] Read.shrLoan
+attribute [docRule "CyclicMutableBorrow"] Read.cyclicMutBorrow
+attribute [docRule "FieldTuple"] Read.fieldTuple
+attribute [docRule "FieldAdt"] Read.fieldAdt
+attribute [docRule "Base"] EnvWrite.base
+attribute [docRule "Empty"] Write.base
+attribute [docRule "DerefBox"] Write.derefBox
+attribute [docRule "MutableBorrow"] Write.mutBorrow
+attribute [docRule "SharedLoan"] Write.shrLoan
+attribute [docRule "CyclicMutableBorrow"] Write.cyclicMutBorrow
+attribute [docRule "FieldTuple"] Write.fieldTuple
+attribute [docRule "FieldAdt"] Write.fieldAdt
+attribute [docRule "Base"] Place.base
+attribute [docRule "Base"] PlaceEval.base
+attribute [docRule "Deref-Box"] PlaceEval.derefBox
+attribute [docRule "Deref-MutableBorrow"] PlaceEval.derefMutBorrow
+attribute [docRule "Deref-SharedBorrow"] PlaceEval.derefShrBorrow
+attribute [docRule "Enter-SharedLoan"] PlaceEval.enterSharedLoan
+attribute [docRule "CyclicMutableLoan"] PlaceEval.cyclicMutLoan
+attribute [docRule "Field-Tuple"] PlaceEval.fieldTuple
+attribute [docRule "Field-Adt"] PlaceEval.fieldAdt
 
 end BorrowCheck.LLBC
 

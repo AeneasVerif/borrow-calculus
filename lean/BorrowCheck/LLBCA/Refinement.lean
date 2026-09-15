@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-/-- A permissive representation change. Invariant-preserving choices are
+/-- A compatibility-constrained representation change. Invariant-preserving choices are
     supplied by the simulation proof, not required by this judgement. -/
 @[rules "LLBCα environment refinement", "Refine",
   typst "jrefine" [true, true, true, false, false]]
@@ -26,6 +26,7 @@ inductive RawDirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       {α : Option Lifetime},
       Ω.lookup i = some v →
       Read v Pi (.shrBorrow ℓ P_b α₀ τ₀ α τ) →
+      BC.Compat D τ₀ τ'₀ →
       Write v Pi (.shrBorrow ℓ P_b α₀ τ'₀ α τ) v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
       RawDirectRefine D Δ Γ Ω Ω'
@@ -34,12 +35,13 @@ inductive RawDirectRefine (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       {α : Option Lifetime},
       Ω.lookup i = some v →
       Read v Pi (.shrBorrow ℓ P_b α₀ τ₀ α τ) →
+      BC.Compat D τ τ' →
       Write v Pi (.shrBorrow ℓ P_b α₀ τ₀ α τ') v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
       RawDirectRefine D Δ Γ Ω Ω'
   | cyclic : ∀ {i : Nat} {v v' : Value},
       Ω.lookup i = some v →
-      RawCyclicRepr v v' →
+      RawCyclicRepr D v v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
       RawDirectRefine D Δ Γ Ω Ω'
 

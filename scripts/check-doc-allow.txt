@@ -34,6 +34,7 @@ Write-ReservedLoan
 # The reference merges operand and rvalue evaluation into one judgement; the
 # mechanization splits them, and `Rv-Op` is the injection. The rule is therefore
 # vacuous in the reference (premise identical to conclusion) and is recorded here
-# rather than padded into doc/BC/10-rvalue.typ and doc/Proofs/llbca.typ, whose
+# rather than padded into doc/BC/10-rvalue.typ, doc/Proofs/llbc.typ and
+# doc/Proofs/llbca.typ, whose
 # prose explains the correspondence.
 Rv-Op

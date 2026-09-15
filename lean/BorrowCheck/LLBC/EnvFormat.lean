@@ -47,8 +47,7 @@ private def delabExpr (e : Expr) : DelabM Term :=
 
 private def isValueAtomExpr (e : Expr) : Bool :=
   e.isAppOfArity ``BorrowCheck.LLBC.Value.lit 1 ||
-  e.isAppOfArity ``BorrowCheck.LLBC.Value.bot 0 ||
-  e.isAppOfArity ``BorrowCheck.LLBC.Value.mutLoan 1
+  e.isAppOfArity ``BorrowCheck.LLBC.Value.bot 1
 
 @[app_delab BorrowCheck.LLBC.LoanId.mk]
 def delabLoanId : Delab := do
@@ -62,8 +61,16 @@ def delabValueLit : Delab := do
 @[app_delab BorrowCheck.LLBC.Value.mutLoan]
 def delabValueMutLoan : Delab := do
   let l ← delabArg 0
+  let τ ← delabArg 1
   let ml := identTerm "ML"
-  `($ml $l)
+  `($ml $l ($τ))
+
+@[app_delab BorrowCheck.LLBC.Value.cyclicMutLoan]
+def delabValueCyclicMutLoan : Delab := do
+  let l ← delabArg 0
+  let τ ← delabArg 1
+  let cml := identTerm "CML"
+  `($cml $l ($τ))
 
 @[app_delab BorrowCheck.LLBC.Value.mutBorrow]
 def delabValueMutBorrow : Delab := do
@@ -75,6 +82,37 @@ def delabValueMutBorrow : Delab := do
     `($mb $l $v)
   else
     `($mb $l ($v))
+
+@[app_delab BorrowCheck.LLBC.Value.cyclicMutBorrow]
+def delabValueCyclicMutBorrow : Delab := do
+  let argExpr ← withNaryArg 2 getExpr
+  let l ← delabArg 0
+  let τ ← delabArg 1
+  let v ← delabArg 2
+  let cmb := identTerm "CMB"
+  if isValueAtomExpr argExpr then
+    `($cmb $l ($τ) $v)
+  else
+    `($cmb $l ($τ) ($v))
+
+@[app_delab BorrowCheck.LLBC.Value.shrLoan]
+def delabValueShrLoan : Delab := do
+  let argExpr ← withNaryArg 1 getExpr
+  let l ← delabArg 0
+  let v ← delabArg 1
+  let sl := identTerm "SL"
+  if isValueAtomExpr argExpr then
+    `($sl $l $v)
+  else
+    `($sl $l ($v))
+
+@[app_delab BorrowCheck.LLBC.Value.shrBorrow]
+def delabValueShrBorrow : Delab := do
+  let l ← delabArg 0
+  let P ← delabArg 1
+  let τ ← delabArg 2
+  let sb := identTerm "SB"
+  `($sb $l $P ($τ))
 
 @[app_delab BorrowCheck.LLBC.Value.box]
 def delabValueBox : Delab := do
@@ -88,19 +126,25 @@ def delabValueBox : Delab := do
 
 @[app_delab BorrowCheck.LLBC.Value.bot]
 def delabValueBot : Delab := do
-  pure <| ⟨Syntax.node .none `BorrowCheck.LLBC.llbcBotPretty #[.atom .none "⊥"]⟩
+  let τ ← delabArg 0
+  `(⊥($τ))
 
-@[app_delab BorrowCheck.LLBC.TypedBinder.mk]
-def delabTypedBinder : Delab := do
-  let binder ← delabArg 0
-  let ty ← delabArg 1
-  `(($binder : $ty))
+@[app_delab BorrowCheck.LLBC.Value.adt]
+def delabValueAdt : Delab := do
+  let T ← delabArg 0
+  let n ← delabArg 1
+  let τs ← delabArg 2
+  let vs ← delabArg 3
+  let adt := identTerm "Adt"
+  `($adt $T ($n) ($τs) ($vs))
 
 private def delabEnvEntry (e : Expr) : DelabM Term := do
-  guard <| e.isAppOfArity ``Prod.mk 4
+  if e.isAppOfArity ``BorrowCheck.LLBC.EnvElem.frame 0 then
+    return identTerm "Frame"
+  guard <| e.isAppOfArity ``BorrowCheck.LLBC.EnvElem.binding 2
   let args := e.getAppArgs
-  let binder ← delabExpr args[2]!
-  let value ← delabExpr args[3]!
+  let binder ← delabExpr args[0]!
+  let value ← delabExpr args[1]!
   `($binder ↦ $value)
 
 private partial def delabEnvEntries (e : Expr) : DelabM (Array Term) := do
@@ -121,21 +165,40 @@ def delabEnv : Delab := do
 
 /-- Is this value an atom (no parens needed when used as argument)? -/
 def Value.isAtom : Value → Bool
-  | .lit _ | .bot | .mutLoan _ => true
+  | .lit _ | .tuple _ | .bot _ => true
   | _ => false
+
+def projFmt : BC.Proj → String
+  | .deref => "*"
+  | .field i => s!".{i}"
+
+def projsFmt (P : Projs) : String :=
+  "[" ++ String.intercalate ", " (P.map projFmt) ++ "]"
 
 /-- Pretty-print an LLBC value in document style. -/
 def Value.fmt : Value → String
   | .lit lv => lv.fmt
   | .tuple vs => s!"({String.intercalate ", " (vs.map Value.fmt)})"
-  | .mutLoan l => s!"ML {l}"
+  | .mutLoan l τ => s!"ML {l} ({τ})"
+  | .cyclicMutLoan l τ => s!"CML {l} ({τ})"
   | .mutBorrow l v =>
     let inner := v.fmt
     s!"MB {l} {if v.isAtom then inner else s!"({inner})"}"
+  | .cyclicMutBorrow l τ v =>
+    let inner := v.fmt
+    s!"CMB {l} ({τ}) {if v.isAtom then inner else s!"({inner})"}"
+  | .shrLoan l v =>
+    let inner := v.fmt
+    s!"SL {l} {if v.isAtom then inner else s!"({inner})"}"
+  | .shrBorrow l P τ => s!"SB {l} {projsFmt P} ({τ})"
   | .box v =>
     let inner := v.fmt
     s!"Box {if v.isAtom then inner else s!"({inner})"}"
-  | .bot => "⊥"
+  | .adt T n τs vs =>
+    let ctor := match n with | none => "none" | some n => s!"some({n})"
+    s!"Adt {T} {ctor} ({String.intercalate ", " (τs.map BC.Value.fmt)}) \
+      ({String.intercalate ", " (vs.map Value.fmt)})"
+  | .bot τ => s!"⊥({τ})"
 
 instance : Repr Value where
   reprPrec v _ := Value.fmt v
@@ -143,17 +206,14 @@ instance : Repr Value where
 instance : ToString Value where
   toString := Value.fmt
 
-instance : Repr TypedBinder where
-  reprPrec tb _ := s!"{tb.binder} : {tb.ty}"
-
-instance : ToString TypedBinder where
-  toString tb := s!"{tb.binder} : {tb.ty}"
-
 /-- Pretty-print an LLBC environment with vertical binder listing. -/
 def Env.fmt (env : Env) : String :=
-  if env.bindings.isEmpty then "[]"
+  if env.elems.isEmpty then "[]"
   else
-    let lines := env.bindings.map fun (tb, v) => s!"  {tb} ↦ {v}"
+    let lines := env.elems.map fun e =>
+      match e with
+      | .binding b v => s!"  {b} ↦ {v}"
+      | .frame => "  Frame"
     String.intercalate "\n" lines
 
 instance : Repr Env where
@@ -210,14 +270,14 @@ info: Value.tuple [true, 0u32] : Value
 #guard_msgs in #check (Value.tuple [.lit (.bool true), .lit (.u32 0)] : Value)
 
 /--
-info: ML ℓ₀
+info: ML ℓ₀ (u32)
 -/
-#guard_msgs in #eval Value.mutLoan l0
+#guard_msgs in #eval Value.mutLoan l0 (.lit .u32)
 
 /--
-info: ML ℓ₀ : Value
+info: ML ℓ₀ («u32») : Value
 -/
-#guard_msgs in #check (Value.mutLoan (LoanId.mk 0) : Value)
+#guard_msgs in #check (Value.mutLoan (LoanId.mk 0) (.lit .u32) : Value)
 
 /--
 info: MB ℓ₀ 0u32
@@ -240,47 +300,81 @@ info: Box (MB ℓ₀ 0u32) : Value
 #guard_msgs in #check (Value.box (Value.mutBorrow (LoanId.mk 0) (.lit (.u32 0))) : Value)
 
 /--
-info: ⊥
+info: ⊥(u32)
 -/
-#guard_msgs in #eval Value.bot
+#guard_msgs in #eval Value.bot (.lit .u32)
 
 /--
-info: ⊥ : Value
+info: ⊥(«u32») : Value
 -/
-#guard_msgs in #check (Value.bot : Value)
+#guard_msgs in #check (Value.bot (.lit .u32) : Value)
 
 /--
-info: MB ℓ₀ ML ℓ₁
+info: MB ℓ₀ (ML ℓ₁ (u32))
 -/
-#guard_msgs in #eval Value.mutBorrow l0 (.mutLoan l1)
+#guard_msgs in #eval Value.mutBorrow l0 (.mutLoan l1 (.lit .u32))
 
 /--
-info: (x : «u32») : TypedBinder
+info: SL ℓ₀ 7u32
 -/
-#guard_msgs in #check (TypedBinder.mk (.named "x") (.lit .u32) : TypedBinder)
+#guard_msgs in #eval Value.shrLoan l0 (.lit (.u32 7))
+
+/--
+info: SB ℓ₀ [*, .1] (u32)
+-/
+#guard_msgs in #eval Value.shrBorrow l0 [.deref, .field 1] (.lit .u32)
+
+/--
+info: CML ℓ₀ (u32)
+-/
+#guard_msgs in #eval Value.cyclicMutLoan l0 (.lit .u32)
+
+/--
+info: CMB ℓ₀ (&∅ mut (u32 | u32)) 7u32
+-/
+#guard_msgs in #eval Value.cyclicMutBorrow l0
+  (.mutBorrow none (.lit .u32) (.lit .u32)) (.lit (.u32 7))
+
+/--
+info: Adt T some(0) (u32) (7u32)
+-/
+#guard_msgs in #eval Value.adt "T" (some 0) [.lit .u32] [.lit (.u32 7)]
+
+/--
+info: Adt Empty none () ()
+-/
+#guard_msgs in #eval Value.adt "Empty" none [] []
 
 private def testEnv : Env := ⟨[
-  (⟨.named "x", .lit .u32⟩, Value.lit (.u32 0)),
-  (⟨.named "p", .mutBorrow (some ⟨"a"⟩) (.lit .u32) (.lit .u32)⟩,
-    Value.mutBorrow l0 (.lit (.u32 0))),
-  (⟨.anon, .lit .bool⟩, Value.bot)
+  .binding (.named "x") (.lit (.u32 0)),
+  .binding (.named "p") (.mutBorrow l0 (.lit (.u32 0))),
+  .frame,
+  .binding (.named "outer") (.bot (.lit .bool))
 ]⟩
 
 /--
-info:   x : u32 ↦ 0u32
-  p : &'a mut (u32 | u32) ↦ MB ℓ₀ 0u32
-  _ : bool ↦ ⊥
+info:   x ↦ 0u32
+  p ↦ MB ℓ₀ 0u32
+  Frame
+  outer ↦ ⊥(bool)
 -/
 #guard_msgs in #eval testEnv
 
 /--
 info: private def BorrowCheck.LLBC.testEnv : Env :=
 ⟪
-  (x : «u32») ↦ 0u32,
-  (p : &'a mut («u32» | «u32»)) ↦ MB l0 0u32,
-  (_ : bool) ↦ ⊥
+  x ↦ 0u32,
+  p ↦ MB l0 0u32,
+  Frame,
+  outer ↦ ⊥(bool)
 ⟫
 -/
 #guard_msgs in #print testEnv
+
+#guard testEnv.findVarPos "outer" = none
+#guard (testEnv.lookup 2).isNone
+#guard match testEnv.lookup 3 with
+  | some (.bot (.lit .bool)) => true
+  | _ => false
 
 end BorrowCheck.LLBC

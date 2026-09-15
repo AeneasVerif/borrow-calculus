@@ -6,7 +6,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Call.Outcomes.Abort
 
 namespace BorrowCheck.LLBCA.Call
 
-/-- Arbitrary held arguments followed by a leading loop at zero body fuel. -/
+/-- Typed held arguments followed by a leading loop at zero body fuel. -/
 theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
@@ -19,6 +19,8 @@ theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
         op (υs k)
         (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1))))
+    (htypes : ∀ k < ops.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
+      HasType D Δ Γ ∅ (υs k) (τ.substFunDecl f_d αs τs))
     (hbody : f_d.body = .loop b :: tail) :
     EvalStmt D Δ Γ Ω 1 (.call p f αs τs ops) .outOfFuel := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
@@ -28,16 +30,18 @@ theorem outOfFuel_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c)
     (Ω_e := Ω_c.pushCallFrame (Ωs ops.length))
     rfl rfl hdecl hlenα hlenτ rfl hlenops hσlft hσty hstart hsteps
-    hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inr rfl)
-  refine .seqExit (s := .loop (BC.Block.subst σ b))
-    (b_tail := BC.Block.subst σ tail) ?_
-    Relation.ReflTransGen.refl (.loopOutOfFuel rfl rfl rfl) ?_
-  · rw [hbody]
-    rfl
-  · simp [Outcome.isUnit]
+    ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inr rfl)
+  · intro k hk x τ hget
+    exact input_hasType_subst hwf hσlft hσty hget (htypes k hk x τ hget)
+  · refine .seqExit (s := .loop (BC.Block.subst σ b))
+      (b_tail := BC.Block.subst σ tail) ?_
+      Relation.ReflTransGen.refl (.loopOutOfFuel rfl rfl rfl) ?_
+    · rw [hbody]
+      rfl
+    · simp [Outcome.isUnit]
 
 /-- At call fuel1 a callee's leading loop has zero fuel. The resulting
-    out-of-fuel outcome is transmitted by an actual call-body-stop step. -/
+    out-of-fuel outcome is transmitted after evaluating typed literal arguments. -/
 theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
@@ -47,6 +51,9 @@ theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     (hlenτ : τs.length = f_d.typeVars.length)
     (hlenops : ops.length = f_d.inputs.length)
     (hliterals : ∀ op ∈ ops, ∃ lv, op = .lit lv)
+    (htypes : ∀ k < ops.length, ∀ lv x τ, ops[k]? = some (.lit lv) →
+      f_d.inputs[k]? = some (x, τ) →
+      HasType D Δ Γ ∅ (.lit lv) (τ.substFunDecl f_d αs τs))
     (hbody : f_d.body = .loop b :: tail) :
     EvalStmt D Δ Γ Ω 1 (.call p f αs τs ops) .outOfFuel := by
   obtain ⟨σ, hσlft, hσty, hfresh⟩ :=
@@ -59,10 +66,17 @@ theorem outOfFuel_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
   refine .callBodyStop (m := ops.length) (Ωs := fun _ => Ω) (υs := υs)
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c) (Ω_e := Ω_c.pushCallFrame Ω)
     rfl rfl hdecl hlenα hlenτ rfl hlenops hσlft hσty rfl ?_
-    hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inr rfl)
+    ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inr rfl)
   · intro k hk op hget
     obtain ⟨lv, rfl⟩ := hliterals op (List.mem_of_getElem? hget)
     exact .lit rfl (by simp [υs, hget]) rfl
+  · intro k hk x τ hget
+    obtain ⟨lv, hlv⟩ := hliterals ops[k]
+      (List.mem_of_getElem? (List.getElem?_eq_getElem hk))
+    have hop : ops[k]? = some (.lit lv) := by
+      rw [List.getElem?_eq_getElem hk, hlv]
+    simpa [υs, hop] using
+      input_hasType_subst hwf hσlft hσty hget (htypes k hk lv x τ hop hget)
   · refine .seqExit (s := .loop (BC.Block.subst σ b))
       (b_tail := BC.Block.subst σ tail) ?_
       Relation.ReflTransGen.refl (.loopOutOfFuel rfl rfl rfl) ?_

@@ -1,0 +1,364 @@
+module
+
+public import BorrowCheck.LLBC.Proofs.Sim.Invariant
+public import BorrowCheck.LLBC.Proofs.Sim.Erasure
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Instantiation.TotalSubstitution
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+/-- Declaration field instantiation commutes with the ordinary operand substitution. -/
+theorem fieldTypes_operand_subst {D : BC.DeclCtx} {σ : BC.Subst} {T : String}
+    {T_d : BC.TypeDecl} {n : Nat} {αs : List Lifetime} {τs : List BC.Value}
+    (hD : D.WellFormed) (hd : D.HasTypeDecl T T_d)
+    (hlen : T_d.typeVars.length ≤ τs.length) :
+    (T_d.fieldTypes n (αs.map some) τs).map (BC.Value.subst σ) =
+      T_d.fieldTypes n ((αs.map σ.lft).map some) (τs.map (BC.Value.subst σ)) := by
+  simpa only [List.map_map, Function.comp_def, Option.map_some, BC.Subst.applyLft] using
+    (Call.fieldTypes_subst (σ := σ) (αs := αs.map some) hD hd hlen)
+
+private theorem map_subst_eq_self (Δ : TyVarCtx) {τs : List BC.Value}
+    (h : ∀ τ ∈ τs, τ.subst Δ.layoutSubst = τ) :
+    τs.map (BC.Value.subst Δ.layoutSubst) = τs := by
+  calc
+    _ = τs.map id := List.map_congr_left h
+    _ = τs := List.map_id τs
+
+private theorem subst_layout_noVar (Δ : TyVarCtx) (τ : BC.Value) :
+    τ.hasNoVariable → τ.subst Δ.layoutSubst = τ := by
+  induction τ using BC.Value.induct with
+  | lit l => intro h; simp [BC.Value.subst]
+  | var a => intro h; simp [BC.Value.hasNoVariable] at h
+  | tuple τs ih =>
+      intro h
+      simp only [BC.Value.hasNoVariable] at h
+      have hm := map_subst_eq_self Δ (fun τ ht => ih τ ht (h τ ht))
+      simpa only [BC.Value.subst] using congrArg BC.Value.tuple hm
+  | mutBorrow α p c ihp ihc =>
+      intro h
+      simp only [BC.Value.hasNoVariable] at h
+      simp only [BC.Value.subst, ihp h.1, ihc h.2]
+      simp [TyVarCtx.layoutSubst]
+  | shrBorrow α τ ih =>
+      intro h
+      simp only [BC.Value.hasNoVariable] at h
+      simp only [BC.Value.subst, ih h]
+      simp [TyVarCtx.layoutSubst]
+  | mutLoan α τ ih =>
+      intro h
+      simp only [BC.Value.hasNoVariable] at h
+      simp only [BC.Value.subst, ih h]
+      simp [TyVarCtx.layoutSubst]
+  | shrLoan α τ ih =>
+      intro h
+      simp only [BC.Value.hasNoVariable] at h
+      simp only [BC.Value.subst, ih h]
+      simp [TyVarCtx.layoutSubst]
+  | box τ ih =>
+      intro h
+      simp only [BC.Value.hasNoVariable] at h
+      simpa only [BC.Value.subst] using congrArg BC.Value.box (ih h)
+  | adt T αs τs ih =>
+      intro h
+      simp only [BC.Value.hasNoVariable] at h
+      have hm := map_subst_eq_self Δ (fun τ ht => ih τ ht (h τ ht))
+      simp only [BC.Value.subst, hm]
+      simp [TyVarCtx.layoutSubst]
+  | cons T n αs τs vs iht ihv =>
+      intro h
+      simp only [BC.Value.hasNoVariable] at h
+      have ht := map_subst_eq_self Δ (fun τ hm => iht τ hm (h.1 τ hm))
+      have hv := map_subst_eq_self Δ (fun τ hm => ihv τ hm (h.2 τ hm))
+      simp only [BC.Value.subst, ht, hv]
+      simp [TyVarCtx.layoutSubst]
+  | bot τ ih =>
+      intro h
+      simp only [BC.Value.hasNoVariable] at h
+      simpa only [BC.Value.subst] using congrArg BC.Value.bot (ih h)
+
+private theorem hasType_layout_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Ξ : BC.LftCtx} {Α Β : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allowDead)
+    (ht : HasType D Δ Ξ Β v τ) :
+    BC.Compat D (v.toBC.subst Δ.layoutSubst) (τ.subst Δ.layoutSubst) := by
+  obtain ⟨τ_v, hto, hsub⟩ := ht
+  rw [← hto.toBC_eq] at hsub
+  exact Call.compat_subst hD hw.toBC.arityOk (hsub.toCompat hD hw.toBC)
+
+private theorem compatType_layout_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
+    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allowDead)
+    (ht : CompatType D v τ) :
+    BC.Compat D (v.toBC.subst Δ.layoutSubst) (τ.subst Δ.layoutSubst) := by
+  obtain ⟨τ_v, hto, hc⟩ := ht
+  rw [← hto.toBC_eq] at hc
+  exact Call.compat_subst hD hw.toBC.arityOk hc
+
+private theorem sequence_layout_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {τ : BC.Value} {τs : List BC.Value}
+    (hD : D.WellFormed) (hw : τ.WellFormed D Δ.toBC)
+    (hs : subtypeSequence D Δ Γ Α τ τs) :
+    BC.Compat D (τ.subst Δ.layoutSubst) ((latestFuture τ τs).subst Δ.layoutSubst) :=
+  Call.compat_subst hD hw.arityOk ((subtypeSequence.baseToLatest hD hw hs).toCompat hD hw)
+
+private theorem tuple_compat {D : BC.DeclCtx} {τs υs : List BC.Value}
+    (h : List.Forall₂ (BC.Compat D) τs υs) :
+    BC.Compat D (.tuple τs) (.tuple υs) := by
+  refine .tuple rfl rfl h.length_eq ?_
+  intro i hi
+  exact h.get hi (by simpa only [h.length_eq] using hi)
+
+mutual
+
+/-- Every related target has a layout compatible with the source's instantiated BC view. -/
+theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {v : Value} {w : LLBC.Value}
+    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
+    (hw : v.WellFormed D Δ Γ Α allowDead) (he : ToLLBC D Δ v w) :
+    ∃ τ_l, LLBC.Value.HasLayout D w τ_l ∧
+      BC.Compat D τ_l (v.toBC.subst Δ.layoutSubst) := by
+  cases v with
+  | lit lv =>
+      rw [ToLLBC.cases_iff] at he
+      subst w
+      refine ⟨lv.toType, ?_, ?_⟩
+      · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
+      · apply BC.Compat.refl
+        simp [Value.toBC, BC.Literal.Val.toType, BC.Value.subst]
+  | var name v =>
+      rw [ToLLBC.cases_iff] at he
+      simp only [Value.WellFormed] at hw
+      obtain ⟨τ, hlookup, hwv, ht, hf, hτ, hforget⟩ := hw
+      obtain ⟨τ_l, hl, hc⟩ := Value.WellFormed.layout_toLLBC hD hΔ hwv he
+      have hlink := hasType_layout_compat hD hwv ht
+      have hfixed := subst_layout_noVar Δ τ (hΔ.concrete hlookup)
+      have hvar : (BC.Value.var name).subst Δ.layoutSubst = τ := by
+        simp [BC.Value.subst, TyVarCtx.layoutSubst, hlookup]
+      refine ⟨τ_l, ?_, ?_⟩
+      · exact hl
+      · simpa only [Value.toBC, hvar, hfixed] using hc.trans hlink
+  | tuple vs =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨ws, rfl, he⟩ := he
+      simp only [Value.WellFormed] at hw
+      obtain ⟨τs, hl, hc⟩ := Values.WellFormed.layout_toLLBC hD hΔ hw he
+      refine ⟨.tuple τs, ?_, ?_⟩
+      · simp [LLBC.Value.HasLayout, LLBC.Value.layout, hl]
+      · simpa [Value.toBC, BC.Value.subst, List.map_map, Function.comp_def] using tuple_compat hc
+  | mutLoan vis ℓ α₀ α τ_f τs =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨τ_l, rfl, hAnn⟩ := he
+      simp only [Value.WellFormed] at hw
+      obtain ⟨hle, hhidden, hs, hbase, htail⟩ := hw
+      have hc := hAnn.symm.trans (sequence_layout_compat hD hbase hs)
+      refine ⟨τ_l, ?_, ?_⟩
+      · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
+      · cases vis with
+        | false => simpa only [Value.toBC] using hc
+        | true =>
+            simp only [Value.toBC, BC.Value.subst]
+            exact BC.Compat.symm (BC.Compat.mutLoan rfl hc.symm)
+  | mutBorrow ℓ α₀ α τ_p v =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨w_c, rfl, he⟩ := he
+      simp only [Value.WellFormed] at hw
+      obtain ⟨hle, ht, hwv, hτ⟩ := hw
+      obtain ⟨τ_l, hl, hc⟩ := Value.WellFormed.layout_toLLBC hD hΔ hwv he
+      have hp := compatType_layout_compat hD hwv ht
+      simp only [LLBC.Value.HasLayout] at hl
+      refine ⟨.mutBorrow none τ_l τ_l, ?_, ?_⟩
+      · simp [LLBC.Value.HasLayout, LLBC.Value.layout, hl, LLBC.erasedLifetime]
+      · simp only [Value.toBC, BC.Value.subst]
+        exact .mutBorrow rfl rfl (hc.trans hp) hc
+  | deadMutBorrow α τ_p τ_c ov =>
+      cases ov with
+      | none =>
+          rw [ToLLBC.cases_iff] at he
+          obtain ⟨τ_l, rfl, hAnn⟩ := he
+          refine ⟨τ_l, ?_, ?_⟩
+          · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
+          · simpa only [Value.toBC] using hAnn.symm
+      | some v =>
+          rw [ToLLBC.cases_iff] at he
+          simp only [Value.WellFormed] at hw
+          obtain ⟨hcpc, hd, ht, hf, hwv, hτp, hτc⟩ := hw
+          obtain ⟨τ_l, hl, hc⟩ := Value.WellFormed.layout_toLLBC hD hΔ hwv he
+          have hlink := hasType_layout_compat hD hwv ht
+          exact ⟨τ_l, hl,
+            by simpa only [Value.toBC] using hc.trans hlink⟩
+  | cyclicMutLoan vis ℓ α τ_f τs =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨τ_l, rfl, hAnn⟩ := he
+      simp only [Value.WellFormed] at hw
+      obtain ⟨hhidden, hs, hbase, htail⟩ := hw
+      have hc := hAnn.symm.trans (sequence_layout_compat hD hbase hs)
+      refine ⟨τ_l, ?_, ?_⟩
+      · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
+      · cases vis with
+        | false => simpa only [Value.toBC] using hc
+        | true =>
+            simp only [Value.toBC, BC.Value.subst]
+            exact BC.Compat.symm (BC.Compat.mutLoan rfl hc.symm)
+  | cyclicMutBorrow ℓ β τ_p τ_c v =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨τ_l, w_c, rfl, hAnn, he⟩ := he
+      refine ⟨τ_l, ?_, ?_⟩
+      · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
+      · simpa only [Value.toBC] using hAnn.symm
+  | virtualMutLoan α₀ α v τ_f τs =>
+      rw [ToLLBC.cases_iff] at he
+      simp only [Value.WellFormed] at hw
+      obtain ⟨hwv, hle, ht, hs, hf, hbase, htail⟩ := hw
+      obtain ⟨τ_l, hl, hc⟩ := Value.WellFormed.layout_toLLBC hD hΔ hwv he
+      have hlink := hasType_layout_compat hD hwv ht
+      have hseq := sequence_layout_compat hD hbase hs
+      refine ⟨τ_l, ?_, ?_⟩
+      · exact hl
+      · simp only [Value.toBC, BC.Value.subst]
+        exact BC.Compat.symm (BC.Compat.mutLoan rfl (hc.trans (hlink.trans hseq)).symm)
+  | fakeMutLoan α v =>
+      rw [ToLLBC.cases_iff] at he
+      simp only [Value.WellFormed] at hw
+      obtain ⟨τ_l, hl, hc⟩ := Value.WellFormed.layout_toLLBC hD hΔ hw he
+      refine ⟨τ_l, ?_, ?_⟩
+      · exact hl
+      · simp only [Value.toBC, BC.Value.subst]
+        exact BC.Compat.symm (BC.Compat.mutLoan rfl hc.symm)
+  | shrLoan vis ℓ α v =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨w_c, rfl, he⟩ := he
+      simp only [Value.WellFormed] at hw
+      obtain ⟨τ_l, hl, hc⟩ := Value.WellFormed.layout_toLLBC hD hΔ hw.2 he
+      simp only [LLBC.Value.HasLayout] at hl
+      refine ⟨τ_l, ?_, ?_⟩
+      · simpa only [LLBC.Value.HasLayout, LLBC.Value.layout] using hl
+      · cases vis with
+        | false => simpa only [Value.toBC] using hc
+        | true =>
+            simp only [Value.toBC, BC.Value.subst]
+            exact BC.Compat.symm (BC.Compat.shrLoan rfl hc.symm)
+  | shrBorrow ℓ P α₀ τ₀ α τ =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨τ', rfl, hAnn⟩ := he
+      refine ⟨.shrBorrow none τ', ?_, ?_⟩
+      · simp [LLBC.Value.HasLayout, LLBC.Value.layout, LLBC.erasedLifetime]
+      · simp only [Value.toBC, BC.Value.subst]
+        exact .shrBorrow rfl rfl hAnn.symm
+  | deadShrBorrow α τ ov =>
+      cases ov with
+      | none =>
+          rw [ToLLBC.cases_iff] at he
+          obtain ⟨τ_l, rfl, hAnn⟩ := he
+          refine ⟨τ_l, ?_, ?_⟩
+          · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
+          · simpa only [Value.toBC] using hAnn.symm
+      | some v =>
+          rw [ToLLBC.cases_iff] at he
+          simp only [Value.WellFormed] at hw
+          obtain ⟨hd, ht, hf, hwv, hτ⟩ := hw
+          obtain ⟨τ_l, hl, hc⟩ := Value.WellFormed.layout_toLLBC hD hΔ hwv he
+          have hlink := compatType_layout_compat hD hwv ht
+          exact ⟨τ_l, hl,
+            by simpa only [Value.toBC] using hc.trans hlink⟩
+  | box v =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨w_c, rfl, he⟩ := he
+      simp only [Value.WellFormed] at hw
+      obtain ⟨τ_l, hl, hc⟩ := Value.WellFormed.layout_toLLBC hD hΔ hw he
+      simp only [LLBC.Value.HasLayout] at hl
+      refine ⟨.box τ_l, ?_, ?_⟩
+      · simp [LLBC.Value.HasLayout, LLBC.Value.layout, hl]
+      · simp only [Value.toBC, BC.Value.subst]
+        exact .box rfl rfl hc
+  | adt T n cons αs τs vs =>
+      rw [ToLLBC.cases_iff] at he
+      obtain ⟨τs', ws, rfl, hAnn, he⟩ := he
+      have hwBC := hw.toBC
+      simp only [Value.WellFormed] at hw
+      obtain ⟨⟨T_d, hd, hα, hτ, c, hn, hvalid, hfields⟩, hvs, hfoldWF⟩ := hw
+      subst n
+      have hfold : BC.Compat D (Value.adt T (some c) cons αs τs vs).toBC
+          (.adt T αs τs) := by
+        apply BC.Compat.ofShape hwBC hfoldWF
+        cases cons with
+        | false => simp [Value.toBC, BC.Value.shape]
+        | true => simp [Value.toBC, BC.Value.shape]
+      have hfold' := Call.compat_subst (σ := Δ.layoutSubst) hD hwBC.arityOk hfold
+      have hheader : BC.Compat D
+          (.adt T (List.replicate T_d.lifetimes.length LLBC.erasedLifetime)
+            τs')
+          ((BC.Value.adt T αs τs).subst Δ.layoutSubst) := by
+        simp only [BC.Value.subst]
+        refine .adt rfl rfl ?_ ?_ ?_
+        · simpa only [List.length_replicate, List.length_map] using hα.symm
+        · simpa only [List.length_map] using hAnn.length_eq.symm
+        · intro j hj
+          have hi : j < τs.length := by simpa only [hAnn.length_eq] using hj
+          simpa only [List.get_eq_getElem, List.getElem_map] using (hAnn.get hi hj).symm
+      refine ⟨.adt T (List.replicate T_d.lifetimes.length LLBC.erasedLifetime)
+        τs', ?_, hheader.trans hfold'.symm⟩
+      simp only [BC.DeclCtx.HasTypeDecl] at hd
+      simp [LLBC.Value.HasLayout, LLBC.Value.layout, hd]
+  | bot ov τ =>
+      cases ov with
+      | none =>
+          rw [ToLLBC.cases_iff] at he
+          obtain ⟨τ', rfl, hAnn⟩ := he
+          refine ⟨τ', ?_, ?_⟩
+          · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
+          · simp only [Value.toBC, BC.Value.subst]
+            exact BC.Compat.symm (BC.Compat.bot rfl hAnn)
+      | some v =>
+          rw [ToLLBC.cases_iff] at he
+          simp only [Value.WellFormed] at hw
+          obtain ⟨hf, ht, hwv, hτ⟩ := hw
+          obtain ⟨τ_l, hl, hc⟩ := Value.WellFormed.layout_toLLBC hD hΔ hwv he
+          have hlink := compatType_layout_compat hD hwv ht
+          refine ⟨τ_l, ?_, ?_⟩
+          · exact hl
+          · simp only [Value.toBC, BC.Value.subst]
+            exact BC.Compat.symm (BC.Compat.bot rfl (hc.trans hlink).symm)
+termination_by sizeOf v
+
+theorem Values.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {vs : List Value} {ws : List LLBC.Value}
+    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
+    (hw : Values.WellFormed D Δ Γ Α vs allowDead) (he : List.Forall₂ (ToLLBC D Δ) vs ws) :
+    ∃ τs, ws.mapM (LLBC.Value.layout D) = some τs ∧
+      List.Forall₂ (BC.Compat D) τs (vs.map (fun v => v.toBC.subst Δ.layoutSubst)) := by
+  cases vs with
+  | nil => cases he; exact ⟨[], rfl, .nil⟩
+  | cons v vs =>
+      cases he with
+      | cons hv hs =>
+          simp only [Values.WellFormed] at hw
+          obtain ⟨τ, hl, hc⟩ := Value.WellFormed.layout_toLLBC hD hΔ hw.1 hv
+          obtain ⟨τs, hls, hcs⟩ := Values.WellFormed.layout_toLLBC hD hΔ hw.2 hs
+          simp only [LLBC.Value.HasLayout] at hl
+          refine ⟨τ :: τs, ?_, .cons hc hcs⟩
+          simp [List.mapM_cons, hl, hls]
+termination_by sizeOf vs
+
+end
+
+/-- Transport a source field compatibility check to the supplied target value. -/
+theorem CompatType.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Α : BC.LftSet} {allowDead : Bool} {v : Value} {w : LLBC.Value} {τ : BC.Value}
+    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
+    (hw : v.WellFormed D Δ Γ Α allowDead) (ht : CompatType D v τ)
+    (he : ToLLBC D Δ v w) : w.Compatible D (τ.subst Δ.layoutSubst) := by
+  obtain ⟨τ_l, hl, hc⟩ := hw.layout_toLLBC hD hΔ he
+  exact ⟨τ_l, hl, hc.trans (compatType_layout_compat hD hw ht)⟩
+
+theorem _root_.BorrowCheck.LLBC.SimInv.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value} {w : LLBC.Value}
+    (hinv : LLBC.SimInv D Δ Γ Ω) (hr : EnvRead Ω π v) (he : ToLLBC D Δ v w) :
+    ∃ τ_l, LLBC.Value.HasLayout D w τ_l ∧
+      BC.Compat D τ_l (v.toBC.subst Δ.layoutSubst) := by
+  obtain ⟨Α, hw⟩ := hinv.toWellFormed.readValue hr
+  exact Value.WellFormed.layout_toLLBC hinv.declsWf hinv.tyVarsWf hw he
+
+end BorrowCheck.LLBCA
+
+end

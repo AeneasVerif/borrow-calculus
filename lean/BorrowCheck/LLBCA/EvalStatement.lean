@@ -217,35 +217,26 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ br ∈ branches, br.1 ≠ lv) →
       EvalBlock D Δ Γ Ω' n b_other o →
       EvalStmt D Δ Γ Ω n s o
-  /-- Eval-Match-Cons: a constructor view selects its branch without updating
+  /-- Eval-Match-Cons: the concrete constructor selects its branch without updating
       either the concrete value or the stored view. -/
   | matchCons : ∀ {Γ : LftCtx} {Ω : Env} {m : Nat} {s : Statement}
-      {o : Outcome} {p T n αs τs υs π b_l} {l : Nat}
+      {o : Outcome} {p T n cons αs τs vs π b_l} {l : Nat}
       {branches : List (Nat × Block)},
       s = .match p branches →
-      BC.EnvAccess Γ Ω.toBC p .immut (.cons T n αs τs υs) π →
+      Place Γ Ω p .immut (.adt T (some n) cons αs τs vs) π →
       branches[l]? = some (n, b_l) →
       EvalBlock D Δ Γ Ω m b_l o →
       EvalStmt D Δ Γ Ω m s o
-  /-- Eval-Match-Adt: the exact folded BC view and the concrete constructor
-      may have different arguments. Shared typing relates the accessed value
-      to the constructor view. Checked refinement must convert exactly to BC's
-      constructor write on the original environment. -/
+  /-- Eval-Match-Adt: select the concrete constructor, refine the environment,
+      then evaluate its branch. -/
   | matchAdt : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
-      {p T c cons αs τs αs₀ τs₀ vs π π_BC T_d Ω_l «Ω_BC,l» b_l} {l : Nat}
+      {p T c cons αs τs vs π Ω_l b_l} {l : Nat}
       {branches : List (Nat × Block)},
       s = .match p branches →
-      BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π_BC →
-      Place Γ Ω p .immut (.adt T (some c) cons αs₀ τs₀ vs) π →
-      D.HasTypeDecl T T_d →
+      Place Γ Ω p .immut (.adt T (some c) cons αs τs vs) π →
       branches[l]? = some (c, b_l) →
-      SharedSubtypeVT D Δ Γ (.adt T (some c) cons αs₀ τs₀ vs)
-        (.cons T c αs τs (T_d.fieldTypes c αs τs)) →
-      BC.EnvWrite Ω.toBC π_BC
-        (.cons T c αs τs (T_d.fieldTypes c αs τs)) «Ω_BC,l» →
       RawRefine D Δ Γ Ω Ω_l →
-      Ω_l.toBC = «Ω_BC,l» →
       EvalBlock D Δ Γ Ω_l n b_l o →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Loop-OutOfFuel -/
@@ -291,10 +282,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       o = .outOfFuel →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Call-Body-Return: the callee returned. The output value is *moved* out
-      of `@out`. It is widened *in place first*, to the declared output type —
-      which is what BC's `Eval-Call` writes, and which
-      function-declaration well-formedness (`wf_fun_decl`) declares moveable —
-      so that the move is possible at all. Every remaining binding of the
+      of `@out`. It may first be widened in place to a moveable view.
+      Every remaining binding of the
       callee frame must then be forgettable, the frame is popped,
       and the output value is written at the destination, the overwritten value
       going to an anonymous binding.
@@ -323,6 +312,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
           op_k (υs k)
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) →
+      (∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
+        HasType D Δ Γ ∅ (υs k) (τ.subst σ)) →
       SubstFresh σ f_d Γ αs τs (Ωs m) →
       Γ₁ = Γ.freeze →
       EnvSubtype D Δ Γ₁
@@ -367,6 +358,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
           op_k (υs k)
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) →
+      (∀ k < m, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
+        HasType D Δ Γ ∅ (υs k) (τ.subst σ)) →
       SubstFresh σ f_d Γ αs τs (Ωs m) →
       Γ₁ = Γ.freeze →
       EnvSubtype D Δ Γ₁

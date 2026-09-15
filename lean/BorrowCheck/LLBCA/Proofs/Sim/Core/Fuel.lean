@@ -95,9 +95,8 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .matchCons hs haccess hbranch (ih m hle hne)
   case matchAdt =>
       intros
-      rename_i hs haccess hplace hdecl hbranch hshared hwrite hrefine heq _ ih m hle hne
-      exact .matchAdt hs haccess hplace hdecl hbranch hshared hwrite hrefine heq
-        (ih m hle hne)
+      rename_i hs hplace hbranch hrefine _ ih m hle hne
+      exact .matchAdt hs hplace hbranch hrefine (ih m hle hne)
   case loopOutOfFuel =>
       intros
       rename_i _ _ ho _ _ hne
@@ -129,26 +128,26 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
   case callBodyReturn =>
       intros
       rename_i hs hn hdecl hlen_αs hlen_τs hm hm_inputs hlfts htys hΩs_zero
-        hops hfresh hΓ₁ hsubE hframe _ hΓ'le hplace_o hsub_out hwrite_o hmove
+        hops hinputs hfresh hΓ₁ hsubE hframe _ hΓ'le hplace_o hsub_out hwrite_o hmove
         hforget_frame hΩ'₄ hplace_dest hto_dest hcompat hforget_dest
         hwrite_dest hΩ'' ho ih m hle hne
       cases m with
       | zero => exact absurd hle (by omega)
       | succ m' =>
           exact .callBodyReturn hs rfl hdecl hlen_αs hlen_τs hm hm_inputs hlfts
-            htys hΩs_zero hops hfresh hΓ₁ hsubE hframe
+            htys hΩs_zero hops hinputs hfresh hΓ₁ hsubE hframe
             (ih m' (by omega) (by simp))
             hΓ'le hplace_o hsub_out hwrite_o hmove hforget_frame hΩ'₄
             hplace_dest hto_dest hcompat hforget_dest hwrite_dest hΩ'' ho
   case callBodyStop =>
       intros
       rename_i hs hn hdecl hlen_αs hlen_τs hm hm_inputs hlfts htys hΩs_zero
-        hops hfresh hΓ₁ hsubE hframe _ hstop ih m hle hne
+        hops hinputs hfresh hΓ₁ hsubE hframe _ hstop ih m hle hne
       cases m with
       | zero => exact absurd hle (by omega)
       | succ m' =>
           exact .callBodyStop hs rfl hdecl hlen_αs hlen_τs hm hm_inputs hlfts
-            htys hΩs_zero hops hfresh hΓ₁ hsubE hframe
+            htys hΩs_zero hops hinputs hfresh hΓ₁ hsubE hframe
             (ih m' (by omega) hne) hstop
   case empty =>
       intros

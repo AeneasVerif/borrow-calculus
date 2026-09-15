@@ -395,7 +395,9 @@ def Env.consAnonList : List Value → Env → Env
 
 /-! ### DocGen annotations -/
 attribute [typst "eframe"] EnvElem.frame
-attribute [typst "ebinding" [true, true] false] EnvElem.binding
+attribute [typst "ebinding" [true, true]] EnvElem.binding
+attribute [typst "llbcEnv" [true] false] Env.mk
+attribute [typst "llbcEnv" [true] false] Env.elems
 attribute [typst "avlit" [true] false] Value.lit
 attribute [typst "avvar" [true, true]] Value.var
 attribute [typst "ttuple" [true] false] Value.tuple
