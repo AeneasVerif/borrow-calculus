@@ -20,6 +20,7 @@ public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.LLBCA.Proofs.Lifetime
 public import BorrowCheck.LLBCA.Proofs.HasNoVariable
 public import BorrowCheck.LLBCA.Proofs.TyVarCtx
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Defs
 public import BorrowCheck.BC.Subtyping
 public import BorrowCheck.BC.DeclWellFormed
 
@@ -324,8 +325,8 @@ theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
       (∃ β τ_p τ_c w, v = .cyclicMutBorrow ℓ β τ_p τ_c w) := by
   cases v <;> simp [Value.mutBorrowId, eq_comm]
 
-/-- The structural simulation invariant, excluding the cycle-containment
-    obligation, carried as **named fields**. `held` is a distinguished prefix of
+/-- The structural simulation invariant, excluding cycle containment and
+    counted acyclicity, carried as **named fields**. `held` is a distinguished prefix of
     intermediate operand results; only anonymous bindings in the persistent base
     `Ω` must be droppable. The last field is the *outer frames are frozen*
     invariant (`doc/Proofs/llbca.typ`, § Environments). -/
@@ -338,15 +339,17 @@ structure Env.CoreSimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- The *outer frames are frozen* invariant. -/
   outerFrozen : Env.OuterFramesFrozen Γ Ω
 
-/-- Full simulation invariant, carried as **named fields**: the core invariant
-    plus WF-CYCLE (`Env.ClosedCycles`, defined in
-    `LLBCA/Reorganization.lean`). -/
+/-- Full simulation invariant: the core invariant, WF-CYCLE
+    (`Env.ClosedCycles`), and counted borrow-dependency acyclicity over the
+    environment together with its held intermediate values. -/
 structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (held : List Value) (Ω : Env) : Prop where
   /-- The structural part of the invariant. -/
   core : Env.CoreSimInvariant D Δ Γ held Ω
   /-- WF-CYCLE: every cyclic mutable loan lies inside its partner borrow. -/
   closedCycles : Env.ClosedCycles (Env.consAnonList held Ω)
+  /-- Every borrow-dependency cycle crosses a pointer indirection. -/
+  borrowDepAcyclic : (Env.consAnonList held Ω).BorrowDepAcyclic
 
 /-- **A cyclic mutable borrow and its matching cyclic mutable loan always live
     in the same frame.**
@@ -535,9 +538,9 @@ theorem Env.CyclicPairsSameFrame.envWrite₂ {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Invariant maintained while simulating `Reorg-EndLifetimes`.
     `Ω'_r` is the final BC environment fixed by the source derivation.
 
-    The eight conditions are carried as **named fields**, in the order below.
+    The nine conditions are carried as **named fields**, in the order below.
 
-    `endable` is the reference's own `endable(D, Δ, Γ, Α, Ω)`
+    `endable` is the reference's own `endable(D, Δ, Γ.kill Α, Ω)`
     (`doc/Proofs/llbca.typ`, § Reorganizations), which looks at the named
     bindings of the *current frame* only. Nothing more is needed: by
     `outerFrozen` a value outside the current frame has only `∅` or frozen
@@ -554,7 +557,7 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Alpha : Finset Lifetime) (Ω'_r : BC.Env) (Ω : Env) : Prop where
   /-- Killing the predecessors of `Α` preserves every frozen lifetime of `Γ`. -/
   group : BC.EndableLifetimeCtx Γ Alpha
-  /-- The reference's `endable(D, Δ, Γ, Α, Ω)`. -/
+  /-- The reference's `endable(D, Δ, Γ.kill Α, Ω)`. -/
   endable : Endable D Δ (Γ.killSet Alpha) Ω
   /-- Every lifetime stored in the environment is valid. -/
   allValid : Env.AllValidLifetimes Γ Ω
@@ -569,6 +572,8 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   anonDroppable : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
   /-- A cyclic loan and its borrow stay in the same frame. -/
   cyclicPairsSameFrame : Env.CyclicPairsSameFrame Ω
+  /-- Every borrow-dependency cycle crosses a pointer indirection. -/
+  borrowDepAcyclic : Ω.BorrowDepAcyclic
 
 /-- Every value reachable in a well-formed environment is well-formed. -/
 theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}

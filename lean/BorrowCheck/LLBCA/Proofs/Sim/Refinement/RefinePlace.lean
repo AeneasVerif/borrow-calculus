@@ -21,7 +21,6 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {vs : List Value} {π_v : Path}
     (hD : D.WellFormed)
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hacyc : Ω.BorrowDepAcyclic)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d)
     (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v)
@@ -30,11 +29,10 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     ∃ Ω_l,
       Refine D Δ Γ Ω Ω_l ∧
       Env.SimInvariant D Δ Γ [] Ω_l ∧
-      Ω_l.BorrowDepAcyclic ∧
       Ω_l.toBC = Ω_c := by
   rcases updateViewPlace_construction hD hinv hacc hT hpl hwr with hphysical | hshared
-  · obtain ⟨Ω_l, -, hr, hi, ha, he⟩ := hphysical.refines hT hinv hacyc
-    exact ⟨Ω_l, hr, hi, ha, he⟩
+  · obtain ⟨Ω_l, -, hr, hi, he⟩ := hphysical.refines hT hinv
+    exact ⟨Ω_l, hr, hi, he⟩
   · obtain ⟨π_b, ℓ, P_b, α₀, τ₀, α, σ, σ', Q, Pi_b,
       hread, hfind, -, hspine, hnonempty, hacc_b, hwr_b, hlift, hcont⟩ := hshared
     have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -52,11 +50,11 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     have hal_w : BC.Value.AllValidLifetimes Γ (.shrBorrow (some α₀) σ) :=
       ⟨hal.1, hal.2.2.2⟩
     obtain ⟨v, π', hpe, hview, hlv⟩ :=
-      placeEval_shared_subtype hwf hacyc hacc_w (.immut rfl rfl) _
+      placeEval_shared_subtype hwf hinv.borrowDepAcyclic hacc_w (.immut rfl rfl) _
         hview_w (.deref :: Q) rfl (.shrBorrow (some α₀) σ) rfl
         π_b π_b hal hal_w hread
     obtain ⟨c', cons', αs', τs', vs', π'', hc, hpe', -⟩ :=
-      hpe.normalize_adt_aux Ω.loanSet.card hwf hacyc
+      hpe.normalize_adt_aux Ω.loanSet.card hwf hinv.borrowDepAcyclic
         (Finset.empty_subset _) (by simp) hT (Or.inl rfl)
         hread hview hlv Env.ZeroReach.empty
     obtain ⟨heq, -⟩ := (hlift _ _ hpe').adt_agree hwf.toWellFormed hpl
@@ -75,18 +73,18 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         (.cons T c αs τs (T_d.fieldTypes c αs τs)) (.shrBorrow (some α₀) σ') :=
       .derefShrBorrow rfl rfl rfl hwr_b
     obtain ⟨Ω₁, w, η, hprep, hrw, hvw, -, hη, -, -, -⟩ :=
-      shared_access_preparation hinv hacyc hread hview_i hw_i hal_i hal_w
+      shared_access_preparation hinv hread hview_i hw_i hal_i hal_w
         hbelow hacc_w hT hc hpe' hwrite_w
-    obtain ⟨τ₁, hr₁, -, -⟩ := hprep.shared_spine hinv hacyc hread hspine
+    obtain ⟨τ₁, hr₁, -, -⟩ := hprep.shared_spine hinv hread hspine
     have heq := hrw.det hr₁
     cases heq
-    obtain ⟨hinv₁, -⟩ := hprep.refinement.preserves hinv hacyc
+    have hinv₁ := hprep.refinement.preserves hinv
     have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
       simpa only [Env.consAnonList_nil] using hinv₁.core.wellFormedAndLive
     have hwhole := hvw.trans hwf₁.declsWf
       (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
     have hready := (hwhole.shrBorrow_components hal.1).2
-    apply hprep.finish_constructor hinv hacyc hfind hread hspine hnonempty
+    apply hprep.finish_constructor hinv hfind hread hspine hnonempty
       hacc_b hT hc hwr_b ⟨τ₁, hr₁, hready⟩
     intro initial hbelow hready
     obtain ⟨selected, -, hbc, hw⟩ := hcont initial hbelow hready

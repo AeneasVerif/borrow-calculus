@@ -487,7 +487,7 @@ theorem shared_root_constructor_refines
     {c : Nat} {cons : Bool}
     {αs₀ αs αs_a : List (Option Lifetime)} {τs₀ τs τs_a : List BC.Value}
     {vs : List Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some i)
     (hlook : Ω.lookup i = some
       (.shrBorrow ℓ P_b α₀ (.adt T αs₀ τs₀) α (.adt T αs τs)))
@@ -499,7 +499,7 @@ theorem shared_root_constructor_refines
     let out := Ω.update i (.shrBorrow ℓ P_b α₀
       (.cons T c αs₀ τs₀ (T_d.fieldTypes c αs₀ τs₀)) α
       (.cons T c αs τs (T_d.fieldTypes c αs τs)))
-    Refine D Δ Γ Ω out ∧ Env.SimInvariant D Δ Γ [] out ∧ out.BorrowDepAcyclic := by
+    Refine D Δ Γ Ω out ∧ Env.SimInvariant D Δ Γ [] out := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hread : EnvRead Ω ⟨i, []⟩
@@ -524,7 +524,7 @@ theorem shared_root_constructor_refines
     obtain ⟨hp, heq⟩ := hr.shrBorrow_eq
     cases heq
   have hmidsb : mid.SharedBorrowLinked D Δ Γ Ω :=
-    hwf.shared_borrow_constructor_link hacyc hT hread hselected
+    hwf.shared_borrow_constructor_link hinv.borrowDepAcyclic hT hread hselected
   obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
   simp only at heq
   subst old
@@ -540,7 +540,7 @@ theorem shared_root_constructor_refines
   have hstep : DirectRefine D Δ Γ Ω (Ω.update i mid) :=
     .initial hlook (.base rfl rfl) hbelow hcurrent (.base rfl rfl) hcheck hwrite
   have hfirst : Refine D Δ Γ Ω (Ω.update i mid) := .step hstep (.refl rfl)
-  obtain ⟨hinv₁, hacyc₁⟩ := hfirst.preserves hinv hacyc
+  have hinv₁ := hfirst.preserves hinv
   have henv := hwrite.initialViews hlook
     (InitialViews.of_write (.base rfl rfl) hbelow (.base rfl rfl))
   have hfind₁ : (Ω.update i mid).findVarPos x = some i :=
@@ -553,25 +553,24 @@ theorem shared_root_constructor_refines
     exact Option.some.inj (hroot.symm.trans hlook₁)
   have hwrite₁ : EnvWrite (Ω.update i mid) ⟨i, []⟩ final
       ((Ω.update i mid).update i final) := .base hlook₁ (.base rfl rfl) rfl
-  obtain ⟨hsecond, hinv₂, hacyc₂⟩ :=
-    hwrite₁.current_constructor_refines hinv₁ hacyc₁ hfind₁ hread₁ hspine₁ hnonempty
+  obtain ⟨hsecond, hinv₂⟩ :=
+    hwrite₁.current_constructor_refines hinv₁ hfind₁ hread₁ hspine₁ hnonempty
       hprepared (.base rfl rfl rfl) hT hc (.base rfl rfl)
   have href : Refine D Δ Γ Ω ((Ω.update i mid).update i final) := .step hstep hsecond
-  rw [Env.update_overwrite] at href hinv₂ hacyc₂
-  exact ⟨href, hinv₂, hacyc₂⟩
+  rw [Env.update_overwrite] at href hinv₂
+  exact ⟨href, hinv₂⟩
 
 theorem matchPlace_adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {p : BC.Place} {π : BC.Path} {T : String}
     {T_d : BC.TypeDecl} {αs : List (Option Lifetime)} {τs : List BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hacyc : Ω.BorrowDepAcyclic)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d) :
     ∃ (c : Nat) (cons : Bool) (αs₀ : List (Option Lifetime))
       (τs₀ : List BC.Value) (vs : List Value) (π_v : Path),
       c < T_d.constructors.length ∧
       Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v := by
-  obtain ⟨⟨hwf, -, -⟩, -⟩ := hinv
+  obtain ⟨⟨hwf, -, -⟩, -, hacyc⟩ := hinv
   rw [Env.consAnonList_nil] at hwf
   obtain ⟨v, π_v, ρ', hpl, hrel, hread, hal⟩ := access_shared hwf hacyc hacc
   obtain ⟨c, cons, αs₀, τs₀, vs, π_v, hc, hpl, -⟩ :=
@@ -589,13 +588,12 @@ theorem matchPlace_constructor_view {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     {c : Nat} {cons : Bool} {αs αs₀ : List (Option Lifetime)}
     {τs τs₀ : List BC.Value} {vs : List Value} {π_v : Path}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hacyc : Ω.BorrowDepAcyclic)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π)
     (hT : D.HasTypeDecl T T_d)
     (hpl : Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π_v) :
     SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs)
       (.cons T c αs τs (T_d.fieldTypes c αs τs)) := by
-  obtain ⟨⟨hwf, -, -⟩, -⟩ := hinv
+  obtain ⟨⟨hwf, -, -⟩, -, hacyc⟩ := hinv
   rw [Env.consAnonList_nil] at hwf
   obtain ⟨v, π₀, ρ', hpl₀, hrel, hread, hal⟩ := access_shared hwf hacyc hacc
   obtain ⟨c', cons', αs₀', τs₀', vs', π_v', hc', hpl', hshared⟩ :=
@@ -1248,13 +1246,13 @@ theorem PhysicalViewUpdatePlaceResult.refines
     {p : BC.Place} {v : Value} {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (hT : D.HasTypeDecl T T_d)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (h : PhysicalViewUpdatePlaceResult D Δ Γ Ω p v (.adt T αs τs)
       (.cons T c αs τs (T_d.fieldTypes c αs τs)) Ω_c) :
     ∃ Ω_l,
       UpdateViewPlace D Δ Γ Ω p (.cons T c αs τs (T_d.fieldTypes c αs τs)) Ω_l ∧
       Refine D Δ Γ Ω Ω_l ∧
-      Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.BorrowDepAcyclic ∧ Ω_l.toBC = Ω_c := by
+      Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.toBC = Ω_c := by
   obtain ⟨π_w, w, Ω_l, hr, hfind, hphysical, hwf, hto, hsub, htow,
     halw, hwfw, hml, hmb, hsb, huv, hwrite, hbc⟩ := h
   have hwfBC := hwfw.toBC
@@ -1267,12 +1265,12 @@ theorem PhysicalViewUpdatePlaceResult.refines
     intro Γ' Α'
     rw [htow, hto]
     exact .consAdt rfl rfl hT (.refl rfl) hc rfl rfl (fun i hi => .refl rfl)
-  obtain ⟨hinv', hacyc'⟩ :=
-    hwrite.retarget_preserves hinv hacyc hfind hphysical hsub hback hwfw halw hmb hsb
+  have hinv' :=
+    hwrite.retarget_preserves hinv hfind hphysical hsub hback hwfw halw hmb hsb
   have hwfΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have href := hwrite.physicalRefine hwfΩ hfind hphysical hsub hback hwfw halw hmb hsb
-  exact ⟨Ω_l, huv, href, hinv', hacyc', hbc⟩
+  exact ⟨Ω_l, huv, href, hinv', hbc⟩
 
 /-- The legacy physical update retains its invariant-preservation contract. -/
 theorem PhysicalViewUpdatePlaceResult.preserves
@@ -1280,14 +1278,14 @@ theorem PhysicalViewUpdatePlaceResult.preserves
     {p : BC.Place} {v : Value} {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     (hT : D.HasTypeDecl T T_d)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (h : PhysicalViewUpdatePlaceResult D Δ Γ Ω p v (.adt T αs τs)
       (.cons T c αs τs (T_d.fieldTypes c αs τs)) Ω_c) :
     ∃ Ω_l,
       UpdateViewPlace D Δ Γ Ω p (.cons T c αs τs (T_d.fieldTypes c αs τs)) Ω_l ∧
-      Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.BorrowDepAcyclic ∧ Ω_l.toBC = Ω_c := by
-  obtain ⟨Ω_l, hu, hr, hi, ha, he⟩ := h.refines hT hinv hacyc
-  exact ⟨Ω_l, hu, hi, ha, he⟩
+      Env.SimInvariant D Δ Γ [] Ω_l ∧ Ω_l.toBC = Ω_c := by
+  obtain ⟨Ω_l, hu, hr, hi, he⟩ := h.refines hT hinv
+  exact ⟨Ω_l, hu, hi, he⟩
 
 end BorrowCheck.LLBCA
 

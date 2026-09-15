@@ -524,7 +524,9 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
       (Or.inl ⟨hborrowCur, hloanCur⟩)
   exact ⟨⟨hinv.group, hlocal₂.endable,
     hvalid₂, hfrozen₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
-    hwf₂, hlocal₂.anonDroppable, hpairs₂⟩,
+    hwf₂, hlocal₂.anonDroppable, hpairs₂,
+    Env.BorrowDepAcyclic.giveBack hinv.borrowDepAcyclic hborrow rfl hloan rfl hdisj.symm
+      hwrite_b hsequence hwrite_l⟩,
     hnosb₂⟩
 
 /-- The original seed-specialized give-back contract. The target-death entry

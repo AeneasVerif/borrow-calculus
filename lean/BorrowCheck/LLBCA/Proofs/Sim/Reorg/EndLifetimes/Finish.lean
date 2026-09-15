@@ -3371,6 +3371,7 @@ theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
     (hwf : Env.WellFormedAndLive D Δ (Γ.killSet Alpha) Ω)
     (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
     (hclosed : Ω.ClosedCycles)
+    (hacyc : Ω.BorrowDepAcyclic)
     (hnone : Ω.noLifetimeFor (Γ.killSet Alpha))
     (hend : Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω')
     (hfrozen : ∀ α, BC.LftLive (Γ.killSet Alpha) α →
@@ -3382,7 +3383,7 @@ theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
   have hvalidFrozen : Env.AllValidLifetimes (Γ.endLifetimes Alpha).frozenOnly Ω' :=
     hwf.allLive.endLifetimes (Γ' := (Γ.endLifetimes Alpha).frozenOnly)
       (fun α ha _ => hfrozen α ha) hnone hend
-  refine ⟨⟨?_, hdrop.endLifetimes hnone hend hwf.toWellFormed hwf', ?_⟩, ?_⟩
+  refine ⟨⟨?_, hdrop.endLifetimes hnone hend hwf.toWellFormed hwf', ?_⟩, ?_, ?_⟩
   · rw [Env.consAnonList_nil]
     exact { toWellFormed := hwf', allLive := hall' }
   · intro p hp
@@ -3390,6 +3391,9 @@ theorem Env.SimInvariant.of_metadataEnding {Δ : TyVarCtx}
     exact hvalidFrozen p hmem
   · rw [Env.consAnonList_nil]
     exact hclosed.endLifetimes hend
+  · rw [Env.consAnonList_nil]
+    intro ℓ n hcycle
+    exact hend.borrowDepAcyclic hacyc hcycle
 
 /-- Ending preserves a payload's original frozen context whenever those
 frozen lifetimes stay live in the actual ending context. -/

@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformWrite
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endpoint
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endable
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ReorgBorrowGraph
 
 @[expose] public section
 
@@ -156,7 +157,9 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
     ⟨Ω'.toBC, rfl, hend'⟩,
     hwf', hlocalPres.anonDroppable,
     Env.CyclicPairsSameFrame.envWrite hinv.cyclicPairsSameFrame
-      hinv.wellFormed hwf' hwrite⟩,
+      hinv.wellFormed hwf' hwrite,
+    (SimpleReorgEnd.toReorgEnd (D := D) (Δ := Δ) (.tail .refl hstep)).borrowDepAcyclic
+      hinv.borrowDepAcyclic⟩,
     hnosb'⟩
 
 theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}

@@ -47,7 +47,6 @@ theorem declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω))
-    (ha : ((FunDecl.envCall f_d σ values).pushCallFrame Ω).BorrowDepAcyclic)
     (hvars : ∀ b ∈ ((FunDecl.envCall f_d σ values).pushCallFrame Ω).bindings,
       ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
@@ -56,7 +55,7 @@ theorem declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
     ∃ Ω_c Ω_e : Env,
       EnvSubtype D Δ Γ ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
       Ω_e = Ω_c.pushCallFrame Ω ∧
-      Env.SimInvariant D Δ Γ [] Ω_e ∧ Ω_e.BorrowDepAcyclic ∧
+      Env.SimInvariant D Δ Γ [] Ω_e ∧
       Ω_e.toBC = declaredEnv f_d σ ∧ Ω_e.outFrames = Ω ∧
       (∀ b ∈ Ω_e.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -65,14 +64,12 @@ theorem declared_entry_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lf
     hinv.core.wellFormedAndLive
   obtain ⟨bs, hr, hs, hi, ht⟩ := Env.exists_retargeted_subtype_withCurFrame
     hinv (declaredEnv_subtype Ω hargs) (declaredEnv_allValid hlive) hw.declsWf
-  have ha' : (((FunDecl.envCall f_d σ values).pushCallFrame Ω).withCurFrame bs).BorrowDepAcyclic :=
-    hr.borrowDepAcyclic hw.declsWf hw.toWellFormed hi.core.wellFormedAndLive.toWellFormed ha
   have hf : (((FunDecl.envCall f_d σ values).pushCallFrame Ω).withCurFrame bs).outFrames =
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω).outFrames :=
     congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame _ bs)
   rw [Env.outFrames_pushCallFrame _ _ (FunDecl.envCall_noFrame f_d σ values)] at hf
   exact ⟨⟨bs.map (fun p => .binding p.1 p.2)⟩, _, hs,
     withCurFrame_pushCallFrame (FunDecl.envCall_noFrame f_d σ values) bs,
-    hi, ha', ht, hf, envSubtype_preserves_var_frozen hs hvars⟩
+    hi, ht, hf, envSubtype_preserves_var_frozen hs hvars⟩
 
 end BorrowCheck.LLBCA.Call

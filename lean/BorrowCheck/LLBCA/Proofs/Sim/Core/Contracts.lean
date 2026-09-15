@@ -40,20 +40,13 @@ def CoreRvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 
-/-- Operand simulation including WF-CYCLE (`Env.CyclesInside`) and the counted
-    borrow-dependency invariant.
-
-    `Env.BorrowDepAcyclic` is carried in the conclusion rather than in
-    `Env.SimInvariant` because the environment produced by an operand step is
-    existentially bound here, and consumers that chain two operand evaluations
-    (`rvU32Add_sim`, and `operand_sim_held`'s `Op-Tuple` case) need the
-    invariant for the *intermediate* environment. -/
+/-- Operand simulation including cycle containment and counted
+    borrow-dependency acyclicity in the result's simulation invariant. -/
 def OpSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (op : Operand) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=
   ∃ (Ω' : Env) (v : Value),
     EvalOp D Δ Γ Ω op v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
-    Env.BorrowDepAcyclic (Env.consAnonList [v] Ω') ∧
     Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
 /-- Operand simulation under held intermediate values, including WF-CYCLE and
@@ -64,10 +57,10 @@ def OpSimHeld (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   ∃ (Ω' : Env) (v : Value),
     EvalOp D Δ Γ (Env.consAnonList held Ω) op v (Env.consAnonList held Ω') ∧
     Env.SimInvariant D Δ Γ (v :: held) Ω' ∧
-    Env.BorrowDepAcyclic (Env.consAnonList (v :: held) Ω') ∧
     Ω'.toBC = Ω_r' ∧ v.toBC = τ
 
-/-- Rvalue simulation including WF-CYCLE (`Env.CyclesInside`). -/
+/-- Rvalue simulation including cycle containment and counted
+    borrow-dependency acyclicity in the result's simulation invariant. -/
 def RvSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (Ω : Env) (rv : Rvalue) (τ : BC.Value)
     (Ω_r' : BC.Env) : Prop :=
@@ -87,10 +80,9 @@ more. Aborting must be one of the ways BC allows the statement to abort. Giving
 control back must land on a BC outcome with the *same* result and lifetime
 context, at the converted environment, and must re-establish the invariant.
 
-The counted borrow-dependency invariant is re-established too, exactly as
-`OpSim` does: it is a hypothesis of `StmtSim` and `BlockSim`, so the mutual
-recursion — a block evaluating its first statement and then its tail — could
-not proceed without it. -/
+Counted borrow-dependency acyclicity is part of the simulation invariant at
+both endpoints, including intermediate states in mutual statement/block
+recursion. -/
 
 /-- What an LLBC^α outcome must satisfy to simulate a BC outcome set. -/
 def Outcome.Sim (D : BC.DeclCtx) (Δ : TyVarCtx) (Out : Set BC.Outcome) :
@@ -99,14 +91,12 @@ def Outcome.Sim (D : BC.DeclCtx) (Δ : TyVarCtx) (Out : Set BC.Outcome) :
   | .abort => BC.Outcome.abort ∈ Out
   | .state r Γ' Ω' =>
       Env.SimInvariant D Δ Γ' [] Ω' ∧
-      Ω'.BorrowDepAcyclic ∧
       BC.Outcome.state r Γ' Ω'.toBC ∈ Out
 
 /-- **Statement simulation** at fuel `n`. -/
 def StmtSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
     (Ω : Env) (s : Statement) : Prop :=
   Env.SimInvariant D Δ Γ [] Ω →
-  Ω.BorrowDepAcyclic →
   ∀ Out : Set BC.Outcome,
     BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out →
     ∃ out : Outcome, EvalStmt D Δ Γ Ω n s out ∧ Outcome.Sim D Δ Out out
@@ -115,7 +105,6 @@ def StmtSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
 def BlockSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (n : Nat)
     (Ω : Env) (b : Block) : Prop :=
   Env.SimInvariant D Δ Γ [] Ω →
-  Ω.BorrowDepAcyclic →
   ∀ Out : Set BC.Outcome,
     BC.EvalBlock D Δ.toBC Γ Ω.toBC b Out →
     ∃ out : Outcome, EvalBlock D Δ Γ Ω n b out ∧ Outcome.Sim D Δ Out out

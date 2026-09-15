@@ -183,7 +183,7 @@ theorem EnvWrite.current_constructor_refines
     {τ₀ τ τ' : BC.Value} {α : Option Lifetime}
     {Q : BC.Projs} {Pi : BC.PathElems} {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some π.pos)
     (hborrow : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
     (hspine : ∀ root, Ω.lookup π.pos = some root →
@@ -194,14 +194,14 @@ theorem EnvWrite.current_constructor_refines
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c αs τs (T_d.fieldTypes c αs τs)) τ')
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ P α₀ τ₀ α τ') Ω') :
-    Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.BorrowDepAcyclic := by
+    Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hal := hwf.allLive_of_envRead hborrow
   obtain ⟨hcurrent, hlive⟩ := hacc.write_constructor_refinement hT hc hwr hal.2.2.2
   have href := hwrite.currentRefine hwf hfind hborrow hspine hnonempty
     hprepared hcurrent hlive
-  exact ⟨href, href.preserves hinv hacyc⟩
+  exact ⟨href, href.preserves hinv⟩
 
 end BorrowCheck.LLBCA
 

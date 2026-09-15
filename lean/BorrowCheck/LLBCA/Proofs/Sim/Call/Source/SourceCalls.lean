@@ -16,7 +16,6 @@ def SourceStatementAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : 
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
     Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
-    E.BorrowDepAcyclic →
     E.toBC = substEnv σ Ω_s →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
@@ -36,7 +35,6 @@ def SourceBlockAt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) (n : Nat)
     (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
     (∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) →
     Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] E →
-    E.BorrowDepAcyclic →
     E.toBC = substEnv σ Ω_s →
     (∀ q ∈ E.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     FrameTransport saved E.outFrames →
@@ -58,7 +56,6 @@ def CallInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx) : Pro
     Γ₀.frozen ⊆ Γ.live →
     Γ₀.constraints ⊆ Γ.constraints →
     Env.SimInvariant D Δ Γ [] Ω →
-    Ω.BorrowDepAcyclic →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ Ω.toBC (.call p f αs τs ops) Out →
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
@@ -77,7 +74,6 @@ def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
     Γ₀.frozen ⊆ Γ.frozen →
     Γ₀.constraints ⊆ Γ.constraints →
     Env.SimInvariant D Δ Γ [] Ω →
-    Ω.BorrowDepAcyclic →
     (∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀) →
     BC.EvalStmt D Δ.toBC Γ Ω.toBC (.call p f αs τs ops) Out →
     ∃ out, EvalStmt D Δ Γ Ω n (.call p f αs τs ops) out ∧
@@ -85,7 +81,7 @@ def CallFrozenInductionStep (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ₀ : BC.LftCtx)
 
 theorem CallInductionStep.frozen {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ : BC.LftCtx}
     (h : CallInductionStep D Δ Γ₀) : CallFrozenInductionStep D Δ Γ₀ := by
-  intro n ih Γ Ω p f αs τs ops Out ht hf hc hi ha hv hbc
-  exact h ih ht (fun α hα => Γ.frozenLive (hf hα)) hc hi ha hv hbc
+  intro n ih Γ Ω p f αs τs ops Out ht hf hc hi hv hbc
+  exact h ih ht (fun α hα => Γ.frozenLive (hf hα)) hc hi hv hbc
 
 end BorrowCheck.LLBCA.Call

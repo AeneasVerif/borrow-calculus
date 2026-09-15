@@ -4,6 +4,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndS
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsInvariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformGiveBackSharedEnv
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Basic
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsReorg
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ReorgBorrowGraph
 
 @[expose] public section
 
@@ -813,7 +815,9 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     exact hinv.cyclicPairsSameFrame hsourceLoan hsourceBorrow
   exact ⟨hinv.group, hendable, hvalid, hfrozenOut,
     ⟨(Ω.endHardShrBorrows (Γ.killSet Alpha)).toBC, rfl, hendTarget⟩,
-    hwfTarget, hdrop, hpairs⟩
+    hwfTarget, hdrop, hpairs,
+    (Env.endHardShrBorrows_reorg (D := D) (Δ := Δ)
+      (Ξ := Γ.killSet Alpha) hdead Ω).borrowDepAcyclic hinv.borrowDepAcyclic⟩
 end BorrowCheck.LLBCA
 
 end

@@ -30,10 +30,8 @@ theorem borrowDepAcyclic_read_origin {Ω Ω' : Env}
 
 private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {v : Value} (x : String)
-    (hi : Env.SimInvariant D Δ Γ [v] Ω)
-    (ha : (Env.consAnonList [v] Ω).BorrowDepAcyclic) :
-    Env.SimInvariant D Δ Γ [] ⟨.binding (.named x) v :: Ω.elems⟩ ∧
-      (Env.mk (.binding (.named x) v :: Ω.elems)).BorrowDepAcyclic := by
+    (hi : Env.SimInvariant D Δ Γ [v] Ω) :
+    Env.SimInvariant D Δ Γ [] ⟨.binding (.named x) v :: Ω.elems⟩ := by
   let target : Env := ⟨.binding (.named x) v :: Ω.elems⟩
   have he : ∀ i, (Env.consAnon v Ω).lookup i = target.lookup i := by
     intro i
@@ -65,9 +63,9 @@ private theorem named_result_source {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨q, hq, heq⟩ := hsource p hp
     rw [heq]
     exact hi.core.wellFormedAndLive.allLive q hq
-  refine ⟨⟨⟨wellFormed_relocate id hi.core.wellFormedAndLive hw hl hfwd hback,
-    ?_, hi.core.outerFrozen⟩, closedCycles_relocate id hi.closedCycles hfwd hback⟩,
-    acyclic_relocate id ha hback⟩
+  refine ⟨⟨wellFormed_relocate id hi.core.wellFormedAndLive hw hl hfwd hback,
+    ?_, hi.core.outerFrozen⟩, closedCycles_relocate id hi.closedCycles hfwd hback,
+    acyclic_relocate id hi.borrowDepAcyclic hback⟩
   intro b w hm hb
   change (b, w) ∈ (.named x, v) :: Ω.bindings at hm
   rcases List.mem_cons.mp hm with heq | hm
@@ -124,7 +122,6 @@ theorem held_moveable_write_acyclic
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {v old : Value} {τ : BC.Value} {p : BC.Place} {π : Path}
     (hi : Env.SimInvariant D Δ Γ [v] Ω)
-    (ha : (Env.consAnonList [v] Ω).BorrowDepAcyclic)
     (ht : v.toBC = τ) (hm : τ.isMoveable D Δ.toBC)
     (hp : Place Γ Ω p .mut old π)
     (hw : EnvWrite Ω π v Ω') :
@@ -134,7 +131,7 @@ theorem held_moveable_write_acyclic
     intro he
     have hl := congrArg String.length he
     simp [x] at hl
-  obtain ⟨hi₀, ha₀⟩ := named_result_source x hi ha
+  have hi₀ := named_result_source x hi
   let E : Env := ⟨.binding (.named x) v :: Ω.elems⟩
   have hf : E.findVarPos x = some 0 := by
     rw [findVarPos_cons]
@@ -146,7 +143,7 @@ theorem held_moveable_write_acyclic
   have hlBC : E.toBC.lookup 0 = some τ := by
     simpa [E, Env.toBC, Env.curFrame, Env.bindings, bindingsToBC, BC.Env.lookup] using
       congrArg some ht
-  obtain ⟨he, hi₁, ha₁, hb₁⟩ := move_named_root hi₀ ha₀ hf hl hfBC hlBC ht hm
+  obtain ⟨he, hi₁, hb₁⟩ := move_named_root hi₀ hf hl hfBC hlBC ht hm
   have hr : EvalRv D Δ Γ E (.op (.move ⟨x, []⟩)) v
       ⟨.binding (.named x) (.bot none τ) :: Ω.elems⟩ :=
     .op rfl he
@@ -155,7 +152,7 @@ theorem held_moveable_write_acyclic
   have ha₂ : (Env.mk (.binding .anon old ::
       .binding (.named x) (.bot none τ) :: Ω'.elems)).BorrowDepAcyclic :=
     Env.BorrowDepAcyclic.assign_restore hi.core.wellFormedAndLive.declsWf
-      ha₀ hr hi₁ hp₁ hw₁
+      hr hi₁ hp₁ hw₁
   exact fun {_} {_} hd => drop_middle_acyclic ha₂ hd
 
 end BorrowCheck.LLBCA.Call

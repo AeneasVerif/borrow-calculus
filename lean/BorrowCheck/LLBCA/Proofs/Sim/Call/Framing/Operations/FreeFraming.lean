@@ -11,7 +11,7 @@ altering any caller frame or any original opaque payload. -/
 theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {Ω : Env} {n : Nat} {p : BC.Place} {τ τ_b : BC.Value} {π_r : BC.Path}
     {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut (.box τ) π_r)
@@ -19,12 +19,12 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     (hcompat : BC.Compat D τ_b (.box τ))
     (hwr : BC.EnvWrite Ω.toBC π_r (.bot τ_b) Ω_r') :
     ∃ Ω', EvalStmt D Δ Γ Ω n (.free p) (.state .unit Γ Ω') ∧
-      Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.BorrowDepAcyclic ∧ Ω'.toBC = Ω_r' ∧
+      Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.toBC = Ω_r' ∧
       Ω'.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   obtain ⟨i_r, Pi⟩ := π_r
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   have hD := hwf.declsWf
   have hnb : PathElem.bot ∉ BC.PathElems.toLLBCA Pi :=
     BC.PathElems.bot_not_mem_toLLBCA Pi
@@ -81,8 +81,8 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon (wf_consAnon_unbox hwfMoved),
       Env.AnonDroppable.pushAnon (hanon.write_place hpl hnc hwl) hforget_v,
       Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hnc hwl) _⟩,
-      hclosedOut⟩,
-    Env.BorrowDepAcyclic.free_relocate hacyc hpl hnc hwl, ?_, hout, hv⟩
+      hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hpl hnc hwl⟩,
+    ?_, hout, hv⟩
   simpa using hΩ₁
 
 end BorrowCheck.LLBCA.Call

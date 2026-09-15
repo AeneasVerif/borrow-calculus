@@ -910,6 +910,7 @@ theorem Env.dropDeadHidden_sim (hD : D.WellFormed) {Δ : TyVarCtx}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω true)
     (hdrop : Env.AnonDroppable D Δ Γ Ω)
     (hclosed : Env.ClosedCycles Ω)
+    (hacyc : Ω.BorrowDepAcyclic)
     (hfrozen : Env.OuterFramesFrozen Γ Ω) :
     ∃ Ω' : Env,
       Reorg D Δ Γ Ω Γ Ω' ∧
@@ -920,7 +921,7 @@ theorem Env.dropDeadHidden_sim (hD : D.WellFormed) {Δ : TyVarCtx}
     Reorg.single (DirectReorg.subtype rfl
       (hbindings.envSubtype (Env.frames_dropDeadHidden Ω).symm)
       (Env.AllValidLifetimes.dropDeadHidden hwf.allLive)),
-    hbindings.simInvariant_of_permissive hD hwf hdrop hclosed
+    hbindings.simInvariant_of_permissive hD hwf hdrop hclosed hacyc
       (by
         intro p hp
         rw [Env.outFrames_bindings_dropDeadHidden] at hp

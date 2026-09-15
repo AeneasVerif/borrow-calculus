@@ -191,22 +191,21 @@ theorem Env.SnapshotTables.refines
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {tables : List (LoanId → BC.Value)}
     (h : Ω.SnapshotTables tables)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshots tables) ∧
-      (Ω.cyclicSnapshots tables).BorrowDepAcyclic ∧
       (Ω.cyclicSnapshots tables).toBC = Ω.toBC := by
   induction h with
   | nil heq =>
       subst heq
-      exact ⟨.refl rfl, hinv, hacyc, rfl⟩
+      exact ⟨.refl rfl, hinv, rfl⟩
   | @cons source tables bases tail heq hs ht ih =>
       subst heq
-      obtain ⟨hr, hi, ha⟩ := hinv.cyclicSnapshotPrefix_refines hacyc hs source.bindings.length
+      obtain ⟨hr, hi⟩ := hinv.cyclicSnapshotPrefix_refines hs source.bindings.length
       obtain ⟨hv, himages⟩ := hinv.cyclicSnapshotPrefix_views hs source.bindings.length
       have hbc := himages.toBC_eq (source.cyclicSnapshotPrefix_frameLength bases _)
-      obtain ⟨hr', hi', ha', hbc'⟩ := ih hi ha
-      exact ⟨hr.trans hr', hi', ha', hbc'.trans hbc⟩
+      obtain ⟨hr', hi', hbc'⟩ := ih hi
+      exact ⟨hr.trans hr', hi', hbc'.trans hbc⟩
 
 end BorrowCheck.LLBCA
 

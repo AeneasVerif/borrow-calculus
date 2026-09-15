@@ -17,10 +17,12 @@ theorem replace_literal_invariant {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {lv lv' : Literal}
     (h : Env.SimInvariant D Δ Γ [.lit lv] Ω) :
     Env.SimInvariant D Δ Γ [.lit lv'] Ω := by
-  obtain ⟨⟨hw, hanon, houter⟩, hc⟩ := h
+  obtain ⟨⟨hw, hanon, houter⟩, hc, ha⟩ := h
   have hwBase : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa [Env.consAnonList] using wf_tail_loanFree hw (by simp [Value.loans])
-  refine ⟨⟨?_, hanon, houter⟩, ?_⟩
+  refine ⟨⟨?_, hanon, houter⟩, ?_,
+    Env.BorrowDepAcyclic.consAnon_noMutOrCyclicBorrow
+      ha.tail_consAnonList Value.NoMutOrCyclicBorrow.lit⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_loanFree (v0 := Value.lit lv') hwBase rfl (by trivial) (by trivial)
   · exact Env.ClosedCycles.consAnon hc.tail_consAnonList Value.ClosedCycles.lit
@@ -34,7 +36,7 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hcs : ∀ c ∈ Γ₀.constraints, BC.LftLe Γ (some c.shorter) (some c.longer))
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hbc : BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
@@ -47,8 +49,8 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   cases hbc with
   | op hrv ho =>
       subst hrv
-      obtain ⟨Ω', v, he, hi, ha, hb, ht, hout, hv⟩ :=
-        operand_sim_held_framed hf hcs hty ho hinv hacyc hvars
+      obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+        operand_sim_held_framed hf hcs hty ho hinv hvars
       exact ⟨Ω', v, .op rfl he, hi, hb, ht, hout, hv⟩
   | mutBorrow hrv hacc hcompat hwfτ hβ hαβ hwr hτ =>
       subst hrv
@@ -70,7 +72,7 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hτ
       subst hΩ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvShrBorrowBorrow_sim hinv hacyc hacc hβ hαβ hproj hss hal_c
+        rvShrBorrowBorrow_sim hinv hacc hβ hαβ hproj hss hal_c
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
   | shrBorrowLoan hrv hacc hβ hαβ hproj hss hal_c hτ hΩ =>
@@ -78,14 +80,14 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hτ
       subst hΩ
       obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
-        rvShrBorrowLoan_sim hinv hacyc hacc hβ hαβ hproj hss hal_c
+        rvShrBorrowLoan_sim hinv hacc hβ hαβ hproj hss hal_c
       obtain ⟨hout, hv⟩ := shared_borrow_framed hw hc hvars he
       exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
   | boolNeg hrv ho hτ =>
       subst hrv
       subst hτ
-      obtain ⟨Ω', v, he, hi, ha, hb, ht, hout, hv⟩ :=
-        operand_sim_held_framed hf hcs hty ho hinv hacyc hvars
+      obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+        operand_sim_held_framed hf hcs hty ho hinv hvars
       obtain ⟨lv, heq, htype⟩ :=
         (toBC_lit_inv ht).resolve_right
           (Env.SimInvariant.head_hiddenMutLoan_elim hi)
@@ -103,8 +105,8 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   | u32Add hrv ho₁ ho₂ hτ =>
       subst hrv
       subst hτ
-      obtain ⟨Ω₁, v₁, he₁, hi₁, ha₁, hb₁, ht₁, hout₁, hv₁⟩ :=
-        operand_sim_held_framed hf hcs hty ho₁ hinv hacyc hvars
+      obtain ⟨Ω₁, v₁, he₁, hi₁, hb₁, ht₁, hout₁, hv₁⟩ :=
+        operand_sim_held_framed hf hcs hty ho₁ hinv hvars
       obtain ⟨lv₁, heq₁, htype₁⟩ :=
         (toBC_lit_inv ht₁).resolve_right
           (Env.SimInvariant.head_hiddenMutLoan_elim hi₁)
@@ -115,10 +117,9 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         | bool b => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at htype₁
         | i32 n => simp [BC.Literal.Val.toType, BC.Literal.Val.ty] at htype₁
       have hi₁' := simInvariant_tail_lit hi₁
-      have ha₁' : Ω₁.BorrowDepAcyclic := ha₁.tail_consAnonList
       rw [← hb₁] at ho₂
-      obtain ⟨Ω₂, v₂, he₂, hi₂, ha₂, hb₂, ht₂, hout₂, hv₂⟩ :=
-        operand_sim_held_framed hf hcs hty ho₂ hi₁' ha₁' (tail_var_frozen hv₁)
+      obtain ⟨Ω₂, v₂, he₂, hi₂, hb₂, ht₂, hout₂, hv₂⟩ :=
+        operand_sim_held_framed hf hcs hty ho₂ hi₁' (tail_var_frozen hv₁)
       obtain ⟨lv₂, heq₂, htype₂⟩ :=
         (toBC_lit_inv ht₂).resolve_right
           (Env.SimInvariant.head_hiddenMutLoan_elim hi₂)
@@ -136,11 +137,14 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   | new hrv ho hτ =>
       subst hrv
       subst hτ
-      obtain ⟨Ω', v, he, hi, ha, hb, ht, hout, hv⟩ :=
-        operand_sim_held_framed hf hcs hty ho hinv hacyc hvars
-      obtain ⟨⟨hw, hanon, houter⟩, hc⟩ := hi
+      obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
+        operand_sim_held_framed hf hcs hty ho hinv hvars
+      obtain ⟨⟨hw, hanon, houter⟩, hc, -⟩ := hi
       refine ⟨Ω', .box v, .new rfl he rfl,
-        ⟨⟨?_, hanon, houter⟩, ?_⟩, hb, by simp only [Value.toBC, ht], hout, ?_⟩
+        ⟨⟨?_, hanon, houter⟩, ?_,
+          EvalRv.borrowDepAcyclic hinv.borrowDepAcyclic (.new rfl he rfl)
+            (wf_consAnon_box hw).toWellFormed⟩,
+        hb, by simp only [Value.toBC, ht], hout, ?_⟩
       · simpa [Env.consAnonList] using wf_consAnon_box hw
       · exact Env.ClosedCycles.consAnon hc.tail_consAnonList
           (Value.ClosedCycles.box hc.head_consAnon)

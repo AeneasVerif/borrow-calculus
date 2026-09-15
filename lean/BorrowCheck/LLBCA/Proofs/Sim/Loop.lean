@@ -9,6 +9,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Contracts
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Access
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RetargetAcyclic
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.FrozenForget
 public import Mathlib.Data.Set.Finite.Basic
 
@@ -34,14 +35,13 @@ theorem Env.exists_loop_entry_source
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_f : BC.LftCtx}
     {Ω : Env} {Ω_f : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hacyc : Ω.BorrowDepAcyclic)
     (hle : Γ.Le Γ_f)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_f)
     (hall : BC.Env.AllValidLifetimes Γ_f Ω_f) :
     ∃ Ω₁,
       EnvSubtype D Δ Γ Ω Ω₁ ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧
-      Ω₁.BorrowDepAcyclic ∧ Ω₁.toBC = Ω_f := by
+      Ω₁.toBC = Ω_f := by
   have hlive := LftCtxWellFormed.live_eq_of_le hle
   have hallSource : BC.Env.AllValidLifetimes Γ Ω_f := by
     intro p hp
@@ -50,10 +50,7 @@ theorem Env.exists_loop_entry_source
   have hD := hinv.core.wellFormedAndLive.declsWf
   obtain ⟨Ω₁, hbindings, hstep, hinv₁, hto⟩ :=
     Env.exists_retargeted_subtype hinv hsub hallSource hD
-  have hacyc₁ : Ω₁.BorrowDepAcyclic := hbindings.borrowDepAcyclic hD
-    hinv.core.wellFormedAndLive.toWellFormed
-    hinv₁.core.wellFormedAndLive.toWellFormed hacyc
-  exact ⟨Ω₁, hstep, hinv₁, hacyc₁, hto⟩
+  exact ⟨Ω₁, hstep, hinv₁, hto⟩
 
 /-- Lifting a non-continuing body outcome preserves its exact simulation
     state and places its BC image in the lifted outcome set. -/
@@ -71,30 +68,30 @@ theorem Outcome.Sim.lift
       subst o'
       exact ⟨.abort, h, rfl⟩
   | state r Γ Ω =>
-      obtain ⟨hinv, hacyc, hmem⟩ := h
+      obtain ⟨hinv, hmem⟩ := h
       cases r with
       | unit => cases hlift
       | «return» =>
           simp only [Outcome.lift, Option.some.injEq] at hlift
           subst o'
-          exact ⟨hinv, hacyc, _, hmem, rfl⟩
+          exact ⟨hinv, _, hmem, rfl⟩
       | «break» n =>
           cases n with
           | zero =>
               simp only [Outcome.lift, Option.some.injEq] at hlift
               subst o'
-              exact ⟨hinv, hacyc, _, hmem, rfl⟩
+              exact ⟨hinv, _, hmem, rfl⟩
           | succ n =>
               simp only [Outcome.lift, Option.some.injEq] at hlift
               subst o'
-              exact ⟨hinv, hacyc, _, hmem, rfl⟩
+              exact ⟨hinv, _, hmem, rfl⟩
       | «continue» n =>
           cases n with
           | zero => cases hlift
           | succ n =>
               simp only [Outcome.lift, Option.some.injEq] at hlift
               subst o'
-              exact ⟨hinv, hacyc, _, hmem, rfl⟩
+              exact ⟨hinv, _, hmem, rfl⟩
 
 namespace LoopCounterexample
 
@@ -118,7 +115,6 @@ inductive UnguardedLoop (D : BC.DeclCtx) (Δ : BC.TyVarCtx)
 def UnguardedLoopSim (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (n : Nat) (Ω : Env) (s : BC.Statement) : Prop :=
   Env.SimInvariant D Δ Γ [] Ω →
-  Ω.BorrowDepAcyclic →
   ∀ Out, UnguardedLoop D Δ.toBC Γ Ω.toBC s Out →
     ∃ out, EvalStmt D Δ Γ Ω n s out ∧ Outcome.Sim D Δ Out out
 
@@ -155,9 +151,21 @@ private theorem empty_read_false {π : Path} {v : Value}
   cases h with
   | base hlook hread => simp [Env.lookup, Env.bindings] at hlook
 
+theorem source_acyclic : (Env.mk []).BorrowDepAcyclic := by
+  have hdep : ∀ {ℓ ℓ' n}, BorrowDep ⟨[]⟩ ℓ ℓ' n → False := by
+    intro ℓ ℓ' n h
+    induction h with
+    | single h =>
+        cases h with
+        | borrow hr hb hi ht hn => exact empty_read_false hr
+        | loan hr hb hi ht hn => exact empty_read_false hr
+    | trans hn h₁ h₂ ih₁ ih₂ => exact ih₁
+  intro ℓ n h
+  exact (hdep h).elim
+
 theorem source_invariant :
     Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty [] ⟨[]⟩ := by
-  refine ⟨⟨?_, ?_, ?_⟩, ?_⟩
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, source_acyclic⟩
   · rw [Env.consAnonList_nil]
     refine
       { declsWf := empty_decls_wellFormed
@@ -181,18 +189,6 @@ theorem source_invariant :
   · rw [Env.consAnonList_nil]
     intro π vis ℓ α τ_f τs hr
     exact (empty_read_false hr).elim
-
-theorem source_acyclic : (Env.mk []).BorrowDepAcyclic := by
-  have hdep : ∀ {ℓ ℓ' n}, BorrowDep ⟨[]⟩ ℓ ℓ' n → False := by
-    intro ℓ ℓ' n h
-    induction h with
-    | single h =>
-        cases h with
-        | borrow hr hb hi ht hn => exact empty_read_false hr
-        | loan hr hb hi ht hn => exact empty_read_false hr
-    | trans hn h₁ h₂ ih₁ ih₂ => exact ih₁
-  intro ℓ n h
-  exact (hdep h).elim
 
 private theorem break_block {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (Γ : BC.LftCtx) (Ω : BC.Env) :
@@ -295,10 +291,26 @@ private theorem literal_read {π : Path} {v : Value}
       | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | fieldTuple
       | fieldAdt | bot => simp_all only [reduceCtorEq]
 
+theorem literal_source_acyclic : literalSource.BorrowDepAcyclic := by
+  have hdep : ∀ {ℓ ℓ' n}, BorrowDep literalSource ℓ ℓ' n → False := by
+    intro ℓ ℓ' n h
+    induction h with
+    | single h =>
+        cases h with
+        | borrow hr hb hi ht hn =>
+            rw [literal_read hr] at hb
+            cases hb
+        | loan hr hb hi ht hn =>
+            rw [literal_read hr] at hb
+            cases hb
+    | trans hn h₁ h₂ ih₁ ih₂ => exact ih₁
+  intro ℓ n h
+  exact (hdep h).elim
+
 theorem literal_source_invariant :
     Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty [] literalSource := by
   have hwf := source_invariant.core.wellFormedAndLive
-  refine ⟨⟨?_, ?_, ?_⟩, ?_⟩
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, literal_source_acyclic⟩
   · rw [Env.consAnonList_nil]
     refine
       { declsWf := hwf.declsWf
@@ -354,22 +366,6 @@ theorem literal_source_invariant :
     have h := literal_read hr
     cases h
 
-theorem literal_source_acyclic : literalSource.BorrowDepAcyclic := by
-  have hdep : ∀ {ℓ ℓ' n}, BorrowDep literalSource ℓ ℓ' n → False := by
-    intro ℓ ℓ' n h
-    induction h with
-    | single h =>
-        cases h with
-        | borrow hr hb hi ht hn =>
-            rw [literal_read hr] at hb
-            cases hb
-        | loan hr hb hi ht hn =>
-            rw [literal_read hr] at hb
-            cases hb
-    | trans hn h₁ h₂ ih₁ ih₂ => exact ih₁
-  intro ℓ n h
-  exact (hdep h).elim
-
 theorem invalid_future_subtype :
     BC.EnvSubtype BC.DeclCtx.empty TyVarCtx.empty.toBC BC.LftCtx.empty
       literalSource.toBC invalidFutureEnv := by
@@ -396,7 +392,7 @@ theorem invalid_future_no_simulating_evaluation (n : Nat) :
         {.state .unit BC.LftCtx.empty invalidFutureEnv} out := by
   rintro ⟨out, heval, hsim⟩
   obtain ⟨Γ', Ω', rfl⟩ := loop_result heval
-  obtain ⟨hinv, hacyc, hmem⟩ := hsim
+  obtain ⟨hinv, hmem⟩ := hsim
   have heq : BC.Outcome.state .unit Γ' Ω'.toBC =
       .state .unit BC.LftCtx.empty invalidFutureEnv := hmem
   have hΓ := (BC.Outcome.state.inj heq).2.1
@@ -419,17 +415,16 @@ theorem invalid_future_statement_counterexample (n : Nat) :
       ∀ hwf : f_d.WellFormed BC.DeclCtx.empty,
         f_d.BorrowChecks BC.DeclCtx.empty hwf) ∧
     Env.SimInvariant BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty [] literalSource ∧
-    literalSource.BorrowDepAcyclic ∧
     UnguardedLoop BC.DeclCtx.empty TyVarCtx.empty.toBC BC.LftCtx.empty literalSource.toBC
       (.loop [.break 0]) {.state .unit BC.LftCtx.empty invalidFutureEnv} ∧
     ¬ UnguardedLoopSim BC.DeclCtx.empty TyVarCtx.empty BC.LftCtx.empty (n + 1)
       literalSource (.loop [.break 0]) := by
   refine ⟨empty_decls_wellFormed, empty_borrowChecks,
     literal_source_invariant,
-    literal_source_acyclic, invalid_future_evaluation, ?_⟩
+    invalid_future_evaluation, ?_⟩
   intro h
   exact invalid_future_no_simulating_evaluation n
-    (h literal_source_invariant literal_source_acyclic _ invalid_future_evaluation)
+    (h literal_source_invariant _ invalid_future_evaluation)
 
 end LoopCounterexample
 

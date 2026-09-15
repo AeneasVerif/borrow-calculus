@@ -81,25 +81,20 @@ theorem declared_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ []
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω))
-    (ha : ((FunDecl.envCall f_d σ values).pushCallFrame Ω).BorrowDepAcyclic)
     (hargs : ∀ k < f_d.inputs.length, ∀ x τ, f_d.inputs[k]? = some (x, τ) →
       HasType D Δ Γ ∅ (values k) (τ.subst σ))
     (hlive : ∀ τ ∈ f_d.inputs.map Prod.snd, (τ.subst σ).AllValidLifetimes Γ) :
     ∃ Ω_c Ω_e : Env,
       EnvSubtype D Δ Γ ((FunDecl.envCall f_d σ values).pushCallFrame Ω) Ω_e ∧
       Ω_e = Ω_c.pushCallFrame Ω ∧
-      Env.SimInvariant D Δ Γ [] Ω_e ∧ Ω_e.BorrowDepAcyclic ∧
+      Env.SimInvariant D Δ Γ [] Ω_e ∧
       Ω_e.toBC = declaredEnv f_d σ := by
   have hw : Env.WellFormedAndLive D Δ Γ
       ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨bs, hr, hs, hi, ht⟩ := Env.exists_retargeted_subtype_withCurFrame
     hinv (declaredEnv_subtype Ω hargs) (declaredEnv_allValid hlive) hw.declsWf
-  have ha' : Env.BorrowDepAcyclic
-      (((FunDecl.envCall f_d σ values).pushCallFrame Ω).withCurFrame bs) :=
-    hr.borrowDepAcyclic hw.declsWf
-      hw.toWellFormed hi.core.wellFormedAndLive.toWellFormed ha
-  refine ⟨⟨bs.map (fun p => .binding p.1 p.2)⟩, _, hs, ?_, hi, ha', ht⟩
+  refine ⟨⟨bs.map (fun p => .binding p.1 p.2)⟩, _, hs, ?_, hi, ht⟩
   exact withCurFrame_pushCallFrame (FunDecl.envCall_noFrame f_d σ values) bs
 
 end BorrowCheck.LLBCA.Call

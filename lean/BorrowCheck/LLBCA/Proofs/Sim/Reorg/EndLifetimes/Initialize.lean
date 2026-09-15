@@ -193,12 +193,13 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
        extended by `cycle`, is a prefix of the loan's; `Path.IsPrefix` requires
        equal binding positions, and UNICITY of cyclic mutable borrows identifies
        that borrow with the given one. Same position, a fortiori same frame. -/
-    fun {π_l π_b _ _ _ _ _ _ _ _ _} hloan hborrow => by
+    (fun {π_l π_b _ _ _ _ _ _ _ _ _} hloan hborrow => by
       obtain ⟨π_b₀, _, _, _, _, hborrow₀, hprefix⟩ := hclosed hloan
       have hpath : π_b₀ = π_b :=
         hwf.toWellFormed.cmbUnique hborrow hborrow₀
       have hpos : π_b.pos = π_l.pos := hpath ▸ hprefix.1
-      rw [hpos]⟩
+      rw [hpos]),
+    hinv.borrowDepAcyclic⟩
 
 end BorrowCheck.LLBCA
 

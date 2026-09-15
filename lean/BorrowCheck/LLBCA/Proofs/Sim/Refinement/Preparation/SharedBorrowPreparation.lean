@@ -104,7 +104,7 @@ theorem MatchPreparation.read_sharedBorrow
     {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {α : Option Lifetime}
     {initial current : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ initial α current)) :
     ∃ initial' current', EnvRead Ω' π (.shrBorrow ℓ P α₀ initial' α current') ∧
       BC.SharedSubtype D Δ.toBC Γ initial' initial ∧
@@ -119,10 +119,10 @@ theorem MatchPreparation.read_sharedBorrow
       obtain ⟨current', rfl, hc⟩ := hv.invert
       exact ⟨initial, current', hr', .refl rfl, hc⟩
   | @trans source target middle h₁ h₂ ih₁ ih₂ =>
-      obtain ⟨hi₁, ha₁⟩ := h₁.refinement.preserves hinv hacyc
-      obtain ⟨i₁, c₁, hr₁, hb₁, hc₁⟩ := ih₁ hinv hacyc hr
-      obtain ⟨i₂, c₂, hr₂, hb₂, hc₂⟩ := ih₂ hi₁ ha₁ hr₁
-      obtain ⟨hi₂, ha₂⟩ := h₂.refinement.preserves hi₁ ha₁
+      have hi₁ := h₁.refinement.preserves hinv
+      obtain ⟨i₁, c₁, hr₁, hb₁, hc₁⟩ := ih₁ hinv hr
+      obtain ⟨i₂, c₂, hr₂, hb₂, hc₂⟩ := ih₂ hi₁ hr₁
+      have hi₂ := h₂.refinement.preserves hi₁
       have hwf : Env.WellFormedAndLive D Δ Γ target := by
         simpa only [Env.consAnonList_nil] using hi₂.core.wellFormedAndLive
       have hw := Env.wellFormed_read_at hwf.bindingsWf hr₂

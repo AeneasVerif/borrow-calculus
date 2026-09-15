@@ -28,7 +28,7 @@ theorem outcome_sim_mono {D : BC.DeclCtx} {Δ : TyVarCtx}
   cases out with
   | outOfFuel => trivial
   | abort => exact hs h
-  | state r Ξ Ω => exact ⟨h.1, h.2.1, hs h.2.2⟩
+  | state r Ξ Ω => exact ⟨h.1, hs h.2⟩
 
 theorem SourceResult.of_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Out Out' : Set BC.Outcome} {out : Outcome}
@@ -91,13 +91,13 @@ theorem source_state_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Ξ : BC.L
     {f_d : BC.FunDecl} {σ : BC.Subst} {Ω : Env} {Ω_s : BC.Env}
     {r : BC.Result} {Out : Set BC.Outcome}
     (hi : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
-    (ha : Ω.BorrowDepAcyclic) (hb : Ω.toBC = substEnv σ Ω_s)
+    (hb : Ω.toBC = substEnv σ Ω_s)
     (hv : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hm : BC.Outcome.state r Ξ Ω_s ∈ Out)
     (hs : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx) :
     SourceResult D Δ Γ₀ Γ f_d σ Ω Out (.state r (liftContext Γ Ξ σ.applyLft) Ω) := by
-  refine ⟨⟨hi, ha, ?_⟩, FrameTransport.refl _, hv⟩
+  refine ⟨⟨hi, ?_⟩, FrameTransport.refl _, hv⟩
   rw [hb]
   exact SourceOutcome.state hm hs hw
 

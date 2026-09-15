@@ -729,7 +729,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       rw [hto_r]
       exact .mutLoan rfl rfl (BC.LftLe.deadLe .empty) (.refl rfl)
     obtain ⟨hinv₁, hnosb₁⟩ :=
-      hinv.preserve_end_write hnosb hread hwrite
+      hinv.preserve_end_write hnosb hread hwrite hstep
         (fun _ => hlocalTransform) hnewForget hback hendable_r (by
           intro hfrozen
           simp only [Value.Frozen] at hfrozen
@@ -821,7 +821,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
       rw [hto_r]
       exact .mutLoan rfl rfl (BC.LftLe.refl rfl) (.refl rfl)
     obtain ⟨hinv₁, hnosb₁⟩ :=
-      hinv.preserve_end_write hnosb hread hwrite
+      hinv.preserve_end_write hnosb hread hwrite hstep
         (fun _ => hlocalTransform) hnewForget hback (fun hold => by
           simpa only [Value.Endable] using
             hendable_r hold) (by
@@ -1316,7 +1316,8 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
         /- `ReorgEnd-MutableBorrow-Cyclic` writes one binding, and the pair it
            creates lives entirely inside that binding. -/
         Env.CyclicPairsSameFrame.envWrite hinv.cyclicPairsSameFrame
-          hinv.wellFormed hwf₁ hwrite_b⟩,
+          hinv.wellFormed hwf₁ hwrite_b,
+        hstep.borrowDepAcyclic hinv.borrowDepAcyclic⟩,
       hnosb₁⟩
   refine Or.inl ?_
   by_cases hα_l : BC.LftDead (Γ.killSet Alpha) (some α_l)

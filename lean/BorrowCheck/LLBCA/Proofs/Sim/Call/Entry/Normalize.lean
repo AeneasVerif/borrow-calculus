@@ -57,6 +57,7 @@ theorem normalize_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hdrop : Env.AnonDroppable D Δ Γ.freeze Ω)
     (hendable : Endable D Δ Γ.freeze Ω)
     (hnone : Ω.noLifetimeFor Γ.freeze) (hclosed : Ω.ClosedCycles)
+    (hacyc : Ω.BorrowDepAcyclic)
     (hend : BC.Env.EndLifetimes D Γ.freeze Ω.toBC Ω'_r) :
     ∃ Ω', Reorg D Δ Γ.freeze Ω Γ.freeze Ω' ∧
       Env.SimInvariant D Δ Γ.freeze [] Ω' ∧
@@ -78,7 +79,7 @@ theorem normalize_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro α hα
     exact Finset.mem_union_left _ hα
   have hinv := Env.SimInvariant.of_metadataEnding
-    hwf₀ hdrop₀ hclosed hnone₀ hmeta₀ hfrozen
+    hwf₀ hdrop₀ hclosed hacyc hnone₀ hmeta₀ hfrozen
   have hinv' : Env.SimInvariant D Δ Γ.freeze [] Ω' := by
     simpa only [BC.LftCtx.endLifetimes, killSet_empty] using hinv
   exact ⟨Ω', hreorg, hinv', hmeta, himage⟩
@@ -104,11 +105,11 @@ theorem evalBlock_of_normalized_simulation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {n : Nat} {b : BC.Block}
     {Out : Set BC.Outcome}
     (hprefix : Reorg D Δ Γ Ω Γ' Ω')
-    (hinv : Env.SimInvariant D Δ Γ' [] Ω') (hacyc : Ω'.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ' [] Ω')
     (hbc : BC.EvalBlock D Δ.toBC Γ' Ω'.toBC b Out)
     (hbody : BlockSim D Δ Γ' n Ω' b) :
     ∃ out, EvalBlock D Δ Γ Ω n b out ∧ Outcome.Sim D Δ Out out := by
-  obtain ⟨out, heval, hout⟩ := hbody hinv hacyc Out hbc
+  obtain ⟨out, heval, hout⟩ := hbody hinv Out hbc
   exact ⟨out, heval.reorg_prefix hprefix, hout⟩
 
 /-- Use the ordinary lower-fuel block contract after a legal call-entry
@@ -128,13 +129,11 @@ theorem Call.body_sim_of_normalizable_entry
     (hbody : ∀ Ω', BlockSim D Δ Γ.freeze n Ω' b) :
     ∃ out, EvalBlock D Δ Γ.freeze Ω n b out ∧ Outcome.Sim D Δ Out out := by
   obtain ⟨Ω', hreorg, hinv, hmeta, himage⟩ :=
-    normalize_entry hwf hdrop hendable hnone hclosed hend
-  have hacyc' : Ω'.BorrowDepAcyclic :=
-    Env.BorrowDepAcyclic.metadataEnding hacyc hmeta
+    normalize_entry hwf hdrop hendable hnone hclosed hacyc hend
   have hbc' : BC.EvalBlock D Δ.toBC Γ.freeze Ω'.toBC b Out := by
     rw [himage]
     exact hbc
-  exact evalBlock_of_normalized_simulation hreorg hinv hacyc' hbc' (hbody Ω')
+  exact evalBlock_of_normalized_simulation hreorg hinv hbc' (hbody Ω')
 
 end BorrowCheck.LLBCA
 

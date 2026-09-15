@@ -117,9 +117,9 @@ There is no remaining CALL-specific admission. -/
 
 /-- **`Eval-Assign` preserves the counted invariant.**
 
-    Actual rvalue evaluation first preserves counted acyclicity while holding
-    its result. Fresh mutable borrowing inserts a cut into the old zero-edge
-    relation; endpoint uniqueness excludes a second source at the fresh id.
+    The held post-rvalue simulation invariant supplies counted acyclicity.
+    The actual evaluation witness is still needed to establish absence of
+    zero-distance loan targets in its result.
 
     The held result has no zero-distance mutable-loan target: moveability
     excludes live loans and closed cycles keep every cyclic loan behind its
@@ -131,7 +131,6 @@ theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω₁ Ω₂ : Env} {p : BC.Place} {rv : BC.Rvalue}
     {v_rv v_dest : Value} {π_dest : Path}
     (hD : D.WellFormed)
-    (hacyc : Ω.BorrowDepAcyclic)
     (hrv : EvalRv D Δ Γ Ω rv v_rv Ω₁)
     (hinv₁ : Env.SimInvariant D Δ Γ [v_rv] Ω₁)
     (hpl : Place Γ Ω₁ p .mut v_dest π_dest)
@@ -143,7 +142,7 @@ theorem Env.BorrowDepAcyclic.assign_restore {Δ : TyVarCtx} {Γ : LftCtx}
   have hzero := hrv.zeroLoans hD (hwf.bindingsWf _ hmem).to_allowDead
     (hwf.allLive _ hmem) (Env.ClosedCycles.head_consAnon hinv₁.closedCycles)
   have ha : (Env.consAnon v_rv Ω₁).BorrowDepAcyclic :=
-    hrv.borrowDepAcyclic hacyc hwf.toWellFormed
+    hinv₁.borrowDepAcyclic
   have hb : (Env.consAnon v_rv Ω₁).BorrowBound
       (fun a b => BorrowDep (Env.consAnon v_rv Ω₁) a b 0) :=
     (Env.consAnon v_rv Ω₁).borrowBound_self

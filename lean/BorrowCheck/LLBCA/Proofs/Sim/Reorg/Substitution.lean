@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Reorganization
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.SubstCompat
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Fresh
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.ReorgBorrowGraph
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Monotonicity
 public import BorrowCheck.LLBCA.Proofs.Path
@@ -3774,7 +3775,8 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
   exact ⟨⟨h.core.wellFormedAndLive.mono hΓΓ' hfrozen hDeadBack hlive
       htyVarsFrozen htyVarsForget,
     Env.AnonDroppable.mono hΓΓ' h.core.anonDroppable,
-    Env.OuterFramesFrozen.mono hfrozen h.core.outerFrozen⟩, h.closedCycles⟩
+    Env.OuterFramesFrozen.mono hfrozen h.core.outerFrozen⟩, h.closedCycles,
+    h.borrowDepAcyclic⟩
 theorem BC.Ctx.Le.addConstraint {Γ : BC.LftCtx}
     (c : BC.LftConstraint)
     (hα : c.shorter ∈ Γ.live := by grind)
@@ -3835,11 +3837,14 @@ theorem Env.SimInvariant.substLifetimes {Δ : TyVarCtx}
     subst hpq
     exact Value.AllValidLifetimes.substLive hlive (hinv.core.outerFrozen q hq)
   rw [← BC.LftCtx.substLifetimesTight_eq hcompat hfrozenLive]
+  have hbound : (Ω.substLifetimes σ).BorrowBound (fun a b => BorrowDep Ω a b 0) :=
+    Env.BorrowBound.substLifetimes Ω.borrowBound_self σ
   exact ⟨⟨Env.WellFormedAndLive.substLifetimes
       σ hcompat hfixes hinv.core.wellFormedAndLive,
     Env.AnonDroppable.substLifetimes σ hinv.core.anonDroppable,
     hfrozen⟩,
-    Env.ClosedCycles.substLifetimes σ hinv.closedCycles⟩
+    Env.ClosedCycles.substLifetimes σ hinv.closedCycles,
+    hbound.acyclic_of_origin hinv.borrowDepAcyclic⟩
 
 
 theorem Value.toBC_renameLifetimes (σ : Lifetime → Lifetime) (v : Value) :

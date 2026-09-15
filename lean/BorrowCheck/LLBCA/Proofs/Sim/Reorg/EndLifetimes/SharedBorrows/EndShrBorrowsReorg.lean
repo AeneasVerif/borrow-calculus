@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsEnv
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsLinks
 
 @[expose] public section
 
@@ -213,7 +213,7 @@ private theorem ShrValueEnd.tuple
           rfl (by simp) hwrite)
   have hself : vs.set i source = vs := by
     rw [← hget]
-    exact List.set_getElem_self vs i hi
+    exact _root_.List.set_getElem_self hi
   simpa only [hself] using hwrapped
 
 private theorem ShrValueEnd.adt
@@ -245,7 +245,7 @@ private theorem ShrValueEnd.adt
           rfl (by simp) hwrite)
   have hself : υs.set i source = υs := by
     rw [← hget]
-    exact List.set_getElem_self υs i hi
+    exact _root_.List.set_getElem_self hi
   simpa only [hself] using hwrapped
 
 /-- Rewrites every component of a value's list of children, one `ShrValueEnd`

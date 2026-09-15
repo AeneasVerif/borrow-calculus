@@ -28,7 +28,7 @@ theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lft
     (hstart : Ωr 0 = Ω.toBC)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
       BC.EvalOp D Δ.toBC Γ (Ωr k) op (υr k) (Ωr (k + 1)))
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
@@ -38,7 +38,6 @@ theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lft
       (∀ k ≤ ops.length,
         (Ωs k).toBC = Ωr k ∧
         Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
-        (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).BorrowDepAcyclic ∧
         (Ωs k).outFrames = Ω.outFrames ∧
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
@@ -51,7 +50,6 @@ theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lft
       (∀ k ≤ i,
         (Ωs k).toBC = Ωr k ∧
         Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
-        (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).BorrowDepAcyclic ∧
         (Ωs k).outFrames = Ω.outFrames ∧
         ∀ b ∈ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).bindings,
           ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
@@ -65,17 +63,17 @@ theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lft
         · intro k hk
           have hk0 : k = 0 := by omega
           subst k
-          exact ⟨hstart.symm, hinv, hacyc, rfl, hvars⟩
+          exact ⟨hstart.symm, hinv, rfl, hvars⟩
         · intro k hk
           omega
     | succ i ih =>
         obtain ⟨Ωs, υs, hzero, hchain, hstage, htypes⟩ := ih (by omega)
-        obtain ⟨himage, hinv_i, hacyc_i, hframe_i, hvars_i⟩ := hstage i (by omega)
+        obtain ⟨himage, hinv_i, hframe_i, hvars_i⟩ := hstage i (by omega)
         have hi' : i < ops.length := by omega
         have hbc := hsteps i hi' ops[i] (List.getElem?_eq_getElem hi')
         rw [← himage] at hbc
-        obtain ⟨next, value, heval, hinv_next, hacyc_next, himage_next, hto, hout, hv⟩ :=
-          operand_sim_held_framed hf hcs hty hbc hinv_i hacyc_i hvars_i
+        obtain ⟨next, value, heval, hinv_next, himage_next, hto, hout, hv⟩ :=
+          operand_sim_held_framed hf hcs hty hbc hinv_i hvars_i
         let Ωs' := fun k => if k = i + 1 then next else Ωs k
         let υs' := fun k => if k = i then value else υs k
         have hprefix : ∀ k ≤ i, (List.range k).map υs' = (List.range k).map υs :=
@@ -105,7 +103,7 @@ theorem arguments_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.Lft
           · have hk' : k = i + 1 := by omega
             subst k
             simp only [Ωs', if_pos rfl, hlast]
-            exact ⟨himage_next, hinv_next, hacyc_next, hout.trans hframe_i, hv⟩
+            exact ⟨himage_next, hinv_next, hout.trans hframe_i, hv⟩
         · intro k hk
           by_cases hki : k < i
           · have hne : k ≠ i := by omega

@@ -158,14 +158,12 @@ theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
     (hwrite : EnvWrite Ω_b π_o v_out Ω_w)
     (hmove : EvalOp D Δ Γ_b Ω_w (.move BC.outPlace) v_out Ω_r)
     (hinv : Env.SimInvariant D Δ Γ_b held Ω_r)
-    (ha : (Env.consAnonList held Ω_r).BorrowDepAcyclic)
     (hbottoms : ∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals →
       ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ'))
     (hindex : Ω_b.toBC.bindings[i]? = some (BC.outVar, τ_old))
     (himage : Ω_r.toBC = Ω_b.toBC.update i (.bot τ_bot)) :
     (∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2) ∧
     Env.SimInvariant D Δ Γ_b held Ω_r.popFrame ∧
-    (Env.consAnonList held Ω_r.popFrame).BorrowDepAcyclic ∧
     Ω_r.popFrame.toBC = Ω_r.outFrames.toBC ∧
     Ω_r.popFrame.bindings.map Prod.snd = Ω_r.bindings.map Prod.snd ∧
     envScope Ω_r.popFrame = envScope Ω := by
@@ -196,8 +194,8 @@ theorem return_frame_cleanup_held {f_d : BC.FunDecl} {held : List Value}
       exact ⟨τ_bot, himage ▸ lookupVar_update_self hnd hindex⟩
   have hd := current_droppable_of_binding_bottoms hinv.core.wellFormedAndLive.declsWf hw
     hinv.core.anonDroppable (named_bottoms_of_binding_lookups hnd' hl)
-  obtain ⟨hinv', ha'⟩ := popFrame_invariant_held hinv ha hd
-  refine ⟨hd, hinv', ha', popFrame_image Ω_r, popFrame_values Ω_r, ?_⟩
+  have hinv' := popFrame_invariant_held hinv hd
+  refine ⟨hd, hinv', popFrame_image Ω_r, popFrame_values Ω_r, ?_⟩
   apply scope_pop_of_entry
   exact (scope_op hmove).trans
     ((scope_write hwrite).trans ((scope_block hbody rfl).trans (scope_subtype hentry)))
@@ -210,19 +208,18 @@ theorem return_frame_cleanup {f_d : BC.FunDecl}
       (.state .return Γ_b Ω_b))
     (hwrite : EnvWrite Ω_b π_o v_out Ω_w)
     (hmove : EvalOp D Δ Γ_b Ω_w (.move BC.outPlace) v_out Ω_r)
-    (hinv : Env.SimInvariant D Δ Γ_b [] Ω_r) (ha : Ω_r.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ_b [] Ω_r)
     (hbottoms : ∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals →
       ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ'))
     (hindex : Ω_b.toBC.bindings[i]? = some (BC.outVar, τ_old))
     (himage : Ω_r.toBC = Ω_b.toBC.update i (.bot τ_bot)) :
     (∀ p ∈ Ω_r.curFrame.bindings, Forgettable D Δ Γ_b ∅ false p.2) ∧
     Env.SimInvariant D Δ Γ_b [] Ω_r.popFrame ∧
-    Ω_r.popFrame.BorrowDepAcyclic ∧
     Ω_r.popFrame.toBC = Ω_r.outFrames.toBC ∧
     Ω_r.popFrame.bindings.map Prod.snd = Ω_r.bindings.map Prod.snd ∧
     envScope Ω_r.popFrame = envScope Ω := by
   simpa only [Env.consAnonList_nil] using
-    return_frame_cleanup_held hf hentry hbody hwrite hmove hinv ha hbottoms hindex himage
+    return_frame_cleanup_held hf hentry hbody hwrite hmove hinv hbottoms hindex himage
 
 end BorrowCheck.LLBCA.Call
 

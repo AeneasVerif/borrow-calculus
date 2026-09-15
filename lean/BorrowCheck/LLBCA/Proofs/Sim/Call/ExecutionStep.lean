@@ -27,7 +27,7 @@ theorem call_realization_step
     (hShape : s = .call p₀ f₀ αs₀ τs₀ ops₀)
     (hty : TyVarCtx.WellFormed D Δ Γ₀)
     (hf₀ : Γ₀.frozen ⊆ Γ.frozen) (hcs₀ : Γ₀.constraints ⊆ Γ.constraints)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (ha : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ q ∈ Ω.bindings, ∀ {P name w}, Read q.2 P (.var name w) → w.Frozen Γ₀)
     (hbc : BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out) :
     ∃ out, EvalStmt D Δ Γ Ω n s out ∧
@@ -55,7 +55,7 @@ theorem call_realization_step
             simpa only [hmops] using hops
           obtain ⟨Ωls, values, hlstart, hchain, hstages, htypes⟩ :=
             arguments_sim_framed hf₀ (fun c hc => .assum (hcs₀ hc)) hty
-              hstart hsteps hinv ha hvars
+              hstart hsteps hinv hvars
           have hwf := hD.2 f f_d hdecl
           obtain ⟨σ, hσlft, hσty, hfresh, hfallback⟩ :=
             exists_freshSubst_with_type_fallback f_d Γ αs τs (Ωls ops.length)
@@ -66,21 +66,16 @@ theorem call_realization_step
           have hinputTypes := arguments_have_instantiated_types hwf hσlft hσty htypes
             (by simpa only [hmops] using hargs)
           have hleninputs : ops.length = f_d.inputs.length := hmops.symm.trans hminputs
-          obtain ⟨hresidual, hargInv, hargAcyc, hargFrame, hargVars⟩ :=
+          obtain ⟨hresidual, hargInv, hargFrame, hargVars⟩ :=
             hstages ops.length (Nat.le_refl _)
           have hentrySource : Env.SimInvariant D Δ Γ
               ((List.range f_d.inputs.length).map values).reverse (Ωls ops.length) := by
             simpa only [hleninputs] using hargInv
-          have hentryAcyc : (Env.consAnonList
-              ((List.range f_d.inputs.length).map values).reverse (Ωls ops.length)).BorrowDepAcyclic := by
-            intro ℓ n hd
-            exact hargAcyc (by simpa only [hleninputs] using hd)
           have hentryVars : ∀ b ∈ (Env.consAnonList
               ((List.range f_d.inputs.length).map values).reverse (Ωls ops.length)).bindings,
               ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀ := by
             simpa only [hleninputs] using hargVars
-          obtain ⟨hentry, hentryAc⟩ := callee_entry (f_d := f_d) (σ := σ)
-            hentrySource hentryAcyc hdeclared
+          have hentry := callee_entry (f_d := f_d) (σ := σ) hentrySource hdeclared
           have hinputDeclared : ∀ k < f_d.inputs.length, ∀ x τ,
               f_d.inputs[k]? = some (x, τ) →
                 HasType D Δ Γ.freeze ∅ (values k) (τ.subst σ) := by
@@ -92,8 +87,8 @@ theorem call_realization_step
             exact BC.Value.AllValidLifetimes.monoLive
               (Γ := Γ) (Γ' := Γ.freeze) (fun _ hα => hα)
               (signature_subst_allValid hwf hσlft hσty hαs hτs (List.mem_append_left _ hτ))
-          obtain ⟨Ω_c, Ω_e, hentrySubtype, hentryFrame, hi_e, ha_e, hb_e, hf_e, hv_e⟩ :=
-            declared_entry_framed hentry hentryAc (callee_entry_held_var_frozen hentryVars)
+          obtain ⟨Ω_c, Ω_e, hentrySubtype, hentryFrame, hi_e, hb_e, hf_e, hv_e⟩ :=
+            declared_entry_framed hentry (callee_entry_held_var_frozen hentryVars)
               hinputDeclared hsignatureLive
           have hentryImage : Ω_e.toBC = substEnv σ f_d.env :=
             hb_e.trans (declaredEnv_eq_substEnv f_d σ)
@@ -110,7 +105,7 @@ theorem call_realization_step
           obtain ⟨Out_b, hbodyBC, hbodyOut⟩ := hbchk f f_d hdecl hwf
           obtain ⟨o_b, hbodyLift, hbodyResult⟩ :=
             hLower n' (Nat.lt_succ_self _) htransport hty hΓ₀ hcs₀ hsig
-              (funDecl_env_wellFormed hwf) hi_lift ha_e hentryImage hv_e hsaved hbodyBC
+              (funDecl_env_wellFormed hwf) hi_lift hentryImage hv_e hsaved hbodyBC
           have hprefix : Reorg D Δ Γ.freeze Ω_e
               (liftContext Γ (f_d.lftCtx hwf.validLftCtx) σ.applyLft) Ω_e :=
             Reorg.single (.equiv hcontextEq.1 hcontextEq.2 rfl)
@@ -133,7 +128,7 @@ theorem call_realization_step
               rw [hOut]
               exact Set.mem_insert _ _
           | state r Γ_b Ω_b =>
-              obtain ⟨⟨hi_b, ha_b, hsource_b⟩, hf_b, hv_b⟩ := hbodyResult
+              obtain ⟨⟨hi_b, hsource_b⟩, hf_b, hv_b⟩ := hbodyResult
               obtain ⟨Ξ_s, Ω_s, hmem_s, hΓ_b, hΩ_b, hsig_s, hw_s⟩ := hsource_b.preimage
               rcases hbodyOut _ hmem_s with habort |
                 ⟨Ξ_r, Ω_r, he, hbottoms, houtput, hreturnCtx⟩
@@ -176,8 +171,8 @@ theorem call_realization_step
                   rw [← houtputType]
                   exact callee_moveable_subst hσty hmove hwf.2.2.2.2.2.2.2.2.2.2.2
                 obtain ⟨i_o, j_o, v_o, v_out, Ω_w, Ω_r, hindex_o, hplace_o, hsub_out,
-                  hto_out, hwrite_out, hmove_out, hi_r, ha_r, himage_r, hframe_r, hv_r⟩ :=
-                  widen_move_named_root_framed hi_b ha_b hv_b hlookup_b hsub_b
+                  hto_out, hwrite_out, hmove_out, hi_r, himage_r, hframe_r, hv_r⟩ :=
+                  widen_move_named_root_framed hi_b hv_b hlookup_b hsub_b
                     hvalid_output hmove_output
                 have hbottoms_b : ∀ x τ, (x, τ) ∈ f_d.inputs ++ f_d.locals →
                     ∃ τ', Ω_b.toBC.lookupVar x = some (.bot τ') := by
@@ -187,13 +182,13 @@ theorem call_realization_step
                   rw [hΩ_b, substEnv_lookupVar, hbot]
                   simp only [Option.map_some, BC.Value.subst]
                 have hdrop_r := (return_frame_cleanup_held hwf hentrySubtype hbodyExec
-                  hwrite_out hmove_out hi_r ha_r hbottoms_b hindex_o himage_r).1
+                  hwrite_out hmove_out hi_r hbottoms_b hindex_o himage_r).1
                 have hframe : FrameTransport (Ωls ops.length) Ω_r.outFrames := by
                   rw [hframe_r]
                   exact hsaved.trans hf_b
-                obtain ⟨hi_p, ha_p, hb_p, hf_p, hv_p⟩ :=
+                obtain ⟨hi_p, hb_p, hf_p, hv_p⟩ :=
                   restore_call_return_framed hreturnLe hf₀ hargInv.core.wellFormedAndLive.tyVarsWf
-                    hv_r hframe hargInv.core.outerFrozen hi_r ha_r hdrop_r
+                    hv_r hframe hargInv.core.outerFrozen hi_r hdrop_r
                 have hacc_p : BC.EnvAccess Γ Ω_r.popFrame.toBC p .mut τ_dest π_dest := by
                   rw [hb_p, hresidual]
                   simpa only [hmops] using hacc
@@ -201,10 +196,10 @@ theorem call_realization_step
                   rw [hb_p, hresidual]
                   simpa only [hmops] using hwrite
                 obtain ⟨v_dest, π_l, Ω_f, hplace_dest, hforget_dest, hto_dest, hcompat_dest,
-                  hwrite_dest, hi_f, ha_f, hb_f, hf_f, hv_f⟩ :=
-                  store_held_result hi_p ha_p hv_p hto_out hmove_output
+                  hwrite_dest, hi_f, hb_f, hf_f, hv_f⟩ :=
+                  store_held_result hi_p hv_p hto_out hmove_output
                     hacc_p hdrop hcompat hwrite_p
-                refine ⟨.state .unit Γ (Ω_f.pushAnon v_dest), ?_, ⟨hi_f, ha_f, ?_⟩, ?_, hv_f⟩
+                refine ⟨.state .unit Γ (Ω_f.pushAnon v_dest), ?_, ⟨hi_f, ?_⟩, ?_, hv_f⟩
                 · exact .callBodyReturn (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                     (Ω_c := Ω_c) (Ω_e := Ω_e)
                     hs rfl hdecl hlenα hlenτ rfl hleninputs hσlft hσty hlstart hchain hfresh rfl
@@ -222,7 +217,7 @@ theorem call_frozen_induction_step
     (hbchk : ∀ f f_d, D.HasFunDecl f f_d →
       ∀ hwf : f_d.WellFormed D, f_d.BorrowChecks D hwf) :
     CallFrozenInductionStep D Δ Γ₀ := by
-  intro n hLower Γ Ω p f αs τs ops Out hty hf hc hi ha hv hbc
-  exact call_realization_step hD hbchk hLower rfl hty hf hc hi ha hv hbc
+  intro n hLower Γ Ω p f αs τs ops Out hty hf hc hi hv hbc
+  exact call_realization_step hD hbchk hLower rfl hty hf hc hi hv hbc
 
 end BorrowCheck.LLBCA.Call

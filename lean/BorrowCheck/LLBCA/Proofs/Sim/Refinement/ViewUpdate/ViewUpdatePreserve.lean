@@ -507,7 +507,7 @@ theorem EnvWrite.retargetNamed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     acyclicity obligation. -/
 theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Ω Ω' : Env} {π : Path} {old new : Value} {x : String}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hwrite : EnvWrite Ω π new Ω')
     (hfind : Ω.findVarPos x = some π.pos)
     (hread : ∀ root, Ω.lookup π.pos = some root → WriteRead root π.projs old)
@@ -518,7 +518,7 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     (halNew : new.AllValidLifetimes Γ)
     (hmbNew : new.MutBorrowLinked D Δ Γ Ω)
     (hsbNew : new.SharedBorrowLinked D Δ Γ Ω) :
-    Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.BorrowDepAcyclic := by
+    Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hc : Env.ClosedCycles Ω := by
@@ -533,11 +533,8 @@ theorem EnvWrite.retarget_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     | base hlook hw hΩ =>
         subst Ω'
         exact hinv.core.outerFrozen.update_of_lt hlt
-  have hinv' := hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
-    hinv.core.anonDroppable hc hf
-  have hwf' : Env.WellFormedAndLive D Δ Γ Ω' := by
-    simpa only [Env.consAnonList_nil] using hinv'.core.wellFormedAndLive
-  exact ⟨hinv', hbindings.borrowDepAcyclic hwf.declsWf hwf.toWellFormed hwf'.toWellFormed hacyc⟩
+  exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
+    hinv.core.anonDroppable hc hinv.borrowDepAcyclic hf
 
 end BorrowCheck.LLBCA
 

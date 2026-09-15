@@ -2,7 +2,8 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.RetargetDefs
+public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
 
 @[expose] public section
 

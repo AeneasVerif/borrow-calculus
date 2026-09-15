@@ -123,7 +123,7 @@ theorem Env.WellFormed.cml_payload_view
 private theorem PlaceEval.snapshot_constructor_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v P k out π) :
     ∀ {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
       {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value},
@@ -230,7 +230,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       have hsource := BC.SharedSubtype.trans hΩ.declsWf hcw.toBC hlatest hfuture
       obtain ⟨tables, ht, hobs⟩ := ih ho hn hchild
         (List.mem_append_right _ (by simp)) hT hsource
-      obtain ⟨href, hi, ha, hbc⟩ := ht.refines hinv hacyc
+      obtain ⟨href, hi, hbc⟩ := ht.refines hinv
       have hwf : Env.WellFormed D Δ Γ (Ω.cyclicSnapshots tables) := by
         simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive.toWellFormed
       obtain ⟨bases, htable⟩ := hwf.snapshot_table
@@ -257,7 +257,7 @@ theorem PlaceEval.snapshot_constructor
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
     (hr : EnvRead Ω pre v) (hh : PathElem.cycle ∈ pre.projs)
     (hT : D.HasTypeDecl T T_d)
@@ -268,11 +268,10 @@ theorem PlaceEval.snapshot_constructor
         (.cons T c αs' τs' (T_d.fieldTypes c αs' τs')) ∧
       Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshots tables) ∧
-      (Ω.cyclicSnapshots tables).BorrowDepAcyclic ∧
       (Ω.cyclicSnapshots tables).toBC = Ω.toBC := by
-  obtain ⟨tables, ht, hobs⟩ := hp.snapshot_constructor_aux hinv hacyc rfl rfl hr hh hT hs
-  obtain ⟨href, hi, ha, hbc⟩ := ht.refines hinv hacyc
-  exact ⟨tables, ht, hobs, href, hi, ha, hbc⟩
+  obtain ⟨tables, ht, hobs⟩ := hp.snapshot_constructor_aux hinv rfl rfl hr hh hT hs
+  obtain ⟨href, hi, hbc⟩ := ht.refines hinv
+  exact ⟨tables, ht, hobs, href, hi, hbc⟩
 
 end BorrowCheck.LLBCA
 

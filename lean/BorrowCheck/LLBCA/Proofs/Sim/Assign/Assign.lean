@@ -19,18 +19,18 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
     {P : Env → Prop}
     (hchoose : ∀ {Ω rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r' →
-      Env.SimInvariant D Δ Γ [] Ω → Ω.BorrowDepAcyclic → P Ω →
+      Env.SimInvariant D Δ Γ [] Ω → P Ω →
       ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ P (Env.consAnon v Ω'))
     (hfinish : ∀ {Ω Ω' p v old π},
       Env.SimInvariant D Δ Γ [v] Ω → P (Env.consAnon v Ω) →
       Place Γ Ω p .mut old π → EnvWrite Ω π v Ω' → P (Ω'.pushAnon old))
     (hs : s = .assign p₀ rv₀) (hD : D.WellFormed) :
-    Env.SimInvariant D Δ Γ [] Ω → Ω.BorrowDepAcyclic →
+    Env.SimInvariant D Δ Γ [] Ω →
     ∀ Out, BC.EvalStmt D Δ.toBC Γ Ω.toBC s Out → P Ω →
       ∃ Ω', EvalStmt D Δ Γ Ω n s (.state .unit Γ Ω') ∧
         Outcome.Sim D Δ Out (.state .unit Γ Ω') ∧ P Ω' := by
-  intro hinv hacyc Out hbc hP
+  intro hinv Out hbc hP
   cases hbc with
   | @abort _ _ _ _ hs' _ => exact absurd (hs.symm.trans hs') (by simp)
   | @nop _ _ _ _ hs' _ => exact absurd (hs.symm.trans hs') (by simp)
@@ -55,7 +55,7 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
       subst hs'
       subst hOut
       obtain ⟨Ω₁, v_rv, hrv_l, hinv₁, hΩ₁, hto_rv, hP₁⟩ :=
-        hchoose hrv hinv hacyc hP
+        hchoose hrv hinv hP
       rw [← hΩ₁] at hacc hwr
       have hcore₁ := hinv₁.core
       have hclosed₁ :
@@ -207,9 +207,6 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
                       (EnvWrite.base hlook_new hwrite_new rfl)
                       rfl rfl,
                     ⟨?_,
-                    Env.BorrowDepAcyclic.assign_restore hD hacyc hrv_l
-                      hinv₁ (.base hfind hlook_dest hpe)
-                      (EnvWrite.base hlook_new hwrite_new rfl),
                     by
                       simp only [Set.mem_singleton_iff,
                         BC.Outcome.state.injEq, true_and]
@@ -256,7 +253,10 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
                         (BC.PathElems.cycle_not_mem_toLLBCA Pi)
                         (EnvWrite.base hlook_new
                           hwrite_new rfl)) _⟩,
-                    hclosedOut⟩
+                    hclosedOut,
+                    Env.BorrowDepAcyclic.assign_restore hD hrv_l
+                      hinv₁ (.base hfind hlook_dest hpe)
+                      (EnvWrite.base hlook_new hwrite_new rfl)⟩
 
 /-- **`Eval-Assign` simulates.**
 
@@ -274,16 +274,16 @@ theorem assign_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
     StmtSim D Δ Γ n Ω s := by
   have hchoose : ∀ {Ω rv τ Ω_r'},
       BC.EvalRv D Δ.toBC Γ Ω.toBC rv τ Ω_r' →
-      Env.SimInvariant D Δ Γ [] Ω → Ω.BorrowDepAcyclic → True →
+      Env.SimInvariant D Δ Γ [] Ω → True →
       ∃ Ω' v, EvalRv D Δ Γ Ω rv v Ω' ∧ Env.SimInvariant D Δ Γ [v] Ω' ∧
         Ω'.toBC = Ω_r' ∧ v.toBC = τ ∧ True := by
-    intro Ω rv τ Ω_r' hbc hinv ha hP
-    obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvalue_sim hbc hinv ha hD
+    intro Ω rv τ Ω_r' hbc hinv hP
+    obtain ⟨Ω', v, he, hi, hb, ht⟩ := rvalue_sim hbc hinv hD
     exact ⟨Ω', v, he, hi, hb, ht, hP⟩
-  intro hinv ha Out hbc
+  intro hinv Out hbc
   obtain ⟨Ω', he, hi, hP⟩ :=
     assign_sim_realization (P := fun _ => True) hchoose
-      (fun _ hP _ _ => hP) hs hD hinv ha Out hbc trivial
+      (fun _ hP _ _ => hP) hs hD hinv Out hbc trivial
   exact ⟨.state .unit Γ Ω', he, hi⟩
 
 end BorrowCheck.LLBCA

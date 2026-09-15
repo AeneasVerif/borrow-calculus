@@ -402,7 +402,9 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     case neg => exact Or.inr ⟨fun hb => hπ (hsame.mpr hb), hπ⟩
   exact ⟨⟨hinv.group, hlocal₂.endable,
     hvalid₂, hfrozen₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
-    hwf₂, hlocal₂.anonDroppable, hpairs₂⟩,
+    hwf₂, hlocal₂.anonDroppable, hpairs₂,
+    Env.BorrowDepAcyclic.giveBack hinv.borrowDepAcyclic hborrow rfl hloan rfl hdisj.symm
+      hwrite_b hsequence hwrite_l⟩,
     hnosb₂⟩
 
 end BorrowCheck.LLBCA

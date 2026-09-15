@@ -14,7 +14,6 @@ theorem store_held_result
     {Ω : Env} {v : Value} {τ τ_dest : BC.Value} {p : BC.Place}
     {π_dest : BC.Path} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [v] Ω)
-    (ha : (Env.consAnonList [v] Ω).BorrowDepAcyclic)
     (hvars : ∀ b ∈ (Env.consAnonList [v] Ω).bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hto : v.toBC = τ) (hm : τ.isMoveable D Δ.toBC)
@@ -26,7 +25,6 @@ theorem store_held_result
       Place Γ Ω p .mut old π ∧ Forgettable D Δ Γ ∅ false old ∧
       old.toBC = τ_dest ∧ Compat D v old ∧ EnvWrite Ω π v Ω_w ∧
       Env.SimInvariant D Δ Γ [] (Ω_w.pushAnon old) ∧
-      (Ω_w.pushAnon old).BorrowDepAcyclic ∧
       (Ω_w.pushAnon old).toBC = Ω_r' ∧ (Ω_w.pushAnon old).outFrames = Ω.outFrames ∧
       (∀ b ∈ (Ω_w.pushAnon old).bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
@@ -99,7 +97,7 @@ theorem store_held_result
               have hwrite : EnvWrite Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ v (Ω.update i_l new) :=
                 .base hlook_new hwrite_new rfl
               have hacyc : ((Ω.update i_l new).pushAnon old).BorrowDepAcyclic :=
-                held_moveable_write_acyclic hinv ha hto hm hp hwrite
+                held_moveable_write_acyclic hinv hto hm hp hwrite
               have hclosedOld : Value.ClosedCycles old :=
                 Env.ClosedCycles.envRead hclosed hreadHeld hnc
               have hclosedValue : Value.ClosedCycles v := Env.ClosedCycles.head_consAnon hclosed
@@ -118,10 +116,10 @@ theorem store_held_result
                   Env.AnonDroppable.pushAnon
                     (Env.AnonDroppable.write_place hinv.core.anonDroppable hp hnc hwrite) hforget,
                   Env.OuterFramesFrozen.pushAnon (hinv.core.outerFrozen.write_place hp hnc hwrite) _⟩,
-                  hclosedOut⟩
+                  hclosedOut, hacyc⟩
               obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,
-                hi, hacyc, ?_, hout, hv⟩
+                hi, ?_, hout, hv⟩
               simpa using himage
 
 end BorrowCheck.LLBCA.Call

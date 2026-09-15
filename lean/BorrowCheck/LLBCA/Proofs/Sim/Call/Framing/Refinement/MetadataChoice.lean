@@ -128,7 +128,9 @@ theorem reorganization_endLifetimes_caller_framed
   have hv' := envEnding_preserves_var_frozen
     (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf
   have hf' := hif.outerFrozen.endLifetimes hif.group hnone hmetadata
-  obtain ⟨hdrop, hout, hbc, hvout⟩ := dropDeadHidden_framed hw' hd' hc' hf' hv'
+  obtain ⟨hdrop, hout, hbc, hvout⟩ :=
+    dropDeadHidden_framed hw' hd' hc'
+      (hmetadata.borrowDepAcyclic hif.borrowDepAcyclic) hf' hv'
   have hrun : Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' :=
     Reorg.single (.endLifetimes hgroup hi.endable rfl hsteps hnone hclosedf hmetadata)
   have hcaller : Ω'.dropDeadHidden.outFrames = Ω.outFrames.dropDeadHidden := by

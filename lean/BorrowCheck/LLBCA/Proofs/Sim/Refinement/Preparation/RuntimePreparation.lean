@@ -14,7 +14,7 @@ theorem MatchPreparation.shared_image_bound
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {pre : Path} {v : Value} {τ : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre v) (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC τ) :
     ∃ w, EnvRead Ω' pre w ∧ BC.SharedSubtype D Δ.toBC Γ w.toBC τ := by
   induction h generalizing v with
@@ -22,7 +22,7 @@ theorem MatchPreparation.shared_image_bound
       obtain ⟨w, hr', hv⟩ := h.views.read hr
       exact ⟨w, hr', by simpa only [← hv.toBC_eq] using hs⟩
   | @cyclic source target h =>
-      obtain ⟨hi, ha⟩ := h.refinement.preserves hinv hacyc
+      have hi := h.refinement.preserves hinv
       have hwf : Env.WellFormedAndLive D Δ Γ source := by
         simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
       have hwf' : Env.WellFormedAndLive D Δ Γ target := by
@@ -33,9 +33,9 @@ theorem MatchPreparation.shared_image_bound
       exact ⟨w, hr', BC.SharedSubtype.trans hwf.declsWf hww.toBC
         (hv.toBC_shared hwf.declsWf hvw hww) hs⟩
   | trans h₁ h₂ ih₁ ih₂ =>
-      obtain ⟨hi, ha⟩ := h₁.refinement.preserves hinv hacyc
-      obtain ⟨w, hr', hs'⟩ := ih₁ hinv hacyc hr hs
-      exact ih₂ hi ha hr' hs'
+      have hi := h₁.refinement.preserves hinv
+      obtain ⟨w, hr', hs'⟩ := ih₁ hinv hr hs
+      exact ih₂ hi hr' hs'
 
 /-- Physical transparent entries only. Cyclic jumps deliberately have no
     entry here: their target must be obtained from the environment. -/
@@ -255,7 +255,7 @@ theorem MatchPreparation.rebuild_tuple
     {pre : Path} {values : List Value} {types : List BC.Value}
     {i : Nat} {child : Value} {new : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.tuple values))
     (hs : SharedSubtypeVT D Δ Γ (.tuple values) (.tuple types))
     (hi : i < types.length) (hr' : EnvRead Ω' (pre ++ [PathElem.field i]) child)
@@ -272,7 +272,7 @@ theorem MatchPreparation.rebuild_tuple
     obtain ⟨ws, rfl, hvs⟩ := h.invert
     exact ⟨ws, rfl⟩
   obtain ⟨w, hroot, ws, rfl⟩ := h.read_property hinit hcyc hr ⟨values, rfl⟩
-  obtain ⟨w', hroot', hsold⟩ := h.shared_observation hinv hacyc hr hs
+  obtain ⟨w', hroot', hsold⟩ := h.shared_observation hinv hr hs
   cases hroot.det hroot'
   obtain ⟨hlen, hfields⟩ := hsold.tuple_fields
   have hiw : i < ws.length := by omega
@@ -330,7 +330,7 @@ theorem MatchPreparation.rebuild_cons
     {αs βs : List (Option Lifetime)} {τs σs types : List BC.Value} {values : List Value}
     {i : Nat} {child : Value} {new : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.adt T n cons αs τs values))
     (hs : SharedSubtypeVT D Δ Γ (.adt T n cons αs τs values) (.cons T n βs σs types))
     (hi : i < types.length) (hr' : EnvRead Ω' (pre ++ [PathElem.field i]) child)
@@ -349,7 +349,7 @@ theorem MatchPreparation.rebuild_cons
     obtain ⟨q', ws, rfl, hq, hvs⟩ := h.invert
     exact ⟨q', ws, rfl⟩
   obtain ⟨w, hroot, q, ws, rfl⟩ := h.read_property hinit hcyc hr ⟨cons, values, rfl⟩
-  obtain ⟨w', hroot', hsold⟩ := h.shared_observation hinv hacyc hr hs
+  obtain ⟨w', hroot', hsold⟩ := h.shared_observation hinv hr hs
   cases hroot.det hroot'
   obtain ⟨hh, hlen, hfields⟩ := hsold.cons_fields
   have hiw : i < ws.length := by omega

@@ -122,14 +122,13 @@ theorem Env.OuterFramesFrozen.write_place {Γ : LftCtx} {Ω Ω' : Env}
 
 theorem opLit_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {lv : Literal}
-    (hinv : Env.SimInvariant D Δ Γ held Ω)
-    (hacyc : Env.BorrowDepAcyclic (Env.consAnonList held Ω)) :
+    (hinv : Env.SimInvariant D Δ Γ held Ω) :
     OpSimHeld D Δ Γ held Ω (.lit lv) lv.toType Ω.toBC := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed⟩ := hinv
-  refine ⟨Ω, .lit lv, EvalOp.lit rfl rfl rfl, ?_,
-    hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit, rfl,
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
+  refine ⟨Ω, .lit lv, EvalOp.lit rfl rfl rfl, ?_, rfl,
     (by simp only [Value.toBC])⟩
-  refine ⟨⟨?_, hanon, hfrozen⟩, ?_⟩
+  refine ⟨⟨?_, hanon, hfrozen⟩, ?_,
+    hacyc.consAnon_noMutOrCyclicBorrow Value.NoMutOrCyclicBorrow.lit⟩
   · simpa [Env.consAnonList] using
       wf_consAnon_loanFree hwf rfl (by trivial) (by trivial)
   · intro π_l vis ℓ α τ_f τs hread
@@ -140,12 +139,11 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ : BC.Value}
     {π : BC.Path} {Ω_r' : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ held Ω)
-    (hacyc : Env.BorrowDepAcyclic (Env.consAnonList held Ω))
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ π)
     (hmv : τ.isMoveable D Δ.toBC)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
     OpSimHeld D Δ Γ held Ω (.move p) τ Ω_r' := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   obtain ⟨i_r, Pi⟩ := π
   obtain ⟨v, i_l, hpl_base, hto, hal, hup⟩ :=
     access_toBC_mut_held hwf hclosed.tail_consAnonList hacc
@@ -170,13 +168,13 @@ theorem opMove_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
   have hto_env :=
     envWrite_toBC hpl hacc_full hwl hwr_full (by simp only [Value.toBC])
   refine ⟨Ω', v,
-    EvalOp.move rfl hpl hmv_v (.refl hto) hwl, ?_,
-    hacyc.move_relocate hpl hnc hwl, ?_, hto⟩
+    EvalOp.move rfl hpl hmv_v (.refl hto) hwl, ?_, ?_, hto⟩
   · refine ⟨⟨wf_move_relocate hwf hpl hto (BC.Compat.refl rfl) hwl
       (Env.UnfoldedPath.consAnonList (held := held) hup)
       (BC.PathElems.bot_not_mem_toLLBCA Pi) hnc,
       hanon.write_place hpl_base hnc hwl_base,
-      hfrozen.write_place hpl_base hnc hwl_base⟩, ?_⟩
+      hfrozen.write_place hpl_base hnc hwl_base⟩, ?_,
+      hacyc.move_relocate hpl hnc hwl⟩
     intro π_l vis ℓ α τ_f τs hread
     exact Env.ClosedCycles.movePlace hclosed hpl hnc hwl
       (Value.ClosedCycles.bot (by simp)) hread
@@ -1916,11 +1914,10 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}
     {π : BC.Path}
     (hinv : Env.SimInvariant D Δ Γ held Ω)
-    (hacyc : Env.BorrowDepAcyclic (Env.consAnonList held Ω))
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcp : BC.Copy Δ.toBC τ τ') :
     OpSimHeld D Δ Γ held Ω (.copy p) τ' Ω.toBC := by
-  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed⟩ := hinv
+  obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   have haccFull :
       BC.EnvAccess Γ (Env.consAnonList held Ω).toBC
         p .immut τ π := by
@@ -1934,9 +1931,9 @@ theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     Value.sharedCopy hwf.declsWf hwf hclosed hacyc hread hal hrel halτ hcp
   refine ⟨Ω, target,
     EvalOp.copy rfl hpl hcopy (.refl rfl) rfl,
-    ?_, hacyc.consAnon_noMutOrCyclicBorrow hcopy.noMutOrCyclicBorrow,
-    rfl, htoTarget⟩
-  refine ⟨⟨by simpa [Env.consAnonList] using hwfTarget, hanon, hfrozen⟩, ?_⟩
+    ?_, rfl, htoTarget⟩
+  refine ⟨⟨by simpa [Env.consAnonList] using hwfTarget, hanon, hfrozen⟩, ?_,
+    hacyc.consAnon_noMutOrCyclicBorrow hcopy.noMutOrCyclicBorrow⟩
   intro π_l vis ℓ α τ_f τs hread
   exact Env.ClosedCycles.consAnon (w := target) hclosed
     hcopy.closedCycles hread
@@ -1947,29 +1944,29 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
     (hbc : BC.EvalOp D Δ.toBC Γ Ω_r op τ Ω_r') :
     ∀ {held : List Value} {Ω : Env},
       Env.SimInvariant D Δ Γ held Ω →
-      Env.BorrowDepAcyclic (Env.consAnonList held Ω) → Ω.toBC = Ω_r →
+      Ω.toBC = Ω_r →
       P (Env.consAnonList held Ω) →
       OpSimHeldWith D Δ Γ P held Ω op τ Ω_r' := by
   induction hbc with
   | move hop hacc hmv hwr =>
-      intro held Ω hinv hacyc hΩ hP
+      intro held Ω hinv hΩ hP
       subst hop
       rw [← hΩ] at hacc hwr
-      exact hchoices.move hinv hacyc hP hacc hmv hwr
+      exact hchoices.move hinv hP hacc hmv hwr
   | copy hop hacc hcp hΩ' =>
-      intro held Ω hinv hacyc hΩ hP
+      intro held Ω hinv hΩ hP
       subst hop
       subst hΩ'
       rw [← hΩ] at hacc
-      simpa [hΩ] using hchoices.copy hinv hacyc hP hacc hcp
+      simpa [hΩ] using hchoices.copy hinv hP hacc hcp
   | lit hop hτ hΩ' =>
-      intro held Ω hinv hacyc hΩ hP
+      intro held Ω hinv hΩ hP
       subst hop
       subst hτ
       subst hΩ'
-      simpa [hΩ] using hchoices.lit hinv hacyc hP
+      simpa [hΩ] using hchoices.lit hinv hP
   | tuple hop hτ henvs hfirst hlast htypes hsteps ih =>
-      intro held Ω hinv hacyc hΩ hP
+      intro held Ω hinv hΩ hP
       subst hop
       rename_i ops τs Ωs
       classical
@@ -1985,8 +1982,6 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
                 ops[j] vals[j]
                 (Env.consAnonList (vals.take j).reverse envs[j + 1])) ∧
             Env.SimInvariant D Δ Γ (vals.reverse ++ held) cur ∧
-            Env.BorrowDepAcyclic
-              (Env.consAnonList (vals.reverse ++ held) cur) ∧
             cur.toBC = Ωs[i] ∧
             (∀ j (hj : j < i), vals[j].toBC = τs[j]) ∧
             P (Env.consAnonList (vals.reverse ++ held) cur) := by
@@ -1994,25 +1989,24 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
         induction i with
         | zero =>
             refine ⟨[], [Env.consAnonList held Ω], Ω,
-              rfl, rfl, rfl, ?_, ?_, hinv, ?_, ?_,
+              rfl, rfl, rfl, ?_, ?_, hinv, ?_,
               (fun _ hj => by omega), hP⟩
             · simp
             · intro j hj
               omega
-            · exact hacyc
             · simpa [hfirst] using hΩ
         | succ i ihi =>
             have hiOps : i < ops.length := by omega
             obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
-                henvFirst, henvLast, hevals, hinvCur, hacycCur,
+                henvFirst, henvLast, hevals, hinvCur,
                 hcurBC, htos, hPCur⟩ := ihi (by omega)
-            obtain ⟨next, value, heval, hinvNext, hacycNext,
+            obtain ⟨next, value, heval, hinvNext,
                 hnextBC, htoValue, hPNext⟩ :=
-              ih i hiOps hinvCur hacycCur hcurBC hPCur
+              ih i hiOps hinvCur hcurBC hPCur
             refine ⟨vals ++ [value],
               envs ++ [Env.consAnonList held next], next,
               by simp [hlenVals], by simp [hlenEnvs],
-              ?_, ?_, ?_, ?_, ?_, hnextBC, ?_, ?_⟩
+              ?_, ?_, ?_, ?_, hnextBC, ?_, ?_⟩
             · convert henvFirst using 1
               exact List.getElem_append_left (by omega)
             · simp [hlenEnvs]
@@ -2110,12 +2104,6 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
                 simpa only [hinput, hvalueCurrent, houtput] using heval
             · simpa [List.reverse_append, List.append_assoc] using
                 hinvNext
-            · have hreverse :
-                  (vals ++ [value]).reverse ++ held =
-                    value :: (vals.reverse ++ held) := by simp
-              rw [hreverse]
-              intro ℓ n hdep
-              exact hacycNext hdep
             · intro j hj
               by_cases hji : j < i
               · convert htos j hji using 1
@@ -2125,9 +2113,9 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
                 simpa [hlenVals] using htoValue
             · simpa [List.reverse_append, List.append_assoc] using hPNext
       obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
-          henvFirst, henvLast, hevals, hinvFinal, hacycFinal,
+          henvFirst, henvLast, hevals, hinvFinal,
           hcurBC, htos, hPFinal⟩ := build ops.length (by omega)
-      obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack⟩ := hinvFinal
+      obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack, hacycFinal⟩ := hinvFinal
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
           (Env.consAnonList vals.reverse
             (Env.consAnonList held cur)) := by
@@ -2148,15 +2136,15 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
           (Value.ClosedCycles.tuple (fun i hi =>
             hprefixClosed.mem_consAnonList
               (List.mem_reverse.mpr (List.getElem_mem hi)))) hread
-      refine ⟨cur, .tuple vals, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨cur, .tuple vals, ?_, ?_, ?_, ?_, ?_⟩
       · exact EvalOp.tuple rfl rfl hlenEnvs henvFirst
           (by simp [henvLast]) hlenVals hevals
-      · refine ⟨⟨?_, hanon, hfrozen⟩, ?_⟩
+      · refine ⟨⟨?_, hanon, hfrozen⟩, ?_, ?_⟩
         · simpa [Env.consAnonList] using hwfTuple
         · intro π_l vis ℓ α τ_f τs hread
           exact hclosedTuple hread
-      · exact Env.BorrowDepAcyclic.tuple_of_stack
-          (by rw [← consAnonList_append]; exact hacycFinal)
+        · exact Env.BorrowDepAcyclic.tuple_of_stack
+            (by rw [← consAnonList_append]; exact hacycFinal)
       · simp [hlast] at hcurBC
         exact hcurBC
       · subst hτ
@@ -2166,7 +2154,7 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
       · exact hchoices.tuple (by simpa [consAnonList_append] using hPFinal)
   | cons hop hτ hd hn hlenα hlenτ hαsLive hτargsLive hτargsWf henvs
       hfirst hlast htypes hsteps hfieldTypes hlenf hcompatBC ih =>
-      intro held Ω hinv hacyc hΩ hP
+      intro held Ω hinv hΩ hP
       subst hop
       rename_i T n αs τargs ops υs τf Ωs _
       classical
@@ -2182,8 +2170,6 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
                 ops[j] vals[j]
                 (Env.consAnonList (vals.take j).reverse envs[j + 1])) ∧
             Env.SimInvariant D Δ Γ (vals.reverse ++ held) cur ∧
-            Env.BorrowDepAcyclic
-              (Env.consAnonList (vals.reverse ++ held) cur) ∧
             cur.toBC = Ωs[i] ∧
             (∀ j (hj : j < i), vals[j].toBC = υs[j]) ∧
             P (Env.consAnonList (vals.reverse ++ held) cur) := by
@@ -2191,25 +2177,24 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
         induction i with
         | zero =>
             refine ⟨[], [Env.consAnonList held Ω], Ω,
-              rfl, rfl, rfl, ?_, ?_, hinv, ?_, ?_,
+              rfl, rfl, rfl, ?_, ?_, hinv, ?_,
               (fun _ hj => by omega), hP⟩
             · simp
             · intro j hj
               omega
-            · exact hacyc
             · simpa [hfirst] using hΩ
         | succ i ihi =>
             have hiOps : i < ops.length := by omega
             obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
-                henvFirst, henvLast, hevals, hinvCur, hacycCur,
+                henvFirst, henvLast, hevals, hinvCur,
                 hcurBC, htos, hPCur⟩ := ihi (by omega)
-            obtain ⟨next, value, heval, hinvNext, hacycNext,
+            obtain ⟨next, value, heval, hinvNext,
                 hnextBC, htoValue, hPNext⟩ :=
-              ih i hiOps hinvCur hacycCur hcurBC hPCur
+              ih i hiOps hinvCur hcurBC hPCur
             refine ⟨vals ++ [value],
               envs ++ [Env.consAnonList held next], next,
               by simp [hlenVals], by simp [hlenEnvs],
-              ?_, ?_, ?_, ?_, ?_, hnextBC, ?_, ?_⟩
+              ?_, ?_, ?_, ?_, hnextBC, ?_, ?_⟩
             · convert henvFirst using 1
               exact List.getElem_append_left (by omega)
             · simp [hlenEnvs]
@@ -2307,12 +2292,6 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
                 simpa only [hinput, hvalueCurrent, houtput] using heval
             · simpa [List.reverse_append, List.append_assoc] using
                 hinvNext
-            · have hreverse :
-                  (vals ++ [value]).reverse ++ held =
-                    value :: (vals.reverse ++ held) := by simp
-              rw [hreverse]
-              intro ℓ n hdep
-              exact hacycNext hdep
             · intro j hj
               by_cases hji : j < i
               · convert htos j hji using 1
@@ -2322,9 +2301,9 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
                 simpa [hlenVals] using htoValue
             · simpa [List.reverse_append, List.append_assoc] using hPNext
       obtain ⟨vals, envs, cur, hlenVals, hlenEnvs,
-          henvFirst, henvLast, hevals, hinvFinal, hacycFinal,
+          henvFirst, henvLast, hevals, hinvFinal,
           hcurBC, htos, hPFinal⟩ := build ops.length (by omega)
-      obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack⟩ := hinvFinal
+      obtain ⟨⟨hwfStack, hanon, hfrozen⟩, hclosedStack, hacycFinal⟩ := hinvFinal
       have hwfPrefix : Env.WellFormedAndLive D Δ Γ
           (Env.consAnonList vals.reverse
             (Env.consAnonList held cur)) := by
@@ -2367,17 +2346,17 @@ theorem operand_sim_held_realization {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.En
           hτargsLive
       refine ⟨cur,
         .adt T n true (αs.map Option.some) τargs vals,
-        ?_, ?_, ?_, ?_, ?_, ?_⟩
+        ?_, ?_, ?_, ?_, ?_⟩
       · exact EvalOp.cons rfl rfl hd hn hlenα hlenτ hαsLive hτargsLive
           hτargsWf hlenEnvs henvFirst (by simp [henvLast]) hlenVals hevals
           hfieldTypes (by omega)
           (fun k hk => hcompat k hk (by omega))
-      · refine ⟨⟨?_, hanon, hfrozen⟩, ?_⟩
+      · refine ⟨⟨?_, hanon, hfrozen⟩, ?_, ?_⟩
         · simpa [Env.consAnonList] using hwfCons hτargsWf
         · intro π_l vis ℓ α τ_f τs hread
           exact hclosedAdt hread
-      · exact Env.BorrowDepAcyclic.cons_of_stack
-          (by rw [← consAnonList_append]; exact hacycFinal)
+        · exact Env.BorrowDepAcyclic.cons_of_stack
+            (by rw [← consAnonList_append]; exact hacycFinal)
       · simp [hlast] at hcurBC
         exact hcurBC
       · subst hτ
@@ -2391,58 +2370,58 @@ theorem operand_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {Ω_r : BC.Env}
     (hbc : BC.EvalOp D Δ.toBC Γ Ω_r op τ Ω_r') :
     ∀ {held : List Value} {Ω : Env},
       Env.SimInvariant D Δ Γ held Ω →
-      Env.BorrowDepAcyclic (Env.consAnonList held Ω) → Ω.toBC = Ω_r →
+      Ω.toBC = Ω_r →
       OpSimHeld D Δ Γ held Ω op τ Ω_r' := by
   have hchoices : OperandRealization D Δ Γ (fun _ => True) := by
     constructor
-    · intro held Ω p τ π Ω_r' hinv ha hP hacc hm hw
-      obtain ⟨Ω', v, he, hi, ha', hb, ht⟩ := opMove_sim_held hinv ha hacc hm hw
-      exact ⟨Ω', v, he, hi, ha', hb, ht, trivial⟩
-    · intro held Ω p τ τ' π hinv ha hP hacc hc
-      obtain ⟨Ω', v, he, hi, ha', hb, ht⟩ := opCopy_sim_held hinv ha hacc hc
-      exact ⟨Ω', v, he, hi, ha', hb, ht, trivial⟩
-    · intro held Ω lv hinv ha hP
-      obtain ⟨Ω', v, he, hi, ha', hb, ht⟩ := opLit_sim_held hinv ha
-      exact ⟨Ω', v, he, hi, ha', hb, ht, trivial⟩
+    · intro held Ω p τ π Ω_r' hinv hP hacc hm hw
+      obtain ⟨Ω', v, he, hi, hb, ht⟩ := opMove_sim_held hinv hacc hm hw
+      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
+    · intro held Ω p τ τ' π hinv hP hacc hc
+      obtain ⟨Ω', v, he, hi, hb, ht⟩ := opCopy_sim_held hinv hacc hc
+      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
+    · intro held Ω lv hinv hP
+      obtain ⟨Ω', v, he, hi, hb, ht⟩ := opLit_sim_held hinv
+      exact ⟨Ω', v, he, hi, hb, ht, trivial⟩
     · intro Ω vals hP
       trivial
     · intro Ω vals T n αs τargs hP
       trivial
-  intro held Ω hinv ha he
-  exact (operand_sim_held_realization hchoices hbc hinv ha he trivial).sim
+  intro held Ω hinv he
+  exact (operand_sim_held_realization hchoices hbc hinv he trivial).sim
 
 theorem operand_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {op : BC.Operand} {τ : BC.Value} {Ω_r' : BC.Env}
     (hbc : BC.EvalOp D Δ.toBC Γ Ω.toBC op τ Ω_r')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     OpSim D Δ Γ Ω op τ Ω_r' := by
   simpa [OpSimHeld, OpSim, Env.consAnonList] using
-    (operand_sim_held hbc hinv hacyc rfl)
+    (operand_sim_held hbc hinv rfl)
 
 theorem opLit_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {lv : Literal}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     OpSim D Δ Γ Ω (.lit lv) lv.toType Ω.toBC := by
   simpa [OpSimHeld, OpSim, Env.consAnonList] using
-    (opLit_sim_held (held := []) hinv hacyc)
+    (opLit_sim_held (held := []) hinv)
 
 theorem opMove_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path} {Ω_r' : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ π)
     (hmv : τ.isMoveable D Δ.toBC)
     (hwr : BC.EnvWrite Ω.toBC π (.bot τ) Ω_r') :
     OpSim D Δ Γ Ω (.move p) τ Ω_r' := by
   simpa [OpSimHeld, OpSim, Env.consAnonList] using
-    (opMove_sim_held (held := []) hinv hacyc hacc hmv hwr)
+    (opMove_sim_held (held := []) hinv hacc hmv hwr)
 
 theorem opCopy_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ τ' : BC.Value} {π : BC.Path}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hacc : BC.EnvAccess Γ Ω.toBC p .immut τ π)
     (hcp : BC.Copy Δ.toBC τ τ') :
     OpSim D Δ Γ Ω (.copy p) τ' Ω.toBC := by
   simpa [OpSimHeld, OpSim, Env.consAnonList] using
-    (opCopy_sim_held (held := []) hinv hacyc hacc hcp)
+    (opCopy_sim_held (held := []) hinv hacc hcp)
 
 end BorrowCheck.LLBCA
 
