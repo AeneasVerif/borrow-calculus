@@ -34,7 +34,7 @@ structure Env.GiveBackLocalPreserves
     (Ω : Env) : Prop where
   bindingsWf :
     ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true
-  endable : Endable D Δ Γ Alpha Ω
+  endable : Endable D Δ (Γ.killSet Alpha) Ω
   anonDroppable :
     Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
 
@@ -116,8 +116,8 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
       restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true)
     (hrestoredEndable :
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable
-        D Δ Γ Alpha →
-      restored.Endable D Δ Γ Alpha)
+        D Δ (Γ.killSet Alpha) →
+      restored.Endable D Δ (Γ.killSet Alpha))
     (hα_l : BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂) :
@@ -144,9 +144,9 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     ⟨hpromiseCompat, .empty, hborrowWf.2.2.2,
       htoCurrent ▸ hborrowWf.2.2.1.toBC⟩
   have hdeadEnd :
-      (Value.mutBorrow ℓ α₀ α τ_p current).Endable D Δ Γ Alpha →
+      (Value.mutBorrow ℓ α₀ α τ_p current).Endable D Δ (Γ.killSet Alpha) →
       (Value.deadMutBorrow none τ_p τ_c none).Endable
-        D Δ Γ Alpha := by
+        D Δ (Γ.killSet Alpha) := by
     /- A dead mutable borrow records the endability of its BC projection
        `mut_borrow ∅ τ_p τ_c`: the give-back is the borrow's own (its lifetime is
        pending), and the recursive half is the retained value's endability read
@@ -197,13 +197,13 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local_dead {Δ : TyVarCtx}
     | false => exact hrestoredWf
   have hfakeEnd :
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable
-        D Δ Γ Alpha →
+        D Δ (Γ.killSet Alpha) →
       (if vis then Value.fakeMutLoan α'_l restored else restored).Endable
-        D Δ Γ Alpha := by
+        D Δ (Γ.killSet Alpha) := by
     intro hold
     cases vis with
     | true =>
-        show (Value.fakeMutLoan α'_l restored).Endable D Δ Γ Alpha
+        show (Value.fakeMutLoan α'_l restored).Endable D Δ (Γ.killSet Alpha)
         simpa only [Value.Endable] using hrestoredEndable hold
     | false =>
         exact hrestoredEndable hold
@@ -314,8 +314,8 @@ private theorem Env.ReorgInvariant.preserve_giveBack_local {Δ : TyVarCtx}
     (hrestoredWf :
       restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true)
     (hrestoredEndable :
-      (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable D Δ Γ Alpha →
-      restored.Endable D Δ Γ Alpha)
+      (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable D Δ (Γ.killSet Alpha) →
+      restored.Endable D Δ (Γ.killSet Alpha))
     (hα_l : BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
     (hwrite_l : EnvWrite Ω₁ π_l
       (if vis then Value.fakeMutLoan α'_l restored else restored) Ω₂) :
@@ -363,8 +363,8 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
       restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true)
     (hrestoredEndable :
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable
-        D Δ Γ Alpha →
-      restored.Endable D Δ Γ Alpha)
+        D Δ (Γ.killSet Alpha) →
+      restored.Endable D Δ (Γ.killSet Alpha))
     (hlinks : SequenceLinks D Δ
       (Γ.killSet Alpha) Ω.loanSet current restored)
     (hα_l :
@@ -552,8 +552,8 @@ theorem Env.ReorgInvariant.preserve_giveBack {Δ : TyVarCtx}
     (hrestoredWf :
       restored.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true)
     (hrestoredEndable :
-      (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable D Δ Γ Alpha →
-      restored.Endable D Δ Γ Alpha)
+      (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable D Δ (Γ.killSet Alpha) →
+      restored.Endable D Δ (Γ.killSet Alpha))
     (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current restored)
     (hα_l : BC.LftLe (Γ.killSet Alpha) α'_l (some α_l))
     (hwrite_l : EnvWrite Ω₁ π_l

@@ -8,19 +8,19 @@ public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
 namespace BorrowCheck.LLBCA
 
 private theorem Values.Endable.get {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {vs : List Value} (h : Values.Endable D Δ Γ Alpha vs)
+    {Γ : BC.LftCtx}
+    {vs : List Value} (h : Values.Endable D Δ Γ vs)
     (i : Nat) (hi : i < vs.length) :
-    vs[i].Endable D Δ Γ Alpha := by
+    vs[i].Endable D Δ Γ := by
   simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
 private theorem Values.Endable.of_get {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Γ : BC.LftCtx}
     {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
-      vs[i].Endable D Δ Γ Alpha) :
-    Values.Endable D Δ Γ Alpha vs := by
+      vs[i].Endable D Δ Γ) :
+    Values.Endable D Δ Γ vs := by
   simp only [Values.Endable]
   intro v hv
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
@@ -45,7 +45,7 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
     (hwf : τ.WellFormed D Δ.toBC)
     (hfrozen : BCValueAllFrozenDeep Γ τ) :
-    τ.Endable D Δ.toBC Γ Alpha := by
+    τ.Endable D Δ.toBC (Γ.killSet Alpha) := by
   have hnotPending : ∀ {α : Option Lifetime},
       BC.LftFrozenOpt Γ α →
       ¬ BC.LftDead (Γ.killSet Alpha) α := by
@@ -117,13 +117,13 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
     (hwf : v.WellFormed D Δ Γwf Α allowDead) (hfrozen : v.Frozen Γwf)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha) :
-    v.Endable D Δ Γ Alpha := by
+    v.Endable D Δ (Γ.killSet Alpha) := by
   have hfrozenTarget : v.Frozen Γ :=
     hfrozen.mono hFrozenSubset
   have key : ∀ n, ∀ {v : Value} {Α : BC.LftSet} {allowDead : Bool},
       sizeOf v < n →
       v.WellFormed D Δ Γwf Α allowDead → v.Frozen Γ →
-      v.Endable D Δ Γ Alpha := by
+      v.Endable D Δ (Γ.killSet Alpha) := by
     intro n
     induction n with
     | zero =>
@@ -267,8 +267,8 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
     (hFrozenSubset : Γwf.frozen ⊆ Γ.frozen)
     (hwf : v.WellFormed D Δ Γwf Α allowDead)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
-    (hend : τ.Endable D Δ.toBC Γ Alpha) :
-    v.Endable D Δ Γ Alpha := by
+    (hend : τ.Endable D Δ.toBC (Γ.killSet Alpha)) :
+    v.Endable D Δ (Γ.killSet Alpha) := by
   subst τ
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v Α with
   | h n ih =>
@@ -318,7 +318,7 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
             simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
             omega) hwf hend rfl
       | shrLoan vis ℓ α inner =>
-          have hinner : inner.toBC.Endable D Δ.toBC Γ Alpha := by
+          have hinner : inner.toBC.Endable D Δ.toBC (Γ.killSet Alpha) := by
             cases vis with
             | false => simpa only [Value.toBC] using hend
             | true => simpa only [Value.toBC, BC.Value.Endable] using hend
@@ -369,11 +369,11 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
     the constructor application or the folded ADT. -/
 theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
     {Α : BC.LftSet} {Alpha : Finset Lifetime} {allowDead : Bool} {v : Value}
-    (hwf : v.WellFormed D Δ Γwf Α allowDead) (hend : v.Endable D Δ Γ Alpha) :
-    BC.Value.Endable D Δ.toBC Γ Alpha v.toBC := by
+    (hwf : v.WellFormed D Δ Γwf Α allowDead) (hend : v.Endable D Δ (Γ.killSet Alpha)) :
+    BC.Value.Endable D Δ.toBC (Γ.killSet Alpha) v.toBC := by
   have key : ∀ n, ∀ {v : Value} {Α : BC.LftSet}, sizeOf v < n →
-      v.WellFormed D Δ Γwf Α allowDead → v.Endable D Δ Γ Alpha →
-      BC.Value.Endable D Δ.toBC Γ Alpha v.toBC := by
+      v.WellFormed D Δ Γwf Α allowDead → v.Endable D Δ (Γ.killSet Alpha) →
+      BC.Value.Endable D Δ.toBC (Γ.killSet Alpha) v.toBC := by
     intro n
     induction n with
     | zero =>
@@ -405,7 +405,7 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
         | mutBorrow ℓ α₀ α τ_p v_c =>
             simp only [Value.Endable] at hend
             simp only [Value.toBC, BC.Value.Endable]
-            have hinner : BC.Value.Endable D Δ.toBC Γ Alpha v_c.toBC :=
+            have hinner : BC.Value.Endable D Δ.toBC (Γ.killSet Alpha) v_c.toBC :=
               ih (by
                   simp only [Value.mutBorrow.sizeOf_spec] at hsize
                   omega)

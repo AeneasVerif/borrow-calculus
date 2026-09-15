@@ -928,7 +928,7 @@
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [Eval-Call],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\)$, $#kw("len")\("ops"\) = #kw("len")\(f_(d)."inputs"\) quad forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau in tau s, #jallvalid($Gamma$, $tau$)$, $forall tau in tau s, #pwellformed($D$, $Delta$, $tau$) quad forall tau in tau s, #pendable($D$, $Delta$, $Gamma$, $emptyset$, $tau$)$, $forall c in f_(d)."lifetimeConstraints", #jlftle($Gamma$, $#lsubstfun($f_(d)$, $alpha s$, $c."shorter"$)$, $#lsubstfun($f_(d)$, $alpha s$, $c."longer"$)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dmoveclause($f_(d)$, $j$) arrow.r.double #vmoveable($D$, $Delta$, $tau_(j)$)$, $forall j, forall tau_(j), forall "inside", tau s_(j) = tau_(j) arrow.r.double #dforgetclause($f_(d)$, $j$) = "inside" arrow.r.double #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $"inside"$, $tau_(j)$)$, $Omega s \(0\) = Omega$, $forall k < #kw("len")\("ops"\), forall "op"_(k), "ops"_(k) = "op"_(k) arrow.r.double #jevalop($D$, $Delta$, $Gamma$, $Omega s \(k\)$, $"op"_(k)$, $upsilon s \(k\)$, $Omega s \((k + 1)\)$)$, $& forall k < #kw("len")\("ops"\), forall x, forall tau_(k), f_(d)."inputs"_(k) = (x, tau_(k)) \
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\)$, $#kw("len")\("ops"\) = #kw("len")\(f_(d)."inputs"\) quad forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau in tau s, #jallvalid($Gamma$, $tau$)$, $forall tau in tau s, #pwellformed($D$, $Delta$, $tau$) quad forall tau in tau s, #pendable($D$, $Delta$, $Gamma$, $tau$)$, $forall c in f_(d)."lifetimeConstraints", #jlftle($Gamma$, $#lsubstfun($f_(d)$, $alpha s$, $c."shorter"$)$, $#lsubstfun($f_(d)$, $alpha s$, $c."longer"$)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dmoveclause($f_(d)$, $j$) arrow.r.double #vmoveable($D$, $Delta$, $tau_(j)$)$, $forall j, forall tau_(j), forall "inside", tau s_(j) = tau_(j) arrow.r.double #dforgetclause($f_(d)$, $j$) = "inside" arrow.r.double #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $"inside"$, $tau_(j)$)$, $Omega s \(0\) = Omega$, $forall k < #kw("len")\("ops"\), forall "op"_(k), "ops"_(k) = "op"_(k) arrow.r.double #jevalop($D$, $Delta$, $Gamma$, $Omega s \(k\)$, $"op"_(k)$, $upsilon s \(k\)$, $Omega s \((k + 1)\)$)$, $& forall k < #kw("len")\("ops"\), forall x, forall tau_(k), f_(d)."inputs"_(k) = (x, tau_(k)) \
   & quad arrow.r.double #jsubtype($D$, $Delta$, $Gamma$, $emptyset$, $upsilon s \(k\)$, $#tsubstfun($f_(d)$, $alpha s$, $tau s$, $tau_(k)$)$)$, $#jplaceg($Gamma$, $Omega s \(#kw("len")\("ops"\)\)$, $p$, $#kmut$, $tau_("dest")$, $π_("dest")$) quad #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau_("dest")$)$, $#jcompat($D$, $#tsubstfun($f_(d)$, $alpha s$, $tau s$, $f_(d)."output"$)$, $tau_("dest")$) quad #jenvwrite($Omega s \(#kw("len")\("ops"\)\)$, $π_("dest")$, $#tsubstfun($f_(d)$, $alpha s$, $tau s$, $f_(d)."output"$)$, $Omega'$)$),
       $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ecall($p$, $f$, $alpha s$, $tau s$, $"ops"$)$, $#fsetinsert($#oabort$, $#fsetsingleton($#ostate($#runit$, $Gamma$, $Omega'$)$)$)$)$,
     ) $))
@@ -1158,29 +1158,29 @@
 #figure(
 [
   #grid(columns: 1, align: left, row-gutter: 0.6em,
-    $ #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tlit($l$)$) &::= #lltrue $,
-    $ #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tvar($"name"$)$) &::= #lltrue $,
-    $ & #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#ttuple($tau s$)$) ::= \
-  & quad forall tau in tau s, #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$) $,
-    $ & #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$) ::= \
-  & quad #kw("if") thin #jlftdead($#lkillset($Gamma$, $Alpha$)$, $alpha^?$) \
+    $ #pstrongendable($D$, $Delta$, $Gamma$, $p$, $#tlit($l$)$) &::= #lltrue $,
+    $ #pstrongendable($D$, $Delta$, $Gamma$, $p$, $#tvar($"name"$)$) &::= #lltrue $,
+    $ & #pstrongendable($D$, $Delta$, $Gamma$, $p$, $#ttuple($tau s$)$) ::= \
+  & quad forall tau in tau s, #pstrongendable($D$, $Delta$, $Gamma$, $p$, $tau$) $,
+    $ & #pstrongendable($D$, $Delta$, $Gamma$, $p$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$) ::= \
+  & quad #kw("if") thin #jlftdead($Gamma$, $alpha^?$) \
   & quad #kw("then") p = #polpos \
-  & quad arrow.r.double #jforgetbc($D$, $Delta$, $#lkillset($Gamma$, $Alpha$)$, $emptyset$, $#llfalse$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$) \
-  & quad #kw("else") #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $#polflip($p$)$, $tau_(p)$) \
-  & quad and #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $tau_(c)$) $,
-    $ #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tshrb($alpha^?$, $tau$)$) &::= #lltrue $,
-    $ #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tmutl($alpha^?$, $tau$)$) &::= #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$) $,
-    $ #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tshrl($alpha^?$, $tau$)$) &::= #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$) $,
-    $ #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tbox($tau$)$) &::= #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$) $,
-    $ & #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tadt($T$, $alpha s$, $tau s$)$) ::= \
-  & quad #padtlftok($D$, $Gamma$, $Alpha$, $T$, $alpha s$, $tau s$) \
+  & quad arrow.r.double #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $#tmutb($alpha^?$, $tau_(p)$, $tau_(c)$)$) \
+  & quad #kw("else") #pstrongendable($D$, $Delta$, $Gamma$, $#polflip($p$)$, $tau_(p)$) \
+  & quad and #pstrongendable($D$, $Delta$, $Gamma$, $p$, $tau_(c)$) $,
+    $ #pstrongendable($D$, $Delta$, $Gamma$, $p$, $#tshrb($alpha^?$, $tau$)$) &::= #lltrue $,
+    $ #pstrongendable($D$, $Delta$, $Gamma$, $p$, $#tmutl($alpha^?$, $tau$)$) &::= #pstrongendable($D$, $Delta$, $Gamma$, $p$, $tau$) $,
+    $ #pstrongendable($D$, $Delta$, $Gamma$, $p$, $#tshrl($alpha^?$, $tau$)$) &::= #pstrongendable($D$, $Delta$, $Gamma$, $p$, $tau$) $,
+    $ #pstrongendable($D$, $Delta$, $Gamma$, $p$, $#tbox($tau$)$) &::= #pstrongendable($D$, $Delta$, $Gamma$, $p$, $tau$) $,
+    $ & #pstrongendable($D$, $Delta$, $Gamma$, $p$, $#tadt($T$, $alpha s$, $tau s$)$) ::= \
+  & quad #padtlftok($D$, $Gamma$, $T$, $alpha s$, $tau s$) \
   & quad and exists T_(d), #dlookupeq($D$, $T$, $T_(d)$) \
   & quad and forall j < #kw("len")\(tau s\), forall q, #ppolarityok($#dtyvariance($T_(d)$, $j$)$, $p$, $q$) \
-  & quad arrow.r.double #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $q$, $tau s_(j)$) $,
-    $ & #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tcons($T$, $n$, $alpha s$, $tau s$, $upsilon s$)$) ::= \
-  & quad #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tadt($T$, $alpha s$, $tau s$)$) \
-  & quad and forall upsilon in upsilon s, #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $upsilon$) $,
-    $ #pstrongendable($D$, $Delta$, $Gamma$, $Alpha$, $p$, $#tbot($tau$)$) &::= #lltrue $,
+  & quad arrow.r.double #pstrongendable($D$, $Delta$, $Gamma$, $q$, $tau s_(j)$) $,
+    $ & #pstrongendable($D$, $Delta$, $Gamma$, $p$, $#tcons($T$, $n$, $alpha s$, $tau s$, $upsilon s$)$) ::= \
+  & quad #pstrongendable($D$, $Delta$, $Gamma$, $p$, $#tadt($T$, $alpha s$, $tau s$)$) \
+  & quad and forall upsilon in upsilon s, #pstrongendable($D$, $Delta$, $Gamma$, $p$, $upsilon$) $,
+    $ #pstrongendable($D$, $Delta$, $Gamma$, $p$, $#tbot($tau$)$) &::= #lltrue $,
   )
 ],
   caption: [Strong endability of a BC type],
@@ -1196,7 +1196,7 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Reorg-EndLifetimes],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#pendablelifetimectx($Gamma$, $Alpha$) quad #pendable($D$, $Delta$, $Gamma$, $Alpha$, $Omega$)$, $#jend($D$, $#lkillset($Gamma$, $Alpha$)$, $Omega$, $Omega'$) quad Gamma' = #lkillset($Gamma$, $Alpha$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#pendablelifetimectx($Gamma$, $Alpha$) quad #pendable($D$, $Delta$, $#lkillset($Gamma$, $Alpha$)$, $Omega$)$, $#jend($D$, $#lkillset($Gamma$, $Alpha$)$, $Omega$, $Omega'$) quad Gamma' = #lkillset($Gamma$, $Alpha$)$),
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -2871,7 +2871,7 @@
     ) $,
     $ #nrule(
       name: [Reorg-EndLifetimes],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#pendablelifetimectx($Gamma$, $Alpha$) quad #pendable($D$, $Delta$, $Gamma$, $Alpha$, $Omega$)$, $#jreorgend($D$, $Delta$, $#lkillset($Gamma$, $Alpha$)$, $Omega$, $Omega e$) quad #pnolft($#lkillset($Gamma$, $Alpha$)$, $Omega e$)$, $#pclosedcycles($Omega e$) quad #jend($D$, $#lkillset($Gamma$, $Alpha$)$, $Omega e$, $Omega'$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#pendablelifetimectx($Gamma$, $Alpha$) quad #pendable($D$, $Delta$, $#lkillset($Gamma$, $Alpha$)$, $Omega$)$, $#jreorgend($D$, $Delta$, $#lkillset($Gamma$, $Alpha$)$, $Omega$, $Omega e$) quad #pnolft($#lkillset($Gamma$, $Alpha$)$, $Omega e$)$, $#pclosedcycles($Omega e$) quad #jend($D$, $#lkillset($Gamma$, $Alpha$)$, $Omega e$, $Omega'$)$),
       $#jreorg($D$, $Delta$, $Gamma$, $Omega$, $#lkillset($Gamma$, $Alpha$)$, $Omega'$)$,
     ) $,
   )

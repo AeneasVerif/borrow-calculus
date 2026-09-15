@@ -34,7 +34,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
-    (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC)
+    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     ∃ Ω',
       Reorg D Δ Γ Ω (Γ.endLifetimes Alpha) Ω' ∧

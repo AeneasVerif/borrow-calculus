@@ -633,11 +633,11 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
     exact Value.hardCountIn_eq_zero_iff_noHard.mp (by omega)
   have hendable_r :
       (Value.virtualMutLoan α₀ α v τ_f τs).Endable
-        D Δ Γ Alpha →
+        D Δ (Γ.killSet Alpha) →
       (Value.fakeMutLoan none v_r).Endable
-        D Δ Γ Alpha := by
+        D Δ (Γ.killSet Alpha) := by
     intro hold
-    have hv : v_r.Endable D Δ Γ Alpha :=
+    have hv : v_r.Endable D Δ (Γ.killSet Alpha) :=
       Value.Endable.of_toBC hto_r
         (fun γ hmem => by
           change γ ∈ (Γ.killSet Alpha).frozen at hmem
@@ -1015,8 +1015,8 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
       exact (hα₀.not_live ((Γ.killSet Alpha).frozenLive hfroz.1)).elim
   have hendable_r :
       (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable
-        D Δ Γ Alpha →
-      v_r.Endable D Δ Γ Alpha := by
+        D Δ (Γ.killSet Alpha) →
+      v_r.Endable D Δ (Γ.killSet Alpha) := by
     intro hold
     simp only [Value.Endable] at hold
     exact Value.Endable.of_toBC hto_r
@@ -1102,8 +1102,8 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
       · exact Or.inl hins
       · exact Or.inr (BC.LftDead.leDead hdead hα'le)
     have hcmlEnd :
-        (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable D Δ Γ Alpha →
-        (Value.cyclicMutLoan vis ℓ α'_l τ_f τs).Endable D Δ Γ Alpha := by
+        (Value.mutLoan vis ℓ α₀ α_l τ_f τs).Endable D Δ (Γ.killSet Alpha) →
+        (Value.cyclicMutLoan vis ℓ α'_l τ_f τs).Endable D Δ (Γ.killSet Alpha) := by
       intro h
       simpa only [Value.Endable] using h
     have hcmlFrozen :
@@ -1165,9 +1165,9 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
         BC.Subtype.refl rfl, hv'Wf,
         hborrowWf.2.2.2, hv'Wf.toBC⟩
     have hcmbEnd :
-        (Value.mutBorrow ℓ α₀ α τ_p v).Endable D Δ Γ Alpha →
+        (Value.mutBorrow ℓ α₀ α τ_p v).Endable D Δ (Γ.killSet Alpha) →
         (Value.cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c).Endable
-          D Δ Γ Alpha := by
+          D Δ (Γ.killSet Alpha) := by
       intro hold
       simp only [Value.Endable, BC.Value.Endable] at hold ⊢
       /- `Value.Endable` of a cyclic mutable borrow is the BC endability of its

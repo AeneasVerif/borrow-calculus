@@ -2192,55 +2192,55 @@ We mirror BC by traversing the values visible from BC while not entering
 the sub-values that are hidden.
 #[
   #show math.equation: set block(breakable: true)
-$  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v_"lit"$)
+$  #pendablev($cal(D)$, $Delta$, $Gamma$, $v_"lit"$)
     &::= #kw("true") \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $x$)
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $x$)
     &::= #kw("true") \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avvar($a$, $v$)$)
-    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#ov($v$)$)
-    &::= forall v_i in (#ov($v$)), #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v_i$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
-    &::= ((#lkill($Gamma$, $Alpha$) tack.r #ldead($alpha^?$)) arrow.r.double
-        #box[#phas_type($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$,
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avvar($a$, $v$)$)
+    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $v$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#ov($v$)$)
+    &::= forall v_i in (#ov($v$)), #pendablev($cal(D)$, $Delta$, $Gamma$, $v_i$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$)$)
+    &::= ((Gamma tack.r #ldead($alpha^?$)) arrow.r.double
+        #box[#phas_type($cal(D)$, $Delta$, $Gamma$,
           $emptyset$, $v_c$, $tau_p$)]) \
-    & quad and #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v_c$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)
-    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)
-    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#platest($tau_f$, $tau_s$)$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
-    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#platest($tau_f$, $tau_s$)$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
-    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#platest($tau_f$, $tau_s$)$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avfml($alpha^?$, $v$)$)
-    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$)
-    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)
+    & quad and #pendablev($cal(D)$, $Delta$, $Gamma$, $v_c$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v_c$)$)
+    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)
+    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $#platest($tau_f$, $tau_s$)$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)
+    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $#platest($tau_f$, $tau_s$)$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)
+    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $#platest($tau_f$, $tau_s$)$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avfml($alpha^?$, $v$)$)
+    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $v$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$)
+    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $v$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)
     &::= #kw("true") \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$)
-    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avdsb($alpha^?$, $tau$, $#pnone$)$)
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$)
+    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avdsb($alpha^?$, $tau$, $#pnone$)$)
     &::= #kw("true") \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avdsb($alpha^?$, $tau$, $(#psome($v$))$)$)
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avdsb($alpha^?$, $tau$, $(#psome($v$))$)$)
     &::= #kw("true") \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avbox($v$)$)
-    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avbot($#pnone$, $tau$)$)
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avbox($v$)$)
+    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $v$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avbot($#pnone$, $tau$)$)
     &::= #kw("true") \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avbot($#psome($v$)$, $tau$)$)
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avbot($#psome($v$)$, $tau$)$)
     &::= #kw("true") \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avrl($ell$, $v$)$)
-    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avrb($ell$)$)
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avrl($ell$, $v$)$)
+    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $v$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avrb($ell$)$)
     &::= #kw("true") \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$)
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$)
     &::= #kw("if") thin #kw("cons") thin #kw("then") thin
         forall upsilon_k in (#ov($upsilon$)), thin
-        #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $upsilon_k$) \
+        #pendablev($cal(D)$, $Delta$, $Gamma$, $upsilon_k$) \
     & #hide($::=$) #kw("else") thin
-        #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$,
+        #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
           $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)
 $
 ]
@@ -2258,9 +2258,9 @@ can only speak about what BC can see.
 #grid(
   columns: (auto, auto, 1fr),
   column-gutter: 0.5em,
-  [#pendableenv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$)], [$::=$],
+  [#pendableenv($cal(D)$, $Delta$, $Gamma$, $Omega$)], [$::=$],
   [$forall #ebinding($x$, $v$) in #ecurframe($Omega$).#kw("bindings"),
-    thin #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$)$],
+    thin #pendablev($cal(D)$, $Delta$, $Gamma$, $v$)$],
 )
 
 The main reorganization rules are:
@@ -2335,7 +2335,7 @@ while preserving binders, frames and loan identifiers.
     $ #nrule(
       name: [Reorg-EndLifetimes],
       $#pendablelifetimectx($Gamma$, $Alpha$)$,
-      $#pendableenv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$)$,
+      $#pendableenv($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $Omega$)$,
       $#jreorgend($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $Omega$, $Omega_e$)$,
       $#pnolft($#lkill($Gamma$, $Alpha$)$, $Omega_e$)
         quad #pclosedcycles($Omega_e$)

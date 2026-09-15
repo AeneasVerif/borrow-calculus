@@ -388,7 +388,7 @@ structure Value.EndWritePreserves
     (hidden : Bool) (source target : Value)
     (allowDead : Bool := false) : Prop where
   wellFormed : target.WellFormed D Δ (Γ.killSet Alpha) Α allowDead
-  endable : hidden = false → target.Endable D Δ Γ Alpha
+  endable : hidden = false → target.Endable D Δ (Γ.killSet Alpha)
   subtype : BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α target.toBC source.toBC
   /-- Forgettability transfers to the written value at an index `Α'` unrelated
       to the write position's own index `Α`, under `ForgetSide`. The
@@ -416,19 +416,19 @@ private theorem HasType.ofSubtypeBack_alpha {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 private theorem Values.Endable.get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {vs : List Value} (h : Values.Endable D Δ Γ Alpha vs)
+    {vs : List Value} (h : Values.Endable D Δ (Γ.killSet Alpha) vs)
     (i : Nat) (hi : i < vs.length) :
-    vs[i].Endable D Δ Γ Alpha := by
+    vs[i].Endable D Δ (Γ.killSet Alpha) := by
   simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
 private theorem Values.Endable.set {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {vs : List Value} {i : Nat} {v : Value}
-    (h : Values.Endable D Δ Γ Alpha vs)
+    (h : Values.Endable D Δ (Γ.killSet Alpha) vs)
     (hi : i < vs.length)
-    (hv : v.Endable D Δ Γ Alpha) :
-    Values.Endable D Δ Γ Alpha (vs.set i v) := by
+    (hv : v.Endable D Δ (Γ.killSet Alpha)) :
+    Values.Endable D Δ (Γ.killSet Alpha) (vs.set i v) := by
   simp only [Values.Endable] at h ⊢
   intro component hcomponent
   obtain ⟨j, hj, hget⟩ :=
@@ -615,7 +615,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hsourceWf : source.WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
     (hsourceEndable :
-      hidden = false → source.Endable D Δ Γ Alpha)
+      hidden = false → source.Endable D Δ (Γ.killSet Alpha))
     (hread : Read source P old)
     (hwrite : Write source P new target)
     (hnewWf : ∀ {mode : Bool}, (allowDead = true → mode = true) →
@@ -628,8 +628,8 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       Forgettable D Δ (Γ.killSet Alpha) Α' inside old →
       Forgettable D Δ (Γ.killSet Alpha) Α' inside new)
     (hnewEndable :
-      old.Endable D Δ Γ Alpha →
-      new.Endable D Δ Γ Alpha)
+      old.Endable D Δ (Γ.killSet Alpha) →
+      new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -741,7 +741,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       have houtEndable :
           hidden = false →
             (Value.mutBorrow ℓ α₀ α τ_p out).Endable
-              D Δ Γ Alpha := by
+              D Δ (Γ.killSet Alpha) := by
         cases hidden with
         | true =>
             intro hhidden
@@ -753,7 +753,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
                unconditional recursion into the current value. -/
             have hsourceEnd := hsourceEndable rfl
             simp only [Value.Endable] at hsourceEnd
-            have houtInner : out.Endable D Δ Γ Alpha :=
+            have houtInner : out.Endable D Δ (Γ.killSet Alpha) :=
               (ih (hidden := false) (Α := ∅) hsourceWf.2.2.1
                 (fun _ => hsourceEnd.2) hreadInner hnewWf hnewForget
                 hnewEndable hnewFrozen hnewSubtype).endable rfl
@@ -1097,7 +1097,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       let childHidden := if cons then hidden else true
       have hend_i :
           childHidden = false →
-            vs[index].Endable D Δ Γ Alpha := by
+            vs[index].Endable D Δ (Γ.killSet Alpha) := by
         intro hchildVisible
         cases cons with
         | false =>
@@ -1215,7 +1215,7 @@ theorem Value.endWrite_preserves_transport {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hsourceWf : source.WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
     (hsourceEndable :
-      hidden = false → source.Endable D Δ Γ Alpha)
+      hidden = false → source.Endable D Δ (Γ.killSet Alpha))
     (hread : Read source P old)
     (hwrite : Write source P new target)
     (hnewWf : ∀ {mode : Bool}, (allowDead = true → mode = true) →
@@ -1227,8 +1227,8 @@ theorem Value.endWrite_preserves_transport {Δ : TyVarCtx}
       Forgettable D Δ (Γ.killSet Alpha) Α' inside old →
       Forgettable D Δ (Γ.killSet Alpha) Α' inside new)
     (hnewEndable :
-      old.Endable D Δ Γ Alpha →
-      new.Endable D Δ Γ Alpha)
+      old.Endable D Δ (Γ.killSet Alpha) →
+      new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -1248,13 +1248,13 @@ theorem Value.endWrite_preserves {Δ : TyVarCtx}
     (hD : D.WellFormed)
     (hsourceWf : source.WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
     (hsourceEndable :
-      hidden = false → source.Endable D Δ Γ Alpha)
+      hidden = false → source.Endable D Δ (Γ.killSet Alpha))
     (hread : Read source P old)
     (hwrite : Write source P new target)
     (hnewWf : new.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hnewEndable :
-      old.Endable D Δ Γ Alpha →
-      new.Endable D Δ Γ Alpha)
+      old.Endable D Δ (Γ.killSet Alpha) →
+      new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -1281,7 +1281,7 @@ structure Env.EndWritePreserves
     (Ω : Env) (allowDead : Bool := false) : Prop where
   bindingsWf :
     ∀ p ∈ Ω.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead
-  endable : Endable D Δ Γ Alpha Ω
+  endable : Endable D Δ (Γ.killSet Alpha) Ω
   anonDroppable :
     Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
 
@@ -1294,7 +1294,7 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
     (hbindingsWf :
       ∀ p ∈ Ω.bindings,
         p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hall : Endable D Δ Γ Alpha Ω)
+    (hall : Endable D Δ (Γ.killSet Alpha) Ω)
     (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
@@ -1306,8 +1306,8 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
       Forgettable D Δ (Γ.killSet Alpha) Α' inside old →
       Forgettable D Δ (Γ.killSet Alpha) Α' inside new)
     (hnewEndable :
-      old.Endable D Δ Γ Alpha →
-      new.Endable D Δ Γ Alpha)
+      old.Endable D Δ (Γ.killSet Alpha) →
+      new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -1341,7 +1341,7 @@ theorem EnvWrite.endWrite_preserves_transport_side {Δ : TyVarCtx}
                 | .anon => true
                 | .named _ => false) ||
                 !decide (π.pos < Ω.curFrame.bindings.length)) = false →
-                root.Endable D Δ Γ Alpha := by
+                root.Endable D Δ (Γ.killSet Alpha) := by
             intro hvisible
             have hlt : π.pos < Ω.curFrame.bindings.length := by
               by_contra hout
@@ -1409,7 +1409,7 @@ theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
     (hbindingsWf :
       ∀ p ∈ Ω.bindings,
         p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hall : Endable D Δ Γ Alpha Ω)
+    (hall : Endable D Δ (Γ.killSet Alpha) Ω)
     (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
@@ -1420,8 +1420,8 @@ theorem EnvWrite.endWrite_preserves_transport {Δ : TyVarCtx}
       Forgettable D Δ (Γ.killSet Alpha) Α' inside old →
       Forgettable D Δ (Γ.killSet Alpha) Α' inside new)
     (hnewEndable :
-      old.Endable D Δ Γ Alpha →
-      new.Endable D Δ Γ Alpha)
+      old.Endable D Δ (Γ.killSet Alpha) →
+      new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -1439,14 +1439,14 @@ theorem EnvWrite.endWrite_preserves {Δ : TyVarCtx}
     (hbindingsWf :
       ∀ p ∈ Ω.bindings,
         p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hall : Endable D Δ Γ Alpha Ω)
+    (hall : Endable D Δ (Γ.killSet Alpha) Ω)
     (hdrop : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω)
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
     (hnewWf : new.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hnewEndable :
-      old.Endable D Δ Γ Alpha →
-      new.Endable D Δ Γ Alpha)
+      old.Endable D Δ (Γ.killSet Alpha) →
+      new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))

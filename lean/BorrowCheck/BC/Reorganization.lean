@@ -325,11 +325,12 @@ def AdtLftPending (Γ : LftCtx)
     (αs : List (Option Lifetime)) : Prop :=
   ∃ i, ∃ _ : i < αs.length, LftDead Γ αs[i]
 
-/-- `adt_lft_ok(𝒟, Γ, A, T⟨α?⃗, τ⃗⟩)`: ending the lifetime arguments of the ADT
-    that are dead after killing `A` is compatible with the lifetime constraints
+/-- `adt_lft_ok(𝒟, Γ, T⟨α?⃗, τ⃗⟩)`: ending the lifetime arguments of the ADT
+    that are dead in `Γ` is compatible with the lifetime constraints
     declared by the ADT.
 
-    As soon as *some* lifetime argument has to end, `Γ` must entail every
+    The supplied context is already the target context. As soon as *some*
+    lifetime argument has to end, `Γ` must entail every
     declared constraint, instantiated at the arguments the ADT is applied to.
     That is the point at which ending has to replay the declaration's own
     reasoning at `Γ` — it is literally the hypothesis `LftSubstOk.of_entailed`
@@ -358,11 +359,11 @@ def AdtLftPending (Γ : LftCtx)
     lifetime must end then `Γ` knows the shorter one is below it" — because
     `σ(c.longer)` is always one of the `α?⃗`, so a pending `σ(c.longer)` fires
     the guard. Transitive predecessors are included by the killed context. -/
-@[typst "padtlftok" [true, true, true, true, true, true] false]
-def AdtLftOk (D : DeclCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
+@[typst "padtlftok" [true, true, true, true, true] false]
+def AdtLftOk (D : DeclCtx) (Γ : LftCtx)
     (T : String) (αs : List (Option Lifetime)) (_τs : List Value) : Prop :=
   ∃ T_d, D.HasTypeDecl T T_d ∧
-    (AdtLftPending (Γ.killSet Alpha) αs →
+    (AdtLftPending Γ αs →
       ∀ c ∈ T_d.lifetimeConstraints,
         LftLe Γ (T_d.lftArg αs c.shorter)
           (T_d.lftArg αs c.longer))
@@ -378,47 +379,46 @@ def Variance.PolarityOk : (v : Variance) → (p q : Polarity) → Prop
   | .contravariant, p, q => q = p.flip
   | .invariant, _, _ => True
 
-/-- Recursive strong endability of a BC value, tracking the polarity of the
-    current position. -/
-@[typst "pstrongendable" [true, true, true, true, true, true] false,
+/-- Recursive strong endability of a BC value in the supplied target context,
+    tracking the polarity of the current position. -/
+@[typst "pstrongendable" [true, true, true, true, true] false,
   equations "Strong endability of a BC type"]
 def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Alpha : Finset Lifetime)
     (p : Polarity) : Value → Prop
   | .lit _ => True
   | .var _ => True
   | .tuple τs =>
-      ∀ τ ∈ τs, τ.StrongEndable D Δ Γ Alpha p
+      ∀ τ ∈ τs, τ.StrongEndable D Δ Γ p
   /- A mutable borrow that is being ended is replaced by a bottom, so nothing
      below it is ever used and the recursion stops. What is required instead is
-     that the borrow be forgettable once `Alpha` is dead — that is exactly what
+     that the borrow be forgettable in `Γ` — that is exactly what
      makes the regularly ended borrow a subtype of that bottom. Only positive
      polarity is constrained: at negative polarity the goal is
      `⊥ ≤ &∅ mut (τ'_p | τ'_c)`, which `Subtype-MutableBorrow-Dead-Right`
      discharges without it, since `⊥` is forgettable, `∅` is dead, and both
      compatibility premises follow from well-formedness. -/
   | .mutBorrow α τ_p τ_c =>
-      if LftDead (Γ.killSet Alpha) α then
+      if LftDead Γ α then
         p = .positive →
-          Forgettable D Δ (Γ.killSet Alpha) ∅ false (.mutBorrow α τ_p τ_c)
+          Forgettable D Δ Γ ∅ false (.mutBorrow α τ_p τ_c)
       else
-        τ_p.StrongEndable D Δ Γ Alpha p.flip ∧
-        τ_c.StrongEndable D Δ Γ Alpha p
+        τ_p.StrongEndable D Δ Γ p.flip ∧
+        τ_c.StrongEndable D Δ Γ p
   | .shrBorrow _ _ => True
-  | .mutLoan _ τ => τ.StrongEndable D Δ Γ Alpha p
-  | .shrLoan _ τ => τ.StrongEndable D Δ Γ Alpha p
-  | .box τ => τ.StrongEndable D Δ Γ Alpha p
+  | .mutLoan _ τ => τ.StrongEndable D Δ Γ p
+  | .shrLoan _ τ => τ.StrongEndable D Δ Γ p
+  | .box τ => τ.StrongEndable D Δ Γ p
   | .adt T αs τs =>
-      AdtLftOk D Γ Alpha T αs τs ∧
+      AdtLftOk D Γ T αs τs ∧
         ∃ T_d, D.HasTypeDecl T T_d ∧
           (∀ j (hj : j < τs.length) (q : Polarity),
             (T_d.tyVarVariance j).PolarityOk p q →
-            τs[j].StrongEndable D Δ Γ Alpha q)
+            τs[j].StrongEndable D Δ Γ q)
   -- as for `Subtype-Cons`, the lifetime and type arguments of a constructor
   -- application are checked by delegating to the folded ADT
   | .cons T _ αs τs υs =>
-      (Value.adt T αs τs).StrongEndable D Δ Γ Alpha p ∧
-        ∀ υ ∈ υs, υ.StrongEndable D Δ Γ Alpha p
+      (Value.adt T αs τs).StrongEndable D Δ Γ p ∧
+        ∀ υ ∈ υs, υ.StrongEndable D Δ Γ p
   | .bot _ => True
 termination_by τ => sizeOf τ
 decreasing_by
@@ -444,11 +444,10 @@ decreasing_by
          omega)
 
 /-- Pointwise strong endability of a BC environment, at positive polarity. -/
-@[typst "pstrongendableenv" [true, true, true, true, true] false]
+@[typst "pstrongendableenv" [true, true, true, true] false]
 def Env.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Alpha : Finset Lifetime)
     (Ω : Env) : Prop :=
-  Ω.bindings.Forall (fun p => p.2.StrongEndable D Δ Γ Alpha .positive)
+  Ω.bindings.Forall (fun p => p.2.StrongEndable D Δ Γ .positive)
 
 @[typst "pisborrowfor" [true, true] false]
 def Value.isBorrowFor (Γ : LftCtx) : Value → Prop
@@ -464,34 +463,36 @@ def EndableLifetimeCtx (Γ : LftCtx) (Alpha : Finset Lifetime) : Prop :=
 
 mutual
 
-/-- Recursive endability of a BC value. Pending mutable borrows are checked
-    directly; other mutable borrows recurse into their current type. -/
-@[typst "pendable" [true, true, true, true, true] false]
+/-- Recursive endability of a BC value in the supplied target context.
+    To end a seed set `Alpha`, callers supply `Γ.killSet Alpha`.
+    Mutable-borrow current types are always traversed; their give-back
+    obligations are checked when the borrow is dead. -/
+@[typst "pendable" [true, true, true, true] false]
 def Value.Endable
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime) :
+    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
     Value → Prop
   | .lit _ => True
   | .var _ => True
-  | .tuple τs => Values.EndableAll D Δ Γ Alpha τs
+  | .tuple τs => Values.EndableAll D Δ Γ τs
   /- The recursion into `τ_c` is *unconditional*: skipping it for a borrow that
      is being ended would let an obligation nested inside the current type
      escape the check, which is what breaks preservation of forgettability and
      subtyping under lifetime ending. -/
   | .mutBorrow α τ_p τ_c =>
-      (LftDead (Γ.killSet Alpha) α → Subtype D Δ (Γ.killSet Alpha) ∅ τ_c τ_p) ∧
-      τ_c.Endable D Δ Γ Alpha
+      (LftDead Γ α → Subtype D Δ Γ ∅ τ_c τ_p) ∧
+      τ_c.Endable D Δ Γ
   | .shrBorrow _ _ => True
-  | .mutLoan _ τ => τ.Endable D Δ Γ Alpha
-  | .shrLoan _ τ => τ.Endable D Δ Γ Alpha
-  | .box τ => τ.Endable D Δ Γ Alpha
+  | .mutLoan _ τ => τ.Endable D Δ Γ
+  | .shrLoan _ τ => τ.Endable D Δ Γ
+  | .box τ => τ.Endable D Δ Γ
   -- Only the type parameters that the declaration's endability clause selects
   -- have to be endable. `wf_endable` guarantees this is enough: no declared
   -- field of `T` can reach a non-selected parameter in a position that ending
   -- has to explore (see `WfEndable`'s `.var` case).
   | .adt T αs τs =>
-      AdtLftOk D Γ Alpha T αs τs ∧
+      AdtLftOk D Γ T αs τs ∧
         ∃ T_d, D.HasTypeDecl T T_d ∧
-        Values.EndableSel D Δ Γ Alpha τs T_d.«end» ∧
+        Values.EndableSel D Δ Γ τs T_d.«end» ∧
         -- The type arguments that `T`'s forget clause constrains must be
         -- forgettable, exactly as `Forgettable-Adt` requires them to be.
         -- Instantiating a declared field type of `T` goes through `SubstOk`,
@@ -503,44 +504,44 @@ def Value.Endable
         -- stays endable (`BCValueAllFrozenDeep.endable`). The `𝒟[T] = T_d`
         -- premise itself is not guarded: reading `T`'s endability and forget
         -- clauses requires `T` to be declared outright.
-        (AdtLftPending (Γ.killSet Alpha) αs →
+        (AdtLftPending Γ αs →
           ∀ C, T_d.forget = some C →
             ∀ j (hj : j < τs.length) (inside_j : Bool),
               C.vars[j]? = some (some inside_j) →
-              Forgettable D Δ (Γ.killSet Alpha) ∅ inside_j τs[j])
-  | .cons _ _ _ _ υs => Values.EndableAll D Δ Γ Alpha υs
+              Forgettable D Δ Γ ∅ inside_j τs[j])
+  | .cons _ _ _ _ υs => Values.EndableAll D Δ Γ υs
   | .bot _ => True
 
 def Values.EndableAll
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime) :
+    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
     List Value → Prop
   | [] => True
-  | τ :: τs => τ.Endable D Δ Γ Alpha ∧ Values.EndableAll D Δ Γ Alpha τs
+  | τ :: τs => τ.Endable D Δ Γ ∧ Values.EndableAll D Δ Γ τs
 
 /-- Endability of the type parameters selected by an endability clause. The two
     lists are walked in lockstep; surplus type parameters impose no condition,
     as for `Values.isMoveableSel`. -/
 def Values.EndableSel
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime) :
+    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
     List Value → List Bool → Prop
   | [], _ => True
   | _ :: _, [] => True
   | τ :: τs, b :: bs =>
-      (b = true → τ.Endable D Δ Γ Alpha) ∧
-        Values.EndableSel D Δ Γ Alpha τs bs
+      (b = true → τ.Endable D Δ Γ) ∧
+        Values.EndableSel D Δ Γ τs bs
 
 end
 
 abbrev Values.Endable
-    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
+    (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (τs : List Value) : Prop :=
-  ∀ τ ∈ τs, τ.Endable D Δ Γ Alpha
+  ∀ τ ∈ τs, τ.Endable D Δ Γ
 
 /-- Pointwise recursive endability of a BC environment. -/
-@[typst "pendable" [true, true, true, true, true] false]
+@[typst "pendable" [true, true, true, true] false]
 def Endable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
-  ∀ p ∈ Ω.bindings, p.2.Endable D Δ Γ Alpha
+    (Ω : Env) : Prop :=
+  ∀ p ∈ Ω.bindings, p.2.Endable D Δ Γ
 
 /-- Environment subtyping, lifted pointwise at `Α = ∅`.
 
@@ -630,7 +631,7 @@ inductive DirectReorg (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       DirectReorg D Δ Γ Ω Γ' Ω'
   | endLifetimes : ∀ {Alpha : Finset Lifetime},
       EndableLifetimeCtx Γ Alpha →
-      Endable D Δ Γ Alpha Ω →
+      Endable D Δ (Γ.killSet Alpha) Ω →
       Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω' →
       Γ' = Γ.killSet Alpha →
       DirectReorg D Δ Γ Ω Γ' Ω'

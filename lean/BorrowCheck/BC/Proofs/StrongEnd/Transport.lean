@@ -1723,7 +1723,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
     (hstrong : τ.StrongEndLifetimes D (Γ.killSet Alpha) τ_s)
     (polarity : Polarity)
     (hvalueWf : τ.WellFormed D Δ)
-    (hendable : τ.StrongEndable D Δ Γ Alpha polarity) :
+    (hendable : τ.StrongEndable D Δ (Γ.killSet Alpha) polarity) :
     EndingSubtype D Δ polarity (Γ.endLifetimes Alpha) τ_e τ_s := by
   induction hstrong generalizing τ_e polarity with
   | lit hτ hτs =>
@@ -2107,7 +2107,7 @@ theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx}
     {Γ : LftCtx} {Alpha : Finset Lifetime} {Ω Ω' Ω'' : Env}
     (hΩwf : Ω.WellFormed D Δ)
-    (hendable : Ω.StrongEndable D Δ Γ Alpha)
+    (hendable : Ω.StrongEndable D Δ (Γ.killSet Alpha))
     (hend : Ω.EndLifetimes D (Γ.killSet Alpha) Ω')
     (hstrong : Ω.StrongEndLifetimes D (Γ.killSet Alpha) Ω'') :
     EnvSubtype D Δ (Γ.endLifetimes Alpha) Ω' Ω'' := by
@@ -2123,7 +2123,7 @@ theorem Env.regularEndingBelowStrongEnding {D : DeclCtx} (hD : D.WellFormed)
       Value.StrongEndLifetimes D (Γ.killSet Alpha) p.2 p'.2)
     bindings bindings'' at hstrong
   change bindings.Forall
-    (fun p => p.2.StrongEndable D Δ Γ Alpha .positive) at hendable
+    (fun p => p.2.StrongEndable D Δ (Γ.killSet Alpha) .positive) at hendable
   change bindings.Forall
     (fun p => p.2.WellFormed D Δ) at hΩwf
   change List.Forall₂

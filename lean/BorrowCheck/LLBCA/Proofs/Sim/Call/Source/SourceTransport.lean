@@ -64,7 +64,7 @@ theorem callee_sourceTransport
     (hfresh : SubstFresh σ f_d Γ αs τs saved)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ ∅)
+    (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hmove : ∀ j τ, τs[j]? = some τ → f_d.moveClause j = true → τ.isMoveable D Δ.toBC)
     (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
       BC.Forgettable D Δ.toBC Γ ∅ inside τ)
@@ -138,9 +138,9 @@ theorem callee_sourceTransport
     · intro a inside ha hf'
       exact hforget Ξ a inside hs ha.arityOk hf'
     · intro a ha he
-      simpa only [Finset.image_empty] using
+      simpa only [Finset.image_empty, killSet_empty] using
         callee_endable_subst hD hσlft hσty hfallback hfresh hs (endable_empty Ξ)
-          hw hl heargs hf ha.arityOk he
+          hw hl heargs hf ha.arityOk (by simpa only [killSet_empty] using he)
   have hsub : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →
       (∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx) →

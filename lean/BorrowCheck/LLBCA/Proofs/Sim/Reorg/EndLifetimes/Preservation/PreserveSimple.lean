@@ -89,8 +89,8 @@ private theorem Env.ReorgInvariant.preserve_simple_write {Δ : TyVarCtx}
       Forgettable D Δ (Γ.killSet Alpha) Α inside old →
       Forgettable D Δ (Γ.killSet Alpha) Α inside new)
     (hnewEndable :
-      old.Endable D Δ Γ Alpha →
-      new.Endable D Δ Γ Alpha)
+      old.Endable D Δ (Γ.killSet Alpha) →
+      new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -207,9 +207,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (.mutBorrow rfl (hsubf.mono (BC.Ctx.Le.kill_dead hdead)) hinnerf)
       have hnewEnd :
           (Value.deadMutBorrow α τ_p τ_c inner).Endable
-            D Δ Γ Alpha →
+            D Δ (Γ.killSet Alpha) →
           (Value.deadMutBorrow none τ_p τ_c inner).Endable
-            D Δ Γ Alpha := by
+            D Δ (Γ.killSet Alpha) := by
         /- As for `cyclicMutBorrowKeep`: dropping the (pending) lifetime to `∅`
            makes the give-back check unconditional, and it is available because
            the old lifetime was pending. -/
@@ -281,9 +281,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         fun _ => .deadShrBorrow rfl
       have hnewEnd :
           (Value.deadShrBorrow α τ inner).Endable
-            D Δ Γ Alpha →
+            D Δ (Γ.killSet Alpha) →
           (Value.deadShrBorrow none τ inner).Endable
-            D Δ Γ Alpha := by
+            D Δ (Γ.killSet Alpha) := by
         intro _
         cases inner with
         | none => simp only [Value.Endable]
@@ -334,9 +334,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         fun _ => .shrBorrow rfl
       have hnewEnd :
           (Value.shrBorrow ℓ P α₀ τ₀ α τ).Endable
-            D Δ Γ Alpha →
+            D Δ (Γ.killSet Alpha) →
           (Value.shrBorrow ℓ P α₀ τ₀ none τ).Endable
-            D Δ Γ Alpha := by
+            D Δ (Γ.killSet Alpha) := by
         intro _
         simp [Value.Endable]
       have hsub : ∀ {Α : BC.LftSet},
@@ -396,9 +396,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (Forgettable.shrLoan_inv hf).2
       have hnewEnd :
           (Value.shrLoan vis ℓ α inner).Endable
-            D Δ Γ Alpha →
+            D Δ (Γ.killSet Alpha) →
           (Value.shrLoan vis ℓ none inner).Endable
-            D Δ Γ Alpha := by
+            D Δ (Γ.killSet Alpha) := by
         intro holdEnd
         simpa only [Value.Endable] using holdEnd
       have hsub : ∀ {Α : BC.LftSet},
@@ -454,9 +454,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
           (hsub_cf.mono (BC.Ctx.Le.kill_dead hdead)) hinner_cf
       have hnewEnd :
           (Value.mutBorrow ℓ α₀ α τ_p current).Endable
-            D Δ Γ Alpha →
+            D Δ (Γ.killSet Alpha) →
           (Value.mutBorrow ℓ α₀ none τ_p current).Endable
-            D Δ Γ Alpha := by
+            D Δ (Γ.killSet Alpha) := by
         intro holdEnd
         simp only [Value.Endable] at holdEnd ⊢
         exact ⟨fun _ => holdEnd.1 hdead, holdEnd.2⟩
@@ -508,9 +508,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         exact .cyclicMutBorrow rfl hsub_cf hbc_cf
       have hnewEnd :
           (Value.cyclicMutBorrow ℓ β τ_p τ_c current).Endable
-            D Δ Γ Alpha →
+            D Δ (Γ.killSet Alpha) →
           (Value.cyclicMutBorrow ℓ none τ_p τ_c current).Endable
-            D Δ Γ Alpha := by
+            D Δ (Γ.killSet Alpha) := by
         intro holdEnd
         simp only [Value.Endable, BC.Value.Endable] at holdEnd ⊢
         exact ⟨fun _ => holdEnd.1 hdead, holdEnd.2⟩
@@ -558,9 +558,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             (Forgettable.fakeMutLoan_inv hf).2
       have hnewEnd :
           (Value.fakeMutLoan α inner).Endable
-            D Δ Γ Alpha →
+            D Δ (Γ.killSet Alpha) →
           (Value.fakeMutLoan none inner).Endable
-            D Δ Γ Alpha := by
+            D Δ (Γ.killSet Alpha) := by
         intro holdEnd
         simpa only [Value.Endable] using holdEnd
       have hsub : ∀ {Α : BC.LftSet},
@@ -606,9 +606,9 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
               (Or.inr BC.LftDead.empty))
       have hnewEnd :
           (Value.cyclicMutLoan vis ℓ α τ_f τs).Endable
-            D Δ Γ Alpha →
+            D Δ (Γ.killSet Alpha) →
           (Value.cyclicMutLoan vis ℓ none τ_f τs).Endable
-            D Δ Γ Alpha := by
+            D Δ (Γ.killSet Alpha) := by
         intro holdEnd
         simpa only [Value.Endable] using holdEnd
       have hsub : ∀ {Α : BC.LftSet},

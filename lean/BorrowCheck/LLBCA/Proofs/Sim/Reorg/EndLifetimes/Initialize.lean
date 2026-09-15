@@ -40,10 +40,10 @@ private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
-    (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC) :
-    Endable D Δ Γ Alpha Ω := by
+    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC) :
+    Endable D Δ (Γ.killSet Alpha) Ω := by
   intro x v hp
-  have hvalueEnd : v.toBC.Endable D Δ.toBC Γ Alpha :=
+  have hvalueEnd : v.toBC.Endable D Δ.toBC (Γ.killSet Alpha) :=
     hall (x, v.toBC) (bindingsToBC_mem_named hp)
   have hvalueWf := hwf.bindingsWf (.named x, v)
     (Env.mem_bindings_of_mem_curFrame hp)
@@ -107,7 +107,7 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
-    (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC)
+    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by

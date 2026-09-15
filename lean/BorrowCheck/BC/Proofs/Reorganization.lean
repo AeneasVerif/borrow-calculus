@@ -12,18 +12,18 @@ namespace BorrowCheck.BC
 /-! ### Endability of lists of type arguments -/
 
 theorem Values.EndableAll.of_mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Alpha : Finset Lifetime} {τs : List Value}
-    (h : ∀ τ ∈ τs, τ.Endable D Δ Γ Alpha) :
-    Values.EndableAll D Δ Γ Alpha τs := by
+    {τs : List Value}
+    (h : ∀ τ ∈ τs, τ.Endable D Δ Γ) :
+    Values.EndableAll D Δ Γ τs := by
   induction τs with
   | nil => trivial
   | cons τ τs ih =>
       exact ⟨h τ (by simp), ih (fun σ hσ => h σ (by simp [hσ]))⟩
 
 private theorem Values.EndableAll.mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Alpha : Finset Lifetime} {τs : List Value}
-    (h : Values.EndableAll D Δ Γ Alpha τs) :
-    ∀ τ ∈ τs, τ.Endable D Δ Γ Alpha := by
+    {τs : List Value}
+    (h : Values.EndableAll D Δ Γ τs) :
+    ∀ τ ∈ τs, τ.Endable D Δ Γ := by
   induction τs with
   | nil => intro τ hτ; simp at hτ
   | cons σ τs ih =>
@@ -33,16 +33,16 @@ private theorem Values.EndableAll.mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx
       · exact ih h.2 τ hmem
 
 theorem Values.EndableAll.get {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Alpha : Finset Lifetime} {τs : List Value}
-    (h : Values.EndableAll D Δ Γ Alpha τs)
+    {τs : List Value}
+    (h : Values.EndableAll D Δ Γ τs)
     (i : Nat) (hi : i < τs.length) :
-    τs[i].Endable D Δ Γ Alpha :=
+    τs[i].Endable D Δ Γ :=
   h.mem _ (List.getElem_mem hi)
 
 theorem Values.EndableSel.of_mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Alpha : Finset Lifetime} {τs : List Value} {bs : List Bool}
-    (h : ∀ τ ∈ τs, τ.Endable D Δ Γ Alpha) :
-    Values.EndableSel D Δ Γ Alpha τs bs := by
+    {τs : List Value} {bs : List Bool}
+    (h : ∀ τ ∈ τs, τ.Endable D Δ Γ) :
+    Values.EndableSel D Δ Γ τs bs := by
   induction τs generalizing bs with
   | nil => trivial
   | cons τ τs ih =>
@@ -53,10 +53,10 @@ theorem Values.EndableSel.of_mem {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 
 /-- The selected entries of an `EndableSel` list, by index. -/
 theorem Values.EndableSel.get {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Alpha : Finset Lifetime} {τs : List Value} {bs : List Bool}
-    (h : Values.EndableSel D Δ Γ Alpha τs bs)
+    {τs : List Value} {bs : List Bool}
+    (h : Values.EndableSel D Δ Γ τs bs)
     (i : Nat) (hi : i < τs.length) (hb : bs[i]? = some true) :
-    τs[i].Endable D Δ Γ Alpha := by
+    τs[i].Endable D Δ Γ := by
   induction τs generalizing bs i with
   | nil => simp at hi
   | cons τ τs ih =>

@@ -21,12 +21,12 @@ $
   #ppolarityok($#vinv$, $p$, $q$) &::= #kw("true")
 $
 An invariant position must therefore be checked at *both* polarities. This
-predicate is used by $#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$)$
+predicate is used by $#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau$)$
 below, and nowhere else.
 
 *Definition ($#box[#raw("strong_endable")]$):*
-Unlike $#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$,
-$#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$)$ tracks the polarity of the
+Unlike $#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$,
+$#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau$)$ tracks the polarity of the
 current position. The initial polarity is positive. Entering the promised
 type of a mutable borrow reverses the polarity; all other recursive positions
 preserve it.
@@ -35,7 +35,7 @@ $overline(+)= -$ and $overline(-)= +$.
 
 A mutable borrow that is being ended is replaced by a $bot$, so nothing below
 it is ever used and the recursion stops there. What is required instead is that
-the borrow be forgettable once $Alpha$ is dead --- which is exactly what makes
+the borrow be forgettable in $Gamma$ --- which is exactly what makes
 the regularly ended borrow a subtype of that $bot$. The requirement is imposed
 only at positive polarity: at negative polarity the goal is
 $bot <= #tmutb($emptyset$, $tau'_p$, $tau'_c$)$, which
@@ -43,47 +43,47 @@ $bot <= #tmutb($emptyset$, $tau'_p$, $tau'_c$)$, which
 forgettable, $emptyset$ is dead, and both compatibility premises follow from
 well-formedness.
 $
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau_"lit"$) &::= #kw("true") \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $a$) &::= #kw("true") \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $(#ov($tau_i$))$) &::=
-  forall i, #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau_i$) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_"lit"$) &::= #kw("true") \
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $a$) &::= #kw("true") \
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $(#ov($tau_i$))$) &::=
+  forall i, #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_i$) \
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
   $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) &::=
-  #padtlftok($cal(D)$, $Gamma$, $Alpha$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) and \
+  #padtlftok($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) and \
   & quad exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
   & quad (forall j, q. thin
       #ppolarityok($#dtyvariance($T_d$, $j$)$, $p$, $q$) arrow.r.double \
-  & quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $q$, $tau_j$)) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
+  & quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $q$, $tau_j$)) \
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
   $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$) &::=
-  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
+  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
     $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) and \
-  & quad forall k. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $upsilon_k$) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $#tbox($tau$)$) &::=
-  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$,
+  & quad forall k. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $upsilon_k$) \
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $#tbox($tau$)$) &::=
+  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau$) \
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
   $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) &::= \
-  & #kw("if") thin (#lkill($Gamma$, $Alpha$) tack.r #ldead($alpha^?$)) thin #kw("then") \
+  & #kw("if") thin (Gamma tack.r #ldead($alpha^?$)) thin #kw("then") \
   & quad (p = + arrow.r.double
-      #jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $emptyset$, $#kw("false")$,
+      #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$,
         $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)) \
   & #kw("else") \
-  & quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $overline(p)$, $tau_p$) and \
-  & quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau_c$) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $#tshrb($alpha^?$, $tau$)$) &::=
+  & quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $overline(p)$, $tau_p$) and \
+  & quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_c$) \
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $#tshrb($alpha^?$, $tau$)$) &::=
   #kw("true") \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $#tmutl($alpha^?$, $tau$)$) &::=
-  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $#tshrl($alpha^?$, $tau$)$) &::=
-  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $tau$) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $p$, $#tbot($tau$)$) &::= #kw("true")
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $#tmutl($alpha^?$, $tau$)$) &::=
+  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau$) \
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $#tshrl($alpha^?$, $tau$)$) &::=
+  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau$) \
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $#tbot($tau$)$) &::= #kw("true")
 $
 
 We lift positive strong endability pointwise to environments:
 $
-#pstrongendableenv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$) ::=
+#pstrongendableenv($cal(D)$, $Delta$, $Gamma$, $Omega$) ::=
 forall (x, tau) in Omega,
-  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $+$, $tau$).
+  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $+$, $tau$).
 $
 
 *Definition ($#box[#raw("strong_end")]$ judgement):*
@@ -228,7 +228,7 @@ If
 $
 #pendablelifetimectx($Gamma$, $Alpha$) quad
 #pwellformed($cal(D)$, $Delta$, $Omega$) quad
-#pstrongendableenv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$) \
+#pstrongendableenv($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $Omega$) \
 #jend($cal(D)$, $#lkill($Gamma$, $Alpha$)$, $Omega$, $Omega'$) quad
 #jstrongend($cal(D)$, $#lkill($Gamma$, $Alpha$)$, $Omega$, $Omega''$),
 $

@@ -340,7 +340,7 @@ private def BCValueEndableSource
     (τ : BC.Value) : Prop :=
   (∃ (Α : BC.LftSet) (τ' : BC.Value),
     BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α τ τ' ∧
-    τ'.Endable D Δ.toBC Γ Alpha ∧
+    τ'.Endable D Δ.toBC (Γ.killSet Alpha) ∧
     τ'.AllValidLifetimes Γ) ∨
   ∃ (Α : BC.LftSet) (inside : Bool),
     BC.Forgettable D Δ.toBC (Γ.killSet Alpha) Α inside τ
@@ -356,9 +356,9 @@ private theorem BC.Values.AllValidLifetimes.of_forall {Γ : BC.LftCtx}
 private theorem Values.Endable.get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {vs : List Value}
-    (h : Values.Endable D Δ Γ Alpha vs)
+    (h : Values.Endable D Δ (Γ.killSet Alpha) vs)
     (i : Nat) (hi : i < vs.length) :
-    vs[i].Endable D Δ Γ Alpha := by
+    vs[i].Endable D Δ (Γ.killSet Alpha) := by
   simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
@@ -423,7 +423,7 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
 /-- An endable, live type is its own endable source. -/
 private theorem BCValueEndableSource_of_endable {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
-    (hend : τ.Endable D Δ.toBC Γ Alpha) (hlive : τ.AllValidLifetimes Γ) :
+    (hend : τ.Endable D Δ.toBC (Γ.killSet Alpha)) (hlive : τ.AllValidLifetimes Γ) :
     BCValueEndableSource D Δ Γ Alpha τ :=
   Or.inl ⟨∅, τ, .refl rfl, hend, hlive⟩
 
@@ -561,7 +561,7 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
 private theorem endable_live_childSources {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} (hD : D.WellFormed)
     {τ : BC.Value} (hwfS : BC.Value.WellFormed D Δ.toBC τ)
-    (hend : τ.Endable D Δ.toBC Γ Alpha) (hlive : τ.AllValidLifetimes Γ) :
+    (hend : τ.Endable D Δ.toBC (Γ.killSet Alpha)) (hlive : τ.AllValidLifetimes Γ) :
     BCValueChildSources D Δ Γ Alpha τ := by
       cases τ with
       | lit =>
@@ -670,7 +670,7 @@ private theorem BC.Subtype.le_shrLoan {Δ : TyVarCtx} {Γ : BC.LftCtx}
 private theorem endable_live_deepSources {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} (hD : D.WellFormed) :
     ∀ {τ : BC.Value}, BC.Value.WellFormed D Δ.toBC τ →
-      τ.Endable D Δ.toBC Γ Alpha → τ.AllValidLifetimes Γ →
+      τ.Endable D Δ.toBC (Γ.killSet Alpha) → τ.AllValidLifetimes Γ →
       BCValueDeepSources D Δ Γ Alpha τ := by
   intro τ
   induction τ using BC.Value.induct with
@@ -1076,7 +1076,7 @@ private def BCValueDeadBorrow
 /-- Endability's pending condition is exactly death in the target context. -/
 private theorem endable_live_deadBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
-    ∀ {τ : BC.Value}, τ.Endable D Δ.toBC Γ Alpha → τ.AllValidLifetimes Γ →
+    ∀ {τ : BC.Value}, τ.Endable D Δ.toBC (Γ.killSet Alpha) → τ.AllValidLifetimes Γ →
       BCValueDeadBorrow D Δ Γ Alpha τ := by
   intro τ
   induction τ using BC.Value.induct with
@@ -1233,7 +1233,7 @@ private inductive Value.EndableEvidence
     (v : Value) : Prop where
   | endable : ∀ {source : Value},
       v = source →
-      source.Endable D Δ Γ Alpha →
+      source.Endable D Δ (Γ.killSet Alpha) →
       EndableEvidence D Δ Γ Alpha v
   | forgettable : ∀ {source : Value} {Α : BC.LftSet}
       {inside : Bool},
@@ -1625,7 +1625,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
         | endable heq hend =>
             have hendTuple :
                 (Value.tuple values).Endable
-                  D Δ Γ Alpha :=
+                  D Δ (Γ.killSet Alpha) :=
               heq.symm ▸ hend
             simp only [Value.Endable] at hendTuple
             exact .endable rfl
@@ -1670,7 +1670,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
         | endable heq hend =>
             have hendAdt :
                 (Value.adt T n consFlag αs τs values).Endable
-                  D Δ Γ Alpha :=
+                  D Δ (Γ.killSet Alpha) :=
               heq.symm ▸ hend
             cases consFlag with
             | false =>
@@ -1691,7 +1691,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 obtain rfl := hd.unique hdw
                 have hendBC :
                     (BC.Value.adt T αs τs).Endable
-                      D Δ.toBC Γ Alpha :=
+                      D Δ.toBC (Γ.killSet Alpha) :=
                   hendAdt
                 simp only [BC.Value.Endable] at hendBC
                 obtain ⟨hok, T_de, hde, hsel, hforgetSel⟩ := hendBC

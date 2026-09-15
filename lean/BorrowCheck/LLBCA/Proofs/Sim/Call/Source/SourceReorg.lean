@@ -35,7 +35,7 @@ theorem callee_directReorg_realization
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ ∅)
+    (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
       BC.Forgettable D Δ.toBC Γ ∅ inside τ)
     (ha : ∀ p ∈ Ω_s.bindings, p.2.ArityOk D)
@@ -117,8 +117,9 @@ theorem callee_directReorg_realization
       subst Ξ'
       rename_i Alpha
       have hgroup' := liftContext_endable hσlft hfresh hsig hgroup
-      have he' : BC.Endable D Δ.toBC (liftContext Γ Ξ σ.applyLft)
-          (Alpha.image σ.applyLft) (substEnv σ Ω_s) := by
+      have he' : BC.Endable D Δ.toBC
+          ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
+          (substEnv σ Ω_s) := by
         intro p hp
         obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
         exact callee_endable_subst hD hσlft hσty hfallback hfresh hsig hgroup
@@ -154,7 +155,7 @@ theorem callee_reorg_realization
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ ∅)
+    (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
       BC.Forgettable D Δ.toBC Γ ∅ inside τ)
     (hΩ : ∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx)

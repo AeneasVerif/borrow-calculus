@@ -97,8 +97,8 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
       hsequence hwrite_l
   /- Endability of the value written back. -/
   have hendable_r :
-      (Value.cyclicMutLoan vis ℓ α_l τ_f τs).Endable D Δ Γ Alpha →
-      v_f.Endable D Δ Γ Alpha := by
+      (Value.cyclicMutLoan vis ℓ α_l τ_f τs).Endable D Δ (Γ.killSet Alpha) →
+      v_f.Endable D Δ (Γ.killSet Alpha) := by
     intro hold
     simp only [Value.Endable] at hold
     exact Value.Endable.of_toBC hto_r

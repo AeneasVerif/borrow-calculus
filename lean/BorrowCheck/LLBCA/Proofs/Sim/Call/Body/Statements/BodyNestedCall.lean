@@ -32,8 +32,8 @@ theorem evalCall_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftC
       BC.Subtype D Δ_d Ξ ∅ a b → BC.Subtype D Δ Γ ∅ (a.subst σ) (b.subst σ))
     (hforget : ∀ (a : BC.Value) inside, a.WellFormed D Δ_d →
       BC.Forgettable D Δ_d Ξ ∅ inside a → BC.Forgettable D Δ Γ ∅ inside (a.subst σ))
-    (hend : ∀ a : BC.Value, a.WellFormed D Δ_d → a.Endable D Δ_d Ξ ∅ →
-      (a.subst σ).Endable D Δ Γ ∅)
+    (hend : ∀ a : BC.Value, a.WellFormed D Δ_d → a.Endable D Δ_d Ξ →
+      (a.subst σ).Endable D Δ Γ)
     (h : BC.EvalStmt D Δ_d Ξ Ω (.call p f αs τs ops) Out)
     (hw : ∀ q ∈ Ω.bindings, q.2.WellFormed D Δ_d) :
     ∃ Ω', Out = {.abort, .state .unit Ξ Ω'} ∧

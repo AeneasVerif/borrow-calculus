@@ -555,7 +555,7 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   /-- Killing the predecessors of `Α` preserves every frozen lifetime of `Γ`. -/
   group : BC.EndableLifetimeCtx Γ Alpha
   /-- The reference's `endable(D, Δ, Γ, Α, Ω)`. -/
-  endable : Endable D Δ Γ Alpha Ω
+  endable : Endable D Δ (Γ.killSet Alpha) Ω
   /-- Every lifetime stored in the environment is valid. -/
   allValid : Env.AllValidLifetimes Γ Ω
   /-- The *outer frames are frozen* invariant. -/

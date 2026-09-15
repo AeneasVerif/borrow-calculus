@@ -23,13 +23,16 @@ theorem endable_empty (Γ : BC.LftCtx) : BC.EndableLifetimeCtx Γ ∅ := by
 /-- Empty-seed ending can normalize metadata without a source simulation
     invariant. Endability and phase-exit cleanliness are still real premises. -/
 theorem reorg_empty_ending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (hendable : Endable D Δ Γ ∅ Ω)
+    {Ω Ω' : Env} (hendable : Endable D Δ Γ Ω)
     (hnone : Ω.noLifetimeFor Γ) (hclosed : Ω.ClosedCycles)
     (hend : Env.EndLifetimes D Γ Ω Ω') :
     Reorg D Δ Γ Ω Γ Ω' := by
+  have hendableTarget : Endable D Δ (Γ.killSet ∅) Ω := by
+    rw [killSet_empty]
+    exact hendable
   apply Relation.ReflTransGen.single
   refine .endLifetimes (Alpha := ∅) (Ωe := Ω) (endable_empty Γ)
-    hendable (killSet_empty Γ).symm ?_ ?_ hclosed ?_
+    hendableTarget (killSet_empty Γ).symm ?_ ?_ hclosed ?_
   · exact Relation.ReflTransGen.refl
   · simpa only [killSet_empty] using hnone
   · simpa only [killSet_empty] using hend
@@ -37,7 +40,7 @@ theorem reorg_empty_ending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 /-- Lift the exact BC ending and discharge every additional operational gate.
     The result is a legal reorganization, not just an unrelated normalized image. -/
 theorem normalize_with_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {Ω'_r : BC.Env} (hendable : Endable D Δ Γ ∅ Ω)
+    {Ω : Env} {Ω'_r : BC.Env} (hendable : Endable D Δ Γ Ω)
     (hnone : Ω.noLifetimeFor Γ) (hclosed : Ω.ClosedCycles)
     (hend : BC.Env.EndLifetimes D Γ Ω.toBC Ω'_r) :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧
@@ -52,7 +55,7 @@ theorem normalize_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hwf : Env.WellFormedAndLive D Δ Γ.freeze Ω)
     (hdrop : Env.AnonDroppable D Δ Γ.freeze Ω)
-    (hendable : Endable D Δ Γ.freeze ∅ Ω)
+    (hendable : Endable D Δ Γ.freeze Ω)
     (hnone : Ω.noLifetimeFor Γ.freeze) (hclosed : Ω.ClosedCycles)
     (hend : BC.Env.EndLifetimes D Γ.freeze Ω.toBC Ω'_r) :
     ∃ Ω', Reorg D Δ Γ.freeze Ω Γ.freeze Ω' ∧
@@ -117,7 +120,7 @@ theorem Call.body_sim_of_normalizable_entry
     {Out : Set BC.Outcome}
     (hwf : Env.WellFormedAndLive D Δ Γ.freeze Ω)
     (hdrop : Env.AnonDroppable D Δ Γ.freeze Ω)
-    (hendable : Endable D Δ Γ.freeze ∅ Ω)
+    (hendable : Endable D Δ Γ.freeze Ω)
     (hnone : Ω.noLifetimeFor Γ.freeze) (hclosed : Ω.ClosedCycles)
     (hacyc : Ω.BorrowDepAcyclic)
     (hend : BC.Env.EndLifetimes D Γ.freeze Ω.toBC Ω'_r)

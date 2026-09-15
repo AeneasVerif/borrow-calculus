@@ -37,8 +37,8 @@ private theorem Values.Endable.of_get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {vs : List Value}
     (h : ∀ i (hi : i < vs.length),
-      vs[i].Endable D Δ Γ Alpha) :
-    Values.Endable D Δ Γ Alpha vs := by
+      vs[i].Endable D Δ (Γ.killSet Alpha)) :
+    Values.Endable D Δ (Γ.killSet Alpha) vs := by
   simp only [Values.Endable]
   intro v hv
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hv
@@ -47,9 +47,9 @@ private theorem Values.Endable.of_get {Δ : TyVarCtx}
 private theorem Values.Endable.get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {vs : List Value}
-    (h : Values.Endable D Δ Γ Alpha vs)
+    (h : Values.Endable D Δ (Γ.killSet Alpha) vs)
     (i : Nat) (hi : i < vs.length) :
-    vs[i].Endable D Δ Γ Alpha := by
+    vs[i].Endable D Δ (Γ.killSet Alpha) := by
   simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
@@ -440,8 +440,8 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
     (hdead : ∀ α, ¬ BC.LftLive (Γ.killSet Alpha) α →
       BC.LftDead (Γ.killSet Alpha) (some α))
     (hwf : v.WellFormed D Δ (Γ.killSet Alpha) Α allowDead)
-    (hend : v.Endable D Δ Γ Alpha) :
-    (v.endHardShrBorrows (Γ.killSet Alpha)).Endable D Δ Γ Alpha := by
+    (hend : v.Endable D Δ (Γ.killSet Alpha)) :
+    (v.endHardShrBorrows (Γ.killSet Alpha)).Endable D Δ (Γ.killSet Alpha) := by
   induction hsize : sizeOf v using Nat.strong_induction_on
       generalizing v Α with
   | h n ih =>
@@ -479,7 +479,7 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
     | mutBorrow ℓ α₀ α τ_p current =>
         change (Value.mutBorrow ℓ α₀ α τ_p
           (current.endHardShrBorrows (Γ.killSet Alpha))).Endable
-            D Δ Γ Alpha
+            D Δ (Γ.killSet Alpha)
         simp only [Value.Endable] at hend ⊢
         have hresult :=
           Value.endHardShrBorrows_result hD
@@ -660,7 +660,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     subst hpq
     exact Value.AllValidLifetimes.endHardShrBorrows (hinv.outerFrozen q hq)
   have hendable :
-      Endable D Δ Γ Alpha
+      Endable D Δ (Γ.killSet Alpha)
         (Ω.endHardShrBorrows (Γ.killSet Alpha)) := by
     intro x v hp
     rw [Env.curFrame_bindings_endHardShrBorrows] at hp

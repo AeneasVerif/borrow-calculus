@@ -15,7 +15,7 @@ namespace BC
 def reorgEndLifetimes (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : LftCtx) (Ω' : Env) : Prop :=
   EndableLifetimeCtx Γ Alpha ∧
-  Endable D Δ Γ Alpha Ω ∧
+  Endable D Δ (Γ.killSet Alpha) Ω ∧
   Env.EndLifetimes D (Γ.killSet Alpha) Ω Ω' ∧
   Γ' = Γ.endLifetimes Alpha
 
@@ -27,7 +27,7 @@ namespace LLBCA
 def reorgEndLifetimes (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env)
     (Alpha : Finset Lifetime) (Γ' : BC.LftCtx) (Ω' : Env) : Prop :=
   BC.EndableLifetimeCtx Γ Alpha ∧
-  Endable D Δ Γ Alpha Ω ∧
+  Endable D Δ (Γ.killSet Alpha) Ω ∧
   Γ' = Γ.endLifetimes Alpha ∧
   ∃ Ωe,
     ReorgEnd D Δ (Γ.killSet Alpha) Ω Ωe ∧
