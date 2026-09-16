@@ -15,6 +15,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Assignments
 public import BorrowCheck.LLBC.Proofs.Sim.Call
 public import BorrowCheck.LLBC.Proofs.Sim.State
 public import BorrowCheck.LLBC.Proofs.Sim.StatePreservation
+public import BorrowCheck.LLBC.Proofs.Sim.RuntimePreservation
 public import BorrowCheck.LLBC.Proofs.Sim.ReorgPreservation
 public import BorrowCheck.LLBC.Proofs.Sim.Subtyping
 public import BorrowCheck.LLBC.Proofs.Sim.EndLifetimes
@@ -24,3 +25,4 @@ public import BorrowCheck.LLBC.Proofs.Sim.Refinement
 public import BorrowCheck.LLBC.Proofs.Sim.Match
 public import BorrowCheck.LLBC.Proofs.Sim.Blocks
 public import BorrowCheck.LLBC.Proofs.Sim.MatchPreservation
+public import BorrowCheck.LLBC.Proofs.Sim.Simulation

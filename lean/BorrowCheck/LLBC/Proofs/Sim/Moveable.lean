@@ -1524,6 +1524,64 @@ theorem Mutable.wrapper {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : V
   rw [Mutable.eq_def] at h
   exact h.1
 
+theorem Mutable.cyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) (τ : BC.Value) (ts : List BC.Value) :
+    Mutable D Δ Γ (.cyclicMutLoan vis ℓ α τ ts) := by
+  rw [Mutable.eq_def]
+  simp [wrapperSafe]
+
+theorem Mutable.box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
+    (h : Mutable D Δ Γ v) : Mutable D Δ Γ (.box v) := by
+  rw [Mutable.eq_def]
+  simpa only [wrapperSafe, true_and] using h
+
+theorem Mutable.box_inner {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
+    (h : Mutable D Δ Γ (.box v)) : Mutable D Δ Γ v := by
+  rw [Mutable.eq_def] at h
+  simpa only [wrapperSafe, true_and] using h
+
+theorem MoveShape.cyclicMutLoan_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {τ : BC.Value} {ts : List BC.Value} :
+    MoveShape D Δ Γ (.cyclicMutLoan vis ℓ α τ ts) ↔
+      α = none ∧ BC.Forgettable D Δ.toBC Γ ∅ false τ := by
+  simp only [MoveShape, moveShape]
+
+theorem MoveShape.not_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ : BC.Value} {ts : List BC.Value} :
+    ¬ MoveShape D Δ Γ (.mutLoan vis ℓ α₀ α τ ts) := by
+  simp only [MoveShape, moveShape, not_false_eq_true]
+
+theorem MoveShape.shrLoan_none {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {v : Value}
+    (h : MoveShape D Δ Γ (.shrLoan vis ℓ α v)) : α = none := by
+  simp only [MoveShape, moveShape] at h
+  exact h.1
+
+theorem Mutable.cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    (ℓ : LoanId) (α : Option Lifetime) (τ_p τ_c : BC.Value) (v : Value) :
+    Mutable D Δ Γ (.cyclicMutBorrow ℓ α τ_p τ_c v) := by
+  rw [Mutable.eq_def]
+  simp [wrapperSafe]
+
+theorem Mutable.botSome {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v : Value} {τ : BC.Value} (hshape : MoveShape D Δ Γ v) (hmut : Mutable D Δ Γ v) :
+    Mutable D Δ Γ (.bot (some v) τ) := by
+  rw [Mutable.eq_def]
+  simpa only [wrapperSafe, MoveShape] using And.intro hshape hmut
+
+theorem Mutable.botSome_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v : Value} {τ : BC.Value} (h : Mutable D Δ Γ (.bot (some v) τ)) :
+    MoveShape D Δ Γ v := by
+  have hs := h.wrapper
+  simpa only [WrapperSafe, wrapperSafe, MoveShape] using hs
+
+theorem Mutable.deadMutBorrowSome_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v : Value} {α : Option Lifetime} {τ_p τ_c : BC.Value}
+    (h : Mutable D Δ Γ (.deadMutBorrow α τ_p τ_c (some v))) :
+    MoveShape D Δ Γ v := by
+  have hs := h.wrapper
+  simpa only [WrapperSafe, wrapperSafe, MoveShape] using hs
+
 theorem Mutable.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ ∅ true)
     (hal : v.AllValidLifetimes Γ) : Mutable D Δ Γ v := by

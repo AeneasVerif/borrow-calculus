@@ -239,6 +239,18 @@ theorem Value.MemoryWf.read {D : BC.DeclCtx} {Δ : TyVarCtx} {v u : Value} {P : 
     (h : v.MemoryWf D Δ) (hr : Read v P u) : u.MemoryWf D Δ :=
   ⟨fun hq => h.atRead (hr.append hq)⟩
 
+theorem Value.MemoryWf.botNone {D : BC.DeclCtx} {Δ : TyVarCtx} {τ : BC.Value}
+    (hτ : τ.WellFormed D Δ.toBC) : (Value.bot none τ).MemoryWf D Δ := by
+  constructor
+  intro P u hr
+  obtain ⟨rfl, rfl⟩ := OperandSafety.read_leaf_self
+    (by intro e; simp [Value.childAt]) hr
+  refine ⟨OperandPreservation.LayoutTree.root (OperandPreservation.LayoutTree.bot hτ), ?_, ?_⟩
+  · simp only [Value.AnnotationsWf]
+    exact ⟨hτ, fun v he => by cases he⟩
+  · intro T tag cons αs ts vs he
+    cases he
+
 theorem Value.MemoryWf.of_children {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : MemoryFacts D Δ v) (hc : ∀ {e u}, v.childAt e = some u → u.MemoryWf D Δ) :
     v.MemoryWf D Δ := by
