@@ -34,6 +34,23 @@ theorem EvalOps.singleton_lit_inv {D : BC.DeclCtx} {Ω Ω' : Env}
       obtain ⟨rfl, henv⟩ := he.lit_inv
       exact ⟨rfl, henv⟩
 
+theorem EvalOps.singleton_inv {D : BC.DeclCtx} {Ω Ω' : Env}
+    {op : BC.Operand} {vs : List Value} (h : EvalOps D Ω [op] vs Ω') :
+    ∃ v, vs = [v] ∧ EvalOp D Ω op v Ω' := by
+  cases h with
+  | eval henvs hstart hfinish hvalues hsteps =>
+      obtain ⟨v, rfl⟩ := List.length_eq_one_iff.mp (by simpa using hvalues)
+      refine ⟨v, rfl, ?_⟩
+      rw [← hfinish]
+      simpa [Env.consAnonList, hstart] using hsteps 0 (by simp)
+
+theorem EvalOps.nil_inv {D : BC.DeclCtx} {Ω Ω' : Env} {vs : List Value}
+    (h : EvalOps D Ω [] vs Ω') : vs = [] ∧ Ω' = Ω := by
+  cases h with
+  | eval henvs hstart hfinish hvalues hsteps =>
+      have hv : vs = [] := List.eq_nil_of_length_eq_zero hvalues
+      exact ⟨hv, hfinish.symm.trans hstart⟩
+
 end BorrowCheck.LLBC
 
 end

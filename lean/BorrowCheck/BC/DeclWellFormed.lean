@@ -32,6 +32,50 @@ def Value.typeVars : Value → Finset String
         υs.foldl (fun acc υ => acc ∪ υ.typeVars) ∅
   | .bot τ => τ.typeVars
 
+/-- Type variables in constructor type arguments and nested operands. -/
+def Operand.typeVars : Operand → Finset String
+  | .move _ | .copy _ | .lit _ => ∅
+  | .tuple ops => ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
+  | .cons _ _ _ τs ops =>
+      τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪
+        ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
+
+def Rvalue.typeVars : Rvalue → Finset String
+  | .op o | .unOp _ o | .new o => o.typeVars
+  | .mutBorrow _ | .shrBorrow _ => ∅
+  | .binOp _ op₀ op₁ => op₀.typeVars ∪ op₁.typeVars
+
+mutual
+/-- Type variables in all type arguments and nested blocks of a statement. -/
+def Statement.typeVars : Statement → Finset String
+  | .assign _ rv => rv.typeVars
+  | .abort | .free _ | .return | .break _ | .continue _ | .nop => ∅
+  | .call _ _ _ τs ops =>
+      τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪
+        ops.foldl (fun acc op => acc ∪ op.typeVars) ∅
+  | .switch op branches fallback =>
+      op.typeVars ∪ Statement.typeVarsLitBranches branches ∪
+        Statement.typeVarsFallback fallback
+  | .match _ branches => Statement.typeVarsCtorBranches branches
+  | .loop b => Block.typeVars b
+
+def Statement.typeVarsLitBranches : List (Literal.Val × List Statement) → Finset String
+  | [] => ∅
+  | (_, b) :: branches => Block.typeVars b ∪ Statement.typeVarsLitBranches branches
+
+def Statement.typeVarsCtorBranches : List (Nat × List Statement) → Finset String
+  | [] => ∅
+  | (_, b) :: branches => Block.typeVars b ∪ Statement.typeVarsCtorBranches branches
+
+def Statement.typeVarsFallback : Option (List Statement) → Finset String
+  | none => ∅
+  | some b => Block.typeVars b
+
+def Block.typeVars : List Statement → Finset String
+  | [] => ∅
+  | s :: b => Statement.typeVars s ∪ Block.typeVars b
+end
+
 /-- No empty lifetime occurs anywhere in a type. -/
 def Value.noEmptyLifetime : Value → Prop
   | .lit _ => True
@@ -410,9 +454,10 @@ See `doc/BC/15-functions.typ` (§ Well-formed function declarations). -/
 
 /-- A function declaration is *well formed* when its binders are pairwise
     distinct, its variables are pairwise distinct and distinct from `outVar`,
-    everything its signature and locals refer to is bound, every input, local and
-    output type is well formed, no empty lifetime occurs in the signature, and
-    the declared output type is moveable.
+    its signature lifetimes and all type variables in its signature, locals
+    and body are bound, every input, local and output type is well formed,
+    no empty lifetime occurs in the signature, and the declared output type
+    is moveable.
 
     The empty-lifetime condition is stated on the inputs and the output only:
     together they form the signature of the function. The declared type of a
@@ -450,7 +495,8 @@ def FunDecl.WellFormed (D : DeclCtx) (f_d : FunDecl) : Prop :=
   -- the output type is moveable: the caller *moves* the value held by `outVar`
   -- out of the callee frame (`doc/Proofs/llbca.typ`, `Eval-Call-Body-Return`),
   -- so the output type must be one a value can be moved at
-  f_d.output.isMoveable D f_d.tyVarCtx
+  f_d.output.isMoveable D f_d.tyVarCtx ∧
+  Block.typeVars f_d.body ⊆ f_d.typeVars.toFinset
 
 /-- Both endpoints of every constraint of a well-formed function are bound. -/
 @[grind →]

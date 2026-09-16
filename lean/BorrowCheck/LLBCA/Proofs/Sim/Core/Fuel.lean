@@ -127,26 +127,26 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact absurd ho hne
   case callBodyReturn =>
       intros
-      rename_i hs hn hdecl hlen_αs hlen_τs hm hm_inputs hlfts htys hΩs_zero
+      rename_i hs hn hdecl hlen_αs hlen_τs hwargs hm hm_inputs hlfts htys hΩs_zero
         hops hinputs hfresh hΓ₁ hsubE hframe _ hΓ'le hplace_o hsub_out hwrite_o hmove
         hforget_frame hΩ'₄ hplace_dest hto_dest hcompat hforget_dest
         hwrite_dest hΩ'' ho ih m hle hne
       cases m with
       | zero => exact absurd hle (by omega)
       | succ m' =>
-          exact .callBodyReturn hs rfl hdecl hlen_αs hlen_τs hm hm_inputs hlfts
+          exact .callBodyReturn hs rfl hdecl hlen_αs hlen_τs hwargs hm hm_inputs hlfts
             htys hΩs_zero hops hinputs hfresh hΓ₁ hsubE hframe
             (ih m' (by omega) (by simp))
             hΓ'le hplace_o hsub_out hwrite_o hmove hforget_frame hΩ'₄
             hplace_dest hto_dest hcompat hforget_dest hwrite_dest hΩ'' ho
   case callBodyStop =>
       intros
-      rename_i hs hn hdecl hlen_αs hlen_τs hm hm_inputs hlfts htys hΩs_zero
+      rename_i hs hn hdecl hlen_αs hlen_τs hwargs hm hm_inputs hlfts htys hΩs_zero
         hops hinputs hfresh hΓ₁ hsubE hframe _ hstop ih m hle hne
       cases m with
       | zero => exact absurd hle (by omega)
       | succ m' =>
-          exact .callBodyStop hs rfl hdecl hlen_αs hlen_τs hm hm_inputs hlfts
+          exact .callBodyStop hs rfl hdecl hlen_αs hlen_τs hwargs hm hm_inputs hlfts
             htys hΩs_zero hops hinputs hfresh hΓ₁ hsubE hframe
             (ih m' (by omega) hne) hstop
   case empty =>

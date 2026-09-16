@@ -3154,6 +3154,7 @@ $
       $#dlookup($cal(D)$, $f$) = f_d
         quad #ov($alpha$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
         quad #ov($tau$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
+      $forall j, thin #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
       $m = #ov($o p$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")
         quad forall i, thin sigma(#dat($f_d$, "lifetimes", $i$)) = alpha_i
         quad forall j, thin sigma(#dat($f_d$, "typeVars", $j$)) = tau_j$,
@@ -3201,6 +3202,7 @@ $
       $#dlookup($cal(D)$, $f$) = f_d
         quad #ov($alpha$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
         quad #ov($tau$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
+      $forall j, thin #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
       $m = #ov($o p$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")
         quad forall i, thin sigma(#dat($f_d$, "lifetimes", $i$)) = alpha_i
         quad forall j, thin sigma(#dat($f_d$, "typeVars", $j$)) = tau_j$,

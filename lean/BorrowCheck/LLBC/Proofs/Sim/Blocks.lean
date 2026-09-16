@@ -24,6 +24,23 @@ theorem EvalBlock.cons_first {D : BC.DeclCtx} {Ω : Env} {n : Nat}
   | seqContinue hb hr hs ht => cases hb; exact ⟨_, _, hr, hs⟩
   | seqExit hb hr hs hn => cases hb; exact ⟨_, _, hr, hs⟩
 
+theorem EvalBlock.singleton_unit_inv {D : BC.DeclCtx} {Ω Ω' : Env} {n : Nat}
+    {s : BC.Statement} (h : EvalBlock D Ω n [s] (.state .unit Ω')) :
+    ∃ Ω₁ Ω₂, Reorg D Ω Ω₁ ∧ EvalStmt D Ω₁ n s (.state .unit Ω₂) ∧
+      Reorg D Ω₂ Ω' := by
+  cases h with
+  | empty hb hr ho => cases hb
+  | seqContinue hb hr hs ht =>
+      cases hb
+      cases ht with
+      | empty hb ht ho =>
+          cases ho
+          exact ⟨_, _, hr, hs, ht⟩
+      | seqContinue hb => cases hb
+      | seqExit hb => cases hb
+  | seqExit hb hr hs hn =>
+      simp [Outcome.isUnit] at hn
+
 end BorrowCheck.LLBC
 
 end

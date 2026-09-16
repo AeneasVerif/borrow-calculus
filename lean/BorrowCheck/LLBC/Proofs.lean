@@ -13,6 +13,8 @@ public import BorrowCheck.LLBC.Proofs.Sim.Operands
 public import BorrowCheck.LLBC.Proofs.Sim.Rvalue
 public import BorrowCheck.LLBC.Proofs.Sim.Assignments
 public import BorrowCheck.LLBC.Proofs.Sim.Call
+public import BorrowCheck.LLBC.Proofs.Sim.State
+public import BorrowCheck.LLBC.Proofs.Sim.StatePreservation
 public import BorrowCheck.LLBC.Proofs.Sim.ReorgPreservation
 public import BorrowCheck.LLBC.Proofs.Sim.Subtyping
 public import BorrowCheck.LLBC.Proofs.Sim.EndLifetimes

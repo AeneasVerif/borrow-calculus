@@ -34,6 +34,7 @@ theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
+    (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
     (hlenops : ops.length = f_d.inputs.length) (hstart : Ωs 0 = Ω)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
       EvalOp D Δ Γ (Env.consAnonList ((List.range k).map υs).reverse (Ωs k))
@@ -49,7 +50,7 @@ theorem abort_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   refine .callBodyStop (m := ops.length) (Ωs := Ωs) (υs := υs)
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c)
     (Ω_e := Ω_c.pushCallFrame (Ωs ops.length))
-    rfl rfl hdecl hlenα hlenτ rfl hlenops hσlft hσty hstart hsteps
+    rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops hσlft hσty hstart hsteps
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
   · intro k hk x τ hget
     exact input_hasType_subst hwf hσlft hσty hget (htypes k hk x τ hget)
@@ -68,6 +69,7 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
+    (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
     (hlenops : ops.length = f_d.inputs.length)
     (hliterals : ∀ op ∈ ops, ∃ lv, op = .lit lv)
     (htypes : ∀ k < ops.length, ∀ lv x τ, ops[k]? = some (.lit lv) →
@@ -84,7 +86,7 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   let Ω_c := FunDecl.envCall f_d σ υs
   refine .callBodyStop (m := ops.length) (Ωs := fun _ => Ω) (υs := υs)
     (σ := σ) (Γ₁ := Γ.freeze) (Ω_c := Ω_c) (Ω_e := Ω_c.pushCallFrame Ω)
-    rfl rfl hdecl hlenα hlenτ rfl hlenops hσlft hσty rfl ?_
+    rfl rfl hdecl hlenα hlenτ hwargs rfl hlenops hσlft hσty rfl ?_
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
   · intro k hk op hget
     obtain ⟨lv, rfl⟩ := hliterals op (List.mem_of_getElem? hget)
@@ -103,17 +105,18 @@ theorem abort_literal_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     · simp [Outcome.isUnit]
 
 /-- An immediately aborting callee with no operands can execute at any positive
-    fuel. No callee invariant is needed for this operational step; the BC call
-    separately requires every actual type argument to be well formed. -/
+    fuel. No callee invariant is needed; every supplied type argument must be
+    well formed in the caller's type-variable context. -/
 theorem abort_no_arguments {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {f : String} {f_d : BC.FunDecl}
     {αs : List Lifetime} {τs : List BC.Value} {b : BC.Block} (n : Nat)
     (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
+    (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
     (hinputs : f_d.inputs = []) (hbody : f_d.body = .abort :: b) :
     EvalStmt D Δ Γ Ω (n + 1) (.call p f αs τs []) .abort := by
-  exact abort_literal_arguments n hdecl hwf hlenα hlenτ (by simp [hinputs])
+  exact abort_literal_arguments n hdecl hwf hlenα hlenτ hwargs (by simp [hinputs])
     (by simp) (by simp) hbody
 
 /-- One typed operand needs no held-prefix erasure. The fresh substitution
@@ -125,6 +128,7 @@ theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hdecl : D.HasFunDecl f f_d) (hwf : f_d.WellFormed D)
     (hlenα : αs.length = f_d.lifetimes.length)
     (hlenτ : τs.length = f_d.typeVars.length)
+    (hwargs : ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ)
     (hinputs : 1 = f_d.inputs.length) (hbody : f_d.body = .abort :: b)
     (heval : EvalOp D Δ Γ Ω op v Ω_m)
     (htypes : ∀ x τ, f_d.inputs[0]? = some (x, τ) →
@@ -136,7 +140,7 @@ theorem abort_one_argument {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   refine .callBodyStop (m := 1) (Ωs := fun k => if k = 0 then Ω else Ω_m)
     (υs := fun _ => v) (σ := σ) (Γ₁ := Γ.freeze)
     (Ω_c := Ω_c) (Ω_e := Ω_c.pushCallFrame Ω_m)
-    rfl rfl hdecl hlenα hlenτ rfl hinputs hσlft hσty rfl ?_
+    rfl rfl hdecl hlenα hlenτ hwargs rfl hinputs hσlft hσty rfl ?_
     ?_ hfresh rfl (EnvSubtypeAux.refl _ _) rfl ?_ (Or.inl rfl)
   · intro k hk op_k hget
     have hk0 : k = 0 := by omega

@@ -131,14 +131,14 @@ theorem call_realization_step
               exact ⟨.outOfFuel,
                 .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                   (Ω_c := Ω_c) (Ω_e := Ω_e)
-                  hs rfl hdecl hlenα hlenτ rfl hleninputs hσlft hσty hlstart hchain
+                  hs rfl hdecl hlenα hlenτ hwargs rfl hleninputs hσlft hσty hlstart hchain
                   hinputTypesCaller hfresh rfl hentrySubtype hentryFrame hbodyExec
                   (Or.inr (by simp only [Outcome.isOutOfFuel])), trivial, trivial⟩
           | abort =>
               refine ⟨.abort,
                 .callBodyStop (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                   (Ω_c := Ω_c) (Ω_e := Ω_e)
-                  hs rfl hdecl hlenα hlenτ rfl hleninputs hσlft hσty hlstart hchain
+                  hs rfl hdecl hlenα hlenτ hwargs rfl hleninputs hσlft hσty hlstart hchain
                   hinputTypesCaller hfresh rfl hentrySubtype hentryFrame hbodyExec
                   (Or.inl (by simp only [Outcome.isAbort])), ?_, trivial⟩
               rw [hOut]
@@ -185,7 +185,7 @@ theorem call_realization_step
                       (List.mem_append_right _ (List.mem_singleton_self _)))
                 have hmove_output : τ_out.isMoveable D Δ.toBC := by
                   rw [← houtputType]
-                  exact callee_moveable_subst hσty hmove hwf.2.2.2.2.2.2.2.2.2.2.2
+                  exact callee_moveable_subst hσty hmove hwf.2.2.2.2.2.2.2.2.2.2.2.1
                 obtain ⟨i_o, j_o, v_o, v_out, Ω_w, Ω_r, hindex_o, hplace_o, hsub_out,
                   hto_out, hwrite_out, hmove_out, hi_r, ha_r, himage_r, hframe_r, hv_r⟩ :=
                   widen_move_named_root_framed hi_b ha_b hv_b hlookup_b hsub_b
@@ -218,7 +218,7 @@ theorem call_realization_step
                 refine ⟨.state .unit Γ (Ω_f.pushAnon v_dest), ?_, ⟨hi_f, ha_f, ?_⟩, ?_, hv_f⟩
                 · exact .callBodyReturn (σ := σ) (Ωs := Ωls) (υs := values) (m := ops.length)
                     (Ω_c := Ω_c) (Ω_e := Ω_e)
-                    hs rfl hdecl hlenα hlenτ rfl hleninputs hσlft hσty hlstart hchain
+                    hs rfl hdecl hlenα hlenτ hwargs rfl hleninputs hσlft hσty hlstart hchain
                     hinputTypesCaller hfresh rfl
                     hentrySubtype hentryFrame hbodyExec hreturnLe hplace_o hsub_out hwrite_out
                     hmove_out hdrop_r rfl hplace_dest hto_dest hcompat_dest hforget_dest
