@@ -640,6 +640,40 @@ theorem EnvWrite.pathToLLBC_frame {Ω Ω' : Env} {π ρ : Path} {new : Value}
           Env.toLLBCPos_update, hw.pathToLLBC_frame _ hd']
       · simp only [Env.pathToLLBC, Env.lookup_update_ne he, Env.toLLBCPos_update]
 
+theorem EnvWrite.readback {Ω Ω' : Env} {π : Path} {v : Value}
+    (h : EnvWrite Ω π v Ω') : EnvRead Ω' π v := by
+  cases h with
+  | base hl hw he =>
+      subst Ω'
+      exact .base (Env.lookup_update_self hl) hw.readback
+
+namespace OperandSimulation
+
+def targetRead (v : LLBC.Value) (P : LLBC.PathElems) : Option LLBC.Value :=
+  match P with
+  | [] => some v
+  | e :: Q =>
+      match v, e with
+      | .box u, .deref | .mutBorrow _ u, .deref | .shrLoan _ u, .loan
+      | .cyclicMutBorrow _ _ u, .cycle => targetRead u Q
+      | .tuple vs, .field i | .adt _ _ _ vs, .field i =>
+          vs[i]?.bind (fun u => targetRead u Q)
+      | _, _ => none
+termination_by P.length
+
+theorem target_read_computed {v u : LLBC.Value} {P : LLBC.PathElems}
+    (h : LLBC.Read v P u) : targetRead v P = some u := by
+  induction h with
+  | base hp hv => subst hp; subst hv; simp [targetRead]
+  | derefBox hv hp h ih => subst hv; subst hp; simpa only [targetRead] using ih
+  | mutBorrow hv hp h ih => subst hv; subst hp; simpa only [targetRead] using ih
+  | shrLoan hv hp h ih => subst hv; subst hp; simpa only [targetRead] using ih
+  | cyclicMutBorrow hv hp h ih => subst hv; subst hp; simpa only [targetRead] using ih
+  | fieldTuple hv hg hp h ih => subst hv; subst hp; simpa only [targetRead, hg, Option.bind_some] using ih
+  | fieldAdt hv hg hp h ih => subst hv; subst hp; simpa only [targetRead, hg, Option.bind_some] using ih
+
+end OperandSimulation
+
 end BorrowCheck.LLBCA
 
 end

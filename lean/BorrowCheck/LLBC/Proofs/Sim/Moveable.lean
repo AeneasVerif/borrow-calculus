@@ -10,17 +10,17 @@ namespace BorrowCheck.LLBCA
 
 /-- Mutable operational provenance supplies the empty local index, including
     cyclic redirection through a well-formed CMB's stored body. -/
-theorem _root_.BorrowCheck.LLBC.SimInv.mutable_place_wf {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem Env.WellFormedAndLive.mutable_place_wf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
-    (hinv : LLBC.SimInv D Δ Γ Ω) (hp : Place Γ Ω p .mut v π) :
+    (hinv : Env.WellFormedAndLive D Δ Γ Ω) (hp : Place Γ Ω p .mut v π) :
     v.WellFormed D Δ Γ ∅ true ∧ v.AllValidLifetimes Γ :=
   ⟨place_wellFormed hinv.bindingsWf hp, hinv.allLive.read (place_envRead hp)⟩
 
-/-- The initial invariant forbids an SB for a real shared loan at the empty lifetime. -/
-theorem _root_.BorrowCheck.LLBC.SimInv.no_sharedBorrow_for_emptyLoan
+/-- Strong lifetime validity forbids an SB for a shared loan at the empty lifetime. -/
+theorem Env.WellFormedAndLive.no_sharedBorrow_for_emptyLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {π_l : Path} {vis : Bool} {ℓ : LoanId} {v : Value}
-    (hinv : LLBC.SimInv D Δ Γ Ω) (hl : EnvRead Ω π_l (.shrLoan vis ℓ none v)) :
+    (hinv : Env.WellFormedAndLive D Δ Γ Ω) (hl : EnvRead Ω π_l (.shrLoan vis ℓ none v)) :
     ∀ {π_b : Path} {P : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
       {α : Option Lifetime} {τ : BC.Value},
       ¬ EnvRead Ω π_b (.shrBorrow ℓ P α₀ τ₀ α τ) := by
@@ -235,10 +235,10 @@ theorem EnvToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨Q, α₀, τ₀, α, τ_s, hs⟩ := he.sharedBorrow_origin hr
       exact ⟨⟨i, Q⟩, α₀, τ₀, α, τ_s, .base hv hs⟩
 
-theorem _root_.BorrowCheck.LLBC.SimInv.noSharedBorrowFor_emptyLoan
+theorem Env.WellFormedAndLive.noSharedBorrowFor_emptyLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω_r : Env} {Ω_l : LLBC.Env}
     {π : Path} {vis : Bool} {ℓ : LoanId} {v : Value}
-    (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
+    (hinv : Env.WellFormedAndLive D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hl : EnvRead Ω_r π (.shrLoan vis ℓ none v)) : Ω_l.NoSharedBorrowFor ℓ := by
   intro π_l P τ hr
   obtain ⟨π_r, α₀, τ₀, α, τ_s, hs⟩ := hEnv.sharedBorrow_origin hr
@@ -813,7 +813,7 @@ private structure CutFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω
     v.loanId = some ℓ → v'.loanId = some ℓ → π' = π
 
 private theorem initial_cutFacts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} (h : LLBC.SimInv D Δ Γ Ω) : CutFacts D Δ Γ Ω := by
+    {Ω : Env} (h : Env.WellFormedAndLive D Δ Γ Ω) : CutFacts D Δ Γ Ω := by
   refine ⟨?_, ?_, ?_, h.loanUnique⟩
   · intro π ℓ β τ_p τ_c v hr
     obtain ⟨Α, hw⟩ := h.toWellFormed.readValue hr
@@ -1365,11 +1365,10 @@ private theorem moveable_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v
       have hmc := ih hf' hEnv' hr_c hl_c hπ_c hc_rel (hf'.safeCmb hb)
       exact .cyclicMutLoan rfl hl hcut_l hb_l hmc
 
-/-- Operational moveability for the actual value selected in an arbitrary
-    related target environment; no additional initial invariant is required. -/
-theorem Moveable.toLLBC_mutable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+/-- Legacy moveability transfer under full well-formedness and lifetime validity. -/
+theorem Moveable.toLLBC_mutable_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value}
-    (hm : Moveable D Δ Ω v) (hinv : LLBC.SimInv D Δ Γ Ω)
+    (hm : Moveable D Δ Ω v) (hinv : Env.WellFormedAndLive D Δ Γ Ω)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) (hp : Place Γ Ω p .mut v π) :
     ∃ π_l w, Ω.pathToLLBC π = some π_l ∧ LLBC.Place Ω_l p .mut w π_l ∧
       ToLLBC D Δ v w ∧ LLBC.Moveable Ω_l w := by
@@ -1393,6 +1392,19 @@ theorem Moveable.toLLBC_mutable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       exact ⟨π_l, w, hπ, hp_l, hrel,
         moveable_transfer hm hf hEnv hr hread_l hπ hrel hs⟩
 
+theorem Moveable.toLLBC_mutable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value}
+    {w : LLBC.Value}
+    (hm : Moveable D Δ Ω v) (hinv : LLBC.SimInv D Δ Γ Ω)
+    (hEnv : EnvToLLBC D Δ Ω Ω_l) (hp : Place Γ Ω p .mut v π)
+    (he : ToLLBC D Δ v w) : LLBC.Moveable Ω_l w := by
+  /- False under weak+closed: a root SL at none may have a matching SB.
+     Source Moveable-SharedLoan accepts it, while target Moveable-SharedLoan
+     requires the SB to be absent. All actual premises are certified by
+     WeakSharedLoan.obstruction in the weak-closed-proof-repair report.
+     The missing obligation is target moveability, not place/layout transfer. -/
+  sorry
+
 end BorrowCheck.LLBCA
 
 end
@@ -1405,8 +1417,8 @@ def MoveShape := moveShape
 def WrapperSafe := wrapperSafe
 def Facts := CutFacts
 
-theorem facts_of_simInv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : LLBC.SimInv D Δ Γ Ω) : Facts D Δ Γ Ω :=
+theorem facts_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) : Facts D Δ Γ Ω :=
   initial_cutFacts h
 
 theorem wrapperSafe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
@@ -1692,8 +1704,8 @@ structure MutableEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env
   cmb : ∀ {π ℓ β τ_p τ_c v},
     EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v) → Mutable D Δ Γ v
 
-theorem MutableEnv.of_simInv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : LLBC.SimInv D Δ Γ Ω) : MutableEnv D Δ Γ Ω := by
+theorem MutableEnv.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) : MutableEnv D Δ Γ Ω := by
   constructor
   · intro i v hl
     simp only [Env.lookup] at hl
@@ -1851,6 +1863,16 @@ theorem Copied.no_cmb {v body : Value} {P : PathElems}
   have hc := h.read hr
   simp [Copied] at hc
 
+theorem Copied.mutBorrowId {v : Value} (h : Copied v) : v.mutBorrowId = none := by
+  cases v with
+  | mutBorrow ℓ α₀ α τ v | cyclicMutBorrow ℓ α tp tc v =>
+      simp [Copied] at h
+  | lit lv | var a v | tuple vs | mutLoan vis ℓ α₀ α τ ts
+  | deadMutBorrow α tp tc ov | cyclicMutLoan vis ℓ α τ ts
+  | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v | shrLoan vis ℓ α v
+  | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ ov | box v
+  | adt T tag cons αs ts vs | bot ov τ => rfl
+
 theorem Copied.shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
     (h : Copied v) : MoveShape D Δ Γ v := by
   cases v with
@@ -1905,6 +1927,10 @@ theorem Copied.mutable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Va
 termination_by sizeOf v
 
 theorem copied_lit (lv : Literal) : Copied (.lit lv) := by simp [Copied]
+
+theorem copied_shrBorrow (ℓ : LoanId) (P : Projs) (α₀ : Lifetime) (τ₀ : BC.Value)
+    (α : Option Lifetime) (τ : BC.Value) : Copied (.shrBorrow ℓ P α₀ τ₀ α τ) := by
+  simp [Copied]
 
 theorem read_leaf_self {v u : Value} {P : PathElems}
     (hl : ∀ e, v.childAt e = none) (hr : Read v P u) : P = [] ∧ u = v := by

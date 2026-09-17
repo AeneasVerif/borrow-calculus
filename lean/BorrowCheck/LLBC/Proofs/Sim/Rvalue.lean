@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBC.Proofs.Sim.Operands
+public import BorrowCheck.LLBC.Proofs.Sim.WeakValues
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 
 @[expose] public section
@@ -17,9 +18,7 @@ private theorem shared_compatible {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     (hinv : LLBC.SimInv D Δ Γ Ω) (hr : EnvRead Ω π v)
     (hs : SharedSubtypeVT D Δ Γ v τ) (he : ToLLBC D Δ v w) :
     w.Compatible D (τ.subst Δ.layoutSubst) := by
-  obtain ⟨Α, hw⟩ := hinv.toWellFormed.readValue hr
-  exact CompatType.toLLBC hinv.declsWf hinv.tyVarsWf hw
-    (SharedSubtypeVT.toCompat hinv.declsWf hw hs) he
+  exact hs.compatible_from_weak hinv.1.declsWf hinv.1.tyVarsWf (hinv.1.read hr) he
 
 private theorem shared_project {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {π π' : Path} {π_l : LLBC.Path}
@@ -56,8 +55,8 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rename_i p v_c τ_p τ_c π ℓ α β
       subst hrv; subst hv
       obtain ⟨π_l, w_c, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
-      obtain ⟨Α, hwf⟩ := hinv.toWellFormed.readValue hp.read_at_output
-      have hcompat := CompatType.toLLBC hinv.declsWf hinv.tyVarsWf hwf
+      have hwf := hinv.1.read hp.read_at_output
+      have hcompat := CompatType.toLLBC_weak hinv.1.declsWf hinv.1.tyVarsWf hwf
         ⟨τ_c, hto, hc.symm⟩ hrel
       have hnew : ToLLBC D Δ (.mutLoan true ℓ α α τ_p []) (.mutLoan ℓ (τ_p.subst Δ.layoutSubst)) :=
         .mutLoan rfl (.refl rfl) rfl
@@ -128,10 +127,9 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨w₁, Ω₁_l, hop₁_l, hrel₁, hEnv₁⟩ := EvalOp.toLLBC hinv hEnv hop₁
       rw [ToLLBC.cases_iff] at hrel₁
       subst w₁
-      have hctx₁ := (OperandPreservation.evalOp_preserves hop₁
-        (OperandPreservation.Context.of_simInv hinv)).tail_lit
+      have hctx₁ := (hop₁.weak_preserves hinv).2 _ rfl
       obtain ⟨w₂, Ω'_l, hop₂_l, hrel₂, hfinal, hevol⟩ :=
-        OperandSimulation.evalOp_transfer hop₂ hctx₁ hEnv₁
+        OperandSimulation.weak_evalOp_transfer hop₂ hctx₁ hEnv₁
       rw [ToLLBC.cases_iff] at hrel₂
       subst w₂
       exact ⟨.lit (.u32 (n + m)), Ω'_l, .u32Add (by simp [BC.Rvalue.subst]) hop₁_l hop₂_l rfl,
@@ -141,21 +139,11 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨w, Ω'_l, hop_l, hrel, hfinal⟩ := EvalOp.toLLBC hinv hEnv hop
       exact ⟨.box w, Ω'_l, .new (by simp [BC.Rvalue.subst]) hop_l rfl, .box rfl hrel rfl, hfinal⟩
 
-theorem SharedSubtypeVT.compatible_from_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {v : Value} {w : LLBC.Value} {τ : BC.Value}
-    (hD : D.WellFormed) (ht : OperandPreservation.LayoutTree D Δ v)
-    (hs : SharedSubtypeVT D Δ Γ v τ) (he : ToLLBC D Δ v w) :
-    w.Compatible D (τ.subst Δ.layoutSubst) := by
-  /- Confirmed helper-domain failure: ML u32 [bool, u32] satisfies LayoutTree,
-     but SharedSubtype-MutableLoan can select bool while erasure has layout u32.
-     This is not a counterexample from SimInv; see ReviewA6 in the sweep report. -/
-  sorry
-
 private theorem shared_project_context {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {π π' : Path} {π_l : LLBC.Path}
     {v_l v_a : Value} {w_l : LLBC.Value} {vis : Bool} {ℓ : LoanId}
     {α : Option Lifetime} {β : Lifetime} {P : Projs} {τ_c : BC.Value}
-    (hc : OperandPreservation.Context D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
+    (hc : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (hr : EnvRead Ω_r π (.shrLoan vis ℓ α v_l))
     (hl : LLBC.EnvRead Ω_l π_l (.shrLoan ℓ w_l))
     (hπ : Ω_r.pathToLLBC π = some π_l) (hrel : ToLLBC D Δ v_l w_l)
@@ -168,13 +156,13 @@ private theorem shared_project_context {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     (by simp [Value.pathToLLBC])
   obtain ⟨π'_l, w_a, hπ', he, hp_l, hr_l⟩ := hp.toLLBC hEnv hr₀ hl₀ hπ₀ hrel
   refine ⟨π'_l, w_a, ?_,
-    hs.compatible_from_layout hc.declsWf
-      (OperandPreservation.EnvLayout.read hc.layout (hp.read_at_output hr₀)) he⟩
+    hs.compatible_from_weak hc.1.declsWf hc.1.tyVarsWf
+      (hc.1.read (hp.read_at_output hr₀)) he⟩
   simpa only [Capa.toLLBC] using hp_l
 
 theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {rv : BC.Rvalue} {v : Value}
-    (hctx : OperandPreservation.Context D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
+    (hctx : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
     (he : EvalRv D Δ Γ Ω_r rv v Ω'_r) :
     ∃ w Ω'_l, LLBC.EvalRv D Ω_l (rv.subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
@@ -182,14 +170,14 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | op hrv hop =>
       subst hrv
       obtain ⟨w, Ω'_l, hop_l, hrel, hfinal, hevol⟩ :=
-        OperandSimulation.evalOp_transfer hop hctx hEnv
+        OperandSimulation.weak_evalOp_transfer hop hctx hEnv
       exact ⟨w, Ω'_l, .op (by simp [BC.Rvalue.subst]) hop_l, hrel, hfinal⟩
   | mutBorrow hrv hp hto hc hvalid hβ hα hfresh hw hv =>
       rename_i p v_c τ_p τ_c π ℓ α β
       subst hrv; subst hv
       obtain ⟨π_l, w_c, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
-      have hcompat := OperandSimulation.field_compatible hctx.declsWf
-        (OperandPreservation.EnvLayout.read hctx.layout hp.read_at_output) ⟨τ_c, hto, hc.symm⟩ hrel
+      have hcompat := CompatType.toLLBC_weak hctx.1.declsWf hctx.1.tyVarsWf
+        (hctx.1.read hp.read_at_output) ⟨τ_c, hto, hc.symm⟩ hrel
       have hnew : ToLLBC D Δ (.mutLoan true ℓ α α τ_p []) (.mutLoan ℓ (τ_p.subst Δ.layoutSubst)) :=
         .mutLoan rfl (.refl rfl) rfl
       obtain ⟨π'_l, Ω'_l, hπ', hw_l, hfinal⟩ := hw.toLLBC hEnv hnew
@@ -204,8 +192,8 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rename_i p v_a τ_c π ℓ α β
       subst hrv; subst hv
       obtain ⟨π_l, w_a, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
-      have hcompat := hs.compatible_from_layout hctx.declsWf
-        (OperandPreservation.EnvLayout.read hctx.layout hp.read_at_output) hrel
+      have hcompat := hs.compatible_from_weak hctx.1.declsWf hctx.1.tyVarsWf
+        (hctx.1.read hp.read_at_output) hrel
       have hnew : ToLLBC D Δ (.shrLoan true ℓ (some α) v_a) (.shrLoan ℓ w_a) :=
         .shrLoan rfl hrel rfl
       obtain ⟨π'_l, Ω'_l, hπ', hw_l, hfinal⟩ := hw.toLLBC hEnv hnew
@@ -250,7 +238,7 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rename_i op b
       subst hrv; subst hv
       obtain ⟨w, Ω'_l, hop_l, hrel, hfinal, hevol⟩ :=
-        OperandSimulation.evalOp_transfer hop hctx hEnv
+        OperandSimulation.weak_evalOp_transfer hop hctx hEnv
       rw [ToLLBC.cases_iff] at hrel
       subst w
       exact ⟨.lit (.bool (!b)), Ω'_l, .boolNeg (by simp [BC.Rvalue.subst]) hop_l rfl,
@@ -259,12 +247,12 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rename_i op₁ op₂ Ω₁ n m
       subst hrv; subst hv
       obtain ⟨w₁, Ω₁_l, hop₁_l, hrel₁, hEnv₁, hevol₁⟩ :=
-        OperandSimulation.evalOp_transfer hop₁ hctx hEnv
+        OperandSimulation.weak_evalOp_transfer hop₁ hctx hEnv
       rw [ToLLBC.cases_iff] at hrel₁
       subst w₁
-      have hctx₁ := (OperandPreservation.evalOp_preserves hop₁ hctx).tail_lit
+      have hctx₁ := (hop₁.weak_preserves hctx).2 _ rfl
       obtain ⟨w₂, Ω'_l, hop₂_l, hrel₂, hfinal, hevol₂⟩ :=
-        OperandSimulation.evalOp_transfer hop₂ hctx₁ hEnv₁
+        OperandSimulation.weak_evalOp_transfer hop₂ hctx₁ hEnv₁
       rw [ToLLBC.cases_iff] at hrel₂
       subst w₂
       exact ⟨.lit (.u32 (n + m)), Ω'_l, .u32Add (by simp [BC.Rvalue.subst]) hop₁_l hop₂_l rfl,
@@ -272,7 +260,7 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | new hrv hop hv =>
       subst hrv; subst hv
       obtain ⟨w, Ω'_l, hop_l, hrel, hfinal, hevol⟩ :=
-        OperandSimulation.evalOp_transfer hop hctx hEnv
+        OperandSimulation.weak_evalOp_transfer hop hctx hEnv
       exact ⟨.box w, Ω'_l, .new (by simp [BC.Rvalue.subst]) hop_l rfl,
         .box rfl hrel rfl, hfinal⟩
 

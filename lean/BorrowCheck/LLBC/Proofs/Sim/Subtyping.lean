@@ -1,6 +1,5 @@
 module
 
-public import BorrowCheck.LLBC.Proofs.Sim.Operands
 public import BorrowCheck.LLBC.Proofs.Sim.ReorgPreservation
 public import BorrowCheck.LLBC.Proofs.Sim.Erasure
 

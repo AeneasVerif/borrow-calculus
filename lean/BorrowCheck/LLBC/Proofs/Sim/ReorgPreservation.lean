@@ -107,6 +107,73 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
           exact ⟨h.2.2.2, fun u he => Option.some.inj he ▸ h.2.2.1.annotationsWf⟩
 termination_by sizeOf v
 
+theorem Value.WeakWellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {v : Value} (h : v.WeakWellFormed D Δ) : v.AnnotationsWf D Δ.toBC := by
+  cases v with
+  | lit lv => simp only [Value.AnnotationsWf]
+  | var a v =>
+      obtain ⟨τ, hl, ht, hc, hv⟩ := h
+      simp only [Value.AnnotationsWf]
+      exact hv.annotationsWf
+  | tuple vs =>
+      simp only [Value.AnnotationsWf]
+      intro v hv
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+      exact (Values.WeakWellFormed.get h (List.getElem?_eq_getElem hi)).annotationsWf
+  | mutLoan vis ℓ α₀ α τ ts | cyclicMutLoan vis ℓ α τ ts =>
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.1, fun t ht => (h.2 t ht).1⟩
+  | mutBorrow ℓ α₀ α τ v =>
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.2.2, h.2.1.annotationsWf⟩
+  | deadMutBorrow α tp tc ov =>
+      cases ov with
+      | none =>
+          simp only [Value.AnnotationsWf]
+          exact ⟨h.2.1, h.2.2, fun v he => by cases he⟩
+      | some v =>
+          simp only [Value.AnnotationsWf]
+          exact ⟨h.2.2.2.1, h.2.2.2.2,
+            fun u he => Option.some.inj he ▸ h.2.2.1.annotationsWf⟩
+  | cyclicMutBorrow ℓ α tp tc v =>
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.2.2.2.1, h.2.2.2.2, h.2.2.1.annotationsWf⟩
+  | virtualMutLoan α₀ α v τ ts =>
+      simp only [Value.AnnotationsWf]
+      exact ⟨h.1.annotationsWf, h.2.2.1, fun t ht => (h.2.2.2 t ht).1⟩
+  | fakeMutLoan α v | shrLoan vis ℓ α v | box v =>
+      simp only [Value.WeakWellFormed] at h
+      simp only [Value.AnnotationsWf]
+      exact Value.WeakWellFormed.annotationsWf h
+  | shrBorrow ℓ P α₀ τ₀ α τ =>
+      simp only [Value.AnnotationsWf]
+      exact h.2
+  | deadShrBorrow α τ ov =>
+      cases ov with
+      | none =>
+          simp only [Value.AnnotationsWf]
+          exact ⟨h, fun v he => by cases he⟩
+      | some v =>
+          simp only [Value.AnnotationsWf]
+          exact ⟨h.2.2, fun u he => Option.some.inj he ▸ h.2.1.annotationsWf⟩
+  | adt T tag cons αs ts vs =>
+      have hargs := h.2.2
+      simp only [BC.Value.WellFormed] at hargs
+      simp only [Value.AnnotationsWf]
+      refine ⟨hargs.2, ?_⟩
+      intro v hv
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
+      exact (Values.WeakWellFormed.get h.2.1 (List.getElem?_eq_getElem hi)).annotationsWf
+  | bot ov τ =>
+      cases ov with
+      | none =>
+          simp only [Value.AnnotationsWf]
+          exact ⟨h, fun v he => by cases he⟩
+      | some v =>
+          simp only [Value.AnnotationsWf]
+          exact ⟨h.2.2, fun u he => Option.some.inj he ▸ h.2.1.annotationsWf⟩
+termination_by sizeOf v
+
 theorem Value.AnnotationsWf.read {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     {v u : Value} {P : PathElems} (h : v.AnnotationsWf D δ) (hr : Read v P u) :
     u.AnnotationsWf D δ := by
@@ -150,8 +217,7 @@ theorem Env.AnnotationsWf.binding {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Ω : Env}
 theorem _root_.BorrowCheck.LLBC.SimInv.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (h : LLBC.SimInv D Δ Γ Ω) : Ω.AnnotationsWf D Δ.toBC := by
   intro π v hr
-  obtain ⟨Α, hw⟩ := h.toWellFormed.readValue hr
-  exact hw.annotationsWf
+  exact (h.1.read hr).annotationsWf
 
 theorem cons_wf_transport {D : BC.DeclCtx} {δ : BC.TyVarCtx}
     {T : String} {n : Nat} {αs αs' : List (Option Lifetime)}
@@ -203,6 +269,22 @@ theorem Value.WellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
     exact (Values.WellFormed.get hvalues i hi).toBC
 
+theorem Value.WeakWellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
+    (h : v.WeakWellFormed D Δ) : v.CtorWf D Δ.toBC := by
+  intro T tag cons αs ts vs he
+  subst v
+  obtain ⟨⟨T_d, hd, hα, hτ, n, rfl, hn, hfields⟩, hvalues, hheader⟩ := h
+  obtain ⟨hlen, hcompat⟩ := hfields (T_d.fieldTypes n αs ts) rfl
+  refine ⟨n, rfl, BC.Value.WellFormed.cons_iff.mpr ⟨hheader, ⟨T_d, hd, hn, ?_, ?_⟩, ?_⟩⟩
+  · simpa only [List.length_map] using hlen.symm
+  · intro i hi hi'
+    have hiv : i < vs.length := by simpa only [List.length_map] using hi'
+    obtain ⟨μ, hto, hc⟩ := hcompat i hiv hi
+    simpa only [List.getElem_map, ← hto.toBC_eq] using hc.symm
+  · intro μ hm
+    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
+    exact (hvalues.mem hu).toBC
+
 structure MemoryFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop where
   layout : OperandPreservation.LayoutFacts D Δ v
   annotations : v.AnnotationsWf D Δ.toBC
@@ -225,6 +307,18 @@ theorem Value.MemoryWf.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   intro P u hr
   obtain ⟨Α', hu⟩ := h.read hr
   exact MemoryFacts.of_wf hD hΔ hu
+
+theorem MemoryFacts.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v : Value} (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
+    (h : v.WeakWellFormed D Δ) : MemoryFacts D Δ v :=
+  ⟨OperandPreservation.LayoutFacts.of_weak hD hΔ h, h.annotationsWf, h.ctorWf⟩
+
+theorem Value.MemoryWf.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v : Value} (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
+    (h : v.WeakWellFormed D Δ) : v.MemoryWf D Δ := by
+  constructor
+  intro P u hr
+  exact MemoryFacts.of_weak hD hΔ (h.read hr)
 
 theorem Value.MemoryWf.root {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : v.MemoryWf D Δ) : MemoryFacts D Δ v :=
@@ -271,10 +365,9 @@ structure ReorgMemory (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω : Env) : Prop where
 
 theorem ReorgMemory.of_simInv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : LLBC.SimInv D Δ Γ Ω) : ReorgMemory D Δ Ω := by
-  refine ⟨h.declsWf, ?_⟩
+  refine ⟨h.1.declsWf, ?_⟩
   intro π v hr
-  obtain ⟨Α, hv⟩ := h.toWellFormed.readValue hr
-  exact MemoryFacts.of_wf h.declsWf h.tyVarsWf hv
+  exact MemoryFacts.of_weak h.1.declsWf h.1.tyVarsWf (h.1.read hr)
 
 theorem ReorgMemory.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {π : Path} {v : Value}
     (h : ReorgMemory D Δ Ω) (hr : EnvRead Ω π v) : v.MemoryWf D Δ :=

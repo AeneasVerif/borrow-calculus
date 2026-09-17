@@ -9,25 +9,36 @@ public import BorrowCheck.LLBC.Proofs.Sim.Reorganization
 
 namespace BorrowCheck.LLBCA
 
-/-- Derived proof interfaces, initialized from the fixed initial SimInv. -/
-structure ExecutionState (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
-    (Ω : Env) : Prop where
-  operands : OperandPreservation.Context D Δ Γ Ω
-  refinement : RefinementSimulation.State D Δ Ω
+/-- Execution boundaries use exactly the reviewed initial weak-and-closed invariant. -/
+abbrev ExecutionState (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Ω : Env) : Prop := LLBC.SimInv D Δ Γ Ω
 
 theorem ExecutionState.of_simInv {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (h : LLBC.SimInv D Δ Γ Ω) :
-    ExecutionState D Δ Γ Ω :=
-  ⟨OperandPreservation.Context.of_simInv h, RefinementSimulation.State.of_simInv h⟩
+    ExecutionState D Δ Γ Ω := h
 
-theorem RawRefine.runtime_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem ExecutionState.refinement {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} (h : ExecutionState D Δ Γ Ω) :
+    RefinementSimulation.State D Δ Ω :=
+  RefinementSimulation.State.of_simInv h
+
+theorem ExecutionState.layout {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} (h : ExecutionState D Δ Γ Ω) :
+    OperandPreservation.EnvLayout D Δ Ω :=
+  OperandPreservation.EnvLayout.of_simInv h
+
+theorem ExecutionState.declsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} (h : ExecutionState D Δ Γ Ω) : D.WellFormed :=
+  h.1.declsWf
+
+theorem RawRefine.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : RawRefine D Δ Γ Ω Ω')
-    (hs : ExecutionState D Δ Γ Ω) : OperandSafety.Facts D Δ Γ Ω' := by
-  /- Confirmed false: Refine-Cyclic may replace a CML base by a compatible
-     forgettable type without changing its non-moveable CMB payload.
-     See reports/report-988a830e-6a60-4a5c-87c9-112b65765172-full-simulation-wf-calls.md,
-     RawPartner.obstruction. The proved memory/layout transfer does not supply
-     this subsequent runtime-safety obligation. -/
+    (hs : ExecutionState D Δ Γ Ω) : ExecutionState D Δ Γ Ω' := by
+  /- Certified weak-output failure: physical RawRefine may remove an SL at none
+     while retaining its SB, destroying the weak SB-to-SL link.
+     WeakSharedLoan.refine_failure in the current report supplies the exact
+     weak+closed input, actual refinement and positive related target result.
+     This refutes only the auxiliary output state, not refinement simulation. -/
   sorry
 
 theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -44,7 +55,7 @@ theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
         | bool b => simp [BC.Literal.Val.toType]
         | u32 n => simp [BC.Literal.Val.toType]
         | i32 n => simp [BC.Literal.Val.toType]
-      have ht' := (BC.Compat.wellFormed_iff hs.operands.declsWf hc).mp ht
+      have ht' := (BC.Compat.wellFormed_iff hs.declsWf hc).mp ht
       have hbot : BC.Compat D (Value.lit lv).toBC (Value.bot none τ').toBC := by
         simp only [Value.toBC]
         exact hc.trans (BC.Compat.bot rfl (.refl rfl)).symm
@@ -65,22 +76,45 @@ theorem EvalOp.literal_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ Ω'_l, LLBC.EvalOp D Ω_l (op.subst Δ.layoutSubst) (.lit lv) Ω'_l ∧
       EnvToLLBC D Δ Ω' Ω'_l ∧ ExecutionState D Δ Γ Ω' := by
-  obtain ⟨w, Ω'_l, he, hv, hEnv', hevol⟩ :=
-    OperandSimulation.evalOp_transfer h hs.operands hEnv
-  rw [ToLLBC.cases_iff] at hv
-  subst w
-  exact ⟨Ω'_l, he, hEnv',
-    ⟨(OperandPreservation.evalOp_preserves h hs.operands).tail_lit,
-      h.literal_refinement_state hs⟩⟩
+  cases h with
+  | move hop hp hm ht hc hw =>
+      rename_i p π τ τ'
+      subst hop
+      rw [← ht.toBC_eq] at hc
+      have hsafe : ∀ {π_l w}, Ω.pathToLLBC π = some π_l → LLBC.EnvRead Ω_l π_l w →
+          ToLLBC D Δ (.lit lv) w → LLBC.Moveable Ω_l w := by
+        intro π_l w hπ hr hv
+        rw [ToLLBC.cases_iff] at hv
+        subst w
+        exact .lit rfl
+      obtain ⟨w, Ω'_l, he, hv, hEnv', hevol⟩ :=
+        OperandSimulation.move_transfer_core hs.declsWf hEnv hp
+          (OperandPreservation.EnvLayout.read hs.layout hp.read_at_output) hsafe hc hw
+      rw [ToLLBC.cases_iff] at hv
+      subst w
+      exact ⟨Ω'_l, he, hEnv', WeakOperands.tail_lit (EnvWrite.weak_move hs hp hc hw)⟩
+  | copy hop hp hc hΩ =>
+      subst hop; subst hΩ
+      obtain ⟨w, he, hv, hEnv'⟩ :=
+        EvalOp.copy_toLLBC hs hEnv (EvalOp.copy rfl hp hc rfl)
+      rw [ToLLBC.cases_iff] at hv
+      subst w
+      exact ⟨Ω_l, he, hEnv', hs⟩
+  | lit hop hv hΩ =>
+      subst hop; subst hΩ
+      cases hv
+      exact ⟨Ω_l, .lit (by simp [BC.Operand.subst]) rfl rfl, hEnv, hs⟩
+  | tuple hop hv => cases hv
+  | cons hop hv => cases hv
 
-theorem Reorg.context_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem Reorg.executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
     (h : Reorg D Δ Γ Ω Γ' Ω') (hs : ExecutionState D Δ Γ Ω) :
-    OperandPreservation.Context D Δ Γ' Ω' ∧
-      ∀ {π v}, EnvRead Ω' π v → v.CyclicBaseShape := by
-  /- Certified false at this weak domain: actual Subtype-Bot can retain a CML
-     whose latest type is forgettable but whose base is not, breaking MutableEnv.
-     See ReviewA8A9.a3_failure in the prove-provable-sorries report. -/
+    ExecutionState D Δ Γ' Ω' := by
+  /- Certified weak-output failure: Reorg-Subtype can remove an SL at none
+     while keeping a live-initial SB. Output lifetimes remain valid, but the
+     weak SB-to-SL link fails. WeakSharedLoan.reorg_failure in the current
+     report includes positive target execution and related output. -/
   sorry
 
 theorem Reorg.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -91,18 +125,16 @@ theorem Reorg.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
       ExecutionState D Δ Γ' Ω' := by
   obtain ⟨Ω'_l, hr, he, hm⟩ :=
     ReorganizationSimulation.reorg_steps_transfer h hs.refinement.memory hEnv
-  obtain ⟨hc, hp⟩ := h.context_preservation hs
-  exact ⟨Ω'_l, hr, he, ⟨hc, ⟨hm, hp⟩⟩⟩
+  exact ⟨Ω'_l, hr, he, h.executionState_preservation hs⟩
 
-theorem EnvSubtype.loop_context_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem EnvSubtype.loop_executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
     (h : EnvSubtype D Δ Γ Ω Ω') (hle : Γ.Le Γ')
     (hlive : Env.AllValidLifetimes Γ' Ω') (hs : ExecutionState D Δ Γ Ω) :
-    OperandPreservation.Context D Δ Γ' Ω' ∧
-      ∀ {π v}, EnvRead Ω' π v → v.CyclicBaseShape := by
-  /- Certified false even with reflexive context inclusion and all lifetimes
-     valid: Subtype-Bot can break MutableEnv at this weak domain.
-     See ReviewA8A9.a4_failure in the prove-provable-sorries report. -/
+    ExecutionState D Δ Γ' Ω' := by
+  /- The current report's WeakSharedLoan.source_subtype has reflexive context
+     inclusion and valid output lifetimes, but output_not_weak refutes its
+     SB-to-SL output link. This is only an auxiliary state failure. -/
   sorry
 
 theorem EnvSubtype.loop_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -114,23 +146,7 @@ theorem EnvSubtype.loop_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
       ExecutionState D Δ Γ' Ω' := by
   obtain ⟨Ω'_l, hr, he, hm⟩ :=
     SubtypingSimulation.envSubtype_transfer hs.refinement.memory h hEnv
-  obtain ⟨hc, hp⟩ := h.loop_context_preservation hle hlive hs
-  exact ⟨Ω'_l, hr, he, ⟨hc, ⟨hm, hp⟩⟩⟩
-
-theorem RawRefine.layout_mutable_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω Ω' : Env} (h : RawRefine D Δ Γ Ω Ω')
-    (hs : ExecutionState D Δ Γ Ω) :
-    OperandPreservation.EnvLayout D Δ Ω' ∧ OperandSafety.MutableEnv D Δ Γ Ω' := by
-  obtain ⟨Ω_l, hEnv⟩ := EnvToLLBC.exists D Δ Ω
-  obtain ⟨Ω'_l, hr, hEnv', hm⟩ :=
-    RefinementSimulation.refine_transfer h hs.refinement hEnv
-  constructor
-  · intro π v hv
-    exact (hm.memory.atRead hv).layout
-  · /- Certified false for retained bottoms: raw refinement can change a CML
-       base from u32 to a compatible live-loan type, destroying MoveShape.
-       See A5Probe in the prove-provable-sorries report. EnvLayout remains proved. -/
-    sorry
+  exact ⟨Ω'_l, hr, he, h.loop_executionState_preservation hle hlive hs⟩
 
 theorem RawRefine.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env}
@@ -139,9 +155,7 @@ theorem RawRefine.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧
       ExecutionState D Δ Γ Ω' := by
   obtain ⟨Ω'_l, hr, he, hm⟩ := RefinementSimulation.refine_transfer h hs.refinement hEnv
-  obtain ⟨hl, hmut⟩ := h.layout_mutable_preservation hs
-  exact ⟨Ω'_l, hr, he,
-    ⟨⟨hs.operands.declsWf, hl, h.runtime_preservation hs, hmut⟩, hm⟩⟩
+  exact ⟨Ω'_l, hr, he, h.weak_preservation hs⟩
 
 end BorrowCheck.LLBCA
 

@@ -996,4 +996,3 @@
 #let llbcEvalStmt(d, o, n, s, out) = $#d, #o tack.r_(#n) #s arrow.b.double #out$
 #let llbcCallSubst(fd, ls, ts) = $sigma_(#fd, #ls, #ts)$
 #let llbcCallInit(d, o, f, ls, ts, ops, body, oe) = $#d, #o tack.r #kw("init") (#f chevron.l #ls, #ts chevron.r (#ops)) = #body, #oe$
-#let llbcSimInv(d, delta, g, o) = $#kw("SimInv") (#d, #delta, #g, #o)$

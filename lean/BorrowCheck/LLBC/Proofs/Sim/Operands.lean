@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBC.Proofs.Sim.Erasure
 public import BorrowCheck.LLBC.Proofs.Sim.Operand
 public import BorrowCheck.LLBC.Proofs.Sim.OperandPreservation
+public import BorrowCheck.LLBC.Proofs.Sim.WeakOperands
 
 @[expose] public section
 
@@ -266,29 +267,6 @@ theorem EnvEvolution.update {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω_r : Env} {Ω_l 
             (ih hr' hl' hle he).cons (bs := b) (bt := b) (v := v₀) (v' := v₀)
               (w := w₀) (w' := w₀) le_rfl (fun _ => rfl)
 
-def targetRead (v : LLBC.Value) (P : LLBC.PathElems) : Option LLBC.Value :=
-  match P with
-  | [] => some v
-  | e :: Q =>
-      match v, e with
-      | .box u, .deref | .mutBorrow _ u, .deref | .shrLoan _ u, .loan
-      | .cyclicMutBorrow _ _ u, .cycle => targetRead u Q
-      | .tuple vs, .field i | .adt _ _ _ vs, .field i =>
-          vs[i]?.bind (fun u => targetRead u Q)
-      | _, _ => none
-termination_by P.length
-
-theorem target_read_computed {v u : LLBC.Value} {P : LLBC.PathElems}
-    (h : LLBC.Read v P u) : targetRead v P = some u := by
-  induction h with
-  | base hp hv => subst hp; subst hv; simp [targetRead]
-  | derefBox hv hp h ih => subst hv; subst hp; simpa only [targetRead] using ih
-  | mutBorrow hv hp h ih => subst hv; subst hp; simpa only [targetRead] using ih
-  | shrLoan hv hp h ih => subst hv; subst hp; simpa only [targetRead] using ih
-  | cyclicMutBorrow hv hp h ih => subst hv; subst hp; simpa only [targetRead] using ih
-  | fieldTuple hv hg hp h ih => subst hv; subst hp; simpa only [targetRead, hg, Option.bind_some] using ih
-  | fieldAdt hv hg hp h ih => subst hv; subst hp; simpa only [targetRead, hg, Option.bind_some] using ih
-
 theorem target_write_same {v out new : LLBC.Value} {P : LLBC.PathElems}
     (h : LLBC.Write v P new out) (hr : targetRead v P = some new) : out = v := by
   induction h with
@@ -397,19 +375,20 @@ theorem copy_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · simp [BC.Operand.subst]
   · simpa only [Capa.toLLBC] using hp_l
 
-theorem move_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem move_transfer_core {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
-    (h : OperandPreservation.Context D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
-    (hp : Place Γ Ω_r p .mut v π) (hm : Moveable D Δ Ω_r v)
+    (hD : D.WellFormed) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
+    (hp : Place Γ Ω_r p .mut v π) (ht : OperandPreservation.LayoutTree D Δ v)
+    (hsafe : ∀ {π_l w}, Ω_r.pathToLLBC π = some π_l →
+      LLBC.EnvRead Ω_l π_l w → ToLLBC D Δ v w → LLBC.Moveable Ω_l w)
     (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω_r π (.bot none τ) Ω'_r) :
     OpTransfer D Δ Ω_r Ω_l (.move p) v Ω'_r := by
   obtain ⟨π_l, w, hπ, hp_l, hr_l, hrel⟩ := place_related hp hEnv
   have hr := hp.read_at_output
-  have hm_l := OperandSafety.moveable hm h.runtime hEnv hr hr_l hπ hrel (h.mutable.place hp).wrapper
-  have ht : OperandPreservation.LayoutTree D Δ v := OperandPreservation.EnvLayout.read h.layout hr
+  have hm_l := hsafe hπ hr_l hrel
   have hc_l : w.Compatible D (τ.subst Δ.layoutSubst) := by
     obtain ⟨μ, hl, hc'⟩ := ht.compatible hrel
-    have hs := Call.compat_subst (σ := Δ.layoutSubst) h.declsWf ht.root.bcWf.arityOk hc
+    have hs := Call.compat_subst (σ := Δ.layoutSubst) hD ht.root.bcWf.arityOk hc
     exact ⟨μ, hl, hc'.trans hs⟩
   by_cases hz : v.operandNodes = 0
   · obtain ⟨τ₀, rfl⟩ := nodes_zero hz
@@ -436,6 +415,31 @@ theorem move_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     refine ⟨w, Ω'_l, .move (p := p) (π := π_l) ?_ ?_ hm_l hc_l hw_l, hrel, hEnv', he⟩
     · simp [BC.Operand.subst]
     · simpa only [Capa.toLLBC] using hp_l
+
+theorem move_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
+    (h : OperandPreservation.Context D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
+    (hp : Place Γ Ω_r p .mut v π) (hm : Moveable D Δ Ω_r v)
+    (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω_r π (.bot none τ) Ω'_r) :
+    OpTransfer D Δ Ω_r Ω_l (.move p) v Ω'_r := by
+  apply move_transfer_core h.declsWf hEnv hp
+    (OperandPreservation.EnvLayout.read h.layout hp.read_at_output)
+    (hc := hc) (hw := hw)
+  intro π_l w hπ hr_l hrel
+  exact OperandSafety.moveable hm h.runtime hEnv hp.read_at_output hr_l hπ hrel
+    (h.mutable.place hp).wrapper
+
+theorem weak_move_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω_r Ω'_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value} {τ : BC.Value}
+    (h : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
+    (hp : Place Γ Ω_r p .mut v π) (hm : Moveable D Δ Ω_r v)
+    (hc : BC.Compat D v.toBC τ) (hw : EnvWrite Ω_r π (.bot none τ) Ω'_r) :
+    OpTransfer D Δ Ω_r Ω_l (.move p) v Ω'_r := by
+  apply move_transfer_core h.1.declsWf hEnv hp
+    (OperandPreservation.LayoutTree.of_weak h.1.declsWf h.1.tyVarsWf (h.1.read hp.read_at_output))
+    (hc := hc) (hw := hw)
+  intro π_l w hπ hr_l hrel
+  exact hm.toLLBC_mutable h hEnv hp hrel
 
 structure Trace (D : BC.DeclCtx) (Δ : TyVarCtx) (ops : List BC.Operand)
     (n : Nat) (Ω₀ Ωₙ : LLBC.Env) where
@@ -511,27 +515,29 @@ theorem Trace.toEvalOps {D : BC.DeclCtx} {Δ : TyVarCtx} {ops : List BC.Operand}
     have hi' : i < ops.length := by simpa only [List.length_map] using hi
     simpa only [List.getElem_map] using t.steps i hi'
 
-theorem sequence_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+theorem sequence_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {S : Env → Prop}
     {ops : List BC.Operand} {vs : List Value} {Ωs : List Env} {Ω_l : LLBC.Env}
     (henvs : Ωs.length = ops.length + 1) (hvalues : vs.length = ops.length)
-    (hsteps : ∀ i (hi : i < ops.length),
-      EvalOp D Δ Γ (Env.consAnonList (vs.take i).reverse Ωs[i]) ops[i] vs[i]
-        (Env.consAnonList (vs.take i).reverse Ωs[i + 1]))
+    (hpreserve : ∀ i (hi : i < ops.length),
+      S (Env.consAnonList (vs.take i).reverse Ωs[i]) →
+      S (Env.consAnon vs[i] (Env.consAnonList (vs.take i).reverse Ωs[i + 1])))
     (hsim : ∀ i (hi : i < ops.length) {Λ : LLBC.Env},
-      OperandPreservation.Context D Δ Γ (Env.consAnonList (vs.take i).reverse Ωs[i]) →
+      S (Env.consAnonList (vs.take i).reverse Ωs[i]) →
       EnvToLLBC D Δ (Env.consAnonList (vs.take i).reverse Ωs[i]) Λ →
       OpTransfer D Δ (Env.consAnonList (vs.take i).reverse Ωs[i]) Λ ops[i] vs[i]
         (Env.consAnonList (vs.take i).reverse Ωs[i + 1]))
-    (hctx : OperandPreservation.Context D Δ Γ Ωs[0])
+    (hctx : S Ωs[0])
     (hEnv : EnvToLLBC D Δ Ωs[0] Ω_l) :
     ∃ ws Λ, LLBC.EvalOps D Ω_l (ops.map (BC.Operand.subst Δ.layoutSubst)) ws Λ ∧
       List.Forall₂ (ToLLBC D Δ) vs ws ∧ EnvToLLBC D Δ Ωs[ops.length] Λ ∧
-      EnvEvolution Ωs[0] Ω_l Ωs[ops.length] Λ := by
+      EnvEvolution Ωs[0] Ω_l Ωs[ops.length] Λ ∧
+      S (Env.consAnonList vs.reverse Ωs[ops.length]) := by
   have loop : ∀ i (hi : i ≤ ops.length),
       ∃ (Λ : LLBC.Env) (t : Trace D Δ ops i Ω_l Λ),
         List.Forall₂ (ToLLBC D Δ) (vs.take i) t.values ∧ EnvToLLBC D Δ Ωs[i] Λ ∧
         EnvEvolution Ωs[0] Ω_l Ωs[i] Λ ∧
-        OperandPreservation.Context D Δ Γ (Env.consAnonList (vs.take i).reverse Ωs[i]) := by
+        S (Env.consAnonList (vs.take i).reverse Ωs[i]) := by
     intro i
     induction i with
     | zero =>
@@ -554,15 +560,16 @@ theorem sequence_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           change List.Forall₂ (ToLLBC D Δ) (vs.take (i + 1)) (t.values ++ [w])
           rw [List.take_add_one, List.getElem?_eq_getElem (by omega)]
           exact List.rel_append hvals (.cons hval .nil)
-        have hcur' := OperandPreservation.evalOp_preserves (hsteps i hil) hcur
+        have hcur' := hpreserve i hil hcur
         have htake : (vs.take (i + 1)).reverse = vs[i] :: (vs.take i).reverse := by
           rw [List.take_add_one, List.getElem?_eq_getElem (by omega)]
           simp
         refine ⟨Λnext, t', hvals', hnext, hevol.trans hbaseStep, ?_⟩
         simpa only [htake, Env.consAnonList] using hcur'
   obtain ⟨Λ, t, hvals, hfinal, hevol, hcur⟩ := loop ops.length le_rfl
-  refine ⟨t.values, Λ, t.toEvalOps, ?_, hfinal, hevol⟩
-  simpa only [← hvalues, List.take_length] using hvals
+  refine ⟨t.values, Λ, t.toEvalOps, ?_, hfinal, hevol, ?_⟩
+  · simpa only [← hvalues, List.take_length] using hvals
+  · simpa only [← hvalues, List.take_length] using hcur
 
 theorem field_compatible {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v : Value} {w : LLBC.Value} {τ : BC.Value} (hD : D.WellFormed)
@@ -598,10 +605,11 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] := hstart ▸ h
       have hEnv₀ : EnvToLLBC D Δ Ωs[0] Ω_l := hstart ▸ hEnv
       obtain ⟨ws, Λ, heval, hvals, hfinal, hevol⟩ :=
-        sequence_transfer henvs hvalues hsteps ih h₀ hEnv₀
+        sequence_transfer henvs hvalues
+          (fun i hi hc => OperandPreservation.evalOp_preserves (hsteps i hi) hc) ih h₀ hEnv₀
       rw [hend] at hfinal
       rw [hstart, hend] at hevol
-      refine ⟨.tuple ws, Λ, .tuple (by simp [BC.Operand.subst]) rfl heval, ?_, hfinal, hevol⟩
+      refine ⟨.tuple ws, Λ, .tuple (by simp [BC.Operand.subst]) rfl heval, ?_, hfinal, hevol.1⟩
       rw [ToLLBC.cases_iff]
       exact ⟨ws, rfl, hvals⟩
   | @cons Ω op v Ω' T n αs τs ops vs τf Ωs T_d
@@ -611,7 +619,8 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] := hstart ▸ h
       have hEnv₀ : EnvToLLBC D Δ Ωs[0] Ω_l := hstart ▸ hEnv
       obtain ⟨ws, Λ, heval, hvals, hfinal, hevol⟩ :=
-        sequence_transfer henvs hvalues hsteps ih h₀ hEnv₀
+        sequence_transfer henvs hvalues
+          (fun i hi hc => OperandPreservation.evalOp_preserves (hsteps i hi) hc) ih h₀ hEnv₀
       have hstack := OperandPreservation.sequence_context henvs hvalues h₀
         (fun i hi hc => OperandPreservation.evalOp_preserves (hsteps i hi) hc)
       have hfieldEq :
@@ -629,6 +638,89 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         have ht : OperandPreservation.LayoutTree D Δ vs[k] := (hstack.held _ (List.getElem_mem hkv)).1
         simpa only [List.get_eq_getElem, List.getElem_map] using
           field_compatible h.declsWf ht (hfields k hkv) (hvals.get hkv hk)
+      have hAnn : List.Forall₂ (fun τ τ' => BC.Compat D (τ.subst Δ.layoutSubst) τ')
+          τs (τs.map (BC.Value.subst Δ.layoutSubst)) := by
+        apply List.forall₂_of_length_eq_of_get (by simp)
+        intro i hi hi'
+        simp only [List.get_eq_getElem, List.getElem_map]
+        exact .refl rfl
+      rw [hend] at hfinal
+      rw [hstart, hend] at hevol
+      refine ⟨.adt T (some n) (τs.map (BC.Value.subst Δ.layoutSubst)) ws, Λ, ?_, ?_, hfinal, hevol.1⟩
+      · refine .cons (T_d := T_d) (αs := αs.map Δ.layoutSubst.lft)
+          (τs := τs.map (BC.Value.subst Δ.layoutSubst))
+          (τ_f := τf.map (BC.Value.subst Δ.layoutSubst))
+          ?_ hd hn ?_ ?_ heval hfieldEq ?_ hcompat rfl
+        · simp [BC.Operand.subst]
+        · simpa only [List.length_map] using hα
+        · simpa only [List.length_map] using hτ
+        · exact hfieldlen
+      · rw [ToLLBC.cases_iff]
+        exact ⟨τs.map (BC.Value.subst Δ.layoutSubst), ws, rfl, hAnn, hvals⟩
+
+theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω_r Ω'_r : Env} {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ Ω_r op v Ω'_r) :
+    ∀ {Ω_l}, LLBC.SimInv D Δ Γ Ω_r → EnvToLLBC D Δ Ω_r Ω_l →
+      OpTransfer D Δ Ω_r Ω_l op v Ω'_r := by
+  induction he with
+  | move hop hp hm hto hc hw =>
+      intro Ω_l h hEnv
+      subst hop
+      rw [← hto.toBC_eq] at hc
+      exact weak_move_transfer h hEnv hp hm hc hw
+  | copy hop hp hc hΩ =>
+      intro Ω_l h hEnv
+      subst hop; subst hΩ
+      obtain ⟨π_l, w, hπ, hp_l, hr_l, hrel⟩ := place_related hp hEnv
+      obtain ⟨w', hc_l, he'⟩ := hc.toLLBC h.1.declsWf (h.1.read hp.read_at_output) hrel
+      rename_i p π
+      refine ⟨w', Ω_l, .copy (p := p) (π := π_l) ?_ ?_ hc_l rfl,
+        he', hEnv, EnvEvolution.refl hEnv⟩
+      · simp [BC.Operand.subst]
+      · simpa only [Capa.toLLBC] using hp_l
+  | lit hop hv hΩ =>
+      intro Ω_l h hEnv
+      subst hop; subst hv; subst hΩ
+      exact ⟨_, Ω_l, .lit (by simp [BC.Operand.subst]) rfl rfl,
+        .lit rfl rfl, hEnv, EnvEvolution.refl hEnv⟩
+  | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
+      intro Ω_l h hEnv
+      subst hop; subst hv
+      have h₀ : LLBC.SimInv D Δ Γ Ωs[0] := hstart ▸ h
+      have hEnv₀ : EnvToLLBC D Δ Ωs[0] Ω_l := hstart ▸ hEnv
+      obtain ⟨ws, Λ, heval, hvals, hfinal, hevol, hstate⟩ :=
+        sequence_transfer henvs hvalues
+          (fun i hi hs => ((hsteps i hi).weak_preserves hs).1) ih h₀ hEnv₀
+      rw [hend] at hfinal
+      rw [hstart, hend] at hevol
+      refine ⟨.tuple ws, Λ, .tuple (by simp [BC.Operand.subst]) rfl heval, ?_, hfinal, hevol⟩
+      rw [ToLLBC.cases_iff]
+      exact ⟨ws, rfl, hvals⟩
+  | @cons Ω op v Ω' T n αs τs ops vs τf Ωs T_d
+      hop hv hd hn hα hτ hal hvalid hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
+      intro Ω_l h hEnv
+      subst hop; subst hv
+      have h₀ : LLBC.SimInv D Δ Γ Ωs[0] := hstart ▸ h
+      have hEnv₀ : EnvToLLBC D Δ Ωs[0] Ω_l := hstart ▸ hEnv
+      obtain ⟨ws, Λ, heval, hvals, hfinal, hevol, hstate⟩ :=
+        sequence_transfer henvs hvalues
+          (fun i hi hs => ((hsteps i hi).weak_preserves hs).1) ih h₀ hEnv₀
+      have hfieldEq :
+          T_d.fieldTypes n ((αs.map Δ.layoutSubst.lft).map some)
+            (τs.map (BC.Value.subst Δ.layoutSubst)) =
+          τf.map (BC.Value.subst Δ.layoutSubst) := by
+        rw [← fieldTypes_operand_subst h.1.declsWf hd (by omega), heq]
+      have hwslen : ws.length = τf.length := hvals.length_eq.symm.trans hlen
+      have hfieldlen : ws.length = (τf.map (BC.Value.subst Δ.layoutSubst)).length := by
+        simpa only [List.length_map] using hwslen
+      have hcompat : ∀ k (hk : k < ws.length),
+          ws[k].Compatible D (τf.map (BC.Value.subst Δ.layoutSubst))[k] := by
+        intro k hk
+        have hkv : k < vs.length := by simpa only [hvals.length_eq] using hk
+        have hw := hstate.1.held (List.getElem_mem hkv)
+        simpa only [List.get_eq_getElem, List.getElem_map] using
+          CompatType.toLLBC_weak h.1.declsWf h.1.tyVarsWf hw
+            (hfields k hkv) (hvals.get hkv hk)
       have hAnn : List.Forall₂ (fun τ τ' => BC.Compat D (τ.subst Δ.layoutSubst) τ')
           τs (τs.map (BC.Value.subst Δ.layoutSubst)) := by
         apply List.forall₂_of_length_eq_of_get (by simp)
@@ -659,7 +751,7 @@ theorem EvalOp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ w Ω'_l, LLBC.EvalOp D Ω_l (op.subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   obtain ⟨w, Ω'_l, ht, hv, hfinal, hevol⟩ :=
-    OperandSimulation.evalOp_transfer he (OperandPreservation.Context.of_simInv hinv) hEnv
+    OperandSimulation.weak_evalOp_transfer he hinv hEnv
   exact ⟨w, Ω'_l, ht, hv, hfinal⟩
 
 /-- Transfer the indexed source operand premises used by tuples, constructors,
@@ -676,12 +768,12 @@ theorem evalOps_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (Env.consAnonList (vs.take i).reverse Ωs[i + 1])) :
     ∃ ws Ω'_l, LLBC.EvalOps D Ω_l (ops.map (BC.Operand.subst Δ.layoutSubst)) ws Ω'_l ∧
       List.Forall₂ (ToLLBC D Δ) vs ws ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
-  have hctx : OperandPreservation.Context D Δ Γ Ωs[0] :=
-    hstart ▸ OperandPreservation.Context.of_simInv hinv
+  have hctx : LLBC.SimInv D Δ Γ Ωs[0] := hstart ▸ hinv
   have hEnv₀ : EnvToLLBC D Δ Ωs[0] Ω_l := hstart ▸ hEnv
   obtain ⟨ws, Ω'_l, ht, hv, hfinal, hevol⟩ :=
-    OperandSimulation.sequence_transfer henvs hvalues hsteps
-      (fun i hi => OperandSimulation.evalOp_transfer (hsteps i hi)) hctx hEnv₀
+    OperandSimulation.sequence_transfer henvs hvalues
+      (fun i hi hs => ((hsteps i hi).weak_preserves hs).1)
+      (fun i hi => OperandSimulation.weak_evalOp_transfer (hsteps i hi)) hctx hEnv₀
   rw [hend] at hfinal
   exact ⟨ws, Ω'_l, ht, hv, hfinal⟩
 

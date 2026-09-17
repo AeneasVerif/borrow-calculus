@@ -111,6 +111,13 @@ theorem Value.WellFormed.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx}
   obtain ⟨Α', hw⟩ := h.read hr
   exact hw.2.1.latestFuture_shape
 
+theorem Value.WeakWellFormed.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {v : Value} (h : v.WeakWellFormed D Δ) : v.CyclicBaseShape := by
+  apply Value.CyclicBaseShape.of_reads
+  intro P vis ℓ α τ ts hr
+  have hw := h.read hr
+  exact (weak_latestFuture hw.1 hw.2).2.toShape.symm
+
 theorem Value.CyclicBaseShape.write {v out new : Value} {P : PathElems}
     (hw : Write v P new out) (h : v.CyclicBaseShape) (hn : new.CyclicBaseShape) :
     out.CyclicBaseShape := by

@@ -178,7 +178,7 @@ theorem assign_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     StatementSimulation D Δ Γ Ω n s o := by
   subst s; subst o; subst Ω'
   intro hs Ω_l hEnv
-  obtain ⟨w_rv, Ω₁_l, hrv_l, hRv, hEnv₁⟩ := hrv.context_toLLBC hs.operands hEnv
+  obtain ⟨w_rv, Ω₁_l, hrv_l, hRv, hEnv₁⟩ := hrv.context_toLLBC hs hEnv
   have hs₁ := hrv.held_executionState hs
   obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hp.toLLBC hEnv₁
   have hp_l' : LLBC.Place Ω₁_l p .mut w_dest π_l := by
@@ -187,15 +187,15 @@ theorem assign_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hread : EnvRead (Env.consAnon v_rv Ω₁) ⟨0, []⟩ v_rv :=
     .base rfl (.base rfl rfl)
   have hleft : OperandPreservation.LayoutTree D Δ v_rv :=
-    OperandPreservation.EnvLayout.read hs₁.operands.layout hread
+    OperandPreservation.EnvLayout.read hs₁.layout hread
   have hright : OperandPreservation.LayoutTree D Δ v_dest := OperandPreservation.EnvLayout.read
-    (OperandPreservation.EnvLayout.tail hs₁.operands.layout) hp.read_at_output
-  have hcompat := hc.toLLBC_layout hs₁.operands.declsWf hleft hright hRv hDest
+    (OperandPreservation.EnvLayout.tail hs₁.layout) hp.read_at_output
+  have hcompat := hc.toLLBC_layout hs₁.declsWf hleft hright hRv hDest
   obtain ⟨π'_l, Ω₂_l, hπ', hw_l, hEnv₂⟩ := hw.toLLBC hEnv₁ hRv
   have heπ := Option.some.inj (hπ'.symm.trans hπ)
   subst π'_l
   refine ⟨.state .unit (Ω₂_l.pushAnon w_dest), ?_,
-    .state rfl rfl (hEnv₂.pushAnon hDest), hs₁.store hp hf hc hw⟩
+    .state rfl rfl (hEnv₂.pushAnon hDest), hs₁.store hp hc hw⟩
   simp only [BC.Statement.subst]
   exact .assign rfl hrv_l hp_l' hm hcompat hw_l rfl rfl
 
@@ -213,8 +213,8 @@ theorem free_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨w, rfl, hv⟩ := hbox
   have hm := hf.box_payload_moveable hs hEnv hp hv
   have hbox : ToLLBC D Δ (.box v) (.box w) := .box rfl hv rfl
-  have hcompat := OperandSimulation.field_compatible hs.operands.declsWf
-    (OperandPreservation.EnvLayout.read hs.operands.layout hp.read_at_output)
+  have hcompat := OperandSimulation.field_compatible hs.declsWf
+    (OperandPreservation.EnvLayout.read hs.layout hp.read_at_output)
     ⟨.box τ, .box rfl ht rfl, hc.symm⟩ hbox
   have hbot : ToLLBC D Δ (.bot none τ_b) (.bot (τ_b.subst Δ.layoutSubst)) :=
     .botNone rfl (.refl rfl) rfl

@@ -1,0 +1,81 @@
+module
+
+public import BorrowCheck.LLBCA.Compatibility
+public import BorrowCheck.BC.WellFormed
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+mutual
+
+/-- Recursive annotation well-formedness and compatibility of all stored views,
+    without the stronger typing, forgetting, or lifetime obligations. -/
+def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
+  match v with
+  | .lit _ => True
+  | .var name v =>
+      ∃ τ, Δ.types name = some τ ∧
+        BC.Value.WellFormed D Δ.toBC τ ∧
+        CompatType D v τ ∧ v.WeakWellFormed D Δ
+  | .tuple vs => Values.WeakWellFormed D Δ vs
+  | .mutLoan _ _ _ _ τ_f τs =>
+      BC.Value.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_f τ
+  | .mutBorrow _ _ _ τ_p v =>
+      CompatType D v τ_p ∧ v.WeakWellFormed D Δ ∧
+      BC.Value.WellFormed D Δ.toBC τ_p
+  | .deadMutBorrow _ τ_p τ_c none =>
+      BC.Compat D τ_p τ_c ∧
+      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
+  | .deadMutBorrow α τ_p τ_c (some v) =>
+      BC.Compat D τ_p τ_c ∧ CompatType D v (.mutBorrow α τ_p τ_c) ∧
+      v.WeakWellFormed D Δ ∧
+      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
+  | .cyclicMutLoan _ _ _ τ_f τs =>
+      BC.Value.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_f τ
+  | .cyclicMutBorrow _ _ τ_p τ_c v_c =>
+      BC.Compat D τ_p τ_c ∧ CompatType D v_c τ_c ∧
+      v_c.WeakWellFormed D Δ ∧
+      BC.Value.WellFormed D Δ.toBC τ_p ∧ BC.Value.WellFormed D Δ.toBC τ_c
+  | .virtualMutLoan _ _ v τ_f τs =>
+      v.WeakWellFormed D Δ ∧ CompatType D v τ_f ∧
+      BC.Value.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_f τ
+  | .fakeMutLoan _ v => v.WeakWellFormed D Δ
+  | .shrLoan _ _ _ v => v.WeakWellFormed D Δ
+  | .shrBorrow _ _ _ τ₀ _ τ =>
+      BC.Compat D τ₀ τ ∧
+      BC.Value.WellFormed D Δ.toBC τ₀ ∧ BC.Value.WellFormed D Δ.toBC τ
+  | .deadShrBorrow _ τ none => BC.Value.WellFormed D Δ.toBC τ
+  | .deadShrBorrow α τ (some v) =>
+      CompatType D v (.shrBorrow α τ) ∧ v.WeakWellFormed D Δ ∧
+      BC.Value.WellFormed D Δ.toBC τ
+  | .box v => v.WeakWellFormed D Δ
+  | .adt T n? _ αs τs vs =>
+      (∃ T_d, D.HasTypeDecl T T_d ∧
+        αs.length = T_d.lifetimes.length ∧
+        τs.length = T_d.typeVars.length ∧
+        ∃ n, n? = some n ∧ n < T_d.constructors.length ∧
+          ∀ τf, T_d.fieldTypes n αs τs = τf →
+            vs.length = τf.length ∧
+            ∀ k (hk : k < vs.length) (hk' : k < τf.length),
+              CompatType D vs[k] τf[k]) ∧
+      Values.WeakWellFormed D Δ vs ∧
+      BC.Value.WellFormed D Δ.toBC (.adt T αs τs)
+  | .bot none τ => BC.Value.WellFormed D Δ.toBC τ
+  | .bot (some v) τ =>
+      CompatType D v τ ∧ v.WeakWellFormed D Δ ∧
+      BC.Value.WellFormed D Δ.toBC τ
+
+def Values.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (vs : List Value) : Prop :=
+  match vs with
+  | [] => True
+  | v :: vs => v.WeakWellFormed D Δ ∧ Values.WeakWellFormed D Δ vs
+
+end
+
+end BorrowCheck.LLBCA
+
+end

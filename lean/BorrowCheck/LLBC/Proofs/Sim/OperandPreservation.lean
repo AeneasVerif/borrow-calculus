@@ -50,6 +50,12 @@ theorem Declared.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨⟨T_d, hd, hα, rest⟩, hvs, hfold⟩ := hu
   exact ⟨T_d, hd, hα⟩
 
+theorem Declared.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
+    (hw : v.WeakWellFormed D Δ) : Declared D v := by
+  intro P T tag cons αs τs vs hr
+  obtain ⟨⟨T_d, hd, hα, rest⟩, hvs, hfold⟩ := hw.read hr
+  exact ⟨T_d, hd, hα⟩
+
 mutual
 
 theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.Value}
@@ -235,6 +241,25 @@ theorem LayoutTree.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   intro P u hr
   obtain ⟨Α', hu⟩ := hw.read hr
   exact LayoutFacts.of_wf hD hΔ hu
+
+theorem LayoutFacts.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v : Value} (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
+    (hw : v.WeakWellFormed D Δ) : LayoutFacts D Δ v := by
+  obtain ⟨w, he⟩ := ToLLBC.exists D Δ v
+  obtain ⟨τ, hl, hc⟩ := layout_of_related (Declared.of_weak hw) he
+  obtain ⟨τ', hl', hc'⟩ := hw.layout_toLLBC hD hΔ he
+  have ht : τ = τ' := Option.some.inj (hl.symm.trans hl')
+  subst τ'
+  refine ⟨hw.toBC, hc.symm.trans hc', ?_⟩
+  intro ℓ P α₀ τ₀ α τ heq
+  subst v
+  exact ⟨hw.2.1, hw.1⟩
+
+theorem LayoutTree.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v : Value} (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
+    (hw : v.WeakWellFormed D Δ) : LayoutTree D Δ v := by
+  intro P u hr
+  exact LayoutFacts.of_weak hD hΔ (hw.read hr)
 
 theorem LayoutTree.declared {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : LayoutTree D Δ v) : Declared D v := by
@@ -761,6 +786,11 @@ theorem EnvLayout.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {π : Path} {
 theorem EnvLayout.of_simInv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : LLBC.SimInv D Δ Γ Ω) : EnvLayout D Δ Ω := by
   intro π v hr
+  exact LayoutFacts.of_weak h.1.declsWf h.1.tyVarsWf (h.1.read hr)
+
+theorem EnvLayout.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) : EnvLayout D Δ Ω := by
+  intro π v hr
   obtain ⟨Α, hw⟩ := h.toWellFormed.readValue hr
   exact LayoutFacts.of_wf h.declsWf h.tyVarsWf hw
 
@@ -1080,9 +1110,9 @@ structure Context (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) :
   runtime : OperandSafety.Facts D Δ Γ Ω
   mutable : OperandSafety.MutableEnv D Δ Γ Ω
 
-theorem Context.of_simInv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : LLBC.SimInv D Δ Γ Ω) : Context D Δ Γ Ω :=
-  ⟨h.declsWf, EnvLayout.of_simInv h, OperandSafety.facts_of_simInv h, OperandSafety.MutableEnv.of_simInv h⟩
+theorem Context.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    (h : Env.WellFormedAndLive D Δ Γ Ω) : Context D Δ Γ Ω :=
+  ⟨h.declsWf, EnvLayout.of_wf h, OperandSafety.facts_of_wf h, OperandSafety.MutableEnv.of_wf h⟩
 
 theorem Context.lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Context D Δ Γ Ω) (lv : Literal) : Context D Δ Γ (Env.consAnon (.lit lv) Ω) := by
@@ -1130,10 +1160,10 @@ private theorem stackCorr_exists (n : Nat) (σ : Path) :
     congr
     omega
 
-theorem stack_read_pack {vs : List Value} {agg u : Value} {Ω : Env} {σ : Path}
+theorem stack_read_pack_corr {vs : List Value} {agg u : Value} {Ω : Env} {σ : Path}
     (hfields : ∀ i (hi : i < vs.length), Read agg [.field i] vs[i])
     (hr : EnvRead (Env.consAnonList vs.reverse Ω) σ u) :
-    ∃ ρ, EnvRead (Env.consAnon agg Ω) ρ u := by
+    ∃ ρ, TupleStackCorr vs.length ρ σ ∧ EnvRead (Env.consAnon agg Ω) ρ u := by
   obtain ⟨ρ, hc⟩ := stackCorr_exists vs.length σ
   rcases hc with ⟨i, Q, hi, rfl, rfl⟩ | ⟨k, Q, rfl, rfl⟩
   · have hirev : vs.length - 1 - i < vs.reverse.length := by simp only [List.length_reverse]; omega
@@ -1143,11 +1173,19 @@ theorem stack_read_pack {vs : List Value} {agg u : Value} {Ω : Env} {σ : Path}
       congr
       omega
     rw [he] at hrev
-    exact ⟨⟨0, .field i :: Q⟩, consAnon_envRead_zero.mpr ((hfields i hi).append hrev)⟩
+    exact ⟨⟨0, .field i :: Q⟩, Or.inl ⟨i, Q, hi, rfl, rfl⟩,
+      consAnon_envRead_zero.mpr ((hfields i hi).append hrev)⟩
   · have ht : EnvRead Ω ⟨k, Q⟩ u := by
       apply (consAnonList_envRead_shift (held := vs.reverse)).mp
       simpa only [List.length_reverse, Nat.add_comm] using hr
-    exact ⟨⟨k + 1, Q⟩, consAnon_envRead_succ.mpr ht⟩
+    exact ⟨⟨k + 1, Q⟩, Or.inr ⟨k, Q, rfl, rfl⟩, consAnon_envRead_succ.mpr ht⟩
+
+theorem stack_read_pack {vs : List Value} {agg u : Value} {Ω : Env} {σ : Path}
+    (hfields : ∀ i (hi : i < vs.length), Read agg [.field i] vs[i])
+    (hr : EnvRead (Env.consAnonList vs.reverse Ω) σ u) :
+    ∃ ρ, EnvRead (Env.consAnon agg Ω) ρ u := by
+  obtain ⟨ρ, hc, hr'⟩ := stack_read_pack_corr hfields hr
+  exact ⟨ρ, hr'⟩
 
 private theorem mutable_root_read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v : Value} (h : OperandSafety.MutableEnv D Δ Γ Ω)

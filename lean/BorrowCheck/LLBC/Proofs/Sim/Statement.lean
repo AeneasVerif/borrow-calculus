@@ -35,14 +35,16 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
         b_l Ω_e_l ∧
       LLBC.EvalBlock D Ω_e_l n b_l o_b_l ∧ OutcomeToLLBC D Δ o_b o_b_l ∧
       o_b.ExecutionState D Δ := by
-  have hwf := hs.operands.declsWf.2 f f_d hd
+  have hwf := hs.declsWf.2 f f_d hd
   have hcode := Program.call_body_agreement (Δ := Δ) (αs := αs) hwf hτ hst
-  /- Certified false at this frozen helper domain: entry Subtype-Bot can make
-     the callee ExecutionState false, hence this body IH vacuous, while every
-     actual target CallInit body is blocked by a no-CMB free. All argument,
-     HasType, freshness and declaration premises are certified in
-     ReviewA8A9.a13_failure in the prove-provable-sorries report.
-     No admitted lemma is used to construct that counterexample. -/
+  /- Certified auxiliary output-state failure under the actual weak domain:
+     a legal boxed argument move transfers an SL into the callee; entry
+     subtyping removes that SL while its SB remains in the caller. The actual
+     return body executes, but its weak output link fails.
+     WeakCallEntry.all_entry_hypotheses, actual_body, positive_target and
+     a13_failure in the current report check every premise, the arbitrary-
+     related-target IH and a positive actual target CallInit/body/outcome.
+     No public target-simulation failure is claimed by this witness. -/
   sorry
 
 end BorrowCheck.LLBCA.Call

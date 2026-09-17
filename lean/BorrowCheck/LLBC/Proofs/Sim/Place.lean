@@ -284,6 +284,83 @@ theorem Place.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine ⟨π_l, w, hπ_l, .base ?_ hl' ht, hrel'⟩
       simpa only [hEnv.findVarPos] using hf
 
+theorem PlaceEval.map_relation {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {R : Path → Path → Prop}
+    (happend : ∀ {π ρ}, R π ρ → ∀ e : PathElem, R (π ++ [e]) (ρ ++ [e]))
+    (hsl : ∀ {π vis ℓ α v}, EnvRead Ω π (.shrLoan vis ℓ α v) →
+      ∃ ρ, R π ρ ∧ EnvRead Ω' ρ (.shrLoan vis ℓ α v))
+    (hcmb : ∀ {π ℓ α tp tc v}, EnvRead Ω π (.cyclicMutBorrow ℓ α tp tc v) →
+      ∃ ρ, R π ρ ∧ EnvRead Ω' ρ (.cyclicMutBorrow ℓ α tp tc v))
+    {π π' ρ : Path} {v v' : Value} {P : Projs} {k : Capa}
+    (hp : PlaceEval Γ Ω π v P k v' π') (hR : R π ρ) :
+    ∃ ρ', R π' ρ' ∧ PlaceEval Γ Ω' ρ v P k v' ρ' := by
+  induction hp generalizing ρ with
+  | base hP hv =>
+      exact ⟨ρ, hR, .base hP hv⟩
+  | derefBox hv hP hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .deref)
+      exact ⟨ρ', hR', .derefBox hv hP hp'⟩
+  | derefMutBorrow hv hP hk hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .deref)
+      exact ⟨ρ', hR', .derefMutBorrow hv hP hk hp'⟩
+  | derefMutBorrowDerefCapa hv hP hk hl hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .deref)
+      exact ⟨ρ', hR', .derefMutBorrowDerefCapa hv hP hk hl hp'⟩
+  | derefShrBorrow hv hr hP hk hp ih =>
+      obtain ⟨ρ_l, hRl, hl⟩ := hsl hr
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hRl .loan)
+      exact ⟨ρ', hR', .derefShrBorrow hv hl hP hk hp'⟩
+  | enterDeadMutBorrow hv hk hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .bot)
+      exact ⟨ρ', hR', .enterDeadMutBorrow hv hk hp'⟩
+  | enterDeadShrBorrow hv hk hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .bot)
+      exact ⟨ρ', hR', .enterDeadShrBorrow hv hk hp'⟩
+  | enterSharedLoan hv hk hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .loan)
+      exact ⟨ρ', hR', .enterSharedLoan hv hk hp'⟩
+  | enterVirtualMutLoan hv hk hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .loan)
+      exact ⟨ρ', hR', .enterVirtualMutLoan hv hk hp'⟩
+  | enterFakeMutLoan hv hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .loan)
+      exact ⟨ρ', hR', .enterFakeMutLoan hv hp'⟩
+  | cyclicMutLoan hv hr hp ih =>
+      obtain ⟨ρ_b, hRb, hb⟩ := hcmb hr
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hRb .cycle)
+      exact ⟨ρ', hR', .cyclicMutLoan hv hb hp'⟩
+  | enterVirtualBottom hv hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .bot)
+      exact ⟨ρ', hR', .enterVirtualBottom hv hp'⟩
+  | fieldTuple hv hg hP hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR (.field _))
+      exact ⟨ρ', hR', .fieldTuple hv hg hP hp'⟩
+  | fieldAdt hv hg hP hp ih =>
+      obtain ⟨ρ', hR', hp'⟩ := ih (happend hR (.field _))
+      exact ⟨ρ', hR', .fieldAdt hv hg hP hp'⟩
+
+theorem PlaceEval.immut_context {Γ Γ' : BC.LftCtx} {Ω : Env}
+    {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
+    (hp : PlaceEval Γ Ω π v P k v' π') (hk : k = .immut) :
+    PlaceEval Γ' Ω π v P k v' π' := by
+  induction hp with
+  | base hP hv => exact .base hP hv
+  | derefBox hv hP hp ih => exact .derefBox hv hP (ih hk)
+  | derefMutBorrow hv hP hcap hp ih => exact .derefMutBorrow hv hP hcap (ih hk)
+  | derefMutBorrowDerefCapa hv hP hcap hl hp ih =>
+      rw [hk] at hcap
+      cases hcap
+  | derefShrBorrow hv hr hP hcap hp ih => exact .derefShrBorrow hv hr hP (Or.inl hk) (ih hk)
+  | enterDeadMutBorrow hv hcap hp ih => exact .enterDeadMutBorrow hv hcap (ih hk)
+  | enterDeadShrBorrow hv hcap hp ih => exact .enterDeadShrBorrow hv hcap (ih hk)
+  | enterSharedLoan hv hcap hp ih => exact .enterSharedLoan hv hcap (ih hk)
+  | enterVirtualMutLoan hv hcap hp ih => exact .enterVirtualMutLoan hv hcap (ih hk)
+  | enterFakeMutLoan hv hp ih => exact .enterFakeMutLoan hv (ih hk)
+  | cyclicMutLoan hv hr hp ih => exact .cyclicMutLoan hv hr (ih hk)
+  | enterVirtualBottom hv hp ih => exact .enterVirtualBottom hv (ih hk)
+  | fieldTuple hv hg hP hp ih => exact .fieldTuple hv hg hP (ih hk)
+  | fieldAdt hv hg hP hp ih => exact .fieldAdt hv hg hP (ih hk)
+
 end BorrowCheck.LLBCA
 
 end

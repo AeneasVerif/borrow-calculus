@@ -158,7 +158,6 @@ $a in Delta$ when such a $tau$ exists. The BC context $Delta_"BC"$ has the
 domain of this map as its declared-name set and preserves the constraint set.
 The empty type-variable context $emptyset$ has an empty map and no constraints.
 
-
 = Path Access <sec-llbca-path-access>
 
 The $"LLBC"^alpha$ path projections repeat the four BC productions and add three of its own:
@@ -2367,7 +2366,7 @@ can only speak about what BC can see.
     thin #pendablev($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$)$],
 )
 
-The main reorganization rules are:
+Reorganization is closed under reflexivity and transitivity.
 
 The premise $forall (b, v) in Omega', thin #jallvalid($Gamma$, $v$)$ of
 `Reorg-Subtype` states that subtyping must not introduce a dead lifetime.
@@ -2393,8 +2392,8 @@ while preserving binders, frames and loan identifiers.
     ) $,
     $ #nrule(
       name: [Reorg-Trans],
-      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma_1$, $Omega_1$)
-        quad #jreorg($cal(D)$, $Delta$, $Gamma_1$, $Omega_1$, $Gamma'$, $Omega'$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma_1$, $Omega_1$)$,
+      $#jreorg($cal(D)$, $Delta$, $Gamma_1$, $Omega_1$, $Gamma'$, $Omega'$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma'$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -2453,17 +2452,17 @@ while preserving binders, frames and loan identifiers.
   )
 ]
 
-We request that no cycles are left broken at the end of the reorganization phase through
-the premise $#pclosedcycles($Omega_e$)$ of `Reorg-EndLifetimes`.
+The existing `Reorg-EndLifetimes` check also applies at the end of its
+individual-loan-ending subphase.
 
 *Definition ($#box[#raw("closed_cycles")]$):*
 $
-  #pclosedcycles($Omega$) := forall pi_l thin #kw("vis") thin ell thin alpha^? thin tau_f thin tau_s. quad
-    &#jread($Omega$, $pi_l$,
+  & #pclosedcycles($Omega$) := forall pi_l thin #kw("vis") thin ell thin alpha^? thin tau_f thin tau_s. \
+  & quad #jread($Omega$, $pi_l$,
       $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)
     arrow.r.double \
-  &exists pi_b thin beta^? thin tau_p thin tau_c thin v_c. quad
-    #jread($Omega$, $pi_b$, $#avcmb($ell$, $beta^?$, $tau_p$, $tau_c$, $v_c$)$)
+  & quad exists pi_b thin beta^? thin tau_p thin tau_c thin v_c. \
+  & quad #jread($Omega$, $pi_b$, $#avcmb($ell$, $beta^?$, $tau_p$, $tau_c$, $v_c$)$)
     and pi_b pconcat [pcycle] prec.eq pi_l
 $
 

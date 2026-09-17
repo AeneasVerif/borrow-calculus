@@ -51,9 +51,9 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
     out, and `ReorgEnd-CyclicMutableBorrow` then dissolves the pair. Between
     those two moments the property fails.
 
-    This single predicate plays both roles: it is the phase-exit condition of
-    `Reorg-EndLifetimes` — no cycle may be left broken when the phase ends — and
-    it is the corresponding conjunct of the simulation invariant. -/
+    This is the simulation-invariant conjunct and the exit condition of the
+    individual-loan-ending subphase in `Reorg-EndLifetimes`. Ordinary
+    reorganization preserves it from an invariant input. -/
 @[typst "pclosedcycles" [true] false]
 def Env.ClosedCycles (Ω : Env) : Prop :=
   ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}

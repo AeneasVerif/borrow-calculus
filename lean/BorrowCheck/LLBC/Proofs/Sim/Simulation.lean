@@ -85,12 +85,15 @@ theorem EvalStmt.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
       Call.initialized_body hd hα hτ hwargs hm hi hsl hst hz hops hinputs hf hΓ
         hsub hframe ih hstate hEnv
     obtain ⟨Ω_b_l, rfl, hEnv_b⟩ := hbody_rel.state_inv
-    /- Certified failure of the auxiliary output ExecutionState: output
-       subtyping retains a CML in a dead borrow, which is source-Moveable
-       but fails MutableEnv after storage. A14Full.contextual_failure in
-       the prove-provable-sorries report supplies every ambient premise,
-       the arbitrary-target body IH and actual target body. The full target
-       call and OutcomeToLLBC hold; only the auxiliary state conjunct fails. -/
+    /- Certified current auxiliary output-state failure: a real body moves
+       Box(SL none) into outVar and returns with a genuinely weak state.
+       Output subtyping removes the SL; move/pop/store leave its caller SB
+       unlinked. Pop retains callee values anonymously and does not itself
+       remove the SL. WeakCallReturn.all_return_hypotheses, provided_body,
+       source_call, positive_target and a14_failure in the current report
+       certify the non-vacuous arbitrary-target body IH and the complete
+       source/target chains. The target removes the SL legally before return;
+       the public related target outcome exists, only the final weak state fails. -/
     sorry
   case callBodyStop =>
     intros

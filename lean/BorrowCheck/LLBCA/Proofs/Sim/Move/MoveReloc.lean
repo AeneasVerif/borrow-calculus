@@ -1045,7 +1045,7 @@ theorem Eread_underPi_bot {Ω : Env} {v w0 w' r : Value}
       subst mid
       exact (read_bot_eq hrest).2
 
-private theorem reloc_read_inj {Ω : Env} {v w0 w' r₀ r₁ : Value}
+theorem reloc_read_inj {Ω : Env} {v w0 w' r₀ r₁ : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
     {source target₀ target₁ : Path}
     (hlook : Ω.lookup i = some w0)
@@ -1139,7 +1139,7 @@ theorem reloc_out_simple {Ω Ω' : Env} {v w witness : Value}
       (consAnon_envRead_succ).mpr
         ((EnvWrite.read_disjoint hwrite hdisjoint).mpr hread)⟩
 
-private theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
+theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
     {v w : Value} {i : Nat} {Pi : PathElems} {τ_v : BC.Value}
     (hlook : Ω.lookup i = some w)
     (hreadV : MutRead w Pi v)
@@ -1384,7 +1384,7 @@ private theorem mutBorrowId_notBot {r : Value} {ℓ : LoanId}
 
 /-- Pull a loan read in the relocated environment back to the source
     environment. -/
-private theorem reloc_in_loan {Ω : Env} {v w0 w' r : Value}
+theorem reloc_in_loan {Ω : Env} {v w0 w' r : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {π : Path} {ℓ : LoanId}
     (hlook : Ω.lookup i = some w0)
     (hreadV : MutRead w0 Pi v)
@@ -1398,7 +1398,7 @@ private theorem reloc_in_loan {Ω : Env} {v w0 w' r : Value}
     back to the source environment. The ordinary case may have to change the
     borrow's current value (the moved-out region may sit inside it), which is why
     only the identifier is preserved. -/
-private theorem reloc_in_borrow {Ω : Env} {v w0 w' r : Value}
+theorem reloc_in_borrow {Ω : Env} {v w0 w' r : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {π : Path} {ℓ : LoanId}
     (hlook : Ω.lookup i = some w0)
     (hreadV : MutRead w0 Pi v)

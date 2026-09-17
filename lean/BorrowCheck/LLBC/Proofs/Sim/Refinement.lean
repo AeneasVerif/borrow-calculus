@@ -578,8 +578,7 @@ theorem State.of_simInv {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : 
     (h : LLBC.SimInv D Δ Γ Ω) : State D Δ Ω := by
   refine ⟨ReorgMemory.of_simInv h, ?_⟩
   intro π v hr
-  obtain ⟨Α, hw⟩ := h.toWellFormed.readValue hr
-  exact hw.cyclicBaseShape
+  exact (h.1.read hr).cyclicBaseShape
 
 theorem State.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
     {π : Path} {old new : Value} (h : State D Δ Ω)

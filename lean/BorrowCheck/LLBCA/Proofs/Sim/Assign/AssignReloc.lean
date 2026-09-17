@@ -16,7 +16,7 @@ def HeadSwapCorr (source target : Path) : Prop :=
   (∃ i Q, source = ⟨i + 2, Q⟩ ∧
     target = ⟨i + 2, Q⟩)
 
-private theorem HeadSwapCorr.symm {source target : Path}
+theorem HeadSwapCorr.symm {source target : Path}
     (h : HeadSwapCorr source target) :
     HeadSwapCorr target source := by
   rcases h with ⟨Q, rfl, rfl⟩ |
@@ -25,7 +25,7 @@ private theorem HeadSwapCorr.symm {source target : Path}
   · exact Or.inl ⟨Q, rfl, rfl⟩
   · exact Or.inr (Or.inr ⟨i, Q, rfl, rfl⟩)
 
-private theorem HeadSwapCorr.append {source target : Path}
+theorem HeadSwapCorr.append {source target : Path}
     (h : HeadSwapCorr source target) (e : PathElem) :
     HeadSwapCorr (source ++ [e]) (target ++ [e]) := by
   rcases h with ⟨Q, rfl, rfl⟩ |
@@ -55,13 +55,13 @@ private theorem headSwapCorr_disjoint
       hdisjoint.2
         (headSwapCorr_prefix h₁.symm h₀.symm h)⟩
 
-private theorem headSwapCorr_inj {source target₀ target₁ : Path}
+theorem headSwapCorr_inj {source target₀ target₁ : Path}
     (h₀ : HeadSwapCorr source target₀)
     (h₁ : HeadSwapCorr source target₁) :
     target₀ = target₁ := by
   grind [HeadSwapCorr]
 
-private theorem envRead_swap_heads {a b r : Value} {Ω : Env}
+theorem envRead_swap_heads {a b r : Value} {Ω : Env}
     {source : Path}
     (hread :
       EnvRead (Env.consAnon a (Env.consAnon b Ω))
@@ -437,7 +437,7 @@ theorem Env.AnonDroppable.pushAnon {Δ : TyVarCtx}
     exact hv
   · exact hdrop htail hAnon
 
-private theorem Relocated.source_inj {i : Nat} {Pi : PathElems}
+theorem Relocated.source_inj {i : Nat} {Pi : PathElems}
     {σ σ' ρ : Path}
     (h : Relocated i Pi σ ρ) (h' : Relocated i Pi σ' ρ) :
     σ = σ' := by
@@ -825,7 +825,7 @@ theorem MutRead.write_new {w old new out : Value}
             simp [hi]) hP (ih hw₂)
       | _ => simp_all
 
-private theorem MutRead.write_self {w old : Value} {P : PathElems}
+theorem MutRead.write_self {w old : Value} {P : PathElems}
     (hread : MutRead w P old) :
     Write w P old w := by
   induction hread with
@@ -891,7 +891,7 @@ private theorem list_forall_restore {P : Value → Prop}
           · exact hall _ (Or.inl rfl)
           · exact ih hget (fun r hr => hall r (Or.inr hr)) q hq
 
-private theorem update_forall_restore {P : Value → Prop}
+theorem update_forall_restore {P : Value → Prop}
     {Ω : Env} {i : Nat} {b : Binder} {w w' : Value}
     (hget : Ω.bindings[i]? = some (b, w))
     (hall : ∀ q ∈ (Ω.update i w').bindings, P q.2)
@@ -900,7 +900,7 @@ private theorem update_forall_restore {P : Value → Prop}
   rw [Env.bindings_update Ω i w' hget] at hall
   exact list_forall_restore hget hall hw
 
-private theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
+theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
     {v w w' : Value} {i : Nat} {Pi : PathElems}
     {τ_v : BC.Value}
     (hlook : Ω.lookup i = some w)
@@ -1003,7 +1003,7 @@ private theorem loanId_notDescendable' {r : Value} {ℓ : LoanId}
     (∀ T n? cons αs τs vs, r ≠ .adt T n? cons αs τs vs) := by
   cases r <;> simp_all [Value.loanId]
 
-private theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
+theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}
     {ℓ : LoanId}
     (hlook : Ω.lookup i = some w)
@@ -1018,7 +1018,7 @@ private theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
 /-- Push a mutable-borrow read (ordinary or cyclic) forward into the relocated
     environment. An ordinary borrow may have to change its current value — the
     moved-out region may sit inside it — so only the identifier is preserved. -/
-private theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
+theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}
     {ℓ : LoanId}
     (hlook : Ω.lookup i = some w)
