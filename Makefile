@@ -1,5 +1,5 @@
 .PHONY: main lean-doc check-doc lint lint-fix check
-main: BC.pdf BC-rules.pdf LLBC.pdf LLBCA.pdf
+main: BC.pdf BC-rules.pdf LLBC.pdf LLBCA.pdf PL.pdf
 
 %.pdf:
 	typst compile doc/$*.typ

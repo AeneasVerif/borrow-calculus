@@ -576,7 +576,7 @@ results in anonymous bindings.
     $ #nrule(
       name: [Op-Literal],
       $$,
-      $#jveval($Omega$, $l i t$, $v_(l i t)$, $Omega$)$,
+      $#jveval($Omega$, $v_(l i t)$, $v_(l i t)$, $Omega$)$,
     ) $,
     $ #nrule(
       name: [Op-Tuple],

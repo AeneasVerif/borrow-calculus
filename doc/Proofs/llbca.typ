@@ -1835,7 +1835,7 @@ takes the environment $Omega$ as an argument.
     $ #nrule(
       name: [Op-Literal],
       $$,
-      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $l i t$, $v_(l i t)$, $Omega$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $v_(l i t)$, $v_(l i t)$, $Omega$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
