@@ -378,7 +378,7 @@ $
 == Function calls and frame allocation
 
 #figure(
-  grid(columns: 1, row-gutter: 1.2em,
+  grid(columns: 2, row-gutter: 1.2em,
     $ #nrule(name: [AllocFrame-Empty],
       $$,
       $#allocframe($(H, Omega)$, $[]$, $(H, #eframe :: Omega)$)$) $,
@@ -394,10 +394,11 @@ $
       $#pop($(H, #eframe :: Omega)$, $(H, Omega)$)$) $,
     $ #nrule(name: [PopFrame-Binding],
       $#pop($(H, Omega)$, $(H', Omega')$)$,
+      $H'' = H' [#kw("bid") := #kw("freed")]$,
       $#pop($(H, (x |-> #kw("bid")) :: Omega)$,
-        $(H' [#kw("bid") := #kw("freed")], Omega')$)$) $,
+        $(H'', Omega')$)$) $,
   ),
-  caption: [PL variable-block allocation and deallocation],
+  caption: [Stack allocation and deallocation],
 )
 
 #figure(
@@ -444,5 +445,5 @@ $
       $#stmt($S$, $n + 1$,
         $#ecall($p$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$)$, $o$)$) $,
   ),
-  caption: [PL call initialization and evaluation of the common BC syntax],
+  caption: [Function calls],
 )
