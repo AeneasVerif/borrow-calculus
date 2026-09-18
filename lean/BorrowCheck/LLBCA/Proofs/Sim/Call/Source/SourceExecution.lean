@@ -149,10 +149,12 @@ private theorem source_statement_step
       have hacc' := envAccess_subst (ht.morph Ξ hsig) hacc
       simp only [substCapa, BC.Value.subst] at hacc'
       rw [← hb] at hacc'
+      obtain ⟨cons, αs₀, τs₀, vs, π_v, hplace⟩ :=
+        matchPlace_cons hinv hinv.borrowDepAcyclic hacc'
       obtain ⟨out, heval, hresult⟩ :=
         source_block_step hD hcall hLower ht hty hf₀ hcs₀ hsig hw
           hinv hb hv hsaved hbody
-      refine ⟨out, .matchCons (l := l) rfl hacc' ?_ heval, hresult.mono hsubset⟩
+      refine ⟨out, .matchCons (l := l) rfl hplace ?_ heval, hresult.mono hsubset⟩
       rw [substCtorBranches_eq_map, List.getElem?_map, hget]
       rfl
   | @matchAdt Ξ Ω_s s Out p π T αs τs T_d branches Ωs outs

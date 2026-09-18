@@ -3370,7 +3370,7 @@
     ) $,
     $ #nrule(
       name: [Eval-Match-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $#tobc($Omega$)$, $p$, $#kimmut$, $#tcons($T$, $n$, $alpha s$, $tau s$, $upsilon s$)$, $π$)$, $"branches"_(l) = (n, b_(l)) quad #jevalblockfuel($D$, $Delta$, $Gamma$, $Omega$, $m$, $b_(l)$, $o$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$, $#avadt($T$, $n$, $"cons"$, $alpha s$, $tau s$, $"vs"$)$, $π$)$, $"branches"_(l) = (n, b_(l)) quad #jevalblockfuel($D$, $Delta$, $Gamma$, $Omega$, $m$, $b_(l)$, $o$)$),
       $#jevalstmtfuel($D$, $Delta$, $Gamma$, $Omega$, $m$, $#ematch($p$, $"branches"$)$, $o$)$,
     ) $,
   )

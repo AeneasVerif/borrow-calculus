@@ -212,13 +212,13 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ br ∈ branches, br.1 ≠ lv) →
       EvalBlock D Δ Γ Ω' n b_other o →
       EvalStmt D Δ Γ Ω n s o
-  /-- Eval-Match-Cons: a constructor view selects its branch without updating
-      either the concrete value or the stored view. -/
+  /-- Eval-Match-Cons: a concrete ADT selects its branch by its constructor index,
+      independently of its stored view's constructor flag. -/
   | matchCons : ∀ {Γ : LftCtx} {Ω : Env} {m : Nat} {s : Statement}
-      {o : Outcome} {p T n αs τs υs π b_l} {l : Nat}
+      {o : Outcome} {p T n cons αs τs vs π b_l} {l : Nat}
       {branches : List (Nat × Block)},
       s = .match p branches →
-      BC.EnvAccess Γ Ω.toBC p .immut (.cons T n αs τs υs) π →
+      Place Γ Ω p .immut (.adt T n cons αs τs vs) π →
       branches[l]? = some (n, b_l) →
       EvalBlock D Δ Γ Ω m b_l o →
       EvalStmt D Δ Γ Ω m s o

@@ -2980,8 +2980,9 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Eval-Match-Cons],
-      $#jplaceg($Gamma$, $#tobc($Omega$)$, $p$, $#kimmut$,
-        tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$), $pi$)
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
+        avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)$,
+          $#ov($tau$)$, $#ov($v$)$), $pi$)
         quad n_l = n$,
       $#jevalblockfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $m$, $b_l$, $o$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $m$,

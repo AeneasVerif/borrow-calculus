@@ -311,10 +311,12 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           hsim.mono (hfbsub b_other rfl)⟩
   | @matchCons _ _ _ _ p π T c αs τs υs branches b_l l Out_l
       hs' hacc hget hblock hsubset =>
+      obtain ⟨cons, αs₀, τs₀, vs, π_v, hplace⟩ :=
+        matchPlace_cons hinv hinv.borrowDepAcyclic hacc
       obtain ⟨out, heval, hsim⟩ :=
         block_sim (Δ := Δ) (Γ := Γ) (n := n) (Ω := Ω) (b := b_l)
           hD hbchk hinv Out_l hblock
-      exact ⟨out, .matchCons hs' hacc hget heval, hsim.mono hsubset⟩
+      exact ⟨out, .matchCons hs' hplace hget heval, hsim.mono hsubset⟩
   | @matchAdt _ _ _ _ p π T αs τs T_d branches Ωs outs
       hs' hacc hT hbound hcover hwrite hblocks hsubset =>
       /- Exact folded access selects the concrete constructor; coverage gives

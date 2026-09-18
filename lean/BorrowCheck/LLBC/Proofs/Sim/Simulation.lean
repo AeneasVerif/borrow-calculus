@@ -54,13 +54,7 @@ theorem EvalStmt.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
   case matchCons =>
     intros
     rename_i hs hp hb hbody ih
-    /- TODO(match-constructor-realization): Eval-Match-Cons selects a constructor
-       through Ω.toBC, not a concrete LLBCα place. The weak invariant permits a dangling SB whose
-       stored view is that constructor. BC can then access *p, but LLBC's
-       PlaceProj-Deref-SharedBorrow requires the missing loan. The missing
-       obligation is realization of this BC access by a concrete LLBC place;
-       neither the rule nor the simulation invariant supplies it. -/
-    sorry
+    exact StatementCases.matchCons_case hs hp hb ih
   case matchAdt =>
     intros
     rename_i hs ha hp hd hb hshared hw hr hto hbody ih
