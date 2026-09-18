@@ -176,7 +176,7 @@ We give the rules for statement evaluation below.
       $forall i, thin #jlftlive($Gamma$, $alpha_i$)
         quad forall j, thin #jallvalid($Gamma$, $tau_j$)$,
       $forall j, thin #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
-      $forall j, thin #pendable($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_j$)$,
+      $forall j, thin #pendable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$,
       $forall (alpha <= beta) in #dfield($f_d$, "lifetimeConstraints"), thin
         #jlftle($Gamma$, tsubst($sigma$, $alpha$), tsubst($sigma$, $beta$))$,
       $forall j, thin #dat($f_d$, "move", $j$) arrow.r.double

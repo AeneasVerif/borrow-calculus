@@ -47,20 +47,15 @@ private theorem Value.EndTransform.box_sharedView {Δ : TyVarCtx}
       CompatType D (Value.box source) σ →
       CompatType D (Value.box target) σ := by
     intro σ hsourceCompat
-    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
-    have hc' : BC.Compat D (Value.box source).toBC σ := by
-      rw [hto.toBC_eq]
-      exact hc
-    exact ⟨_, ToBC.total (v := _) (by have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'), by
-      have hsub :
-          BC.Subtype D Δ.toBC Γ' Α (Value.box target).toBC
-            (Value.box source).toBC := by
+    have hsub :
+        BC.Subtype D Δ.toBC Γ' Α (Value.box target).toBC
+          (Value.box source).toBC := by
+      simpa only [Value.toBC] using
+        BC.Subtype.box rfl rfl (h.subtypeBack.mono hΓΓ')
+    exact BC.Compat.trans
+      (hsub.toCompat hD (by
         simpa only [Value.toBC] using
-          BC.Subtype.box rfl rfl (h.subtypeBack.mono hΓΓ')
-      exact BC.Compat.trans
-        (hsub.toCompat hD (by
-          simpa only [Value.toBC] using
-            BC.Value.WellFormed.box_iff.mpr h.targetWf.toBC)) hc'⟩
+          BC.Value.WellFormed.box_iff.mpr h.targetWf.toBC)) hsourceCompat
   cases hview with
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
@@ -312,13 +307,7 @@ private theorem Value.EndTransform.deadShrBorrow_sharedView {Δ : TyVarCtx}
       CompatType D
         (Value.deadShrBorrow α τ_b (some target)) σ := by
     intro σ hsourceCompat
-    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
-    have hc' :
-        BC.Compat D
-          (Value.deadShrBorrow α τ_b (some source)).toBC σ := by
-      rw [hto.toBC_eq]
-      exact hc
-    exact ⟨_, ToBC.total (v := _) (by trivial), by simpa [Value.toBC] using hc'⟩
+    simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
@@ -596,23 +585,16 @@ private theorem Value.EndTransform.fakeMutLoan_sharedView {Δ : TyVarCtx}
       CompatType D (Value.fakeMutLoan α source) σ →
       CompatType D (Value.fakeMutLoan α target) σ := by
     intro σ hsourceCompat
-    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
-    have hc' :
-        BC.Compat D (Value.fakeMutLoan α source).toBC σ := by
-      rw [hto.toBC_eq]
-      exact hc
     have hsub :
         BC.Subtype D Δ.toBC Γ' Α (Value.fakeMutLoan α target).toBC
           (Value.fakeMutLoan α source).toBC := by
       simpa only [Value.toBC] using
         BC.Subtype.mutLoan rfl rfl (.refl rfl)
           (h.subtypeBack.mono hΓΓ')
-    exact ⟨_, ToBC.total (v := _) (by
-        have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'),
-      BC.Compat.trans
-        (hsub.toCompat hD (by
-          simpa only [Value.toBC] using
-            BC.Value.WellFormed.mutLoan_iff.mpr h.targetWf.toBC)) hc'⟩
+    exact BC.Compat.trans
+      (hsub.toCompat hD (by
+        simpa only [Value.toBC] using
+          BC.Value.WellFormed.mutLoan_iff.mpr h.targetWf.toBC)) hsourceCompat
   cases hview with
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
@@ -872,13 +854,7 @@ private theorem Value.EndTransform.virtualMutLoan_sharedView {Δ : TyVarCtx}
       CompatType D
         (Value.virtualMutLoan α₀ α target τ_f τs) σ := by
     intro σ hsourceCompat
-    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
-    have hc' :
-        BC.Compat D
-          (Value.virtualMutLoan α₀ α source τ_f τs).toBC σ := by
-      rw [hto.toBC_eq]
-      exact hc
-    exact ⟨_, ToBC.total (v := _) (by trivial), by simpa [Value.toBC] using hc'⟩
+    simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
@@ -1128,12 +1104,7 @@ private theorem Value.EndTransform.bot_sharedView {Δ : TyVarCtx}
       CompatType D (Value.bot (some source) τ_b) σ →
       CompatType D (Value.bot (some target) τ_b) σ := by
     intro σ hsourceCompat
-    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
-    have hc' :
-        BC.Compat D (Value.bot (some source) τ_b).toBC σ := by
-      rw [hto.toBC_eq]
-      exact hc
-    exact ⟨_, ToBC.total (v := _) (by trivial), by simpa [Value.toBC] using hc'⟩
+    simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
   | cyclicMutBorrow hv hτ hle hp hc => cases hv
   | cyclicMutLoan hv hmem hshared => cases hv
@@ -1537,14 +1508,7 @@ private theorem Value.EndTransform.cyclicMutBorrow_sharedView {Δ : TyVarCtx}
       CompatType D
         (Value.cyclicMutBorrow ℓ β τ_p τ_c target) σ := by
     intro σ hsourceCompat
-    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
-    have hc' :
-        BC.Compat D
-          (Value.cyclicMutBorrow ℓ β τ_p τ_c source).toBC σ := by
-      rw [hto.toBC_eq]
-      exact hc
-    exact ⟨_, ToBC.total (v := _) trivial, by
-      simpa [Value.toBC] using hc'⟩
+    simpa only [CompatType, Value.toBC] using hsourceCompat
   cases hview with
   | cyclicMutBorrow hv hτ hle hp hc =>
       injection hv

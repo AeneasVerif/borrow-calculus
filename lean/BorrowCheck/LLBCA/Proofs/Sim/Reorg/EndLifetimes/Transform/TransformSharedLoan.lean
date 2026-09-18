@@ -43,11 +43,6 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
       CompatType D (Value.shrLoan vis ℓ α source) σ →
       CompatType D (Value.shrLoan vis ℓ α target) σ := by
     intro σ hsourceCompat
-    obtain ⟨σ_v, hto, hc⟩ := hsourceCompat
-    have hc' :
-        BC.Compat D (Value.shrLoan vis ℓ α source).toBC σ := by
-      rw [hto.toBC_eq]
-      exact hc
     have hsub :
         BC.Subtype D Δ.toBC Γ' Α
           (Value.shrLoan vis ℓ α target).toBC
@@ -60,17 +55,14 @@ private theorem Value.EndTransform.shrLoan_sharedView {Δ : TyVarCtx}
             BC.Subtype.shrLoan rfl rfl (.refl rfl)
               ((h.subtypeBack.mono hΓΓ').mono_alpha
                 (Finset.subset_insert α Α))
-    exact ⟨_,
-      ToBC.total (v := _)
-        (by have h' := Value.WellFormed.consIndexed _ h.targetWf; exact h'),
-      BC.Compat.trans
+    exact BC.Compat.trans
         (hsub.toCompat hD (by
           cases vis with
           | false => simpa only [Value.toBC] using h.targetWf.toBC
           | true =>
               simpa only [Value.toBC] using
                 BC.Value.WellFormed.shrLoan_iff.mpr h.targetWf.toBC))
-        hc'⟩
+        hsourceCompat
   cases hview with
   | var hv hτ hcontains => cases hv
   | shrLoan hv hτ hinner =>

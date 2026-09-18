@@ -16,10 +16,7 @@ theorem CyclicRepr.hasType_lower
     (hw : w.WellFormed D Δ Γ Α allow)
     (ht : HasType D Δ Γ' Α v τ) :
     HasType D Δ Γ' Α w τ := by
-  obtain ⟨σ, hto, hs⟩ := ht
-  rw [← hto.toBC_eq] at hs
-  exact ⟨w.toBC, ToBC.total (Value.WellFormed.consIndexed _ hw),
-    ((h.toBC_subtype hb hv hw).mono hΓ).trans hs⟩
+  exact BC.Subtype.trans ((h.toBC_subtype hb hv hw).mono hΓ) ht
 
 theorem CyclicRepr.forgettable_lower
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -30,7 +27,7 @@ theorem CyclicRepr.forgettable_lower
     (hw : w.WellFormed D Δ Γ Α allow)
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w := by
-  exact Forgettable.of_toBC hD hw (ToBC.total (Value.WellFormed.consIndexed _ hw))
+  exact Forgettable.of_toBC hD hw rfl
     (BC.Forgettable.of_subtype hD hw.toBC (h.toBC_subtype hb hv hw) hf.toBC)
 
 mutual
@@ -127,15 +124,14 @@ theorem Value.cyclicSnapshot_frozen_forgettable
         (hb.subread
           (Read.fieldTuple rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl)))
         (Values.Frozen.get hfr i hi₀) (hf i hi₀)
-  | @mutBorrow Α_f inside v c ℓ β₀ β τ_p τ_c heq hto hs hf =>
+  | @mutBorrow Α_f inside v c ℓ β₀ β τ_p heq hs hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
       have hbc := hb.subread (Read.derefMutBorrow rfl rfl (.base rfl rfl))
       have hrel := c.cyclicSnapshot_repr hidden hD hv.2.2.1 hbc
       have hdec := hrel.toBC_subtype
         (c.cyclicSnapshot_ordinaryBases hidden hbc) hv.2.2.1 hw.2.2.1
-      rw [← hto.toBC_eq] at hs
-      exact .mutBorrow rfl (ToBC.total (Value.WellFormed.consIndexed _ hw.2.2.1))
+      exact .mutBorrow rfl
         ((hdec.mono (BC.Ctx.Le.kill_self Γ β)).trans hs)
         (Value.cyclicSnapshot_frozen_forgettable hidden hD
           hv.2.2.1 hw.2.2.1 hbc hfr.2.2.2 hf)
@@ -177,10 +173,10 @@ theorem Value.cyclicSnapshot_frozen_forgettable
       rw [Value.cyclicSnapshot] at hw ⊢
       exact .box rfl (Value.cyclicSnapshot_frozen_forgettable hidden hD hv hw
         (hb.subread (Read.derefBox rfl rfl (.base rfl rfl))) hfr hf)
-  | @adt Α_f inside v T T_d n m cons αs τs vs heq hT hα hτ hn hc hlen hfold hf =>
+  | @adt Α_f inside v T T_d n cons αs τs vs heq hT hα hτ hc hlen hfold hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
-      refine .adt rfl hT hα hτ hn hc
+      refine .adt rfl hT hα hτ hc
         (by simpa only [Values.cyclicSnapshot_length] using hlen) ?_ ?_
       · intro hfalse
         exact hfold (Bool.or_eq_false_iff.mp hfalse).1
@@ -335,8 +331,8 @@ theorem Value.cyclicSnapshot_wellFormed
         exact cs[i].cyclicSnapshot_wellFormed hidden hD (Values.WellFormed.get hcs i hi)
           (hb.subread
             (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-      obtain ⟨T_d, hT, hα, hτ, c, hn, hc, hfields⟩ := hdecl
-      refine ⟨⟨T_d, hT, hα, hτ, c, hn, hc, ?_⟩,
+      obtain ⟨T_d, hT, hα, hτ, hc, hfields⟩ := hdecl
+      refine ⟨⟨T_d, hT, hα, hτ, hc, ?_⟩,
         Values.snapshot_wellFormed cs hnew, hhead⟩
       intro τf heq
       obtain ⟨hlen, hcomp, htyped⟩ := hfields τf heq

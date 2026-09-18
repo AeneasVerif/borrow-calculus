@@ -195,8 +195,7 @@ def Value.fmt : Value → String
     let inner := v.fmt
     s!"Box {if v.isAtom then inner else s!"({inner})"}"
   | .adt T n τs vs =>
-    let ctor := match n with | none => "none" | some n => s!"some({n})"
-    s!"Adt {T} {ctor} ({String.intercalate ", " (τs.map BC.Value.fmt)}) \
+    s!"Adt {T} {n} ({String.intercalate ", " (τs.map BC.Value.fmt)}) \
       ({String.intercalate ", " (vs.map Value.fmt)})"
   | .bot τ => s!"⊥({τ})"
 
@@ -336,14 +335,14 @@ info: CMB ℓ₀ (&∅ mut (u32 | u32)) 7u32
   (.mutBorrow none (.lit .u32) (.lit .u32)) (.lit (.u32 7))
 
 /--
-info: Adt T some(0) (u32) (7u32)
+info: Adt T 0 (u32) (7u32)
 -/
-#guard_msgs in #eval Value.adt "T" (some 0) [.lit .u32] [.lit (.u32 7)]
+#guard_msgs in #eval Value.adt "T" 0 [.lit .u32] [.lit (.u32 7)]
 
 /--
-info: Adt Empty none () ()
+info: Adt Empty 0 () ()
 -/
-#guard_msgs in #eval Value.adt "Empty" none [] []
+#guard_msgs in #eval Value.adt "Empty" 0 [] []
 
 private def testEnv : Env := ⟨[
   .binding (.named "x") (.lit (.u32 0)),

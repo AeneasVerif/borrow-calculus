@@ -17,7 +17,7 @@ def TyVarCtx.empty : TyVarCtx := ⟨fun _ => none, ∅⟩
 def TyVarCtx.Contains (Δ : TyVarCtx) (name : String) : Prop :=
   ∃ τ, Δ.types name = some τ
 
-@[typst "tyvartobc" [true] false]
+@[typst "tobc" [false] false]
 def TyVarCtx.toBC (Δ : TyVarCtx) : BC.TyVarCtx :=
   { names := { name | Δ.Contains name }
     constraints := Δ.constraints }

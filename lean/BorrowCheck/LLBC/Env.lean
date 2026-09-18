@@ -46,7 +46,7 @@ inductive Value where
   | shrLoan : LoanId → Value → Value
   | shrBorrow : LoanId → Projs → BC.Value → Value
   | box : Value → Value
-  | adt : String → Option Nat → List BC.Value → List Value → Value
+  | adt : String → Nat → List BC.Value → List Value → Value
   | bot : BC.Value → Value
   deriving Inhabited
 

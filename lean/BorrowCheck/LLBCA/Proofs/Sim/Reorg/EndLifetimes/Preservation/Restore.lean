@@ -269,7 +269,7 @@ def RestoredSequenceAt
   ∃ value : Value,
     subtypedValSequence D Δ Γ Α Ω.loanSet source
       (τ_f :: τs) value ∧
-    ToBC value (latestFuture τ_f τs) ∧
+    value.toBC = latestFuture τ_f τs ∧
     value.WellFormed D Δ Γ Α true ∧
     value.AllValidLifetimes Γ' ∧
     (∀ Alpha : Finset Lifetime,
@@ -379,12 +379,13 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
     EnvRead.mutLoan_disjoint_or_inside hloan hborrow
   have hfixed : α_l₀ = α₀ := hrel.1
   subst α_l₀
-  obtain ⟨τ_c, hto_c, hcurrent⟩ := hfuture hloan
+  have hcurrent : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ v_c.toBC τ_f :=
+    hfuture hloan
   have hwfLoan :=
     Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
   have hseq :
       subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l)
-        τ_c (τ_f :: τs) :=
+        v_c.toBC (τ_f :: τs) :=
     ⟨hcurrent.of_empty_alpha, hwfLoan.2.2.1⟩
   obtain ⟨Α_b, hwfBorrow⟩ :=
     hinv.wellFormed.wellFormed_read hborrow
@@ -404,7 +405,7 @@ theorem Env.ReorgInvariant.restore_mutBorrow_at {Δ : TyVarCtx}
       hinv.wellFormed.declsWf
       (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
       Finset.Subset.rfl hroot.loanSet_subset
-      hvalueWf hto_c
+      hvalueWf rfl
       hvalueValid
       (by
         intro t ht
@@ -453,11 +454,11 @@ private theorem Env.ReorgInvariant.restore_virtualMutLoan_at_of_kill_eq {Δ : Ty
       (Ω.alphaAt π) v τ_f τs := by
   have hwf :=
     Env.wellFormed_read_at hinv.wellFormed.bindingsWf hread
-  obtain ⟨τ_v, hto_v, hsub_v⟩ := hwf.2.2.1
+  have hsub_v := hwf.2.2.1
   rw [hkill] at hsub_v
   have hseq :
       subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt π)
-        τ_v (τ_f :: τs) :=
+        v.toBC (τ_f :: τs) :=
     ⟨hsub_v, hwf.2.2.2.1⟩
   have hvalid :=
     hinv.allValid.read hread
@@ -470,7 +471,7 @@ private theorem Env.ReorgInvariant.restore_virtualMutLoan_at_of_kill_eq {Δ : Ty
       hinv.wellFormed.declsWf
       (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
       Finset.Subset.rfl hroot.loanSet_subset
-      hwf.1 hto_v
+      hwf.1 rfl
       hvalid.2.2.1
       (by
         intro t ht

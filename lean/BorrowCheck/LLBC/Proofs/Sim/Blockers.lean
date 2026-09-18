@@ -19,8 +19,8 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
   cases h with
   | op hrv hop =>
       exact (hop.weak_preserves hs).1.1
-  | mutBorrow hrv hp ht hc hvalid hβ hα hfresh hw hv =>
-      exact ((EvalRv.mutBorrow rfl hp ht hc hvalid hβ hα hfresh hw hv).mutBorrow_weak_preserves hs).1
+  | mutBorrow hrv hp hc hvalid hβ hα hfresh hw hv =>
+      exact ((EvalRv.mutBorrow rfl hp hc hvalid hβ hα hfresh hw hv).mutBorrow_weak_preserves hs).1
   | shrBorrowFresh hrv hp hβ hα hview hvalid hfresh hw hv =>
       subst hv
       have hva := hs.1.read hp.read_at_output
@@ -28,14 +28,14 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hτ := (BC.Compat.wellFormed_iff hs.1.declsWf hc).mp hva.toBC
       have hs' := FreshShared.weak_insert hs.1 hp.read_at_output hw hfresh
       exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩ hw.readback (.base rfl rfl)
-        ⟨_, hva.toBC_judgement, hc⟩
+        hc
   | shrBorrowBorrow hrv hp hr hβ hα hproj hview hvalid hv =>
       subst hv
       have hva := hs.1.read (hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl))))
       have hc := hview.toBC_compat_weak hs.1.declsWf hva
       have hτ := (BC.Compat.wellFormed_iff hs.1.declsWf hc).mp hva.toBC
       exact hs.1.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩ hr hproj.deref_to_immut
-        ⟨_, hva.toBC_judgement, hc⟩
+        hc
   | shrBorrowLoan hrv hp hβ hα hproj hview hvalid hv =>
       subst hv
       have hr := hp.read_at_output
@@ -43,7 +43,7 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hc := hview.toBC_compat_weak hs.1.declsWf hva
       have hτ := (BC.Compat.wellFormed_iff hs.1.declsWf hc).mp hva.toBC
       exact hs.1.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩ hr hproj.deref_to_immut
-        ⟨_, hva.toBC_judgement, hc⟩
+        hc
   | boolNeg hrv hop hv =>
       subst hv
       exact (WeakOperands.cons_lit ((hop.weak_preserves hs).2 _ rfl) _).1
@@ -91,11 +91,11 @@ theorem ExecutionState.store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem ExecutionState.free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ τ_b : BC.Value}
     (hs : ExecutionState D Δ Γ Ω) (hp : Place Γ Ω p .mut (.box v) π)
-    (ht : ToBC v τ) (hf : Forgettable D Δ Γ ∅ false v)
+    (ht : v.toBC = τ) (hf : Forgettable D Δ Γ ∅ false v)
     (hc : BC.Compat D τ_b (.box τ)) (hw : EnvWrite Ω π (.bot none τ_b) Ω') :
     ExecutionState D Δ Γ (Ω'.pushAnon v) := by
   have he : EvalStmt D Δ Γ Ω 0 (.free p) (.state .unit Γ (Ω'.pushAnon v)) :=
-    .free rfl hp ht hf hc hw rfl rfl
+    .free rfl hp hf (by simpa only [ht] using hc) hw rfl rfl
   exact he.free_executionState hs
 
 theorem Compat.toLLBC_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -104,9 +104,7 @@ theorem Compat.toLLBC_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     (ht' : OperandPreservation.LayoutTree D Δ v')
     (hc : Compat D v v') (hv : ToLLBC D Δ v w) (hv' : ToLLBC D Δ v' w') :
     LLBC.ValuesCompatible D w w' := by
-  obtain ⟨τ, τ', hτ, hτ', hcompat⟩ := hc
-  rw [← hτ'.toBC_eq] at hcompat
-  obtain ⟨μ, hμ, hcμ⟩ := OperandSimulation.field_compatible hD ht ⟨τ, hτ, hcompat⟩ hv
+  obtain ⟨μ, hμ, hcμ⟩ := OperandSimulation.field_compatible hD ht hc hv
   obtain ⟨ν, hν, hcν⟩ := OperandPreservation.LayoutTree.compatible ht' hv'
   exact ⟨μ, ν, hμ, hν, hcμ.trans hcν.symm⟩
 

@@ -124,10 +124,9 @@ theorem CyclicRepr.toBC_subtype
       simpa only [List.getElem_map, List.get_eq_getElem] using
         (hr.forall₂.get hi₀ hi').toBC_subtype hb'
           (Values.WellFormed.get hv i hi₀) (Values.WellFormed.get hw i hi')
-  | adt T n cons αs τs cs =>
+  | adt T c cons αs τs cs =>
       obtain ⟨cons', ds, rfl, hflag, hr⟩ := h.invert
-      obtain ⟨⟨T_d, hT, hαs, hτs, c, hn, hc, hfields⟩, hcs, hhead⟩ := hv
-      subst n
+      obtain ⟨⟨T_d, hT, hαs, hτs, hc, hfields⟩, hcs, hhead⟩ := hv
       have hlen := hr.forall₂.length_eq
       have hsubfields : ∀ i (hi : i < ds.length) (hi₀ : i < cs.length),
           BC.Subtype D Δ.toBC Γ Α ds[i].toBC cs[i].toBC := by
@@ -159,10 +158,8 @@ theorem CyclicRepr.toBC_subtype
               intro i hi
               have hi' : i < ds.length := by simpa using hi
               have hi₀ : i < cs.length := by omega
-              obtain ⟨σ, hto, hs⟩ := htyped rfl i hi₀ (by omega)
-              rw [← hto.toBC_eq] at hs
               simpa only [List.getElem_map] using
-                BC.Subtype.trans (hsubfields i hi' hi₀) hs
+                BC.Subtype.trans (hsubfields i hi' hi₀) (htyped rfl i hi₀ (by omega))
 termination_by sizeOf v
 decreasing_by
   all_goals

@@ -85,9 +85,7 @@ theorem Value.cyclicSnapshot_toBC
       cases cons with
       | false => simp only [Value.cyclicSnapshot, Bool.or_false, Value.toBC]
       | true =>
-          cases n with
-          | none | some =>
-              simp only [Value.cyclicSnapshot, Bool.or_false, Value.toBC, hm]
+          simp only [Value.cyclicSnapshot, Bool.or_false, Value.toBC, hm]
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -100,7 +98,7 @@ decreasing_by
 theorem Env.SimInvariant.hiddenCyclicSnapshot
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v : Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v) :
     ∃ bases : LoanId → BC.Value,
       (∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
@@ -108,14 +106,13 @@ theorem Env.SimInvariant.hiddenCyclicSnapshot
         EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC) ∧
       DirectRefine D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧
       Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases false)) ∧
-      (Ω.update i (v.cyclicSnapshot bases false)).BorrowDepAcyclic ∧
       Env.BindingImages Ω (Ω.update i (v.cyclicSnapshot bases false)) ∧
       (Ω.update i (v.cyclicSnapshot bases false)).toBC = Ω.toBC := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨bases, htable⟩ := hΩ.toWellFormed.snapshot_table
   have hstep := hinv.cyclicSnapshot_step false htable hlook
-  obtain ⟨hinv', hacyc'⟩ := hstep.preserves hinv hacyc
+  have hinv' := hstep.preserves hinv
   have hh : v.CyclesHidden := by
     intro P vis ℓ α τ_f τs hr
     have hr' : EnvRead (Env.consAnonList [] Ω) ⟨i, P⟩
@@ -127,7 +124,7 @@ theorem Env.SimInvariant.hiddenCyclicSnapshot
   simp only at heq
   subst old
   have himage := Env.BindingImages.update hget (v.cyclicSnapshot_toBC bases hh)
-  exact ⟨bases, htable, hstep, hinv', hacyc', himage,
+  exact ⟨bases, htable, hstep, hinv', himage,
     himage.toBC_eq (Env.curFrame_bindings_length_update _ _ _)⟩
 
 end BorrowCheck.LLBCA

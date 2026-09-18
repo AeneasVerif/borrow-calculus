@@ -14,6 +14,7 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     {π : Path} {old new : Value}
     (hread : EnvRead Ω π old)
     (hwrite : EnvWrite Ω π new Ω')
+    (hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω')
     (htransform :
       old.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π) true →
       Value.EndTransform D Δ (Γ.killSet Alpha) (Ω.alphaAt π)
@@ -30,8 +31,8 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     (hback :
       BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC)
     (hnewEndable :
-      old.Endable D Δ Γ Alpha →
-      new.Endable D Δ Γ Alpha)
+      old.Endable D Δ (Γ.killSet Alpha) →
+      new.Endable D Δ (Γ.killSet Alpha))
     (hnewFrozen :
       old.Frozen (Γ.killSet Alpha) →
       new.Frozen (Γ.killSet Alpha))
@@ -87,7 +88,8 @@ theorem Env.ReorgInvariant.preserve_end_write {Δ : TyVarCtx}
     hvalid', hfrozen', ⟨Ω'.toBC, rfl, hend'⟩,
     hwf', hlocalPres.anonDroppable,
     Env.CyclicPairsSameFrame.envWrite hinv.cyclicPairsSameFrame
-      hinv.wellFormed hwf' hwrite⟩,
+      hinv.wellFormed hwf' hwrite,
+    hstep.borrowDepAcyclic hinv.borrowDepAcyclic⟩,
     hnosb'⟩
 
 end BorrowCheck.LLBCA

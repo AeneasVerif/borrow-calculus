@@ -30,7 +30,7 @@ inductive Moveable : Env → Value → Prop where
       v = .lit lv → Moveable Ω v
   | tuple : ∀ {Ω : Env} {v : Value} {vs : List Value},
       v = .tuple vs → (∀ w ∈ vs, Moveable Ω w) → Moveable Ω v
-  | adt : ∀ {Ω : Env} {v : Value} {T : String} {n : Option Nat}
+  | adt : ∀ {Ω : Env} {v : Value} {T : String} {n : Nat}
       {τs : List BC.Value} {vs : List Value},
       v = .adt T n τs vs → (∀ w ∈ vs, Moveable Ω w) → Moveable Ω v
   | mutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId},
@@ -92,7 +92,7 @@ inductive EvalOp (D : BC.DeclCtx) : Env → BC.Operand → Value → Env → Pro
       T_d.fieldTypes n (αs.map Option.some) τs = τ_f →
       (hlen : vs.length = τ_f.length) →
       (∀ k (hk : k < vs.length), vs[k].Compatible D τ_f[k]) →
-      v = .adt T (some n) τs vs →
+      v = .adt T n τs vs →
       EvalOp D Ω op v Ω'
 
 /-- Earlier results remain unchanged in anonymous bindings while later

@@ -77,10 +77,10 @@ theorem Place.match_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path}
     {T : String} {c : Nat} {cons : Bool} {αs : List (Option Lifetime)}
     {τs : List BC.Value} {vs : List Value}
-    (hp : Place Γ Ω p .immut (.adt T (some c) cons αs τs vs) π)
+    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ (π_l : LLBC.Path) (τs_l : List BC.Value) (ws : List LLBC.Value),
-      LLBC.Place Ω_l p .immut (.adt T (some c) τs_l ws) π_l := by
+      LLBC.Place Ω_l p .immut (.adt T c τs_l ws) π_l := by
   obtain ⟨π_l, w, hπ, hp_l, hv⟩ := hp.toLLBC hEnv
   rw [ToLLBC.cases_iff] at hv
   obtain ⟨τs_l, ws, rfl, htypes, hvalues⟩ := hv
@@ -94,7 +94,7 @@ theorem matchCons_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
     {τs : List BC.Value} {vs : List Value} {branches : List (Nat × BC.Block)}
     {b : BC.Block} {o : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
-    (hp : Place Γ Ω p .immut (.adt T (some c) cons αs τs vs) π)
+    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
     (hget : branches[l]? = some (c, b)) (hbody : EvalBlock D Δ Γ Ω n b o)
     (ih : ∀ {Ω_b : LLBC.Env}, RefinementSimulation.State D Δ Ω →
       EnvToLLBC D Δ Ω Ω_b → EvalBlock D Δ Γ Ω n b o →
@@ -119,7 +119,7 @@ theorem matchAdt_toLLBC_of_branch {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     {τs : List BC.Value} {vs : List Value} {branches : List (Nat × BC.Block)}
     {b : BC.Block} {o : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω) (hEnv : EnvToLLBC D Δ Ω Ω_l)
-    (hp : Place Γ Ω p .immut (.adt T (some c) cons αs τs vs) π)
+    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
     (hget : branches[l]? = some (c, b)) (href : RawRefine D Δ Γ Ω Ω')
     (hbody : EvalBlock D Δ Γ Ω' n b o)
     (ih : ∀ {Ω_b : LLBC.Env}, RefinementSimulation.State D Δ Ω' →

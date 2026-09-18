@@ -59,10 +59,7 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
       have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
       cases cons with
       | false => simp only [Value.toBC]
-      | true =>
-          cases n with
-          | none => simp only [Value.toBC]
-          | some c => simp only [Value.toBC, toBC_set_eq hget hb]
+      | true => simp only [Value.toBC, toBC_set_eq hget hb]
 
 private theorem CompatType.borrow_views {D : BC.DeclCtx}
     {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ τ'₀ τ τ' σ : BC.Value}
@@ -70,12 +67,8 @@ private theorem CompatType.borrow_views {D : BC.DeclCtx}
     (hcurrent : BC.Compat D τ' τ)
     (h : CompatType D (.shrBorrow ℓ P α₀ τ₀ α τ) σ) :
     CompatType D (.shrBorrow ℓ P α₀ τ'₀ α τ') σ := by
-  obtain ⟨τ_b, hto, hc⟩ := h
-  have heq := hto.toBC_eq
-  simp only [Value.toBC] at heq
-  subst τ_b
-  exact ⟨_, .shrBorrow rfl rfl,
-    .trans (.shrBorrow rfl rfl hcurrent) hc⟩
+  simp only [CompatType, Value.toBC] at h ⊢
+  exact BC.Compat.trans (.shrBorrow rfl rfl hcurrent) h
 
 private theorem SharedSubtypeVT.borrow_views_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {σ : BC.Value}

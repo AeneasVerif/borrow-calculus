@@ -464,23 +464,23 @@ theorem raw_value {D : BC.DeclCtx} {Δ : TyVarCtx} {v v' : Value} {w : LLBC.Valu
       have hcyc : ∀ v ∈ vs, v.CyclicBaseShape := by
         simpa only [Value.CyclicBaseShape] using hp
       obtain ⟨hr', hm', hp', hc⟩ := raw_list hfields hD hmem hcyc hr
-      obtain ⟨n, htag, hctor⟩ := hm.root.ctor rfl
+      have hctor := hm.root.ctor rfl
       have hctor' := cons_wf_transport hD hctor (BC.Compat.refl rfl) hc
       have hw' : (Value.adt T tag cons' αs ts vs').toBC.WellFormed D Δ.toBC := by
         cases cons' with
         | false =>
             simpa only [Value.toBC] using (BC.Value.WellFormed.cons_iff.mp hctor').1
-        | true => simpa only [htag, Value.toBC] using hctor'
+        | true => simpa only [Value.toBC] using hctor'
       have hshape :
           (Value.adt T tag cons αs ts vs).toBC.shape =
           (Value.adt T tag cons' αs ts vs').toBC.shape := by
         cases cons with
         | false => cases cons' with
           | false => simp [Value.toBC]
-          | true => simp [htag, Value.toBC, BC.Value.shape]
+          | true => simp [Value.toBC, BC.Value.shape]
         | true => cases cons' with
-          | false => simp [htag, Value.toBC, BC.Value.shape]
-          | true => simp [htag, Value.toBC, BC.Value.shape]
+          | false => simp [Value.toBC, BC.Value.shape]
+          | true => simp [Value.toBC, BC.Value.shape]
       have hrel : ToLLBC D Δ (.adt T tag cons' αs ts vs') (.adt T tag ts_l ws) := by
         rw [ToLLBC.cases_iff]
         exact ⟨ts_l, ws, rfl, hAnn, hr'⟩
@@ -492,7 +492,7 @@ theorem raw_value {D : BC.DeclCtx} {Δ : TyVarCtx} {v v' : Value} {w : LLBC.Valu
         exact ⟨ha.1, fun v hv => (hm' v hv).root.annotations⟩
       · intro U tag' cons'' βs us vals he
         cases he
-        exact ⟨n, htag, hctor'⟩
+        exact hctor'
       · intro ℓ P α₀ τ₀ α τ he; cases he
       · intro e u hg
         have hu : u ∈ vs' := by unfold Value.childAt at hg; grind

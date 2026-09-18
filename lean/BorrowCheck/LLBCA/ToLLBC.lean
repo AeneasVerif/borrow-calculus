@@ -92,7 +92,7 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       v = .deadShrBorrow α τ (some v₀) → ToLLBC D Δ v₀ w → ToLLBC D Δ v w
   | box : ∀ {v v₀ : Value} {w w₀ : LLBC.Value},
       v = .box v₀ → ToLLBC D Δ v₀ w₀ → w = .box w₀ → ToLLBC D Δ v w
-  | adt : ∀ {v : Value} {w : LLBC.Value} {T : String} {n : Option Nat}
+  | adt : ∀ {v : Value} {w : LLBC.Value} {T : String} {n : Nat}
       {cons : Bool} {αs : List (Option Lifetime)} {τs τs' : List BC.Value}
       {vs : List Value} {ws : List LLBC.Value},
       v = .adt T n cons αs τs vs →

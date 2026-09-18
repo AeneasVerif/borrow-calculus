@@ -100,7 +100,7 @@ theorem matchCons_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
     {αs : List (Option BC.Lifetime)} {τs : List BC.Value} {vs : List Value}
     {π : Path} {b : BC.Block} {branches : List (Nat × BC.Block)}
     (he : s = .match p branches)
-    (hp : Place Γ Ω p .immut (.adt T (some c) cons αs τs vs) π)
+    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
     (hb : branches[l]? = some (c, b)) (ih : BlockSimulation D Δ Γ Ω n b o) :
     StatementSimulation D Δ Γ Ω n s o := by
   subst s
@@ -117,7 +117,7 @@ theorem matchAdt_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
     {αs : List (Option BC.Lifetime)} {τs : List BC.Value} {vs : List Value}
     {π : Path} {Ω' : Env} {b : BC.Block} {branches : List (Nat × BC.Block)}
     (he : s = .match p branches)
-    (hp : Place Γ Ω p .immut (.adt T (some c) cons αs τs vs) π)
+    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
     (hb : branches[l]? = some (c, b)) (hr : RawRefine D Δ Γ Ω Ω')
     (ih : BlockSimulation D Δ Γ Ω' n b o) :
     StatementSimulation D Δ Γ Ω n s o := by
@@ -202,7 +202,7 @@ theorem assign_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem free_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω' : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
     {p : BC.Place} {v : Value} {π : Path} {τ τ_b : BC.Value}
-    (he : s = .free p) (hp : Place Γ Ω p .mut (.box v) π) (ht : ToBC v τ)
+    (he : s = .free p) (hp : Place Γ Ω p .mut (.box v) π) (ht : v.toBC = τ)
     (hf : Forgettable D Δ Γ ∅ false v) (hc : BC.Compat D τ_b (.box τ))
     (hw : EnvWrite Ω π (.bot none τ_b) Ω₁) (hΩ : Ω' = Ω₁.pushAnon v)
     (ho : o = .state .unit Γ Ω') : StatementSimulation D Δ Γ Ω n s o := by
@@ -213,9 +213,9 @@ theorem free_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨w, rfl, hv⟩ := hbox
   have hm := hf.box_payload_moveable hs hEnv hp hv
   have hbox : ToLLBC D Δ (.box v) (.box w) := .box rfl hv rfl
-  have hcompat := OperandSimulation.field_compatible hs.declsWf
+  have hcompat := OperandSimulation.field_compatible (τ := τ_b) hs.declsWf
     (OperandPreservation.EnvLayout.read hs.layout hp.read_at_output)
-    ⟨.box τ, .box rfl ht rfl, hc.symm⟩ hbox
+    (by simpa only [CompatType, Value.toBC, ht] using hc.symm) hbox
   have hbot : ToLLBC D Δ (.bot none τ_b) (.bot (τ_b.subst Δ.layoutSubst)) :=
     .botNone rfl (.refl rfl) rfl
   obtain ⟨π'_l, Ω₁_l, hπ', hw_l, hEnv₁⟩ := hw.toLLBC hEnv hbot

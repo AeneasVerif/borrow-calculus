@@ -142,9 +142,9 @@ theorem scope_directReorgEnd (h : DirectReorgEnd D Δ Γ Ω Ω') :
   | shrBorrowKill hr hd hw => exact scope_write hw
   | shrLoan hr hd hw => exact scope_write hw
   | mutBorrowKeep hr hd hl hw => exact scope_write hw
-  | mutBorrowKill hr hl hp hd ha ht hw₁ hs ho hv hw₂ =>
+  | mutBorrowKill hr hl hp hd ha hw₁ hs ho hv hw₂ =>
       exact (scope_write hw₂).trans (scope_write hw₁)
-  | mutBorrowCyclic hr hl hd ha hw ht he => exact scope_write he
+  | mutBorrowCyclic hr hl hd ha hw he => exact scope_write he
   | cyclicMutBorrow hr hl hp hw₁ hs ho hv hw₂ =>
       exact (scope_write hw₂).trans (scope_write hw₁)
   | cyclicMutBorrowKeep hr hw => exact scope_write hw
@@ -274,7 +274,7 @@ private theorem scope_chain_list {n : Nat} {Ωs : List Env}
 
 theorem scope_op (h : EvalOp D Δ Γ Ω op v Ω') : envScope Ω' = envScope Ω := by
   induction h with
-  | move hop hp hm ht hc hw => exact scope_write hw
+  | move hop hp hm hc hw => exact scope_write hw
   | copy hop hp hc he => exact congrArg envScope he
   | lit hop hv he => exact congrArg envScope he
   | tuple hop hv hlen hstart hend hvs hsteps ih =>
@@ -300,7 +300,7 @@ theorem scope_operands {ops : List BC.Operand} {Ωs : Nat → Env}
 theorem scope_rv (h : EvalRv D Δ Γ Ω rv v Ω') : envScope Ω' = envScope Ω := by
   cases h with
   | op he hop => exact scope_op hop
-  | mutBorrow he hp ht hc hv hb hg hf hw ho => exact scope_write hw
+  | mutBorrow he hp hc hv hb hg hf hw ho => exact scope_write hw
   | shrBorrowFresh he hp hb hg hs hv hf hw ho => exact scope_write hw
   | shrBorrowBorrow he hp hr hl hg hpe hs hv ho => rfl
   | shrBorrowLoan he hp hl hg hpe hs hv ho => rfl
@@ -358,12 +358,12 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       rw [ho] at hout
       cases hout
       rfl
-  | assign hs hrv hp hf ht hc hw he ho =>
+  | assign hs hrv hp hf hc hw he ho =>
       rw [ho] at hout
       cases hout
       rw [he, scope_pushAnon]
       exact (scope_write hw).trans (scope_rv hrv)
-  | free hs hp ht hf hc hw he ho =>
+  | free hs hp hf hc hw he ho =>
       rw [ho] at hout
       cases hout
       rw [he, scope_pushAnon]
@@ -373,7 +373,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
   | switchFallback hs hop hb heval =>
       exact (scope_block heval hout).trans (scope_op hop)
   | matchCons hs ha hb heval => exact scope_block heval hout
-  | matchAdt hs hp hb hr heval =>
+  | matchAdt hs ha hp hd hb hshared hw hr hto heval =>
       exact (scope_block heval hout).trans (scope_rawRefine hr)
   | loopOutOfFuel hs hn ho => simp [ho] at hout
   | loopContinue hs hn hg ht hv hb heval =>
@@ -384,7 +384,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_block hb he).trans (scope_subtype ht)
   | callOutOfFuel hs hn ho => simp [ho] at hout
   | callBodyReturn hs hn hd hal htl hwargs hm hi hsl hst hzero hops hinputs hf hg ht he
-      hb hle hp hoSub hwout hmove hdrop hpop hpDest htDest hcDest hfDest hwDest hfinal ho =>
+      hb hle hp hoSub hwout hmove hdrop hpop hpDest hcDest hfDest hwDest hfinal ho =>
       rw [ho] at hout
       cases hout
       have hbefore := (scope_op hmove).trans

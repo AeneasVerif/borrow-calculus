@@ -82,18 +82,14 @@ private theorem hasType_layout_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allowDead)
     (ht : HasType D Δ Ξ Β v τ) :
     BC.Compat D (v.toBC.subst Δ.layoutSubst) (τ.subst Δ.layoutSubst) := by
-  obtain ⟨τ_v, hto, hsub⟩ := ht
-  rw [← hto.toBC_eq] at hsub
-  exact Call.compat_subst hD hw.toBC.arityOk (hsub.toCompat hD hw.toBC)
+  exact Call.compat_subst hD hw.toBC.arityOk (ht.toCompat hD hw.toBC)
 
 private theorem compatType_layout_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {allowDead : Bool} {v : Value} {τ : BC.Value}
     (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allowDead)
     (ht : CompatType D v τ) :
     BC.Compat D (v.toBC.subst Δ.layoutSubst) (τ.subst Δ.layoutSubst) := by
-  obtain ⟨τ_v, hto, hc⟩ := ht
-  rw [← hto.toBC_eq] at hc
-  exact Call.compat_subst hD hw.toBC.arityOk hc
+  exact Call.compat_subst hD hw.toBC.arityOk ht
 
 private theorem sequence_layout_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {τ : BC.Value} {τs : List BC.Value}
@@ -276,9 +272,8 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨τs', ws, rfl, hAnn, he⟩ := he
       have hwBC := hw.toBC
       simp only [Value.WellFormed] at hw
-      obtain ⟨⟨T_d, hd, hα, hτ, c, hn, hvalid, hfields⟩, hvs, hfoldWF⟩ := hw
-      subst n
-      have hfold : BC.Compat D (Value.adt T (some c) cons αs τs vs).toBC
+      obtain ⟨⟨T_d, hd, hα, hτ, hvalid, hfields⟩, hvs, hfoldWF⟩ := hw
+      have hfold : BC.Compat D (Value.adt T n cons αs τs vs).toBC
           (.adt T αs τs) := by
         apply BC.Compat.ofShape hwBC hfoldWF
         cases cons with
@@ -355,9 +350,7 @@ private theorem weak_compat_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v : Value} {τ : BC.Value} (hD : D.WellFormed) (hw : v.WeakWellFormed D Δ)
     (ht : CompatType D v τ) :
     BC.Compat D (v.toBC.subst Δ.layoutSubst) (τ.subst Δ.layoutSubst) := by
-  obtain ⟨μ, hμ, hc⟩ := ht
-  rw [← hμ.toBC_eq] at hc
-  exact Call.compat_subst hD hw.toBC.arityOk hc
+  exact Call.compat_subst hD hw.toBC.arityOk ht
 
 private theorem weak_sequence_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     {τ : BC.Value} {ts : List BC.Value} (hD : D.WellFormed)
@@ -505,9 +498,8 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [ToLLBC.cases_iff] at he
       obtain ⟨ts', ws, rfl, hAnn, he⟩ := he
       have hwBC := hw.toBC
-      obtain ⟨⟨Td, hd, hα, ht, c, htag, hn, hfields⟩, hvs, hheader⟩ := hw
-      subst tag
-      have hfold : BC.Compat D (Value.adt T (some c) cons αs ts vs).toBC (.adt T αs ts) := by
+      obtain ⟨⟨Td, hd, hα, ht, hn, hfields⟩, hvs, hheader⟩ := hw
+      have hfold : BC.Compat D (Value.adt T tag cons αs ts vs).toBC (.adt T αs ts) := by
         apply BC.Compat.ofShape hwBC hheader
         cases cons with
         | false => simp [Value.toBC, BC.Value.shape]

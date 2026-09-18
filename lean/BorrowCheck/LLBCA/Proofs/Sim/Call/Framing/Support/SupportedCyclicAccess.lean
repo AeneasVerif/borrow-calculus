@@ -12,23 +12,23 @@ theorem prepare_shared_constructor_supported
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
-    (hp : PlaceEval Γ Ω pre v [] k (.adt T (some c) cons αs τs vs) π)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)
     (hs : SharedSubtypeVT D Δ Γ v (.adt T αs' τs')) :
     ∃ Ω₁ w, SupportedMatchPreparation D Δ Γ Ω Ω₁ ∧ EnvRead Ω₁ pre w ∧
       SharedSubtypeVT D Δ Γ w (.cons T c αs' τs' (T_d.fieldTypes c αs' τs')) ∧
-      Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.BorrowDepAcyclic ∧ Ω₁.toBC = Ω.toBC := by
-  obtain ⟨tables, ht, hobs, href, hi, ha, hbc⟩ :=
-    hp.snapshot_shared_constructor hinv hacyc hr hT hs
-  exact ⟨Ω.cyclicSnapshots tables, _, .of_snapshotTables ht hinv hacyc,
-    hr.cyclicSnapshots tables, hobs, hi, ha, hbc⟩
+      Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
+  obtain ⟨tables, ht, hobs, href, hi, hbc⟩ :=
+    hp.snapshot_shared_constructor hinv hr hT hs
+  exact ⟨Ω.cyclicSnapshots tables, _, .of_snapshotTables ht hinv,
+    hr.cyclicSnapshots tables, hobs, hi, hbc⟩
 
 theorem SupportedMatchPreparation.finish_cyclic_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {future promise current τ₀ η : BC.Value} {suffix : List BC.Value} {child w : Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ α future suffix))
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ β promise current child))
     (himage : BC.SharedSubtype D Δ.toBC Γ child.toBC τ₀)
@@ -38,16 +38,16 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
     (hs : SharedSubtypeVT D Δ Γ w η) (hcf : BC.ConstructorRefines D τ₀ η) :
     ∃ Ω' root, SupportedMatchPreparation D Δ Γ Ω Ω' ∧ EnvRead Ω' pre root ∧
       SharedSubtypeVT D Δ Γ root η := by
-  obtain ⟨hi₁, ha₁⟩ := hprep.refinement.preserves hinv hacyc
+  have hi₁ := hprep.refinement.preserves hinv
   have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
     simpa only [Env.consAnonList_nil] using hi₁.core.wellFormedAndLive
   have hchild := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
   obtain ⟨w', hwread', himage'⟩ :=
-    hprep.preparation.shared_image_bound hinv hacyc hchild himage
+    hprep.preparation.shared_image_bound hinv hchild himage
   cases hwread.det hwread'
   obtain ⟨c, hborrow₁⟩ := hprep.preparation.read_cmb hborrow
   cases (hborrow₁.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))).det hwread
-  obtain ⟨bases₁, hsnap₁, htable₁, hi₂, ha₂⟩ := SupportedMatchPreparation.snapshot_all hi₁ ha₁
+  obtain ⟨bases₁, hsnap₁, htable₁, hi₂⟩ := SupportedMatchPreparation.snapshot_all hi₁
   have hbounds : w.SnapshotBounds D Δ Γ bases₁ := by
     cases hwread with
     | base hlook hread =>
@@ -58,7 +58,7 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
       (.cyclicMutBorrow ℓ β promise current (w.cyclicSnapshot bases₁ true)) :=
     hborrow₁.cyclicSnapshot_cmb bases₁
-  obtain ⟨bases₂, hsnap₂, htable₂, hi₃, ha₃⟩ := SupportedMatchPreparation.snapshot_all hi₂ ha₂
+  obtain ⟨bases₂, hsnap₂, htable₂, hi₃⟩ := SupportedMatchPreparation.snapshot_all hi₂
   obtain ⟨f, s, hr₂⟩ := (hprep.trans hsnap₁).preparation.read_cml hr
   have hentry := htable₂ hborrow₂
   have hroot : EnvRead ((Ω₁.cyclicSnapshot bases₁).cyclicSnapshot bases₂) pre

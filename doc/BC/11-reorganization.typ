@@ -162,9 +162,9 @@ names and the judgement relates each input type to the corresponding output
 type.
 
 *Definition ($#box[#raw("endable")]$):*
-A value is endable for the set of lifetimes $Alpha$ if for every mutable borrow whose
-lifetime is dead in $#lkill($Gamma$, $Alpha$)$, the current type is a subtype
-of the promised type in this context.
+A value is endable in $Gamma$ if for every mutable borrow whose lifetime is
+dead in $Gamma$, the current type is a subtype of the promised type in this
+context.
 Note that we only explore current types: we do not recurse into promised types
 (these describe contracts that the current values must satisfy, they do not really describe the values we manipulate).
 
@@ -173,38 +173,38 @@ Note that we only explore current types: we do not recurse into promised types
   column-gutter: 0.5em,
   row-gutter: 0.9em,
   align: top,
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_"lit"$)$], [$::=$], [$#kw("true")$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $a$)$], [$::=$], [$#kw("true")$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $(#ov($tau$))$)$], [$::=$],
-    [$forall tau_i in (#ov($tau$)), #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_i$)$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$], [$::=$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau_"lit"$)$], [$::=$], [$#kw("true")$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $a$)$], [$::=$], [$#kw("true")$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $(#ov($tau$))$)$], [$::=$],
+    [$forall tau_i in (#ov($tau$)), #pendable($cal(D)$, $Delta$, $Gamma$, $tau_i$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$], [$::=$],
     [
-      $((#lkill($Gamma$, $Alpha$) tack.r #ldead($alpha^?$))
+      $((Gamma tack.r #ldead($alpha^?$))
         arrow.r.double$
       #box[
         #jsubtype($cal(D)$, $Delta$,
-          $#lkill($Gamma$, $Alpha$)$, $emptyset$, $tau_c$, $tau_p$,
+          $Gamma$, $emptyset$, $tau_c$, $tau_p$,
         )
       ]
       $)$
       #linebreak()
-      $quad and #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_c$)$
+      $quad and #pendable($cal(D)$, $Delta$, $Gamma$, $tau_c$)$
     ],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tshrb($alpha^?$, $tau$)$)$], [$::=$], [$#kw("true")$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tmutl($alpha^?$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tshrl($alpha^?$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tresb($ell$, $tau$)$)$], [$::=$], [$#kw("true")$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tshrresl($alpha$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tbox($tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$)$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tbot($tau$)$)$], [$::=$], [$#kw("true")$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$], [$::=$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tshrb($alpha^?$, $tau$)$)$], [$::=$], [$#kw("true")$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tmutl($alpha^?$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tshrl($alpha^?$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tresb($ell$, $tau$)$)$], [$::=$], [$#kw("true")$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tshrresl($alpha$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbox($tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$)$], [$::=$], [$#kw("true")$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$], [$::=$],
     [$exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and$
       #linebreak()
-      $quad #padtlftok($cal(D)$, $Gamma$, $Alpha$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)
+      $quad #padtlftok($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)
       and (#kw("let") thin C = #dfield($T_d$, "end") thin #kw("in") thin
-      forall j, C[j] arrow.r.double #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_j$))$
+      forall j, C[j] arrow.r.double #pendable($cal(D)$, $Delta$, $Gamma$, $tau_j$))$
       #linebreak()
-      $and thin (#padtlftpending($#lkill($Gamma$, $Alpha$)$, $#ov($alpha^?$)$) arrow.r.double$
+      $and thin (#padtlftpending($Gamma$, $#ov($alpha^?$)$) arrow.r.double$
       #linebreak()
       #box[
         $quad forall (#kw("inside")_Tau, C).
@@ -218,21 +218,21 @@ Note that we only explore current types: we do not recurse into promised types
       ]
       #linebreak()
       #box[
-        $quad quad quad #jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $emptyset$,
+        $quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,
           $#kw("inside")_j$, $tau_j$))$
       ]],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau_k$)$, $#ov($upsilon$)$)$)$], [$::=$],
-    [$forall k, #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $upsilon_k$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau_k$)$, $#ov($upsilon$)$)$)$], [$::=$],
+    [$forall k, #pendable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$)$],
 )
 
 The ADT case requires that:
-- if any lifetime argument of the ADT is dead in $#lkill($Gamma$, $Alpha$)$,
+- if any lifetime argument of the ADT is dead in $Gamma$,
   then the lifetime constraints declared by the ADT are
   implied by the lifetime context
 - all types parameters declared as needing endability are endable (these
   type parameters are those that do not appear behind shared borrow indirections -
   type behind shared borrows have no endability constraints)
-- if any lifetime argument of the ADT is dead in $#lkill($Gamma$, $Alpha$)$, then all type
+- if any lifetime argument of the ADT is dead in $Gamma$, then all type
   parameters marked as needing forgettability are forgettable
 
 The constraints might seem a bit strong: for instance one might wonder why we require
@@ -250,18 +250,18 @@ $
 $
 
 $
-&#padtlftok($cal(D)$, $Gamma$, $Alpha$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) ::= \
+&#padtlftok($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$) ::= \
 &quad exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and \
 &quad quad #kw("let") thin sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
-&quad quad #padtlftpending($#lkill($Gamma$, $Alpha$)$, $#ov($alpha^?$)$) arrow.r.double \
+&quad quad #padtlftpending($Gamma$, $#ov($alpha^?$)$) arrow.r.double \
 &quad quad quad forall (beta <= gamma) in #dfield($T_d$, "lifetimeConstraints"),
   thin Gamma tack.r sigma(beta) <= sigma(gamma)
 $
 
 We lift endability pointwise to environments:
 $
-#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$) ::=
-forall (x, tau) in Omega, thin #pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$).
+#pendable($cal(D)$, $Delta$, $Gamma$, $Omega$) ::=
+forall (x, tau) in Omega, thin #pendable($cal(D)$, $Delta$, $Gamma$, $tau$).
 $
 
 #info[
@@ -301,7 +301,7 @@ to every type in the environment.
     $ #nrule(
       name: [Reorg-EndLifetimes],
       $#pendablelifetimectx($Gamma$, $Alpha$)$,
-      $#pendable($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Omega$)$,
+      $#pendable($cal(D)$, $Delta$, $#lkill($Gamma$, $Alpha$)$, $Omega$)$,
       $#jend($cal(D)$, $#lkill($Gamma$, $Alpha$)$, $Omega$, $Omega'$)$,
       $Gamma' = #lkill($Gamma$, $Alpha$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$,
@@ -310,7 +310,7 @@ to every type in the environment.
     $ #nrule(
       name: [Reorg-Subtype],
       $#jsubenv($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
-      $forall (x arrow.r.bar tau) in Omega', thin Gamma tack.r tau$,
+      $forall (x arrow.r.bar tau) in Omega', thin #jallvalid($Gamma$, $tau$)$,
       $#jreorg($cal(D)$, $Delta$, $Gamma$, $Omega$, $Gamma$, $Omega'$)$,
     ) $,
     $ #nrule(

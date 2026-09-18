@@ -315,7 +315,7 @@ theorem erase_tuple_inv {ℓ : LoanId} {vs : List Value} {w : Value}
   | shrLoan vis k α u | shrBorrow k P α₀ τ₀ α τ | box u | adt T tag cons αs ts vs =>
       grind [erase, freshHead]
 
-theorem erase_adt_inv {ℓ : LoanId} {T : String} {tag : Option Nat} {cons : Bool}
+theorem erase_adt_inv {ℓ : LoanId} {T : String} {tag : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {ts : List BC.Value} {vs : List Value} {w : Value}
     (h : erase ℓ w = .adt T tag cons αs ts vs) (hn : freshHead ℓ w = false) :
     ∃ ws, w = .adt T tag cons αs ts ws ∧ ws.map (erase ℓ) = vs := by
@@ -568,10 +568,7 @@ theorem erase_shape (ℓ : LoanId) (v : Value) :
   | adt T tag cons αs ts vs =>
       cases cons with
       | false => simp only [erase, Value.toBC]
-      | true =>
-          cases tag with
-          | none => simp only [erase, Value.toBC]
-          | some n => simp only [erase, Value.toBC, BC.Value.shape]
+      | true => simp only [erase, Value.toBC, BC.Value.shape]
 termination_by sizeOf v
 
 theorem compatible_erased {D : BC.DeclCtx} {Δ : TyVarCtx} {ℓ : LoanId} {v w : Value}
@@ -932,9 +929,7 @@ theorem compatType_erased {D : BC.DeclCtx} {Δ : TyVarCtx} {ℓ : LoanId}
     {v w : Value} {τ : BC.Value}
     (hv : v.WeakWellFormed D Δ) (hw : w.WeakWellFormed D Δ)
     (he : erase ℓ w = v) (hc : CompatType D v τ) : CompatType D w τ := by
-  obtain ⟨μ, ht, hc⟩ := hc
-  refine ⟨_, hw.toBC_judgement, (compatible_erased hv hw he).trans ?_⟩
-  simpa only [ht.toBC_eq] using hc
+  exact (compatible_erased hv hw he).trans hc
 
 theorem weak_insert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {v : Value} {ℓ : LoanId} {α : Option Lifetime}
@@ -1001,15 +996,21 @@ theorem weak_insert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hvo := (hs.read ho).2.2.1
     have hvn := (h.weak_value hb).2.2.1
     exact ⟨_, vis, α, tf, ts, hn, compatType_erased hvo hvn rfl hcomp⟩
-  · intro ρ k P α₀ τ₀ α τ h
+  · intro ρ ρl k P α₀ τ₀ α τ vis β vl h hl
     obtain ⟨Q, ho⟩ := env_read_erase hr hw hf h rfl
     simp only [erase] at ho
-    obtain ⟨ρl, ρo, vis, β, vl, vo, hl, hp, hcomp⟩ := hs.sbToSl ho
-    obtain ⟨ρl', u, hn, he⟩ := hsl hl
-    obtain ⟨out, ρo', hp', heo⟩ := place_lift hsl hcmb hp (ρ := ρl' ++ [PathElem.loan]) he
-    have hvo := hs.read (hp.read_at_output (hl.append (.shrLoan rfl rfl (.base rfl rfl))))
-    have hvn := (hp'.read_at_output (hn.append (.shrLoan rfl rfl (.base rfl rfl)))).weak_value hb
-    exact ⟨ρl', ρo', vis, β, u, out, hn, hp', compatType_erased hvo hvn heo hcomp⟩
+    have hk : k ≠ ℓ := by
+      intro he
+      subst k
+      exact fresh_read hf ho (by simp [Value.loans])
+    obtain ⟨Ql, ho_l⟩ := env_read_erase hr hw hf hl (by simp [freshHead, hk])
+    simp only [erase, if_neg hk] at ho_l
+    obtain ⟨ρo, vo, hp, hcomp⟩ := hs.sbToSl ho ho_l
+    obtain ⟨out, ρo', hp', heo⟩ :=
+      place_lift hsl hcmb hp (ρ := ρl ++ [PathElem.loan]) rfl
+    have hvo := hs.read (hp.read_at_output (ho_l.append (.shrLoan rfl rfl (.base rfl rfl))))
+    have hvn := (hp'.read_at_output (hl.append (.shrLoan rfl rfl (.base rfl rfl)))).weak_value hb
+    exact ⟨ρo', out, hp', compatType_erased hvo hvn heo hcomp⟩
 
 end BorrowCheck.LLBCA.FreshShared
 

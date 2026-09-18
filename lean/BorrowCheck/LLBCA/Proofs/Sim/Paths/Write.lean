@@ -84,11 +84,11 @@ private theorem WriteRead.fieldTuple_inv
   | fieldAdt hv hlookup' hPi hinner => simp only [reduceCtorEq] at *
 
 private theorem WriteRead.fieldAdt_inv
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat} {v_i out : Value} {Pi : PathElems}
     (hlookup : vs[i]? = some v_i)
-    (h : WriteRead (.adt T n? cons αs τs vs) (.field i :: Pi) out) :
+    (h : WriteRead (.adt T n cons αs τs vs) (.field i :: Pi) out) :
     WriteRead v_i Pi out := by
   cases h with
   | base hPi hout => simp only [reduceCtorEq] at *
@@ -103,38 +103,25 @@ private theorem WriteRead.fieldAdt_inv
 private theorem ToBC.tuple_set {vs : List Value} {τs : List BC.Value}
     {i : Nat} {v : Value} {τ : BC.Value}
     (hlen : vs.length = τs.length)
-    (htos : ∀ j (hj : j < vs.length), ToBC vs[j] τs[j])
-    (hto : ToBC v τ) :
-    ToBC (.tuple (vs.set i v)) (.tuple (τs.set i τ)) := by
-  exact ToBC.tuple rfl rfl (by simpa only [List.length_set])
-    (fun j hj => by
-    by_cases heq : i = j
-    · subst j
-      simpa [List.getElem_set] using hto
-    · rw [List.getElem_set_ne heq, List.getElem_set_ne heq]
-      exact htos j (by simpa only [List.length_set] using hj))
+    (htos : ∀ j (hj : j < vs.length), vs[j].toBC = τs[j])
+    (hto : v.toBC = τ) :
+    (Value.tuple (vs.set i v)).toBC = .tuple (τs.set i τ) := by
+  simp only [Value.toBC, List.map_set, Values.toBC_map_eq hlen htos, hto]
 
 private theorem ToBC.cons_set {T : String} {n : Nat}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {μs : List BC.Value}
     {i : Nat} {v : Value} {μ : BC.Value}
     (hlen : vs.length = μs.length)
-    (htos : ∀ j (hj : j < vs.length), ToBC vs[j] μs[j])
-    (hto : ToBC v μ) :
-    ToBC (.adt T (some n) true αs τs (vs.set i v))
-      (.cons T n αs τs (μs.set i μ)) :=
-  ToBC.cons rfl (by simpa only [List.length_set] using hlen)
-    (fun j hj => by
-      by_cases heq : i = j
-      · subst j
-        simpa [List.getElem_set] using hto
-      · rw [List.getElem_set_ne heq, List.getElem_set_ne heq]
-        exact htos j (by simpa only [List.length_set] using hj))
-    rfl
+    (htos : ∀ j (hj : j < vs.length), vs[j].toBC = μs[j])
+    (hto : v.toBC = μ) :
+    (Value.adt T n true αs τs (vs.set i v)).toBC =
+      .cons T n αs τs (μs.set i μ) := by
+  simp only [Value.toBC, List.map_set, Values.toBC_map_eq hlen htos, hto]
 
 /-! ### §2.4 — realising a BC path inside an LLBC^α value
 
-`ToBc-SharedLoan-Hidden` erases a hidden shared loan from the BC view, so a BC
+`toBC`'s hidden-SL case erases a hidden shared loan from the BC view, so a BC
 path carries no projection for it, while `Write-SharedLoan` and
 `PlaceProj-Enter-SharedLoan` enter a shared loan whatever its visibility. A BC
 path is therefore **not** followed verbatim by LLBC^α: each hidden shared loan
@@ -213,35 +200,26 @@ theorem Value.HiddenPeel.mem_loan {v w : Value} {Pi_h : PathElems}
       · exact he
       · exact ih e he
 
-/-- A hidden shared loan is erased by `ToBC`, so the peel preserves the BC
+/-- A hidden shared loan is erased by `toBC`, so the peel preserves the BC
     image. -/
 theorem ToBC.of_hiddenShrLoan {ℓ : LoanId} {α : Option Lifetime}
     {u : Value} {σ : BC.Value}
-    (h : ToBC (.shrLoan false ℓ α u) σ) : ToBC u σ := by
-  cases h with
-  | shrLoanHidden hv hto hτ =>
-      injection hv with _ _ _ hu
-      subst hu
-      subst hτ
-      exact hto
-  | shrLoanVisible hv _ _ =>
-      injection hv with hvisEq
-      simp at hvisEq
-  | _ => simp only [reduceCtorEq] at *
+    (h : (Value.shrLoan false ℓ α u).toBC = σ) : u.toBC = σ := by
+  simpa only [Value.toBC] using h
 
 /-- Rebuild a hidden shared loan around a value with the same BC image. -/
 theorem ToBC.hiddenShrLoan {ℓ : LoanId} {α : Option Lifetime}
-    {u : Value} {σ : BC.Value} (h : ToBC u σ) :
-    ToBC (.shrLoan false ℓ α u) σ :=
-  ToBC.shrLoanHidden rfl h rfl
+    {u : Value} {σ : BC.Value} (h : u.toBC = σ) :
+    (Value.shrLoan false ℓ α u).toBC = σ := by
+  simpa only [Value.toBC] using h
 
 theorem Value.HiddenPeel.toBC {v w : Value} {Pi_h : PathElems} {σ : BC.Value}
-    (h : Value.HiddenPeel v Pi_h w) (hto : ToBC v σ) : ToBC w σ := by
+    (h : Value.HiddenPeel v Pi_h w) (hto : v.toBC = σ) : w.toBC = σ := by
   induction h with
   | done _ _ hw => subst hw; exact hto
   | loan hv _ _ ih =>
       subst hv
-      exact ih hto.of_hiddenShrLoan
+      exact ih (ToBC.of_hiddenShrLoan hto)
 
 theorem Value.HiddenPeel.wellFormed {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v w : Value} {Pi_h : PathElems}
@@ -435,7 +413,7 @@ theorem Value.exists_hiddenPeel (v : Value) :
     impossible once the leading hidden shared loans have been peeled off.
 
     No `WriteRead` rule has a mutable loan — concrete or cyclic — as its source,
-    so the two `ToBc-MutLoan-Hidden` alternatives are refuted outright; the
+    so the two hidden-ML alternatives of `toBC` are refuted outright; the
     third is refuted by the peel guard. -/
 private theorem writeRead_hidden_elim {v out : Value} {τ : BC.Value}
     {p : PathElem} {Pi : PathElems}
@@ -458,23 +436,23 @@ private theorem writeRead_hidden_elim {v out : Value} {τ : BC.Value}
 
 /-- **Peel the leading hidden shared loans off a write.**
 
-    A hidden shared loan is erased by `ToBc-SharedLoan-Hidden` and rebuilt
+    A hidden shared loan is erased by `toBC`'s hidden-SL case and rebuilt
     unchanged by `Write-SharedLoan`, so the whole alignment obligation is
     unaffected by it. This reduces `write_toBC_along_access` to the case where
     the source value is not a hidden shared loan, which is where the BC
     derivation can be inspected. -/
 private theorem realizesPath_peel {nv : Value} {old_r new_r' : BC.Value}
     {Pi : BC.PathElems}
-    (hnil : Pi = [] → ToBC nv new_r')
+    (hnil : Pi = [] → nv.toBC = new_r')
     (hstep : ∀ (o n r : Value) (Q : PathElems),
       (∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
         o ≠ .shrLoan false ℓ α u) →
-      ToBC o old_r → WriteRead o Q r → Write o Q nv n →
-      o.RealizesPath Pi Q → ToBC n new_r') :
+      o.toBC = old_r → WriteRead o Q r → Write o Q nv n →
+      o.RealizesPath Pi Q → n.toBC = new_r') :
     ∀ {old_l : Value} {Pi_l : PathElems}, old_l.RealizesPath Pi Pi_l →
-      ∀ {new_l read_l : Value}, ToBC old_l old_r →
+      ∀ {new_l read_l : Value}, old_l.toBC = old_r →
         WriteRead old_l Pi_l read_l → Write old_l Pi_l nv new_l →
-        ToBC new_l new_r' := by
+        new_l.toBC = new_r' := by
   intro old_l Pi_l hreal
   induction hreal with
   | @hidden v u ℓ α _ _ Q hv hPi_l _ ih =>
@@ -492,7 +470,7 @@ private theorem realizesPath_peel {nv : Value} {old_r new_r' : BC.Value}
           subst hQ
           subst hout
           exact ToBC.hiddenShrLoan
-            (ih hnil hstep hto.of_hiddenShrLoan hread.shrLoan_inv hwl')
+            (ih hnil hstep (ToBC.of_hiddenShrLoan hto) hread.shrLoan_inv hwl')
       | _ => simp only [reduceCtorEq] at *
   | nil hPi hPi_l =>
       intro new_l read_l _ _ hwl
@@ -510,7 +488,7 @@ private theorem realizesPath_peel {nv : Value} {old_r new_r' : BC.Value}
     §2.4: the LLBC^α path is no longer pinned to `ι(Π)` — it only has to
     *realise* `Π` (`Value.RealizesPath`), i.e. be `ι(Π)` with a `loan` inserted
     at each hidden shared loan crossed. Those loans are erased by
-    `ToBc-SharedLoan-Hidden` and rebuilt unchanged by `Write-SharedLoan`, so
+    `toBC`'s hidden-SL case and rebuilt unchanged by `Write-SharedLoan`, so
     they do not disturb the correspondence. -/
 theorem write_toBC_along_access {Γ : BC.LftCtx}
     {nv old_l new_l : Value} {nt old_r new_r new_r' : BC.Value}
@@ -518,18 +496,18 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
     {k : BC.Capa} {read_l : Value}
     (hacc : BC.Access Γ old_r P k nt Pi)
     (hk : k = .mut ∨ k = .noShrDeref)
-    (hto_old : ToBC old_l old_r) (hto_new : ToBC nv new_r)
+    (hto_old : old_l.toBC = old_r) (hto_new : nv.toBC = new_r)
     (hread : WriteRead old_l Pi_l read_l)
     (hwl : Write old_l Pi_l nv new_l)
     (hwr : BC.Write old_r Pi new_r new_r')
     (hreal : old_l.RealizesPath Pi Pi_l) :
-    ToBC new_l new_r' := by
+    new_l.toBC = new_r' := by
   induction hacc generalizing old_l new_l new_r' read_l Pi_l with
   | base hP hnt hPi =>
       subst hP
       subst hnt
       subst hPi
-      have hnew : ToBC nv new_r' := by
+      have hnew : nv.toBC = new_r' := by
         cases hwr with
         | base _ hout =>
             subst hout
@@ -579,8 +557,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
               injection hpr with _ hPiR
               subst hPiR
               subst hout
-              exact ToBC.box rfl
-                (ih hk hto_inner hread.derefBox_inv hwl' hwr' hrealInner) rfl
+              have he := ih hk hto_inner hread.derefBox_inv hwl' hwr' hrealInner
+              simp only [Value.toBC, he]
           | base hp _ => simp at hp
           | derefMutBorrow h _ _ _ => simp at h
           | derefShrBorrow h _ _ _ => simp at h
@@ -658,12 +636,11 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
                 injection hpR with _ hPiR
                 subst hPiR
                 subst hout
-                exact ToBC.fakeMutLoan rfl
-                  (ih hk hto_inner
-                    hread.fakeMutLoan_inv hwl' hwr' hrealInner) rfl
+                have he := ih hk hto_inner hread.fakeMutLoan_inv hwl' hwr' hrealInner
+                simp only [Value.toBC, he]
             | _ => simp only [reduceCtorEq] at *
         | _ => simp at *
-      · /- ToBc-MutLoan-Hidden: the source is a hidden mutable loan, which no
+      · /- `toBC`'s hidden-ML case: the source is a hidden mutable loan, which no
            `WriteRead` rule can enter. -/
         exact (writeRead_hidden_elim hguard hhidden hread).elim
   | derefMutBorrow hv hP hPi _ _ ih =>
@@ -700,9 +677,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
                 injection hpr with _ hPiR
                 subst hPiR
                 subst hout
-                exact ToBC.mutBorrow rfl
-                  (ih hk hto_cur
-                    hread.derefMutBorrow_inv hwl' hwr' hrealInner) rfl
+                have he := ih hk hto_cur hread.derefMutBorrow_inv hwl' hwr' hrealInner
+                simp only [Value.toBC, he]
             | base hp _ => simp at hp
             | derefBox h _ _ _ => simp at h
             | derefShrBorrow h _ _ _ => simp at h
@@ -738,7 +714,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       · /- A cyclic mutable borrow has ended, so no `Write` enters it through a
            `deref`; only a `cycle` projection can, and BC has none. -/
         cases hwl <;> simp_all
-      · /- ToBc-MutLoan-Hidden: the source is a hidden mutable loan, which no
+      · /- `toBC`'s hidden-ML case: the source is a hidden mutable loan, which no
            `WriteRead` rule can enter. -/
         exact (writeRead_hidden_elim hguard hhidden hread).elim
   | derefSharedBorrow _ _ _ hallow _ _ =>
@@ -786,9 +762,8 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
                 injection hpR with _ hPiR
                 subst hPiR
                 subst hout
-                exact ToBC.shrLoanVisible rfl
-                  (ih (Or.inr hk) hto_inner
-                    hread.shrLoan_inv hwl' hwr' hrealInner) rfl
+                have he := ih (Or.inr hk) hto_inner hread.shrLoan_inv hwl' hwr' hrealInner
+                simp only [Value.toBC, he]
             | base hp _ => simp at hp
             | derefBox h _ _ _ => simp at h
             | derefMutBorrow h _ _ _ => simp at h
@@ -1107,8 +1082,7 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
     (hacc : BC.EnvAccess Γ Ω.toBC p .mut τ ⟨i_r, Pi⟩)
     (hwl : EnvWrite Ω ⟨i_l, BC.PathElems.toLLBCA Pi⟩ nv Ω_l')
     (hwr : BC.EnvWrite Ω.toBC ⟨i_r, Pi⟩ nt Ω_r')
-    (hto_new : ToBC nv nt)
-    (hcons : ∀ q ∈ Ω.bindings, q.2.ConsIndexed) :
+    (hto_new : nv.toBC = nt) :
     Ω_l'.toBC = Ω_r' := by
   cases hacc with
   | @base i_r0 σ Pi0 hfind_r hlook_r hacc_inner hpath =>
@@ -1146,13 +1120,7 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
                   have hσ :=
                     Option.some.inj (hlook_r.symm.trans hlook_wr)
                   subst old_r
-                  have hto_old : ToBC w σ := by
-                    have ht := ToBC.total (v := w) (by
-                      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
-                      have hqcons := hcons (b_mem, _) h_mem
-                      exact hqcons)
-                    rw [hto_eq] at ht
-                    exact ht
+                  have hto_old : w.toBC = σ := hto_eq
                   have hto_out :=
                     write_toBC_along_access hacc_inner (Or.inl rfl)
                       hto_old hto_new hread_l hwrite_l hwrite_r
@@ -1183,7 +1151,7 @@ theorem envWrite_toBC {Ω Ω_l' : Env} {Ω_r' : BC.Env} {p : BC.Place}
                   have hget_lc : Ω.curFrame.bindings[i_l]? = some b_l := by
                     rw [Env.curFrame_bindings_getElem? hlt_l]
                     exact hget_l
-                  have hupd := bindingsToBC_update hto_out.toBC_eq
+                  have hupd := bindingsToBC_update hto_out
                     hfind_l hget_lc hfind_r hget_r
                   have hget_r' :
                       (bindingsToBC Ω.curFrame.bindings)[i_r]? =

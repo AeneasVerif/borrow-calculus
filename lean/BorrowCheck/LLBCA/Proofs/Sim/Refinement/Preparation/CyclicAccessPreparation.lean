@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBCA
 theorem PlaceEval.cml_step
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {P : Projs}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {future : BC.Value}
-    {suffix : List BC.Value} {T : String} {n : Option Nat} {cons : Bool}
+    {suffix : List BC.Value} {T : String} {n : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {values : List Value}
     (hp : PlaceEval Γ Ω pre (.cyclicMutLoan vis ℓ α future suffix) P .immut
       (.adt T n cons αs τs values) π) :
@@ -93,7 +93,7 @@ theorem MatchPreparation.finish_cyclic_observation
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
     {pre π_b : Path} {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {future promise current τ₀ η : BC.Value} {suffix : List BC.Value} {child w : Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.cyclicMutLoan vis ℓ α future suffix))
     (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ β promise current child))
     (himage : BC.SharedSubtype D Δ.toBC Γ child.toBC τ₀)
@@ -103,15 +103,15 @@ theorem MatchPreparation.finish_cyclic_observation
     (hs : SharedSubtypeVT D Δ Γ w η) (hcf : BC.ConstructorRefines D τ₀ η) :
     ∃ Ω' root, MatchPreparation D Δ Γ Ω Ω' ∧ EnvRead Ω' pre root ∧
       SharedSubtypeVT D Δ Γ root η := by
-  obtain ⟨hi₁, ha₁⟩ := hprep.refinement.preserves hinv hacyc
+  have hi₁ := hprep.refinement.preserves hinv
   have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
     simpa only [Env.consAnonList_nil] using hi₁.core.wellFormedAndLive
   have hchild := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
-  obtain ⟨w', hwread', himage'⟩ := hprep.shared_image_bound hinv hacyc hchild himage
+  obtain ⟨w', hwread', himage'⟩ := hprep.shared_image_bound hinv hchild himage
   cases hwread.det hwread'
   obtain ⟨c, hborrow₁⟩ := hprep.read_cmb hborrow
   cases (hborrow₁.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))).det hwread
-  obtain ⟨bases₁, hsnap₁, htable₁, hi₂, ha₂⟩ := MatchPreparation.snapshot_all hi₁ ha₁
+  obtain ⟨bases₁, hsnap₁, htable₁, hi₂⟩ := MatchPreparation.snapshot_all hi₁
   have hbounds : w.SnapshotBounds D Δ Γ bases₁ := by
     cases hwread with
     | base hlook hread =>
@@ -122,7 +122,7 @@ theorem MatchPreparation.finish_cyclic_observation
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
       (.cyclicMutBorrow ℓ β promise current (w.cyclicSnapshot bases₁ true)) :=
     hborrow₁.cyclicSnapshot_cmb bases₁
-  obtain ⟨bases₂, hsnap₂, htable₂, hi₃, ha₃⟩ := MatchPreparation.snapshot_all hi₂ ha₂
+  obtain ⟨bases₂, hsnap₂, htable₂, hi₃⟩ := MatchPreparation.snapshot_all hi₂
   obtain ⟨f, s, hr₂⟩ := (hprep.trans hsnap₁).read_cml hr
   have hentry := htable₂ hborrow₂
   have hroot : EnvRead ((Ω₁.cyclicSnapshot bases₁).cyclicSnapshot bases₂) pre

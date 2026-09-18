@@ -592,8 +592,8 @@ def EquivType (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ₁ τ₂ : Value) 
 
 
 mutual
-/-- `Γ ⊢ τ` — every lifetime occurring in the type `τ` is live under `Γ`. Used as a
-    well-formedness premise on promise types (so freshly-created loans/borrows are all-live). -/
+/-- `Γ ⊢ valid(τ)` — every lifetime occurrence inspected in `τ` is empty or live
+    under `Γ`. Bottom layout annotations are ignored. -/
 @[typst "jallvalid" [true, true]]
 def Value.AllValidLifetimes (Γ : LftCtx) : Value → Prop
   | .lit _ => True

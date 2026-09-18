@@ -53,8 +53,8 @@ theorem callee_type_variable_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {σ : BC.Subst} {τs : List BC.Value}
     (hσ : ∀ (j : Nat) a, f_d.typeVars[j]? = some a → τs[j]? = some (σ.applyTy a))
     (hfallback : ∀ a, a ∉ f_d.typeVars → σ.applyTy a = .var a)
-    (hargs : ∀ τ ∈ τs, τ.Endable D Δ Ξ Alpha) :
-    ∀ a, (σ.applyTy a).Endable D Δ Ξ Alpha := by
+    (hargs : ∀ τ ∈ τs, τ.Endable D Δ (Ξ.killSet Alpha)) :
+    ∀ a, (σ.applyTy a).Endable D Δ (Ξ.killSet Alpha) := by
   intro a
   by_cases ha : a ∈ f_d.typeVars
   · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp ha

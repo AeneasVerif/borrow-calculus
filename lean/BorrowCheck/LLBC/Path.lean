@@ -60,7 +60,7 @@ inductive Read : Value → PathElems → Value → Prop where
       {Pi Q : PathElems},
       v = .tuple vs → vs[f]? = some v_f → Pi = .field f :: Q →
       Read v_f Q w → Read v Pi w
-  | fieldAdt : ∀ {v w v_f : Value} {T : String} {n : Option Nat}
+  | fieldAdt : ∀ {v w v_f : Value} {T : String} {n : Nat}
       {τs : List BC.Value} {vs : List Value} {f : Nat} {Pi Q : PathElems},
       v = .adt T n τs vs → vs[f]? = some v_f → Pi = .field f :: Q →
       Read v_f Q w → Read v Pi w
@@ -93,7 +93,7 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       v = .tuple vs → vs[f]? = some v_f → Pi = .field f :: Q →
       v' = .tuple (vs.set f v'_f) →
       Write v_f Q w v'_f → Write v Pi w v'
-  | fieldAdt : ∀ {v w v' v_f v'_f : Value} {T : String} {n : Option Nat}
+  | fieldAdt : ∀ {v w v' v_f v'_f : Value} {T : String} {n : Nat}
       {τs : List BC.Value} {vs : List Value} {f : Nat} {Pi Q : PathElems},
       v = .adt T n τs vs → vs[f]? = some v_f → Pi = .field f :: Q →
       v' = .adt T n τs (vs.set f v'_f) →
@@ -147,7 +147,7 @@ inductive PlaceEval (Ω : Env) :
       PlaceEval Ω (π ++ [PathElem.field f]) v_f Q k w π' →
       PlaceEval Ω π v P k w π'
   | fieldAdt : ∀ {π π' : Path} {v w v_f : Value} {T : String}
-      {n : Option Nat} {τs : List BC.Value} {vs : List Value} {f : Nat}
+      {n : Nat} {τs : List BC.Value} {vs : List Value} {f : Nat}
       {P Q : Projs} {k : Capa},
       v = .adt T n τs vs → vs[f]? = some v_f → P = BC.Proj.field f :: Q →
       PlaceEval Ω (π ++ [PathElem.field f]) v_f Q k w π' →

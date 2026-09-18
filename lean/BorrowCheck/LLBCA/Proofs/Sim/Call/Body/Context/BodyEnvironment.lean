@@ -83,12 +83,12 @@ theorem callee_reorg_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ ∅)
+    (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
     (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
       BC.Forgettable D Δ Γ ∅ inside τ)
     (ha : ∀ p ∈ Ω.bindings, p.2.ArityOk D)
     (hgroup : BC.EndableLifetimeCtx Ξ Alpha)
-    (he : BC.Endable D f_d.tyVarCtx Ξ Alpha Ω)
+    (he : BC.Endable D f_d.tyVarCtx (Ξ.killSet Alpha) Ω)
     (hfinish : BC.Env.EndLifetimes D (Ξ.killSet Alpha) Ω Ω') :
     BC.DirectReorg D Δ (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω)
       (liftContext Γ (Ξ.killSet Alpha) σ.applyLft) (substEnv σ Ω') := by

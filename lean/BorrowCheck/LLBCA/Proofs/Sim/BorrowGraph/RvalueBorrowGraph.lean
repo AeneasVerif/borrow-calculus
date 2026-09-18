@@ -103,7 +103,7 @@ theorem EvalOp.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (he : EvalOp D Δ Γ Ω op v Ω') (hb : Ω.BorrowBound R) :
     (Env.consAnon v Ω').BorrowBound R := by
   induction he with
-  | move hop hp hm ht hc hw =>
+  | move hop hp hm hc hw =>
       apply Env.borrowBound_consAnon_iff.mpr
       exact ⟨hb.read hp.read_at_output,
         hb.write hw hp.read_at_output

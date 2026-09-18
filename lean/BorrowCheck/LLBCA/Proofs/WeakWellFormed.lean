@@ -134,9 +134,7 @@ theorem weak_latestFuture {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact ⟨hw', hc.trans hc'⟩
 
 private theorem weak_compat_view {D : BC.DeclCtx} {v : Value} {τ : BC.Value}
-    (h : CompatType D v τ) : BC.Compat D v.toBC τ := by
-  obtain ⟨μ, hm, hc⟩ := h
-  simpa only [hm.toBC_eq] using hc
+    (h : CompatType D v τ) : BC.Compat D v.toBC τ := h
 
 mutual
 
@@ -207,8 +205,7 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       simp only [Value.WeakWellFormed] at h
       simpa only [Value.toBC, BC.Value.WellFormed] using Value.WeakWellFormed.toBC h
   | adt T tag cons αs ts vs =>
-      obtain ⟨⟨Td, hd, hα, ht, n, htag, hn, hfields⟩, hvs, hheader⟩ := h
-      subst tag
+      obtain ⟨⟨Td, hd, hα, ht, hn, hfields⟩, hvs, hheader⟩ := h
       cases cons with
       | false => simpa only [Value.toBC] using hheader
       | true =>
@@ -262,46 +259,6 @@ theorem Values.WeakWellFormed.set {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Va
   rcases List.mem_or_eq_of_mem_set hu with hu | rfl
   · exact h.mem hu
   · exact hv
-
-mutual
-
-theorem Value.WeakWellFormed.consIndexed {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
-    (h : v.WeakWellFormed D Δ) : v.ConsIndexed := by
-  cases v with
-  | lit lv | var a v | mutLoan vis ℓ α₀ α τ ts | deadMutBorrow α tp tc ov
-  | cyclicMutLoan vis ℓ α τ ts | cyclicMutBorrow ℓ α tp tc v
-  | virtualMutLoan α₀ α v τ ts | shrBorrow ℓ P α₀ τ₀ α τ
-  | deadShrBorrow α τ ov | bot ov τ =>
-      simp only [Value.ConsIndexed]
-  | tuple vs =>
-      exact Values.WeakWellFormed.consIndexed h
-  | mutBorrow ℓ α₀ α τ v =>
-      simp only [Value.ConsIndexed]
-      exact Value.WeakWellFormed.consIndexed h.2.1
-  | fakeMutLoan α v | shrLoan vis ℓ α v | box v =>
-      simp only [Value.WeakWellFormed] at h
-      simp only [Value.ConsIndexed]
-      exact Value.WeakWellFormed.consIndexed h
-  | adt T tag cons αs ts vs =>
-      obtain ⟨⟨Td, hd, ha, ht, n, rfl, hn, hf⟩, hvs, hh⟩ := h
-      simp only [Value.ConsIndexed]
-      intro hcons
-      exact ⟨rfl, Values.WeakWellFormed.consIndexed hvs⟩
-termination_by sizeOf v
-
-theorem Values.WeakWellFormed.consIndexed {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
-    (h : Values.WeakWellFormed D Δ vs) : Values.ConsIndexed vs := by
-  cases vs with
-  | nil => trivial
-  | cons v vs =>
-      exact ⟨Value.WeakWellFormed.consIndexed h.1, Values.WeakWellFormed.consIndexed h.2⟩
-termination_by sizeOf vs
-
-end
-
-theorem Value.WeakWellFormed.toBC_judgement {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
-    (h : v.WeakWellFormed D Δ) : ToBC v v.toBC :=
-  ToBC.total h.consIndexed
 
 end BorrowCheck.LLBCA
 

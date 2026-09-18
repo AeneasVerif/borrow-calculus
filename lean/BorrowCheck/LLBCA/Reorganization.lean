@@ -186,11 +186,11 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       v' = .box v'₀ →
       EndLifetimes D Γ v₀ v'₀ →
       EndLifetimes D Γ v v'
-  | adt : ∀ {v v' : Value} {T : String} {n? : Option Nat} {cons : Bool}
+  | adt : ∀ {v v' : Value} {T : String} {n : Nat} {cons : Bool}
       {αs : List (Option Lifetime)} {τs ρs : List BC.Value}
       {υs υs' : List Value},
-      v = .adt T n? cons αs τs υs →
-      v' = .adt T n? cons (BC.endLftArgs Γ αs) ρs υs' →
+      v = .adt T n cons αs τs υs →
+      v' = .adt T n cons (BC.endLftArgs Γ αs) ρs υs' →
       (hlenτ : τs.length = ρs.length) →
       (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Γ τs[j] ρs[j]) →
       (hlenυ : υs.length = υs'.length) →
@@ -280,8 +280,8 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
       .deadShrBorrow (α.map σ) (τ.substLifetimes σ)
         (some (v.substLifetimes σ))
   | .box v => .box (v.substLifetimes σ)
-  | .adt T n? cons αs τs vs =>
-      .adt T n? cons (αs.map (fun α => α.map σ))
+  | .adt T n cons αs τs vs =>
+      .adt T n cons (αs.map (fun α => α.map σ))
         (τs.map (BC.Value.substLifetimes σ))
         (vs.map (Value.substLifetimes σ))
   | .bot none τ =>
@@ -328,80 +328,80 @@ def EnvSubtype (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω Ω' : Env) : P
     Like metadata ending, this auxiliary does not select or kill a seed set. -/
 def EndingHasType (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (v : Value) (τ : BC.Value) : Prop :=
-  ∃ τ_v τ'_v τ',
-    ToBC v τ_v ∧
-    BC.Value.EndLifetimes D Γ τ_v τ'_v ∧
+  ∃ τ'_v τ',
+    BC.Value.EndLifetimes D Γ v.toBC τ'_v ∧
     BC.Value.EndLifetimes D Γ τ τ' ∧
     BC.Subtype D Δ.toBC Γ ∅ τ'_v τ'
 
-/-- Recursive endability for LLBCα values. Subvalues omitted from BC are not
-    traversed. -/
+/-- Recursive endability for LLBCα values in the supplied target context.
+    To end a seed set `Alpha`, callers supply `Γ.killSet Alpha`.
+    Subvalues omitted from BC are not traversed. -/
 def Value.Endable
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     : Value → Prop
   | .lit _ => True
-  | .var _ v => v.Endable D Δ Γ Alpha
-  | .tuple vs => ∀ v ∈ vs, v.Endable D Δ Γ Alpha
+  | .var _ v => v.Endable D Δ Γ
+  | .tuple vs => ∀ v ∈ vs, v.Endable D Δ Γ
   | .mutLoan _ _ _ _ τ_f τs =>
-      (latestFuture τ_f τs).Endable D Δ.toBC Γ Alpha
+      (latestFuture τ_f τs).Endable D Δ.toBC Γ
   /- Mirrors BC's clause: the recursion into the current value is
      unconditional, and only the give-back check is guarded. -/
   | .mutBorrow _ _ α τ_p v_c =>
-      (LftDead (Γ.killSet Alpha) α → HasType D Δ (Γ.killSet Alpha) ∅ v_c τ_p) ∧
-      v_c.Endable D Δ Γ Alpha
+      (LftDead Γ α → HasType D Δ Γ ∅ v_c τ_p) ∧
+      v_c.Endable D Δ Γ
   /- Like the cyclic case below, a dead mutable borrow records that its *BC
      projection* is endable. Answering `True` would make LLBCα's `Endable`
      strictly weaker than BC's on this constructor, which breaks
      `Value.Endable v → BC.Value.Endable v.toBC`. -/
   | .deadMutBorrow α τ_p τ_c _ =>
-      (BC.Value.mutBorrow α τ_p τ_c).Endable D Δ.toBC Γ Alpha
+      (BC.Value.mutBorrow α τ_p τ_c).Endable D Δ.toBC Γ
   | .cyclicMutLoan _ _ _ τ_f τs =>
-      (latestFuture τ_f τs).Endable D Δ.toBC Γ Alpha
+      (latestFuture τ_f τs).Endable D Δ.toBC Γ
   | .cyclicMutBorrow _ β τ_p τ_c _ =>
       /- `Endable` records that the *BC projection* of the environment was
          endable, and BC sees a cyclic mutable borrow as `mut_borrow β τ_p τ_c`
          — the retained value is erased. So the obligation is exactly BC's own,
          on the projection; unfolded it reads
-           `(Γ.kill Α ⊢ dead(β) → Γ.kill Α ⊢ τ_c ≤ τ_p) ∧ τ_c.Endable`,
+           `(Γ ⊢ dead(β) → Γ ⊢ τ_c ≤ τ_p) ∧ τ_c.Endable`,
          i.e. the recursion into `τ_c` is unconditional and only the give-back
          check is guarded. -/
-      (BC.Value.mutBorrow β τ_p τ_c).Endable D Δ.toBC Γ Alpha
+      (BC.Value.mutBorrow β τ_p τ_c).Endable D Δ.toBC Γ
   | .virtualMutLoan _ _ _ τ_f τs =>
-      (latestFuture τ_f τs).Endable D Δ.toBC Γ Alpha
+      (latestFuture τ_f τs).Endable D Δ.toBC Γ
   | .fakeMutLoan _ v =>
-      v.Endable D Δ Γ Alpha
+      v.Endable D Δ Γ
   | .shrLoan _ _ _ v =>
-      v.Endable D Δ Γ Alpha
+      v.Endable D Δ Γ
   | .shrBorrow .. => True
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some _) => True
-  | .box v => v.Endable D Δ Γ Alpha
+  | .box v => v.Endable D Δ Γ
   -- Folded ADT fields are omitted from BC and are not traversed. Their folded
   -- BC type remains endable for its declared field types.
   | .adt T _ cons αs τs vs =>
       if cons then
-        ∀ v ∈ vs, v.Endable D Δ Γ Alpha
+        ∀ v ∈ vs, v.Endable D Δ Γ
       else
-        (BC.Value.adt T αs τs).Endable D Δ.toBC Γ Alpha
+        (BC.Value.adt T αs τs).Endable D Δ.toBC Γ
   | .bot none _ => True
   | .bot (some _) _ => True
 
 abbrev Values.Endable
-    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Alpha : Finset Lifetime)
+    (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (vs : List Value) : Prop :=
-  ∀ v ∈ vs, v.Endable D Δ Γ Alpha
+  ∀ v ∈ vs, v.Endable D Δ Γ
 
 /-- Recursive endability of an LLBCα environment. Only the named bindings of
     the current frame are represented in BC and therefore checked; the anonymous
     ones are skipped by quantifying over named bindings directly, exactly as the
-    reference writes `∀ x ↦ v ∈ Ω.currentFrame.bindings, endable(𝒟, Δ, Γ, Α, v)`
+    reference writes `∀ x ↦ v ∈ Ω.currentFrame.bindings, endable(𝒟, Δ, Γ, v)`
     (`doc/Proofs/llbca.typ`, § Reorganizations). -/
-@[typst "pendable" [true, true, true, true, true] false]
+@[typst "pendable" [true, true, true, true] false]
 def Endable
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
-    (Alpha : Finset Lifetime) (Ω : Env) : Prop :=
+    (Ω : Env) : Prop :=
   ∀ {x : String} {v : Value},
-    (.named x, v) ∈ Ω.curFrame.bindings → v.Endable D Δ Γ Alpha
+    (.named x, v) ∈ Ω.curFrame.bindings → v.Endable D Δ Γ
 
 @[rules "LLBCα rules for ending individual loans and borrows (without reflexivity and transitivity)", "ReorgEnd",
   typst "jreorgend" [true, true, true, true, true]]
@@ -448,7 +448,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       DirectReorgEnd D Δ Γ Ω Ω'
   | mutBorrowKill : ∀ {π_b π_l π_src : Path} {vis_l : Bool} {ℓ : LoanId}
       {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
-      {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
+      {τ_p τ_f : BC.Value} {τs : List BC.Value}
       {v_c v_f v_src : Value} {Ω₁ : Env}
       {Α_l : BC.LftSet} {P_src : Projs},
       EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v_c) →
@@ -457,8 +457,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       LftDead Γ (some α₀) →
       ((LftLive Γ α_l ∧ α'_l = some α_l) ∨
         (LftDead Γ (some α_l) ∧ α'_l = none)) →
-      ToBC v_c τ_c →
-      EnvWrite Ω π_b (.deadMutBorrow none τ_p τ_c none) Ω₁ →
+      EnvWrite Ω π_b (.deadMutBorrow none τ_p v_c.toBC none) Ω₁ →
       EnvRead Ω π_src v_src →
       OuterSharedLoans Ω ∅ π_src v_src P_src Α_l π_l →
       subtypedValSequence D Δ Γ Α_l Ω.loanSet v_c (τ_f :: τs) v_f →
@@ -474,7 +473,7 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   | mutBorrowCyclic : ∀ {π_b : Path} {π_l : PathElems}
       {vis_l : Bool} {ℓ : LoanId}
       {α₀ α_l : Lifetime} {α α'_l : Option Lifetime}
-      {τ_p τ_c τ_f : BC.Value} {τs : List BC.Value}
+      {τ_p τ_f : BC.Value} {τs : List BC.Value}
       {v_c v'_c : Value},
       EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v_c) →
       EnvRead Ω (π_b ++ (PathElem.deref :: π_l))
@@ -483,10 +482,9 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       ((LftLive Γ α_l ∧ α'_l = some α_l) ∨
         (LftDead Γ (some α_l) ∧ α'_l = none)) →
       Write v_c π_l (.cyclicMutLoan vis_l ℓ α'_l τ_f τs) v'_c →
-      /- `τ_c` is the BC type of the retained value at the moment the borrow is
-         ended; from here on BC sees `τ_c` and never `v'_c` itself. -/
-      ToBC v'_c τ_c →
-      EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω' →
+      /- Store the rebuilt value's conversion; later conversion of the cyclic
+         borrow observes this stored type, not the retained value itself. -/
+      EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
   /-- ReorgEnd-CyclicMutableBorrow: `mutBorrowKill` transposed to a cyclic pair,
       applicable once the cycle has been broken. -/
@@ -596,7 +594,7 @@ inductive DirectReorg (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       DirectReorg D Δ Γ Ω Γ' Ω'
   | endLifetimes : ∀ {Alpha : Finset Lifetime} {Ωe : Env},
       BC.EndableLifetimeCtx Γ Alpha →
-      Endable D Δ Γ Alpha Ω →
+      Endable D Δ (Γ.killSet Alpha) Ω →
       Γ' = Γ.killSet Alpha →
       ReorgEnd D Δ (Γ.killSet Alpha) Ω Ωe →
       Ωe.noLifetimeFor (Γ.killSet Alpha) →

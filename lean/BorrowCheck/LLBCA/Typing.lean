@@ -2,7 +2,7 @@
   BorrowCheck.LLBCA.Typing — Typing of an LLBC^α value as a BC type
 
   `HasType` is defined in `LLBCA.Subtyping`:
-    D, Δ, Γ, Α ⊢ v ⊑ τ := ∃ τ_v, ToBC v τ_v ∧ BC.Subtype D Δ.toBC Γ Α τ_v τ
+    D, Δ, Γ, Α ⊢ v ⊑ τ := BC.Subtype D Δ.toBC Γ Α v.toBC τ
 -/
 module
 
@@ -14,7 +14,8 @@ public import BorrowCheck.DocGen.Attr
 namespace BorrowCheck.LLBCA
 
 mutual
-/-- Every optional lifetime stored in a value is empty or live in `Γ`. -/
+/-- `Γ ⊢ valid(v)` — every inspected lifetime is empty or live in `Γ`.
+    Bottom layout annotations are ignored. -/
 @[typst "jallvalid" [true, true]]
 def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
@@ -64,7 +65,7 @@ def Values.AllValidLifetimes (Γ : BC.LftCtx) : List Value → Prop
       Value.AllValidLifetimes Γ v ∧ Values.AllValidLifetimes Γ vs
 end
 
-/-- Every binding value in the environment has only valid optional lifetimes. -/
+/-- `Γ ⊢ valid(Ω)` — every binding value has only valid lifetime occurrences. -/
 @[typst "jallvalid" [true, true]]
 def Env.AllValidLifetimes (Γ : BC.LftCtx) (Ω : Env) : Prop :=
   ∀ p ∈ Ω.bindings, Value.AllValidLifetimes Γ p.2

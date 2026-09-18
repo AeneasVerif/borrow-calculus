@@ -50,9 +50,7 @@ theorem Env.WellFormed.snapshot_bounds
     hΩ.cmlToCmb (EnvRead.base (π := ⟨i, P⟩) hlook hr)
   rw [htable hc]
   obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read hc
-  obtain ⟨σ, hto, hs⟩ := ht
-  rw [← hto.toBC_eq] at hs
-  exact ⟨hcw.2.2.2.1.toBC, hs⟩
+  exact ⟨hcw.2.2.2.1.toBC, ht⟩
 
 /-- Every source loan's selected payload lies in its own source binding.
     Containment comes from ClosedCycles, not a new guard on refinement. -/
@@ -111,8 +109,7 @@ theorem Value.cyclicSnapshot_pairs
     (c.cyclicSnapshot_ordinaryBases true hpayloadBounds) hcw hcw'
   refine ⟨Q, β, τ_p, τ_c, c.cyclicSnapshot bases true, hcout, ?_⟩
   rw [htable]
-  exact ⟨(c.cyclicSnapshot bases true).toBC,
-    ToBC.total (Value.WellFormed.consIndexed _ hcw'), hdec⟩
+  exact hdec
 
 end BorrowCheck.LLBCA
 

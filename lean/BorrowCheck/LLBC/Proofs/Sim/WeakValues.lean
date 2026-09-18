@@ -7,9 +7,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Layout
 namespace BorrowCheck.LLBCA
 
 private theorem compat_view {D : BC.DeclCtx} {v : Value} {τ : BC.Value}
-    (h : CompatType D v τ) : BC.Compat D v.toBC τ := by
-  obtain ⟨μ, hm, hc⟩ := h
-  simpa only [hm.toBC_eq] using hc
+    (h : CompatType D v τ) : BC.Compat D v.toBC τ := h
 
 private theorem weak_future {D : BC.DeclCtx} {Δ : TyVarCtx}
     {τ t : BC.Value} {ts : List BC.Value}
@@ -22,17 +20,14 @@ private theorem weak_future {D : BC.DeclCtx} {Δ : TyVarCtx}
   · exact ⟨(hs t ht).1, hlast.symm.trans (hs t ht).2⟩
 
 private theorem weak_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {T : String} {tag : Option Nat} {cons : Bool} {αs : List (Option Lifetime)}
+    {T : String} {tag : Nat} {cons : Bool} {αs : List (Option Lifetime)}
     {ts : List BC.Value} {vs : List Value}
     (h : (Value.adt T tag cons αs ts vs).WeakWellFormed D Δ) :
     BC.Compat D (Value.adt T tag cons αs ts vs).toBC (.adt T αs ts) := by
   apply BC.Compat.ofShape h.toBC h.2.2
   cases cons with
   | false => simp [Value.toBC, BC.Value.shape]
-  | true =>
-      cases tag with
-      | none => simp [Value.toBC, BC.Value.shape]
-      | some n => simp [Value.toBC, BC.Value.shape]
+  | true => simp [Value.toBC, BC.Value.shape]
 
 theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
@@ -140,15 +135,13 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv
       simp only [Value.toBC]
       exact .bot rfl ((compat_view hw.1).symm.trans (ih hw.2.1))
-  | adt hv ht hd hc hidx hm hf hlen hs ih =>
+  | adt hv ht hd hc hm hf hlen hs ih =>
       subst hv; subst ht
       exact (weak_adt_fold hw).trans hc
   | cons hv ht hc hlen hs ih =>
       subst hv; subst ht
       have hfold := weak_adt_fold hw
-      obtain ⟨⟨Td, hd, ha, ht, m, hidx, hm, hf⟩, hvs, hh⟩ := hw
-      injection hidx with hidx
-      subst m
+      obtain ⟨⟨Td, hd, ha, ht, hm, hf⟩, hvs, hh⟩ := hw
       obtain ⟨hlenf, hfields⟩ := hf _ rfl
       apply hfold.trans
       apply BC.Compat.symm
@@ -197,7 +190,7 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       obtain ⟨τ, hl, ht, hcompat, hiw⟩ := hw
       obtain ⟨hw', hc'⟩ := ih hiw
       refine ⟨⟨τ, hl, ht, ?_, hw'⟩, ?_⟩
-      · exact ⟨_, hw'.toBC_judgement, hc'.symm.trans (compat_view hcompat)⟩
+      · exact hc'.symm.trans (compat_view hcompat)
       · simp only [Value.toBC]
         exact .refl rfl
   | shrBorrow hv hv' hs hl =>

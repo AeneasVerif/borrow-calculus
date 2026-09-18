@@ -192,7 +192,7 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     subst v'
     simpa only [Value.CyclicBaseShape] using hseq.latestFuture_shape
   case virtualMutLoan =>
-    intro Α Λ v v' vi vi' α₀ α β τ tv ts ts' hv hv' hl hp hs hseq ht hb hf ih ihf h
+    intro Α Λ v v' vi vi' α₀ α β τ ts ts' hv hv' hl hp hs hseq hb hf ih ihf h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢; exact ih h
   case fakeMutLoan =>
     intro Α Λ v v' vi vi' α β hv hv' hl hs ih h
@@ -229,7 +229,7 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     exact ih i (by omega) (h _ (List.getElem_mem (by omega)))
   case adt =>
     intro Α Λ v v' T tag cons cons' αs αs' ts ts' vs vs'
-      hv hv' hh hlen hs ht hc ih h
+      hv hv' hh hlen hs ht ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢
     intro u hu
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
@@ -256,7 +256,7 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     subst v'; simp only [Value.CyclicBaseShape]
     intro u hu; cases hu; exact h
   case virtualMutLoanRight =>
-    intro Α Λ v v' vi vi' α τ tv ts hv hv' hl hs hf ht hb hseq ih ihf h
+    intro Α Λ v v' vi vi' α τ ts hv hv' hl hs hf hb hseq ih ihf h
     subst v; subst v'; simp only [Value.CyclicBaseShape]; exact ih h
   case fakeMutLoanRight =>
     intro Α Λ v v' vi vi' α hv hv' hs ih h

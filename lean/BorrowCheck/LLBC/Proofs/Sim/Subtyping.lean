@@ -14,7 +14,7 @@ inductive ValueContext where
   | shrLoan (ℓ : LoanId) (inner : ValueContext)
   | cyclicMutBorrow (ℓ : LoanId) (τ : BC.Value) (inner : ValueContext)
   | tuple (left : List LLBC.Value) (inner : ValueContext) (right : List LLBC.Value)
-  | adt (T : String) (tag : Option Nat) (ts : List BC.Value)
+  | adt (T : String) (tag : Nat) (ts : List BC.Value)
       (left : List LLBC.Value) (inner : ValueContext) (right : List LLBC.Value)
 
 def ValueContext.plug (C : ValueContext) (v : LLBC.Value) : LLBC.Value :=
@@ -375,7 +375,7 @@ theorem target_env_write_det {Ω Ω' Ω'' : LLBC.Env} {π : LLBC.Path} {new : LL
 
 inductive Container where
   | tuple
-  | adt (T : String) (tag : Option Nat) (ts : List BC.Value)
+  | adt (T : String) (tag : Nat) (ts : List BC.Value)
 
 def Container.build (K : Container) (vs : List LLBC.Value) : LLBC.Value :=
   match K with
@@ -550,9 +550,7 @@ theorem chain_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Λ : Finset LoanId}
   exact loop n le_rfl
 
 private theorem compatType_bc {D : BC.DeclCtx} {v : Value} {τ : BC.Value}
-    (h : CompatType D v τ) : BC.Compat D v.toBC τ := by
-  obtain ⟨μ, ht, hc⟩ := h
-  simpa only [← ht.toBC_eq] using hc
+    (h : CompatType D v τ) : BC.Compat D v.toBC τ := h
 
 def SubtypeResult (D : BC.DeclCtx) (Δ : TyVarCtx) (Λ : Finset LoanId)
     (v' : Value) (w : LLBC.Value) : Prop :=
@@ -1040,12 +1038,12 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst u
       exact hm
   case virtualMutLoan =>
-    intro Α Λ v v' vi vi' α₀ α β τ_f τ_v ts ts' hv hv' hα hprefix
-      hsub hseq hto hbase hforget ih hforgetIh hm w hr
+    intro Α Λ v v' vi vi' α₀ α β τ_f ts ts' hv hv' hα hprefix
+      hsub hseq hbase hforget ih hforgetIh hm w hr
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ (.virtualMutLoan α₀ α vi τ_f ts)
         (.virtualMutLoan α₀ β vi' τ_f ts') :=
-      .virtualMutLoan rfl rfl hα hprefix hsub hseq hto hbase hforget
+      .virtualMutLoan rfl rfl hα hprefix hsub hseq hbase hforget
     have hi := hm.read (.virtualMutLoan rfl rfl (.base rfl rfl))
     have ha := hm.root.annotations
     simp only [Value.AnnotationsWf] at ha
@@ -1068,15 +1066,13 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst u
       exact hm'
   case virtualMutLoanRight =>
-    intro Α Λ v v' vi vi' α τ_f τ_v ts hv hv' hlive hsub hforget hto hbase hseq
+    intro Α Λ v v' vi vi' α τ_f ts hv hv' hlive hsub hforget hbase hseq
       ih hforgetIh hm w hr
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ vi (.virtualMutLoan α α vi' τ_f ts) :=
-      .virtualMutLoanRight rfl rfl hlive hsub hforget hto hbase hseq
+      .virtualMutLoanRight rfl rfl hlive hsub hforget hbase hseq
     obtain ⟨w', hr', hc, hm'⟩ := ih hm hr
-    have hwv : τ_v.WellFormed D Δ.toBC := by
-      simpa only [← hto.toBC_eq] using hm'.root.layout.bcWf
-    have hbaseWf := (hbase.wellFormed_compat hD).1.mp hwv
+    have hbaseWf := (hbase.wellFormed_compat hD).1.mp hm'.root.layout.bcWf
     have hts := subtypeSequence.wellFormed hD hseq hbaseWf
     have hlast := BC.Value.WellFormed.latestFuture hbaseWf hts
     have hrel : ToLLBC D Δ (.virtualMutLoan α α vi' τ_f ts) w' := .virtualMutLoan rfl hr'
@@ -1127,11 +1123,11 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact hmems' u hu
   case adt =>
     intro Α Λ v v' T tag cons cons' αs αs' ts ts' vs vs'
-      hv hv' hheader hlen hsubs hfieldTypes hconsSome ih hm w hr
+      hv hv' hheader hlen hsubs hfieldTypes ih hm w hr
     subst v; subst v'
     have hparent : Subtype D Δ Γ Α Λ (.adt T tag cons αs ts vs) (.adt T tag cons' αs' ts' vs') :=
-      .adt rfl rfl hheader hlen hsubs hfieldTypes hconsSome
-    obtain ⟨n, htag, hctor₀⟩ := hm.root.ctor rfl
+      .adt rfl rfl hheader hlen hsubs hfieldTypes
+    have hctor₀ := hm.root.ctor rfl
     have hhead₀ := (BC.Value.WellFormed.cons_iff.mp hctor₀).1
     have hhead₁ := (hheader.wellFormed_compat hD).1.mp hhead₀
     have hheadComp := hheader.toCompat hD hhead₀
@@ -1164,12 +1160,12 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply Value.MemoryWf.of_subtype_layout hD hparent hm hOld hrel hchange.layout
     · cases cons' with
       | false => simpa only [Value.toBC] using hhead₁
-      | true => simpa only [htag, Value.toBC] using hctor₁
+      | true => simpa only [Value.toBC] using hctor₁
     · simp only [Value.AnnotationsWf]
       exact ⟨(BC.Value.WellFormed.adt_iff.mp hhead₁).2, fun u hu => (hmems' u hu).root.annotations⟩
     · intro T' tag' cons'' αs'' ts'' vs'' he
       cases he
-      exact ⟨n, htag, hctor₁⟩
+      exact hctor₁
     · intro k P α₀ τ₀ α τ he
       cases he
     · intro e u hg

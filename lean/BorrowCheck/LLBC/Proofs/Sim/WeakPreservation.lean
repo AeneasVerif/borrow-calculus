@@ -9,13 +9,10 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 
 namespace BorrowCheck.LLBCA
 
-private theorem replace_compatible {D : BC.DeclCtx} {Δ : TyVarCtx}
+private theorem replace_compatible {D : BC.DeclCtx}
     {v v' : Value} {τ : BC.Value} (h : CompatType D v τ)
-    (hw : v'.WeakWellFormed D Δ) (hc : BC.Compat D v.toBC v'.toBC) :
-    CompatType D v' τ := by
-  obtain ⟨μ, ht, hcompat⟩ := h
-  refine ⟨_, hw.toBC_judgement, hc.symm.trans ?_⟩
-  simpa only [ht.toBC_eq] using hcompat
+    (hc : BC.Compat D v.toBC v'.toBC) :
+    CompatType D v' τ := hc.symm.trans h
 
 theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v out new old : Value} {P : PathElems}
@@ -34,7 +31,7 @@ theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hchild' := ih hchild hn hread hc
       have hcomp := OperandPreservation.write_toBC_compat hw hread
         (OperandPreservation.LayoutTree.of_weak hD hΔ hchild) hc
-      exact ⟨τ, hl, ht, replace_compatible hcompat hchild' hcomp, hchild'⟩
+      exact ⟨τ, hl, ht, replace_compatible hcompat hcomp, hchild'⟩
   | derefBox he hP hout hw ih | fakeMutLoan he hP hout hw ih
   | shrLoan he hP hout hw ih =>
       subst he; subst hP; subst hout
@@ -46,28 +43,28 @@ theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hchild' := ih hv.2.1 hn hread hc
       have hcomp := OperandPreservation.write_toBC_compat hw hread
         (OperandPreservation.LayoutTree.of_weak hD hΔ hv.2.1) hc
-      exact ⟨replace_compatible hv.1 hchild' hcomp, hchild', hv.2.2⟩
+      exact ⟨replace_compatible hv.1 hcomp, hchild', hv.2.2⟩
   | deadMutBorrow he hP hout hw ih | cyclicMutBorrow he hP hout hw ih =>
       subst he; subst hP; subst hout
       have hread := hr.after_child rfl
       have hchild' := ih hv.2.2.1 hn hread hc
       have hcomp := OperandPreservation.write_toBC_compat hw hread
         (OperandPreservation.LayoutTree.of_weak hD hΔ hv.2.2.1) hc
-      exact ⟨hv.1, replace_compatible hv.2.1 hchild' hcomp, hchild', hv.2.2.2⟩
+      exact ⟨hv.1, replace_compatible hv.2.1 hcomp, hchild', hv.2.2.2⟩
   | deadShrBorrow he hP hout hw ih | bot he hP hout hw ih =>
       subst he; subst hP; subst hout
       have hread := hr.after_child rfl
       have hchild' := ih hv.2.1 hn hread hc
       have hcomp := OperandPreservation.write_toBC_compat hw hread
         (OperandPreservation.LayoutTree.of_weak hD hΔ hv.2.1) hc
-      exact ⟨replace_compatible hv.1 hchild' hcomp, hchild', hv.2.2⟩
+      exact ⟨replace_compatible hv.1 hcomp, hchild', hv.2.2⟩
   | virtualMutLoan he hP hout hw ih =>
       subst he; subst hP; subst hout
       have hread := hr.after_child rfl
       have hchild' := ih hv.1 hn hread hc
       have hcomp := OperandPreservation.write_toBC_compat hw hread
         (OperandPreservation.LayoutTree.of_weak hD hΔ hv.1) hc
-      exact ⟨hchild', replace_compatible hv.2.1 hchild' hcomp, hv.2.2⟩
+      exact ⟨hchild', replace_compatible hv.2.1 hcomp, hv.2.2⟩
   | fieldTuple he hg hP hout hw ih =>
       subst he; subst hP; subst hout
       simp only [Value.WeakWellFormed] at hv ⊢
@@ -80,8 +77,8 @@ theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hchild' := ih hchild hn hread hc
       have hcomp := OperandPreservation.write_toBC_compat hw hread
         (OperandPreservation.LayoutTree.of_weak hD hΔ hchild) hc
-      obtain ⟨Td, hd, hα, ht, n, htag, hindex, hfields⟩ := hheader
-      refine ⟨⟨Td, hd, hα, ht, n, htag, hindex, ?_⟩, hvs.set hchild', htype⟩
+      obtain ⟨Td, hd, hα, ht, hindex, hfields⟩ := hheader
+      refine ⟨⟨Td, hd, hα, ht, hindex, ?_⟩, hvs.set hchild', htype⟩
       intro τf he
       obtain ⟨hlen, hf⟩ := hfields τf he
       refine ⟨by simpa only [List.length_set] using hlen, ?_⟩
@@ -92,7 +89,7 @@ theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hg
         have hbefore := hf i hi hjf
         rw [hget] at hbefore
-        simpa only [List.getElem_set_self] using replace_compatible hbefore hchild' hcomp
+        simpa only [List.getElem_set_self] using replace_compatible hbefore hcomp
       · simpa only [List.getElem_set, if_neg (Ne.symm hji)] using hf j hjv hjf
 
 theorem EnvRead.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -209,15 +206,15 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
                 obtain ⟨π_l, hrel_l, hl⟩ := reloc_out_simple hlook hread
                   (.base hlook hwrite rfl) ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hs_l
                 exact ⟨π_l, vis, α, tf, ts, hl, ht⟩
-              · intro π_b ℓ P α₀ τ₀ α tv hb
+              · intro π_b π_l ℓ P α₀ τ₀ α tv vis β vl hb hl
                 obtain ⟨ρ_b, hrel_b, hs_b⟩ := reloc_in_simple hlook hread hwrite
                   ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
-                obtain ⟨ρ_l, ρ', vis, β, vl, va, hs_l, hproj, ht⟩ := hs.1.sbToSl hs_b
-                obtain ⟨π_l, hrel_l, hl⟩ := reloc_out_simple hlook hread
-                  (.base hlook hwrite rfl) ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hs_l
+                obtain ⟨ρ_l, hrel_l, hs_l⟩ := reloc_in_simple hlook hread hwrite
+                  ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hl
+                obtain ⟨ρ', va, hproj, ht⟩ := hs.1.sbToSl hs_b hs_l
                 obtain ⟨π', hrel', hproj'⟩ := hproj.reloc_out hlook hread
                   (.base hlook hwrite rfl) (hrel_l.append .loan)
-                exact ⟨π_l, π', vis, β, vl, va, hl, hproj', ht⟩
+                exact ⟨π', va, hproj', ht⟩
         · exact (hnc hcycle).elim
   · intro π_l vis ℓ α tf ts hr
     exact Env.ClosedCycles.move_operand hs.2 hp hw hr
@@ -333,13 +330,15 @@ private theorem read_added_noId {Ω : Env} {v u : Value} {π : Path} {ℓ : Loan
       cases hid
   | succ i => exact ⟨⟨i, P⟩, rfl, consAnon_envRead_succ.mp hr⟩
 
-theorem Env.WeakWellFormed.cons_copied {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Env.WeakWellFormed.cons_copied_of_present
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v' : Value}
     (hs : Ω.WeakWellFormed D Δ Γ) (hw' : v'.WeakWellFormed D Δ)
     (hcopied : OperandSafety.Copied v')
-    (hnew : ∀ {Q ℓ P α₀ τ₀ α τ}, Read v' Q (.shrBorrow ℓ P α₀ τ₀ α τ) →
-      ∃ (π_l π' : Path) (vis : Bool) (β : Option Lifetime) (vl va : Value),
-        EnvRead Ω π_l (.shrLoan vis ℓ β vl) ∧
+    (hnew : ∀ {Q ℓ P α₀ τ₀ α τ π_l vis β vl},
+      Read v' Q (.shrBorrow ℓ P α₀ τ₀ α τ) →
+      EnvRead Ω π_l (.shrLoan vis ℓ β vl) →
+      ∃ (π' : Path) (va : Value),
         PlaceEval Γ Ω (π_l ++ [PathElem.loan]) vl P .immut va π' ∧ CompatType D va τ₀) :
     (Env.consAnon v' Ω).WeakWellFormed D Δ Γ := by
   have hloan : ∀ {P w}, Read v' P w → w.loanId = none :=
@@ -376,31 +375,49 @@ theorem Env.WeakWellFormed.cons_copied {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     obtain ⟨ρ_b, he, hs_b⟩ := read_added_noId Value.mutBorrowId hborrow rfl hb
     obtain ⟨ρ_l, vis, α, τ, ts, hl, ht⟩ := hs.cmbToCml hs_b
     exact ⟨shiftPath ρ_l, vis, α, τ, ts, read_added hl, ht⟩
-  · intro π_b ℓ P α₀ τ₀ α τ hb
-    have hroute : ∃ (π_l π' : Path) (vis : Bool) (β : Option Lifetime) (vl va : Value),
-        EnvRead Ω π_l (.shrLoan vis ℓ β vl) ∧
-        PlaceEval Γ Ω (π_l ++ [PathElem.loan]) vl P .immut va π' ∧ CompatType D va τ₀ := by
+  · intro π_b π_l ℓ P α₀ τ₀ α τ vis β vl hb hl
+    obtain ⟨ρ_l, rfl, hs_l⟩ := read_added_noId Value.loanId hloan rfl hl
+    have hroute : ∃ (π' : Path) (va : Value),
+        PlaceEval Γ Ω (ρ_l ++ [PathElem.loan]) vl P .immut va π' ∧ CompatType D va τ₀ := by
       obtain ⟨i, Q⟩ := π_b
       cases i with
       | zero =>
-          exact hnew (consAnon_envRead_zero.mp hb)
+          exact hnew (consAnon_envRead_zero.mp hb) hs_l
       | succ i =>
-          exact hs.sbToSl (consAnon_envRead_succ.mp hb)
-    obtain ⟨π_l, π', vis, β, vl, va, hl, hp, ht⟩ := hroute
-    refine ⟨shiftPath π_l, shiftPath π', vis, β, vl, va, read_added hl, ?_, ht⟩
+          exact hs.sbToSl (consAnon_envRead_succ.mp hb) hs_l
+    obtain ⟨π', va, hp, ht⟩ := hroute
+    refine ⟨shiftPath π', va, ?_, ht⟩
     simpa only [shiftPath_append] using hp.consAnon (v₀ := v')
+
+theorem Env.WeakWellFormed.cons_copied {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {v' : Value}
+    (hs : Ω.WeakWellFormed D Δ Γ) (hw' : v'.WeakWellFormed D Δ)
+    (hcopied : OperandSafety.Copied v')
+    (hnew : ∀ {Q ℓ P α₀ τ₀ α τ}, Read v' Q (.shrBorrow ℓ P α₀ τ₀ α τ) →
+      ∃ (π_l π' : Path) (vis : Bool) (β : Option Lifetime) (vl va : Value),
+        EnvRead Ω π_l (.shrLoan vis ℓ β vl) ∧
+        PlaceEval Γ Ω (π_l ++ [PathElem.loan]) vl P .immut va π' ∧ CompatType D va τ₀) :
+    (Env.consAnon v' Ω).WeakWellFormed D Δ Γ := by
+  apply hs.cons_copied_of_present hw' hcopied
+  intro Q ℓ P α₀ τ₀ α τ π_l vis β vl hb hl
+  obtain ⟨ρ_l, π', vis', β', vl', va, hs_l, hp, ht⟩ := hnew hb
+  have hpath := hs.loanUnique hs_l hl rfl rfl
+  subst π_l
+  have hvalue := hs_l.det hl
+  cases hvalue
+  exact ⟨π', _, hp, ht⟩
 
 theorem Env.WeakWellFormed.copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π : Path} {v v' : Value}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v) (hc : Copy D Δ Γ v v') :
     (Env.consAnon v' Ω).WeakWellFormed D Δ Γ := by
   have hw := hs.read hr
-  apply hs.cons_copied (hc.weak_preserves_value hs.declsWf hw).1 (OperandSafety.copied_of_copy hc)
-  intro Q ℓ P α₀ τ₀ α τ hb
+  apply hs.cons_copied_of_present (hc.weak_preserves_value hs.declsWf hw).1
+    (OperandSafety.copied_of_copy hc)
+  intro Q ℓ P α₀ τ₀ α τ π_l vis γ vl hb hl
   obtain ⟨R, β₀, σ₀, β, σ, hs_b, hcompat⟩ := hc.sharedBorrow_origin_compat hs.declsWf hw hb
-  obtain ⟨π_l, π', vis, γ, vl, va, hl, hp, ht⟩ := hs.sbToSl (hr.append hs_b)
-  obtain ⟨μ, hto, hcμ⟩ := ht
-  exact ⟨π_l, π', vis, γ, vl, va, hl, hp, μ, hto, hcμ.trans hcompat⟩
+  obtain ⟨π', va, hp, ht⟩ := hs.sbToSl (hr.append hs_b) hl
+  exact ⟨π', va, hp, ht.trans hcompat⟩
 
 theorem Env.WeakWellFormed.cons_shrBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -466,26 +483,27 @@ theorem Env.WeakWellFormed.pack {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     obtain ⟨ρ_l, vis, α, τ, ts, hl, ht⟩ := hs.cmbToCml hs_b
     obtain ⟨π_l, hrel_l, hl'⟩ := OperandPreservation.stack_read_pack_corr hfields hl
     exact ⟨π_l, vis, α, τ, ts, hl', ht⟩
-  · intro π_b ℓ P α₀ τ₀ α τ hb
+  · intro π_b π_l ℓ P α₀ τ₀ α τ vis β vl hb hl
     obtain ⟨ρ_b, hrel_b, hs_b⟩ := hback hb (fun he => hsb _ _ _ _ _ _ he.symm)
-    obtain ⟨ρ_l, ρ', vis, β, vl, va, hl, hp, ht⟩ := hs.sbToSl hs_b
-    obtain ⟨π_l, hrel_l, hl'⟩ := OperandPreservation.stack_read_pack_corr hfields hl
+    obtain ⟨ρ_l, hrel_l, hs_l⟩ := hback hl
+      (by intro he; subst agg; simp [Value.loanId] at hloan)
+    obtain ⟨ρ', va, hp, ht⟩ := hs.sbToSl hs_b hs_l
     obtain ⟨π', hrel', hp'⟩ := hp.map_relation
       (R := fun σs σt => TupleStackCorr vs.length σt σs)
       (fun h e => h.append e)
       (fun h => OperandPreservation.stack_read_pack_corr hfields h)
       (fun h => OperandPreservation.stack_read_pack_corr hfields h)
       (hrel_l.append .loan)
-    exact ⟨π_l, π', vis, β, vl, va, hl', hp', ht⟩
+    exact ⟨π', va, hp', ht⟩
 
 theorem Env.WeakWellFormed.recontextualize {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω : Env} (hs : Ω.WeakWellFormed D Δ Γ)
     (hΔ : TyVarCtx.WellFormed D Δ Γ') : Ω.WeakWellFormed D Δ Γ' := by
   refine ⟨hs.declsWf, hΔ, hs.bindingsWf, hs.loanUnique, hs.borrowUnique,
     hs.mlToMb, hs.mbToMl, hs.cmlToCmb, hs.cmbToCml, ?_⟩
-  intro π ℓ P α₀ τ₀ α τ hr
-  obtain ⟨π_l, π', vis, β, vl, va, hl, hp, ht⟩ := hs.sbToSl hr
-  exact ⟨π_l, π', vis, β, vl, va, hl, hp.immut_context rfl, ht⟩
+  intro π π_l ℓ P α₀ τ₀ α τ vis β vl hr hl
+  obtain ⟨π', va, hp, ht⟩ := hs.sbToSl hr hl
+  exact ⟨π', va, hp.immut_context rfl, ht⟩
 
 end BorrowCheck.LLBCA
 

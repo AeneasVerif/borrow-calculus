@@ -25,7 +25,7 @@ theorem arguments_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hstart : Ωr 0 = Ω.toBC)
     (hsteps : ∀ k < ops.length, ∀ op, ops[k]? = some op →
       BC.EvalOp D Δ.toBC Γ (Ωr k) op (υr k) (Ωr (k + 1)))
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic) :
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < ops.length, ∀ op, ops[k]? = some op →
@@ -34,9 +34,8 @@ theorem arguments_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) ∧
       (∀ k ≤ ops.length,
         (Ωs k).toBC = Ωr k ∧
-        Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
-        (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).BorrowDepAcyclic) ∧
-      (∀ k < ops.length, ToBC (υs k) (υr k)) := by
+        Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k)) ∧
+      (∀ k < ops.length, (υs k).toBC = υr k) := by
   have build : ∀ i ≤ ops.length, ∃ (Ωs : Nat → Env) (υs : Nat → Value),
       Ωs 0 = Ω ∧
       (∀ k < i, ∀ op, ops[k]? = some op →
@@ -45,9 +44,8 @@ theorem arguments_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           (Env.consAnonList ((List.range k).map υs).reverse (Ωs (k + 1)))) ∧
       (∀ k ≤ i,
         (Ωs k).toBC = Ωr k ∧
-        Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k) ∧
-        (Env.consAnonList ((List.range k).map υs).reverse (Ωs k)).BorrowDepAcyclic) ∧
-      (∀ k < i, ToBC (υs k) (υr k)) := by
+        Env.SimInvariant D Δ Γ ((List.range k).map υs).reverse (Ωs k)) ∧
+      (∀ k < i, (υs k).toBC = υr k) := by
     intro i hi
     induction i with
     | zero =>
@@ -57,17 +55,17 @@ theorem arguments_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         · intro k hk
           have hk0 : k = 0 := by omega
           subst k
-          change Ω.toBC = Ωr 0 ∧ Env.SimInvariant D Δ Γ [] Ω ∧ Ω.BorrowDepAcyclic
-          exact ⟨hstart.symm, hinv, hacyc⟩
+          change Ω.toBC = Ωr 0 ∧ Env.SimInvariant D Δ Γ [] Ω
+          exact ⟨hstart.symm, hinv⟩
         · intro k hk
           omega
     | succ i ih =>
         obtain ⟨Ωs, υs, hzero, hchain, hstage, htypes⟩ := ih (by omega)
-        obtain ⟨himage, hinv_i, hacyc_i⟩ := hstage i (by omega)
+        obtain ⟨himage, hinv_i⟩ := hstage i (by omega)
         have hi' : i < ops.length := by omega
         have hbc := hsteps i hi' ops[i] (List.getElem?_eq_getElem hi')
-        obtain ⟨next, value, heval, hinv_next, hacyc_next, himage_next, hto⟩ :=
-          operand_sim_held hbc hinv_i hacyc_i himage
+        obtain ⟨next, value, heval, hinv_next, himage_next, hto⟩ :=
+          operand_sim_held hbc hinv_i himage
         let Ωs' := fun k => if k = i + 1 then next else Ωs k
         let υs' := fun k => if k = i then value else υs k
         have hprefix : ∀ k ≤ i, (List.range k).map υs' = (List.range k).map υs :=
@@ -97,7 +95,7 @@ theorem arguments_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           · have hk' : k = i + 1 := by omega
             subst k
             simp only [Ωs', if_pos rfl, hlast]
-            exact ⟨himage_next, hinv_next, hacyc_next⟩
+            exact ⟨himage_next, hinv_next⟩
         · intro k hk
           by_cases hki : k < i
           · have hne : k ≠ i := by omega

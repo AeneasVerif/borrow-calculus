@@ -118,7 +118,7 @@ theorem EnvRead.cyclicSnapshot_retained_sharedBorrow
   simpa only [if_pos hh, Value.cyclicSnapshot, ↓reduceIte] using h.cyclicSnapshot bases
 
 theorem EnvRead.cyclicSnapshot_retained_adt
-    {Ω : Env} {π : Path} {T : String} {n : Option Nat} {cons : Bool}
+    {Ω : Env} {π : Path} {T : String} {n : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
     (h : EnvRead Ω π (.adt T n cons αs τs vs))
     (hh : PathElem.cycle ∈ π.projs) (bases : LoanId → BC.Value) :

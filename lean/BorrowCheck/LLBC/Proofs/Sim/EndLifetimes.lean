@@ -377,14 +377,11 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
       cases cons with
       | false => simp only [Value.toBC]; exact .adt rfl rfl hlenτ hts
       | true =>
-          cases tag with
-          | none => simp only [Value.toBC]; exact .adt rfl rfl hlenτ hts
-          | some n =>
-              simp only [Value.toBC]
-              refine .cons rfl rfl hlenτ hts (by simpa only [List.length_map] using hlenv) ?_
-              intro i hi
-              have hiv : i < vs.length := by simpa only [List.length_map] using hi
-              simpa only [List.getElem_map] using ih i hiv (h _ (List.getElem_mem hiv))
+          simp only [Value.toBC]
+          refine .cons rfl rfl hlenτ hts (by simpa only [List.length_map] using hlenv) ?_
+          intro i hi
+          have hiv : i < vs.length := by simpa only [List.length_map] using hi
+          simpa only [List.getElem_map] using ih i hiv (h _ (List.getElem_mem hiv))
   | botNone hv hv' hc =>
       intro h
       subst hv; subst hv'
@@ -638,15 +635,15 @@ theorem Value.EndLifetimes.ctorWf {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ : BC.L
       subst hv; subst hv'
       injection hvalue with hT htag hcons hα hts' hvs'
       subst T; subst tag; subst cons; subst αs; subst ts; subst vs
-      obtain ⟨n, htag, hctor⟩ := hc rfl
+      have hctor := hc rfl
       simp only [Value.noLifetimeFor] at hn
-      have hector : (BC.Value.cons T₀ n αs₀ ts₀ (vs₀.map Value.toBC)).EndLifetimes D Γ
-          (.cons T₀ n (BC.endLftArgs Γ αs₀) ts₁ (vs₁.map Value.toBC)) := by
+      have hector : (BC.Value.cons T₀ tag₀ αs₀ ts₀ (vs₀.map Value.toBC)).EndLifetimes D Γ
+          (.cons T₀ tag₀ (BC.endLftArgs Γ αs₀) ts₁ (vs₁.map Value.toBC)) := by
         refine .cons rfl rfl hlenτ hts (by simpa only [List.length_map] using hlenv) ?_
         intro i hi
         have hiv : i < vs₀.length := by simpa only [List.length_map] using hi
         simpa only [List.getElem_map] using (hvs i hiv).toBC (hn _ (List.getElem_mem hiv))
-      exact ⟨n, htag, (hector.wellFormed_compat hD).1.mp hctor⟩
+      exact (hector.wellFormed_compat hD).1.mp hctor
   | botNone hv hv' hc => subst hv'; cases hvalue
   | botSome hv hv' he hc => subst hv'; cases hvalue
 
@@ -836,14 +833,11 @@ theorem Value.toBC_substLifetimes_eq (σ : Lifetime → Lifetime) (v : Value) :
       cases cons with
       | false => simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
       | true =>
-          cases tag with
-          | none => simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
-          | some n =>
-              simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes, List.map_map, Function.comp_def]
-              apply congrArg (BC.Value.cons T n (αs.map (Option.map σ)) (ts.map (BC.Value.substLifetimes σ)))
-              apply List.map_congr_left
-              intro u hu
-              exact Value.toBC_substLifetimes_eq σ u
+          simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes, List.map_map, Function.comp_def]
+          apply congrArg (BC.Value.cons T tag (αs.map (Option.map σ)) (ts.map (BC.Value.substLifetimes σ)))
+          apply List.map_congr_left
+          intro u hu
+          exact Value.toBC_substLifetimes_eq σ u
   | bot ov τ =>
       cases ov with
       | none => simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
@@ -1247,8 +1241,7 @@ theorem Value.CtorWf.substLifetimes {D : BC.DeclCtx} {δ : BC.TyVarCtx}
       simp only [Value.substLifetimes] at he
       injection he with hT htag hcons hα hts hvs
       subst T; subst tag; subst cons; subst αs; subst ts; subst vs
-      obtain ⟨n, hn, hw⟩ := h rfl
-      refine ⟨n, hn, ?_⟩
+      have hw := h rfl
       simpa only [BC.Value.substLifetimes, List.map_map, Function.comp_def, Value.toBC_substLifetimes_eq] using
         bc_lifetime_wf hD σ hw
   | bot ov τ =>

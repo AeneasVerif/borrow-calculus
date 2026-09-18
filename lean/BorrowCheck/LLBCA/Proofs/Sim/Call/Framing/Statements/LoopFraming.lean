@@ -13,14 +13,14 @@ then transport the full invariant to the guarded fixed-point context. -/
 theorem loop_entry_realization
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ Γ_f : BC.LftCtx}
     {Ω : Env} {Ω_f : BC.Env}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (ha : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hle : Γ.Le Γ_f)
     (hsub : BC.EnvSubtype D Δ.toBC Γ Ω.toBC Ω_f)
     (hall : BC.Env.AllValidLifetimes Γ_f Ω_f) :
     ∃ Ω₁, EnvSubtype D Δ Γ Ω Ω₁ ∧ Env.SimInvariant D Δ Γ_f [] Ω₁ ∧
-      Ω₁.BorrowDepAcyclic ∧ Ω₁.toBC = Ω_f ∧ Ω₁.outFrames = Ω.outFrames ∧
+      Ω₁.toBC = Ω_f ∧ Ω₁.outFrames = Ω.outFrames ∧
       (∀ b ∈ Ω₁.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   have hlive := LftCtxWellFormed.live_eq_of_le hle
@@ -31,9 +31,6 @@ theorem loop_entry_realization
   have hD := hinv.core.wellFormedAndLive.declsWf
   obtain ⟨bs, hretarget, hstep, hi, hb⟩ :=
     Env.exists_retargeted_subtype_withCurFrame hinv hsub hallSource hD
-  have ha' : (Ω.withCurFrame bs).BorrowDepAcyclic :=
-    hretarget.borrowDepAcyclic hD hinv.core.wellFormedAndLive.toWellFormed
-      hi.core.wellFormedAndLive.toWellFormed ha
   have hout : (Ω.withCurFrame bs).outFrames = Ω.outFrames :=
     congrArg (fun E : Env => Env.mk (E.elems.drop 1)) (Env.afterCurFrame_withCurFrame Ω bs)
   have hc : BC.Ctx.Le Γ Γ_f := by
@@ -57,7 +54,7 @@ theorem loop_entry_realization
       exact ⟨τ, ht, FrozenForget.forget_frozenOnly_mono hD hle
         (hi.core.wellFormedAndLive.tyVarsWf.typesWf ht)
         (hi.core.wellFormedAndLive.tyVarsWf.frozen ht) hf⟩
-  exact ⟨Ω.withCurFrame bs, hstep, hi', ha', hb, hout,
+  exact ⟨Ω.withCurFrame bs, hstep, hi', hb, hout,
     envSubtype_preserves_var_frozen hstep hvars⟩
 
 end BorrowCheck.LLBCA.Call

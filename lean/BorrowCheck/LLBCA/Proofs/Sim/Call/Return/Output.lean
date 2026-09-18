@@ -130,7 +130,7 @@ theorem findVarPos_update (Ω : Env) (i : Nat) (v : Value) (x : String) :
 construction, so its subsequent move can use exactly the written value. -/
 theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {x : String} {τ τ' : BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (ha : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlookup : Ω.toBC.lookupVar x = some τ)
     (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ') (hvalid : τ'.AllValidLifetimes Γ) :
     ∃ (i j : Nat) (old out : Value) (Ω' : Env),
@@ -138,9 +138,9 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       Ω.findVarPos x = some i ∧ Ω.lookup i = some old ∧
       Ω.toBC.findVarPos x = some j ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
-      ToBC old τ ∧ Subtype D Δ Γ ∅ Ω.loanSet old out ∧ ToBC out τ' ∧
+      old.toBC = τ ∧ Subtype D Δ Γ ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω' ∧ Ω'.toBC = Ω.toBC.update j τ' ∧
-      Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.BorrowDepAcyclic := by
+      Env.SimInvariant D Δ Γ [] Ω' := by
   obtain ⟨i, old, hfind, hget, hlook, htoEq, hi⟩ := named_root_of_toBC_lookup hlookup
   obtain ⟨j, hfindBC, hgetBC⟩ := bc_lookupVar_resolve hlookup
   have hlookBC : Ω.toBC.lookup j = some τ := by simp [BC.Env.lookup, hgetBC]
@@ -148,11 +148,8 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hread : EnvRead Ω ⟨i, []⟩ old := .base hlook (.base rfl rfl)
   have hwt := hwf.bindingsWf (.named x, old) (List.mem_of_getElem? hget)
-  have hto : ToBC old τ := by
-    rw [← htoEq]
-    exact ToBC.total (Value.WellFormed.consIndexed _ hwt)
   obtain ⟨out, hs, ht, hal, hwtOut, hml, hmb, hsb⟩ :=
-    BorrowCheck.LLBCA.BC.Subtype.retargetValue hsub hwf hto
+    BorrowCheck.LLBCA.BC.Subtype.retargetValue hsub hwf htoEq
       (hwf.allLive_of_envRead hread) hwt (hwf.mutBorrowLinked_of_envRead hread)
       (hwf.sharedBorrowLinked_of_envRead hread) hread.loanSet_subset hvalid hwf.declsWf
   have hb := RetargetedBindings.updateNamed hwf hget rfl hs hal hwtOut hmb hsb
@@ -160,11 +157,8 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
     have hc : Env.ClosedCycles (Env.consAnonList [] Ω) := hinv.closedCycles
     rwa [Env.consAnonList_nil] at hc
   have hinv' := hb.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
-    hinv.core.anonDroppable hclosed (hinv.core.outerFrozen.update_of_lt hi)
-  have hwf' : Env.WellFormedAndLive D Δ Γ (Ω.update i out) := by
-    simpa only [Env.consAnonList_nil] using hinv'.core.wellFormedAndLive
-  have ha' : (Ω.update i out).BorrowDepAcyclic :=
-    hb.borrowDepAcyclic hwf.declsWf hwf.toWellFormed hwf'.toWellFormed ha
+    hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic
+    (hinv.core.outerFrozen.update_of_lt hi)
   have hplace : Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ :=
     .base hfind hlook (.base rfl rfl)
   have haccess : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
@@ -173,39 +167,37 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   have hwriteBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ τ' (Ω.toBC.update j τ') :=
     .base hlookBC (.base rfl rfl) rfl
   have himage := envWrite_toBC hplace haccess hwrite hwriteBC ht
-    (fun p hp => Value.WellFormed.consIndexed _ (hwf.bindingsWf p hp))
-  exact ⟨i, j, old, out, Ω.update i out, hgetBC, hfind, hlook, hfindBC, hplace, hto, hs, ht, hwrite,
-    himage, hinv', ha'⟩
+  exact ⟨i, j, old, out, Ω.update i out, hgetBC, hfind, hlook, hfindBC, hplace, htoEq, hs, ht, hwrite,
+    himage, hinv'⟩
 
 /-- Widen the actual named root with a fresh-linked value and an exact BC
 update, preserving the strict invariant and counted acyclicity. No backwards
 subtype premise for arbitrary nested view updates is needed at a root. -/
 theorem widen_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {x : String} {τ τ' : BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (ha : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlookup : Ω.toBC.lookupVar x = some τ)
     (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ') (hvalid : τ'.AllValidLifetimes Γ) :
     ∃ (i j : Nat) (old out : Value) (Ω' : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
-      ToBC old τ ∧ Subtype D Δ Γ ∅ Ω.loanSet old out ∧ ToBC out τ' ∧
+      old.toBC = τ ∧ Subtype D Δ Γ ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω' ∧ Ω'.toBC = Ω.toBC.update j τ' ∧
-      Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.BorrowDepAcyclic := by
-  obtain ⟨i, j, old, out, Ω', hg, _, _, _, hp, ht, hs, ht', hw, he, hi, ha'⟩ :=
-    widen_named_root_resolved hinv ha hlookup hsub hvalid
-  exact ⟨i, j, old, out, Ω', hg, hp, ht, hs, ht', hw, he, hi, ha'⟩
+      Env.SimInvariant D Δ Γ [] Ω' := by
+  obtain ⟨i, j, old, out, Ω', hg, _, _, _, hp, ht, hs, ht', hw, he, hi⟩ :=
+    widen_named_root_resolved hinv hlookup hsub hvalid
+  exact ⟨i, j, old, out, Ω', hg, hp, ht, hs, ht', hw, he, hi⟩
 
 /-- Move this exact named root, retaining it in the held prefix until the
 caller's destination write. The runtime and BC positions need not coincide. -/
 theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {x : String} {i j : Nat} {out : Value} {τ : BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (ha : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hfind : Ω.findVarPos x = some i) (hlook : Ω.lookup i = some out)
     (hfindBC : Ω.toBC.findVarPos x = some j) (hlookBC : Ω.toBC.lookup j = some τ)
-    (hto : ToBC out τ) (hmv : τ.isMoveable D Δ.toBC) :
+    (hto : out.toBC = τ) (hmv : τ.isMoveable D Δ.toBC) :
     EvalOp D Δ Γ Ω (.move ⟨x, []⟩) out (Ω.update i (.bot none τ)) ∧
     Env.SimInvariant D Δ Γ [out] (Ω.update i (.bot none τ)) ∧
-    (Env.consAnonList [out] (Ω.update i (.bot none τ))).BorrowDepAcyclic ∧
     (Ω.update i (.bot none τ)).toBC = Ω.toBC.update j (.bot τ) := by
   have hw : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -225,47 +217,48 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     .base hfindBC hlookBC (.base rfl rfl rfl) rfl
   have hwrBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ (.bot τ) (Ω.toBC.update j (.bot τ)) :=
     .base hlookBC (.base rfl rfl) rfl
-  refine ⟨.move rfl hpl hmoveable hto (.refl rfl) hwr, ?_,
-    ha.move_relocate hpl hn hwr, ?_⟩
+  have hcompat : CompatType D out τ := by
+    simp only [CompatType, hto]
+    exact .refl rfl
+  refine ⟨.move rfl hpl hmoveable hcompat hwr, ?_, ?_⟩
   · refine ⟨⟨wf_move_relocate hw hpl hto (.refl rfl) hwr hu (by simp) hn,
       Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hn hwr,
-      Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hpl hn hwr⟩, ?_⟩
+      Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hpl hn hwr⟩, ?_,
+      Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hpl hn hwr⟩
     intro π vis ℓ α τ_f τs hread
     exact Env.ClosedCycles.movePlace hclosed hpl hn hwr
       (Value.ClosedCycles.bot (by simp)) hread
-  · exact envWrite_toBC hpl hacc hwr hwrBC (ToBC.bot rfl rfl)
-      (fun p hp => Value.WellFormed.consIndexed _ (hw.bindingsWf p hp))
+  · exact envWrite_toBC hpl hacc hwr hwrBC (by simp only [Value.toBC])
 
 theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {x : String} {τ τ' : BC.Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (ha : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlookup : Ω.toBC.lookupVar x = some τ)
     (hsub : BC.Subtype D Δ.toBC Γ ∅ τ τ')
     (hvalid : τ'.AllValidLifetimes Γ) (hmv : τ'.isMoveable D Δ.toBC) :
     ∃ (i j : Nat) (old out : Value) (Ω_w Ω_r : Env),
       Ω.toBC.bindings[j]? = some (x, τ) ∧
       Place Γ Ω ⟨x, []⟩ .mut old ⟨i, []⟩ ∧
-      Subtype D Δ Γ ∅ Ω.loanSet old out ∧ ToBC out τ' ∧
+      Subtype D Δ Γ ∅ Ω.loanSet old out ∧ out.toBC = τ' ∧
       EnvWrite Ω ⟨i, []⟩ out Ω_w ∧
       EvalOp D Δ Γ Ω_w (.move ⟨x, []⟩) out Ω_r ∧
       Env.SimInvariant D Δ Γ [out] Ω_r ∧
-      (Env.consAnonList [out] Ω_r).BorrowDepAcyclic ∧
       Ω_r.toBC = Ω.toBC.update j (.bot τ') := by
   obtain ⟨i, j, old, out, Ω_w, hgetBC, hfind, hlook, hfindBC, hplace,
-    hto, hs, ht, hwrite, himage, hinv_w, ha_w⟩ :=
-    widen_named_root_resolved hinv ha hlookup hsub hvalid
+    hto, hs, ht, hwrite, himage, hinv_w⟩ :=
+    widen_named_root_resolved hinv hlookup hsub hvalid
   have he : Ω_w = Ω.update i out :=
     EnvWrite.det hwrite (.base hlook (.base rfl rfl) rfl)
   subst Ω_w
   have hf := (findVarPos_update Ω i out x).trans hfind
   have hl := Env.lookup_update_self (t' := out) hlook
   have hlookup' : (Ω.update i out).toBC.lookupVar x = some τ' := by
-    rw [lookupVar_toBC, Env.lookupVar, hf, Option.bind_some, hl, Option.map_some, ht.toBC_eq]
+    rw [lookupVar_toBC, Env.lookupVar, hf, Option.bind_some, hl, Option.map_some, ht]
   obtain ⟨k, hfBC, hgBC⟩ := bc_lookupVar_resolve hlookup'
   have hlBC : (Ω.update i out).toBC.lookup k = some τ' := by
     simp [BC.Env.lookup, hgBC]
-  obtain ⟨hm, hi, ha', _⟩ := move_named_root hinv_w ha_w hf hl hfBC hlBC ht hmv
-  rw [Env.update_override] at hm hi ha'
+  obtain ⟨hm, hi, _⟩ := move_named_root hinv_w hf hl hfBC hlBC ht hmv
+  rw [Env.update_override] at hm hi
   have hlookBC : Ω.toBC.lookup j = some τ := by simp [BC.Env.lookup, hgetBC]
   have hacc : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
     .base hfindBC hlookBC (.base rfl rfl rfl) rfl
@@ -273,12 +266,9 @@ theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     .base hlook (.base rfl rfl) rfl
   have hfinalBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ (.bot τ') (Ω.toBC.update j (.bot τ')) :=
     .base hlookBC (.base rfl rfl) rfl
-  have hw : Env.WellFormedAndLive D Δ Γ Ω := by
-    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
-  have hfinalImage := envWrite_toBC hplace hacc hfinal hfinalBC (ToBC.bot rfl rfl)
-    (fun p hp => Value.WellFormed.consIndexed _ (hw.bindingsWf p hp))
+  have hfinalImage := envWrite_toBC hplace hacc hfinal hfinalBC (by simp only [Value.toBC])
   exact ⟨i, j, old, out, Ω.update i out, Ω.update i (.bot none τ'),
-    hgetBC, hplace, hs, ht, hwrite, hm, hi, ha', hfinalImage⟩
+    hgetBC, hplace, hs, ht, hwrite, hm, hi, hfinalImage⟩
 
 end BorrowCheck.LLBCA.Call
 

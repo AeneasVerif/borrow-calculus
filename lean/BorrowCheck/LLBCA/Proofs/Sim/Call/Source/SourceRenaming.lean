@@ -22,7 +22,6 @@ theorem callee_rename_realization
     (himage : Ω.toBC = substEnv σ Ω_s)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved Ω.outFrames)
-    (hciSaved : ∀ p ∈ saved.bindings, p.2.ConsIndexed)
     (hinj : Function.Injective ρ) (hfixed : ∀ α ∈ Ξ.frozen, ρ α = α) :
     ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) Ω
       (liftContext Γ (Ξ.substLifetimes ρ) σ.applyLft)
@@ -38,7 +37,7 @@ theorem callee_rename_realization
   have hf₀ : Γ₀.frozen ⊆ (liftContext Γ Ξ σ.applyLft).frozen :=
     fun α ha => liftContext_caller_frozen Γ Ξ σ.applyLft (hΓ₀ ha)
   have hresult := reorganization_rename_frameTransport hinv hvars hf₀ hinj' hfixLift
-    hsaved hretained hciSaved
+    hsaved hretained
   have hcontext := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hcomm hcaller
   have himages := substEnv_substLifetimes_comm hcomm
     (typeVariables_rename_fixed hσty hfallback hargs) Ω_s
@@ -61,7 +60,6 @@ theorem callee_collapse_realization
     (himage : Ω.toBC = substEnv σ Ω_s)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved Ω.outFrames)
-    (hciSaved : ∀ p ∈ saved.bindings, p.2.ConsIndexed)
     (hmap : ρ α = β) (heq : BC.LftEq Ξ (some α) (some β))
     (hnot : α ∉ Ξ.frozen) (hfixed : ∀ γ ≠ α, ρ γ = γ) :
     ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) Ω
@@ -100,7 +98,7 @@ theorem callee_collapse_realization
     fun γ hg => if_neg hg
   have hretained : saved.substLifetimes ρ' = saved := collapse_lift_fixes_caller hfresh ha
   have hresult := reorganization_collapse_frameTransport hinv hvars hf₀ hmap'
-    ⟨hm.le heq.1, hm.le heq.2⟩ hnot' hfix' hsaved hretained hciSaved
+    ⟨hm.le heq.1, hm.le heq.2⟩ hnot' hfix' hsaved hretained
   have hcontext := liftContext_substLifetimes Γ Ξ σ.applyLft ρ ρ' hcomm hcaller
   have himages := substEnv_substLifetimes_comm hcomm
     (typeVariables_rename_fixed hσty hfallback hargs) Ω_s

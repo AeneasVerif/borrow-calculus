@@ -105,11 +105,11 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       v = .tuple vs → vs[i]? = some v_i →
       Pi = .field i :: Q →
       WriteRead v_i Q out → WriteRead v Pi out
-  | fieldAdt : ∀ {v v_i out : Value} {T : String} {n? : Option Nat}
+  | fieldAdt : ∀ {v v_i out : Value} {T : String} {n : Nat}
       {cons : Bool} {αs : List (Option Lifetime)}
       {τs : List BC.Value} {vs : List Value}
       {i : Nat} {Pi Q : PathElems},
-      v = .adt T n? cons αs τs vs → vs[i]? = some v_i →
+      v = .adt T n cons αs τs vs → vs[i]? = some v_i →
       Pi = .field i :: Q →
       WriteRead v_i Q out → WriteRead v Pi out
 
@@ -549,7 +549,7 @@ private theorem hasType_bot_bot {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
     (hD : D.WellFormed) (hwf : BC.Value.WellFormed D Δ.toBC τ_v)
     (hsub : BC.Subtype D Δ.toBC Γ Α τ_v τ) :
     HasType D Δ Γ Α (.bot none τ_v) (.bot τ) := by
-  refine ⟨.bot τ_v, ToBC.bot rfl rfl, ?_⟩
+  simp only [HasType, Value.toBC]
   exact BC.Subtype.bot rfl rfl (.bot rfl)
     (BC.Compat.symm (BC.Compat.bot rfl (hsub.toCompat hD hwf)))
 

@@ -249,21 +249,20 @@ theorem cons_wf_transport {D : BC.DeclCtx} {δ : BC.TyVarCtx}
 /-- Physical ADT fields retain their declared layout even when the BC view is folded. -/
 def Value.CtorWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) (v : Value) : Prop :=
   ∀ {T tag cons αs ts vs}, v = .adt T tag cons αs ts vs →
-    ∃ n, tag = some n ∧ (BC.Value.cons T n αs ts (vs.map Value.toBC)).WellFormed D δ
+    (BC.Value.cons T tag αs ts (vs.map Value.toBC)).WellFormed D δ
 
 theorem Value.WellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (h : v.WellFormed D Δ Γ Α allowDead) : v.CtorWf D Δ.toBC := by
   intro T tag cons αs ts vs he
   subst v
-  obtain ⟨⟨T_d, hd, hα, hτ, n, rfl, hn, hfields⟩, hvalues, hheader⟩ := h
-  obtain ⟨hlen, hcompat, htyped⟩ := hfields (T_d.fieldTypes n αs ts) rfl
-  refine ⟨n, rfl, BC.Value.WellFormed.cons_iff.mpr ⟨hheader, ⟨T_d, hd, hn, ?_, ?_⟩, ?_⟩⟩
+  obtain ⟨⟨T_d, hd, hα, hτ, hn, hfields⟩, hvalues, hheader⟩ := h
+  obtain ⟨hlen, hcompat, htyped⟩ := hfields (T_d.fieldTypes tag αs ts) rfl
+  refine BC.Value.WellFormed.cons_iff.mpr ⟨hheader, ⟨T_d, hd, hn, ?_, ?_⟩, ?_⟩
   · simpa only [List.length_map] using hlen.symm
   · intro i hi hi'
     have hiv : i < vs.length := by simpa only [List.length_map] using hi'
-    obtain ⟨μ, hto, hc⟩ := hcompat i hiv hi
-    simpa only [List.getElem_map, ← hto.toBC_eq] using hc.symm
+    simpa only [List.getElem_map] using (hcompat i hiv hi).symm
   · intro μ hm
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
@@ -273,14 +272,13 @@ theorem Value.WeakWellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (h : v.WeakWellFormed D Δ) : v.CtorWf D Δ.toBC := by
   intro T tag cons αs ts vs he
   subst v
-  obtain ⟨⟨T_d, hd, hα, hτ, n, rfl, hn, hfields⟩, hvalues, hheader⟩ := h
-  obtain ⟨hlen, hcompat⟩ := hfields (T_d.fieldTypes n αs ts) rfl
-  refine ⟨n, rfl, BC.Value.WellFormed.cons_iff.mpr ⟨hheader, ⟨T_d, hd, hn, ?_, ?_⟩, ?_⟩⟩
+  obtain ⟨⟨T_d, hd, hα, hτ, hn, hfields⟩, hvalues, hheader⟩ := h
+  obtain ⟨hlen, hcompat⟩ := hfields (T_d.fieldTypes tag αs ts) rfl
+  refine BC.Value.WellFormed.cons_iff.mpr ⟨hheader, ⟨T_d, hd, hn, ?_, ?_⟩, ?_⟩
   · simpa only [List.length_map] using hlen.symm
   · intro i hi hi'
     have hiv : i < vs.length := by simpa only [List.length_map] using hi'
-    obtain ⟨μ, hto, hc⟩ := hcompat i hiv hi
-    simpa only [List.getElem_map, ← hto.toBC_eq] using hc.symm
+    simpa only [List.getElem_map] using (hcompat i hiv hi).symm
   · intro μ hm
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
     exact (hvalues.mem hu).toBC
@@ -468,11 +466,11 @@ theorem MemoryFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv; subst hp; subst hout
       injection he with hT htag hcons hα hts hvs
       subst T; subst tag; subst cons; subst αs; subst ts; subst vs
-      obtain ⟨n, htag, hctor⟩ := h.root.ctor rfl
+      have hctor := h.root.ctor rfl
       have hi := h.read (.fieldAdt rfl hg rfl (.base rfl rfl))
       have hcomp := OperandPreservation.write_toBC_compat hw (hr.after_child hg) hi.layout hc
       have hfields := OperandPreservation.list_compat_set_at Value.toBC hg hcomp
-      exact ⟨n, htag, cons_wf_transport hD hctor (.refl rfl) hfields⟩
+      exact cons_wf_transport hD hctor (.refl rfl) hfields
 
 theorem Value.MemoryWf.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v out old new : Value} {P : PathElems} (hD : D.WellFormed)
@@ -518,12 +516,9 @@ private theorem declared_of_bc_reads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value
     cases cons with
     | false => simpa only [Value.toBC] using hw
     | true =>
-        cases tag with
-        | none => simpa only [Value.toBC] using hw
-        | some n =>
-            have hc : (BC.Value.cons T n αs ts (vs.map Value.toBC)).WellFormed D Δ.toBC := by
-              simpa only [Value.toBC] using hw
-            exact (BC.Value.WellFormed.cons_iff.mp hc).1
+        have hc : (BC.Value.cons T tag αs ts (vs.map Value.toBC)).WellFormed D Δ.toBC := by
+          simpa only [Value.toBC] using hw
+        exact (BC.Value.WellFormed.cons_iff.mp hc).1
   obtain ⟨⟨T_d, hd, hα, ht⟩, hargs⟩ := BC.Value.WellFormed.adt_iff.mp hh
   exact ⟨T_d, hd, hα.symm⟩
 

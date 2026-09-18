@@ -51,13 +51,13 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hrv
       obtain ⟨w, Ω'_l, hop_l, hrel, hfinal⟩ := EvalOp.toLLBC hinv hEnv hop
       exact ⟨w, Ω'_l, .op (by simp [BC.Rvalue.subst]) hop_l, hrel, hfinal⟩
-  | mutBorrow hrv hp hto hc hvalid hβ hα hfresh hw hv =>
-      rename_i p v_c τ_p τ_c π ℓ α β
+  | mutBorrow hrv hp hc hvalid hβ hα hfresh hw hv =>
+      rename_i p v_c τ_p π ℓ α β
       subst hrv; subst hv
       obtain ⟨π_l, w_c, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
       have hwf := hinv.1.read hp.read_at_output
       have hcompat := CompatType.toLLBC_weak hinv.1.declsWf hinv.1.tyVarsWf hwf
-        ⟨τ_c, hto, hc.symm⟩ hrel
+        hc.symm hrel
       have hnew : ToLLBC D Δ (.mutLoan true ℓ α α τ_p []) (.mutLoan ℓ (τ_p.subst Δ.layoutSubst)) :=
         .mutLoan rfl (.refl rfl) rfl
       obtain ⟨π'_l, Ω'_l, hπ', hw_l, hfinal⟩ := hw.toLLBC hEnv hnew
@@ -172,12 +172,12 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨w, Ω'_l, hop_l, hrel, hfinal, hevol⟩ :=
         OperandSimulation.weak_evalOp_transfer hop hctx hEnv
       exact ⟨w, Ω'_l, .op (by simp [BC.Rvalue.subst]) hop_l, hrel, hfinal⟩
-  | mutBorrow hrv hp hto hc hvalid hβ hα hfresh hw hv =>
-      rename_i p v_c τ_p τ_c π ℓ α β
+  | mutBorrow hrv hp hc hvalid hβ hα hfresh hw hv =>
+      rename_i p v_c τ_p π ℓ α β
       subst hrv; subst hv
       obtain ⟨π_l, w_c, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
       have hcompat := CompatType.toLLBC_weak hctx.1.declsWf hctx.1.tyVarsWf
-        (hctx.1.read hp.read_at_output) ⟨τ_c, hto, hc.symm⟩ hrel
+        (hctx.1.read hp.read_at_output) hc.symm hrel
       have hnew : ToLLBC D Δ (.mutLoan true ℓ α α τ_p []) (.mutLoan ℓ (τ_p.subst Δ.layoutSubst)) :=
         .mutLoan rfl (.refl rfl) rfl
       obtain ⟨π'_l, Ω'_l, hπ', hw_l, hfinal⟩ := hw.toLLBC hEnv hnew

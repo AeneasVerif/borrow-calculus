@@ -435,42 +435,6 @@ theorem single {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ω Ω' : Env}
 
 end Reorg
 
-/-- Normalization in the target context preserves convertibility to BC: the rules keep the
-    constructor index and the `cons` flag of every ADT sub-value. -/
-theorem Value.EndLifetimes.consIndexed {D : BC.DeclCtx} {Γ : LftCtx} :
-    ∀ {v v' : Value}, v.EndLifetimes D Γ v' → v.ConsIndexed → v'.ConsIndexed := by
-  intro v v' hend
-  induction hend with
-  | lit hs ho => intro _; subst_vars; trivial
-  | var hs ho _ _ => intro _; subst_vars; trivial
-  | tuple hs ho hlen _ ih =>
-      intro h
-      subst_vars
-      refine Values.ConsIndexed.of_get _ (fun i hi => ?_)
-      exact ih i (by omega) (Values.ConsIndexed.get h i (by omega))
-  | mutLoan hs ho _ _ _ => intro _; subst_vars; trivial
-  | mutBorrow hs ho _ _ ih => intro h; subst_vars; exact ih h
-  | deadMutBorrowNone hs ho _ _ => intro _; subst_vars; trivial
-  | deadMutBorrowSome hs ho _ _ _ _ => intro _; subst_vars; trivial
-  | cyclicMutLoan hs ho _ _ _ => intro _; subst_vars; trivial
-  | cyclicMutBorrow hs ho _ _ _ _ => intro _; subst_vars; trivial
-  | virtualMutLoan hs ho _ _ _ _ _ => intro _; subst_vars; trivial
-  | fakeMutLoan hs ho _ ih => intro h; subst_vars; exact ih h
-  | shrLoan hs ho _ ih => intro h; subst_vars; exact ih h
-  | shrBorrow hs ho _ _ => intro _; subst_vars; trivial
-  | deadShrBorrowNone hs ho _ => intro _; subst_vars; trivial
-  | deadShrBorrowSome hs ho _ _ _ => intro _; subst_vars; trivial
-  | box hs ho _ ih => intro h; subst_vars; exact ih h
-  | adt hs ho hlenτ _ hlenυ _ ih =>
-      intro h
-      subst_vars
-      intro hc
-      obtain ⟨hn, hυ⟩ := h hc
-      refine ⟨hn, Values.ConsIndexed.of_get _ (fun k hk => ?_)⟩
-      exact ih k (by omega) (Values.ConsIndexed.get hυ k (by omega))
-  | botNone hs ho _ => intro _; subst_vars; trivial
-  | botSome hs ho _ _ _ => intro _; subst_vars; trivial
-
 end BorrowCheck.LLBCA
 
 end

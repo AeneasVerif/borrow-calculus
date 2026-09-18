@@ -131,7 +131,7 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       {π : Path} {b_l : BC.Block} {branches : List (Nat × BC.Block)},
       s = .match p branches →
       Reorg D Ω Ω₁ →
-      Place Ω₁ p .immut (.adt T (some c) τs vs) π →
+      Place Ω₁ p .immut (.adt T c τs vs) π →
       branches[l]? = some (c, b_l) →
       EvalBlock D Ω₁ n b_l o →
       EvalStmt D Ω n s o

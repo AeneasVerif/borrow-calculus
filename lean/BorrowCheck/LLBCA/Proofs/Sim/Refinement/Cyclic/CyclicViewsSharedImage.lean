@@ -86,10 +86,9 @@ theorem CyclicRepr.toBC_shared
       simpa only [List.getElem_map, List.get_eq_getElem] using
         (hr.forall₂.get hi₀ hi').toBC_shared hD
           (Values.WellFormed.get hv i hi₀) (Values.WellFormed.get hw i hi')
-  | adt T n cons αs τs cs =>
+  | adt T c cons αs τs cs =>
       obtain ⟨cons', ds, rfl, hflag, hr⟩ := h.invert
-      obtain ⟨⟨T_d, hT, hαs, hτs, c, hn, hc, hfields⟩, hcs, hhead⟩ := hv
-      subst n
+      obtain ⟨⟨T_d, hT, hαs, hτs, hc, hfields⟩, hcs, hhead⟩ := hv
       have hlen := hr.forall₂.length_eq
       have hsubfields : ∀ i (hi : i < ds.length) (hi₀ : i < cs.length),
           BC.SharedSubtype D Δ.toBC Γ ds[i].toBC cs[i].toBC := by
@@ -119,11 +118,11 @@ theorem CyclicRepr.toBC_shared
               intro i hi
               have hi' : i < ds.length := by simpa using hi
               have hi₀ : i < cs.length := by omega
-              obtain ⟨σ, hto, hs⟩ := htyped rfl i hi₀ (by omega)
-              rw [← hto.toBC_eq] at hs
               simpa only [List.getElem_map] using
                 BC.SharedSubtype.trans hD (Values.WellFormed.get hw.2.1 i hi').toBC
-                  (hsubfields i hi' hi₀) (hs.toShared hD (Values.WellFormed.get hcs i hi₀).toBC)
+                  (hsubfields i hi' hi₀)
+                  (BC.Subtype.toShared hD (htyped rfl i hi₀ (by omega))
+                    (Values.WellFormed.get hcs i hi₀).toBC)
 termination_by sizeOf v
 decreasing_by
   all_goals

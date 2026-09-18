@@ -42,13 +42,10 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {f_d : BC.FunDecl} {σ : BC.Subst} {values : Nat → Value} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ
       ((List.range f_d.inputs.length).map values).reverse Ω)
-    (hacyc : (Env.consAnonList
-      ((List.range f_d.inputs.length).map values).reverse Ω).BorrowDepAcyclic)
     (htypes : ∀ τ ∈ (f_d.inputs ++ f_d.locals).map Prod.snd ++ [f_d.output],
       (τ.subst σ).WellFormed D Δ.toBC) :
     Env.SimInvariant D Δ Γ.freeze []
-      ((FunDecl.envCall f_d σ values).pushCallFrame Ω) ∧
-    ((FunDecl.envCall f_d σ values).pushCallFrame Ω).BorrowDepAcyclic := by
+      ((FunDecl.envCall f_d σ values).pushCallFrame Ω) := by
   let args := ((List.range f_d.inputs.length).map values).reverse
   let locals := (f_d.locals.map (fun p => Value.bot none (p.2.subst σ))).reverse
   let out := Value.bot none (f_d.output.subst σ)
@@ -103,12 +100,12 @@ theorem callee_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨hfwd, hback⟩ := entry_reads hsource htarget hlocalLoans houtLoans
   have hwf := wellFormed_relocate _ hsourceWF htWF htLive hfwd hback
   have hclosed : target.ClosedCycles := closedCycles_relocate _ hinv.closedCycles hfwd hback
-  have hacyc' : target.BorrowDepAcyclic := acyclic_relocate _ hacyc hback
+  have hacyc' : target.BorrowDepAcyclic := acyclic_relocate _ hinv.borrowDepAcyclic hback
   have hΓ : BC.Ctx.Le Γ Γ.freeze :=
     ⟨fun _ hc => .assum hc, fun _ hn => .mem hn⟩
   have hdrop : Env.AnonDroppable D Δ Γ.freeze Ω :=
     Env.AnonDroppable.mono hΓ hinv.core.anonDroppable
-  refine ⟨⟨⟨?_, ?_, ?_⟩, ?_⟩, hacyc'⟩
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, hacyc'⟩
   · rw [Env.consAnonList_nil]
     exact hwf
   · intro b v hm hb

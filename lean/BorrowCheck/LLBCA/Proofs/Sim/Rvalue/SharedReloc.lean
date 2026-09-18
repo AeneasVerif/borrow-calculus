@@ -317,7 +317,7 @@ private theorem peel_cycle_not_mem {pre : Path} {Pi_h : PathElems}
     Unlike its `mut` counterpart (`placeEval_toBC_mut`) this descent *enters*
     shared loans, so the enclosing-shared-loan index `Α` grows and a **hidden**
     shared loan below a visible one is legal at `allowDead = false`. Such a loan
-    is invisible to BC (`ToBc-SharedLoan-Hidden`) but `PlaceProj-Enter-SharedLoan`
+    is invisible to BC (`toBC`'s hidden-SL case) but `PlaceProj-Enter-SharedLoan`
     still records a `loan` projection for it, so the LLBCα path is strictly
     longer than `ι(Π)`. §2.4: the conclusion therefore no longer pins the path
     to `ι(Π)` — it produces a path that *realises* `Π` (`Value.RealizesPath`).
@@ -335,10 +335,10 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       EnvRead Ω pre v → PathElem.cycle ∉ pre.projs →
       (∃ Α : BC.LftSet, v.WellFormed D Δ Γ Α) →
       v.AllValidLifetimes Γ →
-      ToBC v σ →
+      v.toBC = σ →
       ∃ (v' : Value) (Pi_l : PathElems),
         PlaceEval Γ Ω pre v P .noShrDeref v' ⟨pre.pos, pre.projs ++ Pi_l⟩ ∧
-        ToBC v' τ ∧ v.UnfoldedPath Pi_l ∧ v.RealizesPath Pi Pi_l ∧
+        v'.toBC = τ ∧ v.UnfoldedPath Pi_l ∧ v.RealizesPath Pi Pi_l ∧
         (∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
           v' ≠ .shrLoan false ℓ α u) := by
   induction hacc with
@@ -616,7 +616,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
               injection hv with _ hn hc _ _ _
               subst hn
               subst hc
-              exact ⟨rfl, rfl⟩) hup),
+              exact rfl) hup),
         hpeel.realizesPath
           (Value.RealizesPath.step (by simp) rfl
             (by simp [Value.childAt, BC.PathElem.toLLBCA,
@@ -642,7 +642,7 @@ theorem access_toBC_noShrDeref {Δ : TyVarCtx}
         ⟨i_r, Pi⟩) :
     ∃ (v : Value) (i_l : Nat) (Pi_l : PathElems),
       Place Γ Ω p .noShrDeref v ⟨i_l, Pi_l⟩ ∧
-      ToBC v τ ∧ Value.AllValidLifetimes Γ v ∧
+      v.toBC = τ ∧ Value.AllValidLifetimes Γ v ∧
       Env.UnfoldedPath Ω ⟨i_l, Pi_l⟩ ∧
       (∀ r, Ω.lookup i_l = some r → r.RealizesPath Pi Pi_l) ∧
       (∀ (ℓ : LoanId) (α : Option Lifetime) (u : Value),
@@ -662,9 +662,7 @@ theorem access_toBC_noShrDeref {Δ : TyVarCtx}
       have hwfRoot : root.WellFormed D Δ Γ ∅ :=
         hvalue ▸ hwf.bindingsWf entry
           (List.mem_of_getElem? hentry)
-      have htoRoot : ToBC root _ := ToBC.total (v := root) (by
-        consindexed)
-      rw [htoEq] at htoRoot
+      have htoRoot := htoEq
       obtain ⟨v, Pi_l, hpe, htoV, hup, hreal, hnh⟩ :=
         placeEval_toBC_noShrDeref
           hclosed hacc rfl root ⟨i_l, []⟩
@@ -703,8 +701,7 @@ theorem envWrite_toBC_noShrDeref
     (hwrite : EnvWrite Ω ⟨i_l, Pi_l⟩ new Ω_l')
     (hwriteBC :
       BC.EnvWrite Ω.toBC ⟨i_r, Pi⟩ nt Ω_r')
-    (htoNew : ToBC new nt)
-    (hcons : ∀ q ∈ Ω.bindings, q.2.ConsIndexed) :
+    (htoNew : new.toBC = nt) :
     Ω_l'.toBC = Ω_r' := by
   cases hacc with
   | @base i_r₀ σ Pi₀ hfind_r hlook_r haccInner hpath =>
@@ -744,13 +741,7 @@ theorem envWrite_toBC_noShrDeref
                     Option.some.inj
                       (hlook_r.symm.trans hlook_wr)
                   subst old_r
-                  have htoOld : ToBC root σ := by
-                    have hto := ToBC.total (v := root) (by
-                      obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
-                      have hqcons := hcons (b_mem, _) h_mem
-                      exact hqcons)
-                    rw [htoEq] at hto
-                    exact hto
+                  have htoOld : root.toBC = σ := htoEq
                   have htoOut :=
                     write_toBC_along_access haccInner
                       (Or.inr rfl) htoOld htoNew
@@ -781,7 +772,7 @@ theorem envWrite_toBC_noShrDeref
                     rw [Env.curFrame_bindings_getElem?_of_findVarPos hfind_l]
                     exact hget_l
                   have hupdate :=
-                    bindingsToBC_update htoOut.toBC_eq
+                    bindingsToBC_update htoOut
                       hfind_l hget_lc hfind_r hget_r
                   have hget_r' :
                       (bindingsToBC Ω.curFrame.bindings)[i_r]? =
@@ -1013,16 +1004,13 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
                 simp [List.getElem_set_ne (fun h => hji h.symm)]))
       | _ => simp_all
 
-  | @fieldAdt _ _ _ component target T n? consFlag αs τs vs
+  | @fieldAdt _ _ _ component target T n consFlag αs τs vs
       index _ _ hroot hlookup hPi hout hwriteInner ih =>
       subst hroot
       subst hout
-      -- The side condition rules out a *folded* ADT here, so the `HasType`
-      -- clause of `Subtype-Adt` (which would demand that the freshly inserted
-      -- shared loan still have the declared field type, and is false) is
-      -- vacuous, and the `cons' = true` clause is supplied by the constructor
-      -- index the side condition also records.
-      obtain ⟨hcons, hn?⟩ : consFlag = true ∧ n?.isSome := by
+      /- The side condition rules out a folded ADT, making Subtype-Adt's
+         folded-field HasType clause vacuous for the inserted shared loan. -/
+      have hcons : consFlag = true := by
         subst hPi
         exact hpath.adt_cons
       subst hcons
@@ -1059,7 +1047,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
                 rwa [hget] at hcomp)
               rfl
           refine Subtype.adt rfl rfl (.refl rfl) (by simp)
-            (fun j hj => ?_) (by simp) (fun _ => hn?)
+            (fun j hj => ?_) (by simp)
           by_cases hji : j = index
           · subst j
             have hother :

@@ -95,7 +95,7 @@ theorem callee_reorg_preserving_source {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ ∅)
+    (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
     (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
       BC.Forgettable D Δ Γ ∅ inside τ)
     (hΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)
@@ -138,7 +138,7 @@ theorem callee_reorg {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ ∅)
+    (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
     (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
       BC.Forgettable D Δ Γ ∅ inside τ)
     (hΩ : ∀ p ∈ Ω.bindings, p.2.WellFormed D f_d.tyVarCtx)

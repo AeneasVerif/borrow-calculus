@@ -363,7 +363,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
           simp only [moveShape]
           exact forgotten_shape hD hw.2.2.2.1 hal.2.2 hw.2.2.1
   | box hv hi => subst hv; simp only [moveShape]
-  | adt hv hd hα hτ hn hm hlen hc hs =>
+  | adt hv hd hα hτ hm hlen hc hs =>
       subst hv
       simp only [moveShape]
       intro w hwmem
@@ -822,10 +822,8 @@ private theorem initial_cutFacts {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     obtain ⟨π_b, β, τ_p, τ_c, v, hb, ht⟩ := h.cmlToCmb hr
     obtain ⟨Α, hw⟩ := h.toWellFormed.readValue hb
     have hwv := hw.2.2.2.1
-    obtain ⟨μ, hto, hsub⟩ := ht
-    have hμ : μ.WellFormed D Δ.toBC := by simpa only [hto.toBC_eq] using hwv.toBC
-    have hfb := BC.Subtype.forgettable_left h.declsWf hμ hsub hf
-    have hfv := Forgettable.of_toBC h.declsWf hwv hto hfb
+    have hfb := BC.Subtype.forgettable_left h.declsWf hwv.toBC ht hf
+    have hfv := Forgettable.of_toBC h.declsWf hwv rfl hfb
     exact ⟨π_b, β, τ_p, τ_c, v, hb,
       forgotten_shape h.declsWf hwv (h.allLive.read hb).2.2.2 hfv⟩
   · intro π vis ℓ v hl π_b P α₀ τ₀ α τ hb
@@ -2040,7 +2038,7 @@ theorem Mutable.tuple {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {vs : Li
   exact fun v hv => (h v hv).wrapper
 
 theorem Mutable.adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {T : String} {tag : Option Nat} {cons : Bool} {αs : List (Option Lifetime)}
+    {T : String} {tag : Nat} {cons : Bool} {αs : List (Option Lifetime)}
     {τs : List BC.Value} {vs : List Value}
     (h : ∀ v ∈ vs, Mutable D Δ Γ v) : Mutable D Δ Γ (.adt T tag cons αs τs vs) := by
   rw [Mutable.eq_def]

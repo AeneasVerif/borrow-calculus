@@ -4,6 +4,7 @@
 [ ] ADT type var constraints (moveable/forgettable and covariance constraints)
 [ ] reserved borrows
 [ ] function pointers
-[ ] sized types
+[ ] sized types (and recursive types)
 [ ] arrays
 [ ] joins
+[ ] examples

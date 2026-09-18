@@ -40,16 +40,15 @@ $
     & #vsl($ell$, $v$) && "shared loan" \
     & #vsb($ell$, $P$, $tau$) && "shared borrow (with layout of the borrowed value)" \
     & #vbox($v$) && "box" \
-    & #vadt($Tau$, $n^?$, $#ov($tau$)$, $#ov($v$)$) && "ADT" \
+    & #vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$) && "ADT" \
     & #vbot($tau$) && "bottom (with layout)"
 $
 $
-  n^? ::=& #pnone | #psome($n$) \
   b ::=& x | \_ \
   Omega ::=& [] | (b |-> v) :: Omega | #eframe :: Omega
 $
 
-ADTs receive type arguments but no lifetime arguments.
+ADTs carry a constructor index $n$ and receive type arguments but no lifetime arguments.
 
 Environment positions count list elements, including frames. $#elookup($Omega$, $i$) = v$
 requires a binding at position $i$. Named lookup is restricted to the current
@@ -84,7 +83,7 @@ $
   #layout($#vsl($ell$, $v$)$) &:= #layout($v$) \
   #layout($#vsb($ell$, $P$, $tau$)$) &:= #tshrb($#lerased$, $tau$) \
   #layout($#vbox($v$)$) &:= #tbox($(#layout($v$))$) \
-  #layout($#vadt($Tau$, $n^?$, $#ov($tau$)$, $#ov($v$)$)$)
+  #layout($#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$)
     &:= #tadt($Tau$, $#erased-args($T_d$)$, $#ov($tau$)$)
       quad ("where" #dlookup($cal(D)$, $Tau$) = T_d) \
   #layout($#vbot($tau$)$) &:= tau
@@ -201,9 +200,9 @@ a conversion of program syntax by `toLLBC`.
         quad #ov($v$).#kw("length") = #ov($w$).#kw("length")$,
       $forall j. quad #jcompat($cal(D)$, $#inst($tau_j$)$, $tau'_j$)
         quad forall k. quad #toLLBC($v_k$, $w_k$)$,
-      $#toLLBC($#avadt($Tau$, $n^?$, $#kw("cons")$, $#ov($alpha^?$)$,
+      $#toLLBC($#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)$,
         $#ov($tau$)$, $#ov($v$)$)$,
-        $#vadt($Tau$, $n^?$, $#ov($tau'$)$, $#ov($w$)$)$)$,
+        $#vadt($Tau$, $n$, $#ov($tau'$)$, $#ov($w$)$)$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-Bottom-None],
@@ -303,7 +302,7 @@ $(x, P) pconcat P' := (x, P pconcat P')$.
     $ #nrule(
       name: [Read-FieldAdt],
       $#jreadty($v_f$, $Pi$, $w$)$,
-      $#jreadty($(#vadt($Tau$, $n^?$, $#ov($tau$)$, $#ov($v$)$))$,
+      $#jreadty($(#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$))$,
         $.f :: Pi$, $w$)$,
     ) $,
   ),
@@ -356,9 +355,9 @@ $(x, P) pconcat P' := (x, P pconcat P')$.
     $ #nrule(
       name: [Write-FieldAdt],
       $#jwritety($v_f$, $Pi$, $w$, $v'$)$,
-      $#jwritety($(#vadt($Tau$, $n^?$, $#ov($tau$)$, $#ov($v$)$))$,
+      $#jwritety($(#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$))$,
         $.f :: Pi$, $w$,
-        $#vadt($Tau$, $n^?$, $#ov($tau$)$, $(#ov($v$) [f := v'])$)$)$,
+        $#vadt($Tau$, $n$, $#ov($tau$)$, $(#ov($v$) [f := v'])$)$)$,
     ) $),
   ),
   caption: [LLBC write rules],
@@ -428,7 +427,7 @@ matching CMB; a CMB itself is an ended borrow and cannot be dereferenced.
       name: [PlaceProj-Field-Adt],
       $#jvplace($Omega$, $pi pconcat [.f]$, $v_f$, $P$, $k$, $w$, $pi'$)$,
       $#jvplace($Omega$, $pi$,
-        $(#vadt($Tau$, $n^?$, $#ov($tau$)$, $#ov($v$)$))$,
+        $(#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$))$,
         $.f :: P$, $k$, $w$, $pi'$)$,
     ) $,
   ),
@@ -494,7 +493,7 @@ we replace the current CML with $bot$ before checking the CMB to avoid cycles).
     $ #nrule(
       name: [Moveable-Adt],
       $forall i. quad #jvmove($Omega$, $v_i$)$,
-      $#jvmove($Omega$, $#vadt($Tau$, $n^?$, $#ov($tau$)$, $#ov($v$)$)$)$,
+      $#jvmove($Omega$, $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$)$,
     ) $,
     $ #nrule(
       name: [Moveable-MutableBorrow],
@@ -596,7 +595,7 @@ results in anonymous bindings.
       $forall k. quad cal(D) tack.r #layout($v_k$) ~
         #tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$,
       $#jveval($Omega$, $#ocons($Tau$, $n$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$)$,
-        $#vadt($Tau$, $#psome($n$)$, $#ov($tau$)$, $#ov($v$)$)$, $Omega'$)$,
+        $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$, $Omega'$)$,
     ) $,
   ),
   caption: [LLBC operand evaluation rules],
@@ -865,7 +864,7 @@ $
       name: [Eval-Match],
       $#jvreorg($Omega$, $Omega_1$)$,
       $#jplace($Omega_1$, $p$, $#kimmut$,
-        $#vadt($Tau$, $#psome($c$)$, $#ov($tau$)$, $#ov($v$)$)$, $pi$)
+        $#vadt($Tau$, $c$, $#ov($tau$)$, $#ov($v$)$)$, $pi$)
         quad n_l = c$,
       $#jvblock($Omega_1$, $n$, $b_l$, $o$)$,
       $#jvstmt($Omega$, $n$,

@@ -182,8 +182,7 @@ partial def mappedArgs
     let explicitOptionalArgument :=
       (entry.name == "avdmb" && i == 3) ||
       (entry.name == "avdsb" && i == 2) ||
-      (entry.name == "avbot" && i == 0) ||
-      (entry.name == "vadt" && i == 1)
+      (entry.name == "avbot" && i == 0)
     let rendered ← if explicitOptionalArgument && argFn == ``Option.some then
       pure s!"#psome(${← ppArg argArgs[1]!}$)"
     else if explicitOptionalArgument && argFn == ``Option.none then
@@ -438,6 +437,9 @@ partial def ppTypst (e : Expr) : TypstM String := do
           let names ← xs.mapM fun x => do
             return translateName (← x.fvarId!.getDecl).userName
           return s!"exists {String.intercalate " " names.toList}, {← ppTypst body}"
+    -- A bare conversion function is passed to `List.map` in its equations.
+    if fn == `BorrowCheck.LLBCA.Value.toBC && args.isEmpty then
+      return "#kw(\"toBC\")"
     -- Mapped constant application
     if !fn.isAnonymous then
       match typstEntry? (← getEnv) fn with
@@ -965,8 +967,8 @@ def renderEquationBlock (entry : EquationsEntry) : TypstM String := do
   return "#figure(\n[\n  #grid(columns: 1, align: left, row-gutter: 0.6em,\n" ++
     s!"{body},\n  )\n],\n  caption: [{entry.title}],\n)"
 
-/-- Render the ordered, sectioned body. `sections` lists, per typst section, the ordered
-    judgement names to emit; each name must carry a `@[rules ...]` annotation. -/
+/-- Render the ordered judgements and definitions of each section.
+    Each name carries a `@[rules ...]` or `@[equations ...]` annotation. -/
 def renderBody (sections : List (String × List Name)) : TypstM String := do
   let entries := rulesExt.getState (← getEnv)
   let equations := equationsExt.getState (← getEnv)

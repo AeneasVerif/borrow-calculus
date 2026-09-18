@@ -1117,7 +1117,7 @@ private theorem Env.giveBack_no_outer_mutLoan {Δ : TyVarCtx} {allowDead : Bool}
       subst π₀
       cases vis_l with
       | true =>
-          /- `ToBc-MutLoan-Visible`: the value given back is a fake mutable
+          /- `toBC`'s visible-ML case: the value given back is a fake mutable
              loan, which is not a mutable loan. -/
           have hinside :
               Read (Value.fakeMutLoan β target) []
@@ -1126,7 +1126,7 @@ private theorem Env.giveBack_no_outer_mutLoan {Δ : TyVarCtx} {allowDead : Bool}
           have heq := Read.det hinside (.base rfl rfl)
           simp at heq
       | false =>
-          /- `ToBc-MutLoan-Hidden`: the bare restored value is written back and
+          /- `toBC`'s hidden-ML case: the bare restored value is written back and
              may itself be a mutable loan, but then its id comes from a loan
              inside the ended borrow, whose path is disjoint from the loan's. -/
           have hinside :
@@ -1927,7 +1927,7 @@ structure EndWriteData (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   newForget : ∀ {Α : BC.LftSet} {inside : Bool},
     Forgettable D Δ (Γ.killSet Alpha) Α inside old →
     Forgettable D Δ (Γ.killSet Alpha) Α inside new
-  newEndable : old.Endable D Δ Γ Alpha → new.Endable D Δ Γ Alpha
+  newEndable : old.Endable D Δ (Γ.killSet Alpha) → new.Endable D Δ (Γ.killSet Alpha)
   newFrozen : old.Frozen (Γ.killSet Alpha) → new.Frozen (Γ.killSet Alpha)
   newSubtype :
     BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ new.toBC old.toBC
@@ -2726,17 +2726,12 @@ theorem Env.giveBack_borrowUnique {Δ : TyVarCtx} {allowDead : Bool}
 
 /-! ### The cyclic cross-links across a give-back -/
 private theorem Value.hasType_of_subtype_toBC {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Α Α₀ : BC.LftSet} {allowDead : Bool}
+    {Γ : BC.LftCtx} {Α : BC.LftSet}
     {v w : Value} {τ : BC.Value}
-    (hwf : v.WellFormed D Δ Γ Α₀ allowDead)
     (hsub : BC.Subtype D Δ.toBC Γ Α v.toBC w.toBC)
     (htype : HasType D Δ Γ Α w τ) :
     HasType D Δ Γ Α v τ := by
-  obtain ⟨σ, hto, hsubσ⟩ := htype
-  rw [hto.toBC_eq] at hsub
-  exact ⟨v.toBC,
-    ToBC.total (v := v) (Value.WellFormed.consIndexed _ hwf),
-    BC.Subtype.trans hsub hsubσ⟩
+  exact BC.Subtype.trans hsub htype
 
 /-- `Env.WellFormed.cmlToCmb` across a give-back. -/
 theorem Env.giveBack_cmlToCmb {Δ : TyVarCtx} {allowDead : Bool}
@@ -2750,8 +2745,6 @@ theorem Env.giveBack_cmlToCmb {Δ : TyVarCtx} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
     (hbindingsWf₁ :
       ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hbindingsWf₂ :
-      ∀ x ∈ Ω₂.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ₀ α₀ α_b τ_p source))
     (hloan : EnvRead Ω π_l
@@ -2786,17 +2779,8 @@ theorem Env.giveBack_cmlToCmb {Δ : TyVarCtx} {allowDead : Bool}
   obtain ⟨π', δ', θ'_p, θ'_c, v_c, hborrow', hsub, _⟩ :=
     Env.giveBack_cyclicMutBorrowTarget hD hwf.bindingsWf hbindingsWf₁
       hborrow hloan hdisj hwrite_b hdata_b hwrite_l hdata_l hlinks hborrow₀
-  obtain ⟨Α_vc, hvcWf⟩ :
-      ∃ Α : BC.LftSet, v_c.WellFormed D Δ (Γ.killSet Alpha) Α true := by
-    have hinnerRead :=
-      hborrow'.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
-    cases hinnerRead with
-    | base hlook hinner =>
-        obtain ⟨b_mem, h_mem⟩ := Env.mem_bindings_of_lookup hlook
-        have hroot := hbindingsWf₂ (b_mem, _) h_mem
-        exact hroot.read hinner
   exact ⟨π', δ', θ'_p, θ'_c, v_c, hborrow',
-    Value.hasType_of_subtype_toBC hvcWf hsub htype₀⟩
+    Value.hasType_of_subtype_toBC hsub htype₀⟩
 
 /-- `Env.WellFormed.cmbToCml` across a give-back. -/
 theorem Env.giveBack_cmbToCml {Δ : TyVarCtx} {allowDead : Bool}
@@ -2810,8 +2794,6 @@ theorem Env.giveBack_cmbToCml {Δ : TyVarCtx} {allowDead : Bool}
     (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
     (hbindingsWf₁ :
       ∀ x ∈ Ω₁.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
-    (hbindingsWf₂ :
-      ∀ x ∈ Ω₂.bindings, x.2.WellFormed D Δ (Γ.killSet Alpha) ∅ allowDead)
     (hborrow : EnvRead Ω π_b
       (.mutBorrow ℓ₀ α₀ α_b τ_p source))
     (hloan : EnvRead Ω π_l
@@ -2857,18 +2839,8 @@ theorem Env.giveBack_cmbToCml {Δ : TyVarCtx} {allowDead : Bool}
   have hvalue := EnvRead.det hread hborrow'
   injection hvalue with _ _ _ _ hv
   subst hv
-  obtain ⟨Α_vc, hvcWf⟩ :
-      ∃ Α : BC.LftSet, v_c.WellFormed D Δ (Γ.killSet Alpha) Α true := by
-    have hinnerRead :=
-      hborrow'.append (Read.cyclicMutBorrow rfl rfl (Read.base rfl rfl))
-    cases hinnerRead with
-    | base hlook hinner =>
-        obtain ⟨x, hx, hv'⟩ := Option.map_eq_some_iff.mp hlook
-        have hroot := hbindingsWf₂ x (List.mem_of_getElem? hx)
-        rw [hv'] at hroot
-        exact hroot.read hinner
   exact ⟨π_l', vis', γ', τ_f, τs', hloan',
-    Value.hasType_of_subtype_toBC hvcWf hsub htype₀⟩
+    Value.hasType_of_subtype_toBC hsub htype₀⟩
 
 end BorrowCheck.LLBCA
 

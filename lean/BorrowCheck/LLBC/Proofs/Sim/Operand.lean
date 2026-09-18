@@ -57,14 +57,13 @@ theorem EvalOp.move_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∃ Ω'_l w, LLBC.EvalOp D Ω_l ((BC.Operand.move p).subst Δ.layoutSubst) w Ω'_l ∧
       ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l := by
   cases he with
-  | move hop hp hm hto hc hw =>
-      rename_i p' π τ_v τ_bot
+  | move hop hp hm hc hw =>
+      rename_i p' π τ_bot
       cases hop
       obtain ⟨π_l, w, hπ, hp_l, hrel⟩ := hp.toLLBC hEnv
       have hm_l := hm.toLLBC_mutable hinv hEnv hp hrel
       obtain ⟨τ_l, hLayout, hCompat⟩ := hinv.layout_toLLBC hp.read_at_output hrel
       have hwv := hinv.1.read hp.read_at_output
-      rw [← hto.toBC_eq] at hc
       have htransport := Call.compat_subst (σ := Δ.layoutSubst) hinv.1.declsWf hwv.toBC.arityOk hc
       have hcompatible : LLBC.Value.Compatible D w (τ_bot.subst Δ.layoutSubst) := by
         exact ⟨τ_l, hLayout, hCompat.trans htransport⟩

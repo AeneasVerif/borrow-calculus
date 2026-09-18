@@ -35,7 +35,7 @@ theorem callee_directReorg_realization
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ ∅)
+    (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
       BC.Forgettable D Δ.toBC Γ ∅ inside τ)
     (ha : ∀ p ∈ Ω_s.bindings, p.2.ArityOk D)
@@ -44,7 +44,6 @@ theorem callee_directReorg_realization
     (himage : Ω.toBC = substEnv σ Ω_s)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved Ω.outFrames)
-    (hciSaved : ∀ p ∈ saved.bindings, p.2.ConsIndexed)
     (h : BC.DirectReorg D f_d.tyVarCtx Ξ Ω_s Ξ' Ω_s') :
     ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) Ω
       (liftContext Γ Ξ' σ.applyLft) (substEnv σ Ω_s') := by
@@ -108,18 +107,19 @@ theorem callee_directReorg_realization
       subst Ξ'
       subst Ω_s'
       exact callee_collapse_realization hσlft hσty hfallback hfresh hsig hΓ₀ hinv
-        himage hvars hsaved hciSaved hmap heq hnot hfixed
+        himage hvars hsaved hmap heq hnot hfixed
   | substLifetimes hinj hfixed hΓ hΩ =>
       subst Ξ'
       subst Ω_s'
       exact callee_rename_realization hσlft hσty hfallback hfresh hsig hΓ₀ hinv
-        himage hvars hsaved hciSaved hinj hfixed
+        himage hvars hsaved hinj hfixed
   | endLifetimes hgroup he hfinish hΓ =>
       subst Ξ'
       rename_i Alpha
       have hgroup' := liftContext_endable hσlft hfresh hsig hgroup
-      have he' : BC.Endable D Δ.toBC (liftContext Γ Ξ σ.applyLft)
-          (Alpha.image σ.applyLft) (substEnv σ Ω_s) := by
+      have he' : BC.Endable D Δ.toBC
+          ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft))
+          (substEnv σ Ω_s) := by
         intro p hp
         obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
         exact callee_endable_subst hD hσlft hσty hfallback hfresh hsig hgroup
@@ -155,7 +155,7 @@ theorem callee_reorg_realization
     (hsig : ∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ ∅)
+    (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
     (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
       BC.Forgettable D Δ.toBC Γ ∅ inside τ)
     (hΩ : ∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx)
@@ -164,7 +164,6 @@ theorem callee_reorg_realization
     (himage : Ω.toBC = substEnv σ Ω_s)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w}, Read b.2 P (.var name w) → w.Frozen Γ₀)
     (hsaved : FrameTransport saved Ω.outFrames)
-    (hciSaved : ∀ p ∈ saved.bindings, p.2.ConsIndexed)
     (h : BC.Reorg D f_d.tyVarCtx Ξ Ω_s Ξ' Ω_s') :
     ReorgFrameResult D Δ Γ₀ (liftContext Γ Ξ σ.applyLft) Ω
       (liftContext Γ Ξ' σ.applyLft) (substEnv σ Ω_s') ∧
@@ -196,7 +195,7 @@ theorem callee_reorg_realization
         obtain ⟨E'', hstep', hi'', hb'', hv'', hframe''⟩ :=
           callee_directReorg_realization hD hσlft hσty hfallback hfresh hs'
             hw hl heargs hf (fun p hp => (hw' p hp).arityOk) hΓ₀ hi' hb' hv'
-            (hframe.trans hframe') hciSaved hstep
+            (hframe.trans hframe') hstep
         refine ⟨⟨E'', hpre'.trans hstep', hi'', hb'', hv'', hframe'.trans hframe''⟩,
           ?_, directReorg_wellFormed hD hstep hw'⟩
         intro α ha

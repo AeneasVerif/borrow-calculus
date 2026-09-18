@@ -218,7 +218,7 @@ theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hwf : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ)
     (hc : v.ClosedCycles) : v.zeroLoans = [] := by
   induction he with
-  | move hop hp hm ht hcompat hw => exact hm.zeroLoans hD hwf hal hc
+  | move hop hp hm hcompat hw => exact hm.zeroLoans hD hwf hal hc
   | copy hop hp hcopy hout => exact hcopy.zeroLoans
   | lit hop hv hout => subst hv; rfl
   | tuple hop hv henvs hfirst hlast hvalues hsteps ih =>
@@ -250,7 +250,7 @@ theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hc : v.ClosedCycles) : v.zeroLoans = [] := by
   cases he with
   | op hrv hop => exact hop.zeroLoans hD hwf hal hc
-  | mutBorrow hrv hp ht hcompat hvalid hlive hge hfresh hw hv
+  | mutBorrow hrv hp hcompat hvalid hlive hge hfresh hw hv
   | shrBorrowFresh hrv hp hlive hge hshared hvalid hfresh hw hv
   | shrBorrowBorrow hrv hp hl hlive hge hpe hshared hvalid hv
   | shrBorrowLoan hrv hp hlive hge hpe hshared hvalid hv

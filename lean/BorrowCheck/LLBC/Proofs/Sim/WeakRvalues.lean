@@ -15,8 +15,8 @@ theorem EvalRv.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   cases h with
   | op hrv hop =>
       exact hop.closed_preserves hc
-  | mutBorrow hrv hp ht hcompat hvalid hβ hα hfresh hw hv =>
-      rename_i p vc tp tc π ℓ α β
+  | mutBorrow hrv hp hcompat hvalid hβ hα hfresh hw hv =>
+      rename_i p vc tp π ℓ α β
       subst hv
       have hv : vc.ClosedCycles := hp.closedCycles hc
       have hn := hp.mutable_no_cycle hc
@@ -67,20 +67,19 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   cases h with
   | op hrv hop =>
       exact hop.weak_bindings_preserves hD hΔ hb
-  | mutBorrow hrv hp ht hcompat hvalid hβ hα hfresh hw hv =>
-      rename_i p vc tp tc π ℓ α β
+  | mutBorrow hrv hp hcompat hvalid hβ hα hfresh hw hv =>
+      rename_i p vc tp π ℓ α β
       subst hv
       have hvc := hp.read_at_output.weak_value hb
-      have htc : tc.WellFormed D Δ.toBC := by simpa only [ht.toBC_eq] using hvc.toBC
-      have htp := (BC.Compat.wellFormed_iff hD hcompat).mpr htc
+      have htp := (BC.Compat.wellFormed_iff hD hcompat).mpr hvc.toBC
       have hnew : (Value.mutLoan true ℓ α α tp []).WeakWellFormed D Δ :=
         ⟨htp, by simp⟩
       have hcomp : BC.Compat D vc.toBC (Value.mutLoan true ℓ α α tp []).toBC := by
-        simp only [Value.toBC, latestFuture, ht.toBC_eq]
+        simp only [Value.toBC, latestFuture]
         exact (BC.Compat.mutLoan rfl hcompat).symm
       apply WeakOperands.bindings_cons
         (hw.weak_bindings hD hΔ hb hnew hp.read_at_output hcomp)
-      exact ⟨⟨tc, ht, hcompat.symm⟩, hvc, htp⟩
+      exact ⟨hcompat.symm, hvc, htp⟩
   | shrBorrowFresh hrv hp hβ hα hs hvalid hfresh hw hv =>
       rename_i p va τ π ℓ α β
       subst hv
@@ -126,8 +125,8 @@ theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
   have hbindings := h.weak_bindings_preserves hs.1.declsWf hs.1.tyVarsWf hs.1.bindingsWf
   constructor
   · cases h with
-    | mutBorrow hrv hp ht hcompat hvalid hβ hα hfresh hw hv =>
-        rename_i p' vc tp tc π ℓ α β
+    | mutBorrow hrv hp hcompat hvalid hβ hα hfresh hw hv =>
+        rename_i p' vc tp π ℓ α β
         subst hv
         have hnc := hp.mutable_no_cycle hs.2
         have hf : ℓ ∉ Ω.loanSet := by simpa only [Env.FreshLoan, Env.loanSet, List.mem_toFinset] using hfresh
@@ -254,14 +253,14 @@ theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
                 obtain ⟨π_l, hrel_l, hl⟩ := mutBorrowReloc_out_simple hlook hread hw
                   ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hsrc_l
                 exact ⟨π_l, vis, α', tf, ts, hl, ht⟩
-              · intro π_b k P α₀ τ₀ α' τ hb
+              · intro π_b π_l k P α₀ τ₀ α' τ vis γ vl hb hl
                 obtain ⟨ρ_b, hrel_b, hsrc_b⟩ := mutBorrowReloc_in_simple hlook hread hw
                   ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
-                obtain ⟨ρ_l, ρ', vis, γ, vl, va, hsrc_l, hp', ht⟩ := hs.1.sbToSl hsrc_b
-                obtain ⟨π_l, hrel_l, hl⟩ := mutBorrowReloc_out_simple hlook hread hw
-                  ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hsrc_l
+                obtain ⟨ρ_l, hrel_l, hsrc_l⟩ := mutBorrowReloc_in_simple hlook hread hw
+                  ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩ hl
+                obtain ⟨ρ', va, hp', ht⟩ := hs.1.sbToSl hsrc_b hsrc_l
                 obtain ⟨π', hrel', hp''⟩ := hp'.mutBorrowReloc_out hlook hread hw (hrel_l.append .loan)
-                exact ⟨π_l, π', vis, γ, vl, va, hl, hp'', ht⟩
+                exact ⟨π', va, hp'', ht⟩
             · exact (hnc hcycle).elim
     | op he | shrBorrowFresh he | shrBorrowBorrow he | shrBorrowLoan he
     | boolNeg he | u32Add he | new he => cases he

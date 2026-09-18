@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsEnv
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsLinks
 
 @[expose] public section
 
@@ -213,12 +213,12 @@ private theorem ShrValueEnd.tuple
           rfl (by simp) hwrite)
   have hself : vs.set i source = vs := by
     rw [← hget]
-    exact List.set_getElem_self vs i hi
+    exact _root_.List.set_getElem_self hi
   simpa only [hself] using hwrapped
 
 private theorem ShrValueEnd.adt
     {Γ : BC.LftCtx}
-    {source target : Value} {T : String} {n? : Option Nat} {cons : Bool}
+    {source target : Value} {T : String} {n? : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {υs : List Value} {i : Nat}
     (h : ShrValueEnd Γ source target)
@@ -245,7 +245,7 @@ private theorem ShrValueEnd.adt
           rfl (by simp) hwrite)
   have hself : υs.set i source = υs := by
     rw [← hget]
-    exact List.set_getElem_self υs i hi
+    exact _root_.List.set_getElem_self hi
   simpa only [hself] using hwrapped
 
 /-- Rewrites every component of a value's list of children, one `ShrValueEnd`
@@ -313,7 +313,7 @@ private theorem ShrValueEnd.tuple_map_aux
 
 private theorem ShrValueEnd.adt_map_aux
     {Γ : BC.LftCtx}
-    (f : Value → Value) {T : String} {n? : Option Nat} {cons : Bool}
+    (f : Value → Value) {T : String} {n? : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value} :
     ∀ (pre values : List Value),
       (∀ i (hi : i < values.length),

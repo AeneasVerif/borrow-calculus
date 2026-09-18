@@ -37,12 +37,12 @@ theorem EvalStmt.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact StatementCases.continue_case hs ho
   case assign =>
     intros
-    rename_i hs hrv hp hf ht hc hw he ho
+    rename_i hs hrv hp hf hc hw he ho
     exact StatementCases.assign_case hs hrv hp hf hc hw he ho
   case free =>
     intros
-    rename_i hs hp ht hf hc hw he ho
-    exact StatementCases.free_case hs hp ht hf hc hw he ho
+    rename_i hs hp hf hc hw he ho
+    exact StatementCases.free_case hs hp rfl hf hc hw he ho
   case switchBranch =>
     intros
     rename_i hs hop hb hbody ih
@@ -54,10 +54,16 @@ theorem EvalStmt.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
   case matchCons =>
     intros
     rename_i hs hp hb hbody ih
-    exact StatementCases.matchCons_case hs hp hb ih
+    /- TODO(match-constructor-realization): Eval-Match-Cons selects a constructor
+       through Ω.toBC, not a concrete LLBCα place. The weak invariant permits a dangling SB whose
+       stored view is that constructor. BC can then access *p, but LLBC's
+       PlaceProj-Deref-SharedBorrow requires the missing loan. The missing
+       obligation is realization of this BC access by a concrete LLBC place;
+       neither the rule nor the simulation invariant supplies it. -/
+    sorry
   case matchAdt =>
     intros
-    rename_i hs hp hb hr hbody ih
+    rename_i hs ha hp hd hb hshared hw hr hto hbody ih
     exact StatementCases.matchAdt_case hs hp hb hr ih
   case loopOutOfFuel =>
     intros
@@ -78,7 +84,7 @@ theorem EvalStmt.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
   case callBodyReturn =>
     intros
     rename_i hs hn hd hα hτ hwargs hm hi hsl hst hz hops hinputs hf hΓ hsub hframe
-      hbody hle hp hsubout hwout hmove hdrop hpop hpDest htDest hcDest hfDest
+      hbody hle hp hsubout hwout hmove hdrop hpop hpDest hcDest hfDest
       hwDest hfinal ho ih
     intro hstate Ω_l hEnv
     obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=

@@ -57,10 +57,10 @@ private theorem pending_argument_back {Γ Ξ : BC.LftCtx} {Alpha : Finset Lifeti
   exact .empty
 
 private theorem endable_selected_transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {Γ Ξ : BC.LftCtx} {Alpha : Finset Lifetime} {τs : List BC.Value} {bs : List Bool}
-    (h : ∀ τ ∈ τs, τ.Endable D Δ Γ ∅ → τ.Endable D Δ Ξ Alpha)
-    (he : BC.Values.EndableSel D Δ Γ ∅ τs bs) :
-    BC.Values.EndableSel D Δ Ξ Alpha τs bs := by
+    {Γ Ξ : BC.LftCtx} {τs : List BC.Value} {bs : List Bool}
+    (h : ∀ τ ∈ τs, τ.Endable D Δ Γ → τ.Endable D Δ Ξ)
+    (he : BC.Values.EndableSel D Δ Γ τs bs) :
+    BC.Values.EndableSel D Δ Ξ τs bs := by
   induction τs generalizing bs with
   | nil => trivial
   | cons τ τs ih =>
@@ -70,7 +70,7 @@ private theorem endable_selected_transport {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
           exact ⟨fun hb => h τ (List.mem_cons_self ..) (he.1 hb),
             ih (fun υ hυ => h υ (List.mem_cons_of_mem _ hυ)) he.2⟩
 
-/-- Empty-seed caller endability remains valid during callee-local ending:
+/-- Caller-context endability remains valid during callee-local ending:
 the caller's live lifetimes stay frozen, and its constraints remain entailed.
 No new give-back obligation is imposed on a live caller borrow. -/
 theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
@@ -79,8 +79,7 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (horder : ∀ c ∈ Γ.constraints, BC.LftLe Ξ (some c.shorter) (some c.longer))
     (hfrozen : Γ.live ⊆ Ξ.frozen) (hgroup : BC.EndableLifetimeCtx Ξ Alpha) :
     ∀ {τ : BC.Value}, τ.WellFormed D Δ → τ.AllValidLifetimes Γ →
-      τ.Endable D Δ Γ ∅ → τ.Endable D Δ Ξ Alpha := by
-  have hm := caller_lifetime_morphism horder
+      τ.Endable D Δ Γ → τ.Endable D Δ (Ξ.killSet Alpha) := by
   have hmk : FrozenForget.LftMorphism Γ.killOpt Γ (Ξ.killSet Alpha) :=
     caller_lifetime_morphism
       (fun c hc => (BC.Ctx.Le.killSet_self Ξ Alpha).lftLe (horder c hc))
@@ -102,11 +101,10 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       refine ⟨?_, ihc hw.2.2 hl.2.2 he.2⟩
       intro hd
       have hnone := dead_argument_lifetime hfrozen hgroup hl.1 hd
-      have hd' : BC.LftDead (Γ.killSet ∅) α := by
+      have hd' : BC.LftDead Γ α := by
         rw [hnone]
         exact .empty
-      have hs : BC.Subtype D Δ Γ ∅ τ_c τ_p := by
-        simpa only [killSet_empty] using he.1 hd'
+      have hs : BC.Subtype D Δ Γ ∅ τ_c τ_p := he.1 hd'
       simpa only [Finset.image_empty] using
         FrozenForget.subtype_morphism hD hs _ hmk hw.2.2 hw.2.1 hw.2.2 hw.2.1
           (BC.KillRel.of_allLive hl.2.2) (BC.KillRel.of_allLive hl.2.1)
@@ -136,8 +134,10 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       obtain ⟨T_d, hd, hselected, hforget⟩ := he.2
       refine ⟨⟨T_c, hc, ?_⟩, T_d, hd, ?_, ?_⟩
       · intro hp c hc
-        have hs := hconstraints (pending_argument_back hfrozen hgroup hl.1 hp) c hc
-        have ht := hm.le hs
+        have hp' : BC.AdtLftPending Γ αs := by
+          simpa only [killSet_empty] using pending_argument_back hfrozen hgroup hl.1 hp
+        have hs := hconstraints hp' c hc
+        have ht := hmk.le hs
         simpa only [BC.TypeDecl.lftArg_map (f := Γ.killOpt) rfl, hmap] using ht
       · apply endable_selected_transport ?_ hselected
         intro τ hτ
@@ -145,9 +145,10 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
         exact ih _ (List.getElem_mem hi) (hw.2 _ (List.getElem_mem hi))
           (BC.Values.AllValidLifetimes.get hl.2 i hi)
       · intro hp C hC j hj inside hvar
-        have hs : BC.Forgettable D Δ Γ ∅ inside τs[j] := by
-          simpa only [killSet_empty] using
-            hforget (pending_argument_back hfrozen hgroup hl.1 hp) C hC j hj inside hvar
+        have hp' : BC.AdtLftPending Γ αs := by
+          simpa only [killSet_empty] using pending_argument_back hfrozen hgroup hl.1 hp
+        have hs : BC.Forgettable D Δ Γ ∅ inside τs[j] :=
+          hforget hp' C hC j hj inside hvar
         have hwτ := hw.2 _ (List.getElem_mem hj)
         have hlτ := BC.Values.AllValidLifetimes.get hl.2 j hj
         simpa only [Finset.image_empty] using
@@ -164,10 +165,11 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
 
 theorem type_argument_endable_freeze {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {τ : BC.Value} (hD : D.WellFormed)
-    (hw : τ.WellFormed D Δ) (hl : τ.AllValidLifetimes Γ) (he : τ.Endable D Δ Γ ∅) :
-    τ.Endable D Δ Γ.freeze ∅ :=
-  type_argument_endable (Γ := Γ) (Ξ := Γ.freeze) hD (fun _ hc => .assum hc)
-    (fun _ hα => Finset.mem_union_left _ hα) (endable_empty Γ.freeze) hw hl he
+    (hw : τ.WellFormed D Δ) (hl : τ.AllValidLifetimes Γ) (he : τ.Endable D Δ Γ) :
+    τ.Endable D Δ Γ.freeze := by
+  simpa only [killSet_empty] using
+    type_argument_endable (Γ := Γ) (Ξ := Γ.freeze) hD (fun _ hc => .assum hc)
+      (fun _ hα => Finset.mem_union_left _ hα) (endable_empty Γ.freeze) hw hl he
 
 theorem type_argument_forgettable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ Ξ : BC.LftCtx} {τ : BC.Value} {inside : Bool} (hD : D.WellFormed)

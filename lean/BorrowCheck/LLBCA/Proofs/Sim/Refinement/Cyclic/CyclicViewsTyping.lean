@@ -15,14 +15,12 @@ private theorem shrLoan_shape (vis : Bool) (ℓ : LoanId)
   cases vis with
   | false | true => simp only [Value.toBC, BC.Value.shape]
 
-private theorem adt_shape (T : String) (n : Option Nat) (cons : Bool)
+private theorem adt_shape (T : String) (n : Nat) (cons : Bool)
     (αs : List (Option Lifetime)) (τs : List BC.Value) (vs : List Value) :
     (Value.adt T n cons αs τs vs).toBC.shape = .adt T (τs.map BC.Value.shape) := by
   cases cons with
   | false => simp only [Value.toBC, BC.Value.shape]
-  | true =>
-      cases n with
-      | none | some => simp only [Value.toBC, BC.Value.shape]
+  | true => simp only [Value.toBC, BC.Value.shape]
 
 private theorem cml_shape (vis : Bool) (ℓ : LoanId)
     (α : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
@@ -112,13 +110,9 @@ theorem CyclicRepr.compatType {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hv : v.WellFormed D Δ Γwf Α₀ allow₀)
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
     (hc : CompatType D v τ) : CompatType D w τ := by
-  obtain ⟨σ, hto, hc⟩ := hc
-  have hold : BC.Compat D v.toBC τ := by
-    rw [hto.toBC_eq]
-    exact hc
+  have hold : BC.Compat D v.toBC τ := hc
   have hτ := (BC.Compat.wellFormed_iff hD hold).mp hv.toBC
-  exact ⟨w.toBC, ToBC.total (Value.WellFormed.consIndexed _ hw),
-    BC.Compat.ofShape hw.toBC hτ (h.toBC_shape.trans hold.toShape)⟩
+  exact BC.Compat.ofShape hw.toBC hτ (h.toBC_shape.trans hold.toShape)
 
 /-- Old shared observations survive structural cyclic changes. The base bound
     is transported explicitly to the typing context, including killed contexts.
@@ -228,11 +222,11 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨opt, rfl, hr⟩ := hrel.invert
       obtain ⟨c, rfl, hr⟩ := hr.some
       exact .botEnter rfl (ih hΓ hr hsrc.2.2.1 hw.2.2.1)
-  | adt hv hσ hT hc hn hm hf hlen hs ih =>
+  | adt hv hσ hT hc hm hf hlen hs ih =>
       rw [hv] at hrel hsrc
       obtain ⟨q, ws, rfl, hq, hr⟩ := hrel.invert
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hσ hT hc hn hm hf (hlen'.symm.trans hlen) ?_
+      refine .adt rfl hσ hT hc hm hf (hlen'.symm.trans hlen) ?_
       intro i hi hi'
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hi' hΓ hri

@@ -14,7 +14,7 @@ theorem initial_refine_framed
     {π : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
     {τ₀ τ'₀ τ : BC.Value} {α : Option Lifetime}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {Q name w},
       Read b.2 Q (.var name w) → w.Frozen Γ₀)
     (houter : Env.OuterFramesFrozen Γ₀ Ω.outFrames)
@@ -24,17 +24,17 @@ theorem initial_refine_framed
     (hguard : BCValueAllFrozenDeep Γ τ₀ → BCValueAllFrozenDeep Γ τ'₀)
     (hlink : (Value.shrBorrow ℓ P α₀ τ'₀ α τ).SharedBorrowLinked D Δ Γ Ω)
     (hw : EnvWrite Ω π (.shrBorrow ℓ P α₀ τ'₀ α τ) Ω') :
-    Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.BorrowDepAcyclic ∧
+    Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' ∧
       Ω'.outFrames.toBC = Ω.outFrames.toBC ∧
       (∀ b ∈ Ω'.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       Env.OuterFramesFrozen Γ₀ Ω'.outFrames := by
   have href := hw.initialRefine hinv hr hs hlive hguard hlink
-  obtain ⟨hi, ha⟩ := href.preserves hinv hacyc
+  have hi := href.preserves hinv
   have hviews := hw.initialViews_at hr hs
   have hframes := write_frames hw
   have hcaller := (bindingImages_frame_images Ω.elems Ω'.elems hframes.symm
     hviews.bindingImages).2
-  exact ⟨href, hi, ha, hcaller, initial_write_var_frozen hf hlive hguard hvars hr hw,
+  exact ⟨href, hi, hcaller, initial_write_var_frozen hf hlive hguard hvars hr hw,
     binding_validity_caller_frozen hframes.symm
       (initial_write_binding_validity hlive hr hw) houter⟩
 

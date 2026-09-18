@@ -298,7 +298,7 @@ theorem SharedSubtypeVT.constructor_child
   | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
   | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
   | shrBorrow hv ht hge hs | mutLoan hv hle hm hs | cyclicMutLoan hv hm hs
-  | box hv ht hs ih | adt hv ht hd hc hn hi hf hlen hs ih
+  | box hv ht hs ih | adt hv ht hd hc hi hf hlen hs ih
   | cons hv ht hc hlen hs ih =>
       intro Α allow e child hdesc hw hvl htl hh
       subst_vars
@@ -357,7 +357,7 @@ theorem SharedSubtypeVT.cml_constructor_base
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs
   | fakeMutLoan hv ht hle hs ih | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
   | shrLoan hv ht hs ih | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
-  | adt hv ht hd hc hn hi hf hlen hs ih | cons hv ht hc hlen hs ih | shrLoanLeft hv hs ih =>
+  | adt hv ht hd hc hi hf hlen hs ih | cons hv ht hc hlen hs ih | shrLoanLeft hv hs ih =>
       intro vis ℓ α future suffix Α allow he hw hD hl hh
       cases hv
       cases he
@@ -420,7 +420,7 @@ theorem PlaceEval.constructor_observation_forward
       have himage := hwf.toWellFormed.cml_payload_view hwf.declsWf hr hb (List.mem_cons_self)
       have hbound := BC.SharedSubtype.trans hwf.declsWf hcw.toBC himage hbase
       exact ih hP hrchild (SharedSubtypeVT.trans hwf.declsWf hcw
-        (hwf.sharedSubtype_refl hrchild (ToBC.total (Value.WellFormed.consIndexed _ hcw)))
+        (hwf.sharedSubtype_refl hrchild rfl)
         hbound)
 
 end BorrowCheck.LLBCA

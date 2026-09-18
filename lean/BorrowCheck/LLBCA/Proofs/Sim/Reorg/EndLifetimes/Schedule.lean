@@ -340,7 +340,7 @@ private def BCValueEndableSource
     (τ : BC.Value) : Prop :=
   (∃ (Α : BC.LftSet) (τ' : BC.Value),
     BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α τ τ' ∧
-    τ'.Endable D Δ.toBC Γ Alpha ∧
+    τ'.Endable D Δ.toBC (Γ.killSet Alpha) ∧
     τ'.AllValidLifetimes Γ) ∨
   ∃ (Α : BC.LftSet) (inside : Bool),
     BC.Forgettable D Δ.toBC (Γ.killSet Alpha) Α inside τ
@@ -356,9 +356,9 @@ private theorem BC.Values.AllValidLifetimes.of_forall {Γ : BC.LftCtx}
 private theorem Values.Endable.get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {vs : List Value}
-    (h : Values.Endable D Δ Γ Alpha vs)
+    (h : Values.Endable D Δ (Γ.killSet Alpha) vs)
     (i : Nat) (hi : i < vs.length) :
-    vs[i].Endable D Δ Γ Alpha := by
+    vs[i].Endable D Δ (Γ.killSet Alpha) := by
   simp only [Values.Endable] at h
   exact h vs[i] (List.getElem_mem hi)
 
@@ -375,7 +375,7 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
       subst_vars
       exact hcomponents i hi
   | lit htarget => cases htarget
-  | mutBorrow htarget hto hsub hinner => cases htarget
+  | mutBorrow htarget hsub hinner => cases htarget
   | deadMutBorrow htarget hinner => cases htarget
   | mutLoan htarget hinner => cases htarget
   | cyclicMutLoan htarget hinner => cases htarget
@@ -392,7 +392,7 @@ private theorem Forgettable.tuple_get {Δ : TyVarCtx}
 
 private theorem Forgettable.adt_get {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {inside : Bool}
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n? : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {values : List Value}
     (h : Forgettable D Δ Γ Α inside
@@ -400,14 +400,14 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
     (i : Nat) (hi : i < values.length) :
     Forgettable D Δ Γ Α inside values[i] := by
   cases h with
-  | adt htarget _ _ _ _ _ _ _ hfields =>
+  | adt htarget _ _ _ _ _ _ hfields =>
       injection htarget
       subst_vars
       exact hfields i hi
   | var htarget hconstraint => cases htarget
   | tuple htarget hcomponents => cases htarget
   | lit htarget => cases htarget
-  | mutBorrow htarget hto hsub hinner => cases htarget
+  | mutBorrow htarget hsub hinner => cases htarget
   | deadMutBorrow htarget hinner => cases htarget
   | mutLoan htarget hinner => cases htarget
   | cyclicMutLoan htarget hinner => cases htarget
@@ -423,7 +423,7 @@ private theorem Forgettable.adt_get {Δ : TyVarCtx}
 /-- An endable, live type is its own endable source. -/
 private theorem BCValueEndableSource_of_endable {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {τ : BC.Value}
-    (hend : τ.Endable D Δ.toBC Γ Alpha) (hlive : τ.AllValidLifetimes Γ) :
+    (hend : τ.Endable D Δ.toBC (Γ.killSet Alpha)) (hlive : τ.AllValidLifetimes Γ) :
     BCValueEndableSource D Δ Γ Alpha τ :=
   Or.inl ⟨∅, τ, .refl rfl, hend, hlive⟩
 
@@ -561,7 +561,7 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
 private theorem endable_live_childSources {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} (hD : D.WellFormed)
     {τ : BC.Value} (hwfS : BC.Value.WellFormed D Δ.toBC τ)
-    (hend : τ.Endable D Δ.toBC Γ Alpha) (hlive : τ.AllValidLifetimes Γ) :
+    (hend : τ.Endable D Δ.toBC (Γ.killSet Alpha)) (hlive : τ.AllValidLifetimes Γ) :
     BCValueChildSources D Δ Γ Alpha τ := by
       cases τ with
       | lit =>
@@ -670,7 +670,7 @@ private theorem BC.Subtype.le_shrLoan {Δ : TyVarCtx} {Γ : BC.LftCtx}
 private theorem endable_live_deepSources {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} (hD : D.WellFormed) :
     ∀ {τ : BC.Value}, BC.Value.WellFormed D Δ.toBC τ →
-      τ.Endable D Δ.toBC Γ Alpha → τ.AllValidLifetimes Γ →
+      τ.Endable D Δ.toBC (Γ.killSet Alpha) → τ.AllValidLifetimes Γ →
       BCValueDeepSources D Δ Γ Alpha τ := by
   intro τ
   induction τ using BC.Value.induct with
@@ -1076,7 +1076,7 @@ private def BCValueDeadBorrow
 /-- Endability's pending condition is exactly death in the target context. -/
 private theorem endable_live_deadBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} :
-    ∀ {τ : BC.Value}, τ.Endable D Δ.toBC Γ Alpha → τ.AllValidLifetimes Γ →
+    ∀ {τ : BC.Value}, τ.Endable D Δ.toBC (Γ.killSet Alpha) → τ.AllValidLifetimes Γ →
       BCValueDeadBorrow D Δ Γ Alpha τ := by
   intro τ
   induction τ using BC.Value.induct with
@@ -1233,7 +1233,7 @@ private inductive Value.EndableEvidence
     (v : Value) : Prop where
   | endable : ∀ {source : Value},
       v = source →
-      source.Endable D Δ Γ Alpha →
+      source.Endable D Δ (Γ.killSet Alpha) →
       EndableEvidence D Δ Γ Alpha v
   | forgettable : ∀ {source : Value} {Α : BC.LftSet}
       {inside : Bool},
@@ -1254,11 +1254,9 @@ private theorem Value.EndableEvidence.of_hasType (hD : D.WellFormed) {Δ : TyVar
     (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α τ_p τ_f)
     (hsource : BCValueEndableSource D Δ Γ Alpha τ_f) :
     v.EndableEvidence D Δ Γ Alpha := by
-  obtain ⟨τ_v, hto, hsub⟩ := htype
   have hsub' :
-      BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α v.toBC τ_f := by
-    rw [hto.toBC_eq]
-    exact BC.Subtype.trans hsub hfuture
+      BC.Subtype D Δ.toBC (Γ.killSet Alpha) Α v.toBC τ_f :=
+    BC.Subtype.trans htype hfuture
   exact .source rfl
     (BCValueEndableSource_mono hD hwfv.toBC hsub' hsource)
 
@@ -1290,22 +1288,21 @@ private def EndableTargetFact
     evidence of the folded ADT down to those same field types. -/
 private theorem BCValueEndableSource_foldedAdt_field {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
-    {T : String} {n? : Option Nat} {cons : Bool}
+    {T : String} {n : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value}
     {vs : List Value} {i : Nat} {Α : BC.LftSet} {allowDead : Bool}
     (hD : D.WellFormed)
     (hwf : Value.WellFormed D Δ (Γ.killSet Alpha) Α
-      (.adt T n? cons αs τs vs) allowDead)
+      (.adt T n cons αs τs vs) allowDead)
     (hcons : cons = false) (hi : i < vs.length)
     (hsource : BCValueEndableSource D Δ Γ Alpha (.adt T αs τs)) :
     BCValueEndableSource D Δ Γ Alpha vs[i].toBC := by
-  obtain ⟨⟨T_d, hd, _, _, n, _, _, hfields⟩, hwfvs, hwfAdt⟩ := hwf
+  obtain ⟨⟨T_d, hd, _, _, _, hfields⟩, hwfvs, hwfAdt⟩ := hwf
   obtain ⟨hlenf, _, hhas⟩ := hfields _ rfl
   have hiField : i < (T_d.fieldTypes n αs τs).length := by
     rw [← hlenf]; exact hi
-  obtain ⟨τ₀, hto, hsub⟩ := hhas hcons i hi hiField
   refine BCValueEndableSource_mono hD
-    (Values.WellFormed.get hwfvs i hi).toBC (hto.toBC_eq ▸ hsub) ?_
+    (Values.WellFormed.get hwfvs i hi).toBC (hhas hcons i hi hiField) ?_
   exact BCValueEndableSource_childSources hD hwfAdt hsource T_d hd n i hiField
 
 /-! ### Carrying the endable evidence down a read
@@ -1360,8 +1357,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
             have hsub :=
               BCValueEndableSource_pending_mutBorrow
                 hpending hsource
-            exact ⟨current.toBC, ToBC.total (v := current)
-              (Value.WellFormed.consIndexed _ hwf.2.2.1), hsub⟩
+            exact hsub
         | source heq hsource =>
             subst_vars
             have hsource' :
@@ -1371,8 +1367,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
             have hsub :=
               BCValueEndableSource_pending_mutBorrow
                 hpending hsource'
-            exact ⟨current.toBC, ToBC.total (v := current)
-              (Value.WellFormed.consIndexed _ hwf.2.2.1), hsub⟩
+            exact hsub
       · subst_vars
         right
         refine ⟨vis, α₀, α, τ_f, τs, rfl, ?_⟩
@@ -1392,7 +1387,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
               subst_vars
               cases vis with
               | true =>
-                  /- `ToBc-MutLoan-Visible`: BC sees the loan wrapper, so the
+                  /- `toBC`'s visible-ML case: BC sees the loan wrapper, so the
                      future view's evidence is the wrapper's child evidence. -/
                   have hwhole :
                       BCValueEndableSource D Δ Γ Alpha
@@ -1405,7 +1400,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                       hinv.wellFormed.declsWf
                       (by simpa only [Value.toBC] using hwf.toBC) hwhole
               | false =>
-                  /- `ToBc-MutLoan-Hidden`: BC sees the future view itself. -/
+                  /- `toBC`'s hidden-ML case: BC sees the future view itself. -/
                   exact BCValueEndableSource_of_forgettable
                     (by simpa [Value.toBC] using hforget.toBC)
           | source heq hsource =>
@@ -1480,7 +1475,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
         | forgettable heq hforget =>
             subst_vars
             cases hforget with
-            | mutBorrow htarget hto hsub hforgetInner =>
+            | mutBorrow htarget hsub hforgetInner =>
                 injection htarget
                 subst_vars
                 exact .forgettable rfl hforgetInner
@@ -1630,7 +1625,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
         | endable heq hend =>
             have hendTuple :
                 (Value.tuple values).Endable
-                  D Δ Γ Alpha :=
+                  D Δ (Γ.killSet Alpha) :=
               heq.symm ▸ hend
             simp only [Value.Endable] at hendTuple
             exact .endable rfl
@@ -1659,7 +1654,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                   hs index (by simpa using hi)
                 simpa only [List.getElem_map, hget] using
                   hcomponentSource)
-  | @fieldAdt _ _ component T n? consFlag αs τs values index _ Q
+  | @fieldAdt _ _ component T n consFlag αs τs values index _ Q
       hvalue hlookup hP hinner ih =>
       subst hvalue
       have henv' := henv.append
@@ -1674,13 +1669,13 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
       · cases hevidence with
         | endable heq hend =>
             have hendAdt :
-                (Value.adt T n? consFlag αs τs values).Endable
-                  D Δ Γ Alpha :=
+                (Value.adt T n consFlag αs τs values).Endable
+                  D Δ (Γ.killSet Alpha) :=
               heq.symm ▸ hend
             cases consFlag with
             | false =>
                 simp only [Value.Endable] at hendAdt
-                obtain ⟨⟨T_d, hd, _, _, n, hn, _, hfields⟩,
+                obtain ⟨⟨T_d, hd, _, _, _, hfields⟩,
                     _, hwfAdt⟩ := hwf
                 have hfieldData := hfields
                   (T_d.fieldTypes n αs τs) rfl
@@ -1696,7 +1691,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 obtain rfl := hd.unique hdw
                 have hendBC :
                     (BC.Value.adt T αs τs).Endable
-                      D Δ.toBC Γ Alpha :=
+                      D Δ.toBC (Γ.killSet Alpha) :=
                   hendAdt
                 simp only [BC.Value.Endable] at hendBC
                 obtain ⟨hok, T_de, hde, hsel, hforgetSel⟩ := hendBC
@@ -1736,15 +1731,13 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
         | source heq hsource =>
             have hsourceAdt :
                 BCValueEndableSource D Δ Γ Alpha
-                  (Value.adt T n? consFlag αs τs values).toBC :=
+                  (Value.adt T n consFlag αs τs values).toBC :=
               heq.symm ▸ hsource
             refine .source rfl ?_
             have hunfold :
-                ∀ (n : Nat),
-                  n? = some n → consFlag = true →
+                consFlag = true →
                   BCValueEndableSource D Δ Γ Alpha component.toBC := by
-              intro n hn hcons
-              subst hn
+              intro hcons
               subst hcons
               simp only [Value.toBC] at hsourceAdt
               have hs :=
@@ -1755,18 +1748,13 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 hs index (by simpa using hi)
               simpa only [List.getElem_map, hget] using
                 hcomponentSource
-            cases n? with
-            | none =>
-                obtain ⟨_, _, _, _, _, hn, _⟩ := hwf.1
-                exact absurd hn (by simp)
-            | some n =>
-                cases consFlag with
-                | false =>
-                    simp only [Value.toBC] at hsourceAdt
-                    simpa only [hget] using
-                      BCValueEndableSource_foldedAdt_field
-                        hinv.wellFormed.declsWf hwf rfl hi hsourceAdt
-                | true => exact hunfold n rfl rfl
+            cases consFlag with
+            | false =>
+                simp only [Value.toBC] at hsourceAdt
+                simpa only [hget] using
+                  BCValueEndableSource_foldedAdt_field
+                    hinv.wellFormed.declsWf hwf rfl hi hsourceAdt
+            | true => exact hunfold rfl
 
 /-- **The endable evidence available at a read of the current frame.**
 
@@ -1879,8 +1867,7 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
   have hvalue := EnvRead.det hread hborrow'
   injection hvalue
   subst_vars
-  obtain ⟨τ_v, hto, hsub⟩ := hpromise
-  exact ⟨τ_v, hto, BC.Subtype.trans hsub hrelated⟩
+  exact BC.Subtype.trans hpromise hrelated
 
 inductive Env.HardReady
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop where

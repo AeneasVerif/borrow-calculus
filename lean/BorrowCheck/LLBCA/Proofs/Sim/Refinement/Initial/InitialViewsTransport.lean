@@ -78,8 +78,8 @@ theorem Env.InitialViews.place_adt
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
-    (hp : Place Γ Ω p k (.adt T (some c) cons αs τs vs) π) :
-    ∃ ws, Place Γ Ω' p k (.adt T (some c) cons αs τs ws) π ∧
+    (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
+    ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws) π ∧
       InitialViewsList D Δ Γ vs ws := by
   obtain ⟨w, hp', hrel⟩ := h.place hlen hp
   obtain ⟨ws, rfl, hfields⟩ := hrel.invert

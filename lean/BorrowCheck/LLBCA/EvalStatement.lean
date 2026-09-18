@@ -166,16 +166,13 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       anonymous binding at the front of the resulting environment.
 
       Only the LLBC^α forgettability of `v_dest` is required: the BC
-      forgettability of `τ_dest` that BC's `Eval-Assign` states follows from it,
-      by `Forgettable.toBC` composed with `ToBC.toBC_eq`, neither of which has a
-      side hypothesis. -/
+      forgettability of `v_dest.toBC` follows from `Forgettable.toBC`. -/
   | assign : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
-      {p rv v_rv Ω₁ v_dest τ_dest π_dest Ω₂ Ω'},
+      {p rv v_rv Ω₁ v_dest π_dest Ω₂ Ω'},
       s = .assign p rv →
       EvalRv D Δ Γ Ω rv v_rv Ω₁ →
       Place Γ Ω₁ p .mut v_dest π_dest →
       Forgettable D Δ Γ ∅ false v_dest →
-      ToBC v_dest τ_dest →
       Compat D v_rv v_dest →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
       Ω' = Ω₂.pushAnon v_dest →
@@ -186,15 +183,13 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       inside it may still need tracking.
 
       Only the LLBC^α forgettability of `v` is required: the BC forgettability of
-      `τ` that BC's `Eval-Free` states follows from it, by `Forgettable.toBC`
-      composed with `ToBC.toBC_eq`. -/
+      `v.toBC` follows from `Forgettable.toBC`. -/
   | free : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
-      {p v τ π τ_b Ω₁ Ω'},
+      {p v π τ_b Ω₁ Ω'},
       s = .free p →
       Place Γ Ω p .mut (.box v) π →
-      ToBC v τ →
       Forgettable D Δ Γ ∅ false v →
-      BC.Compat D τ_b (.box τ) →
+      BC.Compat D τ_b (.box v.toBC) →
       EnvWrite Ω π (.bot none τ_b) Ω₁ →
       Ω' = Ω₁.pushAnon v →
       o = .state .unit Γ Ω' →
@@ -217,26 +212,35 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ br ∈ branches, br.1 ≠ lv) →
       EvalBlock D Δ Γ Ω' n b_other o →
       EvalStmt D Δ Γ Ω n s o
-  /-- Eval-Match-Cons: the concrete constructor selects its branch without updating
+  /-- Eval-Match-Cons: a constructor view selects its branch without updating
       either the concrete value or the stored view. -/
   | matchCons : ∀ {Γ : LftCtx} {Ω : Env} {m : Nat} {s : Statement}
-      {o : Outcome} {p T n cons αs τs vs π b_l} {l : Nat}
+      {o : Outcome} {p T n αs τs υs π b_l} {l : Nat}
       {branches : List (Nat × Block)},
       s = .match p branches →
-      Place Γ Ω p .immut (.adt T (some n) cons αs τs vs) π →
+      BC.EnvAccess Γ Ω.toBC p .immut (.cons T n αs τs υs) π →
       branches[l]? = some (n, b_l) →
       EvalBlock D Δ Γ Ω m b_l o →
       EvalStmt D Δ Γ Ω m s o
-  /-- Eval-Match-Adt: select the concrete constructor, refine the environment,
-      then evaluate its branch. -/
+  /-- Eval-Match-Adt: the exact folded BC view and the concrete constructor
+      may have different arguments. Shared typing relates the accessed value
+      to the constructor view. Checked refinement must convert exactly to BC's
+      constructor write on the original environment. -/
   | matchAdt : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
-      {p T c cons αs τs vs π Ω_l b_l} {l : Nat}
+      {p T c cons αs τs αs₀ τs₀ vs π π_BC T_d Ω_l «Ω_BC,l» b_l} {l : Nat}
       {branches : List (Nat × Block)},
       s = .match p branches →
-      Place Γ Ω p .immut (.adt T (some c) cons αs τs vs) π →
+      BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π_BC →
+      Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π →
+      D.HasTypeDecl T T_d →
       branches[l]? = some (c, b_l) →
+      SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs)
+        (.cons T c αs τs (T_d.fieldTypes c αs τs)) →
+      BC.EnvWrite Ω.toBC π_BC
+        (.cons T c αs τs (T_d.fieldTypes c αs τs)) «Ω_BC,l» →
       RawRefine D Δ Γ Ω Ω_l →
+      Ω_l.toBC = «Ω_BC,l» →
       EvalBlock D Δ Γ Ω_l n b_l o →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Loop-OutOfFuel -/
@@ -289,12 +293,12 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       going to an anonymous binding.
 
       As in `Eval-Assign`, only the LLBC^α forgettability of `v_dest` is
-      required: the BC forgettability of `τ_dest` follows from it, by
-      `Forgettable.toBC` composed with `ToBC.toBC_eq`. -/
+      required: the BC forgettability of `v_dest.toBC` follows from
+      `Forgettable.toBC`. -/
   | callBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
       {p f f_d n' σ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
-       v_dest τ_dest π_dest Ω'₅ Ω''} {m : Nat} {Ω_c Ω_e : Env}
+       v_dest π_dest Ω'₅ Ω''} {m : Nat} {Ω_c Ω_e : Env}
       {αs : List Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
       {Ωs : Nat → Env} {υs : Nat → Value},
       s = .call p f αs τs ops →
@@ -331,7 +335,6 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ bv ∈ Ω'₃.curFrame.bindings, Forgettable D Δ Γ' ∅ false bv.2) →
       Ω'₄ = Ω'₃.popFrame →
       Place Γ Ω'₄ p .mut v_dest π_dest →
-      ToBC v_dest τ_dest →
       Compat D v_out v_dest →
       Forgettable D Δ Γ ∅ false v_dest →
       EnvWrite Ω'₄ π_dest v_out Ω'₅ →

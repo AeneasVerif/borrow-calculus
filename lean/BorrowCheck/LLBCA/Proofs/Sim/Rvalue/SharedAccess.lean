@@ -809,7 +809,7 @@ private theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
     {σ : BC.Value} {P : BC.Projs} {k : BC.Capa} {τ : BC.Value} {Pi : BC.PathElems}
     (hacc : BC.Access Γ σ P k τ Pi) (v : Value) :
-    k = .immut → ∀ (pre ρ : Path), ToBC v σ →
+    k = .immut → ∀ (pre ρ : Path), v.toBC = σ →
       Value.AllValidLifetimes Γ v → EnvRead Ω ρ v →
     ∃ v_a π',
       PlaceEval Γ Ω pre v P .immut v_a π' ∧
@@ -834,12 +834,7 @@ theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
       obtain ⟨pr, hpr, hpr2⟩ := Option.map_eq_some_iff.mp hl_l
       have hal : Value.AllValidLifetimes Γ v_bind :=
         hpr2 ▸ hwf.allLive pr (List.mem_of_getElem? hpr)
-      have hto : ToBC v_bind _ := ToBC.total (v := v_bind) (by
-        obtain ⟨_, hwfb⟩ :=
-          hwf.wellFormed_of_envRead
-            (EnvRead.base (π := ⟨i_l, []⟩) hl_l (Read.base rfl rfl))
-        exact Value.WellFormed.consIndexed _ hwfb)
-      rw [hto_eq] at hto
+      have hto := hto_eq
       have hread : EnvRead Ω ⟨i_l, []⟩ v_bind :=
         EnvRead.base hl_l (Read.base rfl rfl)
       obtain ⟨v, π', hpe, hrel, hal_v⟩ :=

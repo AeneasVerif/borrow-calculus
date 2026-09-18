@@ -74,12 +74,12 @@ theorem CheckBinding.bindings {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem DirectRefine.physical_preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v)
     (hsub : Subtype D Δ Γ ∅ Ω.loanSet v v')
     (hcheck : CheckBinding D Δ Γ Ω i v')
     (hwrite : EnvWrite Ω ⟨i, []⟩ v' Ω') :
-    Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.BorrowDepAcyclic := by
+    Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Env.ClosedCycles Ω := by
@@ -95,12 +95,8 @@ theorem DirectRefine.physical_preserves
     RetargetedBindings.updateAt hwf hget hforget hsub hal hwf' hmb hsb
   have hΩ := hwrite.root_eq hlook
   subst Ω'
-  have hinv' := hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
-    hinv.core.anonDroppable hclosed hf
-  have hwfOut : Env.WellFormedAndLive D Δ Γ (Ω.update i v') := by
-    simpa only [Env.consAnonList_nil] using hinv'.core.wellFormedAndLive
-  exact ⟨hinv', hbindings.borrowDepAcyclic hwf.declsWf hwf.toWellFormed
-    hwfOut.toWellFormed hacyc⟩
+  exact hbindings.simInvariant_of_permissive hwf.declsWf hwf.mono_allowDead
+    hinv.core.anonDroppable hclosed hinv.borrowDepAcyclic hf
 
 /-- Lift a value-level initial refinement through its actual root write. -/
 theorem EnvWrite.initialViews {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -136,14 +132,14 @@ theorem DirectRefine.initial_preserves
     {i : Nat} {v v' : Value} {Pi : PathElems}
     {ℓ : LoanId} {P_b : Projs} {α₀ : Lifetime} {τ₀ τ'₀ τ : BC.Value}
     {α : Option Lifetime}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v)
     (hread : Read v Pi (.shrBorrow ℓ P_b α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ'₀ τ₀)
     (hwrite : Write v Pi (.shrBorrow ℓ P_b α₀ τ'₀ α τ) v')
     (hcheck : CheckBinding D Δ Γ Ω i v')
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
-    Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.BorrowDepAcyclic := by
+    Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Env.ClosedCycles Ω := by
@@ -160,7 +156,7 @@ theorem DirectRefine.initial_preserves
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨⟨?_, ?_, hf⟩, ?_⟩, henv.borrowDepAcyclic hacyc⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
@@ -186,14 +182,14 @@ theorem DirectRefine.current_preserves
     {i : Nat} {v v' : Value} {Pi : PathElems}
     {ℓ : LoanId} {P_b : Projs} {α₀ : Lifetime} {τ₀ τ τ' : BC.Value}
     {α : Option Lifetime}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v)
     (hspine : CurrentViewSpine Γ v Pi (.shrBorrow ℓ P_b α₀ τ₀ α τ))
     (hsub : BC.SharedSubtype D Δ.toBC Γ τ' τ)
     (hwrite : Write v Pi (.shrBorrow ℓ P_b α₀ τ₀ α τ') v')
     (hcheck : CheckBinding D Δ Γ Ω i v')
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
-    Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.BorrowDepAcyclic := by
+    Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Env.ClosedCycles Ω := by
@@ -215,7 +211,7 @@ theorem DirectRefine.current_preserves
     (fun p hp => (hguards p hp).2.2.2.1)
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨⟨?_, ?_, hf⟩, ?_⟩, henv.borrowDepAcyclic hacyc⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
@@ -240,11 +236,11 @@ theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
 theorem DirectRefine.cyclic_preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ Γ v v')
     (hcheck : CheckBinding D Δ Γ Ω i v') (hpairs : CyclicPairs D Δ Γ v')
     (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
-    Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.BorrowDepAcyclic := by
+    Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Env.ClosedCycles Ω := by
@@ -263,7 +259,7 @@ theorem DirectRefine.cyclic_preserves
     (fun p hp => (hguards p hp).1) hpairs'
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
-  refine ⟨⟨⟨?_, ?_, hf⟩, ?_⟩, henv.borrowDepAcyclic hacyc⟩
+  refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
   · simpa only [Env.consAnonList_nil] using hwal
   · intro b w hp hAnon
     exact (hguards (b, w) hp).2.2.2.2 hAnon
@@ -274,35 +270,34 @@ theorem DirectRefine.cyclic_preserves
 theorem DirectRefine.preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : DirectRefine D Δ Γ Ω Ω')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic) :
-    Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.BorrowDepAcyclic := by
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    Env.SimInvariant D Δ Γ [] Ω' := by
   cases h with
   | physical hlook hs hc hw =>
-      exact DirectRefine.physical_preserves hinv hacyc hlook hs hc hw
+      exact DirectRefine.physical_preserves hinv hlook hs hc hw
   | initial hlook hr hs hcurrent hw hc hroot =>
-      exact DirectRefine.initial_preserves hinv hacyc hlook hr hs hw hc hroot
+      exact DirectRefine.initial_preserves hinv hlook hr hs hw hc hroot
   | current hlook hspine hnonempty hinitial hs hw hc hroot =>
-      exact DirectRefine.current_preserves hinv hacyc hlook hspine hs hw hc hroot
+      exact DirectRefine.current_preserves hinv hlook hspine hs hw hc hroot
   | cyclic hlook hr hc hp hw =>
-      exact DirectRefine.cyclic_preserves hinv hacyc hlook hr hc hp hw
+      exact DirectRefine.cyclic_preserves hinv hlook hr hc hp hw
 
 /-- Every finite checked refinement chain preserves the unchanged simulation
     invariant and the counted borrow-dependency acyclicity condition. -/
 theorem Refine.preserves
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     (h : Refine D Δ Γ Ω Ω')
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic) :
-    Env.SimInvariant D Δ Γ [] Ω' ∧ Ω'.BorrowDepAcyclic := by
-  revert hinv hacyc
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
+    Env.SimInvariant D Δ Γ [] Ω' := by
+  revert hinv
   induction h with
   | refl heq =>
-      intro hinv hacyc
+      intro hinv
       subst_vars
-      exact ⟨hinv, hacyc⟩
+      exact hinv
   | step hstep htail ih =>
-      intro hinv hacyc
-      obtain ⟨hinv', hacyc'⟩ := hstep.preserves hinv hacyc
-      exact ih hinv' hacyc'
+      intro hinv
+      exact ih (hstep.preserves hinv)
 
 /-- A selected physical retarget below a named current-frame binding is an
     actual checked refinement step. The existing binding retarget proof

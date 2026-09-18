@@ -576,8 +576,6 @@ theorem field_compatible {D : BC.DeclCtx} {Δ : TyVarCtx}
     (ht : OperandPreservation.LayoutTree D Δ v) (hc : CompatType D v τ)
     (he : ToLLBC D Δ v w) : w.Compatible D (τ.subst Δ.layoutSubst) := by
   obtain ⟨μ, hl, hview⟩ := ht.compatible he
-  obtain ⟨υ, hto, hc⟩ := hc
-  rw [← hto.toBC_eq] at hc
   exact ⟨μ, hl, hview.trans (Call.compat_subst hD ht.root.bcWf.arityOk hc)⟩
 
 theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -585,10 +583,9 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∀ {Ω_l}, OperandPreservation.Context D Δ Γ Ω_r → EnvToLLBC D Δ Ω_r Ω_l →
       OpTransfer D Δ Ω_r Ω_l op v Ω'_r := by
   induction he with
-  | move hop hp hm hto hc hw =>
+  | move hop hp hm hc hw =>
       intro Ω_l h hEnv
       subst hop
-      rw [← hto.toBC_eq] at hc
       exact move_transfer h hEnv hp hm hc hw
   | copy hop hp hc hΩ =>
       intro Ω_l h hEnv
@@ -646,7 +643,7 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         exact .refl rfl
       rw [hend] at hfinal
       rw [hstart, hend] at hevol
-      refine ⟨.adt T (some n) (τs.map (BC.Value.subst Δ.layoutSubst)) ws, Λ, ?_, ?_, hfinal, hevol.1⟩
+      refine ⟨.adt T n (τs.map (BC.Value.subst Δ.layoutSubst)) ws, Λ, ?_, ?_, hfinal, hevol.1⟩
       · refine .cons (T_d := T_d) (αs := αs.map Δ.layoutSubst.lft)
           (τs := τs.map (BC.Value.subst Δ.layoutSubst))
           (τ_f := τf.map (BC.Value.subst Δ.layoutSubst))
@@ -663,10 +660,9 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ∀ {Ω_l}, LLBC.SimInv D Δ Γ Ω_r → EnvToLLBC D Δ Ω_r Ω_l →
       OpTransfer D Δ Ω_r Ω_l op v Ω'_r := by
   induction he with
-  | move hop hp hm hto hc hw =>
+  | move hop hp hm hc hw =>
       intro Ω_l h hEnv
       subst hop
-      rw [← hto.toBC_eq] at hc
       exact weak_move_transfer h hEnv hp hm hc hw
   | copy hop hp hc hΩ =>
       intro Ω_l h hEnv
@@ -729,7 +725,7 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         exact .refl rfl
       rw [hend] at hfinal
       rw [hstart, hend] at hevol
-      refine ⟨.adt T (some n) (τs.map (BC.Value.subst Δ.layoutSubst)) ws, Λ, ?_, ?_, hfinal, hevol⟩
+      refine ⟨.adt T n (τs.map (BC.Value.subst Δ.layoutSubst)) ws, Λ, ?_, ?_, hfinal, hevol⟩
       · refine .cons (T_d := T_d) (αs := αs.map Δ.layoutSubst.lft)
           (τs := τs.map (BC.Value.subst Δ.layoutSubst))
           (τ_f := τf.map (BC.Value.subst Δ.layoutSubst))

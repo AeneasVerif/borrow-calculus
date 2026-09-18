@@ -82,10 +82,11 @@ theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       obtain ⟨ρ, he, hs⟩ := read_lit_tail hr (by intro he; cases he)
       obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml hs
       exact ⟨succPath σ, vis, α, τ, ts, read_succ hl, ht⟩
-    · intro π ℓ P α₀ τ₀ α τ hr
+    · intro π π_l ℓ P α₀ τ₀ α τ vis β vl hr hl
       obtain ⟨ρ, he, hs⟩ := read_lit_tail hr (by intro he; cases he)
-      obtain ⟨σ, σ', vis, β, vl, va, hl, hp, ht⟩ := h.1.sbToSl hs
-      refine ⟨succPath σ, succPath σ', vis, β, vl, va, read_succ hl, ?_, ht⟩
+      obtain ⟨σ, rfl, hs_l⟩ := read_lit_tail hl (by intro he; cases he)
+      obtain ⟨σ', va, hp, ht⟩ := h.1.sbToSl hs hs_l
+      refine ⟨succPath σ', va, ?_, ht⟩
       exact hp.mapEnv succPath (fun _ _ => rfl) (fun h => read_succ h) (fun h => read_succ h)
   · intro π vis ℓ α τ ts hr
     obtain ⟨ρ, rfl, hs⟩ := read_lit_tail hr (by intro he; cases he)
@@ -118,10 +119,9 @@ theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {l
       obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml (read_succ hr)
       obtain ⟨σ', he, hl'⟩ := read_lit_tail hl (by intro he; cases he)
       exact ⟨σ', vis, α, τ, ts, hl', ht⟩
-    · intro π ℓ P α₀ τ₀ α τ hr
-      obtain ⟨σ, σ', vis, β, vl, va, hl, hp, ht⟩ := h.1.sbToSl (read_succ hr)
-      refine ⟨predPath σ, predPath σ', vis, β, vl, va,
-        read_pred hl (by intro he; cases he), ?_, ht⟩
+    · intro π π_l ℓ P α₀ τ₀ α τ vis β vl hr hl
+      obtain ⟨σ', va, hp, ht⟩ := h.1.sbToSl (read_succ hr) (read_succ hl)
+      refine ⟨predPath σ', va, ?_, ht⟩
       exact hp.mapEnv predPath (fun _ _ => rfl)
         (fun hr => read_pred hr (by intro he; cases he))
         (fun hr => read_pred hr (by intro he; cases he))
@@ -165,10 +165,7 @@ theorem store_bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have htail := bindings_tail (vs := [v]) hs.1.bindingsWf
   have hv := bindings_head hs.1.bindingsWf
   have hold := hr.weak_value htail
-  obtain ⟨τ, τ', ht, ht', hcomp⟩ := hc
-  have hcompat : BC.Compat D old.toBC v.toBC := by
-    simpa only [ht.toBC_eq, ht'.toBC_eq] using hcomp.symm
-  exact bindings_cons (hw.weak_bindings hs.1.declsWf hs.1.tyVarsWf htail hv hr hcompat) hold
+  exact bindings_cons (hw.weak_bindings hs.1.declsWf hs.1.tyVarsWf htail hv hr hc.symm) hold
 
 end WeakOperands
 
@@ -202,7 +199,7 @@ theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (h : EvalOp D Δ Γ Ω op v Ω') (hc : Ω.ClosedCycles) :
     (Env.consAnon v Ω').ClosedCycles := by
   induction h with
-  | move hop hp hm ht hcompat hw =>
+  | move hop hp hm hcompat hw =>
       exact hc.move_operand hp hw
   | copy hop hp hcopy henv =>
       subst henv
@@ -243,9 +240,8 @@ theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     (hb : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) :
     ∀ p ∈ (Env.consAnon v Ω').bindings, p.2.WeakWellFormed D Δ := by
   induction h with
-  | @move Ω op v Ω' p π τ τBot hop hp hm ht hcompat hw =>
+  | @move Ω op v Ω' p π τBot hop hp hm hcompat hw =>
       have hold := hp.read_at_output.weak_value hb
-      rw [← ht.toBC_eq] at hcompat
       have hτ := (BC.Compat.wellFormed_iff hD hcompat).mp hold.toBC
       have hbot : (Value.bot none τBot).WeakWellFormed D Δ := hτ
       have hcomp : BC.Compat D v.toBC (Value.bot none τBot).toBC := by
@@ -274,7 +270,7 @@ theorem EvalOp.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
         (S := fun Ω => ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) henvs hvalues h₀ ih
       rw [hend] at hstack
       apply WeakOperands.bindings_cons (WeakOperands.bindings_tail hstack)
-      refine ⟨⟨Td, hd, ?_, hτ.symm, n, rfl, hn, ?_⟩,
+      refine ⟨⟨Td, hd, ?_, hτ.symm, hn, ?_⟩,
         Values.WeakWellFormed.of_mem (fun v hv => WeakOperands.bindings_held hstack hv), ?_⟩
       · simpa only [List.length_map] using hα.symm
       · intro τf' he
@@ -293,8 +289,7 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     ⟨hh, fun lv he => WeakOperands.tail_lit (he ▸ hh)⟩
   refine ⟨?_, h.closed_preserves hs.2⟩
   induction h with
-  | move hop hp hm ht hc hw =>
-      rw [← ht.toBC_eq] at hc
+  | move hop hp hm hc hw =>
       exact (EnvWrite.weak_move hs hp hc hw).1
   | copy hop hp hc hΩ =>
       subst hΩ
@@ -324,8 +319,8 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         operand_sequence_preserves henvs hvalues h₀
           (fun i hi hcur => ⟨ih i hi hcur, (hsteps i hi).closed_preserves hcur.2⟩)
       rw [hend] at hstack
-      have hagg : (Value.adt T (some n) true (αs.map some) τs vs).WeakWellFormed D Δ := by
-        refine ⟨⟨Td, hd, ?_, hτ.symm, n, rfl, hn, ?_⟩,
+      have hagg : (Value.adt T n true (αs.map some) τs vs).WeakWellFormed D Δ := by
+        refine ⟨⟨Td, hd, ?_, hτ.symm, hn, ?_⟩,
           Values.WeakWellFormed.of_mem (fun v hv => hstack.1.held hv), ?_⟩
         · simpa only [List.length_map] using hα.symm
         · intro τf' he

@@ -934,7 +934,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             subst hsource
             subst htarget
             cases h with
-            | adt hv hτ hdV hcompat hidx hm hfieldTypes hlen hfields =>
+            | adt hv hτ hdV hcompat hm hfieldTypes hlen hfields =>
                 /- Both the intermediate `τ` and the target `τ'` are folded ADTs.
                    The BC `SharedSubtype-Adt` step carries the pointwise
                    lifetime/type-argument premises (`hlenα`, `hlft`, `hlenτ`,
@@ -969,7 +969,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                    compatibility because its source is well formed. -/
                 have hcompatTgt := hcompat.trans (hstep.toCompat hD hwfCur)
                 refine .adt rfl rfl hdB hcompatTgt
-                  rfl hm rfl (by
+                  hm rfl (by
                     simp only [BC.TypeDecl.fieldTypes, List.length_map] at hlen ⊢
                     omega) (fun k hk hk' => ?_)
                 have hkS := hlen ▸ hk
@@ -1169,7 +1169,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
                 have hwfMid := (BC.Compat.wellFormed_iff hD hcompat).mp hwf.2.2
                 have hcompatTgt := hcompat.trans (hargs.toCompat hD hwfMid)
                 refine .adt rfl rfl hdB hcompatTgt
-                  rfl hnidx rfl (by omega) (fun k hk hk' => ?_)
+                  hnidx rfl (by omega) (fun k hk hk' => ?_)
                 refine ihv (Values.WellFormed.get hwf.2.1 k hk)
                   (hfieldsv k hk) (hfields k (by omega)) ?_
                 have hvlt := Values.getElem_sizeOf_lt _ k hk
@@ -1255,7 +1255,7 @@ theorem SharedSubtypeVT.trans {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC.LftS
             subst hsource
             subst htarget
             cases h with
-            | adt hv hτ hdV hcompatv hidxv hmv hfieldTypesv hlenv hfieldsv =>
+            | adt hv hτ hdV hcompatv hmv hfieldTypesv hlenv hfieldsv =>
                 /- `SharedSubtype-Adt` carries its field premises `hfieldsv`
                    (`vs[k] ≤ˢ (fieldTypes m ᾱ' τ̄')[k]`), instantiated at the target
                    ADT's arguments. `Adt-Struct` forces a single constructor
@@ -1412,8 +1412,8 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                       have hcomponent := Value.getElem_size_lt vs i hi
                       omega))
         | mutLoan vis ℓ α₀ α τ_f τs =>
-            /- ToBc-MutLoan-Visible keeps the BC mutable-loan wrapper, so the shared
-               view is reflexive; ToBc-MutLoan-Hidden drops it, and
+            /- `toBC`'s visible-ML case keeps the BC mutable-loan wrapper, so the shared
+               view is reflexive; `toBC`'s hidden-ML case drops it, and
                SharedSubtype-MutableLoan-Dead-Left bridges the gap using the
                deadness that well-formedness forces on a hidden loan. -/
             cases vis with
@@ -1465,8 +1465,8 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                 simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
                 omega))
         | shrLoan vis ℓ α v =>
-            /- ToBc-SharedLoan-Visible keeps the BC shared-loan wrapper, so the
-               shared view is `SharedSubtype-SharedLoan`; ToBc-SharedLoan-Hidden
+            /- `toBC`'s visible-SL case keeps the BC shared-loan wrapper, so the
+               shared view is `SharedSubtype-SharedLoan`; `toBC`'s hidden-SL case
                drops it, and `SharedSubtype-SharedLoan-Left`, which carries no
                side condition, bridges the gap. -/
             cases vis with
@@ -1494,8 +1494,8 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               omega))
         | bot v τ =>
             exact .botBot rfl (by simp only [Value.toBC]) (BC.Compat.refl rfl)
-        | adt T n? cons αs τs vs =>
-            obtain ⟨⟨T_d, hd, _, _, m, hn_eq, hnlt, hfield_clause⟩, hvs, hwfa⟩ := hwf
+        | adt T m cons αs τs vs =>
+            obtain ⟨⟨T_d, hd, _, _, hnlt, hfield_clause⟩, hvs, hwfa⟩ := hwf
             have hfields : ∀ k (hk : k < vs.length),
                 SharedSubtypeVT D Δ Γ vs[k] vs[k].toBC := by
               intro k hk
@@ -1503,35 +1503,27 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               have hcomponent := Values.getElem_sizeOf_lt vs k hk
               simp only [Value.adt.sizeOf_spec] at hsize
               omega
-            match hn : n?, hc : cons with
-            | some n, true =>
-                subst hn
-                subst hc
+            cases cons with
+            | true =>
                 refine .cons (μs := vs.map Value.toBC)
                   rfl (by simp only [Value.toBC]) (BC.Compat.refl rfl)
                   (by simp) (fun k hk => ?_)
                 simpa only [List.getElem_map] using hfields k hk
-            | some n, false =>
-                subst hn
-                subst hc
+            | false =>
                 obtain ⟨hlen, _, hhas⟩ := hfield_clause _ rfl
                 refine .adt rfl (by simp only [Value.toBC]) hd
-                  (BC.Compat.refl rfl) hn_eq hnlt rfl hlen (fun k hk hk' => ?_)
+                  (BC.Compat.refl rfl) hnlt rfl hlen (fun k hk hk' => ?_)
                 /- `SharedSubtype-Adt`'s field premise `vs[k] ≤ˢ (fieldTypes m ᾱ τ̄)[k]`
                    follows by `SharedSubtypeVT.trans`: `ih` gives `vs[k] ≤ˢ vs[k].toBC`,
                    and `Value.WellFormed`'s `HasType` (`¬cons`) clause gives
                    `vs[k].toBC ≤ (fieldTypes m ᾱ τ̄)[k]` (`BC.Subtype`), which
                    `BC.Subtype.toShared` turns into a `BC.SharedSubtype` step. -/
                 have hwfk := Values.WellFormed.get hvs k hk
-                obtain ⟨μ, hto, hsub⟩ := hhas rfl k hk hk'
                 have hsub' : BC.Subtype D Δ.toBC Γ Α vs[k].toBC
-                    (T_d.fieldTypes m αs τs)[k] := by
-                  rw [hto.toBC_eq]; exact hsub
+                    (T_d.fieldTypes m αs τs)[k] :=
+                  hhas rfl k hk hk'
                 exact SharedSubtypeVT.trans hD hwfk (hfields k hk)
                   (hsub'.toShared hD hwfk.toBC)
-            | none, _ =>
-                subst hn
-                exact absurd hn_eq (by simp)
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 end BorrowCheck.LLBCA

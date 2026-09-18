@@ -43,7 +43,7 @@ private theorem BC.Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {τ : BC.Val
   exact h
 
 private theorem ToBC.fieldsLive {Γ : LftCtx} {v : Value} {τ : BC.Value}
-    (hto : ToBC v τ) (h : v.FieldsLive Γ) :
+    (hto : v.toBC = τ) (h : v.FieldsLive Γ) :
     BCValueFieldsLive Γ τ :=
   toBC_allLive h hto
 
@@ -56,7 +56,7 @@ def Value.Retargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftS
     (source : Value) (targetTy : BC.Value) (allowDead : Bool := false) : Prop :=
   ∃ target : Value,
     Subtype D Δ Γ Α Λ source target ∧
-    ToBC target targetTy ∧
+    target.toBC = targetTy ∧
     Value.AllValidLifetimes Γ target ∧
     Value.WellFormed D Δ Γ Α target allowDead ∧
     target.MutLoanLinked D Δ Γ ∧
@@ -69,7 +69,7 @@ def Value.CoreRetargets (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (allowDead : Bool := false) : Prop :=
   ∃ target : Value,
     Subtype D Δ Γ Α Λ source target ∧
-    ToBC target targetTy ∧
+    target.toBC = targetTy ∧
     target.FieldsLive Γ ∧
     Value.WellFormed D Δ Γ Α target allowDead ∧
     target.MutLoanLinked D Δ Γ ∧

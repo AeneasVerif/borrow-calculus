@@ -53,11 +53,11 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
       CompatType D v (.shrBorrow α τ) ∧ v.WeakWellFormed D Δ ∧
       BC.Value.WellFormed D Δ.toBC τ
   | .box v => v.WeakWellFormed D Δ
-  | .adt T n? _ αs τs vs =>
+  | .adt T n _ αs τs vs =>
       (∃ T_d, D.HasTypeDecl T T_d ∧
         αs.length = T_d.lifetimes.length ∧
         τs.length = T_d.typeVars.length ∧
-        ∃ n, n? = some n ∧ n < T_d.constructors.length ∧
+        n < T_d.constructors.length ∧
           ∀ τf, T_d.fieldTypes n αs τs = τf →
             vs.length = τf.length ∧
             ∀ k (hk : k < vs.length) (hk' : k < τf.length),

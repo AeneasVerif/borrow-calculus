@@ -8,17 +8,13 @@ namespace BorrowCheck.LLBCA
 
 theorem CompatType.toBC_shape {v : Value} {τ : BC.Value}
     (h : CompatType D v τ) :
-    v.toBC.shape = τ.shape := by
-  obtain ⟨τ_v, hto, hcompat⟩ := h
-  exact congrArg BC.Value.shape hto.toBC_eq |>.trans
-    hcompat.toShape
+    v.toBC.shape = τ.shape :=
+  BC.Compat.toShape h
 
 private theorem HasType.toBC_shape {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
     {v : Value} {τ : BC.Value} (h : HasType D Δ Γ Α v τ) :
-    v.toBC.shape = τ.shape := by
-  obtain ⟨τ_v, hto, hsub⟩ := h
-  exact congrArg BC.Value.shape hto.toBC_eq |>.trans
-    hsub.toShape
+    v.toBC.shape = τ.shape :=
+  BC.Subtype.toShape h
 
 end BorrowCheck.LLBCA
 

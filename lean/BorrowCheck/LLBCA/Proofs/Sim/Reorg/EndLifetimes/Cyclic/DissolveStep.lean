@@ -97,8 +97,8 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
       hsequence hwrite_l
   /- Endability of the value written back. -/
   have hendable_r :
-      (Value.cyclicMutLoan vis ℓ α_l τ_f τs).Endable D Δ Γ Alpha →
-      v_f.Endable D Δ Γ Alpha := by
+      (Value.cyclicMutLoan vis ℓ α_l τ_f τs).Endable D Δ (Γ.killSet Alpha) →
+      v_f.Endable D Δ (Γ.killSet Alpha) := by
     intro hold
     simp only [Value.Endable] at hold
     exact Value.Endable.of_toBC hto_r
@@ -139,11 +139,11 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
             show BC.Value.EndLifetimes D (Γ.killSet Alpha)
               (Value.fakeMutLoan α_l v_f).toBC target
             simp only [Value.toBC]
-            rw [hto_r.toBC_eq]
+            rw [hto_r]
             simpa only [Value.toBC] using hold
         | false =>
             show BC.Value.EndLifetimes D (Γ.killSet Alpha) v_f.toBC target
-            rw [hto_r.toBC_eq]
+            rw [hto_r]
             simpa only [Value.toBC] using hold)
   have hfrozen₁ : Env.OuterFramesFrozen Γ Ω₁ :=
     /- The `π_b` write is settled by the frame dichotomy: an outer-frame

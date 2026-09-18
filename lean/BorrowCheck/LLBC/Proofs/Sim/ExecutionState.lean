@@ -46,9 +46,8 @@ theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : EvalOp D Δ Γ Ω op (.lit lv) Ω') (hs : ExecutionState D Δ Γ Ω) :
     RefinementSimulation.State D Δ Ω' := by
   cases h with
-  | move hop hp hm hto hc hw =>
-      rename_i p π τ τ'
-      rw [← hto.toBC_eq] at hc
+  | move hop hp hm hc hw =>
+      rename_i p π τ'
       simp only [Value.toBC] at hc
       have ht : lv.toType.WellFormed D Δ.toBC := by
         cases lv with
@@ -77,10 +76,9 @@ theorem EvalOp.literal_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Ω'_l, LLBC.EvalOp D Ω_l (op.subst Δ.layoutSubst) (.lit lv) Ω'_l ∧
       EnvToLLBC D Δ Ω' Ω'_l ∧ ExecutionState D Δ Γ Ω' := by
   cases h with
-  | move hop hp hm ht hc hw =>
-      rename_i p π τ τ'
+  | move hop hp hm hc hw =>
+      rename_i p π τ'
       subst hop
-      rw [← ht.toBC_eq] at hc
       have hsafe : ∀ {π_l w}, Ω.pathToLLBC π = some π_l → LLBC.EnvRead Ω_l π_l w →
           ToLLBC D Δ (.lit lv) w → LLBC.Moveable Ω_l w := by
         intro π_l w hπ hr hv

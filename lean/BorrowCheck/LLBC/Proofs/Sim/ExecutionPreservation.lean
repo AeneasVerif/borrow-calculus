@@ -234,10 +234,11 @@ theorem ExecutionState.box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨ρ, he, hs⟩ := read_unboxed_head hr (by intro he; cases he)
       obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml hs
       exact ⟨boxedHeadPath σ, vis, α, τ, ts, read_boxed_head hl, ht⟩
-    · intro π ℓ P α₀ τ₀ α τ hr
+    · intro π π_l ℓ P α₀ τ₀ α τ vis β vl hr hl
       obtain ⟨ρ, he, hs⟩ := read_unboxed_head hr (by intro he; cases he)
-      obtain ⟨σ, σ', vis, β, vl, va, hl, hp, ht⟩ := h.1.sbToSl hs
-      refine ⟨boxedHeadPath σ, boxedHeadPath σ', vis, β, vl, va, read_boxed_head hl, ?_, ht⟩
+      obtain ⟨σ, rfl, hs_l⟩ := read_unboxed_head hl (by intro he; cases he)
+      obtain ⟨σ', va, hp, ht⟩ := h.1.sbToSl hs hs_l
+      refine ⟨boxedHeadPath σ', va, ?_, ht⟩
       simpa only [boxedHeadPath_append] using hp.mapEnv boxedHeadPath boxedHeadPath_append
         (fun hr => read_boxed_head hr) (fun hr => read_boxed_head hr)
   · intro π vis ℓ α τ ts hr
@@ -277,13 +278,11 @@ theorem ExecutionState.unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨ρ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml (read_boxed_head hr)
       obtain ⟨ρ', he, hl'⟩ := read_unboxed_head hl (by intro he; cases he)
       exact ⟨ρ', vis, α, τ, ts, hl', ht⟩
-    · intro π ℓ P α₀ τ₀ α τ hr
-      obtain ⟨ρ, σ, vis, β, vl, va, hl, hp, ht⟩ := h.1.sbToSl (read_boxed_head hr)
-      obtain ⟨ρ', he, hl'⟩ := read_unboxed_head hl (by intro he; cases he)
-      subst ρ
-      obtain ⟨σ', he, hp'⟩ := unbox_placeEval hp (ρ' ++ [PathElem.loan])
+    · intro π π_l ℓ P α₀ τ₀ α τ vis β vl hr hl
+      obtain ⟨σ, va, hp, ht⟩ := h.1.sbToSl (read_boxed_head hr) (read_boxed_head hl)
+      obtain ⟨σ', he, hp'⟩ := unbox_placeEval hp (π_l ++ [PathElem.loan])
         (by rw [boxedHeadPath_append])
-      exact ⟨ρ', σ', vis, β, vl, va, hl', hp', ht⟩
+      exact ⟨σ', va, hp', ht⟩
   · intro π vis ℓ α τ ts hr
     obtain ⟨ρ, β, tp, tc, vc, hb, hp⟩ := h.2 (read_boxed_head hr)
     obtain ⟨ρ', he, hb'⟩ := read_unboxed_head hb (by intro he; cases he)
@@ -303,11 +302,11 @@ theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     (he : EvalStmt D Δ Γ Ω n (.free p) (.state .unit Γ Ω'))
     (hs : ExecutionState D Δ Γ Ω) : ExecutionState D Δ Γ Ω' := by
   cases he with
-  | free hsyntax hp ht hf hc hw henv hout =>
+  | free hsyntax hp hf hc hw henv hout =>
       cases hout
       rw [henv]
       have hwhole := hs.relocate hp
-        (by simpa only [Value.toBC, ht.toBC_eq] using hc.symm) hw
+        (by simpa only [Value.toBC] using hc.symm) hw
       exact hwhole.unbox
   | abort he | nop he | «return» he | «break» he | «continue» he | assign he
   | switchBranch he | switchFallback he | matchCons he | matchAdt he

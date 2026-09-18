@@ -40,15 +40,15 @@ private theorem Env.SimInvariant.endable_of_toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
-    (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC) :
-    Endable D Δ Γ Alpha Ω := by
+    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC) :
+    Endable D Δ (Γ.killSet Alpha) Ω := by
   intro x v hp
-  have hvalueEnd : v.toBC.Endable D Δ.toBC Γ Alpha :=
+  have hvalueEnd : v.toBC.Endable D Δ.toBC (Γ.killSet Alpha) :=
     hall (x, v.toBC) (bindingsToBC_mem_named hp)
   have hvalueWf := hwf.bindingsWf (.named x, v)
     (Env.mem_bindings_of_mem_curFrame hp)
   exact Value.Endable.of_toBC
-    (ToBC.total (Value.WellFormed.consIndexed _ hvalueWf))
+    rfl
     Set.Subset.rfl hvalueWf hgroup hvalueEnd
 
 private theorem Env.WellFormed.mono {Δ : TyVarCtx}
@@ -107,7 +107,7 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hgroup : BC.EndableLifetimeCtx Γ Alpha)
-    (hall : BC.Endable D Δ.toBC Γ Alpha Ω.toBC)
+    (hall : BC.Endable D Δ.toBC (Γ.killSet Alpha) Ω.toBC)
     (hend : BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω.toBC Ω'_r) :
     Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
@@ -193,12 +193,13 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
        extended by `cycle`, is a prefix of the loan's; `Path.IsPrefix` requires
        equal binding positions, and UNICITY of cyclic mutable borrows identifies
        that borrow with the given one. Same position, a fortiori same frame. -/
-    fun {π_l π_b _ _ _ _ _ _ _ _ _} hloan hborrow => by
+    (fun {π_l π_b _ _ _ _ _ _ _ _ _} hloan hborrow => by
       obtain ⟨π_b₀, _, _, _, _, hborrow₀, hprefix⟩ := hclosed hloan
       have hpath : π_b₀ = π_b :=
         hwf.toWellFormed.cmbUnique hborrow hborrow₀
       have hpos : π_b.pos = π_l.pos := hpath ▸ hprefix.1
-      rw [hpos]⟩
+      rw [hpos]),
+    hinv.borrowDepAcyclic⟩
 
 end BorrowCheck.LLBCA
 

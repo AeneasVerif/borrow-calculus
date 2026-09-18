@@ -77,12 +77,12 @@ theorem Value.cyclicSnapshot_constructor
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
-    (hw : (Value.adt T (some c) cons αs τs vs).WellFormed D Δ Γ Α allow)
-    (hb : (Value.adt T (some c) cons αs τs vs).SnapshotBounds D Δ Γ bases)
+    (hw : (Value.adt T c cons αs τs vs).WellFormed D Δ Γ Α allow)
+    (hb : (Value.adt T c cons αs τs vs).SnapshotBounds D Δ Γ bases)
     (hs : BC.SharedSubtype D Δ.toBC Γ
-      (Value.adt T (some c) cons αs τs vs).toBC (.adt T αs' τs')) :
+      (Value.adt T c cons αs τs vs).toBC (.adt T αs' τs')) :
     BC.SharedSubtype D Δ.toBC Γ
-      ((Value.adt T (some c) cons αs τs vs).cyclicSnapshot bases true).toBC
+      ((Value.adt T c cons αs τs vs).cyclicSnapshot bases true).toBC
       (.cons T c αs' τs' (T_d.fieldTypes c αs' τs')) := by
   have hw' := Value.cyclicSnapshot_wellFormed _ true hD hw hb
   have hr := Value.cyclicSnapshot_repr _ true hD hw hb
@@ -116,20 +116,18 @@ theorem Env.WellFormed.cml_payload_view
   cases heq
   obtain ⟨Α_c, hcw⟩ := hΩ.wellFormed_read
     (hb.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl)))
-  obtain ⟨σ, hto, hs⟩ := ht
-  rw [← hto.toBC_eq] at hs
   exact BC.SharedSubtype.trans hD hcw.toBC
-    (hs.toShared hD hcw.toBC)
+    (BC.Subtype.toShared hD ht hcw.toBC)
     ((hlw.2.1.mem_subtype hm).toShared hD hlw.2.2.1)
 
 private theorem PlaceEval.snapshot_constructor_aux
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v out : Value} {P : Projs} {k : Capa}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v P k out π) :
     ∀ {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
       {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value},
-      out = .adt T (some c) cons αs τs vs →
+      out = .adt T c cons αs τs vs →
       P = [] →
       EnvRead Ω pre v → PathElem.cycle ∈ pre.projs →
       D.HasTypeDecl T T_d →
@@ -146,7 +144,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       subst_vars
       obtain ⟨bases, htable⟩ := hΩ.toWellFormed.snapshot_table
       have hw := Env.wellFormed_read_at hΩ.bindingsWf hr
-      have hb : (Value.adt T (some c) cons αs τs vs).SnapshotBounds D Δ Γ bases := by
+      have hb : (Value.adt T c cons αs τs vs).SnapshotBounds D Δ Γ bases := by
         cases hr with
         | base hlook hread =>
             exact (hΩ.toWellFormed.snapshot_bounds htable hlook).subread hread
@@ -232,7 +230,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       have hsource := BC.SharedSubtype.trans hΩ.declsWf hcw.toBC hlatest hfuture
       obtain ⟨tables, ht, hobs⟩ := ih ho hn hchild
         (List.mem_append_right _ (by simp)) hT hsource
-      obtain ⟨href, hi, ha, hbc⟩ := ht.refines hinv hacyc
+      obtain ⟨href, hi, hbc⟩ := ht.refines hinv
       have hwf : Env.WellFormed D Δ Γ (Ω.cyclicSnapshots tables) := by
         simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive.toWellFormed
       obtain ⟨bases, htable⟩ := hwf.snapshot_table
@@ -259,8 +257,8 @@ theorem PlaceEval.snapshot_constructor
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
     {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value}
-    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hacyc : Ω.BorrowDepAcyclic)
-    (hp : PlaceEval Γ Ω pre v [] k (.adt T (some c) cons αs τs vs) π)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
     (hr : EnvRead Ω pre v) (hh : PathElem.cycle ∈ pre.projs)
     (hT : D.HasTypeDecl T T_d)
     (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC (.adt T αs' τs')) :
@@ -270,11 +268,10 @@ theorem PlaceEval.snapshot_constructor
         (.cons T c αs' τs' (T_d.fieldTypes c αs' τs')) ∧
       Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshots tables) ∧
-      (Ω.cyclicSnapshots tables).BorrowDepAcyclic ∧
       (Ω.cyclicSnapshots tables).toBC = Ω.toBC := by
-  obtain ⟨tables, ht, hobs⟩ := hp.snapshot_constructor_aux hinv hacyc rfl rfl hr hh hT hs
-  obtain ⟨href, hi, ha, hbc⟩ := ht.refines hinv hacyc
-  exact ⟨tables, ht, hobs, href, hi, ha, hbc⟩
+  obtain ⟨tables, ht, hobs⟩ := hp.snapshot_constructor_aux hinv rfl rfl hr hh hT hs
+  obtain ⟨href, hi, hbc⟩ := ht.refines hinv
+  exact ⟨tables, ht, hobs, href, hi, hbc⟩
 
 end BorrowCheck.LLBCA
 

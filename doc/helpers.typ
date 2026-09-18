@@ -159,8 +159,6 @@
 
 #let tyvarcontains(delta, name) = $#name in #delta$
 
-#let tyvartobc(delta) = $#delta _"BC"$
-
 /// Optional-lifetime deadness notation: dead(α?)
 #let ldead(lifetime) = $#kw("dead") (#lifetime)$
 
@@ -506,9 +504,9 @@
 /// the endable predicate.
 #let padtlftpending(gamma, l) = $#box[#raw("adt_lft_pending")$(#gamma, #l)$]$
 
-/// adt_lft_ok(𝒟, Γ, A, T⟨α⃗?, τ⃗⟩): ending the ADT arguments dead after killing A
+/// adt_lft_ok(𝒟, Γ, T⟨α⃗?, τ⃗⟩): ending the ADT arguments dead in Γ
 /// is compatible with the lifetime constraints declared by the ADT.
-#let padtlftok(dctx, gamma, a, adt, l, t) = $#box[#raw("adt_lft_ok")$(#dctx, #gamma, #a, #tadt(adt, l, t))$]$
+#let padtlftok(dctx, gamma, adt, l, t) = $#box[#raw("adt_lft_ok")$(#dctx, #gamma, #tadt(adt, l, t))$]$
 
 /// adt_lft_forgettable(𝒟, Γ, T⟨α⃗?⟩): the ambient lifetime context entails every
 /// lifetime constraint declared by T, read at the instantiated arguments.
@@ -522,14 +520,14 @@
 /// variable is bound by Δ
 #let pwellformed(dctx, dvarctx, x) = $#box[#raw("well_formed")$(#dctx, #dvarctx, #x)$]$
 
-/// endable(𝒟, Δ, Γ, A, Ω): every borrow dead after killing A can be ended
-#let pendable(dctx, delta, gamma, a, omega) = $#box[#raw("endable")$(#dctx, #delta, #gamma, #a, #omega)$]$
+/// endable(𝒟, Δ, Γ, Ω): every borrow dead in Γ can be ended
+#let pendable(dctx, delta, gamma, omega) = $#box[#raw("endable")$(#dctx, #delta, #gamma, #omega)$]$
 
-/// strong_endable(𝒟, Δ, Γ, A, p, τ): polarity-sensitive strong endability
-#let pstrongendable(dctx, delta, gamma, a, polar, ty) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #a, #polar, #ty)$]$
+/// strong_endable(𝒟, Δ, Γ, p, τ): polarity-sensitive strong endability
+#let pstrongendable(dctx, delta, gamma, polar, ty) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #polar, #ty)$]$
 
-/// strong_endable(𝒟, Δ, Γ, A, Ω): pointwise positive strong endability
-#let pstrongendableenv(dctx, delta, gamma, a, omega) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #a, #omega)$]$
+/// strong_endable(𝒟, Δ, Γ, Ω): pointwise positive strong endability
+#let pstrongendableenv(dctx, delta, gamma, omega) = $#box[#raw("strong_endable")$(#dctx, #delta, #gamma, #omega)$]$
 
 /// polarity_ok(variance, p, q): the polarities at which a `variance` position
 /// sitting inside a `p` position has to be checked
@@ -562,7 +560,7 @@
 #let tlit(l) = $#l$
 
 /// Current-frame conversion from LLBCα to BC.
-#let envtobc(omega) = $#omega.#kw("toBC")$
+#let tobc(value) = $#value.#kw("toBC")$
 
 /// Indexed view update: 𝒟, Δ, Γ, Α, Λ ⊢ v ⟨P⟩ ← τ_n ⇒ v'
 #let jupdateview(dctx, delta, gamma, alpha, lambda, v, projs, tn, v2) = $#dctx, #delta, #gamma, #alpha, #lambda tack.r #v chevron.l #projs chevron.r arrow.l #tn arrow.r.double #v2$
@@ -670,7 +668,6 @@
 
 #let avvar(a, v) = $#kw("Var") thin #a thin #v$
 
-#let jtobc(v, t) = $tack.r #v arrow.squiggly #t$
 
 #let javsubtype(dctx, g, loans, ..args) = {
   let values = args.pos()
@@ -862,9 +859,9 @@
 /// Runtime cleanup checks all premises in the supplied target context Γ.
 #let jreorgend(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.triple_#kw("end") #omega2$
 
-#let pendablev(dctx, delta, gamma, a, v) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #a, #v)$
+#let pendablev(dctx, delta, gamma, v) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #v)$
 
-#let pendableenv(dctx, delta, gamma, a, omega) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #a, #omega)$
+#let pendableenv(dctx, delta, gamma, omega) = $#box[#raw("endable")] thin (#dctx, #delta, #gamma, #omega)$
 
 
 /// The value contains only concrete, non-optional frozen lifetimes.
@@ -959,9 +956,9 @@
 #let plftvalid(g, a) = $#kw("lft_valid") (#g, #a)$
 
 /// Every lifetime occurring in a type (or an LLBCα value, or an environment)
-/// is *valid* under Γ — i.e. empty or live: Γ ⊢ τ. Note this is validity, not
+/// is *valid* under Γ — i.e. empty or live: Γ ⊢ valid(τ). Note this is validity, not
 /// liveness: the lifetimes of ended borrows and loans are ∅.
-#let jallvalid(g, t) = $#g tack.r #t$
+#let jallvalid(g, t) = $#g tack.r #kw("valid") (#t)$
 
 // LLBC notation, shared by the reference and generated rules.
 #let vml(l, t) = $#kw("ML") thin #l thin (#t)$

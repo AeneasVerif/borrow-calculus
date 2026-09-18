@@ -51,14 +51,14 @@ theorem Env.WeakWellFormed.swap_heads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := hs.cmbToCml h
     obtain ⟨σ', hS, hl'⟩ := envRead_swap_heads hl
     exact ⟨σ', vis, α, τ, ts, hl', ht⟩
-  · intro π ℓ P α₀ τ₀ α τ hr
+  · intro π π_l ℓ P α₀ τ₀ α τ vis β vl hr hl
     obtain ⟨ρ, hR, h⟩ := envRead_swap_heads hr
-    obtain ⟨σ, σ', vis, β, vl, va, hl, hp, ht⟩ := hs.sbToSl h
-    obtain ⟨π_l, hS, hl'⟩ := envRead_swap_heads hl
+    obtain ⟨σ, hS, hs_l⟩ := envRead_swap_heads hl
+    obtain ⟨σ', va, hp, ht⟩ := hs.sbToSl h hs_l
     obtain ⟨π', hS', hp'⟩ := hp.map_relation
       (R := HeadSwapCorr) (fun h e => h.append e)
-      (fun h => envRead_swap_heads h) (fun h => envRead_swap_heads h) (hS.append .loan)
-    exact ⟨π_l, π', vis, β, vl, va, hl', hp', ht⟩
+      (fun h => envRead_swap_heads h) (fun h => envRead_swap_heads h) (hS.symm.append .loan)
+    exact ⟨π', va, hp', ht⟩
 
 theorem Env.WeakWellFormed.restore_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {w v : Value} {i : Nat} {Pi : PathElems} {τ : BC.Value}
@@ -131,14 +131,14 @@ theorem Env.WeakWellFormed.restore_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         obtain ⟨π_l, hrel_l, hl⟩ := reloc_in_simple hlook hread hwrite
           ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hl'
         exact ⟨π_l, vis, α, tf, ts, hl, ht⟩
-      · intro π_b ℓ P α₀ τ₀ α tv hb
+      · intro π_b π_l ℓ P α₀ τ₀ α tv vis β vl hb hl
         obtain ⟨ρ_b, hrel_b, hb'⟩ := reloc_out_simple hlook hread hwriteEnv
           ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
-        obtain ⟨ρ_l, ρ', vis, β, vl, va, hl', hp', ht⟩ := hs.sbToSl hb'
-        obtain ⟨π_l, hrel_l, hl⟩ := reloc_in_simple hlook hread hwrite
-          ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hl'
+        obtain ⟨ρ_l, hrel_l, hl'⟩ := reloc_out_simple hlook hread hwriteEnv
+          ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hl
+        obtain ⟨ρ', va, hp', ht⟩ := hs.sbToSl hb' hl'
         obtain ⟨π', hrel', hp⟩ := hp'.reloc_in hlook hread hwrite (hrel_l.append .loan)
-        exact ⟨π_l, π', vis, β, vl, va, hl, hp, ht⟩
+        exact ⟨π', va, hp, ht⟩
 
 theorem EnvWrite.weak_store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v old : Value}
@@ -181,10 +181,7 @@ theorem EnvWrite.weak_store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               have hlookup : (Env.consAnon old (Ω.update i out)).lookup (i + 1) = some out := by
                 simp only [consAnon_lookup_succ]
                 exact Env.lookup_update_self hlook
-              obtain ⟨τ, τ', ht, ht', hcomp⟩ := hc
-              have hcompat : BC.Compat D v.toBC old.toBC := by
-                simpa only [ht.toBC_eq, ht'.toBC_eq] using hcomp
-              exact hswapped.restore_move hlookup (hread.write_new hwrite) hcompat hrestore
+              exact hswapped.restore_move hlookup (hread.write_new hwrite) hc hrestore
         · exact (hnc hcycle).elim
   · intro π_l vis ℓ α τ ts hr
     exact Env.ClosedCycles.store hs.2 hp hw hr

@@ -269,11 +269,8 @@ theorem LayoutTree.declared {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     cases cons with
     | false => simpa only [Value.toBC] using hw
     | true =>
-        cases tag with
-        | none => simpa only [Value.toBC] using hw
-        | some n =>
-            simp only [Value.toBC, BC.Value.WellFormed] at hw
-            simpa only [BC.Value.WellFormed] using hw.1
+        simp only [Value.toBC, BC.Value.WellFormed] at hw
+        simpa only [BC.Value.WellFormed] using hw.1
   simp only [BC.Value.WellFormed] at ha
   obtain ⟨⟨T_d, hd, hα, ht⟩, hτ⟩ := ha
   exact ⟨T_d, hd, hα.symm⟩
@@ -395,15 +392,10 @@ theorem write_toBC_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.toBC]
           exact .refl rfl
       | true =>
-          cases tag with
-          | none =>
-              simp only [Value.toBC]
-              exact .refl rfl
-          | some n =>
-              simp only [Value.toBC]
-              have hbc : (BC.Value.cons T n αs τs (vs.map Value.toBC)).WellFormed D Δ.toBC := by
-                simpa only [Value.toBC] using ht.root.bcWf
-              exact cons_compat_fields hbc hs
+          simp only [Value.toBC]
+          have hbc : (BC.Value.cons T tag αs τs (vs.map Value.toBC)).WellFormed D Δ.toBC := by
+            simpa only [Value.toBC] using ht.root.bcWf
+          exact cons_compat_fields hbc hs
 
 theorem write_operandLayout_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v out new old : Value} {P : PathElems} (hw : Write v P new out)
@@ -1284,11 +1276,10 @@ theorem LayoutTree.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {T : String} {T_d : BC.
     (hargs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC) (ht : ∀ v ∈ vs, LayoutTree D Δ v)
     (hlen : vs.length = (T_d.fieldTypes n αs τs).length)
     (hf : ∀ i (hi : i < vs.length), CompatType D vs[i] (T_d.fieldTypes n αs τs)[i]) :
-    LayoutTree D Δ (.adt T (some n) true αs τs vs) := by
+    LayoutTree D Δ (.adt T n true αs τs vs) := by
   have hc : ∀ i (hi : i < vs.length), BC.Compat D vs[i].toBC (T_d.fieldTypes n αs τs)[i] := by
     intro i hi
-    obtain ⟨μ, hto, hcomp⟩ := hf i hi
-    simpa only [hto.toBC_eq] using hcomp
+    exact hf i hi
   have hfold : BC.Compat D (.cons T n αs τs (vs.map Value.toBC)) (.adt T αs τs) := by
     refine .consAdt rfl rfl hd (.refl rfl) hn rfl (by simpa only [List.length_map] using hlen) ?_
     intro i hi
@@ -1331,7 +1322,7 @@ theorem Context.cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hargs : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hlen : vs.length = (T_d.fieldTypes n αs τs).length)
     (hf : ∀ i (hi : i < vs.length), CompatType D vs[i] (T_d.fieldTypes n αs τs)[i]) :
-    Context D Δ Γ (Env.consAnon (.adt T (some n) true αs τs vs) Ω) := by
+    Context D Δ Γ (Env.consAnon (.adt T n true αs τs vs) Ω) := by
   have ht : ∀ v ∈ vs, LayoutTree D Δ v := fun v hv => (h.held v hv).1
   have hm : ∀ v ∈ vs, OperandSafety.Mutable D Δ Γ v := fun v hv => (h.held v hv).2
   apply h.pack (LayoutTree.cons h.declsWf hd hn hα hτ hargs ht hlen hf)
@@ -1373,9 +1364,8 @@ theorem evalOp_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value} (he : EvalOp D Δ Γ Ω op v Ω') :
     Context D Δ Γ Ω → Context D Δ Γ (Env.consAnon v Ω') := by
   induction he with
-  | move hop hp hm hto hc hw =>
+  | move hop hp hm hc hw =>
       intro h
-      rw [← hto.toBC_eq] at hc
       exact h.move hp hc hw
   | copy hop hp hc hΩ =>
       intro h

@@ -38,8 +38,8 @@ def RawCyclicRepr (D : BC.DeclCtx) : Value → Value → Prop
       α' = α ∧ τ' = τ ∧ RawCyclicReprOpt D v v'
   | .bot v τ, .bot v' τ' =>
       τ' = τ ∧ RawCyclicReprOpt D v v'
-  | .adt Τ n? q αs τs vs, .adt Τ' n'? q' αs' τs' vs' =>
-      Τ' = Τ ∧ n'? = n? ∧ αs' = αs ∧ τs' = τs ∧
+  | .adt Τ n q αs τs vs, .adt Τ' n' q' αs' τs' vs' =>
+      Τ' = Τ ∧ n' = n ∧ αs' = αs ∧ τs' = τs ∧
       (q' = q ∨ (q = false ∧ q' = true)) ∧ RawCyclicReprList D vs vs'
   | .cyclicMutLoan vis ℓ α τ_f _, .cyclicMutLoan vis' ℓ' α' τ'_f τ'_s =>
       vis' = vis ∧ ℓ' = ℓ ∧ α' = α ∧ BC.Compat D τ_f τ'_f ∧

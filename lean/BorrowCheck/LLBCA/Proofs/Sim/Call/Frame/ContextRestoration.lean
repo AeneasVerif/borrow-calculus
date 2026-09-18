@@ -87,8 +87,8 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       change v.WellFormed D Δ Γ' Α allowDead
       exact value_wf_restore hΓ hdead (fun hr => hvars (.derefBox rfl rfl hr)) h
   | adt T n cons αs τs vs =>
-      obtain ⟨⟨T_d, hd, hα, hτ, m, hm, hmlt, hfields⟩, hvs, hwt⟩ := h
-      refine ⟨⟨T_d, hd, hα, hτ, m, hm, hmlt, ?_⟩, ?_, hwt⟩
+      obtain ⟨⟨T_d, hd, hα, hτ, hmlt, hfields⟩, hvs, hwt⟩ := h
+      refine ⟨⟨T_d, hd, hα, hτ, hmlt, ?_⟩, ?_, hwt⟩
       · intro τf he
         obtain ⟨hlen, hc, ht⟩ := hfields τf he
         exact ⟨hlen, hc, fun hcons i hi hi' => (ht hcons i hi hi').mono hΓ⟩
@@ -169,7 +169,8 @@ theorem simInvariant_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : Env.SimInvariant D Δ Γ held Ω) :
     Env.SimInvariant D Δ Γ' held Ω := by
   exact ⟨⟨wellFormedAndLive_restore hΓ hdead hlive hty hvars h.core.wellFormedAndLive,
-    Env.AnonDroppable.mono hΓ h.core.anonDroppable, houter⟩, h.closedCycles⟩
+    Env.AnonDroppable.mono hΓ h.core.anonDroppable, houter⟩, h.closedCycles,
+    h.borrowDepAcyclic⟩
 
 /-- Original caller well-formedness supplies frozen provenance for every
 opaque payload, including payloads inside a held argument. -/
@@ -212,12 +213,10 @@ theorem return_restore_held {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_b Γ : BC.LftCt
     (hvars : ∀ p ∈ (Env.consAnonList held Ω).bindings,
       ∀ {P name w}, Read p.2 P (.var name w) → w.Frozen Γ)
     (houter : Env.OuterFramesFrozen Γ Ω)
-    (h : Env.SimInvariant D Δ Γ_b held Ω)
-    (ha : (Env.consAnonList held Ω).BorrowDepAcyclic) :
-    Env.SimInvariant D Δ Γ held Ω ∧
-      (Env.consAnonList held Ω).BorrowDepAcyclic := by
+    (h : Env.SimInvariant D Δ Γ_b held Ω) :
+    Env.SimInvariant D Δ Γ held Ω := by
   obtain ⟨hc, hd, hl⟩ := return_context_transport hΓ
-  exact ⟨simInvariant_restore_held hc hd hl hty hvars houter h, ha⟩
+  exact simInvariant_restore_held hc hd hl hty hvars houter h
 
 end BorrowCheck.LLBCA.Call
 
