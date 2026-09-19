@@ -1498,27 +1498,17 @@ $
 
 == Overwritable values <sec-llbca-overwritable>
 
-The recursive predicate $#poverwritable($Omega$, $v$)$ checks the concrete
-value independently of its typing and lifetime annotations. It stops at
-mutable, shared, and cyclic mutable borrows, but traverses boxes, fields,
-opaque type-variable payloads, virtual and fake loans, and values retained
-inside DMB, DSB, and bottoms. ML and CML are not overwritable.
-This definition concerns the reservation-free fragment.
+We define the predicate $#poverwritable($Omega$, $v$)$ which states whether
+a value can be overwritable.
 
-A shared loan is overwritable only when no shared borrow anywhere in the
-environment refers to its identifier, regardless of visibility or lifetime:
+An outer shared loan is overwritable only when no shared borrow anywhere in the
+environment refers to its identifier:
 $
   #llbcNoSharedBorrow($Omega$, $ell$) :=
     forall pi thin P thin alpha_0 thin tau_0 thin alpha^? thin tau. quad
       not (#jread($Omega$, $pi$,
         $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$))
 $
-In that case its payload must also be overwritable.
-This predicate is independent of subtyping and forgettability.
-Assignment and call return check it with the newly computed value held in an
-anonymous binding, so shared borrows in that value also count. Free checks the
-box payload in the current environment. The existing forgettability premises
-are retained in all three rules.
 
 #grid(
   columns: (auto, auto, 1fr),
@@ -1651,8 +1641,12 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
 
 = Moveable
 
-An #llbca value is *moveable* (i.e., we can evaluate $#move v$) if all
-loans appear behind a pointer indirection (a borrow _or_ a box).
+Moveability traverses tuple and ADT fields, opaque type-variable and fake-loan
+payloads, and the payloads retained by DMB, DSB, and bottoms.
+An absent payload imposes no obligation. Mutable borrows,
+shared borrows, cyclic mutable borrows, and boxes remain opaque boundaries.
+Moving a shared loan requires both an empty lifetime and the absence of
+corresponding shared borrows in $Omega$, as well as moveability of its payload.
 
 Note that on a type variable value $#avvar($a$, $v$)$ we look at the concrete
 value $v$ rather than at the constraint $#jtymove($Delta$, $a$)$: an #llbca
@@ -1700,7 +1694,8 @@ definition.
     ) $,
     $ #nrule(
       name: [Moveable-DeadMutableBorrow],
-      $$,
+      $forall w. quad v^? = #psome($w$) arrow.r.double
+        #pamoveable($cal(D)$, $Delta$, $Omega$, $w$)$,
       $#pamoveable($cal(D)$, $Delta$, $Omega$,
         $#avdmb($alpha^?$, $tau_p$, $tau_c$, $v^?$)$)$,
     ) $,
@@ -1718,7 +1713,8 @@ definition.
     ) $,
     $ #nrule(
       name: [Moveable-DeadSharedBorrow],
-      $$,
+      $forall w. quad v^? = #psome($w$) arrow.r.double
+        #pamoveable($cal(D)$, $Delta$, $Omega$, $w$)$,
       $#pamoveable($cal(D)$, $Delta$, $Omega$,
         $#avdsb($alpha^?$, $tau$, $v^?$)$)$,
     ) $,
@@ -1729,7 +1725,8 @@ definition.
     ) $,
     $ #nrule(
       name: [Moveable-Bottom],
-      $$,
+      $forall w. quad v^? = #psome($w$) arrow.r.double
+        #pamoveable($cal(D)$, $Delta$, $Omega$, $w$)$,
       $#pamoveable($cal(D)$, $Delta$, $Omega$, $#avbot($v^?$, $tau$)$)$,
     ) $,
     $ #nrule(
@@ -1753,7 +1750,8 @@ definition.
     $ #nrule(
       name: [Moveable-SharedLoan],
       $alpha^? = emptyset
-        quad #pamoveable($cal(D)$, $Delta$, $Omega$, $v$)$,
+        quad #llbcNoSharedBorrow($Omega$, $ell$)$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$, $v$)$,
       $#pamoveable($cal(D)$, $Delta$, $Omega$, $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$)$,
     ) $,
   ),
@@ -1761,13 +1759,13 @@ definition.
 )
 
 There is deliberately no rule for a mutable loan or a virtual mutable loan:
-neither is ever moveable. A loan is moveable exactly when its lifetime is empty
-— a loan for a non-empty lifetime records an outstanding borrow, while a loan
-for $emptyset$ can never be claimed, so the place simply holds the value under
-it — and a concrete mutable loan always carries a non-empty lifetime.
+neither is ever moveable, and both carry non-empty loan lifetimes.
+Fake mutable loans and shared loans require an empty lifetime and a moveable
+payload. Shared loans additionally require the absence of corresponding
+shared borrows in $Omega$; an empty lifetime alone does not guarantee this.
 
-A cyclic mutable borrow is a dead borrow, so it is moveable for the same reason
-as a dead mutable borrow. A cyclic mutable *loan* stores no value: the value
+A cyclic mutable borrow remains an opaque borrow boundary, so it is moveable
+without inspecting its payload. A cyclic mutable *loan* stores no value: the value
 that belongs at its place lives in the matching cyclic mutable borrow, so
 moveability has to jump there. Because the borrow may transitively contain the
 loan again, we replace the loan by a bottom before recursing; each such step

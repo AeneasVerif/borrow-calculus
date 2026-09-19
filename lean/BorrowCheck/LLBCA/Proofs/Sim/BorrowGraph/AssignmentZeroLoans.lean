@@ -130,7 +130,7 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ih hm hwf hal hc
 
 theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {v : Value} (hD : D.WellFormed) (hm : Moveable D Δ Ω v)
+    {Ω : Env} {v : Value} (hm : Moveable D Δ Ω v)
     (hwf : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ)
     (hc : v.ClosedCycles) : v.zeroLoans = [] := by
   induction hm with
@@ -161,23 +161,32 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (Values.AllValidLifetimes.get hal.2.2 i hi)
         (hc.read_without_cycle
           (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
-  | deadMutBorrow hv =>
+  | @deadMutBorrow Ω v α τ_p τ_c ov hv hm ih =>
       subst hv
-      exact Value.StructMoveable.zeroLoans hD
-        (by simp only [Value.StructMoveable]) hwf hal hc
-  | deadShrBorrow hv =>
+      cases ov with
+      | none => rfl
+      | some w =>
+          exact ih w rfl hwf.2.2.2.2.1 hal.2.2.2
+            (hc.read_without_cycle (.deadMutBorrow rfl rfl (.base rfl rfl)) (by simp))
+  | @deadShrBorrow Ω v α τ ov hv hm ih =>
       subst hv
-      exact Value.StructMoveable.zeroLoans hD
-        (by simp only [Value.StructMoveable]) hwf hal hc
-  | bot hv =>
+      cases ov with
+      | none => rfl
+      | some w =>
+          exact ih w rfl hwf.2.2.2.1 hal.2.2
+            (hc.read_without_cycle (.deadShrBorrow rfl rfl (.base rfl rfl)) (by simp))
+  | @bot Ω v ov τ hv hm ih =>
       subst hv
-      exact Value.StructMoveable.zeroLoans hD
-        (by simp only [Value.StructMoveable]) hwf hal hc
+      cases ov with
+      | none => rfl
+      | some w =>
+          exact ih w rfl hwf.2.2.1 hal
+            (hc.read_without_cycle (.bot rfl rfl (.base rfl rfl)) (by simp))
   | fakeMutLoan hv hα hm ih =>
       subst hv
       exact ih hwf hal.2
         (hc.read_without_cycle (.fakeMutLoan rfl rfl (.base rfl rfl)) (by simp))
-  | shrLoan hv hα hm ih =>
+  | shrLoan hv hα hno hm ih =>
       subst hv
       have hw := hwf.2.to_empty_alpha (by
         intro β hβ
@@ -214,11 +223,11 @@ theorem Copy.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {op : BC.Operand} {v : Value}
-    (hD : D.WellFormed) (he : EvalOp D Δ Γ Ω op v Ω')
+    (he : EvalOp D Δ Γ Ω op v Ω')
     (hwf : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ)
     (hc : v.ClosedCycles) : v.zeroLoans = [] := by
   induction he with
-  | move hop hp hm hcompat hw => exact hm.zeroLoans hD hwf hal hc
+  | move hop hp hm hcompat hw => exact hm.zeroLoans hwf hal hc
   | copy hop hp hcopy hout => exact hcopy.zeroLoans
   | lit hop hv hout => subst hv; rfl
   | tuple hop hv henvs hfirst hlast hvalues hsteps ih =>
@@ -245,11 +254,11 @@ theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     zero-distance loan target above its eventual assignment destination. -/
 theorem EvalRv.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {rv : BC.Rvalue} {v : Value}
-    (hD : D.WellFormed) (he : EvalRv D Δ Γ Ω rv v Ω')
+    (he : EvalRv D Δ Γ Ω rv v Ω')
     (hwf : v.WellFormed D Δ Γ ∅ true) (hal : v.AllValidLifetimes Γ)
     (hc : v.ClosedCycles) : v.zeroLoans = [] := by
   cases he with
-  | op hrv hop => exact hop.zeroLoans hD hwf hal hc
+  | op hrv hop => exact hop.zeroLoans hwf hal hc
   | mutBorrow hrv hp hcompat hvalid hlive hge hfresh hw hv
   | shrBorrowFresh hrv hp hlive hge hshared hvalid hfresh hw hv
   | shrBorrowBorrow hrv hp hl hlive hge hpe hshared hvalid hv

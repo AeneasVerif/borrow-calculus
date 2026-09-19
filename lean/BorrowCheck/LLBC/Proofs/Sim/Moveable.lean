@@ -16,26 +16,6 @@ theorem Env.WellFormedAndLive.mutable_place_wf {D : BC.DeclCtx} {Δ : TyVarCtx}
     v.WellFormed D Δ Γ ∅ true ∧ v.AllValidLifetimes Γ :=
   ⟨place_wellFormed hinv.bindingsWf hp, hinv.allLive.read (place_envRead hp)⟩
 
-/-- Strong lifetime validity forbids an SB for a shared loan at the empty lifetime. -/
-theorem Env.WellFormedAndLive.no_sharedBorrow_for_emptyLoan
-    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {π_l : Path} {vis : Bool} {ℓ : LoanId} {v : Value}
-    (hinv : Env.WellFormedAndLive D Δ Γ Ω) (hl : EnvRead Ω π_l (.shrLoan vis ℓ none v)) :
-    ∀ {π_b : Path} {P : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
-      {α : Option Lifetime} {τ : BC.Value},
-      ¬ EnvRead Ω π_b (.shrBorrow ℓ P α₀ τ₀ α τ) := by
-  intro π_b P α₀ τ₀ α τ hb
-  obtain ⟨π_l', π', vis', β, v_l, v', hloan, hle, hplace, htype⟩ := hinv.sbToSl hb
-  have hpos : π_l' = π_l := hinv.loanUnique hl hloan rfl rfl
-  subst π_l'
-  have heq := EnvRead.det hloan hl
-  have hβ : β = none := by
-    have he := congrArg (fun v : Value =>
-      match v with | .shrLoan _ _ a _ => a | _ => none) heq
-    exact he
-  rw [hβ] at hle
-  exact BC.LftLe.not_le_none (hinv.allLive.read hb).1 hle
-
 private def targetLeaf : LLBC.Value → Bool
   | .lit _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .shrBorrow _ _ _ | .bot _ => true
   | _ => false
@@ -1330,7 +1310,7 @@ private theorem moveable_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v
       obtain ⟨hr₀, hl₀, hπ₀⟩ := hr.extend_translated (Qi := []) hl hπ
         (.fakeMutLoan rfl rfl (.base rfl rfl)) (.base rfl rfl) (by simp [Value.pathToLLBC])
       exact ih hf hEnv hr₀ hl₀ hπ₀ he hs
-  | shrLoan hv hα hm ih =>
+  | shrLoan hv hα hno hm ih =>
       intro Γ Ω_l π π_l w hf hEnv hr hl hπ he hs
       subst hv; subst hα
       rw [ToLLBC.cases_iff] at he
@@ -1389,19 +1369,6 @@ theorem Moveable.toLLBC_mutable_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
         · simpa only [Capa.toLLBC] using hpe_l
       exact ⟨π_l, w, hπ, hp_l, hrel,
         moveable_transfer hm hf hEnv hr hread_l hπ hrel hs⟩
-
-theorem Moveable.toLLBC_mutable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v : Value}
-    {w : LLBC.Value}
-    (hm : Moveable D Δ Ω v) (hinv : LLBC.SimInv D Δ Γ Ω)
-    (hEnv : EnvToLLBC D Δ Ω Ω_l) (hp : Place Γ Ω p .mut v π)
-    (he : ToLLBC D Δ v w) : LLBC.Moveable Ω_l w := by
-  /- False under weak+closed: a root SL at none may have a matching SB.
-     Source Moveable-SharedLoan accepts it, while target Moveable-SharedLoan
-     requires the SB to be absent. All actual premises are certified by
-     WeakSharedLoan.obstruction in the weak-closed-proof-repair report.
-     The missing obligation is target moveability, not place/layout transfer. -/
-  sorry
 
 end BorrowCheck.LLBCA
 

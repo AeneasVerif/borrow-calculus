@@ -67,7 +67,7 @@ inductive CallInit (D : BC.DeclCtx) :
       αs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
       EvalOps D Ω ops vs Ω_m →
-      Subtype Ω_m Ω_m.loanSet (.tuple vs) (.tuple vs') →
+      Subtype Ω_m.loanSet (.tuple vs) (.tuple vs') →
       (hinputs : vs'.length = f_d.inputs.length) →
       σ = FunDecl.callSubst f_d αs τs →
       (∀ k (hk : k < vs'.length),

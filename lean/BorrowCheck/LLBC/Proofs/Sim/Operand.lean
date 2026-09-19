@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBC.Proofs.Sim.Copy
 public import BorrowCheck.LLBC.Proofs.Sim.Moveable
+public import BorrowCheck.LLBC.Proofs.Sim.OperationalMove
 public import BorrowCheck.LLBC.Proofs.Sim.Place
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RvalueBorrowGraph
 

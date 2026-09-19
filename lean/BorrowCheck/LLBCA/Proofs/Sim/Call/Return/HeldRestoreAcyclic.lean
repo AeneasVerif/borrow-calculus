@@ -151,8 +151,7 @@ theorem held_moveable_write_acyclic
   have hw₁ := write_binding_shift (b := .named x) (v := .bot none τ) hw
   have ha₂ : (Env.mk (.binding .anon old ::
       .binding (.named x) (.bot none τ) :: Ω'.elems)).BorrowDepAcyclic :=
-    Env.BorrowDepAcyclic.assign_restore hi.core.wellFormedAndLive.declsWf
-      hr hi₁ hp₁ hw₁
+    Env.BorrowDepAcyclic.assign_restore hr hi₁ hp₁ hw₁
   exact fun {_} {_} hd => drop_middle_acyclic ha₂ hd
 
 end BorrowCheck.LLBCA.Call

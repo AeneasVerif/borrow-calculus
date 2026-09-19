@@ -48,45 +48,45 @@ example {Ω : Env} {π : Path} {ℓ : LoanId} {P : Projs} {τ : BC.Value} {v : V
   | lit he | bot he | tuple he | adt he | box he | mutBorrow he
   | shrBorrow he | cyclicMutBorrow he => cases he
 
-example (Ω : Env) (ℓ : LoanId) :
-    Subtype Ω ∅ (.lit (.bool true)) (.shrLoan ℓ (.lit (.bool true))) :=
+example (ℓ : LoanId) :
+    Subtype ∅ (.lit (.bool true)) (.shrLoan ℓ (.lit (.bool true))) :=
   .shrLoanRight rfl (by simp) (by simp [Value.loanSet, Value.loans]) (.refl rfl)
 
-example (Ω : Env) (Λ : Finset LoanId) (ℓ : LoanId) (v : Value) :
-    Subtype Ω Λ (.shrLoan ℓ v) v := .shrLoanLeft rfl (.refl rfl)
+example (Λ : Finset LoanId) (ℓ : LoanId) (v : Value) :
+    Subtype Λ (.shrLoan ℓ v) v := .shrLoanLeft rfl (.refl rfl)
 
-example {Ω : Env} {Λ : Finset LoanId} {ℓ : LoanId}
+example {Λ : Finset LoanId} {ℓ : LoanId}
     (hreserved : ℓ ∈ Λ) :
-    ¬ Subtype Ω Λ (.lit (.bool true)) (.shrLoan ℓ (.lit (.bool true))) := by
+    ¬ Subtype Λ (.lit (.bool true)) (.shrLoan ℓ (.lit (.bool true))) := by
   intro h
   have hi := h.reserved_loan hreserved (by simp [Value.loanSet, Value.loans])
   simp [Value.loanSet, Value.loans] at hi
 
 example {Ω : Env} {ℓ : LoanId} (hreserved : ℓ ∈ Ω.loanSet) :
-    ¬ Subtype Ω Ω.loanSet (.tuple [.lit (.bool true), .lit (.bool false)])
+    ¬ Subtype Ω.loanSet (.tuple [.lit (.bool true), .lit (.bool false)])
       (.tuple [.lit (.bool true), .shrLoan ℓ (.lit (.bool false))]) := by
   intro h
   have hi := h.reserved_loan hreserved
     (by simp [Value.loanSet, Value.loans, Values.loans])
   simp [Value.loanSet, Value.loans, Values.loans] at hi
 
-example {Ω : Env} {Λ : Finset LoanId} {vs vs' : List Value}
+example {Λ : Finset LoanId} {vs vs' : List Value}
     (hlen : vs.length = vs'.length)
     (hfields : ∀ k (hk : k < vs.length),
-      Subtype Ω
+      Subtype
         ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
           (Value.tuple (vs'.take k)).loanSet)
-        vs[k] vs'[k]) : Subtype Ω Λ (.tuple vs) (.tuple vs') :=
+        vs[k] vs'[k]) : Subtype Λ (.tuple vs) (.tuple vs') :=
   .tuple rfl rfl hlen hfields
 
-example {Ω : Env} {Λ : Finset LoanId} {Τ : String} {n : Nat}
+example {Λ : Finset LoanId} {Τ : String} {n : Nat}
     {τs : List BC.Value} {vs vs' : List Value}
     (hlen : vs.length = vs'.length)
     (hfields : ∀ k (hk : k < vs.length),
-      Subtype Ω
+      Subtype
         ((Λ ∪ (Value.tuple (vs.take k ++ vs.drop (k + 1))).loanSet) ∪
           (Value.tuple (vs'.take k)).loanSet)
-        vs[k] vs'[k]) : Subtype Ω Λ (.adt Τ n τs vs) (.adt Τ n τs vs') :=
+        vs[k] vs'[k]) : Subtype Λ (.adt Τ n τs vs) (.adt Τ n τs vs') :=
   .adt rfl rfl hlen hfields
 
 example {D : BC.DeclCtx} {Ω Ω_m : Env} {f : String} {f_d : BC.FunDecl}
@@ -94,7 +94,7 @@ example {D : BC.DeclCtx} {Ω Ω_m : Env} {f : String} {f_d : BC.FunDecl}
     {vs vs' : List Value} {σ : BC.Subst} {b : BC.Block}
     (hd : D.HasFunDecl f f_d) (hα : αs.length = f_d.lifetimes.length)
     (hτ : τs.length = f_d.typeVars.length) (heval : EvalOps D Ω ops vs Ω_m)
-    (hsub : Subtype Ω_m Ω_m.loanSet (.tuple vs) (.tuple vs'))
+    (hsub : Subtype Ω_m.loanSet (.tuple vs) (.tuple vs'))
     (hlen : vs'.length = f_d.inputs.length) (hσ : σ = FunDecl.callSubst f_d αs τs)
     (hc : ∀ k (hk : k < vs'.length), vs'[k].Compatible D (f_d.inputs[k].2.subst σ))
     (hb : b = BC.Block.subst σ f_d.body) :

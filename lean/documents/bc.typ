@@ -1753,50 +1753,50 @@
     $ #nrule(
       name: [Subtype-Refl],
       $$,
-      $#llbcSubtype($Omega$, $Λ$, $v'$, $v'$)$,
+      $#llbcSubtype($Λ$, $v'$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-Trans],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcSubtype($Omega$, $Λ$, $v_(0)$, $v_(1)$)$, $#llbcSubtype($Omega$, $#fsetunion($Λ$, $#loansOf($v_(0)$)$)$, $v_(1)$, $v_(2)$)$),
-      $#llbcSubtype($Omega$, $Λ$, $v_(0)$, $v_(2)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcSubtype($Λ$, $v_(0)$, $v_(1)$)$, $#llbcSubtype($#fsetunion($Λ$, $#loansOf($v_(0)$)$)$, $v_(1)$, $v_(2)$)$),
+      $#llbcSubtype($Λ$, $v_(0)$, $v_(2)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableBorrow],
-      $#llbcSubtype($Omega$, $#fsetinsert($ell$, $Λ$)$, $v_(0)$, $v'_(0)$)$,
-      $#llbcSubtype($Omega$, $Λ$, $#vmb($ell$, $v_(0)$)$, $#vmb($ell$, $v'_(0)$)$)$,
+      $#llbcSubtype($#fsetinsert($ell$, $Λ$)$, $v_(0)$, $v'_(0)$)$,
+      $#llbcSubtype($Λ$, $#vmb($ell$, $v_(0)$)$, $#vmb($ell$, $v'_(0)$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-Box],
-      $#llbcSubtype($Omega$, $Λ$, $v_(0)$, $v'_(0)$)$,
-      $#llbcSubtype($Omega$, $Λ$, $#vbox($v_(0)$)$, $#vbox($v'_(0)$)$)$,
+      $#llbcSubtype($Λ$, $v_(0)$, $v'_(0)$)$,
+      $#llbcSubtype($Λ$, $#vbox($v_(0)$)$, $#vbox($v'_(0)$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan],
-      $#llbcSubtype($Omega$, $#fsetinsert($ell$, $Λ$)$, $v_(0)$, $v'_(0)$)$,
-      $#llbcSubtype($Omega$, $Λ$, $#vsl($ell$, $v_(0)$)$, $#vsl($ell$, $v'_(0)$)$)$,
+      $#llbcSubtype($#fsetinsert($ell$, $Λ$)$, $v_(0)$, $v'_(0)$)$,
+      $#llbcSubtype($Λ$, $#vsl($ell$, $v_(0)$)$, $#vsl($ell$, $v'_(0)$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan-Left],
-      $#llbcSubtype($Omega$, $#fsetinsert($ell$, $Λ$)$, $v_(0)$, $v'$)$,
-      $#llbcSubtype($Omega$, $Λ$, $#vsl($ell$, $v_(0)$)$, $v'$)$,
+      $#llbcSubtype($#fsetinsert($ell$, $Λ$)$, $v_(0)$, $v'$)$,
+      $#llbcSubtype($Λ$, $#vsl($ell$, $v_(0)$)$, $v'$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan-Right],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $ell in.not Λ quad ell in.not #loansOf($v$)$, $#llbcSubtype($Omega$, $#fsetinsert($ell$, $Λ$)$, $v$, $v'_(0)$)$),
-      $#llbcSubtype($Omega$, $Λ$, $v$, $#vsl($ell$, $v'_(0)$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $ell in.not Λ quad ell in.not #loansOf($v$)$, $#llbcSubtype($#fsetinsert($ell$, $Λ$)$, $v$, $v'_(0)$)$),
+      $#llbcSubtype($Λ$, $v$, $#vsl($ell$, $v'_(0)$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [Subtype-Tuple],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\("vs"\) = #kw("len")\("vs"'\)$, $forall k < #kw("len")\("vs"\), #llbcSubtype($Omega$, $#fsetunion($#fsetunion($Λ$, $#loansOf($#ttuple($#kw("take")\("vs", k\) plus.double #kw("drop")\("vs", (k + 1)\)$)$)$)$, $#loansOf($#ttuple($#kw("take")\("vs"', k\)$)$)$)$, $"vs"_(k)$, $"vs"'_(k)$)$),
-      $#llbcSubtype($Omega$, $Λ$, $#ttuple($"vs"$)$, $#ttuple($"vs"'$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\("vs"\) = #kw("len")\("vs"'\)$, $forall k < #kw("len")\("vs"\), #llbcSubtype($#fsetunion($#fsetunion($Λ$, $#loansOf($#ttuple($#kw("take")\("vs", k\) plus.double #kw("drop")\("vs", (k + 1)\)$)$)$)$, $#loansOf($#ttuple($#kw("take")\("vs"', k\)$)$)$)$, $"vs"_(k)$, $"vs"'_(k)$)$),
+      $#llbcSubtype($Λ$, $#ttuple($"vs"$)$, $#ttuple($"vs"'$)$)$,
     ) $))
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [Subtype-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\("vs"\) = #kw("len")\("vs"'\)$, $forall k < #kw("len")\("vs"\), #llbcSubtype($Omega$, $#fsetunion($#fsetunion($Λ$, $#loansOf($#ttuple($#kw("take")\("vs", k\) plus.double #kw("drop")\("vs", (k + 1)\)$)$)$)$, $#loansOf($#ttuple($#kw("take")\("vs"', k\)$)$)$)$, $"vs"_(k)$, $"vs"'_(k)$)$),
-      $#llbcSubtype($Omega$, $Λ$, $#vadt($Τ$, $n$, $tau s$, $"vs"$)$, $#vadt($Τ$, $n$, $tau s$, $"vs"'$)$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#kw("len")\("vs"\) = #kw("len")\("vs"'\)$, $forall k < #kw("len")\("vs"\), #llbcSubtype($#fsetunion($#fsetunion($Λ$, $#loansOf($#ttuple($#kw("take")\("vs", k\) plus.double #kw("drop")\("vs", (k + 1)\)$)$)$)$, $#loansOf($#ttuple($#kw("take")\("vs"', k\)$)$)$)$, $"vs"_(k)$, $"vs"'_(k)$)$),
+      $#llbcSubtype($Λ$, $#vadt($Τ$, $n$, $tau s$, $"vs"$)$, $#vadt($Τ$, $n$, $tau s$, $"vs"'$)$)$,
     ) $))
 ],
   caption: [LLBC subtyping rules],
@@ -2060,11 +2060,11 @@
 
 #figure(
 [
-  #align(center, $ #nrule(
+  #align(center, text(size: 8pt, $ #nrule(
       name: [Call-Init],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\) quad #llbcEvalOps($D$, $Omega$, $"ops"$, $"vs"$, $Omega_(m)$)$, $#llbcSubtype($Omega_(m)$, $#loansOf($Omega_(m)$)$, $#ttuple($"vs"$)$, $#ttuple($"vs"'$)$) quad #kw("len")\("vs"'\) = #kw("len")\(f_(d)."inputs"\)$, $forall k < #kw("len")\("vs"'\), #llbcCompatible($D$, $"vs"'_(k)$, $#tsubst($#llbcCallSubst($f_(d)$, $alpha s$, $tau s$)$, $f_(d)."inputs"_(k)."snd"$)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\) quad #llbcEvalOps($D$, $Omega$, $"ops"$, $"vs"$, $Omega_(m)$)$, $#llbcSubtype($#loansOf($Omega_(m)$)$, $#ttuple($"vs"$)$, $#ttuple($"vs"'$)$) quad #kw("len")\("vs"'\) = #kw("len")\(f_(d)."inputs"\)$, $forall k < #kw("len")\("vs"'\), #llbcCompatible($D$, $"vs"'_(k)$, $#tsubst($#llbcCallSubst($f_(d)$, $alpha s$, $tau s$)$, $f_(d)."inputs"_(k)."snd"$)$)$),
       $#llbcCallInit($D$, $Omega$, $f$, $alpha s$, $tau s$, $"ops"$, $#tsubst($#llbcCallSubst($f_(d)$, $alpha s$, $tau s$)$, $f_(d)."body"$)$, $#epushcallframe($#denvcall($f_(d)$, $#llbcCallSubst($f_(d)$, $alpha s$, $tau s$)$, $"vs"'$)$, $Omega_(m)$)$)$,
-    ) $)
+    ) $))
 ],
   caption: [LLBC call initialization],
 )
@@ -3271,7 +3271,7 @@
     ) $,
     $ #nrule(
       name: [Moveable-DeadMutableBorrow],
-      $$,
+      $forall w, v^? = #psome($w$) arrow.r.double #pamoveable($D$, $Delta$, $Omega$, $w$)$,
       $#pamoveable($D$, $Delta$, $Omega$, $#avdmb($alpha^?$, $tau_(p)$, $tau_(c)$, $v^?$)$)$,
     ) $,
     $ #nrule(
@@ -3286,7 +3286,7 @@
     ) $,
     $ #nrule(
       name: [Moveable-DeadSharedBorrow],
-      $$,
+      $forall w, v^? = #psome($w$) arrow.r.double #pamoveable($D$, $Delta$, $Omega$, $w$)$,
       $#pamoveable($D$, $Delta$, $Omega$, $#avdsb($alpha^?$, $tau$, $v^?$)$)$,
     ) $,
     $ #nrule(
@@ -3296,7 +3296,7 @@
     ) $,
     $ #nrule(
       name: [Moveable-Bottom],
-      $$,
+      $forall w, v^? = #psome($w$) arrow.r.double #pamoveable($D$, $Delta$, $Omega$, $w$)$,
       $#pamoveable($D$, $Delta$, $Omega$, $#avbot($v^?$, $tau$)$)$,
     ) $,
     $ #nrule(
@@ -3306,7 +3306,7 @@
     ) $,
     $ #nrule(
       name: [Moveable-SharedLoan],
-      $#pamoveable($D$, $Delta$, $Omega$, $v_("inner")$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcNoSharedBorrow($Omega$, $ell$)$, $#pamoveable($D$, $Delta$, $Omega$, $v_("inner")$)$),
       $#pamoveable($D$, $Delta$, $Omega$, $#avsl($"vis"$, $ell$, $emptyset$, $v_("inner")$)$)$,
     ) $,
     $ #nrule(

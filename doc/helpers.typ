@@ -899,9 +899,9 @@
 /// Ω_(f_d): the environment a function body starts from
 #let denv(fd) = $Omega_(#fd)$
 
-/// Ω_(f_d)(σ, v⃗): the callee frame a function body starts from — the locals and
+/// init_stack(f_d, σ, v⃗): the callee frame a function body starts from — the locals and
 /// the output variable at ⊥, the inputs at the argument values
-#let denvcall(fd, sigma, vs) = $Omega(#fd, #sigma, #vs)$
+#let denvcall(fd, sigma, vs) = $#kw("init_stack") (#fd, #sigma, #vs)$
 
 /// freeze(Γ): Γ with all its lifetimes frozen
 #let lfreezeall(g) = $#kw("freeze") (#g)$
@@ -987,7 +987,7 @@
 #let llbcNoSharedBorrow(o, l) = $#kw("no_shared_borrow_for") (#o, #l)$
 #let llbcCopy(d, v, w) = $#d tack.r #kw("copy") (#v) = #w$
 #let llbcMoveable(o, v) = $#o tack.r #kw("moveable") (#v)$
-#let llbcSubtype(o, ls, v, w) = $#o, #ls tack.r #v <= #w$
+#let llbcSubtype(ls, v, w) = $#ls tack.r #v <= #w$
 #let llbcReorg(d, o, o2) = $#d tack.r #o arrow.r.triple #o2$
 #let llbcEval(d, o, e, v, o2) = $#d, #o tack.r #e arrow.b.double #v, #o2$
 #let llbcEvalOps(d, o, ops, vs, o2) = $#d, #o tack.r #ops arrow.b.double_"ops" #vs, #o2$

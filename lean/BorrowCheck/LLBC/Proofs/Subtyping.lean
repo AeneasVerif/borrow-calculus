@@ -14,8 +14,8 @@ private theorem values_mem_loans {ℓ : LoanId} {vs : List Value} :
 
 /-- A reserved identifier can occur in the result only if it was already in
     the source. In particular, seeding with the caller's identifiers prevents capture. -/
-theorem Subtype.reserved_loan {Ω : Env} {Λ : Finset LoanId} {v v' : Value}
-    (h : Subtype Ω Λ v v') :
+theorem Subtype.reserved_loan {Λ : Finset LoanId} {v v' : Value}
+    (h : Subtype Λ v v') :
     ∀ {ℓ : LoanId}, ℓ ∈ Λ → ℓ ∈ v'.loanSet → ℓ ∈ v.loanSet := by
   induction h with
   | refl he =>

@@ -11,6 +11,7 @@
 module
 
 public import BorrowCheck.LLBCA.Path
+public import BorrowCheck.LLBCA.Overwritable
 public import BorrowCheck.LLBCA.ToBC
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Typing
@@ -35,8 +36,10 @@ def Env.FreshLoan (Ω : Env) (ℓ : LoanId) : Prop :=
 
 /-! ### Structural value predicates
 
-`moveable` inspects the shape of a value: it holds exactly when every loan sits behind a
-borrow or a box, or carries the empty lifetime. It is the LLBC^α counterpart of BC's
+`moveable` inspects concrete and retained payloads while keeping mutable-borrow,
+shared-borrow, cyclic-mutable-borrow, and box boundaries opaque.
+A shared loan must have an empty lifetime and no shared
+borrowers in the environment. It is the LLBC^α counterpart of BC's
 `Value.isMoveable`, but it reads a type variable value through the concrete value it
 carries rather than through the `Move` constraint, which BC has no access to. -/
 
@@ -72,9 +75,10 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
   /-- Moveable-DeadMutableBorrow -/
   | deadMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {α : Option Lifetime} {τ_p τ_c : BC.Value} {v? : Option Value},
-      v = .deadMutBorrow α τ_p τ_c v? → Moveable D Δ Ω v
-  /-- Moveable-CyclicMutableBorrow: a cyclic mutable borrow is a dead borrow, so
-      it is moveable for the same reason as a dead mutable borrow. -/
+      v = .deadMutBorrow α τ_p τ_c v? →
+      (∀ w, v? = some w → Moveable D Δ Ω w) →
+      Moveable D Δ Ω v
+  /-- Moveable-CyclicMutableBorrow: the borrow boundary remains opaque. -/
   | cyclicMutBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_c : Value}
       {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value},
       v = .cyclicMutBorrow ℓ β τ_p τ_c v_c → Moveable D Δ Ω v
@@ -86,18 +90,20 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
   /-- Moveable-DeadSharedBorrow -/
   | deadShrBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {α : Option Lifetime} {τ : BC.Value} {v? : Option Value},
-      v = .deadShrBorrow α τ v? → Moveable D Δ Ω v
+      v = .deadShrBorrow α τ v? →
+      (∀ w, v? = some w → Moveable D Δ Ω w) →
+      Moveable D Δ Ω v
   /-- Moveable-Box -/
   | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_inner : Value},
       v = .box v_inner → Moveable D Δ Ω v
   /-- Moveable-Bottom -/
   | bot : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
       {v? : Option Value} {τ : BC.Value},
-      v = .bot v? τ → Moveable D Δ Ω v
-  /-- Moveable-FakeMutableLoan: a loan is moveable exactly when its lifetime is
-      empty — a loan for a non-empty lifetime records an outstanding borrow,
-      while a loan for `∅` can never be claimed, so the place simply holds the
-      value under it. -/
+      v = .bot v? τ →
+      (∀ w, v? = some w → Moveable D Δ Ω w) →
+      Moveable D Δ Ω v
+  /-- Moveable-FakeMutableLoan: the lifetime must be empty and the retained
+      payload must itself be moveable. -/
   | fakeMutLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v v_inner : Value}
       {α : Option Lifetime},
       v = .fakeMutLoan α v_inner →
@@ -109,6 +115,7 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       {vis : Bool} {ℓ : LoanId} {α : Option Lifetime},
       v = .shrLoan vis ℓ α v_inner →
       α = none →
+      Ω.NoSharedBorrowFor ℓ →
       Moveable D Δ Ω v_inner →
       Moveable D Δ Ω v
   /-- Moveable-CyclicMutableLoan: a cyclic mutable loan stores no value — the

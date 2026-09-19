@@ -452,8 +452,7 @@ $
 We introduce the predicate $#poverwritable($Omega$, $v$)$, which states that
 we can overwrite a value $v$. In practice, we check that the value does not
 contain outer mutable or cyclic mutable loans, or outer shared loans that have
-corresponding borrows. The check traverses boxes and fields, but stops at
-mutable, shared, and cyclic mutable borrows.
+corresponding borrows.
 
 #grid(
   columns: (auto, auto, 1fr),
@@ -483,14 +482,12 @@ mutable, shared, and cyclic mutable borrows.
 
 == Subtyping
 
-We introduce a subtyping judgement $#jvsub($Omega$, $Lambda$, $v$, $v'$)$.
+We introduce a subtyping judgement $#jvsub($Lambda$, $v$, $v'$)$.
 In practice, this judgement can only remove shared loans, or introduce fresh
 shared loans.
 The $Lambda$ set of loan identifiers keeps track of the identifiers used elsewhere,
 to ensure freshness.
-The environment $Omega$ is threaded unchanged as shared-borrow context; the
-current rules do not inspect it. Freshness is checked against $Lambda$ and
-the source value, not against the environment directly.
+Freshness is checked against $Lambda$ and the source value.
 
 #figure(
   grid(
@@ -500,58 +497,58 @@ the source value, not against the environment directly.
     $ #nrule(
       name: [Subtype-Refl],
       $$,
-      $#jvsub($Omega$, $Lambda$, $v$, $v$)$,
+      $#jvsub($Lambda$, $v$, $v$)$,
     ) $,
     $ #nrule(
       name: [Subtype-Trans],
-      $#jvsub($Omega$, $Lambda$, $v_0$, $v_1$)
-        quad #jvsub($Omega$, $Lambda union loansOf(v_0)$, $v_1$, $v_2$)$,
-      $#jvsub($Omega$, $Lambda$, $v_0$, $v_2$)$,
+      $#jvsub($Lambda$, $v_0$, $v_1$)
+        quad #jvsub($Lambda union loansOf(v_0)$, $v_1$, $v_2$)$,
+      $#jvsub($Lambda$, $v_0$, $v_2$)$,
     ) $,
     $ #nrule(
       name: [Subtype-MutableBorrow],
-      $#jvsub($Omega$, $Lambda union {ell}$, $v$, $v'$)$,
-      $#jvsub($Omega$, $Lambda$, $#vmb($ell$, $v$)$, $#vmb($ell$, $v'$)$)$,
+      $#jvsub($Lambda union {ell}$, $v$, $v'$)$,
+      $#jvsub($Lambda$, $#vmb($ell$, $v$)$, $#vmb($ell$, $v'$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-Box],
-      $#jvsub($Omega$, $Lambda$, $v$, $v'$)$,
-      $#jvsub($Omega$, $Lambda$, $#vbox($v$)$, $#vbox($v'$)$)$,
+      $#jvsub($Lambda$, $v$, $v'$)$,
+      $#jvsub($Lambda$, $#vbox($v$)$, $#vbox($v'$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan],
-      $#jvsub($Omega$, $Lambda union {ell}$, $v$, $v'$)$,
-      $#jvsub($Omega$, $Lambda$, $#vsl($ell$, $v$)$, $#vsl($ell$, $v'$)$)$,
+      $#jvsub($Lambda union {ell}$, $v$, $v'$)$,
+      $#jvsub($Lambda$, $#vsl($ell$, $v$)$, $#vsl($ell$, $v'$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan-Left],
-      $#jvsub($Omega$, $Lambda union {ell}$, $v$, $v'$)$,
-      $#jvsub($Omega$, $Lambda$, $#vsl($ell$, $v$)$, $v'$)$,
+      $#jvsub($Lambda union {ell}$, $v$, $v'$)$,
+      $#jvsub($Lambda$, $#vsl($ell$, $v$)$, $v'$)$,
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-SharedLoan-Right],
       $ell in.not Lambda union loansOf(v)
-        quad #jvsub($Omega$, $Lambda union {ell}$, $v$, $v'$)$,
-      $#jvsub($Omega$, $Lambda$, $v$, $#vsl($ell$, $v'$)$)$,
+        quad #jvsub($Lambda union {ell}$, $v$, $v'$)$,
+      $#jvsub($Lambda$, $v$, $#vsl($ell$, $v'$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-Tuple],
       $m = #ov($v$).#kw("length") = #ov($v'$).#kw("length")$,
-      $forall k < m. quad #jvsub($Omega$,
+      $forall k < m. quad #jvsub(
         $Lambda union loansOf({v_j | j != k})
           union loansOf({v'_j | j < k})$, $v_k$, $v'_k$)$,
-      $#jvsub($Omega$, $Lambda$, $(#ov($v$))$, $(#ov($v'$))$)$,
+      $#jvsub($Lambda$, $(#ov($v$))$, $(#ov($v'$))$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-Adt],
       $m = #ov($v$).#kw("length") = #ov($v'$).#kw("length")$,
-      $forall k < m. quad #jvsub($Omega$,
+      $forall k < m. quad #jvsub(
         $Lambda union loansOf({v_j | j != k})
           union loansOf({v'_j | j < k})$, $v_k$, $v'_k$)$,
-      $#jvsub($Omega$, $Lambda$,
+      $#jvsub($Lambda$,
         $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$,
         $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v'$)$)$)$,
     ) $),
@@ -1085,7 +1082,7 @@ $
       $#ov($alpha$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
         quad #ov($tau$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
       $#jvops($Omega$, $(#ov($o p$))$, $(#ov($v$))$, $Omega_m$)
-        quad #jvsub($Omega_m$, $#loansOf($Omega_m$)$, $(#ov($v$))$, $(#ov($v'$))$)$,
+        quad #jvsub($#loansOf($Omega_m$)$, $(#ov($v$))$, $(#ov($v'$))$)$,
       $#ov($v'$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
       $sigma = {#dat($f_d$, "lifetimes", $i$) |-> alpha_i,
         #dat($f_d$, "typeVars", $j$) |-> tau_j}$,

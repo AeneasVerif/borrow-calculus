@@ -641,6 +641,26 @@ def WellFormedVal (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (v : Value) (Ω : Env) : Prop :=
   Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)
 
+/-- Strong lifetime validity forbids an SB for a shared loan at the empty lifetime. -/
+theorem Env.WellFormedAndLive.no_sharedBorrow_for_emptyLoan
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {π_l : Path} {vis : Bool} {ℓ : LoanId} {v : Value}
+    (hinv : Env.WellFormedAndLive D Δ Γ Ω) (hl : EnvRead Ω π_l (.shrLoan vis ℓ none v)) :
+    ∀ {π_b : Path} {P : Projs} {α₀ : Lifetime} {τ₀ : BC.Value}
+      {α : Option Lifetime} {τ : BC.Value},
+      ¬ EnvRead Ω π_b (.shrBorrow ℓ P α₀ τ₀ α τ) := by
+  intro π_b P α₀ τ₀ α τ hb
+  obtain ⟨π_l', π', vis', β, v_l, v', hloan, hle, hplace, htype⟩ := hinv.sbToSl hb
+  have hpos : π_l' = π_l := hinv.loanUnique hl hloan rfl rfl
+  subst π_l'
+  have heq := EnvRead.det hloan hl
+  have hβ : β = none := by
+    have he := congrArg (fun v : Value =>
+      match v with | .shrLoan _ _ a _ => a | _ => none) heq
+    exact he
+  rw [hβ] at hle
+  exact BC.LftLe.not_le_none (hinv.allLive.read hb).1 hle
+
 end BorrowCheck.LLBCA
 
 end

@@ -257,7 +257,7 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
                         (EnvWrite.base hlook_new
                           hwrite_new rfl)) _⟩,
                     hclosedOut,
-                    Env.BorrowDepAcyclic.assign_restore hD hrv_l
+                    Env.BorrowDepAcyclic.assign_restore hrv_l
                       hinv₁ (.base hfind hlook_dest hpe)
                       (EnvWrite.base hlook_new hwrite_new rfl)⟩
 

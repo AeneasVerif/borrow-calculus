@@ -566,6 +566,7 @@ def estWidth (s : String) : Nat :=
     ("#llbcConsAnonList(", "consAnonList"),
     ("#jtollbc(", "toLLBC"),
     ("#llbcCallInit(", "init"),
+    ("#denvcall(", "init_stack"),
     ("#llbcDisjoint(", "disjoint")]
   textMacros.foldl (fun width (macroName, label) =>
     width + (s.splitOn macroName).length.pred * (label.length - 2))
@@ -576,6 +577,8 @@ def estWidth (s : String) : Nat :=
 #guard estWidth "#llbcValuesCompatible($D$, $v$, $w$)" =
   estWidth "#opaque($D$, $v$, $w$)" + 10
 #guard estWidth "#epopframe($Omega$)" = estWidth "#opaque($Omega$)" + 6
+#guard estWidth "#denvcall($f_d$, $sigma$, $vs$)" =
+  estWidth "#opaque($f_d$, $sigma$, $vs$)" + 8
 
 /-- Break only at top-level logical separators, preserving their order and scope. -/
 private def splitRhs (s : String) : Array String := Id.run do
