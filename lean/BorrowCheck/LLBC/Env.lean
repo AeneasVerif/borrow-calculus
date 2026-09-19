@@ -64,6 +64,10 @@ def Values.loans : List Value → List LoanId
   | v :: vs => v.loans ++ Values.loans vs
 end
 
+@[typst "loansOf" [true] false]
+def Value.loanSet (v : Value) : Finset LoanId :=
+  v.loans.toFinset
+
 inductive EnvElem where
   | binding : Binder → Value → EnvElem
   | frame : EnvElem
@@ -122,6 +126,10 @@ def Env.lookupVar (Ω : Env) (x : String) : Option Value :=
 
 def Env.loans (Ω : Env) : List LoanId :=
   Ω.bindings.flatMap fun (_, v) => v.loans
+
+@[typst "loansOf" [true] false]
+def Env.loanSet (Ω : Env) : Finset LoanId :=
+  Ω.loans.toFinset
 
 @[typst "efresh" [true, true] false]
 def Env.FreshLoan (Ω : Env) (ℓ : LoanId) : Prop :=

@@ -172,7 +172,8 @@ theorem assign_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω₂ Ω' : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
     {p : BC.Place} {rv : BC.Rvalue} {v_rv v_dest : Value} {π : Path}
     (he : s = .assign p rv) (hrv : EvalRv D Δ Γ Ω rv v_rv Ω₁)
-    (hp : Place Γ Ω₁ p .mut v_dest π) (hf : Forgettable D Δ Γ ∅ false v_dest)
+    (hp : Place Γ Ω₁ p .mut v_dest π)
+    (hover : Overwritable (Env.consAnon v_rv Ω₁) v_dest)
     (hc : Compat D v_rv v_dest) (hw : EnvWrite Ω₁ π v_rv Ω₂)
     (hΩ : Ω' = Ω₂.pushAnon v_dest) (ho : o = .state .unit Γ Ω') :
     StatementSimulation D Δ Γ Ω n s o := by
@@ -183,7 +184,7 @@ theorem assign_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hp.toLLBC hEnv₁
   have hp_l' : LLBC.Place Ω₁_l p .mut w_dest π_l := by
     simpa only [Capa.toLLBC] using hp_l
-  have hm := hf.held_destination_moveable hs₁ hEnv₁ hRv hp hp_l' hDest
+  have hover_l := hover.toLLBC (.binding rfl rfl hRv hEnv₁) hDest
   have hread : EnvRead (Env.consAnon v_rv Ω₁) ⟨0, []⟩ v_rv :=
     .base rfl (.base rfl rfl)
   have hleft : OperandPreservation.LayoutTree D Δ v_rv :=
@@ -197,13 +198,14 @@ theorem assign_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   refine ⟨.state .unit (Ω₂_l.pushAnon w_dest), ?_,
     .state rfl rfl (hEnv₂.pushAnon hDest), hs₁.store hp hc hw⟩
   simp only [BC.Statement.subst]
-  exact .assign rfl hrv_l hp_l' hm hcompat hw_l rfl rfl
+  exact .assign rfl hrv_l hp_l' hover_l hcompat hw_l rfl rfl
 
 theorem free_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω' : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
     {p : BC.Place} {v : Value} {π : Path} {τ τ_b : BC.Value}
     (he : s = .free p) (hp : Place Γ Ω p .mut (.box v) π) (ht : v.toBC = τ)
-    (hf : Forgettable D Δ Γ ∅ false v) (hc : BC.Compat D τ_b (.box τ))
+    (hf : Forgettable D Δ Γ ∅ false v) (hover : Overwritable Ω v)
+    (hc : BC.Compat D τ_b (.box τ))
     (hw : EnvWrite Ω π (.bot none τ_b) Ω₁) (hΩ : Ω' = Ω₁.pushAnon v)
     (ho : o = .state .unit Γ Ω') : StatementSimulation D Δ Γ Ω n s o := by
   subst s; subst o; subst Ω'
@@ -211,7 +213,7 @@ theorem free_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨π_l, w_box, hπ, hp_l, hbox⟩ := hp.toLLBC hEnv
   rw [ToLLBC.cases_iff] at hbox
   obtain ⟨w, rfl, hv⟩ := hbox
-  have hm := hf.box_payload_moveable hs hEnv hp hv
+  have hover_l := hover.toLLBC hEnv hv
   have hbox : ToLLBC D Δ (.box v) (.box w) := .box rfl hv rfl
   have hcompat := OperandSimulation.field_compatible (τ := τ_b) hs.declsWf
     (OperandPreservation.EnvLayout.read hs.layout hp.read_at_output)
@@ -222,9 +224,9 @@ theorem free_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have heπ := Option.some.inj (hπ'.symm.trans hπ)
   subst π'_l
   refine ⟨.state .unit (Ω₁_l.pushAnon w), ?_,
-    .state rfl rfl (hEnv₁.pushAnon hv), hs.free hp ht hf hc hw⟩
+    .state rfl rfl (hEnv₁.pushAnon hv), hs.free hp ht hf hover hc hw⟩
   simp only [BC.Statement.subst]
-  exact .free rfl (by simpa only [Capa.toLLBC] using hp_l) hm hcompat hw_l rfl rfl
+  exact .free rfl (by simpa only [Capa.toLLBC] using hp_l) hover_l hcompat hw_l rfl rfl
 
 end BorrowCheck.LLBCA.StatementCases
 

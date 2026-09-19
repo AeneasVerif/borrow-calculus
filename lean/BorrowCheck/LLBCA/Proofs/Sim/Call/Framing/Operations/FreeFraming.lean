@@ -24,6 +24,7 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   obtain ⟨i_r, Pi⟩ := π_r
+  have hinv₀ := hinv
   obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
   have hD := hwf.declsWf
   have hnb : PathElem.bot ∉ BC.PathElems.toLLBCA Pi :=
@@ -77,7 +78,8 @@ theorem free_realization {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ₀ Γ : BC.LftCtx}
   have hcompat_v : BC.Compat D τ_b (.box v.toBC) := by
     simpa only [hto_v] using hcompat
   refine ⟨Ω₁.pushAnon v,
-    .free rfl hpl hforget_v hcompat_v hwl rfl rfl,
+    .free rfl hpl hforget_v
+      (hinv₀.overwritable_box_payload hpl hforget_v) hcompat_v hwl rfl rfl,
     ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon (wf_consAnon_unbox hwfMoved),
       Env.AnonDroppable.pushAnon (hanon.write_place hpl hnc hwl) hforget_v,
       Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hnc hwl) _⟩,

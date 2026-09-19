@@ -10,6 +10,7 @@
 #let jvcopy(v, w) = llbcCopy($cal(D)$, v, w)
 #let pnosharedborrow = llbcNoSharedBorrow
 #let jvmove = llbcMoveable
+#let jvsub = llbcSubtype
 #let jvreorg(o, o2) = llbcReorg($cal(D)$, o, o2)
 #let jveval(o, e, v, o2) = llbcEval($cal(D)$, o, e, v, o2)
 #let jvops(o, ops, vs, o2) = llbcEvalOps($cal(D)$, o, ops, vs, o2)
@@ -434,6 +435,130 @@ matching CMB; a CMB itself is an ended borrow and cannot be dereferenced.
   caption: [LLBC place evaluation rules],
 )
 
+= Overwritable values and subtyping
+
+For an LLBC value, environment, or collection of values, #kw("loans_of")
+collects all loan identifiers, including those stored in borrows.
+We also define $#pnosharedborrow($Omega$, $ell$)$, which states
+that there exists no shared borrows for $ell$ in $Omega$:
+$
+  #pnosharedborrow($Omega$, $ell$) :=
+    forall pi thin P thin tau, thin
+      not (#jread($Omega$, $pi$, $#vsb($ell$, $P$, $tau$)$))
+$
+
+== Overwritable values
+
+We introduce the predicate $#poverwritable($Omega$, $v$)$, which states that
+we can overwrite a value $v$. In practice, we check that the value does not
+contain outer mutable or cyclic mutable loans, or outer shared loans that have
+corresponding borrows. The check traverses boxes and fields, but stops at
+mutable, shared, and cyclic mutable borrows.
+
+#grid(
+  columns: (auto, auto, 1fr),
+  column-gutter: 0.5em,
+  row-gutter: 0.9em,
+  align: top,
+  [$#poverwritable($Omega$, $v_"lit"$)$], [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#vbot($tau$)$)$], [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $(#ov($v$))$)$], [$::=$],
+    [$forall v_i in (#ov($v$)), #poverwritable($Omega$, $v_i$)$],
+  [$#poverwritable($Omega$, $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$)$], [$::=$],
+    [$forall v_i in (#ov($v$)), #poverwritable($Omega$, $v_i$)$],
+  [$#poverwritable($Omega$, $#vbox($v$)$)$], [$::=$],
+    [$#poverwritable($Omega$, $v$)$],
+  [$#poverwritable($Omega$, $#vmb($ell$, $v$)$)$], [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#vsb($ell$, $P$, $tau$)$)$], [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#vcmb($ell$, $tau$, $v$)$)$], [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#vml($ell$, $tau$)$)$], [$::=$], [$#kw("false")$],
+  [$#poverwritable($Omega$, $#vcml($ell$, $tau$)$)$], [$::=$], [$#kw("false")$],
+  [$#poverwritable($Omega$, $#vsl($ell$, $v$)$)$], [$::=$],
+    [
+      $#pnosharedborrow($Omega$, $ell$)$
+      #linebreak()
+      $quad and #poverwritable($Omega$, $v$)$
+    ],
+)
+
+== Subtyping
+
+We introduce a subtyping judgement $#jvsub($Omega$, $Lambda$, $v$, $v'$)$.
+In practice, this judgement can only remove shared loans, or introduce fresh
+shared loans.
+The $Lambda$ set of loan identifiers keeps track of the identifiers used elsewhere,
+to ensure freshness.
+The environment $Omega$ is threaded unchanged as shared-borrow context; the
+current rules do not inspect it. Freshness is checked against $Lambda$ and
+the source value, not against the environment directly.
+
+#figure(
+  grid(
+    columns: 2,
+    column-gutter: 1em,
+    row-gutter: 1.5em,
+    $ #nrule(
+      name: [Subtype-Refl],
+      $$,
+      $#jvsub($Omega$, $Lambda$, $v$, $v$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-Trans],
+      $#jvsub($Omega$, $Lambda$, $v_0$, $v_1$)
+        quad #jvsub($Omega$, $Lambda union loansOf(v_0)$, $v_1$, $v_2$)$,
+      $#jvsub($Omega$, $Lambda$, $v_0$, $v_2$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-MutableBorrow],
+      $#jvsub($Omega$, $Lambda union {ell}$, $v$, $v'$)$,
+      $#jvsub($Omega$, $Lambda$, $#vmb($ell$, $v$)$, $#vmb($ell$, $v'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-Box],
+      $#jvsub($Omega$, $Lambda$, $v$, $v'$)$,
+      $#jvsub($Omega$, $Lambda$, $#vbox($v$)$, $#vbox($v'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-SharedLoan],
+      $#jvsub($Omega$, $Lambda union {ell}$, $v$, $v'$)$,
+      $#jvsub($Omega$, $Lambda$, $#vsl($ell$, $v$)$, $#vsl($ell$, $v'$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Subtype-SharedLoan-Left],
+      $#jvsub($Omega$, $Lambda union {ell}$, $v$, $v'$)$,
+      $#jvsub($Omega$, $Lambda$, $#vsl($ell$, $v$)$, $v'$)$,
+    ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-SharedLoan-Right],
+      $ell in.not Lambda union loansOf(v)
+        quad #jvsub($Omega$, $Lambda union {ell}$, $v$, $v'$)$,
+      $#jvsub($Omega$, $Lambda$, $v$, $#vsl($ell$, $v'$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-Tuple],
+      $m = #ov($v$).#kw("length") = #ov($v'$).#kw("length")$,
+      $forall k < m. quad #jvsub($Omega$,
+        $Lambda union loansOf({v_j | j != k})
+          union loansOf({v'_j | j < k})$, $v_k$, $v'_k$)$,
+      $#jvsub($Omega$, $Lambda$, $(#ov($v$))$, $(#ov($v'$))$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-Adt],
+      $m = #ov($v$).#kw("length") = #ov($v'$).#kw("length")$,
+      $forall k < m. quad #jvsub($Omega$,
+        $Lambda union loansOf({v_j | j != k})
+          union loansOf({v'_j | j < k})$, $v_k$, $v'_k$)$,
+      $#jvsub($Omega$, $Lambda$,
+        $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$,
+        $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v'$)$)$)$,
+    ) $),
+  ),
+  caption: [LLBC subtyping rules],
+)
+
 = Copy and moveability
 
 #figure(
@@ -466,12 +591,7 @@ matching CMB; a CMB itself is an ended borrow and cannot be dereferenced.
 )
 
 Mutable loans can not be moved unless they are behind a box or a borrow.
-A shared loan can also be moved when it has no corresponding shared borrows:
-$
-  #pnosharedborrow($Omega$, $ell$) :=
-    forall pi thin P thin tau, thin
-      not (#jread($Omega$, $pi$, $#vsb($ell$, $P$, $tau$)$))
-$
+A shared loan can also be moved when it has no corresponding shared borrows.
 For CML we check whether the value in the corresponding CMB is moveable (note that
 we replace the current CML with $bot$ before checking the CMB to avoid cycles).
 
@@ -823,7 +943,7 @@ $
       name: [Eval-Assign],
       $#jveval($Omega$, $r v$, $v_"rv"$, $Omega_1$)
         quad #jplace($Omega_1$, $p$, $#kmut$, $v_"dest"$, $pi$)$,
-      $#jvmove($(\_ |-> v_"rv", Omega_1)$, $v_"dest"$)
+      $#poverwritable($(\_ |-> v_"rv", Omega_1)$, $v_"dest"$)
         quad cal(D) tack.r #layout($v_"rv"$) ~ #layout($v_"dest"$)$,
       $#jwrite($Omega_1$, $pi$, $v_"rv"$, $Omega_2$)
         quad Omega' = #epushanon($Omega_2$, $v_"dest"$)$,
@@ -834,7 +954,7 @@ $
     $ #nrule(
       name: [Eval-Free],
       $#jplace($Omega$, $p$, $#kmut$, $#vbox($v$)$, $pi$)
-        quad #jvmove($Omega$, $v$)$,
+        quad #poverwritable($Omega$, $v$)$,
       $#jcompat($cal(D)$, $#tbox($(#layout($v$))$)$, $tau_"bot"$)$,
       $#jwrite($Omega$, $pi$, $#vbot($tau_"bot"$)$, $Omega_1$)
         quad Omega' = #epushanon($Omega_1$, $v$)$,
@@ -965,12 +1085,13 @@ $
       $#ov($alpha$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
         quad #ov($tau$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
       $#jvops($Omega$, $(#ov($o p$))$, $(#ov($v$))$, $Omega_m$)
-        quad #ov($v$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
+        quad #jvsub($Omega_m$, $#loansOf($Omega_m$)$, $(#ov($v$))$, $(#ov($v'$))$)$,
+      $#ov($v'$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
       $sigma = {#dat($f_d$, "lifetimes", $i$) |-> alpha_i,
         #dat($f_d$, "typeVars", $j$) |-> tau_j}$,
-      $forall k. quad cal(D) tack.r #layout($v_k$) ~
+      $forall k. quad cal(D) tack.r #layout($v'_k$) ~
         #tsubst($sigma$, $(#dat($f_d$, "inputs", $k$)).#kw("type")$)$,
-      $Omega_e = #denvcall($f_d$, $sigma$, $#ov($v$)$), #eframe, Omega_m
+      $Omega_e = #denvcall($f_d$, $sigma$, $#ov($v'$)$), #eframe, Omega_m
         quad b = #tsubst($sigma$, $#dfield($f_d$, "body")$)$,
       $#jcallinit($Omega$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$, $b$, $Omega_e$)$,
     ) $,
@@ -996,7 +1117,7 @@ $
         quad #jveval($Omega_1$, $#emove($#xout$)$, $v_"out"$, $Omega_2$)$,
       $Omega_3 = #epopframe($Omega_2$)
         quad #jplace($Omega_3$, $p$, $#kmut$, $v_"dest"$, $pi$)$,
-      $#jvmove($(\_ |-> v_"out", Omega_3)$, $v_"dest"$)
+      $#poverwritable($(\_ |-> v_"out", Omega_3)$, $v_"dest"$)
         quad cal(D) tack.r #layout($v_"out"$) ~ #layout($v_"dest"$)$,
       $#jwrite($Omega_3$, $pi$, $v_"out"$, $Omega_4$)
         quad Omega' = #epushanon($Omega_4$, $v_"dest"$)$,

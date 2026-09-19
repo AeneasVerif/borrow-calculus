@@ -6,6 +6,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.ExecutionPreservation
 public import BorrowCheck.LLBC.Proofs.Sim.WeakRvalues
 public import BorrowCheck.LLBC.Proofs.Sim.WeakStatements
 public import BorrowCheck.LLBC.Proofs.Sim.WeakReorganization
+public import BorrowCheck.LLBC.Proofs.Sim.Overwritable
 
 @[expose] public section
 
@@ -55,32 +56,6 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       subst hv
       exact (ExecutionState.box (hop.weak_preserves hs).1).1
 
-theorem Forgettable.held_destination_moveable {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path}
-    {π_l : LLBC.Path} {v_rv v_dest : Value} {w_rv w_dest : LLBC.Value}
-    (hs : ExecutionState D Δ Γ (Env.consAnon v_rv Ω))
-    (hEnv : EnvToLLBC D Δ Ω Ω_l) (hRv : ToLLBC D Δ v_rv w_rv)
-    (hp : Place Γ Ω p .mut v_dest π) (hp_l : LLBC.Place Ω_l p .mut w_dest π_l)
-    (hv : ToLLBC D Δ v_dest w_dest) (hf : Forgettable D Δ Γ ∅ false v_dest) :
-    LLBC.Moveable (LLBC.Env.consAnon w_rv Ω_l) w_dest := by
-  /- Certified false under the actual held weak+closed state: a none-lifetime
-     SL is source-Forgettable but its extant SB prevents target Moveable.
-     WeakSharedLoan.a8_failure in the current report supplies the held literal,
-     both mutable Places, both value relations and every other actual premise. -/
-  sorry
-
-theorem Forgettable.box_payload_moveable {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path}
-    {v : Value} {w : LLBC.Value} (hs : ExecutionState D Δ Γ Ω)
-    (hEnv : EnvToLLBC D Δ Ω Ω_l) (hp : Place Γ Ω p .mut (.box v) π)
-    (hv : ToLLBC D Δ v w) (hf : Forgettable D Δ Γ ∅ false v) :
-    LLBC.Moveable Ω_l w := by
-  /- Certified false in the actual weak+closed boxed context: the payload is
-     an SL at none with an extant SB. It is source-Forgettable but not target
-     Moveable. WeakSharedLoan.a9_failure in the current report supplies every
-     premise, including the actual mutable box Place and payload relation. -/
-  sorry
-
 theorem ExecutionState.store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v old : Value}
     (hs : ExecutionState D Δ Γ (Env.consAnon v Ω)) (hp : Place Γ Ω p .mut old π)
@@ -92,10 +67,11 @@ theorem ExecutionState.free {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v : Value} {τ τ_b : BC.Value}
     (hs : ExecutionState D Δ Γ Ω) (hp : Place Γ Ω p .mut (.box v) π)
     (ht : v.toBC = τ) (hf : Forgettable D Δ Γ ∅ false v)
+    (hover : Overwritable Ω v)
     (hc : BC.Compat D τ_b (.box τ)) (hw : EnvWrite Ω π (.bot none τ_b) Ω') :
     ExecutionState D Δ Γ (Ω'.pushAnon v) := by
   have he : EvalStmt D Δ Γ Ω 0 (.free p) (.state .unit Γ (Ω'.pushAnon v)) :=
-    .free rfl hp hf (by simpa only [ht] using hc) hw rfl rfl
+    .free rfl hp hf hover (by simpa only [ht] using hc) hw rfl rfl
   exact he.free_executionState hs
 
 theorem Compat.toLLBC_layout {D : BC.DeclCtx} {Δ : TyVarCtx}

@@ -5,6 +5,7 @@ public import BorrowCheck.BC.EvalStatement
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.ConsWf
 public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.Acyclic
+public import BorrowCheck.LLBCA.Proofs.Sim.Overwritable
 
 @[expose] public section
 
@@ -98,6 +99,8 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
           have hforget_dest :
               Forgettable D Δ Γ ∅ false v_dest :=
             Forgettable.of_toBC hD hwf_dest hto_dest hdrop
+          have hover_dest := hinv₁.overwritable_held_place
+            (.base hfind hlook_dest hpe) hforget_dest
           have hcompat_l : Compat D v_rv v_dest := by
             simpa only [Compat, hto_rv, hto_dest] using hcompat
           obtain ⟨Ω₂, hwl⟩ :=
@@ -203,7 +206,7 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
                     (Ω₁.update i_l out_new).pushAnon v_dest,
                     EvalStmt.assign rfl hrv_l
                       (.base hfind hlook_dest hpe)
-                      hforget_dest hcompat_l
+                      hforget_dest hover_dest hcompat_l
                       (EnvWrite.base hlook_new hwrite_new rfl)
                       rfl rfl,
                     ⟨?_,

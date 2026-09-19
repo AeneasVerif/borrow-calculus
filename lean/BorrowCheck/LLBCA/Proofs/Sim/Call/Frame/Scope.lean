@@ -358,12 +358,12 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       rw [ho] at hout
       cases hout
       rfl
-  | assign hs hrv hp hf hc hw he ho =>
+  | assign hs hrv hp hf hover hc hw he ho =>
       rw [ho] at hout
       cases hout
       rw [he, scope_pushAnon]
       exact (scope_write hw).trans (scope_rv hrv)
-  | free hs hp hf hc hw he ho =>
+  | free hs hp hf hover hc hw he ho =>
       rw [ho] at hout
       cases hout
       rw [he, scope_pushAnon]
@@ -384,7 +384,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_block hb he).trans (scope_subtype ht)
   | callOutOfFuel hs hn ho => simp [ho] at hout
   | callBodyReturn hs hn hd hal htl hwargs hm hi hsl hst hzero hops hinputs hf hg ht he
-      hb hle hp hoSub hwout hmove hdrop hpop hpDest hcDest hfDest hwDest hfinal ho =>
+      hb hle hp hoSub hwout hmove hdrop hpop hpDest hcDest hfDest hoverDest hwDest hfinal ho =>
       rw [ho] at hout
       cases hout
       have hbefore := (scope_op hmove).trans

@@ -560,6 +560,8 @@ def estWidth (s : String) : Nat :=
     ("#llbcValuesCompatible(", "layoutlayout"),
     ("#llbcCopy(", "copy"),
     ("#llbcMoveable(", "moveable"),
+    ("#poverwritable(", "overwritable"),
+    ("#loansOf(", "loans_of"),
     ("#llbcNoSharedBorrow(", "no_shared_borrow_for"),
     ("#llbcConsAnonList(", "consAnonList"),
     ("#jtollbc(", "toLLBC"),

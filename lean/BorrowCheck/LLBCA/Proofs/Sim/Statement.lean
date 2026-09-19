@@ -193,6 +193,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
          (`Sim/Assign/Assign.lean`) already relies on. -/
       subst hOut
       obtain ⟨i_r, Pi⟩ := π_r
+      have hinv₀ := hinv
       obtain ⟨⟨hwf, hanon, hfrozen⟩, hclosed, hacyc⟩ := hinv
       have hnb : PathElem.bot ∉ BC.PathElems.toLLBCA Pi :=
         BC.PathElems.bot_not_mem_toLLBCA Pi
@@ -251,7 +252,8 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       have hcompat_v : BC.Compat D τ_b (.box v.toBC) := by
         simpa only [hto_v] using hcompat
       refine ⟨.state .unit Γ (Ω₁.pushAnon v),
-        EvalStmt.free hs' hpl hforget_v hcompat_v hwl rfl rfl,
+        EvalStmt.free hs' hpl hforget_v
+          (hinv₀.overwritable_box_payload hpl hforget_v) hcompat_v hwl rfl rfl,
         ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon
             (wf_consAnon_unbox hwfMoved),
           Env.AnonDroppable.pushAnon (hanon.write_place hpl hnc hwl)

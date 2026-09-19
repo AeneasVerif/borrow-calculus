@@ -215,6 +215,7 @@ theorem call_realization_step
                     hinputTypesCaller hfresh rfl
                     hentrySubtype hentryFrame hbodyExec hreturnLe hplace_o hsub_out hwrite_out
                     hmove_out hdrop_r rfl hplace_dest hcompat_dest hforget_dest
+                    (hi_p.overwritable_held_place hplace_dest hforget_dest)
                     hwrite_dest rfl rfl
                 · rw [hOut, hb_f]
                   exact Set.mem_insert_of_mem _ (Set.mem_singleton _)

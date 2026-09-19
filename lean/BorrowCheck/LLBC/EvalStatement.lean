@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBC.EvalRvalue
+public import BorrowCheck.LLBC.Subtyping
 public import BorrowCheck.LLBC.Reorganization
 public import BorrowCheck.BC.EvalStatement
 public import BorrowCheck.BC.Substitution
@@ -61,16 +62,17 @@ inductive CallInit (D : BC.DeclCtx) :
       BC.Block → Env → Prop where
   | init : ∀ {Ω Ω_m Ω_e : Env} {f : String} {f_d : BC.FunDecl}
       {αs : List BC.Lifetime} {τs : List BC.Value} {ops : List BC.Operand}
-      {vs : List Value} {σ : BC.Subst} {b : BC.Block},
+      {vs vs' : List Value} {σ : BC.Subst} {b : BC.Block},
       D.HasFunDecl f f_d →
       αs.length = f_d.lifetimes.length →
       τs.length = f_d.typeVars.length →
       EvalOps D Ω ops vs Ω_m →
-      (hinputs : vs.length = f_d.inputs.length) →
+      Subtype Ω_m Ω_m.loanSet (.tuple vs) (.tuple vs') →
+      (hinputs : vs'.length = f_d.inputs.length) →
       σ = FunDecl.callSubst f_d αs τs →
-      (∀ k (hk : k < vs.length),
-        vs[k].Compatible D (f_d.inputs[k].2.subst σ)) →
-      Ω_e = (FunDecl.envCall f_d σ vs).pushCallFrame Ω_m →
+      (∀ k (hk : k < vs'.length),
+        vs'[k].Compatible D (f_d.inputs[k].2.subst σ)) →
+      Ω_e = (FunDecl.envCall f_d σ vs').pushCallFrame Ω_m →
       b = BC.Block.subst σ f_d.body →
       CallInit D Ω f αs τs ops b Ω_e
 
@@ -94,7 +96,7 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       s = .assign p rv →
       EvalRv D Ω rv v_rv Ω₁ →
       Place Ω₁ p .mut v_dest π →
-      Moveable (Env.consAnon v_rv Ω₁) v_dest →
+      Overwritable (Env.consAnon v_rv Ω₁) v_dest →
       ValuesCompatible D v_rv v_dest →
       EnvWrite Ω₁ π v_rv Ω₂ →
       Ω' = Ω₂.pushAnon v_dest →
@@ -104,7 +106,7 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       {p : BC.Place} {v : Value} {π : Path} {τ_bot : BC.Value},
       s = .free p →
       Place Ω p .mut (.box v) π →
-      Moveable Ω v →
+      Overwritable Ω v →
       (Value.box v).Compatible D τ_bot →
       EnvWrite Ω π (.bot τ_bot) Ω₁ →
       Ω' = Ω₁.pushAnon v →
@@ -164,7 +166,7 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       EvalOp D Ω₁ (.move BC.outPlace) v_out Ω₂ →
       Ω₃ = Ω₂.popFrame →
       Place Ω₃ p .mut v_dest π →
-      Moveable (Env.consAnon v_out Ω₃) v_dest →
+      Overwritable (Env.consAnon v_out Ω₃) v_dest →
       ValuesCompatible D v_out v_dest →
       EnvWrite Ω₃ π v_out Ω₄ →
       Ω' = Ω₄.pushAnon v_dest →

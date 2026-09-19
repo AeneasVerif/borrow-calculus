@@ -17,6 +17,7 @@ public import BorrowCheck.BC.Statement
 public import BorrowCheck.BC.Substitution
 public import BorrowCheck.BC.EvalStatement
 public import BorrowCheck.LLBCA.EvalRvalue
+public import BorrowCheck.LLBCA.Overwritable
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Reorganization
 public import BorrowCheck.LLBCA.ViewUpdate
@@ -165,14 +166,15 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       the rvalue there, and move the overwritten value `v_dest` to a fresh
       anonymous binding at the front of the resulting environment.
 
-      Only the LLBC^α forgettability of `v_dest` is required: the BC
-      forgettability of `v_dest.toBC` follows from `Forgettable.toBC`. -/
+      The destination must also be overwritable with the rvalue held.
+      BC forgettability follows from `Forgettable.toBC`. -/
   | assign : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
       {p rv v_rv Ω₁ v_dest π_dest Ω₂ Ω'},
       s = .assign p rv →
       EvalRv D Δ Γ Ω rv v_rv Ω₁ →
       Place Γ Ω₁ p .mut v_dest π_dest →
       Forgettable D Δ Γ ∅ false v_dest →
+      Overwritable (Env.consAnon v_rv Ω₁) v_dest →
       Compat D v_rv v_dest →
       EnvWrite Ω₁ π_dest v_rv Ω₂ →
       Ω' = Ω₂.pushAnon v_dest →
@@ -182,13 +184,14 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       anonymous binding — as if `*p := ⊥` had been run — because the borrows
       inside it may still need tracking.
 
-      Only the LLBC^α forgettability of `v` is required: the BC forgettability of
+      The payload must be forgettable and overwritable. BC forgettability of
       `v.toBC` follows from `Forgettable.toBC`. -/
   | free : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement} {o : Outcome}
       {p v π τ_b Ω₁ Ω'},
       s = .free p →
       Place Γ Ω p .mut (.box v) π →
       Forgettable D Δ Γ ∅ false v →
+      Overwritable Ω v →
       BC.Compat D τ_b (.box v.toBC) →
       EnvWrite Ω π (.bot none τ_b) Ω₁ →
       Ω' = Ω₁.pushAnon v →
@@ -292,9 +295,8 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       and the output value is written at the destination, the overwritten value
       going to an anonymous binding.
 
-      As in `Eval-Assign`, only the LLBC^α forgettability of `v_dest` is
-      required: the BC forgettability of `v_dest.toBC` follows from
-      `Forgettable.toBC`. -/
+      As in `Eval-Assign`, the destination must be forgettable and overwritable
+      with the output held. BC forgettability follows from `Forgettable.toBC`. -/
   | callBodyReturn : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
       {o : Outcome}
       {p f f_d n' σ Γ₁ Γ' Ω'₁ v_o π_o Ω'₂ Ω'₃ Ω'₄ v_out
@@ -337,6 +339,7 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       Place Γ Ω'₄ p .mut v_dest π_dest →
       Compat D v_out v_dest →
       Forgettable D Δ Γ ∅ false v_dest →
+      Overwritable (Env.consAnon v_out Ω'₄) v_dest →
       EnvWrite Ω'₄ π_dest v_out Ω'₅ →
       Ω'' = Ω'₅.pushAnon v_dest →
       o = .state .unit Γ Ω'' →

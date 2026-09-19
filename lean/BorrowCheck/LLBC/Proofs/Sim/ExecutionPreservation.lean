@@ -302,7 +302,7 @@ theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     (he : EvalStmt D Δ Γ Ω n (.free p) (.state .unit Γ Ω'))
     (hs : ExecutionState D Δ Γ Ω) : ExecutionState D Δ Γ Ω' := by
   cases he with
-  | free hsyntax hp hf hc hw henv hout =>
+  | free hsyntax hp hf hover hc hw henv hout =>
       cases hout
       rw [henv]
       have hwhole := hs.relocate hp

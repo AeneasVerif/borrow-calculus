@@ -1496,6 +1496,79 @@ $
       ::= #kw("false")
 $
 
+== Overwritable values <sec-llbca-overwritable>
+
+The recursive predicate $#poverwritable($Omega$, $v$)$ checks the concrete
+value independently of its typing and lifetime annotations. It stops at
+mutable, shared, and cyclic mutable borrows, but traverses boxes, fields,
+opaque type-variable payloads, virtual and fake loans, and values retained
+inside DMB, DSB, and bottoms. ML and CML are not overwritable.
+This definition concerns the reservation-free fragment.
+
+A shared loan is overwritable only when no shared borrow anywhere in the
+environment refers to its identifier, regardless of visibility or lifetime:
+$
+  #llbcNoSharedBorrow($Omega$, $ell$) :=
+    forall pi thin P thin alpha_0 thin tau_0 thin alpha^? thin tau. quad
+      not (#jread($Omega$, $pi$,
+        $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$))
+$
+In that case its payload must also be overwritable.
+This predicate is independent of subtyping and forgettability.
+Assignment and call return check it with the newly computed value held in an
+anonymous binding, so shared borrows in that value also count. Free checks the
+box payload in the current environment. The existing forgettability premises
+are retained in all three rules.
+
+#grid(
+  columns: (auto, auto, 1fr),
+  column-gutter: 0.5em,
+  row-gutter: 0.9em,
+  align: top,
+  [$#poverwritable($Omega$, $v_"lit"$)$], [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#avvar($a$, $v$)$)$], [$::=$],
+    [$#poverwritable($Omega$, $v$)$],
+  [$#poverwritable($Omega$, $(#ov($v$))$)$], [$::=$],
+    [$forall v_i in (#ov($v$)), #poverwritable($Omega$, $v_i$)$],
+  [$#poverwritable($Omega$, $#avbox($v$)$)$], [$::=$],
+    [$#poverwritable($Omega$, $v$)$],
+  [$#poverwritable($Omega$,
+    $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)$,
+      $#ov($tau$)$, $#ov($upsilon$)$)$)$], [$::=$],
+    [$forall upsilon_i in (#ov($upsilon$)), #poverwritable($Omega$, $upsilon_i$)$],
+  [$#poverwritable($Omega$, $#avmb($ell$, $alpha_0$, $alpha^?$, $tau_p$, $v$)$)$],
+    [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#avsb($ell$, $P$, $alpha_0$, $tau_0$, $alpha^?$, $tau$)$)$],
+    [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v$)$)$],
+    [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$)$)$],
+    [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#psome($v$)$)$)$],
+    [$::=$], [$#poverwritable($Omega$, $v$)$],
+  [$#poverwritable($Omega$, $#avdsb($alpha^?$, $tau$, $#pnone$)$)$],
+    [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#avdsb($alpha^?$, $tau$, $#psome($v$)$)$)$],
+    [$::=$], [$#poverwritable($Omega$, $v$)$],
+  [$#poverwritable($Omega$, $#avbot($#pnone$, $tau$)$)$], [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#avbot($#psome($v$)$, $tau$)$)$], [$::=$],
+    [$#poverwritable($Omega$, $v$)$],
+  [$#poverwritable($Omega$, $#avvml($alpha_0$, $alpha$, $v$, $tau_f$, $tau_s$)$)$],
+    [$::=$], [$#poverwritable($Omega$, $v$)$],
+  [$#poverwritable($Omega$, $#avfml($alpha^?$, $v$)$)$], [$::=$],
+    [$#poverwritable($Omega$, $v$)$],
+  [$#poverwritable($Omega$, $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau_f$, $tau_s$)$)$],
+    [$::=$], [$#kw("false")$],
+  [$#poverwritable($Omega$, $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)$],
+    [$::=$], [$#kw("false")$],
+  [$#poverwritable($Omega$, $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$)$], [$::=$],
+    [
+      $#llbcNoSharedBorrow($Omega$, $ell$)$
+      #linebreak()
+      $quad and #poverwritable($Omega$, $v$)$
+    ],
+)
+
 = Copy
 
 There is no separate #llbca `Copyable` predicate. It was redundant and mixed
@@ -2938,6 +3011,7 @@ $
           $v_"dest"$, $pi_"dest"$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $v_"dest"$)
         quad #jcompat($cal(D)$, $v_"rv"$, $v_"dest"$)$,
+      $#poverwritable($(\_ |-> v_"rv", Omega_1)$, $v_"dest"$)$,
       $#jwrite($Omega_1$, $pi_"dest"$, $v_"rv"$, $Omega_2$)
         quad Omega' = #epushanon($Omega_2$, $v_"dest"$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$,
@@ -2949,6 +3023,7 @@ $
       $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $#avbox($v$)$, $pi$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $v$)
         quad #jcompat($cal(D)$, $tau_b$, $#tbox($#tobc($v$)$)$)$,
+      $#poverwritable($Omega$, $v$)$,
       $#jwrite($Omega$, $pi$, $#avbot($#pnone$, $tau_b$)$, $Omega_1$)
         quad Omega' = #epushanon($Omega_1$, $v$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega$, $n$, $#efree($p$)$,
@@ -3092,6 +3167,7 @@ $
         quad #jcompat($cal(D)$, $v_"out"$, $v_"dest"$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$,
           $v_"dest"$)$,
+      $#poverwritable($(\_ |-> v_"out", Omega'_4)$, $v_"dest"$)$,
       $#jwrite($Omega'_4$, $pi_"dest"$, $v_"out"$, $Omega'_5$)
         quad Omega'' = #epushanon($Omega'_5$, $v_"dest"$)$,
       $#jevalstmtfuel($cal(D)$, $Delta$, $Gamma$, $Omega_0$, $n + 1$,

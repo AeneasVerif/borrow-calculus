@@ -37,12 +37,12 @@ theorem EvalStmt.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact StatementCases.continue_case hs ho
   case assign =>
     intros
-    rename_i hs hrv hp hf hc hw he ho
-    exact StatementCases.assign_case hs hrv hp hf hc hw he ho
+    rename_i hs hrv hp hf hover hc hw he ho
+    exact StatementCases.assign_case hs hrv hp hover hc hw he ho
   case free =>
     intros
-    rename_i hs hp hf hc hw he ho
-    exact StatementCases.free_case hs hp rfl hf hc hw he ho
+    rename_i hs hp hf hover hc hw he ho
+    exact StatementCases.free_case hs hp rfl hf hover hc hw he ho
   case switchBranch =>
     intros
     rename_i hs hop hb hbody ih
@@ -78,7 +78,7 @@ theorem EvalStmt.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
   case callBodyReturn =>
     intros
     rename_i hs hn hd hα hτ hwargs hm hi hsl hst hz hops hinputs hf hΓ hsub hframe
-      hbody hle hp hsubout hwout hmove hdrop hpop hpDest hcDest hfDest
+      hbody hle hp hsubout hwout hmove hdrop hpop hpDest hcDest hfDest hOverwriteDest
       hwDest hfinal ho ih
     intro hstate Ω_l hEnv
     obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=

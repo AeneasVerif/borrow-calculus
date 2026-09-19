@@ -469,6 +469,7 @@
 #let jforgetbc(dctx, delta, gamma, alpha, inside, ty) = $#dctx, #delta, #gamma, #alpha tack.r_#inside #ty <= bot$
 /// LLBCα forgettable judgement: 𝒟, Δ, Γ, Α ⊢_inside v ≤ ⊥.
 #let jforgetv(dctx, delta, gamma, alpha, inside, value) = $#dctx, #delta, #gamma, #alpha tack.r_#inside #value <= bot$
+#let poverwritable(o, v) = $#kw("overwritable") (#o, #v)$
 
 /// Reorganization judgement: 𝒟, Δ ⊢ Γ, Ω ⤳ Γ', Ω'
 #let jreorg(dctx, delta, gamma, omega, gamma2, omega2) = $#dctx, #delta tack.r #gamma, #omega arrow.r.triple #gamma2, #omega2$
@@ -986,6 +987,7 @@
 #let llbcNoSharedBorrow(o, l) = $#kw("no_shared_borrow_for") (#o, #l)$
 #let llbcCopy(d, v, w) = $#d tack.r #kw("copy") (#v) = #w$
 #let llbcMoveable(o, v) = $#o tack.r #kw("moveable") (#v)$
+#let llbcSubtype(o, ls, v, w) = $#o, #ls tack.r #v <= #w$
 #let llbcReorg(d, o, o2) = $#d tack.r #o arrow.r.triple #o2$
 #let llbcEval(d, o, e, v, o2) = $#d, #o tack.r #e arrow.b.double #v, #o2$
 #let llbcEvalOps(d, o, ops, vs, o2) = $#d, #o tack.r #ops arrow.b.double_"ops" #vs, #o2$

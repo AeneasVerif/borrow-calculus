@@ -36,3 +36,26 @@ Write-ReservedLoan
 # doc/Proofs/llbca.typ, whose
 # prose explains the correspondence.
 Rv-Op
+#
+# --- Recursive predicate presentation ---------------------------------------
+# LLBC and LLBCa present overwritable as constructor-recursive equations in
+# the reference. The equivalent Lean inductives still generate constructor
+# rules; the explicit false ML/CML equations correspond to absent constructors.
+Overwritable-Literal
+Overwritable-Bottom
+Overwritable-Tuple
+Overwritable-Adt
+Overwritable-Box
+Overwritable-MutableBorrow
+Overwritable-SharedBorrow
+Overwritable-CyclicMutableBorrow
+Overwritable-SharedLoan
+Overwritable-Var
+Overwritable-DeadMutableBorrow-None
+Overwritable-DeadMutableBorrow-Some
+Overwritable-DeadSharedBorrow-None
+Overwritable-DeadSharedBorrow-Some
+Overwritable-Bottom-None
+Overwritable-Bottom-Some
+Overwritable-VirtualMutableLoan
+Overwritable-FakeMutableLoan
