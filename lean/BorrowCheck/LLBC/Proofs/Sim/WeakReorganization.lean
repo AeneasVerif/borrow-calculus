@@ -931,6 +931,110 @@ theorem compatType_erased {D : BC.DeclCtx} {Δ : TyVarCtx} {ℓ : LoanId}
     (he : erase ℓ w = v) (hc : CompatType D v τ) : CompatType D w τ := by
   exact (compatible_erased hv hw he).trans hc
 
+theorem place_erase {ℓ : LoanId} {α : Option Lifetime} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} {π : Path} {v : Value}
+    (hread : EnvRead Ω π v) (hw : EnvWrite Ω π (.shrLoan true ℓ α v) Ω')
+    (hf : Ω.FreshLoan ℓ) {σ σ' : Path} {w out : Value} {P : Projs} {k : Capa}
+    (hp : PlaceEval Γ Ω' σ w P k out σ') (hr : EnvRead Ω' σ w) (ρ : Path) :
+    ∃ ρ', PlaceEval Γ Ω ρ (erase ℓ w) P k (erase ℓ out) ρ' := by
+  induction hp generalizing ρ with
+  | base hP he =>
+      subst he
+      exact ⟨ρ, .base hP rfl⟩
+  | derefBox he hP hp ih =>
+      subst he
+      simp only [erase]
+      obtain ⟨ρ', hp'⟩ := ih (hr.append (.derefBox rfl rfl (.base rfl rfl)))
+        (ρ ++ [PathElem.deref])
+      exact ⟨ρ', .derefBox rfl hP hp'⟩
+  | derefMutBorrow he hP hk hp ih =>
+      subst he
+      simp only [erase]
+      obtain ⟨ρ', hp'⟩ := ih (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+        (ρ ++ [PathElem.deref])
+      exact ⟨ρ', .derefMutBorrow rfl hP hk hp'⟩
+  | derefMutBorrowDerefCapa he hP hk hl hp ih =>
+      subst he
+      simp only [erase]
+      obtain ⟨ρ', hp'⟩ := ih (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+        (ρ ++ [PathElem.deref])
+      exact ⟨ρ', .derefMutBorrowDerefCapa rfl hP hk hl hp'⟩
+  | @derefShrBorrow σ σ_l σ' w vl out k P_b α₀ τ₀ α β τ vis P' P_k cap he hl hP hc hp ih =>
+      subst he
+      simp only [erase]
+      obtain ⟨Q, hb⟩ := env_read_erase hread hw hf hr rfl
+      have hk : k ≠ ℓ := by
+        intro he
+        subst k
+        exact fresh_read hf hb (by simp [erase, Value.loans])
+      obtain ⟨Ql, hl'⟩ := env_read_erase hread hw hf hl (by simp [freshHead, hk])
+      simp only [erase, if_neg hk] at hl'
+      obtain ⟨ρ', hp'⟩ := ih (hl.append (.shrLoan rfl rfl (.base rfl rfl)))
+        ((⟨σ_l.pos, Ql⟩ : Path) ++ [PathElem.loan])
+      exact ⟨ρ', .derefShrBorrow rfl hl' hP hc hp'⟩
+  | enterDeadMutBorrow he hk hp ih =>
+      subst he
+      simp only [erase]
+      obtain ⟨ρ', hp'⟩ := ih (hr.append (.deadMutBorrow rfl rfl (.base rfl rfl)))
+        (ρ ++ [PathElem.bot])
+      exact ⟨ρ', .enterDeadMutBorrow rfl hk hp'⟩
+  | enterDeadShrBorrow he hk hp ih =>
+      subst he
+      simp only [erase]
+      obtain ⟨ρ', hp'⟩ := ih (hr.append (.deadShrBorrow rfl rfl (.base rfl rfl)))
+        (ρ ++ [PathElem.bot])
+      exact ⟨ρ', .enterDeadShrBorrow rfl hk hp'⟩
+  | @enterSharedLoan σ σ' w v₀ out vis k α P cap he hk hp ih =>
+      subst he
+      by_cases he : k = ℓ
+      · subst k
+        obtain ⟨ρ', hp'⟩ := ih (hr.append (.shrLoan rfl rfl (.base rfl rfl))) ρ
+        simpa only [erase, ↓reduceIte] using ⟨ρ', hp'⟩
+      · obtain ⟨ρ', hp'⟩ := ih (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
+          (ρ ++ [PathElem.loan])
+        simp only [erase, if_neg he]
+        exact ⟨ρ', .enterSharedLoan rfl hk hp'⟩
+  | enterVirtualMutLoan he hk hp ih =>
+      subst he
+      simp only [erase]
+      obtain ⟨ρ', hp'⟩ := ih (hr.append (.virtualMutLoan rfl rfl (.base rfl rfl)))
+        (ρ ++ [PathElem.loan])
+      exact ⟨ρ', .enterVirtualMutLoan rfl hk hp'⟩
+  | enterFakeMutLoan he hp ih =>
+      subst he
+      simp only [erase]
+      obtain ⟨ρ', hp'⟩ := ih (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl)))
+        (ρ ++ [PathElem.loan])
+      exact ⟨ρ', .enterFakeMutLoan rfl hp'⟩
+  | @cyclicMutLoan σ σ_b σ' w vc out vis k α β tp tc tf ts P cap he hb hp ih =>
+      subst he
+      simp only [erase]
+      obtain ⟨Qb, hb'⟩ := env_read_erase hread hw hf hb rfl
+      simp only [erase] at hb'
+      obtain ⟨ρ', hp'⟩ := ih (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
+        ((⟨σ_b.pos, Qb⟩ : Path) ++ [PathElem.cycle])
+      exact ⟨ρ', .cyclicMutLoan rfl hb' hp'⟩
+  | enterVirtualBottom he hp ih =>
+      subst he
+      simp only [erase]
+      obtain ⟨ρ', hp'⟩ := ih (hr.append (.bot rfl rfl (.base rfl rfl)))
+        (ρ ++ [PathElem.bot])
+      exact ⟨ρ', .enterVirtualBottom rfl hp'⟩
+  | fieldTuple he hg hP hp ih =>
+      subst he
+      simp only [erase]
+      obtain ⟨ρ', hp'⟩ := ih (hr.append (.fieldTuple rfl hg rfl (.base rfl rfl)))
+        (ρ ++ [PathElem.field _])
+      refine ⟨ρ', .fieldTuple rfl ?_ hP hp'⟩
+      simp [List.getElem?_map, hg]
+  | fieldAdt he hg hP hp ih =>
+      subst he
+      simp only [erase]
+      obtain ⟨ρ', hp'⟩ := ih (hr.append (.fieldAdt rfl hg rfl (.base rfl rfl)))
+        (ρ ++ [PathElem.field _])
+      refine ⟨ρ', .fieldAdt rfl ?_ hP hp'⟩
+      simp [List.getElem?_map, hg]
+
 theorem weak_insert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {π : Path} {v : Value} {ℓ : LoanId} {α : Option Lifetime}
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
@@ -941,19 +1045,13 @@ theorem weak_insert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     simp only [Value.toBC]
     exact BC.Compat.symm (.shrLoan rfl (.refl rfl))
   have hb := hw.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hv hr hc
-  have hsl : ∀ {π vis k α v}, EnvRead Ω π (.shrLoan vis k α v) →
-      ∃ ρ w, EnvRead Ω' ρ (.shrLoan vis k α w) ∧ erase ℓ w = v := by
-    intro π vis k α v h
-    obtain ⟨Q, w, hn, he, hnf⟩ := env_read_lift hr hw hf h
-    obtain ⟨u, rfl, hu⟩ := erase_sl_inv he hnf
-    exact ⟨_, u, hn, hu⟩
   have hcmb : ∀ {π k α tp tc v}, EnvRead Ω π (.cyclicMutBorrow k α tp tc v) →
       ∃ ρ w, EnvRead Ω' ρ (.cyclicMutBorrow k α tp tc w) ∧ erase ℓ w = v := by
     intro π k α tp tc v h
     obtain ⟨Q, w, hn, he, hnf⟩ := env_read_lift hr hw hf h
     obtain ⟨u, rfl, hu⟩ := erase_cmb_inv he hnf
     exact ⟨_, u, hn, hu⟩
-  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro ρ ρ' k u u' hu hu' hi hi'
     by_cases hk : k = ℓ
     · subst k
@@ -996,21 +1094,6 @@ theorem weak_insert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hvo := (hs.read ho).2.2.1
     have hvn := (h.weak_value hb).2.2.1
     exact ⟨_, vis, α, tf, ts, hn, compatType_erased hvo hvn rfl hcomp⟩
-  · intro ρ ρl k P α₀ τ₀ α τ vis β vl h hl
-    obtain ⟨Q, ho⟩ := env_read_erase hr hw hf h rfl
-    simp only [erase] at ho
-    have hk : k ≠ ℓ := by
-      intro he
-      subst k
-      exact fresh_read hf ho (by simp [Value.loans])
-    obtain ⟨Ql, ho_l⟩ := env_read_erase hr hw hf hl (by simp [freshHead, hk])
-    simp only [erase, if_neg hk] at ho_l
-    obtain ⟨ρo, vo, hp, hcomp⟩ := hs.sbToSl ho ho_l
-    obtain ⟨out, ρo', hp', heo⟩ :=
-      place_lift hsl hcmb hp (ρ := ρl ++ [PathElem.loan]) rfl
-    have hvo := hs.read (hp.read_at_output (ho_l.append (.shrLoan rfl rfl (.base rfl rfl))))
-    have hvn := (hp'.read_at_output (hl.append (.shrLoan rfl rfl (.base rfl rfl)))).weak_value hb
-    exact ⟨ρo', out, hp', compatType_erased hvo hvn heo hcomp⟩
 
 end BorrowCheck.LLBCA.FreshShared
 

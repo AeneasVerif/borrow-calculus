@@ -4,6 +4,12 @@ public import BorrowCheck.LLBC.Proofs.Sim.OperandPreservation
 public import BorrowCheck.LLBC.Proofs.Sim.Refinement
 public import BorrowCheck.LLBC.Proofs.Sim.Operands
 public import BorrowCheck.LLBC.Proofs.Sim.Reorganization
+public import BorrowCheck.LLBC.Proofs.Sim.WeakSubtyping
+public import BorrowCheck.LLBC.Proofs.Sim.WeakLoanUniqueness
+public import BorrowCheck.LLBC.Proofs.Sim.WeakInitialRefinement
+public import BorrowCheck.LLBC.Proofs.Sim.WeakMetadataEnding
+public import BorrowCheck.LLBC.Proofs.Sim.WeakRuntimeMetadata
+public import BorrowCheck.LLBC.Proofs.Sim.WeakCleanup
 
 @[expose] public section
 
@@ -34,12 +40,15 @@ theorem ExecutionState.declsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
 theorem RawRefine.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : RawRefine D Δ Γ Ω Ω')
     (hs : ExecutionState D Δ Γ Ω) : ExecutionState D Δ Γ Ω' := by
-  /- Certified weak-output failure: physical RawRefine may remove an SL at none
-     while retaining its SB, destroying the weak SB-to-SL link.
-     WeakSharedLoan.refine_failure in the current report supplies the exact
-     weak+closed input, actual refinement and positive related target result.
-     This refutes only the auxiliary output state, not refinement simulation. -/
-  sorry
+  revert hs
+  induction h with
+  | refl he =>
+      intro hs
+      cases he
+      exact hs
+  | step hstep htail ih =>
+      intro hs
+      exact ih (hstep.weak_preservation hs)
 
 theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {op : BC.Operand} {lv : Literal}
@@ -109,11 +118,59 @@ theorem Reorg.executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env}
     (h : Reorg D Δ Γ Ω Γ' Ω') (hs : ExecutionState D Δ Γ Ω) :
     ExecutionState D Δ Γ' Ω' := by
-  /- Certified weak-output failure: Reorg-Subtype can remove an SL at none
-     while keeping a live-initial SB. Output lifetimes remain valid, but the
-     weak SB-to-SL link fails. WeakSharedLoan.reorg_failure in the current
-     report includes positive target execution and related output. -/
-  sorry
+  have preserve : ∀ {s t : BC.LftCtx × Env},
+      Relation.ReflTransGen
+        (fun s t : BC.LftCtx × Env => DirectReorg D Δ s.1 s.2 t.1 t.2) s t →
+      ExecutionState D Δ s.1 s.2 → ExecutionState D Δ t.1 t.2 := by
+    intro s t he
+    induction he with
+    | refl => exact fun hstate => hstate
+    | tail hprefix hlast ih =>
+        intro hsource
+        rename_i b c
+        rcases b with ⟨Γ₁, Ω₁⟩
+        rcases c with ⟨Γ₂, Ω₂⟩
+        dsimp at hlast ih ⊢
+        have hstate := ih hsource
+        cases hlast with
+        | subtype hΓ hsub hvalid =>
+            subst hΓ
+            exact ⟨hsub.weak_preservation hstate.1, hsub.closedCycles hstate.2⟩
+        | equiv hle hge hΩ =>
+            subst hΩ
+            exact ⟨hstate.1.mono hle, hstate.2⟩
+        | freshLifetime hfresh hΓ hΩ =>
+            subst hΓ; subst hΩ
+            exact ⟨hstate.1.recontextualize (hstate.1.tyVarsWf.addLive hfresh), hstate.2⟩
+        | addConstraint hα hβ hΓ hΩ =>
+            rename_i α β
+            subst hΓ; subst hΩ
+            have hctx := BC.Ctx.Le.addConstraint ⟨α, β⟩ hα hβ
+            have hle : Γ₁.Le (Γ₁.addConstraint ⟨α, β⟩ hα hβ) :=
+              ⟨fun _ h => h, fun _ h => h, fun _ _ h => hctx.lftLe h⟩
+            exact ⟨hstate.1.mono hle, hstate.2⟩
+        | collapseLifetimes hmap heq hnot hfixed hΓ hΩ =>
+            rename_i σ α β
+            subst hΓ; subst hΩ
+            have hfixes : ∀ γ ∈ Γ₁.frozen, σ γ = γ := by
+              intro γ hγ
+              exact hfixed γ (fun he => hnot (he ▸ hγ))
+            exact ⟨hstate.1.renameLifetimes σ
+              (LftSubstCompat.of_collapse hmap heq hfixed) hfixes,
+              Env.ClosedCycles.renameLifetimes σ hstate.2⟩
+        | substLifetimes hinj hfixes hΓ hΩ =>
+            rename_i σ
+            subst hΓ; subst hΩ
+            exact ⟨hstate.1.renameLifetimes σ
+              (LftSubstCompat.of_injective hinj) hfixes,
+              Env.ClosedCycles.renameLifetimes σ hstate.2⟩
+        | endLifetimes hgroup hendable hΓ hcleanup hno hclosed hmetadata =>
+            rename_i Alpha Ωe
+            subst hΓ
+            have hstart := hstate.1.killSet hgroup
+            refine ⟨hmetadata.weak_preservation ?_ hno, hmetadata.closedCycles hclosed⟩
+            exact hcleanup.weak_preservation hstart
+  exact preserve h hs
 
 theorem Reorg.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env}
@@ -130,10 +187,9 @@ theorem EnvSubtype.loop_executionState_preservation {D : BC.DeclCtx} {Δ : TyVar
     (h : EnvSubtype D Δ Γ Ω Ω') (hle : Γ.Le Γ')
     (hlive : Env.AllValidLifetimes Γ' Ω') (hs : ExecutionState D Δ Γ Ω) :
     ExecutionState D Δ Γ' Ω' := by
-  /- The current report's WeakSharedLoan.source_subtype has reflexive context
-     inclusion and valid output lifetimes, but output_not_weak refutes its
-     SB-to-SL output link. This is only an auxiliary state failure. -/
-  sorry
+  have hboundary : Ω'.WeakWellFormed D Δ Γ' ∧ Env.AllValidLifetimes Γ' Ω' :=
+    ⟨(h.weak_preservation hs.1).mono hle, hlive⟩
+  exact ⟨hboundary.1, h.closedCycles hs.2⟩
 
 theorem EnvSubtype.loop_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γ' : BC.LftCtx} {Ω Ω' : Env} {Ω_l : LLBC.Env}

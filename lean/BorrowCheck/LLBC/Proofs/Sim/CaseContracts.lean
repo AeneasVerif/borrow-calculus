@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBC.Proofs.Sim.ExecutionState
 public import BorrowCheck.LLBC.Proofs.Sim.Blocks
+public import BorrowCheck.LLBC.Proofs.Sim.CodeErasure
 
 @[expose] public section
 
@@ -22,6 +23,34 @@ def BlockSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
   ExecutionState D Δ Γ Ω → ∀ Ω_l, EnvToLLBC D Δ Ω Ω_l →
     ∃ o_l, LLBC.EvalBlock D Ω_l n (BC.Block.subst Δ.layoutSubst b) o_l ∧
       OutcomeToLLBC D Δ o o_l ∧ o.ExecutionState D Δ
+
+def StatementCodeSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Ω : Env) (n : Nat) (s : BC.Statement) (o : Outcome) : Prop :=
+  ∀ s_l, (s.subst Δ.layoutSubst).subst Program.eraseLifetimes =
+    s_l.subst Program.eraseLifetimes →
+    ExecutionState D Δ Γ Ω → ∀ Ω_l, EnvToLLBC D Δ Ω Ω_l →
+      ∃ o_l, LLBC.EvalStmt D Ω_l n s_l o_l ∧
+        OutcomeToLLBC D Δ o o_l ∧ o.ExecutionState D Δ
+
+def BlockCodeSimulation (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+    (Ω : Env) (n : Nat) (b : BC.Block) (o : Outcome) : Prop :=
+  ∀ b_l, BC.Block.subst Program.eraseLifetimes (BC.Block.subst Δ.layoutSubst b) =
+    BC.Block.subst Program.eraseLifetimes b_l →
+    ExecutionState D Δ Γ Ω → ∀ Ω_l, EnvToLLBC D Δ Ω Ω_l →
+      ∃ o_l, LLBC.EvalBlock D Ω_l n b_l o_l ∧
+        OutcomeToLLBC D Δ o o_l ∧ o.ExecutionState D Δ
+
+theorem StatementCodeSimulation.fixed
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {n : Nat} {s : BC.Statement} {o : Outcome} (h : StatementCodeSimulation D Δ Γ Ω n s o) :
+    StatementSimulation D Δ Γ Ω n s o :=
+  h (s.subst Δ.layoutSubst) rfl
+
+theorem BlockCodeSimulation.fixed
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {n : Nat} {b : BC.Block} {o : Outcome} (h : BlockCodeSimulation D Δ Γ Ω n b o) :
+    BlockSimulation D Δ Γ Ω n b o :=
+  h (BC.Block.subst Δ.layoutSubst b) rfl
 
 theorem OutcomeToLLBC.state_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
     {r : BC.Result} {Γ : BC.LftCtx} {Ω : Env} {o_l : LLBC.Outcome}

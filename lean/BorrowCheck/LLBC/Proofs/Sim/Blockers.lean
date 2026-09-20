@@ -28,23 +28,20 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       have hc := hview.toBC_compat_weak hs.1.declsWf hva
       have hτ := (BC.Compat.wellFormed_iff hs.1.declsWf hc).mp hva.toBC
       have hs' := FreshShared.weak_insert hs.1 hp.read_at_output hw hfresh
-      exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩ hw.readback (.base rfl rfl)
-        hc
+      exact hs'.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
   | shrBorrowBorrow hrv hp hr hβ hα hproj hview hvalid hv =>
       subst hv
       have hva := hs.1.read (hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl))))
       have hc := hview.toBC_compat_weak hs.1.declsWf hva
       have hτ := (BC.Compat.wellFormed_iff hs.1.declsWf hc).mp hva.toBC
-      exact hs.1.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩ hr hproj.deref_to_immut
-        hc
+      exact hs.1.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
   | shrBorrowLoan hrv hp hβ hα hproj hview hvalid hv =>
       subst hv
       have hr := hp.read_at_output
       have hva := hs.1.read (hproj.read_at_output (hr.append (.shrLoan rfl rfl (.base rfl rfl))))
       have hc := hview.toBC_compat_weak hs.1.declsWf hva
       have hτ := (BC.Compat.wellFormed_iff hs.1.declsWf hc).mp hva.toBC
-      exact hs.1.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩ hr hproj.deref_to_immut
-        hc
+      exact hs.1.cons_shrBorrow ⟨.refl rfl, hτ, hτ⟩
   | boolNeg hrv hop hv =>
       subst hv
       exact (WeakOperands.cons_lit ((hop.weak_preserves hs).2 _ rfl) _).1

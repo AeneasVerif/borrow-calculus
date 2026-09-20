@@ -114,7 +114,7 @@ private theorem Env.cyclicPair_no_deref_read
   exact absurd (Read.cyclicMutBorrow_child hinner).1 (by simp)
 
 /-- On paths that carry a read in `Ω₁`, `Env.CycledPath` is functional. -/
-private theorem Env.CycledPath.target_eq
+theorem Env.CycledPath.target_eq
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
     {π₀ π π' : Path} {r r' : Value}
     (hread : EnvRead Ω₁ π r) (hread' : EnvRead Ω₁ π' r')
@@ -199,7 +199,7 @@ private theorem Env.cyclicPair_read_cases
 
 /-- A mutable loan of `Ω₁` is a mutable loan of `Ω`, unchanged, at a
     `Env.CycledPath`-related path. -/
-private theorem Env.cyclicPair_mutLoanOrigin
+theorem Env.cyclicPair_mutLoanOrigin
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
@@ -236,7 +236,7 @@ private theorem Env.cyclicPair_shrBorrowOrigin
 
 /-- A cyclic mutable loan of `Ω₁` is either the freshly created one, at
     `π_b ++ (.cycle :: P_l)`, or a cyclic mutable loan of `Ω`. -/
-private theorem Env.cyclicPair_cyclicMutLoanOrigin
+theorem Env.cyclicPair_cyclicMutLoanOrigin
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
@@ -259,7 +259,7 @@ private theorem Env.cyclicPair_cyclicMutLoanOrigin
 /-- A mutable borrow of `Ω₁` comes from a mutable borrow of `Ω` with the same
     identifier, lifetimes and promise type; only the borrowed value may have
     changed, since the write may have landed strictly inside it. -/
-private theorem Env.cyclicPair_mutBorrowOrigin
+theorem Env.cyclicPair_mutBorrowOrigin
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
@@ -280,7 +280,7 @@ private theorem Env.cyclicPair_mutBorrowOrigin
 
 /-- A shared loan of `Ω₁` comes from a shared loan of `Ω` with the same
     identifier and lifetime. -/
-private theorem Env.cyclicPair_shrLoanOrigin
+theorem Env.cyclicPair_shrLoanOrigin
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
@@ -302,7 +302,7 @@ private theorem Env.cyclicPair_shrLoanOrigin
 /-- A cyclic mutable borrow of `Ω₁` is either the freshly created one, at
     `π_b`, or comes from a cyclic mutable borrow of `Ω` with the same
     identifier and stored types. -/
-private theorem Env.cyclicPair_cyclicMutBorrowOrigin
+theorem Env.cyclicPair_cyclicMutBorrowOrigin
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
@@ -417,7 +417,7 @@ private theorem EnvRead.cyclicMutLoan_prefix_eq_cyc
 
 /-- A mutable loan of `Ω` other than the one being converted survives into
     `Ω₁`, unchanged. -/
-private theorem Env.cyclicPair_mutLoanTarget
+theorem Env.cyclicPair_mutLoanTarget
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hreadInner : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
@@ -449,7 +449,7 @@ private theorem Env.cyclicPair_mutLoanTarget
         .same rfl⟩
 
 /-- A cyclic mutable loan of `Ω` survives into `Ω₁`, unchanged. -/
-private theorem Env.cyclicPair_cyclicMutLoanTarget
+theorem Env.cyclicPair_cyclicMutLoanTarget
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hreadInner : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
@@ -482,7 +482,7 @@ private theorem Env.cyclicPair_cyclicMutLoanTarget
 
 /-- A mutable borrow of `Ω` other than the one being ended survives into `Ω₁`
     with its identifier, lifetimes and promise type fixed. -/
-private theorem Env.cyclicPair_mutBorrowTarget
+theorem Env.cyclicPair_mutBorrowTarget
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hreadInner : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
@@ -579,7 +579,7 @@ private theorem Env.cyclicPair_cyclicMutBorrowTarget
 
 /-- The ended mutable borrow is gone from `Ω₁`, so no mutable borrow of `Ω₁`
     pulls back to `π_b`. -/
-private theorem Env.cyclicPair_origin_ne_borrow
+theorem Env.cyclicPair_origin_ne_borrow
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
     {π π₀ : Path} {ℓ' : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
     {σ_p : BC.Value} {w : Value}
@@ -596,7 +596,7 @@ private theorem Env.cyclicPair_origin_ne_borrow
 
 /-- The converted mutable loan is gone from `Ω₁`, so no mutable loan of `Ω₁`
     pulls back to `π_b ++ (.deref :: P_l)`. -/
-private theorem Env.cyclicPair_origin_ne_loan
+theorem Env.cyclicPair_origin_ne_loan
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
     {π π₀ : Path} {vis' : Bool} {ℓ' : LoanId} {β₀ β : Lifetime}
@@ -687,8 +687,10 @@ private theorem Env.cyclicPair_mbToMl
     loan pulls back to the mutable loan it replaced — so `Ω`'s own UNICITY
     identifies the two sources, and `Env.CycledPath.target_eq` identifies the
     two targets. -/
-private theorem Env.cyclicPair_loanUnique
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+theorem Env.cyclicPair_loanUnique
+    (hunique : ∀ {π π' : Path} {k : LoanId} {u u' : Value},
+      EnvRead Ω π u → EnvRead Ω π' u' →
+      u.loanId = some k → u'.loanId = some k → π' = π)
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hloan : EnvRead Ω (π_b ++ (PathElem.deref :: P_l))
       (.mutLoan vis ℓ α₀ α_l τ_f τs))
@@ -723,13 +725,15 @@ private theorem Env.cyclicPair_loanUnique
   intro π π' ℓ' u u' hread hread' hid hid'
   obtain ⟨π₀, u₀, hsource, hid₀, hrel⟩ := pullback hread hid
   obtain ⟨π₀', u₀', hsource', hid₀', hrel'⟩ := pullback hread' hid'
-  have hpath : π₀' = π₀ := hwf.loanUnique hsource hsource' hid₀ hid₀'
+  have hpath : π₀' = π₀ := hunique hsource hsource' hid₀ hid₀'
   subst hpath
   exact Env.CycledPath.target_eq hwrite hread hread' hrel hrel'
 
 /-- `Env.WellFormed.borrowUnique` for `Ω₁`. -/
-private theorem Env.cyclicPair_borrowUnique
-    (hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω allowDead)
+theorem Env.cyclicPair_borrowUnique
+    (hunique : ∀ {π π' : Path} {k : LoanId} {u u' : Value},
+      EnvRead Ω π u → EnvRead Ω π' u' →
+      u.mutBorrowId = some k → u'.mutBorrowId = some k → π' = π)
     (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
     (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
     (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁) :
@@ -757,7 +761,7 @@ private theorem Env.cyclicPair_borrowUnique
   intro π π' ℓ' u u' hread hread' hid hid'
   obtain ⟨π₀, u₀, hsource, hid₀, hrel⟩ := pullback hread hid
   obtain ⟨π₀', u₀', hsource', hid₀', hrel'⟩ := pullback hread' hid'
-  have hpath : π₀' = π₀ := hwf.borrowUnique hsource hsource' hid₀ hid₀'
+  have hpath : π₀' = π₀ := hunique hsource hsource' hid₀ hid₀'
   subst hpath
   exact Env.CycledPath.target_eq hwrite hread hread' hrel hrel'
 
@@ -1307,7 +1311,7 @@ private theorem Env.cyclicPair_cmbToCml
       Env.cyclicPair_cyclicMutBorrowTarget hD hwf.bindingsWf hborrow
         hreadInner hwriteInner hwrite hdataInner hdataOuter hsource hne_b
     have hpath : π' = π :=
-      Env.cyclicPair_borrowUnique hwf hborrow hwriteInner hwrite
+      Env.cyclicPair_borrowUnique hwf.borrowUnique hborrow hwriteInner hwrite
         hread hcmb' rfl rfl
     subst hpath
     have hvalue := EnvRead.det hread hcmb'
@@ -1404,11 +1408,61 @@ theorem Env.cyclicPairCreated
       Env.cyclicPair_cmbToCml hwf.declsWf hwf hborrow
         hreadInner hwriteInner hwrite hfuture hdataInner hdataOuter
     loanUnique :=
-      Env.cyclicPair_loanUnique hwf hborrow hloan hwriteInner hwrite
+      Env.cyclicPair_loanUnique hwf.loanUnique hborrow hloan hwriteInner hwrite
     borrowUnique :=
-      Env.cyclicPair_borrowUnique hwf hborrow hwriteInner hwrite
+      Env.cyclicPair_borrowUnique hwf.borrowUnique hborrow hwriteInner hwrite
     sbToSl := htransform.sbToSl hwf hlive
   }, hnosb₁⟩
+
+theorem EnvWrite.cyclicBorrow_target_geometry
+    {Ω Ω' : Env} {p q : Path} {new : Value}
+    {k : LoanId} {β : Option Lifetime} {tp tc : BC.Value} {vc : Value}
+    (hw : EnvWrite Ω p new Ω') (hr : EnvRead Ω q (.cyclicMutBorrow k β tp tc vc))
+    (hn : ¬ Path.IsPrefix p q) :
+    ∃ vc', EnvRead Ω' q (.cyclicMutBorrow k β tp tc vc') := by
+  by_cases hp : Path.IsPrefix q p
+  · obtain ⟨S, hS⟩ := PathElems.isPrefix_exists_append hp.2
+    have he : p = q ++ S := congrArg₂ Path.mk hp.1.symm hS
+    have hw' : EnvWrite Ω (q ++ S) new Ω' := he ▸ hw
+    obtain ⟨mid, out, hmid, hinner, houter⟩ := hw'.split
+    have hm := hmid.det hr
+    subst mid
+    have hnon : S ≠ [] := by
+      intro hnil
+      subst S
+      apply hn
+      rw [he]
+      exact ⟨rfl, by simp⟩
+    obtain ⟨R, vc', hpath, hout, hwrite⟩ := hinner.cyclicMutBorrow_target hnon
+    subst out
+    exact ⟨vc', houter.read_written⟩
+  · exact ⟨vc, (EnvWrite.read_disjoint hw ⟨hn, hp⟩).mpr hr⟩
+
+theorem Env.cyclicPair_cyclicBorrowTarget_geometry
+    (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v))
+    (hreadInner : Read v P_l (.mutLoan vis ℓ α₀ α_l τ_f τs))
+    (hwriteInner : Write v P_l (.cyclicMutLoan vis ℓ α'_l τ_f τs) v'_c)
+    (hwrite : EnvWrite Ω π_b (.cyclicMutBorrow ℓ none τ_p τ_c v'_c) Ω₁)
+    {π : Path} {ℓ' : LoanId} {β : Option Lifetime} {σ_p σ_c : BC.Value} {w_c : Value}
+    (hread : EnvRead Ω π (.cyclicMutBorrow ℓ' β σ_p σ_c w_c))
+    (hne : π ≠ π_b) :
+    ∃ π' w, EnvRead Ω₁ π' (.cyclicMutBorrow ℓ' β σ_p σ_c w) ∧
+      Env.CycledPath π_b π π' := by
+  by_cases hp : Path.IsPrefix π_b π
+  · obtain ⟨Q, hπ, hreadQ⟩ := hborrow.mutBorrow_prefix_inner hread hp hne
+    have hQ : Q ≠ P_l := by
+      intro he
+      subst Q
+      have hv := hreadQ.det hreadInner
+      cases hv
+    rcases Env.cyclicPair_inside_target hreadInner hwriteInner hwrite hreadQ hQ with
+      hr | ⟨out, S, hout, hS, hreadS, hwriteS⟩
+    · exact ⟨_, w_c, hr, .cycled hπ rfl⟩
+    · obtain ⟨R, w, hpath, he, hw⟩ := hwriteS.cyclicMutBorrow_target hS
+      subst out
+      exact ⟨_, w, hout, .cycled hπ rfl⟩
+  · obtain ⟨w, hw⟩ := hwrite.cyclicBorrow_target_geometry hread hp
+    exact ⟨π, w, hw, .same rfl⟩
 
 end CyclicPair
 

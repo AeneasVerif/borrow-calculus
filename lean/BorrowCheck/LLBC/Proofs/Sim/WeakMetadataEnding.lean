@@ -1,0 +1,438 @@
+module
+
+public import BorrowCheck.LLBC.Proofs.Sim.WeakInitialRefinement
+public import BorrowCheck.LLBC.Proofs.Sim.EndLifetimes
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+theorem Value.EndLifetimes.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : Value.EndLifetimes D Γ v w) (hD : D.WellFormed)
+    (hw : v.WeakWellFormed D Δ) (hn : v.noLifetimeFor Γ) :
+    BC.Compat D v.toBC w.toBC :=
+  ((h.toBC hn).wellFormed_compat hD).2 hw.toBC
+
+theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : Value.EndLifetimes D Γ v w) (hD : D.WellFormed)
+    (hw : v.WeakWellFormed D Δ) (hn : v.noLifetimeFor Γ) :
+    w.WeakWellFormed D Δ := by
+  revert hw hn
+  induction h with
+  | lit hv hw =>
+      intro hweak hno
+      subst hv; subst hw
+      trivial
+  | var hv hw he ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      obtain ⟨τ, hl, ht, hc, hv⟩ := hweak
+      exact ⟨τ, hl, ht, (he.weak_compat hD hv hno).symm.trans hc, ih hv hno⟩
+  | @tuple v w vs ws hv hw hlen hes ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      apply Values.WeakWellFormed.of_mem
+      intro u hu
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+      have hiv : i < vs.length := by omega
+      exact ih i hiv (hweak.get (List.getElem?_eq_getElem hiv))
+        (hno _ (List.getElem_mem hiv))
+  | @mutLoan v w vis ℓ α₀ α tf tf' ts ts' hv hw hf hlen hts =>
+      intro hweak hno
+      subst hv; subst hw
+      have htf := hf.wellFormed_compat (Δ := Δ.toBC) hD
+      refine ⟨htf.1.mp hweak.1, ?_⟩
+      intro t ht
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
+      have hi₀ : i < ts.length := by omega
+      obtain ⟨hti, hci⟩ := hweak.2 _ (List.getElem_mem hi₀)
+      have hei := (hts i hi₀).wellFormed_compat (Δ := Δ.toBC) hD
+      exact ⟨hei.1.mp hti, (htf.2 hweak.1).symm.trans (hci.trans (hei.2 hti))⟩
+  | mutBorrow hv hw hp he ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      have htp := hp.wellFormed_compat (Δ := Δ.toBC) hD
+      exact ⟨(he.weak_compat hD hweak.2.1 hno.2.2).symm.trans
+          (hweak.1.trans (htp.2 hweak.2.2)),
+        ih hweak.2.1 hno.2.2, htp.1.mp hweak.2.2⟩
+  | deadMutBorrowNone hv hw hp hc =>
+      intro hweak hno
+      subst hv; subst hw
+      have hp' := hp.wellFormed_compat (Δ := Δ.toBC) hD
+      have hc' := hc.wellFormed_compat (Δ := Δ.toBC) hD
+      exact ⟨(hp'.2 hweak.2.1).symm.trans (hweak.1.trans (hc'.2 hweak.2.2)),
+        hp'.1.mp hweak.2.1, hc'.1.mp hweak.2.2⟩
+  | deadMutBorrowSome hv hw hp hc he ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      have hp' := hp.wellFormed_compat (Δ := Δ.toBC) hD
+      have hc' := hc.wellFormed_compat (Δ := Δ.toBC) hD
+      have hpromise := hp'.2 hweak.2.2.2.1
+      have hcurrent := hc'.2 hweak.2.2.2.2
+      exact ⟨hpromise.symm.trans (hweak.1.trans hcurrent),
+        (he.weak_compat hD hweak.2.2.1 hno.2).symm.trans
+          (hweak.2.1.trans (.mutBorrow rfl rfl hpromise hcurrent)),
+        ih hweak.2.2.1 hno.2, hp'.1.mp hweak.2.2.2.1, hc'.1.mp hweak.2.2.2.2⟩
+  | @cyclicMutLoan v w vis ℓ α tf tf' ts ts' hv hw hf hlen hts =>
+      intro hweak hno
+      subst hv; subst hw
+      have htf := hf.wellFormed_compat (Δ := Δ.toBC) hD
+      refine ⟨htf.1.mp hweak.1, ?_⟩
+      intro t ht
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
+      have hi₀ : i < ts.length := by omega
+      obtain ⟨hti, hci⟩ := hweak.2 _ (List.getElem_mem hi₀)
+      have hei := (hts i hi₀).wellFormed_compat (Δ := Δ.toBC) hD
+      exact ⟨hei.1.mp hti, (htf.2 hweak.1).symm.trans (hci.trans (hei.2 hti))⟩
+  | cyclicMutBorrow hv hw hp hc he ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      have hp' := hp.wellFormed_compat (Δ := Δ.toBC) hD
+      have hc' := hc.wellFormed_compat (Δ := Δ.toBC) hD
+      have hpromise := hp'.2 hweak.2.2.2.1
+      have hcurrent := hc'.2 hweak.2.2.2.2
+      exact ⟨hpromise.symm.trans (hweak.1.trans hcurrent),
+        (he.weak_compat hD hweak.2.2.1 hno.2).symm.trans (hweak.2.1.trans hcurrent),
+        ih hweak.2.2.1 hno.2, hp'.1.mp hweak.2.2.2.1, hc'.1.mp hweak.2.2.2.2⟩
+  | @virtualMutLoan v w vi wi α₀ α tf tf' ts ts' hv hw he hf hlen hts ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      have htf := hf.wellFormed_compat (Δ := Δ.toBC) hD
+      refine ⟨ih hweak.1 hno.2.2,
+        (he.weak_compat hD hweak.1 hno.2.2).symm.trans
+          (hweak.2.1.trans (htf.2 hweak.2.2.1)), htf.1.mp hweak.2.2.1, ?_⟩
+      intro t ht
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
+      have hi₀ : i < ts.length := by omega
+      obtain ⟨hti, hci⟩ := hweak.2.2.2 _ (List.getElem_mem hi₀)
+      have hei := (hts i hi₀).wellFormed_compat (Δ := Δ.toBC) hD
+      exact ⟨hei.1.mp hti, (htf.2 hweak.2.2.1).symm.trans (hci.trans (hei.2 hti))⟩
+  | fakeMutLoan hv hw he ih | shrLoan hv hw he ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      exact ih hweak hno.2
+  | shrBorrow hv hw h₀ he =>
+      intro hweak hno
+      subst hv; subst hw
+      have hi := h₀.wellFormed_compat (Δ := Δ.toBC) hD
+      have hc := he.wellFormed_compat (Δ := Δ.toBC) hD
+      exact ⟨(hi.2 hweak.2.1).symm.trans (hweak.1.trans (hc.2 hweak.2.2)),
+        hi.1.mp hweak.2.1, hc.1.mp hweak.2.2⟩
+  | deadShrBorrowNone hv hw he =>
+      intro hweak hno
+      subst hv; subst hw
+      exact (he.wellFormed_compat hD).1.mp hweak
+  | deadShrBorrowSome hv hw hc he ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      have ht := hc.wellFormed_compat (Δ := Δ.toBC) hD
+      exact ⟨(he.weak_compat hD hweak.2.1 hno.2).symm.trans
+          (hweak.1.trans (.shrBorrow rfl rfl (ht.2 hweak.2.2))),
+        ih hweak.2.1 hno.2, ht.1.mp hweak.2.2⟩
+  | box hv hw he ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      exact ih hweak hno
+  | @adt v w T n cons αs ts ts' vs vs' hv hw hlenτ het hlenv hev ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      have hwhole : Value.EndLifetimes D Γ (.adt T n cons αs ts vs)
+          (.adt T n cons (BC.endLftArgs Γ αs) ts' vs') :=
+        .adt rfl rfl hlenτ het hlenv hev
+      have hc := hwhole.ctorWf hD hweak.ctorWf
+        (by simpa only [Value.noLifetimeFor] using hno) rfl
+      obtain ⟨hheader, ⟨Td, hd, hnTag, hlen, hfields⟩, hfieldsWF⟩ :=
+        BC.Value.WellFormed.cons_iff.mp hc
+      obtain ⟨⟨Td', hd', hα, ht⟩, hargs⟩ := BC.Value.WellFormed.adt_iff.mp hheader
+      cases hd.unique hd'
+      refine ⟨⟨Td, hd, hα.symm, ht.symm, hnTag, ?_⟩, ?_, hheader⟩
+      · intro fields he
+        subst fields
+        refine ⟨by simpa only [List.length_map] using hlen.symm, ?_⟩
+        intro i hi hif
+        have hfi := (hfields i hif (by simpa using hi)).symm
+        rw [List.getElem_map] at hfi
+        exact hfi
+      · apply Values.WeakWellFormed.of_mem
+        intro u hu
+        obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
+        have hi₀ : i < vs.length := by omega
+        exact ih i hi₀ (hweak.2.1.get (List.getElem?_eq_getElem hi₀))
+          (hno _ (List.getElem_mem hi₀))
+  | botNone hv hw hc =>
+      intro hweak hno
+      subst hv; subst hw
+      exact (BC.Compat.wellFormed_iff hD hc).mp hweak
+  | botSome hv hw he hc ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      exact ⟨(he.weak_compat hD hweak.2.1 hno).symm.trans (hweak.1.trans hc),
+        ih hweak.2.1 hno, (BC.Compat.wellFormed_iff hD hc).mp hweak.2.2⟩
+
+theorem Value.EndLifetimes.childAt {D : BC.DeclCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : Value.EndLifetimes D Γ v w) (e : PathElem) :
+    Option.Rel (Value.EndLifetimes D Γ) (v.childAt e) (w.childAt e) := by
+  cases h with
+  | lit hv hw | mutLoan hv hw | cyclicMutLoan hv hw | shrBorrow hv hw
+  | deadMutBorrowNone hv hw | deadShrBorrowNone hv hw | botNone hv hw =>
+      subst hv; subst hw
+      simp [Value.childAt]
+  | var hv hw he =>
+      subst hv; subst hw
+      cases e with
+      | var => exact .some he
+      | deref | loan | bot | cycle | field i => simp [Value.childAt]
+  | mutBorrow hv hw hp he | box hv hw he =>
+      subst hv; subst hw
+      cases e with
+      | deref => exact .some he
+      | var | loan | bot | cycle | field i => simp [Value.childAt]
+  | cyclicMutBorrow hv hw hp hc he =>
+      subst hv; subst hw
+      cases e with
+      | cycle => exact .some he
+      | var | deref | loan | bot | field i => simp [Value.childAt]
+  | deadMutBorrowSome hv hw hp hc he | deadShrBorrowSome hv hw hc he
+  | botSome hv hw he hc =>
+      subst hv; subst hw
+      cases e with
+      | bot => exact .some he
+      | var | deref | loan | cycle | field i => simp [Value.childAt]
+  | virtualMutLoan hv hw he | fakeMutLoan hv hw he | shrLoan hv hw he =>
+      subst hv; subst hw
+      cases e with
+      | loan => exact .some he
+      | var | deref | bot | cycle | field i => simp [Value.childAt]
+  | @tuple v w vs ws hv hw hlen hes =>
+      subst hv; subst hw
+      cases e with
+      | field i =>
+          by_cases hi : i < vs.length
+          · have hi' : i < ws.length := by omega
+            simpa only [Value.childAt, List.getElem?_eq_getElem hi,
+              List.getElem?_eq_getElem hi'] using Option.Rel.some (hes i hi)
+          · have hi' : ¬ i < ws.length := by omega
+            simp [Value.childAt, List.getElem?_eq_none (by omega : vs.length ≤ i),
+              List.getElem?_eq_none (by omega : ws.length ≤ i)]
+      | var | deref | loan | bot | cycle => simp [Value.childAt]
+  | @adt v w T n cons αs ts ts' vs ws hv hw hlenτ het hlen hes =>
+      subst hv; subst hw
+      cases e with
+      | field i =>
+          by_cases hi : i < vs.length
+          · have hi' : i < ws.length := by omega
+            simpa only [Value.childAt, List.getElem?_eq_getElem hi,
+              List.getElem?_eq_getElem hi'] using Option.Rel.some (hes i hi)
+          · have hi' : ¬ i < ws.length := by omega
+            simp [Value.childAt, List.getElem?_eq_none (by omega : vs.length ≤ i),
+              List.getElem?_eq_none (by omega : ws.length ≤ i)]
+      | var | deref | loan | bot | cycle => simp [Value.childAt]
+
+theorem Value.EndLifetimes.read {D : BC.DeclCtx} {Γ : BC.LftCtx}
+    {v w u : Value} {P : PathElems} (h : Value.EndLifetimes D Γ v w) (hr : Read v P u) :
+    ∃ u', Read w P u' ∧ Value.EndLifetimes D Γ u u' := by
+  induction P generalizing v w with
+  | nil =>
+      have he := hr.det (.base rfl rfl)
+      subst u
+      exact ⟨w, .base rfl rfl, h⟩
+  | cons e P ih =>
+      obtain ⟨v₁, hv, hr⟩ := Read.cons_iff.mp hr
+      have hc := h.childAt e
+      rw [hv] at hc
+      cases hw : w.childAt e with
+      | none =>
+          rw [hw] at hc
+          cases hc
+      | some w₁ =>
+          rw [hw] at hc
+          cases hc with
+          | some hs =>
+              obtain ⟨u', hr', hs'⟩ := ih hs hr
+              exact ⟨u', Read.cons_iff.mpr ⟨w₁, hw, hr'⟩, hs'⟩
+
+theorem Value.EndLifetimes.ids {D : BC.DeclCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : Value.EndLifetimes D Γ v w) :
+    v.loanId = w.loanId ∧ v.mutBorrowId = w.mutBorrowId := by
+  cases h with
+  | lit hv hw | var hv hw | tuple hv hw | mutLoan hv hw | mutBorrow hv hw
+  | deadMutBorrowNone hv hw | deadMutBorrowSome hv hw | cyclicMutLoan hv hw
+  | cyclicMutBorrow hv hw | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw
+  | shrBorrow hv hw | deadShrBorrowNone hv hw | deadShrBorrowSome hv hw
+  | box hv hw | adt hv hw | botNone hv hw | botSome hv hw =>
+      subst hv; subst hw
+      exact ⟨rfl, rfl⟩
+
+theorem Value.EndLifetimes.mutable_heads {D : BC.DeclCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : Value.EndLifetimes D Γ v w) :
+    match v with
+    | .mutLoan vis ℓ α₀ α tf _ =>
+        ∃ tf' ts', w = .mutLoan vis ℓ α₀ α tf' ts' ∧ BC.Value.EndLifetimes D Γ tf tf'
+    | .mutBorrow ℓ α₀ α tp vc =>
+        ∃ tp' vc', w = .mutBorrow ℓ α₀ α tp' vc' ∧
+          BC.Value.EndLifetimes D Γ tp tp' ∧ Value.EndLifetimes D Γ vc vc'
+    | .cyclicMutLoan vis ℓ α tf _ =>
+        ∃ tf' ts', w = .cyclicMutLoan vis ℓ α tf' ts' ∧ BC.Value.EndLifetimes D Γ tf tf'
+    | .cyclicMutBorrow ℓ α _ _ vc =>
+        ∃ tp' tc' vc', w = .cyclicMutBorrow ℓ α tp' tc' vc' ∧ Value.EndLifetimes D Γ vc vc'
+    | _ => True := by
+  cases h with
+  | mutLoan hv hw hf hlen hts => subst hv; exact ⟨_, _, hw, hf⟩
+  | mutBorrow hv hw hp he => subst hv; exact ⟨_, _, hw, hp, he⟩
+  | cyclicMutLoan hv hw hf hlen hts => subst hv; exact ⟨_, _, hw, hf⟩
+  | cyclicMutBorrow hv hw hp hc he => subst hv; exact ⟨_, _, _, hw, he⟩
+  | lit hv hw | var hv hw | tuple hv hw | deadMutBorrowNone hv hw | deadMutBorrowSome hv hw
+  | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw | shrBorrow hv hw
+  | deadShrBorrowNone hv hw | deadShrBorrowSome hv hw | box hv hw | adt hv hw
+  | botNone hv hw | botSome hv hw => subst hv; trivial
+
+theorem Value.EndLifetimes.mutable_heads_back {D : BC.DeclCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : Value.EndLifetimes D Γ v w) :
+    match w with
+    | .mutLoan vis ℓ α₀ α tf _ =>
+        ∃ tf₀ ts₀, v = .mutLoan vis ℓ α₀ α tf₀ ts₀ ∧ BC.Value.EndLifetimes D Γ tf₀ tf
+    | .mutBorrow ℓ α₀ α tp vc =>
+        ∃ tp₀ vc₀, v = .mutBorrow ℓ α₀ α tp₀ vc₀ ∧
+          BC.Value.EndLifetimes D Γ tp₀ tp ∧ Value.EndLifetimes D Γ vc₀ vc
+    | .cyclicMutLoan vis ℓ α tf _ =>
+        ∃ tf₀ ts₀, v = .cyclicMutLoan vis ℓ α tf₀ ts₀ ∧ BC.Value.EndLifetimes D Γ tf₀ tf
+    | .cyclicMutBorrow ℓ α _ _ vc =>
+        ∃ tp₀ tc₀ vc₀, v = .cyclicMutBorrow ℓ α tp₀ tc₀ vc₀ ∧ Value.EndLifetimes D Γ vc₀ vc
+    | _ => True := by
+  cases h with
+  | mutLoan hv hw hf hlen hts => subst hw; exact ⟨_, _, hv, hf⟩
+  | mutBorrow hv hw hp he => subst hw; exact ⟨_, _, hv, hp, he⟩
+  | cyclicMutLoan hv hw hf hlen hts => subst hw; exact ⟨_, _, hv, hf⟩
+  | cyclicMutBorrow hv hw hp hc he => subst hw; exact ⟨_, _, _, hv, he⟩
+  | lit hv hw | var hv hw | tuple hv hw | deadMutBorrowNone hv hw | deadMutBorrowSome hv hw
+  | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw | shrBorrow hv hw
+  | deadShrBorrowNone hv hw | deadShrBorrowSome hv hw | box hv hw | adt hv hw
+  | botNone hv hw | botSome hv hw => subst hw; trivial
+
+theorem Env.EndLifetimes.lookup {D : BC.DeclCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : Env.EndLifetimes D Γ Ω Ω') (i : Nat) :
+    Option.Rel (Value.EndLifetimes D Γ) (Ω.lookup i) (Ω'.lookup i) := by
+  have hlen := h.2.length_eq
+  by_cases hi : i < Ω.bindings.length
+  · have hi' : i < Ω'.bindings.length := by omega
+    simp only [Env.lookup, List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hi',
+      Option.map_some]
+    exact .some (h.2.get hi hi').2
+  · have hi' : ¬ i < Ω'.bindings.length := by omega
+    simp [Env.lookup, List.getElem?_eq_none (by omega : Ω.bindings.length ≤ i),
+      List.getElem?_eq_none (by omega : Ω'.bindings.length ≤ i)]
+
+theorem Env.EndLifetimes.read {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.EndLifetimes D Γ Ω Ω') {π : Path} {v : Value} (hr : EnvRead Ω π v) :
+    ∃ w, EnvRead Ω' π w ∧ Value.EndLifetimes D Γ v w := by
+  cases hr with
+  | base hl hr =>
+      have hrel := h.lookup π.pos
+      rw [hl] at hrel
+      cases ht : Ω'.lookup π.pos with
+      | none => rw [ht] at hrel; cases hrel
+      | some w =>
+          rw [ht] at hrel
+          cases hrel with
+          | some he =>
+              obtain ⟨u, hu, he'⟩ := he.read hr
+              exact ⟨u, .base ht hu, he'⟩
+
+theorem Env.EndLifetimes.read_inv {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.EndLifetimes D Γ Ω Ω') {π : Path} {w : Value} (hr : EnvRead Ω' π w) :
+    ∃ v, EnvRead Ω π v ∧ Value.EndLifetimes D Γ v w := by
+  cases hr with
+  | base hl hr =>
+      have hrel := h.lookup π.pos
+      rw [hl] at hrel
+      cases ht : Ω.lookup π.pos with
+      | none => rw [ht] at hrel; cases hrel
+      | some v =>
+          rw [ht] at hrel
+          cases hrel with
+          | some he =>
+              obtain ⟨u, hu, he'⟩ := he.read_inv hr
+              exact ⟨u, .base ht hu, he'⟩
+
+theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ Ξ : BC.LftCtx} {Ω Ω' : Env} (h : Env.EndLifetimes D Γ Ω Ω')
+    (hs : Ω.WeakWellFormed D Δ Ξ) (hn : Ω.noLifetimeFor Γ) :
+    Ω'.WeakWellFormed D Δ Ξ := by
+  refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro p hp
+    obtain ⟨i, hi, he⟩ := List.getElem_of_mem hp
+    have hl : Ω'.lookup i = some p.2 := by
+      simp only [Env.lookup, List.getElem?_eq_getElem hi, he, Option.map_some]
+    obtain ⟨v, hv, hval⟩ := h.read_inv (EnvRead.base (π := ⟨i, []⟩) hl (.base rfl rfl))
+    exact hval.weak_value hs.declsWf (hs.read hv) (hn.read hv)
+  · intro π π' ℓ v v' hr hr' hid hid'
+    obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
+    obtain ⟨v₁, h₁, he₁⟩ := h.read_inv hr'
+    exact hs.loanUnique h₀ h₁ (he₀.ids.1.trans hid) (he₁.ids.1.trans hid')
+  · intro π π' ℓ v v' hr hr' hid hid'
+    obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
+    obtain ⟨v₁, h₁, he₁⟩ := h.read_inv hr'
+    exact hs.borrowUnique h₀ h₁ (he₀.ids.2.trans hid) (he₁.ids.2.trans hid')
+  · intro π vis ℓ α₀ α tf ts hr
+    obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
+    obtain ⟨tf₀, ts₀, rfl, htf⟩ := he₀.mutable_heads_back
+    obtain ⟨π_b, β₀, β, tp, vc, hb, hc⟩ := hs.mlToMb h₀
+    obtain ⟨vb, hb', heb⟩ := h.read hb
+    obtain ⟨tp', vc', rfl, htp, hvc⟩ := heb.mutable_heads
+    have hcf := (htf.wellFormed_compat hs.declsWf).2 (hs.read h₀).1
+    have hcp := (htp.wellFormed_compat hs.declsWf).2 (hs.read hb).2.2
+    exact ⟨π_b, β₀, β, tp', vc', hb', hcf.symm.trans (hc.trans hcp)⟩
+  · intro π ℓ β₀ β tp vc hr
+    obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
+    obtain ⟨tp₀, vc₀, rfl, htp, hvc⟩ := he₀.mutable_heads_back
+    obtain ⟨π_l, vis, α₀, α, tf, ts, hl, hc⟩ := hs.mbToMl h₀
+    obtain ⟨vl, hl', hel⟩ := h.read hl
+    obtain ⟨tf', ts', rfl, htf⟩ := hel.mutable_heads
+    have hcf := (htf.wellFormed_compat hs.declsWf).2 (hs.read hl).1
+    have hcp := (htp.wellFormed_compat hs.declsWf).2 (hs.read h₀).2.2
+    exact ⟨π_l, vis, α₀, α, tf', ts', hl', hcf.symm.trans (hc.trans hcp)⟩
+  · intro π vis ℓ α tf ts hr
+    obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
+    obtain ⟨tf₀, ts₀, rfl, htf⟩ := he₀.mutable_heads_back
+    obtain ⟨π_b, β, tp, tc, vc, hb, hc⟩ := hs.cmlToCmb h₀
+    obtain ⟨vb, hb', heb⟩ := h.read hb
+    obtain ⟨tp', tc', vc', rfl, hvc⟩ := heb.mutable_heads
+    have hcf := (htf.wellFormed_compat hs.declsWf).2 (hs.read h₀).1
+    have hcc := hvc.weak_compat hs.declsWf (hs.read hb).2.2.1
+      (hn.read (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
+    exact ⟨π_b, β, tp', tc', vc', hb', hcc.symm.trans (hc.trans hcf)⟩
+  · intro π ℓ β tp tc vc hr
+    obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
+    obtain ⟨tp₀, tc₀, vc₀, rfl, hvc⟩ := he₀.mutable_heads_back
+    obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := hs.cmbToCml h₀
+    obtain ⟨vl, hl', hel⟩ := h.read hl
+    obtain ⟨tf', ts', rfl, htf⟩ := hel.mutable_heads
+    have hcf := (htf.wellFormed_compat hs.declsWf).2 (hs.read hl).1
+    have hcc := hvc.weak_compat hs.declsWf (hs.read h₀).2.2.1
+      (hn.read (h₀.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
+    exact ⟨π_l, vis, α, tf', ts', hl', hcc.symm.trans (hc.trans hcf)⟩
+
+theorem Env.EndLifetimes.closedCycles {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.EndLifetimes D Γ Ω Ω') (hc : Ω.ClosedCycles) : Ω'.ClosedCycles := by
+  intro π vis ℓ α tf ts hr
+  obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
+  obtain ⟨tf₀, ts₀, rfl, htf⟩ := he₀.mutable_heads_back
+  obtain ⟨π_b, β, tp, tc, vc, hb, hprefix⟩ := hc h₀
+  obtain ⟨vb, hb', heb⟩ := h.read hb
+  obtain ⟨tp', tc', vc', rfl, hvc⟩ := heb.mutable_heads
+  exact ⟨π_b, β, tp', tc', vc', hb', hprefix⟩
+
+end BorrowCheck.LLBCA
+
+end

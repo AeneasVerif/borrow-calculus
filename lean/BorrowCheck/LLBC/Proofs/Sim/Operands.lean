@@ -362,6 +362,11 @@ def OpTransfer (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω_r : Env) (Ω_l : LLBC.Env)
   ∃ w Ω'_l, LLBC.EvalOp D Ω_l (op.subst Δ.layoutSubst) w Ω'_l ∧
     ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l ∧ EnvEvolution Ω_r Ω_l Ω'_r Ω'_l
 
+def CodeOpTransfer (D : BC.DeclCtx) (Δ : TyVarCtx) (Ω_r : Env) (Ω_l : LLBC.Env)
+    (op_l : BC.Operand) (v : Value) (Ω'_r : Env) : Prop :=
+  ∃ w Ω'_l, LLBC.EvalOp D Ω_l op_l w Ω'_l ∧
+    ToLLBC D Δ v w ∧ EnvToLLBC D Δ Ω'_r Ω'_l ∧ EnvEvolution Ω_r Ω_l Ω'_r Ω'_l
+
 theorem copy_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {p : BC.Place} {π : Path} {v v' : Value}
     (h : OperandPreservation.Context D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
@@ -441,7 +446,7 @@ theorem weak_move_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   intro π_l w hπ hr_l hrel
   exact hm.toLLBC_mutable h hEnv hp hrel
 
-structure Trace (D : BC.DeclCtx) (Δ : TyVarCtx) (ops : List BC.Operand)
+structure Trace (D : BC.DeclCtx) (ops : List BC.Operand)
     (n : Nat) (Ω₀ Ωₙ : LLBC.Env) where
   values : List LLBC.Value
   envs : List LLBC.Env
@@ -452,11 +457,11 @@ structure Trace (D : BC.DeclCtx) (Δ : TyVarCtx) (ops : List BC.Operand)
   last : envs[n] = Ωₙ
   steps : ∀ i (hi : i < n),
     LLBC.EvalOp D (LLBC.Env.consAnonList (values.take i).reverse envs[i])
-      (ops[i].subst Δ.layoutSubst) values[i]
+      ops[i] values[i]
       (LLBC.Env.consAnonList (values.take i).reverse envs[i + 1])
 
-def Trace.empty (D : BC.DeclCtx) (Δ : TyVarCtx) (ops : List BC.Operand) (Ω : LLBC.Env) :
-    Trace D Δ ops 0 Ω Ω where
+def Trace.empty (D : BC.DeclCtx) (ops : List BC.Operand) (Ω : LLBC.Env) :
+    Trace D ops 0 Ω Ω where
   values := []
   envs := [Ω]
   valuesLength := rfl
@@ -466,12 +471,12 @@ def Trace.empty (D : BC.DeclCtx) (Δ : TyVarCtx) (ops : List BC.Operand) (Ω : L
   last := rfl
   steps := by intro i hi; omega
 
-def Trace.snoc {D : BC.DeclCtx} {Δ : TyVarCtx} {ops : List BC.Operand}
+def Trace.snoc {D : BC.DeclCtx} {ops : List BC.Operand}
     {n : Nat} {Ω₀ Ωₙ Ω' : LLBC.Env} {w : LLBC.Value}
-    (t : Trace D Δ ops n Ω₀ Ωₙ) (hn : n < ops.length)
+    (t : Trace D ops n Ω₀ Ωₙ) (hn : n < ops.length)
     (hstep : LLBC.EvalOp D (LLBC.Env.consAnonList t.values.reverse Ωₙ)
-      (ops[n].subst Δ.layoutSubst) w (LLBC.Env.consAnonList t.values.reverse Ω')) :
-    Trace D Δ ops (n + 1) Ω₀ Ω' := by
+      ops[n] w (LLBC.Env.consAnonList t.values.reverse Ω')) :
+    Trace D ops (n + 1) Ω₀ Ω' := by
   have hv := t.valuesLength
   have he := t.envsLength
   refine {
@@ -503,19 +508,14 @@ def Trace.snoc {D : BC.DeclCtx} {Δ : TyVarCtx} {ops : List BC.Operand}
       rw [List.getElem_append_right (as := t.values) (by omega)]
       simpa only [hv, he, Nat.sub_self, List.getElem_cons_zero] using hstep
 
-theorem Trace.toEvalOps {D : BC.DeclCtx} {Δ : TyVarCtx} {ops : List BC.Operand}
-    {Ω₀ Ωₙ : LLBC.Env} (t : Trace D Δ ops ops.length Ω₀ Ωₙ) :
-    LLBC.EvalOps D Ω₀ (ops.map (BC.Operand.subst Δ.layoutSubst)) t.values Ωₙ := by
+theorem Trace.toEvalOps {D : BC.DeclCtx} {ops : List BC.Operand}
+    {Ω₀ Ωₙ : LLBC.Env} (t : Trace D ops ops.length Ω₀ Ωₙ) :
+    LLBC.EvalOps D Ω₀ ops t.values Ωₙ := by
   have hv := t.valuesLength
   have he := t.envsLength
-  refine .eval (Ωs := t.envs) (by simpa only [List.length_map] using he) t.first ?_ ?_ ?_
-  · simpa only [List.length_map] using t.last
-  · simpa only [List.length_map] using hv
-  · intro i hi
-    have hi' : i < ops.length := by simpa only [List.length_map] using hi
-    simpa only [List.getElem_map] using t.steps i hi'
+  exact .eval (Ωs := t.envs) he t.first t.last hv t.steps
 
-theorem sequence_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem sequence_transfer_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     {S : Env → Prop}
     {ops : List BC.Operand} {vs : List Value} {Ωs : List Env} {Ω_l : LLBC.Env}
     (henvs : Ωs.length = ops.length + 1) (hvalues : vs.length = ops.length)
@@ -525,16 +525,16 @@ theorem sequence_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hsim : ∀ i (hi : i < ops.length) {Λ : LLBC.Env},
       S (Env.consAnonList (vs.take i).reverse Ωs[i]) →
       EnvToLLBC D Δ (Env.consAnonList (vs.take i).reverse Ωs[i]) Λ →
-      OpTransfer D Δ (Env.consAnonList (vs.take i).reverse Ωs[i]) Λ ops[i] vs[i]
+      CodeOpTransfer D Δ (Env.consAnonList (vs.take i).reverse Ωs[i]) Λ ops[i] vs[i]
         (Env.consAnonList (vs.take i).reverse Ωs[i + 1]))
     (hctx : S Ωs[0])
     (hEnv : EnvToLLBC D Δ Ωs[0] Ω_l) :
-    ∃ ws Λ, LLBC.EvalOps D Ω_l (ops.map (BC.Operand.subst Δ.layoutSubst)) ws Λ ∧
+    ∃ ws Λ, LLBC.EvalOps D Ω_l ops ws Λ ∧
       List.Forall₂ (ToLLBC D Δ) vs ws ∧ EnvToLLBC D Δ Ωs[ops.length] Λ ∧
       EnvEvolution Ωs[0] Ω_l Ωs[ops.length] Λ ∧
       S (Env.consAnonList vs.reverse Ωs[ops.length]) := by
   have loop : ∀ i (hi : i ≤ ops.length),
-      ∃ (Λ : LLBC.Env) (t : Trace D Δ ops i Ω_l Λ),
+      ∃ (Λ : LLBC.Env) (t : Trace D ops i Ω_l Λ),
         List.Forall₂ (ToLLBC D Δ) (vs.take i) t.values ∧ EnvToLLBC D Δ Ωs[i] Λ ∧
         EnvEvolution Ωs[0] Ω_l Ωs[i] Λ ∧
         S (Env.consAnonList (vs.take i).reverse Ωs[i]) := by
@@ -542,7 +542,7 @@ theorem sequence_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     induction i with
     | zero =>
         intro hi
-        refine ⟨Ω_l, Trace.empty D Δ ops Ω_l, ?_, hEnv, EnvEvolution.refl hEnv, ?_⟩
+        refine ⟨Ω_l, Trace.empty D ops Ω_l, ?_, hEnv, EnvEvolution.refl hEnv, ?_⟩
         · simp [Trace.empty]
         · simpa only [List.take_zero, List.reverse_nil, Env.consAnonList] using hctx
     | succ i ih =>
@@ -570,6 +570,40 @@ theorem sequence_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
   refine ⟨t.values, Λ, t.toEvalOps, ?_, hfinal, hevol, ?_⟩
   · simpa only [← hvalues, List.take_length] using hvals
   · simpa only [← hvalues, List.take_length] using hcur
+
+theorem sequence_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {S : Env → Prop}
+    {ops : List BC.Operand} {vs : List Value} {Ωs : List Env} {Ω_l : LLBC.Env}
+    (henvs : Ωs.length = ops.length + 1) (hvalues : vs.length = ops.length)
+    (hpreserve : ∀ i (hi : i < ops.length),
+      S (Env.consAnonList (vs.take i).reverse Ωs[i]) →
+      S (Env.consAnon vs[i] (Env.consAnonList (vs.take i).reverse Ωs[i + 1])))
+    (hsim : ∀ i (hi : i < ops.length) {Λ : LLBC.Env},
+      S (Env.consAnonList (vs.take i).reverse Ωs[i]) →
+      EnvToLLBC D Δ (Env.consAnonList (vs.take i).reverse Ωs[i]) Λ →
+      OpTransfer D Δ (Env.consAnonList (vs.take i).reverse Ωs[i]) Λ ops[i] vs[i]
+        (Env.consAnonList (vs.take i).reverse Ωs[i + 1]))
+    (hctx : S Ωs[0]) (hEnv : EnvToLLBC D Δ Ωs[0] Ω_l) :
+    ∃ ws Λ, LLBC.EvalOps D Ω_l (ops.map (BC.Operand.subst Δ.layoutSubst)) ws Λ ∧
+      List.Forall₂ (ToLLBC D Δ) vs ws ∧ EnvToLLBC D Δ Ωs[ops.length] Λ ∧
+      EnvEvolution Ωs[0] Ω_l Ωs[ops.length] Λ ∧
+      S (Env.consAnonList vs.reverse Ωs[ops.length]) := by
+  have he : Ωs.length = (ops.map (BC.Operand.subst Δ.layoutSubst)).length + 1 := by
+    simpa only [List.length_map] using henvs
+  have hv : vs.length = (ops.map (BC.Operand.subst Δ.layoutSubst)).length := by
+    simpa only [List.length_map] using hvalues
+  have hp := fun i (hi : i < (ops.map (BC.Operand.subst Δ.layoutSubst)).length) =>
+    hpreserve i (by simpa only [List.length_map] using hi)
+  have ht : ∀ i (hi : i < (ops.map (BC.Operand.subst Δ.layoutSubst)).length) {Λ : LLBC.Env},
+      S (Env.consAnonList (vs.take i).reverse Ωs[i]) →
+      EnvToLLBC D Δ (Env.consAnonList (vs.take i).reverse Ωs[i]) Λ →
+      CodeOpTransfer D Δ (Env.consAnonList (vs.take i).reverse Ωs[i]) Λ
+        (ops.map (BC.Operand.subst Δ.layoutSubst))[i] vs[i]
+        (Env.consAnonList (vs.take i).reverse Ωs[i + 1]) := by
+    intro i hi Λ hs hrel
+    simpa only [CodeOpTransfer, OpTransfer, List.getElem_map] using
+      hsim i (by simpa only [List.length_map] using hi) hs hrel
+  simpa only [List.length_map] using sequence_transfer_code he hv hp ht hctx hEnv
 
 theorem field_compatible {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v : Value} {w : LLBC.Value} {τ : BC.Value} (hD : D.WellFormed)

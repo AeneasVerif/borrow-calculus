@@ -1,18 +1,12 @@
 module
 
 public import BorrowCheck.LLBC.Proofs.Sim.CaseContracts
+public import BorrowCheck.LLBC.Proofs.Sim.CodeErasure
 public import BorrowCheck.Tactics.Termination
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA.Program
-
-/-- A proof-only code observation; the simulation never evaluates this erased program. -/
-def eraseLifetimes : BC.Subst :=
-  ⟨fun _ => ⟨"__layout_lifetime"⟩, BC.Value.var⟩
-
-def SameLifetimeErasure (b b' : BC.Block) : Prop :=
-  BC.Block.subst eraseLifetimes b = BC.Block.subst eraseLifetimes b'
 
 private theorem forall_foldl_union {α : Type} (P : String → Prop)
     (f : α → Finset String) (xs : List α) (s : Finset String) :

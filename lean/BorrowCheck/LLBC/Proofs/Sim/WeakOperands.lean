@@ -52,7 +52,7 @@ theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : LLBC.SimInv D Δ Γ Ω) (lv : Literal) :
     LLBC.SimInv D Δ Γ (Env.consAnon (.lit lv) Ω) := by
   constructor
-  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
       simp only [Env.bindings_consAnon, List.mem_cons] at hp
       rcases hp with rfl | hp
@@ -82,12 +82,6 @@ theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       obtain ⟨ρ, he, hs⟩ := read_lit_tail hr (by intro he; cases he)
       obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml hs
       exact ⟨succPath σ, vis, α, τ, ts, read_succ hl, ht⟩
-    · intro π π_l ℓ P α₀ τ₀ α τ vis β vl hr hl
-      obtain ⟨ρ, he, hs⟩ := read_lit_tail hr (by intro he; cases he)
-      obtain ⟨σ, rfl, hs_l⟩ := read_lit_tail hl (by intro he; cases he)
-      obtain ⟨σ', va, hp, ht⟩ := h.1.sbToSl hs hs_l
-      refine ⟨succPath σ', va, ?_, ht⟩
-      exact hp.mapEnv succPath (fun _ _ => rfl) (fun h => read_succ h) (fun h => read_succ h)
   · intro π vis ℓ α τ ts hr
     obtain ⟨ρ, rfl, hs⟩ := read_lit_tail hr (by intro he; cases he)
     obtain ⟨σ, β, tp, tc, vc, hb, hp⟩ := h.2 hs
@@ -96,7 +90,7 @@ theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
 theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {lv : Literal}
     (h : LLBC.SimInv D Δ Γ (Env.consAnon (.lit lv) Ω)) : LLBC.SimInv D Δ Γ Ω := by
   constructor
-  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
       exact h.1.bindingsWf p (by simp only [Env.bindings_consAnon, List.mem_cons]; exact Or.inr hp)
     · intro π π' ℓ v v' hr hr' hid hid'
@@ -119,12 +113,6 @@ theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {l
       obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml (read_succ hr)
       obtain ⟨σ', he, hl'⟩ := read_lit_tail hl (by intro he; cases he)
       exact ⟨σ', vis, α, τ, ts, hl', ht⟩
-    · intro π π_l ℓ P α₀ τ₀ α τ vis β vl hr hl
-      obtain ⟨σ', va, hp, ht⟩ := h.1.sbToSl (read_succ hr) (read_succ hl)
-      refine ⟨predPath σ', va, ?_, ht⟩
-      exact hp.mapEnv predPath (fun _ _ => rfl)
-        (fun hr => read_pred hr (by intro he; cases he))
-        (fun hr => read_pred hr (by intro he; cases he))
   · intro π vis ℓ α τ ts hr
     obtain ⟨σ, β, tp, tc, vc, hb, hp⟩ := h.2 (read_succ hr)
     obtain ⟨σ', rfl, hb'⟩ := read_lit_tail hb (by intro he; cases he)
@@ -309,8 +297,6 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       apply hstack.1.pack hagg rfl rfl
         (hfields := fun i hi => .fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
         (hback := fun hr hn => envRead_tuple_to_stack' hr hn)
-      intro ℓ P α₀ τ₀ α τ he
-      cases he
   | @cons Ω op v Ω' T n αs τs ops vs τf Ωs Td
       hop hv hd hn hα hτ hl hvargs hargs henvs hstart hend hvalues hsteps heq hlen hf ih =>
       subst hv
@@ -332,8 +318,6 @@ theorem EvalOp.weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       apply hstack.1.pack hagg rfl rfl
         (hfields := fun i hi => .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))
         (hback := fun hr hn => envRead_cons_to_stack' hr hn)
-      intro ℓ P α₀ τ₀ α τ he
-      cases he
 
 end BorrowCheck.LLBCA
 

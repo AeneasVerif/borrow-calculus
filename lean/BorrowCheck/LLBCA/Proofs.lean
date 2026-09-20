@@ -12,8 +12,6 @@ public import BorrowCheck.LLBCA.Proofs.RetargetComplete
 public import BorrowCheck.LLBCA.Proofs.RetargetLinks
 public import BorrowCheck.LLBCA.Proofs.Sim
 public import BorrowCheck.LLBCA.Proofs.Frozen
-public import BorrowCheck.LLBCA.Proofs.Tests.Overwritable
-public import BorrowCheck.LLBCA.Proofs.Tests.Moveable
 
 @[expose] public section
 

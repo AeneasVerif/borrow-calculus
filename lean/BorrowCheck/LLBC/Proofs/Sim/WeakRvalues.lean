@@ -180,7 +180,7 @@ theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
                 · obtain ⟨source, hrel, hs⟩ := mutBorrowReloc_in_simple hlook hread hw
                     ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
                   exact Or.inr ⟨source, _, hrel, hs, rfl⟩
-              refine ⟨hs.1.declsWf, hs.1.tyVarsWf, hbindings, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+              refine ⟨hs.1.declsWf, hs.1.tyVarsWf, hbindings, ?_, ?_, ?_, ?_, ?_, ?_⟩
               · intro π₀ π₁ k r₀ r₁ hr₀ hr₁ hid₀ hid₁
                 rcases loanSplit hr₀ hid₀ with ⟨hp₀, hk₀⟩ | ⟨ρ₀, hrel₀, hsrc₀⟩
                 · rcases loanSplit hr₁ hid₁ with ⟨hp₁, hk₁⟩ | ⟨ρ₁, hrel₁, hsrc₁⟩
@@ -253,14 +253,6 @@ theorem EvalRv.mutBorrow_weak_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
                 obtain ⟨π_l, hrel_l, hl⟩ := mutBorrowReloc_out_simple hlook hread hw
                   ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hsrc_l
                 exact ⟨π_l, vis, α', tf, ts, hl, ht⟩
-              · intro π_b π_l k P α₀ τ₀ α' τ vis γ vl hb hl
-                obtain ⟨ρ_b, hrel_b, hsrc_b⟩ := mutBorrowReloc_in_simple hlook hread hw
-                  ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
-                obtain ⟨ρ_l, hrel_l, hsrc_l⟩ := mutBorrowReloc_in_simple hlook hread hw
-                  ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩ hl
-                obtain ⟨ρ', va, hp', ht⟩ := hs.1.sbToSl hsrc_b hsrc_l
-                obtain ⟨π', hrel', hp''⟩ := hp'.mutBorrowReloc_out hlook hread hw (hrel_l.append .loan)
-                exact ⟨π', va, hp'', ht⟩
             · exact (hnc hcycle).elim
     | op he | shrBorrowFresh he | shrBorrowBorrow he | shrBorrowLoan he
     | boolNeg he | u32Add he | new he => cases he

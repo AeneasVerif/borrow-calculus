@@ -27,4 +27,3 @@ public import BorrowCheck.LLBC.Proofs.Sim.Blocks
 public import BorrowCheck.LLBC.Proofs.Sim.MatchPreservation
 public import BorrowCheck.LLBC.Proofs.Sim.Simulation
 public import BorrowCheck.LLBC.Proofs.Subtyping
-public import BorrowCheck.LLBC.Proofs.Tests.Overwritable

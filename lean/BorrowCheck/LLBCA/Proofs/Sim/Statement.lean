@@ -44,8 +44,8 @@
   `Eval-Match-Adt` uses `refinePlace_sim`
   (`Sim/Refinement/RefinePlace.lean`) with the same full result invariant.
 
-  The reviewed loop-entry validity guards exclude the two historical
-  counterexamples in `Sim/Loop.lean`. Well-formed concretizations support
+  Loop entry uses the source-context subtype witness and lifetime-validity
+  guards. Well-formed concretizations support
   transport of forget constraints when the frozen set grows, through the
   relational lifetime morphism in `Sim/Environment/FrozenForgetTransport.lean`. The
   source-context subtype witness, counted acyclicity, smaller-fuel recursion
@@ -74,19 +74,12 @@
   execution for boolean-returning callees, retaining the caller's outer frames.
   It does not assert generic returning-call simulation.
 
-  The reviewed BC `Eval-Call` now requires every actual type argument to be
+  BC `Eval-Call` requires every actual type argument to be
   well formed in caller D/Δ and endable at caller Γ with empty seeds.
-  `Call/TypeArgumentCounterexample.lean` retains the
-  historical generic Phantom<T> witness as a rejection regression: its unbound
-  actual type variable is rejected by BC, even though the generic callee
-  borrow-checks. It is no longer a counterexample to the current simulation.
 
-  `Call/Entry/Arguments.lean` retains every earlier argument in the reviewed reversed
+  `Call/Entry/Arguments.lean` retains every earlier argument in the reversed
   prefix, preserving the full invariant, acyclicity and exact BC image at each
-  stage. `Call/HeldCounterexample.lean` now proves positive corrected execution
-  and simulation of the historical move-then-dereference witness. The separate
-  no-bare-chain theorem describes only the original flaw. The public theorem
-  statements, simulation contracts, rules and core invariants remain unchanged.
+  stage.
 
   `Call/Entry/Context.lean` transports exact semantic lifetime order/deadness and
   input typing into the frozen caller context. `Call/FrameLayout.lean` proves
@@ -104,10 +97,6 @@
   `Call/ExecutionStep.lean` proves its actual CALL handler;
   `Call/Simulation.lean` discharges the interfaces and proves general CALL
   simulation without using this statement/block theorem.
-  `Call/ReturnFrameChoice.lean` proves that the arbitrary body witness's
-  invariant and current BC image do not by themselves determine its caller
-  image. It also proves a good execution; it does not refute existential CALL
-  simulation. The general proof selects a suitably framed body witness.
 -/
 module
 

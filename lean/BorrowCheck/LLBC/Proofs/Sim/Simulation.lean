@@ -2,128 +2,159 @@ module
 
 public import BorrowCheck.LLBC.Proofs.Sim.StatementCases
 public import BorrowCheck.LLBC.Proofs.Sim.Statement
+public import BorrowCheck.LLBC.Proofs.Sim.WeakMutableSubtyping
+public import BorrowCheck.LLBC.Proofs.Sim.ReorgSuffix
+public import BorrowCheck.LLBC.Proofs.Sim.CodeStatementCases
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
 
-/-- The actual mutual source recursor, with explicit weak-state preservation.
-    This sweep scaffold is admission-dependent; it is not a completed proof. -/
-theorem EvalStmt.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
+/-- The mutual source recursor supports canonical target code while retaining
+    exactly the existing weak execution-state invariant. -/
+theorem EvalStmt.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
-    (h : EvalStmt D Δ Γ Ω n s o) : StatementSimulation D Δ Γ Ω n s o := by
+    (h : EvalStmt D Δ Γ Ω n s o) : StatementCodeSimulation D Δ Γ Ω n s o := by
   apply EvalStmt.rec (t := h)
-    (motive_1 := fun Γ Ω n s o _ => StatementSimulation D Δ Γ Ω n s o)
-    (motive_2 := fun Γ Ω n b o _ => BlockSimulation D Δ Γ Ω n b o)
+    (motive_1 := fun Γ Ω n s o _ => StatementCodeSimulation D Δ Γ Ω n s o)
+    (motive_2 := fun Γ Ω n b o _ => BlockCodeSimulation D Δ Γ Ω n b o)
   case abort =>
     intros
     rename_i hs ho
-    exact StatementCases.abort_case hs ho
+    exact CodeStatementCases.abort_case hs ho
   case nop =>
     intros
     rename_i hs ho
-    exact StatementCases.nop_case hs ho
+    exact CodeStatementCases.nop_case hs ho
   case «return» =>
     intros
     rename_i hs ho
-    exact StatementCases.return_case hs ho
+    exact CodeStatementCases.return_case hs ho
   case «break» =>
     intros
     rename_i hs ho
-    exact StatementCases.break_case hs ho
+    exact CodeStatementCases.break_case hs ho
   case «continue» =>
     intros
     rename_i hs ho
-    exact StatementCases.continue_case hs ho
+    exact CodeStatementCases.continue_case hs ho
   case assign =>
     intros
     rename_i hs hrv hp hf hover hc hw he ho
-    exact StatementCases.assign_case hs hrv hp hover hc hw he ho
+    exact CodeStatementCases.assign_case hs hrv hp hover hc hw he ho
   case free =>
     intros
     rename_i hs hp hf hover hc hw he ho
-    exact StatementCases.free_case hs hp rfl hf hover hc hw he ho
+    exact CodeStatementCases.free_case hs hp rfl hf hover hc hw he ho
   case switchBranch =>
     intros
     rename_i hs hop hb hbody ih
-    exact StatementCases.switchBranch_case hs hop hb ih
+    exact CodeStatementCases.switchBranch_case hs hop hb ih
   case switchFallback =>
     intros
     rename_i hs hop hn hbody ih
-    exact StatementCases.switchFallback_case hs hop hn ih
+    exact CodeStatementCases.switchFallback_case hs hop hn ih
   case matchCons =>
     intros
     rename_i hs hp hb hbody ih
-    exact StatementCases.matchCons_case hs hp hb ih
+    exact CodeStatementCases.matchCons_case hs hp hb ih
   case matchAdt =>
     intros
     rename_i hs ha hp hd hb hshared hw hr hto hbody ih
-    exact StatementCases.matchAdt_case hs hp hb hr ih
+    exact CodeStatementCases.matchAdt_case hs hp hb hr ih
   case loopOutOfFuel =>
     intros
     rename_i hs hn ho
-    exact StatementCases.loopOutOfFuel_case hs hn ho
+    exact CodeStatementCases.loopOutOfFuel_case hs hn ho
   case loopContinue =>
     intros
     rename_i hs hn hle hsub hlive hb ht ihb ihs
-    exact StatementCases.loopContinue_case hs hn hle hsub hlive ihb ihs
+    exact CodeStatementCases.loopContinue_case hs hn hle hsub hlive ihb ihs
   case loopExit =>
     intros
     rename_i hs hn hle hsub hlive hb hl ih
-    exact StatementCases.loopExit_case hs hn hle hsub hlive ih hl
+    exact CodeStatementCases.loopExit_case hs hn hle hsub hlive ih hl
   case callOutOfFuel =>
     intros
     rename_i hs hn ho
-    exact StatementCases.callOutOfFuel_case hs hn ho
+    exact CodeStatementCases.callOutOfFuel_case hs hn ho
   case callBodyReturn =>
     intros
     rename_i hs hn hd hα hτ hwargs hm hi hsl hst hz hops hinputs hf hΓ hsub hframe
       hbody hle hp hsubout hwout hmove hdrop hpop hpDest hcDest hfDest hOverwriteDest
       hwDest hfinal ho ih
-    intro hstate Ω_l hEnv
+    intro sl hcode hstate Ω_l hEnv
+    rw [hs, BC.Statement.subst] at hcode
+    obtain ⟨αs_l, τs_l, ops_l, rfl, hαCode, htypesCode, hopsCode⟩ :=
+      Program.statement_erasure_inv hcode
+    simp only [List.length_map] at hαCode
     obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=
-      Call.initialized_body hd hα hτ hwargs hm hi hsl hst hz hops hinputs hf hΓ
-        hsub hframe ih hstate hEnv
+      Call.initialized_body hd (hαCode.symm.trans hα) hτ hwargs hm hi hst hz hops hinputs hΓ
+        hsub hbody (fun _ => ih) htypesCode hopsCode hstate hEnv
     obtain ⟨Ω_b_l, rfl, hEnv_b⟩ := hbody_rel.state_inv
-    /- Certified current auxiliary output-state failure: a real body moves
-       Box(SL none) into outVar and returns with a genuinely weak state.
-       Output subtyping removes the SL; move/pop/store leave its caller SB
-       unlinked. Pop retains callee values anonymously and does not itself
-       remove the SL. WeakCallReturn.all_return_hypotheses, provided_body,
-       source_call, positive_target and a14_failure in the current report
-       certify the non-vacuous arbitrary-target body IH and the complete
-       source/target chains. The target removes the SL legally before return;
-       the public related target outcome exists, only the final weak state fails. -/
-    sorry
+    simp only [Outcome.ExecutionState] at hbody_state
+    obtain ⟨Ω_p_l, hprepare, hEnv_p, hstate_p⟩ :=
+      hsubout.mutable_write_transfer hp hwout hbody_state hEnv_b
+    have hbody_p := hbody_l.reorg_suffix .return Ω_b_l Ω_p_l rfl hprepare
+    obtain ⟨w_out, Ω_m_l, hmove_l, hOut, hEnv_m⟩ :=
+      EvalOp.toLLBC hstate_p hEnv_p hmove
+    simp only [BC.Operand.subst] at hmove_l
+    have hheld := (hmove.weak_preserves hstate_p).1
+    subst hpop
+    have hEnv_pop := hEnv_m.popFrame
+    have hsDest : ExecutionState D Δ _ _ :=
+      ⟨hheld.1.popFrame.recontextualize hstate.1.tyVarsWf,
+        Env.ClosedCycles.popFrame hheld.2⟩
+    obtain ⟨π_l, w_dest, hπ, hp_l, hDest⟩ := hpDest.toLLBC hEnv_pop
+    simp only [Capa.toLLBC] at hp_l
+    have hover_l := hOverwriteDest.toLLBC (.binding rfl rfl hOut hEnv_pop) hDest
+    have hleft : OperandPreservation.LayoutTree D Δ _ := OperandPreservation.EnvLayout.read hsDest.layout
+      (EnvRead.base (π := ⟨0, []⟩) rfl (.base rfl rfl))
+    have hright : OperandPreservation.LayoutTree D Δ _ := OperandPreservation.EnvLayout.read
+      (OperandPreservation.EnvLayout.tail hsDest.layout) hpDest.read_at_output
+    have hcompat := hcDest.toLLBC_layout hsDest.declsWf hleft hright hOut hDest
+    obtain ⟨π'_l, Ω_f_l, hπ', hw_l, hEnv_f⟩ := hwDest.toLLBC hEnv_pop hOut
+    have heπ := Option.some.inj (hπ'.symm.trans hπ)
+    subst π'_l
+    subst hfinal
+    subst ho
+    refine ⟨.state .unit (Ω_f_l.pushAnon w_dest), ?_,
+      .state rfl rfl (hEnv_f.pushAnon hDest), hsDest.store hpDest hcDest hwDest⟩
+    exact .callBodyReturn rfl hn hinit_l hbody_p hmove_l rfl hp_l
+      hover_l hcompat hw_l rfl rfl
   case callBodyStop =>
     intros
     rename_i hs hn hd hα hτ hwargs hm hi hsl hst hz hops hinputs hf hΓ hsub hframe
       hbody hstop ih
-    intro hstate Ω_l hEnv
+    intro sl hcode hstate Ω_l hEnv
+    rw [hs, BC.Statement.subst] at hcode
+    obtain ⟨αs_l, τs_l, ops_l, rfl, hαCode, htypesCode, hopsCode⟩ :=
+      Program.statement_erasure_inv hcode
+    simp only [List.length_map] at hαCode
     obtain ⟨b_l, Ω_e_l, o_b_l, hinit_l, hbody_l, hbody_rel, hbody_state⟩ :=
-      Call.initialized_body hd hα hτ hwargs hm hi hsl hst hz hops hinputs hf hΓ
-        hsub hframe ih hstate hEnv
-    exact ⟨o_b_l, .callBodyStop (by rw [hs]; rfl) hn hinit_l hbody_l
+      Call.initialized_body hd (hαCode.symm.trans hα) hτ hwargs hm hi hst hz hops hinputs hΓ
+        hsub hbody (fun _ => ih) htypesCode hopsCode hstate hEnv
+    exact ⟨o_b_l, .callBodyStop rfl hn hinit_l hbody_l
       (hbody_rel.stop hstop), hbody_rel, hbody_state⟩
   case empty =>
     intros
     rename_i hb hr ho
-    exact BlockCases.empty_case hb hr ho
+    exact CodeBlockCases.empty_case hb hr ho
   case seqContinue =>
     intros
     rename_i hb hr hs ht ihs ihb
-    exact BlockCases.seqContinue_case hb hr ihs ihb
+    exact CodeBlockCases.seqContinue_case hb hr ihs ihb
   case seqExit =>
     intros
     rename_i hb hr hs hn ih
-    exact BlockCases.seqExit_case hb hr ih hn
+    exact CodeBlockCases.seqExit_case hb hr ih hn
 
-theorem EvalBlock.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem EvalBlock.simulation_with_code {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
-    (h : EvalBlock D Δ Γ Ω n b o) : BlockSimulation D Δ Γ Ω n b o := by
+    (h : EvalBlock D Δ Γ Ω n b o) : BlockCodeSimulation D Δ Γ Ω n b o := by
   apply EvalBlock.rec (t := h)
     (motive_1 := fun _ _ _ _ _ _ => True)
-    (motive_2 := fun Γ Ω n b o _ => BlockSimulation D Δ Γ Ω n b o)
+    (motive_2 := fun Γ Ω n b o _ => BlockCodeSimulation D Δ Γ Ω n b o)
   case abort => intros; trivial
   case nop => intros; trivial
   case «return» => intros; trivial
@@ -144,17 +175,27 @@ theorem EvalBlock.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
   case empty =>
     intros
     rename_i hb hr ho
-    exact BlockCases.empty_case hb hr ho
+    exact CodeBlockCases.empty_case hb hr ho
   case seqContinue =>
     intros
     rename_i hb hr hs ht htrivial ihb
-    exact BlockCases.seqContinue_case hb hr hs.simulation_with_state ihb
+    exact CodeBlockCases.seqContinue_case hb hr hs.simulation_with_code ihb
   case seqExit =>
     intros
     rename_i hb hr hs hn htrivial
-    exact BlockCases.seqExit_case hb hr hs.simulation_with_state hn
+    exact CodeBlockCases.seqExit_case hb hr hs.simulation_with_code hn
 
-/-- Fixed public statement contract. Admission-dependent during the frozen-rule sweep. -/
+theorem EvalStmt.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
+    (h : EvalStmt D Δ Γ Ω n s o) : StatementSimulation D Δ Γ Ω n s o :=
+  h.simulation_with_code.fixed
+
+theorem EvalBlock.simulation_with_state {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} {n : Nat} {b : BC.Block} {o : Outcome}
+    (h : EvalBlock D Δ Γ Ω n b o) : BlockSimulation D Δ Γ Ω n b o :=
+  h.simulation_with_code.fixed
+
+/-- Fixed public statement contract, specialized from code-parametric simulation. -/
 theorem EvalStmt.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {n : Nat} {s : BC.Statement} {o_r : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)
@@ -164,7 +205,7 @@ theorem EvalStmt.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   obtain ⟨o_l, ht, ho, hs⟩ := he.simulation_with_state (ExecutionState.of_simInv hinv) Ω_l hEnv
   exact ⟨o_l, ht, ho⟩
 
-/-- Fixed public block contract. Admission-dependent during the frozen-rule sweep. -/
+/-- Fixed public block contract, specialized from code-parametric simulation. -/
 theorem EvalBlock.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {n : Nat} {b : BC.Block} {o_r : Outcome}
     (hinv : LLBC.SimInv D Δ Γ Ω_r) (hEnv : EnvToLLBC D Δ Ω_r Ω_l)

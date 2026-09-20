@@ -256,6 +256,70 @@ theorem substDecl_subst {σ : BC.Subst} {T_d : BC.TypeDecl}
     List.map_congr_left (fun v hv => he v (List.mem_cons_of_mem _ hv))
   rw [he _ (List.mem_cons_self ..), BC.Value.substituteDecl_comp hlen hscope, hl, ← hv]
 
+theorem value_subst_wellFormed {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
+    (hD : D.WellFormed) (σ : BC.Subst)
+    (hσ : ∀ a ∈ δ.names, (σ.applyTy a).WellFormed D δ')
+    {τ : BC.Value} (hw : τ.WellFormed D δ) : (τ.subst σ).WellFormed D δ' := by
+  induction τ using BC.Value.induct with
+  | lit l => simp [BC.Value.subst]
+  | var a =>
+      rw [BC.Value.subst]
+      exact hσ a (BC.Value.WellFormed.var_iff.mp hw)
+  | tuple ts ih =>
+      simp only [BC.Value.subst, BC.Value.WellFormed.tuple_iff]
+      intro t ht
+      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
+      exact ih u hu ((BC.Value.WellFormed.tuple_iff.mp hw) u hu)
+  | mutBorrow α p c ihp ihc =>
+      obtain ⟨hc, hp, hwc⟩ := BC.Value.WellFormed.mutBorrow_iff.mp hw
+      rw [BC.Value.subst]
+      exact BC.Value.WellFormed.mutBorrow_iff.mpr
+        ⟨compat_subst hD hp.arityOk hc, ihp hp, ihc hwc⟩
+  | shrBorrow α t ih | mutLoan α t ih | shrLoan α t ih | box t ih | bot t ih =>
+      rw [BC.Value.subst, BC.Value.WellFormed]
+      rw [BC.Value.WellFormed] at hw
+      exact ih hw
+  | adt T αs ts ih =>
+      obtain ⟨⟨Td, hd, hα, hτ⟩, hargs⟩ := BC.Value.WellFormed.adt_iff.mp hw
+      rw [BC.Value.subst]
+      refine BC.Value.WellFormed.adt_iff.mpr
+        ⟨⟨Td, hd, by simpa only [List.length_map] using hα,
+          by simpa only [List.length_map] using hτ⟩, ?_⟩
+      intro t ht
+      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
+      exact ih u hu (hargs u hu)
+  | cons T n αs ts vs iht ihv =>
+      obtain ⟨hheader, ⟨Td, hd, hn, hlen, hfields⟩, hwfields⟩ :=
+        BC.Value.WellFormed.cons_iff.mp hw
+      obtain ⟨⟨Td', hd', hα, hτ⟩, hwargs⟩ := BC.Value.WellFormed.adt_iff.mp hheader
+      cases hd.unique hd'
+      have hheader' : (BC.Value.adt T (αs.map (Option.map σ.applyLft))
+          (ts.map (BC.Value.subst σ))).WellFormed D δ' := by
+        refine BC.Value.WellFormed.adt_iff.mpr
+          ⟨⟨Td, hd, by simpa only [List.length_map] using hα,
+            by simpa only [List.length_map] using hτ⟩, ?_⟩
+        intro t ht
+        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
+        exact iht u hu (hwargs u hu)
+      have he := fieldTypes_subst (σ := σ) (n := n) (αs := αs) (τs := ts)
+        hD hd (Nat.le_of_eq hτ)
+      change (Td.fieldTypes n αs ts).map (BC.Value.subst σ) =
+        Td.fieldTypes n (αs.map (fun α => α.map σ.lft)) (ts.map (BC.Value.subst σ)) at he
+      rw [BC.Value.subst]
+      refine BC.Value.WellFormed.cons_iff.mpr ⟨hheader', ⟨Td, hd, hn, ?_, ?_⟩, ?_⟩
+      · rw [← he, List.length_map, List.length_map]
+        exact hlen
+      · rw [← he]
+        intro i hi hi'
+        simp only [List.length_map] at hi hi'
+        simp only [List.getElem_map]
+        have hc := hfields i hi hi'
+        have hf := (BC.Compat.wellFormed_iff hD hc).mpr (hwfields _ (List.getElem_mem hi'))
+        exact compat_subst hD hf.arityOk hc
+      · intro t ht
+        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
+        exact ihv u hu (hwfields u hu)
+
 end BorrowCheck.LLBCA.Call
 
 end

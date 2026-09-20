@@ -11,8 +11,8 @@ public import BorrowCheck.LLBCA.Proofs.ToBC
 
 namespace BorrowCheck.LLBCA
 
-/-- Static context consistency, weak local views, and compatible structural
-    loan/borrow links. Cycle containment is a separate boundary invariant. -/
+/-- Static context consistency, weak local views, uniqueness, and compatible
+    mutable loan/borrow links. Cycle containment is a separate boundary invariant. -/
 structure Env.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω : Env) : Prop where
   declsWf : D.WellFormed
@@ -47,16 +47,6 @@ structure Env.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     ∃ (π_l : Path) (vis : Bool) (α : Option Lifetime)
       (τ_f : BC.Value) (τs : List BC.Value),
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) ∧ CompatType D v_c τ_f
-  /-- Shared borrows may be dangling. When their loan is present, the stored
-      projection remains valid and compatible with the initial view. -/
-  sbToSl : ∀ {π_b π_l : Path} {ℓ : LoanId} {P : Projs} {α₀ : Lifetime}
-      {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value}
-      {vis : Bool} {β : Option Lifetime} {v_l : Value},
-    EnvRead Ω π_b (.shrBorrow ℓ P α₀ τ₀ α τ) →
-    EnvRead Ω π_l (.shrLoan vis ℓ β v_l) →
-    ∃ (π' : Path) (v' : Value),
-      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) v_l P .immut v' π' ∧
-      CompatType D v' τ₀
 
 theorem Values.WeakWellFormed.get {D : BC.DeclCtx} {Δ : TyVarCtx}
     {vs : List Value} {i : Nat} {v : Value}

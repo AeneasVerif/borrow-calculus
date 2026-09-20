@@ -2966,6 +2966,16 @@ theorem Env.SimInvariant.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     Env.OuterFramesFrozen.mono (Γ := Γ) (fun _ hα => hα) h.core.outerFrozen⟩,
     h.closedCycles, h.borrowDepAcyclic⟩
 
+theorem TyVarCtx.WellFormed.addLive {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {α : Lifetime} (h : TyVarCtx.WellFormed D Δ Γ)
+    (hfresh : Γ.fresh α) : TyVarCtx.WellFormed D Δ (Γ.addLive α) := by
+  apply h.withLifetimes
+  · intro name τ ht
+    exact BC.Value.AllFrozen.addLive (h.frozen ht)
+  · intro name inside hc
+    obtain ⟨τ, ht, hf⟩ := h.forget hc
+    exact ⟨τ, ht, hf.mono (BC.Ctx.Le.frozenOnly_addLive hfresh)⟩
+
 end BorrowCheck.LLBCA
 
 end
