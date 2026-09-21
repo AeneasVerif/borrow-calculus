@@ -196,27 +196,7 @@ theorem switchFallback_case {op : BC.Operand} {lv : Literal} {Ω' : Env} {b : BC
       obtain ⟨br₀, hbr₀, he⟩ := List.mem_map.mp hmem
       exact he ▸ hn br₀ hbr₀
 
-theorem matchCons_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
-    {π : Path} {b : BC.Block} {branches : List (Nat × BC.Block)}
-    (he : s = .match p branches)
-    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
-    (hb : branches[l]? = some (c, b)) (ih : BlockCodeSimulation D Δ Γ Ω n b o) :
-    StatementCodeSimulation D Δ Γ Ω n s o := by
-  subst s
-  intro sl hcode hs Ω_l hEnv
-  rw [BC.Statement.subst] at hcode
-  obtain ⟨branches_l, rfl, hbCode⟩ := Program.statement_erasure_inv hcode
-  have hbMap : branches.map (fun p =>
-      (p.1, BC.Block.subst Program.eraseLifetimes (BC.Block.subst Δ.layoutSubst p.2))) =
-      branches_l.map (fun p => (p.1, BC.Block.subst Program.eraseLifetimes p.2)) := by
-    simpa only [Call.substCtorBranches_eq_map, List.map_map, Function.comp_def] using hbCode
-  obtain ⟨bl, hbl, hbodyCode⟩ := branch_get hbMap hb
-  obtain ⟨π_l, τs_l, ws, hp_l⟩ := hp.match_toLLBC hEnv
-  obtain ⟨o_l, hbody, ho, hout⟩ := ih bl hbodyCode hs Ω_l hEnv
-  exact ⟨o_l, .match rfl (.refl rfl) hp_l hbl hbody, ho, hout⟩
-
-theorem matchAdt_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
+theorem match_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
     {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
     {π : Path} {Ω' : Env} {b : BC.Block} {branches : List (Nat × BC.Block)}
     (he : s = .match p branches)

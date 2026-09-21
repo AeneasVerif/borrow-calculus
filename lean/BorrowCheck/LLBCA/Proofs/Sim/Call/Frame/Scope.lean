@@ -199,20 +199,26 @@ theorem scope_refine (h : Refine D Δ Γ Ω Ω') :
   | refl he => exact congrArg envScope he
   | step hd hr ih => exact ih.trans (scope_directRefine hd)
 
-/-- Lightweight refinement still consists solely of value writes. -/
-theorem scope_rawDirectRefine (h : RawDirectRefine D Δ Γ Ω Ω') :
+theorem scope_rawEnvRepr (h : RawEnvRepr D Ω Ω') :
     envScope Ω' = envScope Ω := by
-  cases h with
-  | physical _ _ hw => exact scope_write hw
-  | initial _ _ _ _ hw => exact scope_write hw
-  | current _ _ _ _ hw => exact scope_write hw
-  | cyclic _ _ hw => exact scope_write hw
+  induction h with
+  | empty hΩ hΩ' => subst hΩ; subst hΩ'; rfl
+  | frame hΩ hr hΩ' ih =>
+      subst hΩ; subst hΩ'
+      simpa only [envScope, Env.pushFrame, List.filterMap_cons, elementScope] using
+        congrArg (List.cons none) ih
+  | @binding Ω Ω' Ω₀ Ω'₀ b v v' hΩ hv hr hΩ' ih =>
+      subst hΩ; subst hΩ'
+      rw [scope_cons_binding, scope_cons_binding]
+      exact congrArg (fun xs => (binderScope b).toList ++ xs) ih
 
 theorem scope_rawRefine (h : RawRefine D Δ Γ Ω Ω') :
     envScope Ω' = envScope Ω := by
   induction h with
+  | subtype hsub => exact scope_subtype hsub
+  | views hr => exact scope_rawEnvRepr hr
   | refl he => exact congrArg envScope he
-  | step hd _ ih => exact ih.trans (scope_rawDirectRefine hd)
+  | trans h₁ h₂ ih₁ ih₂ => exact ih₂.trans ih₁
 
 def scopeTail : List (Option String) → List (Option String)
   | [] => []
@@ -372,8 +378,7 @@ theorem scope_stmt (h : EvalStmt D Δ Γ Ω n s o)
       exact (scope_block heval hout).trans (scope_op hop)
   | switchFallback hs hop hb heval =>
       exact (scope_block heval hout).trans (scope_op hop)
-  | matchCons hs ha hb heval => exact scope_block heval hout
-  | matchAdt hs ha hp hd hb hshared hw hr hto heval =>
+  | «match» hs hp hb hr heval =>
       exact (scope_block heval hout).trans (scope_rawRefine hr)
   | loopOutOfFuel hs hn ho => simp [ho] at hout
   | loopContinue hs hn hg ht hv hb heval =>

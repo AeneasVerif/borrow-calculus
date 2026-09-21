@@ -8,7 +8,6 @@
 -/
 module
 
-public import BorrowCheck.LLBCA.ViewUpdate
 public import BorrowCheck.LLBCA.EvalStatement
 
 @[expose] public section
@@ -89,14 +88,10 @@ private theorem EvalStmt.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
       intros
       rename_i hs hop hother _ ih m hle hne
       exact .switchFallback hs hop hother (ih m hle hne)
-  case matchCons =>
+  case «match» =>
       intros
-      rename_i hs haccess hbranch _ ih m hle hne
-      exact .matchCons hs haccess hbranch (ih m hle hne)
-  case matchAdt =>
-      intros
-      rename_i hs haccess hplace hdecl hbranch hshared hwrite hrefine hto _ ih m hle hne
-      exact .matchAdt hs haccess hplace hdecl hbranch hshared hwrite hrefine hto (ih m hle hne)
+      rename_i hs hplace hbranch hrefine hbody ih m hle hne
+      exact .match hs hplace hbranch hrefine (ih m hle hne)
   case loopOutOfFuel =>
       intros
       rename_i _ _ ho _ _ hne
@@ -185,8 +180,7 @@ private theorem EvalBlock.fuel_mono_aux {D : BC.DeclCtx} {Δ : TyVarCtx}
   case free => intros; trivial
   case switchBranch => intros; trivial
   case switchFallback => intros; trivial
-  case matchCons => intros; trivial
-  case matchAdt => intros; trivial
+  case «match» => intros; trivial
   case loopOutOfFuel => intros; trivial
   case loopContinue => intros; trivial
   case loopExit => intros; trivial

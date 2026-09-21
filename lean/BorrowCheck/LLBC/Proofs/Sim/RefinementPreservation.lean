@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBC.Proofs.Sim.Subtyping
+public import BorrowCheck.LLBCA.Proofs.RawRepresentationPaths
 
 @[expose] public section
 
@@ -280,60 +281,6 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
-
-theorem RawCyclicRepr.invert {D : BC.DeclCtx} {v w : Value}
-    (h : RawCyclicRepr D v w) :
-    match v with
-    | .lit l => w = .lit l
-    | .var a u => ∃ u', w = .var a u' ∧ RawCyclicRepr D u u'
-    | .tuple vs => ∃ ws, w = .tuple ws ∧ RawCyclicReprList D vs ws
-    | .box u => ∃ u', w = .box u' ∧ RawCyclicRepr D u u'
-    | .mutLoan vis ℓ α₀ α τ ts => w = .mutLoan vis ℓ α₀ α τ ts
-    | .mutBorrow ℓ α₀ α τ u =>
-        ∃ u', w = .mutBorrow ℓ α₀ α τ u' ∧ RawCyclicRepr D u u'
-    | .deadMutBorrow α tp tc u =>
-        ∃ u', w = .deadMutBorrow α tp tc u' ∧ RawCyclicReprOpt D u u'
-    | .cyclicMutBorrow ℓ α tp tc u =>
-        ∃ u', w = .cyclicMutBorrow ℓ α tp tc u' ∧ RawCyclicRepr D u u'
-    | .virtualMutLoan α₀ α u τ ts =>
-        ∃ u', w = .virtualMutLoan α₀ α u' τ ts ∧ RawCyclicRepr D u u'
-    | .fakeMutLoan α u => ∃ u', w = .fakeMutLoan α u' ∧ RawCyclicRepr D u u'
-    | .shrLoan vis ℓ α u => ∃ u', w = .shrLoan vis ℓ α u' ∧ RawCyclicRepr D u u'
-    | .shrBorrow ℓ P α₀ τ₀ α τ =>
-        ∃ τ', w = .shrBorrow ℓ P α₀ τ₀ α τ' ∧ BC.Compat D τ τ'
-    | .deadShrBorrow α τ u =>
-        ∃ u', w = .deadShrBorrow α τ u' ∧ RawCyclicReprOpt D u u'
-    | .bot u τ => ∃ u', w = .bot u' τ ∧ RawCyclicReprOpt D u u'
-    | .adt T tag cons αs ts vs =>
-        ∃ cons' ws, w = .adt T tag cons' αs ts ws ∧
-          (cons' = cons ∨ (cons = false ∧ cons' = true)) ∧ RawCyclicReprList D vs ws
-    | .cyclicMutLoan vis ℓ α τ _ =>
-        ∃ τ' ts', w = .cyclicMutLoan vis ℓ α τ' ts' ∧ BC.Compat D τ τ' ∧
-          ∀ τ'' ∈ ts', BC.Compat D τ' τ'' := by
-  unfold RawCyclicRepr at h
-  split at h
-  case h_1 => cases h; rfl
-  case h_2 => obtain ⟨rfl, hc⟩ := h; exact ⟨_, rfl, hc⟩
-  case h_3 | h_4 => exact ⟨_, rfl, h⟩
-  case h_5 => obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := h; rfl
-  case h_6 | h_8 | h_9 =>
-      obtain ⟨rfl, rfl, rfl, rfl, hc⟩ := h
-      exact ⟨_, rfl, hc⟩
-  case h_7 | h_11 =>
-      obtain ⟨rfl, rfl, rfl, hc⟩ := h
-      exact ⟨_, rfl, hc⟩
-  case h_10 | h_14 => obtain ⟨rfl, hc⟩ := h; exact ⟨_, rfl, hc⟩
-  case h_12 =>
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, hc⟩ := h
-      exact ⟨_, rfl, hc⟩
-  case h_13 => obtain ⟨rfl, rfl, hc⟩ := h; exact ⟨_, rfl, hc⟩
-  case h_15 =>
-      obtain ⟨rfl, rfl, rfl, rfl, hf, hc⟩ := h
-      exact ⟨_, _, rfl, hf, hc⟩
-  case h_16 =>
-      obtain ⟨rfl, rfl, rfl, hb, hs⟩ := h
-      exact ⟨_, _, rfl, hb, hs⟩
-  case h_17 => cases h
 
 end BorrowCheck.LLBCA
 

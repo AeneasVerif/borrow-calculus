@@ -53,8 +53,9 @@
 
   ### Match and CALL simulation
 
-  * **`Eval-Match-Adt`** uses checked physical refinement or finite mixed
-    initial/cyclic preparation followed by the selected current-view write.
+  * BC's **`Eval-Match-Adt`** constructs LLBCα **`Eval-Match`** using whole-environment
+    refinement, obtained from checked physical or finite mixed initial/cyclic
+    preparation followed by the selected current-view write.
     Both preserve the original constructor, exact selected BC environment,
     full simulation invariant and counted acyclicity.
   * **`Eval-Call-*`** constructively selects arbitrary held arguments, declared
@@ -307,7 +308,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       obtain ⟨out, heval, hsim⟩ :=
         block_sim (Δ := Δ) (Γ := Γ) (n := n) (Ω := Ω) (b := b_l)
           hD hbchk hinv Out_l hblock
-      exact ⟨out, .matchCons hs' hplace hget heval, hsim.mono hsubset⟩
+      exact ⟨out, .match hs' hplace hget (.refl rfl) heval, hsim.mono hsubset⟩
   | @matchAdt _ _ _ _ p π T αs τs T_d branches Ωs outs
       hs' hacc hT hbound hcover hwrite hblocks hsubset =>
       /- Exact folded access selects the concrete constructor; coverage gives
@@ -319,7 +320,6 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       obtain ⟨l, hget⟩ := List.getElem?_of_mem hmem
       obtain ⟨n_l, b_l⟩ := br
       subst hbr1
-      have hshared := matchPlace_constructor_view hinv hacc hT hpl
       obtain ⟨Ω_l, huv, hinv_l, hΩ_l⟩ :=
         refinePlace_sim hD hinv hacc hT hpl
           (hwrite l (n_l, b_l) hget)
@@ -328,8 +328,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       obtain ⟨out, heval, hsim⟩ :=
         block_sim (Δ := Δ) (Γ := Γ) (n := n) (Ω := Ω_l) (b := b_l)
           hD hbchk hinv_l _ hblk
-      exact ⟨out, .matchAdt hs' hacc hpl hT hget hshared
-        (hwrite l (n_l, b_l) hget) (huv.toRaw hD) hΩ_l heval,
+      exact ⟨out, .match hs' hpl hget (huv.toRaw hD hinv) heval,
         hsim.mono (hsubset l (n_l, b_l) hget)⟩
   | @loop _ _ _ _ b Γ_f Ω_f Out_b
       hs' hle hsub hall hbody hnonunit hback hOut =>

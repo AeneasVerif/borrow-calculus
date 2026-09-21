@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBC.Proofs.Sim.WeakInitialRefinement
+public import BorrowCheck.LLBC.Proofs.Sim.WeakRefinement
 public import BorrowCheck.LLBC.Proofs.Sim.EndLifetimes
 
 @[expose] public section

@@ -1,12 +1,9 @@
 /-
   BorrowCheck.LLBCA.Proofs.CheckedViewUpdate — Checked view-update witnesses
 
-  These stronger proof-side rules refine the lightweight shape/conversion
-  helper in `doc/Proofs/llbca.typ`, § Indexed view-update helper.
-
-  `Eval-Match-Adt` refines the *view* we have of an ADT, and is the only rule of
-  either system that writes through a place taken at capability `immut`. Place
-  evaluation is the wrong tool for that write: on dereferencing a shared borrow
+  These proof-side construction witnesses support BC match simulation;
+  they are not operational LLBCα rules. They rebuild a view along a BC access.
+  Place evaluation is the wrong tool for that write: on dereferencing a shared borrow
   it jumps to the matching shared loan (`PlaceProj-Deref-SharedBorrow`), whereas
   BC's own `PlaceProj-Deref-SharedBorrow` stays *inside* the borrow and BC's
   `Write-SharedBorrow` rewrites the type it stores.
@@ -28,7 +25,6 @@ public import BorrowCheck.BC.EvalRvalue
 public import BorrowCheck.LLBCA.Subtyping
 public import BorrowCheck.LLBCA.ToBC
 public import BorrowCheck.DocGen.Attr
-public import BorrowCheck.LLBCA.ViewUpdate
 
 @[expose] public section
 
@@ -147,29 +143,6 @@ inductive UpdateViewPlace (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Ω : E
       UpdateView D Δ Γ ∅ Ω.loanSet v place.elems τ_n v' →
       EnvWrite Ω ⟨i, []⟩ v' Ω' →
       UpdateViewPlace D Δ Γ Ω place τ_n Ω'
-
-/-- Erase only the proof-side guards, preserving the indexed physical update. -/
-theorem UpdateView.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value} {P : Projs} {τ_n : BC.Value}
-    (h : UpdateView D Δ Γ Α Λ v P τ_n v') :
-    RawUpdateView D Δ Γ Α Λ v P τ_n v' := by
-  induction h with
-  | base hp _ _ hsub hto => exact .base hp hsub hto
-  | derefShrBorrow hv hp hα hacc hwrite _ _ hv' =>
-      exact .derefShrBorrow hv hp hα hacc hwrite hv'
-  | derefBox hv hp _ hv' ih => exact .derefBox hv hp ih hv'
-  | derefMutBorrow hv hp _ hv' ih => exact .derefMutBorrow hv hp ih hv'
-  | enterShrLoan hv _ hv' ih => exact .enterShrLoan hv ih hv'
-  | enterFakeMutLoan hv hdead _ hv' ih => exact .enterFakeMutLoan hv hdead ih hv'
-  | fieldTuple hv hp hget _ hv' ih => exact .fieldTuple hv hp hget ih hv'
-  | fieldAdt hv hp hget _ hv' ih => exact .fieldAdt hv hp hget ih hv'
-
-theorem UpdateViewPlace.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Ω Ω' : Env} {p : BC.Place} {τ_n : BC.Value}
-    (h : UpdateViewPlace D Δ Γ Ω p τ_n Ω') :
-    RawUpdateViewPlace D Δ Γ Ω p τ_n Ω' := by
-  cases h with
-  | place hfind hlook hupdate hwrite => exact .place hfind hlook hupdate.toRaw hwrite
 
 end BorrowCheck.LLBCA
 

@@ -5,6 +5,8 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ViewUpdate.ViewUpdate
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Initial.InitialViewConstruction
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorViewFrozen
 public import BorrowCheck.LLBCA.Refinement
+public import BorrowCheck.LLBCA.Proofs.RawRepresentationWrites
+public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 
 @[expose] public section
 
@@ -56,32 +58,55 @@ theorem CurrentViewSpine.read {Γ : BC.LftCtx} {v w : Value} {Pi : PathElems}
           cases e with
           | var | deref | loan | cycle | bot | field => cases h
 
-/-- Checked refinement supplies an actual lightweight refinement at identical endpoints. -/
+/-- A checked binding step embeds into whole-environment refinement. -/
 theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') (hD : D.WellFormed) :
-    RawDirectRefine D Δ Γ Ω Ω' := by
+    {Ω Ω' : Env} (h : DirectRefine D Δ Γ Ω Ω') (hD : D.WellFormed)
+    (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) :
+    RawRefine D Δ Γ Ω Ω' := by
   cases h with
-  | physical hlook hsub _ hwrite => exact .physical hlook hsub hwrite
+  | physical hlook hsub hcheck hwrite =>
+      have he := hwrite.det (.base hlook (.base rfl rfl) rfl)
+      subst Ω'
+      exact .subtype (EnvSubtype.update_lookup hlook hsub)
   | initial hlook hread hs hsupport hwrite hcheck henv =>
       obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
       have hsb := hnew.read_at hwrite.readback
       simp only [Value.WellFormed] at hsb
-      exact .initial hlook hread (hs.toCompat hD hsb.2.2.1).symm hwrite henv
+      obtain ⟨b₀, hb₀⟩ := Env.mem_bindings_of_lookup hlook
+      have hrepr := hwrite.raw_repr (hw _ hb₀) hread
+        (.shrBorrow rfl (hs.toCompat hD hsb.2.2.1).symm (.refl rfl) rfl)
+      have he := henv.det (.base hlook (.base rfl rfl) rfl)
+      subst Ω'
+      exact .views (RawEnvRepr.update hw hlook hrepr)
   | current hlook hspine hlive hsupport hs hwrite hcheck henv =>
       obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
       have hsb := hnew.read_at hwrite.readback
       simp only [Value.WellFormed] at hsb
-      exact .current hlook hspine.read (hs.toCompat hD hsb.2.2.2).symm hwrite henv
+      obtain ⟨b₀, hb₀⟩ := Env.mem_bindings_of_lookup hlook
+      have hrepr := hwrite.raw_repr (hw _ hb₀) hspine.read
+        (.shrBorrow rfl (.refl rfl) (hs.toCompat hD hsb.2.2.2).symm rfl)
+      have he := henv.det (.base hlook (.base rfl rfl) rfl)
+      subst Ω'
+      exact .views (RawEnvRepr.update hw hlook hrepr)
   | cyclic hlook hrepr hcheck hpairs hwrite =>
       obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
-      exact .cyclic hlook (hrepr.toRaw hD hnew) hwrite
+      have he := hwrite.det (.base hlook (.base rfl rfl) rfl)
+      subst Ω'
+      exact .views (RawEnvRepr.update hw hlook (hrepr.toRaw hD hnew))
 
 theorem Refine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') (hD : D.WellFormed) :
+    {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') (hD : D.WellFormed)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) :
     RawRefine D Δ Γ Ω Ω' := by
+  revert hinv
   induction h with
-  | refl he => exact .refl he
-  | step hd _ ih => exact .step (hd.toRaw hD) ih
+  | refl he => intro hinv; exact .refl he
+  | step hd ht ih =>
+      intro hinv
+      have hwf := hinv.core.1
+      simp only [Env.consAnonList_nil] at hwf
+      exact .trans (hd.toRaw hD (fun p hp => (hwf.bindingsWf p hp).weak hD))
+        (ih (hd.preserves hinv))
 
 theorem Env.InitialViews.trans
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}

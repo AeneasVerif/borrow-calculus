@@ -96,24 +96,7 @@ theorem switchFallback_case {op : BC.Operand} {lv : Literal} {Ω' : Env}
   obtain ⟨br', hm', rfl⟩ := List.mem_map.mp hm
   exact hn br' hm'
 
-theorem matchCons_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
-    {αs : List (Option BC.Lifetime)} {τs : List BC.Value} {vs : List Value}
-    {π : Path} {b : BC.Block} {branches : List (Nat × BC.Block)}
-    (he : s = .match p branches)
-    (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)
-    (hb : branches[l]? = some (c, b)) (ih : BlockSimulation D Δ Γ Ω n b o) :
-    StatementSimulation D Δ Γ Ω n s o := by
-  subst s
-  intro hs Ω_l hEnv
-  obtain ⟨π_l, τs_l, ws, hp_l⟩ := hp.match_toLLBC hEnv
-  obtain ⟨o_l, hbody, ho, hout⟩ := ih hs Ω_l hEnv
-  refine ⟨o_l, ?_, ho, hout⟩
-  simp only [BC.Statement.subst]
-  refine .match (l := l) rfl (.refl rfl) hp_l ?_ hbody
-  rw [Call.substCtorBranches_eq_map, List.getElem?_map, hb]
-  rfl
-
-theorem matchAdt_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
+theorem match_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
     {αs : List (Option BC.Lifetime)} {τs : List BC.Value} {vs : List Value}
     {π : Path} {Ω' : Env} {b : BC.Block} {branches : List (Nat × BC.Block)}
     (he : s = .match p branches)

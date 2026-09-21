@@ -182,7 +182,8 @@ partial def mappedArgs
     let explicitOptionalArgument :=
       (entry.name == "avdmb" && i == 3) ||
       (entry.name == "avdsb" && i == 2) ||
-      (entry.name == "avbot" && i == 0)
+      (entry.name == "avbot" && i == 0) ||
+      (entry.name == "prawcyclicrepr" && i > 0)
     let rendered ← if explicitOptionalArgument && argFn == ``Option.some then
       pure s!"#psome(${← ppArg argArgs[1]!}$)"
     else if explicitOptionalArgument && argFn == ``Option.none then

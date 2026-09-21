@@ -182,30 +182,35 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   cases v with
   | lit l =>
       rw [show w = .lit l from h.invert]
-      rfl
+      exact .lit rfl rfl
   | var x v =>
       obtain ⟨w, rfl, hc⟩ := h.invert
       simp only [Value.WellFormed] at hw
       obtain ⟨τ, hlook, hw, hrest⟩ := hw
-      exact ⟨rfl, hc.toRaw hD hw⟩
+      exact .var rfl (hc.toRaw hD hw) rfl
   | tuple vs =>
       obtain ⟨ws, rfl, hc⟩ := h.invert
       simp only [Value.WellFormed] at hw
-      exact hc.toRaw hD hw
+      exact .tuple rfl (hc.toRaw hD hw) rfl
   | box v =>
       obtain ⟨w, rfl, hc⟩ := h.invert
       simp only [Value.WellFormed] at hw
-      exact hc.toRaw hD hw
+      exact .box rfl (hc.toRaw hD hw) rfl
   | mutLoan vis ℓ α₀ α τ_f τs =>
-      rw [show w = .mutLoan vis ℓ α₀ α τ_f τs from h.invert]
-      exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+      have he : w = .mutLoan vis ℓ α₀ α τ_f τs := h.invert
+      subst w
+      simp only [Value.WellFormed] at hw
+      refine .mutLoan rfl (.refl rfl) ?_ rfl
+      intro τ hτ
+      exact (hw.2.2.1.mem_subtype (List.mem_cons_of_mem _ hτ)).toCompat hD hw.2.2.2.1
   | mutBorrow ℓ α₀ α τ v =>
       obtain ⟨w, rfl, hc⟩ := h.invert
       simp only [Value.WellFormed] at hw
-      exact ⟨rfl, rfl, rfl, rfl, hc.toRaw hD hw.2.2.1⟩
+      exact .mutBorrow rfl (.refl rfl) (hc.toRaw hD hw.2.2.1) rfl
   | deadMutBorrow α τ_p τ_c v =>
       obtain ⟨w, rfl, hc⟩ := h.invert
-      refine ⟨rfl, rfl, rfl, hc.toRaw (Α := Α) (allowDead := true) hD ?_⟩
+      refine .deadMutBorrow rfl (.refl rfl) (.refl rfl)
+        (hc.toRaw (Α := Α) (allowDead := true) hD ?_) rfl
       intro u he
       subst w
       simp only [Value.WellFormed] at hw
@@ -213,33 +218,36 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | cyclicMutBorrow ℓ α τ_p τ_c v =>
       obtain ⟨w, rfl, hc⟩ := h.invert
       simp only [Value.WellFormed] at hw
-      exact ⟨rfl, rfl, rfl, rfl, hc.toRaw hD hw.2.2.2.1⟩
+      exact .cyclicMutBorrow rfl (.refl rfl) (.refl rfl) (hc.toRaw hD hw.2.2.2.1) rfl
   | virtualMutLoan α₀ α v τ_f τs =>
       obtain ⟨w, rfl, hc⟩ := h.invert
       simp only [Value.WellFormed] at hw
-      exact ⟨rfl, rfl, rfl, rfl, hc.toRaw hD hw.1⟩
+      refine .virtualMutLoan rfl (hc.toRaw hD hw.1) (.refl rfl) ?_ rfl
+      intro τ hτ
+      exact (hw.2.2.2.1.mem_subtype (List.mem_cons_of_mem _ hτ)).toCompat hD hw.2.2.2.2.2.1
   | fakeMutLoan α v =>
       obtain ⟨w, rfl, hc⟩ := h.invert
       simp only [Value.WellFormed] at hw
-      exact ⟨rfl, hc.toRaw hD hw⟩
+      exact .fakeMutLoan rfl (hc.toRaw hD hw) rfl
   | shrLoan vis ℓ α v =>
       obtain ⟨w, rfl, hc⟩ := h.invert
       simp only [Value.WellFormed] at hw
-      exact ⟨rfl, rfl, rfl, hc.toRaw hD hw.2⟩
+      exact .shrLoan rfl (hc.toRaw hD hw.2) rfl
   | shrBorrow ℓ P α₀ τ₀ α τ =>
       obtain ⟨τ', rfl, hs⟩ := h.invert
       simp only [Value.WellFormed] at hw
-      exact ⟨rfl, rfl, rfl, rfl, rfl, (hs.toCompat hD hw.2.2.2).symm⟩
+      exact .shrBorrow rfl (.refl rfl) (hs.toCompat hD hw.2.2.2).symm rfl
   | deadShrBorrow α τ v =>
       obtain ⟨w, rfl, hc⟩ := h.invert
-      refine ⟨rfl, rfl, hc.toRaw (Α := Α) (allowDead := true) hD ?_⟩
+      refine .deadShrBorrow rfl (.refl rfl)
+        (hc.toRaw (Α := Α) (allowDead := true) hD ?_) rfl
       intro u he
       subst w
       simp only [Value.WellFormed] at hw
       exact hw.2.2.2.1
   | bot v τ =>
       obtain ⟨w, rfl, hc⟩ := h.invert
-      refine ⟨rfl, hc.toRaw (Α := Α) (allowDead := allowDead) hD ?_⟩
+      refine .bot rfl (.refl rfl) (hc.toRaw (Α := Α) (allowDead := allowDead) hD ?_) rfl
       intro u he
       subst w
       simp only [Value.WellFormed] at hw
@@ -247,11 +255,11 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | adt T n q αs τs vs =>
       obtain ⟨q', ws, rfl, hq, hc⟩ := h.invert
       simp only [Value.WellFormed] at hw
-      exact ⟨rfl, rfl, rfl, rfl, hq, hc.toRaw hD hw.2.1⟩
+      exact .adt rfl rfl (fun _ _ => .refl rfl) (hc.toRaw hD hw.2.1) rfl
   | cyclicMutLoan vis ℓ α τ_f τs =>
       obtain ⟨σ_f, σs, rfl, hb, hs⟩ := h.invert
       simp only [Value.WellFormed] at hw
-      refine ⟨rfl, rfl, rfl, (hb.toCompat hD hw.2.2.1).symm, ?_⟩
+      refine .cyclicMutLoan rfl (hb.toCompat hD hw.2.2.1).symm ?_ rfl
       intro τ hτ
       exact (hw.2.1.mem_subtype (List.mem_cons_of_mem _ hτ)).toCompat hD hw.2.2.1
 termination_by sizeOf v
@@ -264,14 +272,14 @@ theorem CyclicReprList.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   cases vs with
   | nil =>
       cases ws with
-      | nil => trivial
+      | nil => exact .nil rfl rfl
       | cons w ws => cases h
   | cons v vs =>
       cases ws with
       | nil => cases h
       | cons w ws =>
           simp only [Values.WellFormed] at hw
-          exact ⟨h.1.toRaw hD hw.1, h.2.toRaw hD hw.2⟩
+          exact .cons rfl (h.1.toRaw hD hw.1) (h.2.toRaw hD hw.2) rfl
 termination_by sizeOf vs
 
 theorem CyclicReprOpt.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -282,12 +290,12 @@ theorem CyclicReprOpt.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   cases v with
   | none =>
       cases w with
-      | none => trivial
+      | none => exact .none rfl rfl
       | some w => cases h
   | some v =>
       cases w with
       | none => cases h
-      | some w => exact CyclicRepr.toRaw h hD (hw w rfl)
+      | some w => exact .some rfl (CyclicRepr.toRaw h hD (hw w rfl)) rfl
 termination_by sizeOf v
 end
 

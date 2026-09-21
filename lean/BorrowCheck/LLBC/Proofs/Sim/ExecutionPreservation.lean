@@ -302,7 +302,7 @@ theorem EvalStmt.free_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
         (by simpa only [Value.toBC] using hc.symm) hw
       exact hwhole.unbox
   | abort he | nop he | «return» he | «break» he | «continue» he | assign he
-  | switchBranch he | switchFallback he | matchCons he | matchAdt he
+  | switchBranch he | switchFallback he | «match» he
   | loopOutOfFuel he | loopContinue he | loopExit he | callOutOfFuel he
   | callBodyReturn he | callBodyStop he => cases he
 

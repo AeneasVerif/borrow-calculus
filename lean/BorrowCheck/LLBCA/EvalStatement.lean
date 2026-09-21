@@ -20,7 +20,6 @@ public import BorrowCheck.LLBCA.EvalRvalue
 public import BorrowCheck.LLBCA.Overwritable
 public import BorrowCheck.LLBCA.Compatibility
 public import BorrowCheck.LLBCA.Reorganization
-public import BorrowCheck.LLBCA.ViewUpdate
 public import BorrowCheck.LLBCA.Refinement
 public import BorrowCheck.DocGen.Attr
 
@@ -215,35 +214,14 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       (∀ br ∈ branches, br.1 ≠ lv) →
       EvalBlock D Δ Γ Ω' n b_other o →
       EvalStmt D Δ Γ Ω n s o
-  /-- Eval-Match-Cons: a concrete ADT selects its branch by its constructor index,
-      independently of its stored view's constructor flag. -/
-  | matchCons : ∀ {Γ : LftCtx} {Ω : Env} {m : Nat} {s : Statement}
-      {o : Outcome} {p T n cons αs τs vs π b_l} {l : Nat}
+  /-- Eval-Match: select the concrete constructor's branch and refine its entry state. -/
+  | «match» : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
+      {o : Outcome} {p T c cons αs τs vs π Ω_l b_l} {l : Nat}
       {branches : List (Nat × Block)},
       s = .match p branches →
-      Place Γ Ω p .immut (.adt T n cons αs τs vs) π →
-      branches[l]? = some (n, b_l) →
-      EvalBlock D Δ Γ Ω m b_l o →
-      EvalStmt D Δ Γ Ω m s o
-  /-- Eval-Match-Adt: the exact folded BC view and the concrete constructor
-      may have different arguments. Shared typing relates the accessed value
-      to the constructor view. Checked refinement must convert exactly to BC's
-      constructor write on the original environment. -/
-  | matchAdt : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome}
-      {p T c cons αs τs αs₀ τs₀ vs π π_BC T_d Ω_l «Ω_BC,l» b_l} {l : Nat}
-      {branches : List (Nat × Block)},
-      s = .match p branches →
-      BC.EnvAccess Γ Ω.toBC p .immut (.adt T αs τs) π_BC →
-      Place Γ Ω p .immut (.adt T c cons αs₀ τs₀ vs) π →
-      D.HasTypeDecl T T_d →
+      Place Γ Ω p .immut (.adt T c cons αs τs vs) π →
       branches[l]? = some (c, b_l) →
-      SharedSubtypeVT D Δ Γ (.adt T c cons αs₀ τs₀ vs)
-        (.cons T c αs τs (T_d.fieldTypes c αs τs)) →
-      BC.EnvWrite Ω.toBC π_BC
-        (.cons T c αs τs (T_d.fieldTypes c αs τs)) «Ω_BC,l» →
       RawRefine D Δ Γ Ω Ω_l →
-      Ω_l.toBC = «Ω_BC,l» →
       EvalBlock D Δ Γ Ω_l n b_l o →
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Loop-OutOfFuel -/
@@ -418,8 +396,7 @@ attribute [docRule "Assign"] EvalStmt.assign
 attribute [docRule "Free"] EvalStmt.free
 attribute [docRule "Switch-Branch"] EvalStmt.switchBranch
 attribute [docRule "Switch-Fallback"] EvalStmt.switchFallback
-attribute [docRule "Match-Cons"] EvalStmt.matchCons
-attribute [docRule "Match-Adt"] EvalStmt.matchAdt
+attribute [docRule "Match"] EvalStmt.«match»
 attribute [docRule "Loop-OutOfFuel"] EvalStmt.loopOutOfFuel
 attribute [docRule "Loop-Continue"] EvalStmt.loopContinue
 attribute [docRule "Loop-Exit"] EvalStmt.loopExit

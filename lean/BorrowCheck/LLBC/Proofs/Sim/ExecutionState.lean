@@ -6,7 +6,7 @@ public import BorrowCheck.LLBC.Proofs.Sim.Operands
 public import BorrowCheck.LLBC.Proofs.Sim.Reorganization
 public import BorrowCheck.LLBC.Proofs.Sim.WeakSubtyping
 public import BorrowCheck.LLBC.Proofs.Sim.WeakLoanUniqueness
-public import BorrowCheck.LLBC.Proofs.Sim.WeakInitialRefinement
+public import BorrowCheck.LLBC.Proofs.Sim.WeakRefinement
 public import BorrowCheck.LLBC.Proofs.Sim.WeakMetadataEnding
 public import BorrowCheck.LLBC.Proofs.Sim.WeakRuntimeMetadata
 public import BorrowCheck.LLBC.Proofs.Sim.WeakCleanup
@@ -39,16 +39,8 @@ theorem ExecutionState.declsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem RawRefine.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : RawRefine D Δ Γ Ω Ω')
-    (hs : ExecutionState D Δ Γ Ω) : ExecutionState D Δ Γ Ω' := by
-  revert hs
-  induction h with
-  | refl he =>
-      intro hs
-      cases he
-      exact hs
-  | step hstep htail ih =>
-      intro hs
-      exact ih (hstep.weak_preservation hs)
+    (hs : ExecutionState D Δ Γ Ω) : ExecutionState D Δ Γ Ω' :=
+  h.simInv_preservation hs
 
 theorem EvalOp.literal_refinement_state {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {op : BC.Operand} {lv : Literal}
@@ -208,7 +200,7 @@ theorem RawRefine.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hEnv : EnvToLLBC D Δ Ω Ω_l) :
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧
       ExecutionState D Δ Γ Ω' := by
-  obtain ⟨Ω'_l, hr, he, hm⟩ := RefinementSimulation.refine_transfer h hs.refinement hEnv
+  obtain ⟨Ω'_l, hr, he, hm⟩ := RefinementSimulation.refine_transfer h hs hEnv
   exact ⟨Ω'_l, hr, he, h.weak_preservation hs⟩
 
 end BorrowCheck.LLBCA

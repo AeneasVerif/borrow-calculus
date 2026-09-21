@@ -292,7 +292,7 @@
 #let eswitch(op, branches, fallback) = $#kw("switch") thin #op thin
   \{ #branches thin #fallback \}$
 
-/// Case analysis: match p { branches }, without a fallback. Eval-Match-Adt
+/// Case analysis: match p { branches }, without a fallback. In BC, Eval-Match-Adt
 /// requires every constructor; Eval-Match-Cons requires the selected branch.
 #let ematch(p, branches) = $#kw("match") thin #p thin \{ #branches \}$
 
@@ -477,7 +477,7 @@
 /// Apply a lifetime substitution.
 #let lsubst(sigma, value) = $#sigma \(#value\)$
 
-/// Compatibility judgement: 𝒟 ⊢ τ₀ ≈ τ₁
+/// Compatibility judgement: 𝒟 ⊢ τ₀ ∼ τ₁
 #let jcompat(dctx, t0, t1) = $#dctx tack.r #t0 ~ #t1$
 
 /// Copy judgement: Δ ⊢ copy(τ) = τ'
@@ -573,7 +573,7 @@
 #let jrefine(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine" #omega2$
 #let jrefinestar(dctx, delta, gamma, omega, omega2) = $#dctx, #delta, #gamma tack.r #omega arrow.r.double_"refine"^* #omega2$
 
-#let prawcyclicrepr(dctx, v, v2) = $#dctx tack.r #v arrow.r.double_"repr" #v2$
+#let prawcyclicrepr(dctx, v, v2) = $#dctx tack.r #v approx #v2$
 
 /// Internal checked judgements are not the reference's permissive rules.
 #let jcheckedrefine(dctx, delta, gamma, omega, omega2) = $#kw("checked") thin #jrefine(dctx, delta, gamma, omega, omega2)$

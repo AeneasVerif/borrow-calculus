@@ -154,7 +154,7 @@ private theorem source_statement_step
       obtain ⟨out, heval, hresult⟩ :=
         source_block_step hD hcall hLower ht hty hf₀ hcs₀ hsig hw
           hinv hb hv hsaved hbody
-      refine ⟨out, .matchCons (l := l) rfl hplace ?_ heval, hresult.mono hsubset⟩
+      refine ⟨out, .match (l := l) rfl hplace ?_ (.refl rfl) heval, hresult.mono hsubset⟩
       rw [substCtorBranches_eq_map, List.getElem?_map, hget]
       rfl
   | @matchAdt Ξ Ω_s s Out p π T αs τs T_d branches Ωs outs
@@ -184,14 +184,12 @@ private theorem source_statement_step
         envWrite_wellFormed hD (hwrites l (c, b_l) hget) (envAccess_read hacc) hw
           (.consAdt rfl rfl hT (.refl rfl) (hbounds _ (List.mem_of_getElem? hget))
             rfl rfl (fun _ _ => .refl rfl))
-      have hshared := matchPlace_constructor_view hinv hacc' hT hpl
       obtain ⟨E_l, href, hi_l, hb_l, hv_l, hf_l⟩ :=
         refinePlace_frameTransport hD hinv hv hacc' hT hpl hwrite
       obtain ⟨out, heval, hresult⟩ :=
         source_block_step hD hcall hLower ht hty hf₀ hcs₀ hsig hw_l
           hi_l hb_l hv_l (hsaved.trans hf_l) (hbranches l (c, b_l) hget)
-      refine ⟨out, .matchAdt (l := l) rfl hacc' hpl hT ?_ hshared hwrite
-        (href.toRaw hD) hb_l heval,
+      refine ⟨out, .match (l := l) rfl hpl ?_ (href.toRaw hD hinv) heval,
         (hresult.mono (hsubsets l (c, b_l) hget)).prepend hf_l⟩
       rw [substCtorBranches_eq_map, List.getElem?_map, hget]
       rfl
