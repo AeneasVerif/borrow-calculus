@@ -50,7 +50,7 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.Subtype,
         ``LLBCA.Forgettable, ``LLBCA.Overwritable, ``LLBCA.Copy,
         ``LLBCA.Moveable,
-        ``LLBCA.RawCyclicRepr, ``LLBCA.RawRefine,
+        ``LLBCA.EqModComp, ``LLBCA.RawRefine,
         ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt, ``LLBCA.EvalBlock,
         ``LLBCA.Value.EndLifetimes,
         ``LLBCA.DirectReorg, ``LLBCA.DirectReorgEnd ]) ]

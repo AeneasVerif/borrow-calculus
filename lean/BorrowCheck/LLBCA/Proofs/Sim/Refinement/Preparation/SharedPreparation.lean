@@ -77,7 +77,7 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (.shrBorrow rfl (hs.toCompat hD hsb.2.2.1).symm (.refl rfl) rfl)
       have he := henv.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
-      exact .views (RawEnvRepr.update hw hlook hrepr)
+      exact .eqModComp (EnvEqModComp.update hw hlook hrepr)
   | current hlook hspine hlive hsupport hs hwrite hcheck henv =>
       obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
       have hsb := hnew.read_at hwrite.readback
@@ -87,12 +87,12 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (.shrBorrow rfl (.refl rfl) (hs.toCompat hD hsb.2.2.2).symm rfl)
       have he := henv.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
-      exact .views (RawEnvRepr.update hw hlook hrepr)
+      exact .eqModComp (EnvEqModComp.update hw hlook hrepr)
   | cyclic hlook hrepr hcheck hpairs hwrite =>
       obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
       have he := hwrite.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
-      exact .views (RawEnvRepr.update hw hlook (hrepr.toRaw hD hnew))
+      exact .eqModComp (EnvEqModComp.update hw hlook (hrepr.toRaw hD hnew))
 
 theorem Refine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') (hD : D.WellFormed)

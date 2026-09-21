@@ -221,7 +221,7 @@ theorem refine_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         SubtypingSimulation.envSubtype_transfer (ReorgMemory.of_simInv hs) hsub hEnv
       exact ⟨Ω'_l, hr, he, State.of_simInv
         ⟨hsub.weak_preservation hs.1, hsub.closedCycles hs.2⟩⟩
-  | views hrepr =>
+  | eqModComp hrepr =>
       exact ⟨Ω_l, .refl rfl, hrepr.toLLBC hs.1.declsWf hs.1.bindingsWf hEnv,
         State.of_simInv ⟨hrepr.weak_preservation hs.1, hrepr.closedCycles hs.2⟩⟩
   | refl he =>

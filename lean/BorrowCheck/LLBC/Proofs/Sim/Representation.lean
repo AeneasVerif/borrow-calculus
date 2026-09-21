@@ -16,9 +16,9 @@ private theorem repr_annotation {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 mutual
 
-theorem RawCyclicRepr.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v v' : Value} {w : LLBC.Value}
-    (h : RawCyclicRepr D v v') (hD : D.WellFormed)
+    (h : EqModComp D v v') (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) (hr : ToLLBC D Δ v w) : ToLLBC D Δ v' w := by
   cases h with
   | lit hv hv' => subst v; subst v'; exact hr
@@ -132,9 +132,9 @@ theorem RawCyclicRepr.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact hc.toLLBC hD hw.2.1 hr
 termination_by sizeOf v
 
-theorem RawCyclicReprList.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem EqModCompList.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     {vs vs' : List Value} {ws : List LLBC.Value}
-    (h : RawCyclicReprList D vs vs') (hD : D.WellFormed)
+    (h : EqModCompList D vs vs') (hD : D.WellFormed)
     (hw : Values.WeakWellFormed D Δ vs) (hr : List.Forall₂ (ToLLBC D Δ) vs ws) :
     List.Forall₂ (ToLLBC D Δ) vs' ws := by
   cases h with
@@ -147,9 +147,9 @@ termination_by sizeOf vs
 
 end
 
-theorem RawEnvRepr.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem EnvEqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env}
-    (h : RawEnvRepr D Ω Ω') (hD : D.WellFormed)
+    (h : EnvEqModComp D Ω Ω') (hD : D.WellFormed)
     (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
     (hr : EnvToLLBC D Δ Ω Ω_l) : EnvToLLBC D Δ Ω' Ω_l := by
   induction h generalizing Ω_l with

@@ -7,9 +7,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 
 namespace BorrowCheck.LLBCA
 
-theorem RawEnvRepr.lookup {D : BC.DeclCtx} {Ω Ω' : Env}
-    (h : RawEnvRepr D Ω Ω') (i : Nat) :
-    Option.Rel (RawCyclicRepr D) (Ω.lookup i) (Ω'.lookup i) := by
+theorem EnvEqModComp.lookup {D : BC.DeclCtx} {Ω Ω' : Env}
+    (h : EnvEqModComp D Ω Ω') (i : Nat) :
+    Option.Rel (EqModComp D) (Ω.lookup i) (Ω'.lookup i) := by
   induction h generalizing i with
   | empty hΩ hΩ' =>
       subst hΩ; subst hΩ'
@@ -29,9 +29,9 @@ theorem RawEnvRepr.lookup {D : BC.DeclCtx} {Ω Ω' : Env}
             List.getElem?_cons_succ] using ih i
 
 theorem EnvRead.raw_repr {D : BC.DeclCtx} {Ω Ω' : Env}
-    (hR : ∀ i, Option.Rel (RawCyclicRepr D) (Ω.lookup i) (Ω'.lookup i))
+    (hR : ∀ i, Option.Rel (EqModComp D) (Ω.lookup i) (Ω'.lookup i))
     {π : Path} {v : Value} (hr : EnvRead Ω π v) :
-    ∃ w, EnvRead Ω' π w ∧ RawCyclicRepr D v w := by
+    ∃ w, EnvRead Ω' π w ∧ EqModComp D v w := by
   cases hr with
   | base hl hr =>
       have h := hR π.pos
@@ -46,9 +46,9 @@ theorem EnvRead.raw_repr {D : BC.DeclCtx} {Ω Ω' : Env}
               exact ⟨u, .base hl' hu, hrel⟩
 
 theorem EnvRead.raw_repr_back {D : BC.DeclCtx} {Ω Ω' : Env}
-    (hR : ∀ i, Option.Rel (RawCyclicRepr D) (Ω.lookup i) (Ω'.lookup i))
+    (hR : ∀ i, Option.Rel (EqModComp D) (Ω.lookup i) (Ω'.lookup i))
     {π : Path} {w : Value} (hr : EnvRead Ω' π w) :
-    ∃ v, EnvRead Ω π v ∧ RawCyclicRepr D v w := by
+    ∃ v, EnvRead Ω π v ∧ EqModComp D v w := by
   cases hr with
   | base hl hr =>
       have h := hR π.pos
@@ -64,7 +64,7 @@ theorem EnvRead.raw_repr_back {D : BC.DeclCtx} {Ω Ω' : Env}
 
 theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (hs : Ω.WeakWellFormed D Δ Γ)
-    (hR : ∀ i, Option.Rel (RawCyclicRepr D) (Ω.lookup i) (Ω'.lookup i)) :
+    (hR : ∀ i, Option.Rel (EqModComp D) (Ω.lookup i) (Ω'.lookup i)) :
     Ω'.WeakWellFormed D Δ Γ := by
   refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
@@ -115,7 +115,7 @@ theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
 
 theorem Env.ClosedCycles.raw_repr {D : BC.DeclCtx} {Ω Ω' : Env}
     (hs : Ω.ClosedCycles)
-    (hR : ∀ i, Option.Rel (RawCyclicRepr D) (Ω.lookup i) (Ω'.lookup i)) :
+    (hR : ∀ i, Option.Rel (EqModComp D) (Ω.lookup i) (Ω'.lookup i)) :
     Ω'.ClosedCycles := by
   intro π vis ℓ α tf ts hr
   obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
@@ -125,13 +125,13 @@ theorem Env.ClosedCycles.raw_repr {D : BC.DeclCtx} {Ω Ω' : Env}
   obtain ⟨tp', tc', vc', rfl, htp, htc, hchild⟩ := hRb.invert
   exact ⟨π_b, β, tp', tc', vc', hb', hpre⟩
 
-theorem RawEnvRepr.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω Ω' : Env} (h : RawEnvRepr D Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ) :
+theorem EnvEqModComp.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : EnvEqModComp D Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ) :
     Ω'.WeakWellFormed D Δ Γ :=
   hs.raw_repr h.lookup
 
-theorem RawEnvRepr.closedCycles {D : BC.DeclCtx} {Ω Ω' : Env}
-    (h : RawEnvRepr D Ω Ω') (hs : Ω.ClosedCycles) : Ω'.ClosedCycles :=
+theorem EnvEqModComp.closedCycles {D : BC.DeclCtx} {Ω Ω' : Env}
+    (h : EnvEqModComp D Ω Ω') (hs : Ω.ClosedCycles) : Ω'.ClosedCycles :=
   hs.raw_repr h.lookup
 
 end BorrowCheck.LLBCA

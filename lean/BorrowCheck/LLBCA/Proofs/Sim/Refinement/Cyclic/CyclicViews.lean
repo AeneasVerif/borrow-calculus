@@ -178,7 +178,7 @@ mutual
 theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v w : Value}
     (h : CyclicRepr D Δ Γ v w) (hD : D.WellFormed)
-    (hw : w.WellFormed D Δ Γ Α allowDead) : RawCyclicRepr D v w := by
+    (hw : w.WellFormed D Δ Γ Α allowDead) : EqModComp D v w := by
   cases v with
   | lit l =>
       rw [show w = .lit l from h.invert]
@@ -268,7 +268,7 @@ theorem CyclicReprList.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {vs ws : List Value}
     (h : CyclicReprList D Δ Γ vs ws) (hD : D.WellFormed)
     (hw : Values.WellFormed D Δ Γ Α ws allowDead) :
-    RawCyclicReprList D vs ws := by
+    EqModCompList D vs ws := by
   cases vs with
   | nil =>
       cases ws with
@@ -286,7 +286,7 @@ theorem CyclicReprOpt.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v w : Option Value}
     (h : CyclicReprOpt D Δ Γ v w) (hD : D.WellFormed)
     (hw : ∀ w₀, w = some w₀ → w₀.WellFormed D Δ Γ Α allowDead) :
-    RawCyclicReprOpt D v w := by
+    EqModCompOpt D v w := by
   cases v with
   | none =>
       cases w with

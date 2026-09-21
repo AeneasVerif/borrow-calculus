@@ -2686,29 +2686,29 @@ are equal modulo their type annotations, which must simply be compatible.
       column-gutter: 1.5em,
       row-gutter: 1.5em,
       $ #nrule(
-        name: [Repr-Literal],
+        name: [EqModComp-Literal],
         $$,
         $#prawcyclicrepr($cal(D)$, $v_"lit"$, $v_"lit"$)$,
       ) $,
       $ #nrule(
-        name: [Repr-Var],
+        name: [EqModComp-Var],
         $#prawcyclicrepr($cal(D)$, $v$, $v'$)$,
         $#prawcyclicrepr($cal(D)$,
           $#avvar($a$, $v$)$, $#avvar($a$, $v'$)$)$,
       ) $,
       $ #nrule(
-        name: [Repr-Tuple],
+        name: [EqModComp-Tuple],
         $#prawcyclicrepr($cal(D)$, $#ov($v$)$, $#ov($v'$)$)$,
         $#prawcyclicrepr($cal(D)$, $(#ov($v$))$, $(#ov($v'$))$)$,
       ) $,
       $ #nrule(
-        name: [Repr-Box],
+        name: [EqModComp-Box],
         $#prawcyclicrepr($cal(D)$, $v$, $v'$)$,
         $#prawcyclicrepr($cal(D)$,
           $#avbox($v$)$, $#avbox($v'$)$)$,
       ) $,
       $ #nrule(
-        name: [Repr-MutableLoan],
+        name: [EqModComp-MutableLoan],
         $#jcompat($cal(D)$, $tau_f$, $tau'_f$)$,
         $forall tau in tau'_s, #jcompat($cal(D)$, $tau'_f$, $tau$)$,
         $#prawcyclicrepr($cal(D)$,
@@ -2716,7 +2716,7 @@ are equal modulo their type annotations, which must simply be compatible.
           $#avml($#kw("vis")$, $ell$, $alpha_0$, $alpha$, $tau'_f$, $tau'_s$)$)$,
       ) $,
       $ #nrule(
-        name: [Repr-MutableBorrow],
+        name: [EqModComp-MutableBorrow],
         $#jcompat($cal(D)$, $tau_p$, $tau'_p$)$,
         $#prawcyclicrepr($cal(D)$, $v_c$, $v'_c$)$,
         $#prawcyclicrepr($cal(D)$,
@@ -2724,7 +2724,7 @@ are equal modulo their type annotations, which must simply be compatible.
           $#avmb($ell$, $alpha_0$, $alpha^?$, $tau'_p$, $v'_c$)$)$,
       ) $,
       $ #nrule(
-        name: [Repr-DeadMutableBorrow],
+        name: [EqModComp-DeadMutableBorrow],
         $#jcompat($cal(D)$, $tau_p$, $tau'_p$)$,
         $#jcompat($cal(D)$, $tau_c$, $tau'_c$)$,
         $#prawcyclicrepr($cal(D)$, $v^?$, $v'^?$)$,
@@ -2733,7 +2733,7 @@ are equal modulo their type annotations, which must simply be compatible.
           $#avdmb($alpha^?$, $tau'_p$, $tau'_c$, $v'^?$)$)$,
       ) $,
       $ #nrule(
-        name: [Repr-CyclicMutableLoan],
+        name: [EqModComp-CyclicMutableLoan],
         $#jcompat($cal(D)$, $tau_f$, $tau'_f$)$,
         $forall tau in tau'_s, #jcompat($cal(D)$, $tau'_f$, $tau$)$,
         $#prawcyclicrepr($cal(D)$,
@@ -2741,7 +2741,7 @@ are equal modulo their type annotations, which must simply be compatible.
           $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau'_f$, $tau'_s$)$)$,
       ) $,
       $ #nrule(
-        name: [Repr-CyclicMutableBorrow],
+        name: [EqModComp-CyclicMutableBorrow],
         $#jcompat($cal(D)$, $tau_p$, $tau'_p$)$,
         $#jcompat($cal(D)$, $tau_c$, $tau'_c$)$,
         $#prawcyclicrepr($cal(D)$, $v_c$, $v'_c$)$,
@@ -2750,7 +2750,7 @@ are equal modulo their type annotations, which must simply be compatible.
           $#avcmb($ell$, $alpha^?$, $tau'_p$, $tau'_c$, $v'_c$)$)$,
       ) $,
       $ #nrule(
-        name: [Repr-VirtualMutableLoan],
+        name: [EqModComp-VirtualMutableLoan],
         $#prawcyclicrepr($cal(D)$, $v$, $v'$)$,
         $#jcompat($cal(D)$, $tau_f$, $tau'_f$)$,
         $forall tau in tau'_s, #jcompat($cal(D)$, $tau'_f$, $tau$)$,
@@ -2759,20 +2759,20 @@ are equal modulo their type annotations, which must simply be compatible.
           $#avvml($alpha_0$, $alpha$, $v'$, $tau'_f$, $tau'_s$)$)$,
       ) $,
       $ #nrule(
-        name: [Repr-FakeMutableLoan],
+        name: [EqModComp-FakeMutableLoan],
         $#prawcyclicrepr($cal(D)$, $v$, $v'$)$,
         $#prawcyclicrepr($cal(D)$,
           $#avfml($alpha^?$, $v$)$, $#avfml($alpha^?$, $v'$)$)$,
       ) $,
       $ #nrule(
-        name: [Repr-SharedLoan],
+        name: [EqModComp-SharedLoan],
         $#prawcyclicrepr($cal(D)$, $v$, $v'$)$,
         $#prawcyclicrepr($cal(D)$,
           $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$,
           $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v'$)$)$,
       ) $,
       $ #nrule(
-        name: [Repr-SharedBorrow],
+        name: [EqModComp-SharedBorrow],
         $#jcompat($cal(D)$, $tau_0$, $tau'_0$)$,
         $#jcompat($cal(D)$, $tau$, $tau'$)$,
         $#prawcyclicrepr($cal(D)$,
@@ -2780,7 +2780,7 @@ are equal modulo their type annotations, which must simply be compatible.
           $#avsb($ell$, $P$, $alpha_0$, $tau'_0$, $alpha^?$, $tau'$)$)$,
       ) $,
       $ #nrule(
-        name: [Repr-DeadSharedBorrow],
+        name: [EqModComp-DeadSharedBorrow],
         $#jcompat($cal(D)$, $tau$, $tau'$)$,
         $#prawcyclicrepr($cal(D)$, $v^?$, $v'^?$)$,
         $#prawcyclicrepr($cal(D)$,
@@ -2788,7 +2788,7 @@ are equal modulo their type annotations, which must simply be compatible.
           $#avdsb($alpha^?$, $tau'$, $v'^?$)$)$,
       ) $,
       $ #nrule(
-        name: [Repr-Adt],
+        name: [EqModComp-Adt],
         $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")$,
         $forall j < #ov($tau$).#kw("length"),
             #jcompat($cal(D)$, $tau_j$, $tau'_j$)$,
@@ -2800,7 +2800,7 @@ are equal modulo their type annotations, which must simply be compatible.
             $#ov($tau'$)$, $#ov($upsilon'$)$)$)$,
       ) $,
       $ #nrule(
-        name: [Repr-Bottom],
+        name: [EqModComp-Bottom],
         $#jcompat($cal(D)$, $tau$, $tau'$)$,
         $#prawcyclicrepr($cal(D)$, $v^?$, $v'^?$)$,
         $#prawcyclicrepr($cal(D)$,
@@ -2822,39 +2822,39 @@ optional values, and environments.
       column-gutter: 1.5em,
       row-gutter: 1.5em,
       $ #nrule(
-        name: [Repr-List-Nil],
+        name: [EqModComp-List-Nil],
         $$,
         $#prawcyclicrepr($cal(D)$, $[]$, $[]$)$,
       ) $,
       $ #nrule(
-        name: [Repr-List-Cons],
+        name: [EqModComp-List-Cons],
         $#prawcyclicrepr($cal(D)$, $v$, $v'$)
           quad #prawcyclicrepr($cal(D)$, $v_s$, $v'_s$)$,
         $#prawcyclicrepr($cal(D)$, $v :: v_s$, $v' :: v'_s$)$,
       ) $,
       $ #nrule(
-        name: [Repr-None],
+        name: [EqModComp-None],
         $$,
         $#prawcyclicrepr($cal(D)$, $#pnone$, $#pnone$)$,
       ) $,
       $ #nrule(
-        name: [Repr-Some],
+        name: [EqModComp-Some],
         $#prawcyclicrepr($cal(D)$, $v$, $v'$)$,
         $#prawcyclicrepr($cal(D)$, $#psome($v$)$, $#psome($v'$)$)$,
       ) $,
       $ #nrule(
-        name: [Repr-Env-Empty],
+        name: [EqModComp-Env-Empty],
         $$,
         $#prawcyclicrepr($cal(D)$, $[]$, $[]$)$,
       ) $,
       $ #nrule(
-        name: [Repr-Env-Frame],
+        name: [EqModComp-Env-Frame],
         $#prawcyclicrepr($cal(D)$, $Omega$, $Omega'$)$,
         $#prawcyclicrepr($cal(D)$, $#eframe :: Omega$, $#eframe :: Omega'$)$,
       ) $,
       grid.cell(colspan: 2,
       $ #nrule(
-        name: [Repr-Env-Binding],
+        name: [EqModComp-Env-Binding],
         $#prawcyclicrepr($cal(D)$, $v$, $v'$)
           quad #prawcyclicrepr($cal(D)$, $Omega$, $Omega'$)$,
         $#prawcyclicrepr($cal(D)$,
@@ -2880,7 +2880,7 @@ optional values, and environments.
         $#jrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
       ) $,
       $ #nrule(
-        name: [Refine-Views],
+        name: [Refine-EqModComp],
         $#prawcyclicrepr($cal(D)$, $Omega$, $Omega'$)$,
         $#jrefine($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
       ) $,

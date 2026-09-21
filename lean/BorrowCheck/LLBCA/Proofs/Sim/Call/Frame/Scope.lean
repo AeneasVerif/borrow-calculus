@@ -199,7 +199,7 @@ theorem scope_refine (h : Refine D Δ Γ Ω Ω') :
   | refl he => exact congrArg envScope he
   | step hd hr ih => exact ih.trans (scope_directRefine hd)
 
-theorem scope_rawEnvRepr (h : RawEnvRepr D Ω Ω') :
+theorem scope_rawEnvRepr (h : EnvEqModComp D Ω Ω') :
     envScope Ω' = envScope Ω := by
   induction h with
   | empty hΩ hΩ' => subst hΩ; subst hΩ'; rfl
@@ -216,7 +216,7 @@ theorem scope_rawRefine (h : RawRefine D Δ Γ Ω Ω') :
     envScope Ω' = envScope Ω := by
   induction h with
   | subtype hsub => exact scope_subtype hsub
-  | views hr => exact scope_rawEnvRepr hr
+  | eqModComp hr => exact scope_rawEnvRepr hr
   | refl he => exact congrArg envScope he
   | trans h₁ h₂ ih₁ ih₂ => exact ih₂.trans ih₁
 

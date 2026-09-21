@@ -8,15 +8,15 @@ public import BorrowCheck.BC.Proofs.SubstDecl
 
 namespace BorrowCheck.LLBCA
 
-theorem RawCyclicReprList.forall₂ {D : BC.DeclCtx} {vs ws : List Value}
-    (h : RawCyclicReprList D vs ws) : List.Forall₂ (RawCyclicRepr D) vs ws := by
+theorem EqModCompList.forall₂ {D : BC.DeclCtx} {vs ws : List Value}
+    (h : EqModCompList D vs ws) : List.Forall₂ (EqModComp D) vs ws := by
   cases h with
   | nil hv hw => subst vs; subst ws; exact .nil
   | cons hv h hd hw => subst vs; subst ws; exact .cons h hd.forall₂
 termination_by vs.length
 
-theorem RawCyclicReprOpt.optionRel {D : BC.DeclCtx} {v w : Option Value}
-    (h : RawCyclicReprOpt D v w) : Option.Rel (RawCyclicRepr D) v w := by
+theorem EqModCompOpt.optionRel {D : BC.DeclCtx} {v w : Option Value}
+    (h : EqModCompOpt D v w) : Option.Rel (EqModComp D) v w := by
   cases h with
   | none hv hw => subst v; subst w; exact .none
   | some hv h hw => subst v; subst w; exact .some h
@@ -69,8 +69,8 @@ private theorem repr_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 mutual
 
-theorem RawCyclicRepr.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {v w : Value} (h : RawCyclicRepr D v w) (hD : D.WellFormed)
+theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {v w : Value} (h : EqModComp D v w) (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) :
     w.WeakWellFormed D Δ ∧ BC.Compat D v.toBC w.toBC := by
   cases h with
@@ -226,8 +226,8 @@ theorem RawCyclicRepr.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
             (BC.Compat.wellFormed_iff hD hc).mp hw.2.2⟩, repr_bot_compat hc⟩
 termination_by sizeOf v
 
-theorem RawCyclicReprList.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {vs ws : List Value} (h : RawCyclicReprList D vs ws) (hD : D.WellFormed)
+theorem EqModCompList.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {vs ws : List Value} (h : EqModCompList D vs ws) (hD : D.WellFormed)
     (hw : Values.WeakWellFormed D Δ vs) :
     Values.WeakWellFormed D Δ ws ∧
       List.Forall₂ (BC.Compat D) (vs.map Value.toBC) (ws.map Value.toBC) := by

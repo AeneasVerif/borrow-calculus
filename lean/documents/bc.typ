@@ -3328,59 +3328,59 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [Repr-Literal],
+      name: [EqModComp-Literal],
       $$,
       $#prawcyclicrepr($D$, $#avlit($"lv"$)$, $#avlit($"lv"$)$)$,
     ) $,
     $ #nrule(
-      name: [Repr-Var],
+      name: [EqModComp-Var],
       $#prawcyclicrepr($D$, $w$, $w'$)$,
       $#prawcyclicrepr($D$, $#avvar($a$, $w$)$, $#avvar($a$, $w'$)$)$,
     ) $,
     $ #nrule(
-      name: [Repr-Tuple],
+      name: [EqModComp-Tuple],
       $#prawcyclicrepr($D$, $"vs"$, $"vs"'$)$,
       $#prawcyclicrepr($D$, $#ttuple($"vs"$)$, $#ttuple($"vs"'$)$)$,
     ) $,
     $ #nrule(
-      name: [Repr-Box],
+      name: [EqModComp-Box],
       $#prawcyclicrepr($D$, $w$, $w'$)$,
       $#prawcyclicrepr($D$, $#tbox($w$)$, $#tbox($w'$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
-      name: [Repr-MutableLoan],
+      name: [EqModComp-MutableLoan],
       $#jcompat($D$, $tau_(f)$, $tau'_(f)$) quad forall tau in tau'_(s), #jcompat($D$, $tau'_(f)$, $tau$)$,
       $#prawcyclicrepr($D$, $#avml($"vis"$, $ell$, $alpha_(0)$, $alpha$, $tau_(f)$, $tau_(s)$)$, $#avml($"vis"$, $ell$, $alpha_(0)$, $alpha$, $tau'_(f)$, $tau'_(s)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
-      name: [Repr-MutableBorrow],
+      name: [EqModComp-MutableBorrow],
       $#jcompat($D$, $tau_(p)$, $tau'_(p)$) quad #prawcyclicrepr($D$, $v_(c)$, $v'_(c)$)$,
       $#prawcyclicrepr($D$, $#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$)$, $#avmb($ell$, $alpha_(0)$, $alpha^?$, $tau'_(p)$, $v'_(c)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
-      name: [Repr-DeadMutableBorrow],
+      name: [EqModComp-DeadMutableBorrow],
       $#jcompat($D$, $tau_(p)$, $tau'_(p)$) quad #jcompat($D$, $tau_(c)$, $tau'_(c)$) quad #prawcyclicrepr($D$, $w^?$, $w'^?$)$,
       $#prawcyclicrepr($D$, $#avdmb($alpha^?$, $tau_(p)$, $tau_(c)$, $w^?$)$, $#avdmb($alpha^?$, $tau'_(p)$, $tau'_(c)$, $w'^?$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
-      name: [Repr-CyclicMutableLoan],
+      name: [EqModComp-CyclicMutableLoan],
       $#jcompat($D$, $tau_(f)$, $tau'_(f)$) quad forall tau in tau'_(s), #jcompat($D$, $tau'_(f)$, $tau$)$,
       $#prawcyclicrepr($D$, $#avcml($"vis"$, $ell$, $alpha^?$, $tau_(f)$, $tau_(s)$)$, $#avcml($"vis"$, $ell$, $alpha^?$, $tau'_(f)$, $tau'_(s)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
-      name: [Repr-CyclicMutableBorrow],
+      name: [EqModComp-CyclicMutableBorrow],
       $#jcompat($D$, $tau_(p)$, $tau'_(p)$) quad #jcompat($D$, $tau_(c)$, $tau'_(c)$) quad #prawcyclicrepr($D$, $v_(c)$, $v'_(c)$)$,
       $#prawcyclicrepr($D$, $#avcmb($ell$, $alpha^?$, $tau_(p)$, $tau_(c)$, $v_(c)$)$, $#avcmb($ell$, $alpha^?$, $tau'_(p)$, $tau'_(c)$, $v'_(c)$)$)$,
     ) $)
   #v(1.4em)
   #align(center, $ #nrule(
-      name: [Repr-VirtualMutableLoan],
+      name: [EqModComp-VirtualMutableLoan],
       $#prawcyclicrepr($D$, $w$, $w'$) quad #jcompat($D$, $tau_(f)$, $tau'_(f)$) quad forall tau in tau'_(s), #jcompat($D$, $tau'_(f)$, $tau$)$,
       $#prawcyclicrepr($D$, $#avvml($alpha_(0)$, $alpha$, $w$, $tau_(f)$, $tau_(s)$)$, $#avvml($alpha_(0)$, $alpha$, $w'$, $tau'_(f)$, $tau'_(s)$)$)$,
     ) $)
@@ -3390,19 +3390,19 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [Repr-FakeMutableLoan],
+      name: [EqModComp-FakeMutableLoan],
       $#prawcyclicrepr($D$, $w$, $w'$)$,
       $#prawcyclicrepr($D$, $#avfml($alpha^?$, $w$)$, $#avfml($alpha^?$, $w'$)$)$,
     ) $,
     $ #nrule(
-      name: [Repr-SharedLoan],
+      name: [EqModComp-SharedLoan],
       $#prawcyclicrepr($D$, $w$, $w'$)$,
       $#prawcyclicrepr($D$, $#avsl($"vis"$, $ell$, $alpha^?$, $w$)$, $#avsl($"vis"$, $ell$, $alpha^?$, $w'$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
-      name: [Repr-SharedBorrow],
+      name: [EqModComp-SharedBorrow],
       $#jcompat($D$, $tau_(0)$, $tau'_(0)$) quad #jcompat($D$, $tau$, $tau'$)$,
       $#prawcyclicrepr($D$, $#avsb($ell$, $P$, $alpha_(0)$, $tau_(0)$, $alpha^?$, $tau$)$, $#avsb($ell$, $P$, $alpha_(0)$, $tau'_(0)$, $alpha^?$, $tau'$)$)$,
     ) $)
@@ -3412,14 +3412,14 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [Repr-DeadSharedBorrow],
+      name: [EqModComp-DeadSharedBorrow],
       $#jcompat($D$, $tau$, $tau'$) quad #prawcyclicrepr($D$, $w^?$, $w'^?$)$,
       $#prawcyclicrepr($D$, $#avdsb($alpha^?$, $tau$, $w^?$)$, $#avdsb($alpha^?$, $tau'$, $w'^?$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
-      name: [Repr-Adt],
+      name: [EqModComp-Adt],
       $#kw("len")\(tau s\) = #kw("len")\(tau s'\) quad forall j < #kw("len")\(tau s\), #jcompat($D$, $tau s_(j)$, $tau s'_(j)$) quad #prawcyclicrepr($D$, $upsilon s$, $upsilon s'$)$,
       $#prawcyclicrepr($D$, $#avadt($Τ$, $n$, $"cons"$, $alpha s$, $tau s$, $upsilon s$)$, $#avadt($Τ$, $n$, $"cons"'$, $alpha s$, $tau s'$, $upsilon s'$)$)$,
     ) $)
@@ -3429,44 +3429,44 @@
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
-      name: [Repr-Bottom],
+      name: [EqModComp-Bottom],
       $#jcompat($D$, $tau$, $tau'$) quad #prawcyclicrepr($D$, $w^?$, $w'^?$)$,
       $#prawcyclicrepr($D$, $#avbot($w^?$, $tau$)$, $#avbot($w'^?$, $tau'$)$)$,
     ) $,
     $ #nrule(
-      name: [Repr-List-Nil],
+      name: [EqModComp-List-Nil],
       $$,
       $#prawcyclicrepr($D$, $#nil$, $#nil$)$,
     ) $,
     $ #nrule(
-      name: [Repr-List-Cons],
+      name: [EqModComp-List-Cons],
       $#prawcyclicrepr($D$, $v$, $v'$) quad #prawcyclicrepr($D$, $v_(s)$, $v'_(s)$)$,
       $#prawcyclicrepr($D$, $v :: v_(s)$, $v' :: v'_(s)$)$,
     ) $,
     $ #nrule(
-      name: [Repr-None],
+      name: [EqModComp-None],
       $$,
       $#prawcyclicrepr($D$, $#pnone$, $#pnone$)$,
     ) $,
     $ #nrule(
-      name: [Repr-Some],
+      name: [EqModComp-Some],
       $#prawcyclicrepr($D$, $w$, $w'$)$,
       $#prawcyclicrepr($D$, $#psome($w$)$, $#psome($w'$)$)$,
     ) $,
     $ #nrule(
-      name: [Repr-Env-Empty],
+      name: [EqModComp-Env-Empty],
       $$,
       $#prawcyclicrepr($D$, $#llbcEnv($#nil$)$, $#llbcEnv($#nil$)$)$,
     ) $,
     $ #nrule(
-      name: [Repr-Env-Frame],
+      name: [EqModComp-Env-Frame],
       $#prawcyclicrepr($D$, $Omega_(0)$, $Omega'_(0)$)$,
       $#prawcyclicrepr($D$, $#epushframe($Omega_(0)$)$, $#epushframe($Omega'_(0)$)$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
-      name: [Repr-Env-Binding],
+      name: [EqModComp-Env-Binding],
       $#prawcyclicrepr($D$, $v$, $v'$) quad #prawcyclicrepr($D$, $Omega_(0)$, $Omega'_(0)$)$,
       $#prawcyclicrepr($D$, $#llbcEnv($(#ebinding($b$, $v$)) :: #llbcEnv($Omega_(0)$)$)$, $#llbcEnv($(#ebinding($b$, $v'$)) :: #llbcEnv($Omega'_(0)$)$)$)$,
     ) $)
@@ -3488,7 +3488,7 @@
       $#jrefine($D$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
-      name: [Refine-Views],
+      name: [Refine-EqModComp],
       $#prawcyclicrepr($D$, $Omega$, $Omega'$)$,
       $#jrefine($D$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
     ) $,
