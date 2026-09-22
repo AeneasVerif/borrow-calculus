@@ -224,7 +224,9 @@ declared by the function declaration.
 Every supplied type argument must also be well formed.
 A call has two outcomes: the callee either aborts, or returns an output of the expected type.
 
-#todo[Remove the constraint that every type argument must be endable after we update the type system.]
+#info[
+We require that all types used in the call instantiation are endable ($forall j, thin #pendable($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_j$)$).
+Note that we could replace it with: the types do not use the $emptyset$ lifetime (this implies endability).]
 
 #link(<fig-statement-eval>)[_Eval-Loop_] is checked against a *fixed point*
 $(Gamma_f, Omega_f)$: the entry state must be included in it
