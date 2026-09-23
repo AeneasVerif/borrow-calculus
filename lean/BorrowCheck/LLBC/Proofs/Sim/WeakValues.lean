@@ -20,13 +20,22 @@ private theorem weak_future {D : BC.DeclCtx} {Δ : TyVarCtx}
   · exact ⟨(hs t ht).1, hlast.symm.trans (hs t ht).2⟩
 
 private theorem weak_adt_fold {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {T : String} {tag : Nat} {cons : Bool} {αs : List (Option Lifetime)}
+    {T : String} {Td : BC.TypeDecl} {tag : Nat} {cons : Bool}
+    {αs? : Option (List (Option Lifetime))} {αs : List (Option Lifetime)}
     {ts : List BC.Value} {vs : List Value}
-    (h : (Value.adt T tag cons αs ts vs).WeakWellFormed D Δ) :
-    BC.Compat D (Value.adt T tag cons αs ts vs).toBC (.adt T αs ts) := by
-  apply BC.Compat.ofShape h.toBC h.2.2
+    (h : (Value.adt T tag cons αs? ts vs).WeakWellFormed D Δ)
+    (hd : D.HasTypeDecl T Td) (ha : αs.length = Td.lifetimes.length) :
+    BC.Compat D (Value.adt T tag cons αs? ts vs).toBC (.adt T αs ts) := by
+  have hbc := h.toBC
+  obtain ⟨⟨Td', hd', hshape, hα, ht, hn, hfields⟩, hvs, hargs⟩ := h
+  cases hd'.unique hd
+  apply BC.Compat.ofShape hbc
+    (BC.Value.WellFormed.adt_iff.mpr ⟨⟨Td, hd, ha.symm, ht.symm⟩, hargs⟩)
   cases cons with
-  | false => simp [Value.toBC, BC.Value.shape]
+  | false =>
+      cases αs? with
+      | none => cases hshape.mpr rfl
+      | some => simp only [Value.toBC, BC.Value.shape]
   | true => simp [Value.toBC, BC.Value.shape]
 
 theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -135,17 +144,25 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv
       simp only [Value.toBC]
       exact .bot rfl ((compat_view hw.1).symm.trans (ih hw.2.1))
-  | adt hv ht hd hc hm hf hlen hs ih =>
+  | adt hv ht hd hα hlenτ hc hm hf hlen hs ih =>
       subst hv; subst ht
-      exact (weak_adt_fold hw).trans hc
-  | cons hv ht hc hlen hs ih =>
+      exact (weak_adt_fold hw hd hα).trans (.adt rfl rfl rfl hlenτ hc)
+  | cons hv ht hlenτ hc hlen hs ih =>
       subst hv; subst ht
-      have hfold := weak_adt_fold hw
-      obtain ⟨⟨Td, hd, ha, ht, hm, hf⟩, hvs, hh⟩ := hw
+      rename_i Γ T n cons αs ts ts' vs fs
+      have hwhole := hw
+      obtain ⟨⟨Td, hd, hshape, ha, ht, hm, hf⟩, hvs, hh⟩ := hw
+      have hα : (αs.getD (List.replicate Td.lifetimes.length none)).length =
+          Td.lifetimes.length := by
+        cases αs with
+        | none => simp
+        | some as => exact ha as rfl
+      have hfold := weak_adt_fold hwhole hd hα
       obtain ⟨hlenf, hfields⟩ := hf _ rfl
       apply hfold.trans
       apply BC.Compat.symm
-      refine .consAdt rfl rfl hd hc.symm hm rfl (hlen.symm.trans hlenf) ?_
+      refine .consAdt rfl rfl hd hα hlenτ.symm
+        (fun j hj => (hc j (by omega)).symm) hm rfl (hlen.symm.trans hlenf) ?_
       intro i hi
       have hiv : i < _ := lt_of_lt_of_eq hi hlen.symm
       exact (ih i hiv (hvs.get (List.getElem?_eq_getElem hiv))).symm.trans

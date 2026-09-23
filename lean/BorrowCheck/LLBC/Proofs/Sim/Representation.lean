@@ -107,11 +107,12 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
           subst_vars
           rw [ToLLBC.cases_iff] at hr ⊢
           exact hc.toLLBC hD hw.2.1 hr
-  | @adt v v' T n cons cons' αs ts ts' vs vs' hv hlen hc hchildren hv' =>
+  | @adt v v' T n cons cons' αs αs' ts ts' vs vs'
+      hv hshape hshape' hα heqlife hlen hc hchildren hv' =>
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
       obtain ⟨ts_l, ws, he, ht, hvs⟩ := hr
-      have hargs := (BC.Value.WellFormed.adt_iff.mp hw.2.2).2
+      have hargs := hw.2.2
       refine ⟨ts_l, ws, he, ?_, hchildren.toLLBC hD hw.2.1 hvs⟩
       apply List.forall₂_of_length_eq_of_get (hlen.symm.trans ht.length_eq)
       intro i hi hil

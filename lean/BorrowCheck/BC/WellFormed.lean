@@ -15,10 +15,10 @@ namespace BorrowCheck.BC
 
 /-- `well_formed(𝒟, Δ, τ)`: every type variable mentioned by `τ` is bound by `Δ`,
     the promised and current types of every mutable borrow are compatible, every
-    ADT type (folded or unfolded) refers to a declared type with the arity
-    declared for it, and every constructor application selects a declared
+    ADT type has its declared type-argument arity, folded ADTs have their declared
+    lifetime-argument arity, and every constructor application selects a declared
     constructor whose fields are compatible with the field types that constructor
-    declares (at the constructor's own arguments). The predicate recursively
+    declares (with empty lifetimes for layout comparison). The predicate recursively
     checks both sides of mutable borrows, the type recorded by a bottom
     annotation, and all other type payloads. -/
 @[typst "pwellformed" [true, true, true] false]
@@ -37,10 +37,12 @@ def Value.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
         T_d.lifetimes.length = αs.length ∧
         T_d.typeVars.length = τs.length) ∧
       ∀ τ ∈ τs, τ.WellFormed D Δ
-  | .cons T n αs τs υs =>
-      (Value.adt T αs τs).WellFormed D Δ ∧
+  | .cons T n τs υs =>
+      (∀ τ ∈ τs, τ.WellFormed D Δ) ∧
       (∃ T_d, D.HasTypeDecl T T_d ∧
+        T_d.typeVars.length = τs.length ∧
         n < T_d.constructors.length ∧
+        let αs := List.replicate T_d.lifetimes.length none
         (T_d.fieldTypes n αs τs).length = υs.length ∧
         ∀ k (hk : k < (T_d.fieldTypes n αs τs).length) (hk' : k < υs.length),
           Compat D (T_d.fieldTypes n αs τs)[k] υs[k]) ∧
@@ -57,8 +59,6 @@ def Value.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
       first
         | omega
         | (have := List.sizeOf_lt_of_mem ‹_ ∈ _›; omega)
-        | (have : 0 < sizeOf υs := by cases υs <;> simp +arith
-           omega)
 
 abbrev Values.WellFormed (D : DeclCtx) (Δ : TyVarCtx) (τs : List Value) : Prop :=
   ∀ τ ∈ τs, τ.WellFormed D Δ

@@ -202,11 +202,14 @@ theorem Value.toBC_dropDeadHidden :
         Value.toBC_dropDeadHidden v]
   | .adt T n cons αs τs vs => by
       cases cons with
-      | false => simp only [Value.dropDeadHidden, Value.toBC]
+      | false =>
+          cases αs with
+          | none => simp only [Value.dropDeadHidden, Value.toBC]
+          | some lfts => simp only [Value.dropDeadHidden, Value.toBC]
       | true =>
           simp only [Value.dropDeadHidden, Value.toBC,
             Values.dropDeadHidden_eq_map, List.map_map]
-          exact congrArg (BC.Value.cons T n αs τs)
+          exact congrArg (BC.Value.cons T n τs)
             (Values.toBC_dropDeadHidden vs)
   | .bot none _ => rfl
   | .bot (some _) _ => by
@@ -282,9 +285,12 @@ theorem Value.AllValidLifetimes.dropDeadHidden {Γ : BC.LftCtx} :
   | .shrBorrow _ _ _ _ _ _, h => h
   | .deadShrBorrow _ _ _, h => h
   | .box w, h => Value.AllValidLifetimes.dropDeadHidden (v := w) h
-  | .adt _ _ _ _ _ vs, h =>
-      ⟨h.1, h.2.1,
-        Values.AllValidLifetimes.dropDeadHidden (Γ := Γ) (vs := vs) h.2.2⟩
+  | .adt _ _ _ αs _ vs, h => by
+      cases αs with
+      | none => exact Values.AllValidLifetimes.dropDeadHidden (Γ := Γ) (vs := vs) h
+      | some lfts =>
+          exact ⟨h.1, h.2.1,
+            Values.AllValidLifetimes.dropDeadHidden (Γ := Γ) (vs := vs) h.2.2⟩
   | .bot none _, h => h
   | .bot (some w) _, h =>
       Value.AllValidLifetimes.dropDeadHidden (v := w) h
@@ -465,12 +471,16 @@ theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · exact Or.inr hjust
   | .shrLoan true _ _ w, Α, hall, h =>
       ⟨by simp, Value.WellFormed.dropDeadHidden w hall.2 h.2⟩
-  | .adt _ _ _ _ _ vs, _Α, hall, h => by
-      obtain ⟨T_d, hd, hlenα, hlenτ, hmatch⟩ := h.1
-      refine ⟨⟨T_d, hd, hlenα, hlenτ, ?_⟩,
-        Values.WellFormed.dropDeadHidden vs hall.2.2 h.2.1, h.2.2⟩
-      obtain ⟨hlt, hfields⟩ := hmatch
-      refine ⟨hlt, fun τf hτf => ?_⟩
+  | .adt _ _ _ αs _ vs, _Α, hall, h => by
+      obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hlt, hfields⟩ := h.1
+      have hfieldsLive : Values.AllValidLifetimes Γ vs := by
+        cases αs with
+        | none => exact hall
+        | some lfts => exact hall.2.2
+      refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hlt, ?_⟩,
+        Values.WellFormed.dropDeadHidden vs hfieldsLive h.2.1, h.2.2⟩
+      dsimp only
+      intro τf hτf
       obtain ⟨hlen, hcompat, htyped⟩ := hfields τf hτf
       refine ⟨by simpa using hlen, fun k hk hk' => ?_, fun hcons k hk hk' => ?_⟩
       · have hk₀ : k < vs.length := by simpa using hk
@@ -550,16 +560,25 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       rw [Values.dropDeadHidden_getElem hi]
       exact Subtypes.dropDeadHidden vs h i hi _
   | .adt T n cons αs τs vs, Α, Λ, h => by
-      obtain ⟨T_d, hd, _, _, hlt, hfields⟩ := h.1
-      refine .adt (vs' := Values.dropDeadHidden vs) rfl rfl (.refl rfl)
-        (by simp) (fun k hk => ?_) (fun hcons => ?_)
+      obtain ⟨T_d, hd, hshape, hα, hτ, hlt, hfields⟩ := h.1
+      refine .adt (vs' := Values.dropDeadHidden vs) rfl rfl hshape hshape
+        rfl (fun _ _ => .refl rfl) ?_ (by simp) (fun k hk => ?_) (fun hcons => ?_)
+      · intro lfts lfts' hleft hright
+        have he := Option.some.inj (hleft.symm.trans hright)
+        subst lfts'
+        exact .refl rfl
       · rw [Values.dropDeadHidden_getElem hk]
         exact Subtypes.dropDeadHidden vs h.2.1 k hk _
-      · refine ⟨T_d, hd, hlt, fun τf hτf k hk hk' => ?_⟩
-        obtain ⟨_, _, htyped⟩ := hfields τf hτf
-        have hk₀ : k < vs.length := by simpa using hk
-        rw [Values.dropDeadHidden_getElem hk₀]
-        exact HasType.dropDeadHidden (htyped hcons k hk₀ hk')
+      · subst cons
+        cases αs with
+        | none => simp at hshape
+        | some lfts =>
+            refine ⟨T_d, lfts, rfl, hd, hα lfts rfl, hlt, ?_⟩
+            intro τf hτf k hk hk'
+            obtain ⟨_, _, htyped⟩ := hfields τf (by simpa only [Option.getD_some] using hτf)
+            have hk₀ : k < vs.length := by simpa using hk
+            rw [Values.dropDeadHidden_getElem hk₀]
+            exact HasType.dropDeadHidden (htyped rfl k hk₀ hk')
 
 /-- The list companion of `Subtype.dropDeadHidden`. -/
 theorem Subtypes.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :

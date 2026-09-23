@@ -190,7 +190,7 @@ theorem Value.isMoveable_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl
       obtain ⟨U_d, C, hd, hmove, hsel⟩ := h
       simp only [Value.substDecl, Value.isMoveable]
       exact ⟨U_d, C, hd, hmove, Values.isMoveableSel_substDecl hlen hargs υs C hsel⟩
-  | .cons U n βs υs ws, h => by
+  | .cons U n υs ws, h => by
       simp only [Value.isMoveable] at h
       simp only [Value.substDecl, Value.isMoveable]
       exact Values.isMoveable_substDecl hlen hargs ws h
@@ -264,13 +264,19 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
         w₀.ArityOk D → w₁.ArityOk D →
         SharedSubtypeV D Δ' Γ var (w₀.substDecl T_d αs ρs)
           (w₁.substDecl T_d αs ρs))
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant h
   case refl =>
       intros; rename_i heq _ _ _ _ _
       exact .refl (by rw [heq])
+  case transRule =>
+      intro Γ_d w₀ wₘ w₁ hs₀ hs₁ ih₀ ih₁ Δ' Γ hΓ h₀ h₂
+      have hwrap : Subtype D Δ_d Γ_d ∅ (.shrBorrow none w₀) (.shrBorrow none wₘ) :=
+        .shrBorrow rfl rfl (.refl rfl) hs₀
+      have hm : wₘ.ArityOk D := (hwrap.arityOk_iff hD).mp h₀
+      exact .transRule (ih₀ Δ' Γ hΓ h₀ hm) (ih₁ Δ' Γ hΓ hm h₂)
   case mutBorrow =>
       intros; rename_i hv₀ hv₁ hge hcp _ ih Δ' Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
@@ -357,21 +363,22 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
         simp only [List.getElem_map]
         exact ih j hj Δ' Γ hΓ (h₀.get j hj) (h₁.get j (hlenτ ▸ hj))
   case cons =>
-      intros; rename_i hv₀ hv₁ _ hlenυ _ ihadt ih Δ' Γ hΓ h₀ h₁
+      intros; rename_i hv₀ hv₁ hlenτ hcompat hlenυ _ ih Δ' Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
       simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
       obtain ⟨T_d₀, hd₀, hlen₀, hτ₀, hυ₀⟩ := h₀
       obtain ⟨T_d₁, hd₁, hlen₁, hτ₁, hυ₁⟩ := h₁
-      have hadt := ihadt Δ' Γ hΓ
-        (by simp only [Value.ArityOk]; exact ⟨T_d₀, hd₀, hlen₀, hτ₀⟩)
-        (by simp only [Value.ArityOk]; exact ⟨T_d₁, hd₁, hlen₁, hτ₁⟩)
-      simp only [Value.substDecl] at hadt
-      refine .cons rfl rfl hadt (by simpa using hlenυ) (fun k hk => ?_)
-      simp only [List.length_map] at hk
-      simp only [List.getElem_map]
-      exact ih k hk Δ' Γ hΓ (hυ₀.get k hk) (hυ₁.get k (hlenυ ▸ hk))
+      refine .cons rfl rfl (by simpa using hlenτ) ?_
+        (by simpa using hlenυ) (fun k hk => ?_)
+      · intro j hj
+        simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        exact Compat.substDecl hD (hcompat j hj) (hτ₀.get j hj)
+      · simp only [List.length_map] at hk
+        simp only [List.getElem_map]
+        exact ih k hk Δ' Γ hΓ (hυ₀.get k hk) (hυ₁.get k (hlenυ ▸ hk))
   case consAdt =>
-      intros; rename_i τf hv₀ hv₁ hd _ hn hτf hlenυ _ ihadt ih Δ' Γ hΓ h₀ h₁
+      intros; rename_i τf hv₀ hv₁ hd hlenα hlenτ hcompat hn hτf hlenυ _ ih Δ' Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
       simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
       obtain ⟨T_d₀, hd₀, hlen₀, hτ₀, hυ₀⟩ := h₀
@@ -379,12 +386,13 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
       obtain rfl := hd₁.unique hd
       have harity : Values.ArityOk D τf := by
         rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD hd hτ₁
-      have hadt := ihadt Δ' Γ hΓ
-        (by simp only [Value.ArityOk]; exact ⟨T_d₀, hd₀, hlen₀, hτ₀⟩)
-        (by simp only [Value.ArityOk]; exact ⟨_, hd, hlen₁, hτ₁⟩)
-      simp only [Value.substDecl] at hadt
       have hsub := le_of_eq hlen₁
-      refine .consAdt rfl rfl hd hadt hn rfl ?_ ?_
+      refine .consAdt rfl rfl hd (by simpa using hlenα) (by simpa using hlenτ)
+        ?_ hn rfl ?_ ?_
+      · intro j hj
+        simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        exact Compat.substDecl hD (hcompat j hj) (hτ₀.get j hj)
       · rw [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf]
         simpa using hlenυ
       · intro k hk
@@ -392,7 +400,7 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
         simp only [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf, List.getElem_map]
         exact ih k hk Δ' Γ hΓ (hυ₀.get k hk) (harity.get k (hlenυ ▸ hk))
   case adtStruct =>
-      intros; rename_i τf hv₀ hv₁ hd hone _ hτf hlenυ _ ihadt ih Δ' Γ hΓ h₀ h₁
+      intros; rename_i τf hv₀ hv₁ hd hlenα hone hlenτ hcompat hτf hlenυ _ ih Δ' Γ hΓ h₀ h₁
       subst hv₀; subst hv₁
       simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
       obtain ⟨T_d₀, hd₀, hlen₀, hτ₀⟩ := h₀
@@ -400,12 +408,13 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
       obtain rfl := hd₀.unique hd
       have harity : Values.ArityOk D τf := by
         rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD hd hτ₀
-      have hadt := ihadt Δ' Γ hΓ
-        (by simp only [Value.ArityOk]; exact ⟨_, hd, hlen₀, hτ₀⟩)
-        (by simp only [Value.ArityOk]; exact ⟨T_d₁, hd₁, hlen₁, hτ₁⟩)
-      simp only [Value.substDecl] at hadt
       have hsub := le_of_eq hlen₀
-      refine .adtStruct rfl rfl hd hone hadt rfl ?_ ?_
+      refine .adtStruct rfl rfl hd (by simpa using hlenα) hone
+        (by simpa using hlenτ) ?_ rfl ?_ ?_
+      · intro j hj
+        simp only [List.length_map] at hj
+        simp only [List.getElem_map]
+        exact Compat.substDecl hD (hcompat j hj) (hτ₀.get j hj)
       · rw [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf]
         simpa using hlenυ
       · intro k hk
@@ -587,21 +596,22 @@ macro_rules
             simp only [List.getElem_map]
             exact ih j hj Γ hΓ (h₀.get j hj) (h₁.get j (hlenτ ▸ hj))
       case cons =>
-          intros; rename_i hv₀ hv₁ _ hlenυ _ ihadt ih Γ hΓ h₀ h₁
+          intros; rename_i hv₀ hv₁ hlenτ hcompat hlenυ _ ih Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
           simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
           obtain ⟨T_d₀, hd₀, hlen₀, hτ₀, hυ₀⟩ := h₀
           obtain ⟨T_d₁, hd₁, hlen₁, hτ₁, hυ₁⟩ := h₁
-          have hadt := ihadt Γ hΓ
-            (by simp only [Value.ArityOk]; exact ⟨T_d₀, hd₀, hlen₀, hτ₀⟩)
-            (by simp only [Value.ArityOk]; exact ⟨T_d₁, hd₁, hlen₁, hτ₁⟩)
-          simp only [Value.substDecl] at hadt
-          refine .cons rfl rfl hadt (by simpa using hlenυ) (fun k hk => ?_)
-          simp only [List.length_map] at hk
-          simp only [List.getElem_map]
-          exact ih k hk Γ hΓ (hυ₀.get k hk) (hυ₁.get k (hlenυ ▸ hk))
+          refine .cons rfl rfl (by simpa using hlenτ) ?_
+            (by simpa using hlenυ) (fun k hk => ?_)
+          · intro j hj
+            simp only [List.length_map] at hj
+            simp only [List.getElem_map]
+            exact Compat.substDecl hD (hcompat j hj) (hτ₀.get j hj)
+          · simp only [List.length_map] at hk
+            simp only [List.getElem_map]
+            exact ih k hk Γ hΓ (hυ₀.get k hk) (hυ₁.get k (hlenυ ▸ hk))
       case consAdt =>
-          intros; rename_i τf hv₀ hv₁ hd _ hn hτf hlenυ _ ihadt ih Γ hΓ h₀ h₁
+          intros; rename_i τf hv₀ hv₁ hd hlenα hlenτ hcompat hn hτf hlenυ _ ih Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
           simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
           obtain ⟨T_d₀, hd₀, hlen₀, hτ₀, hυ₀⟩ := h₀
@@ -609,12 +619,13 @@ macro_rules
           obtain rfl := hd₁.unique hd
           have harity : Values.ArityOk D τf := by
             rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD hd hτ₁
-          have hadt := ihadt Γ hΓ
-            (by simp only [Value.ArityOk]; exact ⟨T_d₀, hd₀, hlen₀, hτ₀⟩)
-            (by simp only [Value.ArityOk]; exact ⟨_, hd, hlen₁, hτ₁⟩)
-          simp only [Value.substDecl] at hadt
           have hsub := le_of_eq hlen₁
-          refine .consAdt rfl rfl hd hadt hn rfl ?_ ?_
+          refine .consAdt rfl rfl hd (by simpa using hlenα) (by simpa using hlenτ)
+            ?_ hn rfl ?_ ?_
+          · intro j hj
+            simp only [List.length_map] at hj
+            simp only [List.getElem_map]
+            exact Compat.substDecl hD (hcompat j hj) (hτ₀.get j hj)
           · rw [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf]
             simpa using hlenυ
           · intro k hk
@@ -622,7 +633,7 @@ macro_rules
             simp only [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf, List.getElem_map]
             exact ih k hk Γ hΓ (hυ₀.get k hk) (harity.get k (hlenυ ▸ hk))
       case adtStruct =>
-          intros; rename_i τf hv₀ hv₁ hd hone _ hτf hlenυ _ ihadt ih Γ hΓ h₀ h₁
+          intros; rename_i τf hv₀ hv₁ hd hlenα hone hlenτ hcompat hτf hlenυ _ ih Γ hΓ h₀ h₁
           subst hv₀; subst hv₁
           simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
           obtain ⟨T_d₀, hd₀, hlen₀, hτ₀⟩ := h₀
@@ -630,12 +641,13 @@ macro_rules
           obtain rfl := hd₀.unique hd
           have harity : Values.ArityOk D τf := by
             rw [← hτf]; exact TypeDecl.fieldTypes_arityOk hD hd hτ₀
-          have hadt := ihadt Γ hΓ
-            (by simp only [Value.ArityOk]; exact ⟨_, hd, hlen₀, hτ₀⟩)
-            (by simp only [Value.ArityOk]; exact ⟨T_d₁, hd₁, hlen₁, hτ₁⟩)
-          simp only [Value.substDecl] at hadt
           have hsub := le_of_eq hlen₀
-          refine .adtStruct rfl rfl hd hone hadt rfl ?_ ?_
+          refine .adtStruct rfl rfl hd (by simpa using hlenα) hone
+            (by simpa using hlenτ) ?_ rfl ?_ ?_
+          · intro j hj
+            simp only [List.length_map] at hj
+            simp only [List.getElem_map]
+            exact Compat.substDecl hD (hcompat j hj) (hτ₀.get j hj)
           · rw [← TypeDecl.fieldTypes_substDecl hD hd hsub, hτf]
             simpa using hlenυ
           · intro k hk
@@ -744,12 +756,11 @@ macro_rules
             rw [Finset.image_empty] at hfj
             exact hfj
       case cons_1 =>
-          intros; rename_i hv hd hlenα hlenτ hn hlenυ _ ih Γ hΓ h₀
+          intros; rename_i hv hd hlenτ hn hlenυ _ ih Γ hΓ h₀
           subst hv
           simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
           obtain ⟨_, _, _, _, h₀⟩ := h₀
-          refine .cons rfl hd (by simpa only [List.length_map] using hlenα)
-            (by simpa only [List.length_map] using hlenτ) hn
+          refine .cons rfl hd (by simpa only [List.length_map] using hlenτ) hn
             (by simpa only [List.length_map] using hlenυ) (fun k hk => ?_)
           simp only [List.length_map] at hk
           simp only [List.getElem_map]

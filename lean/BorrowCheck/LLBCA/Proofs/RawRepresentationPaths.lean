@@ -6,6 +6,8 @@ public import BorrowCheck.LLBCA.Proofs.RawRepresentation
 
 namespace BorrowCheck.LLBCA
 
+/-- Runtime inversion; ADT exposure/refolding may change optional-list presence,
+    so the target list is existential rather than fixed to the source list. -/
 theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
     (h : EqModComp D v w) :
     match v with
@@ -39,8 +41,8 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
           BC.Compat D τ₀ τ'₀ ∧ BC.Compat D τ τ'
     | .deadShrBorrow α τ u =>
         ∃ τ' u', w = .deadShrBorrow α τ' u' ∧ BC.Compat D τ τ' ∧ EqModCompOpt D u u'
-    | .adt T n _ αs ts vs =>
-        ∃ cons' ts' ws, w = .adt T n cons' αs ts' ws ∧
+    | .adt T n _ _ ts vs =>
+        ∃ cons' αs'? ts' ws, w = .adt T n cons' αs'? ts' ws ∧
           (∃ hlen : ts.length = ts'.length,
             ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i]) ∧ EqModCompList D vs ws
     | .bot u τ =>
@@ -60,9 +62,11 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
   | shrLoan hv hr hw => subst v; exact ⟨_, hw, hr⟩
   | shrBorrow hv h₀ hc hw => subst v; exact ⟨_, _, hw, h₀, hc⟩
   | deadShrBorrow hv hc hr hw => subst v; exact ⟨_, _, hw, hc, hr⟩
-  | adt hv hl ht hr hw => subst v; exact ⟨_, _, _, hw, ⟨hl, ht⟩, hr⟩
+  | adt hv hshape hshape' harities hboth hl ht hr hw =>
+      subst v; exact ⟨_, _, _, _, hw, ⟨hl, ht⟩, hr⟩
   | bot hv hc hr hw => subst v; exact ⟨_, _, hw, hc, hr⟩
 
+/-- Backward runtime inversion, likewise retaining a separate source ADT list. -/
 theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
     (h : EqModComp D v w) :
     match w with
@@ -92,8 +96,8 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
           BC.Compat D τ₀ τ'₀ ∧ BC.Compat D τ τ'
     | .deadShrBorrow α τ' u' =>
         ∃ τ u, v = .deadShrBorrow α τ u ∧ BC.Compat D τ τ' ∧ EqModCompOpt D u u'
-    | .adt T n _ αs ts' ws =>
-        ∃ cons ts vs, v = .adt T n cons αs ts vs ∧
+    | .adt T n _ _ ts' ws =>
+        ∃ cons αs? ts vs, v = .adt T n cons αs? ts vs ∧
           (∃ hlen : ts.length = ts'.length,
             ∀ i (hi : i < ts.length), BC.Compat D ts[i] ts'[i]) ∧ EqModCompList D vs ws
     | .bot u' τ' =>
@@ -113,7 +117,8 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
   | shrLoan hv hr hw => subst w; exact ⟨_, hv, hr⟩
   | shrBorrow hv h₀ hc hw => subst w; exact ⟨_, _, hv, h₀, hc⟩
   | deadShrBorrow hv hc hr hw => subst w; exact ⟨_, _, hv, hc, hr⟩
-  | adt hv hl ht hr hw => subst w; exact ⟨_, _, _, hv, ⟨hl, ht⟩, hr⟩
+  | adt hv hshape hshape' harities hboth hl ht hr hw =>
+      subst w; exact ⟨_, _, _, _, hv, ⟨hl, ht⟩, hr⟩
   | bot hv hc hr hw => subst w; exact ⟨_, _, hv, hc, hr⟩
 
 theorem EqModCompList.getElem? {D : BC.DeclCtx} {vs ws : List Value}
@@ -146,7 +151,8 @@ theorem EqModComp.ids {D : BC.DeclCtx} {v w : Value}
   | shrLoan hv hr hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | shrBorrow hv h₀ hc hw => subst v; subst w; exact ⟨rfl, rfl⟩
   | deadShrBorrow hv hc hr hw => subst v; subst w; exact ⟨rfl, rfl⟩
-  | adt hv hl ht hr hw => subst v; subst w; exact ⟨rfl, rfl⟩
+  | adt hv hshape hshape' harities hboth hl ht hr hw =>
+      subst v; subst w; exact ⟨rfl, rfl⟩
   | bot hv hc hr hw => subst v; subst w; exact ⟨rfl, rfl⟩
 
 theorem EqModComp.childAt {D : BC.DeclCtx} {v w : Value}
@@ -233,7 +239,7 @@ theorem EqModComp.childAt {D : BC.DeclCtx} {v w : Value}
           cases e with
           | bot => exact .some hr
           | var | deref | loan | cycle | field i => exact .none
-  | adt hv hl ht hr hw =>
+  | adt hv hshape hshape' harities hboth hl ht hr hw =>
       subst v; subst w
       cases e with
       | field i => exact hr.getElem? i

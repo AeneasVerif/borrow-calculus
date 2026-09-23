@@ -75,7 +75,7 @@ theorem Env.InitialViews.place
 theorem Env.InitialViews.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : Env.InitialViews D Δ Γ Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :

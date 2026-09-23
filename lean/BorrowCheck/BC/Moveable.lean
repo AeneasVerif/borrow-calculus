@@ -37,7 +37,7 @@ def Value.isMoveable (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
       ∃ T_d C, D.HasTypeDecl T T_d ∧ T_d.move = some C ∧
         Values.isMoveableSel D Δ τs C
   -- A constructor application is moveable when all its fields are.
-  | .cons _ _ _ _ υs => Values.isMoveable D Δ υs
+  | .cons _ _ _ υs => Values.isMoveable D Δ υs
   | .bot _ => True
 
 def Values.isMoveable (D : DeclCtx) (Δ : TyVarCtx) : List Value → Prop

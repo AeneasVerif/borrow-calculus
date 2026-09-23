@@ -39,101 +39,110 @@ theorem bc_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
       refine .adt rfl ?_ rfl
         (fun i hi => ih _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h.2 i hi))
       rw [BC.endLftArgs_eq_self h.1]
-  | cons T n αs τs υs iht ihv =>
-      refine .cons rfl ?_ rfl
-        (fun i hi => iht _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h.2.1 i hi))
-        rfl (fun i hi => ihv _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h.2.2 i hi))
-      rw [BC.endLftArgs_eq_self h.1]
+  | cons T n τs υs iht ihv =>
+      exact .cons rfl rfl rfl (fun i hi => .refl rfl)
+        rfl (fun i hi => ihv _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h i hi))
   | bot τ ih => exact .bot rfl rfl (.refl rfl)
 
-/-- Select identity metadata ending for an arbitrary runtime caller value.
-No literal-only, loan-free or shallow-layout restriction is imposed. -/
+/-- Source validity permits identity ending whenever an actual ending witness
+establishes the runtime ADT shapes. No shallow-layout restriction is imposed. -/
 theorem runtime_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    (v : Value) (h : v.AllValidLifetimes Γ) : Value.EndLifetimes D Γ v v := by
-  cases v with
-  | lit l => exact .lit rfl rfl
-  | var name v =>
+    (v : Value) {w : Value} (h : v.AllValidLifetimes Γ)
+    (he : Value.EndLifetimes D Γ v w) : Value.EndLifetimes D Γ v v := by
+  induction he with
+  | lit hs ht => subst_vars; exact .lit rfl rfl
+  | var hs ht hc ih =>
+      subst_vars
       simp only [Value.AllValidLifetimes] at h
-      exact .var rfl rfl (runtime_ending_refl_of_valid v h)
-  | tuple vs =>
-      exact .tuple rfl rfl rfl
-        (fun i hi => runtime_ending_refl_of_valid _ (Values.AllValidLifetimes.get h i hi))
-  | mutLoan vis ℓ α₀ α τ_f τs =>
-      exact .mutLoan rfl rfl (bc_ending_refl_of_valid τ_f h.2.2.1) rfl
+      exact .var rfl rfl (ih h)
+  | tuple hs ht hlen hc ih =>
+      subst_vars
+      exact .tuple rfl rfl rfl (fun i hi => ih i hi (Values.AllValidLifetimes.get h i hi))
+  | mutLoan hs ht hf hlen hc =>
+      subst_vars
+      exact .mutLoan rfl rfl (bc_ending_refl_of_valid _ h.2.2.1) rfl
         (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2 _ (List.getElem_mem hi)))
-  | mutBorrow ℓ α₀ α τ_p v =>
-      exact .mutBorrow rfl rfl (bc_ending_refl_of_valid τ_p h.2.2.1)
-        (runtime_ending_refl_of_valid v h.2.2.2)
-  | deadMutBorrow α τ_p τ_c v =>
-      cases v with
-      | none =>
-          exact .deadMutBorrowNone rfl rfl (bc_ending_refl_of_valid τ_p h.2.1)
-            (bc_ending_refl_of_valid τ_c h.2.2)
-      | some v =>
-          exact .deadMutBorrowSome rfl rfl (bc_ending_refl_of_valid τ_p h.2.1)
-            (bc_ending_refl_of_valid τ_c h.2.2.1) (runtime_ending_refl_of_valid v h.2.2.2)
-  | cyclicMutLoan vis ℓ α τ_f τs =>
-      exact .cyclicMutLoan rfl rfl (bc_ending_refl_of_valid τ_f h.2.1) rfl
+  | mutBorrow hs ht hp hc ih =>
+      subst_vars
+      exact .mutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.2.1) (ih h.2.2.2)
+  | deadMutBorrowNone hs ht hp hc =>
+      subst_vars
+      exact .deadMutBorrowNone rfl rfl (bc_ending_refl_of_valid _ h.2.1)
+        (bc_ending_refl_of_valid _ h.2.2)
+  | deadMutBorrowSome hs ht hp hc hv ih =>
+      subst_vars
+      exact .deadMutBorrowSome rfl rfl (bc_ending_refl_of_valid _ h.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.1) (ih h.2.2.2)
+  | cyclicMutLoan hs ht hf hlen hc =>
+      subst_vars
+      exact .cyclicMutLoan rfl rfl (bc_ending_refl_of_valid _ h.2.1) rfl
         (fun i hi => bc_ending_refl_of_valid _ (h.2.2 _ (List.getElem_mem hi)))
-  | cyclicMutBorrow ℓ β τ_p τ_c v =>
-      exact .cyclicMutBorrow rfl rfl (bc_ending_refl_of_valid τ_p h.2.1)
-        (bc_ending_refl_of_valid τ_c h.2.2.1) (runtime_ending_refl_of_valid v h.2.2.2)
-  | virtualMutLoan α₀ α v τ_f τs =>
-      exact .virtualMutLoan rfl rfl (runtime_ending_refl_of_valid v h.2.2.1)
-        (bc_ending_refl_of_valid τ_f h.2.2.2.1) rfl
+  | cyclicMutBorrow hs ht hp hc hv ih =>
+      subst_vars
+      exact .cyclicMutBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.1) (ih h.2.2.2)
+  | virtualMutLoan hs ht hv hf hlen hc ih =>
+      subst_vars
+      exact .virtualMutLoan rfl rfl (ih h.2.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2.1) rfl
         (fun i hi => bc_ending_refl_of_valid _ (h.2.2.2.2 _ (List.getElem_mem hi)))
-  | fakeMutLoan α v =>
-      exact .fakeMutLoan rfl rfl (runtime_ending_refl_of_valid v h.2)
-  | shrLoan vis ℓ α v =>
-      exact .shrLoan rfl rfl (runtime_ending_refl_of_valid v h.2)
-  | shrBorrow ℓ P α₀ τ₀ α τ =>
-      exact .shrBorrow rfl rfl (bc_ending_refl_of_valid τ₀ h.2.1)
-        (bc_ending_refl_of_valid τ h.2.2.2)
-  | deadShrBorrow α τ v =>
-      cases v with
-      | none => exact .deadShrBorrowNone rfl rfl (bc_ending_refl_of_valid τ h.2)
-      | some v =>
-          exact .deadShrBorrowSome rfl rfl (bc_ending_refl_of_valid τ h.2.1)
-            (runtime_ending_refl_of_valid v h.2.2)
-  | box v =>
+  | fakeMutLoan hs ht hv ih =>
+      subst_vars
+      exact .fakeMutLoan rfl rfl (ih h.2)
+  | shrLoan hs ht hv ih =>
+      subst_vars
+      exact .shrLoan rfl rfl (ih h.2)
+  | shrBorrow hs ht hi hc =>
+      subst_vars
+      exact .shrBorrow rfl rfl (bc_ending_refl_of_valid _ h.2.1)
+        (bc_ending_refl_of_valid _ h.2.2.2)
+  | deadShrBorrowNone hs ht hc =>
+      subst_vars
+      exact .deadShrBorrowNone rfl rfl (bc_ending_refl_of_valid _ h.2)
+  | deadShrBorrowSome hs ht hc hv ih =>
+      subst_vars
+      exact .deadShrBorrowSome rfl rfl (bc_ending_refl_of_valid _ h.2.1) (ih h.2.2)
+  | box hs ht hv ih =>
+      subst_vars
       simp only [Value.AllValidLifetimes] at h
-      exact .box rfl rfl (runtime_ending_refl_of_valid v h)
-  | adt T n cons αs τs vs =>
+      exact .box rfl rfl (ih h)
+  | adt hs ht hlτ hτ hlv hv ih =>
+      subst_vars
       refine .adt rfl ?_ rfl
         (fun i hi => bc_ending_refl_of_valid _ (h.2.1 _ (List.getElem_mem hi)))
-        rfl (fun i hi =>
-          runtime_ending_refl_of_valid _ (Values.AllValidLifetimes.get h.2.2 i hi))
+        rfl (fun i hi => ih i hi (Values.AllValidLifetimes.get h.2.2 i hi))
       rw [BC.endLftArgs_eq_self h.1]
-  | bot v τ =>
-      cases v with
-      | none => exact .botNone rfl rfl (.refl rfl)
-      | some v =>
-          simp only [Value.AllValidLifetimes] at h
-          exact .botSome rfl rfl (runtime_ending_refl_of_valid v h) (.refl rfl)
-termination_by sizeOf v
-decreasing_by
-  all_goals
-    remove_invImage_assumptions
-    subst_vars
-    first
-      | decreasing_tactic
-      | have hs := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-        simp only [Value.tuple.sizeOf_spec, Value.adt.sizeOf_spec]
-        omega
+  | cons hs ht hlτ hτ hlv hv ih =>
+      subst_vars
+      exact .cons rfl rfl rfl (fun i hi => .refl rfl) rfl
+        (fun i hi => ih i hi (Values.AllValidLifetimes.get h i hi))
+  | botNone hs ht hc => subst_vars; exact .botNone rfl rfl (.refl rfl)
+  | botSome hs ht hv hc ih =>
+      subst_vars
+      simp only [Value.AllValidLifetimes] at h
+      exact .botSome rfl rfl (ih h) (.refl rfl)
 
-theorem env_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω : Env}
-    (h : Env.AllValidLifetimes Γ Ω) : Env.EndLifetimes D Γ Ω Ω := by
-  refine ⟨rfl, List.forall₂_same.mpr ?_⟩
-  intro p hp
-  exact ⟨rfl, runtime_ending_refl_of_valid p.2 (h p hp)⟩
+theorem env_ending_refl_of_valid {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : Env.AllValidLifetimes Γ Ω) (he : Env.EndLifetimes D Γ Ω Ω') :
+    Env.EndLifetimes D Γ Ω Ω := by
+  refine ⟨rfl, ?_⟩
+  have hh := he.2
+  change ∀ p ∈ Ω.bindings, p.2.AllValidLifetimes Γ at h
+  generalize Ω.bindings = bs at h hh ⊢
+  generalize Ω'.bindings = bs' at hh
+  induction hh with
+  | nil => exact .nil
+  | @cons p q ps qs hp ht ih =>
+      exact .cons ⟨rfl, runtime_ending_refl_of_valid p.2 (h p (List.mem_cons_self ..)) hp.2⟩
+        (ih (fun p hp => h p (List.mem_cons_of_mem _ hp)))
 
 /-- Identity on the saved caller can be combined with any actual metadata
 ending of the callee. This constructs a legal frame-preserving ending choice. -/
 theorem metadata_ending_pushCallFrame {D : BC.DeclCtx} {Γ : BC.LftCtx}
-    {Ω_c Ω'_c Ω : Env} (hc : Env.EndLifetimes D Γ Ω_c Ω'_c)
-    (hcaller : Env.AllValidLifetimes Γ Ω) :
+    {Ω_c Ω'_c Ω Ω₁ : Env} (hc : Env.EndLifetimes D Γ Ω_c Ω'_c)
+    (hcaller : Env.AllValidLifetimes Γ Ω) (he : Env.EndLifetimes D Γ Ω Ω₁) :
     Env.EndLifetimes D Γ (Ω_c.pushCallFrame Ω) (Ω'_c.pushCallFrame Ω) := by
-  have ht := env_ending_refl_of_valid (D := D) hcaller
+  have ht := env_ending_refl_of_valid hcaller he
   refine ⟨?_, ?_⟩
   · simp only [Env.frames, Env.pushCallFrame, List.map_append, List.map_cons]
     exact congrArg (fun es => es ++ true :: Ω.frames) hc.1

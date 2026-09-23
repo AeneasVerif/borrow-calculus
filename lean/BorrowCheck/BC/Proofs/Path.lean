@@ -216,7 +216,7 @@ private theorem Write.append {v₀ v₁ v₁' nt out : Value} {π₀ π₁ : Pat
           injection hp' with hhead hP
           injection hhead
           subst_vars
-          injection he0' with _ _ _ _ hlist
+          injection he0' with _ _ _ hlist
           subst hlist
           rw [hlookup] at hlookup'
           injection hlookup'
@@ -393,7 +393,7 @@ private theorem Read.det {v r r' : Value} {π : PathElems} (h : Read v π r) (h'
     | fieldTuple he0' _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldCons he0' hlookup' hp' hread' =>
         rw [he0] at he0'
-        injection he0' with _ _ _ _ hlist
+        injection he0' with _ _ _ hlist
         subst hlist
         rw [hp] at hp'
         injection hp' with hhead hP
@@ -531,7 +531,7 @@ private theorem Write.det {v nt o o' : Value} {π : PathElems} (h : Write v π n
     | fieldTuple he0' _ _ _ _ => rw [he0] at he0'; simp at he0'
     | fieldCons he0' hlookup' hp' ho' hw' =>
         rw [he0] at he0'
-        injection he0' with _ _ _ _ hlist
+        injection he0' with _ _ _ hlist
         subst hlist
         rw [hp] at hp'
         injection hp' with hhead hP
@@ -631,7 +631,7 @@ def Value.childAt : Value → PathElem → Option Value
   | .mutLoan _ t, .loan => some t
   | .shrLoan _ t, .loan => some t
   | .tuple τs, .field i => τs[i]?
-  | .cons _ _ _ _ υs, .field f => υs[f]?
+  | .cons _ _ _ υs, .field f => υs[f]?
   | _, _ => none
 
 /-- Disjointness is preserved by dropping a shared head element. -/
@@ -684,7 +684,7 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | mutLoan _ _ => simp [Value.childAt] at hc
         | shrLoan _ _ => simp [Value.childAt] at hc
         | adt _ _ _ => simp [Value.childAt] at hc
-        | cons _ _ _ _ _ => simp [Value.childAt] at hc
+        | cons _ _ _ _ => simp [Value.childAt] at hc
         | bot _ => simp [Value.childAt] at hc
     | loan =>
         cases v with
@@ -697,12 +697,12 @@ private theorem Read.cons_iff {v r : Value} {e : PathElem} {P : PathElems} :
         | mutBorrow _ _ _ => simp [Value.childAt] at hc
         | shrBorrow _ _ => simp [Value.childAt] at hc
         | adt _ _ _ => simp [Value.childAt] at hc
-        | cons _ _ _ _ _ => simp [Value.childAt] at hc
+        | cons _ _ _ _ => simp [Value.childAt] at hc
         | bot _ => simp [Value.childAt] at hc
     | field i =>
         cases v with
         | tuple τs => exact Read.fieldTuple rfl hc rfl hr
-        | cons _ _ _ _ υs => exact Read.fieldCons rfl hc rfl hr
+        | cons _ _ _ υs => exact Read.fieldCons rfl hc rfl hr
         | adt _ _ _ => simp [Value.childAt] at hc
         | lit _ => simp [Value.childAt] at hc
         | var _ => simp [Value.childAt] at hc

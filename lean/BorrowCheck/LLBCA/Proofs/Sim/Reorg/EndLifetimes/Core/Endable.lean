@@ -102,12 +102,12 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
         BC.Values.EndableSel.of_mem (fun τ hmem =>
           ihs τ hmem (hwfτs τ hmem) (hfrozen.2 τ hmem)),
         fun hpending => absurd hpending hnoPending⟩
-  | cons T n αs τs υs ihτ ihυ =>
+  | cons T n τs υs ihτ ihυ =>
       simp only [BCValueAllFrozenDeep] at hfrozen
       obtain ⟨_, _, hwfυs⟩ := BC.Value.WellFormed.cons_iff.mp hwf
       simp only [BC.Value.Endable]
       exact BC.Values.EndableAll.of_mem (fun υ hmem =>
-        ihυ υ hmem (hwfυs υ hmem) (hfrozen.2.2 υ hmem))
+        ihυ υ hmem (hwfυs υ hmem) (hfrozen υ hmem))
 
 /-! ### Endability -/
 
@@ -149,16 +149,21 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
             simp only [Value.Frozen] at hfrozen
             cases cons with
             | false =>
+                obtain ⟨lfts, he, hlfts, htypes⟩ := hfrozen.2 rfl
+                subst αs
+                obtain ⟨Td, hd, hshape, hα, ht, _⟩ := hwf.1
+                have hheader : BC.Value.WellFormed D Δ.toBC (.adt T lfts τs) :=
+                  BC.Value.WellFormed.adt_iff.mpr
+                    ⟨⟨Td, hd, (hα lfts rfl).symm, ht.symm⟩, hwf.2.2⟩
                 simp only [Value.Endable]
-                refine BCValueAllFrozenDeep.endable hgroup hwf.2.2 ?_
-                simp only [BCValueAllFrozenDeep]
-                exact ⟨hfrozen.1, hfrozen.2.1⟩
+                exact ⟨lfts, rfl, BCValueAllFrozenDeep.endable hgroup hheader
+                  (by simpa only [BCValueAllFrozenDeep] using And.intro hlfts htypes)⟩
             | true =>
                 simp only [Value.Endable]
                 intro v hmem
                 obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hmem
                 refine ih ?_ (Values.WellFormed.get hwf.2.1 i hi)
-                  (Values.Frozen.get hfrozen.2.2 i hi)
+                  (Values.Frozen.get hfrozen.1 i hi)
                 have hchild := Values.getElem_sizeOf_lt vs i hi
                 simp only [Value.adt.sizeOf_spec] at hsize
                 omega
@@ -339,7 +344,14 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
             omega) hwf hend rfl
       | adt T index flag αs τs vs =>
           cases flag with
-          | false => simpa [Value.Endable, Value.toBC] using hend
+          | false =>
+              cases αs with
+              | none =>
+                  obtain ⟨Td, hd, hshape, _⟩ := hwf.1
+                  simp at hshape
+              | some αs =>
+                  simp only [Value.Endable]
+                  exact ⟨αs, rfl, by simpa only [Value.toBC] using hend⟩
           | true =>
               simp only [Value.Endable]
               simp only [Value.toBC, BC.Value.Endable] at hend
@@ -383,7 +395,10 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
         intro v Α hsize hwf hend
         cases v with
         | lit lv =>
-            cases lv <;> simp [Value.toBC, BC.Literal.Val.toType, BC.Value.Endable]
+            cases lv with
+            | bool => simp [Value.toBC, BC.Literal.Val.toType, BC.Value.Endable]
+            | u32 => simp [Value.toBC, BC.Literal.Val.toType, BC.Value.Endable]
+            | i32 => simp [Value.toBC, BC.Literal.Val.toType, BC.Value.Endable]
         | var name w =>
             simp [Value.toBC, BC.Value.Endable]
         | tuple vs =>
@@ -459,7 +474,10 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
             obtain ⟨_, hvs, _⟩ := hwf
             cases cons with
             | false =>
-                simpa [Value.Endable, Value.toBC] using hend
+                simp only [Value.Endable] at hend
+                obtain ⟨lfts, he, hheader⟩ := hend
+                subst αs
+                simpa only [Value.toBC] using hheader
             | true =>
                 simp only [Value.Endable] at hend
                 simp only [Value.toBC]

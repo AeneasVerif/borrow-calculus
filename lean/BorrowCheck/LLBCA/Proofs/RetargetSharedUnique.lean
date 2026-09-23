@@ -156,12 +156,13 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
     exact .tuple hsource htarget hlen (fun i hi => ih i hi Α' hΑ)
   case adt =>
     intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs'
-      hsource htarget hargs hlen hcomponents hfields ih Α' hΑ
-    refine .adt hsource htarget (hargs.mono_alpha hΑ) hlen
+      hsource htarget hshape hshape' hlenτ hcompτ hargs hlen hcomponents hfields ih Α' hΑ
+    refine .adt hsource htarget hshape hshape' hlenτ hcompτ
+      (fun xs ys hx hy => (hargs xs ys hx hy).mono_alpha hΑ) hlen
       (fun k hk => ih k hk Α' hΑ) ?_
     intro hcons'
-    obtain ⟨T_d, hd, hnlt, hhas⟩ := hfields hcons'
-    refine ⟨T_d, hd, hnlt, ?_⟩
+    obtain ⟨T_d, αs', hsome, hd, hlenα, hnlt, hhas⟩ := hfields hcons'
+    refine ⟨T_d, αs', hsome, hd, hlenα, hnlt, ?_⟩
     intro τf hτf k hk hk'
     exact BC.Subtype.mono_alpha (hhas τf hτf k hk hk') hΑ
   case bot =>
@@ -1018,7 +1019,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
               by simp [hbranches], hγδ, hsub⟩
   case adt =>
     intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs'
-      hsource htarget hargs hlen hcomponents hfields ih hwfS
+      hsource htarget hshape hshape' hlenτ hcompτ hargs hlen hcomponents hfields ih hwfS
     subst source
     subst target
     have ih := fun i hi => ih i hi (Values.WellFormed.get hwfS.2.1 i (by omega))
@@ -1303,7 +1304,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
     | cons e Q =>
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
-        cases e <;> simp [Value.childAt] at hchild
+        simp [Value.childAt] at hchild
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
@@ -1731,7 +1732,7 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
               by simp [hbranches], hγδ, hsteps⟩
   case adt =>
     intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs'
-      hsource htarget hargs hlen hcomponents hfields ih
+      hsource htarget hshape hshape' hlenτ hcompτ hargs hlen hcomponents hfields ih
     subst source
     subst target
     constructor
@@ -1930,7 +1931,7 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
     | cons e Q =>
         rw [Read.cons_iff] at hread
         obtain ⟨child, hchild, _⟩ := hread
-        cases e <;> simp [Value.childAt] at hchild
+        simp [Value.childAt] at hchild
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
@@ -2443,7 +2444,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | cyclicMutLoan hv _ _ => simp at hv
   case adt =>
     intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs'
-      hsource htarget hargs hlen hcomponents hfields ih
+      hsource htarget hshape hshape' hlenτ hcompτ hargs hlen hcomponents hfields ih
     constructor
     intro π π_out P capa out hpe hcap pre'
     subst source
@@ -2453,7 +2454,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         subst hP
         subst hout
         exact ⟨_, pre', .base rfl rfl,
-          .step (.adt rfl rfl hargs hlen hcomponents hfields)⟩
+          .step (.adt rfl rfl hshape hshape' hlenτ hcompτ hargs hlen hcomponents hfields)⟩
     | fieldTuple hv _ _ _ => simp at hv
     | fieldAdt hv hlookupF hP hinnerPe =>
         injection hv with hT hn hc hα hτ hvs
@@ -3401,7 +3402,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
     | cyclicMutBorrow hvalue _ _ => simp at hvalue
   case adt =>
     intro Α Λ source target T n cons cons' βs βs' τs' τs'' vs vs'
-      hsource htarget hbcsub hlen hcomponents hfieldTypes
+      hsource htarget hshape hshape' hlenτ hcompτ hbcsub hlen hcomponents hfieldTypes
       ih huniq
     subst source
     subst target

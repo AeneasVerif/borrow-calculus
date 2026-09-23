@@ -219,7 +219,7 @@ private theorem ShrValueEnd.tuple
 private theorem ShrValueEnd.adt
     {Γ : BC.LftCtx}
     {source target : Value} {T : String} {n? : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {υs : List Value} {i : Nat}
     (h : ShrValueEnd Γ source target)
     (hlookup : υs[i]? = some source) :
@@ -314,7 +314,7 @@ private theorem ShrValueEnd.tuple_map_aux
 private theorem ShrValueEnd.adt_map_aux
     {Γ : BC.LftCtx}
     (f : Value → Value) {T : String} {n? : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} :
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} :
     ∀ (pre values : List Value),
       (∀ i (hi : i < values.length),
         ShrValueEnd Γ values[i] (f values[i])) →

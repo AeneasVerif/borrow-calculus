@@ -4,12 +4,218 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorVi
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WritePullback
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorRefinement
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorInitial
 
 @[expose] public section
 
 namespace BorrowCheck.BC
 
 open LLBCA (BCValueAllFrozenDeep)
+
+open Classical in
+noncomputable def accessFields (kind : Nat) (Γ : LftCtx) :
+    Value → Option (Option Lifetime × List Value)
+  | .box v => if kind = 0 then some (none, [v]) else none
+  | .tuple vs => if kind = 1 then some (none, vs) else none
+  | .mutBorrow α _ v =>
+      if kind = 2 then if LftDead Γ α then none else some (α, [v]) else none
+  | .shrBorrow α v =>
+      if kind = 3 then if LftDead Γ α then none else some (α, [v]) else none
+  | .mutLoan α v => if LftDead Γ α then accessFields kind Γ v else none
+  | .shrLoan _ v => accessFields kind Γ v
+  | _ => none
+
+abbrev AccessFieldsBelow (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
+    (xs ys : Option (Option Lifetime × List Value)) : Prop :=
+  ∀ β bs, ys = some (β, bs) →
+    ∃ α as, xs = some (α, as) ∧ LftGe Γ α β ∧ List.Forall₂ (SharedSubtype D Δ Γ) as bs
+
+private theorem accessFieldsBelow_none {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {xs ys : Option (Option Lifetime × List Value)} (he : ys = none) :
+    AccessFieldsBelow D Δ Γ xs ys := by
+  intro β bs hb
+  rw [he] at hb
+  cases hb
+
+private theorem accessFieldsBelow_refl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    (xs : Option (Option Lifetime × List Value)) : AccessFieldsBelow D Δ Γ xs xs := by
+  intro β bs hb
+  exact ⟨β, bs, hb, .refl rfl, SharedSubtype.list_refl bs⟩
+
+private theorem accessFieldsBelow_some {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {α β : Option Lifetime} {as bs : List Value}
+    (hl : LftGe Γ α β) (hs : List.Forall₂ (SharedSubtype D Δ Γ) as bs) :
+    AccessFieldsBelow D Δ Γ (some (α, as)) (some (β, bs)) := by
+  intro γ cs hc
+  cases Option.some.inj hc
+  exact ⟨α, as, rfl, hl, hs⟩
+
+private theorem accessFieldsBelow_trans {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {xs ys zs : Option (Option Lifetime × List Value)}
+    (h : AccessFieldsBelow D Δ Γ xs ys) (h' : AccessFieldsBelow D Δ Γ ys zs) :
+    AccessFieldsBelow D Δ Γ xs zs := by
+  intro γ cs hc
+  obtain ⟨β, bs, hb, hbc, hbs⟩ := h' γ cs hc
+  obtain ⟨α, as, ha, hab, has⟩ := h β bs hb
+  exact ⟨α, as, ha, LftLe.trans hbc hab, SharedSubtype.list_trans has hbs⟩
+
+theorem SharedSubtype.preserves_accessFields
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v w : Value}
+    (h : SharedSubtype D Δ Γ v w) :
+    ∀ kind, AccessFieldsBelow D Δ Γ (accessFields kind Γ v) (accessFields kind Γ w) := by
+  classical
+  apply SharedSubtype.rec (t := h)
+    (motive_1 := fun Γ v w _ =>
+      ∀ kind, AccessFieldsBelow D Δ Γ (accessFields kind Γ v) (accessFields kind Γ w))
+    (motive_2 := fun _ _ _ _ _ => True)
+  case refl =>
+      intro Γ v w he kind
+      subst he
+      exact accessFieldsBelow_refl _
+  case transRule =>
+      intro Γ v u w h₀ h₁ ih₀ ih₁ kind
+      exact accessFieldsBelow_trans (ih₀ kind) (ih₁ kind)
+  case mutBorrow =>
+      intro Γ v w α β p p' a b he₀ he₁ hl hp hs ih kind
+      subst he₀; subst he₁
+      by_cases hk : kind = 2
+      · subst kind
+        by_cases hd : LftDead Γ β
+        · exact accessFieldsBelow_none (by simp only [accessFields, ↓reduceIte, if_pos hd])
+        · have hdα : ¬ LftDead Γ α := fun h => hd (LftDead.leDead h hl)
+          simpa only [accessFields, ↓reduceIte, if_neg hd, if_neg hdα] using
+            accessFieldsBelow_some hl (List.Forall₂.cons hs .nil)
+      · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hk])
+  case shrBorrow =>
+      intro Γ v w α β a b he₀ he₁ hl hs ih kind
+      subst he₀; subst he₁
+      by_cases hk : kind = 3
+      · subst kind
+        by_cases hd : LftDead Γ β
+        · exact accessFieldsBelow_none (by simp only [accessFields, ↓reduceIte, if_pos hd])
+        · have hdα : ¬ LftDead Γ α := fun h => hd (LftDead.leDead h hl)
+          simpa only [accessFields, ↓reduceIte, if_neg hd, if_neg hdα] using
+            accessFieldsBelow_some hl (List.Forall₂.cons hs .nil)
+      · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hk])
+  case mutLoan =>
+      intro Γ v w α β a b he₀ he₁ hl hs ih kind
+      subst he₀; subst he₁
+      by_cases hd : LftDead Γ β
+      · have hdα := LftDead.leDead hd hl
+        simpa only [accessFields, if_pos hd, if_pos hdα] using ih kind
+      · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hd])
+  case shrLoan =>
+      intro Γ v w α β a b he₀ he₁ hs ih kind
+      simpa only [he₀, he₁, accessFields] using ih kind
+  case box =>
+      intro Γ v w a b he₀ he₁ hs ih kind
+      subst he₀; subst he₁
+      by_cases hk : kind = 0
+      · simpa only [accessFields, if_pos hk] using
+          accessFieldsBelow_some (α := none) (β := none) (LftLe.refl rfl)
+            (List.Forall₂.cons hs .nil)
+      · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hk])
+  case tuple =>
+      intro Γ v w as bs he₀ he₁ hn hs ih kind
+      subst he₀; subst he₁
+      by_cases hk : kind = 1
+      · simpa only [accessFields, if_pos hk] using
+          accessFieldsBelow_some (α := none) (β := none) (LftLe.refl rfl)
+            (SharedSubtype.list_of_get hn hs)
+      · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hk])
+  case bot =>
+      intro Γ v w a b he₀ he₁ hs kind
+      exact accessFieldsBelow_none (by simp only [he₁, accessFields])
+  case mutBorrowDeadRight =>
+      intro Γ v w α p a he hd hs kind
+      exact accessFieldsBelow_none (by simp only [he, accessFields, if_pos hd, ite_self])
+  case shrBorrowDeadRight =>
+      intro Γ v w α a he hd hs kind
+      exact accessFieldsBelow_none (by simp only [he, accessFields, if_pos hd, ite_self])
+  case mutLoanDeadLeft =>
+      intro Γ v w α a b he₀ he₁ hd hs ih kind
+      simpa only [he₀, he₁, accessFields, if_pos hd] using ih kind
+  case shrLoanLeft =>
+      intro Γ v w α a b he₀ he₁ hs ih kind
+      simpa only [he₀, he₁, accessFields] using ih kind
+  case mutLoanRight =>
+      intro Γ v w α a b he₀ he₁ hs ih kind
+      subst he₀; subst he₁
+      by_cases hd : LftDead Γ α
+      · simpa only [accessFields, if_pos hd, LftCtx.kill_eq_of_dead hd] using ih kind
+      · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hd])
+  case shrLoanRight =>
+      intro Γ v w α a b he₀ he₁ hs ih kind
+      simpa only [he₀, he₁, accessFields] using ih kind
+  case adt =>
+      intro Γ v w U Ud as bs ts us he₀ he₁ hd hnα hl hnτ ht ih kind
+      exact accessFieldsBelow_none (by simp only [he₁, accessFields])
+  case cons =>
+      intro Γ v w U n ts us as bs he₀ he₁ hnτ ht hn hs ih kind
+      exact accessFieldsBelow_none (by simp only [he₁, accessFields])
+  case consAdt =>
+      intro Γ v w U Ud n bs ts us as fs he₀ he₁ hd hnα hnτ ht hn hf hlen hs ih kind
+      exact accessFieldsBelow_none (by simp only [he₁, accessFields])
+  case adtStruct =>
+      intro Γ v w U Ud as ts us bs fs he₀ he₁ hd hnα hone hnτ ht hf hlen hs ih kind
+      exact accessFieldsBelow_none (by simp only [he₁, accessFields])
+  case covariant => intros; trivial
+  case contravariant => intros; trivial
+  case invariant => intros; trivial
+
+theorem SharedSubtype.mutLoan_dead_of_fields
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {α β : Option Lifetime}
+    {source current : Value} {kind : Nat} {fields : List Value}
+    (hs : SharedSubtype D Δ Γ (.mutLoan α source) current)
+    (ho : accessFields kind Γ current = some (β, fields)) : LftDead Γ α := by
+  obtain ⟨γ, fs, hf, _, _⟩ := hs.preserves_accessFields kind β fields ho
+  by_cases hd : LftDead Γ α
+  · exact hd
+  · simp only [accessFields, if_neg hd, reduceCtorEq] at hf
+
+private theorem Access.mutLoan_source_dead
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {current inner : Value} {α : Option Lifetime} {Q : Projs} {Pi : PathElems}
+    {T : String} {αs : List (Option Lifetime)} {τs : List Value}
+    (ha : Access Γ current Q .immut (.adt T αs τs) Pi)
+    (hl : current.AllValidLifetimes Γ)
+    (hs : SharedSubtype D Δ Γ (.mutLoan α inner) current) : LftDead Γ α := by
+  cases ha with
+  | base hQ ht hPi =>
+      subst_vars
+      exact hs.mutLoan_adt_dead
+  | derefBox hv hQ hPi ha =>
+      subst_vars
+      exact hs.mutLoan_dead_of_fields (kind := 0) (by simp only [accessFields, ↓reduceIte]; rfl)
+  | derefMutBorrow hv hQ hPi hk ha =>
+      subst_vars
+      have hn : ¬ LftDead Γ _ := fun hd => hd.not_live hl.1
+      exact hs.mutLoan_dead_of_fields (kind := 2)
+        (by simp only [accessFields, ↓reduceIte, if_neg hn]; rfl)
+  | derefSharedBorrow hv hQ hPi hk ha =>
+      subst_vars
+      have hn : ¬ LftDead Γ _ := fun hd => hd.not_live hl.1
+      exact hs.mutLoan_dead_of_fields (kind := 3)
+        (by simp only [accessFields, ↓reduceIte, if_neg hn]; rfl)
+  | enterMutableLoan hv hd hQ hPi ha =>
+      subst_vars
+      exact ha.mutLoan_source_dead hl.2 (.transRule hs (.mutLoanDeadLeft rfl rfl hd (.refl rfl)))
+  | enterSharedLoan hv hk hQ hPi ha =>
+      subst_vars
+      exact ha.mutLoan_source_dead hl.2 (.transRule hs (.shrLoanLeft rfl rfl (.refl rfl)))
+  | fieldTuple hv hget hQ hPi ha =>
+      subst_vars
+      exact hs.mutLoan_dead_of_fields (kind := 1) (by simp only [accessFields, ↓reduceIte]; rfl)
+  | fieldCons hv hget hQ hPi ha =>
+      subst_vars
+      exact hs.mutLoan_cons_dead
+termination_by sizeOf current
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf
+    omega
 
 /-- An access through an equivalent expansion of the initial type. Its path
     belongs to that expansion, not to the current type's access. -/
@@ -234,28 +440,29 @@ private theorem InitialAccess.tuple
 
 private theorem InitialAccess.cons
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {T : String} {n i : Nat} {αs βs : List (Option Lifetime)}
+    {T : String} {n i : Nat}
     {τs σs vs ws : List Value} {target : Value} {Q : Projs} {Pi_current : PathElems}
-    (hh : SharedSubtype D Δ Γ (.adt T αs τs) (.adt T βs σs))
+    (hlenτ : τs.length = σs.length)
+    (hcompat : ∀ j (hj : j < τs.length), Compat D τs[j] σs[j])
     (hlen : vs.length = ws.length) (hi : i < vs.length)
     (hfields : ∀ j (hj : j < vs.length), SharedSubtype D Δ Γ vs[j] ws[j])
     (h : InitialAccess D Δ Γ vs[i] (ws[i]'(by omega)) Q Pi_current target) :
-    InitialAccess D Δ Γ (.cons T n αs τs vs) (.cons T n βs σs ws)
+    InitialAccess D Δ Γ (.cons T n τs vs) (.cons T n σs ws)
       (.field i :: Q) (.field i :: Pi_current) target := by
   obtain ⟨e, leaf, Pi, hb, hr, ha, hs, hl, hf, hw, hctor⟩ := h
-  have hc (hal : (Value.cons T n αs τs vs).AllValidLifetimes Γ) :
-      ConstructorRefines D (.cons T n αs τs vs) (.cons T n αs τs (vs.set i e)) :=
-    (hctor (live_get hal.2.2 i hi)).cons_set hi
+  have hc (hal : (Value.cons T n τs vs).AllValidLifetimes Γ) :
+      ConstructorRefines D (.cons T n τs vs) (.cons T n τs (vs.set i e)) :=
+    (hctor (live_get hal i hi)).cons_set hi
   obtain ⟨hb', hr'⟩ := shared_set hi hb hr
-  refine ⟨.cons T n αs τs (vs.set i e), leaf, .field i :: Pi,
-    .cons rfl rfl (.refl rfl) (by simp) hb',
-    .cons rfl rfl (.refl rfl) (by simp) hr',
+  refine ⟨.cons T n τs (vs.set i e), leaf, .field i :: Pi,
+    .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) hb',
+    .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) hr',
     .fieldCons rfl (by simp [hi]) rfl rfl ha, hs,
-    fun Γ' h => ⟨h.1, h.2.1, live_set h.2.2 (hl Γ' (live_get h.2.2 i hi)) i⟩, ?_,
-    hw.replace_cons hh hlen hi hfields, hc⟩
+    fun Γ' h => live_set h (hl Γ' (live_get h i hi)) i, ?_,
+    hw.replace_cons hlenτ hcompat hlen hi hfields, hc⟩
   intro Γ' h
   simp only [BCValueAllFrozenDeep] at h ⊢
-  exact ⟨h.1, h.2.1, frozen_set h.2.2 (hf Γ' (h.2.2 _ (List.getElem_mem hi))) i⟩
+  exact frozen_set h (hf Γ' (h _ (List.getElem_mem hi))) i
 
 private theorem InitialAccess.equiv_source
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
@@ -277,34 +484,40 @@ private theorem InitialAccess.equiv_source
 private theorem struct_equiv
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs : List Value}
-    (hT : D.HasTypeDecl T T_d) (hn : T_d.constructors.length = 1) :
-    SharedSubtype D Δ Γ (.cons T 0 αs τs (T_d.fieldTypes 0 αs τs)) (.adt T αs τs) ∧
-    SharedSubtype D Δ Γ (.adt T αs τs) (.cons T 0 αs τs (T_d.fieldTypes 0 αs τs)) := by
-  exact ⟨.consAdt rfl rfl hT (.refl rfl) (by omega) rfl rfl
+    (hT : D.HasTypeDecl T T_d) (hn : T_d.constructors.length = 1)
+    (hlenα : αs.length = T_d.lifetimes.length) :
+    SharedSubtype D Δ Γ (.cons T 0 τs (T_d.fieldTypes 0 αs τs)) (.adt T αs τs) ∧
+    SharedSubtype D Δ Γ (.adt T αs τs) (.cons T 0 τs (T_d.fieldTypes 0 αs τs)) := by
+  exact ⟨.consAdt rfl rfl hT hlenα rfl (fun _ _ => .refl rfl) (by omega) rfl rfl
       (fun i hi => .refl rfl),
-    .adtStruct rfl rfl hT hn (.refl rfl) rfl rfl (fun i hi => .refl rfl)⟩
+    .adtStruct rfl rfl hT hlenα hn rfl (fun _ _ => .refl rfl) rfl rfl (fun i hi => .refl rfl)⟩
 
 private theorem InitialAccess.struct
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl}
-    {αs βs : List (Option Lifetime)} {τs σs ws : List Value} {i : Nat}
+    {αs : List (Option Lifetime)} {τs σs ws : List Value} {i : Nat}
     {target : Value} {Q : Projs} {Pi_current : PathElems}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d) (hn : T_d.constructors.length = 1)
     (hw : (Value.adt T αs τs).WellFormed D Δ)
-    (hh : SharedSubtype D Δ Γ (.adt T αs τs) (.adt T βs σs))
+    (hlenτ : τs.length = σs.length)
+    (hcompat : ∀ j (hj : j < τs.length), Compat D τs[j] σs[j])
     (hlen : (T_d.fieldTypes 0 αs τs).length = ws.length)
     (hi : i < (T_d.fieldTypes 0 αs τs).length)
     (hfields : ∀ j (hj : j < (T_d.fieldTypes 0 αs τs).length),
       SharedSubtype D Δ Γ (T_d.fieldTypes 0 αs τs)[j] ws[j])
     (h : InitialAccess D Δ Γ (T_d.fieldTypes 0 αs τs)[i] (ws[i]'(by omega))
       Q Pi_current target) :
-    InitialAccess D Δ Γ (.adt T αs τs) (.cons T 0 βs σs ws)
+    InitialAccess D Δ Γ (.adt T αs τs) (.cons T 0 σs ws)
       (.field i :: Q) (.field i :: Pi_current) target := by
-  obtain ⟨hb, hr⟩ := struct_equiv (Δ := Δ) (Γ := Γ) hT hn
+  have hlenα : αs.length = T_d.lifetimes.length := by
+    obtain ⟨⟨Td, hd, ha, _⟩, _⟩ := Value.WellFormed.adt_iff.mp hw
+    obtain rfl := hT.unique hd
+    exact ha.symm
+  obtain ⟨hb, hr⟩ := struct_equiv (Δ := Δ) (Γ := Γ) hT hn hlenα
   have hwe := (hr.wellFormed_iff hD).mp hw
   obtain ⟨hb', ht', hl⟩ :=
-    (SharedSubtype.refl rfl).constructor_common_refinement
+    (SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
       (Γ := Γ) (c := 0) hD hT (by omega) hw
-  exact (InitialAccess.cons hh hlen hi hfields h).equiv_source hD hwe hb hr hl
+  exact (InitialAccess.cons hlenτ hcompat hlen hi hfields h).equiv_source hD hwe hb hr hl
     (fun Γ' h => h.constructor hD hT (by omega) hw)
     (ConstructorRefines.fold hT (by omega))
 
@@ -337,214 +550,144 @@ theorem SharedSubtype.initial_access
     (hs : SharedSubtype D Δ Γ source current)
     (ha : Access Γ current Q .immut (.adt T αs τs) Pi) :
     InitialAccess D Δ Γ source current Q Pi (.adt T αs τs) := by
-  have hwhole := hs
-  cases hs with
-  | refl heq => subst source; exact .refl ha
-  | box hv ht hs =>
-      subst source
-      subst current
-      cases ha with
-      | derefBox hv hQ hPi ha =>
-          cases hv
-          subst Q
-          subst Pi
-          simp only [Value.AllValidLifetimes] at hl
-          exact (hs.initial_access hD (Value.WellFormed.box_iff.mp hw) hl ha).box
-      | base hQ ht hPi => cases ht
-      | derefMutBorrow hv hQ hPi hk ha | derefSharedBorrow hv hQ hPi hk ha
-      | enterMutableLoan hv hd hQ hPi ha | enterSharedLoan hv hk hQ hPi ha
-      | fieldTuple hv hi hQ hPi ha | fieldCons hv hi hQ hPi ha => cases hv
-  | @mutBorrow _ _ _ α β promise promise' inner inner' hv ht hge hc hs =>
-      subst source
-      subst current
-      cases ha with
-      | derefMutBorrow hv hQ hPi hk ha =>
-          cases hv
-          subst Q
-          subst Pi
-          cases α with
-          | none => exact (hge.not_le_none hl.1).elim
-          | some a =>
-              exact (hs.initial_access hD
-                (Value.WellFormed.mutBorrow_iff.mp hw).2.2 hl.2.2 ha).mutBorrow hge hc
-      | base hQ ht hPi => cases ht
-      | derefBox hv hQ hPi ha | derefSharedBorrow hv hQ hPi hk ha
-      | enterMutableLoan hv hd hQ hPi ha | enterSharedLoan hv hk hQ hPi ha
-      | fieldTuple hv hi hQ hPi ha | fieldCons hv hi hQ hPi ha => cases hv
-  | @shrBorrow _ _ _ α β inner inner' hv ht hge hs =>
-      subst source
-      subst current
-      cases ha with
-      | derefSharedBorrow hv hQ hPi hk ha =>
-          cases hv
-          subst Q
-          subst Pi
-          cases α with
-          | none => exact (hge.not_le_none hl.1).elim
-          | some a =>
-              exact (hs.initial_access hD
-                (Value.WellFormed.shrBorrow_iff.mp hw) hl.2 ha).shrBorrow hge
-      | base hQ ht hPi => cases ht
-      | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
-      | enterMutableLoan hv hd hQ hPi ha | enterSharedLoan hv hk hQ hPi ha
-      | fieldTuple hv hi hQ hPi ha | fieldCons hv hi hQ hPi ha => cases hv
-  | mutLoan hv ht hle hs =>
-      subst source
-      subst current
-      cases ha with
-      | enterMutableLoan hv hd hQ hPi ha =>
-          cases hv
-          subst Q
-          subst Pi
-          exact ((hs.initial_access hD
-            (Value.WellFormed.mutLoan_iff.mp hw) hl.2 ha).mutLoan
-              (.leDead hd hle)).target_mutLoan
-      | base hQ ht hPi => cases ht
-      | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
-      | derefSharedBorrow hv hQ hPi hk ha | enterSharedLoan hv hk hQ hPi ha
-      | fieldTuple hv hi hQ hPi ha | fieldCons hv hi hQ hPi ha => cases hv
-  | shrLoan hv ht hs =>
-      subst source
-      subst current
-      cases ha with
-      | enterSharedLoan hv hk hQ hPi ha =>
-          cases hv
-          subst Q
-          subst Pi
-          exact ((hs.initial_access hD
-            (Value.WellFormed.shrLoan_iff.mp hw) hl.2 ha).shrLoan).target_shrLoan
-      | base hQ ht hPi => cases ht
-      | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
-      | derefSharedBorrow hv hQ hPi hk ha | enterMutableLoan hv hd hQ hPi ha
-      | fieldTuple hv hi hQ hPi ha | fieldCons hv hi hQ hPi ha => cases hv
-  | mutLoanDeadLeft hv ht hd hs =>
-      subst source
-      subst current
-      exact (hs.initial_access hD
-        (Value.WellFormed.mutLoan_iff.mp hw) hl ha).mutLoan hd
-  | shrLoanLeft hv ht hs =>
-      subst source
-      subst current
-      exact (hs.initial_access hD (Value.WellFormed.shrLoan_iff.mp hw) hl ha).shrLoan
-  | mutLoanRight hv ht hs =>
-      subst source
-      subst current
-      cases ha with
-      | enterMutableLoan hv hd hQ hPi ha =>
-          cases hv
-          subst Q
-          subst Pi
-          exact ((hs.mono (Ctx.Le.kill_dead hd)).initial_access hD hw hl.2 ha).target_mutLoan
-      | base hQ ht hPi => cases ht
-      | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
-      | derefSharedBorrow hv hQ hPi hk ha | enterSharedLoan hv hk hQ hPi ha
-      | fieldTuple hv hi hQ hPi ha | fieldCons hv hi hQ hPi ha => cases hv
-  | shrLoanRight hv ht hs =>
-      subst source
-      subst current
-      cases ha with
-      | enterSharedLoan hv hk hQ hPi ha =>
-          cases hv
-          subst Q
-          subst Pi
-          exact (hs.initial_access hD hw hl.2 ha).target_shrLoan
-      | base hQ ht hPi => cases ht
-      | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
-      | derefSharedBorrow hv hQ hPi hk ha | enterMutableLoan hv hd hQ hPi ha
-      | fieldTuple hv hi hQ hPi ha | fieldCons hv hi hQ hPi ha => cases hv
-  | adt hv ht hd hla hα hlt hτ | consAdt hv ht hd hh hn hf hlen hfields =>
-      subst source
-      subst current
-      exact .of_adt hwhole ha
-  | @tuple _ _ _ vs ws hv ht hlen hfields =>
-      subst source
-      subst current
-      cases ha with
-      | fieldTuple hv hget hQ hPi ha =>
-          cases hv
-          subst Q
-          subst Pi
+  classical
+  by_cases hmut : ∃ α v, source = .mutLoan α v
+  · obtain ⟨α, v, rfl⟩ := hmut
+    have hd := ha.mutLoan_source_dead hl hs
+    have hi := SharedSubtype.transRule (SharedSubtype.mutLoanRight rfl rfl (.refl rfl)) hs
+    exact (hi.initial_access hD (Value.WellFormed.mutLoan_iff.mp hw) hl ha).mutLoan hd
+  by_cases hshr : ∃ α v, source = .shrLoan α v
+  · obtain ⟨α, v, rfl⟩ := hshr
+    have hi := SharedSubtype.transRule (SharedSubtype.shrLoanRight rfl rfl (.refl rfl)) hs
+    exact (hi.initial_access hD (Value.WellFormed.shrLoan_iff.mp hw) hl ha).shrLoan
+  have hnotMut : ∀ α v, source ≠ .mutLoan α v := fun α v he => hmut ⟨α, v, he⟩
+  have hnotShr : ∀ α v, source ≠ .shrLoan α v := fun α v he => hshr ⟨α, v, he⟩
+  have hwCurrent := (hs.wellFormed_iff hD).mp hw
+  cases ha with
+  | base hQ ht hPi =>
+      subst_vars
+      exact .base hs
+  | enterMutableLoan hv hd hQ hPi ha =>
+      subst current; subst Q; subst Pi
+      have hi := SharedSubtype.transRule hs (SharedSubtype.mutLoanDeadLeft rfl rfl hd (.refl rfl))
+      exact (hi.initial_access hD hw hl.2 ha).target_mutLoan
+  | enterSharedLoan hv hk hQ hPi ha =>
+      subst current; subst Q; subst Pi
+      have hi := SharedSubtype.transRule hs (SharedSubtype.shrLoanLeft rfl rfl (.refl rfl))
+      exact (hi.initial_access hD hw hl.2 ha).target_shrLoan
+  | derefBox hv hQ hPi ha =>
+      subst current; subst Q; subst Pi
+      simp only [Value.AllValidLifetimes] at hl
+      obtain ⟨life, fields, hobs, hge, hfs⟩ :=
+        hs.preserves_accessFields 0 none [_] (by simp only [accessFields, ↓reduceIte]; rfl)
+      cases source with
+      | box v =>
+          simp only [accessFields, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at hobs
+          rcases hobs with ⟨rfl, rfl⟩
+          cases hfs with
+          | cons hinner htail =>
+              exact (hinner.initial_access hD (Value.WellFormed.box_iff.mp hw) hl ha).box
+      | mutLoan α v => exact (hnotMut α v rfl).elim
+      | shrLoan α v => exact (hnotShr α v rfl).elim
+      | lit | var | tuple | adt | cons | mutBorrow | shrBorrow | bot =>
+          simp [accessFields] at hobs
+  | derefMutBorrow hv hQ hPi hk ha =>
+      subst current; subst Q; subst Pi
+      have hn : ¬ LftDead Γ _ := fun hd => hd.not_live hl.1
+      obtain ⟨life, fields, hobs, hge, hfs⟩ :=
+        hs.preserves_accessFields 2 _ [_]
+          (by simp only [accessFields, ↓reduceIte, if_neg hn]; rfl)
+      cases source with
+      | mutBorrow α promise v =>
+          by_cases hd : LftDead Γ α
+          · simp only [accessFields, ↓reduceIte, if_pos hd, reduceCtorEq] at hobs
+          simp only [accessFields, ↓reduceIte, if_neg hd, Option.some.injEq, Prod.mk.injEq] at hobs
+          rcases hobs with ⟨rfl, rfl⟩
+          cases hfs with
+          | cons hinner htail =>
+              have hp := ((Value.WellFormed.mutBorrow_iff.mp hw).1.trans
+                (hinner.toCompat hD (Value.WellFormed.mutBorrow_iff.mp hw).2.2)).trans
+                (Value.WellFormed.mutBorrow_iff.mp hwCurrent).1.symm
+              cases α with
+              | none => exact (hd LftDead.empty).elim
+              | some α =>
+                  exact (hinner.initial_access hD
+                    (Value.WellFormed.mutBorrow_iff.mp hw).2.2 hl.2.2 ha).mutBorrow hge hp
+      | mutLoan α v => exact (hnotMut α v rfl).elim
+      | shrLoan α v => exact (hnotShr α v rfl).elim
+      | lit | var | tuple | adt | cons | box | shrBorrow | bot =>
+          simp [accessFields] at hobs
+  | derefSharedBorrow hv hQ hPi hk ha =>
+      subst current; subst Q; subst Pi
+      have hn : ¬ LftDead Γ _ := fun hd => hd.not_live hl.1
+      obtain ⟨life, fields, hobs, hge, hfs⟩ :=
+        hs.preserves_accessFields 3 _ [_]
+          (by simp only [accessFields, ↓reduceIte, if_neg hn]; rfl)
+      cases source with
+      | shrBorrow α v =>
+          by_cases hd : LftDead Γ α
+          · simp only [accessFields, ↓reduceIte, if_pos hd, reduceCtorEq] at hobs
+          simp only [accessFields, ↓reduceIte, if_neg hd, Option.some.injEq, Prod.mk.injEq] at hobs
+          rcases hobs with ⟨rfl, rfl⟩
+          cases hfs with
+          | cons hinner htail =>
+              cases α with
+              | none => exact (hd LftDead.empty).elim
+              | some α =>
+                  exact (hinner.initial_access hD
+                    (Value.WellFormed.shrBorrow_iff.mp hw) hl.2 ha).shrBorrow hge
+      | mutLoan α v => exact (hnotMut α v rfl).elim
+      | shrLoan α v => exact (hnotShr α v rfl).elim
+      | lit | var | tuple | adt | cons | box | mutBorrow | bot =>
+          simp [accessFields] at hobs
+  | fieldTuple hv hget hQ hPi ha =>
+      subst current; subst Q; subst Pi
+      obtain ⟨life, fields, hobs, hge, hfs⟩ :=
+        hs.preserves_accessFields 1 none _ (by simp only [accessFields, ↓reduceIte]; rfl)
+      cases source with
+      | tuple vs =>
+          simp only [accessFields, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at hobs
+          rcases hobs with ⟨rfl, rfl⟩
           obtain ⟨hi', heq⟩ := List.getElem?_eq_some_iff.mp hget
+          have hlen := hfs.length_eq
           have hi := hi'
           rw [← hlen] at hi
           rw [← heq] at ha
-          have hsub := hfields _ hi
+          have hsub := hfs.get hi hi'
           have hfw := (Value.WellFormed.tuple_iff.mp hw) _ (List.getElem_mem hi)
-          exact (hsub.initial_access hD hfw (live_get hl _ hi') ha).tuple hlen hi hfields
-      | base hQ ht hPi => cases ht
-      | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
-      | derefSharedBorrow hv hQ hPi hk ha | enterMutableLoan hv hd hQ hPi ha
-      | enterSharedLoan hv hk hQ hPi ha | fieldCons hv hi hQ hPi ha => cases hv
-  | @cons _ _ _ U n βs βs' υs υs' vs ws hv ht hh hlen hfields =>
-      subst source
-      subst current
-      cases ha with
-      | fieldCons hv hget hQ hPi ha =>
-          cases hv
-          subst Q
-          subst Pi
-          obtain ⟨hi', heq⟩ := List.getElem?_eq_some_iff.mp hget
-          have hi := hi'
-          rw [← hlen] at hi
-          rw [← heq] at ha
-          have hsub := hfields _ hi
-          have hfw := (Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hi)
-          exact (hsub.initial_access hD hfw (live_get hl.2.2 _ hi') ha).cons hh hlen hi hfields
-      | base hQ ht hPi => cases ht
-      | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
-      | derefSharedBorrow hv hQ hPi hk ha | enterMutableLoan hv hd hQ hPi ha
-      | enterSharedLoan hv hk hQ hPi ha | fieldTuple hv hi hQ hPi ha => cases hv
-  | @adtStruct _ _ _ U T_d βs βs' υs υs' ws vs hv ht hd hn hh hf hlen hfields =>
-      subst source
-      subst current
-      subst vs
-      cases ha with
-      | fieldCons hv hget hQ hPi ha =>
-          cases hv
-          subst Q
-          subst Pi
-          obtain ⟨hi', heq⟩ := List.getElem?_eq_some_iff.mp hget
-          have hi := hi'
-          rw [← hlen] at hi
-          rw [← heq] at ha
-          obtain ⟨hb, hr⟩ := struct_equiv (Δ := Δ) (Γ := Γ) hd hn
-          have hwe := (hr.wellFormed_iff hD).mp hw
-          have hfw := (Value.WellFormed.cons_iff.mp hwe).2.2 _ (List.getElem_mem hi)
-          have hsub := hfields _ hi
-          exact (hsub.initial_access hD hfw (live_get hl.2.2 _ hi') ha).struct
-            hD hd hn hw hh hlen hi hfields
-      | base hQ ht hPi => cases ht
-      | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
-      | derefSharedBorrow hv hQ hPi hk ha | enterMutableLoan hv hd hQ hPi ha
-      | enterSharedLoan hv hk hQ hPi ha | fieldTuple hv hi hQ hPi ha => cases hv
-  | bot hv ht hc =>
-      subst current
-      cases ha with
-      | base hQ ht hPi => cases ht
-      | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
-      | derefSharedBorrow hv hQ hPi hk ha | enterMutableLoan hv hd hQ hPi ha
-      | enterSharedLoan hv hk hQ hPi ha | fieldTuple hv hi hQ hPi ha
-      | fieldCons hv hi hQ hPi ha => cases hv
-  | mutBorrowDeadRight ht hd hc =>
-      subst current
-      cases ha with
-      | derefMutBorrow hv hQ hPi hk ha =>
-          cases hv
-          exact (hd.not_live hl.1).elim
-      | base hQ ht hPi => cases ht
-      | derefBox hv hQ hPi ha | derefSharedBorrow hv hQ hPi hk ha
-      | enterMutableLoan hv hd hQ hPi ha | enterSharedLoan hv hk hQ hPi ha
-      | fieldTuple hv hi hQ hPi ha | fieldCons hv hi hQ hPi ha => cases hv
-  | shrBorrowDeadRight ht hd hc =>
-      subst current
-      cases ha with
-      | derefSharedBorrow hv hQ hPi hk ha =>
-          cases hv
-          exact (hd.not_live hl.1).elim
-      | base hQ ht hPi => cases ht
-      | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
-      | enterMutableLoan hv hd hQ hPi ha | enterSharedLoan hv hk hQ hPi ha
-      | fieldTuple hv hi hQ hPi ha | fieldCons hv hi hQ hPi ha => cases hv
+          exact (hsub.initial_access hD hfw (live_get hl _ hi') ha).tuple hlen hi
+            (fun j hj => hfs.get hj (by omega))
+      | mutLoan α v => exact (hnotMut α v rfl).elim
+      | shrLoan α v => exact (hnotShr α v rfl).elim
+      | lit | var | box | adt | cons | mutBorrow | shrBorrow | bot =>
+          simp [accessFields] at hobs
+  | fieldCons hv hget hQ hPi ha =>
+      subst current; subst Q; subst Pi
+      rcases hs.cons_source_head hnotMut hnotShr with ⟨U, as, us, rfl⟩ | ⟨U, m, us, vs, rfl⟩
+      · obtain ⟨rfl, Td, hd, hone, hn0, hargs, hfs⟩ := hs.folded_cons_components hD hw
+        subst hn0
+        obtain ⟨hi', heq⟩ := List.getElem?_eq_some_iff.mp hget
+        have hlen := hfs.length_eq
+        have hi := hi'
+        rw [← hlen] at hi
+        rw [← heq] at ha
+        have hsub := hfs.get hi hi'
+        have hfw := TypeDecl.fieldTypes_wellFormed hD hd hw _ hi
+        exact (hsub.initial_access hD hfw (live_get hl _ hi') ha).struct
+          hD hd hone hw hargs.length_eq
+          (fun j hj => hargs.get hj (by simpa only [hargs.length_eq] using hj))
+          hlen hi (fun j hj => hfs.get hj (by omega))
+      · obtain ⟨rfl, rfl, hargs, hfs⟩ := hs.cons_components hD hw
+        obtain ⟨hi', heq⟩ := List.getElem?_eq_some_iff.mp hget
+        have hlen := hfs.length_eq
+        have hi := hi'
+        rw [← hlen] at hi
+        rw [← heq] at ha
+        have hsub := hfs.get hi hi'
+        have hfw := (Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hi)
+        exact (hsub.initial_access hD hfw (live_get hl _ hi') ha).cons
+          hargs.length_eq (fun j hj => hargs.get hj (by simpa only [hargs.length_eq] using hj)) hlen hi
+          (fun j hj => hfs.get hj (by omega))
 termination_by (Q.length, sizeOf source + sizeOf current)
 decreasing_by
   all_goals
@@ -614,7 +757,7 @@ theorem Access.write_initial_support
         have hchild := h _ (List.getElem_mem hi)
         rw [heq] at hchild
         exact frozen_set h (hf' Γ' hchild) i
-  | @fieldCons source leaf old T n αs τs vs i Q P Pi R k hv hget hQ hPi ha ih =>
+  | @fieldCons source leaf old T n τs vs i Q P Pi R k hv hget hQ hPi ha ih =>
       subst hv
       subst hPi
       obtain ⟨old', inner, hget', rfl, hwrite⟩ := hw.cons_inv
@@ -624,14 +767,14 @@ theorem Access.write_initial_support
       obtain ⟨hl', hf'⟩ := ih hwrite hl hf
       constructor
       · intro Γ' h
-        have hchild := live_get h.2.2 i hi
+        have hchild := live_get h i hi
         rw [heq] at hchild
-        exact ⟨h.1, h.2.1, live_set h.2.2 (hl' Γ' hchild) i⟩
+        exact live_set h (hl' Γ' hchild) i
       · intro Γ' h
         simp only [BCValueAllFrozenDeep] at h ⊢
-        have hchild := h.2.2 _ (List.getElem_mem hi)
+        have hchild := h _ (List.getElem_mem hi)
         rw [heq] at hchild
-        exact ⟨h.1, h.2.1, frozen_set h.2.2 (hf' Γ' hchild) i⟩
+        exact frozen_set h (hf' Γ' hchild) i
 
 /-- Lift the replacement leaf's shared bounds to both the ORIGINAL initial and
     the ORIGINAL chosen current output. Lifetime/frozen obligations are also

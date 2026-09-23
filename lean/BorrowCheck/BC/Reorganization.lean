@@ -43,8 +43,8 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
   | .box τ => .box (τ.substLifetimes σ)
   | .adt T αs τs =>
       .adt T (αs.map (fun α => α.map σ)) (τs.map (Value.substLifetimes σ))
-  | .cons T n αs τs υs =>
-      .cons T n (αs.map (fun α => α.map σ)) (τs.map (Value.substLifetimes σ))
+  | .cons T n τs υs =>
+      .cons T n (τs.map (Value.substLifetimes σ))
         (υs.map (Value.substLifetimes σ))
   | .bot τ => .bot (τ.substLifetimes σ)
 
@@ -74,9 +74,7 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
      there is no subsequent layer of embedded BC metadata to handle them. -/
   | .adt _ αs τs =>
       (∀ α ∈ αs, LftLiveOpt Γ α) ∧ ∀ τ ∈ τs, τ.noLifetimeFor Γ
-  | .cons _ _ αs τs υs =>
-      (∀ α ∈ αs, LftLiveOpt Γ α) ∧
-      (∀ τ ∈ τs, τ.noLifetimeFor Γ) ∧ (∀ υ ∈ υs, υ.noLifetimeFor Γ)
+  | .cons _ _ _ υs => ∀ υ ∈ υs, υ.noLifetimeFor Γ
   | .bot _ => True
 
 /-- Normalize ADT lifetime arguments that are dead in the target context. -/
@@ -111,11 +109,11 @@ inductive Value.EndLifetimes (D : DeclCtx) (Γ : LftCtx) :
       (∀ j (hj : j < τs.length), EndLifetimes D Γ τs[j] τs'[j]) →
       EndLifetimes D Γ τ τ'
   | cons : ∀ {τ τ' : Value} {T : String} {n : Nat}
-      {αs : List (Option Lifetime)} {τs τs' υs υs' : List Value},
-      τ = .cons T n αs τs υs →
-      τ' = .cons T n (endLftArgs Γ αs) τs' υs' →
+      {τs τs' υs υs' : List Value},
+      τ = .cons T n τs υs →
+      τ' = .cons T n τs' υs' →
       (hlenτ : τs.length = τs'.length) →
-      (∀ j (hj : j < τs.length), EndLifetimes D Γ τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
       EndLifetimes D Γ τ τ'
@@ -226,11 +224,11 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Γ : LftCtx) :
       (∀ j (hj : j < τs.length), StrongEndLifetimes D Γ τs[j] τs'[j]) →
       StrongEndLifetimes D Γ τ τ'
   | cons : ∀ {τ τ' : Value} {T : String} {n : Nat}
-      {αs : List (Option Lifetime)} {τs τs' υs υs' : List Value},
-      τ = .cons T n αs τs υs →
-      τ' = .cons T n (endLftArgs Γ αs) τs' υs' →
+      {τs τs' υs υs' : List Value},
+      τ = .cons T n τs υs →
+      τ' = .cons T n τs' υs' →
       (hlenτ : τs.length = τs'.length) →
-      (∀ j (hj : j < τs.length), StrongEndLifetimes D Γ τs[j] τs'[j]) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), StrongEndLifetimes D Γ υs[k] υs'[k]) →
       StrongEndLifetimes D Γ τ τ'
@@ -414,11 +412,7 @@ def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
           (∀ j (hj : j < τs.length) (q : Polarity),
             (T_d.tyVarVariance j).PolarityOk p q →
             τs[j].StrongEndable D Δ Γ q)
-  -- as for `Subtype-Cons`, the lifetime and type arguments of a constructor
-  -- application are checked by delegating to the folded ADT
-  | .cons T _ αs τs υs =>
-      (Value.adt T αs τs).StrongEndable D Δ Γ p ∧
-        ∀ υ ∈ υs, υ.StrongEndable D Δ Γ p
+  | .cons _ _ _ υs => ∀ υ ∈ υs, υ.StrongEndable D Δ Γ p
   | .bot _ => True
 termination_by τ => sizeOf τ
 decreasing_by
@@ -431,16 +425,7 @@ decreasing_by
          simp only [Value.adt.sizeOf_spec]
          omega)
       | (simp only [Value.mutBorrow.sizeOf_spec, Value.mutLoan.sizeOf_spec,
-           Value.shrLoan.sizeOf_spec, Value.box.sizeOf_spec,
-           Value.adt.sizeOf_spec, Value.cons.sizeOf_spec]
-         omega)
-      -- the `.cons` clause delegates to the folded ADT, which is smaller
-      -- because a constructor application also stores its field values
-      | (have hpos : 0 < sizeOf υs := by
-           cases υs with
-           | nil => simp
-           | cons a l => simp; omega
-         simp only [Value.adt.sizeOf_spec, Value.cons.sizeOf_spec]
+           Value.shrLoan.sizeOf_spec, Value.box.sizeOf_spec]
          omega)
 
 /-- Pointwise strong endability of a BC environment, at positive polarity. -/
@@ -509,7 +494,7 @@ def Value.Endable
             ∀ j (hj : j < τs.length) (inside_j : Bool),
               C.vars[j]? = some (some inside_j) →
               Forgettable D Δ Γ ∅ inside_j τs[j])
-  | .cons _ _ _ _ υs => Values.EndableAll D Δ Γ υs
+  | .cons _ _ _ υs => Values.EndableAll D Δ Γ υs
   | .bot _ => True
 
 def Values.EndableAll

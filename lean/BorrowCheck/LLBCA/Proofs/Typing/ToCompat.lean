@@ -8,17 +8,29 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
-/-- Both branches of `Value.toBC` on an ADT produce a BC value whose `Shape` is
+/-- Every raw ADT converts to a BC value whose `Shape` is
     `BC.Shape.adt` over the type arguments: `BC.Value.shape` gives a
     constructor application the shape of its ADT, so neither the constructor index
     nor the fields play any role. -/
 private theorem Value.adt_toBC_shape {T : String} {n : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value} :
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value} :
     (Value.adt T n cons αs τs vs).toBC.shape
       = BC.Shape.adt T (τs.map BC.Value.shape) := by
   cases cons with
   | true => simp only [Value.toBC, BC.Value.shape]
-  | false => simp only [Value.toBC, BC.Value.shape]
+  | false =>
+      cases αs with
+      | none => simp only [Value.toBC, BC.Value.shape]
+      | some αs => simp only [Value.toBC, BC.Value.shape]
+
+private theorem compatArgs_shape {D : BC.DeclCtx} {τs τs' : List BC.Value}
+    (hlen : τs.length = τs'.length)
+    (hc : ∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) :
+    τs.map BC.Value.shape = τs'.map BC.Value.shape := by
+  apply List.ext_getElem
+  · simpa only [List.length_map] using hlen
+  · intro j hj hj'
+    simpa only [List.getElem_map] using (hc j (by simpa using hj)).toShape
 
 /-- Both branches of `Value.toBC` on a mutable loan produce a BC value with the
     shape of the loan's latest future view: `toBC`'s visible-ML case wraps that view
@@ -231,13 +243,11 @@ theorem Subtype.toBC_shape {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : 
     assumption
   case adt =>
     intro Α Λ v v' T n cons cons' αs αs' τs τs' vs vs'
-      hv hv' hsub hlen hsubs htyped ih
+      hv hv' hshape hshape' hlenτ hcompat hsub hlen hsubs htyped ih
     subst v
     subst v'
-    -- both sides convert to a BC value whose shape is `BC.Shape.adt` over the
-    -- type arguments, and `Subtype-Adt` relates those directly
     rw [Value.adt_toBC_shape, Value.adt_toBC_shape]
-    simpa only [BC.Value.shape] using hsub.toShape
+    exact congrArg (BC.Shape.adt T) (compatArgs_shape hlenτ hcompat)
   case lit => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
@@ -471,16 +481,16 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       intro hwf
       subst_vars
       exact hcompat.toShape
-  | adt hv hτ hd hcompat hm hfieldTypes hlen hfields ih =>
+  | adt hv hτ hd hlenα hlenτ hcompat hm hfieldTypes hlen hfields ih =>
       intro hwf
       subst_vars
       /- The value converts to a BC value shaped `BC.Shape.adt` over its own type
          arguments, so the goal is that they agree shape-wise with the target's.
-         That is exactly `SharedSubtype-Adt`'s compatibility premise: `Compat`
-         at an ADT is shape equality of the arguments. -/
+         The pointwise metadata compatibility gives these shape equalities. -/
       rw [Value.adt_toBC_shape]
-      simpa only [BC.Value.shape] using hcompat.toShape
-  | cons hv hτ hcompat hlen hfields ih =>
+      simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using
+        compatArgs_shape hlenτ hcompat
+  | cons hv hτ hlenτ hcompat hlen hfields ih =>
       intro hwf
       subst_vars
       /- `SharedSubtype-Cons`'s compatibility premise is shape equality of the
@@ -488,7 +498,8 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
          application the shape of its ADT, so the target being a constructor
          application rather than an ADT changes nothing. -/
       rw [Value.adt_toBC_shape]
-      simpa only [BC.Value.shape] using hcompat.toShape
+      simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using
+        compatArgs_shape hlenτ hcompat
 
 /-- Every shared BC view of a well-formed LLBCα value is itself a well-formed BC
 type. Together with `Value.WellFormed.toBC` this discharges both sides of the
@@ -615,23 +626,40 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
       intro hwf
       subst_vars
       exact ih hwf.2.2.1
-  | adt hv hτ hd hcompat hm hfieldTypes hlen hfields ih =>
+  | adt hv hτ hd hlenα hlenτ hcompat hm hfieldTypes hlen hfields ih =>
       intro hwf
       subst_vars
-      /- The value's own well-formedness gives
-         `BC.Value.WellFormed D Δ.toBC (adt T ᾱ τ̄)`, and `SharedSubtype-Adt`'s
-         compatibility premise transports well-formedness across compatible
-         values. -/
-      exact (BC.Compat.wellFormed_iff hD hcompat).mp hwf.2.2
-  | cons hv hτ hcompat hlen hfields ih =>
+      obtain ⟨⟨T_d, hd₀, _, _, ht, _⟩, _, hargs⟩ := hwf
+      obtain rfl := hd₀.unique hd
+      refine BC.Value.WellFormed.adt_iff.mpr
+        ⟨⟨T_d, hd, hlenα.symm, ht.symm.trans hlenτ⟩, ?_⟩
+      intro τ hτ
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+      exact (BC.Compat.wellFormed_iff hD (hcompat j (by omega))).mp
+        (hargs _ (List.getElem_mem (by omega)))
+  | cons hv hτ hlenτ hcompat hlen hfields ih =>
+      rename_i Γ₀ v₀ τ₀ T n cons αs? τs τs' vs μs
       intro hwf
       subst_vars
-      obtain ⟨⟨T_d, hd, _, _, hmlt, hrest⟩, hvs, hwfadt⟩ := hwf
+      obtain ⟨⟨T_d, hd, hshape, hα, ht, hmlt, hrest⟩, hvs, hargs⟩ := hwf
       obtain ⟨hlenf, hcompatf, _⟩ := hrest _ rfl
-      have hwft := (BC.Compat.wellFormed_iff hD hcompat).mp hwfadt
-      have hshape := BC.Compat.toShape hcompat
-      simp only [BC.Value.shape, BC.Shape.adt.injEq] at hshape
-      refine BC.Value.WellFormed.cons_iff.mpr ⟨hwft, ⟨T_d, hd, hmlt, ?_, ?_⟩, ?_⟩
+      have hargs' : ∀ τ ∈ τs', BC.Value.WellFormed D Δ.toBC τ := by
+        intro τ hτ
+        obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+        exact (BC.Compat.wellFormed_iff hD (hcompat j (by omega))).mp
+          (hargs _ (List.getElem_mem (by omega)))
+      have hwft : BC.Value.WellFormed D Δ.toBC
+          (.adt T (List.replicate T_d.lifetimes.length none) τs') :=
+        BC.Value.WellFormed.adt_iff.mpr
+          ⟨⟨T_d, hd, by simp, ht.symm.trans hlenτ⟩, hargs'⟩
+      have hwfadt : BC.Value.WellFormed D Δ.toBC
+          (.adt T (αs?.getD (List.replicate T_d.lifetimes.length none)) τs) := by
+        refine BC.Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, ?_, ht.symm⟩, hargs⟩
+        cases αs? with
+        | none => simp
+        | some αs => exact (hα αs rfl).symm
+      refine BC.Value.WellFormed.cons_iff.mpr
+        ⟨hargs', ⟨T_d, hd, ht.symm.trans hlenτ, hmlt, ?_, ?_⟩, ?_⟩
       · simp only [BC.TypeDecl.fieldTypes, List.length_map] at hlenf ⊢
         omega
       · intro k hk hk'
@@ -641,7 +669,7 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
           (BC.TypeDecl.fieldTypes_wellFormed hD hd hwft k hk)
           (ih k hkvs (Values.WellFormed.get hvs _ hkvs)) ?_
         have hc := hcompatf k hkvs hkf
-        refine ((BC.TypeDecl.fieldTypes_compat hD hd hwft hwfadt hshape.2.symm
+        refine ((BC.TypeDecl.fieldTypes_compat hD hd hwft hwfadt (compatArgs_shape hlenτ hcompat).symm
           k hk hkf).toShape).trans (hc.toShape.symm.trans ?_)
         exact (hfields k hkvs).toBC_shape (Values.WellFormed.get hvs _ hkvs)
       · intro υ hυ

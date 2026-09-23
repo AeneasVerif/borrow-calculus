@@ -82,9 +82,9 @@ inductive Read : Value → PathElems → Value → Prop where
       Read τ Pi τ' →
       Read v projs τ'
   | fieldCons : ∀ {v τ' υ_f : Value} {T : String} {n : Nat}
-      {αs : List (Option Lifetime)} {τs υs : List Value}
+      {τs υs : List Value}
       {f : Nat} {projs Pi : PathElems},
-      v = .cons T n αs τs υs →
+      v = .cons T n τs υs →
       υs[f]? = some υ_f →
       projs = .field f :: Pi →
       Read υ_f Pi τ' →
@@ -146,12 +146,12 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       Write τ Pi τ_n τ' →
       Write v projs τ_n out
   | fieldCons : ∀ {v τ_n out υ_f υ' : Value} {T : String} {n : Nat}
-      {αs : List (Option Lifetime)} {τs υs : List Value}
+      {τs υs : List Value}
       {f : Nat} {projs Pi : PathElems},
-      v = .cons T n αs τs υs →
+      v = .cons T n τs υs →
       υs[f]? = some υ_f →
       projs = .field f :: Pi →
-      out = .cons T n αs τs (υs.set f υ') →
+      out = .cons T n τs (υs.set f υ') →
       Write υ_f Pi τ_n υ' →
       Write v projs τ_n out
 

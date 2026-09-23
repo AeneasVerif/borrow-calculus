@@ -81,11 +81,13 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       Compat D v₀ v₁
   /-- Compat-Cons-Adt: a constructor application is compatible with the folded ADT -/
   | consAdt : ∀ {D : DeclCtx} {v₀ v₁ : Value} {T : String} {T_d : TypeDecl} {n : Nat}
-      {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
-      v₀ = .cons T n αs τs υs →
+      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .cons T n τs υs →
       v₁ = .adt T αs' τs' →
       D.HasTypeDecl T T_d →
-      Compat D (.adt T αs τs) (.adt T αs' τs') →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       n < T_d.constructors.length →
       T_d.fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →

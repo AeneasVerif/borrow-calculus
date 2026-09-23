@@ -195,14 +195,21 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       simp only [Value.WeakWellFormed] at h
       simpa only [Value.toBC, BC.Value.WellFormed] using Value.WeakWellFormed.toBC h
   | adt T tag cons αs ts vs =>
-      obtain ⟨⟨Td, hd, hα, ht, hn, hfields⟩, hvs, hheader⟩ := h
+      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hfields⟩, hvs, hargs⟩ := h
       cases cons with
-      | false => simpa only [Value.toBC] using hheader
+      | false =>
+          cases αs with
+          | none => simp at hshape
+          | some αs =>
+              simp only [Value.toBC, BC.Value.WellFormed]
+              exact ⟨⟨Td, hd, (hα αs rfl).symm, ht.symm⟩, hargs⟩
       | true =>
+          have hnone := hshape.mp rfl
+          subst αs
+          simp only [Option.getD_none] at hfields
           obtain ⟨hlen, hcompat⟩ := hfields _ rfl
-          simp only [BC.Value.WellFormed] at hheader
           simp only [Value.toBC, BC.Value.WellFormed]
-          refine ⟨hheader, ⟨Td, hd, hn, ?_, ?_⟩, ?_⟩
+          refine ⟨hargs, ⟨Td, hd, ht.symm, hn, ?_, ?_⟩, ?_⟩
           · simpa only [List.length_map] using hlen.symm
           · intro k hk hk'
             have hv : k < vs.length := by simpa only [List.length_map] using hk'

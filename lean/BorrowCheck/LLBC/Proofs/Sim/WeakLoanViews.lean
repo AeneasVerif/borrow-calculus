@@ -254,7 +254,7 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.mutLoanView, dif_neg hi, dif_neg hi']
   case adt =>
     intro Α Λ v v' T n cons cons' αs αs' ts ts' vs vs'
-      hv hv' hh hlen hs hf ih Q
+      hv hv' hshape hshape' hlents hargs hheader hlen hs hf ih Q
     subst v; subst v'
     cases Q with
     | nil => simp only [Value.mutLoanView]

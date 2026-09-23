@@ -133,8 +133,24 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
     cyclicLinks := Value.CyclicLinksR.wrap (e := PathElem.deref)
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp_all [Value.childAt]
+        | loan => simp [Value.childAt] at hc
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp_all [Value.childAt]
+        | loan => simp [Value.childAt] at hc
+        | bot => simp [Value.childAt] at hc
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_

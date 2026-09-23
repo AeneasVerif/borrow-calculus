@@ -38,7 +38,7 @@ theorem select_metadata_outer {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
                       | frame =>
                           have hall : Env.AllValidLifetimes Γ ⟨.frame :: es⟩ := by
                             simpa [Env.AllValidLifetimes, Env.outFrames] using hv
-                          exact ⟨⟨.frame :: es⟩, env_ending_refl_of_valid hall, rfl, rfl⟩
+                          exact ⟨⟨.frame :: es⟩, env_ending_refl_of_valid hall h, rfl, rfl⟩
                       | binding b₁ v₁ =>
                           have hf := h.1
                           simp [Env.frames] at hf

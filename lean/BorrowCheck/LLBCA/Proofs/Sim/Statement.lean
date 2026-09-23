@@ -71,9 +71,9 @@
   agreement with declaration substitution; `Call/Frame/Frame.lean` proves exact
   frame images. `Call/Instantiation/Instantiation.lean` transports caller well-formedness to
   every substituted input/local/output annotation without erasing unbound
-  local layout lifetimes. `Call/Return.lean` proves actual borrow checking and complete
-  execution for boolean-returning callees, retaining the caller's outer frames.
-  It does not assert generic returning-call simulation.
+  local layout lifetimes. The return modules retain the actual declared output
+  and restore the caller's outer frames; general CALL realization is assembled
+  separately in `Call/Simulation.lean`.
 
   BC `Eval-Call` requires every actual type argument to be
   well formed in caller D/Δ and endable at caller Γ with empty seeds.
@@ -83,11 +83,10 @@
   stage.
 
   `Call/Entry/Context.lean` transports exact semantic lifetime order/deadness and
-  input typing into the frozen caller context. `Call/FrameLayout.lean` proves
-  positive binder-free entry and return invariants while retaining the caller's
-  nonlive runtime bottom layout. No annotation-only normalization is needed.
-  `Call/FrameNormalize.lean` retains generic literal/bottom invariant helpers;
-  `Call/Entry/Normalize.lean` retains operational/value-level prefix composition.
+  input typing into the frozen caller context. `Call/Entry/DeclaredEntry.lean`
+  constructs declared entry while retaining the caller's nonlive runtime bottom
+  layout. `Call/Entry/Normalize.lean` retains operational/value-level prefix
+  composition; no annotation-only normalization is needed.
   `Call/Body/Statements/BodyEvaluation.lean` transports the actual checked BC body, including
   aliasing substitutions and source-witnessed control flow. `Call/Return/Output.lean`
   constructs the exact declared-output widening/move; `Call/Return/Cleanup.lean`
@@ -301,7 +300,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             hD hbchk hinv₁' _ hblk
         exact ⟨out, .switchFallback hs' hop_l hne heval,
           hsim.mono (hfbsub b_other rfl)⟩
-  | @matchCons _ _ _ _ p π T c αs τs υs branches b_l l Out_l
+  | @matchCons _ _ _ _ p π T c τs υs branches b_l l Out_l
       hs' hacc hget hblock hsubset =>
       obtain ⟨cons, αs₀, τs₀, vs, π_v, hplace⟩ :=
         matchPlace_cons hinv hinv.borrowDepAcyclic hacc

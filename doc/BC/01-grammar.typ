@@ -12,7 +12,7 @@ $
     & #tresb($ell$, $tau$) && "reserved borrow" \
     & #tbox($tau$) && "box" \
     & #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$] && "ADT" \
-    & #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$) && "ADT constructor application" \
+    & #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$) && "ADT constructor application" \
     & #tmutl($alpha^?$, $tau$) && "mutable loan" \
     & #tshrl($alpha^?$, $tau$) && "shared loan" \
     & #tshrresl($alpha$, $tau$) && "uniquely identified shared loan (for reserved borrows)" \
@@ -42,7 +42,7 @@ The types specific to our system:
 - #tmutl($alpha^?$, $tau$): mutable loan. The place is mutably loaned for the optional lifetime $alpha^?$; ending the loan sets this lifetime to $emptyset$.
 - #tshrl($alpha^?$, $tau$): shared loan for the optional lifetime $alpha^?$; ending the loan sets this lifetime to $emptyset$.
 - #tbot($tau$): bottom, invalid value. For instance, a borrow that was ended or a value that was moved. We need bottom values to keep track of their type to prevent illegal transmuations (we musn't allow writing a `u32` to an uninitialized `bool`).
-- #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$): constructor application. We need this in addition to #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$] to properly handle projections. The lifetimes $#ov($alpha^?$)$ and the types $#ov($tau$)$ inside the $chevron.l ... chevron.r$ are the arguments of the ADT (exactly as in #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]), while the trailing $#ov($upsilon$)$ are the *current* types of the fields. We write #dcons($Tau$, $n$) for #dat($Tau$, "constructors", $n$), the $n$-th constructor of $Tau$.
+- #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$): constructor Note that the types #ov($tau$) are only used for layout information (and in contrast with folded ADTs, constructors do not receive lifetime parameters).
 
 *Static lifetime*: we model the #lstatic lifetime by selecting a lifetime identifierthat we mark as #lfrozen(lstatic) in the lifetime context for the duration of the program execution, meaning we can never end it.
 

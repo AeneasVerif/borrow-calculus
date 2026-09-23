@@ -83,7 +83,7 @@ These are defined via auxiliary projection judgements on types.
     $ #nrule(
       name: [Read-FieldCons],
       $#jreadty($upsilon_f$, $Pi$, $tau'$)$,
-      $#jreadty(tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$), $.f :: Pi$, $tau'$)$,
+      $#jreadty(tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$), $.f :: Pi$, $tau'$)$,
     ) $,
   ),
   caption: [Path read rules],
@@ -141,8 +141,8 @@ These are defined via auxiliary projection judgements on types.
     $ #nrule(
       name: [Write-FieldCons],
       $#jwritety($upsilon_f$, $Pi$, $tau_n$, $upsilon'$)$,
-      $#jwritety(tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$), $.f :: Pi$, $tau_n$,
-        tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $(upsilon_0, ..., upsilon', ..., upsilon_m)$))$,
+      $#jwritety(tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$), $.f :: Pi$, $tau_n$,
+        tcons($Tau$, $n$, $#ov($tau$)$, $(upsilon_0, ..., upsilon', ..., upsilon_m)$))$,
     ) $,
   ),
   caption: [Path write rules],

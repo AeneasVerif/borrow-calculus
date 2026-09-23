@@ -1546,7 +1546,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
         (ih fuel Γ' τ hsize hΓΓ' hWfΓ' hwfInner hshared)
     case adt =>
       intro Α Λ v v' T n cons cons' αs αs' τs τs' vs vs'
-        hv hv' hbcsub hlen hfieldsub hfieldTypes ih
+        hv hv' hshape hshape' hlenτ hcompatτ hbcsub hlen hfieldsub hfieldTypes ih
         fuel
       induction fuel
       case zero =>
@@ -1560,21 +1560,17 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           Subtype D Δ Γ Α Λ
             (.adt T n cons αs τs vs)
             (.adt T n cons' αs' τs' vs') :=
-        .adt rfl rfl hbcsub hlen hfieldsub hfieldTypes
+        .adt rfl rfl hshape hshape' hlenτ hcompatτ hbcsub hlen hfieldsub hfieldTypes
       cases hshared with
       | var hv hτ hcontains => cases hv
-      | adt hsource hτ hd hcompat hm hftEq hlenf hfields =>
+      | adt hsource hτ hd hlenα hlenτV hcompat hm hftEq hlenf hfields =>
           injection hsource with _ hneq hconseq hαseq hτseq hvseq
           subst_vars
-          /- `Subtype-Adt` moves the value's ADT arguments from `ᾱ τ̄` to
-             `ᾱ' τ̄'`, and `SharedSubtype-Adt`'s header is stated at the value's
-             arguments. Because the header is a *compatibility* — symmetric
-             and transitive — the span completes: `Subtype-Adt`'s BC premise is
-             a compatibility between the two argument tuples, so composing its
-             inverse with the stored header gives the header at `ᾱ' τ̄'`. -/
-          have hcompat' :=
-            (BC.Subtype.toCompat hD hbcsub hwf.2.2).symm.trans hcompat
-          refine .adt rfl rfl hd hcompat' hm rfl (by omega) (fun k hk hk' => ?_)
+          /- Metadata compatibility composes across the two layouts without
+             imposing a semantic comparison on folded lifetime headers. -/
+          refine .adt rfl rfl hd hlenα (hlenτ.symm.trans hlenτV)
+            (fun j hj => (hcompatτ j (by omega)).symm.trans (hcompat j (by omega)))
+            hm rfl (by omega) (fun k hk hk' => ?_)
           /- The field premise is transported by the `Subtype-Adt` field
              sub-derivation `ih k`, at the *computed* field type
              `(fieldTypes m ᾱ'✝ τ̄'✝)[k]`. This is the recursion that forces the
@@ -1585,21 +1581,14 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
           exact ih k hkv _ Γ' _ (Nat.lt_succ_self _) hΓΓ' hWfΓ'
             (Values.WellFormed.get hwf.2.1 k hkv)
             (hfields k hkv hk')
-      | cons hsource hτ hbccompat hlenμ hfieldsv =>
+      | cons hsource hτ hlenτV hbccompat hlenμ hfieldsv =>
           injection hsource
           subst_vars
           rename_i sourceVs μs
-          refine .cons rfl rfl ?_ (hlen.symm.trans hlenμ)
+          refine .cons rfl rfl (hlenτ.symm.trans hlenτV) ?_ (hlen.symm.trans hlenμ)
             (fun k hk => ?_)
-          · /- Exactly as in the `SharedSubtype-Adt` case above: `Subtype-Adt`
-               moves the value's ADT arguments from `ᾱ τ̄` to `ᾱ' τ̄'`, while
-               `SharedSubtype-Cons`'s header is stated at `ᾱ τ̄`. Both this
-               header and `Subtype-Adt`'s BC premise are compatibilities,
-               and compatibility is symmetric and transitive, so the span
-               `ᾱ' τ̄' ← ᾱ τ̄ → ᾱ'✝ τ̄'✝` completes. An ordering header does not
-               complete it -- witness: a covariant `struct S⟨'a⟩ { f : &'a u32 }` with two
-               incomparable lifetimes below a common bound. -/
-            exact (BC.Subtype.toCompat hD hbcsub hwf.2.2).symm.trans hbccompat
+          · intro j hj
+            exact (hcompatτ j (by omega)).symm.trans (hbccompat j (by omega))
           · have hkSource : k < sourceVs.length := by omega
             exact ih k hkSource (fuel + 1) Γ' _ (by
               have hcomponent :=

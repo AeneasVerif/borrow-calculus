@@ -14,9 +14,12 @@
   is already inside the index. A height index would give `1 + max n₀ n₁`,
   which does not dominate `n₀ + n₁`.
 
-  For the same reason every premise list carries its own list of indices,
-  summed in the conclusion: a rule comparing `k` components can grow a value by
-  the sum of the components' costs, not by a uniform bound.
+  For the same reason every list of indexed premises carries its own list of
+  indices, summed in the conclusion rather than replaced by a uniform bound.
+
+  Constructor annotations are compared by static `Compat` premises, not by an
+  indexed folded-header derivation. Constructor nodes therefore count only
+  their current-field subderivations, with index `1 + Σ ns`.
 
   `Forgettable` is *not* mirrored. It appears only in premises here, never as
   something these proofs recurse into (backward transport of forgettability is
@@ -44,6 +47,7 @@
 module
 
 public import BorrowCheck.BC.Proofs.Subtyping
+public import BorrowCheck.Tactics.Termination
 
 @[expose] public section
 
@@ -231,48 +235,52 @@ inductive SubtypeH (D : DeclCtx) (Δ : TyVarCtx) :
   /-- Subtype-Cons -/
   | cons : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {n : Nat}
-      {αs αs' : List (Option Lifetime)} {τs τs' υs υs' : List Value}
-      {m : Nat} {ns : List Nat},
-      v₀ = .cons T n αs τs υs →
-      v₁ = .cons T n αs' τs' υs' →
-      SubtypeH D Δ m Γ Α (.adt T αs τs) (.adt T αs' τs') →
+      {τs τs' υs υs' : List Value} {ns : List Nat},
+      v₀ = .cons T n τs υs →
+      v₁ = .cons T n τs' υs' →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
       (hlenn : ns.length = υs.length) →
       (∀ k (hk : k < υs.length),
         SubtypeH D Δ (ns[k]'(by omega)) Γ Α υs[k] υs'[k]) →
-      SubtypeH D Δ (1 + m + ns.sum) Γ Α v₀ v₁
+      SubtypeH D Δ (1 + ns.sum) Γ Α v₀ v₁
   /-- Subtype-Cons-Adt -/
   | consAdt : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl} {n : Nat}
-      {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value}
-      {m : Nat} {ns : List Nat},
-      v₀ = .cons T n αs τs υs →
+      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value}
+      {ns : List Nat},
+      v₀ = .cons T n τs υs →
       v₁ = .adt T αs' τs' →
       D.HasTypeDecl T T_d →
-      SubtypeH D Δ m Γ Α (.adt T αs τs) (.adt T αs' τs') →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       n < T_d.constructors.length →
       T_d.fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
       (hlenn : ns.length = υs.length) →
       (∀ k (hk : k < υs.length),
         SubtypeH D Δ (ns[k]'(by omega)) Γ Α υs[k] τf[k]) →
-      SubtypeH D Δ (1 + m + ns.sum) Γ Α v₀ v₁
+      SubtypeH D Δ (1 + ns.sum) Γ Α v₀ v₁
   /-- Subtype-Adt-Struct -/
   | adtStruct : ∀ {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
-      {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value}
-      {m : Nat} {ns : List Nat},
+      {αs : List (Option Lifetime)} {τs τs' υs τf : List Value}
+      {ns : List Nat},
       v₀ = .adt T αs τs →
-      v₁ = .cons T 0 αs' τs' υs →
+      v₁ = .cons T 0 τs' υs →
       D.HasTypeDecl T T_d →
+      αs.length = T_d.lifetimes.length →
       T_d.constructors.length = 1 →
-      SubtypeH D Δ m Γ Α (.adt T αs τs) (.adt T αs' τs') →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       T_d.fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
       (hlenn : ns.length = τf.length) →
       (∀ k (hk : k < τf.length),
         SubtypeH D Δ (ns[k]'(by omega)) Γ Α τf[k] υs[k]) →
-      SubtypeH D Δ (1 + m + ns.sum) Γ Α v₀ v₁
+      SubtypeH D Δ (1 + ns.sum) Γ Α v₀ v₁
 
 /-- Size-indexed mirror of `SubtypeV`. -/
 inductive SubtypeVH (D : DeclCtx) (Δ : TyVarCtx) :
@@ -351,13 +359,13 @@ theorem SubtypeH.toSubtype {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | adt he₀ he₁ hd hlenα hα hlenτ _ hτ =>
       exact .adt he₀ he₁ hd hlenα hα hlenτ (fun j hj => (hτ j hj).toSubtypeV)
   | adtRefl he₀ he₁ _ _ => exact .refl (he₀.trans he₁.symm)
-  | cons he₀ he₁ hhdr hlenυ _ hs =>
-      exact .cons he₀ he₁ hhdr.toSubtype hlenυ (fun k hk => (hs k hk).toSubtype)
-  | consAdt he₀ he₁ hd hhdr hn hτf hlenυ _ hs =>
-      exact .consAdt he₀ he₁ hd hhdr.toSubtype hn hτf hlenυ
+  | cons he₀ he₁ hlenτ hcompat hlenυ _ hs =>
+      exact .cons he₀ he₁ hlenτ hcompat hlenυ (fun k hk => (hs k hk).toSubtype)
+  | consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ _ hs =>
+      exact .consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ
         (fun k hk => (hs k hk).toSubtype)
-  | adtStruct he₀ he₁ hd hone hhdr hτf hlenυ _ hs =>
-      exact .adtStruct he₀ he₁ hd hone hhdr.toSubtype hτf hlenυ
+  | adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ _ hs =>
+      exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ
         (fun k hk => (hs k hk).toSubtype)
 
 termination_by n
@@ -365,6 +373,7 @@ decreasing_by
   /- Every premise index is a summand of the conclusion's; `omega` closes the
      scalar cases and the list cases need `getElem_le_sum`. -/
   all_goals
+    remove_invImage_assumptions
     first
       | omega
       | exact Nat.lt_of_le_of_lt
@@ -430,14 +439,14 @@ theorem SubtypeH.mono {n : Nat} {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx}
         hlenτ hlenn (fun j hj => (hτ j hj).mono hΓΓ')
   | adtRefl he₀ he₁ hlenn hτ =>
       exact .adtRefl he₀ he₁ hlenn (fun j hj => (hτ j hj).mono hΓΓ')
-  | cons he₀ he₁ hhdr hlenυ hlenn hs =>
-      exact .cons he₀ he₁ (hhdr.mono hΓΓ') hlenυ hlenn
+  | cons he₀ he₁ hlenτ hcompat hlenυ hlenn hs =>
+      exact .cons he₀ he₁ hlenτ hcompat hlenυ hlenn
         (fun k hk => (hs k hk).mono hΓΓ')
-  | consAdt he₀ he₁ hd hhdr hn hτf hlenυ hlenn hs =>
-      exact .consAdt he₀ he₁ hd (hhdr.mono hΓΓ') hn hτf hlenυ hlenn
+  | consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ hlenn hs =>
+      exact .consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ hlenn
         (fun k hk => (hs k hk).mono hΓΓ')
-  | adtStruct he₀ he₁ hd hone hhdr hτf hlenυ hlenn hs =>
-      exact .adtStruct he₀ he₁ hd hone (hhdr.mono hΓΓ') hτf hlenυ hlenn
+  | adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hlenn hs =>
+      exact .adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hlenn
         (fun k hk => (hs k hk).mono hΓΓ')
 
 termination_by n
@@ -445,6 +454,7 @@ decreasing_by
   /- Same obligations as `SubtypeH.toSubtype`: every premise index is a summand
      of the conclusion's. -/
   all_goals
+    remove_invImage_assumptions
     first
       | omega
       | exact Nat.lt_of_le_of_lt
@@ -566,22 +576,12 @@ private theorem SubtypeH.reflH {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} :
           obtain ⟨n, hn⟩ := ih τs[j] (List.getElem_mem hj) ∅
           exact ⟨1 + n + n, fun _ => .invariant hn hn⟩)
       exact ⟨1 + ns.sum, .adtRefl rfl rfl hlen (fun j hj => hs j hj hj)⟩
-  | cons _ _ _ τs υs ihτ ihυ =>
+  | cons _ _ τs υs ihτ ihυ =>
       intro Α
-      /- The ADT header premise is built inline: `.adt T αs τs` is not a subterm
-         of the constructor application. Reflexivity at that header is exactly
-         `SubtypeH.adtRefl`, which is why it needs no declaration. -/
-      obtain ⟨ms, hlenm, hms⟩ := Values.exists_natList τs.length
-        (fun j n => ∀ (hj : j < τs.length),
-          SubtypeVH D Δ n Γ .invariant τs[j] τs[j])
-        (fun j hj => by
-          obtain ⟨n, hn⟩ := ihτ τs[j] (List.getElem_mem hj) ∅
-          exact ⟨1 + n + n, fun _ => .invariant hn hn⟩)
       obtain ⟨ns, hlen, hs⟩ := Values.exists_natList υs.length
         (fun k n => ∀ (hk : k < υs.length), SubtypeH D Δ n Γ Α υs[k] υs[k])
         (fun k hk => (ihυ υs[k] (List.getElem_mem hk) Α).imp (fun _ h _ => h))
-      exact ⟨1 + (1 + ms.sum) + ns.sum, .cons rfl rfl
-        (.adtRefl rfl rfl hlenm (fun j hj => hms j hj hj))
+      exact ⟨1 + ns.sum, .cons rfl rfl rfl (fun _ _ => .refl rfl)
         rfl hlen (fun k hk => hs k hk hk)⟩
   | bot _ _ =>
       /- `Subtype-Bot` at a bottom source: the payload is only ever seen through
@@ -689,8 +689,7 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             exact ⟨n, fun _ => hn⟩)
       exact ⟨_, .adt he₀ he₁ hd hlenα hα hlenτ hlenn (fun j hj => hns j hj hj)⟩
   case cons =>
-      intro Γ Α _ _ _ _ _ _ _ _ υs υs' he₀ he₁ _ hlenυ _ ihhdr ih
-      obtain ⟨m, hm⟩ := ihhdr
+      intro Γ Α _ _ _ _ _ _ υs υs' he₀ he₁ hlenτ hcompat hlenυ _ ih
       obtain ⟨ns, hlenn, hns⟩ :=
         Values.exists_natList υs.length
           (fun k n => ∀ (hk : k < υs.length),
@@ -698,10 +697,9 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           (fun k hk => by
             obtain ⟨n, hn⟩ := ih k hk
             exact ⟨n, fun _ => hn⟩)
-      exact ⟨_, .cons he₀ he₁ hm hlenυ hlenn (fun k hk => hns k hk hk)⟩
+      exact ⟨_, .cons he₀ he₁ hlenτ hcompat hlenυ hlenn (fun k hk => hns k hk hk)⟩
   case consAdt =>
-      intro Γ Α _ _ _ _ _ _ _ _ _ υs τf he₀ he₁ hd _ hn hτf hlenυ _ ihhdr ih
-      obtain ⟨m, hm⟩ := ihhdr
+      intro Γ Α _ _ _ _ _ _ _ _ υs τf he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ _ ih
       obtain ⟨ns, hlenn, hns⟩ :=
         Values.exists_natList υs.length
           (fun k n => ∀ (hk : k < υs.length) (hk' : k < τf.length),
@@ -709,11 +707,10 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           (fun k hk => by
             obtain ⟨n, hn⟩ := ih k hk
             exact ⟨n, fun _ _ => hn⟩)
-      exact ⟨_, .consAdt he₀ he₁ hd hm hn hτf hlenυ hlenn
+      exact ⟨_, .consAdt he₀ he₁ hd hlenα hlenτ hcompat hn hτf hlenυ hlenn
         (fun k hk => hns k hk hk (by omega))⟩
   case adtStruct =>
-      intro Γ Α _ _ _ _ _ _ _ _ υs τf he₀ he₁ hd hone _ hτf hlenυ _ ihhdr ih
-      obtain ⟨m, hm⟩ := ihhdr
+      intro Γ Α _ _ _ _ _ _ _ υs τf he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ _ ih
       obtain ⟨ns, hlenn, hns⟩ :=
         Values.exists_natList τf.length
           (fun k n => ∀ (hk : k < τf.length),
@@ -721,7 +718,7 @@ private theorem Subtype.exists_sized {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           (fun k hk => by
             obtain ⟨n, hn⟩ := ih k hk
             exact ⟨n, fun _ => hn⟩)
-      exact ⟨_, .adtStruct he₀ he₁ hd hone hm hτf hlenυ hlenn
+      exact ⟨_, .adtStruct he₀ he₁ hd hlenα hone hlenτ hcompat hτf hlenυ hlenn
         (fun k hk => hns k hk hk)⟩
   case covariant =>
       intro _ _ _ _ ih

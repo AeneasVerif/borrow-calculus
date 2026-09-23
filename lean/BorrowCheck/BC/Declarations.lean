@@ -326,8 +326,8 @@ def Value.substDecl (T_d : TypeDecl) (αs : List (Option Lifetime))
   | .adt U βs υs =>
       .adt U (βs.map (fun β => β.bind (T_d.lftArg αs)))
         (υs.map (Value.substDecl T_d αs τs))
-  | .cons U n βs υs ws =>
-      .cons U n (βs.map (fun β => β.bind (T_d.lftArg αs)))
+  | .cons U n υs ws =>
+      .cons U n
         (υs.map (Value.substDecl T_d αs τs))
         (ws.map (Value.substDecl T_d αs τs))
   | .bot τ => .bot (τ.substDecl T_d αs τs)

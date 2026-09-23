@@ -217,12 +217,18 @@ private theorem Value.AllValidLifetimes.mutLoansLive_killSet
               omega) hall hnone rfl
     | adt T n? cons αs τs vs =>
         simp only [Value.noLifetimeFor] at hnone
+        have hfields : Values.AllValidLifetimes Γ vs := by
+          cases αs with
+          | none => simpa only [Value.AllValidLifetimes] using hall
+          | some lfts =>
+              simp only [Value.AllValidLifetimes] at hall
+              exact hall.2.2
         exact Values.MutLoansLive.of_get (fun i hi =>
           ih vs[i].depth (by
             have hlt := Values.getElem_sizeOf_lt vs i hi
             simp [Value.depth] at hdepth ⊢
             omega)
-            (Values.AllValidLifetimes.get hall.2.2 i hi)
+            (Values.AllValidLifetimes.get hfields i hi)
             (Values.noLifetimeFor_get hnone i hi) rfl)
 
 private theorem BC.LftCtx.killSet_kill_pending

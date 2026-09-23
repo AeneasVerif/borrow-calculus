@@ -87,9 +87,10 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       change v.WellFormed D Δ Γ' Α allowDead
       exact value_wf_restore hΓ hdead (fun hr => hvars (.derefBox rfl rfl hr)) h
   | adt T n cons αs τs vs =>
-      obtain ⟨⟨T_d, hd, hα, hτ, hmlt, hfields⟩, hvs, hwt⟩ := h
-      refine ⟨⟨T_d, hd, hα, hτ, hmlt, ?_⟩, ?_, hwt⟩
-      · intro τf he
+      obtain ⟨⟨T_d, hd, hshape, hα, hτ, hmlt, hfields⟩, hvs, hwt⟩ := h
+      refine ⟨⟨T_d, hd, hshape, hα, hτ, hmlt, ?_⟩, ?_, hwt⟩
+      · dsimp only
+        intro τf he
         obtain ⟨hlen, hc, ht⟩ := hfields τf he
         exact ⟨hlen, hc, fun hcons i hi hi' => (ht hcons i hi hi').mono hΓ⟩
       · apply values_wf_of_get

@@ -52,16 +52,16 @@ theorem Env.CyclicRepr.place
 theorem Env.CyclicRepr.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : Env.CyclicRepr D Δ Γ_s Ω Ω')
     (hlen : Ω'.curFrame.bindings.length = Ω.curFrame.bindings.length)
     (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
-    ∃ cons' ws, Place Γ Ω' p k (.adt T c cons' αs τs ws) π ∧
-      (cons' = cons ∨ (cons = false ∧ cons' = true)) ∧
+    ∃ cons' αs' ws, Place Γ Ω' p k (.adt T c cons' αs' τs ws) π ∧
+      ((cons' = cons ∧ αs' = αs) ∨ (cons = false ∧ cons' = true ∧ αs' = none)) ∧
       CyclicReprList D Δ Γ_s vs ws := by
   obtain ⟨w, hp', hrel⟩ := h.place hlen hp
-  obtain ⟨cons', ws, rfl, hflag, hfields⟩ := hrel.invert
-  exact ⟨cons', ws, hp', hflag, hfields⟩
+  obtain ⟨cons', αs', ws, rfl, hflag, hfields⟩ := hrel.invert
+  exact ⟨cons', αs', ws, hp', hflag, hfields⟩
 
 theorem CyclicRepr.currentViewSpine
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ_s : BC.LftCtx}
@@ -118,10 +118,10 @@ theorem CyclicRepr.currentViewSpine
           | true =>
               cases e with
               | field i =>
-                  obtain ⟨q, ws, rfl, hflag, hr⟩ := h.invert
+                  obtain ⟨q, αs', ws, rfl, hflag, hr⟩ := h.invert
                   have hq : q = true := by
                     cases hflag with
-                    | inl heq => exact heq
+                    | inl heq => exact heq.1
                     | inr hfalse => cases hfalse.1
                   subst q
                   obtain ⟨hi, hs⟩ := hs
@@ -201,10 +201,10 @@ theorem CyclicRepr.spine_image
       cases cons with
       | false => cases hs
       | true =>
-          obtain ⟨q, ws, rfl, hflag, hlist⟩ := h.invert
+          obtain ⟨q, αs', ws, rfl, hflag, hlist⟩ := h.invert
           have hq : q = true := by
             cases hflag with
-            | inl heq => exact heq
+            | inl heq => exact heq.1
             | inr hfalse => cases hfalse.1
           subst q
           obtain ⟨c, hc, hrel⟩ := hlist.lookup hget
@@ -214,7 +214,7 @@ theorem CyclicRepr.spine_image
           rw [(List.getElem?_eq_some_iff.mp hc).2] at hs'
           simp only [Value.toBC] at heq
           exact ih hrel hs hs'
-            (image_at (BC.Value.cons.inj heq).2.2.2.2 hget hc)
+            (image_at (BC.Value.cons.inj heq).2.2.2 hget hc)
 
 /-- Equality of the whole source image survives the original current-spine
     write. The hypothesis is deliberately not inferred from CyclicRepr:
@@ -295,17 +295,17 @@ theorem CyclicRepr.write_current_image
       cases cons with
       | false => cases hs
       | true =>
-          obtain ⟨q, ws, rfl, hflag, hr⟩ := h.invert
+          obtain ⟨q, αs', ws, rfl, hflag, hr⟩ := h.invert
           have hq : q = true := by
             cases hflag with
-            | inl heq => exact heq
+            | inl heq => exact heq.1
             | inr hfalse => cases hfalse.1
           subst q
           obtain ⟨c, hc, hrel⟩ := hr.lookup hget
           obtain ⟨hi, hs⟩ := hs
           rw [(List.getElem?_eq_some_iff.mp hget).2] at hs
           simp only [Value.toBC] at heq
-          have hm := (BC.Value.cons.inj heq).2.2.2.2
+          have hm := (BC.Value.cons.inj heq).2.2.2
           obtain ⟨out', hw', heq'⟩ := ih hrel hs (image_at hm hget hc)
           refine ⟨_, .fieldAdt rfl hc rfl rfl hw', ?_⟩
           simp only [Value.toBC, List.map_set, hm, heq']

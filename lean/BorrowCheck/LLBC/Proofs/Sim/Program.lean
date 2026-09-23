@@ -63,9 +63,9 @@ theorem observe_value (δ σ ρ : BC.Subst) (τ : BC.Value)
       apply List.map_congr_left
       intro τ hτ
       exact observe_value δ σ ρ τ (support_of_mem ht hτ)
-  | cons T tag αs ts vs =>
+  | cons T tag ts vs =>
       simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
-      simp only [BC.Value.subst, List.map_map, Option.map_map, Function.comp_def, eraseLifetimes]
+      simp only [BC.Value.subst, List.map_map, Function.comp_def, eraseLifetimes]
       congr 1
       · apply List.map_congr_left
         intro τ hτ

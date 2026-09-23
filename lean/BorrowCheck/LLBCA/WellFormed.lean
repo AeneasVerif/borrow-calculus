@@ -113,12 +113,13 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       v.WellFormed D Δ Γ Α true ∧
       BC.Value.WellFormed D Δ.toBC τ
   | .box v => v.WellFormed D Δ Γ Α allowDead
-  | .adt T n cons αs τs vs =>
+  | .adt T n cons αs? τs vs =>
       (∃ T_d, D.HasTypeDecl T T_d ∧
-        -- the arguments have the arity declared for `T`
-        αs.length = T_d.lifetimes.length ∧
+        (cons = true ↔ αs? = none) ∧
+        (∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length) ∧
         τs.length = T_d.typeVars.length ∧
         n < T_d.constructors.length ∧
+        let αs := αs?.getD (List.replicate T_d.lifetimes.length none)
         ∀ τf, T_d.fieldTypes n αs τs = τf →
           vs.length = τf.length ∧
           -- the field values always have the declared layout
@@ -130,7 +131,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
             ∀ k (hk : k < vs.length) (hk' : k < τf.length),
               HasType D Δ Γ Α vs[k] τf[k])) ∧
       Values.WellFormed D Δ Γ Α vs allowDead ∧
-      BC.Value.WellFormed D Δ.toBC (.adt T αs τs)
+      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .bot none τ => BC.Value.WellFormed D Δ.toBC τ
   | .bot (some v) τ =>
       Forgettable D Δ Γ Α false v ∧

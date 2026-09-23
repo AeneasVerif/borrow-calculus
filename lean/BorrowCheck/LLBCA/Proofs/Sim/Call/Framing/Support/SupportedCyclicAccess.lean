@@ -11,13 +11,14 @@ theorem prepare_shared_constructor_supported
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
+    {τs τs' : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)
     (hs : SharedSubtypeVT D Δ Γ v (.adt T αs' τs')) :
     ∃ Ω₁ w, SupportedMatchPreparation D Δ Γ Ω Ω₁ ∧ EnvRead Ω₁ pre w ∧
-      SharedSubtypeVT D Δ Γ w (.cons T c αs' τs' (T_d.fieldTypes c αs' τs')) ∧
+      SharedSubtypeVT D Δ Γ w (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
   obtain ⟨tables, ht, hobs, href, hi, hbc⟩ :=
     hp.snapshot_shared_constructor hinv hr hT hs

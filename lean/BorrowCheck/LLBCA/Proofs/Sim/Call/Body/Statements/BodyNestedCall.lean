@@ -55,7 +55,7 @@ theorem evalCall_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftC
           (υs k).WellFormed D Δ_d ∧
           ∀ q ∈ (Ωs (k + 1)).bindings, q.2.WellFormed D Δ_d := by
         intro k hk op hget hprev
-        exact evalOp_subst hD hm hlive hwf hvalid hmove hcopy (hops k hk op hget) hprev
+        exact evalOp_subst hD hm hlive hwf hmove hcopy (hops k hk op hget) hprev
       have hstates : ∀ k, k ≤ m → ∀ q ∈ (Ωs k).bindings, q.2.WellFormed D Δ_d := by
         intro k
         induction k with

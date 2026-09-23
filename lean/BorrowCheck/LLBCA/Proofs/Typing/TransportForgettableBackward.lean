@@ -194,16 +194,16 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           case lit | var | tuple | mutBorrow | shrBorrow | mutLoan
               | shrLoan | bot | adt | struct | cons => contradiction
       | adt T m cons αs τs vs =>
-          obtain ⟨T_d, hd, hlenα, hlenτ, hm, hrest⟩ := hwf.1
+          obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hm, hrest⟩ := hwf.1
           have hlenvs : vs.length = (T_d.ctor m).fields.length := by
             simpa only [BC.TypeDecl.fieldTypes, List.length_map] using (hrest _ rfl).1
           cases cons with
           | true =>
               simp only [Value.toBC] at hforget
               cases hforget
-              case cons hdB hlenαB hlenτB hmB hlenB hfields he =>
-                  obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := BC.Value.cons.inj he
-                  refine .adt rfl hd hlenα.symm hlenτ.symm hm hlenvs
+              case cons hdB hlenτB hmB hlenB hfields he =>
+                  obtain ⟨rfl, rfl, rfl, rfl⟩ := BC.Value.cons.inj he
+                  refine .adt rfl hd hshape hlenτ.symm hm hlenvs
                     (by simp) (fun k hk => ?_)
                   apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk) rfl ?_ rfl
                   · have hlt := Values.getElem_sizeOf_lt vs k hk
@@ -215,14 +215,20 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               case lit | var | tuple | box | mutBorrow | shrBorrow
                   | mutLoan | shrLoan | bot | adt | struct => contradiction
           | false =>
+              have hsome : ∃ lfts, αs = some lfts := by
+                cases αs with
+                | none => simp at hshape
+                | some lfts => exact ⟨lfts, rfl⟩
+              obtain ⟨lfts, rfl⟩ := hsome
+              simp only [Option.getD_some] at hrest
               simp only [Value.toBC] at hforget
               have hwhole := hforget
               cases hforget
               case adt hdB hlenαB hlenτB hdeclForget hlft hvars hinside he =>
                   obtain ⟨rfl, rfl, rfl⟩ := BC.Value.adt.inj he
                   obtain rfl := hdB.unique hd
-                  refine .adt rfl hd hlenα.symm hlenτ.symm hm hlenvs
-                    (fun _ => hwhole) (fun k hk => ?_)
+                  refine .adt rfl hd hshape hlenτ.symm hm hlenvs
+                    (fun _ => ⟨lfts, rfl, (hlenα lfts rfl).symm, hwhole⟩) (fun k hk => ?_)
                   have hlift : ∀ {b : Bool} {w : BC.Value}, (b = true → inside = true) →
                       BC.Forgettable D Δ.toBC Γ Α b w →
                       BC.Forgettable D Δ.toBC Γ Α inside w := by
@@ -234,7 +240,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                         | false => exact hw
                         | true => exact hw.inside_true
                   obtain ⟨hlenf, _, htype⟩ := hrest _ rfl
-                  have hsub := htype rfl k hk (hlenf ▸ hk)
+                  have hsub := htype trivial k hk (hlenf ▸ hk)
                   apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk) rfl ?_ rfl
                   · have hlt := Values.getElem_sizeOf_lt vs k hk
                     simp only [Value.adt.sizeOf_spec] at hsize
@@ -243,7 +249,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                       (Values.WellFormed.get hwf.2.1 k hk).toBC
                       (hlift hinside
                         (BC.TypeDecl.fieldTypes_forgettable hD hd hdeclForget hlenτ
-                          (BC.Value.WellFormed.adt_iff.mp hwf.2.2).2
+                          hwf.2.2
                           hlft hvars m (List.getElem_mem (hlenf ▸ hk))).of_empty_alpha)
               case struct hdB hlenαB hlenτB hone hfieldsEq hfields he =>
                   obtain ⟨rfl, rfl, rfl⟩ := BC.Value.adt.inj he
@@ -251,10 +257,10 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   obtain rfl := hdB.unique hd
                   have hm0 : m = 0 := by omega
                   subst m
-                  refine .adt rfl hd hlenα.symm hlenτ.symm hm hlenvs
-                    (fun _ => hwhole) (fun k hk => ?_)
+                  refine .adt rfl hd hshape hlenτ.symm hm hlenvs
+                    (fun _ => ⟨lfts, rfl, (hlenα lfts rfl).symm, hwhole⟩) (fun k hk => ?_)
                   obtain ⟨hlenf, _, htype⟩ := hrest _ rfl
-                  have hsub := htype rfl k hk (hlenf ▸ hk)
+                  have hsub := htype trivial k hk (hlenf ▸ hk)
                   apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk) rfl ?_ rfl
                   · have hlt := Values.getElem_sizeOf_lt vs k hk
                     simp only [Value.adt.sizeOf_spec] at hsize

@@ -2,252 +2,164 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Basic
 public import BorrowCheck.LLBCA.Proofs.Typing.HasTypeEndLifetimes
+public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
 
-private theorem Value.EndLifetimes.exists
-    (Ξ : BC.LftCtx) :
-    ∀ v : Value, ∃ v', v.EndLifetimes D Ξ v' := by
-  intro v
-  induction hsize : sizeOf v using Nat.strong_induction_on
-      generalizing v with
-  | h n ih =>
-    cases v with
-    | lit l =>
-        exact ⟨.lit l, .lit rfl rfl⟩
-    | var name v =>
-        obtain ⟨v', hv'⟩ := ih (sizeOf v) (by
-          simp only [Value.var.sizeOf_spec] at hsize
-          omega) (v := v) rfl
-        exact ⟨.var name v', .var rfl rfl hv'⟩
-    | tuple vs =>
-        have hsmall : ∀ w ∈ vs, sizeOf w < n := by
-          intro w hw
-          obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
-          have hlt := Value.getElem_size_lt vs i hi
-          omega
-        have key : ∀ xs : List Value,
-            (∀ w ∈ xs, sizeOf w < n) →
-            ∃ ys, List.Forall₂
-              (Value.EndLifetimes D Ξ) xs ys := by
-          intro xs hall
-          induction xs with
-          | nil => exact ⟨[], .nil⟩
-          | cons w ws ihList =>
-              obtain ⟨w', hw'⟩ :=
-                ih (sizeOf w) (hall w (by simp)) (v := w) rfl
-              obtain ⟨ys, hys⟩ :=
-                ihList (fun x hx => hall x (by simp [hx]))
-              exact ⟨w' :: ys, .cons hw' hys⟩
-        obtain ⟨vs', hvs⟩ := key vs hsmall
-        exact ⟨.tuple vs', .tuple rfl rfl hvs.length_eq
-          (fun i hi => by
-            have hi' : i < vs'.length := by
-              rw [← hvs.length_eq]
-              exact hi
-            have hcomponent := hvs.get hi hi'
-            simpa only [List.get_eq_getElem] using hcomponent)⟩
-    | adt T n? cons αs τs vs =>
-        have hsmall : ∀ w ∈ vs, sizeOf w < n := by
-          intro w hw
-          obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
-          have hlt := Values.getElem_sizeOf_lt vs i hi
-          simp only [Value.adt.sizeOf_spec] at hsize
-          omega
-        have key : ∀ xs : List Value,
-            (∀ w ∈ xs, sizeOf w < n) →
-            ∃ ys, List.Forall₂
-              (Value.EndLifetimes D Ξ) xs ys := by
-          intro xs hall
-          induction xs with
-          | nil => exact ⟨[], .nil⟩
-          | cons w ws ihList =>
-              obtain ⟨w', hw'⟩ :=
-                ih (sizeOf w) (hall w (by simp)) (v := w) rfl
-              obtain ⟨ys, hys⟩ :=
-                ihList (fun x hx => hall x (by simp [hx]))
-              exact ⟨w' :: ys, .cons hw' hys⟩
-        have keyBC : ∀ xs : List BC.Value,
-            ∃ ys, List.Forall₂
-              (BC.Value.EndLifetimes D Ξ) xs ys := by
-          intro xs
-          induction xs with
-          | nil => exact ⟨[], .nil⟩
-          | cons τ xs ihList =>
-              obtain ⟨τ', hτ⟩ :=
-                BC.Value.existsEndLifetimes Ξ τ
-              obtain ⟨ys, hys⟩ := ihList
-              exact ⟨τ' :: ys, .cons hτ hys⟩
-        obtain ⟨vs', hvs⟩ := key vs hsmall
-        obtain ⟨ρs, hρs⟩ := keyBC τs
-        refine ⟨.adt T n? cons (BC.endLftArgs Ξ αs) ρs vs',
-          .adt rfl rfl hρs.length_eq (fun j hj => ?_)
-            hvs.length_eq (fun k hk => ?_)⟩
-        · have hj' : j < ρs.length := by rw [← hρs.length_eq]; exact hj
-          simpa only [List.get_eq_getElem] using hρs.get hj hj'
-        · have hk' : k < vs'.length := by rw [← hvs.length_eq]; exact hk
-          simpa only [List.get_eq_getElem] using hvs.get hk hk'
-    | mutLoan vis ℓ α₀ α τ_f τs =>
-        obtain ⟨τ'_f, hf⟩ :=
-          BC.Value.existsEndLifetimes Ξ τ_f
-        have key : ∀ xs : List BC.Value,
-            ∃ ys, List.Forall₂
-              (BC.Value.EndLifetimes D Ξ) xs ys := by
-          intro xs
-          induction xs with
-          | nil => exact ⟨[], .nil⟩
-          | cons τ xs ihList =>
-              obtain ⟨τ', hτ⟩ :=
-                BC.Value.existsEndLifetimes Ξ τ
-              obtain ⟨ys, hys⟩ := ihList
-              exact ⟨τ' :: ys, .cons hτ hys⟩
-        obtain ⟨τs', hs⟩ := key τs
-        exact ⟨.mutLoan vis ℓ α₀ α τ'_f τs',
-          .mutLoan rfl rfl hf hs.length_eq (fun i hi => by
-            have hi' : i < τs'.length := by
-              rw [← hs.length_eq]
-              exact hi
-            have hcomponent := hs.get hi hi'
-            simpa only [List.get_eq_getElem] using hcomponent)⟩
-    | mutBorrow ℓ α₀ α τ_p current =>
-        obtain ⟨τ'_p, hp⟩ :=
-          BC.Value.existsEndLifetimes Ξ τ_p
-        obtain ⟨current', hcurrent⟩ :=
-          ih (sizeOf current) (by
-            simp at hsize ⊢
-            omega) (v := current) rfl
-        exact ⟨.mutBorrow ℓ α₀ α τ'_p current',
-          .mutBorrow rfl rfl hp hcurrent⟩
-    | deadMutBorrow α τ_p τ_c inner =>
-        obtain ⟨τ'_p, hp⟩ :=
-          BC.Value.existsEndLifetimes Ξ τ_p
-        obtain ⟨τ'_c, hc⟩ :=
-          BC.Value.existsEndLifetimes Ξ τ_c
-        cases inner with
-        | none =>
-            exact ⟨.deadMutBorrow α τ'_p τ'_c none,
-              .deadMutBorrowNone rfl rfl hp hc⟩
-        | some current =>
-            obtain ⟨current', hcurrent⟩ :=
-              ih (sizeOf current) (by
-                simp at hsize ⊢
-                omega) (v := current) rfl
-            exact ⟨.deadMutBorrow α τ'_p τ'_c (some current'),
-              .deadMutBorrowSome rfl rfl hp hc hcurrent⟩
-    | cyclicMutLoan vis ℓ α τ_f τs =>
-        obtain ⟨τ'_f, hf⟩ :=
-          BC.Value.existsEndLifetimes Ξ τ_f
-        have key : ∀ xs : List BC.Value,
-            ∃ ys, List.Forall₂
-              (BC.Value.EndLifetimes D Ξ) xs ys := by
-          intro xs
-          induction xs with
-          | nil => exact ⟨[], .nil⟩
-          | cons τ xs ihList =>
-              obtain ⟨τ', hτ⟩ :=
-                BC.Value.existsEndLifetimes Ξ τ
-              obtain ⟨ys, hys⟩ := ihList
-              exact ⟨τ' :: ys, .cons hτ hys⟩
-        obtain ⟨τs', hs⟩ := key τs
-        exact ⟨.cyclicMutLoan vis ℓ α τ'_f τs',
-          .cyclicMutLoan rfl rfl hf hs.length_eq (fun i hi => by
-            have hi' : i < τs'.length := by
-              rw [← hs.length_eq]
-              exact hi
-            have hcomponent := hs.get hi hi'
-            simpa only [List.get_eq_getElem] using hcomponent)⟩
-    | cyclicMutBorrow ℓ β τ_p τ_c current =>
-        obtain ⟨τ'_p, hp⟩ :=
-          BC.Value.existsEndLifetimes Ξ τ_p
-        obtain ⟨τ'_c, hc⟩ :=
-          BC.Value.existsEndLifetimes Ξ τ_c
-        obtain ⟨current', hcurrent⟩ :=
-          ih (sizeOf current) (by
-            simp at hsize ⊢
-            omega) (v := current) rfl
-        exact ⟨.cyclicMutBorrow ℓ β τ'_p τ'_c current',
-          .cyclicMutBorrow rfl rfl hp hc hcurrent⟩
-    | virtualMutLoan α₀ α current τ_f τs =>
-        obtain ⟨current', hcurrent⟩ :=
-          ih (sizeOf current) (by
-            simp at hsize ⊢
-            omega) (v := current) rfl
-        obtain ⟨τ'_f, hf⟩ :=
-          BC.Value.existsEndLifetimes Ξ τ_f
-        have key : ∀ xs : List BC.Value,
-            ∃ ys, List.Forall₂
-              (BC.Value.EndLifetimes D Ξ) xs ys := by
-          intro xs
-          induction xs with
-          | nil => exact ⟨[], .nil⟩
-          | cons τ xs ihList =>
-              obtain ⟨τ', hτ⟩ :=
-                BC.Value.existsEndLifetimes Ξ τ
-              obtain ⟨ys, hys⟩ := ihList
-              exact ⟨τ' :: ys, .cons hτ hys⟩
-        obtain ⟨τs', hs⟩ := key τs
-        exact ⟨.virtualMutLoan α₀ α current' τ'_f τs',
-          .virtualMutLoan rfl rfl hcurrent hf hs.length_eq
-            (fun i hi => by
-              have hi' : i < τs'.length := by
-                rw [← hs.length_eq]
-                exact hi
-              have hcomponent := hs.get hi hi'
-              simpa only [List.get_eq_getElem] using hcomponent)⟩
-    | fakeMutLoan α current =>
-        obtain ⟨current', hcurrent⟩ :=
-          ih (sizeOf current) (by
-            simp at hsize ⊢
-            omega) (v := current) rfl
-        exact ⟨.fakeMutLoan α current',
-          .fakeMutLoan rfl rfl hcurrent⟩
-    | shrLoan vis ℓ α current =>
-        obtain ⟨current', hcurrent⟩ :=
-          ih (sizeOf current) (by
-            simp at hsize ⊢
-            omega) (v := current) rfl
-        exact ⟨.shrLoan vis ℓ α current',
-          .shrLoan rfl rfl hcurrent⟩
-    | shrBorrow ℓ P α₀ τ₀ α τ =>
-        obtain ⟨τ'₀, h₀⟩ :=
-          BC.Value.existsEndLifetimes Ξ τ₀
-        obtain ⟨τ', hτ⟩ :=
-          BC.Value.existsEndLifetimes Ξ τ
-        exact ⟨.shrBorrow ℓ P α₀ τ'₀ α τ',
-          .shrBorrow rfl rfl h₀ hτ⟩
-    | deadShrBorrow α τ inner =>
-        obtain ⟨τ', hτ⟩ :=
-          BC.Value.existsEndLifetimes Ξ τ
-        cases inner with
-        | none =>
-            exact ⟨.deadShrBorrow α τ' none,
-              .deadShrBorrowNone rfl rfl hτ⟩
-        | some current =>
-            obtain ⟨current', hcurrent⟩ :=
-              ih (sizeOf current) (by
-                simp at hsize ⊢
-                omega) (v := current) rfl
-            exact ⟨.deadShrBorrow α τ' (some current'),
-              .deadShrBorrowSome rfl rfl hτ hcurrent⟩
-    | box current =>
-        obtain ⟨current', hcurrent⟩ :=
-          ih (sizeOf current) (by
-            simp at hsize ⊢
-            omega) (v := current) rfl
-        exact ⟨.box current', .box rfl rfl hcurrent⟩
-    | bot inner τ =>
-        cases inner with
-        | none =>
-            exact ⟨.bot none τ, .botNone rfl rfl (BC.Compat.refl rfl)⟩
-        | some current =>
-            obtain ⟨current', hcurrent⟩ :=
-              ih (sizeOf current) (by
-                simp at hsize ⊢
-                omega) (v := current) rfl
-            exact ⟨.bot (some current') τ,
-              .botSome rfl rfl hcurrent (BC.Compat.refl rfl)⟩
+private theorem malformed_adt_no_ending {Ξ : BC.LftCtx} {v : Value} :
+    ¬ Value.EndLifetimes D Ξ (.adt "T" 0 true (some []) [] []) v := by
+  intro h
+  cases h with
+  | lit hs => cases hs
+  | var hs => cases hs
+  | tuple hs => cases hs
+  | adt hs => cases hs
+  | cons hs => cases hs
+  | mutLoan hs => cases hs
+  | mutBorrow hs => cases hs
+  | deadMutBorrowNone hs => cases hs
+  | deadMutBorrowSome hs => cases hs
+  | cyclicMutLoan hs => cases hs
+  | cyclicMutBorrow hs => cases hs
+  | virtualMutLoan hs => cases hs
+  | fakeMutLoan hs => cases hs
+  | shrLoan hs => cases hs
+  | shrBorrow hs => cases hs
+  | deadShrBorrowNone hs => cases hs
+  | deadShrBorrowSome hs => cases hs
+  | box hs => cases hs
+  | botNone hs => cases hs
+  | botSome hs => cases hs
+
+private theorem raw_ending_lift_counterexample (Ξ : BC.LftCtx) :
+    ∃ v : Value, ∃ τ' : BC.Value, v.noLifetimeFor Ξ ∧
+      v.toBC.EndLifetimes D Ξ τ' ∧ ¬ ∃ v', v.EndLifetimes D Ξ v' := by
+  refine ⟨.adt "T" 0 true (some []) [] [], .cons "T" 0 [] [], ?_, ?_, ?_⟩
+  · simp [Value.noLifetimeFor]
+  · simp only [Value.toBC]
+    exact .cons rfl rfl rfl (by intro j hj; simp at hj)
+      rfl (by intro k hk; simp at hk)
+  · intro ⟨v', hend⟩
+    exact malformed_adt_no_ending hend
+
+private theorem bc_endings (Ξ : BC.LftCtx) (ts : List BC.Value) :
+    ∃ ss, List.Forall₂ (BC.Value.EndLifetimes D Ξ) ts ss := by
+  induction ts with
+  | nil => exact ⟨[], .nil⟩
+  | cons t ts ih =>
+      obtain ⟨t', ht⟩ := BC.Value.existsEndLifetimes Ξ t
+      obtain ⟨ss, hs⟩ := ih
+      exact ⟨t' :: ss, .cons ht hs⟩
+
+mutual
+
+private theorem Value.EndLifetimes.exists {Δ : TyVarCtx}
+    (Ξ : BC.LftCtx) (v : Value) (hwf : v.WeakWellFormed D Δ) :
+    ∃ v', v.EndLifetimes D Ξ v' := by
+  cases v with
+  | lit l => exact ⟨.lit l, .lit rfl rfl⟩
+  | var name v =>
+      obtain ⟨τ, hl, ht, hc, hv⟩ := hwf
+      obtain ⟨v', he⟩ := Value.EndLifetimes.exists Ξ v hv
+      exact ⟨.var name v', .var rfl rfl he⟩
+  | tuple vs =>
+      obtain ⟨vs', he⟩ := Values.EndLifetimes.existsList Ξ vs hwf
+      exact ⟨.tuple vs', .tuple rfl rfl he.length_eq
+        (fun i hi => he.get hi (by simpa only [← he.length_eq] using hi))⟩
+  | adt T tag cons αs ts vs =>
+      obtain ⟨Td, hd, hshape, _⟩ := hwf.1
+      obtain ⟨vs', he⟩ := Values.EndLifetimes.existsList Ξ vs hwf.2.1
+      cases cons with
+      | true =>
+          have hn := hshape.mp rfl
+          subst αs
+          exact ⟨.adt T tag true none ts vs',
+            .cons rfl rfl rfl (fun _ _ => .refl rfl) he.length_eq
+              (fun i hi => he.get hi (by simpa only [← he.length_eq] using hi))⟩
+      | false =>
+          cases αs with
+          | none => simp at hshape
+          | some αs =>
+              obtain ⟨ts', ht⟩ := bc_endings Ξ ts
+              exact ⟨.adt T tag false (some (BC.endLftArgs Ξ αs)) ts' vs',
+                .adt rfl rfl ht.length_eq
+                  (fun j hj => ht.get hj (by simpa only [← ht.length_eq] using hj))
+                  he.length_eq (fun i hi => he.get hi (by simpa only [← he.length_eq] using hi))⟩
+  | mutLoan vis ℓ α₀ α tf ts =>
+      obtain ⟨tf', hf⟩ := BC.Value.existsEndLifetimes Ξ tf
+      obtain ⟨ts', hs⟩ := bc_endings Ξ ts
+      exact ⟨.mutLoan vis ℓ α₀ α tf' ts', .mutLoan rfl rfl hf hs.length_eq
+        (fun i hi => hs.get hi (by simpa only [← hs.length_eq] using hi))⟩
+  | mutBorrow ℓ α₀ α tp v =>
+      obtain ⟨tp', hp⟩ := BC.Value.existsEndLifetimes Ξ tp
+      obtain ⟨v', hv⟩ := Value.EndLifetimes.exists Ξ v hwf.2.1
+      exact ⟨.mutBorrow ℓ α₀ α tp' v', .mutBorrow rfl rfl hp hv⟩
+  | deadMutBorrow α tp tc ov =>
+      obtain ⟨tp', hp⟩ := BC.Value.existsEndLifetimes Ξ tp
+      obtain ⟨tc', hc⟩ := BC.Value.existsEndLifetimes Ξ tc
+      cases ov with
+      | none => exact ⟨.deadMutBorrow α tp' tc' none, .deadMutBorrowNone rfl rfl hp hc⟩
+      | some v =>
+          obtain ⟨v', hv⟩ := Value.EndLifetimes.exists Ξ v hwf.2.2.1
+          exact ⟨.deadMutBorrow α tp' tc' (some v'), .deadMutBorrowSome rfl rfl hp hc hv⟩
+  | cyclicMutLoan vis ℓ α tf ts =>
+      obtain ⟨tf', hf⟩ := BC.Value.existsEndLifetimes Ξ tf
+      obtain ⟨ts', hs⟩ := bc_endings Ξ ts
+      exact ⟨.cyclicMutLoan vis ℓ α tf' ts', .cyclicMutLoan rfl rfl hf hs.length_eq
+        (fun i hi => hs.get hi (by simpa only [← hs.length_eq] using hi))⟩
+  | cyclicMutBorrow ℓ α tp tc v =>
+      obtain ⟨tp', hp⟩ := BC.Value.existsEndLifetimes Ξ tp
+      obtain ⟨tc', hc⟩ := BC.Value.existsEndLifetimes Ξ tc
+      obtain ⟨v', hv⟩ := Value.EndLifetimes.exists Ξ v hwf.2.2.1
+      exact ⟨.cyclicMutBorrow ℓ α tp' tc' v', .cyclicMutBorrow rfl rfl hp hc hv⟩
+  | virtualMutLoan α₀ α v tf ts =>
+      obtain ⟨v', hv⟩ := Value.EndLifetimes.exists Ξ v hwf.1
+      obtain ⟨tf', hf⟩ := BC.Value.existsEndLifetimes Ξ tf
+      obtain ⟨ts', hs⟩ := bc_endings Ξ ts
+      exact ⟨.virtualMutLoan α₀ α v' tf' ts', .virtualMutLoan rfl rfl hv hf hs.length_eq
+        (fun i hi => hs.get hi (by simpa only [← hs.length_eq] using hi))⟩
+  | fakeMutLoan α v =>
+      obtain ⟨v', hv⟩ := Value.EndLifetimes.exists Ξ v hwf
+      exact ⟨.fakeMutLoan α v', .fakeMutLoan rfl rfl hv⟩
+  | shrLoan vis ℓ α v =>
+      obtain ⟨v', hv⟩ := Value.EndLifetimes.exists Ξ v hwf
+      exact ⟨.shrLoan vis ℓ α v', .shrLoan rfl rfl hv⟩
+  | shrBorrow ℓ P α₀ t₀ α t =>
+      obtain ⟨t₀', h₀⟩ := BC.Value.existsEndLifetimes Ξ t₀
+      obtain ⟨t', ht⟩ := BC.Value.existsEndLifetimes Ξ t
+      exact ⟨.shrBorrow ℓ P α₀ t₀' α t', .shrBorrow rfl rfl h₀ ht⟩
+  | deadShrBorrow α t ov =>
+      obtain ⟨t', ht⟩ := BC.Value.existsEndLifetimes Ξ t
+      cases ov with
+      | none => exact ⟨.deadShrBorrow α t' none, .deadShrBorrowNone rfl rfl ht⟩
+      | some v =>
+          obtain ⟨v', hv⟩ := Value.EndLifetimes.exists Ξ v hwf.2.1
+          exact ⟨.deadShrBorrow α t' (some v'), .deadShrBorrowSome rfl rfl ht hv⟩
+  | box v =>
+      obtain ⟨v', hv⟩ := Value.EndLifetimes.exists Ξ v hwf
+      exact ⟨.box v', .box rfl rfl hv⟩
+  | bot ov t =>
+      cases ov with
+      | none => exact ⟨.bot none t, .botNone rfl rfl (.refl rfl)⟩
+      | some v =>
+          obtain ⟨v', hv⟩ := Value.EndLifetimes.exists Ξ v hwf.2.1
+          exact ⟨.bot (some v') t, .botSome rfl rfl hv (.refl rfl)⟩
+termination_by sizeOf v
+
+private theorem Values.EndLifetimes.existsList {Δ : TyVarCtx}
+    (Ξ : BC.LftCtx) (xs : List Value) (hwf : Values.WeakWellFormed D Δ xs) :
+    ∃ ys, List.Forall₂ (Value.EndLifetimes D Ξ) xs ys := by
+  cases xs with
+  | nil => exact ⟨[], .nil⟩
+  | cons v vs =>
+      obtain ⟨v', hv⟩ := Value.EndLifetimes.exists Ξ v hwf.1
+      obtain ⟨vs', hvs⟩ := Values.EndLifetimes.existsList Ξ vs hwf.2
+      exact ⟨v' :: vs', .cons hv hvs⟩
+termination_by sizeOf xs
+
+end
 
 private theorem Values.noLifetimeFor_get
     {Ξ : BC.LftCtx} {vs : List Value}
@@ -383,21 +295,18 @@ private theorem Value.EndLifetimes.toBCAux
       simp only [Value.toBC]
       exact .bot rfl rfl hc
   | adt hsource htarget hlenτ hendsτ hlenυ hendsυ ih =>
-      rename_i T n cons αs τs ρs υs υs'
+      subst_vars
+      simp only [Value.toBC]
+      exact .adt rfl rfl hlenτ hendsτ
+  | cons hsource htarget hlenτ hcompτ hlenυ hendsυ ih =>
       subst_vars
       simp only [Value.noLifetimeFor] at hnone
-      cases cons with
-      | true =>
-          simp only [Value.toBC]
-          exact .cons rfl rfl hlenτ hendsτ (by simpa using hlenυ)
-            (fun k hk => by
-              simp only [List.length_map] at hk
-              have hcomp := ih k hk
-                (Values.noLifetimeFor_get hnone k hk)
-              simpa only [List.getElem_map] using hcomp)
-      | false =>
-          simp only [Value.toBC]
-          exact .adt rfl rfl hlenτ hendsτ
+      simp only [Value.toBC]
+      exact .cons rfl rfl hlenτ hcompτ (by simpa using hlenυ)
+        (fun i hi => by
+          have hcomponent := ih i (by simpa only [List.length_map] using hi)
+            (Values.noLifetimeFor_get hnone i (by simpa only [List.length_map] using hi))
+          simpa only [List.getElem_map] using hcomponent)
 
 private theorem List.EndLifetimes.liftLatest
     (Ξ : BC.LftCtx) :
@@ -422,18 +331,6 @@ private theorem List.EndLifetimes.liftLatest
       exact ⟨τ'_f, τ'' :: τs', hf, .cons hτ hs,
         hlatest⟩
 
-private theorem Values.EndLifetimes.existsList
-    (Ξ : BC.LftCtx) :
-    ∀ xs : List Value,
-      ∃ ys, List.Forall₂ (Value.EndLifetimes D Ξ) xs ys := by
-  intro xs
-  induction xs with
-  | nil => exact ⟨[], .nil⟩
-  | cons w ws ih =>
-      obtain ⟨w', hw'⟩ := Value.EndLifetimes.exists Ξ w
-      obtain ⟨ys, hys⟩ := ih
-      exact ⟨w' :: ys, .cons hw' hys⟩
-
 set_option maxHeartbeats 1000000 in
 /-- A *directed* version of `Value.EndLifetimes.exists`: given a BC ending
     `τ'` of `v.toBC`, build an LLBCα ending of `v` that converts to exactly
@@ -445,10 +342,10 @@ set_option maxHeartbeats 1000000 in
     construction is still available — the bottom rules let the LLBCα ending
     store exactly the annotation the BC ending chose — but it has to be
     directed by `τ'`. -/
-private theorem Value.EndLifetimes.existsToBC
+private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx}
     (Ξ : BC.LftCtx) :
     ∀ (v : Value) (τ' : BC.Value),
-      v.noLifetimeFor Ξ →
+      v.WeakWellFormed D Δ → v.noLifetimeFor Ξ →
       BC.Value.EndLifetimes D Ξ v.toBC τ' →
       ∃ v', v.EndLifetimes D Ξ v' ∧ v'.toBC = τ' := by
   intro v
@@ -456,6 +353,7 @@ private theorem Value.EndLifetimes.existsToBC
       generalizing v with
   | h n ih =>
     have keyVals : ∀ (xs : List Value) (ys : List BC.Value),
+        Values.WeakWellFormed D Δ xs →
         (∀ w ∈ xs, sizeOf w < n) →
         (∀ w ∈ xs, w.noLifetimeFor Ξ) →
         xs.length = ys.length →
@@ -468,21 +366,21 @@ private theorem Value.EndLifetimes.existsToBC
       intro xs
       induction xs with
       | nil =>
-          intro ys _ _ hlen _
+          intro ys _ _ _ hlen _
           cases ys with
           | nil => exact ⟨[], rfl, (fun i hi _ => absurd hi (by simp)), rfl⟩
           | cons => simp at hlen
       | cons w ws ihList =>
-          intro ys hsmall hnones hlen hends
+          intro ys hwxs hsmall hnones hlen hends
           cases ys with
           | nil => simp at hlen
           | cons σ σs =>
               simp only [List.length_cons, Nat.succ.injEq] at hlen
               obtain ⟨w', hw', hweq⟩ :=
-                ih (sizeOf w) (hsmall w (by simp)) (v := w) rfl σ
+                ih (sizeOf w) (hsmall w (by simp)) (v := w) rfl σ hwxs.1
                   (hnones w (by simp)) (hends 0 (by simp) (by simp))
               obtain ⟨zs, hzslen, hzs, hzseq⟩ :=
-                ihList σs (fun x hx => hsmall x (by simp [hx]))
+                ihList σs hwxs.2 (fun x hx => hsmall x (by simp [hx]))
                   (fun x hx => hnones x (by simp [hx])) hlen
                   (fun i hi hi' =>
                     hends (i + 1) (by simpa using hi) (by simpa using hi'))
@@ -493,7 +391,7 @@ private theorem Value.EndLifetimes.existsToBC
               | zero => exact hw'
               | succ i =>
                   exact hzs i (by simpa using hi) (by simpa using hi')
-    intro τ' hnone hend
+    intro τ' hwf hnone hend
     cases v with
     | lit lv =>
         simp only [Value.toBC, BC.Literal.Val.toType] at hend
@@ -503,7 +401,8 @@ private theorem Value.EndLifetimes.existsToBC
             BC.Value.EndLifetimes.lit_inv hend]⟩
     | var name inner =>
         simp only [Value.toBC] at hend
-        obtain ⟨w, hw⟩ := Value.EndLifetimes.exists Ξ inner
+        obtain ⟨ty, hl, ht, hc, hwInner⟩ := hwf
+        obtain ⟨w, hw⟩ := Value.EndLifetimes.exists Ξ inner hwInner
         exact ⟨.var name w, .var rfl rfl hw,
           by simp [Value.toBC, BC.Value.EndLifetimes.var_inv hend]⟩
     | tuple vs =>
@@ -513,7 +412,7 @@ private theorem Value.EndLifetimes.existsToBC
           BC.Value.EndLifetimes.tuple_inv hend
         subst hout
         obtain ⟨zs, hzslen, hzs, hzseq⟩ :=
-          keyVals vs τe
+          keyVals vs τe hwf
             (fun w hw => by
               obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
               have hlt := Value.getElem_size_lt vs i hi
@@ -566,7 +465,7 @@ private theorem Value.EndLifetimes.existsToBC
         obtain ⟨w, hw, hweq⟩ :=
           ih (sizeOf current) (by
             simp only [Value.mutBorrow.sizeOf_spec] at hsize
-            omega) (v := current) rfl τ'_c hnone.2.2 hc
+            omega) (v := current) rfl τ'_c hwf.2.1 hnone.2.2 hc
         exact ⟨.mutBorrow ℓ α₀ α τ'_p w,
           .mutBorrow rfl rfl hp hw,
           by simp [Value.toBC, hweq]⟩
@@ -591,7 +490,7 @@ private theorem Value.EndLifetimes.existsToBC
               by simp [Value.toBC]⟩
         | some current =>
             obtain ⟨w, hw⟩ :=
-              Value.EndLifetimes.exists Ξ current
+              Value.EndLifetimes.exists Ξ current hwf.2.2.1
             exact ⟨.deadMutBorrow α τ'_p τ'_c (some w),
               .deadMutBorrowSome rfl rfl hp hc hw,
               by simp [Value.toBC]⟩
@@ -629,7 +528,7 @@ private theorem Value.EndLifetimes.existsToBC
           BC.Value.EndLifetimes.mutBorrow_inv hend
         rw [BC.endLifetime_eq_self hnone.1] at hout
         subst hout
-        obtain ⟨w, hw⟩ := Value.EndLifetimes.exists Ξ current
+        obtain ⟨w, hw⟩ := Value.EndLifetimes.exists Ξ current hwf.2.2.1
         exact ⟨.cyclicMutBorrow ℓ β τ'_p τ'_c w,
           .cyclicMutBorrow rfl rfl hp hc hw,
           by simp [Value.toBC]⟩
@@ -642,7 +541,7 @@ private theorem Value.EndLifetimes.existsToBC
         subst hout
         obtain ⟨τ'_f, τs', hf, hs2, hlatest⟩ :=
           List.EndLifetimes.liftLatest Ξ τ_f τs σ' hinner
-        obtain ⟨w, hw⟩ := Value.EndLifetimes.exists Ξ current
+        obtain ⟨w, hw⟩ := Value.EndLifetimes.exists Ξ current hwf.1
         refine ⟨.virtualMutLoan α₀ α w τ'_f τs',
           .virtualMutLoan rfl rfl hw hf hs2.length_eq
             (fun i hi => ?_),
@@ -660,7 +559,7 @@ private theorem Value.EndLifetimes.existsToBC
         obtain ⟨w, hw, hweq⟩ :=
           ih (sizeOf current) (by
             simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
-            omega) (v := current) rfl σ' hnone.2 hinner
+            omega) (v := current) rfl σ' hwf hnone.2 hinner
         exact ⟨.fakeMutLoan α w, .fakeMutLoan rfl rfl hw,
           by simp [Value.toBC, hweq]⟩
     | shrLoan vis ℓ α current =>
@@ -678,7 +577,7 @@ private theorem Value.EndLifetimes.existsToBC
             rw [BC.endLifetime_eq_self hnone.1] at hout
             subst hout
             obtain ⟨w, hw, hweq⟩ :=
-              ih (sizeOf current) hsz (v := current) rfl σ' hnone.2 hinner
+              ih (sizeOf current) hsz (v := current) rfl σ' hwf hnone.2 hinner
             exact ⟨.shrLoan true ℓ α w, .shrLoan rfl rfl hw,
               by simp [Value.toBC, hweq]⟩
         | false =>
@@ -686,7 +585,7 @@ private theorem Value.EndLifetimes.existsToBC
                given BC ending is already an ending of the inner value's image. -/
             simp only [Value.toBC] at hend
             obtain ⟨w, hw, hweq⟩ :=
-              ih (sizeOf current) hsz (v := current) rfl τ' hnone.2 hend
+              ih (sizeOf current) hsz (v := current) rfl τ' hwf hnone.2 hend
             exact ⟨.shrLoan false ℓ α w, .shrLoan rfl rfl hw,
               by simp [Value.toBC, hweq]⟩
     | shrBorrow ℓ P α₀ τ₀ α τ =>
@@ -722,7 +621,7 @@ private theorem Value.EndLifetimes.existsToBC
               by simp [Value.toBC]⟩
         | some current =>
             obtain ⟨w, hw⟩ :=
-              Value.EndLifetimes.exists Ξ current
+              Value.EndLifetimes.exists Ξ current hwf.2.1
             exact ⟨.deadShrBorrow α σ' (some w),
               .deadShrBorrowSome rfl rfl hinner hw,
               by simp [Value.toBC]⟩
@@ -735,7 +634,7 @@ private theorem Value.EndLifetimes.existsToBC
         obtain ⟨w, hw, hweq⟩ :=
           ih (sizeOf current) (by
             simp only [Value.box.sizeOf_spec] at hsize
-            omega) (v := current) rfl σ' hnone hinner
+            omega) (v := current) rfl σ' hwf hnone hinner
         exact ⟨.box w, .box rfl rfl hw,
           by simp [Value.toBC, hweq]⟩
     | bot inner τ =>
@@ -749,7 +648,7 @@ private theorem Value.EndLifetimes.existsToBC
               by simp [Value.toBC]⟩
         | some current =>
             obtain ⟨w, hw⟩ :=
-              Value.EndLifetimes.exists Ξ current
+              Value.EndLifetimes.exists Ξ current hwf.2.1
             exact ⟨.bot (some w) τ'₀,
               .botSome rfl rfl hw hcompat,
               by simp [Value.toBC]⟩
@@ -761,72 +660,90 @@ private theorem Value.EndLifetimes.existsToBC
           have hlt := Values.getElem_sizeOf_lt vs i hi
           simp only [Value.adt.sizeOf_spec] at hsize
           omega
+        obtain ⟨Td, hd, hshape, _⟩ := hwf.1
         cases cons with
         | true =>
+            have hn := hshape.mp rfl
+            subst αs
             simp only [Value.toBC] at hend
             obtain ⟨τe, υe, hout, hlenτ, hlenυ, hendsτ, hendsυ⟩ :=
               BC.Value.EndLifetimes.cons_inv hend
             subst hout
             obtain ⟨zs, hzslen, hzs, hzseq⟩ :=
-              keyVals vs υe hsmall hnone (by simpa using hlenυ)
+              keyVals vs υe hwf.2.1 hsmall hnone (by simpa using hlenυ)
                 (fun i hi hi' => by
                   have := hendsυ i (by simpa using hi)
                   simpa only [List.getElem_map] using this)
-            exact ⟨.adt T m true
-              (BC.endLftArgs Ξ αs) τe zs,
-              .adt rfl rfl hlenτ hendsτ hzslen
+            exact ⟨.adt T m true none τe zs,
+              .cons rfl rfl hlenτ hendsτ hzslen
                 (fun k hk => hzs k hk (by omega)),
               by simp [Value.toBC, hzseq]⟩
         | false =>
+            have hsome : ∃ lfts, αs = some lfts := by
+              cases αs with
+              | none => simp at hshape
+              | some lfts => exact ⟨lfts, rfl⟩
+            obtain ⟨lfts, rfl⟩ := hsome
             simp only [Value.toBC] at hend
             obtain ⟨τe, hout, hlenτ, hendsτ⟩ :=
               BC.Value.EndLifetimes.adt_inv hend
             subst hout
             obtain ⟨zs, hzs⟩ :=
-              Values.EndLifetimes.existsList Ξ vs
+              Values.EndLifetimes.existsList Ξ vs hwf.2.1
             exact ⟨.adt T m false
-              (BC.endLftArgs Ξ αs) τe zs,
+              (some (BC.endLftArgs Ξ lfts)) τe zs,
               .adt rfl rfl hlenτ hendsτ hzs.length_eq (fun k hk => by
                   have hk' : k < zs.length := by
                     rw [← hzs.length_eq]; exact hk
                   simpa only [List.get_eq_getElem] using hzs.get hk hk'),
               by simp [Value.toBC]⟩
 
-private theorem Value.endLifetimes_lift
+private theorem Value.endLifetimes_lift {Δ : TyVarCtx}
     (Ξ : BC.LftCtx) :
     ∀ (v : Value) (τ' : BC.Value),
+      v.WeakWellFormed D Δ →
       v.noLifetimeFor Ξ →
       v.toBC.EndLifetimes D Ξ τ' →
       ∃ v', v.EndLifetimes D Ξ v' ∧ v'.toBC = τ' := by
-  intro v τ' hnone hend
+  intro v τ' hwf hnone hend
   obtain ⟨v', hendv, heq⟩ :=
-    Value.EndLifetimes.existsToBC Ξ v τ' hnone hend
+    Value.EndLifetimes.existsToBC Ξ v τ' hwf hnone hend
   exact ⟨v', hendv, heq⟩
 
-/-- Every environment has *some* lifetime-ending image: frames are preserved and
-    each binding is sent to an arbitrary image of its value. Used for the
-    bindings outside the current frame, which BC does not see. -/
-private theorem Env.endLifetimes_exists (Ξ : BC.LftCtx) :
+/-- A structurally well-formed environment has an ending image, including
+    bindings outside the current frame that BC does not see. -/
+private theorem Env.endLifetimes_exists {Δ : TyVarCtx} (Ξ : BC.LftCtx) :
     ∀ el : List EnvElem,
+      (∀ p ∈ (Env.mk el).bindings, p.2.WeakWellFormed D Δ) →
       ∃ el', Env.EndLifetimes D Ξ (Env.mk el) (Env.mk el') := by
   intro el
   induction el with
-  | nil => exact ⟨[], rfl, .nil⟩
+  | nil => intro _; exact ⟨[], rfl, .nil⟩
   | cons e rest ih =>
-      obtain ⟨rest', hrest⟩ := ih
+      intro hwf
+      have hrestWf : ∀ p ∈ (Env.mk rest).bindings, p.2.WeakWellFormed D Δ := by
+        intro p hp
+        apply hwf p
+        cases e with
+        | frame => simpa [Env.bindings] using hp
+        | binding b v => simpa [Env.bindings] using Or.inr hp
+      obtain ⟨rest', hrest⟩ := ih hrestWf
       cases e with
       | frame =>
           exact ⟨.frame :: rest',
             congrArg (fun l => true :: l) hrest.1, hrest.2⟩
       | binding b v =>
-          obtain ⟨v', hv'⟩ := Value.EndLifetimes.exists Ξ v
+          obtain ⟨v', hv'⟩ := Value.EndLifetimes.exists Ξ v (hwf (b, v) (by simp [Env.bindings]))
           exact ⟨.binding b v' :: rest',
             congrArg (fun l => false :: l) hrest.1,
             .cons ⟨rfl, hv'⟩ hrest.2⟩
 
-theorem Env.endLifetimes_lift
+/-- Lift the exact BC ending, using hereditary structural WF also for hidden
+    and out-of-frame values. Raw malformed ADTs need not admit an ending. -/
+theorem Env.endLifetimes_lift {Δ : TyVarCtx}
     {Ξ : BC.LftCtx}
     {Ω : Env} {Ω'_r : BC.Env}
+    (hwf : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
     (hnone : Ω.noLifetimeFor Ξ)
     (hend : BC.Env.EndLifetimes D Ξ Ω.toBC Ω'_r) :
     ∃ Ω', Env.EndLifetimes D Ξ Ω Ω' ∧
@@ -850,10 +767,14 @@ theorem Env.endLifetimes_lift
                   change List.Forall₂ _ [] bindings_r at hend
                   cases hend
                   obtain ⟨rest', hrest⟩ :=
-                    Env.endLifetimes_exists (D := D) Ξ rest
+                    Env.endLifetimes_exists (D := D) Ξ rest (by simpa [Env.bindings] using hwf)
                   exact ⟨.frame :: rest',
                     ⟨congrArg (fun l => true :: l) hrest.1, hrest.2⟩, rfl⟩
               | binding b v =>
+                  have hvWf : v.WeakWellFormed D Δ := hwf (b, v) (by simp [Env.bindings])
+                  have hrestWf : ∀ p ∈ (Env.mk rest).bindings, p.2.WeakWellFormed D Δ := by
+                    intro p hp
+                    exact hwf p (by simpa [Env.bindings] using Or.inr hp)
                   have hv : v.noLifetimeFor Ξ :=
                     hnone (b, v) (by simp)
                   have hps : ∀ p ∈ (Env.mk rest).bindings,
@@ -866,8 +787,8 @@ theorem Env.endLifetimes_lift
                           (Env.mk rest).toBC ⟨bindings_r⟩ := by
                         simpa [Env.toBC, bindingsToBC] using hend
                       obtain ⟨rest', hrest, hto⟩ :=
-                        ih hps bindings_r hend'
-                      obtain ⟨v', hv'⟩ := Value.EndLifetimes.exists Ξ v
+                        ih hrestWf hps bindings_r hend'
+                      obtain ⟨v', hv'⟩ := Value.EndLifetimes.exists Ξ v hvWf
                       refine ⟨.binding .anon v' :: rest', ?_, ?_⟩
                       · exact ⟨congrArg (fun l => false :: l) hrest.1,
                           .cons ⟨rfl, hv'⟩ hrest.2⟩
@@ -885,9 +806,9 @@ theorem Env.endLifetimes_lift
                           have hx' : x = x' := by simpa using hx
                           subst x'
                           obtain ⟨v', hv', hto_v'⟩ :=
-                            Value.endLifetimes_lift Ξ v τ' hv hvalue
+                            Value.endLifetimes_lift Ξ v τ' hvWf hv hvalue
                           obtain ⟨rest', hrest, hto⟩ :=
-                            ih hps bindings_r' htail
+                            ih hrestWf hps bindings_r' htail
                           refine ⟨.binding (.named x) v' :: rest', ?_, ?_⟩
                           · exact ⟨congrArg (fun l => false :: l) hrest.1,
                               .cons ⟨rfl, hv'⟩ hrest.2⟩

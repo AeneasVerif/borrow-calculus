@@ -316,7 +316,7 @@ theorem erase_tuple_inv {ℓ : LoanId} {vs : List Value} {w : Value}
       grind [erase, freshHead]
 
 theorem erase_adt_inv {ℓ : LoanId} {T : String} {tag : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {ts : List BC.Value} {vs : List Value} {w : Value}
+    {αs : Option (List (Option Lifetime))} {ts : List BC.Value} {vs : List Value} {w : Value}
     (h : erase ℓ w = .adt T tag cons αs ts vs) (hn : freshHead ℓ w = false) :
     ∃ ws, w = .adt T tag cons αs ts ws ∧ ws.map (erase ℓ) = vs := by
   cases w with
@@ -567,7 +567,10 @@ theorem erase_shape (ℓ : LoanId) (v : Value) :
       exact erase_shape ℓ v
   | adt T tag cons αs ts vs =>
       cases cons with
-      | false => simp only [erase, Value.toBC]
+      | false =>
+          cases αs with
+          | none => simp only [erase, Value.toBC]
+          | some as => simp only [erase, Value.toBC]
       | true => simp only [erase, Value.toBC, BC.Value.shape]
 termination_by sizeOf v
 

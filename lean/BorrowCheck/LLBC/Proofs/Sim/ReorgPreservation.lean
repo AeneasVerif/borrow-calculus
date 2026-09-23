@@ -91,9 +91,8 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       exact h.annotationsWf
   | adt T tag cons αs ts vs =>
       have hargs := h.2.2
-      simp only [BC.Value.WellFormed] at hargs
       simp only [Value.AnnotationsWf]
-      refine ⟨hargs.2, ?_⟩
+      refine ⟨hargs, ?_⟩
       intro v hv
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
       exact (Values.WellFormed.get h.2.1 i hi).annotationsWf
@@ -158,9 +157,8 @@ theorem Value.WeakWellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact ⟨h.2.2, fun u he => Option.some.inj he ▸ h.2.1.annotationsWf⟩
   | adt T tag cons αs ts vs =>
       have hargs := h.2.2
-      simp only [BC.Value.WellFormed] at hargs
       simp only [Value.AnnotationsWf]
-      refine ⟨hargs.2, ?_⟩
+      refine ⟨hargs, ?_⟩
       intro v hv
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
       exact (Values.WeakWellFormed.get h.2.1 (List.getElem?_eq_getElem hi)).annotationsWf
@@ -220,24 +218,38 @@ theorem _root_.BorrowCheck.LLBC.SimInv.annotationsWf {D : BC.DeclCtx} {Δ : TyVa
   exact (h.1.read hr).annotationsWf
 
 theorem cons_wf_transport {D : BC.DeclCtx} {δ : BC.TyVarCtx}
-    {T : String} {n : Nat} {αs αs' : List (Option Lifetime)}
+    {T : String} {n : Nat}
     {ts ts' vs vs' : List BC.Value} (hD : D.WellFormed)
-    (hw : (BC.Value.cons T n αs ts vs).WellFormed D δ)
-    (hh : BC.Compat D (.adt T αs ts) (.adt T αs' ts'))
+    (hw : (BC.Value.cons T n ts vs).WellFormed D δ)
+    (hh : List.Forall₂ (BC.Compat D) ts ts')
     (hv : List.Forall₂ (BC.Compat D) vs vs') :
-    (BC.Value.cons T n αs' ts' vs').WellFormed D δ := by
-  obtain ⟨hheader, ⟨T_d, hd, hn, hlen, hfields⟩, hvalues⟩ :=
+    (BC.Value.cons T n ts' vs').WellFormed D δ := by
+  obtain ⟨hargs, ⟨T_d, hd, ht, hn, hlen, hfields⟩, hvalues⟩ :=
     BC.Value.WellFormed.cons_iff.mp hw
-  have hheader' := (BC.Compat.wellFormed_iff hD hh).mp hheader
+  have hargs' : ∀ t ∈ ts', t.WellFormed D δ := by
+    intro t hm
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+    have hi' : i < ts.length := by simpa only [hh.length_eq] using hi
+    exact ((hh.get hi' hi).wellFormed_iff hD).mp (hargs _ (List.getElem_mem hi'))
+  have hheader : (BC.Value.adt T (List.replicate T_d.lifetimes.length none) ts).WellFormed D δ :=
+    BC.Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, by simp, ht⟩, hargs⟩
+  have hheader' : (BC.Value.adt T (List.replicate T_d.lifetimes.length none) ts').WellFormed D δ :=
+    BC.Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, by simp, ht.trans hh.length_eq⟩, hargs'⟩
   have hshape : ts.map BC.Value.shape = ts'.map BC.Value.shape := by
-    simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using hh.toShape
-  have hlen' : (T_d.fieldTypes n αs' ts').length = vs'.length := by
+    apply List.ext_getElem
+    · simpa only [List.length_map] using hh.length_eq
+    · intro i hi hi'
+      simpa only [List.getElem_map, List.get_eq_getElem] using
+        (hh.get (by simpa only [List.length_map] using hi)
+          (by simpa only [List.length_map] using hi')).toShape
+  have hlen' : (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts').length =
+      vs'.length := by
     simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hlen.trans hv.length_eq
   apply BC.Value.WellFormed.cons_iff.mpr
-  refine ⟨hheader', ⟨T_d, hd, hn, hlen', ?_⟩, ?_⟩
+  refine ⟨hargs', ⟨T_d, hd, ht.trans hh.length_eq, hn, hlen', ?_⟩, ?_⟩
   · intro i hi hi'
     have hiv : i < vs.length := by simpa only [hv.length_eq] using hi'
-    have hif : i < (T_d.fieldTypes n αs ts).length := by omega
+    have hif : i < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts).length := by omega
     have ht := BC.TypeDecl.fieldTypes_compat hD hd hheader hheader' hshape i hif hi
     exact ht.symm.trans ((hfields i hif hiv).trans (hv.get hiv hi'))
   · intro v hv'
@@ -249,36 +261,58 @@ theorem cons_wf_transport {D : BC.DeclCtx} {δ : BC.TyVarCtx}
 /-- Physical ADT fields retain their declared layout even when the BC view is folded. -/
 def Value.CtorWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) (v : Value) : Prop :=
   ∀ {T tag cons αs ts vs}, v = .adt T tag cons αs ts vs →
-    (BC.Value.cons T tag αs ts (vs.map Value.toBC)).WellFormed D δ
+    (BC.Value.cons T tag ts (vs.map Value.toBC)).WellFormed D δ
 
 theorem Value.WellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
-    (h : v.WellFormed D Δ Γ Α allowDead) : v.CtorWf D Δ.toBC := by
+    (h : v.WellFormed D Δ Γ Α allowDead) (hD : D.WellFormed) : v.CtorWf D Δ.toBC := by
   intro T tag cons αs ts vs he
   subst v
-  obtain ⟨⟨T_d, hd, hα, hτ, hn, hfields⟩, hvalues, hheader⟩ := h
-  obtain ⟨hlen, hcompat, htyped⟩ := hfields (T_d.fieldTypes tag αs ts) rfl
-  refine BC.Value.WellFormed.cons_iff.mpr ⟨hheader, ⟨T_d, hd, hn, ?_, ?_⟩, ?_⟩
-  · simpa only [List.length_map] using hlen.symm
+  obtain ⟨⟨T_d, hd, hshape, hα, hτ, hn, hfields⟩, hvalues, hargs⟩ := h
+  obtain ⟨hlen, hcompat, htyped⟩ := hfields _ rfl
+  have ha : (αs.getD (List.replicate T_d.lifetimes.length none)).length = T_d.lifetimes.length := by
+    cases αs with
+    | none => simp
+    | some as => exact hα as rfl
+  have hheader : (BC.Value.adt T (αs.getD (List.replicate T_d.lifetimes.length none)) ts).WellFormed D Δ.toBC :=
+    BC.Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, ha.symm, hτ.symm⟩, hargs⟩
+  have hheader' : (BC.Value.adt T (List.replicate T_d.lifetimes.length none) ts).WellFormed D Δ.toBC :=
+    BC.Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, by simp, hτ.symm⟩, hargs⟩
+  refine BC.Value.WellFormed.cons_iff.mpr ⟨hargs, ⟨T_d, hd, hτ.symm, hn, ?_, ?_⟩, ?_⟩
+  · simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hlen.symm
   · intro i hi hi'
     have hiv : i < vs.length := by simpa only [List.length_map] using hi'
-    simpa only [List.getElem_map] using (hcompat i hiv hi).symm
+    have hif : i < (T_d.fieldTypes tag (αs.getD (List.replicate T_d.lifetimes.length none)) ts).length := by
+      simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hi
+    have hc := BC.TypeDecl.fieldTypes_compat hD hd hheader hheader' rfl i hif hi
+    simpa only [List.getElem_map] using hc.symm.trans (hcompat i hiv hif).symm
   · intro μ hm
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
     exact (Values.WellFormed.get hvalues i hi).toBC
 
 theorem Value.WeakWellFormed.ctorWf {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
-    (h : v.WeakWellFormed D Δ) : v.CtorWf D Δ.toBC := by
+    (h : v.WeakWellFormed D Δ) (hD : D.WellFormed) : v.CtorWf D Δ.toBC := by
   intro T tag cons αs ts vs he
   subst v
-  obtain ⟨⟨T_d, hd, hα, hτ, hn, hfields⟩, hvalues, hheader⟩ := h
-  obtain ⟨hlen, hcompat⟩ := hfields (T_d.fieldTypes tag αs ts) rfl
-  refine BC.Value.WellFormed.cons_iff.mpr ⟨hheader, ⟨T_d, hd, hn, ?_, ?_⟩, ?_⟩
-  · simpa only [List.length_map] using hlen.symm
+  obtain ⟨⟨T_d, hd, hshape, hα, hτ, hn, hfields⟩, hvalues, hargs⟩ := h
+  obtain ⟨hlen, hcompat⟩ := hfields _ rfl
+  have ha : (αs.getD (List.replicate T_d.lifetimes.length none)).length = T_d.lifetimes.length := by
+    cases αs with
+    | none => simp
+    | some as => exact hα as rfl
+  have hheader : (BC.Value.adt T (αs.getD (List.replicate T_d.lifetimes.length none)) ts).WellFormed D Δ.toBC :=
+    BC.Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, ha.symm, hτ.symm⟩, hargs⟩
+  have hheader' : (BC.Value.adt T (List.replicate T_d.lifetimes.length none) ts).WellFormed D Δ.toBC :=
+    BC.Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, by simp, hτ.symm⟩, hargs⟩
+  refine BC.Value.WellFormed.cons_iff.mpr ⟨hargs, ⟨T_d, hd, hτ.symm, hn, ?_, ?_⟩, ?_⟩
+  · simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hlen.symm
   · intro i hi hi'
     have hiv : i < vs.length := by simpa only [List.length_map] using hi'
-    simpa only [List.getElem_map] using (hcompat i hiv hi).symm
+    have hif : i < (T_d.fieldTypes tag (αs.getD (List.replicate T_d.lifetimes.length none)) ts).length := by
+      simpa only [BC.TypeDecl.fieldTypes, List.length_map] using hi
+    have hc := BC.TypeDecl.fieldTypes_compat hD hd hheader hheader' rfl i hif hi
+    simpa only [List.getElem_map] using hc.symm.trans (hcompat i hiv hif).symm
   · intro μ hm
     obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
     exact (hvalues.mem hu).toBC
@@ -295,7 +329,7 @@ theorem MemoryFacts.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
     (h : v.WellFormed D Δ Γ Α allowDead) : MemoryFacts D Δ v :=
-  ⟨OperandPreservation.LayoutFacts.of_wf hD hΔ h, h.annotationsWf, h.ctorWf⟩
+  ⟨OperandPreservation.LayoutFacts.of_wf hD hΔ h, h.annotationsWf, h.ctorWf hD⟩
 
 theorem Value.MemoryWf.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
@@ -309,7 +343,7 @@ theorem Value.MemoryWf.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem MemoryFacts.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value} (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
     (h : v.WeakWellFormed D Δ) : MemoryFacts D Δ v :=
-  ⟨OperandPreservation.LayoutFacts.of_weak hD hΔ h, h.annotationsWf, h.ctorWf⟩
+  ⟨OperandPreservation.LayoutFacts.of_weak hD hΔ h, h.annotationsWf, h.ctorWf hD⟩
 
 theorem Value.MemoryWf.of_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value} (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
@@ -470,7 +504,7 @@ theorem MemoryFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
       have hi := h.read (.fieldAdt rfl hg rfl (.base rfl rfl))
       have hcomp := OperandPreservation.write_toBC_compat hw (hr.after_child hg) hi.layout hc
       have hfields := OperandPreservation.list_compat_set_at Value.toBC hg hcomp
-      exact cons_wf_transport hD hctor (.refl rfl) hfields
+      exact cons_wf_transport hD hctor (List.forall₂_same.mpr (fun _ _ => .refl rfl)) hfields
 
 theorem Value.MemoryWf.write {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v out old new : Value} {P : PathElems} (hD : D.WellFormed)
@@ -507,23 +541,20 @@ theorem ReorgMemory.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω Ω' : Env}
     subst mid
     exact MemoryFacts.write h.declsWf hi hrest (h.read hb) hn hc
 
-private theorem declared_of_bc_reads {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
-    (h : ∀ {P u}, Read v P u → u.toBC.WellFormed D Δ.toBC) :
-    OperandPreservation.Declared D v := by
-  intro P T tag cons αs ts vs hr
-  have hw := h hr
-  have hh : (BC.Value.adt T αs ts).WellFormed D Δ.toBC := by
-    cases cons with
-    | false => simpa only [Value.toBC] using hw
-    | true =>
-        have hc : (BC.Value.cons T tag αs ts (vs.map Value.toBC)).WellFormed D Δ.toBC := by
-          simpa only [Value.toBC] using hw
-        exact (BC.Value.WellFormed.cons_iff.mp hc).1
-  obtain ⟨⟨T_d, hd, hα, ht⟩, hargs⟩ := BC.Value.WellFormed.adt_iff.mp hh
-  exact ⟨T_d, hd, hα.symm⟩
+/-- Root metadata arity needed to construct memory facts for arbitrary raw values. -/
+def Value.CtorDeclared (D : BC.DeclCtx) (v : Value) : Prop :=
+  ∀ {T tag cons αs ts vs}, v = .adt T tag cons αs ts vs →
+    ∃ Td, D.HasTypeDecl T Td ∧
+      (Value.operandLifetimes D T αs).length = Td.lifetimes.length
+
+theorem Value.MemoryWf.ctorDeclared {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
+    (h : v.MemoryWf D Δ) : v.CtorDeclared D := by
+  intro T tag cons αs ts vs he
+  exact OperandPreservation.LayoutTree.declared h.layout (.base rfl he.symm)
 
 theorem MemoryFacts.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v v' : Value} {w w' : LLBC.Value} (hD : D.WellFormed)
+    (hdecl : OperandPreservation.Declared D v')
     (hshape : v.toBC.shape = v'.toBC.shape)
     (h : v.MemoryWf D Δ) (hr : ToLLBC D Δ v w) (hr' : ToLLBC D Δ v' w')
     (hl : w.layout D = w'.layout D)
@@ -533,7 +564,7 @@ theorem MemoryFacts.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
       τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ) : MemoryFacts D Δ v' := by
   have hw := hbc (.base rfl rfl)
   obtain ⟨μ, hμ, hview⟩ := OperandPreservation.LayoutTree.compatible h.layout hr
-  obtain ⟨ν, hν, hview'⟩ := OperandPreservation.layout_of_related (declared_of_bc_reads hbc) hr'
+  obtain ⟨ν, hν, hview'⟩ := OperandPreservation.layout_of_related hdecl hr'
   have he : μ = ν := Option.some.inj (hμ.symm.trans (hl.trans hν))
   subst ν
   have hcomp := BC.Compat.ofShape h.root.layout.bcWf hw hshape
@@ -542,6 +573,7 @@ theorem MemoryFacts.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem Value.MemoryWf.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v v' : Value} {w w' : LLBC.Value} (hD : D.WellFormed)
+    (hdecl : v'.CtorDeclared D)
     (hshape : v.toBC.shape = v'.toBC.shape)
     (h : v.MemoryWf D Δ) (hr : ToLLBC D Δ v w) (hr' : ToLLBC D Δ v' w')
     (hl : w.layout D = w'.layout D) (hw : v'.toBC.WellFormed D Δ.toBC)
@@ -559,20 +591,28 @@ theorem Value.MemoryWf.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     | cons e Q =>
         obtain ⟨u₀, hg, hq⟩ := Read.cons_iff.mp hu
         exact ((hchildren hg).atRead hq).layout.bcWf
+  have hd : OperandPreservation.Declared D v' := by
+    intro P T tag cons αs ts vs hr
+    cases P with
+    | nil => exact hdecl ((hr.det (.base rfl rfl)).symm)
+    | cons e Q =>
+        obtain ⟨u, hg, hq⟩ := Read.cons_iff.mp hr
+        exact OperandPreservation.LayoutTree.declared (hchildren hg).layout hq
   apply Value.MemoryWf.of_children
-  · exact MemoryFacts.of_shape_layout hD hshape h hr hr' hl hbc ha hctor hcopy
+  · exact MemoryFacts.of_shape_layout hD hd hshape h hr hr' hl hbc ha hctor hcopy
   · exact hchildren
 
 theorem Value.MemoryWf.of_subtype_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}
-    {w w' : LLBC.Value} (hD : D.WellFormed) (hs : Subtype D Δ Γ Α Λ v v')
+    {w w' : LLBC.Value} (hD : D.WellFormed) (hdecl : v'.CtorDeclared D)
+    (hs : Subtype D Δ Γ Α Λ v v')
     (h : v.MemoryWf D Δ) (hr : ToLLBC D Δ v w) (hr' : ToLLBC D Δ v' w')
     (hl : w.layout D = w'.layout D) (hw : v'.toBC.WellFormed D Δ.toBC)
     (ha : v'.AnnotationsWf D Δ.toBC) (hctor : v'.CtorWf D Δ.toBC)
     (hcopy : ∀ {ℓ P α₀ τ₀ α τ}, v' = .shrBorrow ℓ P α₀ τ₀ α τ →
       τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ)
     (hchildren : ∀ {e u}, v'.childAt e = some u → u.MemoryWf D Δ) : v'.MemoryWf D Δ :=
-  Value.MemoryWf.of_shape_layout hD hs.toBC_shape h hr hr' hl hw ha hctor hcopy hchildren
+  Value.MemoryWf.of_shape_layout hD hdecl hs.toBC_shape h hr hr' hl hw ha hctor hcopy hchildren
 
 theorem Value.MemoryWf.deadMutBorrowNone {D : BC.DeclCtx} {Δ : TyVarCtx}
     {α : Option Lifetime} {τ_p τ_c : BC.Value}

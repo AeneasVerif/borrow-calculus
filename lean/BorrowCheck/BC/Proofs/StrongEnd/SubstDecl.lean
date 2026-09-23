@@ -16,8 +16,9 @@ namespace BorrowCheck.BC
 
 `endLftArgs` is the pointwise `endLifetime`, and `TypeDecl.lftArg` is a total
 lookup whose default is the empty lifetime, which `endLifetime` fixes. So
-instantiating a declared type and *then* normalizing in `Γ` gives exactly the same
-result as ending the arguments first — which is what `End-Adt`/`End-Cons` do. -/
+ending an instantiated declared type can reach the instantiation of the ended
+arguments. Constructor layout arguments are compared
+by compatibility rather than semantically ended. -/
 
 private theorem TypeDecl.lftArg_endLftArgs {T_d : TypeDecl} {Γ : LftCtx}
     {αs : List (Option Lifetime)} {α : Lifetime} :
@@ -163,17 +164,15 @@ private theorem Value.substDecl_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
       intro a _
       simpa only [Function.comp_apply, endLifetime, endLftArgs] using hopt
   case cCons =>
-      intro T n as vs υs ihτ ihυ hwf
+      intro T n vs υs ihτ ihυ hwf
       have hw := Value.WellFormed.cons_iff.mp hwf
       simp only [Value.substDecl]
-      refine .cons rfl ?_ (by simp)
-        (hlist vs ihτ (Value.WellFormed.adt_iff.mp hw.1).2) (by simp)
-        (hlist υs ihυ hw.2.2)
-      simp only [endLftArgs, List.map_map, Value.cons.injEq, true_and,
-        and_true]
-      apply List.map_congr_left
-      intro a _
-      simpa only [Function.comp_apply, endLifetime, endLftArgs] using hopt
+      refine .cons rfl rfl (by simp) ?_ (by simp) (hlist υs ihυ hw.2.2)
+      intro j hj
+      simp only [List.length_map] at hj
+      simp only [List.getElem_map]
+      exact Value.compat_substDecl hok (hw.1 _ (List.getElem_mem hj))
+        (Value.WellFormed.arityOk (hw.1 _ (List.getElem_mem hj)))
 
 /-- The instantiated field types of a constructor commute with lifetime
     ending. -/

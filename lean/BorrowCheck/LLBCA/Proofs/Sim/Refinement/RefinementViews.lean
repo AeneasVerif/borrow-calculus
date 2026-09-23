@@ -58,7 +58,10 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
       subst_vars
       have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
       cases cons with
-      | false => simp only [Value.toBC]
+      | false =>
+          cases αs with
+          | none => simp only [Value.toBC]
+          | some αs => simp only [Value.toBC]
       | true => simp only [Value.toBC, toBC_set_eq hget hb]
 
 private theorem CompatType.borrow_views {D : BC.DeclCtx}

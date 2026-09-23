@@ -159,8 +159,15 @@ private theorem ToBC.sizeOf_le_transportWork
           have htypes := bcList_size_le_work τs
           cases flag with
           | false =>
-              simp only [Value.toBC, Value.transportWork, BC.Value.adt.sizeOf_spec]
-              omega
+              cases αs with
+              | none =>
+                  simp only [Value.toBC, Value.transportWork, BC.Value.adt.sizeOf_spec,
+                    Option.none.sizeOf_spec, List.nil.sizeOf_spec]
+                  omega
+              | some αs =>
+                  simp only [Value.toBC, Value.transportWork, BC.Value.adt.sizeOf_spec,
+                    Option.some.sizeOf_spec]
+                  omega
           | true =>
               have hfields : sizeOf (BC.Value.tuple (vs.map Value.toBC)) ≤
                   (Value.tuple vs).transportWork := by

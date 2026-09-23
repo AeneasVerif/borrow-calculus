@@ -133,8 +133,8 @@
 /// (shorthand for T.constructors[n])
 #let dcons(adt, n) = $#adt.#math.attach($C$, br: n)$
 
-/// Constructor application: T.C_n⟨α⃗, τ⃗⟩ υ⃗
-#let tcons(adt, n, l, t, fs) = $#dcons(adt, n) chevron.l #l, #t chevron.r #fs$
+/// Constructor application: T.C_n⟨τ⃗⟩ υ⃗; type arguments record layout only.
+#let tcons(adt, n, t, fs) = $#dcons(adt, n) chevron.l #t chevron.r #fs$
 
 /// Boxed type: Box τ
 #let tbox(t) = $#kw("Box") #t$

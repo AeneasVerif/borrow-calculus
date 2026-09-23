@@ -143,7 +143,7 @@ private theorem source_statement_step
         rw [substLitBranches_eq_map] at hm
         obtain ⟨br₀, hm₀, rfl⟩ := List.mem_map.mp hm
         exact hne br₀ hm₀
-  | @matchCons Ξ Ω_s s Out p π T c αs τs υs branches b_l l Out_l
+  | @matchCons Ξ Ω_s s Out p π T c τs υs branches b_l l Out_l
       he hacc hget hbody hsubset =>
       subst s
       have hacc' := envAccess_subst (ht.morph Ξ hsig) hacc
@@ -165,11 +165,12 @@ private theorem source_statement_step
       simp only [substCapa, BC.Value.subst, hL] at hacc'
       rw [← hb] at hacc'
       have hwadt := envAccess_wellFormed hw hacc
-      have hlen : T_d.typeVars.length = τs.length := by
+      have hparams : T_d.lifetimes.length = αs.length ∧ T_d.typeVars.length = τs.length := by
         obtain ⟨⟨U_d, hu, hα, hτ⟩, hargs⟩ := BC.Value.WellFormed.adt_iff.mp hwadt
         have he := hu.unique hT
         subst U_d
-        exact hτ
+        exact ⟨hα, hτ⟩
+      have hlen := hparams.2
       obtain ⟨c, cons, αs₀, τs₀, vs, π_v, hclt, hpl⟩ :=
         matchPlace_adt hinv hacc' hT
       obtain ⟨br, hm, he⟩ := hcover c hclt
@@ -178,11 +179,12 @@ private theorem source_statement_step
       change n_l = c at he
       subst n_l
       have hwrite := envWrite_subst (σ := σ) (hwrites l (c, b_l) hget)
-      simp only [BC.Value.subst, hL] at hwrite
+      simp only [BC.Value.subst] at hwrite
       rw [fieldTypes_subst hD hT (Nat.le_of_eq hlen), ← hb] at hwrite
       have hw_l : ∀ q ∈ (Ωs l).bindings, q.2.WellFormed D f_d.tyVarCtx :=
         envWrite_wellFormed hD (hwrites l (c, b_l) hget) (envAccess_read hacc) hw
-          (.consAdt rfl rfl hT (.refl rfl) (hbounds _ (List.mem_of_getElem? hget))
+          (.consAdt rfl rfl hT hparams.1.symm rfl (fun j hj => .refl rfl)
+            (hbounds _ (List.mem_of_getElem? hget))
             rfl rfl (fun _ _ => .refl rfl))
       obtain ⟨E_l, href, hi_l, hb_l, hv_l, hf_l⟩ :=
         refinePlace_frameTransport hD hinv hv hacc' hT hpl hwrite

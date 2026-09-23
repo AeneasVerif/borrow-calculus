@@ -138,9 +138,9 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω s Out
   /-- Eval-Match-Cons: select the known constructor's branch without a write. -/
   | matchCons : ∀ {Γ : LftCtx} {Ω : Env} {s : Statement} {Out : Set Outcome}
-      {p π T n αs τs υs branches b_l} {l : Nat} {Out_l : Set Outcome},
+      {p π T n τs υs branches b_l} {l : Nat} {Out_l : Set Outcome},
       s = .match p branches →
-      EnvAccess Γ Ω p .immut (.cons T n αs τs υs) π →
+      EnvAccess Γ Ω p .immut (.cons T n τs υs) π →
       branches[l]? = some (n, b_l) →
       EvalBlock D Δ Γ Ω b_l Out_l →
       Out_l ⊆ Out →
@@ -155,7 +155,7 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
       (∀ br ∈ branches, br.1 < T_d.constructors.length) →
       (∀ n < T_d.constructors.length, ∃ br ∈ branches, br.1 = n) →
       (∀ k br, branches[k]? = some br →
-        EnvWrite Ω π (.cons T br.1 αs τs (T_d.fieldTypes br.1 αs τs)) (Ωs k)) →
+        EnvWrite Ω π (.cons T br.1 τs (T_d.fieldTypes br.1 αs τs)) (Ωs k)) →
       (∀ k br, branches[k]? = some br →
         EvalBlock D Δ Γ (Ωs k) br.2 (outs k)) →
       (∀ k br, branches[k]? = some br → outs k ⊆ Out) →

@@ -51,7 +51,14 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       | some v =>
           exact .bot rfl (.refl rfl) (.some rfl (EqModComp.refl_weak hw.2.1) rfl) rfl
   | adt T n cons αs ts vs =>
-      exact .adt rfl rfl (fun _ _ => .refl rfl) (EqModCompList.refl_weak hw.2.1) rfl
+      obtain ⟨Td, hd, hshape, hα, _⟩ := hw.1
+      refine .adt rfl hshape hshape ?_ ?_ rfl
+        (fun _ _ => .refl rfl) (EqModCompList.refl_weak hw.2.1) rfl
+      · intro βs hβ γs he
+        have hβ : βs = αs := by simpa using hβ
+        exact ⟨Td, hd, hα γs (hβ.symm.trans he)⟩
+      · intro xs ys hx hy
+        exact Option.some.inj (hx.symm.trans hy)
 termination_by sizeOf v
 
 theorem EqModCompList.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {vs : List Value}
@@ -131,8 +138,15 @@ theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
         (ih (hw.get hg) (hr.after_child (by simp [Value.childAt, hg])) hnew)) rfl
   | fieldAdt hv hg hP hout h ih =>
       subst hv; subst hP; subst hout
-      exact .adt rfl rfl (fun _ _ => .refl rfl) (EqModCompList.set_weak hw.2.1 hg
+      obtain ⟨Td, hd, hshape, hα, _⟩ := hw.1
+      refine .adt rfl hshape hshape ?_ ?_ rfl
+        (fun _ _ => .refl rfl) (EqModCompList.set_weak hw.2.1 hg
         (ih (hw.2.1.get hg) (hr.after_child (by simp [Value.childAt, hg])) hnew)) rfl
+      · intro βs hβ γs he
+        simp at hβ
+        exact ⟨Td, hd, hα γs (hβ.symm.trans he)⟩
+      · intro xs ys hx hy
+        exact Option.some.inj (hx.symm.trans hy)
 
 theorem EnvEqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
     (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) : EnvEqModComp D Ω Ω := by

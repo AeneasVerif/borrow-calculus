@@ -978,14 +978,17 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             intro r k hid
             rcases Value.loanId_eq_some_iff.mp hid with
               ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ |
-                ⟨_, _, _, rfl⟩ <;>
-              simp [Value.loanSet, Value.loans]
+                ⟨_, _, _, rfl⟩
+            · simp [Value.loanSet, Value.loans]
+            · simp [Value.loanSet, Value.loans]
+            · simp [Value.loanSet, Value.loans]
           have hborrowMem : ∀ {r : Value} {k : LoanId},
               r.mutBorrowId = some k → k ∈ r.loanSet := by
             intro r k hid
             rcases Value.mutBorrowId_eq_some_iff.mp hid with
-              ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ <;>
-              simp [Value.loanSet, Value.loans]
+              ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩
+            · simp [Value.loanSet, Value.loans]
+            · simp [Value.loanSet, Value.loans]
           /- Every loan reachable after the relocation is either the freshly
              written mutable loan or the relocation of a loan of `Ω`. The
              cyclic and shared cases are `simple`: no path enters them. -/

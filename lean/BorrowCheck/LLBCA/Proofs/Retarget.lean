@@ -42,11 +42,6 @@ private theorem BC.Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {τ : BC.Val
     (h : τ.AllValidLifetimes Γ) : BCValueFieldsLive Γ τ := by
   exact h
 
-private theorem ToBC.fieldsLive {Γ : LftCtx} {v : Value} {τ : BC.Value}
-    (hto : v.toBC = τ) (h : v.FieldsLive Γ) :
-    BCValueFieldsLive Γ τ :=
-  toBC_allLive h hto
-
 private theorem Value.AllValidLifetimes.fieldsLive {Γ : LftCtx} {v : Value}
     (h : v.AllValidLifetimes Γ) : v.FieldsLive Γ :=
   h

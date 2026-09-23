@@ -83,9 +83,14 @@ theorem Value.cyclicSnapshot_toBC
           (hh.subread
             (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
       cases cons with
-      | false => simp only [Value.cyclicSnapshot, Bool.or_false, Value.toBC]
+      | false =>
+          cases αs with
+          | none | some αs =>
+              simp only [Value.cyclicSnapshot, Bool.or_false, Bool.and_false,
+                Bool.false_eq_true, ↓reduceIte, Value.toBC]
       | true =>
-          simp only [Value.cyclicSnapshot, Bool.or_false, Value.toBC, hm]
+          simp only [Value.cyclicSnapshot, Bool.or_false, Bool.and_false,
+            Bool.false_eq_true, ↓reduceIte, Value.toBC, hm]
 termination_by sizeOf v
 decreasing_by
   all_goals

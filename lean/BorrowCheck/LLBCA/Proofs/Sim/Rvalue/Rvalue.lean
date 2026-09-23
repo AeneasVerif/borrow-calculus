@@ -476,7 +476,7 @@ theorem rvShrBorrowLoan_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
             hwf_v (hwf.allLive_of_envRead hEl) (Or.inr hcyc)
         · exact hnh ℓ_h α_h w_h hv_h)
   have halAccess : BC.Value.AllValidLifetimes Γ (.shrLoan (some α) τ_l) :=
-    toBC_allLive hal hto
+    toBC_allLive (hwf_v.weak hwf.declsWf) hal hto
   have hread_l :
       EnvRead Ω ((⟨i_l, Pi_l⟩ : Path) ++ [PathElem.loan]) v_l :=
     hEl.append (Read.shrLoan rfl rfl (Read.base rfl rfl))

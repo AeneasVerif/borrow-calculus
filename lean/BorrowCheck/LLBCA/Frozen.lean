@@ -6,11 +6,10 @@ public import BorrowCheck.LLBCA.Typing
 
 namespace BorrowCheck.LLBCA
 
-/-! Frozen payload checks from `doc/Proofs/llbca.typ`,
-    § Local consistency of a binding. -/
+/-! Frozen payload checks for call framing. -/
 
-/-- Every lifetime in a BC type is concrete and frozen. Bottom annotations are
-    layout-only witnesses, so their lifetimes are ignored, exactly as in
+/-- Every inspected lifetime in a BC type is concrete and frozen. Bottom and
+    unfolded constructor annotations are layout-only, so their lifetimes are ignored, as in
     `BC.Value.AllFrozen`, `BC.Value.AllValidLifetimes` and `Value.noLifetimeFor`. -/
 def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
   | .lit _ => True
@@ -28,16 +27,13 @@ def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
   | .box τ => BCValueAllFrozenDeep Γ τ
   | .adt _ αs τs =>
       (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
-  | .cons _ _ αs τs υs =>
-      (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) ∧
-      (∀ υ ∈ υs, BCValueAllFrozenDeep Γ υ)
+  | .cons _ _ _ υs => ∀ υ ∈ υs, BCValueAllFrozenDeep Γ υ
   | .bot _ => True
 
 mutual
-/-- Every lifetime anywhere in an LLBCα value is concrete and frozen. The BC
-    type carried by a bottom is a layout-only witness, so its lifetimes are
-    ignored: `EndValue-Bottom-None` and `EndValue-Bottom-Some` may replace that
-    annotation by any compatible type. -/
+/-- Every inspected lifetime in an LLBCα value is concrete and frozen.
+    Bottom and unfolded constructor layout annotations are ignored: lifetime
+    ending may replace these annotations by compatible types. -/
 @[typst "pvaluefrozen" [true, true]]
 def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
@@ -85,10 +81,11 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
   | .deadShrBorrow α τ (some v) =>
       BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ ∧ v.Frozen Γ
   | .box v => v.Frozen Γ
-  | .adt _ _ _ αs τs vs =>
-      (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧
-      (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) ∧
-      Values.Frozen Γ vs
+  | .adt _ _ cons αs? τs vs =>
+      Values.Frozen Γ vs ∧
+      (cons = false → ∃ αs, αs? = some αs ∧
+        (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧
+        ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
   | .bot none _ => True
   | .bot (some v) _ => v.Frozen Γ
 

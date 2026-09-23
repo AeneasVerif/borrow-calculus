@@ -17,6 +17,8 @@ simulation lemmas, so — per
 
 namespace BorrowCheck.BC
 
+/-- Every semantically inspected lifetime is frozen; constructor layout
+    arguments are not inspected. -/
 def Value.AllFrozen (Γ : LftCtx) : Value → Prop
   | .lit _ => True
   | .var _ => True
@@ -29,9 +31,7 @@ def Value.AllFrozen (Γ : LftCtx) : Value → Prop
   | .box τ => τ.AllFrozen Γ
   | .adt _ αs τs =>
       (∀ α ∈ αs, LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, τ.AllFrozen Γ)
-  | .cons _ _ αs τs υs =>
-      (∀ α ∈ αs, LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, τ.AllFrozen Γ) ∧
-        (∀ υ ∈ υs, υ.AllFrozen Γ)
+  | .cons _ _ _ υs => ∀ υ ∈ υs, υ.AllFrozen Γ
   | .bot _ => True
 
 end BorrowCheck.BC

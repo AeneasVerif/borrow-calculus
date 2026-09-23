@@ -186,7 +186,7 @@ theorem Forgettable.overwritable_of_wellFormed
               .fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)
             have hlt := List.sizeOf_lt_of_mem (List.getElem_mem hi)
             exact ih (by simp only [Value.adt.sizeOf_spec] at hsize; omega)
-              (Values.WellFormed.get hwf.2.1 i hi) (Values.AllValidLifetimes.get hal.2.2 i hi)
+              (Values.WellFormed.get hwf.2.1 i hi) (hal.read hread)
               (hc.read_without_cycle hread (by simp)) (hr.append hread) (hfields i hi)
         | bot hv =>
             rename_i ov τ

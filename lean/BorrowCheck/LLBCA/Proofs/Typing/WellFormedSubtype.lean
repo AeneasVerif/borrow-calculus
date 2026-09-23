@@ -353,36 +353,51 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
     simpa only [List.get_eq_getElem, hlast] using hlastWf
   case adt =>
     intro Α Λ v v' T n cons cons' αs αs' τs τs' vs vs'
-      hv hv' hbcsub hlen hfieldsub hfieldTypes ih hwf
+      hv hv' hshape hshape' hlenττ' hcompatτ hbcsub hlen hfieldsub hfieldTypes ih hwf
     subst v
     subst v'
-    obtain ⟨⟨T_d, hd, hlenα, hlenτ, hnlt, hctor⟩, hvsWf, hwfBCadt⟩ := hwf
-    -- the target arity is recovered from `hbcsub`: transitivity is a derived
-    -- theorem, not a constructor, so only `Subtype-Refl` and `Subtype-Adt` can
-    -- conclude an ADT-to-ADT step and both preserve the argument lengths
-    obtain ⟨_, hlenαα', hlenτττ'⟩ := BC.Subtype.adt_arity hbcsub
-    -- the type arguments also have the same shapes, since subtyping implies
-    -- compatibility
-    have hwfAdt' : BC.Value.WellFormed D Δ.toBC (BC.Value.adt T αs' τs') :=
-      (BC.Subtype.wellFormed_compat hD hbcsub).1.mp hwfBCadt
+    obtain ⟨⟨T_d, hd, _, hlenα, hlenτ, hnlt, hctor⟩, hvsWf, hargs⟩ := hwf
+    have hlenα' : ∀ lfts, αs' = some lfts → lfts.length = T_d.lifetimes.length := by
+      intro lfts he
+      have hc : cons' = false := by
+        cases cons' with
+        | false => rfl
+        | true => simp [he] at hshape'
+      obtain ⟨Td, lfts', he', hd', hl, _⟩ := hfieldTypes hc
+      obtain rfl := hd.unique hd'
+      have hh : lfts = lfts' := Option.some.inj (he.symm.trans he')
+      simpa only [hh] using hl
+    have hargs' : ∀ τ ∈ τs', BC.Value.WellFormed D Δ.toBC τ := by
+      intro τ hτ
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hτ
+      exact (BC.Compat.wellFormed_iff hD (hcompatτ j (by omega))).mp
+        (hargs _ (List.getElem_mem (by omega)))
+    have hwfAdt' : BC.Value.WellFormed D Δ.toBC
+        (.adt T (αs'.getD (List.replicate T_d.lifetimes.length none)) τs') := by
+      refine BC.Value.WellFormed.adt_iff.mpr
+        ⟨⟨T_d, hd, ?_, hlenτ.symm.trans hlenττ'⟩, hargs'⟩
+      cases αs' with
+      | none => simp
+      | some lfts => exact (hlenα' lfts rfl).symm
     have hshapes : τs.map BC.Value.shape = τs'.map BC.Value.shape := by
-      have hc := (hbcsub.toCompat hD hwfBCadt).toShape
-      simp only [BC.Value.shape, BC.Shape.adt.injEq] at hc
-      exact hc.2
+      apply List.ext_getElem
+      · simpa only [List.length_map] using hlenττ'
+      · intro j hj hj'
+        simpa only [List.getElem_map] using (hcompatτ j (by simpa using hj)).toShape
     have hvs'Wf : Values.WellFormed D Δ Γ' Α vs' true :=
       Values.WellFormed.of_get (fun k hk =>
         ih k (by omega) (Values.WellFormed.get hvsWf k (by omega)))
     simp only [Value.WellFormed]
-    refine ⟨⟨T_d, hd, hlenαα'.symm.trans hlenα,
-      hlenτττ'.symm.trans hlenτ, ?_⟩,
-      hvs'Wf, hwfAdt'⟩
+    refine ⟨⟨T_d, hd, hshape', hlenα',
+      hlenττ'.symm.trans hlenτ, ?_⟩,
+      hvs'Wf, hargs'⟩
     refine ⟨hnlt, fun τf' hτf' => ?_⟩
     -- the declared field types at the source arguments have the same shapes
     -- as those at the target arguments
-    set τf := T_d.fieldTypes n αs τs with hτfDef
+    set τf := T_d.fieldTypes n (αs.getD (List.replicate T_d.lifetimes.length none)) τs with hτfDef
     have hshapesf :=
       BC.TypeDecl.fieldTypes_shape (T_d := T_d) (n := n)
-        (αs := αs) hshapes hτf'
+        (αs := αs.getD (List.replicate T_d.lifetimes.length none)) hshapes hτf'
     obtain ⟨hlenvs, hcompat, _⟩ := hctor τf hτfDef.symm
     have hlenf : τf.length = τf'.length :=
       BC.Values.shape_map_length hshapesf
@@ -405,8 +420,10 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
           (CompatType.wellFormed_target hD hwfSource hcompatSource)
           (hwfτf' k hk')
           (BC.Values.shape_map_getElem hshapesf k hkf hk'))
-    · obtain ⟨T_d', hd', _, hhas⟩ := hfieldTypes hconsFalse
+    · obtain ⟨T_d', lfts, he, hd', _, _, hhas⟩ := hfieldTypes hconsFalse
       obtain rfl := hd.unique hd'
+      subst αs'
+      simp only [Option.getD_some] at hτf'
       exact BC.Subtype.mono hΓΓ' (hhas τf' hτf' k hk hk')
   case lit => intros; trivial
   case var => intros; trivial

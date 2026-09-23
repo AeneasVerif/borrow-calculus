@@ -65,13 +65,12 @@ private theorem subst_layout_noVar (Δ : TyVarCtx) (τ : BC.Value) :
       have hm := map_subst_eq_self Δ (fun τ ht => ih τ ht (h τ ht))
       simp only [BC.Value.subst, hm]
       simp [TyVarCtx.layoutSubst]
-  | cons T n αs τs vs iht ihv =>
+  | cons T n τs vs iht ihv =>
       intro h
       simp only [BC.Value.hasNoVariable] at h
       have ht := map_subst_eq_self Δ (fun τ hm => iht τ hm (h.1 τ hm))
       have hv := map_subst_eq_self Δ (fun τ hm => ihv τ hm (h.2 τ hm))
       simp only [BC.Value.subst, ht, hv]
-      simp [TyVarCtx.layoutSubst]
   | bot τ ih =>
       intro h
       simp only [BC.Value.hasNoVariable] at h
@@ -272,21 +271,28 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨τs', ws, rfl, hAnn, he⟩ := he
       have hwBC := hw.toBC
       simp only [Value.WellFormed] at hw
-      obtain ⟨⟨T_d, hd, hα, hτ, hvalid, hfields⟩, hvs, hfoldWF⟩ := hw
+      obtain ⟨⟨T_d, hd, hshape, hα, hτ, hvalid, hfields⟩, hvs, hwargs⟩ := hw
+      have hfoldWF : BC.Value.WellFormed D Δ.toBC
+          (.adt T (List.replicate T_d.lifetimes.length none) τs) :=
+        BC.Value.WellFormed.adt_iff.mpr
+          ⟨⟨T_d, hd, by simp, hτ.symm⟩, hwargs⟩
       have hfold : BC.Compat D (Value.adt T n cons αs τs vs).toBC
-          (.adt T αs τs) := by
+          (.adt T (List.replicate T_d.lifetimes.length none) τs) := by
         apply BC.Compat.ofShape hwBC hfoldWF
         cases cons with
-        | false => simp [Value.toBC, BC.Value.shape]
+        | false =>
+            cases αs with
+            | none => simp [Value.toBC, BC.Value.shape]
+            | some lfts => simp [Value.toBC, BC.Value.shape]
         | true => simp [Value.toBC, BC.Value.shape]
       have hfold' := Call.compat_subst (σ := Δ.layoutSubst) hD hwBC.arityOk hfold
       have hheader : BC.Compat D
           (.adt T (List.replicate T_d.lifetimes.length LLBC.erasedLifetime)
             τs')
-          ((BC.Value.adt T αs τs).subst Δ.layoutSubst) := by
+          ((BC.Value.adt T (List.replicate T_d.lifetimes.length none) τs).subst Δ.layoutSubst) := by
         simp only [BC.Value.subst]
         refine .adt rfl rfl ?_ ?_ ?_
-        · simpa only [List.length_replicate, List.length_map] using hα.symm
+        · simp only [List.length_replicate, List.length_map]
         · simpa only [List.length_map] using hAnn.length_eq.symm
         · intro j hj
           have hi : j < τs.length := by simpa only [hAnn.length_eq] using hj
@@ -498,18 +504,26 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [ToLLBC.cases_iff] at he
       obtain ⟨ts', ws, rfl, hAnn, he⟩ := he
       have hwBC := hw.toBC
-      obtain ⟨⟨Td, hd, hα, ht, hn, hfields⟩, hvs, hheader⟩ := hw
-      have hfold : BC.Compat D (Value.adt T tag cons αs ts vs).toBC (.adt T αs ts) := by
+      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hfields⟩, hvs, hwargs⟩ := hw
+      have hheader : BC.Value.WellFormed D Δ.toBC
+          (.adt T (List.replicate Td.lifetimes.length none) ts) :=
+        BC.Value.WellFormed.adt_iff.mpr
+          ⟨⟨Td, hd, by simp, ht.symm⟩, hwargs⟩
+      have hfold : BC.Compat D (Value.adt T tag cons αs ts vs).toBC
+          (.adt T (List.replicate Td.lifetimes.length none) ts) := by
         apply BC.Compat.ofShape hwBC hheader
         cases cons with
-        | false => simp [Value.toBC, BC.Value.shape]
+        | false =>
+            cases αs with
+            | none => simp [Value.toBC, BC.Value.shape]
+            | some lfts => simp [Value.toBC, BC.Value.shape]
         | true => simp [Value.toBC, BC.Value.shape]
       have hfold' := Call.compat_subst (σ := Δ.layoutSubst) hD hwBC.arityOk hfold
       have hhead : BC.Compat D (.adt T (List.replicate Td.lifetimes.length LLBC.erasedLifetime) ts')
-          ((BC.Value.adt T αs ts).subst Δ.layoutSubst) := by
+          ((BC.Value.adt T (List.replicate Td.lifetimes.length none) ts).subst Δ.layoutSubst) := by
         simp only [BC.Value.subst]
         refine .adt rfl rfl ?_ ?_ ?_
-        · simpa only [List.length_replicate, List.length_map] using hα.symm
+        · simp only [List.length_replicate, List.length_map]
         · simpa only [List.length_map] using hAnn.length_eq.symm
         · intro j hj
           have hj' : j < ts.length := by simpa only [hAnn.length_eq] using hj

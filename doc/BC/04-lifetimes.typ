@@ -119,8 +119,8 @@ $
 *Definition (all valid lifetimes):* $#jallvalid($Gamma$, $tau$)$ means that every lifetime
 occurring in the type $tau$ is _valid_ under $Gamma$ (be careful: it doesn't mean the lifetimes
 are _live_: the type may use $emptyset$).
-This predicate ignores the type carried by a $bot$, as this type is only used for layout
-information.
+This predicate ignores the type carried by a $bot$ and the type arguments of an
+unfolded constructor, as these annotations are only used for layout information.
 $
   #jallvalid($Gamma$, $tau_"lit"$) &::= top \
   #jallvalid($Gamma$, $a$) &::= top \
@@ -140,10 +140,8 @@ $
     &::= forall i. #plftvalid($Gamma$, $alpha^?_i$)
       and forall j. #jallvalid($Gamma$, $tau_j$) \
   #jallvalid($Gamma$,
-      $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$)
-    &::= forall i. #plftvalid($Gamma$, $alpha^?_i$)
-      and forall j. #jallvalid($Gamma$, $tau_j$)
-      and forall k. #jallvalid($Gamma$, $upsilon_k$) \
+      $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$)
+    &::= forall k. #jallvalid($Gamma$, $upsilon_k$) \
   #jallvalid($Gamma$, $#tbot($tau$)$) &::= top.
 $
 

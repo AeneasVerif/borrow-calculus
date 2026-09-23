@@ -109,16 +109,20 @@ theorem Value.AllValidLifetimes.write {Γ : LftCtx} {w w' nt : Value}
       exact Values.AllValidLifetimes.set hal hi
         (ih hal_i hnt)
 
-  | fieldAdt hv hlookup hP hout hinner ih =>
+  | @fieldAdt source new out vi vi' T n cons αs τs vs f P Q hv hlookup hP hout hinner ih =>
       subst hv
       subst hout
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
-      simp only [Value.AllValidLifetimes] at hal ⊢
-      obtain ⟨hα, hτ, hvs⟩ := hal
-      have hal_i := Values.AllValidLifetimes.get hvs _ hi
-      rw [hget] at hal_i
-      exact ⟨hα, hτ,
-        Values.AllValidLifetimes.set hvs hi (ih hal_i hnt)⟩
+      cases αs with
+      | none =>
+          have hal_i := Values.AllValidLifetimes.get hal _ hi
+          rw [hget] at hal_i
+          exact Values.AllValidLifetimes.set hal hi (ih hal_i hnt)
+      | some αs =>
+          obtain ⟨hα, hτ, hvs⟩ := hal
+          have hal_i := Values.AllValidLifetimes.get hvs _ hi
+          rw [hget] at hal_i
+          exact ⟨hα, hτ, Values.AllValidLifetimes.set hvs hi (ih hal_i hnt)⟩
 
 inductive MutRead : Value → PathElems → Value → Prop where
   | base : ∀ {v v' : Value} {P : PathElems},
@@ -148,7 +152,7 @@ inductive MutRead : Value → PathElems → Value → Prop where
       MutRead v_i Q v' → MutRead v P v'
 
   | fieldAdt : ∀ {v v_i v' : Value} {T : String} {n : Nat}
-      {cons : Bool} {αs : List (Option Lifetime)}
+      {cons : Bool} {αs : Option (List (Option Lifetime))}
       {τs : List BC.Value} {vs : List Value}
       {i : Nat} {P Q : PathElems},
       v = .adt T n cons αs τs vs → vs[i]? = some v_i →
@@ -230,7 +234,7 @@ theorem Value.WellFormed.mutRead {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
       exact ih (hget ▸ Values.WellFormed.get hwf.2.1 _ hi)
 
 private theorem adt_toBC_shape_set {T : String} {n : Nat}
-    {cons : Bool} {αs : List (Option Lifetime)}
+    {cons : Bool} {αs : Option (List (Option Lifetime))}
     {τs : List BC.Value} {vs : List Value} {i : Nat}
     {tgt : Value} :
     (Value.adt T n cons αs τs (vs.set i tgt)).toBC.shape
@@ -239,7 +243,10 @@ private theorem adt_toBC_shape_set {T : String} {n : Nat}
   -- field cannot change it
   cases cons with
   | true => simp only [Value.toBC, BC.Value.shape]
-  | false => simp only [Value.toBC, BC.Value.shape]
+  | false =>
+      cases αs with
+      | none => simp only [Value.toBC, BC.Value.shape]
+      | some αs => simp only [Value.toBC, BC.Value.shape]
 
 private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
     (hwrite : Write w P nt w')
@@ -522,7 +529,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
               (Value.adt T n? true αs τs υs).childAt
                 (.field f) = some υ_f := by
             simpa [Value.childAt] using hlookup
-          obtain ⟨⟨T_d, hd, hlenα, hlenτs, hmatch⟩, hwfυs, hwfa⟩ := hwf
+          obtain ⟨⟨T_d, hd, hshapeADT, hlenα, hlenτs, hmatch⟩, hwfυs, hwfa⟩ := hwf
           have hwf_f : υ_f.WellFormed D Δ Γ Α := by
             have h := Values.WellFormed.get hwfυs f hf
             rwa [hget] at h
@@ -531,7 +538,7 @@ theorem Value.WellFormed.write_pres {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSe
               (by simpa using hnoBot) (hpath.tail hchild)
           have hinnerShape :=
             Write.toBC_shape hinner hreadInner.toRead hshape
-          refine ⟨⟨T_d, hd, hlenα, hlenτs, ?_⟩,
+          refine ⟨⟨T_d, hd, hshapeADT, hlenα, hlenτs, ?_⟩,
             Values.WellFormed.set hwfυs hf hwf', hwfa⟩
           obtain ⟨hnlt, hrest⟩ := hmatch
           refine ⟨hnlt, fun τf hτf => ?_⟩
@@ -1361,15 +1368,63 @@ private theorem loanId_notDescendable {r : Value} {ℓ : LoanId}
     (∀ value τ, r ≠ .bot value τ) ∧
     (∀ α value, r ≠ .fakeMutLoan α value) ∧
     (∀ T n? cons αs τs vs, r ≠ .adt T n? cons αs τs vs) := by
-  cases r <;> simp_all [Value.loanId]
+  cases r with
+  | lit => simp_all [Value.loanId]
+  | var => simp_all [Value.loanId]
+  | tuple => simp_all [Value.loanId]
+  | mutLoan => simp_all [Value.loanId]
+  | mutBorrow => simp_all [Value.loanId]
+  | deadMutBorrow => simp_all [Value.loanId]
+  | cyclicMutLoan => simp_all [Value.loanId]
+  | cyclicMutBorrow => simp_all [Value.loanId]
+  | virtualMutLoan => simp_all [Value.loanId]
+  | fakeMutLoan => simp_all [Value.loanId]
+  | shrLoan => simp_all [Value.loanId]
+  | shrBorrow => simp_all [Value.loanId]
+  | deadShrBorrow => simp_all [Value.loanId]
+  | box => simp_all [Value.loanId]
+  | adt => simp_all [Value.loanId]
+  | bot => simp_all [Value.loanId]
 
 private theorem loanId_notBot {r : Value} {ℓ : LoanId}
     (h : r.loanId = some ℓ) : ∀ value τ, r ≠ .bot value τ := by
-  cases r <;> simp_all [Value.loanId]
+  cases r with
+  | lit => simp_all [Value.loanId]
+  | var => simp_all [Value.loanId]
+  | tuple => simp_all [Value.loanId]
+  | mutLoan => simp_all [Value.loanId]
+  | mutBorrow => simp_all [Value.loanId]
+  | deadMutBorrow => simp_all [Value.loanId]
+  | cyclicMutLoan => simp_all [Value.loanId]
+  | cyclicMutBorrow => simp_all [Value.loanId]
+  | virtualMutLoan => simp_all [Value.loanId]
+  | fakeMutLoan => simp_all [Value.loanId]
+  | shrLoan => simp_all [Value.loanId]
+  | shrBorrow => simp_all [Value.loanId]
+  | deadShrBorrow => simp_all [Value.loanId]
+  | box => simp_all [Value.loanId]
+  | adt => simp_all [Value.loanId]
+  | bot => simp_all [Value.loanId]
 
 private theorem mutBorrowId_notBot {r : Value} {ℓ : LoanId}
     (h : r.mutBorrowId = some ℓ) : ∀ value τ, r ≠ .bot value τ := by
-  cases r <;> simp_all [Value.mutBorrowId]
+  cases r with
+  | lit => simp_all [Value.mutBorrowId]
+  | var => simp_all [Value.mutBorrowId]
+  | tuple => simp_all [Value.mutBorrowId]
+  | mutLoan => simp_all [Value.mutBorrowId]
+  | mutBorrow => simp_all [Value.mutBorrowId]
+  | deadMutBorrow => simp_all [Value.mutBorrowId]
+  | cyclicMutLoan => simp_all [Value.mutBorrowId]
+  | cyclicMutBorrow => simp_all [Value.mutBorrowId]
+  | virtualMutLoan => simp_all [Value.mutBorrowId]
+  | fakeMutLoan => simp_all [Value.mutBorrowId]
+  | shrLoan => simp_all [Value.mutBorrowId]
+  | shrBorrow => simp_all [Value.mutBorrowId]
+  | deadShrBorrow => simp_all [Value.mutBorrowId]
+  | box => simp_all [Value.mutBorrowId]
+  | adt => simp_all [Value.mutBorrowId]
+  | bot => simp_all [Value.mutBorrowId]
 
 /-- Pull a loan read in the relocated environment back to the source
     environment. -/

@@ -10,7 +10,7 @@ theorem PlaceEval.cml_step
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {P : Projs}
     {vis : Bool} {ℓ : LoanId} {α : Option Lifetime} {future : BC.Value}
     {suffix : List BC.Value} {T : String} {n : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {values : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
     (hp : PlaceEval Γ Ω pre (.cyclicMutLoan vis ℓ α future suffix) P .immut
       (.adt T n cons αs τs values) π) :
     ∃ π_b β promise current child,

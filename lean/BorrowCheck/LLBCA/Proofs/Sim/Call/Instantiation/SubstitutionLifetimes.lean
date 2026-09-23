@@ -64,12 +64,12 @@ theorem substLifetimes_fixed {ρ : Lifetime → Lifetime} :
       simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
       have ht := map_fixed (fun τ hτ => ih τ hτ (allLifetimes_support_of_mem h.2 hτ))
       simp only [BC.Value.substLifetimes, lifetime_args_fixed h.1, ht]
-  | cons T n αs τs υs ihτ ihυ =>
+  | cons T n τs υs ihτ ihυ =>
       intro h
       simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
-      have ht := map_fixed (fun τ hτ => ihτ τ hτ (allLifetimes_support_of_mem h.1.2 hτ))
+      have ht := map_fixed (fun τ hτ => ihτ τ hτ (allLifetimes_support_of_mem h.1 hτ))
       have hv := map_fixed (fun υ hυ => ihυ υ hυ (allLifetimes_support_of_mem h.2 hυ))
-      simp only [BC.Value.substLifetimes, lifetime_args_fixed h.1.1, ht, hv]
+      simp only [BC.Value.substLifetimes, ht, hv]
   | bot τ ih =>
       intro h
       simp only [BC.Value.allLifetimes] at h
@@ -106,10 +106,9 @@ theorem substLifetimes_subst_comm {σ : BC.Subst} {ρ ρ' : Lifetime → Lifetim
       simp only [BC.Value.subst, BC.Value.substLifetimes, hL, List.map_map,
         Option.map_map, Function.comp_def, hcomm]
       exact congrArg (BC.Value.adt T _) (List.map_congr_left ih)
-  | cons T n αs τs υs ihτ ihυ =>
-      simp only [BC.Value.subst, BC.Value.substLifetimes, hL, List.map_map,
-        Option.map_map, Function.comp_def, hcomm]
-      exact congrArg₂ (BC.Value.cons T n _) (List.map_congr_left ihτ) (List.map_congr_left ihυ)
+  | cons T n τs υs ihτ ihυ =>
+      simp only [BC.Value.subst, BC.Value.substLifetimes, List.map_map]
+      exact congrArg₂ (BC.Value.cons T n) (List.map_congr_left ihτ) (List.map_congr_left ihυ)
   | bot τ ih => simp only [BC.Value.subst, BC.Value.substLifetimes, ih]
 
 end BorrowCheck.LLBCA.Call

@@ -528,7 +528,7 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
 
 private theorem Read.adt_root_or_field
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {vs : List Value} {r : Value} {Q : PathElems}
     (hread : Read (.adt T n? cons αs τs vs) Q r) :
     (Q = [] ∧ r = .adt T n? cons αs τs vs) ∨
@@ -553,7 +553,7 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (h : Value.EndTransform D Δ Γ Α Λ source target)
     (hlookup : vs[i]? = some source)
@@ -568,10 +568,13 @@ private theorem Value.EndTransform.adt_subtypeBack {Δ : TyVarCtx}
   /- `toBC`'s folded-ADT case discards the fields, so the two conversions are equal;
      only its constructor case has anything to compare. -/
   cases cons with
-  | false => exact .refl (by simp [Value.toBC])
+  | false =>
+      cases αs with
+      | none => exact .refl (by simp only [Value.toBC])
+      | some lfts => exact .refl (by simp only [Value.toBC])
   | true =>
       simp only [Value.toBC]
-      refine .cons rfl rfl (.refl rfl) (by simp) (fun k hk => ?_)
+      refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) (fun k hk => ?_)
       by_cases hki : k = i
       · subst k
         simpa [List.getElem_map, List.getElem_set, hi, hget] using
@@ -584,7 +587,7 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)
@@ -613,12 +616,12 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
     exact BC.Compat.trans (hback.toCompat hD htargetWf.toBC) hcompat
   cases hview with
   | var hv hτ hcontains => cases hv
-  | adt hsource hτv hd hcompat hm hfield hlen hcomponents =>
+  | adt hsource hτv hd hα hlenτ hcompat hm hfield hlen hcomponents =>
       injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
       /- `SharedSubtype-Adt` constrains the field values, so the replaced
          field has to be transported like the `SharedSubtype-Cons` case below. -/
-      refine .adt rfl hτv hd hcompat hm hfield (by simpa using hlen)
+      refine .adt rfl hτv hd hα hlenτ hcompat hm hfield (by simpa using hlen)
         (fun j hj hj' => ?_)
       have hjSource : j < vs.length := by simpa using hj
       by_cases hji : j = i
@@ -629,10 +632,10 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
           h.sharedView hΓΓ' hcomponent
       · simpa [List.getElem_set_ne (fun heq => hji heq.symm)] using
           hcomponents j (by simpa using hjSource) hj'
-  | cons hsource hτv hcompat hlen hcomponents =>
+  | cons hsource hτv hlenτ hcompat hlen hcomponents =>
       injection hsource with e1 e2 e3 e4 e5 e6
       subst e1; subst e2; subst e3; subst e4; subst e5; subst e6
-      refine .cons rfl hτv hcompat (by simpa using hlen) (fun j hj => ?_)
+      refine .cons rfl hτv hlenτ hcompat (by simpa using hlen) (fun j hj => ?_)
       have hjSource : j < vs.length := by simpa using hj
       by_cases hji : j = i
       · subst j
@@ -680,7 +683,7 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
     {source target : Value}
     {T : String} {n? : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {vs : List Value} {i : Nat}
     (hD : D.WellFormed)
     (h : Value.EndTransform D Δ Γ Α Λ source target)

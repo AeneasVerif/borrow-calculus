@@ -201,7 +201,7 @@ a conversion of program syntax by `toLLBC`.
         quad #ov($v$).#kw("length") = #ov($w$).#kw("length")$,
       $forall j. quad #jcompat($cal(D)$, $#inst($tau_j$)$, $tau'_j$)
         quad forall k. quad #toLLBC($v_k$, $w_k$)$,
-      $#toLLBC($#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)$,
+      $#toLLBC($#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$,
         $#ov($tau$)$, $#ov($v$)$)$,
         $#vadt($Tau$, $n$, $#ov($tau'$)$, $#ov($w$)$)$)$,
     ) $,

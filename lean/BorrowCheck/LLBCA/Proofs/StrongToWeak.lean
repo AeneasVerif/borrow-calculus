@@ -62,8 +62,9 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       | some v => exact ⟨h.2.1, h.2.2.2.1.weak hD, h.2.2.2.2⟩
   | box v => exact Value.WellFormed.weak (v := v) h hD
   | adt T n cons αs ts vs =>
-      obtain ⟨⟨Td, hd, hα, ht, hn, hf⟩, hvs, hh⟩ := h
-      refine ⟨⟨Td, hd, hα, ht, hn, ?_⟩, hvs.weak hD, hh⟩
+      obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hh⟩ := h
+      refine ⟨⟨Td, hd, hshape, hα, ht, hn, ?_⟩, hvs.weak hD, hh⟩
+      dsimp only
       intro fields he
       have hfields := hf fields he
       exact ⟨hfields.1, hfields.2.1⟩

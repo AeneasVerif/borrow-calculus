@@ -115,11 +115,12 @@ theorem Write.initial_wellFormed
       obtain ⟨hi, heq⟩ := List.getElem?_eq_some_iff.mp hget
       have hr := hread.after_child (by simpa [Value.childAt] using hget)
       have hrel := InitialViews.of_write hr hsub hw
-      obtain ⟨⟨T_d, hT, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
+      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
       have hchild := Values.WellFormed.get hvals i hi
       rw [heq] at hchild
-      refine ⟨⟨T_d, hT, hαs, hτs, hbound, ?_⟩,
+      refine ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, ?_⟩,
         Values.WellFormed.set hvals hi (ih hr hchild rfl), hhead⟩
+      dsimp only
       intro τf hf
       obtain ⟨hlen, hcomp, htyped⟩ := hfields τf hf
       refine ⟨by simpa using hlen, ?_, ?_⟩

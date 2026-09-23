@@ -138,9 +138,10 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro i hi
     exact (ih i hi).narrowLoans (saturated_component_subset (tuple_source_cover hi))
   case adt =>
-    intro Α Λ v w T n cons cons' αs αs' ts ts' vs ws hv hw hh hlen hs hf ih
+    intro Α Λ v w T n cons cons' αs αs' ts ts' vs ws
+      hv hw hshape hshape' hlents hargs hh hlen hs hf ih
     subst v; subst w
-    apply Subtype.adt rfl rfl hh hlen
+    apply Subtype.adt rfl rfl hshape hshape' hlents hargs hh hlen
     · intro i hi
       apply (ih i hi).narrowLoans
       simpa only [Value.loanSet, Value.loans] using

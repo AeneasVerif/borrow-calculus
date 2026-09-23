@@ -224,14 +224,16 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
         cases cons with
         | false =>
             /- A folded ADT's image ignores its fields. -/
-            simpa [Value.endHardShrBorrows, Value.toBC] using hend
+            cases αs with
+            | none => simpa [Value.endHardShrBorrows, Value.toBC] using hend
+            | some lfts => simpa [Value.endHardShrBorrows, Value.toBC] using hend
         | true =>
             cases hend with
             | cons hsource htarget hlenτ hcomponentsτ hlenυ
                 hcomponentsυ =>
                 rename_i targetTypes targetFields
                 simp only [Value.toBC] at hsource
-                injection hsource with _ _ hβs hτs' hvs
+                injection hsource with _ _ hτs' hvs
                 subst_vars
                 rw [Value.endHardShrBorrows,
                   Values.endHardShrBorrows_eq_map]
@@ -244,8 +246,8 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                   hcomponentsυ k (by simpa using hkSource)
                 simp only [List.getElem_map] at hcomponent ⊢
                 exact ih (sizeOf vs[k]) (hsmaller k hkSource)
-                  (Values.AllValidLifetimes.get hvalid.2.2 k
-                    hkSource)
+                  (hvalid.read (.fieldAdt rfl (List.getElem?_eq_getElem hkSource)
+                    rfl (.base rfl rfl)))
                   (Values.WellFormed.get hwf.2.1 k hkSource)
                   hcomponent rfl
             | _ => simp_all [Value.toBC]

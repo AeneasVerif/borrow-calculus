@@ -84,13 +84,18 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       BC.Compat D τ τ' → EqModCompOpt D w w' →
       v' = .deadShrBorrow α τ' w' → EqModComp D v v'
   | adt : ∀ {v v' : Value} {Τ : String} {n : Nat} {cons cons' : Bool}
-      {αs : List (Option Lifetime)} {τs τs' : List BC.Value}
+      {αs? αs'? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
       {υs υs' : List Value},
-      v = .adt Τ n cons αs τs υs →
+      v = .adt Τ n cons αs? τs υs →
+      (cons = true ↔ αs? = none) →
+      (cons' = true ↔ αs'? = none) →
+      (∀ βs? ∈ [αs?, αs'?], ∀ γs, βs? = some γs →
+        ∃ T_d, D.HasTypeDecl Τ T_d ∧ γs.length = T_d.lifetimes.length) →
+      (∀ αs αs', αs? = some αs → αs'? = some αs' → αs = αs') →
       (htypes : τs.length = τs'.length) →
       (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       EqModCompList D υs υs' →
-      v' = .adt Τ n cons' αs τs' υs' →
+      v' = .adt Τ n cons' αs'? τs' υs' →
       EqModComp D v v'
   | bot : ∀ {v v' : Value} {w w' : Option Value} {τ τ' : BC.Value},
       v = .bot w τ → BC.Compat D τ τ' → EqModCompOpt D w w' →

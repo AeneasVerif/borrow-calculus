@@ -32,9 +32,9 @@ theorem Write.cons_inv {source new out : Value} {e : PathElem} {Pi : PathElems}
         ∃ σ', out = .shrLoan α σ' ∧ Write σ Pi new σ'
     | .tuple vs, .field i =>
         ∃ σ σ', vs[i]? = some σ ∧ out = .tuple (vs.set i σ') ∧ Write σ Pi new σ'
-    | .cons T n αs τs vs, .field i =>
+    | .cons T n τs vs, .field i =>
         ∃ σ σ', vs[i]? = some σ ∧
-          out = .cons T n αs τs (vs.set i σ') ∧ Write σ Pi new σ'
+          out = .cons T n τs (vs.set i σ') ∧ Write σ Pi new σ'
     | _, _ => False := by
   cases h with
   | base hP hout => cases hP
@@ -125,7 +125,7 @@ theorem Write.same_path_shared
       have heq := Option.some.inj (hi.symm.trans hget)
       subst old
       have hs' := ih hw' hs
-      exact .cons rfl rfl (.refl rfl) (by simp)
+      exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
         (SharedSubtype.set_pair rfl (fun j hj => .refl rfl) hs')
 
 /-- At zero remaining program projections, a current write only restores
@@ -255,14 +255,15 @@ theorem WriteRelated.replace_tuple
 
 theorem WriteRelated.replace_cons
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {n i : Nat}
-    {αs βs : List (Option Lifetime)} {τs σs vs ws : List Value}
+    {τs σs vs ws : List Value}
     {e : Value} {Pi Pi' : PathElems}
-    (hh : SharedSubtype D Δ Γ (.adt T αs τs) (.adt T βs σs))
+    (hlenτ : τs.length = σs.length)
+    (hcompat : ∀ j (hj : j < τs.length), Compat D τs[j] σs[j])
     (hlen : vs.length = ws.length) (hi : i < vs.length)
     (hfields : ∀ j (hj : j < vs.length), SharedSubtype D Δ Γ vs[j] ws[j])
     (h : WriteRelated D Δ Γ e Pi (ws[i]'(by omega)) Pi') :
-    WriteRelated D Δ Γ (.cons T n αs τs (vs.set i e)) (.field i :: Pi)
-      (.cons T n βs σs ws) (.field i :: Pi') := by
+    WriteRelated D Δ Γ (.cons T n τs (vs.set i e)) (.field i :: Pi)
+      (.cons T n σs ws) (.field i :: Pi') := by
   intro new new' out out' hw hw' hs
   obtain ⟨old, inner, hget, rfl, hwInner⟩ := hw.cons_inv
   obtain ⟨old', inner', hget', rfl, hwInner'⟩ := hw'.cons_inv
@@ -273,7 +274,8 @@ theorem WriteRelated.replace_cons
   rw [← heq'] at hwInner'
   have hinner := h hwInner hwInner' hs
   simp only [List.set_set]
-  exact .cons rfl rfl hh (by simpa using hlen) (SharedSubtype.set_pair hlen hfields hinner)
+  exact .cons rfl rfl hlenτ hcompat (by simpa using hlen)
+    (SharedSubtype.set_pair hlen hfields hinner)
 
 end BorrowCheck.BC
 

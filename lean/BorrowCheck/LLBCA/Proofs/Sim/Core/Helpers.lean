@@ -67,13 +67,20 @@ private theorem Read.loanFree_ne_shrBorrow {v : Value} {projs : PathElems}
     stated for values carrying at least one loan. -/
 private theorem Value.loans_ne_nil_of_loanId {v : Value} {ℓ : LoanId}
     (h : v.loanId = some ℓ) : v.loans ≠ [] := by
-  cases v <;> simp_all [Value.loanId, Value.loans]
+  rcases Value.loanId_eq_some_iff.mp h with
+    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, w, rfl⟩
+  · simp [Value.loans]
+  · simp [Value.loans]
+  · simp [Value.loans]
 
 /-- A value that *is* a mutable borrow owns its loan identifier, so its loan
     list is nonempty. -/
 private theorem Value.loans_ne_nil_of_mutBorrowId {v : Value} {ℓ : LoanId}
     (h : v.mutBorrowId = some ℓ) : v.loans ≠ [] := by
-  cases v <;> simp_all [Value.mutBorrowId, Value.loans]
+  rcases Value.mutBorrowId_eq_some_iff.mp h with
+    ⟨α₀, α, τ_p, w, rfl⟩ | ⟨β, τ_p, τ_c, w, rfl⟩
+  · simp [Value.loans]
+  · simp [Value.loans]
 
 private theorem Path.disjoint_succ {i j : Nat} {pi pj : PathElems} :
     Path.Disjoint ⟨i + 1, pi⟩ ⟨j + 1, pj⟩ ↔

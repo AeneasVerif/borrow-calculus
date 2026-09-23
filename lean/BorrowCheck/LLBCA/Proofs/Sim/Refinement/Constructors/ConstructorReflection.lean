@@ -14,24 +14,28 @@ namespace BorrowCheck.LLBCA
 theorem Value.adt_constructor_image_shared
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {allow : Bool} {T : String} {n : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {values : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
     (hD : D.WellFormed)
     (hw : (Value.adt T n cons αs τs values).WellFormed D Δ Γ Α allow) :
     BC.SharedSubtype D Δ.toBC Γ
-      (.cons T n αs τs (values.map Value.toBC))
+      (.cons T n τs (values.map Value.toBC))
       (Value.adt T n cons αs τs values).toBC := by
   cases cons with
   | true => simp only [Value.toBC]; exact .refl rfl
   | false =>
-      obtain ⟨⟨T_d, hT, hαs, hτs, hc, hfields⟩, hvalues, hhead⟩ := hw
-      obtain ⟨hlen, hcompat, htyped⟩ := hfields (T_d.fieldTypes n αs τs) rfl
-      simp only [Value.toBC]
-      refine .consAdt rfl rfl hT (.refl rfl) hc rfl (by simpa using hlen) ?_
-      intro i hi
-      have hiv : i < values.length := by simpa using hi
-      simpa only [List.getElem_map] using
-        BC.Subtype.toShared hD (htyped rfl i hiv (by omega))
-          (Values.WellFormed.get hvalues i hiv).toBC
+      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hc, hfields⟩, hvalues, hhead⟩ := hw
+      cases αs with
+      | none => cases hshape.mpr rfl
+      | some αs =>
+          obtain ⟨hlen, hcompat, htyped⟩ := hfields (T_d.fieldTypes n αs τs) rfl
+          simp only [Value.toBC]
+          refine .consAdt rfl rfl hT (hαs _ rfl) rfl
+            (fun j hj => .refl rfl) hc rfl (by simpa using hlen) ?_
+          intro i hi
+          have hiv : i < values.length := by simpa using hi
+          simpa only [List.getElem_map] using
+            BC.Subtype.toShared hD (htyped rfl i hiv (by omega))
+              (Values.WellFormed.get hvalues i hiv).toBC
 
 private theorem latestFuture_replicate (τ : BC.Value) (n : Nat) :
     latestFuture τ (List.replicate n τ) = τ := by
@@ -125,49 +129,34 @@ theorem Value.cyclicSnapshot_constructor_reflection
       exact hparent η
         (Value.cyclicSnapshot_constructor_reflection hD hcw (hv.read hread) hl
           (hb.subread hread) hci hc hcf)
-    have reflect_cons {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    have reflect_cons {T : String} {n : Nat}
         {τs olds news : List BC.Value}
-        (hη : η = .cons T n αs τs news)
+        (hη : η = .cons T n τs news)
         (ho : τ₀.ObservationHead)
         (hlold : BC.Values.AllValidLifetimes Γ olds)
         (hlen : olds.length = news.length)
         (hfields : ∀ i (hi : i < news.length) (hi' : i < olds.length),
           BC.ConstructorRefines D olds[i] news[i])
-        (hbound : ∀ {αv : List (Option Lifetime)} {τv : List BC.Value}
+        (hbound : ∀ {αv : Option (List (Option Lifetime))} {τv : List BC.Value}
           {values : List Value} {cons : Bool},
           v = .adt T n cons αv τv values →
-          BC.SharedSubtype D Δ.toBC Γ (.cons T n αv τv (values.map Value.toBC))
-            (.cons T n αs τs olds)) :
+          BC.SharedSubtype D Δ.toBC Γ (.cons T n τv (values.map Value.toBC))
+            (.cons T n τs olds)) :
         BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true).toBC η := by
       subst η
       cases hs with
-      | cons he ht hh hlenV hcomponents =>
+      | cons he ht hlenτ hh hlenV hcomponents =>
           subst v
           cases ht
           rename_i flag αv τv values
           have hci := Value.adt_constructor_image_shared hD hw
           have hciw := (hci.wellFormed_iff hD).mpr hw.toBC
           have hold := hbound rfl
-          have holdw := (hold.wellFormed_iff hD).mp hciw
-          have holdlive : (BC.Value.cons T n αs τs olds).AllValidLifetimes Γ := by
-            /- The header is unchanged by constructor refinement. The field
-               validity is supplied separately for the folded-ADT case. -/
-            cases τ₀ with
-            | cons U m βs υs fields =>
-                unfold BC.ConstructorRefines at hcf
-                obtain ⟨rfl, rfl, rfl, rfl, hlength, hrest⟩ := hcf
-                exact ⟨hl.1, hl.2.1, hlold⟩
-            | adt U βs υs =>
-                unfold BC.ConstructorRefines at hcf
-                obtain ⟨rfl, rfl, rfl, hrest⟩ := hcf
-                exact ⟨hl.1, hl.2, hlold⟩
-            | lit l | var x | tuple ts | box t | mutLoan α t | shrLoan α t
-            | mutBorrow α p t | shrBorrow α t | bot t =>
-                simp only [BC.ConstructorRefines, reduceCtorEq] at hcf
-          obtain ⟨hname, hindex, hhead, hlenOld, holdfields⟩ :=
-            hold.structural_components holdlive
+          have holdlive : (BC.Value.cons T n τs olds).AllValidLifetimes Γ := hlold
+          obtain ⟨hname, hindex, hlenArgs, hhead, hlenOld, holdfields⟩ :=
+            hold.structural_components hD hciw holdlive
           simp only [Value.cyclicSnapshot, Bool.or_true, Value.toBC]
-          refine .cons rfl rfl hhead (by simp [Values.cyclicSnapshot_length, hlenV]) ?_
+          refine .cons rfl rfl hlenArgs hhead (by simp [Values.cyclicSnapshot_length, hlenV]) ?_
           intro i hi
           have hiValue : i < values.length := by simpa only
             [List.length_map, Values.cyclicSnapshot_length] using hi
@@ -214,7 +203,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
           have hread : Read (.box child) [.deref] child :=
             .derefBox rfl rfl (.base rfl rfl)
           simp only [Value.toBC] at himage
-          have hchild := himage.structural_components hl
+          have hbcwf := hw.toBC
+          simp only [Value.toBC] at hbcwf
+          have hchild := himage.structural_components hD hbcwf hl
           simp only [Value.cyclicSnapshot, Value.toBC]
           exact .box rfl rfl
             (Value.cyclicSnapshot_constructor_reflection (v := child) (τ₀ := old) (η := new)
@@ -247,7 +238,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
           have hread : Read (.mutBorrow ℓ α₀ current promiseValue child) [.deref] child :=
             .derefMutBorrow rfl rfl (.base rfl rfl)
           simp only [Value.toBC] at himage
-          obtain ⟨hcurrent, hpromise, hchild⟩ := himage.structural_components hl
+          have hbcwf := hw.toBC
+          simp only [Value.toBC] at hbcwf
+          obtain ⟨hcurrent, hpromise, hchild⟩ := himage.structural_components hD hbcwf hl
           simp only [Value.cyclicSnapshot, Value.toBC]
           exact .mutBorrow rfl rfl hcurrent hpromise
             (Value.cyclicSnapshot_constructor_reflection hD hw.2.2.1 hv.2.2.2
@@ -279,7 +272,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
           subst v
           cases ht
           simp only [Value.toBC] at himage
-          obtain ⟨hcurrent, hchild⟩ := himage.structural_components hl
+          have hbcwf := hw.toBC
+          simp only [Value.toBC] at hbcwf
+          obtain ⟨hcurrent, hchild⟩ := himage.structural_components hD hbcwf hl
           simp only [Value.cyclicSnapshot, Value.toBC]
           exact .shrBorrow rfl rfl hcurrent hc
       | deadMutBorrowSkip he hc | deadShrBorrowSkip he hc | virtualMutLoanSkip he hc
@@ -326,7 +321,9 @@ theorem Value.cyclicSnapshot_constructor_reflection
           cases ht
           rename_i values
           simp only [Value.toBC] at himage
-          obtain ⟨hlenOld, holdfields⟩ := himage.structural_components hl
+          have hbcwf := hw.toBC
+          simp only [Value.toBC] at hbcwf
+          obtain ⟨hlenOld, holdfields⟩ := himage.structural_components hD hbcwf hl
           simp only [Value.cyclicSnapshot, Value.toBC]
           refine .tuple rfl rfl (by simp [Values.cyclicSnapshot_length, hlenV]) ?_
           intro i hi
@@ -363,27 +360,27 @@ theorem Value.cyclicSnapshot_constructor_reflection
       | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
           simp_all only [reduceCtorEq]
     case h_7 =>
-      obtain ⟨rfl, rfl, rfl, rfl, hlen, hcf⟩ := hcf
-      rename_i olds T n αs τs news
-      apply reflect_cons rfl trivial hl.2.2 hlen hcf
+      obtain ⟨rfl, rfl, rfl, hlen, hcf⟩ := hcf
+      rename_i olds T n τs news
+      apply reflect_cons rfl trivial hl hlen hcf
       intro αv τv values flag he
       subst v
       have hci := Value.adt_constructor_image_shared hD hw
       have hciw := (hci.wellFormed_iff hD).mpr hw.toBC
       exact BC.SharedSubtype.trans hD hciw hci himage
     case h_8 =>
-      obtain ⟨rfl, rfl, rfl, T_d, hT, hn, hlen, hcf⟩ := hcf
-      rename_i T n αs τs news
+      obtain ⟨rfl, rfl, T_d, hT, hn, hlen, hcf⟩ := hcf
+      rename_i αs T n τs news
       have holdw := (himage.wellFormed_iff hD).mp hw.toBC
       obtain ⟨hbelow, htarget, hlift⟩ :=
-        (BC.SharedSubtype.refl rfl).constructor_common_refinement
+        (BC.SharedSubtype.refl rfl).constructor_common_refinement_of_subtype
           (Γ := Γ) (c := n) hD hT hn holdw
-      apply reflect_cons rfl trivial (hlift Γ hl).2.2 hlen hcf
+      apply reflect_cons rfl trivial (hlift Γ hl) hlen hcf
       intro αv τv values flag he
       subst v
       have hci := Value.adt_constructor_image_shared hD hw
       have hciw := (hci.wellFormed_iff hD).mpr hw.toBC
-      exact (BC.SharedSubtype.trans hD hciw hci himage).constructor_target hT
+      exact (BC.SharedSubtype.trans hD hciw hci himage).constructor_target hD hT hciw
     case h_9 => exact (heq hcf).elim
 termination_by (sizeOf η, sizeOf v)
 decreasing_by

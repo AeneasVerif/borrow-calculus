@@ -15,7 +15,7 @@ namespace BorrowCheck.LLBCA
 
 mutual
 /-- `Γ ⊢ valid(v)` — every inspected lifetime is empty or live in `Γ`.
-    Bottom layout annotations are ignored. -/
+    Bottom and unfolded constructor layout annotations are ignored. -/
 @[typst "jallvalid" [true, true]]
 def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
@@ -53,9 +53,10 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
       BC.LftLiveOpt Γ α ∧ τ.AllValidLifetimes Γ ∧
       Value.AllValidLifetimes Γ v
   | .box v => Value.AllValidLifetimes Γ v
-  | .adt _ _ _ αs τs vs =>
-      (∀ α ∈ αs, BC.LftLiveOpt Γ α) ∧ (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧
-      Values.AllValidLifetimes Γ vs
+  | .adt _ _ _ none _ vs => Values.AllValidLifetimes Γ vs
+  | .adt _ _ _ (some αs) τs vs =>
+      (∀ α ∈ αs, BC.LftLiveOpt Γ α) ∧
+      (∀ τ ∈ τs, τ.AllValidLifetimes Γ) ∧ Values.AllValidLifetimes Γ vs
   | .bot none _ => True
   | .bot (some v) _ => Value.AllValidLifetimes Γ v
 

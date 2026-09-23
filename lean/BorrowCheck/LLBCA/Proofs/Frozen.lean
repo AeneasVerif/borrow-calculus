@@ -139,7 +139,7 @@ theorem BC.Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
             cases α with
             | none => trivial
             | some α => exact hlive α (h.1 (some α) hα)
-        | cons T m αs τs υs =>
+        | cons T m τs υs =>
             have hvals : ∀ τs : List BC.Value,
                 BC.Values.AllValidLifetimes Γ τs → sizeOf τs < n →
                 BC.Values.AllValidLifetimes Γ' τs := by
@@ -150,12 +150,7 @@ theorem BC.Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
                   intro hall hsizeList
                   exact ⟨ih τ (by simp at hsizeList; omega) hall.1,
                     ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
-            refine ⟨fun α hα => ?_,
-              hvals τs h.2.1 (by simp at hsize ⊢; omega),
-              hvals υs h.2.2 (by simp at hsize ⊢; omega)⟩
-            cases α with
-            | none => trivial
-            | some α => exact hlive α (h.1 (some α) hα)
+            exact hvals υs h (by simp at hsize ⊢; omega)
   exact key (sizeOf τ + 1) τ (Nat.lt_succ_self _) h
 theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
@@ -316,9 +311,12 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
                   intro hall hsizeList
                   exact ⟨ih w (by simp at hsizeList; omega) hall.1,
                     ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
-            exact ⟨hlft αs h.1,
-              fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (h.2.1 τ hτ),
-              hvals vs h.2.2 (by simp at hsize ⊢; omega)⟩
+            cases αs with
+            | none => exact hvals vs h (by simp at hsize ⊢; omega)
+            | some αs =>
+                exact ⟨hlft αs h.1,
+                  fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (h.2.1 τ hτ),
+                  hvals vs h.2.2 (by simp at hsize ⊢; omega)⟩
   exact key (sizeOf v + 1) v (Nat.lt_succ_self _) h
 
 /-- **`frozen_lifetimes` is monotone in the frozen set.** -/

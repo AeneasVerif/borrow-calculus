@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Typing
 public import BorrowCheck.LLBCA.Proofs.WellFormed
+public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 
 @[expose] public section
 
@@ -46,7 +47,22 @@ private theorem BC.Values.AllValidLifetimes.of_get {Γ : LftCtx}
             (by simpa using Nat.succ_lt_succ hi) using 1
           simp only [List.getElem_cons_succ])⟩
 
-theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
+/- The conversion claim fails without the hereditary weak-WF premise below. -/
+private theorem toBC_allLive_counterexample :
+    Value.AllValidLifetimes BC.LftCtx.empty
+      (.adt "T" 0 false none [.mutLoan (some ⟨"a"⟩) (.tuple [])] []) ∧
+    ¬ BC.Value.AllValidLifetimes BC.LftCtx.empty
+      (Value.adt "T" 0 false none [.mutLoan (some ⟨"a"⟩) (.tuple [])] []).toBC := by
+  simp [Value.AllValidLifetimes, Values.AllValidLifetimes, Value.toBC,
+    BC.Value.AllValidLifetimes, BC.Values.AllValidLifetimes, BC.LftLiveOpt,
+    BC.LftLive, BC.LftCtx.empty]
+
+/-- Conversion preserves liveness for structurally well-formed values.
+    Weak WF supplies cons/list consistency throughout recursive conversion,
+    excluding malformed nested ADTs as well as malformed roots. -/
+theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
+    (hwf : v.WeakWellFormed D Δ)
     (hal : Value.AllValidLifetimes Γ v) (h : v.toBC = τ_v) :
     τ_v.AllValidLifetimes Γ := by
   subst τ_v
@@ -62,7 +78,8 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
           have hi' : i < vs.length := by simpa only [List.length_map] using hi
           have hv := ih (sizeOf vs[i]) (by
             have hlt := Value.getElem_size_lt vs i hi'
-            omega) (Values.AllValidLifetimes.get hal i hi') rfl
+            omega) (Values.WeakWellFormed.mem hwf (List.getElem_mem hi'))
+            (Values.AllValidLifetimes.get hal i hi') rfl
           exact (List.getElem_map Value.toBC (h := hi)).symm ▸ hv
       | mutLoan vis ℓ α₀ α τ_f τs =>
           have hfuture := BC.Value.AllValidLifetimes.latestFuture hal.2.2.1 hal.2.2.2
@@ -74,7 +91,7 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
       | mutBorrow ℓ α₀ α τ_p inner =>
           have hv := ih (sizeOf inner) (by
             simp only [Value.mutBorrow.sizeOf_spec] at hsize
-            omega) hal.2.2.2 rfl
+            omega) hwf.2.1 hal.2.2.2 rfl
           simp only [Value.toBC]
           exact ⟨hal.2.1, hal.2.2.1, hv⟩
       | deadMutBorrow α τ_p τ_c inner =>
@@ -97,15 +114,15 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
           exact ⟨hal.2.1,
             BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2⟩
       | fakeMutLoan α inner =>
-          have hv := ih (sizeOf inner) (by
+          have hv := ih (v := inner) (sizeOf inner) (by
             simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
-            omega) hal.2 rfl
+            omega) hwf hal.2 rfl
           simp only [Value.toBC]
           exact ⟨hal.1, hv⟩
       | shrLoan vis ℓ α inner =>
-          have hv := ih (sizeOf inner) (by
+          have hv := ih (v := inner) (sizeOf inner) (by
             simp only [Value.shrLoan.sizeOf_spec] at hsize
-            omega) hal.2 rfl
+            omega) hwf hal.2 rfl
           cases vis with
           | false => simpa only [Value.toBC] using hv
           | true =>
@@ -123,23 +140,32 @@ theorem toBC_allLive {Γ : LftCtx} {v : Value} {τ_v : BC.Value}
           simp only [Value.toBC, BC.Value.AllValidLifetimes]
           exact ih (sizeOf inner) (by
             simp only [Value.box.sizeOf_spec] at hsize
-            omega) hal rfl
+            omega) hwf hal rfl
       | adt T index cons αs τs vs =>
-          have htypes := BC.Values.AllValidLifetimes.of_get
-            (fun i hi => hal.2.1 _ (List.getElem_mem hi))
           cases cons with
           | false =>
-              simp only [Value.toBC]
-              exact ⟨hal.1, htypes⟩
+              cases αs with
+              | none =>
+                  obtain ⟨T_d, hd, hshape, _⟩ := hwf.1
+                  simp at hshape
+              | some αs =>
+                  simp only [Value.toBC]
+                  exact ⟨hal.1, BC.Values.AllValidLifetimes.of_get
+                    (fun i hi => hal.2.1 _ (List.getElem_mem hi))⟩
           | true =>
+              have hvs : Values.AllValidLifetimes Γ vs := by
+                cases αs with
+                | none => exact hal
+                | some αs => exact hal.2.2
               simp only [Value.toBC, BC.Value.AllValidLifetimes]
-              refine ⟨hal.1, htypes, BC.Values.AllValidLifetimes.of_get ?_⟩
+              apply BC.Values.AllValidLifetimes.of_get
               intro i hi
               have hi' : i < vs.length := by simpa only [List.length_map] using hi
               have hv := ih (sizeOf vs[i]) (by
                 have hlt := Values.getElem_sizeOf_lt vs i hi'
                 simp only [Value.adt.sizeOf_spec] at hsize
-                omega) (Values.AllValidLifetimes.get hal.2.2 i hi') rfl
+                omega) (Values.WeakWellFormed.mem hwf.2.1 (List.getElem_mem hi'))
+                (Values.AllValidLifetimes.get hvs i hi') rfl
               exact (List.getElem_map Value.toBC (h := hi)).symm ▸ hv
       | bot inner τ => simp only [Value.toBC, BC.Value.AllValidLifetimes]
 

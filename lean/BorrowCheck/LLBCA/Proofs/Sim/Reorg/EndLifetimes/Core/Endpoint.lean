@@ -208,12 +208,12 @@ theorem BC.Value.EndLifetimes.write_left_llbca
         subst hcons
         simp only [Value.toBC] at hend ⊢
         cases hend with
-        | cons hsource htarget hlenτ hendsτ hlenυ hends =>
+        | cons hsource htarget hlenτ hcompatτ hlenυ hends =>
             injection hsource
             subst_vars
             obtain ⟨hi, hget⟩ :=
               List.getElem?_eq_some_iff.mp hlookup
-            exact .cons rfl rfl hlenτ hendsτ
+            exact .cons rfl rfl hlenτ hcompatτ
               (by simpa only [List.length_map, List.length_set] using hlenυ)
               (fun j hj => by
                 by_cases hji : j = index
@@ -232,7 +232,10 @@ theorem BC.Value.EndLifetimes.write_left_llbca
                     hendj)
         | _ => simp only [reduceCtorEq] at *
       cases consFlag with
-      | false => simpa only [Value.toBC] using hend
+      | false =>
+          cases αs with
+          | none => simpa only [Value.toBC] using hend
+          | some lfts => simpa only [Value.toBC] using hend
       | true => exact hunfolded rfl
 
 private theorem bindingsToBC_endLifetimes_set_left

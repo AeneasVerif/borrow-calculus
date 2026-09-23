@@ -45,7 +45,7 @@ theorem PlaceEval.shared_link_suffix
     {pre π : Path} {ℓ : LoanId} {P Q : Projs} {α₀ : Lifetime}
     {initial current : BC.Value} {α : Option Lifetime}
     {T : String} {c : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {values : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
     (hwf : Env.WellFormed D Δ Γ Ω allow)
     (hr : EnvRead Ω pre (.shrBorrow ℓ P α₀ initial α current))
     (hp : PlaceEval Γ Ω pre (.shrBorrow ℓ P α₀ initial α current)

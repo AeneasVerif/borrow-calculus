@@ -114,7 +114,7 @@ theorem Value.StructMoveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro v hv
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hv
     exact ih _ hv (hm _ hv) (Values.WellFormed.get hwf.2.1 i hi)
-      (Values.AllValidLifetimes.get hal.2.2 i hi)
+      (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
       (hc.read_without_cycle
         (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
   case nil => simp
@@ -158,7 +158,7 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro w hw
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
       exact ih _ hw (Values.WellFormed.get hwf.2.1 i hi)
-        (Values.AllValidLifetimes.get hal.2.2 i hi)
+        (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
         (hc.read_without_cycle
           (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
   | @deadMutBorrow Ω v α τ_p τ_c ov hv hm ih =>
@@ -239,14 +239,14 @@ theorem EvalOp.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (Values.AllValidLifetimes.get hal i hi)
         (hc.read_without_cycle
           (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
-  | cons hop hv hdecl hn hlfts htys hlive hvalid hwfArgs henvs hfirst hlast
+  | cons hop hv hdecl hn hlfts htys hlive hwfArgs henvs hfirst hlast
       hvalues hsteps hfields hlenf hcompat ih =>
       subst hv
       apply Values.zeroLoans_eq_nil_iff.mpr
       intro w hw
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
       exact ih i (by omega) (Values.WellFormed.get hwf.2.1 i hi)
-        (Values.AllValidLifetimes.get hal.2.2 i hi)
+        (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
         (hc.read_without_cycle
           (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)) (by simp))
 

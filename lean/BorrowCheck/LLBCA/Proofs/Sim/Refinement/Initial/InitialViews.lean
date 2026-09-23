@@ -322,11 +322,14 @@ private theorem shrLoan_toBC_congr {vis : Bool} {ℓ : LoanId}
   | true => simp only [Value.toBC, h]
 
 private theorem adt_toBC_congr {T : String} {n : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs ws : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs ws : List Value}
     (h : ws.map Value.toBC = vs.map Value.toBC) :
     (Value.adt T n cons αs τs ws).toBC = (Value.adt T n cons αs τs vs).toBC := by
   cases cons with
-  | false => simp only [Value.toBC]
+  | false =>
+      cases αs with
+      | none => simp only [Value.toBC]
+      | some αs => simp only [Value.toBC]
   | true => simp only [Value.toBC, h]
 
 mutual
@@ -753,7 +756,7 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_12 =>
           rename_i heq
           cases heq
-  | adt hv hσ hT hc hm hf hlen hs ih =>
+  | adt hv hσ hT hlenα hlenτ hc hm hf hlen hs ih =>
       rw [hv] at hrel
       unfold InitialViews at hrel
       split at hrel
@@ -763,17 +766,17 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           rcases hrel with ⟨hh, hr⟩
           cases hh
           have hlen' := hr.forall₂.length_eq
-          refine .adt rfl hσ hT hc hm hf (hlen'.symm.trans hlen) ?_
+          refine .adt rfl hσ hT hlenα hlenτ hc hm hf (hlen'.symm.trans hlen) ?_
           intro i hi hi'
           have hri := hr.forall₂.get (by omega) hi
           exact ih i (by omega) hi' hri (Values.WellFormed.get hw.2.1 i hi)
       case h_14 =>
           cases hrel
-          exact .adt rfl hσ hT hc hm hf hlen hs
+          exact .adt rfl hσ hT hlenα hlenτ hc hm hf hlen hs
       case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_13 =>
           rename_i heq
           cases heq
-  | cons hv hσ hc hlen hs ih =>
+  | cons hv hσ hlenτ hc hlen hs ih =>
       rw [hv] at hrel
       unfold InitialViews at hrel
       split at hrel
@@ -783,13 +786,13 @@ theorem InitialViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
           rcases hrel with ⟨hh, hr⟩
           cases hh
           have hlen' := hr.forall₂.length_eq
-          refine .cons rfl hσ hc (hlen'.symm.trans hlen) ?_
+          refine .cons rfl hσ hlenτ hc (hlen'.symm.trans hlen) ?_
           intro i hi
           have hri := hr.forall₂.get (by omega) hi
           exact ih i (by omega) hri (Values.WellFormed.get hw.2.1 i hi)
       case h_14 =>
           cases hrel
-          exact .cons rfl hσ hc hlen hs
+          exact .cons rfl hσ hlenτ hc hlen hs
       case h_1 | h_2 | h_3 | h_4 | h_5 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11 | h_13 =>
           rename_i heq
           cases heq

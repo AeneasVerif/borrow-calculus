@@ -153,19 +153,16 @@ theorem subst_eq_substDecl_of_support {σ : BC.Subst} {T_d : BC.TypeDecl}
           (support_list (fun β hb => hl β (Finset.mem_union_right _ hb)) hv)
           (support_list ht hv)
       simp only [BC.Value.subst, BC.Value.substDecl, hβ, hv]
-  | cons T n βs vs ws ihv ihw =>
+  | cons T n vs ws ihv ihw =>
       intro hl ht
       simp only [BC.Value.allLifetimes] at hl
       simp only [BC.Value.typeVars] at ht
-      have hβ := options_subst_eq (σ := σ) (βs := βs)
-        (fun β hb => hl β (Finset.mem_union_left _ (Finset.mem_union_left _ hb)))
       have hv : vs.map (BC.Value.subst σ) =
           vs.map (BC.Value.substDecl T_d αs τs) := by
         apply List.map_congr_left
         intro v hv
         exact ihv v hv
-          (support_list (fun β hb =>
-            hl β (Finset.mem_union_left _ (Finset.mem_union_right _ hb))) hv)
+          (support_list (fun β hb => hl β (Finset.mem_union_left _ hb)) hv)
           (support_list (fun a ha => ht a (Finset.mem_union_left _ ha)) hv)
       have hw : ws.map (BC.Value.subst σ) =
           ws.map (BC.Value.substDecl T_d αs τs) := by
@@ -174,7 +171,7 @@ theorem subst_eq_substDecl_of_support {σ : BC.Subst} {T_d : BC.TypeDecl}
         exact ihw w hw
           (support_list (fun β hb => hl β (Finset.mem_union_right _ hb)) hw)
           (support_list (fun a ha => ht a (Finset.mem_union_right _ ha)) hw)
-      simp only [BC.Value.subst, BC.Value.substDecl, hβ, hv, hw]
+      simp only [BC.Value.subst, BC.Value.substDecl, hv, hw]
   | bot τ ih =>
       intro hl ht
       simp only [BC.Value.allLifetimes] at hl
@@ -304,28 +301,16 @@ theorem subst_allValid_of_support {Γ : BC.LftCtx} {σ : BC.Subst} (τ : BC.Valu
         exact ih τ hτ
           (support_list (fun β hb => hl β (Finset.mem_union_right _ hb)) hτ)
           (support_list ht hτ)
-  | cons T n αs τs υs iht ihv =>
+  | cons T n τs υs iht ihv =>
       intro hl ht
       simp only [BC.Value.allLifetimes] at hl
       simp only [BC.Value.typeVars] at ht
       simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
-      refine ⟨?_, allValid_map ?_, allValid_map ?_⟩
-      · intro α hα
-        obtain ⟨β, hβ, rfl⟩ := List.mem_map.mp hα
-        apply option_subst_live
-        intro γ hγ
-        exact hl γ (Finset.mem_union_left _ (Finset.mem_union_left _
-          (List.mem_toFinset.mpr
-            (List.mem_flatMap.mpr ⟨β, hβ, List.mem_toFinset.mp hγ⟩))))
-      · intro τ hτ
-        exact iht τ hτ
-          (support_list
-            (fun β hb => hl β (Finset.mem_union_left _ (Finset.mem_union_right _ hb))) hτ)
-          (support_list (fun a ha => ht a (Finset.mem_union_left _ ha)) hτ)
-      · intro υ hυ
-        exact ihv υ hυ
-          (support_list (fun β hb => hl β (Finset.mem_union_right _ hb)) hυ)
-          (support_list (fun a ha => ht a (Finset.mem_union_right _ ha)) hυ)
+      apply allValid_map
+      intro υ hυ
+      exact ihv υ hυ
+        (support_list (fun β hb => hl β (Finset.mem_union_right _ hb)) hυ)
+        (support_list (fun a ha => ht a (Finset.mem_union_right _ ha)) hυ)
 
 theorem signature_subst_allValid {D : BC.DeclCtx} {f_d : BC.FunDecl}
     {Γ : BC.LftCtx} {σ : BC.Subst} {αs : List Lifetime} {τs : List BC.Value}

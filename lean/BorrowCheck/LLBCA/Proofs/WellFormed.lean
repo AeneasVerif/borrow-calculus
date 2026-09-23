@@ -540,7 +540,7 @@ theorem Value.Frozen.read {Γ : LftCtx} {v r : Value} {P : PathElems}
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       subst hget
       exact ih
-        (Values.Frozen.get (by simpa only [Value.Frozen] using hfrozen.2.2) _ hi)
+        (Values.Frozen.get (by simpa only [Value.Frozen] using hfrozen.1) _ hi)
 
 /-- The environment-level descent index: the index `Value.alphaAt` reaches at
     `π.projs` inside the binding `π.pos` names, started from `∅` — the index at
@@ -628,12 +628,13 @@ theorem Value.AllValidLifetimes.read {Γ : LftCtx} {w r : Value}
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       subst hget
       exact ih (Values.AllValidLifetimes.get hal _ hi)
-  | fieldAdt he0 hlookup _ _ ih =>
+  | @fieldAdt v v' child T n cons αs? τs vs i projs tail he0 hlookup hprojs hread ih =>
       subst he0
-      simp only [Value.AllValidLifetimes] at hal
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       subst hget
-      exact ih (Values.AllValidLifetimes.get hal.2.2 _ hi)
+      cases αs? with
+      | none => exact ih (Values.AllValidLifetimes.get hal _ hi)
+      | some αs => exact ih (Values.AllValidLifetimes.get hal.2.2 _ hi)
 
 /-- Future-view sequences are preserved by lifetime-context weakening. -/
 theorem subtypeSequence.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
@@ -838,9 +839,11 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact .box hv (ih Α'' hΑ'')
   case adt =>
     intros
-    rename_i hv hd hlenα hlenτ hm hlenvs hclause _ ih Α'' hΑ''
-    exact .adt hv hd hlenα hlenτ hm hlenvs
-      (fun hc => (hclause hc).change_alpha hΑ'')
+    rename_i hv hd hshape hlenτ hm hlenvs hclause _ ih Α'' hΑ''
+    exact .adt hv hd hshape hlenτ hm hlenvs
+      (fun hc => by
+        obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
+        exact ⟨αs, hsome, hlenα, hforget.change_alpha hΑ''⟩)
       (fun k hk => ih k hk Α'' hΑ'')
   case bot =>
     intros
@@ -1002,7 +1005,7 @@ theorem Value.WellFormed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
                   ih hwf.2.2.1 hΑ (by simp_all; omega), hwf.2.2.2⟩
         | adt T n? cons αs τs vs =>
             simp only [Value.WellFormed] at hwf ⊢
-            obtain ⟨⟨T_d, hd, hα, hτ, hmatch⟩, hvs, hwfa⟩ := hwf
+            obtain ⟨⟨T_d, hd, hshape, hα, hτ, hmatch⟩, hvs, hwfa⟩ := hwf
             have listKey : ∀ vs : List Value,
                 Values.WellFormed D Δ Γ Α vs allowDead →
                 sizeOf vs < n + 1 →
@@ -1017,7 +1020,7 @@ theorem Value.WellFormed.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
             have hvsSize : sizeOf vs < n + 1 := by
               simp only [Value.adt.sizeOf_spec] at hsize
               omega
-            refine ⟨⟨T_d, hd, hα, hτ, ?_⟩, listKey vs hvs hvsSize, hwfa⟩
+            refine ⟨⟨T_d, hd, hshape, hα, hτ, ?_⟩, listKey vs hvs hvsSize, hwfa⟩
             obtain ⟨hmlt, hrest⟩ := hmatch
             refine ⟨hmlt, fun τf hτf => ?_⟩
             obtain ⟨hlen, hcompat, htype⟩ := hrest τf hτf
@@ -1197,9 +1200,11 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     exact .box (by assumption) (by assumption)
   case adt =>
     intros
-    rename_i he hd hlenβ hlenτ' hm hlenvs hclause _ ih
-    exact .adt he hd hlenβ hlenτ' hm hlenvs
-      (fun hc => (hclause hc).mono hΓΓ') ih
+    rename_i he hd hshape hlenτ' hm hlenvs hclause _ ih
+    exact .adt he hd hshape hlenτ' hm hlenvs
+      (fun hc => by
+        obtain ⟨αs, hsome, hlenα, hforget⟩ := hclause hc
+        exact ⟨αs, hsome, hlenα, hforget.mono hΓΓ'⟩) ih
   case bot =>
     intros
     exact .bot (by assumption)
@@ -1238,10 +1243,9 @@ private theorem BCValueAllFrozenDeep.mono {Γ Γ' : LftCtx} {τ : BC.Value}
   | adt _ αs τs ihs =>
       simp only [BCValueAllFrozenDeep] at h ⊢
       exact ⟨fun α hα => hopt (h.1 α hα), fun τ hτ => ihs τ hτ (h.2 τ hτ)⟩
-  | cons _ _ αs τs υs ihτ ihυ =>
+  | cons _ _ τs υs ihτ ihυ =>
       simp only [BCValueAllFrozenDeep] at h ⊢
-      exact ⟨fun α hα => hopt (h.1 α hα), fun τ hτ => ihτ τ hτ (h.2.1 τ hτ),
-        fun υ hυ => ihυ υ hυ (h.2.2 υ hυ)⟩
+      exact fun υ hυ => ihυ υ hυ (h υ hυ)
 
 /-- Frozen LLBCα values remain frozen when the frozen set grows. -/
 theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
@@ -1372,11 +1376,13 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
                   intro h hsize
                   exact ⟨ih h.1 (by simp at hsize; omega),
                     ihTail h.2 (by simp at hsize ⊢; omega)⟩
-            refine ⟨fun α hα => hopt (h.1 α hα),
-              fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (h.2.1 τ hτ),
-              listKey vs h.2.2 ?_⟩
-            simp only [Value.adt.sizeOf_spec] at hsize
-            omega
+            refine ⟨listKey vs h.1 ?_, ?_⟩
+            · simp only [Value.adt.sizeOf_spec] at hsize
+              omega
+            · intro hc
+              obtain ⟨αs, hsome, hlfts, htypes⟩ := h.2 hc
+              exact ⟨αs, hsome, fun α hα => hopt (hlfts α hα),
+                fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (htypes τ hτ)⟩
   exact key (sizeOf v + 1) h (Nat.lt_succ_self _)
 
 /-- Value well-formedness is preserved by lifetime-context weakening.
@@ -1518,7 +1524,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
                   ih hDeadBack hwf.2.2.1 (by simp_all; omega), hwf.2.2.2⟩
         | adt T n? cons αs τs vs =>
             simp only [Value.WellFormed] at hwf ⊢
-            obtain ⟨⟨T_d, hd, hα, hτ, hmatch⟩, hvs, hwfa⟩ := hwf
+            obtain ⟨⟨T_d, hd, hshape, hα, hτ, hmatch⟩, hvs, hwfa⟩ := hwf
             have listKey : ∀ vs : List Value,
                 Values.WellFormed D Δ Γ Α vs allowDead →
                 sizeOf vs < n + 1 →
@@ -1535,7 +1541,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             have hvsSize : sizeOf vs < n + 1 := by
               simp only [Value.adt.sizeOf_spec] at hsize
               omega
-            refine ⟨⟨T_d, hd, hα, hτ, ?_⟩,
+            refine ⟨⟨T_d, hd, hshape, hα, hτ, ?_⟩,
               listKey vs hvs hvsSize, hwfa⟩
             obtain ⟨hmlt, hrest⟩ := hmatch
             refine ⟨hmlt, fun τf hτf => ?_⟩
@@ -1655,11 +1661,11 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ :
       exact .mutBorrowDeadRight hτ (hΓΓ'.lftDead hdead) hcompat
   | shrBorrowDeadRight hτ hdead hcompat =>
       exact .shrBorrowDeadRight hτ (hΓΓ'.lftDead hdead) hcompat
-  | adt hv hτ hd hcompat hm hfield hlen _ ih =>
-      exact .adt hv hτ hd hcompat hm hfield hlen
+  | adt hv hτ hd hlenα hlenτ hcompat hm hfield hlen _ ih =>
+      exact .adt hv hτ hd hlenα hlenτ hcompat hm hfield hlen
         (fun k hk hk' => ih k hk hk' hΓΓ')
-  | cons hv hτ hcompat hlen _ ih =>
-      exact .cons hv hτ hcompat hlen (fun k hk => ih k hk hΓΓ')
+  | cons hv hτ hlenτ hcompat hlen _ ih =>
+      exact .cons hv hτ hlenτ hcompat hlen (fun k hk => ih k hk hΓΓ')
 
 /-- LLBCα subtyping preserves liveness of every concrete mutable loan. -/
 private theorem Values.MutLoansLive.pointwise {Γ : LftCtx} :
@@ -1802,7 +1808,7 @@ private theorem Value.MutLoansLive.subtype {Δ : TyVarCtx} {Γ : LftCtx}
     exact Values.MutLoansLive.pointwise vs vs' hlen (fun i hi => ih i hi) h
   case adt =>
     intros
-    rename_i hv hv' _ hlen _ _ ih h
+    rename_i hv hv' _ _ _ _ _ hlen _ _ ih h
     subst hv
     subst hv'
     exact Values.MutLoansLive.pointwise _ _ hlen (fun i hi => ih i hi) h
@@ -2018,7 +2024,7 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 simp only [Value.toBC, BC.Value.WellFormed.bot_iff]
                 exact hwf.2.2.2
         | adt T n? cons αs τs vs =>
-            obtain ⟨⟨T_d, hd, hlenα, hlenτ, hmatch⟩, hvs, hwfa⟩ := hwf
+            obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hmatch⟩, hvs, hwfa⟩ := hwf
             have hfields : ∀ k (hk : k < vs.length),
                 BC.Value.WellFormed D Δ.toBC vs[k].toBC := by
               intro k hk
@@ -2028,11 +2034,14 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
               omega
             cases cons with
             | true =>
+                have hnone := hshape.mp rfl
+                subst αs
+                simp only [Option.getD_none] at hmatch
                 obtain ⟨hmlt, hrest⟩ := hmatch
                 obtain ⟨hlenf, hcompat, _⟩ := hrest _ rfl
                 simp only [Value.toBC]
                 refine BC.Value.WellFormed.cons_iff.mpr
-                  ⟨hwfa, ⟨T_d, hd, hmlt, ?_, ?_⟩, ?_⟩
+                  ⟨hwfa, ⟨T_d, hd, hlenτ.symm, hmlt, ?_, ?_⟩, ?_⟩
                 · simpa using hlenf.symm
                 · intro k hk hk'
                   simp only [List.length_map] at hk'
@@ -2043,7 +2052,11 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
                   exact hfields k hk
             | false =>
-                simpa only [Value.toBC] using hwfa
+                cases αs with
+                | none => simp at hshape
+                | some αs =>
+                    simp only [Value.toBC, BC.Value.WellFormed.adt_iff]
+                    exact ⟨⟨T_d, hd, (hlenα αs rfl).symm, hlenτ.symm⟩, hwfa⟩
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 
@@ -2136,7 +2149,9 @@ this projection instead. -/
 
 mutual
 
-/-- Every BC type embedded in an LLBCα value is well formed. -/
+/-- Lifetime-context-independent structural information from value WF:
+    embedded BC types are well formed, and ADTs retain their cons/list shape,
+    declared arities, and layout compatibility. -/
 def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
   | .lit _ => True
   | .var name v =>
@@ -2175,14 +2190,17 @@ def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
   | .deadShrBorrow _ τ (some v) =>
       BC.Value.WellFormed D Δ.toBC τ ∧ v.BCWellFormed D Δ
   | .box v => v.BCWellFormed D Δ
-  | .adt T n _ αs τs vs =>
+  | .adt T n cons αs? τs vs =>
       (∃ T_d, D.HasTypeDecl T T_d ∧
+        (cons = true ↔ αs? = none) ∧
+        (∀ αs, αs? = some αs → αs.length = T_d.lifetimes.length) ∧
+        τs.length = T_d.typeVars.length ∧
         n < T_d.constructors.length ∧
-        ∀ τf, T_d.fieldTypes n αs τs = τf →
+        ∀ τf, T_d.fieldTypes n (αs?.getD (List.replicate T_d.lifetimes.length none)) τs = τf →
           vs.length = τf.length ∧
           ∀ k (hk : k < vs.length) (hk' : k < τf.length),
             CompatType D vs[k] τf[k]) ∧
-      BC.Value.WellFormed D Δ.toBC (.adt T αs τs) ∧
+      (∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ) ∧
       Values.BCWellFormed D Δ vs
   | .bot none τ => BC.Value.WellFormed D Δ.toBC τ
   | .bot (some v) τ =>
@@ -2298,9 +2316,9 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
             exact ih hwf (by
               simp only [Value.box.sizeOf_spec] at hsize; omega)
         | adt T n cns αs τs vs =>
-            obtain ⟨⟨T_d, hd, _, _, hnlt, hrest⟩, hvs, hwfa⟩ := hwf
+            obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnlt, hrest⟩, hvs, hwfa⟩ := hwf
             simp only [Value.BCWellFormed]
-            refine ⟨⟨T_d, hd, hnlt, fun τf hτf =>
+            refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnlt, fun τf hτf =>
                 ⟨(hrest τf hτf).1, (hrest τf hτf).2.1⟩⟩, hwfa,
               listKey vs hvs (by
                 simp only [Value.adt.sizeOf_spec] at hsize; omega)⟩
@@ -2451,6 +2469,7 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
                 exact hwf.1
         | adt T n cns αs τs vs =>
             obtain ⟨hmatch, hwfa, hvs⟩ := hwf
+            obtain ⟨T_d, hd, hshape, hlenα, hlenτ, hmlt, hrest⟩ := hmatch
             have hfields : ∀ k (hk : k < vs.length),
                 BC.Value.WellFormed D Δ.toBC vs[k].toBC := by
               intro k hk
@@ -2460,11 +2479,13 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
               omega
             cases cns with
             | true =>
-                obtain ⟨T_d, hd, hmlt, hrest⟩ := hmatch
+                have hnone := hshape.mp rfl
+                subst αs
+                simp only [Option.getD_none] at hrest
                 obtain ⟨hlenf, hcompat⟩ := hrest _ rfl
                 simp only [Value.toBC]
                 refine BC.Value.WellFormed.cons_iff.mpr
-                  ⟨hwfa, ⟨T_d, hd, hmlt, ?_, ?_⟩, ?_⟩
+                  ⟨hwfa, ⟨T_d, hd, hlenτ.symm, hmlt, ?_, ?_⟩, ?_⟩
                 · simpa using hlenf.symm
                 · intro k hk hk'
                   simp only [List.length_map] at hk'
@@ -2475,7 +2496,11 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
                   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
                   exact hfields k hk
             | false =>
-                simpa only [Value.toBC] using hwfa
+                cases αs with
+                | none => simp at hshape
+                | some αs =>
+                    simp only [Value.toBC, BC.Value.WellFormed.adt_iff]
+                    exact ⟨⟨T_d, hd, (hlenα αs rfl).symm, hlenτ.symm⟩, hwfa⟩
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
 end BorrowCheck.LLBCA

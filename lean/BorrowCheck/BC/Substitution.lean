@@ -52,8 +52,8 @@ def Value.subst (σ : Subst) : Value → Value
   | .box τ => .box (τ.subst σ)
   | .adt T αs τs =>
       .adt T (αs.map (fun α => α.map σ.lft)) (τs.map (Value.subst σ))
-  | .cons T n αs τs υs =>
-      .cons T n (αs.map (fun α => α.map σ.lft)) (τs.map (Value.subst σ))
+  | .cons T n τs υs =>
+      .cons T n (τs.map (Value.subst σ))
         (υs.map (Value.subst σ))
   | .bot τ => .bot (τ.subst σ)
 

@@ -147,7 +147,7 @@ private theorem Value.copyable_of_CopyableD {Γ : LftCtx} {Δ : TyVarCtx}
   | mutBorrow _ _ _ _ _ => intro _ h; exact h.elim
   | box _ _ => intro _ h; exact h.elim
   | adt _ _ _ _ => intro _ h; exact h.elim
-  | cons _ _ _ _ _ _ _ => intro _ h; exact h.elim
+  | cons _ _ _ _ _ _ => intro _ h; exact h.elim
   | bot _ _ => intro _ h; exact h.elim
 
 /-! ### The backward transport
@@ -269,9 +269,8 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
 set_option maxHeartbeats 1000000 in
 /-- **Relaxed copyability is preserved by going down a *shared* subtyping.**
 
-The mirror of `Subtype.copyableD` for `SharedSubtype`. It is the simpler of the
-two: shared subtyping has no `SharedSubtype-Trans`, so there is no intermediate
-type to worry about, and the same three groups of rules close it.
+The mirror of `Subtype.copyableD` for `SharedSubtype`. Primitive shared
+transitivity composes the two backward induction hypotheses.
 
 `SharedSubtype-MutableLoan-Dead-Left` is the rule the `mutLoan` clause of
 `Value.CopyableD` was relaxed for: it supplies the `LftDead Γ α` the clause
@@ -289,7 +288,7 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       (∀ α : Option Lifetime, LftDead Γ₀ α → Γ₀.kill α = Γ₀) →
       τ.CopyableD Γ₀ Δ' → μ.CopyableD Γ₀ Δ')
     (motive_2 := fun _ _ _ _ _ => True)
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
@@ -298,6 +297,10 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
       rename_i he₀ _ hc
       subst he₀
       exact hc
+  case transRule =>
+      intros
+      rename_i ih₀ ih₁ hkill hc
+      exact ih₀ hkill (ih₁ hkill hc)
   /- Every rule whose *target* is a mutable borrow, a box, an ADT, a folded
      constructor application or a bottom is vacuous: those heads are not
      relaxed-copyable. -/

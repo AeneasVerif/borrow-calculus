@@ -276,7 +276,7 @@ theorem Env.CyclicRepr.placeEval
       exact ⟨out', .fieldTuple rfl hget' rfl he, ho⟩
   | fieldAdt hv hget hp hr ih =>
       subst_vars
-      obtain ⟨q, cs, rfl, hq, hcs⟩ := hrel.invert
+      obtain ⟨q, αs', cs, rfl, hq, hcs⟩ := hrel.invert
       obtain ⟨c, hget', hc⟩ := hcs.lookup hget
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .fieldAdt rfl hget' rfl he, ho⟩

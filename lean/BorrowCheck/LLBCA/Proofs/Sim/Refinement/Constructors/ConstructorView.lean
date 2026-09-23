@@ -153,7 +153,7 @@ theorem Access.write_shared_refinement
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
       | shrLoan hv hPi hout hw | fieldCons hv hi hPi hout hw => cases hv
-  | @fieldCons source old inner T n αs τs vs i P Q Pi R k hv hget hP hPi ha ih =>
+  | @fieldCons source old inner T n τs vs i P Q Pi R k hv hget hP hPi ha ih =>
       subst_vars
       cases hw with
       | base hPi hout => cases hPi
@@ -163,11 +163,11 @@ theorem Access.write_shared_refinement
           have heq := Option.some.inj (hget.symm.trans hget')
           subst_vars
           obtain ⟨hi, hvalue⟩ := List.getElem?_eq_some_iff.mp hget
-          have hal := live_get hsource.2.2 i hi
+          have hal := live_get hsource i hi
           rw [hvalue] at hal
           obtain ⟨hs', hl'⟩ := ih hs hl hw hal
-          exact ⟨.cons rfl rfl (.refl rfl) (by simp) (shared_set hget hs'),
-            hsource.1, hsource.2.1, live_set hsource.2.2 hl' i⟩
+          exact ⟨.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) (shared_set hget hs'),
+            live_set hsource hl' i⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
       | shrLoan hv hPi hout hw | fieldTuple hv hi hPi hout hw => cases hv
@@ -181,63 +181,55 @@ theorem Access.write_constructor_refinement
     {αs : List (Option Lifetime)} {τs : List Value}
     (ha : Access Γ source P k (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hw : Write source Pi (.cons T c αs τs (T_d.fieldTypes c αs τs)) target)
+    (hlenα : αs.length = T_d.lifetimes.length)
+    (hw : Write source Pi (.cons T c τs (T_d.fieldTypes c αs τs)) target)
     (hl : source.AllValidLifetimes Γ) :
     SharedSubtype D Δ Γ target source ∧ target.AllValidLifetimes Γ :=
   ha.write_shared_refinement
-    (.consAdt rfl rfl hT (.refl rfl) hc rfl rfl
+    (.consAdt rfl rfl hT hlenα rfl (fun _ _ => .refl rfl) hc rfl rfl
       (fun i hi => .refl (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)))
-    (fun h => ⟨h.1, h.2, live_of_mem
-      (fun τ hτ => TypeDecl.fieldTypes_allLive h.1 h.2 c (τ := τ) hτ)⟩)
+    (fun h => live_of_mem
+      (fun τ hτ => TypeDecl.fieldTypes_allLive h.1 h.2 c (τ := τ) hτ))
     hw hl
 
-/-- Refine both folded headers to the same selected constructor, keeping each
-    header's own arguments. This is shared variance transport, not equality of
-    arguments or an ordinary-subtyping conversion. -/
+/-- Lift a declaration-aware variance certificate to the selected constructor.
+    A generic composed folded subtype is not such a certificate: unfolding
+    and refolding can erase lifetime metadata. -/
 theorem SharedSubtype.unfold_constructor
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T : String} {T_d : TypeDecl} {c : Nat}
     {αs αs' : List (Option Lifetime)} {τs τs' : List Value}
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
     (hwf : (Value.adt T αs τs).WellFormed D Δ)
-    (h : SharedSubtype D Δ Γ (.adt T αs τs) (.adt T αs' τs')) :
+    (hlenα : αs.length = αs'.length)
+    (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
     SharedSubtype D Δ Γ
-      (.cons T c αs τs (T_d.fieldTypes c αs τs))
-      (.cons T c αs' τs' (T_d.fieldTypes c αs' τs')) := by
-  have hwf' := (h.wellFormed_iff hD).mp hwf
-  have hhead := h
-  cases h with
-  | refl heq =>
-      cases heq
-      exact .refl rfl
-  | adt hv hw hd hlenα hα hlenτ hτ =>
-      cases hv
-      cases hw
-      have heq := hT.unique hd
-      cases heq
-      obtain ⟨⟨T_d₀, hd₀, hla, hlt⟩, hargs⟩ := Value.WellFormed.adt_iff.mp hwf
-      obtain ⟨⟨T_d₁, hd₁, hla', hlt'⟩, hargs'⟩ := Value.WellFormed.adt_iff.mp hwf'
-      have heq₀ := hT.unique hd₀
-      have heq₁ := hT.unique hd₁
-      subst T_d₀
-      subst T_d₁
-      have hok : SubstWfOk D T_d Δ τs τs' :=
-        ⟨hD, hlt, hlt', hargs, hargs', SharedSubtypeV.map_shape hlenτ hτ⟩
-      refine .cons rfl rfl hhead (by simp [TypeDecl.fieldTypes]) ?_
-      exact TypeDecl.fieldTypes_sharedSubtype
-        (hD.consistent hT) (hD.wfVarianceCond hT) (hD.wellFormedCtors hT)
-        hok hlenα hα hlenτ hτ
-  | mutBorrow hv hw hge hc hs | shrBorrow hv hw hge hs
-  | mutLoan hv hw hle hs | shrLoan hv hw hs | box hv hw hs
-  | tuple hv hw hlen hs | mutLoanDeadLeft hv hw hd hs | shrLoanLeft hv hw hs
-  | cons hv hw hh hlen hs | consAdt hv hw hd hh hn hf hlen hs => cases hv
-  | bot hv hw hc | mutLoanRight hv hw hs | shrLoanRight hv hw hs
-  | adtStruct hv hw hd hn hh hf hlen hs => cases hw
-  | mutBorrowDeadRight hw hd hc | shrBorrowDeadRight hw hd hc => cases hw
+      (.cons T c τs (T_d.fieldTypes c αs τs))
+      (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
+  have hhead : SharedSubtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') :=
+    .adt rfl rfl hT hlenα hα hlenτ hτ
+  have hwf' := (hhead.wellFormed_iff hD).mp hwf
+  obtain ⟨⟨T_d₀, hd₀, hla, hlt⟩, hargs⟩ := Value.WellFormed.adt_iff.mp hwf
+  obtain ⟨⟨T_d₁, hd₁, hla', hlt'⟩, hargs'⟩ := Value.WellFormed.adt_iff.mp hwf'
+  obtain rfl := hT.unique hd₀
+  obtain rfl := hT.unique hd₁
+  have hok : SubstWfOk D T_d Δ τs τs' :=
+    ⟨hD, hlt, hlt', hargs, hargs', SharedSubtypeV.map_shape hlenτ hτ⟩
+  refine .cons rfl rfl hlenτ ?_ (by simp [TypeDecl.fieldTypes]) ?_
+  · intro j hj
+    exact Compat.ofShape (hargs _ (List.getElem_mem hj))
+      (hargs' _ (List.getElem_mem (by omega))) (hτ j hj).toShape
+  · exact TypeDecl.fieldTypes_sharedSubtype
+      (hD.consistent hT) (hD.wfVarianceCond hT) (hD.wellFormedCtors hT)
+      hok hlenα hα hlenτ hτ
 
 /-- At a folded ADT leaf, specialize the INITIAL header at its own arguments
     to obtain a genuine common refinement. The selected CURRENT header need
-    not refine the original initial header itself. -/
+    not refine the original initial header itself. The comparison uses the
+    explicit declaration-variance certificate, as in `unfold_constructor`. -/
 theorem SharedSubtype.constructor_common_refinement
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {T : String} {T_d : TypeDecl} {c : Nat}
@@ -245,19 +237,27 @@ theorem SharedSubtype.constructor_common_refinement
     (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
     (hc : c < T_d.constructors.length)
     (hwf : (Value.adt T αs τs).WellFormed D Δ)
-    (h : SharedSubtype D Δ Γ (.adt T αs τs) (.adt T αs' τs')) :
-    SharedSubtype D Δ Γ (.cons T c αs τs (T_d.fieldTypes c αs τs)) (.adt T αs τs) ∧
+    (hlenα : αs.length = αs'.length)
+    (hα : ∀ i (hi : i < αs.length), LftComp Γ (T_d.lftVariance i) αs[i] αs'[i])
+    (hlenτ : τs.length = τs'.length)
+    (hτ : ∀ j (hj : j < τs.length),
+      SharedSubtypeV D Δ Γ (T_d.tyVarVariance j) τs[j] τs'[j]) :
+    SharedSubtype D Δ Γ (.cons T c τs (T_d.fieldTypes c αs τs)) (.adt T αs τs) ∧
     SharedSubtype D Δ Γ
-      (.cons T c αs τs (T_d.fieldTypes c αs τs))
-      (.cons T c αs' τs' (T_d.fieldTypes c αs' τs')) ∧
+      (.cons T c τs (T_d.fieldTypes c αs τs))
+      (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
     (∀ Γ', (Value.adt T αs τs).AllValidLifetimes Γ' →
-      (Value.cons T c αs τs (T_d.fieldTypes c αs τs)).AllValidLifetimes Γ') := by
-  refine ⟨.consAdt rfl rfl hT (.refl rfl) hc rfl rfl
+      (Value.cons T c τs (T_d.fieldTypes c αs τs)).AllValidLifetimes Γ') := by
+  have hαarity : αs.length = T_d.lifetimes.length := by
+    obtain ⟨⟨Td, hd, ha, _⟩, _⟩ := Value.WellFormed.adt_iff.mp hwf
+    obtain rfl := hT.unique hd
+    exact ha.symm
+  refine ⟨.consAdt rfl rfl hT hαarity rfl (fun _ _ => .refl rfl) hc rfl rfl
     (fun i hi => .refl (show _ = (T_d.fieldTypes c αs τs)[i]'hi from rfl)),
-    h.unfold_constructor hD hT hwf, ?_⟩
+    SharedSubtype.unfold_constructor hD hT hwf hlenα hα hlenτ hτ, ?_⟩
   intro Γ' hl
-  exact ⟨hl.1, hl.2, live_of_mem
-    (fun τ hτ => TypeDecl.fieldTypes_allLive hl.1 hl.2 c (τ := τ) hτ)⟩
+  exact live_of_mem
+    (fun τ hτ => TypeDecl.fieldTypes_allLive hl.1 hl.2 c (τ := τ) hτ)
 
 end BorrowCheck.BC
 

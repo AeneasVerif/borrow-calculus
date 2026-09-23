@@ -205,7 +205,7 @@ theorem PlaceEval.not_cyclicMutBorrow_adt
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path} {P : Projs}
     {ℓ : LoanId} {α : Option Lifetime} {promise current : BC.Value} {child : Value}
     {T : String} {n : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : PlaceEval Γ Ω pre (.cyclicMutBorrow ℓ α promise current child)
       P .immut (.adt T n cons αs τs vs) π) : False := by
   cases h with
@@ -290,7 +290,7 @@ theorem MatchPreparation.rebuild_tuple
 theorem PlaceEval.adt_step
     {Γ : BC.LftCtx} {Ω : Env} {pre π : Path}
     {T : String} {n : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {values : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {values : List Value}
     {child out : Value} {i : Nat} {Q : Projs}
     (h : PlaceEval Γ Ω pre (.adt T n cons αs τs values)
       (.field i :: Q) .immut out π) (hi : values[i]? = some child) :
@@ -311,13 +311,14 @@ theorem PlaceEval.adt_step
 theorem SharedSubtypeVT.cons_fields
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {T : String} {n : Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs σs types : List BC.Value} {values : List Value}
-    (h : SharedSubtypeVT D Δ Γ (.adt T n cons αs τs values) (.cons T n βs σs types)) :
-    BC.Compat D (.adt T αs τs) (.adt T βs σs) ∧
+    {αs : Option (List (Option Lifetime))} {τs σs types : List BC.Value} {values : List Value}
+    (h : SharedSubtypeVT D Δ Γ (.adt T n cons αs τs values) (.cons T n σs types)) :
+    ∃ hlenτ : τs.length = σs.length,
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] σs[j]) ∧
       ∃ hlen : values.length = types.length,
         ∀ i (hi : i < values.length), SharedSubtypeVT D Δ Γ values[i] types[i] := by
   cases h with
-  | cons hv ht hh hlen hs => cases hv; cases ht; exact ⟨hh, hlen, hs⟩
+  | cons hv ht hlenτ hh hlen hs => cases hv; cases ht; exact ⟨hlenτ, hh, hlen, hs⟩
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | deadMutBorrowSkip
   | shrBorrow | deadShrBorrow | deadShrBorrowSkip | mutLoan | virtualMutLoan
   | cyclicMutLoan | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | shrLoan
@@ -327,36 +328,36 @@ theorem SharedSubtypeVT.cons_fields
 theorem MatchPreparation.rebuild_cons
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {pre : Path}
     {T : String} {n : Nat} {cons : Bool}
-    {αs βs : List (Option Lifetime)} {τs σs types : List BC.Value} {values : List Value}
+    {αs : Option (List (Option Lifetime))} {τs σs types : List BC.Value} {values : List Value}
     {i : Nat} {child : Value} {new : BC.Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hr : EnvRead Ω pre (.adt T n cons αs τs values))
-    (hs : SharedSubtypeVT D Δ Γ (.adt T n cons αs τs values) (.cons T n βs σs types))
+    (hs : SharedSubtypeVT D Δ Γ (.adt T n cons αs τs values) (.cons T n σs types))
     (hi : i < types.length) (hr' : EnvRead Ω' (pre ++ [PathElem.field i]) child)
     (hs' : SharedSubtypeVT D Δ Γ child new) :
-    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γ w (.cons T n βs σs (types.set i new)) := by
+    ∃ w, EnvRead Ω' pre w ∧ SharedSubtypeVT D Δ Γ w (.cons T n σs (types.set i new)) := by
   have hinit {v w} (h : InitialViews D Δ Γ v w)
-      (hp : ∃ q vs, v = .adt T n q αs τs vs) :
-      ∃ q ws, w = .adt T n q αs τs ws := by
-    obtain ⟨q, vs, rfl⟩ := hp
+      (hp : ∃ q as vs, v = .adt T n q as τs vs) :
+      ∃ q as ws, w = .adt T n q as τs ws := by
+    obtain ⟨q, as, vs, rfl⟩ := hp
     obtain ⟨ws, rfl, hvs⟩ := h.invert
-    exact ⟨q, ws, rfl⟩
+    exact ⟨q, as, ws, rfl⟩
   have hcyc {v w} (h : CyclicRepr D Δ Γ v w)
-      (hp : ∃ q vs, v = .adt T n q αs τs vs) :
-      ∃ q ws, w = .adt T n q αs τs ws := by
-    obtain ⟨q, vs, rfl⟩ := hp
-    obtain ⟨q', ws, rfl, hq, hvs⟩ := h.invert
-    exact ⟨q', ws, rfl⟩
-  obtain ⟨w, hroot, q, ws, rfl⟩ := h.read_property hinit hcyc hr ⟨cons, values, rfl⟩
+      (hp : ∃ q as vs, v = .adt T n q as τs vs) :
+      ∃ q as ws, w = .adt T n q as τs ws := by
+    obtain ⟨q, as, vs, rfl⟩ := hp
+    obtain ⟨q', as', ws, rfl, hq, hvs⟩ := h.invert
+    exact ⟨q', as', ws, rfl⟩
+  obtain ⟨w, hroot, q, as, ws, rfl⟩ := h.read_property hinit hcyc hr ⟨cons, αs, values, rfl⟩
   obtain ⟨w', hroot', hsold⟩ := h.shared_observation hinv hr hs
   cases hroot.det hroot'
-  obtain ⟨hh, hlen, hfields⟩ := hsold.cons_fields
+  obtain ⟨hlenτ, hh, hlen, hfields⟩ := hsold.cons_fields
   have hiw : i < ws.length := by omega
   have heq := (hroot.append
     (Read.fieldAdt rfl (List.getElem?_eq_getElem hiw) rfl (.base rfl rfl))).det hr'
   subst child
-  refine ⟨_, hroot, .cons rfl rfl hh (by simpa using hlen) ?_⟩
+  refine ⟨_, hroot, .cons rfl rfl hlenτ hh (by simpa using hlen) ?_⟩
   intro j hj
   by_cases heq : j = i
   · subst j
@@ -373,7 +374,7 @@ theorem PlaceEval.adt_suffix
     (hwf : Env.WellFormed D Δ Γ Ω allow)
     {pre middle finish : Path} {v w : Value} {P Q : Projs} {k : Capa}
     {T : String} {n : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (hp : PlaceEval Γ Ω pre v P k w middle)
     (hfull : PlaceEval Γ Ω pre v (P ++ Q) .immut (.adt T n cons αs τs vs) finish) :
     PlaceEval Γ Ω middle w Q .immut (.adt T n cons αs τs vs) finish := by

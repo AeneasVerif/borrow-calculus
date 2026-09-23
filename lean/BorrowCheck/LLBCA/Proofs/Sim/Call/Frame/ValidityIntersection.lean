@@ -55,12 +55,9 @@ theorem bc_valid_intersection {Γ Ξ : BC.LftCtx} {τ : BC.Value}
       exact ⟨fun α ha => opt_live_intersection (hΓ.1 α ha) (hΞ.1 α ha),
         bc_values_valid_iff.mpr (fun τ ht =>
           ih τ ht (bc_values_valid_iff.mp hΓ.2 τ ht) (bc_values_valid_iff.mp hΞ.2 τ ht))⟩
-  | cons T n αs τs vs iht ihv =>
-      exact ⟨fun α ha => opt_live_intersection (hΓ.1 α ha) (hΞ.1 α ha),
-        bc_values_valid_iff.mpr (fun τ ht =>
-          iht τ ht (bc_values_valid_iff.mp hΓ.2.1 τ ht) (bc_values_valid_iff.mp hΞ.2.1 τ ht)),
-        bc_values_valid_iff.mpr (fun v hv =>
-          ihv v hv (bc_values_valid_iff.mp hΓ.2.2 v hv) (bc_values_valid_iff.mp hΞ.2.2 v hv))⟩
+  | cons T n τs vs iht ihv =>
+      exact bc_values_valid_iff.mpr (fun v hv =>
+        ihv v hv (bc_values_valid_iff.mp hΓ v hv) (bc_values_valid_iff.mp hΞ v hv))
   | bot τ ih => trivial
 
 private theorem values_valid_iff {Γ : BC.LftCtx} {vs : List Value} :
@@ -119,10 +116,15 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
           runtime_valid_intersection v hΓ.2.2 hΞ.2.2⟩
   | box v => exact runtime_valid_intersection v hΓ hΞ
   | adt T n cons αs τs vs =>
-      exact ⟨fun α ha => opt_live_intersection (hΓ.1 α ha) (hΞ.1 α ha),
-        fun τ ht => bc_valid_intersection (hΓ.2.1 τ ht) (hΞ.2.1 τ ht),
-        values_valid_iff.mpr (fun v hv => runtime_valid_intersection v
-          (values_valid_iff.mp hΓ.2.2 v hv) (values_valid_iff.mp hΞ.2.2 v hv))⟩
+      cases αs with
+      | none =>
+          exact values_valid_iff.mpr (fun v hv => runtime_valid_intersection v
+            (values_valid_iff.mp hΓ v hv) (values_valid_iff.mp hΞ v hv))
+      | some αs =>
+          exact ⟨fun α ha => opt_live_intersection (hΓ.1 α ha) (hΞ.1 α ha),
+            fun τ ht => bc_valid_intersection (hΓ.2.1 τ ht) (hΞ.2.1 τ ht),
+            values_valid_iff.mpr (fun v hv => runtime_valid_intersection v
+              (values_valid_iff.mp hΓ.2.2 v hv) (values_valid_iff.mp hΞ.2.2 v hv))⟩
   | bot v τ =>
       cases v with
       | none => trivial

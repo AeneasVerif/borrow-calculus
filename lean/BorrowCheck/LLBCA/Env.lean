@@ -29,7 +29,7 @@ abbrev Projs := BC.Projs
     Borrow Calculus target (`BC.Value`, the result of `Value.toBC`) cannot represent
     them: reserved loans `RL(ℓ,v)`, reserved borrows `RB(ℓ)`, and symbolic values `x, y, …`.
     They are intentionally omitted. Constructor applications are *not* omitted: LLBC^α writes
-    them `Adt T n cons (α?⃗) (τ⃗) (υ⃗)` with `cons = true` (`Value.adt` below), and they are
+    them `Adt T n true none (τ⃗) (υ⃗)` (`Value.adt` below), and they are
     mechanized by the constructor case of `Value.toBC`. -/
 inductive Value where
   | lit : Literal → Value
@@ -81,12 +81,14 @@ inductive Value where
   /-- Dead shared borrow `DSB α? τ v?`. -/
   | deadShrBorrow : Option Lifetime → BC.Value → Option Value → Value
   | box : Value → Value
-  /-- ADT `Adt T n cons α?⃗ τ⃗ υ⃗`: the constructor index `n`, retained even
+  /-- ADT `Adt T n cons (α?⃗)? τ⃗ υ⃗`: the constructor index `n`, retained even
       when folded, the `cons` boolean recording whether BC should
       see this as a constructor application rather than a folded ADT, the
-      lifetime and type arguments, and the field values. -/
+      optional lifetime list, type arguments, and field values.
+      Well-formedness requires `cons = true ↔ αs? = none`; unfolded type
+      arguments record layout only. -/
   | adt : String → Nat → Bool →
-      List (Option Lifetime) → List BC.Value →
+      Option (List (Option Lifetime)) → List BC.Value →
       List Value → Value
   /-- Bottom `⊥(v?, τ)`: `none` is a real bottom; `some v` is a value viewed at bottom type. -/
   | bot : Option Value → BC.Value → Value
@@ -151,7 +153,7 @@ def optionalLifetimeSet : Option Lifetime → Finset Lifetime
   | none => ∅
   | some α => {α}
 
-/-- Lifetimes occurring in an LLBC^α value. A bottom's BC annotation is ignored. -/
+/-- Lifetimes occurring in an LLBC^α value, ignoring bottom and constructor layout annotations. -/
 def Value.lifetimes : Value → Finset Lifetime
   | .lit _ => ∅
   | .var _ v => v.lifetimes
@@ -178,10 +180,11 @@ def Value.lifetimes : Value → Finset Lifetime
   | .shrLoan _ _ α v => optionalLifetimeSet α ∪ v.lifetimes
   | .shrBorrow _ _ α₀ τ₀ α τ =>
       {α₀} ∪ τ₀.lifetimes ∪ optionalLifetimeSet α ∪ τ.lifetimes
-  | .adt _ _ _ αs τs vs =>
-      (αs.flatMap Option.toList).toFinset ∪
-        τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅ ∪
-        vs.foldl (fun acc v => acc ∪ v.lifetimes) ∅
+  | .adt _ _ cons αs? τs vs =>
+      (if cons then ∅ else
+        (αs?.toList.flatten.flatMap Option.toList).toFinset ∪
+          τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅) ∪
+      vs.foldl (fun acc v => acc ∪ v.lifetimes) ∅
   | .deadShrBorrow α τ none => optionalLifetimeSet α ∪ τ.lifetimes
   | .deadShrBorrow α τ (some v) =>
       optionalLifetimeSet α ∪ τ.lifetimes ∪ v.lifetimes
@@ -220,8 +223,8 @@ def Value.allLifetimes : Value → Finset Lifetime
   | .shrLoan _ _ α v => optionalLifetimeSet α ∪ v.allLifetimes
   | .shrBorrow _ _ α₀ τ₀ α τ =>
       {α₀} ∪ τ₀.allLifetimes ∪ optionalLifetimeSet α ∪ τ.allLifetimes
-  | .adt _ _ _ αs τs vs =>
-      (αs.flatMap Option.toList).toFinset ∪
+  | .adt _ _ _ αs? τs vs =>
+      (αs?.toList.flatten.flatMap Option.toList).toFinset ∪
         τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅ ∪
         vs.foldl (fun acc v => acc ∪ v.allLifetimes) ∅
   | .deadShrBorrow α τ none => optionalLifetimeSet α ∪ τ.allLifetimes

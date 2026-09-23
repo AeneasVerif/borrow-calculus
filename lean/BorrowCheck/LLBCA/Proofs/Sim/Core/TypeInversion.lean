@@ -72,22 +72,24 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
     intros
     simp only [BC.Literal.Val.toType, reduceCtorEq] at *
 
+/-- Raw constructor inversion retains the optional lifetime list, which
+    conversion ignores. Only a separate WF premise forces that list to None. -/
 theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {τs μs : List BC.Value}
-    (h : v.toBC = .cons T n αs τs μs) :
-    (∃ (vs : List Value),
-      v = .adt T n true αs τs vs ∧
+    {τs μs : List BC.Value}
+    (h : v.toBC = .cons T n τs μs) :
+    (∃ (αs? : Option (List (Option Lifetime))) (vs : List Value),
+      v = .adt T n true αs? τs vs ∧
       vs.length = μs.length ∧
       ∀ k (hk : k < vs.length) (hk' : k < μs.length),
         vs[k].toBC = μs[k]) ∨
-    v.HiddenMutLoan (.cons T n αs τs μs) ∨
-    v.HiddenCyclicMutLoan (.cons T n αs τs μs) ∨
-    v.HiddenShrLoan (.cons T n αs τs μs) := by
+    v.HiddenMutLoan (.cons T n τs μs) ∨
+    v.HiddenCyclicMutLoan (.cons T n τs μs) ∨
+    v.HiddenShrLoan (.cons T n τs μs) := by
   apply Value.toBC_cases h
   case cons =>
     intro T' n' αs' τs' vs fields hv hlen hfields hτ
-    obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := BC.Value.cons.inj hτ
-    exact Or.inl ⟨vs, hv, hlen, fun k hk _ => hfields k hk⟩
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := BC.Value.cons.inj hτ
+    exact Or.inl ⟨αs', vs, hv, hlen, fun k hk _ => hfields k hk⟩
   case mutLoanHidden =>
     intro ℓ α₀ α τ_f τs hv hτ
     exact Or.inr (Or.inl ⟨ℓ, α₀, α, τ_f, τs, hv, hτ.symm⟩)

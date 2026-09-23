@@ -120,11 +120,22 @@ theorem Value.cyclicSnapshot_allValid
       exact cs[i].cyclicSnapshot_allValid hidden (Values.AllValidLifetimes.get hal i hi)
         (hb.subread (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
   | adt T n cons αs τs cs =>
-      refine ⟨hal.1, hal.2.1, Values.snapshot_allValid cs ?_⟩
-      intro i hi
-      have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-      exact cs[i].cyclicSnapshot_allValid hidden (Values.AllValidLifetimes.get hal.2.2 i hi)
-        (hb.subread (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+      have hfields : Values.AllValidLifetimes Γ cs := by
+        cases αs with
+        | none => exact hal
+        | some αs => exact hal.2.2
+      have hout : Values.AllValidLifetimes Γ (Values.cyclicSnapshot bases hidden cs) := by
+        apply Values.snapshot_allValid
+        intro i hi
+        have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+        exact cs[i].cyclicSnapshot_allValid hidden (Values.AllValidLifetimes.get hfields i hi)
+          (hb.subread (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+      dsimp only
+      split
+      · exact hout
+      · cases αs with
+        | none => exact hout
+        | some αs => exact ⟨hal.1, hal.2.1, hout⟩
 termination_by sizeOf v
 decreasing_by
   all_goals
@@ -135,7 +146,8 @@ decreasing_by
 /-- Same-binding partners make the pass preserve lifetime validity in ANY
     source lifetime set, including the frozen-only context of outer frames. -/
 theorem Value.snapshot_lives_of_partners
-    {Γ' : BC.LftCtx} {bases : LoanId → BC.Value} {v : Value}
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ' : BC.LftCtx} {bases : LoanId → BC.Value} {v : Value}
+    (hw : v.WeakWellFormed D Δ)
     (hal : v.AllValidLifetimes Γ')
     (hp : ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
       ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ β τ_p τ_c c) ∧ bases ℓ = c.toBC) :
@@ -143,7 +155,7 @@ theorem Value.snapshot_lives_of_partners
   intro P vis ℓ α τ_f τs hr
   obtain ⟨Q, β, τ_p, τ_c, c, hc, heq⟩ := hp _ _ _ _ _ _ hr
   rw [heq]
-  exact toBC_allLive (hal.read hc).2.2.2 rfl
+  exact toBC_allLive (hw.read hc).2.2.1 (hal.read hc).2.2.2 rfl
 
 /-- Local source bounds and same-binding partners suffice for a checked pass.
     This form permits a fixed source table while other bindings are prepared. -/
@@ -169,7 +181,7 @@ theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
   have hal := hΩ.allLive_of_envRead hroot
   have hcheck : CheckBinding D Δ Γ Ω i (v.cyclicSnapshot bases hidden) := by
     refine ⟨b, v, hget, hw,
-      v.cyclicSnapshot_allValid hidden hal (Value.snapshot_lives_of_partners hal hp),
+      v.cyclicSnapshot_allValid hidden hal (Value.snapshot_lives_of_partners (hv.weak hΩ.declsWf) hal hp),
       hr.mutBorrowLinked_source (hΩ.mutBorrowLinked_of_envRead hroot),
       hr.sharedBorrowLinked_source (hΩ.sharedBorrowLinked_of_envRead hroot), ?_, ?_⟩
     · intro hAnon
@@ -180,7 +192,7 @@ theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
         rw [Env.outFrames_bindings]
         rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
       have hf := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
-      exact v.cyclicSnapshot_allValid hidden hf (Value.snapshot_lives_of_partners hf hp)
+      exact v.cyclicSnapshot_allValid hidden hf (Value.snapshot_lives_of_partners (hv.weak hΩ.declsWf) hf hp)
   exact .cyclic hlook hr hcheck (v.cyclicSnapshot_pairs hidden hΩ.declsWf hv hb hp hw)
     (.base hlook (.base rfl rfl) rfl)
 

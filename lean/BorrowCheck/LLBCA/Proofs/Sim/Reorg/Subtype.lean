@@ -217,7 +217,7 @@ private theorem Read.cyclicMutLoan_path_eq_nil
   | cons e P =>
       rw [Read.cons_iff] at hread
       obtain ⟨child, hchild, _⟩ := hread
-      cases e <;> simp [Value.childAt] at hchild
+      simp [Value.childAt] at hchild
 
 private theorem Read.cyclicMutLoan_paths_eq_of_comparable
     {v : Value} {P Q : PathElems} {vis vis' : Bool} {ℓ : LoanId}
@@ -303,7 +303,13 @@ private theorem Read.cyclicMutBorrow_head
     e = PathElem.cycle := by
   rw [Read.cons_iff] at hread
   obtain ⟨child, hchild, _⟩ := hread
-  cases e <;> simp [Value.childAt] at hchild ⊢
+  cases e with
+  | var => simp [Value.childAt] at hchild
+  | deref => simp [Value.childAt] at hchild
+  | loan => simp [Value.childAt] at hchild
+  | bot => simp [Value.childAt] at hchild
+  | cycle => rfl
+  | field i => simp [Value.childAt] at hchild
 
 private theorem Read.cyclicMutBorrow_paths_eq_of_comparable_trace
     {v : Value} {P Q : PathElems} {ℓ : LoanId}
@@ -1968,13 +1974,21 @@ private theorem Value.loanKindIdx_eq_three {v : Value}
     (h : v.loanKindIdx = 3) :
     ∃ (vis : Bool) (ℓ : LoanId) (α : Option Lifetime) (w : Value),
       v = .shrLoan vis ℓ α w := by
-  cases v <;> simp_all [Value.loanKindIdx]
+  cases v with
+  | shrLoan vis ℓ α w => exact ⟨vis, ℓ, α, w, rfl⟩
+  | lit | var | tuple | box | mutLoan | mutBorrow | deadMutBorrow
+      | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
+      | shrBorrow | deadShrBorrow | adt | bot => simp [Value.loanKindIdx] at h
 
 private theorem envRead_loanId_mem {Ω : Env} {π : Path} {v : Value}
     {ℓ : LoanId} (hread : EnvRead Ω π v) (hid : v.loanId = some ℓ) :
     ℓ ∈ Ω.loanSet := by
   refine hread.loanSet_subset ?_
-  cases v <;> simp_all [Value.loanId, Value.loanSet, Value.loans]
+  rcases Value.loanId_eq_some_iff.mp hid with
+    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, w, rfl⟩
+  · simp [Value.loanSet, Value.loans]
+  · simp [Value.loanSet, Value.loans]
+  · simp [Value.loanSet, Value.loans]
 
 /-- Pull a target read carrying a loan identifier back to a source read of the
     same kind carrying the same identifier. Only a *shared* loan may be absent
@@ -2034,17 +2048,27 @@ private theorem BindingRetargets.loanUnique (hD : D.WellFormed) {Δ : TyVarCtx}
         rw [← hbranches, ← hbranches']
       rcases Value.loanId_eq_some_iff.mp hid with
         ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ |
-          ⟨vis, α, w, rfl⟩ <;>
-      rcases Value.loanId_eq_some_iff.mp hid' with
-        ⟨vis', α'₀, α', τ'_f, τs', rfl⟩ | ⟨vis', α', τ'_f, τs', rfl⟩ |
-          ⟨vis', α', w', rfl⟩ <;>
-        first
-          | exact EnvRead.mutLoan_paths_eq_of_branches hread hread'
-              htargetPos htargetBranches
-          | exact EnvRead.cyclicMutLoan_paths_eq_of_branches hread hread'
-              htargetPos htargetBranches
-          | exact hslUnique hread hread'
-          | exact absurd hsame (by simp [Value.loanKindIdx])
+          ⟨vis, α, w, rfl⟩
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨vis', α'₀, α', τ'_f, τs', rfl⟩ | ⟨vis', α', τ'_f, τs', rfl⟩ |
+            ⟨vis', α', w', rfl⟩
+        · exact EnvRead.mutLoan_paths_eq_of_branches hread hread'
+            htargetPos htargetBranches
+        · simp [Value.loanKindIdx] at hsame
+        · simp [Value.loanKindIdx] at hsame
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨vis', α'₀, α', τ'_f, τs', rfl⟩ | ⟨vis', α', τ'_f, τs', rfl⟩ |
+            ⟨vis', α', w', rfl⟩
+        · simp [Value.loanKindIdx] at hsame
+        · exact EnvRead.cyclicMutLoan_paths_eq_of_branches hread hread'
+            htargetPos htargetBranches
+        · simp [Value.loanKindIdx] at hsame
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨vis', α'₀, α', τ'_f, τs', rfl⟩ | ⟨vis', α', τ'_f, τs', rfl⟩ |
+            ⟨vis', α', w', rfl⟩
+        · simp [Value.loanKindIdx] at hsame
+        · simp [Value.loanKindIdx] at hsame
+        · exact hslUnique hread hread'
     · exact absurd (envRead_loanId_mem hsource hid₀) hfresh'
   · rcases BindingRetargets.loanPullback hD hwf h hread' hid' with
       ⟨π₀', v₀', hsource', hid₀', hkind', hpos', hbranches'⟩ | ⟨hshared', hfresh'⟩
@@ -2096,15 +2120,17 @@ private theorem BindingRetargets.borrowUnique {Δ : TyVarCtx}
       PathElems.borrowTrace π'.projs = PathElems.borrowTrace π.projs := by
     rw [← htrace, ← htrace']
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, τ_p, w, rfl⟩ | ⟨β, τ_p, τ_c, w, rfl⟩ <;>
-  rcases Value.mutBorrowId_eq_some_iff.mp hid' with
-    ⟨α'₀, α', τ'_p, w', rfl⟩ | ⟨β', τ'_p, τ'_c, w', rfl⟩ <;>
-    first
-      | exact EnvRead.mutBorrow_paths_eq_of_trace hread hread'
-          htargetPos htargetTrace
-      | exact EnvRead.cyclicMutBorrow_paths_eq_of_trace hread hread'
-          htargetPos htargetTrace
-      | exact absurd hsame (by simp [Value.borrowKindIdx])
+    ⟨α₀, α, τ_p, w, rfl⟩ | ⟨β, τ_p, τ_c, w, rfl⟩
+  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
+      ⟨α'₀, α', τ'_p, w', rfl⟩ | ⟨β', τ'_p, τ'_c, w', rfl⟩
+    · exact EnvRead.mutBorrow_paths_eq_of_trace hread hread'
+        htargetPos htargetTrace
+    · simp [Value.borrowKindIdx] at hsame
+  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
+      ⟨α'₀, α', τ'_p, w', rfl⟩ | ⟨β', τ'_p, τ'_c, w', rfl⟩
+    · simp [Value.borrowKindIdx] at hsame
+    · exact EnvRead.cyclicMutBorrow_paths_eq_of_trace hread hread'
+        htargetPos htargetTrace
 
 private theorem BindingRetargets.cmlToCmbData {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}

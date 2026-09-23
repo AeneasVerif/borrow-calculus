@@ -66,7 +66,8 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v P k out π) :
     ∀ {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-      {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value},
+      {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
+      {τs τs' : List BC.Value} {vs : List Value},
       out = .adt T c cons αs τs vs →
       P = [] → EnvRead Ω pre v → D.HasTypeDecl T T_d →
       SharedSubtypeVT D Δ Γ v (.adt T αs' τs') →
@@ -74,7 +75,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
         Ω.SnapshotTables tables ∧
         SharedSubtypeVT D Δ Γ
           (v.cyclicSnapshots tables (if PathElem.cycle ∈ pre.projs then true else false))
-          (.cons T c αs' τs' (T_d.fieldTypes c αs' τs')) := by
+          (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   induction hp with
@@ -188,7 +189,8 @@ theorem PlaceEval.snapshot_shared_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
+    {τs τs' : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)
@@ -197,7 +199,7 @@ theorem PlaceEval.snapshot_shared_constructor
       Ω.SnapshotTables tables ∧
       SharedSubtypeVT D Δ Γ
         (v.cyclicSnapshots tables (if PathElem.cycle ∈ pre.projs then true else false))
-        (.cons T c αs' τs' (T_d.fieldTypes c αs' τs')) ∧
+        (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
       Refine D Δ Γ Ω (Ω.cyclicSnapshots tables) ∧
       Env.SimInvariant D Δ Γ [] (Ω.cyclicSnapshots tables) ∧
       (Ω.cyclicSnapshots tables).toBC = Ω.toBC := by

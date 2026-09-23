@@ -216,10 +216,10 @@ inductive EvalStmt (D : BC.DeclCtx) (Δ : TyVarCtx) :
       EvalStmt D Δ Γ Ω n s o
   /-- Eval-Match: select the concrete constructor's branch and refine its entry state. -/
   | «match» : ∀ {Γ : LftCtx} {Ω : Env} {n : Nat} {s : Statement}
-      {o : Outcome} {p T c cons αs τs vs π Ω_l b_l} {l : Nat}
+      {o : Outcome} {p T c cons αs? τs vs π Ω_l b_l} {l : Nat}
       {branches : List (Nat × Block)},
       s = .match p branches →
-      Place Γ Ω p .immut (.adt T c cons αs τs vs) π →
+      Place Γ Ω p .immut (.adt T c cons αs? τs vs) π →
       branches[l]? = some (c, b_l) →
       RawRefine D Δ Γ Ω Ω_l →
       EvalBlock D Δ Γ Ω_l n b_l o →

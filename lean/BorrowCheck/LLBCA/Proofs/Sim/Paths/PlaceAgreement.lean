@@ -15,10 +15,10 @@ private theorem placeEval_adt_agree_aux
     {pre : Path} {v : Value} {P : BC.Projs} {k₁ : Capa} {w₁ : Value} {π₁ : Path}
     (h₁ : PlaceEval Γ Ω pre v P k₁ w₁ π₁) :
     ∀ {T₁ : String} {n₁ : Nat} {cons₁ : Bool}
-      {αs₁ : List (Option Lifetime)} {τs₁ : List BC.Value} {vs₁ : List Value},
+      {αs₁ : Option (List (Option Lifetime))} {τs₁ : List BC.Value} {vs₁ : List Value},
       w₁ = .adt T₁ n₁ cons₁ αs₁ τs₁ vs₁ →
       ∀ {k₂ : Capa} {T₂ : String} {n₂ : Nat} {cons₂ : Bool}
-        {αs₂ : List (Option Lifetime)} {τs₂ : List BC.Value} {vs₂ : List Value}
+        {αs₂ : Option (List (Option Lifetime))} {τs₂ : List BC.Value} {vs₂ : List Value}
         {π₂ : Path},
         PlaceEval Γ Ω pre v P k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂) π₂ →
         w₁ = .adt T₂ n₂ cons₂ αs₂ τs₂ vs₂ ∧ π₁ = π₂ := by
@@ -327,7 +327,7 @@ theorem PlaceEval.adt_agree
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {pre : Path} {v : Value} {P : BC.Projs} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
-    {αs₁ αs₂ : List (Option Lifetime)} {τs₁ τs₂ : List BC.Value}
+    {αs₁ αs₂ : Option (List (Option Lifetime))} {τs₁ τs₂ : List BC.Value}
     {vs₁ vs₂ : List Value}
     (h₁ : PlaceEval Γ Ω pre v P k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁) π₁)
     (h₂ : PlaceEval Γ Ω pre v P k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂) π₂) :
@@ -341,7 +341,7 @@ theorem PlaceEval.adt_index_eq
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {pre : Path} {v : Value} {P : BC.Projs} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
-    {αs₁ αs₂ : List (Option Lifetime)} {τs₁ τs₂ : List BC.Value}
+    {αs₁ αs₂ : Option (List (Option Lifetime))} {τs₁ τs₂ : List BC.Value}
     {vs₁ vs₂ : List Value}
     (h₁ : PlaceEval Γ Ω pre v P k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁) π₁)
     (h₂ : PlaceEval Γ Ω pre v P k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂) π₂) :
@@ -356,7 +356,7 @@ theorem PlaceEval.adt_constructor_eq
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {pre : Path} {v : Value} {P : BC.Projs} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {c₁ c₂ : Nat} {cons₁ cons₂ : Bool}
-    {αs₁ αs₂ : List (Option Lifetime)} {τs₁ τs₂ : List BC.Value}
+    {αs₁ αs₂ : Option (List (Option Lifetime))} {τs₁ τs₂ : List BC.Value}
     {vs₁ vs₂ : List Value}
     (h₁ : PlaceEval Γ Ω pre v P k₁ (.adt T₁ c₁ cons₁ αs₁ τs₁ vs₁) π₁)
     (h₂ : PlaceEval Γ Ω pre v P k₂ (.adt T₂ c₂ cons₂ αs₂ τs₂ vs₂) π₂) :
@@ -370,7 +370,7 @@ theorem Place.adt_agree
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {p : BC.Place} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
-    {αs₁ αs₂ : List (Option Lifetime)} {τs₁ τs₂ : List BC.Value}
+    {αs₁ αs₂ : Option (List (Option Lifetime))} {τs₁ τs₂ : List BC.Value}
     {vs₁ vs₂ : List Value}
     (h₁ : Place Γ Ω p k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁) π₁)
     (h₂ : Place Γ Ω p k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂) π₂) :
@@ -391,7 +391,7 @@ theorem Place.adt_index_eq
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {p : BC.Place} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {n₁ n₂ : Nat} {cons₁ cons₂ : Bool}
-    {αs₁ αs₂ : List (Option Lifetime)} {τs₁ τs₂ : List BC.Value}
+    {αs₁ αs₂ : Option (List (Option Lifetime))} {τs₁ τs₂ : List BC.Value}
     {vs₁ vs₂ : List Value}
     (h₁ : Place Γ Ω p k₁ (.adt T₁ n₁ cons₁ αs₁ τs₁ vs₁) π₁)
     (h₂ : Place Γ Ω p k₂ (.adt T₂ n₂ cons₂ αs₂ τs₂ vs₂) π₂) :
@@ -408,7 +408,7 @@ theorem Place.adt_constructor_eq
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
     {p : BC.Place} {k₁ k₂ : Capa} {π₁ π₂ : Path}
     {T₁ T₂ : String} {c₁ c₂ : Nat} {cons₁ cons₂ : Bool}
-    {αs₁ αs₂ : List (Option Lifetime)} {τs₁ τs₂ : List BC.Value}
+    {αs₁ αs₂ : Option (List (Option Lifetime))} {τs₁ τs₂ : List BC.Value}
     {vs₁ vs₂ : List Value}
     (h₁ : Place Γ Ω p k₁ (.adt T₁ c₁ cons₁ αs₁ τs₁ vs₁) π₁)
     (h₂ : Place Γ Ω p k₂ (.adt T₂ c₂ cons₂ αs₂ τs₂ vs₂) π₂) :

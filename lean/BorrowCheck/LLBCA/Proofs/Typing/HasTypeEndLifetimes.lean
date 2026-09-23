@@ -49,7 +49,9 @@ theorem latestFuture.endLifetimes
           change BC.Value.EndLifetimes D Ξ τs[i] τs'[i] at h
           exact h
 
-private theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
+/-- Ending a value is compatible with ending its deterministic BC view,
+    up to ordinary subtyping. -/
+theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ξ : LftCtx} (hD : D.WellFormed) :
     ∀ {v v' : Value} {τ' : BC.Value},
       v.EndLifetimes D Ξ v' →
@@ -279,57 +281,28 @@ private theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       | cons hsource _ _ _ _ _ => cases hsource
       | bot hsource _ => cases hsource
   | adt hsource hout hlenτ hendsτ hlenυ hendsυ ih =>
-      rename_i T n cons αs τs ρs υs υs'
       subst_vars
-      /- `Value.toBC` splits on `cons`; both branches keep the lifetime/type
-         arguments, which ending rewrites identically on the source and result.
-         End-Bottom may change an annotation, so the two type-argument endings
-         need not be equal; they are related by subtyping. -/
-      have hwfAdt : BC.Value.WellFormed D Δ.toBC (BC.Value.adt T αs τs) := by
-        cases cons with
-        | false => simpa only [Value.toBC] using hwf
-        | true =>
-            exact BC.Value.WellFormed.ofCons
-              (by simpa only [Value.toBC] using hwf)
-      have hlist : ∀ (σs : List BC.Value) (hlenσ : τs.length = σs.length),
-          (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Ξ τs[j] σs[j]) →
-          BC.Subtype D Δ.toBC Ξ ∅
-            (.adt T (BC.endLftArgs Ξ αs) ρs)
-            (.adt T (BC.endLftArgs Ξ αs) σs) := fun σs hlenσ hendsσ =>
-        ((BC.Value.EndLifetimes.adt rfl rfl hlenτ hendsτ).related hD hwfAdt
-          (BC.Value.EndLifetimes.adt rfl rfl hlenσ hendsσ)).1
-      cases cons with
-      | true =>
-          simp only [Value.toBC] at hbc
-          cases hbc with
-          | cons hsourceBC houtBC hlenBC hendsBC hlenυBC hendsυBC =>
-              injection hsourceBC with hT hn' hα hτ hυ
-              subst_vars
-              simp only [List.length_map] at hlenυBC
-              refine .cons (τs := ρs) (υs := υs'.map Value.toBC)
-                (by simp only [Value.toBC]; exact rfl) rfl ?_
-                (by simp only [List.length_map]; omega) ?_
-              · exact hlist _ hlenBC hendsBC
-              · intro k hk
-                simp only [List.length_map] at hk
-                have hkυ : k < υs.length := by omega
-                have hb := hendsυBC k (by simp only [List.length_map]; omega)
-                rw [List.getElem_map] at hb
-                simpa only [List.getElem_map] using ih k hkυ
-                  ((BC.Value.WellFormed.cons_iff.mp
-                    (by simpa only [Value.toBC] using hwf)).2.2
-                    υs[k].toBC
-                    (List.mem_map.mpr
-                      ⟨υs[k], List.getElem_mem hkυ, rfl⟩)) hb
-          | _ => simp only [reduceCtorEq] at *
-      | false =>
-          simp only [Value.toBC] at hbc
-          cases hbc with
-          | adt hsourceBC houtBC hlenBC hendsBC =>
-              injection hsourceBC with hT hα hτ
-              subst_vars
-              simpa only [Value.toBC] using hlist _ hlenBC hendsBC
-          | _ => simp only [reduceCtorEq] at *
+      simp only [Value.toBC] at hwf hbc ⊢
+      exact ((BC.Value.EndLifetimes.adt rfl rfl hlenτ hendsτ).related hD hwf hbc).1
+  | cons hsource hout hlenτ hcompτ hlenυ hendsυ ih =>
+      rename_i T n τs ρs υs υs'
+      subst_vars
+      simp only [Value.toBC] at hbc
+      obtain ⟨σs, ws, rfl, hlenBC, hlenυBC, hcompBC, hendsυBC⟩ := hbc.cons_inv
+      refine .cons (τs := ρs) (υs := υs'.map Value.toBC)
+        (by simp only [Value.toBC]) rfl (hlenτ.symm.trans hlenBC)
+        (fun j hj => (hcompτ j (by omega)).symm.trans (hcompBC j (by omega)))
+        (by simp only [List.length_map] at hlenυBC ⊢; omega) ?_
+      intro k hk
+      simp only [List.length_map] at hk
+      have hkυ : k < υs.length := by omega
+      have hb := hendsυBC k (by simpa only [List.length_map] using hkυ)
+      rw [List.getElem_map] at hb
+      simpa only [List.getElem_map] using ih k hkυ
+        ((BC.Value.WellFormed.cons_iff.mp
+          (by simpa only [Value.toBC] using hwf)).2.2
+          υs[k].toBC
+          (List.mem_map.mpr ⟨υs[k], List.getElem_mem hkυ, rfl⟩)) hb
   | botNone hsource hout hc =>
       subst_vars
       simp only [Value.toBC] at hbc
@@ -429,11 +402,10 @@ theorem BC.Value.existsEndLifetimes
   | adt T αs τs ihs =>
       obtain ⟨τs', hlen, hends⟩ := BC.Values.existsEndLifetimes Ξ τs ihs
       exact ⟨.adt T (BC.endLftArgs Ξ αs) τs', .adt rfl rfl hlen hends⟩
-  | cons T n αs τs υs ihτ ihυ =>
-      obtain ⟨τs', hlenτ, hendsτ⟩ := BC.Values.existsEndLifetimes Ξ τs ihτ
+  | cons T n τs υs ihτ ihυ =>
       obtain ⟨υs', hlenυ, hendsυ⟩ := BC.Values.existsEndLifetimes Ξ υs ihυ
-      exact ⟨.cons T n (BC.endLftArgs Ξ αs) τs' υs',
-        .cons rfl rfl hlenτ hendsτ hlenυ hendsυ⟩
+      exact ⟨.cons T n τs υs',
+        .cons rfl rfl rfl (fun _ _ => .refl rfl) hlenυ hendsυ⟩
 
 /-- LLBCα typing is preserved when a lifetime group is ended in the
     observed BC type.

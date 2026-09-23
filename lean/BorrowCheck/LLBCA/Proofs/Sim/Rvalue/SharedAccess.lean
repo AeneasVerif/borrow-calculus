@@ -746,16 +746,20 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       | _ =>
           clear decr
           simp only [reduceCtorEq] at *
-  | @cons _ _ _ T n consFlag βs τs' αs' τs'' vs μs
-      hv hσ hcompat hlen hcomponents ih =>
+  | @cons Γ₁ _ _ T n consFlag βs τs' τs'' vs μs
+      hv hσ hlenτ hcompat hlen hcomponents ih =>
       subst hv
       subst hσ
       subst σ₀
+      have hvals : Values.AllValidLifetimes Γ₁ vs := by
+        cases βs with
+        | none => exact hal
+        | some βs => exact hal.2.2
       cases hacc with
       | base hP hτ hPi =>
           subst hP; subst hτ; subst hPi
           exact ⟨_, pre, PlaceEval.base rfl rfl, hwhole, hal⟩
-      | @fieldCons nInner _ _ _ _ _ _ _ fieldValues fieldIndex _ innerP _ innerPi _
+      | @fieldCons nInner _ _ _ _ _ _ fieldValues fieldIndex _ innerP _ innerPi _
           hv hlookup hP hPi hinner =>
           injection hv
           subst_vars
@@ -769,8 +773,8 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
               (hcomponents fieldIndex hiValue)
               _ rfl fieldValues[fieldIndex] rfl
               (pre ++ [PathElem.field fieldIndex]) _
-              (Values.AllValidLifetimes.get hal.2.2 fieldIndex hiValue)
-              (BC.Values.AllValidLifetimes.get halσ.2.2 fieldIndex hiTarget)
+              (Values.AllValidLifetimes.get hvals fieldIndex hiValue)
+              (BC.Values.AllValidLifetimes.get halσ fieldIndex hiTarget)
               (hread.append
                 (Read.fieldAdt rfl
                   (List.getElem?_eq_getElem hiValue) rfl
@@ -816,10 +820,11 @@ private theorem placeEval_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       SharedSubtypeVT D Δ Γ v_a τ ∧ Value.AllValidLifetimes Γ v_a := by
   intro hk pre ρ hto hal hread
   subst k
+  obtain ⟨Α, hvalueWf⟩ := hwf.wellFormed_of_envRead hread
   exact placeEval_shared_subtype hwf hacyc hacc (.immut rfl rfl) v
     (hwf.sharedSubtype_refl hread hto)
     _ rfl _ rfl pre ρ hal
-    (toBC_allLive hal hto) hread
+    (toBC_allLive (hvalueWf.weak hwf.declsWf) hal hto) hread
 
 theorem access_shared {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {π : BC.Path}

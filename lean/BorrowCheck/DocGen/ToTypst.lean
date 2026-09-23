@@ -179,13 +179,16 @@ partial def mappedArgs
     if ← isProof arg then
       continue
     let (argFn, argArgs) := arg.getAppFnArgs
+    let optionalAdtLifetimes := entry.name == "avadt" && i == 3
     let explicitOptionalArgument :=
       (entry.name == "avdmb" && i == 3) ||
       (entry.name == "avdsb" && i == 2) ||
       (entry.name == "avbot" && i == 0) ||
+      optionalAdtLifetimes ||
       (entry.name == "prawcyclicrepr" && i > 0)
     let rendered ← if explicitOptionalArgument && argFn == ``Option.some then
-      pure s!"#psome(${← ppArg argArgs[1]!}$)"
+      let someArg := s!"#psome(${← ppArg argArgs[1]!}$)"
+      pure (if optionalAdtLifetimes then s!"({someArg})" else someArg)
     else if explicitOptionalArgument && argFn == ``Option.none then
       pure "#pnone"
     else if entry.argGrouped[i]?.getD false then
@@ -202,12 +205,21 @@ partial def ppTypst (e : Expr) : TypstM String := do
   | .fvar fid =>
     let decl ← fid.getDecl
     let ty ← whnf (← inferType e)
+    let uname := decl.userName.eraseMacroScopes.toString
+    let base := if uname.endsWith "?" then (uname.dropEnd 1).toString else uname
+    let listTy ← whnf (if ty.isAppOf ``Option then ty.getAppArgs[0]! else ty)
+    if listTy.isAppOf ``List then
+      if (← whnf listTy.getAppArgs[0]!).isAppOf ``Option then
+        let itemName :=
+          if base.endsWith "s'" then (base.dropEnd 2).toString ++ "'"
+          else if base.endsWith "s" then (base.dropEnd 1).toString
+          else base
+        let vector := s!"#ov(${translateName (Name.mkSimple itemName)}^?$)"
+        return if ty.isAppOf ``Option then s!"{vector}^?" else vector
     if ty.isAppOf ``Option then
       -- Optional values carry a `?` decoration in the reference. A binder that
       -- is *already* spelled with a trailing `?` (such as `n?`) must not gain a
       -- second one: strip it and let the decoration supply it.
-      let uname := decl.userName.eraseMacroScopes.toString
-      let base := if uname.endsWith "?" then (uname.dropEnd 1).toString else uname
       return s!"{translateName (Name.mkSimple base)}^?"
     return translateNameAux decl.userName (!ty.isAppOf ``List)
   | .lit (.natVal n) => return toString n
@@ -232,7 +244,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
         if xs.size == 2 then
           let constraintTy ← inferType xs[1]!
           let (constraintFn, constraintArgs) := constraintTy.getAppFnArgs
-          let name := translateName (← xs[0]!.fvarId!.getDecl).userName
+          let name ← ppTypst xs[0]!
           if constraintFn == ``LT.lt then
             let upper := constraintArgs[constraintArgs.size - 1]!
             return some s!"forall {name} < {← ppTypst upper}, {← ppTypst body}"
@@ -256,7 +268,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
          dropping the hypotheses they stand for; recursing lets each of those be
          picked up by the `isArrow` case above and rendered as an implication. -/
       return ← forallBoundedTelescope e (some 1) fun xs body => do
-        let name := translateName (← xs[0]!.fvarId!.getDecl).userName
+        let name ← ppTypst xs[0]!
         return s!"forall {name}, {← ppTypst body}"
     let appFn := e.getAppFn
     if let .fvar _ := appFn then
@@ -384,7 +396,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
     -- Set-builder `{x | p x}`: open the predicate's binder and render the body.
     if fn == ``Set.ofPred && args.size ≥ 2 && args[args.size - 1]!.isLambda then
       return ← lambdaBoundedTelescope args[args.size - 1]! 1 fun xs body => do
-        let name := translateName (← xs[0]!.fvarId!.getDecl).userName
+        let name ← ppTypst xs[0]!
         return "{" ++ name ++ " | " ++ (← ppTypst body) ++ "}"
     -- Explicit notation takes precedence over the generic `s.field` display.
     if let some pinfo := (← getEnv).getProjectionFnInfo? fn then
@@ -411,6 +423,11 @@ partial def ppTypst (e : Expr) : TypstM String := do
       let (rhsFn, rhsArgs) := rhs.getAppFnArgs
       if rhsFn == ``Option.some && !(← rendersAsNotation lhs) then
         return s!"{← ppTypst lhs} = #psome(${← ppTypst rhsArgs[1]!}$)"
+      if rhsFn == ``Option.none && !(← rendersAsNotation lhs) then
+        let listTy ← whnf rhsArgs[0]!
+        if listTy.isAppOf ``List then
+          if (← whnf listTy.getAppArgs[0]!).isAppOf ``Option then
+            return s!"{← ppTypst lhs} = #pnone"
       return s!"{← ppTypst lhs} = {← ppTypst rhs}"
     if fn == ``Ne then
       return s!"{← ppTypst args[1]!} != {← ppTypst args[2]!}"
@@ -435,8 +452,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
       -- `∃ x, body`: open the binder(s) and render as `exists x, body`.
       if args.size ≥ 2 then
         return ← Lean.Meta.lambdaTelescope args[1]! fun xs body => do
-          let names ← xs.mapM fun x => do
-            return translateName (← x.fvarId!.getDecl).userName
+          let names ← xs.mapM ppTypst
           return s!"exists {String.intercalate " " names.toList}, {← ppTypst body}"
     -- A bare conversion function is passed to `List.map` in its equations.
     if fn == `BorrowCheck.LLBCA.Value.toBC && args.isEmpty then

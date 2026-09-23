@@ -317,13 +317,45 @@ theorem Value.loanId_eq_some_iff {v : Value} {ℓ : LoanId} :
       (∃ vis α₀ α τ_f τs, v = .mutLoan vis ℓ α₀ α τ_f τs) ∨
       (∃ vis α τ_f τs, v = .cyclicMutLoan vis ℓ α τ_f τs) ∨
       (∃ vis α w, v = .shrLoan vis ℓ α w) := by
-  cases v <;> simp [Value.loanId, eq_comm]
+  cases v with
+  | lit => simp [Value.loanId]
+  | var => simp [Value.loanId]
+  | tuple => simp [Value.loanId]
+  | mutLoan => simp [Value.loanId, eq_comm]
+  | mutBorrow => simp [Value.loanId]
+  | deadMutBorrow => simp [Value.loanId]
+  | cyclicMutLoan => simp [Value.loanId, eq_comm]
+  | cyclicMutBorrow => simp [Value.loanId]
+  | virtualMutLoan => simp [Value.loanId]
+  | fakeMutLoan => simp [Value.loanId]
+  | shrLoan => simp [Value.loanId, eq_comm]
+  | shrBorrow => simp [Value.loanId]
+  | deadShrBorrow => simp [Value.loanId]
+  | box => simp [Value.loanId]
+  | adt => simp [Value.loanId]
+  | bot => simp [Value.loanId]
 
 theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
     v.mutBorrowId = some ℓ ↔
       (∃ α₀ α τ_p w, v = .mutBorrow ℓ α₀ α τ_p w) ∨
       (∃ β τ_p τ_c w, v = .cyclicMutBorrow ℓ β τ_p τ_c w) := by
-  cases v <;> simp [Value.mutBorrowId, eq_comm]
+  cases v with
+  | lit => simp [Value.mutBorrowId]
+  | var => simp [Value.mutBorrowId]
+  | tuple => simp [Value.mutBorrowId]
+  | mutLoan => simp [Value.mutBorrowId]
+  | mutBorrow => simp [Value.mutBorrowId, eq_comm]
+  | deadMutBorrow => simp [Value.mutBorrowId]
+  | cyclicMutLoan => simp [Value.mutBorrowId]
+  | cyclicMutBorrow => simp [Value.mutBorrowId, eq_comm]
+  | virtualMutLoan => simp [Value.mutBorrowId]
+  | fakeMutLoan => simp [Value.mutBorrowId]
+  | shrLoan => simp [Value.mutBorrowId]
+  | shrBorrow => simp [Value.mutBorrowId]
+  | deadShrBorrow => simp [Value.mutBorrowId]
+  | box => simp [Value.mutBorrowId]
+  | adt => simp [Value.mutBorrowId]
+  | bot => simp [Value.mutBorrowId]
 
 /-- The structural simulation invariant, excluding cycle containment and
     counted acyclicity, carried as **named fields**. `held` is a distinguished prefix of

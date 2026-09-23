@@ -314,15 +314,15 @@ private theorem WfEndable.substDecl {D : DeclCtx} (hD : D.WellFormed)
         forgetCase hD hlenα hne.1 hbβ
           (fun hg => LftSubstOk.of_entailed (hcons hg))
           hvars (Values.ArityOk.mem hokυ) hforgetW⟩
-  | cons U n βs υs ws ihυ ihw =>
+  | cons U n υs ws ihυ ihw =>
       intro hwf hok hb hne
       simp only [Value.noEmptyLifetime] at hne
       simp only [Value.substDecl, Value.Endable]
       obtain ⟨_, _, _, _, hokws⟩ := hok
       refine Values.EndableAll.of_mem (fun σ hmem => ?_)
       obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hmem
-      refine ihw w hw (WfEndables.mem hwf.2 hw) (Values.ArityOk.mem hokws hw) ?_
-        (hne.2.2 w hw)
+      refine ihw w hw (WfEndables.mem hwf hw) (Values.ArityOk.mem hokws hw) ?_
+        (hne.2 w hw)
       exact fun a ha => hb a (by
         simp only [Value.allLifetimes]
         exact Finset.mem_union_right _ (Values.mem_foldl_allLifetimes hw ha))
@@ -468,17 +468,12 @@ private theorem Value.lifetimes_allLive {Γ : LftCtx} :
       · rcases Values.mem_foldl_lifetimes_iff.mp ha with ha | ⟨w, hw, haw⟩
         · simp at ha
         · exact ih w hw (Values.AllValidLifetimes.mem h.2 hw) a haw
-  | cons U n βs τs υs ihτ ihυ =>
+  | cons U n τs υs ihτ ihυ =>
       intro h a ha
-      simp only [Value.lifetimes, Finset.mem_union] at ha
-      rcases ha with (ha | ha) | ha
-      · exact hlist h.1 a ha
-      · rcases Values.mem_foldl_lifetimes_iff.mp ha with ha | ⟨w, hw, haw⟩
-        · simp at ha
-        · exact ihτ w hw (Values.AllValidLifetimes.mem h.2.1 hw) a haw
-      · rcases Values.mem_foldl_lifetimes_iff.mp ha with ha | ⟨w, hw, haw⟩
-        · simp at ha
-        · exact ihυ w hw (Values.AllValidLifetimes.mem h.2.2 hw) a haw
+      simp only [Value.lifetimes] at ha
+      rcases Values.mem_foldl_lifetimes_iff.mp ha with ha | ⟨w, hw, haw⟩
+      · simp at ha
+      · exact ihυ w hw (Values.AllValidLifetimes.mem h hw) a haw
 
 /-- `Value.AllValidLifetimes` is exactly liveness of every lifetime the value mentions. -/
 private theorem Value.allLive_of_lifetimes {Γ : LftCtx} :
@@ -540,18 +535,11 @@ private theorem Value.allLive_of_lifetimes {Γ : LftCtx} :
       refine Values.AllValidLifetimes.of_mem (fun w hw => ih w hw (fun a ha => h a ?_))
       simp only [Value.lifetimes]
       exact Finset.mem_union_right _ (Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨_, hw, ha⟩))
-  | cons U n βs τs υs ihτ ihυ =>
+  | cons U n τs υs ihτ ihυ =>
       intro h
-      refine ⟨hlist (fun a ha => h a (by
-          simp only [Value.lifetimes]
-          exact Finset.mem_union_left _ (Finset.mem_union_left _ ha))), ?_, ?_⟩
-      · refine Values.AllValidLifetimes.of_mem (fun w hw => ihτ w hw (fun a ha => h a ?_))
-        simp only [Value.lifetimes]
-        exact Finset.mem_union_left _
-          (Finset.mem_union_right _ (Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨_, hw, ha⟩)))
-      · refine Values.AllValidLifetimes.of_mem (fun w hw => ihυ w hw (fun a ha => h a ?_))
-        simp only [Value.lifetimes]
-        exact Finset.mem_union_right _ (Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨_, hw, ha⟩))
+      refine Values.AllValidLifetimes.of_mem (fun w hw => ihυ w hw (fun a ha => h a ?_))
+      simp only [Value.lifetimes]
+      exact Values.mem_foldl_lifetimes_iff.mpr (Or.inr ⟨_, hw, ha⟩)
 
 theorem Value.AllValidLifetimes.of_lifetimes_subset {Γ : LftCtx} {τ : Value}
     (h : τ.lifetimes ⊆ Γ.live) : Value.AllValidLifetimes Γ τ :=

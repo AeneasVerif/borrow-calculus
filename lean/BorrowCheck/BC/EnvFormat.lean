@@ -255,8 +255,8 @@ def Value.fmt : Value → String
   | .adt T αs τs =>
       let args := (αs.map optionalLifetimeFmt) ++ (τs.map Value.fmt)
       s!"{T}⟨{String.intercalate ", " args}⟩"
-  | .cons T n αs τs υs =>
-      let args := (αs.map optionalLifetimeFmt) ++ (τs.map Value.fmt)
+  | .cons T n τs υs =>
+      let args := τs.map Value.fmt
       let fields := υs.map Value.fmt
       s!"{T}.C{n}⟨{String.intercalate ", " args}⟩ ({String.intercalate ", " fields})"
   | .bot v => s!"⊥({v.fmt})"

@@ -63,7 +63,7 @@ theorem snapshot_binding_provenance
     constructor
     · intro Ξ hvalid
       exact p.2.cyclicSnapshot_allValid false hvalid
-        (Value.snapshot_lives_of_partners hvalid hpairs)
+        (Value.snapshot_lives_of_partners (hv.weak hwf.declsWf) hvalid hpairs)
     · exact snapshot_var_frozen hrel (hvars p hp)
   constructor
   · rw [snapshot_bindings_map]
@@ -116,7 +116,7 @@ theorem cyclic_snapshot_root_support
   refine PreparationSupport.update hl ?_ ?_
   · intro Ξ hvalid
     exact v.cyclicSnapshot_allValid false hvalid
-      (Value.snapshot_lives_of_partners hvalid hpairs)
+      (Value.snapshot_lives_of_partners (hv.weak hwf.declsWf) hvalid hpairs)
   · intro Γ₀ hvars
     exact snapshot_var_frozen hrel hvars
 

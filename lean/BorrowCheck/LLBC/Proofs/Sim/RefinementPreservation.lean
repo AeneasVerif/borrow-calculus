@@ -230,7 +230,7 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     exact ih i (by omega) (h _ (List.getElem_mem (by omega)))
   case adt =>
     intro Α Λ v v' T tag cons cons' αs αs' ts ts' vs vs'
-      hv hv' hh hlen hs ht ih h
+      hv hv' hshape hshape' hlents hargs hh hlen hs ht ih h
     subst v; subst v'; simp only [Value.CyclicBaseShape] at h ⊢
     intro u hu
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu

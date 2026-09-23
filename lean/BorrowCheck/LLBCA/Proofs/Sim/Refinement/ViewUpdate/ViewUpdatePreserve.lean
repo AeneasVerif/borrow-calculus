@@ -233,10 +233,13 @@ theorem Write.subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       intro Γ Α
       have hb := ih (hread.after_step (by simpa [Value.childAt] using hget)) hback Γ Α
       cases cons with
-      | false => exact .refl (by simp only [Value.toBC])
+      | false =>
+          cases αs with
+          | none => exact .refl (by simp only [Value.toBC])
+          | some αs => exact .refl (by simp only [Value.toBC])
       | true =>
           simp only [Value.toBC]
-          refine .cons rfl rfl (.refl rfl) (by simp) ?_
+          refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) ?_
           intro j hj
           simpa only [List.getElem_map] using
             toBC_set_subtypes hget hb j (by simpa using hj)
@@ -448,12 +451,24 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           have hb := hw.subtype_back hr.toRead hback Γ Α
           have hvalid' : (Value.tuple vs).loanSet ⊆ Λ := by
             simpa only [Value.loanSet, Value.loans] using hvalid
-          obtain ⟨T_d, hT, hαs, hτs, hcBound, hfields⟩ := hwf.1
-          refine .adt rfl rfl (.refl rfl) (by simp)
+          obtain ⟨T_d, hT, hshape, hαs, hτs, hcBound, hfields⟩ := hwf.1
+          refine .adt rfl rfl hshape hshape rfl (fun _ _ => .refl rfl) ?_ (by simp)
             (subtype_set_fields hget hvalid' hs) ?_
+          · intro xs ys hx hy
+            have he := Option.some.inj (hx.symm.trans hy)
+            cases he
+            exact .refl rfl
           · intro hcons
-            refine ⟨T_d, hT, hcBound, ?_⟩
+            have hsome : ∃ ls, αs = some ls := by
+              cases αs with
+              | none =>
+                  have htrue := hshape.mpr rfl
+                  simp [hcons] at htrue
+              | some ls => exact ⟨ls, rfl⟩
+            obtain ⟨ls, rfl⟩ := hsome
+            refine ⟨T_d, ls, rfl, hT, hαs ls rfl, hcBound, ?_⟩
             intro τf hτf j hj hj'
+            simp only [Option.getD_some] at hfields
             obtain ⟨hlen, hcompat, htypes⟩ := hfields τf hτf
             have htype := htypes hcons j (by simpa using hj) hj'
             by_cases hji : j = i

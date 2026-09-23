@@ -5,10 +5,10 @@
   `BC.Subtype.retargetValue` shows that whenever `v.toBC = τ` and `τ ⊑ τ'` in BC,
   the LLBCα value `v` can be retargeted to a `v'` with `Value.Retargets … v τ'`.
 
-  **Design (post cut-elimination).**  The core `retargetValueAux` recurses on the
-  *trans-free* mirror `BC.SubtypeTF` obtained from the incoming `BC.Subtype` by
-  `Subtype.toTransFree` (cut elimination for `Subtype-Trans`, `BC/Proofs/
-  TransFree.lean`). Dropping `Subtype-Trans` removes the case whose unbounded
+  The core `retargetValueAux` recurses on the enriched *trans-free* relation
+  `BC.SubtypeTF` obtained from the incoming `BC.Subtype` by the proved
+  `Subtype.toTransFree` in `BC/Proofs/TransFree.lean`.
+  Dropping `Subtype-Trans` removes the case whose unbounded
   intermediate type sank every value/type-size measure, so termination reverts
   to the pre-`b9fde8b` lexicographic measure `(sizeOf targetTy, sizeOf v)`:
   target-shrinking rules (`box`, borrows, `…-Right`, ADT fields including
@@ -17,7 +17,9 @@
   `Subtype-Adt-Struct` the field is retargeted along the composite
   `σ_k ⊑ 𝒟[T].fieldTypes 0 ᾱ τ̄ [k] ⊑ ῡ_k` (field `HasType` ∘ rule premise),
   normalised trans-free by `Subtype.toTransFree`, landing at the strict subterm
-  `ῡ_k` of the target.
+  `ῡ_k` of the target. The folded structural comparison instead retypes unchanged
+  runtime fields, using the unique-constructor premise to identify tag zero;
+  it does not recurse on expanded declaration fields.
 -/
 module
 
@@ -165,9 +167,35 @@ private theorem retargets_of_cyclicMutLoan {Δ : TyVarCtx} {Γ : LftCtx}
     (by simp [Value.toBC, latestFuture_append, latestFuture]),
     ⟨hal.1, hal.2.1, hallAll⟩, hwt_out, hwt_out.mutLoanLinked, ?_, ?_⟩
   · intro Q k α₀ α' τ_p v_c hr
-    cases hr <;> simp_all
+    cases hr with
+    | base => simp_all
+    | var => simp_all
+    | derefBox => simp_all
+    | derefMutBorrow => simp_all
+    | deadMutBorrow => simp_all
+    | deadShrBorrow => simp_all
+    | cyclicMutBorrow => simp_all
+    | virtualMutLoan => simp_all
+    | fakeMutLoan => simp_all
+    | bot => simp_all
+    | shrLoan => simp_all
+    | fieldTuple => simp_all
+    | fieldAdt => simp_all
   · intro Q k P α₀ τ₀ α' τ hr
-    cases hr <;> simp_all
+    cases hr with
+    | base => simp_all
+    | var => simp_all
+    | derefBox => simp_all
+    | derefMutBorrow => simp_all
+    | deadMutBorrow => simp_all
+    | deadShrBorrow => simp_all
+    | cyclicMutBorrow => simp_all
+    | virtualMutLoan => simp_all
+    | fakeMutLoan => simp_all
+    | bot => simp_all
+    | shrLoan => simp_all
+    | fieldTuple => simp_all
+    | fieldAdt => simp_all
 
 /-- The hidden-loan alternatives of the `ToBC` inversions: a hidden *concrete*
     mutable loan is refuted, a hidden *cyclic* one is re-hidden. -/
@@ -186,51 +214,9 @@ private theorem retargets_of_hidden {Δ : TyVarCtx} {Γ : LftCtx}
   · obtain ⟨ℓ, α, τ_f, τs, rfl, rfl⟩ := hcyc
     exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT halT hsub
 
-/-- **Trans-free ADT-to-ADT inversion, at every `Α`.**
-
-    `BC.Subtype.adt_inv` is pinned at `Α = ∅`: with `Subtype-Trans` available an
-    ADT-to-ADT derivation may detour through a shared loan that
-    `Subtype-SharedLoan-Subsumed` peels off again, so "the source has shape `X`"
-    inversions fail at a nonempty index. The trans-free mirror has no such
-    detour — an ADT source with an ADT target matches only `Subtype-Refl` and
-    `Subtype-Adt` — so the inversion holds at every index. -/
-private theorem subtypeTF_adt_inv {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-    {T : String} {T_d : BC.TypeDecl}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value}
-    (hd : D.HasTypeDecl T T_d)
-    (h : BC.SubtypeTF D Δ.toBC Γ Α (.adt T αs τs) (.adt T αs' τs')) :
-    ∃ _ : αs.length = αs'.length, ∃ _ : τs.length = τs'.length,
-      (∀ i (hi : i < αs.length) (hi' : i < αs'.length),
-        BC.LftComp Γ (T_d.lftVariance i) αs[i] αs'[i]) ∧
-      (∀ j (hj : j < τs.length) (hj' : j < τs'.length),
-        BC.SubtypeV D Δ.toBC Γ (T_d.tyVarVariance j) τs[j] τs'[j]) := by
-  have hdiag : ∀ (q : BC.Variance) (μ : BC.Value),
-      BC.SubtypeV D Δ.toBC Γ q μ μ := by
-    intro q μ
-    cases q with
-    | covariant => exact .covariant (.refl rfl)
-    | contravariant => exact .contravariant (.refl rfl)
-    | invariant => exact .invariant (.refl rfl) (.refl rfl)
-  cases h with
-  | refl heq =>
-      injection heq with _ hαs hτs
-      subst hαs
-      subst hτs
-      exact ⟨rfl, rfl, fun i _ _ => BC.LftComp.refl' _ _ _,
-        fun j _ _ => hdiag _ _⟩
-  | adt hv ht hd' hlenα hlft hlenτ hargs =>
-      injection hv with hT hαs hτs
-      injection ht with _ hαs' hτs'
-      subst hT
-      subst hαs
-      subst hτs
-      subst hαs'
-      subst hτs'
-      obtain rfl := hd.unique hd'
-      exact ⟨hlenα, hlenτ, fun i hi _ => hlft i hi,
-        fun j hj _ => (hargs j hj).toSubtypeV⟩
-  | _ => simp only [reduceCtorEq] at *
-
+/- Core folded-header variance inversion is false after metadata-erasing
+   unfold/refold. Constructor cases below use pointwise annotation Compat
+   and the target's structural WF, not a folded-header ordering. -/
 set_option maxHeartbeats 1000000 in
 private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {τ targetTy : BC.Value}
@@ -674,7 +660,20 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           ⟨hal.1, hal.2.1, hal'.1, hal'.2⟩, hwt_out,
           hwt_out.mutLoanLinked, (by
             intro Q k α₀ α τ_p v_c hr
-            cases hr <;> simp_all), hshared_out⟩
+            cases hr with
+            | base => simp_all
+            | var => simp_all
+            | derefBox => simp_all
+            | derefMutBorrow => simp_all
+            | deadMutBorrow => simp_all
+            | deadShrBorrow => simp_all
+            | cyclicMutBorrow => simp_all
+            | virtualMutLoan => simp_all
+            | fakeMutLoan => simp_all
+            | bot => simp_all
+            | shrLoan => simp_all
+            | fieldTuple => simp_all
+            | fieldAdt => simp_all), hshared_out⟩
       · cases v_inner with
         | none =>
             have hsub_out : Subtype D Δ Γ Α Λ
@@ -689,9 +688,35 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               ⟨hal'.1, hal'.2⟩, hwt_out,
               hwt_out.mutLoanLinked, (by
                 intro Q k α₀ α τ_p v_c hr
-                cases hr <;> simp_all), (by
+                cases hr with
+                | base => simp_all
+                | var => simp_all
+                | derefBox => simp_all
+                | derefMutBorrow => simp_all
+                | deadMutBorrow => simp_all
+                | deadShrBorrow => simp_all
+                | cyclicMutBorrow => simp_all
+                | virtualMutLoan => simp_all
+                | fakeMutLoan => simp_all
+                | bot => simp_all
+                | shrLoan => simp_all
+                | fieldTuple => simp_all
+                | fieldAdt => simp_all), (by
                 intro Q k P α₀ τ₀ α τ hr
-                cases hr <;> simp_all)⟩
+                cases hr with
+                | base => simp_all
+                | var => simp_all
+                | derefBox => simp_all
+                | derefMutBorrow => simp_all
+                | deadMutBorrow => simp_all
+                | deadShrBorrow => simp_all
+                | cyclicMutBorrow => simp_all
+                | virtualMutLoan => simp_all
+                | fakeMutLoan => simp_all
+                | bot => simp_all
+                | shrLoan => simp_all
+                | fieldTuple => simp_all
+                | fieldAdt => simp_all)⟩
         | some w =>
             have hsub_out : Subtype D Δ Γ Α Λ
                 (.deadShrBorrow α τ (some w))
@@ -798,9 +823,35 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               ⟨hal'.1, hal'.2.1, hal'.2.2⟩, hwt_out,
               hwt_out.mutLoanLinked, (by
                 intro Q k α₀ α τ_p v_c hr
-                cases hr <;> simp_all), (by
+                cases hr with
+                | base => simp_all
+                | var => simp_all
+                | derefBox => simp_all
+                | derefMutBorrow => simp_all
+                | deadMutBorrow => simp_all
+                | deadShrBorrow => simp_all
+                | cyclicMutBorrow => simp_all
+                | virtualMutLoan => simp_all
+                | fakeMutLoan => simp_all
+                | bot => simp_all
+                | shrLoan => simp_all
+                | fieldTuple => simp_all
+                | fieldAdt => simp_all), (by
                 intro Q k P α₀ τ₀ α τ hr
-                cases hr <;> simp_all)⟩
+                cases hr with
+                | base => simp_all
+                | var => simp_all
+                | derefBox => simp_all
+                | derefMutBorrow => simp_all
+                | deadMutBorrow => simp_all
+                | deadShrBorrow => simp_all
+                | cyclicMutBorrow => simp_all
+                | virtualMutLoan => simp_all
+                | fakeMutLoan => simp_all
+                | bot => simp_all
+                | shrLoan => simp_all
+                | fieldTuple => simp_all
+                | fieldAdt => simp_all)⟩
         | some w =>
             have hsub_out : Subtype D Δ Γ Α Λ
                 (.deadMutBorrow α τ_p τ_c (some w))
@@ -1060,9 +1111,35 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                 · exact hal'.2⟩,
               hwt_out, hwt_out.mutLoanLinked, (by
                 intro Q k α₀ α τ_p v_c hr
-                cases hr <;> simp_all), (by
+                cases hr with
+                | base => simp_all
+                | var => simp_all
+                | derefBox => simp_all
+                | derefMutBorrow => simp_all
+                | deadMutBorrow => simp_all
+                | deadShrBorrow => simp_all
+                | cyclicMutBorrow => simp_all
+                | virtualMutLoan => simp_all
+                | fakeMutLoan => simp_all
+                | bot => simp_all
+                | shrLoan => simp_all
+                | fieldTuple => simp_all
+                | fieldAdt => simp_all), (by
                 intro Q k P α₀ τ₀ α τ hr
-                cases hr <;> simp_all)⟩
+                cases hr with
+                | base => simp_all
+                | var => simp_all
+                | derefBox => simp_all
+                | derefMutBorrow => simp_all
+                | deadMutBorrow => simp_all
+                | deadShrBorrow => simp_all
+                | cyclicMutBorrow => simp_all
+                | virtualMutLoan => simp_all
+                | fakeMutLoan => simp_all
+                | bot => simp_all
+                | shrLoan => simp_all
+                | fieldTuple => simp_all
+                | fieldAdt => simp_all)⟩
       · /- `Subtype-CyclicMutableLoan`: the same move, but a cyclic loan's
            lifetime is optional, so no `cases β` is needed. -/
         subst hα
@@ -1085,9 +1162,35 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
             · exact hal'.2⟩,
           hwt_out, hwt_out.mutLoanLinked, (by
             intro Q k α₀ α τ_p v_c hr
-            cases hr <;> simp_all), (by
+            cases hr with
+            | base => simp_all
+            | var => simp_all
+            | derefBox => simp_all
+            | derefMutBorrow => simp_all
+            | deadMutBorrow => simp_all
+            | deadShrBorrow => simp_all
+            | cyclicMutBorrow => simp_all
+            | virtualMutLoan => simp_all
+            | fakeMutLoan => simp_all
+            | bot => simp_all
+            | shrLoan => simp_all
+            | fieldTuple => simp_all
+            | fieldAdt => simp_all), (by
             intro Q k P α₀ τ₀ α τ hr
-            cases hr <;> simp_all)⟩
+            cases hr with
+            | base => simp_all
+            | var => simp_all
+            | derefBox => simp_all
+            | derefMutBorrow => simp_all
+            | deadMutBorrow => simp_all
+            | deadShrBorrow => simp_all
+            | cyclicMutBorrow => simp_all
+            | virtualMutLoan => simp_all
+            | fakeMutLoan => simp_all
+            | bot => simp_all
+            | shrLoan => simp_all
+            | fieldTuple => simp_all
+            | fieldAdt => simp_all)⟩
       · subst hα
         cases β with
         | none =>
@@ -1321,14 +1424,32 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           intros
           rename_i hvv hττ
           rename_i Tv nn vas vts υs
-          injection hττ with hT hα hτ
-          subst hT; subst hα; subst hτ
           subst hvv
+          have hsome : ∃ lfts, vas = some lfts := by
+            cases vas with
+            | none =>
+                obtain ⟨Td, hd, hshape, _⟩ := hwt.1
+                simp at hshape
+            | some lfts => exact ⟨lfts, rfl⟩
+          obtain ⟨lfts, rfl⟩ := hsome
+          simp only [Option.getD_some] at hττ
+          injection hττ with hT hα hτ
+          subst Tv; subst lfts; subst vts
           have hmutLoan :
               Value.MutLoanLinked D Δ Γ (.adt T nn false as ts υs) :=
             hwt.mutLoanLinked
-          obtain ⟨⟨T_d, hd, hlenαs, hlenτs, hnnlt, hmatch⟩, hwfυs⟩ := hwt
+          obtain ⟨⟨T_d, hd, hshape, hlenαs, hlenτs, hnnlt, hmatch⟩, hwfυs⟩ := hwt
+          simp only [Option.getD_some] at hmatch
           obtain rfl := hd.unique hdB
+          have hlenαs' : as'.length = T_d.lifetimes.length := by
+            have := hlenαs as rfl
+            omega
+          have hcompArgs : ∀ j (hj : j < ts.length), BC.Compat D ts[j] ts'[j] := by
+            intro j hj
+            exact BC.Compat.ofShape
+              ((BC.Value.WellFormed.adt_iff.mp hwfτ).2 _ (List.getElem_mem hj))
+              ((BC.Value.WellFormed.adt_iff.mp hwfT).2 _ (List.getElem_mem (by omega)))
+              (hargs j hj).toSubtypeV.toShape
           have hbcsub : BC.Subtype D Δ.toBC Γ Α (.adt T as ts) (.adt T as' ts') :=
             .adt rfl rfl hd hlenα hlft hlenτ (fun j hj => (hargs j hj).toSubtypeV)
           -- reading into the retargeted value is reading into the original one:
@@ -1379,9 +1500,14 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
             intro k hk hk'
             obtain ⟨hlenυf, _, hhas⟩ := hmatch _ rfl
             exact BC.Subtype.trans
-              (hhas rfl k hk (by omega)) (hfsub nn k (by omega))
+              (hhas trivial k hk (by omega)) (hfsub nn k (by omega))
           refine ⟨.adt T nn false as' ts' υs,
-            .adt rfl rfl hbcsub rfl (fun k _ => .refl rfl) ?_,
+            .adt rfl rfl (by simp) (by simp) hlenτ hcompArgs
+              (fun xs ys hx hy => by
+                cases Option.some.inj hx
+                cases Option.some.inj hy
+                exact hbcsub)
+              rfl (fun k _ => .refl rfl) ?_,
             (by simp only [Value.toBC]), ?_, ?_, ?_, ?_, ?_⟩
           /- `Subtype-Adt` moves the value's arguments to the subtyping target
              `(ᾱ', τ̄')` and leaves the field values `ῡ` untouched, so no field
@@ -1405,17 +1531,20 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                  follow from `hwt.mutLoanLinked`, `hmutb` and `hshared`. -/
           case _ =>
               intro _
-              refine ⟨T_d, hd, hnnlt, ?_⟩
+              refine ⟨T_d, as', rfl, hd, hlenαs', hnnlt, ?_⟩
               intro τf hτf k hk hk'
               subst hτf
               exact hhasType k hk hk'
           case _ =>
               exact ⟨hal'.1, hallts', hal.2.2⟩
           case _ =>
-              refine ⟨⟨T_d, hd, by omega, by omega,
+              refine ⟨⟨T_d, hd, by simp,
+                (by intro xs hx; cases Option.some.inj hx; exact hlenαs'), by omega,
                 hnnlt, ?_⟩,
-                hwfυs.1, hwfT⟩
+                hwfυs.1, (BC.Value.WellFormed.adt_iff.mp hwfT).2⟩
+              dsimp only
               rintro τf rfl
+              simp only [Option.getD_some]
               obtain ⟨hlenυf, hcompat, _⟩ := hmatch _ rfl
               refine ⟨by rw [hlenυf]; exact hlenf nn, fun k hk hk' => ?_,
                 fun _ k hk hk' => hhasType k hk hk'⟩
@@ -1469,50 +1598,130 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           | shrBorrow | deadShrBorrow | box | bot =>
           intros
           simp only [reduceCtorEq, BC.Literal.Val.toType] at *
-  | cons hv ht hargs hlenυ hfields =>
+  | adtStructAdt hv ht hdB hone hlenα hlenα' hlenτ hcompArgs hfields =>
+      rename_i T T_d as as' ts ts'
+      subst hv; subst ht
+      apply Value.toBC_cases hto
+      case adt =>
+          intros
+          rename_i Tv nn vas vts υs hvv hττ
+          subst hvv
+          have hsome : ∃ lfts, vas = some lfts := by
+            cases vas with
+            | none =>
+                obtain ⟨Td, hd, hshape, _⟩ := hwt.1
+                simp at hshape
+            | some lfts => exact ⟨lfts, rfl⟩
+          obtain ⟨lfts, rfl⟩ := hsome
+          simp only [Option.getD_some] at hττ
+          injection hττ with hT hα hτ
+          subst Tv; subst lfts; subst vts
+          have hmutLoan : Value.MutLoanLinked D Δ Γ (.adt T nn false as ts υs) :=
+            hwt.mutLoanLinked
+          obtain ⟨⟨Td, hd, hshape, hlenαs, hlenτs, hnnlt, hmatch⟩, hwfυs⟩ := hwt
+          obtain rfl := hd.unique hdB
+          have hn0 : nn = 0 := by omega
+          subst nn
+          simp only [Option.getD_some] at hmatch
+          have hlenf : (Td.fieldTypes 0 as ts).length = (Td.fieldTypes 0 as' ts').length := by
+            simp only [BC.TypeDecl.fieldTypes, List.length_map]
+          have hhasType : ∀ k (hk : k < υs.length)
+              (hk' : k < (Td.fieldTypes 0 as' ts').length),
+              HasType D Δ Γ Α υs[k] (Td.fieldTypes 0 as' ts')[k] := by
+            intro k hk hk'
+            obtain ⟨hlenυf, _, hhas⟩ := hmatch _ rfl
+            exact BC.Subtype.trans (hhas trivial k hk (by omega))
+              (hfields k (by omega)).toSubtype
+          have hreadConv : ∀ {Q : PathElems} {r : Value},
+              Read (.adt T 0 false as' ts' υs) Q r →
+              Read (.adt T 0 false as ts υs) Q r ∨ r = .adt T 0 false as' ts' υs := by
+            intro Q r hr
+            cases hr with
+            | base hP hv => exact Or.inr hv
+            | fieldAdt hv hlookup hP hinner =>
+                injection hv with _ _ _ _ _ hυ
+                subst hυ
+                exact Or.inl (.fieldAdt rfl hlookup hP hinner)
+            | _ => simp only [reduceCtorEq] at *
+          refine ⟨.adt T 0 false as' ts' υs,
+            .adt rfl rfl (by simp) (by simp) hlenτ hcompArgs
+              (fun xs ys hx hy => by
+                cases Option.some.inj hx
+                cases Option.some.inj hy
+                exact hsubOrig)
+              rfl (fun k _ => .refl rfl) ?_,
+            (by simp only [Value.toBC]), ?_, ?_, ?_, ?_, ?_⟩
+          · intro _
+            exact ⟨Td, as', rfl, hd, hlenα', hnnlt, fun τf hτf k hk hk' => by
+              subst hτf
+              exact hhasType k hk hk'⟩
+          · refine ⟨hal'.1, ?_, hal.2.2⟩
+            intro τ hτ
+            obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
+            exact BC.Values.AllValidLifetimes.getElem hal'.2 j hj
+          · refine ⟨⟨Td, hd, by simp,
+              (by intro xs hx; cases Option.some.inj hx; exact hlenα'), by omega,
+              hnnlt, ?_⟩, hwfυs.1, (BC.Value.WellFormed.adt_iff.mp hwfT).2⟩
+            dsimp only
+            rintro τf rfl
+            simp only [Option.getD_some]
+            obtain ⟨hlenυf, hcompat, _⟩ := hmatch _ rfl
+            refine ⟨by omega, ?_, fun _ k hk hk' => hhasType k hk hk'⟩
+            intro k hk hk'
+            exact (hcompat k hk (by omega)).trans
+              ((hfields k (by omega)).toSubtype.toCompat hD
+                (BC.TypeDecl.fieldTypes_wellFormed hD hd hwfτ k (by omega)))
+          · intro Q vis ℓ α₀ α τ_f τs hr
+            rcases hreadConv hr with hr' | hr'
+            · exact hmutLoan hr'
+            · exact absurd hr' (by simp)
+          · intro Q ℓ α_b₀ α_b τ_p v_c hr
+            rcases hreadConv hr with hr' | hr'
+            · exact hmutb hr'
+            · exact absurd hr' (by simp)
+          · intro Q ℓ P α₀ τ₀ α τ hr
+            rcases hreadConv hr with hr' | hr'
+            · exact hshared hr'
+            · exact absurd hr' (by simp)
+      case mutLoanHidden =>
+          intros
+          rename_i hvv hττ
+          subst hvv
+          exact ((hwt.2.1 rfl).not_live hal.2.1).elim
+      case cyclicMutLoanHidden =>
+          intros
+          rename_i hvv hττ
+          subst hvv
+          exact retargets_of_cyclicMutLoan (hwt.1 rfl) hwt hal hwfT hal'
+            (hττ ▸ hsubOrig)
+      case shrLoanHidden =>
+          intros
+          rename_i hvv hinner hττ
+          subst hvv
+          exact hiddenRetarget (Or.inr (Or.inr ⟨_, _, _, rfl, hinner.trans hττ.symm⟩))
+      case lit | var | tuple | mutLoanVisible | mutBorrow | cons | deadMutBorrow | virtualMutLoan
+          | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan | shrLoanVisible
+          | shrBorrow | deadShrBorrow | box | bot =>
+          intros
+          simp only [reduceCtorEq, BC.Literal.Val.toType] at *
+  | cons hv ht hlenτ hargs hlenυ hfields =>
       -- `Subtype-Cons` keeps the value unfolded, so the field values really are
       -- retargeted one by one, exactly as in the `tuple` case above.
-      rename_i T n as as' ts ts' υbcs υbcs'
+      rename_i T n ts ts' υbcs υbcs'
       subst hv; subst ht
       apply Value.toBC_cases hto
       case cons =>
           intros
           rename_i hvv hlenbc htos hττ
-          injection hττ with hT hn hα hτ hυ
-          subst hT; subst hn; subst hα; subst hτ; subst hυ
+          rename_i Tv nn vas vts υs fields
+          injection hττ with hT hn hτ hυ
+          subst Tv; subst nn; subst vts; subst fields
           subst hvv
-          rename_i υs
           classical
-          obtain ⟨⟨T_d, hd, hlenαs, hlenτs, hnnlt, hmatch⟩, hwfυs⟩ := hwt
+          obtain ⟨⟨T_d, hd, hshape, hlenαs, hlenτs, hnnlt, hmatch⟩, hwfυs⟩ := hwt
+          have hnone := hshape.mp rfl
+          subst vas
           have hn' := hnnlt
-          have hfieldsMatch := hmatch
-          obtain ⟨_, hlenα', hlenτ'⟩ := hargs.toSubtype.adt_arity
-          obtain ⟨hlenαv, hlenτv, hlft, hargsV⟩ := subtypeTF_adt_inv hd hargs
-          have hfsub : ∀ (m : Nat) k
-              (hk : k < (T_d.fieldTypes m as ts).length),
-              BC.Subtype D Δ.toBC Γ Α (T_d.fieldTypes m as ts)[k]
-                ((T_d.fieldTypes m as' ts')[k]'(by
-                  simpa only [BC.TypeDecl.fieldTypes,
-                    List.length_map] using hk)) :=
-            fun m => BC.TypeDecl.fieldTypes_subtype (hD.consistent hd)
-              (hD.wfVarianceCond hd) (hD.wellFormedCtors hd)
-              (⟨hD, hlenτs.symm, hlenτs.symm.trans hlenτv,
-                (BC.Value.WellFormed.adt_iff.mp
-                  (BC.Value.WellFormed.cons_iff.mp hwfτ).1).2,
-                (BC.Value.WellFormed.adt_iff.mp
-                  (BC.Value.WellFormed.cons_iff.mp hwfT).1).2,
-                List.ext_getElem (by simp [hlenτv]) (fun i h₀ h₁ => by
-                  simp only [List.length_map] at h₀ h₁
-                  simp only [List.getElem_map]
-                  exact (hargsV i h₀ (by omega)).toShape)⟩)
-              hlenαv
-              (fun i hi => hlft i hi (by omega)) hlenτv
-              (fun j hj => hargsV j hj (by omega))
-          have hlenf : ∀ m : Nat,
-              (T_d.fieldTypes m as ts).length =
-                (T_d.fieldTypes m as' ts').length := by
-            intro m; simp [BC.TypeDecl.fieldTypes]
-          obtain ⟨hlenυf, hcompatυs, _⟩ := hfieldsMatch _ rfl
           let Good := fun (outs : List Value) (i : Nat)
               (hi : i < υs.length) (hiTarget : i < υbcs'.length)
               (hiOut : i < outs.length) =>
@@ -1569,7 +1778,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                     (hfields i (by omega))
                     hwf
                     (htos i hiSource)
-                    (Values.AllValidLifetimes.get hal.2.2 i hiSource)
+                    (Values.AllValidLifetimes.get hal i hiSource)
                     (Values.WellFormed.get hwfυs.1 i hiSource)
                     (by
                       intro Q ℓ α₀ α τ_p v_c hr
@@ -1582,7 +1791,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                         (Read.fieldAdt rfl
                           (List.getElem?_eq_getElem hiSource) rfl hr))
                     hvalid_i
-                    (BC.Values.AllValidLifetimes.getElem hal'.2.2 i hiTarget)
+                    (BC.Values.AllValidLifetimes.getElem hal' i hiTarget)
                 refine ⟨outs ++ [target], by simp [hlenOut], ?_⟩
                 intro j hj hjSource hjTarget hjOut
                 by_cases hji : j < i
@@ -1613,49 +1822,38 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                                 (show target.SharedBorrowLinked D Δ Γ Ω from
                                   hsharedTarget))))))
           obtain ⟨outs, hlenOut, hgood⟩ := build υs.length (by omega)
-          have hallts' : ∀ τ ∈ ts', τ.AllValidLifetimes Γ := by
-            intro τ hτ
-            obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
-            exact BC.Values.AllValidLifetimes.getElem hal'.2.1 j hj
           have hcompatOut : ∀ k (hk : k < outs.length)
-              (hk' : k < (T_d.fieldTypes n as' ts').length),
-              CompatType D outs[k] (T_d.fieldTypes n as' ts')[k] := by
+              (hk' : k < (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts').length),
+              CompatType D outs[k] (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) ts')[k] := by
             intro k hk hk'
-            have hkv : k < υs.length := by omega
-            have hμc :=
-              hcompatυs k hkv (by rw [hlenf n]; exact hk')
-            have hgood_k := hgood k (by omega) hkv (by omega) hk
-            have hshapeOut : outs[k].toBC.shape = υs[k].toBC.shape :=
-              (hgood_k.1.toBC_shape).symm
-            exact BC.Compat.trans
-              (BC.Compat.ofShape hgood_k.2.2.2.1.toBC
-                (Values.WellFormed.get hwfυs.1 k hkv).toBC hshapeOut)
-              (BC.Compat.trans hμc
-                ((hfsub n k (by rw [hlenf n]; exact hk')).toCompat hD
-                  (BC.TypeDecl.fieldTypes_wellFormed hD hd
-                    (BC.Value.WellFormed.cons_iff.mp hwfτ).1 k
-                    (by rw [hlenf n]; exact hk'))))
-          refine ⟨.adt T n true as' ts' outs,
-            .adt rfl rfl hargs.toSubtype (by omega)
+            obtain ⟨_, ⟨_, hd', _, _, hlenf, hc⟩, _⟩ := BC.Value.WellFormed.cons_iff.mp hwfT
+            obtain rfl := hd.unique hd'
+            have htoOut := (hgood k (by omega) (by omega) (by omega) hk).2.1
+            simpa only [CompatType, htoOut] using (hc k hk' (by omega)).symm
+          refine ⟨.adt T n true none ts' outs,
+            .adt rfl rfl (by simp) (by simp) hlenτ hargs (by simp) (by omega)
               (fun k hk => (hgood k hk hk (by omega) (by omega)).1)
               (by simp),
             (by
               simp only [Value.toBC]
-              exact congrArg (BC.Value.cons T n as' ts')
+              exact congrArg (BC.Value.cons T n ts')
                 (Values.toBC_map_eq (by omega)
                   (fun k hk => (hgood k (by omega) (by omega) (by omega)
                     (by omega)).2.1))),
-            ⟨hal'.1, hallts',
-              Values.AllValidLifetimes.of_get (fun k hk =>
-                (hgood k (by omega) (by omega) (by omega) hk).2.2.1)⟩,
+            Values.AllValidLifetimes.of_get (fun k hk =>
+              (hgood k (by omega) (by omega) (by omega) hk).2.2.1),
             ?_, ?_, ?_, ?_⟩
-          · refine ⟨⟨T_d, hd, by omega, by omega,
+          · refine ⟨⟨T_d, hd, by simp, by simp, by omega,
               hn', ?_⟩,
               Values.WellFormed.of_get (fun k hk =>
                 (hgood k (by omega) (by omega) (by omega) hk).2.2.2.1),
               (BC.Value.WellFormed.cons_iff.mp hwfT).1⟩
+            dsimp only
             rintro τf rfl
-            exact ⟨by rw [hlenOut, hlenυf, hlenf n], hcompatOut, by simp⟩
+            simp only [Option.getD_none]
+            obtain ⟨_, ⟨_, hd', _, _, hlenf, _⟩, _⟩ := BC.Value.WellFormed.cons_iff.mp hwfT
+            obtain rfl := hd.unique hd'
+            exact ⟨by omega, hcompatOut, by simp⟩
           · intro Q vis ℓ α₀ α τ_f τs hr
             cases hr with
             | fieldAdt hv hlookup _ hr =>
@@ -1718,32 +1916,36 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           | shrBorrow | deadShrBorrow | box | bot =>
           intros
           simp only [reduceCtorEq, BC.Literal.Val.toType] at *
-  | consAdt hv ht hdB hargs hnidx hfieldTypes hlenυ hfields =>
+  | consAdt hv ht hdB hlenα' hlenτ' hargs hnidx hfieldTypes hlenυ hfields =>
       -- `Subtype-Cons-Adt` *folds* the value: the BC target is the folded ADT,
       -- so the retargeted LLBCα value is the same one with `cons := false` and
       -- its arguments moved to the target arguments. The field values stay
       -- untouched; the `HasType` clause that folding switches on is exactly the
       -- rule's own field premise composed with the fields' conversions.
-      rename_i T _ n as as' ts ts' υbcs τf
+      rename_i T _ n as' ts ts' υbcs τf
       subst hv; subst ht
       subst hfieldTypes
       apply Value.toBC_cases hto
       case cons =>
           intros
           rename_i hvv hlenbc htos hττ
-          injection hττ with hT hn hα hτ hυ
-          subst hT; subst hn; subst hα; subst hτ; subst hυ
+          rename_i Tv nn vas vts υs fields
+          injection hττ with hT hn hτ hυ
+          subst Tv; subst nn; subst vts; subst fields
           subst hvv
-          rename_i υs
+          have hnone : vas = none := by
+            obtain ⟨Td, hd, hshape, _⟩ := hwt.1
+            exact hshape.mp rfl
+          subst vas
           have hmutLoan :
-              Value.MutLoanLinked D Δ Γ (.adt T n true as ts υs) :=
+              Value.MutLoanLinked D Δ Γ (.adt T n true none ts υs) :=
             hwt.mutLoanLinked
-          obtain ⟨⟨T_d, hd, hlenαs, hlenτs, hnnlt, hmatch⟩, hwfυs⟩ := hwt
+          obtain ⟨⟨T_d, hd, hshape, hlenαs, hlenτs, hnnlt, hmatch⟩, hwfυs⟩ := hwt
           obtain rfl := hd.unique hdB
           have hn' := hnnlt
           have hreadConv : ∀ {Q : PathElems} {r : Value},
               Read (.adt T n false as' ts' υs) Q r →
-              Read (.adt T n true as ts υs) Q r ∨
+              Read (.adt T n true none ts υs) Q r ∨
                 r = .adt T n false as' ts' υs := by
             intro Q r hr
             cases hr with
@@ -1762,19 +1964,22 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
               HasType D Δ Γ Α υs[k] (T_d.fieldTypes n as' ts')[k] :=
             fun k hk hk' => by
               simpa only [HasType, htos k hk] using (hfields k (by omega)).toSubtype
-          obtain ⟨_, hlenα', hlenτ'⟩ := hargs.toSubtype.adt_arity
           refine ⟨.adt T n false as' ts' υs,
-            .adt rfl rfl hargs.toSubtype rfl (fun k _ => .refl rfl)
+            .adt rfl rfl (by simp) (by simp) hlenτ' hargs (by simp)
+              rfl (fun k _ => .refl rfl)
               (fun _ => by
-                exact ⟨T_d, hd, hn', fun τf hτf k hk hk' => by
+                exact ⟨T_d, as', rfl, hd, hlenα', hn', fun τf hτf k hk hk' => by
                   subst hτf
                   exact hhas k hk hk'⟩),
             (by simp only [Value.toBC]),
-            ⟨hal'.1, hallts', hal.2.2⟩, ?_, ?_, ?_, ?_⟩
-          · refine ⟨⟨T_d, hd, by omega, by omega,
+            ⟨hal'.1, hallts', hal⟩, ?_, ?_, ?_, ?_⟩
+          · refine ⟨⟨T_d, hd, by simp,
+              (by intro xs hx; cases Option.some.inj hx; exact hlenα'), by omega,
               hn', ?_⟩,
-              hwfυs.1, hwfT⟩
+              hwfυs.1, (BC.Value.WellFormed.adt_iff.mp hwfT).2⟩
+            dsimp only
             rintro τf rfl
+            simp only [Option.getD_some]
             refine ⟨by omega, fun k hk hk' => ?_,
               fun _ k hk hk' => hhas k hk hk'⟩
             exact BC.Subtype.toCompat hD (hhas k hk hk')
@@ -1823,7 +2028,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
           | shrBorrow | deadShrBorrow | box | bot =>
           intros
           simp only [reduceCtorEq, BC.Literal.Val.toType] at *
-  | adtStruct hv ht hdB hone hargs hfieldTypes hlenυ hfields =>
+  | adtStruct hv ht hdB hlenαB hone hlenτ hargs hfieldTypes hlenυ hfields =>
       /- `Subtype-Adt-Struct` *unfolds* the value: the retargeted value switches
          to `cons := true` and its fields are retargeted to `ῡ`, the BC subtyping
          fed to each recursive call being the composite
@@ -1834,53 +2039,37 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
          is normalised trans-free by `Subtype.toTransFree` before the field
          recursion, which descends at a strict subterm `ῡ_k` of the target
          (rank-primary decrease). -/
-      rename_i T _ as as' ts ts' υbcs τf
+      rename_i T _ as ts ts' υbcs τf
       subst hv; subst ht
       subst hfieldTypes
       apply Value.toBC_cases hto
       case adt =>
           intros
-          rename_i _ nn vas vts υs hvv hττ
-          injection hττ with hT hα hτ
-          subst hT; subst hα; subst hτ
+          rename_i Tv nn vas vts υs hvv hττ
           subst hvv
+          have hsome : ∃ lfts, vas = some lfts := by
+            cases vas with
+            | none =>
+                obtain ⟨Td, hd, hshape, _⟩ := hwt.1
+                simp at hshape
+            | some lfts => exact ⟨lfts, rfl⟩
+          obtain ⟨lfts, rfl⟩ := hsome
+          simp only [Option.getD_some] at hττ
+          injection hττ with hT hα hτ
+          subst Tv; subst lfts; subst vts
           classical
-          obtain ⟨⟨T_d, hd, hlenαs, hlenτs, hnnlt, hmatch⟩, hwfυs⟩ := hwt
+          obtain ⟨⟨T_d, hd, hshape, hlenαs, hlenτs, hnnlt, hmatch⟩, hwfυs⟩ := hwt
+          simp only [Option.getD_some] at hmatch
           obtain rfl := hd.unique hdB
           obtain rfl : nn = 0 := by omega
           have hn' := hnnlt
           obtain ⟨hlenυf, hcompatυs, hhasυs⟩ := hmatch _ rfl
-          obtain ⟨_, hlenα', hlenτ'⟩ := hargs.toSubtype.adt_arity
-          obtain ⟨hlenαv, hlenτv, hlft, hargsV⟩ := subtypeTF_adt_inv hd hargs
-          have hfsub : ∀ (m : Nat) k
-              (hk : k < (T_d.fieldTypes m as ts).length),
-              BC.Subtype D Δ.toBC Γ Α (T_d.fieldTypes m as ts)[k]
-                ((T_d.fieldTypes m as' ts')[k]'(by
-                  simpa only [BC.TypeDecl.fieldTypes,
-                    List.length_map] using hk)) :=
-            fun m => BC.TypeDecl.fieldTypes_subtype (hD.consistent hd)
-              (hD.wfVarianceCond hd) (hD.wellFormedCtors hd)
-              (⟨hD, hlenτs.symm, hlenτs.symm.trans hlenτv,
-                (BC.Value.WellFormed.adt_iff.mp hwfτ).2,
-                (BC.Value.WellFormed.adt_iff.mp
-                  (BC.Value.WellFormed.cons_iff.mp hwfT).1).2,
-                List.ext_getElem (by simp [hlenτv]) (fun i h₀ h₁ => by
-                  simp only [List.length_map] at h₀ h₁
-                  simp only [List.getElem_map]
-                  exact (hargsV i h₀ (by omega)).toShape)⟩)
-              hlenαv
-              (fun i hi => hlft i hi (by omega)) hlenτv
-              (fun j hj => hargsV j hj (by omega))
-          have hlenf : ∀ m : Nat,
-              (T_d.fieldTypes m as ts).length =
-                (T_d.fieldTypes m as' ts').length := by
-            intro m; simp [BC.TypeDecl.fieldTypes]
           have hlenυs : υs.length = υbcs.length := by
             rw [hlenυf]; exact hlenυ
           have hfieldSub : ∀ k (hk : k < υs.length),
               BC.Subtype D Δ.toBC Γ Α υs[k].toBC (υbcs[k]'(by omega)) := by
             intro k hk
-            exact BC.Subtype.trans (hhasυs rfl k hk (by omega))
+            exact BC.Subtype.trans (hhasυs trivial k hk (by omega))
               (hfields k (by omega)).toSubtype
           let Good := fun (outs : List Value) (i : Nat)
               (hi : i < υs.length) (hiTarget : i < υbcs.length)
@@ -1955,7 +2144,7 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                         (Read.fieldAdt rfl
                           (List.getElem?_eq_getElem hiSource) rfl hr))
                     hvalid_i
-                    (BC.Values.AllValidLifetimes.getElem hal'.2.2 i hiTarget)
+                    (BC.Values.AllValidLifetimes.getElem hal' i hiTarget)
                 refine ⟨outs ++ [target], by simp [hlenOut], ?_⟩
                 intro j hj hjSource hjTarget hjOut
                 by_cases hji : j < i
@@ -1986,48 +2175,38 @@ private theorem BC.Subtype.retargetValueAux {Δ : TyVarCtx}
                                 (show target.SharedBorrowLinked D Δ Γ Ω from
                                   hsharedTarget))))))
           obtain ⟨outs, hlenOut, hgood⟩ := build υs.length (by omega)
-          have hallts' : ∀ τ ∈ ts', τ.AllValidLifetimes Γ := by
-            intro τ hτ
-            obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hτ
-            exact BC.Values.AllValidLifetimes.getElem hal'.2.1 j hj
           have hcompatOut : ∀ k (hk : k < outs.length)
-              (hk' : k < (T_d.fieldTypes 0 as' ts').length),
-              CompatType D outs[k] (T_d.fieldTypes 0 as' ts')[k] := by
+              (hk' : k < (T_d.fieldTypes 0 (List.replicate T_d.lifetimes.length none) ts').length),
+              CompatType D outs[k] (T_d.fieldTypes 0 (List.replicate T_d.lifetimes.length none) ts')[k] := by
             intro k hk hk'
-            have hkv : k < υs.length := by omega
-            have hμc :=
-              hcompatυs k hkv (by rw [hlenf 0]; exact hk')
-            have hgood_k := hgood k (by omega) hkv (by omega) hk
-            have hshapeOut : outs[k].toBC.shape = υs[k].toBC.shape :=
-              (hgood_k.1.toBC_shape).symm
-            exact BC.Compat.trans
-              (BC.Compat.ofShape hgood_k.2.2.2.1.toBC
-                (Values.WellFormed.get hwfυs.1 k hkv).toBC hshapeOut)
-              (BC.Compat.trans hμc
-                ((hfsub 0 k (by rw [hlenf 0]; exact hk')).toCompat hD
-                  (BC.TypeDecl.fieldTypes_wellFormed hD hd hwfτ k
-                    (by rw [hlenf 0]; exact hk'))))
-          refine ⟨.adt T 0 true as' ts' outs,
-            .adt rfl rfl hargs.toSubtype (by omega)
+            obtain ⟨_, ⟨_, hd', _, _, hlenf, hc⟩, _⟩ := BC.Value.WellFormed.cons_iff.mp hwfT
+            obtain rfl := hd.unique hd'
+            have htoOut := (hgood k (by omega) (by omega) (by omega) hk).2.1
+            simpa only [CompatType, htoOut] using (hc k hk' (by omega)).symm
+          refine ⟨.adt T 0 true none ts' outs,
+            .adt rfl rfl (by simp) (by simp) hlenτ hargs (by simp) (by omega)
               (fun k hk => (hgood k hk hk (by omega) (by omega)).1)
               (by simp),
             (by
               simp only [Value.toBC]
-              exact congrArg (BC.Value.cons T 0 as' ts')
+              exact congrArg (BC.Value.cons T 0 ts')
                 (Values.toBC_map_eq (by omega)
                   (fun k hk => (hgood k (by omega) (by omega) (by omega)
                     (by omega)).2.1))),
-            ⟨hal'.1, hallts',
-              Values.AllValidLifetimes.of_get (fun k hk =>
-                (hgood k (by omega) (by omega) (by omega) hk).2.2.1)⟩,
+            Values.AllValidLifetimes.of_get (fun k hk =>
+              (hgood k (by omega) (by omega) (by omega) hk).2.2.1),
             ?_, ?_, ?_, ?_⟩
-          · refine ⟨⟨T_d, hd, by omega, by omega,
+          · refine ⟨⟨T_d, hd, by simp, by simp, by omega,
               hn', ?_⟩,
               Values.WellFormed.of_get (fun k hk =>
                 (hgood k (by omega) (by omega) (by omega) hk).2.2.2.1),
               (BC.Value.WellFormed.cons_iff.mp hwfT).1⟩
+            dsimp only
             rintro τf' rfl
-            exact ⟨by rw [hlenOut, hlenυf, hlenf 0], hcompatOut, by simp⟩
+            simp only [Option.getD_none]
+            obtain ⟨_, ⟨_, hd', _, _, hlenf, _⟩, _⟩ := BC.Value.WellFormed.cons_iff.mp hwfT
+            obtain rfl := hd.unique hd'
+            exact ⟨by omega, hcompatOut, by simp⟩
           · intro Q vis ℓ α₀ α τ_f τs hr
             cases hr with
             | fieldAdt hv hlookup _ hr =>

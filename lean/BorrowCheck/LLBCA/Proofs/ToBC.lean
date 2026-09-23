@@ -18,8 +18,9 @@ theorem Values.toBC_map_eq {vs : List Value} {τs : List BC.Value}
   exact h i (by simpa only [List.length_map] using hi)
 
 /-- Case analysis of a total functional equality. Every function equation is
-    covered. Recursive images are
-    equalities, not derivations of a separate conversion relation. -/
+    covered, including folded values with no lifetime list and constructors with
+    a present lifetime list. The folded case uses `[]` for an absent list.
+    Recursive images are equalities, not derivations of a separate conversion relation. -/
 theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop}
     (lit : ∀ {lv}, v = .lit lv → τ = lv.toType → P)
     (var : ∀ {name inner}, v = .var name inner → τ = .var name → P)
@@ -34,12 +35,12 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
     (mutBorrow : ∀ {ℓ α₀ α τ_p inner τ_c},
       v = .mutBorrow ℓ α₀ α τ_p inner → inner.toBC = τ_c →
       τ = .mutBorrow α τ_p τ_c → P)
-    (adt : ∀ {T index αs τs vs},
-      v = .adt T index false αs τs vs → τ = .adt T αs τs → P)
-    (cons : ∀ {T index αs τs vs} {fields : List BC.Value},
-      v = .adt T index true αs τs vs → (hlen : vs.length = fields.length) →
+    (adt : ∀ {T index αs? τs vs},
+      v = .adt T index false αs? τs vs → τ = .adt T (αs?.getD []) τs → P)
+    (cons : ∀ {T index αs? τs vs} {fields : List BC.Value},
+      v = .adt T index true αs? τs vs → (hlen : vs.length = fields.length) →
       (∀ i (hi : i < vs.length), vs[i].toBC = fields[i]) →
-      τ = .cons T index αs τs fields → P)
+      τ = .cons T index τs fields → P)
     (deadMutBorrow : ∀ {α τ_p τ_c inner},
       v = .deadMutBorrow α τ_p τ_c inner → τ = .mutBorrow α τ_p τ_c → P)
     (virtualMutLoan : ∀ {α₀ α inner τ_f τs},
@@ -103,9 +104,12 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       exact deadShrBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | box inner =>
       exact box rfl rfl (by simpa only [Value.toBC] using h.symm)
-  | adt T index flag αs τs vs =>
+  | adt T index flag αs? τs vs =>
       cases flag with
-      | false => exact adt rfl (by simpa only [Value.toBC] using h.symm)
+      | false =>
+          cases αs? with
+          | none => exact adt rfl (by simpa only [Value.toBC, Option.getD] using h.symm)
+          | some αs => exact adt rfl (by simpa only [Value.toBC, Option.getD] using h.symm)
       | true =>
           apply cons (fields := vs.map Value.toBC) rfl (by simp)
             (fun i hi => (List.getElem_map Value.toBC).symm)
@@ -254,11 +258,18 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
       have h := Value.toBC_sizeOf_le inner
       simp only [Value.toBC, Value.box.sizeOf_spec, BC.Value.box.sizeOf_spec]
       omega
-  | adt T n cons αs τs vs =>
+  | adt T n cons αs? τs vs =>
       cases cons with
       | false =>
-          simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Value.adt.sizeOf_spec]
-          omega
+          cases αs? with
+          | none =>
+              simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Value.adt.sizeOf_spec,
+                List.nil.sizeOf_spec]
+              omega
+          | some αs =>
+              simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Value.adt.sizeOf_spec,
+                Option.some.sizeOf_spec]
+              omega
       | true =>
           have h := Values.toBC_sizeOf_le vs
           simp only [Value.toBC, Value.adt.sizeOf_spec, BC.Value.cons.sizeOf_spec]

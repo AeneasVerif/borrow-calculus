@@ -235,11 +235,9 @@ a shared borrow, and the variance $p$ is the current *polarity*.
     ) $,
     $ #nrule(
       name: [WfVariance-Cons],
-      $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
-        $#tadt[$Upsilon$][$#ov($alpha$)$][$#ov($tau$)$]$)$,
       $forall k. quad #pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$, $upsilon_k$)$,
       $#pwfvariance($cal(D)$, $#kw("shared")$, $p$, $T_d$,
-        tcons($Upsilon$, $n$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($upsilon$)$))$,
+        tcons($Upsilon$, $n$, $#ov($tau$)$, $#ov($upsilon$)$))$,
     ) $,
     $ #nrule(
       name: [WfVariance-Bottom],
@@ -256,7 +254,7 @@ has *well-formed variance conditions* if for every constructor $#dcons($T_d$, $n
 we have
 $
 #pwfvariance($cal(D)$, $#kw("false")$, $#vcovar$, $T_d$,
-  tcons($Tau$, $n$, $#ov($alpha$)$, $#ov($a$)$, $#ov($tau$)$))
+  tcons($Tau$, $n$, $#ov($a$)$, $#ov($tau$)$))
 $
 (i.e., every constructor uses the lifetimes and type variables consistently with
 the declared variance).
@@ -381,10 +379,8 @@ $
   & quad forall j. thin C[j] arrow.r.double
     #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau_j$) \
 #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$,
-  tcons($Upsilon$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)) &::=
-  #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$,
-    $#tadt[$Upsilon$][$#ov($alpha^?$)$][$#ov($tau$)$]$) and \
-  & quad forall k. thin #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $upsilon_k$)
+  tcons($Upsilon$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)) &::=
+  forall k. thin #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $upsilon_k$)
 $
 
 For mutable borrows we check that the borrow can be ended (its current type must

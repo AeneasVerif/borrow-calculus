@@ -52,19 +52,39 @@ open BorrowCheck.BC (LftCtx)
 
 private theorem Value.toMutOrCyclicBorrow_mutBorrowId {v v_c : Value} {ℓ : LoanId}
     (h : v.toMutOrCyclicBorrow = some (ℓ, v_c)) : v.mutBorrowId = some ℓ := by
-  cases v <;> simp_all [Value.toMutOrCyclicBorrow, Value.mutBorrowId]
+  cases v with
+  | mutBorrow | cyclicMutBorrow =>
+      simp_all [Value.toMutOrCyclicBorrow, Value.mutBorrowId]
+  | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan
+      | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot =>
+      simp [Value.toMutOrCyclicBorrow] at h
 
 private theorem Value.toMutOrCyclicLoan_loanId {v : Value} {ℓ : LoanId}
     (h : v.toMutOrCyclicLoan = some ℓ) : v.loanId = some ℓ := by
-  cases v <;> simp_all [Value.toMutOrCyclicLoan, Value.loanId]
+  cases v with
+  | mutLoan | cyclicMutLoan =>
+      simp_all [Value.toMutOrCyclicLoan, Value.loanId]
+  | lit | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow
+      | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot =>
+      simp [Value.toMutOrCyclicLoan] at h
 
 private theorem Value.toMutOrCyclicBorrow_mem_loans {v v_c : Value} {ℓ : LoanId}
     (h : v.toMutOrCyclicBorrow = some (ℓ, v_c)) : ℓ ∈ v.loans := by
-  cases v <;> simp_all [Value.toMutOrCyclicBorrow, Value.loans]
+  cases v with
+  | mutBorrow | cyclicMutBorrow =>
+      simp_all [Value.toMutOrCyclicBorrow, Value.loans]
+  | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan
+      | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot =>
+      simp [Value.toMutOrCyclicBorrow] at h
 
 theorem Value.toMutOrCyclicLoan_mem_loans {v : Value} {ℓ : LoanId}
     (h : v.toMutOrCyclicLoan = some ℓ) : ℓ ∈ v.loans := by
-  cases v <;> simp_all [Value.toMutOrCyclicLoan, Value.loans]
+  cases v with
+  | mutLoan | cyclicMutLoan =>
+      simp_all [Value.toMutOrCyclicLoan, Value.loans]
+  | lit | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow
+      | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot =>
+      simp [Value.toMutOrCyclicLoan] at h
 
 private theorem DirectBorrowDep.source_mem {Ω : Env} {ℓ ℓ' : LoanId} {n : Nat}
     (h : DirectBorrowDep Ω ℓ ℓ' n) : ℓ ∈ Ω.loanSet := by

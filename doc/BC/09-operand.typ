@@ -120,8 +120,8 @@ $
   #dfield($T_d$, "move") = #psome($C$) and \
 &quad quad forall j. thin C[j] arrow.r.double #pmoveable($cal(D)$, $Delta$, $tau_j$) \
 &#pmoveable($cal(D)$, $Delta$,
-  tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)) = \
-&quad forall k. #pmoveable($cal(D)$, $Delta$, $upsilon_k$) \
+  tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)) =
+  quad forall k. #pmoveable($cal(D)$, $Delta$, $upsilon_k$) \
 &#pmoveable($cal(D)$, $Delta$, $#tmutl($alpha^?$, $tau$)$) =
   alpha^? = emptyset and #pmoveable($cal(D)$, $Delta$, $tau$) \
 &#pmoveable($cal(D)$, $Delta$, $#tshrl($alpha^?$, $tau$)$) =
@@ -174,7 +174,6 @@ fields (they are all explicit).
       $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha$).#kw("length")$,
       $#dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
       $forall i. quad #jlftlive($Gamma$, $alpha_i$)$,
-      $forall j. quad #jallvalid($Gamma$, $tau_j$)$,
       $forall j. #pwellformed($cal(D)$, $Delta$, $tau_j$)$,
       $forall k. quad #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_(k-1)$, $o p_k$, $upsilon_k$, $Omega_k$)$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha_i,
@@ -183,7 +182,7 @@ fields (they are all explicit).
         tsubst($sigma$, dconsfield($T_d$, $n$, $k$)), $upsilon_k$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega_0$,
         $#dcons($Tau$, $n$) chevron.l #ov($alpha$), #ov($tau$) chevron.r (o p_1, ..., o p_m)$,
-        tcons($Tau$, $n$, $#ov($alpha$)$, $#ov($tau$)$, $(upsilon_1, ..., upsilon_m)$), $Omega_m$)$,
+        tcons($Tau$, $n$, $#ov($tau$)$, $(upsilon_1, ..., upsilon_m)$), $Omega_m$)$,
     ) $),
   ),
   caption: [Operand evaluation rules],

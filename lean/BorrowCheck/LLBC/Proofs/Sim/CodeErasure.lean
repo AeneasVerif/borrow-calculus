@@ -35,8 +35,7 @@ theorem value_erasure_inv {v w : BC.Value}
     | .bot t => ∃ t', w = .bot t' ∧ t.subst eraseLifetimes = t'.subst eraseLifetimes
     | .adt T αs ts => ∃ βs ts', w = .adt T βs ts' ∧ αs.length = βs.length ∧
         ts.map (BC.Value.subst eraseLifetimes) = ts'.map (BC.Value.subst eraseLifetimes)
-    | .cons T n αs ts vs => ∃ βs ts' vs', w = .cons T n βs ts' vs' ∧
-        αs.length = βs.length ∧
+    | .cons T n ts vs => ∃ ts' vs', w = .cons T n ts' vs' ∧
         ts.map (BC.Value.subst eraseLifetimes) = ts'.map (BC.Value.subst eraseLifetimes) ∧
         vs.map (BC.Value.subst eraseLifetimes) = vs'.map (BC.Value.subst eraseLifetimes) := by
   cases v with
@@ -113,13 +112,12 @@ theorem value_erasure_inv {v w : BC.Value}
           exact ⟨βs, ts', rfl, by simpa only [List.length_map] using congrArg List.length hα, ht⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | box | bot | cons =>
           simp [BC.Value.subst, eraseLifetimes] at h
-  | cons T n αs ts vs =>
+  | cons T n ts vs =>
       cases w with
-      | cons U m βs ts' vs' =>
+      | cons U m ts' vs' =>
           simp only [BC.Value.subst, BC.Value.cons.injEq] at h
-          obtain ⟨rfl, rfl, hα, ht, hv⟩ := h
-          exact ⟨βs, ts', vs', rfl,
-            by simpa only [List.length_map] using congrArg List.length hα, ht, hv⟩
+          obtain ⟨rfl, rfl, ht, hv⟩ := h
+          exact ⟨ts', vs', rfl, ht, hv⟩
       | lit | var | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | box | bot | adt =>
           simp [BC.Value.subst, eraseLifetimes] at h
 
@@ -143,7 +141,7 @@ theorem erased_value_shape (v : BC.Value) :
       apply List.map_congr_left
       intro v hv
       exact ih v hv
-  | cons T n αs ts vs iht ihv =>
+  | cons T n ts vs iht ihv =>
       simp only [BC.Value.subst, BC.Value.shape, List.map_map, Function.comp_def,
         BC.Shape.adt.injEq, true_and]
       apply List.map_congr_left
@@ -223,32 +221,34 @@ theorem value_wf_of_erasure {D : BC.DeclCtx} {δ : BC.TyVarCtx} {v w : BC.Value}
       have hrel := erased_list_relation ht
       exact BC.Value.WellFormed.adt_iff.mpr
         ⟨⟨Td, hd, hαd.trans hα, hτd.trans hrel.length_eq⟩, erased_list_wf hts ih ht⟩
-  | cons T n αs ts vs iht ihv =>
-      obtain ⟨βs, ts', vs', rfl, hα, ht, hvs⟩ := value_erasure_inv he
-      obtain ⟨hheader, ⟨Td, hd, hn, hlen, hfields⟩, hvFields⟩ :=
+  | cons T n ts vs iht ihv =>
+      obtain ⟨ts', vs', rfl, ht, hvs⟩ := value_erasure_inv he
+      obtain ⟨hts, ⟨Td, hd, hτd, hn, hlen, hfields⟩, hvFields⟩ :=
         BC.Value.WellFormed.cons_iff.mp hv
-      obtain ⟨⟨Td', hd', hαd, hτd⟩, hts⟩ := BC.Value.WellFormed.adt_iff.mp hheader
-      cases hd.unique hd'
+      let αs : List (Option BC.Lifetime) := List.replicate Td.lifetimes.length none
+      have hheader : (BC.Value.adt T αs ts).WellFormed D δ :=
+        BC.Value.WellFormed.adt_iff.mpr ⟨⟨Td, hd, by simp [αs], hτd⟩, hts⟩
       have hrel := erased_list_relation ht
       have hrelv := erased_list_relation hvs
       have hargs := erased_list_wf hts iht ht
       have hfieldsWF := erased_list_wf hvFields ihv hvs
-      have hheader' : (BC.Value.adt T βs ts').WellFormed D δ :=
+      have hheader' : (BC.Value.adt T αs ts').WellFormed D δ :=
         BC.Value.WellFormed.adt_iff.mpr
-          ⟨⟨Td, hd, hαd.trans hα, hτd.trans hrel.length_eq⟩, hargs⟩
+          ⟨⟨Td, hd, by simp [αs], hτd.trans hrel.length_eq⟩, hargs⟩
       have hshape : ts.map BC.Value.shape = ts'.map BC.Value.shape := by
         apply List.ext_getElem
         · simpa using hrel.length_eq
         · intro i hi hi'
           simp only [List.getElem_map]
           exact value_shape_of_erasure (hrel.get (by simpa using hi) (by simpa using hi'))
-      have hlenf : (Td.fieldTypes n βs ts').length = (Td.fieldTypes n αs ts).length := by
+      have hlenf : (Td.fieldTypes n αs ts').length = (Td.fieldTypes n αs ts).length := by
         simp [BC.TypeDecl.fieldTypes]
-      refine BC.Value.WellFormed.cons_iff.mpr ⟨hheader', ⟨Td, hd, hn,
+      refine BC.Value.WellFormed.cons_iff.mpr ⟨hargs, ⟨Td, hd, hτd.trans hrel.length_eq, hn,
         hlenf.trans (hlen.trans hrelv.length_eq), ?_⟩, hfieldsWF⟩
       intro i hi hi'
       have hiv : i < vs.length := by rw [hrelv.length_eq]; exact hi'
-      have hif : i < (Td.fieldTypes n αs ts).length := by omega
+      have hif : i < (Td.fieldTypes n αs ts).length := by
+        simpa only [αs, hlen] using hiv
       have hfc := BC.TypeDecl.fieldTypes_compat hD hd hheader hheader' hshape i hif hi
       have hvc : BC.Compat D vs[i] vs'[i] :=
         BC.Compat.ofShape (hvFields _ (List.getElem_mem hiv))

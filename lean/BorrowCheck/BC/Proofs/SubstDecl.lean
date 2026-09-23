@@ -11,19 +11,10 @@ public import BorrowCheck.BC.DeclWellFormed
 
 `Value.substDecl` instantiates the binders of a declaration inside a *declared*
 field type; `Value.substLifetimes` renames the lifetimes of a value. The two
-commute — but only under the hypotheses that a well-formed declaration context
-supplies:
-
-* every lifetime occurring in a declared field type is **bound** by the
-  declaration (`TypeDecl.Consistent`'s first clause). Otherwise `lftArg` sends
-  it through untouched, the left-hand side renames it and the right-hand side
-  does not;
-* the lifetime argument list is at least as long as the declared arity.
-  Otherwise `lftArg`'s `getD` falls back on the binder's own name, and again
-  only one side renames it.
-
-Type arguments need no hypothesis: `tyArg` returns `τs[j]?`, and both the
-out-of-range and the unbound case degrade to the same variable on both sides.
+commute unconditionally: `lftArg` defaults to the empty lifetime and `tyArg`
+defaults to the original variable, both fixed by lifetime renaming.
+Constructor substitutions traverse layout arguments as well as current fields,
+although semantic lifetime collection inspects only current fields.
 -/
 
 namespace BorrowCheck.BC
@@ -198,12 +189,10 @@ private theorem Value.substDecl_substLifetimes {T_d : TypeDecl}
       simp only [List.map_map]
       exact List.map_congr_left (fun a _ => hopt)
   case cCons =>
-      intro T n as vs υs ihτ ihυ
+      intro T n vs υs ihτ ihυ
       simp only [Value.substDecl, Value.substLifetimes, Value.cons.injEq,
         true_and]
-      refine ⟨?_, hmap vs ihτ, hmap υs ihυ⟩
-      simp only [List.map_map]
-      exact List.map_congr_left (fun a _ => hopt)
+      exact ⟨hmap vs ihτ, hmap υs ihυ⟩
 
 /-! ### Instantiation only introduces the lifetimes it is given -/
 
@@ -321,15 +310,9 @@ theorem Value.mem_substDecl_lifetimes {T_d : TypeDecl}
         exact Or.inl (hopt (by simpa using hα))
       · exact hlist vs ih h
   case cCons =>
-      intro T n as vs υs ihτ ihυ h
-      simp only [Value.substDecl, Value.lifetimes, Finset.mem_union] at h
-      rcases h with (h | h) | h
-      · simp only [List.mem_toFinset, List.mem_flatMap] at h
-        obtain ⟨b, hb, hα⟩ := h
-        obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
-        exact Or.inl (hopt (by simpa using hα))
-      · exact hlist vs ihτ h
-      · exact hlist υs ihυ h
+      intro T n vs υs ihτ ihυ h
+      simp only [Value.substDecl, Value.lifetimes] at h
+      exact hlist υs ihυ h
 
 /-- The instantiated field types of a constructor commute with a lifetime
     renaming. Like `Value.substDecl_substLifetimes`, this needs no hypothesis:
@@ -473,12 +456,10 @@ private theorem Value.substDecl_substDecl {U_d T_d : TypeDecl}
       simp only [List.map_map]
       exact List.map_congr_left (fun a _ => hopt)
   case cCons =>
-      intro T n as vs υs' ihτ ihυ hsub
+      intro T n vs υs' ihτ ihυ hsub
       simp only [Value.typeVars, Finset.union_subset_iff] at hsub
       simp only [Value.substDecl, Value.cons.injEq, true_and]
-      refine ⟨?_, hmap vs ihτ hsub.1, hmap υs' ihυ hsub.2⟩
-      simp only [List.map_map]
-      exact List.map_congr_left (fun a _ => hopt)
+      exact ⟨hmap vs ihτ hsub.1, hmap υs' ihυ hsub.2⟩
 
 /-- A declaration whose constructors are consistent has, for every constructor
     index, declared field types mentioning only its own binders. -/
@@ -541,7 +522,7 @@ def Value.ArityOk (D : DeclCtx) : Value → Prop
   | .adt T _ τs =>
       ∃ T_d, D.HasTypeDecl T T_d ∧
         T_d.typeVars.length = τs.length ∧ Values.ArityOk D τs
-  | .cons T _ _ τs υs =>
+  | .cons T _ τs υs =>
       ∃ T_d, D.HasTypeDecl T T_d ∧
         T_d.typeVars.length = τs.length ∧
         Values.ArityOk D τs ∧ Values.ArityOk D υs
@@ -574,6 +555,22 @@ theorem Values.ArityOk.mem {D : DeclCtx} {τs : List Value}
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
   exact h.get i hi
 
+private theorem Values.ArityOk.congr {D : DeclCtx} {τs τs' : List Value}
+    (hlen : τs.length = τs'.length)
+    (h : ∀ i (hi : i < τs.length), τs[i].ArityOk D ↔ τs'[i].ArityOk D) :
+    Values.ArityOk D τs ↔ Values.ArityOk D τs' := by
+  constructor
+  · intro ha
+    apply Values.ArityOk.of_forall
+    intro w hw
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
+    exact (h i (by omega)).mp (ha.get i (by omega))
+  · intro ha
+    apply Values.ArityOk.of_forall
+    intro w hw
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
+    exact (h i hi).mpr (ha.get i (by omega))
+
 /-- Well-formed values satisfy the arity invariant: `Value.WellFormed` records
     the declared arity of every ADT node exactly, which is (strictly more than)
     what `Value.ArityOk` asks for. -/
@@ -601,15 +598,13 @@ theorem Value.WellFormed.arityOk {D : DeclCtx} {Δ : TyVarCtx} :
       obtain ⟨⟨T_d, hd, _, hlenτ⟩, hargs⟩ := h
       exact ⟨T_d, hd, hlenτ,
         Values.ArityOk.of_forall (fun w hw => ih w hw (hargs w hw))⟩
-  | cons T n αs τs υs ihτ ihυ =>
+  | cons T n τs υs ihτ ihυ =>
       intro h
       rw [Value.WellFormed.cons_iff] at h
-      have hadt := h.1
-      rw [Value.WellFormed.adt_iff] at hadt
-      obtain ⟨⟨T_d, hd, _, hlenτ⟩, hargs⟩ := hadt
+      obtain ⟨hargs, ⟨T_d, hd, hlenτ, -⟩, hfields⟩ := h
       exact ⟨T_d, hd, hlenτ,
         Values.ArityOk.of_forall (fun w hw => ihτ w hw (hargs w hw)),
-        Values.ArityOk.of_forall (fun w hw => ihυ w hw (h.2.2 w hw))⟩
+        Values.ArityOk.of_forall (fun w hw => ihυ w hw (hfields w hw))⟩
   | bot _ ih => intro h; rw [Value.WellFormed.bot_iff] at h; exact ih h
 
 /-- The arity invariant is closed under instantiation. -/
@@ -661,7 +656,7 @@ private theorem Value.ArityOk.substDecl {D : DeclCtx} {T_d : TypeDecl}
       obtain ⟨U_d, hd, hlen, hargs'⟩ := h
       exact ⟨U_d, hd, by simpa using hlen, hmap vs ih hargs'⟩
   case cCons =>
-      intro T n as vs υs ihτ ihυ h
+      intro T n vs υs ihτ ihυ h
       simp only [Value.substDecl, Value.ArityOk] at h ⊢
       obtain ⟨U_d, hd, hlen, hargs', hfields⟩ := h
       exact ⟨U_d, hd, by simpa using hlen, hmap vs ihτ hargs', hmap υs ihυ hfields⟩
@@ -758,26 +753,27 @@ private theorem Compat.arityOk_iff {D : DeclCtx} (hD : D.WellFormed) {τ τ' : V
         refine ⟨U_d, hd, by omega, Values.ArityOk.of_forall (fun w hw => ?_)⟩
         obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw
         exact (ih j hj).mpr (hargs.get j (by omega))
-  | consAdt hv₀ hv₁ hd hadt hn hf hlenυ hfields ihadt ih =>
+  | consAdt hv₀ hv₁ hd hlenα hlenτ hargs hn hf hlenυ hfields ihargs ih =>
       subst hv₀; subst hv₁; subst hf
-      simp only [Value.ArityOk] at ihadt ⊢
+      simp only [Value.ArityOk]
       constructor
       · rintro ⟨U_d', hd', harity, hargs, -⟩
+        refine ⟨U_d', hd', by omega, Values.ArityOk.of_forall ?_⟩
+        intro w hw
+        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw
+        exact (ihargs j (by omega)).mp (hargs.get j (by omega))
+      · rintro ⟨U_d', hd', harity, hargs'⟩
         have heq := hd.unique hd'
         subst U_d'
-        exact ihadt.mp ⟨_, hd, harity, hargs⟩
-      · intro hadt'
-        have hadtTarget := hadt'
-        obtain ⟨U_d', hd', _, hargs'⟩ := hadt'
-        have heq := hd.unique hd'
-        subst U_d'
-        obtain ⟨U_d'', hd'', harity, hargs⟩ := ihadt.mpr hadtTarget
-        have heq' := hd.unique hd''
-        subst U_d''
-        refine ⟨_, hd, harity, hargs, Values.ArityOk.of_forall (fun w hw => ?_)⟩
-        obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw
-        exact (ih k hk).mpr
-          ((TypeDecl.fieldTypes_arityOk hD hd hargs').get k (by omega))
+        refine ⟨_, hd, by omega, Values.ArityOk.of_forall ?_,
+          Values.ArityOk.of_forall ?_⟩
+        · intro w hw
+          obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw
+          exact (ihargs j hj).mpr (hargs'.get j (by omega))
+        · intro w hw
+          obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw
+          exact (ih k hk).mpr
+            ((TypeDecl.fieldTypes_arityOk hD hd hargs').get k (by omega))
 
 /-- Compatibility is preserved by instantiating a declaration's binders.
 
@@ -835,27 +831,21 @@ theorem Compat.substDecl {D : DeclCtx} (hD : D.WellFormed) {T_d : TypeDecl}
         (fun j hj => by
           simp only [List.getElem_map]
           exact ih j (by simpa using hj) (hargs.get j (by simpa using hj)))
-  | @consAdt _ _ T U_d n as as' ts ts' υs τf
-      hv₀ hv₁ hd hadt hn hf hlenυ _ ihadt ih =>
+  | @consAdt _ _ T U_d n as' ts ts' υs τf
+      hv₀ hv₁ hd hlenα hlenArgs hargs hn hf hlenυ _ ihargs ih =>
       subst hv₀; subst hv₁; subst hf
       intro ha
       simp only [Value.substDecl]
       obtain ⟨U_d', hd', hlenSource, hargsSource, hfieldsSource⟩ := ha
       have heq := hd.unique hd'
       subst U_d'
-      have haAdt : (Value.adt T as ts).ArityOk D :=
-        ⟨U_d, hd, hlenSource, hargsSource⟩
-      obtain ⟨U_d', hd', hlenTarget, hargsTarget⟩ :=
-        (Compat.arityOk_iff hD hadt).mp haAdt
-      have heq := hd.unique hd'
-      subst U_d'
-      -- the arity needed to compose the two instantiations comes from the
-      -- `Compat-Adt` premise, which pins the target's type-argument count
-      have hlenτ := le_of_eq hlenTarget
+      have hlenτ : U_d.typeVars.length ≤ ts'.length := by omega
       refine .consAdt (τf := (U_d.fieldTypes n as' ts').map
           (Value.substDecl T_d αs τs)) rfl rfl hd
-        (by simpa only [Value.substDecl] using ihadt haAdt) hn ?_
-        ?_ ?_
+        (by simpa using hlenα) (by simpa using hlenArgs) ?_ hn ?_ ?_ ?_
+      · intro j hj
+        simp only [List.getElem_map]
+        exact ihargs j (by simpa using hj) (hargsSource.get j (by simpa using hj))
       · exact (TypeDecl.fieldTypes_substDecl hD (T_d := T_d) (αs := αs)
           (τs := τs) (βs := as') hd hlenτ).symm
       · simpa using hlenυ
@@ -947,30 +937,25 @@ theorem Value.WellFormed.substDecl {D : DeclCtx} (hD : D.WellFormed)
       intro w hw
       obtain ⟨τ', hτ', rfl⟩ := List.mem_map.mp hw
       exact ih τ' hτ' (hwf τ' hτ') (hargs'.mem hτ')
-  | cons T n αs' τs' υs ihτ ihυ =>
+  | cons T n τs' υs ihτ ihυ =>
       intro h ha
       rw [Value.WellFormed.cons_iff] at h
-      obtain ⟨hadt, ⟨U_d, hd, hn, hlen, hfields⟩, hυ⟩ := h
-      have hadtIff := hadt
-      rw [Value.WellFormed.adt_iff] at hadtIff
-      obtain ⟨⟨U_d', hd', hlenα, hlenτ'⟩, hargsWf⟩ := hadtIff
-      have heq := hd.unique hd'
-      subst U_d'
+      obtain ⟨hargsWf, ⟨U_d, hd, hlenτ', hn, hlen, hfields⟩, hυ⟩ := h
       obtain ⟨U_d', hd', _, hargsArity, hfieldsArity⟩ := ha
       have heq := hd.unique hd'
       subst U_d'
       have hlenτ : U_d.typeVars.length ≤ τs'.length :=
         le_of_eq hlenτ'
-      have hmap : (U_d.fieldTypes n αs' τs').map (Value.substDecl T_d αs τs)
+      have hmap : (U_d.fieldTypes n (List.replicate U_d.lifetimes.length none) τs').map
+            (Value.substDecl T_d αs τs)
           = U_d.fieldTypes n
-              (αs'.map (fun β => β.bind (T_d.lftArg αs)))
-              (τs'.map (Value.substDecl T_d αs τs)) :=
-        TypeDecl.fieldTypes_substDecl hD hd hlenτ
+              (List.replicate U_d.lifetimes.length none)
+              (τs'.map (Value.substDecl T_d αs τs)) := by
+        simpa using (TypeDecl.fieldTypes_substDecl hD (T_d := T_d)
+          (αs := αs) (τs := τs) (βs := List.replicate U_d.lifetimes.length none) hd hlenτ)
       simp only [Value.substDecl, Value.WellFormed.cons_iff]
-      refine ⟨?_, ⟨U_d, hd, hn, ?_, ?_⟩, ?_⟩
-      · rw [Value.WellFormed.adt_iff]
-        refine ⟨⟨U_d, hd, by simpa using hlenα, by simpa using hlenτ'⟩, ?_⟩
-        intro w hw
+      refine ⟨?_, ⟨U_d, hd, by simpa using hlenτ', hn, ?_, ?_⟩, ?_⟩
+      · intro w hw
         obtain ⟨τ', hτ', rfl⟩ := List.mem_map.mp hw
         exact ihτ τ' hτ' (hargsWf τ' hτ') (hargsArity.mem hτ')
       · rw [← hmap]; simpa using hlen
@@ -1104,11 +1089,14 @@ private theorem SharedSubtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
   refine SharedSubtype.rec
     (motive_1 := fun _ v₀ v₁ _ => v₀.ArityOk D ↔ v₁.ArityOk D)
     (motive_2 := fun _ _ τ τ' _ => τ.ArityOk D ↔ τ'.ArityOk D)
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant h
   case refl => intro _ _ _ heq; subst heq; exact Iff.rfl
+  case transRule =>
+      intro _ _ _ _ _ _ ih₀ ih₁
+      exact ih₀.trans ih₁
   case mutBorrow =>
       intro _ _ _ _ _ _ _ _ _ he0 he1 _ hp _ ih
       subst he0; subst he1
@@ -1180,67 +1168,49 @@ private theorem SharedSubtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
         obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw'
         exact (ih j hj).mpr (hargs.get j (by omega))
   case cons =>
-      intro _ _ _ T n αs αs' τs τs' υs υs' he0 he1 _ hlenυ _ ihadt ihf
+      intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihf
       subst he0; subst he1
-      simp only [Value.ArityOk] at ihadt ⊢
+      have hargsIff := Values.ArityOk.congr hlenτ
+        (fun j hj => Compat.arityOk_iff hD (hargs j hj))
+      have hfieldsIff := Values.ArityOk.congr hlenυ ihf
+      simp only [Value.ArityOk]
       constructor
       · rintro ⟨T_d, hd, harity, hargs, hfields⟩
-        obtain ⟨T_d', hd', harity', hargs'⟩ := ihadt.mp ⟨T_d, hd, harity, hargs⟩
-        refine ⟨T_d', hd', harity', hargs',
-          Values.ArityOk.of_forall (fun w hw' => ?_)⟩
-        obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ihf k (by omega)).mp (hfields.get k (by omega))
+        exact ⟨T_d, hd, harity.trans hlenτ, hargsIff.mp hargs, hfieldsIff.mp hfields⟩
       · rintro ⟨T_d, hd, harity, hargs, hfields⟩
-        obtain ⟨T_d', hd', harity', hargs'⟩ := ihadt.mpr ⟨T_d, hd, harity, hargs⟩
-        refine ⟨T_d', hd', harity', hargs',
-          Values.ArityOk.of_forall (fun w hw' => ?_)⟩
-        obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ihf k (by omega)).mpr (hfields.get k (by omega))
+        exact ⟨T_d, hd, harity.trans hlenτ.symm, hargsIff.mpr hargs, hfieldsIff.mpr hfields⟩
   case consAdt =>
       intros
-      rename_i he0 he1 hd _ _ hf hlenυ _ ihadt ihf
+      rename_i he0 he1 hd _ hlenτ hargs _ hf hlenυ _ ihf
       subst he0; subst he1; subst hf
-      simp only [Value.ArityOk] at ihadt ⊢
+      have hargsIff := Values.ArityOk.congr hlenτ
+        (fun j hj => Compat.arityOk_iff hD (hargs j hj))
+      have hfieldsIff := Values.ArityOk.congr hlenυ ihf
+      simp only [Value.ArityOk]
       constructor
       · rintro ⟨T_d, hd', harity, hargs, -⟩
+        exact ⟨T_d, hd', harity.trans hlenτ, hargsIff.mp hargs⟩
+      · rintro ⟨T_d, hd', harity, hargs'⟩
         have heq := hd.unique hd'
         subst T_d
-        exact ihadt.mp ⟨_, hd, harity, hargs⟩
-      · intro hw
-        have hwAdt := hw
-        obtain ⟨T_d, hd', _, hargs'⟩ := hw
-        have heq := hd.unique hd'
-        subst T_d
-        obtain ⟨T_d, hd', harity, hargs⟩ := ihadt.mpr hwAdt
-        have heq := hd.unique hd'
-        subst T_d
-        refine ⟨_, hd, harity, hargs, Values.ArityOk.of_forall (fun w hw' => ?_)⟩
-        obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ihf k hk).mpr
-          ((TypeDecl.fieldTypes_arityOk hD hd hargs').get k (by omega))
+        exact ⟨_, hd, harity.trans hlenτ.symm, hargsIff.mpr hargs',
+          hfieldsIff.mpr (TypeDecl.fieldTypes_arityOk hD hd hargs')⟩
   case adtStruct =>
       intros
-      rename_i he0 he1 hd _ _ hf hlenυ _ ihadt ihf
+      rename_i he0 he1 hd _ _ hlenτ hargs hf hlenυ _ ihf
       subst he0; subst he1; subst hf
-      simp only [Value.ArityOk] at ihadt ⊢
+      have hargsIff := Values.ArityOk.congr hlenτ
+        (fun j hj => Compat.arityOk_iff hD (hargs j hj))
+      have hfieldsIff := Values.ArityOk.congr hlenυ ihf
+      simp only [Value.ArityOk]
       constructor
-      · intro hw
-        have hwAdt := hw
-        obtain ⟨T_d, hd', _, hargs⟩ := hw
+      · rintro ⟨T_d, hd', harity, hargs⟩
         have heq := hd.unique hd'
         subst T_d
-        obtain ⟨T_d, hd', harity', hargs'⟩ := ihadt.mp hwAdt
-        have heq := hd.unique hd'
-        subst T_d
-        refine ⟨_, hd, harity', hargs',
-          Values.ArityOk.of_forall (fun w hw' => ?_)⟩
-        obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ihf k (by omega)).mp
-          ((TypeDecl.fieldTypes_arityOk hD hd hargs).get k (by omega))
+        exact ⟨_, hd, harity.trans hlenτ, hargsIff.mp hargs,
+          hfieldsIff.mp (TypeDecl.fieldTypes_arityOk hD hd hargs)⟩
       · rintro ⟨T_d, hd', harity, hargs, -⟩
-        have heq := hd.unique hd'
-        subst T_d
-        exact ihadt.mpr ⟨_, hd, harity, hargs⟩
+        exact ⟨T_d, hd', harity.trans hlenτ.symm, hargsIff.mpr hargs⟩
   case covariant => intro _ _ _ _ ih; exact ih
   case contravariant => intro _ _ _ _ ih; exact ih.symm
   case invariant => intro _ _ _ _ _ ih _; exact ih
@@ -1344,67 +1314,49 @@ theorem Subtype.arityOk_iff {D : DeclCtx} (hD : D.WellFormed)
         obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw'
         exact (ih j hj).mpr (hargs.get j (by omega))
   case cons =>
-      intro _ _ _ _ T n αs αs' τs τs' υs υs' he0 he1 _ hlenυ _ ihadt ihf
+      intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihf
       subst he0; subst he1
-      simp only [Value.ArityOk] at ihadt ⊢
+      have hargsIff := Values.ArityOk.congr hlenτ
+        (fun j hj => Compat.arityOk_iff hD (hargs j hj))
+      have hfieldsIff := Values.ArityOk.congr hlenυ ihf
+      simp only [Value.ArityOk]
       constructor
       · rintro ⟨T_d, hd, harity, hargs, hfields⟩
-        obtain ⟨T_d', hd', harity', hargs'⟩ := ihadt.mp ⟨T_d, hd, harity, hargs⟩
-        refine ⟨T_d', hd', harity', hargs',
-          Values.ArityOk.of_forall (fun w hw' => ?_)⟩
-        obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ihf k (by omega)).mp (hfields.get k (by omega))
+        exact ⟨T_d, hd, harity.trans hlenτ, hargsIff.mp hargs, hfieldsIff.mp hfields⟩
       · rintro ⟨T_d, hd, harity, hargs, hfields⟩
-        obtain ⟨T_d', hd', harity', hargs'⟩ := ihadt.mpr ⟨T_d, hd, harity, hargs⟩
-        refine ⟨T_d', hd', harity', hargs',
-          Values.ArityOk.of_forall (fun w hw' => ?_)⟩
-        obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ihf k (by omega)).mpr (hfields.get k (by omega))
+        exact ⟨T_d, hd, harity.trans hlenτ.symm, hargsIff.mpr hargs, hfieldsIff.mpr hfields⟩
   case consAdt =>
       intros
-      rename_i he0 he1 hd _ _ hf hlenυ _ ihadt ihf
+      rename_i he0 he1 hd _ hlenτ hargs _ hf hlenυ _ ihf
       subst he0; subst he1; subst hf
-      simp only [Value.ArityOk] at ihadt ⊢
+      have hargsIff := Values.ArityOk.congr hlenτ
+        (fun j hj => Compat.arityOk_iff hD (hargs j hj))
+      have hfieldsIff := Values.ArityOk.congr hlenυ ihf
+      simp only [Value.ArityOk]
       constructor
       · rintro ⟨T_d, hd', harity, hargs, -⟩
+        exact ⟨T_d, hd', harity.trans hlenτ, hargsIff.mp hargs⟩
+      · rintro ⟨T_d, hd', harity, hargs'⟩
         have heq := hd.unique hd'
         subst T_d
-        exact ihadt.mp ⟨_, hd, harity, hargs⟩
-      · intro hw
-        have hwAdt := hw
-        obtain ⟨T_d, hd', _, hargs'⟩ := hw
-        have heq := hd.unique hd'
-        subst T_d
-        obtain ⟨T_d, hd', harity, hargs⟩ := ihadt.mpr hwAdt
-        have heq := hd.unique hd'
-        subst T_d
-        refine ⟨_, hd, harity, hargs, Values.ArityOk.of_forall (fun w hw' => ?_)⟩
-        obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ihf k hk).mpr
-          ((TypeDecl.fieldTypes_arityOk hD hd hargs').get k (by omega))
+        exact ⟨_, hd, harity.trans hlenτ.symm, hargsIff.mpr hargs',
+          hfieldsIff.mpr (TypeDecl.fieldTypes_arityOk hD hd hargs')⟩
   case adtStruct =>
       intros
-      rename_i he0 he1 hd _ _ hf hlenυ _ ihadt ihf
+      rename_i he0 he1 hd _ _ hlenτ hargs hf hlenυ _ ihf
       subst he0; subst he1; subst hf
-      simp only [Value.ArityOk] at ihadt ⊢
+      have hargsIff := Values.ArityOk.congr hlenτ
+        (fun j hj => Compat.arityOk_iff hD (hargs j hj))
+      have hfieldsIff := Values.ArityOk.congr hlenυ ihf
+      simp only [Value.ArityOk]
       constructor
-      · intro hw
-        have hwAdt := hw
-        obtain ⟨T_d, hd', _, hargs⟩ := hw
+      · rintro ⟨T_d, hd', harity, hargs⟩
         have heq := hd.unique hd'
         subst T_d
-        obtain ⟨T_d, hd', harity', hargs'⟩ := ihadt.mp hwAdt
-        have heq := hd.unique hd'
-        subst T_d
-        refine ⟨_, hd, harity', hargs',
-          Values.ArityOk.of_forall (fun w hw' => ?_)⟩
-        obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-        exact (ihf k (by omega)).mp
-          ((TypeDecl.fieldTypes_arityOk hD hd hargs).get k (by omega))
+        exact ⟨_, hd, harity.trans hlenτ, hargsIff.mp hargs,
+          hfieldsIff.mp (TypeDecl.fieldTypes_arityOk hD hd hargs)⟩
       · rintro ⟨T_d, hd', harity, hargs, -⟩
-        have heq := hd.unique hd'
-        subst T_d
-        exact ihadt.mpr ⟨_, hd, harity, hargs⟩
+        exact ⟨T_d, hd', harity.trans hlenτ.symm, hargsIff.mpr hargs⟩
   case covariant => intro _ _ _ _ ih; exact ih
   case contravariant => intro _ _ _ _ ih; exact ih.symm
   case invariant => intro _ _ _ _ _ ih _; exact ih
@@ -1476,28 +1428,65 @@ theorem Compat.wellFormed_iff {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
         refine ⟨⟨T_d, hd, by omega, by omega⟩, fun w hw' => ?_⟩
         obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw'
         exact (ih j hj).mpr (hwf τs'[j] (List.getElem_mem (by omega)))
-  | @consAdt _ _ T T_d n αs αs' τs τs' υs τf
-      hv₀ hv₁ hd hadt hn hf hlenυ hfields ihadt ihf =>
+  | @consAdt _ _ T T_d n αs' τs τs' υs τf
+      hv₀ hv₁ hd hlenα hlenτ hcompat hn hf hlenυ hfields ihargs ihf =>
       subst hv₀; subst hv₁; subst hf
       have hshape : τs.map Value.shape = τs'.map Value.shape := by
-        have := hadt.toShape
-        simpa only [Value.shape, Shape.adt.injEq, true_and] using this
+        apply List.ext_getElem
+        · simpa using hlenτ
+        · intro j hj hj'
+          simpa only [List.getElem_map] using (hcompat j (by simpa using hj)).toShape
       rw [Value.WellFormed.cons_iff]
       constructor
-      · exact fun hw => ihadt.mp hw.1
+      · rintro ⟨hargs, ⟨T_d', hd', harity, -⟩, -⟩
+        have heq := hd.unique hd'
+        subst T_d'
+        apply Value.WellFormed.adt_iff.mpr
+        refine ⟨⟨T_d, hd, hlenα.symm, by omega⟩, ?_⟩
+        intro w hw
+        obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw
+        exact (ihargs j (by omega)).mp (hargs τs[j] (List.getElem_mem (by omega)))
       · intro hw
-        have hadtL := ihadt.mpr hw
-        have hlenf : (T_d.fieldTypes n αs τs).length
+        obtain ⟨⟨T_d', hd', harityα, harityτ⟩, hargs'⟩ := Value.WellFormed.adt_iff.mp hw
+        have heq := hd.unique hd'
+        subst T_d'
+        have hargs : Values.WellFormed D Δ τs := by
+          intro w hw
+          obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw
+          exact (ihargs j hj).mpr (hargs' τs'[j] (List.getElem_mem (by omega)))
+        have hadtL : (Value.adt T (List.replicate T_d.lifetimes.length none) τs).WellFormed D Δ :=
+          Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hd, by simp, by omega⟩, hargs⟩
+        have hlenf : (T_d.fieldTypes n (List.replicate T_d.lifetimes.length none) τs).length
             = (T_d.fieldTypes n αs' τs').length := by
           simp only [TypeDecl.fieldTypes, List.length_map]
         have hυwf : ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := fun k hk =>
           (ihf k hk).mpr (TypeDecl.fieldTypes_wellFormed hD hd hw k (by omega))
-        refine ⟨hadtL, ⟨T_d, hd, hn, by omega, fun k hk hk' => ?_⟩, fun w hw' => ?_⟩
+        refine ⟨hargs, ⟨T_d, hd, by omega, hn, by omega, fun k hk hk' => ?_⟩,
+          fun w hw' => ?_⟩
         · exact (TypeDecl.fieldTypes_compat hD hd hadtL hw hshape k hk
             (by omega)).trans (Compat.symm (‹∀ k (hk : k < υs.length),
               Compat D υs[k] (T_d.fieldTypes n αs' τs')[k]› k hk'))
         · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
           exact hυwf k hk
+
+private theorem Compat.cons_of_wellFormed {D : DeclCtx} {Δ : TyVarCtx}
+    {T : String} {n : Nat} {τs τs' υs υs' : List Value}
+    (hw : (Value.cons T n τs υs).WellFormed D Δ)
+    (hlenτ : τs.length = τs'.length)
+    (hargs : ∀ j (hj : j < τs.length), Compat D τs[j] τs'[j])
+    (hlenυ : υs.length = υs'.length)
+    (hfields : ∀ k (hk : k < υs.length), Compat D υs[k] υs'[k]) :
+    Compat D (.cons T n τs υs) (.cons T n τs' υs') := by
+  obtain ⟨-, ⟨T_d, hd, harity, hn, hlenf, hlayout⟩, -⟩ :=
+    Value.WellFormed.cons_iff.mp hw
+  apply Compat.trans (τ'' := .adt T (List.replicate T_d.lifetimes.length none) τs)
+  · exact .consAdt rfl rfl hd (by simp) rfl (fun _ _ => .refl rfl)
+      hn rfl hlenf.symm (fun k hk => (hlayout k (by omega) hk).symm)
+  · apply Compat.symm
+    refine .consAdt rfl rfl hd (by simp) hlenτ.symm
+      (fun j hj => (hargs j (by omega)).symm) hn rfl (by omega) ?_
+    intro k hk
+    exact (hfields k (by omega)).symm.trans (hlayout k (by omega) (by omega)).symm
 
 /-! ### Shared subtyping preserves well-formedness
 
@@ -1517,12 +1506,6 @@ theorem SharedSubtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value} (h : SharedSubtype D Δ Γ v₀ v₁) :
     (v₀.WellFormed D Δ ↔ v₁.WellFormed D Δ) ∧
       (v₀.WellFormed D Δ → Compat D v₀ v₁) := by
-  have hargShape : ∀ {T : String} {αs αs' : List (Option Lifetime)}
-      {τs τs' : List Value}, Compat D (.adt T αs τs) (.adt T αs' τs') →
-      τs.map Value.shape = τs'.map Value.shape := by
-    intro T αs αs' τs τs' hc
-    have := hc.toShape
-    simpa only [Value.shape, Shape.adt.injEq, true_and] using this
   refine SharedSubtype.rec
     (motive_1 := fun _ v₀ v₁ _ =>
       (v₀.WellFormed D Δ ↔ v₁.WellFormed D Δ) ∧
@@ -1530,13 +1513,16 @@ theorem SharedSubtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
     (motive_2 := fun _ _ τ τ' _ =>
       (τ.WellFormed D Δ ↔ τ'.WellFormed D Δ) ∧
         (τ.WellFormed D Δ → Compat D τ τ'))
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant h
   case refl =>
       intro _ _ _ heq; subst heq
       exact ⟨Iff.rfl, fun _ => .refl rfl⟩
+  case transRule =>
+      intro _ _ _ _ _ _ ih₀ ih₁
+      exact ⟨ih₀.1.trans ih₁.1, fun hw => (ih₀.2 hw).trans (ih₁.2 (ih₀.1.mp hw))⟩
   case mutBorrow =>
       intro _ _ _ _ _ _ _ _ _ he0 he1 _ hp _ ih
       subst he0; subst he1
@@ -1642,122 +1628,67 @@ theorem SharedSubtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
         obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw'
         exact (ih j hj).1.mpr (hwf _ (List.getElem_mem (by omega)))
   case cons =>
-      intro _ _ _ T n αs αs' τs τs' υs υs' he0 he1 _ hlenυ _ ihadt ihf
+      intro _ _ _ T n τs τs' υs υs' he0 he1 hlenτ hargs hlenυ _ ihf
       subst he0; subst he1
-      -- forward: the target's fields are compatible with the target's field
-      -- types, via the source's own compatibility and the header transport
-      have fwd : (Value.cons T n αs τs υs).WellFormed D Δ →
-          (Value.cons T n αs' τs' υs').WellFormed D Δ := by
+      have fwd : (Value.cons T n τs υs).WellFormed D Δ →
+          Compat D (.cons T n τs υs) (.cons T n τs' υs') := by
         intro hw
-        obtain ⟨hadt, ⟨T_d, hd, hn, hlf, hfields⟩, hυ⟩ :=
-          Value.WellFormed.cons_iff.mp hw
-        have hadt' := ihadt.1.mp hadt
-        have hc1 := TypeDecl.fieldTypes_compat hD (n := n) hd hadt hadt'
-          (hargShape (ihadt.2 hadt))
-        rw [Value.WellFormed.cons_iff]
-        refine ⟨hadt', ⟨T_d, hd, hn, by
-          simp only [TypeDecl.fieldTypes, List.length_map] at hlf ⊢
-          omega
-          , fun k hk hk' => ?_⟩, fun w hw' => ?_⟩
-        · exact (hc1 k (by omega) hk).symm.trans
-            ((hfields k (by omega) (by omega)).trans
-              ((ihf k (by omega)).2 (hυ υs[k] (List.getElem_mem (by omega)))))
-        · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-          exact (ihf k (by omega)).1.mp (hυ υs[k] (List.getElem_mem (by omega)))
-      have bwd : (Value.cons T n αs' τs' υs').WellFormed D Δ →
-          (Value.cons T n αs τs υs).WellFormed D Δ := by
+        exact Compat.cons_of_wellFormed hw hlenτ hargs hlenυ (fun k hk =>
+          (ihf k hk).2 ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)))
+      have bwd : (Value.cons T n τs' υs').WellFormed D Δ →
+          Compat D (.cons T n τs υs) (.cons T n τs' υs') := by
         intro hw
-        obtain ⟨hadt', ⟨T_d, hd, hn, hlf, hfields⟩, hυ⟩ :=
-          Value.WellFormed.cons_iff.mp hw
-        have hadt := ihadt.1.mpr hadt'
-        have hc1 := TypeDecl.fieldTypes_compat hD (n := n) hd hadt hadt'
-          (hargShape (ihadt.2 hadt))
-        rw [Value.WellFormed.cons_iff]
-        refine ⟨hadt, ⟨T_d, hd, hn, by
-          simp only [TypeDecl.fieldTypes, List.length_map] at hlf ⊢
-          omega
-          , fun k hk hk' => ?_⟩, fun w hw' => ?_⟩
-        · have hwk : υs[k].WellFormed D Δ :=
-            (ihf k (by omega)).1.mpr (hυ υs'[k] (List.getElem_mem (by omega)))
-          exact (hc1 k hk (by omega)).trans
-            ((hfields k (by omega) (by omega)).trans
-              ((ihf k (by omega)).2 hwk).symm)
-        · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-          exact (ihf k hk).1.mpr (hυ υs'[k] (List.getElem_mem (by omega)))
-      refine ⟨⟨fwd, bwd⟩, fun hw => ?_⟩
-      -- `Compat` has no constructor-to-constructor rule: route through the
-      -- folded ADT with `Compat-Cons-Adt` on each side
-      obtain ⟨hadt, ⟨T_d, hd, hn, hlf, hfields⟩, hυ⟩ :=
-        Value.WellFormed.cons_iff.mp hw
-      obtain ⟨hadt', ⟨T_d', hd', hn', hlf', hfields'⟩, hυ'⟩ :=
-        Value.WellFormed.cons_iff.mp (fwd hw)
-      have heq := hd.unique hd'
-      subst T_d'
-      have hc1 := TypeDecl.fieldTypes_compat hD (n := n) hd hadt hadt'
-        (hargShape (ihadt.2 hadt))
-      refine Compat.trans (Compat.consAdt (τf := T_d.fieldTypes n αs' τs')
-        rfl rfl hd (ihadt.2 hadt) hn rfl (by omega) (fun k hk => ?_))
-        (Compat.symm (Compat.consAdt (τf := T_d.fieldTypes n αs' τs')
-          rfl rfl hd (.refl rfl) hn rfl (by omega) (fun k hk => ?_)))
-      · exact ((hfields k (by omega) (by omega)).symm).trans (hc1 k (by omega) (by omega))
-      · exact (hfields' k (by omega) (by omega)).symm
+        apply Compat.symm
+        refine Compat.cons_of_wellFormed hw hlenτ.symm
+          (fun j hj => (hargs j (by omega)).symm) hlenυ.symm ?_
+        intro k hk
+        have hwk := (ihf k (by omega)).1.mpr
+          ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
+        exact ((ihf k (by omega)).2 hwk).symm
+      exact ⟨⟨fun hw => (Compat.wellFormed_iff hD (fwd hw)).mp hw,
+        fun hw => (Compat.wellFormed_iff hD (bwd hw)).mpr hw⟩, fwd⟩
   case consAdt =>
-      intro _ _ _ T T_d n αs αs' τs τs' υs τf
-        he0 he1 hd _ hn hf hlenυ _ ihadt ihf
+      intro _ _ _ T T_d n αs' τs τs' υs τf
+        he0 he1 hd hlenα hlenτ hargs hn hf hlenυ _ ihf
       subst he0; subst he1; subst hf
-      have fwd : (Value.cons T n αs τs υs).WellFormed D Δ →
-          (Value.adt T αs' τs').WellFormed D Δ := fun hw =>
-        ihadt.1.mp (Value.WellFormed.cons_iff.mp hw).1
-      refine ⟨⟨fwd, fun hw => ?_⟩, fun hw => ?_⟩
-      · have hadt := ihadt.1.mpr hw
-        have hc1 := TypeDecl.fieldTypes_compat hD (n := n) hd hadt hw
-          (hargShape (ihadt.2 hadt))
-        have hυ : ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := fun k hk =>
-          (ihf k hk).1.mpr (TypeDecl.fieldTypes_wellFormed hD hd hw k (by omega))
-        have hlenfe : (T_d.fieldTypes n αs τs).length = υs.length := by
-          simp only [TypeDecl.fieldTypes, List.length_map] at hlenυ ⊢
-          omega
-        rw [Value.WellFormed.cons_iff]
-        refine ⟨hadt, ⟨T_d, hd, hn, hlenfe, fun k hk hk' => ?_⟩,
-          fun w hw' => ?_⟩
-        · exact (hc1 k hk (by omega)).trans ((ihf k hk').2 (hυ k hk')).symm
-        · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-          exact hυ k hk
-      · obtain ⟨hadt, -, hυ⟩ := Value.WellFormed.cons_iff.mp hw
-        exact Compat.consAdt rfl rfl hd (ihadt.2 hadt) hn rfl hlenυ (fun k hk =>
-          (ihf k hk).2 (hυ υs[k] (List.getElem_mem hk)))
+      have fwd : (Value.cons T n τs υs).WellFormed D Δ →
+          Compat D (.cons T n τs υs) (.adt T αs' τs') := by
+        intro hw
+        exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ (fun k hk =>
+          (ihf k hk).2 ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)))
+      have bwd : (Value.adt T αs' τs').WellFormed D Δ →
+          Compat D (.cons T n τs υs) (.adt T αs' τs') := by
+        intro hw
+        exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ (fun k hk =>
+          (ihf k hk).2 ((ihf k hk).1.mpr
+            (TypeDecl.fieldTypes_wellFormed hD hd hw k (by omega))))
+      exact ⟨⟨fun hw => (Compat.wellFormed_iff hD (fwd hw)).mp hw,
+        fun hw => (Compat.wellFormed_iff hD (bwd hw)).mpr hw⟩, fwd⟩
   case adtStruct =>
-      intro _ _ _ T T_d αs αs' τs τs' υs τf
-        he0 he1 hd hone _ hf hlenυ _ ihadt ihf
+      intro _ _ _ T T_d αs τs τs' υs τf
+        he0 he1 hd hlenα hone hlenτ hargs hf hlenυ _ ihf
       subst he0; subst he1; subst hf
       have hn : 0 < T_d.constructors.length := by omega
       have fwd : (Value.adt T αs τs).WellFormed D Δ →
-          (Value.cons T 0 αs' τs' υs).WellFormed D Δ := by
+          Compat D (.adt T αs τs) (.cons T 0 τs' υs) := by
         intro hw
-        have hadt' := ihadt.1.mp hw
-        have hc1 := TypeDecl.fieldTypes_compat hD (n := 0) hd hw hadt'
-          (hargShape (ihadt.2 hw))
-        have hτf : ∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
-            (T_d.fieldTypes 0 αs τs)[k].WellFormed D Δ :=
-          TypeDecl.fieldTypes_wellFormed hD hd hw
-        have hlenfe : (T_d.fieldTypes 0 αs' τs').length = υs.length := by
-          simp only [TypeDecl.fieldTypes, List.length_map] at hlenυ ⊢
-          omega
-        rw [Value.WellFormed.cons_iff]
-        refine ⟨hadt', ⟨T_d, hd, hn, hlenfe, fun k hk hk' => ?_⟩,
-          fun w hw' => ?_⟩
-        · exact (hc1 k (by omega) hk).symm.trans
-            ((ihf k (by omega)).2 (hτf k (by omega)))
-        · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-          exact (ihf k (by omega)).1.mp (hτf k (by omega))
-      refine ⟨⟨fwd, fun hw => ihadt.1.mpr (Value.WellFormed.cons_iff.mp hw).1⟩,
-        fun hw => ?_⟩
-      have hτf : ∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
-          (T_d.fieldTypes 0 αs τs)[k].WellFormed D Δ :=
-        TypeDecl.fieldTypes_wellFormed hD hd hw
-      exact Compat.symm (Compat.consAdt (τf := T_d.fieldTypes 0 αs τs)
-        rfl rfl hd (ihadt.2 hw).symm hn rfl hlenυ.symm (fun k hk =>
-          ((ihf k (by omega)).2 (hτf k (by omega))).symm))
+        apply Compat.symm
+        exact .consAdt rfl rfl hd hlenα hlenτ.symm
+          (fun j hj => (hargs j (by omega)).symm) hn rfl hlenυ.symm (fun k hk =>
+            ((ihf k (by omega)).2
+              (TypeDecl.fieldTypes_wellFormed hD hd hw k (by omega))).symm)
+      have bwd : (Value.cons T 0 τs' υs).WellFormed D Δ →
+          Compat D (.adt T αs τs) (.cons T 0 τs' υs) := by
+        intro hw
+        apply Compat.symm
+        refine .consAdt rfl rfl hd hlenα hlenτ.symm
+          (fun j hj => (hargs j (by omega)).symm) hn rfl hlenυ.symm ?_
+        intro k hk
+        have hwk := (ihf k (by omega)).1.mpr
+          ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
+        exact ((ihf k (by omega)).2 hwk).symm
+      exact ⟨⟨fun hw => (Compat.wellFormed_iff hD (fwd hw)).mp hw,
+        fun hw => (Compat.wellFormed_iff hD (bwd hw)).mpr hw⟩, fwd⟩
   case covariant => intro _ _ _ _ ih; exact ih
   case contravariant =>
       intro _ _ _ _ ih
@@ -1810,12 +1741,6 @@ theorem Subtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
     (h : Subtype D Δ Γ Α v₀ v₁) :
     (v₀.WellFormed D Δ ↔ v₁.WellFormed D Δ) ∧
       (v₀.WellFormed D Δ → Compat D v₀ v₁) := by
-  have hargShape : ∀ {T : String} {αs αs' : List (Option Lifetime)}
-      {τs τs' : List Value}, Compat D (.adt T αs τs) (.adt T αs' τs') →
-      τs.map Value.shape = τs'.map Value.shape := by
-    intro T αs αs' τs τs' hc
-    have := hc.toShape
-    simpa only [Value.shape, Shape.adt.injEq, true_and] using this
   refine Subtype.rec
     (motive_1 := fun _ _ v₀ v₁ _ =>
       (v₀.WellFormed D Δ ↔ v₁.WellFormed D Δ) ∧
@@ -1959,120 +1884,67 @@ theorem Subtype.wellFormed_compat {D : DeclCtx} (hD : D.WellFormed)
         obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hw'
         exact (ih j hj).1.mpr (hwf _ (List.getElem_mem (by omega)))
   case cons =>
-      intro _ _ _ _ T n αs αs' τs τs' υs υs' he0 he1 _ hlenυ _ ihadt ihf
+      intro _ _ _ _ T n τs τs' υs υs' he0 he1 hlenτ hargs hlenυ _ ihf
       subst he0; subst he1
-      have fwd : (Value.cons T n αs τs υs).WellFormed D Δ →
-          (Value.cons T n αs' τs' υs').WellFormed D Δ := by
+      have fwd : (Value.cons T n τs υs).WellFormed D Δ →
+          Compat D (.cons T n τs υs) (.cons T n τs' υs') := by
         intro hw
-        obtain ⟨hadt, ⟨T_d, hd, hn, hlf, hfields⟩, hυ⟩ :=
-          Value.WellFormed.cons_iff.mp hw
-        have hadt' := ihadt.1.mp hadt
-        have hc1 := TypeDecl.fieldTypes_compat hD (n := n) hd hadt hadt'
-          (hargShape (ihadt.2 hadt))
-        have hlenfe : (T_d.fieldTypes n αs' τs').length = υs'.length := by
-          simp only [TypeDecl.fieldTypes, List.length_map] at hlf ⊢
-          omega
-        rw [Value.WellFormed.cons_iff]
-        refine ⟨hadt', ⟨T_d, hd, hn, hlenfe, fun k hk hk' => ?_⟩,
-          fun w hw' => ?_⟩
-        · exact (hc1 k (by omega) hk).symm.trans
-            ((hfields k (by omega) (by omega)).trans
-              ((ihf k (by omega)).2 (hυ υs[k] (List.getElem_mem (by omega)))))
-        · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-          exact (ihf k (by omega)).1.mp (hυ υs[k] (List.getElem_mem (by omega)))
-      have bwd : (Value.cons T n αs' τs' υs').WellFormed D Δ →
-          (Value.cons T n αs τs υs).WellFormed D Δ := by
+        exact Compat.cons_of_wellFormed hw hlenτ hargs hlenυ (fun k hk =>
+          (ihf k hk).2 ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)))
+      have bwd : (Value.cons T n τs' υs').WellFormed D Δ →
+          Compat D (.cons T n τs υs) (.cons T n τs' υs') := by
         intro hw
-        obtain ⟨hadt', ⟨T_d, hd, hn, hlf, hfields⟩, hυ⟩ :=
-          Value.WellFormed.cons_iff.mp hw
-        have hadt := ihadt.1.mpr hadt'
-        have hc1 := TypeDecl.fieldTypes_compat hD (n := n) hd hadt hadt'
-          (hargShape (ihadt.2 hadt))
-        have hlenfe : (T_d.fieldTypes n αs τs).length = υs.length := by
-          simp only [TypeDecl.fieldTypes, List.length_map] at hlf ⊢
-          omega
-        rw [Value.WellFormed.cons_iff]
-        refine ⟨hadt, ⟨T_d, hd, hn, hlenfe, fun k hk hk' => ?_⟩,
-          fun w hw' => ?_⟩
-        · have hwk : υs[k].WellFormed D Δ :=
-            (ihf k (by omega)).1.mpr (hυ υs'[k] (List.getElem_mem (by omega)))
-          exact (hc1 k hk (by omega)).trans
-            ((hfields k (by omega) (by omega)).trans
-              ((ihf k (by omega)).2 hwk).symm)
-        · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-          exact (ihf k hk).1.mpr (hυ υs'[k] (List.getElem_mem (by omega)))
-      refine ⟨⟨fwd, bwd⟩, fun hw => ?_⟩
-      obtain ⟨hadt, ⟨T_d, hd, hn, hlf, hfields⟩, hυ⟩ :=
-        Value.WellFormed.cons_iff.mp hw
-      obtain ⟨hadt', ⟨T_d', hd', hn', hlf', hfields'⟩, hυ'⟩ :=
-        Value.WellFormed.cons_iff.mp (fwd hw)
-      have heq := hd.unique hd'
-      subst T_d'
-      have hc1 := TypeDecl.fieldTypes_compat hD (n := n) hd hadt hadt'
-        (hargShape (ihadt.2 hadt))
-      refine Compat.trans (Compat.consAdt (τf := T_d.fieldTypes n αs' τs')
-        rfl rfl hd (ihadt.2 hadt) hn rfl (by omega) (fun k hk => ?_))
-        (Compat.symm (Compat.consAdt (τf := T_d.fieldTypes n αs' τs')
-          rfl rfl hd (.refl rfl) hn rfl (by omega) (fun k hk => ?_)))
-      · exact ((hfields k (by omega) (by omega)).symm).trans (hc1 k (by omega) (by omega))
-      · exact (hfields' k (by omega) (by omega)).symm
+        apply Compat.symm
+        refine Compat.cons_of_wellFormed hw hlenτ.symm
+          (fun j hj => (hargs j (by omega)).symm) hlenυ.symm ?_
+        intro k hk
+        have hwk := (ihf k (by omega)).1.mpr
+          ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
+        exact ((ihf k (by omega)).2 hwk).symm
+      exact ⟨⟨fun hw => (Compat.wellFormed_iff hD (fwd hw)).mp hw,
+        fun hw => (Compat.wellFormed_iff hD (bwd hw)).mpr hw⟩, fwd⟩
   case consAdt =>
-      intro _ _ _ _ T T_d n αs αs' τs τs' υs τf
-        he0 he1 hd _ hn hf hlenυ _ ihadt ihf
+      intro _ _ _ _ T T_d n αs' τs τs' υs τf
+        he0 he1 hd hlenα hlenτ hargs hn hf hlenυ _ ihf
       subst he0; subst he1; subst hf
-      have fwd : (Value.cons T n αs τs υs).WellFormed D Δ →
-          (Value.adt T αs' τs').WellFormed D Δ := fun hw =>
-        ihadt.1.mp (Value.WellFormed.cons_iff.mp hw).1
-      refine ⟨⟨fwd, fun hw => ?_⟩, fun hw => ?_⟩
-      · have hadt := ihadt.1.mpr hw
-        have hc1 := TypeDecl.fieldTypes_compat hD (n := n) hd hadt hw
-          (hargShape (ihadt.2 hadt))
-        have hυ : ∀ k (hk : k < υs.length), υs[k].WellFormed D Δ := fun k hk =>
-          (ihf k hk).1.mpr (TypeDecl.fieldTypes_wellFormed hD hd hw k (by omega))
-        have hlenfe : (T_d.fieldTypes n αs τs).length = υs.length := by
-          simp only [TypeDecl.fieldTypes, List.length_map] at hlenυ ⊢
-          omega
-        rw [Value.WellFormed.cons_iff]
-        refine ⟨hadt, ⟨T_d, hd, hn, hlenfe, fun k hk hk' => ?_⟩,
-          fun w hw' => ?_⟩
-        · exact (hc1 k hk (by omega)).trans ((ihf k hk').2 (hυ k hk')).symm
-        · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-          exact hυ k hk
-      · obtain ⟨hadt, -, hυ⟩ := Value.WellFormed.cons_iff.mp hw
-        exact Compat.consAdt rfl rfl hd (ihadt.2 hadt) hn rfl hlenυ (fun k hk =>
-          (ihf k hk).2 (hυ υs[k] (List.getElem_mem hk)))
+      have fwd : (Value.cons T n τs υs).WellFormed D Δ →
+          Compat D (.cons T n τs υs) (.adt T αs' τs') := by
+        intro hw
+        exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ (fun k hk =>
+          (ihf k hk).2 ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hk)))
+      have bwd : (Value.adt T αs' τs').WellFormed D Δ →
+          Compat D (.cons T n τs υs) (.adt T αs' τs') := by
+        intro hw
+        exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ (fun k hk =>
+          (ihf k hk).2 ((ihf k hk).1.mpr
+            (TypeDecl.fieldTypes_wellFormed hD hd hw k (by omega))))
+      exact ⟨⟨fun hw => (Compat.wellFormed_iff hD (fwd hw)).mp hw,
+        fun hw => (Compat.wellFormed_iff hD (bwd hw)).mpr hw⟩, fwd⟩
   case adtStruct =>
-      intro _ _ _ _ T T_d αs αs' τs τs' υs τf
-        he0 he1 hd hone _ hf hlenυ _ ihadt ihf
+      intro _ _ _ _ T T_d αs τs τs' υs τf
+        he0 he1 hd hlenα hone hlenτ hargs hf hlenυ _ ihf
       subst he0; subst he1; subst hf
       have hn : 0 < T_d.constructors.length := by omega
       have fwd : (Value.adt T αs τs).WellFormed D Δ →
-          (Value.cons T 0 αs' τs' υs).WellFormed D Δ := by
+          Compat D (.adt T αs τs) (.cons T 0 τs' υs) := by
         intro hw
-        have hadt' := ihadt.1.mp hw
-        have hc1 := TypeDecl.fieldTypes_compat hD (n := 0) hd hw hadt'
-          (hargShape (ihadt.2 hw))
-        have hτf : ∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
-            (T_d.fieldTypes 0 αs τs)[k].WellFormed D Δ :=
-          TypeDecl.fieldTypes_wellFormed hD hd hw
-        have hlenfe : (T_d.fieldTypes 0 αs' τs').length = υs.length := by
-          simp only [TypeDecl.fieldTypes, List.length_map] at hlenυ ⊢
-          omega
-        rw [Value.WellFormed.cons_iff]
-        refine ⟨hadt', ⟨T_d, hd, hn, hlenfe, fun k hk hk' => ?_⟩,
-          fun w hw' => ?_⟩
-        · exact (hc1 k (by omega) hk).symm.trans
-            ((ihf k (by omega)).2 (hτf k (by omega)))
-        · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hw'
-          exact (ihf k (by omega)).1.mp (hτf k (by omega))
-      refine ⟨⟨fwd, fun hw => ihadt.1.mpr (Value.WellFormed.cons_iff.mp hw).1⟩,
-        fun hw => ?_⟩
-      have hτf : ∀ k (hk : k < (T_d.fieldTypes 0 αs τs).length),
-          (T_d.fieldTypes 0 αs τs)[k].WellFormed D Δ :=
-        TypeDecl.fieldTypes_wellFormed hD hd hw
-      exact Compat.symm (Compat.consAdt (τf := T_d.fieldTypes 0 αs τs)
-        rfl rfl hd (ihadt.2 hw).symm hn rfl hlenυ.symm (fun k hk =>
-          ((ihf k (by omega)).2 (hτf k (by omega))).symm))
+        apply Compat.symm
+        exact .consAdt rfl rfl hd hlenα hlenτ.symm
+          (fun j hj => (hargs j (by omega)).symm) hn rfl hlenυ.symm (fun k hk =>
+            ((ihf k (by omega)).2
+              (TypeDecl.fieldTypes_wellFormed hD hd hw k (by omega))).symm)
+      have bwd : (Value.cons T 0 τs' υs).WellFormed D Δ →
+          Compat D (.adt T αs τs) (.cons T 0 τs' υs) := by
+        intro hw
+        apply Compat.symm
+        refine .consAdt rfl rfl hd hlenα hlenτ.symm
+          (fun j hj => (hargs j (by omega)).symm) hn rfl hlenυ.symm ?_
+        intro k hk
+        have hwk := (ihf k (by omega)).1.mpr
+          ((Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hk))
+        exact ((ihf k (by omega)).2 hwk).symm
+      exact ⟨⟨fun hw => (Compat.wellFormed_iff hD (fwd hw)).mp hw,
+        fun hw => (Compat.wellFormed_iff hD (bwd hw)).mpr hw⟩, fwd⟩
   case covariant => intro _ _ _ _ ih; exact ih
   case contravariant =>
       intro _ _ _ _ ih

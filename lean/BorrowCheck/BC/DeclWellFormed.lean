@@ -27,7 +27,7 @@ def Value.typeVars : Value → Finset String
   | .shrLoan _ τ => τ.typeVars
   | .box τ => τ.typeVars
   | .adt _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅
-  | .cons _ _ _ τs υs =>
+  | .cons _ _ τs υs =>
       τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅ ∪
         υs.foldl (fun acc υ => acc ∪ υ.typeVars) ∅
   | .bot τ => τ.typeVars
@@ -89,8 +89,8 @@ def Value.noEmptyLifetime : Value → Prop
   | .box τ => τ.noEmptyLifetime
   | .adt _ αs τs =>
       (∀ α ∈ αs, α ≠ none) ∧ (∀ τ ∈ τs, τ.noEmptyLifetime)
-  | .cons _ _ αs τs υs =>
-      (∀ α ∈ αs, α ≠ none) ∧ (∀ τ ∈ τs, τ.noEmptyLifetime) ∧
+  | .cons _ _ τs υs =>
+      (∀ τ ∈ τs, τ.noEmptyLifetime) ∧
         (∀ υ ∈ υs, υ.noEmptyLifetime)
   | .bot τ => τ.noEmptyLifetime
 
@@ -220,9 +220,8 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       WfVariance D shared p T_d τ
   /-- WfVariance-Cons -/
   | cons : ∀ {D shared p T_d} {τ : Value} {U : String} {n : Nat}
-      {αs : List (Option Lifetime)} {τs υs : List Value},
-      τ = .cons U n αs τs υs →
-      WfVariance D shared p T_d (.adt U αs τs) →
+      {τs υs : List Value},
+      τ = .cons U n τs υs →
       (∀ k (hk : k < υs.length), WfVariance D shared p T_d υs[k]) →
       WfVariance D shared p T_d τ
   /-- WfVariance-Bottom -/
@@ -372,26 +371,7 @@ def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
         ∀ j (hj : j < τs.length) (inside_j : Bool),
           C.vars[j]? = some (some inside_j) →
           Forgettable D Δ Γ ∅ inside_j τs[j]
-  -- as in the reference, the constructor case delegates the declaration checks
-  -- to the ADT case (inlined here, so that the recursion stays structural)
-  | .cons U _ αs τs υs =>
-      (∃ U_d, D.HasTypeDecl U U_d ∧
-      WfEndablesSel D Δ Γ T_d τs U_d.«end» ∧
-      (∀ c ∈ U_d.lifetimeConstraints,
-        LftLe Γ (U_d.lftArg αs c.shorter)
-          (U_d.lftArg αs c.longer)) ∧
-      /- The declaration-level image of `Value.Endable`'s own forgettability
-         conjunct. `Forgettable-Adt` requires the forget-constrained type
-         arguments of an ADT to be forgettable; endability of a *use* of `U`
-         therefore requires it too, and instantiating this field type has to
-         reproduce it (`WfEndable.substDecl`). Like the entailment above it is
-         unguarded here — the guard belongs at the use site, while a declaration
-         must promise exactly what its own fields need. -/
-      ∀ C, U_d.forget = some C →
-        ∀ j (hj : j < τs.length) (inside_j : Bool),
-          C.vars[j]? = some (some inside_j) →
-          Forgettable D Δ Γ ∅ inside_j τs[j]) ∧
-        WfEndables D Δ Γ T_d υs
+  | .cons _ _ _ υs => WfEndables D Δ Γ T_d υs
 
 def WfEndables (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
     List Value → Prop

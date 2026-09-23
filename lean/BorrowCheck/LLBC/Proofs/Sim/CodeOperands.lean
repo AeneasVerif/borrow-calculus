@@ -111,7 +111,7 @@ theorem weak_evalOp_code_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       rw [ToLLBC.cases_iff]
       exact ⟨ws, rfl, hvals⟩
   | @cons Ω op v Ω' T n αs τs ops vs τf Ωs Td
-      hop hv hd hn hα hτ hal hvalid hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
+      hop hv hd hn hα hτ hal hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
       intro op_l hcode Ω_l hs hEnv
       subst hop; subst hv
       rw [BC.Operand.subst] at hcode

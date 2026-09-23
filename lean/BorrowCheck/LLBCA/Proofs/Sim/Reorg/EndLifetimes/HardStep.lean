@@ -1033,6 +1033,9 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
   rw [← hto] at hend
   have hαPending : BC.LftDead (Γ.killSet Alpha) α :=
     .leDead hα₀ (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow).1
+  have hvWeak : v.WeakWellFormed D Δ :=
+    (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow).2.2.1.weak
+      hinv.wellFormed.declsWf
   by_cases hdisj : Path.Disjoint π_l π_b
   case neg =>
     /- **`ReorgEnd-MutableBorrow-Cyclic`.**  The mutable loan does not sit
@@ -1218,7 +1221,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
     have hcmbValid :
         (Value.cyclicMutBorrow ℓ none τ_p v'_c.toBC v'_c).AllValidLifetimes Γ :=
       ⟨trivial, hborrowValid.2.2.1,
-        toBC_allLive hv'Valid rfl, hv'Valid⟩
+        toBC_allLive (hv'Wf.weak hD) hv'Valid rfl, hv'Valid⟩
     have hvalid₁ : Env.AllValidLifetimes Γ Ω₁ :=
       hwrite_b.allValid hinv.allValid hborrow hcmbValid
     /- The hard-obligation count strictly decreases: the borrow's own `α₀` and
@@ -1348,7 +1351,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
       have hnew :
           (Value.deadMutBorrow none τ_p τ_c none).AllValidLifetimes Γ :=
         ⟨trivial, hold.2.2.1,
-          toBC_allLive hold.2.2.2 rfl⟩
+          toBC_allLive hvWeak hold.2.2.2 rfl⟩
       exact hwrite_b.allValid hinv.allValid hborrow hnew
     have hvalid₂ : Env.AllValidLifetimes Γ Ω₂ := by
       have hnew :
@@ -1481,7 +1484,7 @@ theorem Env.ReorgInvariant.end_mutBorrow_dead_checked {Δ : TyVarCtx}
       have hnew :
           (Value.deadMutBorrow none τ_p τ_c none).AllValidLifetimes Γ :=
         ⟨trivial, hold.2.2.1,
-          toBC_allLive hold.2.2.2 rfl⟩
+          toBC_allLive hvWeak hold.2.2.2 rfl⟩
       exact hwrite_b.allValid hinv.allValid hborrow hnew
     have hvalid₂ : Env.AllValidLifetimes Γ Ω₂ := by
       have hnew :

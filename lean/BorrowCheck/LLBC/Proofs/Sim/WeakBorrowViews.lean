@@ -244,7 +244,7 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Value.mutBorrowViews] using values_mutBorrowViews_eq hlen ih
   case adt =>
     intro Α Λ v v' T n cons cons' αs αs' ts ts' vs vs'
-      hv hv' hh hlen hs hf ih
+      hv hv' hshape hshape' hlents hargs hheader hlen hs hf ih
     subst v; subst v'
     simpa only [Value.mutBorrowViews] using values_mutBorrowViews_eq hlen ih
   case bot =>

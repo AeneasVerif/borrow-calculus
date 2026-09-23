@@ -425,15 +425,20 @@ private theorem Value.AllValidLifetimes.endHardShrBorrows
     | adt T n? cons αs τs vs =>
         rw [Value.endHardShrBorrows,
           Values.endHardShrBorrows_eq_map]
-        refine ⟨hvalid.1, hvalid.2.1, ?_⟩
-        exact Values.AllValidLifetimes.of_get (fun i hi => by
-          have hiSource : i < vs.length := by simpa using hi
-          simpa only [List.getElem_map] using
-            ih (sizeOf vs[i]) (by
-              have hlt := Values.getElem_sizeOf_lt vs i hiSource
-              simp at hsize
-              omega)
-              (Values.AllValidLifetimes.get hvalid.2.2 i hiSource) rfl)
+        have hfields : Values.AllValidLifetimes Γ
+            (vs.map (Value.endHardShrBorrows Ξ)) :=
+          Values.AllValidLifetimes.of_get (fun i hi => by
+            have hiSource : i < vs.length := by simpa using hi
+            simpa only [List.getElem_map] using
+              ih (sizeOf vs[i]) (by
+                have hlt := Values.getElem_sizeOf_lt vs i hiSource
+                simp at hsize
+                omega)
+                (hvalid.read (.fieldAdt rfl (List.getElem?_eq_getElem hiSource)
+                  rfl (.base rfl rfl))) rfl)
+        cases αs with
+        | none => exact hfields
+        | some lfts => exact ⟨hvalid.1, hvalid.2.1, hfields⟩
 
 private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {Alpha : Finset Lifetime}

@@ -165,7 +165,7 @@ theorem Value.Frozen.endHardShrBorrows_eq
                   simp only [List.map_cons, List.cons.injEq]
                   exact ⟨ih (by simp at hsize; omega) hfrozen.1,
                     ihTail hfrozen.2 (by simp at hsize ⊢; omega)⟩
-            exact listKey vs hfrozen.2.2
+            exact listKey vs hfrozen.1
               (by simp at hsize ⊢; omega)
   exact key (sizeOf v + 1) (Nat.lt_succ_self _) hfrozen
 
@@ -489,10 +489,10 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             (Value.adt T n? cons αs τs
               (vs.map (Value.endHardShrBorrows Ξ))).WellFormed
               D Δ Γ Α allowDead := by
-          obtain ⟨⟨T_d, hd, hlenα, hlenτ,
+          obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ,
             hnnlt, hctor⟩, _, hwfa⟩ := hwf
           simp only [Value.WellFormed]
-          refine ⟨⟨T_d, hd, hlenα, hlenτ, hnnlt, ?_⟩,
+          refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnnlt, ?_⟩,
             hfieldsWf, hwfa⟩
           · intro τf hτf
             obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
@@ -533,16 +533,16 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
                     (hresults i hi).shared)
                 hwf.to_allowDead htargetWf.to_allowDead
         }
-        -- `toBC`'s folded-ADT case ignores the fields, so only the constructor-application
-        -- conversion has anything to compare.
+        /- Folded conversion ignores fields; constructor conversion transports them. -/
         cases cons with
         | false =>
-            exact .refl (by
-              simp [Value.endHardShrBorrows, Value.toBC])
+            cases αs with
+            | none => exact .refl (by simp [Value.endHardShrBorrows, Value.toBC])
+            | some lfts => exact .refl (by simp [Value.endHardShrBorrows, Value.toBC])
         | true =>
             simp only [Value.endHardShrBorrows,
               Values.endHardShrBorrows_eq_map, Value.toBC]
-            exact .cons rfl rfl (.refl rfl) (by simp)
+            exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
               (fun k hk => by
                 have hkSource : k < vs.length := by simpa using hk
                 simpa only [List.getElem_map] using

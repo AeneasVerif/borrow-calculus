@@ -119,12 +119,16 @@ theorem EnvRead.cyclicSnapshot_retained_sharedBorrow
 
 theorem EnvRead.cyclicSnapshot_retained_adt
     {Ω : Env} {π : Path} {T : String} {n : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : EnvRead Ω π (.adt T n cons αs τs vs))
     (hh : PathElem.cycle ∈ π.projs) (bases : LoanId → BC.Value) :
     EnvRead (Ω.cyclicSnapshot bases) π
-      (.adt T n true αs τs (Values.cyclicSnapshot bases true vs)) := by
-  simpa only [if_pos hh, Value.cyclicSnapshot, Bool.or_true] using h.cyclicSnapshot bases
+      (.adt T n true (if cons then αs else none) τs (Values.cyclicSnapshot bases true vs)) := by
+  cases cons with
+  | false | true =>
+      simpa only [if_pos hh, Value.cyclicSnapshot, Bool.or_true, Bool.not_false,
+        Bool.not_true, Bool.true_and, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+        using h.cyclicSnapshot bases
 
 end BorrowCheck.LLBCA
 

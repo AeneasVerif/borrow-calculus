@@ -95,7 +95,7 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
         have hs := hforgotten (pending_subst_back hback hp) C hC j hj' inside hvar
         have ht := forgettable_subst hD B hmk hbound hforget (ha.get j hj') hs
         simpa only [List.getElem_map, Finset.image_empty] using ht
-  | cons T n αs τs υs ihτ ihυ =>
+  | cons T n τs υs ihτ ihυ =>
       intro ha he
       simp only [BC.Value.subst]
       obtain ⟨T_d, hd, hlen, hτs, hυs⟩ := ha

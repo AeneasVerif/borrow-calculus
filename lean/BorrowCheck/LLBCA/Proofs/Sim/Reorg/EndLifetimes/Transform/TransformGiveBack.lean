@@ -1824,7 +1824,13 @@ theorem Read.cyclicMutLoan_nil
   | cons e P =>
       rw [Read.cons_iff] at hread
       obtain ⟨child, hchild, _⟩ := hread
-      cases e <;> simp [Value.childAt] at hchild
+      cases e with
+      | var => simp [Value.childAt] at hchild
+      | deref => simp [Value.childAt] at hchild
+      | loan => simp [Value.childAt] at hchild
+      | bot => simp [Value.childAt] at hchild
+      | cycle => simp [Value.childAt] at hchild
+      | field i => simp [Value.childAt] at hchild
 
 theorem Write.cyclicMutLoan_not_ancestor
     {source new : Value} {S : PathElems}
@@ -2570,13 +2576,33 @@ private def Value.giveBackBorrowKind : Value → Nat
 private theorem Value.giveBackLoanKind_eq_three {v : Value}
     (h : v.giveBackLoanKind = 3) :
     ∃ vis ℓ α w, v = .shrLoan vis ℓ α w := by
-  cases v <;> simp_all [Value.giveBackLoanKind]
+  cases v with
+  | lit => simp [Value.giveBackLoanKind] at h
+  | var => simp [Value.giveBackLoanKind] at h
+  | tuple => simp [Value.giveBackLoanKind] at h
+  | adt => simp [Value.giveBackLoanKind] at h
+  | mutLoan => simp [Value.giveBackLoanKind] at h
+  | mutBorrow => simp [Value.giveBackLoanKind] at h
+  | deadMutBorrow => simp [Value.giveBackLoanKind] at h
+  | cyclicMutLoan => simp [Value.giveBackLoanKind] at h
+  | cyclicMutBorrow => simp [Value.giveBackLoanKind] at h
+  | virtualMutLoan => simp [Value.giveBackLoanKind] at h
+  | fakeMutLoan => simp [Value.giveBackLoanKind] at h
+  | shrLoan vis ℓ α w => exact ⟨vis, ℓ, α, w, rfl⟩
+  | shrBorrow => simp [Value.giveBackLoanKind] at h
+  | deadShrBorrow => simp [Value.giveBackLoanKind] at h
+  | box => simp [Value.giveBackLoanKind] at h
+  | bot => simp [Value.giveBackLoanKind] at h
 
 private theorem giveBack_loanId_mem {Ω : Env} {π : Path} {v : Value}
     {ℓ : LoanId} (hread : EnvRead Ω π v) (hid : v.loanId = some ℓ) :
     ℓ ∈ Ω.loanSet := by
   refine hread.loanSet_subset ?_
-  cases v <;> simp_all [Value.loanId, Value.loanSet, Value.loans]
+  rcases Value.loanId_eq_some_iff.mp hid with
+    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, w, rfl⟩
+  · simp [Value.loanSet, Value.loans]
+  · simp [Value.loanSet, Value.loans]
+  · simp [Value.loanSet, Value.loans]
 
 /-- The merged UNICITY field for loans, across a give-back. The three
     same-kind cases are the existing per-kind lemmas; the cross-kind cases are
@@ -2641,18 +2667,28 @@ theorem Env.giveBack_loanUnique {Δ : TyVarCtx} {allowDead : Bool}
           hread hread' hret hret'
       rcases Value.loanId_eq_some_iff.mp hid with
         ⟨vis, γ₀, γ, σ_f, σs, rfl⟩ | ⟨vis, γ, σ_f, σs, rfl⟩ |
-          ⟨vis, γ, w, rfl⟩ <;>
-      rcases Value.loanId_eq_some_iff.mp hid' with
-        ⟨vis', γ'₀, γ', σ'_f, σs', rfl⟩ | ⟨vis', γ', σ'_f, σs', rfl⟩ |
-          ⟨vis', γ', w', rfl⟩ <;>
-        first
-          | exact EnvRead.mutLoan_paths_eq_of_branches hread hread'
-              hpos hbranches
-          | exact EnvRead.cyclicMutLoan_paths_eq_of_branches hread hread'
-              hpos hbranches
-          | exact Env.giveBack_slUnique hwf hΛ hborrow hdisj
-              hwrite_b hwrite_l hlinks htargetUnique hread hread'
-          | exact absurd hsame (by simp [Value.giveBackLoanKind])
+          ⟨vis, γ, w, rfl⟩
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨vis', γ'₀, γ', σ'_f, σs', rfl⟩ | ⟨vis', γ', σ'_f, σs', rfl⟩ |
+            ⟨vis', γ', w', rfl⟩
+        · exact EnvRead.mutLoan_paths_eq_of_branches hread hread'
+            hpos hbranches
+        · exact absurd hsame (by simp [Value.giveBackLoanKind])
+        · exact absurd hsame (by simp [Value.giveBackLoanKind])
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨vis', γ'₀, γ', σ'_f, σs', rfl⟩ | ⟨vis', γ', σ'_f, σs', rfl⟩ |
+            ⟨vis', γ', w', rfl⟩
+        · exact absurd hsame (by simp [Value.giveBackLoanKind])
+        · exact EnvRead.cyclicMutLoan_paths_eq_of_branches hread hread'
+            hpos hbranches
+        · exact absurd hsame (by simp [Value.giveBackLoanKind])
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨vis', γ'₀, γ', σ'_f, σs', rfl⟩ | ⟨vis', γ', σ'_f, σs', rfl⟩ |
+            ⟨vis', γ', w', rfl⟩
+        · exact absurd hsame (by simp [Value.giveBackLoanKind])
+        · exact absurd hsame (by simp [Value.giveBackLoanKind])
+        · exact Env.giveBack_slUnique hwf hΛ hborrow hdisj
+            hwrite_b hwrite_l hlinks htargetUnique hread hread'
     · exact absurd (hΛ (giveBack_loanId_mem hsource hid₀)) hfresh'
   · rcases pullback hread' hid' with
       ⟨π₀', v₀', hsource', hid₀', hkind', hret'⟩ | ⟨hshared', hfresh'⟩
@@ -2714,15 +2750,17 @@ theorem Env.giveBack_borrowUnique {Δ : TyVarCtx} {allowDead : Bool}
   have hsame : v.giveBackBorrowKind = v'.giveBackBorrowKind := by
     rw [← hkind, ← hkind']
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨γ₀, γ, σ_p, w, rfl⟩ | ⟨γ, σ_p, σ_c, w, rfl⟩ <;>
-  rcases Value.mutBorrowId_eq_some_iff.mp hid' with
-    ⟨γ'₀, γ', σ'_p, w', rfl⟩ | ⟨γ', σ'_p, σ'_c, w', rfl⟩ <;>
-    first
-      | exact Env.giveBack_mbUnique hwf hborrow hdisj
-          hwrite_b hwrite_l hlinks hread hread'
-      | exact Env.giveBack_cmbUnique hwf hborrow hdisj
-          hwrite_b hwrite_l hlinks hread hread'
-      | exact absurd hsame (by simp [Value.giveBackBorrowKind])
+    ⟨γ₀, γ, σ_p, w, rfl⟩ | ⟨γ, σ_p, σ_c, w, rfl⟩
+  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
+      ⟨γ'₀, γ', σ'_p, w', rfl⟩ | ⟨γ', σ'_p, σ'_c, w', rfl⟩
+    · exact Env.giveBack_mbUnique hwf hborrow hdisj
+        hwrite_b hwrite_l hlinks hread hread'
+    · exact absurd hsame (by simp [Value.giveBackBorrowKind])
+  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
+      ⟨γ'₀, γ', σ'_p, w', rfl⟩ | ⟨γ', σ'_p, σ'_c, w', rfl⟩
+    · exact absurd hsame (by simp [Value.giveBackBorrowKind])
+    · exact Env.giveBack_cmbUnique hwf hborrow hdisj
+        hwrite_b hwrite_l hlinks hread hread'
 
 /-! ### The cyclic cross-links across a give-back -/
 private theorem Value.hasType_of_subtype_toBC {Δ : TyVarCtx}

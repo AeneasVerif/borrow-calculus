@@ -31,9 +31,10 @@ def Value.toBC : Value → BC.Value
   | .shrBorrow _ _ _ _ α τ => .shrBorrow α τ
   | .deadShrBorrow α τ _ => .shrBorrow α τ
   | .box v => .box v.toBC
-  | .adt Τ n true αs τs vs =>
-      .cons Τ n αs τs (vs.map Value.toBC)
-  | .adt Τ _ false αs τs _ => .adt Τ αs τs
+  | .adt Τ n true _ τs vs =>
+      .cons Τ n τs (vs.map Value.toBC)
+  | .adt Τ _ false (some αs) τs _ => .adt Τ αs τs
+  | .adt Τ _ false none τs _ => .adt Τ [] τs
   | .bot _ τ => .bot τ
 
 /-- Convert a binding list: anonymous bindings are discarded and named values are converted. -/

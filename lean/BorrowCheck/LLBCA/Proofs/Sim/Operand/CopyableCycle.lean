@@ -266,7 +266,10 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
       intro hcp _ _
       subst hv
       cases cons with
-      | false => simp [Value.toBC, BC.Value.CopyableD] at hcp
+      | false =>
+          cases αs with
+          | none => simp [Value.toBC, BC.Value.CopyableD] at hcp
+          | some αs => simp [Value.toBC, BC.Value.CopyableD] at hcp
       | true => simp [Value.toBC, BC.Value.CopyableD] at hcp
 
 /-! ## Extracting the cyclic route from `Env.ClosedCycles`

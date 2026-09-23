@@ -1001,7 +1001,11 @@ private theorem loanId_notDescendable' {r : Value} {ℓ : LoanId}
     (∀ vs, r ≠ .tuple vs) ∧
     (∀ α value, r ≠ .fakeMutLoan α value) ∧
     (∀ T n? cons αs τs vs, r ≠ .adt T n? cons αs τs vs) := by
-  cases r <;> simp_all [Value.loanId]
+  rcases Value.loanId_eq_some_iff.mp h with
+    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, v, rfl⟩
+  · simp
+  · simp
+  · simp
 
 theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}

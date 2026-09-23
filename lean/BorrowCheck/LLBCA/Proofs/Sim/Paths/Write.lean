@@ -85,7 +85,7 @@ private theorem WriteRead.fieldTuple_inv
 
 private theorem WriteRead.fieldAdt_inv
     {T : String} {n : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {vs : List Value} {i : Nat} {v_i out : Value} {Pi : PathElems}
     (hlookup : vs[i]? = some v_i)
     (h : WriteRead (.adt T n cons αs τs vs) (.field i :: Pi) out) :
@@ -109,14 +109,14 @@ private theorem ToBC.tuple_set {vs : List Value} {τs : List BC.Value}
   simp only [Value.toBC, List.map_set, Values.toBC_map_eq hlen htos, hto]
 
 private theorem ToBC.cons_set {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {vs : List Value} {μs : List BC.Value}
     {i : Nat} {v : Value} {μ : BC.Value}
     (hlen : vs.length = μs.length)
     (htos : ∀ j (hj : j < vs.length), vs[j].toBC = μs[j])
     (hto : v.toBC = μ) :
     (Value.adt T n true αs τs (vs.set i v)).toBC =
-      .cons T n αs τs (μs.set i μ) := by
+      .cons T n τs (μs.set i μ) := by
   simp only [Value.toBC, List.map_set, Values.toBC_map_eq hlen htos, hto]
 
 /-! ### §2.4 — realising a BC path inside an LLBC^α value
@@ -713,7 +713,20 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
         | fieldAdt h _ _ _ _ => simp at h
       · /- A cyclic mutable borrow has ended, so no `Write` enters it through a
            `deref`; only a `cycle` projection can, and BC has none. -/
-        cases hwl <;> simp_all
+        cases hwl with
+        | base => simp_all
+        | var => simp_all
+        | derefBox => simp_all
+        | derefMutBorrow => simp_all
+        | deadMutBorrow => simp_all
+        | deadShrBorrow => simp_all
+        | cyclicMutBorrow => simp_all
+        | virtualMutLoan => simp_all
+        | fakeMutLoan => simp_all
+        | bot => simp_all
+        | shrLoan => simp_all
+        | fieldTuple => simp_all
+        | fieldAdt => simp_all
       · /- `toBC`'s hidden-ML case: the source is a hidden mutable loan, which no
            `WriteRead` rule can enter. -/
         exact (writeRead_hidden_elim hguard hhidden hread).elim
@@ -859,7 +872,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       | bot h _ _ _ => simp at h
       | shrLoan h _ _ _ => simp at h
 
-  | @fieldCons _ _ _ _ _ _ _ fieldTypes fieldIndex _ innerP _ innerPi _
+  | @fieldCons _ _ _ _ _ _ fieldTypes fieldIndex _ innerP _ innerPi _
       hv hlookup hP hPi _ ih =>
       subst hv
       subst hP
@@ -869,7 +882,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       intro old_l new_l read_l Pi_l hguard hto_old hread hwl hreal
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
       simp only [BC.PathElem.toLLBCA] at hchild hread hwl
-      obtain ⟨vs, rfl, hlen, htos⟩ :=
+      obtain ⟨αs?, vs, rfl, hlen, htos⟩ :=
         (toBC_cons_inv hto_old).resolve_right
           (fun hhidden => writeRead_hidden_elim hguard hhidden hread)
       simp only [Value.childAt] at hchild
@@ -889,10 +902,10 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
           subst_vars
           cases hwr with
           | fieldTuple h _ _ _ _ => simp at h
-          | @fieldCons _ _ _ targetComponent targetOut _ _ _ _
+          | @fieldCons _ _ _ targetComponent targetOut _ _ _
               targetTypes targetIndex _ targetPath
               hvr hlookupR hpr hout hwr' =>
-              injection hvr with hTr hnr hαsr hτsr htypes
+              injection hvr with hTr hnr hτsr htypes
               injection hpr with hheadR hpathR
               injection hheadR with hiR
               subst_vars

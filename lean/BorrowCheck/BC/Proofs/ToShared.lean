@@ -136,24 +136,24 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
         (fun j hj => ih j hj (hw₀.2 _ (List.getElem_mem hj))
           (hw₁.2 _ (List.getElem_mem (by omega))))
   case cons =>
-      intros; rename_i he0 he1 _ hlenυ _ ihadt ihυ hw₀ hw₁
+      intros; rename_i he0 he1 hlenτ hargs hlenυ _ ihυ hw₀ hw₁
       subst he0; subst he1
       rw [Value.WellFormed.cons_iff] at hw₀ hw₁
-      exact .cons rfl rfl (ihadt hw₀.1 hw₁.1) hlenυ
+      exact .cons rfl rfl hlenτ hargs hlenυ
         (fun k hk => ihυ k hk (hw₀.2.2 _ (List.getElem_mem hk))
           (hw₁.2.2 _ (List.getElem_mem (by omega))))
   case consAdt =>
-      intros; rename_i he0 he1 hd _ hn hfields hlenυ _ ihadt ihυ hw₀ hw₁
+      intros; rename_i he0 he1 hd hlenα hlenτ hargs hn hfields hlenυ _ ihυ hw₀ hw₁
       subst he0; subst he1; subst hfields
       rw [Value.WellFormed.cons_iff] at hw₀
-      exact .consAdt rfl rfl hd (ihadt hw₀.1 hw₁) hn rfl hlenυ
+      exact .consAdt rfl rfl hd hlenα hlenτ hargs hn rfl hlenυ
         (fun k hk => ihυ k hk (hw₀.2.2 _ (List.getElem_mem hk))
           (TypeDecl.fieldTypes_wellFormed hD hd hw₁ k (by omega)))
   case adtStruct =>
-      intros; rename_i he0 he1 hd hone _ hf hlenυ _ ihadt ihυ hw₀ hw₁
+      intros; rename_i he0 he1 hd hlenα hone hlenτ hargs hf hlenυ _ ihυ hw₀ hw₁
       subst he0; subst he1; subst hf
       rw [Value.WellFormed.cons_iff] at hw₁
-      exact .adtStruct rfl rfl hd hone (ihadt hw₀ hw₁.1) rfl hlenυ
+      exact .adtStruct rfl rfl hd hlenα hone hlenτ hargs rfl hlenυ
         (fun k hk => ihυ k hk (TypeDecl.fieldTypes_wellFormed hD hd hw₀ k hk)
           (hw₁.2.2 _ (List.getElem_mem (by omega))))
   case covariant => intros; rename_i _ ih hw₀ hw₁; exact .covariant (ih hw₀ hw₁)

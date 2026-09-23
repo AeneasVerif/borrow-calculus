@@ -288,25 +288,20 @@ theorem value_subst_wellFormed {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
       intro t ht
       obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
       exact ih u hu (hargs u hu)
-  | cons T n αs ts vs iht ihv =>
-      obtain ⟨hheader, ⟨Td, hd, hn, hlen, hfields⟩, hwfields⟩ :=
+  | cons T n ts vs iht ihv =>
+      obtain ⟨hwargs, ⟨Td, hd, hτ, hn, hlen, hfields⟩, hwfields⟩ :=
         BC.Value.WellFormed.cons_iff.mp hw
-      obtain ⟨⟨Td', hd', hα, hτ⟩, hwargs⟩ := BC.Value.WellFormed.adt_iff.mp hheader
-      cases hd.unique hd'
-      have hheader' : (BC.Value.adt T (αs.map (Option.map σ.applyLft))
-          (ts.map (BC.Value.subst σ))).WellFormed D δ' := by
-        refine BC.Value.WellFormed.adt_iff.mpr
-          ⟨⟨Td, hd, by simpa only [List.length_map] using hα,
-            by simpa only [List.length_map] using hτ⟩, ?_⟩
+      have hwargs' : ∀ t ∈ ts.map (BC.Value.subst σ), t.WellFormed D δ' := by
         intro t ht
         obtain ⟨u, hu, rfl⟩ := List.mem_map.mp ht
         exact iht u hu (hwargs u hu)
-      have he := fieldTypes_subst (σ := σ) (n := n) (αs := αs) (τs := ts)
+      have he := fieldTypes_subst (σ := σ) (n := n)
+        (αs := List.replicate Td.lifetimes.length none) (τs := ts)
         hD hd (Nat.le_of_eq hτ)
-      change (Td.fieldTypes n αs ts).map (BC.Value.subst σ) =
-        Td.fieldTypes n (αs.map (fun α => α.map σ.lft)) (ts.map (BC.Value.subst σ)) at he
+      simp only [List.map_replicate, Option.map_none] at he
       rw [BC.Value.subst]
-      refine BC.Value.WellFormed.cons_iff.mpr ⟨hheader', ⟨Td, hd, hn, ?_, ?_⟩, ?_⟩
+      refine BC.Value.WellFormed.cons_iff.mpr
+        ⟨hwargs', ⟨Td, hd, by simpa only [List.length_map] using hτ, hn, ?_, ?_⟩, ?_⟩
       · rw [← he, List.length_map, List.length_map]
         exact hlen
       · rw [← he]

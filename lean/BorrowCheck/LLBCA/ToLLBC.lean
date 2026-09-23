@@ -93,9 +93,9 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
   | box : ∀ {v v₀ : Value} {w w₀ : LLBC.Value},
       v = .box v₀ → ToLLBC D Δ v₀ w₀ → w = .box w₀ → ToLLBC D Δ v w
   | adt : ∀ {v : Value} {w : LLBC.Value} {T : String} {n : Nat}
-      {cons : Bool} {αs : List (Option Lifetime)} {τs τs' : List BC.Value}
+      {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
       {vs : List Value} {ws : List LLBC.Value},
-      v = .adt T n cons αs τs vs →
+      v = .adt T n cons αs? τs vs →
       (htypes : τs.length = τs'.length) →
       (hvalues : vs.length = ws.length) →
       (∀ j (hj : j < τs.length), BC.Compat D (τs[j].subst Δ.layoutSubst) τs'[j]) →

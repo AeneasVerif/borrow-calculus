@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Core.TypeInversion
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.Place
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
 public import BorrowCheck.LLBCA.Proofs.Typing.LatestFuture
+public import BorrowCheck.LLBCA.Proofs.StrongToWeak
 
 @[expose] public section
 
@@ -229,14 +230,18 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
             (List.getElem?_eq_getElem hiVs) rfl hpe
       · exact (hidden_absurd_empty hclosed hnc hread hwf hal hhidden).elim
 
-  | @fieldCons _ target _ _ _ _ _ _ component _ _ _ _ _
+  | @fieldCons _ target _ _ _ _ _ component _ _ _ _ _
       hv hlookup hP hPi _ ih =>
       intro hk v pre hread hnc hwf hal hto
       subst hv
       subst hP
       subst hPi
-      rcases toBC_cons_inv hto with ⟨vs, rfl, hlen, htos⟩ | hhidden
-      · obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
+      rcases toBC_cons_inv hto with ⟨αs?, vs, rfl, hlen, htos⟩ | hhidden
+      · have hnone : αs? = none := by
+          obtain ⟨Td, hd, hshape, _⟩ := hwf.1
+          exact hshape.mp rfl
+        subst αs?
+        obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
         have hiVs : component < vs.length := by omega
         have htoComponent := htos component hiVs hi
         rw [hget] at htoComponent
@@ -250,7 +255,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
                 (List.getElem?_eq_getElem hiVs) rfl (.base rfl rfl)))
             (by simpa using hnc)
             (Values.WellFormed.get hwf.2.1 component hiVs)
-            (Values.AllValidLifetimes.get hal.2.2 component hiVs)
+            (Values.AllValidLifetimes.get hal component hiVs)
             htoComponent
         refine ⟨v', ?_, hto',
           .step rfl (by simp [Value.childAt]) (fun hv _ => by
@@ -366,7 +371,7 @@ private theorem bcAccess_allLive {Γ : LftCtx} {σ τ : BC.Value}
   | fieldCons hv hlookup hP hPi _ ih =>
       subst hv; subst hP; subst hPi
       simp only [BC.Value.AllValidLifetimes] at hal
-      exact ih (BC.Values.AllValidLifetimes.of_getElem? hal.2.2 hlookup)
+      exact ih (BC.Values.AllValidLifetimes.of_getElem? hal hlookup)
 
 theorem access_toBC_allLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
     {τ : BC.Value} {i_r : Nat} {Pi : BC.PathElems}
@@ -384,7 +389,7 @@ theorem access_toBC_allLive {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Pla
       have hwell : v_bind.WellFormed D Δ Γ ∅ :=
         hpr2 ▸ hwf.bindingsWf pr (List.mem_of_getElem? hpr)
       have hto := hto_eq
-      exact bcAccess_allLive hacc (toBC_allLive hal hto)
+      exact bcAccess_allLive hacc (toBC_allLive (hwell.weak hwf.declsWf) hal hto)
 
 end BorrowCheck.LLBCA
 

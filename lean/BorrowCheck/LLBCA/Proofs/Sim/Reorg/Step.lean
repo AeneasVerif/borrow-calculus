@@ -18,46 +18,32 @@ theorem BC.Value.AllFrozen.mono
     cases α with
     | none => exact hα
     | some α => exact hfrozen hα
-  cases τ with
+  induction τ using BC.Value.induct with
   | lit | var | bot =>
       simp only [BC.Value.AllFrozen]
-  | tuple τs =>
+  | tuple τs ihs =>
       simp only [BC.Value.AllFrozen] at h ⊢
       intro τ hmem
-      exact BC.Value.AllFrozen.mono hfrozen (h τ hmem)
-  | mutBorrow α τ_p τ_c =>
+      exact ihs τ hmem (h τ hmem)
+  | mutBorrow α τ_p τ_c ihp ihc =>
       simp only [BC.Value.AllFrozen] at h ⊢
       exact ⟨hopt α h.1,
-        BC.Value.AllFrozen.mono hfrozen h.2.1,
-        BC.Value.AllFrozen.mono hfrozen h.2.2⟩
-  | shrBorrow α τ
-  | mutLoan α τ
-  | shrLoan α τ =>
+        ihp h.2.1, ihc h.2.2⟩
+  | shrBorrow α τ ih
+  | mutLoan α τ ih
+  | shrLoan α τ ih =>
       simp only [BC.Value.AllFrozen] at h ⊢
-      exact ⟨hopt α h.1, BC.Value.AllFrozen.mono hfrozen h.2⟩
-  | box τ =>
+      exact ⟨hopt α h.1, ih h.2⟩
+  | box τ ih =>
       simp only [BC.Value.AllFrozen] at h ⊢
-      exact BC.Value.AllFrozen.mono hfrozen h
-  | adt T αs τs =>
+      exact ih h
+  | adt T αs τs ihs =>
       simp only [BC.Value.AllFrozen] at h ⊢
       refine ⟨fun α hmem => hopt α (h.1 α hmem), fun τ hmem => ?_⟩
-      exact BC.Value.AllFrozen.mono hfrozen (h.2 τ hmem)
-  | cons T n αs τs υs =>
+      exact ihs τ hmem (h.2 τ hmem)
+  | cons T n τs υs ihτ ihυ =>
       simp only [BC.Value.AllFrozen] at h ⊢
-      refine ⟨fun α hmem => hopt α (h.1 α hmem),
-        fun τ hmem => ?_, fun υ hmem => ?_⟩
-      · exact BC.Value.AllFrozen.mono hfrozen (h.2.1 τ hmem)
-      · exact BC.Value.AllFrozen.mono hfrozen (h.2.2 υ hmem)
-termination_by sizeOf τ
-decreasing_by
-  subst_vars
-  all_goals
-    first
-    | obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
-      first
-      | exact BC.Value.getElem_size_lt _ _ hi
-      | (have := BC.Values.getElem_sizeOf_lt _ _ hi; simp at *; omega)
-    | decreasing_tactic
+      exact fun υ hmem => ihυ υ hmem (h υ hmem)
 
 theorem reorganization_substLifetimes_sim {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (σ : Lifetime → Lifetime)

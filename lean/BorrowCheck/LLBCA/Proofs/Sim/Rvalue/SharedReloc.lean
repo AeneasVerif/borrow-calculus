@@ -19,7 +19,9 @@ private theorem List.take_set_eq_take {α : Type}
     (xs.set i x).take i = xs.take i := by
   induction xs generalizing i with
   | nil =>
-      cases i <;> rfl
+      cases i with
+      | zero => rfl
+      | succ i => rfl
   | cons head tail ih =>
       cases i with
       | zero => rfl
@@ -576,7 +578,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
         PlaceEval.fieldTuple
           (Ω := Ω) (π := (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path)) rfl
           (List.getElem?_eq_getElem hiVs) rfl hpe
-  | @fieldCons v τ' υ_f T n αs τs υs f ps P ps' Pi k
+  | @fieldCons v τ' υ_f T n τs υs f ps P ps' Pi k
       hv hlookup hP hPi hinner ih =>
       intro hcapa w₀ pre hrd hnc hwf hal hto
       subst hv
@@ -591,11 +593,15 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have hwfW := hpeel.wellFormed hwfv
       have halW := hpeel.allValidLifetimes hal
       have htoW := hpeel.toBC hto
-      obtain ⟨ws, rfl, hlen, htos⟩ :=
+      obtain ⟨αs?, ws, rfl, hlen, htos⟩ :=
         (toBC_cons_inv htoW).resolve_right
           (fun hhidden =>
             hidden_absurd_peeled hclosed hncW hrdW hwfW halW
               hpeel.notHidden hhidden)
+      have hnone : αs? = none := by
+        obtain ⟨Td, hd, hshape, _⟩ := hwfW.1
+        exact hshape.mp rfl
+      subst αs?
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       have hiWs : f < ws.length := by omega
       have htoComponent := htos f hiWs hi
@@ -606,7 +612,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
             (List.getElem?_eq_getElem hiWs) rfl (.base rfl rfl)))
           (by simpa using hncW)
           ⟨Α_v, Values.WellFormed.get hwfW.2.1 f hiWs⟩
-          (Values.AllValidLifetimes.get halW.2.2 f hiWs)
+          (Values.AllValidLifetimes.get halW f hiWs)
           htoComponent
       refine ⟨out, Pi_h ++ (PathElem.field f :: Pi_l), ?_,
         htoOut,
@@ -1014,6 +1020,10 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
         subst hPi
         exact hpath.adt_cons
       subst hcons
+      have hnone : αs = none := by
+        obtain ⟨Td, hd, hshape, _⟩ := hwfRoot.1
+        exact hshape.mp rfl
+      subst αs
       cases hread with
       | @fieldAdt _ readComponent _ _ _ _ _ _ readValues
           readIndex _ readPi hroot' hlookup' hPi' hreadInner =>
@@ -1046,7 +1056,8 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
                     index hi
                 rwa [hget] at hcomp)
               rfl
-          refine Subtype.adt rfl rfl (.refl rfl) (by simp)
+          refine Subtype.adt rfl rfl (by simp) (by simp) rfl
+            (fun _ _ => .refl rfl) (by simp) (by simp)
             (fun j hj => ?_) (by simp)
           by_cases hji : j = index
           · subst j

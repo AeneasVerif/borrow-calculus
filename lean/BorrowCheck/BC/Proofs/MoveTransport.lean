@@ -8,14 +8,16 @@
   no move clause can sit below a moveable constructor application. There is no
   sound *type-level* backward transport of moveability, so this module instead
   provides, per source head, an inversion of the trans-free subtyping mirror
-  `SubtypeTF` (obtained from `Subtype.toTransFree`): from `SubtypeTF μ τ` with
+  `SubtypeTF`, taken as an explicit hypothesis: from `SubtypeTF μ τ` with
   `τ.isMoveable`, it extracts either `Forgettable D Δ Γ false μ` or a structural
   certificate — for a tuple/constructor application, each field sits below some
   moveable type; for a loan, the lifetime is dead/empty and the inner type sits
   below some moveable type. The folded/unfolded asymmetry is harmless at the
   LLBCα level, where an ADT value always carries its fields, so
   `LLBCA.hasType_isMoveable` folds a folded-ADT value to a constructor application
-  and consumes `Subtype.isMoveable_inv_cons`. These are the only consumers.
+  and consumes `Subtype.isMoveable_inv_cons`. These inversions take their
+  enriched TF premise explicitly; callers may obtain it through the proved
+  normalizer `Subtype.toTransFree`.
 -/
 
 module
@@ -113,14 +115,14 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
 /-- Inverting `Forgettable-Cons`: every field of a forgettable constructor
     application is forgettable. -/
 private theorem Forgettable.cons_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {ins : Bool} {T : String} {n : Nat} {αs : List (Option Lifetime)}
+    {Α : LftSet} {ins : Bool} {T : String} {n : Nat}
     {τs υs : List Value}
-    (h : Forgettable D Δ Γ Α ins (.cons T n αs τs υs)) :
+    (h : Forgettable D Δ Γ Α ins (.cons T n τs υs)) :
     ∀ k (hk : k < υs.length), Forgettable D Δ Γ Α ins υs[k] := by
   cases h with
-  | cons hv _ _ _ _ _ hfields =>
-      injection hv with hT hn hαs hτs hυ
-      subst hT; subst hn; subst hαs; subst hτs; subst hυ
+  | cons hv _ _ _ _ hfields =>
+      injection hv with hT hn hτs hυ
+      subst hT; subst hn; subst hτs; subst hυ
       exact hfields
   | var hv _ _ => simp at hv
   | box hv _ => simp at hv
@@ -182,7 +184,7 @@ theorem Subtype.isMoveable_inv_var {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             exact ih (by simp only [Value.shrLoan.sizeOf_spec] at hs; omega)
               (hsub.retarget_alpha (AlphaRetarget.same.insert_dead LftDead.empty)) hmv'
         | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he | box he
-        | tuple he | adt he | cons he | consAdt he | adtStruct he
+        | tuple he | adt he | cons he | consAdt he | adtStruct he | adtStructAdt he
         | mutLoanDeadLeft he | shrLoanDeadLeft he | shrLoanSubsumed he =>
             exact absurd he (by simp)
   exact key (sizeOf τ₀ + 1) (Nat.lt_succ_self _) h hmv
@@ -244,7 +246,7 @@ theorem Subtype.isMoveable_inv_tuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             exact ih (by simp only [Value.shrLoan.sizeOf_spec] at hs; omega)
               (hsub.retarget_alpha (AlphaRetarget.same.insert_dead LftDead.empty)) hmv'
         | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he | box he
-        | adt he | cons he | consAdt he | adtStruct he
+        | adt he | cons he | consAdt he | adtStruct he | adtStructAdt he
         | mutLoanDeadLeft he | shrLoanDeadLeft he | shrLoanSubsumed he =>
             exact absurd he (by simp)
   exact key (sizeOf τ₀ + 1) (Nat.lt_succ_self _) h hmv
@@ -311,7 +313,7 @@ theorem Subtype.isMoveable_inv_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             exact ih (by simp only [Value.shrLoan.sizeOf_spec] at hs; omega)
               (hsub.retarget_alpha (AlphaRetarget.same.insert_dead LftDead.empty)) hmv'
         | mutBorrow he | shrBorrow he | shrLoan he | box he
-        | tuple he | adt he | cons he | consAdt he | adtStruct he
+        | tuple he | adt he | cons he | consAdt he | adtStruct he | adtStructAdt he
         | shrLoanDeadLeft he | shrLoanSubsumed he =>
             exact absurd he (by simp)
   exact key (sizeOf τ₀ + 1) (Nat.lt_succ_self _) h hmv
@@ -389,38 +391,10 @@ theorem Subtype.isMoveable_inv_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
                loan, and the index is empty here. -/
             exact absurd hmem (Finset.notMem_empty _)
         | mutBorrow he | shrBorrow he | mutLoan he | box he
-        | tuple he | adt he | cons he | consAdt he | adtStruct he
+        | tuple he | adt he | cons he | consAdt he | adtStruct he | adtStructAdt he
         | mutLoanDeadLeft he =>
             exact absurd he (by simp)
   exact key (sizeOf τ₀ + 1) (Nat.lt_succ_self _) h hmv
-
-/-- Inverting a trans-free derivation between two *folded* ADTs for the
-    type-argument arity. Only `Subtype-Refl` and `Subtype-Adt` conclude with a
-    folded ADT on both sides, and neither reads the index, so unlike
-    `Subtype.adt_inv` — which is pinned at `Α = ∅` — this holds at any `Α`. -/
-private theorem SubtypeTF.adt_lenτ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {Α : LftSet} {T : String} {αs αs' : List (Option Lifetime)}
-    {τs τs' : List Value}
-    (h : SubtypeTF D Δ Γ Α (.adt T αs τs) (.adt T αs' τs')) :
-    τs.length = τs'.length := by
-  cases h with
-  | refl he =>
-      injection he with _ _ hτ
-      rw [hτ]
-  | adt he₀ he₁ _ _ _ hlenτ _ =>
-      injection he₀ with _ _ hτ₀
-      injection he₁ with _ _ hτ₁
-      subst hτ₀; subst hτ₁
-      exact hlenτ
-  | mutBorrow he₀ | shrBorrow he₀ | mutLoan he₀ | shrLoan he₀
-  | shrLoanSubsumed he₀ | box he₀ | tuple he₀
-  | mutLoanDeadLeft he₀ | shrLoanDeadLeft he₀
-  | cons he₀ | consAdt he₀ =>
-      exact absurd he₀ (by simp)
-  | bot _ he₁ | mutBorrowDeadRight he₁ | shrBorrowDeadRight he₁
-  | mutLoanRight _ he₁ | mutLoanSame _ he₁ | shrLoanRight _ he₁
-  | adtStruct _ he₁ =>
-      exact absurd he₁ (by simp)
 
 /-- **Constructor-application inversion.** A constructor application below a
     moveable type has, field by field, either a moveable super-type or a
@@ -428,15 +402,15 @@ private theorem SubtypeTF.adt_lenτ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     `Subtype-Cons-Adt` case, where the moveable target is a folded ADT. -/
 theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {T : String} {n : Nat}
-    {βs : List (Option Lifetime)} {τs' : List Value} {μs : List Value}
+    {τs' : List Value} {μs : List Value}
     {τ₀ : Value} {T_d : TypeDecl} (hd : D.HasTypeDecl T T_d)
     (hlenτ : τs'.length = T_d.typeVars.length)
-    (h : SubtypeTF D Δ Γ Α (.cons T n βs τs' μs) τ₀) (hmv : τ₀.isMoveable D Δ) :
+    (h : SubtypeTF D Δ Γ Α (.cons T n τs' μs) τ₀) (hmv : τ₀.isMoveable D Δ) :
     ∀ k (hk : k < μs.length),
       (∃ ρ, Subtype D Δ Γ Α μs[k] ρ ∧ ρ.isMoveable D Δ) ∨
         Forgettable D Δ Γ Α false μs[k] := by
   have key : ∀ nn, ∀ {τ : Value}, sizeOf τ < nn →
-      SubtypeTF D Δ Γ Α (.cons T n βs τs' μs) τ → τ.isMoveable D Δ →
+      SubtypeTF D Δ Γ Α (.cons T n τs' μs) τ → τ.isMoveable D Δ →
       ∀ k (hk : k < μs.length),
         (∃ ρ, Subtype D Δ Γ Α μs[k] ρ ∧ ρ.isMoveable D Δ) ∨
           Forgettable D Δ Γ Α false μs[k] := by
@@ -458,19 +432,18 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
             exact fun k hk => Or.inr (Forgettable.cons_inv hf k hk)
         | shrBorrowDeadRight _ _ hf _ =>
             exact fun k hk => Or.inr (Forgettable.cons_inv hf k hk)
-        | cons he₀ he₁ _ hlenυ hfields =>
-            injection he₀ with _ _ _ _ heμ
+        | cons he₀ he₁ _ _ hlenυ hfields =>
+            injection he₀ with _ _ _ heμ
             subst heμ; subst he₁
             simp only [Value.isMoveable] at hmv
             exact fun k hk =>
               Or.inl ⟨_, (hfields k hk).toSubtype,
                 Values.isMoveable_get hmv k (by omega)⟩
-        | consAdt he₀ he₁ hdg hheader hn hfeq hlenυ hfields =>
-            injection he₀ with hT hn' hβ hτ heμ
-            subst hT; subst hn'; subst hβ; subst hτ; subst heμ; subst he₁
+        | consAdt he₀ he₁ hdg hlenα hlenτ' hcompat hn hfeq hlenυ hfields =>
+            injection he₀ with hT hn' hτ heμ
+            subst hT; subst hn'; subst hτ; subst heμ; subst he₁
             obtain rfl := hd.unique hdg
             subst hfeq
-            have hlenτ' := hheader.adt_lenτ
             refine fun k hk => Or.inl ⟨_, (hfields k hk).toSubtype, ?_⟩
             exact TypeDecl.fieldTypes_isMoveable hD hd
               (hlenτ'.symm.trans hlenτ) hmv n (List.getElem_mem (by omega))
@@ -494,7 +467,7 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
             exact ih (by simp only [Value.shrLoan.sizeOf_spec] at hs; omega)
               (hsub.retarget_alpha (AlphaRetarget.same.insert_dead LftDead.empty)) hmv'
         | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he | box he
-        | tuple he | adt he | adtStruct he
+        | tuple he | adt he | adtStruct he | adtStructAdt he
         | mutLoanDeadLeft he | shrLoanDeadLeft he | shrLoanSubsumed he =>
             exact absurd he (by simp)
   exact key (sizeOf τ₀ + 1) (Nat.lt_succ_self _) h hmv
@@ -502,4 +475,3 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
 end BorrowCheck.BC
 
 end
-

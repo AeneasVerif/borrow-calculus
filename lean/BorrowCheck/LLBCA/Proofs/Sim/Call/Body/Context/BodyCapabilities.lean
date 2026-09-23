@@ -62,7 +62,7 @@ theorem moveable_subst {D : BC.DeclCtx} {Δ Δ' : BC.TyVarCtx} {σ : BC.Subst}
       obtain ⟨T_d, C, hd, hm, hs⟩ := h
       simp only [BC.Value.subst, BC.Value.isMoveable]
       exact ⟨T_d, C, hd, hm, moveableSel_map ih C hs⟩
-  | cons T n αs τs υs ihτ ihυ =>
+  | cons T n τs υs ihτ ihυ =>
       intro h
       simp only [BC.Value.subst, BC.Value.isMoveable]
       exact moveable_map ihυ h

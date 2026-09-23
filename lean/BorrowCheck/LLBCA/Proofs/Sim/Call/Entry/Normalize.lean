@@ -38,14 +38,17 @@ theorem reorg_empty_ending {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   · simpa only [killSet_empty] using hend
 
 /-- Lift the exact BC ending and discharge every additional operational gate.
+    Hereditary weak WF excludes malformed raw ADTs, including hidden bindings.
     The result is a legal reorganization, not just an unrelated normalized image. -/
 theorem normalize_with_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {Ω : Env} {Ω'_r : BC.Env} (hendable : Endable D Δ Γ Ω)
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hweak : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ)
+    (hendable : Endable D Δ Γ Ω)
     (hnone : Ω.noLifetimeFor Γ) (hclosed : Ω.ClosedCycles)
     (hend : BC.Env.EndLifetimes D Γ Ω.toBC Ω'_r) :
     ∃ Ω', Reorg D Δ Γ Ω Γ Ω' ∧
       Env.EndLifetimes D Γ Ω Ω' ∧ Ω'.toBC = Ω'_r := by
-  obtain ⟨Ω', hmeta, himage⟩ := Env.endLifetimes_lift hnone hend
+  obtain ⟨Ω', hmeta, himage⟩ := Env.endLifetimes_lift hweak hnone hend
   exact ⟨Ω', reorg_empty_ending hendable hnone hclosed hmeta, hmeta, himage⟩
 
 /-- Normalize raw call-entry annotations into the unchanged full invariant.
@@ -63,7 +66,9 @@ theorem normalize_entry {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       Env.SimInvariant D Δ Γ.freeze [] Ω' ∧
       Env.EndLifetimes D Γ.freeze Ω Ω' ∧ Ω'.toBC = Ω'_r := by
   obtain ⟨Ω', hreorg, hmeta, himage⟩ :=
-    normalize_with_image hendable hnone hclosed hend
+    normalize_with_image
+      (fun p hp => (hwf.bindingsWf p hp).weak hwf.declsWf)
+      hendable hnone hclosed hend
   have hwf₀ : Env.WellFormedAndLive D Δ (Γ.freeze.killSet ∅) Ω := by
     simpa only [killSet_empty] using hwf
   have hdrop₀ : Env.AnonDroppable D Δ (Γ.freeze.killSet ∅) Ω := by

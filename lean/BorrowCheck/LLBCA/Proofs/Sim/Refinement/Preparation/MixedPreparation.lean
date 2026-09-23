@@ -176,7 +176,8 @@ theorem PlaceEval.prepare_shared_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {pre π : Path} {v : Value} {k : Capa}
     {T : String} {T_d : BC.TypeDecl} {c : Nat} {cons : Bool}
-    {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {αs' : List (Option Lifetime)}
+    {τs τs' : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hp : PlaceEval Γ Ω pre v [] k (.adt T c cons αs τs vs) π)
     (hr : EnvRead Ω pre v) (hT : D.HasTypeDecl T T_d)
@@ -184,7 +185,7 @@ theorem PlaceEval.prepare_shared_constructor
     ∃ Ω₁ w,
       MatchPreparation D Δ Γ Ω Ω₁ ∧
       EnvRead Ω₁ pre w ∧
-      SharedSubtypeVT D Δ Γ w (.cons T c αs' τs' (T_d.fieldTypes c αs' τs')) ∧
+      SharedSubtypeVT D Δ Γ w (.cons T c τs' (T_d.fieldTypes c αs' τs')) ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
   obtain ⟨tables, ht, hobs, href, hi, hbc⟩ :=
     hp.snapshot_shared_constructor hinv hr hT hs
@@ -211,19 +212,19 @@ theorem MatchPreparation.findVarPos_eq
 theorem MatchPreparation.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
-    ∃ cons' ws, Place Γ Ω' p k (.adt T c cons' αs τs ws) π := by
-  induction h generalizing cons vs with
+    ∃ cons' αs' ws, Place Γ Ω' p k (.adt T c cons' αs' τs ws) π := by
+  induction h generalizing cons αs vs with
   | initial h =>
       obtain ⟨ws, hp', hr⟩ := h.place_adt hp
-      exact ⟨cons, ws, hp'⟩
+      exact ⟨cons, αs, ws, hp'⟩
   | cyclic h =>
-      obtain ⟨cons', ws, hp', hflag, hr⟩ := h.views.place_adt h.frameLength hp
-      exact ⟨cons', ws, hp'⟩
+      obtain ⟨cons', αs', ws, hp', hflag, hr⟩ := h.views.place_adt h.frameLength hp
+      exact ⟨cons', αs', ws, hp'⟩
   | trans h₁ h₂ ih₁ ih₂ =>
-      obtain ⟨cons₁, ws, hp₁⟩ := ih₁ hp
+      obtain ⟨cons₁, αs₁, ws, hp₁⟩ := ih₁ hp
       exact ih₂ hp₁
 
 /-- Mixed preparation transports the original SB and admissible spine. Only
@@ -310,7 +311,7 @@ theorem MatchPreparation.finish_constructor
     (hnonempty : α ≠ none)
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hwr : BC.Write τ Pi (.cons T c αs τs (T_d.fieldTypes c αs τs)) τ')
+    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ P α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
     (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →

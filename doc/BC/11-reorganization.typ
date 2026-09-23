@@ -139,14 +139,11 @@ in $tau$ with $emptyset$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [End-Cons],
-      $forall i. quad alpha'^?_i =
-        #kw("if") thin (Gamma tack.r #ldead($alpha^?_i$))
-        thin #kw("then") thin emptyset
-        thin #kw("else") thin alpha^?_i$,
-      $forall j. quad #jend($cal(D)$, $Gamma$, $tau_j$, $tau'_j$)
+      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")$,
+      $forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)
         quad forall k. quad #jend($cal(D)$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
-      $#jend($cal(D)$, $Gamma$, tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
-        tcons($Tau$, $n$, $#ov($alpha'^?$)$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
+      $#jend($cal(D)$, $Gamma$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$),
+        tcons($Tau$, $n$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
     ) $),),
   caption: [BC types: lifetime-ending rules],
 )
@@ -198,11 +195,12 @@ Note that we only explore current types: we do not recurse into promised types
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbox($tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$)$], [$::=$], [$#kw("true")$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$], [$::=$],
-    [$exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and$
+    [$exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d$
       #linebreak()
-      $quad #padtlftok($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)
-      and (#kw("let") thin C = #dfield($T_d$, "end") thin #kw("in") thin
-      forall j, C[j] arrow.r.double #pendable($cal(D)$, $Delta$, $Gamma$, $tau_j$))$
+      $and #padtlftok($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)$
+      #linebreak()
+      $and (forall j, #dat($T_d$, "end", $j$) arrow.r.double
+        #pendable($cal(D)$, $Delta$, $Gamma$, $tau_j$))$
       #linebreak()
       $and thin (#padtlftpending($Gamma$, $#ov($alpha^?$)$) arrow.r.double$
       #linebreak()
@@ -221,7 +219,7 @@ Note that we only explore current types: we do not recurse into promised types
         $quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,
           $#kw("inside")_j$, $tau_j$))$
       ]],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau_k$)$, $#ov($upsilon$)$)$)$], [$::=$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$)$], [$::=$],
     [$forall k, #pendable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$)$],
 )
 

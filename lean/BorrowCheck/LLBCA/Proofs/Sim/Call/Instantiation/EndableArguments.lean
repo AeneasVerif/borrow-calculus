@@ -153,14 +153,14 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
         have hlτ := BC.Values.AllValidLifetimes.get hl.2 j hj
         simpa only [Finset.image_empty] using
           FrozenForget.forgettable_morphism hD hs _ hmk hwτ hwτ (BC.KillRel.of_allLive hlτ)
-  | cons T n αs τs υs ihτ ihυ =>
+  | cons T n τs υs ihτ ihυ =>
       intro hw hl he
       simp only [BC.Value.WellFormed, BC.Value.AllValidLifetimes] at hw hl
       apply BC.Values.EndableAll.of_mem
       intro υ hυ
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hυ
       exact ihυ _ (List.getElem_mem hi) (hw.2.2 _ (List.getElem_mem hi))
-        (BC.Values.AllValidLifetimes.get hl.2.2 i hi) (BC.Values.EndableAll.get he i hi)
+        (BC.Values.AllValidLifetimes.get hl i hi) (BC.Values.EndableAll.get he i hi)
   | bot τ ih => intro hw hl he; trivial
 
 theorem type_argument_endable_freeze {D : BC.DeclCtx} {Δ : BC.TyVarCtx}

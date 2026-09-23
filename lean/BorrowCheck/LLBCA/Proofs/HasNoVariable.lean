@@ -16,7 +16,7 @@ def Value.hasNoVariable : Value → Prop
   | .shrLoan _ τ => τ.hasNoVariable
   | .box τ => τ.hasNoVariable
   | .adt _ _ τs => ∀ τ ∈ τs, τ.hasNoVariable
-  | .cons _ _ _ τs υs =>
+  | .cons _ _ τs υs =>
       (∀ τ ∈ τs, τ.hasNoVariable) ∧ (∀ υ ∈ υs, υ.hasNoVariable)
   | .bot τ => τ.hasNoVariable
 

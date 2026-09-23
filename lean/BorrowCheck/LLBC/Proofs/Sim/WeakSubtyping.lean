@@ -146,32 +146,68 @@ theorem Value.WeakWellFormed.subtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ih i hi' (hw.get (List.getElem?_eq_getElem hi'))
   case adt =>
     intro Α Λ v v' T n cons cons' αs αs' ts ts' vs vs'
-      hv hv' hh hlen hsubs hfold ih hw
+      hv hv' hshape₀ hshape₁ hlents hargsCompat hheaderSub hlen hsubs hfold ih hw
     subst v; subst v'
-    obtain ⟨⟨Td, hd, hα, ht, hn, hfields⟩, hvs, hheader⟩ := hw
-    have hheader' := (hh.wellFormed_iff hD).mp hheader
+    obtain ⟨⟨Td, hd, hshape₀', hα, ht, hn, hfields⟩, hvs, hargs⟩ := hw
+    have hα' : ∀ as, αs' = some as → as.length = Td.lifetimes.length := by
+      intro as he
+      have hc : cons' = false := by
+        cases cons' with
+        | false => rfl
+        | true => simp [hshape₁.mp rfl] at he
+      obtain ⟨Td', as', he', hd', ha', hrest⟩ := hfold hc
+      cases hd.unique hd'
+      cases he.symm.trans he'
+      exact ha'
+    have hargs' : ∀ t ∈ ts', t.WellFormed D Δ.toBC := by
+      intro t hm
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hm
+      have hj' : j < ts.length := by omega
+      exact ((hargsCompat j hj').wellFormed_iff hD).mp
+        (hargs _ (List.getElem_mem hj'))
+    have ha : (αs.getD (List.replicate Td.lifetimes.length none)).length =
+        Td.lifetimes.length := by
+      cases αs with
+      | none => simp
+      | some as => exact hα as rfl
+    have ha' : (αs'.getD (List.replicate Td.lifetimes.length none)).length =
+        Td.lifetimes.length := by
+      cases αs' with
+      | none => simp
+      | some as => exact hα' as rfl
+    have hheader : (BC.Value.adt T
+        (αs.getD (List.replicate Td.lifetimes.length none)) ts).WellFormed D Δ.toBC :=
+      BC.Value.WellFormed.adt_iff.mpr ⟨⟨Td, hd, ha.symm, ht.symm⟩, hargs⟩
+    have hheader' : (BC.Value.adt T
+        (αs'.getD (List.replicate Td.lifetimes.length none)) ts').WellFormed D Δ.toBC :=
+      BC.Value.WellFormed.adt_iff.mpr
+        ⟨⟨Td, hd, ha'.symm, ht.symm.trans hlents⟩, hargs'⟩
     have hshape : ts.map BC.Value.shape = ts'.map BC.Value.shape := by
-      have hc := (hh.toCompat hD hheader).toShape
-      simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using hc
+      apply List.ext_getElem
+      · simpa only [List.length_map] using hlents
+      · intro j hj hj'
+        simpa only [List.getElem_map] using
+          (hargsCompat j (by simpa only [List.length_map] using hj)).toShape
     have hvs' : Values.WeakWellFormed D Δ vs' := by
       apply Values.WeakWellFormed.of_mem
       intro u hu
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hu
       have hi' : i < vs.length := by omega
       exact ih i hi' (hvs.get (List.getElem?_eq_getElem hi'))
-    obtain ⟨⟨Td', hd', hα', ht'⟩, hargs⟩ := BC.Value.WellFormed.adt_iff.mp hheader'
-    have he := hd.unique hd'
-    subst Td'
-    refine ⟨⟨Td, hd, hα'.symm, ht'.symm, hn, ?_⟩, hvs', hheader'⟩
+    refine ⟨⟨Td, hd, hshape₁, hα', hlents.symm.trans ht, hn, ?_⟩, hvs', hargs'⟩
+    dsimp only
     intro fields he
     subst fields
-    obtain ⟨hlenf, hf⟩ := hfields (Td.fieldTypes n αs ts) rfl
-    have hlenf' : (Td.fieldTypes n αs ts).length = (Td.fieldTypes n αs' ts').length := by
+    obtain ⟨hlenf, hf⟩ := hfields _ rfl
+    have hlenf' :
+        (Td.fieldTypes n (αs.getD (List.replicate Td.lifetimes.length none)) ts).length =
+        (Td.fieldTypes n (αs'.getD (List.replicate Td.lifetimes.length none)) ts').length := by
       simp [BC.TypeDecl.fieldTypes]
     refine ⟨by omega, ?_⟩
     intro i hi hif
     have hiv : i < vs.length := by omega
-    have hif' : i < (Td.fieldTypes n αs ts).length := by omega
+    have hif' : i <
+        (Td.fieldTypes n (αs.getD (List.replicate Td.lifetimes.length none)) ts).length := by omega
     have hc := BC.TypeDecl.fieldTypes_compat hD hd hheader hheader' hshape i hif' hif
     exact (subtype_weak_compat (hsubs i hiv)
       (hvs.get (List.getElem?_eq_getElem hiv))

@@ -89,6 +89,11 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
   | refl : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ τ : Value},
       v₀ = τ →
       SharedSubtype D Δ Γ v₀ τ
+  /-- SharedSubtype-Trans -/
+  | transRule : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {τ₀ τ₁ τ₂ : Value},
+      SharedSubtype D Δ Γ τ₀ τ₁ →
+      SharedSubtype D Δ Γ τ₁ τ₂ →
+      SharedSubtype D Δ Γ τ₀ τ₂
   /-- SharedSubtype-MutableBorrow (promise: compatibility; current: shared subtyping) -/
   | mutBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
       {α β : Option Lifetime} {τ_p τ'_p τ_c τ'_c : Value},
@@ -203,23 +208,24 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
   /-- SharedSubtype-Cons -/
   | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
       {T : String} {n : Nat}
-      {αs αs' : List (Option Lifetime)} {τs τs' υs υs' : List Value},
-      v₀ = .cons T n αs τs υs →
-      v₁ = .cons T n αs' τs' υs' →
-      -- the lifetime/type argument lengths are preserved by the `-Adt`
-      -- premise below; only the field values need their own premise
-      SharedSubtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
+      {τs τs' υs υs' : List Value},
+      v₀ = .cons T n τs υs →
+      v₁ = .cons T n τs' υs' →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), SharedSubtype D Δ Γ υs[k] υs'[k]) →
       SharedSubtype D Δ Γ v₀ v₁
   /-- SharedSubtype-Cons-Adt -/
   | consAdt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl} {n : Nat}
-      {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
-      v₀ = .cons T n αs τs υs →
+      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .cons T n τs υs →
       v₁ = .adt T αs' τs' →
       D.HasTypeDecl T T_d →
-      SharedSubtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       n < T_d.constructors.length →
       T_d.fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
@@ -228,12 +234,14 @@ inductive SharedSubtype : DeclCtx → TyVarCtx → LftCtx → Value → Value �
   /-- SharedSubtype-Adt-Struct -/
   | adtStruct : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
-      {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      {αs : List (Option Lifetime)} {τs τs' υs τf : List Value},
       v₀ = .adt T αs τs →
-      v₁ = .cons T 0 αs' τs' υs →
+      v₁ = .cons T 0 τs' υs →
       D.HasTypeDecl T T_d →
+      αs.length = T_d.lifetimes.length →
       T_d.constructors.length = 1 →
-      SharedSubtype D Δ Γ (.adt T αs τs) (.adt T αs' τs') →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       -- the source is unfolded at its *own* arguments
       T_d.fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
@@ -415,23 +423,24 @@ inductive Subtype :
   /-- Subtype-Cons -/
   | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {n : Nat}
-      {αs αs' : List (Option Lifetime)} {τs τs' υs υs' : List Value},
-      v₀ = .cons T n αs τs υs →
-      v₁ = .cons T n αs' τs' υs' →
-      -- the lifetime/type argument lengths are preserved by the `-Adt`
-      -- premise below; only the field values need their own premise
-      Subtype D Δ Γ Α (.adt T αs τs) (.adt T αs' τs') →
+      {τs τs' υs υs' : List Value},
+      v₀ = .cons T n τs υs →
+      v₁ = .cons T n τs' υs' →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), Subtype D Δ Γ Α υs[k] υs'[k]) →
       Subtype D Δ Γ Α v₀ v₁
   /-- Subtype-Cons-Adt -/
   | consAdt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl} {n : Nat}
-      {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
-      v₀ = .cons T n αs τs υs →
+      {αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      v₀ = .cons T n τs υs →
       v₁ = .adt T αs' τs' →
       D.HasTypeDecl T T_d →
-      Subtype D Δ Γ Α (.adt T αs τs) (.adt T αs' τs') →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       n < T_d.constructors.length →
       T_d.fieldTypes n αs' τs' = τf →
       (hlenυ : υs.length = τf.length) →
@@ -440,12 +449,14 @@ inductive Subtype :
   /-- Subtype-Adt-Struct -/
   | adtStruct : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {v₀ v₁ : Value}
       {T : String} {T_d : TypeDecl}
-      {αs αs' : List (Option Lifetime)} {τs τs' υs τf : List Value},
+      {αs : List (Option Lifetime)} {τs τs' υs τf : List Value},
       v₀ = .adt T αs τs →
-      v₁ = .cons T 0 αs' τs' υs →
+      v₁ = .cons T 0 τs' υs →
       D.HasTypeDecl T T_d →
+      αs.length = T_d.lifetimes.length →
       T_d.constructors.length = 1 →
-      Subtype D Δ Γ Α (.adt T αs τs) (.adt T αs' τs') →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), Compat D τs[j] τs'[j]) →
       -- the source is unfolded at its *own* arguments
       T_d.fieldTypes 0 αs τs = τf →
       (hlenυ : τf.length = υs.length) →
@@ -557,10 +568,9 @@ inductive Forgettable :
   /-- Forgettable-Cons -/
   | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool}
       {v : Value} {T : String} {T_d : TypeDecl} {n : Nat}
-      {αs : List (Option Lifetime)} {τs υs : List Value},
-      v = .cons T n αs τs υs →
+      {τs υs : List Value},
+      v = .cons T n τs υs →
       D.HasTypeDecl T T_d →
-      (hlenα : T_d.lifetimes.length = αs.length) →
       (hlenτ : T_d.typeVars.length = τs.length) →
       (hn : n < T_d.constructors.length) →
       (hlenυ : υs.length = (T_d.ctor n).fields.length) →
@@ -593,7 +603,7 @@ def EquivType (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (τ₁ τ₂ : Value) 
 
 mutual
 /-- `Γ ⊢ valid(τ)` — every lifetime occurrence inspected in `τ` is empty or live
-    under `Γ`. Bottom layout annotations are ignored. -/
+    under `Γ`. Bottom and unfolded constructor layout annotations are ignored. -/
 @[typst "jallvalid" [true, true]]
 def Value.AllValidLifetimes (Γ : LftCtx) : Value → Prop
   | .lit _ => True
@@ -607,8 +617,7 @@ def Value.AllValidLifetimes (Γ : LftCtx) : Value → Prop
   | .box τ => Value.AllValidLifetimes Γ τ
   | .adt _ αs τs =>
       (∀ α ∈ αs, LftLiveOpt Γ α) ∧ Values.AllValidLifetimes Γ τs
-  | .cons _ _ αs τs υs =>
-      (∀ α ∈ αs, LftLiveOpt Γ α) ∧ Values.AllValidLifetimes Γ τs ∧ Values.AllValidLifetimes Γ υs
+  | .cons _ _ _ υs => Values.AllValidLifetimes Γ υs
   | .bot _ => True
 
 def Values.AllValidLifetimes (Γ : LftCtx) : List Value → Prop
@@ -629,6 +638,7 @@ def Value.FrozenLifetimes (Γ : LftCtx) (τ : Value) : Prop :=
 attribute [typst "borelse" [true, true] false] Bool.or
 attribute [typst "bandalso" [true, true] false] Bool.and
 attribute [docRule "Refl"] SharedSubtype.refl
+attribute [docRule "Trans"] SharedSubtype.transRule
 attribute [docRule "MutableBorrow"] SharedSubtype.mutBorrow
 attribute [docRule "SharedBorrow"] SharedSubtype.shrBorrow
 attribute [docRule "MutableLoan"] SharedSubtype.mutLoan

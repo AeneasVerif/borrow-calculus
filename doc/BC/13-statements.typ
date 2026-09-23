@@ -122,7 +122,7 @@ We give the rules for statement evaluation below.
     $ #nrule(
       name: [Eval-Match-Cons],
       $#jplaceg($Gamma$, $Omega$, $p$, $#kimmut$,
-        tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$), $pi$)
+        tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$), $pi$)
         quad n_l = n$,
       $#jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega$, $b_l$, $#kw("Out")_l$)
         quad #kw("Out")_l subset.eq #kw("Out")$,
@@ -140,7 +140,7 @@ We give the rules for statement evaluation below.
       $forall n < #dfield($T_d$, "constructors").#kw("length"),
         thin exists k, thin n_k = n$,
       $forall k, thin #jwrite($Omega$, $pi$,
-        tcons($Tau$, $n_k$, $#ov($alpha^?$)$, $#ov($tau$)$,
+        tcons($Tau$, $n_k$, $#ov($tau$)$,
           $(#dfieldtypes($T_d$, $n_k$, $#ov($alpha^?$)$, $#ov($tau$)$))$),
         $Omega_k$)
         and #jevalblock($cal(D)$, $Delta$, $Gamma$, $Omega_k$,

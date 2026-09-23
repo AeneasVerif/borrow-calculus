@@ -46,11 +46,9 @@ theorem bc_frozen_valid {Γ : BC.LftCtx} {τ : BC.Value}
       simp only [BCValueAllFrozenDeep] at h
       exact ⟨fun α ha => frozen_opt_valid (h.1 α ha),
         bc_values_valid_iff.mpr (fun τ ht => ih τ ht (h.2 τ ht))⟩
-  | cons T n αs τs vs iht ihv =>
+  | cons T n τs vs iht ihv =>
       simp only [BCValueAllFrozenDeep] at h
-      exact ⟨fun α ha => frozen_opt_valid (h.1 α ha),
-        bc_values_valid_iff.mpr (fun τ ht => iht τ ht (h.2.1 τ ht)),
-        bc_values_valid_iff.mpr (fun v hv => ihv v hv (h.2.2 v hv))⟩
+      exact bc_values_valid_iff.mpr (fun v hv => ihv v hv (h v hv))
   | bot τ ih => trivial
 
 private theorem frozen_opt_intersection {Γ₀ Γ : BC.LftCtx} {α : Option Lifetime}
@@ -91,11 +89,9 @@ theorem bc_frozen_intersection {Γ₀ Γ : BC.LftCtx} {τ : BC.Value}
       simp only [BCValueAllFrozenDeep] at hf ⊢
       exact ⟨fun α ha => frozen_opt_intersection (hf.1 α ha) (hv.1 α ha),
         fun τ ht => ih τ ht (hf.2 τ ht) (bc_values_valid_iff.mp hv.2 τ ht)⟩
-  | cons T n αs τs vs iht ihv =>
+  | cons T n τs vs iht ihv =>
       simp only [BCValueAllFrozenDeep] at hf ⊢
-      exact ⟨fun α ha => frozen_opt_intersection (hf.1 α ha) (hv.1 α ha),
-        fun τ ht => iht τ ht (hf.2.1 τ ht) (bc_values_valid_iff.mp hv.2.1 τ ht),
-        fun v ht => ihv v ht (hf.2.2 v ht) (bc_values_valid_iff.mp hv.2.2 v ht)⟩
+      exact fun v ht => ihv v ht (hf v ht) (bc_values_valid_iff.mp hv v ht)
   | bot τ ih => simp only [BCValueAllFrozenDeep]
 
 /-- Original opaque provenance for an actual initial-view write, using the

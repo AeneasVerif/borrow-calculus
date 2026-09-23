@@ -644,7 +644,7 @@ theorem evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rw [ToLLBC.cases_iff]
       exact ⟨ws, rfl, hvals⟩
   | @cons Ω op v Ω' T n αs τs ops vs τf Ωs T_d
-      hop hv hd hn hα hτ hal hvalid hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
+      hop hv hd hn hα hτ hal hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
       intro Ω_l h hEnv
       subst hop; subst hv
       have h₀ : OperandPreservation.Context D Δ Γ Ωs[0] := hstart ▸ h
@@ -727,7 +727,7 @@ theorem weak_evalOp_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       rw [ToLLBC.cases_iff]
       exact ⟨ws, rfl, hvals⟩
   | @cons Ω op v Ω' T n αs τs ops vs τf Ωs T_d
-      hop hv hd hn hα hτ hal hvalid hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
+      hop hv hd hn hα hτ hal hargs henvs hstart hend hvalues hsteps heq hlen hfields ih =>
       intro Ω_l h hEnv
       subst hop; subst hv
       have h₀ : LLBC.SimInv D Δ Γ Ωs[0] := hstart ▸ h

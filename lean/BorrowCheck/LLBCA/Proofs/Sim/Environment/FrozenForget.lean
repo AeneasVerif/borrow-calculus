@@ -150,15 +150,11 @@ private theorem allFrozen_iff {Γ : BC.LftCtx} (τ : BC.Value) :
         (forall_congr' (fun τ => forall_congr' (fun hτ => by
           have hsize := List.sizeOf_lt_of_mem hτ
           exact allFrozen_iff τ)))
-  | cons T n αs τs υs =>
+  | cons T n τs υs =>
       simp only [BC.Value.AllFrozen, BCValueAllFrozenDeep]
-      exact and_congr Iff.rfl (and_congr
-        (forall_congr' (fun τ => forall_congr' (fun hτ => by
-          have hsize := List.sizeOf_lt_of_mem hτ
-          exact allFrozen_iff τ)))
-        (forall_congr' (fun υ => forall_congr' (fun hυ => by
+      exact forall_congr' (fun υ => forall_congr' (fun hυ => by
           have hsize := List.sizeOf_lt_of_mem hυ
-          exact allFrozen_iff υ))))
+          exact allFrozen_iff υ))
 termination_by sizeOf τ
 decreasing_by
   all_goals
@@ -289,12 +285,12 @@ theorem forget_of_subtypeTransport
         (fun j hj inside_j hsel => ih j hj inside_j hsel rfl rfl
           (hf.2 _ (List.getElem_mem hj)))
   case fCons =>
-      intro Γ₀ Α inside v T T_d n αs τs υs hv hd hlenα hlenτ hn hlenυ
+      intro Γ₀ Α inside v T T_d n τs υs hv hd hlenτ hn hlenυ
         hfields ih hΓ hΑ hf
       subst hv
       rw [BC.Value.AllFrozen] at hf
-      exact .cons rfl hd hlenα hlenτ hn hlenυ
-        (fun k hk => ih k hk hΓ hΑ (hf.2.2 _ (List.getElem_mem hk)))
+      exact .cons rfl hd hlenτ hn hlenυ
+        (fun k hk => ih k hk hΓ hΑ (hf _ (List.getElem_mem hk)))
   case fStruct =>
       intro Γ₀ Α inside v T T_d αs τs τf hv hd hlenα hlenτ hone hfields
         hforget ih hΓ hΑ hf

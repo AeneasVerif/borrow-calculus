@@ -74,7 +74,11 @@ theorem Value.cyclicSnapshot_frozen
       | none => trivial
       | some c => exact c.cyclicSnapshot_frozen bases hidden hf
   | adt T n cons αs τs cs =>
-      exact ⟨hf.1, hf.2.1, Values.cyclicSnapshot_frozen bases hidden cs hf.2.2⟩
+      refine ⟨Values.cyclicSnapshot_frozen bases hidden cs hf.1, ?_⟩
+      intro hfalse
+      obtain ⟨hcons, hhidden⟩ := Bool.or_eq_false_iff.mp hfalse
+      simp only [hhidden, Bool.and_false, Bool.false_eq_true, ↓reduceIte]
+      exact hf.2 hcons
 termination_by sizeOf v
 
 theorem Values.cyclicSnapshot_frozen
@@ -176,10 +180,12 @@ theorem Value.cyclicSnapshot_frozen_forgettable
   | @adt Α_f inside v T T_d n cons αs τs vs heq hT hα hτ hc hlen hfold hf =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
-      refine .adt rfl hT hα hτ hc
+      obtain ⟨Td, hd, hshape, hrest⟩ := hw.1
+      refine .adt rfl hT hshape hτ hc
         (by simpa only [Values.cyclicSnapshot_length] using hlen) ?_ ?_
       · intro hfalse
-        exact hfold (Bool.or_eq_false_iff.mp hfalse).1
+        obtain ⟨hcons, hhidden⟩ := Bool.or_eq_false_iff.mp hfalse
+        simpa only [hhidden, Bool.and_false, Bool.false_eq_true, ↓reduceIte] using hfold hcons
       · intro i hi
         have hi₀ : i < vs.length := by simpa only [Values.cyclicSnapshot_length] using hi
         rw [Values.cyclicSnapshot_get _ _ _ i hi₀]
@@ -189,7 +195,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
             Values.WellFormed.get hw.2.1 i hi)
           (hb.subread
             (Read.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl)))
-          (Values.Frozen.get hfr.2.2 i hi₀) (hf i hi₀)
+          (Values.Frozen.get hfr.1 i hi₀) (hf i hi₀)
   | bot heq =>
       subst v
       exact .bot (by rw [Value.cyclicSnapshot])
@@ -323,6 +329,7 @@ theorem Value.cyclicSnapshot_wellFormed
         (hb.subread
           (Read.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
   | adt T n cons αs τs cs =>
+      dsimp only
       obtain ⟨hdecl, hcs, hhead⟩ := hv
       have hnew : ∀ i (hi : i < cs.length),
           (cs[i].cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow := by
@@ -331,35 +338,107 @@ theorem Value.cyclicSnapshot_wellFormed
         exact cs[i].cyclicSnapshot_wellFormed hidden hD (Values.WellFormed.get hcs i hi)
           (hb.subread
             (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-      obtain ⟨T_d, hT, hα, hτ, hc, hfields⟩ := hdecl
-      refine ⟨⟨T_d, hT, hα, hτ, hc, ?_⟩,
+      obtain ⟨T_d, hT, hshape, hα, hτ, hc, hfields⟩ := hdecl
+      have hshape' : (cons || hidden) = true ↔
+          (if !cons && hidden then none else αs) = none := by
+        cases cons with
+        | true => simpa using hshape
+        | false =>
+            cases hidden with
+            | false => simpa using hshape
+            | true => simp
+      have harity : ∀ xs, (if !cons && hidden then none else αs) = some xs →
+          xs.length = T_d.lifetimes.length := by
+        intro xs hx
+        split at hx
+        · cases hx
+        · exact hα xs hx
+      have holdHeader :
+          (BC.Value.adt T (αs.getD (List.replicate T_d.lifetimes.length none)) τs).WellFormed D Δ.toBC :=
+        BC.Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hT, by
+          cases αs with
+          | none => simp
+          | some xs => exact (hα xs rfl).symm, hτ.symm⟩, hhead⟩
+      have hnewHeader :
+          (BC.Value.adt T ((if !cons && hidden then none else αs).getD
+            (List.replicate T_d.lifetimes.length none)) τs).WellFormed D Δ.toBC := by
+        split
+        · exact BC.Value.WellFormed.adt_iff.mpr ⟨⟨T_d, hT, by simp, hτ.symm⟩, hhead⟩
+        · exact holdHeader
+      refine ⟨⟨T_d, hT, hshape', harity, hτ, hc, ?_⟩,
         Values.snapshot_wellFormed cs hnew, hhead⟩
-      intro τf heq
-      obtain ⟨hlen, hcomp, htyped⟩ := hfields τf heq
-      refine ⟨(Values.cyclicSnapshot_length bases hidden cs).trans hlen, ?_, ?_⟩
+      dsimp only
+      rintro τf rfl
+      obtain ⟨hlen, hcomp, htyped⟩ := hfields _ rfl
+      have hlenf :
+          (T_d.fieldTypes n (αs.getD (List.replicate T_d.lifetimes.length none)) τs).length =
+          (T_d.fieldTypes n ((if !cons && hidden then none else αs).getD
+            (List.replicate T_d.lifetimes.length none)) τs).length := by
+        simp only [BC.TypeDecl.fieldTypes, List.length_map]
+      refine ⟨(Values.cyclicSnapshot_length bases hidden cs).trans (hlen.trans hlenf), ?_, ?_⟩
       · intro i hi hi'
         have hi₀ : i < cs.length := by simpa only [Values.cyclicSnapshot_length] using hi
         rw [Values.cyclicSnapshot_get bases hidden cs i hi₀]
         have hbc := hb.subread
           (Read.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))
         have hwi := Values.WellFormed.get hcs i hi₀
-        exact (cs[i].cyclicSnapshot_repr hidden hD hwi hbc).compatType
-          hD hwi (hnew i hi₀) (hcomp i hi₀ hi')
+        have hcomp' := (cs[i].cyclicSnapshot_repr hidden hD hwi hbc).compatType
+          hD hwi (hnew i hi₀) (hcomp i hi₀ (by omega))
+        exact BC.Compat.trans hcomp'
+          (BC.TypeDecl.fieldTypes_compat hD hT holdHeader hnewHeader rfl i (by omega) hi')
       · intro hfalse i hi hi'
+        obtain ⟨hcons, hhidden⟩ := Bool.or_eq_false_iff.mp hfalse
+        subst hidden
+        simp only [Bool.and_false, Bool.false_eq_true, ↓reduceIte] at hi' ⊢
         have hi₀ : i < cs.length := by simpa only [Values.cyclicSnapshot_length] using hi
-        rw [Values.cyclicSnapshot_get bases hidden cs i hi₀]
+        rw [Values.cyclicSnapshot_get bases false cs i hi₀]
         have hbc := hb.subread
           (Read.fieldAdt rfl (List.getElem?_eq_getElem hi₀) rfl (.base rfl rfl))
         have hwi := Values.WellFormed.get hcs i hi₀
-        exact (cs[i].cyclicSnapshot_repr hidden hD hwi hbc).hasType_lower (.refl _)
-          (cs[i].cyclicSnapshot_ordinaryBases hidden hbc) hwi (hnew i hi₀)
-          (htyped (Bool.or_eq_false_iff.mp hfalse).1 i hi₀ hi')
+        exact (cs[i].cyclicSnapshot_repr false hD hwi hbc).hasType_lower (.refl _)
+          (cs[i].cyclicSnapshot_ordinaryBases false hbc) hwi (hnew i hi₀)
+          (htyped hcons i hi₀ hi')
 termination_by sizeOf v
 decreasing_by
   all_goals
     remove_invImage_assumptions
     subst_vars
     simp_wf <;> omega
+
+private theorem snapshot_exposure_regression
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {T : String} {n : Nat} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    (bases : LoanId → BC.Value) (hD : D.WellFormed)
+    (hv : (Value.adt T n false (some αs) τs []).WellFormed D Δ Γ Α allow) :
+    (Value.adt T n false (some αs) τs []).cyclicSnapshot bases true =
+        .adt T n true none τs [] ∧
+    Value.WellFormed D Δ Γ Α (.adt T n true none τs []) allow ∧
+    CyclicRepr D Δ Γ (.adt T n false (some αs) τs []) (.adt T n true none τs []) := by
+  have hb : (Value.adt T n false (some αs) τs []).SnapshotBounds D Δ Γ bases := by
+    intro P vis ℓ α τf ts hr
+    cases P with
+    | nil => have he := hr.det (.base rfl rfl); cases he
+    | cons e P =>
+        obtain ⟨v, he, hr⟩ := Read.cons_iff.mp hr
+        cases e with
+        | var | deref | loan | cycle | bot | field => simp [Value.childAt] at he
+  have he : (Value.adt T n false (some αs) τs []).cyclicSnapshot bases true =
+      .adt T n true none τs [] := by
+    simp only [Value.cyclicSnapshot, Values.cyclicSnapshot, Bool.false_or,
+      Bool.not_false, Bool.true_and, ↓reduceIte]
+  exact ⟨he, he ▸ Value.cyclicSnapshot_wellFormed _ true hD hv hb,
+    he ▸ Value.cyclicSnapshot_repr _ true hD hv hb⟩
+
+private theorem snapshot_unchanged_metadata_regression
+    (bases : LoanId → BC.Value) (T : String) (n : Nat)
+    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) :
+    (Value.adt T n false αs τs []).cyclicSnapshot bases false =
+        .adt T n false αs τs [] ∧
+    (Value.adt T n true αs τs []).cyclicSnapshot bases true =
+        .adt T n true αs τs [] := by
+  simp only [Value.cyclicSnapshot, Values.cyclicSnapshot, Bool.false_or,
+    Bool.not_false, Bool.not_true, Bool.true_and, Bool.false_and, Bool.true_or,
+    Bool.false_eq_true, ↓reduceIte, and_self]
 
 end BorrowCheck.LLBCA
 

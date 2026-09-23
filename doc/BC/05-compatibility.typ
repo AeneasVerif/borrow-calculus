@@ -106,8 +106,9 @@ end(x);
     $ #nrule(
       name: [Compat-Cons-Adt],
       $#dlookup($cal(D)$, $Tau$) = T_d$,
-      $jcompat(cal(D), #tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$],
-        #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$])$,
+      $#ov($alpha'^?$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")$,
+      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")
+        quad forall j. quad jcompat(cal(D), tau_j, tau'_j)$,
       $n < #dfield($T_d$, "constructors").#kw("length")$,
       $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha'^?_i,
         #dat($T_d$, "typeVars", $j$) |-> tau'_j}$,
@@ -115,7 +116,7 @@ end(x);
       $forall k. quad jcompat(cal(D), upsilon_k,
         #tsubst($sigma$, dconsfield($T_d$, $n$, $k$)))$,
       $jcompat(cal(D),
-        #tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
+        #tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$),
         #tadt[$Tau$][$#ov($alpha'^?$)$][$#ov($tau'$)$])$,
     ) $),
     ),

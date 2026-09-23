@@ -42,16 +42,12 @@ theorem noLifetimeFor_of_allValid {Γ : BC.LftCtx} :
       intro τ hτ
       obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
       exact ih _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h.2 i hi)
-  | cons T n αs τs υs ihτ ihυ =>
+  | cons T n τs υs ihτ ihυ =>
       intro h
       simp only [BC.Value.noLifetimeFor]
-      refine ⟨h.1, ?_, ?_⟩
-      · intro τ hτ
-        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
-        exact ihτ _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h.2.1 i hi)
-      · intro υ hυ
-        obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hυ
-        exact ihυ _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h.2.2 i hi)
+      intro υ hυ
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hυ
+      exact ihυ _ (List.getElem_mem hi) (BC.Values.AllValidLifetimes.get h i hi)
   | bot τ ih => intro h; simp only [BC.Value.noLifetimeFor]
 
 private theorem live_nonempty_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
@@ -126,18 +122,17 @@ theorem endLifetimes_subst {D : BC.DeclCtx} {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
       · intro i hi
         have hi' : i < τs.length := by simpa only [List.length_map] using hi
         simpa only [List.getElem_map] using ih i hi' (ha.get i hi')
-  | @cons τ τ' T n αs τs τs' υs υs' hτ hτ' hlenτ hsτ hlenυ hsυ ihτ ihυ =>
+  | @cons τ τ' T n τs τs' υs υs' hτ hτ' hlenτ hsτ hlenυ hsυ ihυ =>
       intro ha
       subst hτ; subst hτ'
       obtain ⟨T_d, hd, hlenT, haτ, haυ⟩ := ha
-      simp only [BC.Value.subst, hL]
+      simp only [BC.Value.subst]
       refine .cons (τs' := τs'.map (BC.Value.subst σ)) (υs' := υs'.map (BC.Value.subst σ))
-        rfl ?_ (by simpa only [List.length_map] using hlenτ) ?_
+        rfl rfl (by simpa only [List.length_map] using hlenτ) ?_
         (by simpa only [List.length_map] using hlenυ) ?_
-      · rw [endLftArgs_subst hdead hlive]
       · intro i hi
         have hi' : i < τs.length := by simpa only [List.length_map] using hi
-        simpa only [List.getElem_map] using ihτ i hi' (haτ.get i hi')
+        simpa only [List.getElem_map] using compat_subst hD (haτ.get i hi') (hsτ i hi')
       · intro i hi
         have hi' : i < υs.length := by simpa only [List.length_map] using hi
         simpa only [List.getElem_map] using ihυ i hi' (haυ.get i hi')

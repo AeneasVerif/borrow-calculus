@@ -105,20 +105,23 @@ private theorem set_compat {D : BC.DeclCtx} {τs : List BC.Value} {i : Nat}
     exact .refl rfl
 
 private theorem cons_fields_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
-    {T : String} {n : Nat} {αs : List (Option Lifetime)} {τs υs υs' : List BC.Value}
-    (hw : (BC.Value.cons T n αs τs υs).WellFormed D Δ)
+    {T : String} {n : Nat} {τs υs υs' : List BC.Value}
+    (hw : (BC.Value.cons T n τs υs).WellFormed D Δ)
     (hlen : υs'.length = υs.length)
     (hc : ∀ j (hj : j < υs'.length),
       BC.Compat D υs'[j] (υs[j]'(by omega))) :
-    BC.Compat D (.cons T n αs τs υs') (.cons T n αs τs υs) := by
-  obtain ⟨hadt, ⟨T_d, hd, hn, hf, hfields⟩, hwfields⟩ :=
+    BC.Compat D (.cons T n τs υs') (.cons T n τs υs) := by
+  obtain ⟨hargs, ⟨T_d, hd, hτ, hn, hf, hfields⟩, hwfields⟩ :=
     BC.Value.WellFormed.cons_iff.mp hw
-  have hold : BC.Compat D (.cons T n αs τs υs) (.adt T αs τs) := by
-    refine .consAdt rfl rfl hd (.refl rfl) hn rfl hf.symm ?_
+  have hold : BC.Compat D (.cons T n τs υs)
+      (.adt T (List.replicate T_d.lifetimes.length none) τs) := by
+    refine .consAdt rfl rfl hd (by simp) rfl (fun j hj => .refl rfl) hn rfl hf.symm ?_
     intro j hj
     exact (hfields j (by omega) hj).symm
-  have hnew : BC.Compat D (.cons T n αs τs υs') (.adt T αs τs) := by
-    refine .consAdt rfl rfl hd (.refl rfl) hn rfl (hlen.trans hf.symm) ?_
+  have hnew : BC.Compat D (.cons T n τs υs')
+      (.adt T (List.replicate T_d.lifetimes.length none) τs) := by
+    refine .consAdt rfl rfl hd (by simp) rfl (fun j hj => .refl rfl)
+      hn rfl (hlen.trans hf.symm) ?_
     intro j hj
     exact .trans (hc j hj) (hfields j (by omega) (by omega)).symm
   exact .trans hnew hold.symm

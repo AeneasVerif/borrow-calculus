@@ -87,8 +87,8 @@ theorem CyclicRepr.toBC_shared
         (hr.forall₂.get hi₀ hi').toBC_shared hD
           (Values.WellFormed.get hv i hi₀) (Values.WellFormed.get hw i hi')
   | adt T c cons αs τs cs =>
-      obtain ⟨cons', ds, rfl, hflag, hr⟩ := h.invert
-      obtain ⟨⟨T_d, hT, hαs, hτs, hc, hfields⟩, hcs, hhead⟩ := hv
+      obtain ⟨cons', αs', ds, rfl, hflag, hr⟩ := h.invert
+      obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hc, hfields⟩, hcs, hhead⟩ := hv
       have hlen := hr.forall₂.length_eq
       have hsubfields : ∀ i (hi : i < ds.length) (hi₀ : i < cs.length),
           BC.SharedSubtype D Δ.toBC Γ ds[i].toBC cs[i].toBC := by
@@ -99,10 +99,13 @@ theorem CyclicRepr.toBC_shared
             (Values.WellFormed.get hcs i hi₀) (Values.WellFormed.get hw.2.1 i hi)
       cases cons with
       | true =>
-          have hflag' : cons' = true := by simpa using hflag
+          have hflag' : cons' = true := by
+            rcases hflag with ⟨he, _⟩ | ⟨he, _⟩
+            · exact he
+            · cases he
           subst cons'
           simp only [Value.toBC]
-          refine .cons rfl rfl (.refl rfl) (by simp [hlen]) ?_
+          refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp [hlen]) ?_
           intro i hi
           have hi' : i < ds.length := by simpa using hi
           have hi₀ : i < cs.length := by omega
@@ -110,19 +113,37 @@ theorem CyclicRepr.toBC_shared
             hsubfields i hi' hi₀
       | false =>
           cases cons' with
-          | false => simp only [Value.toBC]; exact .refl rfl
+          | false =>
+              have he : αs' = αs := by
+                rcases hflag with ⟨_, he⟩ | ⟨_, he, _⟩
+                · exact he
+                · cases he
+              subst αs'
+              cases αs with
+              | none => exact .refl (by simp only [Value.toBC])
+              | some αs => exact .refl (by simp only [Value.toBC])
           | true =>
-              obtain ⟨hl, hcompat, htyped⟩ := hfields (T_d.fieldTypes c αs τs) rfl
-              simp only [Value.toBC]
-              refine .consAdt rfl rfl hT (.refl rfl) hc rfl (by simp [← hlen, hl]) ?_
-              intro i hi
-              have hi' : i < ds.length := by simpa using hi
-              have hi₀ : i < cs.length := by omega
-              simpa only [List.getElem_map] using
-                BC.SharedSubtype.trans hD (Values.WellFormed.get hw.2.1 i hi').toBC
-                  (hsubfields i hi' hi₀)
-                  (BC.Subtype.toShared hD (htyped rfl i hi₀ (by omega))
-                    (Values.WellFormed.get hcs i hi₀).toBC)
+              have hnone : αs' = none := by
+                rcases hflag with ⟨he, _⟩ | ⟨_, _, he⟩
+                · cases he
+                · exact he
+              subst αs'
+              cases αs with
+              | none => have he := hshape.mpr rfl; cases he
+              | some αs =>
+                  simp only [Option.getD_some] at hfields
+                  obtain ⟨hl, hcompat, htyped⟩ := hfields (T_d.fieldTypes c αs τs) rfl
+                  simp only [Value.toBC]
+                  refine .consAdt rfl rfl hT (hαs αs rfl) rfl
+                    (fun _ _ => .refl rfl) hc rfl (by simp [← hlen, hl]) ?_
+                  intro i hi
+                  have hi' : i < ds.length := by simpa using hi
+                  have hi₀ : i < cs.length := by omega
+                  simpa only [List.getElem_map] using
+                    BC.SharedSubtype.trans hD (Values.WellFormed.get hw.2.1 i hi').toBC
+                      (hsubfields i hi' hi₀)
+                      (BC.Subtype.toShared hD (htyped trivial i hi₀ (by omega))
+                        (Values.WellFormed.get hcs i hi₀).toBC)
 termination_by sizeOf v
 decreasing_by
   all_goals

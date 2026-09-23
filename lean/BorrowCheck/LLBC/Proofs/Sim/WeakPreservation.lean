@@ -79,8 +79,9 @@ theorem Write.weakWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hchild' := ih hchild hn hread hc
       have hcomp := OperandPreservation.write_toBC_compat hw hread
         (OperandPreservation.LayoutTree.of_weak hD hΔ hchild) hc
-      obtain ⟨Td, hd, hα, ht, hindex, hfields⟩ := hheader
-      refine ⟨⟨Td, hd, hα, ht, hindex, ?_⟩, hvs.set hchild', htype⟩
+      obtain ⟨Td, hd, hshape, hα, ht, hindex, hfields⟩ := hheader
+      refine ⟨⟨Td, hd, hshape, hα, ht, hindex, ?_⟩, hvs.set hchild', htype⟩
+      dsimp only
       intro τf he
       obtain ⟨hlen, hf⟩ := hfields τf he
       refine ⟨by simpa only [List.length_set] using hlen, ?_⟩

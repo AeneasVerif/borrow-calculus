@@ -43,71 +43,68 @@ theorem ConstructorRefines.head_of_ne
   by_contra hn
   exact hne (h.eq_of_not_head hn)
 
+private theorem Value.constructorHead_of_observed
+    {Γ : LftCtx} {v : Value} (hl : v.AllValidLifetimes Γ)
+    (hh : LLBCA.sharedAdtHead Γ v = true ∨
+      ∃ kind α vs, accessFields kind Γ v = some (α, vs)) : v.ConstructorHead := by
+  classical
+  cases v with
+  | box | tuple | adt | cons => trivial
+  | mutBorrow α p c =>
+      cases α with
+      | some => trivial
+      | none =>
+          rcases hh with hh | ⟨kind, β, vs, hh⟩
+          · cases hh
+          · simp only [accessFields, if_pos LftDead.empty, ite_self, reduceCtorEq] at hh
+  | shrBorrow α c =>
+      cases α with
+      | some => trivial
+      | none =>
+          rcases hh with hh | ⟨kind, β, vs, hh⟩
+          · cases hh
+          · simp only [accessFields, if_pos LftDead.empty, ite_self, reduceCtorEq] at hh
+  | mutLoan α c =>
+      cases α with
+      | none =>
+          apply Value.constructorHead_of_observed hl.2
+          simpa only [LLBCA.sharedAdtHead, decide_eq_true LftDead.empty,
+            Bool.true_and, accessFields, if_pos LftDead.empty] using hh
+      | some α =>
+          have hd : ¬ LftDead Γ (some α) := fun hd => hd.not_live hl.1
+          rcases hh with hh | ⟨kind, β, vs, hh⟩
+          · simp only [LLBCA.sharedAdtHead, decide_eq_false hd, Bool.false_and,
+              Bool.false_eq_true] at hh
+          · simp only [accessFields, if_neg hd, reduceCtorEq] at hh
+  | shrLoan α c =>
+      apply Value.constructorHead_of_observed (v := c) hl.2
+      simpa only [LLBCA.sharedAdtHead, accessFields] using hh
+  | lit | var | bot =>
+      rcases hh with hh | ⟨kind, β, vs, hh⟩
+      · cases hh
+      · cases hh
+termination_by sizeOf v
+
 theorem SharedSubtype.constructor_mutLoan_dead
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
     (h : SharedSubtype D Δ Γ source target) :
     ∀ {α : Option Lifetime} {inner : Value}, source = .mutLoan α inner →
       target.AllValidLifetimes Γ → target.ConstructorHead →
       LftDead Γ α := by
-  cases h with
-  | refl he =>
-      intro α inner hs hl hh
-      subst_vars
-      cases α with
-      | none => exact .empty
-      | some α => simp only [Value.ConstructorHead, Value.ObservationHead] at hh
-  | mutLoan hv ht hle hsub =>
-      intro α inner hs hl hh
-      cases hv
-      cases ht
-      cases hs
-      rename_i sourceLife targetLife sourceInner targetInner
-      cases targetLife with
-      | none => exact .leDead (.empty) hle
-      | some β => simp only [Value.ConstructorHead, Value.ObservationHead] at hh
-  | mutLoanDeadLeft hv ht hd hsub =>
-      intro α inner hs hl hh
-      cases hv
-      cases hs
-      exact hd
-  | mutLoanRight hv ht hsub =>
-      intro α inner hs hl hh
-      subst_vars
-      rename_i β targetInner
+  intro α inner hs hl hh
+  subst source
+  cases target with
+  | mutLoan β τ =>
       cases β with
-      | none => exact hsub.constructor_mutLoan_dead rfl hl.2 hh
-      | some β => simp only [Value.ConstructorHead, Value.ObservationHead] at hh
-  | shrLoanRight hv ht hsub =>
-      intro α inner hs hl hh
-      subst_vars
-      exact hsub.constructor_mutLoan_dead rfl hl.2 hh
-  | mutBorrowDeadRight ht hd hc =>
-      intro α inner hs hl hh
-      cases ht
-      rename_i β promise current
-      cases β with
-      | none => simp only [Value.ConstructorHead, Value.ObservationHead] at hh
-      | some β => exact (hd.not_live hl.1).elim
-  | shrBorrowDeadRight ht hd hc =>
-      intro α inner hs hl hh
-      cases ht
-      rename_i β current
-      cases β with
-      | none => simp only [Value.ConstructorHead, Value.ObservationHead] at hh
-      | some β => exact (hd.not_live hl.1).elim
-  | mutBorrow hv ht hle hc hsub | shrBorrow hv ht hle hsub
-  | shrLoan hv ht hsub | shrLoanLeft hv ht hsub | box hv ht hsub
-  | tuple hv ht hlen hsub
-  | adt hv ht hd hla ha hlt ht' | cons hv ht hh hlen hsub
-  | consAdt hv ht hd hh hn hf hlen hsub
-  | adtStruct hv ht hd hn hh hf hlen hsub =>
-      intro α inner hs hl hh
-      cases hv
-      cases hs
-  | bot hv ht hc =>
-      intro α inner hs hl hh
-      cases ht
-      simp only [Value.ConstructorHead, Value.ObservationHead] at hh
+      | none =>
+          have h' := SharedSubtype.transRule h (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+          exact h'.constructor_mutLoan_dead rfl hl.2 hh
+      | some => exact hh.elim
+  | shrLoan β τ =>
+      have h' := SharedSubtype.transRule h (.shrLoanLeft rfl rfl (.refl rfl))
+      exact h'.constructor_mutLoan_dead rfl hl.2 hh
+  | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot =>
+      exact (h.observation_source hh hl).1
 termination_by sizeOf target
 decreasing_by
   all_goals
@@ -121,83 +118,19 @@ theorem SharedSubtype.constructor_head
     (hsl : source.AllValidLifetimes Γ)
     (htl : target.AllValidLifetimes Γ) (hh : target.ConstructorHead) :
     source.ConstructorHead := by
-  cases h with
-  | refl he => cases he; exact hh
-  | box hv ht hs | tuple hv ht hlen hs | adt hv ht hd hla ha hlt ht'
-  | cons hv ht hh' hlen hs | consAdt hv ht hd hh' hn hf hlen hs
-  | adtStruct hv ht hd hn hh' hf hlen hs =>
-      cases hv
-      exact True.intro
-  | mutBorrow hv ht hge hc hs =>
-      cases hv
-      cases ht
-      rename_i α β promise promise' current current'
+  cases target with
+  | mutLoan α τ =>
       cases α with
-      | some α => exact True.intro
       | none =>
-          cases β with
-          | none => exact hh.elim
-          | some β => exact (hge.not_le_none htl.1).elim
-  | shrBorrow hv ht hge hs =>
-      cases hv
-      cases ht
-      rename_i α β current current'
-      cases α with
-      | some α => exact True.intro
-      | none =>
-          cases β with
-          | none => exact hh.elim
-          | some β => exact (hge.not_le_none htl.1).elim
-  | mutLoan hv ht hle hs =>
-      cases hv
-      cases ht
-      rename_i α β current current'
-      cases β with
-      | some β => exact hh.elim
-      | none =>
-          cases α with
-          | some α => exact (hle.not_le_none hsl.1).elim
-          | none => exact hs.constructor_head hsl.2 htl.2 hh
-  | shrLoan hv ht hs =>
-      cases hv
-      cases ht
-      exact hs.constructor_head hsl.2 htl.2 hh
-  | mutLoanDeadLeft hv ht hd hs =>
-      cases hv
-      subst ht
-      rename_i α current
-      cases α with
-      | none => exact hs.constructor_head hsl.2 htl hh
-      | some α => exact (hd.not_live hsl.1).elim
-  | shrLoanLeft hv ht hs =>
-      cases hv
-      subst ht
-      exact hs.constructor_head hsl.2 htl hh
-  | mutLoanRight hv ht hs =>
-      subst_vars
-      rename_i α source' inner
-      cases α with
-      | none => exact hs.constructor_head hsl htl.2 hh
-      | some α => exact hh.elim
-  | shrLoanRight hv ht hs =>
-      subst_vars
-      exact hs.constructor_head hsl htl.2 hh
-  | bot hv ht hc =>
-      cases ht
-      exact hh.elim
-  | mutBorrowDeadRight ht hd hc =>
-      cases ht
-      rename_i α promise current
-      cases α with
-      | none => exact hh.elim
-      | some α => exact (hd.not_live htl.1).elim
-  | shrBorrowDeadRight ht hd hc =>
-      cases ht
-      rename_i α current
-      cases α with
-      | none => exact hh.elim
-      | some α => exact (hd.not_live htl.1).elim
-termination_by sizeOf source + sizeOf target
+          have h' := SharedSubtype.transRule h (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+          exact h'.constructor_head hsl htl.2 hh
+      | some => exact hh.elim
+  | shrLoan α τ =>
+      have h' := SharedSubtype.transRule h (.shrLoanLeft rfl rfl (.refl rfl))
+      exact h'.constructor_head hsl htl.2 hh
+  | lit | var | tuple | mutBorrow | shrBorrow | box | adt | cons | bot =>
+      exact Value.constructorHead_of_observed hsl (h.observed_head hh htl)
+termination_by sizeOf target
 decreasing_by
   all_goals
     remove_invImage_assumptions
@@ -298,8 +231,8 @@ theorem SharedSubtypeVT.constructor_child
   | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
   | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
   | shrBorrow hv ht hge hs | mutLoan hv hle hm hs | cyclicMutLoan hv hm hs
-  | box hv ht hs ih | adt hv ht hd hc hi hf hlen hs ih
-  | cons hv ht hc hlen hs ih =>
+  | box hv ht hs ih | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
+  | cons hv ht hlenτ hc hlen hs ih =>
       intro Α allow e child hdesc hw hvl htl hh
       subst_vars
       simp only [Value.preparationChild, reduceCtorEq] at hdesc
@@ -357,7 +290,8 @@ theorem SharedSubtypeVT.cml_constructor_base
   | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs
   | fakeMutLoan hv ht hle hs ih | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
   | shrLoan hv ht hs ih | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
-  | adt hv ht hd hc hi hf hlen hs ih | cons hv ht hc hlen hs ih | shrLoanLeft hv hs ih =>
+  | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
+  | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih =>
       intro vis ℓ α future suffix Α allow he hw hD hl hh
       cases hv
       cases he

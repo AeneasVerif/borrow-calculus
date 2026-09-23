@@ -182,7 +182,7 @@ theorem callee_evalStmt_subst
         obtain ⟨C, he, hwC⟩ := callee_evalBlock_subst
           hD hm hop hrv hcall hforget henvsub hle hvalid hreorg (hfallback b hf) hsig hw'
         exact ⟨C, he, fun o ho => (hwC o ho).mono (hfsubset b hf)⟩
-  | @matchCons Ξ Ω s Out p π T n αs τs υs branches b_l l Out_l
+  | @matchCons Ξ Ω s Out p π T n τs υs branches b_l l Out_l
       he ha hget hbody hsubset =>
       subst s
       obtain ⟨C, heval, hwC⟩ := callee_evalBlock_subst

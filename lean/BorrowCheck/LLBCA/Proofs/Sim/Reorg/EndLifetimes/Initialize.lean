@@ -147,11 +147,9 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
         simp only [BC.Value.AllFrozen] at hτ ⊢
         exact ⟨fun β hβ => hopt (hτ.1 β hβ),
           fun τ' hτ' => ihs τ' hτ' (hτ.2 τ' hτ')⟩
-    | cons T n αs τs υs ihτ ihυ =>
+    | cons T n τs υs ihτ ihυ =>
         simp only [BC.Value.AllFrozen] at hτ ⊢
-        exact ⟨fun β hβ => hopt (hτ.1 β hβ),
-          fun τ' hτ' => ihτ τ' hτ' (hτ.2.1 τ' hτ'),
-          fun υ hυ => ihυ υ hυ (hτ.2.2 υ hυ)⟩
+        exact fun υ hυ => ihυ υ hυ (hτ υ hυ)
     | bot => simp only [BC.Value.AllFrozen]
   have hfrozenCtx :
       BC.Ctx.Le Γ.frozenOnly (Γ.killSet Alpha).frozenOnly := by

@@ -224,6 +224,10 @@ theorem Value.EndLifetimes.borrowBound {D : BC.DeclCtx} {Γ : BC.LftCtx}
       subst hv
       subst hw
       exact Values.borrowGraph_transport hlen ih
+  | cons hv hw hlenτ hcompat hlen hfields ih =>
+      subst hv
+      subst hw
+      exact Values.borrowGraph_transport hlen ih
 
 private theorem Env.borrowBound_bindings_iff {R : LoanId → LoanId → Prop} {Ω : Env} :
     Ω.BorrowBound R ↔ ∀ p ∈ Ω.bindings, p.2.BorrowBound R := by

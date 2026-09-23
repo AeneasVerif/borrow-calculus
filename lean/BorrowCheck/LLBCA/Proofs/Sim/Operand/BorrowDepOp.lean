@@ -37,13 +37,45 @@ private theorem Value.toMutOrCyclicBorrow_eq_some_iff {v v_c : Value} {ℓ : Loa
     v.toMutOrCyclicBorrow = some (ℓ, v_c) ↔
       (∃ α₀ α τ_p, v = .mutBorrow ℓ α₀ α τ_p v_c) ∨
       (∃ β τ_p τ_c, v = .cyclicMutBorrow ℓ β τ_p τ_c v_c) := by
-  cases v <;> simp [Value.toMutOrCyclicBorrow, eq_comm]
+  cases v with
+  | lit => simp [Value.toMutOrCyclicBorrow]
+  | var => simp [Value.toMutOrCyclicBorrow]
+  | tuple => simp [Value.toMutOrCyclicBorrow]
+  | mutLoan => simp [Value.toMutOrCyclicBorrow]
+  | mutBorrow => simp [Value.toMutOrCyclicBorrow, eq_comm]
+  | deadMutBorrow => simp [Value.toMutOrCyclicBorrow]
+  | cyclicMutLoan => simp [Value.toMutOrCyclicBorrow]
+  | cyclicMutBorrow => simp [Value.toMutOrCyclicBorrow, eq_comm]
+  | virtualMutLoan => simp [Value.toMutOrCyclicBorrow]
+  | fakeMutLoan => simp [Value.toMutOrCyclicBorrow]
+  | shrLoan => simp [Value.toMutOrCyclicBorrow]
+  | shrBorrow => simp [Value.toMutOrCyclicBorrow]
+  | deadShrBorrow => simp [Value.toMutOrCyclicBorrow]
+  | box => simp [Value.toMutOrCyclicBorrow]
+  | adt => simp [Value.toMutOrCyclicBorrow]
+  | bot => simp [Value.toMutOrCyclicBorrow]
 
 private theorem Value.toMutOrCyclicLoan_eq_some_iff {v : Value} {ℓ : LoanId} :
     v.toMutOrCyclicLoan = some ℓ ↔
       (∃ vis α₀ α τ_f τs, v = .mutLoan vis ℓ α₀ α τ_f τs) ∨
       (∃ vis α τ_f τs, v = .cyclicMutLoan vis ℓ α τ_f τs) := by
-  cases v <;> simp [Value.toMutOrCyclicLoan, eq_comm]
+  cases v with
+  | lit => simp [Value.toMutOrCyclicLoan]
+  | var => simp [Value.toMutOrCyclicLoan]
+  | tuple => simp [Value.toMutOrCyclicLoan]
+  | mutLoan => simp [Value.toMutOrCyclicLoan, eq_comm]
+  | mutBorrow => simp [Value.toMutOrCyclicLoan]
+  | deadMutBorrow => simp [Value.toMutOrCyclicLoan]
+  | cyclicMutLoan => simp [Value.toMutOrCyclicLoan, eq_comm]
+  | cyclicMutBorrow => simp [Value.toMutOrCyclicLoan]
+  | virtualMutLoan => simp [Value.toMutOrCyclicLoan]
+  | fakeMutLoan => simp [Value.toMutOrCyclicLoan]
+  | shrLoan => simp [Value.toMutOrCyclicLoan]
+  | shrBorrow => simp [Value.toMutOrCyclicLoan]
+  | deadShrBorrow => simp [Value.toMutOrCyclicLoan]
+  | box => simp [Value.toMutOrCyclicLoan]
+  | adt => simp [Value.toMutOrCyclicLoan]
+  | bot => simp [Value.toMutOrCyclicLoan]
 
 /-! ### Values that can never be the source of a dependency edge -/
 
@@ -209,7 +241,7 @@ theorem Env.BorrowDepAcyclic.tuple_of_stack {Ω : Env} {vs : List Value}
 
 /-- The `Op-Cons` analogue of `Env.BorrowDepAcyclic.tuple_of_stack`. -/
 theorem Env.BorrowDepAcyclic.cons_of_stack {Ω : Env} {T : String} {n : Nat}
-    {αs : List (Option Lifetime)} {τargs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {τargs : List BC.Value} {vs : List Value}
     (hacyc : (Env.consAnonList vs.reverse Ω).BorrowDepAcyclic) :
     (Env.consAnon (.adt T n true αs τargs vs) Ω).BorrowDepAcyclic := by
   apply hacyc.of_direct_origin

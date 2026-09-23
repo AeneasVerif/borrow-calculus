@@ -8,6 +8,36 @@ public import BorrowCheck.BC.Proofs.KillLifetimes
 
 namespace BorrowCheck.LLBCA.FrozenForget
 
+private theorem killRels_shapes {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Ξ : BC.LftCtx}
+    {ts ss : List BC.Value} (h : BC.KillRels Ξ ts ss)
+    (ht : ∀ t ∈ ts, t.WellFormed D Δ) (hs : ∀ s ∈ ss, s.WellFormed D Δ) :
+    ts.map BC.Value.shape = ss.map BC.Value.shape := by
+  apply List.ext_getElem
+  · simpa only [List.length_map] using h.length
+  · intro i hi hi'
+    simp only [List.length_map] at hi hi'
+    simpa only [List.getElem_map] using
+      (BC.KillRel.toCompat (ht _ (List.getElem_mem hi))
+        (hs _ (List.getElem_mem hi')) (h.get i hi hi')).toShape
+
+private theorem compatArgs_of_shapes {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
+    {ts us ss rs : List BC.Value} (hlen : ts.length = us.length)
+    (hc : ∀ i (hi : i < ts.length), BC.Compat D ts[i] us[i])
+    (h₁ : ts.map BC.Value.shape = ss.map BC.Value.shape)
+    (h₂ : us.map BC.Value.shape = rs.map BC.Value.shape)
+    (hs : ∀ s ∈ ss, s.WellFormed D Δ) (hr : ∀ r ∈ rs, r.WellFormed D Δ) :
+    ∃ hlen' : ss.length = rs.length,
+      ∀ i (hi : i < ss.length), BC.Compat D ss[i] rs[i] := by
+  have hl₁ := BC.Values.shape_map_length h₁
+  have hl₂ := BC.Values.shape_map_length h₂
+  refine ⟨by omega, ?_⟩
+  intro i hi
+  exact BC.Compat.ofShape (hs _ (List.getElem_mem hi))
+    (hr _ (List.getElem_mem (by omega)))
+    ((BC.Values.shape_map_getElem h₁ i (by omega) hi).symm.trans
+      ((hc i (by omega)).toShape.trans
+        (BC.Values.shape_map_getElem h₂ i (by omega) (by omega))))
+
 theorem LftMorphism.adtLftForgettable
     {D : BC.DeclCtx} {Ξ Γ Γ_f : BC.LftCtx} {T : String}
     {αs : List (Option Lifetime)}
@@ -48,7 +78,7 @@ theorem sharedSubtype_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
         σ.WellFormed D Δ → σ'.WellFormed D Δ →
         BC.KillRel Ξ τ σ → BC.KillRel Ξ τ' σ' →
         BC.SharedSubtypeV D Δ Γ_f q σ σ')
-    ?refl ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant h
@@ -56,6 +86,14 @@ theorem sharedSubtype_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
     intro _ _ _ he _ _ a' b' _ _ hwa' hwb' hra hrb
     subst he
     exact BC.KillRel.sharedSubtypeDiag _ hwa' hwb' hra hrb
+  case transRule =>
+    intro Γ a m b h₀ h₁ ih₀ ih₁ Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb
+    have hwm := (h₀.wellFormed_iff hD).mp hwa
+    exact .transRule
+      (ih₀ _ hm hwa hwm hwa' (BC.Value.wellFormed_killOutside hD hwm)
+        hra (BC.KillRel.killOutside Ξ _))
+      (ih₁ _ hm hwm hwb (BC.Value.wellFormed_killOutside hD hwm) hwb'
+        (BC.KillRel.killOutside Ξ _) hrb)
   case mutBorrow =>
     intro _ _ _ _ _ _ _ _ _ he₀ he₁ hlft hcp _ ih Γ_f hm a' b'
       hwa hwb hwa' hwb' hra hrb
@@ -240,22 +278,20 @@ theorem sharedSubtype_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
           (hwa'.2 _ (List.getElem_mem hj)) (hwb'.2 _ (List.getElem_mem hj'))
           (hs₁.get j hj₀ hj) (hs₂.get j hj₁ hj')
   case cons =>
-    intro _ _ _ _ _ _ _ τs τs' υs υs' he₀ he₁ _ _ _ ihadt ihυ Γ_f hm
+    intro _ _ _ T n τs τs' υs υs' he₀ he₁ hlenτ hcomp hlenυ _ ihυ Γ_f hm
       a' b' hwa hwb hwa' hwb' hra hrb
     subst he₀; subst he₁
     match a', b' with
-    | .cons _ _ _ σs ωs, .cons _ _ _ σs' ωs' =>
+    | .cons _ _ σs ωs, .cons _ _ σs' ωs' =>
       simp only [BC.KillRel] at hra hrb
-      obtain ⟨hT₁, hn₁, hα₁, hs₁, hu₁⟩ := hra
-      obtain ⟨hT₂, hn₂, hα₂, hs₂, hu₂⟩ := hrb
-      subst hT₁; subst hT₂; subst hn₁; subst hn₂; subst hα₁; subst hα₂
+      obtain ⟨hT₁, hn₁, hs₁, hu₁⟩ := hra
+      obtain ⟨hT₂, hn₂, hs₂, hu₂⟩ := hrb
+      subst hT₁; subst hT₂; subst hn₁; subst hn₂
       rw [BC.Value.WellFormed.cons_iff] at hwa hwb hwa' hwb'
       have hm₁ := hu₁.length
       have hm₂ := hu₂.length
-      refine .cons rfl rfl
-        (ihadt _ hm hwa.1 hwb.1 hwa'.1 hwb'.1
-          (BC.KillRel.adtHeader hs₁) (BC.KillRel.adtHeader hs₂))
-        (by omega) ?_
+      obtain ⟨hlen', hargs'⟩ := compatArgs_of_shapes hlenτ hcomp hs₁ hs₂ hwa'.1 hwb'.1
+      refine .cons rfl rfl hlen' hargs' (by omega) ?_
       intro k hk
       have hk₀ : k < υs.length := by omega
       have hk₁ : k < υs'.length := by omega
@@ -265,25 +301,27 @@ theorem sharedSubtype_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
         (hwa'.2.2 _ (List.getElem_mem hk)) (hwb'.2.2 _ (List.getElem_mem hk'))
         (hu₁.get k hk₀ hk) (hu₂.get k hk₁ hk')
   case consAdt =>
-    intro _ _ _ T T_d n αs αs' τs τs' υs _ he₀ he₁ hd _ hn hf hlenυ _ ihadt ihυ
+    intro _ _ _ T T_d n αs' τs τs' υs _ he₀ he₁ hd hlenα hlenτ hcomp hn hf hlenυ _ ihυ
       Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb
     subst he₀; subst he₁; subst hf
     match a', b' with
-    | .cons _ _ _ σs ωs, .adt _ _ σs' =>
+    | .cons _ _ σs ωs, .adt _ _ σs' =>
       simp only [BC.KillRel] at hra hrb
-      obtain ⟨hT₁, hn₁, hα₁, hs₁, hu₁⟩ := hra
+      obtain ⟨hT₁, hn₁, hs₁, hu₁⟩ := hra
       obtain ⟨hT₂, hα₂, hs₂⟩ := hrb
-      subst hT₁; subst hT₂; subst hn₁; subst hα₁; subst hα₂
+      subst hT₁; subst hT₂; subst hn₁; subst hα₂
       rw [BC.Value.WellFormed.cons_iff] at hwa hwa'
       have hfr : BC.KillRels Ξ (T_d.fieldTypes n αs' τs')
           (T_d.fieldTypes n (αs'.map Ξ.killOpt) σs') :=
         BC.KillRels.fieldTypes hs₂
       have hm₁ := hu₁.length
       have hmf := hfr.length
-      refine .consAdt rfl rfl hd
-        (ihadt _ hm hwa.1 hwb hwa'.1 hwb'
-          (BC.KillRel.adtHeader hs₁) (BC.KillRel.adtHeader hs₂))
-        hn rfl (by omega) ?_
+      obtain ⟨hlen', hargs'⟩ := compatArgs_of_shapes hlenτ hcomp hs₁
+        (killRels_shapes hs₂ (BC.Value.WellFormed.adt_iff.mp hwb).2
+          (BC.Value.WellFormed.adt_iff.mp hwb').2)
+        hwa'.1 (BC.Value.WellFormed.adt_iff.mp hwb').2
+      refine .consAdt rfl rfl hd (by simpa only [List.length_map] using hlenα)
+        hlen' hargs' hn rfl (by omega) ?_
       intro k hk
       have hk₀ : k < υs.length := by omega
       have hkf : k < (T_d.fieldTypes n αs' τs').length := by omega
@@ -295,25 +333,27 @@ theorem sharedSubtype_morphism {D : BC.DeclCtx} (hD : D.WellFormed)
         (BC.TypeDecl.fieldTypes_wellFormed hD hd hwb' k hkf')
         (hu₁.get k hk₀ hk) (hfr.get k hkf hkf')
   case adtStruct =>
-    intro _ _ _ T T_d αs _ τs _ υs _ he₀ he₁ hd hone _ hf hlenυ _ ihadt ihυ
+    intro _ _ _ T T_d αs τs τs' υs _ he₀ he₁ hd hlenα hone hlenτ hcomp hf hlenυ _ ihυ
       Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb
     subst he₀; subst he₁; subst hf
     match a', b' with
-    | .adt _ _ σs, .cons _ _ _ σs' ωs =>
+    | .adt _ _ σs, .cons _ _ σs' ωs =>
       simp only [BC.KillRel] at hra hrb
       obtain ⟨hT₁, hα₁, hs₁⟩ := hra
-      obtain ⟨hT₂, hn₂, hα₂, hs₂, hu₂⟩ := hrb
-      subst hT₁; subst hT₂; subst hn₂; subst hα₁; subst hα₂
+      obtain ⟨hT₂, hn₂, hs₂, hu₂⟩ := hrb
+      subst hT₁; subst hT₂; subst hn₂; subst hα₁
       rw [BC.Value.WellFormed.cons_iff] at hwb hwb'
       have hfr : BC.KillRels Ξ (T_d.fieldTypes 0 αs τs)
           (T_d.fieldTypes 0 (αs.map Ξ.killOpt) σs) :=
         BC.KillRels.fieldTypes hs₁
       have hm₂ := hu₂.length
       have hmf := hfr.length
-      refine .adtStruct rfl rfl hd hone
-        (ihadt _ hm hwa hwb.1 hwa' hwb'.1
-          (BC.KillRel.adtHeader hs₁) (BC.KillRel.adtHeader hs₂))
-        rfl (by omega) ?_
+      obtain ⟨hlen', hargs'⟩ := compatArgs_of_shapes hlenτ hcomp
+        (killRels_shapes hs₁ (BC.Value.WellFormed.adt_iff.mp hwa).2
+          (BC.Value.WellFormed.adt_iff.mp hwa').2) hs₂
+        (BC.Value.WellFormed.adt_iff.mp hwa').2 hwb'.1
+      refine .adtStruct rfl rfl hd (by simpa only [List.length_map] using hlenα)
+        hone hlen' hargs' rfl (by omega) ?_
       intro k hk
       have hkf : k < (T_d.fieldTypes 0 αs τs).length := by omega
       have hk₀ : k < υs.length := by omega
@@ -603,22 +643,20 @@ macro_rules
           (hwa'.2 _ (List.getElem_mem hj)) (hwb'.2 _ (List.getElem_mem hj'))
           (hs₁.get j hj₀ hj) (hs₂.get j hj₁ hj')
   case cons =>
-    intro _ _ _ _ _ _ _ _ _ _ υs υs' he₀ he₁ _ _ _ ihadt ihυ Γ_f hm
+    intro _ _ _ _ T n τs τs' υs υs' he₀ he₁ hlenτ hcomp hlenυ _ ihυ Γ_f hm
       a' b' hwa hwb hwa' hwb' hra hrb
     subst he₀; subst he₁
     match a', b' with
-    | .cons _ _ _ σs ωs, .cons _ _ _ σs' ωs' =>
+    | .cons _ _ σs ωs, .cons _ _ σs' ωs' =>
       simp only [BC.KillRel] at hra hrb
-      obtain ⟨hT₁, hn₁, hα₁, hs₁, hu₁⟩ := hra
-      obtain ⟨hT₂, hn₂, hα₂, hs₂, hu₂⟩ := hrb
-      subst hT₁; subst hT₂; subst hn₁; subst hn₂; subst hα₁; subst hα₂
+      obtain ⟨hT₁, hn₁, hs₁, hu₁⟩ := hra
+      obtain ⟨hT₂, hn₂, hs₂, hu₂⟩ := hrb
+      subst hT₁; subst hT₂; subst hn₁; subst hn₂
       rw [BC.Value.WellFormed.cons_iff] at hwa hwb hwa' hwb'
       have hm₁ := hu₁.length
       have hm₂ := hu₂.length
-      refine .cons rfl rfl
-        (ihadt _ hm hwa.1 hwb.1 hwa'.1 hwb'.1
-          (BC.KillRel.adtHeader hs₁) (BC.KillRel.adtHeader hs₂))
-        (by omega) ?_
+      obtain ⟨hlen', hargs'⟩ := compatArgs_of_shapes hlenτ hcomp hs₁ hs₂ hwa'.1 hwb'.1
+      refine .cons rfl rfl hlen' hargs' (by omega) ?_
       intro k hk
       have hk₀ : k < υs.length := by omega
       have hk₁ : k < υs'.length := by omega
@@ -628,25 +666,27 @@ macro_rules
         (hwa'.2.2 _ (List.getElem_mem hk)) (hwb'.2.2 _ (List.getElem_mem hk'))
         (hu₁.get k hk₀ hk) (hu₂.get k hk₁ hk')
   case consAdt =>
-    intro _ _ _ _ T T_d n _ αs' _ τs' υs _ he₀ he₁ hd _ hn hf _ _ ihadt ihυ
+    intro _ _ _ _ T T_d n αs' τs τs' υs _ he₀ he₁ hd hlenα hlenτ hcomp hn hf hlenυ _ ihυ
       Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb
     subst he₀; subst he₁; subst hf
     match a', b' with
-    | .cons _ _ _ σs ωs, .adt _ _ σs' =>
+    | .cons _ _ σs ωs, .adt _ _ σs' =>
       simp only [BC.KillRel] at hra hrb
-      obtain ⟨hT₁, hn₁, hα₁, hs₁, hu₁⟩ := hra
+      obtain ⟨hT₁, hn₁, hs₁, hu₁⟩ := hra
       obtain ⟨hT₂, hα₂, hs₂⟩ := hrb
-      subst hT₁; subst hT₂; subst hn₁; subst hα₁; subst hα₂
+      subst hT₁; subst hT₂; subst hn₁; subst hα₂
       rw [BC.Value.WellFormed.cons_iff] at hwa hwa'
       have hfr : BC.KillRels Ξ (T_d.fieldTypes n αs' τs')
           (T_d.fieldTypes n (αs'.map Ξ.killOpt) σs') :=
         BC.KillRels.fieldTypes hs₂
       have hm₁ := hu₁.length
       have hmf := hfr.length
-      refine .consAdt rfl rfl hd
-        (ihadt _ hm hwa.1 hwb hwa'.1 hwb'
-          (BC.KillRel.adtHeader hs₁) (BC.KillRel.adtHeader hs₂))
-        hn rfl (by omega) ?_
+      obtain ⟨hlen', hargs'⟩ := compatArgs_of_shapes hlenτ hcomp hs₁
+        (killRels_shapes hs₂ (BC.Value.WellFormed.adt_iff.mp hwb).2
+          (BC.Value.WellFormed.adt_iff.mp hwb').2)
+        hwa'.1 (BC.Value.WellFormed.adt_iff.mp hwb').2
+      refine .consAdt rfl rfl hd (by simpa only [List.length_map] using hlenα)
+        hlen' hargs' hn rfl (by omega) ?_
       intro k hk
       have hk₀ : k < υs.length := by omega
       have hkf : k < (T_d.fieldTypes n αs' τs').length := by omega
@@ -658,25 +698,27 @@ macro_rules
         (BC.TypeDecl.fieldTypes_wellFormed hD hd hwb' k hkf')
         (hu₁.get k hk₀ hk) (hfr.get k hkf hkf')
   case adtStruct =>
-    intro _ _ _ _ T T_d αs _ τs _ υs _ he₀ he₁ hd hone _ hf _ _ ihadt ihυ
+    intro _ _ _ _ T T_d αs τs τs' υs _ he₀ he₁ hd hlenα hone hlenτ hcomp hf hlenυ _ ihυ
       Γ_f hm a' b' hwa hwb hwa' hwb' hra hrb
     subst he₀; subst he₁; subst hf
     match a', b' with
-    | .adt _ _ σs, .cons _ _ _ σs' ωs =>
+    | .adt _ _ σs, .cons _ _ σs' ωs =>
       simp only [BC.KillRel] at hra hrb
       obtain ⟨hT₁, hα₁, hs₁⟩ := hra
-      obtain ⟨hT₂, hn₂, hα₂, hs₂, hu₂⟩ := hrb
-      subst hT₁; subst hT₂; subst hn₂; subst hα₁; subst hα₂
+      obtain ⟨hT₂, hn₂, hs₂, hu₂⟩ := hrb
+      subst hT₁; subst hT₂; subst hn₂; subst hα₁
       rw [BC.Value.WellFormed.cons_iff] at hwb hwb'
       have hfr : BC.KillRels Ξ (T_d.fieldTypes 0 αs τs)
           (T_d.fieldTypes 0 (αs.map Ξ.killOpt) σs) :=
         BC.KillRels.fieldTypes hs₁
       have hm₂ := hu₂.length
       have hmf := hfr.length
-      refine .adtStruct rfl rfl hd hone
-        (ihadt _ hm hwa hwb.1 hwa' hwb'.1
-          (BC.KillRel.adtHeader hs₁) (BC.KillRel.adtHeader hs₂))
-        rfl (by omega) ?_
+      obtain ⟨hlen', hargs'⟩ := compatArgs_of_shapes hlenτ hcomp
+        (killRels_shapes hs₁ (BC.Value.WellFormed.adt_iff.mp hwa).2
+          (BC.Value.WellFormed.adt_iff.mp hwa').2) hs₂
+        (BC.Value.WellFormed.adt_iff.mp hwa').2 hwb'.1
+      refine .adtStruct rfl rfl hd (by simpa only [List.length_map] using hlenα)
+        hone hlen' hargs' rfl (by omega) ?_
       intro k hk
       have hkf : k < (T_d.fieldTypes 0 αs τs).length := by omega
       have hk₀ : k < υs.length := by omega
@@ -798,18 +840,17 @@ macro_rules
         (hs.get j hj₀ hj)
       rwa [Finset.image_empty] at hfj
   case fCons =>
-    intro _ _ _ _ _ _ _ _ _ υs he hd hlenα hlenτ hn _ _ ih Γ_f hm σ hw hw' hr
+    intro Γ Α inside v T Td n τs υs he hd hlenτ hn hlenυ hfields ih Γ_f hm σ hw hw' hr
     subst he
     match σ with
-    | .cons _ _ _ σs ωs =>
+    | .cons _ _ σs ωs =>
       simp only [BC.KillRel] at hr
-      obtain ⟨hT, hnn, hα, hs, hu⟩ := hr
-      subst hT; subst hnn; subst hα
+      obtain ⟨hT, hnn, hs, hu⟩ := hr
+      subst hT; subst hnn
       rw [BC.Value.WellFormed.cons_iff] at hw hw'
-      have hl := hs.length
+      have hl := BC.Values.shape_map_length hs
       have hlen := hu.length
-      refine .cons rfl hd (by simpa only [List.length_map] using hlenα)
-        (by omega) hn (by omega) ?_
+      refine .cons rfl hd (by omega) hn (by omega) ?_
       intro k hk
       have hk₀ : k < υs.length := by omega
       exact ih k hk₀ _ hm
@@ -921,12 +962,10 @@ theorem allFrozen_killRel {Γ : BC.LftCtx} {τ : BC.Value}
     rw [BC.Value.AllFrozen] at h
     exact ⟨rfl, hmap h.1,
       killRels_self (fun τ hτ => ih τ hτ (h.2 τ hτ))⟩
-  | cons T n αs τs υs ihτ ihυ =>
-    rw [BC.Value.AllFrozen] at h
-    exact ⟨rfl, rfl,
-      hmap h.1,
-      killRels_self (fun τ hτ => ihτ τ hτ (h.2.1 τ hτ)),
-      killRels_self (fun υ hυ => ihυ υ hυ (h.2.2 υ hυ))⟩
+  | cons T n τs υs ihτ ihυ =>
+    rw [BC.Value.AllFrozen.eq_def] at h
+    exact ⟨rfl, rfl, rfl,
+      killRels_self (fun υ hυ => ihυ υ hυ (h υ hυ))⟩
 
 /-- Frozen-only forget constraints survive lifetime-context growth for
     well-formed concretizations, without restricting growth of the frozen set. -/

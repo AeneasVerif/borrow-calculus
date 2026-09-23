@@ -114,18 +114,22 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
       simp only [Value.substLifetimes, runtimeValue_substLifetimes_fixed v h]
   | adt T n cons αs τs vs =>
       simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
-      have hl : αs.map (fun α => α.map ρ) = αs := by
-        apply map_fixed
-        intro α hα
-        apply optional_fixed
-        intro β hβ
-        apply h.1.1 β
-        apply List.mem_toFinset.mpr
-        apply List.mem_flatMap.mpr
-        refine ⟨α, hα, ?_⟩
-        cases α with
-        | none => simp [optionalLifetimeSet] at hβ
-        | some α => simpa [optionalLifetimeSet] using hβ
+      have hl : αs.map (fun as => as.map (fun α => α.map ρ)) = αs := by
+        cases αs with
+        | none => rfl
+        | some αs =>
+            apply congrArg some
+            apply map_fixed
+            intro α hα
+            apply optional_fixed
+            intro β hβ
+            apply h.1.1 β
+            apply List.mem_toFinset.mpr
+            apply List.mem_flatMap.mpr
+            refine ⟨α, by simpa using hα, ?_⟩
+            cases α with
+            | none => simp [optionalLifetimeSet] at hβ
+            | some α => simpa [optionalLifetimeSet] using hβ
       have hv : vs.map (Value.substLifetimes ρ) = vs := by
         apply map_fixed
         intro v hv

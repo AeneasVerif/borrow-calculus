@@ -16,10 +16,13 @@ private theorem shrLoan_shape (vis : Bool) (ℓ : LoanId)
   | false | true => simp only [Value.toBC, BC.Value.shape]
 
 private theorem adt_shape (T : String) (n : Nat) (cons : Bool)
-    (αs : List (Option Lifetime)) (τs : List BC.Value) (vs : List Value) :
+    (αs : Option (List (Option Lifetime))) (τs : List BC.Value) (vs : List Value) :
     (Value.adt T n cons αs τs vs).toBC.shape = .adt T (τs.map BC.Value.shape) := by
   cases cons with
-  | false => simp only [Value.toBC, BC.Value.shape]
+  | false =>
+      cases αs with
+      | none => simp only [Value.toBC, BC.Value.shape]
+      | some αs => simp only [Value.toBC, BC.Value.shape]
   | true => simp only [Value.toBC, BC.Value.shape]
 
 private theorem cml_shape (vis : Bool) (ℓ : LoanId)
@@ -79,7 +82,7 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       obtain ⟨rfl, hc⟩ := h
       simp only [Value.toBC]
   case h_15 =>
-      obtain ⟨rfl, rfl, rfl, rfl, hq, hc⟩ := h
+      obtain ⟨rfl, rfl, rfl, hq, hc⟩ := h
       simp only [adt_shape]
   case h_16 =>
       obtain ⟨rfl, rfl, rfl, hb, hs⟩ := h
@@ -222,21 +225,21 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨opt, rfl, hr⟩ := hrel.invert
       obtain ⟨c, rfl, hr⟩ := hr.some
       exact .botEnter rfl (ih hΓ hr hsrc.2.2.1 hw.2.2.1)
-  | adt hv hσ hT hc hm hf hlen hs ih =>
+  | adt hv hσ hT hlenα hlenτ hc hm hf hlen hs ih =>
       rw [hv] at hrel hsrc
-      obtain ⟨q, ws, rfl, hq, hr⟩ := hrel.invert
+      obtain ⟨q, αs', ws, rfl, hq, hr⟩ := hrel.invert
       have hlen' := hr.forall₂.length_eq
-      refine .adt rfl hσ hT hc hm hf (hlen'.symm.trans hlen) ?_
+      refine .adt rfl hσ hT hlenα hlenτ hc hm hf (hlen'.symm.trans hlen) ?_
       intro i hi hi'
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hi' hΓ hri
         (Values.WellFormed.get hsrc.2.1 i (by omega))
         (Values.WellFormed.get hw.2.1 i hi)
-  | cons hv hσ hc hlen hs ih =>
+  | cons hv hσ hlenτ hc hlen hs ih =>
       rw [hv] at hrel hsrc
-      obtain ⟨q, ws, rfl, hq, hr⟩ := hrel.invert
+      obtain ⟨q, αs', ws, rfl, hq, hr⟩ := hrel.invert
       have hlen' := hr.forall₂.length_eq
-      refine .cons rfl hσ hc (hlen'.symm.trans hlen) ?_
+      refine .cons rfl hσ hlenτ hc (hlen'.symm.trans hlen) ?_
       intro i hi
       have hri := hr.forall₂.get (by omega) hi
       exact ih i (by omega) hΓ hri

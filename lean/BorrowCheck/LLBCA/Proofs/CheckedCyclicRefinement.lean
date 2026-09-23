@@ -1,8 +1,8 @@
 /-
   BorrowCheck.LLBCA.Proofs.CheckedCyclicRefinement — Checked cyclic representation
 
-  Stronger proof-side certificates for the lightweight structural relation in
-  `doc/Proofs/llbca.typ`, § Structural representation changes.
+  Proof-side certificates for checked cyclic representation and pair support.
+  These helper contracts are not operational rules or canonical reference rules.
 -/
 module
 
@@ -19,7 +19,8 @@ mutual
 /-- Structural cyclic representation permits ADT exposure and shared lowering
     of all CML future views and SB current types. Actual children, including
     retained values, are related recursively. CML suffixes preserve length and
-    order; SB initial types remain identical. The target binding check requires
+    order; SB initial types remain identical. ADT exposure erases lifetime
+    metadata; unchanged flags preserve it. The target binding check requires
     initial support for new SB currents and validity of the new ordinary chain. -/
 @[typst "pcyclicrepr" [true, true, true, true, true] false]
 def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
@@ -50,8 +51,9 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | .bot v τ, .bot v' τ' =>
       τ' = τ ∧ CyclicReprOpt D Δ Γ v v'
   | .adt Τ n? q αs τs vs, .adt Τ' n'? q' αs' τs' vs' =>
-      Τ' = Τ ∧ n'? = n? ∧ αs' = αs ∧ τs' = τs ∧
-      (q' = q ∨ (q = false ∧ q' = true)) ∧ CyclicReprList D Δ Γ vs vs'
+      Τ' = Τ ∧ n'? = n? ∧ τs' = τs ∧
+      ((q' = q ∧ αs' = αs) ∨ (q = false ∧ q' = true ∧ αs' = none)) ∧
+      CyclicReprList D Δ Γ vs vs'
   | .cyclicMutLoan vis ℓ α τ_f τ_s, .cyclicMutLoan vis' ℓ' α' τ'_f τ'_s =>
       vis' = vis ∧ ℓ' = ℓ ∧ α' = α ∧
       BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f ∧

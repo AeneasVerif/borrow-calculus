@@ -270,16 +270,17 @@ private theorem Forgettable.box_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
 
 private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {T : String} {n : Nat}
-    {cons : Bool} {αs : List (Option Lifetime)} {τs : List BC.Value}
+    {cons : Bool} {αs : Option (List (Option Lifetime))} {τs : List BC.Value}
     {vs : List Value}
     (h : Forgettable D Δ Γ Α inside (.adt T n cons αs τs vs)) :
     ∃ T_d, D.HasTypeDecl T T_d ∧
-      T_d.lifetimes.length = αs.length ∧
+      (cons = true ↔ αs = none) ∧
       T_d.typeVars.length = τs.length ∧
       n < T_d.constructors.length ∧
       vs.length = (T_d.ctor n).fields.length ∧
       (cons = false →
-        BC.Forgettable D Δ.toBC Γ Α inside (.adt T αs τs)) ∧
+        ∃ lfts, αs = some lfts ∧ T_d.lifetimes.length = lfts.length ∧
+          BC.Forgettable D Δ.toBC Γ Α inside (.adt T lfts τs)) ∧
       (∀ k (hk : k < vs.length), Forgettable D Δ Γ Α inside vs[k]) := by
   cases h with
   | adt htarget hd hlenα hlenτ hm hlenvs hclause hfields =>
@@ -593,8 +594,8 @@ theorem Value.Frozen.write
       subst child
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       simp only [Value.Frozen] at hsource ⊢
-      obtain ⟨hα, hτ, hvs⟩ := hsource
-      refine ⟨hα, hτ, Values.Frozen.set hvs hi ?_⟩
+      obtain ⟨hvs, hfolded⟩ := hsource
+      refine ⟨Values.Frozen.set hvs hi ?_, hfolded⟩
       refine ih ?_ hreadInner hnew
       have hcomponent := Values.Frozen.get hvs index hi
       rw [hget] at hcomponent
@@ -1090,7 +1091,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       subst child
       obtain ⟨hi, hget⟩ :=
         List.getElem?_eq_some_iff.mp hlookup
-      obtain ⟨⟨T_d, hd, hlenα, hlenτ,
+      obtain ⟨⟨T_d, hd, hshape, hlenα, hlenτ,
         hnnlt, hctor⟩, hfieldsWf⟩ := hsourceWf
       simp only [Value.Endable] at hsourceEndable
       have hwf_i := Values.WellFormed.get hfieldsWf.1 index hi
@@ -1123,12 +1124,19 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
       -- recursive call provides: `out.toBC ≤ vs[index].toBC`.
       have hsetIndex : (vs.set index out)[index]'(by simpa using hi) = out := by
         simp
+      have hheaderWf : BC.Value.WellFormed D Δ.toBC
+          (.adt T (αs.getD (List.replicate T_d.lifetimes.length none)) τs) := by
+        rw [BC.Value.WellFormed.adt_iff]
+        refine ⟨⟨T_d, hd, ?_, hlenτ.symm⟩, hfieldsWf.2⟩
+        cases αs with
+        | none => simp
+        | some lfts => exact (hlenα lfts rfl).symm
       have hwfTarget :
           (Value.adt T nn cons αs τs
             (vs.set index out)).WellFormed D Δ (Γ.killSet Alpha) Α
             allowDead := by
         simp only [Value.WellFormed]
-        refine ⟨⟨T_d, hd, hlenα, hlenτ, hnnlt, ?_⟩,
+        refine ⟨⟨T_d, hd, hshape, hlenα, hlenτ, hnnlt, ?_⟩,
           hfieldsWf', hfieldsWf.2⟩
         · intro τf hτf
           obtain ⟨hlenvs, hcompat, htyped⟩ := hctor τf hτf
@@ -1148,7 +1156,7 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
                   (by
                     subst hτf
                     exact BC.TypeDecl.fieldTypes_wellFormed hD hd
-                      hfieldsWf.2 (n := nn) index hk')
+                      hheaderWf (n := nn) index hk')
                   hshape
             · simpa [List.getElem_set_ne
                 (fun h => hki h.symm)] using
@@ -1185,17 +1193,20 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
           · subst k
             have hcur := hpres.forgettable
               (hside.descend
-                (fun h => hget ▸ Values.Frozen.get h.2.2 index hi))
+                (fun h => hget ▸ Values.Frozen.get h.1 index hi))
               (hget ▸ hfields_cf index hi)
             simpa [List.getElem_set, hi] using hcur
           · have hks : k < vs.length := by simpa using hk
             simpa [List.getElem_set_ne (fun h => hki h.symm)] using
               hfields_cf k hks
       cases cons with
-      | false => exact .refl (by simp [Value.toBC])
+      | false =>
+          cases αs with
+          | none => exact .refl (by simp only [Value.toBC])
+          | some lfts => exact .refl (by simp only [Value.toBC])
       | true =>
           simp only [Value.toBC]
-          refine BC.Subtype.cons rfl rfl (.refl rfl) (by simp)
+          refine BC.Subtype.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
             (fun k hk => ?_)
           by_cases hki : k = index
           · subst k
@@ -1540,8 +1551,24 @@ theorem SequenceLinks.virtualMutLoan_fakeMutLoan {Δ : TyVarCtx}
     sharedLoanOriginsOrFresh := ?_
     sharedBorrowOrigins := ?_
     cyclicLinks := Value.CyclicLinks.wrap (e := PathElem.loan)
-      (by intro e' u hchild; cases e' <;> simp_all [Value.childAt])
-      (by intro e' u hchild; cases e' <;> simp_all [Value.childAt])
+      (by
+        intro e' u hchild
+        cases e' with
+        | var => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp_all [Value.childAt]
+        | bot => simp [Value.childAt] at hchild
+        | cycle => simp [Value.childAt] at hchild
+        | field i => simp [Value.childAt] at hchild)
+      (by
+        intro e' u hchild
+        cases e' with
+        | var => simp [Value.childAt] at hchild
+        | deref => simp [Value.childAt] at hchild
+        | loan => simp_all [Value.childAt]
+        | bot => simp [Value.childAt] at hchild
+        | cycle => simp [Value.childAt] at hchild
+        | field i => simp [Value.childAt] at hchild)
       rfl rfl trivial trivial hlinks.cyclicLinks
   }
   · constructor
@@ -2130,8 +2157,24 @@ theorem Value.EndTransform.deadMutBorrow {Δ : TyVarCtx}
     sharedBorrowOrigins := ?_
     cyclicLinks := Value.CyclicLinksR.wrap
       (e := PathElem.bot)
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
-      (by intro e' u hc; cases e' <;> simp_all [Value.childAt])
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp [Value.childAt] at hc
+        | bot => simp_all [Value.childAt]
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
+      (by
+        intro e' u hc
+        cases e' with
+        | var => simp [Value.childAt] at hc
+        | deref => simp [Value.childAt] at hc
+        | loan => simp [Value.childAt] at hc
+        | bot => simp_all [Value.childAt]
+        | cycle => simp [Value.childAt] at hc
+        | field i => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
     sharedLoanUnique := ?_
     borrowEdgeOrigin := ?_
@@ -3095,13 +3138,33 @@ private def Value.borrowKindIdx : Value → Nat
 
 private theorem Value.loanKindIdx_eq_three {v : Value}
     (h : v.loanKindIdx = 3) : ∃ vis ℓ α w, v = .shrLoan vis ℓ α w := by
-  cases v <;> simp_all [Value.loanKindIdx]
+  cases v with
+  | lit => simp [Value.loanKindIdx] at h
+  | var => simp [Value.loanKindIdx] at h
+  | tuple => simp [Value.loanKindIdx] at h
+  | adt => simp [Value.loanKindIdx] at h
+  | mutLoan => simp [Value.loanKindIdx] at h
+  | mutBorrow => simp [Value.loanKindIdx] at h
+  | deadMutBorrow => simp [Value.loanKindIdx] at h
+  | cyclicMutLoan => simp [Value.loanKindIdx] at h
+  | cyclicMutBorrow => simp [Value.loanKindIdx] at h
+  | virtualMutLoan => simp [Value.loanKindIdx] at h
+  | fakeMutLoan => simp [Value.loanKindIdx] at h
+  | shrLoan vis ℓ α w => exact ⟨vis, ℓ, α, w, rfl⟩
+  | shrBorrow => simp [Value.loanKindIdx] at h
+  | deadShrBorrow => simp [Value.loanKindIdx] at h
+  | box => simp [Value.loanKindIdx] at h
+  | bot => simp [Value.loanKindIdx] at h
 
 private theorem endTransform_loanId_mem {Ω : Env} {π : Path} {v : Value}
     {ℓ : LoanId} (hread : EnvRead Ω π v) (hid : v.loanId = some ℓ) :
     ℓ ∈ Ω.loanSet := by
   refine hread.loanSet_subset ?_
-  cases v <;> simp_all [Value.loanId, Value.loanSet, Value.loans]
+  rcases Value.loanId_eq_some_iff.mp hid with
+    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, w, rfl⟩
+  · simp [Value.loanSet, Value.loans]
+  · simp [Value.loanSet, Value.loans]
+  · simp [Value.loanSet, Value.loans]
 
 theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat}
@@ -3150,17 +3213,27 @@ theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
         rw [← hbranches, ← hbranches']
       rcases Value.loanId_eq_some_iff.mp hid with
         ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ |
-          ⟨visS, α, w, rfl⟩ <;>
-      rcases Value.loanId_eq_some_iff.mp hid' with
-        ⟨vis', α'₀, α', τ'_f, τs', rfl⟩ | ⟨vis', α', τ'_f, τs', rfl⟩ |
-          ⟨visS', α', w', rfl⟩ <;>
-        first
-          | exact EnvRead.mutLoan_paths_eq_of_branches hread hread'
-              htargetPos htargetBranches
-          | exact EnvRead.cyclicMutLoan_paths_eq_of_branches hread hread'
-              htargetPos htargetBranches
-          | exact h.slUnique hwf hread hread'
-          | exact absurd hsame (by simp [Value.loanKindIdx])
+          ⟨visS, α, w, rfl⟩
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨vis', α'₀, α', τ'_f, τs', rfl⟩ | ⟨vis', α', τ'_f, τs', rfl⟩ |
+            ⟨visS', α', w', rfl⟩
+        · exact EnvRead.mutLoan_paths_eq_of_branches hread hread'
+            htargetPos htargetBranches
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨vis', α'₀, α', τ'_f, τs', rfl⟩ | ⟨vis', α', τ'_f, τs', rfl⟩ |
+            ⟨visS', α', w', rfl⟩
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+        · exact EnvRead.cyclicMutLoan_paths_eq_of_branches hread hread'
+            htargetPos htargetBranches
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨vis', α'₀, α', τ'_f, τs', rfl⟩ | ⟨vis', α', τ'_f, τs', rfl⟩ |
+            ⟨visS', α', w', rfl⟩
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+        · exact absurd hsame (by simp [Value.loanKindIdx])
+        · exact h.slUnique hwf hread hread'
     · exact absurd (endTransform_loanId_mem hsource hid₀) hfresh'
   · rcases pullback hread' hid' with
       ⟨π₀', v₀', hsource', hid₀', hkind', hpos', hbranches'⟩ |
@@ -3214,15 +3287,17 @@ theorem Env.RootEndTransform.borrowUnique {Δ : TyVarCtx}
       PathElems.borrowTrace π'.projs = PathElems.borrowTrace π.projs := by
     rw [← htrace, ← htrace']
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, τ_p, w, rfl⟩ | ⟨β, τ_p, τ_c, w, rfl⟩ <;>
-  rcases Value.mutBorrowId_eq_some_iff.mp hid' with
-    ⟨α'₀, α', τ'_p, w', rfl⟩ | ⟨β', τ'_p, τ'_c, w', rfl⟩ <;>
-    first
-      | exact EnvRead.mutBorrow_paths_eq_of_trace hread hread'
-          htargetPos htargetTrace
-      | exact EnvRead.cyclicMutBorrow_paths_eq_of_trace hread hread'
-          htargetPos htargetTrace
-      | exact absurd hsame (by simp [Value.borrowKindIdx])
+    ⟨α₀, α, τ_p, w, rfl⟩ | ⟨β, τ_p, τ_c, w, rfl⟩
+  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
+      ⟨α'₀, α', τ'_p, w', rfl⟩ | ⟨β', τ'_p, τ'_c, w', rfl⟩
+    · exact EnvRead.mutBorrow_paths_eq_of_trace hread hread'
+        htargetPos htargetTrace
+    · exact absurd hsame (by simp [Value.borrowKindIdx])
+  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
+      ⟨α'₀, α', τ'_p, w', rfl⟩ | ⟨β', τ'_p, τ'_c, w', rfl⟩
+    · exact absurd hsame (by simp [Value.borrowKindIdx])
+    · exact EnvRead.cyclicMutBorrow_paths_eq_of_trace hread hread'
+        htargetPos htargetTrace
 
 /-- Writing a value whose BC image is *below* the one it replaces lowers the BC
     image of the whole value, at every index.
@@ -3362,10 +3437,13 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst child
       obtain ⟨hi, hget⟩ := List.getElem?_eq_some_iff.mp hlookup
       cases cons with
-      | false => exact .refl (by simp [Value.toBC])
+      | false =>
+          cases αs with
+          | none => exact .refl (by simp only [Value.toBC])
+          | some lfts => exact .refl (by simp only [Value.toBC])
       | true =>
           simp only [Value.toBC]
-          refine BC.Subtype.cons rfl rfl (.refl rfl) (by simp)
+          refine BC.Subtype.cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
             (fun k hk => ?_)
           by_cases hki : k = index
           · subst k

@@ -349,7 +349,7 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       intro w hwmem
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hwmem
       exact forgotten_shape hD (Values.WellFormed.get hw.2.1 i hi)
-        (Values.AllValidLifetimes.get hal.2.2 i hi) (hs i hi)
+        (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl))) (hs i hi)
   | bot hv =>
       rename_i ov τ
       subst hv
@@ -415,7 +415,7 @@ private theorem safe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro w hm
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
       exact safe_of_wf hD (Values.WellFormed.get hw.2.1 i hi)
-        (Values.AllValidLifetimes.get hal.2.2 i hi)
+        (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
   | bot ov τ =>
       cases ov with
       | none => simp only [wrapperSafe]
@@ -1588,7 +1588,7 @@ theorem Mutable.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Val
       intro u hm
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
       exact Mutable.of_wf hD (Values.WellFormed.get hw.2.1 i hi)
-        (Values.AllValidLifetimes.get hal.2.2 i hi)
+        (hal.read (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
   | bot ov τ =>
       cases ov with
       | none => trivial
@@ -2005,7 +2005,7 @@ theorem Mutable.tuple {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {vs : Li
   exact fun v hv => (h v hv).wrapper
 
 theorem Mutable.adt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {T : String} {tag : Nat} {cons : Bool} {αs : List (Option Lifetime)}
+    {T : String} {tag : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
     {τs : List BC.Value} {vs : List Value}
     (h : ∀ v ∈ vs, Mutable D Δ Γ v) : Mutable D Δ Γ (.adt T tag cons αs τs vs) := by
   rw [Mutable.eq_def]

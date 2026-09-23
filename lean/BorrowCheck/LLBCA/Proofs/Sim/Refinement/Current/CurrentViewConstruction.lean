@@ -80,9 +80,10 @@ theorem CurrentViewSpine.write_wellFormed
           rw [heq] at hs hfield
           have hchild := ih hs hfield rfl
           have hrel := CurrentViews.of_write hs hc hw
-          obtain ⟨⟨T_d, hT, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
-          refine ⟨⟨T_d, hT, hαs, hτs, hbound, ?_⟩,
+          obtain ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, hfields⟩, hvals, hhead⟩ := hsrc
+          refine ⟨⟨T_d, hT, hshape, hαs, hτs, hbound, ?_⟩,
             Values.WellFormed.set hvals hi hchild, hhead⟩
+          dsimp only
           intro τf hf
           obtain ⟨hlen, hcomp, htyped⟩ := hfields τf hf
           refine ⟨by simpa using hlen, ?_, ?_⟩
@@ -192,13 +193,18 @@ theorem EnvWrite.current_constructor_refines
     (hprepared : BC.SharedSubtype D Δ.toBC Γ τ₀ τ')
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hwr : BC.Write τ Pi (.cons T c αs τs (T_d.fieldTypes c αs τs)) τ')
+    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hwrite : EnvWrite Ω π (.shrBorrow ℓ P α₀ τ₀ α τ') Ω') :
     Refine D Δ Γ Ω Ω' ∧ Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hal := hwf.allLive_of_envRead hborrow
-  obtain ⟨hcurrent, hlive⟩ := hacc.write_constructor_refinement hT hc hwr hal.2.2.2
+  obtain ⟨Α, hborrowWf⟩ := hwf.wellFormed_of_envRead hborrow
+  have hleaf := hacc.wellFormed hborrowWf.2.2.2
+  obtain ⟨Td, hd, hlenα, hlenτ⟩ := (BC.Value.WellFormed.adt_iff.mp hleaf).1
+  obtain rfl := hT.unique hd
+  obtain ⟨hcurrent, hlive⟩ :=
+    hacc.write_constructor_refinement hT hc hlenα.symm hwr hal.2.2.2
   have href := hwrite.currentRefine hwf hfind hborrow hspine hnonempty
     hprepared hcurrent hlive
   exact ⟨href, href.preserves hinv⟩

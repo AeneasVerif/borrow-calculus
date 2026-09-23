@@ -55,10 +55,8 @@ $
       #ppolarityok($#dtyvariance($T_d$, $j$)$, $p$, $q$) arrow.r.double \
   & quad quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $q$, $tau_j$)) \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
-  $#tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$)$) &::=
-  #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
-    $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$) and \
-  & quad forall k. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $upsilon_k$) \
+  $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$) &::=
+  forall k. thin #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $upsilon_k$) \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $#tbox($tau$)$) &::=
   #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau$) \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
@@ -196,14 +194,11 @@ are dead in $Gamma$.
     grid.cell(colspan: 2,
     $ #nrule(
       name: [StrongEnd-Cons],
-      $forall i. quad alpha'^?_i =
-        #kw("if") thin (Gamma tack.r #ldead($alpha^?_i$))
-        thin #kw("then") thin emptyset
-        thin #kw("else") thin alpha^?_i$,
-      $forall j. quad #jstrongend($cal(D)$, $Gamma$, $tau_j$, $tau'_j$)
+      $#ov($tau$).#kw("length") = #ov($tau'$).#kw("length")$,
+      $forall j. quad #jcompat($cal(D)$, $tau_j$, $tau'_j$)
         quad forall k. quad #jstrongend($cal(D)$, $Gamma$, $upsilon_k$, $upsilon'_k$)$,
-      $#jstrongend($cal(D)$, $Gamma$, tcons($Tau$, $n$, $#ov($alpha^?$)$, $#ov($tau$)$, $#ov($upsilon$)$),
-        tcons($Tau$, $n$, $#ov($alpha'^?$)$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
+      $#jstrongend($cal(D)$, $Gamma$, tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$),
+        tcons($Tau$, $n$, $#ov($tau'$)$, $#ov($upsilon'$)$))$,
     ) $),),
   caption: [BC types: strong lifetime-ending rules],
 )

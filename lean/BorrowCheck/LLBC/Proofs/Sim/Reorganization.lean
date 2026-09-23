@@ -338,7 +338,7 @@ private theorem cml_from_ml_memory {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨τ, he, hc⟩ := hr
     cases he
     exact .cyclicMutLoan rfl hc rfl
-  apply Value.MemoryWf.of_shape_layout hD hshape hm hr hr'
+  apply Value.MemoryWf.of_shape_layout hD (by intro T tag cons αs ts vs he; cases he) hshape hm hr hr'
     (by simp [LLBC.Value.layout])
   · cases vis with
     | false => simpa only [Value.toBC] using hm.root.layout.bcWf
@@ -368,7 +368,7 @@ private theorem cml_drop_memory {D : BC.DeclCtx} {Δ : TyVarCtx}
     | false => simp [Value.toBC]
     | true => simp [Value.toBC, BC.Value.shape]
   refine ⟨hrel, ?_⟩
-  apply Value.MemoryWf.of_shape_layout hD hshape hm hr hrel rfl
+  apply Value.MemoryWf.of_shape_layout hD (by intro T tag cons αs ts vs he; cases he) hshape hm hr hrel rfl
   · cases vis with
     | false => simpa only [Value.toBC] using hm.root.layout.bcWf
     | true => simpa only [Value.toBC, BC.Value.WellFormed] using hm.root.layout.bcWf

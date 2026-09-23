@@ -29,7 +29,8 @@ def Value.cyclicSnapshot (bases : LoanId → BC.Value) (hidden : Bool) : Value �
   | .deadShrBorrow α τ v => .deadShrBorrow α τ (Value.cyclicSnapshotOpt bases hidden v)
   | .bot v τ => .bot (Value.cyclicSnapshotOpt bases hidden v) τ
   | .adt T n cons αs τs vs =>
-      .adt T n (cons || hidden) αs τs (Values.cyclicSnapshot bases hidden vs)
+      .adt T n (cons || hidden) (if !cons && hidden then none else αs) τs
+        (Values.cyclicSnapshot bases hidden vs)
   | .cyclicMutLoan vis ℓ α _ τs =>
       .cyclicMutLoan vis ℓ α (bases ℓ) (List.replicate τs.length (bases ℓ))
 termination_by v => sizeOf v
@@ -247,13 +248,13 @@ theorem Value.cyclicSnapshot_repr
         exact cs[i].cyclicSnapshot_repr hidden hD (Values.WellFormed.get hv.2.1 i hi)
           (hb.subread
             (Read.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
-      refine ⟨rfl, rfl, rfl, rfl, ?_, ?_⟩
+      refine ⟨rfl, rfl, rfl, ?_, ?_⟩
       · cases hidden with
-        | false => exact Or.inl (by simp)
+        | false => exact Or.inl ⟨by simp, by simp⟩
         | true =>
             cases cons with
-            | false => exact Or.inr ⟨rfl, rfl⟩
-            | true => exact Or.inl rfl
+            | false => exact Or.inr ⟨rfl, rfl, rfl⟩
+            | true => exact Or.inl ⟨rfl, rfl⟩
       · clear hv hb
         induction cs with
         | nil => simp only [Values.cyclicSnapshot, CyclicReprList]

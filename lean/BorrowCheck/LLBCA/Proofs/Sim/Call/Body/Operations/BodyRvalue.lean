@@ -22,7 +22,7 @@ theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
   cases h with
   | op he hop =>
       subst he
-      obtain ⟨hop', hτ, hout⟩ := evalOp_subst hD hm hlive hwf hvalid hmove hcopy hop hw
+      obtain ⟨hop', hτ, hout⟩ := evalOp_subst hD hm hlive hwf hmove hcopy hop hw
       refine ⟨?_, hτ, hout⟩
       simp only [BC.Rvalue.subst]
       exact .op rfl hop'
@@ -88,21 +88,21 @@ theorem evalRv_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       · simpa only [BC.Value.WellFormed] using hwc
   | boolNeg he hop hτ =>
       subst he; subst hτ
-      obtain ⟨hop', hτ, hout⟩ := evalOp_subst hD hm hlive hwf hvalid hmove hcopy hop hw
+      obtain ⟨hop', hτ, hout⟩ := evalOp_subst hD hm hlive hwf hmove hcopy hop hw
       refine ⟨?_, hτ, hout⟩
       simp only [BC.Rvalue.subst, BC.Value.subst]
       exact .boolNeg rfl (by simpa only [BC.Value.subst] using hop') rfl
   | u32Add he hop₀ hop₁ hτ =>
       subst he; subst hτ
-      obtain ⟨hop₀', hτ₀, hw₀⟩ := evalOp_subst hD hm hlive hwf hvalid hmove hcopy hop₀ hw
-      obtain ⟨hop₁', hτ₁, hw₁⟩ := evalOp_subst hD hm hlive hwf hvalid hmove hcopy hop₁ hw₀
+      obtain ⟨hop₀', hτ₀, hw₀⟩ := evalOp_subst hD hm hlive hwf hmove hcopy hop₀ hw
+      obtain ⟨hop₁', hτ₁, hw₁⟩ := evalOp_subst hD hm hlive hwf hmove hcopy hop₁ hw₀
       refine ⟨?_, hτ₁, hw₁⟩
       simp only [BC.Rvalue.subst, BC.Value.subst]
       exact .u32Add rfl (by simpa only [BC.Value.subst] using hop₀')
         (by simpa only [BC.Value.subst] using hop₁') rfl
   | new he hop hτ =>
       subst he; subst hτ
-      obtain ⟨hop', hτ, hout⟩ := evalOp_subst hD hm hlive hwf hvalid hmove hcopy hop hw
+      obtain ⟨hop', hτ, hout⟩ := evalOp_subst hD hm hlive hwf hmove hcopy hop hw
       refine ⟨?_, ?_, hout⟩
       · simp only [BC.Rvalue.subst, BC.Value.subst]
         exact .new rfl hop' rfl

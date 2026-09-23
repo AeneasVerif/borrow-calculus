@@ -340,11 +340,15 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
           have he := ih _ (by simp_all; omega) v h rfl
           exact congrArg Value.box he
       | adt T n cons αs τs vs =>
+          have hfields : Values.AllValidLifetimes Γ vs := by
+            cases αs with
+            | none => exact h
+            | some => exact h.2.2
           apply congrArg (Value.adt T n cons αs τs)
           apply batch_values_eq
           intro i hi
           have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
-          exact ih _ (by simp_all; omega) vs[i] (Values.AllValidLifetimes.get h.2.2 i hi) rfl
+          exact ih _ (by simp_all; omega) vs[i] (Values.AllValidLifetimes.get hfields i hi) rfl
       | bot inner τ =>
           cases inner with
           | none => rfl

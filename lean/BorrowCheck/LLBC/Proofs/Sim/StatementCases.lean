@@ -97,7 +97,7 @@ theorem switchFallback_case {op : BC.Operand} {lv : Literal} {Ω' : Env}
   exact hn br' hm'
 
 theorem match_case {p : BC.Place} {T : String} {c l : Nat} {cons : Bool}
-    {αs : List (Option BC.Lifetime)} {τs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option BC.Lifetime))} {τs : List BC.Value} {vs : List Value}
     {π : Path} {Ω' : Env} {b : BC.Block} {branches : List (Nat × BC.Block)}
     (he : s = .match p branches)
     (hp : Place Γ Ω p .immut (.adt T c cons αs τs vs) π)

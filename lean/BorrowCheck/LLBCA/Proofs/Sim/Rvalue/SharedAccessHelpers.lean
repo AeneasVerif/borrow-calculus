@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.BorrowDep
 public import BorrowCheck.LLBCA.Proofs.Typing.SharedSubtypeTrans
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
 public import BorrowCheck.LLBCA.Proofs.Lifetime
+public import BorrowCheck.Tactics.Termination
 
 @[expose] public section
 
@@ -141,6 +142,94 @@ theorem PlaceEval.then {Ω : Env}
   | fieldAdt hv hlookup hP _ ih =>
       exact .fieldAdt hv hlookup (by rw [hP]; rfl) (ih hnext)
 
+/-- Proof-only classification of types whose accessible root is blocked.
+    Dead loan wrappers propagate the classification to their payload. -/
+private def sharedAccessBlocked (Γ : LftCtx) : BC.Value → Prop
+  | .mutLoan α τ => BC.LftDead Γ α → sharedAccessBlocked Γ τ
+  | .shrLoan _ τ => sharedAccessBlocked Γ τ
+  | .bot _ => True
+  | .mutBorrow α _ _ => BC.LftDead Γ α
+  | .shrBorrow α _ => BC.LftDead Γ α
+  | _ => False
+
+private theorem sharedAccessBlocked_transport {Δ : BC.TyVarCtx} {Γ : LftCtx}
+    {τ σ : BC.Value} (h : BC.SharedSubtype D Δ Γ τ σ)
+    (hb : sharedAccessBlocked Γ τ) : sharedAccessBlocked Γ σ := by
+  revert hb
+  induction h using BC.SharedSubtype.rec (motive_2 := fun _ _ _ _ _ => True) with
+  | refl he => subst he; exact id
+  | transRule h₀₁ h₁₂ ih₀₁ ih₁₂ => exact fun hb => ih₁₂ (ih₀₁ hb)
+  | mutBorrow hv hw hle hc hs ih =>
+      subst hv; subst hw
+      exact fun hb => BC.LftDead.leDead hb hle
+  | shrBorrow hv hw hle hs ih =>
+      subst hv; subst hw
+      exact fun hb => BC.LftDead.leDead hb hle
+  | mutLoan hv hw hle hs ih =>
+      subst hv; subst hw
+      exact fun hb hd => ih (hb (BC.LftDead.leDead hd hle))
+  | shrLoan hv hw hs ih =>
+      subst hv; subst hw
+      exact ih
+  | mutLoanDeadLeft hv hw hd hs ih =>
+      subst hv; subst hw
+      exact fun hb => ih (hb hd)
+  | shrLoanLeft hv hw hs ih =>
+      subst hv; subst hw
+      exact ih
+  | mutLoanRight hv hw hs ih =>
+      subst hv; subst hw
+      intro hb hd
+      rw [BC.LftCtx.kill_eq_of_dead hd] at ih
+      exact ih hb
+  | shrLoanRight hv hw hs ih =>
+      subst hv; subst hw
+      exact ih
+  | bot hv hw hc =>
+      subst hw
+      exact fun _ => trivial
+  | mutBorrowDeadRight hw hd hc =>
+      subst hw
+      exact fun _ => hd
+  | shrBorrowDeadRight hw hd hc =>
+      subst hw
+      exact fun _ => hd
+  | box hv | tuple hv | adt hv | cons hv | consAdt hv | adtStruct hv =>
+      subst hv
+      simp only [sharedAccessBlocked, false_implies]
+  | covariant hs ih => trivial
+  | contravariant hs ih => trivial
+  | invariant hs hs' ih ih' => trivial
+
+/-- A live mutable-loan source cannot acquire a live copyable shared view,
+    including through primitive shared-subtyping composition. -/
+theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCtx}
+    {Γ : LftCtx} {α : Option Lifetime} {τ σ σ' : BC.Value}
+    (hnotDead : ¬ BC.LftDead Γ α)
+    (hsub : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α τ) σ)
+    (hal : BC.Value.AllValidLifetimes Γ σ)
+    (hcp : BC.Copy Δ.toBC σ σ') : False := by
+  have hb := sharedAccessBlocked_transport hsub
+    (show sharedAccessBlocked Γ (.mutLoan α τ) from fun hd => (hnotDead hd).elim)
+  clear hsub hnotDead
+  revert hb hal
+  induction hcp with
+  | lit hs ht =>
+      subst hs
+      exact fun _ hb => hb
+  | var hs ht hc =>
+      subst hs
+      exact fun _ hb => hb
+  | tuple hs ht hl hfields ih =>
+      subst hs
+      exact fun _ hb => hb
+  | shrBorrow hs ht =>
+      subst hs
+      exact fun hal hb => hb.not_live hal.1
+  | shrLoan hs hc ih =>
+      subst hs
+      exact fun hal hb => ih hal.2 hb
+
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
@@ -156,193 +245,29 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
       Pi = .loan :: Pi_inner ∧
       BC.Access Γ σ_inner P k τ Pi_inner ∧
       BC.SharedSubtype D Δ.toBC Γ (.mutLoan β τ_view) σ_inner := by
+  have hb := sharedAccessBlocked_transport hshared
+    (show sharedAccessBlocked Γ (.mutLoan β τ_view) from fun hd => (hnotDead hd).elim)
   cases hacc with
-  | base hP hτ hPi =>
-      exact Or.inl ⟨hP, hτ, hPi⟩
-  | derefBox hv hP hPi hinner =>
-      cases hshared with
-      | mutLoanDeadLeft hsource htarget hdead hsub =>
-          injection hsource with hβ hτ
-          subst_vars
-          exact (hnotDead hdead).elim
-      | refl heq => simp_all
-      | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
-      | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
-      | mutLoan hsource htarget hge hsub => simp_all
-      | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
-      | box hsource htarget hsub => simp only [reduceCtorEq] at *
-      | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
-      | bot hsource htarget hcompat => simp_all
-      | mutBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
-      | mutLoanRight hsource htarget hsub => simp_all
-      | shrLoanRight hsource htarget hsub => simp_all
-      | adt => simp only [reduceCtorEq] at *
-      | cons => simp only [reduceCtorEq] at *
-      | consAdt => simp only [reduceCtorEq] at *
-      | adtStruct => simp only [reduceCtorEq] at *
-  | derefMutBorrow hv hP hPi hallow hinner =>
-      cases hshared with
-      | mutLoanDeadLeft hsource htarget hdead hsub =>
-          injection hsource with hβ hτ
-          subst_vars
-          exact (hnotDead hdead).elim
-      | mutBorrowDeadRight htarget hdead hcompat =>
-          injection (htarget.symm.trans hv) with hα hτp hτc
-          subst_vars
-          exact (hdead.not_live hall.1).elim
-      | refl heq => simp_all
-      | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
-      | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
-      | mutLoan hsource htarget hge hsub => simp_all
-      | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
-      | box hsource htarget hsub => simp only [reduceCtorEq] at *
-      | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
-      | bot hsource htarget hcompat => simp_all
-      | shrBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
-      | mutLoanRight hsource htarget hsub => simp_all
-      | shrLoanRight hsource htarget hsub => simp_all
-      | adt => simp only [reduceCtorEq] at *
-      | cons => simp only [reduceCtorEq] at *
-      | consAdt => simp only [reduceCtorEq] at *
-      | adtStruct => simp only [reduceCtorEq] at *
-  | derefSharedBorrow hv hP hPi hallow hinner =>
-      cases hshared with
-      | mutLoanDeadLeft hsource htarget hdead hsub =>
-          injection hsource with hβ hτ
-          subst_vars
-          exact (hnotDead hdead).elim
-      | shrBorrowDeadRight htarget hdead hcompat =>
-          injection (htarget.symm.trans hv) with hα hτ
-          subst_vars
-          exact (hdead.not_live hall.1).elim
-      | refl heq => simp_all
-      | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
-      | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
-      | mutLoan hsource htarget hge hsub => simp_all
-      | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
-      | box hsource htarget hsub => simp only [reduceCtorEq] at *
-      | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
-      | bot hsource htarget hcompat => simp_all
-      | mutBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
-      | mutLoanRight hsource htarget hsub => simp_all
-      | shrLoanRight hsource htarget hsub => simp_all
-      | adt => simp only [reduceCtorEq] at *
-      | cons => simp only [reduceCtorEq] at *
-      | consAdt => simp only [reduceCtorEq] at *
-      | adtStruct => simp only [reduceCtorEq] at *
-  | enterSharedLoan hv hk hP hPi hinner =>
-      cases hshared with
-      | shrLoanRight hsource htarget hsub =>
-          have hPi' := hPi
-          injection (htarget.symm.trans hv) with hδ hτ
-          subst_vars
-          exact Or.inr ⟨_, _, _, Or.inl rfl,
-            hPi', hinner, hsub⟩
-      | mutLoanDeadLeft hsource htarget hdead hsub =>
-          injection hsource with hβ hτ
-          subst_vars
-          exact (hnotDead hdead).elim
-      | refl heq => simp_all
-      | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
-      | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
-      | mutLoan hsource htarget hge hsub => simp_all
-      | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
-      | box hsource htarget hsub => simp only [reduceCtorEq] at *
-      | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
-      | bot hsource htarget hcompat => simp_all
-      | mutBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
-      | mutLoanRight hsource htarget hsub => simp_all
-      | adt => simp only [reduceCtorEq] at *
-      | cons => simp only [reduceCtorEq] at *
-      | consAdt => simp only [reduceCtorEq] at *
-      | adtStruct => simp only [reduceCtorEq] at *
-  | enterMutableLoan hv hdead hP hPi hinner =>
-      cases hshared with
-      | refl heq =>
-          injection (heq.trans hv) with hβ hτ
-          subst_vars
-          exact (hnotDead hdead).elim
-      | mutLoan hsource htarget hle hsub =>
-          injection hsource with hβ hτ
-          injection (htarget.symm.trans hv) with hδ hinner
-          subst_vars
-          exact (hnotDead (.leDead hdead hle)).elim
-      | mutLoanDeadLeft hsource htarget hdead' hsub =>
-          injection hsource with hβ hτ
-          subst_vars
-          exact (hnotDead hdead').elim
-      | mutLoanRight hsource htarget hsub =>
-          injection (htarget.symm.trans hv) with hδ hinner
-          subst_vars
-          exact Or.inr ⟨_, _, _, Or.inr rfl, rfl,
-            hinner, hsub.mono (BC.Ctx.Le.kill_dead hdead)⟩
-      | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
-      | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
-      | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
-      | box hsource htarget hsub => simp only [reduceCtorEq] at *
-      | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
-      | bot hsource htarget hcompat => simp_all
-      | mutBorrowDeadRight htarget hdead' hcompat => simp_all
-      | shrBorrowDeadRight htarget hdead' hcompat => simp_all
-      | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
-      | shrLoanRight hsource htarget hsub => simp_all
-      | adt => simp only [reduceCtorEq] at *
-      | cons => simp only [reduceCtorEq] at *
-      | consAdt => simp only [reduceCtorEq] at *
-      | adtStruct => simp only [reduceCtorEq] at *
-  | fieldTuple hv hlookup hP hPi hinner =>
-      cases hshared with
-      | mutLoanDeadLeft hsource htarget hdead hsub =>
-          injection hsource with hβ hτ
-          subst_vars
-          exact (hnotDead hdead).elim
-      | refl heq => simp_all
-      | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
-      | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
-      | mutLoan hsource htarget hge hsub => simp_all
-      | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
-      | box hsource htarget hsub => simp only [reduceCtorEq] at *
-      | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
-      | bot hsource htarget hcompat => simp_all
-      | mutBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
-      | mutLoanRight hsource htarget hsub => simp_all
-      | shrLoanRight hsource htarget hsub => simp_all
-      | adt => simp only [reduceCtorEq] at *
-      | cons => simp only [reduceCtorEq] at *
-      | consAdt => simp only [reduceCtorEq] at *
-      | adtStruct => simp only [reduceCtorEq] at *
-
-  | fieldCons hv hlookup hP hPi hinner =>
-      cases hshared with
-      | mutLoanDeadLeft hsource htarget hdead hsub =>
-          injection hsource with hβ hτ
-          subst_vars
-          exact (hnotDead hdead).elim
-      | refl heq => simp_all
-      | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
-      | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
-      | mutLoan hsource htarget hge hsub => simp_all
-      | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
-      | box hsource htarget hsub => simp only [reduceCtorEq] at *
-      | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
-      | bot hsource htarget hcompat => simp_all
-      | mutBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrBorrowDeadRight htarget hdead hcompat => simp_all
-      | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
-      | mutLoanRight hsource htarget hsub => simp_all
-      | shrLoanRight hsource htarget hsub => simp_all
-      | adt => simp only [reduceCtorEq] at *
-      | cons => simp only [reduceCtorEq] at *
-      | consAdt => simp only [reduceCtorEq] at *
-      | adtStruct => simp only [reduceCtorEq] at *
+  | base hp ht hi => exact Or.inl ⟨hp, ht, hi⟩
+  | derefBox hv hp hi hs | fieldTuple hv hg hp hi hs | fieldCons hv hg hp hi hs =>
+      subst hv
+      simp only [sharedAccessBlocked] at hb
+  | derefMutBorrow hv hp hi ha hs =>
+      subst hv
+      exact (hb.not_live hall.1).elim
+  | derefSharedBorrow hv hp hi ha hs =>
+      subst hv
+      exact (hb.not_live hall.1).elim
+  | enterMutableLoan hv hd hp hi hs =>
+      subst hv
+      subst hp
+      exact Or.inr ⟨_, _, _, Or.inr rfl, hi, hs,
+        .transRule hshared (.mutLoanDeadLeft rfl rfl hd (.refl rfl))⟩
+  | enterSharedLoan hv hk hp hi hs =>
+      subst hv
+      subst hp
+      exact Or.inr ⟨_, _, _, Or.inl rfl, hi, hs,
+        .transRule hshared (.shrLoanLeft rfl rfl (.refl rfl))⟩
 
 theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base {Δ : TyVarCtx}
     {Γ : LftCtx} {β : Option Lifetime} {τ_view σ τ : BC.Value}
@@ -368,6 +293,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan_base {Δ : TyVa
       hnotDead hallInner haccInner
 termination_by sizeOf σ
 decreasing_by
+  remove_invImage_assumptions
   rcases hσ with hσ | hσ
   · rw [hσ]
     simp
@@ -416,24 +342,9 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_liveShrBorrow {Δ 
     (hβlive : BC.LftLive Γ β)
     (h : BC.SharedSubtype D Δ.toBC Γ (.mutLoan α τ) (.shrBorrow β σ)) :
     False := by
-  cases h with
-  | mutLoanDeadLeft hsource htarget hdead hinner =>
-      injection hsource
-      subst_vars
-      exact hnotDead hdead
-  | shrBorrowDeadRight htarget hdead hcompat =>
-      injection htarget
-      subst_vars
-      exact (hdead.not_live hβlive).elim
-  | refl | mutBorrow | shrBorrow | mutLoan | shrLoan | box | tuple | bot |
-      mutBorrowDeadRight | shrLoanLeft | mutLoanRight |
-      shrLoanRight =>
-      simp only [reduceCtorEq] at *
-  | adt => simp only [reduceCtorEq] at *
-  | cons =>
-      simp only [reduceCtorEq] at *
-  | consAdt => simp only [reduceCtorEq] at *
-  | adtStruct => simp only [reduceCtorEq] at *
+  have hb := sharedAccessBlocked_transport h
+    (show sharedAccessBlocked Γ (.mutLoan α τ) from fun hd => (hnotDead hd).elim)
+  exact hb.not_live hβlive
 
 theorem Env.WellFormedAndLive.sharedSubtype_refl {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
     {ρ : Path} {v : Value} {τ : BC.Value}
@@ -504,40 +415,25 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
     (∃ α τ_p τ_c, σ = .mutBorrow α τ_p τ_c ∧ BC.LftDead Γ α) ∨
     (∃ α τ', σ = .shrBorrow α τ' ∧ BC.LftDead Γ α) ∨
     (BC.LftDead Γ β ∧ BC.SharedSubtype D Δ.toBC Γ τ_view σ) := by
-  cases h with
-  | refl heq =>
-      subst heq
-      exact Or.inl ⟨_, _, rfl, Or.inl (.refl rfl)⟩
-  | mutLoan hsource htarget hle hsub =>
-      injection hsource with hβ hτ
-      subst_vars
-      exact Or.inl ⟨_, _, rfl, Or.inl hsub⟩
-  | mutLoanRight hsource htarget hsub =>
-      subst hsource
-      exact Or.inl ⟨_, _, htarget, Or.inr hsub⟩
-  | shrLoanRight hsource htarget hsub =>
-      subst hsource
-      exact Or.inr (Or.inl ⟨_, _, htarget, hsub⟩)
-  | bot hsource htarget hcompat =>
-      exact Or.inr (Or.inr (Or.inl ⟨_, htarget⟩))
-  | mutBorrowDeadRight htarget hdead hcompat =>
-      exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, _, htarget, hdead⟩)))
-  | shrBorrowDeadRight htarget hdead hcompat =>
-      exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, htarget, hdead⟩))))
-  | mutLoanDeadLeft hsource htarget hdead hsub =>
-      injection hsource with hβ hτ
-      subst_vars
-      exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨hdead, hsub⟩))))
-  | mutBorrow hsource htarget hge hcompat hsub => simp only [reduceCtorEq] at *
-  | shrBorrow hsource htarget hge hsub => simp only [reduceCtorEq] at *
-  | shrLoan hsource htarget hsub => simp only [reduceCtorEq] at *
-  | box hsource htarget hsub => simp only [reduceCtorEq] at *
-  | tuple hsource htarget hlen hcomponents => simp only [reduceCtorEq] at *
-  | shrLoanLeft hsource htarget hsub => simp only [reduceCtorEq] at *
-  | adt => simp only [reduceCtorEq] at *
-  | cons => simp only [reduceCtorEq] at *
-  | consAdt => simp only [reduceCtorEq] at *
-  | adtStruct => simp only [reduceCtorEq] at *
+  by_cases hd : BC.LftDead Γ β
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+      ⟨hd, .transRule (.mutLoanRight rfl rfl (.refl rfl)) h⟩))))
+  · have hb := sharedAccessBlocked_transport h
+      (show sharedAccessBlocked Γ (.mutLoan β τ_view) from fun hdead => (hd hdead).elim)
+    cases σ with
+    | mutLoan α τ =>
+        exact Or.inl ⟨α, τ, rfl, Or.inr
+          (.transRule (h.mono (BC.Ctx.Le.kill_self Γ α))
+            (.mutLoanDeadLeft rfl rfl (BC.LftDead.killed Γ α) (.refl rfl)))⟩
+    | shrLoan α τ =>
+        exact Or.inr (Or.inl ⟨α, τ, rfl,
+          .transRule h (.shrLoanLeft rfl rfl (.refl rfl))⟩)
+    | bot τ => exact Or.inr (Or.inr (Or.inl ⟨τ, rfl⟩))
+    | mutBorrow α tp tc =>
+        exact Or.inr (Or.inr (Or.inr (Or.inl ⟨α, tp, tc, rfl, hb⟩)))
+    | shrBorrow α τ =>
+        exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨α, τ, rfl, hb⟩))))
+    | lit | var | tuple | box | adt | cons => simp only [sharedAccessBlocked] at hb
 
 /-- A depth-indexed copy of `BC.Access`.
 
@@ -602,9 +498,9 @@ inductive AccessFuel (Γ : LftCtx) :
       AccessFuel Γ n τ P k τ' Pi →
       AccessFuel Γ (n + 1) v ps k τ' ps'
   | fieldCons : ∀ {n : Nat} {v τ' υ_f : BC.Value} {T : String} {m : Nat}
-      {αs : List (Option Lifetime)} {τs υs : List BC.Value} {f : Nat}
+      {τs υs : List BC.Value} {f : Nat}
       {ps P : BC.Projs} {ps' Pi : BC.PathElems} {k : BC.Capa},
-      v = .cons T m αs τs υs →
+      v = .cons T m τs υs →
       υs[f]? = some υ_f →
       ps = BC.Proj.field f :: P →
       ps' = BC.PathElem.field f :: Pi →

@@ -370,7 +370,7 @@ theorem Value.ClosedCycles.tuple {vs : List Value}
   | _ => simp only [reduceCtorEq] at *
 
 theorem Value.ClosedCycles.adt {T : String} {n : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : ∀ i (hi : i < vs.length), Value.ClosedCycles vs[i]) :
     Value.ClosedCycles (.adt T n cons αs τs vs) := by
   intro Q vis ℓ α τ_f τ_s hread
@@ -586,7 +586,21 @@ private theorem Value.ClosedCycles.write {w nv out : Value} {Pi : PathElems}
     simpa [List.append_assoc] using this
   · cases S with
     | nil => exact absurd rfl hS
-    | cons e S' => cases hwriteMid <;> simp_all
+    | cons e S' =>
+        cases hwriteMid with
+        | base => simp_all
+        | var => simp_all
+        | derefBox => simp_all
+        | derefMutBorrow => simp_all
+        | deadMutBorrow => simp_all
+        | deadShrBorrow => simp_all
+        | cyclicMutBorrow => simp_all
+        | virtualMutLoan => simp_all
+        | fakeMutLoan => simp_all
+        | bot => simp_all
+        | shrLoan => simp_all
+        | fieldTuple => simp_all
+        | fieldAdt => simp_all
 
 /-- A value read from a WF-CYCLE environment at a `cycle`-free path satisfies
     value-level WF-CYCLE. -/
@@ -717,7 +731,7 @@ theorem Subtype.closedCycles {Δ : TyVarCtx}
         (.base rfl rfl)) (by simp)) hr
   case adt =>
     intro Α Λ source target T n cns cns' βs βs' τs_b τs_c vs vs'
-      hsource htarget hargs hlen hcomponents hfields ih hcc
+      hsource htarget hshape hshape' hlenτ hcompτ hargs hlen hcomponents hfields ih hcc
     subst source
     subst target
     refine Value.ClosedCycles.adt (fun i hi => ?_)

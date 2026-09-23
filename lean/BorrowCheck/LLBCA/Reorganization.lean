@@ -186,13 +186,22 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       v' = .box v'₀ →
       EndLifetimes D Γ v₀ v'₀ →
       EndLifetimes D Γ v v'
-  | adt : ∀ {v v' : Value} {T : String} {n : Nat} {cons : Bool}
+  | adt : ∀ {v v' : Value} {T : String} {n : Nat}
       {αs : List (Option Lifetime)} {τs ρs : List BC.Value}
       {υs υs' : List Value},
-      v = .adt T n cons αs τs υs →
-      v' = .adt T n cons (BC.endLftArgs Γ αs) ρs υs' →
+      v = .adt T n false (some αs) τs υs →
+      v' = .adt T n false (some (BC.endLftArgs Γ αs)) ρs υs' →
       (hlenτ : τs.length = ρs.length) →
       (∀ j (hj : j < τs.length), BC.Value.EndLifetimes D Γ τs[j] ρs[j]) →
+      (hlenυ : υs.length = υs'.length) →
+      (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
+      EndLifetimes D Γ v v'
+  | cons : ∀ {v v' : Value} {T : String} {n : Nat}
+      {τs ρs : List BC.Value} {υs υs' : List Value},
+      v = .adt T n true none τs υs →
+      v' = .adt T n true none ρs υs' →
+      (hlenτ : τs.length = ρs.length) →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] ρs[j]) →
       (hlenυ : υs.length = υs'.length) →
       (∀ k (hk : k < υs.length), EndLifetimes D Γ υs[k] υs'[k]) →
       EndLifetimes D Γ v v'
@@ -280,8 +289,8 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
       .deadShrBorrow (α.map σ) (τ.substLifetimes σ)
         (some (v.substLifetimes σ))
   | .box v => .box (v.substLifetimes σ)
-  | .adt T n cons αs τs vs =>
-      .adt T n cons (αs.map (fun α => α.map σ))
+  | .adt T n cons αs? τs vs =>
+      .adt T n cons (αs?.map (fun αs => αs.map (fun α => α.map σ)))
         (τs.map (BC.Value.substLifetimes σ))
         (vs.map (Value.substLifetimes σ))
   | .bot none τ =>
@@ -378,11 +387,11 @@ def Value.Endable
   | .box v => v.Endable D Δ Γ
   -- Folded ADT fields are omitted from BC and are not traversed. Their folded
   -- BC type remains endable for its declared field types.
-  | .adt T _ cons αs τs vs =>
+  | .adt T _ cons αs? τs vs =>
       if cons then
         ∀ v ∈ vs, v.Endable D Δ Γ
       else
-        (BC.Value.adt T αs τs).Endable D Δ.toBC Γ
+        ∃ αs, αs? = some αs ∧ (BC.Value.adt T αs τs).Endable D Δ.toBC Γ
   | .bot none _ => True
   | .bot (some _) _ => True
 
@@ -636,6 +645,7 @@ attribute [docRule "DeadSharedBorrow-None"] Value.EndLifetimes.deadShrBorrowNone
 attribute [docRule "DeadSharedBorrow-Some"] Value.EndLifetimes.deadShrBorrowSome
 attribute [docRule "Box"] Value.EndLifetimes.box
 attribute [docRule "Adt"] Value.EndLifetimes.adt
+attribute [docRule "Cons"] Value.EndLifetimes.cons
 attribute [docRule "Bottom-None"] Value.EndLifetimes.botNone
 attribute [docRule "Bottom-Some"] Value.EndLifetimes.botSome
 

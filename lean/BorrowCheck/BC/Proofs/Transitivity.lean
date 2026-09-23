@@ -353,27 +353,26 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           simp only [TypeDecl.fieldTypes, List.getElem_map]
       | _ => simp only [reduceCtorEq] at *
   case cons =>
-      intro _ _ _ _ _ _ _ _ _ _ _ _ ha hb' hhdr hlenυ _ _ ihfields hwa _ _ _ hΓ hΑ hb
+      intro _ _ _ _ _ _ _ _ _ _ ha hb' hlenArgs hcompat hlenυ _ ihfields hwa _ _ _ hΓ hΑ hb
       subst ha; subst hb'
-      obtain ⟨hwadt, _, hwυ⟩ := Value.WellFormed.cons_iff.mp hwa
-      obtain ⟨T_d, hd, hlenα, hlenτ⟩ := (Value.WellFormed.adt_iff.mp hwadt).1
+      obtain ⟨_, ⟨T_d, hd, hlenτ, -⟩, hwυ⟩ := Value.WellFormed.cons_iff.mp hwa
       cases hb with
-      | cons hb2 hdb _ _ hn hlenυ' hfg =>
-          injection hb2 with hT hn2 _ _ hυ
+      | cons hb2 hdb _ hn hlenυ' hfg =>
+          injection hb2 with hT hn2 _ hυ
           subst hT; subst hn2; subst hυ
           rw [hdb.unique hd] at hn hlenυ'
-          exact .cons rfl hd hlenα hlenτ hn (by omega) (fun k hk =>
+          exact .cons rfl hd hlenτ hn (by omega) (fun k hk =>
             ihfields k hk (hwυ _ (List.getElem_mem hk)) hΓ hΑ (hfg k (by omega)))
       | _ => simp only [reduceCtorEq] at *
   case consAdt =>
-      intro _ _ _ _ T T_d n αs αs' τs τs' υs _ ha hb' hd hhdr hn hτf hlenυ _ _
+      intro _ _ _ _ T T_d n αs' τs τs' υs _ ha hb' hd hlenα hlenArgs hcompat hn hτf hlenυ hfields
         ihfields hwa Γ' Α' ins hΓ hΑ hb
       subst ha; subst hb'; subst hτf
-      obtain ⟨hwadt, ⟨T_dc, hdc, _, hlenf, _⟩, hwυ⟩ := Value.WellFormed.cons_iff.mp hwa
-      rw [hdc.unique hd] at hlenf
-      obtain ⟨T_dw, hdw, hlenα, hlenτ⟩ := (Value.WellFormed.adt_iff.mp hwadt).1
-      rw [hdw.unique hd] at hlenα hlenτ
-      have hwb := ((hhdr.wellFormed_iff hD).mp hwadt)
+      obtain ⟨_, ⟨T_dc, hdc, hlenτ, _, hlenf, _⟩, hwυ⟩ :=
+        Value.WellFormed.cons_iff.mp hwa
+      rw [hdc.unique hd] at hlenf hlenτ
+      have hwb := ((Subtype.consAdt rfl rfl hd hlenα hlenArgs hcompat hn rfl
+        hlenυ hfields).wellFormed_iff hD).mp hwa
       obtain ⟨⟨T_dw', hdw', _, hlenτ'⟩, hwτs'⟩ := Value.WellFormed.adt_iff.mp hwb
       rw [hdw'.unique hd] at hlenτ'
       /- The target's forgettability hands down to the *declared* field types
@@ -400,26 +399,26 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
             obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hτmem
             exact hfg k hk
         | _ => simp only [reduceCtorEq] at *
-      refine .cons rfl hd hlenα hlenτ hn
+      refine .cons rfl hd hlenτ hn
         (by simp only [TypeDecl.fieldTypes, List.length_map] at hlenf; omega) ?_
       intro k hk
       exact ihfields k hk (hwυ _ (List.getElem_mem hk)) hΓ hΑ
         (hff _ (List.getElem_mem (by omega)))
   case adtStruct =>
-      intro _ _ _ _ T T_d αs αs' τs τs' υs τf he₀ he₁ hd hone _ hτf hlenυ _ _
+      intro _ _ _ _ T T_d αs τs τs' υs τf he₀ he₁ hd hlenSource hone hlenArgs hcompat hτf hlenυ _
         ihfields hwa Γ' _ ins hΓ hΑ hb
       subst he₀; subst he₁; subst hτf
       obtain ⟨T_dw, hdw, hlenα, hlenτ⟩ := (Value.WellFormed.adt_iff.mp hwa).1
       rw [hdw.unique hd] at hlenα hlenτ
-      /- The target `Cons(T, 0, ᾱ', τ̄', ῡ)` can only be forgettable through
+      /- The target `Cons(T, 0, τ̄', ῡ)` can only be forgettable through
          `Forgettable-Cons`, giving forgettability of every field slot `ῡ_k`.
          `Subtype-Adt-Struct` unfolds the source at its *own* arguments, so the
          `hfields` induction hypothesis transports that backwards onto
          `(𝒟[T].fieldTypes 0 ᾱ τ̄)[k]`, and `Forgettable-Struct` reassembles
          `T⟨ᾱ⟩⟨τ̄⟩` from those same field types — no header transport needed. -/
       cases hb with
-      | cons hb2 _ _ _ _ _ hfg =>
-          injection hb2 with hT hn2 _ _ hυ
+      | cons hb2 _ _ _ _ hfg =>
+          injection hb2 with hT hn2 _ hυ
           subst hT; subst hn2; subst hυ
           refine .struct rfl hd hlenα hlenτ hone rfl ?_
           intro k hk

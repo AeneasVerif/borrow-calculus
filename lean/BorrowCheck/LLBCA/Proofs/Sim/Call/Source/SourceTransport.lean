@@ -92,7 +92,7 @@ theorem callee_sourceTransport
     intro Ξ Ω Ω' op τ hs hwΩ he
     exact evalOp_subst hD (hm Ξ hs)
       (fun α ha => (liftContext_live _ _ _ _).mpr (Or.inr ⟨α, ha, rfl⟩))
-      hwv (hlv Ξ) (fun υ hu => callee_moveable_subst hσty hmove hu)
+      hwv (fun υ hu => callee_moveable_subst hσty hmove hu)
       (fun υ υ' hc => callee_copy_subst hc) he hwΩ
   have hrv : ∀ (Ξ : BC.LftCtx) (Ω Ω' : BC.Env) (rv : BC.Rvalue) (τ : BC.Value),
       (∀ α ∈ f_d.lifetimes, α ∈ Ξ.frozen) →

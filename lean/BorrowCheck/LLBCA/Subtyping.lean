@@ -203,13 +203,15 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
       {τ : BC.Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
       {cons : Bool}
-      {αs : List (Option Lifetime)} {τs : List BC.Value}
+      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
       {αs' : List (Option Lifetime)} {τs' τf : List BC.Value}
       {vs : List Value},
-      v = .adt T n cons αs τs vs →
+      v = .adt T n cons αs? τs vs →
       τ = .adt T αs' τs' →
       D.HasTypeDecl T T_d →
-      BC.Compat D (.adt T αs τs) (.adt T αs' τs') →
+      αs'.length = T_d.lifetimes.length →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       (hn : n < T_d.constructors.length) →
       T_d.fieldTypes n αs' τs' = τf →
       (hlen : vs.length = τf.length) →
@@ -223,12 +225,12 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       an ordering premise does not. -/
   | cons : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v : Value}
       {τ : BC.Value} {T : String} {n : Nat} {cons : Bool}
-      {αs : List (Option Lifetime)} {τs : List BC.Value}
-      {αs' : List (Option Lifetime)} {τs' : List BC.Value}
+      {αs? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
       {vs : List Value} {μs : List BC.Value},
-      v = .adt T n cons αs τs vs →
-      τ = .cons T n αs' τs' μs →
-      BC.Compat D (.adt T αs τs) (.adt T αs' τs') →
+      v = .adt T n cons αs? τs vs →
+      τ = .cons T n τs' μs →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
       (hlen : vs.length = μs.length) →
       (∀ k (hk : k < vs.length), SharedSubtypeVT D Δ Γ vs[k] μs[k]) →
       SharedSubtypeVT D Δ Γ v τ
@@ -454,21 +456,21 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
           vs[i]
           vs'[i]) →
       Subtype D Δ Γ Α Λ v v'
-  /-- Subtype-Adt: the type arguments may be weakened by BC subtyping, the
-      field values are related pointwise (threading the loan set as for tuples),
-      and, when the target is folded, the resulting field values must still
-      have the declared field types. -/
+  /-- Subtype-Adt: layout arguments are compatible; folded-to-folded headers
+      additionally compare by BC subtyping. Fields evolve pointwise, and folded
+      targets retain the declared field types. -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {Λ : Finset LoanId}
       {v v' : Value} {T : String} {n : Nat} {cons cons' : Bool}
-      {αs αs' : List (Option Lifetime)} {τs τs' : List BC.Value}
+      {αs? αs'? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
       {vs vs' : List Value},
-      v = .adt T n cons αs τs vs →
-      v' = .adt T n cons' αs' τs' vs' →
-      -- the lifetime/type argument lengths are preserved by the BC subtyping
-      -- premise below, and that they match the arity declared for `T` is given
-      -- by the well-formedness of the value; only the field values need their
-      -- own premise (`hlen`)
-      BC.Subtype D Δ.toBC Γ Α (.adt T αs τs) (.adt T αs' τs') →
+      v = .adt T n cons αs? τs vs →
+      v' = .adt T n cons' αs'? τs' vs' →
+      (cons = true ↔ αs? = none) →
+      (cons' = true ↔ αs'? = none) →
+      (hlenτ : τs.length = τs'.length) →
+      (∀ j (hj : j < τs.length), BC.Compat D τs[j] τs'[j]) →
+      (∀ αs αs', αs? = some αs → αs'? = some αs' →
+        BC.Subtype D Δ.toBC Γ Α (.adt T αs τs) (.adt T αs' τs')) →
       (hlen : vs.length = vs'.length) →
       (∀ k (hk : k < vs.length),
         Subtype D Δ Γ Α
@@ -477,7 +479,8 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
           vs[k]
           vs'[k]) →
       (cons' = false →
-        ∃ T_d, D.HasTypeDecl T T_d ∧
+        ∃ T_d αs', αs'? = some αs' ∧ D.HasTypeDecl T T_d ∧
+        αs'.length = T_d.lifetimes.length ∧
         n < T_d.constructors.length ∧
         ∀ (τf : List BC.Value), T_d.fieldTypes n αs' τs' = τf →
           ∀ k (hk : k < vs'.length) (hk' : k < τf.length),
@@ -681,16 +684,16 @@ inductive Forgettable :
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
       {v : Value} {T : String} {T_d : BC.TypeDecl} {n : Nat}
       {cons : Bool}
-      {αs : List (Option Lifetime)} {τs : List BC.Value}
+      {αs? : Option (List (Option Lifetime))} {τs : List BC.Value}
       {vs : List Value},
-      v = .adt T n cons αs τs vs →
+      v = .adt T n cons αs? τs vs →
       D.HasTypeDecl T T_d →
       /- The type arguments carry the declared arity, the value names its
          constructor, and the fields have the declared layout -- the same facts
          `Value.WellFormed` records for an ADT value. Whichever of
          `BC.Forgettable-Adt` and `BC.Forgettable-Cons` the converted value
          meets, these are the premises it needs. -/
-      (hlenα : T_d.lifetimes.length = αs.length) →
+      (cons = true ↔ αs? = none) →
       (hlenτ : T_d.typeVars.length = τs.length) →
       (hn : n < T_d.constructors.length) →
       (hlenvs : vs.length = (T_d.ctor n).fields.length) →
@@ -700,7 +703,8 @@ inductive Forgettable :
       -- and its remaining premises are the ones above; otherwise it converts to
       -- the folded `BC.Value.adt` and must satisfy `BC.Forgettable-Adt` outright
       (cons = false →
-        BC.Forgettable D Δ.toBC Γ Α inside (.adt T αs τs)) →
+        ∃ αs, αs? = some αs ∧ T_d.lifetimes.length = αs.length ∧
+          BC.Forgettable D Δ.toBC Γ Α inside (.adt T αs τs)) →
       (∀ k (hk : k < vs.length), Forgettable D Δ Γ Α inside vs[k]) →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Bottom -/

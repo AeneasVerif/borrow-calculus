@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.RuntimePreparation
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.AccessPullback
 
 @[expose] public section
 
@@ -8,9 +9,42 @@ namespace BorrowCheck.BC
 
 /-- Heads whose constructor information is observable by immutable access. -/
 def Value.ObservationHead : Value → Prop
-  | .box _ | .tuple _ | .adt _ _ _ | .cons _ _ _ _ _
+  | .box _ | .tuple _ | .adt _ _ _ | .cons _ _ _ _
   | .mutBorrow (some _) _ _ | .shrBorrow (some _) _ => True
   | _ => False
+
+theorem SharedSubtype.observed_head
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
+    (ho : target.ObservationHead)
+    (hl : target.AllValidLifetimes Γ) (h : SharedSubtype D Δ Γ source target) :
+    LLBCA.sharedAdtHead Γ source = true ∨
+      ∃ kind α vs, accessFields kind Γ source = some (α, vs) := by
+  classical
+  let observed (v : Value) : Prop :=
+    LLBCA.sharedAdtHead Γ v = true ∨
+      ∃ kind α vs, accessFields kind Γ v = some (α, vs)
+  have ht : observed target := by
+    cases target with
+    | adt T αs τs | cons T n τs fields => exact Or.inl rfl
+    | box τ => exact Or.inr ⟨0, none, [τ], by simp only [accessFields, ↓reduceIte]⟩
+    | tuple τs => exact Or.inr ⟨1, none, τs, by simp only [accessFields, ↓reduceIte]⟩
+    | mutBorrow α p τ =>
+        cases α with
+        | none => cases ho
+        | some α =>
+            have hd : ¬ LftDead Γ (some α) := fun hd => hd.not_live hl.1
+            exact Or.inr ⟨2, some α, [τ], by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
+    | shrBorrow α τ =>
+        cases α with
+        | none => cases ho
+        | some α =>
+            have hd : ¬ LftDead Γ (some α) := fun hd => hd.not_live hl.1
+            exact Or.inr ⟨3, some α, [τ], by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
+    | lit | var | mutLoan | shrLoan | bot => cases ho
+  rcases ht with ht | ⟨kind, β, bs, ht⟩
+  · exact Or.inl (LLBCA.sharedAdtHead_back h ht)
+  · obtain ⟨α, as, ha, _, _⟩ := h.preserves_accessFields kind β bs ht
+    exact Or.inr ⟨kind, α, as, ha⟩
 
 /-- An actual image below a live observable head cannot be a dead borrow or
     bottom. A mutable loan can occur only with a dead lifetime. -/
@@ -23,64 +57,38 @@ theorem SharedSubtype.observation_source
     | .mutBorrow α _ _ | .shrBorrow α _ => ¬ LftDead Γ α
     | .bot _ => False
     | _ => True := by
-  cases h with
-  | refl heq =>
-      subst source
-      cases target with
-      | lit l | var x | tuple ts | box t | adt T αs ts | cons T n αs ts fields => trivial
-      | mutLoan α t | shrLoan α t | bot t => cases ho
-      | mutBorrow α p t =>
-          cases α with
-          | none => cases ho
-          | some α => intro hd; exact hd.not_live hl.1
-      | shrBorrow α t =>
-          cases α with
-          | none => cases ho
-          | some α => intro hd; exact hd.not_live hl.1
-  | @mutBorrow _ _ _ α β p p' σ τ hv ht hge hc hs =>
-      subst source
-      subst target
-      cases β with
-      | none => cases ho
-      | some β =>
-          intro hd
-          exact (LftDead.leDead hd hge).not_live hl.1
-  | @shrBorrow _ _ _ α β σ τ hv ht hge hs =>
-      subst source
-      subst target
-      cases β with
-      | none => cases ho
-      | some β =>
-          intro hd
-          exact (LftDead.leDead hd hge).not_live hl.1
-  | mutLoan hv ht hle hs | shrLoan hv ht hs
-  | mutLoanRight hv ht hs | shrLoanRight hv ht hs | bot hv ht hc =>
-      subst target
-      cases ho
-  | box hv ht hs | tuple hv ht hlen hs | shrLoanLeft hv ht hs
-  | adt hv ht hd hla ha hlt htargs | cons hv ht hh hlen hs
-  | consAdt hv ht hd hh hn hf hlen hs | adtStruct hv ht hd hn hh hf hlen hs =>
-      subst source
-      trivial
-  | mutLoanDeadLeft hv ht hd hs =>
-      subst source
-      subst ht
-      exact ⟨hd, hs⟩
-  | @mutBorrowDeadRight _ _ _ α p c ht hd hc =>
-      subst target
-      cases α with
-      | none => cases ho
-      | some α => exact (hd.not_live hl.1).elim
-  | @shrBorrowDeadRight _ _ _ α t ht hd hc =>
-      subst target
-      cases α with
-      | none => cases ho
-      | some α => exact (hd.not_live hl.1).elim
+  classical
+  have hv := h.observed_head ho hl
+  cases source with
+  | mutLoan α σ =>
+      have hd : LftDead Γ α := by
+        by_contra hn
+        rcases hv with hv | ⟨kind, β, bs, hv⟩
+        · simp only [LLBCA.sharedAdtHead, decide_eq_false hn, Bool.false_and,
+            Bool.false_eq_true] at hv
+        · simp only [accessFields, if_neg hn, reduceCtorEq] at hv
+      exact ⟨hd, .transRule (.mutLoanRight rfl rfl (.refl rfl)) h⟩
+  | mutBorrow α p τ =>
+      intro hd
+      rcases hv with hv | ⟨kind, β, bs, hv⟩
+      · cases hv
+      · simp only [accessFields, if_pos hd, ite_self, reduceCtorEq] at hv
+  | shrBorrow α τ =>
+      intro hd
+      rcases hv with hv | ⟨kind, β, bs, hv⟩
+      · cases hv
+      · simp only [accessFields, if_pos hd, ite_self, reduceCtorEq] at hv
+  | bot τ =>
+      rcases hv with hv | ⟨kind, β, bs, hv⟩
+      · cases hv
+      · cases hv
+  | lit | var | box | tuple | adt | cons | shrLoan => trivial
 
 /-- Recover structural image components at matching heads. Live target
     lifetimes exclude the dead-right rules for nonempty borrow views. -/
 theorem SharedSubtype.structural_components
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source target : Value}
+    (hD : D.WellFormed) (hw : source.WellFormed D Δ)
     (hl : target.AllValidLifetimes Γ)
     (h : SharedSubtype D Δ Γ source target) :
     match source, target with
@@ -92,76 +100,55 @@ theorem SharedSubtype.structural_components
     | .tuple vs, .tuple ws =>
         ∃ hlen : vs.length = ws.length,
           ∀ i (hi : i < vs.length), SharedSubtype D Δ Γ vs[i] ws[i]
-    | .cons T n αs τs vs, .cons U m βs σs ws =>
-        U = T ∧ m = n ∧ SharedSubtype D Δ Γ (.adt T αs τs) (.adt U βs σs) ∧
+    | .cons T n τs vs, .cons U m σs ws =>
+        U = T ∧ m = n ∧
+          ∃ hlenτ : τs.length = σs.length,
+          (∀ j (hj : j < τs.length), Compat D τs[j] σs[j]) ∧
           ∃ hlen : vs.length = ws.length,
             ∀ i (hi : i < vs.length), SharedSubtype D Δ Γ vs[i] ws[i]
     | _, _ => True := by
-  cases h with
-  | refl heq =>
-      subst source
-      cases target with
-      | lit l | var x | mutLoan α σ | shrLoan α σ | adt T αs τs | bot σ => trivial
-      | box σ => exact .refl rfl
-      | mutBorrow α p σ =>
-          cases α with
-          | none => trivial
-          | some α => exact ⟨.refl rfl, .refl rfl, .refl rfl⟩
-      | shrBorrow α σ =>
-          cases α with
-          | none => trivial
-          | some α => exact ⟨.refl rfl, .refl rfl⟩
-      | tuple vs => exact ⟨rfl, fun i hi => .refl rfl⟩
-      | cons T n αs τs vs =>
-          exact ⟨rfl, rfl, .refl rfl, rfl, fun i hi => .refl rfl⟩
-  | box hv ht hs => subst source; subst target; exact hs
-  | @mutBorrow _ _ _ α β p p' σ τ hv ht hge hc hs =>
-      subst source
-      subst target
-      cases β with
-      | none => trivial
-      | some β => exact ⟨hge, hc, hs⟩
-  | @shrBorrow _ _ _ α β σ τ hv ht hge hs =>
-      subst source
-      subst target
-      cases β with
-      | none => trivial
-      | some β => exact ⟨hge, hs⟩
-  | tuple hv ht hlen hs => subst source; subst target; exact ⟨hlen, hs⟩
-  | cons hv ht hh hlen hs =>
-      subst source
-      subst target
-      exact ⟨rfl, rfl, hh, hlen, hs⟩
-  | mutLoan hv ht hle hs | shrLoan hv ht hs | mutLoanDeadLeft hv ht hd hs
-  | shrLoanLeft hv ht hs =>
-      subst source
-      trivial
-  | mutLoanRight hv ht hs | shrLoanRight hv ht hs | bot hv ht hc =>
-      subst target
-      cases source with
-      | lit l | var x | tuple ts | box t | adt T αs ts | cons T n αs ts fields
-      | mutLoan α t | shrLoan α t | bot t | mutBorrow α p t | shrBorrow α t => trivial
-  | adt hv ht hd hla ha hlt htargs | consAdt hv ht hd hh hn hf hlen hs
-  | adtStruct hv ht hd hn hh hf hlen hs =>
-      subst source
-      subst target
-      trivial
-  | @mutBorrowDeadRight _ _ _ α p c ht hd hc =>
-      subst target
-      cases α with
-      | none =>
-          cases source with
-          | lit l | var x | tuple ts | box t | adt T αs ts | cons T n αs ts fields
-          | mutLoan α t | shrLoan α t | bot t | mutBorrow α p t | shrBorrow α t => trivial
-      | some α => exact (hd.not_live hl.1).elim
-  | @shrBorrowDeadRight _ _ _ α t ht hd hc =>
-      subst target
-      cases α with
-      | none =>
-          cases source with
-          | lit l | var x | tuple ts | box t | adt T αs ts | cons T n αs ts fields
-          | mutLoan α t | shrLoan α t | bot t | mutBorrow α p t | shrBorrow α t => trivial
-      | some α => exact (hd.not_live hl.1).elim
+  classical
+  split
+  case h_1 σ τ hw hl h =>
+      obtain ⟨α, as, ha, _, hs⟩ := h.preserves_accessFields 0 none [τ] rfl
+      simp only [accessFields, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at ha
+      rcases ha with ⟨rfl, rfl⟩
+      exact hs.get (i := 0) (by simp) (by simp)
+  case h_2 α p σ β q τ hw hl h =>
+      have hdβ : ¬ LftDead Γ (some β) := fun hd => hd.not_live hl.1
+      have hdα := h.observation_source (by trivial) hl
+      obtain ⟨γ, as, ha, hge, hs⟩ := h.preserves_accessFields 2 (some β) [τ]
+        (by simp only [accessFields, ↓reduceIte, if_neg hdβ])
+      simp only [accessFields, ↓reduceIte, if_neg hdα, Option.some.injEq,
+        Prod.mk.injEq] at ha
+      rcases ha with ⟨rfl, rfl⟩
+      have hw' := (h.wellFormed_iff hD).mp hw
+      have hshape := h.toShape
+      simp only [Value.shape, Shape.mutBorrow.injEq] at hshape
+      exact ⟨hge, Compat.ofShape (Value.WellFormed.mutBorrow_iff.mp hw).2.1
+        (Value.WellFormed.mutBorrow_iff.mp hw').2.1 hshape.1,
+        hs.get (i := 0) (by simp) (by simp)⟩
+  case h_3 α σ β τ hw hl h =>
+      have hdβ : ¬ LftDead Γ (some β) := fun hd => hd.not_live hl.1
+      have hdα := h.observation_source (by trivial) hl
+      obtain ⟨γ, as, ha, hge, hs⟩ := h.preserves_accessFields 3 (some β) [τ]
+        (by simp only [accessFields, ↓reduceIte, if_neg hdβ])
+      simp only [accessFields, ↓reduceIte, if_neg hdα, Option.some.injEq,
+        Prod.mk.injEq] at ha
+      rcases ha with ⟨rfl, rfl⟩
+      exact ⟨hge, hs.get (i := 0) (by simp) (by simp)⟩
+  case h_4 vs ws hw hl h =>
+      obtain ⟨α, as, ha, _, hs⟩ := h.preserves_accessFields 1 none ws rfl
+      simp only [accessFields, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at ha
+      rcases ha with ⟨rfl, rfl⟩
+      exact ⟨hs.length_eq, fun i hi => hs.get hi (by simpa only [hs.length_eq] using hi)⟩
+  case h_5 T n τs vs U m σs ws hw hl h =>
+      obtain ⟨hT, hn, hargs, hfields⟩ := h.cons_components hD hw
+      exact ⟨hT.symm, hn.symm, hargs.length_eq,
+        fun j hj => hargs.get hj (by simpa only [hargs.length_eq] using hj),
+        hfields.length_eq,
+        fun i hi => hfields.get hi (by simpa only [hfields.length_eq] using hi)⟩
+  case h_6 => trivial
 
 end BorrowCheck.BC
 

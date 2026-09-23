@@ -92,7 +92,8 @@ theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨b, old, hl, hnew, hrest⟩ := hcheck
       have he := hwrite.det (.base hlook (.base rfl rfl) rfl)
       subst Ω'
-      exact .eqModComp (EnvEqModComp.update hw hlook (hrepr.toRaw hD hnew))
+      obtain ⟨b₀, hb₀⟩ := Env.mem_bindings_of_lookup hlook
+      exact .eqModComp (EnvEqModComp.update hw hlook (hrepr.toRaw hD (hw _ hb₀) hnew))
 
 theorem Refine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Refine D Δ Γ Ω Ω') (hD : D.WellFormed)
@@ -244,7 +245,7 @@ theorem InitialPreparation.findVarPos_eq
 theorem InitialPreparation.place_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     {p : BC.Place} {k : Capa} {π : Path} {T : String} {c : Nat} {cons : Bool}
-    {αs : List (Option Lifetime)} {τs : List BC.Value} {vs : List Value}
+    {αs : Option (List (Option Lifetime))} {τs : List BC.Value} {vs : List Value}
     (h : InitialPreparation D Δ Γ Ω Ω')
     (hp : Place Γ Ω p k (.adt T c cons αs τs vs) π) :
     ∃ ws, Place Γ Ω' p k (.adt T c cons αs τs ws) π ∧
@@ -294,7 +295,7 @@ theorem InitialPreparation.finish_constructor
     (hnonempty : α ≠ none)
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hwr : BC.Write τ Pi (.cons T c αs τs (T_d.fieldTypes c αs τs)) τ')
+    (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
     (hready : ∃ η, EnvRead Ω₁ π (.shrBorrow ℓ P α₀ η α τ) ∧
       BC.SharedSubtype D Δ.toBC Γ η τ')
     (hchosen : ∀ η, BC.SharedSubtype D Δ.toBC Γ η τ₀ →
@@ -328,7 +329,8 @@ theorem EnvRead.prepare_constructor_initial
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {π_b pre π : Path} {ℓ : LoanId} {P_b : Projs} {α₀ : Lifetime}
     {α : Option Lifetime} {σ : BC.Value} {T : String} {T_d : BC.TypeDecl}
-    {c : Nat} {cons : Bool} {αs αs_a : List (Option Lifetime)}
+    {c : Nat} {cons : Bool} {αs : List (Option Lifetime)}
+    {αs_a : Option (List (Option Lifetime))}
     {τs τs_a : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
@@ -337,26 +339,26 @@ theorem EnvRead.prepare_constructor_initial
       [.deref] .immut (.adt T c cons αs_a τs_a vs) π) :
     ∃ Ω', InitialPreparation D Δ Γ Ω Ω' ∧
       EnvRead Ω' π_b (.shrBorrow ℓ P_b α₀
-        (.cons T c αs τs (T_d.fieldTypes c αs τs)) α σ) ∧
+        (.cons T c τs (T_d.fieldTypes c αs τs)) α σ) ∧
       Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hlocal := Env.wellFormed_read_at hwf.bindingsWf hread
   have hrefl : BC.SharedSubtype D Δ.toBC Γ (.adt T αs τs) (.adt T αs τs) := .refl rfl
   obtain ⟨hbelow, hcommon, hlive⟩ :=
-    hrefl.constructor_common_refinement hwf.declsWf hT hc hlocal.2.2.1
+    hrefl.constructor_common_refinement_of_subtype hwf.declsWf hT hc hlocal.2.2.1
   have hfrozen := BCValueAllFrozenDeep.constructor
     (Γ := Γ) hwf.declsWf hT hc hlocal.2.2.1
   have hlink : (Value.shrBorrow ℓ P_b α₀
-      (.cons T c αs τs (T_d.fieldTypes c αs τs)) α σ).SharedBorrowLinked D Δ Γ Ω :=
+      (.cons T c τs (T_d.fieldTypes c αs τs)) α σ).SharedBorrowLinked D Δ Γ Ω :=
     hwf.shared_borrow_constructor_link hinv.borrowDepAcyclic hT hread hselected
   obtain ⟨Ω', hwrite⟩ := hread.write_exists
-    (new := .shrBorrow ℓ P_b α₀ (.cons T c αs τs (T_d.fieldTypes c αs τs)) α σ)
+    (new := .shrBorrow ℓ P_b α₀ (.cons T c τs (T_d.fieldTypes c αs τs)) α σ)
   have href := hwrite.initialRefine hinv hread hbelow hlive hfrozen hlink
   have hprep : InitialPreparation D Δ Γ Ω Ω' :=
     ⟨href, hwrite.initialViews_at hread hbelow, hwrite.curFrame_bindings_length⟩
   have hread' : EnvRead Ω' π_b (.shrBorrow ℓ P_b α₀
-      (.cons T c αs τs (T_d.fieldTypes c αs τs)) α σ) := by
+      (.cons T c τs (T_d.fieldTypes c αs τs)) α σ) := by
     simpa only [List.append_nil] using
       hwrite.read_append.mpr (Read.base rfl rfl)
   exact ⟨Ω', hprep, hread', href.preserves hinv⟩

@@ -30,10 +30,10 @@ private theorem wellFormed_names {D : BC.DeclCtx} {Δ₀ Δ₁ : BC.TyVarCtx}
       intro h
       simp only [BC.Value.WellFormed.adt_iff] at h ⊢
       exact ⟨h.1, fun v hv => ih v hv (h.2 v hv)⟩
-  | cons T n αs τs υs iht ihv =>
+  | cons T n τs υs iht ihv =>
       intro h
-      simp only [BC.Value.WellFormed.cons_iff, BC.Value.WellFormed.adt_iff] at h ⊢
-      exact ⟨⟨h.1.1, fun v hv => iht v hv (h.1.2 v hv)⟩, h.2.1,
+      simp only [BC.Value.WellFormed.cons_iff] at h ⊢
+      exact ⟨fun v hv => iht v hv (h.1 v hv), h.2.1,
         fun v hv => ihv v hv (h.2.2 v hv)⟩
 
 private theorem adapter_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
