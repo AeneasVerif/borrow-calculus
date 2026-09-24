@@ -14,18 +14,27 @@ $
     &= C_0 (#ov($tau$)) | C_1 (#ov($tau$)) | ... | C_m (#ov($tau$)) \
   #kw("where") quad
     & (Tau : #kw("Move") thin #kw("if") thin #ov($#kw("move_clause")$))^? \
-    & (Tau : #kw("Forget")_#kw("inside") thin #kw("if") thin
-        #ov($#kw("forget_clause")$))^? \
+    & #ov($#kw("forget_clause")$) \
     & (Tau : #kw("End") thin #kw("if") thin #ov($#kw("end_clause")$)) \
     & #ov($#kw("lifetime_constraint")$)
 $
+
+#info[
+Note that we used to be more precise for the forget clause:
+- we used to make forgettability optional (similarly to moveability
+- we used to track $#kw("Forget")_#kw("inside")$ clauses (that is, we would
+  add a boolean #kw("inside") that corresponds to the boolean used in the
+  forgettability judgement).
+
+The proofs worked, but we decided to be less precise for the purpose of simplicity.
+]
 
 The clauses are built from:
 $
   #kw("variance") ::=& #vcovar | #vcontra | #vinv
     && "covariance, contravariance, invariance" \
   #kw("move_clause") ::=& a : #kw("Move") | a : emptyset && "moveability clause" \
-  #kw("forget_clause") ::=& a : #kw("Forget")_#kw("inside") | a : emptyset
+  #kw("forget_clause") ::=& a : #kw("Forget") | a : emptyset
     && "forgettability clause" \
   #kw("end_clause") ::=& a : #kw("End") | a : emptyset && "endability clause" \
   #kw("lifetime_constraint") ::=& alpha <= beta &&
@@ -33,26 +42,18 @@ $
 
 The moveability clause $a : #kw("Move")$ requires $a$ to be moveable, while
 $a : emptyset$ imposes no condition on $a$; the endability clause is read the same
-way. A forgettability clause $a : #kw("Forget")_#kw("inside")$ requires $a$ to be
-forgettable at the indirection level $#kw("inside")$; these are exactly the
+way. A forgettability clause $a : #kw("Forget")$ requires $a$ to be
+forgettable with $#kw("inside") = #kw("false")$; these are exactly the
 clauses of the type-variable context (@sec-type-variables).
 
-The type declaration receives two _optional_ clauses stating under which
-conditions the type is moveable and/or forgettable. The absence of one such clause
-indicates that the type is *not* moveable / not forgettable.
+The moveability clause is optional; its absence means that the type is not
+moveable. The forgettability clause is a mandatory list of constraints on the
+type parameters. Under those constraints, all declared fields must be
+forgettable with $#kw("inside") = #kw("false")$.
 The clauses list conditions about the input types: which ones must be moveable for
 the type to be moveable, and which ones must be forgettable for the type to be
 forgettable. The endability clause lists the type parameters whose endability we
 must check when checking the endability of the ADT.
-For instance,
-$#kw("type") thin #kw("Pinned") chevron.l alpha^#vcovar, T^#vcovar chevron.r =
-#kw("MkPinned") (#tmutl($alpha$, $T$))$ can be moved under no
-conditions, as outer loans are not moveable.
-The forgettability clause carries its own $#kw("inside")$ boolean: some types are
-only forgettable when they sit behind a borrow indirection.
-For instance, it is the case of $#kw("Pinned")$, so it is declared
-$#kw("Pinned") : #kw("Forget")_#kw("true") thin #kw("if") thin
-(T : #kw("Forget")_#kw("true"))$.
 
 These three clauses are used, respectively: by the moveability predicate
 (@sec-operand), by the forgettable judgement (@sec-subtyping) and by the
@@ -79,9 +80,9 @@ Given a type declaration $T_d$ we write:
 - $#dfield($T_d$, "move")$: the optional move clause of $T_d$;
   $#dat($T_d$, "move", $i$)$ is the boolean stating whether the type variable of
   index $i$ must be moveable.
-- $#dfield($T_d$, "forget")$: the optional forget clause of $T_d$, made of a
-  declaration-level $#kw("inside")$ boolean and of a list admitting the same
-  $#dat($T_d$, "forget", $i$)$ notation.
+- $#dfield($T_d$, "forget")$: the (mandatory) forget clause of $T_d$;
+  $#dat($T_d$, "forget", $i$)$ is the boolean stating whether the type variable
+  of index $i$ must satisfy #kw("Forget").
 - $#dfield($T_d$, "end")$: the endability clause of $T_d$, with the same
   $#dat($T_d$, "end", $i$)$ notation.
 - $#dfield($T_d$, "lifetimeConstraints")$: the lifetime constraints of $T_d$.
@@ -122,9 +123,9 @@ $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
 - all the lifetimes bound in
   $Tau chevron.l #ov($alpha^#kw("variance")$), #ov($a^#kw("variance")$) chevron.r$
   have distinct names, and likewise for the type variables;
-- the moveability, forgettability and endability clauses, when present, have a
-  length equal to the number of type parameters (recall that we model these clauses
-  as lists).
+- the forgettability and endability clauses, and the moveability
+  clause when present, have a length equal to the number of type parameters
+  (recall that we model these clauses as lists).
 
 == Well-formed constructors
 
@@ -293,32 +294,22 @@ type, and we should never need a promised type to be moveable.
 
 == Well-formed forgettability conditions
 
-If the type declaration $T_d$ has a forget clause
-$(#kw("inside"), C)$, then, posing
+Let $C = #dfield($T_d$, "forget")$. Posing
 $Delta := #dfield($T_d$, "typeVars") union C$ and
 $Gamma := #dfield($T_d$, "lifetimes") union
   #dfield($T_d$, "lifetimeConstraints")$, we require that for every constructor
 $#dcons($T_d$, $n$)$ and every declared field $tau_k$ of that constructor:
 $
-#jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("inside")$, $tau_k$)
+#jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $tau_k$)
 $
-(all the fields of all the constructors are forgettable at the indirection level
-declared by the type, assuming that the variables declared as requiring
-forgettability are forgettable at the level recorded in their own clause, and
+(all the fields of all the constructors are forgettable,
+assuming that the selected type variables are themselves forgettable, and
 assuming the lifetime constraints declared in the type declaration).
-
-Declaring $#kw("inside") = #kw("false")$ is the strongest choice: the type may then
-be forgotten anywhere. Declaring $#kw("inside") = #kw("true")$ only allows
-forgetting the type when it sits behind a borrow indirection, which is what
-`Forgettable-Adt` enforces by requiring the ambient
-$#kw("inside")$ boolean to be #kw("true");
-note that `Forgettable-Cons` does not enforce it as in the constructor case we can
-directly inspect the fields.
 
 We additionally require that every type parameter selected by the forget clause
 be declared covariant or invariant --- never contravariant:
 $
-forall j. quad C[j] = #psome($#kw("inside")_j$) arrow.r.double
+forall j. quad C[j] arrow.r.double
   #dtyvariance($T_d$, $j$) != vcontra
 $
 
@@ -369,12 +360,9 @@ $
   & quad #kw("let") thin sigma = {#dat($U_d$, "lifetimes", $i$) |-> alpha^?_i} thin #kw("in") \
   & quad (forall (beta <= gamma) in #dfield($U_d$, "lifetimeConstraints"),
     thin Gamma tack.r sigma(beta) <= sigma(gamma)) and \
-  & quad (forall (#kw("inside")_Upsilon, C_f).
-    #dfield($U_d$, "forget") = #psome($(#kw("inside")_Upsilon, C_f)$)
-    arrow.r.double \
-  & quad quad forall j < #ov($tau$).#kw("length"). thin forall #kw("inside")_j. thin
-    C_f [j] = #psome($#kw("inside")_j$) arrow.r.double \
-  & quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("inside")_j$, $tau_j$)) and \
+  & quad (forall j < #ov($tau$).#kw("length"). thin
+    #dat($U_d$, "forget", $j$) arrow.r.double \
+  & quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$, $tau_j$)) and \
   & quad #kw("let") thin C = #dfield($U_d$, "end") thin #kw("in") \
   & quad forall j. thin C[j] arrow.r.double
     #pwfendable($cal(D)$, $Delta$, $Gamma$, $T_d$, $tau_j$) \

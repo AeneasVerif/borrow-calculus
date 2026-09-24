@@ -24,8 +24,7 @@
   * `hvars` — `SubstOk`'s `var` obligation, that the type arguments at the
     positions the declaration's *forget* clause selects are forgettable. This
     is the forgettability conjunct of `Value.Endable`'s ADT case, read by name
-    through `TyVarForget.tyArg`. It is vacuous whenever `T_d.forget = none`,
-    since `T_d.tyVarCtx` then carries no `TyVarForget` constraint at all;
+    through `TyVarForget.tyArg`. Unselected parameters impose no constraint;
   * `hsel` — `Values.EndableSel D Δ Γ ρs T_d.end`, read by name through
     `Values.EndableSel.tyArg`.
 
@@ -151,25 +150,23 @@ private theorem forgetCase {D : DeclCtx} (hD : D.WellFormed)
     (hsubst : AdtLftPending Γ αs →
       LftSubstOk T_d αs (T_d.lftCtx (hconsistent := hconsistent)) Γ)
     (hvars : AdtLftPending Γ αs →
-      ∀ (a : String) (b : Bool), TyVarForget T_d.tyVarCtx a b →
-        Forgettable D Δ Γ ∅ b ((T_d.tyArg ρs a).getD (.var a)))
+      ∀ (a : String), TyVarForget T_d.tyVarCtx a →
+        Forgettable D Δ Γ ∅ false ((T_d.tyArg ρs a).getD (.var a)))
     (hok : ∀ {w : Value}, w ∈ υs → w.ArityOk D)
-    (h : ∀ C, U_d.forget = some C →
-      ∀ j (hj : j < υs.length) (inside_j : Bool),
-        C.vars[j]? = some (some inside_j) →
+    (h : ∀ j (hj : j < υs.length),
+        U_d.forget[j]? = some true →
         Forgettable D T_d.tyVarCtx (T_d.lftCtx (hconsistent := hconsistent))
-          ∅ inside_j υs[j]) :
+          ∅ false υs[j]) :
     AdtLftPending Γ (βs.map (fun β => β.bind (T_d.lftArg αs))) →
-      ∀ C, U_d.forget = some C →
-        ∀ j (hj : j < (υs.map (Value.substDecl T_d αs ρs)).length) (inside_j : Bool),
-          C.vars[j]? = some (some inside_j) →
-          Forgettable D Δ Γ ∅ inside_j
+        ∀ j (hj : j < (υs.map (Value.substDecl T_d αs ρs)).length),
+          U_d.forget[j]? = some true →
+          Forgettable D Δ Γ ∅ false
             (υs.map (Value.substDecl T_d αs ρs))[j] := by
-  intro hguard C hC j hj inside_j hvar
+  intro hguard j hj hvar
   have hj' : j < υs.length := by simpa using hj
   have hpending : AdtLftPending Γ αs := pending_of_map hlenα hne hb hguard
   rw [List.getElem_map]
-  exact Forgettable.substDecl_empty hD (h C hC j hj' inside_j hvar) _
+  exact Forgettable.substDecl_empty hD (h j hj' hvar) _
     ⟨hsubst hpending, hvars hpending⟩ (hok (List.getElem_mem hj'))
 
 /-- The selected-arguments half of the ADT case. -/
@@ -217,8 +214,8 @@ private theorem WfEndable.substDecl {D : DeclCtx} (hD : D.WellFormed)
       ∀ c ∈ T_d.lifetimeConstraints,
         LftLe Γ (T_d.lftArg αs c.shorter) (T_d.lftArg αs c.longer))
     (hvars : AdtLftPending Γ αs →
-      ∀ (a : String) (b : Bool), TyVarForget T_d.tyVarCtx a b →
-        Forgettable D Δ Γ ∅ b ((T_d.tyArg ρs a).getD (.var a)))
+      ∀ (a : String), TyVarForget T_d.tyVarCtx a →
+        Forgettable D Δ Γ ∅ false ((T_d.tyArg ρs a).getD (.var a)))
     (hsel : ∀ a : String, T_d.tyVarEndable a →
       Value.Endable D Δ Γ ((T_d.tyArg ρs a).getD (.var a))) :
     ∀ {f : Value},
@@ -347,8 +344,8 @@ theorem TypeDecl.fieldTypes_endable {D : DeclCtx} (hD : D.WellFormed)
     (hlenα : T_d.lifetimes.length = αs.length)
     (hcons : AdtLftOk D Γ T αs τs)
     (hvars : AdtLftPending Γ αs →
-      ∀ (a : String) (b : Bool), TyVarForget T_d.tyVarCtx a b →
-        Forgettable D Δ Γ ∅ b
+      ∀ (a : String), TyVarForget T_d.tyVarCtx a →
+        Forgettable D Δ Γ ∅ false
           ((T_d.tyArg τs a).getD (.var a)))
     (hsel : ∀ a : String, T_d.tyVarEndable a →
       Value.Endable D Δ Γ ((T_d.tyArg τs a).getD (.var a)))
@@ -375,21 +372,19 @@ theorem TyVarForget.tyArg {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftS
     {T_d : TypeDecl} {τs : List Value}
     (hnd : (T_d.typeVars.map TyVarBinder.name).Nodup)
     (hlenτ : T_d.typeVars.length = τs.length)
-    (h : ∀ C, T_d.forget = some C →
-      ∀ j (hj : j < τs.length) (inside_j : Bool),
-        C.vars[j]? = some (some inside_j) → Forgettable D Δ Γ Α inside_j τs[j])
-    {a : String} {b : Bool} (hb : TyVarForget T_d.tyVarCtx a b) :
-    Forgettable D Δ Γ Α b ((T_d.tyArg τs a).getD (.var a)) := by
+    (h : ∀ j (hj : j < τs.length),
+        T_d.forget[j]? = some true → Forgettable D Δ Γ Α false τs[j])
+    {a : String} (hb : TyVarForget T_d.tyVarCtx a) :
+    Forgettable D Δ Γ Α false ((T_d.tyArg τs a).getD (.var a)) := by
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hb
-  rcases hb with ⟨i, hi, C, _, hmove⟩ | ⟨i, hi, C, inside, hforget, hvar, heq⟩
+  rcases hb with ⟨i, hi, C, _, hmove⟩ | ⟨i, hi, hvar, heq⟩
   · exact absurd hmove.2 (by simp)
-  · simp only [TyVarConstraint.mk.injEq, TyVarCapability.forget.injEq] at heq
-    obtain ⟨hname, hinside⟩ := heq
+  · simp only [TyVarConstraint.mk.injEq, and_true] at heq
+    have hname := heq
     subst hname
-    subst hinside
     rw [TypeDecl.tyArg_getElem hnd hi,
       List.getElem?_eq_getElem (by omega), Option.getD_some]
-    exact h C hforget i (by omega) b hvar
+    exact h i (by omega) hvar
 
 /-- Positional `Values.EndableSel` in the named form `WfEndable.substDecl`'s
     `hsel` premise expects. -/

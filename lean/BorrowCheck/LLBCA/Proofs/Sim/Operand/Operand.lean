@@ -1108,10 +1108,10 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
                 (htoTarget ▸ htargetInnerWf.toBC)
                 (BC.Copy.copyShape hcopyBC) hcopyable
                 (hwf.tyVarsWf.frozen hlookup)
-          have htargetForget : ∀ inside : Bool, TyVarForget Δ name inside →
-              Forgettable D Δ Γ ∅ inside targetInner := by
-            intro inside hinside
-            have hbcSrc := (hwfτc.2 inside hinside).toBC
+          have htargetForget : TyVarForget Δ name →
+              Forgettable D Δ Γ ∅ false targetInner := by
+            intro hconstraint
+            have hbcSrc := (hwfτc.2 hconstraint).toBC
             exact Forgettable.of_toBC hD htargetInnerWf htoTarget
               (BC.Subtype.forgettable_left hD
                 (htoTarget ▸ htargetInnerWf.toBC) hback hbcSrc)

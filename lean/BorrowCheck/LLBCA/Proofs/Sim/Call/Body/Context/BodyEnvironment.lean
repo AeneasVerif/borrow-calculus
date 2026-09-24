@@ -47,9 +47,9 @@ theorem envSubtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
     {Ξ Γ : BC.LftCtx} {σ : BC.Subst} {Ω Ω' : BC.Env}
     (hD : D.WellFormed) (B : Finset String)
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
-    (hbound : ∀ x inside, BC.TyVarForget Δ_d x inside → x ∈ B)
-    (hvars : ∀ x inside, BC.TyVarForget Δ_d x inside →
-      BC.Forgettable D Δ Γ ∅ inside (σ.applyTy x))
+    (hbound : ∀ x, BC.TyVarForget Δ_d x → x ∈ B)
+    (hvars : ∀ x, BC.TyVarForget Δ_d x →
+      BC.Forgettable D Δ Γ ∅ false (σ.applyTy x))
     (ha : ∀ p ∈ Ω.bindings, p.2.ArityOk D) (h : BC.EnvSubtype D Δ_d Ξ Ω Ω') :
     BC.EnvSubtype D Δ Γ (substEnv σ Ω) (substEnv σ Ω') := by
   unfold BC.EnvSubtype at h ⊢
@@ -84,8 +84,8 @@ theorem callee_reorg_end {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
-    (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
-      BC.Forgettable D Δ Γ ∅ inside τ)
+    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+      BC.Forgettable D Δ Γ ∅ false τ)
     (ha : ∀ p ∈ Ω.bindings, p.2.ArityOk D)
     (hgroup : BC.EndableLifetimeCtx Ξ Alpha)
     (he : BC.Endable D f_d.tyVarCtx (Ξ.killSet Alpha) Ω)

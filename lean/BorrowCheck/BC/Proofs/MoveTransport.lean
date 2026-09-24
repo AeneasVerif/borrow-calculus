@@ -101,7 +101,7 @@ private theorem TypeDecl.fieldTypes_isMoveable {D : DeclCtx} (hD : D.WellFormed)
   refine Value.isMoveable_substDecl hlen ?_ f hdecl
   intro j hj hjmove hj'
   simp only [TyVarMove, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hjmove
-  rcases hjmove with ⟨i, hi, C', hmove', hC', heq⟩ | ⟨_, _, _, _, _, _, heq⟩
+  rcases hjmove with ⟨i, hi, C', hmove', hC', heq⟩ | ⟨_, _, _, heq⟩
   · injection heq with hname _
     rw [hmove] at hmove'
     injection hmove' with hCC
@@ -124,7 +124,7 @@ private theorem Forgettable.cons_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       injection hv with hT hn hτs hυ
       subst hT; subst hn; subst hτs; subst hυ
       exact hfields
-  | var hv _ _ => simp at hv
+  | var hv _ => simp at hv
   | box hv _ => simp at hv
   | tuple hv _ => simp at hv
   | lit hv => simp at hv

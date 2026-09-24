@@ -36,8 +36,8 @@ theorem callee_directReorg_realization
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
-    (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
-      BC.Forgettable D Δ.toBC Γ ∅ inside τ)
+    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+      BC.Forgettable D Δ.toBC Γ ∅ false τ)
     (ha : ∀ p ∈ Ω_s.bindings, p.2.ArityOk D)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
     (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)
@@ -156,8 +156,8 @@ theorem callee_reorg_realization
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ.toBC)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ.toBC Γ)
-    (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
-      BC.Forgettable D Δ.toBC Γ ∅ inside τ)
+    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+      BC.Forgettable D Δ.toBC Γ ∅ false τ)
     (hΩ : ∀ p ∈ Ω_s.bindings, p.2.WellFormed D f_d.tyVarCtx)
     (hΓ₀ : Γ₀.frozen ⊆ Γ.live)
     (hinv : Env.SimInvariant D Δ (liftContext Γ Ξ σ.applyLft) [] Ω)

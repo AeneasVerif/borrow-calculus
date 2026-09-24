@@ -57,9 +57,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
       | var name inner =>
           simp only [Value.toBC] at hforget
           cases hforget
-          case var hconstraint hmono he =>
+          case var hconstraint he =>
               cases BC.Value.var.inj he
-              exact .var rfl hconstraint hmono
+              exact .var rfl hconstraint
           case lit | tuple | box | mutBorrow | shrBorrow | mutLoan
               | shrLoan | bot | adt | struct | cons => contradiction
       | tuple vs =>
@@ -224,21 +224,11 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [Value.toBC] at hforget
               have hwhole := hforget
               cases hforget
-              case adt hdB hlenαB hlenτB hdeclForget hlft hvars hinside he =>
+              case adt hdB hlenαB hlenτB hlft hvars he =>
                   obtain ⟨rfl, rfl, rfl⟩ := BC.Value.adt.inj he
                   obtain rfl := hdB.unique hd
                   refine .adt rfl hd hshape hlenτ.symm hm hlenvs
                     (fun _ => ⟨lfts, rfl, (hlenα lfts rfl).symm, hwhole⟩) (fun k hk => ?_)
-                  have hlift : ∀ {b : Bool} {w : BC.Value}, (b = true → inside = true) →
-                      BC.Forgettable D Δ.toBC Γ Α b w →
-                      BC.Forgettable D Δ.toBC Γ Α inside w := by
-                    intro b w hb hw
-                    cases b with
-                    | true => rw [hb rfl]; exact hw
-                    | false =>
-                        cases inside with
-                        | false => exact hw
-                        | true => exact hw.inside_true
                   obtain ⟨hlenf, _, htype⟩ := hrest _ rfl
                   have hsub := htype trivial k hk (hlenf ▸ hk)
                   apply ih (sizeOf vs[k]) ?_ (Values.WellFormed.get hwf.2.1 k hk) rfl ?_ rfl
@@ -247,10 +237,9 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                     omega
                   · exact hsub.forgettable_left hD
                       (Values.WellFormed.get hwf.2.1 k hk).toBC
-                      (hlift hinside
-                        (BC.TypeDecl.fieldTypes_forgettable hD hd hdeclForget hlenτ
+                        (BC.TypeDecl.fieldTypes_forgettable hD hd hlenτ
                           hwf.2.2
-                          hlft hvars m (List.getElem_mem (hlenf ▸ hk))).of_empty_alpha)
+                          hlft hvars m (List.getElem_mem (hlenf ▸ hk))).change_indices.of_empty_alpha
               case struct hdB hlenαB hlenτB hone hfieldsEq hfields he =>
                   obtain ⟨rfl, rfl, rfl⟩ := BC.Value.adt.inj he
                   subst hfieldsEq

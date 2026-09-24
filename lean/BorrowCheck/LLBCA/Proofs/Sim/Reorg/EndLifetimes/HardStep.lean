@@ -404,7 +404,7 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hτf
       subst hτs
       exact hbc
-  | var htarget _ _ => simp at htarget
+  | var htarget _ => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget _ => simp at htarget
   | mutBorrow htarget _ _ => simp at htarget
@@ -435,7 +435,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hf
       subst hs
       exact ⟨hbc, hinner⟩
-  | var htarget _ _ => simp at htarget
+  | var htarget _ => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget _ => simp at htarget
   | mutBorrow htarget _ _ => simp at htarget
@@ -462,14 +462,14 @@ private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
       subst hβ
       subst hτ
       exact ⟨hinner, hallow⟩
-  | var htarget _ _ => simp at htarget
+  | var htarget _ => simp at htarget
   | box htarget _ => simp at htarget
   | tuple htarget _ => simp at htarget
   | lit htarget => simp at htarget
   | mutBorrow htarget _ _ => simp at htarget
   | shrBorrow htarget => simp at htarget
   | shrLoan htarget _ _ => simp at htarget
-  | adt htarget _ _ _ _ _ _ => simp at htarget
+  | adt htarget _ _ _ _ _ => simp at htarget
   | cons htarget _ _ _ _ _ => simp at htarget
   | struct htarget _ _ _ _ _ => simp at htarget
   | bot htarget => simp at htarget

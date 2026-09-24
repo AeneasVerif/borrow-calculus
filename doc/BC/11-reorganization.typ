@@ -205,19 +205,13 @@ Note that we only explore current types: we do not recurse into promised types
       $and thin (#padtlftpending($Gamma$, $#ov($alpha^?$)$) arrow.r.double$
       #linebreak()
       #box[
-        $quad forall (#kw("inside")_Tau, C).
-          #dfield($T_d$, "forget") = #psome($(#kw("inside")_Tau, C)$)
-          arrow.r.double$
+        $quad forall j < #ov($tau$).#kw("length"). thin
+          #dat($T_d$, "forget", $j$) arrow.r.double$
       ]
       #linebreak()
       #box[
-        $quad quad forall j < #ov($tau$).#kw("length"). thin
-          forall #kw("inside")_j. thin C[j] = #psome($#kw("inside")_j$) arrow.r.double$
-      ]
-      #linebreak()
-      #box[
-        $quad quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,
-          $#kw("inside")_j$, $tau_j$))$
+        $quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,
+          $#kw("false")$, $tau_j$))$
       ]],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$)$], [$::=$],
     [$forall k, #pendable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$)$],

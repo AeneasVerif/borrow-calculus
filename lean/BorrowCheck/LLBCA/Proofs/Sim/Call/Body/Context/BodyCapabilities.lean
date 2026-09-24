@@ -76,7 +76,7 @@ theorem callee_moveable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   apply moveable_subst ?_ h
   intro a ha
   simp only [BC.TyVarMove, BC.FunDecl.tyVarCtx, Set.mem_ofPred_eq] at ha
-  rcases ha with ⟨i, hi, hm, he⟩ | ⟨i, hi, inside, hf, he⟩
+  rcases ha with ⟨i, hi, hm, he⟩ | ⟨i, hi, hf, he⟩
   · injection he with hn hc
     have hget := hσ i _ (List.getElem?_eq_getElem hi)
     rw [← hn] at hget
@@ -88,7 +88,7 @@ theorem funDecl_not_copy (f_d : BC.FunDecl) (a : String) :
     ¬ BC.TyVarCopy f_d.tyVarCtx a := by
   intro h
   simp only [BC.TyVarCopy, BC.FunDecl.tyVarCtx, Set.mem_ofPred_eq] at h
-  rcases h with ⟨i, hi, hm, he⟩ | ⟨i, hi, inside, hf, he⟩
+  rcases h with ⟨i, hi, hm, he⟩ | ⟨i, hi, hf, he⟩
   · have hc := congrArg BC.TyVarConstraint.capability he
     cases hc
   · have hc := congrArg BC.TyVarConstraint.capability he

@@ -52,7 +52,7 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hτf
       subst hτs
       exact hbc
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
@@ -80,14 +80,14 @@ private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
       subst hβ
       subst hτ
       exact ⟨hinner, hallow⟩
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | box htarget hinner => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | lit htarget => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
   | shrBorrow htarget => simp at htarget
   | shrLoan htarget hinner hallow => simp at htarget
-  | adt htarget hlenα hlenτ hforget hinside hlft hvars => simp at htarget
+  | adt htarget hd hlenα hlenτ hlft hvars => simp at htarget
   | cons htarget hlenα hlenτ hn hlenυ hfields => simp at htarget
   | struct htarget hlenα hlenτ hone hfields hfieldsF => simp at htarget
   | bot htarget => simp at htarget

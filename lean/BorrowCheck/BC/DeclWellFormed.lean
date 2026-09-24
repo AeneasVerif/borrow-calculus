@@ -120,7 +120,7 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
   (T_d.typeVars.map TyVarBinder.name).Nodup ∧
   -- the clauses have one entry per type parameter
   (∀ C, T_d.move = some C → C.length = T_d.typeVars.length) ∧
-  (∀ C, T_d.forget = some C → C.vars.length = T_d.typeVars.length) ∧
+  T_d.forget.length = T_d.typeVars.length ∧
   T_d.«end».length = T_d.typeVars.length
 
 /-! ### Well-formed variance conditions -/
@@ -253,9 +253,9 @@ def TypeDecl.tyVarCtx (T_d : TypeDecl) : TyVarCtx :=
       { c |
         (∃ i, ∃ _ : i < T_d.typeVars.length, ∃ C, T_d.move = some C ∧
             C[i]? = some true ∧ c = ⟨(T_d.typeVars[i]).name, .move⟩) ∨
-        (∃ i, ∃ _ : i < T_d.typeVars.length, ∃ C inside, T_d.forget = some C ∧
-            C.vars[i]? = some (some inside) ∧
-            c = ⟨(T_d.typeVars[i]).name, .forget inside⟩) } }
+        (∃ i, ∃ _ : i < T_d.typeVars.length,
+            T_d.forget[i]? = some true ∧
+            c = ⟨(T_d.typeVars[i]).name, .forget⟩) } }
 
 /-- The lifetime context of a consistent declaration: its bound lifetimes,
     live, together with its declared lifetime constraints. -/
@@ -287,8 +287,8 @@ def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
       C[j]? = some true →
       (T_d.typeVars[j]).variance ≠ .contravariant)
 
-/-- If the declaration has a forget clause, all its declared field types must be
-    forgettable at the declaration-level indirection level, and every type
+/-- All declared field types must be forgettable outside an indirection
+    under the mandatory forget constraints, and every type
     parameter the clause selects must be declared covariant or invariant.
 
     The variance condition is what gives `Subtype.forgettable_left` — if a
@@ -297,13 +297,11 @@ def TypeDecl.WfMoveable (D : DeclCtx) (T_d : TypeDecl) : Prop :=
     travel the *wrong* way along `Subtype-Adt`. -/
 def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl)
     (hconsistent : T_d.Consistent) : Prop :=
-  (∀ C, T_d.forget = some C →
-    ∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.fields,
+  (∀ Ctor ∈ T_d.constructors, ∀ τ ∈ Ctor.fields,
       Forgettable D T_d.tyVarCtx (T_d.lftCtx hconsistent)
-        ∅ C.inside τ) ∧
-  (∀ C, T_d.forget = some C →
-    ∀ j (hj : j < T_d.typeVars.length) (inside_j : Bool),
-      C.vars[j]? = some (some inside_j) →
+        ∅ false τ) ∧
+  (∀ j (hj : j < T_d.typeVars.length),
+      T_d.forget[j]? = some true →
       (T_d.typeVars[j]).variance ≠ .contravariant)
 
 /-! `wf_endable(𝒟, Δ, Γ, τ)`: the lifetime constraints declared by an ADT are
@@ -367,10 +365,9 @@ def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
          reproduce it (`WfEndable.substDecl`). Like the entailment above it is
          unguarded here — the guard belongs at the use site, while a declaration
          must promise exactly what its own fields need. -/
-      ∀ C, U_d.forget = some C →
-        ∀ j (hj : j < τs.length) (inside_j : Bool),
-          C.vars[j]? = some (some inside_j) →
-          Forgettable D Δ Γ ∅ inside_j τs[j]
+      ∀ j (hj : j < τs.length),
+        U_d.forget[j]? = some true →
+        Forgettable D Δ Γ ∅ false τs[j]
   | .cons _ _ _ υs => WfEndables D Δ Γ T_d υs
 
 def WfEndables (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :

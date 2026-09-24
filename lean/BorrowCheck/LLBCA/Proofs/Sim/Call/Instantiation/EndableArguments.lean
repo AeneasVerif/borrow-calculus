@@ -144,11 +144,11 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
         obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
         exact ih _ (List.getElem_mem hi) (hw.2 _ (List.getElem_mem hi))
           (BC.Values.AllValidLifetimes.get hl.2 i hi)
-      · intro hp C hC j hj inside hvar
+      · intro hp j hj hvar
         have hp' : BC.AdtLftPending Γ αs := by
           simpa only [killSet_empty] using pending_argument_back hfrozen hgroup hl.1 hp
-        have hs : BC.Forgettable D Δ Γ ∅ inside τs[j] :=
-          hforget hp' C hC j hj inside hvar
+        have hs : BC.Forgettable D Δ Γ ∅ false τs[j] :=
+          hforget hp' j hj hvar
         have hwτ := hw.2 _ (List.getElem_mem hj)
         have hlτ := BC.Values.AllValidLifetimes.get hl.2 j hj
         simpa only [Finset.image_empty] using

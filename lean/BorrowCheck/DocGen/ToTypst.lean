@@ -417,9 +417,9 @@ partial def ppTypst (e : Expr) : TypstM String := do
       /- `some` is normally invisible: the reference writes lookup notation such
          as `Ω[x] = τ`, not `Ω[x] = some τ`. That only reads correctly when the
          left-hand side is itself reference notation (a `@[typst]` mapping or an
-         indexing). A bare structure projection such as `𝒟[Τ].forget` is
+         indexing). A bare structure projection such as `𝒟[Τ].move` is
          `Option`-valued in the reference too, so there the `some` must stay
-         (`Forgettable-Adt`). -/
+         (the moveability clause). -/
       let (rhsFn, rhsArgs) := rhs.getAppFnArgs
       if rhsFn == ``Option.some && !(← rendersAsNotation lhs) then
         return s!"{← ppTypst lhs} = #psome(${← ppTypst rhsArgs[1]!}$)"

@@ -181,10 +181,10 @@ We give the rules for statement evaluation below.
         #jlftle($Gamma$, tsubst($sigma$, $alpha$), tsubst($sigma$, $beta$))$,
       $forall j, thin #dat($f_d$, "move", $j$) arrow.r.double
         #pmoveable($cal(D)$, $Delta$, $tau_j$)$,
-      $forall j thin #kw("inside"), thin
-        #dat($f_d$, "forget", $j$) = #psome($#kw("inside")$) arrow.r.double
+      $forall j, thin
+        #dat($f_d$, "forget", $j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,
-          $#kw("inside")$, $tau_j$)$,
+          $#kw("false")$, $tau_j$)$,
       $forall k < m, thin #jeval($cal(D)$, $Delta$, $Gamma$, $Omega_k$,
         $o p_k$, $upsilon_k$, $Omega_(k+1)$)$,
       $forall k < m, thin #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$,

@@ -1395,7 +1395,7 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSe
   case invariant =>
       intros; rename_i _ _ ih ih' _ hΓ
       exact .invariant (ih _ hΓ) (ih' _ hΓ)
-  case fVar => intros; rename_i hv hconstraint hmono _ _; exact .var hv hconstraint hmono
+  case fVar => intros; rename_i hv hconstraint _ _; exact .var hv hconstraint
   case fBox => intros; rename_i hv _ ih _ hΓ; exact .box hv (ih _ hΓ)
   case fTuple =>
       intros; rename_i hv _ ih _ hΓ
@@ -1415,9 +1415,9 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSe
       · exact Or.inl (hΓ.lftDead hdead)
       · exact Or.inr ⟨γ, hγ, hΓ.lftLe hle⟩
   case fAdt =>
-      intros; rename_i hv hd hlenα hlenτ hforget hCinside hlft _ ih _ hΓ
-      exact .adt hv hd hlenα hlenτ hforget hCinside (hlft.mono hΓ)
-        (fun j hj inside_j hvar => ih j hj inside_j hvar _ hΓ)
+      intros; rename_i hv hd hlenα hlenτ hlft _ ih _ hΓ
+      exact .adt hv hd hlenα hlenτ (hlft.mono hΓ)
+        (fun j hj hvar => ih j hj hvar _ hΓ)
   case fCons =>
       intros; rename_i hv hd hlenτ hn hlenυ _ ih _ hΓ
       exact .cons hv hd hlenτ hn hlenυ (fun k hk => ih k hk _ hΓ)
@@ -1468,7 +1468,7 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : L
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
-  case fVar => intros; rename_i hv hconstraint hmono _ _; exact .var hv hconstraint hmono
+  case fVar => intros; rename_i hv hconstraint _ _; exact .var hv hconstraint
   case fBox => intros; rename_i hv _ ih _ hΓ; exact .box hv (ih _ hΓ)
   case fTuple =>
       intros; rename_i hv _ ih _ hΓ
@@ -1488,9 +1488,9 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : L
       · exact Or.inl (hΓ.lftDead hdead)
       · exact Or.inr ⟨γ, hγ, hΓ.lftLe hle⟩
   case fAdt =>
-      intros; rename_i hv hd hlenα hlenτ hforget hCinside hlft _ ih _ hΓ
-      exact .adt hv hd hlenα hlenτ hforget hCinside (hlft.mono hΓ)
-        (fun j hj inside_j hvar => ih j hj inside_j hvar _ hΓ)
+      intros; rename_i hv hd hlenα hlenτ hlft _ ih _ hΓ
+      exact .adt hv hd hlenα hlenτ (hlft.mono hΓ)
+        (fun j hj hvar => ih j hj hvar _ hΓ)
   case fCons =>
       intros; rename_i hv hd hlenτ hn hlenυ _ ih _ hΓ
       exact .cons hv hd hlenτ hn hlenυ (fun k hk => ih k hk _ hΓ)
@@ -1578,7 +1578,7 @@ theorem Forgettable.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case covariant => intros; trivial
   case contravariant => intros; trivial
   case invariant => intros; trivial
-  case fVar => intros; rename_i hv hconstraint hmono _ _; exact .var hv hconstraint hmono
+  case fVar => intros; rename_i hv hconstraint _ _; exact .var hv hconstraint
   case fBox => intros; rename_i hv _ ih Α'' hΑ''; exact .box hv (ih Α'' hΑ'')
   case fTuple =>
       intros; rename_i hv _ ih Α'' hΑ''
@@ -1605,8 +1605,8 @@ theorem Forgettable.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         · exact Or.inr (Or.inr ⟨δ, hδ, LftLe.trans hle hle'⟩)
   case fAdt =>
       -- the clause premises are at `∅`, so they too are reused unchanged
-      intros; rename_i hv hd hlenα hlenτ hforget hCinside hlft hfields _ _ _
-      exact .adt hv hd hlenα hlenτ hforget hCinside hlft hfields
+      intros; rename_i hv hd hlenα hlenτ hlft hfields _ _ _
+      exact .adt hv hd hlenα hlenτ hlft hfields
   case fCons =>
       intros; rename_i hv hd hlenτ hn hlenυ _ ih Α'' hΑ''
       exact .cons hv hd hlenτ hn hlenυ (fun k hk => ih k hk Α'' hΑ'')
@@ -1997,8 +1997,8 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | consAdt | adtStruct | covariant | contravariant | invariant =>
       intros; trivial
   case fVar =>
-      intros; rename_i hv hconstraint _ _
-      exact .var hv hconstraint (fun _ => rfl)
+      intros; rename_i hv hconstraint _
+      exact .var hv hconstraint
   case fBox =>
       intros; rename_i hv _ ih hins
       exact .box hv (ih hins)
@@ -2019,10 +2019,9 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; rename_i hv _ _ ih hins
       exact .shrLoan hv (ih hins) (Or.inl rfl)
   case fAdt =>
-      -- the clause premises are at the absolute `inside_j`, so they too are
-      -- reused unchanged
-      intros; rename_i hv hd hlenα hlenτ hforget _ hlft hfields _ _
-      exact .adt hv hd hlenα hlenτ hforget (fun _ => rfl) hlft hfields
+      -- The selected parameter premises are outside-only and reused unchanged.
+      intros; rename_i hv hd hlenα hlenτ hlft hfields _ _
+      exact .adt hv hd hlenα hlenτ hlft hfields
   case fCons =>
       intros; rename_i hv hd hlenτ hn hlenυ _ ih hins
       exact .cons hv hd hlenτ hn hlenυ (fun k hk => ih k hk hins)
@@ -2039,10 +2038,8 @@ theorem Forgettable.change_indices {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | false => exact h
   | true => exact h.inside_true
 
-/-- Forgettability at a *smaller* `inside` flag implies forgettability at a
-larger one: `Forgettable-Adt`'s clause records the level at which the declared
-fields are forgettable, and the rule only requires the ambient level to be at
-least that. -/
+/-- Forgettability at a *smaller* ambient `inside` flag implies forgettability
+at a larger one. Selected ADT argument constraints remain outside-only. -/
 theorem Forgettable.mono_inside {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : LftSet} {inside inside' : Bool} {v : Value}
     (h : Forgettable D Δ Γ Α inside v)

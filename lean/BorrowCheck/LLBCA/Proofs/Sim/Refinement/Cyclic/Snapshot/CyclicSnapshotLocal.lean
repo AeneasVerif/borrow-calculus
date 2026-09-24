@@ -108,9 +108,9 @@ theorem Value.cyclicSnapshot_frozen_forgettable
     (hf : Forgettable D Δ Γ Α_f inside v) :
     Forgettable D Δ Γ Α_f inside (v.cyclicSnapshot bases hidden) := by
   cases hf with
-  | var heq hx hi =>
+  | var heq hx =>
       subst v
-      exact .var (by rw [Value.cyclicSnapshot]) hx hi
+      exact .var (by rw [Value.cyclicSnapshot]) hx
   | lit heq =>
       subst v
       exact .lit (by rw [Value.cyclicSnapshot])
@@ -241,8 +241,8 @@ theorem Value.cyclicSnapshot_wellFormed
       have ho := c.cyclicSnapshot_ordinaryBases hidden hbc
       refine ⟨τ, hτ, hc', hr.hasType_lower (.refl _) ho hc hc' ht,
         c.cyclicSnapshot_frozen bases hidden hf, hwτ, ?_⟩
-      intro inside hi
-      exact Value.cyclicSnapshot_frozen_forgettable hidden hD hc hc' hbc hf (hforget inside hi)
+      intro hi
+      exact Value.cyclicSnapshot_frozen_forgettable hidden hD hc hc' hbc hf (hforget hi)
   | shrBorrow ℓ P α₀ τ₀ α τ =>
       cases hidden with
       | false => exact hv

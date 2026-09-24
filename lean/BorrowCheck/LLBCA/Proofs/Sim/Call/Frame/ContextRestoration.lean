@@ -32,7 +32,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
       obtain ⟨τ, ht, hw, htype, hf, hwt, hforget⟩ := h
       have hw' := value_wf_restore hΓ hdead (fun hr => hvars (.var rfl rfl hr)) hw
       exact ⟨τ, ht, hw', htype.mono hΓ, hvars (.base rfl rfl), hwt,
-        fun inside hi => (hforget inside hi).mono hΓ⟩
+        fun hi => (hforget hi).mono hΓ⟩
   | tuple vs =>
       apply values_wf_of_get
       intro i hi

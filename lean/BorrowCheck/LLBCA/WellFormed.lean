@@ -28,7 +28,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
         /- BC only ever sees the opaque `a`, so the forget constraints declared for
            the type variable are the sole link to the concrete value it stands for:
            record here that the concrete value satisfies them. -/
-        (∀ inside, TyVarForget Δ name inside → Forgettable D Δ Γ ∅ inside v)
+        (TyVarForget Δ name → Forgettable D Δ Γ ∅ false v)
   | .tuple vs => Values.WellFormed D Δ Γ Α vs allowDead
   | .mutLoan vis _ α₀ α τ_f τs =>
       BC.LftLe Γ (some α₀) (some α) ∧

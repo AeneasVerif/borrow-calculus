@@ -107,9 +107,9 @@ theorem evalCall_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftC
       · intro j τ hj hmj
         obtain ⟨υ, hυ, rfl⟩ := mapped_getElem hj
         exact hmove υ (hmv j υ hυ hmj)
-      · intro j τ inside hj hfj
+      · intro j τ hj hfj
         obtain ⟨υ, hυ, rfl⟩ := mapped_getElem hj
-        exact hforget υ inside (hargsWF υ (List.mem_of_getElem? hυ)) (hfg j υ inside hυ hfj)
+        exact hforget υ false (hargsWF υ (List.mem_of_getElem? hυ)) (hfg j υ hυ hfj)
       · intro k hk op hget
         obtain ⟨op₀, hget₀, rfl⟩ := mapped_getElem hget
         exact (hsteps k hk op₀ hget₀ (hstates k (by omega))).1

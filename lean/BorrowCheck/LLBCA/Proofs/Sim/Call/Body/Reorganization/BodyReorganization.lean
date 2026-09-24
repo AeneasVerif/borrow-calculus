@@ -63,8 +63,8 @@ theorem callee_reorg_subtype {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hsig : ∀ α ∈ f_d.lifetimes, BC.LftLive Ξ α)
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
-    (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
-      BC.Forgettable D Δ Γ ∅ inside τ)
+    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+      BC.Forgettable D Δ Γ ∅ false τ)
     (ha : ∀ p ∈ Ω.bindings, p.2.ArityOk D)
     (h : BC.EnvSubtype D f_d.tyVarCtx Ξ Ω Ω')
     (hvalid : BC.Env.AllValidLifetimes Ξ Ω') :

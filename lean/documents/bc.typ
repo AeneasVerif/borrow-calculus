@@ -25,8 +25,8 @@
     ) $,
     $ #nrule(
       name: [TyVar-Forget],
-      $#tyvarconstraint($"name"$, $#tycapforget($"inside"$)$) in Delta."constraints"$,
-      $#jtyforget($Delta$, $"name"$, $"inside"$)$,
+      $#tyvarconstraint($"name"$, $#tycapforget$) in Delta."constraints"$,
+      $#jtyforget($Delta$, $"name"$)$,
     ) $,
   )
 ],
@@ -423,7 +423,7 @@
     ) $,
     $ #nrule(
       name: [Forgettable-Var],
-      $#jtyforget($Delta$, $"name"$, $"inside"'$) quad "inside"' arrow.r.double "inside"$,
+      $#jtyforget($Delta$, $"name"$)$,
       $#jforgetbc($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tvar($"name"$)$)$,
     ) $,
     $ #nrule(
@@ -461,7 +461,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Forgettable-Adt],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(#ov($alpha^?$)\) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\) quad T_(d)."forget" = #psome($C$)$, $C."inside" arrow.r.double "inside" quad #padtlftforgettable($D$, $Gamma$, $T$, $#ov($alpha^?$)$)$, $forall j < #kw("len")\(tau s\), forall "inside"_(j), C."vars"_(j) = "inside"_(j) arrow.r.double #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $"inside"_(j)$, $tau s_(j)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad #kw("len")\(T_(d)."lifetimes"\) = #kw("len")\(#ov($alpha^?$)\) quad #kw("len")\(T_(d)."typeVars"\) = #kw("len")\(tau s\)$, $#padtlftforgettable($D$, $Gamma$, $T$, $#ov($alpha^?$)$) quad forall j < #kw("len")\(tau s\), T_(d)."forget"_(j) = #lltrue arrow.r.double #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau s_(j)$)$),
       $#jforgetbc($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tadt($T$, $#ov($alpha^?$)$, $tau s$)$)$,
     ) $)
   #v(1.4em)
@@ -932,7 +932,7 @@
   #v(1.4em)
   #align(center, text(size: 8pt, $ #nrule(
       name: [Eval-Call],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\)$, $#kw("len")\("ops"\) = #kw("len")\(f_(d)."inputs"\) quad forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau in tau s, #jallvalid($Gamma$, $tau$)$, $forall tau in tau s, #pwellformed($D$, $Delta$, $tau$) quad forall tau in tau s, #pendable($D$, $Delta$, $Gamma$, $tau$)$, $forall c in f_(d)."lifetimeConstraints", #jlftle($Gamma$, $#lsubstfun($f_(d)$, $alpha s$, $c."shorter"$)$, $#lsubstfun($f_(d)$, $alpha s$, $c."longer"$)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dmoveclause($f_(d)$, $j$) arrow.r.double #vmoveable($D$, $Delta$, $tau_(j)$)$, $forall j, forall tau_(j), forall "inside", tau s_(j) = tau_(j) arrow.r.double #dforgetclause($f_(d)$, $j$) = "inside" arrow.r.double #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $"inside"$, $tau_(j)$)$, $Omega s \(0\) = Omega$, $forall k < #kw("len")\("ops"\), forall "op"_(k), "ops"_(k) = "op"_(k) arrow.r.double #jevalop($D$, $Delta$, $Gamma$, $Omega s \(k\)$, $"op"_(k)$, $upsilon s \(k\)$, $Omega s \((k + 1)\)$)$, $& forall k < #kw("len")\("ops"\), forall x, forall tau_(k), f_(d)."inputs"_(k) = (x, tau_(k)) \
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\)$, $#kw("len")\("ops"\) = #kw("len")\(f_(d)."inputs"\) quad forall alpha in alpha s, #jlftlive($Gamma$, $alpha$) quad forall tau in tau s, #jallvalid($Gamma$, $tau$)$, $forall tau in tau s, #pwellformed($D$, $Delta$, $tau$) quad forall tau in tau s, #pendable($D$, $Delta$, $Gamma$, $tau$)$, $forall c in f_(d)."lifetimeConstraints", #jlftle($Gamma$, $#lsubstfun($f_(d)$, $alpha s$, $c."shorter"$)$, $#lsubstfun($f_(d)$, $alpha s$, $c."longer"$)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dmoveclause($f_(d)$, $j$) arrow.r.double #vmoveable($D$, $Delta$, $tau_(j)$)$, $forall j, forall tau_(j), tau s_(j) = tau_(j) arrow.r.double #dforgetclause($f_(d)$, $j$) arrow.r.double #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau_(j)$) quad Omega s \(0\) = Omega$, $forall k < #kw("len")\("ops"\), forall "op"_(k), "ops"_(k) = "op"_(k) arrow.r.double #jevalop($D$, $Delta$, $Gamma$, $Omega s \(k\)$, $"op"_(k)$, $upsilon s \(k\)$, $Omega s \((k + 1)\)$)$, $& forall k < #kw("len")\("ops"\), forall x, forall tau_(k), f_(d)."inputs"_(k) = (x, tau_(k)) \
   & quad arrow.r.double #jsubtype($D$, $Delta$, $Gamma$, $emptyset$, $upsilon s \(k\)$, $#tsubstfun($f_(d)$, $alpha s$, $tau s$, $tau_(k)$)$)$, $#jplaceg($Gamma$, $Omega s \(#kw("len")\("ops"\)\)$, $p$, $#kmut$, $tau_("dest")$, $π_("dest")$) quad #jforgetbc($D$, $Delta$, $Gamma$, $emptyset$, $#llfalse$, $tau_("dest")$)$, $#jcompat($D$, $#tsubstfun($f_(d)$, $alpha s$, $tau s$, $f_(d)."output"$)$, $tau_("dest")$) quad #jenvwrite($Omega s \(#kw("len")\("ops"\)\)$, $π_("dest")$, $#tsubstfun($f_(d)$, $alpha s$, $tau s$, $f_(d)."output"$)$, $Omega'$)$),
       $#jevalstmt($D$, $Delta$, $Gamma$, $Omega$, $#ecall($p$, $f$, $alpha s$, $tau s$, $"ops"$)$, $#fsetinsert($#oabort$, $#fsetsingleton($#ostate($#runit$, $Gamma$, $Omega'$)$)$)$)$,
     ) $))
@@ -2979,7 +2979,7 @@
     ) $,
     $ #nrule(
       name: [Forgettable-Var],
-      $#jtyforget($Delta$, $"name"$, $"inside"'$) quad "inside"' arrow.r.double "inside"$,
+      $#jtyforget($Delta$, $"name"$)$,
       $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#avvar($"name"$, $v_("inner")$))$)$,
     ) $,
     $ #nrule(

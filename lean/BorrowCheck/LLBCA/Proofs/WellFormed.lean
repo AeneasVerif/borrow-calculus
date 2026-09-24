@@ -778,8 +778,8 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact .lit hv
   case var =>
     intros
-    rename_i hv hconstraint hmono _ _
-    exact .var hv hconstraint hmono
+    rename_i hv hconstraint _ _
+    exact .var hv hconstraint
   case tuple =>
     intros
     rename_i hv _ ih Α'' hΑ''
@@ -1145,7 +1145,7 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
     exact .lit (by assumption)
   case var =>
     intros
-    exact .var (by assumption) (by assumption) (by assumption)
+    exact .var (by assumption) (by assumption)
   case tuple =>
     intros
     exact .tuple (by assumption) (by aesop)
@@ -1422,7 +1422,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             exact ⟨τ, hlookup,
               ih (fun h => absurd h (by simp)) hwfInner (by simp_all; omega),
               htype.mono hΓΓ', hvalueFrozen.mono hFrozenSubset, hwfτ,
-              fun inside hinside => (hforget inside hinside).mono hΓΓ'⟩
+              fun hconstraint => (hforget hconstraint).mono hΓΓ'⟩
         | tuple vs =>
             have listKey : ∀ vs : List Value,
                 Values.WellFormed D Δ Γ Α vs allowDead →

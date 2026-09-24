@@ -33,7 +33,7 @@
 #let tyvarconstraint(a, c) = $(#a : #c)$
 #let tycapcopy = raw("Copy")
 #let tycapmove = raw("Move")
-#let tycapforget(inside) = $#raw("Forget")_#inside$
+#let tycapforget = raw("Forget")
 
 // `BC.Path.Disjoint`. The reference writes `disjoint(π_b, π_l)` inline in
 // `ReorgEnd-MutableBorrow-Kill` and friends, with no helper of its own.

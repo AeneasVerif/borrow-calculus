@@ -487,10 +487,9 @@ inductive Forgettable :
     DeclCtx → TyVarCtx → LftCtx → LftSet → Bool → Value → Prop where
   /-- Forgettable-Var -/
   | var : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet}
-      {inside inside' : Bool} {v : Value} {name : String},
+      {inside : Bool} {v : Value} {name : String},
       v = .var name →
-      TyVarForget Δ name inside' →
-      (inside' = true → inside = true) →
+      TyVarForget Δ name →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Box -/
   | box : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool}
@@ -548,7 +547,7 @@ inductive Forgettable :
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Adt -/
   | adt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool}
-      {v : Value} {T : String} {T_d : TypeDecl} {C : ForgetClause}
+      {v : Value} {T : String} {T_d : TypeDecl}
       {αs : List (Option Lifetime)} {τs : List Value},
       v = .adt T αs τs →
       D.HasTypeDecl T T_d →
@@ -558,12 +557,10 @@ inductive Forgettable :
          and `Subtype.forgettable_left` would fail. -/
       (hlenα : T_d.lifetimes.length = αs.length) →
       (hlenτ : T_d.typeVars.length = τs.length) →
-      T_d.forget = some C →
-      (C.inside = true → inside = true) →
       AdtLftForgettable D Γ T αs →
-      (∀ j (hj : j < τs.length) (inside_j : Bool),
-        C.vars[j]? = some (some inside_j) →
-        Forgettable D Δ Γ ∅ inside_j τs[j]) →
+      (∀ j (hj : j < τs.length),
+        T_d.forget[j]? = some true →
+        Forgettable D Δ Γ ∅ false τs[j]) →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Cons -/
   | cons : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool}

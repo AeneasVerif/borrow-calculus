@@ -44,20 +44,15 @@ theorem Forgettable.overwritable_of_wellFormed
     | succ n ih =>
         intro v π hsize hwf hal hc hr hf
         cases hf with
-        | var hv htyvar himp =>
-            rename_i inside' v_inner name
+        | var hv htyvar =>
+            rename_i v_inner name
             subst hv
-            have hinside : inside' = false := by
-              cases inside' with
-              | false => rfl
-              | true => cases himp rfl
-            subst inside'
             obtain ⟨τ, hlook, hwi, hty, hfreeze, hτ, hforget⟩ := hwf
             have hread : Read (.var name v_inner) _ v_inner :=
               .var rfl rfl (.base rfl rfl)
             have hinner := ih (by simp only [Value.var.sizeOf_spec] at hsize; omega)
               hwi hal (hc.read_without_cycle hread (by simp)) (hr.append hread)
-              (hforget false htyvar)
+              (hforget htyvar)
             exact .var rfl hinner
         | lit hv =>
             subst hv

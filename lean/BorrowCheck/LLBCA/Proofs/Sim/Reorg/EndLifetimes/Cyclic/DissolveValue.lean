@@ -661,14 +661,14 @@ private theorem BC.Forgettable.mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       subst hβ
       subst hτ
       exact ⟨hinner, hallow⟩
-  | var htarget _ _ => simp at htarget
+  | var htarget _ => simp at htarget
   | box htarget _ => simp at htarget
   | tuple htarget _ => simp at htarget
   | lit htarget => simp at htarget
   | mutBorrow htarget _ _ => simp at htarget
   | shrBorrow htarget => simp at htarget
   | shrLoan htarget _ _ => simp at htarget
-  | adt htarget _ _ _ _ _ _ => simp at htarget
+  | adt htarget _ _ _ _ _ => simp at htarget
   | cons htarget _ _ _ _ _ => simp at htarget
   | struct htarget _ _ _ _ _ => simp at htarget
   | bot htarget => simp at htarget
@@ -711,10 +711,10 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside (Value.dissolveAt ℓ₀ v_f v) := by
   cases hf with
-  | @var _ _ inside' _ inner name hv hconstraint hmono =>
+  | @var _ _ _ inner name hv hconstraint =>
       subst hv
       simp only [Value.dissolveAt]
-      exact .var rfl hconstraint hmono
+      exact .var rfl hconstraint
   | lit hv =>
       subst hv
       simp only [Value.dissolveAt]
@@ -974,13 +974,13 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
                 hinnerWf huniqueInner.toUnique hfrozen,
               hwfτ.1, ?_⟩,
             .refl (by simp only [Value.dissolveAt, Value.toBC])⟩
-          intro inside hinside
+          intro hconstraint
           exact ihfGen (sizeOf inner)
             (by simp only [Value.var.sizeOf_spec] at hsize; omega)
             (fun _ => rfl) hinnerWf huniqueInner
             (Value.DissolveSide.of_absent
               (Value.Frozen.dissolveAbsent hfrozen))
-            rfl (hwfτ.2 inside hinside)
+            rfl (hwfτ.2 hconstraint)
       | tuple vs =>
           have hresults : ∀ i (hi : i < vs.length),
               (Value.dissolveAt ℓ₀ v_f vs[i]).WellFormed D Δ Γ Α mode ∧

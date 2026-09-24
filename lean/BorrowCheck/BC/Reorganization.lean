@@ -490,10 +490,9 @@ def Value.Endable
         -- premise itself is not guarded: reading `T`'s endability and forget
         -- clauses requires `T` to be declared outright.
         (AdtLftPending Γ αs →
-          ∀ C, T_d.forget = some C →
-            ∀ j (hj : j < τs.length) (inside_j : Bool),
-              C.vars[j]? = some (some inside_j) →
-              Forgettable D Δ Γ ∅ inside_j τs[j])
+          ∀ j (hj : j < τs.length),
+            T_d.forget[j]? = some true →
+            Forgettable D Δ Γ ∅ false τs[j])
   | .cons _ _ _ υs => Values.EndableAll D Δ Γ υs
   | .bot _ => True
 

@@ -225,7 +225,7 @@ theorem forget_of_subtypeTransport
       intros
       trivial
   case fVar =>
-      intro Γ₀ Α inside inside' v name hv hc hi hΓ hΑ hf
+      intro Γ₀ Α inside v name hv hc hΓ hΑ hf
       exact hc.elim
   case fBox =>
       intro Γ₀ Α inside v τ hv hτ ih hΓ hΑ hf
@@ -275,14 +275,14 @@ theorem forget_of_subtypeTransport
         exact .inr (.inl hd')
       · exact (Finset.notMem_empty β hβ).elim
   case fAdt =>
-      intro Γ₀ Α inside v T T_d C αs τs hv hd hlenα hlenτ hclause hi hlfts
+      intro Γ₀ Α inside v T T_d αs τs hv hd hlenα hlenτ hlfts
         hargs ih hΓ hΑ hf
       subst hv
       subst Γ₀
       rw [BC.Value.AllFrozen] at hf
-      exact .adt rfl hd hlenα hlenτ hclause hi
+      exact .adt rfl hd hlenα hlenτ
         (adtLftForgettable hle hf.1 hlfts)
-        (fun j hj inside_j hsel => ih j hj inside_j hsel rfl rfl
+        (fun j hj hsel => ih j hj hsel rfl rfl
           (hf.2 _ (List.getElem_mem hj)))
   case fCons =>
       intro Γ₀ Α inside v T T_d n τs υs hv hd hlenτ hn hlenυ

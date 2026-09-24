@@ -30,9 +30,9 @@ abbrev TyVarCopy (Δ : TyVarCtx) (name : String) : Prop :=
 abbrev TyVarMove (Δ : TyVarCtx) (name : String) : Prop :=
   BC.TyVarMove Δ.toBC name
 
-@[typst "jtyforget" [true, true, true]]
-abbrev TyVarForget (Δ : TyVarCtx) (name : String) (inside : Bool) : Prop :=
-  BC.TyVarForget Δ.toBC name inside
+@[typst "jtyforget" [true, true]]
+abbrev TyVarForget (Δ : TyVarCtx) (name : String) : Prop :=
+  BC.TyVarForget Δ.toBC name
 
 end BorrowCheck.LLBCA
 

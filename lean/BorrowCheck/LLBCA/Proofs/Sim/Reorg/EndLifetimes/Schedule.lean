@@ -502,7 +502,7 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
       BC.Forgettable D Δ.toBC (Γ.killSet Alpha) Α inside τ) :
     BCValueChildSources D Δ Γ Alpha τ := by
   cases hforget with
-  | var htarget hconstraint hmono =>
+  | var htarget hconstraint =>
       subst_vars
       trivial
   | box htarget hinner =>
@@ -531,13 +531,13 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
   | bot htarget =>
       subst_vars
       trivial
-  | adt htarget hdB _ hlenτ hclause _ hlft hvars =>
+  | adt htarget hdB _ hlenτ hlft hvars =>
       subst_vars
       obtain ⟨⟨_, _, _⟩, hargs⟩ := BC.Value.WellFormed.adt_iff.mp hwfτ
       intro T_d hd n k hk
       obtain rfl := hdB.unique hd
       exact BCValueEndableSource_of_forgettable
-        (BC.TypeDecl.fieldTypes_forgettable hD hd hclause hlenτ.symm hargs
+        (BC.TypeDecl.fieldTypes_forgettable hD hd hlenτ.symm hargs
           hlft hvars n (List.getElem_mem hk))
   | struct htarget hdB _ _ hone hτf hfields =>
       subst_vars
@@ -604,7 +604,7 @@ private theorem endable_live_childSources {Δ : TyVarCtx}
           obtain rfl := hde.unique hd
           exact Or.inl ⟨∅, _, .refl rfl,
             BC.TypeDecl.fieldTypes_endable hD hd hlenα hok
-              (fun hg _ _ => BC.TyVarForget.tyArg
+              (fun hg _ => BC.TyVarForget.tyArg
                 (hD.1 T _ hd).1.2.2.2.2.1 hlenτ (hforgetSel hg))
               (fun _ => BC.Values.EndableSel.tyArg hsel) n
               (List.getElem_mem hk),
@@ -711,14 +711,14 @@ private theorem BC.Forgettable.mutLoan_inv' {Δ : BC.TyVarCtx}
       subst hβ
       subst hτ
       exact ⟨hinner, hallow⟩
-  | var htarget _ _ => simp at htarget
+  | var htarget _ => simp at htarget
   | box htarget _ => simp at htarget
   | tuple htarget _ => simp at htarget
   | lit htarget => simp at htarget
   | mutBorrow htarget _ _ => simp at htarget
   | shrBorrow htarget => simp at htarget
   | shrLoan htarget _ _ => simp at htarget
-  | adt htarget _ _ _ _ _ _ => simp at htarget
+  | adt htarget _ _ _ _ _ => simp at htarget
   | cons htarget _ _ _ _ _ => simp at htarget
   | struct htarget _ _ _ _ _ => simp at htarget
   | bot htarget => simp at htarget
@@ -736,14 +736,14 @@ private theorem BC.Forgettable.shrLoan_inv' {Δ : BC.TyVarCtx}
       subst hβ
       subst hτ
       exact ⟨hinner, hallow⟩
-  | var htarget _ _ => simp at htarget
+  | var htarget _ => simp at htarget
   | box htarget _ => simp at htarget
   | tuple htarget _ => simp at htarget
   | lit htarget => simp at htarget
   | mutBorrow htarget _ _ => simp at htarget
   | shrBorrow htarget => simp at htarget
   | mutLoan htarget _ _ => simp at htarget
-  | adt htarget _ _ _ _ _ _ => simp at htarget
+  | adt htarget _ _ _ _ _ => simp at htarget
   | cons htarget _ _ _ _ _ => simp at htarget
   | struct htarget _ _ _ _ _ => simp at htarget
   | bot htarget => simp at htarget
@@ -762,14 +762,14 @@ private theorem BC.Forgettable.mutBorrow_inv' {Δ : BC.TyVarCtx}
       subst hp
       subst hc
       exact ⟨hsub, hinner⟩
-  | var htarget _ _ => simp at htarget
+  | var htarget _ => simp at htarget
   | box htarget _ => simp at htarget
   | tuple htarget _ => simp at htarget
   | lit htarget => simp at htarget
   | shrBorrow htarget => simp at htarget
   | mutLoan htarget _ _ => simp at htarget
   | shrLoan htarget _ _ => simp at htarget
-  | adt htarget _ _ _ _ _ _ => simp at htarget
+  | adt htarget _ _ _ _ _ => simp at htarget
   | cons htarget _ _ _ _ _ => simp at htarget
   | struct htarget _ _ _ _ _ => simp at htarget
   | bot htarget => simp at htarget
@@ -1705,7 +1705,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                   BC.TypeDecl.fieldTypes_endable
                     hinv.wellFormed.declsWf hd hlenβ
                     hok
-                    (fun hg _ _ =>
+                    (fun hg _ =>
                       BC.TyVarForget.tyArg
                         (hinv.wellFormed.declsWf.1 T _ hd).1.2.2.2.2.1
                         hlenτ (hforgetSel hg))

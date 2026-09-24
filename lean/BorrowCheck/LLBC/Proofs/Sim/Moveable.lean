@@ -271,17 +271,12 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     (hf : Forgettable D Δ Γ ∅ false v) : moveShape D Δ Γ v := by
   have hsm := hf.structMoveable_of_wellFormed hD hw hal
   cases hf with
-  | var hv hc hi =>
-      rename_i inside' v_inner name
+  | var hv hc =>
+      rename_i v_inner name
       subst hv
       simp only [moveShape]
-      have hf : inside' = false := by
-        cases inside' with
-        | false => rfl
-        | true => exact (Bool.noConfusion (hi rfl))
-      subst inside'
       obtain ⟨τ, ht, hwv, hty, hfr, hτ, hfc⟩ := hw
-      exact forgotten_shape hD hwv hal (hfc false hc)
+      exact forgotten_shape hD hwv hal (hfc hc)
   | lit hv => subst hv; simp only [moveShape]
   | tuple hv hs =>
       subst hv

@@ -190,8 +190,8 @@ inductive EvalStmt (D : DeclCtx) (Δ : TyVarCtx) :
         LftLe Γ (f_d.lftSubst αs c.shorter) (f_d.lftSubst αs c.longer)) →
       (∀ j τ_j, τs[j]? = some τ_j → f_d.moveClause j = true →
         τ_j.isMoveable D Δ) →
-      (∀ j τ_j inside, τs[j]? = some τ_j → f_d.forgetClause j = some inside →
-        Forgettable D Δ Γ ∅ inside τ_j) →
+      (∀ j τ_j, τs[j]? = some τ_j → f_d.forgetClause j = true →
+        Forgettable D Δ Γ ∅ false τ_j) →
       Ωs 0 = Ω →
       (∀ k < m, ∀ op_k, ops[k]? = some op_k →
         EvalOp D Δ Γ (Ωs k) op_k (υs k) (Ωs (k + 1))) →

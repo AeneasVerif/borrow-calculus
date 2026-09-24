@@ -510,8 +510,7 @@ recursive.
     row-gutter: 1.5em,
     $ #nrule(
       name: [Forgettable-Var],
-      $#jtyforget($Delta$, $a$, $#kw("inside")'$)
-        quad #kw("inside")' arrow.r.double #kw("inside")$,
+      $#jtyforget($Delta$, $a$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $a$)$,
     ) $,
     $ #nrule(
@@ -576,12 +575,10 @@ recursive.
       $#dlookup($cal(D)$, $Tau$) = T_d$,
       $#dfield($T_d$, "lifetimes").#kw("length") = #ov($alpha^?$).#kw("length")
         quad #dfield($T_d$, "typeVars").#kw("length") = #ov($tau$).#kw("length")$,
-      $#dfield($T_d$, "forget") = #psome($(#kw("inside")_Tau, C)$)
-        quad #kw("inside")_Tau arrow.r.double #kw("inside")
-        quad #padtlftforgettable($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$)$,
-      $forall j. quad C[j] = #psome($#kw("inside")_j$) arrow.r.double
+      $#padtlftforgettable($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$)$,
+      $forall j. quad #dat($T_d$, "forget", $j$) arrow.r.double
         #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,
-          $#kw("inside")_j$, $tau_j$)$,
+          $#kw("false")$, $tau_j$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$,
     ) $),

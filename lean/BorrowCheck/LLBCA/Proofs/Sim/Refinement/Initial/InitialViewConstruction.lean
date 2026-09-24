@@ -58,7 +58,7 @@ theorem Write.initial_wellFormed
       have hf' := hf.write hr hw
         (fun h => ⟨h.1, hfrozen h.2.1, h.2.2⟩)
       exact ⟨σ, hσ, ih hr hchild rfl, hrel.hasType_exact ht, hf', hσwf,
-        fun inside hi => hrel.forgettable (hforget inside hi)⟩
+        fun hi => hrel.forgettable (hforget hi)⟩
   | derefBox hv hPi hout hw ih | fakeMutLoan hv hPi hout hw ih =>
       subst_vars
       exact ih (hread.after_child rfl) hsrc rfl

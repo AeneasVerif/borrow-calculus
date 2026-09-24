@@ -33,11 +33,11 @@ structure TyVarCtx.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx)
   move : ∀ {name : String},
     TyVarMove Δ name →
     ∃ τ, Δ.types name = some τ ∧ τ.isMoveable D BC.TyVarCtx.empty
-  /-- Forget constraints agree at their indirection level in the frozen context. -/
-  forget : ∀ {name : String} {inside : Bool},
-    TyVarForget Δ name inside →
+  /-- Forget constraints hold outside an indirection in the frozen context. -/
+  forget : ∀ {name : String},
+    TyVarForget Δ name →
     ∃ τ, Δ.types name = some τ ∧
-      BC.Forgettable D BC.TyVarCtx.empty Γ.frozenOnly ∅ inside τ
+      BC.Forgettable D BC.TyVarCtx.empty Γ.frozenOnly ∅ false τ
 
 theorem TyVarCtx.WellFormed.empty (D : BC.DeclCtx) (Γ : BC.LftCtx) :
     TyVarCtx.WellFormed D TyVarCtx.empty Γ where
@@ -54,10 +54,10 @@ theorem TyVarCtx.WellFormed.withLifetimes
     (h : TyVarCtx.WellFormed D Δ Γ)
     (hfrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ')
-    (hforget : ∀ {name : String} {inside : Bool},
-      TyVarForget Δ name inside →
+    (hforget : ∀ {name : String},
+      TyVarForget Δ name →
       ∃ τ, Δ.types name = some τ ∧
-        BC.Forgettable D BC.TyVarCtx.empty Γ'.frozenOnly ∅ inside τ) :
+        BC.Forgettable D BC.TyVarCtx.empty Γ'.frozenOnly ∅ false τ) :
     TyVarCtx.WellFormed D Δ Γ' where
   concrete := h.concrete
   typesWf := h.typesWf

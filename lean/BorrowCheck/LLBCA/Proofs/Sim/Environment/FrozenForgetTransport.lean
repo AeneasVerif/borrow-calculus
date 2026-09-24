@@ -740,13 +740,13 @@ macro_rules
     exact .invariant (ih₀ _ hm hwa hwb hwa' hwb' hra hrb)
       (ih₁ _ hm hwb hwa hwb' hwa' hrb hra)
   case fVar =>
-    intro _ _ _ _ _ _ he hforget himp _ _ σ _ _ hr
+    intro _ _ _ _ _ he hforget _ _ σ _ _ hr
     subst he
     match σ with
     | .var _ =>
       simp only [BC.KillRel] at hr
       subst hr
-      exact .var rfl hforget himp
+      exact .var rfl hforget
   case fBox =>
     intro _ _ _ _ _ he _ ih Γ_f hm σ hw hw' hr
     subst he
@@ -821,7 +821,7 @@ macro_rules
       · exact Or.inr (Or.inl (hm.dead hdead))
       · exact Or.inr (Or.inr ⟨Ξ.killOpt γ, Finset.mem_image_of_mem _ hγ, hm.le hle⟩)
   case fAdt =>
-    intro _ _ _ _ _ _ _ _ τs he hd hlenα hlenτ hforget himp hlft _ ih
+    intro _ _ _ _ _ _ _ τs he hd hlenα hlenτ hlft _ ih
       Γ_f hm σ hw hw' hr
     subst he
     match σ with
@@ -832,10 +832,10 @@ macro_rules
       rw [BC.Value.WellFormed.adt_iff] at hw hw'
       have hl := hs.length
       refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
-        (by omega) hforget himp (hm.adtLftForgettable hlft) ?_
-      intro j hj inside_j hcv
+        (by omega) (hm.adtLftForgettable hlft) ?_
+      intro j hj hcv
       have hj₀ : j < τs.length := by omega
-      have hfj := ih j hj₀ inside_j hcv _ hm
+      have hfj := ih j hj₀ hcv _ hm
         (hw.2 _ (List.getElem_mem hj₀)) (hw'.2 _ (List.getElem_mem hj))
         (hs.get j hj₀ hj)
       rwa [Finset.image_empty] at hfj

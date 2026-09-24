@@ -59,11 +59,11 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       ∀ α : Option Lifetime, BC.LftDead Γ' α → BC.LftDead Γ α)
     (hTyFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ')
-    (hTyForget : ∀ {name : String} {inside : Bool},
-      TyVarForget Δ name inside →
+    (hTyForget : ∀ {name : String},
+      TyVarForget Δ name →
       ∃ τ, Δ.types name = some τ ∧
         BC.Forgettable D BC.TyVarCtx.empty
-          Γ'.frozenOnly ∅ inside τ)
+          Γ'.frozenOnly ∅ false τ)
     (h : Env.WellFormed D Δ Γ Ω allowDead) :
     Env.WellFormed D Δ Γ' Ω allowDead := by
   refine

@@ -1364,8 +1364,8 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro _ inside v lv hv _ _ _
     exact .lit hv
   case var =>
-    intro _ inside inside' v v_inner name hv hconstraint hmono _ _ _
-    exact .var hv hconstraint hmono
+    intro _ inside v v_inner name hv hconstraint _ _ _
+    exact .var hv hconstraint
   case tuple =>
     intro _ inside v vs hv hcomponents ih hΑ hal hwf
     subst hv
@@ -1611,9 +1611,9 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
                 intro β hβ
                 exact hβ),
               hwfτ.1,
-              fun inside hinside =>
+              fun hconstraint =>
                 Forgettable.addLive hD hfresh BC.LftSet.empty_ne hal hwfInner
-                  (hwfτ.2 inside hinside)⟩
+                  (hwfτ.2 hconstraint)⟩
             exact BC.Subtype.addLive hD hfresh hΑ
               (Value.WellFormed.toBC hwfInner)
               (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh
@@ -2093,7 +2093,7 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     { declsWf := h.declsWf
       tyVarsWf := h.tyVarsWf.withLifetimes
         (fun hlookup => BC.Value.AllFrozen.addLive (h.tyVarsWf.frozen hlookup)) (by
-        intro name inside hconstraint
+        intro name hconstraint
         obtain ⟨τ, hlookup, hforget⟩ :=
           h.tyVarsWf.forget hconstraint
         exact ⟨τ, hlookup,
@@ -2198,7 +2198,7 @@ theorem TyVarCtx.WellFormed.addLive {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply h.withLifetimes
   · intro name τ ht
     exact BC.Value.AllFrozen.addLive (h.frozen ht)
-  · intro name inside hc
+  · intro name hc
     obtain ⟨τ, ht, hf⟩ := h.forget hc
     exact ⟨τ, ht, hf.mono (BC.Ctx.Le.frozenOnly_addLive hfresh)⟩
 

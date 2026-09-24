@@ -30,7 +30,7 @@ private theorem TyVarMove.tyVarCtx_index {T_d : TypeDecl} {a : String}
     (h : TyVarMove T_d.tyVarCtx a) :
     ∃ i, ∃ _ : i < T_d.typeVars.length, (T_d.typeVars[i]).name = a := by
   simp only [TyVarMove, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at h
-  rcases h with ⟨i, hi, C, _, _, heq⟩ | ⟨i, hi, C, inside, _, _, heq⟩
+  rcases h with ⟨i, hi, C, _, _, heq⟩ | ⟨i, hi, _, heq⟩
   · exact ⟨i, hi, by injection heq with h1 _; exact h1.symm⟩
   · exact ⟨i, hi, by injection heq with h1 _; exact h1.symm⟩
 
@@ -435,8 +435,8 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
 /-! ### Substitution for subtyping and forgettability
 
 Unlike `SharedSubtype`, `Forgettable` reads the type-variable context, so the
-induction carries one more piece of data: every type argument must be forgettable
-at the level the declaration's own context ascribes to the corresponding binder.
+induction carries one more piece of data: every selected type argument must be
+forgettable outside an indirection, as required by the declaration's context.
 Both halves have to survive the `Γ.kill` of `Forgettable-MutableBorrow`, which
 is why they are bundled and given a single `kill` lemma. -/
 
@@ -447,8 +447,8 @@ structure SubstOk (D : DeclCtx) (Δ Δ_d : TyVarCtx) (T_d : TypeDecl)
   /- Pinned at `∅`: forgettability is monotone in the index, so this is the
      strongest form of the field, and `Forgettable.of_empty_alpha` reads it at
      whatever index `Forgettable-Var` is applied at. -/
-  var : ∀ (a : String) (b : Bool), TyVarForget Δ_d a b →
-    Forgettable D Δ Γ ∅ b ((T_d.tyArg ρs a).getD (.var a))
+  var : ∀ (a : String), TyVarForget Δ_d a →
+    Forgettable D Δ Γ ∅ false ((T_d.tyArg ρs a).getD (.var a))
 
 /-- Public access to the declaration-substitution induction, retaining the
 original private theorem and its callers. -/
@@ -464,7 +464,7 @@ private theorem SubstOk.kill {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {ρs : List Value} {Γ_d Γ : LftCtx}
     (h : SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ) (β : Option Lifetime) :
     SubstOk D Δ Δ_d T_d αs ρs (Γ_d.kill β) (Γ.kill (β.bind (T_d.lftArg αs))) :=
-  ⟨h.lft.kill β, fun a b hb => (h.var a b hb).mono (Ctx.Le.kill_self _ _)⟩
+  ⟨h.lft.kill β, fun a hb => (h.var a hb).mono (Ctx.Le.kill_self _ _)⟩
 
 /-- The minor premises shared by the two eliminations of `substDecl` below.
 
@@ -673,18 +673,12 @@ macro_rules
           rw [Finset.image_empty] at hs₀ hs₁
           exact .invariant hs₀ hs₁
       case var =>
-          intros; rename_i _ ins ins' _ nm hv htv himp Γ hΓ h₀
+          intros; rename_i _ ins _ nm hv htv Γ hΓ h₀
           subst hv
           simp only [Value.substDecl]
           /- The simulation supplies the type argument at `∅`; forgettability is
              monotone in the index, so it reads at the image index too. -/
-          have hf := hΓ.var nm ins' htv
-          cases ins' with
-          | true => cases himp rfl; exact hf.of_empty_alpha
-          | false =>
-              cases ins with
-              | false => exact hf.of_empty_alpha
-              | true => exact hf.inside_true.of_empty_alpha
+          exact (hΓ.var nm htv).change_indices.of_empty_alpha
       case box_1 =>
           intros; rename_i hv _ ih Γ hΓ h₀
           subst hv
@@ -732,13 +726,13 @@ macro_rules
             (fun hd => hΓ.lft.2 hd)
             (fun ⟨γ, hγ, hle⟩ => ⟨_, Finset.mem_image_of_mem _ hγ, hΓ.lft.1 hle⟩)))
       case adt_1 =>
-          intros; rename_i hv hd hlenα hlenτ hforget hCinside hlftE _ ih Γ hΓ h₀
+          intros; rename_i hv hd hlenα hlenτ hlftE _ ih Γ hΓ h₀
           subst hv
           simp only [Value.substDecl, Value.ArityOk] at h₀ ⊢
           obtain ⟨_, _, _, h₀⟩ := h₀
           refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
-            (by simpa only [List.length_map] using hlenτ) hforget hCinside ?_
-            (fun j hj inside_j hcj => ?_)
+            (by simpa only [List.length_map] using hlenτ) ?_
+            (fun j hj hcj => ?_)
           · obtain ⟨T_dβ, hdβ, βs', hlenβ, hcompβ, hconsβ⟩ := hlftE
             refine ⟨T_dβ, hdβ,
               βs'.map (fun β : Option Lifetime => β.bind (T_d.lftArg αs)),
@@ -752,7 +746,7 @@ macro_rules
           · simp only [List.length_map] at hj
             simp only [List.getElem_map]
             /- `Forgettable-Adt`'s clause premises sit at `∅`. -/
-            have hfj := ih j hj inside_j hcj Γ hΓ (h₀.get j hj)
+            have hfj := ih j hj hcj Γ hΓ (h₀.get j hj)
             rw [Finset.image_empty] at hfj
             exact hfj
       case cons_1 =>
@@ -898,26 +892,25 @@ theorem Forgettable.substDecl_empty {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : Ty
 
 /-! ### The forgettability conditions of a declaration, read at a use site -/
 
-/-- **Every instantiated field type of a declared ADT is forgettable at the
-level recorded in its forget clause**, as soon as the use site satisfies the
-clause: the type arguments selected by the clause are forgettable at the level
-it records, and the ambient context entails the declared lifetime constraints.
+/-- **Every instantiated field type of a declared ADT is forgettable outside
+an indirection**, as soon as the use site satisfies its mandatory constraints:
+selected type arguments are forgettable outside an indirection, and the
+ambient context entails the declared lifetime constraints.
 
 These are exactly the premises of `Forgettable-Adt`, so a folded ADT that is
 forgettable hands down forgettability to each of its instantiated field
 types. -/
 theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
-    {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl} {C : ForgetClause}
+    {Δ : TyVarCtx} {Γ : LftCtx} {T : String} {T_d : TypeDecl}
     {αs : List (Option Lifetime)} {τs : List Value}
     (hd : D.HasTypeDecl T T_d)
-    (hforget : T_d.forget = some C)
     (hlen : τs.length = T_d.typeVars.length)
     (hargs : ∀ v ∈ τs, v.WellFormed D Δ)
     (hlft : AdtLftForgettable D Γ T αs)
-    (hvars : ∀ j (hj : j < τs.length) (inside_j : Bool),
-      C.vars[j]? = some (some inside_j) → Forgettable D Δ Γ ∅ inside_j τs[j])
+    (hvars : ∀ j (hj : j < τs.length),
+      T_d.forget[j]? = some true → Forgettable D Δ Γ ∅ false τs[j])
     (n : Nat) {τ : Value} (hτ : τ ∈ T_d.fieldTypes n αs τs) :
-    Forgettable D Δ Γ ∅ C.inside τ := by
+    Forgettable D Δ Γ ∅ false τ := by
   obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hτ
   -- the constructor at index `n` is either a real one or the empty default
   have hctor : T_d.ctor n ∈ T_d.constructors := by
@@ -926,8 +919,8 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     | none => rw [hn] at hf; simp at hf
     | some Ctor => simpa using List.mem_of_getElem? hn
   have hdecl : Forgettable D T_d.tyVarCtx
-      (T_d.lftCtx (hD.1 T T_d hd).1) ∅ C.inside f :=
-    (hD.1 T T_d hd).2.2.2.2.1.1 C hforget _ hctor f hf
+      (T_d.lftCtx (hD.1 T T_d hd).1) ∅ false f :=
+    (hD.1 T T_d hd).2.2.2.2.1.1 _ hctor f hf
   /- `AdtLftForgettable` only entails the declared constraints at a witness `αs'`
      the arguments may be weakened to, so forgettability is obtained there first
      and pulled back along the resulting subtyping. -/
@@ -937,7 +930,7 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     (SubstHdrT.ofLft (τs := τs)
       ⟨hD, hlen.symm, hlen.symm, hargs, hargs, rfl⟩
       (TypeDecl.lftArg_bridge (hD.1 T T_d hd).1.2.2.2.1 hlenα hcompα))
-    (Γ₀ := Γ) (Α₀ := ∅) (ins₀ := C.inside) (g₀ := f.substDecl T_d αs' τs) ?_
+    (Γ₀ := Γ) (Α₀ := ∅) (ins₀ := false) (g₀ := f.substDecl T_d αs' τs) ?_
     (Ctx.Le.refl Γ)
     ⟨(hD.1 T T_d hd).2.2.1 _ hctor f hf,
       (by
@@ -945,20 +938,16 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
         exact hD.wellFormedCtors hd _ hctor i hi)⟩).1 Variance.le_refl rfl
   refine Forgettable.substDecl_empty (Δ := Δ) hD hdecl Γ ⟨LftSubstOk.of_entailed hcons, ?_⟩
     (hD.ctor_arityOk hd n hf)
-  intro a b hb
+  intro a hb
   simp only [TyVarForget, TypeDecl.tyVarCtx, Set.mem_ofPred_eq] at hb
-  rcases hb with ⟨i, hi, _, _, _, heq⟩ | ⟨i, hi, C', inside, hforget', hvi, heq⟩
+  rcases hb with ⟨i, hi, _, _, _, heq⟩ | ⟨i, hi, hvi, heq⟩
   · exact absurd heq (by simp)
   · injection heq with hname hcap
-    injection hcap with hins
-    subst hname; subst hins
-    rw [hforget] at hforget'
-    injection hforget' with hCC
-    subst hCC
+    subst hname
     have hiρ : i < τs.length := by omega
     rw [TypeDecl.tyArg_getElem (hD.1 T T_d hd).1.2.2.2.2.1 hi,
       List.getElem?_eq_getElem hiρ, Option.getD_some]
-    exact hvars i hiρ b hvi
+    exact hvars i hiρ hvi
 
 end BorrowCheck.BC
 

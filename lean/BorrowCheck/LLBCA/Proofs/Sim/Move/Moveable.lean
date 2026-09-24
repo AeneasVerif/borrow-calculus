@@ -56,14 +56,14 @@ private theorem bcForgettable_mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
       rcases hd with hin | hdead
       · simp at hin
       · exact ⟨hdead, hinner⟩
-  | var hv _ _ => simp at hv
+  | var hv _ => simp at hv
   | box hv _ => simp at hv
   | tuple hv _ => simp at hv
   | lit hv => simp at hv
   | mutBorrow hv _ _ => simp at hv
   | shrBorrow hv => simp at hv
   | shrLoan hv _ _ => simp at hv
-  | adt hv _ _ _ _ _ _ => simp at hv
+  | adt hv _ _ _ _ _ => simp at hv
   | cons hv _ _ _ _ _ => simp at hv
   | struct hv _ _ _ _ _ => simp at hv
   | bot hv => simp at hv
@@ -81,14 +81,14 @@ private theorem bcForgettable_shrLoan_dead {Δ : TyVarCtx} {Γ : LftCtx}
       · simp at hin
       · exact hdead
       · simp at hγ
-  | var hv _ _ => simp at hv
+  | var hv _ => simp at hv
   | box hv _ => simp at hv
   | tuple hv _ => simp at hv
   | lit hv => simp at hv
   | mutBorrow hv _ _ => simp at hv
   | shrBorrow hv => simp at hv
   | mutLoan hv _ _ => simp at hv
-  | adt hv _ _ _ _ _ _ => simp at hv
+  | adt hv _ _ _ _ _ => simp at hv
   | cons hv _ _ _ _ _ => simp at hv
   | struct hv _ _ _ _ _ => simp at hv
   | bot hv => simp at hv
@@ -209,18 +209,13 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
     | succ n ih =>
         intro v hsize hwf hal h
         cases h with
-        | var hv htyvar himp =>
-            rename_i inside' v_inner name
+        | var hv htyvar =>
+            rename_i v_inner name
             subst hv
-            have hinside' : inside' = false := by
-              cases inside' with
-              | false => rfl
-              | true => exact absurd (himp rfl) (by simp)
-            subst hinside'
             obtain ⟨_, _, hwfInner, _, _, _, hforget⟩ := hwf
             simp only [Value.StructMoveable]
             simp only [Value.var.sizeOf_spec] at hsize
-            exact ih (by omega) hwfInner hal (hforget false htyvar)
+            exact ih (by omega) hwfInner hal (hforget htyvar)
         | lit hv =>
             subst hv
             simp only [Value.StructMoveable]

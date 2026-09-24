@@ -152,8 +152,8 @@
 #let jtyvar(delta, name, capability) = $#delta tack.r #name : #capability$
 #let jtycopy(delta, name) = jtyvar(delta, name, kw("Copy"))
 #let jtymove(delta, name) = jtyvar(delta, name, kw("Move"))
-/// Forgettability constraint: Δ ⊢ a : Forget_inside
-#let jtyforget(delta, name, inside) = jtyvar(delta, name, $#kw("Forget")_#inside$)
+/// Forgettability constraint: Δ ⊢ a : Forget
+#let jtyforget(delta, name) = jtyvar(delta, name, kw("Forget"))
 
 #let tyvarempty = $emptyset$
 

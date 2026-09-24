@@ -1686,9 +1686,9 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
       intro Α inside hforget hnone hwf hΑ
       subst_vars
       cases hforget with
-      | var hv hty himp =>
+      | var hv hty =>
           cases hv
-          exact .var rfl hty himp
+          exact .var rfl hty
       | _ => simp only [reduceCtorEq] at *
   | tuple hsource htarget hlen hcomponents ih =>
       rename_i vs vs'
@@ -2026,9 +2026,9 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
           /- The clause's forgettability index is the fixed `∅`, while the
              ambient well-formedness index is `Α`; the structural transport is
              what keeps the two apart. -/
-          fun inside hinside =>
+          fun hconstraint =>
             Forgettable.endLifetimesStructural hD hctx hinner
-              (hforget inside hinside) hnone hwfInner.bcWellFormed hΑempty⟩
+              (hforget hconstraint) hnone hwfInner.bcWellFormed hΑempty⟩
     | tuple hsource htarget hlen hcomponents ih =>
         rename_i vs vs'
         subst_vars

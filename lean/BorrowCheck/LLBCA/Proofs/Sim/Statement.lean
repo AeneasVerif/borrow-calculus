@@ -356,7 +356,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
             · intro name τ hlookup
               exact BC.Value.AllFrozen.mono hle.2.1
                 (hinv₁.core.wellFormedAndLive.tyVarsWf.frozen hlookup)
-            · intro name inside hconstraint
+            · intro name hconstraint
               obtain ⟨τ, hlookup, hforget⟩ :=
                 hinv₁.core.wellFormedAndLive.tyVarsWf.forget hconstraint
               have hfrozen := hinv₁.core.wellFormedAndLive.tyVarsWf.frozen hlookup

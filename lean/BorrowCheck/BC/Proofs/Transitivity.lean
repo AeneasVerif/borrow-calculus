@@ -290,24 +290,24 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       obtain ⟨⟨T_dw', hdw', _, hlenτd'⟩, hwτs'⟩ := Value.WellFormed.adt_iff.mp hwb
       rw [hdw'.unique hd] at hlenτd'
       cases hb with
-      | adt hb2 hdb _ _ hforget hinside hent hfg =>
+      | adt hb2 hdb _ _ hent hfg =>
           injection hb2 with hT hα2 hτ2
           subst hT; subst hα2; subst hτ2
-          rw [hdb.unique hd] at hforget
-          refine .adt rfl hd hlenαd hlenτd hforget hinside
+          rw [hdb.unique hd] at hfg
+          refine .adt rfl hd hlenαd hlenτd
             (AdtLftForgettable.ofComp hd hlenα
               (fun i hi => LftComp.mono hΓ (hα i hi)) hent) ?_
-          intro j hj insj hvj
+          intro j hj hvj
           /- `TypeDecl.WfForgettable` forbids contravariant forget-selected
              parameters, so the header premise at `j` can be read covariantly. -/
           have hcov : Variance.covariant ≤ T_d.tyVarVariance j := by
-            have hne := hD.forget_var_ne_contravariant hd hforget (by omega) hvj
+            have hne := hD.forget_var_ne_contravariant hd (by omega) hvj
             cases hv : T_d.tyVarVariance j with
             | covariant => exact Variance.le_refl
             | contravariant => exact absurd hv hne
             | invariant => exact Variance.le_invariant
           exact (ihτ j hj).1 hcov (hwτs _ (List.getElem_mem hj)) hΓ
-            (hfg j (by omega) insj hvj)
+            (hfg j (by omega) hvj)
       | struct hb2 hdb _ _ hone hτf2 hfg =>
           injection hb2 with hT hα2 hτ2
           subst hT; subst hα2; subst hτ2
@@ -381,13 +381,13 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       have hff : ∀ τ ∈ T_d.fieldTypes n αs' τs',
           Forgettable D Δ Γ' Α' ins τ := by
         cases hb with
-        | adt hb2 hdb _ _ hforget hinside hent hfg =>
+        | adt hb2 hdb _ _ hent hfg =>
             injection hb2 with hT hα hτ
             subst hT; subst hα; subst hτ
-            rw [hdb.unique hd] at hforget
+            rw [hdb.unique hd] at hfg
             intro τ hτmem
-            exact ((TypeDecl.fieldTypes_forgettable hD hd hforget hlenτ'.symm
-              hwτs' hent hfg n hτmem).mono_inside hinside).of_empty_alpha
+            exact (TypeDecl.fieldTypes_forgettable hD hd hlenτ'.symm
+              hwτs' hent hfg n hτmem).change_indices.of_empty_alpha
         | struct hb2 hdb _ _ hone hτf2 hfg =>
             injection hb2 with hT hα hτ
             subst hT; subst hα; subst hτ

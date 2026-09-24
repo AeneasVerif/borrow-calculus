@@ -15,7 +15,7 @@ theorem TyVarCtx.WellFormed.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply h.withLifetimes
   · intro name τ ht
     exact BC.Value.AllFrozen.mono hle.2.1 (h.frozen ht)
-  · intro name inside hc
+  · intro name hc
     obtain ⟨τ, ht, hf⟩ := h.forget hc
     exact ⟨τ, ht, FrozenForget.forget_frozenOnly_mono hD hle
       (h.typesWf ht) (h.frozen ht) hf⟩
@@ -103,7 +103,7 @@ theorem TyVarCtx.WellFormed.killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply h.withLifetimes
   · intro name τ ht
     exact BC.Value.AllFrozen.mono (by rw [hg.killSet_frozen]) (h.frozen ht)
-  · intro name inside hc
+  · intro name hc
     obtain ⟨τ, ht, hf⟩ := h.forget hc
     exact ⟨τ, ht, hf.mono hctx⟩
 

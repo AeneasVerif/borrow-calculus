@@ -1357,8 +1357,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     row-gutter: 1.5em,
     $ #nrule(
       name: [Forgettable-Var],
-      $#jtyforget($Delta$, $a$, $#kw("inside")'$)
-        quad #kw("inside")' arrow.r.double #kw("inside")$,
+      $#jtyforget($Delta$, $a$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avvar($a$, $v$)$)$,
     ) $,

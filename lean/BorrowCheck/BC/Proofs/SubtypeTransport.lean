@@ -211,11 +211,10 @@ private theorem le_compose_of_ne_contra {p q r : Variance}
     contravariant. -/
 theorem DeclCtx.WellFormed.forget_var_ne_contravariant {D : DeclCtx} (hD : D.WellFormed)
     {U : String} {U_d : TypeDecl} (hd : D.HasTypeDecl U U_d)
-    {C : ForgetClause} (hC : U_d.forget = some C)
-    {j : Nat} (hj : j < U_d.typeVars.length) {inside_j : Bool}
-    (hvj : C.vars[j]? = some (some inside_j)) :
+    {j : Nat} (hj : j < U_d.typeVars.length)
+    (hvj : U_d.forget[j]? = some true) :
     U_d.tyVarVariance j ≠ Variance.contravariant := by
-  have h := (hD.1 U U_d hd).2.2.2.2.1.2 C hC j hj inside_j hvj
+  have h := (hD.1 U U_d hd).2.2.2.2.1.2 j hj hvj
   simpa only [TypeDecl.tyVarVariance, List.getElem?_eq_getElem hj, Option.map_some,
     Option.getD_some] using h
 
@@ -400,8 +399,8 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
   case contravariant => intros; trivial
   case invariant => intros; trivial
   case fvar =>
-      intro Γ' Α₀ ins ins' v name he htv hins hΓ p f hf
-      have d : Forgettable D Δ Γ' Α₀ ins v := .var he htv hins
+      intro Γ' Α₀ ins v name he htv hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .var he htv
       subst he
       cases f with
       | var a => exact hdr.varForget hΓ hf d
@@ -565,10 +564,10 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩
   case fadt =>
-      intro Γ' Α₀ ins v U U_d C bs σs
-        he hd hlenα hlenτ hforget hinside hent hfg ih hΓ p f hf
+      intro Γ' Α₀ ins v U U_d bs σs
+        he hd hlenα hlenτ hent hfg ih hΓ p f hf
       have d : Forgettable D Δ Γ' Α₀ ins v :=
-        .adt he hd hlenα hlenτ hforget hinside hent hfg
+        .adt he hd hlenα hlenτ hent hfg
       subst he
       cases f with
       | adt U' cs gs =>
@@ -578,7 +577,7 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
             subst hU; subst hb; subst hg
             obtain ⟨_, hcl, _, hgl⟩ := hf.adt_inv hd
             refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
-              (by simpa only [List.length_map] using hlenτ) hforget hinside ?_ ?_
+              (by simpa only [List.length_map] using hlenτ) ?_ ?_
             · refine AdtLftForgettable.ofComp hd
                 (by simp only [List.length_map]) ?_ hent
               intro i hi
@@ -587,20 +586,20 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
               obtain ⟨l, hl, hcli, hle⟩ := hcl i hi
               rw [hcli]
               exact hdr.lftAt hΓ hl (Variance.le_trans (Variance.le_compose hp) hle)
-            · intro j hj insj hvj
+            · intro j hj hvj
               simp only [List.length_map] at hj
               simp only [List.getElem_map]
-              exact (ih j (by simp only [List.length_map]; omega) insj hvj hΓ
+              exact (ih j (by simp only [List.length_map]; omega) hvj hΓ
                 (hgl j hj)).1
                 (le_compose_of_ne_contra
-                  (hD.forget_var_ne_contravariant hd hforget (by omega) hvj) hp)
+                  (hD.forget_var_ne_contravariant hd (by omega) hvj) hp)
                 (by simp only [List.getElem_map])
           · simp only [Value.substDecl] at he ⊢
             injection he with hU hb hg
             subst hU; subst hb; subst hg
             obtain ⟨_, hcl, _, hgl⟩ := hf.adt_inv hd
             refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
-              (by simpa only [List.length_map] using hlenτ) hforget hinside ?_ ?_
+              (by simpa only [List.length_map] using hlenτ) ?_ ?_
             · refine AdtLftForgettable.ofComp hd
                 (by simp only [List.length_map]) ?_ hent
               intro i hi
@@ -610,13 +609,13 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
               rw [hcli]
               exact LftComp.of_reverse
                 (hdr.lftAt hΓ hl (Variance.le_trans (Variance.reverse_le_compose hp) hle))
-            · intro j hj insj hvj
+            · intro j hj hvj
               simp only [List.length_map] at hj
               simp only [List.getElem_map]
-              exact (ih j (by simp only [List.length_map]; omega) insj hvj hΓ
+              exact (ih j (by simp only [List.length_map]; omega) hvj hΓ
                 (hgl j hj)).2
                 (le_compose_of_ne_contra
-                  (hD.forget_var_ne_contravariant hd hforget (by omega) hvj) hp)
+                  (hD.forget_var_ne_contravariant hd (by omega) hvj) hp)
                 (by simp only [List.getElem_map])
       | var a => exact hdr.varForget hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,

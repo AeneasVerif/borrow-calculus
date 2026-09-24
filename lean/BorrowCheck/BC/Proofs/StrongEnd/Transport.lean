@@ -952,11 +952,11 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
         (ih' hctx ((hsub.wellFormed_iff hD).mp hw) h₁ h₀)
   case var =>
       intros
-      rename_i hv hconstraint hmono _ _ _ hctx hw hend heq
+      rename_i hv hconstraint _ _ _ hctx hw hend heq
       subst heq
       subst hv
       rw [Value.EndLifetimes.var_inv hend]
-      exact .var rfl hconstraint hmono
+      exact .var rfl hconstraint
   case box_1 =>
       intros
       rename_i hv hinner ih _ _ _ hctx hw hend heq
@@ -1031,7 +1031,7 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
           Finset.mem_image_of_mem _ hγ, hctx.lftLe hle⟩)
   case adt_1 =>
       intros
-      rename_i hv hd hlenα hlenτ hforget hCinside hlft hvars ih _ _ _ hctx hw hend heq
+      rename_i hv hd hlenα hlenτ hlft hvars ih _ _ _ hctx hw hend heq
       subst heq
       subst hv
       obtain ⟨τe, hout, hlen, hends⟩ :=
@@ -1039,9 +1039,9 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
       subst hout
       exact .adt rfl hd (by simpa only [endLftArgs, List.length_map] using hlenα)
         (hlenτ.trans hlen)
-        hforget hCinside (AdtLftForgettable.endLifetimes hlft hctx)
-        (fun j hj i_j hC =>
-          ih j (by omega) i_j hC hctx
+        (AdtLftForgettable.endLifetimes hlft hctx)
+        (fun j hj hC =>
+          ih j (by omega) hC hctx
             ((Value.WellFormed.adt_iff.mp hw).2 _ (List.getElem_mem (by omega)))
             (hends j (by omega)) rfl)
   case cons_1 =>
@@ -1162,10 +1162,10 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
     | consAdt | adtStruct | covariant | contravariant | invariant =>
       intros; trivial
   case fVar =>
-      intros; rename_i hv hconstraint hmono _ _ _ hw hend
+      intros; rename_i hv hconstraint _ _ _ hw hend
       subst hv
       rw [Value.EndLifetimes.var_inv hend]
-      exact .var rfl hconstraint hmono
+      exact .var rfl hconstraint
   case fBox =>
       intros; rename_i hv _ ih _ _ hctx hw hend
       subst hv
@@ -1222,15 +1222,15 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       · exact Or.inr (Or.inr ⟨endLifetime Ξ γ,
           Finset.mem_image_of_mem _ hγ, hctx.lftLe hle⟩)
   case fAdt =>
-      intros; rename_i hv hd hlenα hlenτ hforget hCinside hlft _ ih _ _ hctx hw hend
+      intros; rename_i hv hd hlenα hlenτ hlft _ ih _ _ hctx hw hend
       subst hv
       obtain ⟨τe, hout, hlen, hends⟩ := Value.EndLifetimes.adt_inv hend
       subst hout
       exact .adt rfl hd (by simpa only [endLftArgs, List.length_map] using hlenα)
         (hlenτ.trans hlen)
-        hforget hCinside (AdtLftForgettable.endLifetimes hlft hctx)
-        (fun j hj i_j hC => by
-          have hfj : _ := ih j (by omega) i_j hC hctx
+        (AdtLftForgettable.endLifetimes hlft hctx)
+        (fun j hj hC => by
+          have hfj : _ := ih j (by omega) hC hctx
             ((Value.WellFormed.adt_iff.mp hw).2 _ (List.getElem_mem (by omega)))
             (hends j (by omega))
           rwa [Finset.image_empty] at hfj)

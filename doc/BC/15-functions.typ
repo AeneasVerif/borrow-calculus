@@ -32,7 +32,7 @@ The moveability and forgettability clauses, and the lifetime constraints, are
 the same as for type declarations (@sec-type-declarations):
 $
   #kw("move_clause") ::=& a : #kw("Move") | a : emptyset && "moveability clause" \
-  #kw("forget_clause") ::=& a : #kw("Forget")_#kw("inside") | a : emptyset
+  #kw("forget_clause") ::=& a : #kw("Forget") | a : emptyset
     && "forgettability clause" \
   #kw("lifetime_constraint") ::=& alpha <= beta &&
 $
@@ -56,11 +56,9 @@ gives the function declaration $f_d$. Given a function declaration $f_d$ we writ
   $#dat($f_d$, "move", $j$)$ the boolean stating whether the type parameter of
   index $j$ must be moveable;
 - $#dfield($f_d$, "forget")$: its forgettability clauses, with
-  $#dat($f_d$, "forget", $j$)$ the optional $#kw("inside")$ boolean of the type
-  parameter of index $j$: $#psome($#kw("inside")$)$ for
-  $a_j : #kw("Forget")_#kw("inside")$, and $emptyset$ for $a_j : emptyset$, which
-  imposes no condition. Unlike a type declaration, a function declaration carries
-  no declaration-level $#kw("inside")$ boolean, so each clause carries its own;
+  $#dat($f_d$, "forget", $j$)$ the boolean stating whether the type parameter
+  of index $j$ must satisfy #kw("Forget"), that is, forgettability with
+  $#kw("inside") = #kw("false")$; $a_j : emptyset$ imposes no condition;
 - $#dfield($f_d$, "lifetimeConstraints")$: its lifetime constraints.
 
 We write $#dtyvarctx($f_d$)$ for the *type-variable context of* $f_d$: it binds

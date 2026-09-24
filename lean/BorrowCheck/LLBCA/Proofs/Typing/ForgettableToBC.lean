@@ -73,7 +73,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       intros
       subst_vars
       simp only [Value.toBC]
-      exact .var rfl (by assumption) (by assumption)
+      exact .var rfl (by assumption)
   case tuple =>
       intros
       subst_vars

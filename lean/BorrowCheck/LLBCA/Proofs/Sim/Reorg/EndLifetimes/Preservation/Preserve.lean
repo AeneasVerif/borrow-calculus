@@ -23,12 +23,12 @@ instead. -/
 private theorem Forgettable.var_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {name : String} {v : Value}
     (h : Forgettable D Δ Γ Α inside (.var name v)) :
-    ∃ inside', TyVarForget Δ name inside' ∧ (inside' = true → inside = true) := by
+    TyVarForget Δ name := by
   cases h with
-  | var htarget hconstraint hmono =>
+  | var htarget hconstraint =>
       injection htarget with hname _
       subst hname
-      exact ⟨_, hconstraint, hmono⟩
+      exact hconstraint
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
@@ -54,7 +54,7 @@ private theorem Forgettable.tuple_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       injection htarget with hvs
       subst hvs
       exact hcomponents
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
   | deadMutBorrow htarget hbc => simp at htarget
@@ -83,7 +83,7 @@ theorem Forgettable.mutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hp
       subst hv
       exact ⟨hsub, hinner⟩
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | deadMutBorrow htarget hbc => simp at htarget
@@ -111,7 +111,7 @@ theorem Forgettable.deadMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hp
       subst hc
       exact hbc
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
@@ -140,7 +140,7 @@ theorem Forgettable.cyclicMutBorrow_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hp
       subst hc
       exact ⟨hsub, hbc⟩
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
@@ -171,7 +171,7 @@ private theorem Forgettable.virtualMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hf
       subst hs
       exact ⟨hbc, hinner⟩
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
@@ -197,7 +197,7 @@ theorem Forgettable.fakeMutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hβ
       subst hv
       exact ⟨hallow, hinner⟩
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
@@ -227,7 +227,7 @@ theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hβ
       subst hv
       exact ⟨hallow, hinner⟩
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
@@ -252,7 +252,7 @@ private theorem Forgettable.box_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       injection htarget with hv
       subst hv
       exact hinner
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
@@ -292,7 +292,7 @@ private theorem Forgettable.adtValue_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hτs
       subst hvs
       exact ⟨_, hd, hlenα, hlenτ, hm, hlenvs, hclause, hfields⟩
-  | var htarget hconstraint hmono => simp at htarget
+  | var htarget hconstraint => simp at htarget
   | lit htarget => simp at htarget
   | tuple htarget hcomponents => simp at htarget
   | mutBorrow htarget hsub hinner => simp at htarget
@@ -679,18 +679,17 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
         Value.Frozen.write hfrozen hreadInner hinner hnewFrozen
       /- The obligation is at `∅` while the ambient index is `Α`, so it is
          transported structurally rather than through `Forgettable.of_toBC`. -/
-      have houtForget : ∀ inside : Bool, TyVarForget Δ name inside →
-          Forgettable D Δ (Γ.killSet Alpha) ∅ inside out := by
-        intro inside hinside
+      have houtForget : TyVarForget Δ name →
+          Forgettable D Δ (Γ.killSet Alpha) ∅ false out := by
+        intro hconstraint
         exact hpres.forgettable (ForgetSide.of_frozen hfrozen)
-          (hwfτ.2 inside hinside)
+          (hwfτ.2 hconstraint)
       refine ⟨⟨τ, hlookup, hpres.wellFormed, houtType, houtFrozen, hwfτ.1,
           houtForget⟩,
         by simpa only [Value.Endable] using hpres.endable,
         .refl (by simp only [Value.toBC]), ?_⟩
       intro Α' inside hside hf
-      obtain ⟨inside', hconstraint, hmono⟩ := Forgettable.var_inv hf
-      exact .var rfl hconstraint hmono
+      exact .var rfl (Forgettable.var_inv hf)
   | @derefBox source new target inner out P Q
       hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget

@@ -32,10 +32,10 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : InitialViews D Δ Γ_s v w) (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w := by
   cases hf with
-  | var hv hx hi =>
+  | var hv hx =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .var rfl hx hi
+      exact .var rfl hx
   | lit hv =>
       subst v
       rw [h.invert]

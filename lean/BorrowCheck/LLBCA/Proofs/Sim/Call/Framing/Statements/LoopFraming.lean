@@ -49,7 +49,7 @@ theorem loop_entry_realization
     · intro name τ ht
       exact BC.Value.AllFrozen.mono hle.2.1
         (hi.core.wellFormedAndLive.tyVarsWf.frozen ht)
-    · intro name inside hc
+    · intro name hc
       obtain ⟨τ, ht, hf⟩ := hi.core.wellFormedAndLive.tyVarsWf.forget hc
       exact ⟨τ, ht, FrozenForget.forget_frozenOnly_mono hD hle
         (hi.core.wellFormedAndLive.tyVarsWf.typesWf ht)

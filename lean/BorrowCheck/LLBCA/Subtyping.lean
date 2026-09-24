@@ -577,10 +577,9 @@ inductive Forgettable :
     BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Bool → Value → Prop where
   /-- Forgettable-Var -/
   | var : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet}
-      {inside inside' : Bool} {v v_inner : Value} {name : String},
+      {inside : Bool} {v v_inner : Value} {name : String},
       v = .var name v_inner →
-      TyVarForget Δ name inside' →
-      (inside' = true → inside = true) →
+      TyVarForget Δ name →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Literal -/
   | lit : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}

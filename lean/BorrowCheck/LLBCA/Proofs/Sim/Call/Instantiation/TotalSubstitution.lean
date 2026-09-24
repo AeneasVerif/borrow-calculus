@@ -12,7 +12,7 @@ private noncomputable def finiteDecl (F : Finset Lifetime) (B : Finset String) :
     typeVars := B.toList.map (fun a => ⟨a, .invariant⟩)
     constructors := []
     move := none
-    forget := none
+    forget := B.toList.map (fun _ => false)
     «end» := B.toList.map (fun _ => false)
     lifetimeConstraints := ∅ }
 
@@ -90,9 +90,9 @@ private theorem exists_exact_adapter {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
     {Ξ Γ : BC.LftCtx} {σ : BC.Subst} (B : Finset String) (Α : BC.LftSet)
     (vs : List BC.Value)
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
-    (hbound : ∀ a b, BC.TyVarForget Δ_d a b → a ∈ B)
-    (hvars : ∀ a b, BC.TyVarForget Δ_d a b →
-      BC.Forgettable D Δ Γ ∅ b (σ.applyTy a)) :
+    (hbound : ∀ a, BC.TyVarForget Δ_d a → a ∈ B)
+    (hvars : ∀ a, BC.TyVarForget Δ_d a →
+      BC.Forgettable D Δ Γ ∅ false (σ.applyTy a)) :
     ∃ T_d αs τs,
       BC.SubstOk D Δ Δ_d T_d αs τs Ξ Γ ∧
       (∀ v ∈ vs, v.subst σ = v.substDecl T_d αs τs) ∧
@@ -114,9 +114,9 @@ private theorem exists_exact_adapter {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
   refine ⟨finiteDecl F B', F.toList.map (fun α => some (σ.applyLft α)),
     B'.toList.map σ.applyTy, ?_, ?_, ?_⟩
   · refine ⟨finiteDecl_lftSubstOk hsupport hm, ?_⟩
-    intro a b ha
-    rw [finiteDecl_tyArg (Finset.mem_union_left _ (hbound a b ha))]
-    exact hvars a b ha
+    intro a ha
+    rw [finiteDecl_tyArg (Finset.mem_union_left _ (hbound a ha))]
+    exact hvars a ha
   · intro v hv
     exact subst_eq_substDecl_of_support v
       (fun _ ha => finiteDecl_lftArg (hFV v hv ha))
@@ -136,9 +136,9 @@ theorem subtype_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.LftCt
     {σ : BC.Subst} {Α : BC.LftSet} {a b : BC.Value}
     (hD : D.WellFormed) (B : Finset String)
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
-    (hbound : ∀ x inside, BC.TyVarForget Δ_d x inside → x ∈ B)
-    (hvars : ∀ x inside, BC.TyVarForget Δ_d x inside →
-      BC.Forgettable D Δ Γ ∅ inside (σ.applyTy x))
+    (hbound : ∀ x, BC.TyVarForget Δ_d x → x ∈ B)
+    (hvars : ∀ x, BC.TyVarForget Δ_d x →
+      BC.Forgettable D Δ Γ ∅ false (σ.applyTy x))
     (ha : a.ArityOk D) (hb : b.ArityOk D) (h : BC.Subtype D Δ_d Ξ Α a b) :
     BC.Subtype D Δ Γ (Α.image (Option.map σ.applyLft)) (a.subst σ) (b.subst σ) := by
   obtain ⟨T_d, αs, τs, hok, he, hi⟩ :=
@@ -151,9 +151,9 @@ theorem forgettable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx} {Ξ Γ : BC.L
     {σ : BC.Subst} {Α : BC.LftSet} {inside : Bool} {a : BC.Value}
     (hD : D.WellFormed) (B : Finset String)
     (hm : FrozenForget.LftMorphism (Option.map σ.applyLft) Ξ Γ)
-    (hbound : ∀ x inside, BC.TyVarForget Δ_d x inside → x ∈ B)
-    (hvars : ∀ x inside, BC.TyVarForget Δ_d x inside →
-      BC.Forgettable D Δ Γ ∅ inside (σ.applyTy x))
+    (hbound : ∀ x, BC.TyVarForget Δ_d x → x ∈ B)
+    (hvars : ∀ x, BC.TyVarForget Δ_d x →
+      BC.Forgettable D Δ Γ ∅ false (σ.applyTy x))
     (ha : a.ArityOk D) (h : BC.Forgettable D Δ_d Ξ Α inside a) :
     BC.Forgettable D Δ Γ (Α.image (Option.map σ.applyLft)) inside (a.subst σ) := by
   obtain ⟨T_d, αs, τs, hok, he, hi⟩ :=

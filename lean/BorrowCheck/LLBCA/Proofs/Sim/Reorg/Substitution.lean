@@ -773,10 +773,10 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
       exact .invariant ih ih'
   case fvar =>
       intros
-      rename_i hτ hconstraint hmono hcompat
+      rename_i hτ hconstraint hcompat
       subst hτ
       simp only [BC.Value.substLifetimes]
-      exact .var rfl hconstraint hmono
+      exact .var rfl hconstraint
   case fbox =>
       intros
       rename_i hτ _ ih hcompat
@@ -835,14 +835,14 @@ private theorem BC.substLifetimesBoth {Δ : TyVarCtx}
             BC.LftLe.substLifetimesTight σ hle⟩)
   case fadt =>
       intros
-      rename_i hτ hd hlenα hlenτ hforget hCinside hlft _ ih hcompat
+      rename_i hτ hd hlenα hlenτ hlft _ ih hcompat
       subst hτ
       simp only [BC.Value.substLifetimes]
       refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
-        (by simpa only [List.length_map] using hlenτ) hforget hCinside
+        (by simpa only [List.length_map] using hlenτ)
         (BC.AdtLftForgettable.substLifetimes σ hlft)
-        (fun j hj inside_j hC => ?_)
-      have harg := ih j (by simpa using hj) inside_j hC
+        (fun j hj hC => ?_)
+      have harg := ih j (by simpa using hj) hC
       simp only [Finset.image_empty] at harg
       simpa only [List.getElem_map] using harg
   case fstruct =>
@@ -911,10 +911,10 @@ private theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
   | covariant | contravariant | invariant => intros; trivial
   case fvar =>
       intros
-      rename_i hτ hconstraint hmono hcompat
+      rename_i hτ hconstraint hcompat
       subst hτ
       simp only [BC.Value.substLifetimes]
-      exact .var rfl hconstraint hmono
+      exact .var rfl hconstraint
   case fbox =>
       intros
       rename_i hτ _ ih hcompat
@@ -973,14 +973,14 @@ private theorem BC.Forgettable.substLifetimes {Δ : TyVarCtx}
             BC.LftLe.substLifetimesTight σ hle⟩)
   case fadt =>
       intros
-      rename_i hτ hd hlenα hlenτ hforget hCinside hlft _ ih hcompat
+      rename_i hτ hd hlenα hlenτ hlft _ ih hcompat
       subst hτ
       simp only [BC.Value.substLifetimes]
       refine .adt rfl hd (by simpa only [List.length_map] using hlenα)
-        (by simpa only [List.length_map] using hlenτ) hforget hCinside
+        (by simpa only [List.length_map] using hlenτ)
         (BC.AdtLftForgettable.substLifetimes σ hlft)
-        (fun j hj inside_j hC => ?_)
-      have harg := ih j (by simpa using hj) inside_j hC
+        (fun j hj hC => ?_)
+      have harg := ih j (by simpa using hj) hC
       simp only [Finset.image_empty] at harg
       simpa only [List.getElem_map] using harg
   case fstruct =>
@@ -1086,10 +1086,10 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
     simp only [Value.substLifetimes]
     exact .lit rfl
   case var =>
-    intro Α inside inside' v v_inner name hv hconstraint hmono
+    intro Α inside v v_inner name hv hconstraint
     subst hv
     simp only [Value.substLifetimes]
-    exact .var rfl hconstraint hmono
+    exact .var rfl hconstraint
   case tuple =>
     intro Α inside v vs hv hcomponents ih
     subst hv
@@ -1797,9 +1797,9 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               hfrozenSub.mono (fun _ hα =>
                 hcompat.mem_frozen hfixes hfrozenLive hα)
             refine ⟨τ, hlookup, hwfInner', htype', hfrozen', hwfτ,
-              fun inside hinside => ?_⟩
+              fun hconstraint => ?_⟩
             have hf :=
-              Forgettable.substLifetimes σ (hforget inside hinside)
+              Forgettable.substLifetimes σ (hforget hconstraint)
             simpa only [Finset.image_empty] using hf
         | tuple vs =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
@@ -3527,7 +3527,7 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
         intro name τ hlookup
         exact BC.Value.AllFrozen.substCtx_fixed hcompat hfixes Γ.frozenLive
           (h.tyVarsWf.frozen hlookup)) (by
-        intro name inside hconstraint
+        intro name hconstraint
         obtain ⟨τ, hlookup, hforget⟩ :=
           h.tyVarsWf.forget hconstraint
         exact ⟨τ, hlookup, hforget.mono
@@ -3657,10 +3657,10 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} 
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
     (htyVarsFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ')
-    (htyVarsForget : ∀ {name : String} {inside : Bool},
-      TyVarForget Δ name inside →
+    (htyVarsForget : ∀ {name : String},
+      TyVarForget Δ name →
       ∃ τ, Δ.types name = some τ ∧
-        BC.Forgettable D BC.TyVarCtx.empty Γ'.frozenOnly ∅ inside τ)
+        BC.Forgettable D BC.TyVarCtx.empty Γ'.frozenOnly ∅ false τ)
     (h : Env.WellFormedAndLive D Δ Γ Ω) :
     Env.WellFormedAndLive D Δ Γ' Ω := by
   refine
@@ -3753,11 +3753,11 @@ theorem Env.WellFormedAndLive.freeze {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     cases hd with
     | mem hn => exact .mem hn
     | empty => exact .empty
-  have hforget : ∀ {name : String} {inside : Bool},
-      TyVarForget Δ name inside →
+  have hforget : ∀ {name : String},
+      TyVarForget Δ name →
       ∃ τ, Δ.types name = some τ ∧
-        BC.Forgettable D BC.TyVarCtx.empty Γ.freeze.frozenOnly ∅ inside τ := by
-    intro name inside hf
+        BC.Forgettable D BC.TyVarCtx.empty Γ.freeze.frozenOnly ∅ false τ := by
+    intro name hf
     obtain ⟨τ, ht, hforget⟩ := h.tyVarsWf.forget hf
     exact ⟨τ, ht, FrozenForget.forget_frozenOnly_mono h.declsWf hle
       (h.tyVarsWf.typesWf ht) (h.tyVarsWf.frozen ht) hforget⟩
@@ -3771,10 +3771,10 @@ theorem Env.SimInvariant.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} {Ω : Env}
     (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
     (htyVarsFrozen : ∀ {name : String} {τ : BC.Value},
       Δ.types name = some τ → τ.AllFrozen Γ')
-    (htyVarsForget : ∀ {name : String} {inside : Bool},
-      TyVarForget Δ name inside →
+    (htyVarsForget : ∀ {name : String},
+      TyVarForget Δ name →
       ∃ τ, Δ.types name = some τ ∧
-        BC.Forgettable D BC.TyVarCtx.empty Γ'.frozenOnly ∅ inside τ)
+        BC.Forgettable D BC.TyVarCtx.empty Γ'.frozenOnly ∅ false τ)
     (h : Env.SimInvariant D Δ Γ [] Ω) :
     Env.SimInvariant D Δ Γ' [] Ω := by
   exact ⟨⟨h.core.wellFormedAndLive.mono hΓΓ' hfrozen hDeadBack hlive
@@ -3916,7 +3916,7 @@ theorem TyVarCtx.WellFormed.renameLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
   apply h.withLifetimes
   · intro name τ ht
     exact BC.Value.AllFrozen.substCtx_fixed hcompat hfixes Γ.frozenLive (h.frozen ht)
-  · intro name inside hc
+  · intro name hc
     obtain ⟨τ, ht, hf⟩ := h.forget hc
     exact ⟨τ, ht, hf.mono (BC.Ctx.Le.frozenOnly_subst_fixed hcompat hfixes Γ.frozenLive)⟩
 

@@ -52,9 +52,9 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
       (Ξ.killSet Alpha) (Γ.killSet Beta))
     (hback : ∀ {α}, BC.LftDead (Γ.killSet Beta) (α.map σ.applyLft) →
       BC.LftDead (Ξ.killSet Alpha) α)
-    (hbound : ∀ x inside, BC.TyVarForget Δ_d x inside → x ∈ B)
-    (hforget : ∀ x inside, BC.TyVarForget Δ_d x inside →
-      BC.Forgettable D Δ (Γ.killSet Beta) ∅ inside (σ.applyTy x))
+    (hbound : ∀ x, BC.TyVarForget Δ_d x → x ∈ B)
+    (hforget : ∀ x, BC.TyVarForget Δ_d x →
+      BC.Forgettable D Δ (Γ.killSet Beta) ∅ false (σ.applyTy x))
     (hvars : ∀ x, (σ.applyTy x).Endable D Δ (Γ.killSet Beta)) :
     ∀ {τ : BC.Value}, τ.ArityOk D → τ.Endable D Δ_d (Ξ.killSet Alpha) →
       (τ.subst σ).Endable D Δ (Γ.killSet Beta) := by
@@ -90,9 +90,9 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
             αs.map (fun α => α.map σ.lft) := by congr 1
         simpa only [BC.TypeDecl.lftArg_map (f := Option.map σ.applyLft) rfl, hmap] using hs
       · exact endable_selected_subst (fun τ hτ => ih τ hτ (ha.mem hτ)) hselected
-      · intro hp C hC j hj inside hvar
+      · intro hp j hj hvar
         have hj' : j < τs.length := by simpa using hj
-        have hs := hforgotten (pending_subst_back hback hp) C hC j hj' inside hvar
+        have hs := hforgotten (pending_subst_back hback hp) j hj' hvar
         have ht := forgettable_subst hD B hmk hbound hforget (ha.get j hj') hs
         simpa only [List.getElem_map, Finset.image_empty] using ht
   | cons T n τs υs ihτ ihυ =>
@@ -118,8 +118,8 @@ theorem callee_endable_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     (hw : ∀ τ ∈ τs, τ.WellFormed D Δ)
     (hl : ∀ τ ∈ τs, τ.AllValidLifetimes Γ)
     (heargs : ∀ τ ∈ τs, τ.Endable D Δ Γ)
-    (hf : ∀ j τ inside, τs[j]? = some τ → f_d.forgetClause j = some inside →
-      BC.Forgettable D Δ Γ ∅ inside τ)
+    (hf : ∀ j τ, τs[j]? = some τ → f_d.forgetClause j = true →
+      BC.Forgettable D Δ Γ ∅ false τ)
     (ha : τ.ArityOk D) (he : τ.Endable D f_d.tyVarCtx (Ξ.killSet Alpha)) :
     (τ.subst σ).Endable D Δ ((liftContext Γ Ξ σ.applyLft).killSet (Alpha.image σ.applyLft)) := by
   have hctx := liftContext_killSet hσlft hfresh hsig hgroup
