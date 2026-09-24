@@ -677,7 +677,7 @@ inductive Forgettable :
   | box : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}
       {v v_inner : Value},
       v = .box v_inner →
-      Forgettable D Δ Γ Α inside v_inner →
+      Forgettable D Δ Γ Α true v_inner →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Adt -/
   | adt : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : BC.LftSet} {inside : Bool}

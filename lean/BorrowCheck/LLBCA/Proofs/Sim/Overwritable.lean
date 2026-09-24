@@ -162,15 +162,7 @@ theorem Forgettable.overwritable_of_wellFormed
                     omega)
                   hwi hal.2.2 (hc.read_without_cycle hread (by simp)) (hr.append hread) hforget
                 exact .deadShrBorrowSome rfl hinner
-        | box hv hforget =>
-            rename_i v_inner
-            subst hv
-            have hread : Read (.box v_inner) _ v_inner :=
-              .derefBox rfl rfl (.base rfl rfl)
-            have hinner := ih (v := v_inner)
-              (by simp only [Value.box.sizeOf_spec] at hsize; omega)
-              hwf hal (hc.read_without_cycle hread (by simp)) (hr.append hread) hforget
-            exact .box rfl hinner
+        | box hv => exact .box hv
         | adt hv hd hα hτ hn hlen hclause hfields =>
             rename_i Τ T_d n cons αs τs vs
             subst hv

@@ -466,7 +466,7 @@ corresponding borrows.
   [$#poverwritable($Omega$, $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$)$], [$::=$],
     [$forall v_i in (#ov($v$)), #poverwritable($Omega$, $v_i$)$],
   [$#poverwritable($Omega$, $#vbox($v$)$)$], [$::=$],
-    [$#poverwritable($Omega$, $v$)$],
+    [$#kw("true")$],
   [$#poverwritable($Omega$, $#vmb($ell$, $v$)$)$], [$::=$], [$#kw("true")$],
   [$#poverwritable($Omega$, $#vsb($ell$, $P$, $tau$)$)$], [$::=$], [$#kw("true")$],
   [$#poverwritable($Omega$, $#vcmb($ell$, $tau$, $v$)$)$], [$::=$], [$#kw("true")$],

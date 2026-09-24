@@ -835,8 +835,8 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     exact .deadShrBorrow hv
   case box =>
     intros
-    rename_i hv _ ih Α'' hΑ''
-    exact .box hv (ih Α'' hΑ'')
+    rename_i hv _ ih Α'' _
+    exact .box hv (ih Α'' (fun _ _ => Or.inl rfl))
   case adt =>
     intros
     rename_i hv hd hshape hlenτ hm hlenvs hclause _ ih Α'' hΑ''

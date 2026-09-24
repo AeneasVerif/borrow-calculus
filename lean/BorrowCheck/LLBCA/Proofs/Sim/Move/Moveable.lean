@@ -42,7 +42,7 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx LftLive LftLiveOpt LftDead)
 
-/-- A BC mutable loan that is forgettable outside a mutable borrow has a dead
+/-- A BC mutable loan that is forgettable outside a mutable borrow or box has a dead
     lifetime, and its inner type is itself forgettable. -/
 private theorem bcForgettable_mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
     {Α : BC.LftSet} {α : Option Lifetime} {τ : BC.Value}
@@ -68,7 +68,7 @@ private theorem bcForgettable_mutLoan_inv {Δ : TyVarCtx} {Γ : LftCtx}
   | struct hv _ _ _ _ _ => simp at hv
   | bot hv => simp at hv
 
-/-- A BC shared loan that is forgettable outside a mutable borrow has a dead lifetime. -/
+/-- A BC shared loan forgettable outside a mutable borrow or box has a dead lifetime. -/
 private theorem bcForgettable_shrLoan_dead {Δ : TyVarCtx} {Γ : LftCtx}
     {α : Option Lifetime} {τ : BC.Value}
     (h : BC.Forgettable D Δ.toBC Γ ∅ false (.shrLoan α τ)) :
@@ -181,7 +181,7 @@ private theorem adt_fieldsLive {Γ : LftCtx} {T : String} {n : Nat} {cons : Bool
 
 /-- **In LLBC^α, forgettability implies structural moveability.**
 
-    Outside a mutable borrow, a forgettable value has no reachable loan with a
+    Outside a mutable borrow or box, a forgettable value has no reachable loan with a
     non-empty lifetime: `Forgettable-MutableLoan` and its siblings force the
     lifetime dead, and `Value.AllValidLifetimes` forces it live, so it must be
     the empty lifetime. Unlike its BC counterpart the LLBC^α judgement recurses

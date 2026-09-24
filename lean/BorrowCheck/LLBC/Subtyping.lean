@@ -6,7 +6,7 @@ public import BorrowCheck.LLBC.Path
 
 namespace BorrowCheck.LLBC
 
-/-- Structural overwritability: traverse fields and boxes, stop at borrows,
+/-- Structural overwritability: traverse fields, stop at borrows and boxes,
     and require shared-loan identifiers to have no borrowers in the environment. -/
 @[rules "LLBC overwritable-value rules", "Overwritable",
   typst "poverwritable" [true, true] false]
@@ -21,7 +21,7 @@ inductive Overwritable : Env → Value → Prop where
       {τs : List BC.Value} {vs : List Value},
       v = .adt Τ n τs vs → (∀ w ∈ vs, Overwritable Ω w) → Overwritable Ω v
   | box : ∀ {Ω : Env} {v v₀ : Value},
-      v = .box v₀ → Overwritable Ω v₀ → Overwritable Ω v
+      v = .box v₀ → Overwritable Ω v
   | mutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId},
       v = .mutBorrow ℓ v₀ → Overwritable Ω v
   | shrBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {P : Projs} {τ : BC.Value},

@@ -196,14 +196,14 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           hj.imp (fun hdead => LftDead.leDead hdead (hΓ.lftLe hle))
             (fun ⟨γ, hγ, hγle⟩ => ⟨γ, hγ, LftLe.trans (hΓ.lftLe hle) hγle⟩))
   case box =>
-      intro _ _ _ _ _ _ ha hb' _ ih hwa _ _ _ hΓ hΑ hb
+      intro _ _ _ _ _ _ ha hb' _ ih hwa _ _ _ hΓ _ hb
       subst ha; subst hb'
       have hwi := Value.WellFormed.box_iff.mp hwa
       cases hb with
       | box hb' hforget =>
           injection hb'
           subst_vars
-          exact .box rfl (ih hwi hΓ hΑ hforget)
+          exact .box rfl (ih hwi hΓ (fun _ _ => Or.inl rfl) hforget)
       | _ => simp only [reduceCtorEq] at *
   case tuple =>
       intro _ _ _ _ as _ ha hb' _ _ ih hwa _ _ _ hΓ hΑ hb

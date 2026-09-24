@@ -1579,7 +1579,9 @@ theorem Forgettable.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case contravariant => intros; trivial
   case invariant => intros; trivial
   case fVar => intros; rename_i hv hconstraint _ _; exact .var hv hconstraint
-  case fBox => intros; rename_i hv _ ih Α'' hΑ''; exact .box hv (ih Α'' hΑ'')
+  case fBox =>
+      intros; rename_i hv _ ih Α'' _
+      exact .box hv (ih Α'' (fun _ _ => Or.inl rfl))
   case fTuple =>
       intros; rename_i hv _ ih Α'' hΑ''
       exact .tuple hv (fun i hi => ih i hi Α'' hΑ'')
@@ -1967,8 +1969,8 @@ private theorem Forgettable.killSet_mono {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lft
     Forgettable D Δ (Γ.killSet Alpha) Α inside v :=
   h.mono (Ctx.Le.killSet_self Γ Alpha)
 
-/-- A value forgettable outside a mutable borrow remains forgettable inside
-    one, where live loans are permitted.
+/-- A value forgettable outside a mutable borrow or box remains forgettable
+    inside one, where live loans are permitted.
 
     The recursion is on the *derivation* rather than on `sizeOf v`, because
     `Forgettable-Struct`'s premise is about `field_types`, which a recursive
@@ -2000,8 +2002,8 @@ theorem Forgettable.inside_true {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       intros; rename_i hv hconstraint _
       exact .var hv hconstraint
   case fBox =>
-      intros; rename_i hv _ ih hins
-      exact .box hv (ih hins)
+      intros; rename_i hv hinner _ _
+      exact .box hv hinner
   case fTuple =>
       intros; rename_i hv _ ih hins
       exact .tuple hv (fun i hi => ih i hi hins)

@@ -11,7 +11,7 @@ def Env.NoSharedBorrowFor (Ω : Env) (ℓ : LoanId) : Prop :=
   ∀ π P α₀ τ₀ α τ, ¬ EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ)
 
 /-- Structural overwritability follows retained values but stops at concrete
-    borrow boundaries. It does not inspect lifetimes or stored type views. -/
+    borrow and box boundaries. It does not inspect lifetimes or stored type views. -/
 @[rules "LLBCα overwritable-value rules", "Overwritable",
   typst "poverwritable" [true, true] false]
 inductive Overwritable : Env → Value → Prop where
@@ -22,7 +22,7 @@ inductive Overwritable : Env → Value → Prop where
   | tuple : ∀ {Ω : Env} {v : Value} {vs : List Value},
       v = .tuple vs → (∀ w ∈ vs, Overwritable Ω w) → Overwritable Ω v
   | box : ∀ {Ω : Env} {v v₀ : Value},
-      v = .box v₀ → Overwritable Ω v₀ → Overwritable Ω v
+      v = .box v₀ → Overwritable Ω v
   | adt : ∀ {Ω : Env} {v : Value} {Τ : String} {n : Nat} {cons : Bool}
       {αs? : Option (List (Option Lifetime))} {τs : List BC.Value} {υs : List Value},
       v = .adt Τ n cons αs? τs υs →

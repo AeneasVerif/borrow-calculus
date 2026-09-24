@@ -390,8 +390,8 @@ theorem Value.Frozen.dissolveAbsent {Γ : LftCtx} {ℓ₀ : LoanId} {v : Value}
     the index inert; an *absent* loan makes the obligation vacuous; otherwise
     `Α_l` is subsumed by `Α`, which is `Value.WellFormed.change_alpha`'s
     premise. The forgettable descent preserves it: `Forgettable-MutableBorrow`
-    is the only rule that moves the index, and it moves it to `inside = true`;
-    every other rule keeps `(Α, inside)` and only shrinks the value. -/
+    and `Forgettable-Box` move the index to `inside = true`;
+    every other recursive value premise keeps `(Α, inside)`. -/
 def Value.DissolveSide (Γ : LftCtx) (ℓ₀ : LoanId) (Α_l Α : BC.LftSet)
     (inside : Bool) (v : Value) : Prop :=
   inside = true ∨ Value.DissolveAbsent ℓ₀ v ∨
@@ -854,7 +854,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
           omega)
         hwf
         (fun hread => hunique (.derefBox rfl rfl hread))
-        (hside.step (fun _ _ hread => ⟨_, .derefBox rfl rfl hread⟩))
+        (Value.DissolveSide.inside rfl)
         rfl hinner
   | @adt _ _ _ T T_d n cons αs σs vs hv hd hlenα hlenτ hm
       hlenvs hclause hfields =>

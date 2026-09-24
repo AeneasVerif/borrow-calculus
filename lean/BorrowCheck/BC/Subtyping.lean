@@ -495,7 +495,7 @@ inductive Forgettable :
   | box : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool}
       {v τ : Value},
       v = .box τ →
-      Forgettable D Δ Γ Α inside τ →
+      Forgettable D Δ Γ Α true τ →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Tuple -/
   | tuple : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool}
@@ -533,7 +533,7 @@ inductive Forgettable :
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-SharedLoan.
 
-      A shared loan is forgettable when we are inside a mutable borrow, when its
+      A shared loan is forgettable when we are inside a mutable borrow or a box, when its
       lifetime is dead, or when it is *subsumed* by an enclosing target-side
       shared loan recorded in `Α` — the same side condition as
       `Subtype-SharedLoan-Subsumed`. Without the third disjunct

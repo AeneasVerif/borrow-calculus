@@ -418,7 +418,7 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Forgettable-Box],
-      $#jforgetbc($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $tau$)$,
+      $#jforgetbc($D$, $Delta$, $Gamma$, $Α$, $#lltrue$, $tau$)$,
       $#jforgetbc($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $#tbox($tau$)$)$,
     ) $,
     $ #nrule(
@@ -1718,7 +1718,7 @@
     ) $,
     $ #nrule(
       name: [Overwritable-Box],
-      $#poverwritable($Omega$, $v_(0)$)$,
+      $$,
       $#poverwritable($Omega$, $#vbox($v_(0)$)$)$,
     ) $,
     $ #nrule(
@@ -3046,7 +3046,7 @@
     ) $,
     $ #nrule(
       name: [Forgettable-Box],
-      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $v_("inner")$)$,
+      $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $#lltrue$, $v_("inner")$)$,
       $#jforgetv($D$, $Delta$, $Gamma$, $Α$, $"inside"$, $(#tbox($v_("inner")$))$)$,
     ) $,
   )
@@ -3099,7 +3099,7 @@
     ) $,
     $ #nrule(
       name: [Overwritable-Box],
-      $#poverwritable($Omega$, $v_(0)$)$,
+      $$,
       $#poverwritable($Omega$, $#tbox($v_(0)$)$)$,
     ) $,
   )

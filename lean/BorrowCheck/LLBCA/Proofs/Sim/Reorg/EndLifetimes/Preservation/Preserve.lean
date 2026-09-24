@@ -246,7 +246,7 @@ theorem Forgettable.shrLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
 private theorem Forgettable.box_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {inside : Bool} {v : Value}
     (h : Forgettable D Δ Γ Α inside (.box v)) :
-    Forgettable D Δ Γ Α inside v := by
+    Forgettable D Δ Γ Α true v := by
   cases h with
   | box htarget hinner =>
       injection htarget with hv
@@ -708,10 +708,8 @@ theorem Value.endWrite_preserves_transport_side {Δ : TyVarCtx}
         by simpa only [Value.Endable] using hpres.endable, by
         simpa only [Value.toBC] using
           BC.Subtype.box rfl rfl hpres.subtype, ?_⟩
-      intro Α' inside hside hf
-      exact .box rfl
-        (hpres.forgettable (hside.descend (fun h => h))
-          (Forgettable.box_inv hf))
+      intro Α' inside _ hf
+      exact .box rfl (hpres.forgettable ForgetSide.inside (Forgettable.box_inv hf))
   | @derefMutBorrow source new target ℓ α₀ α τ_p
       current out P Q hsource hP htarget hinner ih =>
       intro hsourceWf hsourceEndable hread hnewWf hnewForget

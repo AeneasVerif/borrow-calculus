@@ -40,11 +40,11 @@ theorem Overwritable.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw
       have hi' : i < vs.length := by simpa only [he.length_eq] using hi
       exact ih _ (List.getElem_mem hi') (he.get hi' hi)
-  | box hv h ih =>
+  | box hv =>
       subst hv
       rw [ToLLBC.cases_iff] at he
       obtain ⟨w, rfl, he⟩ := he
-      exact .box rfl (ih he)
+      exact .box rfl
   | adt hv h ih =>
       rename_i Τ n cons αs τs υs
       subst hv

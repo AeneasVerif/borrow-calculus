@@ -406,7 +406,8 @@ Ending this last borrows requires that $stmutb(gamma, tu32)$ is a subtype of $st
 
 == Assignments: outer loans
 
-We are not allowed to override a value that contains outer loans (that is, loans that are not themselves inside borrows or *boxes* - LLBC would forbid the latter but it is sound):
+We are not allowed to override a value that contains outer loans (that is, loans
+that are not themselves inside borrows or *boxes*):
 
 ```rust
 let mut x = 0;
@@ -422,7 +423,9 @@ x = 1;
 // We can now perform the assignment (which leaves the environment unchanged).
 ```
 
-#info[*Boxed loans*: note that overwriting boxed loans is not that useful as doing it will generally trigger a drop. Moreover, it will probably require ending the loan anyway because of the forgettable judgement.]
+#info[*Boxed loans*: forgetting a box does not require ending its inner loans.
+However, deallocating it with #box[Eval-Free] requires checking the inner type for
+forgettability (that is, the box must not contain outer loans)]
 
 == Assignments: forgettable judgement <sec-example-forgettable>
 

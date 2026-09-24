@@ -1433,7 +1433,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     ) $,
     $ #nrule(
       name: [Forgettable-Box],
-      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $v$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#avbox($v$)$)$,
     ) $,
     $ #nrule(
@@ -1543,7 +1543,7 @@ $
   [$#poverwritable($Omega$, $(#ov($v$))$)$], [$::=$],
     [$forall v_i in (#ov($v$)), #poverwritable($Omega$, $v_i$)$],
   [$#poverwritable($Omega$, $#avbox($v$)$)$], [$::=$],
-    [$#poverwritable($Omega$, $v$)$],
+    [$#kw("true")$],
   [$#poverwritable($Omega$,
     $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$,
       $#ov($tau$)$, $#ov($upsilon$)$)$)$], [$::=$],

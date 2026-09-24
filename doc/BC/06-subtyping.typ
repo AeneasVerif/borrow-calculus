@@ -490,14 +490,20 @@ The forgettable judgement
 $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$)$
 carries the same parameters as the subtyping judgement, together with the
 $#kw("inside")$ boolean that records whether the current type appears inside
-a mutable borrow (we need it for loans: for instance a mutable loan is forgettable
-only if it appears inside a mutable borrow).
+a mutable borrow or a box ((we need it for loans: a loan is forgettable
+only if it appears inside a mutable borrow or a box).
 
 A mutable borrow is forgettable when:
 - in the future, when the borrow's lifetime is killed, the current type is
   a subtype of its promised type
 - its current type is itself forgettable (at $#kw("inside") = #kw("true")$).
-A loan is forgettable when it is inside a mutable borrow or its lifetime is
+
+A box is forgettable when its inner type is forgettable at
+$#kw("inside") = #kw("true")$. The reason is that forgetting a box does not
+deallocate it (it leaks it): the box is thus allowed to contain outer borrows;
+in contrast, #box[Eval-Free] separately requires
+its inner type to be forgettable at $#kw("inside") = #kw("false")$.
+A loan is forgettable when it is inside a mutable borrow or a box, or its lifetime is
 dead; a *shared* loan is additionally forgettable when it is subsumed by an
 enclosing shared loan recorded in $Alpha$, exactly as in
 #box[Subtype-SharedLoan-Subsumed]. Subtyping and forgettability are mutually
@@ -515,7 +521,7 @@ recursive.
     ) $,
     $ #nrule(
       name: [Forgettable-Box],
-      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $tau$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $tau$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $#tbox($tau$)$)$,
     ) $,
     $ #nrule(
