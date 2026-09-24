@@ -596,20 +596,20 @@ private theorem endable_live_childSources {Δ : TyVarCtx}
           trivial
       | adt T αs τs =>
           simp only [BC.Value.Endable] at hend
-          obtain ⟨hok, T_de, hde, hsel, hforgetSel⟩ := hend
-          obtain ⟨⟨T_dw, hdw, hlenα, hlenτ⟩, _⟩ :=
-            BC.Value.WellFormed.adt_iff.mp hwfS
-          obtain rfl := hde.unique hdw
-          intro T_d hd n k hk
-          obtain rfl := hde.unique hd
-          exact Or.inl ⟨∅, _, .refl rfl,
-            BC.TypeDecl.fieldTypes_endable hD hd hlenα hok
-              (fun hg _ => BC.TyVarForget.tyArg
-                (hD.1 T _ hd).1.2.2.2.2.1 hlenτ (hforgetSel hg))
-              (fun _ => BC.Values.EndableSel.tyArg hsel) n
-              (List.getElem_mem hk),
-            BC.TypeDecl.fieldTypes_allLive hlive.1 hlive.2 n
-              (List.getElem_mem hk)⟩
+          obtain ⟨T_de, hde, hend⟩ := hend
+          by_cases hp : BC.AdtLftPending (Γ.killSet Alpha) αs
+          · rw [if_pos hp] at hend
+            exact BCValueChildSources_of_forgettable hD hwfS hend
+          · rw [if_neg hp] at hend
+            obtain ⟨⟨T_dw, hdw, hlenα, hlenτ⟩, _⟩ :=
+              BC.Value.WellFormed.adt_iff.mp hwfS
+            obtain rfl := hde.unique hdw
+            intro T_d hd n k hk
+            obtain rfl := hde.unique hd
+            obtain ⟨τ', heq, he, hl⟩ :=
+              BC.TypeDecl.fieldTypes_endable_equiv hD hd hlenα hlenτ hp hend
+                hlive.1 hlive.2 n (List.getElem_mem hk)
+            exact Or.inl ⟨∅, τ', heq.1, he, hl⟩
       | cons T n τs υs =>
           simp only [BC.Value.Endable] at hend
           intro k hk
@@ -1686,7 +1686,7 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 simp only [Value.Endable] at hendAdt
                 obtain ⟨lfts, he, hendBC⟩ := hendAdt
                 subst αs
-                obtain ⟨⟨T_d, hd, _, hα, hτ, _, hfields⟩, _, _⟩ := hwf
+                obtain ⟨⟨T_d, hd, _, hα, hτ, _, hfields⟩, _, hwτs⟩ := hwf
                 have hlenβ := (hα lfts rfl).symm
                 have hlenτ := hτ.symm
                 have hfieldData := hfields
@@ -1698,28 +1698,16 @@ private theorem Env.ReorgInvariant.read_endableTarget {Δ : TyVarCtx}
                 have htype :=
                   hfieldData.2.2 rfl index hi hiField
                 rw [hget] at htype
-                simp only [BC.Value.Endable] at hendBC
-                obtain ⟨hok, T_de, hde, hsel, hforgetSel⟩ := hendBC
-                obtain rfl := hde.unique hd
-                have hendField :=
-                  BC.TypeDecl.fieldTypes_endable
-                    hinv.wellFormed.declsWf hd hlenβ
-                    hok
-                    (fun hg _ =>
-                      BC.TyVarForget.tyArg
-                        (hinv.wellFormed.declsWf.1 T _ hd).1.2.2.2.2.1
-                        hlenτ (hforgetSel hg))
-                    (fun _ => BC.Values.EndableSel.tyArg hsel)
-                    n (List.getElem_mem hiField)
-                have hliveField :=
-                  BC.TypeDecl.fieldTypes_allLive
-                    hvalid.1
-                    (BC.Values.AllValidLifetimes.of_forall hvalid.2.1) n
-                    (List.getElem_mem hiField)
+                have hwheader : BC.Value.WellFormed D Δ.toBC (.adt T lfts τs) :=
+                  BC.Value.WellFormed.adt_iff.mpr
+                    ⟨⟨T_d, hd, hlenβ, hlenτ⟩, hwτs⟩
+                have hsourceField :=
+                  endable_live_childSources hinv.wellFormed.declsWf hwheader hendBC
+                    ⟨hvalid.1, BC.Values.AllValidLifetimes.of_forall hvalid.2.1⟩
+                    T_d hd n index hiField
                 exact Value.EndableEvidence.of_hasType
                   hinv.wellFormed.declsWf hwfComponent htype
-                  (.refl rfl)
-                  (Or.inl ⟨∅, _, .refl rfl, hendField, hliveField⟩)
+                  (.refl rfl) hsourceField
             | true =>
                 simp only [Value.Endable] at hendAdt
                 exact .endable rfl

@@ -2349,8 +2349,8 @@ $
 
 When an ADT is folded ($#kw("cons") = #kw("false")$), its fields are absent
 from the corresponding BC type and are not traversed. Instead, that folded BC
-type must remain endable so endability can be transferred to its declared
-field types.
+type is checked by BC's endability predicate: a dead direct lifetime argument
+requires the whole ADT to be forgettable.
 
 For an #llbca environment, only the named bindings of the *current frame* are
 checked (@sec-llbca-environments): endability is how the information BC's

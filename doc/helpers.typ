@@ -253,9 +253,6 @@
 /// wf_variance(𝒟, shared, polarity, T_d, τ)
 #let pwfvariance(dctx, shared, polar, decl, t) = $#box[#raw("wf_variance")$(#dctx, #shared, #polar, #decl, #t)$]$
 
-/// wf_endable(𝒟, Δ, Γ, τ)
-#let pwfendable(dctx, delta, gamma, decl, t) = $#box[#raw("wf_endable")$(#dctx, #delta, #gamma, #decl, #t)$]$
-
 /// wf_decl(𝒟, T_d): T_d is a well-formed type declaration
 #let pwfdecl(dctx, decl) = $#box[#raw("wf_decl")$(#dctx, #decl)$]$
 
@@ -501,8 +498,8 @@
 #let pisborrowfor(gamma, t) = $#box[#raw("is_borrow_for")$(#gamma, #t)$]$
 
 /// adt_lft_pending(Γ, α⃗?): at least one of the lifetime arguments an ADT is applied
-/// to has to end. Shared guard of adt_lft_ok and of the forgettability conjunct of
-/// the endable predicate.
+/// to is dead. Selects whole-ADT forgettability versus recursive type-argument
+/// endability; also guards adt_lft_ok for strong endability.
 #let padtlftpending(gamma, l) = $#box[#raw("adt_lft_pending")$(#gamma, #l)$]$
 
 /// adt_lft_ok(𝒟, Γ, T⟨α⃗?, τ⃗⟩): ending the ADT arguments dead in Γ
@@ -510,7 +507,7 @@
 #let padtlftok(dctx, gamma, adt, l, t) = $#box[#raw("adt_lft_ok")$(#dctx, #gamma, #tadt(adt, l, t))$]$
 
 /// adt_lft_forgettable(𝒟, Γ, T⟨α⃗?⟩): the ambient lifetime context entails every
-/// lifetime constraint declared by T, read at the instantiated arguments.
+/// lifetime constraint declared by T, read at variance-compatible witness arguments.
 #let padtlftforgettable(dctx, gamma, adt, l) = $#box[#raw("adt_lft_forgettable")$(#dctx, #gamma, #adt, #l)$]$
 
 /// endable_lifetime_ctx(Γ, A): killing the seeds A leaves every frozen lifetime live

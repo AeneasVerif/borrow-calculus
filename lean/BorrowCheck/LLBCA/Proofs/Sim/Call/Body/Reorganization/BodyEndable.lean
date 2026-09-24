@@ -80,21 +80,27 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
   | adt T αs τs ih =>
       intro ha he
       simp only [BC.Value.subst]
-      obtain ⟨T_a, hTa, hlen, ha⟩ := ha
-      obtain ⟨T_c, hc, hconstraints⟩ := he.1
-      obtain ⟨T_d, hd, hselected, hforgotten⟩ := he.2
-      refine ⟨⟨T_c, hc, ?_⟩, T_d, hd, ?_, ?_⟩
-      · intro hp c hc
-        have hs := hmk.le (hconstraints (pending_subst_back hback hp) c hc)
-        have hmap : αs.map (Option.map σ.applyLft) =
-            αs.map (fun α => α.map σ.lft) := by congr 1
-        simpa only [BC.TypeDecl.lftArg_map (f := Option.map σ.applyLft) rfl, hmap] using hs
-      · exact endable_selected_subst (fun τ hτ => ih τ hτ (ha.mem hτ)) hselected
-      · intro hp j hj hvar
-        have hj' : j < τs.length := by simpa using hj
-        have hs := hforgotten (pending_subst_back hback hp) j hj' hvar
-        have ht := forgettable_subst hD B hmk hbound hforget (ha.get j hj') hs
-        simpa only [List.getElem_map, Finset.image_empty] using ht
+      obtain ⟨T_d, hd, he⟩ := he
+      refine ⟨T_d, hd, ?_⟩
+      have hmap : αs.map (fun α => α.map σ.lft) =
+          αs.map (Option.map σ.applyLft) := by congr 1
+      rw [hmap]
+      by_cases hp : BC.AdtLftPending (Γ.killSet Beta)
+          (αs.map (Option.map σ.applyLft))
+      · rw [if_pos hp]
+        rw [if_pos (pending_subst_back hback hp)] at he
+        simpa only [BC.Value.subst, hmap, Finset.image_empty] using
+          forgettable_subst hD B hmk hbound hforget ha he
+      · rw [if_neg hp]
+        have hp' : ¬ BC.AdtLftPending (Ξ.killSet Alpha) αs := by
+          rintro ⟨i, hi, hd⟩
+          apply hp
+          refine ⟨i, by simpa using hi, ?_⟩
+          rw [List.getElem_map]
+          exact hmk.dead hd
+        rw [if_neg hp'] at he
+        obtain ⟨T_a, hTa, hlen, ha⟩ := ha
+        exact endable_selected_subst (fun τ hτ => ih τ hτ (ha.mem hτ)) he
   | cons T n τs υs ihτ ihυ =>
       intro ha he
       simp only [BC.Value.subst]

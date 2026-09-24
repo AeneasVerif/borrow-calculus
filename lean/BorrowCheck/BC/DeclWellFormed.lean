@@ -120,8 +120,7 @@ def TypeDecl.Consistent (T_d : TypeDecl) : Prop :=
   (T_d.typeVars.map TyVarBinder.name).Nodup ∧
   -- the clauses have one entry per type parameter
   (∀ C, T_d.move = some C → C.length = T_d.typeVars.length) ∧
-  T_d.forget.length = T_d.typeVars.length ∧
-  T_d.«end».length = T_d.typeVars.length
+  T_d.forget.length = T_d.typeVars.length
 
 /-! ### Well-formed variance conditions -/
 
@@ -267,7 +266,7 @@ noncomputable def TypeDecl.lftCtx (T_d : TypeDecl) (hconsistent : T_d.Consistent
     frozenLive := by grind
     liveValid := by grind }
 
-/-! ### Well-formed moveability, forgettability and endability conditions -/
+/-! ### Well-formed moveability and forgettability conditions -/
 
 /-- If the declaration has a move clause, all its declared field types must be
     moveable under the clause, and every type parameter the clause selects must
@@ -304,98 +303,6 @@ def TypeDecl.WfForgettable (D : DeclCtx) (T_d : TypeDecl)
       T_d.forget[j]? = some true →
       (T_d.typeVars[j]).variance ≠ .contravariant)
 
-/-! `wf_endable(𝒟, Δ, Γ, τ)`: the lifetime constraints declared by an ADT are
-    strong enough to end all the borrows it holds. -/
-mutual
-
-/-- `wf_endable(𝒟, Δ, Γ, T_d, τ)`.
-
-    `T_d` is the *enclosing* declaration whose field type is being checked. It
-    stays fixed through the recursion — every type reached is written in `T_d`'s
-    scope — and is consulted at a type-variable leaf. -/
-@[typst "pwfendable" [true, true, true, true, true] false]
-def WfEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
-    Value → Prop
-  | .lit _ => True
-  -- Reaching a type variable in a position that ending has to explore is only
-  -- legitimate when `T_d` declares that parameter endable. This is what makes
-  -- `Value.Endable`'s ADT case sound in ignoring the arguments a declaration's
-  -- `end` clause does not select: no declared field can put a non-selected
-  -- parameter where ending would have to look.
-  | .var a => T_d.tyVarEndable a
-  | .tuple τs => WfEndables D Δ Γ T_d τs
-  | .shrBorrow _ _ => True
-  | .mutBorrow α τ_p τ_c =>
-      Subtype D Δ (Γ.kill α) ∅ τ_c τ_p ∧ WfEndable D Δ Γ T_d τ_c
-  | .box τ => WfEndable D Δ Γ T_d τ
-  | .mutLoan _ τ => WfEndable D Δ Γ T_d τ
-  | .shrLoan _ τ => WfEndable D Δ Γ T_d τ
-  | .bot _ => True
-  -- The nested ADT must be declared, its declared lifetime constraints must be
-  -- entailed by the enclosing declaration's own lifetime context, and we then
-  -- only explore the type parameters selected by *its* endability clause.
-  --
-  -- Two clauses are in play and must not be confused: `U_d.end`
-  -- selects which of the nested ADT's arguments to explore, while `T_d.end`
-  -- (consulted at the `.var` leaf above) says whether a parameter we land on is
-  -- endable.
-  --
-  -- The constraint-entailment conjunct is what makes endability stable under
-  -- unfolding a declaration: `Value.Endable` at an ADT node requires
-  -- `AdtLftOk`, i.e. exactly that the *instantiated* declared constraints hold
-  -- in the ambient context. Without it, a declaration could hold a field whose
-  -- type is an ADT imposing constraints that the enclosing declaration never
-  -- promises, and the field type of an endable ADT would not be endable. See
-  -- `BorrowCheck/BC/Proofs/Counterexamples.lean`.
-  --
-  -- This is the entailment of `AdtLftForgettable` (`BC/Subtyping.lean`), but
-  -- required *directly at the arguments the field is applied to*: unlike the
-  -- subtyping rules, which may pick any variance-compatible `αs'`, a
-  -- declaration must promise exactly what its own fields need.
-  | .adt U αs τs =>
-      ∃ U_d, D.HasTypeDecl U U_d ∧
-      WfEndablesSel D Δ Γ T_d τs U_d.«end» ∧
-      (∀ c ∈ U_d.lifetimeConstraints,
-        LftLe Γ (U_d.lftArg αs c.shorter)
-          (U_d.lftArg αs c.longer)) ∧
-      /- The declaration-level image of `Value.Endable`'s own forgettability
-         conjunct. `Forgettable-Adt` requires the forget-constrained type
-         arguments of an ADT to be forgettable; endability of a *use* of `U`
-         therefore requires it too, and instantiating this field type has to
-         reproduce it (`WfEndable.substDecl`). Like the entailment above it is
-         unguarded here — the guard belongs at the use site, while a declaration
-         must promise exactly what its own fields need. -/
-      ∀ j (hj : j < τs.length),
-        U_d.forget[j]? = some true →
-        Forgettable D Δ Γ ∅ false τs[j]
-  | .cons _ _ _ υs => WfEndables D Δ Γ T_d υs
-
-def WfEndables (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
-    List Value → Prop
-  | [] => True
-  | τ :: τs => WfEndable D Δ Γ T_d τ ∧ WfEndables D Δ Γ T_d τs
-
-/-- `wf_endable` for the type parameters selected by an endability clause.
-
-    As for `Values.isMoveableSel`, the two lists are walked in lockstep and
-    surplus type parameters impose no condition; `TypeDecl.Consistent` and
-    `Value.WellFormed` rule that case out in the well-formed regime. -/
-def WfEndablesSel (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (T_d : TypeDecl) :
-    List Value → List Bool → Prop
-  | [], _ => True
-  | _ :: _, [] => True
-  | τ :: τs, b :: bs =>
-      (b = true → WfEndable D Δ Γ T_d τ) ∧ WfEndablesSel D Δ Γ T_d τs bs
-
-end
-
-/-- All the declared field types satisfy `wf_endable` under the declaration's own
-    contexts. -/
-def TypeDecl.WfLftConstraints (D : DeclCtx) (T_d : TypeDecl)
-    (hconsistent : T_d.Consistent) : Prop :=
-  ∀ C ∈ T_d.constructors, ∀ τ ∈ C.fields,
-    WfEndable D T_d.tyVarCtx (T_d.lftCtx hconsistent) T_d τ
-
 /-! ### Well-formed constructors -/
 
 /-- The bare type-variable context of a declaration: only the type variables it
@@ -422,8 +329,7 @@ def TypeDecl.WellFormed (D : DeclCtx) (T_d : TypeDecl) : Prop :=
   T_d.WellFormedCtors D ∧
   T_d.WfVarianceCond D ∧
   T_d.WfMoveable D ∧
-  T_d.WfForgettable D hconsistent ∧
-  T_d.WfLftConstraints D hconsistent
+  T_d.WfForgettable D hconsistent
 
 /-! ### Well-formed function declarations
 

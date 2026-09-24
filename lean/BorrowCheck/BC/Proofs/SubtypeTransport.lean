@@ -214,7 +214,7 @@ theorem DeclCtx.WellFormed.forget_var_ne_contravariant {D : DeclCtx} (hD : D.Wel
     {j : Nat} (hj : j < U_d.typeVars.length)
     (hvj : U_d.forget[j]? = some true) :
     U_d.tyVarVariance j ≠ Variance.contravariant := by
-  have h := (hD.1 U U_d hd).2.2.2.2.1.2 j hj hvj
+  have h := (hD.1 U U_d hd).2.2.2.2.2 j hj hvj
   simpa only [TypeDecl.tyVarVariance, List.getElem?_eq_getElem hj, Option.map_some,
     Option.getD_some] using h
 

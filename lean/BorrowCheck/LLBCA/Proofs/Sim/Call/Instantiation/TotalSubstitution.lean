@@ -13,7 +13,6 @@ private noncomputable def finiteDecl (F : Finset Lifetime) (B : Finset String) :
     constructors := []
     move := none
     forget := B.toList.map (fun _ => false)
-    «end» := B.toList.map (fun _ => false)
     lifetimeConstraints := ∅ }
 
 private theorem finiteDecl_lftArg {F : Finset Lifetime} {B : Finset String} {σ : BC.Subst}

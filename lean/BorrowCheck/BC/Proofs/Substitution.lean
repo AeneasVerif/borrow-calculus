@@ -920,7 +920,7 @@ theorem TypeDecl.fieldTypes_forgettable {D : DeclCtx} (hD : D.WellFormed)
     | some Ctor => simpa using List.mem_of_getElem? hn
   have hdecl : Forgettable D T_d.tyVarCtx
       (T_d.lftCtx (hD.1 T T_d hd).1) ∅ false f :=
-    (hD.1 T T_d hd).2.2.2.2.1.1 _ hctor f hf
+    (hD.1 T T_d hd).2.2.2.2.1 _ hctor f hf
   /- `AdtLftForgettable` only entails the declared constraints at a witness `αs'`
      the arguments may be weakened to, so forgettability is obtained there first
      and pulled back along the resulting subtyping. -/

@@ -58,11 +58,10 @@ def LftComp (Γ : LftCtx) : Variance → Option Lifetime → Option Lifetime →
     header's `LftComp` premises. Taking `α'?⃗ = α?⃗` recovers the direct reading
     (`AdtLftForgettable.of_direct`).
 
-    That weakening makes it *unsuitable for endability*: every lifetime argument
-    may be weakened to `∅`, which is dead and so below everything, collapsing
-    the instantiated constraints to `∅ ≤ ∅`. `AdtLftOk`
-    (`BC/Reorganization.lean`) therefore states its entailment directly at the
-    arguments; see `BorrowCheck/BC/Proofs/Counterexamples.lean`. -/
+    Regular endability uses this witness-based condition through whole-ADT
+    forgettability. Strong endability instead retains `AdtLftOk`
+    (`BC/Reorganization.lean`), which states constraint entailment directly at
+    the supplied arguments. -/
 @[typst "padtlftforgettable" [true, true, true, true] false]
 def AdtLftForgettable (D : DeclCtx) (Γ : LftCtx) (T : String)
     (αs : List (Option Lifetime)) : Prop :=

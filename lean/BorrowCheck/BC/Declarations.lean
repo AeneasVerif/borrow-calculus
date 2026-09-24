@@ -96,8 +96,8 @@ structure Constructor where
     `type T⟨α^variance⃗, a^variance⃗⟩ = C₀(τ⃗) | … | Cₘ(τ⃗) where …`.
 
     Two presentational differences from the reference, both without semantic
-    content. The reference writes the moveability, forgettability and
-    endability clauses as sets of constraints on named parameters (`a : Move`,
+    content. The reference writes the moveability and forgettability clauses
+    as sets of constraints on named parameters (`a : Move`,
     `a : Forget`, `a : ∅`); here each clause is a *list* with one boolean entry
     per type parameter, identified by its index, with `false` for `a : ∅`.
     And where the reference reads a binder's variance with a separate accessor
@@ -116,8 +116,6 @@ structure TypeDecl where
   /-- Mandatory forget constraints: one boolean per type parameter, requiring
       forgettability outside an indirection when true. -/
   forget : List Bool
-  /-- The endability clause: one boolean per type parameter. It is mandatory. -/
-  «end» : List Bool
   /-- The lifetime constraints declared by the type. -/
   lifetimeConstraints : Set LftConstraint
 
@@ -209,7 +207,6 @@ def TypeDecl.default : TypeDecl where
   constructors := []
   move := none
   forget := []
-  «end» := []
   lifetimeConstraints := ∅
 
 instance : Inhabited TypeDecl := ⟨TypeDecl.default⟩
@@ -283,17 +280,6 @@ def TypeDecl.tyArg (T_d : TypeDecl) (τs : List Value)
   match T_d.typeVars.findIdx? (fun b => b.name = a) with
   | some j => τs[j]?
   | none => none
-
-/-- `T_d.end` selects the type parameter named `a`: reaching `a` in a position
-    that lifetime-ending has to explore is only legitimate when the declaration
-    promises the parameter is endable.
-
-    An unbound name is *not* endable; `TypeDecl.Consistent` rules that case out
-    for the declared field types, where this is used. -/
-def TypeDecl.tyVarEndable (T_d : TypeDecl) (a : String) : Prop :=
-  match T_d.typeVars.findIdx? (fun b => b.name = a) with
-  | some i => T_d.«end»[i]? = some true
-  | none => False
 
 /-- `σ(τ)`: instantiate the binders of `T_d` inside a declared type. -/
 @[typst "tsubst" [true, true] false]

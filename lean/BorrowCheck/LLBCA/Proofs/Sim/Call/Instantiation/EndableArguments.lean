@@ -124,35 +124,38 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | adt T αs τs ih =>
       intro hw hl he
       simp only [BC.Value.WellFormed, BC.Value.AllValidLifetimes] at hw hl
-      have hmap : αs.map Γ.killOpt = αs := by
-        apply List.ext_getElem
-        · simp
-        · intro i hi hi'
-          simp only [List.getElem_map]
-          exact killOpt_fixed (hl.1 _ (List.getElem_mem hi'))
-      obtain ⟨T_c, hc, hconstraints⟩ := he.1
-      obtain ⟨T_d, hd, hselected, hforget⟩ := he.2
-      refine ⟨⟨T_c, hc, ?_⟩, T_d, hd, ?_, ?_⟩
-      · intro hp c hc
+      obtain ⟨T_d, hd, he⟩ := he
+      refine ⟨T_d, hd, ?_⟩
+      by_cases hp : BC.AdtLftPending (Ξ.killSet Alpha) αs
+      · rw [if_pos hp]
         have hp' : BC.AdtLftPending Γ αs := by
           simpa only [killSet_empty] using pending_argument_back hfrozen hgroup hl.1 hp
-        have hs := hconstraints hp' c hc
-        have ht := hmk.le hs
-        simpa only [BC.TypeDecl.lftArg_map (f := Γ.killOpt) rfl, hmap] using ht
-      · apply endable_selected_transport ?_ hselected
+        rw [if_pos hp'] at he
+        have hw' := BC.Value.WellFormed.adt_iff.mpr hw
+        simpa only [Finset.image_empty] using
+          FrozenForget.forgettable_morphism hD he _ hmk hw' hw'
+            (BC.KillRel.of_allLive hl)
+      · rw [if_neg hp]
+        have hp' : ¬ BC.AdtLftPending Γ αs := by
+          rintro ⟨i, hi, hd⟩
+          have hnone : αs[i] = none := by
+            cases hα : αs[i] with
+            | none => rfl
+            | some α =>
+                rw [hα] at hd
+                have hαlive : BC.LftLive Γ α := by
+                  simpa only [hα, BC.LftLiveOpt] using hl.1 _ (List.getElem_mem hi)
+                exact (hd.not_live hαlive).elim
+          apply hp
+          refine ⟨i, hi, ?_⟩
+          rw [hnone]
+          exact .empty
+        rw [if_neg hp'] at he
+        apply endable_selected_transport ?_ he
         intro τ hτ
         obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hτ
         exact ih _ (List.getElem_mem hi) (hw.2 _ (List.getElem_mem hi))
           (BC.Values.AllValidLifetimes.get hl.2 i hi)
-      · intro hp j hj hvar
-        have hp' : BC.AdtLftPending Γ αs := by
-          simpa only [killSet_empty] using pending_argument_back hfrozen hgroup hl.1 hp
-        have hs : BC.Forgettable D Δ Γ ∅ false τs[j] :=
-          hforget hp' j hj hvar
-        have hwτ := hw.2 _ (List.getElem_mem hj)
-        have hlτ := BC.Values.AllValidLifetimes.get hl.2 j hj
-        simpa only [Finset.image_empty] using
-          FrozenForget.forgettable_morphism hD hs _ hmk hwτ hwτ (BC.KillRel.of_allLive hlτ)
   | cons T n τs υs ihτ ihυ =>
       intro hw hl he
       simp only [BC.Value.WellFormed, BC.Value.AllValidLifetimes] at hw hl

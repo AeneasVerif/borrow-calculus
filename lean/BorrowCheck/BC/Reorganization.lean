@@ -311,10 +311,11 @@ def Env.StrongEndLifetimes (D : DeclCtx) (Γ : LftCtx) (Ω Ω' : Env) : Prop :=
       p.1 = p'.1 ∧ Value.StrongEndLifetimes D Γ p.2 p'.2)
     Ω.bindings Ω'.bindings
 
-/-- `adt_lft_pending(Γ, α?⃗)`: at least one of the lifetime arguments an ADT
-    is applied to is dead in `Γ`. This is the guard shared by `AdtLftOk` and by the
-    forgettability conjunct of `Value.Endable`'s ADT case: an ADT with nothing to
-    end promises nothing.
+/-- `adt_lft_pending(Γ, α?⃗)`: at least one direct lifetime argument of an ADT
+    is dead in `Γ`, including the empty lifetime. Regular endability then
+    requires whole-ADT forgettability; otherwise it checks endability of the
+    forget-selected type arguments. This also guards `AdtLftOk` for strong
+    endability.
 
     The bound `i < α?⃗.length` is load-bearing: an out-of-range lookup defaults
     to `∅`, so an unbounded existential would be satisfied by every ADT. -/
@@ -323,40 +324,18 @@ def AdtLftPending (Γ : LftCtx)
     (αs : List (Option Lifetime)) : Prop :=
   ∃ i, ∃ _ : i < αs.length, LftDead Γ αs[i]
 
+noncomputable instance (Γ : LftCtx) (αs : List (Option Lifetime)) :
+    Decidable (AdtLftPending Γ αs) := Classical.propDecidable _
+
 /-- `adt_lft_ok(𝒟, Γ, T⟨α?⃗, τ⃗⟩)`: ending the lifetime arguments of the ADT
     that are dead in `Γ` is compatible with the lifetime constraints
-    declared by the ADT.
+    declared by the ADT. Used by strong endability, not regular endability.
 
-    The supplied context is already the target context. As soon as *some*
-    lifetime argument has to end, `Γ` must entail every
-    declared constraint, instantiated at the arguments the ADT is applied to.
-    That is the point at which ending has to replay the declaration's own
-    reasoning at `Γ` — it is literally the hypothesis `LftSubstOk.of_entailed`
-    consumes, hence what lets a declaration's field types be instantiated.
-
-    Three things are deliberate.
-
-    *The lookup.*  The `𝒟[T] = T_d` premise is **unguarded**: an undeclared `T`
-    is never `adt_lft_ok`, even when no lifetime argument is pending. Ending an
-    ADT has to read the constraints its declaration imposes, so declaredness is
-    required outright; only the *entailment* is guarded.
-
-    *The guard.*  Without it a frozen ADT would stop being endable: frozen
-    lifetimes need not be related in `Γ`, yet none of them is pending, so
-    nothing has to be replayed. See `BCValueAllFrozenDeep.endable` — which
-    accordingly needs the ADT to be declared as well.
-
-    *The direct reading.*  The entailment is required at `α?⃗` itself, not at
-    some variance-compatible witness as in `AdtLftForgettable`. The witness form
-    is too weak here: every lifetime argument may be weakened to `∅`, which is
-    dead and so below everything, making the instantiated constraints collapse
-    to `∅ ≤ ∅`. `BorrowCheck/BC/Proofs/Counterexamples.lean` proves that
-    `AdtLftForgettable` holds at an instantiation this condition rejects.
-
-    This subsumes the weaker reading — "if a constraint's longer
-    lifetime must end then `Γ` knows the shorter one is below it" — because
-    `σ(c.longer)` is always one of the `α?⃗`, so a pending `σ(c.longer)` fires
-    the guard. Transitive predecessors are included by the killed context. -/
+    The supplied context is already the target context. The declaration lookup
+    is unconditional; constraint entailment is required only when a direct
+    argument is dead. Unlike `AdtLftForgettable`, this predicate reads the
+    constraints at the supplied arguments, not variance-compatible witnesses.
+    The guard leaves frozen arguments unconstrained when none has to end. -/
 @[typst "padtlftok" [true, true, true, true, true] false]
 def AdtLftOk (D : DeclCtx) (Γ : LftCtx)
     (T : String) (αs : List (Option Lifetime)) (_τs : List Value) : Prop :=
@@ -451,7 +430,9 @@ mutual
 /-- Recursive endability of a BC value in the supplied target context.
     To end a seed set `Alpha`, callers supply `Γ.killSet Alpha`.
     Mutable-borrow current types are always traversed; their give-back
-    obligations are checked when the borrow is dead. -/
+    obligations are checked when the borrow is dead. An ADT with a dead direct
+    lifetime argument must be forgettable outside an indirection; otherwise
+    its forget-selected type arguments must be endable. -/
 @[typst "pendable" [true, true, true, true] false]
 def Value.Endable
     (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
@@ -470,29 +451,12 @@ def Value.Endable
   | .mutLoan _ τ => τ.Endable D Δ Γ
   | .shrLoan _ τ => τ.Endable D Δ Γ
   | .box τ => τ.Endable D Δ Γ
-  -- Only the type parameters that the declaration's endability clause selects
-  -- have to be endable. `wf_endable` guarantees this is enough: no declared
-  -- field of `T` can reach a non-selected parameter in a position that ending
-  -- has to explore (see `WfEndable`'s `.var` case).
   | .adt T αs τs =>
-      AdtLftOk D Γ T αs τs ∧
-        ∃ T_d, D.HasTypeDecl T T_d ∧
-        Values.EndableSel D Δ Γ τs T_d.«end» ∧
-        -- The type arguments that `T`'s forget clause constrains must be
-        -- forgettable, exactly as `Forgettable-Adt` requires them to be.
-        -- Instantiating a declared field type of `T` goes through `SubstOk`,
-        -- whose type-variable component is precisely this; without it the field
-        -- types of an endable ADT are not endable
-        -- (`TypeDecl.fieldTypes_endable`). It is stated in the *killed*
-        -- context, which is where ending has to reason, and its *body* is
-        -- guarded exactly as `AdtLftOk`'s is, so that a declared frozen ADT
-        -- stays endable (`BCValueAllFrozenDeep.endable`). The `𝒟[T] = T_d`
-        -- premise itself is not guarded: reading `T`'s endability and forget
-        -- clauses requires `T` to be declared outright.
-        (AdtLftPending Γ αs →
-          ∀ j (hj : j < τs.length),
-            T_d.forget[j]? = some true →
-            Forgettable D Δ Γ ∅ false τs[j])
+      ∃ T_d, D.HasTypeDecl T T_d ∧
+        if AdtLftPending Γ αs then
+          Forgettable D Δ Γ ∅ false (.adt T αs τs)
+        else
+          Values.EndableSel D Δ Γ τs T_d.forget
   | .cons _ _ _ υs => Values.EndableAll D Δ Γ υs
   | .bot _ => True
 
@@ -502,7 +466,7 @@ def Values.EndableAll
   | [] => True
   | τ :: τs => τ.Endable D Δ Γ ∧ Values.EndableAll D Δ Γ τs
 
-/-- Endability of the type parameters selected by an endability clause. The two
+/-- Endability of the type parameters selected by a forget clause. The two
     lists are walked in lockstep; surplus type parameters impose no condition,
     as for `Values.isMoveableSel`. -/
 def Values.EndableSel

@@ -159,9 +159,9 @@ names and the judgement relates each input type to the corresponding output
 type.
 
 *Definition ($#box[#raw("endable")]$):*
-A value is endable in $Gamma$ if for every mutable borrow whose lifetime is
-dead in $Gamma$, the current type is a subtype of the promised type in this
-context.
+This predicate defines the conditions under which we can end a set of lifetimes.
+Essentially: dead mutable borrows must be forgettable (that's what the condition
+implies), and ADTs that contain a dead lifetime must be forgettable.
 Note that we only explore current types: we do not recurse into promised types
 (these describe contracts that the current values must satisfy, they do not really describe the values we manipulate).
 
@@ -195,44 +195,25 @@ Note that we only explore current types: we do not recurse into promised types
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbox($tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$)$], [$::=$], [$#kw("true")$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$], [$::=$],
-    [$exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d$
+    [$exists T_d. thin #dlookup($cal(D)$, $Tau$) = T_d and$
       #linebreak()
-      $and #padtlftok($cal(D)$, $Gamma$, $Tau$, $#ov($alpha^?$)$, $#ov($tau$)$)$
+      $quad #kw("if") thin #padtlftpending($Gamma$, $#ov($alpha^?$)$) thin #kw("then")$
       #linebreak()
-      $and (forall j, #dat($T_d$, "end", $j$) arrow.r.double
-        #pendable($cal(D)$, $Delta$, $Gamma$, $tau_j$))$
+      $quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,
+        $#kw("false")$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$
       #linebreak()
-      $and thin (#padtlftpending($Gamma$, $#ov($alpha^?$)$) arrow.r.double$
+      $quad #kw("else")$
       #linebreak()
-      #box[
-        $quad forall j < #ov($tau$).#kw("length"). thin
-          #dat($T_d$, "forget", $j$) arrow.r.double$
-      ]
-      #linebreak()
-      #box[
-        $quad quad #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$,
-          $#kw("false")$, $tau_j$))$
-      ]],
+      $quad quad forall j, #dat($T_d$, "forget", $j$)
+        arrow.r.double #pendable($cal(D)$, $Delta$, $Gamma$, $tau_j$)$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tcons($Tau$, $n$, $#ov($tau$)$, $#ov($upsilon$)$)$)$], [$::=$],
     [$forall k, #pendable($cal(D)$, $Delta$, $Gamma$, $upsilon_k$)$],
 )
 
-The ADT case requires that:
-- if any lifetime argument of the ADT is dead in $Gamma$,
-  then the lifetime constraints declared by the ADT are
-  implied by the lifetime context
-- all types parameters declared as needing endability are endable (these
-  type parameters are those that do not appear behind shared borrow indirections -
-  type behind shared borrows have no endability constraints)
-- if any lifetime argument of the ADT is dead in $Gamma$, then all type
-  parameters marked as needing forgettability are forgettable
-
-The constraints might seem a bit strong: for instance one might wonder why we require
-all the lifetime constraints to be implied by the current lifetime context.
-The reason is mutable borrows: if you look at the well-formedness conditions
-about the ADTs, we require that when ending a mutable borrow, the current type
-is a subtype of the promised type under the assumption that the _lifetime constraints
-declared by the ADT hold_.
+The ADT case requires that if any of its lifetime parameters is dead, then
+the whole ADT is forgettable.
+The constraints are a bit strong for the purpose of simplicity: it is possible
+to be more precise that than.
 
 The ADT case relies on the following auxiliary predicates:
 $

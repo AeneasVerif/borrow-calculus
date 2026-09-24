@@ -1846,8 +1846,7 @@ private theorem tfCounterCtx_wellFormed : tfCounterCtx.WellFormed := by
   simp [tfCounterCtx, DeclCtx.WellFormed, DeclCtx.HasTypeDecl,
     DeclCtx.HasFunDecl, DeclCtx.empty, tfCounterDecl, TypeDecl.default,
     TypeDecl.WellFormed, TypeDecl.Consistent, TypeDecl.WellFormedCtors,
-    TypeDecl.WfVarianceCond, TypeDecl.WfMoveable, TypeDecl.WfForgettable,
-    TypeDecl.WfLftConstraints]
+    TypeDecl.WfVarianceCond, TypeDecl.WfMoveable, TypeDecl.WfForgettable]
 
 private theorem tfCounterSource_wellFormed {Δ : TyVarCtx} :
     (Value.adt "Empty" [none] []).WellFormed tfCounterCtx Δ := by

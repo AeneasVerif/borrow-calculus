@@ -385,8 +385,9 @@ def Value.Endable
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some _) => True
   | .box v => v.Endable D Δ Γ
-  -- Folded ADT fields are omitted from BC and are not traversed. Their folded
-  -- BC type remains endable for its declared field types.
+  /- Folded fields are omitted from BC. The folded BC type checks whole-ADT
+     forgettability if a direct lifetime is dead, otherwise endability of the
+     forget-selected type arguments. -/
   | .adt T _ cons αs? τs vs =>
       if cons then
         ∀ v ∈ vs, v.Endable D Δ Γ

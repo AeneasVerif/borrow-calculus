@@ -92,16 +92,15 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
          so its pending-argument obligations hold vacuously. -/
       simp only [BCValueAllFrozenDeep] at hfrozen
       obtain ⟨⟨T_d, hd, _, _⟩, hwfτs⟩ := BC.Value.WellFormed.adt_iff.mp hwf
-      simp only [BC.Value.Endable, BC.AdtLftOk]
+      simp only [BC.Value.Endable]
       -- no lifetime argument of a frozen ADT is pending
       have hnoPending : ¬ BC.AdtLftPending (Γ.killSet Alpha) αs := by
         rintro ⟨i, hi, hpending⟩
         exact hnotPending (hfrozen.1 αs[i] (List.getElem_mem hi)) hpending
-      exact ⟨⟨T_d, hd, fun hpending => absurd hpending hnoPending⟩,
-        T_d, hd,
-        BC.Values.EndableSel.of_mem (fun τ hmem =>
-          ihs τ hmem (hwfτs τ hmem) (hfrozen.2 τ hmem)),
-        fun hpending => absurd hpending hnoPending⟩
+      refine ⟨T_d, hd, ?_⟩
+      rw [if_neg hnoPending]
+      exact BC.Values.EndableSel.of_mem (fun τ hmem =>
+        ihs τ hmem (hwfτs τ hmem) (hfrozen.2 τ hmem))
   | cons T n τs υs ihτ ihυ =>
       simp only [BCValueAllFrozenDeep] at hfrozen
       obtain ⟨_, _, hwfυs⟩ := BC.Value.WellFormed.cons_iff.mp hwf
