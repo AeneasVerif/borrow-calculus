@@ -14,11 +14,17 @@ $
   #kw("type") thin Tau chevron.l #ov($alpha^#kw("variance")$),
     #ov($a^#kw("variance")$) chevron.r
     &= C_0 (#ov($tau$)) | C_1 (#ov($tau$)) | ... | C_m (#ov($tau$)) \
-  #kw("where") quad
-    & #ov($#kw("lifetime_constraint")$), \
-    & #ov($#kw("forget_clause")$) \
-    & ( #kw("has") thin #kw("Move") thin #kw("if") thin
-      #ov($#kw("move_clause")$) )^?
+  & #grid(
+    columns: (auto, auto),
+    column-gutter: 1em,
+    row-gutter: 0.5em,
+    align: left,
+    kw("where"), $#ov($#kw("lifetime_constraint")$),$,
+    [], $#ov($#kw("forget_clause")$)$,
+    grid.cell(colspan: 2,
+      $( #kw("has") thin #kw("Move") thin #kw("if") thin
+        #ov($#kw("move_clause")$) )^?$),
+  )
 $
 
 #info[
