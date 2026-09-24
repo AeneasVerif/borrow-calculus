@@ -766,7 +766,8 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hrel : ToLLBC D Δ (.shrLoan vis ℓ α vi') (.shrLoan ℓ wi') := .shrLoan rfl hr' rfl
     have hchange := (ValueChange.shrLoan_insert hΛ hwfresh).trans hc.shrLoan (by intro k hk; exact hk)
     refine ⟨.shrLoan ℓ wi', hrel, hchange, ?_⟩
-    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hr hrel hchange.layout
+    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
+      hparent hm hr hrel hchange.layout
     · cases vis with
       | false => simpa only [Value.toBC] using hm'.root.layout.bcWf
       | true => simpa only [Value.toBC, BC.Value.WellFormed] using hm'.root.layout.bcWf
@@ -1113,7 +1114,8 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       exact ⟨ws', rfl, hr'⟩
     have hchange : ValueChange D Λ (.tuple ws) (.tuple ws') := by simpa only [Container.build] using hc
     refine ⟨.tuple ws', hrel, hchange, ?_⟩
-    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he) hparent hm hOld hrel hchange.layout
+    apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
+      hparent hm hOld hrel hchange.layout
     · simp only [Value.toBC, BC.Value.WellFormed, List.mem_map]
       intro τ hτ
       obtain ⟨u, hu, rfl⟩ := hτ

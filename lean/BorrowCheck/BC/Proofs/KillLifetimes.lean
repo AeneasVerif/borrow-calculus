@@ -1525,7 +1525,8 @@ theorem SharedSubtype.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
           have hmf := hfr.length
           obtain ⟨hlen', hargs'⟩ := compatArgs_of_shapes hlenτ hcompat hs₁.shape hs₂
             (Value.WellFormed.adt_iff.mp hwa').2 hwb'.1
-          refine .adtStruct rfl rfl hd (by simpa only [List.length_map] using hlenα) hone hlen' hargs' rfl (by omega) ?_
+          refine .adtStruct rfl rfl hd (by simpa only [List.length_map] using hlenα)
+            hone hlen' hargs' rfl (by omega) ?_
           intro k hk
           have hkf : k < (T_d.fieldTypes 0 αs τs).length := by omega
           have hk₀ : k < υs.length := by omega
@@ -1876,7 +1877,8 @@ macro_rules
               have hmf := hfr.length
               obtain ⟨hlen', hargs'⟩ := compatArgs_of_shapes hlenτ hcompat hs₁.shape hs₂
                 (Value.WellFormed.adt_iff.mp hwa').2 hwb'.1
-              refine .adtStruct rfl rfl hd (by simpa only [List.length_map] using hlenα) hone hlen' hargs' rfl (by omega) ?_
+              refine .adtStruct rfl rfl hd (by simpa only [List.length_map] using hlenα)
+                hone hlen' hargs' rfl (by omega) ?_
               intro k hk
               have hkf : k < (T_d.fieldTypes 0 αs τs).length := by omega
               have hk₀ : k < υs.length := by omega
@@ -2490,7 +2492,8 @@ private theorem SubtypeH.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
           have hmf := hfr.length
           obtain ⟨hlen', hargs'⟩ := compatArgs_of_shapes hlenτ hcompat hs₁ hs₂.shape
             hwa'.1 (Value.WellFormed.adt_iff.mp hwb').2
-          refine .consAdt rfl rfl hd (by simpa only [List.length_map] using hlenα) hlen' hargs' hn rfl (by omega) (hlenn.trans hm₁) ?_
+          refine .consAdt rfl rfl hd (by simpa only [List.length_map] using hlenα)
+            hlen' hargs' hn rfl (by omega) (hlenn.trans hm₁) ?_
           intro k hk
           have hk₀ : k < υs.length := by omega
           have hkf : k < (T_d.fieldTypes n αs' τs').length := by omega
@@ -2520,7 +2523,8 @@ private theorem SubtypeH.killRel {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCt
           have hmf := hfr.length
           obtain ⟨hlen', hargs'⟩ := compatArgs_of_shapes hlenτ hcompat hs₁.shape hs₂
             (Value.WellFormed.adt_iff.mp hwa').2 hwb'.1
-          refine .adtStruct rfl rfl hd (by simpa only [List.length_map] using hlenα) hone hlen' hargs' rfl (by omega) (hlenn.trans hmf) ?_
+          refine .adtStruct rfl rfl hd (by simpa only [List.length_map] using hlenα)
+            hone hlen' hargs' rfl (by omega) (hlenn.trans hmf) ?_
           intro k hk
           have hkf : k < (T_d.fieldTypes 0 αs τs).length := by omega
           have hk₀ : k < υs.length := by omega

@@ -856,7 +856,8 @@ theorem bc_lifetime_compat {D : BC.DeclCtx} {δ : BC.TyVarCtx}
       have hv : List.Forall₂ (BC.Compat D) vs (vs.map (BC.Value.substLifetimes σ)) := by
         apply List.forall₂_of_length_eq_of_get (by simp)
         intro i hi hi'
-        simpa only [List.get_eq_getElem, List.getElem_map] using ihv _ (List.getElem_mem hi) (hvalues _ (List.getElem_mem hi))
+        simpa only [List.get_eq_getElem, List.getElem_map] using
+          ihv _ (List.getElem_mem hi) (hvalues _ (List.getElem_mem hi))
       have hw' := cons_wf_transport hD hw hheader hv
       have hshape : (BC.Value.cons T n ts vs).shape =
           (BC.Value.cons T n
