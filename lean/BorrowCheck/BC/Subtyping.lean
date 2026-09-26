@@ -656,7 +656,7 @@ inductive Forgettable :
       {inside : Bool} {v : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : Value},
       v = .resLoan α τ_p τ_c β τ_f →
       Forgettable D Δ Γ Α inside (.mutBorrow α τ_p τ_c) →
-      Forgettable D Δ (Γ.kill α) Α inside (.mutLoan β τ_f) →
+      Forgettable D Δ Γ Α inside (.mutLoan β τ_f) →
       Forgettable D Δ Γ Α inside v
   /-- Forgettable-Adt -/
   | adt : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Α : LftSet} {inside : Bool}

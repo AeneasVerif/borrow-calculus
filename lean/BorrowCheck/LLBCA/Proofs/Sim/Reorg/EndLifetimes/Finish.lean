@@ -1764,7 +1764,7 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
           refine .resLoan rfl ?_ (ih hfc hnone.2.2.2.2 hwf.2.1 hΑempty) ?_
           · exact BC.Subtype.endLifetimesCtx_alpha hD hk hΑempty htype hwf.2.1.toBC
               (hc.toBC hnone.2.2.2.2) hp
-          · exact BC.Forgettable.endLifetimesCtx_alpha hD hk hΑ hfl
+          · exact BC.Forgettable.endLifetimesCtx_alpha hD hctx hΑ hfl
               (by simpa only [BC.Value.WellFormed] using hlw)
               (.mutLoan_valid hnone.2.2.2.1 (latestFuture.endLifetimes hf hn hseq))
       | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | cyclicMutBorrow hv

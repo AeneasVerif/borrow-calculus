@@ -279,13 +279,11 @@ theorem forget_of_subtypeTransport
         intro K Α inside v α β p c f hv hmb hfl ihmb ihfl K' hm hΑ hall
         subst v
         simp only [BC.Value.AllFrozen] at hall
-        have hk := hm.kill α
-        rw [keepFrozen_fixed hall.1] at hk
         exact .resLoan rfl
           (ihmb K' hm hΑ (by
             simp only [BC.Value.AllFrozen]
             exact ⟨hall.1, hall.2.2.1, hall.2.2.2.1⟩))
-          (ihfl (K'.kill α) hk hΑ (by
+          (ihfl K' hm hΑ (by
             simp only [BC.Value.AllFrozen]
             exact ⟨hall.2.1, hall.2.2.2.2⟩))
     case resBorrow =>

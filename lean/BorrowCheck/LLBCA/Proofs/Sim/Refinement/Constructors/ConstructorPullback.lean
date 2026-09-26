@@ -575,7 +575,7 @@ private theorem SharedSubtypeVT.constructor_source
       exact (hactivatedLoan _ _ _ _ _ _ hv).elim
   | activatedResBorrow hv ht hs | activatedResBorrowSkip hv hs =>
       exact (hactivatedBorrow _ _ _ _ _ hv).elim
-  | resLoanDeadRight ht hd hp hc hs | resBorrowDeadRight ht hd hs =>
+  | resLoanDeadRight ht hd hp hc hs | resBorrowDeadRight ht hs =>
       cases ht
       trivial
   | shrBorrow hv ht hge hs =>

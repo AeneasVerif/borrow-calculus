@@ -889,12 +889,7 @@ theorem Forgettable.change_alpha {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case resLoan =>
     intros
     rename_i hv ht hf hbc ih Α'' hΑ''
-    refine .resLoan hv ht hf (hbc.change_alpha ?_)
-    intro β hβ
-    rcases hΑ'' β hβ with hin | hd | ⟨γ, hγ, hle⟩
-    · exact Or.inl hin
-    · exact Or.inr (Or.inl ((BC.Ctx.Le.kill_self _ _).lftDead hd))
-    · exact Or.inr (Or.inr ⟨γ, hγ, (BC.Ctx.Le.kill_self _ _).lftLe hle⟩)
+    exact .resLoan hv ht hf (hbc.change_alpha hΑ'')
   case resBorrow =>
     intros
     rename_i hv hf Α'' hΑ''
@@ -1317,7 +1312,7 @@ theorem Forgettable.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
   case resLoan =>
     intros
     rename_i hv ht hi hf ih
-    exact .resLoan hv (ht.mono (hΓΓ'.kill _)) ih (hf.mono (hΓΓ'.kill _))
+    exact .resLoan hv (ht.mono (hΓΓ'.kill _)) ih (hf.mono hΓΓ')
   case resBorrow =>
     intros
     rename_i hv hf
@@ -1866,8 +1861,8 @@ theorem SharedSubtypeVT.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {v : Value} {τ :
       exact .shrBorrowDeadRight hτ (hΓΓ'.lftDead hdead) hcompat
   | resLoanDeadRight hτ hdead hpc hcf hinner ih =>
       exact .resLoanDeadRight hτ (hΓΓ'.lftDead hdead) hpc hcf (ih hΓΓ')
-  | resBorrowDeadRight hτ hdead hinner ih =>
-      exact .resBorrowDeadRight hτ (hΓΓ'.lftDead hdead) (ih hΓΓ')
+  | resBorrowDeadRight hτ hinner ih =>
+      exact .resBorrowDeadRight hτ (ih hΓΓ')
   | adt hv hτ hd hlenα hlenτ hcompat hm hfield hlen _ ih =>
       exact .adt hv hτ hd hlenα hlenτ hcompat hm hfield hlen
         (fun k hk hk' => ih k hk hk' hΓΓ')

@@ -22,8 +22,7 @@ private theorem bc_forgettable_mutLoan_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | var he | lit he | tuple he | mutBorrow he | shrBorrow he | shrLoan he
   | box he | adt he | cons he | struct he | bot he => cases he
 
-/-- The legacy local overwrite bridge. Its pending-RL obligation is refuted by
-    the isolated paired regression and remains explicitly conditional. -/
+/-- A well-formed, live, cycle-closed forgettable value can be overwritten. -/
 theorem Forgettable.overwritable_of_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {v : Value} {π : Path} {allowDead : Bool}
@@ -45,15 +44,9 @@ theorem Forgettable.overwritable_of_wellFormed
     | succ n ih =>
         intro v π hsize hwf hal hc hr hf
         cases hf with
-        | resLoan hv hf ht hc =>
-            /- TODO(reserved-forgettable-overwritability): the isolated
-               active_reserved_forgettable_not_overwritable regression has
-               all premises of this theorem for RL true 0 α (some α) unit unit
-               α α unit []. F checks its future after killing observer α,
-               while Overwritable has no RL constructor and real α is still
-               live. Prior physical reservation reorganization is missing
-               from this local bridge; source WF/cycle closure do not supply it. -/
-            sorry
+        | resLoan hv hf ht hfuture =>
+            subst hv
+            exact ((bc_forgettable_mutLoan_dead hfuture).not_live hal.2.2.2.1).elim
         | resBorrow hv hf =>
             subst hv
             exact .resBorrow rfl

@@ -132,9 +132,9 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
       rbToRl := hreserved.rbToRl
       crlToCrb := hreserved.crlToCrb
       crbToCrl := hreserved.crbToCrl
-      loanUnique := Env.resolveReserved_loanUnique hinv.wellFormed
+      loanUnique := Env.resolveReserved_loanUnique hinv.wellFormed.loanUnique
         hloan hdisj hwLoan hwBorrow hsequence hlinks
-      borrowUnique := Env.resolveReserved_borrowUnique hinv.wellFormed
+      borrowUnique := Env.resolveReserved_borrowUnique hinv.wellFormed.borrowUnique
         hloan hborrow hdisj hwLoan hwBorrow hlinks
       sbToSl := Env.resolveReserved_sbToSl hinv.wellFormed
         hloan hborrow hdisj hwLoan hwBorrow hto hlinks hcurrent hsequence

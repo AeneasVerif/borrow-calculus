@@ -52,7 +52,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
     hw.readback.append (.cyclicMutBorrow rfl rfl hinner.readback)
   refine ⟨hs.declsWf, hs.tyVarsWf, hbindings,
     Env.cyclicPair_loanUnique hs.loanUnique hb hl hinner hw,
-    Env.cyclicPair_borrowUnique hs.borrowUnique hb hinner hw, ?_, ?_, ?_, ?_⟩
+    Env.cyclicPair_borrowUnique hs.borrowUnique hb hinner hw, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π vis₁ k γ₀ γ sf ss ht
     obtain ⟨π₀, hsLoan, hrel⟩ := Env.cyclicPair_mutLoanOrigin hb hinner hw ht
     obtain ⟨π_b₀, δ₀, δ, sp, current, hsBorrow, hc⟩ := hs.mlToMb hsLoan
@@ -108,6 +108,25 @@ theorem Env.WeakWellFormed.create_cyclic_pair
       have holdCurrent := (hs.read hsBorrow).2.1
       exact ⟨π', vis₀, δ, sf, ss, htLoan,
         hnewCurrent.trans (holdCurrent.symm.trans hc)⟩
+
+  · intro π_l π_b' vis' k a₀ a₁ a' b₀ b₁ b a b' p p' f f' ts ts' c hl' hb'
+    obtain ⟨ρ_l, c₀, hl₀, hpath_l⟩ := Env.cyclicPair_reservedShellOrigin
+      (s := .loan vis' k a₀ a p b₀ b f ts) hb hinner hw hl'
+    obtain ⟨ρ_b, hb₀, hpath_b⟩ := Env.cyclicPair_reservedLeafOrigin hb hinner hw
+      (by simp) (by simp) (by
+        intro e
+        cases e with
+        | var | deref | loan | bot | cycle | field => rfl) hb'
+    exact hs.rlRbCompat hl₀ hb₀
+  · intro π_l π_b' vis' k b₀ b₁ b b' f f' p ts ts' c hl' hb'
+    obtain ⟨ρ_l, c₀, hl₀, hpath_l⟩ := Env.cyclicPair_reservedShellOrigin
+      (s := .cyclicLoan vis' k b₀ b f ts) hb hinner hw hl'
+    obtain ⟨ρ_b, hb₀, hpath_b⟩ := Env.cyclicPair_reservedLeafOrigin hb hinner hw
+      (by simp) (by simp) (by
+        intro e
+        cases e with
+        | var | deref | loan | bot | cycle | field => rfl) hb'
+    exact hs.crlCrbCompat hl₀ hb₀
 
 end BorrowCheck.LLBCA
 

@@ -192,7 +192,6 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
   | resBorrowDeadRight : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v : Value} {τ τ_p τ_f : BC.Value} {α β : Option Lifetime},
       τ = .resBorrow α τ_p β τ_f →
-      LftDead Γ α →
       SharedSubtypeVT D Δ Γ v (.mutBorrow β τ_f τ_p) →
       SharedSubtypeVT D Δ Γ v τ
   | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v_c : Value}
@@ -858,7 +857,7 @@ inductive Forgettable :
       v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
       BC.Subtype D Δ.toBC (Γ.kill α) ∅ v_c.toBC τ_p →
       Forgettable D Δ Γ ∅ true v_c →
-      BC.Forgettable D Δ.toBC (Γ.kill α) Α inside
+      BC.Forgettable D Δ.toBC Γ Α inside
         (.mutLoan (some β) (latestFuture τ_f τs)) →
       Forgettable D Δ Γ Α inside v
   | activatedResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}

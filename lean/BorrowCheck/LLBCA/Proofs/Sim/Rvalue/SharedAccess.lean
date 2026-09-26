@@ -81,7 +81,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           | mem hn => exact (hn hl).elim
       | derefBox hs | derefMutBorrow hs | derefSharedBorrow hs | enterMutableLoan hs
       | enterSharedLoan hs | fieldTuple hs | fieldCons hs => cases hs
-  | resBorrowDeadRight ht hd hi ih =>
+  | resBorrowDeadRight ht hi ih =>
       subst ht
       cases hacc with
       | base hP hτ hPi =>

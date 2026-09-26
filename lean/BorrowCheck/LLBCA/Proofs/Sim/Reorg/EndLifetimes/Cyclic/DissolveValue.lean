@@ -1444,9 +1444,9 @@ private theorem Value.dissolveAt_sharedView {Γ : LftCtx} {Λ : Finset LoanId} {
   | resLoanDeadRight ht hd hp hf hi ih =>
       intro hΓ hsource
       exact .resLoanDeadRight ht hd hp hf (ih hΓ hsource)
-  | resBorrowDeadRight ht hd hi ih =>
+  | resBorrowDeadRight ht hi ih =>
       intro hΓ hsource
-      exact .resBorrowDeadRight ht hd (ih hΓ hsource)
+      exact .resBorrowDeadRight ht (ih hΓ hsource)
   | resLoan hv ha hb hp hc hm hs ih =>
       rintro hΓ ⟨Α, hw, hocc⟩
       subst hv

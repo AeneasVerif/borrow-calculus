@@ -57,7 +57,7 @@ theorem EnvWrite.clear_reservedBorrow_weak
     · subst after; exact ⟨u, ht, rfl, rfl⟩
     · exact ⟨after, ht, hwrite.weak_heads_ancestor hs.declsWf hs.tyVarsWf hread hQ
         (ht.weak_value hb) hcomp.symm⟩
-  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π π' k v v' hv hv' hi hi'
     obtain ⟨s, hs₀, hl, hb₀⟩ := hback hv (.inl (by rw [hi]; simp))
     obtain ⟨s', hs₁, hl', hb₁⟩ := hback hv' (.inl (by rw [hi']; simp))
@@ -102,6 +102,19 @@ theorem EnvWrite.clear_reservedBorrow_weak
     obtain ⟨vis', d, tf', ss', rfl, htf⟩ := WeakHeads.cyclicLoan hl'
     exact ⟨π_l, vis', d, tf', ss', hloan', BC.Compat.ofShape (hv.weak_value hb).2.2.1.toBC
       (hloan'.weak_value hb).1 (htc.symm.trans (hc.toShape.trans htf.symm))⟩
+
+  · intros; rename_i hl hr
+    obtain ⟨vl, hl₀, he_l, hm_l⟩ := hback hl (.inl (by simp [Value.loanId]))
+    obtain ⟨vr, hr₀, he_r, hm_r⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
+    have hwl := hl.weak_value hb
+    have hwr := hr.weak_value hb
+    exact hs.reserved_heads hl₀ hr₀ he_l hm_r hwl.2.2.2.2.1 hwr.1 hwr.2.2.1
+  · intros; rename_i hl hr
+    obtain ⟨vl, hl₀, he_l, hm_l⟩ := hback hl (.inl (by simp [Value.loanId]))
+    obtain ⟨vr, hr₀, he_r, hm_r⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
+    have hwl := hl.weak_value hb
+    have hwr := hr.weak_value hb
+    exact hs.cyclic_reserved_heads hl₀ hr₀ he_l hm_r hwl.2.1 hwr.1 hwr.2.1
 
 theorem EnvWrite.unwrap_loan_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env} {π_l : Path}

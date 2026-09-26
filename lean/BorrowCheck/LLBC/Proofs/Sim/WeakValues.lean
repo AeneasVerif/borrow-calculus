@@ -214,7 +214,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv
       simp only [Value.toBC]
       exact .resBorrow rfl ((compat_view hw.2.2).symm.trans (ih hw.2.1))
-  | resBorrowDeadRight ht hd hs ih =>
+  | resBorrowDeadRight ht hs ih =>
       subst ht
       exact (ih hw).trans (BC.Compat.resBorrow rfl (.refl rfl)).symm
   | resLoan hv hl hβ hp hs hm hsub ih =>

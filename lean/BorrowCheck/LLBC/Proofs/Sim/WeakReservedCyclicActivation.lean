@@ -58,7 +58,8 @@ theorem Env.activateCyclic_weak
         simpa only [Value.toBC, hto] using hwLoan.toBC
   have hb := hwrite.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hwRoot hloan
     (.refl hrootImage.symm)
-  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  have hborrowEnv := hloan.append (.resLoan rfl rfl hborrow)
+  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π π' k v v' hr hr' hi hi'
     obtain ⟨ρ, u, hu, hid, hpath⟩ :=
       activation_owner_origin hloan hborrow hcut hto hwrite (side := true) hr hi
@@ -127,6 +128,48 @@ theorem Env.activateCyclic_weak
       have hafter := Value.activationEndpoint_cyclicMutLoan he'
       subst after
       exact ⟨ρ_l, vis₀, a, f, ts, hl', by simpa only [CompatType, hc₀] using hc⟩
+
+  · intros; rename_i hl hr
+    rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hl
+        (by simp [Value.activationEndpoint]) with he | he | ⟨ρ_l, vl, hl₀, he_l⟩
+    · cases he
+    · cases he
+    · obtain ⟨c₀, rfl, hc⟩ := Value.activationEndpoint_resLoan he_l
+      rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr
+          (by simp [Value.activationEndpoint]) with he | he | ⟨ρ_b, vb, hb₀, he_b⟩
+      · cases he
+      · cases he
+      · have he := Value.activationEndpoint_resBorrow he_b
+        subst vb
+        exact hs.rlRbCompat hl₀ hb₀
+  · intros; rename_i hl hr
+    rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hl
+        (by simp [Value.activationEndpoint]) with he | he | ⟨ρ_l, vl, hl₀, he_l⟩
+    · cases he
+      rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr
+          (by simp [Value.activationEndpoint]) with he | he | ⟨ρ_b, vb, hb₀, he_b⟩
+      · cases he
+      · cases he
+        exact hs.rlRbCompat hloan hborrowEnv
+      · have he := Value.activationEndpoint_cyclicResBorrow he_b
+        subst vb
+        have hpath := hs.borrowUnique hborrowEnv hb₀ rfl rfl
+        rw [hpath] at hb₀
+        have he := hborrowEnv.det hb₀
+        cases he
+    · cases he
+    · obtain ⟨c₀, rfl, hc⟩ := Value.activationEndpoint_cyclicResLoan he_l
+      rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr
+          (by simp [Value.activationEndpoint]) with he | he | ⟨ρ_b, vb, hb₀, he_b⟩
+      · cases he
+      · cases he
+        have hpath := hs.loanUnique hloan hl₀ rfl rfl
+        rw [hpath] at hl₀
+        have he := hloan.det hl₀
+        cases he
+      · have he := Value.activationEndpoint_cyclicResBorrow he_b
+        subst vb
+        exact hs.crlCrbCompat hl₀ hb₀
 
 end BorrowCheck.LLBCA
 

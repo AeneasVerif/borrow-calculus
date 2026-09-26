@@ -700,7 +700,7 @@ recursive.
       name: [Forgettable-ReservedLoan],
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
-      $#jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $alpha^?$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$,
         $Alpha$, $#kw("inside")$, $#tmutl($beta^?$, $tau_f$)$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,

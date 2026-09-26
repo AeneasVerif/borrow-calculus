@@ -203,7 +203,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
           exact .resLoan rfl (.mutBorrow rfl ht (ih _ _ hwf.2.2.2.1)) hfuture
       | false =>
           simp only [Value.toBC]
-          exact hfuture.mono (BC.Ctx.Le.kill_dead (hwf.2.2.2.2.2.2.2.1 rfl).1)
+          exact hfuture
   case resBorrow =>
       intros
       subst_vars

@@ -222,7 +222,7 @@ theorem ExecutionState.box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v : Value} (h : ExecutionState D Δ Γ (Env.consAnon v Ω)) :
     ExecutionState D Δ Γ (Env.consAnon (.box v) Ω) := by
   constructor
-  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
       simp only [Env.bindings_consAnon, List.mem_cons] at hp
       rcases hp with rfl | hp
@@ -254,6 +254,14 @@ theorem ExecutionState.box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨ρ, he, hs⟩ := read_unboxed_head hr (by intro he; cases he)
       obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml hs
       exact ⟨boxedHeadPath σ, vis, α, τ, ts, read_boxed_head hl, ht⟩
+    · intros; rename_i hl hb
+      obtain ⟨ρ_l, he_l, hl₀⟩ := read_unboxed_head hl (by intro he; cases he)
+      obtain ⟨ρ_b, he_b, hb₀⟩ := read_unboxed_head hb (by intro he; cases he)
+      exact h.1.rlRbCompat hl₀ hb₀
+    · intros; rename_i hl hb
+      obtain ⟨ρ_l, he_l, hl₀⟩ := read_unboxed_head hl (by intro he; cases he)
+      obtain ⟨ρ_b, he_b, hb₀⟩ := read_unboxed_head hb (by intro he; cases he)
+      exact h.1.crlCrbCompat hl₀ hb₀
   · exact Env.ClosedCycles.consAnon (Env.ClosedCycles.tail_consAnon h.2)
       (Value.ClosedCycles.box (Env.ClosedCycles.head_consAnon h.2))
 
@@ -261,7 +269,7 @@ theorem ExecutionState.unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v : Value} (h : ExecutionState D Δ Γ (Env.consAnon (.box v) Ω)) :
     ExecutionState D Δ Γ (Env.consAnon v Ω) := by
   constructor
-  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
       simp only [Env.bindings_consAnon, List.mem_cons] at hp
       rcases hp with rfl | hp
@@ -290,6 +298,10 @@ theorem ExecutionState.unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨ρ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml (read_boxed_head hr)
       obtain ⟨ρ', he, hl'⟩ := read_unboxed_head hl (by intro he; cases he)
       exact ⟨ρ', vis, α, τ, ts, hl', ht⟩
+    · intros; rename_i hl hb
+      exact h.1.rlRbCompat (read_boxed_head hl) (read_boxed_head hb)
+    · intros; rename_i hl hb
+      exact h.1.crlCrbCompat (read_boxed_head hl) (read_boxed_head hb)
   · exact h.2.tail_consAnon.consAnon h.2.head_consAnon.unbox
 
 theorem ExecutionState.popFrame {D : BC.DeclCtx} {Δ : TyVarCtx}

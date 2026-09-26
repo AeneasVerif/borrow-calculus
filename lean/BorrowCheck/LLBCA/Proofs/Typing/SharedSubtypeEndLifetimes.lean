@@ -1108,7 +1108,7 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
       | mutBorrowDead hs | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs
       | mutLoanDead hs | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs
       | resBorrow hs | box hs | bot hs => cases hs
-  | resBorrowDeadRight hτ hd hi ih =>
+  | resBorrowDeadRight hτ hi ih =>
       intro v' τ' hendv hend hwfτ
       subst hτ
       simp only [BC.Value.WellFormed] at hwfτ
@@ -1119,10 +1119,8 @@ theorem SharedSubtypeVT.endLifetimesCtx {Δ : TyVarCtx}
           have hi' := ih hctx hwfv hendv (mutBorrow_end_normalized hef hep) (by
             simp only [BC.Value.WellFormed]
             exact ⟨hwfτ.1.symm, hwfτ.2.2, hwfτ.2.1⟩)
-          have hd' := hctx.endCtx.lftDead hd
-          refine .resBorrowDeadRight rfl ?_ ?_
-          · simpa only [hα, BC.endLifetime] using hd'
-          · simpa only [hβ, BC.endLifetime] using hi'
+          apply SharedSubtypeVT.resBorrowDeadRight rfl
+          simpa only [hβ, BC.endLifetime] using hi'
       | lit hs | var hs | tuple hs | adt hs | cons hs
       | mutBorrowDead hs | mutBorrowLive hs | shrBorrowDead hs | shrBorrowLive hs
       | mutLoanDead hs | mutLoanLive hs | shrLoanDead hs | shrLoanLive hs

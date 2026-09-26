@@ -32,7 +32,9 @@ theorem Env.WeakWellFormed.mono {D : BC.DeclCtx} {Δ : TyVarCtx}
     mlToMb := h.mlToMb
     mbToMl := h.mbToMl
     cmlToCmb := h.cmlToCmb
-    cmbToCml := h.cmbToCml }
+    cmbToCml := h.cmbToCml
+    rlRbCompat := h.rlRbCompat
+    crlCrbCompat := h.crlCrbCompat }
 
 theorem EnvRead.same_lookups {Ω Ω' : Env} (he : ∀ i, Ω.lookup i = Ω'.lookup i)
     {π : Path} {v : Value} (hr : EnvRead Ω π v) : EnvRead Ω' π v := by
@@ -43,7 +45,7 @@ theorem Env.WeakWellFormed.same_lookups {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : Ω.WeakWellFormed D Δ Γ)
     (he : ∀ i, Ω.lookup i = Ω'.lookup i) : Ω'.WeakWellFormed D Δ Γ := by
   have hback := fun i => (he i).symm
-  refine ⟨h.declsWf, h.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨h.declsWf, h.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
     obtain ⟨i, hi, hget⟩ := List.getElem_of_mem hp
     have hl : Ω'.lookup i = some p.2 := by
@@ -65,6 +67,11 @@ theorem Env.WeakWellFormed.same_lookups {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro π ℓ β tp tc vc hr
     obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := h.cmbToCml (hr.same_lookups hback)
     exact ⟨π_l, vis, α, tf, ts, hl.same_lookups he, hc⟩
+
+  · intros; rename_i hl hb
+    exact h.rlRbCompat (hl.same_lookups hback) (hb.same_lookups hback)
+  · intros; rename_i hl hb
+    exact h.crlCrbCompat (hl.same_lookups hback) (hb.same_lookups hback)
 
 theorem Env.ClosedCycles.same_lookups {Ω Ω' : Env} (h : Ω.ClosedCycles)
     (he : ∀ i, Ω.lookup i = Ω'.lookup i) : Ω'.ClosedCycles := by
@@ -112,7 +119,7 @@ theorem Env.WeakWellFormed.killSet {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : Ω.WeakWellFormed D Δ Γ) (hg : BC.EndableLifetimeCtx Γ Alpha) :
     Ω.WeakWellFormed D Δ (Γ.killSet Alpha) :=
   ⟨h.declsWf, h.tyVarsWf.killSet hg, h.bindingsWf, h.loanUnique, h.borrowUnique,
-    h.mlToMb, h.mbToMl, h.cmlToCmb, h.cmbToCml⟩
+    h.mlToMb, h.mbToMl, h.cmlToCmb, h.cmbToCml, h.rlRbCompat, h.crlCrbCompat⟩
 
 end BorrowCheck.LLBCA
 

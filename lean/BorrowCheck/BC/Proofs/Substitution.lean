@@ -568,7 +568,7 @@ macro_rules
           simp only [Value.substDecl]
           apply Forgettable.resLoan rfl
           · simpa only [Value.substDecl] using ihc Γ hΓ ⟨h₀.1, h₀.2.1⟩
-          · simpa only [Value.substDecl] using ihf _ (hΓ.kill _) h₀.2.2
+          · simpa only [Value.substDecl] using ihf Γ hΓ h₀.2.2
       case resBorrow_1 =>
           intros; rename_i hv _ ih Γ hΓ h₀
           subst hv

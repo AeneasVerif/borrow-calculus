@@ -12,7 +12,7 @@ public import BorrowCheck.LLBCA.Proofs.ToBC
 namespace BorrowCheck.LLBCA
 
 /-- Static context consistency, weak local views, uniqueness, and compatible
-    mutable loan/borrow links. Cycle containment is a separate boundary invariant. -/
+    mutable and reserved loan/borrow links. Cycle containment is a separate boundary invariant. -/
 structure Env.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Ω : Env) : Prop where
   declsWf : D.WellFormed
@@ -47,6 +47,19 @@ structure Env.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     ∃ (π_l : Path) (vis : Bool) (α : Option Lifetime)
       (τ_f : BC.Value) (τs : List BC.Value),
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) ∧ CompatType D v_c τ_f
+  rlRbCompat : ∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+      {α_l₀ α_b₀ α_b β_l₀ β_b₀ β_l : Lifetime}
+      {α_l β_b : Option Lifetime} {τ_p_l τ_p_b τ_f_l τ_f_b : BC.Value}
+      {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
+    EnvRead Ω π_l (.resLoan vis ℓ α_l₀ α_l τ_p_l v_c β_l₀ β_l τ_f_l τ_s_l) →
+    EnvRead Ω π_b (.resBorrow ℓ α_b₀ α_b τ_p_b τ_s_b β_b₀ β_b τ_f_b) →
+    BC.Compat D τ_f_l τ_f_b
+  crlCrbCompat : ∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+      {β_l₀ β_b₀ β_l : Lifetime} {β_b : Option Lifetime}
+      {τ_f_l τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
+    EnvRead Ω π_l (.cyclicResLoan vis ℓ β_l₀ β_l τ_f_l τ_s_l v_c) →
+    EnvRead Ω π_b (.cyclicResBorrow ℓ β_b₀ β_b τ_f_b τ_p τ_s_b) →
+    BC.Compat D τ_f_l τ_f_b
 
 theorem Values.WeakWellFormed.get {D : BC.DeclCtx} {Δ : TyVarCtx}
     {vs : List Value} {i : Nat} {v : Value}
@@ -105,6 +118,15 @@ theorem Value.WeakWellFormed.read {D : BC.DeclCtx} {Δ : TyVarCtx}
   | fieldAdt he hg hp hr ih =>
       subst he
       exact ih (Values.WeakWellFormed.get h.2.1 hg)
+
+theorem EnvRead.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Ω : Env} {π : Path} {v : Value}
+    (h : EnvRead Ω π v) (hw : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) :
+    v.WeakWellFormed D Δ := by
+  cases h with
+  | base hl hr =>
+      obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl
+      exact (hw _ hb).read hr
 
 theorem Env.WeakWellFormed.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π : Path} {v : Value} (h : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v) :

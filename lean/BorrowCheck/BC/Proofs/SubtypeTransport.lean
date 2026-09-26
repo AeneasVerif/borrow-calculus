@@ -429,20 +429,16 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
             refine .resLoan rfl ?_ ?_
             · simpa only [Value.substDecl, Option.bind_some] using
                 (ihc hΓ hmb).1 hp (by simp only [Value.substDecl, Option.bind_some])
-            · have hnew := (ihf (hΓ.trans (Ctx.Le.kill_self _ _)) hml).1 hp
-                (by simp only [Value.substDecl])
-              simpa only [Value.substDecl] using hnew.mono
-                (Ctx.Le.kill_le (hdr.lftAt hΓ hi (Variance.le_trans hp hq)))
+            · simpa only [Value.substDecl] using
+                (ihf hΓ hml).1 hp (by simp only [Value.substDecl])
           · simp only [Value.substDecl, Option.bind_some] at he ⊢
             injection he
             subst_vars
             refine .resLoan rfl ?_ ?_
             · simpa only [Value.substDecl, Option.bind_some] using
                 (ihc hΓ hmb).2 hp (by simp only [Value.substDecl, Option.bind_some])
-            · have hnew := (ihf (hΓ.trans (Ctx.Le.kill_self _ _)) hml).2 hp
-                (by simp only [Value.substDecl])
-              simpa only [Value.substDecl] using hnew.mono
-                (Ctx.Le.kill_le (hdr.lftAt hΓ hi (Variance.le_trans hp hq)))
+            · simpa only [Value.substDecl] using
+                (ihf hΓ hml).2 hp (by simp only [Value.substDecl])
       | var a => exact hdr.varForget hΓ hf d
       | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
                fun _ he => by simp [Value.substDecl] at he⟩

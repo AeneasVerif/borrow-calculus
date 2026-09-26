@@ -52,7 +52,7 @@ theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : LLBC.SimInv D Δ Γ Ω) (lv : Literal) :
     LLBC.SimInv D Δ Γ (Env.consAnon (.lit lv) Ω) := by
   constructor
-  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
       simp only [Env.bindings_consAnon, List.mem_cons] at hp
       rcases hp with rfl | hp
@@ -82,12 +82,20 @@ theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       obtain ⟨ρ, he, hs⟩ := read_lit_tail hr (by intro he; cases he)
       obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml hs
       exact ⟨succPath σ, vis, α, τ, ts, read_succ hl, ht⟩
+    · intros; rename_i hl hb
+      obtain ⟨ρ_l, he_l, hl₀⟩ := read_lit_tail hl (by intro he; cases he)
+      obtain ⟨ρ_b, he_b, hb₀⟩ := read_lit_tail hb (by intro he; cases he)
+      exact h.1.rlRbCompat hl₀ hb₀
+    · intros; rename_i hl hb
+      obtain ⟨ρ_l, he_l, hl₀⟩ := read_lit_tail hl (by intro he; cases he)
+      obtain ⟨ρ_b, he_b, hb₀⟩ := read_lit_tail hb (by intro he; cases he)
+      exact h.1.crlCrbCompat hl₀ hb₀
   · exact h.2.consAnon Value.ClosedCycles.lit
 
 theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {lv : Literal}
     (h : LLBC.SimInv D Δ Γ (Env.consAnon (.lit lv) Ω)) : LLBC.SimInv D Δ Γ Ω := by
   constructor
-  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨h.1.declsWf, h.1.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · intro p hp
       exact h.1.bindingsWf p (by simp only [Env.bindings_consAnon, List.mem_cons]; exact Or.inr hp)
     · intro π π' ℓ v v' hr hr' hid hid'
@@ -110,6 +118,10 @@ theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {l
       obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml (read_succ hr)
       obtain ⟨σ', he, hl'⟩ := read_lit_tail hl (by intro he; cases he)
       exact ⟨σ', vis, α, τ, ts, hl', ht⟩
+    · intros; rename_i hl hb
+      exact h.1.rlRbCompat (read_succ hl) (read_succ hb)
+    · intros; rename_i hl hb
+      exact h.1.crlCrbCompat (read_succ hl) (read_succ hb)
   · exact h.2.tail_consAnon
 
 theorem bindings_cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}

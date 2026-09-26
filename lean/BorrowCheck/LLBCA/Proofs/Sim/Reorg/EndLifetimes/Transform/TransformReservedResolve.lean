@@ -574,11 +574,14 @@ theorem Value.reservedDescriptor_owner {v : Value} {d : ReservedDescriptor}
     v.loanId = some d.loan ∨ v.mutBorrowId = some d.loan :=
   Value.reservedDescriptor_owned hd
 
-private theorem Env.WellFormed.reserved_ne_consumed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+private theorem Env.WellFormed.reserved_ne_consumed
     {Ω : Env} {π_l π_b π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {β_b : Option Lifetime} {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value}
     {current v : Value} {d : ReservedDescriptor}
-    (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hloanUnique : ∀ {π π' : Path} {k : LoanId} {v v' : Value},
+      EnvRead Ω π v → EnvRead Ω π' v' → v.loanId = some k → v'.loanId = some k → π' = π)
+    (hborrowUnique : ∀ {π π' : Path} {k : LoanId} {v v' : Value},
+      EnvRead Ω π v → EnvRead Ω π' v' → v.mutBorrowId = some k → v'.mutBorrowId = some k → π' = π)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
     (hr : EnvRead Ω π v) (hd : v.reservedDescriptor = some d)
@@ -586,15 +589,18 @@ private theorem Env.WellFormed.reserved_ne_consumed {D : BC.DeclCtx} {Δ : TyVar
   intro he
   rcases Value.reservedDescriptor_owned hd with howner | howner
   · rw [he] at howner
-    exact hnl (hwf.loanUnique hl hr rfl howner)
+    exact hnl (hloanUnique hl hr rfl howner)
   · rw [he] at howner
-    exact hnb (hwf.borrowUnique hb hr rfl howner)
+    exact hnb (hborrowUnique hb hr rfl howner)
 
 theorem Env.resolveReserved_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_l π_b π : Path} {vis : Bool} {ℓ : LoanId}
     {β₀ β_l : Lifetime} {β_b : Option Lifetime}
     {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current out v : Value} {d : ReservedDescriptor}
-    (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hloanUnique : ∀ {π π' : Path} {k : LoanId} {v v' : Value},
+      EnvRead Ω π v → EnvRead Ω π' v' → v.loanId = some k → v'.loanId = some k → π' = π)
+    (hborrowUnique : ∀ {π π' : Path} {k : LoanId} {v v' : Value},
+      EnvRead Ω π v → EnvRead Ω π' v' → v.mutBorrowId = some k → v'.mutBorrowId = some k → π' = π)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
@@ -633,7 +639,7 @@ theorem Env.resolveReserved_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
   · obtain ⟨v₀, d₀, hsource, hd₀, hrel⟩ := hwl.reserved_leaf_origin hbackL hl rfl
       (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl) hmid hd
     exact ⟨π, v₀, d₀, hsource, hd₀, hrel,
-      hwf.reserved_ne_consumed hl hb hsource hd₀ hnl hnb⟩
+      Env.WellFormed.reserved_ne_consumed hloanUnique hborrowUnique hl hb hsource hd₀ hnl hnb⟩
   · rcases hnew.single_child (Value.single_child_of_equations (e := .deref) (inner := out)
         (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
       ⟨hQ, he⟩ | ⟨Q', hQ, hread⟩
@@ -654,7 +660,7 @@ theorem Env.resolveReserved_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
         rw [he] at hp
         exact hdisj.1 hp
       exact ⟨_, v₀, d₀, hs, hd₀, ReservedDescriptor.RelR.of_rel Value.HasTypeTransport.refl hrel,
-        hwf.reserved_ne_consumed hl hb hs hd₀ hnl₀ hnb₀⟩
+        Env.WellFormed.reserved_ne_consumed hloanUnique hborrowUnique hl hb hs hd₀ hnl₀ hnb₀⟩
   · have hlocal := EnvRead.inside_from_prefix hmid hb₁ hπ
     have hrel := hw.reserved_types_transport hbackB hlocal hn
     rw [hd] at hrel
@@ -670,7 +676,7 @@ theorem Env.resolveReserved_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     obtain ⟨v₀, d₀, hsource, hd₀, hrel₀⟩ := hwl.reserved_leaf_origin hbackL hl rfl
       (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl) hmid hd₁
     exact ⟨π, v₀, d₀, hsource, hd₀, hrel₀.trans_types hrel₁,
-      hwf.reserved_ne_consumed hl hb hsource hd₀ hnl hnb⟩
+      Env.WellFormed.reserved_ne_consumed hloanUnique hborrowUnique hl hb hsource hd₀ hnl hnb⟩
 
 theorem Env.resolveReserved_reserved_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_l π_b π : Path} {vis : Bool} {ℓ : LoanId}
@@ -739,13 +745,13 @@ theorem Env.resolveReserved_reservedPairs {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ :
   apply hwf.reservedPairs.transport_except (consumed := ℓ)
   · intro π v d hr hd
     obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, _⟩ :=
-      Env.resolveReserved_reserved_origin hwf hl hb hdisj hwl hwb hto hlinks hr hd
+      Env.resolveReserved_reserved_origin hwf.loanUnique hwf.borrowUnique hl hb hdisj hwl hwb hto hlinks hr hd
     exact ⟨π₀, v₀, d₀, hs, hd₀, hrel⟩
   · intro π v d hr hd hn
     exact Env.resolveReserved_reserved_target hl hb hdisj hwl hwb hto hlinks hr hd hn
   · intro π v d hr hd
     obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, hn⟩ :=
-      Env.resolveReserved_reserved_origin hwf hl hb hdisj hwl hwb hto hlinks hr hd
+      Env.resolveReserved_reserved_origin hwf.loanUnique hwf.borrowUnique hl hb hdisj hwl hwb hto hlinks hr hd
     have hid : d₀.loan = d.loan := congrArg (fun key => key.2.1) hrel.1
     exact fun he => hn (hid.trans he)
 
@@ -894,7 +900,8 @@ theorem Env.resolveReserved_borrowUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     {Ω Ω₁ Ω₂ : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {β₀ β_l : Lifetime} {β_b : Option Lifetime}
     {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current out : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hborrowUnique : ∀ {π π' : Path} {k : LoanId} {v v' : Value},
+      EnvRead Ω π v → EnvRead Ω π' v' → v.mutBorrowId = some k → v'.mutBorrowId = some k → π' = π)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
     (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
@@ -907,14 +914,14 @@ theorem Env.resolveReserved_borrowUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
   have hsourceUnique : ∀ {P Q v w k}, Read current P v → Read current Q w →
       v.mutBorrowId = some k → w.mutBorrowId = some k → Q = P := by
     intro P Q v w k hp hq hi hi'
-    have he := hwf.borrowUnique
+    have he := hborrowUnique
       (hl.append (.cyclicResLoan rfl rfl hp)) (hl.append (.cyclicResLoan rfl rfl hq)) hi hi'
     have ht := congrArg Path.projs he
     exact (List.cons.inj (List.append_cancel_left ht)).2
   have hnoOwn : ∀ {Q v}, Read out Q v → v.mutBorrowId = some ℓ → False := by
     intro Q v hr hi
     obtain ⟨Q₀, previous, hs, hid, _⟩ := hlinks.borrow_origin hr hi
-    have he := hwf.borrowUnique hb (hl.append (.cyclicResLoan rfl rfl hs)) rfl hid
+    have he := hborrowUnique hb (hl.append (.cyclicResLoan rfl rfl hs)) rfl hid
     change π_l ++ (.loan :: Q₀) = π_b at he
     have hp : Path.IsPrefix π_l (π_l ++ (.loan :: Q₀)) := ⟨rfl, ⟨_, rfl⟩⟩
     rw [he] at hp
@@ -924,7 +931,7 @@ theorem Env.resolveReserved_borrowUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     rcases Env.resolveReserved_borrow_cases hwl hwb hr hi with
       ⟨he, hv⟩ | ⟨previous, hs, hid, hn⟩ | ⟨Q, he, hread⟩
     · exact he
-    · exact hwf.borrowUnique hb hs rfl hid
+    · exact hborrowUnique hb hs rfl hid
     · exact (hnoOwn hread hi).elim
   intro π π' k v w hr hr' hi hi'
   by_cases hk : k = ℓ
@@ -941,16 +948,16 @@ theorem Env.resolveReserved_borrowUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : 
     · exact .inr hs
   rcases hcases hr hi with ⟨old, hs, hid, hn⟩ | ⟨P, rfl, hP⟩
   · rcases hcases hr' hi' with ⟨old', hs', hid', hn'⟩ | ⟨Q, rfl, hQ⟩
-    · exact hwf.borrowUnique hs hs' hid hid'
+    · exact hborrowUnique hs hs' hid hid'
     · obtain ⟨Q₀, previous, hsource, howner, _⟩ := hlinks.borrow_origin hQ hi'
-      have he := hwf.borrowUnique hs (hl.append (.cyclicResLoan rfl rfl hsource)) hid howner
+      have he := hborrowUnique hs (hl.append (.cyclicResLoan rfl rfl hsource)) hid howner
       change π_l ++ (.loan :: Q₀) = π at he
       have hp : Path.IsPrefix π_l (π_l ++ (.loan :: Q₀)) := ⟨rfl, ⟨_, rfl⟩⟩
       rw [he] at hp
       exact (hn hp).elim
   · rcases hcases hr' hi' with ⟨old', hs', hid', hn'⟩ | ⟨Q, rfl, hQ⟩
     · obtain ⟨P₀, previous, hsource, howner, _⟩ := hlinks.borrow_origin hP hi
-      have he := hwf.borrowUnique hs' (hl.append (.cyclicResLoan rfl rfl hsource)) hid' howner
+      have he := hborrowUnique hs' (hl.append (.cyclicResLoan rfl rfl hsource)) hid' howner
       change π_l ++ (.loan :: P₀) = π' at he
       have hp : Path.IsPrefix π_l (π_l ++ (.loan :: P₀)) := ⟨rfl, ⟨_, rfl⟩⟩
       rw [he] at hp
@@ -1191,7 +1198,8 @@ theorem Env.resolveReserved_loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     {Ω Ω₁ Ω₂ : Env} {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
     {β₀ β_l : Lifetime} {β_b : Option Lifetime}
     {f_l f_b : BC.Value} {ts_l views : List BC.Value} {current out : Value}
-    (hwf : Env.WellFormed D Δ Γ Ω true)
+    (hloanUnique : ∀ {π π' : Path} {k : LoanId} {v v' : Value},
+      EnvRead Ω π v → EnvRead Ω π' v' → v.loanId = some k → v'.loanId = some k → π' = π)
     (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
     (hdisj : Path.Disjoint π_l π_b)
     (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
@@ -1204,7 +1212,7 @@ theorem Env.resolveReserved_loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   have hsourceUnique : ∀ {P Q v w k}, Read current P v → Read current Q w →
       v.loanId = some k → w.loanId = some k → Q = P := by
     intro P Q v w k hp hq hi hi'
-    have he := hwf.loanUnique
+    have he := hloanUnique
       (hl.append (.cyclicResLoan rfl rfl hp)) (hl.append (.cyclicResLoan rfl rfl hq)) hi hi'
     exact (List.cons.inj (List.append_cancel_left (congrArg Path.projs he))).2
   have hsourceMem : ∀ {P v k}, Read current P v → v.loanId = some k → k ∈ Ω.loanSet := by
@@ -1219,7 +1227,7 @@ theorem Env.resolveReserved_loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
   have hnoOwn : ∀ {Q v}, Read out Q v → v.loanId = some ℓ → False := by
     intro Q v hr hi
     rcases hlinks.loan_origin hr hi with ⟨Q₀, previous, hs, hid, hk, ht⟩ | ⟨hk, hf⟩
-    · have he := hwf.loanUnique hl (hl.append (.cyclicResLoan rfl rfl hs)) rfl hid
+    · have he := hloanUnique hl (hl.append (.cyclicResLoan rfl rfl hs)) rfl hid
       have hlen : (π_l.projs ++ (.loan :: Q₀)).length = π_l.projs.length :=
         congrArg (fun p : Path => p.projs.length) he
       simp only [List.length_append, List.length_cons] at hlen
@@ -1230,7 +1238,7 @@ theorem Env.resolveReserved_loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     rcases Env.resolveReserved_loan_cases hdisj hwl hwb hr hi with
       ⟨he, hv⟩ | ⟨previous, hs, hid, hn⟩ | ⟨Q, he, hread⟩
     · exact he
-    · exact hwf.loanUnique hl hs rfl hid
+    · exact hloanUnique hl hs rfl hid
     · exact (hnoOwn hread hi).elim
   intro π π' k v w hr hr' hi hi'
   by_cases hk : k = ℓ
@@ -1247,9 +1255,9 @@ theorem Env.resolveReserved_loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     · exact .inr hs
   rcases hcases hr hi with ⟨old, hs, hid, hn⟩ | ⟨P, rfl, hP⟩
   · rcases hcases hr' hi' with ⟨old', hs', hid', hn'⟩ | ⟨Q, rfl, hQ⟩
-    · exact hwf.loanUnique hs hs' hid hid'
+    · exact hloanUnique hs hs' hid hid'
     · rcases hlinks.loan_origin hQ hi' with ⟨Q₀, previous, hsource, howner, hkind, htrace⟩ | ⟨hkind, hfresh⟩
-      · have he := hwf.loanUnique hs (hl.append (.cyclicResLoan rfl rfl hsource)) hid howner
+      · have he := hloanUnique hs (hl.append (.cyclicResLoan rfl rfl hsource)) hid howner
         change π_l ++ (.loan :: Q₀) = π at he
         have hp : Path.IsPrefix π_l (π_l ++ (.loan :: Q₀)) := ⟨rfl, ⟨_, rfl⟩⟩
         rw [he] at hp
@@ -1257,7 +1265,7 @@ theorem Env.resolveReserved_loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       · exact (hfresh (hs.loanSet_subset (Value.loanId_mem hid))).elim
   · rcases hcases hr' hi' with ⟨old', hs', hid', hn'⟩ | ⟨Q, rfl, hQ⟩
     · rcases hlinks.loan_origin hP hi with ⟨P₀, previous, hsource, howner, hkind, htrace⟩ | ⟨hkind, hfresh⟩
-      · have he := hwf.loanUnique hs' (hl.append (.cyclicResLoan rfl rfl hsource)) hid' howner
+      · have he := hloanUnique hs' (hl.append (.cyclicResLoan rfl rfl hsource)) hid' howner
         change π_l ++ (.loan :: P₀) = π' at he
         have hp : Path.IsPrefix π_l (π_l ++ (.loan :: P₀)) := ⟨rfl, ⟨_, rfl⟩⟩
         rw [he] at hp
@@ -1288,7 +1296,7 @@ theorem Env.resolveReserved_current_absent {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ 
     have hp : Path.IsPrefix π_l (π_l ++ (.loan :: P)) := ⟨rfl, ⟨_, rfl⟩⟩
     rw [he] at hp
     exact hdisj.1 hp
-  exact hwf.reserved_ne_consumed hl hb hs hd hnl hnb
+  exact Env.WellFormed.reserved_ne_consumed hwf.loanUnique hwf.borrowUnique hl hb hs hd hnl hnb
 
 theorem Write.ownedBorrowId_eq_of_nonempty {source target new : Value} {P : PathElems}
     (hw : Write source P new target) (hn : P ≠ []) :

@@ -1480,7 +1480,7 @@ theorem Subtype.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : LftSe
       exact .resBorrowDeadRight he₀ he₁ (hΓ.lftDead hd)
   case fResLoan =>
       intros; rename_i hv _ _ ihc ihf _ hΓ
-      exact .resLoan hv (ihc _ hΓ) (ihf _ (hΓ.kill _))
+      exact .resLoan hv (ihc _ hΓ) (ihf _ hΓ)
   case fResBorrow =>
       intros; rename_i hv _ ih _ hΓ
       exact .resBorrow hv (ih _ hΓ)
@@ -1615,7 +1615,7 @@ theorem Forgettable.mono {D : DeclCtx} {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : L
   case resBorrowDeadRight => intros; trivial
   case fResLoan =>
       intros; rename_i hv _ _ ihc ihf _ hΓ
-      exact .resLoan hv (ihc _ hΓ) (ihf _ (hΓ.kill _))
+      exact .resLoan hv (ihc _ hΓ) (ihf _ hΓ)
   case fResBorrow =>
       intros; rename_i hv _ ih _ hΓ
       exact .resBorrow hv (ih _ hΓ)
@@ -1739,12 +1739,7 @@ theorem Forgettable.change_alpha {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case resBorrowDeadRight => intros; trivial
   case fResLoan =>
       intros; rename_i hv _ _ ihc ihf Α'' hΑ''
-      refine .resLoan hv (ihc Α'' hΑ'') (ihf Α'' ?_)
-      intro β hβ
-      rcases hΑ'' β hβ with hins | hd | ⟨γ, hγ, hle⟩
-      · exact Or.inl hins
-      · exact Or.inr (Or.inl (hd.kill_mono _))
-      · exact Or.inr (Or.inr ⟨γ, hγ, hle.kill_mono _⟩)
+      exact .resLoan hv (ihc Α'' hΑ'') (ihf Α'' hΑ'')
   case fResBorrow =>
       intros; rename_i hv _ ih Α'' hΑ''
       exact .resBorrow hv (ih Α'' hΑ'')

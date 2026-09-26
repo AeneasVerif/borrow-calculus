@@ -59,18 +59,14 @@ private theorem bcForgettable_normalize_loan {D Δ Γ Α inside α f}
   | resLoan hv | resBorrow hv | box hv | bot hv | adt hv | cons hv | struct hv => cases hv
 
 private theorem bcForgettable_normalize_reservedLoan {D Δ Γ Α inside α β p c f}
-    (ha : BC.LftDead Γ α)
     (h : BC.Forgettable D Δ Γ Α inside (.resLoan α p c β f)) :
     BC.Forgettable D Δ Γ Α inside
       (.resLoan (BC.endLifetime Γ α) p c (BC.endLifetime Γ β) f) := by
   cases h with
   | resLoan hv hb hl =>
       cases hv
-      have ha' := normalize_dead.mpr ha
-      rw [BC.LftCtx.kill_eq_of_dead ha] at hl
-      refine .resLoan rfl (bcForgettable_normalize_borrow hb) ?_
-      rw [BC.LftCtx.kill_eq_of_dead ha']
-      exact bcForgettable_normalize_loan hl
+      exact .resLoan rfl (bcForgettable_normalize_borrow hb)
+        (bcForgettable_normalize_loan hl)
   | lit hv | var hv | tuple hv | shrBorrow hv | mutBorrow hv | shrLoan hv
   | mutLoan hv | resBorrow hv | box hv | bot hv | adt hv | cons hv | struct hv => cases hv
 
@@ -277,7 +273,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         cases hf with
         | activatedResLoan hv hm hi =>
             cases hv
-            exact .activatedResLoan rfl (bcForgettable_normalize_reservedLoan ha hm) hi
+            exact .activatedResLoan rfl (bcForgettable_normalize_reservedLoan hm) hi
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
@@ -342,7 +338,7 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         cases hf with
         | resLoan hv ht hc hl =>
             cases hv
-            rw [BC.LftCtx.kill_eq_of_dead hd] at hl ht
+            rw [BC.LftCtx.kill_eq_of_dead hd] at ht
             exact .resLoan rfl ht hc hl
         | var hv | lit hv | tuple hv | mutBorrow hv | deadMutBorrow hv | mutLoan hv
         | cyclicMutLoan hv | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv

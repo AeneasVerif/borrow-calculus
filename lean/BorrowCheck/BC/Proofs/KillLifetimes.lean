@@ -1899,10 +1899,9 @@ macro_rules
                   (Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩)
                   (Value.WellFormed.mutBorrow_iff.mpr ⟨hw'.1, hw'.2.2.1, hw'.2.2.2.1⟩)
                   ⟨rfl, hp, hc⟩
-              · exact (ihf (hclosed.kill α) (fun x hx => hlive x (LftLive.of_kill hx))
+              · exact ihf hclosed hlive
                   (Value.WellFormed.mutLoan_iff.mpr hw.2.2.2.2)
-                  (Value.WellFormed.mutLoan_iff.mpr hw'.2.2.2.2) ⟨rfl, hf⟩).mono
-                  (Ctx.Le.kill_killOpt hlive)
+                  (Value.WellFormed.mutLoan_iff.mpr hw'.2.2.2.2) ⟨rfl, hf⟩
       case fResBorrow =>
           intros; rename_i he _ ih hclosed hlive σ hw hw' hr
           subst he

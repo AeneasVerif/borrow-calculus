@@ -1436,13 +1436,13 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hmlLive : BC.Value.AllValidLifetimes Γ (.mutLoan (some b) (latestFuture f ts)) :=
       ⟨hal.2.2.2.1, hfutureLive⟩
     have hne := BC.LftLiveOpt.ne_fresh hfresh hal.2.1
-    have hf' := BC.Forgettable.addLive hD (BC.LftCtx.fresh_kill hfresh) hΑ hmlWf
+    have hf' := BC.Forgettable.addLive hD hfresh hΑ hmlWf
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hmlLive) hf
     have hcLive := toBC_allLive (hw.2.2.2.1.weak hD) hal.2.2.2.2.1 rfl
     have ht' := BC.Subtype.addLive hD (BC.LftCtx.fresh_kill hfresh) BC.LftSet.empty_ne
       hw.2.2.2.1.toBC (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hcLive)
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hal.2.2.2.2.2.1) ht
-    rw [← BC.LftCtx.addLive_kill hfresh hne] at hf' ht'
+    rw [← BC.LftCtx.addLive_kill hfresh hne] at ht'
     exact .resLoan rfl ht' (ih BC.LftSet.empty_ne hal.2.2.2.2.1 ⟨∅, hw.2.2.2.1⟩) hf'
   case resBorrow =>
     intro Α inside source ℓ a₀ a b₀ β p f ts hv hf hΑ hal hw
@@ -2015,11 +2015,9 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
         cases a with
         | none => simp; omega
         | some a => simp; omega)
-  | @resBorrowDeadRight Γ₀ v₀ τ₀ p f a b ht hd hi =>
+  | @resBorrowDeadRight Γ₀ v₀ τ₀ p f a b ht hi =>
       subst ht
-      refine .resBorrowDeadRight rfl
-        (BC.LftDead.addLive_of_ne hfreshΓ
-          (BC.LftLiveOpt.ne_fresh hfreshΓ' hτ.1) hd) ?_
+      refine .resBorrowDeadRight rfl ?_
       exact recurse hfreshΓ hfreshΓ' hw hv ⟨hτ.2.1, hτ.2.2.2, hτ.2.2.1⟩ hi (by
         apply Prod.Lex.right
         cases a with

@@ -2295,13 +2295,13 @@ private theorem Value.EndTransform.deadMutBorrow_sharedView {Δ : TyVarCtx}
       subst ht
       exact .resLoanDeadRight rfl hd hp hf
         (h.deadMutBorrow_sharedView α τ_p τ_c hΓΓ' hi)
-  | @resBorrowDeadRight Γ₀ v₀ τ₀ p f a b ht hd hi =>
+  | @resBorrowDeadRight Γ₀ v₀ τ₀ p f a b ht hi =>
       have hpos : 0 < sizeOf a := by
         cases a with
         | none => simp
         | some a => simp; omega
       subst ht
-      exact .resBorrowDeadRight rfl hd
+      exact .resBorrowDeadRight rfl
         (h.deadMutBorrow_sharedView α τ_p τ_c hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
   | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv

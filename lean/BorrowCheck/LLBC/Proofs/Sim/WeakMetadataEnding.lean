@@ -548,7 +548,7 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Ξ : BC.LftCtx} {Ω Ω' : Env} (h : Env.EndLifetimes D Γ Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Ξ) (hn : Ω.noLifetimeFor Γ) :
     Ω'.WeakWellFormed D Δ Ξ := by
-  refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
     obtain ⟨i, hi, he⟩ := List.getElem_of_mem hp
     have hl : Ω'.lookup i = some p.2 := by
@@ -601,6 +601,63 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hcc := hvc.weak_compat hs.declsWf (hs.read h₀).2.2.1
       (hn.read (h₀.append (.cyclicMutBorrow rfl rfl (.base rfl rfl))))
     exact ⟨π_l, vis, α, tf', ts', hl', hcc.symm.trans (hc.trans hcf)⟩
+
+  · intros; rename_i hl hb
+    obtain ⟨vl, hl₀, hel⟩ := h.read_inv hl
+    obtain ⟨vb, hb₀, heb⟩ := h.read_inv hb
+    cases hel with
+    | resLoan hv ht hp hc hf hn hts =>
+        subst vl
+        cases ht
+        cases heb with
+        | resBorrow hv ht hp' hn' hts' hf' =>
+            subst vb
+            cases ht
+            have hfl := (hf.wellFormed_compat hs.declsWf).2 (hs.read hl₀).2.2.2.2.1
+            have hfb := (hf'.wellFormed_compat hs.declsWf).2 (hs.read hb₀).2.2.1
+            exact hfl.symm.trans ((hs.rlRbCompat hl₀ hb₀).trans hfb)
+        | lit hv ht | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht
+        | deadMutBorrowNone hv ht | deadMutBorrowSome hv ht | cyclicMutLoan hv ht
+        | cyclicMutBorrow hv ht | virtualMutLoan hv ht | fakeMutLoan hv ht | shrLoan hv ht
+        | shrBorrow hv ht | deadShrBorrowNone hv ht | deadShrBorrowSome hv ht
+        | box hv ht | adt hv ht | cons hv ht | botNone hv ht | botSome hv ht
+        | activatedResBorrow hv ht | cyclicResBorrow hv ht | resLoan hv ht
+        | activatedResLoan hv ht | cyclicResLoan hv ht => cases ht
+    | lit hv ht | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht
+    | deadMutBorrowNone hv ht | deadMutBorrowSome hv ht | cyclicMutLoan hv ht
+    | cyclicMutBorrow hv ht | virtualMutLoan hv ht | fakeMutLoan hv ht | shrLoan hv ht
+    | shrBorrow hv ht | deadShrBorrowNone hv ht | deadShrBorrowSome hv ht
+    | box hv ht | adt hv ht | cons hv ht | botNone hv ht | botSome hv ht
+    | resBorrow hv ht | activatedResBorrow hv ht | cyclicResBorrow hv ht
+    | activatedResLoan hv ht | cyclicResLoan hv ht => cases ht
+  · intros; rename_i hl hb
+    obtain ⟨vl, hl₀, hel⟩ := h.read_inv hl
+    obtain ⟨vb, hb₀, heb⟩ := h.read_inv hb
+    cases hel with
+    | cyclicResLoan hv ht hf hn hts hc =>
+        subst vl
+        cases ht
+        cases heb with
+        | cyclicResBorrow hv ht hp hn' hts' hf' =>
+            subst vb
+            cases ht
+            have hfl := (hf.wellFormed_compat hs.declsWf).2 (hs.read hl₀).2.1
+            have hfb := (hf'.wellFormed_compat hs.declsWf).2 (hs.read hb₀).2.1
+            exact hfl.symm.trans ((hs.crlCrbCompat hl₀ hb₀).trans hfb)
+        | lit hv ht | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht
+        | deadMutBorrowNone hv ht | deadMutBorrowSome hv ht | cyclicMutLoan hv ht
+        | cyclicMutBorrow hv ht | virtualMutLoan hv ht | fakeMutLoan hv ht | shrLoan hv ht
+        | shrBorrow hv ht | deadShrBorrowNone hv ht | deadShrBorrowSome hv ht
+        | box hv ht | adt hv ht | cons hv ht | botNone hv ht | botSome hv ht
+        | resBorrow hv ht | activatedResBorrow hv ht | resLoan hv ht
+        | activatedResLoan hv ht | cyclicResLoan hv ht => cases ht
+    | lit hv ht | var hv ht | tuple hv ht | mutLoan hv ht | mutBorrow hv ht
+    | deadMutBorrowNone hv ht | deadMutBorrowSome hv ht | cyclicMutLoan hv ht
+    | cyclicMutBorrow hv ht | virtualMutLoan hv ht | fakeMutLoan hv ht | shrLoan hv ht
+    | shrBorrow hv ht | deadShrBorrowNone hv ht | deadShrBorrowSome hv ht
+    | box hv ht | adt hv ht | cons hv ht | botNone hv ht | botSome hv ht
+    | resBorrow hv ht | activatedResBorrow hv ht | cyclicResBorrow hv ht
+    | resLoan hv ht | activatedResLoan hv ht => cases ht
 
 theorem Env.EndLifetimes.closedCycles {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.EndLifetimes D Γ Ω Ω') (hc : Ω.ClosedCycles) : Ω'.ClosedCycles := by

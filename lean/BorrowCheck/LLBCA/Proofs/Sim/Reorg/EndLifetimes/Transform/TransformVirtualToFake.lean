@@ -83,11 +83,11 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
       exact .resLoanDeadRight rfl hd hp hf
         (Value.virtualMutLoan_fakeMutLoan_sharedView
           hD hsourceWf htargetWf hseq hto hΓΓ' hi)
-  | resBorrowDeadRight ht hd hi =>
+  | resBorrowDeadRight ht hi =>
       have hsmall := resBorrowRight_rank ht
       simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
       subst ht
-      exact .resBorrowDeadRight rfl hd
+      exact .resBorrowDeadRight rfl
         (Value.virtualMutLoan_fakeMutLoan_sharedView
           hD hsourceWf htargetWf hseq hto hΓΓ' hi)
   | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv

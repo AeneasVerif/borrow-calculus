@@ -11,7 +11,7 @@ namespace BorrowCheck.LLBCA
 theorem Env.WeakWellFormed.swap_heads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {a b : Value} (hs : (Env.consAnon a (Env.consAnon b Ω)).WeakWellFormed D Δ Γ) :
     (Env.consAnon b (Env.consAnon a Ω)).WeakWellFormed D Δ Γ := by
-  refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
     simp only [Env.bindings_consAnon, List.mem_cons] at hp
     exact hs.bindingsWf p (by
@@ -53,6 +53,15 @@ theorem Env.WeakWellFormed.swap_heads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     obtain ⟨σ', hS, hl'⟩ := envRead_swap_heads hl
     exact ⟨σ', vis, α, τ, ts, hl', ht⟩
 
+  · intros; rename_i hl hb
+    obtain ⟨ρ_l, hrel_l, hl₀⟩ := envRead_swap_heads hl
+    obtain ⟨ρ_b, hrel_b, hb₀⟩ := envRead_swap_heads hb
+    exact hs.rlRbCompat hl₀ hb₀
+  · intros; rename_i hl hb
+    obtain ⟨ρ_l, hrel_l, hl₀⟩ := envRead_swap_heads hl
+    obtain ⟨ρ_b, hrel_b, hb₀⟩ := envRead_swap_heads hb
+    exact hs.crlCrbCompat hl₀ hb₀
+
 theorem Env.WeakWellFormed.restore_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {w v : Value} {i : Nat} {Pi : PathElems} {τ : BC.Value}
     (hs : (Env.consAnon v Ω').WeakWellFormed D Δ Γ)
@@ -85,7 +94,7 @@ theorem Env.WeakWellFormed.restore_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         exact .bot rfl hc.symm
       have hwf := hreverse.weakWellFormed hs.declsWf hs.tyVarsWf hout hv hreadBot.toRead hcompat
       refine ⟨hs.declsWf, hs.tyVarsWf, update_forall_restore hget htail hwf,
-        ?_, ?_, ?_, ?_, ?_, ?_⟩
+        ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · intro π₀ π₁ ℓ r₀ r₁ hr₀ hr₁ hid₀ hid₁
         obtain ⟨ρ₀, hrel₀, ht₀⟩ := reloc_out_loan hlook hread hwriteEnv hid₀ hr₀
         obtain ⟨ρ₁, hrel₁, ht₁⟩ := reloc_out_loan hlook hread hwriteEnv hid₁ hr₁
@@ -124,6 +133,19 @@ theorem Env.WeakWellFormed.restore_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         obtain ⟨π_l, hrel_l, hl⟩ := reloc_in_simple hlook hread hwrite
           ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hl'
         exact ⟨π_l, vis, α, tf, ts, hl, ht⟩
+
+      · intros; rename_i hl hb
+        obtain ⟨ρ_l, hrel_l, hl'⟩ := reloc_out_simple hlook hread hwriteEnv
+          ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hl
+        obtain ⟨ρ_b, hrel_b, hb'⟩ := reloc_out_simple hlook hread hwriteEnv
+          ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
+        exact hs.rlRbCompat hl' hb'
+      · intros; rename_i hl hb
+        obtain ⟨ρ_l, hrel_l, hl'⟩ := reloc_out_simple hlook hread hwriteEnv
+          ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hl
+        obtain ⟨ρ_b, hrel_b, hb'⟩ := reloc_out_simple hlook hread hwriteEnv
+          ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
+        exact hs.crlCrbCompat hl' hb'
 
 theorem EnvWrite.weak_store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} {p : BC.Place} {π : Path} {v old : Value}

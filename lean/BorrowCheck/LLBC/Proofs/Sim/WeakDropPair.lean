@@ -48,7 +48,7 @@ private theorem weak_heads_except
         WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.borrow v = WeakHeads.borrow w)
     (hgone : ∀ {π w}, EnvRead Ω' π w → w.loanId ≠ some k ∧ w.mutBorrowId ≠ some k) :
     Ω'.WeakWellFormed D Δ Γ := by
-  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π π' ℓ v v' hr hr' hid hid'
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr (.inl (by rw [hid]; simp))
     obtain ⟨v₁, h₁, he₁, hb₁⟩ := hback hr' (.inl (by rw [hid']; simp))
@@ -101,6 +101,19 @@ private theorem weak_heads_except
     exact ⟨π_l, vis', δ, tf', ts', hl',
       BC.Compat.ofShape (hr.weak_value hb).2.2.1.toBC (hl'.weak_value hb).1
         (hp.symm.trans (hc.toShape.trans hf.symm))⟩
+
+  · intros; rename_i hl hr
+    obtain ⟨vl, hl₀, he_l, hm_l⟩ := hback hl (.inl (by simp [Value.loanId]))
+    obtain ⟨vr, hr₀, he_r, hm_r⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
+    have hwl := hl.weak_value hb
+    have hwr := hr.weak_value hb
+    exact hs.reserved_heads hl₀ hr₀ he_l hm_r hwl.2.2.2.2.1 hwr.1 hwr.2.2.1
+  · intros; rename_i hl hr
+    obtain ⟨vl, hl₀, he_l, hm_l⟩ := hback hl (.inl (by simp [Value.loanId]))
+    obtain ⟨vr, hr₀, he_r, hm_r⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
+    have hwl := hl.weak_value hb
+    have hwr := hr.weak_value hb
+    exact hs.cyclic_reserved_heads hl₀ hr₀ he_l hm_r hwl.2.1 hwr.1 hwr.2.1
 
 theorem Env.WeakWellFormed.clear_pair
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}

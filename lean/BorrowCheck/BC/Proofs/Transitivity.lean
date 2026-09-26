@@ -134,21 +134,12 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
           subst_vars
           refine .resLoan rfl ?current ?future
           case future =>
-            have hfuture' := hfuture.mono (Ctx.Le.kill_le (hΓ.lftLe hα))
-            cases hfuture' with
+            cases hfuture with
             | mutLoan he hfg hallow =>
                 injection he
                 subst_vars
-                have hΑkill : ∀ γ ∈ Α, ins = true ∨ LftDead (Γ'.kill α) γ ∨
-                    ∃ δ ∈ Α', LftLe (Γ'.kill α) γ δ := by
-                  intro γ hγ
-                  rcases hΑ γ hγ with hi | hd | ⟨δ, hm, hl⟩
-                  · exact Or.inl hi
-                  · exact Or.inr (Or.inl (hd.kill_mono α))
-                  · exact Or.inr (Or.inr ⟨δ, hm, hl.kill_mono α⟩)
-                exact .mutLoan rfl
-                  (ihf hw.2.2.2.2 (hΓ.trans (Ctx.Le.kill_self Γ' α)) hΑkill hfg)
-                  (hallow.imp_right fun hd => LftDead.leDead hd ((hΓ.lftLe hβ).kill_mono α))
+                exact .mutLoan rfl (ihf hw.2.2.2.2 hΓ hΑ hfg)
+                  (hallow.imp_right fun hd => LftDead.leDead hd (hΓ.lftLe hβ))
             | _ => simp only [reduceCtorEq] at *
           case current =>
             cases hcurrent with
@@ -188,8 +179,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   case resLoanActivate =>
       intros; rename_i ha hb' _ _ hguard _ _ Γ' Α' ins hΓ hΑ hb
       subst ha; subst hb'
-      exact .resLoan rfl (hguard.mono hΓ).change_indices.of_empty_alpha
-        (hb.mono (Ctx.Le.kill_self Γ' _))
+      exact .resLoan rfl (hguard.mono hΓ).change_indices.of_empty_alpha hb
   case resBorrowActivate =>
       intros; rename_i ha hb' _ _ _ _ _ _ _ hb
       subst ha; subst hb'
@@ -201,7 +191,7 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       | resLoan he _ hfuture =>
           injection he
           subst_vars
-          exact hfuture.mono (Ctx.Le.kill_dead (hΓ.lftDead hd))
+          exact hfuture
       | _ => simp only [reduceCtorEq] at *
   case resBorrowDeadRight =>
       intros; rename_i ha hb' _ _ _ _ _ _ _ hb

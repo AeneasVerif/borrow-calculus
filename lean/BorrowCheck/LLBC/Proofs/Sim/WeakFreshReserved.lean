@@ -138,7 +138,7 @@ theorem Env.freshReserved_weak
     · exact ho.elim
     · exact ho.elim
     · exact ht
-  refine ⟨hs.declsWf, hs.tyVarsWf, hbindings, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, hbindings, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro ρ ρ' k u u' hu hu' hi hi'
     have origin : ∀ {q r}, EnvRead (Env.consAnon borrow Ω') q r → r.loanId = some k →
         (q = shiftPath π ∧ k = ℓ) ∨ ∃ q₀ r₀, EnvRead Ω q₀ r₀ ∧ nestPath π q₀ q ∧ r₀.loanId = some k := by
@@ -205,6 +205,42 @@ theorem Env.freshReserved_weak
     obtain ⟨vis', d, tf', ss', rfl, ht⟩ := WeakHeads.cyclicLoan hl'.symm
     exact ⟨q_l', vis', d, tf', ss', hlr', BC.Compat.ofShape (hu.weak_value hbindings).2.2.1.toBC
       (hlr'.weak_value hbindings).1 (hp.symm.trans (hc.toShape.trans ht.symm))⟩
+
+  · intros; rename_i hl hb
+    rcases hback hl with ⟨hpath, he⟩ | ⟨hpath, he⟩ | ⟨ρ_l, vl, hl₀, hRl, he_l, hm_l⟩
+    · simp only [borrow, reduceCtorEq] at he
+    · dsimp only [loan] at he
+      cases he
+      rcases hback hb with ⟨hpath', he⟩ | ⟨hpath', he⟩ | ⟨ρ_b, vb, hb₀, hRb, he_b, hm_b⟩
+      · dsimp only [borrow] at he
+        cases he
+        exact .refl rfl
+      · simp only [loan, reduceCtorEq] at he
+      · have hid : vb.mutBorrowId = some ℓ := by
+          rw [WeakHeads.borrow_id, hm_b]
+          rfl
+        exact (hfresh (hb₀.loanSet_subset (Value.borrowId_loanSet hid))).elim
+    · rcases hback hb with ⟨hpath, he⟩ | ⟨hpath, he⟩ | ⟨ρ_b, vb, hb₀, hRb, he_b, hm_b⟩
+      · dsimp only [borrow] at he
+        cases he
+        have hid : vl.loanId = some ℓ := by
+          rw [WeakHeads.loan_id, he_l]
+          rfl
+        exact (hfresh (hl₀.loanSet_subset (Value.loanId_mem_loanSet hid))).elim
+      · simp only [loan, reduceCtorEq] at he
+      · have hwl := hl.weak_value hbindings
+        have hwb := hb.weak_value hbindings
+        exact hs.reserved_heads hl₀ hb₀ he_l hm_b hwl.2.2.2.2.1 hwb.1 hwb.2.2.1
+  · intros; rename_i hl hb
+    rcases hback hl with ⟨hpath, he⟩ | ⟨hpath, he⟩ | ⟨ρ_l, vl, hl₀, hRl, he_l, hm_l⟩
+    · simp only [borrow, reduceCtorEq] at he
+    · simp only [loan, reduceCtorEq] at he
+    · rcases hback hb with ⟨hpath, he⟩ | ⟨hpath, he⟩ | ⟨ρ_b, vb, hb₀, hRb, he_b, hm_b⟩
+      · simp only [borrow, reduceCtorEq] at he
+      · simp only [loan, reduceCtorEq] at he
+      · have hwl := hl.weak_value hbindings
+        have hwb := hb.weak_value hbindings
+        exact hs.cyclic_reserved_heads hl₀ hb₀ he_l hm_b hwl.2.1 hwb.1 hwb.2.1
 
 theorem Env.freshMutable_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}

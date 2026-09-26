@@ -243,7 +243,9 @@ theorem RootSubtypes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       EnvRead Ω' π' (.shrLoan vis' ℓ β v') → π' = π) :
     Ω'.WeakWellFormed D Δ Γ := by
   refine ⟨hs.declsWf, hs.tyVarsWf, h.bindings hs, h.loanUnique hs hshared,
-    h.borrowUnique hs, ?_, ?_, ?_, ?_⟩
+    h.borrowUnique hs, ?_, ?_, ?_, ?_,
+    h.reservedRecordsRel.weak_rlRbCompat hs (h.bindings hs),
+    h.reservedRecordsRel.weak_crlCrbCompat hs (h.bindings hs)⟩
   · intro π vis ℓ α₀ α tf ts hr
     obtain ⟨π₀, vis₀, γ₀, γ, ts₀, hl, hpos, hbranches⟩ := h.mutLoan_origin hr
     obtain ⟨π_b, β₀, β, tp, vc, hb, hc⟩ := hs.mlToMb hl

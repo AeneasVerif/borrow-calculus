@@ -66,7 +66,7 @@ theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     {Ω Ω' : Env} (hs : Ω.WeakWellFormed D Δ Γ)
     (hR : ∀ i, Option.Rel (EqModComp D) (Ω.lookup i) (Ω'.lookup i)) :
     Ω'.WeakWellFormed D Δ Γ := by
-  refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
     obtain ⟨i, hi, he⟩ := List.getElem_of_mem hp
     have hl : Ω'.lookup i = some p.2 := by
@@ -112,6 +112,20 @@ theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     obtain ⟨tf', ts', rfl, htf, hts⟩ := hRl.invert
     have hcomp := (hchild.weak_compat hs.declsWf (hs.read h₀).2.2.1).2
     exact ⟨π_l, vis, α, tf', ts', hl', hcomp.symm.trans (hc.trans htf)⟩
+
+  · intro π_l π_b vis ℓ α_l₀ α_b₀ α_b β_l₀ β_b₀ β_l α_l β_b
+      p_l p_b f_l f_b ts_l ts_b vc hl hb
+    obtain ⟨vl, hl₀, hRl⟩ := hl.raw_repr_back hR
+    obtain ⟨vb, hb₀, hRb⟩ := hb.raw_repr_back hR
+    obtain ⟨p₀, c₀, f₀, ts₀, rfl, hp, hf, hchild⟩ := hRl.invert_back
+    obtain ⟨p₁, ts₁, f₁, rfl, hp', hf'⟩ := hRb.invert_back
+    exact hf.symm.trans ((hs.rlRbCompat hl₀ hb₀).trans hf')
+  · intro π_l π_b vis ℓ β_l₀ β_b₀ β_l β_b f_l f_b p ts_l ts_b vc hl hb
+    obtain ⟨vl, hl₀, hRl⟩ := hl.raw_repr_back hR
+    obtain ⟨vb, hb₀, hRb⟩ := hb.raw_repr_back hR
+    obtain ⟨f₀, ts₀, c₀, rfl, hf, hchild⟩ := hRl.invert_back
+    obtain ⟨f₁, p₁, ts₁, rfl, hp, hf'⟩ := hRb.invert_back
+    exact hf.symm.trans ((hs.crlCrbCompat hl₀ hb₀).trans hf')
 
 theorem Env.ClosedCycles.raw_repr {D : BC.DeclCtx} {Ω Ω' : Env}
     (hs : Ω.ClosedCycles)

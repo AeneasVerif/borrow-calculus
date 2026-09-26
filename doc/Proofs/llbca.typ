@@ -1204,7 +1204,6 @@ no rule looks up a matching loan.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [SharedSubtype-ReservedBorrow-Dead-Right],
-      $Gamma tack.r #ldead($alpha^?$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$,
         $#tmutb($beta^?$, $tau_f$, $tau_p$)$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$,
@@ -1894,7 +1893,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       $#phas_type($cal(D)$, $Delta$, $#lkill($Gamma$, $alpha^?$)$,
         $emptyset$, $v_c$, $tau_p$)
         quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$)$,
-      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $#lkill($Gamma$, $alpha^?$)$,
+      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$,
         $Alpha$, $#kw("inside")$,
         $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,

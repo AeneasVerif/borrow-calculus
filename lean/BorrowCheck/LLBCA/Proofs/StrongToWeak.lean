@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.LLBCA.Proofs.WellFormed
 
@@ -103,6 +104,46 @@ theorem Values.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
 termination_by sizeOf vs
 
 end
+
+/-- Strong environment well-formedness supplies all weak cross-value links,
+    including compatibility for each pair of actual reserved reads. -/
+theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {allowDead : Bool} (h : Ω.WellFormed D Δ Γ allowDead) :
+    Ω.WeakWellFormed D Δ Γ := by
+  have hbindings : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ :=
+    fun p hp => (h.bindingsWf p hp).weak h.declsWf
+  refine ⟨h.declsWf, h.tyVarsWf, hbindings, h.loanUnique, h.borrowUnique,
+    ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intros; rename_i hl
+    obtain ⟨π_b, β₀, β, p, c, hb, hrel⟩ := h.mlToMb hl
+    exact ⟨π_b, β₀, β, p, c, hb,
+      (hrel.2.toCompat h.declsWf (hb.weak_value hbindings).2.2).symm⟩
+  · intros; rename_i hb
+    obtain ⟨π_l, vis, α₀, α, f, ts, hl, hrel⟩ := h.mbToMl hb
+    exact ⟨π_l, vis, α₀, α, f, ts, hl,
+      (hrel.2.toCompat h.declsWf (hb.weak_value hbindings).2.2).symm⟩
+  · intros; rename_i hl
+    obtain ⟨π_b, β, p, c, vc, hb, ht⟩ := h.cmlToCmb hl
+    exact ⟨π_b, β, p, c, vc, hb,
+      BC.Subtype.toCompat h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC⟩
+  · intros; rename_i hb
+    obtain ⟨π_l, vis, α, f, ts, hl, ht⟩ := h.cmbToCml hb
+    exact ⟨π_l, vis, α, f, ts, hl,
+      BC.Subtype.toCompat h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC⟩
+  · intros; rename_i hl hb
+    obtain ⟨π_b, α, β, p, f, ts, hb₀, hp, hf⟩ := h.rlToRb hl
+    have hpath := h.borrowUnique hb hb₀ rfl rfl
+    rw [hpath] at hb₀
+    have he := hb.det hb₀
+    cases he
+    exact (hf.toCompat h.declsWf (hb.weak_value hbindings).2.2.1).symm
+  · intros; rename_i hl hb
+    obtain ⟨π_b, β, f, p, ts, hb₀, ht, hf⟩ := h.crlToCrb hl
+    have hpath := h.borrowUnique hb hb₀ rfl rfl
+    rw [hpath] at hb₀
+    have he := hb.det hb₀
+    cases he
+    exact (hf.toCompat h.declsWf (hb.weak_value hbindings).2.1).symm
 
 end BorrowCheck.LLBCA
 

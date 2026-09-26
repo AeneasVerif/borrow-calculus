@@ -263,7 +263,7 @@ theorem SharedSubtypeVT.constructor_child
       intro Α allow e child hdesc hw hvl htl hh
       cases ht
       exact hh.elim
-  | resBorrowDeadRight ht hd hs ih =>
+  | resBorrowDeadRight ht hs ih =>
       intro Α allow e child hdesc hw hvl htl hh
       cases ht
       exact hh.elim
@@ -337,7 +337,7 @@ theorem SharedSubtypeVT.cml_constructor_base
       intro vis ℓ α future suffix Α allow he hw hD hl hh
       cases ht
       exact hh.elim
-  | resBorrowDeadRight ht hd hs ih =>
+  | resBorrowDeadRight ht hs ih =>
       intro vis ℓ α future suffix Α allow he hw hD hl hh
       cases ht
       exact hh.elim
@@ -420,7 +420,7 @@ private theorem SharedSubtypeVT.constructor_reserved_child
   | activatedResLoan hv ht hd hc hs hp ih
   | activatedResBorrow hv ht hs ih
   | resLoanDeadRight ht hd hpc hcf hs ih
-  | resBorrowDeadRight ht hd hs ih
+  | resBorrowDeadRight ht hs ih
   | bot ht hc =>
       intro child he hvl htl hh
       cases ht
@@ -913,7 +913,7 @@ private theorem SharedSubtypeVT.activated_child
       intro child he hl hh
       cases ht
       exact hh.elim
-  | resLoanDeadRight ht hd hpc hcf hs ih | resBorrowDeadRight ht hd hs ih =>
+  | resLoanDeadRight ht hd hpc hcf hs ih | resBorrowDeadRight ht hs ih =>
       intro child he hl hh
       cases ht
       exact hh.elim

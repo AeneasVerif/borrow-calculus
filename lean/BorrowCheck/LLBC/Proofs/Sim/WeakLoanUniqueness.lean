@@ -306,7 +306,9 @@ theorem EnvSubtype.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
     Ω'.WeakWellFormed D Δ Γ :=
   ⟨hs.declsWf, hs.tyVarsWf, h.weak_bindings hs.declsWf hs.bindingsWf,
     h.weak_loanUnique hs, h.weak_borrowUnique hs, h.weak_mlToMb hs, h.weak_mbToMl hs,
-    h.weak_cmlToCmb hs, h.weak_cmbToCml hs⟩
+    h.weak_cmlToCmb hs, h.weak_cmbToCml hs,
+    h.reservedRecordsRel.weak_rlRbCompat hs (h.weak_bindings hs.declsWf hs.bindingsWf),
+    h.reservedRecordsRel.weak_crlCrbCompat hs (h.weak_bindings hs.declsWf hs.bindingsWf)⟩
 
 end BorrowCheck.LLBCA
 

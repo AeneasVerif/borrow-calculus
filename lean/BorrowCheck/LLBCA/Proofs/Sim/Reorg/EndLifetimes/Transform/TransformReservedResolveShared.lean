@@ -281,7 +281,8 @@ private theorem resolve_target_absent {π : Path} {v : Value} (hr : EnvRead Ω�
     NoConsumedReserved ℓ v := by
   intro P w d hread hd
   obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, hn⟩ :=
-    Env.resolveReserved_reserved_origin hwf hl hb hdisj hwl hwb hto hlinks (hr.append hread) hd
+    Env.resolveReserved_reserved_origin hwf.loanUnique hwf.borrowUnique
+      hl hb hdisj hwl hwb hto hlinks (hr.append hread) hd
   have hi : d₀.loan = d.loan := congrArg (fun key => key.2.1) hrel.1
   exact fun he => hn (hi.trans he)
 
@@ -567,9 +568,9 @@ private theorem resolve_shared_view {Γ' : BC.LftCtx} {v : Value} {τ : BC.Value
   | resLoanDeadRight ht hd hp hc hs ih =>
       intro hΓ π hr
       exact .resLoanDeadRight ht hd hp hc (ih hΓ hr)
-  | resBorrowDeadRight ht hd hs ih =>
+  | resBorrowDeadRight ht hs ih =>
       intro hΓ π hr
-      exact .resBorrowDeadRight ht hd (ih hΓ hr)
+      exact .resBorrowDeadRight ht (ih hΓ hr)
   | mutLoanRight ht hs ih =>
       intro hΓ π hr
       exact .mutLoanRight ht (ih (hΓ.trans (BC.Ctx.Le.kill_self _ _)) hr)

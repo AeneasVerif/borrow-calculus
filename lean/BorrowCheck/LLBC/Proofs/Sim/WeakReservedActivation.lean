@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBC.Proofs.Sim.WeakRuntimeMetadata
 public import BorrowCheck.LLBC.Proofs.Sim.WeakFutureSequence
 public import BorrowCheck.LLBC.Proofs.Sim.RawRelocation
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedActivate
@@ -8,7 +9,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 
 namespace BorrowCheck.LLBCA
 
-private theorem identity_links (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
+theorem identity_links (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Λ : Finset LoanId) (v : Value) : SequenceLinks D Δ Γ Λ v v := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ReservedRecords.rel_refl _⟩
   · constructor
@@ -89,7 +90,7 @@ theorem Env.activateReserved_identity_weak
   refine ⟨hs.declsWf, hs.tyVarsWf, hb₂,
     Env.activateReserved_loanUnique_of_unique hloan hdisj hlinks hwLoan hwBorrow hs.loanUnique hshared,
     Env.activateReserved_borrowUnique_of_unique hloan hborrow hdisj hlinks hwLoan hwBorrow hs.borrowUnique,
-    ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π visible k a₀ a future suffix hr
     rcases Env.activateReserved_mutLoan_origin hloan hlinks hwLoan hwBorrow hr with he |
       ⟨π₀, visible₀, a₁, suffix₀, ho⟩
@@ -128,6 +129,31 @@ theorem Env.activateReserved_identity_weak
       Env.activateReserved_cml_target hloan hborrow hdisj hlinks hwLoan hwBorrow hl
     have hwbody := (hr.weak_value hb₂).2.2.1
     exact ⟨ρ', visible', a', future, suffix', hl', (ht.toCompat hs.declsWf hwbody.toBC).trans hc⟩
+
+  · intros; rename_i hl hb
+    obtain ⟨ρ_l, vl, dl, hl₀, hdl, hrel_l, hne_l⟩ :=
+      Env.activateReserved_reserved_origin hloan hborrow hdisj hlinks hwLoan hwBorrow
+        hs.loanUnique hs.borrowUnique hl rfl
+    obtain ⟨ρ_b, vb, db, hb₀, hdb, hrel_b, hne_b⟩ :=
+      Env.activateReserved_reserved_origin hloan hborrow hdisj hlinks hwLoan hwBorrow
+        hs.loanUnique hs.borrowUnique hb rfl
+    have hheads_l := WeakHeads.reserved_transport hdl hrel_l.1
+    have hheads_b := WeakHeads.reserved_transport hdb hrel_b.1
+    have hwl := hl.weak_value hb₂
+    have hwb := hb.weak_value hb₂
+    exact hs.reserved_heads hl₀ hb₀ hheads_l.1 hheads_b.2 hwl.2.2.2.2.1 hwb.1 hwb.2.2.1
+  · intros; rename_i hl hb
+    obtain ⟨ρ_l, vl, dl, hl₀, hdl, hrel_l, hne_l⟩ :=
+      Env.activateReserved_reserved_origin hloan hborrow hdisj hlinks hwLoan hwBorrow
+        hs.loanUnique hs.borrowUnique hl rfl
+    obtain ⟨ρ_b, vb, db, hb₀, hdb, hrel_b, hne_b⟩ :=
+      Env.activateReserved_reserved_origin hloan hborrow hdisj hlinks hwLoan hwBorrow
+        hs.loanUnique hs.borrowUnique hb rfl
+    have hheads_l := WeakHeads.reserved_transport hdl hrel_l.1
+    have hheads_b := WeakHeads.reserved_transport hdb hrel_b.1
+    have hwl := hl.weak_value hb₂
+    have hwb := hb.weak_value hb₂
+    exact hs.cyclic_reserved_heads hl₀ hb₀ hheads_l.1 hheads_b.2 hwl.2.1 hwb.1 hwb.2.1
 
 theorem Env.activateReserved_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}

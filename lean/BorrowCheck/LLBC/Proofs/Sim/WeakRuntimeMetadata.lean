@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.WeakWellFormed
 public import BorrowCheck.LLBC.Proofs.Sim.WeakMetadataEnding
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformGiveBack
 
@@ -94,7 +95,123 @@ theorem cyclicBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape}
   · simp [borrow] at h
   · simp [borrow] at h
 
+theorem resLoan {v : Value} {ℓ : LoanId} {s : BC.Shape}
+    (h : loan v = some (3, ℓ, s)) :
+    ∃ vis a₀ a p c b₀ b f ts, v = .resLoan vis ℓ a₀ a p c b₀ b f ts ∧ f.shape = s := by
+  have hid : v.loanId = some ℓ := by rw [loan_id, h]; rfl
+  rcases Value.loanId_eq_some_iff.mp hid with
+    ⟨vis, a₀, a, f, ts, rfl⟩ | ⟨vis, a, f, ts, rfl⟩ | ⟨vis, a, c, rfl⟩ |
+    ⟨vis, a₀, a, p, c, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
+  · simp [loan] at h
+  · simp [loan] at h
+  · simp [loan] at h
+  · exact ⟨vis, a₀, a, p, c, b₀, b, f, ts, rfl, by simpa [loan] using h⟩
+  · simp [loan] at h
+
+theorem cyclicResLoan {v : Value} {ℓ : LoanId} {s : BC.Shape}
+    (h : loan v = some (4, ℓ, s)) :
+    ∃ vis b₀ b f ts c, v = .cyclicResLoan vis ℓ b₀ b f ts c ∧ f.shape = s := by
+  have hid : v.loanId = some ℓ := by rw [loan_id, h]; rfl
+  rcases Value.loanId_eq_some_iff.mp hid with
+    ⟨vis, a₀, a, f, ts, rfl⟩ | ⟨vis, a, f, ts, rfl⟩ | ⟨vis, a, c, rfl⟩ |
+    ⟨vis, a₀, a, p, c, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
+  · simp [loan] at h
+  · simp [loan] at h
+  · simp [loan] at h
+  · simp [loan] at h
+  · exact ⟨vis, b₀, b, f, ts, c, rfl, by simpa [loan] using h⟩
+
+theorem resBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape}
+    (h : borrow v = some (2, ℓ, s)) :
+    ∃ a₀ a p ts b₀ b f, v = .resBorrow ℓ a₀ a p ts b₀ b f ∧ p.shape = s := by
+  have hid : v.mutBorrowId = some ℓ := by rw [borrow_id, h]; rfl
+  rcases Value.mutBorrowId_eq_some_iff.mp hid with
+    ⟨a₀, a, p, c, rfl⟩ | ⟨a, p, c, v, rfl⟩ |
+    ⟨a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
+  · simp [borrow] at h
+  · simp [borrow] at h
+  · exact ⟨a₀, a, p, ts, b₀, b, f, rfl, by simpa [borrow] using h⟩
+  · simp [borrow] at h
+
+theorem cyclicResBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape}
+    (h : borrow v = some (3, ℓ, s)) :
+    ∃ b₀ b f p ts, v = .cyclicResBorrow ℓ b₀ b f p ts ∧ p.shape = s := by
+  have hid : v.mutBorrowId = some ℓ := by rw [borrow_id, h]; rfl
+  rcases Value.mutBorrowId_eq_some_iff.mp hid with
+    ⟨a₀, a, p, c, rfl⟩ | ⟨a, p, c, v, rfl⟩ |
+    ⟨a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
+  · simp [borrow] at h
+  · simp [borrow] at h
+  · simp [borrow] at h
+  · exact ⟨b₀, b, f, p, ts, rfl, by simpa [borrow] using h⟩
+
 end WeakHeads
+
+namespace WeakHeads
+
+def reservedLoan (d : ReservedDescriptor) : Option (Nat × LoanId × BC.Shape) :=
+  match d.family with
+  | 0 => some (3, d.loan, d.base.shape)
+  | 2 => some (4, d.loan, d.base.shape)
+  | _ => none
+
+def reservedBorrow (d : ReservedDescriptor) : Option (Nat × LoanId × BC.Shape) :=
+  match d.family with
+  | 1 => some (2, d.loan, d.base.shape)
+  | 3 => some (3, d.loan, d.base.shape)
+  | _ => none
+
+theorem of_reservedDescriptor {v : Value} {d : ReservedDescriptor}
+    (h : v.reservedDescriptor = some d) :
+    loan v = reservedLoan d ∧ borrow v = reservedBorrow d := by
+  cases v with
+  | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow =>
+      simp only [Value.reservedDescriptor, Option.some.injEq] at h
+      subst d
+      exact ⟨rfl, rfl⟩
+  | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
+  | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow
+  | activatedResBorrow | activatedResLoan | box | adt | bot => cases h
+
+theorem reserved_transport {v : Value} {d e : ReservedDescriptor}
+    (hv : v.reservedDescriptor = some d)
+    (hk : d.stableKey = e.stableKey) :
+    loan v = reservedLoan e ∧ borrow v = reservedBorrow e := by
+  simp only [ReservedDescriptor.stableKey, Prod.mk.injEq] at hk
+  obtain ⟨hf, hi, hr, hb⟩ := hk
+  have hv' := of_reservedDescriptor hv
+  rw [hv'.1, hv'.2]
+  simp only [reservedLoan, reservedBorrow, hf, hi, hb, and_self]
+
+end WeakHeads
+
+theorem Env.WeakWellFormed.reserved_heads {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} (hs : Ω.WeakWellFormed D Δ Γ)
+    {π_l π_b : Path} {vl vb : Value} {ℓ : LoanId} {f_l p_b f_b : BC.Value}
+    (hl : EnvRead Ω π_l vl) (hb : EnvRead Ω π_b vb)
+    (hloan : WeakHeads.loan vl = some (3, ℓ, f_l.shape))
+    (hborrow : WeakHeads.borrow vb = some (2, ℓ, p_b.shape))
+    (hfl : f_l.WellFormed D Δ.toBC) (hpf : BC.Compat D p_b f_b)
+    (hfb : f_b.WellFormed D Δ.toBC) : BC.Compat D f_l f_b := by
+  obtain ⟨vis, a₀, a, p, c, b₀, b, f, ts, rfl, hf⟩ := WeakHeads.resLoan hloan
+  obtain ⟨a₁, a', p', ts', b₁, b', f', rfl, hp⟩ := WeakHeads.resBorrow hborrow
+  exact BC.Compat.ofShape hfl hfb
+    (hf.symm.trans ((hs.rlRbCompat hl hb).toShape.trans
+      ((hs.read hb).1.toShape.symm.trans (hp.trans hpf.toShape))))
+
+theorem Env.WeakWellFormed.cyclic_reserved_heads {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω : Env} (hs : Ω.WeakWellFormed D Δ Γ)
+    {π_l π_b : Path} {vl vb : Value} {ℓ : LoanId} {f_l f_b p_b : BC.Value}
+    (hl : EnvRead Ω π_l vl) (hb : EnvRead Ω π_b vb)
+    (hloan : WeakHeads.loan vl = some (4, ℓ, f_l.shape))
+    (hborrow : WeakHeads.borrow vb = some (3, ℓ, p_b.shape))
+    (hfl : f_l.WellFormed D Δ.toBC) (hfp : BC.Compat D f_b p_b)
+    (hfb : f_b.WellFormed D Δ.toBC) : BC.Compat D f_l f_b := by
+  obtain ⟨vis, b₀, b, f, ts, c, rfl, hf⟩ := WeakHeads.cyclicResLoan hloan
+  obtain ⟨b₁, b', f', p', ts', rfl, hp⟩ := WeakHeads.cyclicResBorrow hborrow
+  exact BC.Compat.ofShape hfl hfb
+    (hf.symm.trans ((hs.crlCrbCompat hl hb).toShape.trans
+      ((hs.read hb).1.toShape.trans (hp.trans hfp.toShape.symm))))
 
 theorem Env.WeakWellFormed.heads_transport
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
@@ -105,7 +222,7 @@ theorem Env.WeakWellFormed.heads_transport
     (hback : ∀ {π w}, EnvRead Ω' π w → ∃ v, EnvRead Ω π v ∧
       WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.borrow v = WeakHeads.borrow w) :
     Ω'.WeakWellFormed D Δ Γ := by
-  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro π π' ℓ v v' hr hr' hid hid'
     obtain ⟨v₀, h₀, he₀, hb₀⟩ := hback hr
     obtain ⟨v₁, h₁, he₁, hb₁⟩ := hback hr'
@@ -154,6 +271,19 @@ theorem Env.WeakWellFormed.heads_transport
     exact ⟨π_l, vis', δ, tf', ts', hl',
       BC.Compat.ofShape (hr.weak_value hb).2.2.1.toBC (hl'.weak_value hb).1
         (hp.symm.trans (hc.toShape.trans hf.symm))⟩
+
+  · intros; rename_i hl hr
+    obtain ⟨vl, hl₀, he_l, hm_l⟩ := hback hl
+    obtain ⟨vr, hr₀, he_r, hm_r⟩ := hback hr
+    have hwl := hl.weak_value hb
+    have hwr := hr.weak_value hb
+    exact hs.reserved_heads hl₀ hr₀ he_l hm_r hwl.2.2.2.2.1 hwr.1 hwr.2.2.1
+  · intros; rename_i hl hr
+    obtain ⟨vl, hl₀, he_l, hm_l⟩ := hback hl
+    obtain ⟨vr, hr₀, he_r, hm_r⟩ := hback hr
+    have hwl := hl.weak_value hb
+    have hwr := hr.weak_value hb
+    exact hs.cyclic_reserved_heads hl₀ hr₀ he_l hm_r hwl.2.1 hwr.1 hwr.2.1
 
 theorem Write.weak_heads_ancestor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

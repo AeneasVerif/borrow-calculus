@@ -426,19 +426,27 @@ private theorem Env.activateReserved_midReserved_origin
     exact ⟨old, d₀, hs, hd₀, hrel⟩
 
 include hloan hborrow in
-private theorem Env.activateReserved_ne_consumed (hwf : Env.WellFormed D Δ Γ Ω true)
+private theorem Env.activateReserved_ne_consumed
+    (hloanUnique : ∀ {π π' : Path} {k : LoanId} {v v' : Value},
+      EnvRead Ω π v → EnvRead Ω π' v' → v.loanId = some k → v'.loanId = some k → π' = π)
+    (hborrowUnique : ∀ {π π' : Path} {k : LoanId} {v v' : Value},
+      EnvRead Ω π v → EnvRead Ω π' v' → v.mutBorrowId = some k → v'.mutBorrowId = some k → π' = π)
     {π : Path} {value : Value} {d : ReservedDescriptor}
     (hr : EnvRead Ω π value) (hd : value.reservedDescriptor = some d)
     (hnl : π ≠ π_l) (hnb : π ≠ π_b) : d.loan ≠ ℓ := by
   intro he
   rcases Value.reservedDescriptor_owner hd with hi | hi
   · rw [he] at hi
-    exact hnl (hwf.loanUnique hloan hr rfl hi)
+    exact hnl (hloanUnique hloan hr rfl hi)
   · rw [he] at hi
-    exact hnb (hwf.borrowUnique hborrow hr rfl hi)
+    exact hnb (hborrowUnique hborrow hr rfl hi)
 
 include hloan hborrow hdisj hlinks hwLoan hwBorrow in
-theorem Env.activateReserved_reserved_origin (hwf : Env.WellFormed D Δ Γ Ω true)
+theorem Env.activateReserved_reserved_origin
+    (hloanUnique : ∀ {π π' : Path} {k : LoanId} {v v' : Value},
+      EnvRead Ω π v → EnvRead Ω π' v' → v.loanId = some k → v'.loanId = some k → π' = π)
+    (hborrowUnique : ∀ {π π' : Path} {k : LoanId} {v v' : Value},
+      EnvRead Ω π v → EnvRead Ω π' v' → v.mutBorrowId = some k → v'.mutBorrowId = some k → π' = π)
     {π : Path} {value : Value} {d : ReservedDescriptor}
     (hr : EnvRead Ω₂ π value) (hd : value.reservedDescriptor = some d) :
     ∃ π₀ value₀ d₀, EnvRead Ω π₀ value₀ ∧ value₀.reservedDescriptor = some d₀ ∧
@@ -462,7 +470,7 @@ theorem Env.activateReserved_reserved_origin (hwf : Env.WellFormed D Δ Γ Ω tr
     ⟨Q, hπ, hn, old, hs, hw⟩
   · obtain ⟨before, d₀, ho, hd₀, hrel⟩ := Env.activateReserved_midReserved_origin hloan hwLoan hs hd
     exact ⟨π, before, d₀, ho, hd₀, hrel,
-      Env.activateReserved_ne_consumed hloan hborrow hwf ho hd₀ hnl hnb⟩
+      Env.activateReserved_ne_consumed hloan hborrow hloanUnique hborrowUnique ho hd₀ hnl hnb⟩
   · have hv : value ≠ .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
         (.mutBorrow ℓ β₀ β_b f_b returned) := by
       intro he
@@ -490,7 +498,7 @@ theorem Env.activateReserved_reserved_origin (hwf : Env.WellFormed D Δ Γ Ω tr
         exact hdisj.1 hp
       exact ⟨_, before, d₀, hs₀, hd₀,
         ReservedDescriptor.RelR.of_rel Value.HasTypeTransport.refl hrel,
-        Env.activateReserved_ne_consumed hloan hborrow hwf hs₀ hd₀ hnl₀ hnb₀⟩
+        Env.activateReserved_ne_consumed hloan hborrow hloanUnique hborrowUnique hs₀ hd₀ hnl₀ hnb₀⟩
   · have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
     have hi := EnvRead.inside_from_prefix hs hb₁ hπ
     have hrel := hw.reserved_types_transport (D := D) (Δ := Δ) (Γ := Γ)
@@ -500,7 +508,7 @@ theorem Env.activateReserved_reserved_origin (hwf : Env.WellFormed D Δ Γ Ω tr
     obtain ⟨before, d₀, ho, hd₀, hrel₀⟩ :=
       Env.activateReserved_midReserved_origin hloan hwLoan hs hd₁
     exact ⟨π, before, d₀, ho, hd₀, hrel₀.trans_types hrel₁,
-      Env.activateReserved_ne_consumed hloan hborrow hwf ho hd₀ hnl hnb⟩
+      Env.activateReserved_ne_consumed hloan hborrow hloanUnique hborrowUnique ho hd₀ hnl hnb⟩
 
 include hloan hborrow hdisj hlinks hwLoan hwBorrow in
 theorem Env.activateReserved_reserved_target
@@ -543,13 +551,15 @@ theorem Env.activateReserved_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true
   apply hwf.reservedPairs.transport_except (consumed := ℓ)
   · intro π value d hr hd
     obtain ⟨π₀, before, d₀, ho, hd₀, hrel, hn⟩ :=
-      Env.activateReserved_reserved_origin hloan hborrow hdisj hlinks hwLoan hwBorrow hwf hr hd
+      Env.activateReserved_reserved_origin hloan hborrow hdisj hlinks hwLoan hwBorrow
+        hwf.loanUnique hwf.borrowUnique hr hd
     exact ⟨π₀, before, d₀, ho, hd₀, hrel⟩
   · intro π value d hr hd hn
     exact Env.activateReserved_reserved_target hloan hborrow hdisj hlinks hwLoan hwBorrow hr hd hn
   · intro π value d hr hd
     obtain ⟨π₀, before, d₀, ho, hd₀, hrel, hn⟩ :=
-      Env.activateReserved_reserved_origin hloan hborrow hdisj hlinks hwLoan hwBorrow hwf hr hd
+      Env.activateReserved_reserved_origin hloan hborrow hdisj hlinks hwLoan hwBorrow
+        hwf.loanUnique hwf.borrowUnique hr hd
     have hid : d₀.loan = d.loan := congrArg (fun key => key.2.1) hrel.1
     exact fun he => hn (hid.trans he)
 

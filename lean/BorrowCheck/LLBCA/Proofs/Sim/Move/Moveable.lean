@@ -193,9 +193,8 @@ private theorem adt_fieldsLive {Γ : LftCtx} {T : String} {n : Nat} {cons : Bool
     the empty lifetime. Unlike its BC counterpart the LLBC^α judgement recurses
     into the field values of an ADT and, through `Value.WellFormed`, into the
     concrete value carried by a type variable, which is exactly what
-    `Value.StructMoveable` inspects. Pending reserved loans are the documented
-    exception: their future is checked after an observer kill, so this legacy
-    bridge remains conditional at that constructor. -/
+    `Value.StructMoveable` inspects. Pending reserved loans are impossible here:
+    their future mutable-loan lifetime would be both dead and live in Γ. -/
 private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
     {allowDead : Bool} {v : Value}
     (hD : D.WellFormed)
@@ -218,14 +217,8 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         intro v hsize hwf hal h
         cases h with
         | resLoan hv hf ht hc =>
-            /- TODO(reserved-forgettable-moveability): the fully paired
-               active_reserved_forgettable_not_moveable regression proves F
-               and source WF/live for RL true 0 α (some α) unit unit α α unit [],
-               but no raw Moveable rule accepts RL. Its F premise checks the
-               future ML after killing observer α, not the real lifetime in Γ.
-               Actual reservation reorganization is required; this unchanged
-               local F-to-structural-moveability contract cannot supply it. -/
-            sorry
+            subst hv
+            exact absurd hal.2.2.2.1 (bcForgettable_mutLoan_inv hc).1.not_live
         | resBorrow hv hf | cyclicResBorrow hv hf =>
             subst hv
             simp only [Value.StructMoveable]

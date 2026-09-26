@@ -195,8 +195,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               simp only [Value.toBC] at hforget
               obtain ⟨hd, ht, hf⟩ := hwf.2.2.2.2.2.2.2.1 rfl
               exact .resLoan rfl
-                (ht.mono (BC.Ctx.Le.kill_self Γ α)) hf
-                (hforget.mono (BC.Ctx.Le.kill_self Γ α))
+                (ht.mono (BC.Ctx.Le.kill_self Γ α)) hf hforget
           | true =>
               simp only [Value.toBC] at hforget
               cases hforget with
@@ -226,8 +225,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           cases hforget with
           | resLoan he hborrow hfuture =>
               cases he
-              have hf := hfuture.mono (BC.Ctx.Le.kill_dead hwf.1)
-              have hi := hwf.2.2.2.forgettable_left hD hwf.2.2.1.toBC hf
+              have hi := hwf.2.2.2.forgettable_left hD hwf.2.2.1.toBC hfuture
               exact .activatedResLoan rfl hwhole
                 (ih (sizeOf inner) (by simp at hsize; omega) hwf.2.2.1 rfl hi rfl)
           | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan

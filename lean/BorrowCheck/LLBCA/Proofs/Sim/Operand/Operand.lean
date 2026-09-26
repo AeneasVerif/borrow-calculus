@@ -1716,7 +1716,7 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           cases hs
           exact (hd.not_live halτ.1).elim
       | lit hs | var hs | tuple hs | shrBorrow hs | shrLoan hs => cases hs
-  | resBorrowDeadRight ht hd hi =>
+  | resBorrowDeadRight ht hi =>
       subst ht
       cases hcp with
       | lit hs | var hs | tuple hs | shrBorrow hs | shrLoan hs | resLoan hs => cases hs

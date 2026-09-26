@@ -574,7 +574,6 @@ private theorem BCValueChildSources_of_forgettable {Δ : TyVarCtx}
           cases hv
           refine ⟨BCValueEndableSource_of_forgettable hfc, ?_⟩
           intro hd
-          rw [BC.LftCtx.kill_eq_of_dead hd] at hf
           cases hf with
           | mutLoan hv hff hi =>
               cases hv
@@ -905,7 +904,6 @@ private theorem BCValueDeepSources_of_forgettable {Δ : TyVarCtx}
       cases hf with
       | resLoan hv hb hl =>
           cases hv
-          rw [BC.LftCtx.kill_eq_of_dead hd] at hl
           exact ihf hwf_f (BC.Forgettable.mutLoan_inv' hl).1
       | var hv | box hv | tuple hv | lit hv | mutLoan hv | shrBorrow hv | shrLoan hv | mutBorrow hv
       | resBorrow hv | adt hv | cons hv | struct hv | bot hv => cases hv
@@ -1291,7 +1289,6 @@ private theorem BCValueDeadBorrow_of_forgettable {Δ : TyVarCtx}
           · intro hd
             simpa only [BC.LftCtx.kill_eq_of_dead hd] using hsub
           · intro hd
-            rw [BC.LftCtx.kill_eq_of_dead hd] at hl
             exact ihf (BC.Forgettable.mutLoan_inv' hl).1
       | var hv | box hv | tuple hv | lit hv | mutLoan hv | shrBorrow hv | shrLoan hv | mutBorrow hv
       | resBorrow hv | adt hv | cons hv | struct hv | bot hv => cases hv

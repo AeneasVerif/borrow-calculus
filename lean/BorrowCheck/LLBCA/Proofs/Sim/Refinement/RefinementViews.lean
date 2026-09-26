@@ -111,9 +111,9 @@ private theorem SharedSubtypeVT.borrow_views_aux
   | resLoanDeadRight hσ hd hpc hcf h ih =>
       intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       exact .resLoanDeadRight hσ hd hpc hcf (ih heq hwf hsub hcurrent)
-  | resBorrowDeadRight hσ hd h ih =>
+  | resBorrowDeadRight hσ h ih =>
       intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
-      exact .resBorrowDeadRight hσ hd (ih heq hwf hsub hcurrent)
+      exact .resBorrowDeadRight hσ (ih heq hwf hsub hcurrent)
   | bot hσ hc =>
       intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [heq] at hc

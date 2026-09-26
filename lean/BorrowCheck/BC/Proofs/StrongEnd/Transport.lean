@@ -849,7 +849,7 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
       exact .resLoan rfl
         (ihc hctx (Value.WellFormed.mutBorrow_iff.mpr ⟨hr.1, hr.2.2.1, hr.2.2.2.1⟩)
           (Value.EndLifetimes.mutBorrow_normalize hp hc) rfl)
-        (ihf (hctx.kill _) (Value.WellFormed.mutLoan_iff.mpr hr.2.2.2.2)
+        (ihf hctx (Value.WellFormed.mutLoan_iff.mpr hr.2.2.2.2)
           (Value.EndLifetimes.mutLoan_normalize hf) rfl)
   case resBorrow_1 =>
       intros; rename_i hv _ ih _ _ _ hctx hw hend heq
@@ -1407,7 +1407,7 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       exact .resLoan rfl
         (ihc hctx (Value.WellFormed.mutBorrow_iff.mpr ⟨hr.1, hr.2.2.1, hr.2.2.2.1⟩)
           (Value.EndLifetimes.mutBorrow_normalize hp hc))
-        (ihf (hctx.kill _) (Value.WellFormed.mutLoan_iff.mpr hr.2.2.2.2)
+        (ihf hctx (Value.WellFormed.mutLoan_iff.mpr hr.2.2.2.2)
           (Value.EndLifetimes.mutLoan_normalize hf))
   case fResBorrow =>
       intros; rename_i hv _ ih _ _ hctx hw hend

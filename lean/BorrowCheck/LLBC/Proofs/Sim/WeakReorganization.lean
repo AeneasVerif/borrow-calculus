@@ -1253,7 +1253,7 @@ theorem weak_insert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨Q, w, hn, he, hnf⟩ := env_read_lift hr hw hf h
     obtain ⟨u, rfl, hu⟩ := erase_cmb_inv he hnf
     exact ⟨_, u, hn, hu⟩
-  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hs.declsWf, hs.tyVarsWf, hb, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro ρ ρ' k u u' hu hu' hi hi'
     by_cases hk : k = ℓ
     · subst k
@@ -1296,6 +1296,17 @@ theorem weak_insert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hvo := (hs.read ho).2.2.1
     have hvn := (h.weak_value hb).2.2.1
     exact ⟨_, vis, α, tf, ts, hn, compatType_erased hvo hvn rfl hcomp⟩
+
+  · intros; rename_i hl hb
+    obtain ⟨Q_l, hl₀⟩ := env_read_erase hr hw hf hl rfl
+    obtain ⟨Q_b, hb₀⟩ := env_read_erase hr hw hf hb rfl
+    simp only [erase] at hl₀ hb₀
+    exact hs.rlRbCompat hl₀ hb₀
+  · intros; rename_i hl hb
+    obtain ⟨Q_l, hl₀⟩ := env_read_erase hr hw hf hl rfl
+    obtain ⟨Q_b, hb₀⟩ := env_read_erase hr hw hf hb rfl
+    simp only [erase] at hl₀ hb₀
+    exact hs.crlCrbCompat hl₀ hb₀
 
 end BorrowCheck.LLBCA.FreshShared
 
