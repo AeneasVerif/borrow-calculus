@@ -569,7 +569,10 @@ inductive AccessFuel (Γ : LftCtx) :
   | enterReservedLoan : ∀ {n : Nat} {v τ' p c f : BC.Value} {α β : Option Lifetime}
       {ps P : BC.Projs} {ps' Pi : BC.PathElems} {k : BC.Capa},
       v = .resLoan α p c β f →
-      BC.LftLiveNonempty Γ α → k ≠ .mut → ps = P → ps' = .loan :: Pi →
+      BC.LftLiveNonempty Γ α →
+      (k = .mut ∨ k = .immut ∨ k = .noShrDeref ∨
+        ∃ γ, k = .deref γ ∧ BC.LftLe Γ (some γ) α) →
+      ps = P → ps' = .loan :: Pi →
       AccessFuel Γ n c P k τ' Pi → AccessFuel Γ (n + 1) v ps k τ' ps'
   | fieldTuple : ∀ {n : Nat} {v τ τ' : BC.Value} {τs : List BC.Value} {i : Nat}
       {ps P : BC.Projs} {ps' Pi : BC.PathElems} {k : BC.Capa},

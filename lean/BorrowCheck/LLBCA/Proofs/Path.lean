@@ -2730,7 +2730,12 @@ theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
   | enterFakeMutLoan hv _ ih =>
       exact .enterFakeMutLoan hv ih
   | enterReservedLoan hv hk _ ih =>
-      exact .enterReservedLoan hv hk ih
+      refine .enterReservedLoan hv ?_ ih
+      rcases hk with hk | hk | hk | ⟨γ, hk, hle⟩
+      · exact .inl hk
+      · exact .inr (.inl hk)
+      · exact .inr (.inr (.inl hk))
+      · exact .inr (.inr (.inr ⟨γ, hk, hΓΓ'.lftLe hle⟩))
   | enterActivatedResLoan hv _ ih => exact .enterActivatedResLoan hv ih
   | enterActivatedResBorrow hv _ ih => exact .enterActivatedResBorrow hv ih
   | cyclicResBorrow hv hP hallow hr _ ih =>
@@ -2788,7 +2793,13 @@ private theorem PlaceEval.deref_mono_aux
   | enterFakeMutLoan hv _ ih =>
       exact .enterFakeMutLoan hv (ih hle hk)
   | enterReservedLoan hv hne _ ih =>
-      exact .enterReservedLoan hv (by intro h; cases h) (ih hle hk)
+      rw [hk] at hne
+      rcases hne with h | h | h | ⟨γ, he, hge⟩
+      · cases h
+      · cases h
+      · cases h
+      · cases he
+        exact .enterReservedLoan hv (.inr (.inr (.inr ⟨α, rfl, .trans hle hge⟩))) (ih hle hk)
   | enterActivatedResLoan hv _ ih =>
       exact .enterActivatedResLoan hv (ih hle hk)
   | enterActivatedResBorrow hv _ ih =>
@@ -2844,7 +2855,7 @@ private theorem PlaceEval.deref_to_immut_aux
   | enterFakeMutLoan hv _ ih =>
       exact .enterFakeMutLoan hv (ih hk)
   | enterReservedLoan hv hne _ ih =>
-      exact .enterReservedLoan hv (by decide) (ih hk)
+      exact .enterReservedLoan hv (.inr (.inl rfl)) (ih hk)
   | enterActivatedResLoan hv _ ih => exact .enterActivatedResLoan hv (ih hk)
   | enterActivatedResBorrow hv _ ih => exact .enterActivatedResBorrow hv (ih hk)
   | cyclicResBorrow hv hP hallow hr _ ih =>

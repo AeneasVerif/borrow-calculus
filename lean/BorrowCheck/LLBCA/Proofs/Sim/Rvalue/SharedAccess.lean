@@ -96,7 +96,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
       have hroot := SharedReservedRoot.resLoan hnotDead hs
       rcases hroot.access halσ hacc with ⟨hP, ht⟩ |
           ⟨m', inner, Q, hm', hac, hali, hsi⟩ |
-          ⟨m', inner, Q, hm', hac, hali, ho, hsi⟩
+          ⟨m', inner, Q, hm', hac, hali, ho, hsi, hbound⟩
       · subst P₀; subst τ
         exact ⟨_, pre, .base rfl rfl, hwhole, hal⟩
       · obtain ⟨Α, hwr⟩ := hwf.wellFormed_of_envRead hread
@@ -109,11 +109,10 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
         obtain ⟨va, π', he, ht, hl⟩ := decr m' hm' Ω.loanSet.card hwf hacyc hVempty hCardEmpty
           hac hcap _ hc' P₀ rfl inner rfl (pre ++ [PathElem.loan]) _ hal.2.2.2.2.1 hali hrc
           Env.ZeroReach.empty
-        have hne : k' ≠ .mut := by
-          cases hcap with
-          | immut hk hk' => subst hk'; simp
-          | deref δ hk hk' => subst hk'; simp
-        exact ⟨va, π', .enterReservedLoan rfl hne he, ht, hl⟩
+        refine ⟨va, π', .enterReservedLoan rfl ?_ he, ht, hl⟩
+        cases hcap with
+        | immut hk hk' => exact .inr (.inl hk')
+        | deref δ hk hk' => exact .inr (.inr (.inr ⟨δ, hk', .trans (hbound δ hk) ha⟩))
   | resBorrow hv ha hb hm hf hs =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=

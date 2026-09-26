@@ -1240,7 +1240,13 @@ private theorem PlaceEval.addLive {Γ : BC.LftCtx} {Ω : Env}
     PlaceEval (Γ.addLive α) Ω π v P k v' π' := by
   induction h with
   | enterReservedLoan hv hne hi ih =>
-      exact .enterReservedLoan hv hne (ih hk)
+      refine .enterReservedLoan hv ?_ (ih hk)
+      rcases hne with hm | hi | hn | ⟨γ, he, hl⟩
+      · exact Or.inl hm
+      · exact Or.inr (Or.inl hi)
+      · exact Or.inr (Or.inr (Or.inl hn))
+      · exact Or.inr (Or.inr (Or.inr ⟨γ, he,
+          BC.LftLe.addLive_of_ne hfresh (by simpa [Capa.NoLifetime, he] using hk) hl⟩))
   | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hk)
   | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hk)
   | cyclicResBorrow hv hp hc hr hi ih =>

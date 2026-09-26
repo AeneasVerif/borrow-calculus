@@ -177,7 +177,7 @@ theorem PlaceEval.noAdt {Ω : Env} {π π' : Path} {v w : Value}
       have hc := hr.noAdt hΩ
       simp only [Value.NoAdt] at hc
       exact ih hc
-  | enterReservedLoan he hk h ih =>
+  | enterReservedLoan he h ih =>
       subst he
       exact ih (by simpa only [Value.NoAdt] using hv)
   | fieldTuple he hg hp h ih =>

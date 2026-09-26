@@ -136,32 +136,6 @@ theorem Write.same_path_shared
       exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
         (SharedSubtype.set_pair rfl (fun j hj => .refl rfl) hs')
 
-/-- At zero remaining mutable program projections, a current write only
-    restores transparent loans around the replacement. Read-only access may
-    enter a live reserved loan, whose reserved wrapper cannot be introduced
-    by this one-sided shared-lowering argument. -/
-theorem Access.empty_write_right
-    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-    {source old new lower out : Value} {Q : Projs} {Pi : PathElems} {k : Capa}
-    (ha : Access Γ source Q k old Pi) (hQ : Q = []) (hk : k = .mut)
-    (hw : Write source Pi new out) (hs : SharedSubtype D Δ Γ lower new) :
-    SharedSubtype D Δ Γ lower out := by
-  induction ha generalizing out with
-  | base hP ht hPi => subst hPi; rw [hw.nil_inv]; exact hs
-  | derefBox hv hP hPi ha ih | derefMutBorrow hv hP hPi hk ha ih
-  | derefSharedBorrow hv hP hPi hk ha ih | fieldTuple hv hi hP hPi ha ih
-  | fieldCons hv hi hP hPi ha ih => rw [hQ] at hP; cases hP
-  | enterMutableLoan hv hd hP hPi ha ih =>
-      subst hv
-      subst hP
-      subst hPi
-      obtain ⟨inner, rfl, hw'⟩ := hw.cons_inv
-      exact .mutLoanRight rfl rfl ((ih hQ hk hw').mono (Ctx.Le.kill_self _ _))
-  | enterSharedLoan hv hne hP hPi ha ih =>
-      exact (hne hk).elim
-  | enterReservedLoan hv hl hne hP hPi ha ih =>
-      exact (hne hk).elim
-
 /-- Relate writes at independently constructed initial/current paths. -/
 def WriteRelated (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     (source : Value) (Pi : PathElems) (current : Value) (Pi' : PathElems) : Prop :=

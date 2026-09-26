@@ -142,7 +142,7 @@ theorem PlaceEval.tuple_nil_inv {Ω : Env} {π π' : Path} {k : Capa}
   | derefShrBorrow hv hp hk hr h => cases hv
   | enterSharedLoan hv hk h => cases hv
   | cyclicMutLoan hv hr h => cases hv
-  | cyclicResBorrow hv hp hr h | enterReservedLoan hv hk h => cases hv
+  | cyclicResBorrow hv hp hr h | enterReservedLoan hv h => cases hv
   | fieldTuple hv hg hp h => cases hp
   | fieldAdt hv hg hp h => cases hv
 

@@ -132,7 +132,7 @@ theorem PlaceEval.loanBot {τ : BC.Value} {Ω : Env} {π π' : Path}
       exact ih hv
   | derefBox he hp h ih | derefMutBorrow he hp h ih
   | derefShrBorrow he hp hk hr h ih | cyclicMutLoan he hr h ih
-  | cyclicResBorrow he hp hr h ih | enterReservedLoan he hk h ih
+  | cyclicResBorrow he hp hr h ih | enterReservedLoan he h ih
   | fieldTuple he hg hp h ih | fieldAdt he hg hp h ih =>
       subst he
       simp only [Value.LoanBot] at hv

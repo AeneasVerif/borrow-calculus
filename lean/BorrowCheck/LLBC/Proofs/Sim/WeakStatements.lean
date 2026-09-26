@@ -96,9 +96,9 @@ theorem Env.WeakWellFormed.restore_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       refine ⟨hs.declsWf, hs.tyVarsWf, update_forall_restore hget htail hwf,
         ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       · intro π₀ π₁ ℓ r₀ r₁ hr₀ hr₁ hid₀ hid₁
-        obtain ⟨ρ₀, hrel₀, ht₀⟩ := reloc_out_loan hlook hread hwriteEnv hid₀ hr₀
-        obtain ⟨ρ₁, hrel₁, ht₁⟩ := reloc_out_loan hlook hread hwriteEnv hid₁ hr₁
-        have he := hs.loanUnique ht₀ ht₁ hid₀ hid₁
+        obtain ⟨ρ₀, r'₀, hrel₀, ht₀, hi₀⟩ := reloc_out_loan hlook hread hwriteEnv hid₀ hr₀
+        obtain ⟨ρ₁, r'₁, hrel₁, ht₁, hi₁⟩ := reloc_out_loan hlook hread hwriteEnv hid₁ hr₁
+        have he := hs.loanUnique ht₀ ht₁ hi₀ hi₁
         subst ρ₁
         exact (hrel₀.source_inj hrel₁).symm
       · intro π₀ π₁ ℓ r₀ r₁ hr₀ hr₁ hid₀ hid₁
@@ -135,8 +135,7 @@ theorem Env.WeakWellFormed.restore_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
         exact ⟨π_l, vis, α, tf, ts, hl, ht⟩
 
       · intros; rename_i hl hb
-        obtain ⟨ρ_l, hrel_l, hl'⟩ := reloc_out_simple hlook hread hwriteEnv
-          ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hl
+        obtain ⟨ρ_l, c', hrel_l, hl'⟩ := reloc_out_resLoan hlook hread hwriteEnv hl
         obtain ⟨ρ_b, hrel_b, hb'⟩ := reloc_out_simple hlook hread hwriteEnv
           ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
         exact hs.rlRbCompat hl' hb'

@@ -15,8 +15,8 @@ accessed type $tau'$ and path projections $Pi$.
 Shared loans are transparent whenever the capability is not #kmut: we can
 silently enter the loan (recording $#ploan$ in $Pi$).
 Live mutable loans block evaluation while dead mutable loans are transparent.
-It is possible to access the current type of reserved loans with non-mutable
-access. Reserved borrows must be activated before being accessible.
+It is always possible to enter reserved loans.
+Reserved borrows must be activated before being accessible.
 We can only project fields of constructors (we can not access the fields of a folded ADT).
 
 #figure(
@@ -65,7 +65,10 @@ We can only project fields of constructors (we can not access the fields of a fo
     ) $,
     $ #nrule(
       name: [PlaceProj-Enter-ReservedLoan],
-      $#jlftlive($Gamma$, $alpha^?$) quad k != #kmut$,
+      $#jlftlive($Gamma$, $alpha^?$)$,
+      $k in {#kmut, #kimmut, #knoshrderef}
+        or (exists gamma, k = #kderef($gamma$)
+          and Gamma tack.r gamma <= alpha^?)$,
       $#jplacetyg($Gamma$, $tau_c$, $P$, $k$, $tau$, $Pi$)$,
       $#jplacetyg($Gamma$,
         $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,

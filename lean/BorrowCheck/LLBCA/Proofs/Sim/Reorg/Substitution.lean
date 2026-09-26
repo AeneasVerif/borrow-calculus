@@ -3953,7 +3953,13 @@ private theorem PlaceEval.substLifetimes
   | enterReservedLoan hv hk hi ih =>
       subst_vars
       simp only [Value.substLifetimes]
-      exact .enterReservedLoan rfl (Capa.substLifetimes_ne_mut σ hk) ih
+      refine .enterReservedLoan rfl ?_ ih
+      rcases hk with hm | hi | hn | ⟨γ, he, hle⟩
+      · exact Or.inl (congrArg (Capa.substLifetimes σ) hm)
+      · exact Or.inr (Or.inl (congrArg (Capa.substLifetimes σ) hi))
+      · exact Or.inr (Or.inr (Or.inl (congrArg (Capa.substLifetimes σ) hn)))
+      · exact Or.inr (Or.inr (Or.inr ⟨σ γ,
+          congrArg (Capa.substLifetimes σ) he, BC.LftLe.substLifetimesTight σ hle⟩))
   | enterActivatedResLoan hv hi ih =>
       subst_vars
       simp only [Value.substLifetimes]

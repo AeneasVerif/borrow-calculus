@@ -440,7 +440,8 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       {vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
       {τ_p τ_f : BC.Value} {τs : List BC.Value} {P : Projs} {k : Capa},
       v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
-      k ≠ .mut →
+      (k = .mut ∨ k = .immut ∨ k = .noShrDeref ∨
+        ∃ γ, k = .deref γ ∧ BC.LftLe Γ (some γ) (some α₀)) →
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v_c P k v' π' →
       PlaceEval Γ Ω π v P k v' π'
   | enterActivatedResLoan : ∀ {π π' : Path} {v v_l v' : Value}

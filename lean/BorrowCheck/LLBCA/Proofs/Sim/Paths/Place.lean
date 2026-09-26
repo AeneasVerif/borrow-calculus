@@ -579,7 +579,11 @@ private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hrd⟩
   | enterReservedLoan hv hcap hi ih =>
       intro hk
-      exact (hcap hk).elim
+      obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
+      rcases hsrc with ⟨rfl, rfl⟩ | henv
+      · exact ⟨_, _, .loan :: Pi, Or.inl ⟨rfl, rfl⟩,
+          by rw [hπ]; simp [List.append_assoc], .resLoan hv rfl hread⟩
+      · exact ⟨_, _, Pi, Or.inr henv, hπ, hread⟩
   | enterActivatedResLoan hv hi ih =>
       intro hk
       obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk

@@ -1661,6 +1661,7 @@ def Mutable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value) : Prop
         Mutable D Δ Γ u
     | .activatedResBorrow _ _ _ _ u | .activatedResLoan _ _ _ _ _ u =>
         Mutable D Δ Γ u
+    | .resLoan _ _ _ _ _ u _ _ _ _ => Mutable D Δ Γ u
     | .tuple vs | .adt _ _ _ _ _ vs => ∀ u ∈ vs, Mutable D Δ Γ u
     | _ => True
 termination_by sizeOf v
@@ -1747,7 +1748,9 @@ theorem Mutable.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Val
   | deadMutBorrow α τ_p τ_c ov => trivial
   | cyclicMutLoan vis ℓ α τ ts => trivial
   | cyclicMutBorrow ℓ α τ_p τ_c v => trivial
-  | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan => trivial
+  | resBorrow | cyclicResBorrow | cyclicResLoan => trivial
+  | resLoan vis ℓ a₀ a p c b₀ b f ts =>
+      exact Mutable.of_wf hD hw.2.2.2.1 hal.2.2.2.2.1
   | activatedResBorrow α p β f v => exact Mutable.of_wf hD hw.2.1 hal.2.2.1
   | activatedResLoan α p c β f v => exact Mutable.of_wf hD hw.2.2.1 hal.2.2.1
   | virtualMutLoan α₀ α v τ ts => trivial
@@ -1818,7 +1821,11 @@ theorem Mutable.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hs := write_safe (.activatedResLoan rfl hP rfl hw) hn hv.wrapper
       rw [Mutable.eq_def] at hv ⊢
       exact ⟨hs, ih hn hnew hv.2⟩
-  | resLoan he hP hout hw ih | cyclicResLoan he hP hout hw ih =>
+  | resLoan he hP hout hw ih =>
+      subst he; subst hout
+      rw [Mutable.eq_def] at hv ⊢
+      exact ⟨by simp [wrapperSafe], ih hn hnew hv.2⟩
+  | cyclicResLoan he hP hout hw ih =>
       subst hout
       simp [Mutable, wrapperSafe]
   | bot he hP hout hw ih =>
@@ -1927,7 +1934,9 @@ theorem Mutable.placeEval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       exact ih hk hm.2
   | enterReservedLoan hv hcap hp ih =>
       intro hk hm
-      exact (hcap hk).elim
+      subst hv
+      rw [Mutable.eq_def] at hm
+      exact ih hk hm.2
   | cyclicResBorrow hv hP hcap hr hp ih =>
       intro hk hm
       exact ih hk (hEnv.crl hr)

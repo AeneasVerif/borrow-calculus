@@ -536,7 +536,7 @@ theorem PlaceEval.read_at_output {Ω : Env} {π π' : Path} {v w : Value}
       exact ih (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
   | cyclicResBorrow he hp hl h ih =>
       exact ih (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
-  | enterReservedLoan he hk h ih =>
+  | enterReservedLoan he h ih =>
       subst he
       exact ih (hr.append (.resLoan rfl rfl (.base rfl rfl)))
   | fieldTuple he hg hp h ih =>

@@ -245,7 +245,7 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (.resLoan rfl rfl (.base rfl rfl)) (.resLoan rfl rfl (.base rfl rfl))
         (by simp [Value.pathToLLBC])
       obtain ⟨π'_l, wr, hπ', hrr, ht, hout⟩ := ih hr₀ hl₀ hπ₀ hrel
-      exact ⟨π'_l, wr, hπ', hrr, .enterReservedLoan rfl (Capa.toLLBC_ne_mut hk) ht, hout⟩
+      exact ⟨π'_l, wr, hπ', hrr, .enterReservedLoan rfl ht, hout⟩
   | cyclicResBorrow hv hP hcap hloan hp ih =>
       intro π_l w hr hl hπ hrel
       subst hv; subst hP
@@ -410,7 +410,7 @@ theorem PlaceEval.immut_context {Γ Γ' : BC.LftCtx} {Ω : Env}
   | enterActivatedResBorrow hv hp ih => exact .enterActivatedResBorrow hv (ih hk)
   | enterActivatedResLoan hv hp ih => exact .enterActivatedResLoan hv (ih hk)
   | enterReservedLoan hv hcap hp ih =>
-      exact .enterReservedLoan hv hcap (ih hk)
+      exact .enterReservedLoan hv (.inr (.inl hk)) (ih hk)
   | cyclicResBorrow hv hP hcap hr hp ih =>
       exact .cyclicResBorrow hv hP (Or.inr (Or.inl hk)) hr (ih hk)
   | cyclicMutLoan hv hr hp ih => exact .cyclicMutLoan hv hr (ih hk)

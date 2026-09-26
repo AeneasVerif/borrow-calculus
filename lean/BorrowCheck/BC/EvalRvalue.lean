@@ -76,7 +76,8 @@ inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → Path
       {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
       v = .resLoan α τ_p τ_c β τ_f →
       LftLiveNonempty Γ α →
-      k ≠ .mut →
+      (k = .mut ∨ k = .immut ∨ k = .noShrDeref ∨
+        ∃ γ, k = .deref γ ∧ LftLe Γ (some γ) α) →
       ps = P →
       ps' = PathElem.loan :: Pi →
       Access Γ τ_c P k τ' Pi →

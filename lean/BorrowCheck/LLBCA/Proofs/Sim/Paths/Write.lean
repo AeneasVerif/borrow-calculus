@@ -1147,6 +1147,12 @@ private theorem MutRead.realizesPath {v v' : Value} {Pi_l : PathElems}
       refine ⟨.fakeMutLoan rfl rfl hr, ?_⟩
       intro Pi hPi
       exact realizesPath_cons_of_toLLBCA (by simp) rfl trivial hPi hreal
+  | resLoan hv hp hi ih =>
+      subst hv; subst hp
+      obtain ⟨hr, hreal⟩ := ih (hu.tail rfl)
+      refine ⟨.resLoan rfl rfl hr, ?_⟩
+      intro Pi hPi
+      exact realizesPath_cons_of_toLLBCA (by simp) rfl trivial hPi hreal
   | virtualBottom hv hp hi ih =>
       subst hv; subst hp
       obtain ⟨hr, hreal⟩ := ih (hu.tail rfl)

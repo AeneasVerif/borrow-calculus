@@ -11,7 +11,7 @@ theorem PlaceEval.empty_immut
     (hp : PlaceEval Γ Ω pre v P k out π) (hP : P = []) :
     PlaceEval Γ Ω pre v [] .immut out π := by
   induction hp with
-  | enterReservedLoan hv hk hp ih => exact .enterReservedLoan hv (by decide) (ih hP)
+  | enterReservedLoan hv hk hp ih => exact .enterReservedLoan hv (.inr (.inl rfl)) (ih hP)
   | enterActivatedResLoan hv hp ih => exact .enterActivatedResLoan hv (ih hP)
   | enterActivatedResBorrow hv hp ih => exact .enterActivatedResBorrow hv (ih hP)
   | cyclicResBorrow hv hQ hk hl hp ih => cases hP; cases hQ
@@ -49,7 +49,7 @@ theorem PlaceEval.prefix_compare
       cases hp' with
       | base hP hv =>
           subst_vars
-          exact .inr (.enterReservedLoan rfl (by decide) (hp.empty_immut rfl))
+          exact .inr (.enterReservedLoan rfl (.inr (.inl rfl)) (hp.empty_immut rfl))
       | enterReservedLoan hv hk hrec => cases hv; exact ih hrec
       | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
       | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv

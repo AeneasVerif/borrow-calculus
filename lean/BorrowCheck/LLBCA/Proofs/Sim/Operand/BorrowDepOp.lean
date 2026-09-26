@@ -317,6 +317,23 @@ private theorem move_reloc_deref_edge {Ω : Env} {v old out : Value} {i : Nat}
   | fieldTuple hv _ _ _ => simp at hv
   | fieldAdt hv _ _ _ => simp at hv
 
+private theorem move_reloc_loan_edge {Ω : Env} {v old out : Value} {i : Nat}
+    {Pi : PathElems} {τ_v : BC.Value}
+    (hlook : Ω.lookup i = some old) (hreadV : MutRead old Pi v)
+    (hwriteValue : Write old Pi (.bot none τ_v) out)
+    {π π₁ : Path} {P : PathElems} {v_p r : Value} {ℓ : LoanId}
+    {vis : Bool} {a₀ b₀ b : Lifetime} {a : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
+    (houter : EnvRead (Env.consAnon v (Ω.update i out)) π (.resLoan vis ℓ a₀ a p v_p b₀ b f ts))
+    (hrel₁ : Relocated i Pi π₁ (π ++ (PathElem.loan :: P)))
+    (hsrc₁ : EnvRead Ω π₁ r) :
+    ∃ π₀ v_p₀, EnvRead Ω π₀ (.resLoan vis ℓ a₀ a p v_p₀ b₀ b f ts) ∧ Read v_p₀ P r := by
+  obtain ⟨π₀, v_p₀, hrel₀, houter₀⟩ := reloc_in_resLoan hlook hreadV hwriteValue houter
+  have he := hrel₀.source_append hrel₁
+  rw [he] at hsrc₁
+  obtain ⟨mid, hprefix, hrest⟩ := hsrc₁.split
+  cases hprefix.det houter₀
+  exact ⟨π₀, v_p₀, houter₀, hrest.after_child rfl⟩
+
 /-- **`Op-Move` preserves the counted invariant.**
 
     The moved value `v` is relocated to a fresh anonymous binding and the place
@@ -354,9 +371,12 @@ theorem Env.BorrowDepAcyclic.move_relocate {Ω Ω' : Env}
           · obtain ⟨π₀, hrel₀, houter₀⟩ := reloc_in_simple hlook hreadV hwriteValue
               ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ houter
             exact BorrowDep.borrow_current houter₀ rfl hinner htarget
-          · obtain ⟨π₀, hrel₀, houter₀⟩ := reloc_in_simple hlook hreadV hwriteValue
-              ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ houter
-            exact BorrowDep.borrow_current houter₀ rfl hinner htarget
+          · have hcomb := houter.append (.resLoan rfl rfl hinner)
+            obtain ⟨π₁, w', hrel₁, hsrc₁, hid⟩ :=
+              reloc_in_borrow hlook hreadV hwriteValue htarget hcomb
+            obtain ⟨π₀, v_p₀, houter₀, hinner₀⟩ :=
+              move_reloc_loan_edge hlook hreadV hwriteValue houter hrel₁ hsrc₁
+            exact BorrowDep.borrow_current houter₀ rfl hinner₀ hid
           · obtain ⟨π₀, hrel₀, houter₀⟩ := reloc_in_simple hlook hreadV hwriteValue
               ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ houter
             exact BorrowDep.borrow_current houter₀ rfl hinner htarget
@@ -369,17 +389,20 @@ theorem Env.BorrowDepAcyclic.move_relocate {Ω Ω' : Env}
                 (π ++ (PathElem.deref :: P)) w := by
               obtain ⟨pos, projs⟩ := π
               exact houter.append (.derefMutBorrow rfl rfl hinner)
-            obtain ⟨π₁, hrel₁, hsrc₁⟩ := reloc_in_loan hlook hreadV hwriteValue
+            obtain ⟨π₁, w', hrel₁, hsrc₁, hid, hkind⟩ := reloc_in_loan hlook hreadV hwriteValue
               (Value.loanId_of_mutOrCyclic hloan) hcomb
             obtain ⟨π₀, v_p₀, houter₀, hinner₀⟩ :=
               move_reloc_deref_edge hlook hreadV hwriteValue houter hrel₁ hsrc₁
-            exact BorrowDep.loan_current houter₀ rfl hinner₀ hloan
+            exact BorrowDep.loan_current houter₀ rfl hinner₀ (hkind.trans hloan)
           · obtain ⟨π₀, hrel₀, houter₀⟩ := reloc_in_simple hlook hreadV hwriteValue
               ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ houter
             exact BorrowDep.loan_current houter₀ rfl hinner hloan
-          · obtain ⟨π₀, hrel₀, houter₀⟩ := reloc_in_simple hlook hreadV hwriteValue
-              ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ houter
-            exact BorrowDep.loan_current houter₀ rfl hinner hloan
+          · have hcomb := houter.append (.resLoan rfl rfl hinner)
+            obtain ⟨π₁, w', hrel₁, hsrc₁, hid, hkind⟩ :=
+              reloc_in_loan hlook hreadV hwriteValue (Value.loanId_of_mutOrCyclic hloan) hcomb
+            obtain ⟨π₀, v_p₀, houter₀, hinner₀⟩ :=
+              move_reloc_loan_edge hlook hreadV hwriteValue houter hrel₁ hsrc₁
+            exact BorrowDep.loan_current houter₀ rfl hinner₀ (hkind.trans hloan)
           · obtain ⟨π₀, hrel₀, houter₀⟩ := reloc_in_simple hlook hreadV hwriteValue
               ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ houter
             exact BorrowDep.loan_current houter₀ rfl hinner hloan

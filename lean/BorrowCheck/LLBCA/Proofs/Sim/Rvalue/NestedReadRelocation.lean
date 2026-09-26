@@ -9,6 +9,7 @@ namespace BorrowCheck.LLBCA
 /-- The source heads which a nonempty proof-side `MutRead` can cross. -/
 def Value.mutableSpineHead : Value → Bool
   | .box .. | .mutBorrow .. | .bot .. | .tuple .. | .adt .. | .fakeMutLoan .. => true
+  | .resLoan vis .. => vis
   | _ => false
 
 theorem MutRead.ancestor_head {root current witness : Value} {P Q : PathElems}
@@ -16,7 +17,9 @@ theorem MutRead.ancestor_head {root current witness : Value} {P Q : PathElems}
     (hp : Q <+: P) (hne : Q ≠ P) : witness.mutableSpineHead = true := by
   rcases ancestor_descendable hcut hr hp hne with
     ⟨c, rfl⟩ | ⟨ℓ, a₀, a, p, c, rfl⟩ | ⟨c, t, rfl⟩ | ⟨cs, rfl⟩ |
-    ⟨T, n, cons, as, ts, cs, rfl⟩ | ⟨a, c, rfl⟩
+    ⟨T, n, cons, as, ts, cs, rfl⟩ | ⟨a, c, rfl⟩ |
+    ⟨ℓ, a₀, a, p, c, b₀, b, f, ts, rfl⟩
+  · rfl
   · rfl
   · rfl
   · rfl
@@ -229,6 +232,85 @@ theorem MutRead.nest_mutBorrow_origin {root out current new : Value}
     obtain ⟨c', rfl⟩ := hw.nested_mutBorrow_source hS
     exact ⟨R, c', .outside hnot rfl, hold⟩
 
+private theorem Write.nested_resLoan_source {source new : Value} {P : PathElems}
+    {vis : Bool} {ℓ : LoanId} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    (hw : Write source P new (.resLoan vis ℓ a₀ a p c b₀ b f ts)) (hne : P ≠ []) :
+    ∃ c₀, source = .resLoan vis ℓ a₀ a p c₀ b₀ b f ts := by
+  cases hw with
+  | base hp ho => exact (hne hp).elim
+  | resLoan hv hp ho hi =>
+      cases ho
+      exact ⟨_, hv⟩
+  | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho | deadMutBorrow hv hp ho
+  | deadShrBorrow hv hp ho | cyclicMutBorrow hv hp ho | virtualMutLoan hv hp ho
+  | fakeMutLoan hv hp ho | shrLoan hv hp ho | bot hv hp ho | cyclicResLoan hv hp ho
+  | activatedResLoan hv hp ho | activatedResBorrow hv hp ho | fieldTuple hv hg hp ho
+  | fieldAdt hv hg hp ho => cases ho
+
+private theorem Write.nested_resLoan_target {target new : Value} {P : PathElems}
+    {vis : Bool} {ℓ : LoanId} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    (hw : Write (.resLoan vis ℓ a₀ a p c b₀ b f ts) P new target) (hne : P ≠ []) :
+    ∃ c₁, target = .resLoan vis ℓ a₀ a p c₁ b₀ b f ts := by
+  cases hw with
+  | base hp ho => exact (hne hp).elim
+  | resLoan hv hp ho hi =>
+      cases hv
+      exact ⟨_, ho⟩
+  | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
+  | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | bot hv
+  | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | fieldTuple hv
+  | fieldAdt hv => cases hv
+
+theorem MutRead.nest_resLoan_read {root out current new : Value} {P Q : PathElems}
+    {vis : Bool} {ℓ : LoanId} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    (hcut : MutRead root P current) (hwrite : Write root P new out)
+    (hchild : new.childAt .loan = some current)
+    (hr : Read root Q (.resLoan vis ℓ a₀ a p c b₀ b f ts)) :
+    ∃ R c', NestedPath P Q R ∧ Read out R (.resLoan vis ℓ a₀ a p c' b₀ b f ts) := by
+  classical
+  by_cases hp : P <+: Q
+  · obtain ⟨S, rfl⟩ := hp
+    obtain ⟨mid, hleft, hright⟩ := hr.split
+    cases hleft.det hcut.toRead
+    exact ⟨P ++ (.loan :: S), c, .inside rfl rfl,
+      hwrite.readback.append (Read.cons_iff.mpr ⟨current, hchild, hright⟩)⟩
+  · by_cases hq : Q <+: P
+    · obtain ⟨S, rfl⟩ := hq
+      have hS : S ≠ [] := by rintro rfl; exact hp (by simp)
+      obtain ⟨old, middle, hold, hinner, houter⟩ := hwrite.split
+      cases hold.det hr
+      obtain ⟨c', rfl⟩ := hinner.nested_resLoan_target hS
+      exact ⟨Q, c', .outside hp rfl, houter.readback⟩
+    · exact ⟨Q, c, .outside hp rfl, (hwrite.read_disjoint_value ⟨hp, hq⟩).mpr hr⟩
+
+theorem MutRead.nest_resLoan_origin {root out current new : Value} {P R : PathElems}
+    {vis : Bool} {ℓ : LoanId} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    (hcut : MutRead root P current) (hwrite : Write root P new out)
+    (honly : ∀ e c, new.childAt e = some c → e = .loan ∧ c = current)
+    (hr : Read out R (.resLoan vis ℓ a₀ a p c b₀ b f ts)) :
+    (∃ Q c', NestedPath P Q R ∧ Read root Q (.resLoan vis ℓ a₀ a p c' b₀ b f ts)) ∨
+      (R = P ∧ Value.resLoan vis ℓ a₀ a p c b₀ b f ts = new) := by
+  rcases write_read_cases hwrite hr with ⟨hdisj, hold⟩ |
+    ⟨S, rfl, hnew⟩ | ⟨S, hp, hS, old, hold, hw⟩
+  · exact .inl ⟨R, c, .outside hdisj.1 rfl, hold⟩
+  · cases S with
+    | nil => exact .inr ⟨by simp, hnew.det (.base rfl rfl)⟩
+    | cons e S =>
+        obtain ⟨child, hc, hi⟩ := Read.cons_iff.mp hnew
+        obtain ⟨rfl, rfl⟩ := honly e child hc
+        exact .inl ⟨P ++ S, c, .inside rfl rfl, hcut.toRead.append hi⟩
+  · have hnot : ¬ P <+: R := by
+      intro he
+      have hlen := he.length_le
+      rw [hp, List.length_append] at hlen
+      exact hS (List.length_eq_zero_iff.mp (by omega))
+    obtain ⟨c', rfl⟩ := hw.nested_resLoan_source hS
+    exact .inl ⟨R, c', .outside hnot rfl, hold⟩
+
 def Env.NestedPath (i : Nat) (cut : PathElems) (source target : Path) : Prop :=
   source.pos = target.pos ∧
     (source.pos = i → BorrowCheck.LLBCA.NestedPath cut source.projs target.projs) ∧
@@ -353,6 +435,60 @@ theorem EnvWrite.nest_mutBorrow_origin {Ω Ω' : Env} {i : Nat} {P : PathElems}
             refine ⟨⟨i, Q⟩, c', ?_, .base hl hread'⟩
             exact ⟨hi.symm, fun _ => hQ, fun hn => (hn rfl).elim⟩
           · refine ⟨ρ, c, .away ρ hi, .base ?_ hread⟩
+            simpa only [Env.lookup_update_ne (Ne.symm hi)] using hlook'
+
+theorem EnvWrite.nest_resLoan_read {Ω Ω' : Env} {i : Nat} {P : PathElems}
+    {root current new : Value} {π : Path}
+    {vis : Bool} {ℓ : LoanId} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    (hl : Ω.lookup i = some root) (hc : MutRead root P current)
+    (hw : EnvWrite Ω ⟨i, P⟩ new Ω') (hchild : new.childAt .loan = some current)
+    (hr : EnvRead Ω π (.resLoan vis ℓ a₀ a p c b₀ b f ts)) :
+    ∃ ρ c', Env.NestedPath i P π ρ ∧ EnvRead Ω' ρ (.resLoan vis ℓ a₀ a p c' b₀ b f ts) := by
+  cases hw with
+  | @base old out hlook hwrite he =>
+      cases Option.some.inj (hlook.symm.trans hl)
+      subst Ω'
+      cases hr with
+      | @base r hlook' hread =>
+          by_cases hi : π.pos = i
+          · rw [hi, hl] at hlook'
+            cases hlook'
+            obtain ⟨Q, c', hQ, hread'⟩ := hc.nest_resLoan_read hwrite hchild hread
+            exact ⟨⟨i, Q⟩, c', ⟨hi, fun _ => hQ, fun hn => (hn hi).elim⟩,
+              .base (Env.lookup_update_self hl) hread'⟩
+          · refine ⟨π, c, .away π hi, .base ?_ hread⟩
+            simpa only [Env.lookup_update_ne (Ne.symm hi)] using hlook'
+
+theorem EnvWrite.nest_resLoan_origin {Ω Ω' : Env} {i : Nat} {P : PathElems}
+    {root current new : Value} {ρ : Path}
+    {vis : Bool} {ℓ : LoanId} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {p f : BC.Value} {ts : List BC.Value} {c : Value}
+    (hl : Ω.lookup i = some root) (hc : MutRead root P current)
+    (hw : EnvWrite Ω ⟨i, P⟩ new Ω')
+    (honly : ∀ e c, new.childAt e = some c → e = .loan ∧ c = current)
+    (hr : EnvRead Ω' ρ (.resLoan vis ℓ a₀ a p c b₀ b f ts)) :
+    (∃ π c', Env.NestedPath i P π ρ ∧ EnvRead Ω π (.resLoan vis ℓ a₀ a p c' b₀ b f ts)) ∨
+      (ρ = ⟨i, P⟩ ∧ Value.resLoan vis ℓ a₀ a p c b₀ b f ts = new) := by
+  cases hw with
+  | @base old out hlook hwrite he =>
+      cases Option.some.inj (hlook.symm.trans hl)
+      subst Ω'
+      cases hr with
+      | @base r hlook' hread =>
+          by_cases hi : ρ.pos = i
+          · rw [hi, Env.lookup_update_self hl] at hlook'
+            cases hlook'
+            rcases hc.nest_resLoan_origin hwrite honly hread with
+              ⟨Q, c', hQ, hread'⟩ | ⟨hQ, hv⟩
+            · exact .inl ⟨⟨i, Q⟩, c', ⟨hi.symm, fun _ => hQ, fun hn => (hn rfl).elim⟩,
+                .base hl hread'⟩
+            · refine .inr ⟨?_, hv⟩
+              cases ρ
+              cases hi
+              cases hQ
+              rfl
+          · refine .inl ⟨ρ, c, .away ρ hi, .base ?_ hread⟩
             simpa only [Env.lookup_update_ne (Ne.symm hi)] using hlook'
 
 /-- Shared-link transport needs actual matching lookup endpoints, not a

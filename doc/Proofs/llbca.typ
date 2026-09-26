@@ -636,7 +636,9 @@ we forbid looking up variables from outer frames.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [PlaceProj-Enter-ReservedLoan],
-      $k != #kmut$,
+      $k in {#kmut, #kimmut, #knoshrderef}
+        or (exists gamma, k = #kderef($gamma$)
+          and Gamma tack.r gamma <= alpha_0)$,
       $#jplaceval($Gamma$, $Omega$, $pi pconcat [ploan]$,
         $v_c$, $P$, $k$, $v$, $pi'$)$,
       $#jplaceval($Gamma$, $Omega$, $pi$,

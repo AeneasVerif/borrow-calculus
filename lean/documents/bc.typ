@@ -789,7 +789,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [PlaceProj-Enter-ReservedLoan],
-      $#jlftlive($Gamma$, $alpha^?$) quad k != #kmut quad #jplacetyg($Gamma$, $tau_(c)$, $P$, $k$, $tau'$, $Pi$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jlftlive($Gamma$, $alpha^?$) quad k = #kmut or k = #kimmut or k = #knoshrderef or (exists gamma, k = #kderef($gamma$) and #jlftle($Gamma$, $gamma$, $alpha^?$))$, $#jplacetyg($Gamma$, $tau_(c)$, $P$, $k$, $tau'$, $Pi$)$),
       $#jplacetyg($Gamma$, $#tresl($alpha^?$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$, $P$, $k$, $tau'$, $#ploan :: Pi$)$,
     ) $)
   #v(1.4em)
@@ -1972,7 +1972,7 @@
     ) $,
     $ #nrule(
       name: [PlaceProj-Enter-ReservedLoan],
-      $k != #kmut quad #llbcPlaceVal($Omega$, $π plus.double [#ploan]$, $v_(0)$, $P$, $k$, $w$, $π'$)$,
+      $#llbcPlaceVal($Omega$, $π plus.double [#ploan]$, $v_(0)$, $P$, $k$, $w$, $π'$)$,
       $#llbcPlaceVal($Omega$, $π$, $(#vrl($ell$, $v_(0)$, $tau$))$, $P$, $k$, $w$, $π'$)$,
     ) $,
     $ #nrule(
@@ -2890,7 +2890,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [PlaceProj-Enter-ReservedLoan],
-      $k != #kmut quad #jplaceval($Gamma$, $Omega$, $π plus.double [#ploan]$, $v_(c)$, $P$, $k$, $v'$, $π'$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $k = #kmut or k = #kimmut or k = #knoshrderef or (exists gamma, k = #kderef($gamma$) and #jlftle($Gamma$, $gamma$, $alpha_(0)$))$, $#jplaceval($Gamma$, $Omega$, $π plus.double [#ploan]$, $v_(c)$, $P$, $k$, $v'$, $π'$)$),
       $#jplaceval($Gamma$, $Omega$, $π$, $(#avrl($"vis"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$))$, $P$, $k$, $v'$, $π'$)$,
     ) $)
   #v(1.4em)

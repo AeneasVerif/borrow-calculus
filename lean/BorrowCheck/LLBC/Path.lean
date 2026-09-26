@@ -165,7 +165,7 @@ inductive PlaceEval (Ω : Env) :
       PlaceEval Ω π v P k w π'
   | enterReservedLoan : ∀ {π π' : Path} {v v₀ w : Value} {ℓ : LoanId}
       {τ : BC.Value} {P : Projs} {k : Capa},
-      v = .resLoan ℓ v₀ τ → k ≠ .mut →
+      v = .resLoan ℓ v₀ τ →
       PlaceEval Ω (π ++ [PathElem.loan]) v₀ P k w π' →
       PlaceEval Ω π v P k w π'
   | fieldTuple : ∀ {π π' : Path} {v w v_f : Value} {vs : List Value}

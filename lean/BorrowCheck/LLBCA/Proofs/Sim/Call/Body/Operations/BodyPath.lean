@@ -170,11 +170,16 @@ theorem access_subst {σ : BC.Subst} {Ξ Γ : BC.LftCtx}
       exact .enterSharedLoan rfl (substCapa_ne_mut hk) rfl rfl ih
   | @enterReservedLoan v target p c f α β ps P ps' Pi k hv hl hk hp hPi hs ih =>
       subst hv; subst hp; subst hPi
-      simp only [BC.Value.subst]
-      refine .enterReservedLoan rfl ?_ (substCapa_ne_mut hk) rfl rfl ih
-      cases α with
-      | none => exact hl.elim
-      | some α => exact hlive α hl
+      simp only [BC.Value.subst, hL]
+      refine .enterReservedLoan rfl ?_ ?_ rfl rfl ih
+      · cases α with
+        | none => exact hl.elim
+        | some α => exact hlive α hl
+      · rcases hk with rfl | rfl | rfl | ⟨γ, rfl, hγ⟩
+        · exact .inl rfl
+        · exact .inr (.inl rfl)
+        · exact .inr (.inr (.inl rfl))
+        · exact .inr (.inr (.inr ⟨σ.applyLft γ, rfl, hm.le hγ⟩))
   | fieldTuple hv hg hp hPi hs ih =>
       subst hv; subst hp; subst hPi
       simp only [BC.Value.subst]

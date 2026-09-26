@@ -46,15 +46,17 @@ private theorem Value.borrowId_mem_loanSet {v : Value} {ℓ : LoanId}
   · simp [Value.loanSet, Value.loans]
 
 private theorem Value.loanId_stable {v : Value} {ℓ : LoanId}
-    (h : v.loanId = some ℓ) : v.mutableSpineHead = false := by
+    (h : v.loanId = some ℓ) :
+    v.mutableSpineHead = false ∨
+      ∃ vis a₀ a p c b₀ b f ts, v = .resLoan vis ℓ a₀ a p c b₀ b f ts := by
   rcases Value.loanId_eq_some_iff.mp h with
     ⟨vis, a₀, a, f, ts, rfl⟩ | ⟨vis, a, f, ts, rfl⟩ | ⟨vis, a, c, rfl⟩ |
     ⟨vis, a₀, a, p, c, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
-  · rfl
-  · rfl
-  · rfl
-  · rfl
-  · rfl
+  · exact .inl rfl
+  · exact .inl rfl
+  · exact .inl rfl
+  · exact .inr ⟨vis, a₀, a, p, c, b₀, b, f, ts, rfl⟩
+  · exact .inl rfl
 
 /-- Fresh reservation creation retains the selected value under the new RL.
 All old links are transported by actual nested reads; the held RB supplies
@@ -102,6 +104,12 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro π k a₀ a p c hr
     obtain ⟨ρ, c', hρ, hr'⟩ := hwrite.nest_mutBorrow_read hlook hcut hchild hr
     exact ⟨⟨ρ.pos + 1, ρ.projs⟩, c', consAnon_envRead_succ.mpr hr'⟩
+  have reservedForward : ∀ {π vis k a₀ a p c b₀ b f ts},
+      EnvRead Ω π (.resLoan vis k a₀ a p c b₀ b f ts) →
+      ∃ ρ c', EnvRead (Env.consAnon borrow Ω') ρ (.resLoan vis k a₀ a p c' b₀ b f ts) := by
+    intro π vis k a₀ a p c b₀ b f ts hr
+    obtain ⟨ρ, c', hρ, hr'⟩ := hwrite.nest_resLoan_read hlook hcut hchild hr
+    exact ⟨⟨ρ.pos + 1, ρ.projs⟩, c', consAnon_envRead_succ.mpr hr'⟩
   have stableOrigin : ∀ {ρ v}, EnvRead (Env.consAnon borrow Ω') ρ v →
       v.mutableSpineHead = false → v ≠ borrow → v ≠ loan → ∃ π, EnvRead Ω π v := by
     intro ρ v hr hs hnb hnl
@@ -139,26 +147,31 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro π v hr hid
     obtain ⟨q, w, hq, hw, hwid⟩ := rawBorrowOrigin hr hid
     exact hfresh (hw.loanSet_subset (Value.borrowId_mem_loanSet hwid))
+  have rawLoanOrigin : ∀ {π k v}, EnvRead Ω' π v → v.loanId = some k →
+      (∃ q before, Env.NestedPath i P q π ∧ EnvRead Ω q before ∧ before.loanId = some k) ∨
+      (π = ⟨i, P⟩ ∧ k = ℓ) := by
+    intro π k v hr hid
+    rcases Value.loanId_stable hid with hs | ⟨vis, a₀, a, p, c, b₀, b, f, ts, rfl⟩
+    · rcases hwrite.nest_stable_origin hlook hcut honly hs hr with
+        ⟨q, hq, hw⟩ | ⟨hp, hv⟩
+      · exact .inl ⟨q, v, hq, hw, hid⟩
+      · subst v
+        exact .inr ⟨hp, (Option.some.inj hid).symm⟩
+    · rcases hwrite.nest_resLoan_origin hlook hcut honly hr with
+        ⟨q, c₀, hq, hw⟩ | ⟨hp, hv⟩
+      · exact .inl ⟨q, _, hq, hw, rfl⟩
+      · exact .inr ⟨hp, Option.some.inj (congrArg Value.loanId hv)⟩
   have rawLoanUnique : ∀ {π π' k v v'}, EnvRead Ω' π v → EnvRead Ω' π' v' →
       v.loanId = some k → v'.loanId = some k → π' = π := by
     intro π π' k v v' hr hr' hid hid'
-    rcases hwrite.nest_stable_origin hlook hcut honly (Value.loanId_stable hid) hr with
-      ⟨q, hq, hw⟩ | ⟨hp, hv⟩
-    · rcases hwrite.nest_stable_origin hlook hcut honly (Value.loanId_stable hid') hr' with
-        ⟨q', hq', hw'⟩ | ⟨hp', hv'⟩
-      · have he := hwf.loanUnique hw hw' hid hid'
+    rcases rawLoanOrigin hr hid with ⟨q, before, hq, hw, hi⟩ | ⟨hp, rfl⟩
+    · rcases rawLoanOrigin hr' hid' with ⟨q', before', hq', hw', hi'⟩ | ⟨hp', rfl⟩
+      · have he := hwf.loanUnique hw hw' hi hi'
         subst q'
         exact hq'.functional hq
-      · subst v'
-        have he : ℓ = k := Option.some.inj hid'
-        subst k
-        exact (hfresh (hw.loanSet_subset (Value.loanId_mem_loanSet hid))).elim
-    · subst v
-      have he : ℓ = k := Option.some.inj hid
-      subst k
-      rcases hwrite.nest_stable_origin hlook hcut honly (Value.loanId_stable hid') hr' with
-        ⟨q', hq', hw'⟩ | ⟨hp', hv'⟩
-      · exact (hfresh (hw'.loanSet_subset (Value.loanId_mem_loanSet hid'))).elim
+      · exact (hfresh (hw.loanSet_subset (Value.loanId_mem_loanSet hi))).elim
+    · rcases rawLoanOrigin hr' hid' with ⟨q', before', hq', hw', hi'⟩ | ⟨hp', he⟩
+      · exact (hfresh (hw'.loanSet_subset (Value.loanId_mem_loanSet hi'))).elim
       · exact hp'.trans hp.symm
   refine {
     declsWf := hwf.declsWf
@@ -218,8 +231,8 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
   · intro π vis k a₀ b₀ b a p f ts c hr
     rcases hr.consAnon_leaf_cases hleaf with ⟨hp, hv⟩ | ⟨q, hp, hq⟩
     · simp [borrow] at hv
-    · rcases hwrite.nest_stable_origin hlook hcut honly rfl hq with
-        ⟨q₀, hq₀, hl⟩ | ⟨he, hv⟩
+    · rcases hwrite.nest_resLoan_origin hlook hcut honly hq with
+        ⟨q₀, c₀, hq₀, hl⟩ | ⟨he, hv⟩
       · obtain ⟨q_b, ab, bb, pb, fb, tsb, hb, hp, hf⟩ := hwf.rlToRb hl
         obtain ⟨ρ, hρ⟩ := stableForward hb rfl
         exact ⟨ρ, ab, bb, pb, fb, tsb, hρ, hp, hf⟩
@@ -236,8 +249,8 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     · rcases hwrite.nest_stable_origin hlook hcut honly rfl hq with
         ⟨q₀, hq₀, hb⟩ | ⟨he, hv⟩
       · obtain ⟨q_l, vis, al, bl, pl, fl, tsl, c, hl, hp, hf⟩ := hwf.rbToRl hb
-        obtain ⟨ρ, hρ⟩ := stableForward hl rfl
-        exact ⟨ρ, vis, al, bl, pl, fl, tsl, c, hρ, hp, hf⟩
+        obtain ⟨ρ, c', hρ⟩ := reservedForward hl
+        exact ⟨ρ, vis, al, bl, pl, fl, tsl, c', hρ, hp, hf⟩
       · simp at hv
   · intro π vis k b₀ b f ts c hr
     obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])

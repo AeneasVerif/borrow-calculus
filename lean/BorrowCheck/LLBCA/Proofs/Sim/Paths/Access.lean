@@ -246,9 +246,53 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
   | enterSharedLoan _ hkne _ _ _ _ =>
       intro hk
       exact absurd hk hkne
-  | enterReservedLoan _ _ hkne _ _ _ _ =>
-      intro hk
-      exact absurd hk hkne
+  | enterReservedLoan hv hlive hcap hP hPi hi ih =>
+      intro hk v pre hread hnc hwf hal hlocal hto
+      subst hv
+      subst hP
+      subst hPi
+      apply Value.toBC_cases hto
+      case resLoanVisible =>
+        intro ℓ α₀ α p current β₀ β f ts he ht
+        subst v
+        cases ht
+        obtain ⟨v', hpe, hto', hup, hrd⟩ := ih hk current (pre ++ [PathElem.loan])
+          (hread.append (.resLoan rfl rfl (.base rfl rfl)))
+          (by simpa using hnc) hwf.2.2.2.1 hal.2.2.2.2.1
+          (hlocal.read_without_cycle (.resLoan rfl rfl (.base rfl rfl)) (by simp)) rfl
+        refine ⟨v', ?_, hto', .step rfl rfl (by simp) hup, .resLoan rfl rfl hrd⟩
+        simpa [List.append_assoc] using
+          PlaceEval.enterReservedLoan (Ω := Ω) (π := pre) rfl (.inl rfl) hpe
+      case activatedResLoan =>
+        intros; rename_i he ht
+        subst v
+        cases ht
+        exact (BC.LftDead.iff_not_liveNonempty.mp hwf.1 hlive).elim
+      case mutLoanHidden =>
+        intros; rename_i he ht
+        subst v
+        exact ((hwf.2.1 rfl).not_live hal.2.1).elim
+      case cyclicMutLoanHidden =>
+        intros; rename_i he ht
+        subst v
+        exact (hclosed.cyclicMutLoan_absurd hnc hread).elim
+      case cyclicResLoanHidden =>
+        intros; rename_i he ht
+        subst v
+        exact ((hwf.2.1 rfl).not_live hal.2.1).elim
+      case shrLoanHidden =>
+        intros; rename_i he hinner ht
+        exact (hidden_absurd_empty hclosed hnc hread hwf hal
+          (.inr (.inr ⟨_, _, _, he, hinner⟩))).elim
+      case lit =>
+        intros; rename_i he ht
+        simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+      case var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
+        | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
+        | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanHidden | resBorrow
+        | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow | box | bot =>
+        intros
+        simp only [reduceCtorEq] at *
   | fieldTuple hv hlookup hP hPi _ ih =>
       rename_i component target types index rest pi capa
       intro hk v pre hread hnc hwf hal hlocal hto

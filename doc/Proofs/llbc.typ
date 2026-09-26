@@ -446,7 +446,7 @@ $(x, P) pconcat P' := (x, P pconcat P')$.
 $k in {#kmut, #kimmut, #knoshrderef}$.
 Only #kimmut may dereference an SB. CML redirects to the payload of its
 matching CMB; a CMB itself is an ended borrow and cannot be dereferenced.
-RL permits the same non-mutable traversal as SL; RB must be activated to be
+RL permits traversal with any capability; RB must be activated to be
 dereferenced. CRB redirects to its matching CRL's payload.
 A CRL can not be traversed (it is essentially a mutable loan).
 
@@ -511,7 +511,6 @@ A CRL can not be traversed (it is essentially a mutable loan).
     grid.cell(colspan: 2,
     $ #nrule(
       name: [PlaceProj-Enter-ReservedLoan],
-      $k != #kmut$,
       $#jvplace($Omega$, $pi pconcat [ploan]$, $v$, $P$, $k$, $w$, $pi'$)$,
       $#jvplace($Omega$, $pi$, $#vrl($ell$, $v$, $tau$)$,
         $P$, $k$, $w$, $pi'$)$,

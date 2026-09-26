@@ -21,6 +21,11 @@ inductive MutRead : Value → PathElems → Value → Prop where
   | fakeMutLoan : ∀ {v v₀ v' : Value} {P Q : PathElems} {α : Option Lifetime},
       v = .fakeMutLoan α v₀ → P = .loan :: Q →
       MutRead v₀ Q v' → MutRead v P v'
+  | resLoan : ∀ {v v_c v' : Value} {P Q : PathElems}
+      {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
+      {τ_p τ_f : BC.Value} {τs : List BC.Value},
+      v = .resLoan true ℓ α₀ α τ_p v_c β₀ β τ_f τs → P = .loan :: Q →
+      MutRead v_c Q v' → MutRead v P v'
   | virtualBottom : ∀ {v v₀ v' : Value} {P Q : PathElems} {τ : BC.Value},
       v = .bot (some v₀) τ → P = .bot :: Q →
       MutRead v₀ Q v' → MutRead v P v'
@@ -40,6 +45,7 @@ theorem MutRead.toRead {v v' : Value} {P : PathElems} (h : MutRead v P v') :
   | derefBox hv hP hi ih => exact .derefBox hv hP ih
   | derefMutBorrow hv hP hi ih => exact .derefMutBorrow hv hP ih
   | fakeMutLoan hv hP hi ih => exact .fakeMutLoan hv hP ih
+  | resLoan hv hP hi ih => exact .resLoan hv hP ih
   | virtualBottom hv hP hi ih => exact .bot hv hP ih
   | fieldTuple hv hg hP hi ih => exact .fieldTuple hv hg hP ih
   | fieldAdt hv hg hP hi ih => exact .fieldAdt hv hg hP ih

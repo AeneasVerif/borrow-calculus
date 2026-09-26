@@ -207,7 +207,7 @@ private theorem Access.mutLoan_source_dead
     (hl : current.AllValidLifetimes Γ)
     (hs : SharedSubtype D Δ Γ (.mutLoan α inner) current) : LftDead Γ α := by
   by_contra hdead
-  have hblocked : LLBCA.SharedReservedRoot D Δ Γ false (.tuple []) (.mutLoan α inner) :=
+  have hblocked : LLBCA.SharedReservedRoot D Δ Γ false none (.tuple []) (.mutLoan α inner) :=
     fun hd => (hdead hd).elim
   exact (LLBCA.SharedReservedRoot.transport hs hblocked).no_adt_access hl ha
 
