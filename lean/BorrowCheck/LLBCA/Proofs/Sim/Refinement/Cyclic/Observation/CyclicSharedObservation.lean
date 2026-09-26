@@ -103,7 +103,7 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   induction hp with
-  | enterReservedLoan hv hl hk hp ih =>
+  | enterReservedLoan hv hk hp ih =>
       intro T Td c cons αs αs' τs τs' vs ho hn hr hT hs hidden
       subst hv
       exact (hs.resLoan_not_adt (hΩ.allLive_of_envRead hr).2.2.1).elim

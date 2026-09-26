@@ -94,9 +94,18 @@ theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases ho
       exact ⟨target, π, .base hQ rfl,
         fun _ => ⟨⟨Α, hn⟩, fun hs => hs.activate_loan_view hD hw hn hto hdead @hviews rfl (.refl Γ)⟩⟩
-  | enterReservedLoan hv hlive hcap hi =>
+  | enterReservedLoan hv hcap hi =>
       cases hv
-      exact (hdead.not_live hlive).elim
+      /- TODO(reserved-activation-current-place-transport): reserved place entry
+         no longer requires a live real observer. Even with dead α₀, the source
+         RL can expose field 0 of a tuple current at a live dereference
+         capability; its activated ML target is a leaf and has no such place.
+         Equal BC images and shared future views do not provide this local
+         same-environment place transport. The actual paired writes preserve
+         enclosing shared loans and external borrow projections, so relocating
+         the current alone does not establish the caller's shared-link
+         obligation. A valid caller-specific transport argument is missing. -/
+      sorry
   | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv | derefShrBorrow hv
   | enterDeadMutBorrow hv | enterDeadShrBorrow hv | enterSharedLoan hv | enterVirtualMutLoan hv
   | enterFakeMutLoan hv | cyclicMutLoan hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv

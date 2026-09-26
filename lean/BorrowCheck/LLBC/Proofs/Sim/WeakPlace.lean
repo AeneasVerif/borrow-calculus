@@ -41,7 +41,7 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.toBC]
       exact (hi.trans hw.2.2).trans
         (BC.Compat.resLoan rfl hpc hcf (BC.Compat.mutLoan rfl hcf.symm).symm).symm
-  | @enterReservedLoan π π' v vc v' vis ℓ α₀ β₀ β α p f ts P k hv hl hcap hp ih =>
+  | @enterReservedLoan π π' v vc v' vis ℓ α₀ β₀ β α p f ts P k hv hcap hp ih =>
       subst hv
       have hw := hs.read hr
       have hi := ih (hr.append (.resLoan rfl rfl (.base rfl rfl))) hP
@@ -323,13 +323,13 @@ theorem PlaceEval.result_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       | enterVirtualMutLoan he | enterFakeMutLoan he | cyclicMutLoan he
       | enterVirtualBottom he | fieldTuple he | fieldAdt he | enterActivatedResBorrow he
       | enterReservedLoan he | cyclicResBorrow he => cases he
-  | enterReservedLoan hv hl hk hp ih =>
+  | enterReservedLoan hv hk hp ih =>
       subst hv
       cases h₂ with
       | base hP he =>
           subst he
-          exact (PlaceEval.enterReservedLoan rfl hl hk hp).empty_compat hs hr hP
-      | enterReservedLoan he hl hk hq =>
+          exact (PlaceEval.enterReservedLoan rfl hk hp).empty_compat hs hr hP
+      | enterReservedLoan he hk hq =>
           cases he
           exact ih (hr.append (.resLoan rfl rfl (.base rfl rfl))) hq
       | derefBox he | derefMutBorrow he | derefMutBorrowDerefCapa he | derefShrBorrow he

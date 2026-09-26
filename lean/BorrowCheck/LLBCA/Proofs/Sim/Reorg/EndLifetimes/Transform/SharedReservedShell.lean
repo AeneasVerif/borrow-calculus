@@ -189,12 +189,12 @@ theorem Value.SharedTransform.reservedShell {D Δ Γ source target Α}
         subst out
         exact ⟨s.wrap target, π, .base hp rfl,
           fun _ => ⟨⟨Α, ht⟩, s.sharedView hD h hs ht (BC.Ctx.Le.refl Γ)⟩⟩
-    | enterReservedLoan hv ha hk hi =>
+    | enterReservedLoan hv hk hi =>
         cases s with
         | loan =>
             cases hv
             obtain ⟨out', π', he', hp⟩ := h.placeDeref hlive hi
-            exact ⟨out', π', .enterReservedLoan rfl ha hk he', hp⟩
+            exact ⟨out', π', .enterReservedLoan rfl hk he', hp⟩
         | cyclicLoan | activatedLoan | activatedBorrow => cases hv
     | enterActivatedResLoan hv hi =>
         cases s with

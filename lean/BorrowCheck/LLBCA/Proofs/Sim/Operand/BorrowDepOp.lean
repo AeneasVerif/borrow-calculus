@@ -71,7 +71,7 @@ theorem Value.NoMutOrCyclicBorrow.lit {lv : Literal} :
 theorem Copy.noMutOrCyclicBorrow {Δ : TyVarCtx} {Γ : LftCtx} {v out : Value}
     (hcopy : Copy D Δ Γ v out) : out.NoMutOrCyclicBorrow := by
   induction hcopy with
-  | resLoan hv hl hi ih | activatedResLoanSkip hv hi ih
+  | activatedResLoanSkip hv hi ih
   | activatedResBorrowSkip hv hi ih => exact ih
   | lit hv hout =>
       subst hv

@@ -1239,8 +1239,8 @@ private theorem PlaceEval.addLive {Γ : BC.LftCtx} {Ω : Env}
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval (Γ.addLive α) Ω π v P k v' π' := by
   induction h with
-  | enterReservedLoan hv hl hne hi ih =>
-      exact .enterReservedLoan hv (BC.LftLive.addLive hl) hne (ih hk)
+  | enterReservedLoan hv hne hi ih =>
+      exact .enterReservedLoan hv hne (ih hk)
   | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hk)
   | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hk)
   | cyclicResBorrow hv hp hc hr hi ih =>
@@ -1296,7 +1296,7 @@ private theorem PlaceEval.allValidLifetimes
     (h : PlaceEval Γ Ω π v P k v' π') :
     Value.AllValidLifetimes Γ v' := by
   induction h with
-  | enterReservedLoan he hl hk hi ih =>
+  | enterReservedLoan he hk hi ih =>
       subst he
       exact ih hv.2.2.2.2.1
   | enterActivatedResLoan he hi ih | enterActivatedResBorrow he hi ih =>

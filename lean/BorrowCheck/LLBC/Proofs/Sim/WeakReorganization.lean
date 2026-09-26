@@ -790,11 +790,11 @@ private theorem place_lift_core {ℓ : LoanId} {Γ : BC.LftCtx} {Ω Ω' : Env}
       obtain ⟨wc, rfl, hc⟩ := erase_arl_inv he hn
       obtain ⟨u, ρ', hp', hu⟩ := lift_normalized (fun he hn => ih hk he hn) (ρ := ρ ++ [PathElem.loan]) hc
       exact ⟨u, ρ', .enterActivatedResLoan rfl hp', hu⟩
-  | enterReservedLoan hv hl hcap hp ih =>
+  | enterReservedLoan hv hcap hp ih =>
       subst hv
       obtain ⟨wc, rfl, hc⟩ := erase_rl_inv he hn
       obtain ⟨u, ρ', hp', hu⟩ := lift_normalized (fun he hn => ih hk he hn) (ρ := ρ ++ [PathElem.loan]) hc
-      exact ⟨u, ρ', .enterReservedLoan rfl hl (by simp) hp', hu⟩
+      exact ⟨u, ρ', .enterReservedLoan rfl (by simp) hp', hu⟩
   | cyclicResBorrow hv hP hcap hr hp ih =>
       subst hv
       have hw := erase_crb_inv he hn
@@ -1126,12 +1126,12 @@ theorem place_erase {ℓ : LoanId} {α : Option Lifetime} {Γ : BC.LftCtx}
       obtain ⟨ρ', hp'⟩ := ih (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
         (ρ ++ [PathElem.loan])
       exact ⟨ρ', .enterActivatedResLoan rfl hp'⟩
-  | enterReservedLoan he hl hk hp ih =>
+  | enterReservedLoan he hk hp ih =>
       subst he
       simp only [erase]
       obtain ⟨ρ', hp'⟩ := ih (hr.append (.resLoan rfl rfl (.base rfl rfl)))
         (ρ ++ [PathElem.loan])
-      exact ⟨ρ', .enterReservedLoan rfl hl hk hp'⟩
+      exact ⟨ρ', .enterReservedLoan rfl hk hp'⟩
   | @cyclicResBorrow σ σ_l σ' w vc out vis k β₀ β β_b f b p ts ps P Q cap he hP hc hl hp ih =>
       subst he
       simp only [erase]

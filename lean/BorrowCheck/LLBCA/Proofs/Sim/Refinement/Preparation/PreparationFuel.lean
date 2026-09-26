@@ -71,7 +71,7 @@ theorem PlaceEval.preparationFuel
   | derefBox he hP hp ih | derefMutBorrow he hP hk hp ih
   | derefMutBorrowDerefCapa he hP hk hle hp ih | derefShrBorrow he hl hP hk hp ih
   | fieldTuple he hi hP hp ih | fieldAdt he hi hP hp ih
-  | enterReservedLoan he hl hk hp ih | cyclicResBorrow he hP hk hl hp ih =>
+  | enterReservedLoan he hk hp ih | cyclicResBorrow he hP hk hl hp ih =>
       subst he
       refine ⟨0, ?_⟩
       simp only [Value.PreparationFuel]

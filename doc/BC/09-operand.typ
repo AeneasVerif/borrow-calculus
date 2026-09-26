@@ -40,13 +40,6 @@ We define the $#pcopyable($Delta$, $tau$)$ predicate for _copyable_ types.
       $#pcopyable($Delta$, $tau$)$,
       $#pcopyable($Delta$, $#tshrl($alpha^?$, $tau$)$)$,
     ) $,
-    grid.cell(colspan: 3,
-    $ #nrule(
-      name: [Copyable-ReservedLoan],
-      $#pcopyable($Delta$, $tau_c$)$,
-      $#pcopyable($Delta$,
-        $#tresl($alpha$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
-    ) $),
   ),
   caption: [Copyable types],
 )
@@ -82,12 +75,6 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
       name: [Copy-SharedLoan],
       $#jcopy($Delta$, $tau$, $tau'$)$,
       $#jcopy($Delta$, $#tshrl[$alpha^?$][$tau$]$, $tau'$)$,
-    ) $,
-    $ #nrule(
-      name: [Copy-ReservedLoan],
-      $#jcopy($Delta$, $tau_c$, $tau$)$,
-      $#jcopy($Delta$,
-        $#tresl($alpha$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$, $tau$)$,
     ) $,
   ),
   caption: [Copy rules],
@@ -152,8 +139,6 @@ $
 Note that an ADT with no moveability clause is never moveable, and that the
 moveability of a constructor application only depends on the current types of its
 fields (they are all explicit).
-A reserved loan is copyable only if it hasn't been activated, in which case
-it behaves like a shared loan.
 A reserved loan is moveable if both is activation and mutable loan lifetimes are dead.
 
 === Operand evaluation rules

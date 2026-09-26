@@ -194,7 +194,7 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨π', vis, α, τ_f, τs, hr', ht.mono hΓ⟩
   · intro π ℓ P α₀ τ₀ α τ hr
     obtain ⟨π_l, π', vis, β, v_l, v', hr', hl, hp, hs⟩ := h.sbToSl hr
-    exact ⟨π_l, π', vis, β, v_l, v', hr', hΓ.lftLe hl, hp.mono hΓ hlive, hs.mono hΓ⟩
+    exact ⟨π_l, π', vis, β, v_l, v', hr', hΓ.lftLe hl, hp.mono hΓ, hs.mono hΓ⟩
 
 /-- Restore the full held invariant without discarding the selected result
 or any original-context frozen obligation. The provenance inputs must be

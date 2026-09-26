@@ -135,7 +135,7 @@ theorem PlaceEval.preparationChild
   | derefBox hv hQ hp | derefMutBorrow hv hQ hk hp
   | derefMutBorrowDerefCapa hv hQ hk hle hp | derefShrBorrow hv hl hQ hk hp
   | cyclicMutLoan hv hb hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp
-  | enterReservedLoan hv hl hk hp | cyclicResBorrow hv hQ hk hl hp
+  | enterReservedLoan hv hk hp | cyclicResBorrow hv hQ hk hl hp
   | enterActivatedResLoan hv hp | enterActivatedResBorrow hv hp =>
       subst v
       simp only [Value.preparationChild, reduceCtorEq] at he
@@ -267,7 +267,7 @@ theorem PlaceEval.sharedPreparationChild
   | derefBox hv hQ hp | derefMutBorrow hv hQ hk hp
   | derefMutBorrowDerefCapa hv hQ hk hle hp | derefShrBorrow hv hl hQ hk hp
   | cyclicMutLoan hv hb hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp
-  | enterReservedLoan hv hl hk hp | cyclicResBorrow hv hQ hk hl hp =>
+  | enterReservedLoan hv hk hp | cyclicResBorrow hv hQ hk hl hp =>
       subst v
       simp only [Value.sharedPreparationChild, Value.preparationChild, reduceCtorEq] at he
 
@@ -520,12 +520,12 @@ theorem PlaceEval.adt_suffix
     (hfull : PlaceEval Γ Ω pre v (P ++ Q) .immut (.adt T n cons αs τs vs) finish) :
     PlaceEval Γ Ω middle w Q .immut (.adt T n cons αs τs vs) finish := by
   induction hp generalizing Q with
-  | enterReservedLoan hv hl hk hp ih =>
+  | enterReservedLoan hv hk hp ih =>
       subst_vars
       generalize hgen : (_ ++ Q : Projs) = Pfull at hfull
       cases hfull with
       | base hP hout => cases hout
-      | enterReservedLoan hv hl hk hrec =>
+      | enterReservedLoan hv hk hrec =>
           cases hv
           rw [← hgen] at hrec
           exact ih hrec

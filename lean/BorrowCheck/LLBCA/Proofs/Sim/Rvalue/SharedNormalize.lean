@@ -21,7 +21,7 @@ theorem PlaceEval.then_empty {Ω : Env} {π π' π'' : Path}
     (hnext : PlaceEval Γ Ω π' v' [] k out π'') :
     PlaceEval Γ Ω π v P k out π'' := by
   induction h with
-  | enterReservedLoan hv hl hk hi ih => exact .enterReservedLoan hv hl hk (ih hnext)
+  | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk (ih hnext)
   | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hnext)
   | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hnext)
   | cyclicResBorrow hv hp hc hr hi ih => exact .cyclicResBorrow hv hp hc hr (ih hnext)

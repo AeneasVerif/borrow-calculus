@@ -796,12 +796,12 @@ private theorem resolve_replay
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.activatedResBorrow rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.loan]) hcapa
       exact ⟨out, π, .enterActivatedResBorrow rfl hp, hrest⟩
-  | enterReservedLoan hv ha hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       subst hv
       refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_
       obtain ⟨out, π, hp, hrest⟩ := ih
         (hroot.append (.resLoan rfl rfl (.base rfl rfl))) .refl (pre' ++ [PathElem.loan]) hcapa
-      exact ⟨out, π, .enterReservedLoan rfl ha hk hp, hrest⟩
+      exact ⟨out, π, .enterReservedLoan rfl hk hp, hrest⟩
   | enterVirtualBottom hv hi ih =>
       subst hv
       refine resolve_lift hwf.declsWf hrel (Or.inr ⟨_, hcapa.symm⟩) ?_

@@ -458,7 +458,7 @@ theorem PlaceEval.local_cycles {Γ : BC.LftCtx} {Ω : Env} {π π' : Path}
       · exact (hk.1 he).elim
       · exact (hk.2 α he).elim
   | enterSharedLoan hv hcap hi ih | enterFakeMutLoan hv hi ih
-  | enterReservedLoan hv hl hcap hi ih | enterActivatedResLoan hv hi ih
+  | enterReservedLoan hv hcap hi ih | enterActivatedResLoan hv hi ih
   | enterActivatedResBorrow hv hi ih =>
       subst hv
       apply lift_local_path (e := .loan)

@@ -361,21 +361,6 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       simp only [Value.toBC]
       exact .resLoan rfl hpc hcf
         ((BC.Compat.mutLoan rfl hcf.symm).symm.trans ((compat_view hview).symm.trans hc'))
-  | resLoan hv hl hc ih =>
-      rename_i v v' vc vis ℓ α₀ β₀ β α p f ts
-      subst hv
-      obtain ⟨hwc, hcp, hpf, hp, hf, hts⟩ := hw
-      obtain ⟨hw', hc'⟩ := ih hwc
-      have hcf := (compat_view hcp).trans hpf
-      have hseq := (weak_latestFuture hf hts).2
-      refine ⟨hw', ?_⟩
-      cases vis with
-      | false =>
-          simp only [Value.toBC]
-          exact .mutLoan rfl (hseq.symm.trans (hcf.symm.trans hc'))
-      | true =>
-          simp only [Value.toBC]
-          exact .resLoan rfl (compat_view hcp).symm (hcf.trans hseq) hc'
   | deadMutBorrowSkip hv hc ih =>
       subst hv
       obtain ⟨hw', hc'⟩ := ih hw.2.2.1

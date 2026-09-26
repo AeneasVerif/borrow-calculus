@@ -734,7 +734,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
           SharedSubtypeVT D Δ Γ out' τ) := by
   generalize hcapa : Capa.deref δ = capa at hpe
   induction hpe generalizing ρ v' pre' with
-  | enterReservedLoan hv ha hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       subst hv
       refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
         (Or.inr ⟨_, hcapa.symm⟩) ?_
@@ -743,7 +743,7 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
         (.outer rfl) (pre' ++ [PathElem.loan]) hcapa
       refine ⟨out', π', ?_, hp⟩
       simp only [Value.dissolveAt]
-      exact .enterReservedLoan rfl ha hk he'
+      exact .enterReservedLoan rfl hk he'
   | enterActivatedResLoan hv hi ih =>
       subst hv
       refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'

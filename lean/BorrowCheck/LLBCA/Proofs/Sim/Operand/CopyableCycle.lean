@@ -75,7 +75,6 @@ theorem frozen_not_dead {Γ : LftCtx}
 private theorem copyable_weaken {Δ₀ : BC.TyVarCtx} {τ : BC.Value}
     (h : BC.Copyable BC.TyVarCtx.empty τ) : BC.Copyable Δ₀ τ := by
   induction h with
-  | resLoan hv hi ih => exact .resLoan hv ih
   | lit hv => exact .lit hv
   | var _ hcopy =>
       exact absurd hcopy (by
@@ -88,7 +87,6 @@ private theorem copyable_weaken {Δ₀ : BC.TyVarCtx} {τ : BC.Value}
 theorem copyable_of_copy {Δ₀ : BC.TyVarCtx} {τ τ' : BC.Value}
     (h : BC.Copy Δ₀ τ τ') : BC.Copyable Δ₀ τ := by
   induction h with
-  | resLoan hv hi ih => exact .resLoan hv ih
   | lit hv _ => exact .lit hv
   | var hv _ hcopy => exact .var hv hcopy
   | shrBorrow hv _ => exact .shrBorrow hv
@@ -116,10 +114,6 @@ private theorem copyableD_of_copyable_live {Γ : LftCtx} {Δ₀ : BC.TyVarCtx} :
       τ.CopyableD Γ Δ₀ := by
   intro τ hal h
   induction h with
-  | resLoan he hi ih =>
-      subst he
-      simp only [BC.Value.CopyableD]
-      exact Or.inl ⟨fun hd => hd.not_live hal.1, ih hal.2.2.2.1⟩
   | lit heq => subst heq; trivial
   | var heq hcopy => subst heq; exact hcopy
   | shrBorrow heq =>
@@ -173,9 +167,7 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
           exact (hcp.1.not_live hal.2.2.2.1).elim
       | true =>
           simp only [Value.toBC, BC.Value.CopyableD] at hcp
-          rcases hcp with ⟨ha, hc⟩ | ⟨hb, hf⟩
-          · simpa [PathElem.derefCount] using ih hc ⟨∅, hwf.2.2.2.1⟩ hal.2.2.2.2.1
-          · exact (hb.not_live hal.2.2.2.1).elim
+          exact (hcp.1.not_live hal.2.2.2.1).elim
   | @cyclicResLoan v v' c vis ℓ b₀ b f ts projs Pi he hp hi ih =>
       intro hcp hwf hal
       subst he
@@ -190,11 +182,9 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
       subst he; subst hp
       obtain ⟨Α, hwf⟩ := hwf
       simp only [Value.toBC, BC.Value.CopyableD] at hcp
-      rcases hcp with ⟨ha, hc⟩ | ⟨hb, hf⟩
-      · exact (ha hwf.1).elim
-      · have hinner := hwf.2.2.2.copyableD
-          (fun _ hd => BC.LftCtx.kill_eq_of_dead hd) ⟨hb, hf⟩
-        simpa [PathElem.derefCount] using ih hinner ⟨Α, hwf.2.2.1⟩ hal.2.2.1
+      have hinner := hwf.2.2.2.copyableD
+        (fun _ hd => BC.LftCtx.kill_eq_of_dead hd) hcp
+      simpa [PathElem.derefCount] using ih hinner ⟨Α, hwf.2.2.1⟩ hal.2.2.1
   | activatedResBorrow he hp hi ih =>
       intro hcp hwf hal
       subst he

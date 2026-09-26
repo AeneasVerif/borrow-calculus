@@ -12,7 +12,7 @@ theorem PlaceEval.read_endpoint
     (hp : PlaceEval Γ Ω pre v P k out π) (hr : EnvRead Ω pre v) :
     EnvRead Ω π out := by
   induction hp with
-  | enterReservedLoan hv hl hk hp ih =>
+  | enterReservedLoan hv hk hp ih =>
       exact ih (hr.append (.resLoan hv rfl (.base rfl rfl)))
   | enterActivatedResLoan hv hp ih =>
       exact ih (hr.append (.activatedResLoan hv rfl (.base rfl rfl)))

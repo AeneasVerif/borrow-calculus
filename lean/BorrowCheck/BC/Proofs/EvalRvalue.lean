@@ -51,7 +51,6 @@ theorem Copy.implies_copyable (Δ : TyVarCtx)
   | shrBorrow hv _ => exact .shrBorrow hv
   | tuple hv _ _ _ ih => exact .tuple hv ih
   | shrLoan hv _ ih => exact .shrLoan hv ih
-  | resLoan hv _ ih => exact .resLoan hv ih
 
 end BorrowCheck.BC
 

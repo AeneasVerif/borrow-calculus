@@ -34,7 +34,7 @@ theorem PlaceEval.envRead_output {Ω : Env}
     (hread : EnvRead Ω ρ v) :
     ∃ ρ', EnvRead Ω ρ' v' := by
   induction h generalizing ρ with
-  | enterReservedLoan hv hl hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       subst hv
       exact ih (hread.append (.resLoan rfl rfl (.base rfl rfl)))
   | enterActivatedResLoan hv hi ih =>
@@ -117,7 +117,7 @@ theorem PlaceEval.then {Ω : Env}
     (hnext : PlaceEval Γ Ω π' v' Q k out π'') :
     PlaceEval Γ Ω π v (P ++ Q) k out π'' := by
   induction h with
-  | enterReservedLoan hv hl hk hi ih => exact .enterReservedLoan hv hl hk (ih hnext)
+  | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk (ih hnext)
   | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hnext)
   | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hnext)
   | cyclicResBorrow hv hp hc hr hi ih =>
@@ -276,10 +276,6 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCt
   clear hsub hnotDead
   revert hb hal
   induction hcp with
-  | resLoan hs hi ih =>
-      subst hs
-      intro hal hb
-      exact hb.1.not_live hal.1
   | lit hs ht =>
       subst hs
       exact fun _ hb => hb

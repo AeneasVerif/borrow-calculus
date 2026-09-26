@@ -1593,7 +1593,7 @@ private theorem placeEval_mut_wellFormed {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env
     (h : PlaceEval Γ Ω π v P k v' π') :
     k = .mut → v.WellFormed D Δ Γ ∅ true → v'.WellFormed D Δ Γ ∅ true := by
   induction h with
-  | enterReservedLoan hv hl hne hi ih =>
+  | enterReservedLoan hv hne hi ih =>
       intro hk
       exact (hne hk).elim
   | enterActivatedResLoan hv hi ih =>

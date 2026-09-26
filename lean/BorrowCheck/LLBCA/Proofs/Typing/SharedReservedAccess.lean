@@ -119,15 +119,8 @@ theorem SharedReservedRoot.access {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.L
 
 theorem SharedReservedRoot.copy {D : BC.DeclCtx} {Δ Δc : BC.TyVarCtx} {Γ : BC.LftCtx}
     {observe : Bool} {current σ τ : BC.Value} (hr : SharedReservedRoot D Δ Γ observe current σ)
-    (hal : σ.AllValidLifetimes Γ) (hcp : BC.Copy Δc σ τ) :
-    ∃ inner, observe = true ∧ BC.SharedSubtype D Δ Γ current inner ∧
-      BC.Copy Δc inner τ ∧ inner.AllValidLifetimes Γ := by
+    (hal : σ.AllValidLifetimes Γ) (hcp : BC.Copy Δc σ τ) : False := by
   induction hcp with
-  | resLoan hv hi ih =>
-      subst hv
-      rcases hr.1 with hd | ⟨ho, hc⟩
-      · exact (hd.not_live hal.1).elim
-      · exact ⟨_, ho, hc, hi, hal.2.2.2.1⟩
   | shrLoan hv hi ih => subst hv; exact ih hr hal.2
   | lit hv ho | var hv ho ht | tuple hv ho hn hi ih =>
       subst hv

@@ -411,7 +411,7 @@ theorem Copy.noCyclicMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {τ_f : BC.Value} {τs : List BC.Value},
       ¬ Read v' Q (.cyclicMutLoan vis ℓ α τ_f τs) := by
   induction h with
-  | resLoan hv hl hi ih | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih => exact ih
+  | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih => exact ih
   | lit _ hv' =>
       subst hv'
       intro Q vis ℓ α τ_f τs hread
@@ -454,7 +454,7 @@ theorem Copy.closedCycles {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   apply Value.ClosedCycles.of_noCyclicMutLoan h.noCyclicMutLoan
   have hno : ∀ {Q ℓ β₀ β f p ts}, ¬ Read v' Q (.cyclicResBorrow ℓ β₀ β f p ts) := by
     induction h with
-    | resLoan hv hl hi ih | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih
+    | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih
     | shrLoan hv hi ih | virtualMutLoanSkip hv hi ih | fakeMutLoanSkip hv hi ih
     | deadMutBorrowSkip hv hi ih | deadShrBorrowSkip hv hi ih | botSkip hv hi ih => exact ih
     | lit hv ho | shrBorrow hv ho =>
@@ -564,15 +564,6 @@ private theorem BC.Copyable.copyResult {Δ : TyVarCtx}
     ∃ τ', BC.Copy Δ.toBC τ τ' ∧
       BC.Subtype D Δ.toBC Γ ∅ τ' τ := by
   induction hcopy with
-  | resLoan hv hc ih =>
-      /- TODO(reserved-copy-back): the isolated reserved_copy_has_no_copy_back
-         regression proves that RL (some α) unit unit (some α) unit is
-         Copyable, but its only Copy output is unit and unit cannot subtype
-         the original reservation while α is live. This legacy copy-result
-         helper is used to type a copied type-variable payload at its original
-         concrete type; preserving that type needs a different interface or
-         a prior materialization step, not an ordinary copy-back subtype. -/
-      sorry
   | lit hτ =>
       subst_vars
       exact ⟨_, .lit rfl rfl, .refl rfl⟩
@@ -692,7 +683,6 @@ def BCCopyShape : BC.Value → Prop
 theorem BC.Copy.copyShape {Δc : BC.TyVarCtx} {μ μ' : BC.Value}
     (h : BC.Copy Δc μ μ') : BCCopyShape μ' := by
   induction h with
-  | resLoan hv hc ih => exact ih
   | lit _ hτ' => subst hτ'; simp [BCCopyShape]
   | var _ hτ' _ => subst hτ'; simp [BCCopyShape]
   | shrBorrow _ hτ' => subst hτ'; simp [BCCopyShape]
@@ -711,13 +701,11 @@ private def BCCopyableShape : BC.Value → Prop
   | .shrBorrow _ _ => True
   | .tuple _ => True
   | .shrLoan _ _ => True
-  | .resLoan .. => True
   | _ => False
 
 private theorem BC.Copyable.shapeOk {Δc : BC.TyVarCtx} {τ : BC.Value}
     (h : BC.Copyable Δc τ) : BCCopyableShape τ := by
   cases h with
-  | resLoan hv hc => subst hv; trivial
   | lit hv => subst hv; trivial
   | var hv _ => subst hv; trivial
   | shrBorrow hv => subst hv; trivial
@@ -728,7 +716,6 @@ private theorem BC.Copyable.tuple_inv {Δc : BC.TyVarCtx} {τs : List BC.Value}
     (h : BC.Copyable Δc (.tuple τs)) :
     ∀ i (hi : i < τs.length), BC.Copyable Δc τs[i] := by
   cases h with
-  | resLoan hv hc => cases hv
   | tuple hv hcomp => injection hv with hτs; subst hτs; exact hcomp
   | lit hv => simp at hv
   | var hv _ => simp at hv
@@ -739,7 +726,6 @@ private theorem BC.Copyable.shrLoan_inv {Δc : BC.TyVarCtx}
     {α : Option Lifetime} {σ : BC.Value}
     (h : BC.Copyable Δc (.shrLoan α σ)) : BC.Copyable Δc σ := by
   cases h with
-  | resLoan hv hc => cases hv
   | shrLoan hv hinner => injection hv with _ hσ; subst hσ; exact hinner
   | lit hv => simp at hv
   | var hv _ => simp at hv
@@ -1058,59 +1044,6 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   induction rank using Nat.strong_induction_on generalizing Ω ρ v τ τ'
   rename_i rank recurse
   induction hcp generalizing Ω ρ v with
-  | resLoan htype hcopy ih =>
-      subst htype
-      obtain ⟨Α, hw⟩ := hwf.wellFormed_of_envRead hread
-      have hal := hwf.allLive_of_envRead hread
-      cases v with
-      | resLoan vis ℓ a₀ α p c b₀ β f ts =>
-          cases vis with
-          | false => simp only [Value.toBC, reduceCtorEq] at hto
-          | true =>
-              simp only [Value.toBC, BC.Value.resLoan.injEq] at hto
-              obtain ⟨rfl, rfl, hcurrent, rfl, rfl⟩ := hto
-              obtain ⟨target, hc, ht, hf, hwf'⟩ := ih hwf hclosed hacyc
-                (hread.append (.resLoan rfl rfl (.base rfl rfl))) hcurrent
-                (by simp at hrank; omega)
-              exact ⟨target, .resLoan rfl hal.1 hc, ht, fun hs => hf hs.2.2.2.2.1, hwf'⟩
-      | activatedResLoan α p c β f inner =>
-          simp only [Value.toBC, BC.Value.resLoan.injEq] at hto
-          obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hto
-          exact (hw.1.not_live hal.1).elim
-      | shrLoan vis ℓ α inner =>
-          cases vis with
-          | true => simp only [Value.toBC, reduceCtorEq] at hto
-          | false =>
-              have hinner := hread.append (.shrLoan rfl rfl (.base rfl rfl))
-              have hrankDecrease : sizeOf inner + 1 < rank := by simp at hrank; omega
-              exact Value.ExactCopyFrozenResult.ofHiddenShrLoan rfl
-                (recurse (sizeOf inner + 1) hrankDecrease hwf hclosed hacyc hinner
-                  (by simpa only [Value.toBC] using hto) (.resLoan rfl hcopy) (Nat.lt_succ_self _))
-      | mutLoan vis ℓ a₀ α f ts =>
-          cases vis with
-          | true => simp only [Value.toBC, reduceCtorEq] at hto
-          | false => exact ((hw.2.1 rfl).not_live hal.2.1).elim
-      | cyclicMutLoan vis ℓ α f ts =>
-          cases vis with
-          | true => simp only [Value.toBC, reduceCtorEq] at hto
-          | false =>
-              exact (hiddenLoan_absurd_copyable hwf hclosed hacyc hread
-                (.resLoan rfl (copyable_of_copy hcopy))
-                (Or.inr ⟨ℓ, α, f, ts, rfl, by simpa only [Value.toBC] using hto⟩)).elim
-      | cyclicResLoan vis ℓ b₀ β f ts c =>
-          cases vis with
-          | true => simp only [Value.toBC, reduceCtorEq] at hto
-          | false => exact ((hw.2.1 rfl).not_live hal.2.1).elim
-      | lit => simp only [Value.toBC, BC.Literal.Val.toType, reduceCtorEq] at hto
-      | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow | virtualMutLoan
-      | fakeMutLoan | shrBorrow | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | bot =>
-          simp only [Value.toBC, reduceCtorEq] at hto
-      | adt T n cons αs ts vs =>
-          cases cons with
-          | true => simp only [Value.toBC, reduceCtorEq] at hto
-          | false =>
-              cases αs with
-              | none | some => simp only [Value.toBC, reduceCtorEq] at hto
   | lit hτ hτ' =>
       subst hτ
       subst hτ'
@@ -1712,34 +1645,21 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | resLoanDeadRight ht hd hp hf hi =>
       subst ht
       cases hcp with
-      | resLoan hs hc =>
-          cases hs
-          exact (hd.not_live halτ.1).elim
       | lit hs | var hs | tuple hs | shrBorrow hs | shrLoan hs => cases hs
   | resBorrowDeadRight ht hi =>
       subst ht
       cases hcp with
-      | lit hs | var hs | tuple hs | shrBorrow hs | shrLoan hs | resLoan hs => cases hs
+      | lit hs | var hs | tuple hs | shrBorrow hs | shrLoan hs => cases hs
   | resLoan hv ha hb hp hc hm hs =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd hb).not_live hal.2.2.1
-      obtain ⟨inner, ho, hsub, hcopy, halinner⟩ :=
-        (SharedReservedRoot.resLoan hnotDead hs).copy halτ hcp
-      have hr := hread.append (.resLoan rfl rfl (.base rfl rfl))
-      obtain ⟨Α, hw⟩ := hwf.wellFormed_of_envRead hr
-      have hcurrent := SharedSubtypeVT.trans hD hw hc hsub
-      obtain ⟨target, hcopy', hto, hwf'⟩ :=
-        recurse hwf hclosed hacyc hr hal.2.2.2.2.1
-          hcurrent halinner hcopy (by apply Prod.Lex.left; simp; omega)
-      exact ⟨target, .resLoan rfl hal.1 hcopy', hto, hwf'⟩
+      exact ((SharedReservedRoot.resLoan hnotDead hs).copy halτ hcp).elim
   | resBorrow hv ha hb hm hf hs =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
         fun hd => (BC.LftDead.leDead hd ha).not_live hal.1
-      obtain ⟨inner, ho, hsub, hc, halinner⟩ :=
-        (SharedReservedRoot.resBorrow (current := .tuple []) hnotDead hs).copy halτ hcp
-      cases ho
+      exact ((SharedReservedRoot.resBorrow (current := .tuple []) hnotDead hs).copy halτ hcp).elim
   | cyclicResLoan hv hb hm hs =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=
@@ -1748,13 +1668,10 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | cyclicResBorrow hv ht hb hm hf hc | activatedResBorrow hv ht hi =>
       subst ht
       cases hcp with
-      | lit hv | var hv | tuple hv | shrBorrow hv | shrLoan hv | resLoan hv => cases hv
+      | lit hv | var hv | tuple hv | shrBorrow hv | shrLoan hv => cases hv
   | activatedResLoan hv ht hd hp hc hl =>
       subst ht
       cases hcp with
-      | resLoan hv hi =>
-          cases hv
-          exact (hd.not_live halτ.1).elim
       | lit hv | var hv | tuple hv | shrBorrow hv | shrLoan hv => cases hv
   | activatedResLoanSkip hv hi =>
       subst hv
@@ -1772,9 +1689,6 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hv
       subst hτ
       cases hcp with
-      | resLoan hs hi =>
-          cases lv with
-          | bool | u32 | i32 => simp only [BC.Literal.Val.toType, reduceCtorEq] at hs
       | var hsource htarget hconstraint =>
           cases lv with
           | bool => simp [BC.Literal.Val.toType] at hsource
@@ -1814,7 +1728,6 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hτ
       rename_i vs τs
       cases hcp with
-      | resLoan hs hi => cases hs
       | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | tuple hsource htarget hlenCopy hcopies =>
           subst τ'
@@ -1915,7 +1828,6 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hv
       subst hτ
       cases hcp with
-      | resLoan hs hi => cases hs
       | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | @shrBorrow _ _ δ τ hsource htarget =>
           subst τ'
@@ -1969,7 +1881,6 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hv
       subst hτ
       cases hcp with
-      | resLoan hs hi => cases hs
       | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | shrLoan hsource hcpInner =>
           injection hsource
@@ -2041,7 +1952,6 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | shrLoanRight hτ hinner =>
       subst hτ
       cases hcp with
-      | resLoan hs hi => cases hs
       | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | shrLoan hsource hcpInner =>
           injection hsource
@@ -2056,7 +1966,6 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | shrBorrowDeadRight hτ hdead hcompat =>
       subst hτ
       cases hcp with
-      | resLoan hs hi => cases hs
       | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | shrBorrow hsource htarget =>
           injection hsource
@@ -2073,7 +1982,6 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hv
       subst hτ
       cases hcp with
-      | resLoan hs hi => cases hs
       | var hsource htarget hconstraint => simp only [reduceCtorEq] at *
       | shrBorrow hsource htarget =>
           injection hsource
@@ -2129,7 +2037,6 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
   | mutBorrowDeadRight hτ hdead hcompat =>
       clear recurse
       cases hcp with
-      | resLoan hs hi => simp_all only [reduceCtorEq]
       | var hsource htarget hconstraint => simp_all
       | lit _ _ => simp_all
       | shrBorrow _ _ => simp_all
@@ -2140,13 +2047,13 @@ theorem Value.sharedCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       clear recurse
       subst_vars
       cases hcp with
-      | lit | var | shrBorrow | tuple | shrLoan | resLoan => simp_all
+      | lit | var | shrBorrow | tuple | shrLoan => simp_all
   | cons hv hτ hshared hlen hcomponents =>
       -- The shared view is a constructor application, which `BC.Copy` cannot consume.
       clear recurse
       subst_vars
       cases hcp with
-      | lit | var | shrBorrow | tuple | shrLoan | resLoan => simp_all
+      | lit | var | shrBorrow | tuple | shrLoan => simp_all
 
 theorem opCopy_sim_held {Δ : TyVarCtx} {Γ : LftCtx} {held : List Value}
     {Ω : Env} {p : BC.Place} {τ τ' : BC.Value}

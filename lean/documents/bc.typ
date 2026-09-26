@@ -846,11 +846,6 @@
       $#jcopyable($Delta$, $tau$)$,
       $#jcopyable($Delta$, $#tshrl($alpha^?$, $tau$)$)$,
     ) $,
-    $ #nrule(
-      name: [Copyable-ReservedLoan],
-      $#jcopyable($Delta$, $tau_(c)$)$,
-      $#jcopyable($Delta$, $#tresl($alpha$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$)$,
-    ) $,
   )
 ],
   caption: [Copyable types],
@@ -888,11 +883,6 @@
       name: [Copy-SharedLoan],
       $#jcopy($Delta$, $tau$, $v'$)$,
       $#jcopy($Delta$, $#tshrl($alpha^?$, $tau$)$, $v'$)$,
-    ) $,
-    $ #nrule(
-      name: [Copy-ReservedLoan],
-      $#jcopy($Delta$, $tau_(c)$, $v'$)$,
-      $#jcopy($Delta$, $#tresl($alpha$, $tau_(p)$, $tau_(c)$, $beta^?$, $tau_(f)$)$, $v'$)$,
     ) $,
   )
 ],
@@ -2161,11 +2151,6 @@
       $#llbcCopy($D$, $v_(0)$, $w$)$,
       $#llbcCopy($D$, $#vsl($ell$, $v_(0)$)$, $w$)$,
     ) $,
-    $ #nrule(
-      name: [Copy-ReservedLoan],
-      $#llbcCopy($D$, $v_(0)$, $w$)$,
-      $#llbcCopy($D$, $#vrl($ell$, $v_(0)$, $tau$)$, $w$)$,
-    ) $,
   )
 ],
   caption: [LLBC copy rules],
@@ -2905,7 +2890,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [PlaceProj-Enter-ReservedLoan],
-      $#jlftlive($Gamma$, $alpha_(0)$) quad k != #kmut quad #jplaceval($Gamma$, $Omega$, $π plus.double [#ploan]$, $v_(c)$, $P$, $k$, $v'$, $π'$)$,
+      $k != #kmut quad #jplaceval($Gamma$, $Omega$, $π plus.double [#ploan]$, $v_(c)$, $P$, $k$, $v'$, $π'$)$,
       $#jplaceval($Gamma$, $Omega$, $π$, $(#avrl($"vis"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$))$, $P$, $k$, $v'$, $π'$)$,
     ) $)
   #v(1.4em)
@@ -3893,18 +3878,6 @@
       $#jacopy($D$, $Delta$, $Gamma$, $v_(b)$, $v'$)$,
       $#jacopy($D$, $Delta$, $Gamma$, $#avarb($alpha^?$, $tau_(p)$, $beta^?$, $tau_(f)$, $v_(b)$)$, $v'$)$,
     ) $,
-  )
-  #v(1.4em)
-  #align(center, $ #nrule(
-      name: [Copy-ReservedLoan],
-      $#jlftlive($Gamma$, $alpha_(0)$) quad #jacopy($D$, $Delta$, $Gamma$, $v_(c)$, $v'$)$,
-      $#jacopy($D$, $Delta$, $Gamma$, $#avrl($"vis"$, $ell$, $alpha_(0)$, $alpha^?$, $tau_(p)$, $v_(c)$, $beta_(0)$, $beta$, $tau_(f)$, $tau s$)$, $v'$)$,
-    ) $)
-  #v(1.4em)
-  #grid(
-    columns: 2,
-    column-gutter: 1.5em,
-    row-gutter: 1.5em,
     $ #nrule(
       name: [Copy-ActivatedReservedLoan-Skip],
       $#jacopy($D$, $Delta$, $Gamma$, $v_(l)$, $v'$)$,

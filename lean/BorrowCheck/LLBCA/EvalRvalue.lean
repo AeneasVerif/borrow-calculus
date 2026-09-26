@@ -215,11 +215,6 @@ inductive Copy : BC.DeclCtx → TyVarCtx → LftCtx → Value → Value → Prop
       {v v' v_b : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Value},
       v = .activatedResBorrow α τ_p β τ_f v_b →
       Copy D Δ Γ v_b v' → Copy D Δ Γ v v'
-  | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
-      {v v' v_c : Value} {vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime}
-      {α : Option Lifetime} {τ_p τ_f : BC.Value} {τs : List BC.Value},
-      v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
-      LftLive Γ α₀ → Copy D Δ Γ v_c v' → Copy D Δ Γ v v'
   | activatedResLoanSkip : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {v v' v_l : Value} {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
       v = .activatedResLoan α τ_p τ_c β τ_f v_l →
@@ -450,7 +445,6 @@ attribute [docRule "FakeMutableLoan-Skip"] Copy.fakeMutLoanSkip
 attribute [docRule "DeadMutableBorrow-Skip"] Copy.deadMutBorrowSkip
 attribute [docRule "DeadSharedBorrow-Skip"] Copy.deadShrBorrowSkip
 attribute [docRule "ActivatedReservedBorrow-Skip"] Copy.activatedResBorrowSkip
-attribute [docRule "ReservedLoan"] Copy.resLoan
 attribute [docRule "ActivatedReservedLoan-Skip"] Copy.activatedResLoanSkip
 attribute [docRule "Bottom-Skip"] Copy.botSkip
 attribute [docRule "Move"] EvalOp.move

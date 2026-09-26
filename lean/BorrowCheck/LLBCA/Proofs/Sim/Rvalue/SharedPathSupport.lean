@@ -195,7 +195,7 @@ theorem PlaceEval.noShrDeref_writeRead
       subst hv
       obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .loan) trivial rfl) hk
       exact ⟨.loan :: Q, by simpa [List.append_assoc] using hq, .fakeMutLoan rfl rfl hr⟩
-  | enterReservedLoan hv hl hn hi ih =>
+  | enterReservedLoan hv hn hi ih =>
       subst hv
       obtain ⟨Q, hq, hr⟩ := ih (hc.child (e := .loan) trivial rfl) hk
       exact ⟨.loan :: Q, by simpa [List.append_assoc] using hq, .resLoan rfl rfl hr⟩

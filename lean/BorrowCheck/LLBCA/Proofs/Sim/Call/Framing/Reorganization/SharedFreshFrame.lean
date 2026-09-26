@@ -43,7 +43,7 @@ theorem noShrDeref_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx}
   | enterSharedLoan hs hcap h ih =>
       subst_vars
       exact ih (hr.append (.shrLoan rfl rfl (.base rfl rfl))) rfl
-  | enterReservedLoan hs hl hcap h ih =>
+  | enterReservedLoan hs hcap h ih =>
       subst_vars
       exact ih (hr.append (.resLoan rfl rfl (.base rfl rfl))) rfl
   | enterActivatedResLoan hs h ih =>

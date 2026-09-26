@@ -125,10 +125,6 @@ theorem callee_copy_subst {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
       subst hv
       simp only [BC.Value.subst]
       exact .shrLoan rfl ih
-  | resLoan hv hs ih =>
-      subst hv
-      simp only [BC.Value.subst, Option.map_some]
-      exact .resLoan rfl ih
 
 theorem copy_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {v v' : BC.Value} (h : BC.Copy Δ v v') :
@@ -147,10 +143,6 @@ theorem copy_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | shrLoan hv hs ih =>
       subst hv
       simpa only [BC.Value.WellFormed] using ih
-  | resLoan hv hs ih =>
-      subst hv
-      intro hw
-      exact ih (BC.Value.WellFormed.resLoan_iff.mp hw).2.2.2.1
 
 end BorrowCheck.LLBCA.Call
 

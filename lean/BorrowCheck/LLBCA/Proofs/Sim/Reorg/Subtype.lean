@@ -1573,11 +1573,11 @@ private theorem PlaceEval.retargetEnv {Δ : TyVarCtx}
       PlaceEval Γ Ω' pre' v P capa out' π' ∧
       SubtypeSteps D Δ Γ out out' := by
   induction hpe generalizing ρ pre' with
-  | enterReservedLoan hv hl hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       subst hv
       obtain ⟨out', π', he, ht⟩ := ih
         (hroot.append (.resLoan rfl rfl (.base rfl rfl))) hcap (pre' ++ [PathElem.loan])
-      exact ⟨out', π', .enterReservedLoan rfl hl hk he, ht⟩
+      exact ⟨out', π', .enterReservedLoan rfl hk he, ht⟩
   | enterActivatedResLoan hv hi ih =>
       subst hv
       obtain ⟨out', π', he, ht⟩ := ih

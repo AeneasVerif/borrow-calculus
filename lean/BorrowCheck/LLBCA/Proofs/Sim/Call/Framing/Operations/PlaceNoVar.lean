@@ -138,7 +138,7 @@ theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases hs
       exact ih (hr.append (.fieldAdt rfl hg rfl (.base rfl rfl)))
         (by simpa using hsrc) himm hderef
-  | enterReservedLoan hs hl hcap h ih =>
+  | enterReservedLoan hs hcap h ih =>
       intro hr hsrc himm hderef
       cases hs
       exact ih (hr.append (.resLoan rfl rfl (.base rfl rfl)))

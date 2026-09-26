@@ -342,12 +342,12 @@ private theorem placeEval_adt_agree_aux
       | fieldTuple hv hi hP hrec => cases hv
       | enterReservedLoan hv | enterActivatedResLoan hv
       | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
-  | enterReservedLoan hv hl hk hrec ih =>
+  | enterReservedLoan hv hk hrec ih =>
       intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
       subst_vars
       cases h₂ with
       | base hP hv => cases hv
-      | enterReservedLoan hv hl hk hrec =>
+      | enterReservedLoan hv hk hrec =>
           cases hv
           exact ih rfl hrec
       | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv

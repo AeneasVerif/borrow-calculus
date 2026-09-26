@@ -47,12 +47,10 @@ def Value.CopyableD (Γ : LftCtx) (Δ : TyVarCtx) : Value → Prop
      lets one sit below a copyable type — always at a dead lifetime, which
      `Value.AllFrozen` then refutes at the end. -/
   | .mutLoan α τ => LftDead Γ α ∧ Value.CopyableD Γ Δ τ
-  /- The current branch survives live reservation weakening; the future branch
-     accounts for activation paths. A dead reservation cannot use the current
-     branch when reversing activation. -/
-  | .resLoan α _ τ_c β τ_f =>
-      (¬ LftDead Γ α ∧ τ_c.CopyableD Γ Δ) ∨
-        (LftDead Γ β ∧ τ_f.CopyableD Γ Δ)
+  /- Reserved loans are not copyable. The relaxed future branch accounts only
+     for activation paths and is excluded by frozen future lifetimes. -/
+  | .resLoan _ _ _ β τ_f =>
+      LftDead Γ β ∧ τ_f.CopyableD Γ Δ
   | .resBorrow .. => False
   | .mutBorrow .. => False
   | .box _ => False
@@ -124,10 +122,6 @@ theorem Value.CopyableD_of_copyable {Γ : LftCtx} {Δ : TyVarCtx}
       subst he
       simp only [Value.AllFrozen] at hfrozen
       exact ih hfrozen.2
-  | resLoan he _ ih =>
-      subst he
-      simp only [Value.AllFrozen] at hfrozen
-      exact Or.inl ⟨hnd _ hfrozen.1, ih hfrozen.2.2.2.1⟩
 
 private theorem Value.copyable_of_CopyableD {Γ : LftCtx} {Δ : TyVarCtx}
     (hnd : ∀ α : Option Lifetime, LftFrozenOpt Γ α → ¬ LftDead Γ α) :
@@ -158,11 +152,7 @@ private theorem Value.copyable_of_CopyableD {Γ : LftCtx} {Δ : TyVarCtx}
   | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
       intro hfrozen h
       simp only [Value.AllFrozen] at hfrozen
-      rcases h with ⟨hna, hc⟩ | ⟨hdb, hf⟩
-      · cases α with
-        | none => exact absurd LftDead.empty hna
-        | some α => exact .resLoan rfl (ihc hfrozen.2.2.2.1 hc)
-      · exact absurd hdb (hnd _ hfrozen.2.1)
+      exact absurd h.1 (hnd _ hfrozen.2.1)
   | resBorrow _ _ _ _ _ _ => intro _ h; exact h.elim
   | mutBorrow _ _ _ _ _ => intro _ h; exact h.elim
   | box _ _ => intro _ h; exact h.elim
@@ -207,9 +197,7 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ _ _ _ _ ihc ihf hkill hc
       subst he₀; subst he₁
-      rcases hc with ⟨hna, hc⟩ | ⟨hdb, hf⟩
-      · exact Or.inl ⟨fun hd => hna (.leDead hd hα), ihc hkill hc⟩
-      · exact Or.inr ⟨.leDead hdb hβ, ihf hkill hf⟩
+      exact ⟨.leDead hc.1 hβ, ihf hkill hc.2⟩
   case resBorrow | resBorrowActivate | resBorrowDeadRight =>
       intros
       subst_vars
@@ -217,13 +205,11 @@ theorem Subtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx} {Α : 
   case resLoanActivate =>
       intros; rename_i he₀ he₁ _ _ _ _ _ hc
       subst he₀; subst he₁
-      exact Or.inr hc
+      exact hc
   case resLoanDeadRight =>
       intros; rename_i he₀ he₁ hd _ _ _ hc
       subst he₀; subst he₁
-      rcases hc with ⟨hna, hc⟩ | hf
-      · exact absurd hd hna
-      · exact hf
+      exact hc
   case fResLoan => intros; trivial
   case fResBorrow => intros; trivial
   case refl =>
@@ -341,9 +327,7 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
   case resLoan =>
       intros; rename_i he₀ he₁ hα hβ _ _ _ ihc ihf hkill hc
       subst he₀; subst he₁
-      rcases hc with ⟨hna, hc⟩ | ⟨hdb, hf⟩
-      · exact Or.inl ⟨fun hd => hna (.leDead hd hα), ihc hkill hc⟩
-      · exact Or.inr ⟨.leDead hdb hβ, ihf hkill hf⟩
+      exact ⟨.leDead hc.1 hβ, ihf hkill hc.2⟩
   case resBorrow | resBorrowActivate | resBorrowDeadRight =>
       intros
       subst_vars
@@ -351,13 +335,11 @@ theorem SharedSubtype.copyableD {D : DeclCtx} {Δ Δ' : TyVarCtx} {Γ : LftCtx}
   case resLoanActivate =>
       intros; rename_i he₀ he₁ _ _ _ _ hc
       subst he₀; subst he₁
-      exact Or.inr hc
+      exact hc
   case resLoanDeadRight =>
       intros; rename_i he₀ he₁ hd _ _ _ hc
       subst he₀; subst he₁
-      rcases hc with ⟨hna, hc⟩ | hf
-      · exact absurd hd hna
-      · exact hf
+      exact hc
   case refl =>
       intros
       rename_i he₀ _ hc

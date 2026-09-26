@@ -2702,7 +2702,6 @@ theorem EnvWrite.read_disjoint {nt r : Value} {env env' : Env} {p p' : Path} (hw
 theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
     {v v' : Value} {P : Projs} {k : Capa}
     (hΓΓ' : BC.Ctx.Le Γ Γ')
-    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
     (h : PlaceEval Γ Ω π v P k v' π') :
     PlaceEval Γ' Ω π v P k v' π' := by
   induction h with
@@ -2730,8 +2729,8 @@ theorem PlaceEval.mono {Γ Γ' : BC.LftCtx} {Ω : Env} {π π' : Path}
       exact .enterVirtualMutLoan hv hallow ih
   | enterFakeMutLoan hv _ ih =>
       exact .enterFakeMutLoan hv ih
-  | enterReservedLoan hv hreal hk _ ih =>
-      exact .enterReservedLoan hv (hlive _ hreal) hk ih
+  | enterReservedLoan hv hk _ ih =>
+      exact .enterReservedLoan hv hk ih
   | enterActivatedResLoan hv _ ih => exact .enterActivatedResLoan hv ih
   | enterActivatedResBorrow hv _ ih => exact .enterActivatedResBorrow hv ih
   | cyclicResBorrow hv hP hallow hr _ ih =>
@@ -2788,8 +2787,8 @@ private theorem PlaceEval.deref_mono_aux
       exact .enterVirtualMutLoan hv (Or.inr ⟨α, rfl⟩) (ih hle hk)
   | enterFakeMutLoan hv _ ih =>
       exact .enterFakeMutLoan hv (ih hle hk)
-  | enterReservedLoan hv hlive hne _ ih =>
-      exact .enterReservedLoan hv hlive (by intro h; cases h) (ih hle hk)
+  | enterReservedLoan hv hne _ ih =>
+      exact .enterReservedLoan hv (by intro h; cases h) (ih hle hk)
   | enterActivatedResLoan hv _ ih =>
       exact .enterActivatedResLoan hv (ih hle hk)
   | enterActivatedResBorrow hv _ ih =>
@@ -2844,8 +2843,8 @@ private theorem PlaceEval.deref_to_immut_aux
       exact .enterVirtualMutLoan hv (Or.inl rfl) (ih hk)
   | enterFakeMutLoan hv _ ih =>
       exact .enterFakeMutLoan hv (ih hk)
-  | enterReservedLoan hv hlive hne _ ih =>
-      exact .enterReservedLoan hv hlive (by decide) (ih hk)
+  | enterReservedLoan hv hne _ ih =>
+      exact .enterReservedLoan hv (by decide) (ih hk)
   | enterActivatedResLoan hv _ ih => exact .enterActivatedResLoan hv (ih hk)
   | enterActivatedResBorrow hv _ ih => exact .enterActivatedResBorrow hv (ih hk)
   | cyclicResBorrow hv hP hallow hr _ ih =>

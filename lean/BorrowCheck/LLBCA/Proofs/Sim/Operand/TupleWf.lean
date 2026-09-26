@@ -232,9 +232,9 @@ private theorem PlaceEval.stack_to_tuple {Γ : LftCtx} {vs : List Value}
   | enterFakeMutLoan hv _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
       exact ⟨σt', hcorr', .enterFakeMutLoan hv hpe⟩
-  | enterReservedLoan hv hl hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
-      exact ⟨σt', hcorr', .enterReservedLoan hv hl hk hpe⟩
+      exact ⟨σt', hcorr', .enterReservedLoan hv hk hpe⟩
   | enterActivatedResLoan hv hi ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
       exact ⟨σt', hcorr', .enterActivatedResLoan hv hpe⟩

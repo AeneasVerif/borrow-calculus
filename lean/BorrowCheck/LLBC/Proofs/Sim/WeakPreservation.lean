@@ -337,11 +337,6 @@ theorem Copy.sharedBorrow_origin_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : B
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.2.1 hr
       exact ⟨.loan :: R, β₀, σ₀, β, σ, .activatedResLoan rfl rfl hb, ht⟩
-  | resLoan hv hl hc ih =>
-      intro Q ℓ P α₀ τ₀ α τ hr
-      subst hv
-      obtain ⟨R, β₀, σ₀, β, σ, hb, ht⟩ := ih hw.1 hr
-      exact ⟨.loan :: R, β₀, σ₀, β, σ, .resLoan rfl rfl hb, ht⟩
   | deadMutBorrowSkip hv hc ih =>
       intro Q ℓ P α₀ τ₀ α τ hr
       subst hv

@@ -692,12 +692,6 @@ Freshness is checked against $Lambda$ and the source value.
       $#jvcopy($v$, $v'$)$,
       $#jvcopy($#vsl($ell$, $v$)$, $v'$)$,
     ) $,
-    grid.cell(colspan: 2,
-    $ #nrule(
-      name: [Copy-ReservedLoan],
-      $#jvcopy($v$, $v'$)$,
-      $#jvcopy($#vrl($ell$, $v$, $tau$)$, $v'$)$,
-    ) $),
   ),
   caption: [LLBC copy rules],
 )

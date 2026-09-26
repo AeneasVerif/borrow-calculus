@@ -3192,7 +3192,7 @@ private theorem PlaceEval.endLifetimes
         π v' P k out' π' ∧
       out.EndLifetimes D (Γ.killSet Alpha) out' := by
   induction hpe generalizing v' with
-  | enterReservedLoan hv hl hcap hi ih =>
+  | enterReservedLoan hv hcap hi ih =>
       subst hv
       cases hendv with
       | resLoan hs ht hp hc hf hn hseq =>
@@ -3200,7 +3200,7 @@ private theorem PlaceEval.endLifetimes
           subst v'
           simp only [Value.noLifetimeFor] at hnone
           obtain ⟨out', he, hend⟩ := ih hc hnone.2.2.2.2 hk
-          exact ⟨out', .enterReservedLoan rfl hl hcap he, hend⟩
+          exact ⟨out', .enterReservedLoan rfl hcap he, hend⟩
       | var hs | lit hs | tuple hs | mutLoan hs | mutBorrow hs | deadMutBorrowNone hs
       | deadMutBorrowSome hs | cyclicMutLoan hs | cyclicMutBorrow hs | virtualMutLoan hs
       | fakeMutLoan hs | shrLoan hs | shrBorrow hs | deadShrBorrowNone hs | deadShrBorrowSome hs

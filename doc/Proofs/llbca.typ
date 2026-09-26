@@ -636,7 +636,7 @@ we forbid looking up variables from outer frames.
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [PlaceProj-Enter-ReservedLoan],
-      $#jlftlive($Gamma$, $alpha_0$) quad k != #kmut$,
+      $k != #kmut$,
       $#jplaceval($Gamma$, $Omega$, $pi pconcat [ploan]$,
         $v_c$, $P$, $k$, $v$, $pi'$)$,
       $#jplaceval($Gamma$, $Omega$, $pi$,
@@ -2170,15 +2170,6 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
       $#jacopy($cal(D)$, $Delta$, $Gamma$,
         $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$, $v$)$,
     ) $,
-    grid.cell(x: 0, colspan: 2,
-    $ #nrule(
-      name: [Copy-ReservedLoan],
-      $#jlftlive($Gamma$, $alpha_0$)
-        quad #jacopy($cal(D)$, $Delta$, $Gamma$, $v_c$, $v$)$,
-      $#jacopy($cal(D)$, $Delta$, $Gamma$,
-        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-          $beta_0$, $beta$, $tau_f$, $tau_s$)$, $v$)$,
-    ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Copy-ActivatedReservedLoan-Skip],

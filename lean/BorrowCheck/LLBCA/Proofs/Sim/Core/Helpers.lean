@@ -640,11 +640,11 @@ private theorem placeEval_unboxShift {Γ : LftCtx} {v : Value} {Ω : Env}
       obtain ⟨ρ', hρ', hpe⟩ :=
         ih (ρ ++ [PathElem.loan]) (by rw [boxShift_append, hρ])
       exact ⟨ρ', hρ', PlaceEval.enterFakeMutLoan hv hpe⟩
-  | enterReservedLoan hv hl hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       intro ρ hρ
       obtain ⟨ρ', hρ', hpe⟩ :=
         ih (ρ ++ [PathElem.loan]) (by rw [boxShift_append, hρ])
-      exact ⟨ρ', hρ', .enterReservedLoan hv hl hk hpe⟩
+      exact ⟨ρ', hρ', .enterReservedLoan hv hk hpe⟩
   | enterActivatedResLoan hv hi ih =>
       intro ρ hρ
       obtain ⟨ρ', hρ', hpe⟩ :=

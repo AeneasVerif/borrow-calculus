@@ -120,7 +120,7 @@ private theorem PlaceEval.snapshot_constructor_aux
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   induction hp with
   | @enterReservedLoan pre endPath source child out vis ℓ α₀ β₀ β α p f ts P k
-      hv hlive hcap hp ih =>
+      hv hcap hp ih =>
       intro T Td c cons αs αs' τs τs' vs ho hn hr hh hT hs
       subst source
       have hβ := (hΩ.allLive_of_envRead hr).2.2.2.1

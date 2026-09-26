@@ -171,10 +171,10 @@ private theorem unbox_placeEval {Γ : BC.LftCtx} {v : Value} {Ω : Env}
       intro ρ hρ
       obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.loan]) (by rw [boxedHeadPath_append, hρ])
       exact ⟨ρ', he, .enterActivatedResLoan hv hp'⟩
-  | enterReservedLoan hv hl hk hp ih =>
+  | enterReservedLoan hv hk hp ih =>
       intro ρ hρ
       obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.loan]) (by rw [boxedHeadPath_append, hρ])
-      exact ⟨ρ', he, .enterReservedLoan hv hl hk hp'⟩
+      exact ⟨ρ', he, .enterReservedLoan hv hk hp'⟩
   | enterDeadMutBorrow hv hk hp ih =>
       intro ρ hρ
       obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.bot]) (by rw [boxedHeadPath_append, hρ])

@@ -262,9 +262,9 @@ theorem PlaceEval.mutBorrowReloc_out
           (.mutBorrow ℓ α (some β) τ_p v_c) Ω')
         ρ v P capa v' ρ' := by
   induction hpe generalizing ρ with
-  | enterReservedLoan hv hl hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       obtain ⟨ρ', hrel', hi'⟩ := ih (hrel.append .loan)
-      exact ⟨ρ', hrel', .enterReservedLoan hv hl hk hi'⟩
+      exact ⟨ρ', hrel', .enterReservedLoan hv hk hi'⟩
   | enterActivatedResLoan hv hi ih =>
       obtain ⟨ρ', hrel', hi'⟩ := ih (hrel.append .loan)
       exact ⟨ρ', hrel', .enterActivatedResLoan hv hi'⟩

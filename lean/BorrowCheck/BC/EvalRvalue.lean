@@ -149,11 +149,6 @@ inductive Copyable : TyVarCtx → Value → Prop where
   | shrLoan : ∀ {Δ : TyVarCtx} {v : Value}
       {α : Option Lifetime} {τ : Value},
       v = .shrLoan α τ → Copyable Δ τ → Copyable Δ v
-  | resLoan : ∀ {Δ : TyVarCtx} {v τ_p τ_c τ_f : Value}
-      {α : Lifetime} {β : Option Lifetime},
-      v = .resLoan (some α) τ_p τ_c β τ_f →
-      Copyable Δ τ_c →
-      Copyable Δ v
 
 @[rules "Copy rules", "Copy", typst "jcopy" [true, true, true]]
 inductive Copy : TyVarCtx → Value → Value → Prop where
@@ -178,11 +173,6 @@ inductive Copy : TyVarCtx → Value → Value → Prop where
   | shrLoan : ∀ {Δ : TyVarCtx} {v v' : Value}
       {α : Option Lifetime} {τ : Value},
       v = .shrLoan α τ → Copy Δ τ v' → Copy Δ v v'
-  | resLoan : ∀ {Δ : TyVarCtx} {v v' τ_p τ_c τ_f : Value}
-      {α : Lifetime} {β : Option Lifetime},
-      v = .resLoan (some α) τ_p τ_c β τ_f →
-      Copy Δ τ_c v' →
-      Copy Δ v v'
 
 @[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true, true]]
 inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value → Env → Prop where
@@ -370,13 +360,11 @@ attribute [docRule "Var"] Copyable.var
 attribute [docRule "SharedBorrow"] Copyable.shrBorrow
 attribute [docRule "Tuple"] Copyable.tuple
 attribute [docRule "Loan"] Copyable.shrLoan
-attribute [docRule "ReservedLoan"] Copyable.resLoan
 attribute [docRule "Literal"] Copy.lit
 attribute [docRule "Var"] Copy.var
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
 attribute [docRule "Tuple"] Copy.tuple
 attribute [docRule "SharedLoan"] Copy.shrLoan
-attribute [docRule "ReservedLoan"] Copy.resLoan
 attribute [docRule "Move"] EvalOp.move
 attribute [docRule "Copy"] EvalOp.copy
 attribute [docRule "Literal"] EvalOp.lit

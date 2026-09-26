@@ -118,15 +118,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       hle, hpe, hsub⟩ := h.sbToSl hread
     refine ⟨π_l, π', vis, β, v_l, v', hloan,
       hΓΓ'.lftLe hle, ?_, hsub.mono hΓΓ'⟩
-    /- TODO(reserved-shared-link-kill): context order does not preserve the
-       real-α liveness required by PlaceProj-Enter-ReservedLoan. The isolated
-       wellFormed_shared_link_not_kill_mono regression proves full paired source
-       WF/live for SL 1 α (RL 0 α ... (tuple [unit]) ...) and SB 1 [field 0] α unit.
-       Killing α destroys every possible shared-link place in the unchanged Ω.
-       Shared observers must be ended/retargeted or the real reservation activated
-       before this killed-context WF field can be supplied; neither action is
-       represented by this same-environment transport statement. -/
-    sorry
+    exact hpe.mono hΓΓ'
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}

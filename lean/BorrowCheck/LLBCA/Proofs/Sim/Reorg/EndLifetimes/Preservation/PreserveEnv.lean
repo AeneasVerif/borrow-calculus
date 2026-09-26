@@ -34,11 +34,11 @@ private theorem PlaceEval.retargetEndEnv {Δ : TyVarCtx}
           SharedSubtypeVT D Δ (Γ.killSet Alpha) out τ →
           SharedSubtypeVT D Δ (Γ.killSet Alpha) out' τ) := by
   induction hpe generalizing ρ pre' with
-  | enterReservedLoan hv hl hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       subst hv
       obtain ⟨out', π', he, ht⟩ := ih
         (hroot.append (.resLoan rfl rfl (.base rfl rfl))) hcap (pre' ++ [PathElem.loan])
-      exact ⟨out', π', .enterReservedLoan rfl hl hk he, ht⟩
+      exact ⟨out', π', .enterReservedLoan rfl hk he, ht⟩
   | enterActivatedResLoan hv hi ih =>
       subst hv
       obtain ⟨out', π', he, ht⟩ := ih

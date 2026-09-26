@@ -113,7 +113,7 @@ private theorem placeEval_shared_subtype_aux {Δ : TyVarCtx} :
           cases hcap with
           | immut hk hk' => subst hk'; simp
           | deref δ hk hk' => subst hk'; simp
-        exact ⟨va, π', .enterReservedLoan rfl hal.1 hne he, ht, hl⟩
+        exact ⟨va, π', .enterReservedLoan rfl hne he, ht, hl⟩
   | resBorrow hv ha hb hm hf hs =>
       subst hv
       have hnotDead : ¬ BC.LftDead _ _ :=

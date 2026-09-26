@@ -88,12 +88,12 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
         subst out
         exact ⟨s.wrap target, π, .base hP rfl,
           fun _ => ⟨⟨Α, ht⟩, hshared.sharedView (BC.Ctx.Le.refl Γ)⟩⟩
-    | enterReservedLoan hv ha hcap hi =>
+    | enterReservedLoan hv hcap hi =>
         cases s with
         | loan =>
             cases hv
             obtain ⟨out', π', hp', hr⟩ := h.placeEval hi hk
-            exact ⟨out', π', .enterReservedLoan rfl ha hcap hp', hr⟩
+            exact ⟨out', π', .enterReservedLoan rfl hcap hp', hr⟩
         | cyclicLoan | activatedLoan | activatedBorrow => cases hv
     | enterActivatedResLoan hv hi =>
         cases s with

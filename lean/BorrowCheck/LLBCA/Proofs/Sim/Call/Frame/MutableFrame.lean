@@ -44,7 +44,7 @@ theorem mutable_placeEval_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | enterSharedLoan hs hcap h ih =>
       subst_vars
       exact (hcap rfl).elim
-  | enterReservedLoan hs hl hcap h ih =>
+  | enterReservedLoan hs hcap h ih =>
       subst_vars
       exact (hcap rfl).elim
   | enterActivatedResLoan hs h ih =>

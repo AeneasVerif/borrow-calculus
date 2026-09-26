@@ -153,11 +153,11 @@ theorem Env.InitialViews.placeEval
     ∃ out', PlaceEval Γ Ω' π w P k out' π' ∧
       LLBCA.InitialViews D Δ Γ out out' := by
   induction h generalizing w with
-  | enterReservedLoan hv hl hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       subst_vars
       obtain ⟨c, rfl, hc⟩ := hrel.invert
       obtain ⟨out', he, ho⟩ := ih hc
-      exact ⟨out', .enterReservedLoan rfl hl hk he, ho⟩
+      exact ⟨out', .enterReservedLoan rfl hk he, ho⟩
   | enterActivatedResLoan hv hi ih =>
       subst_vars
       obtain ⟨c, rfl, hc⟩ := hrel.invert

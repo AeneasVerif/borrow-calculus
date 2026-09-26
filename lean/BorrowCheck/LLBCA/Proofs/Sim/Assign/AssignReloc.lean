@@ -109,9 +109,9 @@ private theorem PlaceEval.swap_heads {Γ : LftCtx}
         (Env.consAnon b (Env.consAnon a Ω))
         target v P capa out targetOut := by
   induction hpe generalizing target with
-  | enterReservedLoan hv hl hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       obtain ⟨out, hc, hp⟩ := ih (hcorr.append .loan)
-      exact ⟨out, hc, .enterReservedLoan hv hl hk hp⟩
+      exact ⟨out, hc, .enterReservedLoan hv hk hp⟩
   | enterActivatedResLoan hv hi ih =>
       obtain ⟨out, hc, hp⟩ := ih (hcorr.append .loan)
       exact ⟨out, hc, .enterActivatedResLoan hv hp⟩
@@ -341,7 +341,7 @@ private theorem PlaceEval.consAnon_to_pushAnon
     PlaceEval Γ (Ω.pushAnon head)
       π v P capa out π' := by
   induction hpe with
-  | enterReservedLoan hv hl hk hi ih => exact .enterReservedLoan hv hl hk ih
+  | enterReservedLoan hv hk hi ih => exact .enterReservedLoan hv hk ih
   | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv ih
   | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv ih
   | cyclicResBorrow hv hP hk hl hi ih =>
@@ -988,9 +988,9 @@ theorem PlaceEval.reloc_in {Γ : LftCtx} {Ω : Env}
     ∃ σ', Relocated i Pi σ' ρ' ∧
       PlaceEval Γ Ω σ u P k u' σ' := by
   induction h generalizing σ with
-  | enterReservedLoan hv hl hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       obtain ⟨σ', hr, hp⟩ := ih (hrel.append .loan)
-      exact ⟨σ', hr, .enterReservedLoan hv hl hk hp⟩
+      exact ⟨σ', hr, .enterReservedLoan hv hk hp⟩
   | enterActivatedResLoan hv hi ih =>
       obtain ⟨σ', hr, hp⟩ := ih (hrel.append .loan)
       exact ⟨σ', hr, .enterActivatedResLoan hv hp⟩

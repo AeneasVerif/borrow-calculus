@@ -237,7 +237,7 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (.activatedResLoan rfl rfl (.base rfl rfl)) (.base rfl rfl)
         (by simp [Value.pathToLLBC])
       simpa only [LLBC.Path.append_nil] using ih hr₀ hl₀ hπ₀ hrel
-  | enterReservedLoan hv hlive hk hp ih =>
+  | enterReservedLoan hv hk hp ih =>
       intro π_l w hr hl hπ hrel
       subst hv
       obtain ⟨τ, w₀, rfl, hrel, hc⟩ := ToLLBC.cases_iff.mp hrel
@@ -369,9 +369,9 @@ theorem PlaceEval.map_relation {Γ : BC.LftCtx} {Ω Ω' : Env}
   | enterActivatedResLoan hv hp ih =>
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .loan)
       exact ⟨ρ', hR', .enterActivatedResLoan hv hp'⟩
-  | enterReservedLoan hv hl hk hp ih =>
+  | enterReservedLoan hv hk hp ih =>
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hR .loan)
-      exact ⟨ρ', hR', .enterReservedLoan hv hl hk hp'⟩
+      exact ⟨ρ', hR', .enterReservedLoan hv hk hp'⟩
   | cyclicResBorrow hv hP hk hr hp ih =>
       obtain ⟨ρ_l, hRl, hl⟩ := hcrl hr
       obtain ⟨ρ', hR', hp'⟩ := ih (happend hRl .loan)
@@ -392,7 +392,6 @@ theorem PlaceEval.map_relation {Γ : BC.LftCtx} {Ω Ω' : Env}
 
 theorem PlaceEval.immut_context {Γ Γ' : BC.LftCtx} {Ω : Env}
     {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
-    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α)
     (hp : PlaceEval Γ Ω π v P k v' π') (hk : k = .immut) :
     PlaceEval Γ' Ω π v P k v' π' := by
   induction hp with
@@ -410,8 +409,8 @@ theorem PlaceEval.immut_context {Γ Γ' : BC.LftCtx} {Ω : Env}
   | enterFakeMutLoan hv hp ih => exact .enterFakeMutLoan hv (ih hk)
   | enterActivatedResBorrow hv hp ih => exact .enterActivatedResBorrow hv (ih hk)
   | enterActivatedResLoan hv hp ih => exact .enterActivatedResLoan hv (ih hk)
-  | enterReservedLoan hv hl hcap hp ih =>
-      exact .enterReservedLoan hv (hlive _ hl) hcap (ih hk)
+  | enterReservedLoan hv hcap hp ih =>
+      exact .enterReservedLoan hv hcap (ih hk)
   | cyclicResBorrow hv hP hcap hr hp ih =>
       exact .cyclicResBorrow hv hP (Or.inr (Or.inl hk)) hr (ih hk)
   | cyclicMutLoan hv hr hp ih => exact .cyclicMutLoan hv hr (ih hk)

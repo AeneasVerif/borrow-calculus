@@ -401,9 +401,9 @@ theorem PlaceEval.mapEnvExists {Γ : BC.LftCtx} {Ω Ω' : Env}
   | enterFakeMutLoan hv hi ih =>
       obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.loan])
       exact ⟨ρ, .enterFakeMutLoan hv hr⟩
-  | enterReservedLoan hv hl hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.loan])
-      exact ⟨ρ, .enterReservedLoan hv hl hk hr⟩
+      exact ⟨ρ, .enterReservedLoan hv hk hr⟩
   | enterActivatedResLoan hv hi ih =>
       obtain ⟨ρ, hr⟩ := ih (pre ++ [PathElem.loan])
       exact ⟨ρ, .enterActivatedResLoan hv hr⟩

@@ -645,11 +645,11 @@ private theorem PlaceEval.retargetSharedEnv_live {Δ : TyVarCtx}
           SharedSubtypeVT D Δ Γ out' τ) := by
   generalize hcapa : Capa.deref δ = capa at hpe
   induction hpe generalizing ρ pre' with
-  | enterReservedLoan hv ha hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       subst hv
       obtain ⟨out', π', he, hp⟩ := ih
         (hroot.append (.resLoan rfl rfl (.base rfl rfl))) (pre' ++ [PathElem.loan]) hcapa
-      exact ⟨out', π', .enterReservedLoan rfl ha hk he, hp⟩
+      exact ⟨out', π', .enterReservedLoan rfl hk he, hp⟩
   | enterActivatedResLoan hv hi ih =>
       subst hv
       obtain ⟨out', π', he, hp⟩ := ih

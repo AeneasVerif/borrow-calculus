@@ -226,7 +226,7 @@ theorem Moveable.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 theorem Copy.zeroLoans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : Copy D Δ Γ v w) : w.zeroLoans = [] := by
   induction h with
-  | resLoan hv hl hi ih | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih => exact ih
+  | activatedResLoanSkip hv hi ih | activatedResBorrowSkip hv hi ih => exact ih
   | lit hv hw
   | shrBorrow hv hw hs hl => subst hw; rfl
   | var hv hw hcopy hinner ih => subst hw; exact ih

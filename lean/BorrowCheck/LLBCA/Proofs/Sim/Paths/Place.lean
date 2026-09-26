@@ -320,7 +320,7 @@ private theorem placeEval_writeRead {Γ : LftCtx} {Ω : Env} {π π' : Path}
       rcases hsrc with ⟨rfl, rfl⟩ | henv
       · exact ⟨_, _, Pi, Or.inr (hread.append (.cyclicResLoan rfl rfl (.base rfl rfl))), hπ, hwr⟩
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hwr⟩
-  | enterReservedLoan hv hl hcap hi ih =>
+  | enterReservedLoan hv hcap hi ih =>
       intro hk
       obtain ⟨π₀, w₀, Pi, hsrc, hπ, hread⟩ := ih hk
       rcases hsrc with ⟨rfl, rfl⟩ | henv
@@ -452,7 +452,7 @@ theorem placeEval_writeRead_or_cycle {Γ : LftCtx} {Ω : Env} {π π' : Path}
       intro hk
       subst hv
       exact hclosed.root_not_target.elim
-  | enterReservedLoan hv hl hcap hi ih =>
+  | enterReservedLoan hv hcap hi ih =>
       intro hk
       have hc : _ := hv ▸ hclosed
       rcases ih (hc.child (e := .loan) trivial rfl) hk with ⟨Pi, hπ, hread⟩ | hcyc
@@ -577,7 +577,7 @@ private theorem placeEval_mut_read {Γ : LftCtx} {Ω : Env} {π π' : Path}
       rcases hsrc with ⟨rfl, rfl⟩ | henv
       · exact ⟨_, _, Pi, Or.inr (hread.append (.cyclicResLoan rfl rfl (.base rfl rfl))), hπ, hrd⟩
       · exact ⟨_, _, Pi, Or.inr henv, hπ, hrd⟩
-  | enterReservedLoan hv hl hcap hi ih =>
+  | enterReservedLoan hv hcap hi ih =>
       intro hk
       exact (hcap hk).elim
   | enterActivatedResLoan hv hi ih =>

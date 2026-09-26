@@ -356,9 +356,9 @@ theorem PlaceEval.rebase
     (ρ : Path) :
     ∃ ρ', PlaceEval Γ Ω ρ v P k v' ρ' := by
   induction h generalizing ρ with
-  | enterReservedLoan hv hl hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       obtain ⟨ρ', hi'⟩ := ih (ρ ++ [PathElem.loan])
-      exact ⟨ρ', .enterReservedLoan hv hl hk hi'⟩
+      exact ⟨ρ', .enterReservedLoan hv hk hi'⟩
   | enterActivatedResLoan hv hi ih =>
       obtain ⟨ρ', hi'⟩ := ih (ρ ++ [PathElem.loan])
       exact ⟨ρ', .enterActivatedResLoan hv hi'⟩
@@ -430,7 +430,7 @@ theorem PlaceEval.outputEnvRead
     (hread : EnvRead Ω ρ v) :
     ∃ ρ', EnvRead Ω ρ' v' := by
   induction h generalizing ρ with
-  | enterReservedLoan hv hl hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       subst hv
       exact ih (hread.append (.resLoan rfl rfl (.base rfl rfl)))
   | enterActivatedResLoan hv hi ih =>
@@ -2264,10 +2264,10 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
         subst hP; subst ho
         exact ⟨_, pre', .base rfl rfl,
           .step (.resLoan (Α := Α) rfl rfl ha hb hp hc hpre hseq hd hf hty)⟩
-    | enterReservedLoan hv hl hk hi =>
+    | enterReservedLoan hv hk hi =>
         cases hv
         obtain ⟨out', π', hi', ht⟩ := ih.eval hi hcap (pre' ++ [PathElem.loan])
-        exact ⟨out', π', .enterReservedLoan rfl hl hk hi', ht⟩
+        exact ⟨out', π', .enterReservedLoan rfl hk hi', ht⟩
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv

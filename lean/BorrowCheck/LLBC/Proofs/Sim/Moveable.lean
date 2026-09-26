@@ -1925,7 +1925,7 @@ theorem Mutable.placeEval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       subst hv
       rw [Mutable.eq_def] at hm
       exact ih hk hm.2
-  | enterReservedLoan hv hl hcap hp ih =>
+  | enterReservedLoan hv hcap hp ih =>
       intro hk hm
       exact (hcap hk).elim
   | cyclicResBorrow hv hP hcap hr hp ih =>
@@ -1981,7 +1981,7 @@ theorem copied_of_copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | deadMutBorrowSkip hv h ih => exact ih
   | deadShrBorrowSkip hv h ih => exact ih
   | botSkip hv h ih => exact ih
-  | activatedResBorrowSkip hv h ih | activatedResLoanSkip hv h ih | resLoan hv hl h ih => exact ih
+  | activatedResBorrowSkip hv h ih | activatedResLoanSkip hv h ih => exact ih
 
 theorem Copied.read {v u : Value} {P : PathElems} (h : Copied v) (hr : Read v P u) : Copied u := by
   induction hr with
@@ -2203,11 +2203,6 @@ theorem copied_borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb⟩ := ih hr
       exact ⟨.loan :: R, β₀, σ₀, β, σ, .activatedResLoan rfl rfl hb⟩
-  | resLoan hv hl hc ih =>
-      intro Q ℓ P α₀ τ₀ α τ hr
-      subst hv
-      obtain ⟨R, β₀, σ₀, β, σ, hb⟩ := ih hr
-      exact ⟨.loan :: R, β₀, σ₀, β, σ, .resLoan rfl rfl hb⟩
   | deadMutBorrowSkip hv hc ih =>
       intro Q ℓ P α₀ τ₀ α τ hr
       subst hv

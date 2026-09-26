@@ -365,7 +365,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       refine hpeel.placeEval (by decide) ?_
       simpa [List.append_assoc] using
         PlaceEval.enterReservedLoan
-          (Ω := Ω) (π := (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path)) rfl halW.1
+          (Ω := Ω) (π := (⟨pre.pos, pre.projs ++ Pi_h⟩ : Path)) rfl
           (by decide) hpe
   | enterSharedLoan hv hk hP hPi hinner ih =>
       /- §2.4: the hidden-shared-loan alternative of `toBC_shrLoan_inv` is **not**

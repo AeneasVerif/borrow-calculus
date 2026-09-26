@@ -22,8 +22,6 @@ inductive Copy (D : BC.DeclCtx) : Value → Value → Prop where
       Copy D v w
   | shrLoan : ∀ {v w v₀ : Value} {ℓ : LoanId},
       v = .shrLoan ℓ v₀ → Copy D v₀ w → Copy D v w
-  | resLoan : ∀ {v w v₀ : Value} {ℓ : LoanId} {τ : BC.Value},
-      v = .resLoan ℓ v₀ τ → Copy D v₀ w → Copy D v w
 
 @[rules "LLBC moveability rules", "Moveable",
   typst "llbcMoveable" [true, true] false]
@@ -190,7 +188,6 @@ attribute [docRule "Literal"] Copy.lit
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
 attribute [docRule "Tuple"] Copy.tuple
 attribute [docRule "SharedLoan"] Copy.shrLoan
-attribute [docRule "ReservedLoan"] Copy.resLoan
 attribute [docRule "Literal"] Moveable.lit
 attribute [docRule "Tuple"] Moveable.tuple
 attribute [docRule "Adt"] Moveable.adt

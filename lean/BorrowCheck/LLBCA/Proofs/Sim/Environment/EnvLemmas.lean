@@ -82,8 +82,8 @@ theorem PlaceEval.mapEnv {Γ : BC.LftCtx} {Ω Ω' : Env} (f : Path → Path)
   | cyclicMutLoan hv hr hi ih =>
       apply PlaceEval.cyclicMutLoan hv (hcyclic hr)
       simpa only [happend] using ih
-  | enterReservedLoan hv hl hk hi ih =>
-      apply PlaceEval.enterReservedLoan hv hl hk
+  | enterReservedLoan hv hk hi ih =>
+      apply PlaceEval.enterReservedLoan hv hk
       simpa only [happend] using ih
   | enterActivatedResLoan hv hi ih =>
       apply PlaceEval.enterActivatedResLoan hv

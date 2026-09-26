@@ -3950,11 +3950,10 @@ private theorem PlaceEval.substLifetimes
       (Ω.substLifetimes σ) π (v.substLifetimes σ) P
       (k.substLifetimes σ) (v'.substLifetimes σ) π' := by
   induction h with
-  | enterReservedLoan hv hl hk hi ih =>
+  | enterReservedLoan hv hk hi ih =>
       subst_vars
       simp only [Value.substLifetimes]
-      exact .enterReservedLoan rfl (BC.LftLive.substLifetimesTight hcompat hl)
-        (Capa.substLifetimes_ne_mut σ hk) ih
+      exact .enterReservedLoan rfl (Capa.substLifetimes_ne_mut σ hk) ih
   | enterActivatedResLoan hv hi ih =>
       subst_vars
       simp only [Value.substLifetimes]
@@ -4346,7 +4345,7 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} 
     obtain ⟨π_l, π', vis, β, v_l, v', hloan,
       hle, hpe, hsub⟩ := h.sbToSl hread
     exact ⟨π_l, π', vis, β, v_l, v', hloan,
-      hΓΓ'.lftLe hle, hpe.mono hΓΓ' hlive, hsub.mono hΓΓ'⟩
+      hΓΓ'.lftLe hle, hpe.mono hΓΓ', hsub.mono hΓΓ'⟩
   · intro p hp
     exact Value.AllValidLifetimes.monoLive hlive
       (h.allLive p hp)

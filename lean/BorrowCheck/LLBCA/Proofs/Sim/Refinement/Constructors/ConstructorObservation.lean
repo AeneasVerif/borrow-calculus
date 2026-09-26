@@ -550,7 +550,7 @@ theorem PlaceEval.constructor_observation_forward
       exact ih hP (hr.append (Read.bot rfl rfl (.base rfl rfl)))
         (hs.constructor_child rfl (Env.wellFormed_read_at hwf.bindingsWf hr)
           (hwf.allLive_of_envRead hr) htl hh)
-  | enterReservedLoan hv hl hk hp ih =>
+  | enterReservedLoan hv hk hp ih =>
       cases hv
       exact ih hP (hr.append (Read.resLoan rfl rfl (.base rfl rfl)))
         (hs.constructor_reserved_child rfl (hwf.allLive_of_envRead hr) htl hh

@@ -275,7 +275,7 @@ structure LayoutFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop where
   aligned : BC.Compat D (v.operandLayout D Δ) (v.toBC.subst Δ.layoutSubst)
   copyView : ∀ {ℓ P α₀ τ₀ α τ}, v = .shrBorrow ℓ P α₀ τ₀ α τ →
     τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ
-  /-- Copy traverses the current child, while a reserved loan stores its future layout. -/
+  /-- The retained reserved current agrees with its stored future layout. -/
   reservedCopyView : ∀ {vis ℓ α₀ α p c β₀ β f ts},
     v = .resLoan vis ℓ α₀ α p c β₀ β f ts → BC.Compat D c.toBC f
 
@@ -802,20 +802,6 @@ theorem copy_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       · simpa only [Value.operandLayout] using hl
       · intro w he
         exact htransfer (ToLLBC.cases_iff.mp he)
-  | resLoan hv hlive hc ih =>
-      intro ht
-      subst hv
-      have hi : LayoutTree D Δ _ := ht.read (.resLoan rfl rfl (.base rfl rfl))
-      obtain ⟨ht', hl, htransfer⟩ := ih hi
-      have hcomp := ht.root.reservedCopyView rfl
-      have hsubst := Call.compat_subst (σ := Δ.layoutSubst) hD hi.root.bcWf.arityOk hcomp
-      refine ⟨ht', ?_, ?_⟩
-      · simpa only [Value.operandLayout] using
-          hsubst.symm.trans (hi.root.aligned.symm.trans hl)
-      · intro w he
-        obtain ⟨τ_l, wc, rfl, he', hAnn⟩ := ToLLBC.cases_iff.mp he
-        obtain ⟨w', hc', ht'⟩ := htransfer he'
-        exact ⟨w', .resLoan rfl hc', ht'⟩
   | lit hv hv' =>
       intro ht
       subst hv; subst hv'

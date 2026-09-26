@@ -1056,9 +1056,9 @@ theorem PlaceEval.reloc_out {Γ : LftCtx} {Ω Ω' : Env}
       Relocated i Pi π' ρ' ∧
       PlaceEval Γ (Env.consAnon v Ω') ρ u P k u' ρ' := by
   induction h generalizing ρ with
-  | enterReservedLoan hu hl hk hi ih =>
+  | enterReservedLoan hu hk hi ih =>
       obtain ⟨ρ', hrel', hp⟩ := ih (hrel.append .loan)
-      exact ⟨ρ', hrel', .enterReservedLoan hu hl hk hp⟩
+      exact ⟨ρ', hrel', .enterReservedLoan hu hk hp⟩
   | enterActivatedResLoan hu hi ih =>
       obtain ⟨ρ', hrel', hp⟩ := ih (hrel.append .loan)
       exact ⟨ρ', hrel', .enterActivatedResLoan hu hp⟩
