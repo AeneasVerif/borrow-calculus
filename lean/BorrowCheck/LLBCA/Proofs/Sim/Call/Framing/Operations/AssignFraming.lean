@@ -24,7 +24,7 @@ theorem assign_write_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hwHeld := hwrite.consAnonList (held := [v])
   have hw := hinv.core.wellFormedAndLive.toWellFormed
   have hc : (Env.consAnonList [v] Ω).ClosedCycles := hinv.closedCycles
-  have hpath : PathElem.var ∉ Q := place_no_var hw hpHeld (by simp) (by simp)
+  have hpath : PathElem.var ∉ Q := place_no_var hw hc hpHeld (by simp) (by simp)
   have hout := write_outFrames_current (mutable_place_current hw hc hpHeld) hwHeld
   have hbase := tail_var_frozen hvars
   have hvalue : ∀ {P name w}, Read v P (.var name w) → w.Frozen Γ₀ := by

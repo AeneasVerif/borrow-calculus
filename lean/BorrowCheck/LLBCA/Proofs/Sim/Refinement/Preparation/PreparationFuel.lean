@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.RuntimePreparation
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.MixedPreparation
 
 @[expose] public section
 
@@ -17,6 +18,7 @@ def Value.PreparationFuel (Ω : Env) (fuel : Nat) (v : Value) : Prop :=
           EnvRead Ω π (.cyclicMutBorrow ℓ β promise current child) →
           Value.PreparationFuel Ω next.val child
   | .shrLoan _ _ _ child | .fakeMutLoan _ child | .virtualMutLoan _ _ child _ _
+  | .activatedResLoan _ _ _ _ _ child | .activatedResBorrow _ _ _ _ child
   | .deadMutBorrow _ _ _ (some child) | .deadShrBorrow _ _ (some child)
   | .bot (some child) _ => Value.PreparationFuel Ω fuel child
   | _ => True
@@ -38,6 +40,19 @@ theorem Value.PreparationFuel.child
       exact h
   case h_7 => cases he
 
+theorem Value.PreparationFuel.sharedChild
+    {Ω : Env} {fuel : Nat} {v child : Value} {e : PathElem}
+    (h : v.PreparationFuel Ω fuel)
+    (he : v.sharedPreparationChild = some (e, child)) :
+    child.PreparationFuel Ω fuel := by
+  unfold Value.sharedPreparationChild at he
+  split at he
+  case h_1 | h_2 =>
+      cases he
+      rw [Value.PreparationFuel] at h
+      exact h
+  case h_3 => exact h.child he
+
 /-- The actual finite evaluation supplies zero-entry fuel. Borrow uniqueness
     makes the bound valid for every matching retained-payload read. -/
 theorem PlaceEval.preparationFuel
@@ -55,13 +70,15 @@ theorem PlaceEval.preparationFuel
       simp only [Value.PreparationFuel]
   | derefBox he hP hp ih | derefMutBorrow he hP hk hp ih
   | derefMutBorrowDerefCapa he hP hk hle hp ih | derefShrBorrow he hl hP hk hp ih
-  | fieldTuple he hi hP hp ih | fieldAdt he hi hP hp ih =>
+  | fieldTuple he hi hP hp ih | fieldAdt he hi hP hp ih
+  | enterReservedLoan he hl hk hp ih | cyclicResBorrow he hP hk hl hp ih =>
       subst he
       refine ⟨0, ?_⟩
       simp only [Value.PreparationFuel]
   | enterDeadMutBorrow he hk hp ih | enterDeadShrBorrow he hk hp ih
   | enterSharedLoan he hk hp ih | enterVirtualMutLoan he hk hp ih
-  | enterFakeMutLoan he hp ih | enterVirtualBottom he hp ih =>
+  | enterFakeMutLoan he hp ih | enterVirtualBottom he hp ih
+  | enterActivatedResLoan he hp ih | enterActivatedResBorrow he hp ih =>
       subst he
       obtain ⟨fuel, hf⟩ := ih ho
       refine ⟨fuel, ?_⟩

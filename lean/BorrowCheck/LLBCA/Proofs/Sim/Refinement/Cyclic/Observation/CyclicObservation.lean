@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshotSeries
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorInitial
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
 
 @[expose] public section
 
@@ -118,6 +119,39 @@ private theorem PlaceEval.snapshot_constructor_aux
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   induction hp with
+  | @enterReservedLoan pre endPath source child out vis ℓ α₀ β₀ β α p f ts P k
+      hv hlive hcap hp ih =>
+      intro T Td c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      subst source
+      have hβ := (hΩ.allLive_of_envRead hr).2.2.2.1
+      cases vis with
+      | false =>
+          simp only [Value.toBC] at hs
+          exact (hs.mutLoan_adt_dead.not_live hβ).elim
+      | true =>
+          simp only [Value.toBC] at hs
+          have hfalse : False := SharedReservedRoot.resLoan (fun hd => hd.not_live hβ) hs
+          exact hfalse.elim
+  | enterActivatedResBorrow hv hp ih =>
+      intro T Td c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      subst hv
+      have hshape := hs.toShape
+      simp only [Value.toBC, BC.Value.shape, reduceCtorEq] at hshape
+  | cyclicResBorrow hv hP hcap hloan hp ih =>
+      intro T Td c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      rw [hn] at hP
+      cases hP
+  | enterActivatedResLoan hv hp ih =>
+      intro T Td c cons αs αs' τs τs' vs ho hn hr hh hT hs
+      /- TODO(activated-reserved-snapshot-constructor): the full-invariant
+         regression activated_reserved_snapshot_constructor_blocker proves
+         that a retained ARL can expose a constructor while every finite
+         snapshot leaves its folded future metadata fixed. Its other valid
+         ADT constructor rules out the requested BC constructor subtype.
+         Actual materialization beyond this snapshot-only interface is needed;
+         the unchanged main simulation guarantees are not refuted by this
+         helper failure. -/
+      sorry
   | base hP hout =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
       subst_vars

@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndS
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Finish
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Initialize
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.DissolveStep
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Schedule
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.ClosedCyclesSimple
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cleanup.DropHidden
 
@@ -14,11 +15,12 @@ namespace BorrowCheck.LLBCA
 /-- The lifetime-ending phase of reorganization, in five steps:
 
 1. **`endHardShrBorrows`** — kill every *hard* shared borrow in one batch;
-2. **`runHard`** — kill every remaining hard obligation, one
-   `ReorgEnd-MutableBorrow-Kill` / `-Cyclic` at a time;
+2. **`runHard`** — discharge remaining hard ordinary and reserved obligations,
+   activating pending reservations and returning cyclic reservations as needed;
 3. **`simpleEndRun`** — clear the remaining target-dead runtime lifetimes;
 4. **`dissolveRun`** — dissolve every *broken* cycle with
-   `ReorgEnd-CyclicMutableBorrow`, so that `Env.ClosedCycles` holds again;
+   `ReorgEnd-CyclicMutableBorrow` or `ReorgEnd-CyclicReservedBorrow`, so that
+   `Env.ClosedCycles` holds again;
 5. **`simpleEndRun`** once more — a dissolve writes back a value that may carry
    target-dead lifetimes, so `noLifetimeFor` has to be re-established;
    `SimpleReorgEnd` moves no cyclic loan or borrow, so closedness survives

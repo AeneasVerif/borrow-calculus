@@ -166,7 +166,8 @@ theorem widen_named_root_resolved {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
   have hwrite : EnvWrite Ω ⟨i, []⟩ out (Ω.update i out) := .base hlook (.base rfl rfl) rfl
   have hwriteBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ τ' (Ω.toBC.update j τ') :=
     .base hlookBC (.base rfl rfl) rfl
-  have himage := envWrite_toBC hplace haccess hwrite hwriteBC ht
+  have himage := envWrite_toBC hplace haccess hwrite hwriteBC ht hclosed
+    (.nil_of_lookup hlook) (fun _ _ => .nil rfl)
   exact ⟨i, j, old, out, Ω.update i out, hgetBC, hfind, hlook, hfindBC, hplace, htoEq, hs, ht, hwrite,
     himage, hinv'⟩
 
@@ -212,7 +213,11 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hwr : EnvWrite Ω ⟨i, []⟩ (.bot none τ) (Ω.update i (.bot none τ)) :=
     .base hlook (.base rfl rfl) rfl
   have hu : Ω.UnfoldedPath ⟨i, []⟩ := fun _ _ => .nil rfl
-  have hn : PathElem.cycle ∉ ([] : PathElems) := by simp
+  have hmut : Ω.MutablePath ⟨i, []⟩ out := by
+    intro root hl
+    have he := Option.some.inj (hl.symm.trans hlook)
+    subst root
+    exact .base rfl rfl
   have hacc : BC.EnvAccess Γ Ω.toBC ⟨x, []⟩ .mut τ ⟨j, []⟩ :=
     .base hfindBC hlookBC (.base rfl rfl rfl) rfl
   have hwrBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ (.bot τ) (Ω.toBC.update j (.bot τ)) :=
@@ -221,14 +226,13 @@ theorem move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     simp only [CompatType, hto]
     exact .refl rfl
   refine ⟨.move rfl hpl hmoveable hcompat hwr, ?_, ?_⟩
-  · refine ⟨⟨wf_move_relocate hw hpl hto (.refl rfl) hwr hu (by simp) hn,
-      Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hn hwr,
-      Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hpl hn hwr⟩, ?_,
-      Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hpl hn hwr⟩
-    intro π vis ℓ α τ_f τs hread
-    exact Env.ClosedCycles.movePlace hclosed hpl hn hwr
-      (Value.ClosedCycles.bot (by simp)) hread
-  · exact envWrite_toBC hpl hacc hwr hwrBC (by simp only [Value.toBC])
+  · refine ⟨⟨wf_move_relocate hw hto (.refl rfl) hwr hu hmut (by simp),
+      Env.AnonDroppable.write_place hinv.core.anonDroppable hpl hclosed hwr,
+      Env.OuterFramesFrozen.write_place hinv.core.outerFrozen hpl hclosed hwr⟩, ?_,
+      Env.BorrowDepAcyclic.move_relocate hinv.borrowDepAcyclic hmut hwr⟩
+    exact Env.ClosedCycles.movePlace hclosed hpl hwr
+      (Value.ClosedCycles.bot (by simp))
+  · exact envWrite_toBC hpl hacc hwr hwrBC (by simp only [Value.toBC]) hclosed hmut hu
 
 theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {x : String} {τ τ' : BC.Value}
@@ -267,6 +271,7 @@ theorem widen_move_named_root {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hfinalBC : BC.EnvWrite Ω.toBC ⟨j, []⟩ (.bot τ') (Ω.toBC.update j (.bot τ')) :=
     .base hlookBC (.base rfl rfl) rfl
   have hfinalImage := envWrite_toBC hplace hacc hfinal hfinalBC (by simp only [Value.toBC])
+    hinv.closedCycles (.nil_of_lookup hlook) (fun _ _ => .nil rfl)
   exact ⟨i, j, old, out, Ω.update i out, Ω.update i (.bot none τ'),
     hgetBC, hplace, hs, ht, hwrite, hm, hi, hfinalImage⟩
 

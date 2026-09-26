@@ -28,6 +28,10 @@ inductive Overwritable : Env → Value → Prop where
       v = .shrBorrow ℓ P τ → Overwritable Ω v
   | cyclicMutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId} {τ : BC.Value},
       v = .cyclicMutBorrow ℓ τ v₀ → Overwritable Ω v
+  | resBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {τ : BC.Value},
+      v = .resBorrow ℓ τ → Overwritable Ω v
+  | cyclicResBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {τ : BC.Value},
+      v = .cyclicResBorrow ℓ τ → Overwritable Ω v
   | shrLoan : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId},
       v = .shrLoan ℓ v₀ →
       Ω.NoSharedBorrowFor ℓ → Overwritable Ω v₀ → Overwritable Ω v
@@ -55,6 +59,10 @@ inductive Subtype : Finset LoanId → Value → Value → Prop where
   | shrLoanLeft : ∀ {Λ : Finset LoanId} {v v' v₀ : Value} {ℓ : LoanId},
       v = .shrLoan ℓ v₀ →
       Subtype (insert ℓ Λ) v₀ v' → Subtype Λ v v'
+  | resLoan : ∀ {Λ : Finset LoanId} {v v' v₀ v'₀ : Value}
+      {ℓ : LoanId} {τ : BC.Value},
+      v = .resLoan ℓ v₀ τ → v' = .resLoan ℓ v'₀ τ →
+      Subtype (insert ℓ Λ) v₀ v'₀ → Subtype Λ v v'
   | shrLoanRight : ∀ {Λ : Finset LoanId} {v v' v'₀ : Value} {ℓ : LoanId},
       v' = .shrLoan ℓ v'₀ →
       ℓ ∉ Λ → ℓ ∉ v.loanSet →
@@ -87,6 +95,8 @@ attribute [docRule "Box"] Overwritable.box
 attribute [docRule "MutableBorrow"] Overwritable.mutBorrow
 attribute [docRule "SharedBorrow"] Overwritable.shrBorrow
 attribute [docRule "CyclicMutableBorrow"] Overwritable.cyclicMutBorrow
+attribute [docRule "ReservedBorrow"] Overwritable.resBorrow
+attribute [docRule "CyclicReservedBorrow"] Overwritable.cyclicResBorrow
 attribute [docRule "SharedLoan"] Overwritable.shrLoan
 
 attribute [docRule "Refl"] Subtype.refl
@@ -95,6 +105,7 @@ attribute [docRule "MutableBorrow"] Subtype.mutBorrow
 attribute [docRule "Box"] Subtype.box
 attribute [docRule "SharedLoan"] Subtype.shrLoan
 attribute [docRule "SharedLoan-Left"] Subtype.shrLoanLeft
+attribute [docRule "ReservedLoan"] Subtype.resLoan
 attribute [docRule "SharedLoan-Right"] Subtype.shrLoanRight
 attribute [docRule "Tuple"] Subtype.tuple
 attribute [docRule "Adt"] Subtype.adt

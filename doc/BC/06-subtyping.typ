@@ -132,6 +132,63 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
       $cal(D), Delta, Gamma tack.r tau ssubtype tau'$,
       $cal(D), Delta, Gamma tack.r #tshrl($alpha^?$, $tau$) ssubtype #tshrl($beta^?$, $tau'$)$,
     ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-ReservedBorrow],
+      $Gamma tack.r alpha^? <= alpha'^? quad Gamma tack.r beta^? >= beta'^?$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_p$, $tau'_p$)
+        quad #jcompat($cal(D)$, $tau_f$, $tau'_f$)$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$,
+        $#tresb($alpha'^?$, $tau'_p$, $beta'^?$, $tau'_f$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-ReservedBorrow-Activate],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$,
+        $#tmutb($beta^?$, $tau_f$, $tau_p$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-ReservedBorrow-Dead-Right],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
+        $#tmutb($beta^?$, $tau_f$, $tau_p$)$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-ReservedLoan],
+      $Gamma tack.r alpha^? >= alpha'^? quad Gamma tack.r beta^? <= beta'^?$,
+      $#jcompat($cal(D)$, $tau_p$, $tau'_p$)
+        quad #jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_c$, $tau'_c$)
+        quad #jssubtype($cal(D)$, $Delta$, $Gamma$, $tau_f$, $tau'_f$)$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
+        $#tresl($alpha'^?$, $tau'_p$, $tau'_c$, $beta'^?$, $tau'_f$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-ReservedLoan-Activate],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jcompat($cal(D)$, $tau_p$, $tau_c$)
+        quad #jcompat($cal(D)$, $tau_c$, $tau_f$)$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
+        $#tmutl($beta^?$, $tau_f$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-ReservedLoan-Dead-Right],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jcompat($cal(D)$, $tau_p$, $tau_c$)
+        quad #jcompat($cal(D)$, $tau_c$, $tau_f$)$,
+      $#jssubtype($cal(D)$, $Delta$, $Gamma$,
+        $#tmutl($beta^?$, $tau_f$)$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
+    ) $),
     $ #nrule(
       name: [SharedSubtype-Box],
       $cal(D), Delta, Gamma tack.r tau ssubtype tau'$,
@@ -185,11 +242,6 @@ gives us), hence the reason why we can basically pick any $tau'_"p"$.
     ) $,
     [],
 
-    /*$ #nrule(
-      name: [SharedSubtype-ReservedBorrow-Bot],
-      $$,
-      $Gamma tack.r #tresb($l$, $tau$) ssubtype #stbot$,
-    ) $,*/
         grid.cell(colspan: 2,
     $ #nrule(
       name: [SharedSubtype-Adt],
@@ -303,6 +355,64 @@ p1 = &**p0;
       $Gamma tack.r alpha^? <= beta^? quad cal(D), Delta, Gamma, Alpha tack.r tau <= tau'$,
       $cal(D), Delta, Gamma, Alpha tack.r #tmutl($alpha^?$, $tau$) <= #tmutl($beta^?$, $tau'$)$,
     ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-ReservedBorrow],
+      $Gamma tack.r alpha^? <= alpha'^? quad Gamma tack.r beta^? >= beta'^?$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_p$, $tau'_p$)
+        quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_f$, $tau_f$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$,
+        $#tresb($alpha'^?$, $tau'_p$, $beta'^?$, $tau'_f$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-ReservedBorrow-Activate],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$,
+        $#tmutb($beta^?$, $tau_f$, $tau_p$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-ReservedBorrow-Dead-Right],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+        $#tmutb($beta^?$, $tau_f$, $tau_p$)$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-ReservedLoan],
+      $Gamma tack.r alpha^? >= alpha'^? quad Gamma tack.r beta^? <= beta'^?$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau'_p$, $tau_p$)
+        quad #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_c$, $tau'_c$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau'_f$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
+        $#tresl($alpha'^?$, $tau'_p$, $tau'_c$, $beta'^?$, $tau'_f$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-ReservedLoan-Activate],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jcompat($cal(D)$, $tau_c$, $tau_f$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$,
+        $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
+        $#tmutl($beta^?$, $tau_f$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-ReservedLoan-Dead-Right],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jcompat($cal(D)$, $tau_p$, $tau_c$)
+        quad #jcompat($cal(D)$, $tau_c$, $tau_f$)$,
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$,
+        $#tmutl($beta^?$, $tau_f$)$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
+    ) $),
     $ #nrule(
       name: [Subtype-SharedLoan],
       $Gamma tack.r alpha^? <= beta^?
@@ -369,11 +479,6 @@ p1 = &**p0;
       $cal(D), Delta, Gamma, Alpha union {alpha^?} tack.r tau <= tau'$,
       $cal(D), Delta, Gamma, Alpha tack.r tau <= #tshrl($alpha^?$, $tau'$)$,
     ) $,
-    /*$ #nrule(
-      name: [Subtype-ReservedBorrow-Bot],
-      $$,
-      $Gamma tack.r #tresb($l$, $tau$) <= #stbot$,
-    ) $,*/
     [],
 
     grid.cell(colspan: 2,
@@ -446,7 +551,14 @@ p1 = &**p0;
 )
 
 #info[
-The borrow dead-right rules are useful to subtype a $#tmutb($emptyset$, $tau_p$, $tau_c$)$ to a $bot$ in a promised type (we need $#tmutb($emptyset$, $tau_p$, $tau_c$) >= bot$, not $#tmutb($emptyset$, $tau_p$, $tau_c$) <= bot$).
+Some of the rules that introduce dead borrows on the right
+(`Subtype-MutableBorrow-Dead-Right`, `Subtype-SharedBorrow-Dead-Right`):
+we need them to replace dead borrows with $bot$ in _promised_ types:
+subtyping in promised types is indeed contravariant, meaning we have to go
+from the right to the left.
+We need the rules to introduce dead reserved loans and borrows
+(`Subtype-ReservedBorrow-Dead-Right`, `Subtype-ReservedLoan-Dead-Right`)
+for the same reason.
 ]
 
 #info[
@@ -574,6 +686,24 @@ recursive.
           $tau_c$)$,
       $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#tmutb($beta^?$, $tau_p$, $tau_c$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Forgettable-ReservedBorrow],
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tmutb($beta^?$, $tau_f$, $tau_p$)$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Forgettable-ReservedLoan],
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $#lkill($Gamma$, $alpha^?$)$,
+        $Alpha$, $#kw("inside")$, $#tmutl($beta^?$, $tau_f$)$)$,
+      $#jforgetbc($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(

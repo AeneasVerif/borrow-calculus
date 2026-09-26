@@ -13,6 +13,24 @@ theorem EqModComp.refl_weak {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
     (hw : v.WeakWellFormed D Δ) : EqModComp D v v := by
   cases v with
   | lit lv => exact .lit rfl rfl
+  | resLoan =>
+      exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
+        (fun t ht => (hw.2.2.2.2.2 t ht).2) (EqModComp.refl_weak hw.1)
+  | resBorrow =>
+      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (fun t ht => (hw.2.2.2 t ht).2)
+  | activatedResLoan =>
+      exact .activatedResLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+        (EqModComp.refl_weak hw.2.1)
+  | activatedResBorrow =>
+      exact .activatedResBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (EqModComp.refl_weak hw.2.1)
+  | cyclicResLoan =>
+      exact .cyclicResLoan rfl rfl (.refl rfl)
+        (fun t ht => (hw.2.2 t ht).2) (EqModComp.refl_weak hw.1)
+  | cyclicResBorrow =>
+      exact .cyclicResBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (fun t ht => (hw.2.2.2 t ht).2)
   | var a v =>
       obtain ⟨τ, hl, ht, hc, hv⟩ := hw
       exact .var rfl (EqModComp.refl_weak hv) rfl
@@ -92,6 +110,22 @@ theorem Write.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hr : Read v P old) (hnew : EqModComp D old new) :
     EqModComp D v out := by
   induction h generalizing old with
+  | resLoan hv hP hout h ih =>
+      subst hv; subst hP; subst hout
+      exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
+        (fun t ht => (hw.2.2.2.2.2 t ht).2) (ih hw.1 (hr.after_child rfl) hnew)
+  | activatedResLoan hv hP hout h ih =>
+      subst hv; subst hP; subst hout
+      exact .activatedResLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+        (ih hw.2.1 (hr.after_child rfl) hnew)
+  | activatedResBorrow hv hP hout h ih =>
+      subst hv; subst hP; subst hout
+      exact .activatedResBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (ih hw.2.1 (hr.after_child rfl) hnew)
+  | cyclicResLoan hv hP hout h ih =>
+      subst hv; subst hP; subst hout
+      exact .cyclicResLoan rfl rfl (.refl rfl)
+        (fun t ht => (hw.2.2 t ht).2) (ih hw.1 (hr.after_child rfl) hnew)
   | base hP hout =>
       subst hP; subst hout
       have he := hr.det (.base rfl rfl)

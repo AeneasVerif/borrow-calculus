@@ -51,6 +51,7 @@ theorem widen_move_named_root_framed
     .base hlookBC (.base rfl rfl) rfl
   have hw : Env.WellFormedAndLive D Δ Γ Ω := hinv.core.wellFormedAndLive
   have hfinalImage := envWrite_toBC hplace hacc hfinal hfinalBC (by simp only [Value.toBC])
+    hinv.closedCycles (.nil_of_lookup hlook) (fun _ _ => .nil rfl)
   have hout := write_outFrames_current (mutable_place_current hw.toWellFormed hinv.closedCycles hplace)
     hfinal
   have hvout : ∀ {P name w}, Read out P (.var name w) → w.Frozen Γ₀ :=

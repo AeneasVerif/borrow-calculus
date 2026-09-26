@@ -40,6 +40,8 @@ private theorem placeEval_adt_agree_aux
       | enterVirtualBottom hv hrec => cases hv
       | fieldTuple hv hi hP hrec => cases hv
       | fieldAdt hv hi hP hrec => cases hP
+      | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | derefBox hv hP hrec ih =>
       intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
       subst_vars
@@ -61,6 +63,8 @@ private theorem placeEval_adt_agree_aux
       | enterVirtualBottom hv hrec
       | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
+      | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | derefMutBorrow hv hP hk hrec ih =>
       intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
       subst_vars
@@ -82,6 +86,8 @@ private theorem placeEval_adt_agree_aux
       | enterVirtualBottom hv hrec
       | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
+      | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | derefMutBorrowDerefCapa hv hP hk hle hrec ih =>
       intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
       subst_vars
@@ -103,6 +109,8 @@ private theorem placeEval_adt_agree_aux
       | enterVirtualBottom hv hrec
       | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
+      | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | derefShrBorrow hv hloan hP hk hrec ih =>
       intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
       subst_vars
@@ -128,6 +136,8 @@ private theorem placeEval_adt_agree_aux
       | enterVirtualBottom hv hrec
       | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
+      | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | enterDeadMutBorrow hv hk hrec ih =>
       intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
       subst_vars
@@ -148,6 +158,8 @@ private theorem placeEval_adt_agree_aux
       | enterVirtualBottom hv hrec
       | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
+      | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | enterDeadShrBorrow hv hk hrec ih =>
       intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
       subst_vars
@@ -168,6 +180,8 @@ private theorem placeEval_adt_agree_aux
       | enterVirtualBottom hv hrec
       | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
+      | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | enterSharedLoan hv hk hrec ih =>
       intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
       subst_vars
@@ -188,6 +202,8 @@ private theorem placeEval_adt_agree_aux
       | enterVirtualBottom hv hrec
       | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
+      | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | enterVirtualMutLoan hv hk hrec ih =>
       intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
       subst_vars
@@ -208,6 +224,8 @@ private theorem placeEval_adt_agree_aux
       | enterVirtualBottom hv hrec
       | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
+      | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | enterFakeMutLoan hv hrec ih =>
       intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
       subst_vars
@@ -228,6 +246,8 @@ private theorem placeEval_adt_agree_aux
       | enterVirtualBottom hv hrec
       | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
+      | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | cyclicMutLoan hv hborrow hrec ih =>
       intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
       subst_vars
@@ -252,6 +272,8 @@ private theorem placeEval_adt_agree_aux
       | enterVirtualBottom hv hrec
       | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
+      | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | enterVirtualBottom hv hrec ih =>
       intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
       subst_vars
@@ -272,6 +294,8 @@ private theorem placeEval_adt_agree_aux
       | cyclicMutLoan hv hr hrec
       | fieldTuple hv hi hP hrec
       | fieldAdt hv hi hP hrec => cases hv
+      | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | fieldTuple hv hi hP hrec ih =>
       intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
       subst_vars
@@ -293,6 +317,8 @@ private theorem placeEval_adt_agree_aux
       | cyclicMutLoan hv hr hrec
       | enterVirtualBottom hv hrec
       | fieldAdt hv hi hP hrec => cases hv
+      | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
   | fieldAdt hv hi hP hrec ih =>
       intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
       subst_vars
@@ -314,6 +340,65 @@ private theorem placeEval_adt_agree_aux
       | cyclicMutLoan hv hr hrec
       | enterVirtualBottom hv hrec
       | fieldTuple hv hi hP hrec => cases hv
+      | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
+  | enterReservedLoan hv hl hk hrec ih =>
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      subst_vars
+      cases h₂ with
+      | base hP hv => cases hv
+      | enterReservedLoan hv hl hk hrec =>
+          cases hv
+          exact ih rfl hrec
+      | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
+      | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
+      | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
+      | cyclicMutLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
+      | cyclicResBorrow hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
+  | enterActivatedResLoan hv hrec ih =>
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      subst_vars
+      cases h₂ with
+      | base hP hv => cases hv
+      | enterActivatedResLoan hv hrec =>
+          cases hv
+          exact ih rfl hrec
+      | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
+      | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
+      | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
+      | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResBorrow hv
+      | cyclicResBorrow hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
+  | enterActivatedResBorrow hv hrec ih =>
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      subst_vars
+      cases h₂ with
+      | base hP hv => cases hv
+      | enterActivatedResBorrow hv hrec =>
+          cases hv
+          exact ih rfl hrec
+      | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
+      | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
+      | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
+      | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv
+      | cyclicResBorrow hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
+  | cyclicResBorrow hv hP hk hloan hrec ih =>
+      intro T₁ n₁ cons₁ αs₁ τs₁ vs₁ hadt k₂ T₂ n₂ cons₂ αs₂ τs₂ vs₂ π₂ h₂
+      subst_vars
+      cases h₂ with
+      | base hP hv => cases hP
+      | cyclicResBorrow hv hP hk hloan₂ hrec =>
+          cases hv
+          cases hP
+          have hpath := hwf.loanUnique hloan hloan₂ rfl rfl
+          cases hpath
+          have hvalue := EnvRead.det hloan hloan₂
+          cases hvalue
+          exact ih rfl hrec
+      | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
+      | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
+      | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
+      | cyclicMutLoan hv | enterReservedLoan hv | enterActivatedResLoan hv
+      | enterActivatedResBorrow hv | enterVirtualBottom hv | fieldTuple hv | fieldAdt hv => cases hv
 
 /-- Two evaluations of the same projections from the same prefix and value
     agree on both their ADT endpoints and paths, even at different capabilities.

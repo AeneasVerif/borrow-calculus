@@ -99,12 +99,18 @@ theorem SubtypeSteps.toSharedTransform {Δ : TyVarCtx}
     (hsourceWf : source.WellFormed D Δ Γ Α true) :
     Value.SharedTransform D Δ Γ source target := by
   have hshape : target.toBC.shape = source.toBC.shape := by
-    clear hsourceWf
-    induction hsteps with
-    | refl => rfl
-    | step hsub => exact (hsub.toBC_shape).symm
-    | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
-        exact ih₁₂.trans ih₀₁
+    have hcompat : source.WeakWellFormed D Δ →
+        target.WeakWellFormed D Δ ∧ BC.Compat D source.toBC target.toBC := by
+      clear hsourceWf
+      induction hsteps with
+      | refl => intro hw; exact ⟨hw, .refl rfl⟩
+      | step hsub => exact hsub.weak_compat hD
+      | trans h₀₁ h₁₂ ih₀₁ ih₁₂ =>
+          intro hw
+          obtain ⟨hm, hc₀⟩ := ih₀₁ hw
+          obtain ⟨ht, hc₁⟩ := ih₁₂ hm
+          exact ⟨ht, hc₀.trans hc₁⟩
+    exact (hcompat (hsourceWf.weak hD)).2.toShape.symm
   exact {
     sourceWf := ⟨Α, hsourceWf⟩
     targetWf := hsteps.wellFormed hD ⟨Α, hsourceWf⟩
@@ -161,6 +167,21 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
     exact BC.Compat.ofShape htargetWf.toBC hwfσ
       (hshape.trans hsourceShape)
   cases hview with
+  | resLoanDeadRight ht hd hp hf hi =>
+      have hsmall := resLoanRight_rank ht
+      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      subst ht
+      exact .resLoanDeadRight rfl hd hp hf
+        (Value.returnMutBorrow_sharedView hD hfixed hto hsourceWf htargetWf hΓΓ' hi)
+  | resBorrowDeadRight ht hd hi =>
+      have hsmall := resBorrowRight_rank ht
+      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      subst ht
+      exact .resBorrowDeadRight rfl hd
+        (Value.returnMutBorrow_sharedView hD hfixed hto hsourceWf htargetWf hΓΓ' hi)
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+  | activatedResBorrowSkip hv => cases hv
   | var hv hτ hcontains => cases hv
   | mutBorrow hsource hτ hle hpromise hinner =>
       injection hsource
@@ -212,6 +233,8 @@ private theorem Value.returnMutBorrow_sharedView {Δ : TyVarCtx}
       simp only [reduceCtorEq] at *
   | cons =>
       simp only [reduceCtorEq] at *
+termination_by Γ' τ _ _ => sizeOf τ
+
 theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {ℓ : LoanId} {α₀ : Lifetime}
     {α : Option Lifetime} {τ_p τ_c : BC.Value}
@@ -238,6 +261,8 @@ theorem Value.SharedTransform.returnMutBorrow {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
+    | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
         exact ⟨.deadMutBorrow none τ_p τ_c none,
@@ -346,6 +371,21 @@ private theorem Value.returnMutLoan_sharedView {Δ : TyVarCtx}
         exact BC.Compat.ofShape htargetWf.toBC hwfσ
           (hshape.trans hsourceShape)
   cases hview with
+  | resLoanDeadRight ht hd hp hf hi =>
+      have hsmall := resLoanRight_rank ht
+      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      subst ht
+      exact .resLoanDeadRight rfl hd hp hf
+        (Value.returnMutLoan_sharedView hD hcurrentWf htargetWf hseq hto hΓΓ' hi)
+  | resBorrowDeadRight ht hd hi =>
+      have hsmall := resBorrowRight_rank ht
+      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      subst ht
+      exact .resBorrowDeadRight rfl hd
+        (Value.returnMutLoan_sharedView hD hcurrentWf htargetWf hseq hto hΓΓ' hi)
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+  | activatedResBorrowSkip hv => cases hv
   | var hv hτ hcontains => cases hv
   | mutLoan hsource hle hmem hshared =>
       injection hsource
@@ -461,6 +501,8 @@ theorem Value.SharedTransform.returnMutLoan {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P δ out hlive hpe
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
+    | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
         refine ⟨if vis_l then Value.fakeMutLoan β target else target, π,
@@ -524,6 +566,21 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
     exact BC.Compat.ofShape htargetWf.toBC hwfσ
       (hshape.trans hsourceShape)
   cases hview with
+  | resLoanDeadRight ht hd hp hf hi =>
+      have hsmall := resLoanRight_rank ht
+      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      subst ht
+      exact .resLoanDeadRight rfl hd hp hf
+        (Value.killShrBorrow_sharedView hD hfixed hsourceWf htargetWf hΓΓ' hi)
+  | resBorrowDeadRight ht hd hi =>
+      have hsmall := resBorrowRight_rank ht
+      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      subst ht
+      exact .resBorrowDeadRight rfl hd
+        (Value.killShrBorrow_sharedView hD hfixed hsourceWf htargetWf hΓΓ' hi)
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+  | activatedResBorrowSkip hv => cases hv
   | var hv hτ hcontains => cases hv
   | shrBorrow hsource hτ hle hshared =>
       injection hsource
@@ -575,6 +632,8 @@ private theorem Value.killShrBorrow_sharedView {Δ : TyVarCtx}
       simp only [reduceCtorEq] at *
   | cons =>
       simp only [reduceCtorEq] at *
+termination_by Γ' τ _ _ => sizeOf τ
+
 theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {ℓ : LoanId} {P : Projs}
     {α₀ : Lifetime} {τ₀ : BC.Value}
@@ -597,6 +656,8 @@ theorem Value.SharedTransform.killShrBorrow {Δ : TyVarCtx}
   placeDeref := by
     intro Ω π π_out P' δ out hlive hpe
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv
+    | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
         exact ⟨.deadShrBorrow none τ_b none,

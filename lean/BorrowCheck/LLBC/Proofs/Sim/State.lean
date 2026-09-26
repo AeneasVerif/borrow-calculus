@@ -27,7 +27,8 @@ theorem Value.LoanBot.layout {D : BC.DeclCtx} {τ : BC.Value} {v : Value}
       have hl := h.layout (D := D)
       simpa only [Value.HasLayout, Value.layout] using hl
   | lit | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
-  | shrBorrow | box | adt => simp only [Value.LoanBot] at h
+  | shrBorrow | box | adt | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan =>
+      simp only [Value.LoanBot] at h
 termination_by sizeOf v
 
 theorem Read.loanBot {τ : BC.Value} {v w : Value} {P : PathElems}
@@ -39,6 +40,7 @@ theorem Read.loanBot {τ : BC.Value} {v w : Value} {P : PathElems}
       simp only [Value.LoanBot] at hv
       exact ih hv
   | derefBox he hp hr ih | mutBorrow he hp hr ih | cyclicMutBorrow he hp hr ih
+  | resLoan he hp hr ih | cyclicResLoan he hp hr ih
   | fieldTuple he hg hp hr ih | fieldAdt he hg hp hr ih =>
       subst he
       simp only [Value.LoanBot] at hv
@@ -53,6 +55,7 @@ theorem Write.loanBot {τ : BC.Value} {v w v' : Value} {P : PathElems}
       simp only [Value.LoanBot] at hv ⊢
       exact ih hv hn
   | derefBox he hp ho hw ih | mutBorrow he hp ho hw ih | cyclicMutBorrow he hp ho hw ih
+  | resLoan he hp ho hw ih | cyclicResLoan he hp ho hw ih
   | fieldTuple he hg hp ho hw ih | fieldAdt he hg hp ho hw ih =>
       subst he
       simp only [Value.LoanBot] at hv
@@ -113,6 +116,10 @@ theorem Reorg.loanBot {D : BC.DeclCtx} {τ : BC.Value} {Ω Ω' : Env}
   | cyclicMutBorrow hr hl hd hw hw' =>
       have hv := hr.loanBot hΩ
       simp only [Value.LoanBot] at hv
+  | resBorrow hr hb hd hw hw' | resBorrowCyclic hr hb hw he
+  | cyclicResBorrow hr hb hd hw hw' | cyclicResBorrowMutReturn hr hb ht hw hw' =>
+      have hv := hr.loanBot hΩ
+      simp only [Value.LoanBot] at hv
 
 theorem PlaceEval.loanBot {τ : BC.Value} {Ω : Env} {π π' : Path}
     {v w : Value} {P : Projs} {k : Capa}
@@ -125,6 +132,7 @@ theorem PlaceEval.loanBot {τ : BC.Value} {Ω : Env} {π π' : Path}
       exact ih hv
   | derefBox he hp h ih | derefMutBorrow he hp h ih
   | derefShrBorrow he hp hk hr h ih | cyclicMutLoan he hr h ih
+  | cyclicResBorrow he hp hr h ih | enterReservedLoan he hk h ih
   | fieldTuple he hg hp h ih | fieldAdt he hg hp h ih =>
       subst he
       simp only [Value.LoanBot] at hv

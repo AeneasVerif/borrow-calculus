@@ -25,6 +25,8 @@ def Value.typeVars : Value → Finset String
   | .shrBorrow _ τ => τ.typeVars
   | .mutLoan _ τ => τ.typeVars
   | .shrLoan _ τ => τ.typeVars
+  | .resBorrow _ τ_p _ τ_f => τ_p.typeVars ∪ τ_f.typeVars
+  | .resLoan _ τ_p τ_c _ τ_f => τ_p.typeVars ∪ τ_c.typeVars ∪ τ_f.typeVars
   | .box τ => τ.typeVars
   | .adt _ _ τs => τs.foldl (fun acc τ => acc ∪ τ.typeVars) ∅
   | .cons _ _ τs υs =>
@@ -42,7 +44,7 @@ def Operand.typeVars : Operand → Finset String
 
 def Rvalue.typeVars : Rvalue → Finset String
   | .op o | .unOp _ o | .new o => o.typeVars
-  | .mutBorrow _ | .shrBorrow _ => ∅
+  | .mutBorrow _ | .shrBorrow _ | .resBorrow _ => ∅
   | .binOp _ op₀ op₁ => op₀.typeVars ∪ op₁.typeVars
 
 mutual
@@ -86,6 +88,11 @@ def Value.noEmptyLifetime : Value → Prop
   | .shrBorrow α τ => α ≠ none ∧ τ.noEmptyLifetime
   | .mutLoan α τ => α ≠ none ∧ τ.noEmptyLifetime
   | .shrLoan α τ => α ≠ none ∧ τ.noEmptyLifetime
+  | .resBorrow α τ_p β τ_f =>
+      α ≠ none ∧ β ≠ none ∧ τ_p.noEmptyLifetime ∧ τ_f.noEmptyLifetime
+  | .resLoan α τ_p τ_c β τ_f =>
+      α ≠ none ∧ β ≠ none ∧ τ_p.noEmptyLifetime ∧
+        τ_c.noEmptyLifetime ∧ τ_f.noEmptyLifetime
   | .box τ => τ.noEmptyLifetime
   | .adt _ αs τs =>
       (∀ α ∈ αs, α ≠ none) ∧ (∀ τ ∈ τs, τ.noEmptyLifetime)
@@ -180,6 +187,31 @@ inductive WfVariance : DeclCtx → Bool → Variance → TypeDecl → Value → 
       (T_d.lifetimes[i]).name = α →
       p.reverse ≤ (T_d.lifetimes[i]).variance →
       WfVariance D shared p T_d τ₀ →
+      WfVariance D shared p T_d τ
+  /-- WfVariance-ReservedBorrow -/
+  | resBorrow : ∀ {D shared p T_d} {τ : Value} {α β : Lifetime}
+      {τ_p τ_f : Value} {i j : Nat}
+      (hi : i < T_d.lifetimes.length) (hj : j < T_d.lifetimes.length),
+      τ = .resBorrow (some α) τ_p (some β) τ_f →
+      (T_d.lifetimes[i]).name = α →
+      (T_d.lifetimes[j]).name = β →
+      p.reverse ≤ (T_d.lifetimes[i]).variance →
+      p ≤ (T_d.lifetimes[j]).variance →
+      WfVariance D shared p T_d τ_p →
+      (shared = false → WfVariance D shared p.reverse T_d τ_f) →
+      WfVariance D shared p T_d τ
+  /-- WfVariance-ReservedLoan -/
+  | resLoan : ∀ {D shared p T_d} {τ : Value} {α β : Lifetime}
+      {τ_p τ_c τ_f : Value} {i j : Nat}
+      (hi : i < T_d.lifetimes.length) (hj : j < T_d.lifetimes.length),
+      τ = .resLoan (some α) τ_p τ_c (some β) τ_f →
+      (T_d.lifetimes[i]).name = α →
+      (T_d.lifetimes[j]).name = β →
+      p ≤ (T_d.lifetimes[i]).variance →
+      p.reverse ≤ (T_d.lifetimes[j]).variance →
+      (shared = false → WfVariance D shared p.reverse T_d τ_p) →
+      WfVariance D shared p T_d τ_c →
+      WfVariance D shared p T_d τ_f →
       WfVariance D shared p T_d τ
   /-- WfVariance-SharedLoan-Regular -/
   | shrLoanRegular : ∀ {D p T_d} {τ : Value} {α : Lifetime} {τ₀ : Value}
@@ -405,6 +437,8 @@ attribute [docRule "Tuple"] WfVariance.tuple
 attribute [docRule "MutBorrow"] WfVariance.mutBorrow
 attribute [docRule "SharedBorrow"] WfVariance.shrBorrow
 attribute [docRule "MutLoan"] WfVariance.mutLoan
+attribute [docRule "ReservedBorrow"] WfVariance.resBorrow
+attribute [docRule "ReservedLoan"] WfVariance.resLoan
 attribute [docRule "SharedLoan-Regular"] WfVariance.shrLoanRegular
 attribute [docRule "SharedLoan-Shared"] WfVariance.shrLoanShared
 attribute [docRule "Box"] WfVariance.box

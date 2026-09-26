@@ -61,9 +61,11 @@ theorem tyVars_copyContext {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨τ, ht, hf⟩ := h.forget hc
       exact ⟨τ, ht, hf.mono hfr⟩)
 
-/-- The Copy rules use semantic lifetime order, not the frozen-set field. -/
+/-- Copy depends on semantic lifetime order and live reserved-loan entry,
+not on the frozen-set field. -/
 theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
-    {v v' : Value} (hΓ : BC.Ctx.Le Γ Γ') (h : Copy D Δ Γ v v') :
+    {v v' : Value} (hΓ : BC.Ctx.Le Γ Γ')
+    (hlive : ∀ α, BC.LftLive Γ α → BC.LftLive Γ' α) (h : Copy D Δ Γ v v') :
     Copy D Δ Γ' v v' := by
   induction h with
   | lit hs ht => exact .lit hs ht
@@ -76,6 +78,9 @@ theorem copy_mono {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | deadMutBorrowSkip hs h ih => exact .deadMutBorrowSkip hs ih
   | deadShrBorrowSkip hs h ih => exact .deadShrBorrowSkip hs ih
   | botSkip hs h ih => exact .botSkip hs ih
+  | activatedResBorrowSkip hs h ih => exact .activatedResBorrowSkip hs ih
+  | resLoan hs hl h ih => exact .resLoan hs (hlive _ hl) ih
+  | activatedResLoanSkip hs h ih => exact .activatedResLoanSkip hs ih
 
 /-- Select the actual shared-access copy with original opaque-payload
 provenance. The existing copy construction runs in `copyContext`, then its
@@ -125,7 +130,7 @@ theorem shared_copy_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
   have houtAmbient : Env.WellFormedAndLive D Δ Γ (Env.consAnon out Ω) :=
     wellFormedAndLive_restore hback (fun _ h => hforward.lftDead h) (fun _ h => h)
       hw.tyVarsWf houtVarsΓ hout
-  exact ⟨out, copy_mono hback hcopied, hto, houtAmbient, houtVars⟩
+  exact ⟨out, copy_mono hback (fun _ h => h) hcopied, hto, houtAmbient, houtVars⟩
 
 /-- Held operand copying selects the original-provenance witness and leaves
 the environment literally unchanged, including every caller frame. -/

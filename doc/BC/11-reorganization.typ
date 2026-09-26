@@ -8,19 +8,6 @@ reorganizations to apply is part of the borrow-checking implementation.
 
 To define what it means to end a set of lifetimes, we need several auxiliary definitions.
 
-#todo[update `ìs_borrow_for` to `is_dead_borrow`]
-
-*Definition ($#box[#raw("is_borrow_for")]$):*
-$#pisborrowfor($Gamma$, $tau$)$ holds when $tau$ is a borrow whose lifetime
-is dead in $Gamma$:
-$
-&#pisborrowfor($Gamma$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
-  ::= Gamma tack.r #ldead($alpha^?$) \
-&#pisborrowfor($Gamma$, $#tshrb($alpha^?$, $tau$)$)
-  ::= Gamma tack.r #ldead($alpha^?$) \
-&#pisborrowfor($Gamma$, $\_$) ::= #kw("false")
-$
-
 *Definition ($#box[#raw("endable_lifetime_ctx")]$):*
 $#pendablelifetimectx($Gamma$, $Alpha$)$ states that no lifetime in $Alpha$
 outlives a frozen lifetime, meaning we are allowed to end this set of lifetimes
@@ -121,6 +108,33 @@ in $tau$ with $emptyset$.
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
+      name: [End-ReservedBorrow],
+      $alpha'^? = #kw("if") thin (Gamma tack.r #ldead($alpha^?$))
+        thin #kw("then") thin emptyset thin #kw("else") thin alpha^?$,
+      $beta'^? = #kw("if") thin (Gamma tack.r #ldead($beta^?$))
+        thin #kw("then") thin emptyset thin #kw("else") thin beta^?$,
+      $#jend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
+        quad #jend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)$,
+      $#jend($cal(D)$, $Gamma$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$,
+        $#tresb($alpha'^?$, $tau'_p$, $beta'^?$, $tau'_f$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [End-ReservedLoan],
+      $alpha'^? = #kw("if") thin (Gamma tack.r #ldead($alpha^?$))
+        thin #kw("then") thin emptyset thin #kw("else") thin alpha^?$,
+      $beta'^? = #kw("if") thin (Gamma tack.r #ldead($beta^?$))
+        thin #kw("then") thin emptyset thin #kw("else") thin beta^?$,
+      $#jend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
+        quad #jend($cal(D)$, $Gamma$, $tau_c$, $tau'_c$)
+        quad #jend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)$,
+      $#jend($cal(D)$, $Gamma$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
+        $#tresl($alpha'^?$, $tau'_p$, $tau'_c$, $beta'^?$, $tau'_f$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
       name: [End-Tuple],
       $forall i. quad #jend($cal(D)$, $Gamma$, $tau_i$, $tau'_i$)$,
       $#jend($cal(D)$, $Gamma$, $(#ov($tau_i$))$, $(#ov($tau'_i$))$)$,
@@ -190,8 +204,19 @@ Note that we only explore current types: we do not recurse into promised types
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tshrb($alpha^?$, $tau$)$)$], [$::=$], [$#kw("true")$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tmutl($alpha^?$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tshrl($alpha^?$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tresb($ell$, $tau$)$)$], [$::=$], [$#kw("true")$],
-  [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tshrresl($alpha$, $tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$,
+    $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$], [$::=$],
+    [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau_p$)$
+      #linebreak()
+      $quad and ((Gamma tack.r #ldead($beta^?$)) arrow.r.double
+        #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_p$, $tau_f$))$],
+  [$#pendable($cal(D)$, $Delta$, $Gamma$,
+    $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$], [$::=$],
+    [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau_c$)
+      and #pendable($cal(D)$, $Delta$, $Gamma$, $tau_f$)$
+      #linebreak()
+      $quad and ((Gamma tack.r #ldead($alpha^?$)) arrow.r.double
+        #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_c$, $tau_p$))$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbox($tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$)$], [$::=$], [$#kw("true")$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$], [$::=$],

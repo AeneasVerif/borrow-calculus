@@ -41,14 +41,14 @@ theorem evalOp_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftCtx
       refine ⟨?_, hτ, envWrite_wellFormed hD hwrite (envAccess_read ha) hw
         (.bot rfl (.refl rfl))⟩
       simp only [BC.Operand.subst]
-      exact .move rfl (by simpa only [substCapa] using envAccess_subst hm ha)
+      exact .move rfl (by simpa only [substCapa] using envAccess_subst hm hlive ha)
         (hmove _ hmv) (by simpa only [BC.Value.subst] using envWrite_subst hwrite)
   | copy hop ha hc he =>
       subst hop; subst he
       intro hw
       refine ⟨?_, copy_wellFormed hc (envAccess_wellFormed hw ha), hw⟩
       simp only [BC.Operand.subst]
-      exact .copy rfl (by simpa only [substCapa] using envAccess_subst hm ha)
+      exact .copy rfl (by simpa only [substCapa] using envAccess_subst hm hlive ha)
         (hcopy _ _ hc) rfl
   | lit hop hτ he =>
       subst hop; subst hτ; subst he

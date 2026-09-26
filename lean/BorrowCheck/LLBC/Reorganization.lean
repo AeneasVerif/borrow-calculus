@@ -51,6 +51,37 @@ inductive Reorg (D : BC.DeclCtx) : Env → Env → Prop where
       EnvWrite Ω π_b (.bot τ_b) Ω₁ →
       EnvWrite Ω₁ π_l v Ω' →
       Reorg D Ω Ω'
+  | resBorrow : ∀ {Ω Ω₁ Ω' : Env} {π_l π_b : Path} {ℓ : LoanId}
+      {v : Value} {τ_l τ_b : BC.Value},
+      EnvRead Ω π_l (.resLoan ℓ v τ_l) →
+      EnvRead Ω π_b (.resBorrow ℓ τ_b) →
+      π_l.Disjoint π_b →
+      EnvWrite Ω π_l (.mutLoan ℓ τ_l) Ω₁ →
+      EnvWrite Ω₁ π_b (.mutBorrow ℓ v) Ω' →
+      Reorg D Ω Ω'
+  | resBorrowCyclic : ∀ {Ω Ω' : Env} {π_l : Path} {Pi_b : PathElems}
+      {ℓ : LoanId} {v_c v'_c : Value} {τ_l τ_b : BC.Value},
+      EnvRead Ω π_l (.resLoan ℓ v_c τ_l) →
+      Read v_c Pi_b (.resBorrow ℓ τ_b) →
+      Write v_c Pi_b (.cyclicResBorrow ℓ τ_b) v'_c →
+      EnvWrite Ω π_l (.cyclicResLoan ℓ τ_l v'_c) Ω' →
+      Reorg D Ω Ω'
+  | cyclicResBorrow : ∀ {Ω Ω₁ Ω' : Env} {π_l π_b : Path} {ℓ : LoanId}
+      {v_c : Value} {τ_l τ_b : BC.Value},
+      EnvRead Ω π_l (.cyclicResLoan ℓ τ_l v_c) →
+      EnvRead Ω π_b (.cyclicResBorrow ℓ τ_b) →
+      π_l.Disjoint π_b →
+      EnvWrite Ω π_l (.mutLoan ℓ τ_l) Ω₁ →
+      EnvWrite Ω₁ π_b (.mutBorrow ℓ v_c) Ω' →
+      Reorg D Ω Ω'
+  | cyclicResBorrowMutReturn : ∀ {Ω Ω' : Env} {π_l : Path} {Pi_b : PathElems}
+      {ℓ : LoanId} {v_c v'_c : Value} {τ_l τ_b τ_bot : BC.Value},
+      EnvRead Ω π_l (.cyclicResLoan ℓ τ_l v_c) →
+      Read v_c Pi_b (.cyclicResBorrow ℓ τ_b) →
+      (Value.cyclicResBorrow ℓ τ_b).HasLayout D τ_bot →
+      Write v_c Pi_b (.bot τ_bot) v'_c →
+      EnvWrite Ω π_l v'_c Ω' →
+      Reorg D Ω Ω'
 
 attribute [docRule "Refl"] Reorg.refl
 attribute [docRule "Trans"] Reorg.trans
@@ -60,6 +91,10 @@ attribute [docRule "SharedLoan-Fresh"] Reorg.shrLoanFresh
 attribute [docRule "MutableBorrow"] Reorg.mutBorrow
 attribute [docRule "MutableBorrow-Cyclic"] Reorg.mutBorrowCyclic
 attribute [docRule "CyclicMutableBorrow"] Reorg.cyclicMutBorrow
+attribute [docRule "ReservedBorrow"] Reorg.resBorrow
+attribute [docRule "ReservedBorrow-Cyclic"] Reorg.resBorrowCyclic
+attribute [docRule "CyclicReservedBorrow"] Reorg.cyclicResBorrow
+attribute [docRule "CyclicReservedBorrow-MutableReturn"] Reorg.cyclicResBorrowMutReturn
 
 end BorrowCheck.LLBC
 

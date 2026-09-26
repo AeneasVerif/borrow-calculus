@@ -92,6 +92,7 @@ private theorem place_named_shift {Γ : BC.LftCtx} {Ω : Env} {x : String}
         simp [hx, hf]
       · exact he.mapEnv (fun π => ⟨π.pos + 1, π.projs⟩) (fun _ _ => rfl)
           (fun hr => read_binding_shift hr) (fun hr => read_binding_shift hr)
+          (fun hr => read_binding_shift hr)
 
 private theorem write_binding_shift {Ω Ω' : Env} {b : Binder} {v new : Value}
     {π : Path} (hw : EnvWrite Ω π new Ω') :

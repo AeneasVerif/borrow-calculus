@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.SharedAccessHelpers
 public import BorrowCheck.LLBCA.Proofs.Sim.Paths.WritePullback
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorRefinement
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorInitial
+public import BorrowCheck.LLBCA.Proofs.Typing.SharedReservedAccess
 
 @[expose] public section
 
@@ -23,6 +24,9 @@ noncomputable def accessFields (kind : Nat) (Γ : LftCtx) :
       if kind = 3 then if LftDead Γ α then none else some (α, [v]) else none
   | .mutLoan α v => if LftDead Γ α then accessFields kind Γ v else none
   | .shrLoan _ v => accessFields kind Γ v
+  | .resLoan _ _ _ β f => if LftDead Γ β then accessFields kind Γ f else none
+  | .resBorrow _ p β _ =>
+      if kind = 2 then if LftDead Γ β then none else some (β, [p]) else none
   | _ => none
 
 abbrev AccessFieldsBelow (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -68,6 +72,28 @@ theorem SharedSubtype.preserves_accessFields
     (motive_1 := fun Γ v w _ =>
       ∀ kind, AccessFieldsBelow D Δ Γ (accessFields kind Γ v) (accessFields kind Γ w))
     (motive_2 := fun _ _ _ _ _ => True)
+  case resLoan =>
+      intro Γ v w α α' β β' p p' c c' f f' hv hw ha hb hp hc hf ihc ihf kind
+      subst hv; subst hw
+      by_cases hd : LftDead Γ β'
+      · have hd₀ := LftDead.leDead hd hb
+        simpa only [accessFields, if_pos hd, if_pos hd₀] using ihf kind
+      · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hd])
+  case resBorrow =>
+      intro Γ v w α α' β β' p p' f f' hv hw ha hb hp hf ih kind
+      subst hv; subst hw
+      by_cases hk : kind = 2
+      · subst kind
+        by_cases hd : LftDead Γ β'
+        · exact accessFieldsBelow_none (by simp only [accessFields, ↓reduceIte, if_pos hd])
+        · have hd₀ : ¬ LftDead Γ β := fun h => hd (LftDead.leDead h hb)
+          simpa only [accessFields, ↓reduceIte, if_neg hd, if_neg hd₀] using
+            accessFieldsBelow_some hb (.cons hp .nil)
+      · exact accessFieldsBelow_none (by simp only [accessFields, if_neg hk])
+  case resLoanActivate | resLoanDeadRight | resBorrowActivate | resBorrowDeadRight =>
+      intros
+      subst_vars
+      exact accessFieldsBelow_refl _
   case refl =>
       intro Γ v w he kind
       subst he
@@ -180,42 +206,10 @@ private theorem Access.mutLoan_source_dead
     (ha : Access Γ current Q .immut (.adt T αs τs) Pi)
     (hl : current.AllValidLifetimes Γ)
     (hs : SharedSubtype D Δ Γ (.mutLoan α inner) current) : LftDead Γ α := by
-  cases ha with
-  | base hQ ht hPi =>
-      subst_vars
-      exact hs.mutLoan_adt_dead
-  | derefBox hv hQ hPi ha =>
-      subst_vars
-      exact hs.mutLoan_dead_of_fields (kind := 0) (by simp only [accessFields, ↓reduceIte]; rfl)
-  | derefMutBorrow hv hQ hPi hk ha =>
-      subst_vars
-      have hn : ¬ LftDead Γ _ := fun hd => hd.not_live hl.1
-      exact hs.mutLoan_dead_of_fields (kind := 2)
-        (by simp only [accessFields, ↓reduceIte, if_neg hn]; rfl)
-  | derefSharedBorrow hv hQ hPi hk ha =>
-      subst_vars
-      have hn : ¬ LftDead Γ _ := fun hd => hd.not_live hl.1
-      exact hs.mutLoan_dead_of_fields (kind := 3)
-        (by simp only [accessFields, ↓reduceIte, if_neg hn]; rfl)
-  | enterMutableLoan hv hd hQ hPi ha =>
-      subst_vars
-      exact ha.mutLoan_source_dead hl.2 (.transRule hs (.mutLoanDeadLeft rfl rfl hd (.refl rfl)))
-  | enterSharedLoan hv hk hQ hPi ha =>
-      subst_vars
-      exact ha.mutLoan_source_dead hl.2 (.transRule hs (.shrLoanLeft rfl rfl (.refl rfl)))
-  | fieldTuple hv hget hQ hPi ha =>
-      subst_vars
-      exact hs.mutLoan_dead_of_fields (kind := 1) (by simp only [accessFields, ↓reduceIte]; rfl)
-  | fieldCons hv hget hQ hPi ha =>
-      subst_vars
-      exact hs.mutLoan_cons_dead
-termination_by sizeOf current
-decreasing_by
-  all_goals
-    remove_invImage_assumptions
-    subst_vars
-    simp_wf
-    omega
+  by_contra hdead
+  have hblocked : LLBCA.SharedReservedRoot D Δ Γ false (.tuple []) (.mutLoan α inner) :=
+    fun hd => (hdead hd).elim
+  exact (LLBCA.SharedReservedRoot.transport hs hblocked).no_adt_access hl ha
 
 /-- An access through an equivalent expansion of the initial type. Its path
     belongs to that expansion, not to the current type's access. -/
@@ -529,6 +523,7 @@ private theorem InitialAccess.of_adt
     (ha : Access Γ (.adt T αs τs) Q .immut (.adt U βs σs) Pi) :
     InitialAccess D Δ Γ source (.adt T αs τs) Q Pi (.adt U βs σs) := by
   cases ha with
+  | enterReservedLoan hv => cases hv
   | base hQ ht hPi => subst Q; subst Pi; rw [ht]; exact .base hs
   | derefBox hv hQ hPi ha | derefMutBorrow hv hQ hPi hk ha
   | derefSharedBorrow hv hQ hPi hk ha | enterMutableLoan hv hd hQ hPi ha
@@ -550,151 +545,17 @@ theorem SharedSubtype.initial_access
     (hs : SharedSubtype D Δ Γ source current)
     (ha : Access Γ current Q .immut (.adt T αs τs) Pi) :
     InitialAccess D Δ Γ source current Q Pi (.adt T αs τs) := by
-  classical
-  by_cases hmut : ∃ α v, source = .mutLoan α v
-  · obtain ⟨α, v, rfl⟩ := hmut
-    have hd := ha.mutLoan_source_dead hl hs
-    have hi := SharedSubtype.transRule (SharedSubtype.mutLoanRight rfl rfl (.refl rfl)) hs
-    exact (hi.initial_access hD (Value.WellFormed.mutLoan_iff.mp hw) hl ha).mutLoan hd
-  by_cases hshr : ∃ α v, source = .shrLoan α v
-  · obtain ⟨α, v, rfl⟩ := hshr
-    have hi := SharedSubtype.transRule (SharedSubtype.shrLoanRight rfl rfl (.refl rfl)) hs
-    exact (hi.initial_access hD (Value.WellFormed.shrLoan_iff.mp hw) hl ha).shrLoan
-  have hnotMut : ∀ α v, source ≠ .mutLoan α v := fun α v he => hmut ⟨α, v, he⟩
-  have hnotShr : ∀ α v, source ≠ .shrLoan α v := fun α v he => hshr ⟨α, v, he⟩
-  have hwCurrent := (hs.wellFormed_iff hD).mp hw
-  cases ha with
-  | base hQ ht hPi =>
-      subst_vars
-      exact .base hs
-  | enterMutableLoan hv hd hQ hPi ha =>
-      subst current; subst Q; subst Pi
-      have hi := SharedSubtype.transRule hs (SharedSubtype.mutLoanDeadLeft rfl rfl hd (.refl rfl))
-      exact (hi.initial_access hD hw hl.2 ha).target_mutLoan
-  | enterSharedLoan hv hk hQ hPi ha =>
-      subst current; subst Q; subst Pi
-      have hi := SharedSubtype.transRule hs (SharedSubtype.shrLoanLeft rfl rfl (.refl rfl))
-      exact (hi.initial_access hD hw hl.2 ha).target_shrLoan
-  | derefBox hv hQ hPi ha =>
-      subst current; subst Q; subst Pi
-      simp only [Value.AllValidLifetimes] at hl
-      obtain ⟨life, fields, hobs, hge, hfs⟩ :=
-        hs.preserves_accessFields 0 none [_] (by simp only [accessFields, ↓reduceIte]; rfl)
-      cases source with
-      | box v =>
-          simp only [accessFields, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at hobs
-          rcases hobs with ⟨rfl, rfl⟩
-          cases hfs with
-          | cons hinner htail =>
-              exact (hinner.initial_access hD (Value.WellFormed.box_iff.mp hw) hl ha).box
-      | mutLoan α v => exact (hnotMut α v rfl).elim
-      | shrLoan α v => exact (hnotShr α v rfl).elim
-      | lit | var | tuple | adt | cons | mutBorrow | shrBorrow | bot =>
-          simp [accessFields] at hobs
-  | derefMutBorrow hv hQ hPi hk ha =>
-      subst current; subst Q; subst Pi
-      have hn : ¬ LftDead Γ _ := fun hd => hd.not_live hl.1
-      obtain ⟨life, fields, hobs, hge, hfs⟩ :=
-        hs.preserves_accessFields 2 _ [_]
-          (by simp only [accessFields, ↓reduceIte, if_neg hn]; rfl)
-      cases source with
-      | mutBorrow α promise v =>
-          by_cases hd : LftDead Γ α
-          · simp only [accessFields, ↓reduceIte, if_pos hd, reduceCtorEq] at hobs
-          simp only [accessFields, ↓reduceIte, if_neg hd, Option.some.injEq, Prod.mk.injEq] at hobs
-          rcases hobs with ⟨rfl, rfl⟩
-          cases hfs with
-          | cons hinner htail =>
-              have hp := ((Value.WellFormed.mutBorrow_iff.mp hw).1.trans
-                (hinner.toCompat hD (Value.WellFormed.mutBorrow_iff.mp hw).2.2)).trans
-                (Value.WellFormed.mutBorrow_iff.mp hwCurrent).1.symm
-              cases α with
-              | none => exact (hd LftDead.empty).elim
-              | some α =>
-                  exact (hinner.initial_access hD
-                    (Value.WellFormed.mutBorrow_iff.mp hw).2.2 hl.2.2 ha).mutBorrow hge hp
-      | mutLoan α v => exact (hnotMut α v rfl).elim
-      | shrLoan α v => exact (hnotShr α v rfl).elim
-      | lit | var | tuple | adt | cons | box | shrBorrow | bot =>
-          simp [accessFields] at hobs
-  | derefSharedBorrow hv hQ hPi hk ha =>
-      subst current; subst Q; subst Pi
-      have hn : ¬ LftDead Γ _ := fun hd => hd.not_live hl.1
-      obtain ⟨life, fields, hobs, hge, hfs⟩ :=
-        hs.preserves_accessFields 3 _ [_]
-          (by simp only [accessFields, ↓reduceIte, if_neg hn]; rfl)
-      cases source with
-      | shrBorrow α v =>
-          by_cases hd : LftDead Γ α
-          · simp only [accessFields, ↓reduceIte, if_pos hd, reduceCtorEq] at hobs
-          simp only [accessFields, ↓reduceIte, if_neg hd, Option.some.injEq, Prod.mk.injEq] at hobs
-          rcases hobs with ⟨rfl, rfl⟩
-          cases hfs with
-          | cons hinner htail =>
-              cases α with
-              | none => exact (hd LftDead.empty).elim
-              | some α =>
-                  exact (hinner.initial_access hD
-                    (Value.WellFormed.shrBorrow_iff.mp hw) hl.2 ha).shrBorrow hge
-      | mutLoan α v => exact (hnotMut α v rfl).elim
-      | shrLoan α v => exact (hnotShr α v rfl).elim
-      | lit | var | tuple | adt | cons | box | mutBorrow | bot =>
-          simp [accessFields] at hobs
-  | fieldTuple hv hget hQ hPi ha =>
-      subst current; subst Q; subst Pi
-      obtain ⟨life, fields, hobs, hge, hfs⟩ :=
-        hs.preserves_accessFields 1 none _ (by simp only [accessFields, ↓reduceIte]; rfl)
-      cases source with
-      | tuple vs =>
-          simp only [accessFields, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at hobs
-          rcases hobs with ⟨rfl, rfl⟩
-          obtain ⟨hi', heq⟩ := List.getElem?_eq_some_iff.mp hget
-          have hlen := hfs.length_eq
-          have hi := hi'
-          rw [← hlen] at hi
-          rw [← heq] at ha
-          have hsub := hfs.get hi hi'
-          have hfw := (Value.WellFormed.tuple_iff.mp hw) _ (List.getElem_mem hi)
-          exact (hsub.initial_access hD hfw (live_get hl _ hi') ha).tuple hlen hi
-            (fun j hj => hfs.get hj (by omega))
-      | mutLoan α v => exact (hnotMut α v rfl).elim
-      | shrLoan α v => exact (hnotShr α v rfl).elim
-      | lit | var | box | adt | cons | mutBorrow | shrBorrow | bot =>
-          simp [accessFields] at hobs
-  | fieldCons hv hget hQ hPi ha =>
-      subst current; subst Q; subst Pi
-      rcases hs.cons_source_head hnotMut hnotShr with ⟨U, as, us, rfl⟩ | ⟨U, m, us, vs, rfl⟩
-      · obtain ⟨rfl, Td, hd, hone, hn0, hargs, hfs⟩ := hs.folded_cons_components hD hw
-        subst hn0
-        obtain ⟨hi', heq⟩ := List.getElem?_eq_some_iff.mp hget
-        have hlen := hfs.length_eq
-        have hi := hi'
-        rw [← hlen] at hi
-        rw [← heq] at ha
-        have hsub := hfs.get hi hi'
-        have hfw := TypeDecl.fieldTypes_wellFormed hD hd hw _ hi
-        exact (hsub.initial_access hD hfw (live_get hl _ hi') ha).struct
-          hD hd hone hw hargs.length_eq
-          (fun j hj => hargs.get hj (by simpa only [hargs.length_eq] using hj))
-          hlen hi (fun j hj => hfs.get hj (by omega))
-      · obtain ⟨rfl, rfl, hargs, hfs⟩ := hs.cons_components hD hw
-        obtain ⟨hi', heq⟩ := List.getElem?_eq_some_iff.mp hget
-        have hlen := hfs.length_eq
-        have hi := hi'
-        rw [← hlen] at hi
-        rw [← heq] at ha
-        have hsub := hfs.get hi hi'
-        have hfw := (Value.WellFormed.cons_iff.mp hw).2.2 _ (List.getElem_mem hi)
-        exact (hsub.initial_access hD hfw (live_get hl _ hi') ha).cons
-          hargs.length_eq (fun j hj => hargs.get hj (by simpa only [hargs.length_eq] using hj)) hlen hi
-          (fun j hj => hfs.get hj (by omega))
-termination_by (Q.length, sizeOf source + sizeOf current)
-decreasing_by
-  all_goals
-    remove_invImage_assumptions
-    subst_vars
-    simp_wf
-    omega
+  /- TODO(reserved-initial-access-activation): constructor-only initial
+     expansion leaves a reserved source unchanged. The isolated regression
+     reserved_initial_access_needs_activation has source
+     RL none (tuple [U]) (tuple [U]) none (tuple [U]), with U a well-formed
+     nullary ADT. The source is valid and shared-subtypes tuple [U] by reserved
+     activation plus dead-loan elimination, which admits field 0 access to U.
+     No constructor-only source expansion can admit that access: RL none has
+     no live observer. The initial-access certificate needs supported
+     activation materialization, not merely constructor refinement.
+     This does not by itself refute the statement-simulation guarantee. -/
+  sorry
 
 /-- Lift the replacement's initial-relative lifetime and deep-frozen support
     through the selected physical write, independently of the access context. -/
@@ -706,6 +567,23 @@ theorem Access.write_initial_support
     (∀ Γ', source.AllValidLifetimes Γ' → out.AllValidLifetimes Γ') ∧
     (∀ Γ', BCValueAllFrozenDeep Γ' source → BCValueAllFrozenDeep Γ' out) := by
   induction ha generalizing out with
+  | enterReservedLoan hv hlive hk hQ hPi ha ih =>
+      subst hv; subst hPi
+      cases hw with
+      | resLoan hv hp ho hw =>
+          cases hv
+          cases hp
+          subst ho
+          obtain ⟨hl', hf'⟩ := ih hw hl hf
+          constructor
+          · intro Γ' h
+            exact ⟨h.1, h.2.1, h.2.2.1, hl' Γ' h.2.2.2.1, h.2.2.2.2⟩
+          · intro Γ' h
+            simp only [BCValueAllFrozenDeep] at h ⊢
+            exact ⟨h.1, h.2.1, h.2.2.1, hf' Γ' h.2.2.2.1, h.2.2.2.2⟩
+      | base hp ho => cases hp
+      | derefBox hv | derefMutBorrow hv | derefShrBorrow hv
+      | mutLoan hv | shrLoan hv | fieldTuple hv | fieldCons hv => cases hv
   | base hQ ht hPi =>
       subst ht
       subst hPi

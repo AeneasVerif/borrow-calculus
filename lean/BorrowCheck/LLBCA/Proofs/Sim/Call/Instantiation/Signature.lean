@@ -119,6 +119,35 @@ theorem subst_eq_substDecl_of_support {σ : BC.Subst} {T_d : BC.TypeDecl}
         (fun β hb => hl β (by simp [BC.Value.allLifetimes, hb]))
       have hτ := ih (fun β hb => hl β (by simp [BC.Value.allLifetimes, hb])) ht
       simp only [BC.Value.subst, BC.Value.substDecl, ha, hτ]
+  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
+      intro hl ht
+      have ha := option_subst_eq (σ := σ) (α := α)
+        (fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ]))
+      have hb := option_subst_eq (σ := σ) (α := β)
+        (fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ]))
+      have hp := ihp
+        (fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ]))
+        (fun a ha => ht a (by simp [BC.Value.typeVars, ha]))
+      have hc := ihc
+        (fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ]))
+        (fun a ha => ht a (by simp [BC.Value.typeVars, ha]))
+      have hf := ihf
+        (fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ]))
+        (fun a ha => ht a (by simp [BC.Value.typeVars, ha]))
+      simp only [BC.Value.subst, BC.Value.substDecl, ha, hb, hp, hc, hf]
+  | resBorrow α τ_p β τ_f ihp ihf =>
+      intro hl ht
+      have ha := option_subst_eq (σ := σ) (α := α)
+        (fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ]))
+      have hb := option_subst_eq (σ := σ) (α := β)
+        (fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ]))
+      have hp := ihp
+        (fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ]))
+        (fun a ha => ht a (by simp [BC.Value.typeVars, ha]))
+      have hf := ihf
+        (fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ]))
+        (fun a ha => ht a (by simp [BC.Value.typeVars, ha]))
+      simp only [BC.Value.subst, BC.Value.substDecl, ha, hb, hp, hf]
   | mutLoan α τ ih =>
       intro hl ht
       simp only [BC.Value.typeVars] at ht
@@ -285,6 +314,29 @@ theorem subst_allValid_of_support {Γ : BC.LftCtx} {σ : BC.Subst} (τ : BC.Valu
   | box τ ih =>
       simpa only [BC.Value.allLifetimes, BC.Value.typeVars, BC.Value.subst,
         BC.Value.AllValidLifetimes] using ih
+  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
+      intro hl ht
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
+      refine ⟨option_subst_live α ?_, option_subst_live β ?_,
+        ihp ?_ ?_, ihc ?_ ?_, ihf ?_ ?_⟩
+      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
+      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
+      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
+      · exact fun a ha => ht a (by simp [BC.Value.typeVars, ha])
+      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
+      · exact fun a ha => ht a (by simp [BC.Value.typeVars, ha])
+      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
+      · exact fun a ha => ht a (by simp [BC.Value.typeVars, ha])
+  | resBorrow α τ_p β τ_f ihp ihf =>
+      intro hl ht
+      simp only [BC.Value.subst, BC.Value.AllValidLifetimes]
+      refine ⟨option_subst_live α ?_, option_subst_live β ?_, ihp ?_ ?_, ihf ?_ ?_⟩
+      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
+      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
+      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
+      · exact fun a ha => ht a (by simp [BC.Value.typeVars, ha])
+      · exact fun γ hγ => hl γ (by simp [BC.Value.allLifetimes, hγ])
+      · exact fun a ha => ht a (by simp [BC.Value.typeVars, ha])
   | adt T αs τs ih =>
       intro hl ht
       simp only [BC.Value.allLifetimes] at hl

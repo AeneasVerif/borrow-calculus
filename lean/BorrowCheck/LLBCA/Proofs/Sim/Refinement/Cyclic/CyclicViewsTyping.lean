@@ -31,6 +31,19 @@ private theorem cml_shape (vis : Bool) (ℓ : LoanId)
   cases vis with
   | false | true => simp only [Value.toBC, BC.Value.shape]
 
+private theorem resLoan_shape (vis : Bool) (ℓ : LoanId) (a₀ : Lifetime) (α : Option Lifetime)
+    (p : BC.Value) (c : Value) (b₀ β : Lifetime) (f : BC.Value) (ts : List BC.Value) :
+    (Value.resLoan vis ℓ a₀ α p c b₀ β f ts).toBC.shape =
+      if vis then c.toBC.shape else (latestFuture f ts).shape := by
+  cases vis with
+  | false | true => simp only [Value.toBC, BC.Value.shape, Bool.false_eq_true, if_false, if_true]
+
+private theorem crl_shape (vis : Bool) (ℓ : LoanId) (b₀ β : Lifetime)
+    (f : BC.Value) (ts : List BC.Value) (c : Value) :
+    (Value.cyclicResLoan vis ℓ b₀ β f ts c).toBC.shape = (latestFuture f ts).shape := by
+  cases vis with
+  | false | true => simp only [Value.toBC, BC.Value.shape]
+
 private theorem latest_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {τ σ : BC.Value} {τs σs : List BC.Value}
     (hs : List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs τs)
@@ -87,7 +100,20 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
   case h_16 =>
       obtain ⟨rfl, rfl, rfl, hb, hs⟩ := h
       simpa only [cml_shape] using latest_shape hs hb.toShape
-  case h_17 => cases h
+  case h_17 =>
+      obtain ⟨he, hc⟩ := h
+      cases he
+      simp only [resLoan_shape, CyclicRepr.toBC_shape hc]
+  case h_19 | h_20 =>
+      obtain ⟨he, hc⟩ := h
+      cases he
+      simp only [Value.toBC]
+  case h_21 =>
+      obtain ⟨he, hc⟩ := h
+      cases he
+      simp only [crl_shape]
+  case h_18 | h_22 => cases h; rfl
+  case h_23 => cases h
 termination_by sizeOf v
 
 theorem CyclicReprList.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
@@ -129,6 +155,42 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
     (h : SharedSubtypeVT D Δ Γ v σ) : SharedSubtypeVT D Δ Γ w σ := by
   induction h generalizing w Γwf Α₀ Α₁ allow₀ allow₁ with
+  | resLoanDeadRight ht hd hp hf hi ih =>
+      exact .resLoanDeadRight ht hd hp hf (ih hΓ hrel hsrc hw)
+  | resBorrowDeadRight ht hd hi ih =>
+      exact .resBorrowDeadRight ht hd (ih hΓ hrel hsrc hw)
+  | resLoan hv ha hb hp hc hm hs ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      exact .resLoan rfl ha hb hp (ih hΓ hr hsrc.2.2.2.1 hw.2.2.2.1) hm hs
+  | resBorrow hv ha hb hm hf hs =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .resBorrow rfl ha hb hm hf hs
+  | cyclicResLoan hv hb hm hs =>
+      rw [hv] at hrel
+      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      exact .cyclicResLoan rfl hb hm hs
+  | cyclicResBorrow hv ht hb hm hf hc =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .cyclicResBorrow rfl ht hb hm hf hc
+  | activatedResLoan hv ht hd hp hc hl ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      exact .activatedResLoan rfl ht hd hp hc (ih hΓ hr hsrc.2.2.1 hw.2.2.1)
+  | activatedResBorrow hv ht hl ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      exact .activatedResBorrow rfl ht (ih hΓ hr hsrc.2.1 hw.2.1)
+  | activatedResLoanSkip hv hl ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      exact .activatedResLoanSkip rfl (ih hΓ hr hsrc.2.2.1 hw.2.2.1)
+  | activatedResBorrowSkip hv hl ih =>
+      rw [hv] at hrel hsrc
+      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      exact .activatedResBorrowSkip rfl (ih hΓ hr hsrc.2.1 hw.2.1)
   | lit hv hσ =>
       rw [hv] at hrel
       rw [hrel.invert]

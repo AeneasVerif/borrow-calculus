@@ -9,6 +9,9 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- A proof-only list of the concrete values stored inside variable wrappers. -/
 def varPayloads : Value → List Value
+  | .resLoan _ _ _ _ _ v _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v
+  | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => varPayloads v
+  | .resBorrow .. | .cyclicResBorrow .. => []
   | .lit _ => []
   | .var _ v => v :: varPayloads v
   | .tuple vs => vs.flatMap varPayloads
@@ -33,6 +36,10 @@ theorem read_var_mem_payloads {v w : Value} {P : PathElems} {name : String}
     (h : Read v P (.var name w)) : w ∈ varPayloads v := by
   generalize hv : Value.var name w = r at h
   induction h with
+  | resLoan hs hp hr ih | cyclicResLoan hs hp hr ih
+  | activatedResLoan hs hp hr ih | activatedResBorrow hs hp hr ih =>
+      subst_vars
+      simpa only [varPayloads] using ih rfl
   | base hp he =>
       subst_vars
       simp only [varPayloads]
@@ -84,6 +91,15 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case transRule =>
     intro Α Λ v₀ v₁ v₂ hs ht ihs iht
     exact iht.trans ihs
+  case resLoan | activatedResLoan | activatedResBorrow | activatedResLoanLeft | activatedResBorrowLeft =>
+    intros
+    subst_vars
+    simp only [varPayloads]
+    assumption
+  case resBorrow | cyclicResBorrow | cyclicResLoan | activatedResLoanRight | activatedResBorrowRight =>
+    intros
+    subst_vars
+    simp only [varPayloads]
   case mutBorrow => intros; subst_vars; simp only [varPayloads]; assumption
   case cyclicMutBorrow => intros; subst_vars; simp only [varPayloads]
   case deadMutBorrow =>
@@ -161,10 +177,30 @@ theorem subtype_varPayloads {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case box => intros; trivial
   case bot => intros; trivial
   case adt => intros; trivial
+  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
+    intros
+    trivial
 
 theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
     ∃ name P, Read v P (.var name w) := by
   cases v with
+  | resBorrow | cyclicResBorrow => simp only [varPayloads, List.not_mem_nil] at h
+  | resLoan vis ℓ a₀ α p current b₀ β f ts =>
+      simp only [varPayloads] at h
+      obtain ⟨name, P, hr⟩ := mem_payloads_read current h
+      exact ⟨name, .loan :: P, .resLoan rfl rfl hr⟩
+  | cyclicResLoan vis ℓ b₀ β f ts current =>
+      simp only [varPayloads] at h
+      obtain ⟨name, P, hr⟩ := mem_payloads_read current h
+      exact ⟨name, .loan :: P, .cyclicResLoan rfl rfl hr⟩
+  | activatedResLoan α p c β f current =>
+      simp only [varPayloads] at h
+      obtain ⟨name, P, hr⟩ := mem_payloads_read current h
+      exact ⟨name, .loan :: P, .activatedResLoan rfl rfl hr⟩
+  | activatedResBorrow α p β f current =>
+      simp only [varPayloads] at h
+      obtain ⟨name, P, hr⟩ := mem_payloads_read current h
+      exact ⟨name, .loan :: P, .activatedResBorrow rfl rfl hr⟩
   | lit l => simp only [varPayloads, List.not_mem_nil] at h
   | var name v =>
       simp only [varPayloads, List.mem_cons] at h

@@ -62,6 +62,20 @@ private theorem Value.EndTransform.tuple_sharedView {Δ : TyVarCtx}
               List.getElem_set_ne (fun heq => hji heq.symm)]))
     exact BC.Compat.trans (hback.toCompat hD htargetWf.toBC) hcompat
   cases hview with
+  | resLoanDeadRight ht hd hp hf hi =>
+      have hsmall := resLoanRight_rank ht
+      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      subst ht
+      exact .resLoanDeadRight rfl hd hp hf
+        (h.tuple_sharedView hD hlookup htargetWf hΓΓ' hi)
+  | resBorrowDeadRight ht hd hi =>
+      have hsmall := resBorrowRight_rank ht
+      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      subst ht
+      exact .resBorrowDeadRight rfl hd
+        (h.tuple_sharedView hD hlookup htargetWf hΓΓ' hi)
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | var hv hτ hcontains => cases hv
   | tuple hsource hτ hlen hcomponents =>
       injection hsource with hvalues
@@ -189,10 +203,19 @@ theorem Value.EndTransform.tuple {Δ : TyVarCtx}
             simp only [List.getElem_set_ne (fun heq => hji heq.symm)]
             exact Value.CyclicLinksR.refl (fun _ => .refl)))
     sharedLoanUnique := ?_
+    reservedRecords := by
+      apply Values.reservedRecords_relR (by simp) _ 0
+      intro j hj
+      by_cases hji : j = i
+      · subst j
+        simpa only [List.getElem_set_self (by simpa using hi), hget] using h.reservedRecords
+      · rw [List.getElem_set_ne (fun he => hji he.symm)]
+        exact Value.ReservedRecordsR.refl (fun _ => .refl) _
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
         exact ⟨.tuple (vs.set i target), π, .base hP rfl,
@@ -615,6 +638,20 @@ private theorem Value.EndTransform.adt_sharedView {Δ : TyVarCtx}
       Value.EndTransform.adt_subtypeBack h hlookup hΓΓ'
     exact BC.Compat.trans (hback.toCompat hD htargetWf.toBC) hcompat
   cases hview with
+  | resLoanDeadRight ht hd hp hf hi =>
+      have hsmall := resLoanRight_rank ht
+      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      subst ht
+      exact .resLoanDeadRight rfl hd hp hf
+        (h.adt_sharedView hD hlookup htargetWf hΓΓ' hi)
+  | resBorrowDeadRight ht hd hi =>
+      have hsmall := resBorrowRight_rank ht
+      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      subst ht
+      exact .resBorrowDeadRight rfl hd
+        (h.adt_sharedView hD hlookup htargetWf hΓΓ' hi)
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | var hv hτ hcontains => cases hv
   | adt hsource hτv hd hα hlenτ hcompat hm hfield hlen hcomponents =>
       injection hsource with e1 e2 e3 e4 e5 e6
@@ -738,10 +775,19 @@ theorem Value.EndTransform.adt {Δ : TyVarCtx}
             simp only [List.getElem_set_ne (fun heq => hji heq.symm)]
             exact Value.CyclicLinksR.refl (fun _ => .refl)))
     sharedLoanUnique := ?_
+    reservedRecords := by
+      apply Values.reservedRecords_relR (by simp) _ 0
+      intro j hj
+      by_cases hji : j = i
+      · subst j
+        simpa only [List.getElem_set_self (by simpa using hi), hget] using h.reservedRecords
+      · rw [List.getElem_set_ne (fun he => hji he.symm)]
+        exact Value.ReservedRecordsR.refl (fun _ => .refl) _
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
         exact ⟨.adt T n? cons αs τs (vs.set i target), π,

@@ -2,7 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshotLocal
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshotSource
-public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Refinement
+public import BorrowCheck.LLBCA.Proofs.CheckedRefinement
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsInvariant
 
 @[expose] public section
 
@@ -57,6 +58,20 @@ theorem Value.cyclicSnapshot_allValid
     (v.cyclicSnapshot bases hidden).AllValidLifetimes Γ := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
+  | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+      exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
+        c.cyclicSnapshot_allValid hidden hal.2.2.2.2.1
+          (hb.subread (Read.resLoan rfl rfl (.base rfl rfl))), hal.2.2.2.2.2⟩
+  | resBorrow | cyclicResBorrow => exact hal
+  | activatedResLoan α p c β f l =>
+      exact ⟨hal.1, hal.2.1, l.cyclicSnapshot_allValid hidden hal.2.2.1
+        (hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))), hal.2.2.2⟩
+  | activatedResBorrow α p β f b =>
+      exact ⟨hal.1, hal.2.1, b.cyclicSnapshot_allValid hidden hal.2.2.1
+        (hb.subread (Read.activatedResBorrow rfl rfl (.base rfl rfl))), hal.2.2.2⟩
+  | cyclicResLoan vis ℓ β₀ β f ts c =>
+      exact ⟨hal.1, hal.2.1, c.cyclicSnapshot_allValid true hal.2.2.1
+        (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl))), hal.2.2.2⟩
   | lit l | mutLoan vis ℓ α₀ α τ_f τs => exact hal
   | var name c =>
       exact c.cyclicSnapshot_allValid hidden hal
@@ -193,7 +208,8 @@ theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
         rwa [Env.bindings_eq_curFrame_append, List.getElem?_append_right houter] at hget
       have hf := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
       exact v.cyclicSnapshot_allValid hidden hf (Value.snapshot_lives_of_partners (hv.weak hΩ.declsWf) hf hp)
-  exact .cyclic hlook hr hcheck (v.cyclicSnapshot_pairs hidden hΩ.declsWf hv hb hp hw)
+  have hpairs := hΩ.toWellFormed.cyclicPairs_of_closed hinv.closedCycles hlook
+  exact .cyclic hlook hr hcheck (v.cyclicSnapshot_pairs hidden hΩ.declsWf hv hb hp hpairs hw)
     (.base hlook (.base rfl rfl) rfl)
 
 /-- A source-snapshot pass is a real checked cyclic refinement. All binding
@@ -210,11 +226,7 @@ theorem Env.SimInvariant.cyclicSnapshot_step
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
-    intro π vis ℓ α τ_f τs hr
-    have hr' : EnvRead (Env.consAnonList [] Ω) π (.cyclicMutLoan vis ℓ α τ_f τs) := by
-      simpa only [Env.consAnonList_nil] using hr
-    obtain ⟨π_b, β, τ_p, τ_c, c, hc, hp⟩ := hinv.closedCycles hr'
-    exact ⟨π_b, β, τ_p, τ_c, c, by simpa only [Env.consAnonList_nil] using hc, hp⟩
+    simpa only [Env.consAnonList_nil] using hinv.closedCycles
   exact hinv.cyclicSnapshot_step_of_bounds hidden
     (hΩ.toWellFormed.snapshot_bounds htable hlook)
     (hclosed.snapshot_partners htable hlook) hlook

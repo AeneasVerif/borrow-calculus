@@ -58,15 +58,34 @@ private theorem Value.toMutOrCyclicBorrow_mutBorrowId {v v_c : Value} {ℓ : Loa
   | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot =>
       simp [Value.toMutOrCyclicBorrow] at h
+  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      simp [Value.toMutOrCyclicBorrow] at h
+
+private theorem Value.toMutOrCyclicBorrow_toBorrowCurrent {v v_c : Value} {ℓ : LoanId}
+    (h : v.toMutOrCyclicBorrow = some (ℓ, v_c)) :
+    v.toBorrowCurrent = some (ℓ, v_c) := by
+  cases v with
+  | mutBorrow | cyclicMutBorrow =>
+      simpa only [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] using h
+  | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot
+  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      simp [Value.toMutOrCyclicBorrow] at h
 
 private theorem Value.toMutOrCyclicLoan_loanId {v : Value} {ℓ : LoanId}
     (h : v.toMutOrCyclicLoan = some ℓ) : v.loanId = some ℓ := by
   cases v with
-  | mutLoan | cyclicMutLoan =>
+  | mutLoan | cyclicMutLoan | resLoan | cyclicResLoan =>
       simp_all [Value.toMutOrCyclicLoan, Value.loanId]
   | lit | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot =>
       simp [Value.toMutOrCyclicLoan] at h
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
+      simp [Value.toMutOrCyclicLoan] at h
+
+theorem Value.loanId_of_mutOrCyclic {v : Value} {ℓ : LoanId}
+    (h : v.toMutOrCyclicLoan = some ℓ) : v.loanId = some ℓ :=
+  Value.toMutOrCyclicLoan_loanId h
 
 private theorem Value.toMutOrCyclicBorrow_mem_loans {v v_c : Value} {ℓ : LoanId}
     (h : v.toMutOrCyclicBorrow = some (ℓ, v_c)) : ℓ ∈ v.loans := by
@@ -76,14 +95,28 @@ private theorem Value.toMutOrCyclicBorrow_mem_loans {v v_c : Value} {ℓ : LoanI
   | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot =>
       simp [Value.toMutOrCyclicBorrow] at h
+  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+      simp [Value.toMutOrCyclicBorrow] at h
+
+private theorem Value.toBorrowCurrent_mem_loans {v v_c : Value} {ℓ : LoanId}
+    (h : v.toBorrowCurrent = some (ℓ, v_c)) : ℓ ∈ v.loans := by
+  cases v with
+  | mutBorrow | cyclicMutBorrow | resLoan | cyclicResLoan =>
+      simp_all [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow, Value.loans]
+  | lit | var | tuple | box | mutLoan | deadMutBorrow | cyclicMutLoan
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
+      simp [Value.toBorrowCurrent, Value.toMutOrCyclicBorrow] at h
 
 theorem Value.toMutOrCyclicLoan_mem_loans {v : Value} {ℓ : LoanId}
     (h : v.toMutOrCyclicLoan = some ℓ) : ℓ ∈ v.loans := by
   cases v with
-  | mutLoan | cyclicMutLoan =>
+  | mutLoan | cyclicMutLoan | resLoan | cyclicResLoan =>
       simp_all [Value.toMutOrCyclicLoan, Value.loans]
   | lit | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow
       | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot =>
+      simp [Value.toMutOrCyclicLoan] at h
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
       simp [Value.toMutOrCyclicLoan] at h
 
 private theorem DirectBorrowDep.source_mem {Ω : Env} {ℓ ℓ' : LoanId} {n : Nat}
@@ -92,13 +125,29 @@ private theorem DirectBorrowDep.source_mem {Ω : Env} {ℓ ℓ' : LoanId} {n : N
   | borrow hread hborrow _ _ _ =>
       exact hread.loanSet_subset
         (by simpa [Value.loanSet] using
-          Value.toMutOrCyclicBorrow_mem_loans hborrow)
+          Value.toBorrowCurrent_mem_loans hborrow)
   | loan hread hborrow _ _ _ =>
       exact hread.loanSet_subset
         (by simpa [Value.loanSet] using
-          Value.toMutOrCyclicBorrow_mem_loans hborrow)
+          Value.toBorrowCurrent_mem_loans hborrow)
 
 namespace BorrowDep
+
+/-- The complete current-owner loan edge, including pending and cyclic RL. -/
+theorem loan_current {Ω : Env} {π : Path} {P : PathElems}
+    {v_b v v_l : Value} {ℓ ℓ' : LoanId}
+    (hread : EnvRead Ω π v_b) (hcurrent : v_b.toBorrowCurrent = some (ℓ, v))
+    (hinner : Read v P v_l) (hloan : v_l.toMutOrCyclicLoan = some ℓ') :
+    BorrowDep Ω ℓ ℓ' (PathElems.derefCount P) :=
+  .single (.loan hread hcurrent hinner hloan rfl)
+
+/-- The complete current-owner borrow edge, including whole RB/CRB targets. -/
+theorem borrow_current {Ω : Env} {π : Path} {P : PathElems}
+    {v_b v v' : Value} {ℓ ℓ' : LoanId}
+    (hread : EnvRead Ω π v_b) (hcurrent : v_b.toBorrowCurrent = some (ℓ, v))
+    (hinner : Read v P v') (htarget : v'.mutBorrowId = some ℓ') :
+    BorrowDep Ω ℓ ℓ' (1 + PathElems.derefCount P) :=
+  .single (.borrow hread hcurrent hinner htarget rfl)
 
 /-- `BorrowDep-Loan` at its canonical count. -/
 theorem loan {Ω : Env} {π : Path} {P : PathElems}
@@ -108,7 +157,7 @@ theorem loan {Ω : Env} {π : Path} {P : PathElems}
     (hinner : Read v P v_l)
     (hloan : v_l.toMutOrCyclicLoan = some ℓ') :
     BorrowDep Ω ℓ ℓ' (PathElems.derefCount P) :=
-  .single (.loan hread hborrow hinner hloan rfl)
+  .single (.loan hread (Value.toMutOrCyclicBorrow_toBorrowCurrent hborrow) hinner hloan rfl)
 
 /-- `BorrowDep-Borrow` at its canonical count. -/
 theorem borrow {Ω : Env} {π : Path} {P : PathElems}
@@ -118,7 +167,8 @@ theorem borrow {Ω : Env} {π : Path} {P : PathElems}
     (hinner : Read v P v')
     (htarget : v'.toMutOrCyclicBorrow = some (ℓ', v'_c)) :
     BorrowDep Ω ℓ ℓ' (1 + PathElems.derefCount P) :=
-  .single (.borrow hread hborrow hinner htarget rfl)
+  .single (.borrow hread (Value.toMutOrCyclicBorrow_toBorrowCurrent hborrow) hinner
+    (Value.toMutOrCyclicBorrow_mutBorrowId htarget) rfl)
 
 /-- Transitivity at the summed count. -/
 private theorem trans' {Ω : Env} {ℓ ℓ'' ℓ' : LoanId} {n m : Nat}

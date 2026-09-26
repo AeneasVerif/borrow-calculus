@@ -43,6 +43,10 @@ inductive Value where
   | mutBorrow : LoanId → Value → Value
   | cyclicMutLoan : LoanId → BC.Value → Value
   | cyclicMutBorrow : LoanId → BC.Value → Value → Value
+  | resBorrow : LoanId → BC.Value → Value
+  | cyclicResBorrow : LoanId → BC.Value → Value
+  | resLoan : LoanId → Value → BC.Value → Value
+  | cyclicResLoan : LoanId → BC.Value → Value → Value
   | shrLoan : LoanId → Value → Value
   | shrBorrow : LoanId → Projs → BC.Value → Value
   | box : Value → Value
@@ -57,6 +61,8 @@ def Value.loans : Value → List LoanId
   | .tuple vs | .adt _ _ _ vs => Values.loans vs
   | .mutLoan ℓ _ | .cyclicMutLoan ℓ _ | .shrBorrow ℓ _ _ => [ℓ]
   | .mutBorrow ℓ v | .cyclicMutBorrow ℓ _ v | .shrLoan ℓ v => ℓ :: v.loans
+  | .resBorrow ℓ _ | .cyclicResBorrow ℓ _ => [ℓ]
+  | .resLoan ℓ v _ | .cyclicResLoan ℓ _ v => ℓ :: v.loans
   | .box v => v.loans
 
 def Values.loans : List Value → List LoanId
@@ -171,6 +177,10 @@ attribute [typst "vml" [true, true]] Value.mutLoan
 attribute [typst "vmb" [true, false]] Value.mutBorrow
 attribute [typst "vcml" [true, true]] Value.cyclicMutLoan
 attribute [typst "vcmb" [true, true, false]] Value.cyclicMutBorrow
+attribute [typst "vrb" [true, true]] Value.resBorrow
+attribute [typst "vcrb" [true, true]] Value.cyclicResBorrow
+attribute [typst "vrl" [true, false, true]] Value.resLoan
+attribute [typst "vcrl" [true, true, false]] Value.cyclicResLoan
 attribute [typst "vsl" [true, false]] Value.shrLoan
 attribute [typst "vsb" [true, false, true]] Value.shrBorrow
 attribute [typst "vbox" [false]] Value.box

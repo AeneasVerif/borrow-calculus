@@ -42,6 +42,25 @@ theorem substLifetimes_fixed {ρ : Lifetime → Lifetime} :
       intro h
       simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
       simp only [BC.Value.substLifetimes, option_fixed h.1.1, ihp h.1.2, ihc h.2]
+  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
+      intro h
+      have ha := option_fixed (α := α)
+        (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
+      have hb := option_fixed (α := β)
+        (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
+      have hp := ihp (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
+      have hc := ihc (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
+      have hf := ihf (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
+      simp only [BC.Value.substLifetimes, ha, hb, hp, hc, hf]
+  | resBorrow α τ_p β τ_f ihp ihf =>
+      intro h
+      have ha := option_fixed (α := α)
+        (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
+      have hb := option_fixed (α := β)
+        (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
+      have hp := ihp (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
+      have hf := ihf (fun γ hγ => h γ (by simp [BC.Value.allLifetimes, hγ]))
+      simp only [BC.Value.substLifetimes, ha, hb, hp, hf]
   | shrBorrow α τ ih =>
       intro h
       simp only [BC.Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
@@ -92,6 +111,12 @@ theorem substLifetimes_subst_comm {σ : BC.Subst} {ρ ρ' : Lifetime → Lifetim
   | mutBorrow α τ_p τ_c ihp ihc =>
       simp only [BC.Value.subst, BC.Value.substLifetimes, hL, Option.map_map,
         Function.comp_def, hcomm, ihp, ihc]
+  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
+      simp only [BC.Value.subst, BC.Value.substLifetimes, hL, Option.map_map,
+        Function.comp_def, hcomm, ihp, ihc, ihf]
+  | resBorrow α τ_p β τ_f ihp ihf =>
+      simp only [BC.Value.subst, BC.Value.substLifetimes, hL, Option.map_map,
+        Function.comp_def, hcomm, ihp, ihf]
   | shrBorrow α τ ih =>
       simp only [BC.Value.subst, BC.Value.substLifetimes, hL, Option.map_map,
         Function.comp_def, hcomm, ih]

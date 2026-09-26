@@ -12,14 +12,14 @@ theorem Read.bot_inv {τ : BC.Value} {P : PathElems} {v : Value}
   cases h with
   | base hp hv => exact ⟨hp, hv⟩
   | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv
-  | fieldTuple hv | fieldAdt hv => cases hv
+  | fieldTuple hv | fieldAdt hv | resLoan hv | cyclicResLoan hv => cases hv
 
 theorem Read.cyclicMutLoan_inv {ℓ : LoanId} {τ : BC.Value} {P : PathElems} {v : Value}
     (h : Read (.cyclicMutLoan ℓ τ) P v) : P = [] ∧ v = .cyclicMutLoan ℓ τ := by
   cases h with
   | base hp hv => exact ⟨hp, hv⟩
   | derefBox hv | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv
-  | fieldTuple hv | fieldAdt hv => cases hv
+  | fieldTuple hv | fieldAdt hv | resLoan hv | cyclicResLoan hv => cases hv
 
 theorem Read.box_cyclicMutLoan {ℓ : LoanId} {τ : BC.Value} {P : PathElems} {v : Value}
     (h : Read (.box (.cyclicMutLoan ℓ τ)) P (.box v)) : v = .cyclicMutLoan ℓ τ := by
@@ -29,7 +29,8 @@ theorem Read.box_cyclicMutLoan {ℓ : LoanId} {τ : BC.Value} {P : PathElems} {v
       cases hv
       have he := hr.cyclicMutLoan_inv.2
       cases he
-  | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
+  | mutBorrow hv | shrLoan hv | cyclicMutBorrow hv | fieldTuple hv | fieldAdt hv
+  | resLoan hv | cyclicResLoan hv => cases hv
 
 theorem PlaceEval.box_nil_inv {Ω : Env} {π π' : Path} {k : Capa} {v w : Value}
     (h : PlaceEval Ω π (.box v) [] k w π') : w = .box v ∧ π' = π := by
@@ -37,7 +38,7 @@ theorem PlaceEval.box_nil_inv {Ω : Env} {π π' : Path} {k : Capa} {v w : Value
   | base hp hw hπ => exact ⟨hw, hπ⟩
   | derefBox hv hp h => cases hp
   | derefMutBorrow hv | derefShrBorrow hv | enterSharedLoan hv | cyclicMutLoan hv
-  | fieldTuple hv | fieldAdt hv => cases hv
+  | fieldTuple hv | fieldAdt hv | cyclicResBorrow hv | enterReservedLoan hv => cases hv
 
 theorem Place.box_nil_inv {Ω : Env} {x : String} {i : Nat} {k : Capa}
     {v w : Value} {π : Path} (h : Place Ω ⟨x, []⟩ k w π)

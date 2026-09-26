@@ -162,6 +162,86 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hfuture, hcomp⟩ := repr_futures hD hc ht hw.2.2
       exact ⟨⟨hnew, hchild.symm.trans (hw.2.1.trans hc), hfuture⟩,
         repr_loan_compat hcomp⟩
+  | resLoan hv hw' hp hf hs hr =>
+      subst v; subst w
+      rename_i v_c v'_c vis ℓ α₀ β₀ β α τ_p τ'_p τ_f τ'_f τs τs'
+      have hbc := hw.toBC
+      obtain ⟨hc, hcp, hpf, hwp, hwf, hts⟩ := hw
+      obtain ⟨hcurrent, hchild⟩ := hr.weak_compat hD hc
+      obtain ⟨hfuture, hcomp⟩ := repr_futures hD hf hs ⟨hwf, hts⟩
+      have hnew : (Value.resLoan vis ℓ α₀ α τ'_p v'_c β₀ β τ'_f τs').WeakWellFormed D Δ :=
+        ⟨hcurrent, hchild.symm.trans (hcp.trans hp), hp.symm.trans (hpf.trans hf),
+          (BC.Compat.wellFormed_iff hD hp).mp hwp, hfuture⟩
+      refine ⟨hnew, BC.Compat.ofShape hbc hnew.toBC ?_⟩
+      cases vis with
+      | false => simpa only [Value.toBC, BC.Value.shape] using hcomp.toShape
+      | true => simpa only [Value.toBC, BC.Value.shape] using hchild.toShape
+  | resBorrow hv hw' hp hf hs =>
+      subst v; subst w
+      rename_i ℓ α₀ α β₀ β τ_p τ'_p τ_f τ'_f τs τs'
+      have hbc := hw.toBC
+      obtain ⟨hpf, hwp, hwf, hts⟩ := hw
+      obtain ⟨hcurrent, hcomp⟩ := repr_futures hD hp hs ⟨hwp, hts⟩
+      have hnew : (Value.resBorrow ℓ α₀ α τ'_p τs' β₀ β τ'_f).WeakWellFormed D Δ :=
+        ⟨hp.symm.trans (hpf.trans hf), hcurrent.1,
+          (BC.Compat.wellFormed_iff hD hf).mp hwf, hcurrent.2⟩
+      refine ⟨hnew, BC.Compat.ofShape hbc hnew.toBC ?_⟩
+      simp only [Value.toBC, BC.Value.shape]
+      exact congrArg₂ BC.Shape.mutBorrow hf.toShape hcomp.toShape
+  | activatedResLoan hv hw' hp hc hf hr =>
+      subst v; subst w
+      rename_i v_l v'_l α β τ_p τ'_p τ_c τ'_c τ_f τ'_f
+      have hbc := hw.toBC
+      have hsrcBC := hw.1
+      simp only [BC.Value.WellFormed] at hsrcBC
+      obtain ⟨hcurrent, hchild⟩ := hr.weak_compat hD hw.2.1
+      have hnewBC : (BC.Value.resLoan α τ'_p τ'_c β τ'_f).WellFormed D Δ.toBC := by
+        simp only [BC.Value.WellFormed]
+        exact ⟨hp.symm.trans (hsrcBC.1.trans hc), hp.symm.trans (hsrcBC.2.1.trans hf),
+          (BC.Compat.wellFormed_iff hD hp).mp hsrcBC.2.2.1,
+          (BC.Compat.wellFormed_iff hD hc).mp hsrcBC.2.2.2.1,
+          (BC.Compat.wellFormed_iff hD hf).mp hsrcBC.2.2.2.2⟩
+      have hnew : (Value.activatedResLoan α τ'_p τ'_c β τ'_f v'_l).WeakWellFormed D Δ :=
+        ⟨hnewBC, hcurrent, hchild.symm.trans (hw.2.2.trans (repr_loan_compat hf))⟩
+      refine ⟨hnew, BC.Compat.ofShape hbc hnew.toBC ?_⟩
+      simpa only [Value.toBC, BC.Value.shape] using hc.toShape
+  | activatedResBorrow hv hw' hp hf hr =>
+      subst v; subst w
+      rename_i v_b v'_b α β τ_p τ'_p τ_f τ'_f
+      have hbc := hw.toBC
+      have hsrcBC := hw.1
+      simp only [BC.Value.WellFormed] at hsrcBC
+      obtain ⟨hcurrent, hchild⟩ := hr.weak_compat hD hw.2.1
+      have hnewBC : (BC.Value.resBorrow α τ'_p β τ'_f).WellFormed D Δ.toBC := by
+        simp only [BC.Value.WellFormed]
+        exact ⟨hp.symm.trans (hsrcBC.1.trans hf),
+          (BC.Compat.wellFormed_iff hD hp).mp hsrcBC.2.1,
+          (BC.Compat.wellFormed_iff hD hf).mp hsrcBC.2.2⟩
+      have hnew : (Value.activatedResBorrow α τ'_p β τ'_f v'_b).WeakWellFormed D Δ :=
+        ⟨hnewBC, hcurrent,
+          hchild.symm.trans (hw.2.2.trans (.mutBorrow rfl rfl hf hp))⟩
+      refine ⟨hnew, BC.Compat.ofShape hbc hnew.toBC ?_⟩
+      simp only [Value.toBC, BC.Value.shape]
+      exact congrArg₂ BC.Shape.mutBorrow hf.toShape hp.toShape
+  | cyclicResLoan hv hw' hf hs hr =>
+      subst v; subst w
+      obtain ⟨hcurrent, hchild⟩ := hr.weak_compat hD hw.1
+      obtain ⟨hfuture, hcomp⟩ := repr_futures hD hf hs hw.2
+      refine ⟨⟨hcurrent, hfuture⟩, ?_⟩
+      rename_i v_c v'_c vis ℓ β₀ β τ_f τ'_f τs τs'
+      cases vis with
+      | false => simpa only [Value.toBC] using hcomp
+      | true =>
+          simpa only [Value.toBC] using
+            repr_loan_compat (α := some β) (β := some β) hcomp
+  | cyclicResBorrow hv hw' hp hf hs =>
+      subst v; subst w
+      obtain ⟨hfp, hwf, hwp, hts⟩ := hw
+      obtain ⟨hcurrent, hcomp⟩ := repr_futures hD hp hs ⟨hwp, hts⟩
+      refine ⟨⟨hf.symm.trans (hfp.trans hp),
+        (BC.Compat.wellFormed_iff hD hf).mp hwf, hcurrent⟩, ?_⟩
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl hf hcomp
   | fakeMutLoan hv hr hw' =>
       subst v; subst w
       simp only [Value.toBC]

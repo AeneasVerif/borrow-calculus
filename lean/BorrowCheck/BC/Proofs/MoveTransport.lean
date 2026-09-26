@@ -132,11 +132,31 @@ private theorem Forgettable.cons_inv {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   | shrBorrow hv => simp at hv
   | mutLoan hv _ _ => simp at hv
   | shrLoan hv _ _ => simp at hv
+  | resLoan hv _ _ => simp at hv
+  | resBorrow hv _ => simp at hv
   | adt hv => simp at hv
   | struct hv => simp at hv
   | bot hv => simp at hv
 
 /-! ### Inverting `SubtypeTF` for moveability, by source head -/
+
+private theorem resLoan_synthetic_size {α β : Option Lifetime} {p c f : Value} :
+    sizeOf (Value.mutLoan β f) < sizeOf (Value.resLoan α p c β f) := by
+  have hα : 0 < sizeOf α := by
+    cases α with
+    | none => simp
+    | some α => simp; omega
+  simp only [Value.mutLoan.sizeOf_spec, Value.resLoan.sizeOf_spec]
+  omega
+
+private theorem resBorrow_synthetic_size {α β : Option Lifetime} {p f : Value} :
+    sizeOf (Value.mutBorrow β f p) < sizeOf (Value.resBorrow α p β f) := by
+  have hα : 0 < sizeOf α := by
+    cases α with
+    | none => simp
+    | some α => simp; omega
+  simp only [Value.mutBorrow.sizeOf_spec, Value.resBorrow.sizeOf_spec]
+  omega
 
 /-- **Type-variable inversion.** A type variable below a moveable type is either
     move-declared or forgettable. -/
@@ -153,6 +173,16 @@ theorem Subtype.isMoveable_inv_var {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | succ n ih =>
         intro τ hs h hmv
         cases h with
+        | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
+        | resLoanRight he _ _ _ hsub =>
+            subst he
+            simp only [Value.isMoveable] at hmv
+            exact ih (lt_of_lt_of_le resLoan_synthetic_size (Nat.le_of_lt_succ hs))
+              hsub ⟨hmv.2.1, hmv.2.2⟩
+        | resBorrowRight he hsub =>
+            subst he
+            exact ih (lt_of_lt_of_le resBorrow_synthetic_size (Nat.le_of_lt_succ hs))
+              hsub (by simp only [Value.isMoveable])
         | refl he =>
             subst he
             simp only [Value.isMoveable] at hmv
@@ -208,6 +238,16 @@ theorem Subtype.isMoveable_inv_tuple {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     | succ n ih =>
         intro τ hs h hmv
         cases h with
+        | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
+        | resLoanRight he _ _ _ hsub =>
+            subst he
+            simp only [Value.isMoveable] at hmv
+            exact ih (lt_of_lt_of_le resLoan_synthetic_size (Nat.le_of_lt_succ hs))
+              hsub ⟨hmv.2.1, hmv.2.2⟩
+        | resBorrowRight he hsub =>
+            subst he
+            exact ih (lt_of_lt_of_le resBorrow_synthetic_size (Nat.le_of_lt_succ hs))
+              hsub (by simp only [Value.isMoveable])
         | refl he =>
             subst he
             simp only [Value.isMoveable] at hmv
@@ -271,6 +311,16 @@ theorem Subtype.isMoveable_inv_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     | succ n ih =>
         intro τ hs h hmv
         cases h with
+        | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
+        | resLoanRight he _ _ _ hsub =>
+            subst he
+            simp only [Value.isMoveable] at hmv
+            exact ih (lt_of_lt_of_le resLoan_synthetic_size (Nat.le_of_lt_succ hs))
+              hsub ⟨hmv.2.1, hmv.2.2⟩
+        | resBorrowRight he hsub =>
+            subst he
+            exact ih (lt_of_lt_of_le resBorrow_synthetic_size (Nat.le_of_lt_succ hs))
+              hsub (by simp only [Value.isMoveable])
         | refl he =>
             subst he
             simp only [Value.isMoveable] at hmv
@@ -318,6 +368,88 @@ theorem Subtype.isMoveable_inv_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
             exact absurd he (by simp)
   exact key (sizeOf τ₀ + 1) (Nat.lt_succ_self _) h hmv
 
+/-- A reserved loan below a moveable type is forgettable, or its future-loan
+    observer is dead and that future loan lies below a moveable type. -/
+theorem Subtype.isMoveable_inv_resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : LftSet} {α β : Option Lifetime} {p c f τ : Value}
+    (h : SubtypeTF D Δ Γ Α (.resLoan α p c β f) τ) (hmv : τ.isMoveable D Δ) :
+    Forgettable D Δ Γ Α false (.resLoan α p c β f) ∨
+      (LftDead Γ β ∧ ∃ ρ, Subtype D Δ Γ Α (.mutLoan β f) ρ ∧ ρ.isMoveable D Δ) := by
+  have key : ∀ n, ∀ {τ : Value}, sizeOf τ < n →
+      SubtypeTF D Δ Γ Α (.resLoan α p c β f) τ → τ.isMoveable D Δ →
+      Forgettable D Δ Γ Α false (.resLoan α p c β f) ∨
+        (LftDead Γ β ∧ ∃ ρ, Subtype D Δ Γ Α (.mutLoan β f) ρ ∧ ρ.isMoveable D Δ) := by
+    intro n
+    induction n with
+    | zero => intro τ hs; omega
+    | succ n ih =>
+        intro τ hs h hmv
+        cases h with
+        | refl he =>
+            subst he
+            simp only [Value.isMoveable] at hmv
+            rw [hmv.2.1]
+            exact Or.inr ⟨.empty, _, .refl rfl, rfl, hmv.2.2⟩
+        | bot he ht hf hc =>
+            subst he
+            exact Or.inl hf
+        | mutBorrowDeadRight ht hd hf hc hs => exact Or.inl hf
+        | shrBorrowDeadRight ht hd hf hs => exact Or.inl hf
+        | resLoan he ht ha hb hp hc hf =>
+            injection he
+            subst_vars
+            simp only [Value.isMoveable] at hmv
+            rw [hmv.2.1] at hb
+            have hd := LftDead.leDead LftDead.empty hb
+            exact Or.inr ⟨hd, _, .mutLoanDeadLeft rfl rfl hd hf.toSubtype, hmv.2.2⟩
+        | resLoanLeft he hpc hcf hforget hsub =>
+            injection he
+            subst_vars
+            have hwitness : ∃ ρ, Subtype D Δ Γ Α _ ρ ∧ ρ.isMoveable D Δ :=
+              ⟨_, hsub.toSubtype, hmv⟩
+            rcases Subtype.isMoveable_inv_mutLoan hsub hmv with hforget | ⟨hd, ht⟩
+            · cases hforget with
+              | mutLoan he hi hallow =>
+                  injection he
+                  subst_vars
+                  rcases hallow with hfalse | hd
+                  · cases hfalse
+                  · exact Or.inr ⟨hd, hwitness⟩
+              | var he | lit he | tuple he | mutBorrow he | shrBorrow he | shrLoan he
+              | resLoan he | resBorrow he | box he | adt he | struct he | cons he | bot he => cases he
+            · rcases hd with rfl | hd
+              · exact Or.inr ⟨.empty, hwitness⟩
+              · exact Or.inr ⟨hd, hwitness⟩
+        | resLoanRight ht hd hpc hcf hsub =>
+            subst ht
+            simp only [Value.isMoveable] at hmv
+            exact ih (lt_of_lt_of_le resLoan_synthetic_size (Nat.le_of_lt_succ hs))
+              hsub ⟨hmv.2.1, hmv.2.2⟩
+        | resBorrowRight ht hsub =>
+            subst ht
+            exact ih (lt_of_lt_of_le resBorrow_synthetic_size (Nat.le_of_lt_succ hs))
+              hsub (by simp only [Value.isMoveable])
+        | mutLoanRight he ht hsub hi =>
+            subst he; subst ht
+            simp only [Value.isMoveable] at hmv
+            obtain ⟨rfl, hmv⟩ := hmv
+            simp only [LftCtx.kill] at hsub
+            exact ih (by simp only [Value.mutLoan.sizeOf_spec] at hs; omega) hsub hmv
+        | mutLoanSame he ht hsub =>
+            subst he; subst ht
+            exact ih (by simp only [Value.mutLoan.sizeOf_spec] at hs; omega) hsub hmv.2
+        | shrLoanRight he ht hsub =>
+            subst he; subst ht
+            simp only [Value.isMoveable] at hmv
+            obtain ⟨rfl, hmv⟩ := hmv
+            exact ih (by simp only [Value.shrLoan.sizeOf_spec] at hs; omega)
+              (hsub.retarget_alpha (AlphaRetarget.same.insert_dead LftDead.empty)) hmv
+        | mutBorrow he | shrBorrow he | mutLoan he | shrLoan he | box he
+        | tuple he | adt he | cons he | consAdt he | adtStruct he | adtStructAdt he
+        | mutLoanDeadLeft he | shrLoanDeadLeft he | shrLoanSubsumed he
+        | resBorrow he | resBorrowLeft he => cases he
+  exact key (sizeOf τ + 1) (Nat.lt_succ_self _) h hmv
+
 /-- **Shared-loan inversion.** As `isMoveable_inv_mutLoan`, for shared loans.
 
     Unlike the other four inversions this one is stated at `Α = ∅`: at a nonempty
@@ -343,6 +475,16 @@ theorem Subtype.isMoveable_inv_shrLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCt
     | succ n ih =>
         intro τ hs h hmv
         cases h with
+        | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
+        | resLoanRight he _ _ _ hsub =>
+            subst he
+            simp only [Value.isMoveable] at hmv
+            exact ih (lt_of_lt_of_le resLoan_synthetic_size (Nat.le_of_lt_succ hs))
+              hsub ⟨hmv.2.1, hmv.2.2⟩
+        | resBorrowRight he hsub =>
+            subst he
+            exact ih (lt_of_lt_of_le resBorrow_synthetic_size (Nat.le_of_lt_succ hs))
+              hsub (by simp only [Value.isMoveable])
         | refl he =>
             subst he
             simp only [Value.isMoveable] at hmv
@@ -420,6 +562,16 @@ theorem Subtype.isMoveable_inv_cons {D : DeclCtx} (hD : D.WellFormed)
     | succ nn ih =>
         intro τ hs h hmv
         cases h with
+        | resLoan he | resBorrow he | resLoanLeft he | resBorrowLeft he => simp at he
+        | resLoanRight he _ _ _ hsub =>
+            subst he
+            simp only [Value.isMoveable] at hmv
+            exact ih (lt_of_lt_of_le resLoan_synthetic_size (Nat.le_of_lt_succ hs))
+              hsub ⟨hmv.2.1, hmv.2.2⟩
+        | resBorrowRight he hsub =>
+            subst he
+            exact ih (lt_of_lt_of_le resBorrow_synthetic_size (Nat.le_of_lt_succ hs))
+              hsub (by simp only [Value.isMoveable])
         | refl he =>
             subst he
             simp only [Value.isMoveable] at hmv

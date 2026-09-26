@@ -372,6 +372,58 @@ private theorem SharedSubtypeV.mutBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : Lf
       (.mutBorrow rfl rfl hlft.2 hp hc.out_inv.1)
       (.mutBorrow rfl rfl hlft.1 hp.symm hc.out_inv.2)
 
+private theorem SubtypeV.resLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
+    (hα : LftComp Γ p α α') (hβ : LftComp Γ p.reverse β β')
+    (hp : SubtypeV D Δ Γ p.reverse τ_p τ'_p)
+    (hc : SubtypeV D Δ Γ p τ_c τ'_c) (hf : SubtypeV D Δ Γ p τ_f τ'_f) :
+    SubtypeV D Δ Γ p (.resLoan α τ_p τ_c β τ_f) (.resLoan α' τ'_p τ'_c β' τ'_f) := by
+  cases p with
+  | covariant => exact .covariant (.resLoan rfl rfl hα hβ hp.out_contra hc.out_cov hf.out_cov)
+  | contravariant => exact .contravariant (.resLoan rfl rfl hα hβ hp.out_cov hc.out_contra hf.out_contra)
+  | invariant =>
+      exact .invariant
+        (.resLoan rfl rfl hα.2 hβ.1 hp.out_inv.2 hc.out_inv.1 hf.out_inv.1)
+        (.resLoan rfl rfl hα.1 hβ.2 hp.out_inv.1 hc.out_inv.2 hf.out_inv.2)
+
+private theorem SharedSubtypeV.resLoanV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
+    (hα : LftComp Γ p α α') (hβ : LftComp Γ p.reverse β β')
+    (hp : Compat D τ_p τ'_p)
+    (hc : SharedSubtypeV D Δ Γ p τ_c τ'_c) (hf : SharedSubtypeV D Δ Γ p τ_f τ'_f) :
+    SharedSubtypeV D Δ Γ p (.resLoan α τ_p τ_c β τ_f) (.resLoan α' τ'_p τ'_c β' τ'_f) := by
+  cases p with
+  | covariant => exact .covariant (.resLoan rfl rfl hα hβ hp hc.out_cov hf.out_cov)
+  | contravariant => exact .contravariant (.resLoan rfl rfl hα hβ hp.symm hc.out_contra hf.out_contra)
+  | invariant =>
+      exact .invariant
+        (.resLoan rfl rfl hα.2 hβ.1 hp hc.out_inv.1 hf.out_inv.1)
+        (.resLoan rfl rfl hα.1 hβ.2 hp.symm hc.out_inv.2 hf.out_inv.2)
+
+private theorem SubtypeV.resBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value}
+    (hα : LftComp Γ p.reverse α α') (hβ : LftComp Γ p β β')
+    (hp : SubtypeV D Δ Γ p τ_p τ'_p) (hf : SubtypeV D Δ Γ p.reverse τ_f τ'_f) :
+    SubtypeV D Δ Γ p (.resBorrow α τ_p β τ_f) (.resBorrow α' τ'_p β' τ'_f) := by
+  cases p with
+  | covariant => exact .covariant (.resBorrow rfl rfl hα hβ hp.out_cov hf.out_contra)
+  | contravariant => exact .contravariant (.resBorrow rfl rfl hα hβ hp.out_contra hf.out_cov)
+  | invariant =>
+      exact .invariant (.resBorrow rfl rfl hα.1 hβ.2 hp.out_inv.1 hf.out_inv.2)
+        (.resBorrow rfl rfl hα.2 hβ.1 hp.out_inv.2 hf.out_inv.1)
+
+private theorem SharedSubtypeV.resBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {p : Variance} {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f τ'_f : Value}
+    (hα : LftComp Γ p.reverse α α') (hβ : LftComp Γ p β β')
+    (hp : SharedSubtypeV D Δ Γ p τ_p τ'_p) (hf : Compat D τ_f τ'_f) :
+    SharedSubtypeV D Δ Γ p (.resBorrow α τ_p β τ_f) (.resBorrow α' τ'_p β' τ'_f) := by
+  cases p with
+  | covariant => exact .covariant (.resBorrow rfl rfl hα hβ hp.out_cov hf)
+  | contravariant => exact .contravariant (.resBorrow rfl rfl hα hβ hp.out_contra hf.symm)
+  | invariant =>
+      exact .invariant (.resBorrow rfl rfl hα.1 hβ.2 hp.out_inv.1 hf)
+        (.resBorrow rfl rfl hα.2 hβ.1 hp.out_inv.2 hf.symm)
+
 private theorem SubtypeV.shrBorrowV {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {p : Variance}
     {α β : Option Lifetime} {τ τ' : Value}
     (hlft : LftComp Γ p α β) (h : SharedSubtypeV D Δ Γ p τ τ') :
@@ -533,6 +585,25 @@ theorem WfVariance.substDeclShared {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       SharedSubtypeV D Δ Γ p (τ.substDecl T_d αs τs)
         (τ.substDecl T_d αs' τs') := by
   induction h with
+  | @resLoan _ _ _ _ α β τ_p τ_c τ_f i j hi hj heq hαname hβname hαle hβle _ _ _ _ ihc ihf =>
+      subst heq; subst hαname; subst hβname
+      intro _ _ _ _ hs hα hτ hok hw ha
+      rw [Value.WellFormed.resLoan_iff] at hw
+      simp only [Value.substDecl, Option.bind_some]
+      exact SharedSubtypeV.resLoanV (LftComp.of_le hαle (hα i hi))
+        (LftComp.of_le hβle (hα j hj))
+        (Value.compat_substDecl hok hw.2.2.1 ha.1)
+        (ihc hs hα hτ hok hw.2.2.2.1 ha.2.1)
+        (ihf hs hα hτ hok hw.2.2.2.2 ha.2.2)
+  | @resBorrow _ _ _ _ α β τ_p τ_f i j hi hj heq hαname hβname hαle hβle _ _ ihp _ =>
+      subst heq; subst hαname; subst hβname
+      intro _ _ _ _ hs hα hτ hok hw ha
+      rw [Value.WellFormed.resBorrow_iff] at hw
+      simp only [Value.substDecl, Option.bind_some]
+      exact SharedSubtypeV.resBorrowV (LftComp.of_le hαle (hα i hi))
+        (LftComp.of_le hβle (hα j hj))
+        (ihp hs hα hτ hok hw.2.1 ha.1)
+        (Value.compat_substDecl hok hw.2.2 ha.2)
   | lit heq =>
       subst heq
       intro _ _ _ _ _ _ _ hok hwfτ haτ
@@ -669,6 +740,25 @@ theorem WfVariance.substDecl {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       τ.ArityOk D →
       SubtypeV D Δ Γ p (τ.substDecl T_d αs τs) (τ.substDecl T_d αs' τs') := by
   induction h with
+  | @resLoan _ _ _ _ α β τ_p τ_c τ_f i j hi hj heq hαname hβname hαle hβle _ _ _ ihp ihc ihf =>
+      subst heq; subst hαname; subst hβname
+      intro _ _ _ _ hs hα hτ hτsh hsh hok hw ha
+      rw [Value.WellFormed.resLoan_iff] at hw
+      simp only [Value.substDecl, Option.bind_some]
+      exact SubtypeV.resLoanV (LftComp.of_le hαle (hα i hi))
+        (LftComp.of_le hβle (hα j hj))
+        (ihp hsh hs hα hτ hτsh hsh hok hw.2.2.1 ha.1)
+        (ihc hs hα hτ hτsh hsh hok hw.2.2.2.1 ha.2.1)
+        (ihf hs hα hτ hτsh hsh hok hw.2.2.2.2 ha.2.2)
+  | @resBorrow _ _ _ _ α β τ_p τ_f i j hi hj heq hαname hβname hαle hβle _ _ ihp ihf =>
+      subst heq; subst hαname; subst hβname
+      intro _ _ _ _ hs hα hτ hτsh hsh hok hw ha
+      rw [Value.WellFormed.resBorrow_iff] at hw
+      simp only [Value.substDecl, Option.bind_some]
+      exact SubtypeV.resBorrowV (LftComp.of_le hαle (hα i hi))
+        (LftComp.of_le hβle (hα j hj))
+        (ihp hs hα hτ hτsh hsh hok hw.2.1 ha.1)
+        (ihf hsh hs hα hτ hτsh hsh hok hw.2.2 ha.2)
   | lit heq =>
       subst heq
       intro _ _ _ _ _ _ _ _ _ hok hwfτ haτ

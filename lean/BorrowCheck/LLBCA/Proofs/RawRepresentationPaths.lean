@@ -41,6 +41,25 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
           BC.Compat D τ₀ τ'₀ ∧ BC.Compat D τ τ'
     | .deadShrBorrow α τ u =>
         ∃ τ' u', w = .deadShrBorrow α τ' u' ∧ BC.Compat D τ τ' ∧ EqModCompOpt D u u'
+    | .resLoan vis ℓ α₀ α p c β₀ β f _ =>
+        ∃ p' c' f' ts', w = .resLoan vis ℓ α₀ α p' c' β₀ β f' ts' ∧
+          BC.Compat D p p' ∧ BC.Compat D f f' ∧
+          (∀ t ∈ ts', BC.Compat D f' t) ∧ EqModComp D c c'
+    | .resBorrow ℓ α₀ α p _ β₀ β f =>
+        ∃ p' ts' f', w = .resBorrow ℓ α₀ α p' ts' β₀ β f' ∧
+          BC.Compat D p p' ∧ BC.Compat D f f' ∧ ∀ t ∈ ts', BC.Compat D p' t
+    | .activatedResLoan α p c β f l =>
+        ∃ p' c' f' l', w = .activatedResLoan α p' c' β f' l' ∧
+          BC.Compat D p p' ∧ BC.Compat D c c' ∧ BC.Compat D f f' ∧ EqModComp D l l'
+    | .activatedResBorrow α p β f b =>
+        ∃ p' f' b', w = .activatedResBorrow α p' β f' b' ∧
+          BC.Compat D p p' ∧ BC.Compat D f f' ∧ EqModComp D b b'
+    | .cyclicResLoan vis ℓ β₀ β f _ c =>
+        ∃ f' ts' c', w = .cyclicResLoan vis ℓ β₀ β f' ts' c' ∧
+          BC.Compat D f f' ∧ (∀ t ∈ ts', BC.Compat D f' t) ∧ EqModComp D c c'
+    | .cyclicResBorrow ℓ β₀ β f p _ =>
+        ∃ f' p' ts', w = .cyclicResBorrow ℓ β₀ β f' p' ts' ∧
+          BC.Compat D p p' ∧ BC.Compat D f f' ∧ ∀ t ∈ ts', BC.Compat D p' t
     | .adt T n _ _ ts vs =>
         ∃ cons' αs'? ts' ws, w = .adt T n cons' αs'? ts' ws ∧
           (∃ hlen : ts.length = ts'.length,
@@ -62,6 +81,12 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
   | shrLoan hv hr hw => subst v; exact ⟨_, hw, hr⟩
   | shrBorrow hv h₀ hc hw => subst v; exact ⟨_, _, hw, h₀, hc⟩
   | deadShrBorrow hv hc hr hw => subst v; exact ⟨_, _, hw, hc, hr⟩
+  | resLoan hv hw hp hf hs hr => subst v; exact ⟨_, _, _, _, hw, hp, hf, hs, hr⟩
+  | resBorrow hv hw hp hf hs => subst v; exact ⟨_, _, _, hw, hp, hf, hs⟩
+  | activatedResLoan hv hw hp hc hf hr => subst v; exact ⟨_, _, _, _, hw, hp, hc, hf, hr⟩
+  | activatedResBorrow hv hw hp hf hr => subst v; exact ⟨_, _, _, hw, hp, hf, hr⟩
+  | cyclicResLoan hv hw hf hs hr => subst v; exact ⟨_, _, _, hw, hf, hs, hr⟩
+  | cyclicResBorrow hv hw hp hf hs => subst v; exact ⟨_, _, _, hw, hp, hf, hs⟩
   | adt hv hshape hshape' harities hboth hl ht hr hw =>
       subst v; exact ⟨_, _, _, _, hw, ⟨hl, ht⟩, hr⟩
   | bot hv hc hr hw => subst v; exact ⟨_, _, hw, hc, hr⟩
@@ -96,6 +121,24 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
           BC.Compat D τ₀ τ'₀ ∧ BC.Compat D τ τ'
     | .deadShrBorrow α τ' u' =>
         ∃ τ u, v = .deadShrBorrow α τ u ∧ BC.Compat D τ τ' ∧ EqModCompOpt D u u'
+    | .resLoan vis ℓ α₀ α p' c' β₀ β f' _ =>
+        ∃ p c f ts, v = .resLoan vis ℓ α₀ α p c β₀ β f ts ∧
+          BC.Compat D p p' ∧ BC.Compat D f f' ∧ EqModComp D c c'
+    | .resBorrow ℓ α₀ α p' _ β₀ β f' =>
+        ∃ p ts f, v = .resBorrow ℓ α₀ α p ts β₀ β f ∧
+          BC.Compat D p p' ∧ BC.Compat D f f'
+    | .activatedResLoan α p' c' β f' l' =>
+        ∃ p c f l, v = .activatedResLoan α p c β f l ∧
+          BC.Compat D p p' ∧ BC.Compat D c c' ∧ BC.Compat D f f' ∧ EqModComp D l l'
+    | .activatedResBorrow α p' β f' b' =>
+        ∃ p f b, v = .activatedResBorrow α p β f b ∧
+          BC.Compat D p p' ∧ BC.Compat D f f' ∧ EqModComp D b b'
+    | .cyclicResLoan vis ℓ β₀ β f' _ c' =>
+        ∃ f ts c, v = .cyclicResLoan vis ℓ β₀ β f ts c ∧
+          BC.Compat D f f' ∧ EqModComp D c c'
+    | .cyclicResBorrow ℓ β₀ β f' p' _ =>
+        ∃ f p ts, v = .cyclicResBorrow ℓ β₀ β f p ts ∧
+          BC.Compat D p p' ∧ BC.Compat D f f'
     | .adt T n _ _ ts' ws =>
         ∃ cons αs? ts vs, v = .adt T n cons αs? ts vs ∧
           (∃ hlen : ts.length = ts'.length,
@@ -117,6 +160,12 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
   | shrLoan hv hr hw => subst w; exact ⟨_, hv, hr⟩
   | shrBorrow hv h₀ hc hw => subst w; exact ⟨_, _, hv, h₀, hc⟩
   | deadShrBorrow hv hc hr hw => subst w; exact ⟨_, _, hv, hc, hr⟩
+  | resLoan hv hw hp hf hs hr => subst w; exact ⟨_, _, _, _, hv, hp, hf, hr⟩
+  | resBorrow hv hw hp hf hs => subst w; exact ⟨_, _, _, hv, hp, hf⟩
+  | activatedResLoan hv hw hp hc hf hr => subst w; exact ⟨_, _, _, _, hv, hp, hc, hf, hr⟩
+  | activatedResBorrow hv hw hp hf hr => subst w; exact ⟨_, _, _, hv, hp, hf, hr⟩
+  | cyclicResLoan hv hw hf hs hr => subst w; exact ⟨_, _, _, hv, hf, hr⟩
+  | cyclicResBorrow hv hw hp hf hs => subst w; exact ⟨_, _, _, hv, hp, hf⟩
   | adt hv hshape hshape' harities hboth hl ht hr hw =>
       subst w; exact ⟨_, _, _, _, hv, ⟨hl, ht⟩, hr⟩
   | bot hv hc hr hw => subst w; exact ⟨_, _, hv, hc, hr⟩
@@ -154,11 +203,24 @@ theorem EqModComp.ids {D : BC.DeclCtx} {v w : Value}
   | adt hv hshape hshape' harities hboth hl ht hr hw =>
       subst v; subst w; exact ⟨rfl, rfl⟩
   | bot hv hc hr hw => subst v; subst w; exact ⟨rfl, rfl⟩
+  | resLoan hv hw | resBorrow hv hw | activatedResLoan hv hw
+  | activatedResBorrow hv hw | cyclicResLoan hv hw | cyclicResBorrow hv hw =>
+      subst v; subst w; exact ⟨rfl, rfl⟩
 
 theorem EqModComp.childAt {D : BC.DeclCtx} {v w : Value}
     (h : EqModComp D v w) (e : PathElem) :
     Option.Rel (EqModComp D) (v.childAt e) (w.childAt e) := by
   cases h with
+  | resLoan hv hw hp hf hs hr | activatedResLoan hv hw hp hc hf hr
+  | activatedResBorrow hv hw hp hf hr | cyclicResLoan hv hw hf hs hr =>
+      subst v; subst w
+      cases e with
+      | loan => exact .some hr
+      | var | deref | cycle | bot | field i => exact .none
+  | resBorrow hv hw | cyclicResBorrow hv hw =>
+      subst v; subst w
+      cases e with
+      | var | deref | loan | cycle | bot | field i => exact .none
   | lit hv hw =>
       subst v; subst w
       cases e with

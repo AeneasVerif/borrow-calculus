@@ -19,6 +19,8 @@ private def constructorFields (T : String) (T_d : BC.TypeDecl) (c : Nat) :
       (constructorFields T T_d c v).map (fun fs => fs.map (List.map (BC.Value.mutLoan α)))
   | .shrLoan α v =>
       (constructorFields T T_d c v).map (fun fs => fs.map (List.map (BC.Value.shrLoan α)))
+  | .resLoan _ _ _ β f =>
+      (constructorFields T T_d c f).map (fun fs => fs.map (List.map (BC.Value.mutLoan β)))
   | _ => some none
 
 private abbrev FieldsBelow (D : BC.DeclCtx) (Δ : BC.TyVarCtx) (Γ : BC.LftCtx)
@@ -135,6 +137,35 @@ private theorem shared_constructorFields
         ∀ xs, constructorFields T T_d c v = some xs →
           ∃ ys, constructorFields T T_d c w = some ys ∧ FieldsBelow D Δ Γ xs ys)
     (motive_2 := fun _ _ _ _ _ => True)
+  case resLoan =>
+      intro Γ v w α α' β β' p p' a a' f f' hs ht ha hb hp hc hf ihc ihf
+        T Td c hD hT hc₀ hw xs hx
+      subst hs; subst ht
+      cases hfields : constructorFields T Td c f with
+      | none => simp only [constructorFields, hfields, Option.map_none, reduceCtorEq] at hx
+      | some fs =>
+          have he : xs = fs.map (List.map (BC.Value.mutLoan β)) := by
+            simpa only [constructorFields, hfields, Option.map_some, Option.some.injEq] using hx.symm
+          subst xs
+          simp only [BC.Value.WellFormed] at hw
+          obtain ⟨fs', he', hrel⟩ := ihf T Td c hD hT hc₀ hw.2.2.2.2 fs hfields
+          exact ⟨fs'.map (List.map (BC.Value.mutLoan β')),
+            by simp only [constructorFields, he', Option.map_some],
+            fieldsBelow_map (fun x y h => .mutLoan rfl rfl hb h) hrel⟩
+  case resLoanActivate | resLoanDeadRight =>
+      intros
+      subst_vars
+      rename_i xs hw hx
+      exact ⟨xs, by simpa only [constructorFields] using hx, fieldsBelow_refl xs⟩
+  case resBorrow =>
+      intro Γ v w α α' β β' p p' f f' hs ht ha hb hp hf ih
+        T Td c hD hT hc hw xs hx
+      exact ⟨none, by simp only [ht, constructorFields], fieldsBelow_none xs⟩
+  case resBorrowActivate | resBorrowDeadRight =>
+      intros
+      subst_vars
+      rename_i xs hw hx
+      exact ⟨none, by simp only [constructorFields], fieldsBelow_none xs⟩
   case refl =>
       intro Γ v w he T Td c hD hT hc hw xs hx
       subst he
@@ -355,6 +386,20 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.unfold_constructor_of_subtype
     (fun j hj => hcargs.get hj (by simpa only [hcargs.length_eq] using hj)) hs.length_eq
     (fun k hk => hs.get hk (by simpa only [hs.length_eq] using hk))
 
+theorem _root_.BorrowCheck.BC.SharedSubtype.reserved_future_adt_not_constructor
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {α β : Option Lifetime} {p c : BC.Value} {T : String} {Td : BC.TypeDecl}
+    {αs : List (Option Lifetime)} {ts ts' fields : List BC.Value} {n m : Nat}
+    (hD : D.WellFormed) (hT : D.HasTypeDecl T Td)
+    (hm : m < Td.constructors.length) (hnm : n ≠ m)
+    (hw : (BC.Value.resLoan α p c β (.adt T αs ts)).WellFormed D Δ)
+    (hs : BC.SharedSubtype D Δ Γ (.resLoan α p c β (.adt T αs ts))
+      (.cons T n ts' fields)) : False := by
+  obtain ⟨ys, hy, hfields⟩ := shared_constructorFields hs T Td m hD hT hm hw
+    (some ((Td.fieldTypes m αs ts).map (BC.Value.mutLoan β))) (by
+      simp only [constructorFields, ↓reduceIte, Option.map_some])
+  simp only [constructorFields, ↓reduceIte, if_neg hnm, reduceCtorEq] at hy
+
 /-- The initial header's own constructor is a common lower view, using actual
     field transport through the composed comparison rather than header inversion. -/
 theorem _root_.BorrowCheck.BC.SharedSubtype.constructor_common_refinement_of_subtype
@@ -479,6 +524,7 @@ noncomputable def sharedAdtHead (Γ : BC.LftCtx) : BC.Value → Bool
   | .adt _ _ _ | .cons _ _ _ _ => true
   | .mutLoan α v => decide (BC.LftDead Γ α) && sharedAdtHead Γ v
   | .shrLoan _ v => sharedAdtHead Γ v
+  | .resLoan _ _ _ β f => decide (BC.LftDead Γ β) && sharedAdtHead Γ f
   | _ => false
 
 theorem sharedAdtHead_back
@@ -489,6 +535,19 @@ theorem sharedAdtHead_back
   apply BC.SharedSubtype.rec (t := h)
     (motive_1 := fun Γ v w _ => sharedAdtHead Γ w = true → sharedAdtHead Γ v = true)
     (motive_2 := fun _ _ _ _ _ => True)
+  case resLoan =>
+      intro Γ v w α α' β β' p p' c c' f f' hs ht ha hb hp hc hf ihc ihf hhead
+      subst hs; subst ht
+      have hh : BC.LftDead Γ β' ∧ sharedAdtHead Γ f' = true := by
+        simpa only [sharedAdtHead, Bool.and_eq_true, decide_eq_true_eq] using hhead
+      have hd := BC.LftDead.leDead hh.1 hb
+      simp only [sharedAdtHead, decide_eq_true hd, Bool.true_and, ihf hh.2]
+  case resLoanActivate | resLoanDeadRight =>
+      intros; subst_vars; assumption
+  case resBorrow | resBorrowActivate | resBorrowDeadRight =>
+      intros; subst_vars
+      rename_i hh
+      simp only [sharedAdtHead, Bool.false_eq_true] at hh
   case refl => intro Γ v w he hh; simpa only [he] using hh
   case transRule => intro Γ v u w h₀ h₁ ih₀ ih₁ hh; exact ih₀ (ih₁ hh)
   case mutBorrow =>
@@ -595,11 +654,14 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.cons_source_head
     (hm : ∀ α v, source ≠ .mutLoan α v)
     (hs : ∀ α v, source ≠ .shrLoan α v) :
     (∃ U αs τs, source = .adt U αs τs) ∨
-      (∃ U c τs vs, source = .cons U c τs vs) := by
+      (∃ U c τs vs, source = .cons U c τs vs) ∨
+      (∃ α p c β f, source = .resLoan α p c β f) := by
   have hh := sharedAdtHead_back h (by simp only [sharedAdtHead])
   cases source with
   | adt U as ts => exact Or.inl ⟨U, as, ts, rfl⟩
-  | cons U c ts vs => exact Or.inr ⟨U, c, ts, vs, rfl⟩
+  | cons U c ts vs => exact Or.inr (Or.inl ⟨U, c, ts, vs, rfl⟩)
+  | resLoan α p c β f => exact Or.inr (Or.inr ⟨α, p, c, β, f, rfl⟩)
+  | resBorrow => simp only [sharedAdtHead, Bool.false_eq_true] at hh
   | mutLoan α v => exact (hm α v rfl).elim
   | shrLoan α v => exact (hs α v rfl).elim
   | lit | var | tuple | mutBorrow | shrBorrow | box | bot =>
@@ -615,6 +677,10 @@ theorem SharedSubtypeVT.adt_constructor
     SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs)
       (.cons T c τs' (T_d.fieldTypes c αs' τs')) := by
   cases h with
+  | resLoanDeadRight ht => cases ht
+  | resBorrowDeadRight ht => cases ht
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | adt hv ht hd hlenα hlenτ hcompat hc hf hlen hs =>
       cases hv
       cases ht
@@ -636,6 +702,10 @@ private theorem SharedSubtypeVT.adt_cons_index
     (h : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs)
       (.cons U n τs' μs)) : n = c := by
   cases h with
+  | resLoanDeadRight ht => cases ht
+  | resBorrowDeadRight ht => cases ht
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | cons hv ht hlenτ hcompat hlen hs =>
       cases hv
       cases ht
@@ -654,6 +724,10 @@ private theorem SharedSubtypeVT.adt_mutLoan
     (h : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) (.mutLoan α σ)) :
     SharedSubtypeVT D Δ (Γ.kill α) (.adt T c cons αs τs vs) σ := by
   cases h with
+  | resLoanDeadRight ht => cases ht
+  | resBorrowDeadRight ht => cases ht
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | mutLoanRight ht hs => cases ht; exact hs
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | deadMutBorrowSkip | shrBorrow | deadShrBorrow | deadShrBorrowSkip
@@ -669,6 +743,10 @@ private theorem SharedSubtypeVT.adt_shrLoan
     (h : SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) (.shrLoan α σ)) :
     SharedSubtypeVT D Δ Γ (.adt T c cons αs τs vs) σ := by
   cases h with
+  | resLoanDeadRight ht => cases ht
+  | resBorrowDeadRight ht => cases ht
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | shrLoanRight ht hs => cases ht; exact hs
   | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow
   | deadMutBorrowSkip | shrBorrow | deadShrBorrow | deadShrBorrowSkip
@@ -701,6 +779,38 @@ theorem SharedSubtypeVT.constructor_initial
       (∀ Γ', BCValueAllFrozenDeep Γ' σ → BCValueAllFrozenDeep Γ' η) := by
   have hhead := sharedAdtHead_back hs (by simp only [sharedAdtHead])
   cases σ with
+  | resBorrow => simp only [sharedAdtHead, Bool.false_eq_true] at hhead
+  | resLoan a p current b f =>
+      cases hv with
+      | resLoanDeadRight ht hd hpc hcf hi =>
+          cases ht
+          have hpos : 0 < sizeOf a := by
+            cases a with
+            | none => simp
+            | some a => simp; omega
+          have hback : BC.SharedSubtype D Δ.toBC Γ (.mutLoan b f)
+              (.resLoan a p current b f) :=
+            .resLoanDeadRight rfl rfl hd hpc hcf
+          have hwl : (BC.Value.mutLoan b f).WellFormed D Δ.toBC := by
+            simp only [BC.Value.WellFormed] at hw ⊢
+            exact hw.2.2.2.2
+          obtain ⟨η, hv', hb, hr, hl, hf⟩ :=
+            hi.constructor_initial hD hT hc hwl (.transRule hback hs)
+          refine ⟨η, hv', .transRule hb hback, hr, ?_, ?_⟩
+          · intro Γ' hal
+            exact hl Γ' ⟨hal.2.1, hal.2.2.2.2⟩
+          · intro Γ' hfr
+            apply hf Γ'
+            simp only [BCValueAllFrozenDeep] at hfr ⊢
+            exact ⟨hfr.2.1, hfr.2.2.2.2⟩
+      | resBorrowDeadRight ht => cases ht
+      | lit | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | deadMutBorrowSkip
+      | shrBorrow | deadShrBorrow | deadShrBorrowSkip | mutLoan | virtualMutLoan | cyclicMutLoan
+      | fakeMutLoan | virtualMutLoanSkip | fakeMutLoanSkip | resLoan | resBorrow | cyclicResLoan
+      | cyclicResBorrow | activatedResLoan | activatedResBorrow | activatedResLoanSkip
+      | activatedResBorrowSkip | shrLoan | box | botBot | botEnter | adt | cons | bot
+      | shrLoanLeft | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
+          simp_all only [reduceCtorEq]
   | adt U bs us =>
       have hshape := hs.toShape
       simp only [BC.Value.shape] at hshape
@@ -769,6 +879,240 @@ decreasing_by
     subst_vars
     simp_wf
     omega
+
+private def constructorChoice (T : String) (Td : BC.TypeDecl) (c : Nat) : BC.Value → Prop
+  | .adt U _ _ => U = T ∧ Td.constructors.length = 1 ∧ c = 0
+  | .cons U n _ _ => U = T ∧ n = c
+  | .mutLoan _ v | .shrLoan _ v => constructorChoice T Td c v
+  | .resLoan _ _ _ _ f => constructorChoice T Td c f
+  | _ => False
+
+private theorem constructorChoice_of_shared
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {source : BC.Value} {T : String} {Td : BC.TypeDecl} {c : Nat}
+    {args fields : List BC.Value}
+    (hD : D.WellFormed) (hT : D.HasTypeDecl T Td) (hw : source.WellFormed D Δ)
+    (h : BC.SharedSubtype D Δ Γ source (.cons T c args fields)) :
+    constructorChoice T Td c source := by
+  cases source with
+  | adt U as ts =>
+      obtain ⟨rfl, Td', hd, hone, hc, _, _⟩ := h.folded_cons_components hD hw
+      cases hd.unique hT
+      exact ⟨rfl, hone, hc⟩
+  | cons U n ts vs =>
+      obtain ⟨hU, hn, _, _⟩ := h.cons_components hD hw
+      exact ⟨hU, hn⟩
+  | mutLoan α v =>
+      exact constructorChoice_of_shared (source := v) hD hT (BC.Value.WellFormed.mutLoan_iff.mp hw)
+        (.transRule (.mutLoanRight rfl rfl (.refl rfl)) h)
+  | shrLoan α v =>
+      exact constructorChoice_of_shared (source := v) hD hT (BC.Value.WellFormed.shrLoan_iff.mp hw)
+        (.transRule (.shrLoanRight rfl rfl (.refl rfl)) h)
+  | resLoan α p current β future =>
+      have hr := BC.Value.WellFormed.resLoan_iff.mp hw
+      have hlower : BC.SharedSubtype D Δ (Γ.kill α) future (.resLoan α p current β future) :=
+        .transRule (.mutLoanRight rfl rfl (.refl rfl))
+          (.resLoanDeadRight rfl rfl (BC.LftDead.killed Γ α) hr.1 (hr.1.symm.trans hr.2.1))
+      exact constructorChoice_of_shared (source := future) hD hT hr.2.2.2.2
+        (.transRule hlower (h.mono (BC.Ctx.Le.kill_self Γ α)))
+  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot =>
+      have hh := sharedAdtHead_back h rfl
+      cases hh
+termination_by sizeOf source
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf
+    omega
+
+private theorem cons_wrap_fields
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {T : String} {c : Nat} {args fields : List BC.Value}
+    (wrap : BC.Value → BC.Value)
+    (hwrap : ∀ v, BC.SharedSubtype D Δ Γ v (wrap v)) :
+    BC.SharedSubtype D Δ Γ (.cons T c args fields) (.cons T c args (fields.map wrap)) := by
+  refine .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp) ?_
+  intro i hi
+  simpa only [List.getElem_map] using hwrap fields[i]
+
+private theorem constructorChoice_source
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {source : BC.Value} {T : String} {Td : BC.TypeDecl} {c : Nat}
+    (hT : D.HasTypeDecl T Td) (hw : source.WellFormed D Δ)
+    (hc : constructorChoice T Td c source) (hh : sharedAdtHead Γ source = true) :
+    ∃ args fields, constructorFields T Td c source = some (some fields) ∧
+      BC.SharedSubtype D Δ Γ source (.cons T c args fields) := by
+  classical
+  cases source with
+  | adt U as ts =>
+      obtain ⟨rfl, hone, rfl⟩ := hc
+      obtain ⟨⟨Td', hd, hα, _⟩, _⟩ := BC.Value.WellFormed.adt_iff.mp hw
+      cases hd.unique hT
+      exact ⟨ts, Td.fieldTypes 0 as ts, by simp only [constructorFields, ↓reduceIte],
+        .adtStruct rfl rfl hT hα.symm hone rfl (fun _ _ => .refl rfl)
+          rfl rfl (fun _ _ => .refl rfl)⟩
+  | cons U n ts vs =>
+      obtain ⟨rfl, rfl⟩ := hc
+      exact ⟨ts, vs, by simp only [constructorFields, ↓reduceIte], .refl rfl⟩
+  | mutLoan α v =>
+      have hh' : BC.LftDead Γ α ∧ sharedAdtHead Γ v = true := by
+        simpa only [sharedAdtHead, Bool.and_eq_true, decide_eq_true_eq] using hh
+      obtain ⟨args, fields, ho, hs⟩ :=
+        constructorChoice_source hT (BC.Value.WellFormed.mutLoan_iff.mp hw) hc hh'.2
+      refine ⟨args, fields.map (BC.Value.mutLoan α), ?_, ?_⟩
+      · simp only [constructorFields, ho, Option.map_some]
+      · exact .transRule (.mutLoanDeadLeft rfl rfl hh'.1 hs)
+          (cons_wrap_fields _ (fun _ => .mutLoanRight rfl rfl (.refl rfl)))
+  | shrLoan α v =>
+      obtain ⟨args, fields, ho, hs⟩ :=
+        constructorChoice_source hT (BC.Value.WellFormed.shrLoan_iff.mp hw) hc hh
+      refine ⟨args, fields.map (BC.Value.shrLoan α), ?_, ?_⟩
+      · simp only [constructorFields, ho, Option.map_some]
+      · exact .transRule (.shrLoanLeft rfl rfl hs)
+          (cons_wrap_fields _ (fun _ => .shrLoanRight rfl rfl (.refl rfl)))
+  | resLoan α p current β future =>
+      have hh' : BC.LftDead Γ β ∧ sharedAdtHead Γ future = true := by
+        simpa only [sharedAdtHead, Bool.and_eq_true, decide_eq_true_eq] using hh
+      have hr := BC.Value.WellFormed.resLoan_iff.mp hw
+      obtain ⟨args, fields, ho, hs⟩ := constructorChoice_source hT hr.2.2.2.2 hc hh'.2
+      have hactivate : BC.SharedSubtype D Δ Γ (.resLoan α p current β future) (.mutLoan β future) :=
+        .transRule (.resLoan rfl rfl (.deadLe .empty) (.refl rfl)
+          (.refl rfl) (.refl rfl) (.refl rfl))
+          (.resLoanActivate rfl rfl .empty hr.1 (hr.1.symm.trans hr.2.1))
+      refine ⟨args, fields.map (BC.Value.mutLoan β), ?_, ?_⟩
+      · simp only [constructorFields, ho, Option.map_some]
+      · exact .transRule hactivate
+          (.transRule (.mutLoanDeadLeft rfl rfl hh'.1 hs)
+            (cons_wrap_fields _ (fun _ => .mutLoanRight rfl rfl (.refl rfl))))
+  | lit | var | tuple | mutBorrow | shrBorrow | resBorrow | box | bot => exact hc.elim
+termination_by sizeOf source
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf
+    omega
+
+/-- Select the observed constructor at the other comparison's own header.
+    The killed context is used only to recover the context-free constructor
+    choice; all field comparisons and reconstruction use the original context. -/
+theorem _root_.BorrowCheck.BC.SharedSubtype.select_constructor
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {source : BC.Value}
+    {T : String} {T_d : BC.TypeDecl} {c : Nat}
+    {αs : List (Option Lifetime)} {τs υs fields : List BC.Value}
+    (hD : D.WellFormed) (hT : D.HasTypeDecl T T_d)
+    (hw : (BC.Value.adt T αs τs).WellFormed D Δ)
+    (hold : BC.SharedSubtype D Δ Γ source (.adt T αs τs))
+    (hnew : BC.SharedSubtype D Δ Γ source (.cons T c υs fields)) :
+    BC.SharedSubtype D Δ Γ source (.cons T c τs (T_d.fieldTypes c αs τs)) := by
+  have hsource := (hold.wellFormed_iff hD).mpr hw
+  have htarget := (hnew.wellFormed_iff hD).mp hsource
+  obtain ⟨_, ⟨Td, hd, _, hc, _⟩, _⟩ := BC.Value.WellFormed.cons_iff.mp htarget
+  cases hd.unique hT
+  obtain ⟨args, fs, ho, hs⟩ := constructorChoice_source hT hsource
+    (constructorChoice_of_shared hD hT hsource hnew) (sharedAdtHead_back hnew rfl)
+  obtain ⟨ys, hy, hfields⟩ := shared_constructorFields hold T T_d c hD hT hc hsource (some fs) ho
+  have hy' : ys = some (T_d.fieldTypes c αs τs) := by
+    simpa only [constructorFields, ↓reduceIte, Option.some.injEq] using hy.symm
+  obtain ⟨xs, hx, hfs⟩ := hfields _ hy'
+  cases Option.some.inj hx
+  have hws := (hs.wellFormed_iff hD).mp hsource
+  have hshape : args.map BC.Value.shape = τs.map BC.Value.shape := by
+    simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using
+      hs.toShape.symm.trans hold.toShape
+  have hargs := compatArgs_of_shapes (BC.Value.WellFormed.cons_iff.mp hws).1
+    (BC.Value.WellFormed.adt_iff.mp hw).2 hshape
+  exact .transRule hs (.cons rfl rfl hargs.length_eq
+    (fun j hj => hargs.get hj (by simpa only [hargs.length_eq] using hj))
+    hfs.length_eq (fun i hi => hfs.get hi (by simpa only [hfs.length_eq] using hi)))
+
+private theorem constructorFields_cons_compare
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {source : BC.Value} {T : String} {Td : BC.TypeDecl} {c : Nat}
+    {args fields sourceFields : List BC.Value}
+    (hD : D.WellFormed) (hT : D.HasTypeDecl T Td) (hc : c < Td.constructors.length)
+    (hw : source.WellFormed D Δ)
+    (ho : constructorFields T Td c source = some (some sourceFields))
+    (h : BC.SharedSubtype D Δ Γ source (.cons T c args fields)) :
+    List.Forall₂ (BC.SharedSubtype D Δ Γ) sourceFields fields := by
+  obtain ⟨ys, hy, hfields⟩ := shared_constructorFields h T Td c hD hT hc hw (some sourceFields) ho
+  have hy' : ys = some fields := by
+    simpa only [constructorFields, ↓reduceIte, Option.some.injEq] using hy.symm
+  obtain ⟨xs, hx, hs⟩ := hfields _ hy'
+  cases Option.some.inj hx
+  exact hs
+
+/-- A selected constructor observation comes from the reservation's future
+    in the original context, without assuming its reservation observer dead. -/
+theorem _root_.BorrowCheck.BC.SharedSubtype.resLoan_cons_future
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {α β : Option Lifetime} {p current future : BC.Value}
+    {T : String} {c : Nat} {args fields : List BC.Value}
+    (hD : D.WellFormed) (hw : (BC.Value.resLoan α p current β future).WellFormed D Δ)
+    (h : BC.SharedSubtype D Δ Γ (.resLoan α p current β future) (.cons T c args fields)) :
+    BC.SharedSubtype D Δ Γ future (.cons T c args fields) := by
+  have hwt := (h.wellFormed_iff hD).mp hw
+  obtain ⟨_, ⟨Td, hT, _, hc, _⟩, _⟩ := BC.Value.WellFormed.cons_iff.mp hwt
+  have hr := BC.Value.WellFormed.resLoan_iff.mp hw
+  have hh : BC.LftDead Γ β ∧ sharedAdtHead Γ future = true := by
+    simpa only [sharedAdtHead, Bool.and_eq_true, decide_eq_true_eq] using
+      sharedAdtHead_back h rfl
+  have hchoice := constructorChoice_of_shared hD hT hw h
+  obtain ⟨sourceArgs, fs, ho, hs⟩ :=
+    constructorChoice_source (source := future) hT hr.2.2.2.2 hchoice hh.2
+  have ho' : constructorFields T Td c (.resLoan α p current β future) =
+      some (some (fs.map (BC.Value.mutLoan β))) := by
+    simp only [constructorFields, ho, Option.map_some]
+  have hfields := constructorFields_cons_compare hD hT hc hw ho' h
+  have hforward : BC.SharedSubtype D Δ Γ (.resLoan α p current β future) future :=
+    .transRule
+      (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl))
+      (.transRule (.resLoanActivate rfl rfl .empty hr.1 (hr.1.symm.trans hr.2.1))
+        (.mutLoanDeadLeft rfl rfl hh.1 (.refl rfl)))
+  have hws := (hs.wellFormed_iff hD).mp hr.2.2.2.2
+  have hshape : sourceArgs.map BC.Value.shape = args.map BC.Value.shape := by
+    simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using
+      hs.toShape.symm.trans (hforward.toShape.symm.trans h.toShape)
+  have hargs := compatArgs_of_shapes (BC.Value.WellFormed.cons_iff.mp hws).1
+    (BC.Value.WellFormed.cons_iff.mp hwt).1 hshape
+  have hlen : fs.length = fields.length := by simpa using hfields.length_eq
+  refine .transRule hs (.cons rfl rfl hargs.length_eq
+    (fun i hi => hargs.get hi (by simpa only [hargs.length_eq] using hi)) hlen ?_)
+  intro i hi
+  have hfield := hfields.get (i := i) (by simpa using hi) (by omega)
+  simp only [List.get_eq_getElem, List.getElem_map] at hfield
+  exact .transRule (.mutLoanRight rfl rfl (.refl rfl)) hfield
+
+/-- Both constructor views compare the same actual source fields, including
+    the loan wrappers contributed by a reserved source. -/
+theorem _root_.BorrowCheck.BC.SharedSubtype.cons_source_fields
+    {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {source : BC.Value}
+    {T : String} {c : Nat} {args args' initialFields targetFields : List BC.Value}
+    (hD : D.WellFormed) (hw : source.WellFormed D Δ)
+    (hold : BC.SharedSubtype D Δ Γ source (.cons T c args initialFields))
+    (hnew : BC.SharedSubtype D Δ Γ source (.cons T c args' targetFields)) :
+    ∃ sourceFields,
+      List.Forall₂ (BC.SharedSubtype D Δ Γ) sourceFields initialFields ∧
+      List.Forall₂ (BC.SharedSubtype D Δ Γ) sourceFields targetFields ∧
+      ∀ newFields, List.Forall₂ (BC.SharedSubtype D Δ Γ) sourceFields newFields →
+        BC.SharedSubtype D Δ Γ source (.cons T c args newFields) := by
+  have hwi := (hold.wellFormed_iff hD).mp hw
+  obtain ⟨_, ⟨Td, hT, _, hc, _⟩, _⟩ := BC.Value.WellFormed.cons_iff.mp hwi
+  obtain ⟨sourceArgs, fs, ho, hs⟩ := constructorChoice_source hT hw
+    (constructorChoice_of_shared hD hT hw hold) (sharedAdtHead_back hold rfl)
+  have hws := (hs.wellFormed_iff hD).mp hw
+  have hshape : sourceArgs.map BC.Value.shape = args.map BC.Value.shape := by
+    simpa only [BC.Value.shape, BC.Shape.adt.injEq, true_and] using
+      hs.toShape.symm.trans hold.toShape
+  have hargs := compatArgs_of_shapes (BC.Value.WellFormed.cons_iff.mp hws).1
+    (BC.Value.WellFormed.cons_iff.mp hwi).1 hshape
+  refine ⟨fs, constructorFields_cons_compare hD hT hc hw ho hold,
+    constructorFields_cons_compare hD hT hc hw ho hnew, ?_⟩
+  intro newFields hfields
+  exact .transRule hs (.cons rfl rfl hargs.length_eq
+    (fun j hj => hargs.get hj (by simpa only [hargs.length_eq] using hj))
+    hfields.length_eq (fun i hi => hfields.get hi (by simpa only [hfields.length_eq] using hi)))
 
 end BorrowCheck.LLBCA
 

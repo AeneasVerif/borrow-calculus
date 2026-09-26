@@ -70,7 +70,7 @@ inductive Capa where
 
 `Read`/`Write` traverse a value along path projections (`PathElems`) without jumping through
 the environment. There is no shared-*borrow* rule (dereferencing a shared borrow requires an
-environment jump, handled by `PlaceEval`); there is no reserved-loan rule (out of scope). -/
+environment jump, handled by `PlaceEval`). -/
 
 @[rules "Path read rules", "Read", typst "jreadty" [false, true, true]]
 inductive Read : Value → PathElems → Value → Prop where
@@ -101,12 +101,6 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .bot :: Pi →
       Read v_inner Pi v' →
       Read v projs v'
-  | deadShrBorrow : ∀ {v v' v_inner : Value} {α : Option Lifetime}
-      {τ : BC.Value} {projs Pi : PathElems},
-      v = .deadShrBorrow α τ (some v_inner) →
-      projs = .bot :: Pi →
-      Read v_inner Pi v' →
-      Read v projs v'
   /-- Read-CyclicMutableBorrow: a cyclic mutable borrow retains its value, which
       is entered through the dedicated `cycle` projection. There is no
       counterpart for a cyclic mutable *loan*: like an ordinary mutable loan it
@@ -116,6 +110,12 @@ inductive Read : Value → PathElems → Value → Prop where
       v = .cyclicMutBorrow ℓ β τ_p τ_c v_c →
       projs = .cycle :: Pi →
       Read v_c Pi v' →
+      Read v projs v'
+  | deadShrBorrow : ∀ {v v' v_inner : Value} {α : Option Lifetime}
+      {τ : BC.Value} {projs Pi : PathElems},
+      v = .deadShrBorrow α τ (some v_inner) →
+      projs = .bot :: Pi →
+      Read v_inner Pi v' →
       Read v projs v'
   | virtualMutLoan : ∀ {v v' v_inner : Value} {α₀ α : Lifetime}
       {τ_f : BC.Value} {τ_seq : List BC.Value}
@@ -141,6 +141,27 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .loan :: Pi →
       Read v_inner Pi v' →
       Read v projs v'
+  | activatedResBorrow : ∀ {v v' v_b : Value} {α β : Option Lifetime}
+      {τ_p τ_f : BC.Value} {projs Pi : PathElems},
+      v = .activatedResBorrow α τ_p β τ_f v_b →
+      projs = .loan :: Pi →
+      Read v_b Pi v' → Read v projs v'
+  | resLoan : ∀ {v v' v_c : Value} {vis : Bool} {ℓ : LoanId}
+      {α₀ β₀ β : Lifetime} {α : Option Lifetime} {τ_p τ_f : BC.Value}
+      {τs : List BC.Value} {projs Pi : PathElems},
+      v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
+      projs = .loan :: Pi →
+      Read v_c Pi v' → Read v projs v'
+  | activatedResLoan : ∀ {v v' v_l : Value} {α β : Option Lifetime}
+      {τ_p τ_c τ_f : BC.Value} {projs Pi : PathElems},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      projs = .loan :: Pi →
+      Read v_l Pi v' → Read v projs v'
+  | cyclicResLoan : ∀ {v v' v_c : Value} {vis : Bool} {ℓ : LoanId}
+      {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {projs Pi : PathElems},
+      v = .cyclicResLoan vis ℓ β₀ β τ_f τs v_c →
+      projs = .loan :: Pi →
+      Read v_c Pi v' → Read v projs v'
   | fieldTuple : ∀ {v v' v_i : Value} {vs : List Value}
       {i : Nat} {projs Pi : PathElems},
       v = .tuple vs →
@@ -198,13 +219,6 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .deadMutBorrow α τ_p τ_c (some out') →
       Write v_inner Pi v_n out' →
       Write v projs v_n out
-  | deadShrBorrow : ∀ {v v_n out v_inner out' : Value}
-      {α : Option Lifetime} {τ : BC.Value} {projs Pi : PathElems},
-      v = .deadShrBorrow α τ (some v_inner) →
-      projs = .bot :: Pi →
-      out = .deadShrBorrow α τ (some out') →
-      Write v_inner Pi v_n out' →
-      Write v projs v_n out
   /-- Write-CyclicMutableBorrow -/
   | cyclicMutBorrow : ∀ {v v_n out v_c v'_c : Value} {ℓ : LoanId}
       {β : Option Lifetime} {τ_p τ_c : BC.Value} {projs Pi : PathElems},
@@ -212,6 +226,13 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       projs = .cycle :: Pi →
       out = .cyclicMutBorrow ℓ β τ_p τ_c v'_c →
       Write v_c Pi v_n v'_c →
+      Write v projs v_n out
+  | deadShrBorrow : ∀ {v v_n out v_inner out' : Value}
+      {α : Option Lifetime} {τ : BC.Value} {projs Pi : PathElems},
+      v = .deadShrBorrow α τ (some v_inner) →
+      projs = .bot :: Pi →
+      out = .deadShrBorrow α τ (some out') →
+      Write v_inner Pi v_n out' →
       Write v projs v_n out
   | virtualMutLoan : ∀ {v v_n out v_inner out' : Value}
       {α₀ α : Lifetime} {τ_f : BC.Value} {τ_seq : List BC.Value}
@@ -241,6 +262,31 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .shrLoan vis ℓ α out' →
       Write v_inner Pi v_n out' →
       Write v projs v_n out
+  | activatedResBorrow : ∀ {v v_n out v_b v'_b : Value} {α β : Option Lifetime}
+      {τ_p τ_f : BC.Value} {projs Pi : PathElems},
+      v = .activatedResBorrow α τ_p β τ_f v_b →
+      projs = .loan :: Pi →
+      out = .activatedResBorrow α τ_p β τ_f v'_b →
+      Write v_b Pi v_n v'_b → Write v projs v_n out
+  | resLoan : ∀ {v v_n out v_c v'_c : Value} {vis : Bool} {ℓ : LoanId}
+      {α₀ β₀ β : Lifetime} {α : Option Lifetime} {τ_p τ_f : BC.Value}
+      {τs : List BC.Value} {projs Pi : PathElems},
+      v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
+      projs = .loan :: Pi →
+      out = .resLoan vis ℓ α₀ α τ_p v'_c β₀ β τ_f τs →
+      Write v_c Pi v_n v'_c → Write v projs v_n out
+  | activatedResLoan : ∀ {v v_n out v_l v'_l : Value} {α β : Option Lifetime}
+      {τ_p τ_c τ_f : BC.Value} {projs Pi : PathElems},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      projs = .loan :: Pi →
+      out = .activatedResLoan α τ_p τ_c β τ_f v'_l →
+      Write v_l Pi v_n v'_l → Write v projs v_n out
+  | cyclicResLoan : ∀ {v v_n out v_c v'_c : Value} {vis : Bool} {ℓ : LoanId}
+      {β₀ β : Lifetime} {τ_f : BC.Value} {τs : List BC.Value} {projs Pi : PathElems},
+      v = .cyclicResLoan vis ℓ β₀ β τ_f τs v_c →
+      projs = .loan :: Pi →
+      out = .cyclicResLoan vis ℓ β₀ β τ_f τs v'_c →
+      Write v_c Pi v_n v'_c → Write v projs v_n out
   | fieldTuple : ∀ {v v_n out v_i v_i' : Value}
       {vs : List Value} {i : Nat} {projs Pi : PathElems},
       v = .tuple vs →
@@ -375,6 +421,33 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       v = .bot (some v₀) τ →
       PlaceEval Γ Ω (π ++ [PathElem.bot]) v₀ P k v' π' →
       PlaceEval Γ Ω π v P k v' π'
+  | enterActivatedResBorrow : ∀ {π π' : Path} {v v_b v' : Value}
+      {α β : Option Lifetime} {τ_p τ_f : BC.Value} {P : Projs} {k : Capa},
+      v = .activatedResBorrow α τ_p β τ_f v_b →
+      PlaceEval Γ Ω (π ++ [PathElem.loan]) v_b P k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
+  | cyclicResBorrow : ∀ {π π_l π' : Path} {v v_c v' : Value}
+      {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {β_b : Option Lifetime}
+      {τ_f τ_b τ_p : BC.Value} {τs τs' : List BC.Value} {P Q : Projs} {k : Capa},
+      v = .cyclicResBorrow ℓ β₀ β_b τ_b τ_p τs' →
+      P = Proj.deref :: Q →
+      (k = .mut ∨ k = .immut ∨ k = .noShrDeref ∨
+        ∃ γ, k = .deref γ ∧ BC.LftLe Γ (some γ) (some β₀)) →
+      EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β τ_f τs v_c) →
+      PlaceEval Γ Ω (π_l ++ [PathElem.loan]) v_c Q k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
+  | enterReservedLoan : ∀ {π π' : Path} {v v_c v' : Value}
+      {vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
+      {τ_p τ_f : BC.Value} {τs : List BC.Value} {P : Projs} {k : Capa},
+      v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
+      BC.LftLive Γ α₀ → k ≠ .mut →
+      PlaceEval Γ Ω (π ++ [PathElem.loan]) v_c P k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
+  | enterActivatedResLoan : ∀ {π π' : Path} {v v_l v' : Value}
+      {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {P : Projs} {k : Capa},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      PlaceEval Γ Ω (π ++ [PathElem.loan]) v_l P k v' π' →
+      PlaceEval Γ Ω π v P k v' π'
   /-- PlaceProj-Field-Tuple -/
   | fieldTuple : ∀ {π π' : Path} {v v_i v' : Value}
       {vs : List Value} {i : Nat} {P Q : Projs} {k : Capa},
@@ -447,6 +520,13 @@ inductive OuterSharedLoans (Ω : Env) :
       v = .fakeMutLoan α v₀ →
       OuterSharedLoans Ω Α (π ++ [PathElem.loan]) v₀ P Α' π' →
       OuterSharedLoans Ω Α π v P Α' π'
+  | cyclicMutLoan : ∀ {Α Α' : BC.LftSet} {π π_b π' : Path} {v v_c : Value}
+      {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
+      {τ_p τ_bc τ_f : BC.Value} {τ_seq : List BC.Value} {P : Projs},
+      v = .cyclicMutLoan vis ℓ α τ_f τ_seq →
+      EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_bc v_c) →
+      OuterSharedLoans Ω Α (π_b ++ [PathElem.cycle]) v_c P Α' π' →
+      OuterSharedLoans Ω Α π v P Α' π'
   | enterDeadMutBorrow : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value}
       {α : Option Lifetime} {τ_p τ_c : BC.Value} {P : Projs},
       v = .deadMutBorrow α τ_p τ_c (some v₀) →
@@ -457,17 +537,20 @@ inductive OuterSharedLoans (Ω : Env) :
       v = .deadShrBorrow α τ (some v₀) →
       OuterSharedLoans Ω Α (π ++ [PathElem.bot]) v₀ P Α' π' →
       OuterSharedLoans Ω Α π v P Α' π'
-  | cyclicMutLoan : ∀ {Α Α' : BC.LftSet} {π π_b π' : Path} {v v_c : Value}
-      {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
-      {τ_p τ_bc τ_f : BC.Value} {τ_seq : List BC.Value} {P : Projs},
-      v = .cyclicMutLoan vis ℓ α τ_f τ_seq →
-      EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_bc v_c) →
-      OuterSharedLoans Ω Α (π_b ++ [PathElem.cycle]) v_c P Α' π' →
-      OuterSharedLoans Ω Α π v P Α' π'
   | enterVirtualBottom : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v₀ : Value}
       {τ : BC.Value} {P : Projs},
       v = .bot (some v₀) τ →
       OuterSharedLoans Ω Α (π ++ [PathElem.bot]) v₀ P Α' π' →
+      OuterSharedLoans Ω Α π v P Α' π'
+  | enterActivatedResBorrow : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v_b : Value}
+      {α β : Option Lifetime} {τ_p τ_f : BC.Value} {P : Projs},
+      v = .activatedResBorrow α τ_p β τ_f v_b →
+      OuterSharedLoans Ω Α (π ++ [PathElem.loan]) v_b P Α' π' →
+      OuterSharedLoans Ω Α π v P Α' π'
+  | enterActivatedResLoan : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v_l : Value}
+      {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value} {P : Projs},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      OuterSharedLoans Ω Α (π ++ [PathElem.loan]) v_l P Α' π' →
       OuterSharedLoans Ω Α π v P Α' π'
   | fieldTuple : ∀ {Α Α' : BC.LftSet} {π π' : Path} {v v_i : Value}
       {vs : List Value} {i : Nat} {P Q : Projs},
@@ -523,12 +606,16 @@ attribute [docRule "Var"] Read.var
 attribute [docRule "DerefBox"] Read.derefBox
 attribute [docRule "MutableBorrow"] Read.derefMutBorrow
 attribute [docRule "DeadMutableBorrow"] Read.deadMutBorrow
-attribute [docRule "DeadSharedBorrow"] Read.deadShrBorrow
 attribute [docRule "CyclicMutableBorrow"] Read.cyclicMutBorrow
+attribute [docRule "DeadSharedBorrow"] Read.deadShrBorrow
 attribute [docRule "VirtualMutableLoan"] Read.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] Read.fakeMutLoan
 attribute [docRule "VirtualBottom"] Read.bot
 attribute [docRule "SharedLoan"] Read.shrLoan
+attribute [docRule "ActivatedReservedBorrow"] Read.activatedResBorrow
+attribute [docRule "ReservedLoan"] Read.resLoan
+attribute [docRule "ActivatedReservedLoan"] Read.activatedResLoan
+attribute [docRule "CyclicReservedLoan"] Read.cyclicResLoan
 attribute [docRule "FieldTuple"] Read.fieldTuple
 attribute [docRule "FieldAdt"] Read.fieldAdt
 attribute [docRule "Base"] EnvWrite.base
@@ -537,12 +624,16 @@ attribute [docRule "Var"] Write.var
 attribute [docRule "DerefBox"] Write.derefBox
 attribute [docRule "MutableBorrow"] Write.derefMutBorrow
 attribute [docRule "DeadMutableBorrow"] Write.deadMutBorrow
-attribute [docRule "DeadSharedBorrow"] Write.deadShrBorrow
 attribute [docRule "CyclicMutableBorrow"] Write.cyclicMutBorrow
+attribute [docRule "DeadSharedBorrow"] Write.deadShrBorrow
 attribute [docRule "VirtualMutableLoan"] Write.virtualMutLoan
 attribute [docRule "FakeMutableLoan"] Write.fakeMutLoan
 attribute [docRule "VirtualBottom"] Write.bot
 attribute [docRule "SharedLoan"] Write.shrLoan
+attribute [docRule "ActivatedReservedBorrow"] Write.activatedResBorrow
+attribute [docRule "ReservedLoan"] Write.resLoan
+attribute [docRule "ActivatedReservedLoan"] Write.activatedResLoan
+attribute [docRule "CyclicReservedLoan"] Write.cyclicResLoan
 attribute [docRule "FieldTuple"] Write.fieldTuple
 attribute [docRule "FieldAdt"] Write.fieldAdt
 attribute [docRule "Base"] OuterSharedLoans.base
@@ -550,10 +641,12 @@ attribute [docRule "Deref-Box"] OuterSharedLoans.derefBox
 attribute [docRule "Enter-SharedLoan"] OuterSharedLoans.enterSharedLoan
 attribute [docRule "Enter-VirtualMutableLoan"] OuterSharedLoans.enterVirtualMutLoan
 attribute [docRule "Enter-FakeMutableLoan"] OuterSharedLoans.enterFakeMutLoan
+attribute [docRule "CyclicMutableLoan"] OuterSharedLoans.cyclicMutLoan
 attribute [docRule "Enter-DeadMutableBorrow"] OuterSharedLoans.enterDeadMutBorrow
 attribute [docRule "Enter-DeadSharedBorrow"] OuterSharedLoans.enterDeadShrBorrow
-attribute [docRule "CyclicMutableLoan"] OuterSharedLoans.cyclicMutLoan
 attribute [docRule "Enter-VirtualBottom"] OuterSharedLoans.enterVirtualBottom
+attribute [docRule "Enter-ActivatedReservedBorrow"] OuterSharedLoans.enterActivatedResBorrow
+attribute [docRule "Enter-ActivatedReservedLoan"] OuterSharedLoans.enterActivatedResLoan
 attribute [docRule "Field-Tuple"] OuterSharedLoans.fieldTuple
 attribute [docRule "Field-Adt"] OuterSharedLoans.fieldAdt
 attribute [docRule "Base"] Place.base
@@ -569,6 +662,10 @@ attribute [docRule "Enter-VirtualMutableLoan"] PlaceEval.enterVirtualMutLoan
 attribute [docRule "Enter-FakeMutableLoan"] PlaceEval.enterFakeMutLoan
 attribute [docRule "CyclicMutableLoan"] PlaceEval.cyclicMutLoan
 attribute [docRule "Enter-VirtualBottom"] PlaceEval.enterVirtualBottom
+attribute [docRule "Enter-ActivatedReservedBorrow"] PlaceEval.enterActivatedResBorrow
+attribute [docRule "CyclicReservedBorrow"] PlaceEval.cyclicResBorrow
+attribute [docRule "Enter-ReservedLoan"] PlaceEval.enterReservedLoan
+attribute [docRule "Enter-ActivatedReservedLoan"] PlaceEval.enterActivatedResLoan
 attribute [docRule "Field-Tuple"] PlaceEval.fieldTuple
 attribute [docRule "Field-Adt"] PlaceEval.fieldAdt
 

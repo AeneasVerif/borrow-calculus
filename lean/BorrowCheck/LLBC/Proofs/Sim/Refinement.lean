@@ -13,10 +13,11 @@ namespace BorrowCheck.LLBC
     layout metadata. It includes values in anonymous bindings and outer frames. -/
 def Value.SharedBorrowTypes (P : BC.Value → Prop) : Value → Prop
   | .shrBorrow _ _ τ => P τ
-  | .box v | .mutBorrow _ v | .shrLoan _ v | .cyclicMutBorrow _ _ v =>
+  | .box v | .mutBorrow _ v | .shrLoan _ v | .cyclicMutBorrow _ _ v
+  | .resLoan _ v _ | .cyclicResLoan _ _ v =>
       v.SharedBorrowTypes P
   | .tuple vs | .adt _ _ _ vs => ∀ v ∈ vs, v.SharedBorrowTypes P
-  | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ => True
+  | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .resBorrow .. | .cyclicResBorrow .. => True
 
 def Env.SharedBorrowTypes (P : BC.Value → Prop) (Ω : Env) : Prop :=
   ∀ b v, .binding b v ∈ Ω.elems → v.SharedBorrowTypes P
@@ -34,7 +35,7 @@ theorem Read.sharedBorrowTypes {P : BC.Value → Prop} {v w : Value} {π : PathE
   | shrLoan he hp hr ih =>
       subst he
       exact ih (by simpa only [Value.SharedBorrowTypes] using hv)
-  | cyclicMutBorrow he hp hr ih =>
+  | cyclicMutBorrow he hp hr ih | resLoan he hp hr ih | cyclicResLoan he hp hr ih =>
       subst he
       exact ih (by simpa only [Value.SharedBorrowTypes] using hv)
   | fieldTuple he hg hp hr ih =>
@@ -64,7 +65,7 @@ theorem Write.sharedBorrowTypes {P : BC.Value → Prop} {v w v' : Value}
       subst he; subst ho
       simp only [Value.SharedBorrowTypes] at hv ⊢
       exact ih hv hn
-  | cyclicMutBorrow he hp ho hw ih =>
+  | cyclicMutBorrow he hp ho hw ih | resLoan he hp ho hw ih | cyclicResLoan he hp ho hw ih =>
       subst he; subst ho
       simp only [Value.SharedBorrowTypes] at hv ⊢
       exact ih hv hn
@@ -154,6 +155,22 @@ theorem Reorg.sharedBorrowTypes {D : BC.DeclCtx} {P : BC.Value → Prop}
       simp only [Value.SharedBorrowTypes] at hv
       exact hw'.sharedBorrowTypes
         (hw.sharedBorrowTypes hΩ (by simp [Value.SharedBorrowTypes])) hv
+  | resBorrow hl hb hd hw hw' | cyclicResBorrow hl hb hd hw hw' =>
+      have hv := hl.sharedBorrowTypes hΩ
+      simp only [Value.SharedBorrowTypes] at hv
+      exact hw'.sharedBorrowTypes
+        (hw.sharedBorrowTypes hΩ (by simp [Value.SharedBorrowTypes]))
+        (by simpa only [Value.SharedBorrowTypes] using hv)
+  | resBorrowCyclic hl hb hcut hw =>
+      have hv := hl.sharedBorrowTypes hΩ
+      simp only [Value.SharedBorrowTypes] at hv
+      apply hw.sharedBorrowTypes hΩ
+      simp only [Value.SharedBorrowTypes]
+      exact hcut.sharedBorrowTypes hv (by simp [Value.SharedBorrowTypes])
+  | cyclicResBorrowMutReturn hl hb hlayout hcut hw =>
+      have hv := hl.sharedBorrowTypes hΩ
+      simp only [Value.SharedBorrowTypes] at hv
+      exact hw.sharedBorrowTypes hΩ (hcut.sharedBorrowTypes hv (by simp [Value.SharedBorrowTypes]))
 
 end BorrowCheck.LLBC
 
@@ -218,7 +235,7 @@ theorem refine_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   induction h generalizing Ω_l with
   | subtype hsub =>
       obtain ⟨Ω'_l, hr, he, hm⟩ :=
-        SubtypingSimulation.envSubtype_transfer (ReorgMemory.of_simInv hs) hsub hEnv
+        SubtypingSimulation.envSubtype_transfer (ReorgMemory.of_simInv hs) hsub hEnv hs.1.bindingsWf
       exact ⟨Ω'_l, hr, he, State.of_simInv
         ⟨hsub.weak_preservation hs.1, hsub.closedCycles hs.2⟩⟩
   | eqModComp hrepr =>

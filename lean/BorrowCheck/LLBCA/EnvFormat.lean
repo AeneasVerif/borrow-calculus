@@ -11,6 +11,10 @@ open Lean PrettyPrinter Delaborator SubExpr
 open scoped BorrowCheck.BC
 
 scoped syntax:lead "MB" term term " (" term " | " term ")" : term
+scoped syntax:lead "RL" term:arg term:arg term:arg
+  " (" term " | " term ")" term:arg term:arg term:arg : term
+scoped syntax:lead "ARL" term:arg
+  " (" term " | " term ")" term:arg term:arg term:arg : term
 scoped syntax:lead "⊥" "(" term "," term ")" : term
 
 open scoped BorrowCheck.LLBCA
@@ -113,6 +117,76 @@ def delabValueBox : Delab := do
   else
     `($box ($v))
 
+@[app_delab BorrowCheck.LLBCA.Value.resBorrow]
+def delabValueResBorrow : Delab := do
+  let ℓ ← delabArg 0
+  let α₀ ← delabArg 1
+  let α ← delabArg 2
+  let τ_p ← delabArg 3
+  let τs ← delabArg 4
+  let β₀ ← delabArg 5
+  let β ← delabArg 6
+  let τ_f ← delabArg 7
+  let rb := identTerm "RB"
+  `($rb $ℓ ($α₀, $α) ($τ_p) ($τs) ($β₀, $β) ($τ_f))
+
+@[app_delab BorrowCheck.LLBCA.Value.activatedResBorrow]
+def delabValueActivatedResBorrow : Delab := do
+  let α ← delabArg 0
+  let τ_p ← delabArg 1
+  let β ← delabArg 2
+  let τ_f ← delabArg 3
+  let v_b ← delabArg 4
+  let arb := identTerm "ARB"
+  `($arb $α ($τ_p) $β ($τ_f) ($v_b))
+
+@[app_delab BorrowCheck.LLBCA.Value.cyclicResBorrow]
+def delabValueCyclicResBorrow : Delab := do
+  let ℓ ← delabArg 0
+  let β₀ ← delabArg 1
+  let β ← delabArg 2
+  let τ_f ← delabArg 3
+  let τ_p ← delabArg 4
+  let τs ← delabArg 5
+  let crb := identTerm "CRB"
+  `($crb $ℓ ($β₀, $β) ($τ_f) ($τ_p) ($τs))
+
+@[app_delab BorrowCheck.LLBCA.Value.resLoan]
+def delabValueResLoan : Delab := do
+  let vis ← delabArg 0
+  let ℓ ← delabArg 1
+  let α₀ ← delabArg 2
+  let α ← delabArg 3
+  let τ_p ← delabArg 4
+  let v_c ← delabArg 5
+  let β₀ ← delabArg 6
+  let β ← delabArg 7
+  let τ_f ← delabArg 8
+  let τs ← delabArg 9
+  `(RL $vis $ℓ ($α₀, $α) ($τ_p | $v_c) ($β₀, $β) ($τ_f) ($τs))
+
+@[app_delab BorrowCheck.LLBCA.Value.activatedResLoan]
+def delabValueActivatedResLoan : Delab := do
+  let α ← delabArg 0
+  let τ_p ← delabArg 1
+  let τ_c ← delabArg 2
+  let β ← delabArg 3
+  let τ_f ← delabArg 4
+  let v_l ← delabArg 5
+  `(ARL $α ($τ_p | $τ_c) $β ($τ_f) ($v_l))
+
+@[app_delab BorrowCheck.LLBCA.Value.cyclicResLoan]
+def delabValueCyclicResLoan : Delab := do
+  let vis ← delabArg 0
+  let ℓ ← delabArg 1
+  let β₀ ← delabArg 2
+  let β ← delabArg 3
+  let τ_f ← delabArg 4
+  let τs ← delabArg 5
+  let v_c ← delabArg 6
+  let crl := identTerm "CRL"
+  `($crl $vis $ℓ ($β₀, $β) ($τ_f) ($τs) ($v_c))
+
 @[app_delab BorrowCheck.LLBCA.Value.bot]
 def delabValueBot : Delab := do
   let v ← delabArg 0
@@ -187,6 +261,18 @@ def Value.fmt : Value → String
       match v with
       | none => s!"DSB {α} {τ} none"
       | some v => s!"DSB {α} {τ} (some {v.fmt})"
+  | .resBorrow ℓ α₀ α τ_p τs β₀ β τ_f =>
+      s!"RB {ℓ} ({α₀}, {α}) ({τ_p}) {τs} ({β₀}, {β}) ({τ_f})"
+  | .activatedResBorrow α τ_p β τ_f v_b =>
+      s!"ARB {α} ({τ_p}) {β} ({τ_f}) ({v_b.fmt})"
+  | .cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
+      s!"CRB {ℓ} ({β₀}, {β}) ({τ_f}) ({τ_p}) {τs}"
+  | .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs =>
+      s!"RL {vis} {ℓ} ({α₀}, {α}) ({τ_p} | {v_c.fmt}) ({β₀}, {β}) ({τ_f}) {τs}"
+  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+      s!"ARL {α} ({τ_p} | {τ_c}) {β} ({τ_f}) ({v_l.fmt})"
+  | .cyclicResLoan vis ℓ β₀ β τ_f τs v_c =>
+      s!"CRL {vis} {ℓ} ({β₀}, {β}) ({τ_f}) {τs} ({v_c.fmt})"
   | .box v =>
     let inner := v.fmt
     s!"Box {if v.isAtom then inner else s!"({inner})"}"

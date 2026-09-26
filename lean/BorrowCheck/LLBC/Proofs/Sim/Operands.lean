@@ -14,6 +14,8 @@ def Value.operandNodes : Value → Nat
   | .bot none _ => 0
   | .var _ v | .mutBorrow _ _ _ _ v | .cyclicMutBorrow _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v
+  | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v
+  | .resLoan _ _ _ _ _ v _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v
   | .deadMutBorrow _ _ _ (some v) | .deadShrBorrow _ _ (some v) | .bot (some v) _ =>
       1 + v.operandNodes
   | .tuple vs | .adt _ _ _ _ _ vs => 1 + (vs.map Value.operandNodes).sum
@@ -35,6 +37,8 @@ theorem nodes_zero {v : Value} (h : v.operandNodes = 0) : ∃ τ, v = .bot none 
       | some v => simp [Value.operandNodes] at h
   | cyclicMutLoan vis ℓ α τ ts => simp [Value.operandNodes] at h
   | cyclicMutBorrow ℓ α τ_p τ_c v => simp [Value.operandNodes] at h
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan =>
+      simp [Value.operandNodes] at h
   | virtualMutLoan α₀ α v τ ts => simp [Value.operandNodes] at h
   | fakeMutLoan α v => simp [Value.operandNodes] at h
   | shrLoan vis ℓ α v => simp [Value.operandNodes] at h
@@ -78,7 +82,8 @@ theorem write_nodes {v out old : Value} {P : PathElems} {τ : BC.Value}
       have he := hr.det (.base rfl rfl)
       subst old
       simp [Value.operandNodes]
-  | var hv hP hout hw ih =>
+  | var hv hP hout hw ih | activatedResBorrow hv hP hout hw ih
+  | activatedResLoan hv hP hout hw ih | resLoan hv hP hout hw ih | cyclicResLoan hv hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hi := ih (hr.after_child rfl) hn
       simp only [Value.operandNodes]
@@ -289,6 +294,14 @@ theorem target_write_same {v out new : LLBC.Value} {P : LLBC.PathElems}
       subst hv; subst hp; subst hout
       have he := ih (by simpa only [targetRead] using hr)
       exact congrArg (LLBC.Value.cyclicMutBorrow _ _) he
+  | resLoan hv hp hout h ih =>
+      subst hv; subst hp; subst hout
+      have he := ih (by simpa only [targetRead] using hr)
+      exact congrArg (fun u => LLBC.Value.resLoan _ u _) he
+  | cyclicResLoan hv hp hout h ih =>
+      subst hv; subst hp; subst hout
+      have he := ih (by simpa only [targetRead] using hr)
+      exact congrArg (LLBC.Value.cyclicResLoan _ _) he
   | fieldTuple hv hg hp hout h ih =>
       subst hv; subst hp; subst hout
       have he := ih (by simpa only [targetRead, hg, Option.bind_some] using hr)

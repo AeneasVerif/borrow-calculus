@@ -120,7 +120,7 @@ theorem CyclicRepr.borrowRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.
     {v w : Value} (h : CyclicRepr D Δ Γ_s v w) :
     Option.Rel (fun x y : LoanId × Value =>
       x.1 = y.1 ∧ CyclicRepr D Δ Γ_s x.2 y.2)
-      v.toMutOrCyclicBorrow w.toMutOrCyclicBorrow := by
+      v.toBorrowCurrent w.toBorrowCurrent := by
   unfold CyclicRepr at h
   split at h
   case h_6 | h_8 =>
@@ -128,15 +128,20 @@ theorem CyclicRepr.borrowRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.
       exact .some ⟨rfl, hc⟩
   case h_1 | h_2 | h_3 | h_4 | h_5 | h_7 | h_9 | h_10 | h_11
   | h_12 | h_13 | h_14 | h_15 | h_16 => exact .none
-  case h_17 => cases h
+  case h_17 | h_21 =>
+      obtain ⟨he, hc⟩ := h
+      cases he
+      exact .some ⟨rfl, hc⟩
+  case h_18 | h_19 | h_20 | h_22 => exact .none
+  case h_23 => cases h
 
 theorem CyclicRepr.borrow_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx}
     {v w w_c : Value} {ℓ : LoanId} (h : CyclicRepr D Δ Γ_s v w)
-    (hw : w.toMutOrCyclicBorrow = some (ℓ, w_c)) :
-    ∃ v_c, v.toMutOrCyclicBorrow = some (ℓ, v_c) ∧ CyclicRepr D Δ Γ_s v_c w_c := by
+    (hw : w.toBorrowCurrent = some (ℓ, w_c)) :
+    ∃ v_c, v.toBorrowCurrent = some (ℓ, v_c) ∧ CyclicRepr D Δ Γ_s v_c w_c := by
   have hp := h.borrowRecognizer
   rw [hw] at hp
-  cases hv : v.toMutOrCyclicBorrow with
+  cases hv : v.toBorrowCurrent with
   | none =>
       rw [hv] at hp
       cases hp
@@ -158,7 +163,9 @@ theorem CyclicRepr.loanRecognizer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.Lf
   case h_16 => obtain ⟨rfl, rfl, rfl, hb, hs⟩ := h; rfl
   case h_1 | h_2 | h_3 | h_4 | h_6 | h_7 | h_8 | h_9 | h_10 | h_11
   | h_12 | h_13 | h_14 | h_15 => rfl
-  case h_17 => cases h
+  case h_17 | h_21 => cases h.1; rfl
+  case h_18 | h_19 | h_20 | h_22 => rfl
+  case h_23 => cases h
 
 theorem Env.CyclicRepr.directBorrowDep_back
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
@@ -170,8 +177,7 @@ theorem Env.CyclicRepr.directBorrowDep_back
       obtain ⟨root, hroot₀, hrel⟩ := h.read_back hroot
       obtain ⟨v, hborrow₀, hv⟩ := hrel.borrow_back hborrow
       obtain ⟨target, hread₀, ht⟩ := hv.read_back hread
-      obtain ⟨v_c, htarget₀, hc⟩ := ht.borrow_back htarget
-      exact .borrow hroot₀ hborrow₀ hread₀ htarget₀ hn
+      exact .borrow hroot₀ hborrow₀ hread₀ ((congrArg Prod.snd ht.ids).symm.trans htarget) hn
   | loan hroot hborrow hread htarget hn =>
       obtain ⟨root, hroot₀, hrel⟩ := h.read_back hroot
       obtain ⟨v, hborrow₀, hv⟩ := hrel.borrow_back hborrow
@@ -203,6 +209,28 @@ theorem Env.CyclicRepr.placeEval
     (h : PlaceEval Γ Ω π v P k out π') :
     ∃ out', PlaceEval Γ Ω' π w P k out' π' ∧ LLBCA.CyclicRepr D Δ Γ_s out out' := by
   induction h generalizing w with
+  | enterReservedLoan hv hl hk hi ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .enterReservedLoan rfl hl hk he, ho⟩
+  | enterActivatedResLoan hv hi ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .enterActivatedResLoan rfl he, ho⟩
+  | enterActivatedResBorrow hv hi ih =>
+      subst_vars
+      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .enterActivatedResBorrow rfl he, ho⟩
+  | cyclicResBorrow hv hp hk hl hi ih =>
+      subst_vars
+      rw [hrel.invert]
+      obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
+      obtain ⟨c, rfl, hc⟩ := hloan.invert
+      obtain ⟨out', he, ho⟩ := ih hc
+      exact ⟨out', .cyclicResBorrow rfl rfl hk hl' he, ho⟩
   | base hp hv =>
       subst_vars
       exact ⟨w, .base rfl rfl, hrel⟩
@@ -285,13 +313,22 @@ theorem Env.CyclicRepr.closedCycles
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ_s Ω Ω') (hc : Env.ClosedCycles Ω) :
     Env.ClosedCycles Ω' := by
-  intro π vis ℓ α τ_f τs hl
-  obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
-  obtain ⟨σ_f, σs, rfl, hb, hs⟩ := hrel.invert_back
-  obtain ⟨π_b, β, τ_p, τ_c, c, hb, hprefix⟩ := hc hl₀
-  obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
-  obtain ⟨d, rfl, hd⟩ := hborrow.invert
-  exact ⟨π_b, β, τ_p, τ_c, d, hb', hprefix⟩
+  constructor
+  · intro π vis ℓ α τ_f τs hl
+    obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
+    obtain ⟨σ_f, σs, rfl, hb, hs⟩ := hrel.invert_back
+    obtain ⟨π_b, β, τ_p, τ_c, c, hb, hprefix⟩ := hc.1 hl₀
+    obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
+    obtain ⟨d, rfl, hd⟩ := hborrow.invert
+    exact ⟨π_b, β, τ_p, τ_c, d, hb', hprefix⟩
+  · intro π ℓ b₀ β f p ts hb
+    obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
+    have heq : old = .cyclicResBorrow ℓ b₀ β f p ts := hrel.invert_back
+    subst old
+    obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, hprefix⟩ := hc.2 hb₀
+    obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
+    obtain ⟨d, rfl, hd⟩ := hloan.invert
+    exact ⟨π_l, vis, β_l, f_l, ts_l, d, hl', hprefix⟩
 
 end BorrowCheck.LLBCA
 

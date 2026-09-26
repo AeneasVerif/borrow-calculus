@@ -2,8 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Overwritable
 public import BorrowCheck.LLBCA.Proofs.Sim.Operand.Held
-public import BorrowCheck.LLBC.Proofs.Sim.Moveable
-public import BorrowCheck.LLBC.Proofs.Sim.ClosedCycles
+public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.SelectedCycles
 
 @[expose] public section
 
@@ -13,6 +13,7 @@ private theorem bc_forgettable_mutLoan_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {α : Option Lifetime} {τ : BC.Value}
     (h : BC.Forgettable D Δ Γ Α false (.mutLoan α τ)) : BC.LftDead Γ α := by
   cases h with
+  | resLoan he | resBorrow he => cases he
   | mutLoan he hf hd =>
       cases he
       rcases hd with hfalse | hdead
@@ -21,8 +22,8 @@ private theorem bc_forgettable_mutLoan_dead {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | var he | lit he | tuple he | mutBorrow he | shrBorrow he | shrLoan he
   | box he | adt he | cons he | struct he | bot he => cases he
 
-/-- At a well-formed, live, cycle-closed occurrence, forgettability supplies
-    the concrete overwrite condition without strengthening the invariant. -/
+/-- The legacy local overwrite bridge. Its pending-RL obligation is refuted by
+    the isolated paired regression and remains explicitly conditional. -/
 theorem Forgettable.overwritable_of_wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {v : Value} {π : Path} {allowDead : Bool}
@@ -44,6 +45,36 @@ theorem Forgettable.overwritable_of_wellFormed
     | succ n ih =>
         intro v π hsize hwf hal hc hr hf
         cases hf with
+        | resLoan hv hf ht hc =>
+            /- TODO(reserved-forgettable-overwritability): the isolated
+               active_reserved_forgettable_not_overwritable regression has
+               all premises of this theorem for RL true 0 α (some α) unit unit
+               α α unit []. F checks its future after killing observer α,
+               while Overwritable has no RL constructor and real α is still
+               live. Prior physical reservation reorganization is missing
+               from this local bridge; source WF/cycle closure do not supply it. -/
+            sorry
+        | resBorrow hv hf =>
+            subst hv
+            exact .resBorrow rfl
+        | cyclicResBorrow hv hf =>
+            subst hv
+            exact .cyclicResBorrow rfl
+        | cyclicResLoan hv hf =>
+            subst hv
+            exact ((bc_forgettable_mutLoan_dead hf).not_live hal.2.1).elim
+        | @activatedResLoan _ _ source inner α β p c f hv hf hi =>
+            subst hv
+            have hread : Read (.activatedResLoan α p c β f inner) _ inner :=
+              .activatedResLoan rfl rfl (.base rfl rfl)
+            exact .activatedResLoan rfl (ih (by simp at hsize; omega)
+              hwf.2.2.1 hal.2.2.1 (hc.read_without_cycle hread (by simp)) (hr.append hread) hi)
+        | @activatedResBorrow _ _ source inner α β p f hv hf hi =>
+            subst hv
+            have hread : Read (.activatedResBorrow α p β f inner) _ inner :=
+              .activatedResBorrow rfl rfl (.base rfl rfl)
+            exact .activatedResBorrow rfl (ih (by simp at hsize; omega)
+              hwf.2.1 hal.2.2.1 (hc.read_without_cycle hread (by simp)) (hr.append hread) hi)
         | var hv htyvar =>
             rename_i v_inner name
             subst hv
@@ -91,7 +122,7 @@ theorem Forgettable.overwritable_of_wellFormed
             exact ((bc_forgettable_mutLoan_dead hbc).not_live hal.2.1).elim
         | cyclicMutLoan hv hbc =>
             subst hv
-            obtain ⟨Q, β, τ_p, τ_c, v_c, hread, hpre⟩ := hc (Read.base rfl rfl)
+            obtain ⟨Q, β, τ_p, τ_c, v_c, hread, hpre⟩ := hc.1 (Read.base rfl rfl)
             have hlen := hpre.length_le
             simp at hlen
         | cyclicMutBorrow hv hsub hbc =>
@@ -200,7 +231,7 @@ theorem Env.SimInvariant.overwritable_held_place
   have hp' := place_mut_lift (held := held) hp
   have hwf := h.core.wellFormedAndLive
   obtain ⟨hw, ha⟩ := hwf.mutable_place_wf hp'
-  exact hf.overwritable_of_wellFormed hwf hw ha (hp'.closedCycles h.closedCycles) hp'.read_at_output
+  exact hf.overwritable_of_wellFormed hwf hw ha (hp'.closedCycles h.closedCycles) (place_envRead hp')
 
 theorem Env.SimInvariant.overwritable_box_payload
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
@@ -212,7 +243,7 @@ theorem Env.SimInvariant.overwritable_box_payload
   have hr : Read (.box v) _ v := .derefBox rfl rfl (.base rfl rfl)
   have hc : Value.ClosedCycles (.box v) := hp.closedCycles h.closedCycles
   exact hf.overwritable_of_wellFormed hwf hw ha
-    (hc.read_without_cycle hr (by simp)) (hp.read_at_output.append hr)
+    (hc.read_without_cycle hr (by simp)) ((place_envRead hp).append hr)
 
 end BorrowCheck.LLBCA
 

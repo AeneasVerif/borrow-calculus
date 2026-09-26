@@ -97,6 +97,31 @@ private theorem Value.cyclicSnapshot_cml_observed
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 800000 in
+/-- The unresolved fixed-metadata reserved fragment of constructor reflection. -/
+private theorem Value.reserved_snapshot_reflection
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet} {allow : Bool}
+    {bases : LoanId → BC.Value} {v : Value} {old new : BC.Value}
+    (hD : D.WellFormed) (hw : v.WellFormed D Δ Γ Α allow)
+    (hv : v.AllValidLifetimes Γ) (hl : old.AllValidLifetimes Γ)
+    (hb : v.SnapshotBounds D Δ Γ bases)
+    (hi : BC.SharedSubtype D Δ.toBC Γ v.toBC old)
+    (hs : SharedSubtypeVT D Δ Γ v new) (hc : BC.ConstructorRefines D old new)
+    (hreserved :
+      (∃ α p c β f child, v = .activatedResLoan α p c β f child) ∨
+      (∃ α p β f child, v = .activatedResBorrow α p β f child) ∨
+      (∃ ℓ β₀ β f p ts, v = .cyclicResBorrow ℓ β₀ β f p ts)) :
+    BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true).toBC new := by
+  /- TODO(reserved-snapshot-image-reflection): the independent
+     activated_reserved_single_snapshot_reflection_blocker supplies declaration
+     WF, value WF/live, actual snapshot bounds, old BC-image bound, supported
+     constructor view and ConstructorRefines, while refuting this conclusion.
+     Fixed reserved metadata cannot reflect all transparent payload views.
+     An actual materializing refinement must replace this snapshot-only
+     interface; no broader checked cyclic rule is assumed. -/
+  sorry
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 800000 in
 /-- Reflect a supported constructor-only refinement into the retained snapshot
     image. The OLD image bound controls current lifetimes and own header
     arguments; shared support alone would not suffice. -/
@@ -145,6 +170,17 @@ theorem Value.cyclicSnapshot_constructor_reflection
         BC.SharedSubtype D Δ.toBC Γ (v.cyclicSnapshot bases true).toBC η := by
       subst η
       cases hs with
+      | resLoan he | resBorrow he | cyclicResLoan he =>
+          subst v
+          exact (Value.no_opaque_observation hw hv ho hl himage).elim
+      | activatedResLoanSkip he hc =>
+          exact Value.reserved_snapshot_reflection hD hw hv hl hb himage
+            (.activatedResLoanSkip he hc) hcf (.inl ⟨_, _, _, _, _, _, he⟩)
+      | activatedResBorrowSkip he hc =>
+          exact Value.reserved_snapshot_reflection hD hw hv hl hb himage
+            (.activatedResBorrowSkip he hc) hcf (.inr (.inl ⟨_, _, _, _, _, he⟩))
+      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowDeadRight =>
+          simp_all only [reduceCtorEq]
       | cons he ht hlenτ hh hlenV hcomponents =>
           subst v
           cases ht
@@ -195,7 +231,20 @@ theorem Value.cyclicSnapshot_constructor_reflection
     case h_1 =>
       rename_i old new
       have ho : (BC.Value.box old).ObservationHead := trivial
+      have hcfWhole : BC.ConstructorRefines D (.box old) (.box new) := by
+        simpa only [BC.ConstructorRefines] using hcf
       cases hs with
+      | resLoan he | resBorrow he | cyclicResLoan he =>
+          subst v
+          exact (Value.no_opaque_observation hw hv ho hl himage).elim
+      | activatedResLoanSkip he hc =>
+          exact Value.reserved_snapshot_reflection hD hw hv hl hb himage
+            (.activatedResLoanSkip he hc) hcfWhole (.inl ⟨_, _, _, _, _, _, he⟩)
+      | activatedResBorrowSkip he hc =>
+          exact Value.reserved_snapshot_reflection hD hw hv hl hb himage
+            (.activatedResBorrowSkip he hc) hcfWhole (.inr (.inl ⟨_, _, _, _, _, he⟩))
+      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowDeadRight =>
+          simp_all only [reduceCtorEq]
       | box he ht hc =>
           subst v
           cases ht
@@ -230,7 +279,26 @@ theorem Value.cyclicSnapshot_constructor_reflection
       obtain ⟨rfl, rfl, hcf⟩ := hcf
       rename_i old α promise new
       have ho : (BC.Value.mutBorrow (some α) promise old).ObservationHead := trivial
+      have hcfWhole : BC.ConstructorRefines D (.mutBorrow (some α) promise old)
+          (.mutBorrow (some α) promise new) := by
+        simp only [BC.ConstructorRefines]
+        exact ⟨trivial, trivial, hcf⟩
       cases hs with
+      | resLoan he | resBorrow he | cyclicResLoan he =>
+          subst v
+          exact (Value.no_opaque_observation hw hv ho hl himage).elim
+      | activatedResLoanSkip he hc =>
+          exact Value.reserved_snapshot_reflection hD hw hv hl hb himage
+            (.activatedResLoanSkip he hc) hcfWhole (.inl ⟨_, _, _, _, _, _, he⟩)
+      | activatedResBorrowSkip he hc =>
+          exact Value.reserved_snapshot_reflection hD hw hv hl hb himage
+            (.activatedResBorrowSkip he hc) hcfWhole (.inr (.inl ⟨_, _, _, _, _, he⟩))
+      | cyclicResBorrow he ht hge hm hf hc =>
+          apply Value.reserved_snapshot_reflection hD hw hv hl hb himage
+            (.cyclicResBorrow he ht hge hm hf hc) hcfWhole
+          exact .inr (.inr ⟨_, _, _, _, _, _, he⟩)
+      | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowDeadRight =>
+          simp_all only [reduceCtorEq]
       | mutBorrow he ht hge hp hc =>
           subst v
           cases ht
@@ -267,7 +335,21 @@ theorem Value.cyclicSnapshot_constructor_reflection
       obtain ⟨rfl, hcf⟩ := hcf
       rename_i old α new
       have ho : (BC.Value.shrBorrow (some α) old).ObservationHead := trivial
+      have hcfWhole : BC.ConstructorRefines D (.shrBorrow (some α) old) (.shrBorrow (some α) new) := by
+        simp only [BC.ConstructorRefines]
+        exact ⟨trivial, hcf⟩
       cases hs with
+      | resLoan he | resBorrow he | cyclicResLoan he =>
+          subst v
+          exact (Value.no_opaque_observation hw hv ho hl himage).elim
+      | activatedResLoanSkip he hc =>
+          exact Value.reserved_snapshot_reflection hD hw hv hl hb himage
+            (.activatedResLoanSkip he hc) hcfWhole (.inl ⟨_, _, _, _, _, _, he⟩)
+      | activatedResBorrowSkip he hc =>
+          exact Value.reserved_snapshot_reflection hD hw hv hl hb himage
+            (.activatedResBorrowSkip he hc) hcfWhole (.inr (.inl ⟨_, _, _, _, _, he⟩))
+      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowDeadRight =>
+          simp_all only [reduceCtorEq]
       | shrBorrow he ht hge hc =>
           subst v
           cases ht
@@ -315,7 +397,21 @@ theorem Value.cyclicSnapshot_constructor_reflection
       obtain ⟨hlen, hcf⟩ := hcf
       rename_i olds news
       have ho : (BC.Value.tuple olds).ObservationHead := trivial
+      have hcfWhole : BC.ConstructorRefines D (.tuple olds) (.tuple news) := by
+        simp only [BC.ConstructorRefines]
+        exact ⟨hlen, hcf⟩
       cases hs with
+      | resLoan he | resBorrow he | cyclicResLoan he =>
+          subst v
+          exact (Value.no_opaque_observation hw hv ho hl himage).elim
+      | activatedResLoanSkip he hc =>
+          exact Value.reserved_snapshot_reflection hD hw hv hl hb himage
+            (.activatedResLoanSkip he hc) hcfWhole (.inl ⟨_, _, _, _, _, _, he⟩)
+      | activatedResBorrowSkip he hc =>
+          exact Value.reserved_snapshot_reflection hD hw hv hl hb himage
+            (.activatedResBorrowSkip he hc) hcfWhole (.inr (.inl ⟨_, _, _, _, _, he⟩))
+      | cyclicResBorrow | activatedResLoan | activatedResBorrow | resLoanDeadRight | resBorrowDeadRight =>
+          simp_all only [reduceCtorEq]
       | tuple he ht hlenV hcomponents =>
           subst v
           cases ht

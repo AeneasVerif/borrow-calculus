@@ -13,6 +13,7 @@ theorem Write.nil_inv {source new out : Value}
   | derefBox hv hP hout hw | derefMutBorrow hv hP hout hw
   | derefShrBorrow hv hP hout hw | mutLoan hv hP hout hw
   | shrLoan hv hP hout hw | fieldTuple hv hi hP hout hw
+  | resLoan hv hP hout hw
   | fieldCons hv hi hP hout hw => cases hP
 
 /-- Invert the actual first write element without identifying it with a
@@ -30,6 +31,8 @@ theorem Write.cons_inv {source new out : Value} {e : PathElem} {Pi : PathElems}
         ∃ σ', out = .mutLoan α σ' ∧ Write σ Pi new σ'
     | .shrLoan α σ, .loan =>
         ∃ σ', out = .shrLoan α σ' ∧ Write σ Pi new σ'
+    | .resLoan α p σ β f, .loan =>
+        ∃ σ', out = .resLoan α p σ' β f ∧ Write σ Pi new σ'
     | .tuple vs, .field i =>
         ∃ σ σ', vs[i]? = some σ ∧ out = .tuple (vs.set i σ') ∧ Write σ Pi new σ'
     | .cons T n τs vs, .field i =>
@@ -39,7 +42,8 @@ theorem Write.cons_inv {source new out : Value} {e : PathElem} {Pi : PathElems}
   cases h with
   | base hP hout => cases hP
   | derefBox hv hP hout hw | derefMutBorrow hv hP hout hw
-  | derefShrBorrow hv hP hout hw | mutLoan hv hP hout hw | shrLoan hv hP hout hw =>
+  | derefShrBorrow hv hP hout hw | mutLoan hv hP hout hw | shrLoan hv hP hout hw
+  | resLoan hv hP hout hw =>
       subst source
       cases hP
       exact ⟨_, hout, hw⟩
@@ -107,6 +111,10 @@ theorem Write.same_path_shared
       subst hout
       obtain ⟨inner, rfl, hw'⟩ := h'.cons_inv
       exact .shrLoan rfl rfl (ih hw' hs)
+  | resLoan hv hP hout hw ih =>
+      subst hv; subst hP; subst hout
+      obtain ⟨inner, rfl, hw'⟩ := h'.cons_inv
+      exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (ih hw' hs) (.refl rfl)
   | fieldTuple hv hi hP hout hw ih =>
       subst hv
       subst hP
@@ -128,13 +136,14 @@ theorem Write.same_path_shared
       exact .cons rfl rfl rfl (fun _ _ => .refl rfl) (by simp)
         (SharedSubtype.set_pair rfl (fun j hj => .refl rfl) hs')
 
-/-- At zero remaining program projections, a current write only restores
-    transparent loans around the replacement. A lower view of the replacement
-    therefore remains below the complete output. -/
+/-- At zero remaining mutable program projections, a current write only
+    restores transparent loans around the replacement. Read-only access may
+    enter a live reserved loan, whose reserved wrapper cannot be introduced
+    by this one-sided shared-lowering argument. -/
 theorem Access.empty_write_right
     {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source old new lower out : Value} {Q : Projs} {Pi : PathElems} {k : Capa}
-    (ha : Access Γ source Q k old Pi) (hQ : Q = [])
+    (ha : Access Γ source Q k old Pi) (hQ : Q = []) (hk : k = .mut)
     (hw : Write source Pi new out) (hs : SharedSubtype D Δ Γ lower new) :
     SharedSubtype D Δ Γ lower out := by
   induction ha generalizing out with
@@ -147,13 +156,11 @@ theorem Access.empty_write_right
       subst hP
       subst hPi
       obtain ⟨inner, rfl, hw'⟩ := hw.cons_inv
-      exact .mutLoanRight rfl rfl ((ih hQ hw').mono (Ctx.Le.kill_self _ _))
-  | enterSharedLoan hv hk hP hPi ha ih =>
-      subst hv
-      subst hP
-      subst hPi
-      obtain ⟨inner, rfl, hw'⟩ := hw.cons_inv
-      exact .shrLoanRight rfl rfl (ih hQ hw')
+      exact .mutLoanRight rfl rfl ((ih hQ hk hw').mono (Ctx.Le.kill_self _ _))
+  | enterSharedLoan hv hne hP hPi ha ih =>
+      exact (hne hk).elim
+  | enterReservedLoan hv hl hne hP hPi ha ih =>
+      exact (hne hk).elim
 
 /-- Relate writes at independently constructed initial/current paths. -/
 def WriteRelated (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
@@ -200,6 +207,21 @@ theorem WriteRelated.shrBorrow {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   obtain ⟨inner, rfl, hwInner⟩ := hw.cons_inv
   obtain ⟨inner', rfl, hwInner'⟩ := hw'.cons_inv
   exact .shrBorrow rfl rfl hle (h hwInner hwInner' hs)
+
+/-- Read-only reserved descent preserves both wrappers rather than treating
+    a live reservation as an erasable or freely introducible loan. -/
+theorem WriteRelated.resLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
+    {source current p p' f f' : Value} {α α' β β' : Option Lifetime}
+    {Pi Pi' : PathElems}
+    (ha : LftGe Γ α α') (hb : LftLe Γ β β')
+    (hp : Compat D p p') (hf : SharedSubtype D Δ Γ f f')
+    (h : WriteRelated D Δ Γ source Pi current Pi') :
+    WriteRelated D Δ Γ (.resLoan α p source β f) (.loan :: Pi)
+      (.resLoan α' p' current β' f') (.loan :: Pi') := by
+  intro new new' out out' hw hw' hs
+  obtain ⟨inner, rfl, hi⟩ := hw.cons_inv
+  obtain ⟨inner', rfl, hi'⟩ := hw'.cons_inv
+  exact .resLoan rfl rfl ha hb hp (h hi hi' hs) hf
 
 theorem WriteRelated.source_mutLoan {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     {source current : Value} {α : Option Lifetime} {Pi Pi' : PathElems}

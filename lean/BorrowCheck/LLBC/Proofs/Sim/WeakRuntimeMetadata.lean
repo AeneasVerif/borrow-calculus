@@ -15,11 +15,15 @@ def loan : Value → Option (Nat × LoanId × BC.Shape)
   | .mutLoan _ ℓ _ _ τ _ => some (0, ℓ, τ.shape)
   | .cyclicMutLoan _ ℓ _ τ _ => some (1, ℓ, τ.shape)
   | .shrLoan _ ℓ _ _ => some (2, ℓ, .lit .bool)
+  | .resLoan _ ℓ _ _ _ _ _ _ τ _ => some (3, ℓ, τ.shape)
+  | .cyclicResLoan _ ℓ _ _ τ _ _ => some (4, ℓ, τ.shape)
   | _ => none
 
 def borrow : Value → Option (Nat × LoanId × BC.Shape)
   | .mutBorrow ℓ _ _ τ _ => some (0, ℓ, τ.shape)
   | .cyclicMutBorrow ℓ _ _ _ v => some (1, ℓ, v.toBC.shape)
+  | .resBorrow ℓ _ _ τ _ _ _ _ => some (2, ℓ, τ.shape)
+  | .cyclicResBorrow ℓ _ _ _ τ _ => some (3, ℓ, τ.shape)
   | _ => none
 
 theorem loan_id (v : Value) : v.loanId = (loan v).map (fun p => p.2.1) := by
@@ -28,7 +32,8 @@ theorem loan_id (v : Value) : v.loanId = (loan v).map (fun p => p.2.1) := by
   | mutBorrow ℓ α₀ α τ v | deadMutBorrow α tp tc ov | cyclicMutLoan vis ℓ α τ ts
   | cyclicMutBorrow ℓ α tp tc v | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v
   | shrLoan vis ℓ α v | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ ov
-  | adt T n cons αs ts vs | bot ov τ => rfl
+  | adt T n cons αs ts vs | bot ov τ | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan => rfl
 
 theorem borrow_id (v : Value) : v.mutBorrowId = (borrow v).map (fun p => p.2.1) := by
   cases v with
@@ -36,15 +41,19 @@ theorem borrow_id (v : Value) : v.mutBorrowId = (borrow v).map (fun p => p.2.1) 
   | mutBorrow ℓ α₀ α τ v | deadMutBorrow α tp tc ov | cyclicMutLoan vis ℓ α τ ts
   | cyclicMutBorrow ℓ α tp tc v | virtualMutLoan α₀ α v τ ts | fakeMutLoan α v
   | shrLoan vis ℓ α v | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ ov
-  | adt T n cons αs ts vs | bot ov τ => rfl
+  | adt T n cons αs ts vs | bot ov τ | resBorrow | activatedResBorrow
+  | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan => rfl
 
 theorem mutLoan {v : Value} {ℓ : LoanId} {s : BC.Shape}
     (h : loan v = some (0, ℓ, s)) :
     ∃ vis α₀ α τ ts, v = .mutLoan vis ℓ α₀ α τ ts ∧ τ.shape = s := by
   have hid : v.loanId = some ℓ := by rw [loan_id, h]; rfl
   rcases Value.loanId_eq_some_iff.mp hid with
-    ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩
+    ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩ |
+    ⟨vis, α₀, α, p, vc, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, vc, rfl⟩
   · exact ⟨vis, α₀, α, τ, ts, rfl, by simpa [loan] using h⟩
+  · simp [loan] at h
+  · simp [loan] at h
   · simp [loan] at h
   · simp [loan] at h
 
@@ -53,9 +62,12 @@ theorem cyclicLoan {v : Value} {ℓ : LoanId} {s : BC.Shape}
     ∃ vis α τ ts, v = .cyclicMutLoan vis ℓ α τ ts ∧ τ.shape = s := by
   have hid : v.loanId = some ℓ := by rw [loan_id, h]; rfl
   rcases Value.loanId_eq_some_iff.mp hid with
-    ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩
+    ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩ |
+    ⟨vis, α₀, α, p, vc, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, vc, rfl⟩
   · simp [loan] at h
   · exact ⟨vis, α, τ, ts, rfl, by simpa [loan] using h⟩
+  · simp [loan] at h
+  · simp [loan] at h
   · simp [loan] at h
 
 theorem mutBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape}
@@ -63,8 +75,11 @@ theorem mutBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape}
     ∃ α₀ α τ u, v = .mutBorrow ℓ α₀ α τ u ∧ τ.shape = s := by
   have hid : v.mutBorrowId = some ℓ := by rw [borrow_id, h]; rfl
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, τ, u, rfl⟩ | ⟨α, tp, tc, u, rfl⟩
+    ⟨α₀, α, τ, u, rfl⟩ | ⟨α, tp, tc, u, rfl⟩ |
+    ⟨α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨β₀, β, f, p, ts, rfl⟩
   · exact ⟨α₀, α, τ, u, rfl, by simpa [borrow] using h⟩
+  · simp [borrow] at h
+  · simp [borrow] at h
   · simp [borrow] at h
 
 theorem cyclicBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape}
@@ -72,9 +87,12 @@ theorem cyclicBorrow {v : Value} {ℓ : LoanId} {s : BC.Shape}
     ∃ α tp tc u, v = .cyclicMutBorrow ℓ α tp tc u ∧ u.toBC.shape = s := by
   have hid : v.mutBorrowId = some ℓ := by rw [borrow_id, h]; rfl
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, τ, u, rfl⟩ | ⟨α, tp, tc, u, rfl⟩
+    ⟨α₀, α, τ, u, rfl⟩ | ⟨α, tp, tc, u, rfl⟩ |
+    ⟨α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨β₀, β, f, p, ts, rfl⟩
   · simp [borrow] at h
   · exact ⟨α, tp, tc, u, rfl, by simpa [borrow] using h⟩
+  · simp [borrow] at h
+  · simp [borrow] at h
 
 end WeakHeads
 
@@ -154,7 +172,9 @@ theorem Write.weak_heads_ancestor
   | var hvEq hpath hout | derefBox hvEq hpath hout | derefMutBorrow hvEq hpath hout
   | deadMutBorrow hvEq hpath hout | deadShrBorrow hvEq hpath hout
   | virtualMutLoan hvEq hpath hout | fakeMutLoan hvEq hpath hout
-  | shrLoan hvEq hpath hout | bot hvEq hpath hout =>
+  | shrLoan hvEq hpath hout | bot hvEq hpath hout
+  | activatedResBorrow hvEq hpath hout | activatedResLoan hvEq hpath hout
+  | resLoan hvEq hpath hout | cyclicResLoan hvEq hpath hout =>
       subst hvEq; subst hout
       exact ⟨rfl, rfl⟩
   | fieldTuple hvEq hg hpath hout | fieldAdt hvEq hg hpath hout =>

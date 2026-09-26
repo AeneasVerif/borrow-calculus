@@ -114,13 +114,106 @@ theorem Forgettable.of_subtype {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         Forgettable D Δ Γ' Α' ins b → Forgettable D Δ Γ' Α' ins a)
     (motive_2 := fun Γ q a b _ => SubtypeV.ForgetComp D Δ Γ q a b)
     (motive_3 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h hwa (Ctx.Le.refl Γ) hself hb
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h hwa (Ctx.Le.refl Γ) hself hb
+  case resLoan =>
+      intro Γ₀ Α a b α α' β β' τ_p τ'_p τ_c τ'_c τ_f τ'_f
+        ha hb' hα hβ hp hc hf ihp ihc ihf hwa Γ' Α' ins hΓ hΑ hb
+      subst ha; subst hb'
+      have hw := Value.WellFormed.resLoan_iff.mp hwa
+      cases hb with
+      | resLoan he hcurrent hfuture =>
+          injection he
+          subst_vars
+          refine .resLoan rfl ?current ?future
+          case future =>
+            have hfuture' := hfuture.mono (Ctx.Le.kill_le (hΓ.lftLe hα))
+            cases hfuture' with
+            | mutLoan he hfg hallow =>
+                injection he
+                subst_vars
+                have hΑkill : ∀ γ ∈ Α, ins = true ∨ LftDead (Γ'.kill α) γ ∨
+                    ∃ δ ∈ Α', LftLe (Γ'.kill α) γ δ := by
+                  intro γ hγ
+                  rcases hΑ γ hγ with hi | hd | ⟨δ, hm, hl⟩
+                  · exact Or.inl hi
+                  · exact Or.inr (Or.inl (hd.kill_mono α))
+                  · exact Or.inr (Or.inr ⟨δ, hm, hl.kill_mono α⟩)
+                exact .mutLoan rfl
+                  (ihf hw.2.2.2.2 (hΓ.trans (Ctx.Le.kill_self Γ' α)) hΑkill hfg)
+                  (hallow.imp_right fun hd => LftDead.leDead hd ((hΓ.lftLe hβ).kill_mono α))
+            | _ => simp only [reduceCtorEq] at *
+          case current =>
+            cases hcurrent with
+            | mutBorrow he hpc hfg =>
+                injection he
+                subst_vars
+                exact .mutBorrow rfl
+                  (.transRule
+                    (.transRule ((hc.mono hΓ).mono (Ctx.Le.kill_self Γ' α))
+                      (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hα))))
+                    ((hp.mono hΓ).mono (Ctx.Le.kill_self Γ' α)))
+                  (ihc hw.2.2.2.1 hΓ hempty hfg)
+            | _ => simp only [reduceCtorEq] at *
+      | _ => simp only [reduceCtorEq] at *
+  case resBorrow =>
+      intro Γ₀ Α a b α α' β β' τ_p τ'_p τ_f τ'_f
+        ha hb' hα hβ hp hf ihp ihf hwa Γ' Α' ins hΓ hΑ hb
+      subst ha; subst hb'
+      have hw := Value.WellFormed.resBorrow_iff.mp hwa
+      cases hb with
+      | resBorrow he hcurrent =>
+          injection he
+          subst_vars
+          apply Forgettable.resBorrow rfl
+          cases hcurrent with
+          | mutBorrow he hpc hfg =>
+              injection he
+              subst_vars
+              exact .mutBorrow rfl
+                (.transRule
+                  (.transRule ((hp.mono hΓ).mono (Ctx.Le.kill_self Γ' β))
+                    (hpc.mono (Ctx.Le.kill_le (hΓ.lftLe hβ))))
+                  ((hf.mono hΓ).mono (Ctx.Le.kill_self Γ' β)))
+                (ihp hw.2.1 hΓ hempty hfg)
+          | _ => simp only [reduceCtorEq] at *
+      | _ => simp only [reduceCtorEq] at *
+  case resLoanActivate =>
+      intros; rename_i ha hb' _ _ hguard _ _ Γ' Α' ins hΓ hΑ hb
+      subst ha; subst hb'
+      exact .resLoan rfl (hguard.mono hΓ).change_indices.of_empty_alpha
+        (hb.mono (Ctx.Le.kill_self Γ' _))
+  case resBorrowActivate =>
+      intros; rename_i ha hb' _ _ _ _ _ _ _ hb
+      subst ha; subst hb'
+      exact .resBorrow rfl hb
+  case resLoanDeadRight =>
+      intros; rename_i ha hb' hd _ _ _ _ _ _ hΓ _ hb
+      subst ha; subst hb'
+      cases hb with
+      | resLoan he _ hfuture =>
+          injection he
+          subst_vars
+          exact hfuture.mono (Ctx.Le.kill_dead (hΓ.lftDead hd))
+      | _ => simp only [reduceCtorEq] at *
+  case resBorrowDeadRight =>
+      intros; rename_i ha hb' _ _ _ _ _ _ _ hb
+      subst ha; subst hb'
+      cases hb with
+      | resBorrow he hcurrent =>
+          injection he
+          subst_vars
+          exact hcurrent
+      | _ => simp only [reduceCtorEq] at *
+  case fResLoan => intros; trivial
+  case fResBorrow => intros; trivial
   case refl =>
       intro _ _ _ _ he₀ _ _ _ _ _ _ hb
       subst he₀

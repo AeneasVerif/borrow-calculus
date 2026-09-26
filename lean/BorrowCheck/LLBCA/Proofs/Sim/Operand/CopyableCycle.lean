@@ -75,6 +75,7 @@ theorem frozen_not_dead {Γ : LftCtx}
 private theorem copyable_weaken {Δ₀ : BC.TyVarCtx} {τ : BC.Value}
     (h : BC.Copyable BC.TyVarCtx.empty τ) : BC.Copyable Δ₀ τ := by
   induction h with
+  | resLoan hv hi ih => exact .resLoan hv ih
   | lit hv => exact .lit hv
   | var _ hcopy =>
       exact absurd hcopy (by
@@ -87,6 +88,7 @@ private theorem copyable_weaken {Δ₀ : BC.TyVarCtx} {τ : BC.Value}
 theorem copyable_of_copy {Δ₀ : BC.TyVarCtx} {τ τ' : BC.Value}
     (h : BC.Copy Δ₀ τ τ') : BC.Copyable Δ₀ τ := by
   induction h with
+  | resLoan hv hi ih => exact .resLoan hv ih
   | lit hv _ => exact .lit hv
   | var hv _ hcopy => exact .var hv hcopy
   | shrBorrow hv _ => exact .shrBorrow hv
@@ -114,6 +116,10 @@ private theorem copyableD_of_copyable_live {Γ : LftCtx} {Δ₀ : BC.TyVarCtx} :
       τ.CopyableD Γ Δ₀ := by
   intro τ hal h
   induction h with
+  | resLoan he hi ih =>
+      subst he
+      simp only [BC.Value.CopyableD]
+      exact Or.inl ⟨fun hd => hd.not_live hal.1, ih hal.2.2.2.1⟩
   | lit heq => subst heq; trivial
   | var heq hcopy => subst heq; exact hcopy
   | shrBorrow heq =>
@@ -157,6 +163,42 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
       PathElems.derefCount Q = 0 := by
   intro v Q w hread
   induction hread with
+  | @resLoan v v' c vis ℓ a₀ b₀ b γ p f ts projs Pi he hp hi ih =>
+      intro hcp hwf hal
+      subst he; subst hp
+      obtain ⟨Α, hwf⟩ := hwf
+      cases vis with
+      | false =>
+          simp only [Value.toBC, BC.Value.CopyableD] at hcp
+          exact (hcp.1.not_live hal.2.2.2.1).elim
+      | true =>
+          simp only [Value.toBC, BC.Value.CopyableD] at hcp
+          rcases hcp with ⟨ha, hc⟩ | ⟨hb, hf⟩
+          · simpa [PathElem.derefCount] using ih hc ⟨∅, hwf.2.2.2.1⟩ hal.2.2.2.2.1
+          · exact (hb.not_live hal.2.2.2.1).elim
+  | @cyclicResLoan v v' c vis ℓ b₀ b f ts projs Pi he hp hi ih =>
+      intro hcp hwf hal
+      subst he
+      obtain ⟨Α, hwf⟩ := hwf
+      cases vis with
+      | false => exact ((hwf.2.1 rfl).not_live hal.2.1).elim
+      | true =>
+          simp only [Value.toBC, BC.Value.CopyableD] at hcp
+          exact (hcp.1.not_live hal.2.1).elim
+  | activatedResLoan he hp hi ih =>
+      intro hcp hwf hal
+      subst he; subst hp
+      obtain ⟨Α, hwf⟩ := hwf
+      simp only [Value.toBC, BC.Value.CopyableD] at hcp
+      rcases hcp with ⟨ha, hc⟩ | ⟨hb, hf⟩
+      · exact (ha hwf.1).elim
+      · have hinner := hwf.2.2.2.copyableD
+          (fun _ hd => BC.LftCtx.kill_eq_of_dead hd) ⟨hb, hf⟩
+        simpa [PathElem.derefCount] using ih hinner ⟨Α, hwf.2.2.1⟩ hal.2.2.1
+  | activatedResBorrow he hp hi ih =>
+      intro hcp hwf hal
+      subst he
+      simp [Value.toBC, BC.Value.CopyableD] at hcp
   | base hQ _ =>
       intro _ _ _
       subst hQ
@@ -298,7 +340,7 @@ private theorem Env.WellFormedAndLive.cyclicMutLoan_route {Δ : TyVarCtx} {Γ : 
       EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧
       Read v_c Q (.cyclicMutLoan vis ℓ α τ_f τs) ∧
       HasType D Δ Γ ∅ v_c τ_f := by
-  obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hprefix⟩ := hclosed hread
+  obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hprefix⟩ := hclosed.1 hread
   obtain ⟨π_t, β_t, τ_pt, τ_ct, v_t, hborrow_t, hty⟩ := hwf.cmlToCmb hread
   have hπ : π_t = π_b := hwf.borrowUnique hborrow hborrow_t rfl rfl
   rw [hπ] at hborrow_t

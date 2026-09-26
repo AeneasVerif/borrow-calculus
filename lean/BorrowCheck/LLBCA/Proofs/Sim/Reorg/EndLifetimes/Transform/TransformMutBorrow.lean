@@ -59,6 +59,20 @@ private theorem Value.EndTransform.mutBorrow_sharedView {Δ : TyVarCtx}
           (h.subtypeBack.toCompat hD h.targetWf.toBC)
     exact BC.Compat.trans hsubCompat hsourceCompat
   cases hview with
+  | resLoanDeadRight ht hd hp hf hi =>
+      have hsmall := resLoanRight_rank ht
+      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      subst ht
+      exact .resLoanDeadRight rfl hd hp hf
+        (h.mutBorrow_sharedView hD ℓ α₀ α τ_p hΓΓ' hi)
+  | resBorrowDeadRight ht hd hi =>
+      have hsmall := resBorrowRight_rank ht
+      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      subst ht
+      exact .resBorrowDeadRight rfl hd
+        (h.mutBorrow_sharedView hD ℓ α₀ α τ_p hΓΓ' hi)
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | var hv hτ hcontains => cases hv
   | mutBorrow hv hτ hle hpromise hinner =>
       injection hv
@@ -153,10 +167,12 @@ theorem Value.EndTransform.mutBorrow {Δ : TyVarCtx}
         | field i => simp [Value.childAt] at hc)
       rfl rfl trivial trivial h.cyclicLinks
     sharedLoanUnique := ?_
+    reservedRecords := h.reservedRecords.wrap rfl rfl
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
         exact ⟨.mutBorrow ℓ α₀ α τ_p target, π,

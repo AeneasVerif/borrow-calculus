@@ -17,8 +17,9 @@ public import BorrowCheck.BC.Proofs.SharedTransitivity
 
 namespace BorrowCheck.BC
 
-/-- Every subtyping derivation is also a shared-subtyping derivation: on every
-    shape, the shared judgement has the same or weaker premises. The rules
+/-- Every subtyping derivation from a well-formed source is also a
+    shared-subtyping derivation. The source supplies the additional
+    promise/current compatibility required by shared reserved activation. The rules
     that have no exact shared counterpart are still covered:
     `Subtype-SharedLoan-Dead-Left` and `Subtype-SharedLoan-Subsumed` both map to
     `SharedSubtype-SharedLoan-Left`, which drops the source loan without any
@@ -37,13 +38,42 @@ theorem Subtype.toShared {D : DeclCtx} (hD : D.WellFormed)
     (motive_2 := fun Γ p τ τ' _ =>
       τ.WellFormed D Δ → τ'.WellFormed D Δ → SharedSubtypeV D Δ Γ p τ τ')
     (motive_3 := fun _ _ _ _ _ => True)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot h h₀ h₁
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot h h₀ h₁
+  case resLoan =>
+      intros; rename_i he₀ he₁ hα hβ hp _ _ _ ihc ihf hw₀ hw₁
+      subst he₀; subst he₁
+      rw [Value.WellFormed.resLoan_iff] at hw₀ hw₁
+      exact .resLoan rfl rfl hα hβ (hp.toCompat hD hw₁.2.2.1).symm
+        (ihc hw₀.2.2.2.1 hw₁.2.2.2.1) (ihf hw₀.2.2.2.2 hw₁.2.2.2.2)
+  case resBorrow =>
+      intros; rename_i he₀ he₁ hα hβ _ hf ihp _ hw₀ hw₁
+      subst he₀; subst he₁
+      rw [Value.WellFormed.resBorrow_iff] at hw₀ hw₁
+      exact .resBorrow rfl rfl hα hβ (ihp hw₀.2.1 hw₁.2.1)
+        (hf.toCompat hD hw₁.2.2).symm
+  case resLoanActivate =>
+      intros; rename_i he₀ he₁ hd hcf _ _ hw _
+      subst he₀
+      exact .resLoanActivate rfl he₁ hd (Value.WellFormed.resLoan_iff.mp hw).1 hcf
+  case resBorrowActivate =>
+      intros; rename_i he₀ he₁ hd _ _
+      exact .resBorrowActivate he₀ he₁ hd
+  case resLoanDeadRight =>
+      intros; rename_i he₀ he₁ hd hpc hcf _ _
+      exact .resLoanDeadRight he₀ he₁ hd hpc hcf
+  case resBorrowDeadRight =>
+      intros; rename_i he₀ he₁ hd _ _
+      exact .resBorrowDeadRight he₀ he₁ hd
+  case fResLoan => intros; trivial
+  case fResBorrow => intros; trivial
   case refl =>
       intros; rename_i he₀ _ _; subst he₀
       exact .refl rfl

@@ -48,6 +48,25 @@ private theorem cleanup_write_payloads {Γ₀ : BC.LftCtx} {Ω Ω' : Env}
     exact hn w (read_var_mem_payloads hread)
   · exact fun h => (hf h).elim
 
+private theorem cleanup_local_payloads {Γ₀ : BC.LftCtx}
+    {source target old new : Value} {P : PathElems}
+    (hp : ∀ w ∈ varPayloads source, w.Frozen Γ₀)
+    (hr : Read source P old) (hw : Write source P new target)
+    (hn : ∀ w ∈ varPayloads new, w.Frozen Γ₀)
+    (hf : ¬ old.Frozen Γ₀) :
+    ∀ w ∈ varPayloads target, w.Frozen Γ₀ := by
+  have hv : ∀ b ∈ (Env.consAnon source ⟨[]⟩).bindings, ∀ {P name w},
+      Read b.2 P (.var name w) → w.Frozen Γ₀ := by
+    apply consAnon_var_frozen
+    · exact fun h => hp _ (read_var_mem_payloads h)
+    · intro b hb
+      cases hb
+  have hafter := cleanup_write_payloads hv
+    (EnvRead.base (π := ⟨0, P⟩) rfl hr)
+    (EnvWrite.base (Ω' := Env.consAnon target ⟨[]⟩) rfl hw rfl) hn hf
+  exact envRead_payload_frozen hafter
+    (EnvRead.base (π := ⟨0, []⟩) rfl (.base rfl rfl))
+
 /-- Every actual cleanup step preserves original opaque-payload provenance
 when original frozen lifetimes are still live in the cleanup context.
 The source WF premise is the real per-step invariant, including dead mode. -/
@@ -187,6 +206,110 @@ theorem directReorgEnd_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact cleanup_write_payloads hvars hr hw
         (by simpa only [varPayloads] using envRead_payload_frozen hvars hr)
         (fun hf => dead_not_original_frozen hkeep hd hf.1)
+  | resLoanKeep hr hd hl hw =>
+      exact cleanup_write_payloads hvars hr hw
+        (by simpa only [varPayloads] using envRead_payload_frozen hvars hr)
+        (fun hf => dead_not_original_frozen hkeep hd hf.2.1)
+  | resBorrowKeep hr hd hl hw =>
+      exact cleanup_write_payloads hvars hr hw
+        (by simp [varPayloads])
+        (fun hf => dead_not_original_frozen hkeep hd hf.2.2.2.1)
+  | cyclicResBorrowKeep hr hd hl hw =>
+      exact cleanup_write_payloads hvars hr hw
+        (by simp [varPayloads])
+        (fun hf => dead_not_original_frozen hkeep hd hf.2.1)
+  | activatedResLoan hr ha hb hw =>
+      have hlocal := Env.wellFormed_read_at hwf.bindingsWf hr
+      exact cleanup_write_payloads hvars hr hw
+        (by simpa only [varPayloads] using envRead_payload_frozen hvars hr)
+        (fun hf => dead_not_original_frozen hkeep hlocal.1 hf.1)
+  | activatedResBorrow hr ha hb hw =>
+      subst_vars
+      apply write_var_frozen hvars hr hw
+      · intro P name w hread
+        exact envRead_payload_frozen hvars hr w
+          (by simpa only [varPayloads] using read_var_mem_payloads hread)
+      · intro hf
+        have hα := fun hd => dead_not_original_frozen hkeep hd hf.1
+        have hβ := fun hd => dead_not_original_frozen hkeep hd hf.2.1
+        simpa only [if_neg hα, if_neg hβ] using hf
+  | resBorrowActivate hl hb hd hdisj hseq heb hel hell hwl hwb =>
+      subst_vars
+      have hp := envRead_payload_frozen hvars hl
+      simp only [varPayloads] at hp
+      have hvars₁ := cleanup_write_payloads hvars hl hwl
+        (by
+          split
+          case isTrue => simp [varPayloads]
+          case isFalse => simp [varPayloads])
+        (fun hf => dead_not_original_frozen hkeep hd hf.1)
+      have hb₁ := (hwl.read_disjoint hdisj).mpr hb
+      apply cleanup_write_payloads hvars₁ hb₁ hwb
+      · intro w hw
+        simp only [varPayloads] at hw
+        rw [sequence_varPayloads hseq] at hw
+        exact hp w hw
+      · exact fun hf => dead_not_original_frozen hkeep hd hf.1
+  | resBorrowCyclic hl hb hd heb hw hel hell hwl =>
+      subst_vars
+      have hp := envRead_payload_frozen hvars hl
+      simp only [varPayloads] at hp
+      have hp' := cleanup_local_payloads hp hb hw
+        (by simp [varPayloads])
+        (fun hf => dead_not_original_frozen hkeep hd hf.1)
+      apply cleanup_write_payloads hvars hl hwl
+      · split
+        case isTrue => simpa only [varPayloads] using hp'
+        case isFalse => simpa only [varPayloads] using hp'
+      · exact fun hf => dead_not_original_frozen hkeep hd hf.1
+  | cyclicResBorrowMutReturn hl hb hd hw hseq hr hos hseqf heβ hev hwl =>
+      subst_vars
+      have hp := envRead_payload_frozen hvars hl
+      simp only [varPayloads] at hp
+      have hp' := cleanup_local_payloads hp hb hw
+        (by simp [varPayloads])
+        (fun hf => dead_not_original_frozen hkeep hd hf.1)
+      apply cleanup_write_payloads hvars hl hwl
+      · intro w hw
+        have he := (sequence_varPayloads hseqf).trans (sequence_varPayloads hseq)
+        split at hw
+        case isTrue =>
+          simp only [varPayloads] at hw
+          rw [he] at hw
+          exact hp' w hw
+        case isFalse =>
+          rw [he] at hw
+          exact hp' w hw
+      · exact fun hf => dead_not_original_frozen hkeep hd hf.1
+  | cyclicResBorrow hl hb hdisj hseq hwl hwb =>
+      have hp := envRead_payload_frozen hvars hl
+      simp only [varPayloads] at hp
+      have hvars₁ := write_var_frozen hvars hl hwl
+        (fun hr => by cases hr with
+          | base hp hv => cases hv
+          | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
+          | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv | resLoan hv
+          | cyclicResLoan hv | activatedResLoan hv | activatedResBorrow hv | bot hv
+          | fieldTuple hv | fieldAdt hv => cases hv)
+        (fun hf => ⟨hf.1, hf.2.1, hf.2.2.2.1, hf.2.2.2.2⟩)
+      have hb₁ := (hwl.read_disjoint hdisj).mpr hb
+      apply write_var_frozen hvars₁ hb₁ hwb
+      · intro P name w hr
+        have hm := read_var_mem_payloads hr
+        simp only [varPayloads] at hm
+        rw [sequence_varPayloads hseq] at hm
+        exact hp w hm
+      · intro hf
+        refine ⟨hf.1, hf.2.1, hf.2.2.1, ?_⟩
+        /- TODO(reserved-resolution-opaque-current): CRB Frozen constrains its
+           stored types, not its owner's retained current. Resolution can
+           insert an unfrozen current inside an opaque variable. The fully
+           paired, well-formed actual-step witness in
+           Tests/ReservedOpaqueResolutionBlocker also proves target WF fails.
+           Its source has a broken cycle, so this is not a SimInvariant
+           reachability counterexample. A truthful scheduler-side provenance
+           certificate is needed; no frozen invariant is changed here. -/
+        sorry
 
 /-- Lift through a real simple-cleanup trace, deriving each intermediate WF
 from the preserved ReorgInvariant rather than assuming a typed trace. -/
@@ -267,6 +390,8 @@ private theorem batch_var_inv {Γ : BC.LftCtx} {v w : Value} {name : String}
       cases inner with
       | none => simp [Value.endHardShrBorrows] at he
       | some v => simp [Value.endHardShrBorrows] at he
+  | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow
+  | activatedResLoan | activatedResBorrow => simp [Value.endHardShrBorrows] at he
 
 theorem endHardShrBorrows_var_frozen {Γ₀ Γ : BC.LftCtx} {Ω : Env}
     (hkeep : ∀ a ∈ Γ₀.frozen, BC.LftLive Γ a)

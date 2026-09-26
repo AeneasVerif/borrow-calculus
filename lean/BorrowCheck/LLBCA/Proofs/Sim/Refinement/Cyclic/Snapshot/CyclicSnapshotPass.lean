@@ -69,11 +69,7 @@ theorem Env.cyclicSnapshotPrefix_frameLength
 private theorem closedCycles_of_invariant
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) : Ω.ClosedCycles := by
-  intro π vis ℓ α τ_f τs hr
-  have hr' : EnvRead (Env.consAnonList [] Ω) π (.cyclicMutLoan vis ℓ α τ_f τs) := by
-    simpa only [Env.consAnonList_nil] using hr
-  obtain ⟨π_b, β, τ_p, τ_c, c, hc, hp⟩ := hinv.closedCycles hr'
-  exact ⟨π_b, β, τ_p, τ_c, c, by simpa only [Env.consAnonList_nil] using hc, hp⟩
+  simpa only [Env.consAnonList_nil] using hinv.closedCycles
 
 /-- Fixed source bounds remain available when preparing a later binding:
     its entire physical value is still the original source value. -/

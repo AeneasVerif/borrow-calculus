@@ -48,8 +48,7 @@ theorem snapshot_binding_provenance
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
-    intro π vis ℓ α τf τs hr
-    exact hinv.closedCycles hr
+    simpa only [Env.consAnonList_nil] using hinv.closedCycles
   have each (p : Binder × Value) (hp : p ∈ Ω.bindings) :
       (∀ Ξ, p.2.AllValidLifetimes Ξ → (p.2.cyclicSnapshot bases false).AllValidLifetimes Ξ) ∧
       (∀ {Q name w}, Read (p.2.cyclicSnapshot bases false) Q (.var name w) →
@@ -106,8 +105,7 @@ theorem cyclic_snapshot_root_support
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hclosed : Ω.ClosedCycles := by
-    intro π vis ℓ α τf τs hr
-    exact hinv.closedCycles hr
+    simpa only [Env.consAnonList_nil] using hinv.closedCycles
   obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl
   have hv := hwf.bindingsWf (b, v) hb
   have hbound := hwf.toWellFormed.snapshot_bounds htable hl

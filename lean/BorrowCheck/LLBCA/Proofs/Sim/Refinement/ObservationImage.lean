@@ -40,7 +40,7 @@ theorem SharedSubtype.observed_head
         | some α =>
             have hd : ¬ LftDead Γ (some α) := fun hd => hd.not_live hl.1
             exact Or.inr ⟨3, some α, [τ], by simp only [accessFields, ↓reduceIte, if_neg hd]⟩
-    | lit | var | mutLoan | shrLoan | bot => cases ho
+    | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow => cases ho
   rcases ht with ht | ⟨kind, β, bs, ht⟩
   · exact Or.inl (LLBCA.sharedAdtHead_back h ht)
   · obtain ⟨α, as, ha, _, _⟩ := h.preserves_accessFields kind β bs ht
@@ -82,7 +82,7 @@ theorem SharedSubtype.observation_source
       rcases hv with hv | ⟨kind, β, bs, hv⟩
       · cases hv
       · cases hv
-  | lit | var | box | tuple | adt | cons | shrLoan => trivial
+  | lit | var | box | tuple | adt | cons | shrLoan | resLoan | resBorrow => trivial
 
 /-- Recover structural image components at matching heads. Live target
     lifetimes exclude the dead-right rules for nonempty borrow views. -/
@@ -164,9 +164,40 @@ theorem Value.no_opaque_observation
     (hs : BC.SharedSubtype D Δ.toBC Γ v.toBC τ) :
     match v with
     | .mutLoan .. | .virtualMutLoan .. | .cyclicMutBorrow ..
-    | .deadMutBorrow .. | .deadShrBorrow .. | .bot .. => False
+      | .deadMutBorrow .. | .deadShrBorrow .. | .bot ..
+      | .resLoan .. | .resBorrow .. | .cyclicResLoan .. => False
     | _ => True := by
   cases v with
+  | activatedResLoan | activatedResBorrow | cyclicResBorrow => trivial
+  | resLoan vis ℓ a₀ α p current b₀ β f ts =>
+      cases vis with
+      | false =>
+          simp only [Value.toBC] at hs
+          exact (hs.observation_source ho hl).1.not_live hv.2.2.2.1
+      | true =>
+          simp only [Value.toBC] at hs
+          have hh := hs.observed_head ho hl
+          have hd : ¬ BC.LftDead Γ (some β) := fun hd => hd.not_live hv.2.2.2.1
+          rcases hh with hh | ⟨kind, a, values, hh⟩
+          · simp only [sharedAdtHead, decide_eq_false hd, Bool.false_and, Bool.false_eq_true] at hh
+          · simp only [BC.accessFields, if_neg hd, reduceCtorEq] at hh
+  | resBorrow ℓ a₀ α p ts b₀ β f =>
+      simp only [Value.toBC] at hs
+      have hh := SharedReservedRoot.resBorrow
+        (current := BC.Value.tuple []) (fun hd => hd.not_live hv.2.1) hs
+      cases τ with
+      | mutBorrow α p c | shrBorrow α c =>
+          cases α with
+          | none => cases ho
+          | some a => exact hh.not_live hl.1
+      | box | tuple | adt | cons => exact hh
+      | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow => cases ho
+  | cyclicResLoan vis ℓ b₀ β f ts current =>
+      cases vis with
+      | false => exact (hw.2.1 rfl).not_live hv.2.1
+      | true =>
+          simp only [Value.toBC] at hs
+          exact (hs.observation_source ho hl).1.not_live hv.2.1
   | lit l | var x c | tuple cs | box c | mutBorrow ℓ α₀ α p c
   | shrBorrow ℓ P α₀ τ₀ α τ | cyclicMutLoan vis ℓ α τ_f τs
   | fakeMutLoan α c | shrLoan vis ℓ α c | adt T n cons αs τs cs => trivial

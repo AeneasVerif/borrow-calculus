@@ -116,6 +116,7 @@ theorem subtypedValSequence.links (hD : D.WellFormed) {Δ : TyVarCtx}
         (hsubs' i hi).sharedBorrowOrigins hD (hwfGetD i hi))
     cyclicLinks := Value.CyclicLinks.chain
       hfirst' hlast' (fun i hi => (hsubs' i hi).cyclicLinks)
+    reservedRecords := hseq.reservedRecords
   }
 
 private theorem Value.AllValidLifetimes.mutLoansLive_killSet
@@ -128,6 +129,18 @@ private theorem Value.AllValidLifetimes.mutLoansLive_killSet
       generalizing v with
   | h n ih =>
     cases v with
+    | resLoan vis ℓ α₀ α p w β₀ β f ts =>
+        simp only [Value.noLifetimeFor] at hnone
+        change w.MutLoansLive (Γ.killSet Alpha)
+        exact ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
+          hall.2.2.2.2.1 hnone.2.2.2.2 rfl
+    | activatedResLoan α p c β f w | activatedResBorrow α p β f w
+    | cyclicResLoan vis ℓ β₀ β f ts w =>
+        simp only [Value.noLifetimeFor] at hnone
+        change w.MutLoansLive (Γ.killSet Alpha)
+        exact ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)
+          hall.2.2.1 hnone.2.2 rfl
+    | resBorrow | cyclicResBorrow => trivial
     | lit =>
         trivial
     | var name v =>
@@ -320,6 +333,7 @@ theorem EnvRead.mutLoan_disjoint_or_inside {Ω : Env} {π_l π_b : Path}
       obtain rfl : w = Value.mutLoan vis ℓ α₀ α_l τ_f τs :=
         EnvRead.det hw hloan
       cases hinner with
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
       | base hpath hvalue => simp at hvalue
       | var hvalue _ _ => simp at hvalue
       | derefBox hvalue _ _ => simp at hvalue

@@ -100,6 +100,43 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
         or_imp, forall_and, forall_eq] at h
       simp only [Value.substLifetimes, h.1.1.1, substLifetimes_fixed τ₀ h.1.1.2,
         optional_fixed h.1.2, substLifetimes_fixed τ h.2]
+  | resBorrow ℓ α₀ α p ts β₀ β f =>
+      simp only [Value.allLifetimes, Finset.mem_union, Finset.mem_insert,
+        Finset.mem_singleton, or_imp, forall_and, forall_eq] at h
+      obtain ⟨⟨⟨⟨⟨ha₀, ha, hb₀⟩, hb⟩, hp⟩, hf⟩, hts⟩ := h
+      simp only [Value.substLifetimes, ha₀, ha, hb₀, optional_fixed hb,
+        substLifetimes_fixed p hp, substLifetimes_fixed f hf, type_list_fixed hts]
+  | activatedResBorrow α p β f v =>
+      simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      obtain ⟨⟨⟨⟨ha, hb⟩, hp⟩, hf⟩, hv⟩ := h
+      simp only [Value.substLifetimes, optional_fixed ha, optional_fixed hb,
+        substLifetimes_fixed p hp, substLifetimes_fixed f hf,
+        runtimeValue_substLifetimes_fixed v hv]
+  | cyclicResBorrow ℓ β₀ β f p ts =>
+      simp only [Value.allLifetimes, Finset.mem_union, Finset.mem_singleton,
+        or_imp, forall_and, forall_eq] at h
+      obtain ⟨⟨⟨⟨hb₀, hb⟩, hf⟩, hp⟩, hts⟩ := h
+      simp only [Value.substLifetimes, hb₀, optional_fixed hb,
+        substLifetimes_fixed f hf, substLifetimes_fixed p hp, type_list_fixed hts]
+  | resLoan vis ℓ α₀ α p v β₀ β f ts =>
+      simp only [Value.allLifetimes, Finset.mem_union, Finset.mem_insert,
+        Finset.mem_singleton, or_imp, forall_and, forall_eq] at h
+      obtain ⟨⟨⟨⟨⟨⟨ha₀, hb₀, hb⟩, ha⟩, hp⟩, hv⟩, hf⟩, hts⟩ := h
+      simp only [Value.substLifetimes, ha₀, hb₀, hb, optional_fixed ha,
+        substLifetimes_fixed p hp, runtimeValue_substLifetimes_fixed v hv,
+        substLifetimes_fixed f hf, type_list_fixed hts]
+  | activatedResLoan α p c β f v =>
+      simp only [Value.allLifetimes, Finset.mem_union, or_imp, forall_and] at h
+      obtain ⟨⟨⟨⟨⟨ha, hb⟩, hp⟩, hc⟩, hf⟩, hv⟩ := h
+      simp only [Value.substLifetimes, optional_fixed ha, optional_fixed hb,
+        substLifetimes_fixed p hp, substLifetimes_fixed c hc,
+        substLifetimes_fixed f hf, runtimeValue_substLifetimes_fixed v hv]
+  | cyclicResLoan vis ℓ β₀ β f ts v =>
+      simp only [Value.allLifetimes, Finset.mem_union, Finset.mem_insert,
+        Finset.mem_singleton, or_imp, forall_and, forall_eq] at h
+      obtain ⟨⟨⟨⟨hb₀, hb⟩, hf⟩, hv⟩, hts⟩ := h
+      simp only [Value.substLifetimes, hb₀, hb, substLifetimes_fixed f hf,
+        runtimeValue_substLifetimes_fixed v hv, type_list_fixed hts]
   | deadShrBorrow α τ v =>
       cases v with
       | none =>

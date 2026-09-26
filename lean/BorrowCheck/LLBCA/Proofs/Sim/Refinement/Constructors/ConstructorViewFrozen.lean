@@ -9,6 +9,15 @@ public import BorrowCheck.Tactics.Termination
 
 namespace BorrowCheck.LLBCA
 
+private theorem frozen_lftArg {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
+    {αs : List (Option Lifetime)} {α : Option Lifetime}
+    (hnone : α ≠ none)
+    (hlft : ∀ a ∈ α.toList.toFinset, BC.LftFrozenOpt Γ (T_d.lftArg αs a)) :
+    BC.LftFrozenOpt Γ (α.bind (T_d.lftArg αs)) := by
+  cases α with
+  | none => exact (hnone rfl).elim
+  | some a => exact hlft a (by simp)
+
 private theorem frozen_lftArgs {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
     {αs βs : List (Option Lifetime)}
     (hnone : ∀ β ∈ βs, β ≠ none)
@@ -78,6 +87,28 @@ theorem BCValueAllFrozenDeep.substDecl {Γ : BC.LftCtx} {T_d : BC.TypeDecl}
       simp only [BC.Value.substDecl, BCValueAllFrozenDeep,
         BC.Value.noEmptyLifetime, BC.Value.allLifetimes] at hnone hlft ⊢
       exact BCValueAllFrozenDeep.substDecl hnone hlft hty
+  | resLoan α σ_p σ_c β σ_f =>
+      simp only [BC.Value.noEmptyLifetime] at hnone
+      simp only [BC.Value.substDecl, BCValueAllFrozenDeep]
+      refine ⟨frozen_lftArg hnone.1 ?_, frozen_lftArg hnone.2.1 ?_,
+        BCValueAllFrozenDeep.substDecl hnone.2.2.1 ?_ hty,
+        BCValueAllFrozenDeep.substDecl hnone.2.2.2.1 ?_ hty,
+        BCValueAllFrozenDeep.substDecl hnone.2.2.2.2 ?_ hty⟩
+      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
+  | resBorrow α σ_p β σ_f =>
+      simp only [BC.Value.noEmptyLifetime] at hnone
+      simp only [BC.Value.substDecl, BCValueAllFrozenDeep]
+      refine ⟨frozen_lftArg hnone.1 ?_, frozen_lftArg hnone.2.1 ?_,
+        BCValueAllFrozenDeep.substDecl hnone.2.2.1 ?_ hty,
+        BCValueAllFrozenDeep.substDecl hnone.2.2.2 ?_ hty⟩
+      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
+      · exact fun a ha => hlft a (by simp [BC.Value.allLifetimes, ha])
   | adt U βs σs =>
       simp only [BC.Value.substDecl, BCValueAllFrozenDeep,
         BC.Value.noEmptyLifetime, BC.Value.allLifetimes, Finset.mem_union] at hnone hlft ⊢

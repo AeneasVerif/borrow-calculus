@@ -76,6 +76,22 @@ private theorem Value.virtualMutLoan_fakeMutLoan_sharedView {Δ : TyVarCtx}
             htargetInnerWf.toBC)
         hwfσ hshape
   cases hview with
+  | resLoanDeadRight ht hd hp hf hi =>
+      have hsmall := resLoanRight_rank ht
+      simp only [ht, BC.Value.resLoan.sizeOf_spec, BC.Value.mutLoan.sizeOf_spec] at hsmall
+      subst ht
+      exact .resLoanDeadRight rfl hd hp hf
+        (Value.virtualMutLoan_fakeMutLoan_sharedView
+          hD hsourceWf htargetWf hseq hto hΓΓ' hi)
+  | resBorrowDeadRight ht hd hi =>
+      have hsmall := resBorrowRight_rank ht
+      simp only [ht, BC.Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec] at hsmall
+      subst ht
+      exact .resBorrowDeadRight rfl hd
+        (Value.virtualMutLoan_fakeMutLoan_sharedView
+          hD hsourceWf htargetWf hseq hto hΓΓ' hi)
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv | activatedResBorrowSkip hv => cases hv
   | var hv hτ hcontains => cases hv
   | virtualMutLoan hsource hle hmem hview =>
       injection hsource
@@ -203,10 +219,12 @@ theorem Value.EndTransform.virtualMutLoan_fakeMutLoan_general {Δ : TyVarCtx}
         | field i => simp [Value.childAt] at hc)
       rfl rfl trivial trivial (hsteps.cyclicLinks.toR (fun _ => .refl))
     sharedLoanUnique := ?_
+    reservedRecords := hsteps.reservedRecords.wrap rfl rfl
     borrowEdgeOrigin := ?_
   }
   · intro Ω π π_out P capa out hpe hcap
     cases hpe with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | base hP hout =>
         subst out
         exact ⟨.fakeMutLoan β target, π, .base hP rfl,

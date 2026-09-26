@@ -65,6 +65,20 @@ inductive Compat : DeclCtx → Value → Value → Prop where
       v₀ = .shrLoan α τ →
       Compat D τ τ' →
       Compat D v₀ τ'
+  /-- Compat-ReservedBorrow -/
+  | resBorrow : ∀ {D : DeclCtx} {v₀ τ : Value} {α β : Option Lifetime}
+      {τ_p τ_f : Value},
+      v₀ = .resBorrow α τ_p β τ_f →
+      Compat D (.mutBorrow β τ_f τ_p) τ →
+      Compat D v₀ τ
+  /-- Compat-ReservedLoan -/
+  | resLoan : ∀ {D : DeclCtx} {v₀ τ : Value} {α β : Option Lifetime}
+      {τ_p τ_c τ_f : Value},
+      v₀ = .resLoan α τ_p τ_c β τ_f →
+      Compat D τ_p τ_c →
+      Compat D τ_c τ_f →
+      Compat D τ_c τ →
+      Compat D v₀ τ
   /-- Compat-Bot: a bottom value is compatible with any type compatible with its inner type -/
   | bot : ∀ {D : DeclCtx} {v₀ τ' : Value} {τ : Value},
       v₀ = .bot τ →
@@ -104,6 +118,8 @@ attribute [docRule "SharedBorrow"] Compat.shrBorrow
 attribute [docRule "Box"] Compat.box
 attribute [docRule "MutableLoan"] Compat.mutLoan
 attribute [docRule "SharedLoan"] Compat.shrLoan
+attribute [docRule "ReservedBorrow"] Compat.resBorrow
+attribute [docRule "ReservedLoan"] Compat.resLoan
 attribute [docRule "Bot"] Compat.bot
 attribute [docRule "Adt"] Compat.adt
 attribute [docRule "Cons-Adt"] Compat.consAdt

@@ -97,6 +97,17 @@ theorem Copy.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hv
       rw [ToLLBC.cases_iff] at he
       exact ih hD hw.2.1 he
+  | activatedResBorrowSkip hv h ih | activatedResLoanSkip hv h ih =>
+      intro hD w hw he
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      exact ih hD hw.2.1 he
+  | resLoan hv hl h ih =>
+      intro hD w hw he
+      subst hv
+      obtain ⟨τ, w₀, rfl, he, hc⟩ := ToLLBC.cases_iff.mp he
+      obtain ⟨w', hcopy, hrel⟩ := ih hD hw.1 he
+      exact ⟨w', .resLoan rfl hcopy, hrel⟩
   | botSkip hv h ih =>
       intro hD w hw he
       subst hv

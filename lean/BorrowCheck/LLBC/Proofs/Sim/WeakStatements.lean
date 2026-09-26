@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBC.Proofs.Sim.WeakOperands
+public import BorrowCheck.LLBC.Proofs.Sim.WeakRelocation
 public import BorrowCheck.LLBCA.Proofs.Sim.Assign.AssignReloc
 
 @[expose] public section
@@ -130,45 +131,21 @@ theorem EnvWrite.weak_store {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hc : Compat D v old) (hw : EnvWrite Ω π v Ω') :
     LLBC.SimInv D Δ Γ (Ω'.pushAnon old) := by
   constructor
-  · have htail : Ω.ClosedCycles := Env.ClosedCycles.tail_consAnon hs.2
-    have hnc := hp.mutable_no_cycle htail
-    cases hp with
-    | @base i root hfind hlook hpe =>
-        rcases place_mut_read hpe rfl with ⟨Pi, hpath, hread⟩ | hcycle
-        · simp only [List.nil_append] at hpath
-          subst π
-          have hplace : Place Γ Ω p .mut old ⟨i, Pi⟩ := .base hfind hlook hpe
-          cases hw with
-          | @base root' out hlook' hwrite hΩ =>
-              have he : root' = root := Option.some.inj (hlook'.symm.trans hlook)
-              subst root'
-              subst Ω'
-              obtain ⟨botRoot, hbot⟩ := read_write_exists hread.toRead (.bot none old.toBC)
-              have hbotEnv : EnvWrite Ω ⟨i, Pi⟩ (.bot none old.toBC) (Ω.update i botRoot) :=
-                .base hlook hbot rfl
-              have hpHeld : Place Γ (Env.consAnon v Ω) p .mut old ⟨i + 1, Pi⟩ := by
-                simpa only [List.length_singleton, Env.consAnonList, Nat.add_comm] using
-                  place_mut_lift (held := [v]) hplace
-              have hwHeld : EnvWrite (Env.consAnon v Ω) ⟨i + 1, Pi⟩ (.bot none old.toBC)
-                  (Env.consAnon v (Ω.update i botRoot)) := by
-                simpa only [List.length_singleton, Env.consAnonList, Nat.add_comm] using
-                  hbotEnv.consAnonList (held := [v])
-              have hmoved := EnvWrite.weak_move hs hpHeld (.refl rfl) hwHeld
-              have hswapped := hmoved.1.swap_heads
-              have hrestoreBase : EnvWrite (Ω.update i out) ⟨i, Pi⟩ (.bot none old.toBC)
-                  (Ω.update i botRoot) :=
-                .base (Env.lookup_update_self hlook) (hwrite.replace hbot) Env.update_override.symm
-              have hrestore : EnvWrite (Env.consAnon old (Ω.update i out)) ⟨i + 1, Pi⟩
-                  (.bot none old.toBC) (Env.consAnon old (Ω.update i botRoot)) := by
-                simpa only [List.length_singleton, Env.consAnonList, Nat.add_comm] using
-                  hrestoreBase.consAnonList (held := [old])
-              have hlookup : (Env.consAnon old (Ω.update i out)).lookup (i + 1) = some out := by
-                simp only [consAnon_lookup_succ]
-                exact Env.lookup_update_self hlook
-              exact hswapped.restore_move hlookup (hread.write_new hwrite) hc hrestore
-        · exact (hnc hcycle).elim
-  · intro π_l vis ℓ α τ ts hr
-    exact Env.ClosedCycles.store hs.2 hp hw hr
+  · obtain ⟨Ωhole, herase⟩ := hp.read_at_output.write_exists (new := .bot none old.toBC)
+    have hrHeld : EnvRead (Env.consAnon v Ω) ⟨π.pos + 1, π.projs⟩ old :=
+      consAnon_envRead_succ.mpr hp.read_at_output
+    have hwHeld : EnvWrite (Env.consAnon v Ω) ⟨π.pos + 1, π.projs⟩ (.bot none old.toBC)
+        (Env.consAnon v Ωhole) := by
+      simpa only [List.length_singleton, Env.consAnonList, Nat.add_comm] using
+        herase.consAnonList (held := [v])
+    have hmoved := hwHeld.weak_extract hs.1 hrHeld (.refl rfl)
+    have hswapped := hmoved.swap_heads
+    have hrestore : EnvWrite (Env.consAnon old Ω') ⟨π.pos + 1, π.projs⟩
+        (.bot none old.toBC) (Env.consAnon old Ωhole) := by
+      simpa only [List.length_singleton, Env.consAnonList, Nat.add_comm] using
+        (hw.replace herase).consAnonList (held := [old])
+    exact hswapped.restore_read (consAnon_envRead_succ.mpr hw.readback) hc hrestore
+  · exact Env.ClosedCycles.store hs.2 hp hw
 
 end BorrowCheck.LLBCA
 

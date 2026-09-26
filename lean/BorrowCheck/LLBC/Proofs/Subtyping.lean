@@ -25,7 +25,7 @@ theorem Subtype.reserved_loan {Λ : Finset LoanId} {v v' : Value}
   | transRule h₁ h₂ ih₁ ih₂ =>
       intro ℓ hΛ hm
       exact ih₁ hΛ (ih₂ (Finset.mem_union_left _ hΛ) hm)
-  | mutBorrow hv hv' hs ih | shrLoan hv hv' hs ih =>
+  | mutBorrow hv hv' hs ih | shrLoan hv hv' hs ih | resLoan hv hv' hs ih =>
       subst hv; subst hv'
       intro ℓ hΛ hm
       simp only [Value.loanSet, Value.loans, List.mem_toFinset, List.mem_cons] at hm ⊢

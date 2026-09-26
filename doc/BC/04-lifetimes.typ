@@ -135,6 +135,13 @@ $
     &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau$) \
   #jallvalid($Gamma$, $#tshrl($alpha^?$, $tau$)$)
     &::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau$) \
+  #jallvalid($Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$) \
+    &quad and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_f$) \
+  #jallvalid($Gamma$, $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$) \
+    &quad and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_c$)
+      and #jallvalid($Gamma$, $tau_f$) \
   #jallvalid($Gamma$, $#tbox($tau$)$) &::= #jallvalid($Gamma$, $tau$) \
   #jallvalid($Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)
     &::= forall i. #plftvalid($Gamma$, $alpha^?_i$)

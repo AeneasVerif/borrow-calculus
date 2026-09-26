@@ -20,6 +20,45 @@ namespace BorrowCheck.BC
 
 attribute [local simp] LftLiveNonempty.not_dead
 
+private theorem Value.EndLifetimes.resLoan_inv {D : DeclCtx} {Ξ : LftCtx}
+    {α β : Option Lifetime} {τ_p τ_c τ_f out : Value}
+    (h : (Value.resLoan α τ_p τ_c β τ_f).EndLifetimes D Ξ out) :
+    ∃ p c f, out = .resLoan (endLifetime Ξ α) p c (endLifetime Ξ β) f ∧
+      τ_p.EndLifetimes D Ξ p ∧ τ_c.EndLifetimes D Ξ c ∧ τ_f.EndLifetimes D Ξ f := by
+  cases h with
+  | resLoan hs ho hα hβ hp hc hf =>
+      injection hs
+      subst_vars
+      exact ⟨_, _, _, rfl, hp, hc, hf⟩
+  | _ => simp only [reduceCtorEq] at *
+
+private theorem Value.EndLifetimes.resBorrow_inv {D : DeclCtx} {Ξ : LftCtx}
+    {α β : Option Lifetime} {τ_p τ_f out : Value}
+    (h : (Value.resBorrow α τ_p β τ_f).EndLifetimes D Ξ out) :
+    ∃ p f, out = .resBorrow (endLifetime Ξ α) p (endLifetime Ξ β) f ∧
+      τ_p.EndLifetimes D Ξ p ∧ τ_f.EndLifetimes D Ξ f := by
+  cases h with
+  | resBorrow hs ho hα hβ hp hf =>
+      injection hs
+      subst_vars
+      exact ⟨_, _, rfl, hp, hf⟩
+  | _ => simp only [reduceCtorEq] at *
+
+private theorem Value.EndLifetimes.mutBorrow_normalize {D : DeclCtx} {Ξ : LftCtx}
+    {α : Option Lifetime} {p p' c c' : Value}
+    (hp : p.EndLifetimes D Ξ p') (hc : c.EndLifetimes D Ξ c') :
+    (Value.mutBorrow α p c).EndLifetimes D Ξ (.mutBorrow (endLifetime Ξ α) p' c') := by
+  by_cases hd : LftDead Ξ α
+  · exact .mutBorrowDead rfl (by simp [endLifetime, hd]) hd hp hc
+  · exact .mutBorrowLive rfl (by simp [endLifetime, hd]) (LftLiveNonempty.of_not_dead hd) hp hc
+
+private theorem Value.EndLifetimes.mutLoan_normalize {D : DeclCtx} {Ξ : LftCtx}
+    {α : Option Lifetime} {τ τ' : Value} (h : τ.EndLifetimes D Ξ τ') :
+    (Value.mutLoan α τ).EndLifetimes D Ξ (.mutLoan (endLifetime Ξ α) τ') := by
+  by_cases hd : LftDead Ξ α
+  · exact .mutLoanDead rfl (by simp [endLifetime, hd]) hd h
+  · exact .mutLoanLive rfl (by simp [endLifetime, hd]) (LftLiveNonempty.of_not_dead hd) h
+
 private theorem Value.EndLifetimes.compat (hD : D.WellFormed) {Δ : TyVarCtx}
     {Ξ : LftCtx} {τ τ₀ τ₁ : Value} (hw : τ.WellFormed D Δ)
     (h₀ : τ.EndLifetimes D Ξ τ₀)
@@ -65,6 +104,33 @@ theorem Value.EndLifetimes.related {D : DeclCtx} (hD : D.WellFormed)
       Subtype D Δ Γ ∅ τ₀ τ₁ ∧ Subtype D Δ Γ ∅ τ₁ τ₀ ∧
       SharedSubtype D Δ Γ τ₀ τ₁ ∧ SharedSubtype D Δ Γ τ₁ τ₀ := by
   induction h₀ with
+  | resLoan he₀ he₁ hα hβ hp hc hf ihp ihc ihf =>
+      subst_vars
+      intro hw τ₁ h₁
+      obtain ⟨p₁, c₁, f₁, ho, hp₁, hc₁, hf₁⟩ := h₁.resLoan_inv
+      subst ho
+      have hr := Value.WellFormed.resLoan_iff.mp hw
+      obtain ⟨sp₀, sp₁, _, _⟩ := ihp hr.2.2.1 hp₁
+      obtain ⟨sc₀, sc₁, ssc₀, ssc₁⟩ := ihc hr.2.2.2.1 hc₁
+      obtain ⟨sf₀, sf₁, ssf₀, ssf₁⟩ := ihf hr.2.2.2.2 hf₁
+      have hcp := Value.EndLifetimes.compat hD hr.2.2.1 hp hp₁
+      exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl) sp₁ sc₀ sf₀,
+        .resLoan rfl rfl (.refl rfl) (.refl rfl) sp₀ sc₁ sf₁,
+        .resLoan rfl rfl (.refl rfl) (.refl rfl) hcp ssc₀ ssf₀,
+        .resLoan rfl rfl (.refl rfl) (.refl rfl) hcp.symm ssc₁ ssf₁⟩
+  | resBorrow he₀ he₁ hα hβ hp hf ihp ihf =>
+      subst_vars
+      intro hw τ₁ h₁
+      obtain ⟨p₁, f₁, ho, hp₁, hf₁⟩ := h₁.resBorrow_inv
+      subst ho
+      have hr := Value.WellFormed.resBorrow_iff.mp hw
+      obtain ⟨sp₀, sp₁, ssp₀, ssp₁⟩ := ihp hr.2.1 hp₁
+      obtain ⟨sf₀, sf₁, _, _⟩ := ihf hr.2.2 hf₁
+      have hcf := Value.EndLifetimes.compat hD hr.2.2 hf hf₁
+      exact ⟨.resBorrow rfl rfl (.refl rfl) (.refl rfl) sp₀ sf₁,
+        .resBorrow rfl rfl (.refl rfl) (.refl rfl) sp₁ sf₀,
+        .resBorrow rfl rfl (.refl rfl) (.refl rfl) ssp₀ hcf,
+        .resBorrow rfl rfl (.refl rfl) (.refl rfl) ssp₁ hcf.symm⟩
   | lit he₀ he₁ =>
       subst_vars
       intro hw τ₁ h₁
@@ -238,6 +304,17 @@ private theorem Value.exists_endLifetimes {D : DeclCtx} (Ξ : LftCtx) :
     ∀ τ : Value, ∃ τ', Value.EndLifetimes D Ξ τ τ' := by
   intro τ
   induction τ using Value.induct with
+  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
+      obtain ⟨p, hp⟩ := ihp
+      obtain ⟨c, hc⟩ := ihc
+      obtain ⟨f, hf⟩ := ihf
+      exact ⟨.resLoan (endLifetime Ξ α) p c (endLifetime Ξ β) f,
+        .resLoan rfl rfl rfl rfl hp hc hf⟩
+  | resBorrow α τ_p β τ_f ihp ihf =>
+      obtain ⟨p, hp⟩ := ihp
+      obtain ⟨f, hf⟩ := ihf
+      exact ⟨.resBorrow (endLifetime Ξ α) p (endLifetime Ξ β) f,
+        .resBorrow rfl rfl rfl rfl hp hf⟩
   | lit l => exact ⟨.lit l, .lit rfl rfl⟩
   | var name => exact ⟨.var name, .var rfl rfl⟩
   | tuple τs ihs =>
@@ -301,6 +378,66 @@ theorem SharedSubtype.endLifetimes {D : DeclCtx} (hD : D.WellFormed)
         τ.EndLifetimes D Ξ σ₀ → τ'.EndLifetimes D Ξ σ₁ →
         SharedSubtypeV D Δ Γ' p σ₀ σ₁)
     generalizing Γ' τ'₀ τ'₁ with
+  | resLoan he₀ he₁ hα hβ hpc hc hf ihc ihf =>
+      subst he₀; subst he₁
+      obtain ⟨ap, ac, af, ho₀, hep₀, hec₀, hef₀⟩ := h₀.resLoan_inv
+      obtain ⟨bp, bc, bf, ho₁, hep₁, hec₁, hef₁⟩ := h₁.resLoan_inv
+      rw [ho₀, ho₁]
+      have hr := Value.WellFormed.resLoan_iff.mp hw
+      exact .resLoan rfl rfl (hctx.lftLe hα) (hctx.lftLe hβ)
+        (hpc.endLifetimes hD hr.2.2.1 hep₀ hep₁)
+        (ihc hctx hr.2.2.2.1 hec₀ hec₁) (ihf hctx hr.2.2.2.2 hef₀ hef₁)
+  | resBorrow he₀ he₁ hα hβ hp hcf ihp =>
+      subst he₀; subst he₁
+      obtain ⟨ap, af, ho₀, hep₀, hef₀⟩ := h₀.resBorrow_inv
+      obtain ⟨bp, bf, ho₁, hep₁, hef₁⟩ := h₁.resBorrow_inv
+      rw [ho₀, ho₁]
+      have hr := Value.WellFormed.resBorrow_iff.mp hw
+      exact .resBorrow rfl rfl (hctx.lftLe hα) (hctx.lftLe hβ)
+        (ihp hctx hr.2.1 hep₀ hep₁) (hcf.endLifetimes hD hr.2.2 hef₀ hef₁)
+  | resLoanActivate he₀ he₁ hd hpc hcf =>
+      subst he₀; subst he₁
+      obtain ⟨ap, ac, af, ho₀, hep₀, hec₀, hef₀⟩ := h₀.resLoan_inv
+      obtain ⟨bf, ho₁, hef₁⟩ := h₁.mutLoan_inv
+      rw [ho₀, ho₁]
+      have hr := Value.WellFormed.resLoan_iff.mp hw
+      exact .transRule (.resLoanActivate rfl rfl (hctx.lftDead hd)
+        (hpc.endLifetimes hD hr.2.2.1 hep₀ hec₀)
+        (hcf.endLifetimes hD hr.2.2.2.1 hec₀ hef₀))
+        (.mutLoan rfl rfl (.refl rfl) (hef₀.related hD hr.2.2.2.2 hef₁).2.2.1)
+  | resBorrowActivate he₀ he₁ hd =>
+      subst he₀; subst he₁
+      obtain ⟨ap, af, ho₀, hep₀, hef₀⟩ := h₀.resBorrow_inv
+      obtain ⟨bf, bp, ho₁, hef₁, hep₁⟩ := h₁.mutBorrow_inv
+      rw [ho₀, ho₁]
+      have hr := Value.WellFormed.resBorrow_iff.mp hw
+      exact .transRule (.resBorrowActivate rfl rfl (hctx.lftDead hd))
+        (.mutBorrow rfl rfl (.refl rfl)
+          (Value.EndLifetimes.compat hD hr.2.2 hef₀ hef₁)
+          (hep₀.related hD hr.2.1 hep₁).2.2.1)
+  | resLoanDeadRight he₀ he₁ hd hpc hcf =>
+      subst he₀; subst he₁
+      obtain ⟨af, ho₀, hef₀⟩ := h₀.mutLoan_inv
+      obtain ⟨bp, bc, bf, ho₁, hep₁, hec₁, hef₁⟩ := h₁.resLoan_inv
+      rw [ho₀, ho₁]
+      have hwf := Value.WellFormed.mutLoan_iff.mp hw
+      have hwc := (Compat.wellFormed_iff hD hcf).mpr hwf
+      have hwp := (Compat.wellFormed_iff hD hpc).mpr hwc
+      exact .transRule
+        (.mutLoan rfl rfl (.refl rfl) (hef₀.related hD hwf hef₁).2.2.1)
+        (.resLoanDeadRight rfl rfl (hctx.lftDead hd)
+          (hpc.endLifetimes hD hwp hep₁ hec₁) (hcf.endLifetimes hD hwc hec₁ hef₁))
+  | resBorrowDeadRight he₀ he₁ hd =>
+      subst he₀; subst he₁
+      obtain ⟨af, ap, ho₀, hef₀, hep₀⟩ := h₀.mutBorrow_inv
+      obtain ⟨bp, bf, ho₁, hep₁, hef₁⟩ := h₁.resBorrow_inv
+      rw [ho₀, ho₁]
+      have hr := Value.WellFormed.mutBorrow_iff.mp hw
+      exact .transRule
+        (.mutBorrow rfl rfl (.refl rfl)
+          (Value.EndLifetimes.compat hD hr.2.1 hef₀ hef₁)
+          (hep₀.related hD hr.2.2 hep₁).2.2.1)
+        (.resBorrowDeadRight rfl rfl (hctx.lftDead hd))
   | refl heq =>
       subst heq
       -- `End-Bottom` is non-deterministic, so the two endings need not be
@@ -624,11 +761,105 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
         τ.WellFormed D Δ →
         τ.EndLifetimes D Ξ σ₀ → σ₀ = σ₁ →
         Forgettable D Δ Γ' (Α.image (endLifetime Ξ)) inside σ₁)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight
     ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
-    ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?shrBorrow_1 ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1
+    ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?shrBorrow_1 ?mutLoan_1 ?shrLoan_1
+    ?resBorrow_1 ?resLoan_1 ?adt_1 ?cons_1
     ?struct_1 ?bot_1
+  case resLoan =>
+      intros; rename_i he₀ he₁ hα hβ hp hc hf ihp ihc ihf _ _ _ hctx hw h₀ h₁
+      subst he₀; subst he₁
+      obtain ⟨ap, ac, af, ho₀, hep₀, hec₀, hef₀⟩ := h₀.resLoan_inv
+      obtain ⟨bp, bc, bf, ho₁, hep₁, hec₁, hef₁⟩ := h₁.resLoan_inv
+      rw [ho₀, ho₁]
+      have hr := Value.WellFormed.resLoan_iff.mp hw
+      have hsp := ihp hctx ((hp.wellFormed_iff hD).mpr hr.2.2.1) hep₁ hep₀
+      have hsc := ihc hctx hr.2.2.2.1 hec₀ hec₁
+      rw [Finset.image_empty] at hsp hsc
+      exact .resLoan rfl rfl (hctx.lftLe hα) (hctx.lftLe hβ) hsp hsc
+        (ihf hctx hr.2.2.2.2 hef₀ hef₁)
+  case resBorrow =>
+      intros; rename_i he₀ he₁ hα hβ hp hf ihp ihf _ _ _ hctx hw h₀ h₁
+      subst he₀; subst he₁
+      obtain ⟨ap, af, ho₀, hep₀, hef₀⟩ := h₀.resBorrow_inv
+      obtain ⟨bp, bf, ho₁, hep₁, hef₁⟩ := h₁.resBorrow_inv
+      rw [ho₀, ho₁]
+      have hr := Value.WellFormed.resBorrow_iff.mp hw
+      have hsp := ihp hctx hr.2.1 hep₀ hep₁
+      have hsf := ihf hctx ((hf.wellFormed_iff hD).mpr hr.2.2) hef₁ hef₀
+      rw [Finset.image_empty] at hsp hsf
+      exact .resBorrow rfl rfl (hctx.lftLe hα) (hctx.lftLe hβ) hsp hsf
+  case resLoanActivate =>
+      intros; rename_i he₀ he₁ hd hcf hguard ih _ _ _ hctx hw h₀ h₁
+      subst he₀; subst he₁
+      obtain ⟨ap, ac, af, ho₀, hep₀, hec₀, hef₀⟩ := h₀.resLoan_inv
+      obtain ⟨bf, ho₁, hef₁⟩ := h₁.mutLoan_inv
+      rw [ho₀, ho₁]
+      have hr := Value.WellFormed.resLoan_iff.mp hw
+      have hfg := ih hctx
+        (Value.WellFormed.mutBorrow_iff.mpr ⟨hr.1, hr.2.2.1, hr.2.2.2.1⟩)
+        (Value.EndLifetimes.mutBorrow_normalize hep₀ hec₀) rfl
+      rw [Finset.image_empty] at hfg
+      exact .transRule (.resLoanActivate rfl rfl (hctx.lftDead hd)
+        (hcf.endLifetimes hD hr.2.2.2.1 hec₀ hef₀) hfg)
+        (.mutLoan rfl rfl (.refl rfl) (hef₀.related hD hr.2.2.2.2 hef₁).1.of_empty_alpha)
+  case resBorrowActivate =>
+      intros; rename_i he₀ he₁ hd _ _ _ hctx hw h₀ h₁
+      subst he₀; subst he₁
+      obtain ⟨ap, af, ho₀, hep₀, hef₀⟩ := h₀.resBorrow_inv
+      obtain ⟨bf, bp, ho₁, hef₁, hep₁⟩ := h₁.mutBorrow_inv
+      rw [ho₀, ho₁]
+      have hr := Value.WellFormed.resBorrow_iff.mp hw
+      exact .transRule (.resBorrowActivate rfl rfl (hctx.lftDead hd))
+        (.mutBorrow rfl rfl (.refl rfl)
+          (hef₀.related hD hr.2.2 hef₁).2.1 (hep₀.related hD hr.2.1 hep₁).1)
+  case resLoanDeadRight =>
+      intros; rename_i he₀ he₁ hd hpc hcf _ _ _ hctx hw h₀ h₁
+      subst he₀; subst he₁
+      obtain ⟨af, ho₀, hef₀⟩ := h₀.mutLoan_inv
+      obtain ⟨bp, bc, bf, ho₁, hep₁, hec₁, hef₁⟩ := h₁.resLoan_inv
+      rw [ho₀, ho₁]
+      have hwf := Value.WellFormed.mutLoan_iff.mp hw
+      have hwc := (Compat.wellFormed_iff hD hcf).mpr hwf
+      have hwp := (Compat.wellFormed_iff hD hpc).mpr hwc
+      exact .transRule
+        (.mutLoan rfl rfl (.refl rfl) (hef₀.related hD hwf hef₁).1.of_empty_alpha)
+        (.resLoanDeadRight rfl rfl (hctx.lftDead hd)
+          (hpc.endLifetimes hD hwp hep₁ hec₁) (hcf.endLifetimes hD hwc hec₁ hef₁))
+  case resBorrowDeadRight =>
+      intros; rename_i he₀ he₁ hd _ _ _ hctx hw h₀ h₁
+      subst he₀; subst he₁
+      obtain ⟨af, ap, ho₀, hef₀, hep₀⟩ := h₀.mutBorrow_inv
+      obtain ⟨bp, bf, ho₁, hep₁, hef₁⟩ := h₁.resBorrow_inv
+      rw [ho₀, ho₁]
+      have hr := Value.WellFormed.mutBorrow_iff.mp hw
+      exact .transRule
+        (.mutBorrow rfl rfl (.refl rfl)
+          (hef₀.related hD hr.2.1 hef₁).2.1 (hep₀.related hD hr.2.2 hep₁).1)
+        (.resBorrowDeadRight rfl rfl (hctx.lftDead hd))
+  case resLoan_1 =>
+      intros; rename_i hv _ _ ihc ihf _ _ _ hctx hw hend heq
+      subst heq; subst hv
+      obtain ⟨p, c, f, ho, hp, hc, hf⟩ := hend.resLoan_inv
+      rw [ho]
+      have hr := Value.WellFormed.resLoan_iff.mp hw
+      exact .resLoan rfl
+        (ihc hctx (Value.WellFormed.mutBorrow_iff.mpr ⟨hr.1, hr.2.2.1, hr.2.2.2.1⟩)
+          (Value.EndLifetimes.mutBorrow_normalize hp hc) rfl)
+        (ihf (hctx.kill _) (Value.WellFormed.mutLoan_iff.mpr hr.2.2.2.2)
+          (Value.EndLifetimes.mutLoan_normalize hf) rfl)
+  case resBorrow_1 =>
+      intros; rename_i hv _ ih _ _ _ hctx hw hend heq
+      subst heq; subst hv
+      obtain ⟨p, f, ho, hp, hf⟩ := hend.resBorrow_inv
+      rw [ho]
+      have hr := Value.WellFormed.resBorrow_iff.mp hw
+      exact .resBorrow rfl
+        (ih hctx (Value.WellFormed.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩)
+          (Value.EndLifetimes.mutBorrow_normalize hf hp) rfl)
   case transRule =>
       /- The middle value of a `Subtype-Trans` step needs an ending of its own:
          `Value.EndLifetimes` is total, so one can simply be picked. -/
@@ -1094,6 +1325,17 @@ private theorem Subtype.endTransport {D : DeclCtx} (hD : D.WellFormed)
       subst hout
       exact .bot rfl
 
+/-- Ordinary ending transports the actual enclosing-loan index by its
+    lifetime map. This exposes the already proved joint transport to clients
+    whose target context is a semantic lifetime morphism. -/
+theorem Subtype.endLifetimesCtx_image {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ Γ' Ξ : LftCtx} {Α : LftSet}
+    (hctx : EndCtx Γ Γ' Ξ) {τ₀ τ₁ σ₀ σ₁ : Value}
+    (h : Subtype D Δ Γ Α τ₀ τ₁) (hw : τ₀.WellFormed D Δ)
+    (h₀ : τ₀.EndLifetimes D Ξ σ₀) (h₁ : τ₁.EndLifetimes D Ξ σ₁) :
+    Subtype D Δ Γ' (Α.image (endLifetime Ξ)) σ₀ σ₁ :=
+  h.endTransport hD hctx hw h₀ h₁
+
 /-- The transport of subtyping across `Value.EndLifetimes`, at an arbitrary
     enclosing shared-loan index.
 
@@ -1147,14 +1389,38 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       ∀ {Γ' : LftCtx} {τ' : Value}, EndCtx Γ Γ' Ξ → τ.WellFormed D Δ →
         τ.EndLifetimes D Ξ τ' →
         Forgettable D Δ Γ' (Α.image (endLifetime Ξ)) inside τ')
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fVar ?fBox ?fTuple ?fLit ?fMutBorrow ?fShrBorrow
-    ?fMutLoan ?fShrLoan ?fAdt ?fCons ?fStruct ?fBot
+    ?fMutLoan ?fShrLoan ?fResBorrow ?fResLoan ?fAdt ?fCons ?fStruct ?fBot
+  case fResLoan =>
+      intros; rename_i hv _ _ ihc ihf _ _ hctx hw hend
+      subst hv
+      obtain ⟨p, c, f, ho, hp, hc, hf⟩ := hend.resLoan_inv
+      rw [ho]
+      have hr := Value.WellFormed.resLoan_iff.mp hw
+      exact .resLoan rfl
+        (ihc hctx (Value.WellFormed.mutBorrow_iff.mpr ⟨hr.1, hr.2.2.1, hr.2.2.2.1⟩)
+          (Value.EndLifetimes.mutBorrow_normalize hp hc))
+        (ihf (hctx.kill _) (Value.WellFormed.mutLoan_iff.mpr hr.2.2.2.2)
+          (Value.EndLifetimes.mutLoan_normalize hf))
+  case fResBorrow =>
+      intros; rename_i hv _ ih _ _ hctx hw hend
+      subst hv
+      obtain ⟨p, f, ho, hp, hf⟩ := hend.resBorrow_inv
+      rw [ho]
+      have hr := Value.WellFormed.resBorrow_iff.mp hw
+      exact .resBorrow rfl
+        (ih hctx (Value.WellFormed.mutBorrow_iff.mpr ⟨hr.1.symm, hr.2.2, hr.2.1⟩)
+          (Value.EndLifetimes.mutBorrow_normalize hf hp))
   case refl | transRule | mutBorrow | shrBorrow | mutLoan | shrLoan
+    | resLoan | resBorrow | resLoanActivate | resBorrowActivate
+    | resLoanDeadRight | resBorrowDeadRight
     | shrLoanSubsumed | box
     | tuple | bot
     | mutBorrowDeadRight | shrBorrowDeadRight | mutLoanDeadLeft
@@ -1277,6 +1543,15 @@ private theorem endForget {D : DeclCtx} (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hout
       exact .bot rfl
 
+/-- The forgettability projection with the actual normalized ambient index. -/
+theorem Forgettable.endLifetimesCtx_image {D : DeclCtx} (hD : D.WellFormed)
+    {Δ : TyVarCtx} {Γ Γ' Ξ : LftCtx} {Α : LftSet}
+    (hctx : EndCtx Γ Γ' Ξ) {inside : Bool} {τ τ' : Value}
+    (h : Forgettable D Δ Γ Α inside τ) (hw : τ.WellFormed D Δ)
+    (hend : τ.EndLifetimes D Ξ τ') :
+    Forgettable D Δ Γ' (Α.image (endLifetime Ξ)) inside τ' :=
+  endForget hD h hctx hw hend
+
 /-- The forgettable half of `Subtype.endLifetimesCtx_alpha`. -/
 theorem Forgettable.endLifetimesCtx_alpha {D : DeclCtx} (hD : D.WellFormed)
     {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Ξ : LftCtx} {Α : LftSet}
@@ -1345,70 +1620,12 @@ private def EndingSharedSubtype (D : DeclCtx) (Δ : TyVarCtx) (polarity : Polari
   | .positive => SharedSubtype D Δ Γ regular strong
   | .negative => SharedSubtype D Δ Γ strong regular
 
-private theorem Value.StrongEndLifetimes.shape
+/-- Source WF supplies the current/future layout agreement needed by activation. -/
+private theorem Value.StrongEndLifetimes.shape {Δ : TyVarCtx} (hD : D.WellFormed)
     {Ξ : LftCtx} {τ τ' : Value}
-    (h : τ.StrongEndLifetimes D Ξ τ') :
-    τ'.shape = τ.shape := by
-  induction h with
-  | lit hτ hτ' =>
-      subst_vars
-      rfl
-  | var hτ hτ' =>
-      subst_vars
-      rfl
-  | tuple hτ hτ' hlen _ ih =>
-      subst_vars
-      simp only [Value.shape, Shape.tuple.injEq]
-      apply List.ext_getElem
-      · simpa using hlen.symm
-      · intro i hi hi'
-        simpa only [List.getElem_map] using
-          ih i (by simpa using hi')
-  | box hτ hτ' _ ih =>
-      subst_vars
-      simp only [Value.shape, ih]
-  | mutBorrowDead hτ hτ' _ hcompat =>
-      subst_vars
-      simpa only [Value.shape] using hcompat.toShape
-  | mutBorrowLive hτ hτ' _ _ _ ihp ihc =>
-      subst_vars
-      simp only [Value.shape, ihp, ihc]
-  | shrBorrowDead hτ hτ' _ hcompat =>
-      subst_vars
-      simpa only [Value.shape] using hcompat.toShape
-  | shrBorrowLive hτ hτ' _ _ ih =>
-      subst_vars
-      simp only [Value.shape, ih]
-  | mutLoanDead hτ hτ' _ _ ih =>
-      subst_vars
-      simpa only [Value.shape] using ih
-  | mutLoanLive hτ hτ' _ _ ih =>
-      subst_vars
-      simp only [Value.shape, ih]
-  | shrLoanDead hτ hτ' _ _ ih =>
-      subst_vars
-      simpa only [Value.shape] using ih
-  | shrLoanLive hτ hτ' _ _ ih =>
-      subst_vars
-      simp only [Value.shape, ih]
-  | bot hτ hτ' hcb =>
-      subst_vars
-      simpa only [Value.shape] using hcb.toShape.symm
-  | adt hτ hτ' hlen hends ih =>
-      subst_vars
-      simp only [Value.shape, Shape.adt.injEq, true_and]
-      apply List.ext_getElem
-      · simpa using hlen.symm
-      · intro j hj hj'
-        simpa only [List.getElem_map] using ih j (by simpa using hj')
-  | cons hτ hτ' hlenτ hcompat _ _ _ =>
-      subst_vars
-      -- `Value.shape` sends a constructor application to the shape of its ADT
-      simp only [Value.shape, Shape.adt.injEq, true_and]
-      apply List.ext_getElem
-      · simpa using hlenτ.symm
-      · intro j hj hj'
-        simpa only [List.getElem_map] using (hcompat j (by simpa using hj')).toShape.symm
+    (h : τ.StrongEndLifetimes D Ξ τ') (hw : τ.WellFormed D Δ) :
+    τ'.shape = τ.shape :=
+  ((h.wellFormed_compat hD hw).2 hw).toShape.symm
 private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
     (hD : D.WellFormed) {Δ : TyVarCtx}
     {Ξ : LftCtx}
@@ -1419,6 +1636,64 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
     (hvalueWf : τ.WellFormed D Δ) :
     EndingSharedSubtype D Δ polarity Ξ τ_e τ_s := by
   induction hstrong generalizing τ_e polarity with
+  | resLoanLive hτ hτs hlive hβ hstrongp hstrongc hstrongf ihp ihc ihf =>
+      subst hτ; subst hτs; subst hβ
+      obtain ⟨ep, ec, ef, ho, hp, hc, hf⟩ := hend.resLoan_inv
+      rw [ho, endLifetime_eq_self hlive.valid]
+      have hw := Value.WellFormed.resLoan_iff.mp hvalueWf
+      have hpc := ((hp.wellFormed_compat hD).2 hw.2.2.1).symm.trans
+        ((hstrongp.wellFormed_compat hD hw.2.2.1).2 hw.2.2.1)
+      cases polarity with
+      | positive =>
+          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) hpc
+            (ihc hc .positive hw.2.2.2.1) (ihf hf .positive hw.2.2.2.2)
+      | negative =>
+          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) hpc.symm
+            (ihc hc .negative hw.2.2.2.1) (ihf hf .negative hw.2.2.2.2)
+  | resBorrowLive hτ hτs hlive hβ hstrongp hstrongf ihp ihf =>
+      subst hτ; subst hτs; subst hβ
+      obtain ⟨ep, ef, ho, hp, hf⟩ := hend.resBorrow_inv
+      rw [ho, endLifetime_eq_self hlive.valid]
+      have hw := Value.WellFormed.resBorrow_iff.mp hvalueWf
+      have hfc := ((hf.wellFormed_compat hD).2 hw.2.2).symm.trans
+        ((hstrongf.wellFormed_compat hD hw.2.2).2 hw.2.2)
+      cases polarity with
+      | positive =>
+          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) (ihp hp .positive hw.2.1) hfc
+      | negative =>
+          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) (ihp hp .negative hw.2.1) hfc.symm
+  | resLoanActivate hτ hd hs ih =>
+      rename_i τ_p τ_c τ_f α β
+      subst hτ
+      obtain ⟨ep, ec, ef, ho, hp, hc, hf⟩ := hend.resLoan_inv
+      have hα : endLifetime Ξ α = none := by simp [endLifetime, hd]
+      rw [ho, hα]
+      have hw := Value.WellFormed.resLoan_iff.mp hvalueWf
+      have heml := Value.EndLifetimes.mutLoan_normalize (α := β) hf
+      have hwml : (Value.mutLoan β τ_f).WellFormed D Δ :=
+        Value.WellFormed.mutLoan_iff.mpr hw.2.2.2.2
+      have hpc := hw.1.endLifetimes hD hw.2.2.1 hp hc
+      have hcf := (hw.1.symm.trans hw.2.1).endLifetimes hD hw.2.2.2.1 hc hf
+      cases polarity with
+      | positive =>
+          exact .transRule (.resLoanActivate rfl rfl .empty hpc hcf) (ih heml .positive hwml)
+      | negative =>
+          exact .transRule (ih heml .negative hwml) (.resLoanDeadRight rfl rfl .empty hpc hcf)
+  | resBorrowActivate hτ hd hs ih =>
+      rename_i τ_p τ_f α β
+      subst hτ
+      obtain ⟨ep, ef, ho, hp, hf⟩ := hend.resBorrow_inv
+      have hα : endLifetime Ξ α = none := by simp [endLifetime, hd]
+      rw [ho, hα]
+      have hw := Value.WellFormed.resBorrow_iff.mp hvalueWf
+      have hemb := Value.EndLifetimes.mutBorrow_normalize (α := β) hf hp
+      have hwmb : (Value.mutBorrow β τ_f τ_p).WellFormed D Δ :=
+        Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2, hw.2.1⟩
+      cases polarity with
+      | positive =>
+          exact .transRule (.resBorrowActivate rfl rfl .empty) (ih hemb .positive hwmb)
+      | negative =>
+          exact .transRule (ih hemb .negative hwmb) (.resBorrowDeadRight rfl rfl .empty)
   | lit hτ hτs =>
       subst hτ
       subst hτs
@@ -1508,7 +1783,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       rw [hα]
       have hpcompat : Compat D τ_ep τ'_p :=
         Compat.trans ((hp.wellFormed_compat hD (Δ := Δ)).2 hvalueWf.2.1).symm
-          ((hstrongp.wellFormed_compat hD (Δ := Δ)).2 hvalueWf.2.1)
+          ((hstrongp.wellFormed_compat hD (Δ := Δ) hvalueWf.2.1).2 hvalueWf.2.1)
       cases polarity
       · exact .mutBorrow rfl rfl (LftLe.refl rfl)
           hpcompat (ihc hc .positive hvalueWf.2.2)
@@ -1706,6 +1981,82 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
     (hendable : τ.StrongEndable D Δ (Γ.killSet Alpha) polarity) :
     EndingSubtype D Δ polarity (Γ.endLifetimes Alpha) τ_e τ_s := by
   induction hstrong generalizing τ_e polarity with
+  | resLoanLive hτ hτs hlive hβ hstrongp hstrongc hstrongf ihp ihc ihf =>
+      subst hτ; subst hτs; subst hβ
+      obtain ⟨ep, ec, ef, ho, hp, hc, hf⟩ := hend.resLoan_inv
+      rw [ho, endLifetime_eq_self hlive.valid]
+      have hw := Value.WellFormed.resLoan_iff.mp hvalueWf
+      simp only [Value.StrongEndable, if_neg hlive.not_dead] at hendable
+      cases polarity with
+      | positive =>
+          exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
+            (ihp hp .negative hw.2.2.1 hendable.1)
+            (ihc hc .positive hw.2.2.2.1 hendable.2.1)
+            (ihf hf .positive hw.2.2.2.2 hendable.2.2)
+      | negative =>
+          exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
+            (ihp hp .positive hw.2.2.1 hendable.1)
+            (ihc hc .negative hw.2.2.2.1 hendable.2.1)
+            (ihf hf .negative hw.2.2.2.2 hendable.2.2)
+  | resBorrowLive hτ hτs hlive hβ hstrongp hstrongf ihp ihf =>
+      subst hτ; subst hτs; subst hβ
+      obtain ⟨ep, ef, ho, hp, hf⟩ := hend.resBorrow_inv
+      rw [ho, endLifetime_eq_self hlive.valid]
+      have hw := Value.WellFormed.resBorrow_iff.mp hvalueWf
+      simp only [Value.StrongEndable, if_neg hlive.not_dead] at hendable
+      cases polarity with
+      | positive =>
+          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+            (ihp hp .positive hw.2.1 hendable.1) (ihf hf .negative hw.2.2 hendable.2)
+      | negative =>
+          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+            (ihp hp .negative hw.2.1 hendable.1) (ihf hf .positive hw.2.2 hendable.2)
+  | resLoanActivate hτ hd hs ih =>
+      rename_i τ_p τ_c τ_f α β
+      subst hτ
+      obtain ⟨ep, ec, ef, ho, hp, hc, hf⟩ := hend.resLoan_inv
+      have hα : endLifetime (Γ.killSet Alpha) α = none := by simp [endLifetime, hd]
+      rw [ho, hα]
+      have hw := Value.WellFormed.resLoan_iff.mp hvalueWf
+      simp only [Value.StrongEndable, if_pos hd] at hendable
+      have heml := Value.EndLifetimes.mutLoan_normalize (α := β) hf
+      have hwml : (Value.mutLoan β τ_f).WellFormed D Δ :=
+        Value.WellFormed.mutLoan_iff.mpr hw.2.2.2.2
+      have hmlEndable : (Value.mutLoan β τ_f).StrongEndable D Δ (Γ.killSet Alpha) polarity := by
+        simpa only [Value.StrongEndable] using hendable.2
+      have hpc := hw.1.endLifetimes hD hw.2.2.1 hp hc
+      have hcf := (hw.1.symm.trans hw.2.1).endLifetimes hD hw.2.2.2.1 hc hf
+      cases polarity with
+      | positive =>
+          have hemb : Value.EndLifetimes D (Γ.killSet Alpha)
+              (.mutBorrow α τ_p τ_c) (.mutBorrow none ep ec) := by
+            simpa only [hα] using Value.EndLifetimes.mutBorrow_normalize (α := α) hp hc
+          have hfg := (hendable.1 rfl).endLifetimesCtx hD (EndCtx.refl (Γ.killSet Alpha))
+            (Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩) hemb
+          exact .transRule (.resLoanActivate rfl rfl .empty hcf hfg)
+            (ih heml .positive hwml hmlEndable)
+      | negative =>
+          exact .transRule (ih heml .negative hwml hmlEndable)
+            (.resLoanDeadRight rfl rfl .empty hpc hcf)
+  | resBorrowActivate hτ hd hs ih =>
+      rename_i τ_p τ_f α β
+      subst hτ
+      obtain ⟨ep, ef, ho, hp, hf⟩ := hend.resBorrow_inv
+      have hα : endLifetime (Γ.killSet Alpha) α = none := by simp [endLifetime, hd]
+      rw [ho, hα]
+      have hw := Value.WellFormed.resBorrow_iff.mp hvalueWf
+      have hemb := Value.EndLifetimes.mutBorrow_normalize (α := β) hf hp
+      have hwmb : (Value.mutBorrow β τ_f τ_p).WellFormed D Δ :=
+        Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2, hw.2.1⟩
+      have hmbEndable : (Value.mutBorrow β τ_f τ_p).StrongEndable D Δ (Γ.killSet Alpha) polarity := by
+        simpa only [Value.StrongEndable, if_pos hd] using hendable
+      cases polarity with
+      | positive =>
+          exact .transRule (.resBorrowActivate rfl rfl .empty)
+            (ih hemb .positive hwmb hmbEndable)
+      | negative =>
+          exact .transRule (ih hemb .negative hwmb hmbEndable)
+            (.resBorrowDeadRight rfl rfl .empty)
   | lit hτ hτs =>
       subst hτ
       subst hτs

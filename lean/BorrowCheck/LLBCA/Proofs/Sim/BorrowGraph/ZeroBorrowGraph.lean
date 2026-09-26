@@ -14,6 +14,9 @@ mutual
 
 /-- A proof-local bound on the zero-distance dependency edges inside a value. -/
 def Value.BorrowBound (R : LoanId → LoanId → Prop) : Value → Prop
+  | .resLoan _ ℓ _ _ _ v _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ v =>
+      v.ZeroBound R ℓ ∧ v.BorrowBound R
+  | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.BorrowBound R
   | .mutBorrow ℓ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .cyclicMutBorrow ℓ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .var _ v => v.BorrowBound R
@@ -44,6 +47,12 @@ theorem Value.BorrowBound.read {R : LoanId → LoanId → Prop}
     {v w : Value} {P : PathElems} (h : v.BorrowBound R) (hr : Read v P w) :
     w.BorrowBound R := by
   induction hr with
+  | resLoan hv hp hi ih | cyclicResLoan hv hp hi ih =>
+      subst hv
+      exact ih h.2
+  | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih =>
+      subst hv
+      exact ih h
   | base hP hw => subst hw; exact h
   | var hv hP hr ih
   | derefBox hv hP hr ih
@@ -66,9 +75,13 @@ theorem Value.BorrowBound.read {R : LoanId → LoanId → Prop}
 
 theorem Value.BorrowBound.root {R : LoanId → LoanId → Prop}
     {v v_c : Value} {ℓ : LoanId} (h : v.BorrowBound R)
-    (hid : v.toMutOrCyclicBorrow = some (ℓ, v_c)) :
+    (hid : v.toBorrowCurrent = some (ℓ, v_c)) :
     v_c.ZeroBound R ℓ := by
   cases v with
+  | resLoan | cyclicResLoan =>
+      cases hid
+      exact h.1
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow => cases hid
   | mutBorrow id α₀ α τ_p current
   | cyclicMutBorrow id α τ_p τ_c current =>
       cases hid
@@ -109,21 +122,34 @@ theorem Env.BorrowBound.direct {R : LoanId → LoanId → Prop} {Ω : Env}
 
 theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
     (h : ∀ {P w w_c ℓ}, Read v P w →
-      w.toMutOrCyclicBorrow = some (ℓ, w_c) → w_c.ZeroBound R ℓ) :
+      w.toBorrowCurrent = some (ℓ, w_c) → w_c.ZeroBound R ℓ) :
     v.BorrowBound R := by
   revert h
   apply Value.rec
     (motive_1 := fun v => (∀ {P w w_c ℓ}, Read v P w →
-      w.toMutOrCyclicBorrow = some (ℓ, w_c) → w_c.ZeroBound R ℓ) →
+      w.toBorrowCurrent = some (ℓ, w_c) → w_c.ZeroBound R ℓ) →
       v.BorrowBound R)
     (motive_2 := fun vs => ∀ v ∈ vs, (∀ {P w w_c ℓ}, Read v P w →
-      w.toMutOrCyclicBorrow = some (ℓ, w_c) → w_c.ZeroBound R ℓ) →
+      w.toBorrowCurrent = some (ℓ, w_c) → w_c.ZeroBound R ℓ) →
       v.BorrowBound R)
     (motive_3 := fun v? => ∀ v, v? = some v →
       (∀ {P w w_c ℓ}, Read v P w →
-        w.toMutOrCyclicBorrow = some (ℓ, w_c) → w_c.ZeroBound R ℓ) →
+        w.toBorrowCurrent = some (ℓ, w_c) → w_c.ZeroBound R ℓ) →
       v.BorrowBound R)
     (t := v)
+  case resLoan =>
+    intro vis ℓ a₀ α p c b₀ β f ts ih h
+    exact ⟨h (.base rfl rfl) rfl, ih (fun hr => h (.resLoan rfl rfl hr))⟩
+  case cyclicResLoan =>
+    intro vis ℓ b₀ β f ts c ih h
+    exact ⟨h (.base rfl rfl) rfl, ih (fun hr => h (.cyclicResLoan rfl rfl hr))⟩
+  case activatedResLoan =>
+    intro α p c β f v ih h
+    exact ih (fun hr => h (.activatedResLoan rfl rfl hr))
+  case activatedResBorrow =>
+    intro α p β f v ih h
+    exact ih (fun hr => h (.activatedResBorrow rfl rfl hr))
+  case resBorrow | cyclicResBorrow => intros; trivial
   case lit => intros; trivial
   case mutLoan => intros; trivial
   case cyclicMutLoan => intros; trivial
@@ -246,6 +272,20 @@ theorem Write.borrowBound {R : LoanId → LoanId → Prop}
     (∀ ℓ, v.ZeroBound R ℓ → out.ZeroBound R ℓ) ∧
       (v.BorrowBound R → out.BorrowBound R) := by
   induction hw with
+  | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih =>
+      subst hv; subst hp; subst ho
+      exact ih (hr.after_child rfl) hzero hnew
+  | resLoan hv hp ho hi ih | cyclicResLoan hv hp ho hi ih =>
+      subst hv; subst hp; subst ho
+      obtain ⟨hz, hb⟩ := ih (hr.after_child rfl) hzero hnew
+      constructor
+      · intro k h ℓ' hmem
+        simp only [Value.zeroLoans, List.mem_cons] at hmem
+        rcases hmem with rfl | hmem
+        · exact h _ List.mem_cons_self
+        · exact hz k (fun id hid => h id (List.mem_cons_of_mem _ hid)) ℓ' hmem
+      · intro h
+        exact ⟨hz _ h.1, hb h.2⟩
   | base hP hout =>
       subst hP
       subst hout
@@ -339,6 +379,22 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   apply Subtype.rec (t := h)
     (motive_1 := fun _ _ v w _ => v.BorrowBound R → w.BorrowBound R)
     (motive_2 := fun _ _ _ _ => True)
+  case resLoan =>
+    intro Α Λ source target c c' vis vis' ℓ a₀ b₀ β β' α α'
+      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty ih ihf h
+    subst hs; subst ht
+    refine ⟨?_, ih h.2⟩
+    intro id hm
+    rw [hc.zeroLoans] at hm
+    exact h.1 id hm
+  case cyclicResLoan | activatedResLoanRight | activatedResBorrowRight =>
+    intros; subst_vars; assumption
+  case resBorrow | cyclicResBorrow => intros; subst_vars; trivial
+  case activatedResLoan | activatedResBorrow | activatedResLoanLeft | activatedResBorrowLeft =>
+    intros; subst_vars; rename_i ih h
+    exact ih h
+  case resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
+    intros; trivial
   case refl => intros; subst_vars; assumption
   case transRule =>
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁ hb

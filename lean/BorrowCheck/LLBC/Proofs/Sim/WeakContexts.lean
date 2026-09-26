@@ -68,9 +68,9 @@ theorem Env.WeakWellFormed.same_lookups {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem Env.ClosedCycles.same_lookups {Ω Ω' : Env} (h : Ω.ClosedCycles)
     (he : ∀ i, Ω.lookup i = Ω'.lookup i) : Ω'.ClosedCycles := by
-  intro π vis ℓ α τ ts hr
-  obtain ⟨π_b, β, tp, tc, vc, hb, hpre⟩ := h (hr.same_lookups (fun i => (he i).symm))
-  exact ⟨π_b, β, tp, tc, vc, hb.same_lookups he, hpre⟩
+  apply Env.ClosedCycles.of_roots
+  intro i v hl
+  exact h.root ((he i).trans hl)
 
 theorem Env.lookup_popFrame (Ω : Env) (i : Nat) : Ω.popFrame.lookup i = Ω.lookup i := by
   have he := congrArg (fun vs : List Value => vs[i]?) (Call.popFrame_values Ω)

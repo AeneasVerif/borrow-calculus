@@ -95,7 +95,7 @@ theorem callee_evalStmt_subst
       obtain ⟨heval', hτ, hw₁⟩ := hrv Ξ Ω Ω₁ rv τ_rv hsig hw heval
       have hwdest := envAccess_wellFormed hw₁ ha
       have hw₂ := envWrite_wellFormed hD hwrite (envAccess_read ha) hw₁ hc
-      have ha' := envAccess_subst (hm Ξ hsig) ha
+      have ha' := envAccess_subst_lift (hm Ξ hsig) ha
       simp only [substCapa] at ha'
       refine ⟨{.state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω₂)}, ?_, ?_⟩
       · simp only [BC.Statement.subst]
@@ -154,7 +154,7 @@ theorem callee_evalStmt_subst
         simpa only [BC.Value.WellFormed] using hwbox
       have hwb := (BC.Compat.wellFormed_iff hD hc).mpr hwbox
       have hw' := envWrite_wellFormed hD hwrite (envAccess_read ha) hw (.bot rfl hc)
-      have ha' := envAccess_subst (hm Ξ hsig) ha
+      have ha' := envAccess_subst_lift (hm Ξ hsig) ha
       simp only [substCapa, BC.Value.subst] at ha'
       refine ⟨{.state .unit (liftContext Γ Ξ σ.applyLft) (substEnv σ Ω')}, ?_, ?_⟩
       · simp only [BC.Statement.subst]
@@ -187,7 +187,7 @@ theorem callee_evalStmt_subst
       subst s
       obtain ⟨C, heval, hwC⟩ := callee_evalBlock_subst
         hD hm hop hrv hcall hforget henvsub hle hvalid hreorg hbody hsig hw
-      have ha' := envAccess_subst (hm Ξ hsig) ha
+      have ha' := envAccess_subst_lift (hm Ξ hsig) ha
       simp only [substCapa, BC.Value.subst] at ha'
       refine ⟨C, ?_, fun o ho => (hwC o ho).mono hsubset⟩
       simp only [BC.Statement.subst]

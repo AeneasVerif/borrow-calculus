@@ -28,6 +28,8 @@ private theorem nonempty_write_var {source new w : Value}
     (hn : P ≠ []) (h : Write source P new (.var name w)) :
     ∃ old, source = .var name old := by
   cases h with
+  | resLoan hs hp ht hw | cyclicResLoan hs hp ht hw
+  | activatedResLoan hs hp ht hw | activatedResBorrow hs hp ht hw => cases ht
   | base hp ht => exact (hn hp).elim
   | var hs hp ht hw =>
       cases ht

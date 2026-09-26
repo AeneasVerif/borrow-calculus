@@ -33,6 +33,16 @@ def Value.cyclicSnapshot (bases : LoanId → BC.Value) (hidden : Bool) : Value �
         (Values.cyclicSnapshot bases hidden vs)
   | .cyclicMutLoan vis ℓ α _ τs =>
       .cyclicMutLoan vis ℓ α (bases ℓ) (List.replicate τs.length (bases ℓ))
+  | .resLoan vis ℓ α₀ α p c β₀ β f ts =>
+      .resLoan vis ℓ α₀ α p (c.cyclicSnapshot bases hidden) β₀ β f ts
+  | .resBorrow ℓ α₀ α p ts β₀ β f => .resBorrow ℓ α₀ α p ts β₀ β f
+  | .activatedResLoan α p c β f v =>
+      .activatedResLoan α p c β f (v.cyclicSnapshot bases hidden)
+  | .activatedResBorrow α p β f v =>
+      .activatedResBorrow α p β f (v.cyclicSnapshot bases hidden)
+  | .cyclicResLoan vis ℓ β₀ β f ts c =>
+      .cyclicResLoan vis ℓ β₀ β f ts (c.cyclicSnapshot bases true)
+  | .cyclicResBorrow ℓ β₀ β f p ts => .cyclicResBorrow ℓ β₀ β f p ts
 termination_by v => sizeOf v
 
 def Values.cyclicSnapshot (bases : LoanId → BC.Value) (hidden : Bool) :
@@ -102,6 +112,18 @@ theorem Read.cyclicSnapshot
     (bases : LoanId → BC.Value) (hidden : Bool) :
     ∃ hidden', Read (v.cyclicSnapshot bases hidden) P (r.cyclicSnapshot bases hidden') := by
   induction h generalizing hidden with
+  | resLoan hv hP hr ih =>
+      obtain ⟨hidden', hs⟩ := ih hidden
+      exact ⟨hidden', .resLoan (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
+  | activatedResLoan hv hP hr ih =>
+      obtain ⟨hidden', hs⟩ := ih hidden
+      exact ⟨hidden', .activatedResLoan (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
+  | activatedResBorrow hv hP hr ih =>
+      obtain ⟨hidden', hs⟩ := ih hidden
+      exact ⟨hidden', .activatedResBorrow (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
+  | cyclicResLoan hv hP hr ih =>
+      obtain ⟨hidden', hs⟩ := ih true
+      exact ⟨hidden', .cyclicResLoan (by rw [hv, Value.cyclicSnapshot]) hP hs⟩
   | base hP hr =>
       subst_vars
       exact ⟨hidden, .base rfl rfl⟩
@@ -168,6 +190,20 @@ theorem Value.cyclicSnapshot_repr
     CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden) := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
+  | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+      exact ⟨rfl, c.cyclicSnapshot_repr hidden hD hv.2.2.2.1
+        (hb.subread (Read.resLoan rfl rfl (.base rfl rfl)))⟩
+  | resBorrow ℓ α₀ α p ts β₀ β f => rfl
+  | activatedResLoan α p c β f v =>
+      exact ⟨rfl, v.cyclicSnapshot_repr hidden hD hv.2.2.1
+        (hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl)))⟩
+  | activatedResBorrow α p β f v =>
+      exact ⟨rfl, v.cyclicSnapshot_repr hidden hD hv.2.1
+        (hb.subread (Read.activatedResBorrow rfl rfl (.base rfl rfl)))⟩
+  | cyclicResLoan vis ℓ β₀ β f ts c =>
+      exact ⟨rfl, c.cyclicSnapshot_repr true hD hv.2.2.2.1
+        (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl)))⟩
+  | cyclicResBorrow ℓ β₀ β f p ts => rfl
   | lit l => rfl
   | var x c =>
       obtain ⟨τ, hτ, hc, hrest⟩ := hv

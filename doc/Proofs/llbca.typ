@@ -24,8 +24,17 @@ $
     & #avsl($#kw("vis")$, $ell$, $alpha^?$, $v$) && "shared loan" \
     & #avsb($ell$, $p$, $alpha_0$, $tau_0$, $alpha^?$, $tau$) && "shared borrow (p is a list of projection elements)" \
     & #avdsb($alpha^?$, $tau$, $v^?$) && "dead shared borrow" \
-    & #avrl($ell$, $v$) && "reserved loan" \
-    & #avrb($ell$) && "reserved borrow" \
+    & #avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+        $beta_0$, $beta^?$, $tau_f$) && "reserved borrow" \
+    & #avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)
+      && "activated reserved-borrow" \
+    & #avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$) && "cyclic reserved borrow" \
+    & #avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+        $beta_0$, $beta$, $tau_f$, $tau_s$) && "reserved loan" \
+    & #avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)
+      && "activated reserved-loan" \
+    & #avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)
+      && "cyclic reserved loan" \
     & #avbox($v$) && "box" \
     & #avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$) && "ADT (or constructor application)" \
     & #avbot($v^?$, $tau$) && "bottom (with an optional value)" \
@@ -62,6 +71,15 @@ the matching mutable borrow, while $alpha$ is the current loan lifetime.
 The type $tau_f$ is the base future type and $tau_s$ records every subsequent
 future-type view. A mutable borrow stores the same $alpha_0$ and an optional
 current observer lifetime $alpha^?$.
+
+Reserved loans have a component that behaves like a mutable borrow, and a
+component that behaves like a mutable loan: they thus use similar ingredients
+(initial lifetimes, current lifetimes, shared views).
+
+In RL, $#kw("vis")$ controls the BC view: if `true` the BC view is the reserved
+loan, while if `false` the BC view is the mutable loan. We need this because
+of subtyping: if the current lifetime is dead, BC sees a mutable loan, while
+in fact the borrow hasn't been activated, meaning #llbca retains a reserved loan.
 
 In mutable loans, the boolean $#kw("vis")$ records whether the loan is *visible*:
 a visible loan converts to BC as a mutable loan, while
@@ -116,6 +134,12 @@ been put back where it belongs). Note that cyclic borrows and loans create infin
 `ReorgEnd-MutableBorrow-Cyclic` creates such a pair, and
 `ReorgEnd-CyclicMutableBorrow` eliminates it if the cycle has been broken,
 for instance by ending an unrelated mutable borrow.
+
+We need ARL and ARB because it may happen that the BC view considers there
+is still a reserved borrow/loan while it has actually already been activated.
+We need CRL and CRB because ADTs may introduce cycle (a simple case consists
+in putting a reserved borrow in a mutable borrow whose corresponding loan is
+in the reserved loan).
 
 = Environments <sec-llbca-environments>
 
@@ -189,7 +213,9 @@ Only a dead borrow containing `some(v)` has a traversable hidden child. A
 payload-free DMB/DSB has no value-level child and cannot be entered; such
 wrappers represent operationally ended borrows.
 
-#figure(
+#[
+  #show figure: set block(breakable: true)
+  #figure(
   grid(
     columns: 2,
     column-gutter: 1.5em,
@@ -267,6 +293,32 @@ wrappers represent operationally ended borrows.
         $#ploan :: Pi$, $v'$)$,
     ) $,
     $ #nrule(
+      name: [Read-ActivatedReservedBorrow],
+      $#jreadty($v_b$, $Pi$, $v$)$,
+      $#jreadty($#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$,
+        $#ploan :: Pi$, $v$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-ReservedLoan],
+      $#jreadty($v_c$, $Pi$, $v$)$,
+      $#jreadty(
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $beta_0$, $beta$, $tau_f$, $tau_s$)$, $#ploan :: Pi$, $v$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-ActivatedReservedLoan],
+      $#jreadty($v_l$, $Pi$, $v$)$,
+      $#jreadty($#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$,
+        $#ploan :: Pi$, $v$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-CyclicReservedLoan],
+      $#jreadty($v_c$, $Pi$, $v$)$,
+      $#jreadty(
+        $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$,
+        $#ploan :: Pi$, $v$)$,
+    ) $,
+    $ #nrule(
       name: [Read-FieldTuple],
       $#jreadty($v_i$, $Pi$, $v'$)$,
       $#jreadty($(#ov($v$))$, $.i :: Pi$, $v'$)$,
@@ -279,10 +331,13 @@ wrappers represent operationally ended borrows.
   ),
   caption: [#llbca path read rules],
 )
+]
 
 #v(1em)
 
-#figure(
+#[
+  #show figure: set block(breakable: true)
+  #figure(
   grid(
     columns: 2,
     column-gutter: 1.5em,
@@ -371,16 +426,47 @@ wrappers represent operationally ended borrows.
       $#jwritety($(#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$))$,
         $#ploan :: Pi$, $v_n$, $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v'$)$)$,
     ) $,
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Write-ActivatedReservedBorrow],
+      $#jwritety($v_b$, $Pi$, $v_n$, $v'_b$)$,
+      $#jwritety($#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$,
+        $#ploan :: Pi$, $v_n$,
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v'_b$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
     $ #nrule(
       name: [Write-ReservedLoan],
-      $#jwritety($v$, $Pi$, $v_n$, $v'$)$,
-      $#jwritety($(#avrl($ell$, $v$))$, $#ploan :: Pi$, $v_n$, $#avrl($ell$, $v'$)$)$,
-    ) $,
+      $#jwritety($v_c$, $Pi$, $v_n$, $v'_c$)$,
+      $#jwritety(
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $beta_0$, $beta$, $tau_f$, $tau_s$)$, $#ploan :: Pi$, $v_n$,
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v'_c$,
+          $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Write-ActivatedReservedLoan],
+      $#jwritety($v_l$, $Pi$, $v_n$, $v'_l$)$,
+      $#jwritety($#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$,
+        $#ploan :: Pi$, $v_n$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v'_l$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Write-CyclicReservedLoan],
+      $#jwritety($v_c$, $Pi$, $v_n$, $v'_c$)$,
+      $#jwritety(
+        $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$,
+        $#ploan :: Pi$, $v_n$,
+        $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v'_c$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [Write-FieldTuple],
       $#jwritety($v_i$, $Pi$, $v_n$, $v'$)$,
       $#jwritety($(#ov($v$))$, $.i :: Pi$, $v_n$, $(v_0, ..., v', ..., v_m)$)$,
-    ) $,
+    ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Write-FieldAdt],
@@ -392,6 +478,7 @@ wrappers represent operationally ended borrows.
   ),
   caption: [#llbca path write rules],
 )
+]
 
 = Place Evaluation <sec-llbca-place-evaluation>
 
@@ -405,7 +492,9 @@ read-only BC-type view. The top-level `Place-Base` rule reads lookups the
 variable from the current frame $#ecurframe($Omega$)$ (@sec-llbca-environments):
 we forbid looking up variables from outer frames.
 
-#figure(
+#[
+  #show figure: set block(breakable: true)
+  #figure(
   grid(
     columns: 2,
     column-gutter: 1.5em,
@@ -520,6 +609,50 @@ we forbid looking up variables from outer frames.
       $#jplaceval($Gamma$, $Omega$, $pi$, $(#avbot($v$, $tau$))$,
         $P$, $k$, $v'$, $pi'$)$,
     ) $,
+    [],
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [PlaceProj-Enter-ActivatedReservedBorrow],
+      $#jplaceval($Gamma$, $Omega$, $pi pconcat [ploan]$,
+        $v_b$, $P$, $k$, $v$, $pi'$)$,
+      $#jplaceval($Gamma$, $Omega$, $pi$,
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$,
+        $P$, $k$, $v$, $pi'$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [PlaceProj-CyclicReservedBorrow],
+      $k in {#kmut, #kimmut, #knoshrderef}
+        or (exists gamma, k = #kderef($gamma$)
+          and Gamma tack.r gamma <= beta_0)$,
+      $#jread($Omega$, $pi_l$,
+        $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)$,
+      $#jplaceval($Gamma$, $Omega$, $pi_l pconcat [ploan]$,
+        $v_c$, $P$, $k$, $v$, $pi'$)$,
+      $#jplaceval($Gamma$, $Omega$, $pi$,
+        $#avcrb($ell$, $beta_0$, $beta_b^?$, $tau_b$, $tau_p$, $tau'_s$)$,
+        $* :: P$, $k$, $v$, $pi'$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [PlaceProj-Enter-ReservedLoan],
+      $#jlftlive($Gamma$, $alpha_0$) quad k != #kmut$,
+      $#jplaceval($Gamma$, $Omega$, $pi pconcat [ploan]$,
+        $v_c$, $P$, $k$, $v$, $pi'$)$,
+      $#jplaceval($Gamma$, $Omega$, $pi$,
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $beta_0$, $beta$, $tau_f$, $tau_s$)$,
+        $P$, $k$, $v$, $pi'$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [PlaceProj-Enter-ActivatedReservedLoan],
+      $#jplaceval($Gamma$, $Omega$, $pi pconcat [ploan]$,
+        $v_l$, $P$, $k$, $v$, $pi'$)$,
+      $#jplaceval($Gamma$, $Omega$, $pi$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$,
+        $P$, $k$, $v$, $pi'$)$,
+    ) $),
     $ #nrule(
       name: [PlaceProj-Field-Tuple],
       $#jplaceval($Gamma$, $Omega$, $pi pconcat [.i]$,
@@ -538,6 +671,7 @@ we forbid looking up variables from outer frames.
   ),
   caption: [#llbca place evaluation rules],
 ) <fig-llbca-place-eval>
+]
 
 == Outer shared loans <sec-llbca-outer-shared-loans>
 
@@ -552,7 +686,9 @@ borrowed value instead.
 A cyclic mutable loan is a *dead* mutable loan, so the value reached through it
 is morally inlined in the loan and $Alpha$ is threaded, not reset.
 
-#figure(
+#[
+  #show figure: set block(breakable: true)
+  #figure(
   grid(
     columns: (1fr, 1fr),
     column-gutter: 1em,
@@ -629,13 +765,28 @@ is morally inlined in the loan and $Alpha$ is threaded, not reset.
         $Alpha'$, $pi'$)$,
     ) $,
     $ #nrule(
+      name: [OuterLoans-Enter-ActivatedReservedBorrow],
+      $#jouterloans($Omega$, $Alpha$, $pi pconcat [ploan]$,
+        $v_b$, $P$, $Alpha'$, $pi'$)$,
+      $#jouterloans($Omega$, $Alpha$, $pi$,
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$,
+        $P$, $Alpha'$, $pi'$)$,
+    ) $,
+    $ #nrule(
+      name: [OuterLoans-Enter-ActivatedReservedLoan],
+      $#jouterloans($Omega$, $Alpha$, $pi pconcat [ploan]$,
+        $v_l$, $P$, $Alpha'$, $pi'$)$,
+      $#jouterloans($Omega$, $Alpha$, $pi$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$,
+        $P$, $Alpha'$, $pi'$)$,
+    ) $,
+    $ #nrule(
       name: [OuterLoans-Field-Tuple],
       $#jouterloans($Omega$, $Alpha$, $pi pconcat [.i]$, $v_i$, $P$,
         $Alpha'$, $pi'$)$,
       $#jouterloans($Omega$, $Alpha$, $pi$, $(#ov($v_i$))$, $.i :: P$,
         $Alpha'$, $pi'$)$,
     ) $,
-    grid.cell(colspan: 2,
     $ #nrule(
       name: [OuterLoans-Field-Adt],
       $#jouterloans($Omega$, $Alpha$, $pi pconcat [.f]$, $upsilon_f$, $P$,
@@ -643,16 +794,19 @@ is morally inlined in the loan and $Alpha$ is threaded, not reset.
       $#jouterloans($Omega$, $Alpha$, $pi$,
         $(#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$,
           $#ov($upsilon$)$))$, $.f :: P$, $Alpha'$, $pi'$)$,
-    ) $),
+    ) $,
   ),
   caption: [#llbca outer shared loans],
 )
+]
 
 = Conversion from #llbca to BC <sec-llbca-to-bc>
 
 The function $#tobc($v$)$ converts an #llbca value to a BC type.
 
-#figure(
+#[
+  #show figure: set block(breakable: true)
+  #figure(
 [
   #show math.equation: set align(left)
   #grid(columns: (auto, auto, auto), align: left,
@@ -686,6 +840,26 @@ The function $#tobc($v$)$ converts an #llbca value to a BC type.
       $::=$, $ #tshrb($alpha^?$, $tau$) $,
     $ #tobc($(#avdsb($alpha^?$, $tau$, $v^?$))$) $,
       $::=$, $ #tshrb($alpha^?$, $tau$) $,
+    $ #tobc($(#avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+        $beta_0$, $beta^?$, $tau_f$))$) $,
+      $::=$, $ #tresb($alpha$, $#platest($tau_p$, $tau_s$)$, $beta^?$, $tau_f$) $,
+    $ #tobc($(#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$))$) $,
+      $::=$, $ #tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$) $,
+    $ #tobc($(#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$))$) $,
+      $::=$, $ #tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$) $,
+    $ #tobc($(#avrl($#lltrue$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+        $beta_0$, $beta$, $tau_f$, $tau_s$))$) $,
+      $::=$, $ #tresl($alpha^?$, $tau_p$, $#tobc($v_c$)$, $beta$,
+        $#platest($tau_f$, $tau_s$)$) $,
+    $ #tobc($(#avrl($#llfalse$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+        $beta_0$, $beta$, $tau_f$, $tau_s$))$) $,
+      $::=$, $ #tmutl($beta$, $#platest($tau_f$, $tau_s$)$) $,
+    $ #tobc($(#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$))$) $,
+      $::=$, $ #tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$) $,
+    $ #tobc($(#avcrl($#lltrue$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$))$) $,
+      $::=$, $ #tmutl($beta$, $#platest($tau_f$, $tau_s$)$) $,
+    $ #tobc($(#avcrl($#llfalse$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$))$) $,
+      $::=$, $ #platest($tau_f$, $tau_s$) $,
     $ #tobc($(#avbox($v$))$) $, $::=$, $ #tbox($#tobc($v$)$) $,
     $ #tobc($(#avadt($Tau$, $n$, $#lltrue$, $#ov($alpha^?$)^?$,
         $#ov($tau$)$, $#ov($upsilon$)$))$) $,
@@ -701,6 +875,7 @@ The function $#tobc($v$)$ converts an #llbca value to a BC type.
 ],
   caption: [Conversion from #llbca values to BC types],
 )
+]
 
 Here $tau_"lit"$ is the type of the literal $v_"lit"$, and sequences of
 values are converted pointwise.
@@ -786,8 +961,41 @@ live in $Gamma$.
     $& #jallvalid($Gamma$, $#avdsb($alpha^?$, $tau$, $#psome($v$)$)$) \
     & quad ::= #plftvalid($Gamma$, $alpha^?$) and #jallvalid($Gamma$, $tau$)
       and #jallvalid($Gamma$, $v$)$,
-    $#jallvalid($Gamma$, $#avrl($ell$, $v$)$) ::= #jallvalid($Gamma$, $v$)$,
-    $#jallvalid($Gamma$, $#avrb($ell$)$) ::= top$,
+    $& #jallvalid($Gamma$,
+      $#avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+        $beta_0$, $beta^?$, $tau_f$)$) \
+    &quad ::= #jlftlive($Gamma$, $alpha_0$) and #jlftlive($Gamma$, $alpha$)
+      and #jlftlive($Gamma$, $beta_0$) and #plftvalid($Gamma$, $beta^?$) \
+    &quad and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_f$)
+      and forall tau in tau_s, #jallvalid($Gamma$, $tau$)$,
+    $& #jallvalid($Gamma$,
+      $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$) \
+    &quad ::= #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$)
+      and #jallvalid($Gamma$, $v_b$) \
+    &quad and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_f$)$,
+    $& #jallvalid($Gamma$, $#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$) \
+    &quad ::= #jlftlive($Gamma$, $beta_0$) and #plftvalid($Gamma$, $beta^?$)
+      and #jallvalid($Gamma$, $tau_f$) and #jallvalid($Gamma$, $tau_p$)
+      and forall tau in tau_s, #jallvalid($Gamma$, $tau$)$,
+    $& #jallvalid($Gamma$,
+      $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+        $beta_0$, $beta$, $tau_f$, $tau_s$)$) \
+    &quad ::= #jlftlive($Gamma$, $alpha_0$) and #plftvalid($Gamma$, $alpha^?$)
+      and #jlftlive($Gamma$, $beta_0$) and #jlftlive($Gamma$, $beta$) \
+    &quad and #jallvalid($Gamma$, $v_c$) and #jallvalid($Gamma$, $tau_p$)
+      and #jallvalid($Gamma$, $tau_f$)
+      and forall tau in tau_s, #jallvalid($Gamma$, $tau$)$,
+    $& #jallvalid($Gamma$,
+      $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$) \
+    &quad ::= #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$)
+      and #jallvalid($Gamma$, $v_l$) \
+    &quad and #jallvalid($Gamma$, $tau_p$) and #jallvalid($Gamma$, $tau_c$)
+      and #jallvalid($Gamma$, $tau_f$)$,
+    $& #jallvalid($Gamma$,
+      $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$) \
+    &quad ::= #jlftlive($Gamma$, $beta_0$) and #jlftlive($Gamma$, $beta$)
+      and #jallvalid($Gamma$, $v_c$) and #jallvalid($Gamma$, $tau_f$) \
+    &quad and forall tau in tau_s, #jallvalid($Gamma$, $tau$)$,
     $#jallvalid($Gamma$, $#avbox($v$)$) ::= #jallvalid($Gamma$, $v$)$,
     $#jallvalid($Gamma$, $#avbot($#pnone$, $tau$)$) ::= top$,
     $#jallvalid($Gamma$, $#avbot($#psome($v$)$, $tau$)$)
@@ -955,6 +1163,106 @@ no rule looks up a matching loan.
       $#jshared_type($cal(D)$, $Delta$, $Gamma$, $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$,
         $#tshrl($beta^?$, $tau'$)$)$,
     ) $,
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-ReservedBorrow],
+      $Gamma tack.r alpha_0 <= alpha'^? quad Gamma tack.r beta_0 >= beta'^?$,
+      $tau_"&" in tau_p :: tau_s
+        quad #jcompat($cal(D)$, $tau_f$, $tau'_f$)$,
+      $#jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$,
+        $#tresb($alpha'^?$, $tau_"&"$, $beta'^?$, $tau'_f$)$, $tau$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
+        $#avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+          $beta_0$, $beta^?$, $tau_f$)$, $tau$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-CyclicReservedBorrow],
+      $Gamma tack.r beta_0 >= beta'^? quad tau_"&" in tau_p :: tau_s$,
+      $#jcompat($cal(D)$, $tau_f$, $tau'_f$)
+        quad #jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau_"&"$, $tau'_c$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
+        $#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$,
+        $#tmutb($beta'^?$, $tau'_f$, $tau'_c$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-ActivatedReservedBorrow],
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v_b$,
+        $#tmutb($beta'^?$, $tau'_f$, $tau'_p$)$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$,
+        $#tresb($alpha'^?$, $tau'_p$, $beta'^?$, $tau'_f$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-ActivatedReservedBorrow-Skip],
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v_b$, $tau$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$, $tau$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-ReservedBorrow-Dead-Right],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$,
+        $#tmutb($beta^?$, $tau_f$, $tau_p$)$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-ReservedLoan],
+      $Gamma tack.r alpha_0 >= alpha'^? quad Gamma tack.r beta_0 <= beta'^?$,
+      $#jcompat($cal(D)$, $tau_p$, $tau'_p$)
+        quad #jshared_type($cal(D)$, $Delta$, $Gamma$, $v_c$, $tau'_c$)$,
+      $tau_"&" in tau_f :: tau_s$,
+      $#jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$,
+        $#tresl($alpha'^?$, $tau'_p$, $tau'_c$, $beta'^?$, $tau_"&"$)$, $tau$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $beta_0$, $beta$, $tau_f$, $tau_s$)$, $tau$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-CyclicReservedLoan],
+      $Gamma tack.r beta_0 <= beta'^? quad tau_"&" in tau_f :: tau_s$,
+      $#jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$,
+        $#tmutl($beta'^?$, $tau_"&"$)$, $tau$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
+        $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$,
+        $tau$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-ActivatedReservedLoan],
+      $Gamma tack.r #ldead($alpha'^?$)$,
+      $#jcompat($cal(D)$, $tau_p$, $tau'_p$)
+        quad #jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $tau_c$, $tau'_c$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v_l$,
+        $#tmutl($beta'^?$, $tau'_f$)$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$,
+        $#tresl($alpha'^?$, $tau'_p$, $tau'_c$, $beta'^?$, $tau'_f$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-ActivatedReservedLoan-Skip],
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v_l$, $tau$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$, $tau$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [SharedSubtype-ReservedLoan-Dead-Right],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jcompat($cal(D)$, $tau_p$, $tau_c$)
+        quad #jcompat($cal(D)$, $tau_c$, $tau_f$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$,
+        $#tmutl($beta^?$, $tau_f$)$)$,
+      $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
+    ) $),
     $ #nrule(
       name: [SharedSubtype-Box],
       $#jshared_type($cal(D)$, $Delta$, $Gamma$, $v$, $tau'$)$,
@@ -1209,6 +1517,127 @@ $
         $#avsl($#kw("vis")$, $ell$, $alpha^?$, $v$)$,
         $#avsl($#kw("vis")'$, $ell$, $beta^?$, $v'$)$)$,
     ) $,
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Subtype-ReservedBorrow],
+      $Gamma tack.r alpha <= alpha' quad Gamma tack.r beta^? >= beta'^?$,
+      $#pprefix($tau_s$, $tau'_s$)
+        quad #psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_p$, $tau'_s$)$,
+      $#jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $tau'_f$, $tau_f$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $#avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+          $beta_0$, $beta^?$, $tau_f$)$,
+        $#avrb($ell$, $alpha_0$, $alpha'$, $tau_p$, $tau'_s$,
+          $beta_0$, $beta'^?$, $tau'_f$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Subtype-CyclicReservedBorrow],
+      $Gamma tack.r beta^? >= beta'^? quad #pprefix($tau_s$, $tau'_s$)$,
+      $#jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $tau'_f$, $tau_f$)$,
+      $#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_p$, $tau'_s$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$,
+        $#avcrb($ell$, $beta_0$, $beta'^?$, $tau'_f$, $tau_p$, $tau'_s$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Subtype-ActivatedReservedBorrow],
+      $#jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$,
+        $#tresb($alpha'^?$, $tau'_p$, $beta'^?$, $tau'_f$)$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v_b$, $v'_b$)$,
+      $#phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v'_b$,
+        $#tmutb($beta'^?$, $tau'_f$, $tau'_p$)$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$,
+        $#avarb($alpha'^?$, $tau'_p$, $beta'^?$, $tau'_f$, $v'_b$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Subtype-ActivatedReservedBorrow-Left],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $v_b$, $[#tmutb($beta^?$, $tau_f$, $tau_p$)]$, $v$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$, $v$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Subtype-ActivatedReservedBorrow-Right],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$,
+        $#tmutb($beta^?$, $tau_f$, $tau_p$)$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$,
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Subtype-ReservedLoan],
+      $Gamma tack.r alpha^? >= alpha'^? quad Gamma tack.r beta <= beta'$,
+      $#jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $tau'_p$, $tau_p$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $Lambda union {ell}$,
+        $v_c$, $v'_c$)$,
+      $#pprefix($tau_s$, $tau'_s$)
+        quad #psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau'_s$)$,
+      $not #kw("vis")' arrow.r.double
+        ((Gamma tack.r #ldead($alpha'^?$)) and
+          #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v'_c$))$,
+      $not #kw("vis")' arrow.r.double
+        #phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v'_c$, $tau'_p$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $beta_0$, $beta$, $tau_f$, $tau_s$)$,
+        $#avrl($#kw("vis")'$, $ell$, $alpha_0$, $alpha'^?$, $tau'_p$, $v'_c$,
+          $beta_0$, $beta'$, $tau_f$, $tau'_s$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Subtype-CyclicReservedLoan],
+      $Gamma tack.r beta <= beta'
+        quad #pprefix($tau_s$, $tau'_s$)$,
+      $#psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau'_s$)$,
+      $not #kw("vis")' arrow.r.double Gamma tack.r #ldead($beta'$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$,
+        $#avcrl($#kw("vis")'$, $ell$, $beta_0$, $beta'$, $tau_f$, $tau'_s$, $v_c$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Subtype-ActivatedReservedLoan],
+      $#jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
+        $#tresl($alpha'^?$, $tau'_p$, $tau'_c$, $beta'^?$, $tau'_f$)$)$,
+      $Gamma tack.r #ldead($alpha'^?$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v_l$, $v'_l$)$,
+      $#phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v'_l$,
+        $#tmutl($beta'^?$, $tau'_f$)$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$,
+        $#avarl($alpha'^?$, $tau'_p$, $tau'_c$, $beta'^?$, $tau'_f$, $v'_l$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Subtype-ActivatedReservedLoan-Left],
+      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$, $#kw("false")$,
+        $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)
+        quad Gamma tack.r #ldead($alpha^?$)$,
+      $#psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $v_l$, $[#tmutl($beta^?$, $tau_f$)]$, $v$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$, $v$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Subtype-ActivatedReservedLoan-Right],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jcompat($cal(D)$, $tau_p$, $tau_c$)
+        quad #jcompat($cal(D)$, $tau_c$, $tau_f$)$,
+      $#phas_type($cal(D)$, $Delta$, $Gamma$, $Alpha$, $v$,
+        $#tmutl($beta^?$, $tau_f$)$)$,
+      $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v$)$)$,
+    ) $),
     $ #nrule(
       name: [Subtype-Box],
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)$,
@@ -1350,7 +1779,9 @@ introduces dead values and clears retained dead-borrow lifetimes.
 There is no ordinary subtyping rule for $#avvar($a$, $v$)$ beyond
 reflexivity; in particular, ordinary subtyping cannot modify $v$.
 
-#figure(
+#[
+  #show figure: set block(breakable: true)
+  #figure(
   grid(
     columns: 2,
     column-gutter: 1.5em,
@@ -1431,6 +1862,62 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
         $#avdsb($beta^?$, $tau$, $v^?$)$)$,
     ) $,
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Forgettable-ReservedBorrow],
+      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+          $beta_0$, $beta^?$, $tau_f$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Forgettable-ActivatedReservedBorrow],
+      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v_b$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Forgettable-CyclicReservedBorrow],
+      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Forgettable-ReservedLoan],
+      $#phas_type($cal(D)$, $Delta$, $#lkill($Gamma$, $alpha^?$)$,
+        $emptyset$, $v_c$, $tau_p$)
+        quad #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v_c$)$,
+      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $#lkill($Gamma$, $alpha^?$)$,
+        $Alpha$, $#kw("inside")$,
+        $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Forgettable-ActivatedReservedLoan],
+      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$, $v_l$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Forgettable-CyclicReservedLoan],
+      $#jforgetbc($cal(D)$, $#tobc($Delta$)$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
+      $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
+        $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)$,
+    ) $),
     $ #nrule(
       name: [Forgettable-Box],
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("true")$, $v$)$,
@@ -1478,6 +1965,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
     ) $),),
   caption: [#llbca forgettability rules],
 )
+]
 
 #info[
 The relation satisfies the following generalized transitivity property:
@@ -1554,6 +2042,29 @@ $
     [$::=$], [$#kw("true")$],
   [$#poverwritable($Omega$, $#avcmb($ell$, $alpha^?$, $tau_p$, $tau_c$, $v$)$)$],
     [$::=$], [$#kw("true")$],
+  grid.cell(colspan: 3,
+    $#poverwritable($Omega$,
+        $#avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+          $beta_0$, $beta^?$, $tau_f$)$) ::= #kw("true")$),
+  grid.cell(colspan: 3,
+    $#poverwritable($Omega$,
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)
+          ::= #poverwritable($Omega$, $v_b$)$),
+  grid.cell(colspan: 3,
+    $#poverwritable($Omega$, $#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$)
+          ::= #kw("true")$),
+  grid.cell(colspan: 3,
+    $#poverwritable($Omega$,
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $beta_0$, $beta$, $tau_f$, $tau_s$)$) ::= #kw("false")$),
+  grid.cell(colspan: 3,
+    $#poverwritable($Omega$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$)
+          ::= #poverwritable($Omega$, $v_l$)$),
+  grid.cell(colspan: 3,
+    $#poverwritable($Omega$,
+        $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)
+          ::= #kw("false")$),
   [$#poverwritable($Omega$, $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#pnone$)$)$],
     [$::=$], [$#kw("true")$],
   [$#poverwritable($Omega$, $#avdmb($alpha^?$, $tau_p$, $tau_c$, $#psome($v$)$)$)$],
@@ -1591,7 +2102,9 @@ may instead be skipped when that hidden value is copyable.
 
 The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
 
-#figure(
+#[
+  #show figure: set block(breakable: true)
+  #figure(
   grid(
     columns: 2,
     column-gutter: 1.5em,
@@ -1653,20 +2166,46 @@ The judgement is $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$.
         $v'$)$,
     ) $,
     $ #nrule(
+      name: [Copy-ActivatedReservedBorrow-Skip],
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $v_b$, $v$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$,
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$, $v$)$,
+    ) $,
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Copy-ReservedLoan],
+      $#jlftlive($Gamma$, $alpha_0$)
+        quad #jacopy($cal(D)$, $Delta$, $Gamma$, $v_c$, $v$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$,
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $beta_0$, $beta$, $tau_f$, $tau_s$)$, $v$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Copy-ActivatedReservedLoan-Skip],
+      $#jacopy($cal(D)$, $Delta$, $Gamma$, $v_l$, $v$)$,
+      $#jacopy($cal(D)$, $Delta$, $Gamma$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$, $v$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
       name: [Copy-Bottom-Skip],
       $#jacopy($cal(D)$, $Delta$, $Gamma$, $v$, $v'$)$,
       $#jacopy($cal(D)$, $Delta$, $Gamma$, $#avbot($v$, $tau$)$, $v'$)$,
-    ) $,
+    ) $),
   ),
   caption: [#llbca copy rules],
 )
+]
 
 = Moveable
 
 Moveability traverses tuple and ADT fields, opaque type-variable and fake-loan
 payloads, and the payloads retained by DMB, DSB, and bottoms.
 An absent payload imposes no obligation. Mutable borrows,
-shared borrows, cyclic mutable borrows, and boxes remain opaque boundaries.
+shared borrows, cyclic mutable borrows, reserved borrows, cyclic reserved
+borrows, and boxes remain opaque boundaries. ARL and ARB delegate to their
+underlying values.
 Moving a shared loan requires both an empty lifetime and the absence of
 corresponding shared borrows in $Omega$, as well as moveability of its payload.
 
@@ -1681,7 +2220,9 @@ rather than a recursive definition, because of the `Moveable-CyclicMutableLoan` 
 because of this rule, we can't prove termination of the corresponding recursive
 definition.
 
-#figure(
+#[
+  #show figure: set block(breakable: true)
+  #figure(
   grid(
     columns: 2,
     column-gutter: 1.5em,
@@ -1741,6 +2282,31 @@ definition.
         $#avdsb($alpha^?$, $tau$, $v^?$)$)$,
     ) $,
     $ #nrule(
+      name: [Moveable-ReservedBorrow],
+      $$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$,
+        $#avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+          $beta_0$, $beta^?$, $tau_f$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-ActivatedReservedBorrow],
+      $#pamoveable($cal(D)$, $Delta$, $Omega$, $v_b$)$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$,
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-CyclicReservedBorrow],
+      $$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$,
+        $#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$)$,
+    ) $,
+    $ #nrule(
+      name: [Moveable-ActivatedReservedLoan],
+      $#pamoveable($cal(D)$, $Delta$, $Omega$, $v_l$)$,
+      $#pamoveable($cal(D)$, $Delta$, $Omega$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$)$,
+    ) $,
+    $ #nrule(
       name: [Moveable-Box],
       $$,
       $#pamoveable($cal(D)$, $Delta$, $Omega$, $#avbox($v$)$)$,
@@ -1779,6 +2345,7 @@ definition.
   ),
   caption: [#llbca moveability rules],
 )
+]
 
 There is deliberately no rule for a mutable loan or a virtual mutable loan:
 neither is ever moveable, and both carry non-empty loan lifetimes.
@@ -1875,7 +2442,9 @@ phase.
 Operands are also rvalues. Because the reference uses one and the same
 judgement for both, there is no rule to state here.
 
-#figure(
+#[
+  #show figure: set block(breakable: true)
+  #figure(
   grid(
     columns: 2,
     column-gutter: 0em,
@@ -1938,6 +2507,23 @@ judgement for both, there is no rule to state here.
         $#avsb($ell$, $P$, $beta$, $tau_c$, $beta$, $tau_c$)$,
         $Omega$)$,
     ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [Rv-ReservedBorrow],
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $v_c$, $pi$)$,
+      $ell in.not loansOf(Omega)
+        quad Gamma tack.r alpha quad Gamma tack.r beta
+        quad Gamma tack.r alpha <= beta$,
+      $#jcompat($cal(D)$, $tau_p$, $#tobc($v_c$)$)
+        quad #jcompat($cal(D)$, $tau_p$, $tau_f$)$,
+      $#jallvalid($Gamma$, $tau_p$) quad #jallvalid($Gamma$, $tau_f$)$,
+      $#jwrite($Omega$, $pi$,
+        $#avrl($#lltrue$, $ell$, $alpha$, $alpha$, $tau_p$, $v_c$,
+          $beta$, $beta$, $tau_f$, $[]$)$, $Omega'$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#tpbrw($p$)$,
+        $#avrb($ell$, $alpha$, $alpha$, $tau_p$, $[]$, $beta$, $beta$, $tau_f$)$,
+        $Omega'$)$,
+    ) $),
     $ #nrule(
       name: [Rv-BoolNeg],
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $o p$, $v$, $Omega'$)
@@ -1963,6 +2549,7 @@ judgement for both, there is no rule to state here.
   ),
   caption: [#llbca rvalue evaluation rules],
 )
+]
 
 = Reorganizations <sec-llbca-reorganizations>
 
@@ -1985,17 +2572,20 @@ $
   #pnolft($Gamma$, $#tshrb($alpha^?$, $tau$)$)
     &::= #plftvalid($Gamma$, $alpha^?$) \
     &quad and #pnolft($Gamma$, $tau$) \
-  #pnolft($Gamma$, $#tresb($ell$, $tau$)$)
-    &::= #pnolft($Gamma$, $tau$) \
+  #pnolft($Gamma$, $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$) \
+    &quad and #pnolft($Gamma$, $tau_p$) and #pnolft($Gamma$, $tau_f$) \
   #pnolft($Gamma$, $#tmutl($alpha^?$, $tau$)$)
     &::= #plftvalid($Gamma$, $alpha^?$) \
     &quad and #pnolft($Gamma$, $tau$) \
   #pnolft($Gamma$, $#tshrl($alpha^?$, $tau$)$)
     &::= #plftvalid($Gamma$, $alpha^?$) \
     &quad and #pnolft($Gamma$, $tau$) \
-  #pnolft($Gamma$, $#tshrresl($alpha$, $tau$)$)
-    &::= #jlftlive($Gamma$, $alpha$) \
-    &quad and #pnolft($Gamma$, $tau$) \
+  #pnolft($Gamma$,
+      $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$) and #plftvalid($Gamma$, $beta^?$) \
+    &quad and #pnolft($Gamma$, $tau_p$) and #pnolft($Gamma$, $tau_c$) \
+    &quad and #pnolft($Gamma$, $tau_f$) \
   #pnolft($Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)
     &::= forall i. thin #plftvalid($Gamma$, $alpha^?_i$) \
     &quad and forall j. #pnolft($Gamma$, $tau_j$) \
@@ -2063,8 +2653,39 @@ $
   #pnolft($Gamma$, $#avbox($v$)$) &::= #pnolft($Gamma$, $v$) \
   #pnolft($Gamma$, avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$))
     &::= forall k. #pnolft($Gamma$, $upsilon_k$) \
-  #pnolft($Gamma$, $#avrl($ell$, $v$)$) &::= #pnolft($Gamma$, $v$) \
-  #pnolft($Gamma$, $#avrb($ell$)$) &::= top \
+  #pnolft($Gamma$,
+      $#avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+        $beta_0$, $beta^?$, $tau_f$)$)
+    &::= #jlftlive($Gamma$, $alpha_0$) \
+    &quad and #jlftlive($Gamma$, $alpha$) \
+    &quad and #jlftlive($Gamma$, $beta_0$) \
+    &quad and #plftvalid($Gamma$, $beta^?$) \
+  #pnolft($Gamma$,
+      $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$) \
+    &quad and #plftvalid($Gamma$, $beta^?$) \
+    &quad and #pnolft($Gamma$, $v_b$) \
+  #pnolft($Gamma$, $#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$)
+    &::= #jlftlive($Gamma$, $beta_0$) \
+    &quad and #plftvalid($Gamma$, $beta^?$) \
+  #pnolft($Gamma$,
+      $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+        $beta_0$, $beta$, $tau_f$, $tau_s$)$)
+    &::= #jlftlive($Gamma$, $alpha_0$) \
+    &quad and #plftvalid($Gamma$, $alpha^?$) \
+    &quad and #jlftlive($Gamma$, $beta_0$) \
+    &quad and #jlftlive($Gamma$, $beta$) \
+    &quad and #pnolft($Gamma$, $v_c$) \
+  #pnolft($Gamma$,
+      $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$)
+    &::= #plftvalid($Gamma$, $alpha^?$) \
+    &quad and #plftvalid($Gamma$, $beta^?$) \
+    &quad and #pnolft($Gamma$, $v_l$) \
+  #pnolft($Gamma$,
+      $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)
+    &::= #jlftlive($Gamma$, $beta_0$) \
+    &quad and #jlftlive($Gamma$, $beta$) \
+    &quad and #pnolft($Gamma$, $v_c$) \
   #pnolft($Gamma$, $#avbot($#pnone$, $tau$)$) &::= top \
   #pnolft($Gamma$, $#avbot($#psome($v$)$, $tau$)$)
     &::= #pnolft($Gamma$, $v$).
@@ -2169,20 +2790,76 @@ $#jend($cal(D)$, $Gamma$, $v$, $v'$)$ to also operate over #llbca values.
         $#avdsb($alpha^?$, $tau$, $(#psome($v$))$)$,
         $#avdsb($alpha^?$, $tau'$, $(#psome($v'$))$)$)$,
     ) $,
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [EndValue-ReservedBorrow],
+      $#jend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
+        quad #jend($cal(D)$, $Gamma$, $tau_s$, $tau'_s$)
+        quad #jend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)$,
+      $#jend($cal(D)$, $Gamma$,
+        $#avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+          $beta_0$, $beta^?$, $tau_f$)$,
+        $#avrb($ell$, $alpha_0$, $alpha$, $tau'_p$, $tau'_s$,
+          $beta_0$, $beta^?$, $tau'_f$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [EndValue-ActivatedReservedBorrow],
+      $#jend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
+        quad #jend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)
+        quad #jend($cal(D)$, $Gamma$, $v_b$, $v'_b$)$,
+      $#jend($cal(D)$, $Gamma$,
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$,
+        $#avarb($alpha^?$, $tau'_p$, $beta^?$, $tau'_f$, $v'_b$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [EndValue-CyclicReservedBorrow],
+      $#jend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
+        quad #jend($cal(D)$, $Gamma$, $tau_s$, $tau'_s$)
+        quad #jend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)$,
+      $#jend($cal(D)$, $Gamma$,
+        $#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$,
+        $#avcrb($ell$, $beta_0$, $beta^?$, $tau'_f$, $tau'_p$, $tau'_s$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [EndValue-ReservedLoan],
+      $#jend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
+        quad #jend($cal(D)$, $Gamma$, $v_c$, $v'_c$)$,
+      $#jend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)
+        quad #jend($cal(D)$, $Gamma$, $tau_s$, $tau'_s$)$,
+      $#jend($cal(D)$, $Gamma$,
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $beta_0$, $beta$, $tau_f$, $tau_s$)$,
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau'_p$, $v'_c$,
+          $beta_0$, $beta$, $tau'_f$, $tau'_s$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [EndValue-ActivatedReservedLoan],
+      $#jend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
+        quad #jend($cal(D)$, $Gamma$, $tau_c$, $tau'_c$)$,
+      $#jend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)
+        quad #jend($cal(D)$, $Gamma$, $v_l$, $v'_l$)$,
+      $#jend($cal(D)$, $Gamma$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$,
+        $#avarl($alpha^?$, $tau'_p$, $tau'_c$, $beta^?$, $tau'_f$, $v'_l$)$)$,
+    ) $),
+    grid.cell(x: 0, colspan: 2,
+    $ #nrule(
+      name: [EndValue-CyclicReservedLoan],
+      $#jend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)
+        quad #jend($cal(D)$, $Gamma$, $tau_s$, $tau'_s$)
+        quad #jend($cal(D)$, $Gamma$, $v_c$, $v'_c$)$,
+      $#jend($cal(D)$, $Gamma$,
+        $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$,
+        $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau'_f$, $tau'_s$, $v'_c$)$)$,
+    ) $),
     $ #nrule(
       name: [EndValue-Box],
       $#jend($cal(D)$, $Gamma$, $v$, $v'$)$,
       $#jend($cal(D)$, $Gamma$, $#avbox($v$)$, $#avbox($v'$)$)$,
-    ) $,
-    $ #nrule(
-      name: [EndValue-ReservedLoan],
-      $#jend($cal(D)$, $Gamma$, $v$, $v'$)$,
-      $#jend($cal(D)$, $Gamma$, $#avrl($ell$, $v$)$, $#avrl($ell$, $v'$)$)$,
-    ) $,
-    $ #nrule(
-      name: [EndValue-ReservedBorrow],
-      $$,
-      $#jend($cal(D)$, $Gamma$, $#avrb($ell$)$, $#avrb($ell$)$)$,
     ) $,
     $ #nrule(
       name: [EndValue-Bottom-None],
@@ -2331,10 +3008,38 @@ $  #pendablev($cal(D)$, $Delta$, $Gamma$, $v_"lit"$)
     &::= #kw("true") \
   #pendablev($cal(D)$, $Delta$, $Gamma$, $#avbot($#psome($v$)$, $tau$)$)
     &::= #kw("true") \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avrl($ell$, $v$)$)
-    &::= #pendablev($cal(D)$, $Delta$, $Gamma$, $v$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avrb($ell$)$)
-    &::= #kw("true") \
+  #pendablev($cal(D)$, $Delta$, $Gamma$,
+      $#avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+        $beta_0$, $beta^?$, $tau_f$)$)
+    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
+      $#platest($tau_p$, $tau_s$)$) and \
+    &quad ((Gamma tack.r #ldead($beta^?$)) arrow.r.double
+      #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$,
+        $#platest($tau_p$, $tau_s$)$, $tau_f$)) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$,
+      $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)
+    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
+      $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$, $#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$)
+    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
+      $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$,
+      $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+        $beta_0$, $beta$, $tau_f$, $tau_s$)$)
+    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
+      $#platest($tau_f$, $tau_s$)$) and \
+    &quad (#kw("vis") arrow.r.double
+      (#pendablev($cal(D)$, $Delta$, $Gamma$, $v_c$) and \
+    &quad quad ((Gamma tack.r #ldead($alpha^?$)) arrow.r.double
+      #phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v_c$, $tau_p$)))) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$,
+      $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$)
+    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
+      $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$) \
+  #pendablev($cal(D)$, $Delta$, $Gamma$,
+      $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)
+    &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
+      $#platest($tau_f$, $tau_s$)$) \
   #pendablev($cal(D)$, $Delta$, $Gamma$, $#avadt($Tau$, $n$, $#kw("cons")$, $#ov($alpha^?$)^?$, $#ov($tau$)$, $#ov($upsilon$)$)$)
     &::= #kw("if") thin #kw("cons") thin #kw("then") thin
         forall upsilon_k in (#ov($upsilon$)), thin
@@ -2456,18 +3161,27 @@ individual-loan-ending subphase.
 
 *Definition ($#box[#raw("closed_cycles")]$):*
 $
-  & #pclosedcycles($Omega$) := forall pi_l thin #kw("vis") thin ell thin alpha^? thin tau_f thin tau_s. \
+  & #pclosedcycles($Omega$) := \
+  & (forall pi_l thin #kw("vis") thin ell thin alpha^? thin tau_f thin tau_s. \
   & quad #jread($Omega$, $pi_l$,
       $#avcml($#kw("vis")$, $ell$, $alpha^?$, $tau_f$, $tau_s$)$)
     arrow.r.double \
   & quad exists pi_b thin beta^? thin tau_p thin tau_c thin v_c. \
   & quad #jread($Omega$, $pi_b$, $#avcmb($ell$, $beta^?$, $tau_p$, $tau_c$, $v_c$)$)
-    and pi_b pconcat [pcycle] prec.eq pi_l
+    and pi_b pconcat [pcycle] prec.eq pi_l) \
+  & and (forall pi_b thin ell thin beta_0 thin beta^? thin tau_f thin tau_p thin tau_s. \
+  & quad #jread($Omega$, $pi_b$, $#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$)
+    arrow.r.double \
+  & quad exists pi_l thin #kw("vis") thin beta thin tau'_f thin tau'_s thin v_c. \
+  & quad #jread($Omega$, $pi_l$,
+      $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau'_f$, $tau'_s$, $v_c$)$)
+    and pi_l pconcat [ploan] prec.eq pi_b)
 $
 
 That is, every cyclic mutable loan lies *inside* its matching cyclic mutable
-borrow (that is, the cyclic mutable borrows and loans remaining in the environment
-are truly necessary).
+borrow, and every cyclic reserved borrow lies inside its matching
+CRL's retained current value. Thus the cyclic pairs remaining in the
+environment are truly necessary.
 
 The auxiliary judgement
 $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$ ends individual
@@ -2652,6 +3366,145 @@ $emptyset$.
       $#jwrite($Omega'$, $pi_l$, $v'_f$, $Omega''$)$,
       $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega''$)$,
     ) $,
+    $ #nrule(
+      name: [ReorgEnd-ReservedBorrow-Keep],
+      $#jread($Omega$, $pi$,
+        $#avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+          $beta_0$, $beta^?$, $tau_f$)$)$,
+      $Gamma tack.r #ldead($beta^?$) quad Gamma tack.r beta_0$,
+      $#jwrite($Omega$, $pi$,
+        $#avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+          $beta_0$, $emptyset$, $tau_f$)$, $Omega'$)$,
+      $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-ReservedBorrow-Activate],
+      $#jread($Omega$, $pi_l$,
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha_l^?$, $tau_(p,l)$, $v_c$,
+          $beta_0$, $beta_l$, $tau_(f,l)$, $tau_(s,l)$)$)$,
+      $#jread($Omega$, $pi_b$,
+        $#avrb($ell$, $alpha_0$, $alpha_b$, $tau_(p,b)$, $tau_(s,b)$,
+          $beta_0$, $beta_b^?$, $tau_(f,b)$)$)$,
+      $Gamma tack.r #ldead($alpha_0$) quad #kw("disjoint") (pi_l, pi_b)$,
+      $#psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$, $emptyset$,
+        $#loansOf($Omega$)$, $v_c$, $tau_(p,b) :: tau_(s,b)$, $v_p$)$,
+      $v'_b = #avarb($alpha_b$, $#platest($tau_(p,b)$, $tau_(s,b)$)$,
+        $beta_b^?$, $tau_(f,b)$,
+        $#avmb($ell$, $beta_0$, $beta_b^?$, $tau_(f,b)$, $v_p$)$)$,
+      $v'_l = #avml($#lltrue$, $ell$, $beta_0$, $beta_l$, $tau_(f,l)$, $tau_(s,l)$)$,
+      $v''_l = #kw("if") thin #kw("vis") thin #kw("then")
+        thin #avarl($alpha_l^?$, $tau_(p,l)$, $#tobc($v_c$)$,
+          $beta_l$, $#platest($tau_(f,l)$, $tau_(s,l)$)$, $v'_l$)
+        thin #kw("else") thin v'_l$,
+      $#jwrite($Omega$, $pi_l$, $v''_l$, $Omega_1$)
+        quad #jwrite($Omega_1$, $pi_b$, $v'_b$, $Omega'$)$,
+      $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-ReservedBorrow-Cyclic],
+      $#jread($Omega$, $pi_l$,
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha_l^?$, $tau_(p,l)$, $v_c$,
+          $beta_0$, $beta_l$, $tau_(f,l)$, $tau_(s,l)$)$)$,
+      $#jreadty($v_c$, $Pi_b$,
+        $#avrb($ell$, $alpha_0$, $alpha_b$, $tau_(p,b)$, $tau_(s,b)$,
+          $beta_0$, $beta_b^?$, $tau_(f,b)$)$)$,
+      $Gamma tack.r #ldead($alpha_0$)$,
+      $v'_b = #avarb($alpha_b$, $#platest($tau_(p,b)$, $tau_(s,b)$)$,
+        $beta_b^?$, $tau_(f,b)$,
+        $#avcrb($ell$, $beta_0$, $beta_b^?$, $tau_(f,b)$,
+          $tau_(p,b)$, $tau_(s,b)$)$)$,
+      $#jwritety($v_c$, $Pi_b$, $v'_b$, $v'_c$)$,
+      $v'_l = #avcrl($#lltrue$, $ell$, $beta_0$, $beta_l$,
+        $tau_(f,l)$, $tau_(s,l)$, $v'_c$)$,
+      $v''_l = #kw("if") thin #kw("vis") thin #kw("then")
+        thin #avarl($alpha_l^?$, $tau_(p,l)$, $#tobc($v'_c$)$,
+          $beta_l$, $#platest($tau_(f,l)$, $tau_(s,l)$)$, $v'_l$)
+        thin #kw("else") thin v'_l$,
+      $#jwrite($Omega$, $pi_l$, $v''_l$, $Omega'$)$,
+      $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-CyclicReservedBorrow],
+      $#jread($Omega$, $pi_l$,
+        $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$)$,
+      $#jread($Omega$, $pi_b$,
+        $#avcrb($ell$, $beta_0$, $beta_b^?$, $tau_b$, $tau_p$, $tau'_s$)$)
+        quad #kw("disjoint") (pi_l, pi_b)$,
+      $#psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$, $emptyset$,
+        $#loansOf($Omega$)$, $v_c$, $tau_p :: tau'_s$, $v_p$)$,
+      $#jwrite($Omega$, $pi_l$,
+        $#avml($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$)$, $Omega_1$)$,
+      $#jwrite($Omega_1$, $pi_b$,
+        $#avmb($ell$, $beta_0$, $beta_b^?$, $tau_b$, $v_p$)$, $Omega'$)$,
+      $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-CyclicReservedBorrow-MutableReturn],
+      $#jread($Omega$, $pi_l$,
+        $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta_l$, $tau_f$, $tau_s$, $v_c$)$)$,
+      $#jreadty($v_c$, $Pi_b$,
+        $#avcrb($ell$, $beta_0$, $beta_b^?$, $tau_b$, $tau_p$, $tau'_s$)$)$,
+      $Gamma tack.r #ldead($beta_0$)$,
+      $#jwritety($v_c$, $Pi_b$,
+        $#avdmb($emptyset$, $tau_b$, $#platest($tau_p$, $tau'_s$)$, $#pnone$)$, $v'_c$)$,
+      $#psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$, $emptyset$,
+        $#loansOf($Omega$)$, $v'_c$, $tau_p :: tau'_s$, $v_p$)$,
+      $#jread($Omega$, $pi_"src"$, $v_"src"$)
+        quad #jouterloans($Omega$, $emptyset$, $pi_"src"$, $v_"src"$, $P_"src"$,
+          $Alpha_l$, $pi_l$)$,
+      $#psubtyped_val_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha_l$,
+        $#loansOf($Omega$)$, $v_p$, $tau_f :: tau_s$, $v_f$)$,
+      $beta'_l = #kw("if") thin (Gamma tack.r #ldead($beta_l$))
+        thin #kw("then") thin emptyset thin #kw("else") thin beta_l$,
+      $v'_f = #kw("if") thin #kw("vis") thin #kw("then")
+        thin #avfml($beta'_l$, $v_f$) thin #kw("else") thin v_f$,
+      $#jwrite($Omega$, $pi_l$, $v'_f$, $Omega'$)$,
+      $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-CyclicReservedBorrow-Keep],
+      $#jread($Omega$, $pi$,
+        $#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$)$,
+      $Gamma tack.r #ldead($beta^?$) quad Gamma tack.r beta_0$,
+      $#jwrite($Omega$, $pi$,
+        $#avcrb($ell$, $beta_0$, $emptyset$, $tau_f$, $tau_p$, $tau_s$)$, $Omega'$)$,
+      $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-ActivatedReservedBorrow],
+      $#jread($Omega$, $pi$,
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$)$,
+      $alpha'^? = #kw("if") thin (Gamma tack.r #ldead($alpha^?$))
+        thin #kw("then") thin emptyset thin #kw("else") thin alpha^?$,
+      $beta'^? = #kw("if") thin (Gamma tack.r #ldead($beta^?$))
+        thin #kw("then") thin emptyset thin #kw("else") thin beta^?$,
+      $#jwrite($Omega$, $pi$,
+        $#avarb($alpha'^?$, $tau_p$, $beta'^?$, $tau_f$, $v_b$)$, $Omega'$)$,
+      $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-ReservedLoan-Keep],
+      $#jread($Omega$, $pi$,
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
+      $Gamma tack.r #ldead($alpha^?$) quad Gamma tack.r alpha_0$,
+      $#jwrite($Omega$, $pi$,
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $emptyset$, $tau_p$, $v_c$,
+          $beta_0$, $beta$, $tau_f$, $tau_s$)$, $Omega'$)$,
+      $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [ReorgEnd-ActivatedReservedLoan],
+      $#jread($Omega$, $pi$,
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$)$,
+      $alpha'^? = #kw("if") thin (Gamma tack.r #ldead($alpha^?$))
+        thin #kw("then") thin emptyset thin #kw("else") thin alpha^?$,
+      $beta'^? = #kw("if") thin (Gamma tack.r #ldead($beta^?$))
+        thin #kw("then") thin emptyset thin #kw("else") thin beta^?$,
+      $#jwrite($Omega$, $pi$,
+        $#avarl($alpha'^?$, $tau_p$, $tau_c$, $beta'^?$, $tau_f$, $v_l$)$, $Omega'$)$,
+      $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
+    ) $,
     ),
     caption: [Rules for ending individual #llbca loans and borrows],
   )
@@ -2820,6 +3673,71 @@ are equal modulo their type annotations, which must simply be compatible.
           $#avdsb($alpha^?$, $tau$, $v^?$)$,
           $#avdsb($alpha^?$, $tau'$, $v'^?$)$)$,
       ) $,
+      grid.cell(colspan: 2,
+      $ #nrule(
+        name: [EqModComp-ReservedBorrow],
+        $#jcompat($cal(D)$, $tau_p$, $tau'_p$)
+          quad #jcompat($cal(D)$, $tau_f$, $tau'_f$)$,
+        $forall tau in tau'_s, #jcompat($cal(D)$, $tau'_p$, $tau$)$,
+        $#prawcyclicrepr($cal(D)$,
+          $#avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+            $beta_0$, $beta^?$, $tau_f$)$,
+          $#avrb($ell$, $alpha_0$, $alpha$, $tau'_p$, $tau'_s$,
+            $beta_0$, $beta^?$, $tau'_f$)$)$,
+      ) $),
+      grid.cell(colspan: 2,
+      $ #nrule(
+        name: [EqModComp-ActivatedReservedBorrow],
+        $#jcompat($cal(D)$, $tau_p$, $tau'_p$)
+          quad #jcompat($cal(D)$, $tau_f$, $tau'_f$)$,
+        $#prawcyclicrepr($cal(D)$, $v_b$, $v'_b$)$,
+        $#prawcyclicrepr($cal(D)$,
+          $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$,
+          $#avarb($alpha^?$, $tau'_p$, $beta^?$, $tau'_f$, $v'_b$)$)$,
+      ) $),
+      grid.cell(colspan: 2,
+      $ #nrule(
+        name: [EqModComp-CyclicReservedBorrow],
+        $#jcompat($cal(D)$, $tau_p$, $tau'_p$)
+          quad #jcompat($cal(D)$, $tau_f$, $tau'_f$)$,
+        $forall tau in tau'_s, #jcompat($cal(D)$, $tau'_p$, $tau$)$,
+        $#prawcyclicrepr($cal(D)$, $#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$,
+          $#avcrb($ell$, $beta_0$, $beta^?$, $tau'_f$, $tau'_p$, $tau'_s$)$)$,
+      ) $),
+      grid.cell(colspan: 2,
+      $ #nrule(
+        name: [EqModComp-ReservedLoan],
+        $v = #avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $beta_0$, $beta$, $tau_f$, $tau_s$)$,
+        $v' = #avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau'_p$, $v'_c$,
+          $beta_0$, $beta$, $tau'_f$, $tau'_s$)$,
+        $#jcompat($cal(D)$, $tau_p$, $tau'_p$)
+          quad #jcompat($cal(D)$, $tau_f$, $tau'_f$)$,
+        $forall tau in tau'_s, #jcompat($cal(D)$, $tau'_f$, $tau$)
+          quad #prawcyclicrepr($cal(D)$, $v_c$, $v'_c$)$,
+        $#prawcyclicrepr($cal(D)$, $v$, $v'$)$,
+      ) $),
+      grid.cell(colspan: 2,
+      $ #nrule(
+        name: [EqModComp-ActivatedReservedLoan],
+        $#jcompat($cal(D)$, $tau_p$, $tau'_p$)
+          quad #jcompat($cal(D)$, $tau_c$, $tau'_c$)
+          quad #jcompat($cal(D)$, $tau_f$, $tau'_f$)$,
+        $#prawcyclicrepr($cal(D)$, $v_l$, $v'_l$)$,
+        $#prawcyclicrepr($cal(D)$,
+          $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$,
+          $#avarl($alpha^?$, $tau'_p$, $tau'_c$, $beta^?$, $tau'_f$, $v'_l$)$)$,
+      ) $),
+      grid.cell(colspan: 2,
+      $ #nrule(
+        name: [EqModComp-CyclicReservedLoan],
+        $v = #avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$,
+        $v' = #avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau'_f$, $tau'_s$, $v'_c$)$,
+        $#jcompat($cal(D)$, $tau_f$, $tau'_f$)
+          quad forall tau in tau'_s, #jcompat($cal(D)$, $tau'_f$, $tau$)$,
+        $#prawcyclicrepr($cal(D)$, $v_c$, $v'_c$)$,
+        $#prawcyclicrepr($cal(D)$, $v$, $v'$)$,
+      ) $),
       grid.cell(colspan: 2,
       $ #nrule(
         name: [EqModComp-Adt],

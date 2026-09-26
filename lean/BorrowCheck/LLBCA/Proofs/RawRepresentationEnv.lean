@@ -117,13 +117,21 @@ theorem Env.ClosedCycles.raw_repr {D : BC.DeclCtx} {Ω Ω' : Env}
     (hs : Ω.ClosedCycles)
     (hR : ∀ i, Option.Rel (EqModComp D) (Ω.lookup i) (Ω'.lookup i)) :
     Ω'.ClosedCycles := by
-  intro π vis ℓ α tf ts hr
-  obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
-  obtain ⟨tf₀, ts₀, rfl, htf⟩ := hR₀.invert_back
-  obtain ⟨π_b, β, tp, tc, vc, hb, hpre⟩ := hs h₀
-  obtain ⟨vb, hb', hRb⟩ := hb.raw_repr hR
-  obtain ⟨tp', tc', vc', rfl, htp, htc, hchild⟩ := hRb.invert
-  exact ⟨π_b, β, tp', tc', vc', hb', hpre⟩
+  constructor
+  · intro π vis ℓ α tf ts hr
+    obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
+    obtain ⟨tf₀, ts₀, rfl, htf⟩ := hR₀.invert_back
+    obtain ⟨π_b, β, tp, tc, vc, hb, hpre⟩ := hs.1 h₀
+    obtain ⟨vb, hb', hRb⟩ := hb.raw_repr hR
+    obtain ⟨tp', tc', vc', rfl, htp, htc, hchild⟩ := hRb.invert
+    exact ⟨π_b, β, tp', tc', vc', hb', hpre⟩
+  · intro π ℓ β₀ β f p ts hr
+    obtain ⟨v₀, h₀, hR₀⟩ := hr.raw_repr_back hR
+    obtain ⟨f₀, p₀, ts₀, rfl, hp, hf⟩ := hR₀.invert_back
+    obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, hpre⟩ := hs.2 h₀
+    obtain ⟨vl, hl', hRl⟩ := hl.raw_repr hR
+    obtain ⟨f_l', ts_l', c', rfl, hfl, hts, hchild⟩ := hRl.invert
+    exact ⟨π_l, vis, β_l, f_l', ts_l', c', hl', hpre⟩
 
 theorem EnvEqModComp.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvEqModComp D Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ) :

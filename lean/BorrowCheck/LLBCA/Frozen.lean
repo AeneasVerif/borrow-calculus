@@ -24,6 +24,13 @@ def BCValueAllFrozenDeep (Γ : BC.LftCtx) : BC.Value → Prop
       BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
   | .shrLoan α τ =>
       BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
+  | .resBorrow α τ_p β τ_f =>
+      BC.LftFrozenOpt Γ α ∧ BC.LftFrozenOpt Γ β ∧
+        BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_f
+  | .resLoan α τ_p τ_c β τ_f =>
+      BC.LftFrozenOpt Γ α ∧ BC.LftFrozenOpt Γ β ∧
+        BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_c ∧
+        BCValueAllFrozenDeep Γ τ_f
   | .box τ => BCValueAllFrozenDeep Γ τ
   | .adt _ αs τs =>
       (∀ α ∈ αs, BC.LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ)
@@ -80,6 +87,29 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
   | .deadShrBorrow α τ (some v) =>
       BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ ∧ v.Frozen Γ
+  | .resBorrow _ α₀ α τ_p τs β₀ β τ_f =>
+      α₀ ∈ Γ.frozen ∧ α ∈ Γ.frozen ∧ β₀ ∈ Γ.frozen ∧
+      BC.LftFrozenOpt Γ β ∧ BCValueAllFrozenDeep Γ τ_p ∧
+      BCValueAllFrozenDeep Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
+  | .activatedResBorrow α τ_p β τ_f v_b =>
+      BC.LftFrozenOpt Γ α ∧ BC.LftFrozenOpt Γ β ∧ v_b.Frozen Γ ∧
+      BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_f
+  | .cyclicResBorrow _ β₀ β τ_f τ_p τs =>
+      β₀ ∈ Γ.frozen ∧ BC.LftFrozenOpt Γ β ∧
+      BCValueAllFrozenDeep Γ τ_f ∧ BCValueAllFrozenDeep Γ τ_p ∧
+      ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
+  | .resLoan _ _ α₀ α τ_p v_c β₀ β τ_f τs =>
+      α₀ ∈ Γ.frozen ∧ BC.LftFrozenOpt Γ α ∧
+      β₀ ∈ Γ.frozen ∧ β ∈ Γ.frozen ∧ v_c.Frozen Γ ∧
+      BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_f ∧
+      ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
+  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+      BC.LftFrozenOpt Γ α ∧ BC.LftFrozenOpt Γ β ∧ v_l.Frozen Γ ∧
+      BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_c ∧
+      BCValueAllFrozenDeep Γ τ_f
+  | .cyclicResLoan _ _ β₀ β τ_f τs v_c =>
+      β₀ ∈ Γ.frozen ∧ β ∈ Γ.frozen ∧ v_c.Frozen Γ ∧
+      BCValueAllFrozenDeep Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
   | .box v => v.Frozen Γ
   | .adt _ _ cons αs? τs vs =>
       Values.Frozen Γ vs ∧

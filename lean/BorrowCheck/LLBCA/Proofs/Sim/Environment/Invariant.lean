@@ -120,13 +120,48 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         (τ_f : BC.Value) (τs : List BC.Value),
         EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) ∧
         HasType D Δ Γ ∅ v_c τ_f
+  /-- Pending reservations agree on both real lifetimes and both base contracts. -/
+  rlToRb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId}
+      {α₀ β₀ β_l : Lifetime} {α_l : Option Lifetime}
+      {τ_p_l τ_f_l : BC.Value} {τ_s_l : List BC.Value} {v_c : Value},
+      EnvRead Ω π_l (.resLoan vis ℓ α₀ α_l τ_p_l v_c β₀ β_l τ_f_l τ_s_l) →
+      ∃ (π_b : Path) (α_b : Lifetime) (β_b : Option Lifetime)
+        (τ_p_b τ_f_b : BC.Value) (τ_s_b : List BC.Value),
+        EnvRead Ω π_b (.resBorrow ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b) ∧
+        BC.Subtype D Δ.toBC Γ ∅ τ_p_l τ_p_b ∧
+        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
+  rbToRl : ∀ {π_b : Path} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
+      {β_b : Option Lifetime} {τ_p_b τ_f_b : BC.Value} {τ_s_b : List BC.Value},
+      EnvRead Ω π_b (.resBorrow ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b) →
+      ∃ (π_l : Path) (vis : Bool) (α_l : Option Lifetime) (β_l : Lifetime)
+        (τ_p_l τ_f_l : BC.Value) (τ_s_l : List BC.Value) (v_c : Value),
+        EnvRead Ω π_l (.resLoan vis ℓ α₀ α_l τ_p_l v_c β₀ β_l τ_f_l τ_s_l) ∧
+        BC.Subtype D Δ.toBC Γ ∅ τ_p_l τ_p_b ∧
+        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
+  /-- CRB is the whole borrow; CRL retains its current value at the base snapshot type. -/
+  crlToCrb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
+      {τ_f_l : BC.Value} {τ_s_l : List BC.Value} {v_c : Value},
+      EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l τ_f_l τ_s_l v_c) →
+      ∃ (π_b : Path) (β_b : Option Lifetime) (τ_f_b τ_p : BC.Value)
+        (τ_s_b : List BC.Value),
+        EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b τ_f_b τ_p τ_s_b) ∧
+        HasType D Δ Γ ∅ v_c τ_p ∧
+        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
+  crbToCrl : ∀ {π_b : Path} {ℓ : LoanId} {β₀ : Lifetime} {β_b : Option Lifetime}
+      {τ_f_b τ_p : BC.Value} {τ_s_b : List BC.Value},
+      EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b τ_f_b τ_p τ_s_b) →
+      ∃ (π_l : Path) (vis : Bool) (β_l : Lifetime) (τ_f_l : BC.Value)
+        (τ_s_l : List BC.Value) (v_c : Value),
+        EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l τ_f_l τ_s_l v_c) ∧
+        HasType D Δ Γ ∅ v_c τ_p ∧
+        BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
   /-- UNICITY (loans): a loan identifier designates at most one loan, of at most
-      one kind. Mutable, cyclic mutable and shared loans share one namespace. -/
+      one kind. Mutable, shared, reserved, and cyclic loans share one namespace. -/
   loanUnique : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
       EnvRead Ω π v → EnvRead Ω π' v' →
       v.loanId = some ℓ → v'.loanId = some ℓ → π' = π
   /-- UNICITY (borrows): a loan identifier designates at most one mutable
-      borrow, ordinary or cyclic. Shared borrows are not unique, but cannot
+      borrow, ordinary, reserved, or cyclic. Shared borrows are not unique, but cannot
       share an identifier with a mutable borrow, since both would then have to
       own a loan of their own kind at the same place. -/
   borrowUnique : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
@@ -170,6 +205,10 @@ theorem Env.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   mbToMl := h.mbToMl
   cmlToCmb := h.cmlToCmb
   cmbToCml := h.cmbToCml
+  rlToRb := h.rlToRb
+  rbToRl := h.rbToRl
+  crlToCrb := h.crlToCrb
+  crbToCrl := h.crbToCrl
   loanUnique := h.loanUnique
   borrowUnique := h.borrowUnique
   sbToSl := h.sbToSl
@@ -316,7 +355,10 @@ theorem Value.loanId_eq_some_iff {v : Value} {ℓ : LoanId} :
     v.loanId = some ℓ ↔
       (∃ vis α₀ α τ_f τs, v = .mutLoan vis ℓ α₀ α τ_f τs) ∨
       (∃ vis α τ_f τs, v = .cyclicMutLoan vis ℓ α τ_f τs) ∨
-      (∃ vis α w, v = .shrLoan vis ℓ α w) := by
+      (∃ vis α w, v = .shrLoan vis ℓ α w) ∨
+      (∃ vis α₀ α τ_p v_c β₀ β τ_f τs,
+        v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs) ∨
+      (∃ vis β₀ β τ_f τs v_c, v = .cyclicResLoan vis ℓ β₀ β τ_f τs v_c) := by
   cases v with
   | lit => simp [Value.loanId]
   | var => simp [Value.loanId]
@@ -334,11 +376,17 @@ theorem Value.loanId_eq_some_iff {v : Value} {ℓ : LoanId} :
   | box => simp [Value.loanId]
   | adt => simp [Value.loanId]
   | bot => simp [Value.loanId]
+  | resLoan => simp [Value.loanId, eq_comm]
+  | cyclicResLoan => simp [Value.loanId, eq_comm]
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
+      simp [Value.loanId]
 
 theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
     v.mutBorrowId = some ℓ ↔
       (∃ α₀ α τ_p w, v = .mutBorrow ℓ α₀ α τ_p w) ∨
-      (∃ β τ_p τ_c w, v = .cyclicMutBorrow ℓ β τ_p τ_c w) := by
+      (∃ β τ_p τ_c w, v = .cyclicMutBorrow ℓ β τ_p τ_c w) ∨
+      (∃ α₀ α τ_p τs β₀ β τ_f, v = .resBorrow ℓ α₀ α τ_p τs β₀ β τ_f) ∨
+      (∃ β₀ β τ_f τ_p τs, v = .cyclicResBorrow ℓ β₀ β τ_f τ_p τs) := by
   cases v with
   | lit => simp [Value.mutBorrowId]
   | var => simp [Value.mutBorrowId]
@@ -356,6 +404,10 @@ theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
   | box => simp [Value.mutBorrowId]
   | adt => simp [Value.mutBorrowId]
   | bot => simp [Value.mutBorrowId]
+  | resBorrow => simp [Value.mutBorrowId, eq_comm]
+  | cyclicResBorrow => simp [Value.mutBorrowId, eq_comm]
+  | resLoan | activatedResLoan | activatedResBorrow | cyclicResLoan =>
+      simp [Value.mutBorrowId]
 
 /-- The structural simulation invariant, excluding cycle containment and
     counted acyclicity, carried as **named fields**. `held` is a distinguished prefix of
@@ -401,12 +453,19 @@ structure Env.SimInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
     `ReorgEnd-CyclicMutableBorrow` conclude that when the loan's place lies
     outside the current frame the borrow's retained value is frozen. -/
 def Env.CyclicPairsSameFrame (Ω : Env) : Prop :=
-  ∀ ⦃π_l π_b : Path⦄ {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
+  (∀ ⦃π_l π_b : Path⦄ {vis : Bool} {ℓ : LoanId} {α β : Option Lifetime}
     {τ_f τ_p τ_c : BC.Value} {τs : List BC.Value} {v_c : Value},
     EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) →
     EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) →
     (π_l.pos < Ω.curFrame.bindings.length ↔
-      π_b.pos < Ω.curFrame.bindings.length)
+      π_b.pos < Ω.curFrame.bindings.length)) ∧
+  (∀ ⦃π_l π_b : Path⦄ {vis : Bool} {ℓ : LoanId}
+    {β_l₀ β_l β_b₀ : Lifetime} {β_b : Option Lifetime}
+    {τ_f_l τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
+    EnvRead Ω π_l (.cyclicResLoan vis ℓ β_l₀ β_l τ_f_l τ_s_l v_c) →
+    EnvRead Ω π_b (.cyclicResBorrow ℓ β_b₀ β_b τ_f_b τ_p τ_s_b) →
+    (π_l.pos < Ω.curFrame.bindings.length ↔
+      π_b.pos < Ω.curFrame.bindings.length))
 
 /-- **A step that leaves one side of the frame boundary untouched cannot
     separate a cyclic pair.**
@@ -438,7 +497,7 @@ private theorem Env.cyclicPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π_b₀, β₀, τ_p₀, τ_c₀, v_c₀, hborrow₀, _⟩ :=
       hwf.cmlToCmb ((htransfer hπ_l).mp hloan')
     have hπ_b₀ : S π_b₀.pos :=
-      (hresp (h ((htransfer hπ_l).mp hloan') hborrow₀)).mp hπ_l
+      (hresp (h.1 ((htransfer hπ_l).mp hloan') hborrow₀)).mp hπ_l
     have hpath : π_b₀ = π_b :=
       hwf'.cmbUnique hborrow' ((htransfer hπ_b₀).mpr hborrow₀)
     exact hpath ▸ hπ_b₀
@@ -446,9 +505,42 @@ private theorem Env.cyclicPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyVarCtx}
     obtain ⟨π_l₀, vis₀, α₀, τ_f₀, τs₀, hloan₀, _⟩ :=
       hwf.cmbToCml ((htransfer hπ_b).mp hborrow')
     have hπ_l₀ : S π_l₀.pos :=
-      (hresp (h hloan₀ ((htransfer hπ_b).mp hborrow'))).mpr hπ_b
+      (hresp (h.1 hloan₀ ((htransfer hπ_b).mp hborrow'))).mpr hπ_b
     have hpath : π_l₀ = π_l :=
       hwf'.cmlUnique hloan' ((htransfer hπ_l₀).mpr hloan₀)
+    exact hpath ▸ hπ_l₀
+
+private theorem Env.cyclicReservedPairsSameFrame_side {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Ω Ω' : Env} {allowDead : Bool} {S : Nat → Prop}
+    (h : Env.CyclicPairsSameFrame Ω)
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    (hwf' : Env.WellFormed D Δ Γ Ω' allowDead)
+    (hresp : ∀ {i j : Nat},
+      (i < Ω.curFrame.bindings.length ↔ j < Ω.curFrame.bindings.length) → (S i ↔ S j))
+    (htransfer : ∀ {π : Path} {v : Value},
+      S π.pos → (EnvRead Ω' π v ↔ EnvRead Ω π v))
+    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+    {β_l₀ β_l β_b₀ : Lifetime} {β_b : Option Lifetime}
+    {τ_f_l τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value}
+    (hloan' : EnvRead Ω' π_l (.cyclicResLoan vis ℓ β_l₀ β_l τ_f_l τ_s_l v_c))
+    (hborrow' : EnvRead Ω' π_b (.cyclicResBorrow ℓ β_b₀ β_b τ_f_b τ_p τ_s_b)) :
+    (S π_l.pos → S π_b.pos) ∧ (S π_b.pos → S π_l.pos) := by
+  constructor
+  · intro hπ_l
+    obtain ⟨π_b₀, β₀, τ_f₀, τ_p₀, τs₀, hborrow₀, _⟩ :=
+      hwf.crlToCrb ((htransfer hπ_l).mp hloan')
+    have hπ_b₀ : S π_b₀.pos :=
+      (hresp (h.2 ((htransfer hπ_l).mp hloan') hborrow₀)).mp hπ_l
+    have hpath : π_b₀ = π_b :=
+      hwf'.borrowUnique hborrow' ((htransfer hπ_b₀).mpr hborrow₀) rfl rfl
+    exact hpath ▸ hπ_b₀
+  · intro hπ_b
+    obtain ⟨π_l₀, vis₀, β₀, τ_f₀, τs₀, v₀, hloan₀, _⟩ :=
+      hwf.crbToCrl ((htransfer hπ_b).mp hborrow')
+    have hπ_l₀ : S π_l₀.pos :=
+      (hresp (h.2 hloan₀ ((htransfer hπ_b).mp hborrow'))).mpr hπ_b
+    have hpath : π_l₀ = π_l :=
+      hwf'.loanUnique hloan' ((htransfer hπ_l₀).mpr hloan₀) rfl rfl
     exact hpath ▸ hπ_l₀
 
 /-- **A step that rewrites only one side of the frame boundary preserves
@@ -473,21 +565,37 @@ theorem Env.CyclicPairsSameFrame.of_untouchedSide {D : BC.DeclCtx} {Δ : TyVarCt
         π.pos < Ω.curFrame.bindings.length →
         (EnvRead Ω' π v ↔ EnvRead Ω π v))) :
     Env.CyclicPairsSameFrame Ω' := by
-  intro π_l π_b vis ℓ α β τ_f τ_p τ_c τs v_c hloan' hborrow'
-  rw [hlen]
-  rcases huntouched with htransfer | htransfer
-  case inl =>
-    obtain ⟨hfwd, hbwd⟩ :=
-      Env.cyclicPairsSameFrame_side
-        (S := fun i => ¬ i < Ω.curFrame.bindings.length)
-        h hwf hwf' (fun hiff => not_congr hiff) htransfer hloan' hborrow'
-    exact not_iff_not.mp ⟨hfwd, hbwd⟩
-  case inr =>
-    obtain ⟨hfwd, hbwd⟩ :=
-      Env.cyclicPairsSameFrame_side
-        (S := fun i => i < Ω.curFrame.bindings.length)
-        h hwf hwf' (fun hiff => hiff) htransfer hloan' hborrow'
-    exact ⟨hfwd, hbwd⟩
+  constructor
+  · intro π_l π_b vis ℓ α β τ_f τ_p τ_c τs v_c hloan' hborrow'
+    rw [hlen]
+    rcases huntouched with htransfer | htransfer
+    case inl =>
+      obtain ⟨hfwd, hbwd⟩ :=
+        Env.cyclicPairsSameFrame_side
+          (S := fun i => ¬ i < Ω.curFrame.bindings.length)
+          h hwf hwf' (fun hiff => not_congr hiff) htransfer hloan' hborrow'
+      exact not_iff_not.mp ⟨hfwd, hbwd⟩
+    case inr =>
+      obtain ⟨hfwd, hbwd⟩ :=
+        Env.cyclicPairsSameFrame_side
+          (S := fun i => i < Ω.curFrame.bindings.length)
+          h hwf hwf' (fun hiff => hiff) htransfer hloan' hborrow'
+      exact ⟨hfwd, hbwd⟩
+  · intro π_l π_b vis ℓ β_l₀ β_l β_b₀ β_b τ_f_l τ_f_b τ_p τ_s_l τ_s_b v_c hloan' hborrow'
+    rw [hlen]
+    rcases huntouched with htransfer | htransfer
+    case inl =>
+      obtain ⟨hfwd, hbwd⟩ :=
+        Env.cyclicReservedPairsSameFrame_side
+          (S := fun i => ¬ i < Ω.curFrame.bindings.length)
+          h hwf hwf' (fun hiff => not_congr hiff) htransfer hloan' hborrow'
+      exact not_iff_not.mp ⟨hfwd, hbwd⟩
+    case inr =>
+      obtain ⟨hfwd, hbwd⟩ :=
+        Env.cyclicReservedPairsSameFrame_side
+          (S := fun i => i < Ω.curFrame.bindings.length)
+          h hwf hwf' (fun hiff => hiff) htransfer hloan' hborrow'
+      exact ⟨hfwd, hbwd⟩
 
 /-- **No environment write can separate a cyclic pair.** The written binding
     lies on one side of the frame boundary; reads on the other side survive the

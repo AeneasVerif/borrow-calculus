@@ -112,6 +112,51 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       Forgettable D Δ Γ Α false v ∧
       v.WellFormed D Δ Γ Α true ∧
       BC.Value.WellFormed D Δ.toBC τ
+  | .resBorrow _ α₀ α τ_p τs β₀ β τ_f =>
+      BC.LftLe Γ (some α₀) (some α) ∧
+      BC.LftLe Γ β (some β₀) ∧
+      BC.LftLe Γ (some α₀) (some β₀) ∧
+      subtypeSequence D Δ Γ ∅ τ_p τs ∧
+      BC.Compat D (latestFuture τ_p τs) τ_f ∧
+      BC.Value.WellFormed D Δ.toBC τ_p ∧
+      BC.Value.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+  | .activatedResBorrow α τ_p β τ_f v_b =>
+      BC.Value.WellFormed D Δ.toBC (.resBorrow α τ_p β τ_f) ∧
+      v_b.WellFormed D Δ Γ Α allowDead ∧
+      HasType D Δ Γ Α v_b (.mutBorrow β τ_f τ_p)
+  | .cyclicResBorrow _ β₀ β τ_f τ_p τs =>
+      BC.LftLe Γ β (some β₀) ∧
+      BC.Compat D τ_f (latestFuture τ_p τs) ∧
+      subtypeSequence D Δ Γ ∅ τ_p τs ∧
+      BC.Value.WellFormed D Δ.toBC τ_f ∧
+      BC.Value.WellFormed D Δ.toBC τ_p ∧
+      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+  | .resLoan vis _ α₀ α τ_p v_c β₀ β τ_f τs =>
+      BC.LftLe Γ α (some α₀) ∧
+      BC.LftLe Γ (some β₀) (some β) ∧
+      BC.LftLe Γ (some α₀) (some β₀) ∧
+      v_c.WellFormed D Δ Γ ∅ allowDead ∧
+      CompatType D v_c τ_p ∧ BC.Compat D τ_p τ_f ∧
+      subtypeSequence D Δ Γ Α τ_f τs ∧
+      (vis = false →
+        BC.LftDead Γ α ∧ HasType D Δ Γ ∅ v_c τ_p ∧
+          Forgettable D Δ Γ ∅ true v_c) ∧
+      BC.Value.WellFormed D Δ.toBC τ_p ∧
+      BC.Value.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
+  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+      BC.LftDead Γ α ∧
+      BC.Value.WellFormed D Δ.toBC (.resLoan α τ_p τ_c β τ_f) ∧
+      v_l.WellFormed D Δ Γ Α allowDead ∧
+      HasType D Δ Γ Α v_l (.mutLoan β τ_f)
+  | .cyclicResLoan vis _ β₀ β τ_f τs v_c =>
+      BC.LftLe Γ (some β₀) (some β) ∧
+      (vis = false → BC.LftDead Γ (some β)) ∧
+      subtypeSequence D Δ Γ Α τ_f τs ∧
+      v_c.WellFormed D Δ Γ ∅ allowDead ∧
+      BC.Value.WellFormed D Δ.toBC τ_f ∧
+      ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .box v => v.WellFormed D Δ Γ Α allowDead
   | .adt T n cons αs? τs vs =>
       (∃ T_d, D.HasTypeDecl T T_d ∧

@@ -171,7 +171,7 @@ theorem Reorg.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧
       ExecutionState D Δ Γ' Ω' := by
   obtain ⟨Ω'_l, hr, he, hm⟩ :=
-    ReorganizationSimulation.reorg_steps_transfer h hs.refinement.memory hEnv
+    ReorganizationSimulation.reorg_steps_transfer h hs.refinement.memory hEnv hs.1
   exact ⟨Ω'_l, hr, he, h.executionState_preservation hs⟩
 
 theorem EnvSubtype.loop_executionState_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -191,7 +191,7 @@ theorem EnvSubtype.loop_execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Ω'_l, LLBC.Reorg D Ω_l Ω'_l ∧ EnvToLLBC D Δ Ω' Ω'_l ∧
       ExecutionState D Δ Γ' Ω' := by
   obtain ⟨Ω'_l, hr, he, hm⟩ :=
-    SubtypingSimulation.envSubtype_transfer hs.refinement.memory h hEnv
+    SubtypingSimulation.envSubtype_transfer hs.refinement.memory h hEnv hs.1.bindingsWf
   exact ⟨Ω'_l, hr, he, h.loop_executionState_preservation hle hlive hs⟩
 
 theorem RawRefine.execution_transfer {D : BC.DeclCtx} {Δ : TyVarCtx}

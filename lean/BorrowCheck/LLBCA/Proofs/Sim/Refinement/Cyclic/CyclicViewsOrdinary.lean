@@ -47,6 +47,25 @@ theorem CyclicRepr.toBC_subtype
     (hw : w.WellFormed D Δ Γ Α allow) :
     BC.Subtype D Δ.toBC Γ Α w.toBC v.toBC := by
   cases v with
+  | resLoan vis ℓ a₀ α p c b₀ β f ts =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      cases vis with
+      | false => exact .refl (by simp only [Value.toBC])
+      | true =>
+          have hb' := hb.subread (.resLoan rfl rfl (.base rfl rfl))
+            (.resLoan rfl rfl (.base rfl rfl))
+          simpa only [Value.toBC] using BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl)
+            (.refl rfl) (hr.toBC_subtype hb' hv.2.2.2.1 hw.2.2.2.1) (.refl rfl)
+  | resBorrow | cyclicResBorrow =>
+      rw [h.invert]
+      exact .refl rfl
+  | activatedResLoan | activatedResBorrow =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .refl (by simp only [Value.toBC])
+  | cyclicResLoan vis =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      cases vis with
+      | false | true => exact .refl (by simp only [Value.toBC])
   | lit l | mutLoan vis ℓ α₀ α τ_f τs =>
       rw [h.invert]
       exact .refl rfl

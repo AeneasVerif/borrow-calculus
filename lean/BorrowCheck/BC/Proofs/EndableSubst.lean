@@ -83,6 +83,23 @@ private theorem Value.lifetimes_allLive {Γ : LftCtx} :
     exact hopt (h β hβ) α (by simpa using hαβ)
   intro τ
   induction τ using Value.induct with
+  | resLoan _ _ _ _ _ ihp ihc ihf =>
+      intro h a ha
+      simp only [Value.lifetimes, Finset.mem_union] at ha
+      rcases ha with (((ha | ha) | ha) | ha) | ha
+      · exact hopt h.1 a ha
+      · exact ihp h.2.2.1 a ha
+      · exact ihc h.2.2.2.1 a ha
+      · exact hopt h.2.1 a ha
+      · exact ihf h.2.2.2.2 a ha
+  | resBorrow _ _ _ _ ihp ihf =>
+      intro h a ha
+      simp only [Value.lifetimes, Finset.mem_union] at ha
+      rcases ha with ((ha | ha) | ha) | ha
+      · exact hopt h.1 a ha
+      · exact ihp h.2.2.1 a ha
+      · exact hopt h.2.1 a ha
+      · exact ihf h.2.2.2 a ha
   | lit | var | bot => intro _ α hα; simp [Value.lifetimes] at hα
   | shrBorrow α τ ih | mutLoan α τ ih | shrLoan α τ ih =>
       intro h a ha
@@ -134,6 +151,19 @@ private theorem Value.allLive_of_lifetimes {Γ : LftCtx} :
     exact ⟨β, hβ, by simpa using hα⟩
   intro τ
   induction τ using Value.induct with
+  | resLoan _ _ _ _ _ ihp ihc ihf =>
+      intro h
+      exact ⟨hopt (fun a ha => h a (by simp [Value.lifetimes, ha])),
+        hopt (fun a ha => h a (by simp [Value.lifetimes, ha])),
+        ihp (fun a ha => h a (by simp [Value.lifetimes, ha])),
+        ihc (fun a ha => h a (by simp [Value.lifetimes, ha])),
+        ihf (fun a ha => h a (by simp [Value.lifetimes, ha]))⟩
+  | resBorrow _ _ _ _ ihp ihf =>
+      intro h
+      exact ⟨hopt (fun a ha => h a (by simp [Value.lifetimes, ha])),
+        hopt (fun a ha => h a (by simp [Value.lifetimes, ha])),
+        ihp (fun a ha => h a (by simp [Value.lifetimes, ha])),
+        ihf (fun a ha => h a (by simp [Value.lifetimes, ha]))⟩
   | lit => intro _; trivial
   | var => intro _; trivial
   | bot => intro _; trivial
@@ -220,6 +250,23 @@ private theorem Value.noEmptyLifetime_substDecl {T_d : TypeDecl}
     | some a => exact hαs _ (TypeDecl.lftArg_mem (hb a rfl) hlen)
   intro f
   induction f using Value.induct with
+  | resLoan _ _ _ _ _ ihp ihc ihf =>
+      intro hn hb
+      simp only [Value.noEmptyLifetime] at hn
+      simp only [Value.substDecl, Value.noEmptyLifetime]
+      exact ⟨hopt hn.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        hopt hn.2.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        ihp hn.2.2.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        ihc hn.2.2.2.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        ihf hn.2.2.2.2 (fun a ha => hb a (by simp [Value.allLifetimes, ha]))⟩
+  | resBorrow _ _ _ _ ihp ihf =>
+      intro hn hb
+      simp only [Value.noEmptyLifetime] at hn
+      simp only [Value.substDecl, Value.noEmptyLifetime]
+      exact ⟨hopt hn.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        hopt hn.2.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        ihp hn.2.2.1 (fun a ha => hb a (by simp [Value.allLifetimes, ha])),
+        ihf hn.2.2.2 (fun a ha => hb a (by simp [Value.allLifetimes, ha]))⟩
   | lit => intro hne hb; simp only [Value.substDecl, Value.noEmptyLifetime]
   | var a =>
       intro hne hb
@@ -385,25 +432,86 @@ private theorem Forgettable.substDecl_endable_equiv
     f.AllValidLifetimes Γ_d → f.noEmptyLifetime →
     ∃ f', EquivType D Δ Γ (f.substDecl T_d αs τs) f' ∧
       f'.Endable D Δ Γ ∧ f'.AllValidLifetimes Γ₀ := by
+  let P : Value → Prop := fun f =>
+    ∀ Γ_v : LftCtx, (∀ a ∈ Γ_v.live, ¬ LftDead Γ (T_d.lftArg αs a)) →
+      f.AllValidLifetimes Γ_v → f.noEmptyLifetime →
+      ∃ f', EquivType D Δ Γ (f.substDecl T_d αs τs) f' ∧
+        f'.Endable D Δ Γ ∧ f'.AllValidLifetimes Γ₀
+  let Q : Value → Prop := fun f =>
+    match f with
+    | .mutLoan _ τ => P τ
+    | .mutBorrow _ _ τ_c => P τ_c
+    | _ => True
+  suffices h : P f ∧ Q f from h.1 Γ_d
   refine Forgettable.rec (t := hf)
     (motive_1 := fun _ _ _ _ _ => True)
     (motive_2 := fun _ _ _ _ _ => True)
-    (motive_3 := fun Γ_d _ _ f _ =>
-      (∀ a ∈ Γ_d.live, ¬ LftDead Γ (T_d.lftArg αs a)) →
-      f.AllValidLifetimes Γ_d → f.noEmptyLifetime →
-      ∃ f', EquivType D Δ Γ (f.substDecl T_d αs τs) f' ∧
-        f'.Endable D Δ Γ ∧ f'.AllValidLifetimes Γ₀)
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    (motive_3 := fun _ _ _ f _ => P f ∧ Q f)
+    ?refl ?transRule ?subMutBorrow ?shrBorrow ?subMutLoan ?shrLoan
+    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot ?mutBorrowDeadRight ?shrBorrowDeadRight
     ?mutLoanDeadLeft ?shrLoanDeadLeft ?mutLoanRight ?mutLoanSame ?shrLoanRight
     ?adt ?cons ?consAdt ?adtStruct ?covariant ?contravariant ?invariant
     ?forgetVar ?forgetBox ?forgetTuple ?forgetLit ?forgetMutBorrow ?forgetShrBorrow
-    ?forgetMutLoan ?forgetShrLoan ?forgetAdt ?forgetCons ?forgetStruct ?forgetBot
+    ?forgetMutLoan ?forgetShrLoan ?forgetResBorrow ?forgetResLoan
+    ?forgetAdt ?forgetCons ?forgetStruct ?forgetBot
+  case resLoan => intros; trivial
+  case resBorrow => intros; trivial
+  case resLoanActivate => intros; trivial
+  case resBorrowActivate => intros; trivial
+  case resLoanDeadRight => intros; trivial
+  case resBorrowDeadRight => intros; trivial
+  case forgetResLoan =>
+      intro Γ_d Α inside f α β τ_p τ_c τ_f ht hcurrent hfuture ihc ihf
+      subst f
+      refine ⟨?_, trivial⟩
+      intro Γ_v htarget hl hn
+      simp only [Value.AllValidLifetimes, Value.noEmptyLifetime] at hl hn
+      obtain ⟨τ'_c, hc, hec, hlc⟩ := ihc.2 Γ_v htarget hl.2.2.2.1 hn.2.2.2.1
+      obtain ⟨τ'_f, hf, hef, hlf⟩ := ihf.2 Γ_v htarget hl.2.2.2.2 hn.2.2.2.2
+      have hnot : ¬ LftDead Γ (α.bind (T_d.lftArg αs)) := by
+        cases α with
+        | none => exact (hn.1 rfl).elim
+        | some α => exact htarget α hl.1
+      refine ⟨.resLoan (α.bind (T_d.lftArg αs)) (τ_p.substDecl T_d αs τs)
+        τ'_c (β.bind (T_d.lftArg αs)) τ'_f, ?_, ?_, ?_⟩
+      · exact ⟨.resLoan (by simp only [Value.substDecl]) rfl
+            (.refl rfl) (.refl rfl) (.refl rfl) hc.1 hf.1,
+          .resLoan rfl (by simp only [Value.substDecl])
+            (.refl rfl) (.refl rfl) (.refl rfl) hc.2 hf.2⟩
+      · exact ⟨hec, hef, fun hd => (hnot hd).elim⟩
+      · have hbase := Value.substDecl_allLive (T_d := T_d) hαs hτs
+          (.resLoan α τ_p τ_c β τ_f)
+        simp only [Value.substDecl, Value.AllValidLifetimes] at hbase ⊢
+        exact ⟨hbase.1, hbase.2.1, hbase.2.2.1, hlc, hlf⟩
+  case forgetResBorrow =>
+      intro Γ_d Α inside f α β τ_p τ_f ht hcurrent ih
+      subst f
+      refine ⟨?_, trivial⟩
+      intro Γ_v htarget hl hn
+      simp only [Value.AllValidLifetimes, Value.noEmptyLifetime] at hl hn
+      obtain ⟨τ'_p, hp, hep, hlp⟩ := ih.2 Γ_v htarget hl.2.2.1 hn.2.2.1
+      have hnot : ¬ LftDead Γ (β.bind (T_d.lftArg αs)) := by
+        cases β with
+        | none => exact (hn.2.1 rfl).elim
+        | some β => exact htarget β hl.2.1
+      refine ⟨.resBorrow (α.bind (T_d.lftArg αs)) τ'_p
+        (β.bind (T_d.lftArg αs)) (τ_f.substDecl T_d αs τs), ?_, ?_, ?_⟩
+      · exact ⟨.resBorrow (by simp only [Value.substDecl]) rfl
+            (.refl rfl) (.refl rfl) hp.1 (.refl rfl),
+          .resBorrow rfl (by simp only [Value.substDecl])
+            (.refl rfl) (.refl rfl) hp.2 (.refl rfl)⟩
+      · exact ⟨hep, fun hd => (hnot hd).elim⟩
+      · have hbase := Value.substDecl_allLive (T_d := T_d) hαs hτs
+          (.resBorrow α τ_p β τ_f)
+        simp only [Value.substDecl, Value.AllValidLifetimes] at hbase ⊢
+        exact ⟨hbase.1, hbase.2.1, hlp, hbase.2.2.2⟩
   case refl => intros; trivial
   case transRule => intros; trivial
-  case mutBorrow => intros; trivial
+  case subMutBorrow => intros; trivial
   case shrBorrow => intros; trivial
-  case mutLoan => intros; trivial
+  case subMutLoan => intros; trivial
   case shrLoan => intros; trivial
   case shrLoanSubsumed => intros; trivial
   case box => intros; trivial
@@ -426,23 +534,28 @@ private theorem Forgettable.substDecl_endable_equiv
   case forgetVar =>
       intro Γ_d Α inside f a ht hv
       subst_vars
-      intro htarget hl hn
+      refine ⟨?_, trivial⟩
+      intro Γ_v htarget hl hn
       exact ⟨_, ⟨.refl rfl, .refl rfl⟩,
         by simpa only [Value.substDecl] using hvars _ hv,
         Value.substDecl_allLive hαs hτs _⟩
   case forgetBox =>
-      intro Γ_d Α inside f τ ht hforget ih htarget hl hn
+      intro Γ_d Α inside f τ ht hforget ih
       subst f
+      refine ⟨?_, trivial⟩
+      intro Γ_v htarget hl hn
       simp only [Value.AllValidLifetimes, Value.noEmptyLifetime] at hl hn
-      obtain ⟨τ', heq, hend, hl'⟩ := ih htarget hl hn
+      obtain ⟨τ', heq, hend, hl'⟩ := ih.1 Γ_v htarget hl hn
       refine ⟨.box τ', ?_, ?_, ?_⟩
       · exact ⟨.box (by simp only [Value.substDecl]) rfl heq.1,
           .box rfl (by simp only [Value.substDecl]) heq.2⟩
       · simpa only [Value.Endable] using hend
       · simpa only [Value.AllValidLifetimes] using hl'
   case forgetTuple =>
-      intro Γ_d Α inside f fs ht hforget ih htarget hl hn
+      intro Γ_d Α inside f fs ht hforget ih
       subst f
+      refine ⟨?_, trivial⟩
+      intro Γ_v htarget hl hn
       simp only [Value.AllValidLifetimes, Value.noEmptyLifetime] at hl hn
       have hw : ∀ i (hi : i < (fs.map (Value.substDecl T_d αs τs)).length),
           ∃ g, EquivType D Δ Γ (fs.map (Value.substDecl T_d αs τs))[i] g ∧
@@ -450,7 +563,7 @@ private theorem Forgettable.substDecl_endable_equiv
         intro i hi
         have hi' : i < fs.length := by simpa using hi
         simpa only [List.getElem_map] using
-          ih i hi' htarget (Values.AllValidLifetimes.mem hl (List.getElem_mem hi'))
+          (ih i hi').1 Γ_v htarget (Values.AllValidLifetimes.mem hl (List.getElem_mem hi'))
             (hn _ (List.getElem_mem hi'))
       obtain ⟨gs, hlen, heq, he, hl'⟩ := endable_equiv_list hw
       refine ⟨.tuple gs, ?_, he, hl'⟩
@@ -461,15 +574,18 @@ private theorem Forgettable.substDecl_endable_equiv
   case forgetLit =>
       intro Γ_d Α inside f l ht
       subst_vars
-      intro htarget hl hn
+      refine ⟨?_, trivial⟩
+      intro Γ_v htarget hl hn
       exact ⟨_, ⟨.refl rfl, .refl rfl⟩,
         by simp only [Value.substDecl, Value.Endable],
         Value.substDecl_allLive hαs hτs _⟩
   case forgetMutBorrow =>
-      intro Γ_d Α inside f β p c ht hsub hforget ihsub ih htarget hl hn
+      intro Γ_d Α inside f β p c ht hsub hforget ihsub ih
       subst f
+      refine ⟨?_, ih.1⟩
+      intro Γ_v htarget hl hn
       simp only [Value.AllValidLifetimes, Value.noEmptyLifetime] at hl hn
-      obtain ⟨c', heq, hend, hl'⟩ := ih htarget hl.2.2 hn.2.2
+      obtain ⟨c', heq, hend, hl'⟩ := ih.1 Γ_v htarget hl.2.2 hn.2.2
       have hnot : ¬ LftDead Γ (β.bind (T_d.lftArg αs)) := by
         cases β with
         | none => exact (hn.1 rfl).elim
@@ -487,15 +603,18 @@ private theorem Forgettable.substDecl_endable_equiv
   case forgetShrBorrow =>
       intro Γ_d Α inside f β τ ht
       subst_vars
-      intro htarget hl hn
+      refine ⟨?_, trivial⟩
+      intro Γ_v htarget hl hn
       exact ⟨_, ⟨.refl rfl, .refl rfl⟩,
         by simp only [Value.substDecl, Value.Endable],
         Value.substDecl_allLive hαs hτs _⟩
   case forgetMutLoan =>
-      intro Γ_d Α inside f β τ ht hforget hallow ih htarget hl hn
+      intro Γ_d Α inside f β τ ht hforget hallow ih
       subst f
+      refine ⟨?_, ih.1⟩
+      intro Γ_v htarget hl hn
       simp only [Value.AllValidLifetimes, Value.noEmptyLifetime] at hl hn
-      obtain ⟨τ', heq, hend, hl'⟩ := ih htarget hl.2 hn.2
+      obtain ⟨τ', heq, hend, hl'⟩ := ih.1 Γ_v htarget hl.2 hn.2
       refine ⟨.mutLoan (β.bind (T_d.lftArg αs)) τ', ?_, ?_, ?_⟩
       · exact ⟨.mutLoan (by simp only [Value.substDecl]) rfl (.refl rfl) heq.1,
           .mutLoan rfl (by simp only [Value.substDecl]) (.refl rfl) heq.2⟩
@@ -504,10 +623,12 @@ private theorem Forgettable.substDecl_endable_equiv
         simp only [Value.substDecl, Value.AllValidLifetimes] at hbase ⊢
         exact ⟨hbase.1, hl'⟩
   case forgetShrLoan =>
-      intro Γ_d Α inside f β τ ht hforget hallow ih htarget hl hn
+      intro Γ_d Α inside f β τ ht hforget hallow ih
       subst f
+      refine ⟨?_, trivial⟩
+      intro Γ_v htarget hl hn
       simp only [Value.AllValidLifetimes, Value.noEmptyLifetime] at hl hn
-      obtain ⟨τ', heq, hend, hl'⟩ := ih htarget hl.2 hn.2
+      obtain ⟨τ', heq, hend, hl'⟩ := ih.1 Γ_v htarget hl.2 hn.2
       refine ⟨.shrLoan (β.bind (T_d.lftArg αs)) τ', ?_, ?_, ?_⟩
       · exact ⟨.shrLoan (by simp only [Value.substDecl]) rfl (.refl rfl)
             (heq.1.mono_alpha (Finset.empty_subset _)),
@@ -519,8 +640,9 @@ private theorem Forgettable.substDecl_endable_equiv
         exact ⟨hbase.1, hl'⟩
   case forgetAdt =>
       intro Γ_d Α inside f U U_d βs us ht hd hlenβ hlenus hlft hforget ih
-        htarget hl hn
       subst f
+      refine ⟨?_, trivial⟩
+      intro Γ_v htarget hl hn
       simp only [Value.AllValidLifetimes, Value.noEmptyLifetime] at hl hn
       have hnot : ¬ AdtLftPending Γ (βs.map (fun β => β.bind (T_d.lftArg αs))) := by
         rintro ⟨i, hi, hdead⟩
@@ -543,7 +665,7 @@ private theorem Forgettable.substDecl_endable_equiv
         intro i hi hb
         have hi' : i < us.length := by simpa using hi
         simpa only [List.getElem_map] using
-          ih i hi' hb htarget
+          (ih i hi' hb).1 Γ_v htarget
             (Values.AllValidLifetimes.mem hl.2 (List.getElem_mem hi'))
             (hn.2 _ (List.getElem_mem hi'))
       obtain ⟨gs, hlen, heq, he, hl'⟩ := endable_equiv_selected_list hbase.2 hw
@@ -565,8 +687,9 @@ private theorem Forgettable.substDecl_endable_equiv
       · exact ⟨hbase.1, hl'⟩
   case forgetCons =>
       intro Γ_d Α inside f U U_d n us fs ht hd hlenus hnctor hlenfs hforget ih
-        htarget hl hn
       subst f
+      refine ⟨?_, trivial⟩
+      intro Γ_v htarget hl hn
       simp only [Value.AllValidLifetimes, Value.noEmptyLifetime] at hl hn
       have hw : ∀ i (hi : i < (fs.map (Value.substDecl T_d αs τs)).length),
           ∃ g, EquivType D Δ Γ (fs.map (Value.substDecl T_d αs τs))[i] g ∧
@@ -574,7 +697,7 @@ private theorem Forgettable.substDecl_endable_equiv
         intro i hi
         have hi' : i < fs.length := by simpa using hi
         simpa only [List.getElem_map] using
-          ih i hi' htarget (Values.AllValidLifetimes.mem hl (List.getElem_mem hi'))
+          (ih i hi').1 Γ_v htarget (Values.AllValidLifetimes.mem hl (List.getElem_mem hi'))
             (hn.2 _ (List.getElem_mem hi'))
       obtain ⟨gs, hlen, heq, he, hl'⟩ := endable_equiv_list hw
       refine ⟨.cons U n (us.map (Value.substDecl T_d αs τs)) gs, ?_, he, hl'⟩
@@ -585,8 +708,9 @@ private theorem Forgettable.substDecl_endable_equiv
           (fun _ _ => .refl rfl) hlen.symm (fun i hi => (heq i (by omega)).2)
   case forgetStruct =>
       intro Γ_d Α inside f U U_d βs us fs ht hd hlenβ hlenus hone hfields hforget ih
-        htarget hl hn
       subst f fs
+      refine ⟨?_, trivial⟩
+      intro Γ_v htarget hl hn
       simp only [Value.AllValidLifetimes, Value.noEmptyLifetime] at hl hn
       have hw : ∀ i
           (hi : i < ((U_d.fieldTypes 0 βs us).map (Value.substDecl T_d αs τs)).length),
@@ -596,7 +720,7 @@ private theorem Forgettable.substDecl_endable_equiv
         intro i hi
         have hi' : i < (U_d.fieldTypes 0 βs us).length := by simpa using hi
         simpa only [List.getElem_map] using
-          ih i hi' htarget
+          (ih i hi').1 Γ_v htarget
             (TypeDecl.fieldTypes_allLive hl.1 hl.2 0 (List.getElem_mem hi'))
             (TypeDecl.fieldTypes_noEmptyLifetime hD hd hlenβ hn.1 hn.2
               (List.getElem_mem hi'))
@@ -614,7 +738,8 @@ private theorem Forgettable.substDecl_endable_equiv
   case forgetBot =>
       intro Γ_d Α inside f τ ht
       subst_vars
-      intro htarget hl hn
+      refine ⟨?_, trivial⟩
+      intro Γ_v htarget hl hn
       exact ⟨_, ⟨.refl rfl, .refl rfl⟩,
         by simp only [Value.substDecl, Value.Endable],
         Value.substDecl_allLive hαs hτs _⟩
@@ -622,6 +747,17 @@ private theorem Forgettable.substDecl_endable_equiv
 private theorem Value.lifetimes_subset_allLifetimes (f : Value) :
     f.lifetimes ⊆ f.allLifetimes := by
   induction f using Value.induct with
+  | resLoan _ _ _ _ _ ihp ihc ihf =>
+      simp only [Value.lifetimes, Value.allLifetimes]
+      exact Finset.union_subset_union
+        (Finset.union_subset_union
+          (Finset.union_subset_union (Finset.union_subset_union (Finset.Subset.refl _) ihp) ihc)
+          (Finset.Subset.refl _)) ihf
+  | resBorrow _ _ _ _ ihp ihf =>
+      simp only [Value.lifetimes, Value.allLifetimes]
+      exact Finset.union_subset_union
+        (Finset.union_subset_union (Finset.union_subset_union (Finset.Subset.refl _) ihp)
+          (Finset.Subset.refl _)) ihf
   | lit => simp only [Value.lifetimes, Finset.empty_subset]
   | var => simp only [Value.lifetimes, Finset.empty_subset]
   | tuple fs ih =>

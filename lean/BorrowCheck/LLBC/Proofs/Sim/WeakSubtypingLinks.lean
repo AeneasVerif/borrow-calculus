@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBC.Proofs.Sim.WeakSubtyping
 public import BorrowCheck.LLBC.Proofs.Sim.WeakContexts
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedResolve
 
 @[expose] public section
 
@@ -126,6 +127,28 @@ theorem EnvSubtype.weak_cmbToCml {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
   obtain ⟨π_l', vis', α', ts', hl', hpos', hbranches⟩ := h.cyclicLoan_target hl
   exact ⟨π_l', vis', α', tf, ts', hl', hc⟩
 
+private theorem EnvSubtype.reservedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') {π : Path} {v : Value}
+    {d : ReservedDescriptor} (hr : EnvRead Ω' π v) (hd : v.reservedDescriptor = some d)
+    (hside : d.Side false) :
+    ∃ π₀ v₀, EnvRead Ω π₀ v₀ ∧ v₀.mutBorrowId = some d.loan ∧
+      (match v₀ with | .mutBorrow .. => true | _ => false) = false ∧
+      π₀.pos = π.pos ∧ π₀.projs.borrowTrace = π.projs.borrowTrace := by
+  cases hr with
+  | base hl hr =>
+      obtain ⟨root, Λ, hroot, hΛ, hsub⟩ := h.lookup hl
+      obtain ⟨Q, source, d₀, hs, hd₀, hrel, ht⟩ := hsub.reserved_origin hr hd
+      have hi := (Value.reservedDescriptor_sideId hd₀ (hrel.side hside)).trans
+        (congrArg some hrel.loan)
+      refine ⟨⟨π.pos, Q⟩, source, .base hroot hs, ?_, ?_, rfl, ht⟩
+      · simpa only [Value.reservedSideId, Bool.false_eq_true, ↓reduceIte] using hi
+      · cases source with
+        | mutBorrow => cases hd₀
+        | lit | var | tuple | mutLoan | deadMutBorrow | cyclicMutLoan | cyclicMutBorrow
+        | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | resBorrow
+        | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan
+        | box | adt | bot => rfl
+
 theorem EnvSubtype.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {v : Value}
@@ -135,7 +158,8 @@ theorem EnvSubtype.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
         (match v with | .mutBorrow .. => true | _ => false) ∧ π₀.pos = π.pos ∧
       PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs := by
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, tp, u, rfl⟩ | ⟨α, tp, tc, u, rfl⟩
+    ⟨α₀, α, tp, u, rfl⟩ | ⟨α, tp, tc, u, rfl⟩ |
+    ⟨α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨β₀, β, f, p, ts, rfl⟩
   · cases hr with
     | base hl hr =>
         obtain ⟨root, Λ, hroot, hΛ, hsub⟩ := h.lookup hl
@@ -144,6 +168,8 @@ theorem EnvSubtype.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
           rfl, rfl, rfl, htrace⟩
   · obtain ⟨π₀, β, tp', tc', hr', hpos, htrace⟩ := h.cyclicBorrow_origin hr
     exact ⟨π₀, .cyclicMutBorrow ℓ β tp' tc' u, hr', rfl, rfl, hpos, htrace⟩
+  · exact h.reservedBorrow_origin hr rfl (by simp [ReservedDescriptor.Side])
+  · exact h.reservedBorrow_origin hr rfl (by simp [ReservedDescriptor.Side])
 
 theorem EnvSubtype.weak_borrowUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hw : Ω.WeakWellFormed D Δ Γ)
@@ -154,22 +180,10 @@ theorem EnvSubtype.weak_borrowUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   obtain ⟨π₀', v₀', h₀', hid₀', hkind', hpos', htrace'⟩ := h.borrow_origin hr' hid'
   have he := hw.borrowUnique h₀ h₀' hid₀ hid₀'
   subst π₀'
-  have he := h₀.det h₀'
-  subst v₀'
-  have hsame := hkind.symm.trans hkind'
   have htargetPos : π.pos = π'.pos := hpos.symm.trans hpos'
   have htargetTrace : PathElems.borrowTrace π'.projs = PathElems.borrowTrace π.projs :=
     htrace'.symm.trans htrace
-  rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, tp, u, rfl⟩ | ⟨α, tp, tc, u, rfl⟩
-  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
-      ⟨β₀, β, tp', u', rfl⟩ | ⟨β, tp', tc', u', rfl⟩
-    · exact EnvRead.mutBorrow_paths_eq_of_trace hr hr' htargetPos htargetTrace
-    · simp at hsame
-  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
-      ⟨β₀, β, tp', u', rfl⟩ | ⟨β, tp', tc', u', rfl⟩
-    · simp at hsame
-    · exact EnvRead.cyclicMutBorrow_paths_eq_of_trace hr hr' htargetPos htargetTrace
+  exact EnvRead.ownedBorrow_paths_eq_of_trace hr hr' hid hid' htargetPos htargetTrace
 
 end BorrowCheck.LLBCA
 

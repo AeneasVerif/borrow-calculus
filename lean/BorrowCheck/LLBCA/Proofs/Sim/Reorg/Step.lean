@@ -29,6 +29,13 @@ theorem BC.Value.AllFrozen.mono
       simp only [BC.Value.AllFrozen] at h ⊢
       exact ⟨hopt α h.1,
         ihp h.2.1, ihc h.2.2⟩
+  | resBorrow α τ_p β τ_f ihp ihf =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨hopt α h.1, hopt β h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
+  | resLoan α τ_p τ_c β τ_f ihp ihc ihf =>
+      simp only [BC.Value.AllFrozen] at h ⊢
+      exact ⟨hopt α h.1, hopt β h.2.1, ihp h.2.2.1,
+        ihc h.2.2.2.1, ihf h.2.2.2.2⟩
   | shrBorrow α τ ih
   | mutLoan α τ ih
   | shrLoan α τ ih =>

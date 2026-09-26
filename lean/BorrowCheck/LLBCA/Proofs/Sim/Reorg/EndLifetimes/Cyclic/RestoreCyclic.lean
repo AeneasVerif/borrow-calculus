@@ -131,7 +131,7 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at {Δ : TyVarCtx}
        future views are frozen, and the transport may be run in the frozen
        context. -/
     have hborrowOut : ¬ π_b.pos < Ω.curFrame.bindings.length :=
-      fun hb => hcur ((hinv.cyclicPairsSameFrame hloan hborrow).mpr hb)
+      fun hb => hcur ((hinv.cyclicPairsSameFrame.1 hloan hborrow).mpr hb)
     have hborrowFrozen :
         Value.FrozenLifetimes Γ
           (Value.cyclicMutBorrow ℓ β τ_p τ_c v_c) :=
@@ -190,6 +190,66 @@ theorem Env.ReorgInvariant.restore_cyclicMutBorrow {Δ : TyVarCtx}
     hinv.restore_cyclicMutBorrow_at hborrow
   exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, _,
     v_f, hsequence, hto_f, hwf_f, hvalid_f, hclean_f, hlinks_f⟩
+
+/-- A cyclic reservation returns the owner's retained current through the
+    borrow's promise sequence, at the empty observer index. This does not
+    assert that inserting the result beneath an opaque variable preserves WF. -/
+theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
+    {β_b : Option Lifetime} {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
+    (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
+    (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p) :
+    ∃ out,
+      subtypedValSequence D Δ (Γ.killSet Alpha) ∅ Ω.loanSet current (p :: ts_b) out ∧
+      out.toBC = latestFuture p ts_b ∧ out.WellFormed D Δ (Γ.killSet Alpha) ∅ true ∧
+      out.AllValidLifetimes Γ ∧
+      (∀ Α : Finset Lifetime, (∀ α ∈ Α, BC.LftDead (Γ.killSet Alpha) (some α)) →
+        out.hardCount Α ≤ current.hardCount Α) ∧
+      SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current out ∧
+      (¬ π_b.pos < Ω.curFrame.bindings.length → Value.FrozenLifetimes Γ out) := by
+  have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
+  have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
+  have hwCurrent := hwLoan.2.2.2.1
+  have hseq : subtypeSequence D Δ (Γ.killSet Alpha) ∅ current.toBC (p :: ts_b) :=
+    ⟨hcurrent, hwBorrow.2.2.1⟩
+  have hroot := hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
+  have hlLoan := hinv.allValid.read hloan
+  have hlBorrow := hinv.allValid.read hborrow
+  by_cases hcur : π_b.pos < Ω.curFrame.bindings.length
+  case pos =>
+      obtain ⟨out, hs, ht, hw, hl, hn⟩ := transportSubtypeSequenceBackward
+        hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
+        Finset.Subset.rfl hroot.loanSet_subset hwCurrent rfl hlLoan.2.2.1
+        (by
+          intro t ht
+          rcases List.mem_cons.mp ht with rfl | ht
+          · exact hlBorrow.2.2.2.1
+          · exact hlBorrow.2.2.2.2 t ht) hseq
+      exact ⟨out, hs, by simpa [latestFuture] using ht, hw, hl, hn,
+        subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs,
+        fun hout => (hout hcur).elim⟩
+  case neg =>
+      have hloanOut : ¬ π_l.pos < Ω.curFrame.bindings.length :=
+        fun hl => hcur ((hinv.cyclicPairsSameFrame.2 hloan hborrow).mp hl)
+      have hfl := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hloan hloanOut
+      have hfb := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hborrow hcur
+      have hvalueFrozen : current.AllValidLifetimes Γ.frozenOnly := hfl.2.2.1
+      obtain ⟨out, hs, ht, hw, hf, hn⟩ := transportSubtypeSequenceBackward
+        hinv.wellFormed.declsWf
+        (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
+        Finset.Subset.rfl hroot.loanSet_subset hwCurrent rfl hvalueFrozen
+        (by
+          intro t ht
+          rcases List.mem_cons.mp ht with rfl | ht
+          · exact hfb.2.2.2.1
+          · exact hfb.2.2.2.2 t ht) hseq
+      exact ⟨out, hs, by simpa [latestFuture] using ht, hw,
+        Value.AllValidLifetimes.monoLive (Γ := Γ.frozenOnly)
+          (fun _ hα => Γ.frozenLive hα) hf,
+        hn, subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, fun _ => hf⟩
 
 end BorrowCheck.LLBCA
 

@@ -1,5 +1,7 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.RuntimePreparation
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorPullback
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.MixedPreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Support.SharedInitialSupport
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Support.SupportedCyclicAccess
@@ -11,8 +13,6 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.CyclicAccessPr
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.SharedBorrowPreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorObservation
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorSupport
-public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorPullback
-public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.RuntimePreparation
 
 @[expose] public section
 
@@ -46,7 +46,7 @@ private theorem _root_.BorrowCheck.BC.SharedSubtype.box_inv
     {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {Γ : BC.LftCtx} {σ τ : BC.Value}
     (h : BC.SharedSubtype D Δ Γ (.box σ) (.box τ)) :
     BC.SharedSubtype D Δ Γ σ τ := by
-  obtain ⟨inner, he, hs⟩ := h.box_source (by intros; simp) (by intros; simp)
+  obtain ⟨inner, he, hs⟩ := h.box_source (by intros; simp) (by intros; simp) (by intros; simp)
   cases he
   exact hs
 
@@ -76,6 +76,8 @@ private theorem PlaceEval.box_step
   | derefShrBorrow hv hl hQ hk hp | enterDeadMutBorrow hv hk hp
   | enterDeadShrBorrow hv hk hp | enterSharedLoan hv hk hp
   | enterVirtualMutLoan hv hk hp | enterFakeMutLoan hv hp | cyclicMutLoan hv hb hp
+  | enterActivatedResBorrow hv hp | cyclicResBorrow hv hl hQ hk hp
+  | enterReservedLoan hv hk hp | enterActivatedResLoan hv hp
   | enterVirtualBottom hv hp | fieldTuple hv hi hQ hp | fieldAdt hv hi hQ hp => cases hv
 
 private theorem _root_.BorrowCheck.BC.SharedSubtype.mutBorrow_live_inv
@@ -88,6 +90,7 @@ private theorem _root_.BorrowCheck.BC.SharedSubtype.mutBorrow_live_inv
       BC.SharedSubtype D Δ Γ σ τ := by
   obtain ⟨a, p, inner, he, hg, hc, hs⟩ :=
     h.mutBorrow_source hD hw hl (by intros; simp) (by intros; simp)
+      (by intros; simp) (by intros; simp)
   cases he
   exact ⟨hg, hc, hs⟩
 
@@ -116,7 +119,8 @@ private theorem _root_.BorrowCheck.BC.SharedSubtype.shrBorrow_live_inv
     (hl : BC.LftLive Γ β)
     (h : BC.SharedSubtype D Δ Γ (.shrBorrow α σ) (.shrBorrow (some β) τ)) :
     BC.LftGe Γ α (some β) ∧ BC.SharedSubtype D Δ Γ σ τ := by
-  obtain ⟨a, inner, he, hg, hs⟩ := h.shrBorrow_source hl (by intros; simp) (by intros; simp)
+  obtain ⟨a, inner, he, hg, hs⟩ := h.shrBorrow_source hl
+    (by intros; simp) (by intros; simp) (by intros; simp)
   cases he
   exact ⟨hg, hs⟩
 
@@ -144,7 +148,7 @@ private theorem _root_.BorrowCheck.BC.SharedSubtype.tuple_fields
     (h : BC.SharedSubtype D Δ Γ (.tuple vs) (.tuple ws)) :
     ∃ hlen : vs.length = ws.length,
       ∀ i (hi : i < vs.length), BC.SharedSubtype D Δ Γ vs[i] ws[i] := by
-  obtain ⟨fields, he, hn, hs⟩ := h.tuple_source (by intros; simp) (by intros; simp)
+  obtain ⟨fields, he, hn, hs⟩ := h.tuple_source (by intros; simp) (by intros; simp) (by intros; simp)
   cases he
   exact ⟨hn, hs⟩
 
@@ -222,6 +226,44 @@ theorem EnvRead.prepare_initial_access
   exact ⟨Ω₁, expanded, leaf, Pi₀, hprep, hr₁, hb, he, ha₀, hs, hl, hf, hwriteRel,
     hctor (hwf.allLive_of_envRead hr).2.1, hi, hprep.toBC_eq⟩
 
+private def reservedInitialRank : BC.Value → Nat
+  | .resLoan .. | .resBorrow .. => 1
+  | _ => 0
+
+private theorem natPairLex_of_le {a b c d : Nat} (h : a ≤ b) (h' : c < d) :
+    Prod.Lex (· < ·) (· < ·) (a, c) (b, d) := by
+  rcases lt_or_eq_of_le h with hs | he
+  · exact .left _ _ hs
+  · subst a
+    exact .right _ h'
+
+private theorem Call.SupportedMatchPreparation.initial_pullback
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ : Env}
+    {pre : Path} {v w : Value} {initial base refined target : BC.Value}
+    (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω₁)
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hr : EnvRead Ω pre v) (hold : SharedSubtypeVT D Δ Γ v initial)
+    (hw : initial.WellFormed D Δ.toBC) (hl : initial.AllValidLifetimes Γ)
+    (hlb : base.AllValidLifetimes Γ)
+    (hb : BC.SharedSubtype D Δ.toBC Γ initial base)
+    (hctor : BC.ConstructorRefines D base refined)
+    (hr₁ : EnvRead Ω₁ pre w) (hnew : SharedSubtypeVT D Δ Γ w refined)
+    (ht : BC.SharedSubtype D Δ.toBC Γ refined target) :
+    ∃ η, SharedSubtypeVT D Δ Γ w η ∧
+      BC.SharedSubtype D Δ.toBC Γ η initial ∧ BC.SharedSubtype D Δ.toBC Γ η target ∧
+      (∀ Γ', initial.AllValidLifetimes Γ' → η.AllValidLifetimes Γ') ∧
+      (∀ Γ', BCValueAllFrozenDeep Γ' initial → BCValueAllFrozenDeep Γ' η) ∧
+      BC.ConstructorRefines D initial η := by
+  obtain ⟨w', hr', hold'⟩ := hprep.preparation.shared_observation hinv hr hold
+  cases hr'.det hr₁
+  have hi := hprep.refinement.preserves hinv
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω₁ := by
+    simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
+  obtain ⟨η, hc, hv, hs⟩ :=
+    hold'.constructor_pullback hwf hr₁ hw hl hlb hb hctor hnew
+  obtain ⟨hvld, hfr⟩ := hc.initial_support hwf.declsWf hw
+  exact ⟨η, hv, hc.sharedSubtype hwf.declsWf hw, .transRule hs ht, hvld, hfr, hc⟩
+
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 600000 in
 /-- Pull the ORIGINAL selected constructor write through a supported initial
@@ -261,6 +303,20 @@ private theorem shared_access_preparation_fuel_supported
   · exact ⟨Ω, v, τ₀, .refl Ω, hr, hview, .refl rfl, hready,
       fun Γ' h => h, fun Γ' h => h, .refl D τ₀⟩
   · cases hacc with
+    | enterReservedLoan hv hlive hk hQ hPi hacc =>
+        /- TODO(pending-reserved-current-constructor-preparation): the
+           standard-only pending_reserved_match_preparation_blocker constructs
+           a full-invariant disjoint RL/RB pair at live a. The initial view is
+           RL a Node<none> Node<none> a Node<none>, and the actual current is
+           the empty constructor 1 of a two-constructor declaration. The BC
+           reserved-loan entry selects that current constructor, but
+           ConstructorRefines fixes the whole initial RL. Any requested bound
+           from that unchanged initial to the selected RL would imply
+           Node<none> <=s constructor1, which is independently impossible.
+           A current-aware initial-preparation certificate, discharged by
+           actual reserved operations, must replace this fixed-initial
+           constructor-only interface. -/
+        sorry
     | base hQ hσ hPi =>
         subst Q
         subst σ
@@ -280,9 +336,25 @@ private theorem shared_access_preparation_fuel_supported
               fun Γ' hf => hf.constructor hD hT hc hw,
               BC.ConstructorRefines.fold hT hc⟩
         | lit l | var name | tuple fields | box inner
-        | mutBorrow α promise current | shrBorrow α inner | bot inner =>
+        | mutBorrow α promise current | shrBorrow α inner | bot inner | resBorrow =>
             have hh := sharedAdtHead_back hsub rfl
             cases hh
+        | resLoan α promise current β future =>
+            have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+              simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+            have hfold := SharedSubtypeVT.trans hwf.declsWf
+              (Env.wellFormed_read_at hwf.bindingsWf hr) hview hsub
+            obtain ⟨Ω₁, w, hprep, hr₁, hcons, hi, hbc⟩ :=
+              Call.prepare_shared_constructor_supported hinv hp hr hT hfold
+            obtain ⟨w', hr', hold⟩ := hprep.preparation.shared_observation hinv hr hview
+            cases hr'.det hr₁
+            have hwf₁ : Env.WellFormedAndLive D Δ Γ Ω₁ := by
+              simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
+            obtain ⟨η, hctor, hv, ht⟩ := hold.constructor_pullback
+              hwf₁ hr₁ hw hl₀ hl hsub (.fold hT hc) hcons
+            obtain ⟨hvalid, hfrozen⟩ := hctor.initial_support hwf.declsWf hw
+            exact ⟨Ω₁, w, η, hprep, hr₁, hv, hctor.sharedSubtype hwf.declsWf hw,
+              ht, hvalid, hfrozen, hctor⟩
         | cons U n υs fields =>
             have he := hsub.toShape
             simp only [BC.Value.shape, BC.Shape.adt.injEq] at he
@@ -376,26 +448,28 @@ private theorem shared_access_preparation_fuel_supported
                 simp only [BCValueAllFrozenDeep] at h ⊢
                 exact hf Γ' h
             | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs | virtualMutLoanSkip hv hs
-            | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs =>
+            | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs
+            | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
                 obtain ⟨e, child, hdesc⟩ :
-                    ∃ e child, v.preparationChild = some (e, child) := by
+                    ∃ e child, v.sharedPreparationChild = some (e, child) := by
                   subst v
                   exact ⟨_, _, rfl⟩
-                have hrchild := hr.append (Value.preparationChild_read hdesc)
-                have hpchild := hp.preparationChild hdesc (by simp)
-                have hsize := Value.preparationChild_size hdesc
+                have hrchild := hr.append (Value.sharedPreparationChild_read hdesc)
+                have hpchild := hp.sharedPreparationChild hdesc (by simp)
+                have hsize := Value.sharedPreparationChild_size hdesc
                 have hvchild : SharedSubtypeVT D Δ Γ child (.box inner) := by
                   subst v
-                  simp only [Value.preparationChild, Option.some.injEq, Prod.mk.injEq] at hdesc
+                  simp only [Value.sharedPreparationChild, Value.preparationChild,
+                    Option.some.injEq, Prod.mk.injEq] at hdesc
                   obtain ⟨rfl, rfl⟩ := hdesc
                   exact hs
                 obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
-                  shared_access_preparation_fuel_supported (hFuel.child hdesc)
+                  shared_access_preparation_fuel_supported (hFuel.sharedChild hdesc)
                     hinv hrchild hvchild hw hl₀ hl hsub
                     (.derefBox rfl rfl rfl hacc) hT hc hpchild
                     (.derefBox rfl rfl rfl hwrite₁)
                 obtain ⟨root, hrroot, hvroot⟩ :=
-                  hprep.preparation.rebuild_transparent hr hdesc hr₁ hv₁
+                  hprep.preparation.rebuild_sharedTransparent hr hdesc hr₁ hv₁
                 exact ⟨Ω₁, root, η, hprep, hrroot, hvroot, hb, ht, hv, hf, hctor⟩
             | cyclicMutLoan hv hm hs =>
                 subst v
@@ -429,8 +503,25 @@ private theorem shared_access_preparation_fuel_supported
             | lit hv ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
             | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
             | deadShrBorrow | fakeMutLoan | shrLoan | botBot | adt | cons | bot
+            | cyclicResBorrow | activatedResBorrow | activatedResLoan
+            | resLoanDeadRight | resBorrowDeadRight
             | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
                 simp_all only [reduceCtorEq]
+            | resBorrow hv hle hge hm hc hs =>
+                subst v
+                exact (UsableSharedLifetime.not_dead
+                  ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
+                  (hs.constructor_resBorrow_dead hl₀ trivial)).elim
+            | resLoan hv hge hle hc hs hm hb =>
+                subst v
+                exact (UsableSharedLifetime.not_dead
+                  ⟨_, (hwf.allLive_of_envRead hr).2.2.1, hle⟩
+                  (hb.constructor_resLoan_dead rfl hl₀ trivial)).elim
+            | cyclicResLoan hv hle hm hs =>
+                subst v
+                exact (UsableSharedLifetime.not_dead
+                  ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
+                  (hs.constructor_mutLoan_dead rfl hl₀ trivial)).elim
         | mutLoan α inner =>
             obtain ⟨hd, hs⟩ := hsub.mutLoan_box_inv
             have hvinner := SharedSubtypeVT.trans hwf.declsWf
@@ -448,6 +539,27 @@ private theorem shared_access_preparation_fuel_supported
             intro Γ' h
             simp only [BCValueAllFrozenDeep] at h ⊢
             exact ⟨h.1, hf Γ' h.2⟩
+        | resBorrow =>
+            obtain ⟨inner, he, hn, hs⟩ := hsub.box_source_view hw
+            cases he
+        | resLoan α promise current β future =>
+            obtain ⟨inner, he, hn, hs⟩ := hsub.box_source_view hw
+            have hsmall := BC.Value.accessHead_size_lt_resLoan
+              (α := α) (p := promise) (c := current) (β := β) (f := future)
+            rw [he] at hsmall
+            simp at hsmall
+            have hlb := BC.Value.accessHead_allLive hl₀
+            rw [he] at hlb
+            have hwb := (hn.wellFormed_iff hwf.declsWf).mp hw
+            have hvb := SharedSubtypeVT.trans hwf.declsWf
+              (Env.wellFormed_read_at hwf.bindingsWf hr) hview hn
+            obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
+              shared_access_preparation_fuel_supported hFuel hinv hr hvb hwb hlb hl
+                (.box rfl rfl hs) (.derefBox rfl rfl rfl hacc) hT hc hp
+                (.derefBox rfl rfl rfl hwrite₁)
+            obtain ⟨ζ, hrest⟩ := hprep.initial_pullback hinv hr hview hw hl₀ hlb hn
+              hctor hr₁ hv₁ ht
+            exact ⟨Ω₁, w, ζ, hprep, hr₁, hrest⟩
         | shrLoan α inner =>
             have hs := hsub.shrLoan_box_inv
             have hvinner := SharedSubtypeVT.trans hwf.declsWf
@@ -468,7 +580,7 @@ private theorem shared_access_preparation_fuel_supported
             exact ⟨h.1, hf Γ' h.2⟩
         | lit l | var x | tuple fields | mutBorrow α promise inner | shrBorrow α inner
         | adt U βs τs | cons U n τs fields | bot inner =>
-            obtain ⟨_, he, _⟩ := hsub.box_source (by intros; simp) (by intros; simp)
+            obtain ⟨_, he, _⟩ := hsub.box_source (by intros; simp) (by intros; simp) (by intros; simp)
             cases he
     | derefMutBorrow hv hQ hPi hk hacc =>
         subst σ
@@ -514,27 +626,29 @@ private theorem shared_access_preparation_fuel_supported
                     exact ⟨h.1, h.2.1, hf Γ' h.2.2⟩
                 | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs
                 | virtualMutLoanSkip hv hs | fakeMutLoanSkip hv hs
-                | botEnter hv hs | shrLoanLeft hv hs =>
+                | botEnter hv hs | shrLoanLeft hv hs
+                | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
                     obtain ⟨e, child, hdesc⟩ :
-                        ∃ e child, v.preparationChild = some (e, child) := by
+                        ∃ e child, v.sharedPreparationChild = some (e, child) := by
                       subst v
                       exact ⟨_, _, rfl⟩
-                    have hrchild := hr.append (Value.preparationChild_read hdesc)
-                    have hpchild := hp.preparationChild hdesc (by simp)
-                    have hsize := Value.preparationChild_size hdesc
+                    have hrchild := hr.append (Value.sharedPreparationChild_read hdesc)
+                    have hpchild := hp.sharedPreparationChild hdesc (by simp)
+                    have hsize := Value.sharedPreparationChild_size hdesc
                     have hvchild :
                         SharedSubtypeVT D Δ Γ child (.mutBorrow (some a) promise inner) := by
                       subst v
-                      simp only [Value.preparationChild, Option.some.injEq, Prod.mk.injEq] at hdesc
+                      simp only [Value.sharedPreparationChild, Value.preparationChild,
+                        Option.some.injEq, Prod.mk.injEq] at hdesc
                       obtain ⟨rfl, rfl⟩ := hdesc
                       exact hs
                     obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
-                      shared_access_preparation_fuel_supported (hFuel.child hdesc)
+                      shared_access_preparation_fuel_supported (hFuel.sharedChild hdesc)
                         hinv hrchild hvchild hw hl₀ hl
                         hsub (.derefMutBorrow rfl rfl rfl hk hacc) hT hc hpchild
                         (.derefMutBorrow rfl rfl rfl hwrite₁)
                     obtain ⟨root, hrroot, hvroot⟩ :=
-                      hprep.preparation.rebuild_transparent hr hdesc hr₁ hv₁
+                      hprep.preparation.rebuild_sharedTransparent hr hdesc hr₁ hv₁
                     exact ⟨Ω₁, root, η, hprep, hrroot, hvroot, hb, ht, hv, hf, hctor⟩
                 | cyclicMutLoan hv hm hs =>
                     subst v
@@ -562,6 +676,20 @@ private theorem shared_access_preparation_fuel_supported
                 | cyclicMutBorrow hv ht hge hc hs =>
                     subst v
                     exact hp.not_cyclicMutBorrow_adt.elim
+                | cyclicResBorrow hv ht hge hm hc hs =>
+                    /- TODO(cyclic-reserved-constructor-preparation): the
+                       standard-only cyclic_reserved_match_preparation_blocker
+                       builds a full-invariant closed cycle with owner current
+                       PreparationNode<none>.constructor0 containing its CRB.
+                       The CRB stores the folded two-constructor promise
+                       PreparationNode<none>, while its live real lifetime
+                       exposes a mutable-borrow view and the actual current's
+                       constructor 0. Initial and cyclic snapshot preparation
+                       both leave the CRB metadata fixed, so no output shared
+                       view can refine that promise to constructor 0. A physical
+                       reserved preparation with actual preservation evidence,
+                       rather than this MatchPreparation interface, is needed. -/
+                    sorry
                 | deadMutBorrow hv ht hge hc hs =>
                     rename_i child
                     subst v
@@ -585,7 +713,23 @@ private theorem shared_access_preparation_fuel_supported
                 | lit hv ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
                 | var | tuple | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan
                 | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
+                | activatedResBorrow | activatedResLoan | resLoanDeadRight | resBorrowDeadRight
                 | shrBorrowDeadRight => simp_all only [reduceCtorEq]
+                | resBorrow hv hle hge hm hc hs =>
+                    subst v
+                    exact (UsableSharedLifetime.not_dead
+                      ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
+                      (hs.constructor_resBorrow_dead hl₀ trivial)).elim
+                | resLoan hv hge hle hc hs hm hb =>
+                    subst v
+                    exact (UsableSharedLifetime.not_dead
+                      ⟨_, (hwf.allLive_of_envRead hr).2.2.1, hle⟩
+                      (hb.constructor_resLoan_dead rfl hl₀ trivial)).elim
+                | cyclicResLoan hv hle hm hs =>
+                    subst v
+                    exact (UsableSharedLifetime.not_dead
+                      ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
+                      (hs.constructor_mutLoan_dead rfl hl₀ trivial)).elim
         | mutLoan α inner =>
             obtain ⟨hd, hs⟩ := hsub.mutLoan_mutBorrow_live_inv hl.1
             have hvinner := SharedSubtypeVT.trans hwf.declsWf
@@ -604,6 +748,45 @@ private theorem shared_access_preparation_fuel_supported
             intro Γ' h
             simp only [BCValueAllFrozenDeep] at h ⊢
             exact ⟨h.1, hf Γ' h.2⟩
+        | resLoan α promise current β future =>
+            obtain ⟨a, p, inner, he, hn, hge, hc', hs⟩ :=
+              hsub.mutBorrow_source_view hwf.declsWf hw hl.1
+            have hsmall := BC.Value.accessHead_size_lt_resLoan
+              (α := α) (p := promise) (c := current) (β := β) (f := future)
+            rw [he] at hsmall
+            simp at hsmall
+            have hlb := BC.Value.accessHead_allLive hl₀
+            rw [he] at hlb
+            have hwb := (hn.wellFormed_iff hwf.declsWf).mp hw
+            have hvb := SharedSubtypeVT.trans hwf.declsWf
+              (Env.wellFormed_read_at hwf.bindingsWf hr) hview hn
+            obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
+              shared_access_preparation_fuel_supported hFuel hinv hr hvb hwb hlb hl
+                (.mutBorrow rfl rfl hge hc' hs)
+                (.derefMutBorrow rfl rfl rfl hk hacc) hT hc hp
+                (.derefMutBorrow rfl rfl rfl hwrite₁)
+            obtain ⟨ζ, hrest⟩ := hprep.initial_pullback hinv hr hview hw hl₀ hlb hn
+              hctor hr₁ hv₁ ht
+            exact ⟨Ω₁, w, ζ, hprep, hr₁, hrest⟩
+        | resBorrow α promise β future =>
+            obtain ⟨a, p, inner, he, hn, hge, hc', hs⟩ :=
+              hsub.mutBorrow_source_view hwf.declsWf hw hl.1
+            have hsmall := BC.Value.accessHead_size_le (.resBorrow α promise β future)
+            rw [he] at hsmall
+            simp at hsmall
+            have hlb := BC.Value.accessHead_allLive hl₀
+            rw [he] at hlb
+            have hwb := (hn.wellFormed_iff hwf.declsWf).mp hw
+            have hvb := SharedSubtypeVT.trans hwf.declsWf
+              (Env.wellFormed_read_at hwf.bindingsWf hr) hview hn
+            obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
+              shared_access_preparation_fuel_supported hFuel hinv hr hvb hwb hlb hl
+                (.mutBorrow rfl rfl hge hc' hs)
+                (.derefMutBorrow rfl rfl rfl hk hacc) hT hc hp
+                (.derefMutBorrow rfl rfl rfl hwrite₁)
+            obtain ⟨ζ, hrest⟩ := hprep.initial_pullback hinv hr hview hw hl₀ hlb hn
+              hctor hr₁ hv₁ ht
+            exact ⟨Ω₁, w, ζ, hprep, hr₁, hrest⟩
         | shrLoan α inner =>
             have hs := hsub.shrLoan_mutBorrow_live_inv
             have hvinner := SharedSubtypeVT.trans hwf.declsWf
@@ -626,6 +809,7 @@ private theorem shared_access_preparation_fuel_supported
         | lit l | var x | tuple fields | box inner | shrBorrow α inner
         | adt U βs τs | cons U n τs fields | bot inner =>
             obtain ⟨_, _, _, he, _⟩ := hsub.mutBorrow_source hwf.declsWf hw hl.1
+              (by intros; simp) (by intros; simp)
               (by intros; simp) (by intros; simp)
             cases he
     | derefSharedBorrow hv hQ hPi hk hacc =>
@@ -747,26 +931,28 @@ private theorem shared_access_preparation_fuel_supported
                     exact ⟨h.1, hf Γ' h.2⟩
                 | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs
                 | virtualMutLoanSkip hv hs | fakeMutLoanSkip hv hs
-                | botEnter hv hs | shrLoanLeft hv hs =>
+                | botEnter hv hs | shrLoanLeft hv hs
+                | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
                     obtain ⟨e, child, hdesc⟩ :
-                        ∃ e child, v.preparationChild = some (e, child) := by
+                        ∃ e child, v.sharedPreparationChild = some (e, child) := by
                       subst v
                       exact ⟨_, _, rfl⟩
-                    have hrchild := hr.append (Value.preparationChild_read hdesc)
-                    have hpchild := hp.preparationChild hdesc (by simp)
-                    have hsize := Value.preparationChild_size hdesc
+                    have hrchild := hr.append (Value.sharedPreparationChild_read hdesc)
+                    have hpchild := hp.sharedPreparationChild hdesc (by simp)
+                    have hsize := Value.sharedPreparationChild_size hdesc
                     have hvchild : SharedSubtypeVT D Δ Γ child (.shrBorrow (some a) inner) := by
                       subst v
-                      simp only [Value.preparationChild, Option.some.injEq, Prod.mk.injEq] at hdesc
+                      simp only [Value.sharedPreparationChild, Value.preparationChild,
+                        Option.some.injEq, Prod.mk.injEq] at hdesc
                       obtain ⟨rfl, rfl⟩ := hdesc
                       exact hs
                     obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
-                      shared_access_preparation_fuel_supported (hFuel.child hdesc)
+                      shared_access_preparation_fuel_supported (hFuel.sharedChild hdesc)
                         hinv hrchild hvchild hw hl₀ hl hsub
                         (.derefSharedBorrow rfl rfl rfl hk hacc) hT hc hpchild
                         (.derefShrBorrow rfl rfl rfl hwrite₁)
                     obtain ⟨root, hrroot, hvroot⟩ :=
-                      hprep.preparation.rebuild_transparent hr hdesc hr₁ hv₁
+                      hprep.preparation.rebuild_sharedTransparent hr hdesc hr₁ hv₁
                     exact ⟨Ω₁, root, η, hprep, hrroot, hvroot, hb, ht, hv, hf, hctor⟩
                 | cyclicMutLoan he hm hs =>
                     subst v
@@ -813,7 +999,24 @@ private theorem shared_access_preparation_fuel_supported
                 | lit hv ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
                 | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | fakeMutLoan
                 | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
+                | cyclicResBorrow | activatedResBorrow | activatedResLoan
+                | resLoanDeadRight | resBorrowDeadRight
                 | mutBorrowDeadRight => simp_all only [reduceCtorEq]
+                | resBorrow hv hle hge hm hc hs =>
+                    subst v
+                    exact (UsableSharedLifetime.not_dead
+                      ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
+                      (hs.constructor_resBorrow_dead hl₀ trivial)).elim
+                | resLoan hv hge hle hc hs hm hb =>
+                    subst v
+                    exact (UsableSharedLifetime.not_dead
+                      ⟨_, (hwf.allLive_of_envRead hr).2.2.1, hle⟩
+                      (hb.constructor_resLoan_dead rfl hl₀ trivial)).elim
+                | cyclicResLoan hv hle hm hs =>
+                    subst v
+                    exact (UsableSharedLifetime.not_dead
+                      ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
+                      (hs.constructor_mutLoan_dead rfl hl₀ trivial)).elim
         | mutLoan α inner =>
             obtain ⟨hd, hs⟩ := hsub.mutLoan_shrBorrow_live_inv hl.1
             have hvinner := SharedSubtypeVT.trans hwf.declsWf
@@ -832,6 +1035,28 @@ private theorem shared_access_preparation_fuel_supported
             intro Γ' h
             simp only [BCValueAllFrozenDeep] at h ⊢
             exact ⟨h.1, hf Γ' h.2⟩
+        | resBorrow =>
+            obtain ⟨a, inner, he, hn, hs⟩ := hsub.shrBorrow_source_view hw hl.1
+            cases he
+        | resLoan α promise current β future =>
+            obtain ⟨a, inner, he, hn, hge, hs⟩ := hsub.shrBorrow_source_view hw hl.1
+            have hsmall := BC.Value.accessHead_size_lt_resLoan
+              (α := α) (p := promise) (c := current) (β := β) (f := future)
+            rw [he] at hsmall
+            simp at hsmall
+            have hlb := BC.Value.accessHead_allLive hl₀
+            rw [he] at hlb
+            have hwb := (hn.wellFormed_iff hwf.declsWf).mp hw
+            have hvb := SharedSubtypeVT.trans hwf.declsWf
+              (Env.wellFormed_read_at hwf.bindingsWf hr) hview hn
+            obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
+              shared_access_preparation_fuel_supported hFuel hinv hr hvb hwb hlb hl
+                (.shrBorrow rfl rfl hge hs)
+                (.derefSharedBorrow rfl rfl rfl hk hacc) hT hc hp
+                (.derefShrBorrow rfl rfl rfl hwrite₁)
+            obtain ⟨ζ, hrest⟩ := hprep.initial_pullback hinv hr hview hw hl₀ hlb hn
+              hctor hr₁ hv₁ ht
+            exact ⟨Ω₁, w, ζ, hprep, hr₁, hrest⟩
         | shrLoan α inner =>
             have hs := hsub.shrLoan_shrBorrow_live_inv
             have hvinner := SharedSubtypeVT.trans hwf.declsWf
@@ -854,7 +1079,7 @@ private theorem shared_access_preparation_fuel_supported
         | lit l | var x | tuple fields | box inner | mutBorrow α promise inner
         | adt U βs τs | cons U n τs fields | bot inner =>
             obtain ⟨_, _, he, _⟩ := hsub.shrBorrow_source hl.1
-              (by intros; simp) (by intros; simp)
+              (by intros; simp) (by intros; simp) (by intros; simp)
             cases he
     | enterMutableLoan hv hd hQ hPi hacc =>
         subst σ
@@ -932,26 +1157,28 @@ private theorem shared_access_preparation_fuel_supported
                   htarget, hlift, hfreeze, hctor'⟩
             | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs
             | virtualMutLoanSkip hv hs | fakeMutLoanSkip hv hs
-            | botEnter hv hs | shrLoanLeft hv hs =>
+            | botEnter hv hs | shrLoanLeft hv hs
+            | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
                 obtain ⟨e, child, hdesc⟩ :
-                    ∃ e child, v.preparationChild = some (e, child) := by
+                    ∃ e child, v.sharedPreparationChild = some (e, child) := by
                   subst v
                   exact ⟨_, _, rfl⟩
-                have hrchild := hr.append (Value.preparationChild_read hdesc)
-                have hpchild := hp.preparationChild hdesc (by simp)
-                have hsize := Value.preparationChild_size hdesc
+                have hrchild := hr.append (Value.sharedPreparationChild_read hdesc)
+                have hpchild := hp.sharedPreparationChild hdesc (by simp)
+                have hsize := Value.sharedPreparationChild_size hdesc
                 have hvchild : SharedSubtypeVT D Δ Γ child (.tuple initialFields) := by
                   subst v
-                  simp only [Value.preparationChild, Option.some.injEq, Prod.mk.injEq] at hdesc
+                  simp only [Value.sharedPreparationChild, Value.preparationChild,
+                    Option.some.injEq, Prod.mk.injEq] at hdesc
                   obtain ⟨rfl, rfl⟩ := hdesc
                   exact hs
                 obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
-                  shared_access_preparation_fuel_supported (hFuel.child hdesc)
+                  shared_access_preparation_fuel_supported (hFuel.sharedChild hdesc)
                     hinv hrchild hvchild hw hl₀ hl
                     hsub (.fieldTuple rfl hget rfl rfl hacc) hT hc hpchild
                     (.fieldTuple rfl hget rfl rfl hwrite₁)
                 obtain ⟨root, hrroot, hvroot⟩ :=
-                  hprep.preparation.rebuild_transparent hr hdesc hr₁ hv₁
+                  hprep.preparation.rebuild_sharedTransparent hr hdesc hr₁ hv₁
                 exact ⟨Ω₁, root, η, hprep, hrroot, hvroot, hb, ht, hv, hf, hctor⟩
             | cyclicMutLoan hv hm hs =>
                 subst v
@@ -985,8 +1212,25 @@ private theorem shared_access_preparation_fuel_supported
             | lit hv ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
             | var | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
             | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | cons | bot
+            | cyclicResBorrow | activatedResBorrow | activatedResLoan
+            | resLoanDeadRight | resBorrowDeadRight
             | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
                 simp_all only [reduceCtorEq]
+            | resBorrow hv hle hge hm hc hs =>
+                subst v
+                exact (UsableSharedLifetime.not_dead
+                  ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
+                  (hs.constructor_resBorrow_dead hl₀ trivial)).elim
+            | resLoan hv hge hle hc hs hm hb =>
+                subst v
+                exact (UsableSharedLifetime.not_dead
+                  ⟨_, (hwf.allLive_of_envRead hr).2.2.1, hle⟩
+                  (hb.constructor_resLoan_dead rfl hl₀ trivial)).elim
+            | cyclicResLoan hv hle hm hs =>
+                subst v
+                exact (UsableSharedLifetime.not_dead
+                  ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
+                  (hs.constructor_mutLoan_dead rfl hl₀ trivial)).elim
         | mutLoan α inner =>
             obtain ⟨hd, hs⟩ := hsub.mutLoan_tuple_inv
             have hvinner := SharedSubtypeVT.trans hwf.declsWf
@@ -1005,6 +1249,30 @@ private theorem shared_access_preparation_fuel_supported
             intro Γ' h
             simp only [BCValueAllFrozenDeep] at h ⊢
             exact ⟨h.1, hf Γ' h.2⟩
+        | resBorrow =>
+            obtain ⟨fields, he, hn, hs⟩ := hsub.tuple_source_view hw
+            cases he
+        | resLoan α promise current β future =>
+            obtain ⟨fields, he, hn, hs⟩ := hsub.tuple_source_view hw
+            have hsmall := BC.Value.accessHead_size_lt_resLoan
+              (α := α) (p := promise) (c := current) (β := β) (f := future)
+            rw [he] at hsmall
+            simp at hsmall
+            have hlb := BC.Value.accessHead_allLive hl₀
+            rw [he] at hlb
+            have hwb := (hn.wellFormed_iff hwf.declsWf).mp hw
+            have hvb := SharedSubtypeVT.trans hwf.declsWf
+              (Env.wellFormed_read_at hwf.bindingsWf hr) hview hn
+            have hsub' : BC.SharedSubtype D Δ.toBC Γ (.tuple fields) (.tuple currentFields) :=
+              .tuple rfl rfl hs.length_eq
+                (fun j hj => hs.get hj (by simpa only [hs.length_eq] using hj))
+            obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
+              shared_access_preparation_fuel_supported hFuel hinv hr hvb hwb hlb hl
+                hsub' (.fieldTuple rfl hget rfl rfl hacc) hT hc hp
+                (.fieldTuple rfl hget rfl rfl hwrite₁)
+            obtain ⟨ζ, hrest⟩ := hprep.initial_pullback hinv hr hview hw hl₀ hlb hn
+              hctor hr₁ hv₁ ht
+            exact ⟨Ω₁, w, ζ, hprep, hr₁, hrest⟩
         | shrLoan α inner =>
             have hs := hsub.shrLoan_tuple_inv
             have hvinner := SharedSubtypeVT.trans hwf.declsWf
@@ -1026,7 +1294,7 @@ private theorem shared_access_preparation_fuel_supported
             exact ⟨h.1, hf Γ' h.2⟩
         | lit l | var x | box inner | mutBorrow α promise inner | shrBorrow α inner
         | adt U βs τs | cons U n τs fields | bot inner =>
-            obtain ⟨_, he, _⟩ := hsub.tuple_source (by intros; simp) (by intros; simp)
+            obtain ⟨_, he, _⟩ := hsub.tuple_source (by intros; simp) (by intros; simp) (by intros; simp)
             cases he
     | @fieldCons _ _ currentChild rootT rootN currentτs currentFields i
         _ tail _ path _ hv hget hQ hPi hacc =>
@@ -1106,29 +1374,31 @@ private theorem shared_access_preparation_fuel_supported
                 fun Γ' h => hfreeze Γ' (hfrozen Γ' h), hctor'⟩
           | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs
           | virtualMutLoanSkip hv hs | fakeMutLoanSkip hv hs
-          | botEnter hv hs | shrLoanLeft hv hs =>
+          | botEnter hv hs | shrLoanLeft hv hs
+            | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
               obtain ⟨e, child, hdesc⟩ :
-                  ∃ e child, v.preparationChild = some (e, child) := by
+                  ∃ e child, v.sharedPreparationChild = some (e, child) := by
                 subst v
                 exact ⟨_, _, rfl⟩
-              have hrchild := hr.append (Value.preparationChild_read hdesc)
-              have hpchild := hp.preparationChild hdesc (by simp)
-              have hsize := Value.preparationChild_size hdesc
+              have hrchild := hr.append (Value.sharedPreparationChild_read hdesc)
+              have hpchild := hp.sharedPreparationChild hdesc (by simp)
+              have hsize := Value.sharedPreparationChild_size hdesc
               have hvchild : SharedSubtypeVT D Δ Γ child
                   (.cons rootT rootN υs initialFields) := by
                 subst v
-                simp only [Value.preparationChild, Option.some.injEq, Prod.mk.injEq] at hdesc
+                simp only [Value.sharedPreparationChild, Value.preparationChild,
+                  Option.some.injEq, Prod.mk.injEq] at hdesc
                 obtain ⟨rfl, rfl⟩ := hdesc
                 exact hs
               have hvold := SharedSubtypeVT.trans hwf.declsWf
                 (Env.wellFormed_read_at hwf.bindingsWf hrchild) hvchild hbelow
               obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
-                shared_access_preparation_fuel_supported (hFuel.child hdesc)
+                shared_access_preparation_fuel_supported (hFuel.sharedChild hdesc)
                   hinv hrchild hvold hw hl₀ hl
                   hsub (.fieldCons rfl hget rfl rfl hacc) hT hc hpchild
                   (.fieldCons rfl hget rfl rfl hwrite₁)
               obtain ⟨root, hrroot, hvroot⟩ :=
-                hprep.preparation.rebuild_transparent hr hdesc hr₁ hv₁
+                hprep.preparation.rebuild_sharedTransparent hr hdesc hr₁ hv₁
               exact ⟨Ω₁, root, η, hprep, hrroot, hvroot, hb, ht, hv, hf, hctor⟩
           | cyclicMutLoan hv hm hs =>
               subst v
@@ -1164,8 +1434,25 @@ private theorem shared_access_preparation_fuel_supported
           | lit hv ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
           | var | tuple | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
           | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot
+          | cyclicResBorrow | activatedResBorrow | activatedResLoan
+          | resLoanDeadRight | resBorrowDeadRight
           | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
               simp_all only [reduceCtorEq]
+          | resBorrow hv hle hge hm hc hs =>
+              subst v
+              exact (UsableSharedLifetime.not_dead
+                ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
+                (hs.constructor_resBorrow_dead (hvalid Γ hl₀) trivial)).elim
+          | resLoan hv hge hle hc hs hm hb =>
+              subst v
+              exact (UsableSharedLifetime.not_dead
+                ⟨_, (hwf.allLive_of_envRead hr).2.2.1, hle⟩
+                (hb.constructor_resLoan_dead rfl (hvalid Γ hl₀) trivial)).elim
+          | cyclicResLoan hv hle hm hs =>
+              subst v
+              exact (UsableSharedLifetime.not_dead
+                ⟨_, (hwf.allLive_of_envRead hr).1, hle⟩
+                (hs.constructor_mutLoan_dead rfl (hvalid Γ hl₀) trivial)).elim
         cases τ₀ with
         | cons U n υs fields =>
             obtain ⟨rfl, rfl, hargs, hfields⟩ := hsub.cons_components hwf.declsWf hw
@@ -1234,20 +1521,44 @@ private theorem shared_access_preparation_fuel_supported
             intro Γ' h
             simp only [BCValueAllFrozenDeep] at h ⊢
             exact ⟨h.1, hf Γ' h.2⟩
-        | lit | var | mutBorrow | shrBorrow | box | tuple | bot =>
+        | resLoan α promise current β future =>
+            have hwparts := BC.Value.WellFormed.resLoan_iff.mp hw
+            have hd := hsub.constructor_resLoan_dead rfl hl trivial
+            have hn : BC.SharedSubtype D Δ.toBC Γ (.resLoan α promise current β future) future :=
+              .transRule
+                (.resLoan rfl rfl (.deadLe .empty) (.refl rfl)
+                  (.refl rfl) (.refl rfl) (.refl rfl))
+                (.transRule (.resLoanActivate rfl rfl .empty hwparts.1
+                  (hwparts.1.symm.trans hwparts.2.1))
+                  (.mutLoanDeadLeft rfl rfl hd (.refl rfl)))
+            have hs := hsub.resLoan_cons_future hwf.declsWf hw
+            have hvb := SharedSubtypeVT.trans hwf.declsWf
+              (Env.wellFormed_read_at hwf.bindingsWf hr) hview hn
+            obtain ⟨Ω₁, w, η, hprep, hr₁, hv₁, hb, ht, hv, hf, hctor⟩ :=
+              shared_access_preparation_fuel_supported hFuel hinv hr hvb
+                hwparts.2.2.2.2 hl₀.2.2.2.2 hl hs
+                (.fieldCons rfl hget rfl rfl hacc) hT hc hp
+                (.fieldCons rfl hget rfl rfl hwrite₁)
+            obtain ⟨ζ, hrest⟩ := hprep.initial_pullback hinv hr hview hw hl₀ hl₀.2.2.2.2 hn
+              hctor hr₁ hv₁ ht
+            exact ⟨Ω₁, w, ζ, hprep, hr₁, hrest⟩
+        | lit | var | mutBorrow | shrBorrow | box | tuple | bot | resBorrow =>
             have hh := sharedAdtHead_back hsub rfl
             cases hh
-termination_by (Q.length, fuel, sizeOf τ₀ + sizeOf σ + sizeOf v)
+termination_by (Q.length, fuel, sizeOf τ₀ + sizeOf σ + sizeOf v, reservedInitialRank τ₀)
 decreasing_by
   all_goals
     remove_invImage_assumptions
     subst_vars
-    simp_all only [Value.preparationChild, Option.some.injEq, Prod.mk.injEq]
+    simp_all only [Value.sharedPreparationChild, Value.preparationChild, Option.some.injEq, Prod.mk.injEq]
+    try simp at hsmall
     simp_wf
+    simp only [reservedInitialRank]
     first
     | apply Prod.Lex.left; omega
     | apply Prod.Lex.right; apply Prod.Lex.left; omega
-    | apply Prod.Lex.right; apply Prod.Lex.right; omega
+    | apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.left; omega
+    | apply Prod.Lex.right; apply Prod.Lex.right; apply natPairLex_of_le <;> omega
 
 private theorem shared_access_preparation_fuel
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}

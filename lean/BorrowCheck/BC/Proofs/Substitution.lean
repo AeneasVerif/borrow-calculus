@@ -173,6 +173,11 @@ theorem Value.isMoveable_substDecl {D : DeclCtx} {Δ : TyVarCtx} {T_d : TypeDecl
       exact Values.isMoveable_substDecl hlen hargs vs h
   | .mutBorrow .., _ => by simp only [Value.substDecl, Value.isMoveable]
   | .shrBorrow .., _ => by simp only [Value.substDecl, Value.isMoveable]
+  | .resBorrow .., _ => by simp only [Value.substDecl, Value.isMoveable]
+  | .resLoan α τ_p τ_c β τ_f, h => by
+      obtain ⟨rfl, rfl, hf⟩ := h
+      simp only [Value.substDecl, Value.isMoveable, Option.bind_none]
+      exact ⟨trivial, trivial, Value.isMoveable_substDecl hlen hargs τ_f hf⟩
   | .box _, _ => by simp only [Value.substDecl, Value.isMoveable]
   -- A loan is moveable only for the empty lifetime, which substitution preserves.
   | .mutLoan α τ, h => by
@@ -264,10 +269,46 @@ private theorem SharedSubtype.substDecl {D : DeclCtx} {Δ_d : TyVarCtx} {T_d : T
         w₀.ArityOk D → w₁.ArityOk D →
         SharedSubtypeV D Δ' Γ var (w₀.substDecl T_d αs ρs)
           (w₁.substDecl T_d αs ρs))
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?box ?tuple ?bot
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resLoan ?resLoanActivate ?resLoanDeadRight ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanLeft
     ?mutLoanRight ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant h
+  case resLoan =>
+      intros; rename_i he₀ he₁ hα hβ hp _ _ ihc ihf Δ' Γ hΓ h₀ h₁
+      subst he₀; subst he₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      exact .resLoan rfl rfl (hΓ.1 hα) (hΓ.1 hβ) (Compat.substDecl hD hp h₀.1)
+        (ihc Δ' Γ hΓ h₀.2.1 h₁.2.1) (ihf Δ' Γ hΓ h₀.2.2 h₁.2.2)
+  case resBorrow =>
+      intros; rename_i he₀ he₁ hα hβ _ hf ihp Δ' Γ hΓ h₀ h₁
+      subst he₀; subst he₁
+      simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+      exact .resBorrow rfl rfl (hΓ.1 hα) (hΓ.1 hβ)
+        (ihp Δ' Γ hΓ h₀.1 h₁.1) (Compat.substDecl hD hf h₀.2)
+  case resLoanActivate =>
+      intros; rename_i he₀ he₁ hd hpc hcf Δ' Γ hΓ h₀ h₁
+      subst he₀; subst he₁
+      simp only [Value.substDecl]
+      exact .resLoanActivate rfl rfl (hΓ.2 hd)
+        (Compat.substDecl hD hpc h₀.1) (Compat.substDecl hD hcf h₀.2.1)
+  case resBorrowActivate =>
+      intros; rename_i he₀ he₁ hd Δ' Γ hΓ h₀ h₁
+      subst he₀; subst he₁
+      simp only [Value.substDecl]
+      exact .resBorrowActivate rfl rfl (hΓ.2 hd)
+  case resLoanDeadRight =>
+      intros; rename_i he₀ he₁ hd hpc hcf Δ' Γ hΓ h₀ h₁
+      subst he₀; subst he₁
+      simp only [Value.substDecl]
+      exact .resLoanDeadRight rfl rfl (hΓ.2 hd)
+        (Compat.substDecl hD hpc h₁.1) (Compat.substDecl hD hcf h₁.2.1)
+  case resBorrowDeadRight =>
+      intros; rename_i he₀ he₁ hd Δ' Γ hΓ h₀ h₁
+      subst he₀; subst he₁
+      simp only [Value.substDecl]
+      exact .resBorrowDeadRight rfl rfl (hΓ.2 hd)
   case refl =>
       intros; rename_i heq _ _ _ _ _
       exact .refl (by rw [heq])
@@ -480,6 +521,60 @@ set_option hygiene false in
 public meta section
 macro_rules
   | `(tactic| substDeclCases) => `(tactic| (
+      case resLoan =>
+          intros; rename_i he₀ he₁ hα hβ _ _ _ ihp ihc ihf Γ hΓ h₀ h₁
+          subst he₀; subst he₁
+          simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+          have hp := ihp Γ hΓ h₁.1 h₀.1
+          have hc := ihc Γ hΓ h₀.2.1 h₁.2.1
+          rw [Finset.image_empty] at hp hc
+          exact .resLoan rfl rfl (hΓ.lft.1 hα) (hΓ.lft.1 hβ) hp hc
+            (ihf Γ hΓ h₀.2.2 h₁.2.2)
+      case resBorrow =>
+          intros; rename_i he₀ he₁ hα hβ _ _ ihp ihf Γ hΓ h₀ h₁
+          subst he₀; subst he₁
+          simp only [Value.substDecl, Value.ArityOk] at h₀ h₁ ⊢
+          have hp := ihp Γ hΓ h₀.1 h₁.1
+          have hf := ihf Γ hΓ h₁.2 h₀.2
+          rw [Finset.image_empty] at hp hf
+          exact .resBorrow rfl rfl (hΓ.lft.1 hα) (hΓ.lft.1 hβ) hp hf
+      case resLoanActivate =>
+          intros; rename_i he₀ he₁ hd hcf _ ih Γ hΓ h₀ h₁
+          subst he₀; subst he₁
+          simp only [Value.substDecl]
+          apply Subtype.resLoanActivate rfl rfl (hΓ.lft.2 hd)
+            (Compat.substDecl hD hcf h₀.2.1)
+          simpa only [Value.substDecl, Finset.image_empty] using
+            ih Γ hΓ ⟨h₀.1, h₀.2.1⟩
+      case resBorrowActivate =>
+          intros; rename_i he₀ he₁ hd Γ hΓ h₀ h₁
+          subst he₀; subst he₁
+          simp only [Value.substDecl]
+          exact .resBorrowActivate rfl rfl (hΓ.lft.2 hd)
+      case resLoanDeadRight =>
+          intros; rename_i he₀ he₁ hd hpc hcf Γ hΓ h₀ h₁
+          subst he₀; subst he₁
+          simp only [Value.substDecl]
+          exact .resLoanDeadRight rfl rfl (hΓ.lft.2 hd)
+            (Compat.substDecl hD hpc h₁.1) (Compat.substDecl hD hcf h₁.2.1)
+      case resBorrowDeadRight =>
+          intros; rename_i he₀ he₁ hd Γ hΓ h₀ h₁
+          subst he₀; subst he₁
+          simp only [Value.substDecl]
+          exact .resBorrowDeadRight rfl rfl (hΓ.lft.2 hd)
+      case resLoan_1 =>
+          intros; rename_i hv _ _ ihc ihf Γ hΓ h₀
+          subst hv
+          simp only [Value.substDecl]
+          apply Forgettable.resLoan rfl
+          · simpa only [Value.substDecl] using ihc Γ hΓ ⟨h₀.1, h₀.2.1⟩
+          · simpa only [Value.substDecl] using ihf _ (hΓ.kill _) h₀.2.2
+      case resBorrow_1 =>
+          intros; rename_i hv _ ih Γ hΓ h₀
+          subst hv
+          simp only [Value.substDecl]
+          apply Forgettable.resBorrow rfl
+          simpa only [Value.substDecl] using ih Γ hΓ ⟨h₀.2, h₀.1⟩
       case refl =>
           intros; rename_i he₀ _ _ _ _
           exact .refl (by rw [he₀])
@@ -807,13 +902,15 @@ theorem Subtype.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl}
       ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.ArityOk D →
         Forgettable D Δ Γ (Α_d.image (fun β => β.bind (T_d.lftArg αs))) ins
           (w.substDecl T_d αs ρs))
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?shrBorrow_1
-    ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
+    ?mutLoan_1 ?shrLoan_1 ?resBorrow_1 ?resLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
   substDeclCases
 
 /-- `Subtype.substDecl` read at the empty index: `∅` is a fixed point of the
@@ -862,13 +959,15 @@ theorem Forgettable.substDecl {D : DeclCtx} {Δ Δ_d : TyVarCtx} {T_d : TypeDecl
       ∀ Γ : LftCtx, SubstOk D Δ Δ_d T_d αs ρs Γ_d Γ → w.ArityOk D →
         Forgettable D Δ Γ (Α_d.image (fun β => β.bind (T_d.lftArg αs))) ins
           (w.substDecl T_d αs ρs))
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?var ?box_1 ?tuple_1 ?lit ?mutBorrow_1 ?shrBorrow_1
-    ?mutLoan_1 ?shrLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
+    ?mutLoan_1 ?shrLoan_1 ?resBorrow_1 ?resLoan_1 ?adt_1 ?cons_1 ?struct_1 ?bot_1
   substDeclCases
 
 /-- `Forgettable.substDecl` read at the empty index: `∅` is a fixed point of the

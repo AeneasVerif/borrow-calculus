@@ -293,7 +293,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
        rule asks for. -/
     have htype : HasType D Δ Γ' Α v (.mutBorrow α τ_p τ_c) :=
       BC.Subtype.mutBorrowDeadRight rfl (hΓΓ'.lftDead hdead)
-        hforget'.toBC hpc hcompat
+        (hforget'.toBC hwf) hpc hcompat
     exact ⟨hpc, hΓΓ'.lftDead hdead, htype,
       hforget', hwf,
       (BC.Value.WellFormed.mutBorrow_iff.mp hwfB).2.1,
@@ -426,6 +426,86 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
       simp only [Option.getD_some] at hτf'
       exact BC.Subtype.mono hΓΓ' (hhas τf' hτf' k hk hk')
   case lit => intros; trivial
+  case resLoan =>
+    intro Α Λ v v' c c' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
+      hv hv' ha hb hp hi hpre hs hd hf ht ih ihf hwf
+    subst v; subst v'
+    have hstep : Subtype D Δ Γ Α Λ
+        (.resLoan vis ℓ α₀ α p c β₀ β f ts)
+        (.resLoan vis' ℓ α₀ α' p' c' β₀ β' f ts') :=
+      .resLoan rfl rfl ha hb hp hi hpre hs hd hf ht
+    have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
+    exact ⟨BC.LftLe.trans (hΓΓ'.lftLe ha) hwf.1,
+      BC.LftLe.trans hwf.2.1 (hΓΓ'.lftLe hb), hwf.2.2.1,
+      ih hwf.2.2.2.1, hstatic.2.1, hstatic.2.2.1, hs.mono hΓΓ',
+      fun hv => ⟨hΓΓ'.lftDead (hd hv), (ht hv).mono hΓΓ', (hf hv).mono hΓΓ'⟩,
+      hstatic.2.2.2.1, hstatic.2.2.2.2.1, fun τ hτ => (hstatic.2.2.2.2.2 τ hτ).1⟩
+  case resBorrow =>
+    intro Α Λ v v' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' ha hb hpre hs hf hwf
+    subst v; subst v'
+    have hstep : Subtype D Δ Γ Α Λ
+        (.resBorrow ℓ α₀ α p ts β₀ β f) (.resBorrow ℓ α₀ α' p ts' β₀ β' f') :=
+      .resBorrow rfl rfl ha hb hpre hs hf
+    have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
+    have himage := hstatic.toBC
+    simp only [Value.toBC, BC.Value.WellFormed] at himage
+    exact ⟨BC.LftLe.trans hwf.1 (hΓΓ'.lftLe ha),
+      BC.LftLe.trans (hΓΓ'.lftLe hb) hwf.2.1, hwf.2.2.1, hs.mono hΓΓ',
+      himage.1, hstatic.2.1, hstatic.2.2.1, fun τ hτ => (hstatic.2.2.2 τ hτ).1⟩
+  case cyclicResLoan =>
+    intro Α Λ v v' c vis vis' ℓ β₀ β β' f ts ts' hv hv' hb hpre hs hd hwf
+    subst v; subst v'
+    exact ⟨BC.LftLe.trans hwf.1 (hΓΓ'.lftLe hb),
+      fun hv => hΓΓ'.lftDead (hd hv), hs.mono hΓΓ', hwf.2.2.2.1,
+      hwf.2.2.2.2.1, hs.wellFormed hD hwf.2.2.2.2.1⟩
+  case cyclicResBorrow =>
+    intro Α Λ v v' ℓ β₀ β β' f f' p ts ts' hv hv' hb hpre hf hs hwf
+    subst v; subst v'
+    have hstep : Subtype D Δ Γ Α Λ
+        (.cyclicResBorrow ℓ β₀ β f p ts) (.cyclicResBorrow ℓ β₀ β' f' p ts') :=
+      .cyclicResBorrow rfl rfl hb hpre hf hs
+    have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
+    have himage := hstatic.toBC
+    simp only [Value.toBC, BC.Value.WellFormed] at himage
+    exact ⟨BC.LftLe.trans (hΓΓ'.lftLe hb) hwf.1, himage.1, hs.mono hΓΓ',
+      hstatic.2.1, hstatic.2.2.1, fun τ hτ => (hstatic.2.2.2 τ hτ).1⟩
+  case activatedResLoan =>
+    intro Α Λ v v' l l' α α' β β' p p' c c' f f' hv hv' hs hd hi ht ih hwf
+    subst v; subst v'
+    exact ⟨hΓΓ'.lftDead hd, (hs.wellFormed_iff hD).mp hwf.2.1,
+      ih hwf.2.2.1, ht.mono hΓΓ'⟩
+  case activatedResBorrow =>
+    intro Α Λ v v' b b' α α' β β' p p' f f' hv hv' hs hi ht ih hwf
+    subst v; subst v'
+    exact ⟨(hs.wellFormed_iff hD).mp hwf.1, ih hwf.2.1, ht.mono hΓΓ'⟩
+  case activatedResLoanLeft =>
+    intro Α Λ v v' l α β p c f hv hf hd hi ht ih hwf
+    subst v
+    exact ih hwf.2.2.1
+  case activatedResBorrowLeft =>
+    intro Α Λ v v' b α β p f hv hd hi ht ih hwf
+    subst v
+    exact ih hwf.2.1
+  case activatedResLoanRight =>
+    intro Α Λ v v' α β p c f hv hd hpc hcf ht hwf
+    subst v'
+    have hstep : Subtype D Δ Γ Α Λ v (.activatedResLoan α p c β f v) :=
+      .activatedResLoanRight rfl hd hpc hcf ht
+    have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
+    exact ⟨hΓΓ'.lftDead hd, hstatic.1, hwf, ht.mono hΓΓ'⟩
+  case activatedResBorrowRight =>
+    intro Α Λ v v' α β p f hv hd ht hwf
+    subst v'
+    have hstep : Subtype D Δ Γ Α Λ v (.activatedResBorrow α p β f v) :=
+      .activatedResBorrowRight rfl hd ht
+    have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
+    exact ⟨hstatic.1, hwf, ht.mono hΓΓ'⟩
+  case resLoan => intros; trivial
+  case resBorrow => intros; trivial
+  case activatedResLoan => intros; trivial
+  case activatedResBorrow => intros; trivial
+  case cyclicResLoan => intros; trivial
+  case cyclicResBorrow => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
   case mutBorrow => intros; trivial

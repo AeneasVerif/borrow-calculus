@@ -21,6 +21,30 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : EqModComp D v v') (hD : D.WellFormed)
     (hw : v.WeakWellFormed D Δ) (hr : ToLLBC D Δ v w) : ToLLBC D Δ v' w := by
   cases h with
+  | resBorrow hv hv' hp hf hs =>
+      subst v; subst v'
+      obtain ⟨τ, he, hc⟩ := ToLLBC.cases_iff.mp hr
+      exact .resBorrow rfl (repr_annotation hD hw.2.1 hp hc) he
+  | cyclicResBorrow hv hv' hp hf hs =>
+      subst v; subst v'
+      obtain ⟨τ, he, hc⟩ := ToLLBC.cases_iff.mp hr
+      exact .cyclicResBorrow rfl (repr_annotation hD hw.2.2.1 hp hc) he
+  | activatedResBorrow hv hv' hp hf he =>
+      subst v; subst v'
+      exact .activatedResBorrow rfl (he.toLLBC hD hw.2.1 (ToLLBC.cases_iff.mp hr))
+  | activatedResLoan hv hv' hp hc hf he =>
+      subst v; subst v'
+      exact .activatedResLoan rfl (he.toLLBC hD hw.2.1 (ToLLBC.cases_iff.mp hr))
+  | resLoan hv hv' hp hf hs he =>
+      subst v; subst v'
+      obtain ⟨τ, wc, hew, hrc, hc⟩ := ToLLBC.cases_iff.mp hr
+      exact .resLoan rfl (he.toLLBC hD hw.1 hrc)
+        (repr_annotation hD hw.2.2.2.2.1 hf hc) hew
+  | cyclicResLoan hv hv' hf hs he =>
+      subst v; subst v'
+      obtain ⟨τ, wc, hew, hrc, hc⟩ := ToLLBC.cases_iff.mp hr
+      exact .cyclicResLoan rfl (he.toLLBC hD hw.1 hrc)
+        (repr_annotation hD hw.2.1 hf hc) hew
   | lit hv hv' => subst v; subst v'; exact hr
   | var hv hc hv' =>
       subst v; subst v'

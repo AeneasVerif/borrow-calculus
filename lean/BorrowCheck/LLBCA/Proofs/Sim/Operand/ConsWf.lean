@@ -64,6 +64,7 @@ private theorem envRead_cons_to_stack {T : String} {n : Nat} {αs : Option (List
       | bot hv _ _ => simp at hv
       | shrLoan hv _ _ => simp at hv
       | fieldTuple hv _ _ _ => simp at hv
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
   | succ k =>
       rw [consAnon_envRead_succ] at h
       refine Or.inr ⟨⟨k + vs.length, projs⟩,
@@ -158,6 +159,19 @@ private theorem PlaceEval.stack_to_cons {Γ : LftCtx} {T : String} {n : Nat} {α
   | enterFakeMutLoan hv _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
       exact ⟨σt', hcorr', .enterFakeMutLoan hv hpe⟩
+  | enterReservedLoan hv hl hk hi ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterReservedLoan hv hl hk hpe⟩
+  | enterActivatedResLoan hv hi ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterActivatedResLoan hv hpe⟩
+  | enterActivatedResBorrow hv hi ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterActivatedResBorrow hv hpe⟩
+  | cyclicResBorrow hv hP hk hr hi ih =>
+      obtain ⟨π_l, hcorr_l, hread_l⟩ := envRead_stack_to_cons hr
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr_l.append .loan)
+      exact ⟨σt', hcorr', .cyclicResBorrow hv hP hk hread_l hpe⟩
   | cyclicMutLoan hv hread _ ih =>
       obtain ⟨π_b, hcorr_b, hread_b⟩ := envRead_stack_to_cons hread
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr_b.append .cycle)
@@ -252,6 +266,17 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       (BC.TypeDecl.fieldTypes_compat hwf.declsWf hd hadtWf hcanonical rfl k (by omega) hk')
   have hvalueLive :
       (Value.adt T n true none τargs vs).AllValidLifetimes Γ := hvsLive
+  have hpairs : (Env.consAnon (Value.adt T n true none τargs vs) Ω).ReservedPairs D Δ Γ := by
+    apply hwf.toWellFormed.reservedPairs.relocate
+    · intro π v ho hr
+      obtain ⟨π', hc, hr'⟩ := envRead_cons_to_stack' hr (by
+        intro he
+        subst v
+        simp [Value.loanId, Value.mutBorrowId] at ho)
+      exact ⟨π', hr'⟩
+    · intro π v ho hr
+      obtain ⟨π', hc, hr'⟩ := envRead_stack_to_cons hr
+      exact ⟨π', hr'⟩
   refine
     { declsWf := hwf.declsWf
       tyVarsWf := hwf.tyVarsWf
@@ -260,6 +285,10 @@ theorem wf_cons_of_stack {Δ : TyVarCtx} {Γ : LftCtx}
       mbToMl := ?_
       cmlToCmb := ?_
       cmbToCml := ?_
+      rlToRb := hpairs.rlToRb
+      rbToRl := hpairs.rbToRl
+      crlToCrb := hpairs.crlToCrb
+      crbToCrl := hpairs.crbToCrl
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_

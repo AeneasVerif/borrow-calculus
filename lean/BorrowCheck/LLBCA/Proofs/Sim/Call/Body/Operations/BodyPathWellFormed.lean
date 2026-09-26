@@ -17,6 +17,7 @@ theorem access_read {Γ : BC.LftCtx} {τ τ' : BC.Value}
   | derefSharedBorrow hv hp hPi hk hs ih => exact .derefShrBorrow hv hPi ih
   | enterMutableLoan hv hd hp hPi hs ih => exact .mutLoan hv hPi ih
   | enterSharedLoan hv hk hp hPi hs ih => exact .shrLoan hv hPi ih
+  | enterReservedLoan hv hl hk hp hPi hs ih => exact .resLoan hv hPi ih
   | fieldTuple hv hg hp hPi hs ih => exact .fieldTuple hv hg hPi ih
   | fieldCons hv hg hp hPi hs ih => exact .fieldCons hv hg hPi ih
 
@@ -42,6 +43,10 @@ theorem read_wellFormed {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | derefShrBorrow hv hp hs ih => subst hv; simpa only [BC.Value.WellFormed] using ih
   | mutLoan hv hp hs ih => subst hv; simpa only [BC.Value.WellFormed] using ih
   | shrLoan hv hp hs ih => subst hv; simpa only [BC.Value.WellFormed] using ih
+  | resLoan hv hp hs ih =>
+      subst hv
+      intro hw
+      exact ih (BC.Value.WellFormed.resLoan_iff.mp hw).2.2.2.1
   | fieldTuple hv hg hp hs ih =>
       subst hv
       intro hw
@@ -169,6 +174,15 @@ theorem write_compat {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       simp only [BC.Value.WellFormed] at hw
       have ht := BC.Read.tail_of_prefix (.shrLoan rfl rfl (.base rfl rfl)) hr
       exact .shrLoan rfl (.trans (ih ht hw hc) (BC.Compat.shrLoan rfl (.refl rfl)).symm)
+  | resLoan hv hp ho hs ih =>
+      subst hv; subst hp; subst ho
+      intro old hr hw hc
+      have hw := BC.Value.WellFormed.resLoan_iff.mp hw
+      have ht := BC.Read.tail_of_prefix (.resLoan rfl rfl (.base rfl rfl)) hr
+      have hchild := ih ht hw.2.2.2.1 hc
+      have hcf := hw.1.symm.trans hw.2.1
+      exact .resLoan rfl (hw.1.trans hchild.symm) (hchild.trans hcf)
+        (hchild.trans (BC.Compat.resLoan rfl hw.1 hcf (.refl rfl)).symm)
   | fieldTuple hv hg hp ho hs ih =>
       subst hv; subst hp; subst ho
       intro old hr hw hc

@@ -24,7 +24,7 @@ theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨w, Ω'_l, hop_l, hv, hrel, hevol⟩ :=
         OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hs hEnv
       exact ⟨w, Ω'_l, .op rfl hop_l, hv, hrel⟩
-  | mutBorrow hrv | shrBorrowFresh hrv | shrBorrowBorrow hrv | shrBorrowLoan hrv =>
+  | mutBorrow hrv | resBorrow hrv | shrBorrowFresh hrv | shrBorrowBorrow hrv | shrBorrowLoan hrv =>
       subst hrv
       rw [BC.Rvalue.subst] at hcode
       have he := Program.rvalue_erasure_inv hcode

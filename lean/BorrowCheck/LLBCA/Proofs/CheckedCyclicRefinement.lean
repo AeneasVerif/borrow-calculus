@@ -58,6 +58,17 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       vis' = vis ∧ ℓ' = ℓ ∧ α' = α ∧
       BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f ∧
       List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) τ'_s τ_s
+  | .resLoan vis ℓ a₀ α p c b₀ β f ts, .resLoan vis' k a'₀ α' p' c' b'₀ β' f' ts' =>
+      (vis', k, a'₀, α', p', b'₀, β', f', ts') = (vis, ℓ, a₀, α, p, b₀, β, f, ts) ∧
+        CyclicRepr D Δ Γ c c'
+  | v@(.resBorrow ..), w@(.resBorrow ..) => w = v
+  | .activatedResLoan α p c β f v, .activatedResLoan α' p' c' β' f' w =>
+      (α', p', c', β', f') = (α, p, c, β, f) ∧ CyclicRepr D Δ Γ v w
+  | .activatedResBorrow α p β f v, .activatedResBorrow α' p' β' f' w =>
+      (α', p', β', f') = (α, p, β, f) ∧ CyclicRepr D Δ Γ v w
+  | .cyclicResLoan vis ℓ b₀ β f ts v, .cyclicResLoan vis' k b'₀ β' f' ts' w =>
+      (vis', k, b'₀, β', f', ts') = (vis, ℓ, b₀, β, f, ts) ∧ CyclicRepr D Δ Γ v w
+  | v@(.cyclicResBorrow ..), w@(.cyclicResBorrow ..) => w = v
   | _, _ => False
 
 /-- Pointwise cyclic representation with identical list length and order. -/
@@ -77,16 +88,22 @@ def CyclicReprOpt (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | _, _ => False
 end
 
-/-- Every target CML has a matching target CMB in this same complete binding,
-    whose retained payload is typed at the target base under `Γ, ∅`. -/
+/-- Target-local pair checks for both cyclic families. These are proof-side
+    certificates discharged by checked cyclic-refinement construction. -/
 @[typst "pcyclicpairs" [true, true, true, true] false]
 def CyclicPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (v' : Value) : Prop :=
-  ∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
+  (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {α : Option Lifetime}
     {τ_f : BC.Value} {τ_s : List BC.Value},
     Read v' Pi_l (.cyclicMutLoan vis ℓ α τ_f τ_s) →
     ∃ (Pi_b : PathElems) (β : Option Lifetime) (τ_p τ_c : BC.Value) (v_c : Value),
       Read v' Pi_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c) ∧
-      HasType D Δ Γ ∅ v_c τ_f
+      HasType D Δ Γ ∅ v_c τ_f) ∧
+  (∀ {Pi_l : PathElems} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+    {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value},
+    Read v' Pi_l (.cyclicResLoan vis ℓ β₀ β τ_f τ_s v_c) →
+    ∃ (Pi_b : PathElems) (β_b : Option Lifetime) (τ_b τ_p : BC.Value) (τ_s_b : List BC.Value),
+      Read v' Pi_b (.cyclicResBorrow ℓ β₀ β_b τ_b τ_p τ_s_b) ∧
+      HasType D Δ Γ ∅ v_c τ_p ∧ BC.Subtype D Δ.toBC Γ ∅ τ_b τ_f)
 
 end BorrowCheck.LLBCA
 

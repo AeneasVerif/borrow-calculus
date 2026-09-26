@@ -337,6 +337,39 @@ private theorem Subtype.substDeclTrans (hD : D.WellFormed)
       rw [he₀] at hd
       exact Subtype.transRule (ht.of_le hp).out_contra.of_empty_alpha hd
 
+private theorem WfDeclTy.resLoan_components {p : Variance} {T_d : TypeDecl}
+    {α β : Option Lifetime} {gp gc gf : Value}
+    (h : WfDeclTy D false p T_d (.resLoan α gp gc β gf)) :
+    ∃ i, ∃ hi : i < T_d.lifetimes.length,
+      α = some (T_d.lifetimes[i]).name ∧ p ≤ (T_d.lifetimes[i]).variance ∧
+      WfDeclTy D false p T_d (.mutBorrow α gp gc) ∧
+      WfDeclTy D false p T_d (.mutLoan β gf) := by
+  obtain ⟨hv, hw⟩ := h
+  cases hv with
+  | resLoan hi hj he hα hβ hαle hβle hp hc hf =>
+      injection he
+      subst_vars
+      rw [Value.WellFormed.resLoan_iff] at hw
+      exact ⟨_, hi, rfl, hαle,
+        ⟨.mutBorrow hi rfl rfl hαle hp hc,
+          Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩⟩,
+        ⟨.mutLoan hj rfl rfl hβle hf, Value.WellFormed.mutLoan_iff.mpr hw.2.2.2.2⟩⟩
+  | _ => simp only [reduceCtorEq] at *
+
+private theorem WfDeclTy.resBorrow_component {p : Variance} {T_d : TypeDecl}
+    {α β : Option Lifetime} {gp gf : Value}
+    (h : WfDeclTy D false p T_d (.resBorrow α gp β gf)) :
+    WfDeclTy D false p T_d (.mutBorrow β gf gp) := by
+  obtain ⟨hv, hw⟩ := h
+  cases hv with
+  | resBorrow hi hj he hα hβ hαle hβle hp hf =>
+      injection he
+      subst_vars
+      rw [Value.WellFormed.resBorrow_iff] at hw
+      exact ⟨.mutBorrow hj rfl rfl hβle hf hp,
+        Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2, hw.2.1⟩⟩
+  | _ => simp only [reduceCtorEq] at *
+
 /-- **The `Forgettable` half of `Subtype.substDeclTrans`, standalone.**
 
 The `Forgettable` half is a self-contained induction:
@@ -366,14 +399,76 @@ theorem Forgettable.substDeclTrans (hD : D.WellFormed)
            Forgettable D Δ Γ' Α ins (f.substDecl T_d αs τs)) ∧
         (Variance.contravariant ≤ p → g = f.substDecl T_d αs τs →
            Forgettable D Δ Γ' Α ins (f.substDecl T_d αs' τs')))
-    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan ?shrLoanSubsumed
+    ?refl ?transRule ?mutBorrow ?shrBorrow ?mutLoan ?shrLoan
+    ?resBorrow ?resBorrowActivate ?resBorrowDeadRight
+    ?resLoan ?resLoanActivate ?resLoanDeadRight ?shrLoanSubsumed
     ?box ?tuple ?bot
     ?mutBorrowDeadRight ?shrBorrowDeadRight ?mutLoanDeadLeft ?shrLoanDeadLeft
     ?mutLoanRight ?mutLoanSame ?shrLoanRight ?adt ?cons ?consAdt ?adtStruct
     ?covariant ?contravariant ?invariant
     ?fvar ?fbox ?ftuple ?flit ?fmutBorrow ?fshrBorrow
-    ?fmutLoan ?fshrLoan ?fadt ?fcons ?fstruct ?fbot
+    ?fmutLoan ?fshrLoan ?fresBorrow ?fresLoan ?fadt ?fcons ?fstruct ?fbot
     d
+  case resLoan => intros; trivial
+  case resBorrow => intros; trivial
+  case resLoanActivate => intros; trivial
+  case resBorrowActivate => intros; trivial
+  case resLoanDeadRight => intros; trivial
+  case resBorrowDeadRight => intros; trivial
+  case fresLoan =>
+      intro Γ' Α₀ ins v α β τp τc τf he hcurrent hfuture ihc ihf hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .resLoan he hcurrent hfuture
+      subst he
+      cases f with
+      | resLoan γ gp gc δ gf =>
+          obtain ⟨i, hi, rfl, hq, hmb, hml⟩ := hf.resLoan_components
+          refine ⟨fun hp he => ?_, fun hp he => ?_⟩
+          · simp only [Value.substDecl, Option.bind_some] at he ⊢
+            injection he
+            subst_vars
+            refine .resLoan rfl ?_ ?_
+            · simpa only [Value.substDecl, Option.bind_some] using
+                (ihc hΓ hmb).1 hp (by simp only [Value.substDecl, Option.bind_some])
+            · have hnew := (ihf (hΓ.trans (Ctx.Le.kill_self _ _)) hml).1 hp
+                (by simp only [Value.substDecl])
+              simpa only [Value.substDecl] using hnew.mono
+                (Ctx.Le.kill_le (hdr.lftAt hΓ hi (Variance.le_trans hp hq)))
+          · simp only [Value.substDecl, Option.bind_some] at he ⊢
+            injection he
+            subst_vars
+            refine .resLoan rfl ?_ ?_
+            · simpa only [Value.substDecl, Option.bind_some] using
+                (ihc hΓ hmb).2 hp (by simp only [Value.substDecl, Option.bind_some])
+            · have hnew := (ihf (hΓ.trans (Ctx.Le.kill_self _ _)) hml).2 hp
+                (by simp only [Value.substDecl])
+              simpa only [Value.substDecl] using hnew.mono
+                (Ctx.Le.kill_le (hdr.lftAt hΓ hi (Variance.le_trans hp hq)))
+      | var a => exact hdr.varForget hΓ hf d
+      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+               fun _ he => by simp [Value.substDecl] at he⟩
+  case fresBorrow =>
+      intro Γ' Α₀ ins v α β τp τf he hcurrent ih hΓ p f hf
+      have d : Forgettable D Δ Γ' Α₀ ins v := .resBorrow he hcurrent
+      subst he
+      cases f with
+      | resBorrow γ gp δ gf =>
+          have hmb := hf.resBorrow_component
+          refine ⟨fun hp he => ?_, fun hp he => ?_⟩
+          · simp only [Value.substDecl] at he ⊢
+            injection he
+            subst_vars
+            apply Forgettable.resBorrow rfl
+            simpa only [Value.substDecl] using
+              (ih hΓ hmb).1 hp (by simp only [Value.substDecl])
+          · simp only [Value.substDecl] at he ⊢
+            injection he
+            subst_vars
+            apply Forgettable.resBorrow rfl
+            simpa only [Value.substDecl] using
+              (ih hΓ hmb).2 hp (by simp only [Value.substDecl])
+      | var a => exact hdr.varForget hΓ hf d
+      | _ => exact ⟨fun _ he => by simp [Value.substDecl] at he,
+               fun _ he => by simp [Value.substDecl] at he⟩
   case refl => intros; trivial
   case transRule => intros; trivial
   case mutBorrow => intros; trivial

@@ -34,6 +34,8 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
   | deadShrBorrow hv hP hout hinner ih
   | cyclicMutBorrow hv hP hout hinner ih
   | virtualMutLoan hv hP hout hinner ih
+  | activatedResLoan hv hP hout hinner ih
+  | activatedResBorrow hv hP hout hinner ih
   | bot hv hP hout hinner ih =>
       subst_vars
       simp only [Value.toBC]
@@ -49,6 +51,17 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
       cases vis with
       | false => simpa only [Value.toBC] using hb
       | true => simp only [Value.toBC, hb]
+  | @resLoan source new target inner inner' vis ℓ α₀ β₀ β α p f ts P Q hv hP hout hinner ih =>
+      subst_vars
+      have hb := ih (hread.after_child rfl) heq
+      cases vis with
+      | false => simp only [Value.toBC]
+      | true => simp only [Value.toBC, hb]
+  | @cyclicResLoan source new target inner inner' vis ℓ β₀ β f ts P Q hv hP hout hinner ih =>
+      subst_vars
+      cases vis with
+      | false => simp only [Value.toBC]
+      | true => simp only [Value.toBC]
   | fieldTuple hv hget hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child (by simpa [Value.childAt] using hget)) heq
@@ -95,6 +108,12 @@ private theorem SharedSubtypeVT.borrow_views_aux
   | shrLoanRight hσ h ih =>
       intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       exact .shrLoanRight hσ (ih heq hwf hsub hcurrent)
+  | resLoanDeadRight hσ hd hpc hcf h ih =>
+      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      exact .resLoanDeadRight hσ hd hpc hcf (ih heq hwf hsub hcurrent)
+  | resBorrowDeadRight hσ hd h ih =>
+      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      exact .resBorrowDeadRight hσ hd (ih heq hwf hsub hcurrent)
   | bot hσ hc =>
       intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [heq] at hc
@@ -112,6 +131,12 @@ private theorem SharedSubtypeVT.borrow_views_aux
   | deadShrBorrowSkip hv | mutLoan hv | virtualMutLoan hv | cyclicMutLoan hv
   | fakeMutLoan hv | virtualMutLoanSkip hv | fakeMutLoanSkip hv | shrLoan hv
   | box hv | botBot hv | botEnter hv | adt hv | cons hv | shrLoanLeft hv =>
+      intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
+      rw [hv] at heq
+      cases heq
+  | resLoan hv | resBorrow hv | cyclicResLoan hv | cyclicResBorrow hv
+  | activatedResLoan hv | activatedResBorrow hv | activatedResLoanSkip hv
+  | activatedResBorrowSkip hv =>
       intro ℓ P α₀ τ₀ τ'₀ τ τ' α heq hwf hsub hcurrent
       rw [hv] at heq
       cases heq

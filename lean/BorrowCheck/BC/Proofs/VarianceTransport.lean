@@ -47,6 +47,15 @@ private theorem WfVariance.of_le {shared : Bool} {T_d : TypeDecl} {q : Variance}
   | mutLoan hi heq hname hle _ ih =>
       exact fun hpq => .mutLoan hi heq hname
         (Variance.le_trans (Variance.reverse_le_reverse hpq) hle) (ih hpq)
+  | resLoan hi hj heq hα hβ hαle hβle _ _ _ ihp ihc ihf =>
+      exact fun hpq => .resLoan hi hj heq hα hβ (Variance.le_trans hpq hαle)
+        (Variance.le_trans (Variance.reverse_le_reverse hpq) hβle)
+        (fun hs => ihp hs (Variance.reverse_le_reverse hpq)) (ihc hpq) (ihf hpq)
+  | resBorrow hi hj heq hα hβ hαle hβle _ _ ihp ihf =>
+      exact fun hpq => .resBorrow hi hj heq hα hβ
+        (Variance.le_trans (Variance.reverse_le_reverse hpq) hαle)
+        (Variance.le_trans hpq hβle) (ihp hpq)
+        (fun hs => ihf hs (Variance.reverse_le_reverse hpq))
   | shrLoanRegular hi heq hname hle _ ih =>
       exact fun hpq => .shrLoanRegular hi heq hname
         (Variance.le_trans (Variance.reverse_le_reverse hpq) hle) (ih hpq)
@@ -78,6 +87,12 @@ private theorem WfVariance.shared_mono {T_d : TypeDecl} {p : Variance} {sh : Boo
       exact .mutBorrow hi heq hname hle (fun hs => absurd hs (by simp)) ihc
   | shrBorrow hi heq hname hle _ ih => exact .shrBorrow hi heq hname hle ih
   | mutLoan hi heq hname hle _ ih => exact .mutLoan hi heq hname hle ih
+  | resLoan hi hj heq hα hβ hαle hβle _ _ _ _ ihc ihf =>
+      exact .resLoan hi hj heq hα hβ hαle hβle
+        (fun hs => Bool.noConfusion hs) ihc ihf
+  | resBorrow hi hj heq hα hβ hαle hβle _ _ ihp _ =>
+      exact .resBorrow hi hj heq hα hβ hαle hβle ihp
+        (fun hs => Bool.noConfusion hs)
   | shrLoanRegular _ heq _ _ _ ih => exact .shrLoanShared heq ih
   | shrLoanShared heq _ ih => exact .shrLoanShared heq ih
   | box heq _ ih => exact .box heq ih
@@ -478,6 +493,44 @@ private theorem WfVariance.substDecl_wf {T_d U_d : TypeDecl} {p : Variance} {U :
   clear hU hadt
   intro sh q g h
   induction h with
+  | @resLoan _ _ _ _ _ _ τ_p τ_c τ_f i j hi hj heq hαname hβname hαle hβle _ _ _ _ ihc ihf =>
+      subst heq; subst hαname; subst hβname
+      intro hb
+      have hiβ : i < βs.length := by omega
+      have hjβ : j < βs.length := by omega
+      obtain ⟨l, hl, hβ, hle⟩ := hcl i hiβ
+      obtain ⟨m, hm, hγ, hle'⟩ := hcl j hjβ
+      simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
+        TypeDecl.lftArg_getElem hnd hj, List.getElem?_eq_getElem hiβ,
+        List.getElem?_eq_getElem hjβ, Option.getD_some, hβ, hγ]
+      refine .resLoan hl hm rfl rfl rfl ?_ ?_ (fun hs => Bool.noConfusion hs) ?_ ?_
+      · refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle
+        simpa only [TypeDecl.lftVariance_getElem hi] using hαle
+      · rw [Variance.compose_reverse]
+        refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
+        simpa only [TypeDecl.lftVariance_getElem hj] using hβle
+      · exact ihc hnd hndt hlα hcl hlτ hgl
+          (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
+      · exact ihf hnd hndt hlα hcl hlτ hgl
+          (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
+  | @resBorrow _ _ _ _ _ _ τ_p τ_f i j hi hj heq hαname hβname hαle hβle _ _ ihp _ =>
+      subst heq; subst hαname; subst hβname
+      intro hb
+      have hiβ : i < βs.length := by omega
+      have hjβ : j < βs.length := by omega
+      obtain ⟨l, hl, hβ, hle⟩ := hcl i hiβ
+      obtain ⟨m, hm, hγ, hle'⟩ := hcl j hjβ
+      simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
+        TypeDecl.lftArg_getElem hnd hj, List.getElem?_eq_getElem hiβ,
+        List.getElem?_eq_getElem hjβ, Option.getD_some, hβ, hγ]
+      refine .resBorrow hl hm rfl rfl rfl ?_ ?_ ?_ (fun hs => Bool.noConfusion hs)
+      · rw [Variance.compose_reverse]
+        refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle
+        simpa only [TypeDecl.lftVariance_getElem hi] using hαle
+      · refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
+        simpa only [TypeDecl.lftVariance_getElem hj] using hβle
+      · exact ihp hnd hndt hlα hcl hlτ hgl
+          (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
   | lit heq =>
       subst heq
       intro _
@@ -632,6 +685,52 @@ private theorem WfVariance.substDecl_wf_gen {T_d U_d : TypeDecl} {p : Variance} 
   clear hU hadt
   intro sh q g h
   induction h with
+  | @resLoan _ _ _ _ _ _ τ_p τ_c τ_f i j hi hj heq hαname hβname hαle hβle _ _ _ ihp ihc ihf =>
+      subst heq; subst hαname; subst hβname
+      intro hb
+      have hiβ : i < βs.length := by omega
+      have hjβ : j < βs.length := by omega
+      obtain ⟨l, hl, hβ, hle⟩ := hcl i hiβ
+      obtain ⟨m, hm, hγ, hle'⟩ := hcl j hjβ
+      simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
+        TypeDecl.lftArg_getElem hnd hj, List.getElem?_eq_getElem hiβ,
+        List.getElem?_eq_getElem hjβ, Option.getD_some, hβ, hγ]
+      refine .resLoan hl hm rfl rfl rfl ?_ ?_ ?_ ?_ ?_
+      · refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle
+        simpa only [TypeDecl.lftVariance_getElem hi] using hαle
+      · rw [Variance.compose_reverse]
+        refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
+        simpa only [TypeDecl.lftVariance_getElem hj] using hβle
+      · intro hs
+        rw [Variance.compose_reverse]
+        exact ihp hs hnd hndt hlα hcl hlτ hgl
+          (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
+      · exact ihc hnd hndt hlα hcl hlτ hgl
+          (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
+      · exact ihf hnd hndt hlα hcl hlτ hgl
+          (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
+  | @resBorrow _ _ _ _ _ _ τ_p τ_f i j hi hj heq hαname hβname hαle hβle _ _ ihp ihf =>
+      subst heq; subst hαname; subst hβname
+      intro hb
+      have hiβ : i < βs.length := by omega
+      have hjβ : j < βs.length := by omega
+      obtain ⟨l, hl, hβ, hle⟩ := hcl i hiβ
+      obtain ⟨m, hm, hγ, hle'⟩ := hcl j hjβ
+      simp only [Value.substDecl, Option.bind_some, TypeDecl.lftArg_getElem hnd hi,
+        TypeDecl.lftArg_getElem hnd hj, List.getElem?_eq_getElem hiβ,
+        List.getElem?_eq_getElem hjβ, Option.getD_some, hβ, hγ]
+      refine .resBorrow hl hm rfl rfl rfl ?_ ?_ ?_ ?_
+      · rw [Variance.compose_reverse]
+        refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle
+        simpa only [TypeDecl.lftVariance_getElem hi] using hαle
+      · refine Variance.le_trans (Variance.compose_le_compose_right ?_ p) hle'
+        simpa only [TypeDecl.lftVariance_getElem hj] using hβle
+      · exact ihp hnd hndt hlα hcl hlτ hgl
+          (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
+      · intro hs
+        rw [Variance.compose_reverse]
+        exact ihf hs hnd hndt hlα hcl hlτ hgl
+          (fun a ha => hb a (by simp [Value.allLifetimes, ha]))
   | lit heq =>
       subst heq
       intro _

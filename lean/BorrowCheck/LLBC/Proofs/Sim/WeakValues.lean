@@ -185,6 +185,95 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | mutBorrowDeadRight ht hd hc | shrBorrowDeadRight ht hd hc =>
       subst ht
       exact compat_view hc
+  | @resBorrow Γ v τ p f f' view ts ℓ α₀ α β₀ α' β β' hv hl hβ hm hf hs =>
+      subst hv
+      obtain ⟨hpf, hp, hwf, hts⟩ := hw
+      obtain ⟨hview, hlatest⟩ := weak_future hp hts hm
+      have hbase := (weak_latestFuture hp hts).2
+      have hfv := (hbase.symm.trans hpf).trans hf
+      have hviewf := hlatest.symm.trans hfv
+      have hwf' := (hf.wellFormed_iff hD).mp hwf
+      have hwr : (BC.Value.resBorrow α' view β' f').WellFormed D Δ.toBC :=
+        BC.Value.WellFormed.resBorrow_iff.mpr ⟨hviewf, hview, hwf'⟩
+      simp only [Value.toBC]
+      exact (BC.Compat.resBorrow rfl
+        (.mutBorrow rfl rfl hf hlatest)).trans
+        ((BC.Compat.resBorrow rfl (.refl rfl)).symm.trans (hs.toCompat hD hwr))
+  | cyclicResBorrow hv ht hl hm hf hs =>
+      subst hv; subst ht
+      obtain ⟨hfp, hwf, hp, hts⟩ := hw
+      obtain ⟨hview, hlatest⟩ := weak_future hp hts hm
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl hf (hlatest.trans (hs.toCompat hD hview))
+  | activatedResBorrow hv ht hs ih =>
+      subst hv; subst ht
+      simp only [Value.toBC]
+      exact (BC.Compat.resBorrow rfl ((compat_view hw.2.2).symm.trans (ih hw.2.1))).trans
+        (BC.Compat.resBorrow rfl (.refl rfl)).symm
+  | activatedResBorrowSkip hv hs ih =>
+      subst hv
+      simp only [Value.toBC]
+      exact .resBorrow rfl ((compat_view hw.2.2).symm.trans (ih hw.2.1))
+  | resBorrowDeadRight ht hd hs ih =>
+      subst ht
+      exact (ih hw).trans (BC.Compat.resBorrow rfl (.refl rfl)).symm
+  | resLoan hv hl hβ hp hs hm hsub ih =>
+      rename_i Γ v τ vc outp outc f view ts vis ℓ α₀ β₀ β α α' β'
+      subst hv
+      obtain ⟨hwc, hcp, hpf, hwp, hwf, hts⟩ := hw
+      have hcur := ih hwc
+      obtain ⟨hwview, hlatest⟩ := weak_future hwf hts hm
+      have hbase := (weak_latestFuture hwf hts).2
+      have hcf := (compat_view hcp).trans hpf
+      have hcv := hcf.trans (hbase.trans hlatest)
+      have hpc' := hp.symm.trans ((compat_view hcp).symm.trans hcur)
+      have hcf' := hcur.symm.trans hcv
+      have hwr : (BC.Value.resLoan α' outp outc β' view).WellFormed D Δ.toBC :=
+        BC.Value.WellFormed.resLoan_iff.mpr
+        ⟨hpc', hpc'.trans hcf', (hp.wellFormed_iff hD).mp hwp,
+          (hcur.wellFormed_iff hD).mp hwc.toBC, hwview⟩
+      have htarget := (BC.Compat.resLoan rfl hpc' hcf' hcur.symm).symm.trans
+        (hsub.toCompat hD hwr)
+      cases vis with
+      | false =>
+          simp only [Value.toBC]
+          exact .mutLoan rfl ((hbase.symm.trans hcf.symm).trans htarget)
+      | true =>
+          simp only [Value.toBC]
+          exact .resLoan rfl (compat_view hcp).symm (hcf.trans hbase) htarget
+  | @cyclicResLoan Γ v vc τ base view ts vis ℓ β₀ β β' hv hl hm hs =>
+      subst hv
+      obtain ⟨ht, hc⟩ := weak_future hw.2.1 hw.2.2 hm
+      have hc' := (BC.Compat.mutLoan rfl hc.symm).symm.trans
+        (hs.toCompat hD (by simpa only [BC.Value.WellFormed] using ht))
+      cases vis with
+      | false => simpa only [Value.toBC] using hc'
+      | true => simpa only [Value.toBC] using BC.Compat.mutLoan (α := some β) rfl hc'
+  | activatedResLoan hv ht hd hp hs hbody ih =>
+      subst hv; subst ht
+      obtain ⟨hmeta, hwv, hview⟩ := hw
+      obtain ⟨hpc, hpf, hwp, hwc, hwf⟩ := BC.Value.WellFormed.resLoan_iff.mp hmeta
+      have hcur := hs.toCompat hD hwc
+      have hbody := (compat_view hview).symm.trans (ih hwv)
+      have hfuture := hbody.mutLoan_left.symm.mutLoan_left.symm
+      have hpc' := hp.symm.trans (hpc.trans hcur)
+      have hcf' := hcur.symm.trans ((hpc.symm.trans hpf).trans hfuture)
+      simp only [Value.toBC]
+      exact (BC.Compat.resLoan rfl hpc (hpc.symm.trans hpf) hcur).trans
+        (BC.Compat.resLoan rfl hpc' hcf' (.refl rfl)).symm
+  | activatedResLoanSkip hv hs ih =>
+      subst hv
+      obtain ⟨hmeta, hwv, hview⟩ := hw
+      obtain ⟨hpc, hpf, hwp, hwc, hwf⟩ := BC.Value.WellFormed.resLoan_iff.mp hmeta
+      have hcf := hpc.symm.trans hpf
+      simp only [Value.toBC]
+      exact .resLoan rfl hpc hcf
+        ((BC.Compat.mutLoan rfl hcf.symm).symm.trans
+          ((compat_view hview).symm.trans (ih hwv)))
+  | resLoanDeadRight ht hd hpc hcf hs ih =>
+      subst ht
+      exact (ih hw).trans
+        (BC.Compat.resLoan rfl hpc hcf (BC.Compat.mutLoan rfl hcf.symm).symm).symm
 
 theorem SharedSubtypeVT.compatible_from_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ Γwf : BC.LftCtx} {v : Value} {w : LLBC.Value} {τ : BC.Value}
@@ -256,6 +345,37 @@ theorem Copy.weak_preserves_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       refine ⟨hw', ?_⟩
       simp only [Value.toBC]
       exact .mutLoan rfl hc'
+  | activatedResBorrowSkip hv hc ih =>
+      subst hv
+      obtain ⟨hw', hc'⟩ := ih hw.2.1
+      refine ⟨hw', ?_⟩
+      simp only [Value.toBC]
+      exact .resBorrow rfl ((compat_view hw.2.2).symm.trans hc')
+  | activatedResLoanSkip hv hc ih =>
+      subst hv
+      obtain ⟨hmeta, hwv, hview⟩ := hw
+      obtain ⟨hpc, hpf, hp, hc, hf⟩ := BC.Value.WellFormed.resLoan_iff.mp hmeta
+      obtain ⟨hw', hc'⟩ := ih hwv
+      have hcf := hpc.symm.trans hpf
+      refine ⟨hw', ?_⟩
+      simp only [Value.toBC]
+      exact .resLoan rfl hpc hcf
+        ((BC.Compat.mutLoan rfl hcf.symm).symm.trans ((compat_view hview).symm.trans hc'))
+  | resLoan hv hl hc ih =>
+      rename_i v v' vc vis ℓ α₀ β₀ β α p f ts
+      subst hv
+      obtain ⟨hwc, hcp, hpf, hp, hf, hts⟩ := hw
+      obtain ⟨hw', hc'⟩ := ih hwc
+      have hcf := (compat_view hcp).trans hpf
+      have hseq := (weak_latestFuture hf hts).2
+      refine ⟨hw', ?_⟩
+      cases vis with
+      | false =>
+          simp only [Value.toBC]
+          exact .mutLoan rfl (hseq.symm.trans (hcf.symm.trans hc'))
+      | true =>
+          simp only [Value.toBC]
+          exact .resLoan rfl (compat_view hcp).symm (hcf.trans hseq) hc'
   | deadMutBorrowSkip hv hc ih =>
       subst hv
       obtain ⟨hw', hc'⟩ := ih hw.2.2.1

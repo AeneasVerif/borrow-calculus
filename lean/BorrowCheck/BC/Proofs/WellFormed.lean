@@ -46,6 +46,19 @@ its recursive equations without unfolding the recursion machinery. -/
     (Value.box τ).WellFormed D Δ ↔ τ.WellFormed D Δ := by
   rw [Value.WellFormed]
 
+@[simp] theorem Value.WellFormed.resLoan_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {α β : Option Lifetime} {τ_p τ_c τ_f : Value} :
+    (Value.resLoan α τ_p τ_c β τ_f).WellFormed D Δ ↔
+      Compat D τ_p τ_c ∧ Compat D τ_p τ_f ∧
+        τ_p.WellFormed D Δ ∧ τ_c.WellFormed D Δ ∧ τ_f.WellFormed D Δ := by
+  rw [Value.WellFormed]
+
+@[simp] theorem Value.WellFormed.resBorrow_iff {D : DeclCtx} {Δ : TyVarCtx}
+    {α β : Option Lifetime} {τ_p τ_f : Value} :
+    (Value.resBorrow α τ_p β τ_f).WellFormed D Δ ↔
+      Compat D τ_p τ_f ∧ τ_p.WellFormed D Δ ∧ τ_f.WellFormed D Δ := by
+  rw [Value.WellFormed]
+
 @[simp] theorem Value.WellFormed.bot_iff {D : DeclCtx} {Δ : TyVarCtx} {τ : Value} :
     (Value.bot τ).WellFormed D Δ ↔ τ.WellFormed D Δ := by
   rw [Value.WellFormed]

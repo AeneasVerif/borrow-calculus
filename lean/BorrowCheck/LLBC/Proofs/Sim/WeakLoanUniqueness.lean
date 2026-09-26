@@ -149,26 +149,44 @@ theorem EnvSubtype.weak_sharedLoanUnique {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact congrArg₂ Path.mk hpos hprojs
 
 private theorem loan_read_loanSet {Ω : Env} {π : Path} {v : Value} {ℓ : LoanId}
-    (hr : EnvRead Ω π v) (hid : v.loanId = some ℓ) : ℓ ∈ Ω.loanSet := by
-  apply hr.loanSet_subset
-  rcases Value.loanId_eq_some_iff.mp hid with
-    ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩
-  · simp [Value.loanSet, Value.loans]
-  · simp [Value.loanSet, Value.loans]
-  · simp [Value.loanSet, Value.loans]
+    (hr : EnvRead Ω π v) (hid : v.loanId = some ℓ) : ℓ ∈ Ω.loanSet :=
+  hr.loanSet_subset (Value.loanId_mem_loanSet hid)
+
+theorem EnvSubtype.reservedRecordsRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') : Env.ReservedRecordsRel D Δ Γ Ω Ω' := by
+  intro i
+  cases hl : Ω.lookup i with
+  | none =>
+      cases hl' : Ω'.lookup i with
+      | none => exact .none
+      | some v' =>
+          obtain ⟨v, Λ, hv, hΛ, hs⟩ := h.lookup hl'
+          rw [hl] at hv
+          cases hv
+  | some v =>
+      obtain ⟨v', Λ, hv', hΛ, hs⟩ := h.lookup_source hl
+      rw [hv']
+      exact .some hs.reservedRecords
+
+def loanKind : Value → Nat
+  | .mutLoan .. => 1
+  | .cyclicMutLoan .. => 2
+  | .resLoan .. => 4
+  | .cyclicResLoan .. => 5
+  | _ => 3
 
 private theorem EnvSubtype.loan_origin_or_fresh {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {v : Value}
     (hr : EnvRead Ω' π v) (hid : v.loanId = some ℓ) :
     (∃ π₀ v₀, EnvRead Ω π₀ v₀ ∧ v₀.loanId = some ℓ ∧
-      (match v₀ with | .mutLoan .. => (1 : Nat) | .cyclicMutLoan .. => 2 | _ => 3) =
-        (match v with | .mutLoan .. => (1 : Nat) | .cyclicMutLoan .. => 2 | _ => 3) ∧
+      loanKind v₀ = loanKind v ∧
       π₀.pos = π.pos ∧ PathElems.branches π₀.projs = PathElems.branches π.projs) ∨
-    ((match v with | .mutLoan .. => (1 : Nat) | .cyclicMutLoan .. => 2 | _ => 3) = 3 ∧
+    (loanKind v = 3 ∧
       ℓ ∉ Ω.loanSet) := by
   rcases Value.loanId_eq_some_iff.mp hid with
-    ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩
+    ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩ |
+    ⟨vis, α₀, α, p, vc, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, vc, rfl⟩
   · obtain ⟨π₀, vis₀, β₀, β, ts₀, hr₀, hpos, hbranches⟩ := h.mutLoan_origin hr
     exact .inl ⟨π₀, _, hr₀, rfl, rfl, hpos, hbranches⟩
   · obtain ⟨π₀, vis₀, β, ts₀, hr₀, hpos, hbranches⟩ := h.cyclicLoan_origin hr
@@ -177,16 +195,27 @@ private theorem EnvSubtype.loan_origin_or_fresh {D : BC.DeclCtx} {Δ : TyVarCtx}
       ⟨π₀, vis₀, β, w, hr₀, hpos, hbranches⟩ | hf
     · exact .inl ⟨π₀, _, hr₀, rfl, rfl, hpos, hbranches⟩
     · exact .inr ⟨rfl, hf⟩
+  · obtain ⟨ρ, vis₀, α', p₀, c₀, β', ts₀, hs, hp, hpos, ht⟩ :=
+      h.reservedRecordsRel.resLoan_origin hr
+    exact .inl ⟨ρ, _, hs, rfl, rfl, hpos, PathElems.branches_eq_of_borrowTrace_eq ht⟩
+  · obtain ⟨ρ, vis₀, β', ts₀, hs, hpos, ht⟩ := h.reservedRecordsRel.cyclicResLoan_origin hr
+    exact .inl ⟨ρ, _, hs, rfl, rfl, hpos, PathElems.branches_eq_of_borrowTrace_eq ht⟩
 
-theorem EnvSubtype.weak_loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx}
+theorem Env.WeakWellFormed.loanUnique_of_origins {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env}
-    (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
+    (hs : Ω.WeakWellFormed D Δ Γ) (hrecords : Env.ReservedRecordsRel D Δ Γ Ω Ω')
+    (hshared : ∀ {π π' vis vis' ℓ α β v v'}, EnvRead Ω' π (.shrLoan vis ℓ α v) →
+      EnvRead Ω' π' (.shrLoan vis' ℓ β v') → π' = π)
+    (horigin : ∀ {π ℓ v}, EnvRead Ω' π v → v.loanId = some ℓ →
+      (∃ π₀ v₀, EnvRead Ω π₀ v₀ ∧ v₀.loanId = some ℓ ∧ loanKind v₀ = loanKind v ∧
+        π₀.pos = π.pos ∧ π₀.projs.branches = π.projs.branches) ∨
+      (loanKind v = 3 ∧ ℓ ∉ Ω.loanSet))
     {π π' : Path} {ℓ : LoanId} {v v' : Value}
     (hr : EnvRead Ω' π v) (hr' : EnvRead Ω' π' v')
     (hid : v.loanId = some ℓ) (hid' : v'.loanId = some ℓ) : π' = π := by
-  rcases h.loan_origin_or_fresh hr hid with
+  rcases horigin hr hid with
     ⟨π₀, v₀, h₀, hid₀, hkind, hpos, hbranches⟩ | ⟨hkind, hf⟩
-  · rcases h.loan_origin_or_fresh hr' hid' with
+  · rcases horigin hr' hid' with
       ⟨π₀', v₀', h₀', hid₀', hkind', hpos', hbranches'⟩ | ⟨hkind', hf'⟩
     · have he := hs.loanUnique h₀ h₀' hid₀ hid₀'
       subst π₀'
@@ -197,35 +226,80 @@ theorem EnvSubtype.weak_loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx}
       have htargetBranches : PathElems.branches π.projs = PathElems.branches π'.projs :=
         hbranches.symm.trans hbranches'
       rcases Value.loanId_eq_some_iff.mp hid with
-        ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩
+        ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩ |
+        ⟨vis, α₀, α, p, vc, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, vc, rfl⟩
       · rcases Value.loanId_eq_some_iff.mp hid' with
           ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
+          | ⟨vis', γ₀, γ, p', vc', δ₀, δ, f', ss, rfl⟩ | ⟨vis', γ₀, γ, f', ss, vc', rfl⟩
         · exact EnvRead.mutLoan_paths_eq_of_branches hr hr' htargetPos htargetBranches
         · cases hsame
         · cases hsame
+        · cases hsame
+        · cases hsame
       · rcases Value.loanId_eq_some_iff.mp hid' with
           ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
+          | ⟨vis', γ₀, γ, p', vc', δ₀, δ, f', ss, rfl⟩ | ⟨vis', γ₀, γ, f', ss, vc', rfl⟩
         · cases hsame
         · exact EnvRead.cyclicMutLoan_paths_eq_of_branches hr hr' htargetPos htargetBranches
         · cases hsame
+        · cases hsame
+        · cases hsame
       · rcases Value.loanId_eq_some_iff.mp hid' with
           ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
+          | ⟨vis', γ₀, γ, p', vc', δ₀, δ, f', ss, rfl⟩ | ⟨vis', γ₀, γ, f', ss, vc', rfl⟩
         · cases hsame
         · cases hsame
-        · exact h.weak_sharedLoanUnique hs hr hr'
+        · exact hshared hr hr'
+        · cases hsame
+        · cases hsame
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨vis', γ₀, γ, σ, ss, rfl⟩ | ⟨vis', γ, σ, ss, rfl⟩ | ⟨vis', γ, w, rfl⟩ |
+          ⟨vis', γ₀, γ, p', vc', δ₀, δ, f', ss, rfl⟩ | ⟨vis', γ₀, γ, f', ss, vc', rfl⟩
+        · cases hsame
+        · cases hsame
+        · cases hsame
+        · exact hrecords.unique true
+            (fun hp hq hi hi' => hs.loanUnique hp hq hi hi')
+            hr hr' rfl rfl (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
+        · cases hsame
+      · rcases Value.loanId_eq_some_iff.mp hid' with
+          ⟨vis', γ₀, γ, σ, ss, rfl⟩ | ⟨vis', γ, σ, ss, rfl⟩ | ⟨vis', γ, w, rfl⟩ |
+          ⟨vis', γ₀, γ, p', vc', δ₀, δ, f', ss, rfl⟩ | ⟨vis', γ₀, γ, f', ss, vc', rfl⟩
+        · cases hsame
+        · cases hsame
+        · cases hsame
+        · cases hsame
+        · exact hrecords.unique true
+            (fun hp hq hi hi' => hs.loanUnique hp hq hi hi')
+            hr hr' rfl rfl (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
     · exact (hf' (loan_read_loanSet h₀ hid₀)).elim
-  · rcases h.loan_origin_or_fresh hr' hid' with
+  · rcases horigin hr' hid' with
       ⟨π₀', v₀', h₀', hid₀', hkind', hpos', hbranches'⟩ | ⟨hkind', hf'⟩
     · exact (hf (loan_read_loanSet h₀' hid₀')).elim
     · rcases Value.loanId_eq_some_iff.mp hid with
-        ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩
+        ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩ |
+        ⟨vis, α₀, α, p, vc, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, vc, rfl⟩
       · cases hkind
       · cases hkind
       · rcases Value.loanId_eq_some_iff.mp hid' with
           ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
+          | ⟨vis', γ₀, γ, p', vc', δ₀, δ, f', ss, rfl⟩ | ⟨vis', γ₀, γ, f', ss, vc', rfl⟩
         · cases hkind'
         · cases hkind'
-        · exact h.weak_sharedLoanUnique hs hr hr'
+        · exact hshared hr hr'
+        · cases hkind'
+        · cases hkind'
+      · cases hkind
+      · cases hkind
+
+theorem EnvSubtype.weak_loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
+    {π π' : Path} {ℓ : LoanId} {v v' : Value}
+    (hr : EnvRead Ω' π v) (hr' : EnvRead Ω' π' v')
+    (hid : v.loanId = some ℓ) (hid' : v'.loanId = some ℓ) : π' = π :=
+  hs.loanUnique_of_origins h.reservedRecordsRel (h.weak_sharedLoanUnique hs)
+    (fun hr hi => h.loan_origin_or_fresh hr hi) hr hr' hid hid'
 
 theorem EnvSubtype.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : EnvSubtype D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ) :

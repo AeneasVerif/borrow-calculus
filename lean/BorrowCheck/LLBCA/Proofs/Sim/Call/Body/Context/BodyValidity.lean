@@ -41,6 +41,15 @@ theorem allValid_subst {Ξ Γ : BC.LftCtx} {σ : BC.Subst}
       intro h
       simp only [BC.Value.subst, hL]
       exact ⟨hopt h.1, ihp h.2.1, ihc h.2.2⟩
+  | resLoan α p c β f ihp ihc ihf =>
+      intro h
+      simp only [BC.Value.subst, hL]
+      exact ⟨hopt h.1, hopt h.2.1, ihp h.2.2.1,
+        ihc h.2.2.2.1, ihf h.2.2.2.2⟩
+  | resBorrow α p β f ihp ihf =>
+      intro h
+      simp only [BC.Value.subst, hL]
+      exact ⟨hopt h.1, hopt h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
   | shrBorrow α τ ih =>
       intro h
       simp only [BC.Value.subst, hL]
@@ -103,6 +112,21 @@ theorem wellFormed_typeVars {D : BC.DeclCtx} {Δ : BC.TyVarCtx} :
       rcases Finset.mem_union.mp ha with ha | ha
       · exact ihp h.2.1 a ha
       · exact ihc h.2.2 a ha
+  | resLoan α p c β f ihp ihc ihf =>
+      intro h a ha
+      simp only [BC.Value.WellFormed] at h
+      simp only [BC.Value.typeVars, Finset.mem_union] at ha
+      rcases ha with (ha | ha) | ha
+      · exact ihp h.2.2.1 a ha
+      · exact ihc h.2.2.2.1 a ha
+      · exact ihf h.2.2.2.2 a ha
+  | resBorrow α p β f ihp ihf =>
+      intro h a ha
+      simp only [BC.Value.WellFormed] at h
+      simp only [BC.Value.typeVars, Finset.mem_union] at ha
+      rcases ha with ha | ha
+      · exact ihp h.2.1 a ha
+      · exact ihf h.2.2 a ha
   | shrBorrow α τ ih => simpa only [BC.Value.WellFormed, BC.Value.typeVars] using ih
   | mutLoan α τ ih => simpa only [BC.Value.WellFormed, BC.Value.typeVars] using ih
   | shrLoan α τ ih => simpa only [BC.Value.WellFormed, BC.Value.typeVars] using ih

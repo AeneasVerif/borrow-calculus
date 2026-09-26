@@ -29,6 +29,42 @@ theorem CurrentViews.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hw : w.WellFormed D Δ Γwf Α₁ allow₁)
     (h : SharedSubtypeVT D Δ Γ v σ) : SharedSubtypeVT D Δ Γ w σ := by
   induction h generalizing w Γwf Α₀ Α₁ allow₀ allow₁ with
+  | resLoanDeadRight ht hd hp hf hi ih =>
+      exact .resLoanDeadRight ht hd hp hf (ih hrel hsrc hw)
+  | resBorrowDeadRight ht hd hi ih =>
+      exact .resBorrowDeadRight ht hd (ih hrel hsrc hw)
+  | resLoan hv ha hb hp hc hm hs ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .resLoan rfl ha hb hp hc hm hs
+  | resBorrow hv ha hb hm hf hs =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .resBorrow rfl ha hb hm hf hs
+  | cyclicResLoan hv hb hm hs =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .cyclicResLoan rfl hb hm hs
+  | cyclicResBorrow hv ht hb hm hf hc =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .cyclicResBorrow rfl ht hb hm hf hc
+  | activatedResLoan hv ht hd hp hc hl ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .activatedResLoan rfl ht hd hp hc hl
+  | activatedResBorrow hv ht hb ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .activatedResBorrow rfl ht hb
+  | activatedResLoanSkip hv hi ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .activatedResLoanSkip rfl hi
+  | activatedResBorrowSkip hv hi ih =>
+      rw [hv] at hrel
+      rw [hrel.invert]
+      exact .activatedResBorrowSkip rfl hi
   | lit hv hσ =>
       rw [hv] at hrel
       rw [hrel.invert]

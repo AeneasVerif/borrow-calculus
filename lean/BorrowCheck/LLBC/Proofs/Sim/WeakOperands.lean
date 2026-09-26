@@ -82,10 +82,7 @@ theorem cons_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
       obtain ⟨ρ, he, hs⟩ := read_lit_tail hr (by intro he; cases he)
       obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml hs
       exact ⟨succPath σ, vis, α, τ, ts, read_succ hl, ht⟩
-  · intro π vis ℓ α τ ts hr
-    obtain ⟨ρ, rfl, hs⟩ := read_lit_tail hr (by intro he; cases he)
-    obtain ⟨σ, β, tp, tc, vc, hb, hp⟩ := h.2 hs
-    exact ⟨succPath σ, β, tp, tc, vc, read_succ hb, congrArg Nat.succ hp.1, hp.2⟩
+  · exact h.2.consAnon Value.ClosedCycles.lit
 
 theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {lv : Literal}
     (h : LLBC.SimInv D Δ Γ (Env.consAnon (.lit lv) Ω)) : LLBC.SimInv D Δ Γ Ω := by
@@ -113,10 +110,7 @@ theorem tail_lit {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {l
       obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml (read_succ hr)
       obtain ⟨σ', he, hl'⟩ := read_lit_tail hl (by intro he; cases he)
       exact ⟨σ', vis, α, τ, ts, hl', ht⟩
-  · intro π vis ℓ α τ ts hr
-    obtain ⟨σ, β, tp, tc, vc, hb, hp⟩ := h.2 (read_succ hr)
-    obtain ⟨σ', rfl, hb'⟩ := read_lit_tail hb (by intro he; cases he)
-    exact ⟨σ', β, tp, tc, vc, hb', Nat.succ.inj hp.1, hp.2⟩
+  · exact h.2.tail_consAnon
 
 theorem bindings_cons {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
     (h : ∀ p ∈ Ω.bindings, p.2.WeakWellFormed D Δ) (hv : v.WeakWellFormed D Δ) :
@@ -191,12 +185,10 @@ theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       exact hc.move_operand hp hw
   | copy hop hp hcopy henv =>
       subst henv
-      intro π vis ℓ α τ ts hr
-      exact Env.ClosedCycles.consAnon hc hcopy.closedCycles hr
+      exact Env.ClosedCycles.consAnon hc hcopy.closedCycles
   | lit hop hv henv =>
       subst hv; subst henv
-      intro π vis ℓ α τ ts hr
-      exact Env.ClosedCycles.consAnon hc Value.ClosedCycles.lit hr
+      exact Env.ClosedCycles.consAnon hc Value.ClosedCycles.lit
   | @tuple Ω op v Ω' ops vs Ωs hop hv henvs hstart hend hvalues hsteps ih =>
       subst hv
       have hstack : (Env.consAnonList vs.reverse Ωs[ops.length]).ClosedCycles :=
@@ -205,9 +197,8 @@ theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       have hvs : ∀ v ∈ vs, v.ClosedCycles := by
         intro v hv
         exact hstack.mem_consAnonList (by simpa only [List.mem_reverse] using hv)
-      intro π vis ℓ α τ ts hr
       exact Env.ClosedCycles.consAnon hstack.tail_consAnonList
-        (Value.ClosedCycles.tuple (fun i hi => hvs _ (List.getElem_mem hi))) hr
+        (Value.ClosedCycles.tuple (fun i hi => hvs _ (List.getElem_mem hi)))
   | @cons Ω op v Ω' T n αs τs ops vs τf Ωs Td
       hop hv hd hn hα hτ hl hargs henvs hstart hend hvalues hsteps heq hlen hf ih =>
       subst hv
@@ -217,9 +208,8 @@ theorem EvalOp.closed_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       have hvs : ∀ v ∈ vs, v.ClosedCycles := by
         intro v hv
         exact hstack.mem_consAnonList (by simpa only [List.mem_reverse] using hv)
-      intro π vis ℓ α τ ts hr
       exact Env.ClosedCycles.consAnon hstack.tail_consAnonList
-        (Value.ClosedCycles.adt (fun i hi => hvs _ (List.getElem_mem hi))) hr
+        (Value.ClosedCycles.adt (fun i hi => hvs _ (List.getElem_mem hi)))
 
 private theorem weak_cons {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {n : Nat} {Td : BC.TypeDecl} {αs : List Lifetime}

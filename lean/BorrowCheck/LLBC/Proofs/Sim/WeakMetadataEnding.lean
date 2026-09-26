@@ -13,6 +13,22 @@ theorem Value.EndLifetimes.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     BC.Compat D v.toBC w.toBC :=
   ((h.toBC hn).wellFormed_compat hD).2 hw.toBC
 
+private theorem weak_sequence_end {D : BC.DeclCtx} {δ : BC.TyVarCtx} {Γ : BC.LftCtx}
+    {t t' : BC.Value} {ts ts' : List BC.Value}
+    (hD : D.WellFormed) (he : t.EndLifetimes D Γ t') (hlen : ts.length = ts'.length)
+    (hes : ∀ i (hi : i < ts.length), ts[i].EndLifetimes D Γ ts'[i])
+    (hw : t.WellFormed D δ)
+    (hs : ∀ s ∈ ts, s.WellFormed D δ ∧ BC.Compat D t s) :
+    t'.WellFormed D δ ∧ ∀ s ∈ ts', s.WellFormed D δ ∧ BC.Compat D t' s := by
+  have ht := he.wellFormed_compat (Δ := δ) hD
+  refine ⟨ht.1.mp hw, ?_⟩
+  intro s hmem
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hmem
+  have hi₀ : i < ts.length := by omega
+  obtain ⟨hwi, hci⟩ := hs _ (List.getElem_mem hi₀)
+  have hei := (hes i hi₀).wellFormed_compat (Δ := δ) hD
+  exact ⟨hei.1.mp hwi, (ht.2 hw).symm.trans (hci.trans (hei.2 hwi))⟩
+
 private theorem weak_adt_from_ctor {D : BC.DeclCtx} {Δ : TyVarCtx}
     {T : String} {n : Nat} {cons : Bool} {αs : Option (List (Option Lifetime))}
     {ts : List BC.Value} {vs : List Value}
@@ -54,6 +70,70 @@ theorem Value.EndLifetimes.weak_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.
     w.WeakWellFormed D Δ := by
   revert hw hn
   induction h with
+  | resBorrow hv hw hp hlen hs hf =>
+      intro hweak hno
+      subst hv; subst hw
+      obtain ⟨hpf, hwp, hwf, hts⟩ := hweak
+      obtain ⟨hwp', hts'⟩ := weak_sequence_end hD hp hlen hs hwp hts
+      have hcp := (hp.wellFormed_compat hD).2 hwp
+      have hcf := (hf.wellFormed_compat hD).2 hwf
+      exact ⟨hcp.symm.trans (hpf.trans hcf), hwp', (hf.wellFormed_compat hD).1.mp hwf, hts'⟩
+  | cyclicResBorrow hv hw hp hlen hs hf =>
+      intro hweak hno
+      subst hv; subst hw
+      obtain ⟨hfp, hwf, hwp, hts⟩ := hweak
+      obtain ⟨hwp', hts'⟩ := weak_sequence_end hD hp hlen hs hwp hts
+      have hcp := (hp.wellFormed_compat hD).2 hwp
+      have hcf := (hf.wellFormed_compat hD).2 hwf
+      exact ⟨hcf.symm.trans (hfp.trans hcp), (hf.wellFormed_compat hD).1.mp hwf, hwp', hts'⟩
+  | activatedResBorrow hv hw hp hf he ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      obtain ⟨hmeta, hwc, htype⟩ := hweak
+      obtain ⟨hpf, hwp, hwf⟩ := BC.Value.WellFormed.resBorrow_iff.mp hmeta
+      have hp' := hp.wellFormed_compat (Δ := Δ.toBC) hD
+      have hf' := hf.wellFormed_compat (Δ := Δ.toBC) hD
+      have hcp := hp'.2 hwp
+      have hcf := hf'.2 hwf
+      exact ⟨BC.Value.WellFormed.resBorrow_iff.mpr
+          ⟨hcp.symm.trans (hpf.trans hcf), hp'.1.mp hwp, hf'.1.mp hwf⟩,
+        ih hwc hno.2.2, (he.weak_compat hD hwc hno.2.2).symm.trans
+          (htype.trans (.mutBorrow rfl rfl hcf hcp))⟩
+  | resLoan hv hw hp he hf hlen hs ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      obtain ⟨hwc, hcp, hpf, hwp, hwf, hts⟩ := hweak
+      obtain ⟨hwf', hts'⟩ := weak_sequence_end hD hf hlen hs hwf hts
+      have hp' := hp.wellFormed_compat (Δ := Δ.toBC) hD
+      have hpc := hp'.2 hwp
+      have hfc := (hf.wellFormed_compat hD).2 hwf
+      exact ⟨ih hwc hno.2.2.2.2,
+        (he.weak_compat hD hwc hno.2.2.2.2).symm.trans (hcp.trans hpc),
+        hpc.symm.trans (hpf.trans hfc), hp'.1.mp hwp, hwf', hts'⟩
+  | activatedResLoan hv hw hp hc hf he ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      obtain ⟨hmeta, hwv, htype⟩ := hweak
+      obtain ⟨hpc, hpf, hwp, hwc, hwf⟩ := BC.Value.WellFormed.resLoan_iff.mp hmeta
+      have hp' := hp.wellFormed_compat (Δ := Δ.toBC) hD
+      have hc' := hc.wellFormed_compat (Δ := Δ.toBC) hD
+      have hf' := hf.wellFormed_compat (Δ := Δ.toBC) hD
+      exact ⟨BC.Value.WellFormed.resLoan_iff.mpr
+          ⟨(hp'.2 hwp).symm.trans (hpc.trans (hc'.2 hwc)),
+            (hp'.2 hwp).symm.trans (hpf.trans (hf'.2 hwf)),
+            hp'.1.mp hwp, hc'.1.mp hwc, hf'.1.mp hwf⟩,
+        ih hwv hno.2.2, (he.weak_compat hD hwv hno.2.2).symm.trans
+          (htype.trans ((BC.Compat.mutLoan rfl (hf'.2 hwf)).trans
+            (BC.Compat.mutLoan rfl (.refl rfl)).symm))⟩
+  | cyclicResLoan hv hw hf hlen hs he ih =>
+      intro hweak hno
+      subst hv; subst hw
+      simp only [Value.noLifetimeFor] at hno
+      obtain ⟨hwc, hwf, hts⟩ := hweak
+      exact ⟨ih hwc hno.2.2, weak_sequence_end hD hf hlen hs hwf hts⟩
   | lit hv hw =>
       intro hweak hno
       subst hv; subst hw
@@ -229,6 +309,15 @@ theorem Value.EndLifetimes.childAt {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) (e : PathElem) :
     Option.Rel (Value.EndLifetimes D Γ) (v.childAt e) (w.childAt e) := by
   cases h with
+  | resBorrow hv hw | cyclicResBorrow hv hw =>
+      subst hv; subst hw
+      simp [Value.childAt]
+  | activatedResBorrow hv hw hp hf he | activatedResLoan hv hw hp hc hf he
+  | resLoan hv hw hp he hf hlen hts | cyclicResLoan hv hw hf hlen hts he =>
+      subst hv; subst hw
+      cases e with
+      | loan => exact .some he
+      | var | deref | bot | cycle | field => simp [Value.childAt]
   | lit hv hw | mutLoan hv hw | cyclicMutLoan hv hw | shrBorrow hv hw
   | deadMutBorrowNone hv hw | deadShrBorrowNone hv hw | botNone hv hw =>
       subst hv; subst hw
@@ -316,7 +405,9 @@ theorem Value.EndLifetimes.ids {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | deadMutBorrowNone hv hw | deadMutBorrowSome hv hw | cyclicMutLoan hv hw
   | cyclicMutBorrow hv hw | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw
   | shrBorrow hv hw | deadShrBorrowNone hv hw | deadShrBorrowSome hv hw
-  | box hv hw | adt hv hw | cons hv hw | botNone hv hw | botSome hv hw =>
+  | box hv hw | adt hv hw | cons hv hw | botNone hv hw | botSome hv hw
+  | resBorrow hv hw | activatedResBorrow hv hw | cyclicResBorrow hv hw
+  | resLoan hv hw | activatedResLoan hv hw | cyclicResLoan hv hw =>
       subst hv; subst hw
       exact ⟨rfl, rfl⟩
 
@@ -341,7 +432,9 @@ theorem Value.EndLifetimes.mutable_heads {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | lit hv hw | var hv hw | tuple hv hw | deadMutBorrowNone hv hw | deadMutBorrowSome hv hw
   | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw | shrBorrow hv hw
   | deadShrBorrowNone hv hw | deadShrBorrowSome hv hw | box hv hw | adt hv hw | cons hv hw
-  | botNone hv hw | botSome hv hw => subst hv; trivial
+  | botNone hv hw | botSome hv hw | resBorrow hv hw | activatedResBorrow hv hw
+  | cyclicResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw | cyclicResLoan hv hw =>
+      subst hv; trivial
 
 theorem Value.EndLifetimes.mutable_heads_back {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {v w : Value} (h : Value.EndLifetimes D Γ v w) :
@@ -364,7 +457,47 @@ theorem Value.EndLifetimes.mutable_heads_back {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | lit hv hw | var hv hw | tuple hv hw | deadMutBorrowNone hv hw | deadMutBorrowSome hv hw
   | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw | shrBorrow hv hw
   | deadShrBorrowNone hv hw | deadShrBorrowSome hv hw | box hv hw | adt hv hw | cons hv hw
-  | botNone hv hw | botSome hv hw => subst hw; trivial
+  | botNone hv hw | botSome hv hw | resBorrow hv hw | activatedResBorrow hv hw
+  | cyclicResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw | cyclicResLoan hv hw =>
+      subst hw; trivial
+
+private theorem Value.EndLifetimes.cyclicReserved_heads {D : BC.DeclCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : Value.EndLifetimes D Γ v w) :
+    match v with
+    | .cyclicResBorrow ℓ β₀ β _ _ _ =>
+        ∃ f p ts, w = .cyclicResBorrow ℓ β₀ β f p ts
+    | .cyclicResLoan vis ℓ β₀ β _ _ _ =>
+        ∃ f ts c, w = .cyclicResLoan vis ℓ β₀ β f ts c
+    | _ => True := by
+  cases h with
+  | cyclicResBorrow hv hw => subst hv; exact ⟨_, _, _, hw⟩
+  | cyclicResLoan hv hw => subst hv; exact ⟨_, _, _, hw⟩
+  | lit hv hw | var hv hw | tuple hv hw | mutLoan hv hw | mutBorrow hv hw
+  | deadMutBorrowNone hv hw | deadMutBorrowSome hv hw | cyclicMutLoan hv hw
+  | cyclicMutBorrow hv hw | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw
+  | shrBorrow hv hw | deadShrBorrowNone hv hw | deadShrBorrowSome hv hw
+  | box hv hw | adt hv hw | cons hv hw | botNone hv hw | botSome hv hw
+  | resBorrow hv hw | activatedResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw =>
+      subst hv; trivial
+
+private theorem Value.EndLifetimes.cyclicReserved_heads_back {D : BC.DeclCtx} {Γ : BC.LftCtx}
+    {v w : Value} (h : Value.EndLifetimes D Γ v w) :
+    match w with
+    | .cyclicResBorrow ℓ β₀ β _ _ _ =>
+        ∃ f p ts, v = .cyclicResBorrow ℓ β₀ β f p ts
+    | .cyclicResLoan vis ℓ β₀ β _ _ _ =>
+        ∃ f ts c, v = .cyclicResLoan vis ℓ β₀ β f ts c
+    | _ => True := by
+  cases h with
+  | cyclicResBorrow hv hw => subst hw; exact ⟨_, _, _, hv⟩
+  | cyclicResLoan hv hw => subst hw; exact ⟨_, _, _, hv⟩
+  | lit hv hw | var hv hw | tuple hv hw | mutLoan hv hw | mutBorrow hv hw
+  | deadMutBorrowNone hv hw | deadMutBorrowSome hv hw | cyclicMutLoan hv hw
+  | cyclicMutBorrow hv hw | virtualMutLoan hv hw | fakeMutLoan hv hw | shrLoan hv hw
+  | shrBorrow hv hw | deadShrBorrowNone hv hw | deadShrBorrowSome hv hw
+  | box hv hw | adt hv hw | cons hv hw | botNone hv hw | botSome hv hw
+  | resBorrow hv hw | activatedResBorrow hv hw | resLoan hv hw | activatedResLoan hv hw =>
+      subst hw; trivial
 
 theorem Env.EndLifetimes.lookup {D : BC.DeclCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.EndLifetimes D Γ Ω Ω') (i : Nat) :
@@ -471,13 +604,21 @@ theorem Env.EndLifetimes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
 
 theorem Env.EndLifetimes.closedCycles {D : BC.DeclCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (h : Env.EndLifetimes D Γ Ω Ω') (hc : Ω.ClosedCycles) : Ω'.ClosedCycles := by
-  intro π vis ℓ α tf ts hr
-  obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
-  obtain ⟨tf₀, ts₀, rfl, htf⟩ := he₀.mutable_heads_back
-  obtain ⟨π_b, β, tp, tc, vc, hb, hprefix⟩ := hc h₀
-  obtain ⟨vb, hb', heb⟩ := h.read hb
-  obtain ⟨tp', tc', vc', rfl, hvc⟩ := heb.mutable_heads
-  exact ⟨π_b, β, tp', tc', vc', hb', hprefix⟩
+  constructor
+  · intro π vis ℓ α tf ts hr
+    obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
+    obtain ⟨tf₀, ts₀, rfl, htf⟩ := he₀.mutable_heads_back
+    obtain ⟨π_b, β, tp, tc, vc, hb, hprefix⟩ := hc.1 h₀
+    obtain ⟨vb, hb', heb⟩ := h.read hb
+    obtain ⟨tp', tc', vc', rfl, hvc⟩ := heb.mutable_heads
+    exact ⟨π_b, β, tp', tc', vc', hb', hprefix⟩
+  · intro π ℓ β₀ β f p ts hr
+    obtain ⟨v₀, h₀, he₀⟩ := h.read_inv hr
+    obtain ⟨f₀, p₀, ts₀, rfl⟩ := he₀.cyclicReserved_heads_back
+    obtain ⟨π_l, vis, β_l, f_l, ts_l, vc, hl, hprefix⟩ := hc.2 h₀
+    obtain ⟨vl, hl', hel⟩ := h.read hl
+    obtain ⟨f', ts', vc', rfl⟩ := hel.cyclicReserved_heads
+    exact ⟨π_l, vis, β_l, f', ts', vc', hl', hprefix⟩
 
 end BorrowCheck.LLBCA
 

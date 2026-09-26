@@ -8,16 +8,9 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Move.Moveable
 
 namespace BorrowCheck.LLBCA
 
-/-- Mutable operational provenance supplies the empty local index, including
-    cyclic redirection through a well-formed CMB's stored body. -/
-theorem Env.WellFormedAndLive.mutable_place_wf {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {Γ : BC.LftCtx} {Ω : Env} {p : BC.Place} {v : Value} {π : Path}
-    (hinv : Env.WellFormedAndLive D Δ Γ Ω) (hp : Place Γ Ω p .mut v π) :
-    v.WellFormed D Δ Γ ∅ true ∧ v.AllValidLifetimes Γ :=
-  ⟨place_wellFormed hinv.bindingsWf hp, hinv.allLive.read (place_envRead hp)⟩
-
 private def targetLeaf : LLBC.Value → Bool
   | .lit _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .shrBorrow _ _ _ | .bot _ => true
+  | .resBorrow .. | .cyclicResBorrow .. => true
   | _ => false
 
 private theorem target_read_leaf {v w : LLBC.Value} {P : LLBC.PathElems}
@@ -28,6 +21,7 @@ private theorem target_read_leaf {v w : LLBC.Value} {P : LLBC.PathElems}
   | mutBorrow hv => subst hv; simp [targetLeaf] at hl
   | shrLoan hv => subst hv; simp [targetLeaf] at hl
   | cyclicMutBorrow hv => subst hv; simp [targetLeaf] at hl
+  | resLoan hv | cyclicResLoan hv => subst hv; simp [targetLeaf] at hl
   | fieldTuple hv => subst hv; simp [targetLeaf] at hl
   | fieldAdt hv => subst hv; simp [targetLeaf] at hl
 
@@ -56,7 +50,7 @@ theorem ToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
       | derefBox he => cases he
       | mutBorrow he => cases he
       | shrLoan he => cases he
-      | cyclicMutBorrow he => cases he
+      | cyclicMutBorrow he | resLoan he | cyclicResLoan he => cases he
       | @fieldTuple w wr wi ws' i Ps Q he hget hp hr =>
           injection he with he
           subst ws'
@@ -84,7 +78,7 @@ theorem ToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
           obtain ⟨Q, α₀, τ₀, α, τ_s, hs⟩ := ih hr
           exact ⟨.deref :: Q, α₀, τ₀, α, τ_s, .derefMutBorrow rfl rfl hs⟩
       | shrLoan he => cases he
-      | cyclicMutBorrow he => cases he
+      | cyclicMutBorrow he | resLoan he | cyclicResLoan he => cases he
       | fieldTuple he => cases he
       | fieldAdt he => cases he
   | deadMutBorrowNone hv hc hw =>
@@ -115,6 +109,7 @@ theorem ToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
           subst hℓ; subst hτ; subst hv
           obtain ⟨Q, α₀, τ₀, α, τ_s, hs⟩ := ih hr
           exact ⟨.cycle :: Q, α₀, τ₀, α, τ_s, .cyclicMutBorrow rfl rfl hs⟩
+      | resLoan he | cyclicResLoan he => cases he
       | fieldTuple he => cases he
       | fieldAdt he => cases he
   | virtualMutLoan hv h ih =>
@@ -139,7 +134,7 @@ theorem ToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
           subst hℓ; subst hv
           obtain ⟨Q, α₀, τ₀, α, τ_s, hs⟩ := ih hr
           exact ⟨.loan :: Q, α₀, τ₀, α, τ_s, .shrLoan rfl rfl hs⟩
-      | cyclicMutBorrow he => cases he
+      | cyclicMutBorrow he | resLoan he | cyclicResLoan he => cases he
       | fieldTuple he => cases he
       | fieldAdt he => cases he
   | @shrBorrow v w ℓ₀ P₀ α₀ α τ₀ τ τ' hv hc hw =>
@@ -171,7 +166,7 @@ theorem ToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
           exact ⟨.deref :: Q, α₀, τ₀, α, τ_s, .derefBox rfl rfl hs⟩
       | mutBorrow he => cases he
       | shrLoan he => cases he
-      | cyclicMutBorrow he => cases he
+      | cyclicMutBorrow he | resLoan he | cyclicResLoan he => cases he
       | fieldTuple he => cases he
       | fieldAdt he => cases he
   | @adt v w T n cons αs τs τs' vs ws hv ht hlen hann hs hw ih =>
@@ -182,7 +177,7 @@ theorem ToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
       | derefBox he => cases he
       | mutBorrow he => cases he
       | shrLoan he => cases he
-      | cyclicMutBorrow he => cases he
+      | cyclicMutBorrow he | resLoan he | cyclicResLoan he => cases he
       | fieldTuple he => cases he
       | @fieldAdt w wr wi T' n' ts ws' i Ps Q he hget hp hr =>
           injection he with hT hn hts hws
@@ -203,6 +198,43 @@ theorem ToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv
       obtain ⟨Q, α₀, τ₀, α, τ_s, hs⟩ := ih hr
       exact ⟨.bot :: Q, α₀, τ₀, α, τ_s, .bot rfl rfl hs⟩
+  | resBorrow hv hc hw | cyclicResBorrow hv hc hw =>
+      intro Pi ℓ P τ hr
+      subst hw
+      have he := (target_read_leaf hr rfl).2
+      cases he
+  | activatedResBorrow hv h ih =>
+      intro Pi ℓ P τ hr
+      subst hv
+      obtain ⟨Q, α₀, τ₀, α, τ_s, hs⟩ := ih hr
+      exact ⟨.loan :: Q, α₀, τ₀, α, τ_s, .activatedResBorrow rfl rfl hs⟩
+  | activatedResLoan hv h ih =>
+      intro Pi ℓ P τ hr
+      subst hv
+      obtain ⟨Q, α₀, τ₀, α, τ_s, hs⟩ := ih hr
+      exact ⟨.loan :: Q, α₀, τ₀, α, τ_s, .activatedResLoan rfl rfl hs⟩
+  | resLoan hv h hc hw ih =>
+      intro Pi ℓ P τ hr
+      subst hv; subst hw
+      cases hr with
+      | base hp he | derefBox he | mutBorrow he | shrLoan he | cyclicMutBorrow he
+      | cyclicResLoan he | fieldTuple he | fieldAdt he => cases he
+      | resLoan he hp hr =>
+          injection he with hℓ hv hτ
+          subst hℓ; subst hv; subst hτ
+          obtain ⟨Q, α₀, τ₀, α, τ_s, hs⟩ := ih hr
+          exact ⟨.loan :: Q, α₀, τ₀, α, τ_s, .resLoan rfl rfl hs⟩
+  | cyclicResLoan hv h hc hw ih =>
+      intro Pi ℓ P τ hr
+      subst hv; subst hw
+      cases hr with
+      | base hp he | derefBox he | mutBorrow he | shrLoan he | cyclicMutBorrow he
+      | resLoan he | fieldTuple he | fieldAdt he => cases he
+      | cyclicResLoan he hp hr =>
+          injection he with hℓ hτ hv
+          subst hℓ; subst hv; subst hτ
+          obtain ⟨Q, α₀, τ₀, α, τ_s, hs⟩ := ih hr
+          exact ⟨.loan :: Q, α₀, τ₀, α, τ_s, .cyclicResLoan rfl rfl hs⟩
 
 theorem EnvToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} (h : EnvToLLBC D Δ Ω_r Ω_l)
@@ -226,6 +258,9 @@ theorem Env.WellFormedAndLive.noSharedBorrowFor_emptyLoan
 
 private def moveShape (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Value → Prop
   | .lit _ | .mutBorrow .. | .cyclicMutBorrow .. | .shrBorrow .. | .box _ => True
+  | .resBorrow .. | .cyclicResBorrow .. => True
+  | .resLoan .. | .cyclicResLoan .. => False
+  | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v => moveShape D Δ Γ v
   | .var _ v | .fakeMutLoan _ v | .virtualMutLoan _ _ v _ _ => moveShape D Δ Γ v
   | .tuple vs | .adt _ _ _ _ _ vs => ∀ v ∈ vs, moveShape D Δ Γ v
   | .mutLoan .. => False
@@ -238,6 +273,7 @@ private def moveShape (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Value 
 
 private def wrapperSafe (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Value → Prop
   | .var _ v | .fakeMutLoan _ v => wrapperSafe D Δ Γ v
+  | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v => wrapperSafe D Δ Γ v
   | .tuple vs | .adt _ _ _ _ _ vs => ∀ v ∈ vs, wrapperSafe D Δ Γ v
   | .shrLoan _ _ α v => α = none → wrapperSafe D Δ Γ v
   | .deadMutBorrow _ _ _ (some v) | .deadShrBorrow _ _ (some v) | .bot (some v) _ =>
@@ -264,6 +300,7 @@ private theorem bc_forget_loan_inner {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.L
   | cons hv => cases hv
   | struct hv => cases hv
   | bot hv => cases hv
+  | resBorrow hv | resLoan hv => cases hv
 
 private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {v : Value} (hD : D.WellFormed)
@@ -305,6 +342,18 @@ private theorem forgotten_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       exact BC.Subtype.forgettable_left hD hw.2.2.1
         (subtypeSequence.baseToLatest hD hw.2.2.1 hw.2.1) (bc_forget_loan_inner hbc)
   | cyclicMutBorrow hv => subst hv; simp only [moveShape]
+  | resBorrow hv | cyclicResBorrow hv => subst hv; simp only [moveShape]
+  | activatedResBorrow hv hbc hi =>
+      subst hv
+      simp only [moveShape]
+      exact forgotten_shape hD hw.2.1 hal.2.2.1 hi
+  | activatedResLoan hv hbc hi =>
+      subst hv
+      simp only [moveShape]
+      exact forgotten_shape hD hw.2.2.1 hal.2.2.1 hi
+  | resLoan hv ht hc hf | cyclicResLoan hv hf =>
+      subst hv
+      simp only [Value.StructMoveable] at hsm
   | virtualMutLoan hv hbc hi =>
       subst hv
       simp only [Value.StructMoveable] at hsm
@@ -380,6 +429,13 @@ private theorem safe_of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           exact forgotten_shape hD hw.2.2.2.2.1 hal.2.2.2 hw.2.2.2.1
   | cyclicMutLoan vis ℓ α τ ts => simp only [wrapperSafe]
   | cyclicMutBorrow ℓ α τ_p τ_c v => simp only [wrapperSafe]
+  | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan => simp only [wrapperSafe]
+  | activatedResBorrow α p β f v =>
+      simp only [wrapperSafe]
+      exact safe_of_wf hD hw.2.1 hal.2.2.1
+  | activatedResLoan α p c β f v =>
+      simp only [wrapperSafe]
+      exact safe_of_wf hD hw.2.2.1 hal.2.2.1
   | virtualMutLoan α₀ α v τ ts => simp only [wrapperSafe]
   | fakeMutLoan α v =>
       simp only [wrapperSafe]
@@ -439,6 +495,11 @@ private theorem safe_of_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       | some v => simpa only [moveShape, wrapperSafe] using h
   | cyclicMutLoan vis ℓ α τ ts => simp only [wrapperSafe]
   | cyclicMutBorrow ℓ α p c v => simp only [wrapperSafe]
+  | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan => simp only [wrapperSafe]
+  | activatedResBorrow α p β f v | activatedResLoan α p c β f v =>
+      simp only [moveShape] at h
+      simp only [wrapperSafe]
+      exact safe_of_shape h
   | virtualMutLoan α₀ α v τ ts => simp only [wrapperSafe]
   | fakeMutLoan α v =>
       simp only [moveShape] at h
@@ -492,6 +553,13 @@ private theorem write_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro hn hs; subst hv; subst ho
       simp only [moveShape] at hs ⊢
       exact ih hn hs
+  | activatedResBorrow hv hp ho h ih | activatedResLoan hv hp ho h ih =>
+      intro hn hs; subst hv; subst ho
+      simp only [moveShape] at hs ⊢
+      exact ih hn hs
+  | resLoan hv hp ho h ih | cyclicResLoan hv hp ho h ih =>
+      intro hn hs; subst hv
+      simp only [moveShape] at hs
   | bot hv hp ho h ih =>
       intro hn hs; subst hv; subst ho
       simp only [moveShape] at hs ⊢
@@ -540,6 +608,13 @@ private theorem write_safe {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro hn hs; subst hv; subst ho
       simp only [wrapperSafe] at hs ⊢
       exact ih hn hs
+  | activatedResBorrow hv hp ho h ih | activatedResLoan hv hp ho h ih =>
+      intro hn hs; subst hv; subst ho
+      simp only [wrapperSafe] at hs ⊢
+      exact ih hn hs
+  | resLoan hv hp ho h ih | cyclicResLoan hv hp ho h ih =>
+      intro hn hs; subst ho
+      simp only [wrapperSafe]
   | bot hv hp ho h ih =>
       intro hn hs; subst hv; subst ho
       simp only [wrapperSafe] at hs ⊢
@@ -567,6 +642,7 @@ private theorem write_safe {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
 private def sourceLeaf : Value → Bool
   | .lit _ | .mutLoan .. | .cyclicMutLoan .. | .shrBorrow .. | .bot none _
   | .deadMutBorrow _ _ _ none | .deadShrBorrow _ _ none => true
+  | .resBorrow .. | .cyclicResBorrow .. => true
   | _ => false
 
 private theorem source_read_leaf {v w : Value} {P : PathElems}
@@ -581,6 +657,8 @@ private theorem source_read_leaf {v w : Value} {P : PathElems}
   | cyclicMutBorrow hv => subst hv; simp [sourceLeaf] at hl
   | virtualMutLoan hv => subst hv; simp [sourceLeaf] at hl
   | fakeMutLoan hv => subst hv; simp [sourceLeaf] at hl
+  | activatedResBorrow hv | activatedResLoan hv | resLoan hv | cyclicResLoan hv =>
+      subst hv; simp [sourceLeaf] at hl
   | bot hv => subst hv; simp [sourceLeaf] at hl
   | shrLoan hv => subst hv; simp [sourceLeaf] at hl
   | fieldTuple hv => subst hv; simp [sourceLeaf] at hl
@@ -690,6 +768,10 @@ private theorem write_loanId_origin {v out : Value} {Q : PathElems} {τ : BC.Val
   | cyclicMutBorrow hv hp ho h => subst ho; simp [Value.loanId] at hi
   | virtualMutLoan hv hp ho h => subst ho; simp [Value.loanId] at hi
   | fakeMutLoan hv hp ho h => subst ho; simp [Value.loanId] at hi
+  | activatedResBorrow hv hp ho h | activatedResLoan hv hp ho h =>
+      subst ho; simp [Value.loanId] at hi
+  | resLoan hv hp ho h | cyclicResLoan hv hp ho h =>
+      subst hv; subst ho; exact hi
   | bot hv hp ho h => subst ho; simp [Value.loanId] at hi
   | shrLoan hv hp ho h => subst hv; subst ho; exact hi
   | fieldTuple hv hg hp ho h => subst ho; simp [Value.loanId] at hi
@@ -709,6 +791,8 @@ private theorem write_shrLoan_origin {v body : Value} {Q : PathElems} {τ : BC.V
   | cyclicMutBorrow hv hp ho h => cases ho
   | virtualMutLoan hv hp ho h => cases ho
   | fakeMutLoan hv hp ho h => cases ho
+  | activatedResBorrow hv hp ho h | activatedResLoan hv hp ho h
+  | resLoan hv hp ho h | cyclicResLoan hv hp ho h => cases ho
   | bot hv hp ho h => cases ho
   | shrLoan hv hp ho h =>
       injection ho with hVis hℓ hα hb
@@ -734,6 +818,8 @@ private theorem write_cmb_origin {v body : Value} {Q : PathElems} {τ : BC.Value
       exact ⟨_, _, hv, h⟩
   | virtualMutLoan hv hp ho h => cases ho
   | fakeMutLoan hv hp ho h => cases ho
+  | activatedResBorrow hv hp ho h | activatedResLoan hv hp ho h
+  | resLoan hv hp ho h | cyclicResLoan hv hp ho h => cases ho
   | bot hv hp ho h => cases ho
   | shrLoan hv hp ho h => cases ho
   | fieldTuple hv hg hp ho h => cases ho
@@ -768,6 +854,7 @@ private theorem read_cmb_after_cut {Ω Ω' : Env} {π π_b : Path}
         exact ⟨_, hr, hK hbody hv⟩
     | virtualMutLoan he => cases he
     | fakeMutLoan he => cases he
+    | activatedResBorrow he | activatedResLoan he | resLoan he | cyclicResLoan he => cases he
     | bot he => cases he
     | shrLoan he => cases he
     | fieldTuple he => cases he
@@ -932,6 +1019,34 @@ private theorem read_write_smaller {v old : Value} {P : PathElems} (hr : Read v 
       refine ⟨.fakeMutLoan _ out, .fakeMutLoan rfl rfl rfl hw, ?_⟩
       simp only [Value.fakeMutLoan.sizeOf_spec]
       omega
+  | activatedResBorrow hv hp h ih =>
+      intro new hs
+      subst hv; subst hp
+      obtain ⟨out, hw, ht⟩ := ih new hs
+      refine ⟨.activatedResBorrow _ _ _ _ out, .activatedResBorrow rfl rfl rfl hw, ?_⟩
+      simp only [Value.activatedResBorrow.sizeOf_spec]
+      omega
+  | activatedResLoan hv hp h ih =>
+      intro new hs
+      subst hv; subst hp
+      obtain ⟨out, hw, ht⟩ := ih new hs
+      refine ⟨.activatedResLoan _ _ _ _ _ out, .activatedResLoan rfl rfl rfl hw, ?_⟩
+      simp only [Value.activatedResLoan.sizeOf_spec]
+      omega
+  | resLoan hv hp h ih =>
+      intro new hs
+      subst hv; subst hp
+      obtain ⟨out, hw, ht⟩ := ih new hs
+      refine ⟨.resLoan _ _ _ _ _ out _ _ _ _, .resLoan rfl rfl rfl hw, ?_⟩
+      simp only [Value.resLoan.sizeOf_spec]
+      omega
+  | cyclicResLoan hv hp h ih =>
+      intro new hs
+      subst hv; subst hp
+      obtain ⟨out, hw, ht⟩ := ih new hs
+      refine ⟨.cyclicResLoan _ _ _ _ _ _ out, .cyclicResLoan rfl rfl rfl hw, ?_⟩
+      simp only [Value.cyclicResLoan.sizeOf_spec]
+      omega
   | bot hv hp h ih =>
       intro new hs
       subst hv; subst hp
@@ -1032,6 +1147,35 @@ private theorem shape_moveable_bounded (n m : Nat) {D : BC.DeclCtx} {Δ : TyVarC
       exact shape_moveable_bounded n (sizeOf vs[i] + 1) hΩ (Nat.lt_succ_self _)
         hf hEnv hr₀ hl₀ hπ₀ (he.get hi' hi) (hs _ (List.getElem_mem hi'))
   | mutLoan vis ℓ α₀ α τ ts => simp only [moveShape] at hs
+  | resLoan | cyclicResLoan => simp only [moveShape] at hs
+  | resBorrow ℓ α₀ α p ts β₀ β f =>
+      obtain ⟨τ, rfl, hc⟩ := ToLLBC.cases_iff.mp he
+      exact .resBorrow rfl
+  | cyclicResBorrow ℓ β₀ β f p ts =>
+      obtain ⟨τ, rfl, hc⟩ := ToLLBC.cases_iff.mp he
+      exact .cyclicResBorrow rfl
+  | activatedResBorrow α p β f v =>
+      rw [ToLLBC.cases_iff] at he
+      simp only [moveShape] at hs
+      obtain ⟨hr₀, hl₀, hπ₀⟩ := hr.extend_translated (Qi := []) hl hπ
+        (.activatedResBorrow rfl rfl (.base rfl rfl)) (.base rfl rfl)
+        (by simp [Value.pathToLLBC])
+      have hm : sizeOf v + 1 < m := by
+        simp only [Value.activatedResBorrow.sizeOf_spec] at hbound
+        omega
+      exact shape_moveable_bounded n (sizeOf v + 1) hΩ (Nat.lt_succ_self _)
+        hf hEnv hr₀ hl₀ hπ₀ he hs
+  | activatedResLoan α p c β f v =>
+      rw [ToLLBC.cases_iff] at he
+      simp only [moveShape] at hs
+      obtain ⟨hr₀, hl₀, hπ₀⟩ := hr.extend_translated (Qi := []) hl hπ
+        (.activatedResLoan rfl rfl (.base rfl rfl)) (.base rfl rfl)
+        (by simp [Value.pathToLLBC])
+      have hm : sizeOf v + 1 < m := by
+        simp only [Value.activatedResLoan.sizeOf_spec] at hbound
+        omega
+      exact shape_moveable_bounded n (sizeOf v + 1) hΩ (Nat.lt_succ_self _)
+        hf hEnv hr₀ hl₀ hπ₀ he hs
   | mutBorrow ℓ α₀ α τ v =>
       rw [ToLLBC.cases_iff] at he
       obtain ⟨wc, rfl, he⟩ := he
@@ -1183,6 +1327,34 @@ private theorem moveable_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v
       EnvRead Ω π v → LLBC.EnvRead Ω_l π_l w → Ω.pathToLLBC π = some π_l →
       ToLLBC D Δ v w → wrapperSafe D Δ Γ v → LLBC.Moveable Ω_l w := by
   induction hm with
+  | resBorrow hv =>
+      intro Γ Ω_l π π_l w hf hEnv hr hl hπ he hs
+      subst hv
+      obtain ⟨τ, rfl, hc⟩ := ToLLBC.cases_iff.mp he
+      exact .resBorrow rfl
+  | cyclicResBorrow hv =>
+      intro Γ Ω_l π π_l w hf hEnv hr hl hπ he hs
+      subst hv
+      obtain ⟨τ, rfl, hc⟩ := ToLLBC.cases_iff.mp he
+      exact .cyclicResBorrow rfl
+  | activatedResBorrow hv hm ih =>
+      intro Γ Ω_l π π_l w hf hEnv hr hl hπ he hs
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      simp only [wrapperSafe] at hs
+      obtain ⟨hr₀, hl₀, hπ₀⟩ := hr.extend_translated (Qi := []) hl hπ
+        (.activatedResBorrow rfl rfl (.base rfl rfl)) (.base rfl rfl)
+        (by simp [Value.pathToLLBC])
+      exact ih hf hEnv hr₀ hl₀ hπ₀ he hs
+  | activatedResLoan hv hm ih =>
+      intro Γ Ω_l π π_l w hf hEnv hr hl hπ he hs
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      simp only [wrapperSafe] at hs
+      obtain ⟨hr₀, hl₀, hπ₀⟩ := hr.extend_translated (Qi := []) hl hπ
+        (.activatedResLoan rfl rfl (.base rfl rfl)) (.base rfl rfl)
+        (by simp [Value.pathToLLBC])
+      exact ih hf hEnv hr₀ hl₀ hπ₀ he hs
   | lit hv =>
       intro Γ Ω_l π π_l w hf hEnv hr hl hπ he hs
       subst hv
@@ -1487,6 +1659,8 @@ def Mutable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value) : Prop
     match v with
     | .box u | .mutBorrow _ _ _ _ u | .fakeMutLoan _ u | .bot (some u) _ =>
         Mutable D Δ Γ u
+    | .activatedResBorrow _ _ _ _ u | .activatedResLoan _ _ _ _ _ u =>
+        Mutable D Δ Γ u
     | .tuple vs | .adt _ _ _ _ _ vs => ∀ u ∈ vs, Mutable D Δ Γ u
     | _ => True
 termination_by sizeOf v
@@ -1573,6 +1747,9 @@ theorem Mutable.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Val
   | deadMutBorrow α τ_p τ_c ov => trivial
   | cyclicMutLoan vis ℓ α τ ts => trivial
   | cyclicMutBorrow ℓ α τ_p τ_c v => trivial
+  | resBorrow | cyclicResBorrow | resLoan | cyclicResLoan => trivial
+  | activatedResBorrow α p β f v => exact Mutable.of_wf hD hw.2.1 hal.2.2.1
+  | activatedResLoan α p c β f v => exact Mutable.of_wf hD hw.2.2.1 hal.2.2.1
   | virtualMutLoan α₀ α v τ ts => trivial
   | fakeMutLoan α v => exact Mutable.of_wf hD hw hal.2
   | shrLoan vis ℓ α v => trivial
@@ -1631,6 +1808,19 @@ theorem Mutable.write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hs := write_safe (.fakeMutLoan rfl hP rfl hw) hn hv.wrapper
       rw [Mutable.eq_def] at hv ⊢
       exact ⟨hs, ih hn hnew hv.2⟩
+  | activatedResBorrow he hP hout hw ih =>
+      subst he; subst hout
+      have hs := write_safe (.activatedResBorrow rfl hP rfl hw) hn hv.wrapper
+      rw [Mutable.eq_def] at hv ⊢
+      exact ⟨hs, ih hn hnew hv.2⟩
+  | activatedResLoan he hP hout hw ih =>
+      subst he; subst hout
+      have hs := write_safe (.activatedResLoan rfl hP rfl hw) hn hv.wrapper
+      rw [Mutable.eq_def] at hv ⊢
+      exact ⟨hs, ih hn hnew hv.2⟩
+  | resLoan he hP hout hw ih | cyclicResLoan he hP hout hw ih =>
+      subst hout
+      simp [Mutable, wrapperSafe]
   | bot he hP hout hw ih =>
       subst he; subst hout
       have hs := write_safe (.bot rfl hP rfl hw) hn hv.wrapper
@@ -1663,10 +1853,12 @@ structure MutableEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env
   root : ∀ {i v}, Ω.lookup i = some v → Mutable D Δ Γ v
   cmb : ∀ {π ℓ β τ_p τ_c v},
     EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c v) → Mutable D Δ Γ v
+  crl : ∀ {π vis ℓ β₀ β τ_f τs v},
+    EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β τ_f τs v) → Mutable D Δ Γ v
 
 theorem MutableEnv.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     (h : Env.WellFormedAndLive D Δ Γ Ω) : MutableEnv D Δ Γ Ω := by
-  constructor
+  refine ⟨?_, ?_, ?_⟩
   · intro i v hl
     simp only [Env.lookup] at hl
     obtain ⟨⟨b, u⟩, hg, he⟩ := Option.map_eq_some_iff.mp hl
@@ -1677,6 +1869,9 @@ theorem MutableEnv.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω :
   · intro π ℓ β τ_p τ_c v hr
     obtain ⟨Α, hw⟩ := h.toWellFormed.readValue hr
     exact Mutable.of_wf h.declsWf hw.2.2.2.1 (h.allLive.read hr).2.2.2
+  · intro π vis ℓ β₀ β tf ts v hr
+    obtain ⟨Α, hw⟩ := h.toWellFormed.readValue hr
+    exact Mutable.of_wf h.declsWf hw.2.2.2.1.to_allowDead (h.allLive.read hr).2.2.1
 
 theorem Mutable.placeEval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
     {π π' : Path} {v v' : Value} {P : Projs} {k : Capa}
@@ -1725,6 +1920,17 @@ theorem Mutable.placeEval {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω 
       subst hv
       rw [Mutable.eq_def] at hm
       exact ih hk hm.2
+  | enterActivatedResBorrow hv hp ih | enterActivatedResLoan hv hp ih =>
+      intro hk hm
+      subst hv
+      rw [Mutable.eq_def] at hm
+      exact ih hk hm.2
+  | enterReservedLoan hv hl hcap hp ih =>
+      intro hk hm
+      exact (hcap hk).elim
+  | cyclicResBorrow hv hP hcap hr hp ih =>
+      intro hk hm
+      exact ih hk (hEnv.crl hr)
   | cyclicMutLoan hv hr hp ih =>
       intro hk hm
       exact ih hk (hEnv.cmb hr)
@@ -1775,6 +1981,7 @@ theorem copied_of_copy {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | deadMutBorrowSkip hv h ih => exact ih
   | deadShrBorrowSkip hv h ih => exact ih
   | botSkip hv h ih => exact ih
+  | activatedResBorrowSkip hv h ih | activatedResLoanSkip hv h ih | resLoan hv hl h ih => exact ih
 
 theorem Copied.read {v u : Value} {P : PathElems} (h : Copied v) (hr : Read v P u) : Copied u := by
   induction hr with
@@ -1790,6 +1997,8 @@ theorem Copied.read {v u : Value} {P : PathElems} (h : Copied v) (hr : Read v P 
   | cyclicMutBorrow hv hp hr ih => subst hv; simp [Copied] at h
   | virtualMutLoan hv hp hr ih => subst hv; simp [Copied] at h
   | fakeMutLoan hv hp hr ih => subst hv; simp [Copied] at h
+  | activatedResBorrow hv hp hr ih | activatedResLoan hv hp hr ih
+  | resLoan hv hp hr ih | cyclicResLoan hv hp hr ih => subst hv; simp [Copied] at h
   | bot hv hp hr ih => subst hv; simp [Copied] at h
   | shrLoan hv hp hr ih => subst hv; simp [Copied] at h
   | fieldTuple hv hg hp hr ih =>
@@ -1816,6 +2025,8 @@ theorem Copied.loanId {v : Value} (h : Copied v) : v.loanId = none := by
   | box v => rfl
   | adt T tag cons αs τs vs => rfl
   | bot ov τ => rfl
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan =>
+      simp [Copied] at h
 
 theorem Copied.no_cmb {v body : Value} {P : PathElems}
     {ℓ : LoanId} {β : Option Lifetime} {τ_p τ_c : BC.Value}
@@ -1826,6 +2037,8 @@ theorem Copied.no_cmb {v body : Value} {P : PathElems}
 theorem Copied.mutBorrowId {v : Value} (h : Copied v) : v.mutBorrowId = none := by
   cases v with
   | mutBorrow ℓ α₀ α τ v | cyclicMutBorrow ℓ α tp tc v =>
+      simp [Copied] at h
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan =>
       simp [Copied] at h
   | lit lv | var a v | tuple vs | mutLoan vis ℓ α₀ α τ ts
   | deadMutBorrow α tp tc ov | cyclicMutLoan vis ℓ α τ ts
@@ -1858,6 +2071,8 @@ theorem Copied.shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Valu
   | box v => simp [Copied] at h
   | adt T tag cons αs τs vs => simp [Copied] at h
   | bot ov τ => simp [Copied] at h
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan =>
+      simp [Copied] at h
 termination_by sizeOf v
 
 theorem Copied.mutable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value}
@@ -1884,6 +2099,8 @@ theorem Copied.mutable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Va
   | box v => simp [Copied] at h
   | adt T tag cons αs τs vs => simp [Copied] at h
   | bot ov τ => simp [Copied] at h
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan =>
+      simp [Copied] at h
 termination_by sizeOf v
 
 theorem copied_lit (lv : Literal) : Copied (.lit lv) := by simp [Copied]
@@ -1976,6 +2193,21 @@ theorem copied_borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hv
       obtain ⟨R, β₀, σ₀, β, σ, hb⟩ := ih hr
       exact ⟨.loan :: R, β₀, σ₀, β, σ, .fakeMutLoan rfl rfl hb⟩
+  | activatedResBorrowSkip hv hc ih =>
+      intro Q ℓ P α₀ τ₀ α τ hr
+      subst hv
+      obtain ⟨R, β₀, σ₀, β, σ, hb⟩ := ih hr
+      exact ⟨.loan :: R, β₀, σ₀, β, σ, .activatedResBorrow rfl rfl hb⟩
+  | activatedResLoanSkip hv hc ih =>
+      intro Q ℓ P α₀ τ₀ α τ hr
+      subst hv
+      obtain ⟨R, β₀, σ₀, β, σ, hb⟩ := ih hr
+      exact ⟨.loan :: R, β₀, σ₀, β, σ, .activatedResLoan rfl rfl hb⟩
+  | resLoan hv hl hc ih =>
+      intro Q ℓ P α₀ τ₀ α τ hr
+      subst hv
+      obtain ⟨R, β₀, σ₀, β, σ, hb⟩ := ih hr
+      exact ⟨.loan :: R, β₀, σ₀, β, σ, .resLoan rfl rfl hb⟩
   | deadMutBorrowSkip hv hc ih =>
       intro Q ℓ P α₀ τ₀ α τ hr
       subst hv

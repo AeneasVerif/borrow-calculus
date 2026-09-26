@@ -38,6 +38,10 @@ $
     & #vmb($ell$, $v$) && "mutable borrow" \
     & #vcml($ell$, $tau$) && "cyclic mutable loan (with layout of the loaned value)" \
     & #vcmb($ell$, $tau$, $v$) && "cyclic mutable borrow (with layout of the full borrow)" \
+    & #vrb($ell$, $tau$) && "reserved borrow (with payload layout)" \
+    & #vcrb($ell$, $tau$) && "cyclic reserved borrow (with payload layout)" \
+    & #vrl($ell$, $v$, $tau$) && "reserved loan (with future layout)" \
+    & #vcrl($ell$, $tau$, $v_c$) && "cyclic reserved loan (with future layout)" \
     & #vsl($ell$, $v$) && "shared loan" \
     & #vsb($ell$, $P$, $tau$) && "shared borrow (with layout of the borrowed value)" \
     & #vbox($v$) && "box" \
@@ -81,6 +85,12 @@ $
     &:= #tmutb($#lerased$, $#layout($v$)$, $#layout($v$)$) \
   #layout($#vcml($ell$, $tau$)$) &:= tau \
   #layout($#vcmb($ell$, $tau$, $v$)$) &:= tau \
+  #layout($#vrb($ell$, $tau$)$)
+    &:= #tmutb($#lerased$, $tau$, $tau$) \
+  #layout($#vcrb($ell$, $tau$)$)
+    &:= #tmutb($#lerased$, $tau$, $tau$) \
+  #layout($#vrl($ell$, $v$, $tau$)$) &:= tau \
+  #layout($#vcrl($ell$, $tau$, $v_c$)$) &:= tau \
   #layout($#vsl($ell$, $v$)$) &:= #layout($v$) \
   #layout($#vsb($ell$, $P$, $tau$)$) &:= #tshrb($#lerased$, $tau$) \
   #layout($#vbox($v$)$) &:= #tbox($(#layout($v$))$) \
@@ -94,9 +104,9 @@ Layout comparisons use BC's `Compatibility` judgement $cal(D) tack.r tau ~ tau'$
 
 = Conversion from #llbca to LLBC
 
-The relation $#toLLBC($v$, $w$)$ preserves concrete data while allowing any
-compatible layout annotations in $w$.
-It is defined on the reservation-free fragment; RL and RB are excluded.
+The relation $#toLLBC($v$, $w$)$ preserves the concrete values while erasing
+the type annotations (type annotations in LLBC are only used for layout,
+so when an LLBC value needs a BC type we allow picking any layout compatible type).
 The function $sigma_Delta$ substitutes $Delta[a]$ for each type variable $a$
 in the type annotation while leaving lifetimes unchanged.
 Type variables outside the domain of $Delta$ are left unchanged.
@@ -191,6 +201,48 @@ a conversion of program syntax by `toLLBC`.
       $#toLLBC($#avdsb($alpha^?$, $tau$, $#psome($v$)$)$, $w$)$,
     ) $,
     $ #nrule(
+      name: [ToLLBC-ReservedBorrow],
+      $#jcompat($cal(D)$, $#inst($tau_p$)$, $tau$)$,
+      $#toLLBC(
+        $#avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+          $beta_0$, $beta^?$, $tau_f$)$,
+        $#vrb($ell$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-ActivatedReservedBorrow],
+      $#toLLBC($v_b$, $w$)$,
+      $#toLLBC(
+        $#avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)$, $w$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-CyclicReservedBorrow],
+      $#jcompat($cal(D)$, $#inst($tau_p$)$, $tau$)$,
+      $#toLLBC($#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$, $#vcrb($ell$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-ReservedLoan],
+      $#toLLBC($v_c$, $w_c$)
+        quad #jcompat($cal(D)$, $#inst($tau_f$)$, $tau$)$,
+      $#toLLBC(
+        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $beta_0$, $beta$, $tau_f$, $tau_s$)$,
+        $#vrl($ell$, $w_c$, $tau$)$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-ActivatedReservedLoan],
+      $#toLLBC($v_l$, $w$)$,
+      $#toLLBC(
+        $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$, $w$)$,
+    ) $,
+    $ #nrule(
+      name: [ToLLBC-CyclicReservedLoan],
+      $#toLLBC($v_c$, $w_c$)
+        quad #jcompat($cal(D)$, $#inst($tau_f$)$, $tau$)$,
+      $#toLLBC(
+        $#avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)$,
+        $#vcrl($ell$, $tau$, $w_c$)$)$,
+    ) $,
+    $ #nrule(
       name: [ToLLBC-Box],
       $#toLLBC($v$, $w$)$,
       $#toLLBC($#avbox($v$)$, $#vbox($w$)$)$,
@@ -255,8 +307,8 @@ $
   pi ::= (i, Pi)
 $
 
-Paths never jump: $#ploan$ enters SL and $#pcycle$ enters CMB, while no
-path allows jumping through SB or CML. We write
+Paths never jump: $#ploan$ enters SL, RL, or CRL, and $#pcycle$ enters CMB,
+while no path allows jumping through SB, CML, or CRB. We write
 $#tpath($i$, $Pi$) pconcat Pi' := #tpath($i$, $Pi pconcat Pi'$)$ and
 $(x, P) pconcat P' := (x, P pconcat P')$.
 
@@ -294,6 +346,17 @@ $(x, P) pconcat P' := (x, P pconcat P')$.
       name: [Read-CyclicMutableBorrow],
       $#jreadty($v$, $Pi$, $w$)$,
       $#jreadty($(#vcmb($ell$, $tau$, $v$))$, $#pcycle :: Pi$, $w$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-ReservedLoan],
+      $#jreadty($v$, $Pi$, $w$)$,
+      $#jreadty($#vrl($ell$, $v$, $tau$)$, $#ploan :: Pi$, $w$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-CyclicReservedLoan],
+      $#jreadty($v_c$, $Pi$, $w$)$,
+      $#jreadty($#vcrl($ell$, $tau$, $v_c$)$,
+        $#ploan :: Pi$, $w$)$,
     ) $,
     $ #nrule(
       name: [Read-FieldTuple],
@@ -348,6 +411,20 @@ $(x, P) pconcat P' := (x, P pconcat P')$.
     ) $,
     grid.cell(colspan: 2,
     $ #nrule(
+      name: [Write-ReservedLoan],
+      $#jwritety($v$, $Pi$, $w$, $v'$)$,
+      $#jwritety($#vrl($ell$, $v$, $tau$)$, $#ploan :: Pi$, $w$,
+        $#vrl($ell$, $v'$, $tau$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Write-CyclicReservedLoan],
+      $#jwritety($v_c$, $Pi$, $w$, $v'_c$)$,
+      $#jwritety($#vcrl($ell$, $tau$, $v_c$)$,
+        $#ploan :: Pi$, $w$, $#vcrl($ell$, $tau$, $v'_c$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
       name: [Write-FieldTuple],
       $#jwritety($v_f$, $Pi$, $w$, $v'$)$,
       $#jwritety($(#ov($v$))$, $.f :: Pi$, $w$, $(#ov($v$) [f := v'])$)$,
@@ -369,6 +446,9 @@ $(x, P) pconcat P' := (x, P pconcat P')$.
 $k in {#kmut, #kimmut, #knoshrderef}$.
 Only #kimmut may dereference an SB. CML redirects to the payload of its
 matching CMB; a CMB itself is an ended borrow and cannot be dereferenced.
+RL permits the same non-mutable traversal as SL; RB must be activated to be
+dereferenced. CRB redirects to its matching CRL's payload.
+A CRL can not be traversed (it is essentially a mutable loan).
 
 #figure(
   grid(
@@ -419,6 +499,23 @@ matching CMB; a CMB itself is an ended borrow and cannot be dereferenced.
       $#jvplace($Omega$, $pi$, $(#vcml($ell$, $tau_l$))$, $P$,
         $k$, $w$, $pi'$)$,
     ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [PlaceProj-CyclicReservedBorrow],
+      $#jread($Omega$, $pi_l$, $#vcrl($ell$, $tau_f$, $v_c$)$)$,
+      $#jvplace($Omega$, $pi_l pconcat [ploan]$, $v_c$,
+        $P$, $k$, $w$, $pi'$)$,
+      $#jvplace($Omega$, $pi$, $#vcrb($ell$, $tau$)$,
+        $* :: P$, $k$, $w$, $pi'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [PlaceProj-Enter-ReservedLoan],
+      $k != #kmut$,
+      $#jvplace($Omega$, $pi pconcat [ploan]$, $v$, $P$, $k$, $w$, $pi'$)$,
+      $#jvplace($Omega$, $pi$, $#vrl($ell$, $v$, $tau$)$,
+        $P$, $k$, $w$, $pi'$)$,
+    ) $),
     $ #nrule(
       name: [PlaceProj-Field-Tuple],
       $#jvplace($Omega$, $pi pconcat [.f]$, $v_f$, $P$, $k$, $w$, $pi'$)$,
@@ -451,8 +548,8 @@ $
 
 We introduce the predicate $#poverwritable($Omega$, $v$)$, which states that
 we can overwrite a value $v$. In practice, we check that the value does not
-contain outer mutable or cyclic mutable loans, or outer shared loans that have
-corresponding borrows.
+contain outer mutable or reserved loans (including their cyclic forms), or
+outer shared loans that have corresponding borrows.
 
 #grid(
   columns: (auto, auto, 1fr),
@@ -472,6 +569,11 @@ corresponding borrows.
   [$#poverwritable($Omega$, $#vcmb($ell$, $tau$, $v$)$)$], [$::=$], [$#kw("true")$],
   [$#poverwritable($Omega$, $#vml($ell$, $tau$)$)$], [$::=$], [$#kw("false")$],
   [$#poverwritable($Omega$, $#vcml($ell$, $tau$)$)$], [$::=$], [$#kw("false")$],
+  [$#poverwritable($Omega$, $#vrb($ell$, $tau$)$)$], [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#vcrb($ell$, $tau$)$)$], [$::=$], [$#kw("true")$],
+  [$#poverwritable($Omega$, $#vrl($ell$, $v$, $tau$)$)$], [$::=$], [$#kw("false")$],
+  [$#poverwritable($Omega$, $#vcrl($ell$, $tau$, $v_c$)$)$],
+    [$::=$], [$#kw("false")$],
   [$#poverwritable($Omega$, $#vsl($ell$, $v$)$)$], [$::=$],
     [
       $#pnosharedborrow($Omega$, $ell$)$
@@ -525,6 +627,13 @@ Freshness is checked against $Lambda$ and the source value.
       $#jvsub($Lambda union {ell}$, $v$, $v'$)$,
       $#jvsub($Lambda$, $#vsl($ell$, $v$)$, $v'$)$,
     ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Subtype-ReservedLoan],
+      $#jvsub($Lambda union {ell}$, $v$, $v'$)$,
+      $#jvsub($Lambda$, $#vrl($ell$, $v$, $tau$)$,
+        $#vrl($ell$, $v'$, $tau$)$)$,
+    ) $),
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Subtype-SharedLoan-Right],
@@ -583,6 +692,12 @@ Freshness is checked against $Lambda$ and the source value.
       $#jvcopy($v$, $v'$)$,
       $#jvcopy($#vsl($ell$, $v$)$, $v'$)$,
     ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Copy-ReservedLoan],
+      $#jvcopy($v$, $v'$)$,
+      $#jvcopy($#vrl($ell$, $v$, $tau$)$, $v'$)$,
+    ) $),
   ),
   caption: [LLBC copy rules],
 )
@@ -591,6 +706,7 @@ Mutable loans can not be moved unless they are behind a box or a borrow.
 A shared loan can also be moved when it has no corresponding shared borrows.
 For CML we check whether the value in the corresponding CMB is moveable (note that
 we replace the current CML with $bot$ before checking the CMB to avoid cycles).
+RB and CRB are moveable like MB, while RL and CRL are not moveable, like ML.
 
 #figure(
   grid(
@@ -637,12 +753,16 @@ we replace the current CML with $bot$ before checking the CMB to avoid cycles).
       $$,
       $#jvmove($Omega$, $#vbot($tau$)$)$,
     ) $,
-    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Moveable-ReservedBorrow],
+      $$,
+      $#jvmove($Omega$, $#vrb($ell$, $tau$)$)$,
+    ) $,
     $ #nrule(
       name: [Moveable-SharedLoan],
       $#pnosharedborrow($Omega$, $ell$) quad #jvmove($Omega$, $v$)$,
       $#jvmove($Omega$, $#vsl($ell$, $v$)$)$,
-    ) $),
+    ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Moveable-CyclicMutableLoan],
@@ -651,6 +771,12 @@ we replace the current CML with $bot$ before checking the CMB to avoid cycles).
       $#jread($Omega'$, $pi_b$, $#vcmb($ell$, $tau_b$, $v$)$)
         quad #jvmove($Omega'$, $v$)$,
       $#jvmove($Omega$, $#vcml($ell$, $tau$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Moveable-CyclicReservedBorrow],
+      $$,
+      $#jvmove($Omega$, $#vcrb($ell$, $tau$)$)$,
     ) $),
   ),
   caption: [LLBC moveability rules],
@@ -730,6 +856,13 @@ Operands are also rvalues.
       $#jcompat($cal(D)$, $#layout($v$)$, $tau$)
         quad #jwrite($Omega$, $pi$, $#vml($ell$, $tau$)$, $Omega'$)$,
       $#jveval($Omega$, $#embrw($p$)$, $#vmb($ell$, $v$)$, $Omega'$)$,
+    ) $,
+    $ #nrule(
+      name: [Rv-ReservedBorrow],
+      $#jplace($Omega$, $p$, $#kmut$, $v$, $pi$) quad ell in.not Omega$,
+      $#jcompat($cal(D)$, $#layout($v$)$, $tau$)
+        quad #jwrite($Omega$, $pi$, $#vrl($ell$, $v$, $tau$)$, $Omega'$)$,
+      $#jveval($Omega$, $#tpbrw($p$)$, $#vrb($ell$, $tau$)$, $Omega'$)$,
     ) $,
     $ #nrule(
       name: [Rv-SharedBorrow-Fresh],
@@ -849,6 +982,46 @@ prefix of $Pi'$. Paths are disjoint when neither is a prefix of the other.
         quad #kw("disjoint") (pi_b, pi_l)$,
       $#jwrite($Omega$, $pi_b$, $#vbot($tau_b$)$, $Omega_1$)
         quad #jwrite($Omega_1$, $pi_l$, $v$, $Omega'$)$,
+      $#jvreorg($Omega$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-ReservedBorrow],
+      $#jread($Omega$, $pi_l$, $#vrl($ell$, $v$, $tau_l$)$)
+        quad #jread($Omega$, $pi_b$, $#vrb($ell$, $tau_b$)$)
+        quad #kw("disjoint") (pi_l, pi_b)$,
+      $#jwrite($Omega$, $pi_l$, $#vml($ell$, $tau_l$)$, $Omega_1$)
+        quad #jwrite($Omega_1$, $pi_b$, $#vmb($ell$, $v$)$, $Omega'$)$,
+      $#jvreorg($Omega$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-ReservedBorrow-Cyclic],
+      $#jread($Omega$, $pi_l$, $#vrl($ell$, $v_c$, $tau_l$)$)
+        quad #jreadty($v_c$, $Pi_b$, $#vrb($ell$, $tau_b$)$)$,
+      $#jwritety($v_c$, $Pi_b$, $#vcrb($ell$, $tau_b$)$, $v'_c$)$,
+      $#jwrite($Omega$, $pi_l$,
+        $#vcrl($ell$, $tau_l$, $v'_c$)$, $Omega'$)$,
+      $#jvreorg($Omega$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-CyclicReservedBorrow],
+      $#jread($Omega$, $pi_l$, $#vcrl($ell$, $tau_l$, $v_c$)$)
+        quad #jread($Omega$, $pi_b$, $#vcrb($ell$, $tau_b$)$)
+        quad #kw("disjoint") (pi_l, pi_b)$,
+      $#jwrite($Omega$, $pi_l$, $#vml($ell$, $tau_l$)$, $Omega_1$)
+        quad #jwrite($Omega_1$, $pi_b$, $#vmb($ell$, $v_c$)$, $Omega'$)$,
+      $#jvreorg($Omega$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Reorg-CyclicReservedBorrow-MutableReturn],
+      $#jread($Omega$, $pi_l$, $#vcrl($ell$, $tau_l$, $v_c$)$)$,
+      $#jreadty($v_c$, $Pi_b$, $#vcrb($ell$, $tau_b$)$)$,
+      $#jwritety($v_c$, $Pi_b$,
+        $#vbot($#layout($#vcrb($ell$, $tau_b$)$)$)$, $v'_c$)$,
+      $#jwrite($Omega$, $pi_l$, $v'_c$, $Omega'$)$,
       $#jvreorg($Omega$, $Omega'$)$,
     ) $),
   ),

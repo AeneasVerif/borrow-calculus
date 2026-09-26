@@ -27,6 +27,31 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     (h : v.WellFormed D Δ Γ Α allowDead) :
     v.WellFormed D Δ Γ' Α allowDead := by
   cases v with
+  | resLoan vis ℓ a₀ α p current b₀ β f ts =>
+      obtain ⟨ha, hb, hab, hc, hcp, hpf, hseq, hh, hp, hf, hts⟩ := h
+      refine ⟨hΓ.lftLe ha, hΓ.lftLe hb, hΓ.lftLe hab,
+        value_wf_restore hΓ hdead (fun hr => hvars (.resLoan rfl rfl hr)) hc,
+        hcp, hpf, hseq.mono hΓ, ?_, hp, hf, hts⟩
+      intro hv
+      obtain ⟨hd, ht, hforget⟩ := hh hv
+      exact ⟨hΓ.lftDead hd, ht.mono hΓ, hforget.mono hΓ⟩
+  | resBorrow ℓ a₀ α p ts b₀ β f =>
+      exact ⟨hΓ.lftLe h.1, hΓ.lftLe h.2.1, hΓ.lftLe h.2.2.1,
+        h.2.2.2.1.mono hΓ, h.2.2.2.2⟩
+  | cyclicResLoan vis ℓ b₀ β f ts current =>
+      exact ⟨hΓ.lftLe h.1, fun hv => hΓ.lftDead (h.2.1 hv), h.2.2.1.mono hΓ,
+        value_wf_restore hΓ hdead (fun hr => hvars (.cyclicResLoan rfl rfl hr)) h.2.2.2.1,
+        h.2.2.2.2⟩
+  | cyclicResBorrow ℓ b₀ β f p ts =>
+      exact ⟨hΓ.lftLe h.1, h.2.1, h.2.2.1.mono hΓ, h.2.2.2⟩
+  | activatedResLoan α p c β f current =>
+      exact ⟨hΓ.lftDead h.1, h.2.1,
+        value_wf_restore hΓ hdead (fun hr => hvars (.activatedResLoan rfl rfl hr)) h.2.2.1,
+        h.2.2.2.mono hΓ⟩
+  | activatedResBorrow α p β f current =>
+      exact ⟨h.1,
+        value_wf_restore hΓ hdead (fun hr => hvars (.activatedResBorrow rfl rfl hr)) h.2.1,
+        h.2.2.mono hΓ⟩
   | lit l => trivial
   | var name v =>
       obtain ⟨τ, ht, hw, htype, hf, hwt, hforget⟩ := h
@@ -135,6 +160,22 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
       mbToMl := ?_
       cmlToCmb := ?_
       cmbToCml := ?_
+      rlToRb := by
+        intro π vis ℓ a₀ b₀ b α p f ts current hr
+        obtain ⟨π_b, a_b, b_b, p_b, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hr
+        exact ⟨π_b, a_b, b_b, p_b, f_b, ts_b, hb, hp.mono hΓ, hf.mono hΓ⟩
+      rbToRl := by
+        intro π ℓ a₀ α b₀ β p f ts hr
+        obtain ⟨π_l, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hp, hf⟩ := h.rbToRl hr
+        exact ⟨π_l, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hp.mono hΓ, hf.mono hΓ⟩
+      crlToCrb := by
+        intro π vis ℓ b₀ β f ts current hr
+        obtain ⟨π_b, b_b, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
+        exact ⟨π_b, b_b, f_b, p, ts_b, hb, ht.mono hΓ, hf.mono hΓ⟩
+      crbToCrl := by
+        intro π ℓ b₀ β f p ts hr
+        obtain ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht, hf⟩ := h.crbToCrl hr
+        exact ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht.mono hΓ, hf.mono hΓ⟩
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSl := ?_
@@ -153,7 +194,7 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨π', vis, α, τ_f, τs, hr', ht.mono hΓ⟩
   · intro π ℓ P α₀ τ₀ α τ hr
     obtain ⟨π_l, π', vis, β, v_l, v', hr', hl, hp, hs⟩ := h.sbToSl hr
-    exact ⟨π_l, π', vis, β, v_l, v', hr', hΓ.lftLe hl, hp.mono hΓ, hs.mono hΓ⟩
+    exact ⟨π_l, π', vis, β, v_l, v', hr', hΓ.lftLe hl, hp.mono hΓ hlive, hs.mono hΓ⟩
 
 /-- Restore the full held invariant without discarding the selected result
 or any original-context frozen obligation. The provenance inputs must be

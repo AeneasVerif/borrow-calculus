@@ -53,6 +53,48 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
     apply Subtype.transRule ih₀
     simpa [Finset.union_assoc] using h₁
+  case resBorrow =>
+    intro Α Λ v v' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' hα hβ hpre hseq hf
+    exact .resBorrow hv hv' hα hβ hpre hseq hf
+  case cyclicResBorrow =>
+    intro Α Λ v v' ℓ β₀ β β' f f' p ts ts' hv hv' hβ hpre hf hseq
+    exact .cyclicResBorrow hv hv' hβ hpre hf hseq
+  case activatedResBorrow =>
+    intro Α Λ v v' vb vb' α α' β β' p p' f f' hv hv' hmeta hsub ht ih
+    subst v; subst v'
+    exact .activatedResBorrow rfl rfl hmeta ih ht
+  case activatedResBorrowLeft =>
+    intro Α Λ v v' vb α β p f hv hd hsub ht ih
+    subst v
+    exact .activatedResBorrowLeft rfl hd ih ht
+  case activatedResBorrowRight =>
+    intro Α Λ v v' α β p f hv hd ht
+    exact .activatedResBorrowRight hv hd ht
+  case resLoan =>
+    intro Α Λ v v' vc vc' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
+      hv hv' hα hβ hp hsub hpre hseq hd hf ht ih ihf
+    subst v; subst v'
+    apply Subtype.resLoan rfl rfl hα hβ hp
+    · simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
+    · exact hpre
+    · exact hseq
+    · exact hd
+    · exact hf
+    · exact ht
+  case cyclicResLoan =>
+    intro Α Λ v v' vc vis vis' ℓ β₀ β β' f ts ts' hv hv' hβ hpre hseq hd
+    exact .cyclicResLoan hv hv' hβ hpre hseq hd
+  case activatedResLoan =>
+    intro Α Λ v v' vl vl' α α' β β' p p' c c' f f' hv hv' hmeta hd hsub ht ih
+    subst v; subst v'
+    exact .activatedResLoan rfl rfl hmeta hd ih ht
+  case activatedResLoanLeft =>
+    intro Α Λ v v' vl α β p c f hv hf hd hsub ht ih
+    subst v
+    exact .activatedResLoanLeft rfl hf hd ih ht
+  case activatedResLoanRight =>
+    intro Α Λ v v' α β p c f hv hd hpc hcf ht
+    exact .activatedResLoanRight hv hd hpc hcf ht
   case mutBorrow =>
     intro Α Λ v w ℓ α₀ α β tp tp' vc vc' hv hw hα hp hs ih
     subst v; subst w
@@ -183,7 +225,8 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · simpa [Finset.insert_union] using ih
   case var | lit | tuple | mutBorrow | deadMutBorrow | mutLoan
   | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
-  | shrBorrow | deadShrBorrow | shrLoan | box | bot | adt =>
+  | shrBorrow | deadShrBorrow | shrLoan | box | bot | adt
+  | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan | cyclicResLoan =>
     intros
     trivial
 

@@ -32,6 +32,30 @@ theorem InitialViews.forgettable {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : InitialViews D Δ Γ_s v w) (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w := by
   cases hf with
+  | resLoan hv ht hc hf =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .resLoan rfl (hr.hasType_exact ht) (hr.forgettable hc) hf
+  | resBorrow hv hf =>
+      subst v
+      rw [h.invert]
+      exact .resBorrow rfl hf
+  | cyclicResLoan hv hf =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .cyclicResLoan rfl hf
+  | cyclicResBorrow hv hf =>
+      subst v
+      rw [h.invert]
+      exact .cyclicResBorrow rfl hf
+  | activatedResLoan hv hf hc =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .activatedResLoan rfl hf (hr.forgettable hc)
+  | activatedResBorrow hv hf hc =>
+      subst v
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .activatedResBorrow rfl hf (hr.forgettable hc)
   | var hv hx =>
       subst v
       obtain ⟨d, rfl, hr⟩ := h.invert
@@ -135,6 +159,25 @@ theorem InitialViews.trans {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (h' : InitialViews D Δ Γ mid w) (hw : w.WellFormed D Δ Γ Α allowDead) :
     InitialViews D Δ Γ v w := by
   cases v with
+  | resBorrow | cyclicResBorrow =>
+      rw [h.invert] at h'
+      exact h'
+  | resLoan =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      obtain ⟨e, rfl, hr'⟩ := h'.invert
+      exact ⟨rfl, hr.trans hD hr' hw.2.2.2.1⟩
+  | cyclicResLoan =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      obtain ⟨e, rfl, hr'⟩ := h'.invert
+      exact ⟨rfl, hr.trans hD hr' hw.2.2.2.1⟩
+  | activatedResLoan =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      obtain ⟨e, rfl, hr'⟩ := h'.invert
+      exact ⟨rfl, hr.trans hD hr' hw.2.2.1⟩
+  | activatedResBorrow =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      obtain ⟨e, rfl, hr'⟩ := h'.invert
+      exact ⟨rfl, hr.trans hD hr' hw.2.1⟩
   | lit l | mutLoan vis ℓ α₀ α τ_f τs | cyclicMutLoan vis ℓ α τ_f τs =>
       have heq := h.invert
       subst mid
@@ -263,6 +306,26 @@ theorem InitialViews.write
     (hw : Write source Pi new target) :
     ∃ target', Write source' Pi new' target' ∧ InitialViews D Δ Γ target target' := by
   induction hw generalizing source' with
+  | resLoan hv hp ho hi ih =>
+      subst_vars
+      obtain ⟨child, rfl, hc⟩ := h.invert
+      obtain ⟨out, hw', hr⟩ := ih hc hnew
+      exact ⟨_, .resLoan rfl rfl rfl hw', rfl, hr⟩
+  | cyclicResLoan hv hp ho hi ih =>
+      subst_vars
+      obtain ⟨child, rfl, hc⟩ := h.invert
+      obtain ⟨out, hw', hr⟩ := ih hc hnew
+      exact ⟨_, .cyclicResLoan rfl rfl rfl hw', rfl, hr⟩
+  | activatedResLoan hv hp ho hi ih =>
+      subst_vars
+      obtain ⟨child, rfl, hc⟩ := h.invert
+      obtain ⟨out, hw', hr⟩ := ih hc hnew
+      exact ⟨_, .activatedResLoan rfl rfl rfl hw', rfl, hr⟩
+  | activatedResBorrow hv hp ho hi ih =>
+      subst_vars
+      obtain ⟨child, rfl, hc⟩ := h.invert
+      obtain ⟨out, hw', hr⟩ := ih hc hnew
+      exact ⟨_, .activatedResBorrow rfl rfl rfl hw', rfl, hr⟩
   | base hPi hout =>
       subst_vars
       exact ⟨new', .base rfl rfl, hnew⟩

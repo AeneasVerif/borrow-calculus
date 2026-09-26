@@ -22,6 +22,8 @@ theorem EvalRv.held_executionState {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       exact (hop.weak_preserves hs).1.1
   | mutBorrow hrv hp hc hvalid hβ hα hfresh hw hv =>
       exact ((EvalRv.mutBorrow rfl hp hc hvalid hβ hα hfresh hw hv).mutBorrow_weak_preserves hs).1
+  | resBorrow hrv hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv =>
+      exact ((EvalRv.resBorrow rfl hp hfresh hα hβ hle hpc hpf hpLive hfLive hw hv).resBorrow_weak_preserves hs).1
   | shrBorrowFresh hrv hp hβ hα hview hvalid hfresh hw hv =>
       subst hv
       have hva := hs.1.read hp.read_at_output

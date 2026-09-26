@@ -44,9 +44,19 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.common_source_cons_index
   | shrLoan α v =>
       exact h.shrLoan_cons_inv.common_source_cons_index h'.shrLoan_cons_inv hD
         (BC.Value.WellFormed.shrLoan_iff.mp hw)
-  | lit | var | tuple | mutBorrow | shrBorrow | box | bot =>
+  | resLoan α p current β future =>
+      simp only [BC.Value.WellFormed] at hw
+      obtain ⟨hpc, hcf, hp, hc, hf⟩ := hw
+      have hk := BC.Ctx.Le.kill_self Γ α
+      have hlower : BC.SharedSubtype D Δ (Γ.kill α) future (.resLoan α p current β future) :=
+        .transRule (.mutLoanRight rfl rfl (.refl rfl))
+          (.resLoanDeadRight rfl rfl (BC.LftDead.killed Γ α) hpc (hpc.symm.trans hcf))
+      exact (BC.SharedSubtype.trans hD hf hlower (h.mono hk)).common_source_cons_index
+        (BC.SharedSubtype.trans hD hf hlower (h'.mono hk)) hD hf
+  | lit | var | tuple | mutBorrow | shrBorrow | box | bot | resBorrow =>
       have he := h.cons_source_head (by intros; simp) (by intros; simp)
-      rcases he with ⟨_, _, _, he⟩ | ⟨_, _, _, _, he⟩
+      rcases he with ⟨_, _, _, he⟩ | ⟨_, _, _, _, he⟩ | ⟨_, _, _, _, _, he⟩
+      · cases he
       · cases he
       · cases he
 termination_by sizeOf σ
@@ -59,6 +69,7 @@ decreasing_by
 
 private def Value.consTransparentChild : Value → Option Value
   | .shrLoan _ _ _ v | .fakeMutLoan _ v | .virtualMutLoan _ _ v _ _ => some v
+  | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => some v
   | .deadMutBorrow _ _ _ v | .deadShrBorrow _ _ v | .bot v _ => v
   | _ => none
 
@@ -72,7 +83,8 @@ private theorem SharedSubtypeVT.cons_transparent
     SharedSubtypeVT D Δ Γ child (.cons T c τs fields) := by
   cases h with
   | deadMutBorrowSkip hv hs | deadShrBorrowSkip hv hs | virtualMutLoanSkip hv hs
-  | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs =>
+  | fakeMutLoanSkip hv hs | botEnter hv hs | shrLoanLeft hv hs
+  | activatedResLoanSkip hv hs | activatedResBorrowSkip hv hs =>
       subst hv
       simp only [Value.consTransparentChild, Option.some.injEq] at hc
       subst child
@@ -85,6 +97,9 @@ private theorem SharedSubtypeVT.cons_transparent
   | shrBorrow | deadShrBorrow | mutLoan | cyclicMutLoan | fakeMutLoan
   | shrLoan | box | botBot | adt | cons | bot | mutLoanRight | shrLoanRight
   | mutBorrowDeadRight | shrBorrowDeadRight =>
+      simp_all only [Value.consTransparentChild, reduceCtorEq]
+  | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
+  | activatedResBorrow | resLoanDeadRight | resBorrowDeadRight =>
       simp_all only [Value.consTransparentChild, reduceCtorEq]
 
 private theorem SharedSubtypeVT.cml_cons_future
@@ -104,6 +119,9 @@ private theorem SharedSubtypeVT.cml_cons_future
   | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | cons | bot
   | shrLoanLeft | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
       simp_all only [reduceCtorEq]
+  | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
+  | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
+  | resLoanDeadRight | resBorrowDeadRight => simp_all only [reduceCtorEq]
 
 /-- Two supported constructor views of the same actual value have the same
     index. At a cyclic loan, both observations have the actual retained image
@@ -127,6 +145,32 @@ theorem SharedSubtypeVT.cons_index_eq
       | fakeMutLoanSkip | shrLoan | box | botBot | botEnter | adt | bot
       | shrLoanLeft | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
           simp_all only [reduceCtorEq]
+      | resLoan | resBorrow | cyclicResLoan | cyclicResBorrow | activatedResLoan
+      | activatedResBorrow | activatedResLoanSkip | activatedResBorrowSkip
+      | resLoanDeadRight | resBorrowDeadRight => simp_all only [reduceCtorEq]
+  | activatedResLoanSkip hv hs =>
+      subst v
+      exact hs.cons_index_eq hΩ
+        (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
+        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
+  | activatedResBorrowSkip hv hs =>
+      subst v
+      exact hs.cons_index_eq hΩ
+        (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
+        (h'.cons_transparent (hΩ.allLive_of_envRead hr) rfl)
+  | resLoan hv ha hb hp hc hm hs =>
+      subst v
+      have hl := (hΩ.allLive_of_envRead hr).2.2.1
+      have hfalse : False :=
+        SharedReservedRoot.resLoan (fun hd => (BC.LftDead.leDead hd hb).not_live hl) hs
+      exact hfalse.elim
+  | cyclicResLoan hv hb hm hs =>
+      subst v
+      have hl := (hΩ.allLive_of_envRead hr).1
+      exact ((BC.LftDead.leDead hs.mutLoan_cons_inv.1 hb).not_live hl).elim
+  | resBorrow hv ha hb hm hf hs =>
+      have hh := hs.toShape
+      simp only [BC.Value.shape, reduceCtorEq] at hh
   | deadMutBorrowSkip hv hs =>
       subst v
       exact hs.cons_index_eq hΩ
@@ -178,6 +222,8 @@ theorem SharedSubtypeVT.cons_index_eq
   | shrBorrow | deadShrBorrow | fakeMutLoan | shrLoan | box | botBot | adt | bot
   | mutLoanRight | shrLoanRight | mutBorrowDeadRight | shrBorrowDeadRight =>
       simp_all only [reduceCtorEq]
+  | cyclicResBorrow | activatedResLoan | activatedResBorrow
+  | resLoanDeadRight | resBorrowDeadRight => simp_all only [reduceCtorEq]
 termination_by sizeOf v
 decreasing_by
   all_goals

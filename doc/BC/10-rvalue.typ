@@ -5,28 +5,6 @@ The evaluation of rvalues uses the same judgement as operands: $#jeval($cal(D)$,
 Note that operands are also rvalues: there is therefore no rule to state here.
 We only show an excerpt of the rules for unary and binary operations.
 
-#todo[
-For reserved borrows we'll add reserved borrows/loans.
-A reserved loan is a marker with three types:
-- promised type: the type that must hold when ending the mutable borrow (after it has been activated). This is the type we will use for the mutable loan once we promote the reserved loan into a mutable loan.
-- activation type: the type that must hold upon activating the reserved loan (and its corresponding borrow)
-- current type: the type that currently holds
-
-A reserved borrow will have two types:
-- promised type: the promised type of the borrow, once it gets activated into a mutable borrow
-- activation type: the type that will become the current type once we activate the reserved borrow into a mutable borrow
-
-Note that the following types must be equal (or rather: there will be subtyping relation):
-- reserved loan activation type is the same as the reserved borrow activation type
-- reserved loan promised type is the same as the reserved borrow promised type
-
-In the place evaluation rules: we can dive into a reserved borrow even if the projection is empty.
-In operand rules: check that no reserved borrows in the rvalue.
-
-Activation: this is a global reorganization rule, at the lifetime level.
-Ending: it's also possible to end reserved borrows and loans before they get activated, without conditions.
-]
-
 *Definition (all valid):* $#jallvalid($Gamma$, $tau$)$ means that all the lifetimes used
 in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clauses.
 
@@ -43,6 +21,19 @@ in $tau$ are valid according to $Gamma$; see @sec-all-live for the defining clau
       $Gamma tack.r beta quad Gamma tack.r alpha >= beta$,
       $#jwrite($Omega$, $pi$, $#tmutl[$alpha$][$tau_p$]$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#embrw($p$)$, $#tmutb[$beta$][$tau_p$][$tau_c$]$, $Omega'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Rv-ReservedBorrow],
+      $#jplaceg($Gamma$, $Omega$, $p$, $#kmut$, $tau_c$, $pi$)$,
+      $Gamma tack.r alpha quad Gamma tack.r beta quad Gamma tack.r alpha <= beta$,
+      $#jcompat($cal(D)$, $tau_p$, $tau_c$)
+        quad #jcompat($cal(D)$, $tau_p$, $tau_f$)$,
+      $#jallvalid($Gamma$, $tau_p$) quad #jallvalid($Gamma$, $tau_f$)$,
+      $#jwrite($Omega$, $pi$,
+        $#tresl($alpha$, $tau_p$, $tau_c$, $beta$, $tau_f$)$, $Omega'$)$,
+      $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#tpbrw($p$)$,
+        $#tresb($alpha$, $tau_p$, $beta$, $tau_f$)$, $Omega'$)$,
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(

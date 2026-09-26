@@ -56,16 +56,16 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .deref :: Pi →
       Read τ_c Pi τ' →
       Read v projs τ'
-  | derefShrBorrow : ∀ {v τ' τ : Value} {α : Option Lifetime}
-      {projs Pi : PathElems},
-      v = .shrBorrow α τ →
-      projs = .deref :: Pi →
-      Read τ Pi τ' →
-      Read v projs τ'
   | mutLoan : ∀ {v τ' τ : Value} {α : Option Lifetime}
       {projs Pi : PathElems},
       v = .mutLoan α τ →
       projs = .loan :: Pi →
+      Read τ Pi τ' →
+      Read v projs τ'
+  | derefShrBorrow : ∀ {v τ' τ : Value} {α : Option Lifetime}
+      {projs Pi : PathElems},
+      v = .shrBorrow α τ →
+      projs = .deref :: Pi →
       Read τ Pi τ' →
       Read v projs τ'
   | shrLoan : ∀ {v τ' τ : Value} {α : Option Lifetime}
@@ -73,6 +73,12 @@ inductive Read : Value → PathElems → Value → Prop where
       v = .shrLoan α τ →
       projs = .loan :: Pi →
       Read τ Pi τ' →
+      Read v projs τ'
+  | resLoan : ∀ {v τ' τ_p τ_c τ_f : Value} {α β : Option Lifetime}
+      {projs Pi : PathElems},
+      v = .resLoan α τ_p τ_c β τ_f →
+      projs = .loan :: Pi →
+      Read τ_c Pi τ' →
       Read v projs τ'
   | fieldTuple : ∀ {v τ τ' : Value} {τs : List Value}
       {i : Nat} {projs Pi : PathElems},
@@ -116,18 +122,18 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .mutBorrow α τ_p τ'_c →
       Write τ_c Pi τ_n τ'_c →
       Write v projs τ_n out
-  | derefShrBorrow : ∀ {v τ_n out τ τ' : Value}
-      {α : Option Lifetime} {projs Pi : PathElems},
-      v = .shrBorrow α τ →
-      projs = .deref :: Pi →
-      out = .shrBorrow α τ' →
-      Write τ Pi τ_n τ' →
-      Write v projs τ_n out
   | mutLoan : ∀ {v τ_n out τ τ' : Value}
       {α : Option Lifetime} {projs Pi : PathElems},
       v = .mutLoan α τ →
       projs = .loan :: Pi →
       out = .mutLoan α τ' →
+      Write τ Pi τ_n τ' →
+      Write v projs τ_n out
+  | derefShrBorrow : ∀ {v τ_n out τ τ' : Value}
+      {α : Option Lifetime} {projs Pi : PathElems},
+      v = .shrBorrow α τ →
+      projs = .deref :: Pi →
+      out = .shrBorrow α τ' →
       Write τ Pi τ_n τ' →
       Write v projs τ_n out
   | shrLoan : ∀ {v τ_n out τ τ' : Value}
@@ -136,6 +142,13 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       projs = .loan :: Pi →
       out = .shrLoan α τ' →
       Write τ Pi τ_n τ' →
+      Write v projs τ_n out
+  | resLoan : ∀ {v τ_n out τ_p τ_c τ'_c τ_f : Value}
+      {α β : Option Lifetime} {projs Pi : PathElems},
+      v = .resLoan α τ_p τ_c β τ_f →
+      projs = .loan :: Pi →
+      out = .resLoan α τ_p τ'_c β τ_f →
+      Write τ_c Pi τ_n τ'_c →
       Write v projs τ_n out
   | fieldTuple : ∀ {v τ_n out τ τ' : Value} {τs : List Value}
       {i : Nat} {projs Pi : PathElems},
@@ -196,6 +209,7 @@ attribute [docRule "MutableBorrow"] Read.derefMutBorrow
 attribute [docRule "MutableLoan"] Read.mutLoan
 attribute [docRule "SharedBorrow"] Read.derefShrBorrow
 attribute [docRule "SharedLoan"] Read.shrLoan
+attribute [docRule "ReservedLoan"] Read.resLoan
 attribute [docRule "FieldTuple"] Read.fieldTuple
 attribute [docRule "FieldCons"] Read.fieldCons
 attribute [docRule "Base"] EnvRead.base
@@ -205,6 +219,7 @@ attribute [docRule "MutableBorrow"] Write.derefMutBorrow
 attribute [docRule "MutableLoan"] Write.mutLoan
 attribute [docRule "SharedBorrow"] Write.derefShrBorrow
 attribute [docRule "SharedLoan"] Write.shrLoan
+attribute [docRule "ReservedLoan"] Write.resLoan
 attribute [docRule "FieldTuple"] Write.fieldTuple
 attribute [docRule "FieldCons"] Write.fieldCons
 attribute [docRule "Base"] EnvWrite.base

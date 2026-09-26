@@ -63,16 +63,17 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
           Env.ClosedCycles (Env.consAnonList [v_rv] Ω₁) := hinv₁.closedCycles
       obtain ⟨hwf₁, hanon₁, hfrozen₁⟩ := hcore₁
       obtain ⟨i, Pi⟩ := π_dest
-      obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest, hup⟩ :=
-        access_toBC_mut_held (held := [v_rv]) hwf₁
+      obtain ⟨v_dest, i_l, hpl, hto_dest, hal_dest, hup, hmut⟩ :=
+        access_toBC_mut_held_supported (held := [v_rv]) hwf₁
           (Env.ClosedCycles.tail_consAnon hclosed₁) hacc
+      have hfindOut := hpl.findVarPos_of_closed (Env.ClosedCycles.tail_consAnon hclosed₁)
       cases hpl with
       | base hfind hlook_dest hpe =>
-          rcases place_mut_read hpe rfl with
-            ⟨Pi₀, hπ, hread_dest⟩ | hcyc
-          case inr => exact absurd hcyc (BC.PathElems.cycle_not_mem_toLLBCA Pi)
-          simp only [Path.mk.injEq, List.nil_append] at hπ
-          obtain ⟨rfl, rfl⟩ := hπ
+          rename_i rootPos root
+          have hpos := Option.some.inj (hfind.symm.trans hfindOut)
+          change rootPos = i_l at hpos
+          subst rootPos
+          have hread_dest := place_mut_read hmut hlook_dest
           have hlookHeld :
               (Env.consAnon v_rv Ω₁).lookup (i_l + 1) =
                 some _ :=
@@ -110,6 +111,7 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
             envWrite_toBC
               (.base hfind hlook_dest hpe)
               hacc hwl hwr hto_rv
+              hclosed₁.tail_consAnon hmut hup
           have hwf_v : v_rv.WellFormed D Δ Γ ∅ :=
             hwf₁.bindingsWf
               (.anon, v_rv)
@@ -122,9 +124,6 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
             writeExists_of_place
               (.base hfind hlook_dest hpe)
               (.bot none τ_dest)
-          have hplHeld :=
-            place_mut_lift (held := [v_rv])
-              (.base hfind hlook_dest hpe)
           have hbotHeld :=
             hbot.consAnonList (held := [v_rv])
           have hwfMoved :
@@ -133,10 +132,11 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
                   (Env.consAnon v_rv Ω_b)) := by
             change WellFormedVal D Δ Γ v_dest
               (Env.consAnonList [v_rv] Ω_b)
-            exact wf_move_relocate hwf₁ hplHeld
+            exact wf_move_relocate hwf₁
               hto_dest (BC.Compat.refl rfl) hbotHeld
               (Env.UnfoldedPath.consAnonList (held := [v_rv]) hup)
-              (BC.PathElems.bot_not_mem_toLLBCA Pi) (BC.PathElems.cycle_not_mem_toLLBCA Pi)
+              (hmut.consAnonList (held := [v_rv]))
+              (BC.PathElems.bot_not_mem_toLLBCA Pi)
           have hwfSwapped := hwfMoved.swap_heads
           cases hwl with
           | @base old_new out_new hlook_new
@@ -215,8 +215,7 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
                         BC.Outcome.state.injEq, true_and]
                       simpa using hΩ₂⟩, hPOut⟩
                   have hclosedDest : Value.ClosedCycles v_dest :=
-                    Env.ClosedCycles.envRead hclosed₁ hreadHeld
-                      (BC.PathElems.cycle_not_mem_toLLBCA Pi)
+                    (Place.base hfind hlook_dest hpe).closedCycles hclosed₁.tail_consAnon
                   have hclosedRv : Value.ClosedCycles v_rv :=
                     Env.ClosedCycles.head_consAnon hclosed₁
                   have hclosedUpdated :
@@ -224,7 +223,8 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
                     Env.ClosedCycles.writeAt
                       (Env.ClosedCycles.tail_consAnon hclosed₁)
                       hlook_dest hwrite_new hclosedRv
-                      (BC.PathElems.cycle_not_mem_toLLBCA Pi)
+                      ((Place.base hfind hlook_dest hpe).cycleFreePath
+                        hclosed₁.tail_consAnon _ hlook_dest)
                   have hclosedOut :
                       Env.ClosedCycles
                         ((Ω₁.update i_l out_new).pushAnon
@@ -235,25 +235,31 @@ theorem assign_sim_realization {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env
                             (Ω₁.update i_l out_new)) :=
                       Env.ClosedCycles.consAnon
                         hclosedUpdated hclosedDest
-                    intro π_l vis ℓ α τ_f τs hreadLoan
-                    obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hpre⟩ :=
-                      hcons hreadLoan.pushAnon_to_consAnon
-                    exact ⟨π_b, β, τ_p, τ_c, v_c,
-                      hborrow.consAnon_to_pushAnon, hpre⟩
+                    constructor
+                    · intro π_l vis ℓ α τ_f τs hreadLoan
+                      obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hpre⟩ :=
+                        hcons.1 hreadLoan.pushAnon_to_consAnon
+                      exact ⟨π_b, β, τ_p, τ_c, v_c,
+                        hborrow.consAnon_to_pushAnon, hpre⟩
+                    · intro π_b ℓ β₀ β τ_f τ_p τs hreadBorrow
+                      obtain ⟨π_l, vis, β_l, f, fs, c, hloan, hpre⟩ :=
+                        hcons.2 hreadBorrow.pushAnon_to_consAnon
+                      exact ⟨π_l, vis, β_l, f, fs, c,
+                        hloan.consAnon_to_pushAnon, hpre⟩
                   exact ⟨⟨
                     Env.WellFormedAndLive.pushAnon_of_consAnon
                       hwfRestored,
                     Env.AnonDroppable.pushAnon
                       (hanon₁.write_place
                         (.base hfind hlook_dest hpe)
-                        (BC.PathElems.cycle_not_mem_toLLBCA Pi)
+                        hclosed₁.tail_consAnon
                         (EnvWrite.base hlook_new
                           hwrite_new rfl))
                       hforget_dest,
                     Env.OuterFramesFrozen.pushAnon
                       (hfrozen₁.write_place
                         (.base hfind hlook_dest hpe)
-                        (BC.PathElems.cycle_not_mem_toLLBCA Pi)
+                        hclosed₁.tail_consAnon
                         (EnvWrite.base hlook_new
                           hwrite_new rfl)) _⟩,
                     hclosedOut,

@@ -70,6 +70,17 @@ theorem Overwritable.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ, w, rfl, hAnn, he⟩ := he
       exact .cyclicMutBorrow rfl
+  | resBorrow hv =>
+      subst hv
+      obtain ⟨τ, rfl, hc⟩ := ToLLBC.cases_iff.mp he
+      exact .resBorrow rfl
+  | cyclicResBorrow hv =>
+      subst hv
+      obtain ⟨τ, rfl, hc⟩ := ToLLBC.cases_iff.mp he
+      exact .cyclicResBorrow rfl
+  | activatedResBorrow hv h ih | activatedResLoan hv h ih =>
+      subst hv
+      exact ih (ToLLBC.cases_iff.mp he)
   | deadMutBorrowNone hv =>
       subst hv
       rw [ToLLBC.cases_iff] at he

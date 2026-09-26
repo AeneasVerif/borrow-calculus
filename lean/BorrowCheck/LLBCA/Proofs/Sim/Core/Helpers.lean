@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.Path
 public import BorrowCheck.BC.Proofs.Path
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PairingTransport
 
 @[expose] public section
 
@@ -27,6 +28,7 @@ private theorem Read.lit_eq {lv : Literal} {projs : PathElems} {r : Value}
   | shrLoan he0 _ _ => simp at he0
   | fieldTuple he0 _ _ _ => simp at he0
   | fieldAdt he0 _ _ _ => simp at he0
+  | resLoan he0 | activatedResLoan he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
 
 private theorem Read.loanFree_ne_mutLoan {v : Value} {projs : PathElems}
     {vis : Bool} {ℓ : LoanId} {α₀ α : Lifetime} {τ_f : BC.Value} {τs : List BC.Value}
@@ -68,7 +70,10 @@ private theorem Read.loanFree_ne_shrBorrow {v : Value} {projs : PathElems}
 private theorem Value.loans_ne_nil_of_loanId {v : Value} {ℓ : LoanId}
     (h : v.loanId = some ℓ) : v.loans ≠ [] := by
   rcases Value.loanId_eq_some_iff.mp h with
-    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, w, rfl⟩
+    ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, w, rfl⟩ |
+    ⟨vis, α₀, α, p, c, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, c, rfl⟩
+  · simp [Value.loans]
+  · simp [Value.loans]
   · simp [Value.loans]
   · simp [Value.loans]
   · simp [Value.loans]
@@ -78,10 +83,20 @@ private theorem Value.loans_ne_nil_of_loanId {v : Value} {ℓ : LoanId}
 private theorem Value.loans_ne_nil_of_mutBorrowId {v : Value} {ℓ : LoanId}
     (h : v.mutBorrowId = some ℓ) : v.loans ≠ [] := by
   rcases Value.mutBorrowId_eq_some_iff.mp h with
-    ⟨α₀, α, τ_p, w, rfl⟩ | ⟨β, τ_p, τ_c, w, rfl⟩
+    ⟨α₀, α, τ_p, w, rfl⟩ | ⟨β, τ_p, τ_c, w, rfl⟩ |
+    ⟨α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨β₀, β, f, p, ts, rfl⟩
+  · simp [Value.loans]
+  · simp [Value.loans]
   · simp [Value.loans]
   · simp [Value.loans]
 
+private theorem Value.loans_ne_nil_of_owner {v : Value}
+    (h : v.loanId ≠ none ∨ v.mutBorrowId ≠ none) : v.loans ≠ [] := by
+  rcases h with hl | hb
+  · obtain ⟨ℓ, hℓ⟩ := Option.ne_none_iff_exists'.mp hl
+    exact Value.loans_ne_nil_of_loanId hℓ
+  · obtain ⟨ℓ, hℓ⟩ := Option.ne_none_iff_exists'.mp hb
+    exact Value.loans_ne_nil_of_mutBorrowId hℓ
 private theorem Path.disjoint_succ {i j : Nat} {pi pj : PathElems} :
     Path.Disjoint ⟨i + 1, pi⟩ ⟨j + 1, pj⟩ ↔
       Path.Disjoint ⟨i, pi⟩ ⟨j, pj⟩ := by
@@ -118,6 +133,13 @@ theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : En
     (hwt : Value.WellFormed D Δ Γ ∅ v0)
     (hal : Value.AllValidLifetimes Γ v0) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon v0 Ω) := by
+  have hpairs : (Env.consAnon v0 Ω).ReservedPairs D Δ Γ := by
+    apply hwf.toWellFormed.reservedPairs.relocate
+    · intro π v ho hr
+      obtain ⟨i, he, hi⟩ := consAnon_loanFree_read_succ hlf (Value.loans_ne_nil_of_owner ho) hr
+      exact ⟨⟨i, π.projs⟩, hi⟩
+    · intro π v ho hr
+      exact ⟨shiftPath π, consAnon_envRead_succ.mpr hr⟩
   refine
     { declsWf := hwf.declsWf
       tyVarsWf := hwf.tyVarsWf
@@ -126,6 +148,10 @@ theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : En
       mbToMl := ?_
       cmlToCmb := ?_
       cmbToCml := ?_
+      rlToRb := hpairs.rlToRb
+      rbToRl := hpairs.rbToRl
+      crlToCrb := hpairs.crlToCrb
+      crbToCrl := hpairs.crbToCrl
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -242,11 +268,28 @@ private theorem PlaceEval.tail_consAnon_loanFree {Γ : LftCtx} {v0 : Value}
           injection hpos with hji
           subst i
           exact hread')
+    (fun {π} {vis} {ℓ} {β₀ β} {τ_f} {τs} {v} hread => by
+      obtain ⟨pos, projs⟩ := π
+      obtain ⟨i, hpos, hread'⟩ :=
+        consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hread
+      cases pos with
+      | zero => omega
+      | succ j =>
+          injection hpos with hji
+          subst i
+          exact hread')
 
 theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v0 Ω))
     (hlf : v0.loans = []) :
     Env.WellFormedAndLive D Δ Γ Ω := by
+  have hpairs : Ω.ReservedPairs D Δ Γ := by
+    apply hwf.toWellFormed.reservedPairs.relocate
+    · intro π v ho hr
+      exact ⟨shiftPath π, consAnon_envRead_succ.mpr hr⟩
+    · intro π v ho hr
+      obtain ⟨i, he, hi⟩ := consAnon_loanFree_read_succ hlf (Value.loans_ne_nil_of_owner ho) hr
+      exact ⟨⟨i, π.projs⟩, hi⟩
   refine
     { declsWf := hwf.declsWf
       tyVarsWf := hwf.tyVarsWf
@@ -255,6 +298,10 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
       mbToMl := ?_
       cmlToCmb := ?_
       cmbToCml := ?_
+      rlToRb := hpairs.rlToRb
+      rbToRl := hpairs.rbToRl
+      crlToCrb := hpairs.crlToCrb
+      crbToCrl := hpairs.crbToCrl
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -383,6 +430,7 @@ private theorem boxShift_read_input {v : Value} {Ω : Env} {π : Path} {r : Valu
       | shrLoan he0 _ _ => simp at he0
       | fieldTuple he0 _ _ _ => simp at he0
       | fieldAdt he0 _ _ _ => simp at he0
+      | resLoan he0 | activatedResLoan he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
   | succ i =>
       rw [consAnon_envRead_succ] at h
       exact ⟨⟨i + 1, pj⟩, rfl,
@@ -415,11 +463,21 @@ private theorem PlaceEval.boxShift {Γ : LftCtx} {v : Value} {Ω : Env}
     PlaceEval Γ (Env.consAnon (.box v) Ω) (boxShift π) w P k w'
       (boxShift π') :=
   h.mapEnv _root_.BorrowCheck.LLBCA.boxShift boxShift_append
-    boxShift_read_output boxShift_read_output
+    boxShift_read_output boxShift_read_output boxShift_read_output
 
 theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω) := by
+  have hpairs : (Env.consAnon (.box v) Ω).ReservedPairs D Δ Γ := by
+    apply hwf.toWellFormed.reservedPairs.relocate
+    · intro π w ho hr
+      obtain ⟨π', he, hr'⟩ := boxShift_read_input hr (by
+        intro c he
+        subst w
+        simp [Value.loanId, Value.mutBorrowId] at ho)
+      exact ⟨π', hr'⟩
+    · intro π w ho hr
+      exact ⟨boxShift π, boxShift_read_output hr⟩
   have hhead : (.anon, v) ∈
       (Env.consAnon v Ω).bindings := by
     simp [Env.consAnon]
@@ -431,6 +489,10 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       mbToMl := ?_
       cmlToCmb := ?_
       cmbToCml := ?_
+      rlToRb := hpairs.rlToRb
+      rbToRl := hpairs.rbToRl
+      crlToCrb := hpairs.crlToCrb
+      crbToCrl := hpairs.crbToCrl
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -578,6 +640,28 @@ private theorem placeEval_unboxShift {Γ : LftCtx} {v : Value} {Ω : Env}
       obtain ⟨ρ', hρ', hpe⟩ :=
         ih (ρ ++ [PathElem.loan]) (by rw [boxShift_append, hρ])
       exact ⟨ρ', hρ', PlaceEval.enterFakeMutLoan hv hpe⟩
+  | enterReservedLoan hv hl hk hi ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.loan]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', .enterReservedLoan hv hl hk hpe⟩
+  | enterActivatedResLoan hv hi ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.loan]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', .enterActivatedResLoan hv hpe⟩
+  | enterActivatedResBorrow hv hi ih =>
+      intro ρ hρ
+      obtain ⟨ρ', hρ', hpe⟩ :=
+        ih (ρ ++ [PathElem.loan]) (by rw [boxShift_append, hρ])
+      exact ⟨ρ', hρ', .enterActivatedResBorrow hv hpe⟩
+  | cyclicResBorrow hv hP hk hr hi ih =>
+      intro ρ hρ
+      obtain ⟨ρ_l, hρ_l, hr'⟩ :=
+        boxShift_read_input hr (by intro w hw; cases hw)
+      subst hρ_l
+      obtain ⟨ρ', hρ', hpe⟩ := ih (ρ_l ++ [PathElem.loan]) (by rw [boxShift_append])
+      exact ⟨ρ', hρ', .cyclicResBorrow hv hP hk hr' hpe⟩
   | enterVirtualBottom hv _ ih =>
       intro ρ hρ
       obtain ⟨ρ', hρ', hpe⟩ :=
@@ -607,6 +691,16 @@ private theorem placeEval_unboxShift {Γ : LftCtx} {v : Value} {Ω : Env}
 theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon (.box v) Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω) := by
+  have hpairs : (Env.consAnon v Ω).ReservedPairs D Δ Γ := by
+    apply hwf.toWellFormed.reservedPairs.relocate
+    · intro π w ho hr
+      exact ⟨boxShift π, boxShift_read_output hr⟩
+    · intro π w ho hr
+      obtain ⟨π', he, hr'⟩ := boxShift_read_input hr (by
+        intro c he
+        subst w
+        simp [Value.loanId, Value.mutBorrowId] at ho)
+      exact ⟨π', hr'⟩
   have hhead : (.anon, Value.box v) ∈
       (Env.consAnon (.box v) Ω).bindings := by
     simp [Env.consAnon]
@@ -618,6 +712,10 @@ theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       mbToMl := ?_
       cmlToCmb := ?_
       cmbToCml := ?_
+      rlToRb := hpairs.rlToRb
+      rbToRl := hpairs.rbToRl
+      crlToCrb := hpairs.crlToCrb
+      crbToCrl := hpairs.crbToCrl
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -751,6 +849,7 @@ private theorem varShift_read_input {name : String} {v : Value} {Ω : Env}
       | shrLoan he0 _ _ => simp at he0
       | fieldTuple he0 _ _ _ => simp at he0
       | fieldAdt he0 _ _ _ => simp at he0
+      | resLoan he0 | activatedResLoan he0 | activatedResBorrow he0 | cyclicResLoan he0 => cases he0
   | succ i =>
       rw [consAnon_envRead_succ] at h
       exact ⟨⟨i + 1, pj⟩, rfl,
@@ -785,13 +884,23 @@ private theorem PlaceEval.varShift {Γ : LftCtx} {name : String}
     PlaceEval Γ (Env.consAnon (.var name v) Ω) (varShift π)
       w P k w' (varShift π') :=
   h.mapEnv _root_.BorrowCheck.LLBCA.varShift varShift_append
-    varShift_read_output varShift_read_output
+    varShift_read_output varShift_read_output varShift_read_output
 
 theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
     {v : Value} {Ω : Env}
     (hwrapWf : (Value.var name v).WellFormed D Δ Γ ∅)
     (hwf : Env.WellFormedAndLive D Δ Γ (Env.consAnon v Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon (.var name v) Ω) := by
+  have hpairs : (Env.consAnon (.var name v) Ω).ReservedPairs D Δ Γ := by
+    apply hwf.toWellFormed.reservedPairs.relocate
+    · intro π w ho hr
+      obtain ⟨π', he, hr'⟩ := varShift_read_input hr (by
+        intro name c he
+        subst w
+        simp [Value.loanId, Value.mutBorrowId] at ho)
+      exact ⟨π', hr'⟩
+    · intro π w ho hr
+      exact ⟨varShift π, varShift_read_output hr⟩
   have hhead : (.anon, v) ∈
       (Env.consAnon v Ω).bindings := by
     simp [Env.consAnon]
@@ -803,6 +912,10 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
       mbToMl := ?_
       cmlToCmb := ?_
       cmbToCml := ?_
+      rlToRb := hpairs.rlToRb
+      rbToRl := hpairs.rbToRl
+      crlToCrb := hpairs.crlToCrb
+      crbToCrl := hpairs.crbToCrl
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_

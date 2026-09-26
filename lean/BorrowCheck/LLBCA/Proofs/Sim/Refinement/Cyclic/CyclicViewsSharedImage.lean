@@ -27,6 +27,25 @@ theorem CyclicRepr.toBC_shared
     (hv : v.WellFormed D Δ Γ Α allow) (hw : w.WellFormed D Δ Γ Α' allow') :
     BC.SharedSubtype D Δ.toBC Γ w.toBC v.toBC := by
   cases v with
+  | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      cases vis with
+      | false => exact .refl (by simp only [Value.toBC])
+      | true =>
+          simp only [Value.toBC]
+          exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+            (hr.toBC_shared hD hv.2.2.2.1 hw.2.2.2.1) (.refl rfl)
+  | resBorrow | cyclicResBorrow =>
+      rw [h.invert]
+      exact .refl rfl
+  | activatedResLoan α p c β f v | activatedResBorrow α p β f v =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      exact .refl (by simp only [Value.toBC])
+  | cyclicResLoan vis ℓ β₀ β f ts v =>
+      obtain ⟨d, rfl, hr⟩ := h.invert
+      cases vis with
+      | false => exact .refl (by simp only [Value.toBC])
+      | true => exact .refl (by simp only [Value.toBC])
   | lit l | mutLoan vis ℓ α₀ α τ_f τs =>
       rw [h.invert]
       exact .refl rfl

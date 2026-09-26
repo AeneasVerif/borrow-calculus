@@ -63,6 +63,30 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       v = .shrBorrow ℓ Q α₀ τ₀ α τ_inner → τ = .shrBorrow α τ_inner → P)
     (deadShrBorrow : ∀ {α τ_inner inner},
       v = .deadShrBorrow α τ_inner inner → τ = .shrBorrow α τ_inner → P)
+    (resLoanVisible : ∀ {ℓ α₀ α τ_p inner β₀ β τ_f τs},
+      v = .resLoan true ℓ α₀ α τ_p inner β₀ β τ_f τs →
+      τ = .resLoan α τ_p inner.toBC (some β) (latestFuture τ_f τs) → P)
+    (resLoanHidden : ∀ {ℓ α₀ α τ_p inner β₀ β τ_f τs},
+      v = .resLoan false ℓ α₀ α τ_p inner β₀ β τ_f τs →
+      τ = .mutLoan (some β) (latestFuture τ_f τs) → P)
+    (resBorrow : ∀ {ℓ α₀ α τ_p τs β₀ β τ_f},
+      v = .resBorrow ℓ α₀ α τ_p τs β₀ β τ_f →
+      τ = .resBorrow (some α) (latestFuture τ_p τs) β τ_f → P)
+    (activatedResLoan : ∀ {α τ_p τ_c β τ_f inner},
+      v = .activatedResLoan α τ_p τ_c β τ_f inner →
+      τ = .resLoan α τ_p τ_c β τ_f → P)
+    (activatedResBorrow : ∀ {α τ_p β τ_f inner},
+      v = .activatedResBorrow α τ_p β τ_f inner →
+      τ = .resBorrow α τ_p β τ_f → P)
+    (cyclicResLoanVisible : ∀ {ℓ β₀ β τ_f τs inner},
+      v = .cyclicResLoan true ℓ β₀ β τ_f τs inner →
+      τ = .mutLoan (some β) (latestFuture τ_f τs) → P)
+    (cyclicResLoanHidden : ∀ {ℓ β₀ β τ_f τs inner},
+      v = .cyclicResLoan false ℓ β₀ β τ_f τs inner →
+      τ = latestFuture τ_f τs → P)
+    (cyclicResBorrow : ∀ {ℓ β₀ β τ_f τ_p τs},
+      v = .cyclicResBorrow ℓ β₀ β τ_f τ_p τs →
+      τ = .mutBorrow β τ_f (latestFuture τ_p τs) → P)
     (box : ∀ {inner τ_inner},
       v = .box inner → inner.toBC = τ_inner → τ = .box τ_inner → P)
     (bot : ∀ {inner τ_inner},
@@ -102,6 +126,22 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       exact shrBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | deadShrBorrow α τ_inner inner =>
       exact deadShrBorrow rfl (by simpa only [Value.toBC] using h.symm)
+  | resLoan vis ℓ α₀ α τ_p inner β₀ β τ_f τs =>
+      cases vis with
+      | false => exact resLoanHidden rfl (by simpa only [Value.toBC] using h.symm)
+      | true => exact resLoanVisible rfl (by simpa only [Value.toBC] using h.symm)
+  | resBorrow ℓ α₀ α τ_p τs β₀ β τ_f =>
+      exact resBorrow rfl (by simpa only [Value.toBC] using h.symm)
+  | activatedResLoan α τ_p τ_c β τ_f inner =>
+      exact activatedResLoan rfl (by simpa only [Value.toBC] using h.symm)
+  | activatedResBorrow α τ_p β τ_f inner =>
+      exact activatedResBorrow rfl (by simpa only [Value.toBC] using h.symm)
+  | cyclicResLoan vis ℓ β₀ β τ_f τs inner =>
+      cases vis with
+      | false => exact cyclicResLoanHidden rfl (by simpa only [Value.toBC] using h.symm)
+      | true => exact cyclicResLoanVisible rfl (by simpa only [Value.toBC] using h.symm)
+  | cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
+      exact cyclicResBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | box inner =>
       exact box rfl rfl (by simpa only [Value.toBC] using h.symm)
   | adt T index flag αs? τs vs =>
@@ -253,6 +293,46 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
       omega
   | deadShrBorrow α τ inner =>
       simp only [Value.toBC, Value.deadShrBorrow.sizeOf_spec, BC.Value.shrBorrow.sizeOf_spec]
+      omega
+  | resLoan vis ℓ α₀ α τ_p inner β₀ β τ_f τs =>
+      have hf := latestFuture_sizeOf_le τ_f τs
+      have hc := Value.toBC_sizeOf_le inner
+      cases vis with
+      | false =>
+          simp only [Value.toBC, Value.resLoan.sizeOf_spec,
+            BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec]
+          omega
+      | true =>
+          simp only [Value.toBC, Value.resLoan.sizeOf_spec,
+            BC.Value.resLoan.sizeOf_spec, Option.some.sizeOf_spec]
+          omega
+  | resBorrow ℓ α₀ α τ_p τs β₀ β τ_f =>
+      have hp := latestFuture_sizeOf_le τ_p τs
+      simp only [Value.toBC, Value.resBorrow.sizeOf_spec,
+        BC.Value.resBorrow.sizeOf_spec, Option.some.sizeOf_spec]
+      omega
+  | activatedResLoan α τ_p τ_c β τ_f inner =>
+      simp only [Value.toBC, Value.activatedResLoan.sizeOf_spec,
+        BC.Value.resLoan.sizeOf_spec]
+      omega
+  | activatedResBorrow α τ_p β τ_f inner =>
+      simp only [Value.toBC, Value.activatedResBorrow.sizeOf_spec,
+        BC.Value.resBorrow.sizeOf_spec]
+      omega
+  | cyclicResLoan vis ℓ β₀ β τ_f τs inner =>
+      have hf := latestFuture_sizeOf_le τ_f τs
+      cases vis with
+      | false =>
+          simp only [Value.toBC, Value.cyclicResLoan.sizeOf_spec]
+          omega
+      | true =>
+          simp only [Value.toBC, Value.cyclicResLoan.sizeOf_spec,
+            BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec]
+          omega
+  | cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
+      have hp := latestFuture_sizeOf_le τ_p τs
+      simp only [Value.toBC, Value.cyclicResBorrow.sizeOf_spec,
+        BC.Value.mutBorrow.sizeOf_spec]
       omega
   | box inner =>
       have h := Value.toBC_sizeOf_le inner

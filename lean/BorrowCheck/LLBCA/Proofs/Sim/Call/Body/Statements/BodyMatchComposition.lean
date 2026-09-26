@@ -63,7 +63,7 @@ theorem matchAdt_subst {D : BC.DeclCtx} {Δ : BC.TyVarCtx} {f_d : BC.FunDecl}
         subst br'
         exact he
   choose outs hevals hwitnesses using hchoices
-  have ha' := envAccess_subst hm ha
+  have ha' := envAccess_subst_lift hm ha
   simp only [substCapa, BC.Value.subst, hL] at ha'
   refine ⟨{o | ∃ k, o ∈ outs k}, ?_, ?_⟩
   · refine .matchAdt (Ωs := fun k => substEnv σ (Ωs k)) (outs := outs)

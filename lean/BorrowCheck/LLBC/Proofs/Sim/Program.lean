@@ -46,6 +46,19 @@ theorem observe_value (δ σ ρ : BC.Subst) (τ : BC.Value)
       congr 1
       · exact observe_value δ σ ρ tp (fun a ha => (ht a).1 ha)
       · exact observe_value δ σ ρ tc (fun a ha => (ht a).2 ha)
+  | resBorrow α p β f =>
+      simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
+      simp only [BC.Value.subst, Option.map_map, Function.comp_def, eraseLifetimes]
+      congr 1
+      · exact observe_value δ σ ρ p (fun a ha => (ht a).1 ha)
+      · exact observe_value δ σ ρ f (fun a ha => (ht a).2 ha)
+  | resLoan α p c β f =>
+      simp only [BC.Value.typeVars, Finset.mem_union, or_imp] at ht
+      simp only [BC.Value.subst, Option.map_map, Function.comp_def, eraseLifetimes]
+      congr 1
+      · exact observe_value δ σ ρ p (fun a ha => (ht a).1.1 ha)
+      · exact observe_value δ σ ρ c (fun a ha => (ht a).1.2 ha)
+      · exact observe_value δ σ ρ f (fun a ha => (ht a).2 ha)
   | shrBorrow α τ | mutLoan α τ | shrLoan α τ =>
       simp only [BC.Value.typeVars] at ht
       simp only [BC.Value.subst, Option.map_map, Function.comp_def, eraseLifetimes]
@@ -112,7 +125,7 @@ theorem observe_rvalue (δ σ ρ : BC.Subst) (rv : BC.Rvalue)
       simp only [BC.Rvalue.subst]
       congr 1
       exact observe_operand δ σ ρ op ht
-  | mutBorrow p | shrBorrow p => rfl
+  | mutBorrow p | resBorrow p | shrBorrow p => rfl
   | binOp b op₀ op₁ =>
       simp only [BC.Rvalue.typeVars, Finset.mem_union, or_imp] at ht
       simp only [BC.Rvalue.subst]

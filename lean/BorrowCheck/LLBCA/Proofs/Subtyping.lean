@@ -195,6 +195,52 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
             (Finset.union_subset_union hΛ subset_rfl) subset_rfl))
       htyped
   case lit => intros; trivial
+  case resLoan =>
+    intro Α Λ' v v' v_c v'_c vis vis' ℓ α₀ β₀ β β' α α'
+      τ_p τ'_p τ_f τs τs' hv hv' ha hb hp hc hs hseq hd hf ht ih ihf Λ hΛ
+    exact .resLoan hv hv' ha hb hp
+      (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ)) hs hseq hd hf ht
+  case resBorrow =>
+    intros
+    exact .resBorrow (by assumption) (by assumption) (by assumption)
+      (by assumption) (by assumption) (by assumption) (by assumption)
+  case cyclicResLoan =>
+    intros
+    exact .cyclicResLoan (by assumption) (by assumption) (by assumption)
+      (by assumption) (by assumption) (by assumption)
+  case cyclicResBorrow =>
+    intros
+    exact .cyclicResBorrow (by assumption) (by assumption) (by assumption)
+      (by assumption) (by assumption) (by assumption)
+  case activatedResLoan =>
+    intros
+    exact .activatedResLoan (by assumption) (by assumption) (by assumption)
+      (by assumption) (by aesop) (by assumption)
+  case activatedResBorrow =>
+    intros
+    exact .activatedResBorrow (by assumption) (by assumption) (by assumption)
+      (by aesop) (by assumption)
+  case activatedResLoanLeft =>
+    intros
+    exact .activatedResLoanLeft (by assumption) (by assumption) (by assumption)
+      (by aesop) (by assumption)
+  case activatedResBorrowLeft =>
+    intros
+    exact .activatedResBorrowLeft (by assumption) (by assumption)
+      (by aesop) (by assumption)
+  case activatedResLoanRight =>
+    intros
+    exact .activatedResLoanRight (by assumption) (by assumption) (by assumption)
+      (by assumption) (by assumption)
+  case activatedResBorrowRight =>
+    intros
+    exact .activatedResBorrowRight (by assumption) (by assumption) (by assumption)
+  case resLoan => intros; trivial
+  case resBorrow => intros; trivial
+  case activatedResLoan => intros; trivial
+  case activatedResBorrow => intros; trivial
+  case cyclicResLoan => intros; trivial
+  case cyclicResBorrow => intros; trivial
   case var => intros; trivial
   case tuple => intros; trivial
   case mutBorrow => intros; trivial

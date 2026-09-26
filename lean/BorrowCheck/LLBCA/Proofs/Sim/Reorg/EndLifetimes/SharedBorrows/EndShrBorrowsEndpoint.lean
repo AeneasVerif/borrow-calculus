@@ -48,6 +48,28 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
       generalizing v target Α with
   | h n ih =>
     cases v with
+    | resBorrow | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
+        simpa only [Value.endHardShrBorrows, Value.toBC] using hend
+    | cyclicResLoan vis =>
+        cases vis with
+        | false | true => simpa only [Value.endHardShrBorrows, Value.toBC] using hend
+    | resLoan vis ℓ α₀ α p current β₀ β f ts =>
+        cases vis with
+        | false => simpa only [Value.endHardShrBorrows, Value.toBC] using hend
+        | true =>
+            cases hend with
+            | resLoan hs ht ha hb hp hc hf =>
+                simp only [Value.toBC, BC.Value.resLoan.injEq] at hs
+                obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hs
+                subst target
+                have hc' := ih (sizeOf current) (by simp at hsize ⊢; omega)
+                  hvalid.2.2.2.2.1 hwf.2.2.2.1 hc rfl
+                exact .resLoan (by simp only [Value.endHardShrBorrows, Value.toBC])
+                  rfl ha hb hp hc' hf
+            | lit | var | tuple | adt | cons | mutBorrowLive | mutBorrowDead
+            | shrBorrowLive | shrBorrowDead | mutLoanLive | mutLoanDead
+            | shrLoanLive | shrLoanDead | resBorrow | box | bot =>
+                simp_all only [Value.toBC, reduceCtorEq]
     | lit =>
         exact hend
     | cyclicMutLoan =>
@@ -87,7 +109,7 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
                 ih (sizeOf vs[i]) (by
                   have hlt := Value.getElem_size_lt vs i hiSource
                   omega)
-                  (Values.AllValidLifetimes.get hvalid i hiSource)
+                  (LLBCA.Values.AllValidLifetimes.get hvalid i hiSource)
                   (Values.WellFormed.get hwf i hiSource)
                   hcomponent rfl
               convert hresult using 1

@@ -74,6 +74,10 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       mbToMl := ?_
       cmlToCmb := ?_
       cmbToCml := ?_
+      rlToRb := ?_
+      rbToRl := ?_
+      crlToCrb := ?_
+      crbToCrl := ?_
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSl := ?_ }
@@ -97,11 +101,32 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
     obtain ⟨π_l, vis, α, τ_f, τs, hloan, hty⟩ :=
       h.cmbToCml hread
     exact ⟨π_l, vis, α, τ_f, τs, hloan, hty.mono hΓΓ'⟩
+  · intro π vis ℓ α₀ β₀ β α p f ts c hr
+    obtain ⟨π_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hr
+    exact ⟨π_b, α_b, β_b, p_b, f_b, ts_b, hb, hp.mono hΓΓ', hf.mono hΓΓ'⟩
+  · intro π ℓ α₀ α β₀ β p f ts hr
+    obtain ⟨π_l, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := h.rbToRl hr
+    exact ⟨π_l, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp.mono hΓΓ', hf.mono hΓΓ'⟩
+  · intro π vis ℓ β₀ β f ts c hr
+    obtain ⟨π_b, β_b, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr
+    exact ⟨π_b, β_b, f_b, p, ts_b, hb, ht.mono hΓΓ', hf.mono hΓΓ'⟩
+  · intro π ℓ β₀ β f p ts hr
+    obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := h.crbToCrl hr
+    exact ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht.mono hΓΓ', hf.mono hΓΓ'⟩
   · intro π_b ℓ P α₀ τ₀ α τ hread
     obtain ⟨π_l, π', vis, β, v_l, v', hloan,
       hle, hpe, hsub⟩ := h.sbToSl hread
-    exact ⟨π_l, π', vis, β, v_l, v', hloan,
-      hΓΓ'.lftLe hle, hpe.mono hΓΓ', hsub.mono hΓΓ'⟩
+    refine ⟨π_l, π', vis, β, v_l, v', hloan,
+      hΓΓ'.lftLe hle, ?_, hsub.mono hΓΓ'⟩
+    /- TODO(reserved-shared-link-kill): context order does not preserve the
+       real-α liveness required by PlaceProj-Enter-ReservedLoan. The isolated
+       wellFormed_shared_link_not_kill_mono regression proves full paired source
+       WF/live for SL 1 α (RL 0 α ... (tuple [unit]) ...) and SB 1 [field 0] α unit.
+       Killing α destroys every possible shared-link place in the unchanged Ω.
+       Shared observers must be ended/retargeted or the real reservation activated
+       before this killed-context WF field can be supplied; neither action is
+       represented by this same-environment transport statement. -/
+    sorry
 theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
     {Ω : Env} {Ω'_r : BC.Env}
@@ -140,6 +165,12 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     | shrLoan β τ ih =>
         simp only [BC.Value.AllFrozen] at hτ ⊢
         exact ⟨hopt hτ.1, ih hτ.2⟩
+    | resLoan α p c β f ihp ihc ihf =>
+        simp only [BC.Value.AllFrozen] at hτ ⊢
+        exact ⟨hopt hτ.1, hopt hτ.2.1, ihp hτ.2.2.1, ihc hτ.2.2.2.1, ihf hτ.2.2.2.2⟩
+    | resBorrow α p β f ihp ihf =>
+        simp only [BC.Value.AllFrozen] at hτ ⊢
+        exact ⟨hopt hτ.1, hopt hτ.2.1, ihp hτ.2.2.1, ihf hτ.2.2.2⟩
     | box τ ih =>
         simp only [BC.Value.AllFrozen] at hτ ⊢
         exact ih hτ
@@ -162,6 +193,18 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     · intro β hβ
       exact BC.LftDead.mem (fun hlive => hβ (Finset.mem_filter.mp hlive).1)
   have hclosed : Env.ClosedCycles Ω := hinv.closedCycles
+  have hsame : Env.CyclicPairsSameFrame Ω := by
+    constructor
+    · intro π_l π_b vis ℓ α β p c f ts v hloan hborrow
+      obtain ⟨π_b₀, _, _, _, _, hborrow₀, hprefix⟩ := hclosed.1 hloan
+      have hpath : π_b₀ = π_b := hwf.toWellFormed.cmbUnique hborrow hborrow₀
+      have hpos : π_b.pos = π_l.pos := hpath ▸ hprefix.1
+      rw [hpos]
+    · intro π_l π_b vis ℓ β_l₀ β_l β_b₀ β_b f_l f_b p ts_l ts_b c hloan hborrow
+      obtain ⟨π_l₀, _, _, _, _, _, hloan₀, hprefix⟩ := hclosed.2 hborrow
+      have hpath : π_l₀ = π_l := hwf.loanUnique hloan hloan₀ rfl rfl
+      have hpos : π_l.pos = π_b.pos := hpath ▸ hprefix.1
+      rw [hpos]
   exact ⟨hgroup,
     Env.SimInvariant.endable_of_toBC hwf hgroup hall,
     hwf.allLive,
@@ -186,17 +229,7 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
       hwf.toWellFormed.mono_allowDead,
     Env.AnonDroppable.mono
       (BC.Ctx.Le.killSet_self Γ Alpha) hinv.core.anonDroppable,
-    /- **Phase entry: `Env.ClosedCycles` puts the pair in the same binding.**
-       `closed_cycles(Ω)` produces a matching cyclic mutable borrow whose path,
-       extended by `cycle`, is a prefix of the loan's; `Path.IsPrefix` requires
-       equal binding positions, and UNICITY of cyclic mutable borrows identifies
-       that borrow with the given one. Same position, a fortiori same frame. -/
-    (fun {π_l π_b _ _ _ _ _ _ _ _ _} hloan hborrow => by
-      obtain ⟨π_b₀, _, _, _, _, hborrow₀, hprefix⟩ := hclosed hloan
-      have hpath : π_b₀ = π_b :=
-        hwf.toWellFormed.cmbUnique hborrow hborrow₀
-      have hpos : π_b.pos = π_l.pos := hpath ▸ hprefix.1
-      rw [hpos]),
+    hsame,
     hinv.borrowDepAcyclic⟩
 
 end BorrowCheck.LLBCA

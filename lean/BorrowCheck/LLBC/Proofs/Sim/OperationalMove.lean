@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBC.Proofs.Sim.ClosedCycles
 public import BorrowCheck.LLBC.Proofs.Sim.Overwritable
+public import BorrowCheck.LLBCA.Proofs.Sim.BorrowGraph.RvalueBorrowGraph
 
 @[expose] public section
 
@@ -73,6 +74,28 @@ theorem Moveable.toLLBC_no_cycle {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v 
       rw [ToLLBC.cases_iff] at he
       obtain ⟨τ, wc, rfl, hAnn, he⟩ := he
       exact .cyclicMutBorrow rfl
+  | resBorrow hv =>
+      intro Ω_l π w hc hEnv hr hn he
+      subst hv
+      obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp he
+      exact .resBorrow rfl
+  | cyclicResBorrow hv =>
+      intro Ω_l π w hc hEnv hr hn he
+      subst hv
+      obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp he
+      exact .cyclicResBorrow rfl
+  | activatedResBorrow hv hm ih =>
+      intro Ω_l π w hc hEnv hr hn he
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      exact ih hc hEnv (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
+        (by simpa using hn) he
+  | activatedResLoan hv hm ih =>
+      intro Ω_l π w hc hEnv hr hn he
+      subst hv
+      rw [ToLLBC.cases_iff] at he
+      exact ih hc hEnv (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
+        (by simpa using hn) he
   | shrBorrow hv =>
       intro Ω_l π w hc hEnv hr hn he
       subst hv

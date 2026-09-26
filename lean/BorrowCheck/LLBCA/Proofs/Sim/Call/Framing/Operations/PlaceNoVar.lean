@@ -30,6 +30,10 @@ theorem read_no_var_of_not_frozen {Γ : BC.LftCtx} {v r : Value} {P : PathElems}
   | shrLoan hs hp hi => cases hp
   | fieldTuple hs hg hp hi => cases hp
   | fieldAdt hs hg hp hi => cases hp
+  | resLoan hs hp hi => cases hp
+  | cyclicResLoan hs hp hi => cases hp
+  | activatedResLoan hs hp hi => cases hp
+  | activatedResBorrow hs hp hi => cases hp
 
 theorem envRead_no_var_of_not_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} {π : Path} {v : Value}
@@ -58,73 +62,117 @@ theorem cyclic_borrow_read_no_var {D : BC.DeclCtx} {Δ : TyVarCtx}
   | none => exact hf.1
   | some β => exact hd.not_live (Γ.frozenLive hf.1)
 
-/-- A writable place never enters an opaque payload. The only environment
-jump remaining for these capabilities reaches a cyclic borrow, which cannot
-occur inside a frozen opaque payload in the actual well-formed source. -/
+/-- A writable place in a closed-cycle environment never enters an opaque
+payload. Reserved-borrow jumps follow an actual source read back to its owner,
+whose retained-current path prefixes that source path. -/
 theorem placeEval_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {π π' : Path} {v v' : Value} {P : BC.Projs} {k : Capa}
-    (hw : Env.WellFormed D Δ Γ Ω)
+    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles)
     (h : PlaceEval Γ Ω π v P k v' π')
+    (hr : EnvRead Ω π v)
     (hsrc : PathElem.var ∉ π.projs)
     (himm : k ≠ .immut) (hderef : ∀ α, k ≠ .deref α) :
     PathElem.var ∉ π'.projs := by
-  revert hsrc himm hderef
+  revert hr hsrc himm hderef
   induction h with
-  | base hp hv => exact fun hsrc _ _ => hsrc
+  | base hp hv => exact fun _ hsrc _ _ => hsrc
   | derefBox hs hp h ih =>
-      intro hsrc himm hderef
-      exact ih (by simpa using hsrc) himm hderef
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.derefBox rfl rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
   | derefMutBorrow hs hp hcap h ih =>
-      intro hsrc himm hderef
-      exact ih (by simpa using hsrc) himm hderef
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.derefMutBorrow rfl rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
   | derefMutBorrowDerefCapa hs hp hcap hl h ih =>
-      intro hsrc himm hderef
+      intro hr hsrc himm hderef
       exact (hderef _ hcap).elim
   | derefShrBorrow hs hloan hp hcap h ih =>
-      intro hsrc himm hderef
+      intro hr hsrc himm hderef
       rcases hcap with he | ⟨γ, he, hl⟩
       · exact (himm he).elim
       · exact (hderef γ he).elim
   | enterDeadMutBorrow hs hcap h ih =>
-      intro hsrc himm hderef
+      intro hr hsrc himm hderef
       rcases hcap with he | ⟨γ, he⟩
       · exact (himm he).elim
       · exact (hderef γ he).elim
   | enterDeadShrBorrow hs hcap h ih =>
-      intro hsrc himm hderef
+      intro hr hsrc himm hderef
       rcases hcap with he | ⟨γ, he⟩
       · exact (himm he).elim
       · exact (hderef γ he).elim
   | enterSharedLoan hs hcap h ih =>
-      intro hsrc himm hderef
-      exact ih (by simpa using hsrc) himm hderef
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.shrLoan rfl rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
   | enterVirtualMutLoan hs hcap h ih =>
-      intro hsrc himm hderef
+      intro hr hsrc himm hderef
       rcases hcap with he | ⟨γ, he⟩
       · exact (himm he).elim
       · exact (hderef γ he).elim
   | enterFakeMutLoan hs h ih =>
-      intro hsrc himm hderef
-      exact ih (by simpa using hsrc) himm hderef
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.fakeMutLoan rfl rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
   | cyclicMutLoan hs hb h ih =>
-      intro hsrc himm hderef
-      exact ih (by simpa using cyclic_borrow_read_no_var hw hb) himm hderef
+      intro hr hsrc himm hderef
+      exact ih (hb.append (.cyclicMutBorrow rfl rfl (.base rfl rfl)))
+        (by simpa using cyclic_borrow_read_no_var hw hb) himm hderef
   | enterVirtualBottom hs h ih =>
-      intro hsrc himm hderef
-      exact ih (by simpa using hsrc) himm hderef
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.bot rfl rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
   | fieldTuple hs hg hp h ih =>
-      intro hsrc himm hderef
-      exact ih (by simpa using hsrc) himm hderef
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.fieldTuple rfl hg rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
   | fieldAdt hs hg hp h ih =>
-      intro hsrc himm hderef
-      exact ih (by simpa using hsrc) himm hderef
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.fieldAdt rfl hg rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
+  | enterReservedLoan hs hl hcap h ih =>
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.resLoan rfl rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
+  | enterActivatedResLoan hs h ih =>
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
+  | enterActivatedResBorrow hs h ih =>
+      intro hr hsrc himm hderef
+      cases hs
+      exact ih (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
+        (by simpa using hsrc) himm hderef
+  | cyclicResBorrow hs hp hcap hl h ih =>
+      intro hr hsrc himm hderef
+      cases hs
+      obtain ⟨π₀, vis₀, β₀, f₀, ts₀, c₀, hl₀, hprefix⟩ := hc.2 hr
+      have he := hw.loanUnique hl₀ hl rfl rfl
+      subst π₀
+      apply ih (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl))) ?_ himm hderef
+      obtain ⟨suffix, he⟩ := hprefix.2
+      intro hm
+      apply hsrc
+      rw [← he]
+      exact List.mem_append_left _ hm
 
 theorem place_no_var {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {p : BC.Place} {v : Value} {π : Path} {k : Capa}
-    (hw : Env.WellFormed D Δ Γ Ω) (hp : Place Γ Ω p k v π)
+    (hw : Env.WellFormed D Δ Γ Ω) (hc : Ω.ClosedCycles) (hp : Place Γ Ω p k v π)
     (himm : k ≠ .immut) (hderef : ∀ α, k ≠ .deref α) :
     PathElem.var ∉ π.projs := by
   cases hp with
-  | base hf hl hp => exact placeEval_no_var hw hp (by simp) himm hderef
+  | base hf hl hp =>
+      exact placeEval_no_var hw hc hp (.base hl (.base rfl rfl)) (by simp) himm hderef
 
 end BorrowCheck.LLBCA.Call

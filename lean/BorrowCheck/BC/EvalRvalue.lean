@@ -71,6 +71,16 @@ inductive Access (Γ : LftCtx) : Value → List Proj → Capa → Value → Path
       ps' = PathElem.loan :: Pi →
       Access Γ τ P k τ' Pi →
       Access Γ v ps k τ' ps'
+  /-- PlaceProj-Enter-ReservedLoan -/
+  | enterReservedLoan : ∀ {v τ' τ_p τ_c τ_f : Value} {α β : Option Lifetime}
+      {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
+      v = .resLoan α τ_p τ_c β τ_f →
+      LftLiveNonempty Γ α →
+      k ≠ .mut →
+      ps = P →
+      ps' = PathElem.loan :: Pi →
+      Access Γ τ_c P k τ' Pi →
+      Access Γ v ps k τ' ps'
   /-- PlaceProj-Field-Tuple -/
   | fieldTuple : ∀ {v τ τ' : Value} {τs : List Value} {i : Nat}
       {ps P : List Proj} {ps' Pi : PathElems} {k : Capa},
@@ -102,16 +112,16 @@ inductive EnvAccess (Γ : LftCtx) (Ω : Env) (p : Place) (k : Capa)
       π = ⟨i, Pi⟩ →
       EnvAccess Γ Ω p k τ' π
 
-/-- Is this value a loan (mutable or shared)? -/
+/-- Is this value a loan (mutable, shared, or reserved)? -/
 @[simp]
 def Value.isLoan : Value → Bool
-  | .mutLoan .. | .shrLoan .. => true
+  | .mutLoan .. | .shrLoan .. | .resLoan .. => true
   | _ => false
 
-/-- Is this value a borrow (mutable or shared)? -/
+/-- Is this value a borrow (mutable, shared, or reserved)? -/
 @[simp]
 def Value.isBorrow : Value → Bool
-  | .mutBorrow .. | .shrBorrow .. => true
+  | .mutBorrow .. | .shrBorrow .. | .resBorrow .. => true
   | _ => false
 
 /-- Is this value a box? -/
@@ -139,6 +149,11 @@ inductive Copyable : TyVarCtx → Value → Prop where
   | shrLoan : ∀ {Δ : TyVarCtx} {v : Value}
       {α : Option Lifetime} {τ : Value},
       v = .shrLoan α τ → Copyable Δ τ → Copyable Δ v
+  | resLoan : ∀ {Δ : TyVarCtx} {v τ_p τ_c τ_f : Value}
+      {α : Lifetime} {β : Option Lifetime},
+      v = .resLoan (some α) τ_p τ_c β τ_f →
+      Copyable Δ τ_c →
+      Copyable Δ v
 
 @[rules "Copy rules", "Copy", typst "jcopy" [true, true, true]]
 inductive Copy : TyVarCtx → Value → Value → Prop where
@@ -163,6 +178,11 @@ inductive Copy : TyVarCtx → Value → Value → Prop where
   | shrLoan : ∀ {Δ : TyVarCtx} {v v' : Value}
       {α : Option Lifetime} {τ : Value},
       v = .shrLoan α τ → Copy Δ τ v' → Copy Δ v v'
+  | resLoan : ∀ {Δ : TyVarCtx} {v v' τ_p τ_c τ_f : Value}
+      {α : Lifetime} {β : Option Lifetime},
+      v = .resLoan (some α) τ_p τ_c β τ_f →
+      Copy Δ τ_c v' →
+      Copy Δ v v'
 
 @[rules "Operand evaluation rules", "Op", typst "jevalop" [true, true, true, true, true, true, true]]
 inductive EvalOp : DeclCtx → TyVarCtx → LftCtx → Env → Operand → Value → Env → Prop where
@@ -259,6 +279,17 @@ inductive EvalRv : DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Value 
       EnvWrite Ω π (.mutLoan (some α) τ_p) Ω' →
       τ = .mutBorrow (some β) τ_p τ_c →
       EvalRv D Δ Γ Ω rv τ Ω'
+  /-- Rv-ReservedBorrow -/
+  | resBorrow : ∀ {D : DeclCtx} {Δ : TyVarCtx} {Γ Ω rv τ Ω' p τ_p τ_c τ_f π}
+      {α β : Lifetime},
+      rv = .resBorrow p →
+      τ = .resBorrow (some α) τ_p (some β) τ_f →
+      EnvAccess Γ Ω p .mut τ_c π →
+      LftLive Γ α → LftLive Γ β → LftLe Γ (some α) (some β) →
+      Compat D τ_p τ_c → Compat D τ_p τ_f →
+      τ_p.AllValidLifetimes Γ → τ_f.AllValidLifetimes Γ →
+      EnvWrite Ω π (.resLoan (some α) τ_p τ_c (some β) τ_f) Ω' →
+      EvalRv D Δ Γ Ω rv τ Ω'
   /-- Rv-SharedBorrow-Fresh. The reference writes the accessed type as plain `τ`, but that
       name is occupied here by the judgement's result-type index `τ` (bound via the
       `τ = …` equality premise, per the no-dependent-index convention), so the accessed type
@@ -330,6 +361,7 @@ attribute [docRule "Deref-MutableBorrow"] Access.derefMutBorrow
 attribute [docRule "Deref-SharedBorrow"] Access.derefSharedBorrow
 attribute [docRule "Enter-SharedLoan"] Access.enterSharedLoan
 attribute [docRule "Enter-MutableLoan"] Access.enterMutableLoan
+attribute [docRule "Enter-ReservedLoan"] Access.enterReservedLoan
 attribute [docRule "Field-Tuple"] Access.fieldTuple
 attribute [docRule "Field-Cons"] Access.fieldCons
 attribute [docRule "Base"] EnvAccess.base
@@ -338,11 +370,13 @@ attribute [docRule "Var"] Copyable.var
 attribute [docRule "SharedBorrow"] Copyable.shrBorrow
 attribute [docRule "Tuple"] Copyable.tuple
 attribute [docRule "Loan"] Copyable.shrLoan
+attribute [docRule "ReservedLoan"] Copyable.resLoan
 attribute [docRule "Literal"] Copy.lit
 attribute [docRule "Var"] Copy.var
 attribute [docRule "SharedBorrow"] Copy.shrBorrow
 attribute [docRule "Tuple"] Copy.tuple
 attribute [docRule "SharedLoan"] Copy.shrLoan
+attribute [docRule "ReservedLoan"] Copy.resLoan
 attribute [docRule "Move"] EvalOp.move
 attribute [docRule "Copy"] EvalOp.copy
 attribute [docRule "Literal"] EvalOp.lit
@@ -350,6 +384,7 @@ attribute [docRule "Tuple"] EvalOp.tuple
 attribute [docRule "Cons"] EvalOp.cons
 attribute [docRule "Op"] EvalRv.op
 attribute [docRule "MutableBorrow"] EvalRv.mutBorrow
+attribute [docRule "ReservedBorrow"] EvalRv.resBorrow
 attribute [docRule "SharedBorrow-Fresh"] EvalRv.shrBorrowFresh
 attribute [docRule "SharedBorrow-Borrow"] EvalRv.shrBorrowBorrow
 attribute [docRule "SharedBorrow-Loan"] EvalRv.shrBorrowLoan

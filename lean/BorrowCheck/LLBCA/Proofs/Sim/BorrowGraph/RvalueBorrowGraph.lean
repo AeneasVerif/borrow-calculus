@@ -12,6 +12,17 @@ theorem PlaceEval.read_at_output {Γ : BC.LftCtx} {Ω : Env}
     (hp : PlaceEval Γ Ω π v P k v' π') (hr : EnvRead Ω π v) :
     EnvRead Ω π' v' := by
   induction hp with
+  | enterReservedLoan hv hl hk hp ih =>
+      subst hv
+      exact ih (hr.append (.resLoan rfl rfl (.base rfl rfl)))
+  | enterActivatedResLoan hv hp ih =>
+      subst hv
+      exact ih (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
+  | enterActivatedResBorrow hv hp ih =>
+      subst hv
+      exact ih (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
+  | cyclicResBorrow hv hp hk hl hi ih =>
+      exact ih (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
   | base hP hv => subst hv; exact hr
   | derefBox hv hP hp ih =>
       subst hv

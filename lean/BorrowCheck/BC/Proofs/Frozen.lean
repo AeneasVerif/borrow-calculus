@@ -28,6 +28,11 @@ def Value.AllFrozen (Γ : LftCtx) : Value → Prop
   | .shrBorrow α τ => LftFrozenOpt Γ α ∧ τ.AllFrozen Γ
   | .mutLoan α τ => LftFrozenOpt Γ α ∧ τ.AllFrozen Γ
   | .shrLoan α τ => LftFrozenOpt Γ α ∧ τ.AllFrozen Γ
+  | .resLoan α τ_p τ_c β τ_f =>
+      LftFrozenOpt Γ α ∧ LftFrozenOpt Γ β ∧
+        τ_p.AllFrozen Γ ∧ τ_c.AllFrozen Γ ∧ τ_f.AllFrozen Γ
+  | .resBorrow α τ_p β τ_f =>
+      LftFrozenOpt Γ α ∧ LftFrozenOpt Γ β ∧ τ_p.AllFrozen Γ ∧ τ_f.AllFrozen Γ
   | .box τ => τ.AllFrozen Γ
   | .adt _ αs τs =>
       (∀ α ∈ αs, LftFrozenOpt Γ α) ∧ (∀ τ ∈ τs, τ.AllFrozen Γ)

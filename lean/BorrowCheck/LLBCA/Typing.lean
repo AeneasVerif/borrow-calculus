@@ -52,6 +52,27 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .deadShrBorrow α τ (some v) =>
       BC.LftLiveOpt Γ α ∧ τ.AllValidLifetimes Γ ∧
       Value.AllValidLifetimes Γ v
+  | .resBorrow _ α₀ α τ_p τs β₀ β τ_f =>
+      BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ BC.LftLive Γ β₀ ∧
+        BC.LftLiveOpt Γ β ∧ τ_p.AllValidLifetimes Γ ∧
+        τ_f.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
+  | .activatedResBorrow α τ_p β τ_f v_b =>
+      BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β ∧ v_b.AllValidLifetimes Γ ∧
+        τ_p.AllValidLifetimes Γ ∧ τ_f.AllValidLifetimes Γ
+  | .cyclicResBorrow _ β₀ β τ_f τ_p τs =>
+      BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β ∧ τ_f.AllValidLifetimes Γ ∧
+        τ_p.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
+  | .resLoan _ _ α₀ α τ_p v_c β₀ β τ_f τs =>
+      BC.LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧
+        BC.LftLive Γ β₀ ∧ BC.LftLive Γ β ∧ v_c.AllValidLifetimes Γ ∧
+        τ_p.AllValidLifetimes Γ ∧ τ_f.AllValidLifetimes Γ ∧
+        ∀ τ ∈ τs, τ.AllValidLifetimes Γ
+  | .activatedResLoan α τ_p τ_c β τ_f v_l =>
+      BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β ∧ v_l.AllValidLifetimes Γ ∧
+        τ_p.AllValidLifetimes Γ ∧ τ_c.AllValidLifetimes Γ ∧ τ_f.AllValidLifetimes Γ
+  | .cyclicResLoan _ _ β₀ β τ_f τs v_c =>
+      BC.LftLive Γ β₀ ∧ BC.LftLive Γ β ∧ v_c.AllValidLifetimes Γ ∧
+        τ_f.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
   | .box v => Value.AllValidLifetimes Γ v
   | .adt _ _ _ none _ vs => Values.AllValidLifetimes Γ vs
   | .adt _ _ _ (some αs) τs vs =>

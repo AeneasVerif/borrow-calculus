@@ -81,6 +81,31 @@ theorem Write.initial_wellFormed
       have hrel := InitialViews.of_write hr hsub hw
       exact ⟨hsrc.1, hsrc.2.1, hrel.hasType_exact hsrc.2.2.1,
         ih hr hsrc.2.2.2.1 rfl, hsrc.2.2.2.2⟩
+  | resLoan hv hPi hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      have hrel := InitialViews.of_write hr hsub hw
+      obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hrest⟩ := hsrc
+      refine ⟨ha, hb, hab, ih hr hc rfl, hrel.compatType_exact hcp, hpf, hs, ?_, hrest⟩
+      intro hvis
+      obtain ⟨hd, ht, hf⟩ := hh hvis
+      exact ⟨hd, hrel.hasType_exact ht, hrel.forgettable hf⟩
+  | cyclicResLoan hv hPi hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      exact ⟨hsrc.1, hsrc.2.1, hsrc.2.2.1,
+        ih hr hsrc.2.2.2.1 rfl, hsrc.2.2.2.2⟩
+  | activatedResLoan hv hPi hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      have hrel := InitialViews.of_write hr hsub hw
+      exact ⟨hsrc.1, hsrc.2.1, ih hr hsrc.2.2.1 rfl,
+        hrel.hasType_exact hsrc.2.2.2⟩
+  | activatedResBorrow hv hPi hout hw ih =>
+      subst_vars
+      have hr := hread.after_child rfl
+      have hrel := InitialViews.of_write hr hsub hw
+      exact ⟨hsrc.1, ih hr hsrc.2.1 rfl, hrel.hasType_exact hsrc.2.2⟩
   | virtualMutLoan hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl

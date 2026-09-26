@@ -68,6 +68,7 @@ theorem Access.write_shared_refinement
       | base hPi hout => subst_vars; exact ⟨hs, hl hsource⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
+      | resLoan hv hPi hout hw
       | shrLoan hv hPi hout hw | fieldTuple hv hi hPi hout hw
       | fieldCons hv hi hPi hout hw => cases hPi
   | derefBox hv hP hPi ha ih =>
@@ -81,6 +82,7 @@ theorem Access.write_shared_refinement
           obtain ⟨hs', hl'⟩ := ih hs hl hw hsource
           exact ⟨.box rfl rfl hs', hl'⟩
       | derefMutBorrow hv hPi hout hw | derefShrBorrow hv hPi hout hw
+      | resLoan hv hPi hout hw
       | mutLoan hv hPi hout hw | shrLoan hv hPi hout hw
       | fieldTuple hv hi hPi hout hw | fieldCons hv hi hPi hout hw => cases hv
   | derefMutBorrow hv hP hPi hk ha ih =>
@@ -95,6 +97,7 @@ theorem Access.write_shared_refinement
           exact ⟨.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hs',
             hsource.1, hsource.2.1, hl'⟩
       | derefBox hv hPi hout hw | derefShrBorrow hv hPi hout hw
+      | resLoan hv hPi hout hw
       | mutLoan hv hPi hout hw | shrLoan hv hPi hout hw
       | fieldTuple hv hi hPi hout hw | fieldCons hv hi hPi hout hw => cases hv
   | derefSharedBorrow hv hP hPi hk ha ih =>
@@ -109,6 +112,7 @@ theorem Access.write_shared_refinement
           exact ⟨.shrBorrow rfl rfl (.refl rfl) hs', hsource.1, hl'⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | mutLoan hv hPi hout hw | shrLoan hv hPi hout hw
+      | resLoan hv hPi hout hw
       | fieldTuple hv hi hPi hout hw | fieldCons hv hi hPi hout hw => cases hv
   | enterMutableLoan hv hdead hP hPi ha ih =>
       subst_vars
@@ -122,6 +126,7 @@ theorem Access.write_shared_refinement
           exact ⟨.mutLoan rfl rfl (.refl rfl) hs', hsource.1, hl'⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | shrLoan hv hPi hout hw
+      | resLoan hv hPi hout hw
       | fieldTuple hv hi hPi hout hw | fieldCons hv hi hPi hout hw => cases hv
   | enterSharedLoan hv hk hP hPi ha ih =>
       subst_vars
@@ -135,6 +140,22 @@ theorem Access.write_shared_refinement
           exact ⟨.shrLoan rfl rfl hs', hsource.1, hl'⟩
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
+      | resLoan hv hPi hout hw
+      | fieldTuple hv hi hPi hout hw | fieldCons hv hi hPi hout hw => cases hv
+  | enterReservedLoan hv hlive hk hP hPi ha ih =>
+      subst_vars
+      cases hw with
+      | base hPi hout => cases hPi
+      | resLoan hv hPi hout hw =>
+          cases hv
+          cases hPi
+          subst_vars
+          obtain ⟨hs', hl'⟩ := ih hs hl hw hsource.2.2.2.1
+          exact ⟨.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hs' (.refl rfl),
+            hsource.1, hsource.2.1, hsource.2.2.1, hl', hsource.2.2.2.2⟩
+      | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
+      | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
+      | shrLoan hv hPi hout hw
       | fieldTuple hv hi hPi hout hw | fieldCons hv hi hPi hout hw => cases hv
   | @fieldTuple source inner old vs i P Q Pi R k hv hget hP hPi ha ih =>
       subst_vars
@@ -153,6 +174,7 @@ theorem Access.write_shared_refinement
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
       | shrLoan hv hPi hout hw | fieldCons hv hi hPi hout hw => cases hv
+      | resLoan hv hPi hout hw => cases hv
   | @fieldCons source old inner T n τs vs i P Q Pi R k hv hget hP hPi ha ih =>
       subst_vars
       cases hw with
@@ -171,6 +193,7 @@ theorem Access.write_shared_refinement
       | derefBox hv hPi hout hw | derefMutBorrow hv hPi hout hw
       | derefShrBorrow hv hPi hout hw | mutLoan hv hPi hout hw
       | shrLoan hv hPi hout hw | fieldTuple hv hi hPi hout hw => cases hv
+      | resLoan hv hPi hout hw => cases hv
 
 /-- The chosen constructor write decreases the stored current shared view and
     introduces no lifetime outside the original view's valid lifetimes. -/

@@ -105,6 +105,26 @@ private theorem DirectSimpleEnd.singleton_inv
     ∃ v', DirectSimpleValue Γ v v' ∧
       Ω' = singletonEnv v' := by
   cases h with
+  | resLoanKeep hr hd hl hw =>
+      obtain ⟨hp, hr⟩ := hr.singleton_inv
+      obtain ⟨v', hw, he⟩ := hw.singleton_inv
+      exact ⟨v', .step hr hw (fun hr hw => .resLoanKeep hr hd hl hw), he⟩
+  | resBorrowKeep hr hd hl hw =>
+      obtain ⟨hp, hr⟩ := hr.singleton_inv
+      obtain ⟨v', hw, he⟩ := hw.singleton_inv
+      exact ⟨v', .step hr hw (fun hr hw => .resBorrowKeep hr hd hl hw), he⟩
+  | cyclicResBorrowKeep hr hd hl hw =>
+      obtain ⟨hp, hr⟩ := hr.singleton_inv
+      obtain ⟨v', hw, he⟩ := hw.singleton_inv
+      exact ⟨v', .step hr hw (fun hr hw => .cyclicResBorrowKeep hr hd hl hw), he⟩
+  | activatedResLoan hr hd hw =>
+      obtain ⟨hp, hr⟩ := hr.singleton_inv
+      obtain ⟨v', hw, he⟩ := hw.singleton_inv
+      exact ⟨v', .step hr hw (fun hr hw => .activatedResLoan hr hd hw), he⟩
+  | activatedResBorrow hr hd hw =>
+      obtain ⟨hp, hr⟩ := hr.singleton_inv
+      obtain ⟨v', hw, he⟩ := hw.singleton_inv
+      exact ⟨v', .step hr hw (fun hr hw => .activatedResBorrow hr hd hw), he⟩
   | deadMutBorrow hread hmem hwrite =>
       obtain ⟨hpos, hr⟩ := hread.singleton_inv
       obtain ⟨v', hw, hΩ⟩ := hwrite.singleton_inv

@@ -12,6 +12,14 @@ theorem PlaceEval.read_endpoint
     (hp : PlaceEval Γ Ω pre v P k out π) (hr : EnvRead Ω pre v) :
     EnvRead Ω π out := by
   induction hp with
+  | enterReservedLoan hv hl hk hp ih =>
+      exact ih (hr.append (.resLoan hv rfl (.base rfl rfl)))
+  | enterActivatedResLoan hv hp ih =>
+      exact ih (hr.append (.activatedResLoan hv rfl (.base rfl rfl)))
+  | enterActivatedResBorrow hv hp ih =>
+      exact ih (hr.append (.activatedResBorrow hv rfl (.base rfl rfl)))
+  | cyclicResBorrow hv hP hk hl hp ih =>
+      exact ih (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
   | base hP hv => cases hv; exact hr
   | derefBox hv hP hp ih =>
       exact ih (hr.append (Read.derefBox hv rfl (.base rfl rfl)))
@@ -61,6 +69,7 @@ theorem PlaceEval.shared_link_suffix
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) loan (P ++ Q) .immut
         (.adt T c cons αs τs values) π := by
     cases hp with
+    | enterReservedLoan hv | enterActivatedResLoan hv | enterActivatedResBorrow hv | cyclicResBorrow hv => cases hv
     | derefShrBorrow hv hl hP hk hp =>
         cases hv
         cases hP

@@ -96,6 +96,8 @@ theorem OperandPreservation.Context.unbox {D : BC.DeclCtx} {Δ : TyVarCtx}
             (by simpa only [consAnon_lookup_succ] using hl)
     · intro π ℓ β tp tc body hr
       exact h.mutable.cmb (read_boxed_head hr)
+    · intro π vis ℓ β₀ β tf ts body hr
+      exact h.mutable.crl (read_boxed_head hr)
 
 theorem RefinementSimulation.State.consAnon {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω : Env} {v : Value} (h : RefinementSimulation.State D Δ Ω)
@@ -155,6 +157,24 @@ private theorem unbox_placeEval {Γ : BC.LftCtx} {v : Value} {Ω : Env}
       subst hρ_b
       obtain ⟨ρ', he, hp'⟩ := ih (ρ_b ++ [PathElem.cycle]) (by rw [boxedHeadPath_append])
       exact ⟨ρ', he, .cyclicMutLoan hv hr' hp'⟩
+  | cyclicResBorrow hv hP hk hr hp ih =>
+      intro ρ hρ
+      obtain ⟨ρ_l, hρ_l, hr'⟩ := read_unboxed_head hr (by intro he; cases he)
+      subst hρ_l
+      obtain ⟨ρ', he, hp'⟩ := ih (ρ_l ++ [PathElem.loan]) (by rw [boxedHeadPath_append])
+      exact ⟨ρ', he, .cyclicResBorrow hv hP hk hr' hp'⟩
+  | enterActivatedResBorrow hv hp ih =>
+      intro ρ hρ
+      obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.loan]) (by rw [boxedHeadPath_append, hρ])
+      exact ⟨ρ', he, .enterActivatedResBorrow hv hp'⟩
+  | enterActivatedResLoan hv hp ih =>
+      intro ρ hρ
+      obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.loan]) (by rw [boxedHeadPath_append, hρ])
+      exact ⟨ρ', he, .enterActivatedResLoan hv hp'⟩
+  | enterReservedLoan hv hl hk hp ih =>
+      intro ρ hρ
+      obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.loan]) (by rw [boxedHeadPath_append, hρ])
+      exact ⟨ρ', he, .enterReservedLoan hv hl hk hp'⟩
   | enterDeadMutBorrow hv hk hp ih =>
       intro ρ hρ
       obtain ⟨ρ', he, hp'⟩ := ih (ρ ++ [PathElem.bot]) (by rw [boxedHeadPath_append, hρ])
@@ -234,9 +254,8 @@ theorem ExecutionState.box {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨ρ, he, hs⟩ := read_unboxed_head hr (by intro he; cases he)
       obtain ⟨σ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml hs
       exact ⟨boxedHeadPath σ, vis, α, τ, ts, read_boxed_head hl, ht⟩
-  · intro π vis ℓ α τ ts hr
-    exact Env.ClosedCycles.consAnon (Env.ClosedCycles.tail_consAnon h.2)
-      (Value.ClosedCycles.box (Env.ClosedCycles.head_consAnon h.2)) hr
+  · exact Env.ClosedCycles.consAnon (Env.ClosedCycles.tail_consAnon h.2)
+      (Value.ClosedCycles.box (Env.ClosedCycles.head_consAnon h.2))
 
 theorem ExecutionState.unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {v : Value} (h : ExecutionState D Δ Γ (Env.consAnon (.box v) Ω)) :
@@ -271,12 +290,7 @@ theorem ExecutionState.unbox {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨ρ, vis, α, τ, ts, hl, ht⟩ := h.1.cmbToCml (read_boxed_head hr)
       obtain ⟨ρ', he, hl'⟩ := read_unboxed_head hl (by intro he; cases he)
       exact ⟨ρ', vis, α, τ, ts, hl', ht⟩
-  · intro π vis ℓ α τ ts hr
-    obtain ⟨ρ, β, tp, tc, vc, hb, hp⟩ := h.2 (read_boxed_head hr)
-    obtain ⟨ρ', he, hb'⟩ := read_unboxed_head hb (by intro he; cases he)
-    subst ρ
-    rw [← boxedHeadPath_append] at hp
-    exact ⟨ρ', β, tp, tc, vc, hb', boxedHeadPath_prefix hp⟩
+  · exact h.2.tail_consAnon.consAnon h.2.head_consAnon.unbox
 
 theorem ExecutionState.popFrame {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω : Env} (h : ExecutionState D Δ Γ Ω) :

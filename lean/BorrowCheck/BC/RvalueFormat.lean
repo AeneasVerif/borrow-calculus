@@ -20,6 +20,7 @@ scoped syntax:max (name := bcLitValI32Neg) "-" num noWs "i32" : term
 scoped syntax:lead (name := bcMove) "move" ppSpace term : term
 scoped syntax:lead (name := bcCopy) "copy" ppSpace term : term
 scoped syntax:lead (name := bcMutBorrowRvalue) "&mut" ppSpace term : term
+scoped syntax:lead (name := bcResBorrowRvalue) "&res" ppSpace term : term
 scoped syntax:lead (name := bcShrBorrowRvalue) "&" term : term
 scoped syntax:lead (name := bcBoxNew) "Box::new" "(" term ")" : term
 
@@ -97,6 +98,7 @@ def Rvalue.fmt : Rvalue → String
   | .op o => o.fmt
   | .mutBorrow p => s!"&mut {p.fmt}"
   | .shrBorrow p => s!"&{p.fmt}"
+  | .resBorrow p => s!"&res {p.fmt}"
   | .binOp bop o₁ o₂ => s!"{o₁.fmt} {bop.fmt} {o₂.fmt}"
   | .unOp uop o => s!"{uop.fmt}{o.fmt}"
   | .new o => s!"Box::new({o.fmt})"
@@ -278,6 +280,11 @@ def delabRvalueOp : Delab := do
 def delabRvalueMutBorrow : Delab := do
   let p ← delabArg 0
   `(&mut $p)
+
+@[app_delab BorrowCheck.BC.Rvalue.resBorrow]
+def delabRvalueResBorrow : Delab := do
+  let p ← delabArg 0
+  `(&res $p)
 
 @[app_delab BorrowCheck.BC.Rvalue.shrBorrow]
 def delabRvalueShrBorrow : Delab := do

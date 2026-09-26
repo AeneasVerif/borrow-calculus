@@ -33,8 +33,6 @@ These are defined via auxiliary projection judgements on types.
 
 #v(1em)
 
-#todo[add reserved borrow]
-
 #figure(
   grid(
     columns: 2,
@@ -74,6 +72,12 @@ These are defined via auxiliary projection judgements on types.
       name: [Read-SharedLoan],
       $#jreadty($tau$, $Pi$, $tau'$)$,
       $#jreadty($#tshrl[$alpha^?$][$tau$]$, $#ploan :: Pi$, $tau'$)$,
+    ) $,
+    $ #nrule(
+      name: [Read-ReservedLoan],
+      $#jreadty($tau_c$, $Pi$, $tau$)$,
+      $#jreadty($#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
+        $#ploan :: Pi$, $tau$)$,
     ) $,
     $ #nrule(
       name: [Read-FieldTuple],
@@ -128,11 +132,20 @@ These are defined via auxiliary projection judgements on types.
       $#jwritety($tau$, $Pi$, $tau_n$, $tau'$)$,
       $#jwritety($(#tshrb[$alpha^?$][$tau$])$, $* :: Pi$, $tau_n$, $#tshrb[$alpha^?$][$tau'$]$)$,
     ) $,
+    grid.cell(colspan: 2,
     $ #nrule(
       name: [Write-SharedLoan],
       $#jwritety($tau$, $Pi$, $tau_n$, $tau'$)$,
       $#jwritety($#tshrl[$alpha^?$][$tau$]$, $#ploan :: Pi$, $tau_n$, $#tshrl[$alpha^?$][$tau'$]$)$,
-    ) $,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [Write-ReservedLoan],
+      $#jwritety($tau_c$, $Pi$, $tau_n$, $tau'_c$)$,
+      $#jwritety($#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
+        $#ploan :: Pi$, $tau_n$,
+        $#tresl($alpha^?$, $tau_p$, $tau'_c$, $beta^?$, $tau_f$)$)$,
+    ) $),
     $ #nrule(
       name: [Write-FieldTuple],
       $#jwritety($tau_i$, $Pi$, $tau_n$, $tau'$)$,

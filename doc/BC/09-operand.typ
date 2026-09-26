@@ -40,6 +40,13 @@ We define the $#pcopyable($Delta$, $tau$)$ predicate for _copyable_ types.
       $#pcopyable($Delta$, $tau$)$,
       $#pcopyable($Delta$, $#tshrl($alpha^?$, $tau$)$)$,
     ) $,
+    grid.cell(colspan: 3,
+    $ #nrule(
+      name: [Copyable-ReservedLoan],
+      $#pcopyable($Delta$, $tau_c$)$,
+      $#pcopyable($Delta$,
+        $#tresl($alpha$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$,
+    ) $),
   ),
   caption: [Copyable types],
 )
@@ -76,6 +83,12 @@ where $tau_"lit"$ ranges over literal types (#kw("bool"), #kw("i32"), #kw("u32")
       $#jcopy($Delta$, $tau$, $tau'$)$,
       $#jcopy($Delta$, $#tshrl[$alpha^?$][$tau$]$, $tau'$)$,
     ) $,
+    $ #nrule(
+      name: [Copy-ReservedLoan],
+      $#jcopy($Delta$, $tau_c$, $tau$)$,
+      $#jcopy($Delta$,
+        $#tresl($alpha$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$, $tau$)$,
+    ) $,
   ),
   caption: [Copy rules],
 )
@@ -90,6 +103,7 @@ Shared borrows with the empty lifetime are not copyable.
 $
 &#pisloan($#tmutl($alpha^?$, $tau$)$) = #kw("true") \
 &#pisloan($#tshrl($alpha^?$, $tau$)$) = #kw("true") \
+&#pisloan($#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$) = #kw("true") \
 &#pisloan($\_$) = #kw("false")
 $
 
@@ -97,6 +111,7 @@ $
 $
 &#pisborrow($#tmutb($alpha^?$, $tau_p$, $tau_c$)$) = #kw("true") \
 &#pisborrow($#tshrb($alpha^?$, $tau$)$) = #kw("true") \
+&#pisborrow($#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) = #kw("true") \
 &#pisborrow($\_$) = #kw("false")
 $
 
@@ -112,6 +127,8 @@ $
 &#pmoveable($cal(D)$, $Delta$, $a$) = #jtymove($Delta$, $a$) \
 &#pmoveable($cal(D)$, $Delta$, $#tmutb($alpha^?$, $tau_p$, $tau_c$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $#tshrb($alpha^?$, $tau$)$) = #kw("true") \
+&#pmoveable($cal(D)$, $Delta$,
+  $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $#tbox($tau$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $#tbot($tau$)$) = #kw("true") \
 &#pmoveable($cal(D)$, $Delta$, $(#ov($tau_i$))$) = forall i. #pmoveable($cal(D)$, $Delta$, $tau_i$) \
@@ -125,12 +142,19 @@ $
 &#pmoveable($cal(D)$, $Delta$, $#tmutl($alpha^?$, $tau$)$) =
   alpha^? = emptyset and #pmoveable($cal(D)$, $Delta$, $tau$) \
 &#pmoveable($cal(D)$, $Delta$, $#tshrl($alpha^?$, $tau$)$) =
-  alpha^? = emptyset and #pmoveable($cal(D)$, $Delta$, $tau$)
+  alpha^? = emptyset and #pmoveable($cal(D)$, $Delta$, $tau$) \
+&#pmoveable($cal(D)$, $Delta$,
+  $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$) = \
+&quad alpha^? = emptyset and beta^? = emptyset
+  and #pmoveable($cal(D)$, $Delta$, $tau_f$)
 $
 
 Note that an ADT with no moveability clause is never moveable, and that the
 moveability of a constructor application only depends on the current types of its
 fields (they are all explicit).
+A reserved loan is copyable only if it hasn't been activated, in which case
+it behaves like a shared loan.
+A reserved loan is moveable if both is activation and mutable loan lifetimes are dead.
 
 === Operand evaluation rules
 

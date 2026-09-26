@@ -81,7 +81,7 @@ theorem initialized_body {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ₁ : BC.LftCtx}
   have hinit : LLBC.CallInit D Ω_l f αs_l τs_l ops_l b_l Ω_init_l :=
     .init hd hα hτ_l hop_l (.refl rfl) hlength rfl hinputCompat rfl rfl
   obtain ⟨Ω_body_l, hreorg, hEnv_body, hmemory⟩ :=
-    SubtypingSimulation.envSubtype_transfer hframeState.refinement.memory hsub hframeRel
+    SubtypingSimulation.envSubtype_transfer hframeState.refinement.memory hsub hframeRel hframeState.1.bindingsWf
   have hbodyState : ExecutionState D Δ Γ.freeze Ω_e :=
     ⟨hsub.weak_preservation hframeState.1, hsub.closedCycles hframeState.2⟩
   have hbodyCode := Program.call_body_code_agreement (Δ := Δ) (αs_l := αs_l) hwf hτ hst htypesCode

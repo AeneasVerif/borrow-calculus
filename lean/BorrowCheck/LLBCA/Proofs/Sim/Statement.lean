@@ -188,22 +188,13 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
         BC.PathElems.bot_not_mem_toLLBCA Pi
       have hnc : PathElem.cycle ∉ BC.PathElems.toLLBCA Pi :=
         BC.PathElems.cycle_not_mem_toLLBCA Pi
-      obtain ⟨v_box, i_l, hpl, hto_box, hal_box, hup⟩ :=
-        access_toBC_mut hwf hclosed hacc
+      obtain ⟨v_box, i_l, hpl, hto_box, hal_box, hup, hmut⟩ :=
+        access_toBC_mut_supported hwf hclosed hacc
       /- A `.mut` place never enters a shared loan, so the accessed value is
          well formed at the *ambient* index `∅` — exactly the step `assign_sim`
          takes for its destination. -/
-      have hwf_box : v_box.WellFormed D Δ Γ ∅ := by
-        cases hpl with
-        | base hfind hlook hpe =>
-            rcases place_mut_read hpe rfl with ⟨Pi₀, hπ, hread⟩ | hcyc
-            case inr => exact absurd hcyc hnc
-            simp only [Path.mk.injEq, List.nil_append] at hπ
-            obtain ⟨rfl, rfl⟩ := hπ
-            obtain ⟨q, hget, hvalue⟩ := Option.map_eq_some_iff.mp hlook
-            have hrootWf := hwf.bindingsWf q (List.mem_of_getElem? hget)
-            rw [hvalue] at hrootWf
-            exact hrootWf.mutRead hread
+      have hwf_box : v_box.WellFormed D Δ Γ ∅ :=
+        hmut.wellFormed hwf.bindingsWf (place_envRead hpl)
       /- `toBC_box_inv` leaves three hidden-loan alternatives, and
          `hidden_absurd_empty` (`Sim/Paths/Access.lean`) refutes all three at once at
          a `.mut` access: `toBC`'s hidden-ML case by the dead/live clash on its
@@ -215,29 +206,30 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
          justification. -/
       obtain ⟨v, rfl, hto_v⟩ :=
         (toBC_box_inv hto_box).resolve_right
-          (hidden_absurd_empty hclosed hnc (place_envRead hpl)
-            hwf_box hal_box)
+          (fun h => by
+            rcases h with hm | hc | hs | hr
+            · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inl hm)
+            · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inr (.inl hc))
+            · exact hidden_absurd_empty hclosed hnc (place_envRead hpl) hwf_box hal_box (.inr (.inr hs))
+            · exact hr.not_plain hwf_box hal_box trivial)
       have hwf_v : v.WellFormed D Δ Γ ∅ := hwf_box
       have hforget_v : Forgettable D Δ Γ ∅ false v :=
         Forgettable.of_toBC hD hwf_v hto_v hdrop
       obtain ⟨Ω₁, hwl⟩ := writeExists_of_place hpl (.bot none τ_b)
       have hΩ₁ : Ω₁.toBC = Ω_r' :=
-        envWrite_toBC hpl hacc hwl hwr (by simp only [Value.toBC])
+        envWrite_toBC hpl hacc hwl hwr (by simp only [Value.toBC]) hclosed hmut hup
       have hwfMoved : Env.WellFormedAndLive D Δ Γ
           (Env.consAnon (.box v) Ω₁) :=
-        wf_move_relocate hwf hpl hto_box hcompat hwl hup hnb hnc
+        wf_move_relocate hwf hto_box hcompat hwl hup hmut hnb
       have hclosedMoved : Env.ClosedCycles (Env.consAnon (.box v) Ω₁) :=
-        Env.ClosedCycles.movePlace hclosed hpl hnc hwl
+        Env.ClosedCycles.movePlace hclosed hpl hwl
           (Value.ClosedCycles.bot (by simp))
       have hclosedOut : Env.ClosedCycles (Ω₁.pushAnon v) := by
         have hcons : Env.ClosedCycles (Env.consAnon v Ω₁) :=
           Env.ClosedCycles.consAnon hclosedMoved.tail_consAnon
             (Value.ClosedCycles.unbox
               (Env.ClosedCycles.head_consAnon hclosedMoved))
-        intro π_l vis ℓ α τ_f τs hreadLoan
-        obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hpre⟩ :=
-          hcons hreadLoan.pushAnon_to_consAnon
-        exact ⟨π_b, β, τ_p, τ_c, v_c, hborrow.consAnon_to_pushAnon, hpre⟩
+        simpa only [Env.pushAnon, Env.consAnon] using hcons
       have hcompat_v : BC.Compat D τ_b (.box v.toBC) := by
         simpa only [hto_v] using hcompat
       refine ⟨.state .unit Γ (Ω₁.pushAnon v),
@@ -245,11 +237,11 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
           (hinv₀.overwritable_box_payload hpl hforget_v) hcompat_v hwl rfl rfl,
         ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon
             (wf_consAnon_unbox hwfMoved),
-          Env.AnonDroppable.pushAnon (hanon.write_place hpl hnc hwl)
+          Env.AnonDroppable.pushAnon (hanon.write_place hpl hclosed hwl)
             hforget_v,
-          Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hnc hwl)
+          Env.OuterFramesFrozen.pushAnon (hfrozen.write_place hpl hclosed hwl)
             _⟩,
-          hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hpl hnc hwl⟩,
+          hclosedOut, Env.BorrowDepAcyclic.free_relocate hacyc hmut hwl⟩,
         ?_⟩
       simp only [Set.mem_singleton_iff, BC.Outcome.state.injEq, true_and]
       simpa using hΩ₁
@@ -265,9 +257,7 @@ theorem statement_sim {Δ : TyVarCtx} {Γ : LftCtx} {n : Nat} {Ω : Env}
       obtain ⟨Ω₁, v, hop_l, hinv₁, hΩ₁, hto_v⟩ :=
         operand_sim hop hinv
       obtain ⟨lty, rfl⟩ := BC.Value.IsLitType.exists_lit hlit
-      obtain ⟨lv, rfl, hty⟩ :=
-        (toBC_lit_inv hto_v).resolve_right
-          (Env.SimInvariant.head_hiddenMutLoan_elim hinv₁)
+      obtain ⟨lv, rfl, hty⟩ := hinv₁.head_lit_inv hto_v
       /- The literal is dropped before the branch runs: it holds no loan, so the
          invariant survives dropping the held binding. -/
       have hinv₁' : Env.SimInvariant D Δ Γ [] Ω₁ := simInvariant_tail_lit hinv₁

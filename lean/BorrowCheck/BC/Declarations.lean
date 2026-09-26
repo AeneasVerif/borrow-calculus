@@ -297,6 +297,13 @@ def Value.substDecl (T_d : TypeDecl) (αs : List (Option Lifetime))
       .mutLoan (α.bind (T_d.lftArg αs)) (τ.substDecl T_d αs τs)
   | .shrLoan α τ =>
       .shrLoan (α.bind (T_d.lftArg αs)) (τ.substDecl T_d αs τs)
+  | .resBorrow α τ_p β τ_f =>
+      .resBorrow (α.bind (T_d.lftArg αs)) (τ_p.substDecl T_d αs τs)
+        (β.bind (T_d.lftArg αs)) (τ_f.substDecl T_d αs τs)
+  | .resLoan α τ_p τ_c β τ_f =>
+      .resLoan (α.bind (T_d.lftArg αs))
+        (τ_p.substDecl T_d αs τs) (τ_c.substDecl T_d αs τs)
+        (β.bind (T_d.lftArg αs)) (τ_f.substDecl T_d αs τs)
   | .box τ => .box (τ.substDecl T_d αs τs)
   | .adt U βs υs =>
       .adt U (βs.map (fun β => β.bind (T_d.lftArg αs)))

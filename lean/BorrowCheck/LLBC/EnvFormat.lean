@@ -106,6 +106,36 @@ def delabValueShrLoan : Delab := do
   else
     `($sl $l ($v))
 
+@[app_delab BorrowCheck.LLBC.Value.resBorrow]
+def delabValueResBorrow : Delab := do
+  let ℓ ← delabArg 0
+  let τ ← delabArg 1
+  let rb := identTerm "RB"
+  `($rb $ℓ ($τ))
+
+@[app_delab BorrowCheck.LLBC.Value.cyclicResBorrow]
+def delabValueCyclicResBorrow : Delab := do
+  let ℓ ← delabArg 0
+  let τ ← delabArg 1
+  let crb := identTerm "CRB"
+  `($crb $ℓ ($τ))
+
+@[app_delab BorrowCheck.LLBC.Value.resLoan]
+def delabValueResLoan : Delab := do
+  let ℓ ← delabArg 0
+  let v ← delabArg 1
+  let τ ← delabArg 2
+  let rl := identTerm "RL"
+  `($rl $ℓ ($v) ($τ))
+
+@[app_delab BorrowCheck.LLBC.Value.cyclicResLoan]
+def delabValueCyclicResLoan : Delab := do
+  let ℓ ← delabArg 0
+  let τ ← delabArg 1
+  let v ← delabArg 2
+  let crl := identTerm "CRL"
+  `($crl $ℓ ($τ) ($v))
+
 @[app_delab BorrowCheck.LLBC.Value.shrBorrow]
 def delabValueShrBorrow : Delab := do
   let l ← delabArg 0
@@ -187,6 +217,10 @@ def Value.fmt : Value → String
   | .cyclicMutBorrow l τ v =>
     let inner := v.fmt
     s!"CMB {l} ({τ}) {if v.isAtom then inner else s!"({inner})"}"
+  | .resBorrow ℓ τ => s!"RB {ℓ} ({τ})"
+  | .cyclicResBorrow ℓ τ => s!"CRB {ℓ} ({τ})"
+  | .resLoan ℓ v τ => s!"RL {ℓ} ({v.fmt}) ({τ})"
+  | .cyclicResLoan ℓ τ v => s!"CRL {ℓ} ({τ}) ({v.fmt})"
   | .shrLoan l v =>
     let inner := v.fmt
     s!"SL {l} {if v.isAtom then inner else s!"({inner})"}"

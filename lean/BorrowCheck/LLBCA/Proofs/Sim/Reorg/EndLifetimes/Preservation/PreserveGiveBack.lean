@@ -2,6 +2,8 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformGiveBackSharedEnv
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.PreserveHard
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.ReturnReservedPairs
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ReservedEndpointTransport
 
 @[expose] public section
 
@@ -46,6 +48,8 @@ private theorem Forgettable.mutLoan_inv {Δ : TyVarCtx} {Γ : BC.LftCtx}
     BC.Forgettable D Δ.toBC Γ Α inside
       (.mutLoan (some α) (latestFuture τ_f τs)) := by
   cases h with
+  | resLoan hv | resBorrow hv | activatedResLoan hv | activatedResBorrow hv
+  | cyclicResLoan hv | cyclicResBorrow hv => cases hv
   | mutLoan htarget hbc =>
       injection htarget with _ _ _ hα hτf hτs
       subst hα
@@ -75,6 +79,7 @@ private theorem BC.Forgettable.mutLoan_inv {Δ : BC.TyVarCtx}
     (h : BC.Forgettable D Δ Γ Α inside (.mutLoan β τ)) :
     BC.Forgettable D Δ Γ Α inside τ ∧ (inside = true ∨ BC.LftDead Γ β) := by
   cases h with
+  | resLoan hv | resBorrow hv => cases hv
   | mutLoan htarget hinner hallow =>
       injection htarget with hβ hτ
       subst hβ
@@ -478,10 +483,24 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     exact List.cons.inj hp' |>.2
   have htargetSharedUnique : restored.SharedLoanUnique :=
     hsequence.sharedLoanUnique hsourceSharedUnique
+  have hreserved := Env.returnReservedTransport (edge := .deref)
+    hborrow hloan rfl (fun e => by
+      cases e with
+      | var | deref | loan | cycle | bot | field => rfl)
+    rfl (fun e => by
+      cases e with
+      | var | deref | loan | cycle | bot | field => rfl)
+    hdisj hwrite_b hwrite_l hdata_b hdata_l
+    (hlinks.returned_reservedRecords vis α'_l)
+  have hreservedPairs := hreserved.reservedPairs hinv.wellFormed.reservedPairs
   have hwf₂ : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true := {
     declsWf := hinv.wellFormed.declsWf
     tyVarsWf := hinv.wellFormed.tyVarsWf
     bindingsWf := hlocal₂.bindingsWf
+    rlToRb := hreservedPairs.rlToRb
+    rbToRl := hreservedPairs.rbToRl
+    crlToCrb := hreservedPairs.crlToCrb
+    crbToCrl := hreservedPairs.crbToCrl
     mlToMb := Env.giveBack_mlToMb
       hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks

@@ -131,6 +131,28 @@ theorem Value.cyclicSnapshots_bot
       rw [Value.cyclicSnapshots_cons, Value.cyclicSnapshot, Value.cyclicSnapshotOpt]
       exact ih _
 
+theorem Value.cyclicSnapshots_activatedResLoan
+    (tables : List (LoanId → BC.Value)) (hidden : Bool)
+    (α : Option Lifetime) (p c : BC.Value) (β : Option Lifetime) (f : BC.Value) (v : Value) :
+    (Value.activatedResLoan α p c β f v).cyclicSnapshots tables hidden =
+      .activatedResLoan α p c β f (v.cyclicSnapshots tables hidden) := by
+  induction tables generalizing v with
+  | nil => rfl
+  | cons bases tables ih =>
+      rw [Value.cyclicSnapshots_cons, Value.cyclicSnapshot]
+      exact ih _
+
+theorem Value.cyclicSnapshots_activatedResBorrow
+    (tables : List (LoanId → BC.Value)) (hidden : Bool)
+    (α : Option Lifetime) (p : BC.Value) (β : Option Lifetime) (f : BC.Value) (v : Value) :
+    (Value.activatedResBorrow α p β f v).cyclicSnapshots tables hidden =
+      .activatedResBorrow α p β f (v.cyclicSnapshots tables hidden) := by
+  induction tables generalizing v with
+  | nil => rfl
+  | cons bases tables ih =>
+      rw [Value.cyclicSnapshots_cons, Value.cyclicSnapshot]
+      exact ih _
+
 theorem Value.cyclicSnapshots_cml
     (tables : List (LoanId → BC.Value)) (hidden vis : Bool)
     (ℓ : LoanId) (α : Option Lifetime) (τ_f : BC.Value) (τs : List BC.Value) :
@@ -149,19 +171,19 @@ theorem EnvRead.cyclicSnapshots_retained
   induction tables generalizing Ω v with
   | nil => exact h
   | cons bases tables ih =>
-      have hr : EnvRead (Ω.cyclicSnapshot bases) π (v.cyclicSnapshot bases true) := by
-        simpa only [if_pos hh] using h.cyclicSnapshot bases
+      have hr := h.cyclicSnapshot_retained hh bases
       exact ih hr
 
 theorem EnvRead.cyclicSnapshots
     {Ω : Env} {π : Path} {v : Value} (h : EnvRead Ω π v)
     (tables : List (LoanId → BC.Value)) :
     EnvRead (Ω.cyclicSnapshots tables) π
-      (v.cyclicSnapshots tables (if PathElem.cycle ∈ π.projs then true else false)) := by
+      (v.cyclicSnapshots tables (Ω.snapshotPathMode π)) := by
   induction tables generalizing Ω v with
   | nil => exact h
   | cons bases tables ih =>
-      exact ih (h.cyclicSnapshot bases)
+      simpa only [Env.cyclicSnapshots_cons, Value.cyclicSnapshots_cons,
+        h.snapshotPathMode_snapshot bases] using ih (h.cyclicSnapshot bases)
 
 theorem EnvRead.cyclicSnapshots_cmb
     {Ω : Env} {π : Path} {ℓ : LoanId} {α : Option Lifetime}

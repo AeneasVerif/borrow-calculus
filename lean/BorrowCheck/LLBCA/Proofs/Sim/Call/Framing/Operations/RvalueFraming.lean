@@ -1,7 +1,7 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.BorrowFraming
 public import BorrowCheck.LLBCA.Proofs.Sim.Rvalue.Rvalue
+public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Operations.BorrowFraming
 
 @[expose] public section
 
@@ -47,6 +47,13 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     hinv.core.wellFormedAndLive.toWellFormed
   have hc : Ω.ClosedCycles := hinv.closedCycles
   cases hbc with
+  | resBorrow hrv hτ hacc hα hβ hab hpc hpf halp half hwr =>
+      subst hrv
+      subst hτ
+      obtain ⟨Ω', v, he, hi, hb, ht⟩ :=
+        rvResBorrow_sim hinv hacc hα hβ hab hpc hpf halp half hwr
+      obtain ⟨hout, hv⟩ := reserved_borrow_framed hw hc hvars he
+      exact ⟨Ω', v, he, hi, hb, ht, hout, hv⟩
   | op hrv ho =>
       subst hrv
       obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
@@ -88,9 +95,7 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hτ
       obtain ⟨Ω', v, he, hi, hb, ht, hout, hv⟩ :=
         operand_sim_held_framed hf hcs hty ho hinv hvars
-      obtain ⟨lv, heq, htype⟩ :=
-        (toBC_lit_inv ht).resolve_right
-          (Env.SimInvariant.head_hiddenMutLoan_elim hi)
+      obtain ⟨lv, heq, htype⟩ := hi.head_lit_inv ht
       subst v
       obtain ⟨b, rfl⟩ : ∃ b, lv = .bool b := by
         cases lv with
@@ -107,9 +112,7 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hτ
       obtain ⟨Ω₁, v₁, he₁, hi₁, hb₁, ht₁, hout₁, hv₁⟩ :=
         operand_sim_held_framed hf hcs hty ho₁ hinv hvars
-      obtain ⟨lv₁, heq₁, htype₁⟩ :=
-        (toBC_lit_inv ht₁).resolve_right
-          (Env.SimInvariant.head_hiddenMutLoan_elim hi₁)
+      obtain ⟨lv₁, heq₁, htype₁⟩ := hi₁.head_lit_inv ht₁
       subst v₁
       obtain ⟨n, rfl⟩ : ∃ n, lv₁ = .u32 n := by
         cases lv₁ with
@@ -120,9 +123,7 @@ theorem rvalue_sim_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [← hb₁] at ho₂
       obtain ⟨Ω₂, v₂, he₂, hi₂, hb₂, ht₂, hout₂, hv₂⟩ :=
         operand_sim_held_framed hf hcs hty ho₂ hi₁' (tail_var_frozen hv₁)
-      obtain ⟨lv₂, heq₂, htype₂⟩ :=
-        (toBC_lit_inv ht₂).resolve_right
-          (Env.SimInvariant.head_hiddenMutLoan_elim hi₂)
+      obtain ⟨lv₂, heq₂, htype₂⟩ := hi₂.head_lit_inv ht₂
       subst v₂
       obtain ⟨m, rfl⟩ : ∃ m, lv₂ = .u32 m := by
         cases lv₂ with

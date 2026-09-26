@@ -79,7 +79,18 @@ private theorem Value.substDecl_endLifetimes {Δ : TyVarCtx} {T_d : TypeDecl}
     simp only [List.getElem_map]
     exact (hends j (by simpa using hj)).shape.symm
   refine Value.induct ?cLit ?cVar ?cTuple ?cMutBorrow ?cShrBorrow ?cMutLoan
-    ?cShrLoan ?cBox ?cAdt ?cCons ?cBot
+    ?cShrLoan ?cResLoan ?cResBorrow ?cBox ?cAdt ?cCons ?cBot
+  case cResLoan =>
+      intro _ _ _ _ _ ihp ihc ihf hwf
+      have hw := Value.WellFormed.resLoan_iff.mp hwf
+      simp only [Value.substDecl]
+      exact .resLoan rfl rfl hopt hopt
+        (ihp hw.2.2.1) (ihc hw.2.2.2.1) (ihf hw.2.2.2.2)
+  case cResBorrow =>
+      intro _ _ _ _ ihp ihf hwf
+      have hw := Value.WellFormed.resBorrow_iff.mp hwf
+      simp only [Value.substDecl]
+      exact .resBorrow rfl rfl hopt hopt (ihp hw.2.1) (ihf hw.2.2)
   case cLit =>
       intro _ _
       simp only [Value.substDecl]

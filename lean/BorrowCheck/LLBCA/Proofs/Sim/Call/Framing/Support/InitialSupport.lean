@@ -22,6 +22,13 @@ private theorem frozen_opt_valid {Γ : BC.LftCtx} {α : Option Lifetime}
 theorem bc_frozen_valid {Γ : BC.LftCtx} {τ : BC.Value}
     (h : BCValueAllFrozenDeep Γ τ) : τ.AllValidLifetimes Γ.frozenOnly := by
   induction τ using BC.Value.induct with
+  | resLoan α p c β f ihp ihc ihf =>
+      simp only [BCValueAllFrozenDeep] at h
+      exact ⟨frozen_opt_valid h.1, frozen_opt_valid h.2.1,
+        ihp h.2.2.1, ihc h.2.2.2.1, ihf h.2.2.2.2⟩
+  | resBorrow α p β f ihp ihf =>
+      simp only [BCValueAllFrozenDeep] at h
+      exact ⟨frozen_opt_valid h.1, frozen_opt_valid h.2.1, ihp h.2.2.1, ihf h.2.2.2⟩
   | lit l => trivial
   | var name => trivial
   | tuple τs ih =>
@@ -64,6 +71,14 @@ theorem bc_frozen_intersection {Γ₀ Γ : BC.LftCtx} {τ : BC.Value}
     (hf : BCValueAllFrozenDeep Γ τ) (hv : τ.AllValidLifetimes Γ₀.frozenOnly) :
     BCValueAllFrozenDeep Γ₀ τ := by
   induction τ using BC.Value.induct with
+  | resLoan α p c β f ihp ihc ihf =>
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      exact ⟨frozen_opt_intersection hf.1 hv.1, frozen_opt_intersection hf.2.1 hv.2.1,
+        ihp hf.2.2.1 hv.2.2.1, ihc hf.2.2.2.1 hv.2.2.2.1, ihf hf.2.2.2.2 hv.2.2.2.2⟩
+  | resBorrow α p β f ihp ihf =>
+      simp only [BCValueAllFrozenDeep] at hf ⊢
+      exact ⟨frozen_opt_intersection hf.1 hv.1, frozen_opt_intersection hf.2.1 hv.2.1,
+        ihp hf.2.2.1 hv.2.2.1, ihf hf.2.2.2 hv.2.2.2⟩
   | lit l => simp only [BCValueAllFrozenDeep]
   | var name => simp only [BCValueAllFrozenDeep]
   | tuple τs ih =>

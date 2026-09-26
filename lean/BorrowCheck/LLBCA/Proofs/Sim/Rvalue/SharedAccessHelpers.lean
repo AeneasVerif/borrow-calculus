@@ -34,6 +34,17 @@ theorem PlaceEval.envRead_output {Ω : Env}
     (hread : EnvRead Ω ρ v) :
     ∃ ρ', EnvRead Ω ρ' v' := by
   induction h generalizing ρ with
+  | enterReservedLoan hv hl hk hi ih =>
+      subst hv
+      exact ih (hread.append (.resLoan rfl rfl (.base rfl rfl)))
+  | enterActivatedResLoan hv hi ih =>
+      subst hv
+      exact ih (hread.append (.activatedResLoan rfl rfl (.base rfl rfl)))
+  | enterActivatedResBorrow hv hi ih =>
+      subst hv
+      exact ih (hread.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
+  | cyclicResBorrow hv hp hc hr hi ih =>
+      exact ih (hr.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
   | base hP hv =>
       subst hP
       subst hv
@@ -106,6 +117,11 @@ theorem PlaceEval.then {Ω : Env}
     (hnext : PlaceEval Γ Ω π' v' Q k out π'') :
     PlaceEval Γ Ω π v (P ++ Q) k out π'' := by
   induction h with
+  | enterReservedLoan hv hl hk hi ih => exact .enterReservedLoan hv hl hk (ih hnext)
+  | enterActivatedResLoan hv hi ih => exact .enterActivatedResLoan hv (ih hnext)
+  | enterActivatedResBorrow hv hi ih => exact .enterActivatedResBorrow hv (ih hnext)
+  | cyclicResBorrow hv hp hc hr hi ih =>
+      exact .cyclicResBorrow hv (by rw [hp]; rfl) hc hr (ih hnext)
   | base hP hv =>
       subst hP
       subst hv
@@ -144,19 +160,47 @@ theorem PlaceEval.then {Ω : Env}
 
 /-- Proof-only classification of types whose accessible root is blocked.
     Dead loan wrappers propagate the classification to their payload. -/
-private def sharedAccessBlocked (Γ : LftCtx) : BC.Value → Prop
-  | .mutLoan α τ => BC.LftDead Γ α → sharedAccessBlocked Γ τ
-  | .shrLoan _ τ => sharedAccessBlocked Γ τ
+private def sharedAccessBlockedAux (Γ : LftCtx) (checkCurrent : Bool) : BC.Value → Prop
+  | .resLoan α _ _ β f =>
+      (if checkCurrent then BC.LftDead Γ α else True) ∧
+        (BC.LftDead Γ β → sharedAccessBlockedAux Γ checkCurrent f)
+  | .resBorrow _ _ β _ => BC.LftDead Γ β
+  | .mutLoan α τ => BC.LftDead Γ α → sharedAccessBlockedAux Γ checkCurrent τ
+  | .shrLoan _ τ => sharedAccessBlockedAux Γ checkCurrent τ
   | .bot _ => True
   | .mutBorrow α _ _ => BC.LftDead Γ α
   | .shrBorrow α _ => BC.LftDead Γ α
   | _ => False
 
-private theorem sharedAccessBlocked_transport {Δ : BC.TyVarCtx} {Γ : LftCtx}
+private theorem sharedAccessBlockedAux_transport {Δ : BC.TyVarCtx} {Γ : LftCtx}
+    (checkCurrent : Bool)
     {τ σ : BC.Value} (h : BC.SharedSubtype D Δ Γ τ σ)
-    (hb : sharedAccessBlocked Γ τ) : sharedAccessBlocked Γ σ := by
+    (hb : sharedAccessBlockedAux Γ checkCurrent τ) : sharedAccessBlockedAux Γ checkCurrent σ := by
   revert hb
   induction h using BC.SharedSubtype.rec (motive_2 := fun _ _ _ _ _ => True) with
+  | resLoan hv hw ha hb hp hc hf ihc ihf =>
+      subst hv; subst hw
+      cases checkCurrent with
+      | false => exact fun hs => ⟨trivial, fun hd => ihf (hs.2 (BC.LftDead.leDead hd hb))⟩
+      | true => exact fun hs => ⟨BC.LftDead.leDead hs.1 ha,
+          fun hd => ihf (hs.2 (BC.LftDead.leDead hd hb))⟩
+  | resBorrow hv hw ha hb hp hf ih =>
+      subst hv; subst hw
+      exact fun hs => BC.LftDead.leDead hs hb
+  | resLoanActivate hv hw hd hpc hcf =>
+      subst hv; subst hw
+      exact fun hs => hs.2
+  | resBorrowActivate hv hw hd =>
+      subst hv; subst hw
+      exact id
+  | resLoanDeadRight hv hw hd hpc hcf =>
+      subst hv; subst hw
+      cases checkCurrent with
+      | false => exact fun hs => ⟨trivial, hs⟩
+      | true => exact fun hs => ⟨hd, hs⟩
+  | resBorrowDeadRight hv hw hd =>
+      subst hv; subst hw
+      exact id
   | refl he => subst he; exact id
   | transRule h₀₁ h₁₂ ih₀₁ ih₁₂ => exact fun hb => ih₁₂ (ih₀₁ hb)
   | mutBorrow hv hw hle hc hs ih =>
@@ -196,10 +240,28 @@ private theorem sharedAccessBlocked_transport {Δ : BC.TyVarCtx} {Γ : LftCtx}
       exact fun _ => hd
   | box hv | tuple hv | adt hv | cons hv | consAdt hv | adtStruct hv =>
       subst hv
-      simp only [sharedAccessBlocked, false_implies]
+      simp only [sharedAccessBlockedAux, false_implies]
   | covariant hs ih => trivial
   | contravariant hs ih => trivial
   | invariant hs hs' ih ih' => trivial
+
+private abbrev sharedAccessBlocked (Γ : LftCtx) : BC.Value → Prop :=
+  sharedAccessBlockedAux Γ true
+
+private theorem sharedAccessBlocked_transport {Δ : BC.TyVarCtx} {Γ : LftCtx}
+    {τ σ : BC.Value} (h : BC.SharedSubtype D Δ Γ τ σ)
+    (hb : sharedAccessBlocked Γ τ) : sharedAccessBlocked Γ σ :=
+  sharedAccessBlockedAux_transport true h hb
+
+theorem _root_.BorrowCheck.BC.SharedSubtype.resLoan_future_not_liveShrBorrow
+    {Δ : BC.TyVarCtx} {Γ : LftCtx} {α β : Option Lifetime} {γ : Lifetime}
+    {p c f τ : BC.Value}
+    (hfuture : ¬ BC.LftDead Γ β) (hγ : BC.LftLive Γ γ)
+    (h : BC.SharedSubtype D Δ Γ (.resLoan α p c β f) (.shrBorrow (some γ) τ)) : False := by
+  have hb := sharedAccessBlockedAux_transport false h
+    (show sharedAccessBlockedAux Γ false (.resLoan α p c β f) from
+      ⟨trivial, fun hd => (hfuture hd).elim⟩)
+  exact hb.not_live hγ
 
 /-- A live mutable-loan source cannot acquire a live copyable shared view,
     including through primitive shared-subtyping composition. -/
@@ -214,6 +276,10 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.usableMutLoan_not_copy {Δ : TyVarCt
   clear hsub hnotDead
   revert hb hal
   induction hcp with
+  | resLoan hs hi ih =>
+      subst hs
+      intro hal hb
+      exact hb.1.not_live hal.1
   | lit hs ht =>
       subst hs
       exact fun _ hb => hb
@@ -248,10 +314,13 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.access_usableMutLoan {Δ : TyVarCtx}
   have hb := sharedAccessBlocked_transport hshared
     (show sharedAccessBlocked Γ (.mutLoan β τ_view) from fun hd => (hnotDead hd).elim)
   cases hacc with
+  | enterReservedLoan hv hl hk hp hi hs =>
+      subst hv
+      exact (BC.LftDead.iff_not_liveNonempty.mp hb.1 hl).elim
   | base hp ht hi => exact Or.inl ⟨hp, ht, hi⟩
   | derefBox hv hp hi hs | fieldTuple hv hg hp hi hs | fieldCons hv hg hp hi hs =>
       subst hv
-      simp only [sharedAccessBlocked] at hb
+      simp only [sharedAccessBlocked, sharedAccessBlockedAux] at hb
   | derefMutBorrow hv hp hi ha hs =>
       subst hv
       exact (hb.not_live hall.1).elim
@@ -310,6 +379,10 @@ theorem _root_.BorrowCheck.BC.Access.wellFormed {Δ : BC.TyVarCtx} {Γ : LftCtx}
     (hwf : BC.Value.WellFormed D Δ τ) :
     BC.Value.WellFormed D Δ τ' := by
   induction hacc with
+  | enterReservedLoan hv hl hk hp hi hs ih =>
+      subst hv
+      simp only [BC.Value.WellFormed] at hwf
+      exact ih hwf.2.2.2.1
   | base _ hout _ => subst hout; exact hwf
   | derefBox hv _ _ _ ih =>
       subst hv
@@ -414,13 +487,21 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
     (∃ τ_b, σ = .bot τ_b) ∨
     (∃ α τ_p τ_c, σ = .mutBorrow α τ_p τ_c ∧ BC.LftDead Γ α) ∨
     (∃ α τ', σ = .shrBorrow α τ' ∧ BC.LftDead Γ α) ∨
-    (BC.LftDead Γ β ∧ BC.SharedSubtype D Δ.toBC Γ τ_view σ) := by
+    (BC.LftDead Γ β ∧ BC.SharedSubtype D Δ.toBC Γ τ_view σ) ∨
+    (∃ α p c β f, σ = .resLoan α p c β f ∧ BC.LftDead Γ α) ∨
+    (∃ α p β f, σ = .resBorrow α p β f ∧ BC.LftDead Γ β) := by
   by_cases hd : BC.LftDead Γ β
   · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
-      ⟨hd, .transRule (.mutLoanRight rfl rfl (.refl rfl)) h⟩))))
+      (Or.inl ⟨hd, .transRule (.mutLoanRight rfl rfl (.refl rfl)) h⟩)))))
   · have hb := sharedAccessBlocked_transport h
       (show sharedAccessBlocked Γ (.mutLoan β τ_view) from fun hdead => (hd hdead).elim)
     cases σ with
+    | resLoan α p c β f =>
+        exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+          (Or.inl ⟨α, p, c, β, f, rfl, hb.1⟩))))))
+    | resBorrow α p β f =>
+        exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+          (Or.inr ⟨α, p, β, f, rfl, hb⟩))))))
     | mutLoan α τ =>
         exact Or.inl ⟨α, τ, rfl, Or.inr
           (.transRule (h.mono (BC.Ctx.Le.kill_self Γ α))
@@ -433,7 +514,7 @@ theorem _root_.BorrowCheck.BC.SharedSubtype.mutLoan_source_inv {Δ : TyVarCtx}
         exact Or.inr (Or.inr (Or.inr (Or.inl ⟨α, tp, tc, rfl, hb⟩)))
     | shrBorrow α τ =>
         exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨α, τ, rfl, hb⟩))))
-    | lit | var | tuple | box | adt | cons => simp only [sharedAccessBlocked] at hb
+    | lit | var | tuple | box | adt | cons => simp only [sharedAccessBlocked, sharedAccessBlockedAux] at hb
 
 /-- A depth-indexed copy of `BC.Access`.
 
@@ -489,6 +570,11 @@ inductive AccessFuel (Γ : LftCtx) :
       ps' = BC.PathElem.loan :: Pi →
       AccessFuel Γ n τ P k τ' Pi →
       AccessFuel Γ (n + 1) v ps k τ' ps'
+  | enterReservedLoan : ∀ {n : Nat} {v τ' p c f : BC.Value} {α β : Option Lifetime}
+      {ps P : BC.Projs} {ps' Pi : BC.PathElems} {k : BC.Capa},
+      v = .resLoan α p c β f →
+      BC.LftLiveNonempty Γ α → k ≠ .mut → ps = P → ps' = .loan :: Pi →
+      AccessFuel Γ n c P k τ' Pi → AccessFuel Γ (n + 1) v ps k τ' ps'
   | fieldTuple : ∀ {n : Nat} {v τ τ' : BC.Value} {τs : List BC.Value} {i : Nat}
       {ps P : BC.Projs} {ps' Pi : BC.PathElems} {k : BC.Capa},
       v = .tuple τs →
@@ -511,6 +597,7 @@ theorem AccessFuel.toAccess {Γ : LftCtx} {n : Nat} {σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (h : AccessFuel Γ n σ P k τ Pi) : BC.Access Γ σ P k τ Pi := by
   induction h with
+  | enterReservedLoan hv hl hk hp hPi hi ih => exact .enterReservedLoan hv hl hk hp hPi ih
   | base hp hτ hp' => exact .base hp hτ hp'
   | derefBox hv hp hp' _ ih => exact .derefBox hv hp hp' ih
   | derefMutBorrow hv hp hp' hallow _ ih => exact .derefMutBorrow hv hp hp' hallow ih
@@ -524,6 +611,9 @@ theorem _root_.BorrowCheck.BC.Access.fuel {Γ : LftCtx} {σ τ : BC.Value}
     {P : BC.Projs} {k : BC.Capa} {Pi : BC.PathElems}
     (h : BC.Access Γ σ P k τ Pi) : ∃ n, AccessFuel Γ n σ P k τ Pi := by
   induction h with
+  | enterReservedLoan hv hl hk hp hPi hi ih =>
+      obtain ⟨n, hn⟩ := ih
+      exact ⟨n + 1, .enterReservedLoan hv hl hk hp hPi hn⟩
   | base hp hτ hp' => exact ⟨0, .base hp hτ hp'⟩
   | derefBox hv hp hp' _ ih =>
       obtain ⟨n, hn⟩ := ih; exact ⟨n + 1, .derefBox hv hp hp' hn⟩

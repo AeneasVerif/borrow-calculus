@@ -57,6 +57,9 @@ theorem CurrentViewSpine.read {Γ : BC.LftCtx} {v w : Value} {Pi : PathElems}
       | shrBorrow ℓ P α₀ τ₀ α τ | deadShrBorrow α τ v | bot v τ =>
           cases e with
           | var | deref | loan | cycle | bot | field => cases h
+      | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+          cases e with
+          | var | deref | loan | cycle | bot | field => cases h
 
 /-- A checked binding step embeds into whole-environment refinement. -/
 theorem DirectRefine.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

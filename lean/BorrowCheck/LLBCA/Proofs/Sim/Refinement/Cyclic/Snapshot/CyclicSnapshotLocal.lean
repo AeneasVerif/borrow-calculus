@@ -28,7 +28,7 @@ theorem CyclicRepr.forgettable_lower
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside w := by
   exact Forgettable.of_toBC hD hw rfl
-    (BC.Forgettable.of_subtype hD hw.toBC (h.toBC_subtype hb hv hw) hf.toBC)
+    (BC.Forgettable.of_subtype hD hw.toBC (h.toBC_subtype hb hv hw) (hf.toBC hv))
 
 mutual
 theorem Value.cyclicSnapshot_frozen
@@ -37,6 +37,14 @@ theorem Value.cyclicSnapshot_frozen
     (v.cyclicSnapshot bases hidden).Frozen Γ := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
+  | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+      exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1,
+        c.cyclicSnapshot_frozen bases hidden hf.2.2.2.2.1, hf.2.2.2.2.2⟩
+  | resBorrow | cyclicResBorrow => exact hf
+  | activatedResLoan α p c β f l | activatedResBorrow α p β f l =>
+      exact ⟨hf.1, hf.2.1, l.cyclicSnapshot_frozen bases hidden hf.2.2.1, hf.2.2.2⟩
+  | cyclicResLoan vis ℓ β₀ β f ts c =>
+      exact ⟨hf.1, hf.2.1, c.cyclicSnapshot_frozen bases true hf.2.2.1, hf.2.2.2⟩
   | lit l | mutLoan vis ℓ α₀ α τ_f τs => exact hf
   | var name c | box c => exact c.cyclicSnapshot_frozen bases hidden hf
   | tuple cs => exact Values.cyclicSnapshot_frozen bases hidden cs hf
@@ -108,6 +116,39 @@ theorem Value.cyclicSnapshot_frozen_forgettable
     (hf : Forgettable D Δ Γ Α_f inside v) :
     Forgettable D Δ Γ Α_f inside (v.cyclicSnapshot bases hidden) := by
   cases hf with
+  | resLoan he hs hf hfuture =>
+      subst v
+      rw [Value.cyclicSnapshot] at hw ⊢
+      rename_i c vis ℓ α₀ β₀ β α p f ts
+      have hbc := hb.subread (Read.resLoan rfl rfl (.base rfl rfl))
+      have hrel := c.cyclicSnapshot_repr hidden hD hv.2.2.2.1 hbc
+      have hdec := hrel.toBC_subtype
+        (c.cyclicSnapshot_ordinaryBases hidden hbc) hv.2.2.2.1 hw.2.2.2.1
+      exact .resLoan rfl
+        ((hdec.mono (BC.Ctx.Le.kill_self Γ α)).trans hs)
+        (Value.cyclicSnapshot_frozen_forgettable hidden hD hv.2.2.2.1 hw.2.2.2.1
+          hbc hfr.2.2.2.2.1 hf) hfuture
+  | resBorrow he hf =>
+      subst v
+      exact .resBorrow (by rw [Value.cyclicSnapshot]) hf
+  | cyclicResLoan he hf =>
+      subst v
+      exact .cyclicResLoan (by rw [Value.cyclicSnapshot]) hf
+  | cyclicResBorrow he hf =>
+      subst v
+      exact .cyclicResBorrow (by rw [Value.cyclicSnapshot]) hf
+  | activatedResLoan he htype hf =>
+      subst v
+      rw [Value.cyclicSnapshot] at hw ⊢
+      exact .activatedResLoan rfl htype
+        (Value.cyclicSnapshot_frozen_forgettable hidden hD hv.2.2.1 hw.2.2.1
+          (hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))) hfr.2.2.1 hf)
+  | activatedResBorrow he htype hf =>
+      subst v
+      rw [Value.cyclicSnapshot] at hw ⊢
+      exact .activatedResBorrow rfl htype
+        (Value.cyclicSnapshot_frozen_forgettable hidden hD hv.2.1 hw.2.1
+          (hb.subread (Read.activatedResBorrow rfl rfl (.base rfl rfl))) hfr.2.2.1 hf)
   | var heq hx =>
       subst v
       exact .var (by rw [Value.cyclicSnapshot]) hx
@@ -232,6 +273,37 @@ theorem Value.cyclicSnapshot_wellFormed
     (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
+  | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+      have hbc := hb.subread (Read.resLoan rfl rfl (.base rfl rfl))
+      have hc := c.cyclicSnapshot_wellFormed hidden hD hv.2.2.2.1 hbc
+      have hr := c.cyclicSnapshot_repr hidden hD hv.2.2.2.1 hbc
+      have ho := c.cyclicSnapshot_ordinaryBases hidden hbc
+      refine ⟨hv.1, hv.2.1, hv.2.2.1, hc,
+        hr.compatType hD hv.2.2.2.1 hc hv.2.2.2.2.1,
+        hv.2.2.2.2.2.1, hv.2.2.2.2.2.2.1, ?_, hv.2.2.2.2.2.2.2.2⟩
+      intro he
+      obtain ⟨hd, ht, hf⟩ := hv.2.2.2.2.2.2.2.1 he
+      exact ⟨hd, hr.hasType_lower (.refl _) ho hv.2.2.2.1 hc ht,
+        hr.forgettable_lower hD ho hv.2.2.2.1 hc hf⟩
+  | resBorrow | cyclicResBorrow => exact hv
+  | cyclicResLoan vis ℓ β₀ β f ts c =>
+      exact ⟨hv.1, hv.2.1, hv.2.2.1,
+        c.cyclicSnapshot_wellFormed true hD hv.2.2.2.1
+          (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl))), hv.2.2.2.2⟩
+  | activatedResLoan α p c β f l =>
+      have hbc := hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))
+      have hl := l.cyclicSnapshot_wellFormed hidden hD hv.2.2.1 hbc
+      have hr := l.cyclicSnapshot_repr hidden hD hv.2.2.1 hbc
+      exact ⟨hv.1, hv.2.1, hl,
+        hr.hasType_lower (.refl _) (l.cyclicSnapshot_ordinaryBases hidden hbc)
+          hv.2.2.1 hl hv.2.2.2⟩
+  | activatedResBorrow α p β f b =>
+      have hbc := hb.subread (Read.activatedResBorrow rfl rfl (.base rfl rfl))
+      have hb' := b.cyclicSnapshot_wellFormed hidden hD hv.2.1 hbc
+      have hr := b.cyclicSnapshot_repr hidden hD hv.2.1 hbc
+      exact ⟨hv.1, hb',
+        hr.hasType_lower (.refl _) (b.cyclicSnapshot_ordinaryBases hidden hbc)
+          hv.2.1 hb' hv.2.2⟩
   | lit l | mutLoan vis ℓ α₀ α τ_f τs => exact hv
   | var name c =>
       obtain ⟨τ, hτ, hc, ht, hf, hwτ, hforget⟩ := hv

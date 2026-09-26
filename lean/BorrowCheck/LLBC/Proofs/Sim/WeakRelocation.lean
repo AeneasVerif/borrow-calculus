@@ -1,18 +1,21 @@
 module
 
 public import BorrowCheck.LLBC.Proofs.Sim.WeakRuntimeMetadata
-public import BorrowCheck.LLBC.Proofs.Sim.WeakMutableSubtyping
+public import BorrowCheck.LLBC.Proofs.Sim.WeakOperands
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
 
-theorem Env.WeakWellFormed.relocate_heads
+theorem Env.WeakWellFormed.relocate_ordinary_heads
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hb : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
     (R : Path → Path → Prop)
-    (hforward : ∀ {π v}, EnvRead Ω π v → (v.loanId ≠ none ∨ v.mutBorrowId ≠ none) →
+    (hforward : ∀ {π v}, EnvRead Ω π v →
+      (match v with
+        | .mutLoan .. | .cyclicMutLoan .. | .mutBorrow .. | .cyclicMutBorrow .. => True
+        | _ => False) →
       ∃ ρ w, EnvRead Ω' ρ w ∧ R π ρ ∧
         WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.borrow v = WeakHeads.borrow w)
     (hback : ∀ {ρ w}, EnvRead Ω' ρ w → (w.loanId ≠ none ∨ w.mutBorrowId ≠ none) →
@@ -56,7 +59,7 @@ theorem Env.WeakWellFormed.relocate_heads
     obtain ⟨vis₀, γ₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.mutLoan he₀
     obtain ⟨π_b, β₀, β, tp, vc, hbr, hc⟩ := hs.mlToMb h₀
     obtain ⟨ρ, v', hbr', hR', hl', hb'⟩ :=
-      hforward hbr (.inr (by simp [Value.mutBorrowId]))
+      hforward hbr trivial
     obtain ⟨δ₀, δ, tp', vc', rfl, hp⟩ := WeakHeads.mutBorrow hb'.symm
     exact ⟨ρ, δ₀, δ, tp', vc', hbr',
       BC.Compat.ofShape (hr.weak_value hb).1 (hbr'.weak_value hb).2.2
@@ -65,7 +68,7 @@ theorem Env.WeakWellFormed.relocate_heads
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
     obtain ⟨γ₀, γ, tp₀, vc₀, rfl, hp⟩ := WeakHeads.mutBorrow hb₀
     obtain ⟨π_l, vis, α₀, α, tf, ts, hl, hc⟩ := hs.mbToMl h₀
-    obtain ⟨ρ, v', hl', hR', hloan, hborrow⟩ := hforward hl (.inl (by simp [Value.loanId]))
+    obtain ⟨ρ, v', hl', hR', hloan, hborrow⟩ := hforward hl trivial
     obtain ⟨vis', δ₀, δ, tf', ts', rfl, hf⟩ := WeakHeads.mutLoan hloan.symm
     exact ⟨ρ, vis', δ₀, δ, tf', ts', hl',
       BC.Compat.ofShape (hl'.weak_value hb).1 (hr.weak_value hb).2.2
@@ -75,7 +78,7 @@ theorem Env.WeakWellFormed.relocate_heads
     obtain ⟨vis₀, γ, tf₀, ts₀, rfl, hf⟩ := WeakHeads.cyclicLoan he₀
     obtain ⟨π_b, β, tp, tc, vc, hbr, hc⟩ := hs.cmlToCmb h₀
     obtain ⟨ρ, v', hbr', hR', hl', hb'⟩ :=
-      hforward hbr (.inr (by simp [Value.mutBorrowId]))
+      hforward hbr trivial
     obtain ⟨δ, tp', tc', vc', rfl, hp⟩ := WeakHeads.cyclicBorrow hb'.symm
     exact ⟨ρ, δ, tp', tc', vc', hbr',
       BC.Compat.ofShape (hbr'.weak_value hb).2.2.1.toBC (hr.weak_value hb).1
@@ -84,11 +87,36 @@ theorem Env.WeakWellFormed.relocate_heads
     obtain ⟨π₀, v₀, h₀, hR₀, he₀, hb₀⟩ := hback hr (.inr (by simp [Value.mutBorrowId]))
     obtain ⟨γ, tp₀, tc₀, vc₀, rfl, hp⟩ := WeakHeads.cyclicBorrow hb₀
     obtain ⟨π_l, vis, α, tf, ts, hl, hc⟩ := hs.cmbToCml h₀
-    obtain ⟨ρ, v', hl', hR', hloan, hborrow⟩ := hforward hl (.inl (by simp [Value.loanId]))
+    obtain ⟨ρ, v', hl', hR', hloan, hborrow⟩ := hforward hl trivial
     obtain ⟨vis', δ, tf', ts', rfl, hf⟩ := WeakHeads.cyclicLoan hloan.symm
     exact ⟨ρ, vis', δ, tf', ts', hl',
       BC.Compat.ofShape (hr.weak_value hb).2.2.1.toBC (hl'.weak_value hb).1
         (hp.symm.trans (hc.toShape.trans hf.symm))⟩
+
+theorem Env.WeakWellFormed.relocate_heads
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hs : Ω.WeakWellFormed D Δ Γ)
+    (hb : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
+    (R : Path → Path → Prop)
+    (hforward : ∀ {π v}, EnvRead Ω π v → (v.loanId ≠ none ∨ v.mutBorrowId ≠ none) →
+      ∃ ρ w, EnvRead Ω' ρ w ∧ R π ρ ∧
+        WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.borrow v = WeakHeads.borrow w)
+    (hback : ∀ {ρ w}, EnvRead Ω' ρ w → (w.loanId ≠ none ∨ w.mutBorrowId ≠ none) →
+      ∃ π v, EnvRead Ω π v ∧ R π ρ ∧
+        WeakHeads.loan v = WeakHeads.loan w ∧ WeakHeads.borrow v = WeakHeads.borrow w)
+    (hinj : ∀ {π ρ ρ' v v'}, R π ρ → R π ρ' →
+      EnvRead Ω' ρ v → EnvRead Ω' ρ' v' →
+      (∀ ov τ, v ≠ .bot ov τ) → (∀ ov τ, v' ≠ .bot ov τ) → ρ' = ρ) :
+    Ω'.WeakWellFormed D Δ Γ := by
+  apply hs.relocate_ordinary_heads hb R ?_ hback hinj
+  intro π v hr hv
+  apply hforward hr
+  cases v with
+  | mutLoan | cyclicMutLoan => exact .inl (by simp [Value.loanId])
+  | mutBorrow | cyclicMutBorrow => exact .inr (by simp [Value.mutBorrowId])
+  | lit | var | tuple | deadMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
+  | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow | resLoan | activatedResLoan
+  | cyclicResLoan | box | adt | bot => exact hv.elim
 
 theorem extract_heads_forward
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}

@@ -60,6 +60,25 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases ov with
       | none => exact h.2
       | some v => exact ⟨h.2.1, h.2.2.2.1.weak hD, h.2.2.2.2⟩
+  | resLoan =>
+      obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hp, hf, hts⟩ := h
+      exact ⟨hc.weak hD, hcp, hpf, hp, hf, strong_sequence_weak hD hs hf⟩
+  | resBorrow =>
+      obtain ⟨ha, hb, hab, hs, hc, hp, hf, hts⟩ := h
+      have hlatest := (subtypeSequence.baseToLatest hD hp hs).toCompat hD hp
+      exact ⟨hlatest.trans hc, hp, hf, strong_sequence_weak hD hs hp⟩
+  | activatedResLoan =>
+      exact ⟨h.2.1, h.2.2.1.weak hD, BC.Subtype.toCompat hD h.2.2.2 h.2.2.1.toBC⟩
+  | activatedResBorrow =>
+      exact ⟨h.1, h.2.1.weak hD, BC.Subtype.toCompat hD h.2.2 h.2.1.toBC⟩
+  | cyclicResLoan =>
+      exact ⟨h.2.2.2.1.weak hD, h.2.2.2.2.1,
+        strong_sequence_weak hD h.2.2.1 h.2.2.2.2.1⟩
+  | cyclicResBorrow =>
+      have hlatest := (subtypeSequence.baseToLatest hD h.2.2.2.2.1 h.2.2.1).toCompat
+        hD h.2.2.2.2.1
+      exact ⟨h.2.1.trans hlatest.symm, h.2.2.2.1, h.2.2.2.2.1,
+        strong_sequence_weak hD h.2.2.1 h.2.2.2.2.1⟩
   | box v => exact Value.WellFormed.weak (v := v) h hD
   | adt T n cons αs ts vs =>
       obtain ⟨⟨Td, hd, hshape, hα, ht, hn, hf⟩, hvs, hh⟩ := h

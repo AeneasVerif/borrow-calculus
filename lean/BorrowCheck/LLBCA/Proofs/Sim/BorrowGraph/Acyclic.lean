@@ -44,14 +44,14 @@ theorem Env.BorrowDepAcyclic.of_envRead_origin {Ω Ω' : Env}
   apply hacyc.of_direct_origin
   intro ℓ ℓ' n hdep
   cases hdep with
-  | @borrow π P v_b v v' v'_c houter hborrow hinner htarget hn =>
+  | borrow houter hborrow hinner htarget hn =>
       subst hn
       obtain ⟨π₀, houter₀⟩ := hmap houter
-      exact BorrowDep.borrow houter₀ hborrow hinner htarget
+      exact BorrowDep.borrow_current houter₀ hborrow hinner htarget
   | @loan π P v_b v v_l houter hborrow hinner hloan hn =>
       subst hn
       obtain ⟨π₀, houter₀⟩ := hmap houter
-      exact BorrowDep.loan houter₀ hborrow hinner hloan
+      exact BorrowDep.loan_current houter₀ hborrow hinner hloan
 
 /-! ### `Env.consAnon` versus `Env.pushAnon`
 
@@ -97,17 +97,16 @@ is overwritten with `⊥(none, τ_b)` and the *content* `v` of the box — not t
 box — is pushed as an anonymous binding. -/
 
 /-- **`Eval-Free` preserves the counted invariant.** -/
-theorem Env.BorrowDepAcyclic.free_relocate {Γ : LftCtx} {Ω Ω₁ : Env}
-    {p : BC.Place} {v : Value} {i : Nat} {Pi : PathElems}
+theorem Env.BorrowDepAcyclic.free_relocate {Ω Ω₁ : Env}
+    {v : Value} {i : Nat} {Pi : PathElems}
     {τ_b : BC.Value}
     (hacyc : Ω.BorrowDepAcyclic)
-    (hpl : Place Γ Ω p .mut (.box v) ⟨i, Pi⟩)
-    (hnc : PathElem.cycle ∉ Pi)
+    (hmut : Env.MutablePath Ω ⟨i, Pi⟩ (.box v))
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_b) Ω₁) :
     (Ω₁.pushAnon v).BorrowDepAcyclic :=
   Env.BorrowDepAcyclic.pushAnon_of_consAnon
     (Env.BorrowDepAcyclic.consAnon_unbox
-      (Env.BorrowDepAcyclic.move_relocate hacyc hpl hnc hwrite))
+      (Env.BorrowDepAcyclic.move_relocate hacyc hmut hwrite))
 
 /-! ### The statement-level preservation obligations
 

@@ -334,6 +334,27 @@ private theorem Value.endHardShrBorrows_steps
       generalizing v with
   | h n ih =>
     cases v with
+    | resBorrow | cyclicResBorrow => exact .refl
+    | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+        have hc := ih (sizeOf c) (by simp at hsize; omega) c rfl
+        simpa only [Value.endHardShrBorrows] using hc.wrap
+          (fun w => Value.resLoan vis ℓ α₀ α p w β₀ β f ts)
+          (fun hr => .resLoan rfl rfl hr) (fun hw => .resLoan rfl rfl rfl hw)
+    | activatedResLoan α p c β f v =>
+        have hv := ih (sizeOf v) (by simp at hsize; omega) v rfl
+        simpa only [Value.endHardShrBorrows] using hv.wrap
+          (fun w => Value.activatedResLoan α p c β f w)
+          (fun hr => .activatedResLoan rfl rfl hr) (fun hw => .activatedResLoan rfl rfl rfl hw)
+    | activatedResBorrow α p β f v =>
+        have hv := ih (sizeOf v) (by simp at hsize; omega) v rfl
+        simpa only [Value.endHardShrBorrows] using hv.wrap
+          (fun w => Value.activatedResBorrow α p β f w)
+          (fun hr => .activatedResBorrow rfl rfl hr) (fun hw => .activatedResBorrow rfl rfl rfl hw)
+    | cyclicResLoan vis ℓ β₀ β f ts c =>
+        have hc := ih (sizeOf c) (by simp at hsize; omega) c rfl
+        simpa only [Value.endHardShrBorrows] using hc.wrap
+          (fun w => Value.cyclicResLoan vis ℓ β₀ β f ts w)
+          (fun hr => .cyclicResLoan rfl rfl hr) (fun hw => .cyclicResLoan rfl rfl rfl hw)
     | lit | mutLoan | cyclicMutLoan =>
         exact .refl
     | cyclicMutBorrow ℓ β τ_p τ_c current =>

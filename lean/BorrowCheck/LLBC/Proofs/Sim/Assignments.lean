@@ -8,10 +8,10 @@ namespace BorrowCheck.LLBC
 
 /-- Runtime cyclic borrows are absent; BC annotations do not contain runtime nodes. -/
 def Value.NoCyclicBorrow : Value → Prop
-  | .cyclicMutBorrow .. => False
-  | .box v | .mutBorrow _ v | .shrLoan _ v => v.NoCyclicBorrow
+  | .cyclicMutBorrow .. | .cyclicResBorrow .. => False
+  | .box v | .mutBorrow _ v | .shrLoan _ v | .resLoan _ v _ | .cyclicResLoan _ _ v => v.NoCyclicBorrow
   | .tuple vs | .adt _ _ _ vs => ∀ v ∈ vs, v.NoCyclicBorrow
-  | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .shrBorrow _ _ _ => True
+  | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .shrBorrow _ _ _ | .resBorrow .. => True
 
 def Env.NoCyclicBorrow (Ω : Env) : Prop :=
   ∀ b v, .binding b v ∈ Ω.elems → v.NoCyclicBorrow
@@ -26,7 +26,7 @@ theorem Read.noCyclicBorrow {v w : Value} {π : PathElems}
   | mutBorrow he hp hr ih =>
       subst he
       exact ih (by simpa only [Value.NoCyclicBorrow] using hv)
-  | shrLoan he hp hr ih =>
+  | shrLoan he hp hr ih | resLoan he hp hr ih | cyclicResLoan he hp hr ih =>
       subst he
       exact ih (by simpa only [Value.NoCyclicBorrow] using hv)
   | cyclicMutBorrow he hp hr ih =>
@@ -54,7 +54,7 @@ theorem Write.noCyclicBorrow {v w v' : Value} {π : PathElems}
       subst he; subst ho
       simp only [Value.NoCyclicBorrow] at hv ⊢
       exact ih hv hn
-  | shrLoan he hp ho hw ih =>
+  | shrLoan he hp ho hw ih | resLoan he hp ho hw ih | cyclicResLoan he hp ho hw ih =>
       subst he; subst ho
       simp only [Value.NoCyclicBorrow] at hv ⊢
       exact ih hv hn
@@ -121,6 +121,7 @@ theorem Moveable.cyclicMutLoan_false {Ω : Env} {ℓ : LoanId} {τ : BC.Value}
   | adt hv hm => cases hv
   | mutBorrow hv => cases hv
   | cyclicMutBorrow hv => cases hv
+  | resBorrow hv | cyclicResBorrow hv => cases hv
   | shrBorrow hv => cases hv
   | box hv => cases hv
   | bot hv => cases hv
@@ -141,6 +142,7 @@ theorem PlaceEval.tuple_nil_inv {Ω : Env} {π π' : Path} {k : Capa}
   | derefShrBorrow hv hp hk hr h => cases hv
   | enterSharedLoan hv hk h => cases hv
   | cyclicMutLoan hv hr h => cases hv
+  | cyclicResBorrow hv hp hr h | enterReservedLoan hv hk h => cases hv
   | fieldTuple hv hg hp h => cases hp
   | fieldAdt hv hg hp h => cases hv
 

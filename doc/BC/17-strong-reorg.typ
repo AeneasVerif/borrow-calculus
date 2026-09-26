@@ -9,7 +9,7 @@ The type system we define is consistent with Rust - it should be trivially appli
 
 This section states the rules for literals, tuples, ADTs, constructor
 applications, mutable and shared borrows, mutable and shared loans, boxes, and
-bottom.
+bottom, as well as reserved loans and borrows.
 
 *Definition ($#box[#raw("polarity_ok")]$):*
 $#ppolarityok($#kw("variance")$, $p$, $q$)$ gives the polarities $q$ at which a
@@ -29,7 +29,8 @@ Unlike $#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$,
 $#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau$)$ tracks the polarity of the
 current position. The initial polarity is positive. Entering the promised
 type of a mutable borrow reverses the polarity; all other recursive positions
-preserve it.
+preserve it. Reserved loans reverse it in $tau_p$, while reserved borrows
+reverse it in $tau_f$.
 The polarity $p$ belongs to ${+, -}$, with
 $overline(+)= -$ and $overline(-)= +$.
 
@@ -42,6 +43,8 @@ $bot <= #tmutb($emptyset$, $tau'_p$, $tau'_c$)$, which
 #box[Subtype-MutableBorrow-Dead-Right] discharges without it, since $bot$ is
 forgettable, $emptyset$ is dead, and both compatibility premises follow from
 well-formedness.
+#[
+  #show math.equation: set block(breakable: true)
 $
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_"lit"$) &::= #kw("true") \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $a$) &::= #kw("true") \
@@ -74,8 +77,29 @@ $
   #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau$) \
 #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $#tshrl($alpha^?$, $tau$)$) &::=
   #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau$) \
-#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $#tbot($tau$)$) &::= #kw("true")
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $#tbot($tau$)$) &::= #kw("true") \
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
+  $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) &::= \
+  &quad #kw("if") thin (Gamma tack.r #ldead($alpha^?$)) thin #kw("then") \
+  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
+    $#tmutb($beta^?$, $tau_f$, $tau_p$)$) \
+  &quad #kw("else") \
+  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_p$) and \
+  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $overline(p)$, $tau_f$) \
+#pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
+  $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$) &::= \
+  &quad #kw("if") thin (Gamma tack.r #ldead($alpha^?$)) thin #kw("then") \
+  &quad (p = + arrow.r.double
+    #jforgetbc($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("false")$,
+      $#tmutb($alpha^?$, $tau_p$, $tau_c$)$)) and \
+  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$,
+    $#tmutl($beta^?$, $tau_f$)$) \
+  &quad #kw("else") \
+  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $overline(p)$, $tau_p$) and \
+  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_c$) and \
+  &quad #pstrongendable($cal(D)$, $Delta$, $Gamma$, $p$, $tau_f$)
 $
+]
 
 We lift positive strong endability pointwise to environments:
 $
@@ -143,6 +167,47 @@ are dead in $Gamma$.
       $#jstrongend($cal(D)$, $Gamma$, $tau$, $tau'$)$,
       $#jstrongend($cal(D)$, $Gamma$, $#tshrl($alpha^?$, $tau$)$, $tau'$)$,
     ) $,
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [StrongEnd-ReservedBorrow-Activate],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tmutb($beta^?$, $tau_f$, $tau_p$)$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Gamma$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$, $tau'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [StrongEnd-ReservedBorrow-Live],
+      $#jlftlive($Gamma$, $alpha^?$)$,
+      $beta'^? = #kw("if") thin (Gamma tack.r #ldead($beta^?$))
+        thin #kw("then") thin emptyset thin #kw("else") thin beta^?$,
+      $#jstrongend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
+        quad #jstrongend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)$,
+      $#jstrongend($cal(D)$, $Gamma$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$,
+        $#tresb($alpha^?$, $tau'_p$, $beta'^?$, $tau'_f$)$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [StrongEnd-ReservedLoan-Activate],
+      $Gamma tack.r #ldead($alpha^?$)$,
+      $#jstrongend($cal(D)$, $Gamma$, $#tmutl($beta^?$, $tau_f$)$, $tau'$)$,
+      $#jstrongend($cal(D)$, $Gamma$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$, $tau'$)$,
+    ) $),
+    grid.cell(colspan: 2,
+    $ #nrule(
+      name: [StrongEnd-ReservedLoan-Live],
+      $#jlftlive($Gamma$, $alpha^?$)$,
+      $beta'^? = #kw("if") thin (Gamma tack.r #ldead($beta^?$))
+        thin #kw("then") thin emptyset thin #kw("else") thin beta^?$,
+      $#jstrongend($cal(D)$, $Gamma$, $tau_p$, $tau'_p$)
+        quad #jstrongend($cal(D)$, $Gamma$, $tau_c$, $tau'_c$)
+        quad #jstrongend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)$,
+      $#jstrongend($cal(D)$, $Gamma$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$,
+        $#tresl($alpha^?$, $tau'_p$, $tau'_c$, $beta'^?$, $tau'_f$)$)$,
+    ) $),
     $ #nrule(
       name: [StrongEnd-SharedLoan-Live],
       $#jlftlive($Gamma$, $alpha^?$)$,

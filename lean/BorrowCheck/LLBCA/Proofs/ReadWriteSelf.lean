@@ -18,6 +18,10 @@ theorem Read.write_self {v old : Value} {P : PathElems} (h : Read v P old) :
   | cyclicMutBorrow hv hP hr ih => exact .cyclicMutBorrow hv hP hv ih
   | virtualMutLoan hv hP hr ih => exact .virtualMutLoan hv hP hv ih
   | fakeMutLoan hv hP hr ih => exact .fakeMutLoan hv hP hv ih
+  | resLoan hv hP hr ih => exact .resLoan hv hP hv ih
+  | activatedResLoan hv hP hr ih => exact .activatedResLoan hv hP hv ih
+  | activatedResBorrow hv hP hr ih => exact .activatedResBorrow hv hP hv ih
+  | cyclicResLoan hv hP hr ih => exact .cyclicResLoan hv hP hv ih
   | shrLoan hv hP hr ih => exact .shrLoan hv hP hv ih
   | bot hv hP hr ih => exact .bot hv hP hv ih
   | @fieldTuple v old vi vs i P Q hv hg hP hr ih =>

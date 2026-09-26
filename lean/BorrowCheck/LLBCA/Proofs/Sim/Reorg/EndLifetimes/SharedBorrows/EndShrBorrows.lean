@@ -12,6 +12,13 @@ mutual
 noncomputable def Value.endHardShrBorrows
     (Γ : BC.LftCtx) : Value → Value
   | .lit lv => .lit lv
+  | .resLoan vis ℓ α₀ α p v β₀ β f ts =>
+      .resLoan vis ℓ α₀ α p (v.endHardShrBorrows Γ) β₀ β f ts
+  | .resBorrow ℓ α₀ α p ts β₀ β f => .resBorrow ℓ α₀ α p ts β₀ β f
+  | .activatedResLoan α p c β f v => .activatedResLoan α p c β f (v.endHardShrBorrows Γ)
+  | .activatedResBorrow α p β f v => .activatedResBorrow α p β f (v.endHardShrBorrows Γ)
+  | .cyclicResLoan vis ℓ β₀ β f ts v => .cyclicResLoan vis ℓ β₀ β f ts (v.endHardShrBorrows Γ)
+  | .cyclicResBorrow ℓ β₀ β f p ts => .cyclicResBorrow ℓ β₀ β f p ts
   | .var name v => .var name (v.endHardShrBorrows Γ)
   | .tuple vs => .tuple (Values.endHardShrBorrows Γ vs)
   | .mutLoan vis ℓ α₀ α τ_f τs =>
@@ -113,6 +120,9 @@ mutual
 def Value.NoHardShrBorrow
     (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
+  | .resLoan _ _ _ _ _ v _ _ _ _ | .activatedResLoan _ _ _ _ _ v
+  | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ v => v.NoHardShrBorrow Γ
+  | .resBorrow .. | .cyclicResBorrow .. => True
   | .var _ v => v.NoHardShrBorrow Γ
   | .tuple vs => Values.NoHardShrBorrow Γ vs
   | .mutLoan .. => True
@@ -167,6 +177,10 @@ private theorem Values.NoHardShrBorrow.get {Γ : BC.LftCtx}
       generalizing v with
   | h n ih =>
     cases v with
+    | resLoan vis ℓ α₀ α p v β₀ β f ts | activatedResLoan α p c β f v
+    | activatedResBorrow α p β f v | cyclicResLoan vis ℓ β₀ β f ts v =>
+        exact ih (v := v) (sizeOf v) (by simp at hsize ⊢; omega) rfl
+    | resBorrow | cyclicResBorrow => trivial
     | lit | mutLoan | cyclicMutLoan =>
         trivial
     | var name v =>
@@ -257,6 +271,10 @@ private theorem Value.NoHardShrBorrow.read
     (hread : Read v Q r) :
     r.NoHardShrBorrow Γ := by
   induction hread with
+  | resLoan hs hp hr ih | activatedResLoan hs hp hr ih
+  | activatedResBorrow hs hp hr ih | cyclicResLoan hs hp hr ih =>
+      subst hs
+      exact ih h
   | base hQ hr =>
       subst hr
       exact h

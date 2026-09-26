@@ -15,12 +15,14 @@ produces *hidden* shared loans at `∅` whose only enclosing justifier is itself
 dead — a shape the strict mode rejects, and one that no further retargeting can
 repair (`report-proof-z20` §3.2–§3.5).
 
-This module supplies the missing last step of `Reorg-EndLifetimes`: one further
-`Reorg-Subtype` that **drops every hidden shared loan whose lifetime is `∅`**.
+This module computes the closing drop of hidden shared loans at `∅`.
+Its legacy single-`Reorg-Subtype` certificate is conditional at CRL: the
+frozen local subtype fixes its retained current, while strict WF requires
+cleanup there. The precise failed obligation is documented below.
 
-* It is derivable: `Subtype-SharedLoan-Dead-Left` drops a shared loan of a dead
-  lifetime irrespective of its visibility, and `Lft-Empty-Dead` gives
-  `Γ ⊢ dead(∅)`.
+* Outside a fixed CRL current, `Subtype-SharedLoan-Dead-Left` drops a shared loan
+  of a dead lifetime irrespective of its visibility, and `Lft-Empty-Dead`
+  gives `Γ ⊢ dead(∅)`.
 * It leaves `Ω.toBC` **unchanged**: `toBC`'s hidden-SL case erases a hidden
   shared loan outright, so the dropped node had no BC image at all
   (`Value.toBC_dropDeadHidden`).
@@ -36,7 +38,9 @@ erases them and `Subtype` carries them *invariantly*
 (`Subtype-DeadMutableBorrow`, `-DeadSharedBorrow`, `-CyclicMutableBorrow`), so
 no `Reorg` step could reach them. They are exactly the payloads
 `Value.WellFormed` checks at the permissive mode in either mode, so leaving them
-alone is not merely allowed but required. -/
+alone is not merely allowed but required. CRL current is also BC-invisible,
+but unlike these four payloads it is checked in the surrounding strictness
+mode, so the structural drop must recurse there. -/
 
 mutual
 /-- Erase every hidden shared loan of the empty lifetime, structurally.
@@ -44,6 +48,12 @@ mutual
     The recursion deliberately stops at the four BC-invisible payloads. -/
 noncomputable def Value.dropDeadHidden : Value → Value
   | .lit lv => .lit lv
+  | .resLoan vis ℓ a₀ α p c b₀ β f ts => .resLoan vis ℓ a₀ α p c.dropDeadHidden b₀ β f ts
+  | .resBorrow ℓ a₀ α p ts b₀ β f => .resBorrow ℓ a₀ α p ts b₀ β f
+  | .activatedResLoan α p c β f v => .activatedResLoan α p c β f v.dropDeadHidden
+  | .activatedResBorrow α p β f v => .activatedResBorrow α p β f v.dropDeadHidden
+  | .cyclicResLoan vis ℓ b₀ β f ts c => .cyclicResLoan vis ℓ b₀ β f ts c.dropDeadHidden
+  | .cyclicResBorrow ℓ b₀ β f p ts => .cyclicResBorrow ℓ b₀ β f p ts
   | .var name v => .var name v
   | .tuple vs => .tuple (Values.dropDeadHidden vs)
   | .mutLoan vis ℓ α₀ α τ_f τs => .mutLoan vis ℓ α₀ α τ_f τs
@@ -169,6 +179,16 @@ mutual
 theorem Value.toBC_dropDeadHidden :
     ∀ v : Value, v.dropDeadHidden.toBC = v.toBC
   | .lit _ => rfl
+  | .resLoan vis _ _ _ _ c _ _ _ _ => by
+      cases vis with
+      | false => simp only [Value.dropDeadHidden, Value.toBC]
+      | true => simp only [Value.dropDeadHidden, Value.toBC, Value.toBC_dropDeadHidden c]
+  | .resBorrow .. => rfl
+  | .activatedResLoan .. | .activatedResBorrow .. => by simp only [Value.dropDeadHidden, Value.toBC]
+  | .cyclicResLoan vis .. => by
+      cases vis with
+      | false | true => simp only [Value.dropDeadHidden, Value.toBC]
+  | .cyclicResBorrow .. => rfl
   | .var _ _ => rfl
   | .tuple vs => by
       simp only [Value.dropDeadHidden, Value.toBC,
@@ -259,6 +279,13 @@ theorem Value.AllValidLifetimes.dropDeadHidden {Γ : BC.LftCtx} :
     ∀ {v : Value}, v.AllValidLifetimes Γ →
       v.dropDeadHidden.AllValidLifetimes Γ
   | .lit _, h => h
+  | .resLoan _ _ _ _ _ c _ _ _ _, h =>
+      ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
+        Value.AllValidLifetimes.dropDeadHidden (v := c) h.2.2.2.2.1, h.2.2.2.2.2⟩
+  | .resBorrow .., h | .cyclicResBorrow .., h => h
+  | .activatedResLoan _ _ _ _ _ c, h | .activatedResBorrow _ _ _ _ c, h
+  | .cyclicResLoan _ _ _ _ _ _ c, h =>
+      ⟨h.1, h.2.1, Value.AllValidLifetimes.dropDeadHidden (v := c) h.2.2.1, h.2.2.2⟩
   | .var _ _, h => h
   | .tuple vs, h =>
       Values.AllValidLifetimes.dropDeadHidden (Γ := Γ) (vs := vs) h
@@ -327,6 +354,30 @@ theorem Forgettable.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       Forgettable D Δ Γ Α inside v →
       Forgettable D Δ Γ Α inside v.dropDeadHidden
   | .lit _, _, _, h => h
+  | .resBorrow .., _, _, h | .cyclicResBorrow .., _, _, h => h
+  | .resLoan _ _ _ _ _ c _ _ _ _, Α, inside, h => by
+      cases h with
+      | resLoan hv ht hc hf =>
+          cases hv
+          exact .resLoan rfl (by simpa only [Value.toBC_dropDeadHidden] using ht)
+            (Forgettable.dropDeadHidden c hc) hf
+      | _ => simp only [reduceCtorEq] at *
+  | .activatedResLoan _ _ _ _ _ c, Α, inside, h => by
+      cases h with
+      | activatedResLoan hv hf hc =>
+          cases hv
+          exact .activatedResLoan rfl hf (Forgettable.dropDeadHidden c hc)
+      | _ => simp only [reduceCtorEq] at *
+  | .activatedResBorrow _ _ _ _ c, Α, inside, h => by
+      cases h with
+      | activatedResBorrow hv hf hc =>
+          cases hv
+          exact .activatedResBorrow rfl hf (Forgettable.dropDeadHidden c hc)
+      | _ => simp only [reduceCtorEq] at *
+  | .cyclicResLoan .., Α, inside, h => by
+      cases h with
+      | cyclicResLoan hv hf => cases hv; exact .cyclicResLoan rfl hf
+      | _ => simp only [reduceCtorEq] at *
   | .var _ _, _, _, h => h
   | .mutLoan _ _ _ _ _ _, _, _, h => h
   | .deadMutBorrow _ _ _ _, _, _, h => h
@@ -434,6 +485,22 @@ theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
       v.WellFormed D Δ Γ Α true →
       v.dropDeadHidden.WellFormed D Δ Γ Α false
   | .lit _, _, _, h => h
+  | .resBorrow .., _, _, h | .cyclicResBorrow .., _, _, h => h
+  | .resLoan _ _ _ _ _ c _ _ _ _, Α, hall, h => by
+      refine ⟨h.1, h.2.1, h.2.2.1,
+        Value.WellFormed.dropDeadHidden c hall.2.2.2.2.1 h.2.2.2.1,
+        CompatType.dropDeadHidden h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1,
+        ?_, h.2.2.2.2.2.2.2.2⟩
+      intro hv
+      obtain ⟨hd, ht, hf⟩ := h.2.2.2.2.2.2.2.1 hv
+      exact ⟨hd, HasType.dropDeadHidden ht, Forgettable.dropDeadHidden c hf⟩
+  | .activatedResLoan _ _ _ _ _ c, Α, hall, h =>
+      ⟨h.1, h.2.1, Value.WellFormed.dropDeadHidden c hall.2.2.1 h.2.2.1,
+        HasType.dropDeadHidden h.2.2.2⟩
+  | .activatedResBorrow _ _ _ _ c, Α, hall, h =>
+      ⟨h.1, Value.WellFormed.dropDeadHidden c hall.2.2.1 h.2.1, HasType.dropDeadHidden h.2.2⟩
+  | .cyclicResLoan _ _ _ _ _ _ c, Α, hall, h =>
+      ⟨h.1, h.2.1, h.2.2.1, Value.WellFormed.dropDeadHidden c hall.2.2.1 h.2.2.2.1, h.2.2.2.2⟩
   | .var _ _, _, _, h => h
   | .mutLoan _ _ _ _ _ _, _, _, h => h
   | .deadMutBorrow _ _ _ none, _, _, h => h
@@ -506,7 +573,7 @@ end
 /-! ### The subtyping derivation -/
 
 mutual
-/-- **The drop is one `Reorg-Subtype` step.** Each erased node is discharged by
+/-- The legacy one-step subtype certificate, conditional at CRL. Each other erased node is discharged by
     `Subtype-SharedLoan-Dead-Left` at `Lft-Empty-Dead`; every other node is the
     congruence rule for its own shape, and the four BC-invisible payloads are
     reached by `Subtype-Refl`.
@@ -519,6 +586,28 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       v.WellFormed D Δ Γ Α true →
       Subtype D Δ Γ Α Λ v v.dropDeadHidden
   | .lit _, _, _, _ => .refl rfl
+  | .resBorrow .., _, _, _ | .cyclicResBorrow .., _, _, _ => .refl rfl
+  | .resLoan _ _ _ _ _ c _ _ _ _, Α, Λ, h =>
+      .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+        (Subtype.dropDeadHidden c h.2.2.2.1) ⟨[], by simp⟩ h.2.2.2.2.2.2.1
+        (fun hv => (h.2.2.2.2.2.2.2.1 hv).1)
+        (fun hv => Forgettable.dropDeadHidden c (h.2.2.2.2.2.2.2.1 hv).2.2)
+        (fun hv => HasType.dropDeadHidden (h.2.2.2.2.2.2.2.1 hv).2.1)
+  | .activatedResLoan _ _ _ _ _ c, Α, Λ, h =>
+      .activatedResLoan rfl rfl (.refl rfl) h.1
+        (Subtype.dropDeadHidden c h.2.2.1) (HasType.dropDeadHidden h.2.2.2)
+  | .activatedResBorrow _ _ _ _ c, Α, Λ, h =>
+      .activatedResBorrow rfl rfl (.refl rfl)
+        (Subtype.dropDeadHidden c h.2.1) (HasType.dropDeadHidden h.2.2)
+  | .cyclicResLoan vis ℓ b₀ β f ts c, Α, Λ, h => by
+      /- TODO(reserved-fixed-current-cleanup): ordinary annotated subtype fixes
+         every CRL retained current. The isolated
+         cyclic_current_cleanup_not_local_subtype regression has live a,
+         source CRL true 0 a a unit [] (SL false 1 none unit), permissive WF
+         and valid lifetimes, and a same-BC-image strict target with current unit,
+         but no Subtype between them. A different operational reorganization
+         is required for this cleanup; no CRL-current congruence is authorized. -/
+      sorry
   | .var _ _, _, _, _ => .refl rfl
   | .mutLoan _ _ _ _ _ _, _, _, _ => .refl rfl
   | .deadMutBorrow _ _ _ _, _, _, _ => .refl rfl
@@ -624,6 +713,43 @@ theorem Read.dropDeadHidden_reflect :
       ∃ (Q' : PathElems) (u' : Value),
         Read v Q' u' ∧ (u = u'.dropDeadHidden ∨ u = u')
   | .lit _, Q, u, h => ⟨Q, u, h, Or.inr rfl⟩
+  | .resBorrow .., Q, u, h | .cyclicResBorrow .., Q, u, h => ⟨Q, u, h, Or.inr rfl⟩
+  | .resLoan _ _ _ _ _ c _ _ _ _, Q, u, h => by
+      simp only [Value.dropDeadHidden] at h
+      cases h with
+      | base hp hu => exact ⟨[], _, .base rfl rfl, Or.inl hu⟩
+      | resLoan hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hd⟩ := Read.dropDeadHidden_reflect c hi
+          exact ⟨.loan :: Q', u', .resLoan rfl rfl hr, hd⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .activatedResLoan _ _ _ _ _ c, Q, u, h => by
+      simp only [Value.dropDeadHidden] at h
+      cases h with
+      | base hp hu => exact ⟨[], _, .base rfl rfl, Or.inl hu⟩
+      | activatedResLoan hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hd⟩ := Read.dropDeadHidden_reflect c hi
+          exact ⟨.loan :: Q', u', .activatedResLoan rfl rfl hr, hd⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .activatedResBorrow _ _ _ _ c, Q, u, h => by
+      simp only [Value.dropDeadHidden] at h
+      cases h with
+      | base hp hu => exact ⟨[], _, .base rfl rfl, Or.inl hu⟩
+      | activatedResBorrow hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hd⟩ := Read.dropDeadHidden_reflect c hi
+          exact ⟨.loan :: Q', u', .activatedResBorrow rfl rfl hr, hd⟩
+      | _ => simp only [reduceCtorEq] at *
+  | .cyclicResLoan _ _ _ _ _ _ c, Q, u, h => by
+      simp only [Value.dropDeadHidden] at h
+      cases h with
+      | base hp hu => exact ⟨[], _, .base rfl rfl, Or.inl hu⟩
+      | cyclicResLoan hv hp hi =>
+          cases hv
+          obtain ⟨Q', u', hr, hd⟩ := Read.dropDeadHidden_reflect c hi
+          exact ⟨.loan :: Q', u', .cyclicResLoan rfl rfl hr, hd⟩
+      | _ => simp only [reduceCtorEq] at *
   | .var _ _, Q, u, h => ⟨Q, u, h, Or.inr rfl⟩
   | .mutLoan _ _ _ _ _ _, Q, u, h => ⟨Q, u, h, Or.inr rfl⟩
   | .deadMutBorrow _ _ _ _, Q, u, h => ⟨Q, u, h, Or.inr rfl⟩
@@ -750,6 +876,10 @@ theorem Value.dropDeadHidden_eq_mutBorrow :
       v.dropDeadHidden = .mutBorrow ℓ α₀ α τ_p c →
       ∃ (Q : PathElems) (c' : Value),
         Read v Q (.mutBorrow ℓ α₀ α τ_p c')
+  | .resLoan .., _, _, _, _, _, h | .resBorrow .., _, _, _, _, _, h
+  | .activatedResLoan .., _, _, _, _, _, h | .activatedResBorrow .., _, _, _, _, _, h
+  | .cyclicResLoan .., _, _, _, _, _, h | .cyclicResBorrow .., _, _, _, _, _, h => by
+      simp [Value.dropDeadHidden] at h
   | .mutBorrow _ _ _ _ c', _, _, _, _, _, h => by
       cases h
       exact ⟨[], c', .base rfl rfl⟩
@@ -785,6 +915,10 @@ theorem Value.dropDeadHidden_eq_shrBorrow :
       {τ₀ : BC.Value} {α : Option Lifetime} {τ : BC.Value},
       v.dropDeadHidden = .shrBorrow ℓ P α₀ τ₀ α τ →
       ∃ Q : PathElems, Read v Q (.shrBorrow ℓ P α₀ τ₀ α τ)
+  | .resLoan .., _, _, _, _, _, _, h | .resBorrow .., _, _, _, _, _, _, h
+  | .activatedResLoan .., _, _, _, _, _, _, h | .activatedResBorrow .., _, _, _, _, _, _, h
+  | .cyclicResLoan .., _, _, _, _, _, _, h | .cyclicResBorrow .., _, _, _, _, _, _, h => by
+      simp [Value.dropDeadHidden] at h
   | .shrBorrow _ _ _ _ _ _, _, _, _, _, _, _, h => by
       cases h
       exact ⟨[], .base rfl rfl⟩

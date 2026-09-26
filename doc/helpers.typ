@@ -97,34 +97,17 @@
 /// Shared borrow
 #let tshrb(l, t) = $\&#l thin #t$
 
-/// Reserved loan: RL l tau
-#let tresl(l, t) = $#kw("RL") thin #l thin #t$
+/// Reserved loan: activation lifetime, promised/current types, future lifetime/type.
+#let tresl(a, promise, current, b, future) = $floor.l #a thin #kw("res") (#promise | #current) thin #b thin #future floor.r$
 
-/// Reserved borrow.
-///
-/// With one argument — `tresb(ℓ)` — this is the LLBCα *value* form `RB ℓ`, which
-/// carries no payload: the borrowed value lives in the matching reserved loan.
-/// With two arguments — `tresb(ℓ, τ)` — this is the BC *type* form `RB ℓ τ`,
-/// which carries the borrowed type.
-#let tresb(l, ..rest) = {
-  if rest.pos().len() == 0 {
-    $#kw("RB") thin #l$
-  } else {
-    $#kw("RB") thin #l thin #(rest.pos().at(0))$
-  }
-}
+/// Reserved borrow: activation lifetime/type and future lifetime/type.
+#let tresb(a, promise, b, future) = $\&#a thin #kw("res") thin #promise thin #b thin #future$
 
 /// Mutable loan: ⌊α mut τ⌋
 #let tmutl(l, t) = $floor.l #l #kmut #t floor.r$
 
 /// Shared loan: ⌊α τ⌋
 #let tshrl(l, t) = $floor.l #l thin #t floor.r$
-
-/// Shared loan with a unique identifier (for reserved borrows): ⌊α τ⌋_l
-#let tshrresl(l, t) = $floor.l #l thin #t floor.r_ell$
-
-/// Guarded reserved loan: ⌊α τ⌋ᵣ
-#let tresl_guarded(l, t) = $floor.l #l thin #t floor.r_r$
 
 /// ADT type: T⟨α⃗, τ⃗⟩
 #let tadt(adt, l, t) = $#adt chevron.l #l, #t chevron.r$
@@ -494,9 +477,6 @@
 /// no_constraint_for(α, Γ): no constraint about α in Γ
 #let pno_constraint(l, gamma) = $#box[#raw("no_constraint")$(#l, #gamma)$]$
 
-/// is_borrow_for(Γ, τ): τ is a borrow whose lifetime is dead in Γ
-#let pisborrowfor(gamma, t) = $#box[#raw("is_borrow_for")$(#gamma, #t)$]$
-
 /// adt_lft_pending(Γ, α⃗?): at least one of the lifetime arguments an ADT is applied
 /// to is dead. Selects whole-ADT forgettability versus recursive type-argument
 /// endability; also guards adt_lft_ok for strong endability.
@@ -638,9 +618,17 @@
 
 #let avcmb(l, a, tp, tc, vc) = $#kw("CMB") thin #l thin #a thin \(#tp | #tc\) thin #vc$
 
-#let avrl(l, v) = $#kw("RL") #l thin #v$
+#let avrl(vis, l, a0, a, tp, vc, b0, b, tf, ts) = $#kw("RL") thin #vis thin #l thin (#a0, #a) thin (#tp | #vc) thin (#b0, #b) thin #tf thin #ts$
 
-#let avrb(l) = $#kw("RB") #l$
+#let avrb(l, a0, a, tp, ts, b0, b, tf) = $#kw("RB") thin #l thin (#a0, #a) thin #tp thin #ts thin (#b0, #b) thin #tf$
+
+#let avarl(a, tp, tc, b, tf, v) = $#kw("ARL") thin #a thin (#tp | #tc) thin #b thin #tf thin #v$
+
+#let avarb(a, tp, b, tf, v) = $#kw("ARB") thin #a thin #tp thin #b thin #tf thin #v$
+
+#let avcrl(vis, l, b0, b, tf, ts, vc) = $#kw("CRL") thin #vis thin #l thin (#b0, #b) thin #tf thin #ts thin #vc$
+
+#let avcrb(l, b0, b, tf, tp, ts) = $#kw("CRB") thin #l thin (#b0, #b) thin #tf thin #tp thin #ts$
 
 #let avsl(vis, l, a, v) = $#kw("SL") thin #vis thin #l thin #a thin #v$
 
@@ -963,6 +951,10 @@
 #let vmb(l, v) = $#kw("MB") thin #l thin #v$
 #let vcml(l, t) = $#kw("CML") thin #l thin (#t)$
 #let vcmb(l, t, v) = $#kw("CMB") thin #l thin (#t) thin #v$
+#let vrl(l, v, t) = $#kw("RL") thin #l thin #v thin (#t)$
+#let vrb(l, t) = $#kw("RB") thin #l thin (#t)$
+#let vcrl(l, t, v) = $#kw("CRL") thin #l thin (#t) thin #v$
+#let vcrb(l, t) = $#kw("CRB") thin #l thin (#t)$
 #let vsl(l, v) = $#kw("SL") thin #l thin #v$
 #let vsb(l, p, t) = $#kw("SB") thin #l thin #p thin (#t)$
 #let vbox(v) = $#kw("Box") thin #v$

@@ -34,6 +34,15 @@ private theorem Value.NoHardPendingIn.read
     (h : v.NoHardPendingIn Γ) (hread : Read v P r) :
     r.NoHardPendingIn Γ := by
   induction hread with
+  | resLoan hv hp hi ih =>
+      subst hv
+      exact ih h.2.2.2
+  | cyclicResLoan hv hp hi ih =>
+      subst hv
+      exact ih h.2.2
+  | activatedResLoan hv hp hi ih | activatedResBorrow hv hp hi ih =>
+      subst hv
+      exact ih h
   | base hP hv =>
       subst hP
       subst hv
@@ -103,6 +112,15 @@ private theorem Value.NoHardPendingIn.write
     (hwrite : Write v P new out) :
     out.NoHardPendingIn Γ := by
   induction hwrite with
+  | resLoan hv hp ho hi ih =>
+      subst hv; subst ho
+      exact ⟨h.1, h.2.1, h.2.2.1, ih h.2.2.2 hnew⟩
+  | cyclicResLoan hv hp ho hi ih =>
+      subst hv; subst ho
+      exact ⟨h.1, h.2.1, ih h.2.2 hnew⟩
+  | activatedResLoan hv hp ho hi ih | activatedResBorrow hv hp ho hi ih =>
+      subst hv; subst ho
+      exact ih h hnew
   | base hP hout =>
       subst hout
       exact hnew
@@ -222,8 +240,61 @@ private theorem BC.LftDead.of_not_valid
   | none => exact (hα trivial).elim
   | some α => exact .mem hα
 
+private theorem endLifetime_valid {Γ Γ' : BC.LftCtx} {α : Option Lifetime}
+    (h : BC.LftLiveOpt Γ' α) : BC.LftLiveOpt Γ' (BC.endLifetime Γ α) := by
+  unfold BC.endLifetime
+  split
+  · trivial
+  · exact h
+
+private theorem endLifetime_pending_zero (Γ : BC.LftCtx) (α : Option Lifetime) :
+    (if ¬ BC.LftLiveOpt Γ (BC.endLifetime Γ α) then 1 else 0) = 0 := by
+  cases α with
+  | none => simp [BC.endLifetime, BC.LftLiveOpt]
+  | some α =>
+      by_cases hl : BC.LftLive Γ α
+      · have hd : ¬ BC.LftDead Γ (some α) := fun hd => hd.not_live hl
+        simp [BC.endLifetime, hd, BC.LftLiveOpt, hl]
+      · have hd := BC.LftDead.of_not_valid (α := some α) hl
+        simp [BC.endLifetime, hd, BC.LftLiveOpt]
+
+private theorem observer_pair_pending_pos {Γ : BC.LftCtx} {α β : Option Lifetime}
+    (h : ¬ (BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β)) :
+    0 < (if ¬ BC.LftLiveOpt Γ α then 1 else 0) +
+      (if ¬ BC.LftLiveOpt Γ β then 1 else 0) := by
+  by_cases ha : BC.LftLiveOpt Γ α
+  · have hb : ¬ BC.LftLiveOpt Γ β := fun hb => h ⟨ha, hb⟩
+    simp [ha, hb]
+  · simp only [if_pos ha]
+    omega
+
 inductive DirectSimpleEnd (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop where
+  | resLoanKeep : ∀ {π vis ℓ α₀ α p c β₀ β f ts},
+      EnvRead Ω π (.resLoan vis ℓ α₀ α p c β₀ β f ts) →
+      (¬ BC.LftLiveOpt Γ α) → BC.LftLive Γ α₀ →
+      EnvWrite Ω π (.resLoan vis ℓ α₀ none p c β₀ β f ts) Ω' →
+      DirectSimpleEnd Γ Ω Ω'
+  | resBorrowKeep : ∀ {π ℓ α₀ α p ts β₀ β f},
+      EnvRead Ω π (.resBorrow ℓ α₀ α p ts β₀ β f) →
+      (¬ BC.LftLiveOpt Γ β) → BC.LftLive Γ β₀ →
+      EnvWrite Ω π (.resBorrow ℓ α₀ α p ts β₀ none f) Ω' →
+      DirectSimpleEnd Γ Ω Ω'
+  | cyclicResBorrowKeep : ∀ {π ℓ β₀ β f p ts},
+      EnvRead Ω π (.cyclicResBorrow ℓ β₀ β f p ts) →
+      (¬ BC.LftLiveOpt Γ β) → BC.LftLive Γ β₀ →
+      EnvWrite Ω π (.cyclicResBorrow ℓ β₀ none f p ts) Ω' →
+      DirectSimpleEnd Γ Ω Ω'
+  | activatedResLoan : ∀ {π α p c β f v},
+      EnvRead Ω π (.activatedResLoan α p c β f v) →
+      (¬ (BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β)) →
+      EnvWrite Ω π (.activatedResLoan (BC.endLifetime Γ α) p c
+        (BC.endLifetime Γ β) f v) Ω' → DirectSimpleEnd Γ Ω Ω'
+  | activatedResBorrow : ∀ {π α p β f v},
+      EnvRead Ω π (.activatedResBorrow α p β f v) →
+      (¬ (BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β)) →
+      EnvWrite Ω π (.activatedResBorrow (BC.endLifetime Γ α) p
+        (BC.endLifetime Γ β) f v) Ω' → DirectSimpleEnd Γ Ω Ω'
   | deadMutBorrow : ∀ {π : Path} {α : Option Lifetime}
       {τ_p τ_c : BC.Value} {inner : Option Value},
       EnvRead Ω π (.deadMutBorrow α τ_p τ_c inner) →
@@ -296,6 +367,11 @@ theorem DirectSimpleEnd.toDirect {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω Ω' : Env} (h : DirectSimpleEnd Γ Ω Ω') :
     DirectReorgEnd D Δ Γ Ω Ω' := by
   cases h with
+  | resLoanKeep hr hd hl hw => exact .resLoanKeep hr (BC.LftDead.of_not_valid hd) hl hw
+  | resBorrowKeep hr hd hl hw => exact .resBorrowKeep hr (BC.LftDead.of_not_valid hd) hl hw
+  | cyclicResBorrowKeep hr hd hl hw => exact .cyclicResBorrowKeep hr (BC.LftDead.of_not_valid hd) hl hw
+  | activatedResLoan hr hd hw => exact .activatedResLoan hr rfl rfl hw
+  | activatedResBorrow hr hd hw => exact .activatedResBorrow hr rfl rfl hw
   | deadMutBorrow hread hmem hwrite =>
       exact .deadMutBorrow hread hwrite
   | deadShrBorrow hread hmem hwrite =>
@@ -320,6 +396,18 @@ theorem DirectSimpleEnd.allValid
     (hall : Env.AllValidLifetimes Γ' Ω) :
     Env.AllValidLifetimes Γ' Ω' := by
   cases h with
+  | resLoanKeep hr hd hl hw | cyclicResBorrowKeep hr hd hl hw =>
+      have hs := hall.read hr
+      apply hw.allValid hall hr
+      exact ⟨hs.1, trivial, hs.2.2⟩
+  | resBorrowKeep hr hd hl hw =>
+      have hs := hall.read hr
+      apply hw.allValid hall hr
+      exact ⟨hs.1, hs.2.1, hs.2.2.1, trivial, hs.2.2.2.2⟩
+  | activatedResLoan hr hd hw | activatedResBorrow hr hd hw =>
+      have hs := hall.read hr
+      apply hw.allValid hall hr
+      exact ⟨endLifetime_valid hs.1, endLifetime_valid hs.2.1, hs.2.2⟩
   | deadMutBorrow hread hmem hwrite =>
       rename_i π α τ_p τ_c inner
       have hold := hall.read hread
@@ -383,7 +471,7 @@ theorem DirectSimpleEnd.allValid
       exact hwrite.allValid hall hread hnew
 /-- **The *outer frames are frozen* invariant survives a simple end step.**
 
-    Every `DirectSimpleEnd` rule replaces one optional lifetime by `∅` and
+    Every `DirectSimpleEnd` rule replaces one or two dead optional lifetimes by `∅` and
     rebuilds the value out of its own components, so — exactly as for
     `DirectSimpleEnd.allValid` — it preserves `all_valid_lifetimes` at *any*
     context, in particular at the frozen one
@@ -395,6 +483,12 @@ theorem DirectSimpleEnd.outerFramesFrozen
     (hfrozen : Env.OuterFramesFrozen Γ' Ω) :
     Env.OuterFramesFrozen Γ' Ω' := by
   cases h with
+  | resLoanKeep hr hd hl hw | cyclicResBorrowKeep hr hd hl hw =>
+      exact hfrozen.envWrite hr hw (fun hs => ⟨hs.1, trivial, hs.2.2⟩)
+  | resBorrowKeep hr hd hl hw =>
+      exact hfrozen.envWrite hr hw (fun hs => ⟨hs.1, hs.2.1, hs.2.2.1, trivial, hs.2.2.2.2⟩)
+  | activatedResLoan hr hd hw | activatedResBorrow hr hd hw =>
+      exact hfrozen.envWrite hr hw (fun hs => ⟨endLifetime_valid hs.1, endLifetime_valid hs.2.1, hs.2.2⟩)
   | deadMutBorrow hread hmem hwrite =>
       rename_i π α τ_p τ_c inner
       refine hfrozen.envWrite hread hwrite (fun hold => ?_)
@@ -442,6 +536,14 @@ private theorem DirectSimpleEnd.hardCount_le
     (h : DirectSimpleEnd Γ Ω Ω') :
     Ω'.hardCountIn Γ' ≤ Ω.hardCountIn Γ' := by
   cases h with
+  | resLoanKeep hr hd hl hw | resBorrowKeep hr hd hl hw | cyclicResBorrowKeep hr hd hl hw =>
+      have hb := Env.hardCount_write_balance (Γ := Γ') hr hw
+      simp [Value.hardCountIn, Value.endingLifetimes] at hb
+      omega
+  | activatedResLoan hr hd hw | activatedResBorrow hr hd hw =>
+      have hb := Env.hardCount_write_balance (Γ := Γ') hr hw
+      simp [Value.hardCountIn, Value.endingLifetimes] at hb
+      omega
   | deadMutBorrow hread hmem hwrite =>
       rename_i π α τ_p τ_c inner
       have hbalance :=
@@ -532,6 +634,83 @@ private theorem Env.simpleEndStep
   have hvalid := hall.read hread
   have hnoHard := hhard.read hread
   cases hpending with
+  | resLoan hr hd =>
+      rename_i vis ℓ α₀ α p c β₀ β f ts
+      subst hr
+      have hobs : ¬ BC.LftLiveOpt (Γ.killSet Alpha) α :=
+        fun ha => hd ⟨hnoHard.1, ha, hnoHard.2.1, hnoHard.2.2.1⟩
+      obtain ⟨Ω', hw⟩ := hread.write_exists
+        (new := .resLoan vis ℓ α₀ none p c β₀ β f ts)
+      refine ⟨Ω', .resLoanKeep hread hobs hnoHard.1 hw,
+        hw.allValid hall hread ?_, hw.allNoHard hhard hread ?_, ?_⟩
+      · exact ⟨hvalid.1, trivial, hvalid.2.2⟩
+      · simpa only [Value.NoHardPendingIn] using hnoHard
+      · apply Env.pendingCount_write_lt hread hw
+        simp only [Value.pendingCount]
+        rw [if_pos hobs]
+        simp only [BC.LftLiveOpt, not_true_eq_false, if_false]
+        omega
+  | resBorrow hr hd =>
+      rename_i ℓ α₀ α p ts β₀ β f
+      subst hr
+      have hobs : ¬ BC.LftLiveOpt (Γ.killSet Alpha) β :=
+        fun hb => hd ⟨hnoHard.1, hnoHard.2.1, hnoHard.2.2, hb⟩
+      obtain ⟨Ω', hw⟩ := hread.write_exists
+        (new := .resBorrow ℓ α₀ α p ts β₀ none f)
+      refine ⟨Ω', .resBorrowKeep hread hobs hnoHard.2.2 hw,
+        hw.allValid hall hread ?_, hw.allNoHard hhard hread ?_, ?_⟩
+      · exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, trivial, hvalid.2.2.2.2⟩
+      · simpa only [Value.NoHardPendingIn] using hnoHard
+      · apply Env.pendingCount_write_lt hread hw
+        simp only [Value.pendingCount]
+        rw [if_pos hobs]
+        simp only [BC.LftLiveOpt, not_true_eq_false, if_false]
+        omega
+  | cyclicResLoan hr hd =>
+      subst hr
+      exact (hd ⟨hnoHard.1, hnoHard.2.1⟩).elim
+  | cyclicResBorrow hr hd =>
+      rename_i ℓ β₀ β f p ts
+      subst hr
+      have hobs : ¬ BC.LftLiveOpt (Γ.killSet Alpha) β := fun hb => hd ⟨hnoHard, hb⟩
+      obtain ⟨Ω', hw⟩ := hread.write_exists (new := .cyclicResBorrow ℓ β₀ none f p ts)
+      refine ⟨Ω', .cyclicResBorrowKeep hread hobs hnoHard hw,
+        hw.allValid hall hread ?_, hw.allNoHard hhard hread ?_, ?_⟩
+      · exact ⟨hvalid.1, trivial, hvalid.2.2⟩
+      · simpa only [Value.NoHardPendingIn] using hnoHard
+      · apply Env.pendingCount_write_lt hread hw
+        simp only [Value.pendingCount]
+        rw [if_pos hobs]
+        simp only [BC.LftLiveOpt, not_true_eq_false, if_false]
+        omega
+  | activatedResLoan hr hd =>
+      rename_i α p c β f v
+      subst hr
+      obtain ⟨Ω', hw⟩ := hread.write_exists
+        (new := .activatedResLoan (BC.endLifetime (Γ.killSet Alpha) α) p c
+          (BC.endLifetime (Γ.killSet Alpha) β) f v)
+      refine ⟨Ω', .activatedResLoan hread hd hw,
+        hw.allValid hall hread ?_, hw.allNoHard hhard hread ?_, ?_⟩
+      · exact ⟨endLifetime_valid hvalid.1, endLifetime_valid hvalid.2.1, hvalid.2.2⟩
+      · simpa only [Value.NoHardPendingIn] using hnoHard
+      · apply Env.pendingCount_write_lt hread hw
+        have hp := observer_pair_pending_pos hd
+        simp only [Value.pendingCount, endLifetime_pending_zero]
+        omega
+  | activatedResBorrow hr hd =>
+      rename_i α p β f v
+      subst hr
+      obtain ⟨Ω', hw⟩ := hread.write_exists
+        (new := .activatedResBorrow (BC.endLifetime (Γ.killSet Alpha) α) p
+          (BC.endLifetime (Γ.killSet Alpha) β) f v)
+      refine ⟨Ω', .activatedResBorrow hread hd hw,
+        hw.allValid hall hread ?_, hw.allNoHard hhard hread ?_, ?_⟩
+      · exact ⟨endLifetime_valid hvalid.1, endLifetime_valid hvalid.2.1, hvalid.2.2⟩
+      · simpa only [Value.NoHardPendingIn] using hnoHard
+      · apply Env.pendingCount_write_lt hread hw
+        have hp := observer_pair_pending_pos hd
+        simp only [Value.pendingCount, endLifetime_pending_zero]
+        omega
   | mutLoanFixed hr hα =>
       subst hr
       exact (hα hnoHard.1).elim

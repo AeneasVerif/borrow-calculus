@@ -93,6 +93,12 @@ theorem Value.WeakWellFormed.read {D : BC.DeclCtx} {Δ : TyVarCtx}
   | virtualMutLoan he hp hr ih =>
       subst he
       exact ih h.1
+  | resLoan he hp hr ih | cyclicResLoan he hp hr ih =>
+      subst he
+      exact ih h.1
+  | activatedResLoan he hp hr ih | activatedResBorrow he hp hr ih =>
+      subst he
+      exact ih h.2.1
   | fieldTuple he hg hp hr ih =>
       subst he
       exact ih (Values.WeakWellFormed.get h hg)
@@ -191,6 +197,35 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       | some v =>
           obtain ⟨hc, hv, hτ⟩ := h
           simpa only [Value.toBC, BC.Value.WellFormed] using hτ
+  | resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f ts =>
+      obtain ⟨hc, hcp, hpf, hp, hf, hs⟩ := h
+      obtain ⟨hfuture, hfc⟩ := weak_latestFuture hf hs
+      cases vis with
+      | false => simpa only [Value.toBC, BC.Value.WellFormed] using hfuture
+      | true =>
+          simp only [Value.toBC, BC.Value.WellFormed]
+          exact ⟨(weak_compat_view hcp).symm, hpf.trans hfc, hp,
+            Value.WeakWellFormed.toBC hc, hfuture⟩
+  | resBorrow ℓ α₀ α τ_p ts β₀ β τ_f =>
+      obtain ⟨hpf, hp, hf, hs⟩ := h
+      obtain ⟨hcurrent, hpc⟩ := weak_latestFuture hp hs
+      simp only [Value.toBC, BC.Value.WellFormed]
+      exact ⟨hpc.symm.trans hpf, hcurrent, hf⟩
+  | activatedResLoan α τ_p τ_c β τ_f v_l =>
+      simpa only [Value.toBC] using h.1
+  | activatedResBorrow α τ_p β τ_f v_b =>
+      simpa only [Value.toBC] using h.1
+  | cyclicResLoan vis ℓ β₀ β τ_f ts v_c =>
+      obtain ⟨hc, hf, hs⟩ := h
+      have hfuture := (weak_latestFuture hf hs).1
+      cases vis with
+      | false => simpa only [Value.toBC] using hfuture
+      | true => simpa only [Value.toBC, BC.Value.WellFormed] using hfuture
+  | cyclicResBorrow ℓ β₀ β τ_f τ_p ts =>
+      obtain ⟨hfp, hf, hp, hs⟩ := h
+      obtain ⟨hcurrent, hpc⟩ := weak_latestFuture hp hs
+      simp only [Value.toBC, BC.Value.WellFormed]
+      exact ⟨hfp.trans hpc, hf, hcurrent⟩
   | box v =>
       simp only [Value.WeakWellFormed] at h
       simpa only [Value.toBC, BC.Value.WellFormed] using Value.WeakWellFormed.toBC h

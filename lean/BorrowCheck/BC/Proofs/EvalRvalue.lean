@@ -17,6 +17,8 @@ theorem Value.IsLitType.exists_lit {τ : Value} (h : τ.IsLitType) :
   | shrBorrow _ _ => exact h.elim
   | mutLoan _ _ => exact h.elim
   | shrLoan _ _ => exact h.elim
+  | resLoan _ _ _ _ _ => exact h.elim
+  | resBorrow _ _ _ _ => exact h.elim
   | box _ => exact h.elim
   | adt _ _ _ => exact h.elim
   | cons _ _ _ _ => exact h.elim
@@ -49,6 +51,7 @@ theorem Copy.implies_copyable (Δ : TyVarCtx)
   | shrBorrow hv _ => exact .shrBorrow hv
   | tuple hv _ _ _ ih => exact .tuple hv ih
   | shrLoan hv _ ih => exact .shrLoan hv ih
+  | resLoan hv _ ih => exact .resLoan hv ih
 
 end BorrowCheck.BC
 

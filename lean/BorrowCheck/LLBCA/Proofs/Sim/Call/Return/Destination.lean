@@ -33,18 +33,14 @@ theorem store_held_result
   have hwf := hinv.core.wellFormedAndLive
   obtain ⟨i, Pi⟩ := π_dest
   have hnb := BC.PathElems.bot_not_mem_toLLBCA Pi
-  have hnc := BC.PathElems.cycle_not_mem_toLLBCA Pi
-  obtain ⟨old, i_l, hpl, hto_old, hal_old, hup⟩ :=
-    access_toBC_mut_held (held := [v]) hwf (Env.ClosedCycles.tail_consAnon hclosed) hacc
+  obtain ⟨old, i_l, hpl, hto_old, hal_old, hup, hmut⟩ :=
+    access_toBC_mut_held_supported (held := [v]) hwf (Env.ClosedCycles.tail_consAnon hclosed) hacc
+  have hfindOut := hpl.findVarPos_of_closed (Env.ClosedCycles.tail_consAnon hclosed)
   cases hpl with
-  | base hfind hlook hpe =>
-      rcases place_mut_read hpe rfl with ⟨Pi₀, hπ, hread⟩ | hcyc
-      case inr => exact absurd hcyc hnc
-      simp only [Path.mk.injEq, List.nil_append] at hπ
-      obtain ⟨rfl, rfl⟩ := hπ
-      have hreadHeld : EnvRead (Env.consAnonList [v] Ω)
-          ⟨i_l + 1, BC.PathElems.toLLBCA Pi⟩ old :=
-        .base ((consAnon_lookup_succ v Ω i_l).trans hlook) hread.toRead
+  | @base i_root root hfind hlook hpe =>
+      have hpos : i_root = i_l := Option.some.inj (hfind.symm.trans hfindOut)
+      subst i_root
+      have hread := place_mut_read hmut hlook
       have hw_old : old.WellFormed D Δ Γ ∅ := by
         obtain ⟨q, hq, hvalue⟩ := Option.map_eq_some_iff.mp hlook
         have hroot := hwf.bindingsWf q (by
@@ -58,13 +54,14 @@ theorem store_held_result
         simpa only [Compat, hto, hto_old] using hcompat
       have hp : Place Γ Ω p .mut old ⟨i_l, BC.PathElems.toLLBCA Pi⟩ :=
         .base hfind hlook hpe
+      have hsafe := hp.cycleSafe hclosed.tail_consAnon ⟨by simp, by simp⟩
       obtain ⟨Ω_w, hwl⟩ := writeExists_of_place hp v
-      have himage := envWrite_toBC hp hacc hwl hwr hto
+      have himage := envWrite_toBC hp hacc hwl hwr hto hclosed.tail_consAnon hmut hup
       obtain ⟨Ω_b, hbot⟩ := writeExists_of_place hp (.bot none τ_dest)
       have hwMoved : Env.WellFormedAndLive D Δ Γ (Env.consAnon old (Env.consAnon v Ω_b)) :=
-        wf_move_relocate hwf (place_mut_lift (held := [v]) hp)
+        wf_move_relocate hwf
           hto_old (.refl rfl) (hbot.consAnonList (held := [v]))
-          (Env.UnfoldedPath.consAnonList (held := [v]) hup) hnb hnc
+          (Env.UnfoldedPath.consAnonList (held := [v]) hup) (hmut.consAnonList (held := [v])) hnb
       have hwSwapped := hwMoved.swap_heads
       cases hwl with
       | @base root new hlook_new hwrite_new hΩ_w =>
@@ -99,23 +96,22 @@ theorem store_held_result
               have hacyc : ((Ω.update i_l new).pushAnon old).BorrowDepAcyclic :=
                 held_moveable_write_acyclic hinv hto hm hp hwrite
               have hclosedOld : Value.ClosedCycles old :=
-                Env.ClosedCycles.envRead hclosed hreadHeld hnc
+                hsafe.2
               have hclosedValue : Value.ClosedCycles v := Env.ClosedCycles.head_consAnon hclosed
               have hclosedUpdated : Env.ClosedCycles (Ω.update i_l new) :=
                 Env.ClosedCycles.writeAt (Env.ClosedCycles.tail_consAnon hclosed)
-                  hlook hwrite_new hclosedValue hnc
+                  hlook hwrite_new hclosedValue (hsafe.1 _ hlook)
               have hclosedOut : Env.ClosedCycles ((Ω.update i_l new).pushAnon old) := by
                 have hcons : Env.ClosedCycles (Env.consAnon old (Ω.update i_l new)) :=
                   Env.ClosedCycles.consAnon hclosedUpdated hclosedOld
-                intro π_l vis ℓ α τ_f τs hreadLoan
-                obtain ⟨π_b, β, τ_p, τ_c, v_c, hborrow, hpre⟩ :=
-                  hcons hreadLoan.pushAnon_to_consAnon
-                exact ⟨π_b, β, τ_p, τ_c, v_c, hborrow.consAnon_to_pushAnon, hpre⟩
+                simpa only [Env.pushAnon, Env.consAnon] using hcons
               have hi : Env.SimInvariant D Δ Γ [] ((Ω.update i_l new).pushAnon old) :=
                 ⟨⟨Env.WellFormedAndLive.pushAnon_of_consAnon hwRestored,
                   Env.AnonDroppable.pushAnon
-                    (Env.AnonDroppable.write_place hinv.core.anonDroppable hp hnc hwrite) hforget,
-                  Env.OuterFramesFrozen.pushAnon (hinv.core.outerFrozen.write_place hp hnc hwrite) _⟩,
+                    (Env.AnonDroppable.write_place hinv.core.anonDroppable hp
+                      hclosed.tail_consAnon hwrite) hforget,
+                  Env.OuterFramesFrozen.pushAnon (hinv.core.outerFrozen.write_place hp
+                    hclosed.tail_consAnon hwrite) _⟩,
                   hclosedOut, hacyc⟩
               obtain ⟨hout, hv⟩ := assign_write_framed hinv hvars hp hwrite
               refine ⟨old, _, Ω.update i_l new, hp, hforget, hto_old, hc, hwrite,

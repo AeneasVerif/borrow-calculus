@@ -80,6 +80,16 @@ private theorem BCValueAllFrozenDeep.endable {Δ : TyVarCtx}
       simp only [BC.Value.WellFormed.shrLoan_iff] at hwf
       simp only [BC.Value.Endable]
       exact ih hwf hfrozen.2
+  | resLoan α p c β f ihp ihc ihf =>
+      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BC.Value.WellFormed] at hwf
+      exact ⟨ihc hwf.2.2.2.1 hfrozen.2.2.2.1,
+        ihf hwf.2.2.2.2 hfrozen.2.2.2.2,
+        fun hd => (hnotPending hfrozen.1 hd).elim⟩
+  | resBorrow α p β f ihp ihf =>
+      simp only [BCValueAllFrozenDeep] at hfrozen
+      simp only [BC.Value.WellFormed] at hwf
+      exact ⟨ihp hwf.2.1 hfrozen.2.2.1, fun hd => (hnotPending hfrozen.2.1 hd).elim⟩
   | box τ ih =>
       simp only [BCValueAllFrozenDeep] at hfrozen
       simp only [BC.Value.WellFormed.box_iff] at hwf
@@ -245,6 +255,47 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
             omega
         | shrBorrow =>
             simp only [Value.Endable]
+        | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+            simp only [Value.Endable]
+            have hf := latestFuture_allFrozenDeep hfrozen.2.2.2.2.2.2.1 hfrozen.2.2.2.2.2.2.2
+            have hwfF := BC.Value.WellFormed.latestFuture hwf.2.2.2.2.2.2.2.2.2.1
+              hwf.2.2.2.2.2.2.2.2.2.2
+            refine ⟨BCValueAllFrozenDeep.endable hgroup hwfF hf, fun hv => ⟨?_, ?_⟩⟩
+            · exact ih (by simp at hsize; omega) hwf.2.2.2.1 hfrozen.2.2.2.2.1
+            · intro hd
+              cases α with
+              | none => exact hfrozen.2.1.elim
+              | some a => exact (hd.not_live (hgroup.frozen_live hfrozen.2.1)).elim
+        | resBorrow ℓ α₀ α p ts β₀ β f =>
+            simp only [Value.Endable]
+            have hf := latestFuture_allFrozenDeep hfrozen.2.2.2.2.1 hfrozen.2.2.2.2.2.2
+            have hwfP := BC.Value.WellFormed.latestFuture hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2
+            refine ⟨BCValueAllFrozenDeep.endable hgroup hwfP hf, ?_⟩
+            intro hd
+            cases β with
+            | none => exact hfrozen.2.2.2.1.elim
+            | some b => exact (hd.not_live (hgroup.frozen_live hfrozen.2.2.2.1)).elim
+        | activatedResLoan =>
+            simp only [Value.Endable]
+            exact BCValueAllFrozenDeep.endable hgroup hwf.2.1
+              (by simp only [BCValueAllFrozenDeep]; exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.2⟩)
+        | activatedResBorrow =>
+            simp only [Value.Endable]
+            exact BCValueAllFrozenDeep.endable hgroup hwf.1
+              (by simp only [BCValueAllFrozenDeep]; exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.2⟩)
+        | cyclicResLoan =>
+            simp only [Value.Endable]
+            exact BCValueAllFrozenDeep.endable hgroup
+              (BC.Value.WellFormed.latestFuture hwf.2.2.2.2.1 hwf.2.2.2.2.2)
+              (latestFuture_allFrozenDeep hfrozen.2.2.2.1 hfrozen.2.2.2.2)
+        | cyclicResBorrow =>
+            simp only [Value.Endable]
+            have hbc := hwf.toBC
+            simp only [Value.toBC] at hbc
+            exact BCValueAllFrozenDeep.endable hgroup hbc
+              (by simp only [BCValueAllFrozenDeep]
+                  exact ⟨hfrozen.2.1, hfrozen.2.2.1,
+                    latestFuture_allFrozenDeep hfrozen.2.2.2.1 hfrozen.2.2.2.2⟩)
         | deadShrBorrow _ _ inner =>
             cases inner with
             | none => simp only [Value.Endable]
@@ -331,6 +382,23 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
             simp only [Value.shrLoan.sizeOf_spec] at hsize
             omega) hwf.2 hinner rfl
       | shrBorrow ℓ P α₀ τ₀ α τ => simp only [Value.Endable]
+      | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+          simp only [Value.Endable]
+          cases vis with
+          | false =>
+              refine ⟨?_, by simp⟩
+              simpa only [Value.toBC, BC.Value.Endable] using hend
+          | true =>
+              simp only [Value.toBC, BC.Value.Endable] at hend
+              exact ⟨hend.2.1, fun _ =>
+                ⟨ih (sizeOf c) (by simp at hsize; omega) (v := c) hwf.2.2.2.1 hend.1 rfl,
+                  hend.2.2⟩⟩
+      | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
+          simpa only [Value.toBC, Value.Endable, BC.Value.Endable] using hend
+      | cyclicResLoan vis ℓ β₀ β f ts c =>
+          cases vis with
+          | false => simpa only [Value.toBC, Value.Endable] using hend
+          | true => simpa only [Value.toBC, Value.Endable, BC.Value.Endable] using hend
       | deadShrBorrow α τ inner =>
           cases inner with
           | none => simp only [Value.Endable]
@@ -461,6 +529,20 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
                 exact ih hsz hwf.2 hend
         | shrBorrow ℓ P α₀ τ₀ α τ =>
             simp [Value.toBC, BC.Value.Endable]
+        | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+            simp only [Value.Endable] at hend
+            cases vis with
+            | false => simpa only [Value.toBC, Value.Endable, BC.Value.Endable] using hend.1
+            | true =>
+                simp only [Value.toBC, BC.Value.Endable]
+                exact ⟨ih (by simp at hsize; omega) hwf.2.2.2.1 (hend.2 rfl).1,
+                  hend.1, (hend.2 rfl).2⟩
+        | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
+            simpa only [Value.toBC, Value.Endable, BC.Value.Endable] using hend
+        | cyclicResLoan vis ℓ β₀ β f ts c =>
+            cases vis with
+            | false => simpa only [Value.toBC, Value.Endable] using hend
+            | true => simpa only [Value.toBC, Value.Endable, BC.Value.Endable] using hend
         | deadShrBorrow α τ inner =>
             simp [Value.toBC, BC.Value.Endable]
         | box w =>

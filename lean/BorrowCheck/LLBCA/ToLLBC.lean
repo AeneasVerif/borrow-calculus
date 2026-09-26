@@ -90,6 +90,39 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
   | deadShrBorrowSome : ∀ {v v₀ : Value} {w : LLBC.Value} {α : Option Lifetime}
       {τ : BC.Value},
       v = .deadShrBorrow α τ (some v₀) → ToLLBC D Δ v₀ w → ToLLBC D Δ v w
+  | resBorrow : ∀ {v : Value} {w : LLBC.Value} {ℓ : LoanId}
+      {α₀ α β₀ : Lifetime} {β : Option Lifetime}
+      {τ_p τ_f τ : BC.Value} {τs : List BC.Value},
+      v = .resBorrow ℓ α₀ α τ_p τs β₀ β τ_f →
+      BC.Compat D (τ_p.subst Δ.layoutSubst) τ →
+      w = .resBorrow ℓ τ → ToLLBC D Δ v w
+  | activatedResBorrow : ∀ {v v_b : Value} {w : LLBC.Value}
+      {α β : Option Lifetime} {τ_p τ_f : BC.Value},
+      v = .activatedResBorrow α τ_p β τ_f v_b →
+      ToLLBC D Δ v_b w → ToLLBC D Δ v w
+  | cyclicResBorrow : ∀ {v : Value} {w : LLBC.Value}
+      {ℓ : LoanId} {β₀ : Lifetime} {β : Option Lifetime}
+      {τ_f τ_p τ : BC.Value} {τs : List BC.Value},
+      v = .cyclicResBorrow ℓ β₀ β τ_f τ_p τs →
+      BC.Compat D (τ_p.subst Δ.layoutSubst) τ →
+      w = .cyclicResBorrow ℓ τ → ToLLBC D Δ v w
+  | resLoan : ∀ {v v_c : Value} {w w_c : LLBC.Value}
+      {vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
+      {τ_p τ_f τ : BC.Value} {τs : List BC.Value},
+      v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
+      ToLLBC D Δ v_c w_c → BC.Compat D (τ_f.subst Δ.layoutSubst) τ →
+      w = .resLoan ℓ w_c τ →
+      ToLLBC D Δ v w
+  | activatedResLoan : ∀ {v v_l : Value} {w : LLBC.Value}
+      {α β : Option Lifetime} {τ_p τ_c τ_f : BC.Value},
+      v = .activatedResLoan α τ_p τ_c β τ_f v_l →
+      ToLLBC D Δ v_l w → ToLLBC D Δ v w
+  | cyclicResLoan : ∀ {v v_c : Value} {w w_c : LLBC.Value}
+      {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime} {τ_f τ : BC.Value}
+      {τs : List BC.Value},
+      v = .cyclicResLoan vis ℓ β₀ β τ_f τs v_c →
+      ToLLBC D Δ v_c w_c → BC.Compat D (τ_f.subst Δ.layoutSubst) τ →
+      w = .cyclicResLoan ℓ τ w_c → ToLLBC D Δ v w
   | box : ∀ {v v₀ : Value} {w w₀ : LLBC.Value},
       v = .box v₀ → ToLLBC D Δ v₀ w₀ → w = .box w₀ → ToLLBC D Δ v w
   | adt : ∀ {v : Value} {w : LLBC.Value} {T : String} {n : Nat}
@@ -158,6 +191,12 @@ attribute [docRule "SharedLoan"] ToLLBC.shrLoan
 attribute [docRule "SharedBorrow"] ToLLBC.shrBorrow
 attribute [docRule "DeadSharedBorrow-None"] ToLLBC.deadShrBorrowNone
 attribute [docRule "DeadSharedBorrow-Some"] ToLLBC.deadShrBorrowSome
+attribute [docRule "ReservedBorrow"] ToLLBC.resBorrow
+attribute [docRule "ActivatedReservedBorrow"] ToLLBC.activatedResBorrow
+attribute [docRule "CyclicReservedBorrow"] ToLLBC.cyclicResBorrow
+attribute [docRule "ReservedLoan"] ToLLBC.resLoan
+attribute [docRule "ActivatedReservedLoan"] ToLLBC.activatedResLoan
+attribute [docRule "CyclicReservedLoan"] ToLLBC.cyclicResLoan
 attribute [docRule "Box"] ToLLBC.box
 attribute [docRule "Adt"] ToLLBC.adt
 attribute [docRule "Bottom-None"] ToLLBC.botNone

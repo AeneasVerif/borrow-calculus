@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.EnvLemmas
 public import BorrowCheck.LLBCA.Proofs.Path
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.PairingTransport
 
 @[expose] public section
 
@@ -138,6 +139,7 @@ private theorem envRead_tuple_to_stack {vs : List Value} {r : Value}
       | bot hv _ _ => simp at hv
       | shrLoan hv _ _ => simp at hv
       | fieldAdt hv _ _ _ => simp at hv
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv => cases hv
   | succ k =>
       rw [consAnon_envRead_succ] at h
       refine Or.inr ⟨⟨k + vs.length, projs⟩,
@@ -230,6 +232,19 @@ private theorem PlaceEval.stack_to_tuple {Γ : LftCtx} {vs : List Value}
   | enterFakeMutLoan hv _ ih =>
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
       exact ⟨σt', hcorr', .enterFakeMutLoan hv hpe⟩
+  | enterReservedLoan hv hl hk hi ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterReservedLoan hv hl hk hpe⟩
+  | enterActivatedResLoan hv hi ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterActivatedResLoan hv hpe⟩
+  | enterActivatedResBorrow hv hi ih =>
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr.append .loan)
+      exact ⟨σt', hcorr', .enterActivatedResBorrow hv hpe⟩
+  | cyclicResBorrow hv hP hk hr hi ih =>
+      obtain ⟨π_l, hcorr_l, hread_l⟩ := envRead_stack_to_tuple hr
+      obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr_l.append .loan)
+      exact ⟨σt', hcorr', .cyclicResBorrow hv hP hk hread_l hpe⟩
   | cyclicMutLoan hv hread _ ih =>
       obtain ⟨π_b, hcorr_b, hread_b⟩ := envRead_stack_to_tuple hread
       obtain ⟨σt', hcorr', hpe⟩ := ih (hcorr_b.append .cycle)
@@ -300,6 +315,17 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
     (hwf : Env.WellFormedAndLive D Δ Γ
       (Env.consAnonList vs.reverse Ω)) :
     Env.WellFormedAndLive D Δ Γ (Env.consAnon (.tuple vs) Ω) := by
+  have hpairs : (Env.consAnon (.tuple vs) Ω).ReservedPairs D Δ Γ := by
+    apply hwf.toWellFormed.reservedPairs.relocate
+    · intro π v ho hr
+      obtain ⟨π', hc, hr'⟩ := envRead_tuple_to_stack' hr (by
+        intro he
+        subst v
+        simp [Value.loanId, Value.mutBorrowId] at ho)
+      exact ⟨π', hr'⟩
+    · intro π v ho hr
+      obtain ⟨π', hc, hr'⟩ := envRead_stack_to_tuple hr
+      exact ⟨π', hr'⟩
   have hwt : Values.WellFormed D Δ Γ ∅ vs :=
     Values.WellFormed.of_get (fun i hi => by
       apply hwf.bindingsWf
@@ -328,6 +354,10 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
       mbToMl := ?_
       cmlToCmb := ?_
       cmbToCml := ?_
+      rlToRb := hpairs.rlToRb
+      rbToRl := hpairs.rbToRl
+      crlToCrb := hpairs.crlToCrb
+      crbToCrl := hpairs.crbToCrl
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_

@@ -79,7 +79,7 @@ theorem evalCall_subst {D : BC.DeclCtx} {Δ_d Δ : BC.TyVarCtx} {Ξ Γ : BC.LftC
           f_d.output.substFunDecl f_d (αs.map σ.applyLft) (τs.map (BC.Value.subst σ)) := by
         rw [hout]
         exact substFunDecl_subst_of_wellFormed (Nat.le_of_eq hty.symm) houtput
-      have ha' := envAccess_subst hm ha
+      have ha' := envAccess_subst hm hlive ha
       simp only [substCapa] at ha'
       refine ⟨Ω', hOut, ?_, envWrite_wellFormed hD hwrite (envAccess_read ha)
         (hstates m (by omega)) hc⟩

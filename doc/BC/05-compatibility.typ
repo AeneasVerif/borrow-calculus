@@ -94,6 +94,20 @@ end(x);
       $jcompat(cal(D), tau, tau')$,
       $jcompat(cal(D), #tbot($tau$), tau')$,
     ) $,
+    $ #nrule(
+      name: [Compat-ReservedBorrow],
+      $#jcompat($cal(D)$, $#tmutb($beta^?$, $tau_f$, $tau_p$)$, $tau$)$,
+      $#jcompat($cal(D)$,
+        $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$, $tau$)$,
+    ) $,
+    $ #nrule(
+      name: [Compat-ReservedLoan],
+      $#jcompat($cal(D)$, $tau_p$, $tau_c$)
+        quad #jcompat($cal(D)$, $tau_c$, $tau_f$)$,
+      $#jcompat($cal(D)$, $tau_c$, $tau$)$,
+      $#jcompat($cal(D)$,
+        $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$, $tau$)$,
+    ) $,
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Compat-Adt],

@@ -85,6 +85,28 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       (fun c hc => (BC.Ctx.Le.killSet_self Ξ Alpha).lftLe (horder c hc))
   intro τ
   induction τ using BC.Value.induct with
+  | resLoan α p c β f ihp ihc ihf =>
+      intro hw hl he
+      simp only [BC.Value.WellFormed, BC.Value.AllValidLifetimes] at hw hl
+      refine ⟨ihc hw.2.2.2.1 hl.2.2.2.1 he.1,
+        ihf hw.2.2.2.2 hl.2.2.2.2 he.2.1, ?_⟩
+      intro hd
+      have hnone := dead_argument_lifetime hfrozen hgroup hl.1 hd
+      have hd' : BC.LftDead Γ α := by rw [hnone]; exact .empty
+      simpa only [Finset.image_empty] using
+        FrozenForget.subtype_morphism hD (he.2.2 hd') _ hmk
+          hw.2.2.2.1 hw.2.2.1 hw.2.2.2.1 hw.2.2.1
+          (BC.KillRel.of_allLive hl.2.2.2.1) (BC.KillRel.of_allLive hl.2.2.1)
+  | resBorrow α p β f ihp ihf =>
+      intro hw hl he
+      simp only [BC.Value.WellFormed, BC.Value.AllValidLifetimes] at hw hl
+      refine ⟨ihp hw.2.1 hl.2.2.1 he.1, ?_⟩
+      intro hd
+      have hnone := dead_argument_lifetime hfrozen hgroup hl.2.1 hd
+      have hd' : BC.LftDead Γ β := by rw [hnone]; exact .empty
+      simpa only [Finset.image_empty] using
+        FrozenForget.subtype_morphism hD (he.2 hd') _ hmk hw.2.1 hw.2.2 hw.2.1 hw.2.2
+          (BC.KillRel.of_allLive hl.2.2.1) (BC.KillRel.of_allLive hl.2.2.2)
   | lit l => intro hw hl he; trivial
   | var a => intro hw hl he; trivial
   | tuple τs ih =>

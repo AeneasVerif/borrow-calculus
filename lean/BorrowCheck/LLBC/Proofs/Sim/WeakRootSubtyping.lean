@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBC.Proofs.Sim.WeakSubtypeReserve
 public import BorrowCheck.LLBC.Proofs.Sim.WeakLoanUniqueness
+public import BorrowCheck.LLBCA.Proofs.Typing.ReservedTransport
 
 @[expose] public section
 
@@ -16,6 +17,22 @@ structure RootSubtypes (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     ∃ v Α Λ, Ω.lookup i = some v ∧ Ω.loanSet ⊆ Λ ∧ Subtype D Δ Γ Α Λ v w
   lookup_source : ∀ {i v}, Ω.lookup i = some v →
     ∃ w Α Λ, Ω'.lookup i = some w ∧ Ω.loanSet ⊆ Λ ∧ Subtype D Δ Γ Α Λ v w
+
+theorem RootSubtypes.reservedRecordsRel {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') : Env.ReservedRecordsRel D Δ Γ Ω Ω' := by
+  intro i
+  cases hl : Ω.lookup i with
+  | none =>
+      cases hl' : Ω'.lookup i with
+      | none => exact .none
+      | some v' =>
+          obtain ⟨v, Α, Λ, hv, hΛ, hs⟩ := h.lookup hl'
+          rw [hl] at hv
+          cases hv
+  | some v =>
+      obtain ⟨v', Α, Λ, hv', hΛ, hs⟩ := h.lookup_source hl
+      rw [hv']
+      exact .some hs.reservedRecords
 
 theorem RootSubtypes.bindings {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ) :
@@ -136,62 +153,63 @@ theorem RootSubtypes.mutBorrow_target_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {�
       exact ⟨⟨π.pos, P⟩, β₀, β, σ, w, .base hv' hread,
         BC.Compat.ofShape (hw.read hr).2.2 (hw'.read hread).2.2 hshape.symm⟩
 
+private theorem RootSubtypes.reservedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') {π : Path} {v : Value}
+    {d : ReservedDescriptor} (hr : EnvRead Ω' π v) (hd : v.reservedDescriptor = some d)
+    (hside : d.Side false) :
+    ∃ π₀ v₀, EnvRead Ω π₀ v₀ ∧ v₀.mutBorrowId = some d.loan ∧
+      π₀.pos = π.pos ∧ π₀.projs.borrowTrace = π.projs.borrowTrace := by
+  obtain ⟨ρ, source, d₀, hs, hd₀, hrel, hpos, ht⟩ := h.reservedRecordsRel.origin hr hd
+  have hi := (Value.reservedDescriptor_sideId hd₀ (hrel.side hside)).trans
+    (congrArg some hrel.loan)
+  refine ⟨ρ, source, hs, ?_, hpos, ht⟩
+  simpa only [Value.reservedSideId, Bool.false_eq_true, ↓reduceIte] using hi
+
 private theorem RootSubtypes.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {v : Value}
     (hr : EnvRead Ω' π v) (hid : v.mutBorrowId = some ℓ) :
     ∃ π₀ v₀, EnvRead Ω π₀ v₀ ∧ v₀.mutBorrowId = some ℓ ∧
-      (match v₀ with | .mutBorrow .. => true | _ => false) =
-        (match v with | .mutBorrow .. => true | _ => false) ∧
       π₀.pos = π.pos ∧ PathElems.borrowTrace π₀.projs = PathElems.borrowTrace π.projs := by
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, tp, u, rfl⟩ | ⟨α, tp, tc, u, rfl⟩
+    ⟨α₀, α, tp, u, rfl⟩ | ⟨α, tp, tc, u, rfl⟩ |
+    ⟨α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨β₀, β, f, p, ts, rfl⟩
   · cases hr with
     | base hl hr =>
         obtain ⟨root, Α, Λ, hroot, hΛ, hsub⟩ := h.lookup hl
         obtain ⟨P, β₀, β, tp', u', hr', htrace⟩ := hsub.mutBorrowOrigin hr
         exact ⟨⟨π.pos, P⟩, .mutBorrow ℓ β₀ β tp' u', .base hroot hr',
-          rfl, rfl, rfl, htrace⟩
+          rfl, rfl, htrace⟩
   · obtain ⟨π₀, β, tp', tc', hr', hpos, htrace⟩ := h.cyclicBorrow_origin hr
-    exact ⟨π₀, .cyclicMutBorrow ℓ β tp' tc' u, hr', rfl, rfl, hpos, htrace⟩
+    exact ⟨π₀, .cyclicMutBorrow ℓ β tp' tc' u, hr', rfl, hpos, htrace⟩
+  · exact h.reservedBorrow_origin hr rfl (by simp [ReservedDescriptor.Side])
+  · exact h.reservedBorrow_origin hr rfl (by simp [ReservedDescriptor.Side])
 
 theorem RootSubtypes.borrowUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
     {π π' : Path} {ℓ : LoanId} {v v' : Value}
     (hr : EnvRead Ω' π v) (hr' : EnvRead Ω' π' v')
     (hid : v.mutBorrowId = some ℓ) (hid' : v'.mutBorrowId = some ℓ) : π' = π := by
-  obtain ⟨π₀, v₀, h₀, hid₀, hkind, hpos, htrace⟩ := h.borrow_origin hr hid
-  obtain ⟨π₀', v₀', h₀', hid₀', hkind', hpos', htrace'⟩ := h.borrow_origin hr' hid'
+  obtain ⟨π₀, v₀, h₀, hid₀, hpos, htrace⟩ := h.borrow_origin hr hid
+  obtain ⟨π₀', v₀', h₀', hid₀', hpos', htrace'⟩ := h.borrow_origin hr' hid'
   have he := hs.borrowUnique h₀ h₀' hid₀ hid₀'
   subst π₀'
-  have he := h₀.det h₀'
-  subst v₀'
-  have hsame := hkind.symm.trans hkind'
   have htargetPos := hpos.symm.trans hpos'
   have htargetTrace := htrace'.symm.trans htrace
-  rcases Value.mutBorrowId_eq_some_iff.mp hid with
-    ⟨α₀, α, tp, u, rfl⟩ | ⟨α, tp, tc, u, rfl⟩
-  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
-      ⟨β₀, β, tp', u', rfl⟩ | ⟨β, tp', tc', u', rfl⟩
-    · exact EnvRead.mutBorrow_paths_eq_of_trace hr hr' htargetPos htargetTrace
-    · simp at hsame
-  · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
-      ⟨β₀, β, tp', u', rfl⟩ | ⟨β, tp', tc', u', rfl⟩
-    · simp at hsame
-    · exact EnvRead.cyclicMutBorrow_paths_eq_of_trace hr hr' htargetPos htargetTrace
+  exact EnvRead.ownedBorrow_paths_eq_of_trace hr hr' hid hid' htargetPos htargetTrace
 
 private theorem RootSubtypes.loan_origin_or_fresh {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω')
     {π : Path} {ℓ : LoanId} {v : Value}
     (hr : EnvRead Ω' π v) (hid : v.loanId = some ℓ) :
     (∃ π₀ v₀, EnvRead Ω π₀ v₀ ∧ v₀.loanId = some ℓ ∧
-      (match v₀ with | .mutLoan .. => (1 : Nat) | .cyclicMutLoan .. => 2 | _ => 3) =
-        (match v with | .mutLoan .. => (1 : Nat) | .cyclicMutLoan .. => 2 | _ => 3) ∧
+      loanKind v₀ = loanKind v ∧
       π₀.pos = π.pos ∧ PathElems.branches π₀.projs = PathElems.branches π.projs) ∨
-    ((match v with | .mutLoan .. => (1 : Nat) | .cyclicMutLoan .. => 2 | _ => 3) = 3 ∧
+    (loanKind v = 3 ∧
       ℓ ∉ Ω.loanSet) := by
   rcases Value.loanId_eq_some_iff.mp hid with
-    ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩
+    ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩ |
+    ⟨vis, α₀, α, p, vc, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, vc, rfl⟩
   · obtain ⟨π₀, vis₀, β₀, β, ts₀, hr₀, hpos, hbranches⟩ := h.mutLoan_origin hr
     exact .inl ⟨π₀, _, hr₀, rfl, rfl, hpos, hbranches⟩
   · obtain ⟨π₀, vis₀, β, ts₀, hr₀, hpos, hbranches⟩ := h.cyclicLoan_origin hr
@@ -203,15 +221,11 @@ private theorem RootSubtypes.loan_origin_or_fresh {D : BC.DeclCtx} {Δ : TyVarCt
           ⟨P, vis₀, β, w, hread, hbranches⟩ | hf
         · exact .inl ⟨⟨π.pos, P⟩, _, .base hroot hread, rfl, rfl, rfl, hbranches⟩
         · exact .inr ⟨rfl, fun hm => hf (hΛ hm)⟩
-
-private theorem root_loan_mem {Ω : Env} {π : Path} {v : Value} {ℓ : LoanId}
-    (hr : EnvRead Ω π v) (hid : v.loanId = some ℓ) : ℓ ∈ Ω.loanSet := by
-  apply hr.loanSet_subset
-  rcases Value.loanId_eq_some_iff.mp hid with
-    ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩
-  · simp [Value.loanSet, Value.loans]
-  · simp [Value.loanSet, Value.loans]
-  · simp [Value.loanSet, Value.loans]
+  · obtain ⟨ρ, vis₀, α', p₀, c₀, β', ts₀, hs, hp, hpos, ht⟩ :=
+      h.reservedRecordsRel.resLoan_origin hr
+    exact .inl ⟨ρ, _, hs, rfl, rfl, hpos, PathElems.branches_eq_of_borrowTrace_eq ht⟩
+  · obtain ⟨ρ, vis₀, β', ts₀, hs, hpos, ht⟩ := h.reservedRecordsRel.cyclicResLoan_origin hr
+    exact .inl ⟨ρ, _, hs, rfl, rfl, hpos, PathElems.branches_eq_of_borrowTrace_eq ht⟩
 
 theorem RootSubtypes.loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)
@@ -219,48 +233,9 @@ theorem RootSubtypes.loanUnique {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
       EnvRead Ω' π' (.shrLoan vis' ℓ β v') → π' = π)
     {π π' : Path} {ℓ : LoanId} {v v' : Value}
     (hr : EnvRead Ω' π v) (hr' : EnvRead Ω' π' v')
-    (hid : v.loanId = some ℓ) (hid' : v'.loanId = some ℓ) : π' = π := by
-  rcases h.loan_origin_or_fresh hr hid with
-    ⟨π₀, v₀, h₀, hid₀, hkind, hpos, hbranches⟩ | ⟨hkind, hf⟩
-  · rcases h.loan_origin_or_fresh hr' hid' with
-      ⟨π₀', v₀', h₀', hid₀', hkind', hpos', hbranches'⟩ | ⟨hkind', hf'⟩
-    · have he := hs.loanUnique h₀ h₀' hid₀ hid₀'
-      subst π₀'
-      have he := h₀.det h₀'
-      subst v₀'
-      have hsame := hkind.symm.trans hkind'
-      have htargetPos := hpos.symm.trans hpos'
-      have htargetBranches := hbranches.symm.trans hbranches'
-      rcases Value.loanId_eq_some_iff.mp hid with
-        ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩
-      · rcases Value.loanId_eq_some_iff.mp hid' with
-          ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
-        · exact EnvRead.mutLoan_paths_eq_of_branches hr hr' htargetPos htargetBranches
-        · cases hsame
-        · cases hsame
-      · rcases Value.loanId_eq_some_iff.mp hid' with
-          ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
-        · cases hsame
-        · exact EnvRead.cyclicMutLoan_paths_eq_of_branches hr hr' htargetPos htargetBranches
-        · cases hsame
-      · rcases Value.loanId_eq_some_iff.mp hid' with
-          ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
-        · cases hsame
-        · cases hsame
-        · exact hshared hr hr'
-    · exact (hf' (root_loan_mem h₀ hid₀)).elim
-  · rcases h.loan_origin_or_fresh hr' hid' with
-      ⟨π₀', v₀', h₀', hid₀', hkind', hpos', hbranches'⟩ | ⟨hkind', hf'⟩
-    · exact (hf (root_loan_mem h₀' hid₀')).elim
-    · rcases Value.loanId_eq_some_iff.mp hid with
-        ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩
-      · cases hkind
-      · cases hkind
-      · rcases Value.loanId_eq_some_iff.mp hid' with
-          ⟨vis', β₀, β, σ, ss, rfl⟩ | ⟨vis', β, σ, ss, rfl⟩ | ⟨vis', β, w, rfl⟩
-        · cases hkind'
-        · cases hkind'
-        · exact hshared hr hr'
+    (hid : v.loanId = some ℓ) (hid' : v'.loanId = some ℓ) : π' = π :=
+  hs.loanUnique_of_origins h.reservedRecordsRel hshared
+    (fun hr hi => h.loan_origin_or_fresh hr hi) hr hr' hid hid'
 
 theorem RootSubtypes.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : RootSubtypes D Δ Γ Ω Ω') (hs : Ω.WeakWellFormed D Δ Γ)

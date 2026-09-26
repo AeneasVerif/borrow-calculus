@@ -94,6 +94,12 @@ structure Env.DissolveCorrEnv (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     ∃ π' β τ'_p τ'_c v'_c,
       EnvRead Ω₂ π' (.cyclicMutBorrow ℓ β τ'_p τ'_c v'_c) ∧
       Value.DissolveCorr D Δ Γ ℓ₀ v_f v_c v'_c
+  cyclicResLoanTarget : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+      {f : BC.Value} {ts : List BC.Value} {current : Value},
+    EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β f ts current) →
+    ∃ π' vis' β' ts' current',
+      EnvRead Ω₂ π' (.cyclicResLoan vis' ℓ β₀ β' f ts' current') ∧
+      Value.DissolveCorr D Δ Γ ℓ₀ v_f current current'
 
 /-! ## 2 — the rewriting commutes with a write
 
@@ -134,6 +140,30 @@ private theorem Value.dissolveAt_write_image {ℓ₀ : LoanId} {v_f : Value}
       Read v R (.cyclicMutBorrow ℓ₀ β τ'_p τ'_c w) → R <+: S → R = S) :
     Value.dissolveAt ℓ₀ v_f v' = Value.dissolveAt ℓ₀ v_f v := by
   induction hwrite with
+  | resLoan hv hp ht hw ih =>
+      subst_vars
+      have he := ih (fun hr => himage (.resLoan rfl rfl hr))
+        (fun hr hpre => (List.cons_eq_cons.mp
+          (hthrough (.resLoan rfl rfl hr) (List.cons_prefix_cons.mpr ⟨rfl, hpre⟩))).2)
+      simp only [Value.dissolveAt, he]
+  | cyclicResLoan hv hp ht hw ih =>
+      subst_vars
+      have he := ih (fun hr => himage (.cyclicResLoan rfl rfl hr))
+        (fun hr hpre => (List.cons_eq_cons.mp
+          (hthrough (.cyclicResLoan rfl rfl hr) (List.cons_prefix_cons.mpr ⟨rfl, hpre⟩))).2)
+      simp only [Value.dissolveAt, he]
+  | activatedResLoan hv hp ht hw ih =>
+      subst_vars
+      have he := ih (fun hr => himage (.activatedResLoan rfl rfl hr))
+        (fun hr hpre => (List.cons_eq_cons.mp
+          (hthrough (.activatedResLoan rfl rfl hr) (List.cons_prefix_cons.mpr ⟨rfl, hpre⟩))).2)
+      simp only [Value.dissolveAt, he]
+  | activatedResBorrow hv hp ht hw ih =>
+      subst_vars
+      have he := ih (fun hr => himage (.activatedResBorrow rfl rfl hr))
+        (fun hr hpre => (List.cons_eq_cons.mp
+          (hthrough (.activatedResBorrow rfl rfl hr) (List.cons_prefix_cons.mpr ⟨rfl, hpre⟩))).2)
+      simp only [Value.dissolveAt, he]
   | base hS hout =>
       subst hout
       exact himage (.base hS rfl)
@@ -509,6 +539,25 @@ theorem Env.DissolveCorrEnv.dissolve {allowDead : Bool}
       (if vis₀ then Value.fakeMutLoan α_l v_f else v_f) Ω₂)
     (hlinks : SequenceLinks D Δ Γ Λ v_c v_f) :
     Env.DissolveCorrEnv D Δ Γ ℓ₀ v_f Ω Ω₂ := {
+  cyclicResLoanTarget := by
+    intro π vis ℓ β₀ β f ts current hr
+    by_cases hp : Path.IsPrefix π_b π
+    · have hn : π ≠ π_b := by
+        intro he
+        subst π
+        have hv := hborrow.det hr
+        cases hv
+      obtain ⟨R, hpath, hi⟩ := hborrow.cyclicMutBorrow_prefix_inner hr hp hn
+      obtain ⟨Q, vis', β', ts', ht⟩ := hlinks.cyclicResLoanTarget hi
+      have hc := hi.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
+      exact ⟨π_l ++ (if vis₀ then PathElem.loan :: Q else Q), vis', β', ts', current,
+        hwrite_l.read_written.append (Read.givenBack_inner_intro ht),
+        .inner (Env.dissolve_retained_noLoan hwf hborrow hloan hdisj hc)
+          (Env.dissolve_retained_noBorrow hwf hborrow hc) .refl⟩
+    · have ht := Env.dissolve_outer_target hwf hborrow hloan hdisj
+        hwrite_b hwrite_l hlinks hr hp
+      exact ⟨π, vis, β, ts, Value.dissolveAt ℓ₀ v_f current,
+        by simpa only [Value.dissolveAt] using ht, .outer rfl⟩
   sharedLoanTarget := by
     intro π vis ℓ α inner hread husable
     by_cases hprefix : Path.IsPrefix π_b π
@@ -685,6 +734,47 @@ private theorem PlaceEval.dissolveReplay {Ω Ω₂ : Env} {allowDead : Bool}
           SharedSubtypeVT D Δ Γ out' τ) := by
   generalize hcapa : Capa.deref δ = capa at hpe
   induction hpe generalizing ρ v' pre' with
+  | enterReservedLoan hv ha hk hi ih =>
+      subst hv
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+        (Or.inr ⟨_, hcapa.symm⟩) ?_
+      obtain ⟨out', π', he', hp⟩ := ih
+        (hroot.append (.resLoan rfl rfl (.base rfl rfl)))
+        (.outer rfl) (pre' ++ [PathElem.loan]) hcapa
+      refine ⟨out', π', ?_, hp⟩
+      simp only [Value.dissolveAt]
+      exact .enterReservedLoan rfl ha hk he'
+  | enterActivatedResLoan hv hi ih =>
+      subst hv
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+        (Or.inr ⟨_, hcapa.symm⟩) ?_
+      obtain ⟨out', π', he', hp⟩ := ih
+        (hroot.append (.activatedResLoan rfl rfl (.base rfl rfl)))
+        (.outer rfl) (pre' ++ [PathElem.loan]) hcapa
+      refine ⟨out', π', ?_, hp⟩
+      simp only [Value.dissolveAt]
+      exact .enterActivatedResLoan rfl he'
+  | enterActivatedResBorrow hv hi ih =>
+      subst hv
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+        (Or.inr ⟨_, hcapa.symm⟩) ?_
+      obtain ⟨out', π', he', hp⟩ := ih
+        (hroot.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
+        (.outer rfl) (pre' ++ [PathElem.loan]) hcapa
+      refine ⟨out', π', ?_, hp⟩
+      simp only [Value.dissolveAt]
+      exact .enterActivatedResBorrow rfl he'
+  | cyclicResBorrow hv hP hk hl hi ih =>
+      subst hv
+      obtain ⟨π_l', vis', β', ts', current', hl', hc⟩ := hcorr.cyclicResLoanTarget hl
+      refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
+        (Or.inr ⟨_, hcapa.symm⟩) ?_
+      obtain ⟨out', π', he', hp⟩ := ih
+        (hl.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
+        hc (π_l' ++ [PathElem.loan]) hcapa
+      refine ⟨out', π', ?_, hp⟩
+      simp only [Value.dissolveAt]
+      exact .cyclicResBorrow rfl hP hk hl' he'
   | base hP hout =>
       refine PlaceEval.dissolveCorr_lift hwf.declsWf hvv'
         (Or.inr ⟨_, hcapa.symm⟩) ?_

@@ -274,6 +274,17 @@ theorem value_subst_wellFormed {D : BC.DeclCtx} {δ δ' : BC.TyVarCtx}
       rw [BC.Value.subst]
       exact BC.Value.WellFormed.mutBorrow_iff.mpr
         ⟨compat_subst hD hp.arityOk hc, ihp hp, ihc hwc⟩
+  | resLoan α p c β f ihp ihc ihf =>
+      obtain ⟨hpc, hpf, hp, hc, hf⟩ := BC.Value.WellFormed.resLoan_iff.mp hw
+      rw [BC.Value.subst]
+      exact BC.Value.WellFormed.resLoan_iff.mpr
+        ⟨compat_subst hD hp.arityOk hpc, compat_subst hD hp.arityOk hpf,
+          ihp hp, ihc hc, ihf hf⟩
+  | resBorrow α p β f ihp ihf =>
+      obtain ⟨hpf, hp, hf⟩ := BC.Value.WellFormed.resBorrow_iff.mp hw
+      rw [BC.Value.subst]
+      exact BC.Value.WellFormed.resBorrow_iff.mpr
+        ⟨compat_subst hD hp.arityOk hpf, ihp hp, ihf hf⟩
   | shrBorrow α t ih | mutLoan α t ih | shrLoan α t ih | box t ih | bot t ih =>
       rw [BC.Value.subst, BC.Value.WellFormed]
       rw [BC.Value.WellFormed] at hw

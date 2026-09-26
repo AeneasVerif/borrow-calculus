@@ -66,7 +66,7 @@ theorem Env.ClosedCycles.snapshot_partners
         bases ℓ = c.toBC := by
   intro P vis ℓ α τ_f τs hr
   obtain ⟨π_b, β, τ_p, τ_c, c, hc, hprefix⟩ :=
-    hclosed (EnvRead.base (π := ⟨i, P⟩) hlook hr)
+    hclosed.1 (EnvRead.base (π := ⟨i, P⟩) hlook hr)
   have hpos : π_b.pos = i := hprefix.1
   have heq := htable hc
   cases hc with
@@ -86,30 +86,48 @@ theorem Value.cyclicSnapshot_pairs
     (hp : ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
       ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ β τ_p τ_c c) ∧
         bases ℓ = c.toBC)
+    (hpairs : CyclicPairs D Δ Γ v)
     (hw : (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow) :
     CyclicPairs D Δ Γ (v.cyclicSnapshot bases hidden) := by
-  intro P vis ℓ α τ_f τs hr
   have hrel := v.cyclicSnapshot_repr hidden hD hv hb
-  obtain ⟨old, hold, hsub⟩ := hrel.read_back hr
-  obtain ⟨oldBase, oldSuffix, heq, hbase, hsuffix⟩ := hsub.invert_back
-  subst old
-  obtain ⟨mode, hout⟩ := hold.cyclicSnapshot bases hidden
-  rw [Value.cyclicSnapshot] at hout
-  have heq := hr.det hout
-  cases heq
-  obtain ⟨Q, β, τ_p, τ_c, c, hc, htable⟩ := hp _ _ _ _ _ _ hold
-  obtain ⟨mode, hcout⟩ := hc.cyclicSnapshot bases hidden
-  rw [Value.cyclicSnapshot] at hcout
-  have hcw := (hv.read_at hc).2.2.2.1
-  have hcw' := (hw.read_at hcout).2.2.2.1
-  have hcb := hb.subread hc
-  have hpayloadBounds := hcb.subread (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
-  have hpayloadRepr := c.cyclicSnapshot_repr true hD hcw hpayloadBounds
-  have hdec := hpayloadRepr.toBC_subtype
-    (c.cyclicSnapshot_ordinaryBases true hpayloadBounds) hcw hcw'
-  refine ⟨Q, β, τ_p, τ_c, c.cyclicSnapshot bases true, hcout, ?_⟩
-  rw [htable]
-  exact hdec
+  constructor
+  · intro P vis ℓ α τ_f τs hr
+    obtain ⟨old, hold, hsub⟩ := hrel.read_back hr
+    obtain ⟨oldBase, oldSuffix, heq, hbase, hsuffix⟩ := hsub.invert_back
+    subst old
+    obtain ⟨mode, hout⟩ := hold.cyclicSnapshot bases hidden
+    rw [Value.cyclicSnapshot] at hout
+    have heq := hr.det hout
+    cases heq
+    obtain ⟨Q, β, τ_p, τ_c, c, hc, htable⟩ := hp _ _ _ _ _ _ hold
+    obtain ⟨mode, hcout⟩ := hc.cyclicSnapshot bases hidden
+    rw [Value.cyclicSnapshot] at hcout
+    have hcw := (hv.read_at hc).2.2.2.1
+    have hcw' := (hw.read_at hcout).2.2.2.1
+    have hcb := hb.subread hc
+    have hpayloadBounds := hcb.subread (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
+    have hpayloadRepr := c.cyclicSnapshot_repr true hD hcw hpayloadBounds
+    have hdec := hpayloadRepr.toBC_subtype
+      (c.cyclicSnapshot_ordinaryBases true hpayloadBounds) hcw hcw'
+    refine ⟨Q, β, τ_p, τ_c, c.cyclicSnapshot bases true, hcout, ?_⟩
+    rw [htable]
+    exact hdec
+  · intro P vis ℓ β₀ β f ts current hr
+    obtain ⟨old, hold, hsub⟩ := hrel.read_back hr
+    obtain ⟨c, rfl, hcurrent⟩ := hsub.invert_back
+    obtain ⟨mode, hout⟩ := hold.cyclicSnapshot bases hidden
+    rw [Value.cyclicSnapshot] at hout
+    have heq := hr.det hout
+    cases heq
+    obtain ⟨Q, b, fb, p, tsb, hborrow, ht, hf⟩ := hpairs.2 hold
+    obtain ⟨mode, hborrow'⟩ := hborrow.cyclicSnapshot bases hidden
+    rw [Value.cyclicSnapshot] at hborrow'
+    have hcw := (hv.read_at hold).2.2.2.1
+    have hcw' := (hw.read_at hout).2.2.2.1
+    have hbc := (hb.subread hold).subread (Read.cyclicResLoan rfl rfl (.base rfl rfl))
+    have hdec := (c.cyclicSnapshot_repr true hD hcw hbc).toBC_subtype
+      (c.cyclicSnapshot_ordinaryBases true hbc) hcw hcw'
+    exact ⟨Q, b, fb, p, tsb, hborrow', hdec.trans ht, hf⟩
 
 end BorrowCheck.LLBCA
 

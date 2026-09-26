@@ -36,6 +36,13 @@ theorem bc_valid_intersection {Γ Ξ : BC.LftCtx} {τ : BC.Value}
     (hΓ : τ.AllValidLifetimes Γ) (hΞ : τ.AllValidLifetimes Ξ) :
     τ.AllValidLifetimes (liveIntersection Γ Ξ) := by
   induction τ using BC.Value.induct with
+  | resLoan α p c β f ihp ihc ihf =>
+      exact ⟨opt_live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
+        ihp hΓ.2.2.1 hΞ.2.2.1, ihc hΓ.2.2.2.1 hΞ.2.2.2.1,
+        ihf hΓ.2.2.2.2 hΞ.2.2.2.2⟩
+  | resBorrow α p β f ihp ihf =>
+      exact ⟨opt_live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
+        ihp hΓ.2.2.1 hΞ.2.2.1, ihf hΓ.2.2.2 hΞ.2.2.2⟩
   | lit l => trivial
   | var name => trivial
   | tuple τs ih =>
@@ -70,6 +77,40 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
     (hΓ : v.AllValidLifetimes Γ) (hΞ : v.AllValidLifetimes Ξ) :
     v.AllValidLifetimes (liveIntersection Γ Ξ) := by
   cases v with
+  | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+      exact ⟨live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
+        live_intersection hΓ.2.2.1 hΞ.2.2.1, live_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        runtime_valid_intersection c hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.2.1 hΞ.2.2.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.2.2.1 hΞ.2.2.2.2.2.2.1,
+        fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2.2.2 t ht)⟩
+  | resBorrow ℓ α₀ α p ts β₀ β f =>
+      exact ⟨live_intersection hΓ.1 hΞ.1, live_intersection hΓ.2.1 hΞ.2.1,
+        live_intersection hΓ.2.2.1 hΞ.2.2.1, opt_live_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.2.1 hΞ.2.2.2.2.2.1,
+        fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2.2 t ht)⟩
+  | activatedResLoan α p c β f l =>
+      exact ⟨opt_live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
+        runtime_valid_intersection l hΓ.2.2.1 hΞ.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2.2 hΞ.2.2.2.2.2⟩
+  | activatedResBorrow α p β f b =>
+      exact ⟨opt_live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
+        runtime_valid_intersection b hΓ.2.2.1 hΞ.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.2 hΞ.2.2.2.2⟩
+  | cyclicResLoan vis ℓ β₀ β f ts c =>
+      exact ⟨live_intersection hΓ.1 hΞ.1, live_intersection hΓ.2.1 hΞ.2.1,
+        runtime_valid_intersection c hΓ.2.2.1 hΞ.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        fun t ht => bc_valid_intersection (hΓ.2.2.2.2 t ht) (hΞ.2.2.2.2 t ht)⟩
+  | cyclicResBorrow ℓ β₀ β f p ts =>
+      exact ⟨live_intersection hΓ.1 hΞ.1, opt_live_intersection hΓ.2.1 hΞ.2.1,
+        bc_valid_intersection hΓ.2.2.1 hΞ.2.2.1,
+        bc_valid_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
+        fun t ht => bc_valid_intersection (hΓ.2.2.2.2 t ht) (hΞ.2.2.2.2 t ht)⟩
   | lit l => trivial
   | var name v => exact runtime_valid_intersection v hΓ hΞ
   | tuple vs =>

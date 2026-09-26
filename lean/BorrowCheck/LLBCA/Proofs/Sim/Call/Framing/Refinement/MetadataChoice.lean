@@ -114,9 +114,7 @@ theorem reorganization_endLifetimes_caller_framed
         Read b.2 P (.var name w) → w.Frozen Γ₀) ∧
       Ω'.outFrames = Ω.outFrames.dropDeadHidden := by
   have hi := hinv.toReorgInvariant hgroup hall hend
-  have hclosed : Ω.ClosedCycles := by
-    intro π vis ℓ α τf τs hr
-    exact hinv.closedCycles hr
+  have hclosed : Ω.ClosedCycles := hinv.closedCycles
   obtain ⟨Ω_f, hsteps, hif, hnone, hclosedf, hvf, hframe⟩ :=
     cleanup_run_caller_framed hf hi hclosed hvars
   obtain ⟨Ω_m, hmetadata₀, hwm, hdm, hcm, htom⟩ := hif.finish hnone hclosedf

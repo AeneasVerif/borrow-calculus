@@ -107,8 +107,7 @@ private theorem source_statement_step
         operand_sim_held_framed hf hcs hty hop' hinv hv
       obtain ⟨lty, rfl⟩ := BC.Value.IsLitType.exists_lit hlit
       simp only [BC.Value.subst] at hvtype
-      obtain ⟨lv, rfl, hlv⟩ :=
-        (toBC_lit_inv hvtype).resolve_right (Env.SimInvariant.head_hiddenMutLoan_elim hi')
+      obtain ⟨lv, rfl, hlv⟩ := hi'.head_lit_inv hvtype
       have hi₁ := simInvariant_tail_lit hi'
       have hv₁ := tail_var_frozen hv'
       have hf₁ : FrameTransport saved E'.outFrames := by rw [hout]; exact hsaved
@@ -146,7 +145,7 @@ private theorem source_statement_step
   | @matchCons Ξ Ω_s s Out p π T c τs υs branches b_l l Out_l
       he hacc hget hbody hsubset =>
       subst s
-      have hacc' := envAccess_subst (ht.morph Ξ hsig) hacc
+      have hacc' := envAccess_subst_lift (ht.morph Ξ hsig) hacc
       simp only [substCapa, BC.Value.subst] at hacc'
       rw [← hb] at hacc'
       obtain ⟨cons, αs₀, τs₀, vs, π_v, hplace⟩ :=
@@ -161,7 +160,7 @@ private theorem source_statement_step
       he hacc hT hbounds hcover hwrites hbranches hsubsets =>
       subst s
       have hL : σ.lft = σ.applyLft := rfl
-      have hacc' := envAccess_subst (ht.morph Ξ hsig) hacc
+      have hacc' := envAccess_subst_lift (ht.morph Ξ hsig) hacc
       simp only [substCapa, BC.Value.subst, hL] at hacc'
       rw [← hb] at hacc'
       have hwadt := envAccess_wellFormed hw hacc

@@ -31,6 +31,11 @@ def Value.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
   | .shrBorrow _ τ => τ.WellFormed D Δ
   | .mutLoan _ τ => τ.WellFormed D Δ
   | .shrLoan _ τ => τ.WellFormed D Δ
+  | .resBorrow _ τ_p _ τ_f =>
+      Compat D τ_p τ_f ∧ τ_p.WellFormed D Δ ∧ τ_f.WellFormed D Δ
+  | .resLoan _ τ_p τ_c _ τ_f =>
+      Compat D τ_p τ_c ∧ Compat D τ_p τ_f ∧
+        τ_p.WellFormed D Δ ∧ τ_c.WellFormed D Δ ∧ τ_f.WellFormed D Δ
   | .box τ => τ.WellFormed D Δ
   | .adt T αs τs =>
       (∃ T_d, D.HasTypeDecl T T_d ∧
@@ -53,6 +58,7 @@ def Value.WellFormed (D : DeclCtx) (Δ : TyVarCtx) : Value → Prop
     all_goals
       simp only [Value.tuple.sizeOf_spec, Value.mutBorrow.sizeOf_spec,
         Value.shrBorrow.sizeOf_spec, Value.mutLoan.sizeOf_spec,
+        Value.resLoan.sizeOf_spec, Value.resBorrow.sizeOf_spec,
         Value.shrLoan.sizeOf_spec, Value.box.sizeOf_spec,
         Value.adt.sizeOf_spec, Value.cons.sizeOf_spec, Value.bot.sizeOf_spec]
     all_goals
