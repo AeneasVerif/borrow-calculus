@@ -565,8 +565,23 @@ private theorem SharedSubtypeVT.constructor_source
       exact ((BC.LftDead.leDead hd hb).not_live hvl.2.2.1).elim
   | resBorrow hv ha hb hm hc hs =>
       subst v
-      have hd := hs.constructor_resBorrow_dead htl hh
-      exact ((BC.LftDead.leDead hd ha).not_live hvl.1).elim
+      cases τ with
+      | box | tuple | cons =>
+          have hd := hs.constructor_resBorrow_dead htl trivial
+          exact ((BC.LftDead.leDead hd ha).not_live hvl.1).elim
+      | mutBorrow α p c =>
+          cases α with
+          | none => trivial
+          | some =>
+              have hd := hs.constructor_resBorrow_dead htl trivial
+              exact ((BC.LftDead.leDead hd ha).not_live hvl.1).elim
+      | shrBorrow α c =>
+          cases α with
+          | none => trivial
+          | some =>
+              have hd := hs.constructor_resBorrow_dead htl trivial
+              exact ((BC.LftDead.leDead hd ha).not_live hvl.1).elim
+      | lit | var | mutLoan | shrLoan | resLoan | resBorrow | adt | bot => trivial
   | cyclicResLoan hv hb hm hs =>
       subst v
       have hd := hs.constructor_mutLoan_dead rfl htl hh
@@ -882,16 +897,16 @@ theorem SharedSubtypeVT.constructor_pullback
     exact ⟨_, hc', .shrLoanRight rfl hs, .shrLoanLeft rfl rfl ht⟩
   by_cases hactiveL : ∃ α p c β f child, v = .activatedResLoan α p c β f child
   · obtain ⟨α, p, c, β, f, child, rfl⟩ := hactiveL
-    have hs := hold.activatedResLoan_constructor hli hheadI
-    have ht := hnew.activatedResLoan_constructor hlt hheadT
+    have hs := hold.activatedResLoan_constructor hli hheadI hw
+    have ht := hnew.activatedResLoan_constructor hlt hheadT (hnew.wellFormed hD hvw)
     obtain ⟨ζ, hc, hs, ht⟩ :=
       constructor_pullback hwf (hr.append (.activatedResLoan rfl rfl (.base rfl rfl)))
         hw hli hlb hbase hctor hs ht
     exact ⟨ζ, hc, .activatedResLoanSkip rfl hs, ht⟩
   by_cases hactiveB : ∃ α p β f child, v = .activatedResBorrow α p β f child
   · obtain ⟨α, p, β, f, child, rfl⟩ := hactiveB
-    have hs := hold.activatedResBorrow_constructor hli hheadI
-    have ht := hnew.activatedResBorrow_constructor hlt hheadT
+    have hs := hold.activatedResBorrow_constructor hli hheadI hw
+    have ht := hnew.activatedResBorrow_constructor hlt hheadT (hnew.wellFormed hD hvw)
     obtain ⟨ζ, hc, hs, ht⟩ :=
       constructor_pullback hwf (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl)))
         hw hli hlb hbase hctor hs ht

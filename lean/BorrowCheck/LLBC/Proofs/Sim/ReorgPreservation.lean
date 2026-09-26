@@ -644,7 +644,9 @@ theorem MemoryFacts.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hbc : ∀ {P u}, Read v' P u → u.toBC.WellFormed D Δ.toBC)
     (ha : v'.AnnotationsWf D Δ.toBC) (hctor : v'.CtorWf D Δ.toBC)
     (hcopy : ∀ {ℓ P α₀ τ₀ α τ}, v' = .shrBorrow ℓ P α₀ τ₀ α τ →
-      τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ) : MemoryFacts D Δ v' := by
+      τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ)
+    (hreserved : ∀ {vis ℓ α₀ α p c β₀ β f ts},
+      v' = .resLoan vis ℓ α₀ α p c β₀ β f ts → BC.Compat D c.toBC f) : MemoryFacts D Δ v' := by
   have hw := hbc (.base rfl rfl)
   obtain ⟨μ, hμ, hview⟩ := OperandPreservation.LayoutTree.compatible h.layout hr
   obtain ⟨ν, hν, hview'⟩ := OperandPreservation.layout_of_related hdecl hr'
@@ -652,7 +654,7 @@ theorem MemoryFacts.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
   subst ν
   have hcomp := BC.Compat.ofShape h.root.layout.bcWf hw hshape
   have hsubst := Call.compat_subst (σ := Δ.layoutSubst) hD h.root.layout.bcWf.arityOk hcomp
-  exact ⟨⟨hw, hview'.symm.trans (hview.trans hsubst), hcopy⟩, ha, hctor⟩
+  exact ⟨⟨hw, hview'.symm.trans (hview.trans hsubst), hcopy, hreserved⟩, ha, hctor⟩
 
 theorem Value.MemoryWf.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v v' : Value} {w w' : LLBC.Value} (hD : D.WellFormed)
@@ -663,7 +665,10 @@ theorem Value.MemoryWf.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     (ha : v'.AnnotationsWf D Δ.toBC) (hctor : v'.CtorWf D Δ.toBC)
     (hcopy : ∀ {ℓ P α₀ τ₀ α τ}, v' = .shrBorrow ℓ P α₀ τ₀ α τ →
       τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ)
-    (hchildren : ∀ {e u}, v'.childAt e = some u → u.MemoryWf D Δ) : v'.MemoryWf D Δ := by
+    (hchildren : ∀ {e u}, v'.childAt e = some u → u.MemoryWf D Δ)
+    (hreserved : ∀ {vis ℓ α₀ α p c β₀ β f ts},
+      v' = .resLoan vis ℓ α₀ α p c β₀ β f ts → BC.Compat D c.toBC f := by
+        intros; contradiction) : v'.MemoryWf D Δ := by
   have hbc : ∀ {P u}, Read v' P u → u.toBC.WellFormed D Δ.toBC := by
     intro P u hu
     cases P with
@@ -682,7 +687,7 @@ theorem Value.MemoryWf.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
         obtain ⟨u, hg, hq⟩ := Read.cons_iff.mp hr
         exact OperandPreservation.LayoutTree.declared (hchildren hg).layout hq
   apply Value.MemoryWf.of_children
-  · exact MemoryFacts.of_shape_layout hD hd hshape h hr hr' hl hbc ha hctor hcopy
+  · exact MemoryFacts.of_shape_layout hD hd hshape h hr hr' hl hbc ha hctor hcopy hreserved
   · exact hchildren
 
 theorem Value.MemoryWf.of_subtype_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -695,9 +700,12 @@ theorem Value.MemoryWf.of_subtype_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hcopy : ∀ {ℓ P α₀ τ₀ α τ}, v' = .shrBorrow ℓ P α₀ τ₀ α τ →
       τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ)
     (hchildren : ∀ {e u}, v'.childAt e = some u → u.MemoryWf D Δ)
-    (hweak : v.WeakWellFormed D Δ := by assumption) : v'.MemoryWf D Δ :=
+    (hweak : v.WeakWellFormed D Δ := by assumption)
+    (hreserved : ∀ {vis ℓ α₀ α p c β₀ β f ts},
+      v' = .resLoan vis ℓ α₀ α p c β₀ β f ts → BC.Compat D c.toBC f := by
+        intros; contradiction) : v'.MemoryWf D Δ :=
   Value.MemoryWf.of_shape_layout hD hdecl (hs.toBC_shape hD hweak)
-    h hr hr' hl hw ha hctor hcopy hchildren
+    h hr hr' hl hw ha hctor hcopy hchildren hreserved
 
 theorem Value.MemoryWf.deadMutBorrowNone {D : BC.DeclCtx} {Δ : TyVarCtx}
     {α : Option Lifetime} {τ_p τ_c : BC.Value}
@@ -705,7 +713,7 @@ theorem Value.MemoryWf.deadMutBorrowNone {D : BC.DeclCtx} {Δ : TyVarCtx}
     (Value.deadMutBorrow α τ_p τ_c none).MemoryWf D Δ := by
   have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw
   apply Value.MemoryWf.of_children
-  · refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩
+  · refine ⟨⟨?_, ?_, ?_, by intros; contradiction⟩, ?_, ?_⟩
     · simpa only [Value.toBC] using hw
     · apply BC.Compat.refl
       simp [Value.operandLayout, Value.toBC]
@@ -722,7 +730,7 @@ theorem Value.MemoryWf.deadShrBorrowNone {D : BC.DeclCtx} {Δ : TyVarCtx}
     {α : Option Lifetime} {τ : BC.Value} (hw : τ.WellFormed D Δ.toBC) :
     (Value.deadShrBorrow α τ none).MemoryWf D Δ := by
   apply Value.MemoryWf.of_children
-  · refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩
+  · refine ⟨⟨?_, ?_, ?_, by intros; contradiction⟩, ?_, ?_⟩
     · simpa only [Value.toBC, BC.Value.WellFormed] using hw
     · apply BC.Compat.refl
       simp [Value.operandLayout, Value.toBC]
@@ -741,7 +749,7 @@ theorem Value.MemoryWf.cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     (Value.cyclicMutBorrow ℓ β τ_p τ_c v).MemoryWf D Δ := by
   have hparts := BC.Value.WellFormed.mutBorrow_iff.mp hw
   apply Value.MemoryWf.of_children
-  · refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩
+  · refine ⟨⟨?_, ?_, ?_, by intros; contradiction⟩, ?_, ?_⟩
     · simpa only [Value.toBC] using hw
     · apply BC.Compat.refl
       simp [Value.operandLayout, Value.toBC]
@@ -760,7 +768,7 @@ theorem Value.MemoryWf.fakeMutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     {α : Option Lifetime} {v : Value} (hv : v.MemoryWf D Δ) :
     (Value.fakeMutLoan α v).MemoryWf D Δ := by
   apply Value.MemoryWf.of_children
-  · refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩
+  · refine ⟨⟨?_, ?_, ?_, by intros; contradiction⟩, ?_, ?_⟩
     · simpa only [Value.toBC, BC.Value.WellFormed] using hv.root.layout.bcWf
     · simp only [Value.operandLayout, Value.toBC, BC.Value.subst]
       exact hv.root.layout.aligned.trans (BC.Compat.mutLoan rfl (.refl rfl)).symm

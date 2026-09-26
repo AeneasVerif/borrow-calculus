@@ -608,13 +608,16 @@ private theorem subtype_result {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   have hw' := (hs.weak_compat hD hw).1
   refine ⟨w', hr', hc, ?_⟩
   apply Value.MemoryWf.of_subtype_layout hD ?_ hs hm hr hr' hc.layout
-    hw'.toBC hw'.annotationsWf (hw'.ctorWf hD) ?_ hchildren hw
+    hw'.toBC hw'.annotationsWf (hw'.ctorWf hD) ?_ hchildren hw ?_
   · intro T tag cons αs ts vs he
     subst v'
     exact OperandPreservation.Declared.of_weak hw' (.base rfl rfl)
   · intro ℓ P α₀ τ₀ α τ he
     subst v'
     exact ⟨hw'.2.1, hw'.1⟩
+  · intros; rename_i he
+    subst v'
+    exact hw'.2.1.trans hw'.2.2.1
 
 theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Α : BC.LftSet} {Λ : Finset LoanId} {v v' : Value}

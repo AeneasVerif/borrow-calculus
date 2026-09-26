@@ -930,11 +930,33 @@ theorem Value.EndLifetimes.memoryWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     exact ((he_x.toBC (hnu.read hx₀)).wellFormed_compat hD).1.mp (hmu.atRead hx₀).layout.bcWf
   obtain ⟨w, hrel⟩ := ToLLBC.exists D Δ u
   have hrel' := he_u.toLLBC hD hmu.root.annotations hrel
-  exact MemoryFacts.of_shape_layout hD
+  apply MemoryFacts.of_shape_layout hD
     (he_u.declared (OperandPreservation.LayoutTree.declared hmu.layout))
     hbc.shape.symm hmu hrel hrel' rfl hnewBC
     (he_u.annotationsWf hD hmu.root.annotations) (he_u.ctorWf hD hmu.root.ctor hnu)
     (ending_copyView he_u hD hmu.root)
+  intros; rename_i heq
+  subst u'
+  cases he_u with
+  | resLoan hs ht hp hc hf hlen hts =>
+      subst u
+      cases ht
+      have hcurrent := (hc.toBC (hnu.read (.resLoan rfl rfl (.base rfl rfl)))).wellFormed_compat
+        (Δ := Δ.toBC) hD
+      have hcurrentWf := (hmu.read (.resLoan rfl rfl (.base rfl rfl))).root.layout.bcWf
+      have hannotations := hmu.root.annotations
+      simp only [Value.AnnotationsWf] at hannotations
+      have hfutureWf := hannotations.2.1
+      exact (hcurrent.2 hcurrentWf).symm.trans
+        ((hmu.root.layout.reservedCopyView rfl).trans
+          ((hf.wellFormed_compat hD).2 hfutureWf))
+  | lit hs ht | var hs ht | tuple hs ht | mutLoan hs ht | mutBorrow hs ht
+  | deadMutBorrowNone hs ht | deadMutBorrowSome hs ht | cyclicMutLoan hs ht
+  | cyclicMutBorrow hs ht | virtualMutLoan hs ht | fakeMutLoan hs ht | shrLoan hs ht
+  | shrBorrow hs ht | deadShrBorrowNone hs ht | deadShrBorrowSome hs ht | box hs ht
+  | adt hs ht | cons hs ht | botNone hs ht | botSome hs ht | resBorrow hs ht
+  | cyclicResBorrow hs ht | cyclicResLoan hs ht | activatedResLoan hs ht
+  | activatedResBorrow hs ht => cases ht
 
 theorem Env.EndLifetimes.memory {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (he : Env.EndLifetimes D Γ Ω Ω') (hm : ReorgMemory D Δ Ω)
@@ -1695,12 +1717,32 @@ theorem Value.MemoryWf.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
     simpa only [Value.toBC_substLifetimes_eq] using bc_lifetime_wf hD σ (hmu.atRead hx₀).layout.bcWf
   obtain ⟨w, hrel⟩ := ToLLBC.exists D Δ u
   have hrel' := hrel.substLifetimes hD hmu σ
-  exact MemoryFacts.of_shape_layout hD
+  apply MemoryFacts.of_shape_layout hD
     (OperandPreservation.Declared.substLifetimes σ
       (OperandPreservation.LayoutTree.declared hmu.layout))
     hshape hmu hrel hrel' rfl hnewBC
     (hmu.root.annotations.substLifetimes hD σ) (Value.CtorWf.substLifetimes hD σ hmu.root.ctor)
     (renamed_copyView hD σ hmu.root)
+  intros; rename_i heq
+  cases u with
+  | resLoan vis ℓ a₀ a p c b₀ b f ts =>
+      simp only [Value.substLifetimes, Value.resLoan.injEq] at heq
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
+      rw [Value.toBC_substLifetimes_eq]
+      have hcurrentWf := (hmu.read (.resLoan rfl rfl (.base rfl rfl))).root.layout.bcWf
+      have hannotations := hmu.root.annotations
+      simp only [Value.AnnotationsWf] at hannotations
+      exact (bc_lifetime_compat hD σ hcurrentWf).symm.trans
+        ((hmu.root.layout.reservedCopyView rfl).trans
+          (bc_lifetime_compat hD σ hannotations.2.1))
+  | deadMutBorrow a p c ov | deadShrBorrow a p ov | bot ov p =>
+      cases ov with
+      | none => simp only [Value.substLifetimes, reduceCtorEq] at heq
+      | some u => simp only [Value.substLifetimes, reduceCtorEq] at heq
+  | lit | var | tuple | mutLoan | mutBorrow | cyclicMutLoan | cyclicMutBorrow
+  | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow | activatedResBorrow
+  | cyclicResBorrow | resBorrow | activatedResLoan | cyclicResLoan | box | adt =>
+      simp only [Value.substLifetimes, reduceCtorEq] at heq
 
 theorem Env.bindings_substLifetimes_eq (σ : Lifetime → Lifetime) (Ω : Env) :
     (Ω.substLifetimes σ).bindings = Ω.bindings.map (fun p => (p.1, p.2.substLifetimes σ)) := by
