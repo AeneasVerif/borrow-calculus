@@ -5,6 +5,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.SharedAccessPreparation
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Current.VisibleCurrentConstruction
 
 @[expose] public section
 
@@ -32,10 +33,10 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c := by
   rcases updateViewPlace_construction hD hinv hacc hT hpl hwr with hphysical | hshared
-  · obtain ⟨Ω_l, -, hr, hi, he⟩ := hphysical.refines hT hinv
+  · obtain ⟨Ω_l, hr, hi, he, -⟩ := hphysical.refines hT hinv
     exact ⟨Ω_l, hr, hi, he⟩
   · obtain ⟨π_b, ℓ, P_b, α₀, τ₀, α, σ, σ', Q, Pi_b,
-      hread, hfind, -, hspine, hnonempty, hacc_b, hwr_b, hlift, hcont⟩ := hshared
+      hread, hfind, -, hspine, -, hacc_b, hwr_b, hlift, hcont⟩ := hshared
     have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
     have hlocal := Env.wellFormed_read_at hwf.bindingsWf hread
@@ -76,7 +77,7 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     obtain ⟨Ω₁, w, η, hprep, hrw, hvw, -, hη, -, -, -⟩ :=
       shared_access_preparation hinv hread hview_i hw_i hal_i hal_w
         hbelow hacc_w hT hc hpe' hwrite_w
-    obtain ⟨τ₁, hr₁, -, -⟩ := hprep.shared_spine hinv hread hspine
+    obtain ⟨τ₁, hr₁, -, -⟩ := hprep.visible_shared_spine hread hspine
     have heq := hrw.det hr₁
     cases heq
     have hinv₁ := hprep.refinement.preserves hinv
@@ -85,10 +86,10 @@ theorem refinePlace_sim {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
     have hwhole := hvw.trans hwf₁.declsWf
       (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
     have hready := (hwhole.shrBorrow_components hal.1).2
-    apply hprep.finish_constructor hinv hfind hread hspine hnonempty
+    apply hprep.finish_visible_constructor hinv hfind hread hspine
       hacc_b hT hc hwr_b ⟨τ₁, hr₁, hready⟩
     intro initial hbelow hready
-    obtain ⟨selected, -, hbc, hw⟩ := hcont initial hbelow hready
+    obtain ⟨selected, hbc, hw⟩ := hcont initial hbelow hready
     exact ⟨selected, hw, hbc⟩
 
 end BorrowCheck.LLBCA

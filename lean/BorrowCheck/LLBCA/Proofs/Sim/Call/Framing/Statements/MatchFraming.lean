@@ -50,8 +50,7 @@ theorem finish_constructor_caller_image
     (hfind : Ω.findVarPos x = some π.pos)
     (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
-      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
-    (hnonempty : α ≠ none)
+      VisibleViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
@@ -63,17 +62,17 @@ theorem finish_constructor_caller_image
         selected.toBC = Ω_c) :
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC := by
-  obtain ⟨η, hr₁, hs₁, hbelow⟩ := h.shared_spine hinv hr hs
+  obtain ⟨η, hr₁, hs₁, hbelow⟩ := h.visible_shared_spine hr hs
   obtain ⟨η', hr', hready⟩ := hready
   have heq := hr'.det hr₁
   cases heq
   obtain ⟨selected, hwselected, hbc⟩ := hchosen η hbelow hready
   obtain ⟨Ω_l, hwfinal, houtputs⟩ :=
-    h.write_current_image hinv hr hs hwselected
+    h.write_visible_image hr hs hwselected
   have hinv₁ := h.refinement.preserves hinv
   have hfind₁ := (h.findVarPos_eq x).trans hfind
   obtain ⟨href, hinv_l⟩ :=
-    hwfinal.current_constructor_refines hinv₁ hfind₁ hr₁ hs₁ hnonempty
+    hwfinal.visible_current_constructor_refines hinv₁ hfind₁ hr₁ hs₁
       hready hacc hT hc hwr
   have hout := write_outFrames_current (Env.lt_curFrame_length_of_findVarPos hfind₁) hwfinal
   exact ⟨Ω_l, h.refinement.trans href, hinv_l, houtputs.trans hbc,
@@ -98,10 +97,11 @@ theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     ∃ Ω_l, Refine D Δ Γ Ω Ω_l ∧ Env.SimInvariant D Δ Γ [] Ω_l ∧
       Ω_l.toBC = Ω_c ∧ Ω_l.outFrames.toBC = Ω.outFrames.toBC := by
   rcases updateViewPlace_construction hD hinv hacc hT hpl hwr with hphysical | hshared
-  · obtain ⟨Ω_l, hu, hr, hi, he⟩ := hphysical.refines hT hinv
-    exact ⟨Ω_l, hr, hi, he, congrArg Env.toBC (updateViewPlace_outFrames hu)⟩
+  · obtain ⟨Ω_l, hr, hi, he, π_w, w, hfind, hwrite⟩ := hphysical.refines hT hinv
+    have hout := write_outFrames_current (Env.lt_curFrame_length_of_findVarPos hfind) hwrite
+    exact ⟨Ω_l, hr, hi, he, congrArg Env.toBC hout⟩
   · obtain ⟨π_b, ℓ, P_b, α₀, τ₀, α, σ, σ', Q, Pi_b,
-      hread, hfind, hphysical, hspine, hnonempty, hacc_b, hwr_b, hlift, hcont⟩ := hshared
+      hread, hfind, hphysical, hspine, -, hacc_b, hwr_b, hlift, hcont⟩ := hshared
     have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
       simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
     have hlocal := Env.wellFormed_read_at hwf.bindingsWf hread
@@ -140,7 +140,7 @@ theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     obtain ⟨Ω₁, w, η, hprep, hrw, hvw, hη₀, hη, hvalid, hfrozen, hctor⟩ :=
       shared_access_preparation hinv hread hview_i hw_i hal_i hal_w
         hbelow hacc_w hT hc hpe' hwrite_w
-    obtain ⟨τ₁, hr₁, hs₁, hbelow₁⟩ := hprep.shared_spine hinv hread hspine
+    obtain ⟨τ₁, hr₁, hs₁, hbelow₁⟩ := hprep.visible_shared_spine hread hspine
     have heq := hrw.det hr₁
     cases heq
     have hinv₁ := hprep.refinement.preserves hinv
@@ -149,10 +149,10 @@ theorem refinePlace_caller_image {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     have hwhole := hvw.trans hwf₁.declsWf
       (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
     have hready := (hwhole.shrBorrow_components hal.1).2
-    apply finish_constructor_caller_image hprep hinv hfind hread hspine hnonempty
+    apply finish_constructor_caller_image hprep hinv hfind hread hspine
       hacc_b hT hc hwr_b ⟨τ₁, hr₁, hready⟩
     intro initial hbelow hready
-    obtain ⟨selected, hu, hbc, hw⟩ := hcont initial hbelow hready
+    obtain ⟨selected, hbc, hw⟩ := hcont initial hbelow hready
     exact ⟨selected, hw, hbc⟩
 
 end BorrowCheck.LLBCA.Call

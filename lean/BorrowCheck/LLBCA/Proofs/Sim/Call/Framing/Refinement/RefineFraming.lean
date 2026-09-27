@@ -22,7 +22,7 @@ theorem physical_view_frameTransport
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames := by
   obtain ⟨π, w, Ω_l, hr, hfind, hphysical, hwf, hto, hsub, htow,
-    halw, hwfw, hml, hmb, hsb, huv, hwrite, hbc⟩ := h
+    halw, hwfw, hml, hmb, hsb, hwrite, hbc⟩ := h
   have hwfBC := hwfw.toBC
   rw [htow] at hwfBC
   obtain ⟨T_d', hT', hτ, hc, hlen, hfields⟩ := (BC.Value.WellFormed.cons_iff.mp hwfBC).2.1
@@ -83,8 +83,7 @@ theorem finish_constructor_frameTransport
     (hfind : Ω.findVarPos x = some π.pos) (hnoVar : PathElem.var ∉ π.projs)
     (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
-      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
-    (hnonempty : α ≠ none)
+      VisibleViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
@@ -98,17 +97,17 @@ theorem finish_constructor_frameTransport
       Ω_l.toBC = Ω_c ∧
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       FrameTransport Ω.outFrames Ω_l.outFrames := by
-  obtain ⟨η, hr₁, hs₁, hbelow⟩ := h.preparation.shared_spine hinv hr hs
+  obtain ⟨η, hr₁, hs₁, hbelow⟩ := h.preparation.visible_shared_spine hr hs
   obtain ⟨η', hr', hready⟩ := hready
   have heq := hr'.det hr₁
   cases heq
   obtain ⟨selected, hwselected, hbc⟩ := hchosen η hbelow hready
   obtain ⟨Ω_l, hwfinal, houtputs⟩ :=
-    h.preparation.write_current_image hinv hr hs hwselected
+    h.preparation.write_visible_image hr hs hwselected
   have hinv₁ := h.refinement.preserves hinv
   have hfind₁ := (h.findVarPos_eq x).trans hfind
-  obtain ⟨href, hi⟩ := hwfinal.current_constructor_refines hinv₁
-    hfind₁ hr₁ hs₁ hnonempty hready hacc hT hc hwr
+  obtain ⟨href, hi⟩ := hwfinal.visible_current_constructor_refines hinv₁
+    hfind₁ hr₁ hs₁ hready hacc hT hc hwr
   have hout := write_outFrames_current (Env.lt_curFrame_length_of_findVarPos hfind₁) hwfinal
   have hv := write_var_frozen_no_var (h.support.payloads Γ₀ hvars) hwfinal hnoVar
     (by intro Q name w hread; obtain ⟨he, hv⟩ := hread.shrBorrow_eq; cases hv)
@@ -130,8 +129,7 @@ theorem finish_constructor_supported
     (hfind : Ω.findVarPos x = some π.pos) (hnoVar : PathElem.var ∉ π.projs)
     (hr : EnvRead Ω π (.shrBorrow ℓ P α₀ τ₀ α τ))
     (hs : ∀ root, Ω.lookup π.pos = some root →
-      CurrentViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
-    (hnonempty : α ≠ none)
+      VisibleViewSpine Γ root π.projs (.shrBorrow ℓ P α₀ τ₀ α τ))
     (hacc : BC.Access Γ τ Q .immut (.adt T αs τs) Pi)
     (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
     (hwr : BC.Write τ Pi (.cons T c τs (T_d.fieldTypes c αs τs)) τ')
@@ -146,7 +144,7 @@ theorem finish_constructor_supported
       (∀ b ∈ Ω_l.bindings, ∀ {Q name w}, Read b.2 Q (.var name w) → w.Frozen Γ₀) ∧
       Env.OuterFramesFrozen Γ₀ Ω_l.outFrames := by
   obtain ⟨Ω_l, he, hi, hb, hv, hf⟩ :=
-    finish_constructor_frameTransport h hinv hvars hfind hnoVar hr hs hnonempty
+    finish_constructor_frameTransport h hinv hvars hfind hnoVar hr hs
       hacc hT hc hwr hready hchosen
   exact ⟨Ω_l, he, hi, hb, hf.toBC_eq, hv, hf.outerFramesFrozen houter⟩
 
@@ -173,7 +171,7 @@ theorem refinePlace_frameTransport
   rcases updateViewPlace_construction hD hinv hacc hT hpl hwr with hphysical | hshared
   · exact physical_view_frameTransport hT hinv hvars hphysical
   · obtain ⟨π_b, ℓ, P_b, α₀, τ₀, α, σ, σ', Q, Pi_b,
-      hread, hfind, hphysical, hspine, hnonempty, hacc_b, hwr_b, hlift, hcont⟩ := hshared
+      hread, hfind, hphysical, hspine, -, hacc_b, hwr_b, hlift, hcont⟩ := hshared
     have hnoVar : PathElem.var ∉ π_b.projs := by
       cases hread with
       | base hl hr => exact writeRead_no_var (hphysical _ hl)
@@ -216,7 +214,7 @@ theorem refinePlace_frameTransport
       shared_access_preparation_supported hinv hread hview_i hw_i hal_i hal_w
         hbelow hacc_w hT hc hpe' hwrite_w
     obtain ⟨τ₁, hr₁, hs₁, hbelow₁⟩ :=
-      hprep.preparation.shared_spine hinv hread hspine
+      hprep.preparation.visible_shared_spine hread hspine
     have heq := hrw.det hr₁
     cases heq
     have hinv₁ := hprep.refinement.preserves hinv
@@ -226,9 +224,9 @@ theorem refinePlace_frameTransport
       (Env.wellFormed_read_at hwf₁.bindingsWf hr₁) hη
     have hready := (hwhole.shrBorrow_components hal.1).2
     apply finish_constructor_frameTransport hprep hinv hvars hfind hnoVar
-      hread hspine hnonempty hacc_b hT hc hwr_b ⟨τ₁, hr₁, hready⟩
+      hread hspine hacc_b hT hc hwr_b ⟨τ₁, hr₁, hready⟩
     intro initial hbelow hready
-    obtain ⟨selected, hu, hbc, hw⟩ := hcont initial hbelow hready
+    obtain ⟨selected, hbc, hw⟩ := hcont initial hbelow hready
     exact ⟨selected, hw, hbc⟩
 
 /-- Full arbitrary Match realization, including shared/cyclic preparation,
