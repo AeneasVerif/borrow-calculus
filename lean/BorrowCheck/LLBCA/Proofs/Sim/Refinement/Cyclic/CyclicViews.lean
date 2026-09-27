@@ -15,10 +15,23 @@ mutual
 theorem CyclicRepr.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (v : Value) : CyclicRepr D Δ Γ v v := by
   cases v with
-  | resBorrow | cyclicResBorrow => rfl
-  | resLoan vis ℓ a₀ α p c b₀ β f ts | activatedResLoan α p t β f c
-  | activatedResBorrow α p β f c | cyclicResLoan vis ℓ b₀ β f ts c =>
+  | resBorrow ℓ a₀ α p ts b₀ β f =>
+      refine ⟨rfl, .inl rfl, ?_⟩
+      induction ts with
+      | nil => exact .nil
+      | cons τ ts ih => exact .cons (.refl rfl) ih
+  | cyclicResBorrow ℓ b₀ β f p ts =>
+      refine ⟨rfl, .refl rfl, .inl rfl, ?_⟩
+      induction ts with
+      | nil => exact .nil
+      | cons τ ts ih => exact .cons (.refl rfl) ih
+  | resLoan vis ℓ a₀ α p c b₀ β f ts
+  | cyclicResLoan vis ℓ b₀ β f ts c =>
       exact ⟨rfl, CyclicRepr.refl c⟩
+  | activatedResLoan α p t β f c =>
+      exact ⟨rfl, .inl rfl, CyclicRepr.refl c⟩
+  | activatedResBorrow α p β f c =>
+      exact ⟨rfl, .refl rfl, CyclicRepr.refl c⟩
   | lit l => rfl
   | var x v => exact ⟨rfl, CyclicRepr.refl v⟩
   | tuple vs => exact CyclicReprList.refl vs
@@ -156,14 +169,23 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs τs
     | .resLoan vis ℓ a₀ α p c b₀ β f ts =>
         ∃ d, w = .resLoan vis ℓ a₀ α p d b₀ β f ts ∧ CyclicRepr D Δ Γ c d
-    | .resBorrow ℓ a₀ α p ts b₀ β f => w = .resBorrow ℓ a₀ α p ts b₀ β f
+    | .resBorrow ℓ a₀ α p ts b₀ β f =>
+        ∃ ts', w = .resBorrow ℓ a₀ α p ts' b₀ β f ∧
+          (ts' = ts ∨ ts' = List.replicate ts.length p) ∧
+          List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts
     | .activatedResLoan α p c β f v =>
-        ∃ d, w = .activatedResLoan α p c β f d ∧ CyclicRepr D Δ Γ v d
+        ∃ d f', w = .activatedResLoan α p c β f' d ∧
+          (f' = f ∨ (β = none ∧ f' = d.toBC)) ∧ CyclicRepr D Δ Γ v d
     | .activatedResBorrow α p β f v =>
-        ∃ d, w = .activatedResBorrow α p β f d ∧ CyclicRepr D Δ Γ v d
+        ∃ d p', w = .activatedResBorrow α p' β f d ∧
+          BC.Subtype D Δ.toBC Γ ∅ p' p ∧ CyclicRepr D Δ Γ v d
     | .cyclicResLoan vis ℓ b₀ β f ts c =>
         ∃ d, w = .cyclicResLoan vis ℓ b₀ β f ts d ∧ CyclicRepr D Δ Γ c d
-    | .cyclicResBorrow ℓ b₀ β f p ts => w = .cyclicResBorrow ℓ b₀ β f p ts := by
+    | .cyclicResBorrow ℓ b₀ β f p ts =>
+        ∃ p' ts', w = .cyclicResBorrow ℓ b₀ β f p' ts' ∧
+          BC.Subtype D Δ.toBC Γ ∅ p' p ∧
+          (ts' = ts ∨ ts' = List.replicate ts.length p) ∧
+          List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts := by
   unfold CyclicRepr at h
   split at h
   case h_1 => cases h; rfl
@@ -187,11 +209,22 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_16 =>
       obtain ⟨rfl, rfl, rfl, hb, hs⟩ := h
       exact ⟨_, _, rfl, hb, hs⟩
-  case h_17 | h_19 | h_20 | h_21 =>
+  case h_17 | h_21 =>
       obtain ⟨he, hc⟩ := h
       cases he
       exact ⟨_, rfl, hc⟩
-  case h_18 | h_22 => exact h
+  case h_19 | h_20 =>
+      obtain ⟨he, hf, hc⟩ := h
+      cases he
+      exact ⟨_, _, rfl, hf, hc⟩
+  case h_18 =>
+      obtain ⟨he, hs⟩ := h
+      cases he
+      exact ⟨_, rfl, hs⟩
+  case h_22 =>
+      obtain ⟨he, hp, hs⟩ := h
+      cases he
+      exact ⟨_, _, rfl, hp, hs⟩
   case h_23 => cases h
 
 mutual
@@ -207,16 +240,29 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨d, rfl, hc⟩ := h.invert
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
         (fun t ht => (hv.2.2.2.2.2 t ht).2) (hc.toRaw hD hv.1 hw.2.2.2.1)
-  | resBorrow | cyclicResBorrow =>
-      rw [h.invert]
-      exact EqModComp.refl_weak hv
+  | resBorrow =>
+      obtain ⟨ts', rfl, hs, hviews⟩ := h.invert
+      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (fun τ hτ => ((hw.weak hD).2.2.2 τ hτ).2)
+  | cyclicResBorrow ℓ b₀ β f p ts =>
+      obtain ⟨p', ts', rfl, hp, hs, hviews⟩ := h.invert
+      have hpW := hw.2.2.2.2.1
+      exact .cyclicResBorrow rfl rfl ((hp.toCompat hD hpW).symm) (.refl rfl)
+        (fun τ hτ => ((hw.weak hD).2.2.2 τ hτ).2)
   | activatedResLoan α p c β f v =>
-      obtain ⟨w, rfl, hc⟩ := h.invert
-      exact .activatedResLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
+      obtain ⟨w, f', rfl, hf, hc⟩ := h.invert
+      have hsource := hv.1
+      have htarget := hw.2.1
+      simp only [BC.Value.WellFormed] at hsource htarget
+      exact .activatedResLoan rfl rfl (.refl rfl) (.refl rfl)
+        (hsource.2.1.symm.trans htarget.2.1)
         (hc.toRaw hD hv.2.1 hw.2.2.1)
   | activatedResBorrow α p β f v =>
-      obtain ⟨w, rfl, hc⟩ := h.invert
-      exact .activatedResBorrow rfl rfl (.refl rfl) (.refl rfl) (hc.toRaw hD hv.2.1 hw.2.1)
+      obtain ⟨w, p', rfl, hp, hc⟩ := h.invert
+      have hsource := hv.1
+      simp only [BC.Value.WellFormed] at hsource
+      exact .activatedResBorrow rfl rfl (hp.toCompat_target hD hsource.2.1).symm
+        (.refl rfl) (hc.toRaw hD hv.2.1 hw.2.1)
   | cyclicResLoan vis ℓ b₀ β f ts c =>
       obtain ⟨d, rfl, hc⟩ := h.invert
       exact .cyclicResLoan rfl rfl (.refl rfl)
@@ -399,14 +445,23 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs τs
     | .resLoan vis ℓ a₀ α p d b₀ β f ts =>
         ∃ c, v = .resLoan vis ℓ a₀ α p c b₀ β f ts ∧ CyclicRepr D Δ Γ c d
-    | .resBorrow ℓ a₀ α p ts b₀ β f => v = .resBorrow ℓ a₀ α p ts b₀ β f
+    | .resBorrow ℓ a₀ α p ts b₀ β f =>
+        ∃ ts₀, v = .resBorrow ℓ a₀ α p ts₀ b₀ β f ∧
+          (ts = ts₀ ∨ ts = List.replicate ts₀.length p) ∧
+          List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts ts₀
     | .activatedResLoan α p c β f w =>
-        ∃ d, v = .activatedResLoan α p c β f d ∧ CyclicRepr D Δ Γ d w
+        ∃ d f₀, v = .activatedResLoan α p c β f₀ d ∧
+          (f = f₀ ∨ (β = none ∧ f = w.toBC)) ∧ CyclicRepr D Δ Γ d w
     | .activatedResBorrow α p β f w =>
-        ∃ d, v = .activatedResBorrow α p β f d ∧ CyclicRepr D Δ Γ d w
+        ∃ d p₀, v = .activatedResBorrow α p₀ β f d ∧
+          BC.Subtype D Δ.toBC Γ ∅ p p₀ ∧ CyclicRepr D Δ Γ d w
     | .cyclicResLoan vis ℓ b₀ β f ts d =>
         ∃ c, v = .cyclicResLoan vis ℓ b₀ β f ts c ∧ CyclicRepr D Δ Γ c d
-    | .cyclicResBorrow ℓ b₀ β f p ts => v = .cyclicResBorrow ℓ b₀ β f p ts := by
+    | .cyclicResBorrow ℓ b₀ β f p ts =>
+        ∃ p₀ ts₀, v = .cyclicResBorrow ℓ b₀ β f p₀ ts₀ ∧
+          BC.Subtype D Δ.toBC Γ ∅ p p₀ ∧
+          (ts = ts₀ ∨ ts = List.replicate ts₀.length p₀) ∧
+          List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts ts₀ := by
   unfold CyclicRepr at h
   split at h
   case h_1 => cases h; rfl
@@ -430,11 +485,22 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_16 =>
       obtain ⟨rfl, rfl, rfl, hb, hs⟩ := h
       exact ⟨_, _, rfl, hb, hs⟩
-  case h_17 | h_19 | h_20 | h_21 =>
+  case h_17 | h_21 =>
       obtain ⟨he, hc⟩ := h
       cases he
       exact ⟨_, rfl, hc⟩
-  case h_18 | h_22 => exact h.symm
+  case h_19 | h_20 =>
+      obtain ⟨he, hf, hc⟩ := h
+      cases he
+      exact ⟨_, _, rfl, hf, hc⟩
+  case h_18 =>
+      obtain ⟨he, hs⟩ := h
+      cases he
+      exact ⟨_, rfl, hs⟩
+  case h_22 =>
+      obtain ⟨he, hp, hs⟩ := h
+      cases he
+      exact ⟨_, _, rfl, hp, hs⟩
   case h_23 => cases h
 
 theorem CyclicRepr.ids {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -448,7 +514,7 @@ theorem CyclicRepr.ids {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_16 => obtain ⟨rfl, rfl, rfl, hb, hs⟩ := h; rfl
   case h_11 => obtain ⟨rfl, rfl, rfl, hc⟩ := h; rfl
   case h_17 | h_19 | h_20 | h_21 => cases h.1; rfl
-  case h_18 | h_22 => cases h; rfl
+  case h_18 | h_22 => cases h.1; rfl
   case h_23 => cases h
 
 theorem CyclicRepr.childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
@@ -522,13 +588,17 @@ theorem CyclicRepr.childAt {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases e with
       | field i => exact h.2.2.2.2.getElem? i
       | var | deref | loan | cycle | bot => exact .none
-  case h_17 | h_19 | h_20 | h_21 =>
+  case h_17 | h_21 =>
       cases e with
       | loan => exact .some h.2
       | var | deref | cycle | bot | field => exact .none
+  case h_19 | h_20 =>
+      cases e with
+      | loan => exact .some h.2.2
+      | var | deref | cycle | bot | field => exact .none
   case h_18 | h_22 =>
-      cases h
-      exact .none
+      cases e with
+      | var | deref | loan | cycle | bot | field => exact .none
   case h_23 => cases h
 
 theorem CyclicRepr.read {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

@@ -1,13 +1,13 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshot
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshotLocal
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
 
-/-- A single source table works for every occurrence of a cyclic borrow.
+/-- A single source table works for every occurrence of a cyclic mutable borrow.
     Its entries at unused identifiers are immaterial. -/
 theorem Env.WellFormed.snapshot_table
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env} {allow : Bool}
@@ -43,14 +43,29 @@ theorem Env.WellFormed.snapshot_bounds
     (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
       {τ_p τ_c : BC.Value} {c : Value},
       EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC)
-    (hlook : Ω.lookup i = some v) :
+    (hlook : Ω.lookup i = some v) (hlive : v.AllValidLifetimes Γ) :
     v.SnapshotBounds D Δ Γ bases := by
-  intro P vis ℓ α τ_f τs hr
-  obtain ⟨π_b, β, τ_p, τ_c, c, hc, ht⟩ :=
-    hΩ.cmlToCmb (EnvRead.base (π := ⟨i, P⟩) hlook hr)
-  rw [htable hc]
-  obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read hc
-  exact ⟨hcw.2.2.2.1.toBC, ht⟩
+  constructor
+  · intro P vis ℓ α τ_f τs hr
+    obtain ⟨π_b, β, τ_p, τ_c, c, hc, ht⟩ :=
+      hΩ.cmlToCmb (EnvRead.base (π := ⟨i, P⟩) hlook hr)
+    rw [htable hc]
+    obtain ⟨Α, hcw⟩ := hΩ.wellFormed_read hc
+    exact ⟨hcw.2.2.2.1.toBC, ht⟩
+  · intro P α β p f c hr
+    exact (hlive.read hr).2.1
+
+theorem Env.WellFormedAndLive.snapshot_bounds
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {bases : LoanId → BC.Value} {i : Nat} {v : Value}
+    (hΩ : Env.WellFormedAndLive D Δ Γ Ω)
+    (htable : ∀ {π : Path} {ℓ : LoanId} {β : Option Lifetime}
+      {τ_p τ_c : BC.Value} {c : Value},
+      EnvRead Ω π (.cyclicMutBorrow ℓ β τ_p τ_c c) → bases ℓ = c.toBC)
+    (hlook : Ω.lookup i = some v) :
+    v.SnapshotBounds D Δ Γ bases :=
+  hΩ.toWellFormed.snapshot_bounds htable hlook
+    (hΩ.allLive_of_envRead (.base (π := ⟨i, []⟩) hlook (.base rfl rfl)))
 
 /-- Every source loan's selected payload lies in its own source binding.
     Containment comes from ClosedCycles, not a new guard on refinement. -/
@@ -127,7 +142,7 @@ theorem Value.cyclicSnapshot_pairs
     have hbc := (hb.subread hold).subread (Read.cyclicResLoan rfl rfl (.base rfl rfl))
     have hdec := (c.cyclicSnapshot_repr true hD hcw hbc).toBC_subtype
       (c.cyclicSnapshot_ordinaryBases true hbc) hcw hcw'
-    exact ⟨Q, b, fb, p, tsb, hborrow', hdec.trans ht, hf⟩
+    exact ⟨Q, b, fb, p, _, hborrow', hdec.trans ht, hf⟩
 
 end BorrowCheck.LLBCA
 

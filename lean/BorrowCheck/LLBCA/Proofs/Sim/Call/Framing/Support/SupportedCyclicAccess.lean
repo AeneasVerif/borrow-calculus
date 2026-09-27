@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Call.Framing.Support.SupportedPreparation
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.CyclicAccessPreparation
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.SourceConstructorReflection
 
 @[expose] public section
 
@@ -36,7 +37,7 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
     (hl : τ₀.AllValidLifetimes Γ)
     (hprep : SupportedMatchPreparation D Δ Γ Ω Ω₁)
     (hwread : EnvRead Ω₁ (π_b ++ [PathElem.cycle]) w)
-    (hs : SharedSubtypeVT D Δ Γ w η) (hcf : BC.ConstructorRefines D τ₀ η) :
+    (hs : SharedSubtypeVT D Δ Γ w η) (hcf : BC.SourceConstructorRefines D Γ τ₀ η) :
     ∃ Ω' root, SupportedMatchPreparation D Δ Γ Ω Ω' ∧ EnvRead Ω' pre root ∧
       SharedSubtypeVT D Δ Γ root η := by
   have hi₁ := hprep.refinement.preserves hinv
@@ -52,10 +53,9 @@ theorem SupportedMatchPreparation.finish_cyclic_observation
   have hbounds : w.SnapshotBounds D Δ Γ bases₁ := by
     cases hwread with
     | base hlook hread =>
-        exact (hwf₁.toWellFormed.snapshot_bounds htable₁ hlook).subread hread
-  have hreflect := Value.cyclicSnapshot_constructor_reflection hwf₁.declsWf
-    (Env.wellFormed_read_at hwf₁.bindingsWf hwread)
-    (hwf₁.allLive_of_envRead hwread) hl hbounds himage' hs hcf
+        exact (hwf₁.snapshot_bounds htable₁ hlook).subread hread
+  have hreflect := Value.source_constructor_reflection hwf₁ hi₁.borrowDepAcyclic
+    hwread hl hbounds himage' hs hcf
   have hborrow₂ : EnvRead (Ω₁.cyclicSnapshot bases₁) π_b
       (.cyclicMutBorrow ℓ β promise current (w.cyclicSnapshot bases₁ true)) :=
     hborrow₁.cyclicSnapshot_cmb bases₁

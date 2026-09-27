@@ -63,17 +63,18 @@ theorem prepare_initial_access_supported
       (∀ Ξ, τ₀.AllValidLifetimes Ξ → expanded.AllValidLifetimes Ξ) ∧
       (∀ Ξ, BCValueAllFrozenDeep Ξ τ₀ → BCValueAllFrozenDeep Ξ expanded) ∧
       BC.WriteRelated D Δ.toBC Γ expanded Pi₀ σ Pi ∧
-      BC.ConstructorRefines D τ₀ expanded ∧
       Env.SimInvariant D Δ Γ [] Ω₁ ∧ Ω₁.toBC = Ω.toBC := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   have hw := Env.wellFormed_read_at hwf.bindingsWf hr
-  obtain ⟨expanded, leaf, Pi₀, hb, he, ha₀, hs, hl, hf, hwriteRel, hctor⟩ :=
-    hw.2.1.initial_access hwf.declsWf hw.2.2.1
-      (hwf.allLive_of_envRead hr).2.2.2 ha
   obtain ⟨π_l, π_p, vis, β, v_l, v_p, hloan, hle, hp, hv⟩ := hwf.sbToSl hr
   obtain ⟨ρ_p, hr_p⟩ :=
     hp.envRead_output (hloan.append (Read.shrLoan rfl rfl (.base rfl rfl)))
+  have hco : BC.AccessCoherent D Δ.toBC Γ τ₀ :=
+    hwf.accessCoherent hinv.borrowDepAcyclic hr_p hv
+  have hall := hwf.allLive_of_envRead hr
+  obtain ⟨expanded, leaf, Pi₀, hb, he, ha₀, hs, hl, hf, hwriteRel⟩ :=
+    hw.2.1.initial_access hwf.declsWf hw.2.2.1 hall.2.1 hco hall.2.2.2 ha
   have hv' := SharedSubtypeVT.trans hwf.declsWf
     (Env.wellFormed_read_at hwf.bindingsWf hr_p) hv he
   have hlink : (Value.shrBorrow ℓ P_b α₀ expanded α σ).SharedBorrowLinked D Δ Γ Ω := by
@@ -90,6 +91,6 @@ theorem prepare_initial_access_supported
     simpa only [List.append_nil] using hwrite.read_append.mpr (Read.base rfl rfl)
   have hi := href.preserves hinv
   exact ⟨Ω₁, expanded, leaf, Pi₀, hprep, hr₁, hb, he, ha₀, hs, hl, hf, hwriteRel,
-    hctor (hwf.allLive_of_envRead hr).2.1, hi, hprep.toBC_eq⟩
+    hi, hprep.toBC_eq⟩
 
 end BorrowCheck.LLBCA.Call

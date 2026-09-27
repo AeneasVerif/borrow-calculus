@@ -103,7 +103,7 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
           have hlook : (Ω.cyclicSnapshotPrefix bases n).lookup n = some v := by
             simp only [Env.lookup, hget', Option.map_some]
           have hstep := hi.cyclicSnapshot_step_of_bounds false
-            (hΩ.toWellFormed.snapshot_bounds htable hsource)
+            (hΩ.snapshot_bounds htable hsource)
             (hclosed.snapshot_partners htable hsource) hlook
           have hi' := hstep.preserves hi
           have htail : Refine D Δ Γ (Ω.cyclicSnapshotPrefix bases n)
@@ -132,7 +132,7 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_views
       simp only [Env.lookup, hget, Option.map_some]
     have hv := hΩ.bindingsWf _ (List.mem_of_getElem? hget)
     exact ⟨v.cyclicSnapshot_repr false hΩ.declsWf hv
-      (hΩ.toWellFormed.snapshot_bounds htable hlook),
+      (hΩ.snapshot_bounds htable hlook),
       v.cyclicSnapshot_toBC bases (hclosed.cyclesHidden hlook)⟩
   constructor
   · intro i

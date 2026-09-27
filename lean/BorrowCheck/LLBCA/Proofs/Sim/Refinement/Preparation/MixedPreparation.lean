@@ -92,7 +92,7 @@ theorem MatchPreparation.snapshot
   subst old
   have hr := v.cyclicSnapshot_repr false hΩ.declsWf
     (hΩ.bindingsWf _ (List.mem_of_getElem? hget))
-    (hΩ.toWellFormed.snapshot_bounds htable hlook)
+    (hΩ.snapshot_bounds htable hlook)
   exact ⟨bases, .cyclic ⟨.step hstep (.refl rfl), Env.CyclicRepr.update hget hr,
     himages, Env.curFrame_bindings_length_update _ _ _⟩, htable, hinv'⟩
 

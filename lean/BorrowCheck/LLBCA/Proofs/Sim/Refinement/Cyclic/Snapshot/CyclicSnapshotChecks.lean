@@ -51,6 +51,144 @@ private theorem Values.snapshot_allValid
       rw [Values.cyclicSnapshot]
       exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
 
+private theorem Values.snapshotImage_allValid
+    {Γ : BC.LftCtx} {bases : LoanId → BC.Value} (vs : List Value)
+    (h : ∀ i (hi : i < vs.length), (vs[i].cyclicSnapshot bases true).toBC.AllValidLifetimes Γ) :
+    BC.Values.AllValidLifetimes Γ ((Values.cyclicSnapshot bases true vs).map Value.toBC) := by
+  induction vs with
+  | nil => simp only [Values.cyclicSnapshot, List.map_nil, BC.Values.AllValidLifetimes]
+  | cons v vs ih =>
+      rw [Values.cyclicSnapshot, List.map_cons]
+      exact ⟨h 0 (by simp), ih (fun i hi => h (i + 1) (by simpa using hi))⟩
+
+/-- Hidden snapshots expose every visited ADT, so their BC images are live
+    without an additional weak-WF assumption on malformed folded heads. -/
+theorem Value.cyclicSnapshot_image_allValid
+    {Γ : BC.LftCtx} {bases : LoanId → BC.Value}
+    (v : Value) (hal : v.AllValidLifetimes Γ) (hb : v.SnapshotLives Γ bases) :
+    (v.cyclicSnapshot bases true).toBC.AllValidLifetimes Γ := by
+  rw [Value.cyclicSnapshot.eq_def]
+  cases v with
+  | lit l => simp only [Value.toBC, BC.Literal.Val.toType, BC.Value.AllValidLifetimes]
+  | var name child => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+  | box child =>
+      simp only [Value.toBC, BC.Value.AllValidLifetimes]
+      exact child.cyclicSnapshot_image_allValid hal
+        (hb.subread (.derefBox rfl rfl (.base rfl rfl)))
+  | mutBorrow ℓ α₀ α p child =>
+      simp only [Value.toBC]
+      exact ⟨hal.2.1, hal.2.2.1, child.cyclicSnapshot_image_allValid hal.2.2.2
+        (hb.subread (.derefMutBorrow rfl rfl (.base rfl rfl)))⟩
+  | fakeMutLoan α child =>
+      simp only [Value.toBC]
+      exact ⟨hal.1, child.cyclicSnapshot_image_allValid hal.2
+        (hb.subread (.fakeMutLoan rfl rfl (.base rfl rfl)))⟩
+  | shrLoan vis ℓ α child =>
+      have hc := child.cyclicSnapshot_image_allValid hal.2
+        (hb.subread (.shrLoan rfl rfl (.base rfl rfl)))
+      cases vis with
+      | false => simpa only [Value.toBC] using hc
+      | true => simp only [Value.toBC]; exact ⟨hal.1, hc⟩
+  | shrBorrow ℓ P α₀ τ₀ α τ =>
+      simp only [Value.toBC]
+      exact ⟨hal.2.2.1, hal.2.1⟩
+  | mutLoan vis ℓ α₀ α f ts =>
+      have hf := BC.Value.AllValidLifetimes.latestFuture hal.2.2.1 hal.2.2.2
+      cases vis with
+      | false => simpa only [Value.toBC] using hf
+      | true => simp only [Value.toBC]; exact ⟨hal.2.1, hf⟩
+  | cyclicMutLoan vis ℓ α f ts =>
+      have hb' := hb [] vis ℓ α f ts (.base rfl rfl)
+      have hf : (latestFuture (bases ℓ) (List.replicate ts.length (bases ℓ))).AllValidLifetimes Γ :=
+        BC.Value.AllValidLifetimes.latestFuture hb'
+        (fun τ hτ => by
+          obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
+          exact hb')
+      cases vis with
+      | false => simpa only [Value.toBC] using hf
+      | true => simp only [Value.toBC]; exact ⟨hal.1, hf⟩
+  | cyclicMutBorrow ℓ α p c child =>
+      simp only [Value.toBC]
+      exact ⟨hal.1, hal.2.1, hal.2.2.1⟩
+  | virtualMutLoan α₀ α child f ts =>
+      simp only [Value.toBC]
+      exact ⟨hal.2.1, BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2⟩
+  | resLoan vis ℓ α₀ α p child β₀ β f ts =>
+      obtain ⟨ha₀, ha, hb₀, hβ, hc, hp, hf, hs⟩ := hal
+      have hfuture := BC.Value.AllValidLifetimes.latestFuture hf hs
+      cases vis with
+      | false => simp only [Value.toBC]; exact ⟨hβ, hfuture⟩
+      | true =>
+          simp only [Value.toBC]
+          exact ⟨ha, hβ, hp, child.cyclicSnapshot_image_allValid hc
+            (hb.subread (.resLoan rfl rfl (.base rfl rfl))), hfuture⟩
+  | resBorrow ℓ α₀ α p ts β₀ β f =>
+      obtain ⟨ha₀, ha, hb₀, hβ, hp, hf, hs⟩ := hal
+      simp only [Value.toBC, ↓reduceIte, latestFuture_repeat_eq]
+      exact ⟨ha, hβ, hp, hf⟩
+  | activatedResLoan α p c β f child =>
+      have hc := child.cyclicSnapshot_image_allValid hal.2.2.1
+        (hb.subread (.activatedResLoan rfl rfl (.base rfl rfl)))
+      simp only [Value.toBC]
+      refine ⟨hal.1, hal.2.1, hal.2.2.2.1, hal.2.2.2.2.1, ?_⟩
+      cases β with
+      | none => exact hc
+      | some β => exact hal.2.2.2.2.2
+  | activatedResBorrow α p β f child =>
+      have hchildLive := child.cyclicSnapshot_image_allValid hal.2.2.1
+        (hb.subread (.activatedResBorrow rfl rfl (.base rfl rfl)))
+      simp only [Value.toBC]
+      refine ⟨hal.1, hal.2.1, ?_, hal.2.2.2.2⟩
+      cases β with
+      | none => exact hal.2.2.2.1
+      | some β =>
+          simp only [Bool.true_and, Option.isSome_some, ↓reduceIte]
+          cases he : (child.cyclicSnapshot bases true).toBC.borrowCurrent with
+          | none => simpa only [he, Option.getD_none] using hal.2.2.2.1
+          | some current =>
+              simpa only [he, Option.getD_some] using BC.Value.borrowCurrent_allValid hchildLive he
+  | cyclicResLoan vis ℓ β₀ β f ts child =>
+      have hf := BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2
+      cases vis with
+      | false => simpa only [Value.toBC] using hf
+      | true => simp only [Value.toBC]; exact ⟨hal.2.1, hf⟩
+  | cyclicResBorrow =>
+      simp only [Value.toBC, ↓reduceIte, latestFuture_repeat_eq]
+      exact ⟨hal.2.1, hal.2.2.1, hal.2.2.2.1⟩
+  | deadMutBorrow α p c child =>
+      cases child with
+      | none => simp only [Value.cyclicSnapshotOpt, Value.toBC]; exact ⟨hal.1, hal.2.1, hal.2.2⟩
+      | some child => simp only [Value.cyclicSnapshotOpt, Value.toBC]; exact ⟨hal.1, hal.2.1, hal.2.2.1⟩
+  | deadShrBorrow α τ child =>
+      cases child with
+      | none => simp only [Value.cyclicSnapshotOpt, Value.toBC]; exact ⟨hal.1, hal.2⟩
+      | some child => simp only [Value.cyclicSnapshotOpt, Value.toBC]; exact ⟨hal.1, hal.2.1⟩
+  | bot child τ => simp only [Value.toBC, BC.Value.AllValidLifetimes]
+  | tuple vs =>
+      simp only [Value.toBC, BC.Value.AllValidLifetimes]
+      apply Values.snapshotImage_allValid
+      intro i hi
+      have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+      exact vs[i].cyclicSnapshot_image_allValid (Values.AllValidLifetimes.get hal i hi)
+        (hb.subread (.fieldTuple rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+  | adt T n cons αs τs vs =>
+      have hfields : Values.AllValidLifetimes Γ vs := by
+        cases αs with
+        | none => exact hal
+        | some αs => exact hal.2.2
+      simp only [Bool.or_true, Value.toBC, BC.Value.AllValidLifetimes]
+      apply Values.snapshotImage_allValid
+      intro i hi
+      have hsize := List.sizeOf_lt_of_mem (List.getElem_mem hi)
+      exact vs[i].cyclicSnapshot_image_allValid (Values.AllValidLifetimes.get hfields i hi)
+        (hb.subread (.fieldAdt rfl (List.getElem?_eq_getElem hi) rfl (.base rfl rfl)))
+termination_by sizeOf v
+decreasing_by
+  all_goals
+    remove_invImage_assumptions
+    subst_vars
+    simp_wf <;> omega
+
 theorem Value.cyclicSnapshot_allValid
     {Γ : BC.LftCtx} {bases : LoanId → BC.Value}
     (v : Value) (hidden : Bool)
@@ -62,13 +200,49 @@ theorem Value.cyclicSnapshot_allValid
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
         c.cyclicSnapshot_allValid hidden hal.2.2.2.2.1
           (hb.subread (Read.resLoan rfl rfl (.base rfl rfl))), hal.2.2.2.2.2⟩
-  | resBorrow | cyclicResBorrow => exact hal
+  | resBorrow ℓ a₀ α p ts b₀ β f =>
+      cases hidden with
+      | false => exact hal
+      | true =>
+          refine ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
+            hal.2.2.2.2.1, hal.2.2.2.2.2.1, ?_⟩
+          intro τ hτ
+          obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
+          exact hal.2.2.2.2.1
+  | cyclicResBorrow ℓ b₀ β f p ts =>
+      cases hidden with
+      | false => exact hal
+      | true =>
+          refine ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1, ?_⟩
+          intro τ hτ
+          obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
+          exact hal.2.2.2.1
   | activatedResLoan α p c β f l =>
-      exact ⟨hal.1, hal.2.1, l.cyclicSnapshot_allValid hidden hal.2.2.1
-        (hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))), hal.2.2.2⟩
+      have hbc := hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))
+      refine ⟨hal.1, hal.2.1, l.cyclicSnapshot_allValid hidden hal.2.2.1 hbc,
+        hal.2.2.2.1, hal.2.2.2.2.1, ?_⟩
+      cases hidden with
+      | false => exact hal.2.2.2.2.2
+      | true =>
+          cases β with
+          | none => exact l.cyclicSnapshot_image_allValid hal.2.2.1 hbc
+          | some β => exact hal.2.2.2.2.2
   | activatedResBorrow α p β f b =>
-      exact ⟨hal.1, hal.2.1, b.cyclicSnapshot_allValid hidden hal.2.2.1
-        (hb.subread (Read.activatedResBorrow rfl rfl (.base rfl rfl))), hal.2.2.2⟩
+      refine ⟨hal.1, hal.2.1, b.cyclicSnapshot_allValid hidden hal.2.2.1
+        (hb.subread (Read.activatedResBorrow rfl rfl (.base rfl rfl))), ?_, hal.2.2.2.2⟩
+      cases hidden with
+      | false => exact hal.2.2.2.1
+      | true =>
+          cases β with
+          | none => exact hal.2.2.2.1
+          | some β =>
+              simp only [Bool.true_and, Option.isSome_some, ↓reduceIte]
+              have hchildLive := b.cyclicSnapshot_image_allValid hal.2.2.1
+                (hb.subread (.activatedResBorrow rfl rfl (.base rfl rfl)))
+              cases he : (b.cyclicSnapshot bases true).toBC.borrowCurrent with
+              | none => simpa only [he, Option.getD_none] using hal.2.2.2.1
+              | some current =>
+                  simpa only [he, Option.getD_some] using BC.Value.borrowCurrent_allValid hchildLive he
   | cyclicResLoan vis ℓ β₀ β f ts c =>
       exact ⟨hal.1, hal.2.1, c.cyclicSnapshot_allValid true hal.2.2.1
         (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl))), hal.2.2.2⟩
@@ -228,7 +402,7 @@ theorem Env.SimInvariant.cyclicSnapshot_step
   have hclosed : Ω.ClosedCycles := by
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
   exact hinv.cyclicSnapshot_step_of_bounds hidden
-    (hΩ.toWellFormed.snapshot_bounds htable hlook)
+    (hΩ.snapshot_bounds htable hlook)
     (hclosed.snapshot_partners htable hlook) hlook
 
 end BorrowCheck.LLBCA

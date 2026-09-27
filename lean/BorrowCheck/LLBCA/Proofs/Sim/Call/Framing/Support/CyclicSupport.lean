@@ -56,7 +56,7 @@ theorem snapshot_binding_provenance
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hp
     have hl : Ω.lookup i = some p.2 := by simp [Env.lookup, hi]
     have hv := hwf.bindingsWf p hp
-    have hb := hwf.toWellFormed.snapshot_bounds htable hl
+    have hb := hwf.snapshot_bounds htable hl
     have hpairs := hclosed.snapshot_partners htable hl
     have hrel := p.2.cyclicSnapshot_repr false hwf.declsWf hv hb
     constructor
@@ -108,7 +108,7 @@ theorem cyclic_snapshot_root_support
     simpa only [Env.consAnonList_nil] using hinv.closedCycles
   obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hl
   have hv := hwf.bindingsWf (b, v) hb
-  have hbound := hwf.toWellFormed.snapshot_bounds htable hl
+  have hbound := hwf.snapshot_bounds htable hl
   have hpairs := hclosed.snapshot_partners htable hl
   have hrel := v.cyclicSnapshot_repr false hwf.declsWf hv hbound
   refine PreparationSupport.update hl ?_ ?_

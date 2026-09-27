@@ -123,7 +123,8 @@ private theorem PlaceEval.snapshot_shared_constructor_aux
       obtain ⟨tables, ht, hobs⟩ := ih ho hn
         (hr.append (.activatedResBorrow rfl rfl (.base rfl rfl))) hT hs' hidden
       refine ⟨tables, ht, ?_⟩
-      rw [Value.cyclicSnapshots_activatedResBorrow]
+      obtain ⟨p', he⟩ := Value.cyclicSnapshots_activatedResBorrow tables hidden _ _ _ _ _
+      rw [he]
       exact .activatedResBorrowSkip rfl hobs
   | cyclicResBorrow hv hP hk hl hp ih =>
       intro T Td c cons αs αs' τs τs' vs ho hn hr hT hs hidden

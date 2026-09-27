@@ -3,6 +3,8 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorSupport
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.ConstructorObservation
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.SharedConstructorAgreement
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.InitialProjectionStable
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Constructors.InitialBorrowObservation
 
 @[expose] public section
 
@@ -270,19 +272,6 @@ theorem SharedSubtype.constructor_pullback
   classical
   by_cases hready : SharedSubtype D Δ Γ initial target
   · exact ⟨initial, .refl D initial, hold, hready⟩
-  by_cases hreserved : (∃ α p c β f, initial = .resLoan α p c β f) ∨
-      (∃ α p β f, initial = .resBorrow α p β f)
-  · /- TODO(reserved-fixed-initial-constructor-pullback): for a nullary
-       two-constructor enum E, initial = RL none E E none E, base = E,
-       and common source = target = constructor 0 satisfy every premise.
-       ConstructorRefines fixes initial, while constructor 1 also subtypes
-       it, so initial cannot subtype constructor 0. The standard-only
-       reserved_constructor_pullback_counterexample verifies this exact
-       auxiliary failure. The RB analogue with live β and the same enum is
-       verified by reserved_borrow_constructor_pullback_counterexample.
-       Actual reserved materialization, not constructor-only initial
-       refinement, must supply the missing witness. -/
-    sorry
   have hchanged : target ≠ base := by
     intro he
     subst target
@@ -291,6 +280,150 @@ theorem SharedSubtype.constructor_pullback
   have hws := (hold.wellFormed_iff hD).mpr hw
   have hwb := (hbase.wellFormed_iff hD).mp hw
   have hlt := (hctor.initial_support hD hwb).1 Γ hlb
+  have hwt := (hnew.wellFormed_iff hD).mp hws
+  by_cases hreserved : (∃ α p c β f, initial = .resLoan α p c β f) ∨
+      (∃ α p β f, initial = .resBorrow α p β f)
+  · rcases hreserved with ⟨α, p, c, β, f, rfl⟩ | ⟨α, p, β, f, rfl⟩
+    · cases β with
+      | some β => exact hhead.elim
+      | none =>
+          have hfw := (Value.WellFormed.resLoan_iff.mp hw).2.2.2.2
+          obtain ⟨s, hpath, hs, rebuild⟩ := hold.resLoan_future_lens hD hws hw hli
+          have hsize := hpath.size_le
+          have lift {ν : Value} (hc : ConstructorRefines D f ν) (hv : SharedSubtype D Δ Γ s ν) :
+              ConstructorRefines D (.resLoan α p c none f) (.resLoan α p c none ν) ∧
+              SharedSubtype D Δ Γ source (.resLoan α p c none ν) ∧
+              (Value.resLoan α p c none ν).WellFormed D Δ := by
+            have hcf := hc.resLoan_future (α := α) (p := p) (c := c)
+            exact ⟨hcf, rebuild ν (hc.sharedSubtype hD hfw) hv,
+              ((hcf.sharedSubtype (Γ := Γ) hD hw).wellFormed_iff hD).mpr hw⟩
+          have hwhole := hctor
+          unfold ConstructorRefines at hctor
+          split at hctor
+          case h_1 | h_2 | h_3 | h_6 | h_7 | h_8 =>
+              have hb := (InitialLoanPath.resLoan rfl .empty (.refl rfl)).project_observation
+                hw hbase hlb trivial
+              have hn := hwhole.project_loan_path hD hwb hlb hpath hws (.transRule hs hb) hnew
+              obtain ⟨ν, hc, hv, ht⟩ :=
+                constructor_pullback hD hfw hli.2.2.2.2 hlb hb hwhole hs hn
+              obtain ⟨hcf, hv', hw'⟩ := lift hc hv
+              exact ⟨_, hcf, hv', .transRule
+                ((InitialLoanPath.resLoan rfl .empty (.refl rfl)).toShared hw') ht⟩
+          case h_4 =>
+              have hb := SharedSubtype.transRule hbase (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+              have hn := SharedSubtype.transRule hnew (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+              obtain ⟨ν, hc, hv, ht⟩ := constructor_pullback hD hw hli hlb.2 hb hctor hold hn
+              exact ⟨ν, hc, hv, .mutLoanRight rfl rfl (ht.mono (Ctx.Le.kill_self Γ none))⟩
+          case h_5 =>
+              obtain ⟨rfl, hctor⟩ := hctor
+              have hb := SharedSubtype.transRule hbase (.shrLoanLeft rfl rfl (.refl rfl))
+              have hn := SharedSubtype.transRule hnew (.shrLoanLeft rfl rfl (.refl rfl))
+              obtain ⟨ν, hc, hv, ht⟩ := constructor_pullback hD hw hli hlb.2 hb hctor hold hn
+              exact ⟨ν, hc, hv, .shrLoanRight rfl rfl ht⟩
+          case h_9 =>
+              obtain ⟨rfl, rfl, rfl, hctor⟩ := hctor
+              rename_i old observer promise current new
+              have hn := SharedSubtype.transRule hnew
+                ((InitialLoanPath.resLoan rfl .empty (.refl rfl)).toShared hwt)
+              cases observer with
+              | none =>
+                  have hb := SharedSubtype.transRule hbase
+                    ((InitialLoanPath.resLoan rfl .empty (.refl rfl)).toShared hwb)
+                  obtain ⟨ν, hc, hv, ht⟩ :=
+                    constructor_pullback hD hw hli hlb.2.2.2.2 hb hctor hold hn
+                  have hh := Value.WellFormed.resLoan_iff.mp hwt
+                  exact ⟨ν, hc, hv, .transRule
+                    (.mutLoanRight rfl rfl (ht.mono (Ctx.Le.kill_self Γ none)))
+                    (.resLoanDeadRight rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))⟩
+              | some observer =>
+                  rcases hbase.resLoan_initial_cases hw hlb.1 with
+                    ⟨hd, hα, hp, hcurrent, hb⟩ | ⟨hd, hb⟩
+                  · have hn' := hctor.project_loan_path hD
+                      (Value.WellFormed.resLoan_iff.mp hwb).2.2.2.2 hlb.2.2.2.2
+                      hpath hws (.transRule hs hb) hn
+                    obtain ⟨ν, hc, hv, ht⟩ :=
+                      constructor_pullback hD hfw hli.2.2.2.2 hlb.2.2.2.2 hb hctor hs hn'
+                    obtain ⟨hcf, hv', hw'⟩ := lift hc hv
+                    exact ⟨_, hcf, hv', .resLoan rfl rfl hα (.refl rfl) hp hcurrent ht⟩
+                  · have hn' := hwhole.project_loan_path hD hwb hlb
+                      hpath hws (.transRule hs hb) hnew
+                    obtain ⟨ν, hc, hv, ht⟩ :=
+                      constructor_pullback hD hfw hli.2.2.2.2 hlb hb hwhole hs hn'
+                    obtain ⟨hcf, hv', hw'⟩ := lift hc hv
+                    exact ⟨_, hcf, hv', .transRule
+                      ((InitialLoanPath.resLoan rfl .empty (.refl rfl)).toShared hw') ht⟩
+          case h_10 =>
+              have hb := hbase.resLoan_resBorrow_future hw hlb.2.1
+              have hn := hwhole.project_loan_path hD hwb hlb hpath hws (.transRule hs hb) hnew
+              obtain ⟨ν, hc, hv, ht⟩ :=
+                constructor_pullback hD hfw hli.2.2.2.2 hlb hb hwhole hs hn
+              obtain ⟨hcf, hv', hw'⟩ := lift hc hv
+              exact ⟨_, hcf, hv', .transRule
+                ((InitialLoanPath.resLoan rfl .empty (.refl rfl)).toShared hw') ht⟩
+          case h_11 => exact (hchanged hctor).elim
+    · cases β with
+      | none => exact hhead.elim
+      | some β =>
+          have hpw := (Value.WellFormed.resBorrow_iff.mp hw).2.1
+          obtain ⟨s, hsource, hs, rebuild⟩ := hold.resBorrow_initial_projection hws hli.2.1
+          have hsw := (hs.wellFormed_iff hD).mpr hpw
+          have hwhole := hctor
+          unfold ConstructorRefines at hctor
+          split at hctor
+          case h_1 | h_3 | h_6 | h_7 | h_8 =>
+              have he := hbase.toShape
+              simp only [Value.shape, reduceCtorEq] at he
+          case h_2 =>
+              obtain ⟨rfl, rfl, hctor⟩ := hctor
+              obtain ⟨hα, hβ, hf, hb⟩ := hbase.resBorrow_view hlb.1
+              obtain ⟨s', he, hn⟩ := hnew.borrowCurrent hlt.1
+              have heq : s = s' := Option.some.inj (hsource.symm.trans he)
+              subst s'
+              obtain ⟨ν, hc, hv, ht⟩ :=
+                constructor_pullback hD hpw hli.2.2.1 hlb.2.2 hb hctor hs hn
+              exact ⟨_, hc.resBorrow_current, rebuild ν hv,
+                .transRule (.resBorrowActivate rfl rfl hα) (.mutBorrow rfl rfl hβ hf ht)⟩
+          case h_4 =>
+              have hb := SharedSubtype.transRule hbase (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+              have hn := SharedSubtype.transRule hnew (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+              obtain ⟨ν, hc, hv, ht⟩ := constructor_pullback hD hw hli hlb.2 hb hctor hold hn
+              exact ⟨ν, hc, hv, .mutLoanRight rfl rfl (ht.mono (Ctx.Le.kill_self Γ none))⟩
+          case h_5 =>
+              obtain ⟨rfl, hctor⟩ := hctor
+              have hb := SharedSubtype.transRule hbase (.shrLoanLeft rfl rfl (.refl rfl))
+              have hn := SharedSubtype.transRule hnew (.shrLoanLeft rfl rfl (.refl rfl))
+              obtain ⟨ν, hc, hv, ht⟩ := constructor_pullback hD hw hli hlb.2 hb hctor hold hn
+              exact ⟨ν, hc, hv, .shrLoanRight rfl rfl ht⟩
+          case h_9 =>
+              obtain ⟨rfl, rfl, rfl, hctor⟩ := hctor
+              rename_i old observer promise current new
+              cases observer with
+              | some observer =>
+                  obtain ⟨a, p', c', b, f', hp, hrest⟩ := hbase.resLoan_initial_projection hlb.1
+                  cases hp with
+                  | refl he => cases he
+                  | mutLoan he | shrLoan he | resLoan he => cases he
+              | none =>
+                  have hb := SharedSubtype.transRule hbase
+                    ((InitialLoanPath.resLoan rfl .empty (.refl rfl)).toShared hwb)
+                  have hn := SharedSubtype.transRule hnew
+                    ((InitialLoanPath.resLoan rfl .empty (.refl rfl)).toShared hwt)
+                  obtain ⟨ν, hc, hv, ht⟩ :=
+                    constructor_pullback hD hw hli hlb.2.2.2.2 hb hctor hold hn
+                  have hh := Value.WellFormed.resLoan_iff.mp hwt
+                  exact ⟨ν, hc, hv, .transRule
+                    (.mutLoanRight rfl rfl (ht.mono (Ctx.Le.kill_self Γ none)))
+                    (.resLoanDeadRight rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))⟩
+          case h_10 =>
+              obtain ⟨rfl, rfl, rfl, hctor⟩ := hctor
+              obtain ⟨hα, hβ, hf, hb⟩ := hbase.resBorrow_components hlb.2.1
+              obtain ⟨s', he, hn, rebuild'⟩ := hnew.resBorrow_initial_projection hws hlt.2.1
+              have heq : s = s' := Option.some.inj (hsource.symm.trans he)
+              subst s'
+              obtain ⟨ν, hc, hv, ht⟩ :=
+                constructor_pullback hD hpw hli.2.2.1 hlb.2.2.1 hb hctor hs hn
+              exact ⟨_, hc.resBorrow_current, rebuild ν hv, .resBorrow rfl rfl hα hβ ht hf⟩
+          case h_11 => exact (hchanged hctor).elim
   by_cases hmutI : ∃ α v, initial = .mutLoan α v
   · obtain ⟨α, inner, rfl⟩ := hmutI
     cases α with
@@ -489,6 +622,46 @@ theorem SharedSubtype.constructor_pullback
             (hbi i hiInitial) (hcf i hiNew hiBase) hs ht)
       exact ⟨ζ, hform.trans hc, hs, ht⟩
   case h_9 =>
+      obtain ⟨rfl, rfl, rfl, hctor⟩ := hctor
+      rename_i old observer promise current new
+      cases observer with
+      | some observer =>
+          obtain ⟨a, p, c, b, f, hp, hrest⟩ := hbase.resLoan_initial_projection hlb.1
+          cases hp with
+          | refl he => exact (hri a p c b f he.symm).elim
+          | mutLoan he => exact (hmi _ _ he).elim
+          | shrLoan he => exact (hsi _ _ he).elim
+          | resLoan he => exact (hri _ _ _ _ _ he).elim
+      | none =>
+          have hb := SharedSubtype.transRule hbase
+            ((InitialLoanPath.resLoan rfl .empty (.refl rfl)).toShared hwb)
+          have hn := SharedSubtype.transRule hnew
+            ((InitialLoanPath.resLoan rfl .empty (.refl rfl)).toShared hwt)
+          obtain ⟨ν, hc, hv, ht⟩ :=
+            constructor_pullback hD hw hli hlb.2.2.2.2 hb hctor hold hn
+          have hh := Value.WellFormed.resLoan_iff.mp hwt
+          exact ⟨ν, hc, hv, .transRule
+            (.mutLoanRight rfl rfl (ht.mono (Ctx.Le.kill_self Γ none)))
+            (.resLoanDeadRight rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))⟩
+  case h_10 =>
+      obtain ⟨rfl, rfl, rfl, hctor⟩ := hctor
+      obtain ⟨a, p, i, rfl, hβ, hf, hb⟩ :=
+        hbase.resBorrow_nonloan_source hlb.2.1 hmi hsi hri hrbi
+      have hold' := SharedSubtype.transRule hold (.resBorrowDeadRight rfl rfl .empty)
+      obtain ⟨s, he, hs, rebuild⟩ := hold'.resBorrow_initial_projection hws hli.1
+      obtain ⟨s', he', hn, rebuild'⟩ := hnew.resBorrow_initial_projection hws hlt.2.1
+      have heq : s = s' := Option.some.inj (he.symm.trans he')
+      subst s'
+      obtain ⟨ν, hc, hv, ht⟩ := constructor_pullback hD
+        (Value.WellFormed.mutBorrow_iff.mp hw).2.2 hli.2.2 hlb.2.2.1 hb hctor hs hn
+      have hcf : ConstructorRefines D (.mutBorrow (some a) p i) (.mutBorrow (some a) p ν) := by
+        rw [ConstructorRefines]
+        exact ⟨rfl, rfl, hc⟩
+      refine ⟨_, hcf, .transRule (rebuild ν hv) (.resBorrowActivate rfl rfl .empty), ?_⟩
+      apply SharedSubtype.transRule (.mutBorrow rfl rfl hβ hf ht)
+      exact .transRule (.resBorrowDeadRight rfl rfl .empty)
+        (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl))
+  case h_11 =>
       cases hctor
       exact (hready hbase).elim
 termination_by (sizeOf target, sizeOf initial + sizeOf source)
@@ -840,18 +1013,6 @@ theorem SharedSubtypeVT.constructor_pullback
   classical
   by_cases hready : BC.SharedSubtype D Δ.toBC Γ initial target
   · exact ⟨initial, .refl D initial, hold, hready⟩
-  by_cases hreserved : (∃ α p c β f, initial = .resLoan α p c β f) ∨
-      (∃ α p β f, initial = .resBorrow α p β f)
-  · /- TODO(reserved-fixed-annotated-initial-pullback): the independent
-       annotated_reserved_constructor_pullback_counterexample constructs a
-       well-formed/live singleton environment containing constructor 0 of a
-       nullary two-constructor enum E. Its actual shared views include
-       initial = RL none E E none E and target = constructor 0, with folded
-       base E. ConstructorRefines fixes the initial, but it cannot subtype
-       the selected target. The BC RB witness exhibits the corresponding
-       fixed-borrow annotation obstruction. Actual initial-view materialization
-       is required instead of this constructor-only witness interface. -/
-    sorry
   have hD := hwf.declsWf
   have hvw := Env.wellFormed_read_at hwf.bindingsWf hr
   have hvl := hwf.allLive_of_envRead hr
@@ -928,6 +1089,130 @@ theorem SharedSubtypeVT.constructor_pullback
       BC.SharedSubtype.constructor_pullback hD hw hli hlb hbase hctor hs ht
     exact ⟨ζ, hc, .cyclicMutLoan (β := none) rfl (List.mem_cons_self)
       (.mutLoanDeadLeft rfl rfl (.empty) hs), ht⟩
+  by_cases hreservedBase : ∃ σ, v.reservedViewBase = some σ
+  · obtain ⟨σ, he⟩ := hreservedBase
+    have hs := hold.reserved_constructor_base he hvw hD hli hheadI
+    have ht := hnew.reserved_constructor_base he hvw hD hlt hheadT
+    obtain ⟨ζ, hc, hζ, ht⟩ :=
+      BC.SharedSubtype.constructor_pullback hD hw hli hlb hbase hctor hs ht
+    exact ⟨ζ, hc, SharedSubtypeVT.trans hD hvw (.reservedViewBase he) hζ, ht⟩
+  by_cases hreserved : (∃ α p c β f, initial = .resLoan α p c β f) ∨
+      (∃ α p β f, initial = .resBorrow α p β f)
+  · rcases hreserved with ⟨α, p, c, β, f, rfl⟩ | ⟨α, p, β, f, rfl⟩
+    · cases β with
+      | some β => exact hheadI.elim
+      | none =>
+          cases α with
+          | none =>
+              have hh := BC.Value.WellFormed.resLoan_iff.mp hw
+              have hforward : BC.SharedSubtype D Δ.toBC Γ f (.resLoan none p c none f) :=
+                .transRule (.mutLoanRight rfl rfl (.refl rfl))
+                  (.resLoanDeadRight rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
+              have hback := (BC.InitialLoanPath.resLoan (Γ := Γ) rfl .empty (.refl rfl)).toShared hw
+              have hs := SharedSubtypeVT.trans hD hvw hold hback
+              obtain ⟨ζ, hc, hv, ht⟩ := constructor_pullback hwf hr hh.2.2.2.2 hli.2.2.2.2
+                hlb (.transRule hforward hbase) hctor hs hnew
+              have hζ := hc.sharedSubtype (Γ := Γ) hD hh.2.2.2.2
+              have hcomp := hζ.toCompat hD (hv.wellFormed hD hvw)
+              have hcf := (hh.1.symm.trans hh.2.1).trans hcomp.symm
+              exact ⟨_, hc.resLoan_future,
+                .resLoanDeadRight rfl .empty hh.1 hcf
+                  (.mutLoanRight rfl (hv.mono (BC.Ctx.Le.kill_self Γ none))),
+                .transRule (.resLoanActivate rfl rfl .empty hh.1 hcf)
+                  (.mutLoanDeadLeft rfl rfl .empty ht)⟩
+          | some observer =>
+              cases hold with
+              | resLoan he hge hle hc hi hm hs =>
+                  subst v
+                  have hws := (hs.wellFormed_iff hD).mpr hw
+                  rcases hs.resLoan_initial_cases hws hli.1 with
+                    ⟨hd, hrest⟩ | ⟨hd, hrest⟩
+                  · exact ((hd.leDead hle).not_live hvl.2.2.1).elim
+                  · exact ((hd.leDead hle).not_live hvl.2.2.1).elim
+              | mutLoan he hle hm hs | virtualMutLoan he hle hm hs | cyclicResLoan he hle hm hs =>
+                  subst v
+                  obtain ⟨a, p', c', b, f', hp, hrest⟩ := hs.resLoan_initial_projection hli.1
+                  cases hp with
+                  | refl he => cases he
+                  | mutLoan he hd hp =>
+                      cases he
+                      exact ((hd.leDead hle).not_live hvl.1).elim
+                  | shrLoan he | resLoan he => cases he
+              | resBorrow he ha hb hm hf hs =>
+                  subst v
+                  exact (hreservedBase ⟨_, rfl⟩).elim
+              | cyclicMutLoan he hm hs =>
+                  subst v
+                  exact (hcyclic ⟨_, _, _, _, _, rfl⟩).elim
+              | activatedResLoan he ht hd hc hs hi | activatedResLoanSkip he hi =>
+                  subst v
+                  exact (hactiveL ⟨_, _, _, _, _, _, rfl⟩).elim
+              | activatedResBorrowSkip he hi =>
+                  subst v
+                  exact (hactiveB ⟨_, _, _, _, _, rfl⟩).elim
+              | deadMutBorrowSkip he hi | deadShrBorrowSkip he hi | virtualMutLoanSkip he hi
+              | fakeMutLoanSkip he hi | botEnter he hi | shrLoanLeft he hi =>
+                  subst v
+                  exact (hchild ⟨_, _, rfl⟩).elim
+              | resLoanDeadRight ht hd hc hf hi =>
+                  cases ht
+                  exact (hd.not_live hli.1).elim
+              | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+              | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
+              | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
+              | cyclicResBorrow he ht | activatedResBorrow he ht | box he ht | tuple he ht
+              | botBot he ht | adt he ht | cons he ht => cases ht
+              | resBorrowDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
+              | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases ht
+    · cases β with
+      | none => exact hheadI.elim
+      | some β =>
+          have hαSize : 0 < sizeOf α := by
+            cases α with
+            | none => simp
+            | some α => simp only [Option.some.sizeOf_spec]; omega
+          have hmutable : SharedSubtypeVT D Δ Γ v (.mutBorrow (some β) f p) := by
+            cases hold with
+            | resBorrowDeadRight ht hi => cases ht; exact hi
+            | resBorrow he ha hb hm hf hs =>
+                subst v
+                exact (hreservedBase ⟨_, rfl⟩).elim
+            | cyclicMutLoan he hm hs =>
+                subst v
+                exact (hcyclic ⟨_, _, _, _, _, rfl⟩).elim
+            | activatedResLoanSkip he hi =>
+                subst v
+                exact (hactiveL ⟨_, _, _, _, _, _, rfl⟩).elim
+            | activatedResBorrow he ht hi | activatedResBorrowSkip he hi =>
+                subst v
+                exact (hactiveB ⟨_, _, _, _, _, rfl⟩).elim
+            | deadMutBorrowSkip he hi | deadShrBorrowSkip he hi | virtualMutLoanSkip he hi
+            | fakeMutLoanSkip he hi | botEnter he hi | shrLoanLeft he hi =>
+                subst v
+                exact (hchild ⟨_, _, rfl⟩).elim
+            | mutLoan he hle hm hs | virtualMutLoan he hle hm hs | cyclicResLoan he hle hm hs =>
+                subst v
+                exact (((hs.mutLoan_to_resBorrow_dead hli.2.1).leDead hle).not_live hvl.1).elim
+            | resLoan he hge hle hc hi hm hs =>
+                subst v
+                exact (((hs.resLoan_to_resBorrow_dead hli.2.1).leDead hle).not_live hvl.2.2.1).elim
+            | lit he ht => simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
+            | var he ht | mutBorrow he ht | cyclicMutBorrow he ht | deadMutBorrow he ht
+            | shrBorrow he ht | deadShrBorrow he ht | fakeMutLoan he ht | shrLoan he ht
+            | cyclicResBorrow he ht | activatedResLoan he ht | box he ht | tuple he ht
+            | botBot he ht | adt he ht | cons he ht => cases ht
+            | resLoanDeadRight ht | bot ht | mutLoanRight ht | shrLoanRight ht
+            | mutBorrowDeadRight ht | shrBorrowDeadRight ht => cases ht
+          have hproxy : BC.SharedSubtype D Δ.toBC Γ (.mutBorrow (some β) f p) (.resBorrow α p (some β) f) :=
+            .transRule (.resBorrowDeadRight rfl rfl .empty)
+              (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl))
+          have hproxyW := hmutable.wellFormed hD hvw
+          obtain ⟨ν, hc, hv, ht⟩ := constructor_pullback hwf hr hproxyW
+            ⟨hli.2.1, hli.2.2.2, hli.2.2.1⟩ hlb (.transRule hproxy hbase) hctor hmutable hnew
+          have hold' := BC.SharedSubtype.transRule (hc.sharedSubtype hD hproxyW) hproxy
+          obtain ⟨ζ, hζ, hs, ht⟩ :=
+            BC.SharedSubtype.constructor_pullback hD hw hli hlb hbase hctor hold' ht
+          exact ⟨ζ, hζ, SharedSubtypeVT.trans hD hvw hv hs, ht⟩
   have hmi : ∀ α v, initial ≠ .mutLoan α v := fun α v he => hmutI ⟨α, v, he⟩
   have hsi : ∀ α v, initial ≠ .shrLoan α v := fun α v he => hshrI ⟨α, v, he⟩
   have hri : ∀ α p current β f, initial ≠ .resLoan α p current β f :=
@@ -1112,6 +1397,53 @@ theorem SharedSubtypeVT.constructor_pullback
             (hbi i hiInitial) (hcf i hiNew hiBase) (hsI i hiValue) (hsT i hiValue))
       exact ⟨ζ, hform.trans hc, hs, ht⟩
   case h_9 =>
+      obtain ⟨rfl, rfl, rfl, hctor⟩ := hctor
+      rename_i old observer promise current new
+      cases observer with
+      | some observer =>
+          obtain ⟨a, p, c, b, f, hp, hrest⟩ := hbase.resLoan_initial_projection hlb.1
+          cases hp with
+          | refl he => exact (hri a p c b f he.symm).elim
+          | mutLoan he => exact (hmi _ _ he).elim
+          | shrLoan he => exact (hsi _ _ he).elim
+          | resLoan he => exact (hri _ _ _ _ _ he).elim
+      | none =>
+          have hb := BC.SharedSubtype.transRule hbase
+            ((BC.InitialLoanPath.resLoan rfl .empty (.refl rfl)).toShared hwb)
+          have htw := hnew.wellFormed hD hvw
+          have hback := (BC.InitialLoanPath.resLoan (Γ := Γ) rfl .empty (.refl rfl)).toShared htw
+          have hn := SharedSubtypeVT.trans hD hvw hnew hback
+          obtain ⟨ν, hc, hv, ht⟩ :=
+            constructor_pullback hwf hr hw hli hlb.2.2.2.2 hb hctor hold hn
+          have hh := BC.Value.WellFormed.resLoan_iff.mp htw
+          exact ⟨ν, hc, hv, .transRule
+            (.mutLoanRight rfl rfl (ht.mono (BC.Ctx.Le.kill_self Γ none)))
+            (.resLoanDeadRight rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))⟩
+  case h_10 =>
+      obtain ⟨rfl, rfl, rfl, hctor⟩ := hctor
+      rename_i old α pnew β fnew
+      have hαSize : 0 < sizeOf α := by
+        cases α with
+        | none => simp
+        | some α => simp only [Option.some.sizeOf_spec]; omega
+      obtain ⟨a, p, i, rfl, hβ, hf, hb⟩ :=
+        hbase.resBorrow_nonloan_source hlb.2.1 hmi hsi hri hrbi
+      have hn := SharedSubtypeVT.resBorrow_to_mutBorrow_of_live hD hvw hvl hold hli hlt hnew
+      have hb' : BC.SharedSubtype D Δ.toBC Γ (.mutBorrow (some a) p i)
+          (.mutBorrow (some β) fnew old) :=
+        .mutBorrow rfl rfl hβ hf hb
+      have hc' : BC.ConstructorRefines D (.mutBorrow (some β) fnew old)
+          (.mutBorrow (some β) fnew pnew) := by
+        rw [BC.ConstructorRefines]
+        exact ⟨rfl, rfl, hctor⟩
+      obtain ⟨ν, hc, hv, ht⟩ := constructor_pullback
+        (base := .mutBorrow (some β) fnew old) (target := .mutBorrow (some β) fnew pnew)
+        hwf hr hw hli
+        ⟨hlb.2.1, hlb.2.2.2, hlb.2.2.1⟩ hb' hc' hold hn
+      refine ⟨ν, hc, hv, .transRule ht ?_⟩
+      exact .transRule (.resBorrowDeadRight rfl rfl .empty)
+        (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl))
+  case h_11 =>
       cases hctor
       exact (hready hbase).elim
 termination_by (sizeOf target, sizeOf initial + sizeOf v)

@@ -130,18 +130,18 @@ theorem Env.CyclicRepr.wellFormed
     obtain ⟨c₀, rfl, hc⟩ := hrel.invert_back
     obtain ⟨π_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
-    rw [hborrow.invert] at hb'
-    exact ⟨π_b, α_b, β_b, p_b, f_b, ts_b, hb', hp, hf⟩
+    obtain ⟨ts_b', rfl, hts, hviews⟩ := hborrow.invert
+    exact ⟨π_b, α_b, β_b, p_b, f_b, ts_b', hb', hp, hf⟩
   · intro π ℓ a₀ α b₀ β p f ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
-    rw [hrel.invert_back] at hb₀
+    obtain ⟨ts₀, rfl, hts, hviews⟩ := hrel.invert_back
     obtain ⟨π_l, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨c', rfl, hc⟩ := hloan.invert
     exact ⟨π_l, vis, α_l, β_l, p_l, f_l, ts_l, c', hl', hp, hf⟩
   · intro π ℓ b₀ β f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
-    rw [hrel.invert_back] at hb₀
+    obtain ⟨p₀, ts₀, rfl, hbase, hts, hviews⟩ := hrel.invert_back
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨c', rfl, hc⟩ := hloan.invert

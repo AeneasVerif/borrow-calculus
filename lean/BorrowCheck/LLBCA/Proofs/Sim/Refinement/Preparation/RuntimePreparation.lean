@@ -230,9 +230,13 @@ theorem CyclicRepr.sharedPreparationChild
     ∃ child', w.sharedPreparationChild = some (e, child') := by
   unfold Value.sharedPreparationChild at he
   split at he
-  case h_1 | h_2 =>
+  case h_1 =>
       cases he
-      obtain ⟨child', rfl, hc⟩ := h.invert
+      obtain ⟨child', f', rfl, hf, hc⟩ := h.invert
+      exact ⟨child', rfl⟩
+  case h_2 =>
+      cases he
+      obtain ⟨child', p', rfl, hp, hc⟩ := h.invert
       exact ⟨child', rfl⟩
   case h_3 =>
       unfold Value.preparationChild at he

@@ -104,15 +104,28 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
       obtain ⟨he, hc⟩ := h
       cases he
       simp only [resLoan_shape, CyclicRepr.toBC_shape hc]
-  case h_19 | h_20 =>
-      obtain ⟨he, hc⟩ := h
+  case h_19 =>
+      obtain ⟨he, hf, hc⟩ := h
       cases he
-      simp only [Value.toBC]
+      simp only [Value.toBC, BC.Value.shape]
+  case h_20 =>
+      obtain ⟨he, hp, hc⟩ := h
+      cases he
+      simp only [Value.toBC, BC.Value.shape, hp.toShape]
   case h_21 =>
       obtain ⟨he, hc⟩ := h
       cases he
       simp only [crl_shape]
-  case h_18 | h_22 => cases h; rfl
+  case h_18 =>
+      obtain ⟨he, hs, hviews⟩ := h
+      cases he
+      simp only [Value.toBC, BC.Value.shape]
+      exact congrArg (BC.Shape.mutBorrow _) (latest_shape hviews rfl)
+  case h_22 =>
+      obtain ⟨he, hp, hs, hviews⟩ := h
+      cases he
+      simp only [Value.toBC, BC.Value.shape]
+      exact congrArg (BC.Shape.mutBorrow _) (latest_shape hviews hp.toShape)
   case h_23 => cases h
 termination_by sizeOf v
 
@@ -165,31 +178,53 @@ theorem CyclicRepr.sharedSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact .resLoan rfl ha hb hp (ih hΓ hr hsrc.2.2.2.1 hw.2.2.2.1) hm hs
   | resBorrow hv ha hb hm hf hs =>
       rw [hv] at hrel
-      rw [hrel.invert]
-      exact .resBorrow rfl ha hb hm hf hs
+      obtain ⟨ts', rfl, hts, hviews⟩ := hrel.invert
+      rcases hts with rfl | rfl
+      · exact .resBorrow rfl ha hb hm hf hs
+      · refine .resBorrow rfl ha hb (List.mem_cons_self) hf (.transRule ?_ hs)
+        refine .resBorrow rfl rfl (.refl rfl) (.refl rfl) ?_ (.refl rfl)
+        apply BC.SharedSubtype.mono hΓ
+        rcases List.mem_cons.mp hm with rfl | hm
+        · exact .refl rfl
+        · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+          have hselected := hviews.get (i := i) (by simpa using hi) hi
+          simpa only [List.get_eq_getElem, List.getElem_replicate] using hselected
   | cyclicResLoan hv hb hm hs =>
       rw [hv] at hrel
       obtain ⟨c, rfl, hr⟩ := hrel.invert
       exact .cyclicResLoan rfl hb hm hs
   | cyclicResBorrow hv ht hb hm hf hc =>
-      rw [hv] at hrel
-      rw [hrel.invert]
-      exact .cyclicResBorrow rfl ht hb hm hf hc
+      rw [hv] at hrel hsrc
+      obtain ⟨p', ts', rfl, hbase, hts, hviews⟩ := hrel.invert
+      have hp := (hbase.toShared hD hw.2.2.2.2.1).mono hΓ
+      rcases hts with rfl | rfl
+      · rcases List.mem_cons.mp hm with he | hm
+        · subst he
+          exact .cyclicResBorrow rfl ht hb List.mem_cons_self hf (.transRule hp hc)
+        · exact .cyclicResBorrow rfl ht hb (List.mem_cons_of_mem _ hm) hf hc
+      · refine .cyclicResBorrow rfl ht hb (List.mem_cons_self) hf (.transRule ?_ hc)
+        apply BC.SharedSubtype.transRule hp
+        apply BC.SharedSubtype.mono hΓ
+        rcases List.mem_cons.mp hm with rfl | hm
+        · exact .refl rfl
+        · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+          have hselected := hviews.get (i := i) (by simpa using hi) hi
+          simpa only [List.get_eq_getElem, List.getElem_replicate] using hselected
   | activatedResLoan hv ht hd hp hc hl ih =>
       rw [hv] at hrel hsrc
-      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      obtain ⟨c, f', rfl, hf, hr⟩ := hrel.invert
       exact .activatedResLoan rfl ht hd hp hc (ih hΓ hr hsrc.2.2.1 hw.2.2.1)
   | activatedResBorrow hv ht hl ih =>
       rw [hv] at hrel hsrc
-      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      obtain ⟨c, p', rfl, hp, hr⟩ := hrel.invert
       exact .activatedResBorrow rfl ht (ih hΓ hr hsrc.2.1 hw.2.1)
   | activatedResLoanSkip hv hl ih =>
       rw [hv] at hrel hsrc
-      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      obtain ⟨c, f', rfl, hf, hr⟩ := hrel.invert
       exact .activatedResLoanSkip rfl (ih hΓ hr hsrc.2.2.1 hw.2.2.1)
   | activatedResBorrowSkip hv hl ih =>
       rw [hv] at hrel hsrc
-      obtain ⟨c, rfl, hr⟩ := hrel.invert
+      obtain ⟨c, p', rfl, hp, hr⟩ := hrel.invert
       exact .activatedResBorrowSkip rfl (ih hΓ hr hsrc.2.1 hw.2.1)
   | lit hv hσ =>
       rw [hv] at hrel

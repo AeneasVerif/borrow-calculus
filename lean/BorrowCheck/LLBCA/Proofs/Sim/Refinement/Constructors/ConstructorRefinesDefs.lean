@@ -8,8 +8,10 @@ public import BorrowCheck.Tactics.Termination
 namespace BorrowCheck.BC
 
 /-- Constructor information added to an initial annotation, preserving its own
-    arguments, borrow/loan lifetimes, and promises. Only empty mutable loans and nonempty
-    borrows admit changes underneath; the remaining opaque forms stay fixed. -/
+    arguments, borrow/loan lifetimes, and ordinary-borrow promises. Empty mutable loans and nonempty
+    borrows admit changes underneath. Empty-future reserved loans refine their
+    future, and nonempty-future reserved borrows refine their promise view;
+    their other metadata and the remaining opaque forms stay fixed. -/
 def ConstructorRefines (D : DeclCtx) (old new : Value) : Prop :=
   match old, new with
   | .box σ, .box η => ConstructorRefines D σ η
@@ -32,6 +34,10 @@ def ConstructorRefines (D : DeclCtx) (old new : Value) : Prop :=
       (T_d.fieldTypes n αs τs).length = ηs.length ∧
       ∀ i (hi : i < ηs.length) (hi' : i < (T_d.fieldTypes n αs τs).length),
         ConstructorRefines D (T_d.fieldTypes n αs τs)[i] ηs[i]
+  | .resLoan α p c none f, .resLoan α' p' c' none f' =>
+      α' = α ∧ p' = p ∧ c' = c ∧ ConstructorRefines D f f'
+  | .resBorrow α p (some β) f, .resBorrow α' p' (some β') f' =>
+      α' = α ∧ β' = β ∧ f' = f ∧ ConstructorRefines D p p'
   | _, _ => new = old
 termination_by sizeOf new
 decreasing_by

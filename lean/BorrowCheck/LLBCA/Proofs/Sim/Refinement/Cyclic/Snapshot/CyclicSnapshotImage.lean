@@ -48,8 +48,10 @@ theorem Value.cyclicSnapshot_toBC
       cases vis with
       | false => simp only [Value.cyclicSnapshot, Value.toBC]
       | true => simp only [Value.cyclicSnapshot, Value.toBC, c.cyclicSnapshot_toBC bases hc]
-  | resBorrow | cyclicResBorrow | activatedResLoan | activatedResBorrow =>
-      simp only [Value.cyclicSnapshot, Value.toBC]
+  | resBorrow | cyclicResBorrow =>
+      simp only [Value.cyclicSnapshot, Value.toBC, Bool.false_eq_true, ↓reduceIte]
+  | activatedResLoan | activatedResBorrow =>
+      simp only [Value.cyclicSnapshot, Value.toBC, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
   | cyclicResLoan vis ℓ β₀ β f ts c =>
       cases vis with
       | false => simp only [Value.cyclicSnapshot, Value.toBC]

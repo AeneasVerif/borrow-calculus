@@ -21,7 +21,13 @@ mutual
     retained values, are related recursively. CML suffixes preserve length and
     order; SB initial types remain identical. ADT exposure erases lifetime
     metadata; unchanged flags preserve it. The target binding check requires
-    initial support for new SB currents and validity of the new ordinary chain. -/
+    initial support for new SB currents and validity of the new ordinary chain.
+    An activated loan with empty future lifetime may synchronize its future
+    annotation with the prepared payload's actual BC image. Activated-borrow
+    promises decrease ordinarily. A cyclic reserved borrow's base may
+    decrease ordinarily, and pending/cyclic reserved-borrow suffixes may
+    align with their source base promise. Target-local pair checks retain
+    typing at a changed cyclic reserved base. -/
 @[typst "pcyclicrepr" [true, true, true, true, true] false]
 def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
     Value → Value → Prop
@@ -61,14 +67,23 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
   | .resLoan vis ℓ a₀ α p c b₀ β f ts, .resLoan vis' k a'₀ α' p' c' b'₀ β' f' ts' =>
       (vis', k, a'₀, α', p', b'₀, β', f', ts') = (vis, ℓ, a₀, α, p, b₀, β, f, ts) ∧
         CyclicRepr D Δ Γ c c'
-  | v@(.resBorrow ..), w@(.resBorrow ..) => w = v
+  | .resBorrow ℓ a₀ α p ts b₀ β f, .resBorrow k a'₀ α' p' ts' b'₀ β' f' =>
+      (k, a'₀, α', p', b'₀, β', f') = (ℓ, a₀, α, p, b₀, β, f) ∧
+        (ts' = ts ∨ ts' = List.replicate ts.length p) ∧
+        List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts
   | .activatedResLoan α p c β f v, .activatedResLoan α' p' c' β' f' w =>
-      (α', p', c', β', f') = (α, p, c, β, f) ∧ CyclicRepr D Δ Γ v w
+      (α', p', c', β') = (α, p, c, β) ∧
+        (f' = f ∨ (β = none ∧ f' = w.toBC)) ∧ CyclicRepr D Δ Γ v w
   | .activatedResBorrow α p β f v, .activatedResBorrow α' p' β' f' w =>
-      (α', p', β', f') = (α, p, β, f) ∧ CyclicRepr D Δ Γ v w
+      (α', β', f') = (α, β, f) ∧
+        BC.Subtype D Δ.toBC Γ ∅ p' p ∧ CyclicRepr D Δ Γ v w
   | .cyclicResLoan vis ℓ b₀ β f ts v, .cyclicResLoan vis' k b'₀ β' f' ts' w =>
       (vis', k, b'₀, β', f', ts') = (vis, ℓ, b₀, β, f, ts) ∧ CyclicRepr D Δ Γ v w
-  | v@(.cyclicResBorrow ..), w@(.cyclicResBorrow ..) => w = v
+  | .cyclicResBorrow ℓ b₀ β f p ts, .cyclicResBorrow k b'₀ β' f' p' ts' =>
+      (k, b'₀, β', f') = (ℓ, b₀, β, f) ∧
+        BC.Subtype D Δ.toBC Γ ∅ p' p ∧
+        (ts' = ts ∨ ts' = List.replicate ts.length p) ∧
+        List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts
   | _, _ => False
 
 /-- Pointwise cyclic representation with identical list length and order. -/

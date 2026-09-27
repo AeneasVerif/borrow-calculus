@@ -216,17 +216,17 @@ theorem Env.CyclicRepr.placeEval
       exact ⟨out', .enterReservedLoan rfl hk he, ho⟩
   | enterActivatedResLoan hv hi ih =>
       subst_vars
-      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨c, f', rfl, hf, hc⟩ := hrel.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .enterActivatedResLoan rfl he, ho⟩
   | enterActivatedResBorrow hv hi ih =>
       subst_vars
-      obtain ⟨c, rfl, hc⟩ := hrel.invert
+      obtain ⟨c, p', rfl, hp, hc⟩ := hrel.invert
       obtain ⟨out', he, ho⟩ := ih hc
       exact ⟨out', .enterActivatedResBorrow rfl he, ho⟩
   | cyclicResBorrow hv hp hk hl hi ih =>
       subst_vars
-      rw [hrel.invert]
+      obtain ⟨p', ts', rfl, hbase, hts, hviews⟩ := hrel.invert
       obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
       obtain ⟨c, rfl, hc⟩ := hloan.invert
       obtain ⟨out', he, ho⟩ := ih hc
@@ -323,8 +323,7 @@ theorem Env.CyclicRepr.closedCycles
     exact ⟨π_b, β, τ_p, τ_c, d, hb', hprefix⟩
   · intro π ℓ b₀ β f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
-    have heq : old = .cyclicResBorrow ℓ b₀ β f p ts := hrel.invert_back
-    subst old
+    obtain ⟨p₀, ts₀, rfl, hbase, hts, hviews⟩ := hrel.invert_back
     obtain ⟨π_l, vis, β_l, f_l, ts_l, c, hl, hprefix⟩ := hc.2 hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨d, rfl, hd⟩ := hloan.invert

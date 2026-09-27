@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Preparation.CyclicAccessPreparation
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.ObservationImage
 
 @[expose] public section
 
@@ -45,7 +45,14 @@ theorem ConstructorRefines.eq_of_not_head
       have he := h.eq_of_not_head hn
       cases he
       rfl
-  case h_9 => exact h
+  case h_9 =>
+      obtain ⟨rfl, rfl, rfl, h⟩ := h
+      have he := h.eq_of_not_head hn
+      cases he
+      rfl
+  case h_10 =>
+      simp only [Value.ConstructorHead, not_true_eq_false] at hn
+  case h_11 => exact h
 termination_by sizeOf new
 decreasing_by
   all_goals
@@ -403,6 +410,101 @@ theorem SharedSubtypeVT.cml_constructor_base
   | activatedResBorrowSkip hv hs ih =>
       intro vis ℓ α future suffix Α allow he hw hD hl hh
       cases hv
+      cases he
+
+def Value.reservedViewBase : Value → Option BC.Value
+  | .resBorrow _ α₀ _ p _ β₀ _ f => some (.resBorrow (some α₀) p (some β₀) f)
+  | .cyclicResBorrow _ β₀ _ f p _ => some (.mutBorrow (some β₀) f p)
+  | _ => none
+
+theorem SharedSubtypeVT.reservedViewBase {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {v : Value} {τ : BC.Value} (he : v.reservedViewBase = some τ) :
+    SharedSubtypeVT D Δ Γ v τ := by
+  cases v with
+  | resBorrow =>
+      cases Option.some.inj he
+      exact .resBorrow rfl (.refl rfl) (.refl rfl) (List.mem_cons_self) (.refl rfl) (.refl rfl)
+  | cyclicResBorrow =>
+      cases Option.some.inj he
+      exact .cyclicResBorrow rfl rfl (.refl rfl) (List.mem_cons_self) (.refl rfl) (.refl rfl)
+  | lit | var | tuple | box | mutBorrow | cyclicMutBorrow | deadMutBorrow | shrBorrow
+  | deadShrBorrow | mutLoan | virtualMutLoan | fakeMutLoan | shrLoan | cyclicMutLoan
+  | resLoan | cyclicResLoan | activatedResLoan | activatedResBorrow | adt | bot => cases he
+
+theorem SharedSubtypeVT.reserved_constructor_base
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Value} {τ : BC.Value}
+    (h : SharedSubtypeVT D Δ Γ v τ) :
+    ∀ {base : BC.Value} {Α : BC.LftSet} {allow : Bool},
+      v.reservedViewBase = some base → v.WellFormed D Δ Γ Α allow →
+      D.WellFormed → τ.AllValidLifetimes Γ → τ.ConstructorHead →
+      BC.SharedSubtype D Δ.toBC Γ base τ := by
+  induction h with
+  | resBorrow hv hα hβ hm hf hs =>
+      intro base Α allow he hw hD hl hh
+      subst hv
+      cases Option.some.inj he
+      have hp := (hw.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.1
+      exact .transRule (.resBorrow rfl rfl hα hβ hp hf) hs
+  | cyclicResBorrow hv ht hβ hm hf hs =>
+      intro base Α allow he hw hD hl hh
+      subst hv; subst ht
+      cases Option.some.inj he
+      have hp := (hw.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.1
+      exact .mutBorrow rfl rfl hβ hf (.transRule hp hs)
+  | mutLoanRight ht hs ih =>
+      intro base Α allow he hw hD hl hh
+      cases ht
+      rename_i β inner
+      cases β with
+      | none => exact .mutLoanRight rfl rfl (ih he hw hD hl.2 hh)
+      | some β => exact hh.elim
+  | shrLoanRight ht hs ih =>
+      intro base Α allow he hw hD hl hh
+      cases ht
+      exact .shrLoanRight rfl rfl (ih he hw hD hl.2 hh)
+  | resLoanDeadRight ht hd hpc hcf hs ih =>
+      intro base Α allow he hw hD hl hh
+      cases ht
+      exact .transRule (ih he hw hD ⟨hl.2.1, hl.2.2.2.2⟩ hh.resLoan_inner)
+        (.resLoanDeadRight rfl rfl hd hpc hcf)
+  | resBorrowDeadRight ht hs ih =>
+      intro base Α allow he hw hD hl hh
+      cases ht
+      exact .transRule (ih he hw hD ⟨hl.2.1, hl.2.2.2, hl.2.2.1⟩ hh.resBorrow_inner)
+        (.transRule (.resBorrowDeadRight rfl rfl .empty)
+          (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
+  | mutBorrowDeadRight ht hd hc =>
+      intro base Α allow he hw hD hl hh
+      cases ht
+      rename_i β promise current
+      cases β with
+      | none => exact hh.elim
+      | some β => exact (hd.not_live hl.1).elim
+  | shrBorrowDeadRight ht hd hc =>
+      intro base Α allow he hw hD hl hh
+      cases ht
+      rename_i β current
+      cases β with
+      | none => exact hh.elim
+      | some β => exact (hd.not_live hl.1).elim
+  | bot ht hc =>
+      intro base Α allow he hw hD hl hh
+      cases ht
+      exact hh.elim
+  | lit hv ht | var hv ht hx | tuple hv ht hlen hs ih
+  | mutBorrow hv ht hge hc hs ih | cyclicMutBorrow hv ht hge hc hs
+  | deadMutBorrow hv ht hge hc hs | deadMutBorrowSkip hv hs ih
+  | shrBorrow hv ht hge hs | deadShrBorrow hv ht hge hs | deadShrBorrowSkip hv hs ih
+  | mutLoan hv hle hm hs | virtualMutLoan hv hle hm hs | cyclicMutLoan hv hm hs
+  | fakeMutLoan hv ht hle hs ih | virtualMutLoanSkip hv hs ih | fakeMutLoanSkip hv hs ih
+  | shrLoan hv ht hs ih | box hv ht hs ih | botBot hv ht hc | botEnter hv hs ih
+  | adt hv ht hd hα hlenτ hc hi hf hlen hs ih
+  | cons hv ht hlenτ hc hlen hs ih | shrLoanLeft hv hs ih
+  | resLoan hv hge hle hc hs hm hb ih | cyclicResLoan hv hle hm hs
+  | activatedResLoan hv ht hd hc hs hp ih | activatedResBorrow hv ht hs ih
+  | activatedResLoanSkip hv hs ih | activatedResBorrowSkip hv hs ih =>
+      intro base Α allow he hw hD hl hh
+      subst hv
       cases he
 
 private def Value.reservedEntryChild : Value → Option Value

@@ -141,17 +141,62 @@ private theorem PlaceEval.snapshot_constructor_aux
       intro T Td c cons αs αs' τs τs' vs ho hn hr hh hT hs
       rw [hn] at hP
       cases hP
-  | enterActivatedResLoan hv hp ih =>
+  | @enterActivatedResLoan pre endPath source child out α β p current f P k hv hp ih =>
       intro T Td c cons αs αs' τs τs' vs ho hn hr hh hT hs
-      /- TODO(activated-reserved-snapshot-constructor): the full-invariant
-         regression activated_reserved_snapshot_constructor_blocker proves
-         that a retained ARL can expose a constructor while every finite
-         snapshot leaves its folded future metadata fixed. Its other valid
-         ADT constructor rules out the requested BC constructor subtype.
-         Actual materialization beyond this snapshot-only interface is needed;
-         the unchanged main simulation guarantees are not refuted by this
-         helper failure. -/
-      sorry
+      subst source
+      have hwr := Env.wellFormed_read_at hΩ.bindingsWf hr
+      have hvr := hΩ.allLive_of_envRead hr
+      simp only [Value.toBC] at hs
+      cases β with
+      | some β =>
+          have hfalse : False :=
+            SharedReservedRoot.resLoan (fun hd => hd.not_live hvr.2.1) hs
+          exact hfalse.elim
+      | none =>
+          have hhead := hwr.2.1
+          simp only [BC.Value.WellFormed] at hhead
+          have hchildType := hwr.2.2.2.toShared hΩ.declsWf hwr.2.2.1.toBC
+          have hchildView : BC.SharedSubtype D Δ.toBC Γ child.toBC (.adt T αs' τs') :=
+            .transRule hchildType (.transRule
+              (.resLoanDeadRight rfl rfl hwr.1 hhead.1 (hhead.1.symm.trans hhead.2.1)) hs)
+          have hchildRead := hr.append (.activatedResLoan rfl rfl (.base rfl rfl))
+          have hhchild : PathElem.cycle ∈ (pre ++ [PathElem.loan]).projs :=
+            List.mem_append_left _ hh
+          obtain ⟨tables, ht, hobs⟩ := ih ho hn hchildRead hhchild hT hchildView
+          obtain ⟨href, hi, hbc⟩ := ht.refines hinv
+          have hwf : Env.WellFormedAndLive D Δ Γ (Ω.cyclicSnapshots tables) := by
+            simpa only [Env.consAnonList_nil] using hi.core.wellFormedAndLive
+          obtain ⟨bases, htable⟩ := hwf.toWellFormed.snapshot_table
+          have hpostRead := hchildRead.cyclicSnapshots_retained hhchild tables
+          have hpost := Env.wellFormed_read_at hwf.bindingsWf hpostRead
+          have hbounds : (child.cyclicSnapshots tables true).SnapshotBounds D Δ Γ bases := by
+            cases hpostRead with
+            | base hlook hread =>
+                exact (hwf.snapshot_bounds htable hlook).subread hread
+          have hnew := (child.cyclicSnapshots tables true).cyclicSnapshot_wellFormed true
+            hΩ.declsWf hpost hbounds
+          have hrepr := (child.cyclicSnapshots tables true).cyclicSnapshot_repr true
+            hΩ.declsWf hpost hbounds
+          have hbase := (child.cyclicSnapshots tables true).cyclicSnapshot_ordinaryBases true hbounds
+          have hdec := (hrepr.toBC_subtype hbase hpost hnew).toShared hΩ.declsWf hnew.toBC
+          have hobs' := BC.SharedSubtype.transRule hdec hobs
+          have ht' := ht.snoc htable
+          obtain ⟨href', hi', hbc'⟩ := ht'.refines hinv
+          have hwf' : Env.WellFormedAndLive D Δ Γ (Ω.cyclicSnapshots (tables ++ [bases])) := by
+            simpa only [Env.consAnonList_nil] using hi'.core.wellFormedAndLive
+          have hnewRoot := Env.wellFormed_read_at hwf'.bindingsWf
+            (hr.cyclicSnapshots_retained hh (tables ++ [bases]))
+          have hnempty : (tables ++ [bases]).isEmpty = false := by simp
+          refine ⟨tables ++ [bases], ht', ?_⟩
+          simp only [Value.cyclicSnapshots_activatedResLoan, Option.isNone, Bool.true_and,
+            hnempty, Bool.not_false, ↓reduceIte] at hnewRoot ⊢
+          have hnewHead := hnewRoot.2.1
+          simp only [BC.Value.WellFormed] at hnewHead
+          simp only [Value.toBC]
+          apply BC.SharedSubtype.transRule (.resLoanActivate rfl rfl hnewRoot.1 hnewHead.1
+            (hnewHead.1.symm.trans hnewHead.2.1))
+          apply BC.SharedSubtype.mutLoanDeadLeft rfl rfl .empty
+          simpa only [Value.cyclicSnapshots_snoc] using hobs'
   | base hP hout =>
       intro T T_d c cons αs αs' τs τs' vs ho hn hr hh hT hs
       subst_vars
@@ -160,7 +205,7 @@ private theorem PlaceEval.snapshot_constructor_aux
       have hb : (Value.adt T c cons αs τs vs).SnapshotBounds D Δ Γ bases := by
         cases hr with
         | base hlook hread =>
-            exact (hΩ.toWellFormed.snapshot_bounds htable hlook).subread hread
+            exact (hΩ.snapshot_bounds htable hlook).subread hread
       exact ⟨[bases], .cons rfl htable (.nil rfl),
         Value.cyclicSnapshot_constructor hΩ.declsWf hT hw hb hs⟩
   | derefBox hv hP hp ih

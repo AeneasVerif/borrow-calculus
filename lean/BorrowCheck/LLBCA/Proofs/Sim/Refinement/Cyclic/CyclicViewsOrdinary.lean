@@ -56,12 +56,45 @@ theorem CyclicRepr.toBC_subtype
             (.resLoan rfl rfl (.base rfl rfl))
           simpa only [Value.toBC] using BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl)
             (.refl rfl) (hr.toBC_subtype hb' hv.2.2.2.1 hw.2.2.2.1) (.refl rfl)
-  | resBorrow | cyclicResBorrow =>
-      rw [h.invert]
-      exact .refl rfl
-  | activatedResLoan | activatedResBorrow =>
-      obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .refl (by simp only [Value.toBC])
+  | resBorrow =>
+      obtain ⟨ts', rfl, hts, hviews⟩ := h.invert
+      rcases hts with rfl | rfl
+      · exact .refl rfl
+      · simp only [Value.toBC, latest_repeat]
+        exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+          (hv.2.2.2.1.mem_subtype (latestFuture_mem _ _)) (.refl rfl)
+  | cyclicResBorrow ℓ b₀ β f p ts =>
+      obtain ⟨p', ts', rfl, hp, hts, hviews⟩ := h.invert
+      rcases hts with rfl | rfl
+      · cases ts' with
+        | nil =>
+            simp only [Value.toBC, latestFuture]
+            exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hp
+        | cons τ ts => exact .refl (by simp only [Value.toBC, latestFuture])
+      · simp only [Value.toBC]
+        have hbase : BC.Subtype D Δ.toBC Γ ∅ (latestFuture p' (List.replicate ts.length p)) p := by
+          cases ts with
+          | nil => exact hp
+          | cons τ ts => simpa only [List.length_cons, List.replicate_succ, latestFuture, latest_repeat] using
+              (BC.Subtype.refl (D := D) (Δ := Δ.toBC) (Γ := Γ) (Α := ∅) (v₀ := p) rfl)
+        exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+          (.trans hbase (hv.2.2.1.mem_subtype (latestFuture_mem p ts)))
+  | activatedResLoan α p c β f v =>
+      obtain ⟨d, f', rfl, hf, hr⟩ := h.invert
+      rcases hf with rfl | ⟨rfl, rfl⟩
+      · exact .refl (by simp only [Value.toBC])
+      · have hb' := hb.subread (.activatedResLoan rfl rfl (.base rfl rfl))
+          (.activatedResLoan rfl rfl (.base rfl rfl))
+        have hchild := hr.toBC_subtype hb' hv.2.2.1 hw.2.2.1
+        have hfuture : BC.Subtype D Δ.toBC Γ Α d.toBC f :=
+          .transRule (.transRule hchild hv.2.2.2)
+            (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+        simp only [Value.toBC]
+        exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hfuture
+  | activatedResBorrow =>
+      obtain ⟨d, p', rfl, hp, hr⟩ := h.invert
+      simp only [Value.toBC]
+      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) hp (.refl rfl)
   | cyclicResLoan vis =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       cases vis with

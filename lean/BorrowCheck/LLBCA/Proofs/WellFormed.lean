@@ -2825,6 +2825,131 @@ theorem Value.BCWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx}
                     exact ⟨⟨T_d, hd, (hlenα αs rfl).symm, hlenτ.symm⟩, hwfa⟩
   exact key (sizeOf v + 1) hwf (Nat.lt_succ_self _)
 
+private theorem latestFuture_allFrozenDeep
+    {Γ : LftCtx} {τ_f : BC.Value} {τs : List BC.Value}
+    (hbase : BCValueAllFrozenDeep Γ τ_f)
+    (hrest : ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ) :
+    BCValueAllFrozenDeep Γ (latestFuture τ_f τs) := by
+  induction τs generalizing τ_f with
+  | nil => exact hbase
+  | cons τ τs ih =>
+      exact ih (hrest τ (by simp))
+        (fun τ' hmem => hrest τ' (by simp [hmem]))
+
+theorem Value.Frozen.toBCDeep {Γ : LftCtx} {v : Value}
+    (hfrozen : v.Frozen Γ) : BCValueAllFrozenDeep Γ v.toBC := by
+  induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
+  | h n ih =>
+      cases v with
+      | resLoan vis ℓ a₀ α p c b₀ β f ts =>
+          have hf := latestFuture_allFrozenDeep hfrozen.2.2.2.2.2.2.1 hfrozen.2.2.2.2.2.2.2
+          cases vis with
+          | false => simpa only [Value.toBC, BCValueAllFrozenDeep, BC.LftFrozenOpt] using And.intro hfrozen.2.2.2.1 hf
+          | true =>
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              exact ⟨hfrozen.2.1, hfrozen.2.2.2.1, hfrozen.2.2.2.2.2.1,
+                ih (sizeOf c) (by simp at hsize; omega) hfrozen.2.2.2.2.1 rfl, hf⟩
+      | resBorrow =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          exact ⟨hfrozen.2.1, hfrozen.2.2.2.1,
+            latestFuture_allFrozenDeep hfrozen.2.2.2.2.1 hfrozen.2.2.2.2.2.2, hfrozen.2.2.2.2.2.1⟩
+      | activatedResLoan =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.2.1, hfrozen.2.2.2.2.1, hfrozen.2.2.2.2.2⟩
+      | activatedResBorrow =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.2.1, hfrozen.2.2.2.2⟩
+      | cyclicResLoan vis =>
+          have hf := latestFuture_allFrozenDeep hfrozen.2.2.2.1 hfrozen.2.2.2.2
+          cases vis with
+          | false => simpa only [Value.toBC] using hf
+          | true => simpa only [Value.toBC, BCValueAllFrozenDeep, BC.LftFrozenOpt] using And.intro hfrozen.2.1 hf
+      | cyclicResBorrow =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          exact ⟨hfrozen.2.1, hfrozen.2.2.1,
+            latestFuture_allFrozenDeep hfrozen.2.2.2.1 hfrozen.2.2.2.2⟩
+      | lit lv => simp only [Value.toBC, BC.Literal.Val.toType, BCValueAllFrozenDeep]
+      | var name inner => simp only [Value.toBC, BCValueAllFrozenDeep]
+      | tuple vs =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          intro image hmem
+          obtain ⟨inner, hinnerMem, rfl⟩ := List.mem_map.mp hmem
+          obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hinnerMem
+          exact ih (sizeOf vs[i]) (by
+            have hlt := Value.getElem_size_lt vs i hi
+            omega) (Values.Frozen.get hfrozen i hi) rfl
+      | mutLoan vis ℓ α₀ α τ_f τs =>
+          have hf := latestFuture_allFrozenDeep hfrozen.2.2.1 hfrozen.2.2.2
+          cases vis with
+          | false => simpa only [Value.toBC] using hf
+          | true =>
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              exact ⟨hfrozen.2.1, hf⟩
+      | mutBorrow ℓ α₀ α τ_p inner =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          refine ⟨hfrozen.2.1, hfrozen.2.2.1, ?_⟩
+          exact ih (sizeOf inner) (by
+            simp only [Value.mutBorrow.sizeOf_spec] at hsize
+            omega) hfrozen.2.2.2 rfl
+      | deadMutBorrow α τ_p τ_c inner =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          cases inner with
+          | none => exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2⟩
+          | some inner => exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1⟩
+      | cyclicMutLoan vis ℓ α τ_f τs => exact hfrozen.elim
+      | cyclicMutBorrow ℓ α τ_p τ_c inner =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1⟩
+      | virtualMutLoan α₀ α inner τ_f τs =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          exact ⟨hfrozen.2.1,
+            latestFuture_allFrozenDeep hfrozen.2.2.2.1 hfrozen.2.2.2.2⟩
+      | fakeMutLoan α inner =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          refine ⟨hfrozen.1, ?_⟩
+          exact ih (sizeOf inner) (by
+            simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
+            omega) hfrozen.2 rfl
+      | shrLoan vis ℓ α inner =>
+          have hf := ih (sizeOf inner) (by
+            simp only [Value.shrLoan.sizeOf_spec] at hsize
+            omega) hfrozen.2 rfl
+          cases vis with
+          | false => simpa only [Value.toBC] using hf
+          | true =>
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              exact ⟨hfrozen.1, hf⟩
+      | shrBorrow ℓ P α₀ τ₀ α τ =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          exact ⟨hfrozen.2.2.1, hfrozen.2.2.2⟩
+      | deadShrBorrow α τ inner =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          cases inner with
+          | none => exact ⟨hfrozen.1, hfrozen.2⟩
+          | some inner => exact ⟨hfrozen.1, hfrozen.2.1⟩
+      | box inner =>
+          simp only [Value.toBC, BCValueAllFrozenDeep]
+          exact ih (sizeOf inner) (by
+            simp only [Value.box.sizeOf_spec] at hsize
+            omega) hfrozen rfl
+      | adt T index flag αs τs vs =>
+          cases flag with
+          | false =>
+              obtain ⟨lfts, he, hlfts, htypes⟩ := hfrozen.2 rfl
+              subst αs
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              exact ⟨hlfts, htypes⟩
+          | true =>
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              intro image hmem
+              obtain ⟨inner, hinnerMem, rfl⟩ := List.mem_map.mp hmem
+              obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hinnerMem
+              exact ih (sizeOf vs[i]) (by
+                have hlt := Values.getElem_sizeOf_lt vs i hi
+                simp only [Value.adt.sizeOf_spec] at hsize
+                omega) (Values.Frozen.get hfrozen.1 i hi) rfl
+      | bot inner τ => simp only [Value.toBC, BCValueAllFrozenDeep]
+
 end BorrowCheck.LLBCA
 
 end

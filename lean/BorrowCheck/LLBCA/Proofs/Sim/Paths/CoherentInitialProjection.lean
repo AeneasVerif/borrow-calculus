@@ -1,0 +1,73 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.Sim.Paths.ReservedAccessCoherence
+
+@[expose] public section
+
+namespace BorrowCheck.BC
+
+/-- Loan-only projection of a realizable live source is reversible. Coherence
+    rules out skipping a still-observable reserved current. -/
+theorem InitialLoanPath.reverse_of_coherent
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source projected : Value}
+    (hp : InitialLoanPath Γ source projected) (hw : source.WellFormed D Δ)
+    (hl : source.AllValidLifetimes Γ) (hc : AccessCoherent D Δ Γ source) :
+    SharedSubtype D Δ Γ projected source := by
+  induction hp with
+  | refl he =>
+      subst he
+      exact .refl rfl
+  | mutLoan he hd hp ih =>
+      subst he
+      have hchild : AccessCoherent D Δ Γ _ :=
+        hc.mono (.mutLoanDeadLeft rfl rfl hd (.refl rfl))
+      exact .mutLoanRight rfl rfl
+        ((ih (Value.WellFormed.mutLoan_iff.mp hw) hl.2 hchild).mono (Ctx.Le.kill_self Γ _))
+  | shrLoan he hp ih =>
+      subst he
+      have hchild : AccessCoherent D Δ Γ _ :=
+        hc.mono (.shrLoanLeft rfl rfl (.refl rfl))
+      exact .shrLoanRight rfl rfl (ih (Value.WellFormed.shrLoan_iff.mp hw) hl.2 hchild)
+  | resLoan he hd hp ih =>
+      subst he
+      rename_i c projected α p current β
+      cases β with
+      | some β => exact (hd.not_live hl.2.1).elim
+      | none =>
+          obtain rfl := hc.resLoan_empty_observer hl
+          have hh := Value.WellFormed.resLoan_iff.mp hw
+          have hforward : SharedSubtype D Δ Γ (.resLoan none p current none c) c :=
+            .transRule (.resLoanActivate rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
+              (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+          have hback := ih hh.2.2.2.2 hl.2.2.2.2 (hc.mono hforward)
+          exact .transRule (.mutLoanRight rfl rfl (hback.mono (Ctx.Le.kill_self Γ none)))
+            (.resLoanDeadRight rfl rfl .empty hh.1 (hh.1.symm.trans hh.2.1))
+
+theorem InitialLoanPath.project_coherent_view
+    {D : DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {source projected target : Value}
+    (hp : InitialLoanPath Γ source projected) (hw : source.WellFormed D Δ)
+    (hl : source.AllValidLifetimes Γ) (hc : AccessCoherent D Δ Γ source)
+    (hs : SharedSubtype D Δ Γ source target) :
+    SharedSubtype D Δ Γ projected target :=
+  .transRule (hp.reverse_of_coherent hw hl hc) hs
+
+end BorrowCheck.BC
+
+namespace BorrowCheck.LLBCA
+
+theorem EnvRead.project_initial_loan
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {pre : Path} {v : Value} {source projected target : BC.Value}
+    (hwf : Env.WellFormedAndLive D Δ Γ Ω) (hacyc : Ω.BorrowDepAcyclic)
+    (hr : EnvRead Ω pre v) (hv : SharedSubtypeVT D Δ Γ v source)
+    (hl : source.AllValidLifetimes Γ)
+    (hp : BC.InitialLoanPath Γ source projected)
+    (hs : BC.SharedSubtype D Δ.toBC Γ source target) :
+    BC.SharedSubtype D Δ.toBC Γ projected target := by
+  have hw := hv.wellFormed hwf.declsWf (Env.wellFormed_read_at hwf.bindingsWf hr)
+  have hc : BC.AccessCoherent D Δ.toBC Γ source := hwf.accessCoherent hacyc hr hv
+  exact hp.project_coherent_view hw hl hc hs
+
+end BorrowCheck.LLBCA
+
+end

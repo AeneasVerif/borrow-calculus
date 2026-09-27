@@ -18,6 +18,7 @@ def Value.PreparationFuel (Ω : Env) (fuel : Nat) (v : Value) : Prop :=
           EnvRead Ω π (.cyclicMutBorrow ℓ β promise current child) →
           Value.PreparationFuel Ω next.val child
   | .shrLoan _ _ _ child | .fakeMutLoan _ child | .virtualMutLoan _ _ child _ _
+  | .resLoan _ _ _ _ _ child _ _ _ _
   | .activatedResLoan _ _ _ _ _ child | .activatedResBorrow _ _ _ _ child
   | .deadMutBorrow _ _ _ (some child) | .deadShrBorrow _ _ (some child)
   | .bot (some child) _ => Value.PreparationFuel Ω fuel child
@@ -71,11 +72,12 @@ theorem PlaceEval.preparationFuel
   | derefBox he hP hp ih | derefMutBorrow he hP hk hp ih
   | derefMutBorrowDerefCapa he hP hk hle hp ih | derefShrBorrow he hl hP hk hp ih
   | fieldTuple he hi hP hp ih | fieldAdt he hi hP hp ih
-  | enterReservedLoan he hk hp ih | cyclicResBorrow he hP hk hl hp ih =>
+  | cyclicResBorrow he hP hk hl hp ih =>
       subst he
       refine ⟨0, ?_⟩
       simp only [Value.PreparationFuel]
   | enterDeadMutBorrow he hk hp ih | enterDeadShrBorrow he hk hp ih
+  | enterReservedLoan he hk hp ih
   | enterSharedLoan he hk hp ih | enterVirtualMutLoan he hk hp ih
   | enterFakeMutLoan he hp ih | enterVirtualBottom he hp ih
   | enterActivatedResLoan he hp ih | enterActivatedResBorrow he hp ih =>

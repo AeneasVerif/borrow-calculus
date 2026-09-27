@@ -35,12 +35,35 @@ theorem CyclicRepr.toBC_shared
           simp only [Value.toBC]
           exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
             (hr.toBC_shared hD hv.2.2.2.1 hw.2.2.2.1) (.refl rfl)
-  | resBorrow | cyclicResBorrow =>
-      rw [h.invert]
-      exact .refl rfl
-  | activatedResLoan α p c β f v | activatedResBorrow α p β f v =>
-      obtain ⟨d, rfl, hr⟩ := h.invert
-      exact .refl (by simp only [Value.toBC])
+  | resBorrow =>
+      obtain ⟨ts', rfl, hts, hviews⟩ := h.invert
+      simp only [Value.toBC]
+      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (latestFuture_shared (.refl rfl) hviews) (.refl rfl)
+  | cyclicResBorrow ℓ b₀ β f p ts =>
+      obtain ⟨p', ts', rfl, hp, hts, hviews⟩ := h.invert
+      simp only [Value.toBC]
+      exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+        (latestFuture_shared (hp.toShared hD hw.2.2.2.2.1) hviews)
+  | activatedResLoan α p c β f v =>
+      obtain ⟨d, f', rfl, hf, hr⟩ := h.invert
+      rcases hf with rfl | ⟨rfl, rfl⟩
+      · exact .refl (by simp only [Value.toBC])
+      · have hchild := hr.toBC_shared hD hv.2.2.1 hw.2.2.1
+        have htyped := hv.2.2.2.toShared hD hv.2.2.1.toBC
+        have hfuture : BC.SharedSubtype D Δ.toBC Γ d.toBC f :=
+          .transRule (.transRule hchild htyped)
+            (.mutLoanDeadLeft rfl rfl .empty (.refl rfl))
+        simp only [Value.toBC]
+        exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl) hfuture
+  | activatedResBorrow α p β f v =>
+      obtain ⟨d, p', rfl, hp, hr⟩ := h.invert
+      have hwp : p'.WellFormed D Δ.toBC := by
+        have hh := hw.toBC
+        simp only [Value.toBC, BC.Value.WellFormed] at hh
+        exact hh.2.1
+      simp only [Value.toBC]
+      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) (hp.toShared hD hwp) (.refl rfl)
   | cyclicResLoan vis ℓ β₀ β f ts v =>
       obtain ⟨d, rfl, hr⟩ := h.invert
       cases vis with

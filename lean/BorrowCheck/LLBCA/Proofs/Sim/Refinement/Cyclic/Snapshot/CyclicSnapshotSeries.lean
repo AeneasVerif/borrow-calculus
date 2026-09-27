@@ -135,23 +135,35 @@ theorem Value.cyclicSnapshots_activatedResLoan
     (tables : List (LoanId → BC.Value)) (hidden : Bool)
     (α : Option Lifetime) (p c : BC.Value) (β : Option Lifetime) (f : BC.Value) (v : Value) :
     (Value.activatedResLoan α p c β f v).cyclicSnapshots tables hidden =
-      .activatedResLoan α p c β f (v.cyclicSnapshots tables hidden) := by
-  induction tables generalizing v with
-  | nil => rfl
+      .activatedResLoan α p c β
+        (if hidden && β.isNone && !tables.isEmpty then
+          (v.cyclicSnapshots tables hidden).toBC else f)
+        (v.cyclicSnapshots tables hidden) := by
+  induction tables generalizing f v with
+  | nil => simp [Value.cyclicSnapshots]
   | cons bases tables ih =>
       rw [Value.cyclicSnapshots_cons, Value.cyclicSnapshot]
-      exact ih _
+      rw [ih]
+      cases hidden with
+      | false => simp [Value.cyclicSnapshots_cons]
+      | true =>
+          cases β with
+          | some β => simp [Value.cyclicSnapshots_cons]
+          | none =>
+              cases tables with
+              | nil => simp [Value.cyclicSnapshots]
+              | cons next rest => simp [Value.cyclicSnapshots_cons]
 
 theorem Value.cyclicSnapshots_activatedResBorrow
     (tables : List (LoanId → BC.Value)) (hidden : Bool)
     (α : Option Lifetime) (p : BC.Value) (β : Option Lifetime) (f : BC.Value) (v : Value) :
-    (Value.activatedResBorrow α p β f v).cyclicSnapshots tables hidden =
-      .activatedResBorrow α p β f (v.cyclicSnapshots tables hidden) := by
-  induction tables generalizing v with
-  | nil => rfl
+    ∃ p', (Value.activatedResBorrow α p β f v).cyclicSnapshots tables hidden =
+      .activatedResBorrow α p' β f (v.cyclicSnapshots tables hidden) := by
+  induction tables generalizing p v with
+  | nil => exact ⟨p, rfl⟩
   | cons bases tables ih =>
       rw [Value.cyclicSnapshots_cons, Value.cyclicSnapshot]
-      exact ih _
+      exact ih _ _
 
 theorem Value.cyclicSnapshots_cml
     (tables : List (LoanId → BC.Value)) (hidden vis : Bool)
