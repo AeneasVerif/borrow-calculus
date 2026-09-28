@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnap
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.Snapshot.CyclicSnapshotSource
 public import BorrowCheck.LLBCA.Proofs.CheckedRefinement
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsInvariant
+public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Refinement
 
 @[expose] public section
 
@@ -346,9 +347,9 @@ theorem Value.snapshot_lives_of_partners
   rw [heq]
   exact toBC_allLive (hw.read hc).2.2.1 (hal.read hc).2.2.2 rfl
 
-/-- Local source bounds and same-binding partners suffice for a checked pass.
-    This form permits a fixed source table while other bindings are prepared. -/
-theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
+/-- Local source bounds and same-binding partners produce a checked pass
+    together with its complete invariant, using ordinary base lowering. -/
+theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω : Env} {i : Nat} {v : Value} {bases : LoanId → BC.Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω) (hidden : Bool)
@@ -356,7 +357,8 @@ theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
     (hp : ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
       ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ β τ_p τ_c c) ∧ bases ℓ = c.toBC)
     (hlook : Ω.lookup i = some v) :
-    DirectRefine D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases hidden)) := by
+    DirectRefine D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases hidden)) ∧
+      Env.SimInvariant D Δ Γ [] (Ω.update i (v.cyclicSnapshot bases hidden)) := by
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
@@ -383,8 +385,35 @@ theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
       have hf := hinv.core.outerFrozen _ (List.mem_of_getElem? houtget)
       exact v.cyclicSnapshot_allValid hidden hf (Value.snapshot_lives_of_partners (hv.weak hΩ.declsWf) hf hp)
   have hpairs := hΩ.toWellFormed.cyclicPairs_of_closed hinv.closedCycles hlook
-  exact .cyclic hlook hr hcheck (v.cyclicSnapshot_pairs hidden hΩ.declsWf hv hb hp hpairs hw)
-    (.base hlook (.base rfl rfl) rfl)
+  have hpairs' := v.cyclicSnapshot_pairs hidden hΩ.declsWf hv hb hp hpairs hw
+  have hwrite : EnvWrite Ω ⟨i, []⟩ (v.cyclicSnapshot bases hidden)
+      (Ω.update i (v.cyclicSnapshot bases hidden)) := .base hlook (.base rfl rfl) rfl
+  refine ⟨.cyclic hlook hr hcheck hpairs' hwrite, ?_⟩
+  apply DirectRefine.cyclic_preserves_of_currentForget hinv hlook hr hcheck hpairs' hwrite
+  intro P vis ℓ β₀ β τ_f τ_s v_c hread
+  obtain ⟨old, hread₀, hrel⟩ := hr.read_back hread
+  obtain ⟨c₀, rfl, hc⟩ := hrel.invert_back
+  have hbase := (v.cyclicSnapshot_ordinaryBases hidden hb).subread
+    (hread₀.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
+    (hread.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
+  have hw₀ := (hv.read_at hread₀).2.2.2.1
+  have hw' := (hw.read_at hread).2.2.2.1
+  exact hΩ.toWellFormed.forgettable_of_crlCurrent_subtype
+    (EnvRead.base (π := ⟨i, P⟩) hlook hread₀)
+    hw' (hc.toBC_subtype hbase hw₀ hw')
+
+/-- Local source bounds and same-binding partners suffice for a checked pass.
+    This form permits a fixed source table while other bindings are prepared. -/
+theorem Env.SimInvariant.cyclicSnapshot_step_of_bounds
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
+    {Ω : Env} {i : Nat} {v : Value} {bases : LoanId → BC.Value}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω) (hidden : Bool)
+    (hb : v.SnapshotBounds D Δ Γ bases)
+    (hp : ∀ P vis ℓ α τ_f τs, Read v P (.cyclicMutLoan vis ℓ α τ_f τs) →
+      ∃ Q β τ_p τ_c c, Read v Q (.cyclicMutBorrow ℓ β τ_p τ_c c) ∧ bases ℓ = c.toBC)
+    (hlook : Ω.lookup i = some v) :
+    DirectRefine D Δ Γ Ω (Ω.update i (v.cyclicSnapshot bases hidden)) :=
+  (hinv.cyclicSnapshot_checked_of_bounds hidden hb hp hlook).1
 
 /-- A source-snapshot pass is a real checked cyclic refinement. All binding
     and retained contracts are derived, with checks against this exact source. -/

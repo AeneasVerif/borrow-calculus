@@ -75,14 +75,17 @@ private theorem pairs_reserved_envRead
       obtain ⟨Pb, β_b, f_b, p, ts_b, hread, ht, hf⟩ := (hpairs (b, _) hb).2 hr
       exact ⟨⟨π_l.pos, Pb⟩, β_b, f_b, p, ts_b, .base hlook hread, ht, hf⟩
 
-/-- Universal cyclic linkage preservation from actual target local WF and
-    target-local forward pair checks. The reverse cyclic link follows from
-    preserved source paths and output uniqueness. -/
-theorem Env.CyclicRepr.wellFormed
+/-- Cyclic linkage preservation from target local WF, target-local forward
+    pair checks, and actual retained-current forgettability. -/
+theorem Env.CyclicRepr.wellFormed_of_currentForget
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
-    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
+    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2)
+    (hcurrent : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value},
+      EnvRead Ω' π (.cyclicResLoan vis ℓ β₀ β τ_f τ_s v_c) →
+      Forgettable D Δ Γ ∅ true v_c) :
     Env.WellFormed D Δ Γ Ω' := by
   refine {
     declsWf := hwf.declsWf
@@ -96,6 +99,7 @@ theorem Env.CyclicRepr.wellFormed
     rbToRl := ?_
     crlToCrb := pairs_reserved_envRead hpairs
     crbToCrl := ?_
+    crlCurrentForgettable := hcurrent
     loanUnique := hΩ.loanUnique hwf
     borrowUnique := hΩ.borrowUnique hwf
     sbToSl := ?_ }
@@ -166,6 +170,34 @@ theorem Env.CyclicRepr.wellFormed
     have hwout₁ := Env.wellFormed_read_at hbindings hread₁
     exact ⟨π_l, π', vis, β, d, out', hl', hle, hp',
       hout.sharedSubtype hwf.declsWf (BC.Ctx.Le.refl Γ) hwout₀ hwout₁ ht⟩
+
+/-- Universal cyclic linkage preservation from actual target local WF and
+    target-local forward pair checks. -/
+theorem Env.CyclicRepr.wellFormed
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
+    (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
+    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
+    Env.WellFormed D Δ Γ Ω' := by
+  apply hΩ.wellFormed_of_currentForget hwf hbindings hpairs
+  /- TODO(crl-current-shared-base-refinement):
+     Unrestricted shared-base refinement does not preserve this property.
+     With b live, the BC types
+       &∅ mut (mut_loan b u32 | mut_loan b u32)
+       &∅ mut (u32 | mut_loan b u32)
+     are respectively forgettable and non-forgettable: the latter
+     would require mut_loan b u32 ≤ u32. The former subtypes the
+     latter (contravariance uses u32 ≤ mut_loan b u32), while the
+     latter shared-subtypes the former using compatible promises.
+     A CRL current consisting of a CML may therefore change its
+     future from the first type to the second. Give the CRB the
+     second CML image as its snapshot and the CMB partner a retained
+     DMB of the first type; both source and target pair-typing checks
+     hold, but the target CRL current is not forgettable. This
+     auxiliary assumes no cycle closure. An ordinary-base refinement
+     certificate, unlike its current shared-only premises, would
+     justify backward forgettability transport. -/
+  sorry
 
 /-- A checked cyclic root replacement supplies pair checks for the changed
     binding; source closed-cycle containment supplies them for every other one. -/

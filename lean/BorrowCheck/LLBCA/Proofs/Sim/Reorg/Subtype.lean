@@ -2354,6 +2354,10 @@ theorem RetargetedBindings.wellFormedAndLive (hD : D.WellFormed) {Δ : TyVarCtx}
       obtain ⟨ρ_l, vis, β_l, f_l, ts_l, c, hl, ht, hf⟩ := hwf.crbToCrl hb₀
       obtain ⟨π_l, vis', β_l', ts_l', hl', hpos', htrace'⟩ := hr.cyclicResLoan_target hl
       exact ⟨π_l, vis', β_l', f_l, ts_l', c, hl', ht, .transRule hf₀ hf⟩
+    crlCurrentForgettable := by
+      intro π vis ℓ β₀ β τ_f τ_s v_c hl
+      obtain ⟨ρ, vis₀, β', ts₀, hl₀, _, _⟩ := hr.cyclicResLoan_origin hl
+      exact hwf.crlCurrentForgettable hl₀
     loanUnique := BindingRetargets.loanUnique hD hwf
       (hbindings.envSharedLoanUnique hwf) hpointwise
     borrowUnique := BindingRetargets.borrowUnique hwf hpointwise

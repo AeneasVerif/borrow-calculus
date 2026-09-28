@@ -170,6 +170,7 @@ theorem Env.activateCyclic_wellFormed
     (hdead : BC.LftDead Γ (some α₀))
     (hcurrent : HasType D Δ Γ ∅ current p_b)
     (hfuture : BC.Subtype D Δ.toBC Γ ∅ f_b f_l)
+    (hforget : Forgettable D Δ Γ ∅ true current)
     (hnosb : Ω.NoHardShrBorrow Γ) : Env.WellFormed D Δ Γ Ω' true := by
   have hD := hwf.declsWf
   have hwLoan := Env.wellFormed_read_at hwf.bindingsWf hloan
@@ -220,6 +221,16 @@ theorem Env.activateCyclic_wellFormed
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
+    crlCurrentForgettable := by
+      intro π visible k b₀ b f ts c hr
+      rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr
+        (by simp [Value.activationEndpoint]) with he | he | ⟨π₀, before, hs, he⟩
+      · cases he
+        exact Forgettable.of_toBC hD hwCut hto (hforget.toBC hwCurrent)
+      · cases he
+      · obtain ⟨c₀, rfl, hc⟩ := Value.activationEndpoint_cyclicResLoan he
+        exact hwf.forgettable_of_crlCurrent_subtype hs
+          (Env.wellFormed_read_at hbindings hr).2.2.2.1 (.refl hc.symm)
     loanUnique := Env.activateCyclic_ownerUnique hloan hborrow hcut hto hwrite hwf true
     borrowUnique := Env.activateCyclic_ownerUnique hloan hborrow hcut hto hwrite hwf false
     sbToSl := ?_ }

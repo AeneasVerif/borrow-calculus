@@ -1679,6 +1679,11 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             rbToRl := ?_
             crlToCrb := ?_
             crbToCrl := ?_
+            crlCurrentForgettable := by
+              intro π vis ℓ β₀ β τ_f τ_s v_c hr
+              obtain ⟨π₀, _, hr₀⟩ := reloc_in_simple hlook hreadV hwrite
+                ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
+              exact hwf.crlCurrentForgettable hr₀
             loanUnique := ?_
             borrowUnique := ?_
             sbToSl := ?_

@@ -358,6 +358,10 @@ theorem wf_tuple_of_stack {Δ : TyVarCtx} {Γ : LftCtx} {vs : List Value} {Ω : 
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      crlCurrentForgettable := by
+        intro π vis ℓ β₀ β τ_f τ_s v_c hr
+        obtain ⟨π', _, hr'⟩ := envRead_tuple_to_stack' hr (by intro he; cases he)
+        exact hwf.crlCurrentForgettable hr'
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_

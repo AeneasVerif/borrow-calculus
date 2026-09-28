@@ -8,15 +8,15 @@ namespace BorrowCheck.LLBCA
 
 mutual
 /-- Technical strictification support: local subtype cannot rewrite CRL's
-    retained body. Record its original strict WF where strict-mode traversal
-    reaches it, stopping at the model's intrinsically permissive wrappers. -/
+    retained body. Record its original permissive WF where strict-mode
+    traversal stops at that retained current. -/
 def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Value → Prop
   | .tuple vs => Values.StrictIslands D Δ Γ vs
   | .mutBorrow _ _ _ _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v | .box v | .bot (some v) _
   | .resLoan _ _ _ _ _ v _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v => v.StrictIslands D Δ Γ
-  | .cyclicResLoan _ _ _ _ _ _ v => v.WellFormed D Δ Γ ∅ false
+  | .cyclicResLoan _ _ _ _ _ _ v => v.WellFormed D Δ Γ ∅ true
   | .adt _ _ _ _ _ vs => Values.StrictIslands D Δ Γ vs
   | _ => True
 

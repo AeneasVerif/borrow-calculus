@@ -16,9 +16,9 @@ dead — a shape the strict mode rejects, and one that no further retargeting ca
 repair (`report-proof-z20` §3.2–§3.5).
 
 This module computes the closing drop of hidden shared loans at `∅`.
-Its legacy single-`Reorg-Subtype` certificate is conditional at CRL: the
-frozen local subtype fixes its retained current, while strict WF requires
-cleanup there. The precise failed obligation is documented below.
+The drop leaves CRL retained currents fixed: ordinary annotated subtyping
+does not modify them, and local well-formedness checks them permissively
+even when the enclosing value is checked strictly.
 
 * Outside a fixed CRL current, `Subtype-SharedLoan-Dead-Left` drops a shared loan
   of a dead lifetime irrespective of its visibility, and `Lft-Empty-Dead`
@@ -26,33 +26,33 @@ cleanup there. The precise failed obligation is documented below.
 * It leaves `Ω.toBC` **unchanged**: `toBC`'s hidden-SL case erases a hidden
   shared loan outright, so the dropped node had no BC image at all
   (`Value.toBC_dropDeadHidden`).
-* It is exactly sufficient: `Env.AllValidLifetimes` forces every *remaining*
-  hidden shared loan to carry `some a` with `a` live, hence not dead, hence its
+* Outside the fixed payloads, it is exactly sufficient: `Env.AllValidLifetimes`
+  forces every *remaining* hidden shared loan to carry `some a` with `a` live,
+  hence not dead, hence its
   permissive-mode justification is already the live-justifier disjunct — which
   is the strict-mode one. The drop is precisely the difference between the two
   modes (`Value.WellFormed.dropDeadHidden`).
 
-The four **BC-invisible payloads** — the value under a `.var` wrapper and the
-values retained by `DMB`, `DSB` and `CMB` — are left untouched: `Value.toBC`
+The five **BC-invisible payloads** — the value under a `.var` wrapper and the
+values retained by `DMB`, `DSB`, `CMB` and `CRL` — are left untouched: `Value.toBC`
 erases them and `Subtype` carries them *invariantly*
-(`Subtype-DeadMutableBorrow`, `-DeadSharedBorrow`, `-CyclicMutableBorrow`), so
-no `Reorg` step could reach them. They are exactly the payloads
+(`Subtype-DeadMutableBorrow`, `-DeadSharedBorrow`, `-CyclicMutableBorrow`,
+`-CyclicReservedLoan`), so the closing subtype cannot modify them.
+They are exactly the payloads
 `Value.WellFormed` checks at the permissive mode in either mode, so leaving them
-alone is not merely allowed but required. CRL current is also BC-invisible,
-but unlike these four payloads it is checked in the surrounding strictness
-mode, so the structural drop must recurse there. -/
+alone is not merely allowed but required. -/
 
 mutual
 /-- Erase every hidden shared loan of the empty lifetime, structurally.
 
-    The recursion deliberately stops at the four BC-invisible payloads. -/
+    The recursion deliberately stops at the five BC-invisible payloads. -/
 noncomputable def Value.dropDeadHidden : Value → Value
   | .lit lv => .lit lv
   | .resLoan vis ℓ a₀ α p c b₀ β f ts => .resLoan vis ℓ a₀ α p c.dropDeadHidden b₀ β f ts
   | .resBorrow ℓ a₀ α p ts b₀ β f => .resBorrow ℓ a₀ α p ts b₀ β f
   | .activatedResLoan α p c β f v => .activatedResLoan α p c β f v.dropDeadHidden
   | .activatedResBorrow α p β f v => .activatedResBorrow α p β f v.dropDeadHidden
-  | .cyclicResLoan vis ℓ b₀ β f ts c => .cyclicResLoan vis ℓ b₀ β f ts c.dropDeadHidden
+  | .cyclicResLoan vis ℓ b₀ β f ts c => .cyclicResLoan vis ℓ b₀ β f ts c
   | .cyclicResBorrow ℓ b₀ β f p ts => .cyclicResBorrow ℓ b₀ β f p ts
   | .var name v => .var name v
   | .tuple vs => .tuple (Values.dropDeadHidden vs)
@@ -283,9 +283,9 @@ theorem Value.AllValidLifetimes.dropDeadHidden {Γ : BC.LftCtx} :
       ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
         Value.AllValidLifetimes.dropDeadHidden (v := c) h.2.2.2.2.1, h.2.2.2.2.2⟩
   | .resBorrow .., h | .cyclicResBorrow .., h => h
-  | .activatedResLoan _ _ _ _ _ c, h | .activatedResBorrow _ _ _ _ c, h
-  | .cyclicResLoan _ _ _ _ _ _ c, h =>
+  | .activatedResLoan _ _ _ _ _ c, h | .activatedResBorrow _ _ _ _ c, h =>
       ⟨h.1, h.2.1, Value.AllValidLifetimes.dropDeadHidden (v := c) h.2.2.1, h.2.2.2⟩
+  | .cyclicResLoan .., h => h
   | .var _ _, h => h
   | .tuple vs, h =>
       Values.AllValidLifetimes.dropDeadHidden (Γ := Γ) (vs := vs) h
@@ -476,7 +476,7 @@ mutual
     already the strict one; every loan for which it is available carries `∅` and
     is erased.
 
-    The four BC-invisible payloads are checked at the permissive mode in either
+    The five BC-invisible payloads are checked at the permissive mode in either
     mode, so leaving them untouched is exactly right. -/
 theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
     :
@@ -499,8 +499,7 @@ theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
         HasType.dropDeadHidden h.2.2.2⟩
   | .activatedResBorrow _ _ _ _ c, Α, hall, h =>
       ⟨h.1, Value.WellFormed.dropDeadHidden c hall.2.2.1 h.2.1, HasType.dropDeadHidden h.2.2⟩
-  | .cyclicResLoan _ _ _ _ _ _ c, Α, hall, h =>
-      ⟨h.1, h.2.1, h.2.2.1, Value.WellFormed.dropDeadHidden c hall.2.2.1 h.2.2.2.1, h.2.2.2.2⟩
+  | .cyclicResLoan .., _, _, h => h
   | .var _ _, _, _, h => h
   | .mutLoan _ _ _ _ _ _, _, _, h => h
   | .deadMutBorrow _ _ _ none, _, _, h => h
@@ -573,9 +572,9 @@ end
 /-! ### The subtyping derivation -/
 
 mutual
-/-- The legacy one-step subtype certificate, conditional at CRL. Each other erased node is discharged by
+/-- The one-step subtype certificate. Each erased node is discharged by
     `Subtype-SharedLoan-Dead-Left` at `Lft-Empty-Dead`; every other node is the
-    congruence rule for its own shape, and the four BC-invisible payloads are
+    congruence rule for its own shape, and the five BC-invisible payloads are
     reached by `Subtype-Refl`.
 
     The guard of `Subtype-SharedLoan` — `vis' = false → dead(β?) ∨ ∃ γ ∈ Α,
@@ -599,15 +598,7 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
   | .activatedResBorrow _ _ _ _ c, Α, Λ, h =>
       .activatedResBorrow rfl rfl (.refl rfl)
         (Subtype.dropDeadHidden c h.2.1) (HasType.dropDeadHidden h.2.2)
-  | .cyclicResLoan vis ℓ b₀ β f ts c, Α, Λ, h => by
-      /- TODO(reserved-fixed-current-cleanup): ordinary annotated subtype fixes
-         every CRL retained current. The isolated
-         cyclic_current_cleanup_not_local_subtype regression has live a,
-         source CRL true 0 a a unit [] (SL false 1 none unit), permissive WF
-         and valid lifetimes, and a same-BC-image strict target with current unit,
-         but no Subtype between them. A different operational reorganization
-         is required for this cleanup; no CRL-current congruence is authorized. -/
-      sorry
+  | .cyclicResLoan .., _, _, _ => .refl rfl
   | .var _ _, _, _, _ => .refl rfl
   | .mutLoan _ _ _ _ _ _, _, _, _ => .refl rfl
   | .deadMutBorrow _ _ _ _, _, _, _ => .refl rfl
@@ -685,7 +676,7 @@ end
 
 The drop deletes `PathElem.loan` steps, so a read into the image has to be
 traced back to a read into the source. The correspondence carries an
-**unavoidable disjunction**: at the four BC-invisible payloads the drop is the
+**unavoidable disjunction**: at the five BC-invisible payloads the drop is the
 identity on the *whole* subtree, so the reached value is the source node itself
 rather than its image. -/
 
@@ -741,15 +732,7 @@ theorem Read.dropDeadHidden_reflect :
           obtain ⟨Q', u', hr, hd⟩ := Read.dropDeadHidden_reflect c hi
           exact ⟨.loan :: Q', u', .activatedResBorrow rfl rfl hr, hd⟩
       | _ => simp only [reduceCtorEq] at *
-  | .cyclicResLoan _ _ _ _ _ _ c, Q, u, h => by
-      simp only [Value.dropDeadHidden] at h
-      cases h with
-      | base hp hu => exact ⟨[], _, .base rfl rfl, Or.inl hu⟩
-      | cyclicResLoan hv hp hi =>
-          cases hv
-          obtain ⟨Q', u', hr, hd⟩ := Read.dropDeadHidden_reflect c hi
-          exact ⟨.loan :: Q', u', .cyclicResLoan rfl rfl hr, hd⟩
-      | _ => simp only [reduceCtorEq] at *
+  | .cyclicResLoan .., Q, u, h => ⟨Q, u, h, Or.inr rfl⟩
   | .var _ _, Q, u, h => ⟨Q, u, h, Or.inr rfl⟩
   | .mutLoan _ _ _ _ _ _, Q, u, h => ⟨Q, u, h, Or.inr rfl⟩
   | .deadMutBorrow _ _ _ _, Q, u, h => ⟨Q, u, h, Or.inr rfl⟩

@@ -61,6 +61,40 @@ private theorem Option.rel_some_left {R : α → β → Prop} {x : α} {y : Opti
   cases h with
   | some hr => exact ⟨_, rfl, hr⟩
 
+theorem Env.WellFormed.crlCurrentForgettable_of_reservedOrigin
+    {D Δ Γ source target} {allowSource allowTarget : Bool}
+    (hwf : source.WellFormed D Δ Γ allowSource)
+    (hbindings : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ ∅ allowTarget)
+    (horigin : ∀ {π v d}, EnvRead target π v → v.reservedDescriptor = some d →
+      ∃ π₀ v₀ d₀, EnvRead source π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
+        ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d)
+    {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+    {τ_f : BC.Value} {τ_s : List BC.Value} {current : Value}
+    (hr : EnvRead target π (.cyclicResLoan vis ℓ β₀ β τ_f τ_s current)) :
+    Forgettable D Δ Γ ∅ true current := by
+  obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := horigin hr rfl
+  have hk : d₀.stableKey = (2, ℓ, [β₀], τ_f) := hrel.1
+  obtain ⟨c₀, hc₀, htype⟩ := Option.rel_some_right hrel.2.2
+  rw [d₀.eq_of_stableKey hk, hc₀] at hd₀
+  obtain ⟨vis₀, β', ts₀, rfl, _⟩ := Value.reservedDescriptor_cyclicResLoan hd₀
+  cases hr with
+  | base hlook hread =>
+      obtain ⟨b, hb⟩ := Env.mem_bindings_of_lookup hlook
+      obtain ⟨Α, hloan⟩ := (hbindings (b, _) hb).read hread
+      exact hwf.forgettable_of_crlCurrent_subtype hr₀ hloan.2.2.2.1
+        (htype (.refl rfl))
+
+theorem Env.ReservedEndpointTransport.crlCurrentForgettable
+    {D Δ Γ source target} {allowSource allowTarget : Bool}
+    (h : Env.ReservedEndpointTransport D Δ Γ source target)
+    (hwf : source.WellFormed D Δ Γ allowSource)
+    (hbindings : ∀ p ∈ target.bindings, p.2.WellFormed D Δ Γ ∅ allowTarget)
+    {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+    {τ_f : BC.Value} {τ_s : List BC.Value} {current : Value}
+    (hr : EnvRead target π (.cyclicResLoan vis ℓ β₀ β τ_f τ_s current)) :
+    Forgettable D Δ Γ ∅ true current :=
+  hwf.crlCurrentForgettable_of_reservedOrigin hbindings h.origin hr
+
 theorem Env.ReservedEndpointTransport.reservedPairs {D Δ Γ source target}
     (h : Env.ReservedEndpointTransport D Δ Γ source target)
     (hpairs : source.ReservedPairs D Δ Γ) :

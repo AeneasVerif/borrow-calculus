@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.DissolvePath
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 
 @[expose] public section
 
@@ -250,6 +251,135 @@ theorem Env.ReorgInvariant.restore_cyclicResBorrow_at {Δ : TyVarCtx}
         Value.AllValidLifetimes.monoLive (Γ := Γ.frozenOnly)
           (fun _ hα => Γ.frozenLive hα) hf,
         hn, subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, fun _ => hf⟩
+
+/-- The cyclic-dissolution caller supplies no-hard support for the retained
+    current. It permits independent original/frozen validity without using
+    the unrestricted ending-transport admission. -/
+theorem Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π_b : Path} {ℓ : LoanId} {β : Option Lifetime}
+    {τ_p τ_c : BC.Value} {v_c : Value}
+    (hborrow : EnvRead Ω π_b (.cyclicMutBorrow ℓ β τ_p τ_c v_c))
+    (hnh : v_c.NoHardPendingIn (Γ.killSet Alpha)) :
+    ∃ π_l vis α_l τ_f τs,
+      EnvRead Ω π_l (.cyclicMutLoan vis ℓ α_l τ_f τs) ∧
+      (Path.Disjoint π_l π_b ∨ Path.IsPrefix (π_b ++ [PathElem.cycle]) π_l) ∧
+      ∃ v_f : Value,
+        subtypedValSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l)
+          Ω.loanSet v_c (τ_f :: τs) v_f ∧
+        v_f.toBC = latestFuture τ_f τs ∧
+        v_f.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true ∧
+        v_f.AllValidLifetimes Γ ∧
+        (∀ Α : Finset Lifetime,
+          (∀ α ∈ Α, BC.LftDead (Γ.killSet Alpha) (some α)) →
+          v_f.hardCount Α ≤ v_c.hardCount Α) ∧
+        SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet v_c v_f ∧
+        (¬ π_l.pos < Ω.curFrame.bindings.length → Value.FrozenLifetimes Γ v_f) := by
+  obtain ⟨π_l, vis, α_l, τ_f, τs, hloan, hcurrent⟩ :=
+    hinv.wellFormed.cmbToCml hborrow
+  have hdisj := EnvRead.cyclicMutLoan_disjoint_or_inside hloan hborrow
+  have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
+  obtain ⟨_, hwBorrow⟩ := hinv.wellFormed.wellFormed_read hborrow
+  have hwCurrent : v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true :=
+    hwBorrow.2.2.2.1.of_empty_alpha
+  have hseq : subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l)
+      v_c.toBC (τ_f :: τs) := ⟨hcurrent.of_empty_alpha, hwLoan.2.1⟩
+  have hroot := hborrow.append (Read.cyclicMutBorrow rfl rfl (.base rfl rfl))
+  by_cases hcur : π_l.pos < Ω.curFrame.bindings.length
+  case pos =>
+    have hlLoan := hinv.allValid.read hloan
+    obtain ⟨out, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward
+      hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
+      Finset.Subset.rfl hroot.loanSet_subset hwCurrent hnh rfl
+      (hinv.allValid.read hborrow).2.2.2
+      (by
+        intro τ hτ
+        rcases List.mem_cons.mp hτ with rfl | hτ
+        · exact hlLoan.2.1
+        · exact hlLoan.2.2 τ hτ) hseq
+    exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, out, hs,
+      by simpa [latestFuture] using ht, hw, hl, hc,
+      subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs,
+      fun hout => (hout hcur).elim⟩
+  case neg =>
+    have hborrowOut : ¬ π_b.pos < Ω.curFrame.bindings.length :=
+      fun hb => hcur ((hinv.cyclicPairsSameFrame.1 hloan hborrow).mpr hb)
+    have hfBorrow := Env.frozenLifetimes_of_envRead_not_curFrame
+      hinv.outerFrozen hborrow hborrowOut
+    have hfLoan := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hloan hcur
+    obtain ⟨out, hs, ht, hw, hf, hc⟩ := transportNoHardSubtypeSequenceBackward
+      hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
+      Finset.Subset.rfl hroot.loanSet_subset hwCurrent hnh rfl
+      (Γ' := Γ.frozenOnly) hfBorrow.2.2.2
+      (by
+        intro τ hτ
+        rcases List.mem_cons.mp hτ with rfl | hτ
+        · exact hfLoan.2.1
+        · exact hfLoan.2.2 τ hτ) hseq
+    exact ⟨π_l, vis, α_l, τ_f, τs, hloan, hdisj, out, hs,
+      by simpa [latestFuture] using ht, hw,
+      Value.AllValidLifetimes.monoLive (Γ := Γ.frozenOnly) (fun _ hα => Γ.frozenLive hα) hf,
+      hc, subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, fun _ => hf⟩
+
+/-- Return a no-hard cyclic reservation current through its exact promise
+    sequence, retaining the original outer-frame lifetime support. -/
+theorem Env.ReorgInvariant.restore_cyclicResBorrow_at_noHard {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
+    {β_b : Option Lifetime} {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
+    (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
+    (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p)
+    (hnh : current.NoHardPendingIn (Γ.killSet Alpha)) :
+    ∃ out,
+      subtypedValSequence D Δ (Γ.killSet Alpha) ∅ Ω.loanSet current (p :: ts_b) out ∧
+      out.toBC = latestFuture p ts_b ∧ out.WellFormed D Δ (Γ.killSet Alpha) ∅ true ∧
+      out.AllValidLifetimes Γ ∧
+      (∀ Α : Finset Lifetime, (∀ α ∈ Α, BC.LftDead (Γ.killSet Alpha) (some α)) →
+        out.hardCount Α ≤ current.hardCount Α) ∧
+      SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current out ∧
+      (¬ π_b.pos < Ω.curFrame.bindings.length → Value.FrozenLifetimes Γ out) := by
+  have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
+  have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
+  have hwCurrent := hwLoan.2.2.2.1
+  have hseq : subtypeSequence D Δ (Γ.killSet Alpha) ∅ current.toBC (p :: ts_b) :=
+    ⟨hcurrent, hwBorrow.2.2.1⟩
+  have hroot := hloan.append (Read.cyclicResLoan rfl rfl (.base rfl rfl))
+  by_cases hcur : π_b.pos < Ω.curFrame.bindings.length
+  case pos =>
+    have hlLoan := hinv.allValid.read hloan
+    have hlBorrow := hinv.allValid.read hborrow
+    obtain ⟨out, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward
+      hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
+      Finset.Subset.rfl hroot.loanSet_subset hwCurrent hnh rfl hlLoan.2.2.1
+      (by
+        intro τ hτ
+        rcases List.mem_cons.mp hτ with rfl | hτ
+        · exact hlBorrow.2.2.2.1
+        · exact hlBorrow.2.2.2.2 τ hτ) hseq
+    exact ⟨out, hs, by simpa [latestFuture] using ht, hw, hl, hc,
+      subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs,
+      fun hout => (hout hcur).elim⟩
+  case neg =>
+    have hloanOut : ¬ π_l.pos < Ω.curFrame.bindings.length :=
+      fun hl => hcur ((hinv.cyclicPairsSameFrame.2 hloan hborrow).mp hl)
+    have hfLoan := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hloan hloanOut
+    have hfBorrow := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hborrow hcur
+    obtain ⟨out, hs, ht, hw, hf, hc⟩ := transportNoHardSubtypeSequenceBackward
+      hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
+      Finset.Subset.rfl hroot.loanSet_subset hwCurrent hnh rfl
+      (Γ' := Γ.frozenOnly) hfLoan.2.2.1
+      (by
+        intro τ hτ
+        rcases List.mem_cons.mp hτ with rfl | hτ
+        · exact hfBorrow.2.2.2.1
+        · exact hfBorrow.2.2.2.2 τ hτ) hseq
+    exact ⟨out, hs, by simpa [latestFuture] using ht, hw,
+      Value.AllValidLifetimes.monoLive (Γ := Γ.frozenOnly) (fun _ hα => Γ.frozenLive hα) hf,
+      hc, subtypedValSequence.links hinv.wellFormed.declsWf hwCurrent hs, fun _ => hf⟩
 
 end BorrowCheck.LLBCA
 

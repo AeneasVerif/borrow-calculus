@@ -1,5 +1,7 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnderVar
+
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsLinks
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.SharedBorrows.EndShrBorrowsInvariant
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformGiveBackSharedEnv
@@ -884,6 +886,16 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       have hresult := Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hw
       exact ⟨π_l, vis, β_l, f_l, ts_l, current.endHardShrBorrows (Γ.killSet Alpha),
         hl.endHardShrBorrows, BC.Subtype.trans hresult.subtypeBack ht, hf⟩
+    crlCurrentForgettable := by
+      intro π vis ℓ β₀ β τ_f τ_s current hr
+      obtain ⟨source, hs, he⟩ := hr.endHardShrBorrows_inv
+      obtain ⟨c₀, hv, hc⟩ := source.endHardShrBorrows_cyclicResLoan_inv he.symm
+      subst source
+      have hw := (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hs).2.2.2.1
+      have hresult := Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hw
+      rw [hc]
+      exact hinv.wellFormed.forgettable_of_crlCurrent_subtype hs
+        hresult.wellFormed hresult.subtypeBack
     mlToMb := by
       intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
       obtain ⟨sourceLoan, hsourceLoan, hvalue⟩ :=
@@ -989,6 +1001,15 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
   exact ⟨hinv.group, hendable, hvalid, hfrozenOut,
     ⟨(Ω.endHardShrBorrows (Γ.killSet Alpha)).toBC, rfl, hendTarget⟩,
     hwfTarget, hdrop, hpairs,
+    (by
+      intro π_l π_b vis ℓ β₀ β_l β_b f_l f_b p ts_l ts_b current hl hb
+      obtain ⟨sourceLoan, hloan, hle⟩ := hl.endHardShrBorrows_inv
+      obtain ⟨sourceBorrow, hborrow, hbe⟩ := hb.endHardShrBorrows_inv
+      obtain ⟨c₀, hv, hc⟩ := sourceLoan.endHardShrBorrows_cyclicResLoan_inv hle.symm
+      have hv' := sourceBorrow.endHardShrBorrows_cyclicResBorrow_inv hbe.symm
+      subst sourceLoan
+      subst sourceBorrow
+      exact hinv.cyclicResPairsUnderVar hloan hborrow),
     (Env.endHardShrBorrows_reorg (D := D) (Δ := Δ)
       (Ξ := Γ.killSet Alpha) hdead Ω).borrowDepAcyclic hinv.borrowDepAcyclic⟩
 end BorrowCheck.LLBCA

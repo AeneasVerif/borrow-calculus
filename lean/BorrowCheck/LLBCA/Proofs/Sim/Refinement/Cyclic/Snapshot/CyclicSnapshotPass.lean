@@ -102,10 +102,9 @@ theorem Env.SimInvariant.cyclicSnapshotPrefix_refines
           simp only [Option.map_some, Nat.lt_irrefl, ↓reduceIte] at hget'
           have hlook : (Ω.cyclicSnapshotPrefix bases n).lookup n = some v := by
             simp only [Env.lookup, hget', Option.map_some]
-          have hstep := hi.cyclicSnapshot_step_of_bounds false
+          obtain ⟨hstep, hi'⟩ := hi.cyclicSnapshot_checked_of_bounds false
             (hΩ.snapshot_bounds htable hsource)
             (hclosed.snapshot_partners htable hsource) hlook
-          have hi' := hstep.preserves hi
           have htail : Refine D Δ Γ (Ω.cyclicSnapshotPrefix bases n)
               ((Ω.cyclicSnapshotPrefix bases n).update n (v.cyclicSnapshot bases false)) :=
             .step hstep (.refl rfl)

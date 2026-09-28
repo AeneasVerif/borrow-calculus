@@ -29,6 +29,11 @@ theorem Env.CurrentViews.wellFormed
     rbToRl := ?_
     crlToCrb := ?_
     crbToCrl := ?_
+    crlCurrentForgettable := by
+      intro π vis ℓ β₀ β τ_f τ_s v_c hr
+      obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
+      rw [hrel.symm.invert] at hr₀
+      exact hwf.crlCurrentForgettable hr₀
     loanUnique := hΩ.loanUnique hwf
     borrowUnique := hΩ.borrowUnique hwf
     sbToSl := ?_ }

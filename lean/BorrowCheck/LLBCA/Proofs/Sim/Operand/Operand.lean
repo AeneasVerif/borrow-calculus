@@ -261,6 +261,12 @@ theorem wf_consAnon_shrBorrow_existing {Δ : TyVarCtx}
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
+    crlCurrentForgettable := by
+      intro π vis k β₀ β τ_f τ_s v_c hr
+      rcases consAnon_shrBorrow_read hr with hzero | ⟨ρ, _, hsource⟩
+      · have he := read_shrBorrow_self rfl hzero.2
+        cases he
+      · exact hwf.crlCurrentForgettable hsource
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_

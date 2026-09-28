@@ -7,6 +7,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.Transfor
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedReturnShared
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.DissolveStep
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.ReservedActivation
+public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.PairedNormalization
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedActivateShared
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Transform.TransformReservedCyclicActivateShared
 
@@ -1611,19 +1612,10 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
           simp only [Value.toBC, BCValueChildSources] at hc
           exact .source rfl hc.1
   | cyclicResLoan hv hP hi ih =>
-      /- TODO(cyclic-reserved-scheduler-current-evidence): the standard-only
-         reserved_scheduler_current_evidence_blocker constructs a closed CRL
-         cycle, full source SimInvariant, exact BC ending entry premises, and
-         this unchanged ReorgInvariant. Its retained constructor contains a
-         pending ordinary MB whose current has SchedulerNode<short,long> but
-         whose promise and matching loan future are SchedulerNode<long,long>.
-         Killing short leaves long live, so invariant ADT lifetime comparison
-         forbids the required HasType. The CRL exposes only its endable future;
-         the matching CRB's current evidence is hidden in that same cycle.
-         A source/scheduling certificate excluding this descent, or a different
-         physical ending construction, is required; local WF and endpoint
-         pairing do not supply the missing endability evidence. -/
-      sorry
+      subst_vars
+      have henv' := henv.append (.cyclicResLoan rfl rfl (.base rfl rfl))
+      exact ih henv' hwf.2.2.2.1 hvalid.2.2.1
+        (.forgettable rfl (hinv.wellFormed.crlCurrentForgettable henv))
   | @activatedResLoan source result current α β p c f P Q hv hP hi ih =>
       subst_vars
       have henv' := henv.append (.activatedResLoan rfl rfl (.base rfl rfl))
@@ -2348,52 +2340,90 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
         hinv.wellFormed.rbToRl hborrow
       have hcurrent := htyped hloan
       rcases hloan.resBorrow_disjoint_or_inside hborrow with hdisj | ⟨P, hπ, hinner⟩
-      · obtain ⟨Ω₁, Ω₂, returned, hseq, hto, hw, hl, hlinks, hwLoan, hwBorrow, hstep, hstrict, htarget⟩ :=
-          hinv.resBorrow_activation_step hloan hborrow hdead hdisj hcurrent
-        have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
-          Env.resBorrow_activation_noHardShr hloan hlinks hwLoan hwBorrow hnosb
-        have hlocal := hinv.resBorrow_activation_local hloan hborrow hdead hdisj hw hto hwLoan hwBorrow
-        refine ⟨Ω₂, ReorgEnd.Checked.single hinv.wellFormed hstep, ?_, hnosb₂, hstrict, htarget⟩
-        have hlLoan := hinv.allValid.read hloan
-        have hlBorrow := hinv.allValid.read hborrow
-        have hwCurrent := (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan).2.2.2.1
-        have hlCurrentBC : current.toBC.AllValidLifetimes Γ :=
-          toBC_allLive (hwCurrent.weak hinv.wellFormed.declsWf) hlLoan.2.2.2.2.1 rfl
-        have hl₁ := hwLoan.allValid hinv.allValid hloan (Value.resLoan_activated_lifetimes hlLoan hlCurrentBC)
-        have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
-        have hl₂ := hwBorrow.allValid hl₁ hb₁ (Value.resBorrow_activated_lifetimes hlBorrow hl)
-        have hcurL : π_l.pos < Ω.curFrame.bindings.length := by
-          by_contra hout
-          have hf := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hloan hout
-          exact hdead.not_live (hinv.group.frozen_live hf.1)
-        have hcurB : π_b.pos < Ω.curFrame.bindings.length := by
-          by_contra hout
-          have hf := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hborrow hout
-          exact hdead.not_live (hinv.group.frozen_live hf.1)
-        have hf₁ := hinv.outerFrozen.envWrite_of_lt hwLoan hcurL
-        have hf₂ := hf₁.envWrite_of_lt hwBorrow (by rw [hwLoan.curFrame_bindings_length]; exact hcurB)
-        suffices hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true by
-          exact
-            { group := hinv.group
-              endable := hlocal.endable
-              allValid := hl₂
-              outerFrozen := hf₂
-              bcEnd := ⟨Ω₂.toBC, rfl, htarget⟩
-              wellFormed := hwf
-              anonDroppable := hlocal.anonDroppable
-              cyclicPairsSameFrame := hinv.cyclicPairsSameFrame.envWrite₂
-                hinv.wellFormed hwf hwLoan hwBorrow (.inl ⟨hcurL, hcurB⟩)
-              borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic }
-        have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
-        exact Env.activateReserved_wellFormed hinv.wellFormed hloan hborrow hdisj hlinks
-          hwLoan hwBorrow hlocal₁.bindingsWf hlocal.bindingsWf
-          hdead hcurrent hfuture hseq hw hto hnosb
+      · by_cases hpaired : ∃ (k : LoanId) (a₀ : Lifetime) (a_l : Option Lifetime)
+            (p_i : BC.Value) (child : Value) (b₀ b_l : Lifetime)
+            (f_i : BC.Value) (ts_i : List BC.Value)
+            (π_i : Path) (a_b : Lifetime) (b_b : Option Lifetime)
+            (p_ib f_ib : BC.Value) (ts_ib : List BC.Value),
+            current = .resLoan false k a₀ a_l p_i child b₀ b_l f_i ts_i ∧
+            EnvRead Ω π_i (.resBorrow k a₀ a_b p_ib ts_ib b₀ b_b f_ib) ∧
+            BC.LftDead (Γ.killSet Alpha) (some a₀) ∧
+            child.NoHardPendingIn (Γ.killSet Alpha) ∧
+            BC.LftLive (Γ.killSet Alpha) b₀ ∧ BC.LftLive (Γ.killSet Alpha) b_l ∧
+            π_l.pos ≠ π_b.pos ∧ π_i.pos ≠ π_l.pos ∧ π_i.pos ≠ π_b.pos
+        case pos =>
+          obtain ⟨k, a₀, a_l, p_i, child, b₀, b_l, f_i, ts_i,
+            π_i, a_b, b_b, p_ib, f_ib, ts_ib, he, hinnerBorrow,
+            hinnerDead, hnh, hb₀, hb_l, houterPos, hinnerLoanPos, hinnerBorrowPos⟩ := hpaired
+          subst current
+          have hinnerLoan := hloan.append (.resLoan rfl rfl (.base rfl rfl))
+          obtain ⟨π_i', a_b', b_b', p_ib', f_ib', ts_ib', hpartner, hp_i, hf_i⟩ :=
+            hinv.wellFormed.rlToRb hinnerLoan
+          have hpath := hinv.wellFormed.borrowUnique hinnerBorrow hpartner rfl rfl
+          subst π_i'
+          cases hinnerBorrow.det hpartner
+          exact hinv.resBorrow_activate_paired_checked hnosb hloan hborrow hinnerBorrow
+            hdead hinnerDead hcurrent hfuture hp_i hf_i hnh hb₀ hb_l
+            houterPos hinnerLoanPos hinnerBorrowPos
+        case neg =>
+          obtain ⟨Ω₁, Ω₂, returned, hseq, hto, hw, hl, hlinks, hwLoan, hwBorrow, hstep, hstrict, htarget⟩ :=
+            hinv.resBorrow_activation_step hloan hborrow hdead hdisj hcurrent
+          have hnosb₂ : Ω₂.NoHardShrBorrow (Γ.killSet Alpha) :=
+            Env.resBorrow_activation_noHardShr hloan hlinks hwLoan hwBorrow hnosb
+          have hlocal := hinv.resBorrow_activation_local hloan hborrow hdead hdisj hw hto hwLoan hwBorrow
+          refine ⟨Ω₂, ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
+            ?_, hnosb₂, hstrict, htarget⟩
+          have hlLoan := hinv.allValid.read hloan
+          have hlBorrow := hinv.allValid.read hborrow
+          have hwCurrent := (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan).2.2.2.1
+          have hlCurrentBC : current.toBC.AllValidLifetimes Γ :=
+            toBC_allLive (hwCurrent.weak hinv.wellFormed.declsWf) hlLoan.2.2.2.2.1 rfl
+          have hl₁ := hwLoan.allValid hinv.allValid hloan (Value.resLoan_activated_lifetimes hlLoan hlCurrentBC)
+          have hb₁ := (hwLoan.read_disjoint hdisj).mpr hborrow
+          have hl₂ := hwBorrow.allValid hl₁ hb₁ (Value.resBorrow_activated_lifetimes hlBorrow hl)
+          have hcurL : π_l.pos < Ω.curFrame.bindings.length := by
+            by_contra hout
+            have hf := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hloan hout
+            exact hdead.not_live (hinv.group.frozen_live hf.1)
+          have hcurB : π_b.pos < Ω.curFrame.bindings.length := by
+            by_contra hout
+            have hf := Env.frozenLifetimes_of_envRead_not_curFrame hinv.outerFrozen hborrow hout
+            exact hdead.not_live (hinv.group.frozen_live hf.1)
+          have hf₁ := hinv.outerFrozen.envWrite_of_lt hwLoan hcurL
+          have hf₂ := hf₁.envWrite_of_lt hwBorrow (by rw [hwLoan.curFrame_bindings_length]; exact hcurB)
+          suffices hwf : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true by
+            exact
+              { group := hinv.group
+                endable := hlocal.endable
+                allValid := hl₂
+                outerFrozen := hf₂
+                bcEnd := ⟨Ω₂.toBC, rfl, htarget⟩
+                wellFormed := hwf
+                anonDroppable := hlocal.anonDroppable
+                cyclicPairsSameFrame := hinv.cyclicPairsSameFrame.envWrite₂
+                  hinv.wellFormed hwf hwLoan hwBorrow (.inl ⟨hcurL, hcurB⟩)
+                cyclicResPairsUnderVar := Env.CyclicResPairsUnderVar.transfer_two_writes
+                  hinv.cyclicResPairsUnderVar hinv.wellFormed hwf hloan hwLoan hb₁ hwBorrow
+                  (hinv.wellFormed.envRead_no_var_of_not_frozen hloan
+                    (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
+                  (hinv.wellFormed.envRead_no_var_of_not_frozen hborrow
+                    (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
+                  (by cases vis with
+                      | false | true => simp only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads])
+                  (by simp only [Call.varPayloads])
+                  (by simpa only [Call.varPayloads] using Call.sequence_varPayloads hseq)
+                borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic }
+          have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
+          exact Env.activateReserved_wellFormed hinv.wellFormed hloan hborrow hdisj hlinks
+            hwLoan hwBorrow hlocal₁.bindingsWf hlocal.bindingsWf
+            hdead hcurrent hfuture hseq hw hto hnosb
       · obtain ⟨Ω', cut, hwrite, hlocal, hto, houterWrite, hstep, hstrict, htarget⟩ :=
           hinv.resBorrow_cyclic_step hloan hinner hdead
         have hnosb' : Ω'.NoHardShrBorrow (Γ.killSet Alpha) :=
           Env.resBorrow_cyclic_noHardShr hloan hwrite houterWrite hnosb
         have hlocal' := hinv.resBorrow_cyclic_local hloan hdead hlocal.wellFormed hto houterWrite
-        refine ⟨Ω', ReorgEnd.Checked.single hinv.wellFormed hstep, ?_, hnosb', hstrict, htarget⟩
+        refine ⟨Ω', ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
+          ?_, hnosb', hstrict, htarget⟩
         have hlLoan := hinv.allValid.read hloan
         have hlBorrow := hinv.allValid.read hborrow
         have hlCut : cut.AllValidLifetimes Γ :=
@@ -2416,9 +2446,42 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
               wellFormed := hwf
               anonDroppable := hlocal'.anonDroppable
               cyclicPairsSameFrame := hinv.cyclicPairsSameFrame.envWrite hinv.wellFormed hwf houterWrite
+              cyclicResPairsUnderVar := Env.CyclicResPairsUnderVar.envWrite_no_var
+                hinv.cyclicResPairsUnderVar hinv.wellFormed hwf hloan houterWrite
+                (hinv.wellFormed.envRead_no_var_of_not_frozen hloan
+                  (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
+                (by
+                  have he := hwrite.varPayloads_eq_of_no_var hinner
+                    (hinv.wellFormed.read_no_var_of_not_frozen
+                      (hloan.append (.resLoan rfl rfl (.base rfl rfl))) hinner
+                      (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
+                    (by simp only [Call.varPayloads])
+                  cases vis with
+                  | false | true =>
+                      simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads] using he)
               borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic }
+        have hforget : Forgettable D Δ (Γ.killSet Alpha) ∅ true current := by
+          cases vis with
+          | false =>
+              exact ((Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan).2.2.2.2.2.2.2.1 rfl).2.2
+          | true =>
+              /- TODO(crl-current-visible-cyclic-activation):
+                 A visible pending RL has no current-forgettability obligation.
+                 Cyclic activation only requires its real initial lifetime dead;
+                 readiness supplies typing, not Subtype-ReservedLoan-Activate's
+                 forgettability premise. A recursive Node<a,b> can retain an
+                 opaque a without a Forget constraint and, beneath a box, its
+                 own RB with initial lifetime s but current/future lifetime b.
+                 Taking s ≤ b and killing only s leaves every visible Node
+                 lifetime live, so Node remains endable without being
+                 forgettable. The source has no CRL; its new field is vacuous.
+                 The RB→ARB(CRB) rewrite retains a, and ARL preserves the BC
+                 reservation image rather than invoking the activation gate.
+                 The missing condition is actual current forgettability before
+                 this visible cyclic creation, or an alternative checked step. -/
+              sorry
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
-          hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hnosb
+          hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforget hnosb
   | @cyclicResBorrow π_b ℓ β₀ β_b f_b p ts_b hborrow hdead hreturn =>
       obtain ⟨π_l, vis, β_l, f_l, ts_l, current, hloan, hcurrent, hfuture⟩ :=
         hinv.wellFormed.crbToCrl hborrow
@@ -2445,7 +2508,8 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             (lt_of_le_of_lt hmass hcutMass)
         have hnosb' : Ω'.NoHardShrBorrow (Γ.killSet Alpha) :=
           Env.cyclicResBorrow_return_noHardShrBorrow hloan hwrite hlinksP hlinksF houterWrite hnosb
-        refine ⟨Ω', ReorgEnd.Checked.single hinv.wellFormed hstep, ?_, hnosb', hstrict, htarget⟩
+        refine ⟨Ω', ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
+          ?_, hnosb', hstrict, htarget⟩
         have hlocal := hinv.preserve_cyclicResBorrow_return_local hloan hdead hβ htoF hwF houterWrite
         have hlLoan := hinv.allValid.read hloan
         have hβValid : BC.LftLiveOpt Γ β'_l := by
@@ -2471,6 +2535,21 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
               wellFormed := hwf
               anonDroppable := hlocal.anonDroppable
               cyclicPairsSameFrame := hinv.cyclicPairsSameFrame.envWrite hinv.wellFormed hwf houterWrite
+              cyclicResPairsUnderVar := Env.CyclicResPairsUnderVar.envWrite_no_var
+                hinv.cyclicResPairsUnderVar hinv.wellFormed hwf hloan houterWrite
+                (hinv.wellFormed.envRead_no_var_of_not_frozen hloan
+                  (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
+                (by
+                  have he := hwrite.varPayloads_eq_of_no_var hinner
+                    (hinv.wellFormed.read_no_var_of_not_frozen
+                      (hloan.append (.cyclicResLoan rfl rfl (.base rfl rfl))) hinner
+                      (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
+                    (by simp only [Call.varPayloads])
+                  have hs := (Call.sequence_varPayloads hseqF).trans
+                    ((Call.sequence_varPayloads hseqP).trans he)
+                  cases vis with
+                  | false | true =>
+                      simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads] using hs)
               borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic }
         have hlinks := hlinksP.compose hinv.wellFormed.declsWf hcut.wellFormed hlinksF
         have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
@@ -2519,6 +2598,13 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             rbToRl := hreserved.rbToRl
             crlToCrb := hreserved.crlToCrb
             crbToCrl := hreserved.crbToCrl
+            crlCurrentForgettable := by
+              apply hinv.wellFormed.crlCurrentForgettable_of_reservedOrigin hlocal.bindingsWf
+              intro π v d hr hd
+              obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, _, _⟩ :=
+                Env.returnReserved_reserved_origin hloan hinner hwrite hlinks houterWrite
+                  hbackCut hbackRoot hr hd
+              exact ⟨π₀, v₀, d₀, hs, hd₀, hrel⟩
             loanUnique := Env.returnReserved_loanUnique hloan hwrite hlinks houterWrite
               hinv.wellFormed hreturnedShared
             borrowUnique := Env.returnReserved_borrowUnique hloan hwrite hlinks houterWrite hinv.wellFormed
@@ -2554,7 +2640,8 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
       obtain ⟨hinv', hnosb'⟩ := hinv.preserve_simple hnosb hstep
       obtain ⟨Ω_r, hto, hend⟩ := hinv.bcEnd
       rw [← hto] at hend
-      refine ⟨Ω', ReorgEnd.Checked.single hinv.wellFormed hstep.toDirect, hinv', hnosb', ?_,
+      refine ⟨Ω', ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep.toDirect,
+        hinv', hnosb', ?_,
         hstep.endTarget hend⟩
       refine Env.hardCount_write_lt hread hwrite ?_
       simp [hmem]

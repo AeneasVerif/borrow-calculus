@@ -501,6 +501,8 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     rbToRl := hreservedPairs.rbToRl
     crlToCrb := hreservedPairs.crlToCrb
     crbToCrl := hreservedPairs.crbToCrl
+    crlCurrentForgettable :=
+      hreserved.crlCurrentForgettable hinv.wellFormed hlocal₂.bindingsWf
     mlToMb := Env.giveBack_mlToMb
       hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
@@ -544,6 +546,16 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
   exact ⟨⟨hinv.group, hlocal₂.endable,
     hvalid₂, hfrozen₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
     hwf₂, hlocal₂.anonDroppable, hpairs₂,
+    Env.CyclicResPairsUnderVar.transfer_two_writes hinv.cyclicResPairsUnderVar hinv.wellFormed hwf₂
+      hborrow hwrite_b ((hwrite_b.read_disjoint hdisj.symm).mpr hloan) hwrite_l
+      (hinv.wellFormed.envRead_no_var_of_not_frozen hborrow
+        (fun hf => hα₀.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
+      (hinv.wellFormed.envRead_no_var_of_not_frozen hloan
+        (fun hf => hα₀.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
+      (by simp only [Call.varPayloads]) (by simp only [Call.varPayloads])
+      (by cases vis with
+          | false | true => simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads]
+              using Call.sequence_varPayloads hsequence),
     Env.BorrowDepAcyclic.giveBack hinv.borrowDepAcyclic hborrow rfl hloan rfl hdisj.symm
       hwrite_b hsequence hwrite_l⟩,
     hnosb₂⟩

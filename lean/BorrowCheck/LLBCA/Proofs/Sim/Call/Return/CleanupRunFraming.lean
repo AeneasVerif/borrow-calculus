@@ -8,18 +8,25 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Run
 
 namespace BorrowCheck.LLBCA.Call
 
+theorem checked_cleanup_payload_property {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω' : Env} {P : Value → Prop}
+    (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
+    (hp : ∀ {π name payload}, EnvRead Ω π (.var name payload) → P payload)
+    (h : ReorgEnd.Checked D Δ Γ Ω Ω') :
+    (∀ {π name payload}, EnvRead Ω' π (.var name payload) → payload.ClosedCycles) ∧
+      (∀ {π name payload}, EnvRead Ω' π (.var name payload) → P payload) :=
+  h.var_payload_property hclosed hp
+
 theorem checked_cleanup_var_frozen {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Ω Ω' : Env}
-    (hkeep : ∀ a ∈ Γ₀.frozen, BC.LftLive Γ a)
+    (hclosed : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀)
     (h : ReorgEnd.Checked D Δ Γ Ω Ω') :
     ∀ b ∈ Ω'.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen Γ₀ := by
-  induction h with
-  | refl => exact hvars
-  | tail hprefix hlast ih =>
-      exact directReorgEnd_var_frozen hkeep hlast.1 ih hlast.2
+      Read b.2 P (.var name w) → w.Frozen Γ₀ :=
+  binding_var_frozen_iff.mpr
+    (checked_cleanup_payload_property hclosed (binding_var_frozen_iff.mp hvars) h).2
 
 /-- The complete actual runtime-cleanup pipeline, including hard give-back
 and broken-cycle dissolution, with original opaque provenance at its exit. -/
@@ -27,6 +34,7 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω_r : BC.Env}
     (hf : Γ₀.frozen ⊆ Γ.frozen)
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω_r Ω)
+    (hclosed : Ω.ClosedCycles)
     (hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
       Read b.2 P (.var name w) → w.Frozen Γ₀) :
     ∃ Ω', ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
@@ -34,18 +42,23 @@ theorem cleanup_run_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       Ω'.noLifetimeFor (Γ.killSet Alpha) ∧ Ω'.ClosedCycles ∧
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
-  have hkeep : ∀ a ∈ Γ₀.frozen, BC.LftLive (Γ.killSet Alpha) a :=
-    fun _ ha => hinv.group.frozen_live (hf ha)
   obtain ⟨hbatch, hibatch, hsbatch, hvbatch⟩ := endHardShrBorrows_framed hf hinv hvars
+  have hcBatch : ∀ {π name payload},
+      EnvRead (Ω.endHardShrBorrows (Γ.killSet Alpha)) π (.var name payload) → payload.ClosedCycles :=
+    endHardShrBorrows_payload_property hinv.wellFormed
+      (fun hr => hr.var_payload_closed hinv.wellFormed hclosed)
   obtain ⟨Ω_h, hhard, hihard, hshard, hnohard⟩ := hibatch.runHard_checked hsbatch
-  have hvhard := checked_cleanup_var_frozen hkeep hvbatch hhard
+  have hardProps := checked_cleanup_payload_property hcBatch (binding_var_frozen_iff.mp hvbatch) hhard
+  have hvhard := binding_var_frozen_iff.mpr hardProps.2
   obtain ⟨Ω_e, hsimple, hie, hse, hhe, hne, hve⟩ :=
-    simpleEndRun_framed hf hihard hshard hnohard hvhard
+    simpleEndRun_framed hihard hshard hnohard hvhard
+  have simpleProps := checked_cleanup_payload_property hardProps.1 hardProps.2
+    (hsimple.checked hihard hshard)
   obtain ⟨Ω_c, hcyclic, hic, hsc, hhc, hclosed⟩ :=
-    Env.dissolveRun_checked hie hse hhe
-  have hvc := checked_cleanup_var_frozen hkeep hve hcyclic
+    Env.dissolveRun_checked hie hse hhe simpleProps.1
+  have hvc := checked_cleanup_var_frozen simpleProps.1 hve hcyclic
   obtain ⟨Ω_f, hsimple₂, hif, hsf, hhf, hnf, hvf⟩ :=
-    simpleEndRun_framed hf hic hsc hhc hvc
+    simpleEndRun_framed hic hsc hhc hvc
   have hclosedf : Ω_f.ClosedCycles := SimpleReorgEnd.closedCycles hclosed hsimple₂
   have hsteps : ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω_f :=
     hbatch.trans (hhard.toReorgEnd.trans
@@ -96,7 +109,7 @@ theorem reorganization_endLifetimes_var_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   have hi := hinv.toReorgInvariant hgroup hall hend
   obtain ⟨Ω_f, hsteps, hif, hnone, hclosed, hvf⟩ :=
-    cleanup_run_framed hf hi hvars
+    cleanup_run_framed hf hi (by simpa only [Env.consAnonList_nil] using hinv.closedCycles) hvars
   obtain ⟨Ω', hmetadata, hw', hd', hc', hto⟩ := hif.finish hnone hclosed
   have hv' := envEnding_preserves_var_frozen
     (fun _ ha => hgroup.frozen_live (hf ha)) hmetadata hvf

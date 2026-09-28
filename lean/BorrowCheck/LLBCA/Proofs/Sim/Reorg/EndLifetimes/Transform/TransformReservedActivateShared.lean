@@ -422,6 +422,13 @@ theorem Env.activateReserved_wellFormed
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
+    crlCurrentForgettable := by
+      apply hwf.crlCurrentForgettable_of_reservedOrigin hbindings₂
+      intro π value d hr hd
+      obtain ⟨π₀, before, d₀, ho, hd₀, hrel, _⟩ :=
+        Env.activateReserved_reserved_origin hloan hborrow hdisj hlinks hwLoan hwBorrow
+          hwf.loanUnique hwf.borrowUnique hr hd
+      exact ⟨π₀, before, d₀, ho, hd₀, hrel⟩
     loanUnique := Env.activateReserved_loanUnique hloan hdisj hlinks hwLoan hwBorrow hwf
       (hseq.sharedLoanUnique hshared)
     borrowUnique := Env.activateReserved_borrowUnique hloan hborrow hdisj hlinks hwLoan hwBorrow hwf

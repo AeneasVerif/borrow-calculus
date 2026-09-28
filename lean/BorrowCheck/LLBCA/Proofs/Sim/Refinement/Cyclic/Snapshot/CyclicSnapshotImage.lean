@@ -129,8 +129,10 @@ theorem Env.SimInvariant.hiddenCyclicSnapshot
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   obtain ⟨bases, htable⟩ := hΩ.toWellFormed.snapshot_table
-  have hstep := hinv.cyclicSnapshot_step false htable hlook
-  have hinv' := hstep.preserves hinv
+  have hclosed : Ω.ClosedCycles := by
+    simpa only [Env.consAnonList_nil] using hinv.closedCycles
+  obtain ⟨hstep, hinv'⟩ := hinv.cyclicSnapshot_checked_of_bounds false
+    (hΩ.snapshot_bounds htable hlook) (hclosed.snapshot_partners htable hlook) hlook
   have hh : v.CyclesHidden := by
     intro P vis ℓ α τ_f τs hr
     have hr' : EnvRead (Env.consAnonList [] Ω) ⟨i, P⟩

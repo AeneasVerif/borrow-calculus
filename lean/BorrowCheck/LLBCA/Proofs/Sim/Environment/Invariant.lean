@@ -155,6 +155,13 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l τ_f_l τ_s_l v_c) ∧
         HasType D Δ Γ ∅ v_c τ_p ∧
         BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
+  /-- Every cyclic reserved loan's retained current is forgettable at the
+      checking context, with reset observations and `inside = true`,
+      independently of visibility and `allowDead`. -/
+  crlCurrentForgettable : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value},
+      EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β τ_f τ_s v_c) →
+      Forgettable D Δ Γ ∅ true v_c
   /-- UNICITY (loans): a loan identifier designates at most one loan, of at most
       one kind. Mutable, shared, reserved, and cyclic loans share one namespace. -/
   loanUnique : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
@@ -209,6 +216,7 @@ theorem Env.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   rbToRl := h.rbToRl
   crlToCrb := h.crlToCrb
   crbToCrl := h.crbToCrl
+  crlCurrentForgettable := h.crlCurrentForgettable
   loanUnique := h.loanUnique
   borrowUnique := h.borrowUnique
   sbToSl := h.sbToSl
@@ -467,6 +475,16 @@ def Env.CyclicPairsSameFrame (Ω : Env) : Prop :=
     (π_l.pos < Ω.curFrame.bindings.length ↔
       π_b.pos < Ω.curFrame.bindings.length))
 
+/-- Actual cyclic reserved partners agree on whether their physical read paths
+    enter a type-variable wrapper, independently of frame membership. -/
+def Env.CyclicResPairsUnderVar (Ω : Env) : Prop :=
+  ∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+    {β₀ β_l : Lifetime} {β_b : Option Lifetime}
+    {τ_f_l τ_f_b τ_p : BC.Value} {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
+    EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l τ_f_l τ_s_l v_c) →
+    EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b τ_f_b τ_p τ_s_b) →
+    (PathElem.var ∈ π_l.projs ↔ PathElem.var ∈ π_b.projs)
+
 /-- **A step that leaves one side of the frame boundary untouched cannot
     separate a cyclic pair.**
 
@@ -678,7 +696,7 @@ theorem Env.CyclicPairsSameFrame.envWrite₂ {D : BC.DeclCtx} {Δ : TyVarCtx}
 /-- Invariant maintained while simulating `Reorg-EndLifetimes`.
     `Ω'_r` is the final BC environment fixed by the source derivation.
 
-    The nine conditions are carried as **named fields**, in the order below.
+    The ten conditions are carried as **named fields**, in the order below.
 
     `endable` is the reference's own `endable(D, Δ, Γ.kill Α, Ω)`
     (`doc/Proofs/llbca.typ`, § Reorganizations), which looks at the named
@@ -712,6 +730,9 @@ structure Env.ReorgInvariant (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   anonDroppable : Env.AnonDroppable D Δ (Γ.killSet Alpha) Ω
   /-- A cyclic loan and its borrow stay in the same frame. -/
   cyclicPairsSameFrame : Env.CyclicPairsSameFrame Ω
+  /-- Matching CRL and CRB reads agree on whether they are under a variable
+      wrapper, separately from their current-frame/outer-frame parity. -/
+  cyclicResPairsUnderVar : Env.CyclicResPairsUnderVar Ω
   /-- Every borrow-dependency cycle crosses a pointer indirection. -/
   borrowDepAcyclic : Ω.BorrowDepAcyclic
 

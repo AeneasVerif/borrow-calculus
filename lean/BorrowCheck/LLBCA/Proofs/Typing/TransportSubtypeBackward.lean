@@ -45,11 +45,20 @@ theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
      Its real lifetimes remain valid in the original context containing a.
      No local annotated Subtype at any loan set can produce that tuple image:
      a pending reserved head survives every available subtype rule.
-     Tests/ReservedLocalTransportBlocker.lean proves the complete singleton
-     sequence obstruction without importing this admission. The ending
-     scheduler must activate/return pending reservations before invoking a
-     supported local materialization interface; no rule change or new main
-     hypothesis is made here. -/
+     This also occurs in a fully initialized ending environment: an ordinary
+     MB holds the pending RL, its paired ML expects tuple [], and the RL's
+     RB is present. That MB can be the only hard ordinary borrow, so the
+     existing hard-MB-first selector supplies no normalized-current witness.
+     Nested reserved activation has the same issue: activating the outer
+     pair itself asks this helper to materialize the inner pending current.
+     Activating the inner pair first produces an ordinary ML, which can be
+     hidden and materialized with the existing rules, preserving the full
+     reorganization invariant and decreasing hardCount. A general repair
+     must construct and thread that paired normalization, rather than assume
+     local visibility or shared-view preparation already performs it.
+     Same-checking-context lifetime validity is available to live retargeting
+     callers, but not to these ending callers; replacing Γ by Γ' loses their
+     required subtype derivation. No main hypothesis or rule is changed. -/
   sorry
 
 end BorrowCheck.LLBCA

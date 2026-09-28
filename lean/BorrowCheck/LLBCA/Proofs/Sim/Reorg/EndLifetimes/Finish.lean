@@ -3595,6 +3595,15 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
       | fakeMutLoan hs | shrLoan hs | shrBorrow hs | deadShrBorrowNone hs | deadShrBorrowSome hs
       | resBorrow hs | resLoan hs | activatedResLoan hs | activatedResBorrow hs
       | cyclicResBorrow hs | box hs | adt hs | cons hs | botNone hs | botSome hs => cases hs
+    crlCurrentForgettable := by
+      intro π vis ℓ β₀ β τ_f τ_s current hr
+      obtain ⟨old, hr₀, hm⟩ := hend.read_right hr
+      obtain ⟨f₀, ts₀, c₀, rfl, hf, hts, hc⟩ := hm.cyclicResLoan_right_inv
+      have hw := (Env.wellFormed_read_at hwf.bindingsWf hr₀).2.2.2.1
+      have hn := Env.noLifetimeFor_read hnone hr₀
+      simp only [Value.noLifetimeFor] at hn
+      exact Forgettable.endLifetimesStructural hwf.declsWf hctx hc
+        (hwf.crlCurrentForgettable hr₀) hn.2.2 hw.bcWellFormed (fun _ h => by cases h)
     mlToMb := ?_
     mbToMl := ?_
     cmlToCmb := ?_

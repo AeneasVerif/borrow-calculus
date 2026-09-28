@@ -1,10 +1,28 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Environment.Invariant
+public import BorrowCheck.LLBCA.Proofs.Typing.ForgettableToBC
 
 @[expose] public section
 
 namespace BorrowCheck.LLBCA
+
+/-- A physical current whose BC image lowers a retained CRL current remains
+    forgettable. Both local-WF indices are reset at the CRL boundary. -/
+theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
+    {allowDead allowTarget : Bool}
+    (h : Env.WellFormed D Δ Γ Ω allowDead)
+    {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+    {τ_f : BC.Value} {τ_s : List BC.Value} {source target : Value}
+    (hr : EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β τ_f τ_s source))
+    (hw : target.WellFormed D Δ Γ ∅ allowTarget)
+    (hs : BC.Subtype D Δ.toBC Γ ∅ target.toBC source.toBC) :
+    Forgettable D Δ Γ ∅ true target := by
+  obtain ⟨Α, hloan⟩ := h.wellFormed_read hr
+  have hf := (h.crlCurrentForgettable hr).toBC hloan.2.2.2.1
+  exact Forgettable.of_toBC h.declsWf hw rfl
+    (BC.Forgettable.of_subtype h.declsWf hw.toBC hs hf)
 
 /-- A technical projection of the four frozen reserved-pair fields, used only
     to factor identical read-relocation proofs. It adds no semantic premise. -/

@@ -712,7 +712,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
       have hnfr := fun hmem => hnfr (List.mem_cons_of_mem _ hmem)
       have hread := hr.after_child (show Value.childAt _ .loan = some current from rfl)
       have hpres := ih (hidden := true) (Α := ∅) hwf.2.2.2.1 (by intro he; cases he)
-        hread hnw hnf hne hnfr hns
+        hread (fun {mode} hm => hnw (fun _ => hm rfl)) hnf hne hnfr hns
       refine ⟨⟨hwf.1, hwf.2.1, hwf.2.2.1, hpres.wellFormed, hwf.2.2.2.2⟩,
         (by simpa only [Value.Endable] using hend), ?_, ?_⟩
       · cases vis with

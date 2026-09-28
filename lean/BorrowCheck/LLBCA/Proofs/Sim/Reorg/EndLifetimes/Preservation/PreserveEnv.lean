@@ -301,6 +301,17 @@ theorem Env.RootEndTransform.wellFormed {Δ : TyVarCtx}
   rbToRl := h.rbToRl hwf
   crlToCrb := h.crlToCrb hwf
   crbToCrl := h.crbToCrl hwf
+  crlCurrentForgettable := by
+    intro π vis ℓ β₀ β τ_f τ_s v_c hr
+    obtain ⟨ρ, vis₀, β', ts₀, c₀, hr₀, hcur, _, _⟩ :=
+      h.reservedRecordsRel.cyclicResLoan_origin hr
+    have hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ (Γ.killSet Alpha) ∅ true := by
+      rw [h.output]
+      exact update_forall
+        (P := fun w => w.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
+        h.get hwf.bindingsWf h.transform.targetWf
+    have hw := (Env.wellFormed_read_at hbindings hr).2.2.2.1
+    exact hwf.forgettable_of_crlCurrent_subtype hr₀ hw (hcur.hasType (.refl rfl))
   loanUnique := h.loanUnique hwf
   borrowUnique := h.borrowUnique hwf
   sbToSl := h.sbToSl hwf hnosb

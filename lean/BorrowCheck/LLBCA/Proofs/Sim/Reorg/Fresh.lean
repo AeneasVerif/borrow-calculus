@@ -2532,6 +2532,12 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       rbToRl := ?_
       crlToCrb := ?_
       crbToCrl := ?_
+      crlCurrentForgettable := by
+        intro π vis ℓ β₀ β τ_f τ_s v_c hr
+        have hw := (Env.wellFormed_read_at h.bindingsWf hr).2.2.2.1
+        have hl := (h.allLive_read hr).2.2.1
+        exact Forgettable.addLive h.declsWf hfresh BC.LftSet.empty_ne hl hw
+          (h.crlCurrentForgettable hr)
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSl := ?_

@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.Monotonicity
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.UnderVar
 
 @[expose] public section
 
@@ -78,6 +79,7 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       rbToRl := ?_
       crlToCrb := ?_
       crbToCrl := ?_
+      crlCurrentForgettable := fun hr => (h.crlCurrentForgettable hr).mono hΓΓ'
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSl := ?_ }
@@ -222,6 +224,7 @@ theorem Env.SimInvariant.toReorgInvariant {Δ : TyVarCtx}
     Env.AnonDroppable.mono
       (BC.Ctx.Le.killSet_self Γ Alpha) hinv.core.anonDroppable,
     hsame,
+    hwf.toWellFormed.cyclicResPairsUnderVar_of_closed hclosed,
     hinv.borrowDepAcyclic⟩
 
 end BorrowCheck.LLBCA

@@ -177,6 +177,7 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
         obtain ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht, hf⟩ := h.crbToCrl hr
         exact ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht.mono hΓ, hf.mono hΓ⟩
       loanUnique := h.loanUnique
+      crlCurrentForgettable := fun hr => (h.crlCurrentForgettable hr).mono hΓ
       borrowUnique := h.borrowUnique
       sbToSl := ?_
       allLive := fun p hp => Value.AllValidLifetimes.monoLive hlive (h.allLive p hp) }

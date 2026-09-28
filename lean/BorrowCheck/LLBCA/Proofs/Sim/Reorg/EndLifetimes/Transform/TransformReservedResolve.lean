@@ -678,6 +678,62 @@ theorem Env.resolveReserved_reserved_origin {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ
     exact ⟨π, v₀, d₀, hsource, hd₀, hrel₀.trans_types hrel₁,
       Env.WellFormed.reserved_ne_consumed hloanUnique hborrowUnique hl hb hsource hd₀ hnl hnb⟩
 
+theorem Env.resolveReserved_reserved_origin_location {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env} {π_l π_b π : Path} {vis : Bool} {ℓ : LoanId}
+    {β₀ β_l : Lifetime} {β_b : Option Lifetime}
+    {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value}
+    {current out v : Value} {d : ReservedDescriptor}
+    (hl : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
+    (hb : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hdisj : Path.Disjoint π_l π_b)
+    (hwl : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
+    (hwb : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b out) Ω₂)
+    (hto : out.toBC = latestFuture p ts_b)
+    (hlinks : SequenceLinks D Δ Γ Ω.loanSet current out)
+    (hr : EnvRead Ω₂ π v) (hd : v.reservedDescriptor = some d) :
+    ∃ π₀ v₀ d₀, EnvRead Ω π₀ v₀ ∧ v₀.reservedDescriptor = some d₀ ∧
+      ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₀ d ∧
+      (π₀ = π ∨ ∃ Q R, π₀ = π_l ++ (.loan :: Q) ∧ π = π_b ++ (.deref :: R) ∧
+        Read current Q v₀ ∧ Read out R v) := by
+  have hbackL : BC.Subtype D Δ.toBC Γ ∅
+      (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).toBC
+      (Value.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current).toBC := by
+    cases vis with
+    | false | true => exact .refl (by simp only [Value.toBC])
+  have hbackB : BC.Subtype D Δ.toBC Γ ∅
+      (Value.mutBorrow ℓ β₀ β_b f_b out).toBC
+      (Value.cyclicResBorrow ℓ β₀ β_b f_b p ts_b).toBC :=
+    .refl (by simp only [Value.toBC, hto])
+  have hb₁ := (hwl.read_disjoint hdisj).mpr hb
+  rcases hwb.read_cases hr with ⟨_, hmid⟩ | ⟨Q, hπ, hnew⟩ | ⟨Q, hπ, hn, mid, hmid, hw⟩
+  · obtain ⟨v₀, d₀, hsource, hd₀, hrel⟩ := hwl.reserved_leaf_origin hbackL hl rfl
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl) hmid hd
+    exact ⟨π, v₀, d₀, hsource, hd₀, hrel, Or.inl rfl⟩
+  · rcases hnew.single_child (Value.single_child_of_equations (e := .deref) (inner := out)
+        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+      ⟨hQ, he⟩ | ⟨R, hQ, hread⟩
+    · rw [← he] at hd; cases hd
+    · obtain ⟨Q₀, v₀, d₀, hsource, hd₀, hrel, _⟩ :=
+        Value.reservedRecords_origin hlinks.reservedRecords hread hd
+      exact ⟨π_l ++ (.loan :: Q₀), v₀, d₀, hl.append (.cyclicResLoan rfl rfl hsource),
+        hd₀, ReservedDescriptor.RelR.of_rel Value.HasTypeTransport.refl hrel,
+        Or.inr ⟨Q₀, R, rfl, by rw [hπ, hQ], hsource, hread⟩⟩
+  · have hlocal := EnvRead.inside_from_prefix hmid hb₁ hπ
+    have hrel := hw.reserved_types_transport hbackB hlocal hn
+    rw [hd] at hrel
+    have hmidDesc : ∃ d₁, mid.reservedDescriptor = some d₁ ∧
+        ReservedDescriptor.RelR (Value.HasTypeTransport D Δ Γ) D Δ Γ d₁ d := by
+      generalize he : mid.reservedDescriptor = md at hrel
+      cases md with
+      | none => cases hrel
+      | some d₁ =>
+          cases hrel with
+          | some hrel => exact ⟨d₁, rfl, hrel⟩
+    obtain ⟨d₁, hd₁, hrel₁⟩ := hmidDesc
+    obtain ⟨v₀, d₀, hsource, hd₀, hrel₀⟩ := hwl.reserved_leaf_origin hbackL hl rfl
+      (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl) hmid hd₁
+    exact ⟨π, v₀, d₀, hsource, hd₀, hrel₀.trans_types hrel₁, Or.inl rfl⟩
+
 theorem Env.resolveReserved_reserved_target {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω₁ Ω₂ : Env} {π_l π_b π : Path} {vis : Bool} {ℓ : LoanId}
     {β₀ β_l : Lifetime} {β_b : Option Lifetime}

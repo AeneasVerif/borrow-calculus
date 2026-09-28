@@ -386,6 +386,8 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     rbToRl := hreservedPairs.rbToRl
     crlToCrb := hreservedPairs.crlToCrb
     crbToCrl := hreservedPairs.crbToCrl
+    crlCurrentForgettable :=
+      hreserved.crlCurrentForgettable hinv.wellFormed hlocal₂.bindingsWf
     mlToMb := Env.dissolve_mlToMb hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
     mbToMl := Env.dissolve_mbToMl hinv.wellFormed
@@ -419,13 +421,23 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
   exact ⟨⟨hinv.group, hlocal₂.endable,
     hvalid₂, hfrozen₂, ⟨Ω₂.toBC, rfl, hend₂⟩,
     hwf₂, hlocal₂.anonDroppable, hpairs₂,
+    Env.CyclicResPairsUnderVar.transfer_two_writes hinv.cyclicResPairsUnderVar hinv.wellFormed hwf₂
+      hborrow hwrite_b ((hwrite_b.read_disjoint hdisj.symm).mpr hloan) hwrite_l
+      (hinv.wellFormed.envRead_no_var_of_not_frozen hborrow (by
+        intro hf
+        have hb := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
+        exact dissolveFrozenOpt_not_dead hf.1 hb.2.1))
+      (hinv.wellFormed.envRead_no_var_of_not_frozen hloan (fun hf => hf))
+      (by simp only [Call.varPayloads]) (by simp only [Call.varPayloads])
+      (by cases vis with
+          | false | true => simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads]
+              using Call.sequence_varPayloads hsequence),
     Env.BorrowDepAcyclic.giveBack hinv.borrowDepAcyclic hborrow rfl hloan rfl hdisj.symm
       hwrite_b hsequence hwrite_l⟩,
     hnosb₂⟩
 
 /-- Local binding preservation for the two real reserved-resolution writes.
-    Opaque-path provenance is supplied by the existing documented cleanup
-    boundary; this is not an unconditional global-WF theorem. -/
+    Closed source payloads rule out a disjoint resolution beneath a Var. -/
 theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω Ω₁ Ω₂ : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
@@ -435,11 +447,11 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
     (hdisj : Path.Disjoint π_l π_b)
-    (hsequence : subtypedValSequence D Δ (Γ.killSet Alpha) ∅ Ω.loanSet current (p :: ts_b) out)
     (hto : out.toBC = latestFuture p ts_b)
     (hwout : out.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
     (hwLoan : EnvWrite Ω π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
-    (hwBorrow : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b out) Ω₂) :
+    (hwBorrow : EnvWrite Ω₁ π_b (.mutBorrow ℓ β₀ β_b f_b out) Ω₂)
+    (hnoVar : PathElem.var ∉ π_b.projs) :
     Env.EndWritePreserves D Δ Γ Alpha Ω₂ true := by
   classical
   have hD := hinv.wellFormed.declsWf
@@ -464,19 +476,6 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
       | false => exact .refl (by simp only [Value.toBC])
       | true => exact .refl (by simp only [Value.toBC])
   have hrBorrow := (EnvWrite.read_disjoint hwLoan hdisj).mpr hborrow
-  have hstep : DirectReorgEnd D Δ (Γ.killSet Alpha) Ω Ω₂ :=
-    .cyclicResBorrow hloan hborrow hdisj hsequence hwLoan hwBorrow
-  have hvars : ∀ b ∈ Ω.bindings, ∀ {P name w},
-      Read b.2 P (.var name w) → w.Frozen (Γ.killSet Alpha) := by
-    apply Call.binding_var_frozen_iff.mpr
-    intro π name w hr
-    obtain ⟨τ, hlookup, hw, ht, hf, hrest⟩ :=
-      Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr
-    exact hf
-  have hvars₂ := Call.directReorgEnd_var_frozen
-    (fun _ ha => (Γ.killSet Alpha).frozenLive ha) hinv.wellFormed hvars hstep
-  have hreadNew : EnvRead Ω₂ π_b (.mutBorrow ℓ β₀ β_b f_b out) := by
-    simpa only [List.append_nil] using hwBorrow.read_append.mpr (Read.base rfl rfl)
   refine EnvWrite.endWrite_preserves_transport_var hD hlocal₁.bindingsWf
     hlocal₁.endable hlocal₁.anonDroppable hrBorrow hwBorrow ?_ ?_ ?_ ?_ ?_
   · intro mode hm hw
@@ -509,7 +508,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
       change α ∈ (Γ.killSet Alpha).frozen at ha
       exact (Finset.mem_filter.mp ha).1
   · intro hvar hf
-    exact hreadNew.frozen_of_var_path (Call.binding_var_frozen_iff.mp hvars₂) hvar
+    exact (hnoVar hvar).elim
   · exact .refl (by simp only [Value.toBC, hto])
 
 end BorrowCheck.LLBCA

@@ -4,6 +4,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Pending
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Lift
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.SequenceLinks
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 
 @[expose] public section
 
@@ -555,6 +556,79 @@ theorem Env.ReorgInvariant.restore_virtualMutLoan_dead {Δ : TyVarCtx}
     (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀)) :
     RestoredSequence D Δ (Γ.killSet Alpha) Γ Ω v τ_f τs :=
   ⟨_, hinv.restore_virtualMutLoan_at_dead hread hdead⟩
+
+/-- Restore an ordinary borrow's actual no-hard current at its partner loan's
+    observer index, retaining exact sequence and linkage guarantees. -/
+theorem Env.ReorgInvariant.restore_mutBorrow_at_noHard {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π_b : Path} {ℓ : LoanId} {α₀ : Lifetime}
+    {α : Option Lifetime} {τ_p : BC.Value} {v_c : Value}
+    (hborrow : EnvRead Ω π_b (.mutBorrow ℓ α₀ α τ_p v_c))
+    (hfuture : ∀ {vis : Bool} {π_l : Path} {α_l : Lifetime}
+      {τ_f : BC.Value} {τs : List BC.Value},
+      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) →
+      HasType D Δ (Γ.killSet Alpha) ∅ v_c τ_f)
+    (hnh : v_c.NoHardPendingIn (Γ.killSet Alpha)) :
+    ∃ π_l vis α_l τ_f τs,
+      EnvRead Ω π_l (.mutLoan vis ℓ α₀ α_l τ_f τs) ∧
+      (Path.Disjoint π_l π_b ∨ Path.IsPrefix (π_b ++ [PathElem.deref]) π_l) ∧
+      RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω
+        (Ω.alphaAt π_l) v_c τ_f τs := by
+  obtain ⟨π_l, vis, α_l₀, α_l, τ_f, τs, hloan, hrel⟩ := hinv.wellFormed.mbToMl hborrow
+  have hfixed : α_l₀ = α₀ := hrel.1
+  subst α_l₀
+  have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
+  have hwBorrow := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hborrow
+  have hwCurrent : v_c.WellFormed D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l) true :=
+    hwBorrow.2.2.1.of_empty_alpha
+  have hseq : subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt π_l)
+      v_c.toBC (τ_f :: τs) := ⟨(hfuture hloan).of_empty_alpha, hwLoan.2.2.1⟩
+  have hlLoan := hinv.allValid.read hloan
+  have hroot := hborrow.append (.derefMutBorrow rfl rfl (.base rfl rfl))
+  obtain ⟨out, hs, ht, hw, hl, hc⟩ := transportNoHardSubtypeSequenceBackward
+    hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
+    Finset.Subset.rfl hroot.loanSet_subset hwCurrent hnh rfl
+    (hinv.allValid.read hborrow).2.2.2
+    (by
+      intro τ hτ
+      rcases List.mem_cons.mp hτ with rfl | hτ
+      · exact hlLoan.2.2.1
+      · exact hlLoan.2.2.2 τ hτ) hseq
+  exact ⟨π_l, vis, α_l, τ_f, τs, hloan,
+    EnvRead.mutLoan_disjoint_or_inside hloan hborrow, out, hs,
+    by simpa [latestFuture] using ht, hw, hl, hc,
+    hs.links hinv.wellFormed.declsWf hwCurrent⟩
+
+/-- The virtual-loan hard-ending caller already supplies this no-hard current
+    certificate; its original and checking lifetime contexts stay separate. -/
+theorem Env.ReorgInvariant.restore_virtualMutLoan_at_dead_noHard {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime}
+    {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    {π : Path} {α₀ α : Lifetime} {v : Value} {τ_f : BC.Value} {τs : List BC.Value}
+    (hread : EnvRead Ω π (.virtualMutLoan α₀ α v τ_f τs))
+    (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀))
+    (hnh : v.NoHardPendingIn (Γ.killSet Alpha)) :
+    RestoredSequenceAt D Δ (Γ.killSet Alpha) Γ Ω (Ω.alphaAt π) v τ_f τs := by
+  have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hread
+  have htype := hw.2.2.1
+  rw [BC.LftCtx.kill_eq_of_dead hdead] at htype
+  have hseq : subtypeSequence D Δ (Γ.killSet Alpha) (Ω.alphaAt π) v.toBC (τ_f :: τs) :=
+    ⟨htype, hw.2.2.2.1⟩
+  have hl := hinv.allValid.read hread
+  have hroot := hread.append (.virtualMutLoan rfl rfl (.base rfl rfl))
+  obtain ⟨out, hs, ht, hw', hl', hc⟩ := transportNoHardSubtypeSequenceBackward
+    hinv.wellFormed.declsWf (Λ₀ := Ω.loanSet) (Λ := Ω.loanSet)
+    Finset.Subset.rfl hroot.loanSet_subset hw.1 hnh rfl hl.2.2.1
+    (by
+      intro τ hτ
+      rcases List.mem_cons.mp hτ with rfl | hτ
+      · exact hl.2.2.2.1
+      · exact hl.2.2.2.2 τ hτ) hseq
+  exact ⟨out, hs, by simpa [latestFuture] using ht, hw', hl', hc,
+    hs.links hinv.wellFormed.declsWf hw.1⟩
 
 end BorrowCheck.LLBCA
 

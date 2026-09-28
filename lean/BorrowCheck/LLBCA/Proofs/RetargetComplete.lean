@@ -8,7 +8,7 @@ public import BorrowCheck.BC.Proofs.TransFree
 public import BorrowCheck.LLBCA.Proofs.Retarget
 public import BorrowCheck.LLBCA.Proofs.Sim.Core.TypeInversion
 public import BorrowCheck.LLBCA.Proofs.Typing.WellFormedSubtype
-public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
 public import BorrowCheck.LLBCA.Proofs.Typing.Strictify
 public import BorrowCheck.LLBCA.Proofs.Typing.LinkedSubtype
 
@@ -19,9 +19,8 @@ namespace BorrowCheck.LLBCA
 open BorrowCheck.BC (LftCtx)
 
 /-- Retargeting preserves the original WF mode and ordinary/shared borrow
-    linkage. This proof is conditional on the documented exact-materialization
-    contract in `transportSubtypeSequenceBackward`; cleanup and link transport
-    do not use that admission independently. -/
+    linkage. Exact materialization uses source and target validity in the same
+    checking context; it does not depend on generic ending transport. -/
 theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     {Γ : LftCtx} {Α : BC.LftSet} {allowDead : Bool} {τ τ' : BC.Value}
     (hsub : BC.Subtype D Δ.toBC Γ Α τ τ') :
@@ -43,7 +42,7 @@ theorem BC.Subtype.retargetValue {Δ : TyVarCtx}
     simp only [List.mem_singleton] at hσ
     exact hσ ▸ hal'
   obtain ⟨w, hsteps, he, hw, hl, hcount⟩ :=
-    transportSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal htargets hseq
+    transportLiveSubtypeSequenceBackward hD (Finset.Subset.refl Λ) hvalid hwt hto hal htargets hseq
   obtain ⟨u, hsu, heu, htail⟩ := hsteps
   change u = w at htail
   subst u

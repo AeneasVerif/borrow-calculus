@@ -152,6 +152,10 @@ theorem wf_consAnon_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : En
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      crlCurrentForgettable := by
+        intro π vis ℓ β₀ β τ_f τ_s v_c hr
+        obtain ⟨i, _, hi⟩ := consAnon_loanFree_read_succ hlf (by simp [Value.loans]) hr
+        exact hwf.crlCurrentForgettable hi
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -302,6 +306,9 @@ theorem wf_tail_loanFree {Δ : TyVarCtx} {Γ : LftCtx} {v0 : Value} {Ω : Env}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      crlCurrentForgettable := by
+        intro π vis ℓ β₀ β τ_f τ_s v_c hr
+        exact hwf.crlCurrentForgettable (consAnon_envRead_succ.mpr hr)
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -493,6 +500,10 @@ theorem wf_consAnon_box {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      crlCurrentForgettable := by
+        intro π vis ℓ β₀ β τ_f τ_s v_c hr
+        obtain ⟨π', _, hr'⟩ := boxShift_read_input hr (by intro c he; cases he)
+        exact hwf.crlCurrentForgettable hr'
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -716,6 +727,9 @@ theorem wf_consAnon_unbox {Δ : TyVarCtx} {Γ : LftCtx} {v : Value} {Ω : Env}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      crlCurrentForgettable := by
+        intro π vis ℓ β₀ β τ_f τ_s v_c hr
+        exact hwf.crlCurrentForgettable (boxShift_read_output hr)
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -916,6 +930,10 @@ theorem wf_consAnon_var {Δ : TyVarCtx} {Γ : LftCtx} {name : String}
       rbToRl := hpairs.rbToRl
       crlToCrb := hpairs.crlToCrb
       crbToCrl := hpairs.crbToCrl
+      crlCurrentForgettable := by
+        intro π vis ℓ β₀ β τ_f τ_s v_c hr
+        obtain ⟨π', _, hr'⟩ := varShift_read_input hr (by intro name c he; cases he)
+        exact hwf.crlCurrentForgettable hr'
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_

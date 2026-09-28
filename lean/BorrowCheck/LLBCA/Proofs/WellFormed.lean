@@ -235,8 +235,7 @@ theorem Value.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
         | activatedResBorrow =>
             exact ⟨hwf.1, ih hwf.2.1 (by simp at hsize; omega), hwf.2.2⟩
         | cyclicResLoan =>
-            exact ⟨hwf.1, hwf.2.1, hwf.2.2.1,
-              ih hwf.2.2.2.1 (by simp at hsize; omega), hwf.2.2.2.2⟩
+            exact hwf
         | cyclicResBorrow => exact hwf
         | deadShrBorrow _ _ wopt =>
             cases wopt with
@@ -1625,7 +1624,8 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               hwf.2.2.mono hΓΓ'⟩
         | cyclicResLoan =>
             exact ⟨hΓΓ'.lftLe hwf.1, fun hv => hΓΓ'.lftDead (hwf.2.1 hv),
-              hwf.2.2.1.mono hΓΓ', ih hDeadBack hwf.2.2.2.1 (by simp at hsize; omega),
+              hwf.2.2.1.mono hΓΓ',
+              ih (fun h => absurd h (by simp)) hwf.2.2.2.1 (by simp at hsize; omega),
               hwf.2.2.2.2⟩
         | cyclicResBorrow =>
             exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1, hwf.2.2.1.mono hΓΓ', hwf.2.2.2⟩

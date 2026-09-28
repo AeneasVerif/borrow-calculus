@@ -29,9 +29,9 @@ open scoped Classical
 
 variable {D : BC.DeclCtx}
 
-/-- Resolve a disjoint cyclic reservation even while other hard obligations
-    remain. Resolution preserves, but need not strictly decrease, hardCount. -/
-theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
+/-- The two writes and their whole-environment preservation consume an actual
+    restored sequence, independently of how its source current was supported. -/
+private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
@@ -41,7 +41,18 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
     (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
     (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p)
     (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ f_b f_l)
-    (hdisj : Path.Disjoint π_l π_b) :
+    (hdisj : Path.Disjoint π_l π_b)
+    {out : Value}
+    (hsequence : subtypedValSequence D Δ (Γ.killSet Alpha) ∅ Ω.loanSet current (p :: ts_b) out)
+    (hto : out.toBC = latestFuture p ts_b)
+    (hwout : out.WellFormed D Δ (Γ.killSet Alpha) ∅ true)
+    (hlout : out.AllValidLifetimes Γ)
+    (hclean : ∀ Α : Finset Lifetime,
+      (∀ α ∈ Α, BC.LftDead (Γ.killSet Alpha) (some α)) →
+      out.hardCount Α ≤ current.hardCount Α)
+    (hlinks : SequenceLinks D Δ (Γ.killSet Alpha) Ω.loanSet current out)
+    (hfrozen : ¬ π_b.pos < Ω.curFrame.bindings.length → Value.FrozenLifetimes Γ out)
+    (hnoVar : PathElem.var ∉ π_b.projs) :
     ∃ Ω' out,
       ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
@@ -52,8 +63,6 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
       EnvRead Ω' π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
       EnvRead Ω' π_b (.mutBorrow ℓ β₀ β_b f_b out) ∧
       out.toBC = latestFuture p ts_b := by
-  obtain ⟨out, hsequence, hto, hwout, hlout, hclean, hlinks, hfrozen⟩ :=
-    hinv.restore_cyclicResBorrow_at hloan hborrow hcurrent
   obtain ⟨Ω₁, Ω₂, hwLoan, hwBorrow, hstep, hcount⟩ :=
     Env.cyclicResBorrow_step hloan hborrow hdisj hsequence
   have hrBorrow := (EnvWrite.read_disjoint hwLoan hdisj).mpr hborrow
@@ -113,7 +122,7 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
     BC.Env.EndLifetimes.write_left_llbca he₁ hrBorrow hwBorrow
       (by intro target hold; simpa only [Value.toBC, hto] using hold)
   have hlocal := hinv.preserve_cyclicResBorrow_local
-    hloan hborrow hdisj hsequence hto hwout hwLoan hwBorrow
+    hloan hborrow hdisj hto hwout hwLoan hwBorrow hnoVar
   have hreserved := Env.resolveReserved_reservedPairs hinv.wellFormed
     hloan hborrow hdisj hwLoan hwBorrow hto hlinks
   have hw₂ : Env.WellFormed D Δ (Γ.killSet Alpha) Ω₂ true :=
@@ -132,6 +141,13 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
       rbToRl := hreserved.rbToRl
       crlToCrb := hreserved.crlToCrb
       crbToCrl := hreserved.crbToCrl
+      crlCurrentForgettable := by
+        apply hinv.wellFormed.crlCurrentForgettable_of_reservedOrigin hlocal.bindingsWf
+        intro π v d hr hd
+        obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, _⟩ :=
+          Env.resolveReserved_reserved_origin hinv.wellFormed.loanUnique
+            hinv.wellFormed.borrowUnique hloan hborrow hdisj hwLoan hwBorrow hto hlinks hr hd
+        exact ⟨π₀, v₀, d₀, hs, hd₀, hrel⟩
       loanUnique := Env.resolveReserved_loanUnique hinv.wellFormed.loanUnique
         hloan hdisj hwLoan hwBorrow hsequence hlinks
       borrowUnique := Env.resolveReserved_borrowUnique hinv.wellFormed.borrowUnique
@@ -146,7 +162,7 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
     by_cases hcur : π_l.pos < Ω.curFrame.bindings.length
     · exact .inl ⟨hcur, hsame.mp hcur⟩
     · exact .inr ⟨hcur, fun hb => hcur (hsame.mpr hb)⟩
-  exact ⟨Ω₂, out, ReorgEnd.Checked.single hinv.wellFormed hstep,
+  exact ⟨Ω₂, out, ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
     { group := hinv.group
       endable := hlocal.endable
       allValid := hl₂
@@ -155,10 +171,72 @@ theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
       wellFormed := hw₂
       anonDroppable := hlocal.anonDroppable
       cyclicPairsSameFrame := hpairs
+      cyclicResPairsUnderVar := Env.CyclicResPairsUnderVar.reserved_resolution
+        hinv.cyclicResPairsUnderVar hinv.wellFormed hw₂
+        hloan hborrow hdisj hwLoan hwBorrow hsequence hto hlinks
       borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic },
     hn₂, hhard, hcount, hmass,
     (hwBorrow.read_disjoint hdisj.symm).mpr hwLoan.read_written,
     hwBorrow.read_written, hto⟩
+
+/-- Resolve a disjoint cyclic reservation even while other hard obligations
+    remain. Resolution preserves, but need not strictly decrease, hardCount. -/
+theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
+    {β_b : Option Lifetime} {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
+    (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
+    (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p)
+    (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ f_b f_l)
+    (hdisj : Path.Disjoint π_l π_b) (hnoVar : PathElem.var ∉ π_b.projs) :
+    ∃ Ω' out,
+      ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
+      Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
+      Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
+      (Ω.AllNoHard (Γ.killSet Alpha) → Ω'.AllNoHard (Γ.killSet Alpha)) ∧
+      Ω'.cmbCount < Ω.cmbCount ∧
+      Ω'.hardCountIn (Γ.killSet Alpha) ≤ Ω.hardCountIn (Γ.killSet Alpha) ∧
+      EnvRead Ω' π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
+      EnvRead Ω' π_b (.mutBorrow ℓ β₀ β_b f_b out) ∧
+      out.toBC = latestFuture p ts_b := by
+  obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf⟩ :=
+    hinv.restore_cyclicResBorrow_at hloan hborrow hcurrent
+  exact hinv.resolve_cyclicResBorrow_checked_of_sequence hnosb hloan hborrow
+    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hnoVar
+
+/-- No-hard current support discharges the restored sequence without generic
+    ending transport; both same-ID updated reads and all preservation fields
+    are supplied by the shared two-write construction. -/
+theorem Env.ReorgInvariant.resolve_cyclicResBorrow_noHard_checked {Δ : TyVarCtx}
+    {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
+    (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
+    (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
+    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
+    {β_b : Option Lifetime} {f_l f_b p : BC.Value} {ts_l ts_b : List BC.Value} {current : Value}
+    (hloan : EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l current))
+    (hborrow : EnvRead Ω π_b (.cyclicResBorrow ℓ β₀ β_b f_b p ts_b))
+    (hcurrent : HasType D Δ (Γ.killSet Alpha) ∅ current p)
+    (hfuture : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ f_b f_l)
+    (hdisj : Path.Disjoint π_l π_b)
+    (hnh : current.NoHardPendingIn (Γ.killSet Alpha))
+    (hnoVar : PathElem.var ∉ π_b.projs) :
+    ∃ Ω' out,
+      ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
+      Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
+      Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
+      (Ω.AllNoHard (Γ.killSet Alpha) → Ω'.AllNoHard (Γ.killSet Alpha)) ∧
+      Ω'.cmbCount < Ω.cmbCount ∧
+      Ω'.hardCountIn (Γ.killSet Alpha) ≤ Ω.hardCountIn (Γ.killSet Alpha) ∧
+      EnvRead Ω' π_l (.mutLoan vis ℓ β₀ β_l f_l ts_l) ∧
+      EnvRead Ω' π_b (.mutBorrow ℓ β₀ β_b f_b out) ∧
+      out.toBC = latestFuture p ts_b := by
+  obtain ⟨out, hs, ht, hw, hl, hc, hlinks, hf⟩ :=
+    hinv.restore_cyclicResBorrow_at_noHard hloan hborrow hcurrent hnh
+  exact hinv.resolve_cyclicResBorrow_checked_of_sequence hnosb hloan hborrow
+    hcurrent hfuture hdisj hs ht hw hl hc hlinks hf hnoVar
 
 /-- A hard disjoint cyclic reservation first resolves, then gives back the
     resulting ordinary borrow. Only the second phase must decrease hardCount. -/
@@ -183,6 +261,8 @@ theorem Env.ReorgInvariant.end_cyclicResBorrow_disjoint_checked {Δ : TyVarCtx}
       BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r := by
   obtain ⟨Ω₁, out, hresolve, hinv₁, hnosb₁, hhard, hcount, hmass, hloan₁, hborrow₁, hto⟩ :=
     hinv.resolve_cyclicResBorrow_checked hnosb hloan hborrow hcurrent hfuture hdisj
+      (hinv.wellFormed.envRead_no_var_of_not_frozen hborrow
+        (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
   have htyped : HasType D Δ (Γ.killSet Alpha) ∅ out f_l := by
     unfold HasType
     rw [hto]
@@ -206,7 +286,7 @@ theorem Env.ReorgInvariant.end_cyclicResBorrow_disjoint_checked {Δ : TyVarCtx}
 
     The trimmed “kill” branch of `Env.ReorgInvariant.end_mutBorrow`: a broken
     cycle supplies a *disjoint* borrow/loan pair (`Env.brokenCycle_disjoint`),
-    `Env.ReorgInvariant.restore_cyclicMutBorrow` supplies the value to write
+    `Env.ReorgInvariant.restore_cyclicMutBorrow_at_noHard` supplies the value to write
     back, and `Env.ReorgInvariant.preserve_dissolve` carries the invariant
     across the two writes. -/
 private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
@@ -215,6 +295,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hhard : Ω.AllNoHard (Γ.killSet Alpha))
+    (hpayloads : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hbroken : ¬ Ω.ClosedCycles) :
     ∃ Ω',
       ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
@@ -226,11 +307,12 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   obtain ⟨π_l, π_b, vis₀, ℓ, α₀, β, σ_f, τ_p, τ_c, σs, v_c,
       hloan₀, hborrow, _htype, hdisjRule⟩ :=
     Env.brokenCycle_disjoint hwf hbroken
+  have hcurrentNoHard := hhard.read hborrow
   obtain ⟨π_l', vis, α_l, τ_f, τs, hloan, _hdichotomy,
       v_f, hsequence, hto_r, hwf_r, hvalid_r, hclean_r, hlinks_r,
       hfrozen_r⟩ :=
-    hinv.restore_cyclicMutBorrow_at hborrow
-  /- The partner loan `restore_cyclicMutBorrow` finds is the very loan whose
+    hinv.restore_cyclicMutBorrow_at_noHard hborrow hcurrentNoHard
+  /- The partner loan the no-hard restorer finds is the very loan whose
      cycle is broken: cyclic mutable loans are unique per identifier. -/
   have hloanPath : π_l' = π_l := hwf.cmlUnique hloan₀ hloan
   subst π_l'
@@ -258,7 +340,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
       (new := if vis then Value.fakeMutLoan α_l v_f else v_f)
   /- `ReorgEnd-CyclicMutableBorrow` asks for the enclosing visible shared loans
      of the loan's position as an `OuterSharedLoans` walk; `Env.alphaAt` — the
-     index `restore_cyclicMutBorrow_at` reports — is exactly what such a walk
+     index `restore_cyclicMutBorrow_at_noHard` reports — is exactly what such a walk
      accumulates. A path crossing a type-variable wrapper would make the loan
      `Frozen`, and a cyclic mutable loan is never frozen. -/
   obtain ⟨π_src, v_src, P_src, hsrc, houter⟩ :
@@ -335,7 +417,7 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
       exact hfrozen₁.envWrite_of_lt hwrite_l
         (by rw [hwrite_b.curFrame_bindings_length]; exact hcur)
     case neg =>
-      /- Outside it, `restore_cyclicMutBorrow_at` already reports the restored
+      /- Outside it, `restore_cyclicMutBorrow_at_noHard` reports the restored
          value as frozen: `Env.CyclicPairsSameFrame` puts the partner borrow
          outside the current frame too, so its retained value is frozen, and so
          are the loan's future views. -/
@@ -394,13 +476,16 @@ private theorem Env.ReorgInvariant.dissolve_checked {Δ : TyVarCtx}
   have hle : v_f.cmbCount ≤ v_c.cmbCount := hsequence.cmbCount_le
   rw [hborrowCount, hdeadCount] at hbalance_b
   rw [hloanCount, hgivenCount] at hbalance_l
-  exact ⟨Ω₂, ReorgEnd.Checked.single hinv.wellFormed hstep,
+  exact ⟨Ω₂, ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
     hinv₂, hnosb₂, hhard₂, by omega⟩
   case inr hpair =>
     obtain ⟨π_l, π_b, vis, ℓ, β₀, β_l, β_b, f_l, f_b, p, ts_l, ts_b,
       current, hloan, hborrow, hcurrent, hfuture, hdisj⟩ := hpair
     obtain ⟨Ω₂, out, hsteps, hinv₂, hnosb₂, hhard₂, hcount, hmass, hloan₂, hborrow₂, hto⟩ :=
-      hinv.resolve_cyclicResBorrow_checked hnosb hloan hborrow hcurrent hfuture hdisj
+      hinv.resolve_cyclicResBorrow_noHard_checked hnosb hloan hborrow hcurrent hfuture hdisj
+        (hhard.read hloan).2.2
+        (EnvRead.cyclicResBorrow_no_var_of_disjoint_closed_payloads
+          hinv.wellFormed hpayloads hloan hborrow hdisj)
     exact ⟨Ω₂, hsteps, hinv₂, hnosb₂, hhard₂ hhard, hcount⟩
 
 private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
@@ -409,6 +494,7 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
     (hhard : Ω.AllNoHard (Γ.killSet Alpha))
+    (hpayloads : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles)
     (hbroken : ¬ Ω.ClosedCycles) :
     ∃ Ω',
       ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
@@ -416,7 +502,7 @@ private theorem Env.ReorgInvariant.dissolve {Δ : TyVarCtx}
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
       Ω'.AllNoHard (Γ.killSet Alpha) ∧
       Ω'.cmbCount < Ω.cmbCount := by
-  obtain ⟨Ω', hs, hi, hn, hh, hm⟩ := hinv.dissolve_checked hnosb hhard hbroken
+  obtain ⟨Ω', hs, hi, hn, hh, hm⟩ := hinv.dissolve_checked hnosb hhard hpayloads hbroken
   exact ⟨Ω', hs.toReorgEnd, hi, hn, hh, hm⟩
 
 /-- **W8** — the phase-3 loop: dissolve broken cycles until there are none.
@@ -430,7 +516,8 @@ theorem Env.dissolveRun_checked {Δ : TyVarCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
-    (hhard : Ω.AllNoHard (Γ.killSet Alpha)) :
+    (hhard : Ω.AllNoHard (Γ.killSet Alpha))
+    (hpayloads : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles) :
     ∃ Ω',
       ReorgEnd.Checked D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
@@ -443,9 +530,12 @@ theorem Env.dissolveRun_checked {Δ : TyVarCtx}
     by_cases hclosed : Ω.ClosedCycles
     · exact ⟨Ω, Relation.ReflTransGen.refl, hinv, hnosb, hhard, hclosed⟩
     · obtain ⟨Ω₁, hstep, hinv₁, hnosb₁, hhard₁, hlt⟩ :=
-        hinv.dissolve_checked hnosb hhard hclosed
+        hinv.dissolve_checked hnosb hhard hpayloads hclosed
+      have hpayloads₁ : ∀ {π name payload},
+          EnvRead Ω₁ π (.var name payload) → payload.ClosedCycles :=
+        (hstep.var_payload_property hpayloads hpayloads).1
       obtain ⟨Ω', hrest, hinv', hnosb', hhard', hclosed'⟩ :=
-        ih (Ω₁.cmbCount) (by omega) hinv₁ hnosb₁ hhard₁ rfl
+        ih (Ω₁.cmbCount) (by omega) hinv₁ hnosb₁ hhard₁ hpayloads₁ rfl
       exact ⟨Ω', Relation.ReflTransGen.trans hstep hrest,
         hinv', hnosb', hhard', hclosed'⟩
 
@@ -454,14 +544,15 @@ theorem Env.dissolveRun {Δ : TyVarCtx}
     {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
     (hnosb : Ω.NoHardShrBorrow (Γ.killSet Alpha))
-    (hhard : Ω.AllNoHard (Γ.killSet Alpha)) :
+    (hhard : Ω.AllNoHard (Γ.killSet Alpha))
+    (hpayloads : ∀ {π name payload}, EnvRead Ω π (.var name payload) → payload.ClosedCycles) :
     ∃ Ω',
       ReorgEnd D Δ (Γ.killSet Alpha) Ω Ω' ∧
       Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω' ∧
       Ω'.NoHardShrBorrow (Γ.killSet Alpha) ∧
       Ω'.AllNoHard (Γ.killSet Alpha) ∧
       Ω'.ClosedCycles := by
-  obtain ⟨Ω', hs, hi, hn, hh, hc⟩ := Env.dissolveRun_checked hinv hnosb hhard
+  obtain ⟨Ω', hs, hi, hn, hh, hc⟩ := Env.dissolveRun_checked hinv hnosb hhard hpayloads
   exact ⟨Ω', hs.toReorgEnd, hi, hn, hh, hc⟩
 
 end BorrowCheck.LLBCA

@@ -230,16 +230,19 @@ theorem EnvWrite.cyclicRepr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
   subst Ω'
   exact Env.CyclicRepr.update hget hrel
 
-/-- Every checked cyclic generator preserves the full invariant and counted
-    acyclicity. Target-local cyclic pairs handle changed bases and retained
-    payloads; neither ordinary base subtyping nor local BC equality is assumed. -/
-theorem DirectRefine.cyclic_preserves
+/-- Preserve the complete invariant for a checked cyclic replacement whose
+    actual retained CRL currents are forgettable. -/
+theorem DirectRefine.cyclic_preserves_of_currentForget
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     {i : Nat} {v v' : Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
     (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ Γ v v')
     (hcheck : CheckBinding D Δ Γ Ω i v') (hpairs : CyclicPairs D Δ Γ v')
-    (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
+    (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω')
+    (hcurrent : ∀ {P : PathElems} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+      {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value},
+      Read v' P (.cyclicResLoan vis ℓ β₀ β τ_f τ_s v_c) →
+      Forgettable D Δ Γ ∅ true v_c) :
     Env.SimInvariant D Δ Γ [] Ω' := by
   have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
@@ -255,8 +258,20 @@ theorem DirectRefine.cyclic_preserves
   have hf := hcheck.outerFramesFrozen hlook hinv.core.outerFrozen
   have hguards := hcheck.bindings hwf hinv.core.anonDroppable
   have hpairs' := CyclicPairs.update_bindings hwf.toWellFormed hclosed hget hpairs
-  have hwf' := henv.wellFormed hwf.toWellFormed
-    (fun p hp => (hguards p hp).1) hpairs'
+  have hwf' := henv.wellFormed_of_currentForget hwf.toWellFormed
+    (fun p hp => (hguards p hp).1) hpairs' (by
+      intro π vis ℓ β₀ β τ_f τ_s v_c hr
+      cases hr with
+      | base hlook' hi =>
+          rename_i root
+          by_cases hpos : π.pos = i
+          · have hv : v' = root := Option.some.inj
+              ((Env.lookup_update_self hlook).symm.trans (hpos ▸ hlook'))
+            subst hv
+            exact hcurrent hi
+          · have hsource : Ω.lookup π.pos = some root := by
+              rwa [Env.lookup_update_ne (Ne.symm hpos)] at hlook'
+            exact hwf.crlCurrentForgettable (.base hsource hi))
   have hwal : Env.WellFormedAndLive D Δ Γ (Ω.update i v') :=
     ⟨hwf', fun p hp => (hguards p hp).2.1⟩
   refine ⟨⟨?_, ?_, hf⟩, ?_, henv.borrowDepAcyclic hinv.borrowDepAcyclic⟩
@@ -265,6 +280,33 @@ theorem DirectRefine.cyclic_preserves
     exact (hguards (b, w) hp).2.2.2.2 hAnon
   · rw [Env.consAnonList_nil]
     exact henv.closedCycles hclosed
+
+/-- Every checked cyclic generator preserves the full invariant and counted
+    acyclicity. The unrestricted shared-base case uses its general WF theorem. -/
+theorem DirectRefine.cyclic_preserves
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
+    {i : Nat} {v v' : Value}
+    (hinv : Env.SimInvariant D Δ Γ [] Ω)
+    (hlook : Ω.lookup i = some v) (hrel : CyclicRepr D Δ Γ v v')
+    (hcheck : CheckBinding D Δ Γ Ω i v') (hpairs : CyclicPairs D Δ Γ v')
+    (hroot : EnvWrite Ω ⟨i, []⟩ v' Ω') :
+    Env.SimInvariant D Δ Γ [] Ω' := by
+  have hwf : Env.WellFormedAndLive D Δ Γ Ω := by
+    simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
+  have hclosed : Ω.ClosedCycles := by
+    simpa only [Env.consAnonList_nil] using hinv.closedCycles
+  have henv := hroot.cyclicRepr hlook hrel
+  have he := hroot.root_eq hlook
+  subst Ω'
+  obtain ⟨⟨b, old⟩, hget, heq⟩ := Option.map_eq_some_iff.mp hlook
+  simp only at heq
+  subst old
+  have hguards := hcheck.bindings hwf hinv.core.anonDroppable
+  have hpairs' := CyclicPairs.update_bindings hwf.toWellFormed hclosed hget hpairs
+  have hwf' := henv.wellFormed hwf.toWellFormed (fun p hp => (hguards p hp).1) hpairs'
+  apply DirectRefine.cyclic_preserves_of_currentForget hinv hlook hrel hcheck hpairs hroot
+  intro P vis ℓ β₀ β τ_f τ_s v_c hr
+  exact hwf'.crlCurrentForgettable (hroot.read_written.append hr)
 
 /-- Universal preservation for all four checked generators. -/
 theorem DirectRefine.preserves

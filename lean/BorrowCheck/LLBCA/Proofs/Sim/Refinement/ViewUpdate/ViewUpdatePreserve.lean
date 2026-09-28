@@ -26,8 +26,7 @@ theorem Write.wellFormed_strict {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         ih hsource.2.2.2.1 htarget.2.2.2.1 hnew, htarget.2.2.2.2⟩
   | cyclicResLoan hv hP hout hi ih =>
       subst_vars
-      exact ⟨htarget.1, htarget.2.1, htarget.2.2.1,
-        ih hsource.2.2.2.1 htarget.2.2.2.1 hnew, htarget.2.2.2.2⟩
+      exact htarget
   | activatedResLoan hv hP hout hi ih =>
       subst_vars
       exact ⟨htarget.1, htarget.2.1,
