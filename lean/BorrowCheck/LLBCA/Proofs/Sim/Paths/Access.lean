@@ -107,7 +107,11 @@ private theorem reserved_mutBorrow_absurd {Δ : TyVarCtx} {Γ : LftCtx}
       | false => exact ((hwf.2.1 rfl).not_live hal.2.1).elim
       | true => simp [Value.ReservedImage, Value.toBC] at h
   | cyclicResBorrow => exact hlocal.cyclicResBorrow_elim
-  | resBorrow | activatedResLoan | activatedResBorrow =>
+  | resBorrow res =>
+      cases res with
+      | false => exact ((hwf.2.2.2.1 rfl).not_live hal.2.1).elim
+      | true => simp [Value.ReservedImage, Value.toBC] at h
+  | activatedResLoan | activatedResBorrow =>
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
@@ -292,7 +296,8 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
       case var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
         | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
-        | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanVisible | resBorrow
+        | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanVisible
+        | resBorrowReserved | resBorrowMutable
         | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow | box | bot =>
         intros
         simp only [reduceCtorEq] at *

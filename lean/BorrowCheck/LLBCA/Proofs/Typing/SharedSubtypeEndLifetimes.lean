@@ -195,8 +195,14 @@ private theorem Value.EndLifetimes.toBCShape
       | true => simpa only [Value.toBC, BC.Value.shape] using ih
   | resBorrow hsource hout hp hlen hs hf =>
       subst_vars
-      simp only [Value.toBC, BC.Value.shape]
-      exact congrArg₂ BC.Shape.mutBorrow hf.shape.symm (latestFuture_shape_end hp hlen hs)
+      rename_i res ℓ α₀ α β₀ β p p' f f' ts ts'
+      cases res with
+      | false =>
+          simp only [Value.toBC, BC.Value.shape]
+          exact congrArg₂ BC.Shape.mutBorrow hf.shape.symm (latestFuture_shape_end hp hlen hs)
+      | true =>
+          simp only [Value.toBC, BC.Value.shape]
+          exact congrArg₂ BC.Shape.mutBorrow hf.shape.symm (latestFuture_shape_end hp hlen hs)
   | activatedResLoan hsource hout hp hc hf hi ih =>
       subst_vars
       simpa only [Value.toBC, BC.Value.shape] using hc.shape.symm

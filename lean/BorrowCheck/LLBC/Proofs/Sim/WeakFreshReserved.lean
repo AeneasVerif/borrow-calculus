@@ -11,7 +11,7 @@ theorem Value.borrowId_loanSet {v : Value} {ℓ : LoanId}
     (hi : v.mutBorrowId = some ℓ) : ℓ ∈ v.loanSet := by
   rcases Value.mutBorrowId_eq_some_iff.mp hi with
     ⟨α₀, α, p, c, rfl⟩ | ⟨α, p, c, v, rfl⟩ |
-    ⟨α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨β₀, β, f, p, ts, rfl⟩
+    ⟨_, α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨β₀, β, f, p, ts, rfl⟩
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
@@ -40,9 +40,9 @@ theorem Env.freshReserved_weak
     (hs : Ω.WeakWellFormed D Δ Γ) (hr : EnvRead Ω π v)
     (hfresh : ℓ ∉ Ω.loanSet) (hpc : BC.Compat D p v.toBC) (hpf : BC.Compat D p f)
     (hw : EnvWrite Ω π (.resLoan true ℓ α (some α) p v true β β f []) Ω') :
-    (Env.consAnon (.resBorrow ℓ α α p [] β γ f) Ω').WeakWellFormed D Δ Γ := by
+    (Env.consAnon (.resBorrow true ℓ α α p [] β γ f) Ω').WeakWellFormed D Δ Γ := by
   let loan : Value := .resLoan true ℓ α (some α) p v true β β f []
-  let borrow : Value := .resBorrow ℓ α α p [] β γ f
+  let borrow : Value := .resBorrow true ℓ α α p [] β γ f
   have hv := hs.read hr
   have hp := (hpc.wellFormed_iff hs.declsWf).mpr hv.toBC
   have hf := (hpf.wellFormed_iff hs.declsWf).mp hp
@@ -252,7 +252,7 @@ theorem Env.freshMutable_weak
   obtain ⟨Ωres, hres⟩ := hr.write_exists
     (new := .resLoan true ℓ α (some α) p v true α α p [])
   have hsRes := Env.freshReserved_weak (γ := β) hs hr hfresh hpc (.refl rfl) hres
-  let rb : Value := .resBorrow ℓ α α p [] α β p
+  let rb : Value := .resBorrow true ℓ α α p [] α β p
   let arl : Value := .activatedResLoan (some α) p v.toBC (some α) p (.mutLoan true ℓ α α p [])
   let arb : Value := .activatedResBorrow (some α) p β p (.mutBorrow ℓ α β p v)
   obtain ⟨Ωarl, harl⟩ := hr.write_exists (new := arl)

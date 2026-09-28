@@ -15,7 +15,7 @@ mutual
 theorem CyclicRepr.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (v : Value) : CyclicRepr D Δ Γ v v := by
   cases v with
-  | resBorrow ℓ a₀ α p ts b₀ β f =>
+  | resBorrow res_b ℓ a₀ α p ts b₀ β f =>
       refine ⟨rfl, .inl rfl, ?_⟩
       induction ts with
       | nil => exact .nil
@@ -169,8 +169,8 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs τs
     | .resLoan res ℓ a₀ α p c vis b₀ β f ts =>
         ∃ d, w = .resLoan res ℓ a₀ α p d vis b₀ β f ts ∧ CyclicRepr D Δ Γ c d
-    | .resBorrow ℓ a₀ α p ts b₀ β f =>
-        ∃ ts', w = .resBorrow ℓ a₀ α p ts' b₀ β f ∧
+    | .resBorrow res_b ℓ a₀ α p ts b₀ β f =>
+        ∃ ts', w = .resBorrow res_b ℓ a₀ α p ts' b₀ β f ∧
           (ts' = ts ∨ ts' = List.replicate ts.length p) ∧
           List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts
     | .activatedResLoan α p c β f v =>
@@ -445,8 +445,8 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
           List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs τs
     | .resLoan res ℓ a₀ α p d vis b₀ β f ts =>
         ∃ c, v = .resLoan res ℓ a₀ α p c vis b₀ β f ts ∧ CyclicRepr D Δ Γ c d
-    | .resBorrow ℓ a₀ α p ts b₀ β f =>
-        ∃ ts₀, v = .resBorrow ℓ a₀ α p ts₀ b₀ β f ∧
+    | .resBorrow res_b ℓ a₀ α p ts b₀ β f =>
+        ∃ ts₀, v = .resBorrow res_b ℓ a₀ α p ts₀ b₀ β f ∧
           (ts = ts₀ ∨ ts = List.replicate ts₀.length p) ∧
           List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts ts₀
     | .activatedResLoan α p c β f w =>

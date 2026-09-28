@@ -528,7 +528,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             intros
             subst_vars
             exact ((hwf.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
-        case resBorrow | cyclicResBorrow =>
+        case resBorrowReserved | resBorrowMutable | cyclicResBorrow =>
             intros
             subst_vars
             simp only [Value.StructMoveable]

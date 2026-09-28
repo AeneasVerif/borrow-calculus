@@ -30,8 +30,10 @@ def Value.toBC : Value → BC.Value
   | .shrLoan false _ _ v => v.toBC
   | .shrBorrow _ _ _ _ α τ => .shrBorrow α τ
   | .deadShrBorrow α τ _ => .shrBorrow α τ
-  | .resBorrow _ _ α τ_p τs _ β τ_f =>
+  | .resBorrow true _ _ α τ_p τs _ β τ_f =>
       .resBorrow (some α) (latestFuture τ_p τs) β τ_f
+  | .resBorrow false _ _ _ τ_p τs _ β τ_f =>
+      .mutBorrow β τ_f (latestFuture τ_p τs)
   | .activatedResBorrow α τ_p β τ_f _ => .resBorrow α τ_p β τ_f
   | .cyclicResBorrow _ _ β τ_f τ_p τs => .mutBorrow β τ_f (latestFuture τ_p τs)
   | .resLoan true _ _ α τ_p v_c _ _ β τ_f τs =>

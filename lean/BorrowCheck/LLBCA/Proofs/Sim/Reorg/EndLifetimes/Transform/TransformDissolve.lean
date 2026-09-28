@@ -1367,7 +1367,7 @@ private theorem Value.nonreserved_borrow_cases {v : Value} {ℓ : LoanId}
   rcases Value.mutBorrowId_eq_some_iff.mp hid with h | h | h | h
   · exact .inl h
   · exact .inr h
-  · obtain ⟨a₀, a, p, ts, b₀, b, f, rfl⟩ := h
+  · obtain ⟨res_b, a₀, a, p, ts, b₀, b, f, rfl⟩ := h
     cases hn
   · obtain ⟨b₀, b, f, p, ts, rfl⟩ := h
     cases hn
@@ -1459,7 +1459,7 @@ private theorem Env.dissolve_reservedBorrow_compare {allowDead : Bool}
     cases hd₀
   rcases Value.mutBorrowId_eq_some_iff.mp hid' with
     ⟨a₀, a, p, c, rfl⟩ | ⟨a, p, c, w, rfl⟩ |
-    ⟨a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
+    ⟨res_b, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
   · obtain ⟨q', a₀', a', p', c', hw', _⟩ :=
       Env.dissolve_mutBorrowOrigin hb hwb hwl hlinks hr'
     exact (clash hw' rfl rfl).elim
@@ -1653,7 +1653,7 @@ theorem Env.dissolve_borrowUnique {allowDead : Bool}
     intro ρ ρ' w w' hr hr' hi hi' hn
     rcases Value.mutBorrowId_eq_some_iff.mp hi with
       ⟨a₀, a, p, c, rfl⟩ | ⟨a, p, c, w, rfl⟩ |
-      ⟨a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
+      ⟨res_b, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
     · exact (hn rfl).elim
     · exact (hn rfl).elim
     · exact Env.dissolve_reservedBorrow_compare hwf hborrow hwrite_b hwrite_l hlinks

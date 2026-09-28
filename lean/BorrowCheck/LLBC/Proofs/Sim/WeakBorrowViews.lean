@@ -188,7 +188,7 @@ theorem Subtype.mutBorrowViews_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro Α Λ v₀ v₁ v₂ h₀ h₁ ih₀ ih₁
     exact ih₀.trans ih₁
   case resBorrow =>
-    intro Α Λ v v' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' hα hβ hpre hseq hf
+    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' hα hβ hpre hseq hf hres
     subst v; subst v'
     simp only [Value.mutBorrowViews]
   case cyclicResBorrow =>

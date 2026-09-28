@@ -211,16 +211,22 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine ⟨τ_l, ?_, ?_⟩
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
       · simpa only [Value.toBC] using hAnn.symm
-  | resBorrow ℓ α₀ α p ts β₀ β f =>
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
       obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp he
-      obtain ⟨hle, hβ, hαβ, hs, hpf, hp, hf, hts⟩ := hw
+      obtain ⟨hle, hβ, hαβ, hres, hs, hpf, hp, hf, hts⟩ := hw
       have hc := sequence_layout_compat hD hp hs
       have hpf' := (Call.compat_subst (σ := Δ.layoutSubst) hD hf.arityOk hpf.symm).symm
       refine ⟨.mutBorrow none τ τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout,
         LLBC.erasedLifetime], ?_⟩
-      simp only [Value.toBC, BC.Value.subst]
-      exact (BC.Compat.resBorrow rfl
-        (.mutBorrow rfl rfl (hpf'.symm.trans (hc.symm.trans hAnn)) (hc.symm.trans hAnn))).symm
+      cases res_b with
+      | false =>
+          simp only [Value.toBC, BC.Value.subst]
+          exact (BC.Compat.mutBorrow rfl rfl
+            (hpf'.symm.trans (hc.symm.trans hAnn)) (hc.symm.trans hAnn)).symm
+      | true =>
+          simp only [Value.toBC, BC.Value.subst]
+          exact (BC.Compat.resBorrow rfl
+            (.mutBorrow rfl rfl (hpf'.symm.trans (hc.symm.trans hAnn)) (hc.symm.trans hAnn))).symm
   | cyclicResBorrow ℓ β₀ β f p ts =>
       obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp he
       obtain ⟨hle, hfp, hs, hf, hp, hts⟩ := hw
@@ -520,16 +526,22 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
       refine ⟨τ_l, ?_, ?_⟩
       · simp [LLBC.Value.HasLayout, LLBC.Value.layout]
       · simpa only [Value.toBC] using hAnn.symm
-  | resBorrow ℓ α₀ α p ts β₀ β f =>
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
       obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp he
       obtain ⟨hpf, hp, hf, hs⟩ := hw
       have hc := weak_sequence_layout hD hp hs
       have hpf' := Call.compat_subst (σ := Δ.layoutSubst) hD hp.arityOk hpf
       refine ⟨.mutBorrow none τ τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout,
         LLBC.erasedLifetime], ?_⟩
-      simp only [Value.toBC, BC.Value.subst]
-      exact (BC.Compat.resBorrow rfl
-        (.mutBorrow rfl rfl (hpf'.symm.trans hAnn) (hc.symm.trans hAnn))).symm
+      cases res_b with
+      | false =>
+          simp only [Value.toBC, BC.Value.subst]
+          exact (BC.Compat.mutBorrow rfl rfl
+            (hpf'.symm.trans hAnn) (hc.symm.trans hAnn)).symm
+      | true =>
+          simp only [Value.toBC, BC.Value.subst]
+          exact (BC.Compat.resBorrow rfl
+            (.mutBorrow rfl rfl (hpf'.symm.trans hAnn) (hc.symm.trans hAnn))).symm
   | cyclicResBorrow ℓ β₀ β f p ts =>
       obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp he
       obtain ⟨hfp, hf, hp, hs⟩ := hw

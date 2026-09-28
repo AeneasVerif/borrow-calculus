@@ -126,10 +126,15 @@ theorem Value.cyclicSnapshot_image_allValid
           simp only [Value.toBC]
           exact ⟨ha, hβ, hp, child.cyclicSnapshot_image_allValid hc
             (hb.subread (.resLoan rfl rfl (.base rfl rfl))), hfuture⟩
-  | resBorrow ℓ α₀ α p ts β₀ β f =>
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
       obtain ⟨ha₀, ha, hb₀, hβ, hp, hf, hs⟩ := hal
-      simp only [Value.toBC, ↓reduceIte, latestFuture_repeat_eq]
-      exact ⟨ha, hβ, hp, hf⟩
+      cases res_b with
+      | false =>
+          simp only [Value.toBC, ↓reduceIte, latestFuture_repeat_eq]
+          exact ⟨hβ, hf, hp⟩
+      | true =>
+          simp only [Value.toBC, ↓reduceIte, latestFuture_repeat_eq]
+          exact ⟨ha, hβ, hp, hf⟩
   | activatedResLoan α p c β f child =>
       have hc := child.cyclicSnapshot_image_allValid hal.2.2.1
         (hb.subread (.activatedResLoan rfl rfl (.base rfl rfl)))
@@ -204,7 +209,7 @@ theorem Value.cyclicSnapshot_allValid
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
         c.cyclicSnapshot_allValid hidden hal.2.2.2.2.1
           (hb.subread (Read.resLoan rfl rfl (.base rfl rfl))), hal.2.2.2.2.2⟩
-  | resBorrow ℓ a₀ α p ts b₀ β f =>
+  | resBorrow res_b ℓ a₀ α p ts b₀ β f =>
       cases hidden with
       | false => exact hal
       | true =>

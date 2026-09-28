@@ -69,11 +69,11 @@ private theorem Value.EndLifetimes.exists {Δ : TyVarCtx}
       exact ⟨.resLoan res ℓ α₀ α p' c' vis β₀ β f' ts',
         .resLoan rfl rfl hp hc hf hs.length_eq
           (fun i hi => hs.get hi (by simpa only [← hs.length_eq] using hi))⟩
-  | resBorrow ℓ α₀ α p ts β₀ β f =>
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
       obtain ⟨p', hp⟩ := BC.Value.existsEndLifetimes Ξ p
       obtain ⟨f', hf⟩ := BC.Value.existsEndLifetimes Ξ f
       obtain ⟨ts', hs⟩ := bc_endings Ξ ts
-      exact ⟨.resBorrow ℓ α₀ α p' ts' β₀ β f',
+      exact ⟨.resBorrow res_b ℓ α₀ α p' ts' β₀ β f',
         .resBorrow rfl rfl hp hs.length_eq
           (fun i hi => hs.get hi (by simpa only [← hs.length_eq] using hi)) hf⟩
   | activatedResLoan α p c β f v =>
@@ -235,11 +235,17 @@ private theorem Value.EndLifetimes.toBCAux
             hp (ih hnone.2.2.2.2) hlatest
   | resBorrow hs ho hp hlen hts hf =>
       subst hs; subst ho
+      rename_i res ℓ α₀ α β₀ β p p' f f' ts ts'
       simp only [Value.noLifetimeFor] at hnone
-      simp only [Value.toBC]
-      exact .resBorrow rfl rfl (BC.endLifetime_eq_self (α := some _) hnone.2.1).symm
-        (BC.endLifetime_eq_self hnone.2.2.2).symm
-        (latestFuture.endLifetimes hp hlen hts) hf
+      cases res with
+      | false =>
+          simp only [Value.toBC]
+          exact .mutBorrow_valid hnone.2.2.2 hf (latestFuture.endLifetimes hp hlen hts)
+      | true =>
+          simp only [Value.toBC]
+          exact .resBorrow rfl rfl (BC.endLifetime_eq_self (α := some _) hnone.2.1).symm
+            (BC.endLifetime_eq_self hnone.2.2.2).symm
+            (latestFuture.endLifetimes hp hlen hts) hf
   | activatedResLoan hs ho hp hc hf hv ih =>
       subst hs; subst ho
       simp only [Value.noLifetimeFor] at hnone
@@ -554,18 +560,30 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx}
               .resLoan rfl rfl hp hc' hf' hs.length_eq
                 (fun i hi => hs.get hi (by simpa only [← hs.length_eq] using hi)),
               by simp [Value.toBC, heq, hlatest]⟩
-    | resBorrow ℓ α₀ α p ts β₀ β f =>
+    | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
         simp only [Value.noLifetimeFor] at hnone
-        simp only [Value.toBC] at hend
-        obtain ⟨p'', f', hout, hp, hf⟩ := resBorrow_ending_inv hend
-        rw [BC.endLifetime_eq_self (α := some α) hnone.2.1,
-          BC.endLifetime_eq_self hnone.2.2.2] at hout
-        subst hout
-        obtain ⟨p', ts', hp', hs, hlatest⟩ := List.EndLifetimes.liftLatest Ξ p ts p'' hp
-        exact ⟨.resBorrow ℓ α₀ α p' ts' β₀ β f',
-          .resBorrow rfl rfl hp' hs.length_eq
-            (fun i hi => hs.get hi (by simpa only [← hs.length_eq] using hi)) hf,
-          by simp [Value.toBC, hlatest]⟩
+        cases res_b with
+        | false =>
+            simp only [Value.toBC] at hend
+            obtain ⟨f', p'', hout, hf, hp⟩ := BC.Value.EndLifetimes.mutBorrow_inv hend
+            rw [BC.endLifetime_eq_self hnone.2.2.2] at hout
+            subst hout
+            obtain ⟨p', ts', hp', hs, hlatest⟩ := List.EndLifetimes.liftLatest Ξ p ts p'' hp
+            exact ⟨.resBorrow false ℓ α₀ α p' ts' β₀ β f',
+              .resBorrow rfl rfl hp' hs.length_eq
+                (fun i hi => hs.get hi (by simpa only [← hs.length_eq] using hi)) hf,
+              by simp [Value.toBC, hlatest]⟩
+        | true =>
+            simp only [Value.toBC] at hend
+            obtain ⟨p'', f', hout, hp, hf⟩ := resBorrow_ending_inv hend
+            rw [BC.endLifetime_eq_self (α := some α) hnone.2.1,
+              BC.endLifetime_eq_self hnone.2.2.2] at hout
+            subst hout
+            obtain ⟨p', ts', hp', hs, hlatest⟩ := List.EndLifetimes.liftLatest Ξ p ts p'' hp
+            exact ⟨.resBorrow true ℓ α₀ α p' ts' β₀ β f',
+              .resBorrow rfl rfl hp' hs.length_eq
+                (fun i hi => hs.get hi (by simpa only [← hs.length_eq] using hi)) hf,
+              by simp [Value.toBC, hlatest]⟩
     | activatedResLoan α p c β f v =>
         simp only [Value.noLifetimeFor] at hnone
         simp only [Value.toBC] at hend

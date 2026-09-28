@@ -84,7 +84,7 @@ theorem runtime_valid_intersection {Γ Ξ : BC.LftCtx} (v : Value)
         bc_valid_intersection hΓ.2.2.2.2.2.1 hΞ.2.2.2.2.2.1,
         bc_valid_intersection hΓ.2.2.2.2.2.2.1 hΞ.2.2.2.2.2.2.1,
         fun t ht => bc_valid_intersection (hΓ.2.2.2.2.2.2.2 t ht) (hΞ.2.2.2.2.2.2.2 t ht)⟩
-  | resBorrow ℓ α₀ α p ts β₀ β f =>
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
       exact ⟨live_intersection hΓ.1 hΞ.1, live_intersection hΓ.2.1 hΞ.2.1,
         live_intersection hΓ.2.2.1 hΞ.2.2.1, opt_live_intersection hΓ.2.2.2.1 hΞ.2.2.2.1,
         bc_valid_intersection hΓ.2.2.2.2.1 hΞ.2.2.2.2.1,

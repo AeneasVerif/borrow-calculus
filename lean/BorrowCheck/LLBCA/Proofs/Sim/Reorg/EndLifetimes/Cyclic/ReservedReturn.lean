@@ -2,6 +2,7 @@ module
 
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Cyclic.RestoreCyclic
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.HardStep
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
 
 @[expose] public section
 

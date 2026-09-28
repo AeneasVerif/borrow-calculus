@@ -37,8 +37,12 @@ theorem Value.ReservedImage.outer_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
           | false => exact ((hwf.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
           | true => exact Or.inr (Or.inr (Or.inl ⟨β, _, by simpa only [Value.toBC] using h.1.symm⟩))
       | true => exact Or.inl ⟨α, p, c.toBC, some β, _, by simpa only [Value.toBC] using h.1.symm⟩
-  | resBorrow ℓ α₀ α p ts β₀ β f =>
-      exact Or.inr (Or.inl ⟨some α, _, β, f, by simpa only [Value.toBC] using h.1.symm⟩)
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
+      cases res_b with
+      | false =>
+          exact Or.inr (Or.inr (Or.inr ⟨β, f, _, by simpa only [Value.toBC] using h.1.symm⟩))
+      | true =>
+          exact Or.inr (Or.inl ⟨some α, _, β, f, by simpa only [Value.toBC] using h.1.symm⟩)
   | activatedResLoan α p c β f l =>
       exact Or.inl ⟨α, p, c, β, f, by simpa only [Value.toBC] using h.1.symm⟩
   | activatedResBorrow α p β f b =>
@@ -130,7 +134,8 @@ theorem toBC_box_inv {v : Value} {τ : BC.Value}
     intro ℓ α inner image hv hinner hτ
     subst hτ
     exact Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α, inner, hv, hinner⟩)))
-  case resLoanReserved | resLoanVisible | resLoanHidden | resBorrow | activatedResLoan | activatedResBorrow
+  case resLoanReserved | resLoanVisible | resLoanHidden | resBorrowReserved | resBorrowMutable
+  | activatedResLoan | activatedResBorrow
       | cyclicResLoanVisible | cyclicResLoanHidden | cyclicResBorrow =>
     intros
     subst_vars
@@ -169,7 +174,8 @@ theorem toBC_cons_inv {v : Value} {T : String} {n : Nat}
     intro ℓ α inner image hv hinner hτ
     subst hτ
     exact Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α, inner, hv, hinner⟩)))
-  case resLoanReserved | resLoanVisible | resLoanHidden | resBorrow | activatedResLoan | activatedResBorrow
+  case resLoanReserved | resLoanVisible | resLoanHidden | resBorrowReserved | resBorrowMutable
+  | activatedResLoan | activatedResBorrow
       | cyclicResLoanVisible | cyclicResLoanHidden | cyclicResBorrow =>
     intros
     subst_vars
@@ -204,7 +210,8 @@ theorem toBC_tuple_inv {v : Value} {τs : List BC.Value}
     intro ℓ α inner image hv hinner hτ
     subst hτ
     exact Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α, inner, hv, hinner⟩)))
-  case resLoanReserved | resLoanVisible | resLoanHidden | resBorrow | activatedResLoan | activatedResBorrow
+  case resLoanReserved | resLoanVisible | resLoanHidden | resBorrowReserved | resBorrowMutable
+  | activatedResLoan | activatedResBorrow
       | cyclicResLoanVisible | cyclicResLoanHidden | cyclicResBorrow =>
     intros
     subst_vars
@@ -247,7 +254,8 @@ theorem toBC_mutBorrow_inv {v : Value} {α : Option Lifetime}
     intro ℓ α inner image hv hinner hτ
     subst hτ
     exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α, inner, hv, hinner⟩)))))
-  case resLoanReserved | resLoanVisible | resLoanHidden | resBorrow | activatedResLoan | activatedResBorrow
+  case resLoanReserved | resLoanVisible | resLoanHidden | resBorrowReserved | resBorrowMutable
+  | activatedResLoan | activatedResBorrow
       | cyclicResLoanVisible | cyclicResLoanHidden | cyclicResBorrow =>
     intros
     subst_vars
@@ -301,7 +309,8 @@ theorem toBC_mutLoan_inv {v : Value} {α : Option Lifetime}
     intro ℓ α' inner image hv hinner hτ
     subst hτ
     exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α', inner, hv, hinner⟩))))))
-  case resLoanReserved | resLoanVisible | resLoanHidden | resBorrow | activatedResLoan | activatedResBorrow
+  case resLoanReserved | resLoanVisible | resLoanHidden | resBorrowReserved | resBorrowMutable
+  | activatedResLoan | activatedResBorrow
       | cyclicResLoanVisible | cyclicResLoanHidden | cyclicResBorrow =>
     intros
     subst_vars
@@ -332,7 +341,8 @@ theorem toBC_shrLoan_inv {v : Value} {α : Option Lifetime}
     intro ℓ α' inner image hv hinner hτ
     subst hτ
     exact Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α', inner, hv, hinner⟩)))
-  case resLoanReserved | resLoanVisible | resLoanHidden | resBorrow | activatedResLoan | activatedResBorrow
+  case resLoanReserved | resLoanVisible | resLoanHidden | resBorrowReserved | resBorrowMutable
+  | activatedResLoan | activatedResBorrow
       | cyclicResLoanVisible | cyclicResLoanHidden | cyclicResBorrow =>
     intros
     subst_vars
@@ -369,7 +379,8 @@ theorem toBC_shrBorrow_inv {v : Value} {α : Option Lifetime}
     intro ℓ α' inner image hv hinner hτ
     subst hτ
     exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, α', inner, hv, hinner⟩))))
-  case resLoanReserved | resLoanVisible | resLoanHidden | resBorrow | activatedResLoan | activatedResBorrow
+  case resLoanReserved | resLoanVisible | resLoanHidden | resBorrowReserved | resBorrowMutable
+  | activatedResLoan | activatedResBorrow
       | cyclicResLoanVisible | cyclicResLoanHidden | cyclicResBorrow =>
     intros
     subst_vars

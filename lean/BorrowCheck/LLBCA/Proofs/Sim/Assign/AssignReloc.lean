@@ -1165,7 +1165,7 @@ theorem reloc_out_borrow {Ω Ω' : Env} {v w r : Value}
       r'.mutBorrowId = some ℓ := by
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨α₀, α, τ_p, w₀, rfl⟩ | ⟨β, τ_p, τ_c, w₀, rfl⟩ |
-    ⟨a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
+    ⟨res_b, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
   · obtain ⟨target, current', hrel, htgt⟩ :=
       reloc_out_mutBorrow hlook hreadV hwrite hread
     exact ⟨target, _, hrel, htgt, rfl⟩
@@ -1289,11 +1289,11 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     rlToRb := by
       intro π res vis k a₀ b₀ b a p f ts c hr
       obtain ⟨π', c', hπ, hr'⟩ := reloc_out_resLoan hlook hread_v hwr' hr
-      obtain ⟨ρ', ab, bb, pb, fb, tsb, hb', hp, hf⟩ := hwf.rlToRb hr'
+      obtain ⟨ρ', res_b, ab, bb, pb, fb, tsb, hb', hp, hf⟩ := hwf.rlToRb hr'
       obtain ⟨ρ, hρ, hb⟩ := reloc_in_simple hlook hread_v hwrite (by simp) hb'
-      exact ⟨ρ, ab, bb, pb, fb, tsb, hb, hp, hf⟩
+      exact ⟨ρ, res_b, ab, bb, pb, fb, tsb, hb, hp, hf⟩
     rbToRl := by
-      intro π k a₀ a b₀ b p f ts hr
+      intro π res_b k a₀ a b₀ b p f ts hr
       obtain ⟨π', hπ, hr'⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
       obtain ⟨ρ', res, vis, al, bl, pl, fl, tsl, c, hl', hp, hf⟩ := hwf.rbToRl hr'
       obtain ⟨ρ, c', hρ, hl⟩ := reloc_in_resLoan hlook hread_v hwrite hl'

@@ -1,6 +1,7 @@
 module
 
-public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportMeasures
+public import BorrowCheck.LLBCA.Reorganization
 
 @[expose] public section
 
@@ -34,7 +35,7 @@ def Value.endingLifetimes (hard : Bool) : Value → List Lifetime
       (if hard then [] else α.toList) ++ v.endingLifetimes hard
   | .resLoan _ _ α₀ α _ v _ β₀ β _ _ =>
       [α₀, β₀, β] ++ (if hard then [] else α.toList) ++ v.endingLifetimes hard
-  | .resBorrow _ α₀ α _ _ β₀ β _ =>
+  | .resBorrow _ _ α₀ α _ _ β₀ β _ =>
       [α₀, α, β₀] ++ (if hard then [] else β.toList)
   | .activatedResLoan α _ _ β _ v | .activatedResBorrow α _ β _ v =>
       (if hard then [] else α.toList ++ β.toList) ++ v.endingLifetimes hard
@@ -78,7 +79,7 @@ def Value.NoHardPendingIn (Γ : BC.LftCtx) : Value → Prop
   | .deadShrBorrow _ _ (some v) => v.NoHardPendingIn Γ
   | .resLoan _ _ α₀ _ _ v _ β₀ β _ _ =>
       BC.LftLive Γ α₀ ∧ BC.LftLive Γ β₀ ∧ BC.LftLive Γ β ∧ v.NoHardPendingIn Γ
-  | .resBorrow _ α₀ α _ _ β₀ _ _ =>
+  | .resBorrow _ _ α₀ α _ _ β₀ _ _ =>
       BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ BC.LftLive Γ β₀
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.NoHardPendingIn Γ
   | .cyclicResLoan _ _ β₀ β _ _ v =>
@@ -460,7 +461,7 @@ theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
       | .resLoan _ _ α₀ _ _ w _ β₀ β _ _ =>
           (if ¬ BC.LftLive Γ α₀ then 1 else 0) + (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
             (if ¬ BC.LftLive Γ β then 1 else 0) + w.hardCountIn Γ
-      | .resBorrow _ α₀ α _ _ β₀ _ _ =>
+      | .resBorrow _ _ α₀ α _ _ β₀ _ _ =>
           (if ¬ BC.LftLive Γ α₀ then 1 else 0) + (if ¬ BC.LftLive Γ α then 1 else 0) +
             (if ¬ BC.LftLive Γ β₀ then 1 else 0)
       | .activatedResLoan _ _ _ _ _ w | .activatedResBorrow _ _ _ _ w => w.hardCountIn Γ
@@ -594,26 +595,6 @@ open Classical
   Value.hardCountIn_eq Γ _
 
 end HardCountEquations
-
-theorem transportSubtypeSequenceBackwardIn {Δ : TyVarCtx}
-    {Γ Γ' : BC.LftCtx} {Α : BC.LftSet} {Λ₀ Λ : Finset LoanId} {allowDead : Bool}
-    {v : Value} {τ : BC.Value} {τs : List BC.Value}
-    (hD : D.WellFormed)
-    (hΛ₀ : Λ₀ ⊆ Λ)
-    (hΛ : v.loanSet ⊆ Λ)
-    (hwf : v.WellFormed D Δ Γ Α allowDead)
-    (hto : v.toBC = τ)
-    (hvalid : v.AllValidLifetimes Γ')
-    (hallτs : ∀ σ ∈ τs, BC.Value.AllValidLifetimes Γ' σ)
-    (hseq : subtypeSequence D Δ Γ Α τ τs) :
-    ∃ v', subtypedValSequence D Δ Γ Α Λ₀ v τs v' ∧
-      v'.toBC = latestFuture τ τs ∧
-      v'.WellFormed D Δ Γ Α true ∧
-      v'.AllValidLifetimes Γ' ∧
-      v'.hardCountIn Γ ≤ v.hardCountIn Γ := by
-  obtain ⟨v', hsub, hto', hwf', hvalid', hcount⟩ :=
-    transportSubtypeSequenceBackward hD hΛ₀ hΛ hwf hto hvalid hallτs hseq
-  exact ⟨v', hsub, hto', hwf', hvalid', Value.hardCountIn_le_of_forall hcount⟩
 
 end BorrowCheck.LLBCA
 

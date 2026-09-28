@@ -73,7 +73,9 @@ inductive Value where
       LoanId → Projs → Lifetime → BC.Value → Option Lifetime → BC.Value → Value
   /-- Dead shared borrow `DSB α? τ v?`. -/
   | deadShrBorrow : Option Lifetime → BC.Value → Option Value → Value
-  | resBorrow : LoanId → Lifetime → Lifetime → BC.Value → List BC.Value →
+  /-- `res` selects the reserved BC view; otherwise BC sees a mutable borrow.
+      The mutable view requires a dead current reservation lifetime. -/
+  | resBorrow : Bool → LoanId → Lifetime → Lifetime → BC.Value → List BC.Value →
       Lifetime → Option Lifetime → BC.Value → Value
   | activatedResBorrow :
       Option Lifetime → BC.Value → Option Lifetime → BC.Value → Value → Value
@@ -120,7 +122,7 @@ def Value.loans : Value → List LoanId
   | .shrBorrow ℓ _ _ _ _ _ => [ℓ]
   | .deadShrBorrow _ _ none => []
   | .deadShrBorrow _ _ (some v) => v.loans
-  | .resBorrow ℓ _ _ _ _ _ _ _ => [ℓ]
+  | .resBorrow _ ℓ _ _ _ _ _ _ _ => [ℓ]
   | .activatedResBorrow _ _ _ _ v => v.loans
   | .cyclicResBorrow ℓ _ _ _ _ _ => [ℓ]
   | .resLoan _ ℓ _ _ _ v _ _ _ _ _ => ℓ :: v.loans
@@ -162,7 +164,7 @@ def Value.loanId : Value → Option LoanId
 def Value.mutBorrowId : Value → Option LoanId
   | .mutBorrow ℓ _ _ _ _ => some ℓ
   | .cyclicMutBorrow ℓ _ _ _ _ => some ℓ
-  | .resBorrow ℓ _ _ _ _ _ _ _ => some ℓ
+  | .resBorrow _ ℓ _ _ _ _ _ _ _ => some ℓ
   | .cyclicResBorrow ℓ _ _ _ _ _ => some ℓ
   | _ => none
 
@@ -206,7 +208,7 @@ def Value.lifetimes : Value → Finset Lifetime
   | .deadShrBorrow α τ none => optionalLifetimeSet α ∪ τ.lifetimes
   | .deadShrBorrow α τ (some v) =>
       optionalLifetimeSet α ∪ τ.lifetimes ∪ v.lifetimes
-  | .resBorrow _ α₀ α τ_p τs β₀ β τ_f =>
+  | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f =>
       {α₀, α, β₀} ∪ optionalLifetimeSet β ∪ τ_p.lifetimes ∪
         τ_f.lifetimes ∪ τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .activatedResBorrow α τ_p β τ_f v_b =>
@@ -267,7 +269,7 @@ def Value.allLifetimes : Value → Finset Lifetime
   | .deadShrBorrow α τ none => optionalLifetimeSet α ∪ τ.allLifetimes
   | .deadShrBorrow α τ (some v) =>
       optionalLifetimeSet α ∪ τ.allLifetimes ∪ v.allLifetimes
-  | .resBorrow _ α₀ α τ_p τs β₀ β τ_f =>
+  | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f =>
       {α₀, α, β₀} ∪ optionalLifetimeSet β ∪ τ_p.allLifetimes ∪
         τ_f.allLifetimes ∪ τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
   | .activatedResBorrow α τ_p β τ_f v_b =>
@@ -470,7 +472,7 @@ attribute [typst "avfml" [true, true]] Value.fakeMutLoan
 attribute [typst "avsl" [true, true, true, true]] Value.shrLoan
 attribute [typst "avsb" [true, false, true, true, true, true]] Value.shrBorrow
 attribute [typst "avdsb" [true, true, true]] Value.deadShrBorrow
-attribute [typst "avrb" [true, true, true, true, true, true, true, true]] Value.resBorrow
+attribute [typst "avrb" [true, true, true, true, true, true, true, true, true]] Value.resBorrow
 attribute [typst "avarb" [true, true, true, true, true]] Value.activatedResBorrow
 attribute [typst "avcrb" [true, true, true, true, true, true]] Value.cyclicResBorrow
 attribute [typst "avrl" [true, true, true, true, true, true, true, true, true, true, true]]

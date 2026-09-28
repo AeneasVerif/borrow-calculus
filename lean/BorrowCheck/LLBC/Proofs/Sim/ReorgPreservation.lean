@@ -22,7 +22,7 @@ def Value.AnnotationsWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) : Value → Prop
       τ_p.WellFormed D δ ∧ τ_c.WellFormed D δ ∧ v.AnnotationsWf D δ
   | .virtualMutLoan _ _ v τ ts =>
       v.AnnotationsWf D δ ∧ τ.WellFormed D δ ∧ ∀ τ' ∈ ts, τ'.WellFormed D δ
-  | .resBorrow _ _ _ p ts _ _ f | .cyclicResBorrow _ _ _ f p ts =>
+  | .resBorrow _ _ _ _ p ts _ _ f | .cyclicResBorrow _ _ _ f p ts =>
       p.WellFormed D δ ∧ f.WellFormed D δ ∧ ∀ t ∈ ts, t.WellFormed D δ
   | .activatedResBorrow _ p _ f v =>
       p.WellFormed D δ ∧ f.WellFormed D δ ∧ v.AnnotationsWf D δ
@@ -44,8 +44,8 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
     {Α : BC.LftSet} {allowDead : Bool} {v : Value}
     (h : v.WellFormed D Δ Γ Α allowDead) : v.AnnotationsWf D Δ.toBC := by
   cases v with
-  | resBorrow ℓ α₀ α p ts β₀ β f =>
-      obtain ⟨hle, hβ, hαβ, hs, hpf, hp, hf, hts⟩ := h
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
+      obtain ⟨hle, hβ, hαβ, hres, hs, hpf, hp, hf, hts⟩ := h
       simp only [Value.AnnotationsWf]
       exact ⟨hp, hf, hts⟩
   | cyclicResBorrow ℓ β₀ β f p ts =>
@@ -146,7 +146,7 @@ termination_by sizeOf v
 theorem Value.WeakWellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
     {v : Value} (h : v.WeakWellFormed D Δ) : v.AnnotationsWf D Δ.toBC := by
   cases v with
-  | resBorrow ℓ α₀ α p ts β₀ β f =>
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
       obtain ⟨hpf, hp, hf, hs⟩ := h
       simp only [Value.AnnotationsWf]
       exact ⟨hp, hf, fun t ht => (hs t ht).1⟩

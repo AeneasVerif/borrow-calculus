@@ -936,8 +936,13 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
         cases l with
         | u32 | i32 | bool => simp only [Value.toBC, BC.Literal.Val.toType, BC.Value.BlockedAdtAccess]
       exact (ha.not_from_blocked hb).elim
-  | var | bot | resBorrow | activatedResBorrow =>
+  | var | bot | activatedResBorrow =>
       exact (ha.not_from_blocked (by simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
+  | resBorrow res =>
+      cases res with
+      | false => exact ((hw.2.2.2.1 rfl).not_live hl.2.1).elim
+      | true =>
+          exact (ha.not_from_blocked (by simp only [Value.toBC, BC.Value.BlockedAdtAccess])).elim
   | cyclicMutLoan => exact hclosed.root_not_target.elim
   | cyclicResBorrow => exact hclosed.cyclicResBorrow_elim.elim
   | mutLoan vis ℓ a₀ a f ts =>
@@ -1436,8 +1441,8 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     case var | box | mutLoanVisible | cyclicMutLoanVisible | mutBorrow
         | deadMutBorrow | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
         | shrLoanVisible | shrBorrow | deadShrBorrow | cons | bot
-        | resLoanReserved | resLoanVisible | resBorrow | activatedResLoan | activatedResBorrow
-        | cyclicResLoanVisible | cyclicResBorrow =>
+        | resLoanReserved | resLoanVisible | resBorrowReserved | resBorrowMutable
+        | activatedResLoan | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
         intros
         rename_i hτ
         cases hτ

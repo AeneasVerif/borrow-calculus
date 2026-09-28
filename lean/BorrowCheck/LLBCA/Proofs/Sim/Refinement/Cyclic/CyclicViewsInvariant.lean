@@ -133,11 +133,11 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
   · intro π res vis ℓ a₀ b₀ β α p f ts c hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     obtain ⟨c₀, rfl, hc⟩ := hrel.invert_back
-    obtain ⟨π_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
+    obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
     obtain ⟨borrow, hb', hborrow⟩ := hΩ.read hb
     obtain ⟨ts_b', rfl, hts, hviews⟩ := hborrow.invert
-    exact ⟨π_b, α_b, β_b, p_b, f_b, ts_b', hb', hp, hf⟩
-  · intro π ℓ a₀ α b₀ β p f ts hb
+    exact ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b', hb', hp, hf⟩
+  · intro π res_b ℓ a₀ α b₀ β p f ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨ts₀, rfl, hts, hviews⟩ := hrel.invert_back
     obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀

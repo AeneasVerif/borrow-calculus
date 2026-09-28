@@ -19,7 +19,7 @@ noncomputable def Value.pendingCount
       (if ¬ BC.LftLiveOpt Γ α then 1 else 0) +
       (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
       (if ¬ BC.LftLive Γ β then 1 else 0) + v.pendingCount Γ
-  | .resBorrow _ α₀ α _ _ β₀ β _ =>
+  | .resBorrow _ _ α₀ α _ _ β₀ β _ =>
       (if ¬ BC.LftLive Γ α₀ then 1 else 0) +
       (if ¬ BC.LftLive Γ α then 1 else 0) +
       (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
@@ -465,7 +465,7 @@ inductive Value.PendingHead
       ¬ (BC.LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧ BC.LftLive Γ β₀ ∧ BC.LftLive Γ β) →
       PendingHead Γ target
   | resBorrow :
-      target = .resBorrow ℓ α₀ α p ts β₀ β f →
+      target = .resBorrow res ℓ α₀ α p ts β₀ β f →
       ¬ (BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β) →
       PendingHead Γ target
   | activatedResLoan :

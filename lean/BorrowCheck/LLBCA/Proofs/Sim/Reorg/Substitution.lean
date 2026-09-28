@@ -47,9 +47,14 @@ private theorem ToBC.substLifetimes
               have hc := ih (sizeOf c) (by simp at hsize; omega) rfl
               simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
                 latestFuture_substLifetimes, Option.map_some, hc]
-      | resBorrow =>
-          simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
-            latestFuture_substLifetimes, Option.map_some]
+      | resBorrow res =>
+          cases res with
+          | false =>
+              simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
+                latestFuture_substLifetimes]
+          | true =>
+              simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
+                latestFuture_substLifetimes, Option.map_some]
       | activatedResLoan | activatedResBorrow =>
           simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
       | cyclicResLoan vis =>
@@ -1199,7 +1204,7 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
       (by simpa only [Finset.image_empty] using ht') (by simpa only [Finset.image_empty] using ih)
       (by simpa only [BC.Value.substLifetimes, latestFuture_substLifetimes, Option.map_some] using hf')
   case resBorrow =>
-    intro Α inside v ℓ a₀ α b₀ β p f ts hv hf
+    intro Α inside res_b v ℓ a₀ α b₀ β p f ts hv hf
     subst hv
     simp only [Value.substLifetimes]
     exact .resBorrow rfl (by
@@ -1514,7 +1519,7 @@ private theorem Value.Frozen.substLifetimes
                 ih (by simp at hsize; omega) hfrozen.2.2.2.2.1,
                 BCValueAllFrozenDeep.substLifetimes hfixes hfrozen.2.2.2.2.2.1,
                 BCValueAllFrozenDeep.substLifetimes hfixes hfrozen.2.2.2.2.2.2.1, hbc hfrozen.2.2.2.2.2.2.2⟩
-          | resBorrow ℓ a₀ α p ts b₀ β f =>
+          | resBorrow res_b ℓ a₀ α p ts b₀ β f =>
               simp only [Value.substLifetimes, Value.Frozen] at hfrozen ⊢
               exact ⟨by simpa only [hfixes a₀ hfrozen.1] using hfrozen.1,
                 by simpa only [hfixes α hfrozen.2.1] using hfrozen.2.1,
@@ -2043,20 +2048,21 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
             · intro t ht
               obtain ⟨t, hmem, rfl⟩ := List.mem_map.mp ht
               exact BC.Value.WellFormed.substLifetimes σ (h.2.2.2.2.2.2.2.2.2.2.2 t hmem)
-        | resBorrow ℓ α₀ α p ts β₀ β f =>
+        | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
             refine ⟨BC.LftLe.substLifetimesTight σ h.1,
               BC.LftLe.substLifetimesTight σ h.2.1,
-              BC.LftLe.substLifetimesTight σ h.2.2.1, ?_, ?_,
-              BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.2.1,
-              BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.2.2.1, ?_⟩
+              BC.LftLe.substLifetimesTight σ h.2.2.1,
+              fun hr => BC.LftDead.substLifetimesTight σ (h.2.2.2.1 hr), ?_, ?_,
+              BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.2.2.1,
+              BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.2.2.2.1, ?_⟩
             · simpa only [Finset.image_empty] using
-                subtypeSequence.substLifetimes σ h.2.2.2.1
+                subtypeSequence.substLifetimes σ h.2.2.2.2.1
             · simpa only [latestFuture_substLifetimes] using
-                BC.Compat.substLifetimes σ h.2.2.2.2.1
+                BC.Compat.substLifetimes σ h.2.2.2.2.2.1
             · intro t ht
               obtain ⟨t, hmem, rfl⟩ := List.mem_map.mp ht
-              exact BC.Value.WellFormed.substLifetimes σ (h.2.2.2.2.2.2.2 t hmem)
+              exact BC.Value.WellFormed.substLifetimes σ (h.2.2.2.2.2.2.2.2 t hmem)
         | activatedResLoan α p c β f l =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
             refine ⟨BC.LftDead.substLifetimesTight σ h.1, ?_,
@@ -3522,7 +3528,7 @@ private theorem Value.AllValidLifetimes.substLive
             intro t ht
             obtain ⟨t, hm, rfl⟩ := List.mem_map.mp ht
             exact BC.Value.AllValidLifetimes.substLive hlive (h.2.2.2.2.2.2.2 t hm)
-        | resBorrow ℓ α₀ α p ts β₀ β f =>
+        | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
             refine ⟨hlive _ h.1, hlive _ h.2.1, hlive _ h.2.2.1,
               BC.LftLiveOpt.substLive hlive h.2.2.2.1,
@@ -4102,8 +4108,8 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
         | resLoan res₀ ℓ₀ a₀₀ a p₀ c₀ vis₀ b₀₀ b f₀ ts₀ =>
             simp only [Value.substLifetimes, Value.resLoan.injEq] at hv
             rcases hv with ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-            obtain ⟨ρ, ab, bb, pb, fb, tsb, hb, hp, hf⟩ := h.rlToRb hr₀
-            refine ⟨ρ, σ ab, bb.map σ, pb.substLifetimes σ, fb.substLifetimes σ,
+            obtain ⟨ρ, res_b, ab, bb, pb, fb, tsb, hb, hp, hf⟩ := h.rlToRb hr₀
+            refine ⟨ρ, res_b, σ ab, bb.map σ, pb.substLifetimes σ, fb.substLifetimes σ,
               tsb.map (BC.Value.substLifetimes σ), ?_, ?_, ?_⟩
             · simpa only [Value.substLifetimes] using EnvRead.substLifetimes σ hb
             · simpa only [Finset.image_empty] using BC.Subtype.substLifetimes σ hp
@@ -4117,12 +4123,12 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
         | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
             simp [Value.substLifetimes] at hv
       rbToRl := by
-        intro π ℓ a₀ a b₀ b p f ts hr
+        intro π res_b ℓ a₀ a b₀ b p f ts hr
         obtain ⟨v₀, hr₀, hv⟩ := EnvRead.substLifetimes_inv σ hr
         cases v₀ with
-        | resBorrow ℓ₀ a₀₀ a₁ p₀ ts₀ b₀₀ b₁ f₀ =>
+        | resBorrow res_b₀ ℓ₀ a₀₀ a₁ p₀ ts₀ b₀₀ b₁ f₀ =>
             simp only [Value.substLifetimes, Value.resBorrow.injEq] at hv
-            rcases hv with ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+            rcases hv with ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
             obtain ⟨ρ, res, vis, al, bl, pl, fl, tsl, c, hl, hp, hf⟩ := h.rbToRl hr₀
             refine ⟨ρ, res, vis, al.map σ, σ bl, pl.substLifetimes σ, fl.substLifetimes σ,
               tsl.map (BC.Value.substLifetimes σ), c.substLifetimes σ, ?_, ?_, ?_⟩
@@ -4332,10 +4338,10 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} 
       cmbToCml := ?_
       rlToRb := by
         intro π res vis ℓ a₀ b₀ β α p f ts c hr
-        obtain ⟨ρ, a, b, p', f', ts', hb, hp, hf⟩ := h.rlToRb hr
-        exact ⟨ρ, a, b, p', f', ts', hb, hp.mono hΓΓ', hf.mono hΓΓ'⟩
+        obtain ⟨ρ, res_b, a, b, p', f', ts', hb, hp, hf⟩ := h.rlToRb hr
+        exact ⟨ρ, res_b, a, b, p', f', ts', hb, hp.mono hΓΓ', hf.mono hΓΓ'⟩
       rbToRl := by
-        intro π ℓ a₀ a b₀ b p f ts hr
+        intro π res_b ℓ a₀ a b₀ b p f ts hr
         obtain ⟨ρ, res, vis, α, β, p', f', ts', c, hl, hp, hf⟩ := h.rbToRl hr
         exact ⟨ρ, res, vis, α, β, p', f', ts', c, hl, hp.mono hΓΓ', hf.mono hΓΓ'⟩
       crlToCrb := by
@@ -4655,7 +4661,7 @@ theorem Value.WeakWellFormed.renameLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨t, hm, rfl⟩ := List.mem_map.mp ht
       exact ⟨BC.Value.WellFormed.substLifetimes σ (hw.2.2.2.2.2 t hm).1,
         BC.Compat.substLifetimes σ (hw.2.2.2.2.2 t hm).2⟩
-  | resBorrow ℓ α₀ α p ts β₀ β f | cyclicResBorrow ℓ β₀ β f p ts =>
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f | cyclicResBorrow ℓ β₀ β f p ts =>
       simp only [Value.substLifetimes, Value.WeakWellFormed]
       refine ⟨BC.Compat.substLifetimes σ hw.1,
         BC.Value.WellFormed.substLifetimes σ hw.2.1,
@@ -4865,7 +4871,7 @@ theorem Env.WeakWellFormed.renameLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
       ts.map (BC.Value.substLifetimes σ), hl', ?_⟩
     simpa only [hvc] using CompatType.substLifetimes σ hc
 
-  · intro π_l π_b res vis ℓ α_l₀ α_b₀ α_b β_l₀ β_b₀ β_l α_l β_b
+  · intro π_l π_b res res_b vis ℓ α_l₀ α_b₀ α_b β_l₀ β_b₀ β_l α_l β_b
       p_l p_b f_l f_b ts_l ts_b vc hl hb
     obtain ⟨vl, hl₀, hvl⟩ := EnvRead.substLifetimes_inv σ hl
     obtain ⟨vb, hb₀, hvb⟩ := EnvRead.substLifetimes_inv σ hb
@@ -4874,9 +4880,9 @@ theorem Env.WeakWellFormed.renameLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
         simp only [Value.substLifetimes, Value.resLoan.injEq] at hvl
         obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := hvl
         cases vb with
-        | resBorrow ℓ₁ a₁ a' p' ts' b₁ b' f' =>
+        | resBorrow res_b₁ ℓ₁ a₁ a' p' ts' b₁ b' f' =>
             simp only [Value.substLifetimes, Value.resBorrow.injEq] at hvb
-            obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := hvb
+            obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := hvb
             exact BC.Compat.substLifetimes σ (h.rlRbCompat hl₀ hb₀)
         | deadMutBorrow α tp tc ov | deadShrBorrow α tp ov | bot ov tp =>
             cases ov with

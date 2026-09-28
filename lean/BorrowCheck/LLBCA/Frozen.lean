@@ -87,7 +87,7 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ
   | .deadShrBorrow α τ (some v) =>
       BC.LftFrozenOpt Γ α ∧ BCValueAllFrozenDeep Γ τ ∧ v.Frozen Γ
-  | .resBorrow _ α₀ α τ_p τs β₀ β τ_f =>
+  | .resBorrow _ _ α₀ α τ_p τs β₀ β τ_f =>
       α₀ ∈ Γ.frozen ∧ α ∈ Γ.frozen ∧ β₀ ∈ Γ.frozen ∧
       BC.LftFrozenOpt Γ β ∧ BCValueAllFrozenDeep Γ τ_p ∧
       BCValueAllFrozenDeep Γ τ_f ∧ ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ

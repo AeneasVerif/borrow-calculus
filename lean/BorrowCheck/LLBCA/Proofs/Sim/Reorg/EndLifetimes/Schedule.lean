@@ -57,7 +57,7 @@ inductive Value.HardHead
       target = .resLoan res ℓ α₀ α p current vis β₀ β f ts →
       ¬ (BC.LftLive Ξ α₀ ∧ BC.LftLive Ξ β₀ ∧ BC.LftLive Ξ β) → HardHead Ξ target
   | resBorrow :
-      target = .resBorrow ℓ α₀ α p ts β₀ β f →
+      target = .resBorrow res_b ℓ α₀ α p ts β₀ β f →
       ¬ (BC.LftLive Ξ α₀ ∧ BC.LftLive Ξ α ∧ BC.LftLive Ξ β₀) → HardHead Ξ target
   | cyclicResLoan :
       target = .cyclicResLoan vis ℓ β₀ β f ts current →
@@ -2067,18 +2067,25 @@ private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
 private theorem Env.ReorgInvariant.pending_resBorrow_return {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π : Path} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
+    {π : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
     {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
-    (hr : EnvRead Ω π (.resBorrow ℓ α₀ α p ts β₀ β f))
+    (hr : EnvRead Ω π (.resBorrow res_b ℓ α₀ α p ts β₀ β f))
     (hd : BC.LftDead (Γ.killSet Alpha) (some β₀)) :
     BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅ (latestFuture p ts) f := by
   have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hr
   have he := hinv.endableEvidence_of_deadReal hr hd (fun hf => hf.2.2.1)
   have hs := he.toSource hinv.wellFormed.declsWf hw (hinv.allValid.read hr)
-  have hs' : BCValueEndableSource D Δ Γ Alpha
-      (.resBorrow (some α) (latestFuture p ts) β f) := by
-    simpa only [Value.toBC] using hs
-  exact hs'.deadBorrow (.leDead hd hw.2.1)
+  cases res_b with
+  | false =>
+      have hs' : BCValueEndableSource D Δ Γ Alpha
+          (.mutBorrow β f (latestFuture p ts)) := by
+        simpa only [Value.toBC] using hs
+      exact hs'.deadBorrow (.leDead hd hw.2.1)
+  | true =>
+      have hs' : BCValueEndableSource D Δ Γ Alpha
+          (.resBorrow (some α) (latestFuture p ts) β f) := by
+        simpa only [Value.toBC] using hs
+      exact hs'.deadBorrow (.leDead hd hw.2.1)
 
 private theorem Env.ReorgInvariant.pending_cyclicResBorrow_return {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
@@ -2157,9 +2164,9 @@ private theorem Env.ReorgInvariant.pending_mutBorrow_hasFutureType {Δ : TyVarCt
 
 inductive Env.HardReady
     (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Alpha : Finset Lifetime) (Ω : Env) : Prop where
-  | resBorrow : ∀ {π : Path} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
+  | resBorrow : ∀ {π : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
       {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value},
-      EnvRead Ω π (.resBorrow ℓ α₀ α p ts β₀ β f) →
+      EnvRead Ω π (.resBorrow res_b ℓ α₀ α p ts β₀ β f) →
       BC.LftDead (Γ.killSet Alpha) (some α₀) →
       (∀ {π_l : Path} {res vis : Bool} {α_l : Option Lifetime} {β_l : Lifetime}
         {p_l f_l : BC.Value} {ts_l : List BC.Value} {current : Value},
@@ -2208,9 +2215,9 @@ inductive Env.HardReady
 private theorem Env.ReorgInvariant.ready_resBorrow {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π : Path} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
+    {π : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
     {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
-    (hr : EnvRead Ω π (.resBorrow ℓ α₀ α p ts β₀ β f))
+    (hr : EnvRead Ω π (.resBorrow res_b ℓ α₀ α p ts β₀ β f))
     (hd : BC.LftDead (Γ.killSet Alpha) (some α₀)) : Env.HardReady D Δ Γ Alpha Ω := by
   refine .resBorrow hr hd ?_ (hinv.pending_resBorrow_return hr)
   intro π_l res vis α_l β_l p_l f_l ts_l current hloan
@@ -2268,7 +2275,7 @@ private theorem Env.ReorgInvariant.exists_hardReady {Δ : TyVarCtx}
     | resLoan hr hpending =>
         subst hr
         have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hread
-        obtain ⟨π_b, α_b, β_b, p_b, f_b, ts_b, hborrow, hp, hf⟩ :=
+        obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b, hborrow, hp, hf⟩ :=
           hinv.wellFormed.rlToRb hread
         refine hinv.ready_resBorrow hborrow (.mem ?_)
         intro hl
@@ -2335,7 +2342,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
       Ω'.hardCountIn (Γ.killSet Alpha) < Ω.hardCountIn (Γ.killSet Alpha) ∧
       BC.Env.EndLifetimes D (Γ.killSet Alpha) Ω'.toBC Ω'_r := by
   cases hready with
-  | @resBorrow π_b ℓ α₀ α_b β₀ β_b p_b f_b ts_b hborrow hdead htyped hreturn =>
+  | @resBorrow π_b res_b ℓ α₀ α_b β₀ β_b p_b f_b ts_b hborrow hdead htyped hreturn =>
       obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, current, hloan, hpromise, hfuture⟩ :=
         hinv.wellFormed.rbToRl hborrow
       have hcurrent := htyped hloan
@@ -2343,21 +2350,21 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
       · by_cases hpaired : ∃ (k : LoanId) (a₀ : Lifetime) (a_l : Option Lifetime)
             (p_i : BC.Value) (child : Value) (b₀ b_l : Lifetime)
             (f_i : BC.Value) (ts_i : List BC.Value)
-            (π_i : Path) (a_b : Lifetime) (b_b : Option Lifetime)
+            (π_i : Path) (res_b_i : Bool) (a_b : Lifetime) (b_b : Option Lifetime)
             (p_ib f_ib : BC.Value) (ts_ib : List BC.Value),
             current = .resLoan false k a₀ a_l p_i child true b₀ b_l f_i ts_i ∧
-            EnvRead Ω π_i (.resBorrow k a₀ a_b p_ib ts_ib b₀ b_b f_ib) ∧
+            EnvRead Ω π_i (.resBorrow res_b_i k a₀ a_b p_ib ts_ib b₀ b_b f_ib) ∧
             BC.LftDead (Γ.killSet Alpha) (some a₀) ∧
             child.NoHardPendingIn (Γ.killSet Alpha) ∧
             BC.LftLive (Γ.killSet Alpha) b₀ ∧ BC.LftLive (Γ.killSet Alpha) b_l ∧
             π_l.pos ≠ π_b.pos ∧ π_i.pos ≠ π_l.pos ∧ π_i.pos ≠ π_b.pos
         case pos =>
           obtain ⟨k, a₀, a_l, p_i, child, b₀, b_l, f_i, ts_i,
-            π_i, a_b, b_b, p_ib, f_ib, ts_ib, he, hinnerBorrow,
+            π_i, res_b_i, a_b, b_b, p_ib, f_ib, ts_ib, he, hinnerBorrow,
             hinnerDead, hnh, hb₀, hb_l, houterPos, hinnerLoanPos, hinnerBorrowPos⟩ := hpaired
           subst current
           have hinnerLoan := hloan.append (.resLoan rfl rfl (.base rfl rfl))
-          obtain ⟨π_i', a_b', b_b', p_ib', f_ib', ts_ib', hpartner, hp_i, hf_i⟩ :=
+          obtain ⟨π_i', res_b_i', a_b', b_b', p_ib', f_ib', ts_ib', hpartner, hp_i, hf_i⟩ :=
             hinv.wellFormed.rlToRb hinnerLoan
           have hpath := hinv.wellFormed.borrowUnique hinnerBorrow hpartner rfl rfl
           subst π_i'
@@ -2411,7 +2418,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                   (by cases res with
                       | false | true => simp only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads])
                   (by simp only [Call.varPayloads])
-                  (by simpa only [Call.varPayloads] using Call.sequence_varPayloads hseq)
+                  (by simpa only [apply_ite, Call.varPayloads, ite_self] using Call.sequence_varPayloads hseq)
                 borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic }
           have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
           exact Env.activateReserved_wellFormed hinv.wellFormed hloan hborrow hdisj hlinks
@@ -2455,7 +2462,7 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     (hinv.wellFormed.read_no_var_of_not_frozen
                       (hloan.append (.resLoan rfl rfl (.base rfl rfl))) hinner
                       (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
-                    (by simp only [Call.varPayloads])
+                    (by simp only [apply_ite, Call.varPayloads, ite_self])
                   cases res with
                   | false | true =>
                       simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads] using he)

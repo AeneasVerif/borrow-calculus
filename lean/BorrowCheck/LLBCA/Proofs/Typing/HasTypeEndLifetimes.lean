@@ -254,13 +254,24 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
             (hlatest.related hD hwf.2.2.2.2 hef).1
   | resBorrow hsource hout hp hlen hs hf =>
       subst_vars
-      simp only [Value.toBC, BC.Value.WellFormed] at hwf
-      simp only [Value.toBC] at hbc ⊢
-      obtain ⟨ep, ef, ho, hep, hef⟩ := reservedBorrow_end_inv hbc
-      rw [ho]
-      exact .resBorrow rfl rfl (BC.LftLe.toEnded _) (BC.LftLe.fromEnded _)
-        ((latestFuture.endLifetimes hp hlen hs).related hD hwf.2.1 hep).1
-        (hef.related hD hwf.2.2 hf).1
+      rename_i res ℓ α₀ α β₀ β p p' f f' ts ts'
+      cases res with
+      | false =>
+          simp only [Value.toBC, BC.Value.WellFormed] at hwf
+          simp only [Value.toBC] at hbc ⊢
+          obtain ⟨ep, ec, ho, hep, hec⟩ := hbc.mutBorrow_inv
+          rw [ho]
+          exact .mutBorrow rfl rfl (BC.LftLe.fromEnded _)
+            (hep.related hD hwf.2.1 hf).1
+            ((latestFuture.endLifetimes hp hlen hs).related hD hwf.2.2 hec).1
+      | true =>
+          simp only [Value.toBC, BC.Value.WellFormed] at hwf
+          simp only [Value.toBC] at hbc ⊢
+          obtain ⟨ep, ef, ho, hep, hef⟩ := reservedBorrow_end_inv hbc
+          rw [ho]
+          exact .resBorrow rfl rfl (BC.LftLe.toEnded _) (BC.LftLe.fromEnded _)
+            ((latestFuture.endLifetimes hp hlen hs).related hD hwf.2.1 hep).1
+            (hef.related hD hwf.2.2 hf).1
   | activatedResLoan hsource hout hp hc hf hi ih =>
       subst_vars
       simp only [Value.toBC, BC.Value.WellFormed] at hwf

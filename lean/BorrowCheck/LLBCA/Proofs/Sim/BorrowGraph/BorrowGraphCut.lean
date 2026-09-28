@@ -241,8 +241,8 @@ theorem Env.BorrowDepAcyclic.borrow_reserved {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hfresh : Ω.FreshLoan ℓ)
     (hw : EnvWrite Ω π (.resLoan true ℓ α (some α) p v true β β f []) Ω')
     (hu : Env.WellFormed D Δ Γ
-      (Env.consAnon (.resBorrow ℓ α α p [] β (some β) f) Ω')) :
-    (Env.consAnon (.resBorrow ℓ α α p [] β (some β) f) Ω').BorrowDepAcyclic := by
+      (Env.consAnon (.resBorrow true ℓ α α p [] β (some β) f) Ω')) :
+    (Env.consAnon (.resBorrow true ℓ α α p [] β (some β) f) Ω').BorrowDepAcyclic := by
   let R : LoanId → LoanId → Prop := fun a b => BorrowDep Ω a b 0
   let S := BorrowGraphCut R ℓ v.zeroLoans
   have htrans : ∀ {a b c}, R a b → R b c → R a c := fun h₀ h₁ => .trans rfl h₀ h₁
@@ -282,10 +282,10 @@ theorem Env.BorrowDepAcyclic.borrow_reserved {D : BC.DeclCtx} {Δ : TyVarCtx}
     intro t ht
     simp only [S, BorrowGraphCut]
     exact ⟨htargets t ht, t, ht, Or.inl rfl⟩
-  have hroot : EnvRead (Env.consAnon (.resBorrow ℓ α α p [] β (some β) f) Ω')
-      ⟨0, []⟩ (.resBorrow ℓ α α p [] β (some β) f) := .base rfl (.base rfl rfl)
+  have hroot : EnvRead (Env.consAnon (.resBorrow true ℓ α α p [] β (some β) f) Ω')
+      ⟨0, []⟩ (.resBorrow true ℓ α α p [] β (some β) f) := .base rfl (.base rfl rfl)
   have hloan :=
-    (consAnon_envRead_succ (v := Value.resBorrow ℓ α α p [] β (some β) f)).mpr hw.read_written
+    (consAnon_envRead_succ (v := Value.resBorrow true ℓ α α p [] β (some β) f)).mpr hw.read_written
   have hout : Ω'.BorrowBound S := by
     intro i w hlookup
     apply w.borrowBound_of_reads
@@ -293,7 +293,7 @@ theorem Env.BorrowDepAcyclic.borrow_reserved {D : BC.DeclCtx} {Δ : TyVarCtx}
     have hbound := ((hignore hlookup).read hread).root hid b hb
     rcases hbound with heq | hbound
     · subst a
-      have hread' : EnvRead (Env.consAnon (.resBorrow ℓ α α p [] β (some β) f) Ω')
+      have hread' : EnvRead (Env.consAnon (.resBorrow true ℓ α α p [] β (some β) f) Ω')
           ⟨i + 1, P⟩ u := .base hlookup hread
       cases u with
       | mutBorrow | cyclicMutBorrow =>
@@ -317,7 +317,7 @@ theorem Env.BorrowDepAcyclic.borrow_reserved {D : BC.DeclCtx} {Δ : TyVarCtx}
       | fakeMutLoan | shrLoan | shrBorrow | deadShrBorrow | adt | bot | resBorrow | activatedResLoan
       | activatedResBorrow | cyclicResBorrow => cases hid
     · exact hbound
-  have hfinal : (Env.consAnon (.resBorrow ℓ α α p [] β (some β) f) Ω').BorrowBound S := by
+  have hfinal : (Env.consAnon (.resBorrow true ℓ α α p [] β (some β) f) Ω').BorrowBound S := by
     apply Env.borrowBound_consAnon_iff.mpr
     exact ⟨trivial, hout⟩
   apply hfinal.acyclic

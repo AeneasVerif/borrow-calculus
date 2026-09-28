@@ -192,7 +192,7 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   case refl => intro Α Λ v v' he h; subst v'; exact h
   case transRule => intro Α Λ v u v' h₁ h₂ ih₁ ih₂ h; exact ih₂ (ih₁ h)
   case resBorrow =>
-    intro Α Λ v v' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' hα hβ hpre hseq hf h
+    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' hα hβ hpre hseq hf hres h
     subst v'
     simp only [Value.CyclicBaseShape]
   case cyclicResBorrow =>

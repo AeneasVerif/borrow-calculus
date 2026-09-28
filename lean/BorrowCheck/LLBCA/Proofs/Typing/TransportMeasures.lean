@@ -44,7 +44,7 @@ noncomputable def Value.transportWork : Value → Nat
   | .resLoan _ _ α₀ α p v _ β₀ β f ts =>
       1 + sizeOf α₀ + sizeOf α + sizeOf β₀ + sizeOf β +
         bcValueWork p + v.transportWork + bcValueWork f + bcListWork ts
-  | .resBorrow _ α₀ α p ts β₀ β f =>
+  | .resBorrow _ _ α₀ α p ts β₀ β f =>
       1 + sizeOf α₀ + sizeOf α + sizeOf β₀ + sizeOf β +
         bcValueWork p + bcListWork ts + bcValueWork f
   | .activatedResLoan α p c β f v =>
@@ -86,7 +86,7 @@ def Value.NoHardPending (Alpha : Finset Lifetime) : Value → Prop
   | .deadShrBorrow _ _ (some v) => v.NoHardPending Alpha
   | .resLoan _ _ α₀ _ _ v _ β₀ β _ _ =>
       α₀ ∉ Alpha ∧ β₀ ∉ Alpha ∧ β ∉ Alpha ∧ v.NoHardPending Alpha
-  | .resBorrow _ α₀ α _ _ β₀ _ _ => α₀ ∉ Alpha ∧ α ∉ Alpha ∧ β₀ ∉ Alpha
+  | .resBorrow _ _ α₀ α _ _ β₀ _ _ => α₀ ∉ Alpha ∧ α ∉ Alpha ∧ β₀ ∉ Alpha
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.NoHardPending Alpha
   | .cyclicResLoan _ _ β₀ β _ _ v => β₀ ∉ Alpha ∧ β ∉ Alpha ∧ v.NoHardPending Alpha
   | .cyclicResBorrow _ β₀ _ _ _ _ => β₀ ∉ Alpha
@@ -120,7 +120,7 @@ noncomputable def Value.hardCount (Alpha : Finset Lifetime) : Value → Nat
   | .resLoan _ _ α₀ _ _ v _ β₀ β _ _ =>
       (if α₀ ∈ Alpha then 1 else 0) + (if β₀ ∈ Alpha then 1 else 0) +
         (if β ∈ Alpha then 1 else 0) + v.hardCount Alpha
-  | .resBorrow _ α₀ α _ _ β₀ _ _ =>
+  | .resBorrow _ _ α₀ α _ _ β₀ _ _ =>
       (if α₀ ∈ Alpha then 1 else 0) + (if α ∈ Alpha then 1 else 0) + (if β₀ ∈ Alpha then 1 else 0)
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.hardCount Alpha
   | .cyclicResLoan _ _ β₀ β _ _ v =>

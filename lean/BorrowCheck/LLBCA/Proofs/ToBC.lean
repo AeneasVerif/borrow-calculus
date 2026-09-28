@@ -72,9 +72,12 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
     (resLoanHidden : ∀ {ℓ α₀ α τ_p inner β₀ β τ_f τs},
       v = .resLoan false ℓ α₀ α τ_p inner false β₀ β τ_f τs →
       τ = latestFuture τ_f τs → P)
-    (resBorrow : ∀ {ℓ α₀ α τ_p τs β₀ β τ_f},
-      v = .resBorrow ℓ α₀ α τ_p τs β₀ β τ_f →
+    (resBorrowReserved : ∀ {ℓ α₀ α τ_p τs β₀ β τ_f},
+      v = .resBorrow true ℓ α₀ α τ_p τs β₀ β τ_f →
       τ = .resBorrow (some α) (latestFuture τ_p τs) β τ_f → P)
+    (resBorrowMutable : ∀ {ℓ α₀ α τ_p τs β₀ β τ_f},
+      v = .resBorrow false ℓ α₀ α τ_p τs β₀ β τ_f →
+      τ = .mutBorrow β τ_f (latestFuture τ_p τs) → P)
     (activatedResLoan : ∀ {α τ_p τ_c β τ_f inner},
       v = .activatedResLoan α τ_p τ_c β τ_f inner →
       τ = .resLoan α τ_p τ_c β τ_f → P)
@@ -136,8 +139,10 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
           | false => exact resLoanHidden rfl (by simpa only [Value.toBC] using h.symm)
           | true => exact resLoanVisible rfl (by simpa only [Value.toBC] using h.symm)
       | true => exact resLoanReserved rfl (by simpa only [Value.toBC] using h.symm)
-  | resBorrow ℓ α₀ α τ_p τs β₀ β τ_f =>
-      exact resBorrow rfl (by simpa only [Value.toBC] using h.symm)
+  | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f =>
+      cases res with
+      | false => exact resBorrowMutable rfl (by simpa only [Value.toBC] using h.symm)
+      | true => exact resBorrowReserved rfl (by simpa only [Value.toBC] using h.symm)
   | activatedResLoan α τ_p τ_c β τ_f inner =>
       exact activatedResLoan rfl (by simpa only [Value.toBC] using h.symm)
   | activatedResBorrow α τ_p β τ_f inner =>
@@ -317,11 +322,16 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
           simp only [Value.toBC, Value.resLoan.sizeOf_spec,
             BC.Value.resLoan.sizeOf_spec, Option.some.sizeOf_spec]
           omega
-  | resBorrow ℓ α₀ α τ_p τs β₀ β τ_f =>
+  | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f =>
       have hp := latestFuture_sizeOf_le τ_p τs
-      simp only [Value.toBC, Value.resBorrow.sizeOf_spec,
-        BC.Value.resBorrow.sizeOf_spec, Option.some.sizeOf_spec]
-      omega
+      cases res with
+      | false =>
+          simp only [Value.toBC, Value.resBorrow.sizeOf_spec, BC.Value.mutBorrow.sizeOf_spec]
+          omega
+      | true =>
+          simp only [Value.toBC, Value.resBorrow.sizeOf_spec,
+            BC.Value.resBorrow.sizeOf_spec, Option.some.sizeOf_spec]
+          omega
   | activatedResLoan α τ_p τ_c β τ_f inner =>
       simp only [Value.toBC, Value.activatedResLoan.sizeOf_spec,
         BC.Value.resLoan.sizeOf_spec]

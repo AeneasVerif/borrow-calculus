@@ -11,9 +11,9 @@ theorem SharedSubtypeVT.pendingBorrow_not_live_mutBorrow
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {ℓ : LoanId} {α₀ α β₀ γ : Lifetime} {β : Option Lifetime}
     {p f promise current : BC.Value} {ts : List BC.Value}
-    (hv : (Value.resBorrow ℓ α₀ α p ts β₀ β f).AllValidLifetimes Γ)
+    (hv : (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f).AllValidLifetimes Γ)
     (hγ : BC.LftLive Γ γ)
-    (h : SharedSubtypeVT D Δ Γ (.resBorrow ℓ α₀ α p ts β₀ β f)
+    (h : SharedSubtypeVT D Δ Γ (.resBorrow res_b ℓ α₀ α p ts β₀ β f)
       (.mutBorrow (some γ) promise current)) : False := by
   cases h with
   | resBorrow he hα hβ hm hf hs =>
@@ -37,16 +37,16 @@ theorem SharedSubtypeVT.pendingBorrow_initial_current
     {ℓ : LoanId} {α₀ α β₀ γ : Lifetime} {β reservation : Option Lifetime}
     {p f promise future : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed)
-    (hw : (Value.resBorrow ℓ α₀ α p ts β₀ β f).WellFormed D Δ Γ Α allow)
-    (hv : (Value.resBorrow ℓ α₀ α p ts β₀ β f).AllValidLifetimes Γ)
+    (hw : (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f).WellFormed D Δ Γ Α allow)
+    (hv : (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f).AllValidLifetimes Γ)
     (hγ : BC.LftLive Γ γ)
-    (h : SharedSubtypeVT D Δ Γ (.resBorrow ℓ α₀ α p ts β₀ β f)
+    (h : SharedSubtypeVT D Δ Γ (.resBorrow res_b ℓ α₀ α p ts β₀ β f)
       (.resBorrow reservation promise (some γ) future)) :
     BC.SharedSubtype D Δ.toBC Γ p promise := by
   cases h with
   | resBorrow he hα hβ hm hf hs =>
       cases he
-      have hp := (hw.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.1
+      have hp := (hw.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.1
       exact .transRule hp (hs.resBorrow_components hγ).2.2.2
   | resBorrowDeadRight he hi =>
       cases he

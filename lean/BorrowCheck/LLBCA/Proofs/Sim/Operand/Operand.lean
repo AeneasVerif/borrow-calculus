@@ -930,10 +930,15 @@ private theorem ToBC.frozenDeep
               simp only [Value.toBC, BCValueAllFrozenDeep]
               exact ⟨hfrozen.2.1, hfrozen.2.2.2.1, hfrozen.2.2.2.2.2.1,
                 ih (sizeOf c) (by simp at hsize; omega) hfrozen.2.2.2.2.1 rfl, hf⟩
-      | resBorrow =>
-          simp only [Value.toBC, BCValueAllFrozenDeep]
-          exact ⟨hfrozen.2.1, hfrozen.2.2.2.1,
-            latestFuture_allFrozenDeep hfrozen.2.2.2.2.1 hfrozen.2.2.2.2.2.2, hfrozen.2.2.2.2.2.1⟩
+      | resBorrow res =>
+          have hs := latestFuture_allFrozenDeep hfrozen.2.2.2.2.1 hfrozen.2.2.2.2.2.2
+          cases res with
+          | false =>
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              exact ⟨hfrozen.2.2.2.1, hfrozen.2.2.2.2.2.1, hs⟩
+          | true =>
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              exact ⟨hfrozen.2.1, hfrozen.2.2.2.1, hs, hfrozen.2.2.2.2.2.1⟩
       | activatedResLoan =>
           simp only [Value.toBC, BCValueAllFrozenDeep]
           exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.2.1, hfrozen.2.2.2.2.1, hfrozen.2.2.2.2.2⟩
@@ -1059,8 +1064,8 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hτ
       subst hτ'
       apply Value.toBC_cases hto
-      case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan | activatedResBorrow
-      | cyclicResLoanVisible | cyclicResBorrow =>
+      case resLoanReserved | resLoanVisible | resBorrowReserved | resBorrowMutable
+      | activatedResLoan | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
           intros
           simp only [reduceCtorEq] at *
       case resLoanHidden =>
@@ -1181,8 +1186,8 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       rename_i vSource vTarget name
       subst_vars
       apply Value.toBC_cases hto
-      case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan | activatedResBorrow
-      | cyclicResLoanVisible | cyclicResBorrow =>
+      case resLoanReserved | resLoanVisible | resBorrowReserved | resBorrowMutable
+      | activatedResLoan | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
           intros
           simp only [reduceCtorEq] at *
       case resLoanHidden =>

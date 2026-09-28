@@ -69,7 +69,7 @@ theorem Value.cyclicSnapshot_frozen
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1,
         c.cyclicSnapshot_frozen bases hidden hf.2.2.2.2.1, hf.2.2.2.2.2⟩
-  | resBorrow ℓ a₀ α p ts b₀ β f =>
+  | resBorrow res_b ℓ a₀ α p ts b₀ β f =>
       cases hidden with
       | false => exact hf
       | true =>
@@ -186,11 +186,11 @@ theorem Value.cyclicSnapshot_frozen_forgettable
         ((hdec.mono (BC.Ctx.Le.kill_self Γ α)).trans hs)
         (Value.cyclicSnapshot_frozen_forgettable hidden hD hv.2.2.2.1 hw.2.2.2.1
           hbc hfr.2.2.2.2.1 hf) hfuture
-  | @resBorrow Α_f inside v ℓ a₀ α b₀ β p f ts he hf =>
+  | @resBorrow Α_f inside res_b v ℓ a₀ α b₀ β p f ts he hf =>
       subst v
       cases hidden with
       | false =>
-          exact .resBorrow (ℓ := ℓ) (α₀ := a₀) (α := α) (β₀ := b₀)
+          exact .resBorrow (res := res_b) (ℓ := ℓ) (α₀ := a₀) (α := α) (β₀ := b₀)
             (by simp only [Value.cyclicSnapshot, Bool.false_eq_true, ↓reduceIte]) hf
       | true =>
           rw [Value.cyclicSnapshot] at hw ⊢
@@ -198,12 +198,12 @@ theorem Value.cyclicSnapshot_frozen_forgettable
           have hsub : BC.Subtype D Δ.toBC Γ Α_f
               (.mutBorrow β f p) (.mutBorrow β f (latestFuture p ts)) :=
             .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
-              (hv.2.2.2.1.mem_subtype (latestFuture_mem p ts))
-          have hhead := hw.toBC
-          simp only [Value.toBC, ↓reduceIte, latestFuture_repeat_eq, BC.Value.WellFormed] at hhead
+              (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts))
           have hwbc : (BC.Value.mutBorrow β f p).WellFormed D Δ.toBC := by
             simp only [BC.Value.WellFormed]
-            exact ⟨hhead.1.symm, hhead.2.2, hhead.2.1⟩
+            have hc := hw.2.2.2.2.2.1
+            simp only [↓reduceIte, latestFuture_repeat_eq] at hc
+            exact ⟨hc.symm, hw.2.2.2.2.2.2.2.1, hw.2.2.2.2.2.2.1⟩
           simpa only [↓reduceIte, latestFuture_repeat_eq] using
             BC.Forgettable.of_subtype hD hwbc hsub hf
   | cyclicResLoan he hf =>
@@ -393,17 +393,17 @@ theorem Value.cyclicSnapshot_wellFormed
       obtain ⟨hd, ht, hf⟩ := hv.2.2.2.2.2.2.2.1 he
       exact ⟨hd, hr.hasType_lower (.refl _) ho hv.2.2.2.1 hc ht,
         hr.forgettable_lower hD ho hv.2.2.2.1 hc hf⟩
-  | resBorrow ℓ a₀ α p ts b₀ β f =>
+  | resBorrow res_b ℓ a₀ α p ts b₀ β f =>
       cases hidden with
       | false => exact hv
       | true =>
-          have hp := (hv.2.2.2.1.mem_subtype (latestFuture_mem p ts)).toCompat hD hv.2.2.2.2.2.1
-          refine ⟨hv.1, hv.2.1, hv.2.2.1, subtypeSequence.repeat ∅ p ts.length,
-            ?_, hv.2.2.2.2.2.1, hv.2.2.2.2.2.2.1, ?_⟩
-          · simpa only [↓reduceIte, latestFuture_repeat_eq] using hp.trans hv.2.2.2.2.1
+          have hp := (hv.2.2.2.2.1.mem_subtype (latestFuture_mem p ts)).toCompat hD hv.2.2.2.2.2.2.1
+          refine ⟨hv.1, hv.2.1, hv.2.2.1, hv.2.2.2.1, subtypeSequence.repeat ∅ p ts.length,
+            ?_, hv.2.2.2.2.2.2.1, hv.2.2.2.2.2.2.2.1, ?_⟩
+          · simpa only [↓reduceIte, latestFuture_repeat_eq] using hp.trans hv.2.2.2.2.2.1
           · intro τ hτ
             obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
-            exact hv.2.2.2.2.2.1
+            exact hv.2.2.2.2.2.2.1
   | cyclicResBorrow ℓ b₀ β f p ts =>
       cases hidden with
       | false => exact hv

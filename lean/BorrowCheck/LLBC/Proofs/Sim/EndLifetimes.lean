@@ -332,10 +332,17 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
   | resBorrow hv hv' hp hlen hs hf =>
       intro h
       subst hv; subst hv'
-      simp only [Value.noLifetimeFor, Value.toBC] at h ⊢
+      rename_i res ℓ α₀ α β₀ β p p' f f' ts ts'
+      simp only [Value.noLifetimeFor] at h
       have hp' := latest_end hp
         (List.forall₂_of_length_eq_of_get hlen (fun i hi hj => hs i hi))
-      exact .resBorrow rfl rfl (liveOpt_end_stable h.2.1) (liveOpt_end_stable h.2.2.2) hp' hf
+      cases res with
+      | false =>
+          simp only [Value.toBC]
+          exact .mutBorrow_valid h.2.2.2 hf hp'
+      | true =>
+          simp only [Value.toBC]
+          exact .resBorrow rfl rfl (liveOpt_end_stable h.2.1) (liveOpt_end_stable h.2.2.2) hp' hf
   | cyclicResBorrow hv hv' hp hlen hs hf =>
       intro h
       subst hv; subst hv'
@@ -1064,7 +1071,11 @@ private theorem latest_subst (σ : Lifetime → Lifetime) (τ : BC.Value) (ts : 
 theorem Value.toBC_substLifetimes_eq (σ : Lifetime → Lifetime) (v : Value) :
     (v.substLifetimes σ).toBC = v.toBC.substLifetimes σ := by
   cases v with
-  | resBorrow | cyclicResBorrow =>
+  | resBorrow res =>
+      cases res with
+      | false => simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes, latest_subst]
+      | true => simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes, latest_subst]
+  | cyclicResBorrow =>
       simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes, latest_subst]
   | activatedResBorrow | activatedResLoan =>
       simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]

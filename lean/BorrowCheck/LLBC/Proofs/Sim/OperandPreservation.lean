@@ -23,7 +23,7 @@ def Value.operandLayout (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → BC.Value
   | .shrLoan _ _ _ v => v.operandLayout D Δ
   | .tuple vs => .tuple (vs.map (Value.operandLayout D Δ))
   | .mutLoan _ _ _ _ τ _ | .cyclicMutLoan _ _ _ τ _ => τ.subst Δ.layoutSubst
-  | .resBorrow _ _ _ τ _ _ _ _ | .cyclicResBorrow _ _ _ _ τ _ =>
+  | .resBorrow _ _ _ _ τ _ _ _ _ | .cyclicResBorrow _ _ _ _ τ _ =>
       .mutBorrow none (τ.subst Δ.layoutSubst) (τ.subst Δ.layoutSubst)
   | .resLoan _ _ _ _ _ _ _ _ _ τ _ | .cyclicResLoan _ _ _ _ τ _ _ =>
       τ.subst Δ.layoutSubst

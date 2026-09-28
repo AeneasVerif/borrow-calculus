@@ -275,10 +275,10 @@ inductive DirectSimpleEnd (Γ : BC.LftCtx)
       (¬ BC.LftLiveOpt Γ α) → BC.LftLive Γ α₀ →
       EnvWrite Ω π (.resLoan res ℓ α₀ none p c vis β₀ β f ts) Ω' →
       DirectSimpleEnd Γ Ω Ω'
-  | resBorrowKeep : ∀ {π ℓ α₀ α p ts β₀ β f},
-      EnvRead Ω π (.resBorrow ℓ α₀ α p ts β₀ β f) →
+  | resBorrowKeep : ∀ {π res_b ℓ α₀ α p ts β₀ β f},
+      EnvRead Ω π (.resBorrow res_b ℓ α₀ α p ts β₀ β f) →
       (¬ BC.LftLiveOpt Γ β) → BC.LftLive Γ β₀ →
-      EnvWrite Ω π (.resBorrow ℓ α₀ α p ts β₀ none f) Ω' →
+      EnvWrite Ω π (.resBorrow res_b ℓ α₀ α p ts β₀ none f) Ω' →
       DirectSimpleEnd Γ Ω Ω'
   | cyclicResBorrowKeep : ∀ {π ℓ β₀ β f p ts},
       EnvRead Ω π (.cyclicResBorrow ℓ β₀ β f p ts) →
@@ -651,12 +651,12 @@ private theorem Env.simpleEndStep
         simp only [BC.LftLiveOpt, not_true_eq_false, if_false]
         omega
   | resBorrow hr hd =>
-      rename_i ℓ α₀ α p ts β₀ β f
+      rename_i res_b ℓ α₀ α p ts β₀ β f
       subst hr
       have hobs : ¬ BC.LftLiveOpt (Γ.killSet Alpha) β :=
         fun hb => hd ⟨hnoHard.1, hnoHard.2.1, hnoHard.2.2, hb⟩
       obtain ⟨Ω', hw⟩ := hread.write_exists
-        (new := .resBorrow ℓ α₀ α p ts β₀ none f)
+        (new := .resBorrow res_b ℓ α₀ α p ts β₀ none f)
       refine ⟨Ω', .resBorrowKeep hread hobs hnoHard.2.2 hw,
         hw.allValid hall hread ?_, hw.allNoHard hhard hread ?_, ?_⟩
       · exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, trivial, hvalid.2.2.2.2⟩

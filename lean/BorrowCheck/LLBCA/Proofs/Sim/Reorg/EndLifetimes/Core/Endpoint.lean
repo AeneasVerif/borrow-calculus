@@ -414,11 +414,18 @@ theorem DirectSimpleEnd.endTarget
           simp only [Value.toBC] at hold ⊢
           exact BC.Value.EndLifetimes.resLoan_observers hold (by simp [BC.endLifetime, hdead]) rfl
   | resBorrowKeep hr hd hl hw =>
+      rename_i π res_b ℓ α₀ α p ts β₀ β f
       have hdead := BC.LftDead.iff_not_liveNonempty.mpr (fun h => hd h.valid)
       refine BC.Env.EndLifetimes.write_left_llbca hend hr hw ?_
       intro target hold
-      simp only [Value.toBC] at hold ⊢
-      exact BC.Value.EndLifetimes.resBorrow_observers hold rfl (by simp [BC.endLifetime, hdead])
+      cases res_b with
+      | false =>
+          simp only [Value.toBC] at hold ⊢
+          obtain ⟨p, c, rfl, hp, hc⟩ := hold.mutBorrow_inv
+          exact .mutBorrowDead rfl (by simp [BC.endLifetime, hdead]) .empty hp hc
+      | true =>
+          simp only [Value.toBC] at hold ⊢
+          exact BC.Value.EndLifetimes.resBorrow_observers hold rfl (by simp [BC.endLifetime, hdead])
   | cyclicResBorrowKeep hr hd hl hw =>
       have hdead := BC.LftDead.iff_not_liveNonempty.mpr (fun h => hd h.valid)
       refine BC.Env.EndLifetimes.write_left_llbca hend hr hw ?_

@@ -620,7 +620,7 @@
 
 #let avrl(res, l, a0, a, tp, vc, vis, b0, b, tf, ts) = $#kw("RL") thin #res thin #l thin (#a0, #a) thin (#tp | #vc) thin #vis thin (#b0, #b) thin #tf thin #ts$
 
-#let avrb(l, a0, a, tp, ts, b0, b, tf) = $#kw("RB") thin #l thin (#a0, #a) thin #tp thin #ts thin (#b0, #b) thin #tf$
+#let avrb(res, l, a0, a, tp, ts, b0, b, tf) = $#kw("RB") thin #res thin #l thin (#a0, #a) thin #tp thin #ts thin (#b0, #b) thin #tf$
 
 #let avarl(a, tp, tc, b, tf, v) = $#kw("ARL") thin #a thin (#tp | #tc) thin #b thin #tf thin #v$
 

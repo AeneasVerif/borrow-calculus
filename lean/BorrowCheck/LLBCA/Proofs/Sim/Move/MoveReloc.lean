@@ -1593,7 +1593,7 @@ theorem reloc_in_borrow {Ω : Env} {v w0 w' r : Value}
       r'.mutBorrowId = some ℓ := by
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨α₀, α, τ_p, w, rfl⟩ | ⟨β, τ_p, τ_c, w, rfl⟩ |
-    ⟨α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨β₀, β, f, p, ts, rfl⟩
+    ⟨res_b, α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨β₀, β, f, p, ts, rfl⟩
   · obtain ⟨source, current₀, hrel, hsrc⟩ :=
       reloc_in_mutBorrow hlook hreadV hwrite hread
     exact ⟨source, _, hrel, hsrc, rfl⟩
@@ -1751,12 +1751,12 @@ theorem wf_move_relocate {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
             exact ⟨π_l, vis, α, τ_f, τs, hloan, htype⟩
           · intro π res vis ℓ α₀ β₀ β α p f ts c hr
             obtain ⟨π₀, c₀, hrel, hr₀⟩ := reloc_in_resLoan hlook hreadV hwrite hr
-            obtain ⟨π_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hr₀
+            obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hr₀
             obtain ⟨π_b', hrel_b, hb'⟩ := reloc_out_simple hlook hreadV
               (EnvWrite.base hlook hwrite rfl)
               ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
-            exact ⟨π_b', α_b, β_b, p_b, f_b, ts_b, hb', hp, hf⟩
-          · intro π ℓ α₀ α β₀ β p f ts hr
+            exact ⟨π_b', res_b, α_b, β_b, p_b, f_b, ts_b, hb', hp, hf⟩
+          · intro π res_b ℓ α₀ α β₀ β p f ts hr
             obtain ⟨π₀, hrel, hr₀⟩ := reloc_in_simple hlook hreadV hwrite
               ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
             obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hr₀

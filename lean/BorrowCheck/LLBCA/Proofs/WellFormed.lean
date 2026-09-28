@@ -1613,9 +1613,9 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
               fun hv => ⟨hΓΓ'.lftDead (hh hv).1, (hh hv).2.1.mono hΓΓ',
                 (hh hv).2.2.mono hΓΓ'⟩, fun hv => hΓΓ'.lftDead (hvis hv), hp, hf, hts⟩
         | resBorrow =>
-            obtain ⟨ha, hb, hab, hs, hc, hp, hf, hts⟩ := hwf
+            obtain ⟨ha, hb, hab, hres, hs, hc, hp, hf, hts⟩ := hwf
             exact ⟨hΓΓ'.lftLe ha, hΓΓ'.lftLe hb, hΓΓ'.lftLe hab,
-              hs.mono hΓΓ', hc, hp, hf, hts⟩
+              fun hr => hΓΓ'.lftDead (hres hr), hs.mono hΓΓ', hc, hp, hf, hts⟩
         | activatedResLoan =>
             exact ⟨hΓΓ'.lftDead hwf.1, hwf.2.1,
               ih hDeadBack hwf.2.2.1 (by simp at hsize; omega), hwf.2.2.2.mono hΓΓ'⟩
@@ -2263,13 +2263,19 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
                 simp only [Value.toBC, BC.Value.WellFormed]
                 have hfl := BC.Compat.ofShape hf hlatest hs.latestFuture_shape.symm
                 exact ⟨hcp.symm, hpf.trans hfl, hp, ih hc (by simp at hsize; omega), hlatest⟩
-        | resBorrow ℓ α₀ α τ_p τs β₀ β τ_f =>
-            obtain ⟨ha, hb, hab, hs, hc, hp, hf, hts⟩ := hwf
-            simp only [Value.toBC, BC.Value.WellFormed]
-            refine ⟨hc, ?_, hf⟩
-            rcases List.mem_cons.mp (latestFuture_mem τ_p τs) with heq | hmem
-            · rw [heq]; exact hp
-            · exact hts _ hmem
+        | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f =>
+            obtain ⟨ha, hb, hab, hres, hs, hc, hp, hf, hts⟩ := hwf
+            have hlatest : (latestFuture τ_p τs).WellFormed D Δ.toBC := by
+              rcases List.mem_cons.mp (latestFuture_mem τ_p τs) with heq | hmem
+              · rw [heq]; exact hp
+              · exact hts _ hmem
+            cases res with
+            | false =>
+                simp only [Value.toBC, BC.Value.WellFormed]
+                exact ⟨hc.symm, hf, hlatest⟩
+            | true =>
+                simp only [Value.toBC, BC.Value.WellFormed]
+                exact ⟨hc, hlatest, hf⟩
         | activatedResLoan =>
             simpa only [Value.toBC] using hwf.2.1
         | activatedResBorrow =>
@@ -2481,7 +2487,7 @@ def Value.BCWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → Prop
       CompatType D v_c τ_p ∧ BC.Compat D τ_p τ_f ∧
       τ_p.WellFormed D Δ.toBC ∧ τ_f.WellFormed D Δ.toBC ∧
       ∀ τ ∈ τs, τ.WellFormed D Δ.toBC
-  | v@(.resBorrow _ _ _ τ_p τs _ _ τ_f) =>
+  | v@(.resBorrow _ _ _ _ τ_p τs _ _ τ_f) =>
       v.toBC.WellFormed D Δ.toBC ∧
       τ_p.WellFormed D Δ.toBC ∧ τ_f.WellFormed D Δ.toBC ∧
       ∀ τ ∈ τs, τ.WellFormed D Δ.toBC
@@ -2614,7 +2620,7 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
             simp only [Value.BCWellFormed]
             exact ⟨hbc, ih hc (by simp at hsize; omega), hcp, hpf, hp, hf, hts⟩
         | resBorrow =>
-            exact ⟨hwf.toBC, hwf.2.2.2.2.2⟩
+            exact ⟨hwf.toBC, hwf.2.2.2.2.2.2⟩
         | activatedResLoan =>
             exact ⟨hwf.toBC, ih hwf.2.2.1 (by simp at hsize; omega)⟩
         | activatedResBorrow =>
@@ -2857,10 +2863,15 @@ theorem Value.Frozen.toBCDeep {Γ : LftCtx} {v : Value}
               simp only [Value.toBC, BCValueAllFrozenDeep]
               exact ⟨hfrozen.2.1, hfrozen.2.2.2.1, hfrozen.2.2.2.2.2.1,
                 ih (sizeOf c) (by simp at hsize; omega) hfrozen.2.2.2.2.1 rfl, hf⟩
-      | resBorrow =>
-          simp only [Value.toBC, BCValueAllFrozenDeep]
-          exact ⟨hfrozen.2.1, hfrozen.2.2.2.1,
-            latestFuture_allFrozenDeep hfrozen.2.2.2.2.1 hfrozen.2.2.2.2.2.2, hfrozen.2.2.2.2.2.1⟩
+      | resBorrow res =>
+          have hs := latestFuture_allFrozenDeep hfrozen.2.2.2.2.1 hfrozen.2.2.2.2.2.2
+          cases res with
+          | false =>
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              exact ⟨hfrozen.2.2.2.1, hfrozen.2.2.2.2.2.1, hs⟩
+          | true =>
+              simp only [Value.toBC, BCValueAllFrozenDeep]
+              exact ⟨hfrozen.2.1, hfrozen.2.2.2.1, hs, hfrozen.2.2.2.2.2.1⟩
       | activatedResLoan =>
           simp only [Value.toBC, BCValueAllFrozenDeep]
           exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.2.1, hfrozen.2.2.2.2.1, hfrozen.2.2.2.2.2⟩

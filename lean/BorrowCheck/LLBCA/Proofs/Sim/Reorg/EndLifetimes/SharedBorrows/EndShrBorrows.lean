@@ -14,7 +14,7 @@ noncomputable def Value.endHardShrBorrows
   | .lit lv => .lit lv
   | .resLoan res ℓ α₀ α p v vis β₀ β f ts =>
       .resLoan res ℓ α₀ α p (v.endHardShrBorrows Γ) vis β₀ β f ts
-  | .resBorrow ℓ α₀ α p ts β₀ β f => .resBorrow ℓ α₀ α p ts β₀ β f
+  | .resBorrow res_b ℓ α₀ α p ts β₀ β f => .resBorrow res_b ℓ α₀ α p ts β₀ β f
   | .activatedResLoan α p c β f v => .activatedResLoan α p c β f (v.endHardShrBorrows Γ)
   | .activatedResBorrow α p β f v => .activatedResBorrow α p β f (v.endHardShrBorrows Γ)
   | .cyclicResLoan vis ℓ β₀ β f ts v => .cyclicResLoan vis ℓ β₀ β f ts (v.endHardShrBorrows Γ)

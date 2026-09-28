@@ -217,14 +217,17 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
                   | resBorrow | box | bot | adt | struct | cons => contradiction
               | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan
               | resBorrow | box | bot | adt | struct | cons => contradiction
-      | resBorrow ℓ α₀ α τ_p τs β₀ β τ_f =>
-          simp only [Value.toBC] at hforget
-          cases hforget with
-          | resBorrow he hf =>
-              cases he
-              exact .resBorrow rfl hf
-          | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan
-          | box | bot | adt | struct | cons => contradiction
+      | resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f =>
+          cases res_b with
+          | false => exact .resBorrow rfl (by simpa only [Value.toBC] using hforget)
+          | true =>
+              simp only [Value.toBC] at hforget
+              cases hforget with
+              | resBorrow he hf =>
+                  cases he
+                  exact .resBorrow rfl hf
+              | var | lit | tuple | mutBorrow | shrBorrow | mutLoan | shrLoan | resLoan
+              | box | bot | adt | struct | cons => contradiction
       | activatedResLoan α τ_p τ_c β τ_f inner =>
           simp only [Value.toBC] at hforget
           have hwhole := hforget

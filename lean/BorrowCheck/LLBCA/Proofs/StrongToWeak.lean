@@ -65,7 +65,7 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := h
       exact ⟨hc.weak hD, hcp, hpf, hp, hf, strong_sequence_weak hD hs hf⟩
   | resBorrow =>
-      obtain ⟨ha, hb, hab, hs, hc, hp, hf, hts⟩ := h
+      obtain ⟨ha, hb, hab, hres, hs, hc, hp, hf, hts⟩ := h
       have hlatest := (subtypeSequence.baseToLatest hD hp hs).toCompat hD hp
       exact ⟨hlatest.trans hc, hp, hf, strong_sequence_weak hD hs hp⟩
   | activatedResLoan =>
@@ -131,7 +131,7 @@ theorem Env.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     exact ⟨π_l, vis, α, f, ts, hl,
       BC.Subtype.toCompat h.declsWf ht (hb.weak_value hbindings).2.2.1.toBC⟩
   · intros; rename_i hl hb
-    obtain ⟨π_b, α, β, p, f, ts, hb₀, hp, hf⟩ := h.rlToRb hl
+    obtain ⟨π_b, res_b, α, β, p, f, ts, hb₀, hp, hf⟩ := h.rlToRb hl
     have hpath := h.borrowUnique hb hb₀ rfl rfl
     rw [hpath] at hb₀
     have he := hb.det hb₀

@@ -7,6 +7,44 @@ public import BorrowCheck.LLBC.Proofs.Sim.WeakOperands
 
 namespace BorrowCheck.LLBCA
 
+theorem EnvWrite.weak_heads_back_or_new
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {slot π : Path} {old new v : Value}
+    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
+    (hbindings : ∀ b ∈ Ω.bindings, b.2.WeakWellFormed D Δ)
+    (hold : EnvRead Ω slot old) (hw : EnvWrite Ω slot new Ω')
+    (hc : BC.Compat D old.toBC new.toBC) (hr : EnvRead Ω' π v) :
+    (∃ before, EnvRead Ω π before ∧
+      WeakHeads.loan before = WeakHeads.loan v ∧
+      WeakHeads.borrow before = WeakHeads.borrow v) ∨
+    ∃ Q, Read new Q v := by
+  rcases hw.read_cases hr with ⟨hd, hs⟩ | ⟨Q, he, hs⟩ |
+    ⟨Q, he, hn, before, hs, hwrite⟩
+  · exact .inl ⟨v, hs, rfl, rfl⟩
+  · exact .inr ⟨Q, hs⟩
+  · have hi := EnvRead.inside_from_prefix hs hold he
+    exact .inl ⟨before, hs,
+      hwrite.weak_heads_ancestor hD hΔ hi hn (hs.weak_value hbindings) hc⟩
+
+theorem EnvWrite.weak_heads_outside
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
+    {slot π : Path} {old new v : Value}
+    (hD : D.WellFormed) (hΔ : TyVarCtx.WellFormed D Δ Γ)
+    (hbindings : ∀ b ∈ Ω'.bindings, b.2.WeakWellFormed D Δ)
+    (hold : EnvRead Ω slot old) (hw : EnvWrite Ω slot new Ω')
+    (hc : BC.Compat D old.toBC new.toBC)
+    (hr : EnvRead Ω π v) (hn : ¬ slot.IsPrefix π) :
+    ∃ after, EnvRead Ω' π after ∧
+      WeakHeads.loan v = WeakHeads.loan after ∧
+      WeakHeads.borrow v = WeakHeads.borrow after := by
+  rcases (hw.reverse hold).read_cases hr with ⟨hd, hs⟩ | ⟨Q, he, hs⟩ |
+    ⟨Q, he, hQ, after, hs, hwrite⟩
+  · exact ⟨v, hs, rfl, rfl⟩
+  · exact (hn (he ▸ ⟨rfl, ⟨Q, rfl⟩⟩)).elim
+  · have hi := EnvRead.inside_from_prefix hs hw.read_written he
+    have he := hwrite.weak_heads_ancestor hD hΔ hi hQ (hs.weak_value hbindings) hc.symm
+    exact ⟨after, hs, he.1.symm, he.2.symm⟩
+
 theorem Env.WeakWellFormed.relocate_ordinary_heads
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hs : Ω.WeakWellFormed D Δ Γ)

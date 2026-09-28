@@ -1451,13 +1451,13 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     rw [← BC.LftCtx.addLive_kill hfresh hne] at ht'
     exact .resLoan rfl ht' (ih BC.LftSet.empty_ne hal.2.2.2.2.1 ⟨∅, hw.2.2.2.1⟩) hf'
   case resBorrow =>
-    intro Α inside source ℓ a₀ a b₀ β p f ts hv hf hΑ hal hw
+    intro Α inside res_b source ℓ a₀ a b₀ β p f ts hv hf hΑ hal hw
     subst hv
     obtain ⟨Α_w, hw⟩ := hw
-    have hcurrentWf := BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.1 hw.2.2.2.2.2.2.2
+    have hcurrentWf := BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.2.1 hw.2.2.2.2.2.2.2.2
     have hcurrentLive := BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.1 hal.2.2.2.2.2.2
     have hmbWf : BC.Value.WellFormed D Δ.toBC (.mutBorrow β f (latestFuture p ts)) :=
-      BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hw.2.2.2.2.1.symm, hw.2.2.2.2.2.2.1, hcurrentWf⟩
+      BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hw.2.2.2.2.2.1.symm, hw.2.2.2.2.2.2.2.1, hcurrentWf⟩
     have hmbLive : BC.Value.AllValidLifetimes Γ (.mutBorrow β f (latestFuture p ts)) :=
       ⟨hal.2.2.2.1, hal.2.2.2.2.2.1, hcurrentLive⟩
     exact .resBorrow rfl (BC.Forgettable.addLive hD hfresh hΑ hmbWf
@@ -1759,12 +1759,14 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
               HasType.addLive hD hfresh BC.LftSet.empty_ne hc hlc
                 (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hlp) ht,
               Forgettable.addLive hD hfresh BC.LftSet.empty_ne hlc hc hfc⟩
-        | resBorrow ℓ a₀ a p ts b₀ β f =>
-            obtain ⟨ha, hβ, hab, hseq, hcompat, hp, hf, hs⟩ := h
+        | resBorrow res_b ℓ a₀ a p ts b₀ β f =>
+            obtain ⟨ha, hβ, hab, hres, hseq, hcompat, hp, hf, hs⟩ := h
             obtain ⟨hla₀, hla, hlb₀, hlβ, hlp, hlf, hls⟩ := hal
             exact ⟨BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hla₀) ha,
               BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hlβ) hβ,
               BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hla₀) hab,
+              fun hr => BC.LftDead.addLive_of_ne hfresh
+                (BC.LftLiveOpt.ne_fresh hfresh hla) (hres hr),
               subtypeSequence.addLive hD hfresh BC.LftSet.empty_ne hp hlp hls hseq,
               hcompat, hp, hf, hs⟩
         | cyclicResLoan vis ℓ b₀ b f ts c =>
@@ -2095,7 +2097,7 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
           (BC.Value.wellFormed_killOutside hD hwp'))
   | resBorrow he ha hb hm hf hs =>
       subst he
-      rename_i p f f' view ts ℓ a₀ a b₀ γ' β β'
+      rename_i p f f' view ts res_b ℓ a₀ a b₀ γ' β β'
       let Ξ := BC.LftCtx.without (Γ.live ∪ Γ'.live) α
       obtain ⟨hctx, hlive⟩ := FreshSupport.twoContexts hfreshΓ hfreshΓ'
       have hview : view.WellFormed D Δ.toBC ∧ BC.Compat D p view := by
@@ -2592,15 +2594,15 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hall.2.1)
       htype
   · intro π_l res vis ℓ a₀ b₀ b γ p f ts c hl
-    obtain ⟨π_b, a, β, p_b, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hl
+    obtain ⟨π_b, res_b, a, β, p_b, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hl
     have hll := h.allLive_read hl
     have hlb := h.allLive_read hb
     obtain ⟨_, hwl⟩ := h.toWellFormed.wellFormed_read hl
     obtain ⟨_, hwb⟩ := h.toWellFormed.wellFormed_read hb
-    exact ⟨π_b, a, β, p_b, f_b, ts_b, hb,
+    exact ⟨π_b, res_b, a, β, p_b, f_b, ts_b, hb,
       transport hwl.2.2.2.2.2.2.2.2.2.1 hll.2.2.2.2.2.1 hlb.2.2.2.2.1 hp,
-      transport hwb.2.2.2.2.2.2.1 hlb.2.2.2.2.2.1 hll.2.2.2.2.2.2.1 hf⟩
-  · intro π_b ℓ a₀ a b₀ β p f ts hb
+      transport hwb.2.2.2.2.2.2.2.1 hlb.2.2.2.2.2.1 hll.2.2.2.2.2.2.1 hf⟩
+  · intro π_b res_b ℓ a₀ a b₀ β p f ts hb
     obtain ⟨π_l, res, vis, γ, b, p_l, f_l, ts_l, c, hl, hp, hf⟩ := h.rbToRl hb
     have hll := h.allLive_read hl
     have hlb := h.allLive_read hb
@@ -2608,7 +2610,7 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {
     obtain ⟨_, hwb⟩ := h.toWellFormed.wellFormed_read hb
     exact ⟨π_l, res, vis, γ, b, p_l, f_l, ts_l, c, hl,
       transport hwl.2.2.2.2.2.2.2.2.2.1 hll.2.2.2.2.2.1 hlb.2.2.2.2.1 hp,
-      transport hwb.2.2.2.2.2.2.1 hlb.2.2.2.2.2.1 hll.2.2.2.2.2.2.1 hf⟩
+      transport hwb.2.2.2.2.2.2.2.1 hlb.2.2.2.2.2.1 hll.2.2.2.2.2.2.1 hf⟩
   · intro π_l vis ℓ b₀ b f ts c hl
     obtain ⟨π_b, β, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hl
     have hll := h.allLive_read hl

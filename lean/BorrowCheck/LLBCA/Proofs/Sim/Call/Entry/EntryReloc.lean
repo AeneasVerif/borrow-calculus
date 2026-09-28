@@ -24,7 +24,7 @@ private theorem borrow_nonempty {v : Value} {ℓ : LoanId}
     (h : v.mutBorrowId = some ℓ) : v.loans ≠ [] := by
   rcases Value.mutBorrowId_eq_some_iff.mp h with
     ⟨α₀, α, τ, w, rfl⟩ | ⟨α, τ_p, τ_c, w, rfl⟩ |
-    ⟨α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨β₀, β, f, p, ts, rfl⟩
+    ⟨res_b, α₀, α, p, ts, β₀, β, f, rfl⟩ | ⟨β₀, β, f, p, ts, rfl⟩
   · simp [Value.loans]
   · simp [Value.loans]
   · simp [Value.loans]

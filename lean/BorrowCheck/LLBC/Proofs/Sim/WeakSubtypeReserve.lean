@@ -54,8 +54,8 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     apply Subtype.transRule ih₀
     simpa [Finset.union_assoc] using h₁
   case resBorrow =>
-    intro Α Λ v v' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' hα hβ hpre hseq hf
-    exact .resBorrow hv hv' hα hβ hpre hseq hf
+    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' hα hβ hpre hseq hf hres
+    exact .resBorrow hv hv' hα hβ hpre hseq hf hres
   case cyclicResBorrow =>
     intro Α Λ v v' ℓ β₀ β β' f f' p ts ts' hv hv' hβ hpre hf hseq
     exact .cyclicResBorrow hv hv' hβ hpre hf hseq

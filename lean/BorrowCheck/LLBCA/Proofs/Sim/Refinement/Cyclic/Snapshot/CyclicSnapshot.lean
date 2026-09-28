@@ -43,8 +43,8 @@ def Value.cyclicSnapshot (bases : LoanId → BC.Value) (hidden : Bool) : Value �
       .cyclicMutLoan vis ℓ α (bases ℓ) (List.replicate τs.length (bases ℓ))
   | .resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       .resLoan res ℓ α₀ α p (c.cyclicSnapshot bases hidden) vis β₀ β f ts
-  | .resBorrow ℓ α₀ α p ts β₀ β f =>
-      .resBorrow ℓ α₀ α p (if hidden then List.replicate ts.length p else ts) β₀ β f
+  | .resBorrow res_b ℓ α₀ α p ts β₀ β f =>
+      .resBorrow res_b ℓ α₀ α p (if hidden then List.replicate ts.length p else ts) β₀ β f
   | .activatedResLoan α p c β f v =>
       let w := v.cyclicSnapshot bases hidden
       .activatedResLoan α p c β (if hidden && β.isNone then w.toBC else f) w
@@ -219,13 +219,13 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       exact ⟨rfl, c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.2.2.2.1 hw.2.2.2.1
         (hb.subread (Read.resLoan rfl rfl (.base rfl rfl)))⟩
-  | resBorrow ℓ α₀ α p ts β₀ β f =>
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
       cases hidden with
       | false => exact CyclicRepr.refl _
       | true =>
           refine ⟨rfl, .inr rfl, ?_⟩
           have hbelow : ∀ τ ∈ ts, BC.SharedSubtype D Δ.toBC Γ p τ :=
-            fun τ hτ => (hv.2.2.2.1.mem_subtype (.tail _ hτ)).toShared hD hv.2.2.2.2.2.1
+            fun τ hτ => (hv.2.2.2.2.1.mem_subtype (.tail _ hτ)).toShared hD hv.2.2.2.2.2.2.1
           clear hv hw hb
           induction ts with
           | nil => exact .nil

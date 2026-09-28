@@ -7,6 +7,15 @@ public import BorrowCheck.BC.Proofs.SubstDecl
 
 namespace BorrowCheck.LLBCA
 
+@[simp] theorem Value.resBorrow_toBC_shape (res : Bool) (ℓ : LoanId)
+    (α₀ α : Lifetime) (τ_p : BC.Value) (τs : List BC.Value)
+    (β₀ : Lifetime) (β : Option Lifetime) (τ_f : BC.Value) :
+    (Value.resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f).toBC.shape =
+      .mutBorrow τ_f.shape (latestFuture τ_p τs).shape := by
+  cases res with
+  | false => simp only [Value.toBC, BC.Value.shape]
+  | true => simp only [Value.toBC, BC.Value.shape]
+
 private theorem sequence_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {τ : BC.Value} {ts : List BC.Value}
     (hD : D.WellFormed) (h : subtypeSequence D Δ Γ Α τ ts)
@@ -194,17 +203,17 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨hn, BC.Compat.ofShape hw.toBC hn.toBC
       ((resLoan_shape hw).trans (hpc.toShape.trans (resLoan_shape hn).symm))⟩
   case resBorrow =>
-    intro Α Λ v v' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' ha hb hpre hs hf hw
+    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' ha hb hpre hs hf hres hw
     subst v; subst v'
     have hwf := (hf.wellFormed_iff hD).mpr hw.2.2.1
     have hfc := (hf.toCompat hD hwf).symm
     have hts := sequence_weak hD hs hw.2.1
-    have hn : (Value.resBorrow ℓ α₀ α' p ts' β₀ β' f').WeakWellFormed D Δ :=
+    have hn : (Value.resBorrow res' ℓ α₀ α' p ts' β₀ β' f').WeakWellFormed D Δ :=
       ⟨hw.1.trans hfc, hw.2.1, hwf, hts⟩
     have hc := (weak_latestFuture hw.2.1 hw.2.2.2).2.symm.trans
       (weak_latestFuture hw.2.1 hts).2
     refine ⟨hn, BC.Compat.ofShape hw.toBC hn.toBC ?_⟩
-    simp only [Value.toBC, BC.Value.shape]
+    simp only [Value.resBorrow_toBC_shape]
     exact congrArg₂ BC.Shape.mutBorrow hfc.toShape hc.toShape
   case cyclicResLoan =>
     intro Α Λ v v' c vis vis' ℓ β₀ β β' f ts ts' hv hv' hb hpre hs hd hw

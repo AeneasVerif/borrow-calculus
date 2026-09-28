@@ -442,17 +442,18 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
       fun hv => hΓΓ'.lftDead (hvis hv),
       hstatic.2.2.2.1, hstatic.2.2.2.2.1, fun τ hτ => (hstatic.2.2.2.2.2 τ hτ).1⟩
   case resBorrow =>
-    intro Α Λ v v' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' ha hb hpre hs hf hwf
+    intro Α Λ v v' res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' ha hb hpre hs hf hres hwf
     subst v; subst v'
     have hstep : Subtype D Δ Γ Α Λ
-        (.resBorrow ℓ α₀ α p ts β₀ β f) (.resBorrow ℓ α₀ α' p ts' β₀ β' f') :=
-      .resBorrow rfl rfl ha hb hpre hs hf
+        (.resBorrow res ℓ α₀ α p ts β₀ β f) (.resBorrow res' ℓ α₀ α' p ts' β₀ β' f') :=
+      .resBorrow rfl rfl ha hb hpre hs hf hres
     have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
-    have himage := hstatic.toBC
-    simp only [Value.toBC, BC.Value.WellFormed] at himage
+    have hcurrent := (weak_latestFuture hstatic.2.1 hstatic.2.2.2).2
     exact ⟨BC.LftLe.trans hwf.1 (hΓΓ'.lftLe ha),
-      BC.LftLe.trans (hΓΓ'.lftLe hb) hwf.2.1, hwf.2.2.1, hs.mono hΓΓ',
-      himage.1, hstatic.2.1, hstatic.2.2.1, fun τ hτ => (hstatic.2.2.2 τ hτ).1⟩
+      BC.LftLe.trans (hΓΓ'.lftLe hb) hwf.2.1, hwf.2.2.1,
+      fun hr => hΓΓ'.lftDead (hres hr), hs.mono hΓΓ',
+      hcurrent.symm.trans hstatic.1, hstatic.2.1, hstatic.2.2.1,
+      fun τ hτ => (hstatic.2.2.2 τ hτ).1⟩
   case cyclicResLoan =>
     intro Α Λ v v' c vis vis' ℓ β₀ β β' f ts ts' hv hv' hb hpre hs hd hwf
     subst v; subst v'

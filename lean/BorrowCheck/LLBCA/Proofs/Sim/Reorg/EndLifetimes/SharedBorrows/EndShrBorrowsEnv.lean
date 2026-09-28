@@ -121,10 +121,10 @@ private theorem Value.endHardShrBorrows_resLoan_inv
       simp [Value.endHardShrBorrows] at h
 
 private theorem Value.endHardShrBorrows_resBorrow_inv
-    {Ξ : BC.LftCtx} {v : Value} {ℓ : LoanId}
+    {Ξ : BC.LftCtx} {v : Value} {res_b : Bool} {ℓ : LoanId}
     {α₀ α β₀ : Lifetime} {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
-    (h : v.endHardShrBorrows Ξ = .resBorrow ℓ α₀ α p ts β₀ β f) :
-    v = .resBorrow ℓ α₀ α p ts β₀ β f := by
+    (h : v.endHardShrBorrows Ξ = .resBorrow res_b ℓ α₀ α p ts β₀ β f) :
+    v = .resBorrow res_b ℓ α₀ α p ts β₀ β f := by
   cases v with
   | resBorrow => exact h
   | shrBorrow ℓ P α₀ τ₀ α τ =>
@@ -852,10 +852,10 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       obtain ⟨source, hs, he⟩ := hr.endHardShrBorrows_inv
       obtain ⟨c₀, hv, hc⟩ := source.endHardShrBorrows_resLoan_inv he.symm
       subst source
-      obtain ⟨π_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hinv.wellFormed.rlToRb hs
-      exact ⟨π_b, α_b, β_b, p_b, f_b, ts_b, hb.endHardShrBorrows, hp, hf⟩
+      obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hinv.wellFormed.rlToRb hs
+      exact ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b, hb.endHardShrBorrows, hp, hf⟩
     rbToRl := by
-      intro π ℓ α₀ α β₀ β p f ts hr
+      intro π res_b ℓ α₀ α β₀ β p f ts hr
       obtain ⟨source, hs, he⟩ := hr.endHardShrBorrows_inv
       have hv := source.endHardShrBorrows_resBorrow_inv he.symm
       subst source

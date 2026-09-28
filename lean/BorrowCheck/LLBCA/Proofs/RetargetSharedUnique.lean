@@ -89,7 +89,7 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
   case resBorrow =>
     intros
     exact .resBorrow (by assumption) (by assumption) (by assumption)
-      (by assumption) (by assumption) (by assumption) (by assumption)
+      (by assumption) (by assumption) (by assumption) (by assumption) (by assumption)
   case cyclicResLoan =>
     intro Α Λ source target c vis vis' ℓ β₀ β β' f ts ts' hs ht hb hpre hseq hd Α' hΑ
     exact .cyclicResLoan hs ht hb hpre (hseq.relax_alpha (alpha_le_of_subset hΑ)) hd
@@ -785,7 +785,7 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
       | loan => exact ⟨rfl, Option.some.inj he.symm⟩
       | var | deref | cycle | bot | field => cases he
   case resBorrow =>
-    intro Α Λ source target ℓ α₀ α α' β₀ β β' p f f' ts ts' hs ht ha hb hp hseq hf hwfS
+    intro Α Λ source target res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hs ht ha hb hp hseq hf hres hwfS
     subst ht
     constructor
     intro Q ℓ' P α₀' p' β' f' hr
@@ -1564,7 +1564,7 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
       | loan => exact ⟨rfl, Option.some.inj he.symm⟩
       | var | deref | cycle | bot | field => cases he
   case resBorrow =>
-    intro Α Λ source target ℓ α₀ α α' β₀ β β' p f f' ts ts' hs ht ha hb hp hseq hf
+    intro Α Λ source target res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hs ht ha hb hp hseq hf hres
     subst hs
     constructor
     intro Q vis ℓ' β' c hr hu
@@ -2274,7 +2274,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | enterVirtualBottom hv | cyclicMutLoan hv | enterActivatedResLoan hv
     | enterActivatedResBorrow hv | cyclicResBorrow hv | fieldTuple hv | fieldAdt hv => cases hv
   case resBorrow =>
-    intro Α Λ source target ℓ α₀ α α' β₀ β β' p f f' ts ts' hs ht ha hb hp hseq hf
+    intro Α Λ source target res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hs ht ha hb hp hseq hf hres
     subst hs; subst ht
     constructor
     intro π π_out P capa out he hcap pre'
@@ -2282,7 +2282,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | base hP ho =>
         subst hP; subst ho
         exact ⟨_, pre', .base rfl rfl,
-          .step (.resBorrow (Α := Α) (Λ := Λ) rfl rfl ha hb hp hseq hf)⟩
+          .step (.resBorrow (Α := Α) (Λ := Λ) rfl rfl ha hb hp hseq hf hres)⟩
     | derefBox hv | derefMutBorrow hv | derefMutBorrowDerefCapa hv
     | derefShrBorrow hv | enterDeadMutBorrow hv | enterDeadShrBorrow hv
     | enterSharedLoan hv | enterVirtualMutLoan hv | enterFakeMutLoan hv
@@ -3316,7 +3316,7 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
       | loan => exact ⟨rfl, Option.some.inj he.symm⟩
       | var | deref | cycle | bot | field => cases he
   case resBorrow =>
-    intro Α Λ source target ℓ α₀ α α' β₀ β β' p f f' ts ts' hs ht ha hb hp hseq hf hu
+    intro Α Λ source target res res' ℓ α₀ α α' β₀ β β' p f f' ts ts' hs ht ha hb hp hseq hf hres hu
     subst ht
     intro Q Q' vis vis' ℓ' γ γ' c c' hr hr'
     cases Q with

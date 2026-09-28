@@ -181,16 +181,21 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       | true => simpa only [Value.toBC, BC.Value.shape] using hchild.toShape
   | resBorrow hv hw' hp hf hs =>
       subst v; subst w
-      rename_i ℓ α₀ α β₀ β τ_p τ'_p τ_f τ'_f τs τs'
+      rename_i res_b ℓ α₀ α β₀ β τ_p τ'_p τ_f τ'_f τs τs'
       have hbc := hw.toBC
       obtain ⟨hpf, hwp, hwf, hts⟩ := hw
       obtain ⟨hcurrent, hcomp⟩ := repr_futures hD hp hs ⟨hwp, hts⟩
-      have hnew : (Value.resBorrow ℓ α₀ α τ'_p τs' β₀ β τ'_f).WeakWellFormed D Δ :=
+      have hnew : (Value.resBorrow res_b ℓ α₀ α τ'_p τs' β₀ β τ'_f).WeakWellFormed D Δ :=
         ⟨hp.symm.trans (hpf.trans hf), hcurrent.1,
           (BC.Compat.wellFormed_iff hD hf).mp hwf, hcurrent.2⟩
       refine ⟨hnew, BC.Compat.ofShape hbc hnew.toBC ?_⟩
-      simp only [Value.toBC, BC.Value.shape]
-      exact congrArg₂ BC.Shape.mutBorrow hf.toShape hcomp.toShape
+      cases res_b with
+      | false =>
+          simp only [Value.toBC, BC.Value.shape]
+          exact congrArg₂ BC.Shape.mutBorrow hf.toShape hcomp.toShape
+      | true =>
+          simp only [Value.toBC, BC.Value.shape]
+          exact congrArg₂ BC.Shape.mutBorrow hf.toShape hcomp.toShape
   | activatedResLoan hv hw' hp hc hf hr =>
       subst v; subst w
       rename_i v_l v'_l α β τ_p τ'_p τ_c τ'_c τ_f τ'_f

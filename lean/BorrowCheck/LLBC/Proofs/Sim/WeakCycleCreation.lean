@@ -109,7 +109,7 @@ theorem Env.WeakWellFormed.create_cyclic_pair
       exact ⟨π', vis₀, δ, sf, ss, htLoan,
         hnewCurrent.trans (holdCurrent.symm.trans hc)⟩
 
-  · intro π_l π_b' res' vis' k a₀ a₁ a' b₀ b₁ b a b' p p' f f' ts ts' c hl' hb'
+  · intro π_l π_b' res' res_b' vis' k a₀ a₁ a' b₀ b₁ b a b' p p' f f' ts ts' c hl' hb'
     obtain ⟨ρ_l, c₀, hl₀, hpath_l⟩ := Env.cyclicPair_reservedShellOrigin
       (s := .loan res' k a₀ a p vis' b₀ b f ts) hb hinner hw hl'
     obtain ⟨ρ_b, hb₀, hpath_b⟩ := Env.cyclicPair_reservedLeafOrigin hb hinner hw

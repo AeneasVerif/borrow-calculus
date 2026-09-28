@@ -5,6 +5,7 @@ public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Lift
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Core.Endable
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.SequenceLinks
 public import BorrowCheck.LLBCA.Proofs.Typing.TransportLiveSubtypeBackward
+public import BorrowCheck.LLBCA.Proofs.Typing.TransportSubtypeBackward
 
 @[expose] public section
 

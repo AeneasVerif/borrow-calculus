@@ -68,8 +68,8 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       (res', k, a'₀, α', p', vis', b'₀, β', f', ts') =
         (res, ℓ, a₀, α, p, vis, b₀, β, f, ts) ∧
         CyclicRepr D Δ Γ c c'
-  | .resBorrow ℓ a₀ α p ts b₀ β f, .resBorrow k a'₀ α' p' ts' b'₀ β' f' =>
-      (k, a'₀, α', p', b'₀, β', f') = (ℓ, a₀, α, p, b₀, β, f) ∧
+  | .resBorrow res ℓ a₀ α p ts b₀ β f, .resBorrow res' k a'₀ α' p' ts' b'₀ β' f' =>
+      (res', k, a'₀, α', p', b'₀, β', f') = (res, ℓ, a₀, α, p, b₀, β, f) ∧
         (ts' = ts ∨ ts' = List.replicate ts.length p) ∧
         List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) ts' ts
   | .activatedResLoan α p c β f v, .activatedResLoan α' p' c' β' f' w =>

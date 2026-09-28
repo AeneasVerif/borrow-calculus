@@ -286,7 +286,7 @@ theorem DirectReorgEnd.var_payload_property_of_closed
         exact hp
       · exact hw.var_payload_property hp hvar
           (by simpa only [Call.varPayloads] using hr.var_payload_property hp)
-  | resBorrowActivate hl hb hdead hd hseq he₀ he₁ he₂ hwl hwb =>
+  | resBorrowActivate hl hb hdead hd hseq he_base he₀ he₁ he₂ hwl hwb =>
       subst_vars
       have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => frozen_not_dead hdead hf.1)
       have hbno := hwf.envRead_no_var_of_not_frozen hb (fun hf => frozen_not_dead hdead hf.1)
@@ -297,16 +297,16 @@ theorem DirectReorgEnd.var_payload_property_of_closed
         case isFalse => simp only [Call.varPayloads]; intro w h; cases h)
       apply hwb.var_payload_property hp₁ hbno
       intro payload hm
-      simp only [Call.varPayloads] at hm
+      simp only [apply_ite, Call.varPayloads, ite_self] at hm
       rw [Call.sequence_varPayloads hseq] at hm
       exact hl.var_payload_property hp payload (by simpa only [Call.varPayloads] using hm)
-  | resBorrowCyclic hl hb hd he₀ hw he₁ he₂ hwl =>
+  | resBorrowCyclic hl hb hd he_base he₀ hw he₁ he₂ hwl =>
       subst_vars
       have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => frozen_not_dead hd hf.1)
       have hqno := hwf.read_no_var_of_not_frozen
         (hl.append (.resLoan rfl rfl (.base rfl rfl))) hb (fun hf => frozen_not_dead hd hf.1)
       have hprop := hw.var_payload_property (by simpa only [Call.varPayloads] using hl.var_payload_property hp)
-        hqno (by simp [Call.varPayloads])
+        hqno (by simp [apply_ite, Call.varPayloads])
       apply hwl.var_payload_property hp hlno
       split
       case isTrue | isFalse => simpa only [Call.varPayloads] using hprop

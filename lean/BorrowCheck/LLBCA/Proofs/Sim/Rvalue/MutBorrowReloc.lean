@@ -1109,7 +1109,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             intro r k hid
             rcases Value.mutBorrowId_eq_some_iff.mp hid with
               ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ |
-              ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+              ⟨_, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
             · simp [Value.loanSet, Value.loans]
             · simp [Value.loanSet, Value.loans]
             · simp [Value.loanSet, Value.loans]
@@ -1177,7 +1177,7 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             intro ρ r k hread hid
             rcases Value.mutBorrowId_eq_some_iff.mp hid with
               ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ |
-              ⟨_, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
+              ⟨_, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, rfl⟩
             · rcases mutBorrowReloc_in_mutBorrow
                   hlook hreadV
                   (EnvWrite.base hlook hwriteValue rfl)
@@ -1331,12 +1331,12 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
           · intro π res vis k α₀ β₀ β_l α_l p f ts c hr
             obtain ⟨π₀, c₀, hrel, hr₀⟩ := mutBorrowReloc_in_resLoan hlook hreadV
               (EnvWrite.base hlook hwriteValue rfl) hr
-            obtain ⟨π_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hr₀
+            obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hr₀
             obtain ⟨π_b', hrel_b, hb'⟩ := mutBorrowReloc_out_simple hlook hreadV
               (EnvWrite.base hlook hwriteValue rfl)
               ⟨by simp, by simp, by simp, by simp, by simp, by simp⟩ hb
-            exact ⟨π_b', α_b, β_b, p_b, f_b, ts_b, hb', hp, hf⟩
-          · intro π k α₀ α_b β₀ β_b p f ts hr
+            exact ⟨π_b', res_b, α_b, β_b, p_b, f_b, ts_b, hb', hp, hf⟩
+          · intro π res_b k α₀ α_b β₀ β_b p f ts hr
             obtain ⟨π₀, hrel, hr₀⟩ := mutBorrowReloc_in_simple hlook hreadV
               (EnvWrite.base hlook hwriteValue rfl)
               ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩ hr

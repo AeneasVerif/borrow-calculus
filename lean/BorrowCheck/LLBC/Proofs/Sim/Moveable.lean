@@ -1148,7 +1148,7 @@ private theorem shape_moveable_bounded (n m : Nat) {D : BC.DeclCtx} {Δ : TyVarC
         hf hEnv hr₀ hl₀ hπ₀ (he.get hi' hi) (hs _ (List.getElem_mem hi'))
   | mutLoan vis ℓ α₀ α τ ts => simp only [moveShape] at hs
   | resLoan | cyclicResLoan => simp only [moveShape] at hs
-  | resBorrow ℓ α₀ α p ts β₀ β f =>
+  | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
       obtain ⟨τ, rfl, hc⟩ := ToLLBC.cases_iff.mp he
       exact .resBorrow rfl
   | cyclicResBorrow ℓ β₀ β f p ts =>

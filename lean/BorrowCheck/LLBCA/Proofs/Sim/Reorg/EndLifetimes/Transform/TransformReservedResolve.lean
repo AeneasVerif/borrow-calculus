@@ -820,7 +820,7 @@ private theorem Read.ownedBorrow_nonempty_trace {v w : Value} {P : PathElems} {k
       obtain ⟨child, hc, hi⟩ := Read.cons_iff.mp hr
       rcases Value.mutBorrowId_eq_some_iff.mp hid with
         ⟨a₀, a, p, current, rfl⟩ | ⟨b, p, c, current, rfl⟩ |
-        ⟨a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
+        ⟨_, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
       · cases e with
         | deref => simp [PathElems.borrowTrace, PathElem.borrowTrace?]
         | var | loan | cycle | bot | field => simp only [Value.childAt, reduceCtorEq] at hc
@@ -874,7 +874,7 @@ private theorem SequenceLinks.borrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∃ Q w, Read source Q w ∧ w.mutBorrowId = some k ∧ Q.borrowTrace = P.borrowTrace := by
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨a₀, a, p, current, rfl⟩ | ⟨b, p, c, current, rfl⟩ |
-    ⟨a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
+    ⟨_, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
   · obtain ⟨Q, b₀, b, p₀, c₀, hs, ht⟩ := h.mutBorrowOrigins.read hr
     exact ⟨Q, _, hs, rfl, ht⟩
   · obtain ⟨Q, b₀, p₀, c₀, hs, ht⟩ := h.cyclicLinks.borrowOrigin hr

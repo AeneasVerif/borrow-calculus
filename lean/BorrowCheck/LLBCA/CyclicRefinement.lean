@@ -83,11 +83,11 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       v = .deadShrBorrow α τ w →
       BC.Compat D τ τ' → EqModCompOpt D w w' →
       v' = .deadShrBorrow α τ' w' → EqModComp D v v'
-  | resBorrow : ∀ {v v' : Value} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
+  | resBorrow : ∀ {v v' : Value} {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
       {β : Option Lifetime} {τ_p τ'_p τ_f τ'_f : BC.Value}
       {τs τs' : List BC.Value},
-      v = .resBorrow ℓ α₀ α τ_p τs β₀ β τ_f →
-      v' = .resBorrow ℓ α₀ α τ'_p τs' β₀ β τ'_f →
+      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f →
+      v' = .resBorrow res ℓ α₀ α τ'_p τs' β₀ β τ'_f →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_f τ'_f →
       (∀ τ ∈ τs', BC.Compat D τ'_p τ) →
       EqModComp D v v'

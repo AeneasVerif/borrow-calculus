@@ -413,7 +413,7 @@ theorem SharedSubtypeVT.cml_constructor_base
       cases he
 
 def Value.reservedViewBase : Value → Option BC.Value
-  | .resBorrow _ α₀ _ p _ β₀ _ f => some (.resBorrow (some α₀) p (some β₀) f)
+  | .resBorrow _ _ α₀ _ p _ β₀ _ f => some (.resBorrow (some α₀) p (some β₀) f)
   | .cyclicResBorrow _ β₀ _ f p _ => some (.mutBorrow (some β₀) f p)
   | _ => none
 
@@ -443,7 +443,7 @@ theorem SharedSubtypeVT.reserved_constructor_base
       intro base Α allow he hw hD hl hh
       subst hv
       cases Option.some.inj he
-      have hp := (hw.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.1
+      have hp := (hw.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.1
       exact .transRule (.resBorrow rfl rfl hα hβ hp hf) hs
   | cyclicResBorrow hv ht hβ hm hf hs =>
       intro base Α allow he hw hD hl hh

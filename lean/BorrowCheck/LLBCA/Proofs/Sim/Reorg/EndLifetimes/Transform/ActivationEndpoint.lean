@@ -122,10 +122,10 @@ theorem Value.activationEndpoint_resLoan {v c : Value} {res vis : Bool} {k : Loa
   | deadShrBorrow | resBorrow | activatedResBorrow | cyclicResBorrow
   | activatedResLoan | cyclicResLoan => simp only [activationEndpoint, Option.some.injEq, reduceCtorEq] at he
 
-theorem Value.activationEndpoint_resBorrow {v : Value} {k : LoanId}
+theorem Value.activationEndpoint_resBorrow {v : Value} {res_b_i : Bool} {k : LoanId}
     {a₀ a b₀ : Lifetime} {b : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
-    (he : v.activationEndpoint = (Value.resBorrow k a₀ a p ts b₀ b f).activationEndpoint) :
-    v = .resBorrow k a₀ a p ts b₀ b f := by
+    (he : v.activationEndpoint = (Value.resBorrow res_b_i k a₀ a p ts b₀ b f).activationEndpoint) :
+    v = .resBorrow res_b_i k a₀ a p ts b₀ b f := by
   cases v with
   | resBorrow => exact Option.some.inj he
   | lit | var | tuple | box | adt | bot | mutLoan | mutBorrow | deadMutBorrow

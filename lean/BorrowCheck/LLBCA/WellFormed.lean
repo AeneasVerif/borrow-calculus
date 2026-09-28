@@ -112,10 +112,11 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       Forgettable D Δ Γ Α false v ∧
       v.WellFormed D Δ Γ Α true ∧
       BC.Value.WellFormed D Δ.toBC τ
-  | .resBorrow _ α₀ α τ_p τs β₀ β τ_f =>
+  | .resBorrow res _ α₀ α τ_p τs β₀ β τ_f =>
       BC.LftLe Γ (some α₀) (some α) ∧
       BC.LftLe Γ β (some β₀) ∧
       BC.LftLe Γ (some α₀) (some β₀) ∧
+      (res = false → BC.LftDead Γ (some α)) ∧
       subtypeSequence D Δ Γ ∅ τ_p τs ∧
       BC.Compat D (latestFuture τ_p τs) τ_f ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧

@@ -82,8 +82,8 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       · intro a hz
         simpa only [Value.ZeroBound, Value.zeroLoans] using hz
       · simpa only [Value.BorrowBound] using hb.read hr
-  | resBorrowActivate hl hr hd hdisj hseq he_b he_l he_vis hw_l hw_b =>
-      subst he_b; subst he_l; subst he_vis
+  | resBorrowActivate hl hr hd hdisj hseq he_base he_b he_l he_vis hw_l hw_b =>
+      subst he_base; subst he_b; subst he_l; subst he_vis
       rename_i Ω₁
       obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hseq
       have hloanBound := hb.read hl
@@ -102,13 +102,24 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
           · trivial
       apply henv₁.write hw_b ((hw_l.read_disjoint hdisj).mpr hr)
       · intro a hs
-        simp [Value.ZeroBound, Value.zeroLoans]
-      · exact ⟨(fun id hid => hloanBound.1 id (hz ▸ hid)), hbound hloanBound.2⟩
-  | resBorrowCyclic hl hr hd he_b hw_c he_l he_vis hw =>
-      subst he_b; subst he_l; subst he_vis
+        split
+        · simp [Value.ZeroBound, Value.zeroLoans]
+        · simp [Value.ZeroBound, Value.zeroLoans]
+      · split
+        · exact ⟨(fun id hid => hloanBound.1 id (hz ▸ hid)), hbound hloanBound.2⟩
+        · exact ⟨(fun id hid => hloanBound.1 id (hz ▸ hid)), hbound hloanBound.2⟩
+  | resBorrowCyclic hl hr hd he_base he_b hw_c he_l he_vis hw =>
+      subst he_base; subst he_b; subst he_l; subst he_vis
       have hloanBound := hb.read hl
       obtain ⟨hz, hbound⟩ := hw_c.borrowBound hr
-        (fun _ _ => by simp [Value.ZeroBound, Value.zeroLoans]) trivial
+        (fun _ _ => by
+          split
+          · simp [Value.ZeroBound, Value.zeroLoans]
+          · simp [Value.ZeroBound, Value.zeroLoans])
+        (by
+          split
+          · trivial
+          · trivial)
       apply hb.write hw hl
       · intro a hs b hm
         have htarget : _ := hm

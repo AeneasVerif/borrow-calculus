@@ -92,9 +92,9 @@ inductive Moveable : BC.DeclCtx → TyVarCtx → Env → Value → Prop where
       (∀ w, v? = some w → Moveable D Δ Ω w) →
       Moveable D Δ Ω v
   | resBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v : Value}
-      {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
+      {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
       {τ_p τ_f : BC.Value} {τs : List BC.Value},
-      v = .resBorrow ℓ α₀ α τ_p τs β₀ β τ_f → Moveable D Δ Ω v
+      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f → Moveable D Δ Ω v
   | activatedResBorrow : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env}
       {v v_b : Value} {α β : Option Lifetime} {τ_p τ_f : BC.Value},
       v = .activatedResBorrow α τ_p β τ_f v_b →
@@ -394,7 +394,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       BC.Compat D τ_p v_c.toBC → BC.Compat D τ_p τ_f →
       τ_p.AllValidLifetimes Γ → τ_f.AllValidLifetimes Γ →
       EnvWrite Ω π (.resLoan true ℓ α (some α) τ_p v_c true β β τ_f []) Ω' →
-      v = .resBorrow ℓ α α τ_p [] β (some β) τ_f →
+      v = .resBorrow true ℓ α α τ_p [] β (some β) τ_f →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-BoolNeg (computes the negated boolean value via `bool_neg`) -/
   | boolNeg : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Ω rv v Ω' o b},

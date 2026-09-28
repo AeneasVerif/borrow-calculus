@@ -228,11 +228,11 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
   | resBorrow hv ha hb hmem hf hshared =>
       intro hwf
       subst_vars
-      have hs := hwf.2.2.2.1
+      have hs := hwf.2.2.2.2.1
       have hc := hs.latestFuture_shape.trans (subtypeSequence.mem_shape hs hmem)
       have ht := hshared.toShape
       simp only [BC.Value.shape] at ht
-      simp only [Value.toBC, BC.Value.shape]
+      simp only [Value.resBorrow_toBC_shape]
       exact (congrArg₂ BC.Shape.mutBorrow hf.toShape hc).trans ht
   | cyclicResLoan hv hb hmem hshared =>
       rename_i Γ₀ v₀ v_c τ₀ τ_f τ_view τs vis ℓ β₀ β β'
@@ -467,10 +467,10 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
           hwp', hwc', hwview⟩
       exact (hshared.wellFormed_iff hD).mp hguard
   | resBorrow hv ha hb hmem hf hshared =>
-      rename_i Γ₀ v₀ τ₀ τ_p τ_f τ'_f τ_view τs ℓ α₀ α β₀ α' β β'
+      rename_i Γ₀ v₀ τ₀ τ_p τ_f τ'_f τ_view τs res ℓ α₀ α β₀ α' β β'
       intro hwf
       subst_vars
-      obtain ⟨ha₀, hb₀, hab, hs, hc, hp, hwf, hts⟩ := hwf
+      obtain ⟨ha₀, hb₀, hab, hres, hs, hc, hp, hwf, hts⟩ := hwf
       have hwview : τ_view.WellFormed D Δ.toBC := by
         rcases List.mem_cons.mp hmem with rfl | hm
         · exact hp

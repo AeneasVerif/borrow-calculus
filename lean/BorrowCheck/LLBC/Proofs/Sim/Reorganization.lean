@@ -647,10 +647,10 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine ⟨Ω_l, .refl rfl, write_erase_identity hEnv hr hw ?_, htargetMemory⟩
       intro w he
       exact .activatedResLoan rfl (ToLLBC.cases_iff.mp he)
-  | resBorrowActivate hl hb hd hdisj hseq hbEq hlEq hwEq hwl hwb =>
-      rename_i π_l π_b res vis ℓ α₀ α_b β₀ β_l α_l β_b p_l f_l p_b f_b ts_l ts_b
-        current returned vb vl vl' Ω₁
-      subst hbEq; subst hlEq; subst hwEq
+  | resBorrowActivate hl hb hd hdisj hseq hbareEq hbEq hlEq hwEq hwl hwb =>
+      rename_i π_l π_b res res_b vis ℓ α₀ α_b β₀ β_l α_l β_b p_l f_l p_b f_b ts_l ts_b
+        current returned bare vb vl vl' Ω₁
+      subst hbareEq; subst hbEq; subst hlEq; subst hwEq
       obtain ⟨π_l_l, wl, hπl, hll, hrl⟩ := hl.toLLBC hEnv
       obtain ⟨τ_l, wc, rfl, hrc, hAnnL⟩ := ToLLBC.cases_iff.mp hrl
       obtain ⟨π_b_l, wb, hπb, hbl, hrb⟩ := hb.toLLBC hEnv
@@ -665,7 +665,10 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hown := hl.loanSet_subset (Value.loanId_mem_loanSet rfl)
       obtain ⟨Ω'_l, ht, hrel⟩ := reserved_disjoint_transfer hm hEnv hl hb hdisj hll hbl hπl hπb
         ((hm.read hl).read (.resLoan rfl rfl (.base rfl rfl))) (hweakEnv.read hl).1 hrc
-        hseq hwl hwb hnewLoan (fun h => .activatedResBorrow rfl (.mutBorrow rfl h rfl)) hown
+        hseq hwl hwb hnewLoan (fun h => by
+          cases res_b with
+          | false => exact .mutBorrow rfl h rfl
+          | true => exact .activatedResBorrow rfl (.mutBorrow rfl h rfl)) hown
         (fun hwl hwb => .resBorrow hll hbl (hl.toLLBC_disjoint hb hπl hπb hdisj) hwl hwb)
       exact ⟨Ω'_l, ht, hrel, htargetMemory⟩
   | cyclicResBorrow hl hb hdisj hseq hwl hwb =>
@@ -680,18 +683,22 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         hseq hwl hwb (.mutLoan rfl hAnnL rfl) (fun h => .mutBorrow rfl h rfl) hown
         (fun hwl hwb => .cyclicResBorrow hll hbl (hl.toLLBC_disjoint hb hπl hπb hdisj) hwl hwb)
       exact ⟨Ω'_l, ht, hrel, htargetMemory⟩
-  | resBorrowCyclic hl hb hd hbEq hcut hlEq hwEq hwrite =>
-      rename_i π_l P res vis ℓ α₀ α_b β₀ β_l α_l β_b p_l f_l p_b f_b ts_l ts_b
-        current cut vb vl vl'
-      subst hbEq; subst hlEq; subst hwEq
+  | resBorrowCyclic hl hb hd hbareEq hbEq hcut hlEq hwEq hwrite =>
+      rename_i π_l P res res_b vis ℓ α₀ α_b β₀ β_l α_l β_b p_l f_l p_b f_b ts_l ts_b
+        current cut bare vb vl vl'
+      subst hbareEq; subst hbEq; subst hlEq; subst hwEq
       obtain ⟨π_l_l, wl, hπl, hll, hrl⟩ := hl.toLLBC hEnv
       obtain ⟨τ_l, wc, rfl, hrc, hAnnL⟩ := ToLLBC.cases_iff.mp hrl
       obtain ⟨Q, wb, hQ, hrb, hrelB⟩ := hb.toLLBC hrc
       obtain ⟨τ_b, rfl, hAnnB⟩ := ToLLBC.cases_iff.mp hrelB
       have hnewBorrow : ToLLBC D Δ
-          (.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
-            (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)) (.cyclicResBorrow ℓ τ_b) :=
-        .activatedResBorrow rfl (.cyclicResBorrow rfl hAnnB rfl)
+          (if res_b then
+            .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+              (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
+          else .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b) (.cyclicResBorrow ℓ τ_b) := by
+        cases res_b with
+        | false => exact .cyclicResBorrow rfl hAnnB rfl
+        | true => exact .activatedResBorrow rfl (.cyclicResBorrow rfl hAnnB rfl)
       obtain ⟨Q', wcut, hQ', hwriteCut, hcutRel⟩ := hcut.toLLBC hrc hnewBorrow
       have heQ := Option.some.inj (hQ'.symm.trans hQ)
       subst Q'

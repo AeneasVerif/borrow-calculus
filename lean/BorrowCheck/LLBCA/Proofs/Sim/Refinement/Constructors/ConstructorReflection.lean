@@ -586,12 +586,15 @@ theorem Value.cyclicSnapshot_constructor_reflection
         exact .transRule hresult (.transRule (.resBorrowDeadRight rfl rfl .empty)
           (.resBorrow rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) (.refl rfl)))
       · cases v with
-        | resBorrow ℓ a₀ a p ts b₀ b future =>
+        | resBorrow res_b ℓ a₀ a p ts b₀ b future =>
             have hnew := hs.pendingBorrow_initial_current hD hw hv hnewLive.2.1
-            simp only [Value.toBC] at himage
-            obtain ⟨hα, hβ, hf, hp⟩ := himage.resBorrow_components hl.2.1
-            simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte, latestFuture_repeat_eq]
-            exact .resBorrow rfl rfl hα hβ hnew hf
+            cases res_b with
+            | false => exact ((hw.2.2.2.1 rfl).not_live hv.2.1).elim
+            | true =>
+                simp only [Value.toBC] at himage
+                obtain ⟨hα, hβ, hf, hp⟩ := himage.resBorrow_components hl.2.1
+                simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte, latestFuture_repeat_eq]
+                exact .resBorrow rfl rfl hα hβ hnew hf
         | cyclicResBorrow ℓ b₀ b future p ts =>
             have hnew : BC.SharedSubtype D Δ.toBC Γ p new := by
               cases hs with

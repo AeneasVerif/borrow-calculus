@@ -204,7 +204,7 @@ a conversion of program syntax by `toLLBC`.
       name: [ToLLBC-ReservedBorrow],
       $#jcompat($cal(D)$, $#inst($tau_p$)$, $tau$)$,
       $#toLLBC(
-        $#avrb($ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
+        $#avrb($#kw("res")$, $ell$, $alpha_0$, $alpha$, $tau_p$, $tau_s$,
           $beta_0$, $beta^?$, $tau_f$)$,
         $#vrb($ell$, $tau$)$)$,
     ) $,

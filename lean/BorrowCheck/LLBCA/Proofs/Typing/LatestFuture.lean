@@ -10,6 +10,15 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+theorem subtypeSequence.snoc {Δ : TyVarCtx} {Γ : LftCtx}
+    {Α : BC.LftSet} {τ_f τ' : BC.Value} {τs : List BC.Value}
+    (hseq : subtypeSequence D Δ Γ Α τ_f τs)
+    (hsub : BC.Subtype D Δ.toBC Γ Α (latestFuture τ_f τs) τ') :
+    subtypeSequence D Δ Γ Α τ_f (τs ++ [τ']) := by
+  induction τs generalizing τ_f with
+  | nil => simpa [subtypeSequence, latestFuture] using hsub
+  | cons τ τs ih => exact ⟨hseq.1, ih hseq.2 hsub⟩
+
 theorem BC.Value.AllValidLifetimes.latestFuture
     {Γ : BC.LftCtx} {τ_f : BC.Value} {τs : List BC.Value}
     (hf : BC.Value.AllValidLifetimes Γ τ_f)
@@ -147,10 +156,15 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
                 omega) hwf.1 hc rfl
               simp only [Value.toBC]
               exact ⟨ha, hb, hp, hcurrent, hfuture⟩
-      | resBorrow ℓ α₀ α τ_p τs β₀ β τ_f =>
+      | resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f =>
           obtain ⟨ha₀, ha, hb₀, hb, hp, hf, hs⟩ := hal
-          simp only [Value.toBC]
-          exact ⟨ha, hb, BC.Value.AllValidLifetimes.latestFuture hp hs, hf⟩
+          cases res_b with
+          | false =>
+              simp only [Value.toBC]
+              exact ⟨hb, hf, BC.Value.AllValidLifetimes.latestFuture hp hs⟩
+          | true =>
+              simp only [Value.toBC]
+              exact ⟨ha, hb, BC.Value.AllValidLifetimes.latestFuture hp hs, hf⟩
       | activatedResLoan =>
           simp only [Value.toBC]
           exact ⟨hal.1, hal.2.1, hal.2.2.2⟩

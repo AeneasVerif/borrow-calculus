@@ -38,11 +38,17 @@ theorem CyclicRepr.toBC_shared
           simp only [Value.toBC]
           exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
             (hr.toBC_shared hD hv.2.2.2.1 hw.2.2.2.1) (.refl rfl)
-  | resBorrow =>
+  | resBorrow res_b =>
       obtain ⟨ts', rfl, hts, hviews⟩ := h.invert
-      simp only [Value.toBC]
-      exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-        (latestFuture_shared (.refl rfl) hviews) (.refl rfl)
+      cases res_b with
+      | false =>
+          simp only [Value.toBC]
+          exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+            (latestFuture_shared (.refl rfl) hviews)
+      | true =>
+          simp only [Value.toBC]
+          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+            (latestFuture_shared (.refl rfl) hviews) (.refl rfl)
   | cyclicResBorrow ℓ b₀ β f p ts =>
       obtain ⟨p', ts', rfl, hp, hts, hviews⟩ := h.invert
       simp only [Value.toBC]

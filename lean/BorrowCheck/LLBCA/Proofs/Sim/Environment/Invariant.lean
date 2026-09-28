@@ -125,14 +125,14 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       {α₀ β₀ β_l : Lifetime} {α_l : Option Lifetime}
       {τ_p_l τ_f_l : BC.Value} {τ_s_l : List BC.Value} {v_c : Value},
       EnvRead Ω π_l (.resLoan res ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) →
-      ∃ (π_b : Path) (α_b : Lifetime) (β_b : Option Lifetime)
+      ∃ (π_b : Path) (res_b : Bool) (α_b : Lifetime) (β_b : Option Lifetime)
         (τ_p_b τ_f_b : BC.Value) (τ_s_b : List BC.Value),
-        EnvRead Ω π_b (.resBorrow ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b) ∧
+        EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b) ∧
         BC.Subtype D Δ.toBC Γ ∅ τ_p_l τ_p_b ∧
         BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
-  rbToRl : ∀ {π_b : Path} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
+  rbToRl : ∀ {π_b : Path} {res_b : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
       {β_b : Option Lifetime} {τ_p_b τ_f_b : BC.Value} {τ_s_b : List BC.Value},
-      EnvRead Ω π_b (.resBorrow ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b) →
+      EnvRead Ω π_b (.resBorrow res_b ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b) →
       ∃ (π_l : Path) (res vis : Bool) (α_l : Option Lifetime) (β_l : Lifetime)
         (τ_p_l τ_f_l : BC.Value) (τ_s_l : List BC.Value) (v_c : Value),
         EnvRead Ω π_l (.resLoan res ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) ∧
@@ -393,7 +393,7 @@ theorem Value.mutBorrowId_eq_some_iff {v : Value} {ℓ : LoanId} :
     v.mutBorrowId = some ℓ ↔
       (∃ α₀ α τ_p w, v = .mutBorrow ℓ α₀ α τ_p w) ∨
       (∃ β τ_p τ_c w, v = .cyclicMutBorrow ℓ β τ_p τ_c w) ∨
-      (∃ α₀ α τ_p τs β₀ β τ_f, v = .resBorrow ℓ α₀ α τ_p τs β₀ β τ_f) ∨
+      (∃ res_b α₀ α τ_p τs β₀ β τ_f, v = .resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f) ∨
       (∃ β₀ β τ_f τ_p τs, v = .cyclicResBorrow ℓ β₀ β τ_f τ_p τs) := by
   cases v with
   | lit => simp [Value.mutBorrowId]

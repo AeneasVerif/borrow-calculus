@@ -202,10 +202,10 @@ theorem write_cyclicResLoan_backward {v out : Value} {Q : PathElems} {τ : BC.Va
   | fieldTuple hv hg hp ho | fieldAdt hv hg hp ho => cases ho
 
 theorem write_resBorrow_backward {v out : Value} {Q : PathElems} {τ : BC.Value}
-    {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
+    {res_b : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime} {β : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value}
     (hw : Write v Q (.bot none τ) out)
-    (hv : out = .resBorrow ℓ α₀ α p ts β₀ β f) : False := by
+    (hv : out = .resBorrow res_b ℓ α₀ α p ts β₀ β f) : False := by
   subst out
   cases hw with
   | base hp ho | var hv hp ho | derefBox hv hp ho | derefMutBorrow hv hp ho

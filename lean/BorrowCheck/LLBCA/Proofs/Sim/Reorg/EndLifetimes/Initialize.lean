@@ -104,9 +104,9 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       h.cmbToCml hread
     exact ⟨π_l, vis, α, τ_f, τs, hloan, hty.mono hΓΓ'⟩
   · intro π res vis ℓ α₀ β₀ β α p f ts c hr
-    obtain ⟨π_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hr
-    exact ⟨π_b, α_b, β_b, p_b, f_b, ts_b, hb, hp.mono hΓΓ', hf.mono hΓΓ'⟩
-  · intro π ℓ α₀ α β₀ β p f ts hr
+    obtain ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hr
+    exact ⟨π_b, res_b, α_b, β_b, p_b, f_b, ts_b, hb, hp.mono hΓΓ', hf.mono hΓΓ'⟩
+  · intro π res_b ℓ α₀ α β₀ β p f ts hr
     obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := h.rbToRl hr
     exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp.mono hΓΓ', hf.mono hΓΓ'⟩
   · intro π vis ℓ β₀ β f ts c hr

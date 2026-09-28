@@ -363,15 +363,15 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
             exact .resLoan rfl rfl
               (.deadLe hd) (.refl rfl) (.refl rfl) (.refl rfl) (.refl rfl)
   | resBorrowKeep hread hmem hlive hwrite =>
-      rename_i π ℓ α₀ α p ts β₀ β f
+      rename_i π res_b ℓ α₀ α p ts β₀ β f
       have hd := dead_of_invalid hmem
       have hsub : ∀ {Α : BC.LftSet},
-          (Value.resBorrow ℓ α₀ α p ts β₀ β f).WellFormed D Δ (Γ.killSet Alpha) Α true →
+          (Value.resBorrow res_b ℓ α₀ α p ts β₀ β f).WellFormed D Δ (Γ.killSet Alpha) Α true →
           Subtype D Δ (Γ.killSet Alpha) Α Ω.loanSet
-            (.resBorrow ℓ α₀ α p ts β₀ β f) (.resBorrow ℓ α₀ α p ts β₀ none f) := by
+            (.resBorrow res_b ℓ α₀ α p ts β₀ β f) (.resBorrow res_b ℓ α₀ α p ts β₀ none f) := by
         intro Α hw
         exact .resBorrow rfl rfl (.refl rfl) (.deadLe .empty) List.prefix_rfl
-          hw.2.2.2.1 (.refl rfl)
+          hw.2.2.2.2.1 (.refl rfl) hw.2.2.2.1
       refine hinv.preserve_simple_write hnosb hread hwrite
         (.resBorrowKeep hread hmem hlive hwrite)
         (fun hw => hw.subtype hinv.wellFormed.declsWf (hsub hw)) ?_ ?_ ?_ hsub ?_
@@ -390,9 +390,14 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         exact ⟨he.1, fun _ => he.2 hd⟩
       · intro hf
         exact (frozenOpt_not_dead hf.2.2.2.1 hd).elim
-      · simp only [Value.toBC]
-        exact .resBorrow rfl rfl
-          (.refl rfl) (.deadLe hd) (.refl rfl) (.refl rfl)
+      · cases res_b with
+        | false =>
+            simp only [Value.toBC]
+            exact .mutBorrow rfl rfl (.deadLe hd) (.refl rfl) (.refl rfl)
+        | true =>
+            simp only [Value.toBC]
+            exact .resBorrow rfl rfl
+              (.refl rfl) (.deadLe hd) (.refl rfl) (.refl rfl)
   | cyclicResBorrowKeep hread hmem hlive hwrite =>
       rename_i π ℓ β₀ β f p ts
       have hd := dead_of_invalid hmem

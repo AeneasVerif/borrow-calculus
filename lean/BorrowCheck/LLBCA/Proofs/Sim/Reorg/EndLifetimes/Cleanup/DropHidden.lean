@@ -49,7 +49,7 @@ mutual
 noncomputable def Value.dropDeadHidden : Value → Value
   | .lit lv => .lit lv
   | .resLoan res ℓ a₀ α p c vis b₀ β f ts => .resLoan res ℓ a₀ α p c.dropDeadHidden vis b₀ β f ts
-  | .resBorrow ℓ a₀ α p ts b₀ β f => .resBorrow ℓ a₀ α p ts b₀ β f
+  | .resBorrow res_b ℓ a₀ α p ts b₀ β f => .resBorrow res_b ℓ a₀ α p ts b₀ β f
   | .activatedResLoan α p c β f v => .activatedResLoan α p c β f v.dropDeadHidden
   | .activatedResBorrow α p β f v => .activatedResBorrow α p β f v.dropDeadHidden
   | .cyclicResLoan vis ℓ b₀ β f ts c => .cyclicResLoan vis ℓ b₀ β f ts c

@@ -169,16 +169,19 @@ private theorem source_constructor_reflection_exact
                 (hb.subread hread) hchild hc
               simp only [Value.cyclicSnapshot, Value.toBC]
               exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hbound (.refl rfl)
-  | resBorrow ℓ a₀ a p ts b₀ β f =>
-      cases β with
-      | none => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
-      | some β =>
-          simp only [Value.toBC] at hcf
-          obtain ⟨new, rfl, hc⟩ := hcf.resBorrow_some_inv
-          simp only [Value.sharedCore] at hmax
-          obtain ⟨hα, hβ, hf, hcurrent⟩ := hmax.resBorrow_components hv.2.2.2.1
-          simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte, latestFuture_repeat_eq]
-          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) hcurrent (.refl rfl)
+  | resBorrow res_b ℓ a₀ a p ts b₀ β f =>
+      cases res_b with
+      | false => exact ((hw.2.2.2.1 rfl).not_live hv.2.1).elim
+      | true =>
+          cases β with
+          | none => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
+          | some β =>
+              simp only [Value.toBC] at hcf
+              obtain ⟨new, rfl, hc⟩ := hcf.resBorrow_some_inv
+              simp only [Value.sharedCore] at hmax
+              obtain ⟨hα, hβ, hf, hcurrent⟩ := hmax.resBorrow_components hv.2.2.2.1
+              simp only [Value.cyclicSnapshot, Value.toBC, ↓reduceIte, latestFuture_repeat_eq]
+              exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) hcurrent (.refl rfl)
   | cyclicResBorrow ℓ b₀ β f p ts =>
       cases β with
       | none => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])

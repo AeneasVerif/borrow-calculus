@@ -203,7 +203,7 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
   case resBorrow =>
     intros
     exact .resBorrow (by assumption) (by assumption) (by assumption)
-      (by assumption) (by assumption) (by assumption) (by assumption)
+      (by assumption) (by assumption) (by assumption) (by assumption) (by assumption)
   case cyclicResLoan =>
     intros
     exact .cyclicResLoan (by assumption) (by assumption) (by assumption)

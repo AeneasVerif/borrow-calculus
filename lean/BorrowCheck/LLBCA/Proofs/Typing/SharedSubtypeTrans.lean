@@ -2297,9 +2297,13 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
                       (latestFuture_mem τ_f τs)
                       (.resLoanActivate rfl (by simp only [Value.toBC])
                         (hh rfl).1 hcp.symm hcf)
-        | resBorrow ℓ α₀ α τ_p τs β₀ β τ_f =>
-            exact .resBorrow rfl hwf.1 hwf.2.1 (latestFuture_mem τ_p τs)
-              (.refl rfl) (.refl (by simp only [Value.toBC]))
+        | resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f =>
+            cases res_b with
+            | false =>
+                simpa only [Value.toBC] using SharedSubtypeVT.resBorrow_mutable_view hwf
+            | true =>
+                exact .resBorrow rfl hwf.1 hwf.2.1 (latestFuture_mem τ_p τs)
+                  (.refl rfl) (.refl (by simp only [Value.toBC]))
         | cyclicResLoan vis ℓ β₀ β τ_f τs v_c =>
             cases vis with
             | true =>

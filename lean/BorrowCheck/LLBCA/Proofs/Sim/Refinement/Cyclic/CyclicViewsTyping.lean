@@ -123,7 +123,7 @@ theorem CyclicRepr.toBC_shape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ_s : BC.LftCtx
   case h_18 =>
       obtain ⟨he, hs, hviews⟩ := h
       cases he
-      simp only [Value.toBC, BC.Value.shape]
+      simp only [Value.resBorrow_toBC_shape]
       exact congrArg (BC.Shape.mutBorrow _) (latest_shape hviews rfl)
   case h_22 =>
       obtain ⟨he, hp, hs, hviews⟩ := h

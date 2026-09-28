@@ -43,6 +43,17 @@ theorem SharedSubtypeVT.resLoan_hidden_future
   exact .resLoan rfl (.deadLe .empty) hb (.refl rfl) hcurrent hmem
     (.transRule hactivate hhide)
 
+theorem SharedSubtypeVT.resBorrow_mutable_view
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {allowDead : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
+    {β : Option Lifetime} {τ_p τ_f : BC.Value} {τs : List BC.Value}
+    (hw : (Value.resBorrow false ℓ α₀ α τ_p τs β₀ β τ_f).WellFormed
+      D Δ Γ Α allowDead) :
+    SharedSubtypeVT D Δ Γ (.resBorrow false ℓ α₀ α τ_p τs β₀ β τ_f)
+      (.mutBorrow β τ_f (latestFuture τ_p τs)) := by
+  exact .resBorrow rfl hw.1 hw.2.1 (latestFuture_mem τ_p τs) (.refl rfl)
+    (.resBorrowActivate rfl rfl (hw.2.2.2.1 rfl))
+
 end BorrowCheck.LLBCA
 
 end

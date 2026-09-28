@@ -37,7 +37,7 @@ noncomputable def Value.dissolveAt (ℓ₀ : LoanId) (v_f : Value) : Value → V
   | .lit l => .lit l
   | .resLoan res ℓ a₀ α p c vis b₀ β f ts =>
       .resLoan res ℓ a₀ α p (Value.dissolveAt ℓ₀ v_f c) vis b₀ β f ts
-  | .resBorrow ℓ a₀ α p ts b₀ β f => .resBorrow ℓ a₀ α p ts b₀ β f
+  | .resBorrow res_b ℓ a₀ α p ts b₀ β f => .resBorrow res_b ℓ a₀ α p ts b₀ β f
   | .activatedResLoan α p c β f v =>
       .activatedResLoan α p c β f (Value.dissolveAt ℓ₀ v_f v)
   | .activatedResBorrow α p β f v =>

@@ -266,10 +266,10 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
               cases α with
               | none => exact hfrozen.2.1.elim
               | some a => exact (hd.not_live (hgroup.frozen_live hfrozen.2.1)).elim
-        | resBorrow ℓ α₀ α p ts β₀ β f =>
+        | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
             simp only [Value.Endable]
             have hf := latestFuture_allFrozenDeep hfrozen.2.2.2.2.1 hfrozen.2.2.2.2.2.2
-            have hwfP := BC.Value.WellFormed.latestFuture hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2
+            have hwfP := BC.Value.WellFormed.latestFuture hwf.2.2.2.2.2.2.1 hwf.2.2.2.2.2.2.2.2
             refine ⟨BCValueAllFrozenDeep.endable hgroup hwfP hf, ?_⟩
             intro hd
             cases β with
@@ -395,7 +395,14 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
               exact ⟨hend.2.1, fun _ =>
                 ⟨ih (sizeOf c) (by simp at hsize; omega) (v := c) hwf.2.2.2.1 hend.1 rfl,
                   hend.2.2⟩⟩
-      | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
+      | resBorrow res =>
+          cases res with
+          | false =>
+              simp only [Value.toBC, Value.Endable, BC.Value.Endable] at hend ⊢
+              exact hend.symm
+          | true =>
+              simpa only [Value.toBC, Value.Endable, BC.Value.Endable] using hend
+      | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
           simpa only [Value.toBC, Value.Endable, BC.Value.Endable] using hend
       | cyclicResLoan vis ℓ β₀ β f ts c =>
           cases vis with
@@ -542,7 +549,14 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
                 simp only [Value.toBC, BC.Value.Endable]
                 exact ⟨ih (by simp at hsize; omega) hwf.2.2.2.1 (hend.2 rfl).1,
                   hend.1, (hend.2 rfl).2⟩
-        | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
+        | resBorrow res =>
+            cases res with
+            | false =>
+                simp only [Value.toBC, Value.Endable, BC.Value.Endable] at hend ⊢
+                exact hend.symm
+            | true =>
+                simpa only [Value.toBC, Value.Endable, BC.Value.Endable] using hend
+        | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
             simpa only [Value.toBC, Value.Endable, BC.Value.Endable] using hend
         | cyclicResLoan vis ℓ β₀ β f ts c =>
             cases vis with

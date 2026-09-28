@@ -36,10 +36,10 @@ inductive Overwritable : Env → Value → Prop where
   | cyclicMutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId}
       {α : Option Lifetime} {τ_p τ_c : BC.Value},
       v = .cyclicMutBorrow ℓ α τ_p τ_c v₀ → Overwritable Ω v
-  | resBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId}
+  | resBorrow : ∀ {Ω : Env} {v : Value} {res : Bool} {ℓ : LoanId}
       {α₀ α β₀ : Lifetime} {β : Option Lifetime} {τ_p τ_f : BC.Value}
       {τs : List BC.Value},
-      v = .resBorrow ℓ α₀ α τ_p τs β₀ β τ_f → Overwritable Ω v
+      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f → Overwritable Ω v
   | activatedResBorrow : ∀ {Ω : Env} {v v_b : Value}
       {α β : Option Lifetime} {τ_p τ_f : BC.Value},
       v = .activatedResBorrow α τ_p β τ_f v_b →

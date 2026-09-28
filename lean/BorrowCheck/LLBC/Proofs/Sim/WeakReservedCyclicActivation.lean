@@ -9,15 +9,17 @@ namespace BorrowCheck.LLBCA
 
 theorem Env.activateCyclic_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {π_l : Path} {P : PathElems} {res vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ β_l : Lifetime}
+    {π_l : Path} {P : PathElems} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ β_l : Lifetime}
     {α_l β_b : Option Lifetime} {p_l f_l p_b f_b : BC.Value} {ts_l ts_b : List BC.Value}
     {current cut : Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
-    (hborrow : Read current P (.resBorrow ℓ α₀ α_b p_b ts_b β₀ β_b f_b))
+    (hborrow : Read current P (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b))
     (hcut : Write current P
-      (.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
-        (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)) cut)
+      (if res_b then
+        .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+          (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
+      else .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b) cut)
     (hwrite : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
         (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
@@ -26,16 +28,26 @@ theorem Env.activateCyclic_weak
   have hwLoan := hs.read hloan
   have hwBorrow := hwLoan.1.read hborrow
   have hcutImage :
-      (Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
-        (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)).toBC =
-      (Value.resBorrow ℓ α₀ α_b p_b ts_b β₀ β_b f_b).toBC := by
-    simp only [Value.toBC]
+      (if res_b then
+        Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+          (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
+      else .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b).toBC =
+      (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b).toBC := by
+    cases res_b with
+    | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC]
+    | true => simp only [↓reduceIte, Value.toBC]
   have hto := hcut.toBC_congr hborrow hcutImage
-  have hnewBorrow : (Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
-      (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)).WeakWellFormed D Δ := by
-    refine ⟨?_, ⟨hwBorrow.1.symm, hwBorrow.2.2.1, hwBorrow.2.1, hwBorrow.2.2.2⟩, ?_⟩
-    · simpa only [Value.toBC] using hwBorrow.toBC
-    · exact .refl (by simp [Value.toBC])
+  have hnewBorrow :
+      (if res_b then
+        Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+          (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
+      else .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b).WeakWellFormed D Δ := by
+    cases res_b with
+    | false => exact ⟨hwBorrow.1.symm, hwBorrow.2.2.1, hwBorrow.2.1, hwBorrow.2.2.2⟩
+    | true =>
+        refine ⟨?_, ⟨hwBorrow.1.symm, hwBorrow.2.2.1, hwBorrow.2.1, hwBorrow.2.2.2⟩, ?_⟩
+        · simpa only [Value.toBC] using hwBorrow.toBC
+        · exact .refl (by simp [Value.toBC])
   have hwCut := hcut.weakWellFormed hs.declsWf hs.tyVarsWf hwLoan.1 hnewBorrow hborrow
     (.refl hcutImage.symm)
   have hnewLoan : (Value.cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut).WeakWellFormed D Δ :=

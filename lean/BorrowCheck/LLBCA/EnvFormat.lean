@@ -119,16 +119,17 @@ def delabValueBox : Delab := do
 
 @[app_delab BorrowCheck.LLBCA.Value.resBorrow]
 def delabValueResBorrow : Delab := do
-  let ℓ ← delabArg 0
-  let α₀ ← delabArg 1
-  let α ← delabArg 2
-  let τ_p ← delabArg 3
-  let τs ← delabArg 4
-  let β₀ ← delabArg 5
-  let β ← delabArg 6
-  let τ_f ← delabArg 7
+  let «res» ← delabArg 0
+  let ℓ ← delabArg 1
+  let α₀ ← delabArg 2
+  let α ← delabArg 3
+  let τ_p ← delabArg 4
+  let τs ← delabArg 5
+  let β₀ ← delabArg 6
+  let β ← delabArg 7
+  let τ_f ← delabArg 8
   let rb := identTerm "RB"
-  `($rb $ℓ ($α₀, $α) ($τ_p) ($τs) ($β₀, $β) ($τ_f))
+  `($rb $«res» $ℓ ($α₀, $α) ($τ_p) ($τs) ($β₀, $β) ($τ_f))
 
 @[app_delab BorrowCheck.LLBCA.Value.activatedResBorrow]
 def delabValueActivatedResBorrow : Delab := do
@@ -262,8 +263,8 @@ def Value.fmt : Value → String
       match v with
       | none => s!"DSB {α} {τ} none"
       | some v => s!"DSB {α} {τ} (some {v.fmt})"
-  | .resBorrow ℓ α₀ α τ_p τs β₀ β τ_f =>
-      s!"RB {ℓ} ({α₀}, {α}) ({τ_p}) {τs} ({β₀}, {β}) ({τ_f})"
+  | .resBorrow «res» ℓ α₀ α τ_p τs β₀ β τ_f =>
+      s!"RB {«res»} {ℓ} ({α₀}, {α}) ({τ_p}) {τs} ({β₀}, {β}) ({τ_f})"
   | .activatedResBorrow α τ_p β τ_f v_b =>
       s!"ARB {α} ({τ_p}) {β} ({τ_f}) ({v_b.fmt})"
   | .cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>

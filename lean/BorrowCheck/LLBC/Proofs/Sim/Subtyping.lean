@@ -639,12 +639,12 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨w₂, hr₂, hc₂, hm₂⟩ := ih₁ hm₁ hr₁ (h₀.weak_compat hD hweak).1
     exact ⟨w₂, hr₂, hc₁.trans hc₂ Finset.subset_union_left, hm₂⟩
   case resBorrow =>
-    intro Α Λ v v' ℓ α₀ α α' β₀ β β' p f f' ts ts'
-      hv hv' hα hβ hprefix hseq hf hm w hr hweak
+    intro Α Λ v v' res_b res_b' ℓ α₀ α α' β₀ β β' p f f' ts ts'
+      hv hv' hα hβ hprefix hseq hf hres hm w hr hweak
     subst v; subst v'
-    have hs' : Subtype D Δ Γ Α Λ (.resBorrow ℓ α₀ α p ts β₀ β f)
-        (.resBorrow ℓ α₀ α' p ts' β₀ β' f') :=
-      .resBorrow rfl rfl hα hβ hprefix hseq hf
+    have hs' : Subtype D Δ Γ Α Λ (.resBorrow res_b ℓ α₀ α p ts β₀ β f)
+        (.resBorrow res_b' ℓ α₀ α' p ts' β₀ β' f') :=
+      .resBorrow rfl rfl hα hβ hprefix hseq hf hres
     obtain ⟨τ, rfl, hAnn⟩ := ToLLBC.cases_iff.mp hr
     apply subtype_result hs' hD hweak hm (.resBorrow rfl hAnn rfl)
       (.resBorrow rfl hAnn rfl) (.refl D Λ _)

@@ -2740,7 +2740,7 @@ theorem Env.giveBack_borrowUnique {Δ : TyVarCtx} {allowDead : Bool}
     intro π ℓ v hread hid
     rcases Value.mutBorrowId_eq_some_iff.mp hid with
       ⟨γ₀, γ, σ_p, w, rfl⟩ | ⟨γ, σ_p, σ_c, w, rfl⟩ |
-      ⟨a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
+      ⟨res_b, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
     · obtain ⟨π₀, δ₀, δ, θ_p, w₀, hsource, _⟩ :=
         Env.giveBack_mutBorrowOrigin hborrow hwrite_b hwrite_l hlinks hread
       exact ⟨π₀, _, hsource, rfl, rfl⟩
@@ -2761,10 +2761,10 @@ theorem Env.giveBack_borrowUnique {Δ : TyVarCtx} {allowDead : Bool}
     rw [← hkind, ← hkind']
   rcases Value.mutBorrowId_eq_some_iff.mp hid with
     ⟨γ₀, γ, σ_p, w, rfl⟩ | ⟨γ, σ_p, σ_c, w, rfl⟩ |
-    ⟨a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
+    ⟨res_b, a₀, a, p, ts, b₀, b, f, rfl⟩ | ⟨b₀, b, f, p, ts, rfl⟩
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
       ⟨γ'₀, γ', σ'_p, w', rfl⟩ | ⟨γ', σ'_p, σ'_c, w', rfl⟩ |
-      ⟨a₀', a', p', ts', b₀', b', f', rfl⟩ | ⟨b₀', b', f', p', ts', rfl⟩
+      ⟨_, a₀', a', p', ts', b₀', b', f', rfl⟩ | ⟨b₀', b', f', p', ts', rfl⟩
     · exact Env.giveBack_mbUnique hwf hborrow hdisj
         hwrite_b hwrite_l hlinks hread hread'
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
@@ -2772,7 +2772,7 @@ theorem Env.giveBack_borrowUnique {Δ : TyVarCtx} {allowDead : Bool}
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
       ⟨γ'₀, γ', σ'_p, w', rfl⟩ | ⟨γ', σ'_p, σ'_c, w', rfl⟩ |
-      ⟨a₀', a', p', ts', b₀', b', f', rfl⟩ | ⟨b₀', b', f', p', ts', rfl⟩
+      ⟨_, a₀', a', p', ts', b₀', b', f', rfl⟩ | ⟨b₀', b', f', p', ts', rfl⟩
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
     · exact Env.giveBack_cmbUnique hwf hborrow hdisj
         hwrite_b hwrite_l hlinks hread hread'
@@ -2780,7 +2780,7 @@ theorem Env.giveBack_borrowUnique {Δ : TyVarCtx} {allowDead : Bool}
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
       ⟨γ'₀, γ', σ'_p, w', rfl⟩ | ⟨γ', σ'_p, σ'_c, w', rfl⟩ |
-      ⟨a₀', a', p', ts', b₀', b', f', rfl⟩ | ⟨b₀', b', f', p', ts', rfl⟩
+      ⟨_, a₀', a', p', ts', b₀', b', f', rfl⟩ | ⟨b₀', b', f', p', ts', rfl⟩
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
     · exact Env.giveBack_reserved_unique hwf false hborrow hwrite_b hwrite_l hrecords
@@ -2789,7 +2789,7 @@ theorem Env.giveBack_borrowUnique {Δ : TyVarCtx} {allowDead : Bool}
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
   · rcases Value.mutBorrowId_eq_some_iff.mp hid' with
       ⟨γ'₀, γ', σ'_p, w', rfl⟩ | ⟨γ', σ'_p, σ'_c, w', rfl⟩ |
-      ⟨a₀', a', p', ts', b₀', b', f', rfl⟩ | ⟨b₀', b', f', p', ts', rfl⟩
+      ⟨_, a₀', a', p', ts', b₀', b', f', rfl⟩ | ⟨b₀', b', f', p', ts', rfl⟩
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])
     · exact absurd hsame (by simp [Value.giveBackBorrowKind])

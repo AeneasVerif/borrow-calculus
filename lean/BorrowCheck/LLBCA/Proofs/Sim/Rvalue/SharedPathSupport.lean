@@ -71,7 +71,11 @@ theorem Value.ReservedImage.not_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
       | false => exact (hw.2.1 rfl).not_live hal.2.1
       | true => simp [Value.ReservedImage, Value.toBC] at h
   | cyclicResBorrow => exact hc.cyclicResBorrow_elim
-  | resBorrow | activatedResLoan | activatedResBorrow =>
+  | resBorrow res =>
+      cases res with
+      | false => exact (hw.2.2.2.1 rfl).not_live hal.2.1
+      | true => simp [Value.ReservedImage, Value.toBC] at h
+  | activatedResLoan | activatedResBorrow =>
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
@@ -99,7 +103,11 @@ theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
           simp only [Value.ReservedImage, Value.toBC, BC.Value.mutLoan.injEq] at h
           rw [← h.1.1] at hd
           exact hd.not_live hal.2.1
-  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
+  | resBorrow res =>
+      cases res with
+      | false => simp [Value.ReservedImage, Value.toBC] at h
+      | true => simp [Value.ReservedImage, Value.toBC] at h
+  | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
       simp [Value.ReservedImage, Value.toBC] at h
   | lit | var | tuple | mutLoan | mutBorrow | deadMutBorrow | cyclicMutLoan
   | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | shrLoan | shrBorrow
@@ -151,8 +159,12 @@ theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
           | none => simp [Value.toBC] at he
           | some αs => simp [Value.toBC] at he
   | lit => simp [Value.toBC, BC.Literal.Val.toType] at he
+  | resBorrow res =>
+      cases res with
+      | false => simp [Value.toBC] at he
+      | true => simp [Value.toBC] at he
   | var | tuple | box | mutBorrow | deadMutBorrow | cyclicMutBorrow | virtualMutLoan
-  | fakeMutLoan | shrBorrow | deadShrBorrow | bot | resBorrow | activatedResBorrow
+  | fakeMutLoan | shrBorrow | deadShrBorrow | bot | activatedResBorrow
   | cyclicResBorrow => simp [Value.toBC] at he
 
 /-- Restricted-capability evaluation stays within a locally cycle-closed

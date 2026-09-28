@@ -67,16 +67,18 @@ private theorem Read.activationLeaf {leaf v : Value} {P : PathElems}
       rw [hleaf e] at hc
       cases hc
 
-noncomputable def activationPath (res : Bool) (π_l : Path) (P : PathElems) (π : Path) : Path :=
+noncomputable def activationPath (res res_b : Bool) (π_l : Path) (P : PathElems) (π : Path) : Path :=
   if π = π_l then π_l ++ (if res then [PathElem.loan] else [])
   else if Path.IsPrefix π_l π then
     let Q := π.projs.drop (π_l.projs.length + 1)
-    π_l ++ (activationCurrentPrefix res ++ (if Q = P then P ++ [PathElem.loan] else Q))
+    π_l ++ (activationCurrentPrefix res ++
+      (if Q = P then P ++ (if res_b then [PathElem.loan] else []) else Q))
   else π
 
-private theorem activationPath_inside (res : Bool) (π_l : Path) (P Q : PathElems) :
-    activationPath res π_l P (π_l ++ (.loan :: Q)) =
-      π_l ++ (activationCurrentPrefix res ++ (if Q = P then P ++ [PathElem.loan] else Q)) := by
+private theorem activationPath_inside (res res_b : Bool) (π_l : Path) (P Q : PathElems) :
+    activationPath res res_b π_l P (π_l ++ (.loan :: Q)) =
+      π_l ++ (activationCurrentPrefix res ++
+        (if Q = P then P ++ (if res_b then [PathElem.loan] else []) else Q)) := by
   classical
   have hn : π_l ++ (.loan :: Q) ≠ π_l := by
     intro he
@@ -87,21 +89,24 @@ private theorem activationPath_inside (res : Bool) (π_l : Path) (P Q : PathElem
   have hp : Path.IsPrefix π_l (π_l ++ (.loan :: Q)) := ⟨rfl, ⟨_, rfl⟩⟩
   rw [activationPath, if_neg hn, if_pos hp]
   change π_l ++ (activationCurrentPrefix res ++
-    (if (π_l.projs ++ (.loan :: Q)).drop (π_l.projs.length + 1) = P then P ++ [PathElem.loan]
+    (if (π_l.projs ++ (.loan :: Q)).drop (π_l.projs.length + 1) = P then
+      P ++ (if res_b then [PathElem.loan] else [])
       else (π_l.projs ++ (.loan :: Q)).drop (π_l.projs.length + 1))) = _
   simp
 
 section Nested
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-  {π_l : Path} {P : PathElems} {res vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ β_l : Lifetime}
+  {π_l : Path} {P : PathElems} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ β_l : Lifetime}
   {α_l β_b : Option Lifetime} {p_l f_l p_b f_b : BC.Value} {ts_l ts_b : List BC.Value}
   {current cut : Value}
   (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
-  (hborrow : Read current P (.resBorrow ℓ α₀ α_b p_b ts_b β₀ β_b f_b))
+  (hborrow : Read current P (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b))
   (hcut : Write current P
-    (.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
-      (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)) cut)
+    (if res_b then
+      .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+        (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
+    else .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b) cut)
   (hto : cut.toBC = current.toBC)
   (hwrite : EnvWrite Ω π_l
     (if res then .activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
@@ -109,10 +114,14 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     else .cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut) Ω')
 
 private theorem activationCut_image :
-    (Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
-      (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)).toBC =
-      (Value.resBorrow ℓ α₀ α_b p_b ts_b β₀ β_b f_b).toBC := by
-  simp only [Value.toBC]
+    (if res_b then
+      Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
+        (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
+    else .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b).toBC =
+      (Value.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b).toBC := by
+  cases res_b with
+  | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC]
+  | true => simp only [↓reduceIte, Value.toBC]
 
 include hto in
 private theorem activationRoot_image :
@@ -130,20 +139,27 @@ private theorem activationRoot_image :
 include hborrow hcut in
 private theorem activationCut_origin {Q : PathElems} {v : Value}
     (hr : Read cut Q v) (hv : v.activationEndpoint ≠ none) :
-    (Q = P ++ [PathElem.loan] ∧ v = .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b) ∨
+    (Q = P ++ (if res_b then [PathElem.loan] else []) ∧
+      v = .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b) ∨
     ∃ before, Read current Q before ∧ before.activationEndpoint = v.activationEndpoint ∧ ¬ P <+: Q := by
   rcases hcut.read_cases hr with ⟨hd, hs⟩ | ⟨R, hQ, hs⟩ | ⟨R, hP, hn, old, hs, hw⟩
   · exact .inr ⟨v, hs, rfl, hd.1⟩
-  · rcases hs.single_child (Value.single_child_of_equations (e := .loan)
-        (inner := .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
-        (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
-      ⟨hR, he⟩ | ⟨S, hR, hi⟩
-    · subst v
-      exact (hv rfl).elim
-    · obtain ⟨rfl, he⟩ := hi.activationLeaf (by
-        intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
-      exact .inl ⟨by rw [hQ, hR], he⟩
-  · have hi : Read old R (.resBorrow ℓ α₀ α_b p_b ts_b β₀ β_b f_b) := by
+  · cases res_b with
+    | false =>
+        obtain ⟨rfl, he⟩ := hs.activationLeaf (by
+          intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+        exact .inl ⟨hQ, he⟩
+    | true =>
+        rcases hs.single_child (Value.single_child_of_equations (e := .loan)
+            (inner := .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)
+            (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
+          ⟨hR, he⟩ | ⟨S, hR, hi⟩
+        · subst v
+          exact (hv rfl).elim
+        · obtain ⟨rfl, he⟩ := hi.activationLeaf (by
+            intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
+          exact .inl ⟨by simp only [hQ, hR, ↓reduceIte], he⟩
+  · have hi : Read old R (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b) := by
       rw [hP] at hborrow
       obtain ⟨root, hroot, hi⟩ := hborrow.split
       have he := hroot.det hs
@@ -158,7 +174,7 @@ private theorem activationCut_origin {Q : PathElems} {v : Value}
 
 include hborrow hcut in
 private theorem activationCut_target {Q : PathElems} {v : Value}
-    (hr : Read current Q v) (hv : v ≠ .resBorrow ℓ α₀ α_b p_b ts_b β₀ β_b f_b) :
+    (hr : Read current Q v) (hv : v ≠ .resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b) :
     ∃ after, Read cut Q after ∧ after.activationEndpoint = v.activationEndpoint := by
   apply hcut.activationEndpoint_outside hborrow activationCut_image hr
   rintro ⟨S, rfl⟩
@@ -178,17 +194,22 @@ theorem Env.activateCyclic_ownLoan :
 
 include hcut hwrite in
 theorem Env.activateCyclic_ownBorrow :
-    EnvRead Ω' (π_l ++ (activationCurrentPrefix res ++ (P ++ [PathElem.loan])))
+    EnvRead Ω' (π_l ++ (activationCurrentPrefix res ++
+      (P ++ (if res_b then [PathElem.loan] else []))))
       (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b) := by
-  exact hwrite.read_written.append
-    ((hcut.readback.append (.activatedResBorrow rfl rfl (.base rfl rfl))).activationCyclic_wrap)
+  have hb : Read cut (P ++ (if res_b then [PathElem.loan] else []))
+      (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b) := by
+    cases res_b with
+    | false => exact hcut.readback.append (.base rfl rfl)
+    | true => exact hcut.readback.append (.activatedResBorrow rfl rfl (.base rfl rfl))
+  exact hwrite.read_written.append hb.activationCyclic_wrap
 
 include hloan hborrow hcut hto hwrite in
 private theorem activationEndpoint_cases {π : Path} {v : Value}
     (hr : EnvRead Ω' π v) (hv : v.activationEndpoint ≠ none) :
     (π = π_l ++ (if res then [PathElem.loan] else []) ∧
       v = .cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut) ∨
-    (π = π_l ++ (activationCurrentPrefix res ++ (P ++ [PathElem.loan])) ∧
+    (π = π_l ++ (activationCurrentPrefix res ++ (P ++ (if res_b then [PathElem.loan] else []))) ∧
       v = .cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b) ∨
     (∃ before, EnvRead Ω π before ∧ before.activationEndpoint = v.activationEndpoint ∧
       ¬ Path.IsPrefix π_l π) ∨
@@ -228,7 +249,7 @@ include hloan hborrow hcut hto hwrite in
 theorem Env.activateCyclic_endpoint_target {π : Path} {v : Value}
     (hr : EnvRead Ω π v)
     (hnl : v ≠ .resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)
-    (hnb : v ≠ .resBorrow ℓ α₀ α_b p_b ts_b β₀ β_b f_b) :
+    (hnb : v ≠ .resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b) :
     ∃ π' after, EnvRead Ω' π' after ∧ after.activationEndpoint = v.activationEndpoint := by
   by_cases hp : Path.IsPrefix π_l π
   · obtain ⟨Q, hπ, hi⟩ := EnvRead.single_child_prefix (edge := .loan) (child := current) hloan hr hp
@@ -260,7 +281,7 @@ include hloan hborrow hcut hto hwrite in
 theorem activation_owner_origin {π : Path} {v : Value} {side : Bool} {k : LoanId}
     (hr : EnvRead Ω' π v) (hi : v.reservedSideId side = some k) :
     ∃ π₀ before, EnvRead Ω π₀ before ∧ before.reservedSideId side = some k ∧
-      π = activationPath res π_l P π₀ := by
+      π = activationPath res res_b π_l P π₀ := by
   rcases activationEndpoint_cases hloan hborrow hcut hto hwrite hr (activationEndpoint_nonempty hi) with
     ⟨hπ, he⟩ | ⟨hπ, he⟩ | ⟨before, hs, he, hn⟩ | ⟨Q, before, hπ, hs, he, hn⟩
   · subst v
@@ -398,14 +419,14 @@ theorem Env.activateCyclic_reservedPairs (hwf : Env.WellFormed D Δ Γ Ω true)
     · cases he
     · cases he
     · obtain ⟨c₀, rfl, hc⟩ := Value.activationEndpoint_resLoan he
-      obtain ⟨π_b, a_b, b_b, p', f', ts', hb, hp, hf⟩ := hwf.rlToRb hs
+      obtain ⟨π_b, res_b₀, a_b, b_b, p', f', ts', hb, hp, hf⟩ := hwf.rlToRb hs
       obtain ⟨π', after, ht, he⟩ := Env.activateCyclic_endpoint_target hloan hborrow hcut hto hwrite hb
         (by intro he; cases he)
-        (by intro he; exact hne (Value.resBorrow.inj he).1)
+        (by intro he; exact hne (Value.resBorrow.inj he).2.1)
       have he := Value.activationEndpoint_resBorrow he
       subst after
-      exact ⟨π', a_b, b_b, p', f', ts', ht, hp, hf⟩
-  · intro π k a₀ a b₀ b p f ts hr
+      exact ⟨π', res_b₀, a_b, b_b, p', f', ts', ht, hp, hf⟩
+  · intro π res_b₀ k a₀ a b₀ b p f ts hr
     have hne := activation_foreign_borrow hloan hborrow hcut hto hwrite hwf hr rfl (by intro he; cases he)
     rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr (by simp [Value.activationEndpoint]) with
       he | he | ⟨π₀, before, hs, he⟩

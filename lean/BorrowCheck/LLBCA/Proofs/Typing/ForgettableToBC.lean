@@ -206,11 +206,13 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
           | true => simpa only [Value.toBC] using hfuture
           | false => simpa only [Value.toBC] using bcForgettable_mutLoan_inv hfuture
   case resBorrow =>
-      intros
-      subst_vars
-      rename_i hbc Αwf allowDead hwf
-      simp only [Value.toBC]
-      exact .resBorrow rfl hbc
+      intro Α inside res v ℓ α₀ α β₀ β p f ts hv hbc Αwf allowDead hwf
+      subst v
+      cases res with
+      | false => simpa only [Value.toBC] using hbc
+      | true =>
+          simp only [Value.toBC]
+          exact .resBorrow rfl hbc
   case activatedResLoan =>
       intros
       subst_vars

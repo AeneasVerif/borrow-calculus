@@ -90,10 +90,10 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
   | deadShrBorrowSome : ∀ {v v₀ : Value} {w : LLBC.Value} {α : Option Lifetime}
       {τ : BC.Value},
       v = .deadShrBorrow α τ (some v₀) → ToLLBC D Δ v₀ w → ToLLBC D Δ v w
-  | resBorrow : ∀ {v : Value} {w : LLBC.Value} {ℓ : LoanId}
+  | resBorrow : ∀ {v : Value} {w : LLBC.Value} {res : Bool} {ℓ : LoanId}
       {α₀ α β₀ : Lifetime} {β : Option Lifetime}
       {τ_p τ_f τ : BC.Value} {τs : List BC.Value},
-      v = .resBorrow ℓ α₀ α τ_p τs β₀ β τ_f →
+      v = .resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f →
       BC.Compat D (τ_p.subst Δ.layoutSubst) τ →
       w = .resBorrow ℓ τ → ToLLBC D Δ v w
   | activatedResBorrow : ∀ {v v_b : Value} {w : LLBC.Value}

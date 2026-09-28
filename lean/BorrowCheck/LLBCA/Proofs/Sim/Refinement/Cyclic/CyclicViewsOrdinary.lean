@@ -59,13 +59,19 @@ theorem CyclicRepr.toBC_subtype
             (.resLoan rfl rfl (.base rfl rfl))
           simpa only [Value.toBC] using BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl)
             (.refl rfl) (hr.toBC_subtype hb' hv.2.2.2.1 hw.2.2.2.1) (.refl rfl)
-  | resBorrow =>
+  | resBorrow res_b =>
       obtain ⟨ts', rfl, hts, hviews⟩ := h.invert
       rcases hts with rfl | rfl
       · exact .refl rfl
-      · simp only [Value.toBC, latest_repeat]
-        exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-          (hv.2.2.2.1.mem_subtype (latestFuture_mem _ _)) (.refl rfl)
+      · cases res_b with
+        | false =>
+            simp only [Value.toBC, latest_repeat]
+            exact .mutBorrow rfl rfl (.refl rfl) (.refl rfl)
+              (hv.2.2.2.2.1.mem_subtype (latestFuture_mem _ _))
+        | true =>
+            simp only [Value.toBC, latest_repeat]
+            exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+              (hv.2.2.2.2.1.mem_subtype (latestFuture_mem _ _)) (.refl rfl)
   | cyclicResBorrow ℓ b₀ β f p ts =>
       obtain ⟨p', ts', rfl, hp, hts, hviews⟩ := h.invert
       rcases hts with rfl | rfl

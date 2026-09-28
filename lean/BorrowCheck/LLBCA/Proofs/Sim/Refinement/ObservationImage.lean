@@ -184,17 +184,20 @@ theorem Value.no_opaque_observation
           rcases hh with hh | ⟨kind, a, values, hh⟩
           · simp only [sharedAdtHead, decide_eq_false hd, Bool.false_and, Bool.false_eq_true] at hh
           · simp only [BC.accessFields, if_neg hd, reduceCtorEq] at hh
-  | resBorrow ℓ a₀ α p ts b₀ β f =>
-      simp only [Value.toBC] at hs
-      have hh := SharedReservedRoot.resBorrow
-        (current := BC.Value.tuple []) (fun hd => hd.not_live hv.2.1) hs
-      cases τ with
-      | mutBorrow α p c | shrBorrow α c =>
-          cases α with
-          | none => cases ho
-          | some a => exact hh.not_live hl.1
-      | box | tuple | adt | cons => exact hh
-      | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow => cases ho
+  | resBorrow res_b ℓ a₀ α p ts b₀ β f =>
+      cases res_b with
+      | false => exact (hw.2.2.2.1 rfl).not_live hv.2.1
+      | true =>
+          simp only [Value.toBC] at hs
+          have hh := SharedReservedRoot.resBorrow
+            (current := BC.Value.tuple []) (fun hd => hd.not_live hv.2.1) hs
+          cases τ with
+          | mutBorrow α p c | shrBorrow α c =>
+              cases α with
+              | none => cases ho
+              | some a => exact hh.not_live hl.1
+          | box | tuple | adt | cons => exact hh
+          | lit | var | mutLoan | shrLoan | bot | resLoan | resBorrow => cases ho
   | cyclicResLoan vis ℓ b₀ β f ts current =>
       cases vis with
       | false => exact (hw.2.1 rfl).not_live hv.2.1

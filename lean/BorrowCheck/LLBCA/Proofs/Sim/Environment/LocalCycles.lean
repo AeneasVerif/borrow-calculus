@@ -299,9 +299,9 @@ theorem Value.ClosedCycles.resLoan {res vis : Bool} {ℓ : LoanId} {α₀ β₀ 
   | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
   | var | deref | cycle | bot | field i => simp [Value.childAt] at hc
 
-theorem Value.ClosedCycles.resBorrow {ℓ : LoanId} {α₀ α β₀ : Lifetime}
+theorem Value.ClosedCycles.resBorrow {res : Bool} {ℓ : LoanId} {α₀ α β₀ : Lifetime}
     {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} :
-    (Value.resBorrow ℓ α₀ α p ts β₀ β f).ClosedCycles := by
+    (Value.resBorrow res ℓ α₀ α p ts β₀ β f).ClosedCycles := by
   refine .of_children trivial ?_
   intro e c hc
   cases e with
