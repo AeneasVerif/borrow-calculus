@@ -222,10 +222,6 @@ theorem Env.WellFormedAndLive.swap_heads {Δ : TyVarCtx}
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
-    crlCurrentForgettable := by
-      intro π vis ℓ β₀ β τ_f τ_s v_c hr
-      obtain ⟨π₀, _, hr₀⟩ := envRead_swap_heads hr
-      exact hwf.crlCurrentForgettable hr₀
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -401,7 +397,6 @@ theorem Env.WellFormedAndLive.pushAnon_of_consAnon {Δ : TyVarCtx}
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
-    crlCurrentForgettable := fun hr => hwf.crlCurrentForgettable hr.pushAnon_to_consAnon
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_
@@ -1314,10 +1309,6 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     borrowUnique := ?_
     sbToSl := ?_
     allLive := hallLive
-    crlCurrentForgettable := by
-      intro π vis ℓ β₀ β τ_f τ_s v_c hr
-      obtain ⟨π₀, _, hr₀⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
-      exact hwf.crlCurrentForgettable hr₀
   }
   · intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
     obtain ⟨π_l', hrel_l, hloan'⟩ :=

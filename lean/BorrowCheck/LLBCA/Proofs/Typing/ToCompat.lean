@@ -488,8 +488,8 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
       subst_vars
       have hwview := (by
         rcases List.mem_cons.mp hmem with rfl | hm
-        · exact hwf.2.2.2.2.1
-        · exact hwf.2.2.2.2.2 _ hm : BC.Value.WellFormed D Δ.toBC _)
+        · exact hwf.2.2.2.2.2.1
+        · exact hwf.2.2.2.2.2.2 _ hm : BC.Value.WellFormed D Δ.toBC _)
       exact (hshared.wellFormed_iff hD).mp (by
         simpa only [BC.Value.WellFormed] using hwview)
   | cyclicResBorrow hv hτ hb hmem hf hcurrent =>

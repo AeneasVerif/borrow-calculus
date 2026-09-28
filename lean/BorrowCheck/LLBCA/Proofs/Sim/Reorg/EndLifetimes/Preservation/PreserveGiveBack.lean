@@ -501,8 +501,6 @@ theorem Env.ReorgInvariant.preserve_giveBack_dead {Δ : TyVarCtx}
     rbToRl := hreservedPairs.rbToRl
     crlToCrb := hreservedPairs.crlToCrb
     crbToCrl := hreservedPairs.crbToCrl
-    crlCurrentForgettable :=
-      hreserved.crlCurrentForgettable hinv.wellFormed hlocal₂.bindingsWf
     mlToMb := Env.giveBack_mlToMb
       hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks

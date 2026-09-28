@@ -2428,7 +2428,29 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
           hinv.resBorrow_cyclic_step hloan hinner hdead
         have hnosb' : Ω'.NoHardShrBorrow (Γ.killSet Alpha) :=
           Env.resBorrow_cyclic_noHardShr hloan hwrite houterWrite hnosb
-        have hlocal' := hinv.resBorrow_cyclic_local hloan hdead hlocal.wellFormed hto houterWrite
+        have hforget : Forgettable D Δ (Γ.killSet Alpha) ∅ true current := by
+          cases res with
+          | false =>
+              exact ((Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan).2.2.2.2.2.2.2.1 rfl).2.2
+          | true =>
+              /- TODO(crl-current-visible-cyclic-activation):
+                 A visible pending RL has no current-forgettability obligation.
+                 Cyclic activation only requires its real initial lifetime dead;
+                 readiness supplies typing, not Subtype-ReservedLoan-Activate's
+                 forgettability premise. A recursive Node<a,b> can retain an
+                 opaque a without a Forget constraint and, beneath a box, its
+                 own RB with initial lifetime s but current/future lifetime b.
+                 Taking s ≤ b and killing only s leaves every visible Node
+                 lifetime live, so Node remains endable without being
+                 forgettable. The source has no CRL, so its local CRL condition
+                 is vacuous. The RB→ARB(CRB) rewrite retains a, and ARL preserves
+                 the BC reservation image rather than invoking the activation
+                 gate. The missing condition is actual current forgettability
+                 before this visible cyclic creation, or an alternative checked step. -/
+              sorry
+        have hforgetCut := hlocal.forgettable ForgetSide.inside hforget
+        have hlocal' := hinv.resBorrow_cyclic_local hloan hdead hlocal.wellFormed hto
+          hforgetCut houterWrite
         refine ⟨Ω', ReorgEnd.Checked.single hinv.wellFormed hinv.cyclicResPairsUnderVar hstep,
           ?_, hnosb', hstrict, htarget⟩
         have hlLoan := hinv.allValid.read hloan
@@ -2467,26 +2489,6 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                   | false | true =>
                       simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads] using he)
               borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic }
-        have hforget : Forgettable D Δ (Γ.killSet Alpha) ∅ true current := by
-          cases res with
-          | false =>
-              exact ((Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan).2.2.2.2.2.2.2.1 rfl).2.2
-          | true =>
-              /- TODO(crl-current-visible-cyclic-activation):
-                 A visible pending RL has no current-forgettability obligation.
-                 Cyclic activation only requires its real initial lifetime dead;
-                 readiness supplies typing, not Subtype-ReservedLoan-Activate's
-                 forgettability premise. A recursive Node<a,b> can retain an
-                 opaque a without a Forget constraint and, beneath a box, its
-                 own RB with initial lifetime s but current/future lifetime b.
-                 Taking s ≤ b and killing only s leaves every visible Node
-                 lifetime live, so Node remains endable without being
-                 forgettable. The source has no CRL; its new field is vacuous.
-                 The RB→ARB(CRB) rewrite retains a, and ARL preserves the BC
-                 reservation image rather than invoking the activation gate.
-                 The missing condition is actual current forgettability before
-                 this visible cyclic creation, or an alternative checked step. -/
-              sorry
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
           hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforget hnosb
   | @cyclicResBorrow π_b ℓ β₀ β_b f_b p ts_b hborrow hdead hreturn =>
@@ -2605,13 +2607,6 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
             rbToRl := hreserved.rbToRl
             crlToCrb := hreserved.crlToCrb
             crbToCrl := hreserved.crbToCrl
-            crlCurrentForgettable := by
-              apply hinv.wellFormed.crlCurrentForgettable_of_reservedOrigin hlocal.bindingsWf
-              intro π v d hr hd
-              obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, _, _⟩ :=
-                Env.returnReserved_reserved_origin hloan hinner hwrite hlinks houterWrite
-                  hbackCut hbackRoot hr hd
-              exact ⟨π₀, v₀, d₀, hs, hd₀, hrel⟩
             loanUnique := Env.returnReserved_loanUnique hloan hwrite hlinks houterWrite
               hinv.wellFormed hreturnedShared
             borrowUnique := Env.returnReserved_borrowUnique hloan hwrite hlinks houterWrite hinv.wellFormed

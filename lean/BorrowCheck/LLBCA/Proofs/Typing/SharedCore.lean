@@ -162,7 +162,7 @@ theorem Value.sharedCore_toBC
                 BC.SharedSubtype.transRule hloan
                   (.mutLoanDeadLeft rfl rfl (hw.2.2.2.2.2.2.2.2.1 rfl) (.refl rfl))
   | cyclicResLoan vis ℓ b₀ β f ts child =>
-      have hf := (hw.2.2.1.mem_subtype (latestFuture_mem f ts)).toShared hD hw.2.2.2.2.1
+      have hf := (hw.2.2.1.mem_subtype (latestFuture_mem f ts)).toShared hD hw.2.2.2.2.2.1
       cases vis with
       | true =>
           simp only [Value.sharedCore, Value.toBC]
@@ -331,7 +331,7 @@ theorem SharedSubtypeVT.sharedCore
   | cyclicResLoan hv hβ hm hs =>
       subst hv
       simp only [Value.sharedCore]
-      have hf := (hw.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.1
+      have hf := (hw.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.1
       exact .transRule (.mutLoan rfl rfl hβ (hf.mono hΓ)) hs
   | resLoan hv hα hβ hp hc hm hs ih =>
       subst hv

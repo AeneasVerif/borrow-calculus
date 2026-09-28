@@ -278,7 +278,7 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         (Call.compat_subst hD hsource.arityOk hview).symm⟩
   | cyclicResLoan vis ℓ β₀ β f ts v =>
       obtain ⟨τ, w_c, rfl, he', hAnn⟩ := ToLLBC.cases_iff.mp he
-      obtain ⟨hle, hhidden, hs, hwv, hf, hts⟩ := hw
+      obtain ⟨hle, hhidden, hs, hwv, hforget, hf, hts⟩ := hw
       have hc := hAnn.symm.trans (sequence_layout_compat hD hf hs)
       refine ⟨τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout], ?_⟩
       cases vis with

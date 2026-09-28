@@ -552,7 +552,7 @@ theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     {p_l f_l : BC.Value} {ts_l : List BC.Value} {current cut : Value}
     (hw : (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).WellFormed D Δ Γ Α true)
     (hd : BC.LftDead Γ (some α₀)) (hc : cut.WellFormed D Δ Γ ∅ true)
-    (hto : cut.toBC = current.toBC) :
+    (hto : cut.toBC = current.toBC) (hforget : Forgettable D Δ Γ ∅ true cut) :
     (if res then
       Value.activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
         (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
@@ -560,7 +560,7 @@ theorem Value.resLoan_cyclic_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
   have hparts := hw
   obtain ⟨hα, hβ, hαβ, hwc, hcp, hpf, hseq, hhidden, hvis, hwp, hwf, hwts⟩ := hparts
   have hi : (Value.cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut).WellFormed D Δ Γ Α true :=
-    ⟨hβ, hvis, hseq, hc, hwf, hwts⟩
+    ⟨hβ, hvis, hseq, hc, hforget, hwf, hwts⟩
   cases res with
   | false => exact hi
   | true =>
@@ -580,6 +580,7 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCt
     (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
     (hdead : BC.LftDead (Γ.killSet Alpha) (some α₀))
     (hwCut : cut.WellFormed D Δ (Γ.killSet Alpha) ∅ true) (hto : cut.toBC = current.toBC)
+    (hforgetCut : Forgettable D Δ (Γ.killSet Alpha) ∅ true cut)
     (hwrite : EnvWrite Ω π_l
       (if res then .activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
         (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
@@ -588,7 +589,7 @@ theorem Env.ReorgInvariant.resBorrow_cyclic_local {D : BC.DeclCtx} {Δ : TyVarCt
   have hwLoan := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hloan
   have hlocal := hwrite.activation_local hinv.wellFormed.declsWf hinv.group
     hinv.wellFormed.bindingsWf hinv.endable hinv.anonDroppable hloan
-    (Value.resLoan_cyclic_wf hwLoan hdead hwCut hto)
+    (Value.resLoan_cyclic_wf hwLoan hdead hwCut hto hforgetCut)
     (by cases res with
         | false =>
             cases vis with

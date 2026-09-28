@@ -397,18 +397,7 @@ theorem Env.SimInvariant.cyclicSnapshot_checked_of_bounds
   have hwrite : EnvWrite Ω ⟨i, []⟩ (v.cyclicSnapshot bases hidden)
       (Ω.update i (v.cyclicSnapshot bases hidden)) := .base hlook (.base rfl rfl) rfl
   refine ⟨.cyclic hlook hr hcheck hpairs' hwrite, ?_⟩
-  apply DirectRefine.cyclic_preserves_of_currentForget hinv hlook hr hcheck hpairs' hwrite
-  intro P vis ℓ β₀ β τ_f τ_s v_c hread
-  obtain ⟨old, hread₀, hrel⟩ := hr.read_back hread
-  obtain ⟨c₀, rfl, hc⟩ := hrel.invert_back
-  have hbase := (v.cyclicSnapshot_ordinaryBases hidden hb).subread
-    (hread₀.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
-    (hread.append (.cyclicResLoan rfl rfl (.base rfl rfl)))
-  have hw₀ := (hv.read_at hread₀).2.2.2.1
-  have hw' := (hw.read_at hread).2.2.2.1
-  exact hΩ.toWellFormed.forgettable_of_crlCurrent_subtype
-    (EnvRead.base (π := ⟨i, P⟩) hlook hread₀)
-    hw' (hc.toBC_subtype hbase hw₀ hw')
+  exact DirectRefine.cyclic_preserves_of_currentForget hinv hlook hr hcheck hpairs' hwrite
 
 /-- Local source bounds and same-binding partners suffice for a checked pass.
     This form permits a fixed source table while other bindings are prepared. -/

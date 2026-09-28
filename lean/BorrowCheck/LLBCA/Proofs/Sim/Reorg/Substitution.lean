@@ -2084,13 +2084,15 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
             refine ⟨BC.LftLe.substLifetimesTight σ h.1,
               fun he => BC.LftDead.substLifetimesTight σ (h.2.1 he),
-              subtypeSequence.substLifetimes σ h.2.2.1, ?_,
-              BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.1, ?_⟩
+              subtypeSequence.substLifetimes σ h.2.2.1, ?_, ?_,
+              BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.2.1, ?_⟩
             · simpa only [Finset.image_empty] using
                 ih c ∅ true (by simp at hsize; omega) h.2.2.2.1
+            · simpa only [Finset.image_empty] using
+                Forgettable.substLifetimes σ h.2.2.2.2.1
             · intro t ht
               obtain ⟨t, hmem, rfl⟩ := List.mem_map.mp ht
-              exact BC.Value.WellFormed.substLifetimes σ (h.2.2.2.2.2 t hmem)
+              exact BC.Value.WellFormed.substLifetimes σ (h.2.2.2.2.2.2 t hmem)
         | cyclicResBorrow ℓ β₀ β f p ts =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
             refine ⟨BC.LftLe.substLifetimesTight σ h.1, ?_, ?_,
@@ -4185,23 +4187,6 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
         | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | resLoan
         | activatedResLoan | activatedResBorrow | resBorrow | cyclicResLoan =>
             simp [Value.substLifetimes] at hv
-      crlCurrentForgettable := by
-        intro π vis ℓ β₀ β τ_f τ_s v_c hr
-        obtain ⟨v₀, hr₀, hv⟩ := EnvRead.substLifetimes_inv σ hr
-        cases v₀ with
-        | cyclicResLoan vis₀ ℓ₀ b₀₀ b₁ f₀ ts₀ c₀ =>
-            simp only [Value.substLifetimes, Value.cyclicResLoan.injEq] at hv
-            rcases hv with ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-            simpa only [Finset.image_empty] using
-              Forgettable.substLifetimes σ (h.crlCurrentForgettable hr₀)
-        | deadMutBorrow _ _ _ opt | deadShrBorrow _ _ opt | bot opt _ =>
-            cases opt with
-            | none => simp [Value.substLifetimes] at hv
-            | some => simp [Value.substLifetimes] at hv
-        | lit | var | tuple | box | adt | mutLoan | mutBorrow | shrLoan | shrBorrow
-        | cyclicMutLoan | cyclicMutBorrow | virtualMutLoan | fakeMutLoan | resLoan
-        | activatedResLoan | activatedResBorrow | resBorrow | cyclicResBorrow =>
-            simp [Value.substLifetimes] at hv
       loanUnique := ?_
       borrowUnique := ?_
       sbToSl := ?_
@@ -4353,7 +4338,6 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} 
         obtain ⟨ρ, vis, b, f', ts', c, hl, ht, hf⟩ := h.crbToCrl hr
         exact ⟨ρ, vis, b, f', ts', c, hl, ht.mono hΓΓ', hf.mono hΓΓ'⟩
       loanUnique := h.loanUnique
-      crlCurrentForgettable := fun hr => (h.crlCurrentForgettable hr).mono hΓΓ'
       borrowUnique := h.borrowUnique
       sbToSl := ?_
       allLive := ?_ }

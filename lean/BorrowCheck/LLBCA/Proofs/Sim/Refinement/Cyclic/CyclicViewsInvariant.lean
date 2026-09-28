@@ -76,17 +76,13 @@ private theorem pairs_reserved_envRead
       obtain ⟨Pb, β_b, f_b, p, ts_b, hread, ht, hf⟩ := (hpairs (b, _) hb).2 hr
       exact ⟨⟨π_l.pos, Pb⟩, β_b, f_b, p, ts_b, .base hlook hread, ht, hf⟩
 
-/-- Cyclic linkage preservation from target local WF, target-local forward
-    pair checks, and actual retained-current forgettability. -/
+/-- Cyclic linkage preservation from target local WF, including retained-current
+    forgettability, and target-local forward pair checks. -/
 theorem Env.CyclicRepr.wellFormed_of_currentForget
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
-    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2)
-    (hcurrent : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
-      {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value},
-      EnvRead Ω' π (.cyclicResLoan vis ℓ β₀ β τ_f τ_s v_c) →
-      Forgettable D Δ Γ ∅ true v_c) :
+    (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
     Env.WellFormed D Δ Γ Ω' := by
   refine {
     declsWf := hwf.declsWf
@@ -100,7 +96,6 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     rbToRl := ?_
     crlToCrb := pairs_reserved_envRead hpairs
     crbToCrl := ?_
-    crlCurrentForgettable := hcurrent
     loanUnique := hΩ.loanUnique hwf
     borrowUnique := hΩ.borrowUnique hwf
     sbToSl := ?_ }
@@ -172,25 +167,14 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     exact ⟨π_l, π', vis, β, d, out', hl', hle, hp',
       hout.sharedSubtype hwf.declsWf (BC.Ctx.Le.refl Γ) hwout₀ hwout₁ ht⟩
 
-/-- Source closed cycles locate each reserved borrow inside a forgettable
-    retained current. Its base promise remains forgettable after lowering,
-    which supplies target-current forgettability from target pair typing. -/
+/-- Target local WF already supplies every retained CRL current's Forget fact. -/
 theorem Env.CyclicRepr.wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
-    (hclosed : Ω.ClosedCycles)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
     (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
     Env.WellFormed D Δ Γ Ω' := by
-  apply hΩ.wellFormed_of_currentForget hwf hbindings hpairs
-  intro π vis ℓ β₀ β_l f_l ts_l current hl
-  obtain ⟨π_b, β_b, f_b, p, ts_b, hb, ht, hfuture⟩ := pairs_reserved_envRead hpairs hl
-  obtain ⟨source, hb₀, hrel⟩ := hΩ.read_back hb
-  obtain ⟨p₀, ts₀, rfl, hbase, hts, hviews⟩ := hrel.invert_back
-  have hf := hwf.crb_base_forgettable_of_closed hclosed hb₀
-  have hw := (Env.wellFormed_read_at hbindings hl).2.2.2.1
-  exact Forgettable.of_toBC hwf.declsWf hw rfl
-    (BC.Forgettable.of_subtype hwf.declsWf hw.toBC (.transRule ht hbase) hf)
+  exact hΩ.wellFormed_of_currentForget hwf hbindings hpairs
 
 /-- A checked cyclic root replacement supplies pair checks for the changed
     binding; source closed-cycle containment supplies them for every other one. -/

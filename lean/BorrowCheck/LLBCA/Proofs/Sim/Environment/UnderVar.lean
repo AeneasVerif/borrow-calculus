@@ -112,8 +112,8 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
   | @cyclicResLoan v w inner vis ℓ β₀ β τ_f τ_s Q P hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
-      have hs := hlocal.2.2.1.baseToLatest h.declsWf hlocal.2.2.2.2.1
-      have hc := (h.crl_current_compat henv).trans (hs.toCompat h.declsWf hlocal.2.2.2.2.1)
+      have hs := hlocal.2.2.1.baseToLatest h.declsWf hlocal.2.2.2.2.2.1
+      have hc := (h.crl_current_compat henv).trans (hs.toCompat h.declsWf hlocal.2.2.2.2.2.1)
       have hlatest : (latestFuture τ_f τ_s).WellFormed D BC.TyVarCtx.empty := by
         cases vis with
         | false => simpa only [Value.toBC] using hw

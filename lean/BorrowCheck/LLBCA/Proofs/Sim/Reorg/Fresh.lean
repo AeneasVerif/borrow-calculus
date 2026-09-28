@@ -1468,7 +1468,7 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     obtain ⟨Α_w, hw⟩ := hw
     have hmlWf : BC.Value.WellFormed D Δ.toBC (.mutLoan (some b) (latestFuture f ts)) :=
       BC.Value.WellFormed.mutLoan_iff.mpr
-        (BC.Value.WellFormed.latestFuture hw.2.2.2.2.1 hw.2.2.2.2.2)
+        (BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.1 hw.2.2.2.2.2.2)
     have hmlLive : BC.Value.AllValidLifetimes Γ (.mutLoan (some b) (latestFuture f ts)) :=
       ⟨hal.2.1, BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2⟩
     exact .cyclicResLoan rfl (BC.Forgettable.addLive hD hfresh hΑ hmlWf
@@ -1770,12 +1770,13 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
               subtypeSequence.addLive hD hfresh BC.LftSet.empty_ne hp hlp hls hseq,
               hcompat, hp, hf, hs⟩
         | cyclicResLoan vis ℓ b₀ b f ts c =>
-            obtain ⟨hb, hhidden, hseq, hc, hf, hs⟩ := h
+            obtain ⟨hb, hhidden, hseq, hc, hforget, hf, hs⟩ := h
             obtain ⟨hlb₀, hlb, hlc, hlf, hls⟩ := hal
             exact ⟨BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hlb₀) hb,
               fun hv => BC.LftDead.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hlb) (hhidden hv),
               subtypeSequence.addLive hD hfresh hΑ hf hlf hls hseq,
-              ih c ∅ _ (by simp at hsize; omega) BC.LftSet.empty_ne hlc hc, hf, hs⟩
+              ih c ∅ _ (by simp at hsize; omega) BC.LftSet.empty_ne hlc hc,
+              Forgettable.addLive hD hfresh BC.LftSet.empty_ne hlc hc hforget, hf, hs⟩
         | cyclicResBorrow ℓ b₀ β f p ts =>
             obtain ⟨hβ, hcompat, hseq, hf, hp, hs⟩ := h
             exact ⟨BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hal.2.1) hβ,
@@ -2535,12 +2536,6 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {
       rbToRl := ?_
       crlToCrb := ?_
       crbToCrl := ?_
-      crlCurrentForgettable := by
-        intro π vis ℓ β₀ β τ_f τ_s v_c hr
-        have hw := (Env.wellFormed_read_at h.bindingsWf hr).2.2.2.1
-        have hl := (h.allLive_read hr).2.2.1
-        exact Forgettable.addLive h.declsWf hfresh BC.LftSet.empty_ne hl hw
-          (h.crlCurrentForgettable hr)
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSl := ?_

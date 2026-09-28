@@ -157,6 +157,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       (vis = false → BC.LftDead Γ (some β)) ∧
       subtypeSequence D Δ Γ Α τ_f τs ∧
       v_c.WellFormed D Δ Γ ∅ true ∧
+      Forgettable D Δ Γ ∅ true v_c ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .box v => v.WellFormed D Δ Γ Α allowDead

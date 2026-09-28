@@ -185,10 +185,6 @@ theorem wf_reservedBorrow_relocate {D : BC.DeclCtx} {Δ : TyVarCtx}
     rbToRl := ?_
     crlToCrb := ?_
     crbToCrl := ?_
-    crlCurrentForgettable := by
-      intro π vis k β₀ β τ_f τ_s v_c hr
-      obtain ⟨q, hq⟩ := stableOrigin hr rfl (by simp [borrow]) (by simp [loan])
-      exact hwf.crlCurrentForgettable hq
     loanUnique := ?_
     borrowUnique := ?_
     sbToSl := ?_

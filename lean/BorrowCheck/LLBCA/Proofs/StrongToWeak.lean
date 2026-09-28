@@ -73,8 +73,8 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
   | activatedResBorrow =>
       exact ⟨h.1, h.2.1.weak hD, BC.Subtype.toCompat hD h.2.2 h.2.1.toBC⟩
   | cyclicResLoan =>
-      exact ⟨h.2.2.2.1.weak hD, h.2.2.2.2.1,
-        strong_sequence_weak hD h.2.2.1 h.2.2.2.2.1⟩
+      exact ⟨h.2.2.2.1.weak hD, h.2.2.2.2.2.1,
+        strong_sequence_weak hD h.2.2.1 h.2.2.2.2.2.1⟩
   | cyclicResBorrow =>
       have hlatest := (subtypeSequence.baseToLatest hD h.2.2.2.2.1 h.2.2.1).toCompat
         hD h.2.2.2.2.1

@@ -41,7 +41,7 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
   | cyclicResLoan vis ℓ b₀ β f ts current =>
       exact ⟨hΓ.lftLe h.1, fun hv => hΓ.lftDead (h.2.1 hv), h.2.2.1.mono hΓ,
         value_wf_restore hΓ hdead (fun hr => hvars (.cyclicResLoan rfl rfl hr)) h.2.2.2.1,
-        h.2.2.2.2⟩
+        h.2.2.2.2.1.mono hΓ, h.2.2.2.2.2⟩
   | cyclicResBorrow ℓ b₀ β f p ts =>
       exact ⟨hΓ.lftLe h.1, h.2.1, h.2.2.1.mono hΓ, h.2.2.2⟩
   | activatedResLoan α p c β f current =>
@@ -177,7 +177,6 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
         obtain ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht, hf⟩ := h.crbToCrl hr
         exact ⟨π_l, vis, b_l, f_l, ts_l, current, hl, ht.mono hΓ, hf.mono hΓ⟩
       loanUnique := h.loanUnique
-      crlCurrentForgettable := fun hr => (h.crlCurrentForgettable hr).mono hΓ
       borrowUnique := h.borrowUnique
       sbToSl := ?_
       allLive := fun p hp => Value.AllValidLifetimes.monoLive hlive (h.allLive p hp) }

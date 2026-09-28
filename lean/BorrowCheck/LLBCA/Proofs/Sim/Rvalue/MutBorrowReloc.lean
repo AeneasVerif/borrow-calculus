@@ -1218,12 +1218,6 @@ theorem wf_mutBorrow_relocate {Δ : TyVarCtx}
             rbToRl := ?_
             crlToCrb := ?_
             crbToCrl := ?_
-            crlCurrentForgettable := by
-              intro π vis k β₀ β τ_f τ_s current hr
-              obtain ⟨π₀, _, hr₀⟩ := mutBorrowReloc_in_simple hlook hreadV
-                (EnvWrite.base hlook hwriteValue rfl)
-                ⟨by simp, by simp, by simp, by simp, by simp, by simp, by simp⟩ hr
-              exact hwf.crlCurrentForgettable hr₀
             loanUnique := ?_
             borrowUnique := ?_
             sbToSl := ?_

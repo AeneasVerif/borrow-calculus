@@ -439,8 +439,11 @@ theorem Write.refine_cyclicBase_wellFormed
       exact ⟨hd, .trans (hb Γ ∅) ht, hf'⟩
   | cyclicResLoan hv hp hout hw ih =>
       subst_vars
+      have hr := hread.after_child rfl
+      have hc' := ih hr hsource.2.2.2.1 rfl
       exact ⟨hsource.1, hsource.2.1, hsource.2.2.1,
-        ih (hread.after_child rfl) hsource.2.2.2.1 rfl, hsource.2.2.2.2⟩
+        hc', hw.refine_cyclicBase_forgettable hD hr hcf hsource.2.2.2.1 hc'
+          hsource.2.2.2.2.1, hsource.2.2.2.2.2⟩
   | activatedResLoan hv hp hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl

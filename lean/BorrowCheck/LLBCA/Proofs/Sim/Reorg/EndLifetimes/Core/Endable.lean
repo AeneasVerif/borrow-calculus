@@ -286,7 +286,7 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
         | cyclicResLoan =>
             simp only [Value.Endable]
             exact BCValueAllFrozenDeep.endable hgroup
-              (BC.Value.WellFormed.latestFuture hwf.2.2.2.2.1 hwf.2.2.2.2.2)
+              (BC.Value.WellFormed.latestFuture hwf.2.2.2.2.2.1 hwf.2.2.2.2.2.2)
               (latestFuture_allFrozenDeep hfrozen.2.2.2.1 hfrozen.2.2.2.2)
         | cyclicResBorrow =>
             simp only [Value.Endable]

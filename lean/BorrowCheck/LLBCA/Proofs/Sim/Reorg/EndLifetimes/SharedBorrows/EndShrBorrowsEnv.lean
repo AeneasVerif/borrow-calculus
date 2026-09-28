@@ -886,16 +886,6 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       have hresult := Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hw
       exact ⟨π_l, vis, β_l, f_l, ts_l, current.endHardShrBorrows (Γ.killSet Alpha),
         hl.endHardShrBorrows, BC.Subtype.trans hresult.subtypeBack ht, hf⟩
-    crlCurrentForgettable := by
-      intro π vis ℓ β₀ β τ_f τ_s current hr
-      obtain ⟨source, hs, he⟩ := hr.endHardShrBorrows_inv
-      obtain ⟨c₀, hv, hc⟩ := source.endHardShrBorrows_cyclicResLoan_inv he.symm
-      subst source
-      have hw := (Env.wellFormed_read_at hinv.wellFormed.bindingsWf hs).2.2.2.1
-      have hresult := Value.endHardShrBorrows_result hinv.wellFormed.declsWf hdead hw
-      rw [hc]
-      exact hinv.wellFormed.forgettable_of_crlCurrent_subtype hs
-        hresult.wellFormed hresult.subtypeBack
     mlToMb := by
       intro π_l vis ℓ α_l₀ α_l τ_f τs hloan
       obtain ⟨sourceLoan, hsourceLoan, hvalue⟩ :=

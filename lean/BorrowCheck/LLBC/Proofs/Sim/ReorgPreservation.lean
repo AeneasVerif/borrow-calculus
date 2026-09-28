@@ -67,7 +67,7 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       simp only [Value.AnnotationsWf]
       exact ⟨hp, hc, hf, hwv.annotationsWf⟩
   | cyclicResLoan vis ℓ β₀ β f ts v =>
-      obtain ⟨hle, hhidden, hs, hwv, hf, hts⟩ := h
+      obtain ⟨hle, hhidden, hs, hwv, hforget, hf, hts⟩ := h
       simp only [Value.AnnotationsWf]
       exact ⟨hf, hts, hwv.annotationsWf⟩
   | lit lv => simp [Value.AnnotationsWf]

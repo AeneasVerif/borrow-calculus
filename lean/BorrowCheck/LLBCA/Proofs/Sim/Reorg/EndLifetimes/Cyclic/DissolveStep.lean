@@ -141,13 +141,6 @@ private theorem Env.ReorgInvariant.resolve_cyclicResBorrow_checked_of_sequence {
       rbToRl := hreserved.rbToRl
       crlToCrb := hreserved.crlToCrb
       crbToCrl := hreserved.crbToCrl
-      crlCurrentForgettable := by
-        apply hinv.wellFormed.crlCurrentForgettable_of_reservedOrigin hlocal.bindingsWf
-        intro π v d hr hd
-        obtain ⟨π₀, v₀, d₀, hs, hd₀, hrel, _⟩ :=
-          Env.resolveReserved_reserved_origin hinv.wellFormed.loanUnique
-            hinv.wellFormed.borrowUnique hloan hborrow hdisj hwLoan hwBorrow hto hlinks hr hd
-        exact ⟨π₀, v₀, d₀, hs, hd₀, hrel⟩
       loanUnique := Env.resolveReserved_loanUnique hinv.wellFormed.loanUnique
         hloan hdisj hwLoan hwBorrow hsequence hlinks
       borrowUnique := Env.resolveReserved_borrowUnique hinv.wellFormed.borrowUnique

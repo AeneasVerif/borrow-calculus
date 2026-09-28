@@ -93,8 +93,9 @@ theorem Write.initial_wellFormed
   | cyclicResLoan hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl
+      have hrel := InitialViews.of_write hr hsub hw
       exact ⟨hsrc.1, hsrc.2.1, hsrc.2.2.1,
-        ih hr hsrc.2.2.2.1 rfl, hsrc.2.2.2.2⟩
+        ih hr hsrc.2.2.2.1 rfl, hrel.forgettable hsrc.2.2.2.2.1, hsrc.2.2.2.2.2⟩
   | activatedResLoan hv hPi hout hw ih =>
       subst_vars
       have hr := hread.after_child rfl

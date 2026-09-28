@@ -459,7 +459,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
     subst v; subst v'
     exact ⟨BC.LftLe.trans hwf.1 (hΓΓ'.lftLe hb),
       fun hv => hΓΓ'.lftDead (hd hv), hs.mono hΓΓ', hwf.2.2.2.1,
-      hwf.2.2.2.2.1, hs.wellFormed hD hwf.2.2.2.2.1⟩
+      hwf.2.2.2.2.1, hwf.2.2.2.2.2.1, hs.wellFormed hD hwf.2.2.2.2.2.1⟩
   case cyclicResBorrow =>
     intro Α Λ v v' ℓ β₀ β β' f f' p ts ts' hv hv' hb hpre hf hs hwf
     subst v; subst v'

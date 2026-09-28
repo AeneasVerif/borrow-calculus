@@ -79,7 +79,6 @@ private theorem Env.WellFormed.mono {Δ : TyVarCtx}
       rbToRl := ?_
       crlToCrb := ?_
       crbToCrl := ?_
-      crlCurrentForgettable := fun hr => (h.crlCurrentForgettable hr).mono hΓΓ'
       loanUnique := h.loanUnique
       borrowUnique := h.borrowUnique
       sbToSl := ?_ }

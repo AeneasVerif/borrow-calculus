@@ -204,7 +204,8 @@ theorem Env.activateCyclic_wellFormed
           exact .refl (by simp only [Value.toBC])
     · intro Γ' b t f' hΓ hge hm hc
       exact .cyclicResBorrow rfl rfl hge hm hc (.refl rfl)
-  have hnRoot := Value.resLoan_cyclic_wf hwLoan hdead hwCut hto
+  have hforgetCut := transportForgettableBackward hD hwCut hto (hforget.toBC hwCurrent)
+  have hnRoot := Value.resLoan_cyclic_wf hwLoan hdead hwCut hto hforgetCut
   have hrootImage :
       (if res then Value.activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
         (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
@@ -240,16 +241,6 @@ theorem Env.activateCyclic_wellFormed
     rbToRl := hreserved.rbToRl
     crlToCrb := hreserved.crlToCrb
     crbToCrl := hreserved.crbToCrl
-    crlCurrentForgettable := by
-      intro π visible k b₀ b f ts c hr
-      rcases Env.activateCyclic_endpoint_origin hloan hborrow hcut hto hwrite hr
-        (by simp [Value.activationEndpoint]) with he | he | ⟨π₀, before, hs, he⟩
-      · cases he
-        exact Forgettable.of_toBC hD hwCut hto (hforget.toBC hwCurrent)
-      · cases he
-      · obtain ⟨c₀, rfl, hc⟩ := Value.activationEndpoint_cyclicResLoan he
-        exact hwf.forgettable_of_crlCurrent_subtype hs
-          (Env.wellFormed_read_at hbindings hr).2.2.2.1 (.refl hc.symm)
     loanUnique := Env.activateCyclic_ownerUnique hloan hborrow hcut hto hwrite hwf true
     borrowUnique := Env.activateCyclic_ownerUnique hloan hborrow hcut hto hwrite hwf false
     sbToSl := ?_ }

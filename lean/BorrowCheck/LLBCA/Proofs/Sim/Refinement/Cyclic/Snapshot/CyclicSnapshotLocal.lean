@@ -416,9 +416,12 @@ theorem Value.cyclicSnapshot_wellFormed
             obtain ⟨hn, rfl⟩ := List.mem_replicate.mp hτ
             exact hv.2.2.2.2.1
   | cyclicResLoan vis ℓ β₀ β f ts c =>
-      exact ⟨hv.1, hv.2.1, hv.2.2.1,
-        c.cyclicSnapshot_wellFormed true hD hv.2.2.2.1
-          (hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl))), hv.2.2.2.2⟩
+      have hbc := hb.subread (Read.cyclicResLoan rfl rfl (.base rfl rfl))
+      have hc := c.cyclicSnapshot_wellFormed true hD hv.2.2.2.1 hbc
+      have hr := c.cyclicSnapshot_repr_of_wellFormed true hD hv.2.2.2.1 hc hbc
+      exact ⟨hv.1, hv.2.1, hv.2.2.1, hc,
+        hr.forgettable_lower hD (c.cyclicSnapshot_ordinaryBases true hbc)
+          hv.2.2.2.1 hc hv.2.2.2.2.1, hv.2.2.2.2.2⟩
   | activatedResLoan α p c β f l =>
       have hbc := hb.subread (Read.activatedResLoan rfl rfl (.base rfl rfl))
       have hl := l.cyclicSnapshot_wellFormed hidden hD hv.2.2.1 hbc

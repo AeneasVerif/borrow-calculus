@@ -2231,13 +2231,15 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
     | cyclicResLoan hs ht hf hn hseq hc ih =>
         subst_vars
         simp only [Value.noLifetimeFor] at hnone
-        obtain ⟨hb, hh, hfuture, hcWf, hfWf, hseqWf⟩ := hwf
+        obtain ⟨hb, hh, hfuture, hcWf, hforget, hfWf, hseqWf⟩ := hwf
         have hb' := hctx.lftLe hb
         rw [BC.endLifetime_eq_self (α := some _) hnone.1,
           BC.endLifetime_eq_self (α := some _) hnone.2.1] at hb'
         refine ⟨hb', ?_,
           subtypeSequence.endLifetimesCtx hD hctx hΑ hfuture hfWf hf (List.Forall₂.of_get hn hseq),
-          ih hΑempty hcWf hnone.2.2, (hf.wellFormed_iff hD).mp hfWf,
+          ih hΑempty hcWf hnone.2.2,
+          Forgettable.endLifetimesTerminal hD hΑempty hcWf.bcWellFormed hnone.2.2 hforget hc,
+          (hf.wellFormed_iff hD).mp hfWf,
           BCValues.wellFormed_endLifetimes hD (List.Forall₂.of_get hn hseq) hseqWf⟩
         intro hv
         have hd := hctx.lftDead (hh hv)
@@ -3608,15 +3610,6 @@ private theorem Env.WellFormed.endLifetimes {Δ : TyVarCtx}
       | fakeMutLoan hs | shrLoan hs | shrBorrow hs | deadShrBorrowNone hs | deadShrBorrowSome hs
       | resBorrow hs | resLoan hs | activatedResLoan hs | activatedResBorrow hs
       | cyclicResBorrow hs | box hs | adt hs | cons hs | botNone hs | botSome hs => cases hs
-    crlCurrentForgettable := by
-      intro π vis ℓ β₀ β τ_f τ_s current hr
-      obtain ⟨old, hr₀, hm⟩ := hend.read_right hr
-      obtain ⟨f₀, ts₀, c₀, rfl, hf, hts, hc⟩ := hm.cyclicResLoan_right_inv
-      have hw := (Env.wellFormed_read_at hwf.bindingsWf hr₀).2.2.2.1
-      have hn := Env.noLifetimeFor_read hnone hr₀
-      simp only [Value.noLifetimeFor] at hn
-      exact Forgettable.endLifetimesStructural hwf.declsWf hctx hc
-        (hwf.crlCurrentForgettable hr₀) hn.2.2 hw.bcWellFormed (fun _ h => by cases h)
     mlToMb := ?_
     mbToMl := ?_
     cmlToCmb := ?_

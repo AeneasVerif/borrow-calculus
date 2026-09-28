@@ -1762,19 +1762,6 @@ theorem Env.cyclicPairCreated
       obtain ⟨π_rl', c', hl', hsub⟩ := Env.cyclicPair_cyclicResLoanTarget
         hwf.declsWf hwf hborrow hreadInner hwriteInner hwrite hdataInner hdataOuter hl
       exact ⟨π_rl', vis_r, b_l, f_l, ts_l, c', hl', BC.Subtype.trans hsub ht, hf⟩
-    crlCurrentForgettable := by
-      intro π vis_r k b₀ b f ts current hr
-      obtain ⟨π₀, c₀, hr₀, _⟩ := Env.cyclicPair_reservedShellOrigin
-        (s := .cyclicLoan vis_r k b₀ b f ts) hborrow hwriteInner hwrite hr
-      obtain ⟨π', c', hr', hs⟩ := Env.cyclicPair_cyclicResLoanTarget
-        hwf.declsWf hwf hborrow hreadInner hwriteInner hwrite hdataInner hdataOuter hr₀
-      have hπ := Env.cyclicPair_loanUnique hwf.loanUnique hborrow hloan
-        hwriteInner hwrite hr hr' rfl rfl
-      subst π'
-      have he := hr.det hr'
-      cases he
-      exact hwf.forgettable_of_crlCurrent_subtype hr₀
-        (Env.wellFormed_read_at hbindings hr).2.2.2.1 hs
     mlToMb :=
       Env.cyclicPair_mlToMb hwf hborrow hloan hreadInner hwriteInner hwrite
     mbToMl :=

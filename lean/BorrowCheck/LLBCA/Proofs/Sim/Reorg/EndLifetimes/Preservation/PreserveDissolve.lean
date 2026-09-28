@@ -386,8 +386,6 @@ theorem Env.ReorgInvariant.preserve_dissolve {Δ : TyVarCtx}
     rbToRl := hreservedPairs.rbToRl
     crlToCrb := hreservedPairs.crlToCrb
     crbToCrl := hreservedPairs.crbToCrl
-    crlCurrentForgettable :=
-      hreserved.crlCurrentForgettable hinv.wellFormed hlocal₂.bindingsWf
     mlToMb := Env.dissolve_mlToMb hinv.wellFormed
       hborrow hloan hdisj hwrite_b hwrite_l hlinks
     mbToMl := Env.dissolve_mbToMl hinv.wellFormed
@@ -459,7 +457,7 @@ theorem Env.ReorgInvariant.preserve_cyclicResBorrow_local {Δ : TyVarCtx}
     refine EnvWrite.endWrite_preserves_transport_side hD hinv.wellFormed.bindingsWf
       hinv.endable hinv.anonDroppable hloan hwLoan ?_ ?_ ?_ ?_ ?_
     · intro mode hm hw
-      exact ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.2.1, hw.2.2.2.2.2⟩
+      exact ⟨hw.1, hw.2.1, hw.2.2.1, hw.2.2.2.2.2.1, hw.2.2.2.2.2.2⟩
     · intro Α inside hside hf
       cases hf with
       | cyclicResLoan hv hf => cases hv; exact .mutLoan rfl hf

@@ -155,13 +155,6 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         EnvRead Ω π_l (.cyclicResLoan vis ℓ β₀ β_l τ_f_l τ_s_l v_c) ∧
         HasType D Δ Γ ∅ v_c τ_p ∧
         BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
-  /-- Every cyclic reserved loan's retained current is forgettable at the
-      checking context, with reset observations and `inside = true`,
-      independently of visibility and `allowDead`. -/
-  crlCurrentForgettable : ∀ {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
-      {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value},
-      EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β τ_f τ_s v_c) →
-      Forgettable D Δ Γ ∅ true v_c
   /-- UNICITY (loans): a loan identifier designates at most one loan, of at most
       one kind. Mutable, shared, reserved, and cyclic loans share one namespace. -/
   loanUnique : ∀ {π π' : Path} {ℓ : LoanId} {v v' : Value},
@@ -216,7 +209,6 @@ theorem Env.WellFormed.mono_allowDead {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
   rbToRl := h.rbToRl
   crlToCrb := h.crlToCrb
   crbToCrl := h.crbToCrl
-  crlCurrentForgettable := h.crlCurrentForgettable
   loanUnique := h.loanUnique
   borrowUnique := h.borrowUnique
   sbToSl := h.sbToSl
@@ -747,6 +739,16 @@ theorem Env.WellFormed.readValue {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨b, hmem⟩ := Env.mem_bindings_of_lookup hlook
       have hroot := hwf.bindingsWf (b, _) hmem
       exact hroot.read hinner
+
+theorem Env.WellFormed.crlCurrentForgettable
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {allowDead : Bool}
+    (hwf : Env.WellFormed D Δ Γ Ω allowDead)
+    {π : Path} {vis : Bool} {ℓ : LoanId} {β₀ β : Lifetime}
+    {τ_f : BC.Value} {τ_s : List BC.Value} {v_c : Value}
+    (hread : EnvRead Ω π (.cyclicResLoan vis ℓ β₀ β τ_f τ_s v_c)) :
+    Forgettable D Δ Γ ∅ true v_c := by
+  obtain ⟨Α, hw⟩ := hwf.readValue hread
+  exact hw.2.2.2.2.1
 
 theorem Env.WellFormedAndLive.wellFormed_of_envRead {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : LftCtx} {Ω : Env} {ρ : Path} {v : Value} {allowDead : Bool}

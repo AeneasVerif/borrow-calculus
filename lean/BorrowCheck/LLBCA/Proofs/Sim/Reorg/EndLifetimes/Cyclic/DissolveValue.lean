@@ -1059,7 +1059,9 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
       | cyclicResLoan vis ℓ b₀ β f ss current =>
           have hi := ihwT (sizeOf current) (by simp at hsize; omega) hwf.2.2.2.1
             (fun hr => hunique (.cyclicResLoan rfl rfl hr)) rfl
-          refine ⟨⟨hwf.1, hwf.2.1, hwf.2.2.1, hi.1, hwf.2.2.2.2⟩, ?_⟩
+          have hforget := transportForgettableBackward hD hi.1 rfl
+            (hi.2.forgettable_left hD hi.1.toBC (hwf.2.2.2.2.1.toBC hwf.2.2.2.1))
+          refine ⟨⟨hwf.1, hwf.2.1, hwf.2.2.1, hi.1, hforget, hwf.2.2.2.2.2⟩, ?_⟩
           cases vis with
           | false | true => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
       | lit lv => exact ⟨hwf, .refl rfl⟩

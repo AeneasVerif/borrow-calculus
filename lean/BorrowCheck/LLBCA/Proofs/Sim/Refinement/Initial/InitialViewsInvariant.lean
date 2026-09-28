@@ -55,14 +55,6 @@ theorem Env.InitialViews.wellFormed
     rbToRl := ?_
     crlToCrb := ?_
     crbToCrl := ?_
-    crlCurrentForgettable := by
-      intro π vis ℓ β₀ β τ_f τ_s v_c hr
-      obtain ⟨old, hr₀, hrel⟩ := hΩ.read_back hr
-      obtain ⟨c₀, rfl, hc⟩ := hrel.invert_back
-      have hw₀ := (Env.wellFormed_read_at hwf.bindingsWf hr₀).2.2.2.1
-      have hw := (Env.wellFormed_read_at hbindings hr).2.2.2.1
-      exact Forgettable.of_toBC hwf.declsWf hw hc.toBC_eq
-        ((hwf.crlCurrentForgettable hr₀).toBC hw₀)
     loanUnique := hΩ.loanUnique hwf
     borrowUnique := hΩ.borrowUnique hwf
     sbToSl := ?_ }

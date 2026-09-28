@@ -220,10 +220,13 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
     | cyclicResLoan vis ℓ β₀ β f ts current =>
         have hcurrent := ih (sizeOf current) (by simp at hsize ⊢; omega)
           hwf.2.2.2.1 rfl
+        have hforget := transportForgettableBackward hD hcurrent.wellFormed rfl
+          (hcurrent.subtypeBack.forgettable_left hD hcurrent.wellFormed.toBC
+            (hwf.2.2.2.2.1.toBC hwf.2.2.2.1))
         have htarget :
             (Value.cyclicResLoan vis ℓ β₀ β f ts (current.endHardShrBorrows Ξ)).WellFormed
               D Δ Γ Α allowDead :=
-          ⟨hwf.1, hwf.2.1, hwf.2.2.1, hcurrent.wellFormed, hwf.2.2.2.2⟩
+          ⟨hwf.1, hwf.2.1, hwf.2.2.1, hcurrent.wellFormed, hforget, hwf.2.2.2.2.2⟩
         refine ⟨htarget, ?_, hcurrent.shared.reservedShell
           (.cyclicLoan vis ℓ β₀ β f ts) hD hwf.to_allowDead htarget.to_allowDead⟩
         cases vis with

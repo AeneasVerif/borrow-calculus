@@ -1626,7 +1626,7 @@ theorem Value.WellFormed.mono {Δ : TyVarCtx} {Γ Γ' : LftCtx} {Α : BC.LftSet}
             exact ⟨hΓΓ'.lftLe hwf.1, fun hv => hΓΓ'.lftDead (hwf.2.1 hv),
               hwf.2.2.1.mono hΓΓ',
               ih (fun h => absurd h (by simp)) hwf.2.2.2.1 (by simp at hsize; omega),
-              hwf.2.2.2.2⟩
+              hwf.2.2.2.2.1.mono hΓΓ', hwf.2.2.2.2.2⟩
         | cyclicResBorrow =>
             exact ⟨hΓΓ'.lftLe hwf.1, hwf.2.1, hwf.2.2.1.mono hΓΓ', hwf.2.2.2⟩
         | deadMutBorrow _ _ _ vopt =>
@@ -2283,8 +2283,8 @@ theorem Value.WellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
         | cyclicResLoan vis ℓ β₀ β τ_f τs v_c =>
             have hlatest : (latestFuture τ_f τs).WellFormed D Δ.toBC := by
               rcases List.mem_cons.mp (latestFuture_mem τ_f τs) with heq | hmem
-              · rw [heq]; exact hwf.2.2.2.2.1
-              · exact hwf.2.2.2.2.2 _ hmem
+              · rw [heq]; exact hwf.2.2.2.2.2.1
+              · exact hwf.2.2.2.2.2.2 _ hmem
             cases vis with
             | false => simpa only [Value.toBC] using hlatest
             | true => simpa only [Value.toBC, BC.Value.WellFormed] using hlatest
@@ -2626,7 +2626,7 @@ theorem Value.WellFormed.bcWellFormed {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : Lft
         | activatedResBorrow =>
             exact ⟨hwf.toBC, ih hwf.2.1 (by simp at hsize; omega)⟩
         | cyclicResLoan =>
-            exact ⟨hwf.toBC, ih hwf.2.2.2.1 (by simp at hsize; omega), hwf.2.2.2.2⟩
+            exact ⟨hwf.toBC, ih hwf.2.2.2.1 (by simp at hsize; omega), hwf.2.2.2.2.2⟩
         | cyclicResBorrow =>
             exact ⟨hwf.toBC, hwf.2.2.2⟩
         | deadShrBorrow α τ inner =>
