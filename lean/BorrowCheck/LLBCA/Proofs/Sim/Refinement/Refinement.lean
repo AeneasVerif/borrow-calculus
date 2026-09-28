@@ -303,7 +303,7 @@ theorem DirectRefine.cyclic_preserves
   subst old
   have hguards := hcheck.bindings hwf hinv.core.anonDroppable
   have hpairs' := CyclicPairs.update_bindings hwf.toWellFormed hclosed hget hpairs
-  have hwf' := henv.wellFormed hwf.toWellFormed (fun p hp => (hguards p hp).1) hpairs'
+  have hwf' := henv.wellFormed hwf.toWellFormed hclosed (fun p hp => (hguards p hp).1) hpairs'
   apply DirectRefine.cyclic_preserves_of_currentForget hinv hlook hrel hcheck hpairs hroot
   intro P vis ℓ β₀ β τ_f τ_s v_c hr
   exact hwf'.crlCurrentForgettable (hroot.read_written.append hr)

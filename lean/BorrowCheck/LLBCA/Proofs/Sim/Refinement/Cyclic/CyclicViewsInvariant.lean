@@ -3,6 +3,7 @@ module
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsEnv
 public import BorrowCheck.LLBCA.Proofs.Sim.Refinement.Cyclic.CyclicViewsTyping
 public import BorrowCheck.LLBCA.Proofs.RetargetSharedUnique
+public import BorrowCheck.LLBCA.Proofs.Sim.Environment.ReadForgettable
 
 @[expose] public section
 
@@ -171,33 +172,25 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     exact ⟨π_l, π', vis, β, d, out', hl', hle, hp',
       hout.sharedSubtype hwf.declsWf (BC.Ctx.Le.refl Γ) hwout₀ hwout₁ ht⟩
 
-/-- Universal cyclic linkage preservation from actual target local WF and
-    target-local forward pair checks. -/
+/-- Source closed cycles locate each reserved borrow inside a forgettable
+    retained current. Its base promise remains forgettable after lowering,
+    which supplies target-current forgettability from target pair typing. -/
 theorem Env.CyclicRepr.wellFormed
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (hΩ : Env.CyclicRepr D Δ Γ Ω Ω') (hwf : Env.WellFormed D Δ Γ Ω)
+    (hclosed : Ω.ClosedCycles)
     (hbindings : ∀ p ∈ Ω'.bindings, p.2.WellFormed D Δ Γ ∅ false)
     (hpairs : ∀ p ∈ Ω'.bindings, CyclicPairs D Δ Γ p.2) :
     Env.WellFormed D Δ Γ Ω' := by
   apply hΩ.wellFormed_of_currentForget hwf hbindings hpairs
-  /- TODO(crl-current-shared-base-refinement):
-     Unrestricted shared-base refinement does not preserve this property.
-     With b live, the BC types
-       &∅ mut (mut_loan b u32 | mut_loan b u32)
-       &∅ mut (u32 | mut_loan b u32)
-     are respectively forgettable and non-forgettable: the latter
-     would require mut_loan b u32 ≤ u32. The former subtypes the
-     latter (contravariance uses u32 ≤ mut_loan b u32), while the
-     latter shared-subtypes the former using compatible promises.
-     A CRL current consisting of a CML may therefore change its
-     future from the first type to the second. Give the CRB the
-     second CML image as its snapshot and the CMB partner a retained
-     DMB of the first type; both source and target pair-typing checks
-     hold, but the target CRL current is not forgettable. This
-     auxiliary assumes no cycle closure. An ordinary-base refinement
-     certificate, unlike its current shared-only premises, would
-     justify backward forgettability transport. -/
-  sorry
+  intro π vis ℓ β₀ β_l f_l ts_l current hl
+  obtain ⟨π_b, β_b, f_b, p, ts_b, hb, ht, hfuture⟩ := pairs_reserved_envRead hpairs hl
+  obtain ⟨source, hb₀, hrel⟩ := hΩ.read_back hb
+  obtain ⟨p₀, ts₀, rfl, hbase, hts, hviews⟩ := hrel.invert_back
+  have hf := hwf.crb_base_forgettable_of_closed hclosed hb₀
+  have hw := (Env.wellFormed_read_at hbindings hl).2.2.2.1
+  exact Forgettable.of_toBC hwf.declsWf hw rfl
+    (BC.Forgettable.of_subtype hwf.declsWf hw.toBC (.transRule ht hbase) hf)
 
 /-- A checked cyclic root replacement supplies pair checks for the changed
     binding; source closed-cycle containment supplies them for every other one. -/
