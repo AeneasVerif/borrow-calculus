@@ -189,13 +189,19 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
               case resLoan | resBorrow => contradiction
       | shrBorrow ℓ P α₀ τ₀ α τ => exact .shrBorrow rfl
       | deadShrBorrow α τ inner => exact .deadShrBorrow rfl
-      | resLoan vis ℓ α₀ α τ_p inner β₀ β τ_f τs =>
-          cases vis with
+      | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
+          cases res with
           | false =>
-              simp only [Value.toBC] at hforget
               obtain ⟨hd, ht, hf⟩ := hwf.2.2.2.2.2.2.2.1 rfl
+              have hfuture : BC.Forgettable D Δ.toBC Γ Α inside
+                  (.mutLoan (some β) (latestFuture τ_f τs)) := by
+                cases vis with
+                | false =>
+                    simp only [Value.toBC] at hforget
+                    exact .mutLoan rfl hforget (Or.inr (hwf.2.2.2.2.2.2.2.2.1 rfl))
+                | true => simpa only [Value.toBC] using hforget
               exact .resLoan rfl
-                (ht.mono (BC.Ctx.Le.kill_self Γ α)) hf hforget
+                (ht.mono (BC.Ctx.Le.kill_self Γ α)) hf hfuture
           | true =>
               simp only [Value.toBC] at hforget
               cases hforget with

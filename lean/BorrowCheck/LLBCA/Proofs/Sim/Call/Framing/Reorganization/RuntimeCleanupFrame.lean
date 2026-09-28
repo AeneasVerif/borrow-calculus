@@ -343,9 +343,9 @@ theorem batch_value_eq {Γ : BC.LftCtx} (v : Value)
       | activatedResBorrow α p β f v =>
           have he := ih _ (by simp_all; omega) v h.2.2.1 rfl
           exact congrArg (Value.activatedResBorrow α p β f) he
-      | resLoan vis ℓ α₀ α p v β₀ β f ts =>
+      | resLoan res ℓ α₀ α p v vis β₀ β f ts =>
           have he := ih _ (by simp_all; omega) v h.2.2.2.2.1 rfl
-          exact congrArg (fun c => Value.resLoan vis ℓ α₀ α p c β₀ β f ts) he
+          exact congrArg (fun c => Value.resLoan res ℓ α₀ α p c vis β₀ β f ts) he
       | activatedResLoan α p c β f v =>
           have he := ih _ (by simp_all; omega) v h.2.2.1 rfl
           exact congrArg (Value.activatedResLoan α p c β f) he

@@ -1035,7 +1035,7 @@ private def LoanShape (kind : Nat) (k : LoanId) (v : Value) : Prop :=
   | 1 => ∃ vis a₀ a f ts, v = .mutLoan vis k a₀ a f ts
   | 2 => ∃ vis a f ts, v = .cyclicMutLoan vis k a f ts
   | 3 => ∃ vis a child, v = .shrLoan vis k a child
-  | 4 => ∃ vis a₀ a p child b₀ b f ts, v = .resLoan vis k a₀ a p child b₀ b f ts
+  | 4 => ∃ res a₀ a p child vis b₀ b f ts, v = .resLoan res k a₀ a p child vis b₀ b f ts
   | 5 => ∃ vis b₀ b f ts child, v = .cyclicResLoan vis k b₀ b f ts child
   | _ => False
 
@@ -1043,17 +1043,17 @@ private theorem loanShape_of_id {v : Value} {k : LoanId} (hi : v.loanId = some k
     LoanShape (loanKind v) k v := by
   rcases Value.loanId_eq_some_iff.mp hi with
     ⟨vis, a₀, a, f, ts, rfl⟩ | ⟨vis, a, f, ts, rfl⟩ | ⟨vis, a, child, rfl⟩ |
-    ⟨vis, a₀, a, p, child, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, child, rfl⟩
+    ⟨res, a₀, a, p, child, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, child, rfl⟩
   · exact ⟨vis, a₀, a, f, ts, rfl⟩
   · exact ⟨vis, a, f, ts, rfl⟩
   · exact ⟨vis, a, child, rfl⟩
-  · exact ⟨vis, a₀, a, p, child, b₀, b, f, ts, rfl⟩
+  · exact ⟨res, a₀, a, p, child, vis, b₀, b, f, ts, rfl⟩
   · exact ⟨vis, b₀, b, f, ts, child, rfl⟩
 
 private theorem Value.loanId_mem {v : Value} {k : LoanId} (hi : v.loanId = some k) : k ∈ v.loanSet := by
   rcases Value.loanId_eq_some_iff.mp hi with
     ⟨vis, a₀, a, f, ts, rfl⟩ | ⟨vis, a, f, ts, rfl⟩ | ⟨vis, a, child, rfl⟩ |
-    ⟨vis, a₀, a, p, child, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, child, rfl⟩
+    ⟨res, a₀, a, p, child, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, child, rfl⟩
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
@@ -1068,7 +1068,7 @@ private theorem SequenceLinks.loan_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
       Q.branches = P.branches) ∨ (loanKind v = 3 ∧ k ∉ Λ) := by
   rcases Value.loanId_eq_some_iff.mp hi with
     ⟨vis, a₀, a, f, ts, rfl⟩ | ⟨vis, a, f, ts, rfl⟩ | ⟨vis, a, child, rfl⟩ |
-    ⟨vis, a₀, a, p, child, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, child, rfl⟩
+    ⟨res, a₀, a, p, child, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, child, rfl⟩
   · obtain ⟨Q, vis₀, a₁, ts₀, hs, ht, _, _⟩ := h.mutLoanOrigins.read hr
     exact .inl ⟨Q, _, hs, rfl, rfl, ht⟩
   · obtain ⟨Q, vis₀, a₁, ts₀, hs, ht⟩ := h.cyclicLinks.loanOrigin hr
@@ -1079,7 +1079,7 @@ private theorem SequenceLinks.loan_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
   · obtain ⟨Q, w, d₀, hs, hd, hrel, ht⟩ := Value.reservedRecords_origin h.reservedRecords hr rfl
     have hk : d₀.key = (0, k, [a₀, b₀], f, none) := hrel.1
     rw [d₀.eq_of_key hk] at hd
-    obtain ⟨vis₀, a₁, c₀, b₁, ts₀, rfl⟩ := Value.reservedDescriptor_resLoan hd
+    obtain ⟨res₀, a₁, c₀, vis₀, b₁, ts₀, rfl⟩ := Value.reservedDescriptor_resLoan hd
     exact .inl ⟨Q, _, hs, rfl, rfl, PathElems.branches_eq_of_borrowTrace_eq ht⟩
   · obtain ⟨Q, w, d₀, hs, hd, hrel, ht⟩ := Value.reservedRecords_origin h.reservedRecords hr rfl
     have hk : d₀.key = (2, k, [b₀], f, some child) := hrel.1
@@ -1160,7 +1160,7 @@ private theorem SequenceLinks.loan_unique {D : BC.DeclCtx} {Δ : TyVarCtx}
       rw [← hk] at hwshape
       rcases Value.loanId_eq_some_iff.mp hi with
         ⟨vis, a₀, a, f, ts, rfl⟩ | ⟨vis, a, f, ts, rfl⟩ | ⟨vis, a, child, rfl⟩ |
-        ⟨vis, a₀, a, p, child, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, child, rfl⟩
+        ⟨res, a₀, a, p, child, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, child, rfl⟩
       · obtain ⟨vis', a₀', a', f', ts', rfl⟩ := hwshape
         exact hp.leaf_paths_eq hq
           (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)
@@ -1171,7 +1171,7 @@ private theorem SequenceLinks.loan_unique {D : BC.DeclCtx} {Δ : TyVarCtx}
           (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl) hbranches
       · obtain ⟨vis', a', child', rfl⟩ := hwshape
         exact hshared hp hq
-      · obtain ⟨vis', a₀', a', p', child', b₀', b', f', ts', rfl⟩ := hwshape
+      · obtain ⟨res', a₀', a', p', child', vis', b₀', b', f', ts', rfl⟩ := hwshape
         exact h.reserved_loan_unique @hu hp hq rfl rfl
           (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
       · obtain ⟨vis', b₀', b', f', ts', child', rfl⟩ := hwshape

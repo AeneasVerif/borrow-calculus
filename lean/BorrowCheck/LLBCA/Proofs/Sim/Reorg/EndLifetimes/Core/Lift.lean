@@ -61,12 +61,12 @@ private theorem Value.EndLifetimes.exists {Δ : TyVarCtx}
     (Ξ : BC.LftCtx) (v : Value) (hwf : v.WeakWellFormed D Δ) :
     ∃ v', v.EndLifetimes D Ξ v' := by
   cases v with
-  | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+  | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       obtain ⟨p', hp⟩ := BC.Value.existsEndLifetimes Ξ p
       obtain ⟨c', hc⟩ := Value.EndLifetimes.exists Ξ c hwf.1
       obtain ⟨f', hf⟩ := BC.Value.existsEndLifetimes Ξ f
       obtain ⟨ts', hs⟩ := bc_endings Ξ ts
-      exact ⟨.resLoan vis ℓ α₀ α p' c' β₀ β f' ts',
+      exact ⟨.resLoan res ℓ α₀ α p' c' vis β₀ β f' ts',
         .resLoan rfl rfl hp hc hf hs.length_eq
           (fun i hi => hs.get hi (by simpa only [← hs.length_eq] using hi))⟩
   | resBorrow ℓ α₀ α p ts β₀ β f =>
@@ -217,14 +217,17 @@ private theorem Value.EndLifetimes.toBCAux
     (hnone : v.noLifetimeFor Ξ) :
     BC.Value.EndLifetimes D Ξ v.toBC v'.toBC := by
   induction hend with
-  | @resLoan _ _ _ _ vis _ _ _ _ _ _ _ _ _ _ _ hs ho hp hc hf hlen hts ih =>
+  | @resLoan _ _ _ _ res vis _ _ _ _ _ _ _ _ _ _ _ hs ho hp hc hf hlen hts ih =>
       subst hs; subst ho
       simp only [Value.noLifetimeFor] at hnone
       have hlatest := latestFuture.endLifetimes hf hlen hts
-      cases vis with
+      cases res with
       | false =>
-          simp only [Value.toBC]
-          exact .mutLoan_valid hnone.2.2.2.1 hlatest
+          cases vis with
+          | false => simpa only [Value.toBC] using hlatest
+          | true =>
+              simp only [Value.toBC]
+              exact .mutLoan_valid hnone.2.2.2.1 hlatest
       | true =>
           simp only [Value.toBC]
           exact .resLoan rfl rfl (BC.endLifetime_eq_self hnone.2.1).symm
@@ -511,21 +514,32 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx}
                   exact hzs i (by simpa using hi) (by simpa using hi')
     intro τ' hwf hnone hend
     cases v with
-    | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+    | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
         simp only [Value.noLifetimeFor] at hnone
-        cases vis with
+        cases res with
         | false =>
-            simp only [Value.toBC] at hend
-            obtain ⟨f'', hout, he⟩ := BC.Value.EndLifetimes.mutLoan_inv hend
-            rw [BC.endLifetime_eq_self (α := some β) hnone.2.2.2.1] at hout
-            subst hout
-            obtain ⟨f', ts', hf, hs, hlatest⟩ := List.EndLifetimes.liftLatest Ξ f ts f'' he
-            obtain ⟨p', hp⟩ := BC.Value.existsEndLifetimes Ξ p
-            obtain ⟨c', hc⟩ := Value.EndLifetimes.exists Ξ c hwf.1
-            exact ⟨.resLoan false ℓ α₀ α p' c' β₀ β f' ts',
-              .resLoan rfl rfl hp hc hf hs.length_eq
-                (fun i hi => hs.get hi (by simpa only [← hs.length_eq] using hi)),
-              by simp [Value.toBC, hlatest]⟩
+            cases vis with
+            | false =>
+                simp only [Value.toBC] at hend
+                obtain ⟨f', ts', hf, hs, hlatest⟩ := List.EndLifetimes.liftLatest Ξ f ts τ' hend
+                obtain ⟨p', hp⟩ := BC.Value.existsEndLifetimes Ξ p
+                obtain ⟨c', hc⟩ := Value.EndLifetimes.exists Ξ c hwf.1
+                exact ⟨.resLoan false ℓ α₀ α p' c' false β₀ β f' ts',
+                  .resLoan rfl rfl hp hc hf hs.length_eq
+                    (fun i hi => hs.get hi (by simpa only [← hs.length_eq] using hi)),
+                  by simp [Value.toBC, hlatest]⟩
+            | true =>
+                simp only [Value.toBC] at hend
+                obtain ⟨f'', hout, he⟩ := BC.Value.EndLifetimes.mutLoan_inv hend
+                rw [BC.endLifetime_eq_self (α := some β) hnone.2.2.2.1] at hout
+                subst hout
+                obtain ⟨f', ts', hf, hs, hlatest⟩ := List.EndLifetimes.liftLatest Ξ f ts f'' he
+                obtain ⟨p', hp⟩ := BC.Value.existsEndLifetimes Ξ p
+                obtain ⟨c', hc⟩ := Value.EndLifetimes.exists Ξ c hwf.1
+                exact ⟨.resLoan false ℓ α₀ α p' c' true β₀ β f' ts',
+                  .resLoan rfl rfl hp hc hf hs.length_eq
+                    (fun i hi => hs.get hi (by simpa only [← hs.length_eq] using hi)),
+                  by simp [Value.toBC, hlatest]⟩
         | true =>
             simp only [Value.toBC] at hend
             obtain ⟨p', c'', f'', hout, hp, hc, hf⟩ := resLoan_ending_inv hend
@@ -536,7 +550,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx}
               simp only [Value.resLoan.sizeOf_spec] at hsize; omega)
               (v := c) rfl c'' hwf.1 hnone.2.2.2.2 hc
             obtain ⟨f', ts', hf', hs, hlatest⟩ := List.EndLifetimes.liftLatest Ξ f ts f'' hf
-            exact ⟨.resLoan true ℓ α₀ α p' c' β₀ β f' ts',
+            exact ⟨.resLoan true ℓ α₀ α p' c' vis β₀ β f' ts',
               .resLoan rfl rfl hp hc' hf' hs.length_eq
                 (fun i hi => hs.get hi (by simpa only [← hs.length_eq] using hi)),
               by simp [Value.toBC, heq, hlatest]⟩

@@ -692,12 +692,12 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst u
     exact hm
   case resLoan =>
-    intro Α Λ v v' vc vc' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
-      hv hv' hα hβ hp hsub hprefix hseq hdead hforget htype ih ihf hm w hr hweak
+    intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
+      hv hv' hα hβ hp hsub hprefix hseq hdead hforget htype hvis ih ihf hm w hr hweak
     subst v; subst v'
-    have hs' : Subtype D Δ Γ Α Λ (.resLoan vis ℓ α₀ α p vc β₀ β f ts)
-        (.resLoan vis' ℓ α₀ α' p' vc' β₀ β' f ts') :=
-      .resLoan rfl rfl hα hβ hp hsub hprefix hseq hdead hforget htype
+    have hs' : Subtype D Δ Γ Α Λ (.resLoan res ℓ α₀ α p vc vis β₀ β f ts)
+        (.resLoan res' ℓ α₀ α' p' vc' vis' β₀ β' f ts') :=
+      .resLoan rfl rfl hα hβ hp hsub hprefix hseq hdead hforget htype hvis
     have hi := hm.read (.resLoan rfl rfl (.base rfl rfl))
     obtain ⟨τ, wc, rfl, hrc, hAnn⟩ := ToLLBC.cases_iff.mp hr
     obtain ⟨wc', hrc', hc, hm'⟩ := ih hi hrc hweak.1

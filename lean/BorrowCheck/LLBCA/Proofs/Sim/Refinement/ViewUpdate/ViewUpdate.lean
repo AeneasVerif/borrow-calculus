@@ -916,6 +916,7 @@ private theorem bcWrite_resLoan_inv {a b : Option Lifetime} {p c f value out : B
   | derefBox hv | derefMutBorrow hv | derefShrBorrow hv | mutLoan hv | shrLoan hv
   | fieldTuple hv | fieldCons hv => cases hv
 
+set_option maxRecDepth 2048 in
 /-- Construct the exact physical/shared write selected by a BC access.
     Checked refinement is established by the environment consumers, without
     assuming the legacy `UpdateView` judgement can enter a reservation. -/
@@ -1045,28 +1046,31 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           | base hp ht hPi => cases ht
           | derefBox hv | derefMutBorrow hv | enterMutableLoan hv | enterSharedLoan hv
           | enterReservedLoan hv | fieldTuple hv | fieldCons hv => cases hv
-  | resLoan vis ℓ a₀ a p child b₀ b f ts =>
+  | resLoan res ℓ a₀ a p child vis b₀ b f ts =>
       cases vis with
-      | false =>
-          exact (ha.not_from_blocked (by
-            simp only [Value.toBC, BC.Value.BlockedAdtAccess]
-            exact fun hd => hd.not_live hl.2.2.2.1)).elim
+      | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hl.2.2.2.1).elim
       | true =>
-          simp only [Value.toBC] at ha hwrite
-          cases ha with
-          | enterReservedLoan hv hα hk hP hPi ha =>
-              cases hv; subst P; subst Pi
-              obtain ⟨out, rfl, hchildWrite⟩ := bcWrite_resLoan_inv hwrite
-              have hresult := updateView_of_access hD hw.2.2.2.1 hl.2.2.2.2.1
-                (hclosed.child (e := .loan) trivial rfl) rfl ha hchildWrite
-              apply hresult.map .loan (fun hr => .resLoan rfl rfl hr) (fun hr => hr)
-                (fun hp => .enterReservedLoan rfl (.inr (.inl rfl)) hp) (fun R => rfl)
-              intro w hw
-              refine ⟨.resLoan true ℓ a₀ a p w b₀ b f ts, ?_, fun hr => .resLoan rfl rfl rfl hr⟩
-              simp only [Value.toBC, hw]
-          | base hp ht hPi => cases ht
-          | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
-          | enterSharedLoan hv | fieldTuple hv | fieldCons hv => cases hv
+          cases res with
+          | false =>
+              exact (ha.not_from_blocked (by
+                simp only [Value.toBC, BC.Value.BlockedAdtAccess]
+                exact fun hd => hd.not_live hl.2.2.2.1)).elim
+          | true =>
+              simp only [Value.toBC] at ha hwrite
+              cases ha with
+              | enterReservedLoan hv hα hk hP hPi ha =>
+                  cases hv; subst P; subst Pi
+                  obtain ⟨out, rfl, hchildWrite⟩ := bcWrite_resLoan_inv hwrite
+                  have hresult := updateView_of_access hD hw.2.2.2.1 hl.2.2.2.2.1
+                    (hclosed.child (e := .loan) trivial rfl) rfl ha hchildWrite
+                  apply hresult.map .loan (fun hr => .resLoan rfl rfl hr) (fun hr => hr)
+                    (fun hp => .enterReservedLoan rfl (.inr (.inl rfl)) hp) (fun R => rfl)
+                  intro w hw
+                  refine ⟨.resLoan true ℓ a₀ a p w true b₀ b f ts, ?_, fun hr => .resLoan rfl rfl rfl hr⟩
+                  simp only [Value.toBC, hw]
+              | base hp ht hPi => cases ht
+              | derefBox hv | derefMutBorrow hv | derefSharedBorrow hv | enterMutableLoan hv
+              | enterSharedLoan hv | fieldTuple hv | fieldCons hv => cases hv
   | shrLoan vis ℓ a child =>
       cases vis with
       | false =>
@@ -1432,7 +1436,7 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     case var | box | mutLoanVisible | cyclicMutLoanVisible | mutBorrow
         | deadMutBorrow | cyclicMutBorrow | virtualMutLoan | fakeMutLoan
         | shrLoanVisible | shrBorrow | deadShrBorrow | cons | bot
-        | resLoanVisible | resLoanHidden | resBorrow | activatedResLoan | activatedResBorrow
+        | resLoanReserved | resLoanVisible | resBorrow | activatedResLoan | activatedResBorrow
         | cyclicResLoanVisible | cyclicResBorrow =>
         intros
         rename_i hτ
@@ -1442,6 +1446,10 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
         subst w
         have hd := hwf.2.1 rfl
         exact (hd.not_live hal.2.1).elim
+    case resLoanHidden =>
+        intro ℓ a₀ a p current b₀ b f ts hv hτ
+        subst w
+        exact ((hwf.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
   · exact Or.inr hshared
 
 /-- A completed physical branch is a checked refinement preserving the full

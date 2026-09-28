@@ -941,7 +941,7 @@ theorem Env.cyclicPair_loanUnique
     intro π ℓ' u hread hid
     rcases Value.loanId_eq_some_iff.mp hid with
       ⟨vis', β₀, β, σ_f, σs, rfl⟩ | ⟨vis', β, σ_f, σs, rfl⟩ |
-      ⟨vis', β, w, rfl⟩ | ⟨vis', a₀, a, p, c, b₀, b, f, ts, rfl⟩ |
+      ⟨vis', β, w, rfl⟩ | ⟨res', a₀, a, p, c, vis', b₀, b, f, ts, rfl⟩ |
       ⟨vis', b₀, b, f, ts, c, rfl⟩
     · obtain ⟨π₀, hsource, hrel⟩ :=
         Env.cyclicPair_mutLoanOrigin hborrow hwriteInner hwrite hread
@@ -958,7 +958,7 @@ theorem Env.cyclicPair_loanUnique
         Env.cyclicPair_shrLoanOrigin hborrow hwriteInner hwrite hread
       exact ⟨π₀, _, hsource, rfl, hrel⟩
     · obtain ⟨π₀, c₀, hr₀, hp⟩ := Env.cyclicPair_reservedShellOrigin
-        (s := .loan vis' ℓ' a₀ a p b₀ b f ts) hborrow hwriteInner hwrite hread
+        (s := .loan res' ℓ' a₀ a p vis' b₀ b f ts) hborrow hwriteInner hwrite hread
       exact ⟨π₀, _, hr₀, rfl, hp⟩
     · obtain ⟨π₀, c₀, hr₀, hp⟩ := Env.cyclicPair_reservedShellOrigin
         (s := .cyclicLoan vis' ℓ' b₀ b f ts) hborrow hwriteInner hwrite hread
@@ -1715,9 +1715,9 @@ theorem Env.cyclicPairCreated
     tyVarsWf := hwf.tyVarsWf
     bindingsWf := hbindings
     rlToRb := by
-      intro π vis_r k a₀ b₀ b a p f ts current hr
+      intro π res_r vis_r k a₀ b₀ b a p f ts current hr
       obtain ⟨π₀, c₀, hr₀, hp⟩ := Env.cyclicPair_reservedShellOrigin
-        (s := .loan vis_r k a₀ a p b₀ b f ts) hborrow hwriteInner hwrite hr
+        (s := .loan res_r k a₀ a p vis_r b₀ b f ts) hborrow hwriteInner hwrite hr
       obtain ⟨π_rb, a_b, b_b, p_b, f_b, ts_b, hb, hpb, hfb⟩ := hwf.rlToRb hr₀
       obtain ⟨π_rb', hb'⟩ := Env.cyclicPair_reservedLeafTarget
         hborrow hreadInner hwriteInner hwrite hb (by simp) (by simp) (fun e => by
@@ -1730,11 +1730,11 @@ theorem Env.cyclicPairCreated
         hborrow hwriteInner hwrite (by simp) (by simp) (fun e => by
           cases e with
           | var | deref | loan | bot | cycle | field => rfl) hr
-      obtain ⟨π_rl, vis_r, a_l, b_l, p_l, f_l, ts_l, current, hl, hpl, hfl⟩ := hwf.rbToRl hr₀
+      obtain ⟨π_rl, res_r, vis_r, a_l, b_l, p_l, f_l, ts_l, current, hl, hpl, hfl⟩ := hwf.rbToRl hr₀
       obtain ⟨π_rl', c', hl'⟩ := Env.cyclicPair_reservedShellTarget
-        (s := .loan vis_r k a₀ a_l p_l b₀ b_l f_l ts_l)
+        (s := .loan res_r k a₀ a_l p_l vis_r b₀ b_l f_l ts_l)
         hborrow hreadInner hwriteInner hwrite hl
-      exact ⟨π_rl', vis_r, a_l, b_l, p_l, f_l, ts_l, c', hl', hpl, hfl⟩
+      exact ⟨π_rl', res_r, vis_r, a_l, b_l, p_l, f_l, ts_l, c', hl', hpl, hfl⟩
     crlToCrb := by
       intro π vis_r k b₀ b f ts current hr
       obtain ⟨π₀, c₀, hr₀, hp⟩ := Env.cyclicPair_reservedShellOrigin

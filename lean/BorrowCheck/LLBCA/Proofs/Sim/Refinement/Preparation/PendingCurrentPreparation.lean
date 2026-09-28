@@ -80,20 +80,20 @@ theorem Call.SupportedMatchPreparation.source_initial_pullback
 
 theorem MatchPreparation.read_resLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {pre : Path} {vis : Bool} {ℓ : LoanId} {a₀ b₀ β : Lifetime}
+    {pre : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ β : Lifetime}
     {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {current : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
-    (hr : EnvRead Ω pre (.resLoan vis ℓ a₀ α p current b₀ β f ts)) :
-    ∃ w, EnvRead Ω' pre (.resLoan vis ℓ a₀ α p w b₀ β f ts) := by
+    (hr : EnvRead Ω pre (.resLoan res ℓ a₀ α p current vis b₀ β f ts)) :
+    ∃ w, EnvRead Ω' pre (.resLoan res ℓ a₀ α p w vis b₀ β f ts) := by
   have hi {v w} (h : InitialViews D Δ Γ v w)
-      (hp : ∃ c, v = .resLoan vis ℓ a₀ α p c b₀ β f ts) :
-      ∃ c, w = .resLoan vis ℓ a₀ α p c b₀ β f ts := by
+      (hp : ∃ c, v = .resLoan res ℓ a₀ α p c vis b₀ β f ts) :
+      ∃ c, w = .resLoan res ℓ a₀ α p c vis b₀ β f ts := by
     obtain ⟨c, rfl⟩ := hp
     obtain ⟨d, rfl, hd⟩ := h.invert
     exact ⟨d, rfl⟩
   have hc {v w} (h : CyclicRepr D Δ Γ v w)
-      (hp : ∃ c, v = .resLoan vis ℓ a₀ α p c b₀ β f ts) :
-      ∃ c, w = .resLoan vis ℓ a₀ α p c b₀ β f ts := by
+      (hp : ∃ c, v = .resLoan res ℓ a₀ α p c vis b₀ β f ts) :
+      ∃ c, w = .resLoan res ℓ a₀ α p c vis b₀ β f ts := by
     obtain ⟨c, rfl⟩ := hp
     obtain ⟨d, rfl, hd⟩ := h.invert
     exact ⟨d, rfl⟩
@@ -102,14 +102,14 @@ theorem MatchPreparation.read_resLoan
 
 theorem SharedSubtypeVT.pending_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {vis allow : Bool} {ℓ : LoanId} {a₀ b₀ β a : Lifetime}
+    {res vis allow : Bool} {ℓ : LoanId} {a₀ b₀ β a : Lifetime}
     {α b : Option Lifetime} {p f promise current future : BC.Value}
     {ts : List BC.Value} {v_c : Value}
     (hD : D.WellFormed)
-    (hw : (Value.resLoan vis ℓ a₀ α p v_c b₀ β f ts).WellFormed D Δ Γ Α allow)
-    (hl : (Value.resLoan vis ℓ a₀ α p v_c b₀ β f ts).AllValidLifetimes Γ)
+    (hw : (Value.resLoan res ℓ a₀ α p v_c vis b₀ β f ts).WellFormed D Δ Γ Α allow)
+    (hl : (Value.resLoan res ℓ a₀ α p v_c vis b₀ β f ts).AllValidLifetimes Γ)
     (ha : BC.LftLive Γ a)
-    (hs : SharedSubtypeVT D Δ Γ (.resLoan vis ℓ a₀ α p v_c b₀ β f ts)
+    (hs : SharedSubtypeVT D Δ Γ (.resLoan res ℓ a₀ α p v_c vis b₀ β f ts)
       (.resLoan (some a) promise current b future)) :
     ∃ view, view ∈ f :: ts ∧ BC.LftGe Γ (some a₀) (some a) ∧
       BC.LftLe Γ (some b₀) b ∧ BC.Compat D p promise ∧
@@ -138,13 +138,13 @@ theorem SharedSubtypeVT.pending_current
 
 theorem Call.SupportedMatchPreparation.lift_pending_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {pre : Path} {vis : Bool} {ℓ : LoanId} {a₀ b₀ β a : Lifetime}
+    {pre : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ β a : Lifetime}
     {α b a' b' : Option Lifetime} {p f promise current future promise' future' η target : BC.Value}
     {ts : List BC.Value} {v_c w : Value}
     (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω pre (.resLoan vis ℓ a₀ α p v_c b₀ β f ts))
-    (hview : SharedSubtypeVT D Δ Γ (.resLoan vis ℓ a₀ α p v_c b₀ β f ts)
+    (hr : EnvRead Ω pre (.resLoan res ℓ a₀ α p v_c vis b₀ β f ts))
+    (hview : SharedSubtypeVT D Δ Γ (.resLoan res ℓ a₀ α p v_c vis b₀ β f ts)
       (.resLoan (some a) promise current b future))
     (ha : BC.LftLive Γ a)
     (hwread : EnvRead Ω' (pre ++ [PathElem.loan]) w)
@@ -156,8 +156,8 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
     (hf : BC.SharedSubtype D Δ.toBC Γ future future')
     (hl : ∀ Ξ, current.AllValidLifetimes Ξ → η.AllValidLifetimes Ξ)
     (hfr : ∀ Ξ, BCValueAllFrozenDeep Ξ current → BCValueAllFrozenDeep Ξ η) :
-    EnvRead Ω' pre (.resLoan vis ℓ a₀ α p w b₀ β f ts) ∧
-      SharedSubtypeVT D Δ Γ (.resLoan vis ℓ a₀ α p w b₀ β f ts)
+    EnvRead Ω' pre (.resLoan res ℓ a₀ α p w vis b₀ β f ts) ∧
+      SharedSubtypeVT D Δ Γ (.resLoan res ℓ a₀ α p w vis b₀ β f ts)
         (.resLoan (some a) promise η b future) ∧
       BC.SharedSubtype D Δ.toBC Γ (.resLoan (some a) promise η b future)
         (.resLoan (some a) promise current b future) ∧
@@ -191,22 +191,22 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
     and selected-write bounds; no target preparation is assumed. -/
 theorem EnvRead.prepare_pending_current_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {pre π : Path} {vis cons : Bool} {ℓ : LoanId} {a₀ b₀ β a a' : Lifetime}
+    {pre π : Path} {res vis cons : Bool} {ℓ : LoanId} {a₀ b₀ β a a' : Lifetime}
     {α b b' : Option Lifetime} {p f promise future promise' future' σ' : BC.Value}
     {suffix : List BC.Value} {v_c : Value}
     {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs βs : List (Option Lifetime)} {αs_v : Option (List (Option Lifetime))}
     {τs σs τs_v : List BC.Value} {vs : List Value}
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
-    (hr : EnvRead Ω pre (.resLoan vis ℓ a₀ α p v_c b₀ β f suffix))
-    (hview : SharedSubtypeVT D Δ Γ (.resLoan vis ℓ a₀ α p v_c b₀ β f suffix)
+    (hr : EnvRead Ω pre (.resLoan res ℓ a₀ α p v_c vis b₀ β f suffix))
+    (hview : SharedSubtypeVT D Δ Γ (.resLoan res ℓ a₀ α p v_c vis b₀ β f suffix)
       (.resLoan (some a) promise (.adt T αs τs) b future))
     (hli : (BC.Value.resLoan (some a) promise (.adt T αs τs) b future).AllValidLifetimes Γ)
     (hsub : BC.SharedSubtype D Δ.toBC Γ
       (.resLoan (some a) promise (.adt T αs τs) b future)
       (.resLoan (some a') promise' (.adt T βs σs) b' future'))
     (ha' : BC.LftLive Γ a') (hT : D.HasTypeDecl T T_d) (hc : c < T_d.constructors.length)
-    (hp : PlaceEval Γ Ω pre (.resLoan vis ℓ a₀ α p v_c b₀ β f suffix) [] .immut
+    (hp : PlaceEval Γ Ω pre (.resLoan res ℓ a₀ α p v_c vis b₀ β f suffix) [] .immut
       (.adt T c cons αs_v τs_v vs) π)
     (hwrite : BC.Write (.resLoan (some a') promise' (.adt T βs σs) b' future')
       [BC.PathElem.loan] (.cons T c σs (T_d.fieldTypes c βs σs)) σ') :
@@ -217,8 +217,8 @@ theorem EnvRead.prepare_pending_current_constructor
       BC.CurrentConstructorStep D Γ
         (.resLoan (some a) promise (.adt T αs τs) b future)
         (.resLoan (some a) promise (.cons T c τs (T_d.fieldTypes c αs τs)) b future) ∧
-      EnvRead Ω' pre (.resLoan vis ℓ a₀ α p w b₀ β f suffix) ∧
-      SharedSubtypeVT D Δ Γ (.resLoan vis ℓ a₀ α p w b₀ β f suffix)
+      EnvRead Ω' pre (.resLoan res ℓ a₀ α p w vis b₀ β f suffix) ∧
+      SharedSubtypeVT D Δ Γ (.resLoan res ℓ a₀ α p w vis b₀ β f suffix)
         (.resLoan (some a) promise (.cons T c τs (T_d.fieldTypes c αs τs)) b future) ∧
       BC.SharedSubtype D Δ.toBC Γ
         (.resLoan (some a) promise (.cons T c τs (T_d.fieldTypes c αs τs)) b future)

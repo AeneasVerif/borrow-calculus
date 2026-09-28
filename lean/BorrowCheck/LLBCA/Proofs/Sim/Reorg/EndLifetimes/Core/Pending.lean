@@ -14,7 +14,7 @@ mutual
 noncomputable def Value.pendingCount
     (Γ : BC.LftCtx) : Value → Nat
   | .lit _ => 0
-  | .resLoan _ _ α₀ α _ v β₀ β _ _ =>
+  | .resLoan _ _ α₀ α _ v _ β₀ β _ _ =>
       (if ¬ BC.LftLive Γ α₀ then 1 else 0) +
       (if ¬ BC.LftLiveOpt Γ α then 1 else 0) +
       (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
@@ -339,7 +339,7 @@ private theorem Value.noLifetimeFor_noHardPending
       generalizing v with
   | h n ih =>
     cases v with
-    | resLoan vis ℓ α₀ α p w β₀ β f ts =>
+    | resLoan res ℓ α₀ α p w vis β₀ β f ts =>
         simp only [Value.noLifetimeFor] at hnone
         exact ⟨hnone.1, hnone.2.2.1, hnone.2.2.2.1,
           ih w.depth (by simp [Value.depth] at hdepth ⊢; omega) hnone.2.2.2.2 rfl⟩
@@ -461,7 +461,7 @@ private theorem Value.noLifetimeFor_noHardPending
 inductive Value.PendingHead
     (Γ : BC.LftCtx) (target : Value) : Prop where
   | resLoan :
-      target = .resLoan vis ℓ α₀ α p v β₀ β f ts →
+      target = .resLoan res ℓ α₀ α p v vis β₀ β f ts →
       ¬ (BC.LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧ BC.LftLive Γ β₀ ∧ BC.LftLive Γ β) →
       PendingHead Γ target
   | resBorrow :
@@ -532,7 +532,7 @@ def Value.PendingHead.InnerFree
     (Γ : BC.LftCtx) : Value → Prop
   | .mutBorrow _ _ _ _ v => v.pendingCount Γ = 0
   | .virtualMutLoan _ _ v _ _ => v.pendingCount Γ = 0
-  | .resLoan _ _ _ _ _ v _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v =>
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v =>
       v.pendingCount Γ = 0
   | _ => True
 
@@ -546,7 +546,7 @@ private theorem Value.pendingCount_pos_ready_read
       generalizing v with
   | h n ih =>
     cases v with
-    | resLoan vis ℓ α₀ α p w β₀ β f ts =>
+    | resLoan res ℓ α₀ α p w vis β₀ β f ts =>
         by_cases hw : 0 < w.pendingCount Γ
         · obtain ⟨Q, r, hr, hp, hf⟩ := ih w.depth
             (by simp [Value.depth] at hdepth ⊢; omega) hw rfl
@@ -875,7 +875,7 @@ private noncomputable def Value.pendingCountAt
       | .virtualMutLoan _ _ v _ _, .loan =>
           v.pendingCountAt Γ P
       | .fakeMutLoan _ v, .loan => v.pendingCountAt Γ P
-      | .resLoan _ _ _ _ _ v _ _ _ _, .loan => v.pendingCountAt Γ P
+      | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => v.pendingCountAt Γ P
       | .activatedResLoan _ _ _ _ _ v, .loan => v.pendingCountAt Γ P
       | .activatedResBorrow _ _ _ _ v, .loan => v.pendingCountAt Γ P
       | .cyclicResLoan _ _ _ _ _ _ v, .loan => v.pendingCountAt Γ P
@@ -1145,7 +1145,7 @@ private noncomputable def Value.hardCountAt
       | .virtualMutLoan _ _ v _ _, .loan =>
           v.hardCountAt Γ P
       | .fakeMutLoan _ v, .loan => v.hardCountAt Γ P
-      | .resLoan _ _ _ _ _ v _ _ _ _, .loan => v.hardCountAt Γ P
+      | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => v.hardCountAt Γ P
       | .activatedResLoan _ _ _ _ _ v, .loan => v.hardCountAt Γ P
       | .activatedResBorrow _ _ _ _ v, .loan => v.hardCountAt Γ P
       | .cyclicResLoan _ _ _ _ _ _ v, .loan => v.hardCountAt Γ P

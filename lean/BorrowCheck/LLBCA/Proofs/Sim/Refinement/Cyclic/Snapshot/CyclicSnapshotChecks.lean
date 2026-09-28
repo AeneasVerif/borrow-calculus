@@ -114,11 +114,14 @@ theorem Value.cyclicSnapshot_image_allValid
   | virtualMutLoan α₀ α child f ts =>
       simp only [Value.toBC]
       exact ⟨hal.2.1, BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.1 hal.2.2.2.2⟩
-  | resLoan vis ℓ α₀ α p child β₀ β f ts =>
+  | resLoan res ℓ α₀ α p child vis β₀ β f ts =>
       obtain ⟨ha₀, ha, hb₀, hβ, hc, hp, hf, hs⟩ := hal
       have hfuture := BC.Value.AllValidLifetimes.latestFuture hf hs
-      cases vis with
-      | false => simp only [Value.toBC]; exact ⟨hβ, hfuture⟩
+      cases res with
+      | false =>
+          cases vis with
+          | false => simpa only [Value.toBC] using hfuture
+          | true => simp only [Value.toBC]; exact ⟨hβ, hfuture⟩
       | true =>
           simp only [Value.toBC]
           exact ⟨ha, hβ, hp, child.cyclicSnapshot_image_allValid hc
@@ -197,7 +200,7 @@ theorem Value.cyclicSnapshot_allValid
     (v.cyclicSnapshot bases hidden).AllValidLifetimes Γ := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
-  | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+  | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       exact ⟨hal.1, hal.2.1, hal.2.2.1, hal.2.2.2.1,
         c.cyclicSnapshot_allValid hidden hal.2.2.2.2.1
           (hb.subread (Read.resLoan rfl rfl (.base rfl rfl))), hal.2.2.2.2.2⟩

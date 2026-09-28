@@ -25,7 +25,7 @@ def Value.operandLayout (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → BC.Value
   | .mutLoan _ _ _ _ τ _ | .cyclicMutLoan _ _ _ τ _ => τ.subst Δ.layoutSubst
   | .resBorrow _ _ _ τ _ _ _ _ | .cyclicResBorrow _ _ _ _ τ _ =>
       .mutBorrow none (τ.subst Δ.layoutSubst) (τ.subst Δ.layoutSubst)
-  | .resLoan _ _ _ _ _ _ _ _ τ _ | .cyclicResLoan _ _ _ _ τ _ _ =>
+  | .resLoan _ _ _ _ _ _ _ _ _ τ _ | .cyclicResLoan _ _ _ _ τ _ _ =>
       τ.subst Δ.layoutSubst
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v =>
       v.operandLayout D Δ
@@ -117,7 +117,7 @@ theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC
       simp only [Value.operandLayout]
       refine ⟨.mutBorrow none τ_l τ_l, ?_, .mutBorrow rfl rfl hc.symm hc.symm⟩
       simp [LLBC.Value.HasLayout, LLBC.Value.layout, LLBC.erasedLifetime]
-  | resLoan vis ℓ α₀ α tp vc β₀ β τ ts | cyclicResLoan vis ℓ β₀ β τ ts vc =>
+  | resLoan res ℓ α₀ α tp vc vis β₀ β τ ts | cyclicResLoan vis ℓ β₀ β τ ts vc =>
       obtain ⟨τ_l, wc, rfl, he', hc⟩ := ToLLBC.cases_iff.mp he
       simp only [Value.operandLayout]
       exact ⟨τ_l, by simp [LLBC.Value.HasLayout, LLBC.Value.layout], hc.symm⟩
@@ -276,8 +276,8 @@ structure LayoutFacts (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop where
   copyView : ∀ {ℓ P α₀ τ₀ α τ}, v = .shrBorrow ℓ P α₀ τ₀ α τ →
     τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ
   /-- The retained reserved current agrees with its stored future layout. -/
-  reservedCopyView : ∀ {vis ℓ α₀ α p c β₀ β f ts},
-    v = .resLoan vis ℓ α₀ α p c β₀ β f ts → BC.Compat D c.toBC f
+  reservedCopyView : ∀ {res vis ℓ α₀ α p c β₀ β f ts},
+    v = .resLoan res ℓ α₀ α p c vis β₀ β f ts → BC.Compat D c.toBC f
 
 def LayoutTree (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
   ∀ {P u}, Read v P u → LayoutFacts D Δ u
@@ -456,11 +456,14 @@ theorem write_toBC_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst hv; subst hout
       simp only [Value.toBC]
       exact .refl rfl
-  | @resLoan v new out vc vc' vis ℓ α₀ β₀ β α p f ts P Q hv hP hout hw ih =>
+  | @resLoan v new out vc vc' res vis ℓ α₀ β₀ β α p f ts P Q hv hP hout hw ih =>
       subst hv; subst hP; subst hout
       have hc' := ih (hr.after_child rfl) (ht.read (.resLoan rfl rfl (.base rfl rfl))) hc
-      cases vis with
-      | false => simp only [Value.toBC]; exact .refl rfl
+      cases res with
+      | false =>
+          cases vis with
+          | false => simp only [Value.toBC]; exact .refl rfl
+          | true => simp only [Value.toBC]; exact .refl rfl
       | true =>
           have hmeta := ht.root.bcWf
           simp only [Value.toBC, BC.Value.WellFormed.resLoan_iff] at hmeta
@@ -587,9 +590,9 @@ theorem LayoutFacts.write {D : BC.DeclCtx} {Δ : TyVarCtx}
   have hs := Call.compat_subst (σ := Δ.layoutSubst) hD ht.root.bcWf.arityOk hroot
   have hsleaf := Call.compat_subst (σ := Δ.layoutSubst) hD (ht hr).bcWf.arityOk hc
   have hl := write_operandLayout_compat hw hr ((ht hr).aligned.trans (hsleaf.trans hn.aligned.symm))
-  have hreserved : ∀ {vis ℓ α₀ α p c β₀ β f ts},
-      out = .resLoan vis ℓ α₀ α p c β₀ β f ts → BC.Compat D c.toBC f := by
-    intros vis ℓ α₀ α p c β₀ β f ts heq
+  have hreserved : ∀ {res vis ℓ α₀ α p c β₀ β f ts},
+      out = .resLoan res ℓ α₀ α p c vis β₀ β f ts → BC.Compat D c.toBC f := by
+    intros res vis ℓ α₀ α p c β₀ β f ts heq
     cases hw with
     | base hP hout => subst hout; exact hn.reservedCopyView heq
     | resLoan hv hP hout hw =>

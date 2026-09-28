@@ -65,7 +65,7 @@ def Value.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) : Prop :=
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ ∧ BC.Compat D τ_p τ
-  | .resLoan _ _ _ _ τ_p v_c _ _ τ_f τs =>
+  | .resLoan _ _ _ _ τ_p v_c _ _ _ τ_f τs =>
       v_c.WeakWellFormed D Δ ∧ CompatType D v_c τ_p ∧
       BC.Compat D τ_p τ_f ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧

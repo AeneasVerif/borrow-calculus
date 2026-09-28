@@ -53,9 +53,12 @@ private theorem BC.Value.EndLifetimes.endHardShrBorrows_left {Δ : TyVarCtx}
     | cyclicResLoan vis =>
         cases vis with
         | false | true => simpa only [Value.endHardShrBorrows, Value.toBC] using hend
-    | resLoan vis ℓ α₀ α p current β₀ β f ts =>
-        cases vis with
-        | false => simpa only [Value.endHardShrBorrows, Value.toBC] using hend
+    | resLoan res ℓ α₀ α p current vis β₀ β f ts =>
+        cases res with
+        | false =>
+            cases vis with
+            | false => simpa only [Value.endHardShrBorrows, Value.toBC] using hend
+            | true => simpa only [Value.endHardShrBorrows, Value.toBC] using hend
         | true =>
             cases hend with
             | resLoan hs ht ha hb hp hc hf =>

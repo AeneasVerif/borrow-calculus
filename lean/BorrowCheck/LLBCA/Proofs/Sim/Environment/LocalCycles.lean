@@ -290,9 +290,9 @@ private theorem Value.ClosedCycles.fakeMutLoan {α : Option Lifetime} {v : Value
   | loan => simp only [Value.childAt, Option.some.injEq] at hc; exact hc ▸ h
   | var | deref | cycle | bot | field i => simp [Value.childAt] at hc
 
-theorem Value.ClosedCycles.resLoan {vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime}
+theorem Value.ClosedCycles.resLoan {res vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime}
     {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {v : Value}
-    (h : v.ClosedCycles) : (Value.resLoan vis ℓ α₀ α p v β₀ β f ts).ClosedCycles := by
+    (h : v.ClosedCycles) : (Value.resLoan res ℓ α₀ α p v vis β₀ β f ts).ClosedCycles := by
   refine .of_children trivial ?_
   intro e c hc
   cases e with

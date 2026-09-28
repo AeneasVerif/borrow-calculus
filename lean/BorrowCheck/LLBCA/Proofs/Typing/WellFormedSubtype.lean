@@ -427,18 +427,19 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
       exact BC.Subtype.mono hΓΓ' (hhas τf' hτf' k hk hk')
   case lit => intros; trivial
   case resLoan =>
-    intro Α Λ v v' c c' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
-      hv hv' ha hb hp hi hpre hs hd hf ht ih ihf hwf
+    intro Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
+      hv hv' ha hb hp hi hpre hs hd hf ht hvis ih ihf hwf
     subst v; subst v'
     have hstep : Subtype D Δ Γ Α Λ
-        (.resLoan vis ℓ α₀ α p c β₀ β f ts)
-        (.resLoan vis' ℓ α₀ α' p' c' β₀ β' f ts') :=
-      .resLoan rfl rfl ha hb hp hi hpre hs hd hf ht
+        (.resLoan res ℓ α₀ α p c vis β₀ β f ts)
+        (.resLoan res' ℓ α₀ α' p' c' vis' β₀ β' f ts') :=
+      .resLoan rfl rfl ha hb hp hi hpre hs hd hf ht hvis
     have hstatic := (hstep.weak_compat hD (hwf.weak hD)).1
     exact ⟨BC.LftLe.trans (hΓΓ'.lftLe ha) hwf.1,
       BC.LftLe.trans hwf.2.1 (hΓΓ'.lftLe hb), hwf.2.2.1,
       ih hwf.2.2.2.1, hstatic.2.1, hstatic.2.2.1, hs.mono hΓΓ',
       fun hv => ⟨hΓΓ'.lftDead (hd hv), (ht hv).mono hΓΓ', (hf hv).mono hΓΓ'⟩,
+      fun hv => hΓΓ'.lftDead (hvis hv),
       hstatic.2.2.2.1, hstatic.2.2.2.2.1, fun τ hτ => (hstatic.2.2.2.2.2 τ hτ).1⟩
   case resBorrow =>
     intro Α Λ v v' ℓ α₀ α α' β₀ β β' p f f' ts ts' hv hv' ha hb hpre hs hf hwf

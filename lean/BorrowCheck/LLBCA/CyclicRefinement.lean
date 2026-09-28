@@ -104,11 +104,11 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       BC.Compat D τ_p τ'_p → BC.Compat D τ_f τ'_f →
       (∀ τ ∈ τs', BC.Compat D τ'_p τ) →
       EqModComp D v v'
-  | resLoan : ∀ {v v' v_c v'_c : Value} {vis : Bool} {ℓ : LoanId}
+  | resLoan : ∀ {v v' v_c v'_c : Value} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ β : Lifetime} {α : Option Lifetime}
       {τ_p τ'_p τ_f τ'_f : BC.Value} {τs τs' : List BC.Value},
-      v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
-      v' = .resLoan vis ℓ α₀ α τ'_p v'_c β₀ β τ'_f τs' →
+      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
+      v' = .resLoan res ℓ α₀ α τ'_p v'_c vis β₀ β τ'_f τs' →
       BC.Compat D τ_p τ'_p → BC.Compat D τ_f τ'_f →
       (∀ τ ∈ τs', BC.Compat D τ'_f τ) →
       EqModComp D v_c v'_c → EqModComp D v v'

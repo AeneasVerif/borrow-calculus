@@ -239,7 +239,7 @@ theorem Env.BorrowDepAcyclic.borrow_reserved {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {π : Path} {v : Value} {ℓ : LoanId} {α β : Lifetime}
     {p f : BC.Value} (ha : Ω.BorrowDepAcyclic) (hr : EnvRead Ω π v)
     (hfresh : Ω.FreshLoan ℓ)
-    (hw : EnvWrite Ω π (.resLoan true ℓ α (some α) p v β β f []) Ω')
+    (hw : EnvWrite Ω π (.resLoan true ℓ α (some α) p v true β β f []) Ω')
     (hu : Env.WellFormed D Δ Γ
       (Env.consAnon (.resBorrow ℓ α α p [] β (some β) f) Ω')) :
     (Env.consAnon (.resBorrow ℓ α α p [] β (some β) f) Ω').BorrowDepAcyclic := by

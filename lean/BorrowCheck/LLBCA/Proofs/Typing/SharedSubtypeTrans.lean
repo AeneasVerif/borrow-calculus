@@ -1,6 +1,7 @@
 module
 
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
+public import BorrowCheck.LLBCA.Proofs.Typing.ReservedSharedHidden
 
 @[expose] public section
 
@@ -2268,8 +2269,9 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               (ih hwf (by
                 simp only [Value.fakeMutLoan.sizeOf_spec] at hsize
                 omega))
-        | resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs =>
-            obtain ⟨hα, hβ, hab, hc, hcp, hpf, hs, hh, hwp, hwf, hts⟩ := hwf
+        | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
+            have hsource := hwf
+            obtain ⟨hα, hβ, hab, hc, hcp, hpf, hs, hh, hvis, hwp, hwf, hts⟩ := hwf
             have hview := ih hc (by
               simp only [Value.resLoan.sizeOf_spec] at hsize
               omega)
@@ -2278,17 +2280,23 @@ theorem Value.WellFormed.shared_toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
               · rw [he]
                 exact hwf
               · exact hts _ hm
-            cases vis with
+            cases res with
             | true =>
                 exact .resLoan rfl hα hβ (.refl rfl) hview
                   (latestFuture_mem τ_f τs) (.refl (by simp only [Value.toBC]))
             | false =>
-                have hcf := BC.Compat.ofShape hc.toBC hwlatest
-                  (hcp.toShape.trans (hpf.toShape.trans hs.latestFuture_shape.symm))
-                exact .resLoan rfl hα hβ (.refl rfl) hview
-                  (latestFuture_mem τ_f τs)
-                  (.resLoanActivate rfl (by simp only [Value.toBC])
-                    (hh rfl).1 hcp.symm hcf)
+                cases vis with
+                | false =>
+                    simpa only [Value.toBC] using
+                      SharedSubtypeVT.resLoan_hidden_future hD hsource (hvis rfl)
+                        (latestFuture_mem τ_f τs) (BC.SharedSubtype.refl rfl)
+                | true =>
+                    have hcf := BC.Compat.ofShape hc.toBC hwlatest
+                      (hcp.toShape.trans (hpf.toShape.trans hs.latestFuture_shape.symm))
+                    exact .resLoan rfl hα hβ (.refl rfl) hview
+                      (latestFuture_mem τ_f τs)
+                      (.resLoanActivate rfl (by simp only [Value.toBC])
+                        (hh rfl).1 hcp.symm hcf)
         | resBorrow ℓ α₀ α τ_p τs β₀ β τ_f =>
             exact .resBorrow rfl hwf.1 hwf.2.1 (latestFuture_mem τ_p τs)
               (.refl rfl) (.refl (by simp only [Value.toBC]))

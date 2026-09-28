@@ -21,18 +21,18 @@ private theorem Read.activationRb_not_prefix {source v : Value} {P Q : PathElems
       cases e with
       | var | deref | loan | cycle | bot | field => cases hc
 
-private theorem Read.activationCyclic_inner {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
+private theorem Read.activationCyclic_inner {res vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
     {α_l : Option Lifetime} {p_l f_l : BC.Value} {ts_l : List BC.Value}
     {cut v : Value} {Q : PathElems}
-    (hr : Read (if vis then
+    (hr : Read (if res then
       .activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
-        (.cyclicResLoan true ℓ β₀ β_l f_l ts_l cut)
-      else .cyclicResLoan true ℓ β₀ β_l f_l ts_l cut) Q v)
-    (hnl : v ≠ .cyclicResLoan true ℓ β₀ β_l f_l ts_l cut)
+        (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
+      else .cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut) Q v)
+    (hnl : v ≠ .cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
     (hnw : v ≠ .activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
-      (.cyclicResLoan true ℓ β₀ β_l f_l ts_l cut)) :
+      (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)) :
     ∃ R, Read cut R v := by
-  have hinner : ∀ {P}, Read (.cyclicResLoan true ℓ β₀ β_l f_l ts_l cut) P v →
+  have hinner : ∀ {P}, Read (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut) P v →
       ∃ R, Read cut R v := by
     intro P hr
     rcases hr.single_child (Value.single_child_of_equations (e := .loan) (inner := cut)
@@ -40,11 +40,11 @@ private theorem Read.activationCyclic_inner {vis : Bool} {ℓ : LoanId} {β₀ �
       ⟨hP, he⟩ | ⟨R, hP, hi⟩
     · exact (hnl he.symm).elim
     · exact ⟨R, hi⟩
-  cases vis with
+  cases res with
   | false => exact hinner hr
   | true =>
       rcases hr.single_child (Value.single_child_of_equations (e := .loan)
-          (inner := .cyclicResLoan true ℓ β₀ β_l f_l ts_l cut)
+          (inner := .cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
           (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
         ⟨hQ, he⟩ | ⟨P, hQ, hi⟩
       · exact (hnw he.symm).elim
@@ -53,20 +53,20 @@ private theorem Read.activationCyclic_inner {vis : Bool} {ℓ : LoanId} {β₀ �
 section Nested
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-  {π_l : Path} {P : PathElems} {vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ β_l : Lifetime}
+  {π_l : Path} {P : PathElems} {res vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ β_l : Lifetime}
   {α_l β_b : Option Lifetime} {p_l f_l p_b f_b : BC.Value} {ts_l ts_b : List BC.Value}
   {current cut : Value}
   (hwf : Env.WellFormed D Δ Γ Ω true)
-  (hloan : EnvRead Ω π_l (.resLoan vis ℓ α₀ α_l p_l current β₀ β_l f_l ts_l))
+  (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
   (hborrow : Read current P (.resBorrow ℓ α₀ α_b p_b ts_b β₀ β_b f_b))
   (hcut : Write current P
     (.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
       (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)) cut)
   (hto : cut.toBC = current.toBC)
   (hwrite : EnvWrite Ω π_l
-    (if vis then .activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
-      (.cyclicResLoan true ℓ β₀ β_l f_l ts_l cut)
-    else .cyclicResLoan true ℓ β₀ β_l f_l ts_l cut) Ω')
+    (if res then .activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
+      (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
+    else .cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut) Ω')
   (hwCut : cut.WellFormed D Δ Γ ∅ true)
   (hbindings : ∀ b ∈ Ω'.bindings, b.2.WellFormed D Δ Γ ∅ true)
   (hlocalCut : Value.SharedTransform D Δ Γ
@@ -74,10 +74,10 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
     (.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
       (.cyclicResBorrow ℓ β₀ β_b f_b p_b ts_b)))
   (hlocalRoot : Value.SharedTransform D Δ Γ
-    (.resLoan vis ℓ α₀ α_l p_l current β₀ β_l f_l ts_l)
-    (if vis then .activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
-      (.cyclicResLoan true ℓ β₀ β_l f_l ts_l cut)
-    else .cyclicResLoan true ℓ β₀ β_l f_l ts_l cut))
+    (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)
+    (if res then .activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
+      (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
+    else .cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut))
 
 include hwf hloan hborrow hcut hwrite hwCut hbindings hlocalCut hlocalRoot in
 private theorem cyclicActivation_sharedLoan_target
@@ -93,7 +93,7 @@ private theorem cyclicActivation_sharedLoan_target
     have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hloan).2.2.2.1
     obtain ⟨inner', ht, hrel⟩ := hcut.sharedLoanTarget_shared hwf.declsWf hwCurrent hwCut
       hborrow hlocalCut hi hn
-    exact ⟨π_l ++ (activationCurrentPrefix vis ++ Q), inner',
+    exact ⟨π_l ++ (activationCurrentPrefix res ++ Q), inner',
       hwrite.read_written.append ht.activationCyclic_wrap, hrel⟩
   · obtain ⟨inner', ht, hrel⟩ := hwrite.sharedLoanTarget_outside hwf.declsWf hwf.bindingsWf
       hloan hlocalRoot (hwrite.return_targetRoot_wf hbindings) hr hp
@@ -113,7 +113,7 @@ private theorem cyclicActivation_cmb_target
     have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hloan).2.2.2.1
     obtain ⟨inner', ht, hrel⟩ := hcut.cmbTarget_shared hwf.declsWf hwCurrent hwCut
       hborrow hlocalCut hi hn
-    exact ⟨π_l ++ (activationCurrentPrefix vis ++ Q), inner',
+    exact ⟨π_l ++ (activationCurrentPrefix res ++ Q), inner',
       hwrite.read_written.append ht.activationCyclic_wrap, hrel⟩
   · obtain ⟨inner', ht, hrel⟩ := hwrite.cyclicMutBorrowTarget_outside hwf.declsWf hwf.bindingsWf
       hloan hlocalRoot (hwrite.return_targetRoot_wf hbindings) hr hp
@@ -134,7 +134,7 @@ private theorem cyclicActivation_crl_target
     have hwCurrent := (Env.wellFormed_read_at hwf.bindingsWf hloan).2.2.2.1
     obtain ⟨inner', ht, hrel⟩ := hcut.crlTarget_shared hwf.declsWf hwCurrent hwCut
       hborrow hlocalCut hi hn
-    exact ⟨π_l ++ (activationCurrentPrefix vis ++ Q), inner',
+    exact ⟨π_l ++ (activationCurrentPrefix res ++ Q), inner',
       hwrite.read_written.append ht.activationCyclic_wrap, hrel⟩
   · obtain ⟨inner', ht, hrel⟩ := hwrite.cyclicResLoanTarget_outside hwf.declsWf hwf.bindingsWf
       hloan hlocalRoot (hwrite.return_targetRoot_wf hbindings) hr hp
@@ -190,21 +190,24 @@ theorem Env.activateCyclic_wellFormed
       exact .cyclicResBorrow rfl rfl hge hm hc (.refl rfl)
   have hnRoot := Value.resLoan_cyclic_wf hwLoan hdead hwCut hto
   have hrootImage :
-      (if vis then Value.activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
-        (.cyclicResLoan true ℓ β₀ β_l f_l ts_l cut)
-      else .cyclicResLoan true ℓ β₀ β_l f_l ts_l cut).toBC =
-        (Value.resLoan vis ℓ α₀ α_l p_l current β₀ β_l f_l ts_l).toBC := by
-    cases vis with
-    | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC]
+      (if res then Value.activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
+        (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
+      else .cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut).toBC =
+        (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).toBC := by
+    cases res with
+    | false =>
+        cases vis with
+        | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC]
+        | true => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC]
     | true => simp only [↓reduceIte, Value.toBC, hto]
   have hlocalRoot : Value.SharedTransform D Δ Γ
-      (.resLoan vis ℓ α₀ α_l p_l current β₀ β_l f_l ts_l)
-      (if vis then .activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
-        (.cyclicResLoan true ℓ β₀ β_l f_l ts_l cut)
-      else .cyclicResLoan true ℓ β₀ β_l f_l ts_l cut) := by
+      (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)
+      (if res then .activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
+        (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
+      else .cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut) := by
     apply Value.SharedTransform.activate_resLoan hD hwLoan hnRoot hrootImage hdead
     intro Γ' b t hΓ hle hm
-    cases vis with
+    cases res with
     | false => exact .cyclicResLoan rfl hle hm (.refl rfl)
     | true => exact .activatedResLoanSkip rfl (.cyclicResLoan rfl hle hm (.refl rfl))
   have hreserved :=

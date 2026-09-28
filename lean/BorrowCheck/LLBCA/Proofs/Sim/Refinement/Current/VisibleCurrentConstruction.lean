@@ -97,9 +97,9 @@ theorem VisibleViewSpine.write_wellFormed
   | fakeMutLoan hv hp hout hw ih =>
       subst_vars
       exact ih hs.2 hsrc rfl
-  | @resLoan source new target child child' vis ℓ a₀ b₀ b a p f ts Pi Q hv hp hout hw ih =>
+  | @resLoan source new target child child' res vis ℓ a₀ b₀ b a p f ts Pi Q hv hp hout hw ih =>
       subst_vars
-      cases vis with
+      cases res with
       | false => cases hs
       | true =>
           dsimp only [VisibleViewSpine] at hs

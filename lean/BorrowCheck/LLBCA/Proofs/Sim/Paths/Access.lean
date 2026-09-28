@@ -95,9 +95,12 @@ private theorem reserved_mutBorrow_absurd {Δ : TyVarCtx} {Γ : LftCtx}
     (hwf : v.WellFormed D Δ Γ ∅) (hal : v.AllValidLifetimes Γ)
     (hlocal : v.ClosedCycles) : False := by
   cases v with
-  | resLoan vis =>
-      cases vis with
-      | false => simp [Value.ReservedImage, Value.toBC] at h
+  | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
+      cases res with
+      | false =>
+          cases vis with
+          | false => exact ((hwf.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
+          | true => simp [Value.ReservedImage, Value.toBC] at h
       | true => simp [Value.ReservedImage, Value.toBC] at h
   | cyclicResLoan vis =>
       cases vis with
@@ -252,8 +255,8 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       subst hP
       subst hPi
       apply Value.toBC_cases hto
-      case resLoanVisible =>
-        intro ℓ α₀ α p current β₀ β f ts he ht
+      case resLoanReserved =>
+        intro ℓ α₀ α p current vis β₀ β f ts he ht
         subst v
         cases ht
         obtain ⟨v', hpe, hto', hup, hrd⟩ := ih hk current (pre ++ [PathElem.loan])
@@ -289,10 +292,14 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
         simp only [BC.Literal.Val.toType, reduceCtorEq] at ht
       case var | tuple | mutLoanVisible | mutBorrow | adt | cons | deadMutBorrow
         | virtualMutLoan | cyclicMutLoanVisible | cyclicMutBorrow | fakeMutLoan
-        | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanHidden | resBorrow
+        | shrLoanVisible | shrBorrow | deadShrBorrow | resLoanVisible | resBorrow
         | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow | box | bot =>
         intros
         simp only [reduceCtorEq] at *
+      case resLoanHidden =>
+        intros
+        subst_vars
+        exact ((hwf.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
   | fieldTuple hv hlookup hP hPi _ ih =>
       rename_i component target types index rest pi capa
       intro hk v pre hread hnc hwf hal hlocal hto

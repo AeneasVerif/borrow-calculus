@@ -131,13 +131,16 @@ theorem toBC_allLive {D : BC.DeclCtx} {Δ : TyVarCtx}
       | shrBorrow ℓ P α₀ τ₀ α τ =>
           simp only [Value.toBC]
           exact ⟨hal.2.2.1, hal.2.2.2⟩
-      | resLoan vis ℓ α₀ α τ_p inner β₀ β τ_f τs =>
+      | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
           obtain ⟨ha₀, ha, hb₀, hb, hc, hp, hf, hs⟩ := hal
           have hfuture := BC.Value.AllValidLifetimes.latestFuture hf hs
-          cases vis with
+          cases res with
           | false =>
-              simp only [Value.toBC]
-              exact ⟨hb, hfuture⟩
+              cases vis with
+              | false => simpa only [Value.toBC] using hfuture
+              | true =>
+                  simp only [Value.toBC]
+                  exact ⟨hb, hfuture⟩
           | true =>
               have hcurrent := ih (sizeOf inner) (by
                 simp only [Value.resLoan.sizeOf_spec] at hsize

@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA.Call
 
 /-- A proof-only list of the concrete values stored inside variable wrappers. -/
 def varPayloads : Value → List Value
-  | .resLoan _ _ _ _ _ v _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => varPayloads v
   | .resBorrow .. | .cyclicResBorrow .. => []
   | .lit _ => []
@@ -186,7 +186,7 @@ theorem mem_payloads_read (v : Value) {w : Value} (h : w ∈ varPayloads v) :
     ∃ name P, Read v P (.var name w) := by
   cases v with
   | resBorrow | cyclicResBorrow => simp only [varPayloads, List.not_mem_nil] at h
-  | resLoan vis ℓ a₀ α p current b₀ β f ts =>
+  | resLoan res ℓ a₀ α p current vis b₀ β f ts =>
       simp only [varPayloads] at h
       obtain ⟨name, P, hr⟩ := mem_payloads_read current h
       exact ⟨name, .loan :: P, .resLoan rfl rfl hr⟩

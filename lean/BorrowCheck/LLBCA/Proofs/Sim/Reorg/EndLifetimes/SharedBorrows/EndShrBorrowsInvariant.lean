@@ -64,7 +64,7 @@ theorem Value.Frozen.endHardShrBorrows_eq
         cases v with
         | lit _ => rfl
         | resBorrow | cyclicResBorrow => rfl
-        | resLoan vis ℓ α₀ α p current β₀ β f ts =>
+        | resLoan res ℓ α₀ α p current vis β₀ β f ts =>
             simp only [Value.endHardShrBorrows]
             rw [ih (by simp_all; omega) hfrozen.2.2.2.2.1]
         | activatedResLoan α p c β f current
@@ -192,11 +192,11 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
     cases v with
     | resBorrow | cyclicResBorrow =>
         exact ⟨hwf, .refl rfl, Value.SharedTransform.refl hwf.to_allowDead⟩
-    | resLoan vis ℓ α₀ α p current β₀ β f ts =>
+    | resLoan res ℓ α₀ α p current vis β₀ β f ts =>
         have hcurrent := ih (sizeOf current) (by simp at hsize ⊢; omega)
           hwf.2.2.2.1 rfl
         have htarget :
-            (Value.resLoan vis ℓ α₀ α p (current.endHardShrBorrows Ξ) β₀ β f ts).WellFormed
+            (Value.resLoan res ℓ α₀ α p (current.endHardShrBorrows Ξ) vis β₀ β f ts).WellFormed
               D Δ Γ Α allowDead := by
           obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hrest⟩ := hwf
           refine ⟨ha, hb, hab, hcurrent.wellFormed, hcurrent.shared.compatType hD hcp,
@@ -207,9 +207,12 @@ theorem Value.endHardShrBorrows_result {Δ : TyVarCtx}
             (hcurrent.subtypeBack.forgettable_left hD hcurrent.wellFormed.toBC (hf.toBC hc))
           exact ⟨hd, HasType.ofSubtypeBack hcurrent.subtypeBack ht, hf'⟩
         refine ⟨htarget, ?_, hcurrent.shared.reservedShell
-          (.loan vis ℓ α₀ α p β₀ β f ts) hD hwf.to_allowDead htarget.to_allowDead⟩
-        cases vis with
-        | false => exact .refl (by simp only [Value.endHardShrBorrows, Value.toBC])
+          (.loan res ℓ α₀ α p vis β₀ β f ts) hD hwf.to_allowDead htarget.to_allowDead⟩
+        cases res with
+        | false =>
+            cases vis with
+            | false => exact .refl (by simp only [Value.endHardShrBorrows, Value.toBC])
+            | true => exact .refl (by simp only [Value.endHardShrBorrows, Value.toBC])
         | true =>
             simpa only [Value.endHardShrBorrows, Value.toBC] using
               BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)

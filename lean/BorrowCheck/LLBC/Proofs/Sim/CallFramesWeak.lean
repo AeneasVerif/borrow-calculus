@@ -16,7 +16,7 @@ private theorem pointer_loans_nonempty {v : Value}
     | some ℓ =>
         rcases Value.loanId_eq_some_iff.mp hi with
           ⟨vis, α₀, α, τ, ts, rfl⟩ | ⟨vis, α, τ, ts, rfl⟩ | ⟨vis, α, u, rfl⟩
-          | ⟨vis, α₀, α, p, vc, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, vc, rfl⟩
+          | ⟨res, α₀, α, p, vc, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, vc, rfl⟩
         · simp [Value.loans]
         · simp [Value.loans]
         · simp [Value.loans]

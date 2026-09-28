@@ -197,11 +197,14 @@ theorem Write.subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∀ (Γ : LftCtx) (Α : BC.LftSet),
       BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC := by
   induction hwrite generalizing old with
-  | @resLoan source new target c c' vis ℓ α₀ β₀ β α p f ts P Q hv hP hout hi ih =>
+  | @resLoan source new target c c' res vis ℓ α₀ β₀ β α p f ts P Q hv hP hout hi ih =>
       subst_vars
       intro Γ Α
-      cases vis with
-      | false => exact .refl (by simp only [Value.toBC])
+      cases res with
+      | false =>
+          cases vis with
+          | false => exact .refl (by simp only [Value.toBC])
+          | true => exact .refl (by simp only [Value.toBC])
       | true =>
           simp only [Value.toBC]
           exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
@@ -355,21 +358,22 @@ theorem WriteRead.subtype_write {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       BC.Subtype D Δ.toBC Γ' Α' new.toBC old.toBC) :
     Subtype D Δ Γ Α Λ source target := by
   induction hread generalizing Α Λ target with
-  | @resLoan source inner old P Q vis ℓ a₀ b₀ b a p f ts hv hP hr ih =>
+  | @resLoan source inner old P Q res vis ℓ a₀ b₀ b a p f ts hv hP hr ih =>
       subst_vars
       cases hwrite with
-      | @resLoan source new target c c' vis ℓ a₀ b₀ b a p f ts P Q hv' hp' hout hw =>
+      | @resLoan source new target c c' res vis ℓ a₀ b₀ b a p f ts P Q hv' hp' hout hw =>
           injection hv'
           injection hp'
           subst_vars
           have hid : ℓ ∈ Λ := hvalid (by simp [Value.loanSet, Value.loans])
-          have hinnerRead : Read (.resLoan vis ℓ a₀ a p c b₀ b f ts) [.loan] c :=
+          have hinnerRead : Read (.resLoan res ℓ a₀ a p c vis b₀ b f ts) [.loan] c :=
             .resLoan rfl rfl (.base rfl rfl)
           have hs := ih hw hwf.2.2.2.1 (hinnerRead.loanSet_subset.trans hvalid) hsub hback
           have hwf' := hwf.2.2.2.1.subtype hD hs
           have hb := hw.subtype_back hr.toRead hback Γ ∅
           refine .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
             ?_ (List.prefix_refl _) hwf.2.2.2.2.2.2.1 ?_ ?_ ?_
+            hwf.2.2.2.2.2.2.2.2.1
           · simpa only [Finset.insert_eq_of_mem hid] using hs
           · intro hh
             exact (hwf.2.2.2.2.2.2.2.1 hh).1

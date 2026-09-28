@@ -1,0 +1,48 @@
+module
+
+public import BorrowCheck.LLBCA.Proofs.WellFormed
+public import BorrowCheck.BC.Proofs.SubstDecl
+
+@[expose] public section
+
+namespace BorrowCheck.LLBCA
+
+theorem SharedSubtypeVT.resLoan_hidden_future
+    {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
+    {res vis allowDead : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime}
+    {α : Option Lifetime} {τ_p τ_f τ_view τ : BC.Value} {τs : List BC.Value}
+    {v_c : Value}
+    (hD : D.WellFormed)
+    (hw : (Value.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs).WellFormed
+      D Δ Γ Α allowDead)
+    (hdead : BC.LftDead Γ (some β))
+    (hmem : τ_view ∈ τ_f :: τs)
+    (hshared : BC.SharedSubtype D Δ.toBC Γ τ_view τ) :
+    SharedSubtypeVT D Δ Γ (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) τ := by
+  obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hres, hvis, hp, hf, hts⟩ := hw
+  have hsub : BC.Subtype D Δ.toBC Γ Α τ_f τ_view := by
+    clear hpf hf hts
+    induction τs generalizing τ_f with
+    | nil =>
+        obtain rfl := List.mem_singleton.mp hmem
+        exact .refl rfl
+    | cons τ_next τs ih =>
+        rcases List.mem_cons.mp hmem with he | hm
+        · subst τ_view
+          exact .refl rfl
+        · exact .trans hs.1 (ih hm hs.2)
+  have hcompat := hpf.trans (BC.Subtype.toCompat hD hsub hf)
+  have hcurrent : SharedSubtypeVT D Δ Γ v_c (.bot τ_p) := .bot rfl hcp
+  have hactivate : BC.SharedSubtype D Δ.toBC Γ
+      (.resLoan none τ_p (.bot τ_p) (some β) τ_view)
+      (.mutLoan (some β) τ_view) :=
+    .resLoanActivate rfl rfl .empty
+      (BC.Compat.bot rfl (.refl rfl)).symm (BC.Compat.bot rfl hcompat)
+  have hhide : BC.SharedSubtype D Δ.toBC Γ (.mutLoan (some β) τ_view) τ :=
+    .mutLoanDeadLeft rfl rfl hdead hshared
+  exact .resLoan rfl (.deadLe .empty) hb (.refl rfl) hcurrent hmem
+    (.transRule hactivate hhide)
+
+end BorrowCheck.LLBCA
+
+end

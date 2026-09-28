@@ -113,7 +113,7 @@ theorem Env.WeakWellFormed.raw_repr {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lf
     have hcomp := (hchild.weak_compat hs.declsWf (hs.read h₀).2.2.1).2
     exact ⟨π_l, vis, α, tf', ts', hl', hcomp.symm.trans (hc.trans htf)⟩
 
-  · intro π_l π_b vis ℓ α_l₀ α_b₀ α_b β_l₀ β_b₀ β_l α_l β_b
+  · intro π_l π_b res vis ℓ α_l₀ α_b₀ α_b β_l₀ β_b₀ β_l α_l β_b
       p_l p_b f_l f_b ts_l ts_b vc hl hb
     obtain ⟨vl, hl₀, hRl⟩ := hl.raw_repr_back hR
     obtain ⟨vb, hb₀, hRb⟩ := hb.raw_repr_back hR

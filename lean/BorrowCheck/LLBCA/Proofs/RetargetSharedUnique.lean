@@ -82,10 +82,10 @@ theorem Subtype.mono_alpha {Δ : TyVarCtx} {Γ : LftCtx}
       ∀ Α' : BC.LftSet, Α ⊆ Α' → Subtype D Δ Γ Α' Λ source target)
     (motive_2 := fun _ _ _ _ => True)
   case resLoan =>
-    intro Α Λ source target c c' vis vis' ℓ α₀ β₀ β β' α α'
-      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty ih ihf Α' hΑ
+    intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ β β' α α'
+      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf Α' hΑ
     exact .resLoan hs ht ha hb hp (ih ∅ (Finset.Subset.refl _)) hpre
-      (hseq.relax_alpha (alpha_le_of_subset hΑ)) hd hf hty
+      (hseq.relax_alpha (alpha_le_of_subset hΑ)) hd hf hty hvis
   case resBorrow =>
     intros
     exact .resBorrow (by assumption) (by assumption) (by assumption)
@@ -775,8 +775,8 @@ theorem Subtype.sharedBorrowOrigins (hD : D.WellFormed) {Δ : TyVarCtx}
       source.WellFormed D Δ Γ Α true → source.SharedBorrowOrigins D Δ Γ target)
     (motive_2 := fun _ _ _ _ => True)
   case resLoan =>
-    intro Α Λ source target c c' vis vis' ℓ α₀ β₀ β β' α α'
-      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty ih ihf hwfS
+    intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ β β' α α'
+      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf hwfS
     subst hs; subst ht
     apply ((ih hwfS.2.2.2.1).loanLeft rfl).loanRight
     · intros; simp
@@ -1554,8 +1554,8 @@ theorem Subtype.sharedLoanTargets {Δ : TyVarCtx}
       source.SharedLoanTargets D Δ Γ target)
     (motive_2 := fun _ _ _ _ => True)
   case resLoan =>
-    intro Α Λ source target c c' vis vis' ℓ α₀ β₀ β β' α α'
-      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty ih ihf
+    intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ β β' α α'
+      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf
     subst hs; subst ht
     apply (ih.loanLeft rfl).loanRight
     · intros; simp
@@ -2254,8 +2254,8 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
       source.PlaceEvalTargetsSameEnv D Δ Γ Ω target)
     (motive_2 := fun _ _ _ _ => True)
   case resLoan =>
-    intro Α Λ source target c c' vis vis' ℓ α₀ β₀ β β' α α'
-      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty ih ihf
+    intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ β β' α α'
+      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf
     subst hs; subst ht
     constructor
     intro π π_out P capa out he hcap pre'
@@ -2263,7 +2263,7 @@ private theorem Subtype.placeEvalTargets_sameEnv {Δ : TyVarCtx}
     | base hP ho =>
         subst hP; subst ho
         exact ⟨_, pre', .base rfl rfl,
-          .step (.resLoan (Α := Α) rfl rfl ha hb hp hc hpre hseq hd hf hty)⟩
+          .step (.resLoan (Α := Α) rfl rfl ha hb hp hc hpre hseq hd hf hty hvis)⟩
     | enterReservedLoan hv hk hi =>
         cases hv
         obtain ⟨out', π', hi', ht⟩ := ih.eval hi hcap (pre' ++ [PathElem.loan])
@@ -3306,8 +3306,8 @@ theorem Subtype.sharedLoanUnique_of_retarget {Δ : TyVarCtx}
       source.SharedLoanUnique → target.SharedLoanUnique)
     (motive_2 := fun _ _ _ _ => True)
   case resLoan =>
-    intro Α Λ source target c c' vis vis' ℓ α₀ β₀ β β' α α'
-      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty ih ihf hu
+    intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ β β' α α'
+      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf hu
     subst hs; subst ht
     apply Value.SharedLoanUnique.of_loanChild (child := c') (ih (hu.loanChild rfl))
     · intros; simp

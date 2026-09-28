@@ -218,7 +218,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst ht
       exact (ih hw).trans (BC.Compat.resBorrow rfl (.refl rfl)).symm
   | resLoan hv hl hβ hp hs hm hsub ih =>
-      rename_i Γ v τ vc outp outc f view ts vis ℓ α₀ β₀ β α α' β'
+      rename_i Γ v τ vc outp outc f view ts res vis ℓ α₀ β₀ β α α' β'
       subst hv
       obtain ⟨hwc, hcp, hpf, hwp, hwf, hts⟩ := hw
       have hcur := ih hwc
@@ -234,10 +234,14 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
           (hcur.wellFormed_iff hD).mp hwc.toBC, hwview⟩
       have htarget := (BC.Compat.resLoan rfl hpc' hcf' hcur.symm).symm.trans
         (hsub.toCompat hD hwr)
-      cases vis with
+      cases res with
       | false =>
-          simp only [Value.toBC]
-          exact .mutLoan rfl ((hbase.symm.trans hcf.symm).trans htarget)
+          cases vis with
+          | false =>
+              simpa only [Value.toBC] using (hbase.symm.trans hcf.symm).trans htarget
+          | true =>
+              simp only [Value.toBC]
+              exact .mutLoan rfl ((hbase.symm.trans hcf.symm).trans htarget)
       | true =>
           simp only [Value.toBC]
           exact .resLoan rfl (compat_view hcp).symm (hcf.trans hbase) htarget

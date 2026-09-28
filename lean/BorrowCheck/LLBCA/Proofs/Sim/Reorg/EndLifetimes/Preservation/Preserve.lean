@@ -670,7 +670,7 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
   revert hsourceWf hsourceEndable hread hnewWf hnewForget
     hnewEndable hnewFrozen hnewSubtype
   induction hwrite generalizing old hidden Α allowDead with
-  | @resLoan source new target current out vis ℓ a₀ b₀ β α p f ts P Q hs hp ht hw ih =>
+  | @resLoan source new target current out res vis ℓ a₀ b₀ β α p f ts P Q hs hp ht hw ih =>
       intro hwf hend hr hnw hnf hne hnfr hns
       subst hs; subst hp; subst ht
       have hnfr := fun hmem => hnfr (List.mem_cons_of_mem _ hmem)
@@ -693,8 +693,11 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         have hcurrent := ih (hidden := false) (Α := ∅) hwf.2.2.2.1 (fun _ => hc.1)
           hread hnw hnf hne hnfr hns
         exact ⟨hcurrent.endable rfl, fun hd => .transRule hsub (hc.2 hd)⟩
-      · cases vis with
-        | false => exact .refl (by simp only [Value.toBC])
+      · cases res with
+        | false =>
+            cases vis with
+            | false => exact .refl (by simp only [Value.toBC])
+            | true => exact .refl (by simp only [Value.toBC])
         | true =>
             simpa only [Value.toBC] using
               BC.Subtype.resLoan (Α := Α) rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hsub (.refl rfl)
@@ -3381,13 +3384,13 @@ theorem Env.RootEndTransform.rlToRb {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat} {binder : Binder} {source target : Value}
     (h : Env.RootEndTransform D Δ Γ Ω Ω' changed binder source target)
     (hwf : Env.WellFormed D Δ Γ Ω allowDead)
-    {π : Path} {vis : Bool} {ℓ : LoanId} {a₀ b₀ β : Lifetime} {α : Option Lifetime}
+    {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ β : Lifetime} {α : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
-    (hl : EnvRead Ω' π (.resLoan vis ℓ a₀ α p c b₀ β f ts)) :
+    (hl : EnvRead Ω' π (.resLoan res ℓ a₀ α p c vis b₀ β f ts)) :
     ∃ π_b α_b β_b p_b f_b ts_b, EnvRead Ω' π_b (.resBorrow ℓ a₀ α_b p_b ts_b b₀ β_b f_b) ∧
       BC.Subtype D Δ.toBC Γ ∅ p p_b ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f := by
   have hr := h.reservedRecordsRel
-  obtain ⟨ρ_l, vis₀, α₀, p₀, c₀, β₀, ts₀, hl₀, hp₀, hpos, htrace⟩ := hr.resLoan_origin hl
+  obtain ⟨ρ_l, res₀, vis₀, α₀, p₀, c₀, β₀, ts₀, hl₀, hp₀, hpos, htrace⟩ := hr.resLoan_origin hl
   obtain ⟨ρ_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
   obtain ⟨π_b, α_b', ts_b', β_b', f_b', hb', hf', hpos', htrace'⟩ := hr.resBorrow_target hb
   exact ⟨π_b, α_b', β_b', p_b, f_b', ts_b', hb', .transRule hp₀ hp, .transRule hf' hf⟩
@@ -3399,13 +3402,13 @@ theorem Env.RootEndTransform.rbToRl {Δ : TyVarCtx}
     {π : Path} {ℓ : LoanId} {a₀ α b₀ : Lifetime} {β : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value}
     (hb : EnvRead Ω' π (.resBorrow ℓ a₀ α p ts b₀ β f)) :
-    ∃ π_l vis α_l β_l p_l f_l ts_l c, EnvRead Ω' π_l (.resLoan vis ℓ a₀ α_l p_l c b₀ β_l f_l ts_l) ∧
+    ∃ π_l res vis α_l β_l p_l f_l ts_l c, EnvRead Ω' π_l (.resLoan res ℓ a₀ α_l p_l c vis b₀ β_l f_l ts_l) ∧
       BC.Subtype D Δ.toBC Γ ∅ p_l p ∧ BC.Subtype D Δ.toBC Γ ∅ f f_l := by
   have hr := h.reservedRecordsRel
   obtain ⟨ρ_b, α₀, ts₀, β₀, f₀, hb₀, hf₀, hpos, htrace⟩ := hr.resBorrow_origin hb
-  obtain ⟨ρ_l, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
-  obtain ⟨π_l, vis', α_l', p_l', c', β_l', ts_l', hl', hp', hpos', htrace'⟩ := hr.resLoan_target hl
-  exact ⟨π_l, vis', α_l', β_l', p_l', f_l, ts_l', c', hl', .transRule hp' hp, .transRule hf₀ hf⟩
+  obtain ⟨ρ_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
+  obtain ⟨π_l, res', vis', α_l', p_l', c', β_l', ts_l', hl', hp', hpos', htrace'⟩ := hr.resLoan_target hl
+  exact ⟨π_l, res', vis', α_l', β_l', p_l', f_l, ts_l', c', hl', .transRule hp' hp, .transRule hf₀ hf⟩
 
 theorem Env.RootEndTransform.crlToCrb {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} {changed : Nat} {binder : Binder} {source target : Value}
@@ -3481,7 +3484,7 @@ private theorem endTransform_loanId_mem {Ω : Env} {π : Path} {v : Value}
   refine hread.loanSet_subset ?_
   rcases Value.loanId_eq_some_iff.mp hid with
     ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, w, rfl⟩ |
-    ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+    ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
@@ -3509,7 +3512,7 @@ theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
     intro π ℓ v hread hid
     rcases Value.loanId_eq_some_iff.mp hid with
       ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨visS, α, w, rfl⟩ |
-      ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+      ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
     · obtain ⟨π₀, vis₀, β, τs₀, hsource, hpos, hbranches, _, _⟩ :=
         h.mutLoanOrigin hread
       exact Or.inl ⟨π₀, _, hsource, rfl, rfl, hpos, hbranches⟩
@@ -3520,7 +3523,7 @@ theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
         ⟨π₀, vis₀, β, w₀, hsource, hpos, hbranches⟩ | hfresh
       · exact Or.inl ⟨π₀, _, hsource, rfl, rfl, hpos, hbranches⟩
       · exact Or.inr ⟨rfl, hfresh⟩
-    · obtain ⟨ρ, vis, α, p, c, β, ts, hr, hp, hpos, ht⟩ := hreserved.resLoan_origin hread
+    · obtain ⟨ρ, res, vis, α, p, c, β, ts, hr, hp, hpos, ht⟩ := hreserved.resLoan_origin hread
       exact Or.inl ⟨ρ, _, hr, rfl, rfl, hpos, PathElems.branches_eq_of_borrowTrace_eq ht⟩
     · obtain ⟨ρ, vis, β, ts, c, hr, hcur, hpos, ht⟩ := hreserved.cyclicResLoan_origin hread
       exact Or.inl ⟨ρ, _, hr, rfl, rfl, hpos, PathElems.branches_eq_of_borrowTrace_eq ht⟩
@@ -3541,11 +3544,11 @@ theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
         rw [← hbranches, ← hbranches']
       rcases Value.loanId_eq_some_iff.mp hid with
         ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ |
-          ⟨visS, α, w, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+          ⟨visS, α, w, rfl⟩ | ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
       · rcases Value.loanId_eq_some_iff.mp hid' with
           ⟨vis', α'₀, α', τ'_f, τs', rfl⟩ | ⟨vis', α', τ'_f, τs', rfl⟩ |
             ⟨visS', α', w', rfl⟩
-          | ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+          | ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
         · exact EnvRead.mutLoan_paths_eq_of_branches hread hread'
             htargetPos htargetBranches
         · exact absurd hsame (by simp [Value.loanKindIdx])
@@ -3555,7 +3558,7 @@ theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
       · rcases Value.loanId_eq_some_iff.mp hid' with
           ⟨vis', α'₀, α', τ'_f, τs', rfl⟩ | ⟨vis', α', τ'_f, τs', rfl⟩ |
             ⟨visS', α', w', rfl⟩
-          | ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+          | ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
         · exact absurd hsame (by simp [Value.loanKindIdx])
         · exact EnvRead.cyclicMutLoan_paths_eq_of_branches hread hread'
             htargetPos htargetBranches
@@ -3565,7 +3568,7 @@ theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
       · rcases Value.loanId_eq_some_iff.mp hid' with
           ⟨vis', α'₀, α', τ'_f, τs', rfl⟩ | ⟨vis', α', τ'_f, τs', rfl⟩ |
             ⟨visS', α', w', rfl⟩
-          | ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+          | ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
         · exact absurd hsame (by simp [Value.loanKindIdx])
         · exact absurd hsame (by simp [Value.loanKindIdx])
         · exact h.slUnique hwf hread hread'
@@ -3573,7 +3576,7 @@ theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
         · exact absurd hsame (by simp [Value.loanKindIdx])
       · rcases Value.loanId_eq_some_iff.mp hid' with
           ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ |
-          ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+          ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
         · simp [Value.loanKindIdx] at hsame
         · simp [Value.loanKindIdx] at hsame
         · simp [Value.loanKindIdx] at hsame
@@ -3583,7 +3586,7 @@ theorem Env.RootEndTransform.loanUnique {Δ : TyVarCtx}
             (by simp [ReservedDescriptor.Side]) (by simp [ReservedDescriptor.Side]) rfl
       · rcases Value.loanId_eq_some_iff.mp hid' with
           ⟨_, _, _, _, _, rfl⟩ | ⟨_, _, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ |
-          ⟨_, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
+          ⟨_, _, _, _, _, _, _, _, _, _, rfl⟩ | ⟨_, _, _, _, _, _, rfl⟩
         · simp [Value.loanKindIdx] at hsame
         · simp [Value.loanKindIdx] at hsame
         · simp [Value.loanKindIdx] at hsame
@@ -3704,11 +3707,14 @@ theorem Value.write_subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
     BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC := by
   revert hread
   induction hwrite generalizing old Α with
-  | @resLoan source new target current out vis ℓ a₀ b₀ β α p f ts P Q hs hp ht hi ih =>
+  | @resLoan source new target current out res vis ℓ a₀ b₀ β α p f ts P Q hs hp ht hi ih =>
       intro hr
       subst hs; subst hp; subst ht
-      cases vis with
-      | false => exact .refl (by simp only [Value.toBC])
+      cases res with
+      | false =>
+          cases vis with
+          | false => exact .refl (by simp only [Value.toBC])
+          | true => exact .refl (by simp only [Value.toBC])
       | true =>
           simpa only [Value.toBC] using BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl)
             (.refl rfl) (ih hback (hr.after_child rfl)) (.refl rfl)

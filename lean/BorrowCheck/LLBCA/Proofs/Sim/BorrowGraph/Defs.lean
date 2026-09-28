@@ -51,7 +51,7 @@ def Value.toMutOrCyclicBorrow : Value → Option (LoanId × Value)
 /-- The current value for an exclusive-borrow identifier can reside at its
     borrow, or at its pending/cyclic reserved loan. -/
 def Value.toBorrowCurrent : Value → Option (LoanId × Value)
-  | .resLoan _ ℓ _ _ _ v_c _ _ _ _ => some (ℓ, v_c)
+  | .resLoan _ ℓ _ _ _ v_c _ _ _ _ _ => some (ℓ, v_c)
   | .cyclicResLoan _ ℓ _ _ _ _ v_c => some (ℓ, v_c)
   | v => v.toMutOrCyclicBorrow
 
@@ -62,7 +62,7 @@ def Value.toBorrowCurrent : Value → Option (LoanId × Value)
 def Value.toMutOrCyclicLoan : Value → Option LoanId
   | .mutLoan _ ℓ _ _ _ _ => some ℓ
   | .cyclicMutLoan _ ℓ _ _ _ => some ℓ
-  | .resLoan _ ℓ _ _ _ _ _ _ _ _ => some ℓ
+  | .resLoan _ ℓ _ _ _ _ _ _ _ _ _ => some ℓ
   | .cyclicResLoan _ ℓ _ _ _ _ _ => some ℓ
   | _ => none
 

@@ -35,11 +35,14 @@ private theorem ToBC.substLifetimes
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | resLoan vis ℓ a₀ α p c b₀ β f ts =>
-          cases vis with
+      | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
+          cases res with
           | false =>
-              simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
-                latestFuture_substLifetimes, Option.map_some]
+              cases vis with
+              | false => simp only [Value.substLifetimes, Value.toBC, latestFuture_substLifetimes]
+              | true =>
+                  simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
+                    latestFuture_substLifetimes, Option.map_some]
           | true =>
               have hc := ih (sizeOf c) (by simp at hsize; omega) rfl
               simp only [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes,
@@ -1186,7 +1189,7 @@ private theorem Forgettable.substLifetimes {Δ : TyVarCtx}
   | activatedResLoanLeft | activatedResBorrowLeft | activatedResLoanRight | activatedResBorrowRight =>
     intros; trivial
   case resLoan =>
-    intro Α inside v c vis ℓ a₀ b₀ β α p f ts hv ht hc hf ih
+    intro Α inside v c res vis ℓ a₀ b₀ β α p f ts hv ht hc hf ih
     subst hv
     have hf' := BC.Forgettable.substLifetimes σ hf
     have ht' := BC.Subtype.substLifetimes σ ht
@@ -1503,7 +1506,7 @@ private theorem Value.Frozen.substLifetimes
                   ihTail hall.2 (by simp at hsizeList ⊢; omega)⟩
           intro v hsize hfrozen
           cases v with
-          | resLoan vis ℓ a₀ α p c b₀ β f ts =>
+          | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
               simp only [Value.substLifetimes, Value.Frozen] at hfrozen ⊢
               exact ⟨by simpa only [hfixes a₀ hfrozen.1] using hfrozen.1,
                 hopt hfrozen.2.1, by simpa only [hfixes b₀ hfrozen.2.2.1] using hfrozen.2.2.1,
@@ -2019,7 +2022,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
     | succ n ih =>
         intro v Α allowDead hsize h
         cases v with
-        | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+        | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
             refine ⟨BC.LftLe.substLifetimesTight σ h.1,
               BC.LftLe.substLifetimesTight σ h.2.1,
@@ -2027,8 +2030,9 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               CompatType.substLifetimes σ h.2.2.2.2.1,
               BC.Compat.substLifetimes σ h.2.2.2.2.2.1,
               subtypeSequence.substLifetimes σ h.2.2.2.2.2.2.1, ?_,
-              BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.2.2.2.2.1,
-              BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.2.2.2.2.2.1, ?_⟩
+              (fun hv => BC.LftDead.substLifetimesTight σ (h.2.2.2.2.2.2.2.2.1 hv)),
+              BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.2.2.2.2.2.1,
+              BC.Value.WellFormed.substLifetimes σ h.2.2.2.2.2.2.2.2.2.2.1, ?_⟩
             · simpa only [Finset.image_empty] using
                 ih c ∅ allowDead (by simp at hsize; omega) h.2.2.2.1
             · intro he
@@ -2038,7 +2042,7 @@ private theorem Value.WellFormed.substLifetimes (hD : D.WellFormed) {Δ : TyVarC
               · simpa only [Finset.image_empty] using Forgettable.substLifetimes σ hf
             · intro t ht
               obtain ⟨t, hmem, rfl⟩ := List.mem_map.mp ht
-              exact BC.Value.WellFormed.substLifetimes σ (h.2.2.2.2.2.2.2.2.2.2 t hmem)
+              exact BC.Value.WellFormed.substLifetimes σ (h.2.2.2.2.2.2.2.2.2.2.2 t hmem)
         | resBorrow ℓ α₀ α p ts β₀ β f =>
             simp only [Value.substLifetimes, Value.WellFormed] at h ⊢
             refine ⟨BC.LftLe.substLifetimesTight σ h.1,
@@ -2722,7 +2726,7 @@ private def stepValue (v : Value) (p : PathElem) : Option Value :=
   | .adt _ _ _ _ _ υs => match p with | .field f => υs[f]? | _ => none
   | .bot none _ => none
   | .bot (some v_i) _ => match p with | .bot => some v_i | _ => none
-  | .resLoan _ _ _ _ _ c _ _ _ _ => match p with | .loan => some c | _ => none
+  | .resLoan _ _ _ _ _ c _ _ _ _ _ => match p with | .loan => some c | _ => none
   | .resBorrow .. => none
   | .activatedResLoan _ _ _ _ _ c => match p with | .loan => some c | _ => none
   | .activatedResBorrow _ _ _ _ c => match p with | .loan => some c | _ => none
@@ -2951,7 +2955,7 @@ private theorem Read.cons_of_step {v u w : Value} {p : PathElem}
     Read v (p :: Pi) w := by
   cases v with
   | resBorrow | cyclicResBorrow => simp [stepValue] at hstep
-  | resLoan vis ℓ α₀ α tp c β₀ β f ts =>
+  | resLoan res ℓ α₀ α tp c vis β₀ β f ts =>
       cases p with
       | deref | bot | var | cycle | field => simp [stepValue] at hstep
       | loan =>
@@ -3508,7 +3512,7 @@ private theorem Value.AllValidLifetimes.substLive
     | succ n ih =>
         intro v hsize h
         cases v with
-        | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+        | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
             simp only [Value.substLifetimes, Value.AllValidLifetimes] at h ⊢
             refine ⟨hlive _ h.1, BC.LftLiveOpt.substLive hlive h.2.1,
               hlive _ h.2.2.1, hlive _ h.2.2.2.1,
@@ -3772,7 +3776,7 @@ private theorem Value.loans_substLifetimes
     | succ n ih =>
         intro v hsize
         cases v with
-        | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+        | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
             simp [Value.substLifetimes, Value.loans, ih c (by simp at hsize; omega)]
         | resBorrow | cyclicResBorrow => simp [Value.substLifetimes, Value.loans]
         | activatedResLoan α p c β f l =>
@@ -4092,12 +4096,12 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
       cmlToCmb := ?_
       cmbToCml := ?_
       rlToRb := by
-        intro π vis ℓ a₀ b₀ β α p f ts c hr
+        intro π res vis ℓ a₀ b₀ β α p f ts c hr
         obtain ⟨v₀, hr₀, hv⟩ := EnvRead.substLifetimes_inv σ hr
         cases v₀ with
-        | resLoan vis₀ ℓ₀ a₀₀ a p₀ c₀ b₀₀ b f₀ ts₀ =>
+        | resLoan res₀ ℓ₀ a₀₀ a p₀ c₀ vis₀ b₀₀ b f₀ ts₀ =>
             simp only [Value.substLifetimes, Value.resLoan.injEq] at hv
-            rcases hv with ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+            rcases hv with ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
             obtain ⟨ρ, ab, bb, pb, fb, tsb, hb, hp, hf⟩ := h.rlToRb hr₀
             refine ⟨ρ, σ ab, bb.map σ, pb.substLifetimes σ, fb.substLifetimes σ,
               tsb.map (BC.Value.substLifetimes σ), ?_, ?_, ?_⟩
@@ -4119,8 +4123,8 @@ private theorem Env.WellFormedAndLive.substLifetimes {Δ : TyVarCtx}
         | resBorrow ℓ₀ a₀₀ a₁ p₀ ts₀ b₀₀ b₁ f₀ =>
             simp only [Value.substLifetimes, Value.resBorrow.injEq] at hv
             rcases hv with ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-            obtain ⟨ρ, vis, al, bl, pl, fl, tsl, c, hl, hp, hf⟩ := h.rbToRl hr₀
-            refine ⟨ρ, vis, al.map σ, σ bl, pl.substLifetimes σ, fl.substLifetimes σ,
+            obtain ⟨ρ, res, vis, al, bl, pl, fl, tsl, c, hl, hp, hf⟩ := h.rbToRl hr₀
+            refine ⟨ρ, res, vis, al.map σ, σ bl, pl.substLifetimes σ, fl.substLifetimes σ,
               tsl.map (BC.Value.substLifetimes σ), c.substLifetimes σ, ?_, ?_, ?_⟩
             · simpa only [Value.substLifetimes] using EnvRead.substLifetimes σ hl
             · simpa only [Finset.image_empty] using BC.Subtype.substLifetimes σ hp
@@ -4327,13 +4331,13 @@ private theorem Env.WellFormedAndLive.mono {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx} 
       cmlToCmb := ?_
       cmbToCml := ?_
       rlToRb := by
-        intro π vis ℓ a₀ b₀ β α p f ts c hr
+        intro π res vis ℓ a₀ b₀ β α p f ts c hr
         obtain ⟨ρ, a, b, p', f', ts', hb, hp, hf⟩ := h.rlToRb hr
         exact ⟨ρ, a, b, p', f', ts', hb, hp.mono hΓΓ', hf.mono hΓΓ'⟩
       rbToRl := by
         intro π ℓ a₀ a b₀ b p f ts hr
-        obtain ⟨ρ, vis, α, β, p', f', ts', c, hl, hp, hf⟩ := h.rbToRl hr
-        exact ⟨ρ, vis, α, β, p', f', ts', c, hl, hp.mono hΓΓ', hf.mono hΓΓ'⟩
+        obtain ⟨ρ, res, vis, α, β, p', f', ts', c, hl, hp, hf⟩ := h.rbToRl hr
+        exact ⟨ρ, res, vis, α, β, p', f', ts', c, hl, hp.mono hΓΓ', hf.mono hΓΓ'⟩
       crlToCrb := by
         intro π vis ℓ b₀ b f ts c hr
         obtain ⟨ρ, β, f', p, ts', hb, ht, hf⟩ := h.crlToCrb hr
@@ -4641,7 +4645,7 @@ theorem Value.WeakWellFormed.renameLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hD : D.WellFormed) (σ : Lifetime → Lifetime) {v : Value}
     (hw : v.WeakWellFormed D Δ) : (v.substLifetimes σ).WeakWellFormed D Δ := by
   cases v with
-  | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+  | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       simp only [Value.substLifetimes, Value.WeakWellFormed]
       refine ⟨Value.WeakWellFormed.renameLifetimes hD σ hw.1,
         CompatType.substLifetimes σ hw.2.1, BC.Compat.substLifetimes σ hw.2.2.1,
@@ -4861,14 +4865,14 @@ theorem Env.WeakWellFormed.renameLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
       ts.map (BC.Value.substLifetimes σ), hl', ?_⟩
     simpa only [hvc] using CompatType.substLifetimes σ hc
 
-  · intro π_l π_b vis ℓ α_l₀ α_b₀ α_b β_l₀ β_b₀ β_l α_l β_b
+  · intro π_l π_b res vis ℓ α_l₀ α_b₀ α_b β_l₀ β_b₀ β_l α_l β_b
       p_l p_b f_l f_b ts_l ts_b vc hl hb
     obtain ⟨vl, hl₀, hvl⟩ := EnvRead.substLifetimes_inv σ hl
     obtain ⟨vb, hb₀, hvb⟩ := EnvRead.substLifetimes_inv σ hb
     cases vl with
-    | resLoan vis₀ ℓ₀ a₀ a p c b₀ b f ts =>
+    | resLoan res₀ ℓ₀ a₀ a p c vis₀ b₀ b f ts =>
         simp only [Value.substLifetimes, Value.resLoan.injEq] at hvl
-        obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := hvl
+        obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := hvl
         cases vb with
         | resBorrow ℓ₁ a₁ a' p' ts' b₁ b' f' =>
             simp only [Value.substLifetimes, Value.resBorrow.injEq] at hvb

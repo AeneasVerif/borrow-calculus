@@ -29,8 +29,8 @@ $
     & #avarb($alpha^?$, $tau_p$, $beta^?$, $tau_f$, $v_b$)
       && "activated reserved-borrow" \
     & #avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$) && "cyclic reserved borrow" \
-    & #avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-        $beta_0$, $beta$, $tau_f$, $tau_s$) && "reserved loan" \
+    & #avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+        $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$) && "reserved loan" \
     & #avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)
       && "activated reserved-loan" \
     & #avcrl($#kw("vis")$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$)
@@ -76,11 +76,6 @@ Reserved loans have a component that behaves like a mutable borrow, and a
 component that behaves like a mutable loan: they thus use similar ingredients
 (initial lifetimes, current lifetimes, shared views).
 
-In RL, $#kw("vis")$ controls the BC view: if `true` the BC view is the reserved
-loan, while if `false` the BC view is the mutable loan. We need this because
-of subtyping: if the current lifetime is dead, BC sees a mutable loan, while
-in fact the borrow hasn't been activated, meaning #llbca retains a reserved loan.
-
 In mutable loans, the boolean $#kw("vis")$ records whether the loan is *visible*:
 a visible loan converts to BC as a mutable loan, while
 a hidden one converts to its future view alone (@sec-llbca-to-bc).
@@ -89,6 +84,13 @@ to reflect on the BC side that a loan is going to end, before the concrete loan
 has actually ended. We request all hidden mutable loans to be for a dead
 lifetime, so that such hidden loans can only temporarily be used during a
 reorganization phase.
+
+In RL, $#kw("res")$ controls the BC view: if `true` the BC view is the reserved
+loan, while if `false` the BC view is the mutable loan. We need this because
+of subtyping: if the current lifetime is dead, BC sees a mutable loan, while
+in fact the borrow hasn't been activated, meaning #llbca retains a reserved loan.
+The $#kw("vis")$ boolean is similar, and controls the BC view of the mutable loan
+part (see mutable loans).
 
 Shared loans carry the same boolean, with the same meaning
 (@sec-llbca-to-bc), but a hidden shared
@@ -302,8 +304,8 @@ wrappers represent operationally ended borrows.
       name: [Read-ReservedLoan],
       $#jreadty($v_c$, $Pi$, $v$)$,
       $#jreadty(
-        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-          $beta_0$, $beta$, $tau_f$, $tau_s$)$, $#ploan :: Pi$, $v$)$,
+        $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$, $#ploan :: Pi$, $v$)$,
     ) $,
     $ #nrule(
       name: [Read-ActivatedReservedLoan],
@@ -439,10 +441,10 @@ wrappers represent operationally ended borrows.
       name: [Write-ReservedLoan],
       $#jwritety($v_c$, $Pi$, $v_n$, $v'_c$)$,
       $#jwritety(
-        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-          $beta_0$, $beta$, $tau_f$, $tau_s$)$, $#ploan :: Pi$, $v_n$,
-        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v'_c$,
-          $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
+        $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$, $#ploan :: Pi$, $v_n$,
+        $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v'_c$,
+          $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -642,8 +644,8 @@ we forbid looking up variables from outer frames.
       $#jplaceval($Gamma$, $Omega$, $pi pconcat [ploan]$,
         $v_c$, $P$, $k$, $v$, $pi'$)$,
       $#jplaceval($Gamma$, $Omega$, $pi$,
-        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-          $beta_0$, $beta$, $tau_f$, $tau_s$)$,
+        $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$,
         $P$, $k$, $v$, $pi'$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
@@ -850,12 +852,15 @@ The function $#tobc($v$)$ converts an #llbca value to a BC type.
     $ #tobc($(#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$))$) $,
       $::=$, $ #tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$) $,
     $ #tobc($(#avrl($#lltrue$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-        $beta_0$, $beta$, $tau_f$, $tau_s$))$) $,
+        $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$))$) $,
       $::=$, $ #tresl($alpha^?$, $tau_p$, $#tobc($v_c$)$, $beta$,
         $#platest($tau_f$, $tau_s$)$) $,
     $ #tobc($(#avrl($#llfalse$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-        $beta_0$, $beta$, $tau_f$, $tau_s$))$) $,
+        $#lltrue$, $beta_0$, $beta$, $tau_f$, $tau_s$))$) $,
       $::=$, $ #tmutl($beta$, $#platest($tau_f$, $tau_s$)$) $,
+    $ #tobc($(#avrl($#llfalse$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+        $#llfalse$, $beta_0$, $beta$, $tau_f$, $tau_s$))$) $,
+      $::=$, $ #platest($tau_f$, $tau_s$) $,
     $ #tobc($(#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$))$) $,
       $::=$, $ #tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$) $,
     $ #tobc($(#avcrl($#lltrue$, $ell$, $beta_0$, $beta$, $tau_f$, $tau_s$, $v_c$))$) $,
@@ -980,8 +985,8 @@ live in $Gamma$.
       and #jallvalid($Gamma$, $tau_f$) and #jallvalid($Gamma$, $tau_p$)
       and forall tau in tau_s, #jallvalid($Gamma$, $tau$)$,
     $& #jallvalid($Gamma$,
-      $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-        $beta_0$, $beta$, $tau_f$, $tau_s$)$) \
+      $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+        $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$) \
     &quad ::= #jlftlive($Gamma$, $alpha_0$) and #plftvalid($Gamma$, $alpha^?$)
       and #jlftlive($Gamma$, $beta_0$) and #jlftlive($Gamma$, $beta$) \
     &quad and #jallvalid($Gamma$, $v_c$) and #jallvalid($Gamma$, $tau_p$)
@@ -1221,8 +1226,8 @@ no rule looks up a matching loan.
       $#jssubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$,
         $#tresl($alpha'^?$, $tau'_p$, $tau'_c$, $beta'^?$, $tau_"&"$)$, $tau$)$,
       $#jshared_type($cal(D)$, $Delta$, $Gamma$,
-        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-          $beta_0$, $beta$, $tau_f$, $tau_s$)$, $tau$)$,
+        $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$, $tau$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -1581,16 +1586,17 @@ $
         $v_c$, $v'_c$)$,
       $#pprefix($tau_s$, $tau'_s$)
         quad #psubtype_sequence($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau_f$, $tau'_s$)$,
-      $not #kw("vis")' arrow.r.double
+      $not #kw("res")' arrow.r.double
         ((Gamma tack.r #ldead($alpha'^?$)) and
           #jforgetv($cal(D)$, $Delta$, $Gamma$, $emptyset$, $#kw("true")$, $v'_c$))$,
-      $not #kw("vis")' arrow.r.double
+      $not #kw("res")' arrow.r.double
         #phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v'_c$, $tau'_p$)$,
+      $not #kw("vis")' arrow.r.double Gamma tack.r #ldead($beta'$)$,
       $#jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$,
-        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-          $beta_0$, $beta$, $tau_f$, $tau_s$)$,
-        $#avrl($#kw("vis")'$, $ell$, $alpha_0$, $alpha'^?$, $tau'_p$, $v'_c$,
-          $beta_0$, $beta'$, $tau_f$, $tau'_s$)$)$,
+        $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$,
+        $#avrl($#kw("res")'$, $ell$, $alpha_0$, $alpha'^?$, $tau'_p$, $v'_c$,
+          $#kw("vis")'$, $beta_0$, $beta'$, $tau_f$, $tau'_s$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -1899,8 +1905,8 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
         $Alpha$, $#kw("inside")$,
         $#tmutl($beta$, $#platest($tau_f$, $tau_s$)$)$)$,
       $#jforgetv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $#kw("inside")$,
-        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-          $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
+        $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -1969,7 +1975,7 @@ reflexivity; in particular, ordinary subtyping cannot modify $v$.
 ]
 
 #info[
-The relation satisfies the following generalized transitivity property:
+The subtyping relation satisfies the following generalized transitivity property:
 $
   & #jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda$, $v$, $v'$)
       and #jsubv($cal(D)$, $Delta$, $Gamma$, $Alpha$, $Lambda'$, $v'$, $v''$) \
@@ -2056,8 +2062,8 @@ $
           ::= #kw("true")$),
   grid.cell(colspan: 3,
     $#poverwritable($Omega$,
-        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-          $beta_0$, $beta$, $tau_f$, $tau_s$)$) ::= #kw("false")$),
+        $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$) ::= #kw("false")$),
   grid.cell(colspan: 3,
     $#poverwritable($Omega$,
         $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$)
@@ -2511,7 +2517,7 @@ judgement for both, there is no rule to state here.
       $#jallvalid($Gamma$, $tau_p$) quad #jallvalid($Gamma$, $tau_f$)$,
       $#jwrite($Omega$, $pi$,
         $#avrl($#lltrue$, $ell$, $alpha$, $alpha$, $tau_p$, $v_c$,
-          $beta$, $beta$, $tau_f$, $[]$)$, $Omega'$)$,
+          $#lltrue$, $beta$, $beta$, $tau_f$, $[]$)$, $Omega'$)$,
       $#jeval($cal(D)$, $Delta$, $Gamma$, $Omega$, $#tpbrw($p$)$,
         $#avrb($ell$, $alpha$, $alpha$, $tau_p$, $[]$, $beta$, $beta$, $tau_f$)$,
         $Omega'$)$,
@@ -2661,8 +2667,8 @@ $
     &::= #jlftlive($Gamma$, $beta_0$) \
     &quad and #plftvalid($Gamma$, $beta^?$) \
   #pnolft($Gamma$,
-      $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-        $beta_0$, $beta$, $tau_f$, $tau_s$)$)
+      $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+        $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$)
     &::= #jlftlive($Gamma$, $alpha_0$) \
     &quad and #plftvalid($Gamma$, $alpha^?$) \
     &quad and #jlftlive($Gamma$, $beta_0$) \
@@ -2822,10 +2828,10 @@ $#jend($cal(D)$, $Gamma$, $v$, $v'$)$ to also operate over #llbca values.
       $#jend($cal(D)$, $Gamma$, $tau_f$, $tau'_f$)
         quad #jend($cal(D)$, $Gamma$, $tau_s$, $tau'_s$)$,
       $#jend($cal(D)$, $Gamma$,
-        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-          $beta_0$, $beta$, $tau_f$, $tau_s$)$,
-        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau'_p$, $v'_c$,
-          $beta_0$, $beta$, $tau'_f$, $tau'_s$)$)$,
+        $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$,
+        $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau'_p$, $v'_c$,
+          $#kw("vis")$, $beta_0$, $beta$, $tau'_f$, $tau'_s$)$)$,
     ) $),
     grid.cell(x: 0, colspan: 2,
     $ #nrule(
@@ -3016,11 +3022,11 @@ $  #pendablev($cal(D)$, $Delta$, $Gamma$, $v_"lit"$)
     &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
       $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$) \
   #pendablev($cal(D)$, $Delta$, $Gamma$,
-      $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-        $beta_0$, $beta$, $tau_f$, $tau_s$)$)
+      $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+        $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$)
     &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
       $#platest($tau_f$, $tau_s$)$) and \
-    &quad (#kw("vis") arrow.r.double
+    &quad (#kw("res") arrow.r.double
       (#pendablev($cal(D)$, $Delta$, $Gamma$, $v_c$) and \
     &quad quad ((Gamma tack.r #ldead($alpha^?$)) arrow.r.double
       #phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v_c$, $tau_p$)))) \
@@ -3372,8 +3378,8 @@ $emptyset$.
     $ #nrule(
       name: [ReorgEnd-ReservedBorrow-Activate],
       $#jread($Omega$, $pi_l$,
-        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha_l^?$, $tau_(p,l)$, $v_c$,
-          $beta_0$, $beta_l$, $tau_(f,l)$, $tau_(s,l)$)$)$,
+        $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha_l^?$, $tau_(p,l)$, $v_c$,
+          $#kw("vis")$, $beta_0$, $beta_l$, $tau_(f,l)$, $tau_(s,l)$)$)$,
       $#jread($Omega$, $pi_b$,
         $#avrb($ell$, $alpha_0$, $alpha_b$, $tau_(p,b)$, $tau_(s,b)$,
           $beta_0$, $beta_b^?$, $tau_(f,b)$)$)$,
@@ -3383,8 +3389,8 @@ $emptyset$.
       $v'_b = #avarb($alpha_b$, $#platest($tau_(p,b)$, $tau_(s,b)$)$,
         $beta_b^?$, $tau_(f,b)$,
         $#avmb($ell$, $beta_0$, $beta_b^?$, $tau_(f,b)$, $v_p$)$)$,
-      $v'_l = #avml($#lltrue$, $ell$, $beta_0$, $beta_l$, $tau_(f,l)$, $tau_(s,l)$)$,
-      $v''_l = #kw("if") thin #kw("vis") thin #kw("then")
+      $v'_l = #avml($#kw("vis")$, $ell$, $beta_0$, $beta_l$, $tau_(f,l)$, $tau_(s,l)$)$,
+      $v''_l = #kw("if") thin #kw("res") thin #kw("then")
         thin #avarl($alpha_l^?$, $tau_(p,l)$, $#tobc($v_c$)$,
           $beta_l$, $#platest($tau_(f,l)$, $tau_(s,l)$)$, $v'_l$)
         thin #kw("else") thin v'_l$,
@@ -3395,8 +3401,8 @@ $emptyset$.
     $ #nrule(
       name: [ReorgEnd-ReservedBorrow-Cyclic],
       $#jread($Omega$, $pi_l$,
-        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha_l^?$, $tau_(p,l)$, $v_c$,
-          $beta_0$, $beta_l$, $tau_(f,l)$, $tau_(s,l)$)$)$,
+        $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha_l^?$, $tau_(p,l)$, $v_c$,
+          $#kw("vis")$, $beta_0$, $beta_l$, $tau_(f,l)$, $tau_(s,l)$)$)$,
       $#jreadty($v_c$, $Pi_b$,
         $#avrb($ell$, $alpha_0$, $alpha_b$, $tau_(p,b)$, $tau_(s,b)$,
           $beta_0$, $beta_b^?$, $tau_(f,b)$)$)$,
@@ -3406,9 +3412,9 @@ $emptyset$.
         $#avcrb($ell$, $beta_0$, $beta_b^?$, $tau_(f,b)$,
           $tau_(p,b)$, $tau_(s,b)$)$)$,
       $#jwritety($v_c$, $Pi_b$, $v'_b$, $v'_c$)$,
-      $v'_l = #avcrl($#lltrue$, $ell$, $beta_0$, $beta_l$,
+      $v'_l = #avcrl($#kw("vis")$, $ell$, $beta_0$, $beta_l$,
         $tau_(f,l)$, $tau_(s,l)$, $v'_c$)$,
-      $v''_l = #kw("if") thin #kw("vis") thin #kw("then")
+      $v''_l = #kw("if") thin #kw("res") thin #kw("then")
         thin #avarl($alpha_l^?$, $tau_(p,l)$, $#tobc($v'_c$)$,
           $beta_l$, $#platest($tau_(f,l)$, $tau_(s,l)$)$, $v'_l$)
         thin #kw("else") thin v'_l$,
@@ -3477,12 +3483,12 @@ $emptyset$.
     $ #nrule(
       name: [ReorgEnd-ReservedLoan-Keep],
       $#jread($Omega$, $pi$,
-        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-          $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
+        $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$)$,
       $Gamma tack.r #ldead($alpha^?$) quad Gamma tack.r alpha_0$,
       $#jwrite($Omega$, $pi$,
-        $#avrl($#kw("vis")$, $ell$, $alpha_0$, $emptyset$, $tau_p$, $v_c$,
-          $beta_0$, $beta$, $tau_f$, $tau_s$)$, $Omega'$)$,
+        $#avrl($#kw("res")$, $ell$, $alpha_0$, $emptyset$, $tau_p$, $v_c$,
+          $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$, $Omega'$)$,
       $#jreorgend($cal(D)$, $Delta$, $Gamma$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
@@ -3699,10 +3705,10 @@ are equal modulo their type annotations, which must simply be compatible.
       grid.cell(colspan: 2,
       $ #nrule(
         name: [EqModComp-ReservedLoan],
-        $v = #avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-          $beta_0$, $beta$, $tau_f$, $tau_s$)$,
-        $v' = #avrl($#kw("vis")$, $ell$, $alpha_0$, $alpha^?$, $tau'_p$, $v'_c$,
-          $beta_0$, $beta$, $tau'_f$, $tau'_s$)$,
+        $v = #avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
+          $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$,
+        $v' = #avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau'_p$, $v'_c$,
+          $#kw("vis")$, $beta_0$, $beta$, $tau'_f$, $tau'_s$)$,
         $#jcompat($cal(D)$, $tau_p$, $tau'_p$)
           quad #jcompat($cal(D)$, $tau_f$, $tau'_f$)$,
         $forall tau in tau'_s, #jcompat($cal(D)$, $tau'_f$, $tau$)

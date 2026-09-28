@@ -71,7 +71,7 @@ private theorem Value.loans_ne_nil_of_loanId {v : Value} {ℓ : LoanId}
     (h : v.loanId = some ℓ) : v.loans ≠ [] := by
   rcases Value.loanId_eq_some_iff.mp h with
     ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, w, rfl⟩ |
-    ⟨vis, α₀, α, p, c, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, c, rfl⟩
+    ⟨res, α₀, α, p, c, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, c, rfl⟩
   · simp [Value.loans]
   · simp [Value.loans]
   · simp [Value.loans]

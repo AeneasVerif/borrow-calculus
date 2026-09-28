@@ -41,7 +41,7 @@ noncomputable def Value.transportWork : Value → Nat
   | .shrBorrow _ P α₀ τ₀ α τ => 1 + sizeOf P + sizeOf α₀ + sizeOf τ₀ + sizeOf α + sizeOf τ
   | .deadShrBorrow α τ none => 1 + sizeOf α + sizeOf τ
   | .deadShrBorrow α τ (some v) => 1 + sizeOf α + sizeOf τ + v.transportWork
-  | .resLoan _ _ α₀ α p v β₀ β f ts =>
+  | .resLoan _ _ α₀ α p v _ β₀ β f ts =>
       1 + sizeOf α₀ + sizeOf α + sizeOf β₀ + sizeOf β +
         bcValueWork p + v.transportWork + bcValueWork f + bcListWork ts
   | .resBorrow _ α₀ α p ts β₀ β f =>
@@ -84,7 +84,7 @@ def Value.NoHardPending (Alpha : Finset Lifetime) : Value → Prop
   | .shrBorrow _ _ α₀ _ _ _ => α₀ ∉ Alpha
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some v) => v.NoHardPending Alpha
-  | .resLoan _ _ α₀ _ _ v β₀ β _ _ =>
+  | .resLoan _ _ α₀ _ _ v _ β₀ β _ _ =>
       α₀ ∉ Alpha ∧ β₀ ∉ Alpha ∧ β ∉ Alpha ∧ v.NoHardPending Alpha
   | .resBorrow _ α₀ α _ _ β₀ _ _ => α₀ ∉ Alpha ∧ α ∉ Alpha ∧ β₀ ∉ Alpha
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.NoHardPending Alpha
@@ -117,7 +117,7 @@ noncomputable def Value.hardCount (Alpha : Finset Lifetime) : Value → Nat
   | .shrBorrow _ _ α₀ _ _ _ => if α₀ ∈ Alpha then 1 else 0
   | .deadShrBorrow _ _ none => 0
   | .deadShrBorrow _ _ (some v) => v.hardCount Alpha
-  | .resLoan _ _ α₀ _ _ v β₀ β _ _ =>
+  | .resLoan _ _ α₀ _ _ v _ β₀ β _ _ =>
       (if α₀ ∈ Alpha then 1 else 0) + (if β₀ ∈ Alpha then 1 else 0) +
         (if β ∈ Alpha then 1 else 0) + v.hardCount Alpha
   | .resBorrow _ α₀ α _ _ β₀ _ _ =>
@@ -194,7 +194,7 @@ private theorem Values.noHardPending_iff {Alpha : Finset Lifetime} {vs : List Va
       | mutLoan | cyclicMutLoan | shrBorrow | resBorrow | cyclicResBorrow =>
           simp [Value.hardCount, Value.NoHardPending, Nat.add_eq_zero_iff, and_assoc]
       | mutBorrow ℓ α₀ α p w | virtualMutLoan α₀ α w f ts
-      | resLoan vis ℓ α₀ α p w β₀ β f ts | cyclicResLoan vis ℓ β₀ β f ts w =>
+      | resLoan res ℓ α₀ α p w vis β₀ β f ts | cyclicResLoan vis ℓ β₀ β f ts w =>
           have hw := ih (sizeOf w) (by simp at hsize; omega) rfl
           simp [Value.hardCount, Value.NoHardPending, Nat.add_eq_zero_iff, hw, and_assoc]
       | deadMutBorrow α p c ov | deadShrBorrow α τ ov | bot ov τ =>

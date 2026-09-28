@@ -107,9 +107,9 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       BC.Compat D (τ_p.subst Δ.layoutSubst) τ →
       w = .cyclicResBorrow ℓ τ → ToLLBC D Δ v w
   | resLoan : ∀ {v v_c : Value} {w w_c : LLBC.Value}
-      {vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
+      {res vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
       {τ_p τ_f τ : BC.Value} {τs : List BC.Value},
-      v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
+      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       ToLLBC D Δ v_c w_c → BC.Compat D (τ_f.subst Δ.layoutSubst) τ →
       w = .resLoan ℓ w_c τ →
       ToLLBC D Δ v w

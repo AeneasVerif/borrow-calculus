@@ -72,7 +72,7 @@ theorem Env.CurrentViews.wellFormed
     have heq := hloan.invert
     subst loan
     exact ⟨π_l, vis, α, τ_f, τs, hl', ht⟩
-  · intro π vis ℓ a₀ b₀ β α p f ts c hl
+  · intro π res vis ℓ a₀ b₀ β α p f ts c hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     rw [hrel.symm.invert] at hl₀
     obtain ⟨π_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
@@ -82,10 +82,10 @@ theorem Env.CurrentViews.wellFormed
   · intro π ℓ a₀ α b₀ β p f ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     rw [hrel.symm.invert] at hb₀
-    obtain ⟨π_l, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
+    obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     rw [hloan.invert] at hl'
-    exact ⟨π_l, vis, α_l, β_l, p_l, f_l, ts_l, c, hl', hp, hf⟩
+    exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl', hp, hf⟩
   · intro π vis ℓ b₀ β f ts c hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     rw [hrel.symm.invert] at hl₀

@@ -241,16 +241,19 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         .resBorrow rfl (.refl rfl)
       exact ⟨τ, hl, (hc.trans hlink).trans
         (Call.compat_subst hD hsource.arityOk hview).symm⟩
-  | resLoan vis ℓ α₀ α p v β₀ β f ts =>
+  | resLoan res ℓ α₀ α p v vis β₀ β f ts =>
       have hsource := hw.toBC
       obtain ⟨τ, w_c, rfl, he', hAnn⟩ := ToLLBC.cases_iff.mp he
-      obtain ⟨hle, hβ, hαβ, hwv, hcp, hpf, hs, hhidden, hp, hf, hts⟩ := hw
+      obtain ⟨hle, hβ, hαβ, hwv, hcp, hpf, hs, hhidden, hvis, hp, hf, hts⟩ := hw
       have hseq := (subtypeSequence.baseToLatest hD hf hs).toCompat hD hf
       have hcurrent : BC.Compat D v.toBC f := hcp.trans hpf
       have hview : BC.Compat D
-          (Value.resLoan vis ℓ α₀ α p v β₀ β f ts).toBC f := by
-        cases vis with
-        | false => simp only [Value.toBC]; exact .mutLoan rfl hseq.symm
+          (Value.resLoan res ℓ α₀ α p v vis β₀ β f ts).toBC f := by
+        cases res with
+        | false =>
+            cases vis with
+            | false => simpa only [Value.toBC] using hseq.symm
+            | true => simp only [Value.toBC]; exact .mutLoan rfl hseq.symm
         | true => simp only [Value.toBC]; exact .resLoan rfl hcp.symm (hcurrent.trans hseq) hcurrent
       exact ⟨τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout],
         hAnn.symm.trans (Call.compat_subst hD hsource.arityOk hview).symm⟩
@@ -547,16 +550,19 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
         .resBorrow rfl (.refl rfl)
       exact ⟨τ, hl, (hc.trans hlink).trans
         (Call.compat_subst hD hsource.arityOk hview).symm⟩
-  | resLoan vis ℓ α₀ α p v β₀ β f ts =>
+  | resLoan res ℓ α₀ α p v vis β₀ β f ts =>
       have hsource := hw.toBC
       obtain ⟨τ, w_c, rfl, he', hAnn⟩ := ToLLBC.cases_iff.mp he
       obtain ⟨hwv, hcp, hpf, hp, hf, hs⟩ := hw
       have hseq := (weak_latestFuture hf hs).2
       have hcurrent : BC.Compat D v.toBC f := hcp.trans hpf
       have hview : BC.Compat D
-          (Value.resLoan vis ℓ α₀ α p v β₀ β f ts).toBC f := by
-        cases vis with
-        | false => simp only [Value.toBC]; exact .mutLoan rfl hseq.symm
+          (Value.resLoan res ℓ α₀ α p v vis β₀ β f ts).toBC f := by
+        cases res with
+        | false =>
+            cases vis with
+            | false => simpa only [Value.toBC] using hseq.symm
+            | true => simp only [Value.toBC]; exact .mutLoan rfl hseq.symm
         | true => simp only [Value.toBC]; exact .resLoan rfl hcp.symm (hcurrent.trans hseq) hcurrent
       exact ⟨τ, by simp [LLBC.Value.HasLayout, LLBC.Value.layout],
         hAnn.symm.trans (Call.compat_subst hD hsource.arityOk hview).symm⟩

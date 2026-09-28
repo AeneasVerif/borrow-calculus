@@ -164,17 +164,20 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
         repr_loan_compat hcomp⟩
   | resLoan hv hw' hp hf hs hr =>
       subst v; subst w
-      rename_i v_c v'_c vis ℓ α₀ β₀ β α τ_p τ'_p τ_f τ'_f τs τs'
+      rename_i v_c v'_c res vis ℓ α₀ β₀ β α τ_p τ'_p τ_f τ'_f τs τs'
       have hbc := hw.toBC
       obtain ⟨hc, hcp, hpf, hwp, hwf, hts⟩ := hw
       obtain ⟨hcurrent, hchild⟩ := hr.weak_compat hD hc
       obtain ⟨hfuture, hcomp⟩ := repr_futures hD hf hs ⟨hwf, hts⟩
-      have hnew : (Value.resLoan vis ℓ α₀ α τ'_p v'_c β₀ β τ'_f τs').WeakWellFormed D Δ :=
+      have hnew : (Value.resLoan res ℓ α₀ α τ'_p v'_c vis β₀ β τ'_f τs').WeakWellFormed D Δ :=
         ⟨hcurrent, hchild.symm.trans (hcp.trans hp), hp.symm.trans (hpf.trans hf),
           (BC.Compat.wellFormed_iff hD hp).mp hwp, hfuture⟩
       refine ⟨hnew, BC.Compat.ofShape hbc hnew.toBC ?_⟩
-      cases vis with
-      | false => simpa only [Value.toBC, BC.Value.shape] using hcomp.toShape
+      cases res with
+      | false =>
+          cases vis with
+          | false => simpa only [Value.toBC] using hcomp.toShape
+          | true => simpa only [Value.toBC, BC.Value.shape] using hcomp.toShape
       | true => simpa only [Value.toBC, BC.Value.shape] using hchild.toShape
   | resBorrow hv hw' hp hf hs =>
       subst v; subst w

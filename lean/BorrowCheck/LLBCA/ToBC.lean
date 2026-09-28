@@ -34,10 +34,12 @@ def Value.toBC : Value → BC.Value
       .resBorrow (some α) (latestFuture τ_p τs) β τ_f
   | .activatedResBorrow α τ_p β τ_f _ => .resBorrow α τ_p β τ_f
   | .cyclicResBorrow _ _ β τ_f τ_p τs => .mutBorrow β τ_f (latestFuture τ_p τs)
-  | .resLoan true _ _ α τ_p v_c _ β τ_f τs =>
+  | .resLoan true _ _ α τ_p v_c _ _ β τ_f τs =>
       .resLoan α τ_p v_c.toBC (some β) (latestFuture τ_f τs)
-  | .resLoan false _ _ _ _ _ _ β τ_f τs =>
+  | .resLoan false _ _ _ _ _ true _ β τ_f τs =>
       .mutLoan (some β) (latestFuture τ_f τs)
+  | .resLoan false _ _ _ _ _ false _ _ τ_f τs =>
+      latestFuture τ_f τs
   | .activatedResLoan α τ_p τ_c β τ_f _ => .resLoan α τ_p τ_c β τ_f
   | .cyclicResLoan true _ _ β τ_f τs _ => .mutLoan (some β) (latestFuture τ_f τs)
   | .cyclicResLoan false _ _ _ τ_f τs _ => latestFuture τ_f τs

@@ -255,11 +255,11 @@ theorem Value.Endable.of_wellFormed_frozen {Δ : TyVarCtx} {allowDead : Bool}
             omega
         | shrBorrow =>
             simp only [Value.Endable]
-        | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+        | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
             simp only [Value.Endable]
             have hf := latestFuture_allFrozenDeep hfrozen.2.2.2.2.2.2.1 hfrozen.2.2.2.2.2.2.2
-            have hwfF := BC.Value.WellFormed.latestFuture hwf.2.2.2.2.2.2.2.2.2.1
-              hwf.2.2.2.2.2.2.2.2.2.2
+            have hwfF := BC.Value.WellFormed.latestFuture hwf.2.2.2.2.2.2.2.2.2.2.1
+              hwf.2.2.2.2.2.2.2.2.2.2.2
             refine ⟨BCValueAllFrozenDeep.endable hgroup hwfF hf, fun hv => ⟨?_, ?_⟩⟩
             · exact ih (by simp at hsize; omega) hwf.2.2.2.1 hfrozen.2.2.2.2.1
             · intro hd
@@ -382,12 +382,14 @@ theorem Value.Endable.of_toBC {Δ : TyVarCtx} {allowDead : Bool}
             simp only [Value.shrLoan.sizeOf_spec] at hsize
             omega) hwf.2 hinner rfl
       | shrBorrow ℓ P α₀ τ₀ α τ => simp only [Value.Endable]
-      | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+      | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
           simp only [Value.Endable]
-          cases vis with
+          cases res with
           | false =>
               refine ⟨?_, by simp⟩
-              simpa only [Value.toBC, BC.Value.Endable] using hend
+              cases vis with
+              | false => simpa only [Value.toBC] using hend
+              | true => simpa only [Value.toBC, BC.Value.Endable] using hend
           | true =>
               simp only [Value.toBC, BC.Value.Endable] at hend
               exact ⟨hend.2.1, fun _ =>
@@ -529,10 +531,13 @@ theorem Value.Endable.toBC {Δ : TyVarCtx} {Γ Γwf : BC.LftCtx}
                 exact ih hsz hwf.2 hend
         | shrBorrow ℓ P α₀ τ₀ α τ =>
             simp [Value.toBC, BC.Value.Endable]
-        | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+        | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
             simp only [Value.Endable] at hend
-            cases vis with
-            | false => simpa only [Value.toBC, Value.Endable, BC.Value.Endable] using hend.1
+            cases res with
+            | false =>
+                cases vis with
+                | false => simpa only [Value.toBC] using hend.1
+                | true => simpa only [Value.toBC, BC.Value.Endable] using hend.1
             | true =>
                 simp only [Value.toBC, BC.Value.Endable]
                 exact ⟨ih (by simp at hsize; omega) hwf.2.2.2.1 (hend.2 rfl).1,

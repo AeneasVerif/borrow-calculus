@@ -158,14 +158,17 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         | var | deref | loan | bot | cycle | field => rfl
       · exact ⟨rfl, rfl⟩
   | resLoanKeep hr hd hl hw =>
-      rename_i π vis ℓ α₀ β₀ β α p f ts vc
+      rename_i π res vis ℓ α₀ β₀ β α p f ts vc
       have hsource := hs.read hr
-      have hnew : (Value.resLoan vis ℓ α₀ none p vc β₀ β f ts).WeakWellFormed D Δ := by
+      have hnew : (Value.resLoan res ℓ α₀ none p vc vis β₀ β f ts).WeakWellFormed D Δ := by
         simpa only [Value.WeakWellFormed] using hsource
       apply hw.weak_runtime_metadata hr hs hnew
       · apply BC.Compat.ofShape hsource.toBC hnew.toBC
-        cases vis with
-        | false => simp [Value.toBC]
+        cases res with
+        | false =>
+            cases vis with
+            | false => simp [Value.toBC]
+            | true => simp [Value.toBC]
         | true => simp [Value.toBC, BC.Value.shape]
       · intro e
         cases e with

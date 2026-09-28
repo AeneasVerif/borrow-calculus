@@ -75,10 +75,13 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       new.toBC.EndLifetimes D Γ target) :
     out.toBC.EndLifetimes D Γ τ' := by
   induction hwrite generalizing old τ' with
-  | @resLoan source new out c c' vis ℓ α₀ β₀ β α p f ts P Q hv hp ho hi ih =>
+  | @resLoan source new out c c' res vis ℓ α₀ β₀ β α p f ts P Q hv hp ho hi ih =>
       subst hv; subst hp; subst ho
-      cases vis with
-      | false => simpa only [Value.toBC] using hend
+      cases res with
+      | false =>
+          cases vis with
+          | false => simpa only [Value.toBC] using hend
+          | true => simpa only [Value.toBC] using hend
       | true =>
           simp only [Value.toBC] at hend ⊢
           cases hend with
@@ -398,12 +401,15 @@ theorem DirectSimpleEnd.endTarget
     (hend : BC.Env.EndLifetimes D Γ Ω.toBC Ω_r) :
     BC.Env.EndLifetimes D Γ Ω'.toBC Ω_r := by
   cases hstep with
-  | @resLoanKeep π vis ℓ α₀ α p c β₀ β f ts hr hd hl hw =>
+  | @resLoanKeep π res vis ℓ α₀ α p c β₀ β f ts hr hd hl hw =>
       have hdead := BC.LftDead.iff_not_liveNonempty.mpr (fun h => hd h.valid)
       refine BC.Env.EndLifetimes.write_left_llbca hend hr hw ?_
       intro target hold
-      cases vis with
-      | false => simpa only [Value.toBC] using hold
+      cases res with
+      | false =>
+          cases vis with
+          | false => simpa only [Value.toBC] using hold
+          | true => simpa only [Value.toBC] using hold
       | true =>
           simp only [Value.toBC] at hold ⊢
           exact BC.Value.EndLifetimes.resLoan_observers hold (by simp [BC.endLifetime, hdead]) rfl

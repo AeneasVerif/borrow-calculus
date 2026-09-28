@@ -71,9 +71,12 @@ theorem Value.EndTransform.reservedShell {D Δ Γ Α Λ source target}
     borrowEdgeOrigin := ?_
   }
   · cases s with
-    | loan vis ℓ α₀ α p β₀ β f ts =>
-        cases vis with
-        | false => exact .refl (by simp only [ReservedShell.wrap, Value.toBC])
+    | loan res ℓ α₀ α p vis β₀ β f ts =>
+        cases res with
+        | false =>
+            cases vis with
+            | false => exact .refl (by simp only [ReservedShell.wrap, Value.toBC])
+            | true => exact .refl (by simp only [ReservedShell.wrap, Value.toBC])
         | true =>
             simpa only [ReservedShell.wrap, Value.toBC] using
               BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)

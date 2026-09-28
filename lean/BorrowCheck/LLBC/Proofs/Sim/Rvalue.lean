@@ -55,7 +55,7 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have htp := (hpc.wellFormed_iff hinv.1.declsWf).mpr hwc.toBC
       have hft := Call.compat_subst (σ := Δ.layoutSubst) hinv.1.declsWf htp.arityOk hpf
       have hcompat := CompatType.toLLBC_weak hinv.1.declsWf hinv.1.tyVarsWf hwc hpc.symm hrel
-      have hnew : ToLLBC D Δ (.resLoan true ℓ α (some α) tp vc β β tf [])
+      have hnew : ToLLBC D Δ (.resLoan true ℓ α (some α) tp vc true β β tf [])
           (.resLoan ℓ wc (tp.subst Δ.layoutSubst)) := .resLoan rfl hrel hft.symm rfl
       obtain ⟨π'_l, Ω'_l, hπ', hw_l, hfinal⟩ := hw.toLLBC hEnv hnew
       have heπ := Option.some.inj (hπ'.symm.trans hπ)

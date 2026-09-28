@@ -48,7 +48,7 @@ mutual
     The recursion deliberately stops at the five BC-invisible payloads. -/
 noncomputable def Value.dropDeadHidden : Value → Value
   | .lit lv => .lit lv
-  | .resLoan vis ℓ a₀ α p c b₀ β f ts => .resLoan vis ℓ a₀ α p c.dropDeadHidden b₀ β f ts
+  | .resLoan res ℓ a₀ α p c vis b₀ β f ts => .resLoan res ℓ a₀ α p c.dropDeadHidden vis b₀ β f ts
   | .resBorrow ℓ a₀ α p ts b₀ β f => .resBorrow ℓ a₀ α p ts b₀ β f
   | .activatedResLoan α p c β f v => .activatedResLoan α p c β f v.dropDeadHidden
   | .activatedResBorrow α p β f v => .activatedResBorrow α p β f v.dropDeadHidden
@@ -179,9 +179,12 @@ mutual
 theorem Value.toBC_dropDeadHidden :
     ∀ v : Value, v.dropDeadHidden.toBC = v.toBC
   | .lit _ => rfl
-  | .resLoan vis _ _ _ _ c _ _ _ _ => by
-      cases vis with
-      | false => simp only [Value.dropDeadHidden, Value.toBC]
+  | .resLoan res _ _ _ _ c vis _ _ _ _ => by
+      cases res with
+      | false =>
+          cases vis with
+          | false => simp only [Value.dropDeadHidden, Value.toBC]
+          | true => simp only [Value.dropDeadHidden, Value.toBC]
       | true => simp only [Value.dropDeadHidden, Value.toBC, Value.toBC_dropDeadHidden c]
   | .resBorrow .. => rfl
   | .activatedResLoan .. | .activatedResBorrow .. => by simp only [Value.dropDeadHidden, Value.toBC]
@@ -279,7 +282,7 @@ theorem Value.AllValidLifetimes.dropDeadHidden {Γ : BC.LftCtx} :
     ∀ {v : Value}, v.AllValidLifetimes Γ →
       v.dropDeadHidden.AllValidLifetimes Γ
   | .lit _, h => h
-  | .resLoan _ _ _ _ _ c _ _ _ _, h =>
+  | .resLoan _ _ _ _ _ c _ _ _ _ _, h =>
       ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1,
         Value.AllValidLifetimes.dropDeadHidden (v := c) h.2.2.2.2.1, h.2.2.2.2.2⟩
   | .resBorrow .., h | .cyclicResBorrow .., h => h
@@ -355,7 +358,7 @@ theorem Forgettable.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       Forgettable D Δ Γ Α inside v.dropDeadHidden
   | .lit _, _, _, h => h
   | .resBorrow .., _, _, h | .cyclicResBorrow .., _, _, h => h
-  | .resLoan _ _ _ _ _ c _ _ _ _, Α, inside, h => by
+  | .resLoan _ _ _ _ _ c _ _ _ _ _, Α, inside, h => by
       cases h with
       | resLoan hv ht hc hf =>
           cases hv
@@ -486,7 +489,7 @@ theorem Value.WellFormed.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx}
       v.dropDeadHidden.WellFormed D Δ Γ Α false
   | .lit _, _, _, h => h
   | .resBorrow .., _, _, h | .cyclicResBorrow .., _, _, h => h
-  | .resLoan _ _ _ _ _ c _ _ _ _, Α, hall, h => by
+  | .resLoan _ _ _ _ _ c _ _ _ _ _, Α, hall, h => by
       refine ⟨h.1, h.2.1, h.2.2.1,
         Value.WellFormed.dropDeadHidden c hall.2.2.2.2.1 h.2.2.2.1,
         CompatType.dropDeadHidden h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.1,
@@ -586,12 +589,13 @@ theorem Subtype.dropDeadHidden {Δ : TyVarCtx} {Γ : BC.LftCtx} :
       Subtype D Δ Γ Α Λ v v.dropDeadHidden
   | .lit _, _, _, _ => .refl rfl
   | .resBorrow .., _, _, _ | .cyclicResBorrow .., _, _, _ => .refl rfl
-  | .resLoan _ _ _ _ _ c _ _ _ _, Α, Λ, h =>
+  | .resLoan _ _ _ _ _ c _ _ _ _ _, Α, Λ, h =>
       .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
         (Subtype.dropDeadHidden c h.2.2.2.1) ⟨[], by simp⟩ h.2.2.2.2.2.2.1
         (fun hv => (h.2.2.2.2.2.2.2.1 hv).1)
         (fun hv => Forgettable.dropDeadHidden c (h.2.2.2.2.2.2.2.1 hv).2.2)
         (fun hv => HasType.dropDeadHidden (h.2.2.2.2.2.2.2.1 hv).2.1)
+        h.2.2.2.2.2.2.2.2.1
   | .activatedResLoan _ _ _ _ _ c, Α, Λ, h =>
       .activatedResLoan rfl rfl (.refl rfl) h.1
         (Subtype.dropDeadHidden c h.2.2.1) (HasType.dropDeadHidden h.2.2.2)
@@ -705,7 +709,7 @@ theorem Read.dropDeadHidden_reflect :
         Read v Q' u' ∧ (u = u'.dropDeadHidden ∨ u = u')
   | .lit _, Q, u, h => ⟨Q, u, h, Or.inr rfl⟩
   | .resBorrow .., Q, u, h | .cyclicResBorrow .., Q, u, h => ⟨Q, u, h, Or.inr rfl⟩
-  | .resLoan _ _ _ _ _ c _ _ _ _, Q, u, h => by
+  | .resLoan _ _ _ _ _ c _ _ _ _ _, Q, u, h => by
       simp only [Value.dropDeadHidden] at h
       cases h with
       | base hp hu => exact ⟨[], _, .base rfl rfl, Or.inl hu⟩

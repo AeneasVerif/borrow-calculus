@@ -13,7 +13,7 @@ def Value.CyclicBaseShape : Value → Prop
   | .cyclicMutLoan _ _ _ τ ts => (latestFuture τ ts).shape = τ.shape
   | .var _ v | .box v | .mutBorrow _ _ _ _ v | .cyclicMutBorrow _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v
-  | .resLoan _ _ _ _ _ v _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v => v.CyclicBaseShape
   | .tuple vs | .adt _ _ _ _ _ vs => ∀ v ∈ vs, v.CyclicBaseShape
   | .deadMutBorrow _ _ _ ov | .deadShrBorrow _ _ ov | .bot ov _ =>
@@ -66,7 +66,7 @@ theorem Value.CyclicBaseShape.of_reads {v : Value}
   | activatedResLoan α p c β f v =>
       simp only [Value.CyclicBaseShape]
       exact of_reads (fun hr => h (.activatedResLoan rfl rfl hr))
-  | resLoan vis ℓ α₀ α p v β₀ β f ts =>
+  | resLoan res ℓ α₀ α p v vis β₀ β f ts =>
       simp only [Value.CyclicBaseShape]
       exact of_reads (fun hr => h (.resLoan rfl rfl hr))
   | cyclicResLoan vis ℓ β₀ β f ts v =>
@@ -215,8 +215,8 @@ theorem Subtype.cyclicBaseShape {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx
     simp only [Value.CyclicBaseShape]
     exact h
   case resLoan =>
-    intro Α Λ v v' vc vc' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
-      hv hv' hα hβ hp hsub hpre hseq hd hf ht ih ihf h
+    intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
+      hv hv' hα hβ hp hsub hpre hseq hd hf ht hvis ih ihf h
     subst v; subst v'
     simp only [Value.CyclicBaseShape] at h ⊢
     exact ih h

@@ -144,8 +144,13 @@ private theorem source_constructor_reflection_exact
       cases α with
       | some α => exact (hd.not_live hα).elim
       | none => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
-  | resLoan vis ℓ a₀ α p child b₀ β f ts =>
-      cases vis with
+  | resLoan res ℓ a₀ α p child vis b₀ β f ts =>
+      have hvis : vis = true := by
+        cases vis with
+        | true => rfl
+        | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hv.2.2.2.1).elim
+      subst vis
+      cases res with
       | false => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
       | true =>
           cases α with
@@ -158,7 +163,7 @@ private theorem source_constructor_reflection_exact
               obtain ⟨hα, hβ, hp, hcurrent, hf⟩ := hmax.live_reserved_current hv.2.1 hbn
               have hchild := (child.sharedCore_shared D Δ Γ hw.2.2.2.1).trans
                 hwf.declsWf hw.2.2.2.1 hcurrent
-              have hread : Read (.resLoan true ℓ a₀ (some α) p child b₀ β f ts) [PathElem.loan] child :=
+              have hread : Read (.resLoan true ℓ a₀ (some α) p child true b₀ β f ts) [PathElem.loan] child :=
                 .resLoan rfl rfl (.base rfl rfl)
               have hbound := source_constructor_reflection_exact hwf hacyc (hr.append hread)
                 (hb.subread hread) hchild hc

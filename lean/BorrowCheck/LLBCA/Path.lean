@@ -146,10 +146,10 @@ inductive Read : Value → PathElems → Value → Prop where
       v = .activatedResBorrow α τ_p β τ_f v_b →
       projs = .loan :: Pi →
       Read v_b Pi v' → Read v projs v'
-  | resLoan : ∀ {v v' v_c : Value} {vis : Bool} {ℓ : LoanId}
+  | resLoan : ∀ {v v' v_c : Value} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ β : Lifetime} {α : Option Lifetime} {τ_p τ_f : BC.Value}
       {τs : List BC.Value} {projs Pi : PathElems},
-      v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
+      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       projs = .loan :: Pi →
       Read v_c Pi v' → Read v projs v'
   | activatedResLoan : ∀ {v v' v_l : Value} {α β : Option Lifetime}
@@ -268,12 +268,12 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       projs = .loan :: Pi →
       out = .activatedResBorrow α τ_p β τ_f v'_b →
       Write v_b Pi v_n v'_b → Write v projs v_n out
-  | resLoan : ∀ {v v_n out v_c v'_c : Value} {vis : Bool} {ℓ : LoanId}
+  | resLoan : ∀ {v v_n out v_c v'_c : Value} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ β : Lifetime} {α : Option Lifetime} {τ_p τ_f : BC.Value}
       {τs : List BC.Value} {projs Pi : PathElems},
-      v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
+      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       projs = .loan :: Pi →
-      out = .resLoan vis ℓ α₀ α τ_p v'_c β₀ β τ_f τs →
+      out = .resLoan res ℓ α₀ α τ_p v'_c vis β₀ β τ_f τs →
       Write v_c Pi v_n v'_c → Write v projs v_n out
   | activatedResLoan : ∀ {v v_n out v_l v'_l : Value} {α β : Option Lifetime}
       {τ_p τ_c τ_f : BC.Value} {projs Pi : PathElems},
@@ -437,9 +437,9 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) v_c Q k v' π' →
       PlaceEval Γ Ω π v P k v' π'
   | enterReservedLoan : ∀ {π π' : Path} {v v_c v' : Value}
-      {vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
+      {res vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
       {τ_p τ_f : BC.Value} {τs : List BC.Value} {P : Projs} {k : Capa},
-      v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
+      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       (k = .mut ∨ k = .immut ∨ k = .noShrDeref ∨
         ∃ γ, k = .deref γ ∧ BC.LftLe Γ (some γ) (some α₀)) →
       PlaceEval Γ Ω (π ++ [PathElem.loan]) v_c P k v' π' →

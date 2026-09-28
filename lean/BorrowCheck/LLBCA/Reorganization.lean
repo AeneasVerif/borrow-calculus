@@ -40,7 +40,7 @@ def Value.noLifetimeFor (Γ : LftCtx) : Value → Prop
       BC.LftLiveOpt Γ α ∧ BC.LftLiveOpt Γ β ∧ v_b.noLifetimeFor Γ
   | .cyclicResBorrow _ β₀ β _ _ _ =>
       LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β
-  | .resLoan _ _ α₀ α _ v_c β₀ β _ _ =>
+  | .resLoan _ _ α₀ α _ v_c _ β₀ β _ _ =>
       LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧
         LftLive Γ β₀ ∧ LftLive Γ β ∧ v_c.noLifetimeFor Γ
   | .activatedResLoan α _ _ β _ v_l =>
@@ -178,11 +178,11 @@ inductive Value.EndLifetimes (D : BC.DeclCtx) (Γ : LftCtx) :
       (∀ i (hi : i < τs.length), BC.Value.EndLifetimes D Γ τs[i] τs'[i]) →
       τ_f.EndLifetimes D Γ τ'_f →
       EndLifetimes D Γ v v'
-  | resLoan : ∀ {v v' v_c v'_c : Value} {vis : Bool} {ℓ : LoanId}
+  | resLoan : ∀ {v v' v_c v'_c : Value} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ β : Lifetime} {α : Option Lifetime}
       {τ_p τ'_p τ_f τ'_f : BC.Value} {τs τs' : List BC.Value},
-      v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
-      v' = .resLoan vis ℓ α₀ α τ'_p v'_c β₀ β τ'_f τs' →
+      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
+      v' = .resLoan res ℓ α₀ α τ'_p v'_c vis β₀ β τ'_f τs' →
       τ_p.EndLifetimes D Γ τ'_p → EndLifetimes D Γ v_c v'_c →
       τ_f.EndLifetimes D Γ τ'_f →
       (hlen : τs.length = τs'.length) →
@@ -370,9 +370,9 @@ def Value.substLifetimes (σ : Lifetime → Lifetime) : Value → Value
   | .cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
       .cyclicResBorrow ℓ (σ β₀) (β.map σ) (τ_f.substLifetimes σ)
         (τ_p.substLifetimes σ) (τs.map (BC.Value.substLifetimes σ))
-  | .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs =>
-      .resLoan vis ℓ (σ α₀) (α.map σ) (τ_p.substLifetimes σ)
-        (v_c.substLifetimes σ) (σ β₀) (σ β) (τ_f.substLifetimes σ)
+  | .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
+      .resLoan res ℓ (σ α₀) (α.map σ) (τ_p.substLifetimes σ)
+        (v_c.substLifetimes σ) vis (σ β₀) (σ β) (τ_f.substLifetimes σ)
         (τs.map (BC.Value.substLifetimes σ))
   | .activatedResLoan α τ_p τ_c β τ_f v_l =>
       .activatedResLoan (α.map σ) (τ_p.substLifetimes σ) (τ_c.substLifetimes σ)
@@ -483,9 +483,9 @@ def Value.Endable
       (BC.Value.resBorrow α τ_p β τ_f).Endable D Δ.toBC Γ
   | .cyclicResBorrow _ _ β τ_f τ_p τs =>
       (BC.Value.mutBorrow β τ_f (latestFuture τ_p τs)).Endable D Δ.toBC Γ
-  | .resLoan vis _ _ α τ_p v_c _ _ τ_f τs =>
+  | .resLoan res _ _ α τ_p v_c _ _ _ τ_f τs =>
       (latestFuture τ_f τs).Endable D Δ.toBC Γ ∧
-      (vis = true → v_c.Endable D Δ Γ ∧
+      (res = true → v_c.Endable D Δ Γ ∧
         (LftDead Γ α → HasType D Δ Γ ∅ v_c τ_p))
   | .activatedResLoan α τ_p τ_c β τ_f _ =>
       (BC.Value.resLoan α τ_p τ_c β τ_f).Endable D Δ.toBC Γ
@@ -661,35 +661,35 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       LftDead Γ β → LftLive Γ β₀ →
       EnvWrite Ω π (.resBorrow ℓ α₀ α τ_p τs β₀ none τ_f) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
-  | resBorrowActivate : ∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+  | resBorrowActivate : ∀ {π_l π_b : Path} {res vis : Bool} {ℓ : LoanId}
       {α₀ α_b β₀ β_l : Lifetime} {α_l β_b : Option Lifetime}
       {τ_p_l τ_f_l τ_p_b τ_f_b : BC.Value} {τ_s_l τ_s_b : List BC.Value}
       {v_c v_p v'_b v'_l v''_l : Value} {Ω₁ : Env},
-      EnvRead Ω π_l (.resLoan vis ℓ α₀ α_l τ_p_l v_c β₀ β_l τ_f_l τ_s_l) →
+      EnvRead Ω π_l (.resLoan res ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) →
       EnvRead Ω π_b (.resBorrow ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b) →
       LftDead Γ (some α₀) → Path.Disjoint π_l π_b →
       subtypedValSequence D Δ Γ ∅ Ω.loanSet v_c (τ_p_b :: τ_s_b) v_p →
       v'_b = .activatedResBorrow (some α_b) (latestFuture τ_p_b τ_s_b) β_b τ_f_b
         (.mutBorrow ℓ β₀ β_b τ_f_b v_p) →
-      v'_l = .mutLoan true ℓ β₀ β_l τ_f_l τ_s_l →
-      v''_l = (if vis then
+      v'_l = .mutLoan vis ℓ β₀ β_l τ_f_l τ_s_l →
+      v''_l = (if res then
         .activatedResLoan α_l τ_p_l v_c.toBC (some β_l)
           (latestFuture τ_f_l τ_s_l) v'_l else v'_l) →
       EnvWrite Ω π_l v''_l Ω₁ →
       EnvWrite Ω₁ π_b v'_b Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
-  | resBorrowCyclic : ∀ {π_l : Path} {Pi_b : PathElems} {vis : Bool} {ℓ : LoanId}
+  | resBorrowCyclic : ∀ {π_l : Path} {Pi_b : PathElems} {res vis : Bool} {ℓ : LoanId}
       {α₀ α_b β₀ β_l : Lifetime} {α_l β_b : Option Lifetime}
       {τ_p_l τ_f_l τ_p_b τ_f_b : BC.Value} {τ_s_l τ_s_b : List BC.Value}
       {v_c v'_c v'_b v'_l v''_l : Value},
-      EnvRead Ω π_l (.resLoan vis ℓ α₀ α_l τ_p_l v_c β₀ β_l τ_f_l τ_s_l) →
+      EnvRead Ω π_l (.resLoan res ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) →
       Read v_c Pi_b (.resBorrow ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b) →
       LftDead Γ (some α₀) →
       v'_b = .activatedResBorrow (some α_b) (latestFuture τ_p_b τ_s_b) β_b τ_f_b
         (.cyclicResBorrow ℓ β₀ β_b τ_f_b τ_p_b τ_s_b) →
       Write v_c Pi_b v'_b v'_c →
-      v'_l = .cyclicResLoan true ℓ β₀ β_l τ_f_l τ_s_l v'_c →
-      v''_l = (if vis then
+      v'_l = .cyclicResLoan vis ℓ β₀ β_l τ_f_l τ_s_l v'_c →
+      v''_l = (if res then
         .activatedResLoan α_l τ_p_l v'_c.toBC (some β_l)
           (latestFuture τ_f_l τ_s_l) v'_l else v'_l) →
       EnvWrite Ω π_l v''_l Ω' →
@@ -733,12 +733,12 @@ inductive DirectReorgEnd (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       β' = (if LftDead Γ β then none else β) →
       EnvWrite Ω π (.activatedResBorrow α' τ_p β' τ_f v_b) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
-  | resLoanKeep : ∀ {π : Path} {vis : Bool} {ℓ : LoanId}
+  | resLoanKeep : ∀ {π : Path} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ β : Lifetime} {α : Option Lifetime}
       {τ_p τ_f : BC.Value} {τs : List BC.Value} {v_c : Value},
-      EnvRead Ω π (.resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs) →
+      EnvRead Ω π (.resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) →
       LftDead Γ α → LftLive Γ α₀ →
-      EnvWrite Ω π (.resLoan vis ℓ α₀ none τ_p v_c β₀ β τ_f τs) Ω' →
+      EnvWrite Ω π (.resLoan res ℓ α₀ none τ_p v_c vis β₀ β τ_f τs) Ω' →
       DirectReorgEnd D Δ Γ Ω Ω'
   | activatedResLoan : ∀ {π : Path} {α α' β β' : Option Lifetime}
       {τ_p τ_c τ_f : BC.Value} {v_l : Value},

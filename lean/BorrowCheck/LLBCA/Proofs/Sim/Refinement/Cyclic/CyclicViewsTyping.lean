@@ -31,12 +31,16 @@ private theorem cml_shape (vis : Bool) (ℓ : LoanId)
   cases vis with
   | false | true => simp only [Value.toBC, BC.Value.shape]
 
-private theorem resLoan_shape (vis : Bool) (ℓ : LoanId) (a₀ : Lifetime) (α : Option Lifetime)
-    (p : BC.Value) (c : Value) (b₀ β : Lifetime) (f : BC.Value) (ts : List BC.Value) :
-    (Value.resLoan vis ℓ a₀ α p c b₀ β f ts).toBC.shape =
-      if vis then c.toBC.shape else (latestFuture f ts).shape := by
-  cases vis with
-  | false | true => simp only [Value.toBC, BC.Value.shape, Bool.false_eq_true, if_false, if_true]
+private theorem resLoan_shape (res : Bool) (ℓ : LoanId) (a₀ : Lifetime) (α : Option Lifetime)
+    (p : BC.Value) (c : Value) (vis : Bool) (b₀ β : Lifetime) (f : BC.Value) (ts : List BC.Value) :
+    (Value.resLoan res ℓ a₀ α p c vis b₀ β f ts).toBC.shape =
+      if res then c.toBC.shape else (latestFuture f ts).shape := by
+  cases res with
+  | false =>
+      cases vis with
+      | false => simp only [Value.toBC, Bool.false_eq_true, if_false]
+      | true => simp only [Value.toBC, BC.Value.shape, Bool.false_eq_true, if_false]
+  | true => simp only [Value.toBC, BC.Value.shape, if_true]
 
 private theorem crl_shape (vis : Bool) (ℓ : LoanId) (b₀ β : Lifetime)
     (f : BC.Value) (ts : List BC.Value) (c : Value) :

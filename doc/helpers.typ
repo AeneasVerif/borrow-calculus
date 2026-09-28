@@ -618,7 +618,7 @@
 
 #let avcmb(l, a, tp, tc, vc) = $#kw("CMB") thin #l thin #a thin \(#tp | #tc\) thin #vc$
 
-#let avrl(vis, l, a0, a, tp, vc, b0, b, tf, ts) = $#kw("RL") thin #vis thin #l thin (#a0, #a) thin (#tp | #vc) thin (#b0, #b) thin #tf thin #ts$
+#let avrl(res, l, a0, a, tp, vc, vis, b0, b, tf, ts) = $#kw("RL") thin #res thin #l thin (#a0, #a) thin (#tp | #vc) thin #vis thin (#b0, #b) thin #tf thin #ts$
 
 #let avrb(l, a0, a, tp, ts, b0, b, tf) = $#kw("RB") thin #l thin (#a0, #a) thin #tp thin #ts thin (#b0, #b) thin #tf$
 

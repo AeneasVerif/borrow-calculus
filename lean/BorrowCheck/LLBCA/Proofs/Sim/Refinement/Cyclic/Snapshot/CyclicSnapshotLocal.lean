@@ -66,7 +66,7 @@ theorem Value.cyclicSnapshot_frozen
     (v.cyclicSnapshot bases hidden).Frozen Γ := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
-  | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+  | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1,
         c.cyclicSnapshot_frozen bases hidden hf.2.2.2.2.1, hf.2.2.2.2.2⟩
   | resBorrow ℓ a₀ α p ts b₀ β f =>
@@ -177,7 +177,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
   | resLoan he hs hf hfuture =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
-      rename_i c vis ℓ α₀ β₀ β α p f ts
+      rename_i c res vis ℓ α₀ β₀ β α p f ts
       have hbc := hb.subread (Read.resLoan rfl rfl (.base rfl rfl))
       have hrel := c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.2.2.2.1 hw.2.2.2.1 hbc
       have hdec := hrel.toBC_subtype
@@ -381,7 +381,7 @@ theorem Value.cyclicSnapshot_wellFormed
     (v.cyclicSnapshot bases hidden).WellFormed D Δ Γ Α allow := by
   rw [Value.cyclicSnapshot.eq_def]
   cases v with
-  | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+  | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       have hbc := hb.subread (Read.resLoan rfl rfl (.base rfl rfl))
       have hc := c.cyclicSnapshot_wellFormed hidden hD hv.2.2.2.1 hbc
       have hr := c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.2.2.2.1 hc hbc

@@ -12,7 +12,7 @@ open scoped BorrowCheck.BC
 
 scoped syntax:lead "MB" term term " (" term " | " term ")" : term
 scoped syntax:lead "RL" term:arg term:arg term:arg
-  " (" term " | " term ")" term:arg term:arg term:arg : term
+  " (" term " | " term ")" term:arg term:arg term:arg term:arg : term
 scoped syntax:lead "ARL" term:arg
   " (" term " | " term ")" term:arg term:arg term:arg : term
 scoped syntax:lead "⊥" "(" term "," term ")" : term
@@ -153,17 +153,18 @@ def delabValueCyclicResBorrow : Delab := do
 
 @[app_delab BorrowCheck.LLBCA.Value.resLoan]
 def delabValueResLoan : Delab := do
-  let vis ← delabArg 0
+  let «res» ← delabArg 0
   let ℓ ← delabArg 1
   let α₀ ← delabArg 2
   let α ← delabArg 3
   let τ_p ← delabArg 4
   let v_c ← delabArg 5
-  let β₀ ← delabArg 6
-  let β ← delabArg 7
-  let τ_f ← delabArg 8
-  let τs ← delabArg 9
-  `(RL $vis $ℓ ($α₀, $α) ($τ_p | $v_c) ($β₀, $β) ($τ_f) ($τs))
+  let vis ← delabArg 6
+  let β₀ ← delabArg 7
+  let β ← delabArg 8
+  let τ_f ← delabArg 9
+  let τs ← delabArg 10
+  `(RL $«res» $ℓ ($α₀, $α) ($τ_p | $v_c) $vis ($β₀, $β) ($τ_f) ($τs))
 
 @[app_delab BorrowCheck.LLBCA.Value.activatedResLoan]
 def delabValueActivatedResLoan : Delab := do
@@ -267,8 +268,8 @@ def Value.fmt : Value → String
       s!"ARB {α} ({τ_p}) {β} ({τ_f}) ({v_b.fmt})"
   | .cyclicResBorrow ℓ β₀ β τ_f τ_p τs =>
       s!"CRB {ℓ} ({β₀}, {β}) ({τ_f}) ({τ_p}) {τs}"
-  | .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs =>
-      s!"RL {vis} {ℓ} ({α₀}, {α}) ({τ_p} | {v_c.fmt}) ({β₀}, {β}) ({τ_f}) {τs}"
+  | .resLoan «res» ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
+      s!"RL {«res»} {ℓ} ({α₀}, {α}) ({τ_p} | {v_c.fmt}) {vis} ({β₀}, {β}) ({τ_f}) {τs}"
   | .activatedResLoan α τ_p τ_c β τ_f v_l =>
       s!"ARL {α} ({τ_p} | {τ_c}) {β} ({τ_f}) ({v_l.fmt})"
   | .cyclicResLoan vis ℓ β₀ β τ_f τs v_c =>

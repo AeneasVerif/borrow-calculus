@@ -62,7 +62,7 @@ def Value.AllValidLifetimes (Γ : BC.LftCtx) : Value → Prop
   | .cyclicResBorrow _ β₀ β τ_f τ_p τs =>
       BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β ∧ τ_f.AllValidLifetimes Γ ∧
         τ_p.AllValidLifetimes Γ ∧ ∀ τ ∈ τs, τ.AllValidLifetimes Γ
-  | .resLoan _ _ α₀ α τ_p v_c β₀ β τ_f τs =>
+  | .resLoan _ _ α₀ α τ_p v_c _ β₀ β τ_f τs =>
       BC.LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧
         BC.LftLive Γ β₀ ∧ BC.LftLive Γ β ∧ v_c.AllValidLifetimes Γ ∧
         τ_p.AllValidLifetimes Γ ∧ τ_f.AllValidLifetimes Γ ∧

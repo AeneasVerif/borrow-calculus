@@ -15,7 +15,7 @@ def Value.operandNodes : Value → Nat
   | .var _ v | .mutBorrow _ _ _ _ v | .cyclicMutBorrow _ _ _ _ v
   | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v | .shrLoan _ _ _ v | .box v
   | .activatedResBorrow _ _ _ _ v | .activatedResLoan _ _ _ _ _ v
-  | .resLoan _ _ _ _ _ v _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ v
   | .deadMutBorrow _ _ _ (some v) | .deadShrBorrow _ _ (some v) | .bot (some v) _ =>
       1 + v.operandNodes
   | .tuple vs | .adt _ _ _ _ _ vs => 1 + (vs.map Value.operandNodes).sum

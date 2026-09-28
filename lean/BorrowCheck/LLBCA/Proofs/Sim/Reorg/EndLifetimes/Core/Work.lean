@@ -79,16 +79,21 @@ private theorem ToBC.sizeOf_le_transportWork
               omega
       | var name inner =>
           simp [Value.toBC, Value.transportWork, BC.Value.var.sizeOf_spec]
-      | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+      | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
           have hc := ih (sizeOf c) (by simp at hsize; omega) (v := c) rfl
           have hf := latestFuture_size_le_work f ts
           simp only [bcValueWork] at hf
           have hpos : 0 < sizeOf β₀ := by cases β₀; simp; omega
-          cases vis with
+          cases res with
           | false =>
-              simp only [Value.toBC, Value.transportWork, BC.Value.mutLoan.sizeOf_spec,
-                Option.some.sizeOf_spec, bcValueWork]
-              omega
+              cases vis with
+              | false =>
+                  simp only [Value.toBC, Value.transportWork, bcValueWork]
+                  omega
+              | true =>
+                  simp only [Value.toBC, Value.transportWork, BC.Value.mutLoan.sizeOf_spec,
+                    Option.some.sizeOf_spec, bcValueWork]
+                  omega
           | true =>
               simp only [Value.toBC, Value.transportWork, BC.Value.resLoan.sizeOf_spec,
                 Option.some.sizeOf_spec, bcValueWork]
@@ -248,7 +253,7 @@ private noncomputable def Value.transportWorkAt
       | .virtualMutLoan _ _ v _ _, .loan =>
           v.transportWorkAt P
       | .fakeMutLoan _ v, .loan => v.transportWorkAt P
-      | .resLoan _ _ _ _ _ v _ _ _ _, .loan => v.transportWorkAt P
+      | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => v.transportWorkAt P
       | .activatedResLoan _ _ _ _ _ v, .loan => v.transportWorkAt P
       | .activatedResBorrow _ _ _ _ v, .loan => v.transportWorkAt P
       | .cyclicResLoan _ _ _ _ _ _ v, .loan => v.transportWorkAt P

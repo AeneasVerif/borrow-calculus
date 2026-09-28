@@ -1970,7 +1970,7 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
     Value.EndTransform D Δ Γ Α Λ source target := by
   revert hsourceWf htargetWf hsourceLoans hread hlocal
   induction hwrite generalizing old Α with
-  | @resLoan source new target current out vis ℓ a₀ b₀ β α p f ts P Q hs hp ht hw ih =>
+  | @resLoan source new target current out res vis ℓ a₀ b₀ β α p f ts P Q hs hp ht hw ih =>
       intro hsourceWf htargetWf hsourceLoans hread hlocal
       subst source
       subst target
@@ -1982,7 +1982,7 @@ private theorem Value.endTransform_write {Δ : TyVarCtx}
         simp [Value.loanSet, Value.loans, hk']
       have hi := ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1 hinnerLoans
         (hread.after_child rfl) hlocal
-      exact hi.reservedShell (s := .loan vis ℓ a₀ α p b₀ β f ts) hD hsourceWf htargetWf
+      exact hi.reservedShell (s := .loan res ℓ a₀ α p vis b₀ β f ts) hD hsourceWf htargetWf
   | @cyclicResLoan source new target current out vis ℓ b₀ β f ts P Q hs hp ht hw ih =>
       intro hsourceWf htargetWf hsourceLoans hread hlocal
       subst source

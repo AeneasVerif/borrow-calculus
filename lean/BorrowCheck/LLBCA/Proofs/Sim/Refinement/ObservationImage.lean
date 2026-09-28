@@ -169,11 +169,14 @@ theorem Value.no_opaque_observation
     | _ => True := by
   cases v with
   | activatedResLoan | activatedResBorrow | cyclicResBorrow => trivial
-  | resLoan vis ℓ a₀ α p current b₀ β f ts =>
-      cases vis with
+  | resLoan res ℓ a₀ α p current vis b₀ β f ts =>
+      cases res with
       | false =>
-          simp only [Value.toBC] at hs
-          exact (hs.observation_source ho hl).1.not_live hv.2.2.2.1
+          cases vis with
+          | false => exact (hw.2.2.2.2.2.2.2.2.1 rfl).not_live hv.2.2.2.1
+          | true =>
+              simp only [Value.toBC] at hs
+              exact (hs.observation_source ho hl).1.not_live hv.2.2.2.1
       | true =>
           simp only [Value.toBC] at hs
           have hh := hs.observed_head ho hl

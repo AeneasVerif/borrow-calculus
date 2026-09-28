@@ -347,32 +347,32 @@ private theorem Option.rel_some_left {R : α → β → Prop} {x : α} {y : Opti
 theorem Env.ReservedRecordsRelR.resLoan_origin {R : Value → Value → Prop}
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
-    {π : Path} {vis : Bool} {ℓ : LoanId} {a₀ b₀ β : Lifetime} {α : Option Lifetime}
+    {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ β : Lifetime} {α : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
-    (hr : EnvRead Ω' π (.resLoan vis ℓ a₀ α p c b₀ β f ts)) :
-    ∃ ρ vis₀ α₀ p₀ c₀ β₀ ts₀, EnvRead Ω ρ (.resLoan vis₀ ℓ a₀ α₀ p₀ c₀ b₀ β₀ f ts₀) ∧
+    (hr : EnvRead Ω' π (.resLoan res ℓ a₀ α p c vis b₀ β f ts)) :
+    ∃ ρ res₀ vis₀ α₀ p₀ c₀ β₀ ts₀, EnvRead Ω ρ (.resLoan res₀ ℓ a₀ α₀ p₀ c₀ vis₀ b₀ β₀ f ts₀) ∧
       BC.Subtype D Δ.toBC Γ ∅ p p₀ ∧ ρ.pos = π.pos ∧ ρ.projs.borrowTrace = π.projs.borrowTrace := by
   obtain ⟨ρ, source, d, hs, hd, hrel, hp, ht⟩ := h.origin hr rfl
   have hk : d.stableKey = (0, ℓ, [a₀, b₀], f) := hrel.1
   have hnone := Option.rel_none_right hrel.2.2
   rw [d.eq_of_stableKey hk, hnone] at hd
-  obtain ⟨v, a, w, b, ss, rfl⟩ := Value.reservedDescriptor_resLoan hd
-  exact ⟨ρ, v, a, d.contract, w, b, ss, hs, hrel.2.1, hp, ht⟩
+  obtain ⟨r, a, w, visₜ, b, ss, rfl⟩ := Value.reservedDescriptor_resLoan hd
+  exact ⟨ρ, r, visₜ, a, d.contract, w, b, ss, hs, hrel.2.1, hp, ht⟩
 
 theorem Env.ReservedRecordsRelR.resLoan_target {R : Value → Value → Prop}
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
-    {π : Path} {vis : Bool} {ℓ : LoanId} {a₀ b₀ β : Lifetime} {α : Option Lifetime}
+    {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ β : Lifetime} {α : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
-    (hr : EnvRead Ω π (.resLoan vis ℓ a₀ α p c b₀ β f ts)) :
-    ∃ ρ vis₁ α₁ p₁ c₁ β₁ ts₁, EnvRead Ω' ρ (.resLoan vis₁ ℓ a₀ α₁ p₁ c₁ b₀ β₁ f ts₁) ∧
+    (hr : EnvRead Ω π (.resLoan res ℓ a₀ α p c vis b₀ β f ts)) :
+    ∃ ρ res₁ vis₁ α₁ p₁ c₁ β₁ ts₁, EnvRead Ω' ρ (.resLoan res₁ ℓ a₀ α₁ p₁ c₁ vis₁ b₀ β₁ f ts₁) ∧
       BC.Subtype D Δ.toBC Γ ∅ p₁ p ∧ ρ.pos = π.pos ∧ π.projs.borrowTrace = ρ.projs.borrowTrace := by
   obtain ⟨ρ, target, d, hs, hd, hrel, hp, ht⟩ := h.target hr rfl
   have hk : d.stableKey = (0, ℓ, [a₀, b₀], f) := hrel.1.symm
   have hnone := Option.rel_none_left hrel.2.2
   rw [d.eq_of_stableKey hk, hnone] at hd
-  obtain ⟨v, a, w, b, ss, rfl⟩ := Value.reservedDescriptor_resLoan hd
-  exact ⟨ρ, v, a, d.contract, w, b, ss, hs, hrel.2.1, hp, ht⟩
+  obtain ⟨r, a, w, visₜ, b, ss, rfl⟩ := Value.reservedDescriptor_resLoan hd
+  exact ⟨ρ, r, visₜ, a, d.contract, w, b, ss, hs, hrel.2.1, hp, ht⟩
 
 theorem Env.ReservedRecordsRelR.resBorrow_origin {R : Value → Value → Prop}
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}

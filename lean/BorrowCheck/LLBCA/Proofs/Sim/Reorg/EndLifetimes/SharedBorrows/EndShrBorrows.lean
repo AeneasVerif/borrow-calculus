@@ -12,8 +12,8 @@ mutual
 noncomputable def Value.endHardShrBorrows
     (Γ : BC.LftCtx) : Value → Value
   | .lit lv => .lit lv
-  | .resLoan vis ℓ α₀ α p v β₀ β f ts =>
-      .resLoan vis ℓ α₀ α p (v.endHardShrBorrows Γ) β₀ β f ts
+  | .resLoan res ℓ α₀ α p v vis β₀ β f ts =>
+      .resLoan res ℓ α₀ α p (v.endHardShrBorrows Γ) vis β₀ β f ts
   | .resBorrow ℓ α₀ α p ts β₀ β f => .resBorrow ℓ α₀ α p ts β₀ β f
   | .activatedResLoan α p c β f v => .activatedResLoan α p c β f (v.endHardShrBorrows Γ)
   | .activatedResBorrow α p β f v => .activatedResBorrow α p β f (v.endHardShrBorrows Γ)
@@ -120,7 +120,7 @@ mutual
 def Value.NoHardShrBorrow
     (Γ : BC.LftCtx) : Value → Prop
   | .lit _ => True
-  | .resLoan _ _ _ _ _ v _ _ _ _ | .activatedResLoan _ _ _ _ _ v
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ v => v.NoHardShrBorrow Γ
   | .resBorrow .. | .cyclicResBorrow .. => True
   | .var _ v => v.NoHardShrBorrow Γ
@@ -177,7 +177,7 @@ private theorem Values.NoHardShrBorrow.get {Γ : BC.LftCtx}
       generalizing v with
   | h n ih =>
     cases v with
-    | resLoan vis ℓ α₀ α p v β₀ β f ts | activatedResLoan α p c β f v
+    | resLoan res ℓ α₀ α p v vis β₀ β f ts | activatedResLoan α p c β f v
     | activatedResBorrow α p β f v | cyclicResLoan vis ℓ β₀ β f ts v =>
         exact ih (v := v) (sizeOf v) (by simp at hsize ⊢; omega) rfl
     | resBorrow | cyclicResBorrow => trivial

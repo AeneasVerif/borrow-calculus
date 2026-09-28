@@ -508,7 +508,7 @@ theorem SharedSubtypeVT.reserved_constructor_base
       cases he
 
 private def Value.reservedEntryChild : Value → Option Value
-  | .resLoan _ _ _ _ _ child _ _ _ _
+  | .resLoan _ _ _ _ _ child _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ child
   | .activatedResBorrow _ _ _ _ child => some child
   | _ => none

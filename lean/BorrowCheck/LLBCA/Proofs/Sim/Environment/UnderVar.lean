@@ -92,20 +92,23 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       | false => exact ih hchild (by simpa only [Value.toBC] using hw)
       | true =>
           exact ih hchild (by simpa only [Value.toBC, BC.Value.WellFormed] using hw)
-  | @resLoan v w inner vis ℓ α₀ β₀ β α τ_p τ_f τ_s Q P hv hp hi ih =>
+  | @resLoan v w inner res vis ℓ α₀ β₀ β α τ_p τ_f τ_s Q P hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
       have hchild := henv.append (.resLoan rfl rfl (.base rfl rfl))
-      cases vis with
+      cases res with
       | true =>
           simp only [Value.toBC, BC.Value.WellFormed] at hw
           exact ih hchild hw.2.2.2.1
       | false =>
-          have hs := hlocal.2.2.2.2.2.2.1.baseToLatest h.declsWf hlocal.2.2.2.2.2.2.2.2.2.1
+          have hs := hlocal.2.2.2.2.2.2.1.baseToLatest h.declsWf hlocal.2.2.2.2.2.2.2.2.2.2.1
           have hc := hlocal.2.2.2.2.1.trans (hlocal.2.2.2.2.2.1.trans
-            (hs.toCompat h.declsWf hlocal.2.2.2.2.2.2.2.2.2.1))
-          exact ih hchild ((hc.wellFormed_iff h.declsWf).mpr
-            (by simpa only [Value.toBC, BC.Value.WellFormed] using hw))
+            (hs.toCompat h.declsWf hlocal.2.2.2.2.2.2.2.2.2.2.1))
+          have hlatest : (latestFuture τ_f τ_s).WellFormed D BC.TyVarCtx.empty := by
+            cases vis with
+            | false => simpa only [Value.toBC] using hw
+            | true => simpa only [Value.toBC, BC.Value.WellFormed] using hw
+          exact ih hchild ((hc.wellFormed_iff h.declsWf).mpr hlatest)
   | @cyclicResLoan v w inner vis ℓ β₀ β τ_f τ_s Q P hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv

@@ -37,25 +37,24 @@ theorem transportSubtypeSequenceBackward {Δ : TyVarCtx}
       (∀ (Alpha : Finset Lifetime),
         (∀ α ∈ Alpha, BC.LftDead Γ (some α)) →
         v'.hardCount Alpha ≤ v.hardCount Alpha) := by
-  /- TODO(pending-reservation-materialization): the unchanged local contract
-     is false before physical reservation activation. In the empty checking
-     context, the well-formed value
-       RL false 0 a none (tuple []) (tuple []) a a (tuple []) []
-     has BC image ML (some a) (tuple []), which BC can drop to tuple [].
-     Its real lifetimes remain valid in the original context containing a.
-     No local annotated Subtype at any loan set can produce that tuple image:
-     a pending reserved head survives every available subtype rule.
-     This also occurs in a fully initialized ending environment: an ordinary
-     MB holds the pending RL, its paired ML expects tuple [], and the RL's
-     RB is present. That MB can be the only hard ordinary borrow, so the
-     existing hard-MB-first selector supplies no normalized-current witness.
-     Nested reserved activation has the same issue: activating the outer
-     pair itself asks this helper to materialize the inner pending current.
-     Activating the inner pair first produces an ordinary ML, which can be
-     hidden and materialized with the existing rules, preserving the full
-     reorganization invariant and decreasing hardCount. A general repair
-     must construct and thread that paired normalization, rather than assume
-     local visibility or shared-view preparation already performs it.
+  /- TODO(pending-reservation-materialization): the independent RL visibility
+     flag repairs hiding a dead mutable-loan BC view while retaining the RL.
+     The local contract still fails when BC activates a pending RB to a live
+     MB view: annotated Subtype preserves the pending RB head.
+     This remains an actual ending-input obstruction in the two-flag model.
+     Two external RL/RB pairs can each have res=true and vis=true, with an
+     exposed Node current holding the other RB. The initial lifetime is dead,
+     the future lifetime is live, and each first promise is an exposed Node
+     requiring a live MB field. Both currents are well formed, originally
+     lifetime-valid and typed at their promises, but neither local sequence
+     can materialize its first promised image, at any loan set.
+     Full source SimInvariant, BC endability/ending and ReorgInvariant hold.
+     Neither pair is locally cyclic and no DirectReorgEnd step applies.
+     The new hiding case does not help: the selected currents contain RBs,
+     not RLs, and the surrounding loans' current future lifetime remains live.
+     Thus deeper pair ordering does not establish the current individual-
+     ending strict-progress contract. This does not establish impossibility
+     of unrestricted Reorg or program reachability of the example.
      Same-checking-context lifetime validity is available to live retargeting
      callers, but not to these ending callers; replacing Γ by Γ' loses their
      required subtype derivation. No main hypothesis or rule is changed. -/

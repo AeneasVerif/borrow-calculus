@@ -917,10 +917,15 @@ private theorem ToBC.frozenDeep
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | resLoan vis ℓ a₀ α p c b₀ β f ts =>
+      | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
           have hf := latestFuture_allFrozenDeep hfrozen.2.2.2.2.2.2.1 hfrozen.2.2.2.2.2.2.2
-          cases vis with
-          | false => simpa only [Value.toBC, BCValueAllFrozenDeep, BC.LftFrozenOpt] using And.intro hfrozen.2.2.2.1 hf
+          cases res with
+          | false =>
+              cases vis with
+              | false => simpa only [Value.toBC] using hf
+              | true =>
+                  simpa only [Value.toBC, BCValueAllFrozenDeep, BC.LftFrozenOpt] using
+                    And.intro hfrozen.2.2.2.1 hf
           | true =>
               simp only [Value.toBC, BCValueAllFrozenDeep]
               exact ⟨hfrozen.2.1, hfrozen.2.2.2.1, hfrozen.2.2.2.2.2.1,
@@ -1054,10 +1059,16 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       subst hτ
       subst hτ'
       apply Value.toBC_cases hto
-      case resLoanVisible | resLoanHidden | resBorrow | activatedResLoan | activatedResBorrow
+      case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan | activatedResBorrow
       | cyclicResLoanVisible | cyclicResBorrow =>
           intros
           simp only [reduceCtorEq] at *
+      case resLoanHidden =>
+          intros
+          rename_i ℓ a₀ α p inner b₀ β f ts hv ht
+          subst hv
+          obtain ⟨Α, hw⟩ := hwf.wellFormed_of_envRead hread
+          exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live (hwf.allLive_of_envRead hread).2.2.2.1).elim
       case cyclicResLoanHidden =>
           intros
           rename_i ℓ b₀ β f ts inner hv ht
@@ -1170,10 +1181,16 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
       rename_i vSource vTarget name
       subst_vars
       apply Value.toBC_cases hto
-      case resLoanVisible | resLoanHidden | resBorrow | activatedResLoan | activatedResBorrow
+      case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan | activatedResBorrow
       | cyclicResLoanVisible | cyclicResBorrow =>
           intros
           simp only [reduceCtorEq] at *
+      case resLoanHidden =>
+          intros
+          rename_i ℓ a₀ α p inner b₀ β f ts hv ht
+          subst hv
+          obtain ⟨Α, hw⟩ := hwf.wellFormed_of_envRead hread
+          exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live (hwf.allLive_of_envRead hread).2.2.2.1).elim
       case cyclicResLoanHidden =>
           intros
           rename_i ℓ b₀ β f ts inner hv ht

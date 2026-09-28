@@ -26,7 +26,7 @@ def Value.AnnotationsWf (D : BC.DeclCtx) (δ : BC.TyVarCtx) : Value → Prop
       p.WellFormed D δ ∧ f.WellFormed D δ ∧ ∀ t ∈ ts, t.WellFormed D δ
   | .activatedResBorrow _ p _ f v =>
       p.WellFormed D δ ∧ f.WellFormed D δ ∧ v.AnnotationsWf D δ
-  | .resLoan _ _ _ _ p v _ _ f ts =>
+  | .resLoan _ _ _ _ p v _ _ _ f ts =>
       p.WellFormed D δ ∧ f.WellFormed D δ ∧
         (∀ t ∈ ts, t.WellFormed D δ) ∧ v.AnnotationsWf D δ
   | .activatedResLoan _ p c _ f v =>
@@ -57,8 +57,8 @@ theorem Value.WellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       obtain ⟨hpf, hp, hf⟩ := BC.Value.WellFormed.resBorrow_iff.mp hmeta
       simp only [Value.AnnotationsWf]
       exact ⟨hp, hf, hwv.annotationsWf⟩
-  | resLoan vis ℓ α₀ α p v β₀ β f ts =>
-      obtain ⟨hle, hβ, hαβ, hwv, hcp, hpf, hs, hhidden, hp, hf, hts⟩ := h
+  | resLoan res ℓ α₀ α p v vis β₀ β f ts =>
+      obtain ⟨hle, hβ, hαβ, hwv, hcp, hpf, hs, hhidden, hvis, hp, hf, hts⟩ := h
       simp only [Value.AnnotationsWf]
       exact ⟨hp, hf, hts, hwv.annotationsWf⟩
   | activatedResLoan α p c β f v =>
@@ -159,7 +159,7 @@ theorem Value.WeakWellFormed.annotationsWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       obtain ⟨hpf, hp, hf⟩ := BC.Value.WellFormed.resBorrow_iff.mp hmeta
       simp only [Value.AnnotationsWf]
       exact ⟨hp, hf, hwv.annotationsWf⟩
-  | resLoan vis ℓ α₀ α p v β₀ β f ts =>
+  | resLoan res ℓ α₀ α p v vis β₀ β f ts =>
       obtain ⟨hwv, hcp, hpf, hp, hf, hs⟩ := h
       simp only [Value.AnnotationsWf]
       exact ⟨hp, hf, (fun t ht => (hs t ht).1), hwv.annotationsWf⟩
@@ -645,8 +645,8 @@ theorem MemoryFacts.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     (ha : v'.AnnotationsWf D Δ.toBC) (hctor : v'.CtorWf D Δ.toBC)
     (hcopy : ∀ {ℓ P α₀ τ₀ α τ}, v' = .shrBorrow ℓ P α₀ τ₀ α τ →
       τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ)
-    (hreserved : ∀ {vis ℓ α₀ α p c β₀ β f ts},
-      v' = .resLoan vis ℓ α₀ α p c β₀ β f ts → BC.Compat D c.toBC f) : MemoryFacts D Δ v' := by
+    (hreserved : ∀ {res vis ℓ α₀ α p c β₀ β f ts},
+      v' = .resLoan res ℓ α₀ α p c vis β₀ β f ts → BC.Compat D c.toBC f) : MemoryFacts D Δ v' := by
   have hw := hbc (.base rfl rfl)
   obtain ⟨μ, hμ, hview⟩ := OperandPreservation.LayoutTree.compatible h.layout hr
   obtain ⟨ν, hν, hview'⟩ := OperandPreservation.layout_of_related hdecl hr'
@@ -666,8 +666,8 @@ theorem Value.MemoryWf.of_shape_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hcopy : ∀ {ℓ P α₀ τ₀ α τ}, v' = .shrBorrow ℓ P α₀ τ₀ α τ →
       τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ)
     (hchildren : ∀ {e u}, v'.childAt e = some u → u.MemoryWf D Δ)
-    (hreserved : ∀ {vis ℓ α₀ α p c β₀ β f ts},
-      v' = .resLoan vis ℓ α₀ α p c β₀ β f ts → BC.Compat D c.toBC f := by
+    (hreserved : ∀ {res vis ℓ α₀ α p c β₀ β f ts},
+      v' = .resLoan res ℓ α₀ α p c vis β₀ β f ts → BC.Compat D c.toBC f := by
         intros; contradiction) : v'.MemoryWf D Δ := by
   have hbc : ∀ {P u}, Read v' P u → u.toBC.WellFormed D Δ.toBC := by
     intro P u hu
@@ -701,8 +701,8 @@ theorem Value.MemoryWf.of_subtype_layout {D : BC.DeclCtx} {Δ : TyVarCtx}
       τ₀.WellFormed D Δ.toBC ∧ BC.Compat D τ₀ τ)
     (hchildren : ∀ {e u}, v'.childAt e = some u → u.MemoryWf D Δ)
     (hweak : v.WeakWellFormed D Δ := by assumption)
-    (hreserved : ∀ {vis ℓ α₀ α p c β₀ β f ts},
-      v' = .resLoan vis ℓ α₀ α p c β₀ β f ts → BC.Compat D c.toBC f := by
+    (hreserved : ∀ {res vis ℓ α₀ α p c β₀ β f ts},
+      v' = .resLoan res ℓ α₀ α p c vis β₀ β f ts → BC.Compat D c.toBC f := by
         intros; contradiction) : v'.MemoryWf D Δ :=
   Value.MemoryWf.of_shape_layout hD hdecl (hs.toBC_shape hD hweak)
     h hr hr' hl hw ha hctor hcopy hchildren hreserved

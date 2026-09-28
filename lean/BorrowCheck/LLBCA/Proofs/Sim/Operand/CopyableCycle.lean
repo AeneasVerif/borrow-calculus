@@ -157,14 +157,17 @@ private theorem noIndirection_of_copyableD {Δ : TyVarCtx} {Γ : LftCtx}
       PathElems.derefCount Q = 0 := by
   intro v Q w hread
   induction hread with
-  | @resLoan v v' c vis ℓ a₀ b₀ b γ p f ts projs Pi he hp hi ih =>
+  | @resLoan v v' c res vis ℓ a₀ b₀ b γ p f ts projs Pi he hp hi ih =>
       intro hcp hwf hal
       subst he; subst hp
       obtain ⟨Α, hwf⟩ := hwf
-      cases vis with
+      cases res with
       | false =>
-          simp only [Value.toBC, BC.Value.CopyableD] at hcp
-          exact (hcp.1.not_live hal.2.2.2.1).elim
+          cases vis with
+          | false => exact ((hwf.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
+          | true =>
+              simp only [Value.toBC, BC.Value.CopyableD] at hcp
+              exact (hcp.1.not_live hal.2.2.2.1).elim
       | true =>
           simp only [Value.toBC, BC.Value.CopyableD] at hcp
           exact (hcp.1.not_live hal.2.2.2.1).elim

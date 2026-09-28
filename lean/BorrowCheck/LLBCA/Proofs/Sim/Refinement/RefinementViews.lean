@@ -51,11 +51,14 @@ theorem Write.toBC_congr {source target old new : Value} {P : PathElems}
       cases vis with
       | false => simpa only [Value.toBC] using hb
       | true => simp only [Value.toBC, hb]
-  | @resLoan source new target inner inner' vis ℓ α₀ β₀ β α p f ts P Q hv hP hout hinner ih =>
+  | @resLoan source new target inner inner' res vis ℓ α₀ β₀ β α p f ts P Q hv hP hout hinner ih =>
       subst_vars
       have hb := ih (hread.after_child rfl) heq
-      cases vis with
-      | false => simp only [Value.toBC]
+      cases res with
+      | false =>
+          cases vis with
+          | false => simp only [Value.toBC]
+          | true => simp only [Value.toBC]
       | true => simp only [Value.toBC, hb]
   | @cyclicResLoan source new target inner inner' vis ℓ β₀ β f ts P Q hv hP hout hinner ih =>
       subst_vars

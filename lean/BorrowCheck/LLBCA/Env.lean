@@ -79,9 +79,10 @@ inductive Value where
       Option Lifetime → BC.Value → Option Lifetime → BC.Value → Value → Value
   | cyclicResBorrow :
       LoanId → Lifetime → Option Lifetime → BC.Value → BC.Value → List BC.Value → Value
-  /-- RL's flag selects its reserved or mutable BC view without transferring the payload. -/
+  /-- `res` selects the reserved BC view; otherwise `vis` selects a mutable
+      loan or its bare latest future. Both flags leave the payload in place. -/
   | resLoan : Bool → LoanId → Lifetime → Option Lifetime → BC.Value → Value →
-      Lifetime → Lifetime → BC.Value → List BC.Value → Value
+      Bool → Lifetime → Lifetime → BC.Value → List BC.Value → Value
   | activatedResLoan :
       Option Lifetime → BC.Value → BC.Value → Option Lifetime → BC.Value → Value → Value
   /-- A CRL/CRB pair uses one identifier; CRL retains the whole borrow's current value. -/
@@ -122,7 +123,7 @@ def Value.loans : Value → List LoanId
   | .resBorrow ℓ _ _ _ _ _ _ _ => [ℓ]
   | .activatedResBorrow _ _ _ _ v => v.loans
   | .cyclicResBorrow ℓ _ _ _ _ _ => [ℓ]
-  | .resLoan _ ℓ _ _ _ v _ _ _ _ => ℓ :: v.loans
+  | .resLoan _ ℓ _ _ _ v _ _ _ _ _ => ℓ :: v.loans
   | .activatedResLoan _ _ _ _ _ v => v.loans
   | .cyclicResLoan _ ℓ _ _ _ _ v => ℓ :: v.loans
   | .box v => v.loans
@@ -147,7 +148,7 @@ def Value.loanId : Value → Option LoanId
   | .mutLoan _ ℓ _ _ _ _ => some ℓ
   | .cyclicMutLoan _ ℓ _ _ _ => some ℓ
   | .shrLoan _ ℓ _ _ => some ℓ
-  | .resLoan _ ℓ _ _ _ _ _ _ _ _ => some ℓ
+  | .resLoan _ ℓ _ _ _ _ _ _ _ _ _ => some ℓ
   | .cyclicResLoan _ ℓ _ _ _ _ _ => some ℓ
   | _ => none
 
@@ -214,7 +215,7 @@ def Value.lifetimes : Value → Finset Lifetime
   | .cyclicResBorrow _ β₀ β τ_f τ_p τs =>
       {β₀} ∪ optionalLifetimeSet β ∪ τ_f.lifetimes ∪ τ_p.lifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
-  | .resLoan _ _ α₀ α τ_p v_c β₀ β τ_f τs =>
+  | .resLoan _ _ α₀ α τ_p v_c _ β₀ β τ_f τs =>
       {α₀, β₀, β} ∪ optionalLifetimeSet α ∪ τ_p.lifetimes ∪
         v_c.lifetimes ∪ τ_f.lifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
@@ -275,7 +276,7 @@ def Value.allLifetimes : Value → Finset Lifetime
   | .cyclicResBorrow _ β₀ β τ_f τ_p τs =>
       {β₀} ∪ optionalLifetimeSet β ∪ τ_f.allLifetimes ∪ τ_p.allLifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
-  | .resLoan _ _ α₀ α τ_p v_c β₀ β τ_f τs =>
+  | .resLoan _ _ α₀ α τ_p v_c _ β₀ β τ_f τs =>
       {α₀, β₀, β} ∪ optionalLifetimeSet α ∪ τ_p.allLifetimes ∪
         v_c.allLifetimes ∪ τ_f.allLifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
@@ -472,7 +473,7 @@ attribute [typst "avdsb" [true, true, true]] Value.deadShrBorrow
 attribute [typst "avrb" [true, true, true, true, true, true, true, true]] Value.resBorrow
 attribute [typst "avarb" [true, true, true, true, true]] Value.activatedResBorrow
 attribute [typst "avcrb" [true, true, true, true, true, true]] Value.cyclicResBorrow
-attribute [typst "avrl" [true, true, true, true, true, true, true, true, true, true]]
+attribute [typst "avrl" [true, true, true, true, true, true, true, true, true, true, true]]
   Value.resLoan
 attribute [typst "avarl" [true, true, true, true, true, true]] Value.activatedResLoan
 attribute [typst "avcrl" [true, true, true, true, true, true, true]] Value.cyclicResLoan

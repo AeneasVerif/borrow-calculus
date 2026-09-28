@@ -23,7 +23,7 @@ def Value.sharedCore : Value → BC.Value
   | .virtualMutLoan _ _ c _ _ | .fakeMutLoan _ c | .shrLoan _ _ _ c => c.sharedCore
   | .cyclicMutLoan _ _ _ f _ => f
   | .resBorrow _ a₀ _ p _ b₀ _ f => .resBorrow (some a₀) p (some b₀) f
-  | .resLoan _ _ a₀ _ p c b₀ _ f _ => .resLoan (some a₀) p c.sharedCore (some b₀) f
+  | .resLoan _ _ a₀ _ p c _ b₀ _ f _ => .resLoan (some a₀) p c.sharedCore (some b₀) f
   | .cyclicResBorrow _ b₀ _ f p _ => .mutBorrow (some b₀) f p
   | .cyclicResLoan _ _ b₀ _ f _ _ => .mutLoan (some b₀) f
   | .activatedResLoan _ _ _ _ _ c | .activatedResBorrow _ _ _ _ c => c.sharedCore
@@ -132,21 +132,28 @@ theorem Value.sharedCore_toBC
       simp only [Value.sharedCore, Value.toBC]
       have hp := (hw.2.2.1.mem_subtype (latestFuture_mem p ts)).toShared hD hw.2.2.2.2.1
       exact .mutBorrow rfl rfl hw.1 (.refl rfl) hp
-  | resLoan vis ℓ a₀ α p child b₀ β f ts =>
+  | resLoan res ℓ a₀ α p child vis b₀ β f ts =>
       have hi := child.sharedCore_toBC hD hw.2.2.2.1
-      have hf := (hw.2.2.2.2.2.2.1.mem_subtype (latestFuture_mem f ts)).toShared hD hw.2.2.2.2.2.2.2.2.2.1
-      cases vis with
+      have hf := (hw.2.2.2.2.2.2.1.mem_subtype (latestFuture_mem f ts)).toShared hD hw.2.2.2.2.2.2.2.2.2.2.1
+      cases res with
       | true =>
           simp only [Value.sharedCore, Value.toBC]
           exact .resLoan rfl rfl hw.1 hw.2.1 (.refl rfl) hi hf
       | false =>
-          simp only [Value.sharedCore, Value.toBC]
           have hp := hw.2.2.2.2.1
           have hpf := hw.2.2.2.2.2.1
-          exact .transRule
+          have hloan : BC.SharedSubtype D Δ.toBC Γ
+              (.resLoan (some a₀) p child.sharedCore (some b₀) f)
+              (.mutLoan (some β) (latestFuture f ts)) := .transRule
             (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hi (.refl rfl))
             (.transRule (.resLoanActivate rfl rfl .empty hp.symm (hp.trans hpf))
               (.mutLoan rfl rfl hw.2.1 hf))
+          cases vis with
+          | true => simpa only [Value.sharedCore, Value.toBC] using hloan
+          | false =>
+              simpa only [Value.sharedCore, Value.toBC] using
+                BC.SharedSubtype.transRule hloan
+                  (.mutLoanDeadLeft rfl rfl (hw.2.2.2.2.2.2.2.2.1 rfl) (.refl rfl))
   | cyclicResLoan vis ℓ b₀ β f ts child =>
       have hf := (hw.2.2.1.mem_subtype (latestFuture_mem f ts)).toShared hD hw.2.2.2.2.1
       cases vis with
@@ -322,7 +329,7 @@ theorem SharedSubtypeVT.sharedCore
   | resLoan hv hα hβ hp hc hm hs ih =>
       subst hv
       simp only [Value.sharedCore]
-      have hf := (hw.2.2.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.2.2.2.1
+      have hf := (hw.2.2.2.2.2.2.1.mem_subtype hm).toShared hD hw.2.2.2.2.2.2.2.2.2.2.1
       exact .transRule (.resLoan rfl rfl hα hβ hp (ih hw.2.2.2.1 hΓ) (hf.mono hΓ)) hs
   | resBorrow hv hα hβ hm hf hs =>
       subst hv
@@ -444,7 +451,7 @@ theorem Value.sharedCore_shared
   | resBorrow ℓ a₀ a p ts b₀ β f =>
       exact .resBorrow rfl (.refl rfl) (.refl rfl) List.mem_cons_self (.refl rfl)
         (.refl (by simp only [Value.sharedCore]))
-  | resLoan vis ℓ a₀ α p child b₀ β f ts =>
+  | resLoan res ℓ a₀ α p child vis b₀ β f ts =>
       exact .resLoan rfl (.refl rfl) (.refl rfl) (.refl rfl)
         (child.sharedCore_shared D Δ Γ hw.2.2.2.1) List.mem_cons_self
         (.refl (by simp only [Value.sharedCore]))
@@ -519,7 +526,7 @@ theorem Value.sharedCore_allLive {Γ : BC.LftCtx} {v : Value}
       | some child => exact child.sharedCore_allLive h.2.2
   | resBorrow ℓ a₀ a p ts b₀ β f =>
       exact ⟨h.1, h.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
-  | resLoan vis ℓ a₀ α p child b₀ β f ts =>
+  | resLoan res ℓ a₀ α p child vis b₀ β f ts =>
       exact ⟨h.1, h.2.2.1, h.2.2.2.2.2.1, child.sharedCore_allLive h.2.2.2.2.1,
         h.2.2.2.2.2.2.1⟩
   | cyclicResBorrow ℓ b₀ β f p ts => exact ⟨h.1, h.2.2.1, h.2.2.2.1⟩

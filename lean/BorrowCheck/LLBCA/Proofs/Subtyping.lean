@@ -196,10 +196,10 @@ theorem Subtype.narrowLoans {D : BC.DeclCtx} {Δ : TyVarCtx}
       htyped
   case lit => intros; trivial
   case resLoan =>
-    intro Α Λ' v v' v_c v'_c vis vis' ℓ α₀ β₀ β β' α α'
-      τ_p τ'_p τ_f τs τs' hv hv' ha hb hp hc hs hseq hd hf ht ih ihf Λ hΛ
+    intro Α Λ' v v' v_c v'_c res res' vis vis' ℓ α₀ β₀ β β' α α'
+      τ_p τ'_p τ_f τs τs' hv hv' ha hb hp hc hs hseq hd hf ht hvis ih ihf Λ hΛ
     exact .resLoan hv hv' ha hb hp
-      (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ)) hs hseq hd hf ht
+      (ih (insert ℓ Λ) (Finset.insert_subset_insert ℓ hΛ)) hs hseq hd hf ht hvis
   case resBorrow =>
     intros
     exact .resBorrow (by assumption) (by assumption) (by assumption)

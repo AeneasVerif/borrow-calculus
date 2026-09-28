@@ -1355,7 +1355,7 @@ private theorem Value.nonreserved_loan_cases {v : Value} {ℓ : LoanId}
   · exact .inl h
   · exact .inr (.inl h)
   · exact .inr (.inr h)
-  · obtain ⟨vis, a₀, a, p, c, b₀, b, f, ts, rfl⟩ := h
+  · obtain ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ := h
     cases hn
   · obtain ⟨vis, b₀, b, f, ts, c, rfl⟩ := h
     cases hn
@@ -1402,7 +1402,7 @@ private theorem Env.dissolve_reservedLoan_compare {allowDead : Bool}
     cases hd₀
   rcases Value.loanId_eq_some_iff.mp hid' with
     ⟨vis, a₀, a, f, ts, rfl⟩ | ⟨vis, a, f, ts, rfl⟩ | ⟨vis, a, c, rfl⟩ |
-    ⟨vis, a₀, a, p, c, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
+    ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
   · obtain ⟨q', vis', a', ts', hw', _, _, _⟩ :=
       Env.dissolve_mutLoanOrigin hb hwb hwl hlinks hr'
     exact (clash hw' rfl rfl).elim
@@ -1418,7 +1418,7 @@ private theorem Env.dissolve_reservedLoan_compare {allowDead : Bool}
       apply hw.loanSet_subset
       rcases Value.loanId_eq_some_iff.mp hid₀ with
         ⟨vis, a₀, a, f, ts, he⟩ | ⟨vis, a, f, ts, he⟩ | ⟨vis, a, c, he⟩ |
-        ⟨vis, a₀, a, p, c, b₀, b, f, ts, he⟩ | ⟨vis, b₀, b, f, ts, c, he⟩
+        ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, he⟩ | ⟨vis, b₀, b, f, ts, c, he⟩
       · simp [he, Value.loanSet, Value.loans]
       · simp [he, Value.loanSet, Value.loans]
       · simp [he, Value.loanSet, Value.loans]
@@ -1515,7 +1515,7 @@ theorem Env.dissolve_loanUnique {allowDead : Bool}
     intro ρ ρ' w w' hr hr' hi hi' hn
     rcases Value.loanId_eq_some_iff.mp hi with
       ⟨vis, a₀, a, f, ts, rfl⟩ | ⟨vis, a, f, ts, rfl⟩ | ⟨vis, a, c, rfl⟩ |
-      ⟨vis, a₀, a, p, c, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
+      ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
     · exact (hn rfl).elim
     · exact (hn rfl).elim
     · exact (hn rfl).elim

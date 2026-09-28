@@ -47,10 +47,13 @@ theorem CyclicRepr.toBC_subtype
     (hw : w.WellFormed D Δ Γ Α allow) :
     BC.Subtype D Δ.toBC Γ Α w.toBC v.toBC := by
   cases v with
-  | resLoan vis ℓ a₀ α p c b₀ β f ts =>
+  | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
       obtain ⟨d, rfl, hr⟩ := h.invert
-      cases vis with
-      | false => exact .refl (by simp only [Value.toBC])
+      cases res with
+      | false =>
+          cases vis with
+          | false => exact .refl (by simp only [Value.toBC])
+          | true => exact .refl (by simp only [Value.toBC])
       | true =>
           have hb' := hb.subread (.resLoan rfl rfl (.base rfl rfl))
             (.resLoan rfl rfl (.base rfl rfl))

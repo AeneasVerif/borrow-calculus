@@ -64,8 +64,9 @@ def CyclicRepr (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) :
       vis' = vis ∧ ℓ' = ℓ ∧ α' = α ∧
       BC.SharedSubtype D Δ.toBC Γ τ'_f τ_f ∧
       List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) τ'_s τ_s
-  | .resLoan vis ℓ a₀ α p c b₀ β f ts, .resLoan vis' k a'₀ α' p' c' b'₀ β' f' ts' =>
-      (vis', k, a'₀, α', p', b'₀, β', f', ts') = (vis, ℓ, a₀, α, p, b₀, β, f, ts) ∧
+  | .resLoan res ℓ a₀ α p c vis b₀ β f ts, .resLoan res' k a'₀ α' p' c' vis' b'₀ β' f' ts' =>
+      (res', k, a'₀, α', p', vis', b'₀, β', f', ts') =
+        (res, ℓ, a₀, α, p, vis, b₀, β, f, ts) ∧
         CyclicRepr D Δ Γ c c'
   | .resBorrow ℓ a₀ α p ts b₀ β f, .resBorrow k a'₀ α' p' ts' b'₀ β' f' =>
       (k, a'₀, α', p', b'₀, β', f') = (ℓ, a₀, α, p, b₀, β, f) ∧

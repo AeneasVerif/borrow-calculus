@@ -186,9 +186,12 @@ private theorem Value.EndLifetimes.toBCShape
       exact latestFuture_shape_end hf hlen hs
   | resLoan hsource hout hp hc hf hlen hs ih =>
       subst_vars
-      rename_i c c' vis ℓ α₀ β₀ β α p p' f f' ts ts'
-      cases vis with
-      | false => simpa only [Value.toBC, BC.Value.shape] using latestFuture_shape_end hf hlen hs
+      rename_i c c' res vis ℓ α₀ β₀ β α p p' f f' ts ts'
+      cases res with
+      | false =>
+          cases vis with
+          | false => simpa only [Value.toBC] using latestFuture_shape_end hf hlen hs
+          | true => simpa only [Value.toBC, BC.Value.shape] using latestFuture_shape_end hf hlen hs
       | true => simpa only [Value.toBC, BC.Value.shape] using ih
   | resBorrow hsource hout hp hlen hs hf =>
       subst_vars

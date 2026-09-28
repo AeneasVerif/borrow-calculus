@@ -14,7 +14,7 @@ mutual
 /-- Mutable and cyclic loan identifiers reachable without crossing a pointer
     indirection. Shared loans are transparent but are not dependency targets. -/
 def Value.zeroLoans : Value → List LoanId
-  | .resLoan _ ℓ _ _ _ v _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ v => ℓ :: v.zeroLoans
+  | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ v => ℓ :: v.zeroLoans
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.zeroLoans
   | .mutLoan _ ℓ _ _ _ _ => [ℓ]
   | .cyclicMutLoan _ ℓ _ _ _ => [ℓ]
@@ -244,7 +244,7 @@ theorem Value.zeroLoans_read {v : Value} {ℓ : LoanId} (h : ℓ ∈ v.zeroLoans
     | h n ih =>
       intro v hsize hmem
       cases v with
-      | resLoan vis id α₀ α p c β₀ β f ts =>
+      | resLoan res id α₀ α p c vis β₀ β f ts =>
           simp only [Value.zeroLoans, List.mem_cons] at hmem
           rcases hmem with rfl | hmem
           · exact ⟨[], _, .base rfl rfl, rfl, rfl⟩
@@ -393,7 +393,7 @@ mutual
     the zero-distance loan list in its current value. -/
 def Value.ownerZeroKeys : Value → List (LoanId × List LoanId)
   | .mutBorrow ℓ _ _ _ v | .cyclicMutBorrow ℓ _ _ _ v
-  | .resLoan _ ℓ _ _ _ v _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ v =>
+  | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ v =>
       (ℓ, v.zeroLoans) :: v.ownerZeroKeys
   | .var _ v | .box v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v | .deadMutBorrow _ _ _ (some v) | .deadShrBorrow _ _ (some v)
@@ -445,8 +445,8 @@ theorem Subtype.ownerZeroKeys {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst hs; subst ht
     simp only [Value.ownerZeroKeys, hc.zeroLoans, ih]
   case resLoan =>
-    intro Α Λ source target c c' vis vis' ℓ α₀ β₀ β β' α α'
-      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty ih ihf
+    intro Α Λ source target c c' res res' vis vis' ℓ α₀ β₀ β β' α α'
+      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf
     subst hs; subst ht
     simp only [Value.ownerZeroKeys, hc.zeroLoans, ih]
   case cyclicMutBorrow | cyclicResLoan | resBorrow | cyclicResBorrow
@@ -538,7 +538,7 @@ theorem Value.ownerZeroKeys_read {v : Value} {ℓ : LoanId} {zs : List LoanId}
           · exact ⟨[], _, v, .base rfl rfl, rfl, rfl⟩
           · obtain ⟨P, w, d, hr, hc, hz⟩ := ih (sizeOf v) (by simp at hn; omega) h rfl
             exact ⟨.cycle :: P, w, d, .cyclicMutBorrow rfl rfl hr, hc, hz⟩
-      | resLoan vis id α₀ α p c β₀ β f ts =>
+      | resLoan res id α₀ α p c vis β₀ β f ts =>
           simp only [Value.ownerZeroKeys, List.mem_cons, Prod.mk.injEq] at h
           rcases h with ⟨rfl, rfl⟩ | h
           · exact ⟨[], _, c, .base rfl rfl, rfl, rfl⟩

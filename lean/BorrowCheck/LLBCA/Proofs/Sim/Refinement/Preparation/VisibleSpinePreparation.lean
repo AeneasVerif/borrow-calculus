@@ -43,8 +43,8 @@ theorem InitialViews.visibleViewSpine
               obtain ⟨out', hs', ho⟩ := ih hc hs.2
               exact ⟨out', ⟨hs.1, hs'⟩, ho⟩
           | var | deref | cycle | bot | field => cases hs
-      | resLoan vis ℓ a₀ a p child b₀ b f ts =>
-          cases vis with
+      | resLoan res ℓ a₀ a p child vis b₀ b f ts =>
+          cases res with
           | false =>
               cases e with
               | var | deref | loan | cycle | bot | field => cases hs
@@ -121,8 +121,8 @@ theorem CyclicRepr.visibleViewSpine
               obtain ⟨out', hs', ho⟩ := ih hc hs.2
               exact ⟨out', ⟨hs.1, hs'⟩, ho⟩
           | var | deref | cycle | bot | field => cases hs
-      | resLoan vis ℓ a₀ a p child b₀ b f ts =>
-          cases vis with
+      | resLoan res ℓ a₀ a p child vis b₀ b f ts =>
+          cases res with
           | false =>
               cases e with
               | var | deref | loan | cycle | bot | field => cases hs
@@ -203,9 +203,9 @@ theorem CyclicRepr.visible_spine_image
       | true =>
           simp only [Value.toBC] at heq
           exact ih hc hs hs' (BC.Value.shrLoan.inj heq).2
-  | @resLoan source out child vis ℓ a₀ b₀ b a p f ts P Q hv hp hr ih =>
+  | @resLoan source out child res vis ℓ a₀ b₀ b a p f ts P Q hv hp hr ih =>
       subst_vars
-      cases vis with
+      cases res with
       | false => cases hs
       | true =>
           obtain ⟨child', rfl, hc⟩ := h.invert
@@ -303,15 +303,15 @@ theorem CyclicRepr.write_visible_image
           obtain ⟨out', hw', heq'⟩ := ih hc hs (BC.Value.shrLoan.inj heq).2
           refine ⟨.shrLoan true ℓ a out', .shrLoan rfl rfl rfl hw', ?_⟩
           simp only [Value.toBC, heq']
-  | @resLoan source new target child child' vis ℓ a₀ b₀ b a p f ts P Q hv hp hout hw ih =>
+  | @resLoan source new target child child' res vis ℓ a₀ b₀ b a p f ts P Q hv hp hout hw ih =>
       subst_vars
-      cases vis with
+      cases res with
       | false => cases hs
       | true =>
           obtain ⟨child, rfl, hc⟩ := h.invert
           simp only [Value.toBC, BC.Value.resLoan.injEq, true_and, and_true] at heq
           obtain ⟨out', hw', heq'⟩ := ih hc hs heq
-          refine ⟨.resLoan true ℓ a₀ a p out' b₀ b f ts, .resLoan rfl rfl rfl hw', ?_⟩
+          refine ⟨.resLoan true ℓ a₀ a p out' vis b₀ b f ts, .resLoan rfl rfl rfl hw', ?_⟩
           simp only [Value.toBC, heq']
   | fieldTuple hv hget hp hout hw ih =>
       subst_vars

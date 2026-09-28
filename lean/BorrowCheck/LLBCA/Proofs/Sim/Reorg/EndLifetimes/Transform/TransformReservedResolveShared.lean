@@ -26,8 +26,8 @@ private noncomputable def Value.resolveReservedAt (consumed : LoanId) (returned 
   | .fakeMutLoan a v => .fakeMutLoan a (Value.resolveReservedAt consumed returned v)
   | .shrLoan vis k a v => .shrLoan vis k a (Value.resolveReservedAt consumed returned v)
   | .deadShrBorrow a t (some v) => .deadShrBorrow a t (some (Value.resolveReservedAt consumed returned v))
-  | .resLoan vis k a₀ a p v b₀ b f ts =>
-      .resLoan vis k a₀ a p (Value.resolveReservedAt consumed returned v) b₀ b f ts
+  | .resLoan res k a₀ a p v vis b₀ b f ts =>
+      .resLoan res k a₀ a p (Value.resolveReservedAt consumed returned v) vis b₀ b f ts
   | .activatedResLoan a p c b f v => .activatedResLoan a p c b f (Value.resolveReservedAt consumed returned v)
   | .activatedResBorrow a p b f v => .activatedResBorrow a p b f (Value.resolveReservedAt consumed returned v)
   | .box v => .box (Value.resolveReservedAt consumed returned v)

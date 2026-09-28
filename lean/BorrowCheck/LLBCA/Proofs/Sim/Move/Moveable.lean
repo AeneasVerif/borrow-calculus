@@ -510,13 +510,13 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         have hescape : BC.Forgettable D Δ.toBC Γ ∅ false μ → v.StructMoveable D Δ Γ :=
           fun hf => Forgettable.structMoveable hD hwf hal (Forgettable.of_toBC hD hwf hto hf)
         apply Value.toBC_cases hto
-        case resLoanVisible =>
-            intro ℓ α₀ α p c β₀ β f ts hv he
+        case resLoanReserved =>
+            intro ℓ α₀ α p c vis β₀ β f ts hv he
             subst hv; subst he
             rcases BC.Subtype.isMoveable_inv_resLoan hstf hmv with hf | ⟨hd, hm⟩
             · exact hescape hf
             · exact (hd.not_live hal.2.2.2.1).elim
-        case resLoanHidden =>
+        case resLoanVisible =>
             intro ℓ α₀ α p c β₀ β f ts hv he
             subst hv; subst he
             rcases BC.Subtype.isMoveable_inv_mutLoan hstf hmv with hf | ⟨hd, hm⟩
@@ -524,6 +524,10 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             · rcases hd with he | hd
               · cases he
               · exact (hd.not_live hal.2.2.2.1).elim
+        case resLoanHidden =>
+            intros
+            subst_vars
+            exact ((hwf.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
         case resBorrow | cyclicResBorrow =>
             intros
             subst_vars
@@ -838,7 +842,7 @@ counting apparatus below mirrors `Value.pendingCount` /
 mutual
 def Value.cyclicMutLoanCount : Value → Nat
   | .lit _ => 0
-  | .resLoan _ _ _ _ _ v _ _ _ _ | .activatedResLoan _ _ _ _ _ v
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ v => v.cyclicMutLoanCount
   | .resBorrow .. | .cyclicResBorrow .. => 0
   | .var _ v => v.cyclicMutLoanCount
@@ -880,7 +884,7 @@ private def Value.cyclicMutLoanCountAt : Value → PathElems → Option Nat
       | .cyclicMutBorrow _ _ _ _ v, .cycle => v.cyclicMutLoanCountAt P
       | .virtualMutLoan _ _ v _ _, .loan => v.cyclicMutLoanCountAt P
       | .fakeMutLoan _ v, .loan => v.cyclicMutLoanCountAt P
-      | .resLoan _ _ _ _ _ v _ _ _ _, .loan => v.cyclicMutLoanCountAt P
+      | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => v.cyclicMutLoanCountAt P
       | .activatedResLoan _ _ _ _ _ v, .loan => v.cyclicMutLoanCountAt P
       | .activatedResBorrow _ _ _ _ v, .loan => v.cyclicMutLoanCountAt P
       | .cyclicResLoan _ _ _ _ _ _ v, .loan => v.cyclicMutLoanCountAt P

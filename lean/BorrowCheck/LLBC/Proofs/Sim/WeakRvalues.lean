@@ -72,9 +72,9 @@ theorem EvalRv.weak_bindings_preserves {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
       have hvc := hp.read_at_output.weak_value hb
       have htp := (hpc.wellFormed_iff hD).mpr hvc.toBC
       have htf := (hpf.wellFormed_iff hD).mp htp
-      have hnew : (Value.resLoan true ℓ α (some α) tp vc β β tf []).WeakWellFormed D Δ :=
+      have hnew : (Value.resLoan true ℓ α (some α) tp vc true β β tf []).WeakWellFormed D Δ :=
         ⟨hvc, hpc.symm, hpf, htp, htf, by simp⟩
-      have hcomp : BC.Compat D vc.toBC (Value.resLoan true ℓ α (some α) tp vc β β tf []).toBC := by
+      have hcomp : BC.Compat D vc.toBC (Value.resLoan true ℓ α (some α) tp vc true β β tf []).toBC := by
         simp only [Value.toBC, latestFuture]
         exact (BC.Compat.resLoan rfl hpc (hpc.symm.trans hpf) (.refl rfl)).symm
       apply WeakOperands.bindings_cons (hw.weak_bindings hD hΔ hb hnew hp.read_at_output hcomp)

@@ -47,11 +47,11 @@ structure Env.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     ∃ (π_l : Path) (vis : Bool) (α : Option Lifetime)
       (τ_f : BC.Value) (τs : List BC.Value),
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) ∧ CompatType D v_c τ_f
-  rlRbCompat : ∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+  rlRbCompat : ∀ {π_l π_b : Path} {res vis : Bool} {ℓ : LoanId}
       {α_l₀ α_b₀ α_b β_l₀ β_b₀ β_l : Lifetime}
       {α_l β_b : Option Lifetime} {τ_p_l τ_p_b τ_f_l τ_f_b : BC.Value}
       {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
-    EnvRead Ω π_l (.resLoan vis ℓ α_l₀ α_l τ_p_l v_c β_l₀ β_l τ_f_l τ_s_l) →
+    EnvRead Ω π_l (.resLoan res ℓ α_l₀ α_l τ_p_l v_c vis β_l₀ β_l τ_f_l τ_s_l) →
     EnvRead Ω π_b (.resBorrow ℓ α_b₀ α_b τ_p_b τ_s_b β_b₀ β_b τ_f_b) →
     BC.Compat D τ_f_l τ_f_b
   crlCrbCompat : ∀ {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
@@ -219,11 +219,14 @@ theorem Value.WeakWellFormed.toBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value}
       | some v =>
           obtain ⟨hc, hv, hτ⟩ := h
           simpa only [Value.toBC, BC.Value.WellFormed] using hτ
-  | resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f ts =>
+  | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f ts =>
       obtain ⟨hc, hcp, hpf, hp, hf, hs⟩ := h
       obtain ⟨hfuture, hfc⟩ := weak_latestFuture hf hs
-      cases vis with
-      | false => simpa only [Value.toBC, BC.Value.WellFormed] using hfuture
+      cases res with
+      | false =>
+          cases vis with
+          | false => simpa only [Value.toBC] using hfuture
+          | true => simpa only [Value.toBC, BC.Value.WellFormed] using hfuture
       | true =>
           simp only [Value.toBC, BC.Value.WellFormed]
           exact ⟨(weak_compat_view hcp).symm, hpf.trans hfc, hp,

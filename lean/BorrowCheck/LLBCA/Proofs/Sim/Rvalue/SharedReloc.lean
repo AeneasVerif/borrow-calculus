@@ -350,7 +350,7 @@ private theorem placeEval_toBC_noShrDeref {Δ : TyVarCtx}
       have halW := hpeel.allValidLifetimes hal
       have hlocalW := hpeel.closedCycles hlocal
       have htoW := hpeel.toBC hto
-      obtain ⟨ℓ, a₀, current, b₀, b, f₀, ts, rfl, hβ, hcurrent, hlatest⟩ :=
+      obtain ⟨ℓ, a₀, current, vis, b₀, b, f₀, ts, rfl, hβ, hcurrent, hlatest⟩ :=
         Value.toBC_liveResLoan_inv hwfW halW hlocalW hpeel.notHidden htoW hl
       obtain ⟨out, Pi_l, hpe, htoOut, hup, hreal, hnh⟩ :=
         ih rfl current ((⟨pre.pos, pre.projs ++ Pi_h⟩ : Path) ++ [PathElem.loan])
@@ -699,24 +699,24 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
   generalize hnew :
     Value.shrLoan true ℓ (some α) v_l = new at hwrite
   induction hwrite generalizing accessed Λ v_l Α with
-  | @resLoan _ _ _ current current' vis k a₀ b₀ b a p f ts P Q
+  | @resLoan _ _ _ current current' res vis k a₀ b₀ b a p f ts P Q
       hroot hPi hout hwriteInner ih =>
       subst hroot
       subst hout
       subst hPi
       have himage := hsupport.imageStep (by intros; simp)
-      have hvisible : vis = true := by
-        cases vis with
+      have hreserved : res = true := by
+        cases res with
         | false => simp [Value.ImagePathStep] at himage
         | true => rfl
-      subst vis
+      subst res
       cases hread with
       | resLoan hroot' hPi' hreadInner =>
           injection hroot'
           subst_vars
           injection hPi' with hhead hrest
           subst hrest
-          rename_i current k a₀ b₀ b a p f ts
+          rename_i current vis k a₀ b₀ b a p f ts
           have hk : k ∈ Λ := hvalid (by simp [Value.loanSet, Value.loans])
           have hvalidInner : current.loanSet ⊆ Λ := by
             intro j hj
@@ -728,6 +728,7 @@ private theorem WriteRead.write_freshSharedLoan_subtype {Δ : TyVarCtx}
             (hsupport.tail rfl) hwfRoot.2.2.2.1 rfl
           refine .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl)
             ?_ (List.prefix_refl _) hwfRoot.2.2.2.2.2.2.1 ?_ ?_ ?_
+            hwfRoot.2.2.2.2.2.2.2.2.1
           · simpa only [Finset.insert_eq_of_mem hk] using hinnerSub
           · intro he; cases he
           · intro he; cases he

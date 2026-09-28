@@ -20,7 +20,7 @@ def Value.pathToLLBC : Value → PathElems → Option LLBC.PathElems
   | .fakeMutLoan _ v, .loan :: P => v.pathToLLBC P
   | .activatedResBorrow _ _ _ _ v, .loan :: P
   | .activatedResLoan _ _ _ _ _ v, .loan :: P => v.pathToLLBC P
-  | .resLoan _ _ _ _ _ v _ _ _ _, .loan :: P
+  | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan :: P
   | .cyclicResLoan _ _ _ _ _ _ v, .loan :: P => (v.pathToLLBC P).map (.loan :: ·)
   | .bot (some v) _, .bot :: P => v.pathToLLBC P
   | .shrLoan _ _ _ v, .loan :: P => (v.pathToLLBC P).map (.loan :: ·)

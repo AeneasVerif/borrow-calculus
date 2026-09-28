@@ -130,7 +130,7 @@ private theorem Value.AllValidLifetimes.mutLoansLive_killSet
       generalizing v with
   | h n ih =>
     cases v with
-    | resLoan vis ℓ α₀ α p w β₀ β f ts =>
+    | resLoan res ℓ α₀ α p w vis β₀ β f ts =>
         simp only [Value.noLifetimeFor] at hnone
         change w.MutLoansLive (Γ.killSet Alpha)
         exact ih w.depth (by simp [Value.depth] at hdepth ⊢; omega)

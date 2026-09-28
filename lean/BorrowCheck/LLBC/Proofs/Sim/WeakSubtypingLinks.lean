@@ -13,14 +13,14 @@ theorem Env.ReservedRecordsRel.weak_rlRbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Ω Ω' : Env} (h : Env.ReservedRecordsRel D Δ Γ Ω Ω')
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hw : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
-    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId}
+    {π_l π_b : Path} {res vis : Bool} {ℓ : LoanId}
     {α_l₀ α_b₀ α_b β_l₀ β_b₀ β_l : Lifetime}
     {α_l β_b : Option Lifetime} {p_l p_b f_l f_b : BC.Value}
     {ts_l ts_b : List BC.Value} {vc : Value}
-    (hl : EnvRead Ω' π_l (.resLoan vis ℓ α_l₀ α_l p_l vc β_l₀ β_l f_l ts_l))
+    (hl : EnvRead Ω' π_l (.resLoan res ℓ α_l₀ α_l p_l vc vis β_l₀ β_l f_l ts_l))
     (hb : EnvRead Ω' π_b (.resBorrow ℓ α_b₀ α_b p_b ts_b β_b₀ β_b f_b)) :
     BC.Compat D f_l f_b := by
-  obtain ⟨ρ_l, vis₀, a₀, p₀, c₀, b₀, ts₀, hl₀, hp, hpos, htrace⟩ :=
+  obtain ⟨ρ_l, res₀, vis₀, a₀, p₀, c₀, b₀, ts₀, hl₀, hp, hpos, htrace⟩ :=
     h.resLoan_origin hl
   obtain ⟨ρ_b, a₁, ts₁, b₁, f₁, hb₀, hf, hpos', htrace'⟩ :=
     h.resBorrow_origin hb

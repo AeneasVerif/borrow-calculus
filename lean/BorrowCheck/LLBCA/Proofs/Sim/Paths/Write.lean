@@ -89,10 +89,10 @@ private theorem WriteRead.fieldTuple_inv
 
   | fieldAdt hv hlookup' hPi hinner => simp only [reduceCtorEq] at *
 
-private theorem WriteRead.resLoan_inv {vis : Bool} {ℓ : LoanId}
+private theorem WriteRead.resLoan_inv {res vis : Bool} {ℓ : LoanId}
     {α₀ β₀ β : Lifetime} {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
     {v out : Value} {Pi : PathElems}
-    (h : WriteRead (.resLoan vis ℓ α₀ α p v β₀ β f ts) (.loan :: Pi) out) :
+    (h : WriteRead (.resLoan res ℓ α₀ α p v vis β₀ β f ts) (.loan :: Pi) out) :
     WriteRead v Pi out := by
   cases h with
   | resLoan hv hp hi =>
@@ -460,8 +460,8 @@ private theorem reserved_image_step {v : Value} {τ : BC.Value} {e : PathElem}
     (hr : v.ReservedImage τ) (hs : v.ImagePathStep e) :
     ∃ α p c β f, τ = .resLoan α p c β f := by
   cases v with
-  | resLoan vis ℓ α₀ α p c β₀ β f ts =>
-      cases vis with
+  | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
+      cases res with
       | false =>
           cases e with
           | var | deref | loan | bot | cycle | field => simp [Value.ImagePathStep] at hs
@@ -500,17 +500,17 @@ private theorem writeRead_hidden_elim {v out : Value} {τ : BC.Value}
 
 private theorem imageStep_resLoan_inv {v : Value} {α β : Option Lifetime} {p c f : BC.Value}
     (hs : v.ImagePathStep .loan) (hto : v.toBC = .resLoan α p c β f) :
-    ∃ ℓ α₀ v_c β₀ β_l f_l ts,
-      v = .resLoan true ℓ α₀ α p v_c β₀ β_l f_l ts ∧
+    ∃ ℓ α₀ v_c vis β₀ β_l f_l ts,
+      v = .resLoan true ℓ α₀ α p v_c vis β₀ β_l f_l ts ∧
       β = some β_l ∧ v_c.toBC = c ∧ latestFuture f_l ts = f := by
   cases v with
-  | resLoan vis ℓ α₀ α_l p_l v_c β₀ β_l f_l ts =>
-      cases vis with
+  | resLoan res ℓ α₀ α_l p_l v_c vis β₀ β_l f_l ts =>
+      cases res with
       | false => simp [Value.ImagePathStep] at hs
       | true =>
           simp only [Value.toBC, BC.Value.resLoan.injEq] at hto
           obtain ⟨rfl, rfl, hc, rfl, hf⟩ := hto
-          exact ⟨ℓ, α₀, v_c, β₀, β_l, f_l, ts, rfl, rfl, hc, hf⟩
+          exact ⟨ℓ, α₀, v_c, vis, β₀, β_l, f_l, ts, rfl, rfl, hc, hf⟩
   | fakeMutLoan => simp [Value.toBC] at hto
   | shrLoan vis =>
       cases vis with
@@ -596,7 +596,7 @@ theorem write_toBC_along_access {Γ : BC.LftCtx}
       intro old_l new_l read_l Pi_l hguard hto_old hread hwl hreal
       have himage := hreal.imageStep hguard
       obtain ⟨c, Q, hchild, rfl, hrealInner⟩ := hreal.cons_inv hguard
-      obtain ⟨ℓ, α₀, v_c, β₀, β_l, f_l, ts, rfl, rfl, hto_c, hto_f⟩ :=
+      obtain ⟨ℓ, α₀, v_c, vis, β₀, β_l, f_l, ts, rfl, rfl, hto_c, hto_f⟩ :=
         imageStep_resLoan_inv himage hto_old
       simp only [BC.PathElem.toLLBCA, Value.childAt, Option.some.injEq] at hchild
       subst hchild

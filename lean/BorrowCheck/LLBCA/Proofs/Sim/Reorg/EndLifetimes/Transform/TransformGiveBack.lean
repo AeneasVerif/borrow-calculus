@@ -2545,7 +2545,7 @@ private theorem giveBack_loanId_mem {Ω : Env} {π : Path} {v : Value}
   refine hread.loanSet_subset ?_
   rcases Value.loanId_eq_some_iff.mp hid with
     ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, w, rfl⟩ |
-    ⟨vis, α₀, α, p, c, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, c, rfl⟩
+    ⟨res, α₀, α, p, c, vis, β₀, β, f, ts, rfl⟩ | ⟨vis, β₀, β, f, ts, c, rfl⟩
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
   · simp [Value.loanSet, Value.loans]
@@ -2599,7 +2599,7 @@ theorem Env.giveBack_loanUnique {Δ : TyVarCtx} {allowDead : Bool}
     intro π ℓ v hread hid
     rcases Value.loanId_eq_some_iff.mp hid with
       ⟨vis, γ₀, γ, σ_f, σs, rfl⟩ | ⟨vis, γ, σ_f, σs, rfl⟩ |
-        ⟨vis, γ, w, rfl⟩ | ⟨vis, a₀, a, p, c, b₀, b, f, ts, rfl⟩ |
+        ⟨vis, γ, w, rfl⟩ | ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ |
         ⟨vis, b₀, b, f, ts, c, rfl⟩
     · obtain ⟨π₀, vis₀, δ, δs, hsource, _, _, hret⟩ :=
         Env.giveBack_mutLoanOrigin hborrow hwrite_b hwrite_l hlinks hread
@@ -2630,11 +2630,11 @@ theorem Env.giveBack_loanUnique {Δ : TyVarCtx} {allowDead : Bool}
           hread hread' hret hret'
       rcases Value.loanId_eq_some_iff.mp hid with
         ⟨vis, γ₀, γ, σ_f, σs, rfl⟩ | ⟨vis, γ, σ_f, σs, rfl⟩ |
-          ⟨vis, γ, w, rfl⟩ | ⟨vis, a₀, a, p, c, b₀, b, f, ts, rfl⟩ |
+          ⟨vis, γ, w, rfl⟩ | ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ |
           ⟨vis, b₀, b, f, ts, c, rfl⟩
       · rcases Value.loanId_eq_some_iff.mp hid' with
           ⟨vis', γ'₀, γ', σ'_f, σs', rfl⟩ | ⟨vis', γ', σ'_f, σs', rfl⟩ |
-            ⟨vis', γ', w', rfl⟩ | ⟨vis', a₀', a', p', c', b₀', b', f', ts', rfl⟩ |
+            ⟨vis', γ', w', rfl⟩ | ⟨res', a₀', a', p', c', vis', b₀', b', f', ts', rfl⟩ |
             ⟨vis', b₀', b', f', ts', c', rfl⟩
         · exact EnvRead.mutLoan_paths_eq_of_branches hread hread'
             hpos hbranches
@@ -2644,7 +2644,7 @@ theorem Env.giveBack_loanUnique {Δ : TyVarCtx} {allowDead : Bool}
         · exact absurd hsame (by simp [Value.giveBackLoanKind])
       · rcases Value.loanId_eq_some_iff.mp hid' with
           ⟨vis', γ'₀, γ', σ'_f, σs', rfl⟩ | ⟨vis', γ', σ'_f, σs', rfl⟩ |
-            ⟨vis', γ', w', rfl⟩ | ⟨vis', a₀', a', p', c', b₀', b', f', ts', rfl⟩ |
+            ⟨vis', γ', w', rfl⟩ | ⟨res', a₀', a', p', c', vis', b₀', b', f', ts', rfl⟩ |
             ⟨vis', b₀', b', f', ts', c', rfl⟩
         · exact absurd hsame (by simp [Value.giveBackLoanKind])
         · exact EnvRead.cyclicMutLoan_paths_eq_of_branches hread hread'
@@ -2654,7 +2654,7 @@ theorem Env.giveBack_loanUnique {Δ : TyVarCtx} {allowDead : Bool}
         · exact absurd hsame (by simp [Value.giveBackLoanKind])
       · rcases Value.loanId_eq_some_iff.mp hid' with
           ⟨vis', γ'₀, γ', σ'_f, σs', rfl⟩ | ⟨vis', γ', σ'_f, σs', rfl⟩ |
-            ⟨vis', γ', w', rfl⟩ | ⟨vis', a₀', a', p', c', b₀', b', f', ts', rfl⟩ |
+            ⟨vis', γ', w', rfl⟩ | ⟨res', a₀', a', p', c', vis', b₀', b', f', ts', rfl⟩ |
             ⟨vis', b₀', b', f', ts', c', rfl⟩
         · exact absurd hsame (by simp [Value.giveBackLoanKind])
         · exact absurd hsame (by simp [Value.giveBackLoanKind])
@@ -2664,7 +2664,7 @@ theorem Env.giveBack_loanUnique {Δ : TyVarCtx} {allowDead : Bool}
         · exact absurd hsame (by simp [Value.giveBackLoanKind])
       · rcases Value.loanId_eq_some_iff.mp hid' with
           ⟨vis', γ'₀, γ', σ'_f, σs', rfl⟩ | ⟨vis', γ', σ'_f, σs', rfl⟩ |
-            ⟨vis', γ', w', rfl⟩ | ⟨vis', a₀', a', p', c', b₀', b', f', ts', rfl⟩ |
+            ⟨vis', γ', w', rfl⟩ | ⟨res', a₀', a', p', c', vis', b₀', b', f', ts', rfl⟩ |
             ⟨vis', b₀', b', f', ts', c', rfl⟩
         · exact absurd hsame (by simp [Value.giveBackLoanKind])
         · exact absurd hsame (by simp [Value.giveBackLoanKind])
@@ -2675,7 +2675,7 @@ theorem Env.giveBack_loanUnique {Δ : TyVarCtx} {allowDead : Bool}
         · exact absurd hsame (by simp [Value.giveBackLoanKind])
       · rcases Value.loanId_eq_some_iff.mp hid' with
           ⟨vis', γ'₀, γ', σ'_f, σs', rfl⟩ | ⟨vis', γ', σ'_f, σs', rfl⟩ |
-            ⟨vis', γ', w', rfl⟩ | ⟨vis', a₀', a', p', c', b₀', b', f', ts', rfl⟩ |
+            ⟨vis', γ', w', rfl⟩ | ⟨res', a₀', a', p', c', vis', b₀', b', f', ts', rfl⟩ |
             ⟨vis', b₀', b', f', ts', c', rfl⟩
         · exact absurd hsame (by simp [Value.giveBackLoanKind])
         · exact absurd hsame (by simp [Value.giveBackLoanKind])

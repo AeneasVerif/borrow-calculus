@@ -379,7 +379,7 @@ theorem Value.substLifetimes_borrowBound (σ : Lifetime → Lifetime) (v : Value
     simp only [Value.substLifetimes]
     assumption
   case resLoan =>
-    intro vis ℓ a₀ α p c b₀ β f ts ih
+    intro res ℓ a₀ α p c vis b₀ β f ts ih
     simp only [Value.substLifetimes, Value.zeroLoans, Value.BorrowBound]
     exact ⟨congrArg (List.cons _) ih.1, fun h => ⟨fun id hid => h.1 id (ih.1 ▸ hid), ih.2 h.2⟩⟩
   case cyclicResLoan =>

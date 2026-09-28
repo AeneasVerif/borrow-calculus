@@ -8,15 +8,15 @@ namespace BorrowCheck.LLBCA
 
 /-- Proof-only enumeration of the four retained reserved wrappers. -/
 inductive ReservedShell where
-  | loan (vis : Bool) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (p : BC.Value) (β₀ β : Lifetime) (f : BC.Value) (ts : List BC.Value)
+  | loan (res : Bool) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
+      (p : BC.Value) (vis : Bool) (β₀ β : Lifetime) (f : BC.Value) (ts : List BC.Value)
   | cyclicLoan (vis : Bool) (ℓ : LoanId) (β₀ β : Lifetime)
       (f : BC.Value) (ts : List BC.Value)
   | activatedLoan (α : Option Lifetime) (p c : BC.Value) (β : Option Lifetime) (f : BC.Value)
   | activatedBorrow (α : Option Lifetime) (p : BC.Value) (β : Option Lifetime) (f : BC.Value)
 
 def ReservedShell.wrap : ReservedShell → Value → Value
-  | .loan vis ℓ α₀ α p β₀ β f ts, c => .resLoan vis ℓ α₀ α p c β₀ β f ts
+  | .loan res ℓ α₀ α p vis β₀ β f ts, c => .resLoan res ℓ α₀ α p c vis β₀ β f ts
   | .cyclicLoan vis ℓ β₀ β f ts, c => .cyclicResLoan vis ℓ β₀ β f ts c
   | .activatedLoan α p c β f, v => .activatedResLoan α p c β f v
   | .activatedBorrow α p β f, v => .activatedResBorrow α p β f v
@@ -85,9 +85,12 @@ private theorem ReservedShell.shape {D Δ Γ source target}
     (s : ReservedShell) (h : Value.SharedTransform D Δ Γ source target) :
     (s.wrap target).toBC.shape = (s.wrap source).toBC.shape := by
   cases s with
-  | loan vis ℓ α₀ α p β₀ β f ts =>
-      cases vis with
-      | false => simp only [ReservedShell.wrap, Value.toBC]
+  | loan res ℓ α₀ α p vis β₀ β f ts =>
+      cases res with
+      | false =>
+          cases vis with
+          | false => simp only [ReservedShell.wrap, Value.toBC]
+          | true => simp only [ReservedShell.wrap, Value.toBC]
       | true => simpa only [ReservedShell.wrap, Value.toBC, BC.Value.shape] using h.shape
   | cyclicLoan vis =>
       cases vis with

@@ -73,13 +73,13 @@ theorem toBC_lit_inv {v : Value} {τ_lit : BC.Literal.Ty}
       rename_i hv hto hτ
       subst hτ
       exact Or.inr (Or.inr (Or.inr (Or.inl ⟨_, _, _, hv, hto⟩)))
-  case cyclicResLoanHidden =>
+  case cyclicResLoanHidden | resLoanHidden =>
       intros
       rename_i hv ht
       subst hv
       refine Or.inr (Or.inr (Or.inr (Or.inr ?_)))
       exact ⟨by simpa only [Value.toBC] using ht.symm, trivial⟩
-  case resLoanVisible | resLoanHidden | resBorrow | activatedResLoan
+  case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan
       | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
       intros
       simp only [reduceCtorEq] at *
@@ -290,12 +290,12 @@ theorem rvResBorrow_sim {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env} {p : BC.Place}
   obtain ⟨ℓ, hfreshSet⟩ := exists_freshLoanSet Ω.loanSet
   have hfresh : Ω.FreshLoan ℓ := by
     simpa only [Env.FreshLoan, Env.loanSet, List.mem_toFinset] using hfreshSet
-  let loan := Value.resLoan true ℓ α (some α) τ_p current β β τ_f []
+  let loan := Value.resLoan true ℓ α (some α) τ_p current true β β τ_f []
   let target := Value.resBorrow ℓ α α τ_p [] β (some β) τ_f
   have hloanWf : loan.WellFormed D Δ Γ ∅ := by
     simp only [loan, Value.WellFormed]
     exact ⟨.refl rfl, .refl rfl, hab, hc, hpc'.symm, hpf,
-      trivial, (by intro he; cases he), hwp, hwfF, by simp⟩
+      trivial, (by intro he; cases he), (by intro he; cases he), hwp, hwfF, by simp⟩
   have htargetWf : target.WellFormed D Δ Γ ∅ := by
     simp only [target, Value.WellFormed, latestFuture]
     exact ⟨.refl rfl, .refl rfl, hab, trivial, hpf, hwp, hwfF, by simp⟩

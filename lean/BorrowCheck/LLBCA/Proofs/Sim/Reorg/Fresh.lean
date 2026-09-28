@@ -1430,11 +1430,11 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case fakeMutLoanRight => intros; trivial
   case shrLoanRight => intros; trivial
   case resLoan =>
-    intro Α inside source c vis ℓ a₀ b₀ b γ p f ts hv ht hc hf ih hΑ hal hw
+    intro Α inside source c res vis ℓ a₀ b₀ b γ p f ts hv ht hc hf ih hΑ hal hw
     subst hv
     obtain ⟨Α_w, hw⟩ := hw
-    have hfutureWf := BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.2.2.2.2.1
-      hw.2.2.2.2.2.2.2.2.2.2
+    have hfutureWf := BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.2.2.2.2.2.1
+      hw.2.2.2.2.2.2.2.2.2.2.2
     have hfutureLive := BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.2.2.1
       hal.2.2.2.2.2.2.2
     have hmlWf : BC.Value.WellFormed D Δ.toBC (.mutLoan (some b) (latestFuture f ts)) :=
@@ -1744,14 +1744,15 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
     | succ n ih =>
         intro v Α allowDead hsize hΑ hal h
         cases v with
-        | resLoan vis ℓ a₀ γ p c b₀ b f ts =>
-            obtain ⟨hγ, hb, hab, hc, hcp, hpf, hseq, hhidden, hp, hf, hs⟩ := h
+        | resLoan res ℓ a₀ γ p c vis b₀ b f ts =>
+            obtain ⟨hγ, hb, hab, hc, hcp, hpf, hseq, hhidden, hvis, hp, hf, hs⟩ := h
             obtain ⟨hla, hlγ, hlb₀, hlb, hlc, hlp, hlf, hls⟩ := hal
             refine ⟨BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hlγ) hγ,
               BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hlb₀) hb,
               BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hla) hab,
               ih c ∅ _ (by simp at hsize; omega) BC.LftSet.empty_ne hlc hc,
-              hcp, hpf, subtypeSequence.addLive hD hfresh hΑ hf hlf hls hseq, ?_, hp, hf, hs⟩
+              hcp, hpf, subtypeSequence.addLive hD hfresh hΑ hf hlf hls hseq, ?_,
+              (fun hv => ((hvis hv).not_live hlb).elim), hp, hf, hs⟩
             intro hvis
             obtain ⟨hd, ht, hfc⟩ := hhidden hvis
             exact ⟨BC.LftDead.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hlγ) hd,
@@ -2031,7 +2032,7 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
         | some a => simp; omega)
   | resLoan he ha hb hp hc hm hs =>
       subst he
-      rename_i c p p' c' f view ts vis ℓ a₀ b₀ b γ γ' β'
+      rename_i c p p' c' f view ts res vis ℓ a₀ b₀ b γ γ' β'
       obtain ⟨hwc, hcp, hpf, hwp, hwf, hws⟩ := hwv
       obtain ⟨hla, hlγ, hlb₀, hlb, hlc, hlp, hlf, hls⟩ := hv
       let Ξ := BC.LftCtx.without (Γ.live ∪ Γ'.live) α
@@ -2590,23 +2591,23 @@ private theorem Env.WellFormedAndLive.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx} {
         (toBC_allLive (hwfb.2.2.2.1.weak h.declsWf) halb.2.2.2 rfl))
       (BC.Value.AllValidLifetimes.not_mem_lifetimes hfresh hall.2.1)
       htype
-  · intro π_l vis ℓ a₀ b₀ b γ p f ts c hl
+  · intro π_l res vis ℓ a₀ b₀ b γ p f ts c hl
     obtain ⟨π_b, a, β, p_b, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hl
     have hll := h.allLive_read hl
     have hlb := h.allLive_read hb
     obtain ⟨_, hwl⟩ := h.toWellFormed.wellFormed_read hl
     obtain ⟨_, hwb⟩ := h.toWellFormed.wellFormed_read hb
     exact ⟨π_b, a, β, p_b, f_b, ts_b, hb,
-      transport hwl.2.2.2.2.2.2.2.2.1 hll.2.2.2.2.2.1 hlb.2.2.2.2.1 hp,
+      transport hwl.2.2.2.2.2.2.2.2.2.1 hll.2.2.2.2.2.1 hlb.2.2.2.2.1 hp,
       transport hwb.2.2.2.2.2.2.1 hlb.2.2.2.2.2.1 hll.2.2.2.2.2.2.1 hf⟩
   · intro π_b ℓ a₀ a b₀ β p f ts hb
-    obtain ⟨π_l, vis, γ, b, p_l, f_l, ts_l, c, hl, hp, hf⟩ := h.rbToRl hb
+    obtain ⟨π_l, res, vis, γ, b, p_l, f_l, ts_l, c, hl, hp, hf⟩ := h.rbToRl hb
     have hll := h.allLive_read hl
     have hlb := h.allLive_read hb
     obtain ⟨_, hwl⟩ := h.toWellFormed.wellFormed_read hl
     obtain ⟨_, hwb⟩ := h.toWellFormed.wellFormed_read hb
-    exact ⟨π_l, vis, γ, b, p_l, f_l, ts_l, c, hl,
-      transport hwl.2.2.2.2.2.2.2.2.1 hll.2.2.2.2.2.1 hlb.2.2.2.2.1 hp,
+    exact ⟨π_l, res, vis, γ, b, p_l, f_l, ts_l, c, hl,
+      transport hwl.2.2.2.2.2.2.2.2.2.1 hll.2.2.2.2.2.1 hlb.2.2.2.2.1 hp,
       transport hwb.2.2.2.2.2.2.1 hlb.2.2.2.2.2.1 hll.2.2.2.2.2.2.1 hf⟩
   · intro π_l vis ℓ b₀ b f ts c hl
     obtain ⟨π_b, β, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hl

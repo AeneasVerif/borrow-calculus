@@ -36,8 +36,9 @@ def InitialViews (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) :
         InitialViewsList D Δ Γ vs ws
   | .bot (some v) τ, .bot (some w) σ =>
       τ = σ ∧ InitialViews D Δ Γ v w
-  | .resLoan vis ℓ α₀ α p v β₀ β f ts, .resLoan vis' k γ₀ γ p' w δ₀ δ f' ss =>
-      (vis, ℓ, α₀, α, p, β₀, β, f, ts) = (vis', k, γ₀, γ, p', δ₀, δ, f', ss) ∧
+  | .resLoan res ℓ α₀ α p v vis β₀ β f ts, .resLoan res' k γ₀ γ p' w vis' δ₀ δ f' ss =>
+      (res, ℓ, α₀, α, p, vis, β₀, β, f, ts) =
+        (res', k, γ₀, γ, p', vis', δ₀, δ, f', ss) ∧
         InitialViews D Δ Γ v w
   | .activatedResLoan α p c β f v, .activatedResLoan α' p' c' β' f' w =>
       (α, p, c, β, f) = (α', p', c', β', f') ∧ InitialViews D Δ Γ v w
@@ -59,7 +60,7 @@ theorem InitialViews.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (v : Value) : InitialViews D Δ Γ v v := by
   cases v with
   | resBorrow | cyclicResBorrow => rfl
-  | resLoan vis ℓ α₀ α p v β₀ β f ts | activatedResLoan α p c β f v
+  | resLoan res ℓ α₀ α p v vis β₀ β f ts | activatedResLoan α p c β f v
   | activatedResBorrow α p β f v | cyclicResLoan vis ℓ β₀ β f ts v =>
       exact ⟨rfl, InitialViews.refl v⟩
   | lit l => rfl
@@ -416,9 +417,12 @@ theorem InitialViews.toBC_eq {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case h_14 =>
       rcases h with ⟨hh, hc⟩
       cases hh
-      rename_i vis ℓ α₀ α p β₀ β f ts v w
-      cases vis with
-      | false => simp only [Value.toBC]
+      rename_i res ℓ α₀ α p v vis β₀ β f ts w
+      cases res with
+      | false =>
+          cases vis with
+          | false => simp only [Value.toBC]
+          | true => simp only [Value.toBC]
       | true => simp only [Value.toBC, InitialViews.toBC_eq hc]
   case h_15 | h_16 =>
       rcases h with ⟨hh, hc⟩

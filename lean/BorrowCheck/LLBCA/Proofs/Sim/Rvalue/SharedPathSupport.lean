@@ -59,9 +59,12 @@ theorem Value.ReservedImage.not_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : v.ReservedImage (.mutBorrow α p c)) (hw : v.WellFormed D Δ Γ Α)
     (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles) : False := by
   cases v with
-  | resLoan vis =>
-      cases vis with
-      | false => simp [Value.ReservedImage, Value.toBC] at h
+  | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
+      cases res with
+      | false =>
+          cases vis with
+          | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
+          | true => simp [Value.ReservedImage, Value.toBC] at h
       | true => simp [Value.ReservedImage, Value.toBC] at h
   | cyclicResLoan vis =>
       cases vis with
@@ -79,12 +82,15 @@ theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     (h : v.ReservedImage (.mutLoan α f)) (hw : v.WellFormed D Δ Γ Α)
     (hal : v.AllValidLifetimes Γ) (hd : BC.LftDead Γ α) : False := by
   cases v with
-  | resLoan vis =>
-      cases vis with
+  | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
+      cases res with
       | false =>
-          simp only [Value.ReservedImage, Value.toBC, BC.Value.mutLoan.injEq] at h
-          rw [← h.1.1] at hd
-          exact hd.not_live hal.2.2.2.1
+          cases vis with
+          | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
+          | true =>
+              simp only [Value.ReservedImage, Value.toBC, BC.Value.mutLoan.injEq] at h
+              rw [← h.1.1] at hd
+              exact hd.not_live hal.2.2.2.1
       | true => simp [Value.ReservedImage, Value.toBC] at h
   | cyclicResLoan vis =>
       cases vis with
@@ -107,17 +113,20 @@ theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles)
     (hg : ∀ ℓ a w, v ≠ .shrLoan false ℓ a w)
     (he : v.toBC = .resLoan α p c β f) (ha : BC.LftLiveNonempty Γ α) :
-    ∃ ℓ a₀ current b₀ b f₀ ts,
-      v = .resLoan true ℓ a₀ α p current b₀ b f₀ ts ∧
+    ∃ ℓ a₀ current vis b₀ b f₀ ts,
+      v = .resLoan true ℓ a₀ α p current vis b₀ b f₀ ts ∧
       β = some b ∧ current.toBC = c ∧ latestFuture f₀ ts = f := by
   cases v with
-  | resLoan vis ℓ a₀ a p₀ current b₀ b f₀ ts =>
-      cases vis with
-      | false => simp [Value.toBC] at he
+  | resLoan res ℓ a₀ a p₀ current vis b₀ b f₀ ts =>
+      cases res with
+      | false =>
+          cases vis with
+          | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
+          | true => simp [Value.toBC] at he
       | true =>
           simp only [Value.toBC, BC.Value.resLoan.injEq] at he
           obtain ⟨rfl, rfl, hcurrent, hb, hf⟩ := he
-          exact ⟨ℓ, a₀, current, b₀, b, f₀, ts, rfl, hb.symm, hcurrent, hf⟩
+          exact ⟨ℓ, a₀, current, vis, b₀, b, f₀, ts, rfl, hb.symm, hcurrent, hf⟩
   | activatedResLoan a p₀ c₀ b f₀ l =>
       simp only [Value.toBC, BC.Value.resLoan.injEq] at he
       exact (dead_not_nonempty (he.1 ▸ hw.1) ha).elim

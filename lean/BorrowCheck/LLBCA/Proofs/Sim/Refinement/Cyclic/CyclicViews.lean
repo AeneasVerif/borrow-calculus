@@ -25,7 +25,7 @@ theorem CyclicRepr.refl {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       induction ts with
       | nil => exact .nil
       | cons τ ts ih => exact .cons (.refl rfl) ih
-  | resLoan vis ℓ a₀ α p c b₀ β f ts
+  | resLoan res ℓ a₀ α p c vis b₀ β f ts
   | cyclicResLoan vis ℓ b₀ β f ts c =>
       exact ⟨rfl, CyclicRepr.refl c⟩
   | activatedResLoan α p t β f c =>
@@ -167,8 +167,8 @@ theorem CyclicRepr.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         ∃ σ_f σs, w = .cyclicMutLoan vis ℓ α σ_f σs ∧
           BC.SharedSubtype D Δ.toBC Γ σ_f τ_f ∧
           List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs τs
-    | .resLoan vis ℓ a₀ α p c b₀ β f ts =>
-        ∃ d, w = .resLoan vis ℓ a₀ α p d b₀ β f ts ∧ CyclicRepr D Δ Γ c d
+    | .resLoan res ℓ a₀ α p c vis b₀ β f ts =>
+        ∃ d, w = .resLoan res ℓ a₀ α p d vis b₀ β f ts ∧ CyclicRepr D Δ Γ c d
     | .resBorrow ℓ a₀ α p ts b₀ β f =>
         ∃ ts', w = .resBorrow ℓ a₀ α p ts' b₀ β f ∧
           (ts' = ts ∨ ts' = List.replicate ts.length p) ∧
@@ -236,7 +236,7 @@ theorem CyclicRepr.toRaw {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (hv : v.WeakWellFormed D Δ)
     (hw : w.WellFormed D Δ Γ Α allowDead) : EqModComp D v w := by
   cases v with
-  | resLoan vis ℓ a₀ α p c b₀ β f ts =>
+  | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
       obtain ⟨d, rfl, hc⟩ := h.invert
       exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
         (fun t ht => (hv.2.2.2.2.2 t ht).2) (hc.toRaw hD hv.1 hw.2.2.2.1)
@@ -443,8 +443,8 @@ theorem CyclicRepr.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         ∃ τ_f τs, v = .cyclicMutLoan vis ℓ α τ_f τs ∧
           BC.SharedSubtype D Δ.toBC Γ σ_f τ_f ∧
           List.Forall₂ (BC.SharedSubtype D Δ.toBC Γ) σs τs
-    | .resLoan vis ℓ a₀ α p d b₀ β f ts =>
-        ∃ c, v = .resLoan vis ℓ a₀ α p c b₀ β f ts ∧ CyclicRepr D Δ Γ c d
+    | .resLoan res ℓ a₀ α p d vis b₀ β f ts =>
+        ∃ c, v = .resLoan res ℓ a₀ α p c vis b₀ β f ts ∧ CyclicRepr D Δ Γ c d
     | .resBorrow ℓ a₀ α p ts b₀ β f =>
         ∃ ts₀, v = .resBorrow ℓ a₀ α p ts₀ b₀ β f ∧
           (ts = ts₀ ∨ ts = List.replicate ts₀.length p) ∧

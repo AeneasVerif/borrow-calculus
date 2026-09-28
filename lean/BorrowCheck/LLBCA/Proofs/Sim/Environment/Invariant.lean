@@ -121,10 +121,10 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
         EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) ∧
         HasType D Δ Γ ∅ v_c τ_f
   /-- Pending reservations agree on both real lifetimes and both base contracts. -/
-  rlToRb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId}
+  rlToRb : ∀ {π_l : Path} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ β_l : Lifetime} {α_l : Option Lifetime}
       {τ_p_l τ_f_l : BC.Value} {τ_s_l : List BC.Value} {v_c : Value},
-      EnvRead Ω π_l (.resLoan vis ℓ α₀ α_l τ_p_l v_c β₀ β_l τ_f_l τ_s_l) →
+      EnvRead Ω π_l (.resLoan res ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) →
       ∃ (π_b : Path) (α_b : Lifetime) (β_b : Option Lifetime)
         (τ_p_b τ_f_b : BC.Value) (τ_s_b : List BC.Value),
         EnvRead Ω π_b (.resBorrow ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b) ∧
@@ -133,9 +133,9 @@ structure Env.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
   rbToRl : ∀ {π_b : Path} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
       {β_b : Option Lifetime} {τ_p_b τ_f_b : BC.Value} {τ_s_b : List BC.Value},
       EnvRead Ω π_b (.resBorrow ℓ α₀ α_b τ_p_b τ_s_b β₀ β_b τ_f_b) →
-      ∃ (π_l : Path) (vis : Bool) (α_l : Option Lifetime) (β_l : Lifetime)
+      ∃ (π_l : Path) (res vis : Bool) (α_l : Option Lifetime) (β_l : Lifetime)
         (τ_p_l τ_f_l : BC.Value) (τ_s_l : List BC.Value) (v_c : Value),
-        EnvRead Ω π_l (.resLoan vis ℓ α₀ α_l τ_p_l v_c β₀ β_l τ_f_l τ_s_l) ∧
+        EnvRead Ω π_l (.resLoan res ℓ α₀ α_l τ_p_l v_c vis β₀ β_l τ_f_l τ_s_l) ∧
         BC.Subtype D Δ.toBC Γ ∅ τ_p_l τ_p_b ∧
         BC.Subtype D Δ.toBC Γ ∅ τ_f_b τ_f_l
   /-- CRB is the whole borrow; CRL retains its current value at the base snapshot type. -/
@@ -364,8 +364,8 @@ theorem Value.loanId_eq_some_iff {v : Value} {ℓ : LoanId} :
       (∃ vis α₀ α τ_f τs, v = .mutLoan vis ℓ α₀ α τ_f τs) ∨
       (∃ vis α τ_f τs, v = .cyclicMutLoan vis ℓ α τ_f τs) ∨
       (∃ vis α w, v = .shrLoan vis ℓ α w) ∨
-      (∃ vis α₀ α τ_p v_c β₀ β τ_f τs,
-        v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs) ∨
+      (∃ res α₀ α τ_p v_c vis β₀ β τ_f τs,
+        v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs) ∨
       (∃ vis β₀ β τ_f τs v_c, v = .cyclicResLoan vis ℓ β₀ β τ_f τs v_c) := by
   cases v with
   | lit => simp [Value.loanId]

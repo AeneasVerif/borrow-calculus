@@ -18,7 +18,7 @@ def Value.mutLoanView (v : Value) (Q : List Nat) : Option (LoanId × BC.Value) :
   | .var _ u | .mutBorrow _ _ _ _ u | .cyclicMutBorrow _ _ _ _ u
   | .virtualMutLoan _ _ u _ _ | .fakeMutLoan _ u | .shrLoan _ _ _ u | .box u
   | .activatedResBorrow _ _ _ _ u | .activatedResLoan _ _ _ _ _ u
-  | .resLoan _ _ _ _ _ u _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ u =>
+  | .resLoan _ _ _ _ _ u _ _ _ _ _ | .cyclicResLoan _ _ _ _ _ _ u =>
       u.mutLoanView Q
   | .deadMutBorrow _ _ _ (some u) | .deadShrBorrow _ _ (some u) | .bot (some u) _ =>
       u.mutLoanView Q
@@ -106,7 +106,7 @@ theorem Value.mutLoanView_read {v : Value} {Q : List Nat} {ℓ : LoanId} {τ : B
       simp only [mutLoanView] at h
       obtain ⟨P, vis, α₀, α, ts, hr, hP⟩ := mutLoanView_read (v := u) h
       exact ⟨.loan :: P, vis, α₀, α, ts, .activatedResLoan rfl rfl hr, hP⟩
-  | resLoan vis₀ k β₀ β p u γ₀ γ f ts₀ =>
+  | resLoan res₀ k β₀ β p u vis₀ γ₀ γ f ts₀ =>
       simp only [mutLoanView] at h
       obtain ⟨P, vis, α₀, α, ts, hr, hP⟩ := mutLoanView_read (v := u) h
       exact ⟨.loan :: P, vis, α₀, α, ts, .resLoan rfl rfl hr, hP⟩
@@ -209,8 +209,8 @@ theorem Subtype.mutLoanView_eq {D : BC.DeclCtx} {Δ : TyVarCtx}
     subst v'
     simp only [Value.mutLoanView]
   case resLoan =>
-    intro Α Λ v v' vc vc' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
-      hv hv' hα hβ hp hsub hpre hseq hd hf ht ih ihf Q
+    intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
+      hv hv' hα hβ hp hsub hpre hseq hd hf ht hvis ih ihf Q
     subst v; subst v'
     simpa only [Value.mutLoanView] using ih Q
   case cyclicResLoan =>

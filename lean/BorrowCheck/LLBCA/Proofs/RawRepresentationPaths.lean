@@ -41,8 +41,8 @@ theorem EqModComp.invert {D : BC.DeclCtx} {v w : Value}
           BC.Compat D τ₀ τ'₀ ∧ BC.Compat D τ τ'
     | .deadShrBorrow α τ u =>
         ∃ τ' u', w = .deadShrBorrow α τ' u' ∧ BC.Compat D τ τ' ∧ EqModCompOpt D u u'
-    | .resLoan vis ℓ α₀ α p c β₀ β f _ =>
-        ∃ p' c' f' ts', w = .resLoan vis ℓ α₀ α p' c' β₀ β f' ts' ∧
+    | .resLoan res ℓ α₀ α p c vis β₀ β f _ =>
+        ∃ p' c' f' ts', w = .resLoan res ℓ α₀ α p' c' vis β₀ β f' ts' ∧
           BC.Compat D p p' ∧ BC.Compat D f f' ∧
           (∀ t ∈ ts', BC.Compat D f' t) ∧ EqModComp D c c'
     | .resBorrow ℓ α₀ α p _ β₀ β f =>
@@ -121,8 +121,8 @@ theorem EqModComp.invert_back {D : BC.DeclCtx} {v w : Value}
           BC.Compat D τ₀ τ'₀ ∧ BC.Compat D τ τ'
     | .deadShrBorrow α τ' u' =>
         ∃ τ u, v = .deadShrBorrow α τ u ∧ BC.Compat D τ τ' ∧ EqModCompOpt D u u'
-    | .resLoan vis ℓ α₀ α p' c' β₀ β f' _ =>
-        ∃ p c f ts, v = .resLoan vis ℓ α₀ α p c β₀ β f ts ∧
+    | .resLoan res ℓ α₀ α p' c' vis β₀ β f' _ =>
+        ∃ p c f ts, v = .resLoan res ℓ α₀ α p c vis β₀ β f ts ∧
           BC.Compat D p p' ∧ BC.Compat D f f' ∧ EqModComp D c c'
     | .resBorrow ℓ α₀ α p' _ β₀ β f' =>
         ∃ p ts f, v = .resBorrow ℓ α₀ α p ts β₀ β f ∧

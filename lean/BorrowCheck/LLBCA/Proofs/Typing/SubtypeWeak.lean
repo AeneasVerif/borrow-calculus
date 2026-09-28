@@ -42,14 +42,16 @@ private theorem cyclicMutLoan_shape {D : BC.DeclCtx} {Δ : TyVarCtx}
   | true => simpa only [Value.toBC, BC.Value.shape] using he
 
 private theorem resLoan_shape {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
+    {res vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
-    (h : (Value.resLoan vis ℓ α₀ α p c β₀ β f ts).WeakWellFormed D Δ) :
-    (Value.resLoan vis ℓ α₀ α p c β₀ β f ts).toBC.shape = p.shape := by
-  cases vis with
+    (h : (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).WeakWellFormed D Δ) :
+    (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).toBC.shape = p.shape := by
+  cases res with
   | false =>
       have he := (weak_latestFuture h.2.2.2.2.1 h.2.2.2.2.2).2.toShape.symm
-      simpa only [Value.toBC, BC.Value.shape] using he.trans h.2.2.1.toShape.symm
+      cases vis with
+      | false => simpa only [Value.toBC] using he.trans h.2.2.1.toShape.symm
+      | true => simpa only [Value.toBC, BC.Value.shape] using he.trans h.2.2.1.toShape.symm
   | true => simpa only [Value.toBC, BC.Value.shape] using h.2.1.toShape
 
 private theorem cyclicResLoan_shape {D : BC.DeclCtx} {Δ : TyVarCtx}
@@ -180,13 +182,13 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨hn, BC.Compat.ofShape hw.toBC hn.toBC
       ((cyclicMutLoan_shape hw).trans (cyclicMutLoan_shape hn).symm)⟩
   case resLoan =>
-    intro Α Λ v v' c c' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
-      hv hv' ha hb hp hi hpre hs hd hforget ht ih ihf hw
+    intro Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
+      hv hv' ha hb hp hi hpre hs hd hforget ht hvis ih ihf hw
     subst v; subst v'
     obtain ⟨hc, hcc⟩ := ih hw.1
     have hwp := (hp.wellFormed_iff hD).mpr hw.2.2.2.1
     have hpc := (hp.toCompat hD hwp).symm
-    have hn : (Value.resLoan vis' ℓ α₀ α' p' c' β₀ β' f ts').WeakWellFormed D Δ :=
+    have hn : (Value.resLoan res' ℓ α₀ α' p' c' vis' β₀ β' f ts').WeakWellFormed D Δ :=
       ⟨hc, hcc.symm.trans (hw.2.1.trans hpc), hpc.symm.trans hw.2.2.1, hwp,
         hw.2.2.2.2.1, sequence_weak hD hs hw.2.2.2.2.1⟩
     exact ⟨hn, BC.Compat.ofShape hw.toBC hn.toBC

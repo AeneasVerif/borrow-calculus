@@ -1567,7 +1567,7 @@ def Value.childAt : Value → PathElem → Option Value
   | .deadShrBorrow _ _ (some v), .bot => some v
   | .virtualMutLoan _ _ v _ _, .loan => some v
   | .fakeMutLoan _ v, .loan => some v
-  | .resLoan _ _ _ _ _ v _ _ _ _, .loan => some v
+  | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => some v
   | .activatedResLoan _ _ _ _ _ v, .loan => some v
   | .activatedResBorrow _ _ _ _ v, .loan => some v
   | .cyclicResLoan _ _ _ _ _ _ v, .loan => some v

@@ -63,12 +63,15 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       v = .shrBorrow ℓ Q α₀ τ₀ α τ_inner → τ = .shrBorrow α τ_inner → P)
     (deadShrBorrow : ∀ {α τ_inner inner},
       v = .deadShrBorrow α τ_inner inner → τ = .shrBorrow α τ_inner → P)
-    (resLoanVisible : ∀ {ℓ α₀ α τ_p inner β₀ β τ_f τs},
-      v = .resLoan true ℓ α₀ α τ_p inner β₀ β τ_f τs →
+    (resLoanReserved : ∀ {ℓ α₀ α τ_p inner vis β₀ β τ_f τs},
+      v = .resLoan true ℓ α₀ α τ_p inner vis β₀ β τ_f τs →
       τ = .resLoan α τ_p inner.toBC (some β) (latestFuture τ_f τs) → P)
-    (resLoanHidden : ∀ {ℓ α₀ α τ_p inner β₀ β τ_f τs},
-      v = .resLoan false ℓ α₀ α τ_p inner β₀ β τ_f τs →
+    (resLoanVisible : ∀ {ℓ α₀ α τ_p inner β₀ β τ_f τs},
+      v = .resLoan false ℓ α₀ α τ_p inner true β₀ β τ_f τs →
       τ = .mutLoan (some β) (latestFuture τ_f τs) → P)
+    (resLoanHidden : ∀ {ℓ α₀ α τ_p inner β₀ β τ_f τs},
+      v = .resLoan false ℓ α₀ α τ_p inner false β₀ β τ_f τs →
+      τ = latestFuture τ_f τs → P)
     (resBorrow : ∀ {ℓ α₀ α τ_p τs β₀ β τ_f},
       v = .resBorrow ℓ α₀ α τ_p τs β₀ β τ_f →
       τ = .resBorrow (some α) (latestFuture τ_p τs) β τ_f → P)
@@ -126,10 +129,13 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       exact shrBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | deadShrBorrow α τ_inner inner =>
       exact deadShrBorrow rfl (by simpa only [Value.toBC] using h.symm)
-  | resLoan vis ℓ α₀ α τ_p inner β₀ β τ_f τs =>
-      cases vis with
-      | false => exact resLoanHidden rfl (by simpa only [Value.toBC] using h.symm)
-      | true => exact resLoanVisible rfl (by simpa only [Value.toBC] using h.symm)
+  | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
+      cases res with
+      | false =>
+          cases vis with
+          | false => exact resLoanHidden rfl (by simpa only [Value.toBC] using h.symm)
+          | true => exact resLoanVisible rfl (by simpa only [Value.toBC] using h.symm)
+      | true => exact resLoanReserved rfl (by simpa only [Value.toBC] using h.symm)
   | resBorrow ℓ α₀ α τ_p τs β₀ β τ_f =>
       exact resBorrow rfl (by simpa only [Value.toBC] using h.symm)
   | activatedResLoan α τ_p τ_c β τ_f inner =>
@@ -294,14 +300,19 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
   | deadShrBorrow α τ inner =>
       simp only [Value.toBC, Value.deadShrBorrow.sizeOf_spec, BC.Value.shrBorrow.sizeOf_spec]
       omega
-  | resLoan vis ℓ α₀ α τ_p inner β₀ β τ_f τs =>
+  | resLoan res ℓ α₀ α τ_p inner vis β₀ β τ_f τs =>
       have hf := latestFuture_sizeOf_le τ_f τs
       have hc := Value.toBC_sizeOf_le inner
-      cases vis with
+      cases res with
       | false =>
-          simp only [Value.toBC, Value.resLoan.sizeOf_spec,
-            BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec]
-          omega
+          cases vis with
+          | false =>
+              simp only [Value.toBC, Value.resLoan.sizeOf_spec]
+              omega
+          | true =>
+              simp only [Value.toBC, Value.resLoan.sizeOf_spec,
+                BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec]
+              omega
       | true =>
           simp only [Value.toBC, Value.resLoan.sizeOf_spec,
             BC.Value.resLoan.sizeOf_spec, Option.some.sizeOf_spec]

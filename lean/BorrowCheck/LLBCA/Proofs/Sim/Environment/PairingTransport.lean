@@ -27,18 +27,18 @@ theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
 /-- A technical projection of the four frozen reserved-pair fields, used only
     to factor identical read-relocation proofs. It adds no semantic premise. -/
 structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop where
-  rlToRb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId}
+  rlToRb : ∀ {π_l : Path} {res vis : Bool} {ℓ : LoanId}
       {α₀ β₀ β_l : Lifetime} {α_l : Option Lifetime}
       {p_l f_l : BC.Value} {ts_l : List BC.Value} {v_c : Value},
-    EnvRead Ω π_l (.resLoan vis ℓ α₀ α_l p_l v_c β₀ β_l f_l ts_l) →
+    EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l v_c vis β₀ β_l f_l ts_l) →
     ∃ π_b α_b β_b p_b f_b ts_b,
       EnvRead Ω π_b (.resBorrow ℓ α₀ α_b p_b ts_b β₀ β_b f_b) ∧
       BC.Subtype D Δ.toBC Γ ∅ p_l p_b ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f_l
   rbToRl : ∀ {π_b : Path} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
       {β_b : Option Lifetime} {p_b f_b : BC.Value} {ts_b : List BC.Value},
     EnvRead Ω π_b (.resBorrow ℓ α₀ α_b p_b ts_b β₀ β_b f_b) →
-    ∃ π_l vis α_l β_l p_l f_l ts_l v_c,
-      EnvRead Ω π_l (.resLoan vis ℓ α₀ α_l p_l v_c β₀ β_l f_l ts_l) ∧
+    ∃ π_l res vis α_l β_l p_l f_l ts_l v_c,
+      EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l v_c vis β₀ β_l f_l ts_l) ∧
       BC.Subtype D Δ.toBC Γ ∅ p_l p_b ∧ BC.Subtype D Δ.toBC Γ ∅ f_b f_l
   crlToCrb : ∀ {π_l : Path} {vis : Bool} {ℓ : LoanId} {β₀ β_l : Lifetime}
       {f_l : BC.Value} {ts_l : List BC.Value} {v_c : Value},
@@ -65,16 +65,16 @@ theorem Env.ReservedPairs.relocate {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.Lft
       EnvRead Ω π v → ∃ π₀, EnvRead Ω' π₀ v) :
     Ω'.ReservedPairs D Δ Γ := by
   constructor
-  · intro π vis ℓ α₀ β₀ β α p f ts c hr
+  · intro π res vis ℓ α₀ β₀ β α p f ts c hr
     obtain ⟨π₀, hr₀⟩ := hb (by simp [Value.loanId]) hr
     obtain ⟨π_b, α_b, β_b, p_b, f_b, ts_b, hbr, hp, hff⟩ := h.rlToRb hr₀
     obtain ⟨π_b', hbr'⟩ := hf (by simp [Value.mutBorrowId]) hbr
     exact ⟨π_b', α_b, β_b, p_b, f_b, ts_b, hbr', hp, hff⟩
   · intro π ℓ α₀ α β₀ β p f ts hr
     obtain ⟨π₀, hr₀⟩ := hb (by simp [Value.mutBorrowId]) hr
-    obtain ⟨π_l, vis, α_l, β_l, p_l, f_l, ts_l, c, hlr, hp, hff⟩ := h.rbToRl hr₀
+    obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hlr, hp, hff⟩ := h.rbToRl hr₀
     obtain ⟨π_l', hlr'⟩ := hf (by simp [Value.loanId]) hlr
-    exact ⟨π_l', vis, α_l, β_l, p_l, f_l, ts_l, c, hlr', hp, hff⟩
+    exact ⟨π_l', res, vis, α_l, β_l, p_l, f_l, ts_l, c, hlr', hp, hff⟩
   · intro π vis ℓ β₀ β f ts c hr
     obtain ⟨π₀, hr₀⟩ := hb (by simp [Value.loanId]) hr
     obtain ⟨π_b, β_b, f_b, p, ts_b, hbr, hp, hff⟩ := h.crlToCrb hr₀

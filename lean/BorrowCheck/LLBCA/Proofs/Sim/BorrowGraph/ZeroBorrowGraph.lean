@@ -14,7 +14,7 @@ mutual
 
 /-- A proof-local bound on the zero-distance dependency edges inside a value. -/
 def Value.BorrowBound (R : LoanId → LoanId → Prop) : Value → Prop
-  | .resLoan _ ℓ _ _ _ v _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ v =>
+  | .resLoan _ ℓ _ _ _ v _ _ _ _ _ | .cyclicResLoan _ ℓ _ _ _ _ v =>
       v.ZeroBound R ℓ ∧ v.BorrowBound R
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.BorrowBound R
   | .mutBorrow ℓ _ _ _ v => v.ZeroBound R ℓ ∧ v.BorrowBound R
@@ -138,7 +138,7 @@ theorem Value.borrowBound_of_reads {R : LoanId → LoanId → Prop} (v : Value)
       v.BorrowBound R)
     (t := v)
   case resLoan =>
-    intro vis ℓ a₀ α p c b₀ β f ts ih h
+    intro res ℓ a₀ α p c vis b₀ β f ts ih h
     exact ⟨h (.base rfl rfl) rfl, ih (fun hr => h (.resLoan rfl rfl hr))⟩
   case cyclicResLoan =>
     intro vis ℓ b₀ β f ts c ih h
@@ -380,8 +380,8 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (motive_1 := fun _ _ v w _ => v.BorrowBound R → w.BorrowBound R)
     (motive_2 := fun _ _ _ _ => True)
   case resLoan =>
-    intro Α Λ source target c c' vis vis' ℓ a₀ b₀ β β' α α'
-      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty ih ihf h
+    intro Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ β β' α α'
+      p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf h
     subst hs; subst ht
     refine ⟨?_, ih h.2⟩
     intro id hm

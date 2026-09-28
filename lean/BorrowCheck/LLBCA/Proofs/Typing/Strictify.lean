@@ -27,7 +27,8 @@ noncomputable def Value.strictView : Value → Value
   | .fakeMutLoan α v => .fakeMutLoan α v.strictView
   | .shrLoan false _ none v => v.strictView
   | .shrLoan vis ℓ α v => .shrLoan vis ℓ α v.strictView
-  | .resLoan vis ℓ α₀ α p v β₀ β f ts => .resLoan vis ℓ α₀ α p v.strictView β₀ β f ts
+  | .resLoan res ℓ α₀ α p v vis β₀ β f ts =>
+      .resLoan res ℓ α₀ α p v.strictView vis β₀ β f ts
   | .activatedResLoan α p c β f v => .activatedResLoan α p c β f v.strictView
   | .activatedResBorrow α p β f v => .activatedResBorrow α p β f v.strictView
   | .box v => .box v.strictView
@@ -54,9 +55,12 @@ end
   | mutBorrow ℓ α₀ α p c | virtualMutLoan α₀ α c f ts | fakeMutLoan α c
   | activatedResLoan α p cty β f c | activatedResBorrow α p β f c | box c =>
       simp only [Value.strictView, Value.toBC, Value.strictView_toBC c]
-  | resLoan vis ℓ α₀ α p c β₀ β f ts =>
-      cases vis with
-      | false => simp only [Value.strictView, Value.toBC]
+  | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
+      cases res with
+      | false =>
+          cases vis with
+          | false => simp only [Value.strictView, Value.toBC]
+          | true => simp only [Value.strictView, Value.toBC]
       | true => simp only [Value.strictView, Value.toBC, Value.strictView_toBC c]
   | shrLoan vis ℓ α c =>
       cases vis with
@@ -228,10 +232,10 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
               obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2 hl.2 hi rfl
               exact ⟨⟨by simp, hc⟩,
                 fun Λ => .shrLoan rfl rfl (.refl rfl) (by simp) (hs _)⟩
-      | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+      | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
           obtain ⟨hc, hs⟩ := ih (sizeOf c) (by simp at hsize; omega) (v := c)
             hw.2.2.2.1 hl.2.2.2.2.1 hi rfl
-          have hhidden : vis = false → BC.LftDead Γ α ∧
+          have hhidden : res = false → BC.LftDead Γ α ∧
               HasType D Δ Γ ∅ c.strictView p ∧ Forgettable D Δ Γ ∅ true c.strictView := by
             intro hv
             obtain ⟨hd, ht, hf⟩ := hw.2.2.2.2.2.2.2.1 hv
@@ -244,6 +248,7 @@ theorem Value.strictify {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
             exact .resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) (hs _)
               ⟨[], by simp⟩ hw.2.2.2.2.2.2.1 (fun hv => (hhidden hv).1)
               (fun hv => (hhidden hv).2.2) (fun hv => (hhidden hv).2.1)
+              hw.2.2.2.2.2.2.2.2.1
       | activatedResLoan α p c β f l =>
           obtain ⟨hc, hs⟩ := ih (sizeOf l) (by simp at hsize; omega) (v := l)
             hw.2.2.1 hl.2.2.1 hi rfl

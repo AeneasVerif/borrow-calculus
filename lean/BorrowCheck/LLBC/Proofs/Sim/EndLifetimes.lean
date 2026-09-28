@@ -348,16 +348,19 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
       subst hv; subst hv'
       simp only [Value.noLifetimeFor, Value.toBC] at h ⊢
       exact .resBorrow rfl rfl (liveOpt_end_stable h.1) (liveOpt_end_stable h.2.1) hp hf
-  | @resLoan v v' vc vc' vis ℓ α₀ β₀ β α p p' f f' ts ts' hv hv' hp he hf hlen hs ih =>
+  | @resLoan v v' vc vc' res vis ℓ α₀ β₀ β α p p' f f' ts ts' hv hv' hp he hf hlen hs ih =>
       intro h
       subst hv; subst hv'
       simp only [Value.noLifetimeFor] at h
       have hf' := latest_end hf
         (List.forall₂_of_length_eq_of_get hlen (fun i hi hj => hs i hi))
-      cases vis with
+      cases res with
       | false =>
-          simp only [Value.toBC]
-          exact .mutLoanLive rfl rfl h.2.2.2.1 hf'
+          cases vis with
+          | false => simpa only [Value.toBC] using hf'
+          | true =>
+              simp only [Value.toBC]
+              exact .mutLoanLive rfl rfl h.2.2.2.1 hf'
       | true =>
           simp only [Value.toBC]
           exact .resLoan rfl rfl (liveOpt_end_stable h.2.1)
@@ -1065,9 +1068,12 @@ theorem Value.toBC_substLifetimes_eq (σ : Lifetime → Lifetime) (v : Value) :
       simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes, latest_subst]
   | activatedResBorrow | activatedResLoan =>
       simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes]
-  | resLoan vis ℓ α₀ α p vc β₀ β f ts =>
-      cases vis with
-      | false => simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes, latest_subst]
+  | resLoan res ℓ α₀ α p vc vis β₀ β f ts =>
+      cases res with
+      | false =>
+          cases vis with
+          | false => simp [Value.substLifetimes, Value.toBC, latest_subst]
+          | true => simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes, latest_subst]
       | true =>
           simp [Value.substLifetimes, Value.toBC, BC.Value.substLifetimes, latest_subst,
             Value.toBC_substLifetimes_eq σ vc]
@@ -1725,9 +1731,9 @@ theorem Value.MemoryWf.substLifetimes {D : BC.DeclCtx} {Δ : TyVarCtx}
     (renamed_copyView hD σ hmu.root)
   intros; rename_i heq
   cases u with
-  | resLoan vis ℓ a₀ a p c b₀ b f ts =>
+  | resLoan res ℓ a₀ a p c vis b₀ b f ts =>
       simp only [Value.substLifetimes, Value.resLoan.injEq] at heq
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
       rw [Value.toBC_substLifetimes_eq]
       have hcurrentWf := (hmu.read (.resLoan rfl rfl (.base rfl rfl))).root.layout.bcWf
       have hannotations := hmu.root.annotations

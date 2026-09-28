@@ -35,8 +35,8 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         ∃ ds, w = .adt T n cons αs τs ds ∧ InitialViewsList D Δ Γ cs ds
     | .bot (some c) τ =>
         ∃ d, w = .bot (some d) τ ∧ InitialViews D Δ Γ c d
-    | .resLoan vis ℓ a₀ α p c b₀ β f ts =>
-        ∃ d, w = .resLoan vis ℓ a₀ α p d b₀ β f ts ∧ InitialViews D Δ Γ c d
+    | .resLoan res ℓ a₀ α p c vis b₀ β f ts =>
+        ∃ d, w = .resLoan res ℓ a₀ α p d vis b₀ β f ts ∧ InitialViews D Δ Γ c d
     | .activatedResLoan α p c β f v =>
         ∃ d, w = .activatedResLoan α p c β f d ∧ InitialViews D Δ Γ v d
     | .activatedResBorrow α p β f v =>
@@ -57,7 +57,7 @@ theorem InitialViews.invert {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       cases h
       cases v with
       | resBorrow | cyclicResBorrow => rfl
-      | resLoan vis ℓ a₀ α p c b₀ β f ts | cyclicResLoan vis ℓ b₀ β f ts c
+      | resLoan res ℓ a₀ α p c vis b₀ β f ts | cyclicResLoan vis ℓ b₀ β f ts c
       | activatedResLoan α p τ β f c | activatedResBorrow α p β f c =>
           exact ⟨_, rfl, InitialViews.refl c⟩
       | lit l | mutLoan vis ℓ α₀ α τ_f τs | cyclicMutLoan vis ℓ α τ_f τs => rfl
@@ -94,8 +94,8 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
     | .adt T n cons αs ts ds =>
         ∃ cs, v = .adt T n cons αs ts cs ∧ InitialViewsList D Δ Γ cs ds
     | .bot (some d) t => ∃ c, v = .bot (some c) t ∧ InitialViews D Δ Γ c d
-    | .resLoan vis ℓ a₀ α p d b₀ β f ts =>
-        ∃ c, v = .resLoan vis ℓ a₀ α p c b₀ β f ts ∧ InitialViews D Δ Γ c d
+    | .resLoan res ℓ a₀ α p d vis b₀ β f ts =>
+        ∃ c, v = .resLoan res ℓ a₀ α p c vis b₀ β f ts ∧ InitialViews D Δ Γ c d
     | .activatedResLoan α p t β f d =>
         ∃ c, v = .activatedResLoan α p t β f c ∧ InitialViews D Δ Γ c d
     | .activatedResBorrow α p β f d =>
@@ -117,7 +117,7 @@ theorem InitialViews.invert_back {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCt
       | lit | mutLoan | cyclicMutLoan | resBorrow | cyclicResBorrow => rfl
       | var x c | box c | mutBorrow ℓ a₀ α p c | cyclicMutBorrow ℓ α p t c
       | virtualMutLoan a₀ α c f ts | fakeMutLoan α c | shrLoan vis ℓ α c
-      | resLoan vis ℓ a₀ α p c b₀ β f ts | cyclicResLoan vis ℓ b₀ β f ts c
+      | resLoan res ℓ a₀ α p c vis b₀ β f ts | cyclicResLoan vis ℓ b₀ β f ts c
       | activatedResLoan α p t β f c | activatedResBorrow α p β f c =>
           exact ⟨_, rfl, InitialViews.refl c⟩
       | tuple cs | adt T n cons αs ts cs => exact ⟨_, rfl, InitialViewsList.refl cs⟩

@@ -100,12 +100,12 @@ theorem Env.ReservedEndpointTransport.reservedPairs {D Δ Γ source target}
     (hpairs : source.ReservedPairs D Δ Γ) :
     target.ReservedPairs D Δ Γ := by
   constructor
-  · intro π vis ℓ a₀ b₀ β α p f ts current hr
+  · intro π res vis ℓ a₀ b₀ β α p f ts current hr
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := h.origin hr rfl
     have hk : d₀.stableKey = (0, ℓ, [a₀, b₀], f) := hrel.1
     have hn := Option.rel_none_right hrel.2.2
     rw [d₀.eq_of_stableKey hk, hn] at hd₀
-    obtain ⟨vis₀, a, c₀, b, ts₀, rfl⟩ := Value.reservedDescriptor_resLoan hd₀
+    obtain ⟨res₀, a, c₀, vis₀, b, ts₀, rfl⟩ := Value.reservedDescriptor_resLoan hd₀
     obtain ⟨π_b, a_b, b_b, p_b, f_b, ts_b, hb, hpb, hfb⟩ := hpairs.rlToRb hr₀
     obtain ⟨π_b', v_b, d_b, hb', hd_b, hrel_b⟩ := h.target hb rfl
     have hk_b : d_b.stableKey = (1, ℓ, [a₀, b₀], p_b) := hrel_b.1.symm
@@ -120,13 +120,13 @@ theorem Env.ReservedEndpointTransport.reservedPairs {D Δ Γ source target}
     have hn := Option.rel_none_right hrel.2.2
     rw [d₀.eq_of_stableKey hk, hn] at hd₀
     obtain ⟨a₀', ts₀, b₀', rfl⟩ := Value.reservedDescriptor_resBorrow hd₀
-    obtain ⟨π_l, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hpl, hfl⟩ := hpairs.rbToRl hr₀
+    obtain ⟨π_l, res, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hpl, hfl⟩ := hpairs.rbToRl hr₀
     obtain ⟨π_l', v_l, d_l, hl', hd_l, hrel_l⟩ := h.target hl rfl
     have hk_l : d_l.stableKey = (0, ℓ, [a₀, b₀], f_l) := hrel_l.1.symm
     have hn_l := Option.rel_none_left hrel_l.2.2
     rw [d_l.eq_of_stableKey hk_l, hn_l] at hd_l
-    obtain ⟨vis', a_l', c', b_l', ts_l', rfl⟩ := Value.reservedDescriptor_resLoan hd_l
-    exact ⟨π_l', vis', a_l', b_l', d_l.contract, f_l, ts_l', c', hl',
+    obtain ⟨res', a_l', c', vis', b_l', ts_l', rfl⟩ := Value.reservedDescriptor_resLoan hd_l
+    exact ⟨π_l', res', vis', a_l', b_l', d_l.contract, f_l, ts_l', c', hl',
       .transRule hrel_l.2.1 hpl, .transRule hrel.2.1 hfl⟩
   · intro π vis ℓ b₀ β f ts current hr
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := h.origin hr rfl
@@ -169,13 +169,13 @@ theorem Env.ReservedPairs.transport_except {D Δ Γ source target} {consumed : L
     (habsent : ∀ {π v d}, EnvRead target π v → v.reservedDescriptor = some d → d.loan ≠ consumed) :
     target.ReservedPairs D Δ Γ := by
   constructor
-  · intro π vis ℓ a₀ b₀ β α p f ts current hr
+  · intro π res vis ℓ a₀ b₀ β α p f ts current hr
     have hne := habsent hr rfl
     obtain ⟨π₀, v₀, d₀, hr₀, hd₀, hrel⟩ := hback hr rfl
     have hk : d₀.stableKey = (0, ℓ, [a₀, b₀], f) := hrel.1
     have hn := Option.rel_none_right hrel.2.2
     rw [d₀.eq_of_stableKey hk, hn] at hd₀
-    obtain ⟨vis₀, a, c₀, b, ts₀, rfl⟩ := Value.reservedDescriptor_resLoan hd₀
+    obtain ⟨res₀, a, c₀, vis₀, b, ts₀, rfl⟩ := Value.reservedDescriptor_resLoan hd₀
     obtain ⟨π_b, a_b, b_b, p_b, f_b, ts_b, hb, hpb, hfb⟩ := hpairs.rlToRb hr₀
     obtain ⟨π_b', v_b, d_b, hb', hd_b, hrel_b⟩ := hforward hb rfl hne
     have hk_b : d_b.stableKey = (1, ℓ, [a₀, b₀], p_b) := hrel_b.1.symm
@@ -191,13 +191,13 @@ theorem Env.ReservedPairs.transport_except {D Δ Γ source target} {consumed : L
     have hn := Option.rel_none_right hrel.2.2
     rw [d₀.eq_of_stableKey hk, hn] at hd₀
     obtain ⟨a₀', ts₀, b₀', rfl⟩ := Value.reservedDescriptor_resBorrow hd₀
-    obtain ⟨π_l, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hpl, hfl⟩ := hpairs.rbToRl hr₀
+    obtain ⟨π_l, res, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hpl, hfl⟩ := hpairs.rbToRl hr₀
     obtain ⟨π_l', v_l, d_l, hl', hd_l, hrel_l⟩ := hforward hl rfl hne
     have hk_l : d_l.stableKey = (0, ℓ, [a₀, b₀], f_l) := hrel_l.1.symm
     have hn_l := Option.rel_none_left hrel_l.2.2
     rw [d_l.eq_of_stableKey hk_l, hn_l] at hd_l
-    obtain ⟨vis', a_l', c', b_l', ts_l', rfl⟩ := Value.reservedDescriptor_resLoan hd_l
-    exact ⟨π_l', vis', a_l', b_l', d_l.contract, f_l, ts_l', c', hl',
+    obtain ⟨res', a_l', c', vis', b_l', ts_l', rfl⟩ := Value.reservedDescriptor_resLoan hd_l
+    exact ⟨π_l', res', vis', a_l', b_l', d_l.contract, f_l, ts_l', c', hl',
       .transRule hrel_l.2.1 hpl, .transRule hrel.2.1 hfl⟩
   · intro π vis ℓ b₀ β f ts current hr
     have hne := habsent hr rfl

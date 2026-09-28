@@ -270,10 +270,10 @@ private theorem observer_pair_pending_pos {Γ : BC.LftCtx} {α β : Option Lifet
 
 inductive DirectSimpleEnd (Γ : BC.LftCtx)
     (Ω Ω' : Env) : Prop where
-  | resLoanKeep : ∀ {π vis ℓ α₀ α p c β₀ β f ts},
-      EnvRead Ω π (.resLoan vis ℓ α₀ α p c β₀ β f ts) →
+  | resLoanKeep : ∀ {π res vis ℓ α₀ α p c β₀ β f ts},
+      EnvRead Ω π (.resLoan res ℓ α₀ α p c vis β₀ β f ts) →
       (¬ BC.LftLiveOpt Γ α) → BC.LftLive Γ α₀ →
-      EnvWrite Ω π (.resLoan vis ℓ α₀ none p c β₀ β f ts) Ω' →
+      EnvWrite Ω π (.resLoan res ℓ α₀ none p c vis β₀ β f ts) Ω' →
       DirectSimpleEnd Γ Ω Ω'
   | resBorrowKeep : ∀ {π ℓ α₀ α p ts β₀ β f},
       EnvRead Ω π (.resBorrow ℓ α₀ α p ts β₀ β f) →
@@ -635,12 +635,12 @@ private theorem Env.simpleEndStep
   have hnoHard := hhard.read hread
   cases hpending with
   | resLoan hr hd =>
-      rename_i vis ℓ α₀ α p c β₀ β f ts
+      rename_i res ℓ α₀ α p c vis β₀ β f ts
       subst hr
       have hobs : ¬ BC.LftLiveOpt (Γ.killSet Alpha) α :=
         fun ha => hd ⟨hnoHard.1, ha, hnoHard.2.1, hnoHard.2.2.1⟩
       obtain ⟨Ω', hw⟩ := hread.write_exists
-        (new := .resLoan vis ℓ α₀ none p c β₀ β f ts)
+        (new := .resLoan res ℓ α₀ none p c vis β₀ β f ts)
       refine ⟨Ω', .resLoanKeep hread hobs hnoHard.1 hw,
         hw.allValid hall hread ?_, hw.allNoHard hhard hread ?_, ?_⟩
       · exact ⟨hvalid.1, trivial, hvalid.2.2⟩

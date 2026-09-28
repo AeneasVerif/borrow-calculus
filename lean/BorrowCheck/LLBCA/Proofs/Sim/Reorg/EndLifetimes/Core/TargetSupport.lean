@@ -32,7 +32,7 @@ def Value.endingLifetimes (hard : Bool) : Value → List Lifetime
   | .deadShrBorrow α _ none => if hard then [] else α.toList
   | .deadShrBorrow α _ (some v) =>
       (if hard then [] else α.toList) ++ v.endingLifetimes hard
-  | .resLoan _ _ α₀ α _ v β₀ β _ _ =>
+  | .resLoan _ _ α₀ α _ v _ β₀ β _ _ =>
       [α₀, β₀, β] ++ (if hard then [] else α.toList) ++ v.endingLifetimes hard
   | .resBorrow _ α₀ α _ _ β₀ β _ =>
       [α₀, α, β₀] ++ (if hard then [] else β.toList)
@@ -76,7 +76,7 @@ def Value.NoHardPendingIn (Γ : BC.LftCtx) : Value → Prop
   | .shrBorrow _ _ α₀ _ _ _ => BC.LftLive Γ α₀
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some v) => v.NoHardPendingIn Γ
-  | .resLoan _ _ α₀ _ _ v β₀ β _ _ =>
+  | .resLoan _ _ α₀ _ _ v _ β₀ β _ _ =>
       BC.LftLive Γ α₀ ∧ BC.LftLive Γ β₀ ∧ BC.LftLive Γ β ∧ v.NoHardPendingIn Γ
   | .resBorrow _ α₀ α _ _ β₀ _ _ =>
       BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ BC.LftLive Γ β₀
@@ -121,7 +121,7 @@ theorem Value.hardCount_eq_countP (Alpha : Finset Lifetime) (v : Value) :
   | h n ih =>
       cases v with
       | lit => rfl
-      | resLoan vis ℓ α₀ α p w β₀ β f ts | cyclicResLoan vis ℓ β₀ β f ts w
+      | resLoan res ℓ α₀ α p w vis β₀ β f ts | cyclicResLoan vis ℓ β₀ β f ts w
       | activatedResLoan α p c β f w | activatedResBorrow α p β f w =>
           have hw := ih (sizeOf w) (by simp at hsize; omega) w rfl
           simp [Value.hardCount, Value.endingLifetimes, hw, List.countP_cons,
@@ -286,7 +286,7 @@ theorem Value.endingLifetimes_live (Γ : BC.LftCtx) (v : Value) :
   induction hsize : sizeOf v using Nat.strong_induction_on generalizing v with
   | h n ih =>
       cases v with
-      | resLoan vis ℓ α₀ α p w β₀ β f ts | cyclicResLoan vis ℓ β₀ β f ts w
+      | resLoan res ℓ α₀ α p w vis β₀ β f ts | cyclicResLoan vis ℓ β₀ β f ts w
       | activatedResLoan α p c β f w | activatedResBorrow α p β f w =>
           have hw := ih (sizeOf w) (by simp at hsize; omega) w rfl
           simp [Value.NoHardPendingIn, Value.noLifetimeFor, Value.endingLifetimes,
@@ -457,7 +457,7 @@ theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
       | .shrBorrow _ _ α₀ _ _ _ => if ¬ BC.LftLive Γ α₀ then 1 else 0
       | .deadShrBorrow _ _ none => 0
       | .deadShrBorrow _ _ (some w) => w.hardCountIn Γ
-      | .resLoan _ _ α₀ _ _ w β₀ β _ _ =>
+      | .resLoan _ _ α₀ _ _ w _ β₀ β _ _ =>
           (if ¬ BC.LftLive Γ α₀ then 1 else 0) + (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
             (if ¬ BC.LftLive Γ β then 1 else 0) + w.hardCountIn Γ
       | .resBorrow _ α₀ α _ _ β₀ _ _ =>

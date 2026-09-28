@@ -18,7 +18,7 @@ def Value.PreparationFuel (Ω : Env) (fuel : Nat) (v : Value) : Prop :=
           EnvRead Ω π (.cyclicMutBorrow ℓ β promise current child) →
           Value.PreparationFuel Ω next.val child
   | .shrLoan _ _ _ child | .fakeMutLoan _ child | .virtualMutLoan _ _ child _ _
-  | .resLoan _ _ _ _ _ child _ _ _ _
+  | .resLoan _ _ _ _ _ child _ _ _ _ _
   | .activatedResLoan _ _ _ _ _ child | .activatedResBorrow _ _ _ _ child
   | .deadMutBorrow _ _ _ (some child) | .deadShrBorrow _ _ (some child)
   | .bot (some child) _ => Value.PreparationFuel Ω fuel child

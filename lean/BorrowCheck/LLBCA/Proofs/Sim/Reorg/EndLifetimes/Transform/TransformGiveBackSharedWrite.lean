@@ -2070,14 +2070,14 @@ theorem Value.sharedTransform_write {Δ : TyVarCtx}
     Value.SharedTransform D Δ Γ source target := by
   revert hsourceWf htargetWf hread hlocal
   induction hwrite generalizing old Α with
-  | @resLoan source new target current out vis ℓ a₀ b₀ β α p f ts P Q hs hp ht hw ih =>
+  | @resLoan source new target current out res vis ℓ a₀ b₀ β α p f ts P Q hs hp ht hw ih =>
       intro hsourceWf htargetWf hread hlocal
       subst source
       subst target
       subst P
       have hi := hread.after_child rfl
       exact (ih hsourceWf.2.2.2.1 htargetWf.2.2.2.1 hi hlocal).reservedShell
-        (.loan vis ℓ a₀ α p b₀ β f ts) hD hsourceWf htargetWf
+        (.loan res ℓ a₀ α p vis b₀ β f ts) hD hsourceWf htargetWf
   | @cyclicResLoan source new target current out vis ℓ b₀ β f ts P Q hs hp ht hw ih =>
       intro hsourceWf htargetWf hread hlocal
       subst source

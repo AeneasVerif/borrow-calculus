@@ -62,7 +62,7 @@ theorem Value.WellFormed.weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       | none => exact h.2
       | some v => exact ⟨h.2.1, h.2.2.2.1.weak hD, h.2.2.2.2⟩
   | resLoan =>
-      obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hp, hf, hts⟩ := h
+      obtain ⟨ha, hb, hab, hc, hcp, hpf, hs, hh, hvis, hp, hf, hts⟩ := h
       exact ⟨hc.weak hD, hcp, hpf, hp, hf, strong_sequence_weak hD hs hf⟩
   | resBorrow =>
       obtain ⟨ha, hb, hab, hs, hc, hp, hf, hts⟩ := h

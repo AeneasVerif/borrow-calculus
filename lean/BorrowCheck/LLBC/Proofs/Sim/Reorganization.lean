@@ -648,7 +648,7 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       intro w he
       exact .activatedResLoan rfl (ToLLBC.cases_iff.mp he)
   | resBorrowActivate hl hb hd hdisj hseq hbEq hlEq hwEq hwl hwb =>
-      rename_i π_l π_b vis ℓ α₀ α_b β₀ β_l α_l β_b p_l f_l p_b f_b ts_l ts_b
+      rename_i π_l π_b res vis ℓ α₀ α_b β₀ β_l α_l β_b p_l f_l p_b f_b ts_l ts_b
         current returned vb vl vl' Ω₁
       subst hbEq; subst hlEq; subst hwEq
       obtain ⟨π_l_l, wl, hπl, hll, hrl⟩ := hl.toLLBC hEnv
@@ -656,10 +656,10 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨π_b_l, wb, hπb, hbl, hrb⟩ := hb.toLLBC hEnv
       obtain ⟨τ_b, rfl, hAnnB⟩ := ToLLBC.cases_iff.mp hrb
       have hnewLoan : ToLLBC D Δ
-          (if vis then .activatedResLoan α_l p_l current.toBC (some β_l) (latestFuture f_l ts_l)
-            (.mutLoan true ℓ β₀ β_l f_l ts_l) else .mutLoan true ℓ β₀ β_l f_l ts_l)
+          (if res then .activatedResLoan α_l p_l current.toBC (some β_l) (latestFuture f_l ts_l)
+            (.mutLoan vis ℓ β₀ β_l f_l ts_l) else .mutLoan vis ℓ β₀ β_l f_l ts_l)
           (.mutLoan ℓ τ_l) := by
-        cases vis with
+        cases res with
         | false => exact .mutLoan rfl hAnnL rfl
         | true => exact .activatedResLoan rfl (.mutLoan rfl hAnnL rfl)
       have hown := hl.loanSet_subset (Value.loanId_mem_loanSet rfl)
@@ -681,7 +681,7 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         (fun hwl hwb => .cyclicResBorrow hll hbl (hl.toLLBC_disjoint hb hπl hπb hdisj) hwl hwb)
       exact ⟨Ω'_l, ht, hrel, htargetMemory⟩
   | resBorrowCyclic hl hb hd hbEq hcut hlEq hwEq hwrite =>
-      rename_i π_l P vis ℓ α₀ α_b β₀ β_l α_l β_b p_l f_l p_b f_b ts_l ts_b
+      rename_i π_l P res vis ℓ α₀ α_b β₀ β_l α_l β_b p_l f_l p_b f_b ts_l ts_b
         current cut vb vl vl'
       subst hbEq; subst hlEq; subst hwEq
       obtain ⟨π_l_l, wl, hπl, hll, hrl⟩ := hl.toLLBC hEnv
@@ -696,10 +696,10 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have heQ := Option.some.inj (hQ'.symm.trans hQ)
       subst Q'
       have hnewLoan : ToLLBC D Δ
-          (if vis then .activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
-            (.cyclicResLoan true ℓ β₀ β_l f_l ts_l cut)
-          else .cyclicResLoan true ℓ β₀ β_l f_l ts_l cut) (.cyclicResLoan ℓ τ_l wcut) := by
-        cases vis with
+          (if res then .activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
+            (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
+          else .cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut) (.cyclicResLoan ℓ τ_l wcut) := by
+        cases res with
         | false => exact .cyclicResLoan rfl hcutRel hAnnL rfl
         | true => exact .activatedResLoan rfl (.cyclicResLoan rfl hcutRel hAnnL rfl)
       obtain ⟨π', Ω'_l, hπ', hw, hrel⟩ := hwrite.toLLBC hEnv hnewLoan

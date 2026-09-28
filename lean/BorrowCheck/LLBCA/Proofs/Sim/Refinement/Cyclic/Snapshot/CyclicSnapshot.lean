@@ -41,8 +41,8 @@ def Value.cyclicSnapshot (bases : LoanId → BC.Value) (hidden : Bool) : Value �
         (Values.cyclicSnapshot bases hidden vs)
   | .cyclicMutLoan vis ℓ α _ τs =>
       .cyclicMutLoan vis ℓ α (bases ℓ) (List.replicate τs.length (bases ℓ))
-  | .resLoan vis ℓ α₀ α p c β₀ β f ts =>
-      .resLoan vis ℓ α₀ α p (c.cyclicSnapshot bases hidden) β₀ β f ts
+  | .resLoan res ℓ α₀ α p c vis β₀ β f ts =>
+      .resLoan res ℓ α₀ α p (c.cyclicSnapshot bases hidden) vis β₀ β f ts
   | .resBorrow ℓ α₀ α p ts β₀ β f =>
       .resBorrow ℓ α₀ α p (if hidden then List.replicate ts.length p else ts) β₀ β f
   | .activatedResLoan α p c β f v =>
@@ -216,7 +216,7 @@ theorem Value.cyclicSnapshot_repr_of_wellFormed
     CyclicRepr D Δ Γ v (v.cyclicSnapshot bases hidden) := by
   rw [Value.cyclicSnapshot.eq_def] at hw ⊢
   cases v with
-  | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+  | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
       exact ⟨rfl, c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.2.2.2.1 hw.2.2.2.1
         (hb.subread (Read.resLoan rfl rfl (.base rfl rfl)))⟩
   | resBorrow ℓ α₀ α p ts β₀ β f =>

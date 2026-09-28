@@ -209,17 +209,19 @@ private theorem SharedSubtypeVT.toBC_shape {Δ : TyVarCtx} {Γ Γwf : LftCtx}
       simp only [Value.cyclicMutLoan_toBC_shape]
       exact hlatest.trans htarget
   | resLoan hv ha hb hp hcurrent hmem hshared ih =>
-      rename_i Γ₀ v₀ v_c τ₀ τ_p τ'_p τ'_c τ_f τ_view τs vis ℓ α₀ β₀ β α α' β'
+      rename_i Γ₀ v₀ v_c τ₀ τ_p τ'_p τ'_c τ_f τ_view τs res vis ℓ α₀ β₀ β α α' β'
       intro hwf
       subst_vars
-      obtain ⟨hα, hβ, hab, hc, hcp, hpf, hs, hh, hwp, hwf, hts⟩ := hwf
+      obtain ⟨hα, hβ, hab, hc, hcp, hpf, hs, hh, hvis, hwp, hwf, hts⟩ := hwf
       have ht := hshared.toShape
       simp only [BC.Value.shape] at ht
-      cases vis with
+      cases res with
       | false =>
-          simp only [Value.toBC, BC.Value.shape]
-          exact hs.latestFuture_shape.trans
+          have he := hs.latestFuture_shape.trans
             (hpf.toShape.symm.trans (hcp.toShape.symm.trans ((ih hc).trans ht)))
+          cases vis with
+          | false => simpa only [Value.toBC] using he
+          | true => simpa only [Value.toBC, BC.Value.shape] using he
       | true =>
           simp only [Value.toBC, BC.Value.shape]
           exact (ih hc).trans ht
@@ -446,10 +448,10 @@ theorem SharedSubtypeVT.wellFormed {Δ : TyVarCtx} {Γ Γwf : LftCtx} {Αwf : BC
       subst_vars
       exact ih hwf.2.2.2.2.1
   | resLoan hv ha hb hp hcurrent hmem hshared ih =>
-      rename_i Γ₀ v₀ v_c τ₀ τ_p τ'_p τ'_c τ_f τ_view τs vis ℓ α₀ β₀ β α α' β'
+      rename_i Γ₀ v₀ v_c τ₀ τ_p τ'_p τ'_c τ_f τ_view τs res vis ℓ α₀ β₀ β α α' β'
       intro hwf
       subst_vars
-      obtain ⟨hα, hβ, hab, hc, hcp, hpf, hs, hh, hwp, hwf, hts⟩ := hwf
+      obtain ⟨hα, hβ, hab, hc, hcp, hpf, hs, hh, hvis, hwp, hwf, hts⟩ := hwf
       have hwview : τ_view.WellFormed D Δ.toBC := by
         rcases List.mem_cons.mp hmem with rfl | hm
         · exact hwf

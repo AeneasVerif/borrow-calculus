@@ -27,11 +27,11 @@ theorem value_wf_restore {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ Γ' : BC.LftCtx}
     (h : v.WellFormed D Δ Γ Α allowDead) :
     v.WellFormed D Δ Γ' Α allowDead := by
   cases v with
-  | resLoan vis ℓ a₀ α p current b₀ β f ts =>
-      obtain ⟨ha, hb, hab, hc, hcp, hpf, hseq, hh, hp, hf, hts⟩ := h
+  | resLoan res ℓ a₀ α p current vis b₀ β f ts =>
+      obtain ⟨ha, hb, hab, hc, hcp, hpf, hseq, hh, hvis, hp, hf, hts⟩ := h
       refine ⟨hΓ.lftLe ha, hΓ.lftLe hb, hΓ.lftLe hab,
         value_wf_restore hΓ hdead (fun hr => hvars (.resLoan rfl rfl hr)) hc,
-        hcp, hpf, hseq.mono hΓ, ?_, hp, hf, hts⟩
+        hcp, hpf, hseq.mono hΓ, ?_, (fun hv => hΓ.lftDead (hvis hv)), hp, hf, hts⟩
       intro hv
       obtain ⟨hd, ht, hforget⟩ := hh hv
       exact ⟨hΓ.lftDead hd, ht.mono hΓ, hforget.mono hΓ⟩
@@ -161,13 +161,13 @@ theorem wellFormedAndLive_restore {D : BC.DeclCtx} {Δ : TyVarCtx}
       cmlToCmb := ?_
       cmbToCml := ?_
       rlToRb := by
-        intro π vis ℓ a₀ b₀ b α p f ts current hr
+        intro π res vis ℓ a₀ b₀ b α p f ts current hr
         obtain ⟨π_b, a_b, b_b, p_b, f_b, ts_b, hb, hp, hf⟩ := h.rlToRb hr
         exact ⟨π_b, a_b, b_b, p_b, f_b, ts_b, hb, hp.mono hΓ, hf.mono hΓ⟩
       rbToRl := by
         intro π ℓ a₀ α b₀ β p f ts hr
-        obtain ⟨π_l, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hp, hf⟩ := h.rbToRl hr
-        exact ⟨π_l, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hp.mono hΓ, hf.mono hΓ⟩
+        obtain ⟨π_l, res, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hp, hf⟩ := h.rbToRl hr
+        exact ⟨π_l, res, vis, a_l, b_l, p_l, f_l, ts_l, current, hl, hp.mono hΓ, hf.mono hΓ⟩
       crlToCrb := by
         intro π vis ℓ b₀ β f ts current hr
         obtain ⟨π_b, b_b, f_b, p, ts_b, hb, ht, hf⟩ := h.crlToCrb hr

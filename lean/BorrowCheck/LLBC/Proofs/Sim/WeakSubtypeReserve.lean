@@ -71,8 +71,8 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v v' α β p f hv hd ht
     exact .activatedResBorrowRight hv hd ht
   case resLoan =>
-    intro Α Λ v v' vc vc' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
-      hv hv' hα hβ hp hsub hpre hseq hd hf ht ih ihf
+    intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
+      hv hv' hα hβ hp hsub hpre hseq hd hf ht hvis ih ihf
     subst v; subst v'
     apply Subtype.resLoan rfl rfl hα hβ hp
     · simpa [Value.loanSet, Value.loans, Finset.insert_union] using ih
@@ -81,6 +81,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     · exact hd
     · exact hf
     · exact ht
+    · exact hvis
   case cyclicResLoan =>
     intro Α Λ v v' vc vis vis' ℓ β₀ β β' f ts ts' hv hv' hβ hpre hseq hd
     exact .cyclicResLoan hv hv' hβ hpre hseq hd

@@ -98,15 +98,15 @@ private theorem Value.endHardShrBorrows_mutLoan_inv
   | adt => simp [Value.endHardShrBorrows] at h
 
 private theorem Value.endHardShrBorrows_resLoan_inv
-    {Ξ : BC.LftCtx} {v current : Value} {vis : Bool} {ℓ : LoanId}
+    {Ξ : BC.LftCtx} {v current : Value} {res vis : Bool} {ℓ : LoanId}
     {α₀ β₀ β : Lifetime} {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
-    (h : v.endHardShrBorrows Ξ = .resLoan vis ℓ α₀ α p current β₀ β f ts) :
-    ∃ source, v = .resLoan vis ℓ α₀ α p source β₀ β f ts ∧
+    (h : v.endHardShrBorrows Ξ = .resLoan res ℓ α₀ α p current vis β₀ β f ts) :
+    ∃ source, v = .resLoan res ℓ α₀ α p source vis β₀ β f ts ∧
       current = source.endHardShrBorrows Ξ := by
   cases v with
   | resLoan =>
       simp only [Value.endHardShrBorrows, Value.resLoan.injEq] at h
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, he, rfl, rfl, rfl, rfl⟩ := h
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, he, rfl, rfl, rfl, rfl, rfl⟩ := h
       exact ⟨_, rfl, he.symm⟩
   | shrBorrow ℓ P α₀ τ₀ α τ =>
       by_cases hh : ¬ BC.LftLive Ξ α₀
@@ -443,7 +443,7 @@ private theorem Value.AllValidLifetimes.endHardShrBorrows
   | h n ih =>
     cases v with
     | resBorrow | cyclicResBorrow => exact hvalid
-    | resLoan vis ℓ α₀ α p current β₀ β f ts =>
+    | resLoan res ℓ α₀ α p current vis β₀ β f ts =>
         exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1, hvalid.2.2.2.1,
           ih (sizeOf current) (by simp at hsize ⊢; omega) hvalid.2.2.2.2.1 rfl,
           hvalid.2.2.2.2.2⟩
@@ -562,7 +562,7 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
     cases v with
     | resBorrow | cyclicResBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan =>
         simpa only [Value.endHardShrBorrows, Value.Endable] using hend
-    | resLoan vis ℓ α₀ α p current β₀ β f ts =>
+    | resLoan res ℓ α₀ α p current vis β₀ β f ts =>
         simp only [Value.endHardShrBorrows, Value.Endable] at hend ⊢
         refine ⟨hend.1, ?_⟩
         intro hv
@@ -848,7 +848,7 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
     tyVarsWf := hinv.wellFormed.tyVarsWf
     bindingsWf := hbindingsWf
     rlToRb := by
-      intro π vis ℓ α₀ β₀ β α p f ts current hr
+      intro π res vis ℓ α₀ β₀ β α p f ts current hr
       obtain ⟨source, hs, he⟩ := hr.endHardShrBorrows_inv
       obtain ⟨c₀, hv, hc⟩ := source.endHardShrBorrows_resLoan_inv he.symm
       subst source
@@ -859,9 +859,9 @@ theorem Env.ReorgInvariant.endHardShrTarget {Δ : TyVarCtx}
       obtain ⟨source, hs, he⟩ := hr.endHardShrBorrows_inv
       have hv := source.endHardShrBorrows_resBorrow_inv he.symm
       subst source
-      obtain ⟨π_l, vis, α_l, β_l, p_l, f_l, ts_l, current, hl, hp, hf⟩ :=
+      obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, current, hl, hp, hf⟩ :=
         hinv.wellFormed.rbToRl hs
-      exact ⟨π_l, vis, α_l, β_l, p_l, f_l, ts_l, current.endHardShrBorrows (Γ.killSet Alpha),
+      exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, current.endHardShrBorrows (Γ.killSet Alpha),
         hl.endHardShrBorrows, hp, hf⟩
     crlToCrb := by
       intro π vis ℓ β₀ β f ts current hr

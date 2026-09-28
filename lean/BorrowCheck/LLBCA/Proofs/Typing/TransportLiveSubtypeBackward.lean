@@ -23,6 +23,17 @@ namespace BorrowCheck.LLBCA
 
 open BorrowCheck.BC (LftCtx)
 
+private theorem noHard_resLoan_visible {D : BC.DeclCtx} {Δ : TyVarCtx}
+    {Γ : LftCtx} {Α : BC.LftSet} {res vis allowDead : Bool}
+    {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
+    {p f : BC.Value} {c : Value} {ts : List BC.Value}
+    (hw : (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).WellFormed D Δ Γ Α allowDead)
+    (hn : (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).NoHardPendingIn Γ) :
+    vis = true := by
+  cases vis with
+  | true => rfl
+  | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hn.2.2.1).elim
+
 mutual
 noncomputable def Value.liveTransportWork : Value → Nat
   | .lit lv => 1 + sizeOf lv
@@ -40,8 +51,8 @@ noncomputable def Value.liveTransportWork : Value → Nat
   | .shrBorrow _ P α₀ τ₀ α τ => 1 + sizeOf P + sizeOf α₀ + sizeOf τ₀ + sizeOf α + sizeOf τ
   | .deadShrBorrow α τ none => 1 + sizeOf α + sizeOf τ
   | .deadShrBorrow α τ (some v) => 1 + sizeOf α + sizeOf τ + v.liveTransportWork
-  | .resLoan vis _ α₀ α p v β₀ β f ts =>
-      (if vis then 2 else 1) + sizeOf α₀ + sizeOf α + sizeOf β₀ + sizeOf β +
+  | .resLoan res _ α₀ α p v _ β₀ β f ts =>
+      (if res then 2 else 1) + sizeOf α₀ + sizeOf α + sizeOf β₀ + sizeOf β +
         bcValueWork p + v.liveTransportWork + bcValueWork f + bcListWork ts
   | .resBorrow _ α₀ α p ts β₀ β f =>
       1 + sizeOf α₀ + sizeOf α + sizeOf β₀ + sizeOf β +
@@ -348,7 +359,7 @@ theorem Value.AllValidLifetimes.noHardPendingIn {Γ : LftCtx} {v : Value}
       | fakeMutLoan α w | shrLoan vis ℓ α w =>
           exact ih (v := w) (sizeOf w) (by simp at hsize; omega) hvalid.2 rfl
       | shrBorrow => exact hvalid.1
-      | resLoan vis ℓ α₀ α p w β₀ β f ts =>
+      | resLoan res ℓ α₀ α p w vis β₀ β f ts =>
           exact ⟨hvalid.1, hvalid.2.2.1, hvalid.2.2.2.1,
             ih (v := w) (sizeOf w) (by simp at hsize; omega) hvalid.2.2.2.2.1 rfl⟩
       | resBorrow => exact ⟨hvalid.1, hvalid.2.1, hvalid.2.2.1⟩
@@ -569,9 +580,16 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i α α' β β' p p' c c' f f'
               apply Value.toBC_cases hto
-              case resLoanVisible =>
-                  intro ℓ α₀ a p₀ current β₀ b f₀ ts hv he
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
+              case resLoanReserved =>
+                  intro ℓ α₀ a p₀ current vis β₀ b f₀ ts hv he
                   subst hv
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  subst vis
                   injection he with ha hp₀ hc₀ hb hf₀
                   subst ha
                   subst hp₀
@@ -596,10 +614,10 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                             omega)
                       have hseq := subtypeSequence.append_one hwf.2.2.2.2.2.2.1 hf.toSubtype
                       have hstep : Subtype D Δ Γ Α Λ
-                          (.resLoan true ℓ α₀ α p current β₀ b f₀ ts)
-                          (.resLoan true ℓ α₀ α' p' current' β₀ b' f₀ (ts ++ [f'])) :=
+                          (.resLoan true ℓ α₀ α p current true β₀ b f₀ ts)
+                          (.resLoan true ℓ α₀ α' p' current' true β₀ b' f₀ (ts ++ [f'])) :=
                         .resLoan rfl rfl hα hβ hp.toSubtype hs
-                          (List.prefix_append _ _) hseq (by simp) (by simp) (by simp)
+                          (List.prefix_append _ _) hseq (by simp) (by simp) (by simp) (by simp)
                       refine ⟨_, hstep, ?_, hwf.subtype hD hstep, ?_, ?_, ?_⟩
                       · simp only [Value.toBC, he', latestFuture_append_one]
                       · simp only [Value.liveTransportWork, bcListWork_append_one,
@@ -667,7 +685,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons
                   | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
-                  | deadShrBorrow | resLoanHidden | resBorrow | activatedResBorrow
+                  | deadShrBorrow | resLoanVisible | resBorrow | activatedResBorrow
                   | cyclicResLoanVisible | cyclicResBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
@@ -676,6 +694,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i α α' β β' p p' f f'
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case resBorrow =>
                   intro ℓ α₀ a p₀ ts β₀ b f₀ hv he
                   subst hv
@@ -755,7 +778,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons
                   | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
-                  | deadShrBorrow | resLoanHidden | resLoanVisible | activatedResLoan
+                  | deadShrBorrow | resLoanVisible | resLoanReserved | activatedResLoan
                   | cyclicResLoanVisible | cyclicResBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
@@ -773,9 +796,16 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                     | adt he | cons he | struct he | bot he =>
                     cases he
               apply Value.toBC_cases hto
-              case resLoanVisible =>
-                  intro ℓ α₀ a p₀ current β₀ b f₀ ts hv he
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
+              case resLoanReserved =>
+                  intro ℓ α₀ a p₀ current vis β₀ b f₀ ts hv he
                   subst hv
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  subst vis
                   injection he with ha hp₀ hc₀ hb hf₀
                   subst ha
                   subst hp₀
@@ -784,20 +814,20 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   subst hf₀
                   have hfc := transportForgettableBackward hD hwf.2.2.2.1 rfl hcurrent.2
                   have hfirst : Subtype D Δ Γ Α Λ
-                      (.resLoan true ℓ α₀ α p current β₀ b f₀ ts)
-                      (.resLoan false ℓ α₀ none p current β₀ b f₀ ts) :=
+                      (.resLoan true ℓ α₀ α p current true β₀ b f₀ ts)
+                      (.resLoan false ℓ α₀ none p current true β₀ b f₀ ts) :=
                     .resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl)
                       (.refl rfl) ⟨[], by simp⟩ hwf.2.2.2.2.2.2.1
-                      (fun _ => .empty) (fun _ => hfc) (fun _ => hcurrent.1)
-                  have hl : (Value.resLoan false ℓ α₀ none p current β₀ b f₀ ts).AllValidLifetimes Γ' :=
+                      (fun _ => .empty) (fun _ => hfc) (fun _ => hcurrent.1) (by simp)
+                  have hl : (Value.resLoan false ℓ α₀ none p current true β₀ b f₀ ts).AllValidLifetimes Γ' :=
                     ⟨hvalid.1, trivial, hvalid.2.2⟩
-                  have hsmall : (Value.resLoan false ℓ α₀ none p current β₀ b f₀ ts).liveTransportWork <
-                      (Value.resLoan true ℓ α₀ α p current β₀ b f₀ ts).liveTransportWork := by
+                  have hsmall : (Value.resLoan false ℓ α₀ none p current true β₀ b f₀ ts).liveTransportWork <
+                      (Value.resLoan true ℓ α₀ α p current true β₀ b f₀ ts).liveTransportWork := by
                     cases α with
                     | none => simp [Value.liveTransportWork]
                     | some α => simp [Value.liveTransportWork]; omega
                   obtain ⟨out, hs, he', hw', hwork, hl', hcount⟩ :=
-                    ih.1 (v := .resLoan false ℓ α₀ none p current β₀ b f₀ ts)
+                    ih.1 (v := .resLoan false ℓ α₀ none p current true β₀ b f₀ ts)
                       hΛ (by simp only [Value.toBC]) (hwf.subtype hD hfirst)
                       hnh hl hallτ' hcont (by omega)
                   have hstep := Subtype.trans hfirst hs
@@ -867,7 +897,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons
                   | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
-                  | deadShrBorrow | resLoanHidden | resBorrow | activatedResBorrow
+                  | deadShrBorrow | resLoanVisible | resBorrow | activatedResBorrow
                   | cyclicResLoanVisible | cyclicResBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
@@ -875,6 +905,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               subst hsource
               rename_i α β p f
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case resBorrow =>
                   intro ℓ α₀ a p₀ ts β₀ b f₀ hv he
                   subst hv
@@ -937,7 +972,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               case lit | var | tuple | mutLoanVisible | mutBorrow | adt | cons
                   | deadMutBorrow | cyclicMutLoanVisible | cyclicMutBorrow
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow
-                  | deadShrBorrow | resLoanHidden | resLoanVisible | activatedResLoan
+                  | deadShrBorrow | resLoanVisible | resLoanReserved | activatedResLoan
                   | cyclicResLoanVisible | cyclicResBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
@@ -1110,6 +1145,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               have hwfC' : BC.Value.WellFormed D Δ.toBC τ'_c :=
                 (BC.Value.WellFormed.mutBorrow_iff.mp hwfτ').2.2
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case mutLoanHidden =>
                   intros
                   rename_i hv htype
@@ -1357,7 +1397,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   intros
                   rename_i hv _ _ htype
                   simp at htype
-              case resLoanVisible | resLoanHidden | resBorrow | activatedResLoan
+              case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan
                   | activatedResBorrow | cyclicResLoanVisible =>
                   intros
                   rename_i htype
@@ -1376,6 +1416,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               have hwfI' : BC.Value.WellFormed D Δ.toBC τ'_inner :=
                 BC.Value.WellFormed.shrBorrow_iff.mp hwfτ'
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case mutLoanHidden =>
                   intros
                   rename_i hv htype
@@ -1474,7 +1519,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case resLoanVisible | resLoanHidden | resBorrow | activatedResLoan
+              case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan
                   | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
                   intros
                   rename_i htype
@@ -1489,6 +1534,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i α β τ_inner τ'_inner
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case mutLoanHidden =>
                   intros
                   rename_i hv htype
@@ -1897,11 +1947,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case resLoanVisible | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
+              case resLoanReserved | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
                   intros
                   rename_i htype
                   cases htype
-              case resLoanHidden =>
+              case resLoanVisible =>
                   intro ℓ α₀ a p current β₀ b f τs hv htype
                   subst hv
                   injection htype with ha hf
@@ -1916,13 +1966,13 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                         hwf.2.2.2.2.2.2.1 hinner.toSubtype
                       have hhidden := hwf.2.2.2.2.2.2.2.1 rfl
                       have hstep : Subtype D Δ Γ Α Λ
-                          (.resLoan false ℓ α₀ a p current β₀ b f τs)
-                          (.resLoan false ℓ α₀ a p current β₀ b' f
+                          (.resLoan false ℓ α₀ a p current true β₀ b f τs)
+                          (.resLoan false ℓ α₀ a p current true β₀ b' f
                             (τs ++ [τ'_inner])) :=
                         .resLoan rfl rfl (.refl rfl) hα (.refl rfl)
                           (.refl rfl) ⟨[τ'_inner], rfl⟩ hseq
                           (fun _ => hhidden.1) (fun _ => hhidden.2.2)
-                          (fun _ => hhidden.2.1)
+                          (fun _ => hhidden.2.1) (by simp)
                       refine ⟨_, hstep, ?_, hwf.subtype hD hstep, ?_, ?_,
                         fun Alpha hdead => by
                           have hb' : b' ∉ Alpha := fun hb' =>
@@ -1983,6 +2033,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i α β τ_inner τ'_inner
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case mutLoanHidden =>
                   intros
                   rename_i hv htype
@@ -2068,7 +2123,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case resLoanVisible | resLoanHidden | resBorrow | activatedResLoan
+              case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan
                   | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
                   intros
                   rename_i htype
@@ -2083,6 +2138,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i τb τb'
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case mutLoanHidden =>
                   intros
                   rename_i hv htype
@@ -2153,7 +2213,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case resLoanVisible | resLoanHidden | resBorrow | activatedResLoan
+              case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan
                   | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
                   intros
                   rename_i htype
@@ -2167,6 +2227,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               subst hsource
               subst htarget
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case mutLoanHidden =>
                   intros
                   rename_i hv htype
@@ -2372,7 +2437,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case resLoanVisible | resLoanHidden | resBorrow | activatedResLoan
+              case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan
                   | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
                   intros
                   rename_i htype
@@ -2387,6 +2452,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i α τ_inner
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case mutLoanHidden =>
                   intros
                   rename_i hv htype
@@ -2548,7 +2618,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case resLoanVisible | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
+              case resLoanReserved | resBorrow | activatedResLoan | activatedResBorrow | cyclicResBorrow =>
                   intros
                   rename_i htype
                   cases htype
@@ -2557,7 +2627,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   rename_i hv htype
                   subst hv
                   exact ((hwf.2.1 rfl).not_live hnh.2.1).elim
-              case resLoanHidden =>
+              case resLoanVisible =>
                   intros
                   rename_i hv htype
                   cases htype
@@ -2574,6 +2644,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i α τ_inner
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case mutLoanHidden =>
                   intros
                   rename_i hv htype
@@ -2655,7 +2730,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case resLoanVisible | resLoanHidden | resBorrow | activatedResLoan
+              case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan
                   | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
                   intros
                   rename_i htype
@@ -2677,6 +2752,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               rename_i α β τ_inner
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case shrLoanVisible =>
                   intros
                   rename_i hv htoInner htype
@@ -2746,7 +2826,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case resLoanVisible | resLoanHidden | resBorrow | activatedResLoan
+              case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan
                   | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
                   intros
                   rename_i htype
@@ -2762,6 +2842,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               clear ih hsize
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case mutLoanHidden =>
                   intros
                   rename_i hv htype
@@ -2921,7 +3006,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case resLoanVisible | resLoanHidden | resBorrow | activatedResLoan
+              case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan
                   | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
                   intros
                   rename_i htype
@@ -2936,6 +3021,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               subst hsource; subst htarget
               clear ih hsize
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case adt =>
                   intros
                   rename_i Tv nn αs τs vs hv hτ
@@ -3020,7 +3110,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case resLoanVisible | resLoanHidden | resBorrow | activatedResLoan
+              case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan
                   | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
                   intros
                   rename_i htype
@@ -3037,6 +3127,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               subst hfieldTypes
               clear ih hsize
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case mutLoanHidden =>
                   intros
                   rename_i hv htype
@@ -3134,7 +3229,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case resLoanVisible | resLoanHidden | resBorrow | activatedResLoan
+              case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan
                   | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
                   intros
                   rename_i htype
@@ -3149,6 +3244,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               subst hsource
               subst htarget
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case mutLoanHidden =>
                   intros
                   rename_i hv htype
@@ -3387,7 +3487,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case resLoanVisible | resLoanHidden | resBorrow | activatedResLoan
+              case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan
                   | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
                   intros
                   rename_i htype
@@ -3418,6 +3518,11 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
               subst htarget
               subst hftypes
               apply Value.toBC_cases hto
+              case resLoanHidden =>
+                  intros
+                  subst_vars
+                  have hvisibility := noHard_resLoan_visible hwf hnh
+                  cases hvisibility
               case mutLoanHidden =>
                   intros
                   rename_i hv htype
@@ -3681,7 +3786,7 @@ private theorem transportNoHardSubtypeBackwardCore {Δ : TyVarCtx}
                   | virtualMutLoan | fakeMutLoan | shrLoanVisible | shrBorrow | deadShrBorrow | box | bot =>
                   intros
                   simp only [BC.Literal.Val.toType, reduceCtorEq] at *
-              case resLoanVisible | resLoanHidden | resBorrow | activatedResLoan
+              case resLoanReserved | resLoanVisible | resBorrow | activatedResLoan
                   | activatedResBorrow | cyclicResLoanVisible | cyclicResBorrow =>
                   intros
                   rename_i htype

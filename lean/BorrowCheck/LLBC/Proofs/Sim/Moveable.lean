@@ -1037,7 +1037,7 @@ private theorem read_write_smaller {v old : Value} {P : PathElems} (hr : Read v 
       intro new hs
       subst hv; subst hp
       obtain ⟨out, hw, ht⟩ := ih new hs
-      refine ⟨.resLoan _ _ _ _ _ out _ _ _ _, .resLoan rfl rfl rfl hw, ?_⟩
+      refine ⟨.resLoan _ _ _ _ _ out _ _ _ _ _, .resLoan rfl rfl rfl hw, ?_⟩
       simp only [Value.resLoan.sizeOf_spec]
       omega
   | cyclicResLoan hv hp h ih =>
@@ -1661,7 +1661,7 @@ def Mutable (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (v : Value) : Prop
         Mutable D Δ Γ u
     | .activatedResBorrow _ _ _ _ u | .activatedResLoan _ _ _ _ _ u =>
         Mutable D Δ Γ u
-    | .resLoan _ _ _ _ _ u _ _ _ _ => Mutable D Δ Γ u
+    | .resLoan _ _ _ _ _ u _ _ _ _ _ => Mutable D Δ Γ u
     | .tuple vs | .adt _ _ _ _ _ vs => ∀ u ∈ vs, Mutable D Δ Γ u
     | _ => True
 termination_by sizeOf v
@@ -1749,7 +1749,7 @@ theorem Mutable.of_wf {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {v : Val
   | cyclicMutLoan vis ℓ α τ ts => trivial
   | cyclicMutBorrow ℓ α τ_p τ_c v => trivial
   | resBorrow | cyclicResBorrow | cyclicResLoan => trivial
-  | resLoan vis ℓ a₀ a p c b₀ b f ts =>
+  | resLoan res ℓ a₀ a p c vis b₀ b f ts =>
       exact Mutable.of_wf hD hw.2.2.2.1 hal.2.2.2.2.1
   | activatedResBorrow α p β f v => exact Mutable.of_wf hD hw.2.1 hal.2.2.1
   | activatedResLoan α p c β f v => exact Mutable.of_wf hD hw.2.2.1 hal.2.2.1

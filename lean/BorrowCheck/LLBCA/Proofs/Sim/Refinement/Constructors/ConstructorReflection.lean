@@ -710,11 +710,14 @@ theorem Value.cyclicSnapshot_constructor_reflection
             | true =>
                 simp only [Value.toBC] at himage
                 exact ((himage.mutLoan_to_resBorrow_dead hl.2.1).not_live hv.2.1).elim
-        | resLoan vis ℓ a₀ a p child b₀ b future ts =>
-            cases vis with
+        | resLoan res ℓ a₀ a p child vis b₀ b future ts =>
+            cases res with
             | false =>
-                simp only [Value.toBC] at himage
-                exact ((himage.mutLoan_to_resBorrow_dead hl.2.1).not_live hv.2.2.2.1).elim
+                cases vis with
+                | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hv.2.2.2.1).elim
+                | true =>
+                    simp only [Value.toBC] at himage
+                    exact ((himage.mutLoan_to_resBorrow_dead hl.2.1).not_live hv.2.2.2.1).elim
             | true =>
                 simp only [Value.toBC] at himage
                 exact ((himage.resLoan_to_resBorrow_dead hl.2.1).not_live hv.2.2.2.1).elim

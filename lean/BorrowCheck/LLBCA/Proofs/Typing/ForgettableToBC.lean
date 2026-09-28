@@ -31,8 +31,8 @@ private theorem bcForgettable_mutLoan_inv {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
   | resLoan hv | resBorrow hv => cases hv
 
 /-- For a consistent source, annotated forgettability implies BC-image
-    forgettability. Hidden RL needs its actual dead-α WF premise to undo the
-    killed context of the future-loan guard. The WF ambient index is independent
+    forgettability. A hidden mutable view exposes the forgettable future payload.
+    The WF ambient index is independent
     of the forgettability index, as visible shared-loan descent requires. -/
 theorem Forgettable.toBC {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α Αwf : BC.LftSet}
@@ -195,15 +195,16 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       simp only [Value.toBC]
       exact .shrBorrow rfl
   case resLoan =>
-      intro Α inside v current vis ℓ α₀ β₀ β α p f ts hv ht hf hfuture ih Αwf allowDead hwf
+      intro Α inside v current res vis ℓ α₀ β₀ β α p f ts hv ht hf hfuture ih Αwf allowDead hwf
       subst v
-      cases vis with
+      cases res with
       | true =>
           simp only [Value.toBC]
           exact .resLoan rfl (.mutBorrow rfl ht (ih _ _ hwf.2.2.2.1)) hfuture
       | false =>
-          simp only [Value.toBC]
-          exact hfuture
+          cases vis with
+          | true => simpa only [Value.toBC] using hfuture
+          | false => simpa only [Value.toBC] using bcForgettable_mutLoan_inv hfuture
   case resBorrow =>
       intros
       subst_vars

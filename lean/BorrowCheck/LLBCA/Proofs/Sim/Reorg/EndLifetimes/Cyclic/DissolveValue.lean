@@ -35,8 +35,8 @@ mutual
     identifier `ℓ₀`, with `v_f` the restored value written back at the loan. -/
 noncomputable def Value.dissolveAt (ℓ₀ : LoanId) (v_f : Value) : Value → Value
   | .lit l => .lit l
-  | .resLoan vis ℓ a₀ α p c b₀ β f ts =>
-      .resLoan vis ℓ a₀ α p (Value.dissolveAt ℓ₀ v_f c) b₀ β f ts
+  | .resLoan res ℓ a₀ α p c vis b₀ β f ts =>
+      .resLoan res ℓ a₀ α p (Value.dissolveAt ℓ₀ v_f c) vis b₀ β f ts
   | .resBorrow ℓ a₀ α p ts b₀ β f => .resBorrow ℓ a₀ α p ts b₀ β f
   | .activatedResLoan α p c β f v =>
       .activatedResLoan α p c β f (Value.dissolveAt ℓ₀ v_f v)
@@ -148,7 +148,7 @@ theorem Value.dissolveAt_id {ℓ₀ : LoanId} {v_f v : Value}
               exact htail
         cases v with
         | resBorrow | cyclicResBorrow => rfl
-        | resLoan vis ℓ a₀ α p c b₀ β f ts =>
+        | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
             have hc := ih (v := c) (by simp at hsize; omega)
               (fun hr => hloan (.resLoan rfl rfl hr)) (fun hr => hborrow (.resLoan rfl rfl hr))
             simp only [Value.dissolveAt, hc]
@@ -498,7 +498,7 @@ private theorem Value.Frozen.dissolveAt {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
               exact htail
         cases v with
         | resBorrow | cyclicResBorrow => exact hfrozen
-        | resLoan vis ℓ a₀ α p c b₀ β f ts =>
+        | resLoan res ℓ a₀ α p c vis b₀ β f ts =>
             exact ⟨hfrozen.1, hfrozen.2.1, hfrozen.2.2.1, hfrozen.2.2.2.1,
               ih (by simp at hsize; omega) hwf.2.2.2.1
                 (fun hr => hunique (.resLoan rfl rfl hr)) hfrozen.2.2.2.2.1, hfrozen.2.2.2.2.2⟩
@@ -753,7 +753,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside (Value.dissolveAt ℓ₀ v_f v) := by
   cases hf with
-  | @resLoan Α inside source current vis ℓ a₀ b₀ β α p f ss hv hty hc hfuture =>
+  | @resLoan Α inside source current res vis ℓ a₀ b₀ β α p f ss hv hty hc hfuture =>
       subst hv
       have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l ∅ current :=
         fun hr => hunique (.resLoan rfl rfl hr)
@@ -1027,7 +1027,7 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
         exact ihfGen m hm hmode hwf' huniq' hside' hsz hf
       cases v with
       | resBorrow | cyclicResBorrow => exact ⟨hwf, .refl rfl⟩
-      | resLoan vis ℓ a₀ α p c b₀ β f ss =>
+      | resLoan res ℓ a₀ α p c vis b₀ β f ss =>
           have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l ∅ c :=
             fun hr => hunique (.resLoan rfl rfl hr)
           have hc := ihw (sizeOf c) (by simp at hsize; omega) hwf.2.2.2.1 hocc rfl
@@ -1038,8 +1038,11 @@ private theorem Value.dissolveAt_bundle {Γ : LftCtx} {Λ : Finset LoanId} {Α_l
             obtain ⟨hd, ht, hf⟩ := hwf.2.2.2.2.2.2.2.1 hvis
             exact ⟨hd, .transRule hc.2 ht,
               ihf (sizeOf c) (by simp at hsize; omega) hwf.2.2.2.1 hocc (.inside rfl) rfl hf⟩
-          · cases vis with
-            | false => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
+          · cases res with
+            | false =>
+                cases vis with
+                | false => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
+                | true => exact .refl (by simp only [Value.dissolveAt, Value.toBC])
             | true =>
                 simpa only [Value.dissolveAt, Value.toBC] using
                   BC.Subtype.resLoan rfl rfl (.refl rfl) (.refl rfl) (.refl rfl) hc.2 (.refl rfl)

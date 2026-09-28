@@ -14,7 +14,7 @@ def Value.StrictIslands (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) : Valu
   | .tuple vs => Values.StrictIslands D Δ Γ vs
   | .mutBorrow _ _ _ _ v | .virtualMutLoan _ _ v _ _ | .fakeMutLoan _ v
   | .shrLoan _ _ _ v | .box v | .bot (some v) _
-  | .resLoan _ _ _ _ _ v _ _ _ _ | .activatedResLoan _ _ _ _ _ v
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v => v.StrictIslands D Δ Γ
   | .cyclicResLoan _ _ _ _ _ _ v => v.WellFormed D Δ Γ ∅ true
   | .adt _ _ _ _ _ vs => Values.StrictIslands D Δ Γ vs
@@ -59,7 +59,7 @@ theorem Value.WellFormed.strictIslands {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC
           exact ih (sizeOf c) (by simp at hsize; omega) (v := c) hw rfl
       | shrLoan vis ℓ α c =>
           exact ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2 rfl
-      | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+      | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
           exact ih (sizeOf c) (by simp at hsize; omega) (v := c) hw.2.2.2.1 rfl
       | activatedResLoan α p c β f l =>
           exact ih (sizeOf l) (by simp at hsize; omega) (v := l) hw.2.2.1 rfl

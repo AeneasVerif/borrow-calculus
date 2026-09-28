@@ -130,7 +130,7 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
     have hvalue := hb.det hb'
     cases hvalue
     exact ⟨π_l, vis, α, σ_f, σs, hl', ht⟩
-  · intro π vis ℓ a₀ b₀ β α p f ts c hl
+  · intro π res vis ℓ a₀ b₀ β α p f ts c hl
     obtain ⟨old, hl₀, hrel⟩ := hΩ.read_back hl
     obtain ⟨c₀, rfl, hc⟩ := hrel.invert_back
     obtain ⟨π_b, α_b, β_b, p_b, f_b, ts_b, hb, hp, hf⟩ := hwf.rlToRb hl₀
@@ -140,10 +140,10 @@ theorem Env.CyclicRepr.wellFormed_of_currentForget
   · intro π ℓ a₀ α b₀ β p f ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨ts₀, rfl, hts, hviews⟩ := hrel.invert_back
-    obtain ⟨π_l, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
+    obtain ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c, hl, hp, hf⟩ := hwf.rbToRl hb₀
     obtain ⟨loan, hl', hloan⟩ := hΩ.read hl
     obtain ⟨c', rfl, hc⟩ := hloan.invert
-    exact ⟨π_l, vis, α_l, β_l, p_l, f_l, ts_l, c', hl', hp, hf⟩
+    exact ⟨π_l, res, vis, α_l, β_l, p_l, f_l, ts_l, c', hl', hp, hf⟩
   · intro π ℓ b₀ β f p ts hb
     obtain ⟨old, hb₀, hrel⟩ := hΩ.read_back hb
     obtain ⟨p₀, ts₀, rfl, hbase, hts, hviews⟩ := hrel.invert_back

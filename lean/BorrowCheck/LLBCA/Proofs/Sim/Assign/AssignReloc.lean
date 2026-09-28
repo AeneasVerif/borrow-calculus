@@ -528,8 +528,8 @@ private theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
     (hread' : EnvRead (Env.consAnon v (Ω.update i w')) σ' r)
     (hunderPos : ρ.pos = i) (Q : PathElems)
     (hunderProjs : ρ.projs = Pi ++ Q)
-    (hres : ∀ ℓ a₀ a p c b₀ b f ts,
-      r ≠ .resLoan true ℓ a₀ a p c b₀ b f ts) :
+    (hres : ∀ ℓ a₀ a p c vis b₀ b f ts,
+      r ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts) :
     Path.Disjoint σ ρ := by
   obtain ⟨j, L⟩ := σ
   obtain ⟨k, R⟩ := ρ
@@ -558,14 +558,14 @@ private theorem reloc_shift_under_disj {Ω : Env} {v w w' r : Value}
           ⟨vs, hx⟩ |
           ⟨T_f, n?_f, cons_f, αs_f, τs_f, vs_f, hx⟩ |
           ⟨α, x, hx⟩ |
-          ⟨ℓ, a₀, a, p, c, b₀, b, f, ts, hx⟩
+          ⟨ℓ, a₀, a, p, c, vis, b₀, b, f, ts, hx⟩
         · exact absurd hx (hnd.1 x)
         · exact absurd hx (hnd.2.1 a b c d e)
         · exact absurd hx (hnd.2.2.1 x τ)
         · exact absurd hx (hnd.2.2.2.1 vs)
         · exact absurd hx (hnd.2.2.2.2.2 T_f n?_f cons_f αs_f τs_f vs_f)
         · exact absurd hx (hnd.2.2.2.2.1 α x)
-        · exact hres ℓ a₀ a p c b₀ b f ts hx
+        · exact hres ℓ a₀ a p c vis b₀ b f ts hx
   simp only [Path.Disjoint, Path.IsPrefix]
   constructor
   · rintro ⟨hji, hpre⟩
@@ -608,10 +608,10 @@ private theorem reloc_disj_reflect_simple {Ω : Env}
     (h₁' : EnvRead (Env.consAnon v (Ω.update i w')) σ₁' r₁)
     (h₂' : EnvRead (Env.consAnon v (Ω.update i w')) σ₂' r₂)
     (hdisjoint : Path.Disjoint σ₁' σ₂')
-    (hres₁ : ∀ ℓ a₀ a p c b₀ b f ts,
-      r₁ ≠ .resLoan true ℓ a₀ a p c b₀ b f ts)
-    (hres₂ : ∀ ℓ a₀ a p c b₀ b f ts,
-      r₂ ≠ .resLoan true ℓ a₀ a p c b₀ b f ts) :
+    (hres₁ : ∀ ℓ a₀ a p c vis b₀ b f ts,
+      r₁ ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts)
+    (hres₂ : ∀ ℓ a₀ a p c vis b₀ b f ts,
+      r₂ ≠ .resLoan true ℓ a₀ a p c vis b₀ b f ts) :
     Path.Disjoint σ₁ σ₂ := by
   rcases hrel₁ with hs₁ | ⟨hi₁, Q₁, hP₁, hρ₁⟩
   · rcases hrel₂ with hs₂ | ⟨hi₂, Q₂, hP₂, -⟩
@@ -1114,7 +1114,7 @@ private theorem loanId_notDescendable' {r : Value} {ℓ : LoanId}
     (∀ T n? cons αs τs vs, r ≠ .adt T n? cons αs τs vs) := by
   rcases Value.loanId_eq_some_iff.mp h with
     ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, v, rfl⟩ |
-    ⟨vis, a₀, a, p, c, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
+    ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
   · simp
   · simp
   · simp
@@ -1133,7 +1133,7 @@ theorem reloc_out_loan {Ω Ω' : Env} {v w r : Value}
       EnvRead (Env.consAnon v Ω') target after ∧ after.loanId = some ℓ := by
   rcases Value.loanId_eq_some_iff.mp hid with
     ⟨vis, α₀, α, τ_f, τs, rfl⟩ | ⟨vis, α, τ_f, τs, rfl⟩ | ⟨vis, α, c, rfl⟩ |
-    ⟨vis, a₀, a, p, c, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
+    ⟨res, a₀, a, p, c, vis, b₀, b, f, ts, rfl⟩ | ⟨vis, b₀, b, f, ts, c, rfl⟩
   · obtain ⟨target, hrel, ht⟩ :=
       reloc_out_simple hlook hreadV hwrite (loanId_notDescendable' rfl) hread
     exact ⟨target, _, hrel, ht, rfl⟩
@@ -1287,7 +1287,7 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     cmlToCmb := ?_
     cmbToCml := ?_
     rlToRb := by
-      intro π vis k a₀ b₀ b a p f ts c hr
+      intro π res vis k a₀ b₀ b a p f ts c hr
       obtain ⟨π', c', hπ, hr'⟩ := reloc_out_resLoan hlook hread_v hwr' hr
       obtain ⟨ρ', ab, bb, pb, fb, tsb, hb', hp, hf⟩ := hwf.rlToRb hr'
       obtain ⟨ρ, hρ, hb⟩ := reloc_in_simple hlook hread_v hwrite (by simp) hb'
@@ -1295,9 +1295,9 @@ theorem wf_move_restore {Δ : TyVarCtx} {Γ : LftCtx} {Ω Ω' : Env}
     rbToRl := by
       intro π k a₀ a b₀ b p f ts hr
       obtain ⟨π', hπ, hr'⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr
-      obtain ⟨ρ', vis, al, bl, pl, fl, tsl, c, hl', hp, hf⟩ := hwf.rbToRl hr'
+      obtain ⟨ρ', res, vis, al, bl, pl, fl, tsl, c, hl', hp, hf⟩ := hwf.rbToRl hr'
       obtain ⟨ρ, c', hρ, hl⟩ := reloc_in_resLoan hlook hread_v hwrite hl'
-      exact ⟨ρ, vis, al, bl, pl, fl, tsl, c', hl, hp, hf⟩
+      exact ⟨ρ, res, vis, al, bl, pl, fl, tsl, c', hl, hp, hf⟩
     crlToCrb := by
       intro π vis k b₀ b f ts c hr
       obtain ⟨π', hπ, hr'⟩ := reloc_out_simple hlook hread_v hwr' (by simp) hr

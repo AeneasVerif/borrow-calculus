@@ -13,11 +13,11 @@ theorem identity_links (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
     (Λ : Finset LoanId) (v : Value) : SequenceLinks D Δ Γ Λ v v := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ReservedRecords.rel_refl _⟩
   · constructor
-    intro Q vis ℓ α₀ α tf ts hr
-    exact ⟨Q, vis, α, ts, hr, rfl, .refl rfl, ∅, .refl rfl⟩
+    intro Q res ℓ α₀ α tf ts hr
+    exact ⟨Q, res, α, ts, hr, rfl, .refl rfl, ∅, .refl rfl⟩
   · constructor
-    intro Q vis ℓ α₀ α tf ts hr
-    exact ⟨Q, vis, α, ts, hr, rfl, .refl rfl, ∅, .refl rfl⟩
+    intro Q res ℓ α₀ α tf ts hr
+    exact ⟨Q, res, α, ts, hr, rfl, .refl rfl, ∅, .refl rfl⟩
   · constructor
     intro Q ℓ α₀ α p c hr
     exact ⟨Q, α, p, c, hr, rfl, .refl rfl, .refl rfl, .refl⟩
@@ -31,17 +31,17 @@ theorem identity_links (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
 
 theorem Env.activateReserved_identity_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
-    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ β_l : Lifetime}
+    {π_l π_b : Path} {res vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ β_l : Lifetime}
     {α_l β_b : Option Lifetime} {p_l f_l p_b f_b : BC.Value} {ts_l ts_b : List BC.Value}
     {current : Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
-    (hloan : EnvRead Ω π_l (.resLoan vis ℓ α₀ α_l p_l current β₀ β_l f_l ts_l))
+    (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
     (hborrow : EnvRead Ω π_b (.resBorrow ℓ α₀ α_b p_b ts_b β₀ β_b f_b))
     (hdisj : Path.Disjoint π_l π_b)
     (hcurrent : BC.Compat D current.toBC (latestFuture p_b ts_b))
     (hwLoan : EnvWrite Ω π_l
-      (if vis then .activatedResLoan α_l p_l current.toBC (some β_l) (latestFuture f_l ts_l)
-        (.mutLoan true ℓ β₀ β_l f_l ts_l) else .mutLoan true ℓ β₀ β_l f_l ts_l) Ω₁)
+      (if res then .activatedResLoan α_l p_l current.toBC (some β_l) (latestFuture f_l ts_l)
+        (.mutLoan vis ℓ β₀ β_l f_l ts_l) else .mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
     (hwBorrow : EnvWrite Ω₁ π_b
       (.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
         (.mutBorrow ℓ β₀ β_b f_b current)) Ω₂) :
@@ -53,24 +53,34 @@ theorem Env.activateReserved_identity_weak
   have hcfb := hcurrent.trans (hbase.symm.trans hbw.1)
   have hcfl := hlwf.2.1.trans hlwf.2.2.1
   have hfuture : BC.Compat D f_l f_b := hcfl.symm.trans hcfb
-  have hnewLoan : (Value.mutLoan true ℓ β₀ β_l f_l ts_l).WeakWellFormed D Δ :=
+  have hnewLoan : (Value.mutLoan vis ℓ β₀ β_l f_l ts_l).WeakWellFormed D Δ :=
     hlwf.2.2.2.2
   have hseqf := (weak_latestFuture hnewLoan.1 hnewLoan.2).2
-  have hroot : (if vis then Value.activatedResLoan α_l p_l current.toBC (some β_l)
-      (latestFuture f_l ts_l) (.mutLoan true ℓ β₀ β_l f_l ts_l)
-      else .mutLoan true ℓ β₀ β_l f_l ts_l).WeakWellFormed D Δ := by
-    cases vis with
+  have hroot : (if res then Value.activatedResLoan α_l p_l current.toBC (some β_l)
+      (latestFuture f_l ts_l) (.mutLoan vis ℓ β₀ β_l f_l ts_l)
+      else .mutLoan vis ℓ β₀ β_l f_l ts_l).WeakWellFormed D Δ := by
+    cases res with
     | false => exact hnewLoan
     | true =>
-        refine ⟨?_, hnewLoan, .refl (by simp [Value.toBC])⟩
-        simpa only [Value.toBC] using hlwf.toBC
+        refine ⟨?_, hnewLoan, ?_⟩
+        · simpa only [Value.toBC] using hlwf.toBC
+        · cases vis with
+          | true => exact .refl (by simp [Value.toBC])
+          | false =>
+              change BC.Compat D (Value.mutLoan false ℓ β₀ β_l f_l ts_l).toBC
+                (.mutLoan (some β_l) (latestFuture f_l ts_l))
+              simp only [Value.toBC]
+              exact (BC.Compat.mutLoan rfl (.refl rfl)).symm
   have hrootCompat : BC.Compat D
-      (Value.resLoan vis ℓ α₀ α_l p_l current β₀ β_l f_l ts_l).toBC
-      (if vis then Value.activatedResLoan α_l p_l current.toBC (some β_l)
-      (latestFuture f_l ts_l) (.mutLoan true ℓ β₀ β_l f_l ts_l)
-      else .mutLoan true ℓ β₀ β_l f_l ts_l).toBC := by
-    cases vis with
-    | false => exact .refl (by simp [Value.toBC])
+      (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).toBC
+      (if res then Value.activatedResLoan α_l p_l current.toBC (some β_l)
+      (latestFuture f_l ts_l) (.mutLoan vis ℓ β₀ β_l f_l ts_l)
+      else .mutLoan vis ℓ β₀ β_l f_l ts_l).toBC := by
+    cases res with
+    | false =>
+        cases vis with
+        | false => exact .refl (by simp [Value.toBC])
+        | true => exact .refl (by simp [Value.toBC])
     | true => exact .refl (by simp [Value.toBC])
   have hb₁ := hwLoan.weak_bindings hs.declsWf hs.tyVarsWf hs.bindingsWf hroot hloan hrootCompat
   have hnewBorrow : (Value.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
@@ -107,7 +117,7 @@ theorem Env.activateReserved_identity_weak
       ⟨π₀, b', p', c', ho, hp⟩
     · cases he
       obtain ⟨ρ, hl⟩ := Env.activateReserved_ownLoan hdisj hwLoan hwBorrow
-      exact ⟨ρ, true, β₀, β_l, f_l, ts_l, hl, hfuture⟩
+      exact ⟨ρ, vis, β₀, β_l, f_l, ts_l, hl, hfuture⟩
     · obtain ⟨ρ, visible, a₀, a, future, suffix, hl, hc⟩ := hs.mbToMl ho
       obtain ⟨ρ', visible', a', suffix', hl'⟩ :=
         Env.activateReserved_mutLoan_target hloan hborrow hdisj hlinks hwLoan hwBorrow hl
@@ -157,17 +167,17 @@ theorem Env.activateReserved_identity_weak
 
 theorem Env.activateReserved_weak
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
-    {π_l π_b : Path} {vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ β_l : Lifetime}
+    {π_l π_b : Path} {res vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ β_l : Lifetime}
     {α_l β_b : Option Lifetime} {p_l f_l p_b f_b : BC.Value} {ts_l ts_b : List BC.Value}
     {current returned : Value}
     (hs : Ω.WeakWellFormed D Δ Γ)
-    (hloan : EnvRead Ω π_l (.resLoan vis ℓ α₀ α_l p_l current β₀ β_l f_l ts_l))
+    (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
     (hborrow : EnvRead Ω π_b (.resBorrow ℓ α₀ α_b p_b ts_b β₀ β_b f_b))
     (hdisj : Path.Disjoint π_l π_b)
     (hseq : subtypedValSequence D Δ Γ ∅ Ω.loanSet current (p_b :: ts_b) returned)
     (hwLoan : EnvWrite Ω π_l
-      (if vis then .activatedResLoan α_l p_l current.toBC (some β_l) (latestFuture f_l ts_l)
-        (.mutLoan true ℓ β₀ β_l f_l ts_l) else .mutLoan true ℓ β₀ β_l f_l ts_l) Ω₁)
+      (if res then .activatedResLoan α_l p_l current.toBC (some β_l) (latestFuture f_l ts_l)
+        (.mutLoan vis ℓ β₀ β_l f_l ts_l) else .mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
     (hwBorrow : EnvWrite Ω₁ π_b
       (.activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
         (.mutBorrow ℓ β₀ β_b f_b returned)) Ω₂) :
@@ -198,7 +208,7 @@ theorem Env.activateReserved_weak
     (hloan.append (.resLoan rfl rfl (.base rfl rfl))).loanSet_subset
   have hfirstCover : Ω₁.loanSet ⊆ Ω.loanSet := by
     apply hwLoan.loanSet_cover (Finset.Subset.refl _)
-    cases vis with
+    cases res with
     | false => simpa [Value.loanSet, Value.loans] using hown
     | true => simpa [Value.loanSet, Value.loans] using hown
   have hcover : Ωpre.loanSet ⊆ Ω.loanSet := by

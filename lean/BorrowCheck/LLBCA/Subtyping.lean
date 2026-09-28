@@ -196,9 +196,9 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       SharedSubtypeVT D Δ Γ v τ
   | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v_c : Value}
       {τ τ_p τ'_p τ'_c τ_f τ_view : BC.Value} {τs : List BC.Value}
-      {vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime}
+      {res vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime}
       {α α' β' : Option Lifetime},
-      v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
+      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       LftGe Γ (some α₀) α' → LftLe Γ (some β₀) β' →
       BC.Compat D τ_p τ'_p →
       SharedSubtypeVT D Δ Γ v_c τ'_c →
@@ -549,18 +549,19 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       Subtype D Δ Γ Α Λ v v'
   | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_c v'_c : Value}
-      {vis vis' : Bool} {ℓ : LoanId} {α₀ β₀ β β' : Lifetime}
+      {res res' vis vis' : Bool} {ℓ : LoanId} {α₀ β₀ β β' : Lifetime}
       {α α' : Option Lifetime} {τ_p τ'_p τ_f : BC.Value}
       {τs τs' : List BC.Value},
-      v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
-      v' = .resLoan vis' ℓ α₀ α' τ'_p v'_c β₀ β' τ_f τs' →
+      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
+      v' = .resLoan res' ℓ α₀ α' τ'_p v'_c vis' β₀ β' τ_f τs' →
       LftGe Γ α α' → LftLe Γ (some β) (some β') →
       BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
       Subtype D Δ Γ ∅ (insert ℓ Λ) v_c v'_c →
       List.IsPrefix τs τs' → subtypeSequence D Δ Γ Α τ_f τs' →
-      (vis' = false → LftDead Γ α') →
-      (vis' = false → Forgettable D Δ Γ ∅ true v'_c) →
-      (vis' = false → BC.Subtype D Δ.toBC Γ ∅ v'_c.toBC τ'_p) →
+      (res' = false → LftDead Γ α') →
+      (res' = false → Forgettable D Δ Γ ∅ true v'_c) →
+      (res' = false → BC.Subtype D Δ.toBC Γ ∅ v'_c.toBC τ'_p) →
+      (vis' = false → LftDead Γ (some β')) →
       Subtype D Δ Γ Α Λ v v'
   | cyclicResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_c : Value}
@@ -852,9 +853,9 @@ inductive Forgettable :
       Forgettable D Δ Γ Α inside v
   | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {inside : Bool} {v v_c : Value}
-      {vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
+      {res vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
       {τ_p τ_f : BC.Value} {τs : List BC.Value},
-      v = .resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs →
+      v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       BC.Subtype D Δ.toBC (Γ.kill α) ∅ v_c.toBC τ_p →
       Forgettable D Δ Γ ∅ true v_c →
       BC.Forgettable D Δ.toBC Γ Α inside

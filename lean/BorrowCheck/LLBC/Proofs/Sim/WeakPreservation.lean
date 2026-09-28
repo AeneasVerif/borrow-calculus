@@ -220,11 +220,11 @@ theorem EnvWrite.weak_move {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hbefore := hs.1.read hsource
       have hafter := hb.weak_value hb'
       exact ⟨π_l, vis, α, tf, ts, hl, hafter.2.1.trans (hbefore.2.1.symm.trans ht)⟩
-    · intro π_l π_b vis ℓ α_l₀ α_b₀ α_b β_l₀ β_b₀ β_l α_l β_b
+    · intro π_l π_b res vis ℓ α_l₀ α_b₀ α_b β_l₀ β_b₀ β_l α_l β_b
         p_l p_b f_l f_b ts_l ts_b vc hl hb
       obtain ⟨ρ_l, before_l, hrel_l, hl₀, c₀, he_l⟩ :=
         RawRelocation.backward
-          (K := fun u => ∃ c, u = .resLoan vis ℓ α_l₀ α_l p_l c β_l₀ β_l f_l ts_l)
+          (K := fun u => ∃ c, u = .resLoan res ℓ α_l₀ α_l p_l c vis β_l₀ β_l f_l ts_l)
           hp.read_at_output hw hl ⟨vc, rfl⟩ (by rintro ⟨c, he⟩; cases he)
           RawRelocation.write_resLoan_backward
       obtain ⟨ρ_b, before_b, hrel_b, hb₀, he_b⟩ :=

@@ -335,10 +335,10 @@ private theorem Value.endHardShrBorrows_steps
   | h n ih =>
     cases v with
     | resBorrow | cyclicResBorrow => exact .refl
-    | resLoan vis ℓ α₀ α p c β₀ β f ts =>
+    | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
         have hc := ih (sizeOf c) (by simp at hsize; omega) c rfl
         simpa only [Value.endHardShrBorrows] using hc.wrap
-          (fun w => Value.resLoan vis ℓ α₀ α p w β₀ β f ts)
+          (fun w => Value.resLoan res ℓ α₀ α p w vis β₀ β f ts)
           (fun hr => .resLoan rfl rfl hr) (fun hw => .resLoan rfl rfl rfl hw)
     | activatedResLoan α p c β f v =>
         have hv := ih (sizeOf v) (by simp at hsize; omega) v rfl

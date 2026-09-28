@@ -40,7 +40,7 @@ def Value.MutLoansLive (Γ : BC.LftCtx) : Value → Prop
   | .shrBorrow _ _ _ _ _ _ => True
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some v) => v.MutLoansLive Γ
-  | .resLoan _ _ _ _ _ v _ _ _ _ => v.MutLoansLive Γ
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ => v.MutLoansLive Γ
   | .resBorrow _ _ _ _ _ _ _ _ => True
   | .activatedResLoan _ _ _ _ _ v => v.MutLoansLive Γ
   | .activatedResBorrow _ _ _ _ v => v.MutLoansLive Γ
@@ -308,7 +308,7 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
             exact ih v (by
               simp [Value.box.sizeOf_spec] at hsize ⊢
               omega) h
-        | resLoan vis ℓ α₀ α τ_p v_c β₀ β τ_f τs =>
+        | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
             obtain ⟨ha₀, ha, hb₀, hb, hc, hp, hf, hs⟩ := h
             exact ⟨hlive α₀ ha₀, liveOpt_mono hlive ha, hlive β₀ hb₀,
               hlive β hb, ih v_c (by simp at hsize; omega) hc,

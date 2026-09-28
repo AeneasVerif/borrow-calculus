@@ -230,15 +230,20 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
             (by simpa only [Value.toBC] using hwf)) hinnerBC).1
   | resLoan hsource hout hp hc hf hlen hs ih =>
       subst_vars
-      rename_i v_c v'_c vis ℓ α₀ β₀ β α τ_p τ'_p τ_f τ'_f τs τs'
+      rename_i v_c v'_c res vis ℓ α₀ β₀ β α τ_p τ'_p τ_f τ'_f τs τs'
       have hlatest := latestFuture.endLifetimes hf hlen hs
-      cases vis with
+      cases res with
       | false =>
-          simp only [Value.toBC, BC.Value.WellFormed] at hwf
-          simp only [Value.toBC] at hbc ⊢
-          obtain ⟨τ_inner, ho, hi⟩ := hbc.mutLoan_inv
-          rw [ho]
-          exact .mutLoan rfl rfl (BC.LftLe.toEnded _) (hlatest.related hD hwf hi).1
+          cases vis with
+          | false =>
+              simp only [Value.toBC] at hwf hbc ⊢
+              exact (hlatest.related hD hwf hbc).1
+          | true =>
+              simp only [Value.toBC, BC.Value.WellFormed] at hwf
+              simp only [Value.toBC] at hbc ⊢
+              obtain ⟨τ_inner, ho, hi⟩ := hbc.mutLoan_inv
+              rw [ho]
+              exact .mutLoan rfl rfl (BC.LftLe.toEnded _) (hlatest.related hD hwf hi).1
       | true =>
           simp only [Value.toBC, BC.Value.WellFormed] at hwf
           simp only [Value.toBC] at hbc ⊢

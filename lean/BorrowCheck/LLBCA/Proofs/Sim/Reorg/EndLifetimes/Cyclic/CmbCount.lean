@@ -46,7 +46,7 @@ noncomputable def Value.cmbCount : Value → Nat
   | .shrBorrow _ _ _ _ _ _ => 0
   | .deadShrBorrow _ _ none => 0
   | .deadShrBorrow _ _ (some v) => v.cmbCount
-  | .resLoan _ _ _ _ _ v _ _ _ _ | .activatedResLoan _ _ _ _ _ v
+  | .resLoan _ _ _ _ _ v _ _ _ _ _ | .activatedResLoan _ _ _ _ _ v
   | .activatedResBorrow _ _ _ _ v | .cyclicResLoan _ _ _ _ _ _ v => v.cmbCount
   | .resBorrow .. => 0
   | .cyclicResBorrow .. => 1
@@ -316,7 +316,7 @@ private noncomputable def Value.cmbCountAt
       | .cyclicMutBorrow _ _ _ _ v, .cycle => v.cmbCountAt P
       | .virtualMutLoan _ _ v _ _, .loan => v.cmbCountAt P
       | .fakeMutLoan _ v, .loan => v.cmbCountAt P
-      | .resLoan _ _ _ _ _ v _ _ _ _, .loan => v.cmbCountAt P
+      | .resLoan _ _ _ _ _ v _ _ _ _ _, .loan => v.cmbCountAt P
       | .activatedResLoan _ _ _ _ _ v, .loan => v.cmbCountAt P
       | .activatedResBorrow _ _ _ _ v, .loan => v.cmbCountAt P
       | .cyclicResLoan _ _ _ _ _ _ v, .loan => v.cmbCountAt P
