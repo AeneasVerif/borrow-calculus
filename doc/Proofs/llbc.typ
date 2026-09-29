@@ -969,7 +969,7 @@ prefix of $Pi'$. Paths are disjoint when neither is a prefix of the other.
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Reorg-CyclicMutableBorrow],
+      name: [Reorg-CyclicMutableBorrow-End],
       $#jread($Omega$, $pi_b$, $#vcmb($ell$, $tau_b$, $v$)$)
         quad #jread($Omega$, $pi_l$, $#vcml($ell$, $tau_l$)$)
         quad #kw("disjoint") (pi_b, pi_l)$,
@@ -999,7 +999,7 @@ prefix of $Pi'$. Paths are disjoint when neither is a prefix of the other.
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Reorg-CyclicReservedBorrow],
+      name: [Reorg-CyclicReservedBorrow-BreakCycle],
       $#jread($Omega$, $pi_l$, $#vcrl($ell$, $tau_l$, $v_c$)$)
         quad #jread($Omega$, $pi_b$, $#vcrb($ell$, $tau_b$)$)
         quad #kw("disjoint") (pi_l, pi_b)$,
@@ -1009,7 +1009,7 @@ prefix of $Pi'$. Paths are disjoint when neither is a prefix of the other.
     ) $),
     grid.cell(colspan: 2,
     $ #nrule(
-      name: [Reorg-CyclicReservedBorrow-MutableReturn],
+      name: [Reorg-CyclicReservedBorrow-End],
       $#jread($Omega$, $pi_l$, $#vcrl($ell$, $tau_l$, $v_c$)$)$,
       $#jreadty($v_c$, $Pi_b$, $#vcrb($ell$, $tau_b$)$)$,
       $#jwritety($v_c$, $Pi_b$,

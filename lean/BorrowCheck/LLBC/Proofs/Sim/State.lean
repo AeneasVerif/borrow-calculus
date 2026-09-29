@@ -113,11 +113,11 @@ theorem Reorg.loanBot {D : BC.DeclCtx} {τ : BC.Value} {Ω Ω' : Env}
       simp only [Value.LoanBot] at hv
   | mutBorrow hr hl hd ht hw hw'
   | mutBorrowCyclic hr hl hw ht he
-  | cyclicMutBorrow hr hl hd hw hw' =>
+  | cyclicMutBorrowEnd hr hl hd hw hw' =>
       have hv := hr.loanBot hΩ
       simp only [Value.LoanBot] at hv
   | resBorrow hr hb hd hw hw' | resBorrowCyclic hr hb hw he
-  | cyclicResBorrow hr hb hd hw hw' | cyclicResBorrowMutReturn hr hb ht hw hw' =>
+  | cyclicResBorrowBreakCycle hr hb hd hw hw' | cyclicResBorrowEnd hr hb ht hw hw' =>
       have hv := hr.loanBot hΩ
       simp only [Value.LoanBot] at hv
 

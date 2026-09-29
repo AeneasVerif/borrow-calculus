@@ -2384,7 +2384,7 @@
       $#llbcReorg($D$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
-      name: [Reorg-CyclicMutableBorrow],
+      name: [Reorg-CyclicMutableBorrow-End],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π_(b)$, $#vcmb($ell$, $tau_(b)$, $v$)$) quad #jenvread($Omega$, $π_(l)$, $#vcml($ell$, $tau_(l)$)$)$, $#llbcDisjoint($π_(b)$, $π_(l)$) quad #jenvwrite($Omega$, $π_(b)$, $#vbot($tau_(b)$)$, $Omega_(1)$)$, $#jenvwrite($Omega_(1)$, $π_(l)$, $v$, $Omega'$)$),
       $#llbcReorg($D$, $Omega$, $Omega'$)$,
     ) $,
@@ -2399,12 +2399,12 @@
       $#llbcReorg($D$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
-      name: [Reorg-CyclicReservedBorrow],
+      name: [Reorg-CyclicReservedBorrow-BreakCycle],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π_(l)$, $#vcrl($ell$, $tau_(l)$, $v_(c)$)$) quad #jenvread($Omega$, $π_(b)$, $#vcrb($ell$, $tau_(b)$)$)$, $#llbcDisjoint($π_(l)$, $π_(b)$) quad #jenvwrite($Omega$, $π_(l)$, $#vml($ell$, $tau_(l)$)$, $Omega_(1)$)$, $#jenvwrite($Omega_(1)$, $π_(b)$, $#vmb($ell$, $v_(c)$)$, $Omega'$)$),
       $#llbcReorg($D$, $Omega$, $Omega'$)$,
     ) $,
     $ #nrule(
-      name: [Reorg-CyclicReservedBorrow-MutableReturn],
+      name: [Reorg-CyclicReservedBorrow-End],
       grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($Omega$, $π_(l)$, $#vcrl($ell$, $tau_(l)$, $v_(c)$)$)$, $#jreadty($v_(c)$, $Pi_(b)$, $#vcrb($ell$, $tau_(b)$)$)$, $#llbcHasLayout($D$, $#vcrb($ell$, $tau_(b)$)$, $tau_("bot")$)$, $#jwritety($v_(c)$, $Pi_(b)$, $#vbot($tau_("bot")$)$, $v'_(c)$) quad #jenvwrite($Omega$, $π_(l)$, $v'_(c)$, $Omega'$)$),
       $#llbcReorg($D$, $Omega$, $Omega'$)$,
     ) $,

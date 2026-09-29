@@ -132,11 +132,11 @@ theorem Reorg.noAdt {D : BC.DeclCtx} {Ω Ω' : Env}
       apply he.noAdt hΩ
       simp only [Value.NoAdt]
       exact hw.noAdt hv (by simp [Value.NoAdt])
-  | cyclicMutBorrow hr hl hd hw hw' =>
+  | cyclicMutBorrowEnd hr hl hd hw hw' =>
       have hv := hr.noAdt hΩ
       simp only [Value.NoAdt] at hv
       exact hw'.noAdt (hw.noAdt hΩ (by simp [Value.NoAdt])) hv
-  | resBorrow hl hb hd hw hw' | cyclicResBorrow hl hb hd hw hw' =>
+  | resBorrow hl hb hd hw hw' | cyclicResBorrowBreakCycle hl hb hd hw hw' =>
       have hv := hl.noAdt hΩ
       simp only [Value.NoAdt] at hv
       exact hw'.noAdt (hw.noAdt hΩ (by simp [Value.NoAdt])) (by simpa only [Value.NoAdt] using hv)
@@ -146,7 +146,7 @@ theorem Reorg.noAdt {D : BC.DeclCtx} {Ω Ω' : Env}
       apply hw.noAdt hΩ
       simp only [Value.NoAdt]
       exact hcut.noAdt hv (by simp [Value.NoAdt])
-  | cyclicResBorrowMutReturn hl hb ht hcut hw =>
+  | cyclicResBorrowEnd hl hb ht hcut hw =>
       have hv := hl.noAdt hΩ
       simp only [Value.NoAdt] at hv
       exact hw.noAdt hΩ (hcut.noAdt hv (by simp [Value.NoAdt]))

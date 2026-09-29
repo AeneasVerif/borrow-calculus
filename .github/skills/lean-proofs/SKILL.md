@@ -27,6 +27,15 @@ Concretely, while a rule change is awaiting review:
 reference and one for the Lean rules, checking the mechanization against the
 reference. Presenting a summary to the user is not a substitute.
 
+## Rule names in proofs
+
+Follow the "Rule names" convention in `mechanizing-in-lean`: an approved
+reference rule rename must propagate to its Lean constructor, not just its
+`docRule` string. Update constructor applications and named induction or
+case-analysis branches to the new identifier, while preserving the proof
+logic. Distinguish the renamed judgement's constructors from identically named
+constructors of other judgements or value types.
+
 ## Sub-agents
 
 You're allowed to use agents to do Lean proofs in this repo.

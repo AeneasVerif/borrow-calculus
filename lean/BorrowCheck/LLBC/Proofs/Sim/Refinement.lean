@@ -150,12 +150,12 @@ theorem Reorg.sharedBorrowTypes {D : BC.DeclCtx} {P : BC.Value → Prop}
       apply he.sharedBorrowTypes hΩ
       simp only [Value.SharedBorrowTypes]
       exact hw.sharedBorrowTypes hv (by simp [Value.SharedBorrowTypes])
-  | cyclicMutBorrow hr hl hd hw hw' =>
+  | cyclicMutBorrowEnd hr hl hd hw hw' =>
       have hv := hr.sharedBorrowTypes hΩ
       simp only [Value.SharedBorrowTypes] at hv
       exact hw'.sharedBorrowTypes
         (hw.sharedBorrowTypes hΩ (by simp [Value.SharedBorrowTypes])) hv
-  | resBorrow hl hb hd hw hw' | cyclicResBorrow hl hb hd hw hw' =>
+  | resBorrow hl hb hd hw hw' | cyclicResBorrowBreakCycle hl hb hd hw hw' =>
       have hv := hl.sharedBorrowTypes hΩ
       simp only [Value.SharedBorrowTypes] at hv
       exact hw'.sharedBorrowTypes
@@ -167,7 +167,7 @@ theorem Reorg.sharedBorrowTypes {D : BC.DeclCtx} {P : BC.Value → Prop}
       apply hw.sharedBorrowTypes hΩ
       simp only [Value.SharedBorrowTypes]
       exact hcut.sharedBorrowTypes hv (by simp [Value.SharedBorrowTypes])
-  | cyclicResBorrowMutReturn hl hb hlayout hcut hw =>
+  | cyclicResBorrowEnd hl hb hlayout hcut hw =>
       have hv := hl.sharedBorrowTypes hΩ
       simp only [Value.SharedBorrowTypes] at hv
       exact hw.sharedBorrowTypes hΩ (hcut.sharedBorrowTypes hv (by simp [Value.SharedBorrowTypes]))

@@ -93,6 +93,38 @@ caller either co-moved into the destination module or explicitly rewritten.
 Move every anonymous `example` declaration under the corresponding
 `Proofs/Tests/` subtree by default.
 
+## Rule names
+
+Lean judgement and constructor names must stay close to the corresponding
+reference names across BC, LLBC, and LLBCα. Follow Lean naming conventions:
+use the judgement namespace for the rule prefix and lower camel case for
+constructors. Established abbreviations such as `mut` for `Mutable` and `res`
+for `Reserved` are fine, but retain distinguishing suffixes such as `End` and
+`BreakCycle`.
+
+The `docRule` strings provide the exact reference spelling for generated
+documents because Lean naming conventions do not match the reference's
+capitalization and hyphenation. They are not a substitute for keeping the
+underlying Lean identifiers aligned.
+
+For example, for `Reorg-CyclicReservedBorrow-BreakCycle`, do not keep:
+
+```lean
+attribute [docRule "CyclicReservedBorrow-BreakCycle"] Reorg.cyclicResBorrow
+```
+
+Rename the constructor and register it as:
+
+```lean
+attribute [docRule "CyclicReservedBorrow-BreakCycle"] Reorg.cyclicResBorrowBreakCycle
+```
+
+When applying an approved reference rule rename, update the corresponding
+Lean declaration, all its callers and proof case labels, and its `docRule`
+registration; then regenerate the affected documents. Scope the rename to
+that judgement: similarly named value constructors and rules of other
+judgements or languages must not be renamed incidentally.
+
 ## Variable names
 
 Pay attention to follow the reference closely when naming variables.

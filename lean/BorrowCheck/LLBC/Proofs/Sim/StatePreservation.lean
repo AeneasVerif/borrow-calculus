@@ -181,7 +181,7 @@ theorem Reorg.borrowWeight_le {D : BC.DeclCtx} {Ω Ω' : Env}
       have he := hw.borrowWeight_eq hr
       simp only [Value.borrowWeight] at he
       omega
-  | mutBorrow hr hl hd ht hw hw' | cyclicMutBorrow hr hl hd hw hw' =>
+  | mutBorrow hr hl hd ht hw hw' | cyclicMutBorrowEnd hr hl hd hw hw' =>
       have he := hw.borrowWeight_eq hr
       obtain ⟨old, hr', he'⟩ := hw'.borrowWeight
       simp only [Value.borrowWeight] at he
@@ -191,7 +191,7 @@ theorem Reorg.borrowWeight_le {D : BC.DeclCtx} {Ω Ω' : Env}
       have heq := he.borrowWeight_eq hr
       simp only [Value.borrowWeight] at hv heq
       omega
-  | resBorrow hl hb hd hwl hwb | cyclicResBorrow hl hb hd hwl hwb =>
+  | resBorrow hl hb hd hwl hwb | cyclicResBorrowBreakCycle hl hb hd hwl hwb =>
       have hb₁ := BorrowCheck.LLBCA.ReorganizationSimulation.target_env_read_frame hwl hb hd
       have h₁ := hwl.borrowWeight_eq hl
       have h₂ := hwb.borrowWeight_eq hb₁
@@ -202,7 +202,7 @@ theorem Reorg.borrowWeight_le {D : BC.DeclCtx} {Ω Ω' : Env}
       have h₂ := hw.borrowWeight_eq hl
       simp only [Value.borrowWeight] at h₁ h₂
       omega
-  | cyclicResBorrowMutReturn hl hb ht hcut hw =>
+  | cyclicResBorrowEnd hl hb ht hcut hw =>
       have h₁ := hcut.borrowWeight_eq hb
       have h₂ := hw.borrowWeight_eq hl
       simp only [Value.borrowWeight] at h₁ h₂
@@ -309,7 +309,7 @@ theorem Reorg.stripSharedLoans_of_weight_eq {D : BC.DeclCtx} {Ω Ω' : Env}
       have hv := he.borrowWeight_eq hr
       simp only [Value.borrowWeight] at hv
       omega
-  | mutBorrow hr hl hd ht he he' | cyclicMutBorrow hr hl hd he he' =>
+  | mutBorrow hr hl hd ht he he' | cyclicMutBorrowEnd hr hl hd he he' =>
       intro hw
       have hv := he.borrowWeight_eq hr
       obtain ⟨old, hr', hv'⟩ := he'.borrowWeight
@@ -321,7 +321,7 @@ theorem Reorg.stripSharedLoans_of_weight_eq {D : BC.DeclCtx} {Ω Ω' : Env}
       have hv' := he'.borrowWeight_eq hr
       simp only [Value.borrowWeight] at hv hv'
       omega
-  | resBorrow hl hb hd hwl hwb | cyclicResBorrow hl hb hd hwl hwb =>
+  | resBorrow hl hb hd hwl hwb | cyclicResBorrowBreakCycle hl hb hd hwl hwb =>
       intro hw
       have hb₁ := BorrowCheck.LLBCA.ReorganizationSimulation.target_env_read_frame hwl hb hd
       have h₁ := hwl.borrowWeight_eq hl
@@ -334,7 +334,7 @@ theorem Reorg.stripSharedLoans_of_weight_eq {D : BC.DeclCtx} {Ω Ω' : Env}
       have h₂ := hwrite.borrowWeight_eq hl
       simp only [Value.borrowWeight] at h₁ h₂
       omega
-  | cyclicResBorrowMutReturn hl hb ht hcut hwrite =>
+  | cyclicResBorrowEnd hl hb ht hcut hwrite =>
       intro hw
       have h₁ := hcut.borrowWeight_eq hb
       have h₂ := hwrite.borrowWeight_eq hl

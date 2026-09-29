@@ -486,7 +486,7 @@ theorem end_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   apply giveback_transfer hm hEnv hb hl hd hb_l hl_l hπ_b hπ_l hmc hr_c hwb hmemB hrelB
     hshapeB hs hwl hshapeL
   intro Λ₁ Λ₂ hd hB hL
-  exact .cyclicMutBorrow hb_l hl_l hd hB hL
+  exact .cyclicMutBorrowEnd hb_l hl_l hd hB hL
 
 theorem create_cyclicMutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Ω Ω' : Env} {Ω_l : LLBC.Env} {π_b : Path} {Pi_l : PathElems}
@@ -683,7 +683,7 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨Ω'_l, ht, hrel⟩ := reserved_disjoint_transfer hm hEnv hl hb hdisj hll hbl hπl hπb
         ((hm.read hl).read (.cyclicResLoan rfl rfl (.base rfl rfl))) (hweakEnv.read hl).1 hrc
         hseq hwl hwb (.mutLoan rfl hAnnL rfl) (fun h => .mutBorrow rfl h rfl) hown
-        (fun hwl hwb => .cyclicResBorrow hll hbl (hl.toLLBC_disjoint hb hπl hπb hdisj) hwl hwb)
+        (fun hwl hwb => .cyclicResBorrowBreakCycle hll hbl (hl.toLLBC_disjoint hb hπl hπb hdisj) hwl hwb)
       exact ⟨Ω'_l, ht, hrel, htargetMemory⟩
   | resBorrowCyclic hl hb hd hbareEq hbEq hcut hβEq hVisEq hlEq hfutureEq hwEq hwrite =>
       rename_i π_l P res res_b vis vis' ℓ α₀ α_b β₀ β'_l α_l β_b β_l p_l f_l p_b f_b ts_l ts_b
@@ -753,7 +753,7 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have hcutWrite : LLBC.EnvWrite Ω_l π_l_l wcut (C.plug wcut) := by
         simpa only [hC, hpath] using C.write (.cyclicResLoan ℓ τ_l wc) wcut
       have hnative : LLBC.Reorg D Ω_l (C.plug wcut) :=
-        .cyclicResBorrowMutReturn hll hrb
+        .cyclicResBorrowEnd hll hrb
           (by simp [LLBC.Value.HasLayout, LLBC.Value.layout, LLBC.erasedLifetime])
           hcut_l hcutWrite
       have hallowed : C.Allowed Ω.loanSet := by
