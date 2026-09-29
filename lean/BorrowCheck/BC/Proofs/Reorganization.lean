@@ -758,7 +758,7 @@ theorem Value.StrongEndLifetimes.wellFormed_compat (hD : D.WellFormed)
       (τ.WellFormed D Δ → Compat D τ τ') := by
   suffices hc : Compat D τ τ' from ⟨Compat.wellFormed_iff hD hc, fun _ => hc⟩
   induction h with
-  | resLoanLive he he' _ _ _ _ _ ihp ihc ihf =>
+  | resLoanLive he he' _ _ _ _ ihp ihc ihf =>
       subst he; subst he'
       have hr := Value.WellFormed.resLoan_iff.mp hw
       have hp := ihp hr.2.2.1
@@ -768,7 +768,7 @@ theorem Value.StrongEndLifetimes.wellFormed_compat (hD : D.WellFormed)
         (hc.trans (.symm (.resLoan rfl
           (hp.symm.trans (hr.1.trans hc))
           (hc.symm.trans ((hr.1.symm.trans hr.2.1).trans hf)) (.refl rfl))))
-  | resBorrowLive he he' _ _ _ _ ihp ihf =>
+  | resBorrowLive he he' _ _ _ ihp ihf =>
       subst he; subst he'
       have hr := Value.WellFormed.resBorrow_iff.mp hw
       exact .resBorrow rfl ((Compat.mutBorrow rfl rfl (ihf hr.2.2) (ihp hr.2.1)).trans

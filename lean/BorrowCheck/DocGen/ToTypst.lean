@@ -438,7 +438,7 @@ partial def ppTypst (e : Expr) : TypstM String := do
        `expandRuleRhs` for equation definitions), so a surviving `∧` must not be
        printed as the premise separator `quad`. -/
     if fn == ``And then
-      return s!"{← ppTypst args[0]!} and {← ppTypst args[1]!}"
+      return s!"{← ppGrouped args[0]!} and {← ppGrouped args[1]!}"
     if fn == ``Not then
       match args[0]!.eq? with
       | some (_, a, b) => return s!"{← ppTypst a} != {← ppTypst b}"
@@ -477,12 +477,13 @@ partial def ppArg (e : Expr) : TypstM String := do
   let s ← ppTypst e
   if (← needsParens e) then return s!"({s})" else return s
 
-/-- Render `e` as an operand of a connective: a quantified body is parenthesized
-    so that its scope is unambiguous, as the reference writes it. -/
+/-- Group quantifiers, implications, and disjunctions used as connective operands
+    so that their scope is unambiguous. -/
 partial def ppGrouped (e : Expr) : TypstM String := do
+  let e := e.cleanupAnnotations
   let s ← ppTypst e
   let (fn, _) := e.getAppFnArgs
-  if fn == ``Exists then return s!"({s})" else return s
+  if e.isForall || fn == ``Exists || fn == ``Or then return s!"({s})" else return s
 
 end
 

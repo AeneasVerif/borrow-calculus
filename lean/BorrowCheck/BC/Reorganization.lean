@@ -326,11 +326,10 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Γ : LftCtx) :
       StrongEndLifetimes D Γ (.mutBorrow β τ_f τ_p) τ' →
       StrongEndLifetimes D Γ τ τ'
   | resBorrowLive : ∀ {τ τ' τ_p τ'_p τ_f τ'_f : Value}
-      {α β β' : Option Lifetime},
+      {α β : Option Lifetime},
       τ = .resBorrow α τ_p β τ_f →
-      τ' = .resBorrow α τ'_p β' τ'_f →
+      τ' = .resBorrow α τ'_p β τ'_f →
       LftLiveNonempty Γ α →
-      β' = (if LftDead Γ β then none else β) →
       StrongEndLifetimes D Γ τ_p τ'_p →
       StrongEndLifetimes D Γ τ_f τ'_f →
       StrongEndLifetimes D Γ τ τ'
@@ -340,11 +339,10 @@ inductive Value.StrongEndLifetimes (D : DeclCtx) (Γ : LftCtx) :
       StrongEndLifetimes D Γ (.mutLoan β τ_f) τ' →
       StrongEndLifetimes D Γ τ τ'
   | resLoanLive : ∀ {τ τ' τ_p τ'_p τ_c τ'_c τ_f τ'_f : Value}
-      {α β β' : Option Lifetime},
+      {α β : Option Lifetime},
       τ = .resLoan α τ_p τ_c β τ_f →
-      τ' = .resLoan α τ'_p τ'_c β' τ'_f →
+      τ' = .resLoan α τ'_p τ'_c β τ'_f →
       LftLiveNonempty Γ α →
-      β' = (if LftDead Γ β then none else β) →
       StrongEndLifetimes D Γ τ_p τ'_p →
       StrongEndLifetimes D Γ τ_c τ'_c →
       StrongEndLifetimes D Γ τ_f τ'_f →
@@ -441,19 +439,20 @@ def Value.StrongEndable (D : DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx)
       else
         τ_p.StrongEndable D Δ Γ p.flip ∧
         τ_c.StrongEndable D Δ Γ p
-  | .shrBorrow _ _ => True
+  | .shrBorrow α τ =>
+      LftLiveNonempty Γ α → τ.StrongEndable D Δ Γ p
   | .mutLoan _ τ => τ.StrongEndable D Δ Γ p
   | .shrLoan _ τ => τ.StrongEndable D Δ Γ p
   | .resBorrow α τ_p β τ_f =>
-      if LftDead Γ α then
+      LftLe Γ α β ∧ if LftDead Γ α then
         if LftDead Γ β then
           p = .positive → Forgettable D Δ Γ ∅ false (.mutBorrow β τ_f τ_p)
         else
           τ_f.StrongEndable D Δ Γ p.flip ∧ τ_p.StrongEndable D Δ Γ p
       else
         τ_p.StrongEndable D Δ Γ p ∧ τ_f.StrongEndable D Δ Γ p.flip
-  | .resLoan α τ_p τ_c _ τ_f =>
-      if LftDead Γ α then
+  | .resLoan α τ_p τ_c β τ_f =>
+      LftLe Γ α β ∧ if LftDead Γ α then
         (p = .positive → Forgettable D Δ Γ ∅ false (.mutBorrow α τ_p τ_c)) ∧
           τ_f.StrongEndable D Δ Γ p
       else
@@ -478,7 +477,7 @@ decreasing_by
       | (have hmem := List.sizeOf_lt_of_mem (List.getElem_mem (by assumption))
          simp only [Value.adt.sizeOf_spec]
          omega)
-      | (simp only [Value.mutBorrow.sizeOf_spec, Value.mutLoan.sizeOf_spec,
+      | (simp only [Value.mutBorrow.sizeOf_spec, Value.shrBorrow.sizeOf_spec, Value.mutLoan.sizeOf_spec,
            Value.shrLoan.sizeOf_spec, Value.box.sizeOf_spec,
            Value.resLoan.sizeOf_spec, Value.resBorrow.sizeOf_spec]
          omega)

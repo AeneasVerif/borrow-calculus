@@ -1633,35 +1633,46 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
     (hend : τ.EndLifetimes D Ξ τ_e)
     (hstrong : τ.StrongEndLifetimes D Ξ τ_s)
     (polarity : Polarity)
-    (hvalueWf : τ.WellFormed D Δ) :
+    (hvalueWf : τ.WellFormed D Δ)
+    (hendable : τ.StrongEndable D Δ Ξ polarity) :
     EndingSharedSubtype D Δ polarity Ξ τ_e τ_s := by
   induction hstrong generalizing τ_e polarity with
-  | resLoanLive hτ hτs hlive hβ hstrongp hstrongc hstrongf ihp ihc ihf =>
-      subst hτ; subst hτs; subst hβ
+  | resLoanLive hτ hτs hlive hstrongp hstrongc hstrongf ihp ihc ihf =>
+      subst hτ; subst hτs
       obtain ⟨ep, ec, ef, ho, hp, hc, hf⟩ := hend.resLoan_inv
-      rw [ho, endLifetime_eq_self hlive.valid]
       have hw := Value.WellFormed.resLoan_iff.mp hvalueWf
+      simp only [Value.StrongEndable, if_neg hlive.not_dead] at hendable
+      have hβ := LftLiveNonempty.of_not_dead
+        (fun hd => hlive.not_dead (hd.leDead hendable.1))
+      rw [ho, endLifetime_eq_self hlive.valid, endLifetime_eq_self hβ.valid]
       have hpc := ((hp.wellFormed_compat hD).2 hw.2.2.1).symm.trans
         ((hstrongp.wellFormed_compat hD hw.2.2.1).2 hw.2.2.1)
       cases polarity with
       | positive =>
           exact .resLoan rfl rfl (.refl rfl) (.refl rfl) hpc
-            (ihc hc .positive hw.2.2.2.1) (ihf hf .positive hw.2.2.2.2)
+            (ihc hc .positive hw.2.2.2.1 hendable.2.2.1)
+            (ihf hf .positive hw.2.2.2.2 hendable.2.2.2)
       | negative =>
           exact .resLoan rfl rfl (.refl rfl) (.refl rfl) hpc.symm
-            (ihc hc .negative hw.2.2.2.1) (ihf hf .negative hw.2.2.2.2)
-  | resBorrowLive hτ hτs hlive hβ hstrongp hstrongf ihp ihf =>
-      subst hτ; subst hτs; subst hβ
+            (ihc hc .negative hw.2.2.2.1 hendable.2.2.1)
+            (ihf hf .negative hw.2.2.2.2 hendable.2.2.2)
+  | resBorrowLive hτ hτs hlive hstrongp hstrongf ihp ihf =>
+      subst hτ; subst hτs
       obtain ⟨ep, ef, ho, hp, hf⟩ := hend.resBorrow_inv
-      rw [ho, endLifetime_eq_self hlive.valid]
       have hw := Value.WellFormed.resBorrow_iff.mp hvalueWf
+      simp only [Value.StrongEndable, if_neg hlive.not_dead] at hendable
+      have hβ := LftLiveNonempty.of_not_dead
+        (fun hd => hlive.not_dead (hd.leDead hendable.1))
+      rw [ho, endLifetime_eq_self hlive.valid, endLifetime_eq_self hβ.valid]
       have hfc := ((hf.wellFormed_compat hD).2 hw.2.2).symm.trans
         ((hstrongf.wellFormed_compat hD hw.2.2).2 hw.2.2)
       cases polarity with
       | positive =>
-          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) (ihp hp .positive hw.2.1) hfc
+          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+            (ihp hp .positive hw.2.1 hendable.2.1) hfc
       | negative =>
-          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl) (ihp hp .negative hw.2.1) hfc.symm
+          exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
+            (ihp hp .negative hw.2.1 hendable.2.1) hfc.symm
   | resLoanActivate hτ hd hs ih =>
       rename_i τ_p τ_c τ_f α β
       subst hτ
@@ -1672,13 +1683,18 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       have heml := Value.EndLifetimes.mutLoan_normalize (α := β) hf
       have hwml : (Value.mutLoan β τ_f).WellFormed D Δ :=
         Value.WellFormed.mutLoan_iff.mpr hw.2.2.2.2
+      simp only [Value.StrongEndable, if_pos hd] at hendable
+      have hmlEndable : (Value.mutLoan β τ_f).StrongEndable D Δ Ξ polarity := by
+        simpa only [Value.StrongEndable] using hendable.2.2
       have hpc := hw.1.endLifetimes hD hw.2.2.1 hp hc
       have hcf := (hw.1.symm.trans hw.2.1).endLifetimes hD hw.2.2.2.1 hc hf
       cases polarity with
       | positive =>
-          exact .transRule (.resLoanActivate rfl rfl .empty hpc hcf) (ih heml .positive hwml)
+          exact .transRule (.resLoanActivate rfl rfl .empty hpc hcf)
+            (ih heml .positive hwml hmlEndable)
       | negative =>
-          exact .transRule (ih heml .negative hwml) (.resLoanDeadRight rfl rfl .empty hpc hcf)
+          exact .transRule (ih heml .negative hwml hmlEndable)
+            (.resLoanDeadRight rfl rfl .empty hpc hcf)
   | resBorrowActivate hτ hd hs ih =>
       rename_i τ_p τ_f α β
       subst hτ
@@ -1689,11 +1705,16 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       have hemb := Value.EndLifetimes.mutBorrow_normalize (α := β) hf hp
       have hwmb : (Value.mutBorrow β τ_f τ_p).WellFormed D Δ :=
         Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2, hw.2.1⟩
+      simp only [Value.StrongEndable, if_pos hd] at hendable
+      have hmbEndable : (Value.mutBorrow β τ_f τ_p).StrongEndable D Δ Ξ polarity := by
+        simpa only [Value.StrongEndable] using hendable.2
       cases polarity with
       | positive =>
-          exact .transRule (.resBorrowActivate rfl rfl .empty) (ih hemb .positive hwmb)
+          exact .transRule (.resBorrowActivate rfl rfl .empty)
+            (ih hemb .positive hwmb hmbEndable)
       | negative =>
-          exact .transRule (ih hemb .negative hwmb) (.resBorrowDeadRight rfl rfl .empty)
+          exact .transRule (ih hemb .negative hwmb hmbEndable)
+            (.resBorrowDeadRight rfl rfl .empty)
   | lit hτ hτs =>
       subst hτ
       subst hτs
@@ -1720,7 +1741,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       rename_i τs ss
       subst hτ
       subst hτs
-      simp only [Value.WellFormed.tuple_iff] at hvalueWf
+      simp only [Value.WellFormed.tuple_iff, Value.StrongEndable] at hvalueWf hendable
       cases hend with
       | tuple hsource hout hlenEnd hends =>
         injection hsource
@@ -1730,24 +1751,26 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
             (hlenEnd.symm.trans hlenStrong)
             (fun i hi =>
               ih i (by grind) (hends i (by grind)) .positive
-                (hvalueWf _ (List.getElem_mem (by grind))))
+                (hvalueWf _ (List.getElem_mem (by grind)))
+                (hendable _ (List.getElem_mem (by omega))))
         · exact .tuple rfl rfl
             (hlenStrong.symm.trans hlenEnd)
             (fun i hi =>
               ih i (by grind) (hends i (by grind)) .negative
-                (hvalueWf _ (List.getElem_mem (by grind))))
+                (hvalueWf _ (List.getElem_mem (by grind)))
+                (hendable _ (List.getElem_mem (by omega))))
       | _ => simp only [reduceCtorEq] at *
   | box hτ hτs hstrong ih =>
       subst hτ
       subst hτs
-      simp only [Value.WellFormed.box_iff] at hvalueWf
+      simp only [Value.WellFormed.box_iff, Value.StrongEndable] at hvalueWf hendable
       cases hend with
       | box hsource hout hended =>
         injection hsource
         subst_vars
         cases polarity
-        · exact .box rfl rfl (ih hended .positive hvalueWf)
-        · exact .box rfl rfl (ih hended .negative hvalueWf)
+        · exact .box rfl rfl (ih hended .positive hvalueWf hendable)
+        · exact .box rfl rfl (ih hended .negative hvalueWf hendable)
       | _ => simp only [reduceCtorEq] at *
   | mutBorrowDead hτ hτs hdead hcompat =>
       rename_i τ_p τ_c τ_b α
@@ -1775,6 +1798,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       subst hτ
       subst hτs
       simp only [Value.WellFormed.mutBorrow_iff] at hvalueWf
+      simp only [Value.StrongEndable, if_neg hlive.not_dead] at hendable
       obtain ⟨τ_ep, τ_ec, hout, hp, hc⟩ :=
         Value.EndLifetimes.mutBorrow_inv (out := τ_e) hend
       rw [hout]
@@ -1786,9 +1810,9 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
           ((hstrongp.wellFormed_compat hD (Δ := Δ) hvalueWf.2.1).2 hvalueWf.2.1)
       cases polarity
       · exact .mutBorrow rfl rfl (LftLe.refl rfl)
-          hpcompat (ihc hc .positive hvalueWf.2.2)
+          hpcompat (ihc hc .positive hvalueWf.2.2 hendable.2)
       · exact .mutBorrow rfl rfl (LftLe.refl rfl)
-          hpcompat.symm (ihc hc .negative hvalueWf.2.2)
+          hpcompat.symm (ihc hc .negative hvalueWf.2.2 hendable.2)
   | shrBorrowDead hτ hτs hdead hcompat =>
       rename_i τ τ_b α
       subst hτ
@@ -1814,6 +1838,7 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       subst hτ
       subst hτs
       simp only [Value.WellFormed.shrBorrow_iff] at hvalueWf
+      simp only [Value.StrongEndable] at hendable
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrBorrow_inv (out := τ_e) hend
       rw [hout]
@@ -1822,14 +1847,14 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       rw [hα]
       cases polarity
       · exact .shrBorrow rfl rfl (LftLe.refl rfl)
-          (ih hi .positive hvalueWf)
+          (ih hi .positive hvalueWf (hendable hlive))
       · exact .shrBorrow rfl rfl (LftLe.refl rfl)
-          (ih hi .negative hvalueWf)
+          (ih hi .negative hvalueWf (hendable hlive))
   | mutLoanDead hτ hτs hdead hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
-      simp only [Value.WellFormed.mutLoan_iff] at hvalueWf
+      simp only [Value.WellFormed.mutLoan_iff, Value.StrongEndable] at hvalueWf hendable
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.mutLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1838,15 +1863,15 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       rw [hα]
       cases polarity
       · exact .mutLoanDeadLeft rfl rfl LftDead.empty
-          (ih hi .positive hvalueWf)
+          (ih hi .positive hvalueWf hendable)
       · exact .mutLoanRight rfl rfl
           (by simpa [EndingSharedSubtype, LftCtx.kill] using
-            ih hi .negative hvalueWf)
+            ih hi .negative hvalueWf hendable)
   | mutLoanLive hτ hτs hlive hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
-      simp only [Value.WellFormed.mutLoan_iff] at hvalueWf
+      simp only [Value.WellFormed.mutLoan_iff, Value.StrongEndable] at hvalueWf hendable
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.mutLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1855,14 +1880,14 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       rw [hα]
       cases polarity
       · exact .mutLoan rfl rfl (LftLe.refl rfl)
-          (ih hi .positive hvalueWf)
+          (ih hi .positive hvalueWf hendable)
       · exact .mutLoan rfl rfl (LftLe.refl rfl)
-          (ih hi .negative hvalueWf)
+          (ih hi .negative hvalueWf hendable)
   | shrLoanDead hτ hτs hdead hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
-      simp only [Value.WellFormed.shrLoan_iff] at hvalueWf
+      simp only [Value.WellFormed.shrLoan_iff, Value.StrongEndable] at hvalueWf hendable
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1870,13 +1895,13 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
         simp [endLifetime, hdead]
       rw [hα]
       cases polarity
-      · exact .shrLoanLeft rfl rfl (ih hi .positive hvalueWf)
-      · exact .shrLoanRight rfl rfl (ih hi .negative hvalueWf)
+      · exact .shrLoanLeft rfl rfl (ih hi .positive hvalueWf hendable)
+      · exact .shrLoanRight rfl rfl (ih hi .negative hvalueWf hendable)
   | shrLoanLive hτ hτs hlive hstrong ih =>
       rename_i τ τ' α
       subst hτ
       subst hτs
-      simp only [Value.WellFormed.shrLoan_iff] at hvalueWf
+      simp only [Value.WellFormed.shrLoan_iff, Value.StrongEndable] at hvalueWf hendable
       obtain ⟨τ_ei, hout, hi⟩ :=
         Value.EndLifetimes.shrLoan_inv (out := τ_e) hend
       rw [hout]
@@ -1884,8 +1909,8 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
         simp [endLifetime, hlive.not_dead]
       rw [hα]
       cases polarity
-      · exact .shrLoan rfl rfl (ih hi .positive hvalueWf)
-      · exact .shrLoan rfl rfl (ih hi .negative hvalueWf)
+      · exact .shrLoan rfl rfl (ih hi .positive hvalueWf hendable)
+      · exact .shrLoan rfl rfl (ih hi .negative hvalueWf hendable)
   | bot hτ hτs hcs =>
       subst hτ
       subst hτs
@@ -1906,48 +1931,55 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       subst hτs
       simp only [Value.WellFormed.adt_iff] at hvalueWf
       obtain ⟨⟨T_d, hd, hlenαd, hlenτd⟩, hargsWf⟩ := hvalueWf
+      simp only [Value.StrongEndable] at hendable
+      obtain ⟨_, T_de, hde, hpol⟩ := hendable
+      rw [hde.unique hd] at hpol
       obtain ⟨τe, hout, hlenEnd, hends⟩ :=
         Value.EndLifetimes.adt_inv (out := τ_e) hend
       subst hout
-      -- both sides carry the same (ended) lifetime arguments, so every
-      -- `LftComp` premise holds by reflexivity
-      have hlft : ∀ (p : Variance) (i : Nat) (hi : i < (endLftArgs Ξ αs).length),
-          LftComp Ξ p
-            (endLftArgs Ξ αs)[i] (endLftArgs Ξ αs)[i] := by
-        intro p i hi
-        cases p with
-        | covariant => exact LftLe.refl rfl
-        | contravariant => exact LftLe.refl rfl
-        | invariant => exact ⟨LftLe.refl rfl, LftLe.refl rfl⟩
       have hargWf : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ :=
         fun j hj => hargsWf _ (List.getElem_mem hj)
-      cases polarity
-      · refine .adt rfl rfl hd (by omega) (fun i hi => hlft _ i hi)
+      cases polarity with
+      | positive =>
+        refine .adt rfl rfl hd rfl (fun _ _ => LftComp.refl_self)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
-        generalize T_d.tyVarVariance j = p
+        have hp := hpol j hj₀
+        generalize hv : T_d.tyVarVariance j = p at hp ⊢
         cases p with
         | covariant =>
-            exact .covariant (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀))
+            exact .covariant (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
+              (hp .positive (by simp [Variance.PolarityOk])))
         | contravariant =>
             exact .contravariant
-              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀))
+              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
+                (hp .negative (by simp [Variance.PolarityOk, Polarity.flip])))
         | invariant =>
-            exact .invariant (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀))
-              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀))
-      · refine .adt rfl rfl hd (by omega) (fun i hi => hlft _ i hi)
+            exact .invariant
+              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
+                (hp .positive (by simp [Variance.PolarityOk])))
+              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
+                (hp .negative (by simp [Variance.PolarityOk])))
+      | negative =>
+        refine .adt rfl rfl hd rfl (fun _ _ => LftComp.refl_self)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
-        generalize T_d.tyVarVariance j = p
+        have hp := hpol j hj₀
+        generalize hv : T_d.tyVarVariance j = p at hp ⊢
         cases p with
         | covariant =>
-            exact .covariant (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀))
+            exact .covariant (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
+              (hp .negative (by simp [Variance.PolarityOk])))
         | contravariant =>
             exact .contravariant
-              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀))
+              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
+                (hp .positive (by simp [Variance.PolarityOk, Polarity.flip])))
         | invariant =>
-            exact .invariant (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀))
-              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀))
+            exact .invariant
+              (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
+                (hp .negative (by simp [Variance.PolarityOk])))
+              (ih j hj₀ (hends j hj₀) .positive (hargWf j hj₀)
+                (hp .positive (by simp [Variance.PolarityOk])))
   | cons hτ hτs hlenτStrong hstrongτ hlenυStrong hstrongυ ihυ =>
       rename_i T n τs ss υs υss
       subst hτ
@@ -1956,19 +1988,22 @@ private theorem Value.endLifetimes_strongEnd_shared {D : DeclCtx}
       obtain ⟨τe, υe, hout, hlenτEnd, hlenυEnd, hendsτ, hendsυ⟩ :=
         Value.EndLifetimes.cons_inv (out := τ_e) hend
       subst hout
+      simp only [Value.StrongEndable] at hendable
       cases polarity with
       | positive =>
           exact .cons rfl rfl (by omega)
             (fun j hj => (hendsτ j (by omega)).symm.trans (hstrongτ j (by omega)))
             (by omega) (fun k hk =>
               ihυ k (by omega) (hendsυ k (by omega)) .positive
-                (hfieldsWf _ (List.getElem_mem (by omega))))
+                (hfieldsWf _ (List.getElem_mem (by omega)))
+                (hendable _ (List.getElem_mem (by omega))))
       | negative =>
           exact .cons rfl rfl (by omega)
             (fun j hj => (hstrongτ j (by omega)).symm.trans (hendsτ j (by omega)))
             (by omega) (fun k hk =>
               ihυ k (by omega) (hendsυ k (by omega)) .negative
-                (hfieldsWf _ (List.getElem_mem (by omega))))
+                (hfieldsWf _ (List.getElem_mem (by omega)))
+                (hendable _ (List.getElem_mem (by omega))))
 
 private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
     (hD : D.WellFormed) {Δ : TyVarCtx}
@@ -1981,36 +2016,40 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
     (hendable : τ.StrongEndable D Δ (Γ.killSet Alpha) polarity) :
     EndingSubtype D Δ polarity (Γ.endLifetimes Alpha) τ_e τ_s := by
   induction hstrong generalizing τ_e polarity with
-  | resLoanLive hτ hτs hlive hβ hstrongp hstrongc hstrongf ihp ihc ihf =>
-      subst hτ; subst hτs; subst hβ
+  | resLoanLive hτ hτs hlive hstrongp hstrongc hstrongf ihp ihc ihf =>
+      subst hτ; subst hτs
       obtain ⟨ep, ec, ef, ho, hp, hc, hf⟩ := hend.resLoan_inv
-      rw [ho, endLifetime_eq_self hlive.valid]
       have hw := Value.WellFormed.resLoan_iff.mp hvalueWf
       simp only [Value.StrongEndable, if_neg hlive.not_dead] at hendable
+      have hβ := LftLiveNonempty.of_not_dead
+        (fun hd => hlive.not_dead (hd.leDead hendable.1))
+      rw [ho, endLifetime_eq_self hlive.valid, endLifetime_eq_self hβ.valid]
       cases polarity with
       | positive =>
           exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
-            (ihp hp .negative hw.2.2.1 hendable.1)
-            (ihc hc .positive hw.2.2.2.1 hendable.2.1)
-            (ihf hf .positive hw.2.2.2.2 hendable.2.2)
+            (ihp hp .negative hw.2.2.1 hendable.2.1)
+            (ihc hc .positive hw.2.2.2.1 hendable.2.2.1)
+            (ihf hf .positive hw.2.2.2.2 hendable.2.2.2)
       | negative =>
           exact .resLoan rfl rfl (.refl rfl) (.refl rfl)
-            (ihp hp .positive hw.2.2.1 hendable.1)
-            (ihc hc .negative hw.2.2.2.1 hendable.2.1)
-            (ihf hf .negative hw.2.2.2.2 hendable.2.2)
-  | resBorrowLive hτ hτs hlive hβ hstrongp hstrongf ihp ihf =>
-      subst hτ; subst hτs; subst hβ
+            (ihp hp .positive hw.2.2.1 hendable.2.1)
+            (ihc hc .negative hw.2.2.2.1 hendable.2.2.1)
+            (ihf hf .negative hw.2.2.2.2 hendable.2.2.2)
+  | resBorrowLive hτ hτs hlive hstrongp hstrongf ihp ihf =>
+      subst hτ; subst hτs
       obtain ⟨ep, ef, ho, hp, hf⟩ := hend.resBorrow_inv
-      rw [ho, endLifetime_eq_self hlive.valid]
       have hw := Value.WellFormed.resBorrow_iff.mp hvalueWf
       simp only [Value.StrongEndable, if_neg hlive.not_dead] at hendable
+      have hβ := LftLiveNonempty.of_not_dead
+        (fun hd => hlive.not_dead (hd.leDead hendable.1))
+      rw [ho, endLifetime_eq_self hlive.valid, endLifetime_eq_self hβ.valid]
       cases polarity with
       | positive =>
           exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-            (ihp hp .positive hw.2.1 hendable.1) (ihf hf .negative hw.2.2 hendable.2)
+            (ihp hp .positive hw.2.1 hendable.2.1) (ihf hf .negative hw.2.2 hendable.2.2)
       | negative =>
           exact .resBorrow rfl rfl (.refl rfl) (.refl rfl)
-            (ihp hp .negative hw.2.1 hendable.1) (ihf hf .positive hw.2.2 hendable.2)
+            (ihp hp .negative hw.2.1 hendable.2.1) (ihf hf .positive hw.2.2 hendable.2.2)
   | resLoanActivate hτ hd hs ih =>
       rename_i τ_p τ_c τ_f α β
       subst hτ
@@ -2023,7 +2062,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       have hwml : (Value.mutLoan β τ_f).WellFormed D Δ :=
         Value.WellFormed.mutLoan_iff.mpr hw.2.2.2.2
       have hmlEndable : (Value.mutLoan β τ_f).StrongEndable D Δ (Γ.killSet Alpha) polarity := by
-        simpa only [Value.StrongEndable] using hendable.2
+        simpa only [Value.StrongEndable] using hendable.2.2
       have hpc := hw.1.endLifetimes hD hw.2.2.1 hp hc
       have hcf := (hw.1.symm.trans hw.2.1).endLifetimes hD hw.2.2.2.1 hc hf
       cases polarity with
@@ -2031,7 +2070,7 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
           have hemb : Value.EndLifetimes D (Γ.killSet Alpha)
               (.mutBorrow α τ_p τ_c) (.mutBorrow none ep ec) := by
             simpa only [hα] using Value.EndLifetimes.mutBorrow_normalize (α := α) hp hc
-          have hfg := (hendable.1 rfl).endLifetimesCtx hD (EndCtx.refl (Γ.killSet Alpha))
+          have hfg := (hendable.2.1 rfl).endLifetimesCtx hD (EndCtx.refl (Γ.killSet Alpha))
             (Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩) hemb
           exact .transRule (.resLoanActivate rfl rfl .empty hcf hfg)
             (ih heml .positive hwml hmlEndable)
@@ -2048,8 +2087,9 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       have hemb := Value.EndLifetimes.mutBorrow_normalize (α := β) hf hp
       have hwmb : (Value.mutBorrow β τ_f τ_p).WellFormed D Δ :=
         Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1.symm, hw.2.2, hw.2.1⟩
+      simp only [Value.StrongEndable, if_pos hd] at hendable
       have hmbEndable : (Value.mutBorrow β τ_f τ_p).StrongEndable D Δ (Γ.killSet Alpha) polarity := by
-        simpa only [Value.StrongEndable, if_pos hd] using hendable
+        simpa only [Value.StrongEndable] using hendable.2
       cases polarity with
       | positive =>
           exact .transRule (.resBorrowActivate rfl rfl .empty)
@@ -2212,11 +2252,14 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       have hα : endLifetime (Γ.killSet Alpha) α = α := by
         simp [endLifetime, hlive.not_dead]
       rw [hα]
+      simp only [Value.StrongEndable] at hendable
       cases polarity
       · exact .shrBorrow rfl rfl (LftLe.refl rfl)
-          (Value.endLifetimes_strongEnd_shared hD hi hstrong .positive hvalueWf)
+          (Value.endLifetimes_strongEnd_shared hD hi hstrong .positive hvalueWf
+            (hendable hlive))
       · exact .shrBorrow rfl rfl (LftLe.refl rfl)
-          (Value.endLifetimes_strongEnd_shared hD hi hstrong .negative hvalueWf)
+          (Value.endLifetimes_strongEnd_shared hD hi hstrong .negative hvalueWf
+            (hendable hlive))
   | mutLoanDead hτ hτs hdead hstrong ih =>
       rename_i τ τ' α
       subst hτ
@@ -2299,27 +2342,19 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
       rename_i T αs τs ss
       subst hτ
       subst hτs
-      simp only [Value.WellFormed.adt_iff, Value.StrongEndable] at hvalueWf hendable
+      simp only [Value.WellFormed.adt_iff] at hvalueWf
+      simp only [Value.StrongEndable] at hendable
       obtain ⟨⟨T_d, hd, hlenαd, hlenτd⟩, hargsWf⟩ := hvalueWf
       obtain ⟨_, T_de, hde, hpol⟩ := hendable
       rw [hde.unique hd] at hpol
       obtain ⟨τe, hout, hlenEnd, hends⟩ :=
         Value.EndLifetimes.adt_inv (out := τ_e) hend
       subst hout
-      -- both sides carry the same (ended) lifetime arguments
-      have hlft : ∀ (p : Variance) (i : Nat)
-          (hi : i < (endLftArgs (Γ.killSet Alpha) αs).length),
-          LftComp (Γ.endLifetimes Alpha) p
-            (endLftArgs (Γ.killSet Alpha) αs)[i] (endLftArgs (Γ.killSet Alpha) αs)[i] := by
-        intro p i hi
-        cases p with
-        | covariant => exact LftLe.refl rfl
-        | contravariant => exact LftLe.refl rfl
-        | invariant => exact ⟨LftLe.refl rfl, LftLe.refl rfl⟩
       have hargWf : ∀ j (hj : j < τs.length), τs[j].WellFormed D Δ :=
         fun j hj => hargsWf _ (List.getElem_mem hj)
-      cases polarity
-      · refine .adt rfl rfl hd (by omega) (fun i hi => hlft _ i hi)
+      cases polarity with
+      | positive =>
+        refine .adt rfl rfl hd rfl (fun _ _ => LftComp.refl_self)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
         have hp := hpol j hj₀
@@ -2339,7 +2374,8 @@ private theorem Value.endLifetimes_strongEnd {D : DeclCtx}
                 (hp .positive (by simp [Variance.PolarityOk])))
               (ih j hj₀ (hends j hj₀) .negative (hargWf j hj₀)
                 (hp .negative (by simp [Variance.PolarityOk])))
-      · refine .adt rfl rfl hd (by omega) (fun i hi => hlft _ i hi)
+      | negative =>
+        refine .adt rfl rfl hd rfl (fun _ _ => LftComp.refl_self)
           (by omega) (fun j hj => ?_)
         have hj₀ : j < τs.length := by omega
         have hp := hpol j hj₀
