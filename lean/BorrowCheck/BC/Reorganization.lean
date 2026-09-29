@@ -524,7 +524,8 @@ def Value.Endable
       τ_p.Endable D Δ Γ ∧ (LftDead Γ β → Subtype D Δ Γ ∅ τ_p τ_f)
   | .resLoan α τ_p τ_c _ τ_f =>
       τ_c.Endable D Δ Γ ∧ τ_f.Endable D Δ Γ ∧
-        (LftDead Γ α → Subtype D Δ Γ ∅ τ_c τ_p)
+        (LftDead Γ α → Subtype D Δ Γ ∅
+          (.mutBorrow α τ_p τ_c) (.bot (.mutBorrow α τ_p τ_c)))
   | .box τ => τ.Endable D Δ Γ
   | .adt T αs τs =>
       ∃ T_d, D.HasTypeDecl T T_d ∧

@@ -213,10 +213,13 @@ Note that we only explore current types: we do not recurse into promised types
   [$#pendable($cal(D)$, $Delta$, $Gamma$,
     $#tresl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$)$)$], [$::=$],
     [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau_c$)
-      and #pendable($cal(D)$, $Delta$, $Gamma$, $tau_f$)$
+      and #pendable($cal(D)$, $Delta$, $Gamma$, $tau_f$) and$
       #linebreak()
-      $quad and ((Gamma tack.r #ldead($alpha^?$)) arrow.r.double
-        #jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$, $tau_c$, $tau_p$))$],
+      $((Gamma tack.r #ldead($alpha^?$)) arrow.r.double$
+      #linebreak()
+      $#jsubtype($cal(D)$, $Delta$, $Gamma$, $emptyset$,
+          $#tmutb($alpha^?$, $tau_p$, $tau_c$)$,
+          $#tbot($#tmutb($alpha^?$, $tau_p$, $tau_c$)$)$))$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbox($tau$)$)$], [$::=$], [$#pendable($cal(D)$, $Delta$, $Gamma$, $tau$)$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tbot($tau$)$)$], [$::=$], [$#kw("true")$],
   [$#pendable($cal(D)$, $Delta$, $Gamma$, $#tadt[$Tau$][$#ov($alpha^?$)$][$#ov($tau$)$]$)$], [$::=$],

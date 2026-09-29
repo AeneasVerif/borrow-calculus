@@ -282,7 +282,13 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resLoan hv | resBorrow hv
         | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv => cases hv
       · intro he
-        simpa only [Value.Endable, BC.Value.Endable, normalize_dead] using he
+        have hbc : (BC.Value.resLoan α p c β f).Endable D Δ.toBC (Γ.killSet Alpha) := by
+          simpa only [Value.Endable] using he
+        simp only [Value.Endable, BC.Value.Endable, normalize_dead] at he ⊢
+        refine ⟨he.1, he.2.1, ?_⟩
+        intro hd
+        obtain ⟨ht, hf⟩ := hbc.resLoan_dead hinv.wellFormed.declsWf hw₀.2.1 hd
+        exact ht.mutBorrow_selfBot hf
       · intro hf
         exact (hmem ⟨frozenOpt_valid hf.1, frozenOpt_valid hf.2.1⟩).elim
       · simp only [Value.toBC]
@@ -349,8 +355,11 @@ theorem Env.ReorgInvariant.preserve_simple {Δ : TyVarCtx}
         | shrLoan hv | shrBorrow hv | deadShrBorrow hv | resBorrow hv | activatedResLoan hv
         | activatedResBorrow hv | cyclicResLoan hv | cyclicResBorrow hv | box hv | adt hv | bot hv => cases hv
       · intro he
+        have hw := Env.wellFormed_read_at hinv.wellFormed.bindingsWf hread
+        obtain ⟨ht, hf⟩ := he.resLoan_dead hinv.wellFormed.declsWf hw hd
         simp only [Value.Endable] at he ⊢
-        exact ⟨he.1, fun hv => ⟨(he.2 hv).1, fun _ => (he.2 hv).2 hd⟩⟩
+        exact ⟨he.1, fun hv => ⟨(he.2 hv).1,
+          fun _ => ht.reservedEndableGate hw.2.2.2.1 hf⟩⟩
       · intro hf
         exact (frozenOpt_not_dead hf.2.1 hd).elim
       · cases res with

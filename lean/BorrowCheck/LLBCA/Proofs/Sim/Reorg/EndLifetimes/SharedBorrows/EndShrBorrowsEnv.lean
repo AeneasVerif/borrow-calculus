@@ -570,7 +570,17 @@ private theorem Value.Endable.endHardShrBorrows {Δ : TyVarCtx}
         have hcurrent := ih (sizeOf current) (by simp at hsize ⊢; omega)
           hwf.2.2.2.1 hc rfl
         have hresult := Value.endHardShrBorrows_result hD hdead hwf.2.2.2.1
-        exact ⟨hcurrent, fun hd => BC.Subtype.trans hresult.subtypeBack ((hend.2 hv).2 hd)⟩
+        refine ⟨hcurrent, ?_⟩
+        intro hd
+        have hmb : BC.Subtype D Δ.toBC (Γ.killSet Alpha) ∅
+            (.mutBorrow α p (current.endHardShrBorrows (Γ.killSet Alpha)).toBC)
+            (.mutBorrow α p current.toBC) :=
+          .mutBorrow rfl rfl (.refl rfl) (.refl rfl) hresult.subtypeBack
+        have hwmb : (BC.Value.mutBorrow α p current.toBC).WellFormed D Δ.toBC :=
+          BC.Value.WellFormed.mutBorrow_iff.mpr
+            ⟨hwf.2.2.2.2.1.symm, hwf.2.2.2.2.2.2.2.2.2.1, hwf.2.2.2.1.toBC⟩
+        exact hmb.selfBot_of_subtype hD ((BC.Subtype.wellFormed_iff hD hmb).mpr hwmb)
+          ((hend.2 hv).2 hd)
     | lit =>
         trivial
     | var name inner =>

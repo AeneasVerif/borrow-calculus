@@ -78,8 +78,10 @@ theorem endable_subst {D : BC.DeclCtx} {Δ Δ_d : BC.TyVarCtx}
       simp only [BC.Value.subst]
       refine ⟨ihc ha.2.1 he.1, ihf ha.2.2 he.2.1, ?_⟩
       intro hd
-      simpa only [Finset.image_empty] using
-        subtype_subst hD B hmk hbound hforget ha.2.1 ha.1 (he.2.2 (hback hd))
+      have hmb : (BC.Value.mutBorrow α τ_p τ_c).ArityOk D := ⟨ha.1, ha.2.1⟩
+      have hbot : (BC.Value.bot (.mutBorrow α τ_p τ_c)).ArityOk D := hmb
+      simpa only [Finset.image_empty, BC.Value.subst] using
+        subtype_subst hD B hmk hbound hforget hmb hbot (he.2.2 (hback hd))
   | resBorrow α τ_p β τ_f ihp ihf =>
       intro ha he
       simp only [BC.Value.subst]

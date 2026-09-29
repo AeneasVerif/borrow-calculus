@@ -93,10 +93,16 @@ theorem type_argument_endable {D : BC.DeclCtx} {Δ : BC.TyVarCtx}
       intro hd
       have hnone := dead_argument_lifetime hfrozen hgroup hl.1 hd
       have hd' : BC.LftDead Γ α := by rw [hnone]; exact .empty
+      have hmb : (BC.Value.mutBorrow α p c).WellFormed D Δ :=
+        BC.Value.WellFormed.mutBorrow_iff.mpr ⟨hw.1, hw.2.2.1, hw.2.2.2.1⟩
+      have hbot : (BC.Value.bot (.mutBorrow α p c)).WellFormed D Δ :=
+        BC.Value.WellFormed.bot_iff.mpr hmb
+      have hmbLive : (BC.Value.mutBorrow α p c).AllValidLifetimes Γ :=
+        ⟨hl.1, hl.2.2.1, hl.2.2.2.1⟩
+      have hbotLive : (BC.Value.bot (.mutBorrow α p c)).AllValidLifetimes Γ := trivial
       simpa only [Finset.image_empty] using
-        FrozenForget.subtype_morphism hD (he.2.2 hd') _ hmk
-          hw.2.2.2.1 hw.2.2.1 hw.2.2.2.1 hw.2.2.1
-          (BC.KillRel.of_allLive hl.2.2.2.1) (BC.KillRel.of_allLive hl.2.2.1)
+        FrozenForget.subtype_morphism hD (he.2.2 hd') _ hmk hmb hbot hmb hbot
+          (BC.KillRel.of_allLive hmbLive) (BC.KillRel.of_allLive hbotLive)
   | resBorrow α p β f ihp ihf =>
       intro hw hl he
       simp only [BC.Value.WellFormed, BC.Value.AllValidLifetimes] at hw hl

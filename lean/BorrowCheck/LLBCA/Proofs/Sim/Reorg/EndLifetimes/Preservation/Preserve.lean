@@ -1,5 +1,7 @@
 module
 
+public import BorrowCheck.LLBCA.Proofs.Typing.EndableGate
+
 public import BorrowCheck.LLBCA.Proofs.Sim.Move.MoveReloc
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.Subtype
 public import BorrowCheck.LLBCA.Proofs.Sim.Reorg.EndLifetimes.Preservation.SequenceLinks
@@ -692,7 +694,13 @@ private theorem Value.endWrite_preserves_transport_var {Δ : TyVarCtx}
         have hc := hsrc.2 hvis
         have hcurrent := ih (hidden := false) (Α := ∅) hwf.2.2.2.1 (fun _ => hc.1)
           hread hnw hnf hne hnfr hns
-        exact ⟨hcurrent.endable rfl, fun hd => .transRule hsub (hc.2 hd)⟩
+        refine ⟨hcurrent.endable rfl, ?_⟩
+        intro hd
+        have hmb : (BC.Value.mutBorrow α p out.toBC).WellFormed D Δ.toBC :=
+          BC.Value.WellFormed.mutBorrow_iff.mpr
+            ⟨hcompat.symm, hwf.2.2.2.2.2.2.2.2.2.1, hpres.wellFormed.toBC⟩
+        exact BC.Subtype.selfBot_of_subtype hD hmb
+          (.mutBorrow rfl rfl (.refl rfl) (.refl rfl) hsub) (hc.2 hd)
       · cases res with
         | false =>
             cases vis with

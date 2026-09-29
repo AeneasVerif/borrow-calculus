@@ -486,7 +486,8 @@ def Value.Endable
   | .resLoan res _ _ α τ_p v_c _ _ _ τ_f τs =>
       (latestFuture τ_f τs).Endable D Δ.toBC Γ ∧
       (res = true → v_c.Endable D Δ Γ ∧
-        (LftDead Γ α → HasType D Δ Γ ∅ v_c τ_p))
+        (LftDead Γ α → BC.Subtype D Δ.toBC Γ ∅
+          (.mutBorrow α τ_p v_c.toBC) (.bot (.mutBorrow α τ_p v_c.toBC))))
   | .activatedResLoan α τ_p τ_c β τ_f _ =>
       (BC.Value.resLoan α τ_p τ_c β τ_f).Endable D Δ.toBC Γ
   | .cyclicResLoan _ _ _ _ τ_f τs _ =>

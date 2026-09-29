@@ -3027,16 +3027,22 @@ $  #pendablev($cal(D)$, $Delta$, $Gamma$, $v_"lit"$)
       $#tresb($alpha^?$, $tau_p$, $beta^?$, $tau_f$)$) \
   #pendablev($cal(D)$, $Delta$, $Gamma$, $#avcrb($ell$, $beta_0$, $beta^?$, $tau_f$, $tau_p$, $tau_s$)$)
     &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
-      $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$) \
-  #pendablev($cal(D)$, $Delta$, $Gamma$,
+      $#tmutb($beta^?$, $tau_f$, $#platest($tau_p$, $tau_s$)$)$)
+$
+$
+  & #pendablev($cal(D)$, $Delta$, $Gamma$,
       $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-        $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$)
+        $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$) \
     &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
       $#platest($tau_f$, $tau_s$)$) and \
     &quad (#kw("res") arrow.r.double
       (#pendablev($cal(D)$, $Delta$, $Gamma$, $v_c$) and \
-    &quad quad ((Gamma tack.r #ldead($alpha^?$)) arrow.r.double
-      #phas_type($cal(D)$, $Delta$, $Gamma$, $emptyset$, $v_c$, $tau_p$)))) \
+    &quad quad ((Gamma tack.r #ldead($alpha^?$)) arrow.r.double \
+    &quad quad quad #jsubtype($cal(D)$, $#tobc($Delta$)$, $Gamma$, $emptyset$,
+        $#tmutb($alpha^?$, $tau_p$, $#tobc($v_c$)$)$,
+        $#tbot($#tmutb($alpha^?$, $tau_p$, $#tobc($v_c$)$)$)$))))
+$
+$
   #pendablev($cal(D)$, $Delta$, $Gamma$,
       $#avarl($alpha^?$, $tau_p$, $tau_c$, $beta^?$, $tau_f$, $v_l$)$)
     &::= #pendable($cal(D)$, $#tobc($Delta$)$, $Gamma$,
