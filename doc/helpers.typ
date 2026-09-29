@@ -967,7 +967,7 @@
 #let llbcCompatible(d, v, t) = jcompat(d, llbcLayout(d, v), t)
 #let llbcValuesCompatible(d, v, w) = jcompat(d, llbcLayout(d, v), llbcLayout(d, w))
 #let llbcTyVarSubst(delta) = $sigma_#delta$
-#let jtollbc(d, delta, v, w) = $#d, #delta tack.r #v ↝_"toLLBC" #w$
+#let jtollbc(d, delta, v, w) = $#d, #delta tack.r #v arrow.r.squiggly_"toLLBC" #w$
 #let llbcEnv(es) = $#es$
 #let llbcCons(b, v, o) = $(#b |-> #v) :: #o$
 #let llbcConsAnonList(vs, o) = $#kw("consAnonList") (#vs, #o)$
