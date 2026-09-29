@@ -178,6 +178,7 @@ theorem simpleEndRun_framed {D : BC.DeclCtx} {Δ : TyVarCtx}
       (∀ b ∈ Ω'.bindings, ∀ {P name w},
         Read b.2 P (.var name w) → w.Frozen Γ₀) := by
   obtain ⟨Ω', hsteps, hal, hh, hn⟩ := Env.simpleEndRun hinv.allValid hnoHard
+    (hnoHard.pendingFuturesValid hinv.wellFormed)
   obtain ⟨hi, hs, hv⟩ := simpleReorgEnd_var_frozen hinv hnoShr hvars hsteps
   exact ⟨Ω', hsteps, hi, hs, hh, hn, hv⟩
 

@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA
 
 private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ₀ Γ : BC.LftCtx} {Α : BC.LftSet} {res vis : Bool} {ℓ : LoanId}
-    {α₀ β₀ β : Lifetime} {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
+    {α₀ β₀ : Lifetime} {β α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
     {current target v : Value} {τ : BC.Value}
     (hD : D.WellFormed)
     (hw : (Value.resLoan res ℓ α₀ α p current vis β₀ β f ts).WellFormed D Δ Γ₀ Α true)
@@ -72,7 +72,7 @@ private theorem SharedSubtypeVT.activate_loan_view {D : BC.DeclCtx} {Δ : TyVarC
 
 theorem Value.SharedTransform.activate_resLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Α : BC.LftSet} {res vis : Bool} {ℓ : LoanId}
-    {α₀ β₀ β : Lifetime} {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
+    {α₀ β₀ : Lifetime} {β α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
     {current target : Value}
     (hD : D.WellFormed)
     (hw : (Value.resLoan res ℓ α₀ α p current vis β₀ β f ts).WellFormed D Δ Γ Α true)
@@ -222,8 +222,8 @@ private theorem EnvRead.activation_rb_not_prefix {Ω : Env} {π_b π : Path} {v 
 section Disjoint
 
 variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env}
-  {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ β_l : Lifetime}
-  {α_l β_b : Option Lifetime} {p_l f_l p_b f_b : BC.Value} {ts_l ts_b : List BC.Value}
+  {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId} {α₀ α_b β₀ : Lifetime}
+  {β_l α_l β_b : Option Lifetime} {p_l f_l p_b f_b : BC.Value} {ts_l ts_b : List BC.Value}
   {current returned : Value}
   (hwf : Env.WellFormed D Δ Γ Ω true)
   (hloan : EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l))
@@ -231,8 +231,8 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env
   (hdisj : Path.Disjoint π_l π_b)
   (hlinks : SequenceLinks D Δ Γ Ω.loanSet current returned)
   (hwLoan : EnvWrite Ω π_l
-    (if res then .activatedResLoan α_l p_l current.toBC (some β_l) (latestFuture f_l ts_l)
-      (.mutLoan vis ℓ β₀ β_l f_l ts_l) else .mutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
+    (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
+      (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l) Ω₁)
   (hwBorrow : EnvWrite Ω₁ π_b
     (if res_b then
       .activatedResBorrow (some α_b) (latestFuture p_b ts_b) β_b f_b
@@ -242,8 +242,8 @@ variable {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω₁ Ω₂ : Env
   (hbindings₂ : ∀ b ∈ Ω₂.bindings, b.2.WellFormed D Δ Γ ∅ true)
   (hlocalLoan : Value.SharedTransform D Δ Γ
     (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l)
-    (if res then .activatedResLoan α_l p_l current.toBC (some β_l) (latestFuture f_l ts_l)
-      (.mutLoan vis ℓ β₀ β_l f_l ts_l) else .mutLoan vis ℓ β₀ β_l f_l ts_l))
+    (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
+      (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l))
   (hlocalBorrow : Value.SharedTransform D Δ Γ
     (.resBorrow res_b ℓ α₀ α_b p_b ts_b β₀ β_b f_b)
     (if res_b then
@@ -332,26 +332,15 @@ private theorem activation_sharedBorrow_origin
   · rcases hwLoan.read_cases hs with ⟨hd, ho⟩ | ⟨P, hπ, ho⟩ |
       ⟨P, hπ, hn, old, ho, hw⟩
     · exact ⟨π, b, t, ho⟩
-    · cases res with
-      | false =>
-          cases ho with
-          | base hp hv => cases hv
-          | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
-          | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
-          | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-          | bot hv | fieldTuple hv | fieldAdt hv => cases hv
-      | true =>
-          rcases ho.single_child (Value.single_child_of_equations (e := .loan)
-              (inner := .mutLoan vis ℓ β₀ β_l f_l ts_l)
-              (by intro e; cases e with | var | deref | loan | cycle | bot | field => rfl)) with
-            ⟨he, hv⟩ | ⟨R, he, hi⟩
-          · cases hv
-          · cases hi with
-            | base hp hv => cases hv
-            | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
-            | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
-            | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
-            | bot hv | fieldTuple hv | fieldAdt hv => cases hv
+    · obtain ⟨R, hP, hi⟩ := Read.reservedLoanActivation_payload
+        (inner := .mutLoan (vis && β_l.isSome) ℓ β₀ (β_l.getD β₀) f_l ts_l)
+        ho (by intro he; cases he) (by intro he; cases he)
+      cases hi with
+      | base hp hv => cases hv
+      | var hv | derefBox hv | derefMutBorrow hv | deadMutBorrow hv | deadShrBorrow hv
+      | cyclicMutBorrow hv | virtualMutLoan hv | fakeMutLoan hv | shrLoan hv
+      | resLoan hv | activatedResLoan hv | activatedResBorrow hv | cyclicResLoan hv
+      | bot hv | fieldTuple hv | fieldAdt hv => cases hv
     · exact (hw.shrBorrow_not_ancestor hn).elim
   · have hinner : ∃ R, Read (.mutBorrow ℓ β₀ β_b f_b returned) R
         (.shrBorrow k Q a₀ initial b t) := by
@@ -408,24 +397,24 @@ theorem Env.activateReserved_wellFormed
   have hnL := Value.resLoan_activated_wf hwL hdead
   have hnB := Value.resBorrow_activated_wf hwB hwReturned hto
   have hloanImage :
-      (if res then Value.activatedResLoan α_l p_l current.toBC (some β_l) (latestFuture f_l ts_l)
-        (.mutLoan vis ℓ β₀ β_l f_l ts_l) else .mutLoan vis ℓ β₀ β_l f_l ts_l).toBC =
+      (if res then Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
+        (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l).toBC =
         (Value.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l).toBC := by
     cases res with
     | false =>
         cases vis with
-        | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC]
-        | true => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC]
+        | false => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, Value.activationMutLoan_toBC]
+        | true => simp only [Bool.false_eq_true, ↓reduceIte, Value.toBC, Value.activationMutLoan_toBC]
     | true => simp only [↓reduceIte, Value.toBC]
   have hloanViews : ∀ {Γ' b t}, BC.Ctx.Le Γ Γ' → BC.LftLe Γ' (some β₀) b →
       t ∈ f_l :: ts_l →
       SharedSubtypeVT D Δ Γ'
-        (if res then Value.activatedResLoan α_l p_l current.toBC (some β_l) (latestFuture f_l ts_l)
-          (.mutLoan vis ℓ β₀ β_l f_l ts_l) else .mutLoan vis ℓ β₀ β_l f_l ts_l) (.mutLoan b t) := by
+        (if res then Value.activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
+          (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l) (.mutLoan b t) := by
     intro Γ' b t hΓ hle hm
     cases res with
-    | false => exact .mutLoan rfl hle hm (.refl rfl)
-    | true => exact .activatedResLoanSkip rfl (.mutLoan rfl hle hm (.refl rfl))
+    | false => exact .activationMutLoan hle hm
+    | true => exact .activatedResLoanSkip rfl (.activationMutLoan hle hm)
   have hlocalLoan := Value.SharedTransform.activate_resLoan hD hwL hnL hloanImage hdead @hloanViews
   have hreturnedViews : ∀ t ∈ p_b :: ts_b, SharedSubtypeVT D Δ Γ returned t := by
     intro t hm

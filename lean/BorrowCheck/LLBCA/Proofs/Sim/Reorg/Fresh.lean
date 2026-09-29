@@ -1430,16 +1430,16 @@ private theorem Forgettable.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
   case fakeMutLoanRight => intros; trivial
   case shrLoanRight => intros; trivial
   case resLoan =>
-    intro Α inside source c res vis ℓ a₀ b₀ b γ p f ts hv ht hc hf ih hΑ hal hw
+    intro Α inside source c res vis ℓ a₀ b₀ γ b p f ts hv ht hc hf ih hΑ hal hw
     subst hv
     obtain ⟨Α_w, hw⟩ := hw
     have hfutureWf := BC.Value.WellFormed.latestFuture hw.2.2.2.2.2.2.2.2.2.2.1
       hw.2.2.2.2.2.2.2.2.2.2.2
     have hfutureLive := BC.Value.AllValidLifetimes.latestFuture hal.2.2.2.2.2.2.1
       hal.2.2.2.2.2.2.2
-    have hmlWf : BC.Value.WellFormed D Δ.toBC (.mutLoan (some b) (latestFuture f ts)) :=
+    have hmlWf : BC.Value.WellFormed D Δ.toBC (.mutLoan b (latestFuture f ts)) :=
       BC.Value.WellFormed.mutLoan_iff.mpr hfutureWf
-    have hmlLive : BC.Value.AllValidLifetimes Γ (.mutLoan (some b) (latestFuture f ts)) :=
+    have hmlLive : BC.Value.AllValidLifetimes Γ (.mutLoan b (latestFuture f ts)) :=
       ⟨hal.2.2.2.1, hfutureLive⟩
     have hne := BC.LftLiveOpt.ne_fresh hfresh hal.2.1
     have hf' := BC.Forgettable.addLive hD hfresh hΑ hmlWf
@@ -1752,7 +1752,7 @@ private theorem Value.WellFormed.addLive {Δ : TyVarCtx} {Γ : BC.LftCtx}
               BC.LftLe.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hla) hab,
               ih c ∅ _ (by simp at hsize; omega) BC.LftSet.empty_ne hlc hc,
               hcp, hpf, subtypeSequence.addLive hD hfresh hΑ hf hlf hls hseq, ?_,
-              (fun hv => ((hvis hv).not_live hlb).elim), hp, hf, hs⟩
+              (fun hv => (((hvis hv).leDead hb).not_live hlb₀).elim), hp, hf, hs⟩
             intro hvis
             obtain ⟨hd, ht, hfc⟩ := hhidden hvis
             exact ⟨BC.LftDead.addLive_of_ne hfresh (BC.LftLiveOpt.ne_fresh hfresh hlγ) hd,
@@ -2035,7 +2035,7 @@ private theorem SharedSubtypeVT.addLiveAux {Δ : TyVarCtx}
         | some a => simp; omega)
   | resLoan he ha hb hp hc hm hs =>
       subst he
-      rename_i c p p' c' f view ts res vis ℓ a₀ b₀ b γ γ' β'
+      rename_i c p p' c' f view ts res vis ℓ a₀ b₀ γ γ' b β'
       obtain ⟨hwc, hcp, hpf, hwp, hwf, hws⟩ := hwv
       obtain ⟨hla, hlγ, hlb₀, hlb, hlc, hlp, hlf, hls⟩ := hv
       let Ξ := BC.LftCtx.without (Γ.live ∪ Γ'.live) α

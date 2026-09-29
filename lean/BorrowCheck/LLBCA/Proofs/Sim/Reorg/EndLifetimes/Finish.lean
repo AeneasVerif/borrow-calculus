@@ -892,7 +892,7 @@ private theorem Value.AllValidLifetimes.endLifetimes
         | none => trivial
         | some a => exact hmap a ha hb
       exact ⟨hmap _ hall.1 hnone.1, hopt _ hall.2.1 hnone.2.1,
-        hmap _ hall.2.2.1 hnone.2.2.1, hmap _ hall.2.2.2.1 hnone.2.2.2.1,
+        hmap _ hall.2.2.1 hnone.2.2.1, hopt _ hall.2.2.2.1 hnone.2.2.2.1,
         ih hall.2.2.2.2.1 hnone.2.2.2.2,
         BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.2.2.2.1 hp,
         BC.Value.AllValidLifetimes.endLifetimes hmap hall.2.2.2.2.2.2.1 hf,
@@ -1749,7 +1749,7 @@ private theorem Forgettable.endLifetimesStructural {Δ : TyVarCtx}
   have hΑempty : ∀ β ∈ (∅ : BC.LftSet), BC.endLifetime Ξ β = β :=
     fun _ hβ => absurd hβ (by simp)
   induction hend with
-  | @resLoan source target current current' res vis ℓ α₀ β₀ β α p p' f f' ts ts'
+  | @resLoan source target current current' res vis ℓ α₀ β₀ α β p p' f f' ts ts'
       hs ht hp hc hf hn hseq ih =>
       intro Α inside hforget hnone hwf hΑ
       subst_vars
@@ -2187,7 +2187,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
         have hab' := hctx.lftLe hab
         rw [BC.endLifetime_eq_self hnone.2.1, BC.endLifetime_eq_self (α := some _) hnone.1] at ha'
         rw [BC.endLifetime_eq_self (α := some _) hnone.2.2.1,
-          BC.endLifetime_eq_self (α := some _) hnone.2.2.2.1] at hb'
+          BC.endLifetime_eq_self hnone.2.2.2.1] at hb'
         rw [BC.endLifetime_eq_self (α := some _) hnone.1,
           BC.endLifetime_eq_self (α := some _) hnone.2.2.1] at hab'
         refine ⟨ha', hb', hab', ih hΑempty hcWf hnone.2.2.2.2,
@@ -2205,7 +2205,7 @@ private theorem Value.WellFormed.endLifetimes {Δ : TyVarCtx}
             Forgettable.endLifetimesStructural hD hctx hc hforget hnone.2.2.2.2 hcWf.bcWellFormed hΑempty⟩
         · intro hv
           have hd := hctx.lftDead (hvis hv)
-          rwa [BC.endLifetime_eq_self (α := some _) hnone.2.2.2.1] at hd
+          rwa [BC.endLifetime_eq_self hnone.2.2.2.1] at hd
     | resBorrow hs ht hp hn hseq hf =>
         subst_vars
         simp only [Value.noLifetimeFor] at hnone
@@ -2739,7 +2739,7 @@ private theorem Value.EndLifetimes.mutLoan_right_inv
       simp only [reduceCtorEq] at *
 
 private theorem Value.EndLifetimes.resLoan_right_inv {Ξ : BC.LftCtx} {v current : Value}
-    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ β : Lifetime} {α : Option Lifetime}
+    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {β α : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value}
     (h : v.EndLifetimes D Ξ (.resLoan res ℓ a₀ α p current vis b₀ β f ts)) :
     ∃ p₀ f₀ ts₀ c₀, v = .resLoan res ℓ a₀ α p₀ c₀ vis b₀ β f₀ ts₀ ∧

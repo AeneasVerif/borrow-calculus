@@ -218,7 +218,7 @@ private theorem Forgettable.structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
         cases h with
         | resLoan hv hf ht hc =>
             subst hv
-            exact absurd hal.2.2.2.1 (bcForgettable_mutLoan_inv hc).1.not_live
+            exact absurd hal.2.2.1 ((bcForgettable_mutLoan_inv hc).1.leDead hwf.2.1).not_live
         | resBorrow hv hf | cyclicResBorrow hv hf =>
             subst hv
             simp only [Value.StructMoveable]
@@ -515,7 +515,7 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             subst hv; subst he
             rcases BC.Subtype.isMoveable_inv_resLoan hstf hmv with hf | ⟨hd, hm⟩
             · exact hescape hf
-            · exact (hd.not_live hal.2.2.2.1).elim
+            · exact ((hd.leDead hwf.2.1).not_live hal.2.2.1).elim
         case resLoanVisible =>
             intro ℓ α₀ α p c β₀ β f ts hv he
             subst hv; subst he
@@ -523,11 +523,12 @@ private theorem hasType_structMoveable {Δ : TyVarCtx} {Γ : LftCtx}
             · exact hescape hf
             · rcases hd with he | hd
               · cases he
-              · exact (hd.not_live hal.2.2.2.1).elim
+                exact ((BC.LftDead.empty.leDead hwf.2.1).not_live hal.2.2.1).elim
+              · exact ((hd.leDead hwf.2.1).not_live hal.2.2.1).elim
         case resLoanHidden =>
             intros
             subst_vars
-            exact ((hwf.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
+            exact (((hwf.2.2.2.2.2.2.2.2.1 rfl).leDead hwf.2.1).not_live hal.2.2.1).elim
         case resBorrowReserved | resBorrowMutable | cyclicResBorrow =>
             intros
             subst_vars

@@ -135,7 +135,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ
   | .resLoan res _ α₀ α τ_p v_c vis β₀ β τ_f τs =>
       BC.LftLe Γ α (some α₀) ∧
-      BC.LftLe Γ (some β₀) (some β) ∧
+      BC.LftLe Γ (some β₀) β ∧
       BC.LftLe Γ (some α₀) (some β₀) ∧
       v_c.WellFormed D Δ Γ ∅ allowDead ∧
       CompatType D v_c τ_p ∧ BC.Compat D τ_p τ_f ∧
@@ -143,7 +143,7 @@ def Value.WellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.Lft
       (res = false →
         BC.LftDead Γ α ∧ HasType D Δ Γ ∅ v_c τ_p ∧
           Forgettable D Δ Γ ∅ true v_c) ∧
-      (vis = false → BC.LftDead Γ (some β)) ∧
+      (vis = false → BC.LftDead Γ β) ∧
       BC.Value.WellFormed D Δ.toBC τ_p ∧
       BC.Value.WellFormed D Δ.toBC τ_f ∧
       ∀ τ ∈ τs, BC.Value.WellFormed D Δ.toBC τ

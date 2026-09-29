@@ -105,7 +105,7 @@ inductive EqModComp (D : BC.DeclCtx) : Value → Value → Prop where
       (∀ τ ∈ τs', BC.Compat D τ'_p τ) →
       EqModComp D v v'
   | resLoan : ∀ {v v' v_c v'_c : Value} {res vis : Bool} {ℓ : LoanId}
-      {α₀ β₀ β : Lifetime} {α : Option Lifetime}
+      {α₀ β₀ : Lifetime} {α β : Option Lifetime}
       {τ_p τ'_p τ_f τ'_f : BC.Value} {τs τs' : List BC.Value},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       v' = .resLoan res ℓ α₀ α τ'_p v'_c vis β₀ β τ'_f τs' →

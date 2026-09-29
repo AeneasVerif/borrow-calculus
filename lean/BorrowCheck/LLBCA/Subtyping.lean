@@ -196,8 +196,8 @@ inductive SharedSubtypeVT : BC.DeclCtx → TyVarCtx → LftCtx → Value → BC.
       SharedSubtypeVT D Δ Γ v τ
   | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx} {v v_c : Value}
       {τ τ_p τ'_p τ'_c τ_f τ_view : BC.Value} {τs : List BC.Value}
-      {res vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime}
-      {α α' β' : Option Lifetime},
+      {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
+      {α α' β β' : Option Lifetime},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       LftGe Γ (some α₀) α' → LftLe Γ (some β₀) β' →
       BC.Compat D τ_p τ'_p →
@@ -550,19 +550,19 @@ inductive Subtype : BC.DeclCtx → TyVarCtx → LftCtx → BC.LftSet → Finset 
       Subtype D Δ Γ Α Λ v v'
   | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_c v'_c : Value}
-      {res res' vis vis' : Bool} {ℓ : LoanId} {α₀ β₀ β β' : Lifetime}
-      {α α' : Option Lifetime} {τ_p τ'_p τ_f : BC.Value}
+      {res res' vis vis' : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime}
+      {α α' β β' : Option Lifetime} {τ_p τ'_p τ_f : BC.Value}
       {τs τs' : List BC.Value},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       v' = .resLoan res' ℓ α₀ α' τ'_p v'_c vis' β₀ β' τ_f τs' →
-      LftGe Γ α α' → LftLe Γ (some β) (some β') →
+      LftGe Γ α α' → LftLe Γ β β' →
       BC.Subtype D Δ.toBC Γ ∅ τ'_p τ_p →
       Subtype D Δ Γ ∅ (insert ℓ Λ) v_c v'_c →
       List.IsPrefix τs τs' → subtypeSequence D Δ Γ Α τ_f τs' →
       (res' = false → LftDead Γ α') →
       (res' = false → Forgettable D Δ Γ ∅ true v'_c) →
       (res' = false → BC.Subtype D Δ.toBC Γ ∅ v'_c.toBC τ'_p) →
-      (vis' = false → LftDead Γ (some β')) →
+      (vis' = false → LftDead Γ β') →
       Subtype D Δ Γ Α Λ v v'
   | cyclicResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {Λ : Finset LoanId} {v v' v_c : Value}
@@ -854,13 +854,13 @@ inductive Forgettable :
       Forgettable D Δ Γ Α inside v
   | resLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {inside : Bool} {v v_c : Value}
-      {res vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
+      {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
       {τ_p τ_f : BC.Value} {τs : List BC.Value},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       BC.Subtype D Δ.toBC (Γ.kill α) ∅ v_c.toBC τ_p →
       Forgettable D Δ Γ ∅ true v_c →
       BC.Forgettable D Δ.toBC Γ Α inside
-        (.mutLoan (some β) (latestFuture τ_f τs)) →
+        (.mutLoan β (latestFuture τ_f τs)) →
       Forgettable D Δ Γ Α inside v
   | activatedResLoan : ∀ {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftCtx}
       {Α : BC.LftSet} {inside : Bool} {v v_l : Value}
@@ -952,6 +952,7 @@ def HasType (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : LftCtx) (Α : BC.LftSet)
 /-! ### DocGen annotations -/
 attribute [docRule "Refl"] Subtype.refl
 attribute [typst "oissome" [true] false] Option.isSome
+attribute [typst "oisnone" [true] false] Option.isNone
 attribute [typst "ogetd" [true, true] false] Option.getD
 attribute [typst "iffprop" [true, true] false] Iff
 

@@ -1053,13 +1053,13 @@ private theorem updateView_of_access {D : BC.DeclCtx} {Δ : TyVarCtx}
           | enterReservedLoan hv | fieldTuple hv | fieldCons hv => cases hv
   | resLoan res ℓ a₀ a p child vis b₀ b f ts =>
       cases vis with
-      | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hl.2.2.2.1).elim
+      | false => exact (((hw.2.2.2.2.2.2.2.2.1 rfl).leDead hw.2.1).not_live hl.2.2.1).elim
       | true =>
           cases res with
           | false =>
               exact (ha.not_from_blocked (by
                 simp only [Value.toBC, BC.Value.BlockedAdtAccess]
-                exact fun hd => hd.not_live hl.2.2.2.1)).elim
+                exact fun hd => (hd.leDead hw.2.1).not_live hl.2.2.1)).elim
           | true =>
               simp only [Value.toBC] at ha hwrite
               cases ha with
@@ -1454,7 +1454,7 @@ theorem updateViewPlace_construction {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : LftC
     case resLoanHidden =>
         intro ℓ a₀ a p current b₀ b f ts hv hτ
         subst w
-        exact ((hwf.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
+        exact (((hwf.2.2.2.2.2.2.2.2.1 rfl).leDead hwf.2.1).not_live hal.2.2.1).elim
   · exact Or.inr hshared
 
 /-- A completed physical branch is a checked refinement preserving the full

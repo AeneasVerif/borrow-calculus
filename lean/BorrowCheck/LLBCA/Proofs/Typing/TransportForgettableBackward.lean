@@ -194,7 +194,7 @@ theorem transportForgettableBackward {D : BC.DeclCtx} {Δ : TyVarCtx}
           | false =>
               obtain ⟨hd, ht, hf⟩ := hwf.2.2.2.2.2.2.2.1 rfl
               have hfuture : BC.Forgettable D Δ.toBC Γ Α inside
-                  (.mutLoan (some β) (latestFuture τ_f τs)) := by
+                  (.mutLoan β (latestFuture τ_f τs)) := by
                 cases vis with
                 | false =>
                     simp only [Value.toBC] at hforget

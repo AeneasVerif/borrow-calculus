@@ -753,7 +753,7 @@ private theorem Value.forgettable_dissolveAt_step {Γ : LftCtx} {Α_l : BC.LftSe
     (hf : Forgettable D Δ Γ Α inside v) :
     Forgettable D Δ Γ Α inside (Value.dissolveAt ℓ₀ v_f v) := by
   cases hf with
-  | @resLoan Α inside source current res vis ℓ a₀ b₀ β α p f ss hv hty hc hfuture =>
+  | @resLoan Α inside source current res vis ℓ a₀ b₀ α β p f ss hv hty hc hfuture =>
       subst hv
       have hocc : Value.DissolveOcc Γ ℓ₀ τ_f τs Α_l ∅ current :=
         fun hr => hunique (.resLoan rfl rfl hr)

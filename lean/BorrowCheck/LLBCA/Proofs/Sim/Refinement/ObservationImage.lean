@@ -173,14 +173,14 @@ theorem Value.no_opaque_observation
       cases res with
       | false =>
           cases vis with
-          | false => exact (hw.2.2.2.2.2.2.2.2.1 rfl).not_live hv.2.2.2.1
+          | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).leDead hw.2.1).not_live hv.2.2.1
           | true =>
               simp only [Value.toBC] at hs
-              exact (hs.observation_source ho hl).1.not_live hv.2.2.2.1
+              exact ((hs.observation_source ho hl).1.leDead hw.2.1).not_live hv.2.2.1
       | true =>
           simp only [Value.toBC] at hs
           have hh := hs.observed_head ho hl
-          have hd : ¬ BC.LftDead Γ (some β) := fun hd => hd.not_live hv.2.2.2.1
+          have hd : ¬ BC.LftDead Γ β := fun hd => (hd.leDead hw.2.1).not_live hv.2.2.1
           rcases hh with hh | ⟨kind, a, values, hh⟩
           · simp only [sharedAdtHead, decide_eq_false hd, Bool.false_and, Bool.false_eq_true] at hh
           · simp only [BC.accessFields, if_neg hd, reduceCtorEq] at hh

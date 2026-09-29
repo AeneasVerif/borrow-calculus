@@ -9,7 +9,8 @@ namespace BorrowCheck.LLBCA
 /-- Proof-only enumeration of the four retained reserved wrappers. -/
 inductive ReservedShell where
   | loan (res : Bool) (ℓ : LoanId) (α₀ : Lifetime) (α : Option Lifetime)
-      (p : BC.Value) (vis : Bool) (β₀ β : Lifetime) (f : BC.Value) (ts : List BC.Value)
+      (p : BC.Value) (vis : Bool) (β₀ : Lifetime) (β : Option Lifetime)
+      (f : BC.Value) (ts : List BC.Value)
   | cyclicLoan (vis : Bool) (ℓ : LoanId) (β₀ β : Lifetime)
       (f : BC.Value) (ts : List BC.Value)
   | activatedLoan (α : Option Lifetime) (p c : BC.Value) (β : Option Lifetime) (f : BC.Value)

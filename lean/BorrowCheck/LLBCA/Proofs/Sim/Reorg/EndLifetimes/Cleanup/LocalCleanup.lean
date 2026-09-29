@@ -169,7 +169,9 @@ private theorem DirectSimpleEnd.singleton_inv
 theorem Value.simpleEndRun
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {v : Value}
     (hvalid : v.AllValidLifetimes Γ)
-    (hhard : v.NoHardPendingIn (Γ.killSet Alpha)) :
+    (hhard : v.NoHardPendingIn (Γ.killSet Alpha))
+    (hfuture : ∀ {P : PathElems} {w : Value}, Read v P w →
+      w.PendingFutureValid (Γ.killSet Alpha)) :
     ∃ v',
       SimpleValueEnd (Γ.killSet Alpha) v v' ∧
       v'.AllValidLifetimes Γ ∧
@@ -179,6 +181,10 @@ theorem Value.simpleEndRun
     Env.simpleEndRun
       (singletonEnv.allValid hvalid)
       (singletonEnv.allNoHard hhard)
+      (by
+        intro π w hr
+        obtain ⟨hpos, hi⟩ := hr.singleton_inv
+        exact hfuture hi)
   have key : ∀ {Ω'},
       SimpleReorgEnd (Γ.killSet Alpha)
         (singletonEnv v) Ω' →

@@ -8,9 +8,11 @@ public import BorrowCheck.LLBCA.Reorganization
 namespace BorrowCheck.LLBCA
 
 mutual
-/-- Runtime lifetime occurrences inspected during cleanup, retaining multiplicity.
-    Hard cleanup omits optional fields that simple cleanup can clear. Embedded
-    BC metadata belongs to subsequent normalization, not runtime cleanup. -/
+/-- Runtime cleanup support with multiplicity. The hard variant reserves a
+    pending RL's future-head charge at its initial β₀; the soft variant keeps
+    its actual optional observer. Other optional fields that simple cleanup
+    can clear are omitted by hard cleanup. Embedded BC metadata is normalized
+    separately. -/
 def Value.endingLifetimes (hard : Bool) : Value → List Lifetime
   | .lit _ => []
   | .var _ v => v.endingLifetimes hard
@@ -34,7 +36,7 @@ def Value.endingLifetimes (hard : Bool) : Value → List Lifetime
   | .deadShrBorrow α _ (some v) =>
       (if hard then [] else α.toList) ++ v.endingLifetimes hard
   | .resLoan _ _ α₀ α _ v _ β₀ β _ _ =>
-      [α₀, β₀, β] ++ (if hard then [] else α.toList) ++ v.endingLifetimes hard
+      [α₀, β₀] ++ (if hard then [β₀] else β.toList ++ α.toList) ++ v.endingLifetimes hard
   | .resBorrow _ _ α₀ α _ _ β₀ β _ =>
       [α₀, α, β₀] ++ (if hard then [] else β.toList)
   | .activatedResLoan α _ _ β _ v | .activatedResBorrow α _ β _ v =>
@@ -77,8 +79,8 @@ def Value.NoHardPendingIn (Γ : BC.LftCtx) : Value → Prop
   | .shrBorrow _ _ α₀ _ _ _ => BC.LftLive Γ α₀
   | .deadShrBorrow _ _ none => True
   | .deadShrBorrow _ _ (some v) => v.NoHardPendingIn Γ
-  | .resLoan _ _ α₀ _ _ v _ β₀ β _ _ =>
-      BC.LftLive Γ α₀ ∧ BC.LftLive Γ β₀ ∧ BC.LftLive Γ β ∧ v.NoHardPendingIn Γ
+  | .resLoan _ _ α₀ _ _ v _ β₀ _ _ _ =>
+      BC.LftLive Γ α₀ ∧ BC.LftLive Γ β₀ ∧ BC.LftLive Γ β₀ ∧ v.NoHardPendingIn Γ
   | .resBorrow _ _ α₀ α _ _ β₀ _ _ =>
       BC.LftLive Γ α₀ ∧ BC.LftLive Γ α ∧ BC.LftLive Γ β₀
   | .activatedResLoan _ _ _ _ _ v | .activatedResBorrow _ _ _ _ v => v.NoHardPendingIn Γ
@@ -122,11 +124,15 @@ theorem Value.hardCount_eq_countP (Alpha : Finset Lifetime) (v : Value) :
   | h n ih =>
       cases v with
       | lit => rfl
-      | resLoan res ℓ α₀ α p w vis β₀ β f ts | cyclicResLoan vis ℓ β₀ β f ts w
-      | activatedResLoan α p c β f w | activatedResBorrow α p β f w =>
+      | resLoan res ℓ α₀ α p w vis β₀ β f ts =>
           have hw := ih (sizeOf w) (by simp at hsize; omega) w rfl
           simp [Value.hardCount, Value.endingLifetimes, hw, List.countP_cons,
             Nat.add_comm, Nat.add_left_comm, Nat.add_assoc]
+      | cyclicResLoan vis ℓ β₀ β f ts w
+      | activatedResLoan α p c β f w | activatedResBorrow α p β f w =>
+          have hw := ih (sizeOf w) (by simp at hsize; omega) w rfl
+          simp [Value.hardCount, Value.endingLifetimes, hw, List.countP_cons,
+            Nat.add_comm, Nat.add_assoc]
       | resBorrow | cyclicResBorrow =>
           simp [Value.hardCount, Value.endingLifetimes, List.countP_cons,
             Nat.add_comm, Nat.add_left_comm]
@@ -458,9 +464,9 @@ theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
       | .shrBorrow _ _ α₀ _ _ _ => if ¬ BC.LftLive Γ α₀ then 1 else 0
       | .deadShrBorrow _ _ none => 0
       | .deadShrBorrow _ _ (some w) => w.hardCountIn Γ
-      | .resLoan _ _ α₀ _ _ w _ β₀ β _ _ =>
+      | .resLoan _ _ α₀ _ _ w _ β₀ _ _ _ =>
           (if ¬ BC.LftLive Γ α₀ then 1 else 0) + (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
-            (if ¬ BC.LftLive Γ β then 1 else 0) + w.hardCountIn Γ
+            (if ¬ BC.LftLive Γ β₀ then 1 else 0) + w.hardCountIn Γ
       | .resBorrow _ _ α₀ α _ _ β₀ _ _ =>
           (if ¬ BC.LftLive Γ α₀ then 1 else 0) + (if ¬ BC.LftLive Γ α then 1 else 0) +
             (if ¬ BC.LftLive Γ β₀ then 1 else 0)
@@ -474,7 +480,10 @@ theorem Value.hardCountIn_eq (Γ : BC.LftCtx) (v : Value) :
       | .bot none _ => 0
       | .bot (some w) _ => w.hardCountIn Γ := by
   cases v with
-  | resLoan | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
+  | resLoan =>
+      simp [Value.hardCountIn, Value.endingLifetimes, List.countP_cons,
+        Nat.add_comm, Nat.add_left_comm, Nat.add_assoc]
+  | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
       simp [Value.hardCountIn, Value.endingLifetimes, List.countP_cons,
         Nat.add_comm, Nat.add_assoc]
   | lit => rfl

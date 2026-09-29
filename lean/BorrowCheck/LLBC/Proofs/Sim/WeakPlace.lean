@@ -41,7 +41,7 @@ theorem PlaceEval.empty_compat {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       simp only [Value.toBC]
       exact (hi.trans hw.2.2).trans
         (BC.Compat.resLoan rfl hpc hcf (BC.Compat.mutLoan rfl hcf.symm).symm).symm
-  | @enterReservedLoan π π' v vc v' res vis ℓ α₀ β₀ β α p f ts P k hv hcap hp ih =>
+  | @enterReservedLoan π π' v vc v' res vis ℓ α₀ β₀ α β p f ts P k hv hcap hp ih =>
       subst hv
       have hw := hs.read hr
       have hi := ih (hr.append (.resLoan rfl rfl (.base rfl rfl))) hP

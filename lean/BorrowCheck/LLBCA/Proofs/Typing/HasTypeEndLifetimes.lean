@@ -230,7 +230,7 @@ theorem Value.EndLifetimes.toBCSubtype {D : BC.DeclCtx} {Δ : TyVarCtx}
             (by simpa only [Value.toBC] using hwf)) hinnerBC).1
   | resLoan hsource hout hp hc hf hlen hs ih =>
       subst_vars
-      rename_i v_c v'_c res vis ℓ α₀ β₀ β α τ_p τ'_p τ_f τ'_f τs τs'
+      rename_i v_c v'_c res vis ℓ α₀ β₀ α β τ_p τ'_p τ_f τ'_f τs τs'
       have hlatest := latestFuture.endLifetimes hf hlen hs
       cases res with
       | false =>

@@ -186,7 +186,7 @@ private theorem Value.EndLifetimes.toBCShape
       exact latestFuture_shape_end hf hlen hs
   | resLoan hsource hout hp hc hf hlen hs ih =>
       subst_vars
-      rename_i c c' res vis ℓ α₀ β₀ β α p p' f f' ts ts'
+      rename_i c c' res vis ℓ α₀ β₀ α β p p' f f' ts ts'
       cases res with
       | false =>
           cases vis with

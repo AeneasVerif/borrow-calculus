@@ -647,21 +647,23 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       refine ⟨Ω_l, .refl rfl, write_erase_identity hEnv hr hw ?_, htargetMemory⟩
       intro w he
       exact .activatedResLoan rfl (ToLLBC.cases_iff.mp he)
-  | resBorrowActivate hl hb hd hdisj hseq hbareEq hbEq hlEq hwEq hwl hwb =>
-      rename_i π_l π_b res res_b vis ℓ α₀ α_b β₀ β_l α_l β_b p_l f_l p_b f_b ts_l ts_b
-        current returned bare vb vl vl' Ω₁
-      subst hbareEq; subst hbEq; subst hlEq; subst hwEq
+  | resBorrowActivate hl hb hd hdisj hseq hbareEq hbEq hβEq hVisEq hlEq hfutureEq hwEq hwl hwb =>
+      rename_i π_l π_b res res_b vis vis' ℓ α₀ α_b β₀ β'_l α_l β_b β_l p_l f_l p_b f_b ts_l ts_b
+        current returned bare vb loan viewed wrapped Ω₁
+      subst hbareEq; subst hbEq; subst hβEq; subst hVisEq; subst hlEq; subst hfutureEq; subst hwEq
       obtain ⟨π_l_l, wl, hπl, hll, hrl⟩ := hl.toLLBC hEnv
       obtain ⟨τ_l, wc, rfl, hrc, hAnnL⟩ := ToLLBC.cases_iff.mp hrl
       obtain ⟨π_b_l, wb, hπb, hbl, hrb⟩ := hb.toLLBC hEnv
       obtain ⟨τ_b, rfl, hAnnB⟩ := ToLLBC.cases_iff.mp hrb
       have hnewLoan : ToLLBC D Δ
-          (if res then .activatedResLoan α_l p_l current.toBC (some β_l) (latestFuture f_l ts_l)
-            (.mutLoan vis ℓ β₀ β_l f_l ts_l) else .mutLoan vis ℓ β₀ β_l f_l ts_l)
+          (if res then .activatedResLoan α_l p_l current.toBC β_l (latestFuture f_l ts_l)
+            (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) else .activationMutLoan vis ℓ β₀ β_l f_l ts_l)
           (.mutLoan ℓ τ_l) := by
+        have hview : ToLLBC D Δ (.activationMutLoan vis ℓ β₀ β_l f_l ts_l) (.mutLoan ℓ τ_l) :=
+          (ToLLBC.mutLoan rfl hAnnL rfl).reservedFutureView
         cases res with
-        | false => exact .mutLoan rfl hAnnL rfl
-        | true => exact .activatedResLoan rfl (.mutLoan rfl hAnnL rfl)
+        | false => exact hview
+        | true => exact .activatedResLoan rfl hview
       have hown := hl.loanSet_subset (Value.loanId_mem_loanSet rfl)
       obtain ⟨Ω'_l, ht, hrel⟩ := reserved_disjoint_transfer hm hEnv hl hb hdisj hll hbl hπl hπb
         ((hm.read hl).read (.resLoan rfl rfl (.base rfl rfl))) (hweakEnv.read hl).1 hrc
@@ -683,10 +685,10 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
         hseq hwl hwb (.mutLoan rfl hAnnL rfl) (fun h => .mutBorrow rfl h rfl) hown
         (fun hwl hwb => .cyclicResBorrow hll hbl (hl.toLLBC_disjoint hb hπl hπb hdisj) hwl hwb)
       exact ⟨Ω'_l, ht, hrel, htargetMemory⟩
-  | resBorrowCyclic hl hb hd hbareEq hbEq hcut hlEq hwEq hwrite =>
-      rename_i π_l P res res_b vis ℓ α₀ α_b β₀ β_l α_l β_b p_l f_l p_b f_b ts_l ts_b
-        current cut bare vb vl vl'
-      subst hbareEq; subst hbEq; subst hlEq; subst hwEq
+  | resBorrowCyclic hl hb hd hbareEq hbEq hcut hβEq hVisEq hlEq hfutureEq hwEq hwrite =>
+      rename_i π_l P res res_b vis vis' ℓ α₀ α_b β₀ β'_l α_l β_b β_l p_l f_l p_b f_b ts_l ts_b
+        current cut bare vb loan viewed wrapped
+      subst hbareEq; subst hbEq; subst hβEq; subst hVisEq; subst hlEq; subst hfutureEq; subst hwEq
       obtain ⟨π_l_l, wl, hπl, hll, hrl⟩ := hl.toLLBC hEnv
       obtain ⟨τ_l, wc, rfl, hrc, hAnnL⟩ := ToLLBC.cases_iff.mp hrl
       obtain ⟨Q, wb, hQ, hrb, hrelB⟩ := hb.toLLBC hrc
@@ -703,12 +705,15 @@ theorem directEnd_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       have heQ := Option.some.inj (hQ'.symm.trans hQ)
       subst Q'
       have hnewLoan : ToLLBC D Δ
-          (if res then .activatedResLoan α_l p_l cut.toBC (some β_l) (latestFuture f_l ts_l)
-            (.cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
-          else .cyclicResLoan vis ℓ β₀ β_l f_l ts_l cut) (.cyclicResLoan ℓ τ_l wcut) := by
+          (if res then .activatedResLoan α_l p_l cut.toBC β_l (latestFuture f_l ts_l)
+            (.activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
+          else .activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut) (.cyclicResLoan ℓ τ_l wcut) := by
+        have hview : ToLLBC D Δ (.activationCyclicResLoan vis ℓ β₀ β_l f_l ts_l cut)
+            (.cyclicResLoan ℓ τ_l wcut) :=
+          (ToLLBC.cyclicResLoan rfl hcutRel hAnnL rfl).reservedFutureView
         cases res with
-        | false => exact .cyclicResLoan rfl hcutRel hAnnL rfl
-        | true => exact .activatedResLoan rfl (.cyclicResLoan rfl hcutRel hAnnL rfl)
+        | false => exact hview
+        | true => exact .activatedResLoan rfl hview
       obtain ⟨π', Ω'_l, hπ', hw, hrel⟩ := hwrite.toLLBC hEnv hnewLoan
       have heπ := Option.some.inj (hπ'.symm.trans hπl)
       subst π'

@@ -347,7 +347,7 @@ private theorem Option.rel_some_left {R : α → β → Prop} {x : α} {y : Opti
 theorem Env.ReservedRecordsRelR.resLoan_origin {R : Value → Value → Prop}
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
-    {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ β : Lifetime} {α : Option Lifetime}
+    {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {β α : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hr : EnvRead Ω' π (.resLoan res ℓ a₀ α p c vis b₀ β f ts)) :
     ∃ ρ res₀ vis₀ α₀ p₀ c₀ β₀ ts₀, EnvRead Ω ρ (.resLoan res₀ ℓ a₀ α₀ p₀ c₀ vis₀ b₀ β₀ f ts₀) ∧
@@ -362,7 +362,7 @@ theorem Env.ReservedRecordsRelR.resLoan_origin {R : Value → Value → Prop}
 theorem Env.ReservedRecordsRelR.resLoan_target {R : Value → Value → Prop}
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω Ω' : Env} (h : Env.ReservedRecordsRelR R D Δ Γ Ω Ω')
-    {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ β : Lifetime} {α : Option Lifetime}
+    {π : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {β α : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hr : EnvRead Ω π (.resLoan res ℓ a₀ α p c vis b₀ β f ts)) :
     ∃ ρ res₁ vis₁ α₁ p₁ c₁ β₁ ts₁, EnvRead Ω' ρ (.resLoan res₁ ℓ a₀ α₁ p₁ c₁ vis₁ b₀ β₁ f ts₁) ∧

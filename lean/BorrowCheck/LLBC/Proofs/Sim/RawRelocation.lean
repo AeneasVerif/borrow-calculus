@@ -169,7 +169,7 @@ theorem write_cyclicMutLoan_backward {v out : Value} {Q : PathElems} {τ : BC.Va
   | cyclicResLoan hv hp ho | fieldTuple hv hg hp ho | fieldAdt hv hg hp ho => cases ho
 
 theorem write_resLoan_backward {v out : Value} {Q : PathElems} {τ : BC.Value}
-    {res vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
+    {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β α : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value}
     (hw : Write v Q (.bot none τ) out)
     (hv : ∃ c, out = .resLoan res ℓ α₀ α p c vis β₀ β f ts) :

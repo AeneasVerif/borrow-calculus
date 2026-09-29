@@ -225,7 +225,7 @@ a conversion of program syntax by `toLLBC`.
         quad #jcompat($cal(D)$, $#inst($tau_f$)$, $tau$)$,
       $#toLLBC(
         $#avrl($#kw("res")$, $ell$, $alpha_0$, $alpha^?$, $tau_p$, $v_c$,
-          $#kw("vis")$, $beta_0$, $beta$, $tau_f$, $tau_s$)$,
+          $#kw("vis")$, $beta_0$, $beta^?$, $tau_f$, $tau_s$)$,
         $#vrl($ell$, $w_c$, $tau$)$)$,
     ) $,
     $ #nrule(

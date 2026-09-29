@@ -203,7 +203,7 @@ theorem CyclicRepr.visible_spine_image
       | true =>
           simp only [Value.toBC] at heq
           exact ih hc hs hs' (BC.Value.shrLoan.inj heq).2
-  | @resLoan source out child res vis ℓ a₀ b₀ b a p f ts P Q hv hp hr ih =>
+  | @resLoan source out child res vis ℓ a₀ b₀ a b p f ts P Q hv hp hr ih =>
       subst_vars
       cases res with
       | false => cases hs
@@ -303,7 +303,7 @@ theorem CyclicRepr.write_visible_image
           obtain ⟨out', hw', heq'⟩ := ih hc hs (BC.Value.shrLoan.inj heq).2
           refine ⟨.shrLoan true ℓ a out', .shrLoan rfl rfl rfl hw', ?_⟩
           simp only [Value.toBC, heq']
-  | @resLoan source new target child child' res vis ℓ a₀ b₀ b a p f ts P Q hv hp hout hw ih =>
+  | @resLoan source new target child child' res vis ℓ a₀ b₀ a b p f ts P Q hv hp hout hw ih =>
       subst_vars
       cases res with
       | false => cases hs

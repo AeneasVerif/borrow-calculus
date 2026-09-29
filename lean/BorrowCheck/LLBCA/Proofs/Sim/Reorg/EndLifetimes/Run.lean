@@ -76,6 +76,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
   obtain ⟨Ω_e, hsimpleSteps, -,
       hnoHardEnd, -⟩ :=
     Env.simpleEndRun hreorgInvHard.allValid hnoHard
+      (hnoHard.pendingFuturesValid hreorgInvHard.wellFormed)
   obtain ⟨hreorgInvEnd, hsimpleNoShr⟩ :=
     hsimpleSteps.preserve hreorgInvHard hhardNoShr
   have hpayloadEnd : ∀ {π name payload}, EnvRead Ω_e π (.var name payload) → payload.ClosedCycles :=
@@ -88,6 +89,7 @@ theorem reorganization_endLifetimes_sim {Δ : TyVarCtx}
   obtain ⟨Ω_f, hsimpleSteps₂, -,
       -, hnoneFin⟩ :=
     Env.simpleEndRun hreorgInvCyc.allValid hnoHardCyc
+      (hnoHardCyc.pendingFuturesValid hreorgInvCyc.wellFormed)
   obtain ⟨hreorgInvFin, _⟩ :=
     hsimpleSteps₂.preserve hreorgInvCyc hnoShrCyc
   have hclosedFin : Ω_f.ClosedCycles :=

@@ -75,7 +75,7 @@ theorem BC.Value.EndLifetimes.write_left_llbca
       new.toBC.EndLifetimes D Γ target) :
     out.toBC.EndLifetimes D Γ τ' := by
   induction hwrite generalizing old τ' with
-  | @resLoan source new out c c' res vis ℓ α₀ β₀ β α p f ts P Q hv hp ho hi ih =>
+  | @resLoan source new out c c' res vis ℓ α₀ β₀ α β p f ts P Q hv hp ho hi ih =>
       subst hv; subst hp; subst ho
       cases res with
       | false =>

@@ -669,8 +669,15 @@ structure RuleBody where
   premiseSlot : String
   conclSlot : String
 
-def renderRuleBody (premises : Array Expr) (concl : Expr) : TypstM RuleBody := do
-  let premiseContents ← premises.mapM ppTypst
+def renderRuleBody (premises : Array Expr) (concl : Expr)
+    (preserveEqualities : Bool := false) : TypstM RuleBody := do
+  let premiseContents ← premises.mapM fun premise => do
+    if preserveEqualities then
+      if let some (ty, lhs, rhs) := premise.eq? then
+        if ty.isConstOf ``Bool &&
+            (rhs.isAppOf ``Bool.and || rhs.isAppOf ``Bool.or) then
+          return s!"{← ppTypst lhs} = ({← ppTypst rhs})"
+    ppTypst premise
   let conclContent ← ppTypst concl
   let halfBudget := 32
   let fullBudget := 66
@@ -702,12 +709,13 @@ def renderCtor (ruleName : String) (ctor : Name) : TypstM (Bool × String) := do
   let info ← getConstInfo ctor
   forallTelescopeReducing info.type fun xs concl => do
     let (vars, premises) ← classifyBinders xs
+    let preserveEqualities := keepEqualities (← getEnv) ctor
     let (premises, concl) :=
-      if keepEqualities (← getEnv) ctor then
+      if preserveEqualities then
         (premises, concl)
       else
         substitutePass vars premises concl
-    return renderRuleTree ruleName (← renderRuleBody premises concl)
+    return renderRuleTree ruleName (← renderRuleBody premises concl preserveEqualities)
 
 /-- Choose which form of a leaf premise to render. `whnf` is needed to expose
     `∧`, `∃`, `ite` and `Decidable.rec` structure, but it also unfolds notations

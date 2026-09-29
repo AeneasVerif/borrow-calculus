@@ -151,7 +151,7 @@ theorem Value.sharedCore_toBC
           have hpf := hw.2.2.2.2.2.1
           have hloan : BC.SharedSubtype D Δ.toBC Γ
               (.resLoan (some a₀) p child.sharedCore (some b₀) f)
-              (.mutLoan (some β) (latestFuture f ts)) := .transRule
+              (.mutLoan β (latestFuture f ts)) := .transRule
             (.resLoan rfl rfl (.deadLe .empty) (.refl rfl) (.refl rfl) hi (.refl rfl))
             (.transRule (.resLoanActivate rfl rfl .empty hp.symm (hp.trans hpf))
               (.mutLoan rfl rfl hw.2.1 hf))

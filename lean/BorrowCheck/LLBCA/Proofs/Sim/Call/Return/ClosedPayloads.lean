@@ -286,30 +286,29 @@ theorem DirectReorgEnd.var_payload_property_of_closed
         exact hp
       · exact hw.var_payload_property hp hvar
           (by simpa only [Call.varPayloads] using hr.var_payload_property hp)
-  | resBorrowActivate hl hb hdead hd hseq he_base he₀ he₁ he₂ hwl hwb =>
+  | resBorrowActivate hl hb hdead hd hseq he_base he₀ hβ hvis he₁ he_future he₂ hwl hwb =>
       subst_vars
       have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => frozen_not_dead hdead hf.1)
       have hbno := hwf.envRead_no_var_of_not_frozen hb (fun hf => frozen_not_dead hdead hf.1)
       have hp₁ : ∀ {ρ name payload}, EnvRead _ ρ (.var name payload) → P payload :=
         hwl.var_payload_property hp hlno (by
-        split
-        case isTrue => simp only [Call.varPayloads]; intro w h; cases h
-        case isFalse => simp only [Call.varPayloads]; intro w h; cases h)
+        simp only [apply_ite Call.varPayloads, Call.varPayloads, ite_self]
+        intro w h
+        cases h)
       apply hwb.var_payload_property hp₁ hbno
       intro payload hm
-      simp only [apply_ite, Call.varPayloads, ite_self] at hm
+      simp only [apply_ite Call.varPayloads, Call.varPayloads, ite_self] at hm
       rw [Call.sequence_varPayloads hseq] at hm
       exact hl.var_payload_property hp payload (by simpa only [Call.varPayloads] using hm)
-  | resBorrowCyclic hl hb hd he_base he₀ hw he₁ he₂ hwl =>
+  | resBorrowCyclic hl hb hd he_base he₀ hw hβ hvis he₁ he_future he₂ hwl =>
       subst_vars
       have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => frozen_not_dead hd hf.1)
       have hqno := hwf.read_no_var_of_not_frozen
         (hl.append (.resLoan rfl rfl (.base rfl rfl))) hb (fun hf => frozen_not_dead hd hf.1)
       have hprop := hw.var_payload_property (by simpa only [Call.varPayloads] using hl.var_payload_property hp)
-        hqno (by simp [apply_ite, Call.varPayloads])
+        hqno (by simp [apply_ite Call.varPayloads, Call.varPayloads])
       apply hwl.var_payload_property hp hlno
-      split
-      case isTrue | isFalse => simpa only [Call.varPayloads] using hprop
+      simpa only [apply_ite Call.varPayloads, Call.varPayloads, ite_self] using hprop
   | cyclicResBorrowMutReturn hl hb hd hw hseq hr hos hseqf heβ hev hwl =>
       subst_vars
       have hlno := hwf.envRead_no_var_of_not_frozen hl (fun hf => frozen_not_dead hd hf.1)

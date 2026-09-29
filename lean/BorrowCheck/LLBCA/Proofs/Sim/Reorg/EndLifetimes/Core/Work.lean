@@ -92,11 +92,11 @@ private theorem ToBC.sizeOf_le_transportWork
                   omega
               | true =>
                   simp only [Value.toBC, Value.transportWork, BC.Value.mutLoan.sizeOf_spec,
-                    Option.some.sizeOf_spec, bcValueWork]
+                    bcValueWork]
                   omega
           | true =>
               simp only [Value.toBC, Value.transportWork, BC.Value.resLoan.sizeOf_spec,
-                Option.some.sizeOf_spec, bcValueWork]
+                bcValueWork]
               omega
       | resBorrow res_b ℓ α₀ α p ts β₀ β f =>
           have hp := latestFuture_size_le_work p ts

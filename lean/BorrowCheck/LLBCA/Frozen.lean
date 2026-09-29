@@ -100,7 +100,7 @@ def Value.Frozen (Γ : BC.LftCtx) : Value → Prop
       ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
   | .resLoan _ _ α₀ α τ_p v_c _ β₀ β τ_f τs =>
       α₀ ∈ Γ.frozen ∧ BC.LftFrozenOpt Γ α ∧
-      β₀ ∈ Γ.frozen ∧ β ∈ Γ.frozen ∧ v_c.Frozen Γ ∧
+      β₀ ∈ Γ.frozen ∧ BC.LftFrozenOpt Γ β ∧ v_c.Frozen Γ ∧
       BCValueAllFrozenDeep Γ τ_p ∧ BCValueAllFrozenDeep Γ τ_f ∧
       ∀ τ ∈ τs, BCValueAllFrozenDeep Γ τ
   | .activatedResLoan α τ_p τ_c β τ_f v_l =>

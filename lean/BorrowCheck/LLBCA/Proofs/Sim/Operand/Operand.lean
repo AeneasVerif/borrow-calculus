@@ -1067,7 +1067,8 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           rename_i ℓ a₀ α p inner b₀ β f ts hv ht
           subst hv
           obtain ⟨Α, hw⟩ := hwf.wellFormed_of_envRead hread
-          exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live (hwf.allLive_of_envRead hread).2.2.2.1).elim
+          exact (((hw.2.2.2.2.2.2.2.2.1 rfl).leDead hw.2.1).not_live
+            (hwf.allLive_of_envRead hread).2.2.1).elim
       case cyclicResLoanHidden =>
           intros
           rename_i ℓ b₀ β f ts inner hv ht
@@ -1189,7 +1190,8 @@ theorem Value.exactCopy (hD : D.WellFormed) {Δ : TyVarCtx}
           rename_i ℓ a₀ α p inner b₀ β f ts hv ht
           subst hv
           obtain ⟨Α, hw⟩ := hwf.wellFormed_of_envRead hread
-          exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live (hwf.allLive_of_envRead hread).2.2.2.1).elim
+          exact (((hw.2.2.2.2.2.2.2.2.1 rfl).leDead hw.2.1).not_live
+            (hwf.allLive_of_envRead hread).2.2.1).elim
       case cyclicResLoanHidden =>
           intros
           rename_i ℓ b₀ β f ts inner hv ht

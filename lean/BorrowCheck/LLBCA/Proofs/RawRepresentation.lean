@@ -164,7 +164,7 @@ theorem EqModComp.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
         repr_loan_compat hcomp⟩
   | resLoan hv hw' hp hf hs hr =>
       subst v; subst w
-      rename_i v_c v'_c res vis ℓ α₀ β₀ β α τ_p τ'_p τ_f τ'_f τs τs'
+      rename_i v_c v'_c res vis ℓ α₀ β₀ α β τ_p τ'_p τ_f τ'_f τs τs'
       have hbc := hw.toBC
       obtain ⟨hc, hcp, hpf, hwp, hwf, hts⟩ := hw
       obtain ⟨hcurrent, hchild⟩ := hr.weak_compat hD hc

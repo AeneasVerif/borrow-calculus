@@ -22,7 +22,7 @@ inductive MutRead : Value → PathElems → Value → Prop where
       v = .fakeMutLoan α v₀ → P = .loan :: Q →
       MutRead v₀ Q v' → MutRead v P v'
   | resLoan : ∀ {v v_c v' : Value} {P Q : PathElems}
-      {vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
+      {vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β α : Option Lifetime}
       {τ_p τ_f : BC.Value} {τs : List BC.Value},
       v = .resLoan true ℓ α₀ α τ_p v_c vis β₀ β τ_f τs → P = .loan :: Q →
       MutRead v_c Q v' → MutRead v P v'

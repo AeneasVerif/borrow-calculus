@@ -119,16 +119,16 @@ private theorem PlaceEval.snapshot_constructor_aux
   have hΩ : Env.WellFormedAndLive D Δ Γ Ω := by
     simpa only [Env.consAnonList_nil] using hinv.core.wellFormedAndLive
   induction hp with
-  | @enterReservedLoan pre endPath source child out res vis ℓ α₀ β₀ β α p f ts P k
+  | @enterReservedLoan pre endPath source child out res vis ℓ α₀ β₀ α β p f ts P k
       hv hcap hp ih =>
       intro T Td c cons αs αs' τs τs' vs ho hn hr hh hT hs
       subst source
-      have hβ := (hΩ.allLive_of_envRead hr).2.2.2.1
+      obtain ⟨Α, hw⟩ := hΩ.wellFormed_of_envRead hr
+      obtain ⟨β, rfl, hβ⟩ := hw.2.1.live_right β₀ rfl (hΩ.allLive_of_envRead hr).2.2.1
       cases res with
       | false =>
           cases vis with
           | false =>
-              obtain ⟨Α, hw⟩ := hΩ.wellFormed_of_envRead hr
               exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hβ).elim
           | true =>
               simp only [Value.toBC] at hs

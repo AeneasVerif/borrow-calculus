@@ -322,7 +322,7 @@ private theorem move_reloc_loan_edge {Ω : Env} {v old out : Value} {i : Nat}
     (hlook : Ω.lookup i = some old) (hreadV : MutRead old Pi v)
     (hwriteValue : Write old Pi (.bot none τ_v) out)
     {π π₁ : Path} {P : PathElems} {v_p r : Value} {ℓ : LoanId}
-    {res vis : Bool} {a₀ b₀ b : Lifetime} {a : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
+    {res vis : Bool} {a₀ b₀ : Lifetime} {b a : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
     (houter : EnvRead (Env.consAnon v (Ω.update i out)) π (.resLoan res ℓ a₀ a p v_p vis b₀ b f ts))
     (hrel₁ : Relocated i Pi π₁ (π ++ (PathElem.loan :: P)))
     (hsrc₁ : EnvRead Ω π₁ r) :

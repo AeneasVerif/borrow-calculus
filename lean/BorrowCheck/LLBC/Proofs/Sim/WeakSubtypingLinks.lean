@@ -14,8 +14,8 @@ theorem Env.ReservedRecordsRel.weak_rlRbCompat {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hs : Ω.WeakWellFormed D Δ Γ)
     (hw : ∀ p ∈ Ω'.bindings, p.2.WeakWellFormed D Δ)
     {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId}
-    {α_l₀ α_b₀ α_b β_l₀ β_b₀ β_l : Lifetime}
-    {α_l β_b : Option Lifetime} {p_l p_b f_l f_b : BC.Value}
+    {α_l₀ α_b₀ α_b β_l₀ β_b₀ : Lifetime}
+    {β_l α_l β_b : Option Lifetime} {p_l p_b f_l f_b : BC.Value}
     {ts_l ts_b : List BC.Value} {vc : Value}
     (hl : EnvRead Ω' π_l (.resLoan res ℓ α_l₀ α_l p_l vc vis β_l₀ β_l f_l ts_l))
     (hb : EnvRead Ω' π_b (.resBorrow res_b ℓ α_b₀ α_b p_b ts_b β_b₀ β_b f_b)) :

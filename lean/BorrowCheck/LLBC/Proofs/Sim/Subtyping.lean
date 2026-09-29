@@ -692,7 +692,7 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     subst u
     exact hm
   case resLoan =>
-    intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
+    intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
       hv hv' hα hβ hp hsub hprefix hseq hdead hforget htype hvis ih ihf hm w hr hweak
     subst v; subst v'
     have hs' : Subtype D Δ Γ Α Λ (.resLoan res ℓ α₀ α p vc vis β₀ β f ts)

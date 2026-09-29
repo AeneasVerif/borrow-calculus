@@ -82,24 +82,18 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       · intro a hz
         simpa only [Value.ZeroBound, Value.zeroLoans] using hz
       · simpa only [Value.BorrowBound] using hb.read hr
-  | resBorrowActivate hl hr hd hdisj hseq he_base he_b he_l he_vis hw_l hw_b =>
-      subst he_base; subst he_b; subst he_l; subst he_vis
+  | resBorrowActivate hl hr hd hdisj hseq he_base he_b hβ hvis he_l he_future he_vis hw_l hw_b =>
+      subst he_base; subst he_b; subst hβ; subst hvis; subst he_l; subst he_future; subst he_vis
       rename_i Ω₁
       obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hseq
       have hloanBound := hb.read hl
       have henv₁ : Env.BorrowBound R Ω₁ := by
         apply hb.write hw_l hl
         · intro a hs b hm
-          split at hm
-          · simp only [Value.zeroLoans, List.mem_singleton] at hm
-            subst b
-            exact hs _ List.mem_cons_self
-          · simp only [Value.zeroLoans, List.mem_singleton] at hm
-            subst b
-            exact hs _ List.mem_cons_self
-        · split
-          · trivial
-          · trivial
+          simp only [apply_ite Value.zeroLoans, Value.zeroLoans, ite_self, List.mem_singleton] at hm
+          subst b
+          exact hs _ List.mem_cons_self
+        · simp only [apply_ite (Value.BorrowBound R), Value.BorrowBound, ite_self]
       apply henv₁.write hw_b ((hw_l.read_disjoint hdisj).mpr hr)
       · intro a hs
         split
@@ -108,8 +102,8 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
       · split
         · exact ⟨(fun id hid => hloanBound.1 id (hz ▸ hid)), hbound hloanBound.2⟩
         · exact ⟨(fun id hid => hloanBound.1 id (hz ▸ hid)), hbound hloanBound.2⟩
-  | resBorrowCyclic hl hr hd he_base he_b hw_c he_l he_vis hw =>
-      subst he_base; subst he_b; subst he_l; subst he_vis
+  | resBorrowCyclic hl hr hd he_base he_b hw_c hβ hvis he_l he_future he_vis hw =>
+      subst he_base; subst he_b; subst hβ; subst hvis; subst he_l; subst he_future; subst he_vis
       have hloanBound := hb.read hl
       obtain ⟨hz, hbound⟩ := hw_c.borrowBound hr
         (fun _ _ => by
@@ -122,19 +116,12 @@ theorem DirectReorgEnd.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx}
           · trivial)
       apply hb.write hw hl
       · intro a hs b hm
-        have htarget : _ := hm
-        split at htarget
-        · simp only [Value.zeroLoans, List.mem_cons] at htarget
-          rcases htarget with he | hmem
-          · subst b; exact hs _ List.mem_cons_self
-          · exact hz a (fun id hid => hs id (List.mem_cons_of_mem _ hid)) b hmem
-        · simp only [Value.zeroLoans, List.mem_cons] at htarget
-          rcases htarget with he | hmem
-          · subst b; exact hs _ List.mem_cons_self
-          · exact hz a (fun id hid => hs id (List.mem_cons_of_mem _ hid)) b hmem
-      · split
-        · exact ⟨hz _ hloanBound.1, hbound hloanBound.2⟩
-        · exact ⟨hz _ hloanBound.1, hbound hloanBound.2⟩
+        simp only [apply_ite Value.zeroLoans, Value.zeroLoans, ite_self, List.mem_cons] at hm
+        rcases hm with he | hmem
+        · subst b; exact hs _ List.mem_cons_self
+        · exact hz a (fun id hid => hs id (List.mem_cons_of_mem _ hid)) b hmem
+      · simp only [apply_ite (Value.BorrowBound R), Value.BorrowBound, ite_self]
+        exact ⟨hz _ hloanBound.1, hbound hloanBound.2⟩
   | cyclicResBorrow hl hr hdisj hseq hw_l hw_b =>
       obtain ⟨hz, hbound⟩ := subtypedValSequence.borrowBound (R := R) hseq
       have hloanBound := hb.read hl

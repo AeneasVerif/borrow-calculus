@@ -92,7 +92,7 @@ theorem Env.WellFormed.read_emptyWf {D : BC.DeclCtx} {Δ : TyVarCtx}
       | false => exact ih hchild (by simpa only [Value.toBC] using hw)
       | true =>
           exact ih hchild (by simpa only [Value.toBC, BC.Value.WellFormed] using hw)
-  | @resLoan v w inner res vis ℓ α₀ β₀ β α τ_p τ_f τ_s Q P hv hp hi ih =>
+  | @resLoan v w inner res vis ℓ α₀ β₀ α β τ_p τ_f τ_s Q P hv hp hi ih =>
       subst_vars
       obtain ⟨Α, hlocal⟩ := h.wellFormed_read henv
       have hchild := henv.append (.resLoan rfl rfl (.base rfl rfl))

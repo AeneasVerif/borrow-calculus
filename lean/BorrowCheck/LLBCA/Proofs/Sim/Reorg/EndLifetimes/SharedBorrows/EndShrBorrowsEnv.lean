@@ -99,7 +99,7 @@ private theorem Value.endHardShrBorrows_mutLoan_inv
 
 private theorem Value.endHardShrBorrows_resLoan_inv
     {Ξ : BC.LftCtx} {v current : Value} {res vis : Bool} {ℓ : LoanId}
-    {α₀ β₀ β : Lifetime} {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
+    {α₀ β₀ : Lifetime} {β α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
     (h : v.endHardShrBorrows Ξ = .resLoan res ℓ α₀ α p current vis β₀ β f ts) :
     ∃ source, v = .resLoan res ℓ α₀ α p source vis β₀ β f ts ∧
       current = source.endHardShrBorrows Ξ := by

@@ -108,7 +108,7 @@ theorem Value.activationEndpoint_cyclicMutBorrow {v c : Value} {k : LoanId}
   | activatedResLoan | cyclicResLoan => simp only [activationEndpoint, Option.some.injEq, reduceCtorEq] at he
 
 theorem Value.activationEndpoint_resLoan {v c : Value} {res vis : Bool} {k : LoanId}
-    {a₀ b₀ b : Lifetime} {a : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
+    {a₀ b₀ : Lifetime} {b a : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
     (he : v.activationEndpoint = (Value.resLoan res k a₀ a p c vis b₀ b f ts).activationEndpoint) :
     ∃ c', v = .resLoan res k a₀ a p c' vis b₀ b f ts ∧ c'.toBC = c.toBC := by
   cases v with

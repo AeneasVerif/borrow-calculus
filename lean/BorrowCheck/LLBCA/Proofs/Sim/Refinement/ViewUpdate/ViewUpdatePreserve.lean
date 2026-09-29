@@ -197,7 +197,7 @@ theorem Write.subtype_back {D : BC.DeclCtx} {Δ : TyVarCtx}
     ∀ (Γ : LftCtx) (Α : BC.LftSet),
       BC.Subtype D Δ.toBC Γ Α target.toBC source.toBC := by
   induction hwrite generalizing old with
-  | @resLoan source new target c c' res vis ℓ α₀ β₀ β α p f ts P Q hv hP hout hi ih =>
+  | @resLoan source new target c c' res vis ℓ α₀ β₀ α β p f ts P Q hv hP hout hi ih =>
       subst_vars
       intro Γ Α
       cases res with

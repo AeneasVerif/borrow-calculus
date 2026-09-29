@@ -113,7 +113,7 @@ inductive WriteRead : Value → PathElems → Value → Prop where
       v = .fakeMutLoan α inner → Pi = .loan :: Q →
       WriteRead inner Q out → WriteRead v Pi out
   | resLoan : ∀ {v inner out : Value} {Pi Q : PathElems} {res vis : Bool} {ℓ : LoanId}
-      {α₀ β₀ β : Lifetime} {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value},
+      {α₀ β₀ : Lifetime} {β α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value},
       v = .resLoan res ℓ α₀ α p inner vis β₀ β f ts → Pi = .loan :: Q →
       WriteRead inner Q out → WriteRead v Pi out
   | activatedResLoan : ∀ {v inner out : Value} {Pi Q : PathElems}

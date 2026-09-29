@@ -164,7 +164,7 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
         | var | deref | loan | bot | cycle | field => rfl
       · exact ⟨rfl, rfl⟩
   | resLoanKeep hr hd hl hw =>
-      rename_i π res vis ℓ α₀ β₀ β α p f ts vc
+      rename_i π res vis ℓ α₀ β₀ α β p f ts vc
       have hsource := hs.read hr
       have hnew : (Value.resLoan res ℓ α₀ none p vc vis β₀ β f ts).WeakWellFormed D Δ := by
         simpa only [Value.WeakWellFormed] using hsource
@@ -208,16 +208,22 @@ theorem DirectReorgEnd.weak_preservation {D : BC.DeclCtx} {Δ : TyVarCtx}
       exact Env.resolveReserved_identity_weak hprep hparent.readback
         ((hparent.read_disjoint hdisj).mpr hb) hdisj hseq.latest_toBC
         (hparent.replace hwl) hwb
-  | resBorrowCyclic hl hb hd hbareEq hborrowEq hcut hloanEq hwrapEq hwrite =>
+  | resBorrowCyclic hl hb hd hbareEq hborrowEq hcut hβEq hVisEq hloanEq hfutureEq hwrapEq hwrite =>
       subst hbareEq
       subst hborrowEq
+      subst hβEq
+      subst hVisEq
       subst hloanEq
+      subst hfutureEq
       subst hwrapEq
       exact Env.activateCyclic_weak hs hl hb hcut hwrite
-  | resBorrowActivate hl hb hd hdisj hseq hbareEq hborrowEq hloanEq hwrapEq hwl hwb =>
+  | resBorrowActivate hl hb hd hdisj hseq hbareEq hborrowEq hβEq hVisEq hloanEq hfutureEq hwrapEq hwl hwb =>
       subst hbareEq
       subst hborrowEq
+      subst hβEq
+      subst hVisEq
       subst hloanEq
+      subst hfutureEq
       subst hwrapEq
       exact Env.activateReserved_weak hs hl hb hdisj hseq hwl hwb
   | cyclicResBorrowMutReturn hl hb hd hcut hsp hsrc houter hsf hβ hv hw =>

@@ -427,7 +427,7 @@ theorem Value.WellFormed.subtype_of_le {Δ : TyVarCtx}
       exact BC.Subtype.mono hΓΓ' (hhas τf' hτf' k hk hk')
   case lit => intros; trivial
   case resLoan =>
-    intro Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
+    intro Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
       hv hv' ha hb hp hi hpre hs hd hf ht hvis ih ihf hwf
     subst v; subst v'
     have hstep : Subtype D Δ Γ Α Λ

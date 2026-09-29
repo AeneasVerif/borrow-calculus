@@ -80,8 +80,8 @@ theorem Call.SupportedMatchPreparation.source_initial_pullback
 
 theorem MatchPreparation.read_resLoan
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {pre : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ β : Lifetime}
-    {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {current : Value}
+    {pre : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime}
+    {β α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {current : Value}
     (h : MatchPreparation D Δ Γ Ω Ω')
     (hr : EnvRead Ω pre (.resLoan res ℓ a₀ α p current vis b₀ β f ts)) :
     ∃ w, EnvRead Ω' pre (.resLoan res ℓ a₀ α p w vis b₀ β f ts) := by
@@ -102,8 +102,8 @@ theorem MatchPreparation.read_resLoan
 
 theorem SharedSubtypeVT.pending_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Α : BC.LftSet}
-    {res vis allow : Bool} {ℓ : LoanId} {a₀ b₀ β a : Lifetime}
-    {α b : Option Lifetime} {p f promise current future : BC.Value}
+    {res vis allow : Bool} {ℓ : LoanId} {a₀ b₀ a : Lifetime}
+    {β α b : Option Lifetime} {p f promise current future : BC.Value}
     {ts : List BC.Value} {v_c : Value}
     (hD : D.WellFormed)
     (hw : (Value.resLoan res ℓ a₀ α p v_c vis b₀ β f ts).WellFormed D Δ Γ Α allow)
@@ -138,8 +138,8 @@ theorem SharedSubtypeVT.pending_current
 
 theorem Call.SupportedMatchPreparation.lift_pending_current
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω Ω' : Env}
-    {pre : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ β a : Lifetime}
-    {α b a' b' : Option Lifetime} {p f promise current future promise' future' η target : BC.Value}
+    {pre : Path} {res vis : Bool} {ℓ : LoanId} {a₀ b₀ a : Lifetime}
+    {β α b a' b' : Option Lifetime} {p f promise current future promise' future' η target : BC.Value}
     {ts : List BC.Value} {v_c w : Value}
     (hprep : Call.SupportedMatchPreparation D Δ Γ Ω Ω')
     (hinv : Env.SimInvariant D Δ Γ [] Ω)
@@ -191,8 +191,8 @@ theorem Call.SupportedMatchPreparation.lift_pending_current
     and selected-write bounds; no target preparation is assumed. -/
 theorem EnvRead.prepare_pending_current_constructor
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx} {Ω : Env}
-    {pre π : Path} {res vis cons : Bool} {ℓ : LoanId} {a₀ b₀ β a a' : Lifetime}
-    {α b b' : Option Lifetime} {p f promise future promise' future' σ' : BC.Value}
+    {pre π : Path} {res vis cons : Bool} {ℓ : LoanId} {a₀ b₀ a a' : Lifetime}
+    {β α b b' : Option Lifetime} {p f promise future promise' future' σ' : BC.Value}
     {suffix : List BC.Value} {v_c : Value}
     {T : String} {T_d : BC.TypeDecl} {c : Nat}
     {αs βs : List (Option Lifetime)} {αs_v : Option (List (Option Lifetime))}

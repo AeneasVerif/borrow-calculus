@@ -1953,7 +1953,7 @@ private theorem SharedSubtypeVT.subtype_structural {Δ : TyVarCtx} {Γ Γ' Γwf 
       | cyclicMutLoan hv _ _ => simp at hv
       | cyclicMutBorrow hv _ _ _ _ => simp at hv
     case resLoan =>
-      intro Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
+      intro Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
         hv hv' ha hb hp hi hpre hs hd hf ht hvis ih ihf fuel
       subst v; subst v'
       have hstep : Subtype D Δ Γ Α Λ

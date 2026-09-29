@@ -99,7 +99,7 @@ private theorem reserved_mutBorrow_absurd {Δ : TyVarCtx} {Γ : LftCtx}
       cases res with
       | false =>
           cases vis with
-          | false => exact ((hwf.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
+          | false => exact (((hwf.2.2.2.2.2.2.2.2.1 rfl).leDead hwf.2.1).not_live hal.2.2.1).elim
           | true => simp [Value.ReservedImage, Value.toBC] at h
       | true => simp [Value.ReservedImage, Value.toBC] at h
   | cyclicResLoan vis =>
@@ -304,7 +304,7 @@ private theorem placeEval_toBC_mut {Δ : TyVarCtx} {Γ : LftCtx} {Ω : Env}
       case resLoanHidden =>
         intros
         subst_vars
-        exact ((hwf.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
+        exact (((hwf.2.2.2.2.2.2.2.2.1 rfl).leDead hwf.2.1).not_live hal.2.2.1).elim
   | fieldTuple hv hlookup hP hPi _ ih =>
       rename_i component target types index rest pi capa
       intro hk v pre hread hnc hwf hal hlocal hto

@@ -224,7 +224,7 @@ theorem SharedSubtypeVT.toBC_compat_weak {D : BC.DeclCtx} {Δ : TyVarCtx}
       subst ht
       exact (ih hw).trans (BC.Compat.resBorrow rfl (.refl rfl)).symm
   | resLoan hv hl hβ hp hs hm hsub ih =>
-      rename_i Γ v τ vc outp outc f view ts res vis ℓ α₀ β₀ β α α' β'
+      rename_i Γ v τ vc outp outc f view ts res vis ℓ α₀ β₀ α α' β β'
       subst hv
       obtain ⟨hwc, hcp, hpf, hwp, hwf, hts⟩ := hw
       have hcur := ih hwc

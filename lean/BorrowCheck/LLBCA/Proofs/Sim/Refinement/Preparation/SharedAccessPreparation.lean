@@ -341,7 +341,7 @@ private theorem shared_access_preparation_fuel_supported
                       | resLoan he ha hb hp₀ hvchild hm hbase =>
                           subst v
                           rename_i child storedPromise promiseView currentView storedFuture futureView
-                            suffix res vis ℓ a₀ b₀ β α αView βView
+                            suffix res vis ℓ a₀ b₀ α αView β βView
                           obtain ⟨view, hmem, ha₀, hb₀, hp₁, hchildView, hf₁⟩ :=
                             hwhole.pending_current hwf.declsWf
                               (Env.wellFormed_read_at hwf.bindingsWf hr)

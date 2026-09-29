@@ -145,10 +145,11 @@ private theorem source_constructor_reflection_exact
       | some α => exact (hd.not_live hα).elim
       | none => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])
   | resLoan res ℓ a₀ α p child vis b₀ β f ts =>
+      obtain ⟨β, rfl, hβ⟩ := hw.2.1.live_right b₀ rfl hv.2.2.1
       have hvis : vis = true := by
         cases vis with
         | true => rfl
-        | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hv.2.2.2.1).elim
+        | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hβ).elim
       subst vis
       cases res with
       | false => exact keep (by simp only [Value.toBC, BC.Value.CurrentRefinementOpaque])

@@ -147,7 +147,7 @@ inductive Read : Value → PathElems → Value → Prop where
       projs = .loan :: Pi →
       Read v_b Pi v' → Read v projs v'
   | resLoan : ∀ {v v' v_c : Value} {res vis : Bool} {ℓ : LoanId}
-      {α₀ β₀ β : Lifetime} {α : Option Lifetime} {τ_p τ_f : BC.Value}
+      {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
       {τs : List BC.Value} {projs Pi : PathElems},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       projs = .loan :: Pi →
@@ -269,7 +269,7 @@ inductive Write : Value → PathElems → Value → Value → Prop where
       out = .activatedResBorrow α τ_p β τ_f v'_b →
       Write v_b Pi v_n v'_b → Write v projs v_n out
   | resLoan : ∀ {v v_n out v_c v'_c : Value} {res vis : Bool} {ℓ : LoanId}
-      {α₀ β₀ β : Lifetime} {α : Option Lifetime} {τ_p τ_f : BC.Value}
+      {α₀ β₀ : Lifetime} {α β : Option Lifetime} {τ_p τ_f : BC.Value}
       {τs : List BC.Value} {projs Pi : PathElems},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       projs = .loan :: Pi →
@@ -437,7 +437,7 @@ inductive PlaceEval (Γ : BC.LftCtx) (Ω : Env) :
       PlaceEval Γ Ω (π_l ++ [PathElem.loan]) v_c Q k v' π' →
       PlaceEval Γ Ω π v P k v' π'
   | enterReservedLoan : ∀ {π π' : Path} {v v_c v' : Value}
-      {res vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
+      {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {α β : Option Lifetime}
       {τ_p τ_f : BC.Value} {τs : List BC.Value} {P : Projs} {k : Capa},
       v = .resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs →
       (k = .mut ∨ k = .immut ∨ k = .noShrDeref ∨

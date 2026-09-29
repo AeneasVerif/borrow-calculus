@@ -718,7 +718,7 @@ private theorem erase_arl_inv {ℓ : LoanId} {w u : Value} {α β : Option Lifet
   | cyclicResLoan | activatedResBorrow | box | adt => simp [erase] at he
 
 private theorem erase_rl_inv {ℓ k : LoanId} {w c : Value} {res vis : Bool}
-    {α₀ β₀ β : Lifetime} {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
+    {α₀ β₀ : Lifetime} {β α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
     (he : erase ℓ w = .resLoan res k α₀ α p c vis β₀ β f ts) (hn : freshHead ℓ w = false) :
     ∃ c', w = .resLoan res k α₀ α p c' vis β₀ β f ts ∧ erase ℓ c' = c := by
   cases w with

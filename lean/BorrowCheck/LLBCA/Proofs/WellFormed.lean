@@ -1461,7 +1461,7 @@ theorem Value.Frozen.mono {Γ Γ' : LftCtx} {v : Value}
             exact ⟨hopt h.1, ih h.2 (by simp_all; omega)⟩
         | resLoan =>
             obtain ⟨ha₀, ha, hb₀, hb, hc, hp, hf, hs⟩ := h
-            exact ⟨hΓΓ' ha₀, hopt ha, hΓΓ' hb₀, hΓΓ' hb,
+            exact ⟨hΓΓ' ha₀, hopt ha, hΓΓ' hb₀, hopt hb,
               ih hc (by simp at hsize; omega),
               BCValueAllFrozenDeep.mono hΓΓ' hp, BCValueAllFrozenDeep.mono hΓΓ' hf,
               fun τ hτ => BCValueAllFrozenDeep.mono hΓΓ' (hs τ hτ)⟩
@@ -2857,7 +2857,7 @@ theorem Value.Frozen.toBCDeep {Γ : LftCtx} {v : Value}
               cases vis with
               | false => simpa only [Value.toBC] using hf
               | true =>
-                  simpa only [Value.toBC, BCValueAllFrozenDeep, BC.LftFrozenOpt] using
+                  simpa only [Value.toBC, BCValueAllFrozenDeep] using
                     And.intro hfrozen.2.2.2.1 hf
           | true =>
               simp only [Value.toBC, BCValueAllFrozenDeep]

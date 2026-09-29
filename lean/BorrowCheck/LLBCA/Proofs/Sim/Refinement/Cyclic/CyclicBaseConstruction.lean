@@ -549,7 +549,7 @@ theorem Write.toBC_eq_of_same
   | virtualMutLoan hv hp ho hi ih =>
       subst_vars
       simp only [Value.toBC]
-  | @resLoan source new target c c' res vis ℓ a₀ b₀ β α p f ts P Q hv hp ho hi ih =>
+  | @resLoan source new target c c' res vis ℓ a₀ b₀ α β p f ts P Q hv hp ho hi ih =>
       subst_vars
       have hc := ih (hr.after_child rfl) heq
       cases res with

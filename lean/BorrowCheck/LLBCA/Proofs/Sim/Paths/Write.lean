@@ -90,7 +90,7 @@ private theorem WriteRead.fieldTuple_inv
   | fieldAdt hv hlookup' hPi hinner => simp only [reduceCtorEq] at *
 
 private theorem WriteRead.resLoan_inv {res vis : Bool} {ℓ : LoanId}
-    {α₀ β₀ β : Lifetime} {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
+    {α₀ β₀ : Lifetime} {β α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value}
     {v out : Value} {Pi : PathElems}
     (h : WriteRead (.resLoan res ℓ α₀ α p v vis β₀ β f ts) (.loan :: Pi) out) :
     WriteRead v Pi out := by
@@ -466,7 +466,7 @@ private theorem reserved_image_step {v : Value} {τ : BC.Value} {e : PathElem}
           cases e with
           | var | deref | loan | bot | cycle | field => simp [Value.ImagePathStep] at hs
       | true =>
-          exact ⟨α, p, c.toBC, some β, latestFuture f ts,
+          exact ⟨α, p, c.toBC, β, latestFuture f ts,
             by simpa only [Value.toBC] using hr.1.symm⟩
   | resBorrow | activatedResLoan | activatedResBorrow | cyclicResLoan | cyclicResBorrow =>
       cases e with
@@ -502,7 +502,7 @@ private theorem imageStep_resLoan_inv {v : Value} {α β : Option Lifetime} {p c
     (hs : v.ImagePathStep .loan) (hto : v.toBC = .resLoan α p c β f) :
     ∃ ℓ α₀ v_c vis β₀ β_l f_l ts,
       v = .resLoan true ℓ α₀ α p v_c vis β₀ β_l f_l ts ∧
-      β = some β_l ∧ v_c.toBC = c ∧ latestFuture f_l ts = f := by
+      β = β_l ∧ v_c.toBC = c ∧ latestFuture f_l ts = f := by
   cases v with
   | resLoan res ℓ α₀ α_l p_l v_c vis β₀ β_l f_l ts =>
       cases res with

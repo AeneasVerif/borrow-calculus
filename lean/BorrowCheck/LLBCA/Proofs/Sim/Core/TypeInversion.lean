@@ -31,10 +31,11 @@ theorem Value.ReservedImage.outer_cases {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : L
     (∃ β p c, τ = .mutBorrow β p c) := by
   cases v with
   | resLoan res ℓ α₀ α p c vis β₀ β f ts =>
+      obtain ⟨β, rfl, hβ⟩ := hwf.2.1.live_right β₀ rfl hal.2.2.1
       cases res with
       | false =>
           cases vis with
-          | false => exact ((hwf.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
+          | false => exact ((hwf.2.2.2.2.2.2.2.2.1 rfl).not_live hβ).elim
           | true => exact Or.inr (Or.inr (Or.inl ⟨β, _, by simpa only [Value.toBC] using h.1.symm⟩))
       | true => exact Or.inl ⟨α, p, c.toBC, some β, _, by simpa only [Value.toBC] using h.1.symm⟩
   | resBorrow res_b ℓ α₀ α p ts β₀ β f =>

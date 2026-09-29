@@ -195,7 +195,7 @@ theorem Forgettable.toBC {Δ : TyVarCtx}
       simp only [Value.toBC]
       exact .shrBorrow rfl
   case resLoan =>
-      intro Α inside v current res vis ℓ α₀ β₀ β α p f ts hv ht hf hfuture ih Αwf allowDead hwf
+      intro Α inside v current res vis ℓ α₀ β₀ α β p f ts hv ht hf hfuture ih Αwf allowDead hwf
       subst v
       cases res with
       | true =>

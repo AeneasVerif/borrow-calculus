@@ -177,7 +177,7 @@ theorem Value.cyclicSnapshot_frozen_forgettable
   | resLoan he hs hf hfuture =>
       subst v
       rw [Value.cyclicSnapshot] at hw ⊢
-      rename_i c res vis ℓ α₀ β₀ β α p f ts
+      rename_i c res vis ℓ α₀ β₀ α β p f ts
       have hbc := hb.subread (Read.resLoan rfl rfl (.base rfl rfl))
       have hrel := c.cyclicSnapshot_repr_of_wellFormed hidden hD hv.2.2.2.1 hw.2.2.2.1 hbc
       have hdec := hrel.toBC_subtype

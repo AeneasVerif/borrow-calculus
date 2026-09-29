@@ -121,8 +121,8 @@ theorem runtimeValue_substLifetimes_fixed {ρ : Lifetime → Lifetime} (v : Valu
   | resLoan res ℓ α₀ α p v vis β₀ β f ts =>
       simp only [Value.allLifetimes, Finset.mem_union, Finset.mem_insert,
         Finset.mem_singleton, or_imp, forall_and, forall_eq] at h
-      obtain ⟨⟨⟨⟨⟨⟨ha₀, hb₀, hb⟩, ha⟩, hp⟩, hv⟩, hf⟩, hts⟩ := h
-      simp only [Value.substLifetimes, ha₀, hb₀, hb, optional_fixed ha,
+      obtain ⟨⟨⟨⟨⟨⟨⟨ha₀, hb₀⟩, ha⟩, hb⟩, hp⟩, hv⟩, hf⟩, hts⟩ := h
+      simp only [Value.substLifetimes, ha₀, hb₀, optional_fixed hb, optional_fixed ha,
         substLifetimes_fixed p hp, runtimeValue_substLifetimes_fixed v hv,
         substLifetimes_fixed f hf, type_list_fixed hts]
   | activatedResLoan α p c β f v =>

@@ -218,6 +218,7 @@
 #let borelse(a, b) = $#a or #b$
 #let bandalso(a, b) = $#a and #b$
 #let oissome(x) = $#x != emptyset$
+#let oisnone(x) = $#x = emptyset$
 #let ogetd(x, d) = $#x.#kw("getD") thin #d$
 #let iffprop(a, b) = $#a arrow.l.r.double #b$
 

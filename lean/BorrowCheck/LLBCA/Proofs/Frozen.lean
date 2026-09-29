@@ -311,7 +311,7 @@ theorem Value.AllValidLifetimes.monoLive {Γ Γ' : BC.LftCtx}
         | resLoan res ℓ α₀ α τ_p v_c vis β₀ β τ_f τs =>
             obtain ⟨ha₀, ha, hb₀, hb, hc, hp, hf, hs⟩ := h
             exact ⟨hlive α₀ ha₀, liveOpt_mono hlive ha, hlive β₀ hb₀,
-              hlive β hb, ih v_c (by simp at hsize; omega) hc,
+              liveOpt_mono hlive hb, ih v_c (by simp at hsize; omega) hc,
               BC.Value.AllValidLifetimes.monoLive hlive hp,
               BC.Value.AllValidLifetimes.monoLive hlive hf,
               fun τ hτ => BC.Value.AllValidLifetimes.monoLive hlive (hs τ hτ)⟩

@@ -18,7 +18,7 @@ noncomputable def Value.pendingCount
       (if ¬ BC.LftLive Γ α₀ then 1 else 0) +
       (if ¬ BC.LftLiveOpt Γ α then 1 else 0) +
       (if ¬ BC.LftLive Γ β₀ then 1 else 0) +
-      (if ¬ BC.LftLive Γ β then 1 else 0) + v.pendingCount Γ
+      (if ¬ BC.LftLiveOpt Γ β then 1 else 0) + v.pendingCount Γ
   | .resBorrow _ _ α₀ α _ _ β₀ β _ =>
       (if ¬ BC.LftLive Γ α₀ then 1 else 0) +
       (if ¬ BC.LftLive Γ α then 1 else 0) +
@@ -162,7 +162,7 @@ private theorem Values.noLifetimeFor_noHardPending_of
       generalizing v with
   | h n ih =>
     cases v with
-    | resLoan vis ℓ α₀ α p w β₀ β f ts
+    | resLoan res ℓ α₀ α p w vis β₀ β f ts
     | activatedResLoan α p c β f w
     | activatedResBorrow α p β f w
     | cyclicResLoan vis ℓ β₀ β f ts w =>
@@ -341,7 +341,7 @@ private theorem Value.noLifetimeFor_noHardPending
     cases v with
     | resLoan res ℓ α₀ α p w vis β₀ β f ts =>
         simp only [Value.noLifetimeFor] at hnone
-        exact ⟨hnone.1, hnone.2.2.1, hnone.2.2.2.1,
+        exact ⟨hnone.1, hnone.2.2.1, hnone.2.2.1,
           ih w.depth (by simp [Value.depth] at hdepth ⊢; omega) hnone.2.2.2.2 rfl⟩
     | resBorrow =>
         simp only [Value.noLifetimeFor] at hnone
@@ -462,7 +462,7 @@ inductive Value.PendingHead
     (Γ : BC.LftCtx) (target : Value) : Prop where
   | resLoan :
       target = .resLoan res ℓ α₀ α p v vis β₀ β f ts →
-      ¬ (BC.LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧ BC.LftLive Γ β₀ ∧ BC.LftLive Γ β) →
+      ¬ (BC.LftLive Γ α₀ ∧ BC.LftLiveOpt Γ α ∧ BC.LftLive Γ β₀ ∧ BC.LftLiveOpt Γ β) →
       PendingHead Γ target
   | resBorrow :
       target = .resBorrow res ℓ α₀ α p ts β₀ β f →

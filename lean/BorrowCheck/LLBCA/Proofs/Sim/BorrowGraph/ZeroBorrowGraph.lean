@@ -380,7 +380,7 @@ theorem Subtype.borrowBound {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     (motive_1 := fun _ _ v w _ => v.BorrowBound R → w.BorrowBound R)
     (motive_2 := fun _ _ _ _ => True)
   case resLoan =>
-    intro Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ β β' α α'
+    intro Α Λ source target c c' res res' vis vis' ℓ a₀ b₀ α α' β β'
       p p' f ts ts' hs ht ha hb hp hc hpre hseq hd hf hty hvis ih ihf h
     subst hs; subst ht
     refine ⟨?_, ih h.2⟩

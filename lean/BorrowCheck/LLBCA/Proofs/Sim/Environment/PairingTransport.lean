@@ -28,7 +28,7 @@ theorem Env.WellFormed.forgettable_of_crlCurrent_subtype
     to factor identical read-relocation proofs. It adds no semantic premise. -/
 structure Env.ReservedPairs (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx) (Ω : Env) : Prop where
   rlToRb : ∀ {π_l : Path} {res vis : Bool} {ℓ : LoanId}
-      {α₀ β₀ β_l : Lifetime} {α_l : Option Lifetime}
+      {α₀ β₀ : Lifetime} {β_l α_l : Option Lifetime}
       {p_l f_l : BC.Value} {ts_l : List BC.Value} {v_c : Value},
     EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l v_c vis β₀ β_l f_l ts_l) →
     ∃ π_b res_b α_b β_b p_b f_b ts_b,

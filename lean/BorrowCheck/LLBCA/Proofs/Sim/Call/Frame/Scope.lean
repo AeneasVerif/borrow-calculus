@@ -154,9 +154,9 @@ theorem scope_directReorgEnd (h : DirectReorgEnd D Δ Γ Ω Ω') :
   | resLoanKeep hr hd hl hw | resBorrowKeep hr hd hl hw
   | cyclicResBorrowKeep hr hd hl hw | activatedResLoan hr ha hb hw
   | activatedResBorrow hr ha hb hw => exact scope_write hw
-  | resBorrowActivate hr hb hd hdis hs hvb hvbb hvl hvll hw₁ hw₂ =>
+  | resBorrowActivate hr hb hd hdis hs hvb hvbb hβ hvis hvl hvFuture hvll hw₁ hw₂ =>
       exact (scope_write hw₂).trans (scope_write hw₁)
-  | resBorrowCyclic hr hb hd hvb hvbb hw hvl hvll he => exact scope_write he
+  | resBorrowCyclic hr hb hd hvb hvbb hw hβ hvis hvl hvFuture hvll he => exact scope_write he
   | cyclicResBorrow hr hb hdis hs hw₁ hw₂ =>
       exact (scope_write hw₂).trans (scope_write hw₁)
   | cyclicResBorrowMutReturn hr hb hd hw hs hsrc ho hsf hβ hv he =>

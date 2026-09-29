@@ -46,7 +46,7 @@ theorem Forgettable.overwritable_of_wellFormed
         cases hf with
         | resLoan hv hf ht hfuture =>
             subst hv
-            exact ((bc_forgettable_mutLoan_dead hfuture).not_live hal.2.2.2.1).elim
+            exact (((bc_forgettable_mutLoan_dead hfuture).leDead hwf.2.1).not_live hal.2.2.1).elim
         | resBorrow hv hf =>
             subst hv
             exact .resBorrow rfl

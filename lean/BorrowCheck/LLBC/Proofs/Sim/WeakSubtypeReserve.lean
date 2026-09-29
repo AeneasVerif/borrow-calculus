@@ -71,7 +71,7 @@ theorem Subtype.reserve_source {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     intro Α Λ v v' α β p f hv hd ht
     exact .activatedResBorrowRight hv hd ht
   case resLoan =>
-    intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
+    intro Α Λ v v' vc vc' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
       hv hv' hα hβ hp hsub hpre hseq hd hf ht hvis ih ihf
     subst v; subst v'
     apply Subtype.resLoan rfl rfl hα hβ hp

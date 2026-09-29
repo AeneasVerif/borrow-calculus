@@ -694,7 +694,7 @@ theorem Env.ReorgInvariant.end_virtualMutLoan_dead_checked {Δ : TyVarCtx}
         simpa only [Value.Endable] using hold)
     simpa only [Value.Endable] using hv
   obtain ⟨v_c, hclean, hvalid_c, hhard_c, hnone_c⟩ :=
-    Value.simpleEndRun hvalid_r hhard_r
+    Value.simpleEndRun hvalid_r hhard_r (hhard_r.pendingFuturesValid hwf_r)
   obtain ⟨Ω_r, hto, hend⟩ :=
     hinv.bcEnd
   rw [← hto] at hend

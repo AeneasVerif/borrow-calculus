@@ -233,7 +233,7 @@ theorem MutRead.nest_mutBorrow_origin {root out current new : Value}
     exact ⟨R, c', .outside hnot rfl, hold⟩
 
 private theorem Write.nested_resLoan_source {source new : Value} {P : PathElems}
-    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hw : Write source P new (.resLoan res ℓ a₀ a p c vis b₀ b f ts)) (hne : P ≠ []) :
     ∃ c₀, source = .resLoan res ℓ a₀ a p c₀ vis b₀ b f ts := by
@@ -249,7 +249,7 @@ private theorem Write.nested_resLoan_source {source new : Value} {P : PathElems}
   | fieldAdt hv hg hp ho => cases ho
 
 private theorem Write.nested_resLoan_target {target new : Value} {P : PathElems}
-    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hw : Write (.resLoan res ℓ a₀ a p c vis b₀ b f ts) P new target) (hne : P ≠ []) :
     ∃ c₁, target = .resLoan res ℓ a₀ a p c₁ vis b₀ b f ts := by
@@ -264,7 +264,7 @@ private theorem Write.nested_resLoan_target {target new : Value} {P : PathElems}
   | fieldAdt hv => cases hv
 
 theorem MutRead.nest_resLoan_read {root out current new : Value} {P Q : PathElems}
-    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hcut : MutRead root P current) (hwrite : Write root P new out)
     (hchild : new.childAt .loan = some current)
@@ -287,7 +287,7 @@ theorem MutRead.nest_resLoan_read {root out current new : Value} {P Q : PathElem
     · exact ⟨Q, c, .outside hp rfl, (hwrite.read_disjoint_value ⟨hp, hq⟩).mpr hr⟩
 
 theorem MutRead.nest_resLoan_origin {root out current new : Value} {P R : PathElems}
-    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hcut : MutRead root P current) (hwrite : Write root P new out)
     (honly : ∀ e c, new.childAt e = some c → e = .loan ∧ c = current)
@@ -439,7 +439,7 @@ theorem EnvWrite.nest_mutBorrow_origin {Ω Ω' : Env} {i : Nat} {P : PathElems}
 
 theorem EnvWrite.nest_resLoan_read {Ω Ω' : Env} {i : Nat} {P : PathElems}
     {root current new : Value} {π : Path}
-    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hl : Ω.lookup i = some root) (hc : MutRead root P current)
     (hw : EnvWrite Ω ⟨i, P⟩ new Ω') (hchild : new.childAt .loan = some current)
@@ -462,7 +462,7 @@ theorem EnvWrite.nest_resLoan_read {Ω Ω' : Env} {i : Nat} {P : PathElems}
 
 theorem EnvWrite.nest_resLoan_origin {Ω Ω' : Env} {i : Nat} {P : PathElems}
     {root current new : Value} {ρ : Path}
-    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hl : Ω.lookup i = some root) (hc : MutRead root P current)
     (hw : EnvWrite Ω ⟨i, P⟩ new Ω')

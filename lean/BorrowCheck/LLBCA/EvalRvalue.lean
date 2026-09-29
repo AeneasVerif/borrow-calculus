@@ -393,7 +393,7 @@ inductive EvalRv : BC.DeclCtx → TyVarCtx → LftCtx → Env → Rvalue → Val
       LftLive Γ α → LftLive Γ β → BC.LftLe Γ (some α) (some β) →
       BC.Compat D τ_p v_c.toBC → BC.Compat D τ_p τ_f →
       τ_p.AllValidLifetimes Γ → τ_f.AllValidLifetimes Γ →
-      EnvWrite Ω π (.resLoan true ℓ α (some α) τ_p v_c true β β τ_f []) Ω' →
+      EnvWrite Ω π (.resLoan true ℓ α (some α) τ_p v_c true β (some β) τ_f []) Ω' →
       v = .resBorrow true ℓ α α τ_p [] β (some β) τ_f →
       EvalRv D Δ Γ Ω rv v Ω'
   /-- Rv-BoolNeg (computes the negated boolean value via `bool_neg`) -/

@@ -355,7 +355,7 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
       subst hv; subst hv'
       simp only [Value.noLifetimeFor, Value.toBC] at h ⊢
       exact .resBorrow rfl rfl (liveOpt_end_stable h.1) (liveOpt_end_stable h.2.1) hp hf
-  | @resLoan v v' vc vc' res vis ℓ α₀ β₀ β α p p' f f' ts ts' hv hv' hp he hf hlen hs ih =>
+  | @resLoan v v' vc vc' res vis ℓ α₀ β₀ α β p p' f f' ts ts' hv hv' hp he hf hlen hs ih =>
       intro h
       subst hv; subst hv'
       simp only [Value.noLifetimeFor] at h
@@ -367,7 +367,7 @@ theorem Value.EndLifetimes.toBC {D : BC.DeclCtx} {Γ : BC.LftCtx}
           | false => simpa only [Value.toBC] using hf'
           | true =>
               simp only [Value.toBC]
-              exact .mutLoanLive rfl rfl h.2.2.2.1 hf'
+              exact .mutLoan_valid h.2.2.2.1 hf'
       | true =>
           simp only [Value.toBC]
           exact .resLoan rfl rfl (liveOpt_end_stable h.2.1)

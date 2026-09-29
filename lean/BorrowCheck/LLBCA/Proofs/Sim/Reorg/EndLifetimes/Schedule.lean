@@ -55,7 +55,7 @@ inductive Value.HardHead
     (Ξ : BC.LftCtx) (target : Value) : Prop where
   | resLoan :
       target = .resLoan res ℓ α₀ α p current vis β₀ β f ts →
-      ¬ (BC.LftLive Ξ α₀ ∧ BC.LftLive Ξ β₀ ∧ BC.LftLive Ξ β) → HardHead Ξ target
+      ¬ (BC.LftLive Ξ α₀ ∧ BC.LftLive Ξ β₀ ∧ BC.LftLiveOpt Ξ β) → HardHead Ξ target
   | resBorrow :
       target = .resBorrow res_b ℓ α₀ α p ts β₀ β f →
       ¬ (BC.LftLive Ξ α₀ ∧ BC.LftLive Ξ α ∧ BC.LftLive Ξ β₀) → HardHead Ξ target
@@ -114,8 +114,8 @@ private theorem Value.hardCount_pos_ready_read
           refine ⟨[], _, .base rfl rfl, .resLoan rfl ?_,
             Value.hardCountIn_eq_zero_iff_noHard.mp hz⟩
           rintro ⟨ha, hb, hb'⟩
-          simp [Value.hardCountIn, Value.endingLifetimes, ha, hb, hb'] at hpos
-          exact hc (by simpa [Value.hardCountIn] using hpos)
+          rw [Value.hardCountIn_eq] at hpos
+          exact hc (by simpa [ha, hb, hb'] using hpos)
     | cyclicResLoan vis ℓ β₀ β f ts current =>
         by_cases hc : 0 < current.hardCountIn Ξ
         · obtain ⟨Q, r, hr, hh, hf⟩ := ih (sizeOf current) (by simp at hsize ⊢; omega) hc rfl
@@ -1600,7 +1600,7 @@ private theorem Env.ReorgInvariant.read_endableEvidence {Δ : TyVarCtx}
     {P : PathElems} (hread : Read source P target) :
     target.EndableEvidence D Δ Γ Alpha := by
   induction hread generalizing π Α with
-  | @resLoan source result current res vis ℓ a₀ b₀ β α p f ts P Q hv hP hi ih =>
+  | @resLoan source result current res vis ℓ a₀ b₀ α β p f ts P Q hv hP hi ih =>
       subst_vars
       have henv' := henv.append (.resLoan rfl rfl (.base rfl rfl))
       refine ih henv' hwf.2.2.2.1 hvalid.2.2.2.2.1 ?_
@@ -2048,7 +2048,7 @@ private theorem Env.ReorgInvariant.endableEvidence_of_deadReal {Δ : TyVarCtx}
 private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
     {Γ : BC.LftCtx} {Alpha : Finset Lifetime} {Ω : Env} {Ω'_r : BC.Env}
     (hinv : Env.ReorgInvariant D Δ Γ Alpha Ω'_r Ω)
-    {π : Path} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime}
+    {π : Path} {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β : Option Lifetime}
     {α : Option Lifetime} {p f : BC.Value} {ts : List BC.Value} {current : Value}
     (hr : EnvRead Ω π (.resLoan res ℓ α₀ α p current vis β₀ β f ts))
     (hd : BC.LftDead (Γ.killSet Alpha) (some α₀)) :
@@ -2060,7 +2060,7 @@ private theorem Env.ReorgInvariant.pending_resLoan_current {Δ : TyVarCtx}
       have he := hinv.endableEvidence_of_deadReal hr hd (fun hf => hf.1)
       have hs := he.toSource hinv.wellFormed.declsWf hw (hinv.allValid.read hr)
       have hs' : BCValueEndableSource D Δ Γ Alpha
-          (.resLoan α p current.toBC (some β) (latestFuture f ts)) := by
+          (.resLoan α p current.toBC β (latestFuture f ts)) := by
         simpa only [Value.toBC] using hs
       exact hs'.deadBorrow.1 (.leDead hd hw.1)
 
@@ -2168,7 +2168,7 @@ inductive Env.HardReady
       {β : Option Lifetime} {p f : BC.Value} {ts : List BC.Value},
       EnvRead Ω π (.resBorrow res_b ℓ α₀ α p ts β₀ β f) →
       BC.LftDead (Γ.killSet Alpha) (some α₀) →
-      (∀ {π_l : Path} {res vis : Bool} {α_l : Option Lifetime} {β_l : Lifetime}
+      (∀ {π_l : Path} {res vis : Bool} {α_l β_l : Option Lifetime}
         {p_l f_l : BC.Value} {ts_l : List BC.Value} {current : Value},
         EnvRead Ω π_l (.resLoan res ℓ α₀ α_l p_l current vis β₀ β_l f_l ts_l) →
         HasType D Δ (Γ.killSet Alpha) ∅ current p) →
@@ -2280,7 +2280,10 @@ private theorem Env.ReorgInvariant.exists_hardReady {Δ : TyVarCtx}
         refine hinv.ready_resBorrow hborrow (.mem ?_)
         intro hl
         have hβ₀ := hw.2.2.1.live hl
-        exact hpending ⟨hl, hβ₀, hw.2.1.live hβ₀⟩
+        obtain ⟨β, he, hβ⟩ := hw.2.1.live_right _ rfl hβ₀
+        refine hpending ⟨hl, hβ₀, ?_⟩
+        rw [he]
+        exact hβ
     | cyclicResBorrow hr hpending =>
         subst hr
         exact hinv.ready_cyclicResBorrow hread (.mem hpending)
@@ -2415,10 +2418,11 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
                   (hinv.wellFormed.envRead_no_var_of_not_frozen hborrow
                     (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
-                  (by cases res with
-                      | false | true => simp only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads])
+                  (by simp only [Value.activationMutLoan, Value.reservedFutureView,
+                        apply_ite Call.varPayloads, Call.varPayloads, ite_self])
                   (by simp only [Call.varPayloads])
-                  (by simpa only [apply_ite, Call.varPayloads, ite_self] using Call.sequence_varPayloads hseq)
+                  (by simpa only [apply_ite Call.varPayloads, Call.varPayloads, ite_self]
+                        using Call.sequence_varPayloads hseq)
                 borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic }
           have hlocal₁ := hinv.resBorrow_activation_loan_local hloan hdead hwLoan
           exact Env.activateReserved_wellFormed hinv.wellFormed hloan hborrow hdisj hlinks
@@ -2484,10 +2488,9 @@ private theorem Env.HardReady.perform_checked {Δ : TyVarCtx}
                     (hinv.wellFormed.read_no_var_of_not_frozen
                       (hloan.append (.resLoan rfl rfl (.base rfl rfl))) hinner
                       (fun hf => hdead.not_live ((Γ.killSet Alpha).frozenLive hf.1)))
-                    (by simp only [apply_ite, Call.varPayloads, ite_self])
-                  cases res with
-                  | false | true =>
-                      simpa only [Bool.false_eq_true, ↓reduceIte, Call.varPayloads] using he)
+                    (by simp only [apply_ite Call.varPayloads, Call.varPayloads, ite_self])
+                  simpa only [Value.activationCyclicResLoan, Value.reservedFutureView,
+                    apply_ite Call.varPayloads, Call.varPayloads, ite_self] using he)
               borrowDepAcyclic := hstep.borrowDepAcyclic hinv.borrowDepAcyclic }
         exact Env.activateCyclic_wellFormed hinv.wellFormed hloan hinner hwrite hto houterWrite
           hlocal.wellFormed hlocal'.bindingsWf hdead hcurrent hfuture hforget hnosb

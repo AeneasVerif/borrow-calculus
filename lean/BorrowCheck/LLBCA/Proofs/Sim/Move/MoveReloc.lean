@@ -232,7 +232,7 @@ private theorem Write.toBC_shape {w w' nt old : Value} {P : PathElems}
     (hshape : nt.toBC.shape = old.toBC.shape) :
     w'.toBC.shape = w.toBC.shape := by
   induction hwrite generalizing old with
-  | @resLoan _ _ _ current current' res vis ℓ α₀ β₀ β α p f ts P Q hv hp ho hi ih =>
+  | @resLoan _ _ _ current current' res vis ℓ α₀ β₀ α β p f ts P Q hv hp ho hi ih =>
       subst hv; subst hp; subst ho
       cases res with
       | false =>
@@ -944,7 +944,7 @@ theorem reloc_in_value {Ω : Env} {v w0 w' r : Value}
 
 theorem reloc_in_resLoan {Ω : Env} {v w0 w' : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {π : Path}
-    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hlook : Ω.lookup i = some w0) (hreadV : MutRead w0 Pi v)
     (hwrite : Write w0 Pi (.bot none τ_v) w')
@@ -1125,7 +1125,7 @@ theorem reloc_out_value {Ω Ω' : Env} {v w witness : Value}
 
 theorem reloc_out_resLoan {Ω Ω' : Env} {v w : Value}
     {i : Nat} {Pi : PathElems} {τ_v : BC.Value} {source : Path}
-    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {res vis : Bool} {ℓ : LoanId} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hlook : Ω.lookup i = some w) (hreadV : MutRead w Pi v)
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.bot none τ_v) Ω')

@@ -82,9 +82,10 @@ inductive Value where
   | cyclicResBorrow :
       LoanId → Lifetime → Option Lifetime → BC.Value → BC.Value → List BC.Value → Value
   /-- `res` selects the reserved BC view; otherwise `vis` selects a mutable
-      loan or its bare latest future. Both flags leave the payload in place. -/
+      loan or its bare latest future. Both flags leave the payload in place.
+      The initial future lifetime is concrete; the current future is optional. -/
   | resLoan : Bool → LoanId → Lifetime → Option Lifetime → BC.Value → Value →
-      Bool → Lifetime → Lifetime → BC.Value → List BC.Value → Value
+      Bool → Lifetime → Option Lifetime → BC.Value → List BC.Value → Value
   | activatedResLoan :
       Option Lifetime → BC.Value → BC.Value → Option Lifetime → BC.Value → Value → Value
   /-- A CRL/CRB pair uses one identifier; CRL retains the whole borrow's current value. -/
@@ -218,7 +219,7 @@ def Value.lifetimes : Value → Finset Lifetime
       {β₀} ∪ optionalLifetimeSet β ∪ τ_f.lifetimes ∪ τ_p.lifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .resLoan _ _ α₀ α τ_p v_c _ β₀ β τ_f τs =>
-      {α₀, β₀, β} ∪ optionalLifetimeSet α ∪ τ_p.lifetimes ∪
+      {α₀, β₀} ∪ optionalLifetimeSet α ∪ optionalLifetimeSet β ∪ τ_p.lifetimes ∪
         v_c.lifetimes ∪ τ_f.lifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.lifetimes) ∅
   | .activatedResLoan α τ_p τ_c β τ_f v_l =>
@@ -279,7 +280,7 @@ def Value.allLifetimes : Value → Finset Lifetime
       {β₀} ∪ optionalLifetimeSet β ∪ τ_f.allLifetimes ∪ τ_p.allLifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
   | .resLoan _ _ α₀ α τ_p v_c _ β₀ β τ_f τs =>
-      {α₀, β₀, β} ∪ optionalLifetimeSet α ∪ τ_p.allLifetimes ∪
+      {α₀, β₀} ∪ optionalLifetimeSet α ∪ optionalLifetimeSet β ∪ τ_p.allLifetimes ∪
         v_c.allLifetimes ∪ τ_f.allLifetimes ∪
         τs.foldl (fun acc τ => acc ∪ τ.allLifetimes) ∅
   | .activatedResLoan α τ_p τ_c β τ_f v_l =>

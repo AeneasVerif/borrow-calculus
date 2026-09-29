@@ -231,7 +231,7 @@ private theorem Value.EndLifetimes.toBCAux
       | true =>
           simp only [Value.toBC]
           exact .resLoan rfl rfl (BC.endLifetime_eq_self hnone.2.1).symm
-            (BC.endLifetime_eq_self (α := some _) hnone.2.2.2.1).symm
+            (BC.endLifetime_eq_self hnone.2.2.2.1).symm
             hp (ih hnone.2.2.2.2) hlatest
   | resBorrow hs ho hp hlen hts hf =>
       subst hs; subst ho
@@ -537,7 +537,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx}
             | true =>
                 simp only [Value.toBC] at hend
                 obtain ⟨f'', hout, he⟩ := BC.Value.EndLifetimes.mutLoan_inv hend
-                rw [BC.endLifetime_eq_self (α := some β) hnone.2.2.2.1] at hout
+                rw [BC.endLifetime_eq_self (α := β) hnone.2.2.2.1] at hout
                 subst hout
                 obtain ⟨f', ts', hf, hs, hlatest⟩ := List.EndLifetimes.liftLatest Ξ f ts f'' he
                 obtain ⟨p', hp⟩ := BC.Value.existsEndLifetimes Ξ p
@@ -550,7 +550,7 @@ private theorem Value.EndLifetimes.existsToBC {Δ : TyVarCtx}
             simp only [Value.toBC] at hend
             obtain ⟨p', c'', f'', hout, hp, hc, hf⟩ := resLoan_ending_inv hend
             rw [BC.endLifetime_eq_self hnone.2.1,
-              BC.endLifetime_eq_self (α := some β) hnone.2.2.2.1] at hout
+              BC.endLifetime_eq_self (α := β) hnone.2.2.2.1] at hout
             subst hout
             obtain ⟨c', hc', heq⟩ := ih (sizeOf c) (by
               simp only [Value.resLoan.sizeOf_spec] at hsize; omega)

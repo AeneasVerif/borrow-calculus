@@ -65,10 +65,10 @@ theorem Value.toBC_cases {v : Value} {τ : BC.Value} (h : v.toBC = τ) {P : Prop
       v = .deadShrBorrow α τ_inner inner → τ = .shrBorrow α τ_inner → P)
     (resLoanReserved : ∀ {ℓ α₀ α τ_p inner vis β₀ β τ_f τs},
       v = .resLoan true ℓ α₀ α τ_p inner vis β₀ β τ_f τs →
-      τ = .resLoan α τ_p inner.toBC (some β) (latestFuture τ_f τs) → P)
+      τ = .resLoan α τ_p inner.toBC β (latestFuture τ_f τs) → P)
     (resLoanVisible : ∀ {ℓ α₀ α τ_p inner β₀ β τ_f τs},
       v = .resLoan false ℓ α₀ α τ_p inner true β₀ β τ_f τs →
-      τ = .mutLoan (some β) (latestFuture τ_f τs) → P)
+      τ = .mutLoan β (latestFuture τ_f τs) → P)
     (resLoanHidden : ∀ {ℓ α₀ α τ_p inner β₀ β τ_f τs},
       v = .resLoan false ℓ α₀ α τ_p inner false β₀ β τ_f τs →
       τ = latestFuture τ_f τs → P)
@@ -316,11 +316,11 @@ theorem Value.toBC_sizeOf_le (v : Value) : sizeOf v.toBC ≤ 2 * sizeOf v := by
               omega
           | true =>
               simp only [Value.toBC, Value.resLoan.sizeOf_spec,
-                BC.Value.mutLoan.sizeOf_spec, Option.some.sizeOf_spec]
+                BC.Value.mutLoan.sizeOf_spec]
               omega
       | true =>
           simp only [Value.toBC, Value.resLoan.sizeOf_spec,
-            BC.Value.resLoan.sizeOf_spec, Option.some.sizeOf_spec]
+            BC.Value.resLoan.sizeOf_spec]
           omega
   | resBorrow res ℓ α₀ α τ_p τs β₀ β τ_f =>
       have hp := latestFuture_sizeOf_le τ_p τs

@@ -51,7 +51,7 @@ private theorem cyclicMutLoan_shape {D : BC.DeclCtx} {Δ : TyVarCtx}
   | true => simpa only [Value.toBC, BC.Value.shape] using he
 
 private theorem resLoan_shape {D : BC.DeclCtx} {Δ : TyVarCtx}
-    {res vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
+    {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β α : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (h : (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).WeakWellFormed D Δ) :
     (Value.resLoan res ℓ α₀ α p c vis β₀ β f ts).toBC.shape = p.shape := by
@@ -191,7 +191,7 @@ theorem Subtype.weak_compat {D : BC.DeclCtx} {Δ : TyVarCtx}
     exact ⟨hn, BC.Compat.ofShape hw.toBC hn.toBC
       ((cyclicMutLoan_shape hw).trans (cyclicMutLoan_shape hn).symm)⟩
   case resLoan =>
-    intro Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ β β' α α' p p' f ts ts'
+    intro Α Λ v v' c c' res res' vis vis' ℓ α₀ β₀ α α' β β' p p' f ts ts'
       hv hv' ha hb hp hi hpre hs hd hforget ht hvis ih ihf hw
     subst v; subst v'
     obtain ⟨hc, hcc⟩ := ih hw.1

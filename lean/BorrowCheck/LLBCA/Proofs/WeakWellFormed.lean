@@ -48,8 +48,8 @@ structure Env.WeakWellFormed (D : BC.DeclCtx) (Δ : TyVarCtx) (Γ : BC.LftCtx)
       (τ_f : BC.Value) (τs : List BC.Value),
       EnvRead Ω π_l (.cyclicMutLoan vis ℓ α τ_f τs) ∧ CompatType D v_c τ_f
   rlRbCompat : ∀ {π_l π_b : Path} {res res_b vis : Bool} {ℓ : LoanId}
-      {α_l₀ α_b₀ α_b β_l₀ β_b₀ β_l : Lifetime}
-      {α_l β_b : Option Lifetime} {τ_p_l τ_p_b τ_f_l τ_f_b : BC.Value}
+      {α_l₀ α_b₀ α_b β_l₀ β_b₀ : Lifetime}
+      {α_l β_b β_l : Option Lifetime} {τ_p_l τ_p_b τ_f_l τ_f_b : BC.Value}
       {τ_s_l τ_s_b : List BC.Value} {v_c : Value},
     EnvRead Ω π_l (.resLoan res ℓ α_l₀ α_l τ_p_l v_c vis β_l₀ β_l τ_f_l τ_s_l) →
     EnvRead Ω π_b (.resBorrow res_b ℓ α_b₀ α_b τ_p_b τ_s_b β_b₀ β_b τ_f_b) →

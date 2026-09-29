@@ -63,7 +63,7 @@ theorem Value.ReservedImage.not_mutBorrow {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases res with
       | false =>
           cases vis with
-          | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
+          | false => exact (((hw.2.2.2.2.2.2.2.2.1 rfl).leDead hw.2.1).not_live hal.2.2.1).elim
           | true => simp [Value.ReservedImage, Value.toBC] at h
       | true => simp [Value.ReservedImage, Value.toBC] at h
   | cyclicResLoan vis =>
@@ -90,11 +90,11 @@ theorem Value.ReservedImage.not_dead_mutLoan {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases res with
       | false =>
           cases vis with
-          | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
+          | false => exact (((hw.2.2.2.2.2.2.2.2.1 rfl).leDead hw.2.1).not_live hal.2.2.1).elim
           | true =>
               simp only [Value.ReservedImage, Value.toBC, BC.Value.mutLoan.injEq] at h
               rw [← h.1.1] at hd
-              exact hd.not_live hal.2.2.2.1
+              exact (hd.leDead hw.2.1).not_live hal.2.2.1
       | true => simp [Value.ReservedImage, Value.toBC] at h
   | cyclicResLoan vis =>
       cases vis with
@@ -121,15 +121,16 @@ theorem Value.toBC_liveResLoan_inv {D : BC.DeclCtx} {Δ : TyVarCtx}
     (hal : v.AllValidLifetimes Γ) (hc : v.ClosedCycles)
     (hg : ∀ ℓ a w, v ≠ .shrLoan false ℓ a w)
     (he : v.toBC = .resLoan α p c β f) (ha : BC.LftLiveNonempty Γ α) :
-    ∃ ℓ a₀ current vis b₀ b f₀ ts,
+    ∃ ℓ a₀ current vis b₀, ∃ b : Lifetime, ∃ f₀ ts,
       v = .resLoan true ℓ a₀ α p current vis b₀ b f₀ ts ∧
       β = some b ∧ current.toBC = c ∧ latestFuture f₀ ts = f := by
   cases v with
   | resLoan res ℓ a₀ a p₀ current vis b₀ b f₀ ts =>
+      obtain ⟨b, rfl, hbLive⟩ := hw.2.1.live_right b₀ rfl hal.2.2.1
       cases res with
       | false =>
           cases vis with
-          | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hal.2.2.2.1).elim
+          | false => exact ((hw.2.2.2.2.2.2.2.2.1 rfl).not_live hbLive).elim
           | true => simp [Value.toBC] at he
       | true =>
           simp only [Value.toBC, BC.Value.resLoan.injEq] at he

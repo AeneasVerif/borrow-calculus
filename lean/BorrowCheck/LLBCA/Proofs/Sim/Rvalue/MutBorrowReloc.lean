@@ -902,7 +902,7 @@ theorem EnvRead.loanSet_subset_reloc
 
 theorem mutBorrowReloc_out_resLoan {Ω Ω' : Env} {v_c w : Value}
     {i : Nat} {Pi : PathElems} {ℓ k : LoanId} {α β : Lifetime} {τ_p : BC.Value}
-    {source : Path} {res vis : Bool} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {source : Path} {res vis : Bool} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hlook : Ω.lookup i = some w) (hreadV : MutRead w Pi v_c)
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan true ℓ α α τ_p []) Ω')
@@ -948,7 +948,7 @@ theorem mutBorrowReloc_out_resLoan {Ω Ω' : Env} {v_c w : Value}
 
 theorem mutBorrowReloc_in_resLoan {Ω Ω' : Env} {v_c w : Value}
     {i : Nat} {Pi : PathElems} {ℓ k : LoanId} {α β : Lifetime} {τ_p : BC.Value}
-    {target : Path} {res vis : Bool} {a₀ b₀ b : Lifetime} {a : Option Lifetime}
+    {target : Path} {res vis : Bool} {a₀ b₀ : Lifetime} {b a : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {c : Value}
     (hlook : Ω.lookup i = some w) (hreadV : MutRead w Pi v_c)
     (hwrite : EnvWrite Ω ⟨i, Pi⟩ (.mutLoan true ℓ α α τ_p []) Ω')

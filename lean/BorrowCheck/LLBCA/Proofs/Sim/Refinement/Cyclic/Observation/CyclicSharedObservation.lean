@@ -65,7 +65,7 @@ private theorem SharedSubtypeVT.cml_adt_future
 
 private theorem SharedSubtypeVT.resLoan_not_adt
     {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
-    {res vis : Bool} {ℓ : LoanId} {α₀ β₀ β : Lifetime} {α : Option Lifetime}
+    {res vis : Bool} {ℓ : LoanId} {α₀ β₀ : Lifetime} {β α : Option Lifetime}
     {p f : BC.Value} {ts : List BC.Value} {current : Value}
     {T : String} {αs : List (Option Lifetime)} {τs : List BC.Value}
     (hl : BC.LftLive Γ β₀)
