@@ -551,6 +551,13 @@ p1 = &**p0;
 )
 
 #info[
+Subtyping implies shared subtyping: if
+$#jsubtype($cal(D)$, $Delta$, $Gamma$, $Alpha$, $tau$, $tau'$)$ and $tau$ is
+well-formed, then $#jssubtype($cal(D)$, $Delta$, $Gamma$, $tau$, $tau'$)$.
+See #link("../../lean/BorrowCheck/BC/Proofs/ToShared.lean")[`Subtype.toShared`].
+]
+
+#info[
 Some of the rules that introduce dead borrows on the right
 (`Subtype-MutableBorrow-Dead-Right`, `Subtype-SharedBorrow-Dead-Right`):
 we need them to replace dead borrows with $bot$ in _promised_ types:
