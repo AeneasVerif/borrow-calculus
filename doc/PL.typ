@@ -15,6 +15,7 @@
 #let pvadt(t, n, ts, vs) = $#dcons(t, n) chevron.l #ts chevron.r \(#vs\)$
 #let layout(v) = llbcLayout($cal(D)$, v)
 #let compat(t, u) = jcompat($cal(D)$, t, u)
+#let pointerof(t, u) = $#kw("is_pointer_of")_cal(D) (#t, #u)$
 #let erased-args(t) = $(#ov($#lerased$))_(#dfield(t, "lifetimes").#kw("length"))$
 #let heap(s) = $#s.#kw("heap")$
 #let env(s) = $#s.#kw("env")$
@@ -24,9 +25,9 @@
 #let swrite(s, p, v, s2) = $cal(D) tack.r #s [#p] <- #v => #s2$
 #let vread(v, ps, w) = $tack.r #v [#ps] = #w$
 #let vwrite(v, ps, w, v2) = $cal(D) tack.r #v [#ps] <- #w => #v2$
-#let place(s, p, v, pi) = $#s tack.r #p => #v, #pi$
+#let place(s, p, v, pi) = $cal(D), #s tack.r #p => #v, #pi$
 #let placeval(s, pi, v, ps, w, pi2) = $
-  #s tack.r #pi, #v [#ps] => #w, #pi2$
+  cal(D), #s tack.r #pi, #v [#ps] => #w, #pi2$
 #let evalop(s, e, v) = $cal(D), #s tack.r #e arrow.b.double #v$
 #let eval(s, e, v, s2) = $cal(D), #s tack.r #e arrow.b.double #v, #s2$
 #let stmt(s, n, term, out) = $cal(D), #s tack.r_#n #term arrow.b.double #out$
@@ -44,6 +45,14 @@
 PL operates on the same AST and declaration context $cal(D)$ as BC, but defines a
 different semantics that models borrows as pointers and ignores lifetimes.
 We use BC types purely for layout information.
+As we do not model type sizes (in bytes), we track
+the type of values when evaluating place projections; in particular, we require
+dereferenced values to have the layout expected by the pointer (see `PlaceProj-Deref`).
+This is important
+because otherwise the field projections (that is the offsets) might dynamically depend
+on runtime values: we have to make sure these projections operate over statically
+known types, so that we should in principle be able to compile them down to fixed
+byte offsets after the program is monomorphized.
 
 *Values, environments, and states:*
 $
@@ -102,6 +111,12 @@ $
   #layout($#pvptr($pi$, $tau$)$) &:= tau
 $
 
+We overload compatibility to relate a PL value to a BC type:
+$
+  #compat($v$, $tau$) :=
+    exists tau'. thin #layout($v$) = tau' and #compat($tau'$, $tau$).
+$
+
 == Variable lookup
 
 Variable lookups stop at the first frame (they are not defined for #eframe):
@@ -116,9 +131,9 @@ $
 #figure(
   rules2(
     $ #nrule(name: [Read-Base],
-      $#heap($S$) [#kw("bid")] = v$,
+      $H [#kw("bid")] = v$,
       $#vread($v$, $Pi$, $w$)$,
-      $#sread($S$, $(#kw("bid"), Pi)$, $w$)$) $,
+      $#sread($H$, $(#kw("bid"), Pi)$, $w$)$) $,
     $ #nrule(name: [Read-Empty],
       $$,
       $#vread($v$, $#pempty$, $v$)$) $,
@@ -137,10 +152,9 @@ $
 #figure(
   grid(columns: 2, row-gutter: 1.2em,
     $ #nrule(name: [Write-Base],
-      $#heap($S$) [#kw("bid")] = v$,
+      $H [#kw("bid")] = v$,
       $#vwrite($v$, $Pi$, $w$, $v'$)$,
-      $#swrite($S$, $(#kw("bid"), Pi)$, $w$,
-        $#setheap($S$, $#heap($S$) [#kw("bid") := v']$)$)$) $,
+      $#swrite($H$, $(#kw("bid"), Pi)$, $w$, $H [#kw("bid") := v']$)$) $,
     $ #nrule(name: [Write-Empty],
       $#vwrite($v$, $#pempty$, $w$, $w$)$) $,
     $ #nrule(name: [Write-FieldTuple],
@@ -155,6 +169,14 @@ $
   ),
   caption: [Path writes rules],
 )
+
+We overload reads and writes on states by delegating to their heaps:
+$
+  #sread($S$, $pi$, $v$) &:= #sread($#heap($S$)$, $pi$, $v$) \
+  #swrite($S$, $pi$, $v$, $S'$)
+    &:= #swrite($#heap($S$)$, $pi$, $v$, $#heap($S'$)$)
+      and #env($S'$) = #env($S$).
+$
 
 = Place evaluation
 
@@ -171,6 +193,8 @@ $
       $#placeval($S$, $pi$, $v$, $#pempty$, $v$, $pi$)$) $,
     $ #nrule(name: [PlaceProj-Deref],
       $#sread($S$, $pi_b$, $v$)$,
+      $#pointerof($tau$, $tau'$)$,
+      $#compat($v$, $tau'$)$,
       $#placeval($S$, $pi_b$, $v$, $P$, $w$, $pi'$)$,
       $#placeval($S$, $pi$, $(#pvptr($pi_b$, $tau$))$, $* :: P$, $w$, $pi'$)$) $,
     grid.cell(colspan: 2,
@@ -187,6 +211,20 @@ $
   ),
   caption: [Place evaluation rules],
 )
+
+Rule `PlaceProj-Deref` uses the predicate $#pointerof($tau_"ptr"$, $tau$)$,
+that states that $tau_"ptr"$ is a pointer to a pointee of type $tau$.
+We need this to make sure the dereferenced value has the expected layout.
+$
+  #pointerof($tau_"ptr"$, $tau$) &:=
+    (exists alpha^?, tau_p. thin
+      #compat($tau_"ptr"$, $#tmutb($alpha^?$, $tau_p$, $tau$)$)) \
+  &quad or (exists alpha^?. thin
+    #compat($tau_"ptr"$, $#tshrb($alpha^?$, $tau$)$)) \
+  &quad or (exists alpha^?, beta^?, tau_f. thin
+    #compat($tau_"ptr"$, $#tresb($alpha^?$, $tau$, $beta^?$, $tau_f$)$)) \
+  &quad or #compat($tau_"ptr"$, $#tbox($tau$)$).
+$
 
 = Operand and rvalue evaluation
 
