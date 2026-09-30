@@ -1,7 +1,7 @@
 module
 
-public import BorrowCheck.PL.Proofs.Closure
-public import BorrowCheck.PL.Proofs.Equivariance
+public import BorrowCheck.PL.Proofs.Determinism.Closure
+public import BorrowCheck.PL.Proofs.Determinism.Equivariance
 
 @[expose] public section
 

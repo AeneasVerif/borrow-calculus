@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.PL.Proofs.StateLemmas
+public import BorrowCheck.PL.Proofs.Determinism.StateLemmas
 
 @[expose] public section
 

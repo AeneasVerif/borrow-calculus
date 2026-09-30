@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.PL.Proofs.RenamingLemmas
+public import BorrowCheck.PL.Proofs.Determinism.RenamingLemmas
 
 @[expose] public section
 
