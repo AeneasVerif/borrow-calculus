@@ -498,3 +498,70 @@ $
   ),
   caption: [Function calls],
 )
+
+= Determinism up to block renaming
+
+== Closed states and block identifier substitutions
+
+A state $S = (H, Omega)$ is #kw("closed") if every block identifier is in the heap
+domain; that is: every block identifier that is used by a pointer anywhere in the
+heap refers to a block that was allocated at some point (of course, this block may
+no longer be allocated).
+
+More formally, we note $#kw("ids") (v)$ the set of block identifiers occurring in $v$:
+$
+  #kw("ids") (v_"lit") &:= nothing \
+  #kw("ids") (#vbot($tau$)) &:= nothing \
+  #kw("ids") (#pvptr($(id_"block", Pi)$, $tau$)) &:= {id_"block"} \
+  #kw("ids") ((#ov($v$))) &:= union.big_i #kw("ids") (v_i) \
+  #kw("ids") (#pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$))
+    &:= union.big_i #kw("ids") (v_i).
+$
+A state $S = (H, Omega)$ is #kw("closed") if for every binding
+$(x |-> id_"block") in Omega$, we have $id_"block" in #dom($H$)$, and
+for every entry $H[id_"block"] = v$ we have
+$#kw("ids") (v) subset.eq #dom($H$)$.
+
+If $sigma$ is an injective function from block identifier to block
+identifier, we define the substitution of block identifiers in values, environments,
+heaps, states, and outcomes the obvious way:
+$
+  sigma(id_"block", Pi) &:= (sigma(id_"block"), Pi) \
+  sigma(#vbot($tau$)) &:= #vbot($tau$) \
+  sigma(#pvptr($pi$, $tau$)) &:= #pvptr($sigma(pi)$, $tau$) \
+  sigma(H) &:= {sigma(id_"block") |-> sigma(#kw("block"))
+    bar (id_"block" |-> #kw("block")) in H} \
+  sigma(x |-> id_"block") &:= x |-> sigma(id_"block") \
+  sigma((H, Omega)) &:= (sigma(H), sigma(Omega)) \
+  sigma((r, S)) &:= (r, sigma(S)) \
+  sigma(#oabort) &:= #oabort \
+  sigma(#ooutoffuel) &:= #ooutoffuel.
+$
+
+== Determinism theorem
+
+We prove that PL is deterministic modulo block identifier substitutions.
+
+*PL is deterministic:*
+Fix a declaration context $cal(D)$,
+a _closed_ initial state $S$, and fuel $n$.
+
+For any statement $s$, we have:
+$
+  & #stmt($S$, $n$, $s$, $o$) ==> \
+  & #stmt($S$, $n$, $s$, $o'$) ==> \
+  & exists sigma. thin #kw("injective") (sigma) and \
+  & sigma(S) = S and \
+  & o' = sigma(o).
+$
+#block(width: 100%, breakable: false)[
+
+Likewise, for any block $b$, we have:
+$
+  & #stmt($S$, $n$, $b$, $o$) ==> \
+  & #stmt($S$, $n$, $b$, $o'$) ==> \
+  & exists sigma. thin #kw("injective") (sigma) and \
+  & sigma(S) = S and \
+  & o' = sigma(o).
+$
+]
