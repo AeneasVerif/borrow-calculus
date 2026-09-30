@@ -118,7 +118,7 @@ theorem Moveable.toLLBC_no_cycle {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v 
       intro Ω_l π w hc hEnv hr hn he
       subst hv
       rw [ToLLBC.cases_iff] at he
-      obtain ⟨wc, rfl, he⟩ := he
+      obtain ⟨id_box, wc, rfl, he⟩ := he
       exact .box rfl
   | @bot Ω v ov τ hv hm ih =>
       intro Ω_l π w hc hEnv hr hn he

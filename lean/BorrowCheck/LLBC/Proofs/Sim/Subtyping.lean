@@ -10,7 +10,7 @@ namespace BorrowCheck.LLBCA.SubtypingSimulation
 
 inductive ValueContext where
   | hole
-  | box (inner : ValueContext)
+  | box (id_box : LLBC.BoxId) (inner : ValueContext)
   | mutBorrow (ℓ : LoanId) (inner : ValueContext)
   | shrLoan (ℓ : LoanId) (inner : ValueContext)
   | cyclicMutBorrow (ℓ : LoanId) (τ : BC.Value) (inner : ValueContext)
@@ -23,7 +23,7 @@ inductive ValueContext where
 def ValueContext.plug (C : ValueContext) (v : LLBC.Value) : LLBC.Value :=
   match C with
   | .hole => v
-  | .box C => .box (C.plug v)
+  | .box id_box C => .box id_box (C.plug v)
   | .mutBorrow ℓ C => .mutBorrow ℓ (C.plug v)
   | .shrLoan ℓ C => .shrLoan ℓ (C.plug v)
   | .cyclicMutBorrow ℓ τ C => .cyclicMutBorrow ℓ τ (C.plug v)
@@ -34,14 +34,14 @@ def ValueContext.plug (C : ValueContext) (v : LLBC.Value) : LLBC.Value :=
 
 def ValueContext.path : ValueContext → LLBC.PathElems
   | .hole => []
-  | .box C | .mutBorrow _ C => .deref :: C.path
+  | .box _ C | .mutBorrow _ C => .deref :: C.path
   | .shrLoan _ C | .resLoan _ _ C | .cyclicResLoan _ _ C => .loan :: C.path
   | .cyclicMutBorrow _ _ C => .cycle :: C.path
   | .tuple left C _ | .adt _ _ _ left C _ => .field left.length :: C.path
 
 def ValueContext.loans : ValueContext → List LoanId
   | .hole => []
-  | .box C => C.loans
+  | .box _ C => C.loans
   | .mutBorrow ℓ C | .shrLoan ℓ C | .cyclicMutBorrow ℓ _ C
   | .resLoan ℓ _ C | .cyclicResLoan ℓ _ C => ℓ :: C.loans
   | .tuple left C right | .adt _ _ _ left C right =>
@@ -51,7 +51,7 @@ theorem ValueContext.read (C : ValueContext) (v : LLBC.Value) :
     LLBC.Read (C.plug v) C.path v := by
   induction C with
   | hole => exact .base rfl rfl
-  | box C ih => exact .derefBox rfl rfl ih
+  | box id_box C ih => exact .derefBox rfl rfl ih
   | mutBorrow ℓ C ih => exact .mutBorrow rfl rfl ih
   | shrLoan ℓ C ih => exact .shrLoan rfl rfl ih
   | cyclicMutBorrow ℓ τ C ih => exact .cyclicMutBorrow rfl rfl ih
@@ -64,7 +64,7 @@ theorem ValueContext.write (C : ValueContext) (v v' : LLBC.Value) :
     LLBC.Write (C.plug v) C.path v' (C.plug v') := by
   induction C with
   | hole => exact .base rfl rfl
-  | box C ih => exact .derefBox rfl rfl rfl ih
+  | box id_box C ih => exact .derefBox rfl rfl rfl ih
   | mutBorrow ℓ C ih => exact .mutBorrow rfl rfl rfl ih
   | shrLoan ℓ C ih => exact .shrLoan rfl rfl rfl ih
   | cyclicMutBorrow ℓ τ C ih => exact .cyclicMutBorrow rfl rfl rfl ih
@@ -85,7 +85,7 @@ theorem ValueContext.mem_loans (C : ValueContext) (v : LLBC.Value) (ℓ : LoanId
     ℓ ∈ (C.plug v).loans ↔ ℓ ∈ C.loans ∨ ℓ ∈ v.loans := by
   induction C with
   | hole => simp [ValueContext.plug, ValueContext.loans]
-  | box C ih => simpa only [ValueContext.plug, ValueContext.loans, LLBC.Value.loans] using ih
+  | box id_box C ih => simpa only [ValueContext.plug, ValueContext.loans, LLBC.Value.loans] using ih
   | mutBorrow k C ih =>
       simp [ValueContext.plug, ValueContext.loans, LLBC.Value.loans, ih, or_assoc]
   | shrLoan k C ih =>
@@ -177,7 +177,7 @@ theorem ValueChange.shrLoan_insert {D : BC.DeclCtx} {Λ : Finset LoanId}
 def ValueContext.comp (C C' : ValueContext) : ValueContext :=
   match C with
   | .hole => C'
-  | .box C => .box (C.comp C')
+  | .box id_box C => .box id_box (C.comp C')
   | .mutBorrow ℓ C => .mutBorrow ℓ (C.comp C')
   | .shrLoan ℓ C => .shrLoan ℓ (C.comp C')
   | .cyclicMutBorrow ℓ τ C => .cyclicMutBorrow ℓ τ (C.comp C')
@@ -190,7 +190,7 @@ theorem ValueContext.plug_comp (C C' : ValueContext) (v : LLBC.Value) :
     (C.comp C').plug v = C.plug (C'.plug v) := by
   induction C with
   | hole => rfl
-  | box C ih => simp [ValueContext.comp, ValueContext.plug, ih]
+  | box id_box C ih => simp [ValueContext.comp, ValueContext.plug, ih]
   | mutBorrow ℓ C ih => simp [ValueContext.comp, ValueContext.plug, ih]
   | shrLoan ℓ C ih => simp [ValueContext.comp, ValueContext.plug, ih]
   | cyclicMutBorrow ℓ τ C ih => simp [ValueContext.comp, ValueContext.plug, ih]
@@ -202,7 +202,7 @@ theorem ValueContext.mem_comp_loans (C C' : ValueContext) (ℓ : LoanId) :
     ℓ ∈ (C.comp C').loans ↔ ℓ ∈ C.loans ∨ ℓ ∈ C'.loans := by
   induction C with
   | hole => simp [ValueContext.comp, ValueContext.loans]
-  | box C ih => simpa only [ValueContext.comp, ValueContext.loans] using ih
+  | box id_box C ih => simpa only [ValueContext.comp, ValueContext.loans] using ih
   | mutBorrow k C ih => simp [ValueContext.comp, ValueContext.loans, ih, or_assoc]
   | shrLoan k C ih => simp [ValueContext.comp, ValueContext.loans, ih, or_assoc]
   | cyclicMutBorrow k τ C ih => simp [ValueContext.comp, ValueContext.loans, ih, or_assoc]
@@ -220,7 +220,7 @@ theorem ValueContext.layout_congr {D : BC.DeclCtx} {v v' : LLBC.Value}
     (C.plug v).layout D = (C.plug v').layout D := by
   induction C with
   | hole => exact h
-  | box C ih => simp [ValueContext.plug, LLBC.Value.layout, ih]
+  | box id_box C ih => simp [ValueContext.plug, LLBC.Value.layout, ih]
   | mutBorrow ℓ C ih => simp [ValueContext.plug, LLBC.Value.layout, ih]
   | shrLoan ℓ C ih => simpa only [ValueContext.plug, LLBC.Value.layout] using ih
   | cyclicMutBorrow ℓ τ C ih => simp [ValueContext.plug, LLBC.Value.layout]
@@ -257,8 +257,9 @@ theorem ValueChange.restrict {D : BC.DeclCtx} {Λ Λ' : Finset LoanId} {v v' : L
   ⟨h.layout, fun C hc => h.contextual C (fun ℓ hℓ => hle (hc ℓ hℓ))⟩
 
 theorem ValueChange.box {D : BC.DeclCtx} {Λ : Finset LoanId} {v v' : LLBC.Value}
-    (h : ValueChange D Λ v v') : ValueChange D Λ (.box v) (.box v') :=
-  h.under (.box .hole) (by simp [ValueContext.loans])
+    {id_box : LLBC.BoxId} (h : ValueChange D Λ v v') :
+    ValueChange D Λ (.box id_box v) (.box id_box v') :=
+  h.under (.box id_box .hole) (by simp [ValueContext.loans])
 
 theorem ValueChange.mutBorrow {D : BC.DeclCtx} {Λ : Finset LoanId} {ℓ : LoanId}
     {v v' : LLBC.Value} (h : ValueChange D (insert ℓ Λ) v v') :
@@ -291,7 +292,7 @@ theorem ValueContext.of_read {v w : LLBC.Value} {P : LLBC.PathElems}
   | derefBox hv hp h ih =>
       subst hv; subst hp
       obtain ⟨C, hc, hpath⟩ := ih
-      refine ⟨.box C, congrArg LLBC.Value.box hc, ?_⟩
+      refine ⟨.box _ C, congrArg (LLBC.Value.box _) hc, ?_⟩
       simpa only [ValueContext.path] using congrArg (List.cons LLBC.PathElem.deref) hpath
   | mutBorrow hv hp h ih =>
       subst hv; subst hp
@@ -357,7 +358,7 @@ def targetUpdate (v : LLBC.Value) (P : LLBC.PathElems) (new : LLBC.Value) : Opti
   | [] => some new
   | e :: Q =>
       match v, e with
-      | .box u, .deref => (targetUpdate u Q new).map LLBC.Value.box
+      | .box id_box u, .deref => (targetUpdate u Q new).map (LLBC.Value.box id_box)
       | .mutBorrow ℓ u, .deref => (targetUpdate u Q new).map (LLBC.Value.mutBorrow ℓ)
       | .shrLoan ℓ u, .loan => (targetUpdate u Q new).map (LLBC.Value.shrLoan ℓ)
       | .cyclicMutBorrow ℓ τ u, .cycle => (targetUpdate u Q new).map (LLBC.Value.cyclicMutBorrow ℓ τ)
@@ -838,10 +839,10 @@ theorem subtype_value {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     have hi := hm.read (.derefBox rfl rfl (.base rfl rfl))
     have hparent : Subtype D Δ Γ Α Λ (.box vi) (.box vi') := .box rfl rfl hsub
     rw [ToLLBC.cases_iff] at hr
-    obtain ⟨wi, rfl, hri⟩ := hr
+    obtain ⟨id_box, wi, rfl, hri⟩ := hr
     obtain ⟨wi', hr', hc, hm'⟩ := ih hi hri hweak
-    have hrel : ToLLBC D Δ (.box vi') (.box wi') := .box rfl hr' rfl
-    refine ⟨.box wi', hrel, hc.box, ?_⟩
+    have hrel : ToLLBC D Δ (.box vi') (.box id_box wi') := .box rfl hr' rfl
+    refine ⟨.box id_box wi', hrel, hc.box, ?_⟩
     apply Value.MemoryWf.of_subtype_layout hD (by intro T tag cons αs ts vs he; cases he)
       hparent hm (.box rfl hri rfl) hrel hc.box.layout
     · simpa only [Value.toBC, BC.Value.WellFormed] using hm'.root.layout.bcWf

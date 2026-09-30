@@ -281,7 +281,7 @@ theorem target_write_same {v out new : LLBC.Value} {P : LLBC.PathElems}
   | derefBox hv hp hout h ih =>
       subst hv; subst hp; subst hout
       have he := ih (by simpa only [targetRead] using hr)
-      exact congrArg LLBC.Value.box he
+      exact congrArg (LLBC.Value.box _) he
   | mutBorrow hv hp hout h ih =>
       subst hv; subst hp; subst hout
       have he := ih (by simpa only [targetRead] using hr)

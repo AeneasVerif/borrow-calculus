@@ -220,7 +220,7 @@ theorem layout_of_related {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC
           exact layout_of_related (hd.read (.deadShrBorrow rfl rfl (.base rfl rfl))) he
   | box v =>
       rw [ToLLBC.cases_iff] at he
-      obtain ⟨wc, rfl, he⟩ := he
+      obtain ⟨id_box, wc, rfl, he⟩ := he
       obtain ⟨τ_l, hl, hc⟩ := layout_of_related (hd.read (.derefBox rfl rfl (.base rfl rfl))) he
       simp only [Value.operandLayout]
       refine ⟨.box τ_l, ?_, .box rfl rfl hc⟩

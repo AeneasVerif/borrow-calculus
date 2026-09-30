@@ -160,7 +160,7 @@ theorem ToLLBC.sharedBorrow_origin {D : BC.DeclCtx} {Δ : TyVarCtx}
       cases hr with
       | base hp he => cases he
       | derefBox he hp hr =>
-          injection he with hv
+          have hv := (LLBC.Value.box.inj he).2
           subst hv
           obtain ⟨Q, α₀, τ₀, α, τ_s, hs⟩ := ih hr
           exact ⟨.deref :: Q, α₀, τ₀, α, τ_s, .derefBox rfl rfl hs⟩
@@ -1272,7 +1272,7 @@ private theorem shape_moveable_bounded (n m : Nat) {D : BC.DeclCtx} {Δ : TyVarC
             hf hEnv hr₀ hl₀ hπ₀ he hs
   | box v =>
       rw [ToLLBC.cases_iff] at he
-      obtain ⟨wc, rfl, he⟩ := he
+      obtain ⟨id_box, wc, rfl, he⟩ := he
       exact .box rfl
   | adt T tag c αs τs vs =>
       rw [ToLLBC.cases_iff] at he
@@ -1453,7 +1453,7 @@ private theorem moveable_transfer {D : BC.DeclCtx} {Δ : TyVarCtx} {Ω : Env} {v
       intro Γ Ω_l π π_l w hf hEnv hr hl hπ he hs
       subst hv
       rw [ToLLBC.cases_iff] at he
-      obtain ⟨wc, rfl, he⟩ := he
+      obtain ⟨id_box, wc, rfl, he⟩ := he
       exact .box rfl
   | @bot Ω v ov τ hv =>
       intro Γ Ω_l π π_l w hf hEnv hr hl hπ he hs

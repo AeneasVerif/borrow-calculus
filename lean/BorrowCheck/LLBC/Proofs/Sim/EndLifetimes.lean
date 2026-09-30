@@ -178,7 +178,7 @@ theorem Value.EndLifetimes.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftC
       subst hv; subst hv'
       simp only [Value.AnnotationsWf] at ha
       rw [ToLLBC.cases_iff] at hr
-      obtain ⟨wc, rfl, hr⟩ := hr
+      obtain ⟨id_box, wc, rfl, hr⟩ := hr
       exact .box rfl (ih ha hr) rfl
   | @adt v v' T tag αs ts ts' vs vs' hv hv' hlenτ hts hlenv hvs ih =>
       intro w ha hr

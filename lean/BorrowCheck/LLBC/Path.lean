@@ -43,8 +43,8 @@ inductive Capa where
 inductive Read : Value → PathElems → Value → Prop where
   | base : ∀ {v w : Value} {Pi : PathElems},
       Pi = [] → w = v → Read v Pi w
-  | derefBox : ∀ {v w v₀ : Value} {Pi Q : PathElems},
-      v = .box v₀ → Pi = .deref :: Q →
+  | derefBox : ∀ {v w v₀ : Value} {id_box : BoxId} {Pi Q : PathElems},
+      v = .box id_box v₀ → Pi = .deref :: Q →
       Read v₀ Q w → Read v Pi w
   | mutBorrow : ∀ {v w v₀ : Value} {ℓ : LoanId} {Pi Q : PathElems},
       v = .mutBorrow ℓ v₀ → Pi = .deref :: Q →
@@ -80,8 +80,8 @@ inductive EnvRead (Ω : Env) (π : Path) (v : Value) : Prop where
 inductive Write : Value → PathElems → Value → Value → Prop where
   | base : ∀ {v w v' : Value} {Pi : PathElems},
       Pi = [] → v' = w → Write v Pi w v'
-  | derefBox : ∀ {v w v' v₀ v'₀ : Value} {Pi Q : PathElems},
-      v = .box v₀ → Pi = .deref :: Q → v' = .box v'₀ →
+  | derefBox : ∀ {v w v' v₀ v'₀ : Value} {id_box : BoxId} {Pi Q : PathElems},
+      v = .box id_box v₀ → Pi = .deref :: Q → v' = .box id_box v'₀ →
       Write v₀ Q w v'₀ → Write v Pi w v'
   | mutBorrow : ∀ {v w v' v₀ v'₀ : Value} {ℓ : LoanId} {Pi Q : PathElems},
       v = .mutBorrow ℓ v₀ → Pi = .deref :: Q → v' = .mutBorrow ℓ v'₀ →
@@ -131,8 +131,9 @@ inductive PlaceEval (Ω : Env) :
   | base : ∀ {π π' : Path} {v w : Value} {P : Projs} {k : Capa},
       P = [] → w = v → π' = π →
       PlaceEval Ω π v P k w π'
-  | derefBox : ∀ {π π' : Path} {v w v₀ : Value} {P Q : Projs} {k : Capa},
-      v = .box v₀ → P = BC.Proj.deref :: Q →
+  | derefBox : ∀ {π π' : Path} {v w v₀ : Value} {id_box : BoxId}
+      {P Q : Projs} {k : Capa},
+      v = .box id_box v₀ → P = BC.Proj.deref :: Q →
       PlaceEval Ω (π ++ [PathElem.deref]) v₀ Q k w π' →
       PlaceEval Ω π v P k w π'
   | derefMutBorrow : ∀ {π π' : Path} {v w v₀ : Value} {ℓ : LoanId}

@@ -195,9 +195,9 @@ theorem free_case {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   intro hs Ω_l hEnv
   obtain ⟨π_l, w_box, hπ, hp_l, hbox⟩ := hp.toLLBC hEnv
   rw [ToLLBC.cases_iff] at hbox
-  obtain ⟨w, rfl, hv⟩ := hbox
+  obtain ⟨id_box, w, rfl, hv⟩ := hbox
   have hover_l := hover.toLLBC hEnv hv
-  have hbox : ToLLBC D Δ (.box v) (.box w) := .box rfl hv rfl
+  have hbox : ToLLBC D Δ (.box v) (.box id_box w) := .box rfl hv rfl
   have hcompat := OperandSimulation.field_compatible (τ := τ_b) hs.declsWf
     (OperandPreservation.EnvLayout.read hs.layout hp.read_at_output)
     (by simpa only [CompatType, Value.toBC, ht] using hc.symm) hbox

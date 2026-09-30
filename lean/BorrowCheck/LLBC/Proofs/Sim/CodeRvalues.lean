@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBC.Proofs.Env
 public import BorrowCheck.LLBC.Proofs.Sim.CodeOperands
 public import BorrowCheck.LLBC.Proofs.Sim.Blockers
 
@@ -61,7 +62,8 @@ theorem EvalRv.code_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       obtain ⟨op_l, rfl, hopCode⟩ := Program.rvalue_erasure_inv hcode
       obtain ⟨w, Ω'_l, hop_l, hval, hrel, hevol⟩ :=
         OperandSimulation.weak_evalOp_code_transfer hop op_l hopCode hs hEnv
-      exact ⟨.box w, Ω'_l, .new rfl hop_l rfl, .box rfl hval rfl, hrel⟩
+      obtain ⟨id_box, hfresh⟩ := LLBC.BoxId.exists_fresh (Ω'_l.boxSet ∪ w.boxSet)
+      exact ⟨.box id_box w, Ω'_l, .new rfl hop_l hfresh rfl, .box rfl hval rfl, hrel⟩
 
 end BorrowCheck.LLBCA
 

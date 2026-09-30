@@ -46,7 +46,7 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
       | .cyclicResLoan _ ℓ _ _ τ_f _ v_c =>
           ∃ τ w_c, w = .cyclicResLoan ℓ τ w_c ∧ ToLLBC D Δ v_c w_c ∧
             BC.Compat D (τ_f.subst Δ.layoutSubst) τ
-      | .box v₀ => ∃ w₀, w = .box w₀ ∧ ToLLBC D Δ v₀ w₀
+      | .box v₀ => ∃ id_box w₀, w = .box id_box w₀ ∧ ToLLBC D Δ v₀ w₀
       | .adt T n _ _ τs vs =>
           ∃ τs' ws, w = .adt T n τs' ws ∧
             List.Forall₂ (fun τ τ' => BC.Compat D (τ.subst Δ.layoutSubst) τ') τs τs' ∧
@@ -76,7 +76,7 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
     | activatedResBorrow hv h | activatedResLoan hv h => subst hv; exact h
     | resLoan hv h hc hw | cyclicResLoan hv h hc hw =>
         subst hv; exact ⟨_, _, hw, h, hc⟩
-    | box hv h hw => subst hv; exact ⟨_, hw, h⟩
+    | box hv h hw => subst hv; exact ⟨_, _, hw, h⟩
     | adt hv ht hvlen htypes hs hw =>
         subst hv
         exact ⟨_, _, hw,
@@ -114,7 +114,7 @@ theorem ToLLBC.cases_iff {D : BC.DeclCtx} {Δ : TyVarCtx} {v : Value} {w : LLBC.
         cases ov with
         | none => rintro ⟨τ', hw, hc⟩; exact .deadShrBorrowNone rfl hc hw
         | some v => intro h; exact .deadShrBorrowSome rfl h
-    | box v => rintro ⟨w₀, hw, h⟩; exact .box rfl h hw
+    | box v => rintro ⟨id_box, w₀, hw, h⟩; exact .box rfl h hw
     | resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f =>
         rintro ⟨τ, hw, hc⟩; exact .resBorrow rfl hc hw
     | activatedResBorrow α τ_p β τ_f v => intro h; exact .activatedResBorrow rfl h
@@ -613,7 +613,7 @@ theorem ToLLBC.exists (D : BC.DeclCtx) (Δ : TyVarCtx) (v : Value) :
           exact ⟨w, .deadShrBorrowSome rfl h⟩
   | box v =>
       obtain ⟨w, h⟩ := ToLLBC.exists D Δ v
-      exact ⟨.box w, .box rfl h rfl⟩
+      exact ⟨.box ⟨0⟩ w, .box rfl h rfl⟩
   | resBorrow res_b ℓ α₀ α τ_p τs β₀ β τ_f =>
       exact ⟨.resBorrow ℓ (τ_p.subst Δ.layoutSubst), .resBorrow rfl (.refl rfl) rfl⟩
   | activatedResBorrow α τ_p β τ_f v =>

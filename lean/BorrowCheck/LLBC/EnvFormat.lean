@@ -54,6 +54,11 @@ def delabLoanId : Delab := do
   let some n := (← withNaryArg 0 getExpr).nat? | failure
   pure <| identTerm s!"ℓ{toSubscript n}"
 
+@[app_delab BorrowCheck.LLBC.BoxId.mk]
+def delabBoxId : Delab := do
+  let some n := (← withNaryArg 0 getExpr).nat? | failure
+  pure <| identTerm s!"id_box{toSubscript n}"
+
 @[app_delab BorrowCheck.LLBC.Value.lit]
 def delabValueLit : Delab := do
   delabArg 0
@@ -146,13 +151,14 @@ def delabValueShrBorrow : Delab := do
 
 @[app_delab BorrowCheck.LLBC.Value.box]
 def delabValueBox : Delab := do
-  let argExpr ← withNaryArg 0 getExpr
-  let v ← delabArg 0
+  let argExpr ← withNaryArg 1 getExpr
+  let id_box ← delabArg 0
+  let v ← delabArg 1
   let box := identTerm "Box"
   if isValueAtomExpr argExpr then
-    `($box $v)
+    `($box $id_box $v)
   else
-    `($box ($v))
+    `($box $id_box ($v))
 
 @[app_delab BorrowCheck.LLBC.Value.bot]
 def delabValueBot : Delab := do
@@ -225,9 +231,9 @@ def Value.fmt : Value → String
     let inner := v.fmt
     s!"SL {l} {if v.isAtom then inner else s!"({inner})"}"
   | .shrBorrow l P τ => s!"SB {l} {projsFmt P} ({τ})"
-  | .box v =>
+  | .box id_box v =>
     let inner := v.fmt
-    s!"Box {if v.isAtom then inner else s!"({inner})"}"
+    s!"Box {id_box} {if v.isAtom then inner else s!"({inner})"}"
   | .adt T n τs vs =>
     s!"Adt {T} {n} ({String.intercalate ", " (τs.map BC.Value.fmt)}) \
       ({String.intercalate ", " (vs.map Value.fmt)})"
@@ -318,19 +324,19 @@ info: MB ℓ₀ 0u32
 #guard_msgs in #eval Value.mutBorrow l0 (.lit (.u32 0))
 
 /--
-info: MB ℓ₀ (Box 0u32) : Value
+info: MB ℓ₀ (Box id_box₀ 0u32) : Value
 -/
-#guard_msgs in #check (Value.mutBorrow (LoanId.mk 0) (.box (.lit (.u32 0))) : Value)
+#guard_msgs in #check (Value.mutBorrow (LoanId.mk 0) (.box ⟨0⟩ (.lit (.u32 0))) : Value)
 
 /--
-info: Box 0u32
+info: Box id_box₀ 0u32
 -/
-#guard_msgs in #eval Value.box (.lit (.u32 0))
+#guard_msgs in #eval Value.box ⟨0⟩ (.lit (.u32 0))
 
 /--
-info: Box (MB ℓ₀ 0u32) : Value
+info: Box id_box₀ (MB ℓ₀ 0u32) : Value
 -/
-#guard_msgs in #check (Value.box (Value.mutBorrow (LoanId.mk 0) (.lit (.u32 0))) : Value)
+#guard_msgs in #check (Value.box ⟨0⟩ (Value.mutBorrow (LoanId.mk 0) (.lit (.u32 0))) : Value)
 
 /--
 info: ⊥(u32)

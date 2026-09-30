@@ -14,7 +14,7 @@ def Value.borrowWeight : Value → Nat
   | .shrBorrow .. => 1
   | .resBorrow .. => 4
   | .cyclicResBorrow .. => 3
-  | .shrLoan _ v | .box v | .resLoan _ v _ | .cyclicResLoan _ _ v => v.borrowWeight
+  | .shrLoan _ v | .box _ v | .resLoan _ v _ | .cyclicResLoan _ _ v => v.borrowWeight
   | .tuple vs | .adt _ _ _ vs => (vs.map Value.borrowWeight).sum
   | .lit _ | .bot _ | .mutLoan .. | .cyclicMutLoan .. => 0
 
@@ -26,7 +26,7 @@ def Env.borrowWeight (Ω : Env) : Nat := (Ω.elems.map EnvElem.borrowWeight).sum
 
 def Value.readPath : Value → PathElems → Option Value
   | v, [] => some v
-  | .box v, .deref :: P | .mutBorrow _ v, .deref :: P
+  | .box _ v, .deref :: P | .mutBorrow _ v, .deref :: P
   | .shrLoan _ v, .loan :: P | .cyclicMutBorrow _ _ v, .cycle :: P =>
       v.readPath P
   | .resLoan _ v _, .loan :: P | .cyclicResLoan _ _ v, .loan :: P => v.readPath P
@@ -211,7 +211,7 @@ theorem Reorg.borrowWeight_le {D : BC.DeclCtx} {Ω Ω' : Env}
 /-- A target-only observation used to distinguish value movement from loan wrappers. -/
 def Value.stripSharedLoans : Value → Value
   | .shrLoan _ v => v.stripSharedLoans
-  | .box v => .box v.stripSharedLoans
+  | .box id_box v => .box id_box v.stripSharedLoans
   | .mutBorrow ℓ v => .mutBorrow ℓ v.stripSharedLoans
   | .cyclicMutBorrow ℓ τ v => .cyclicMutBorrow ℓ τ v.stripSharedLoans
   | .resLoan ℓ v τ => .resLoan ℓ v.stripSharedLoans τ
@@ -347,7 +347,7 @@ def Value.stripSharedPath (v : Value) (P : PathElems) : PathElems :=
   | e :: P =>
       match v, e with
       | .shrLoan _ child, .loan => child.stripSharedPath P
-      | .box child, .deref | .mutBorrow _ child, .deref
+      | .box _ child, .deref | .mutBorrow _ child, .deref
       | .resLoan _ child _, .loan | .cyclicResLoan _ _ child, .loan
       | .cyclicMutBorrow _ _ child, .cycle => e :: child.stripSharedPath P
       | .tuple vs, .field i | .adt _ _ _ vs, .field i =>

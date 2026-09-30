@@ -59,8 +59,8 @@ theorem EqModComp.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
   | box hv hc hv' =>
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢
-      obtain ⟨w, he, ht⟩ := hr
-      exact ⟨w, he, hc.toLLBC hD hw ht⟩
+      obtain ⟨id_box, w, he, ht⟩ := hr
+      exact ⟨id_box, w, he, hc.toLLBC hD hw ht⟩
   | mutLoan hv hc ht hv' =>
       subst v; subst v'
       rw [ToLLBC.cases_iff] at hr ⊢

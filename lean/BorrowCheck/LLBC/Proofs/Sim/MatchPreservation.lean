@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBC
 /-- Absence of runtime ADTs, independently of constructors in stored BC types. -/
 def Value.NoAdt : Value → Prop
   | .adt .. => False
-  | .box v | .mutBorrow _ v | .shrLoan _ v | .cyclicMutBorrow _ _ v
+  | .box _ v | .mutBorrow _ v | .shrLoan _ v | .cyclicMutBorrow _ _ v
   | .resLoan _ v _ | .cyclicResLoan _ _ v => v.NoAdt
   | .tuple vs => ∀ v ∈ vs, v.NoAdt
   | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .shrBorrow _ _ _ | .resBorrow .. | .cyclicResBorrow .. => True

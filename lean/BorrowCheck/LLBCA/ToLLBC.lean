@@ -123,8 +123,9 @@ inductive ToLLBC (D : BC.DeclCtx) (Δ : TyVarCtx) : Value → LLBC.Value → Pro
       v = .cyclicResLoan vis ℓ β₀ β τ_f τs v_c →
       ToLLBC D Δ v_c w_c → BC.Compat D (τ_f.subst Δ.layoutSubst) τ →
       w = .cyclicResLoan ℓ τ w_c → ToLLBC D Δ v w
-  | box : ∀ {v v₀ : Value} {w w₀ : LLBC.Value},
-      v = .box v₀ → ToLLBC D Δ v₀ w₀ → w = .box w₀ → ToLLBC D Δ v w
+  | box : ∀ {v v₀ : Value} {w w₀ : LLBC.Value} {id_box : LLBC.BoxId},
+      v = .box v₀ → ToLLBC D Δ v₀ w₀ →
+      w = .box id_box w₀ → ToLLBC D Δ v w
   | adt : ∀ {v : Value} {w : LLBC.Value} {T : String} {n : Nat}
       {cons : Bool} {αs? : Option (List (Option Lifetime))} {τs τs' : List BC.Value}
       {vs : List Value} {ws : List LLBC.Value},

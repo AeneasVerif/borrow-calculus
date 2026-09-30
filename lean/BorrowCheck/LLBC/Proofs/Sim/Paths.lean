@@ -49,7 +49,7 @@ theorem Read.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v r : Value} {P : PathElem
       intro w ht
       subst hv; subst hP
       rw [ToLLBC.cases_iff] at ht
-      obtain ⟨w₀, rfl, ht⟩ := ht
+      obtain ⟨id_box, w₀, rfl, ht⟩ := ht
       obtain ⟨Pi, wr, hPi, hr, hrel⟩ := ih ht
       exact ⟨.deref :: Pi, wr, by simp [Value.pathToLLBC, hPi], .derefBox rfl rfl hr, hrel⟩
   | derefMutBorrow hv hP h ih =>
@@ -149,9 +149,9 @@ theorem Write.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {v v_n out : Value} {P : P
       intro w w_n ht hn
       subst hv; subst hP; subst ho
       rw [ToLLBC.cases_iff] at ht
-      obtain ⟨w₀, rfl, ht⟩ := ht
+      obtain ⟨id_box, w₀, rfl, ht⟩ := ht
       obtain ⟨Pi, wout, hPi, hw, hrel⟩ := ih ht hn
-      exact ⟨.deref :: Pi, .box wout, by simp [Value.pathToLLBC, hPi],
+      exact ⟨.deref :: Pi, .box id_box wout, by simp [Value.pathToLLBC, hPi],
         .derefBox rfl rfl rfl hw, .box rfl hrel rfl⟩
   | derefMutBorrow hv hP ho h ih =>
       intro w w_n ht hn
@@ -699,7 +699,7 @@ def targetRead (v : LLBC.Value) (P : LLBC.PathElems) : Option LLBC.Value :=
   | [] => some v
   | e :: Q =>
       match v, e with
-      | .box u, .deref | .mutBorrow _ u, .deref | .shrLoan _ u, .loan
+      | .box _ u, .deref | .mutBorrow _ u, .deref | .shrLoan _ u, .loan
       | .resLoan _ u _, .loan | .cyclicResLoan _ _ u, .loan
       | .cyclicMutBorrow _ _ u, .cycle => targetRead u Q
       | .tuple vs, .field i | .adt _ _ _ vs, .field i =>

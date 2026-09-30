@@ -44,9 +44,10 @@ $
     & #vcrl($ell$, $tau$, $v_c$) && "cyclic reserved loan (with future layout)" \
     & #vsl($ell$, $v$) && "shared loan" \
     & #vsb($ell$, $P$, $tau$) && "shared borrow (with layout of the borrowed value)" \
-    & #vbox($v$) && "box" \
+    & #vbox($id_"box"$, $v$) && "box" \
     & #vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$) && "ADT" \
-    & #vbot($tau$) && "bottom (with layout)"
+    & #vbot($tau$) && "bottom (with layout)" \
+  id_"box" &&& "box identifier"
 $
 $
   b ::=& x | \_ \
@@ -66,6 +67,24 @@ $(b |-> v) :: Omega$.
 Places, operands, rvalues, statements, blocks and declarations reuse the BC
 syntax: we preserve type arguments as layout information. We also preserve
 the lifetime annotations though they have no semantic meaning.
+
+Boxes are uniquely identified. Note that we do not need this to define the
+semantics of LLBC, but only for the simulation proof with PL.
+We define the set $#boxesOf($v$)$ of box identifiers used in $v$; we lift this
+function to environments:
+$
+  #boxesOf($#vbox($id_"box"$, $v$)$) &:= {id_"box"} union #boxesOf($v$) \
+  #boxesOf($(#ov($v$))$) &:= union_(v_i in (#ov($v$))) #boxesOf($v_i$) \
+  #boxesOf($#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$)
+    &:= union_(v_i in (#ov($v$))) #boxesOf($v_i$) \
+  #boxesOf($#vmb($ell$, $v$)$) &:= #boxesOf($v$) \
+  #boxesOf($#vcmb($ell$, $tau$, $v$)$) &:= #boxesOf($v$) \
+  #boxesOf($#vrl($ell$, $v$, $tau$)$) &:= #boxesOf($v$) \
+  #boxesOf($#vcrl($ell$, $tau$, $v$)$) &:= #boxesOf($v$) \
+  #boxesOf($#vsl($ell$, $v$)$) &:= #boxesOf($v$) \
+  #boxesOf($v$) &:= emptyset quad ("otherwise") \
+  #boxesOf($Omega$) &:= union_((b, v) in #ebindings($Omega$)) #boxesOf($v$)
+$
 
 == Layout
 
@@ -93,7 +112,7 @@ $
   #layout($#vcrl($ell$, $tau$, $v_c$)$) &:= tau \
   #layout($#vsl($ell$, $v$)$) &:= #layout($v$) \
   #layout($#vsb($ell$, $P$, $tau$)$) &:= #tshrb($#lerased$, $tau$) \
-  #layout($#vbox($v$)$) &:= #tbox($(#layout($v$))$) \
+  #layout($#vbox($id_"box"$, $v$)$) &:= #tbox($(#layout($v$))$) \
   #layout($#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$)
     &:= #tadt($Tau$, $#erased-args($T_d$)$, $#ov($tau$)$)
       quad ("where" #dlookup($cal(D)$, $Tau$) = T_d) \
@@ -113,6 +132,8 @@ Type variables outside the domain of $Delta$ are left unchanged.
 For simulation, $sigma_Delta$ instantiates free type variables in the shared
 statement or block before LLBC evaluation; this is ordinary substitution, not
 a conversion of program syntax by `toLLBC`.
+When doing the conversion, we allow choosing box identifiers arbitrarily
+(in practice LLBC executions preserve the invariant that box identifiers are unique).
 
 #figure(
   grid(
@@ -245,7 +266,7 @@ a conversion of program syntax by `toLLBC`.
     $ #nrule(
       name: [ToLLBC-Box],
       $#toLLBC($v$, $w$)$,
-      $#toLLBC($#avbox($v$)$, $#vbox($w$)$)$,
+      $#toLLBC($#avbox($v$)$, $#vbox($id_"box"$, $w$)$)$,
     ) $,
     $ #nrule(
       name: [ToLLBC-Adt],
@@ -330,7 +351,7 @@ $(x, P) pconcat P' := (x, P pconcat P')$.
     $ #nrule(
       name: [Read-DerefBox],
       $#jreadty($v$, $Pi$, $w$)$,
-      $#jreadty($(#vbox($v$))$, $* :: Pi$, $w$)$,
+      $#jreadty($(#vbox($id_"box"$, $v$))$, $* :: Pi$, $w$)$,
     ) $,
     $ #nrule(
       name: [Read-MutableBorrow],
@@ -391,7 +412,8 @@ $(x, P) pconcat P' := (x, P pconcat P')$.
     $ #nrule(
       name: [Write-DerefBox],
       $#jwritety($v$, $Pi$, $w$, $v'$)$,
-      $#jwritety($(#vbox($v$))$, $* :: Pi$, $w$, $#vbox($v'$)$)$,
+      $#jwritety($(#vbox($id_"box"$, $v$))$, $* :: Pi$, $w$,
+        $#vbox($id_"box"$, $v'$)$)$,
     ) $,
     $ #nrule(
       name: [Write-MutableBorrow],
@@ -469,7 +491,7 @@ A CRL can not be traversed (it is essentially a mutable loan).
     $ #nrule(
       name: [PlaceProj-Deref-Box],
       $#jvplace($Omega$, $pi pconcat [*]$, $v$, $P$, $k$, $w$, $pi'$)$,
-      $#jvplace($Omega$, $pi$, $(#vbox($v$))$, $* :: P$, $k$, $w$, $pi'$)$,
+      $#jvplace($Omega$, $pi$, $(#vbox($id_"box"$, $v$))$, $* :: P$, $k$, $w$, $pi'$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Deref-MutableBorrow],
@@ -561,7 +583,7 @@ outer shared loans that have corresponding borrows.
     [$forall v_i in (#ov($v$)), #poverwritable($Omega$, $v_i$)$],
   [$#poverwritable($Omega$, $#vadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$)$], [$::=$],
     [$forall v_i in (#ov($v$)), #poverwritable($Omega$, $v_i$)$],
-  [$#poverwritable($Omega$, $#vbox($v$)$)$], [$::=$],
+  [$#poverwritable($Omega$, $#vbox($id_"box"$, $v$)$)$], [$::=$],
     [$#kw("true")$],
   [$#poverwritable($Omega$, $#vmb($ell$, $v$)$)$], [$::=$], [$#kw("true")$],
   [$#poverwritable($Omega$, $#vsb($ell$, $P$, $tau$)$)$], [$::=$], [$#kw("true")$],
@@ -614,7 +636,7 @@ Freshness is checked against $Lambda$ and the source value.
     $ #nrule(
       name: [Subtype-Box],
       $#jvsub($Lambda$, $v$, $v'$)$,
-      $#jvsub($Lambda$, $#vbox($v$)$, $#vbox($v'$)$)$,
+      $#jvsub($Lambda$, $#vbox($id_"box"$, $v$)$, $#vbox($id_"box"$, $v'$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan],
@@ -739,7 +761,7 @@ RB and CRB are moveable like MB, while RL and CRL are not moveable, like ML.
     $ #nrule(
       name: [Moveable-Box],
       $$,
-      $#jvmove($Omega$, $#vbox($v$)$)$,
+      $#jvmove($Omega$, $#vbox($id_"box"$, $v$)$)$,
     ) $,
     $ #nrule(
       name: [Moveable-Bottom],
@@ -899,7 +921,8 @@ Operands are also rvalues.
     $ #nrule(
       name: [Rv-New],
       $#jveval($Omega$, $o p$, $v$, $Omega'$)$,
-      $#jveval($Omega$, $#enew($o p$)$, $#vbox($v$)$, $Omega'$)$,
+      $id_"box" in.not #boxesOf($Omega'$) union #boxesOf($v$)$,
+      $#jveval($Omega$, $#enew($o p$)$, $#vbox($id_"box"$, $v$)$, $Omega'$)$,
     ) $,
   ),
   caption: [LLBC rvalue evaluation rules],
@@ -1116,7 +1139,7 @@ $
     grid.cell(colspan: 2,
     $ #nrule(
       name: [Eval-Free],
-      $#jplace($Omega$, $p$, $#kmut$, $#vbox($v$)$, $pi$)
+      $#jplace($Omega$, $p$, $#kmut$, $#vbox($id_"box"$, $v$)$, $pi$)
         quad #poverwritable($Omega$, $v$)$,
       $#jcompat($cal(D)$, $#tbox($(#layout($v$))$)$, $tau_"bot"$)$,
       $#jwrite($Omega$, $pi$, $#vbot($tau_"bot"$)$, $Omega_1$)

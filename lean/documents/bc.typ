@@ -1710,7 +1710,7 @@
     $ #nrule(
       name: [ToLLBC-Box],
       $#jtollbc($D$, $Delta$, $v_(0)$, $w_(0)$)$,
-      $#jtollbc($D$, $Delta$, $#tbox($v_(0)$)$, $#vbox($w_(0)$)$)$,
+      $#jtollbc($D$, $Delta$, $#tbox($v_(0)$)$, $#vbox($"id"_("box")$, $w_(0)$)$)$,
     ) $,
   )
   #v(1.4em)
@@ -1817,7 +1817,7 @@
     $ #nrule(
       name: [Read-DerefBox],
       $#jreadty($v_(0)$, $Q$, $w$)$,
-      $#jreadty($(#vbox($v_(0)$))$, $#pderef :: Q$, $w$)$,
+      $#jreadty($(#vbox($"id"_("box")$, $v_(0)$))$, $#pderef :: Q$, $w$)$,
     ) $,
     $ #nrule(
       name: [Read-MutableBorrow],
@@ -1880,7 +1880,7 @@
     $ #nrule(
       name: [Write-DerefBox],
       $#jwritety($v_(0)$, $Q$, $w$, $v'_(0)$)$,
-      $#jwritety($(#vbox($v_(0)$))$, $#pderef :: Q$, $w$, $#vbox($v'_(0)$)$)$,
+      $#jwritety($(#vbox($"id"_("box")$, $v_(0)$))$, $#pderef :: Q$, $w$, $#vbox($"id"_("box")$, $v'_(0)$)$)$,
     ) $,
     $ #nrule(
       name: [Write-MutableBorrow],
@@ -1944,7 +1944,7 @@
     $ #nrule(
       name: [PlaceProj-Deref-Box],
       $#llbcPlaceVal($Omega$, $π plus.double [#pderef]$, $v_(0)$, $Q$, $k$, $w$, $π'$)$,
-      $#llbcPlaceVal($Omega$, $π$, $(#vbox($v_(0)$))$, $#pderef :: Q$, $k$, $w$, $π'$)$,
+      $#llbcPlaceVal($Omega$, $π$, $(#vbox($"id"_("box")$, $v_(0)$))$, $#pderef :: Q$, $k$, $w$, $π'$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Deref-MutableBorrow],
@@ -2022,7 +2022,7 @@
     $ #nrule(
       name: [Overwritable-Box],
       $$,
-      $#poverwritable($Omega$, $#vbox($v_(0)$)$)$,
+      $#poverwritable($Omega$, $#vbox($"id"_("box")$, $v_(0)$)$)$,
     ) $,
     $ #nrule(
       name: [Overwritable-MutableBorrow],
@@ -2085,7 +2085,7 @@
     $ #nrule(
       name: [Subtype-Box],
       $#llbcSubtype($Λ$, $v_(0)$, $v'_(0)$)$,
-      $#llbcSubtype($Λ$, $#vbox($v_(0)$)$, $#vbox($v'_(0)$)$)$,
+      $#llbcSubtype($Λ$, $#vbox($"id"_("box")$, $v_(0)$)$, $#vbox($"id"_("box")$, $v'_(0)$)$)$,
     ) $,
     $ #nrule(
       name: [Subtype-SharedLoan],
@@ -2208,7 +2208,7 @@
     $ #nrule(
       name: [Moveable-Box],
       $$,
-      $#llbcMoveable($Omega$, $#vbox($v_(0)$)$)$,
+      $#llbcMoveable($Omega$, $#vbox($"id"_("box")$, $v_(0)$)$)$,
     ) $,
     $ #nrule(
       name: [Moveable-Bottom],
@@ -2332,8 +2332,8 @@
     ) $,
     $ #nrule(
       name: [Rv-New],
-      $#llbcEval($D$, $Omega$, $"op"$, $v_(c)$, $Omega'$)$,
-      $#llbcEval($D$, $Omega$, $#rnew($"op"$)$, $#vbox($v_(c)$)$, $Omega'$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#llbcEval($D$, $Omega$, $"op"$, $v_(c)$, $Omega'$)$, $"id"_("box") in.not #fsetunion($#boxesOf($Omega'$)$, $#boxesOf($v_(c)$)$)$),
+      $#llbcEval($D$, $Omega$, $#rnew($"op"$)$, $#vbox($"id"_("box")$, $v_(c)$)$, $Omega'$)$,
     ) $,
   )
 ],
@@ -2466,7 +2466,7 @@
     ) $,
     $ #nrule(
       name: [Eval-Free],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kmut$, $#vbox($v$)$, $π$) quad #poverwritable($Omega$, $v$)$, $#llbcCompatible($D$, $#vbox($v$)$, $tau_("bot")$) quad #jenvwrite($Omega$, $π$, $#vbot($tau_("bot")$)$, $Omega_(1)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jplace($Omega$, $p$, $#kmut$, $#vbox($"id"_("box")$, $v$)$, $π$)$, $#poverwritable($Omega$, $v$)$, $#llbcCompatible($D$, $#vbox($"id"_("box")$, $v$)$, $tau_("bot")$)$, $#jenvwrite($Omega$, $π$, $#vbot($tau_("bot")$)$, $Omega_(1)$)$),
       $#llbcEvalStmt($D$, $Omega$, $n$, $#efree($p$)$, $#llbcState($#runit$, $#epushanon($Omega_(1)$, $v$)$)$)$,
     ) $,
     $ #nrule(

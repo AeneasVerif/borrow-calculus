@@ -9,7 +9,7 @@ namespace BorrowCheck.LLBC
 /-- Runtime cyclic borrows are absent; BC annotations do not contain runtime nodes. -/
 def Value.NoCyclicBorrow : Value → Prop
   | .cyclicMutBorrow .. | .cyclicResBorrow .. => False
-  | .box v | .mutBorrow _ v | .shrLoan _ v | .resLoan _ v _ | .cyclicResLoan _ _ v => v.NoCyclicBorrow
+  | .box _ v | .mutBorrow _ v | .shrLoan _ v | .resLoan _ v _ | .cyclicResLoan _ _ v => v.NoCyclicBorrow
   | .tuple vs | .adt _ _ _ vs => ∀ v ∈ vs, v.NoCyclicBorrow
   | .lit _ | .bot _ | .mutLoan _ _ | .cyclicMutLoan _ _ | .shrBorrow _ _ _ | .resBorrow .. => True
 

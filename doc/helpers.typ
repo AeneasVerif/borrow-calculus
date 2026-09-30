@@ -668,6 +668,7 @@
 }
 
 #let loansOf(v) = $#kw("loans_of") \(#v\)$
+#let boxesOf(v) = $#kw("boxes_of") \(#v\)$
 
 /// No non-empty runtime lifetime is dead in the supplied target context Γ.
 #let pnolft(gamma, x) = $#kw("no_lifetime_for") (#gamma, #x)$
@@ -958,7 +959,7 @@
 #let vcrb(l, t) = $#kw("CRB") thin #l thin (#t)$
 #let vsl(l, v) = $#kw("SL") thin #l thin #v$
 #let vsb(l, p, t) = $#kw("SB") thin #l thin #p thin (#t)$
-#let vbox(v) = $#kw("Box") thin #v$
+#let vbox(id_box, v) = $#kw("Box") thin #id_box thin #v$
 #let vadt(t, n, ts, vs) = $#kw("Adt") thin #t thin #n thin #ts thin #vs$
 #let vbot(t) = $bot(#t)$
 

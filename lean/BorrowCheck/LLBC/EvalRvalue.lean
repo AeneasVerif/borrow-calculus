@@ -43,8 +43,8 @@ inductive Moveable : Env → Value → Prop where
       v = .cyclicResBorrow ℓ τ → Moveable Ω v
   | shrBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {P : Projs} {τ : BC.Value},
       v = .shrBorrow ℓ P τ → Moveable Ω v
-  | box : ∀ {Ω : Env} {v v₀ : Value},
-      v = .box v₀ → Moveable Ω v
+  | box : ∀ {Ω : Env} {v v₀ : Value} {id_box : BoxId},
+      v = .box id_box v₀ → Moveable Ω v
   | bot : ∀ {Ω : Env} {v : Value} {τ : BC.Value},
       v = .bot τ → Moveable Ω v
   | shrLoan : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId},
@@ -180,8 +180,10 @@ inductive EvalRv (D : BC.DeclCtx) : Env → BC.Rvalue → Value → Env → Prop
       EvalOp D Ω₁ op₁ (.lit (.u32 m)) Ω' →
       v = .lit (.u32 (n + m)) →
       EvalRv D Ω rv v Ω'
-  | new : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {op : BC.Operand} {v v_c : Value},
-      rv = .new op → EvalOp D Ω op v_c Ω' → v = .box v_c →
+  | new : ∀ {Ω Ω' : Env} {rv : BC.Rvalue} {op : BC.Operand} {v v_c : Value}
+      {id_box : BoxId},
+      rv = .new op → EvalOp D Ω op v_c Ω' →
+      id_box ∉ Ω'.boxSet ∪ v_c.boxSet → v = .box id_box v_c →
       EvalRv D Ω rv v Ω'
 
 attribute [docRule "Literal"] Copy.lit

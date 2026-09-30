@@ -1,5 +1,6 @@
 module
 
+public import BorrowCheck.LLBC.Proofs.Env
 public import BorrowCheck.LLBC.Proofs.Sim.Operands
 public import BorrowCheck.LLBC.Proofs.Sim.WeakValues
 public import BorrowCheck.LLBCA.Proofs.Typing.ToCompat
@@ -155,7 +156,9 @@ theorem EvalRv.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
   | new hrv hop hv =>
       subst hrv; subst hv
       obtain ⟨w, Ω'_l, hop_l, hrel, hfinal⟩ := EvalOp.toLLBC hinv hEnv hop
-      exact ⟨.box w, Ω'_l, .new (by simp [BC.Rvalue.subst]) hop_l rfl, .box rfl hrel rfl, hfinal⟩
+      obtain ⟨id_box, hfresh⟩ := LLBC.BoxId.exists_fresh (Ω'_l.boxSet ∪ w.boxSet)
+      exact ⟨.box id_box w, Ω'_l, .new (by simp [BC.Rvalue.subst]) hop_l hfresh rfl,
+        .box rfl hrel rfl, hfinal⟩
 
 private theorem shared_project_context {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
     {Ω_r : Env} {Ω_l : LLBC.Env} {π π' : Path} {π_l : LLBC.Path}
@@ -282,7 +285,8 @@ theorem EvalRv.context_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hrv; subst hv
       obtain ⟨w, Ω'_l, hop_l, hrel, hfinal, hevol⟩ :=
         OperandSimulation.weak_evalOp_transfer hop hctx hEnv
-      exact ⟨.box w, Ω'_l, .new (by simp [BC.Rvalue.subst]) hop_l rfl,
+      obtain ⟨id_box, hfresh⟩ := LLBC.BoxId.exists_fresh (Ω'_l.boxSet ∪ w.boxSet)
+      exact ⟨.box id_box w, Ω'_l, .new (by simp [BC.Rvalue.subst]) hop_l hfresh rfl,
         .box rfl hrel rfl, hfinal⟩
 
 end BorrowCheck.LLBCA

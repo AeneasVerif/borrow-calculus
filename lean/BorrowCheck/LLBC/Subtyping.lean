@@ -20,8 +20,8 @@ inductive Overwritable : Env → Value → Prop where
   | adt : ∀ {Ω : Env} {v : Value} {Τ : String} {n : Nat}
       {τs : List BC.Value} {vs : List Value},
       v = .adt Τ n τs vs → (∀ w ∈ vs, Overwritable Ω w) → Overwritable Ω v
-  | box : ∀ {Ω : Env} {v v₀ : Value},
-      v = .box v₀ → Overwritable Ω v
+  | box : ∀ {Ω : Env} {v v₀ : Value} {id_box : BoxId},
+      v = .box id_box v₀ → Overwritable Ω v
   | mutBorrow : ∀ {Ω : Env} {v v₀ : Value} {ℓ : LoanId},
       v = .mutBorrow ℓ v₀ → Overwritable Ω v
   | shrBorrow : ∀ {Ω : Env} {v : Value} {ℓ : LoanId} {P : Projs} {τ : BC.Value},
@@ -50,8 +50,8 @@ inductive Subtype : Finset LoanId → Value → Value → Prop where
   | mutBorrow : ∀ {Λ : Finset LoanId} {v v' v₀ v'₀ : Value} {ℓ : LoanId},
       v = .mutBorrow ℓ v₀ → v' = .mutBorrow ℓ v'₀ →
       Subtype (insert ℓ Λ) v₀ v'₀ → Subtype Λ v v'
-  | box : ∀ {Λ : Finset LoanId} {v v' v₀ v'₀ : Value},
-      v = .box v₀ → v' = .box v'₀ →
+  | box : ∀ {Λ : Finset LoanId} {v v' v₀ v'₀ : Value} {id_box : BoxId},
+      v = .box id_box v₀ → v' = .box id_box v'₀ →
       Subtype Λ v₀ v'₀ → Subtype Λ v v'
   | shrLoan : ∀ {Λ : Finset LoanId} {v v' v₀ v'₀ : Value} {ℓ : LoanId},
       v = .shrLoan ℓ v₀ → v' = .shrLoan ℓ v'₀ →

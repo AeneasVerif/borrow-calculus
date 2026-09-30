@@ -43,7 +43,7 @@ theorem Overwritable.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
   | box hv =>
       subst hv
       rw [ToLLBC.cases_iff] at he
-      obtain ⟨w, rfl, he⟩ := he
+      obtain ⟨id_box, w, rfl, he⟩ := he
       exact .box rfl
   | adt hv h ih =>
       rename_i Τ n cons αs τs υs

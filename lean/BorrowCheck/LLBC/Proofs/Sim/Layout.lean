@@ -343,7 +343,7 @@ theorem Value.WellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
             by simpa only [Value.toBC] using hc.trans hlink⟩
   | box v =>
       rw [ToLLBC.cases_iff] at he
-      obtain ⟨w_c, rfl, he⟩ := he
+      obtain ⟨id_box, w_c, rfl, he⟩ := he
       simp only [Value.WellFormed] at hw
       obtain ⟨τ_l, hl, hc⟩ := Value.WellFormed.layout_toLLBC hD hΔ hw he
       simp only [LLBC.Value.HasLayout] at hl
@@ -652,7 +652,7 @@ theorem Value.WeakWellFormed.layout_toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx}
             by simpa only [Value.toBC] using hc.trans (weak_compat_layout hD hwv ht)⟩
   | box v =>
       rw [ToLLBC.cases_iff] at he
-      obtain ⟨w_c, rfl, he⟩ := he
+      obtain ⟨id_box, w_c, rfl, he⟩ := he
       simp only [Value.WeakWellFormed] at hw
       obtain ⟨τ_l, hl, hc⟩ := Value.WeakWellFormed.layout_toLLBC hD hΔ hw he
       simp only [LLBC.Value.HasLayout] at hl

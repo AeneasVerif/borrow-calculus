@@ -15,6 +15,10 @@ structure LoanId where
   id : Nat
   deriving DecidableEq, Inhabited
 
+structure BoxId where
+  id : Nat
+  deriving DecidableEq, Inhabited
+
 def digitToSubscript (c : Char) : Char :=
   match c with
   | '0' => '₀' | '1' => '₁' | '2' => '₂' | '3' => '₃' | '4' => '₄'
@@ -29,6 +33,12 @@ instance : Repr LoanId where
 
 instance : ToString LoanId where
   toString ℓ := s!"ℓ{toSubscript ℓ.id}"
+
+instance : Repr BoxId where
+  reprPrec id_box _ := s!"id_box{toSubscript id_box.id}"
+
+instance : ToString BoxId where
+  toString id_box := s!"id_box{toSubscript id_box.id}"
 
 abbrev Binder := BC.Binder
 abbrev Literal := BC.Literal.Val
@@ -49,7 +59,7 @@ inductive Value where
   | cyclicResLoan : LoanId → BC.Value → Value → Value
   | shrLoan : LoanId → Value → Value
   | shrBorrow : LoanId → Projs → BC.Value → Value
-  | box : Value → Value
+  | box : BoxId → Value → Value
   | adt : String → Nat → List BC.Value → List Value → Value
   | bot : BC.Value → Value
   deriving Inhabited
@@ -63,7 +73,7 @@ def Value.loans : Value → List LoanId
   | .mutBorrow ℓ v | .cyclicMutBorrow ℓ _ v | .shrLoan ℓ v => ℓ :: v.loans
   | .resBorrow ℓ _ | .cyclicResBorrow ℓ _ => [ℓ]
   | .resLoan ℓ v _ | .cyclicResLoan ℓ _ v => ℓ :: v.loans
-  | .box v => v.loans
+  | .box _ v => v.loans
 
 def Values.loans : List Value → List LoanId
   | [] => []
@@ -73,6 +83,25 @@ end
 @[typst "loansOf" [true] false]
 def Value.loanSet (v : Value) : Finset LoanId :=
   v.loans.toFinset
+
+mutual
+/-- Box identifiers in every nested value, independently of loan identifiers. -/
+def Value.boxes : Value → List BoxId
+  | .lit _ | .bot _ | .mutLoan .. | .cyclicMutLoan ..
+  | .shrBorrow .. | .resBorrow .. | .cyclicResBorrow .. => []
+  | .tuple vs | .adt _ _ _ vs => Values.boxes vs
+  | .mutBorrow _ v | .cyclicMutBorrow _ _ v | .shrLoan _ v
+  | .resLoan _ v _ | .cyclicResLoan _ _ v => v.boxes
+  | .box id_box v => id_box :: v.boxes
+
+def Values.boxes : List Value → List BoxId
+  | [] => []
+  | v :: vs => v.boxes ++ Values.boxes vs
+end
+
+@[typst "boxesOf" [true] false]
+def Value.boxSet (v : Value) : Finset BoxId :=
+  v.boxes.toFinset
 
 inductive EnvElem where
   | binding : Binder → Value → EnvElem
@@ -137,6 +166,10 @@ def Env.loans (Ω : Env) : List LoanId :=
 def Env.loanSet (Ω : Env) : Finset LoanId :=
   Ω.loans.toFinset
 
+@[typst "boxesOf" [true] false]
+def Env.boxSet (Ω : Env) : Finset BoxId :=
+  (Ω.bindings.flatMap fun (_, v) => v.boxes).toFinset
+
 @[typst "efresh" [true, true] false]
 def Env.FreshLoan (Ω : Env) (ℓ : LoanId) : Prop :=
   ℓ ∉ Ω.loans
@@ -183,7 +216,7 @@ attribute [typst "vrl" [true, false, true]] Value.resLoan
 attribute [typst "vcrl" [true, true, false]] Value.cyclicResLoan
 attribute [typst "vsl" [true, false]] Value.shrLoan
 attribute [typst "vsb" [true, false, true]] Value.shrBorrow
-attribute [typst "vbox" [false]] Value.box
+attribute [typst "vbox" [true, false]] Value.box
 attribute [typst "vadt" [true, true, true, true]] Value.adt
 attribute [typst "vbot" [true] false] Value.bot
 attribute [typst "ebinding" [true, true]] EnvElem.binding

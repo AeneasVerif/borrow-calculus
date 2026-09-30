@@ -96,11 +96,11 @@ inductive EvalStmt (D : BC.DeclCtx) : Env → Nat → BC.Statement → Outcome �
       o = .state .unit Ω' →
       EvalStmt D Ω n s o
   | free : ∀ {Ω Ω₁ Ω' : Env} {n : Nat} {s : BC.Statement} {o : Outcome}
-      {p : BC.Place} {v : Value} {π : Path} {τ_bot : BC.Value},
+      {p : BC.Place} {v : Value} {id_box : BoxId} {π : Path} {τ_bot : BC.Value},
       s = .free p →
-      Place Ω p .mut (.box v) π →
+      Place Ω p .mut (.box id_box v) π →
       Overwritable Ω v →
-      (Value.box v).Compatible D τ_bot →
+      (Value.box id_box v).Compatible D τ_bot →
       EnvWrite Ω π (.bot τ_bot) Ω₁ →
       Ω' = Ω₁.pushAnon v →
       o = .state .unit Ω' →

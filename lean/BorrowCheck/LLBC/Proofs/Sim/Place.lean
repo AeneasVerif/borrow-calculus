@@ -137,7 +137,7 @@ theorem PlaceEval.toLLBC {D : BC.DeclCtx} {Δ : TyVarCtx} {Γ : BC.LftCtx}
       subst hv
       subst hP
       rw [ToLLBC.cases_iff] at hrel
-      obtain ⟨w₀, rfl, hrel⟩ := hrel
+      obtain ⟨id_box, w₀, rfl, hrel⟩ := hrel
       obtain ⟨hr₀, hl₀, hπ₀⟩ := extend_prefix (Qi := [.deref]) hr hl hπ
         (.derefBox rfl rfl (.base rfl rfl)) (.derefBox rfl rfl (.base rfl rfl))
         (by simp [Value.pathToLLBC])

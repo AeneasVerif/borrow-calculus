@@ -13,7 +13,7 @@ namespace BorrowCheck.LLBC
     layout metadata. It includes values in anonymous bindings and outer frames. -/
 def Value.SharedBorrowTypes (P : BC.Value → Prop) : Value → Prop
   | .shrBorrow _ _ τ => P τ
-  | .box v | .mutBorrow _ v | .shrLoan _ v | .cyclicMutBorrow _ _ v
+  | .box _ v | .mutBorrow _ v | .shrLoan _ v | .cyclicMutBorrow _ _ v
   | .resLoan _ v _ | .cyclicResLoan _ _ v =>
       v.SharedBorrowTypes P
   | .tuple vs | .adt _ _ _ vs => ∀ v ∈ vs, v.SharedBorrowTypes P
