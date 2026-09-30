@@ -43,8 +43,10 @@ However:
 - only do so when I allow it or instruct it explicitly
 - use at most one agent at a time (we don't want several agents working on the
   proofs in parallel)
-- always use the best possible agents (currently: **Claude Opus 5** (`claude-opus-5`)),
+- by default, use **GPT-6 Astra** (`gpt-6-astra`),
   with `reasoning_effort: high` and `context_tier: long_context`.
+
+An explicit user model choice overrides this default for that session.
 
 ## Always use Lean MCP
 
