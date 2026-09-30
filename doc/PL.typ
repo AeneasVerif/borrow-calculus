@@ -62,10 +62,10 @@ $
     & #pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$) && "ADT value" \
     & #vbot($tau$) && "bottom (with layout)" \
     & #pvptr($pi$, $tau$) && "pointer (with layout)" \
-  #kw("bid") &&& "block identifier" \
+  id_"block" &&& "block identifier" \
   #kw("block") ::=& v | #kw("freed") && "valid or freed block" \
-  H ::=& {#ov($#kw("bid") |-> #kw("block")$)} && "heap (finite partial map)" \
-  e ::=& x |-> #kw("bid") | #eframe && "environment element" \
+  H ::=& {#ov($id_"block" |-> #kw("block")$)} && "heap (finite partial map)" \
+  e ::=& x |-> id_"block" | #eframe && "environment element" \
   Omega ::=& [] | e :: Omega && "environment" \
   S ::=& (H, Omega) && "state"
 $
@@ -80,16 +80,16 @@ $
   #env($(H, Omega)$) &:= Omega
 $
 
-We use the standard notations $H[#kw("bid")]$ and
-$H[#kw("bid") := #kw("block")]$ for lookups and updates, respectively.
+We use the standard notations $H[id_"block"]$ and
+$H[id_"block" := #kw("block")]$ for lookups and updates, respectively.
 
 *Paths:*
 $
   Pi ::=& #pempty | .i :: Pi &"          "& "field projection sequence" \
-  pi ::=& (#kw("bid"), Pi) && "physical path"
+  pi ::=& (id_"block", Pi) && "physical path"
 $
 $
-  (#kw("bid"), Pi) pconcat Q := (#kw("bid"), Pi pconcat Q).
+  (id_"block", Pi) pconcat Q := (id_"block", Pi pconcat Q).
 $
 
 Paths are simply sequences of projections starting at a block id.
@@ -121,8 +121,8 @@ $
 
 Variable lookups stop at the first frame (they are not defined for #eframe):
 $
-  #kw("lookup") ((x |-> #kw("bid")) :: Omega, x) &:= #kw("bid") \
-  #kw("lookup") ((y |-> #kw("bid")) :: Omega, x)
+  #kw("lookup") ((x |-> id_"block") :: Omega, x) &:= id_"block" \
+  #kw("lookup") ((y |-> id_"block") :: Omega, x)
     &:= #kw("lookup") (Omega, x) quad (x != y)
 $
 
@@ -131,9 +131,9 @@ $
 #figure(
   rules2(
     $ #nrule(name: [Read-Base],
-      $H [#kw("bid")] = v$,
+      $H [id_"block"] = v$,
       $#vread($v$, $Pi$, $w$)$,
-      $#sread($H$, $(#kw("bid"), Pi)$, $w$)$) $,
+      $#sread($H$, $(id_"block", Pi)$, $w$)$) $,
     $ #nrule(name: [Read-Empty],
       $$,
       $#vread($v$, $#pempty$, $v$)$) $,
@@ -152,9 +152,9 @@ $
 #figure(
   grid(columns: 2, row-gutter: 1.2em,
     $ #nrule(name: [Write-Base],
-      $H [#kw("bid")] = v$,
+      $H [id_"block"] = v$,
       $#vwrite($v$, $Pi$, $w$, $v'$)$,
-      $#swrite($H$, $(#kw("bid"), Pi)$, $w$, $H [#kw("bid") := v']$)$) $,
+      $#swrite($H$, $(id_"block", Pi)$, $w$, $H [id_"block" := v']$)$) $,
     $ #nrule(name: [Write-Empty],
       $#vwrite($v$, $#pempty$, $w$, $w$)$) $,
     $ #nrule(name: [Write-FieldTuple],
@@ -184,9 +184,9 @@ $
   grid(columns: 2, row-gutter: 1.2em,
     grid.cell(colspan: 2,
     $ #nrule(name: [Place-Base],
-      $#kw("lookup") (#env($S$), x) = #kw("bid")$,
-      $#sread($S$, $(#kw("bid"), #pempty)$, $v$)$,
-      $#placeval($S$, $(#kw("bid"), #pempty)$, $v$, $P$, $w$, $pi$)$,
+      $#kw("lookup") (#env($S$), x) = id_"block"$,
+      $#sread($S$, $(id_"block", #pempty)$, $v$)$,
+      $#placeval($S$, $(id_"block", #pempty)$, $v$, $P$, $w$, $pi$)$,
       $#place($S$, $(x, P)$, $w$, $pi$)$) $),
     $ #nrule(name: [PlaceProj-Base],
       $$,
@@ -283,10 +283,10 @@ Rvalues may allocate blocks, so their judgement update the state.
       $#eval($S$, $#ebrw($p$)$, $#pvptr($pi$, $tau$)$, $S$)$) $,
     $ #nrule(name: [Rv-New],
       $#evalop($S$, $o p$, $v$)
-        quad #kw("bid") in.not #dom($#heap($S$)$)$,
-      $pi = (#kw("bid"), #pempty)$,
+        quad id_"block" in.not #dom($#heap($S$)$)$,
+      $pi = (id_"block", #pempty)$,
       $tau = #tbox($#layout($v$)$)$,
-      $S' = #setheap($S$, $#heap($S$) [#kw("bid") := v]$)$,
+      $S' = #setheap($S$, $#heap($S$) [id_"block" := v]$)$,
       $#eval($S$, $#enew($o p$)$, $#pvptr($pi$, $tau$)$, $S'$)$) $,
     $ #nrule(name: [Rv-BoolNeg],
       $#evalop($S$, $o p$, $v_"bool"$)$,
@@ -339,10 +339,10 @@ the fuel is exhausted.
       $#swrite($S_1$, $pi$, $v_"rv"$, $S_2$)$,
       $#stmt($S$, $n$, $#eassign($p$, $r v$)$, $(#runit, S_2)$)$) $,
     $ #nrule(name: [Eval-Free],
-      $#place($S$, $p$, $#pvptr($(#kw("bid"), #pempty)$, $tau$)$, $pi$)$,
-      $#heap($S$) [#kw("bid")] = v$,
-      $forall x. thin (x |-> #kw("bid")) in.not #env($S$)$,
-      $S' = #setheap($S$, $#heap($S$) [#kw("bid") := #kw("freed")]$)$,
+      $#place($S$, $p$, $#pvptr($(id_"block", #pempty)$, $tau$)$, $pi$)$,
+      $#heap($S$) [id_"block"] = v$,
+      $forall x. thin (x |-> id_"block") in.not #env($S$)$,
+      $S' = #setheap($S$, $#heap($S$) [id_"block" := #kw("freed")]$)$,
       $#stmt($S$, $n$, $#efree($p$)$,
         $(#runit, S')$)$) $,
     grid.cell(colspan: 2,
@@ -435,9 +435,9 @@ $
       $#allocframe($(H, Omega)$, $[]$, $(H, #eframe :: Omega)$)$) $,
     $ #nrule(name: [AllocFrame-Cons],
       $#allocframe($(H, Omega)$, $#kw("vars")$, $(H', Omega')$)$,
-      $#kw("bid") in.not #dom($H'$)$,
-      $H'' = H' [#kw("bid") := v]$,
-      $Omega'' = (x |-> #kw("bid")) :: Omega'$,
+      $id_"block" in.not #dom($H'$)$,
+      $H'' = H' [id_"block" := v]$,
+      $Omega'' = (x |-> id_"block") :: Omega'$,
       $#allocframe($(H, Omega)$, $(x, v) :: #kw("vars")$,
         $(H'', Omega'')$)$) $,
     $ #nrule(name: [PopFrame-Frame],
@@ -445,8 +445,8 @@ $
       $#pop($(H, #eframe :: Omega)$, $(H, Omega)$)$) $,
     $ #nrule(name: [PopFrame-Binding],
       $#pop($(H, Omega)$, $(H', Omega')$)$,
-      $H'' = H' [#kw("bid") := #kw("freed")]$,
-      $#pop($(H, (x |-> #kw("bid")) :: Omega)$,
+      $H'' = H' [id_"block" := #kw("freed")]$,
+      $#pop($(H, (x |-> id_"block") :: Omega)$,
         $(H'', Omega')$)$) $,
   ),
   caption: [Stack allocation and deallocation],
