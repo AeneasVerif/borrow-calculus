@@ -212,6 +212,11 @@ partial def ppTypst (e : Expr) : TypstM String := do
     return translateNameAux decl.userName (!ty.isAppOf ``List)
   | .lit (.natVal n) => return toString n
   | .lit (.strVal s) => return s
+  | .lam .. =>
+    return ← lambdaTelescope e fun xs body => do
+      let names ← xs.mapM fun x => do
+        return translateName (← x.fvarId!.getDecl).userName
+      return s!"({String.intercalate ", " names.toList} |-> {← ppTypst body})"
   | _ =>
     if e.isConstOf ``Bool.true then
       return "#lltrue"
@@ -222,6 +227,8 @@ partial def ppTypst (e : Expr) : TypstM String := do
     -- reference spells out as the keyword.
     if e.isConstOf ``True then
       return "#lltrue"
+    if e.isConstOf ``False then
+      return "#llfalse"
     -- A non-dependent `∀` is an implication: render it with an arrow rather
     -- than as a quantifier over an anonymous binder.
     if e.isArrow then
@@ -233,17 +240,20 @@ partial def ppTypst (e : Expr) : TypstM String := do
           let constraintTy ← inferType xs[1]!
           let (constraintFn, constraintArgs) := constraintTy.getAppFnArgs
           let name := translateName (← xs[0]!.fvarId!.getDecl).userName
-          if constraintFn == ``LT.lt then
+          if constraintFn == ``LT.lt &&
+              constraintArgs[constraintArgs.size - 2]! == xs[0]! then
             let upper := constraintArgs[constraintArgs.size - 1]!
             return some s!"forall {name} < {← ppTypst upper}, {← ppTypst body}"
-          if constraintFn == ``Membership.mem then
+          if constraintFn == ``Membership.mem &&
+              constraintArgs[constraintArgs.size - 1]! == xs[0]! then
             let collection := constraintArgs[constraintArgs.size - 2]!
             return some s!"forall {name} in {← ppTypst collection}, {← ppTypst body}"
           -- `∀ x (hx : x ∉ s), P`: the negated membership binder is spelled the
           -- same way in the reference, with `∉` under the quantifier.
           if constraintFn == ``Not && constraintArgs.size == 1 then
             let (innerFn, innerArgs) := constraintArgs[0]!.getAppFnArgs
-            if innerFn == ``Membership.mem then
+            if innerFn == ``Membership.mem &&
+                innerArgs[innerArgs.size - 1]! == xs[0]! then
               let collection := innerArgs[innerArgs.size - 2]!
               return some
                 s!"forall {name} in.not {← ppTypst collection}, {← ppTypst body}"
@@ -349,6 +359,9 @@ partial def ppTypst (e : Expr) : TypstM String := do
         {← ppArg args[args.size - 2]!}\\)"
     if fn == ``List.reverse then
       return s!"#kw(\"reverse\")\\({← ppArg args[args.size - 1]!}\\)"
+    if fn == ``List.zip then
+      return s!"#kw(\"zip\")\\({← ppArg args[args.size - 2]!}, \
+        {← ppArg args[args.size - 1]!}\\)"
     if fn == ``List.range then
       return s!"#kw(\"range\")\\({← ppArg args[args.size - 1]!}\\)"
     if fn == ``List.map then
@@ -428,8 +441,8 @@ partial def ppTypst (e : Expr) : TypstM String := do
       | none =>
         let (innerFn, innerArgs) := args[0]!.getAppFnArgs
         if innerFn == ``Membership.mem then
-          return s!"{← ppTypst innerArgs[innerArgs.size - 1]!} in.not \
-            {← ppTypst innerArgs[innerArgs.size - 2]!}"
+          return s!"{← ppArg innerArgs[innerArgs.size - 1]!} in.not \
+            {← ppArg innerArgs[innerArgs.size - 2]!}"
         return s!"not ({← ppTypst args[0]!})"
     if fn == ``Exists then
       -- `∃ x, body`: open the binder(s) and render as `exists x, body`.

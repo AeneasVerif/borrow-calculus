@@ -34,15 +34,8 @@ def Outcome.lift : Outcome → Option Outcome
     Names outside the signature are unchanged. -/
 @[typst "llbcCallSubst" [true, true, true] false]
 def FunDecl.callSubst (f_d : BC.FunDecl) (αs : List BC.Lifetime)
-    (τs : List BC.Value) : BC.Subst where
-  lft α :=
-    match f_d.lifetimes.findIdx? (fun β => decide (β = α)) with
-    | some i => (αs[i]?).getD α
-    | none => α
-  ty a :=
-    match f_d.typeVars.findIdx? (fun b => b == a) with
-    | some j => (τs[j]?).getD (.var a)
-    | none => .var a
+    (τs : List BC.Value) : BC.Subst :=
+  BC.Subst.ofParams f_d.lifetimes f_d.typeVars αs τs
 
 /-- Initial callee bindings, in reverse declaration order. Call-Init supplies
     the argument-count premise, so the zip includes every declared input. -/

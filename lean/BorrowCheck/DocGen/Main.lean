@@ -26,6 +26,7 @@ unsafe def main : IO Unit := do
       { module := `BorrowCheck.LLBC.Defs },
       { module := `BorrowCheck.LLBCA.Defs },
       { module := `BorrowCheck.LLBCA.Proofs.Subtyping },
+      { module := `BorrowCheck.PL.Defs },
       { module := `BorrowCheck.DocGen.Sections },
       { module := `BorrowCheck.DocGen.ToTypst }]
     {} (trustLevel := 1024) (loadExts := true)

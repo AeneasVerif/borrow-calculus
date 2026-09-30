@@ -3,6 +3,7 @@ import BorrowCheck.BC.Proofs.Lifetime
 import BorrowCheck.LLBC.Defs
 import BorrowCheck.LLBCA.Defs
 import BorrowCheck.LLBCA.Proofs.Subtyping
+import BorrowCheck.PL.Defs
 
 /-!
 # Document structure: ordered sections
@@ -13,7 +14,8 @@ title paired with the ordered list of `@[rules ...]`-annotated judgements to emi
 The order within each section follows the hand-written Typst reference:
 * the Borrow Calculus section follows `doc/BC/*.typ`;
 * the LLBC section follows `doc/Proofs/llbc.typ`;
-* the LLBC^α section follows `doc/Proofs/llbca.typ`.
+* the LLBC^α section follows `doc/Proofs/llbca.typ`;
+* the PL section follows `doc/Proofs/pl.typ`.
 -/
 
 namespace BorrowCheck.DocGen
@@ -52,6 +54,11 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.RawDirectRefine, ``LLBCA.RawUpdateView,
         ``LLBCA.EvalOp, ``LLBCA.EvalRv, ``LLBCA.EvalStmt, ``LLBCA.EvalBlock,
         ``LLBCA.Value.EndLifetimes,
-        ``LLBCA.DirectReorg, ``LLBCA.DirectReorgEnd ]) ]
+        ``LLBCA.DirectReorg, ``LLBCA.DirectReorgEnd ])
+  , ("Pointer Language (PL)",
+      [ ``PL.Read, ``PL.Write, ``PL.PlaceEval,
+        ``PL.EvalOp, ``PL.EvalRv,
+        ``PL.EvalStmt, ``PL.EvalBlock,
+        ``PL.AllocFrame, ``PL.PopFrame, ``PL.CallInit ]) ]
 
 end BorrowCheck.DocGen

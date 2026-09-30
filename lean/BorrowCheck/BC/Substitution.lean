@@ -29,6 +29,20 @@ structure Subst where
   /-- `σ(a)`: the type variable `a` is instantiated by `σ(a)`. -/
   ty : String → Value
 
+/-- Substitute supplied signature arguments, leaving unbound names unchanged.
+    Evaluation rules check both argument counts before using this substitution. -/
+@[typst "signatureSubst" [true, true, true, true] false]
+def Subst.ofParams (lifetimes : List Lifetime) (typeVars : List String)
+    (αs : List Lifetime) (τs : List Value) : Subst where
+  lft α :=
+    match lifetimes.findIdx? (fun β => decide (β = α)) with
+    | some i => (αs[i]?).getD α
+    | none => α
+  ty a :=
+    match typeVars.findIdx? (fun b => b == a) with
+    | some j => (τs[j]?).getD (.var a)
+    | none => .var a
+
 /-- `σ(α)`: the renaming of a lifetime. A wrapper around the projection, so that
     document generation renders the application rather than the field. -/
 @[typst "tsubst" [true, true] false]
