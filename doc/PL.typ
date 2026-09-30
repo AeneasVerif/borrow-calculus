@@ -9,4 +9,452 @@
 
 #align(center, text(size: 24pt, weight: "bold")[The Pointer Language])
 
-#include "Proofs/pl.typ"
+#import "helpers.typ": *
+
+#let pvptr(p, t) = $#kw("ptr") thin #p thin #t$
+#let pvadt(t, n, ts, vs) = $#dcons(t, n) chevron.l #ts chevron.r \(#vs\)$
+#let layout(v) = llbcLayout($cal(D)$, v)
+#let compat(t, u) = jcompat($cal(D)$, t, u)
+#let erased-args(t) = $(#ov($#lerased$))_(#dfield(t, "lifetimes").#kw("length"))$
+#let heap(s) = $#s.#kw("heap")$
+#let env(s) = $#s.#kw("env")$
+#let setheap(s, h) = $\(#h, #env(s)\)$
+#let dom(h) = $#kw("dom") \(#h\)$
+#let sread(s, p, v) = $tack.r #s [#p] = #v$
+#let swrite(s, p, v, s2) = $cal(D) tack.r #s [#p] <- #v => #s2$
+#let vread(v, ps, w) = $tack.r #v [#ps] = #w$
+#let vwrite(v, ps, w, v2) = $cal(D) tack.r #v [#ps] <- #w => #v2$
+#let place(s, p, v, pi) = $#s tack.r #p => #v, #pi$
+#let placeval(s, pi, v, ps, w, pi2) = $
+  #s tack.r #pi, #v [#ps] => #w, #pi2$
+#let evalop(s, e, v) = $cal(D), #s tack.r #e arrow.b.double #v$
+#let eval(s, e, v, s2) = $cal(D), #s tack.r #e arrow.b.double #v, #s2$
+#let stmt(s, n, term, out) = $cal(D), #s tack.r_#n #term arrow.b.double #out$
+#let allocframe(s, bs, s2) = $
+  #kw("alloc_frame") \(#s, #bs\) = #s2$
+#let callinit(s, f, ls, ts, ops, s2, b) = $
+  #kw("init_call") cal(D) thin #s thin #f thin #ls thin #ts thin #ops = #s2, #b$
+#let pop(s, s2) = $#kw("pop_frame") \(#s\) = #s2$
+#let rules2(columns: (1fr, 1fr), ..rs) = {
+  grid(columns: columns, column-gutter: 1em, row-gutter: 1.2em, ..rs)
+}
+
+= Values and states
+
+PL operates on the same AST and declaration context $cal(D)$ as BC, but defines a
+different semantics that models borrows as pointers and ignores lifetimes.
+We use BC types purely for layout information.
+
+*Values, environments, and states:*
+$
+  v ::=& &"          "& "value" \
+    & #kw("true") | #kw("false") | #kw("0u32") | #kw("1u32") | ... && "literal values" \
+    & (#ov($v$)) && "tuple" \
+    & #pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$) && "ADT value" \
+    & #vbot($tau$) && "bottom (with layout)" \
+    & #pvptr($pi$, $tau$) && "pointer (with layout)" \
+  #kw("bid") &&& "block identifier" \
+  #kw("block") ::=& v | #kw("freed") && "valid or freed block" \
+  H ::=& {#ov($#kw("bid") |-> #kw("block")$)} && "heap (finite partial map)" \
+  e ::=& x |-> #kw("bid") | #eframe && "environment element" \
+  Omega ::=& [] | e :: Omega && "environment" \
+  S ::=& (H, Omega) && "state"
+$
+
+PL uses a structured memory model: a block (or allocation) id either maps
+to a value or is marked as `freed` so as not to reuse its id,
+while stack variables map to block ids.
+
+*State projections:*
+$
+  #heap($(H, Omega)$) &:= H \
+  #env($(H, Omega)$) &:= Omega
+$
+
+We use the standard notations $H[#kw("bid")]$ and
+$H[#kw("bid") := #kw("block")]$ for lookups and updates, respectively.
+
+*Paths:*
+$
+  Pi ::=& #pempty | .i :: Pi &"          "& "field projection sequence" \
+  pi ::=& (#kw("bid"), Pi) && "physical path"
+$
+$
+  (#kw("bid"), Pi) pconcat Q := (#kw("bid"), Pi pconcat Q).
+$
+
+Paths are simply sequences of projections starting at a block id.
+
+== Layout
+
+We define a function that computes the layout (a BC type) of a PL value.
+Note that the layout stored in a pointer is not the layout of the pointee but the layout
+of the full pointer: we do this because a pointer may represent a shared/mutable/reserved
+borrow or a box, and the compatibility relation over BC types distinguishes these cases.
+
+$
+  #layout($v_"lit"$) &:= tau_"lit" \
+  #layout($(#ov($v$))$) &:= (#ov($#layout($v$)$)) \
+  #layout($#pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$)
+    &:= #tadt($Tau$, $#erased-args($T_d$)$, $#ov($tau$)$)
+      quad ("where" #dlookup($cal(D)$, $Tau$) = T_d) \
+  #layout($#vbot($tau$)$) &:= tau \
+  #layout($#pvptr($pi$, $tau$)$) &:= tau
+$
+
+== Variable lookup
+
+Variable lookups stop at the first frame (they are not defined for #eframe):
+$
+  #kw("lookup") ((x |-> #kw("bid")) :: Omega, x) &:= #kw("bid") \
+  #kw("lookup") ((y |-> #kw("bid")) :: Omega, x)
+    &:= #kw("lookup") (Omega, x) quad (x != y)
+$
+
+= Path access
+
+#figure(
+  rules2(
+    $ #nrule(name: [Read-Base],
+      $#heap($S$) [#kw("bid")] = v$,
+      $#vread($v$, $Pi$, $w$)$,
+      $#sread($S$, $(#kw("bid"), Pi)$, $w$)$) $,
+    $ #nrule(name: [Read-Empty],
+      $$,
+      $#vread($v$, $#pempty$, $v$)$) $,
+    $ #nrule(name: [Read-FieldTuple],
+      $i < #ov($v_i$).#kw("length")$,
+      $#vread($v_i$, $Pi$, $w$)$,
+      $#vread($(#ov($v_i$))$, $.i :: Pi$, $w$)$) $,
+    $ #nrule(name: [Read-FieldAdt],
+      $i < #ov($v_i$).#kw("length")$,
+      $#vread($v_i$, $Pi$, $w$)$,
+      $#vread($(#pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_i$)$))$, $.i :: Pi$, $w$)$) $,
+  ),
+  caption: [Path reads rules],
+)
+
+#figure(
+  grid(columns: 2, row-gutter: 1.2em,
+    $ #nrule(name: [Write-Base],
+      $#heap($S$) [#kw("bid")] = v$,
+      $#vwrite($v$, $Pi$, $w$, $v'$)$,
+      $#swrite($S$, $(#kw("bid"), Pi)$, $w$,
+        $#setheap($S$, $#heap($S$) [#kw("bid") := v']$)$)$) $,
+    $ #nrule(name: [Write-Empty],
+      $#vwrite($v$, $#pempty$, $w$, $w$)$) $,
+    $ #nrule(name: [Write-FieldTuple],
+      $i < #ov($v$).#kw("length")$,
+      $#vwrite($v_i$, $Pi$, $w$, $v'_i$)$,
+      $#vwrite($(#ov($v$))$, $.i :: Pi$, $w$, $(#ov($v$) [i := v'_i])$)$) $,
+    $ #nrule(name: [Write-FieldAdt],
+      $i < #ov($v$).#kw("length")$,
+      $#vwrite($v_i$, $Pi$, $w$, $v'_i$)$,
+      $#vwrite($(#pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$))$, $.i :: Pi$, $w$,
+        $#pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$) [i := v'_i]$)$)$) $,
+  ),
+  caption: [Path writes rules],
+)
+
+= Place evaluation
+
+#figure(
+  grid(columns: 2, row-gutter: 1.2em,
+    grid.cell(colspan: 2,
+    $ #nrule(name: [Place-Base],
+      $#kw("lookup") (#env($S$), x) = #kw("bid")$,
+      $#sread($S$, $(#kw("bid"), #pempty)$, $v$)$,
+      $#placeval($S$, $(#kw("bid"), #pempty)$, $v$, $P$, $w$, $pi$)$,
+      $#place($S$, $(x, P)$, $w$, $pi$)$) $),
+    $ #nrule(name: [PlaceProj-Base],
+      $$,
+      $#placeval($S$, $pi$, $v$, $#pempty$, $v$, $pi$)$) $,
+    $ #nrule(name: [PlaceProj-Deref],
+      $#sread($S$, $pi_b$, $v$)$,
+      $#placeval($S$, $pi_b$, $v$, $P$, $w$, $pi'$)$,
+      $#placeval($S$, $pi$, $(#pvptr($pi_b$, $tau$))$, $* :: P$, $w$, $pi'$)$) $,
+    $ #nrule(name: [PlaceProj-Field-Tuple],
+      $i < #ov($v_i$).#kw("length")$,
+      $#placeval($S$, $pi pconcat [.i]$, $v_i$, $P$, $w$, $pi'$)$,
+      $#placeval($S$, $pi$, $(#ov($v_i$))$, $.i :: P$, $w$, $pi'$)$) $,
+    $ #nrule(name: [PlaceProj-Field-Adt],
+      $i < #ov($v_i$).#kw("length")$,
+      $#placeval($S$, $pi pconcat [.i]$, $v_i$, $P$, $w$, $pi'$)$,
+      $#placeval($S$, $pi$, $(#pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v_i$)$))$,
+        $.i :: P$, $w$, $pi'$)$) $,
+  ),
+  caption: [Place evaluation rules],
+)
+
+= Operand and rvalue evaluation
+
+Evaluating an operand does not update the state.
+Both `move` and `copy` perform the equivalent of a `memcpy`: they unconditionally
+duplicate the value as is, even if the value contains $bot$.
+
+#figure(
+  grid(columns: 2, row-gutter: 1.2em,
+    $ #nrule(name: [Op-Literal],
+      $$,
+      $#evalop($S$, $v_(l i t)$, $v_(l i t)$)$) $,
+    $ #nrule(name: [Op-Move],
+      $#place($S$, $p$, $v$, $pi$)$,
+      $#evalop($S$, $#emove($p$)$, $v$)$) $,
+    $ #nrule(name: [Op-Copy],
+      $#place($S$, $p$, $v$, $pi$)$,
+      $#evalop($S$, $#ecopy($p$)$, $v$)$) $,
+    $ #nrule(name: [Op-Tuple],
+      $#ov($o p$).#kw("length") = #ov($v$).#kw("length")$,
+      $forall i < #ov($o p$).#kw("length"). thin #evalop($S$, $o p_i$, $v_i$)$,
+      $#evalop($S$, $(#ov($o p$))$, $(#ov($v$))$)$) $,
+    grid.cell(colspan: 2,
+    $ #nrule(name: [Op-Cons],
+      $#dlookup($cal(D)$, $Tau$) = T_d
+        quad n < #dfield($T_d$, "constructors").#kw("length")$,
+      $#ov($alpha$).#kw("length") = #dfield($T_d$, "lifetimes").#kw("length")
+        quad #ov($tau$).#kw("length") = #dfield($T_d$, "typeVars").#kw("length")$,
+      $#ov($o p$).#kw("length") = #ov($v$).#kw("length")
+        quad #ov($v$).#kw("length") = #dcons($T_d$, $n$).#kw("fields").#kw("length")$,
+      $forall k < #ov($o p$).#kw("length"). thin #evalop($S$, $o p_k$, $v_k$)$,
+      $sigma = {#dat($T_d$, "lifetimes", $i$) |-> alpha_i,
+        #dat($T_d$, "typeVars", $j$) |-> tau_j}$,
+      $forall k < #ov($v$).#kw("length"). thin #compat($#layout($v_k$)$,
+        $#tsubst($sigma$, dconsfield($T_d$, $n$, $k$))$)$,
+      $#evalop($S$, $#ocons($Tau$, $n$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$)$,
+        $#pvadt($Tau$, $n$, $#ov($tau$)$, $#ov($v$)$)$)$) $),
+  ),
+  caption: [Operand evaluation rules],
+)
+
+Rvalues may allocate blocks, so their judgement update the state.
+
+#figure(
+  grid(columns: 2, row-gutter: 1.2em,
+    $ #nrule(name: [Rv-Operand],
+      $#evalop($S$, $o p$, $v$)$,
+      $#eval($S$, $o p$, $v$, $S$)$) $,
+    $ #nrule(name: [Rv-MutableBorrow],
+      $#place($S$, $p$, $v$, $pi$)$,
+      $tau = #tmutb($#lerased$, $#layout($v$)$, $#layout($v$)$)$,
+      $#eval($S$, $#embrw($p$)$, $#pvptr($pi$, $tau$)$, $S$)$) $,
+    $ #nrule(name: [Rv-SharedBorrow],
+      $#place($S$, $p$, $v$, $pi$)$,
+      $tau = #tshrb($#lerased$, $#layout($v$)$)$,
+      $#eval($S$, $#ebrw($p$)$, $#pvptr($pi$, $tau$)$, $S$)$) $,
+    $ #nrule(name: [Rv-New],
+      $#evalop($S$, $o p$, $v$)
+        quad #kw("bid") in.not #dom($#heap($S$)$)$,
+      $pi = (#kw("bid"), #pempty)$,
+      $tau = #tbox($#layout($v$)$)$,
+      $S' = #setheap($S$, $#heap($S$) [#kw("bid") := v]$)$,
+      $#eval($S$, $#enew($o p$)$, $#pvptr($pi$, $tau$)$, $S'$)$) $,
+    $ #nrule(name: [Rv-BoolNeg],
+      $#evalop($S$, $o p$, $v_"bool"$)$,
+      $#eval($S$, $!o p$, $#vboolneg($v_"bool"$)$, $S$)$) $,
+    $ #nrule(name: [Rv-U32Add],
+      $#evalop($S$, $o p_0$, $v_"u32"$)
+        quad #evalop($S$, $o p_1$, $v'_"u32"$)$,
+      $#eval($S$, $o p_0 + o p_1$,
+        $#vu32add($v_"u32"$, $v'_"u32"$)$, $S$)$) $,
+  ),
+  caption: [Rvalue evaluation rules],
+)
+
+= Statements and blocks
+
+*Outcomes:*
+$
+  o ::=& &"          "& "evaluation outcome" \
+    & #oabort && "aborted execution" \
+    & #ooutoffuel && "exhausted fuel" \
+    & (r, S) && "result and new state"
+$
+$
+  #oisunit($o$) := exists S. thin o = (#runit, S).
+$
+
+As executions can diverge we keep track of a fuel parameter that decreases
+whenever we evaluate a loop iteration or enter a function call; we abort whenever
+the fuel is exhausted.
+
+#figure(
+  grid(columns: 2, row-gutter: 1.2em,
+    $ #nrule(name: [Eval-Abort],
+      $$,
+      $#stmt($S$, $n$, $#eabort$, $#oabort$)$) $,
+    $ #nrule(name: [Eval-Return],
+      $$,
+      $#stmt($S$, $n$, $#ereturn$, $(#rreturn, S)$)$) $,
+    $ #nrule(name: [Eval-Break],
+      $$,
+      $#stmt($S$, $n$, $#ebreak($m$)$, $(#rbreak($m$), S)$)$) $,
+    $ #nrule(name: [Eval-Continue],
+      $$,
+      $#stmt($S$, $n$, $#econtinue($m$)$,
+        $(#rcontinue($m$), S)$)$) $,
+    $ #nrule(name: [Eval-Assign],
+      $#eval($S$, $r v$, $v_"rv"$, $S_1$)$,
+      $#place($S_1$, $p$, $v_"dest"$, $pi$)$,
+      $#compat($#layout($v_"rv"$)$, $#layout($v_"dest"$)$)$,
+      $#swrite($S_1$, $pi$, $v_"rv"$, $S_2$)$,
+      $#stmt($S$, $n$, $#eassign($p$, $r v$)$, $(#runit, S_2)$)$) $,
+    $ #nrule(name: [Eval-Free],
+      $#place($S$, $p$, $#pvptr($(#kw("bid"), #pempty)$, $tau$)$, $pi$)$,
+      $#heap($S$) [#kw("bid")] = v$,
+      $forall x. thin (x |-> #kw("bid")) in.not #env($S$)$,
+      $S' = #setheap($S$, $#heap($S$) [#kw("bid") := #kw("freed")]$)$,
+      $#stmt($S$, $n$, $#efree($p$)$,
+        $(#runit, S')$)$) $,
+    grid.cell(colspan: 2,
+    $ #nrule(name: [Eval-Nop],
+      $$,
+      $#stmt($S$, $n$, $#enop$, $(#runit, S)$)$) $),
+  ),
+  caption: [Statement evaluation (without switches, matches, loops, and function calls)],
+)
+
+We can only free blocks that are heap allocated (that is, that are not used
+by stack variables). Whenever we free a block, we replace its value with `freed`,
+meaning the block is invalid.
+
+#figure(
+  grid(columns: 2, row-gutter: 1.2em,
+    $ #nrule(name: [Eval-Switch-Branch],
+      $#evalop($S$, $o p$, $v_(l i t_i)$)$,
+      $#stmt($S$, $n$, $b_i$, $o$)$,
+      $#stmt($S$, $n$,
+        $#eswitch($o p$, $| #ov($l i t_i arrow.r b_i$)$,
+          $(| \_ arrow.r b_"other")^?$)$, $o$)$) $,
+    $ #nrule(name: [Eval-Switch-Fallback],
+      $#evalop($S$, $o p$, $v_(l i t)$)$,
+      $forall i. thin v_(l i t) != l i t_i$,
+      $#stmt($S$, $n$, $b_"other"$, $o$)$,
+      $#stmt($S$, $n$,
+        $#eswitch($o p$, $| #ov($l i t_i arrow.r b_i$)$,
+          $| \_ arrow.r b_"other"$)$, $o$)$) $,
+    $ #nrule(name: [Eval-Match],
+      $#place($S$, $p$, $#pvadt($Tau$, $c$, $#ov($tau$)$, $#ov($v$)$)$, $pi$)$,
+      $n_l = c$,
+      $#stmt($S$, $n$, $b_l$, $o$)$,
+      $#stmt($S$, $n$,
+        $#ematch($p$, $| #ov($#dcons($Tau$, $n_k$) arrow.r b_k$)$)$, $o$)$) $,
+    $ #nrule(name: [Eval-Block-Empty],
+      $$,
+      $#stmt($S$, $n$, $#bnil$, $(#runit, S)$)$) $,
+    $ #nrule(name: [Eval-Block-Seq-Continue],
+      $#stmt($S$, $n$, $s$, $(#runit, S_1)$)$,
+      $#stmt($S_1$, $n$, $b$, $o$)$,
+      $#stmt($S$, $n$, $#bcons($s$, $b$)$, $o$)$) $,
+    $ #nrule(name: [Eval-Block-Seq-Exit],
+      $#stmt($S$, $n$, $s$, $o$)$,
+      $not #oisunit($o$)$,
+      $#stmt($S$, $n$, $#bcons($s$, $b$)$, $o$)$) $,
+  ),
+  caption: [PL branching and block evaluation],
+)
+
+== Loops
+
+We define an #olift function to lift outcomes outside of loops; this is
+undefined on $#rcontinue($0$)$ and $()$ on purpose: for $#rcontinue($0$)$,
+we should continue iterating, while we only allow exiting with an explicit
+$#rbreak($0$)$.
+
+$
+  #olift($#oabort$) &:= #oabort \
+  #olift($#ooutoffuel$) &:= #ooutoffuel \
+  #olift($(#rreturn, S)$) &:= (#rreturn, S) \
+  #olift($(#rbreak($0$), S)$) &:= (#runit, S) \
+  #olift($(#rbreak($(m + 1)$), S)$) &:= (#rbreak($m$), S) \
+  #olift($(#rcontinue($(m + 1)$), S)$) &:= (#rcontinue($m$), S)
+$
+
+#figure(
+  grid(columns: 2, row-gutter: 1.2em,
+    $ #nrule(name: [Eval-Loop-OutOfFuel],
+      $$,
+      $#stmt($S$, $0$, $#eloop($b$)$, $#ooutoffuel$)$) $,
+    $ #nrule(name: [Eval-Loop-Exit],
+      $#stmt($S$, $n$, $b$, $o$) quad #olift($o$) = o'$,
+      $#stmt($S$, $n + 1$, $#eloop($b$)$, $o'$)$) $,
+    grid.cell(colspan: 2,
+    $ #nrule(name: [Eval-Loop-Continue],
+      $#stmt($S$, $n$, $b$, $(#rcontinue($0$), S')$)$,
+      $#stmt($S'$, $n$, $#eloop($b$)$, $o$)$,
+      $#stmt($S$, $n + 1$, $#eloop($b$)$, $o$)$) $),
+  ),
+  caption: [Loop evaluation],
+)
+
+== Function calls and frame allocation
+
+#figure(
+  grid(columns: 2, row-gutter: 1.2em,
+    $ #nrule(name: [AllocFrame-Empty],
+      $$,
+      $#allocframe($(H, Omega)$, $[]$, $(H, #eframe :: Omega)$)$) $,
+    $ #nrule(name: [AllocFrame-Cons],
+      $#allocframe($(H, Omega)$, $#kw("vars")$, $(H', Omega')$)$,
+      $#kw("bid") in.not #dom($H'$)$,
+      $H'' = H' [#kw("bid") := v]$,
+      $Omega'' = (x |-> #kw("bid")) :: Omega'$,
+      $#allocframe($(H, Omega)$, $(x, v) :: #kw("vars")$,
+        $(H'', Omega'')$)$) $,
+    $ #nrule(name: [PopFrame-Frame],
+      $$,
+      $#pop($(H, #eframe :: Omega)$, $(H, Omega)$)$) $,
+    $ #nrule(name: [PopFrame-Binding],
+      $#pop($(H, Omega)$, $(H', Omega')$)$,
+      $H'' = H' [#kw("bid") := #kw("freed")]$,
+      $#pop($(H, (x |-> #kw("bid")) :: Omega)$,
+        $(H'', Omega')$)$) $,
+  ),
+  caption: [Stack allocation and deallocation],
+)
+
+#figure(
+  grid(columns: 1, row-gutter: 1.2em,
+    $ #nrule(name: [Call-Init],
+      $#dlookup($cal(D)$, $f$) = f_d$,
+      $#dfield($f_d$, "inputs") = #ov($x^k_"input" : tau^k_"input"$)$,
+      $#dfield($f_d$, "locals") = #ov($x^l_"local" : tau^l_"local"$)$,
+      $#ov($alpha$).#kw("length") = #dfield($f_d$, "lifetimes").#kw("length")
+        quad #ov($tau$).#kw("length") = #dfield($f_d$, "typeVars").#kw("length")$,
+      $#ov($o p$).#kw("length") = #ov($v$).#kw("length")
+        quad #ov($v$).#kw("length") = #dfield($f_d$, "inputs").#kw("length")$,
+      $forall k < #ov($o p$).#kw("length"). thin #evalop($S$, $o p_k$, $v_k$)$,
+      $sigma = {#dat($f_d$, "lifetimes", $i$) |-> alpha_i,
+        #dat($f_d$, "typeVars", $j$) |-> tau_j}$,
+      $forall k < #ov($v$).#kw("length"). thin #compat($#layout($v_k$)$,
+        $#tsubst($sigma$, $tau^k_"input"$)$)$,
+      $#kw("vars") = #xout |->
+        #vbot($#tsubst($sigma$, $#dfield($f_d$, "output")$)$),
+        #ov($x^k_"input" |-> v_k$),
+        #ov($x^l_"local" |->
+          #vbot($#tsubst($sigma$, $tau^l_"local"$)$)$)$,
+      $#allocframe($S$, $#kw("vars").#kw("reverse")$, $S_e$)
+        quad b = #tsubst($sigma$, $#dfield($f_d$, "body")$)$,
+      $#callinit($S$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$, $S_e$, $b$)$) $,
+    $ #nrule(name: [Eval-Call-OutOfFuel],
+      $$,
+      $#stmt($S$, $0$,
+        $#ecall($p$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$)$, $#ooutoffuel$)$) $,
+    $ #nrule(name: [Eval-Call-Body-Return],
+      $#callinit($S$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$, $S_e$, $b$)$,
+      $#stmt($S_e$, $n$, $b$, $(#rreturn, S_1)$)$,
+      $#evalop($S_1$, $#emove($#xout$)$, $v_"out"$)$,
+      $#pop($S_1$, $S_2$) quad #place($S_2$, $p$, $v_"dest"$, $pi$)$,
+      $#compat($#layout($v_"out"$)$, $#layout($v_"dest"$)$)
+        quad #swrite($S_2$, $pi$, $v_"out"$, $S_3$)$,
+      $#stmt($S$, $n + 1$,
+        $#ecall($p$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$)$,
+        $(#runit, S_3)$)$) $,
+    $ #nrule(name: [Eval-Call-Body-Stop],
+      $#callinit($S$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$, $S_e$, $b$)$,
+      $#stmt($S_e$, $n$, $b$, $o$)
+        quad o in {#oabort, #ooutoffuel}$,
+      $#stmt($S$, $n + 1$,
+        $#ecall($p$, $f$, $#ov($alpha$)$, $#ov($tau$)$, $#ov($o p$)$)$, $o$)$) $,
+  ),
+  caption: [Function calls],
+)

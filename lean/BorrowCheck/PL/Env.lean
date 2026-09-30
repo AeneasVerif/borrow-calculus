@@ -8,7 +8,7 @@ public import Mathlib.Data.Finmap
 
 namespace BorrowCheck.PL
 
-/-! Values and states from `doc/Proofs/pl.typ`. -/
+/-! Values and states from `doc/PL.typ`. -/
 
 structure BlockId where
   id : Nat

@@ -16,7 +16,7 @@ The order within each section follows the hand-written Typst reference:
 * the Borrow Calculus section follows `doc/BC/*.typ`;
 * the LLBC section follows `doc/Proofs/llbc.typ`;
 * the LLBC^α section follows `doc/Proofs/llbca.typ`;
-* the PL section follows `doc/Proofs/pl.typ`.
+* the PL section follows `doc/PL.typ`.
 -/
 
 namespace BorrowCheck.DocGen

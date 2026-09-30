@@ -11,7 +11,7 @@ Four sections are compared independently:
   * the generated `= Borrow Calculus (BC)` section against `doc/BC/*.typ`;
   * the generated `= Low-Level Borrow Calculus (LLBC)` section against `doc/Proofs/llbc.typ`;
   * the generated `= LLBC^alpha` section against `doc/Proofs/llbca.typ`.
-  * the generated `= Pointer Language (PL)` section against `doc/Proofs/pl.typ`.
+  * the generated `= Pointer Language (PL)` section against `doc/PL.typ`.
 
 Names listed in `scripts/check-doc-allow.txt` are exempt; that file records, with a
 justification, every rule that legitimately lives on only one side. It should only ever
@@ -161,7 +161,7 @@ def main() -> int:
         allowed)
     status |= report(
         "PL", rule_names(pl_generated),
-        rule_names(read(os.path.join(ROOT, "doc", "Proofs", "pl.typ"))),
+        rule_names(read(os.path.join(ROOT, "doc", "PL.typ"))),
         set())
     if status:
         print("check-doc: FAILED. Either register the rule for document generation, "
