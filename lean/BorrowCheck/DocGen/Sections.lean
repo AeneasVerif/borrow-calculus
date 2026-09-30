@@ -57,7 +57,8 @@ def documentSections : List (String × List Lean.Name) :=
         ``LLBCA.Value.EndLifetimes,
         ``LLBCA.DirectReorg, ``LLBCA.DirectReorgEnd ])
   , ("Pointer Language (PL)",
-      [ ``PL.Read, ``PL.Write, ``PL.PlaceEval,
+      [ ``PL.Value.Compatible, ``PL.Read, ``PL.Write,
+        ``PL.StateRead, ``PL.StateWrite, ``PL.PlaceEval, ``PL.IsPointerOf,
         ``PL.EvalOp, ``PL.EvalRv,
         ``PL.EvalStmt, ``PL.EvalBlock,
         ``PL.AllocFrame, ``PL.PopFrame, ``PL.CallInit ]) ]

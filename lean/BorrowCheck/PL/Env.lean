@@ -21,12 +21,12 @@ inductive PathElem where
 abbrev PathElems := List PathElem
 
 structure Path where
-  bid : BlockId
+  id_block : BlockId
   projs : PathElems
   deriving DecidableEq, Inhabited
 
 instance : HAppend Path PathElems Path where
-  hAppend π Pi := ⟨π.bid, π.projs ++ Pi⟩
+  hAppend π Pi := ⟨π.id_block, π.projs ++ Pi⟩
 
 abbrev Literal := BC.Literal.Val
 
@@ -48,12 +48,12 @@ inductive Block where
 abbrev Heap := Finmap (fun _ : BlockId => Block)
 
 @[typst "plHeapLookup" [true, true] false]
-def Heap.lookup (H : Heap) (bid : BlockId) : Option Block :=
-  Finmap.lookup bid H
+def Heap.lookup (H : Heap) (id_block : BlockId) : Option Block :=
+  Finmap.lookup id_block H
 
 @[typst "plHeapUpdate" [true, true, true] false]
-def Heap.update (H : Heap) (bid : BlockId) (block : Block) : Heap :=
-  Finmap.insert bid block H
+def Heap.update (H : Heap) (id_block : BlockId) (block : Block) : Heap :=
+  Finmap.insert id_block block H
 
 @[typst "plDom" [true] false]
 def Heap.dom (H : Heap) : Finset BlockId :=
@@ -70,8 +70,8 @@ abbrev Env := List EnvElem
 @[typst "plLookup" [true, true] false]
 def Env.lookup : Env → String → Option BlockId
   | [], _ | .frame :: _, _ => none
-  | .binding y bid :: Ω, x =>
-      if x = y then some bid else Env.lookup Ω x
+  | .binding y id_block :: Ω, x =>
+      if x = y then some id_block else Env.lookup Ω x
 
 structure State where
   heap : Heap

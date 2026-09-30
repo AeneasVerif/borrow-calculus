@@ -1,6 +1,6 @@
 module
 
-public import BorrowCheck.PL.Env
+public import BorrowCheck.PL.Layout
 public import BorrowCheck.BC.Declarations
 
 @[expose] public section
@@ -21,10 +21,16 @@ inductive Read : Value → PathElems → Value → Prop where
       Read v_i Q w → Read v Pi w
 
 @[rules_ext Read "Read", typst "jenvread" [true, true, true]]
-inductive StateRead (S : State) (π : Path) (w : Value) : Prop where
-  | base : ∀ {v : Value},
-      S.heap.lookup π.bid = some (.value v) →
-      Read v π.projs w → StateRead S π w
+inductive HeapRead (H : Heap) (π : Path) (w : Value) : Prop where
+  | base : ∀ {id_block : BlockId} {Pi : PathElems} {v : Value},
+      π = ⟨id_block, Pi⟩ →
+      H.lookup id_block = some (.value v) →
+      Read v Pi w → HeapRead H π w
+
+@[typst "jenvread" [true, true, true],
+  equations "PL state reads"]
+def StateRead (S : State) (π : Path) (v : Value) : Prop :=
+  HeapRead S.heap π v
 
 @[rules "PL path write rules", "Write",
   typst "plWrite" [true, false, true, true, true]]
@@ -42,49 +48,59 @@ inductive Write (D : BC.DeclCtx) : Value → PathElems → Value → Value → P
       Write D v_i Q w v'_i →
       v' = .adt T n τs (vs.set i v'_i) → Write D v Pi w v'
 
-@[rules_ext Write "Write", typst "plStateWrite" [true, true, true, true, true]]
-inductive StateWrite (D : BC.DeclCtx) (S : State) (π : Path)
-    (w : Value) (S' : State) : Prop where
-  | base : ∀ {v v' : Value},
-      S.heap.lookup π.bid = some (.value v) →
-      Write D v π.projs w v' →
-      S' = ⟨S.heap.update π.bid (.value v'), S.env⟩ →
-      StateWrite D S π w S'
+@[rules_ext Write "Write", typst "plWrite" [true, false, true, true, true]]
+inductive HeapWrite (D : BC.DeclCtx) (H : Heap) (π : Path)
+    (w : Value) (H' : Heap) : Prop where
+  | base : ∀ {id_block : BlockId} {Pi : PathElems} {v v' : Value},
+      π = ⟨id_block, Pi⟩ →
+      H.lookup id_block = some (.value v) →
+      Write D v Pi w v' →
+      H' = H.update id_block (.value v') →
+      HeapWrite D H π w H'
+
+@[typst "plWrite" [true, false, true, true, true],
+  equations "PL state writes"]
+def StateWrite (D : BC.DeclCtx) (S : State) (π : Path)
+    (v : Value) (S' : State) : Prop :=
+  HeapWrite D S.heap π v S'.heap ∧ S'.env = S.env
 
 @[rules "PL place evaluation rules", "PlaceProj",
-  typst "plPlaceVal" [true, true, false, true, true, true]]
-inductive PlaceEval (S : State) :
+  typst "plPlaceVal" [true, true, true, false, true, true, true]]
+inductive PlaceEval (D : BC.DeclCtx) (S : State) :
     Path → Value → BC.Projs → Value → Path → Prop where
   | base : ∀ {π π' : Path} {v w : Value} {P : BC.Projs},
-      P = [] → w = v → π' = π → PlaceEval S π v P w π'
-  | deref : ∀ {π π_b π' : Path} {v v_b w : Value} {τ : BC.Value}
+      P = [] → w = v → π' = π → PlaceEval D S π v P w π'
+  | deref : ∀ {π π_b π' : Path} {v v_b w : Value} {τ τ' : BC.Value}
       {P Q : BC.Projs},
       v = .ptr π_b τ → P = .deref :: Q →
       StateRead S π_b v_b →
-      PlaceEval S π_b v_b Q w π' → PlaceEval S π v P w π'
+      IsPointerOf D τ τ' →
+      v_b.Compatible D τ' →
+      PlaceEval D S π_b v_b Q w π' → PlaceEval D S π v P w π'
   | fieldTuple : ∀ {π π' : Path} {v w v_i : Value} {vs : List Value} {i : Nat}
       {P Q : BC.Projs},
       v = .tuple vs → vs[i]? = some v_i → P = .field i :: Q →
-      PlaceEval S (π ++ [PathElem.field i]) v_i Q w π' →
-      PlaceEval S π v P w π'
+      PlaceEval D S (π ++ [PathElem.field i]) v_i Q w π' →
+      PlaceEval D S π v P w π'
   | fieldAdt : ∀ {π π' : Path} {v w v_i : Value} {T : String} {n i : Nat}
       {τs : List BC.Value} {vs : List Value} {P Q : BC.Projs},
       v = .adt T n τs vs → vs[i]? = some v_i → P = .field i :: Q →
-      PlaceEval S (π ++ [PathElem.field i]) v_i Q w π' →
-      PlaceEval S π v P w π'
+      PlaceEval D S (π ++ [PathElem.field i]) v_i Q w π' →
+      PlaceEval D S π v P w π'
 
-@[rules_ext PlaceEval "Place", typst "plPlace" [true, true, true, true]]
-inductive Place (S : State) (p : BC.Place) (w : Value) (π : Path) : Prop where
-  | base : ∀ {bid : BlockId} {v : Value},
-      S.env.lookup p.var = some bid →
-      StateRead S ⟨bid, []⟩ v →
-      PlaceEval S ⟨bid, []⟩ v p.elems w π → Place S p w π
+@[rules_ext PlaceEval "Place", typst "plPlace" [true, true, true, true, true]]
+inductive Place (D : BC.DeclCtx) (S : State) (p : BC.Place)
+    (w : Value) (π : Path) : Prop where
+  | base : ∀ {id_block : BlockId} {v : Value},
+      S.env.lookup p.var = some id_block →
+      StateRead S ⟨id_block, []⟩ v →
+      PlaceEval D S ⟨id_block, []⟩ v p.elems w π → Place D S p w π
 
-attribute [docRule "Base"] StateRead.base
+attribute [docRule "Base"] HeapRead.base
 attribute [docRule "Empty"] Read.empty
 attribute [docRule "FieldTuple"] Read.fieldTuple
 attribute [docRule "FieldAdt"] Read.fieldAdt
-attribute [docRule "Base"] StateWrite.base
+attribute [docRule "Base"] HeapWrite.base
 attribute [docRule "Empty"] Write.empty
 attribute [docRule "FieldTuple"] Write.fieldTuple
 attribute [docRule "FieldAdt"] Write.fieldAdt

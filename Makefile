@@ -27,4 +27,4 @@ lint-fix:
 
 # Everything that must hold before a change is considered done.
 check: lint check-doc
-	cd lean && lake build
+	cd lean && lake build && lake build BorrowCheck.PL.Tests BorrowCheck.DocGen.Tests

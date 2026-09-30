@@ -13,12 +13,13 @@ inductive AllocFrame : State → List (String × Value) → State → Prop where
       S = ⟨H, Ω⟩ → vars = [] → S' = ⟨H, .frame :: Ω⟩ →
       AllocFrame S vars S'
   | cons : ∀ {S S'' : State} {vars vars' : List (String × Value)}
-      {H H' H'' : Heap} {Ω Ω' Ω'' : Env} {x : String} {v : Value} {bid : BlockId},
+      {H H' H'' : Heap} {Ω Ω' Ω'' : Env} {x : String} {v : Value}
+      {id_block : BlockId},
       S = ⟨H, Ω⟩ → vars = (x, v) :: vars' →
       AllocFrame ⟨H, Ω⟩ vars' ⟨H', Ω'⟩ →
-      bid ∉ H'.dom →
-      H'' = H'.update bid (.value v) →
-      Ω'' = .binding x bid :: Ω' → S'' = ⟨H'', Ω''⟩ →
+      id_block ∉ H'.dom →
+      H'' = H'.update id_block (.value v) →
+      Ω'' = .binding x id_block :: Ω' → S'' = ⟨H'', Ω''⟩ →
       AllocFrame S vars S''
 
 @[rules "PL frame deallocation", "PopFrame",
@@ -27,10 +28,10 @@ inductive PopFrame : State → State → Prop where
   | frame : ∀ {S S' : State} {H : Heap} {Ω : Env},
       S = ⟨H, .frame :: Ω⟩ → S' = ⟨H, Ω⟩ → PopFrame S S'
   | binding : ∀ {S S' : State} {H H' H'' : Heap} {Ω Ω' : Env}
-      {x : String} {bid : BlockId},
-      S = ⟨H, .binding x bid :: Ω⟩ →
+      {x : String} {id_block : BlockId},
+      S = ⟨H, .binding x id_block :: Ω⟩ →
       PopFrame ⟨H, Ω⟩ ⟨H', Ω'⟩ →
-      H'' = H'.update bid .freed → S' = ⟨H'', Ω'⟩ → PopFrame S S'
+      H'' = H'.update id_block .freed → S' = ⟨H'', Ω'⟩ → PopFrame S S'
 
 @[rules "PL call initialization", "Call",
   typst "plCallInit" [true, true, true, true, true, true, true, true] false]

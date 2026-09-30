@@ -19,9 +19,9 @@ inductive EvalOp (D : BC.DeclCtx) : State → BC.Operand → Value → Prop wher
   | lit : ∀ {S : State} {op : BC.Operand} {v : Value} {lv : Literal},
       op = .lit lv → v = .lit lv → EvalOp D S op v
   | move : ∀ {S : State} {op : BC.Operand} {p : BC.Place} {v : Value} {π : Path},
-      op = .move p → Place S p v π → EvalOp D S op v
+      op = .move p → Place D S p v π → EvalOp D S op v
   | copy : ∀ {S : State} {op : BC.Operand} {p : BC.Place} {v : Value} {π : Path},
-      op = .copy p → Place S p v π → EvalOp D S op v
+      op = .copy p → Place D S p v π → EvalOp D S op v
   | tuple : ∀ {S : State} {op : BC.Operand} {v : Value}
       {ops : List BC.Operand} {vs : List Value},
       op = .tuple ops → v = .tuple vs →
@@ -53,20 +53,20 @@ inductive EvalRv (D : BC.DeclCtx) : State → BC.Rvalue → Value → State → 
       rv = .op op → EvalOp D S op v → S' = S → EvalRv D S rv v S'
   | mutBorrow : ∀ {S S' : State} {rv : BC.Rvalue} {p : BC.Place}
       {v v_p : Value} {π : Path} {τ τ_p : BC.Value},
-      rv = .mutBorrow p → Place S p v_p π →
+      rv = .mutBorrow p → Place D S p v_p π →
       v_p.HasLayout D τ_p → τ = .mutBorrow none τ_p τ_p →
       v = .ptr π τ → S' = S → EvalRv D S rv v S'
   | shrBorrow : ∀ {S S' : State} {rv : BC.Rvalue} {p : BC.Place}
       {v v_p : Value} {π : Path} {τ τ_p : BC.Value},
-      rv = .shrBorrow p → Place S p v_p π →
+      rv = .shrBorrow p → Place D S p v_p π →
       v_p.HasLayout D τ_p → τ = .shrBorrow none τ_p →
       v = .ptr π τ → S' = S → EvalRv D S rv v S'
   | new : ∀ {S S' : State} {rv : BC.Rvalue} {op : BC.Operand}
-      {v v_op : Value} {bid : BlockId} {π : Path} {τ τ_op : BC.Value},
+      {v v_op : Value} {id_block : BlockId} {π : Path} {τ τ_op : BC.Value},
       rv = .new op → EvalOp D S op v_op →
-      bid ∉ S.heap.dom → π = ⟨bid, []⟩ →
+      id_block ∉ S.heap.dom → π = ⟨id_block, []⟩ →
       v_op.HasLayout D τ_op → τ = .box τ_op →
-      S' = ⟨S.heap.update bid (.value v_op), S.env⟩ →
+      S' = ⟨S.heap.update id_block (.value v_op), S.env⟩ →
       v = .ptr π τ → EvalRv D S rv v S'
   | boolNeg : ∀ {S S' : State} {rv : BC.Rvalue} {op : BC.Operand}
       {v : Value} {b : Bool},

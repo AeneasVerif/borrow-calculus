@@ -45,17 +45,17 @@ inductive EvalStmt (D : BC.DeclCtx) : State → Nat → BC.Statement → Outcome
       {p : BC.Place} {rv : BC.Rvalue} {v_rv v_dest : Value} {π : Path},
       s = .assign p rv →
       EvalRv D S rv v_rv S₁ →
-      Place S₁ p v_dest π →
+      Place D S₁ p v_dest π →
       ValuesCompatible D v_rv v_dest →
       StateWrite D S₁ π v_rv S₂ →
       o = .state .unit S₂ → EvalStmt D S n s o
   | free : ∀ {S S' : State} {n : Nat} {s : BC.Statement} {o : Outcome}
-      {p : BC.Place} {bid : BlockId} {τ : BC.Value} {π : Path} {v : Value},
+      {p : BC.Place} {id_block : BlockId} {τ : BC.Value} {π : Path} {v : Value},
       s = .free p →
-      Place S p (.ptr ⟨bid, []⟩ τ) π →
-      S.heap.lookup bid = some (.value v) →
-      (∀ x, EnvElem.binding x bid ∉ S.env) →
-      S' = ⟨S.heap.update bid .freed, S.env⟩ →
+      Place D S p (.ptr ⟨id_block, []⟩ τ) π →
+      S.heap.lookup id_block = some (.value v) →
+      (∀ x, EnvElem.binding x id_block ∉ S.env) →
+      S' = ⟨S.heap.update id_block .freed, S.env⟩ →
       o = .state .unit S' → EvalStmt D S n s o
   | nop : ∀ {S : State} {n : Nat} {s : BC.Statement} {o : Outcome},
       s = .nop → o = .state .unit S → EvalStmt D S n s o
@@ -77,7 +77,7 @@ inductive EvalStmt (D : BC.DeclCtx) : State → Nat → BC.Statement → Outcome
       {p : BC.Place} {T : String} {τs : List BC.Value} {vs : List Value}
       {π : Path} {b_l : BC.Block} {branches : List (Nat × BC.Block)},
       s = .match p branches →
-      Place S p (.adt T c τs vs) π →
+      Place D S p (.adt T c τs vs) π →
       branches[l]? = some (c, b_l) →
       EvalBlock D S n b_l o → EvalStmt D S n s o
   | loopOutOfFuel : ∀ {S : State} {n : Nat} {s : BC.Statement} {o : Outcome}
@@ -106,7 +106,7 @@ inductive EvalStmt (D : BC.DeclCtx) : State → Nat → BC.Statement → Outcome
       CallInit D S f αs τs ops S_e b →
       EvalBlock D S_e n' b (.state .«return» S₁) →
       EvalOp D S₁ (.move BC.outPlace) v_out →
-      PopFrame S₁ S₂ → Place S₂ p v_dest π →
+      PopFrame S₁ S₂ → Place D S₂ p v_dest π →
       ValuesCompatible D v_out v_dest →
       StateWrite D S₂ π v_out S₃ →
       o = .state .unit S₃ → EvalStmt D S n s o

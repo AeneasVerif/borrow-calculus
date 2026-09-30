@@ -989,17 +989,17 @@
 // Pointer language notation used by the generated rules.
 #let plAdt(t, n, ts, vs) = $#dcons(t, n) chevron.l #ts chevron.r \(#vs\)$
 #let plPtr(p, t) = $#kw("ptr") thin #p thin #t$
+#let plIsPointerOf(d, t, u) = $#kw("is_pointer_of")_#d (#t, #u)$
 #let plBlockValue(v) = v
 #let plFreed = kw("freed")
 #let plState(h, o) = $(#h, #o)$
-#let plHeapLookup(h, bid) = $#h [#bid]$
-#let plHeapUpdate(h, bid, v) = $#h [#bid := #v]$
+#let plHeapLookup(h, id_block) = $#h [#id_block]$
+#let plHeapUpdate(h, id_block, v) = $#h [#id_block := #v]$
 #let plDom(h) = $#kw("dom") \(#h\)$
 #let plLookup(o, x) = $#kw("lookup") \(#o, #x\)$
 #let plWrite(d, v, ps, w, v2) = $#d tack.r #v [#ps] <- #w => #v2$
-#let plStateWrite(d, s, p, w, s2) = $#d tack.r #s [#p] <- #w => #s2$
-#let plPlaceVal(s, p, v, ps, w, p2) = $#s tack.r #p, #v [#ps] => #w, #p2$
-#let plPlace(s, p, v, pi) = $#s tack.r #p => #v, #pi$
+#let plPlaceVal(d, s, p, v, ps, w, p2) = $#d, #s tack.r #p, #v [#ps] => #w, #p2$
+#let plPlace(d, s, p, v, pi) = $#d, #s tack.r #p => #v, #pi$
 #let plEvalOp(d, s, op, v) = $#d, #s tack.r #op arrow.b.double #v$
 #let plEvalRv(d, s, rv, v, s2) = $#d, #s tack.r #rv arrow.b.double #v, #s2$
 #let plEvalStmt(d, s, n, term, out) = $#d, #s tack.r_#n #term arrow.b.double #out$

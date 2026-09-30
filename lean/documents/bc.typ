@@ -4851,14 +4851,25 @@
 
 #figure(
 [
+  #grid(columns: 1, align: left, row-gutter: 0.6em,
+    $ #jcompat($D$, $v$, $tau$) &::= exists tau', #llbcHasLayout($D$, $v$, $tau'$) and #jcompat($D$, $tau'$, $tau$) $,
+  )
+],
+  caption: [PL value compatibility],
+)
+
+#v(2em)
+
+#figure(
+[
   #grid(
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
       name: [Read-Base],
-      $#plHeapLookup($S."heap"$, $π."bid"$) = #plBlockValue($v$) quad #jreadty($v$, $π."projs"$, $w$)$,
-      $#jenvread($S$, $π$, $w$)$,
+      $#plHeapLookup($H$, $"id"_("block")$) = #plBlockValue($v$) quad #jreadty($v$, $Pi$, $w$)$,
+      $#jenvread($H$, $#tpath($"id"_("block")$, $Pi$)$, $w$)$,
     ) $,
     $ #nrule(
       name: [Read-Empty],
@@ -4890,8 +4901,8 @@
     row-gutter: 1.5em,
     $ #nrule(
       name: [Write-Base],
-      $#plHeapLookup($S."heap"$, $π."bid"$) = #plBlockValue($v$) quad #plWrite($D$, $v$, $π."projs"$, $w$, $v'$)$,
-      $#plStateWrite($D$, $S$, $π$, $w$, $#plState($#plHeapUpdate($S."heap"$, $π."bid"$, $#plBlockValue($v'$)$)$, $S."env"$)$)$,
+      $#plHeapLookup($H$, $"id"_("block")$) = #plBlockValue($v$) quad #plWrite($D$, $v$, $Pi$, $w$, $v'$)$,
+      $#plWrite($D$, $H$, $#tpath($"id"_("block")$, $Pi$)$, $w$, $#plHeapUpdate($H$, $"id"_("block")$, $#plBlockValue($v'$)$)$)$,
     ) $,
     $ #nrule(
       name: [Write-Empty],
@@ -4918,38 +4929,75 @@
 
 #figure(
 [
+  #grid(columns: 1, align: left, row-gutter: 0.6em,
+    $ #jenvread($S$, $π$, $v$) &::= #jenvread($S."heap"$, $π$, $v$) $,
+  )
+],
+  caption: [PL state reads],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(columns: 1, align: left, row-gutter: 0.6em,
+    $ #plWrite($D$, $S$, $π$, $v$, $S'$) &::= #plWrite($D$, $S."heap"$, $π$, $v$, $S'."heap"$) and S'."env" = S."env" $,
+  )
+],
+  caption: [PL state writes],
+)
+
+#v(2em)
+
+#figure(
+[
   #grid(
     columns: 2,
     column-gutter: 1.5em,
     row-gutter: 1.5em,
     $ #nrule(
       name: [Place-Base],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#plLookup($S."env"$, $p."var"$) = "bid" quad #jenvread($S$, $#tpath($"bid"$, $#nil$)$, $v$)$, $#plPlaceVal($S$, $#tpath($"bid"$, $#nil$)$, $v$, $p."elems"$, $w$, $π$)$),
-      $#plPlace($S$, $p$, $w$, $π$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plLookup($S."env"$, $p."var"$) = "id"_("block") quad #jenvread($S$, $#tpath($"id"_("block")$, $#nil$)$, $v$)$, $#plPlaceVal($D$, $S$, $#tpath($"id"_("block")$, $#nil$)$, $v$, $p."elems"$, $w$, $π$)$),
+      $#plPlace($D$, $S$, $p$, $w$, $π$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Base],
       $$,
-      $#plPlaceVal($S$, $π$, $v$, $#nil$, $v$, $π$)$,
+      $#plPlaceVal($D$, $S$, $π$, $v$, $#nil$, $v$, $π$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Deref],
-      $#jenvread($S$, $π_(b)$, $v_(b)$) quad #plPlaceVal($S$, $π_(b)$, $v_(b)$, $Q$, $w$, $π'$)$,
-      $#plPlaceVal($S$, $π$, $(#plPtr($π_(b)$, $tau$))$, $#pderef :: Q$, $w$, $π'$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#jenvread($S$, $π_(b)$, $v_(b)$) quad #plIsPointerOf($D$, $tau$, $tau'$)$, $#jcompat($D$, $v_(b)$, $tau'$) quad #plPlaceVal($D$, $S$, $π_(b)$, $v_(b)$, $Q$, $w$, $π'$)$),
+      $#plPlaceVal($D$, $S$, $π$, $(#plPtr($π_(b)$, $tau$))$, $#pderef :: Q$, $w$, $π'$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Tuple],
-      $"vs"_(i) = v_(i) quad #plPlaceVal($S$, $π plus.double [#pfield($i$)]$, $v_(i)$, $Q$, $w$, $π'$)$,
-      $#plPlaceVal($S$, $π$, $#ttuple($"vs"$)$, $#pfield($i$) :: Q$, $w$, $π'$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $"vs"_(i) = v_(i)$, $#plPlaceVal($D$, $S$, $π plus.double [#pfield($i$)]$, $v_(i)$, $Q$, $w$, $π'$)$),
+      $#plPlaceVal($D$, $S$, $π$, $#ttuple($"vs"$)$, $#pfield($i$) :: Q$, $w$, $π'$)$,
     ) $,
     $ #nrule(
       name: [PlaceProj-Field-Adt],
-      $"vs"_(i) = v_(i) quad #plPlaceVal($S$, $π plus.double [#pfield($i$)]$, $v_(i)$, $Q$, $w$, $π'$)$,
-      $#plPlaceVal($S$, $π$, $(#plAdt($T$, $n$, $tau s$, $"vs"$))$, $#pfield($i$) :: Q$, $w$, $π'$)$,
+      grid(columns: 1, align: center, row-gutter: 0.5em, $"vs"_(i) = v_(i)$, $#plPlaceVal($D$, $S$, $π plus.double [#pfield($i$)]$, $v_(i)$, $Q$, $w$, $π'$)$),
+      $#plPlaceVal($D$, $S$, $π$, $(#plAdt($T$, $n$, $tau s$, $"vs"$))$, $#pfield($i$) :: Q$, $w$, $π'$)$,
     ) $,
   )
 ],
   caption: [PL place evaluation rules],
+)
+
+#v(2em)
+
+#figure(
+[
+  #grid(columns: 1, align: left, row-gutter: 0.6em,
+    $ & #plIsPointerOf($D$, $tau_("ptr")$, $tau$) ::= \
+  & quad (exists alpha^?, exists tau_(p), #jcompat($D$, $tau_("ptr")$, $#tmutb($alpha^?$, $tau_(p)$, $tau$)$)) \
+  & quad or (exists alpha^?, #jcompat($D$, $tau_("ptr")$, $#tshrb($alpha^?$, $tau$)$)) \
+  & quad or (exists alpha^?, exists beta^?, exists tau_(f), #jcompat($D$, $tau_("ptr")$, $#tresb($alpha^?$, $tau$, $beta^?$, $tau_(f)$)$)) \
+  & quad or #jcompat($D$, $tau_("ptr")$, $#tbox($tau$)$) $,
+  )
+],
+  caption: [PL pointer types],
 )
 
 #v(2em)
@@ -4967,12 +5015,12 @@
     ) $,
     $ #nrule(
       name: [Op-Move],
-      $#plPlace($S$, $p$, $v$, $π$)$,
+      $#plPlace($D$, $S$, $p$, $v$, $π$)$,
       $#plEvalOp($D$, $S$, $#omove($p$)$, $v$)$,
     ) $,
     $ #nrule(
       name: [Op-Copy],
-      $#plPlace($S$, $p$, $v$, $π$)$,
+      $#plPlace($D$, $S$, $p$, $v$, $π$)$,
       $#plEvalOp($D$, $S$, $#ocopy($p$)$, $v$)$,
     ) $,
     $ #nrule(
@@ -4984,7 +5032,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Op-Cons],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad n < #kw("len")\(T_(d)."constructors"\) quad #kw("len")\(alpha s\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(T_(d)."typeVars"\)$, $#kw("len")\("ops"\) = #kw("len")\("vs"\) quad #kw("len")\("vs"\) = #kw("len")\(#dcons($T_(d)$, $n$)."fields"\) quad forall k < #kw("len")\("ops"\), #plEvalOp($D$, $S$, $"ops"_(k)$, $"vs"_(k)$)$, $forall k < #kw("len")\("vs"\), #llbcCompatible($D$, $"vs"_(k)$, $#tsubst($#plCtorSubst($T_(d)$, $alpha s$, $tau s$)$, $#dcons($T_(d)$, $n$)."fields"_(k)$)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $T$, $T_(d)$) quad n < #kw("len")\(T_(d)."constructors"\) quad #kw("len")\(alpha s\) = #kw("len")\(T_(d)."lifetimes"\) quad #kw("len")\(tau s\) = #kw("len")\(T_(d)."typeVars"\)$, $#kw("len")\("ops"\) = #kw("len")\("vs"\) quad #kw("len")\("vs"\) = #kw("len")\(#dcons($T_(d)$, $n$)."fields"\) quad forall k < #kw("len")\("ops"\), #plEvalOp($D$, $S$, $"ops"_(k)$, $"vs"_(k)$)$, $forall k < #kw("len")\("vs"\), #jcompat($D$, $"vs"_(k)$, $#tsubst($#plCtorSubst($T_(d)$, $alpha s$, $tau s$)$, $#dcons($T_(d)$, $n$)."fields"_(k)$)$)$),
       $#plEvalOp($D$, $S$, $#ocons($T$, $n$, $alpha s$, $tau s$, $"ops"$)$, $#plAdt($T$, $n$, $tau s$, $"vs"$)$)$,
     ) $)
 ],
@@ -5006,20 +5054,20 @@
     ) $,
     $ #nrule(
       name: [Rv-MutableBorrow],
-      $#plPlace($S$, $p$, $v_(p)$, $π$) quad #llbcHasLayout($D$, $v_(p)$, $tau_(p)$)$,
+      $#plPlace($D$, $S$, $p$, $v_(p)$, $π$) quad #llbcHasLayout($D$, $v_(p)$, $tau_(p)$)$,
       $#plEvalRv($D$, $S$, $#rmutbrw($p$)$, $#plPtr($π$, $#tmutb($emptyset$, $tau_(p)$, $tau_(p)$)$)$, $S$)$,
     ) $,
     $ #nrule(
       name: [Rv-SharedBorrow],
-      $#plPlace($S$, $p$, $v_(p)$, $π$) quad #llbcHasLayout($D$, $v_(p)$, $tau_(p)$)$,
+      $#plPlace($D$, $S$, $p$, $v_(p)$, $π$) quad #llbcHasLayout($D$, $v_(p)$, $tau_(p)$)$,
       $#plEvalRv($D$, $S$, $#rshrbrw($p$)$, $#plPtr($π$, $#tshrb($emptyset$, $tau_(p)$)$)$, $S$)$,
     ) $,
   )
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Rv-New],
-      $#plEvalOp($D$, $S$, $"op"$, $v_("op")$) quad "bid" in.not #plDom($S."heap"$) quad #llbcHasLayout($D$, $v_("op")$, $tau_("op")$)$,
-      $#plEvalRv($D$, $S$, $#rnew($"op"$)$, $#plPtr($#tpath($"bid"$, $#nil$)$, $#tbox($tau_("op")$)$)$, $#plState($#plHeapUpdate($S."heap"$, $"bid"$, $#plBlockValue($v_("op")$)$)$, $S."env"$)$)$,
+      $#plEvalOp($D$, $S$, $"op"$, $v_("op")$) quad "id"_("block") in.not #plDom($S."heap"$) quad #llbcHasLayout($D$, $v_("op")$, $tau_("op")$)$,
+      $#plEvalRv($D$, $S$, $#rnew($"op"$)$, $#plPtr($#tpath($"id"_("block")$, $#nil$)$, $#tbox($tau_("op")$)$)$, $#plState($#plHeapUpdate($S."heap"$, $"id"_("block")$, $#plBlockValue($v_("op")$)$)$, $S."env"$)$)$,
     ) $)
   #v(1.4em)
   #grid(
@@ -5071,14 +5119,21 @@
     ) $,
     $ #nrule(
       name: [Eval-Assign],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#plEvalRv($D$, $S$, $"rv"$, $v_("rv")$, $S_(1)$) quad #plPlace($S_(1)$, $p$, $v_("dest")$, $π$)$, $#llbcValuesCompatible($D$, $v_("rv")$, $v_("dest")$)$, $#plStateWrite($D$, $S_(1)$, $π$, $v_("rv")$, $S_(2)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plEvalRv($D$, $S$, $"rv"$, $v_("rv")$, $S_(1)$) quad #plPlace($D$, $S_(1)$, $p$, $v_("dest")$, $π$)$, $#llbcValuesCompatible($D$, $v_("rv")$, $v_("dest")$)$, $#plWrite($D$, $S_(1)$, $π$, $v_("rv")$, $S_(2)$)$),
       $#plEvalStmt($D$, $S$, $n$, $#eassign($p$, $"rv"$)$, $#llbcState($#runit$, $S_(2)$)$)$,
     ) $,
-    $ #nrule(
+  )
+  #v(1.4em)
+  #align(center, $ #nrule(
       name: [Eval-Free],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#plPlace($S$, $p$, $#plPtr($#tpath($"bid"$, $#nil$)$, $tau$)$, $π$) quad #plHeapLookup($S."heap"$, $"bid"$) = #plBlockValue($v$)$, $forall x, (#ebinding($x$, $"bid"$)) in.not S."env"$),
-      $#plEvalStmt($D$, $S$, $n$, $#efree($p$)$, $#llbcState($#runit$, $#plState($#plHeapUpdate($S."heap"$, $"bid"$, $#plFreed$)$, $S."env"$)$)$)$,
-    ) $,
+      $#plPlace($D$, $S$, $p$, $#plPtr($#tpath($"id"_("block")$, $#nil$)$, $tau$)$, $π$) quad #plHeapLookup($S."heap"$, $"id"_("block")$) = #plBlockValue($v$) quad forall x, (#ebinding($x$, $"id"_("block")$)) in.not S."env"$,
+      $#plEvalStmt($D$, $S$, $n$, $#efree($p$)$, $#llbcState($#runit$, $#plState($#plHeapUpdate($S."heap"$, $"id"_("block")$, $#plFreed$)$, $S."env"$)$)$)$,
+    ) $)
+  #v(1.4em)
+  #grid(
+    columns: 2,
+    column-gutter: 1.5em,
+    row-gutter: 1.5em,
     $ #nrule(
       name: [Eval-Nop],
       $$,
@@ -5096,7 +5151,7 @@
     ) $,
     $ #nrule(
       name: [Eval-Match],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#plPlace($S$, $p$, $#plAdt($T$, $c$, $tau s$, $"vs"$)$, $π$) quad "branches"_(l) = (c, b_(l))$, $#plEvalStmt($D$, $S$, $n$, $b_(l)$, $o$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plPlace($D$, $S$, $p$, $#plAdt($T$, $c$, $tau s$, $"vs"$)$, $π$) quad "branches"_(l) = (c, b_(l))$, $#plEvalStmt($D$, $S$, $n$, $b_(l)$, $o$)$),
       $#plEvalStmt($D$, $S$, $n$, $#ematch($p$, $"branches"$)$, $o$)$,
     ) $,
     $ #nrule(
@@ -5123,7 +5178,7 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [Eval-Call-Body-Return],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#plCallInit($D$, $S$, $f$, $alpha s$, $tau s$, $"ops"$, $S_(e)$, $b$) quad #plEvalStmt($D$, $S_(e)$, $n'$, $b$, $#llbcState($#rreturn$, $S_(1)$)$) quad #plEvalOp($D$, $S_(1)$, $#omove($#xout$)$, $v_("out")$)$, $#plPopFrame($S_(1)$, $S_(2)$) quad #plPlace($S_(2)$, $p$, $v_("dest")$, $π$) quad #llbcValuesCompatible($D$, $v_("out")$, $v_("dest")$) quad #plStateWrite($D$, $S_(2)$, $π$, $v_("out")$, $S_(3)$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#plCallInit($D$, $S$, $f$, $alpha s$, $tau s$, $"ops"$, $S_(e)$, $b$) quad #plEvalStmt($D$, $S_(e)$, $n'$, $b$, $#llbcState($#rreturn$, $S_(1)$)$) quad #plEvalOp($D$, $S_(1)$, $#omove($#xout$)$, $v_("out")$)$, $#plPopFrame($S_(1)$, $S_(2)$) quad #plPlace($D$, $S_(2)$, $p$, $v_("dest")$, $π$) quad #llbcValuesCompatible($D$, $v_("out")$, $v_("dest")$) quad #plWrite($D$, $S_(2)$, $π$, $v_("out")$, $S_(3)$)$),
       $#plEvalStmt($D$, $S$, $n' + 1$, $#ecall($p$, $f$, $alpha s$, $tau s$, $"ops"$)$, $#llbcState($#runit$, $S_(3)$)$)$,
     ) $)
   #v(1.4em)
@@ -5186,8 +5241,8 @@
   #v(1.4em)
   #align(center, $ #nrule(
       name: [AllocFrame-Cons],
-      $#plAllocFrame($#plState($H$, $Omega$)$, $"vars"'$, $#plState($H'$, $Omega'$)$) quad "bid" in.not #plDom($H'$)$,
-      $#plAllocFrame($#plState($H$, $Omega$)$, $(x, v) :: "vars"'$, $#plState($#plHeapUpdate($H'$, $"bid"$, $#plBlockValue($v$)$)$, $(#ebinding($x$, $"bid"$)) :: Omega'$)$)$,
+      $#plAllocFrame($#plState($H$, $Omega$)$, $"vars"'$, $#plState($H'$, $Omega'$)$) quad "id"_("block") in.not #plDom($H'$)$,
+      $#plAllocFrame($#plState($H$, $Omega$)$, $(x, v) :: "vars"'$, $#plState($#plHeapUpdate($H'$, $"id"_("block")$, $#plBlockValue($v$)$)$, $(#ebinding($x$, $"id"_("block")$)) :: Omega'$)$)$,
     ) $)
 ],
   caption: [PL frame allocation],
@@ -5209,7 +5264,7 @@
     $ #nrule(
       name: [PopFrame-Binding],
       $#plPopFrame($#plState($H$, $Omega$)$, $#plState($H'$, $Omega'$)$)$,
-      $#plPopFrame($#plState($H$, $(#ebinding($x$, $"bid"$)) :: Omega$)$, $#plState($#plHeapUpdate($H'$, $"bid"$, $#plFreed$)$, $Omega'$)$)$,
+      $#plPopFrame($#plState($H$, $(#ebinding($x$, $"id"_("block")$)) :: Omega$)$, $#plState($#plHeapUpdate($H'$, $"id"_("block")$, $#plFreed$)$, $Omega'$)$)$,
     ) $,
   )
 ],
@@ -5222,7 +5277,7 @@
 [
   #align(center, text(size: 8pt, $ #nrule(
       name: [Call-Init],
-      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad f_(d)."inputs" = "inputs" quad f_(d)."locals" = "locals" quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\)$, $#kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\) quad #kw("len")\("ops"\) = #kw("len")\("vs"\) quad #kw("len")\("vs"\) = #kw("len")\("inputs"\)$, $forall k < #kw("len")\("ops"\), #plEvalOp($D$, $S$, $"ops"_(k)$, $"vs"_(k)$) quad sigma = #signatureSubst($f_(d)."lifetimes"$, $f_(d)."typeVars"$, $alpha s$, $tau s$)$, $forall k < #kw("len")\("vs"\), #llbcCompatible($D$, $"vs"_(k)$, $#tsubst($sigma$, $"inputs"_(k)."snd"$)$)$, $"vars" = ((#xout, #vbot($#tsubst($sigma$, $f_(d)."output"$)$)) :: #kw("map")\((p |-> (p."fst"."fst", p."snd")), #kw("zip")\("inputs", "vs"\)\)) plus.double #kw("map")\((p |-> (p."fst", #vbot($#tsubst($sigma$, $p."snd"$)$))), "locals"\)$, $#plAllocFrame($S$, $#kw("reverse")\("vars"\)$, $S_(e)$) quad b = #tsubst($sigma$, $f_(d)."body"$)$),
+      grid(columns: 1, align: center, row-gutter: 0.5em, $#dlookupeq($D$, $f$, $f_(d)$) quad f_(d)."inputs" = "inputs" quad f_(d)."locals" = "locals" quad #kw("len")\(alpha s\) = #kw("len")\(f_(d)."lifetimes"\)$, $#kw("len")\(tau s\) = #kw("len")\(f_(d)."typeVars"\) quad #kw("len")\("ops"\) = #kw("len")\("vs"\) quad #kw("len")\("vs"\) = #kw("len")\("inputs"\)$, $forall k < #kw("len")\("ops"\), #plEvalOp($D$, $S$, $"ops"_(k)$, $"vs"_(k)$) quad sigma = #signatureSubst($f_(d)."lifetimes"$, $f_(d)."typeVars"$, $alpha s$, $tau s$)$, $forall k < #kw("len")\("vs"\), #jcompat($D$, $"vs"_(k)$, $#tsubst($sigma$, $"inputs"_(k)."snd"$)$)$, $"vars" = ((#xout, #vbot($#tsubst($sigma$, $f_(d)."output"$)$)) :: #kw("map")\((p |-> (p."fst"."fst", p."snd")), #kw("zip")\("inputs", "vs"\)\)) plus.double #kw("map")\((p |-> (p."fst", #vbot($#tsubst($sigma$, $p."snd"$)$))), "locals"\)$, $#plAllocFrame($S$, $#kw("reverse")\("vars"\)$, $S_(e)$) quad b = #tsubst($sigma$, $f_(d)."body"$)$),
       $#plCallInit($D$, $S$, $f$, $alpha s$, $tau s$, $"ops"$, $S_(e)$, $b$)$,
     ) $))
 ],

@@ -589,6 +589,7 @@ def estWidth (s : String) : Nat :=
     ("#llbcHasLayout(", "layout"),
     ("#llbcCompatible(", "layout"),
     ("#llbcValuesCompatible(", "layoutlayout"),
+    ("#plIsPointerOf(", "is_pointer_of"),
     ("#llbcCopy(", "copy"),
     ("#llbcMoveable(", "moveable"),
     ("#poverwritable(", "overwritable"),
@@ -617,6 +618,7 @@ private def splitRhs (s : String) : Array String := Id.run do
     [(" thin #kw(\"then\") thin ", "#kw(\"then\") "),
      (" thin #kw(\"else\") thin ", "#kw(\"else\") "),
      (" and ", "and "),
+     (" or ", "or "),
      (" arrow.r.double ", "arrow.r.double ")]
   let cs := s.toList
   let mut segments : Array String := #[]
@@ -970,6 +972,14 @@ def formatEquationRow (lhs rhs : String) (budget : Nat) : String :=
     let continued := (splitRhs rhs).toList.map (fun seg => s!"  & quad {seg}")
     s!"& {lhs} ::= \\\n" ++ String.intercalate " \\\n" continued
 
+/-- Flatten disjunctions for line wrapping, keeping quantified operands grouped. -/
+partial def ppDisjuncts (e : Expr) : TypstM (Array String) := do
+  let e := e.cleanupAnnotations
+  if e.isAppOfArity ``Or 2 then
+    let args := e.getAppArgs
+    return (← ppDisjuncts args[0]!) ++ (← ppDisjuncts args[1]!)
+  return #[← ppGrouped e]
+
 /-- Render one equation of a definition as an aligned `lhs &::= rhs` row.
 
     Unlike `renderEquation`, which turns each branch into an inference rule, this
@@ -994,7 +1004,9 @@ def renderEquationRow (decl eqn : Name) (budget : Nat) : TypstM String := do
             lctx := lctx.setUserName fid name
       withLCtx lctx (← getLocalInstances) do
         let l ← ppTypst lhs
-        let r ← ppTypst rhs
+        let r ← if rhs.isAppOf ``Or then
+          pure (String.intercalate " or " (← ppDisjuncts rhs).toList)
+        else ppTypst rhs
         return formatEquationRow l r budget
     | none =>
       throwError s!"equation theorem '{eqn}' does not conclude with equality"

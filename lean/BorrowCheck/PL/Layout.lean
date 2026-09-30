@@ -23,9 +23,18 @@ def Value.layout (D : BC.DeclCtx) : Value → Option BC.Value
 def Value.HasLayout (D : BC.DeclCtx) (v : Value) (τ : BC.Value) : Prop :=
   v.layout D = some τ
 
-@[typst "llbcCompatible" [true, true, true] false]
+@[typst "jcompat" [true, true, true] false,
+  equations "PL value compatibility"]
 def Value.Compatible (D : BC.DeclCtx) (v : Value) (τ : BC.Value) : Prop :=
-  ∃ τ_v, v.HasLayout D τ_v ∧ BC.Compat D τ_v τ
+  ∃ τ', v.HasLayout D τ' ∧ BC.Compat D τ' τ
+
+@[typst "plIsPointerOf" [true, true, true] false,
+  equations "PL pointer types"]
+def IsPointerOf (D : BC.DeclCtx) (τ_ptr τ : BC.Value) : Prop :=
+  (∃ α τ_p, BC.Compat D τ_ptr (.mutBorrow α τ_p τ)) ∨
+  (∃ α, BC.Compat D τ_ptr (.shrBorrow α τ)) ∨
+  (∃ α β τ_f, BC.Compat D τ_ptr (.resBorrow α τ β τ_f)) ∨
+  BC.Compat D τ_ptr (.box τ)
 
 @[typst "llbcValuesCompatible" [true, true, true] false]
 def ValuesCompatible (D : BC.DeclCtx) (v w : Value) : Prop :=
